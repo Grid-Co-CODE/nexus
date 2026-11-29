@@ -19,191 +19,10 @@
   }
 
   // ── o diagnóstico do dia da IA, no lugar do parecer (14/11/2026) ───────────────────────────────────────────────────
-  // Um por usina por dia: a primeira abertura manda fazer (a rota responde "preparando" e a página segue), e quem abre
-  // depois lê o guardado. Sem a IA (sem chave, teto, erro), fica o parecer que já está na página
-  function escD(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
-    });
-  }
-  // a frase clicável (15/11/2026, Levi: "pelo tema, tá clicando e aparecendo no setor"): a frase em pedaços (vírgula,
-  // ponto e vírgula, dois-pontos, " e "); o pedaço com um assunto leva ao cartão dele; a OS citada vira link da OS (o
-  // card no religamento, o Raio X no chamado, na Engenharia e na Performance)
-  var ASSUNTOS = [[/desligad|desligament|religament|oscila|prote[cç]|parad[ao]|queda|caiu|comunica|offline|sem dados/i, 'cos'],
-                  [/\bPR\b|performance|meta|gera[cç][aã]o|disponibilidade|irradia/i, 'perf'],
-                  [/inversor|tracker|pe[cç]as?\b|fabricante|garantia|chamad/i, 'chamados'],
-                  [/ronda|limpeza|zeladoria|sujidade|vegeta|ro[cç]ada|vala/i, 'rondas'],
-                  [/extintor|\bEPI\b|luva|\bPT\b|seguran/i, 'seg'],
-                  [/\bOS\b.*(atrasad|verifica|abert)|tarefa|corretiva|preventiva/i, 'os']];
-  function osFrase(n, tipo) {
-    if (tipo === 'os' || tipo === 'religamento' || !tipo) {
-      return '<button type="button" class="pu-diag-oslink" data-pu-os="' + escD(n) + '" title="Abrir o card da OS ' + escD(n) + '">OS ' + escD(n) + '</button>';
-    }
-    var de = tipo === 'chamado' ? '?de=garantias' : (tipo === 'performance' ? '?de=performance' : '');
-    return '<a class="pu-diag-oslink" href="' + escD(nexusRota('/t/engenharia/equipe/os/')) + escD(n) + de +
-      '" target="_blank" rel="noopener" title="Raio X da OS ' + escD(n) + '">OS ' + escD(n) + '</a>';
-  }
-  function fraseClicavel(d, el) {
-    // o tipo de cada OS: o da frase (o servidor confere no dossiê) e, no diagnóstico guardado de antes, o dos itens
-    var tipos = {};
-    ['tem_que_fazer', 'pode_fazer', 'pendente'].forEach(function (k) {
-      (d[k] || []).forEach(function (x) { if (x.os) tipos[x.os] = x.os_tipo || 'os'; });
-    });
-    Object.keys(d.situacao_os || {}).forEach(function (n) { tipos[n] = d.situacao_os[n]; });
-    var partes = String(d.situacao || '').split(/([,;:]\s+|\.\s+|\s+e\s+)/);
-    return partes.map(function (p, i) {
-      if (i % 2) return escD(p);                                   // o separador fica como veio
-      var sec = '';
-      for (var a = 0; a < ASSUNTOS.length; a++) {
-        if (ASSUNTOS[a][0].test(p) && document.getElementById('pu-' + ASSUNTOS[a][1])) { sec = ASSUNTOS[a][1]; break; }
-      }
-      // as OS saem do pedaço (link próprio); o resto do pedaço leva ao cartão do assunto
-      return p.split(/(OS\s*\d{4,6})/).map(function (q, j) {
-        if (j % 2) { var n = q.replace(/\D/g, ''); return osFrase(n, tipos[n]); }
-        if (!sec || !/[A-Za-zÀ-ú]{3}/.test(q)) return escD(q);
-        var m = q.match(/^(\s*\(?\s*)(.*?)(\s*[()]?\s*)$/);
-        return escD(m[1]) + '<a class="pu-diag-link" href="#pu-' + sec + '" data-pu-abre="' + sec + '">' + escD(m[2]) + '</a>' + escD(m[3]);
-      }).join('');
-    }).join('');
-  }
-  function osDiag(n, tipo) {
-    if (!n) return '';
-    if (tipo === 'os' || tipo === 'religamento' || !tipo) {
-      return ' <button type="button" class="pu-diag-os" data-pu-os="' + escD(n) + '" title="Abrir o card da OS ' + escD(n) + '">Ver OS ' + escD(n) + '</button>';
-    }
-    var de = tipo === 'chamado' ? '?de=garantias' : (tipo === 'performance' ? '?de=performance' : '');
-    return ' <a class="pu-diag-os" href="' + escD(nexusRota('/t/engenharia/equipe/os/')) + escD(n) + de +
-      '" target="_blank" rel="noopener" title="Raio X da OS ' + escD(n) + ' (abre em outra aba)">Ver OS ' + escD(n) + '</a>';
-  }
-  // o destino do item (14/11/2026, Levi: "todos esses tem que ter um botão para dar o destino [...] fazer [...] E aí já
-  // vai preenchido automático [...] visualizar [...] solicitar ao COS"): o "Fazer" abre o Pedir a um setor da usina já
-  // preenchido (o setor, o título, o texto e a OS), na janela por cima; o "Visualizar" leva à tela ou ao cartão
-  // a Aprovação de OS já filtrada pela usina (15/11/2026, Levi: "Tem que estar filtrado"; o filtro da usina é do chat da
-  // Usinas 360°, avisado do ?usina=<id>)
-  var VER_TELA = {aprovacao: function (uid) { return nexusRota('/t/campo/aprovacao') + '?usina=' + encodeURIComponent(uid); },
-                  engenharia: function () { return nexusRota('/t/engenharia/mesa'); }};
-  var VER_CARTAO = {performance: 'perf', os: 'os', rondas: 'rondas', seguranca: 'seg', cos: 'cos', chamados: 'chamados',
-                    insights: 'insights', demandas: 'demandas'};
-  function artigo(setor) {
-    var s = String(setor || '').trim();
-    if (/s$/i.test(s) && !/^[A-Z]+$/.test(s)) return 'a ';          // "Chamados": "Solicitar a Chamados"
-    return /(a|ção|dade|ance)$/i.test(s) ? 'à ' : 'ao ';
-  }
-  // o Visualizar: a tela (noutra aba), a lista dos extintores (na janela por cima) ou o cartão do prontuário
-  function verDiag(el, onde) {
-    var uid = el.getAttribute('data-pu-diag-usina'), nome = el.getAttribute('data-pu-diag-nome') || '';
-    if (!onde) return '';
-    if (VER_TELA[onde]) {
-      return ' <a class="pu-diag-bt" href="' + escD(VER_TELA[onde](uid)) + '" target="_blank" rel="noopener">Visualizar</a>';
-    }
-    if (onde === 'extintores') {
-      var u = nexusRota('/t/campo/responsaveis/usina/' + uid + '/extintores');
-      return ' <a class="pu-diag-bt" href="' + escD(u) + '" data-pu-jan="' + escD(u) + '" data-pu-jan-t="Extintores · ' + escD(nome) + '">Visualizar</a>';
-    }
-    var sec = VER_CARTAO[onde];
-    if (!sec || !document.getElementById('pu-' + sec)) return '';
-    return ' <a class="pu-diag-bt" href="#pu-' + sec + '" data-pu-abre="' + sec + '">Visualizar</a>';
-  }
-  function botaoDiag(el, j, lista, x) {
-    var d = x.destino;
-    // o "ver" junto do "pedir" (15/11/2026: "além da pessoa clicar em fazer, também poder clicar em ver"); o diagnóstico
-    // guardado de antes só tem o destino
-    var ver = verDiag(el, x.ver || (d && d.tipo === 'ver' ? d.onde : ''));
-    if (!d || d.tipo !== 'pedir' || !d.setor_id) return ver;
-    var uid = el.getAttribute('data-pu-diag-usina'), nome = el.getAttribute('data-pu-diag-nome') || '';
-    // o pedido pronto da IA (16/11/2026, Levi: "Tudo isso já pronto"); o diagnóstico guardado de antes só tem o item
-    var desc = (x.pedido || x.texto) + '\n\nDo Nexus IA Insights de ' + (j.data || 'hoje') + ' da ' + nome + ': ' + ((j.diag || {}).situacao || '');
-    var url = nexusRota('/t/comando/conversa/usina/' + uid + '/janela') + '?aba=pedir&setor=' + encodeURIComponent(d.setor_id) +
-      '&titulo=' + encodeURIComponent(x.texto) + '&descricao=' + encodeURIComponent(desc) + (x.os ? '&os=' + encodeURIComponent(x.os) : '') +
-      (d.tema_id ? '&tema=' + encodeURIComponent(d.tema_id) : '');
-    var rot = lista === 'pendente' ? 'Solicitar ' + artigo(d.setor) + d.setor : 'Fazer';
-    return ver + ' <a class="pu-diag-bt pu-diag-bt--fazer" href="' + escD(url) + '" data-pu-jan="' + escD(url) +
-      '" data-pu-jan-t="Pedir a um setor · ' + escD(nome) + '" title="Pedir ' + escD(artigo(d.setor) + d.setor) +
-      ', já preenchido">' + escD(rot) + '</a>';
-  }
-  var LISTAS_DIAG = [['tem_que_fazer', 'Tem que fazer', 'critico'], ['pode_fazer', 'Pode fazer', 'ok'],
-                     ['pendente', 'Pendente com outros', 'alerta']];
-  var CHAVE_RECOLHIDO = 'nexus.pu-diag.recolhido';
-  function recolher(el, sim) {
-    var corpo = el.querySelector('[data-pu-diag-corpo]'), bt = el.querySelector('[data-pu-diag-alterna]');
-    corpo.hidden = sim;
-    bt.setAttribute('aria-expanded', sim ? 'false' : 'true');
-    bt.querySelector('span').textContent = sim ? 'Ver o que fazer' : 'Recolher';
-    bt.querySelector('i').className = 'ph ' + (sim ? 'ph-caret-down' : 'ph-caret-up');
-  }
-  function desenharDiag(el, j) {
-    var frase = el.querySelector('[data-pu-diag-frase]'), corpo = el.querySelector('[data-pu-diag-corpo]');
-    var fonte = el.querySelector('[data-pu-diag-fonte]'), bt = el.querySelector('[data-pu-diag-alterna]');
-    var d = j.diag;
-    if (d) {
-      frase.innerHTML = fraseClicavel(d, el);
-      frase.classList.add('pu-par-t--ia');
-      // o selo diz de quem é a leitura, na cor do nível do parecer (14/11/2026, Levi: "mude o nome de 'Pede ação agora'
-      // para Nexus IA Insights"); sem a IA, fica o título do parecer
-      el.querySelector('[data-pu-diag-selo]').textContent = 'Nexus IA Insights';
-      corpo.innerHTML = LISTAS_DIAG.map(function (l) {
-        var itens = d[l[0]] || [];
-        if (!itens.length) return '';
-        return '<div class="pu-diag-col pu-diag-col--' + l[2] + '"><h3>' + l[1] + '</h3><ul>' + itens.map(function (x) {
-          return '<li>' + escD(x.texto) + osDiag(x.os, x.os_tipo) + botaoDiag(el, j, l[0], x) + '</li>';
-        }).join('') + '</ul></div>';
-      }).join('');
-    } else {
-      corpo.innerHTML = '<p class="pu-diag-texto">' + escD(j.texto) + '</p>';
-    }
-    fonte.textContent = 'Diagnóstico da IA de ' + (j.data || 'hoje') + (j.hora ? ', feito às ' + j.hora : '') +
-      (j.rotulo ? ' pelo ' + j.rotulo : '') + ', com a performance até ontem e as pendências daquela hora. ' +
-      'É um por dia: quem abrir hoje vê este mesmo.' + (j.troca ? ' ' + j.troca : '') +
-      // o insight reaproveitado de madrugada (19/11/2026): o dossiê da usina está idêntico ao daquele dia
-      (j.sem_mudanca_desde ? ' O dossiê da usina não mudou desde ' + j.sem_mudanca_desde + ': o diagnóstico é o daquele dia.' : '') +
-      // o que a conferência do Nexus não achou no dossiê (18/11/2026: o número de desligamentos)
-      (j.conferir && j.conferir.length ? ' A conferir: ' + j.conferir.join('; ') + '.' : '');
-    fonte.hidden = false;
-    if (corpo.innerHTML) {
-      bt.hidden = false;
-      var recolhido = false;
-      try { recolhido = localStorage.getItem(CHAVE_RECOLHIDO) === '1'; } catch (e) { /* sem armazenamento: aberto */ }
-      recolher(el, recolhido);
-    }
-  }
-  function carregarDiag(el, vez) {
-    var fonte = el.querySelector('[data-pu-diag-fonte]');
-    fetch(el.getAttribute('data-pu-diag'), {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
-      .then(function (r) { return r.ok ? r.json() : {estado: 'fora'}; })
-      .then(function (j) {
-        if (j.estado === 'pronto' || j.estado === 'texto') { desenharDiag(el, j); return; }
-        if (j.estado === 'preparando') {
-          // o último diagnóstico entra na hora, com a data dele, e fica até o de hoje chegar (18/11/2026, Levi: "demora
-          // 40 segundos para uma resposta após eu abrir a usina"); sem ele, o parecer de sempre e o aviso
-          if (j.anterior && (j.anterior.estado === 'pronto' || j.anterior.estado === 'texto')) {
-            if (!el._puAnterior) { el._puAnterior = true; desenharDiag(el, j.anterior); }
-            if (j.anterior.diag) el.querySelector('[data-pu-diag-selo]').textContent = 'Nexus IA Insights · de ' + (j.anterior.data || 'antes');
-            fonte.textContent = 'Este é o diagnóstico de ' + (j.anterior.data || 'antes') + (j.anterior.hora ? ', das ' + j.anterior.hora : '') +
-              '. O de hoje está sendo feito e entra aqui sozinho.';
-          } else {
-            fonte.textContent = 'A IA está fazendo o diagnóstico do dia desta usina. Quem abrir depois já vê pronto.';
-          }
-          fonte.hidden = false;
-          if (vez < 60) { setTimeout(function () { carregarDiag(el, vez + 1); }, 3000); }
-          return;
-        }
-        if (j.estado === 'erro' || j.estado === 'teto') {
-          fonte.textContent = j.estado === 'teto' ? 'O diagnóstico da IA não saiu: o teto do mês do Nexus IA foi atingido. Vale o parecer acima.'
-            : 'O diagnóstico da IA não saiu agora (' + (j.erro || 'sem resposta') + '). Vale o parecer acima; a IA tenta de novo em 20 minutos.';
-          fonte.hidden = false;
-        }
-      })
-      .catch(function () { /* sem conexão: fica o parecer */ });
-  }
+  // O desenho mora em comando/diag-ia.js desde 29/11/2026, o mesmo do Painel da Visão do responsável (Levi: "uma não
+  // anula a outra, elas vão coexistir trazendo o mesmo resultado"). Sem a IA (sem chave, teto, erro), fica o parecer
   var diagEl = raiz.querySelector('[data-pu-diag]');
-  if (diagEl && window.fetch) {
-    diagEl.querySelector('[data-pu-diag-alterna]').addEventListener('click', function () {
-      var sim = !diagEl.querySelector('[data-pu-diag-corpo]').hidden;
-      recolher(diagEl, sim);
-      try { localStorage.setItem(CHAVE_RECOLHIDO, sim ? '1' : '0'); } catch (e) { /* segue sem lembrar */ }
-    });
-    carregarDiag(diagEl, 0);
-  }
+  if (diagEl && window.fetch && window.NexusDiag) NexusDiag.ligar(diagEl, {chave: 'nexus.pu-diag.recolhido'});
 
   // o número, a barra e a pendência do alto levam ao cartão deles: ele abre, os outros fecham (a página não vira uma
   // parede de texto), fica marcado e sobe para a vista (Levi, 12/11/2026: "clicar e já se encaminhando para aquela
@@ -347,6 +166,25 @@
     // o Nexus IA fecha a janela para o card da OS aparecer e a reabre depois (data-manter): o chat não se perde
     pj.addEventListener('close', function () { if (pj.dataset.manter) return; pjCorpo.innerHTML = ''; novas = []; });
   }
+  // o que o Painel da Visão do responsável pediu ao abrir o prontuário noutra aba (29/11/2026): o card da OS (?os=) e a
+  // janela do Fazer/Solicitar e dos extintores (?jan=), só a da própria usina (nada de endereço de fora)
+  (function () {
+    var p = new URLSearchParams(location.search), uid = diagEl && diagEl.getAttribute('data-pu-diag-usina');
+    if (!uid) return;
+    var os = p.get('os'), jan = p.get('jan');
+    if (os && /^\d{3,7}$/.test(os)) {
+      window.addEventListener('load', function () {
+        if (window.NexusOsCard) NexusOsCard.abrirFolio(os, {folio: os, status: ''});
+      });
+    }
+    var daUsina = nexusRota('/t/comando/conversa/usina/' + uid + '/janela'), ext = nexusRota('/t/campo/responsaveis/usina/' + uid + '/extintores');
+    if (jan && pj && (jan === daUsina || jan.indexOf(daUsina + '?') === 0 || jan === ext)) {
+      pjT.textContent = p.get('jant') || 'Usina';
+      pjCorpo.innerHTML = '<p class="mudo pu-jan-carregando">Carregando…</p>';
+      pj.showModal();
+      carregar(jan);
+    }
+  })();
   // o aviso no pé da tela, que some sozinho (a OS criada, com o número)
   function avisar(texto) {
     var t = document.getElementById('pu-aviso');

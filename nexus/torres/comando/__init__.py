@@ -826,6 +826,17 @@ def usina_ia_diagnostico(usina_id):
         return _diagnostico_do_mes(usina_id, mes)
     dia = DG.hoje()
     d = DG.guardado(cfg, usina_id, dia)
+    # o só ler (29/11/2026, o Painel da Visão do responsável, que pede o de TODAS as usinas do supervisor de uma vez): o
+    # de hoje, ou o último que deu certo (`sem_hoje`, com o `anterior`); nunca manda a IA fazer nem pega a trava. Quem faz
+    # o de hoje é o lote da madrugada ou o prontuário aberto ("Para não ficar gastando token à toa")
+    if request.args.get("ler") == "1" and not d:
+        out = {"estado": "preparando" if DG.em_andamento(cfg, usina_id, dia) else "sem_hoje"}
+        ant = DG.anterior(cfg, usina_id, dia)
+        if ant:
+            out["anterior"] = DG.para_tela(ant)
+        resp = jsonify(out)
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
     if d:
         out = DG.para_tela(d)
     elif not DG.disponivel(cfg):

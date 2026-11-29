@@ -74,6 +74,29 @@ def test_a_rota_manda_o_anterior_enquanto_prepara_o_de_hoje(tela, logado, monkey
 
 
 def test_a_tela_mostra_o_anterior_com_a_data_dele_ate_o_de_hoje_chegar():
-    js = (Path(__file__).resolve().parents[1] / "nexus" / "static" / "comando" / "prontuario.js").read_text(encoding="utf-8")
+    js = (Path(__file__).resolve().parents[1] / "nexus" / "static" / "comando" / "prontuario.js").read_text(encoding="utf-8") + (Path(__file__).resolve().parents[1] / "nexus" / "static" / "comando" / "diag-ia.js").read_text(encoding="utf-8")
     for trecho in ("j.anterior", "desenharDiag(el, j.anterior)", "O de hoje está sendo feito"):
         assert trecho in js, trecho
+
+
+def test_o_so_ler_do_painel_nunca_manda_a_ia_fazer(tela, logado, monkeypatch, tmp_path):
+    """29/11/2026: o Painel da Visão do responsável mostra o Insights de TODAS as usinas do supervisor de uma vez. Se cada
+    uma sem o diagnóstico de hoje mandasse a IA fazer, abrir o Painel gastaria 10 ou 15 diagnósticos (o Levi, na origem
+    do Insights: "Para não ficar gastando token à toa"). Com `?ler=1` a rota só lê: o de hoje, ou o último que deu certo
+    (`sem_hoje`, com o `anterior`); quem faz o de hoje é o lote da madrugada ou o prontuário aberto."""
+    logado.application.config.update(NEXUS_DADOS=str(tmp_path), OPENROUTER_API_KEY="k")
+    cfg = logado.application.config
+    monkeypatch.setattr(IA, "perguntar", lambda *a, **k: (_ for _ in ()).throw(AssertionError("chamou a IA")))
+    monkeypatch.setattr(DG, "gerar", lambda *a, **k: (_ for _ in ()).throw(AssertionError("mandou fazer")))
+    hoje = DG.hoje()
+    ontem = f"{datetime.fromisoformat(hoje) - timedelta(days=1):%Y-%m-%d}"
+    assert logado.get("/t/campo/usinas/1/ia/diagnostico?ler=1").get_json() == {"estado": "sem_hoje"}
+    assert not DG.em_andamento(cfg, 1, hoje)                               # nem pegou a trava
+    _guarda(tmp_path, 1, ontem)
+    j = logado.get("/t/campo/usinas/1/ia/diagnostico?ler=1").get_json()
+    assert j["estado"] == "sem_hoje" and j["anterior"]["diag"]["situacao"] == "Usina com 3 pontos críticos."
+    _guarda(tmp_path, 1, hoje, diag=dict(DIAG, situacao="Hoje."))
+    j = logado.get("/t/campo/usinas/1/ia/diagnostico?ler=1").get_json()
+    assert j["estado"] == "pronto" and j["diag"]["situacao"] == "Hoje."
+    js = (Path(__file__).resolve().parents[1] / "nexus" / "static" / "comando" / "diag-ia.js").read_text(encoding="utf-8")
+    assert "j.estado === 'sem_hoje'" in js

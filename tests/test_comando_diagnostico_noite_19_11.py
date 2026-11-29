@@ -282,5 +282,5 @@ def test_o_painel_de_uso_mostra_as_noites_com_a_rede_de_seguranca(logado, app, m
 
 
 def test_a_tela_diz_desde_quando_o_dossie_nao_muda():
-    js = (Path(__file__).resolve().parent.parent / "nexus" / "static" / "comando" / "prontuario.js").read_text(encoding="utf-8")
+    js = (Path(__file__).resolve().parent.parent / "nexus" / "static" / "comando" / "prontuario.js").read_text(encoding="utf-8") + (Path(__file__).resolve().parent.parent / "nexus" / "static" / "comando" / "diag-ia.js").read_text(encoding="utf-8")
     assert "j.sem_mudanca_desde" in js and "não mudou desde" in js

@@ -3,6 +3,8 @@
 {% block conteudo %}
 {% from "_explica.html" import explica %}
 <link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
+{# o desenho do Nexus IA Insights do prontuário (o `pu-diag`), que o Painel mostra desde 29/11/2026 #}
+{% if insights_ia %}<link rel="stylesheet" href="{{ url_for('static', filename='comando.css') }}">{% endif %}
 {# Visão do responsável (12/10/2026, Levi: "uma visão que ele olha as usinas, as metas, os problemas, onde ele deve focar,
    no que ele deve deixar. No caso seria separado por responsável"; protótipo aprovado: "aposte em um formato reduzido que
    quando eu expanda aparece mais informações / Separe a visão em dois blocos"). A conta é nexus/campo/responsaveis.py:
@@ -137,6 +139,44 @@
   </form>
   {# o filtro suspenso (10/11/2026, Levi: "a estrutura de filtros usando como referência os filtros de histórico de OS, um filtro suspenso e simples"): o campo-filtros.js monta o botão Filtros, o painel com o Aplicar e as etiquetas com as listas deste formulário #}
   <script src="{{ url_for('static', filename='campo-filtros.js') }}"></script>
+
+  {# o Nexus IA Insights de cada usina do responsável, entre os filtros e os KPIs (29/11/2026, Levi: "Quero trazer esse
+     Nexus IA Insights de Usinas > Prontuário usinas para Usinas 360° · Visão do responsável [...] uma não anula a outra,
+     elas vão coexistir trazendo o mesmo resultado [...] Vamos facilitar a vida do supervisor!"): o MESMO diagnóstico do
+     dia do prontuário (a mesma rota e o mesmo desenho, comando/diag-ia.js), da pior meta para a melhor; a primeira usina
+     aberta, as outras numa linha (o "Ver o que fazer" abre). O que se faz abre o prontuário da usina noutra aba, já no
+     lugar; o card da OS abre aqui mesmo #}
+  {% if modo == 'painel' and painel and insights_ia %}
+  <section class="pn-ia" aria-labelledby="pn-ia-t">
+    <header class="pn-ia-cab"><h2 id="pn-ia-t">Nexus IA Insights</h2><p>O diagnóstico do dia de cada usina, o mesmo do prontuário, da pior meta para a melhor.</p></header>
+    {% for u in insights_ia %}
+    <section class="pu-parecer pu-parecer--neutro pu-diag pn-ia-usina" aria-label="Nexus IA Insights · {{ u.usina }}" data-pu-diag="{{ url_for('torre_campo_usinas.usina_ia_diagnostico', usina_id=u.usina_id, ler=1) }}" data-pu-diag-usina="{{ u.usina_id }}" data-pu-diag-nome="{{ u.usina }}"{% if loop.first %} data-pu-diag-aberto{% endif %}>
+      <div class="pu-diag-linha">
+        <span class="pu-par-selo"><i class="pu-ponto pu-ponto--neutro" aria-hidden="true"></i><span data-pu-diag-selo>Nexus IA Insights</span></span>
+        <a class="pn-ia-nome" href="{{ url_for('torre_campo_usinas.usina', usina_id=u.usina_id) }}">{{ u.usina }}</a>
+        <p class="pu-par-t" data-pu-diag-frase>Carregando o diagnóstico do dia…</p>
+        <button type="button" class="pu-diag-alterna" data-pu-diag-alterna aria-expanded="true" hidden><i class="ph ph-caret-up" aria-hidden="true"></i><span>Recolher</span></button>
+      </div>
+      <div class="pu-diag-corpo" data-pu-diag-corpo hidden></div>
+      <p class="pu-diag-fonte" data-pu-diag-fonte hidden></p>
+    </section>
+    {% endfor %}
+  </section>
+  <script src="{{ url_for('static', filename='comando/diag-ia.js') }}"></script>
+  <script>
+  (function () {
+    if (!window.NexusDiag || !window.fetch) return;
+    document.querySelectorAll('.pn-ia [data-pu-diag]').forEach(function (el) { NexusDiag.ligar(el, {fora: true, cardOs: true}); });
+    // o card da OS abre aqui mesmo (o mesmo do prontuário, oscreator/card_os_abrir.html)
+    document.addEventListener('click', function (ev) {
+      var b = ev.target.closest('.pn-ia [data-pu-os]');
+      if (!b || !window.NexusOsCard) return;
+      ev.preventDefault();
+      NexusOsCard.abrirFolio(b.getAttribute('data-pu-os'), {folio: b.getAttribute('data-pu-os'), status: ''});
+    });
+  })();
+  </script>
+  {% endif %}
 
   {# a faixa "Parada agora" (18/10/2026; o painel próprio de um supervisor tinha a de "Usinas desligadas"): as OS de
      parada ainda abertas nas usinas do filtro, a mais antiga primeiro (a disponibilidade do Gerencial, do Fracttal) #}

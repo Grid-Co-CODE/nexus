@@ -605,6 +605,12 @@ def responsaveis():
     # Ranking das equipes desde 09/11/2026
     from ...campo import painel_responsavel as campo_painel
     painel = campo_painel.montar(responsavel or "Todos os responsáveis", usinas) if modo == "painel" else None
+    # o Nexus IA Insights de cada usina do responsável (29/11/2026, Levi: "Quero trazer esse Nexus IA Insights de Usinas >
+    # Prontuário usinas para Usinas 360° · Visão do responsável [...] vai servir para guiar o supervisor e ele não ter
+    # que ficar abrindo a mesma aba"): o MESMO diagnóstico do dia do prontuário (a rota de lá, um por usina por dia, o
+    # lote da madrugada já faz o de todas), da pior meta para a melhor, como a Performance do Painel. Só no Painel de um
+    # responsável: o de todos seriam todas as usinas
+    insights_ia = (sorted(usinas, key=campo_painel.R.ordem_da_meta) if modo == "painel" and responsavel else [])
     nomes = sorted({u.get("responsavel") or visao.SEM_RESPONSAVEL for u in todas} | ({responsavel} if responsavel else set()),
                    key=lambda n: (n == visao.SEM_RESPONSAVEL, n))
     # a faixa "Parada agora" (18/10/2026): as OS de parada abertas nas usinas DO FILTRO, a mais antiga primeiro
@@ -613,7 +619,7 @@ def responsaveis():
     from ...campo import tarefas_os
     html = render_template("campo/responsaveis.html", **_comum(
         "responsaveis", leitura, responsavel=responsavel, cliente=cliente, q=request.args.get("q", ""), modo=modo,
-        equipe=equipe, sem_regiao=visao.SEM_REGIAO, painel=painel,
+        equipe=equipe, sem_regiao=visao.SEM_REGIAO, painel=painel, insights_ia=insights_ia,
         temas_relatorio=campo_relatorio.TEMAS,
         filtro=filtro, filtros_geral=campo_resp.FILTROS_GERAL, lista_geral=lista_geral, contagem_geral=contagem_geral,
         bloco_sel=bloco_sel, bloco_ordem=bloco_ordem, ver=ver, mapa=mapa, usina_sel=usina_sel, erro_mapa=erro_mapa,

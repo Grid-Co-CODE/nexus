@@ -957,6 +957,12 @@ Prova: `tests/test_comando_dossie_cliente.py`.
 
 ## O diagnóstico do dia da IA no prontuário (14/11/2026; `nexus/comando/diagnostico.py`)
 
+> **Desde 29/11/2026 o desenho mora em `static/comando/diag-ia.js`** (`NexusDiag.ligar`), o mesmo no prontuário e no
+> Painel da Visão do responsável (que mostra o Insights de cada usina do supervisor; ver `nexus/torres/campo/CLAUDE.md`,
+> "O Painel do responsável"). A rota ganhou o **só ler** (`?ler=1`): o de hoje, ou `sem_hoje` com o `anterior`, sem
+> nunca pegar a trava nem mandar a IA fazer. O prontuário abre o que o Painel pede noutra aba: `?os=` (o card) e `?jan=`
+> (a janela do Fazer/Solicitar e dos extintores, só a da própria usina).
+
 Levi, 14/11/2026: "Sempre que a pessoa for abrir o prontuário da usina, abrir o diagnóstico da IA [...] Se a pessoa abrir
 duas vezes no mesmo dia, ou se uma pessoa abrir, uma pessoa diferente abrir também no mesmo dia, usar o mesmo diagnóstico
 [...] Para não ficar gastando token à toa [...] baseado em D-1. No lugar que tem esse parecer agora, vai ter o diagnóstico

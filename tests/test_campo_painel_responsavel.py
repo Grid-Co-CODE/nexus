@@ -296,3 +296,45 @@ def test_o_css_da_rolagem_e_da_altura_do_quadro():
 def test_nenhuma_regua_nova():
     """Cada quadro usa a régua da tela dona: a meta é a da Visão gerencial (97/90), a ronda a da Central."""
     assert P.R is R and R.META_NA_META == 97 and R.META_ATENCAO == 90
+
+
+def test_o_nexus_ia_insights_de_cada_usina_no_painel(tela, logado):
+    """29/11/2026, Levi: "Quero trazer esse Nexus IA Insights de Usinas > Prontuário usinas para Usinas 360° · Visão do
+    responsável [...] uma não anula a outra, elas vão coexistir trazendo o mesmo resultado [...] vai aparecer entre a
+    linha dos filtros e a linha dos KPIS de PTs pendentes". O Painel de um responsável traz o Insights de CADA usina dele
+    (o mesmo diagnóstico do dia do prontuário, a mesma rota), da pior meta para a melhor, a primeira aberta; o Painel de
+    todos (sem responsável) não traz (seriam todas as usinas)."""
+    html = logado.get("/t/campo/responsaveis?responsavel=Ciclano+Chefe").get_data(as_text=True)
+    i, f = html.index('<section class="pn-ia"'), html.index('<div class="pn-topo">')
+    assert html.index("campo-filtros.js") < i < f                       # entre os filtros e os KPIs
+    sec = html[i:f]
+    usinas = re.findall(r'data-pu-diag="/t/campo/usinas/(\d+)/ia/diagnostico\?ler=1"', sec)      # só lê
+    assert usinas == ["1", "2"]                                          # Altair (85%) antes de Brodowski 1 (95%)
+    assert sec.count("data-pu-diag-aberto") == 1 and sec.index("data-pu-diag-aberto") < sec.index('/usinas/2/ia')
+    assert 'href="/t/campo/usinas/1">Altair</a>' in sec and "Nexus IA Insights" in sec
+    assert "comando/diag-ia.js" in html and "comando.css" in html
+    todos = logado.get("/t/campo/responsaveis?modo=painel&responsavel=*").get_data(as_text=True)
+    assert 'class="pn-ia"' not in todos
+
+
+def test_o_insights_e_um_codigo_so_no_prontuario_e_no_painel():
+    """O desenho do diagnóstico mora num arquivo só (`static/comando/diag-ia.js`), que o prontuário e o Painel usam: o
+    mesmo resultado nas duas telas. No Painel, o que se faz abre o prontuário da usina noutra aba, já no lugar: o cartão
+    (#pu-<cartão>), o card da OS (?os=) e a janela do Fazer/Solicitar e dos extintores (?jan=)."""
+    from pathlib import Path
+    st = Path(__file__).resolve().parents[1] / "nexus" / "static" / "comando"
+    diag = (st / "diag-ia.js").read_text(encoding="utf-8")
+    pront = (st / "prontuario.js").read_text(encoding="utf-8")
+    assert "window.NexusDiag" in diag and "function desenharDiag(" in diag and "function desenharDiag(" not in pront
+    assert "NexusDiag.ligar(" in pront
+    for trecho in ("'?os=' + encodeURIComponent(", "'?jan=' + encodeURIComponent(", "target=\"_blank\""):
+        assert trecho in diag, trecho
+    # o prontuário abre o que o Painel pediu: o card da OS e a janela, só da própria usina
+    assert "p.get('os')" in pront and "p.get('jan')" in pront and "/t/comando/conversa/usina/' + uid + '/janela" in pront
+
+
+def test_o_painel_so_le_o_diagnostico():
+    """O Painel pede o diagnóstico com `?ler=1` (só lê, nunca manda a IA fazer: test_o_so_ler_do_painel_nunca_manda_a_ia_fazer)."""
+    from pathlib import Path
+    tpl = (Path(__file__).resolve().parents[1] / "nexus" / "torres" / "campo" / "templates" / "campo" / "responsaveis.html").read_text(encoding="utf-8")
+    assert "url_for('torre_campo_usinas.usina_ia_diagnostico', usina_id=u.usina_id, ler=1)" in tpl

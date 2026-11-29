@@ -975,6 +975,20 @@ da performance, chamados abertos, PTs pendentes, Ranking das equipes do maior pa
 uma tela inicial claro, se for para se aprofundar aí é outro nível". A aba **Painel** (`modo=painel`), a conta em
 `nexus/campo/painel_responsavel.py` (pura) e o bloco `{% if modo == 'painel' %}` do `responsaveis.html`.
 
+**O Nexus IA Insights de cada usina, entre os filtros e os KPIs (29/11/2026**, Levi: "Quero trazer esse Nexus IA Insights
+de Usinas > Prontuário usinas para Usinas 360° · Visão do responsável [...] uma não anula a outra, elas vão coexistir
+trazendo o mesmo resultado, vai servir para guiar o supervisor e ele não ter que ficar abrindo a mesma aba"). Só no Painel
+de UM responsável (`insights_ia` na rota; o de todos seriam todas as usinas): uma seção `pu-diag` por usina dele, da pior
+meta para a melhor (`ordem_da_meta`, a da Performance do Painel), a primeira aberta (`data-pu-diag-aberto`) e as outras
+numa linha com o "Ver o que fazer". **É o mesmo diagnóstico e o mesmo desenho do prontuário**: a rota
+`/t/campo/usinas/<id>/ia/diagnostico` e o `static/comando/diag-ia.js` (o `comando.css` entra na página só com o Insights).
+**O Painel só lê** (`?ler=1`): o de hoje ou o último que deu certo, com a data; nunca manda a IA fazer (abrir o Painel
+pediria 10 ou 15 diagnósticos de uma vez); quem faz o de hoje é o lote da madrugada ou o prontuário aberto. O que se faz
+abre o prontuário da usina noutra aba, já no lugar: o cartão (`#pu-<cartão>`) e a janela do Fazer/Solicitar e dos
+extintores (`?jan=`, só a da própria usina); o card da OS abre ali mesmo (o `card_os_abrir.html` da página). Prova:
+`test_o_nexus_ia_insights_de_cada_usina_no_painel`, `test_o_insights_e_um_codigo_so_no_prontuario_e_no_painel` e
+`test_o_so_ler_do_painel_nunca_manda_a_ia_fazer`.
+
 **As Pendências de OS no lugar do Ranking das equipes (09/11/2026**, Levi: "Em Visão do responsável > Painel deve ter um
 acompanhamento de pendências de OSs com OSs e motivos!"; `painel_responsavel.pendencias_os`): as listas INTEIRAS do bloco
 Manutenção (`manutencao.por_usina`: `todas_atrasadas` e `todas_paradas`; a linha da Visão geral corta em 5), por usina, a

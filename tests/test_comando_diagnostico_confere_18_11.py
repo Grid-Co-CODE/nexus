@@ -247,5 +247,5 @@ def test_a_usina_nunca_rondada_nao_sai_com_999_dias(tela, logado):
 
 
 def test_a_tela_mostra_o_aviso_da_conferencia():
-    js = (Path(__file__).resolve().parents[1] / "nexus" / "static" / "comando" / "prontuario.js").read_text(encoding="utf-8")
+    js = (Path(__file__).resolve().parents[1] / "nexus" / "static" / "comando" / "prontuario.js").read_text(encoding="utf-8") + (Path(__file__).resolve().parents[1] / "nexus" / "static" / "comando" / "diag-ia.js").read_text(encoding="utf-8")
     assert "j.conferir" in js and "A conferir:" in js
