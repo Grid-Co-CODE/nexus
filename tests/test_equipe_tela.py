@@ -1233,3 +1233,11 @@ def test_ver_todos_os_tecnicos_no_alto_e_o_aviso_do_percurso_de_outro_dia(client
     # o percurso de hoje não leva o aviso
     _, html = _html(cliente, query_string={"tecnico": ANDANDO, "de": "2026-11-08T06:00", "ate": "2026-11-08T12:00"})
     assert "não de hoje" not in html
+
+
+def test_a_explicacao_do_mapa_diz_quem_ve_hoje(cliente, pontos, setor):
+    """A explicação do "!" do mapa diz quem vê a posição: desde 27/11/2026, todo setor da Grid e os administradores; o
+    cliente não (até ali, só os cinco setores; o texto ficou para trás e foi achado em 29/11/2026)."""
+    _, html = _html(_entrar(cliente, EMAIL[PCM]))
+    assert "<b>Quem vê.</b> Todos os setores da Grid e os administradores do Nexus; o cliente não vê" in html
+    assert "Os setores PCM, COS, Performance, Supervisão Campo e Responsáveis UFV, e os administradores" not in html
