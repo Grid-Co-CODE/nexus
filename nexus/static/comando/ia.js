@@ -168,7 +168,12 @@
       '<p class="ia-r-pe">' + conf + '<span class="mudo">' + (r.sem_ia
         // a pergunta sugerida da carteira, contada pelo Nexus (16/11/2026: na hora e certa, sem IA)
         ? 'Contado pelo Nexus com o dado de agora, sem IA · ' + num(r.ms / 1000, 1) + ' s'
-        : num(r.ms / 1000, 1) + ' s · ' + num(r.entrada + (r.cache_lido || 0)) + ' → ' + num(r.saida) + ' tokens · ' + custo +
+        // o tempo inteiro, do Perguntar até a resposta, com o da IA entre parênteses (29/11/2026, Levi: "Tá dizendo aí
+        // que a IA demorou 4 segundos para responder, só que na verdade demorou uns 40"): a diferença é o Nexus montando
+        // o dossiê da usina
+        : ((r.total_ms && r.total_ms - r.ms > 1500) ? num(r.total_ms / 1000, 0) + ' s no total (' + num(r.ms / 1000, 1) + ' s da IA)'
+                                                     : num(r.ms / 1000, 1) + ' s') +
+          ' · ' + num(r.entrada + (r.cache_lido || 0)) + ' → ' + num(r.saida) + ' tokens · ' + custo +
           (r.modo === 'pensamento' ? ' · com pensamento' : '')) +
       '</span>' + csv + '</p></article>';
   }
@@ -295,6 +300,8 @@
       var caixa = turno.querySelector('.ia-respostas');
       if (!j.ok) { caixa.innerHTML = '<p class="ia-r-erro" role="alert">' + esc(j.erro || 'Não respondeu.') + '</p>'; return; }
       if (j.relatorio) { caixa.className = 'ia-respostas'; relatorio(caixa, j.relatorio); return; }
+      var total = Date.now() - t0;
+      j.respostas.forEach(function (r) { r.total_ms = total; });
       respostas[id] = {pergunta: pergunta, lista: j.respostas};
       caixa.innerHTML = j.respostas.map(function (r, ri) { return cartao(r, id + '-' + ri, raiz.getAttribute('data-ia-raiz') || ''); }).join('');
       // o relatório do tema da conversa, para baixar (o PDF do prontuário só com aquele tema)

@@ -366,3 +366,17 @@ def test_a_conversa_com_a_ia_e_o_dossie_no_painel(tela, logado):
     assert "'/dossie.md') + '?baixar=1'" in html
     todos = logado.get("/t/campo/responsaveis?modo=painel&responsavel=*").get_data(as_text=True)
     assert "data-pn-dossie" not in todos and "comando/ia.js" not in todos
+
+
+def test_o_clique_na_usina_ja_aquece_o_dossie_e_o_cartao_diz_o_tempo_todo():
+    """29/11/2026, Levi, perguntando "quais equipamentos mais dão problema" da Saturnino 1 no Painel: "Tá dizendo aí que a
+    IA demorou 4 segundos para responder, só que na verdade demorou uns 40". Os 4 s eram só da IA; o resto foi o Nexus
+    montar o dossiê da usina com as fontes frias (medido: 4,3 s a 23,8 s frio, 0,6 s quente). O clique na usina já pede o
+    dossiê por trás (as fontes ficam quentes enquanto ele lê o Insights), e o cartão da resposta diz o tempo inteiro, do
+    clique em Perguntar até a resposta, com o da IA entre parênteses."""
+    from pathlib import Path
+    raiz = Path(__file__).resolve().parents[1]
+    tpl = (raiz / "nexus" / "torres" / "campo" / "templates" / "campo" / "responsaveis.html").read_text(encoding="utf-8")
+    assert "fetch(nexusRota('/t/campo/usinas/' + id + '/dossie.md'), {credentials: 'same-origin'})" in tpl
+    js = (raiz / "nexus" / "static" / "comando" / "ia.js").read_text(encoding="utf-8")
+    assert "r.total_ms = total" in js and "' s no total ('" in js and "' s da IA)'" in js

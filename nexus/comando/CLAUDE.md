@@ -966,7 +966,11 @@ Prova: `tests/test_comando_dossie_cliente.py`.
 > (a janela do Fazer/Solicitar e dos extintores, só a da própria usina). **A caixa da conversa** (`usina_ia`, o pedaço
 > `?parcial=1`) não monta mais o prontuário: o nome e o número vêm do cadastro (`_usinas`); a 1ª abertura levava 23,8 s
 > (Levi: "O chatzinho para perguntar tá demorando muito para aparecer"). A Busca, o Pensamento e o Perguntar têm a altura
-> da caixa de texto de uma linha (44 px).
+> da caixa de texto de uma linha (44 px). **O cartão da resposta diz o tempo inteiro** ("40 s no total (4,0 s da IA)"):
+> o da IA sozinho enganava (Levi, 29/11/2026: "Tá dizendo aí que a IA demorou 4 segundos para responder, só que na
+> verdade demorou uns 40"); a diferença é o Nexus montando o dossiê, que leva de 4 a 24 s com as fontes frias e 0,6 s
+> quentes. No Painel da Visão do responsável o clique na usina já pede o `dossie.md` por trás, para as fontes estarem
+> quentes na hora da pergunta.
 >
 > **A falha provável de dado (29/11/2026**, Levi: "o Guaratinguetá está com uma meta de 255%. Isso é para ser impossível
 > [...] Se o cálculo do registro mestre ali, o kWp está muito baixo, se a geração está muito alta, a gente tem que ter
