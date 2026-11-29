@@ -346,3 +346,19 @@ def test_a_usina_escolhida_carrega_o_insights_de_hoje():
     tpl = (Path(__file__).resolve().parents[1] / "nexus" / "torres" / "campo" / "templates" / "campo" / "responsaveis.html").read_text(encoding="utf-8")
     assert "'/t/campo/usinas/' + id + '/ia/diagnostico'" in tpl and "ler=1" not in tpl
     assert "NexusDiag.ligar(el, {fora: true, cardOs: true})" in tpl
+
+
+def test_a_conversa_com_a_ia_e_o_dossie_no_painel(tela, logado):
+    """29/11/2026, Levi: "Eu senti falta do chat, de eu conseguir perguntar para IA coisas específicas ali da usina. E
+    também conseguir baixar o dossiê [...] pode deixar esse dossiê ao lado esquerdo de exportar relatório". A usina
+    clicada traz, embaixo do Insights, a mesma caixa do Nexus IA do prontuário (o pedaço `/ia?parcial=1` e o ia.js); e o
+    "Baixar dossiê" fica à esquerda do "Exportar relatório", apagado até a usina ser escolhida (baixa o dossiê dela)."""
+    html = logado.get("/t/campo/responsaveis?responsavel=Ciclano+Chefe").get_data(as_text=True)
+    assert "comando/ia.js" in html and "'/ia') + '?parcial=1'" in html
+    i_dos, i_rel = html.index("data-pn-dossie"), html.index("data-pn-rel")
+    assert i_dos < i_rel                                                  # à esquerda do Exportar relatório
+    bt = html[html.rindex("<", 0, i_dos):html.index(">", i_dos)]
+    assert 'aria-disabled="true"' in bt and "Clique numa usina para baixar o dossiê dela" in bt
+    assert "'/dossie.md') + '?baixar=1'" in html
+    todos = logado.get("/t/campo/responsaveis?modo=painel&responsavel=*").get_data(as_text=True)
+    assert "data-pn-dossie" not in todos and "comando/ia.js" not in todos

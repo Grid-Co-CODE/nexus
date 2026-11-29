@@ -100,3 +100,32 @@ def test_o_so_ler_do_painel_nunca_manda_a_ia_fazer(tela, logado, monkeypatch, tm
     assert j["estado"] == "pronto" and j["diag"]["situacao"] == "Hoje."
     js = (Path(__file__).resolve().parents[1] / "nexus" / "static" / "comando" / "diag-ia.js").read_text(encoding="utf-8")
     assert "j.estado === 'sem_hoje'" in js
+
+
+def test_o_refazer_do_insights_e_do_administrador_e_uma_vez_por_dia(tela, logado, monkeypatch, tmp_path):
+    """29/11/2026, Levi, sobre a Guaratinguetá 5 com a falha de dado nova no dossiê: "refaz, mas seja só uma vez". O
+    Refazer guarda o de hoje de lado (`<usina>.refeito-HHMMSS.json`, para conferência) e a próxima abertura faz o novo;
+    só o administrador, e só uma vez por usina por dia (cada refazer é um diagnóstico a preço cheio)."""
+    cfg = logado.application.config
+    cfg.update(NEXUS_DADOS=str(tmp_path))
+    hoje = DG.hoje()
+    assert DG.refazer(cfg, 1, hoje).startswith("Não há Insights de hoje")
+    _guarda(tmp_path, 1, hoje)
+    assert DG.refazer(cfg, 1, hoje) == "ok"
+    pasta = tmp_path / "ia" / "diagnosticos" / hoje
+    assert not (pasta / "1.json").exists() and len(list(pasta.glob("1.refeito-*.json"))) == 1
+    assert DG.guardado(cfg, 1, hoje) is None                              # a próxima abertura faz o novo
+    _guarda(tmp_path, 1, hoje)
+    assert DG.refazer(cfg, 1, hoje).startswith("Já refeito hoje")         # uma vez só
+    # a rota: só o administrador, por POST
+    _guarda(tmp_path, 2, hoje)
+    with logado.session_transaction() as s:
+        s["admin"] = False
+    r = logado.post("/t/campo/usinas/2/ia/diagnostico/refazer", headers={"Sec-Fetch-Site": "same-origin"})
+    assert r.status_code == 403
+    with logado.session_transaction() as s:
+        s["admin"] = True
+    r = logado.post("/t/campo/usinas/2/ia/diagnostico/refazer", headers={"Sec-Fetch-Site": "same-origin"})
+    assert r.status_code == 200 and r.get_json()["ok"] is True
+    r = logado.post("/t/campo/usinas/2/ia/diagnostico/refazer", headers={"Sec-Fetch-Site": "same-origin"})
+    assert r.status_code == 409 and "Já refeito hoje" in r.get_json()["erro"]

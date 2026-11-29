@@ -866,6 +866,26 @@ def usina_ia_diagnostico(usina_id):
     return resp
 
 
+@bp_usinas.route("/<int:usina_id>/ia/diagnostico/refazer", methods=["POST"])
+def usina_ia_diagnostico_refazer(usina_id):
+    """O Refazer do Insights de hoje (29/11/2026, Levi: "refaz, mas seja só uma vez"): só o administrador, uma vez por
+    usina por dia (`diagnostico.refazer`); a próxima abertura do prontuário (ou do Painel) faz o novo."""
+    from flask import jsonify
+
+    from ...comando import diagnostico as DG
+    if not session.get("admin"):
+        return jsonify(ok=False, erro="Só o administrador refaz o Insights."), 403
+    if _de_outro_site():
+        return jsonify(ok=False, erro="Pedido de outro site."), 403
+    usinas = _usinas()
+    if usinas and usina_id not in usinas:
+        abort(404)
+    r = DG.refazer(current_app.config, usina_id, DG.hoje())
+    if r != "ok":
+        return jsonify(ok=False, erro=r), 409
+    return jsonify(ok=True)
+
+
 @bp_usinas.route("/<int:usina_id>/dossie-do-mes.md")
 def usina_dossie_do_mes(usina_id):
     """O fechamento do mês em texto (Markdown), o mesmo que a IA lê para o diagnóstico do mês (`?mes=AAAA-MM`, só mês

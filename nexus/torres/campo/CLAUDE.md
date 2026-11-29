@@ -986,7 +986,12 @@ ordenadas pela performance" e o **clique na linha da usina daquele quadro** (que
 pela performance**, eram todas as usinas) carrega embaixo da linha o Insights de hoje dela, como o prontuário pede (um
 clique de quem quer ver, uma usina por vez); a usina fica marcada e a tela sobe até o Insights. O **dia a dia da meta**,
 que era o clique da linha, virou o botão "Dia a dia da meta" ao lado do "Ver prontuário". Só no Painel de UM
-responsável (`insights_ia` na rota); no de todos, a linha não aparece e o clique segue abrindo o dia a dia da meta. **É o mesmo diagnóstico e o mesmo desenho do prontuário**: a rota `/t/campo/usinas/<id>/ia/diagnostico` e o
+responsável (`insights_ia` na rota); no de todos, a linha não aparece e o clique segue abrindo o dia a dia da meta.
+**Com o Insights vêm a conversa com a IA e o dossiê** (29/11/2026, Levi: "senti falta do chat, de eu conseguir perguntar
+para IA coisas específicas ali da usina. E também conseguir baixar o dossiê [...] ao lado esquerdo de exportar
+relatório"): embaixo do Insights, a mesma caixa do Nexus IA do prontuário (o pedaço `/t/campo/usinas/<id>/ia?parcial=1` e
+o `comando/ia.js`, por delegação); e o "Baixar dossiê" à esquerda do "Exportar relatório", apagado até o clique numa
+usina, que passa a baixar o `dossie.md` dela. **É o mesmo diagnóstico e o mesmo desenho do prontuário**: a rota `/t/campo/usinas/<id>/ia/diagnostico` e o
 `static/comando/diag-ia.js` (o `comando.css` entra na página só com o Insights). O que se faz abre o prontuário da usina
 noutra aba, já no lugar: o cartão (`#pu-<cartão>`) e a janela do Fazer/Solicitar e dos extintores (`?jan=`, só a da
 própria usina); o card da OS abre ali mesmo (o `card_os_abrir.html` da página). A rota tem também o **só ler**

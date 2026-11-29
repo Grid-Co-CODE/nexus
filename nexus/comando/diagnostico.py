@@ -522,6 +522,25 @@ def soltar(cfg, usina_id: int, dia: str | None = None) -> None:
             pass
 
 
+def refazer(cfg, usina_id: int, dia: str | None = None) -> str:
+    """O Refazer do Insights de hoje (29/11/2026, Levi, sobre a Guaratinguetá 5 com a falha de dado nova no dossiê:
+    "refaz, mas seja só uma vez"): o de hoje vai para `<usina>.refeito-HHMMSS.json` (fica para conferência) e a próxima
+    abertura faz o novo. Uma vez por usina por dia: cada refazer é um diagnóstico a preço cheio. "ok" ou o porquê."""
+    dia = dia or hoje()
+    pasta = _pasta(cfg, dia)
+    if not pasta:
+        return "Sem a pasta de dados do Nexus: não há Insights guardado."
+    if any(pasta.glob(f"{int(usina_id)}.refeito-*.json")):
+        return "Já refeito hoje: o Insights desta usina só se refaz uma vez por dia."
+    if em_andamento(cfg, usina_id, dia):
+        return "O Insights desta usina está sendo feito agora."
+    arq = pasta / f"{int(usina_id)}.json"
+    if not arq.exists():
+        return "Não há Insights de hoje para refazer: ele sai na próxima abertura do prontuário."
+    arq.rename(pasta / f"{int(usina_id)}.refeito-{datetime.now(IA._BRT):%H%M%S}.json")
+    return "ok"
+
+
 def em_andamento(cfg, usina_id: int, dia: str | None = None) -> bool:
     pasta = _pasta(cfg, dia or hoje())
     trava = pasta / f"{int(usina_id)}.andamento" if pasta else None

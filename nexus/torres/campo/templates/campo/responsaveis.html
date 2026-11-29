@@ -135,6 +135,10 @@
        (nexus/campo/painel_relatorio.py). O botão abre a escolha dos temas na janela (30/10/2026: "a pessoa possa marcar o
        tema que ela quer levar, as vezes não quer algo, tem que ter a opção de tirar"; o formulário é o <template
        id="pn-rel-temas">, fora deste <form>) #}
+    {# o dossiê da usina clicada (29/11/2026, Levi: "conseguir baixar o dossiê [...] ao lado esquerdo de exportar
+       relatório"): apagado até o clique numa usina do quadro da Performance; depois baixa o dossiê dela (o mesmo texto que
+       a IA lê, sem o nome das pessoas) #}
+    {% if modo == 'painel' and painel and insights_ia %}<a class="gc-btn gc-btn--contorno pn-dossie" data-pn-dossie aria-disabled="true" title="Clique numa usina para baixar o dossiê dela"><i class="ph ph-file-text" aria-hidden="true"></i> Baixar dossiê</a>{% endif %}
     {% if modo == 'painel' and painel %}<button type="button" class="gc-btn gc-btn--contorno pn-exportar" data-pn-rel aria-haspopup="dialog" title="Escolher os temas e baixar o relatório do Painel em PDF"><i class="ph ph-file-pdf" aria-hidden="true"></i> Exportar relatório</button>{% endif %}
   </form>
   {# o filtro suspenso (10/11/2026, Levi: "a estrutura de filtros usando como referência os filtros de histórico de OS, um filtro suspenso e simples"): o campo-filtros.js monta o botão Filtros, o painel com o Aplicar e as etiquetas com as listas deste formulário #}
@@ -170,6 +174,7 @@
     </template>
   </section>
   <script src="{{ url_for('static', filename='comando/diag-ia.js') }}"></script>
+  <script src="{{ url_for('static', filename='comando/ia.js') }}" defer></script>
   <script>
   (function () {
     var alvo = document.querySelector('[data-pn-ia-alvo]'), linha = document.querySelector('.pn-ia');
@@ -189,6 +194,21 @@
       alvo.innerHTML = '';
       alvo.appendChild(el);
       NexusDiag.ligar(el, {fora: true, cardOs: true});
+      // a conversa com a IA sobre a usina, embaixo do Insights (29/11/2026, Levi: "senti falta do chat, de eu conseguir
+      // perguntar para IA coisas específicas ali da usina"): o mesmo pedaço do prontuário, com o comando/ia.js
+      var chat = document.createElement('div');
+      chat.className = 'pu-ia pn-ia-chat';
+      alvo.appendChild(chat);
+      fetch(nexusRota('/t/campo/usinas/' + id + '/ia') + '?parcial=1', {credentials: 'same-origin', headers: {'Accept': 'text/html'}})
+        .then(function (r) { return r.ok ? r.text() : ''; })
+        .then(function (h) { chat.innerHTML = h; })
+        .catch(function () { /* fica sem a conversa; o Insights vale */ });
+      var dos = document.querySelector('[data-pn-dossie]');
+      if (dos) {
+        dos.href = nexusRota('/t/campo/usinas/' + id + '/dossie.md') + '?baixar=1';
+        dos.removeAttribute('aria-disabled');
+        dos.title = 'Baixar o dossiê de ' + nome + ' (o texto que a IA lê)';
+      }
       if (linha) linha.scrollIntoView({block: 'start'});
     }
     document.addEventListener('click', function (ev) {
