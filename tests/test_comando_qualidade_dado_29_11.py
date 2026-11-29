@@ -89,3 +89,23 @@ def test_a_meta_do_mes_leva_a_irradiacao(monkeypatch):
             return (1, "nome") if nome == "Alfa" else (None, None)
     out, _info = R.metas(Nomes(), 202611)
     assert out[1]["ipoa"] == 90.5 and out[1]["ipoa_meta"] == 95.0
+
+
+def test_a_conferencia_do_dado_nao_se_repete():
+    """29/11/2026, o 1º Insights da Guaratinguetá 5 com a falha: a IA pôs "Conferir o PR de 255,0% e a irradiação medida
+    com a Performance" e o Nexus pôs também "Conferir o dado: PR de 255,0% é impossível", porque o item da IA não tinha a
+    palavra "dado". O item da IA que fala do mesmo número (255) já cobre a falha; e na tela o item do Nexus que ficou
+    repetido no guardado sai."""
+    dossie = "- Possível falha de dado: PR de 255,0% é impossível (acima de 100% a usina teria gerado mais que o sol entregou).\n"
+    ia = {"texto": "Conferir o PR de 255,0% e a irradiação medida com a Performance: a irradiação está em 22% da prevista.",
+          "os": "", "os_tipo": "", "destino": None, "ver": "", "pedido": ""}
+    diag = {"situacao": "x", "tem_que_fazer": [dict(ia)], "pode_fazer": [], "pendente": []}
+    assert DG.garantir_falha_de_dado(diag, dossie) is False and len(diag["tem_que_fazer"]) == 1
+    # o guardado de antes da correção, com os dois: a tela mostra só o da IA
+    nexus = {"texto": "Conferir o dado: PR de 255,0% é impossível (acima de 100% a usina teria gerado mais que o sol "
+                      "entregou)", "os": "", "os_tipo": "", "destino": {"tipo": "ver", "onde": "performance"},
+             "ver": "performance", "pedido": ""}
+    d = {"ok": True, "gerado_em": "2026-11-29T01:00:00-03:00", "dia": "2026-11-29",
+         "diag": {"situacao": "x", "tem_que_fazer": [nexus, dict(ia)], "pode_fazer": [], "pendente": []}}
+    t = DG.para_tela(d)["diag"]["tem_que_fazer"]
+    assert [x["texto"][:15] for x in t] == ["Conferir o PR d"]

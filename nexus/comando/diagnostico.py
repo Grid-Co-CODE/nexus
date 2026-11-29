@@ -281,6 +281,30 @@ def _nasce_de_sem_dado(texto: str, assuntos: list[str]) -> bool:
 
 
 _RX_FALHA_DE_DADO = re.compile(r"^- Possível falha de dado: (.+?)\.?\s*$", re.M)
+CONFERIR_O_DADO = "Conferir o dado: "
+
+
+def _cobre_a_falha(texto: str, falha: str) -> bool:
+    """O item já fala da falha: diz "dado", ou cita o número dela (o "255" de "PR de 255,0%"; 29/11/2026, a IA pôs
+    "Conferir o PR de 255,0% e a irradiação medida", sem a palavra "dado", e o Nexus repetia o item)."""
+    t = _sem_acento(texto)
+    if "dado" in t:
+        return True
+    numeros = re.findall(r"\d{2,}", falha.split("%", 1)[0])
+    return bool(numeros) and re.search(r"(?<![\d])" + numeros[0] + r"(?![\d])", texto) is not None
+
+
+def _sem_repetir_o_dado(diag: dict | None) -> dict | None:
+    """Na tela, o "Conferir o dado" do Nexus sai quando outro item do "Tem que fazer" já fala da mesma falha (o
+    guardado de antes da correção de 29/11/2026, com os dois)."""
+    itens = (diag or {}).get("tem_que_fazer") or []
+    nexus = [x for x in itens if str(x.get("texto") or "").startswith(CONFERIR_O_DADO)]
+    if not nexus:
+        return diag
+    falha = nexus[0]["texto"][len(CONFERIR_O_DADO):]
+    if any(_cobre_a_falha(x.get("texto") or "", falha) for x in itens if x is not nexus[0]):
+        return dict(diag, tem_que_fazer=[x for x in itens if x is not nexus[0]])
+    return diag
 
 
 def garantir_falha_de_dado(diag: dict | None, dossie: str) -> bool:
@@ -290,9 +314,9 @@ def garantir_falha_de_dado(diag: dict | None, dossie: str) -> bool:
     falhas = _RX_FALHA_DE_DADO.findall(dossie or "")
     if not diag or not falhas:
         return False
-    if any("dado" in _sem_acento(x.get("texto") or "") for x in diag.get("tem_que_fazer") or []):
+    if any(_cobre_a_falha(x.get("texto") or "", falhas[0]) for x in diag.get("tem_que_fazer") or []):
         return False
-    item = {"texto": _limpo("Conferir o dado: " + falhas[0], MAX_ITEM), "os": "", "os_tipo": "",
+    item = {"texto": _limpo(CONFERIR_O_DADO + falhas[0], MAX_ITEM), "os": "", "os_tipo": "",
             "destino": {"tipo": "ver", "onde": "performance"}, "ver": "performance", "pedido": ""}
     diag["tem_que_fazer"] = ([item] + list(diag.get("tem_que_fazer") or []))[:MAX_ITENS["tem_que_fazer"]]
     return True
@@ -602,7 +626,8 @@ def para_tela(d: dict) -> dict:
     if not d.get("ok"):
         return {"estado": "erro", "erro": d.get("erro") or "A IA não respondeu."}
     em = d.get("gerado_em") or ""
-    return {"estado": "pronto" if d.get("diag") else "texto", "diag": d.get("diag"), "texto": d.get("texto") or "",
+    return {"estado": "pronto" if d.get("diag") else "texto", "diag": _sem_repetir_o_dado(d.get("diag")),
+            "texto": d.get("texto") or "",
             "rotulo": d.get("rotulo") or "", "troca": d.get("troca") or "", "dia": d.get("dia") or "",
             "hora": em[11:16], "data": f"{em[8:10]}/{em[5:7]}" if len(em) >= 10 else "",
             # o insight que veio de um dia anterior porque o dossiê não mudou (a madrugada, `diagnostico_noite.py`)

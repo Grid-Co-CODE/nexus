@@ -973,7 +973,9 @@ Prova: `tests/test_comando_dossie_cliente.py`.
 > as pistas (a geração por kWp normal, alta ou baixa; a irradiação medida baixa ou alta, e contra a prevista; a meta
 > pequena para o tamanho da usina). O dossiê escreve "Possível falha de dado" e as pistas na Performance; o `PEDIDO`
 > manda o 1º item do "Tem que fazer" ser conferir o dado (pedindo à Performance); se a IA não puser, o Nexus põe
-> (`garantir_falha_de_dado`, no diagnóstico do dia e no lote da madrugada). O caso: a Guaratinguetá 5 em novembro, PR em
+> (`garantir_falha_de_dado`, no diagnóstico do dia e no lote da madrugada); o item da IA que já cita o número da falha
+> (o "255") conta como dela, e a tela tira o "Conferir o dado" do Nexus que ficou repetido (`_sem_repetir_o_dado`; o 1º
+> Insights refeito da Guaratinguetá 5, em 29/11/2026, saiu com os dois). O caso: a Guaratinguetá 5 em novembro, PR em
 > 255,0% com a meta em 80% (a geração por kWp normal: a irradiação medida está errada, a estação meteorológica). **A
 > versão do pedido NÃO subiu**: o dossiê novo já faz o lote da madrugada refazer a usina com falha, a preço de lote.
 
