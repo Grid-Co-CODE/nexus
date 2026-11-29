@@ -165,6 +165,9 @@
         <div class="pu-diag-linha">
           <span class="pu-par-selo"><i class="pu-ponto pu-ponto--neutro" aria-hidden="true"></i><span data-pu-diag-selo>Nexus IA Insights</span></span>
           <a class="pn-ia-nome" target="_blank" rel="noopener"></a>
+          {# o dia a dia da meta da usina (29/11/2026, Levi: "A parte do dia a dia não deve ficar aparecendo nas usinas
+             ordenadas pela performance [...] para ver o dia a dia a pessoa tem que clicar"): aqui, no Insights dela #}
+          <button type="button" class="pn-pront cr-abre" data-pn-ia-meta>Dia a dia da meta</button>
           <p class="pu-par-t" data-pu-diag-frase>Carregando o diagnóstico de hoje…</p>
           <button type="button" class="pu-diag-alterna" data-pu-diag-alterna aria-expanded="true" hidden><i class="ph ph-caret-up" aria-hidden="true"></i><span>Recolher</span></button>
         </div>
@@ -189,6 +192,9 @@
       el.setAttribute('data-pu-diag', nexusRota('/t/campo/usinas/' + id + '/ia/diagnostico'));
       el.setAttribute('data-pu-diag-usina', id);
       el.setAttribute('data-pu-diag-nome', nome);
+      var meta = el.querySelector('[data-pn-ia-meta]');
+      meta.setAttribute('data-cr-painel', nexusRota('/t/campo/responsaveis/usina/' + id + '/meta'));
+      meta.title = nome + ': ver o dia a dia da meta';
       var a = el.querySelector('.pn-ia-nome');
       a.href = nexusRota('/t/campo/usinas/' + id); a.textContent = nome;
       alvo.innerHTML = '';
@@ -312,7 +318,6 @@
           {# o "Ver prontuário" (Levi, 16/11/2026: "no painel na parte de performance vai ter a opção 'ver prontuário' e vai
              para a parte de UFV"): a página da usina no Comando > Usinas, pelo endereço de hoje (o chat do Comando vai mover a
              tela; o antigo segue valendo) #}
-          {% if insights_ia %}<button type="button" class="pn-pront cr-abre" data-cr-painel="{{ url_for('torre_campo.responsaveis_painel', usina_id=x.usina_id, painel='meta') }}" title="{{ x.usina }}: ver o dia a dia da meta">Dia a dia da meta</button>{% endif %}
           <a class="pn-pront" href="{{ raiz }}/t/campo/usinas/{{ x.usina_id }}" title="Abrir o prontuário de {{ x.usina }}">Ver prontuário</a></li>
         {% else %}<li class="pn-vazio">Nenhuma usina com esses filtros.</li>{% endfor %}
       </ol>

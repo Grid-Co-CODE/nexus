@@ -985,7 +985,9 @@ performance, que não é usinas abaixo da performance, né? É todas as usinas")
 ordenadas pela performance" e o **clique na linha da usina daquele quadro** (que passou a se chamar **Usinas ordenadas
 pela performance**, eram todas as usinas) carrega embaixo da linha o Insights de hoje dela, como o prontuário pede (um
 clique de quem quer ver, uma usina por vez); a usina fica marcada e a tela sobe até o Insights. O **dia a dia da meta**,
-que era o clique da linha, virou o botão "Dia a dia da meta" ao lado do "Ver prontuário". Só no Painel de UM
+que era o clique da linha, fica no Insights da usina clicada (o botão "Dia a dia da meta" ao lado do nome; Levi: "A
+parte do dia a dia não deve ficar aparecendo nas usinas ordenadas pela performance [...] para ver o dia a dia a pessoa
+tem que clicar"). Só no Painel de UM
 responsável (`insights_ia` na rota); no de todos, a linha não aparece e o clique segue abrindo o dia a dia da meta.
 **Com o Insights vêm a conversa com a IA e o dossiê** (29/11/2026, Levi: "senti falta do chat, de eu conseguir perguntar
 para IA coisas específicas ali da usina. E também conseguir baixar o dossiê [...] ao lado esquerdo de exportar

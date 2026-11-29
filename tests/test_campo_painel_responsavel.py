@@ -210,8 +210,9 @@ def test_a_tela_do_painel_do_responsavel(tela, logado):
     assert "Ranking das" not in html and 'id="pn-rk-t"' not in html
     i = html.index('id="pn-ex-t"')
     assert re.search(r'</b>\s*<span>extintor(es)? vencidos?( e \d+ a vencer)?</span>', html[i:html.index("</section>", i)])
-    # o outro nível: o dia a dia da meta, a PT por cima, a equipe e a Visão geral com o filtro do quadro
-    assert "/t/campo/responsaveis/usina/1/meta" in html and "/t/campo/responsaveis/pt/PT-1" in html
+    # o outro nível: o dia a dia da meta (no Insights da usina clicada desde 29/11/2026), a PT por cima, a equipe e a
+    # Visão geral com o filtro do quadro
+    assert "'/t/campo/responsaveis/usina/' + id + '/meta'" in html and "/t/campo/responsaveis/pt/PT-1" in html
     assert "/t/campo/responsaveis/equipe" not in html and "filtro=perf.abaixo_meta" in html
     assert "filtro=acomp.chamados" in html and "filtro=acomp.rondas" in html and "modo=ranking" not in html
     assert "filtro=manut.atrasadas" in html
@@ -317,7 +318,10 @@ def test_o_nexus_ia_insights_de_cada_usina_no_painel(tela, logado):
     perf = perf[:perf.index("</section>")]
     assert ">Usinas ordenadas pela performance</h2>" in perf
     assert re.findall(r'data-pn-ia-usina="(\d+)"', perf) == ["1", "2"]     # Altair (85%) antes de Brodowski 1 (95%)
-    assert perf.count('/meta" title=') == 2 and perf.count(">Dia a dia da meta</button>") == 2
+    # o dia a dia da meta saiu das linhas (29/11/2026, Levi: "A parte do dia a dia não deve ficar aparecendo nas usinas
+    # ordenadas pela performance"): fica no Insights da usina clicada
+    assert "Dia a dia da meta" not in perf and "/meta\"" not in perf
+    assert 'data-pn-ia-meta' in sec and "'/t/campo/responsaveis/usina/' + id + '/meta'" in html
     assert '<template id="pn-ia-modelo">' in sec and "comando/diag-ia.js" in html and "comando.css" in html
     todos = logado.get("/t/campo/responsaveis?modo=painel&responsavel=*").get_data(as_text=True)
     assert 'class="pn-ia"' not in todos and "data-pn-ia-usina" not in todos

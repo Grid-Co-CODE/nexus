@@ -568,3 +568,20 @@ def test_o_haiku_que_falha_ou_passa_do_teto_vai_as_gratis(monkeypatch, tmp_path)
     r = IA.perguntar(cfg, ["haiku"], DOSSIE, "?")
     assert chamados == ["nemotron"] and "teto do mês" in r[0]["troca"] and "US$ 12.00" in r[0]["troca"]
     assert IA.padrao(cfg) == "nemotron"                              # e não vem marcado na tela
+
+
+def test_a_caixa_da_conversa_nao_monta_o_prontuario(tela, logado, monkeypatch):
+    """29/11/2026, Levi: "O chatzinho para perguntar tá demorando muito para aparecer [...] Aparecer o chat primeiro".
+    Medido em produção: o pedaço da caixa levava 23,8 s na 1ª abertura, porque montava o prontuário inteiro da usina para
+    usar só o nome e o número dela. Agora a caixa pega os dois do cadastro (`_usinas`), sem o prontuário. E os botões de
+    Busca e Pensamento e o Perguntar ficam na altura da caixa de texto ("esses botões de busca e pensamento estão
+    desalinhados com a barra de pesquisa")."""
+    from nexus.torres.comando import prontuario_dados as PDD
+    monkeypatch.setattr(PDD, "contexto", lambda *a, **k: (_ for _ in ()).throw(AssertionError("montou o prontuário")))
+    h = logado.get("/t/campo/usinas/1/ia?parcial=1").get_data(as_text=True)
+    assert "data-ia-form" in h and "sobre a Altair" in h
+    assert "<html" in logado.get("/t/campo/usinas/1/ia").get_data(as_text=True).lower()
+    assert logado.get("/t/campo/usinas/9999/ia?parcial=1").status_code == 404
+    from pathlib import Path
+    css = (Path(__file__).resolve().parents[1] / "nexus" / "static" / "comando.css").read_text(encoding="utf-8")
+    assert ".ia-form .ia-modo-op span{min-height:42px}" in css and ".ia-form [data-ia-enviar]{min-height:44px}" in css

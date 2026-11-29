@@ -963,7 +963,10 @@ Prova: `tests/test_comando_dossie_cliente.py`.
 > nunca pegar a trava nem mandar a IA fazer. E o **Refazer** (`POST .../ia/diagnostico/refazer`, `diagnostico.refazer`;
 > Levi, 29/11/2026: "refaz, mas seja só uma vez"): só o administrador, UMA vez por usina por dia; o de hoje fica como
 > `<usina>.refeito-HHMMSS.json` e a próxima abertura faz o novo (a preço cheio). O prontuário abre o que o Painel pede noutra aba: `?os=` (o card) e `?jan=`
-> (a janela do Fazer/Solicitar e dos extintores, só a da própria usina).
+> (a janela do Fazer/Solicitar e dos extintores, só a da própria usina). **A caixa da conversa** (`usina_ia`, o pedaço
+> `?parcial=1`) não monta mais o prontuário: o nome e o número vêm do cadastro (`_usinas`); a 1ª abertura levava 23,8 s
+> (Levi: "O chatzinho para perguntar tá demorando muito para aparecer"). A Busca, o Pensamento e o Perguntar têm a altura
+> da caixa de texto de uma linha (44 px).
 >
 > **A falha provável de dado (29/11/2026**, Levi: "o Guaratinguetá está com uma meta de 255%. Isso é para ser impossível
 > [...] Se o cálculo do registro mestre ali, o kWp está muito baixo, se a geração está muito alta, a gente tem que ter

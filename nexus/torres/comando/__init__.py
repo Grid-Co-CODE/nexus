@@ -544,13 +544,16 @@ def usina_dossie_md(usina_id):
 # abrir uma janela"): o prontuario.js pede o pedaço desta rota e o põe no lugar. O teto do mês segue valendo para todos.
 @bp_usinas.route("/<int:usina_id>/ia")
 def usina_ia(usina_id):
+    """A caixa da conversa com a IA sobre a usina (o pedaço, `?parcial=1`, embaixo do Insights no prontuário e no Painel
+    da Visão do responsável; a página inteira, sem). Só precisa do nome e do número da usina, que vêm do cadastro
+    (`_usinas`): até 29/11/2026 ela montava o prontuário inteiro e a 1ª abertura levava 23,8 s (Levi: "O chatzinho para
+    perguntar tá demorando muito para aparecer [...] Aparecer o chat primeiro")."""
     from ...comando import ia as IA
-    from .prontuario_dados import contexto as _prontuario
-    ctx = _prontuario(usina_id)
-    if ctx is None:
+    usinas = _usinas()
+    if usina_id not in usinas:
         abort(404)
     cfg = current_app.config
-    dados = dict(x=ctx["x"], modelos=IA.disponiveis(cfg), padrao=IA.padrao(cfg), sugestoes=IA.SUGESTOES, gasto=IA.gasto_do_mes(cfg),
+    dados = dict(x={"usina_id": usina_id, "usina": usinas[usina_id]}, modelos=IA.disponiveis(cfg), padrao=IA.padrao(cfg), sugestoes=IA.SUGESTOES, gasto=IA.gasto_do_mes(cfg),
                  teto=IA.teto(cfg), max_pergunta=IA.MAX_PERGUNTA, setores=_ia_setores(), criar_os=_ia_criar_os())
     if request.args.get("parcial") == "1":          # a janela por cima do prontuário
         return render_template("comando/_ia.html", **dados)

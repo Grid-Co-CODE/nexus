@@ -923,6 +923,10 @@ a.ins-titulo:hover{color:var(--verde-texto)}
 .ia-form textarea:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
 /* Busca ou Pensamento (18/11/2026): dois botões num só, ao lado do Perguntar; o marcado em verde suave */
 .ia-form--modo{grid-template-columns:minmax(0,1fr) auto auto}
+/* a Busca, o Pensamento e o Perguntar na altura da caixa de texto de uma linha (44 px; 29/11/2026, Levi: "esses botões de
+   busca e pensamento estão desalinhados com a barra de pesquisa [...] desalinhados também com o botão perguntar") */
+.ia-form .ia-modo-op span{min-height:42px}
+.ia-form [data-ia-enviar]{min-height:44px}
 .ia-modo{display:inline-flex;border:1px solid var(--linha-forte);border-radius:var(--raio-controle);background:var(--superficie-2);overflow:hidden}
 .ia-modo-op{position:relative;display:flex}
 .ia-modo-op+.ia-modo-op{border-left:1px solid var(--linha-forte)}
