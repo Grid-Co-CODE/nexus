@@ -32,6 +32,15 @@ def _pasta() -> Path:
     return Path(tempfile.gettempdir())
 
 
+def _pastas() -> list:
+    """A pasta de temporário deste processo e o /tmp: em 28/11/2026 a T.I. passou o temporário do serviço para uma pasta
+    na home dele, e o que já estava no /tmp (966 MB do mesmo usuário) não sairia nunca."""
+    out = [_pasta()]
+    if os.name != "nt" and Path("/tmp").is_dir() and Path("/tmp").resolve() != out[0].resolve():
+        out.append(Path("/tmp"))
+    return out
+
+
 def _meus(pasta: Path):
     uid = os.getuid() if hasattr(os, "getuid") else None
     try:
@@ -51,11 +60,12 @@ def _meus(pasta: Path):
 
 
 def faxinar(pasta: Path | None = None, agora: float | None = None, dias: float = DIAS) -> dict:
-    """Apaga os arquivos parados há mais de `dias` (os deste usuário, direto na pasta). → {arquivos, mb, erros}."""
-    pasta = pasta or _pasta()
+    """Apaga os arquivos parados há mais de `dias` (os deste usuário, direto na pasta; sem pasta, nas `_pastas`).
+    → {arquivos, mb, erros}."""
+    pastas = [pasta] if pasta else _pastas()
     agora = time.time() if agora is None else agora
     out = {"arquivos": 0, "mb": 0.0, "erros": 0, "quando": time.strftime("%d/%m %H:%M")}
-    for e, st in list(_meus(pasta)):
+    for e, st in [x for p in pastas for x in list(_meus(p))]:
         if agora - st.st_mtime <= dias * 86400:
             continue
         try:
@@ -74,6 +84,8 @@ def faxinar(pasta: Path | None = None, agora: float | None = None, dias: float =
 
 def _grupo(nome: str) -> str:
     """O nome sem a parte que muda: o "tmpk3j2_xab.xlsx" do `tempfile` vira "tmp*.xlsx", e os números viram "#"."""
+    if nome.startswith("openpyxl."):           # o temporário da aba do openpyxl (`nexus/xlsx_sem_temporario.py`)
+        return "openpyxl.*"
     base, ext = os.path.splitext(nome)
     if base.startswith("tmp") and len(base) >= 9:
         return "tmp*" + ext
@@ -82,10 +94,10 @@ def _grupo(nome: str) -> str:
 
 def resumo(pasta: Path | None = None, agora: float | None = None) -> dict:
     """O /tmp deste usuário agrupado pelo começo do nome: os 8 grupos maiores, com quantos passam de `DIAS` dias."""
-    pasta = pasta or _pasta()
+    pastas = [pasta] if pasta else _pastas()
     agora = time.time() if agora is None else agora
     grupos: dict = {}
-    for e, st in _meus(pasta):
+    for e, st in (x for p in pastas for x in _meus(p)):
         g = grupos.setdefault(_grupo(e.name), {"grupo": _grupo(e.name), "arquivos": 0, "mb": 0.0, "velhos": 0})
         g["arquivos"] += 1
         g["mb"] += st.st_size / 2**20
@@ -95,7 +107,7 @@ def resumo(pasta: Path | None = None, agora: float | None = None) -> dict:
         g["mb"] = round(g["mb"], 1)
     with _TRAVA:
         ultima = _ESTADO["ultima"]
-    return {"pasta": str(pasta), "grupos": lista, "ultima": ultima, "dias": DIAS}
+    return {"pasta": " e ".join(str(p) for p in pastas), "grupos": lista, "ultima": ultima, "dias": DIAS}
 
 
 def ligar(app) -> None:

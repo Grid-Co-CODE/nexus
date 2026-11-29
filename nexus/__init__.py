@@ -5,6 +5,10 @@ from flask import Flask
 
 from .config import OPCIONAIS, carregar_config
 from .prefixo import Prefixo, SessaoNoPrefixo, na_raiz, normalizar
+from . import xlsx_sem_temporario
+
+# a planilha sem arquivo temporário no disco (29/11/2026): o `openpyxl.*` esquecido no /tmp estourou a cota do servidor
+xlsx_sem_temporario.ligar()
 
 
 def iniciais(nome) -> str:

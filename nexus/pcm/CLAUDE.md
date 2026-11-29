@@ -2414,6 +2414,8 @@ Antes de ligar a `NEXUS_FAMA_APP`: os técnicos das usinas da FAMA com o "execut
   do processo (cgroup v2, `memory.current`/`memory.max`) vai ao log a cada minuto e, a `MARGEM_MB` (256) do teto, o Nexus
   para SÓ o motor (`MemoriaCheia`): o serviço fica de pé, a rodada sai "falhou" com `memoria: true` e o erro manda gerar no PC.
   Fora do Linux ou sem teto, só roda. A `MemoriaCheia` na leitura da FAMA não cai na "rodada sem FAMA": para a rodada.
+  O temporário dos dois vai a `_tmp` na pasta da rodada e sai com eles (29/11/2026: o motor morto deixava o `openpyxl.*`
+  da planilha no /tmp; `nexus/casca/CLAUDE.md`, "O disco do servidor").
 - **O computador ligado:** quem programa (PCM, admin) cria em Gerar a semana → Gerar no PC → "Ligar um computador" um código
   (`NXPCM1.` + o endereço do Nexus e uma chave aleatória), mostrado UMA vez (`Cache-Control: no-store`). O Nexus guarda só o
   hash, em `computadores_pcm.json` na pasta de trabalho do PCM (configuração de acesso da instalação, como os administradores

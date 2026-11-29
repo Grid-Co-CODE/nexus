@@ -1482,6 +1482,23 @@ conferências moram em `nexus/auth/microsoft.py`; a ida, a volta e a sessão, no
 - **O segredo vence** (até 24 meses no Entra): no dia, a tela diz "A chave do Nexus na Microsoft venceu..." e só a
   senha de administrador entra até a T.I. trocar a `NEXUS_MS_CLIENT_SECRET`.
 
+## O disco do servidor: nenhum temporário esquecido (28-29/11/2026)
+
+- **O caso:** a cota de disco do usuário do serviço (por usuário; o disco tinha 61 GB livres) estourou com ~6 GB de
+  `openpyxl.*` esquecidos no /tmp, e a geração da semana do PCM parou em "Errno 122, Disk quota exceeded", até a
+  atualização do servidor travou. A T.I. limpou e cobrou: corrigir o código, não a pasta.
+- **A causa:** o openpyxl 3.1 grava cada aba num arquivo temporário e só o apaga se o salvar terminar; erro no meio ou
+  processo morto (o reinício do deploy é SIGTERM, que não roda o `atexit` dele) deixa o arquivo para sempre.
+- **A regra no processo do Nexus (`nexus/xlsx_sem_temporario.py`, ligada no `nexus/__init__.py`):** a aba vai à memória e
+  direto ao zip, sem arquivo. Só liga no openpyxl 3.1 (troca um método interno dele): subir a versão do `requirements.txt`
+  pede rodar `tests/test_xlsx_sem_temporario_29_11.py`. Planilha `write_only` segue o caminho do openpyxl (o Nexus não usa).
+- **Nos processos que o Nexus abre** (o motor do PCM e a pré-leitura da FAMA, `pcm.geracao.rodar_vigiado`): o temporário vai
+  a `_tmp` na pasta da rodada, que sai quando o processo acaba, mesmo morto; a sobra de um reinício sai no `limpar_rodadas`.
+  Processo novo que o Nexus abra e que grave planilha passa pelo `rodar_vigiado` ou faz o mesmo.
+- **A rede de segurança (`casca/faxina_tmp.py`):** de 6 em 6 horas sai o arquivo deste usuário parado há mais de 3 dias, na
+  pasta de temporário do processo (desde 28/11 a T.I. a pôs na home do serviço) e no /tmp; o Raio-X (Memória → Disco do
+  Nexus) mostra os dois, por grupo. Grupo que cresce ali é código esquecendo temporário: achar quem e corrigir na origem.
+
 ## Regras que já custaram caro
 
 - **A sessão que cai abre o pop-up de login, e a janela não vai mais ao Entrar** (24/11/2026, Levi: os supervisores

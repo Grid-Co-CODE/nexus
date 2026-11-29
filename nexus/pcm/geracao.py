@@ -354,6 +354,7 @@ def _fama(config, ler_o_fracttal: bool) -> dict | None:
 GUARDAR_INTEIRAS = 2                # as N rodadas mais novas ficam inteiras (a de agora e a anterior, para comparar)
 GRANDE_MB = 2.0
 NUNCA_APAGAR = {"status.json", "log_motor.txt", "oficial.xlsx", "sombra.xlsx", "fama.json"}
+TMP_DA_RODADA = "_tmp"              # o temporário dos processos da rodada (`rodar_vigiado`), que sai com eles
 
 
 def limpar_rodadas(config) -> dict:
@@ -372,6 +373,10 @@ def limpar_rodadas(config) -> dict:
         except OSError:
             continue
     rodadas = [p for p in rodadas if p.exists()]
+    for p in rodadas:
+        # o temporário do motor que o reinício matou no meio (`rodar_vigiado` não chegou ao `finally`)
+        if (p / TMP_DA_RODADA).is_dir() and not ativa(config, p.name):
+            shutil.rmtree(p / TMP_DA_RODADA, ignore_errors=True)
     for p in rodadas[GUARDAR_INTEIRAS:]:
         st = ler_status(config, p.name) or {}
         if st.get("estado") in ("rodando", "no_pc") and ativa(config, p.name):
@@ -467,8 +472,21 @@ def _memoria() -> tuple[int, int] | None:
 
 def rodar_vigiado(cmd: list, cwd: str, env: dict, log, timeout: int) -> int:
     """O `subprocess.run` do motor com a vigia da memória; devolve o código. `MemoriaCheia` se parou pelo teto e
-    `subprocess.TimeoutExpired` no tempo, como o `run`."""
-    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT)
+    `subprocess.TimeoutExpired` no tempo, como o `run`.
+
+    O temporário do processo (29/11/2026) vai a `TMP_DA_RODADA`, na pasta da rodada, e sai quando ele acaba, termine ou
+    seja morto: o motor morto pelo tempo, pela vigia ou pelo reinício deixava o `openpyxl.*` da planilha no /tmp, e 6 GB
+    deles estouraram a cota de disco do servidor (`nexus/xlsx_sem_temporario.py`)."""
+    tmp = Path(cwd) / TMP_DA_RODADA
+    tmp.mkdir(exist_ok=True)
+    env = dict(env, TMPDIR=str(tmp), TEMP=str(tmp), TMP=str(tmp))
+    try:
+        return _vigiar(subprocess.Popen(cmd, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT), cmd, log, timeout)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _vigiar(p, cmd: list, log, timeout: int) -> int:
     t0 = time.monotonic()
     anotou = 0.0
     while True:

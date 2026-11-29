@@ -46,3 +46,20 @@ def test_o_raio_x_mostra_o_tmp(app, monkeypatch):
         s["logado"], s["admin"] = True, True
     html = c.get("/t/base/raio-x?aba=memoria").get_data(as_text=True)
     assert "O /tmp do usuário do serviço" in html and "tmp*.xlsx" in html and "Última faxina: 28/11 10:00, 7 arquivos" in html
+
+
+def test_o_temporario_do_openpyxl_aparece_num_grupo_so():
+    """29/11/2026: no servidor eles vinham um por linha (openpyxl.9accze65, openpyxl.2md578wg) no Raio-X."""
+    assert F._grupo("openpyxl.9accze65") == F._grupo("openpyxl.2md578wg") == "openpyxl.*"
+
+
+def test_sem_pasta_a_faxina_passa_na_do_processo(tmp_path, monkeypatch):
+    import os
+    import time
+    monkeypatch.setattr(F, "_pastas", lambda: [tmp_path])
+    velho = tmp_path / "openpyxl.velho"
+    velho.write_bytes(b"x")
+    antes = time.time() - 5 * 86400
+    os.utime(velho, (antes, antes))
+    assert F.faxinar()["arquivos"] == 1
+    assert not velho.exists()
