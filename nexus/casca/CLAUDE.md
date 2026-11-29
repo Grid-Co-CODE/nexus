@@ -889,7 +889,8 @@ e `Tela.dentro_de`), fora do menu, com as mesmas abas e o item das Chaves aceso;
 não precisou mexer). Desde 28/11/2026 a última aba é **Mapa base** (Levi: "Mapa base na base quero em chave das
 fontes, deixe uma aba nova para isso!"; `?aba=mapa-base`, `mapa_base_tela.aba_mapa_base`): saiu do menu da Base
 (`dentro_de="chaves-fontes"`), o `/t/base/mapa-base` leva à aba e as rotas da subida seguem nele. No mesmo dia o "Nexus
-IA" (o lugar reservado) saiu da Base ("Tire NEXUS IA de seção"), e a rolagem das duas páginas da plataforma nas abas
+IA" (o lugar reservado) saiu da Base ("Tire NEXUS IA de seção"), e também a Estrutura R02 e a Visão e roadmap, que
+eram só lugares reservados ("pode tirar os dois do menu"), e a rolagem das duas páginas da plataforma nas abas
 (/tokens e /admin/tempo-real) ficou a do Nexus ("o scroll não está no formato nexus"). O `/t/base/chaves-nexus`
 recebe o formulário (POST, só administrador; o GET leva à aba). Código em `nexus/auth/chaves.py`: a chave colada é
 conferida e gravada em `chaves.json` na pasta de dados (`NEXUS_DADOS`, fora do git), CIFRADA com AES-256-GCM

@@ -138,15 +138,9 @@ TORRE = Torre(
         Tela("notificacoes", "Notificações",
              "Que evento avisa quem, por qual canal?",
              "Regras de notificação do Nexus"),
-        Tela("estrutura", "Estrutura R02",
-             "Quais torres, processos e KPIs compõem o book?",
-             "Estrutura O&M (book R02)"),
         Tela("como-usar", "Como usar o Nexus",
              "Como cada tela responde à minha rotina?",
              "Textos de ajuda por tela"),
-        Tela("roadmap", "Visão e roadmap",
-             "Por que o Nexus existe e em que fase está?",
-             "Specs R00 a R13"),
     ],
 )
 
