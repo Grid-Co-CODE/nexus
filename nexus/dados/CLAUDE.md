@@ -438,7 +438,12 @@ Performance nos meses em comum (3 pontos); a disponibilidade da BD (em fração 
 lançado); o expurgo vazio. Ensaio de 27/11: 986 linhas, 01/2025 a 09/2026. **A trava do expurgo** (27/11/2026): a 1ª gravação, do PC, saiu
 sem o expurgo (o PC não tem a carga dos contratos, e sem a cláusula nada sai da conta) e outubro congelou assim; foi
 refeita com `publicar(refazer={"2026-10", "2026-11"})`. Desde então a volta não grava com um aviso de fonte do expurgo na
-conta (`AVISOS_QUE_TRAVAM`: os contratos, a queda da rede, a limitação).
+conta (`AVISOS_QUE_TRAVAM`: os contratos, a queda da rede, a limitação). **Desde 28/11/2026** as usinas do bd_performance têm 2026 pela conta
+do relatório de performance com o SLA de religamento (`fonte = relatorio de performance`, refeita a cada volta), e dois
+livros novos, registrados antes de existir: `nexus_paradas · fato_parada_religamento` (1 linha = 1 parada de 1
+equipamento, foto da hora; IDs, minutos e a situação, sem texto) e `nexus_paradas_decisoes` (`dim_prazo_religamento`, o
+prazo de cada contrato por versão, e `fato_validacao_parada`, a decisão de cada parada com a causa de uma lista
+fechada; só crescem). A regra: `nexus/comando/CLAUDE.md`.
 
 ## Os textos reservados (19/11/2026; `textos_reservados.py`, `ferramentas/textos_reservados.py`)
 

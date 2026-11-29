@@ -30,6 +30,14 @@ também, mesma lógica do PR expurgado"; "Pense que a gente está fazendo uma vi
     (a BD da Thopen tem out e nov/26 zerados: ainda não lançados). Conferida em 09/2026 contra a disponibilidade da
     Performance: 74 de 74 usinas da Thopen iguais;
   - o expurgo não tem registro antes de 10/2026 (o COS começa em 01/10/2026): as colunas expurgadas ficam vazias.
+- **A conta do relatório de performance, com o SLA de religamento** (28/11/2026; `relatorio_kpi`, `relatorio_conta`):
+  as usinas do `bd_performance` (todas menos a Thopen, que tem método próprio) têm 2026 inteiro pela conta do relatório
+  mensal da Performance (Levi: "a performance do relatório é a mais confiável"), `fonte = relatorio de performance`, no
+  lugar da Visão gerencial e do histórico das BDs. O expurgo é o do SLA: a parada religada no prazo do contrato sai, a
+  que passou conta só as horas depois do prazo e vai para análise. Essas linhas são REFEITAS a cada volta, mesmo no mês
+  fechado (`mesclar(trocar_sempre=...)`): a decisão de uma parada antiga na tela Em análise muda o mês dela. Na mesma
+  volta grava o retrato das paradas (`nexus_paradas`). A fonte que não abre (menos de 30 abas de geração, Tickets
+  vazio) não troca nada: as linhas de antes ficam.
 """
 from __future__ import annotations
 
@@ -51,8 +59,11 @@ FATO, TIPO = "kpi_usina_mes", "snapshot_periodico"
 GRAO = "1 linha = 1 usina × 1 mês (o PR e a disponibilidade do mês, com e sem o expurgo do contrato)"
 CHAVE = ("kpi_id",)
 FONTES = (("nexus_performance", "fato_meta_usina_mes"), ("falhas_performance", "disponibilidade_dia"),
-          ("nexus_cos_normalizacoes", "fato_normalizacao"), ("nexus_geracao", "fato_geracao_usina_dia"))
-JANELA_ORIGEM = "desde 10/2026 pela Visão gerencial e antes disso pelo histórico das BDs (nexus_geracao, desde 01/2025)"
+          ("nexus_cos_normalizacoes", "fato_normalizacao"), ("nexus_geracao", "fato_geracao_usina_dia"),
+          ("bd_performance", "as abas de geração"), ("tickets_performance", "Desligamentos"),
+          ("nexus_paradas_decisoes", "dim_prazo_religamento"), ("nexus_paradas_decisoes", "fato_validacao_parada"))
+JANELA_ORIGEM = ("2026 pela conta do relatório de performance (as usinas do bd_performance); a Thopen desde 10/2026 pela "
+                 "Visão gerencial; antes disso pelo histórico das BDs (nexus_geracao, desde 01/2025)")
 LIGADA_POR = "visao gerencial"   # a usina já vem ligada na conta (o cadastro), regra 5
 LIGADA_POR_HIST = "nexus_geracao"
 FONTE_CONTA, FONTE_HIST = "visao gerencial", "historico bd"
@@ -221,17 +232,19 @@ def linhas_do_historico(geracao: list[dict], g: dict, agora: datetime) -> tuple[
     return out, rel
 
 
-def mesclar(banco: list[dict], novas: list[list], hoje: date, refazer=()) -> tuple[list[list], int]:
+def mesclar(banco: list[dict], novas: list[list], hoje: date, refazer=(), trocar_sempre=()) -> tuple[list[list], int]:
     """(as linhas a gravar, quantas ficaram congeladas do banco). O mês congelado que está no banco fica como está; o
     que não está no banco entra pela conta (o 1º retrato dele). A linha do banco que não veio na conta fica. `refazer` =
-    os meses ("AAAA-MM") que a conta troca mesmo congelados (o conserto de um mês gravado errado)."""
+    os meses ("AAAA-MM") que a conta troca mesmo congelados (o conserto de um mês gravado errado); `trocar_sempre` = os
+    kpi_id que a conta troca sempre (os da conta do relatório: a decisão de uma parada muda o mês dela)."""
     i = {c: n for n, c in enumerate(CAB)}
     do_banco = {str(r.get("kpi_id")): [r.get(c, "") for c in CAB] for r in banco or [] if r.get("kpi_id")}
     out, congeladas = dict(do_banco), 0
     for l in novas:
         k = l[i["kpi_id"]]
         mes = str(l[i["data_id_mes"]])
-        if k in do_banco and congelado(f"{mes[:4]}-{mes[4:6]}", hoje) and f"{mes[:4]}-{mes[4:6]}" not in refazer:
+        if (k in do_banco and congelado(f"{mes[:4]}-{mes[4:6]}", hoje) and f"{mes[:4]}-{mes[4:6]}" not in refazer
+                and k not in trocar_sempre):
             congeladas += 1
             continue
         out[k] = l
@@ -285,8 +298,33 @@ def _ultima(base, sessao) -> datetime | None:
 AVISOS_QUE_TRAVAM = ("os contratos", "expurgo")
 
 
+def _com_o_relatorio(novas: list[list], base: str, sessao, agora: datetime, relatorio) -> tuple:
+    """(as linhas com as da conta do relatório no lugar, os kpi_id que trocam sempre, as contagens, a conta). A meta do
+    mês fica a da Visão gerencial (o relatório não tem meta por usina e mês). `relatorio` = a conta pronta (o teste) ou
+    None (lê do banco); a conta que falha ou recusa não troca nada."""
+    from . import relatorio_kpi as RK
+    try:
+        conta = relatorio if relatorio is not None else RK.ler_e_montar(base, sessao, agora)
+    except Exception as e:          # noqa: BLE001 — a conta nova não derruba a de sempre
+        log.warning("a conta do relatório falhou: %s", type(e).__name__)
+        return novas, set(), {"erro": type(e).__name__}, None
+    if conta.get("recusou"):
+        return novas, set(), {"recusou": conta["recusou"]}, None
+    i = {c: n for n, c in enumerate(CAB)}
+    meta = {l[0]: l[i["meta_kwh"]] for l in novas}
+    rel_linhas = []
+    for d in conta.get("linhas") or []:
+        l = [d.get(c, "") for c in CAB]
+        l[i["meta_kwh"]] = meta.get(l[0], "")
+        rel_linhas.append(l)
+    chaves = {l[0] for l in rel_linhas}
+    return ([l for l in novas if l[0] not in chaves] + rel_linhas, chaves,
+            {"linhas": len(rel_linhas), "usinas": (conta.get("rel") or {}).get("usinas"),
+             "em_analise": (conta.get("rel") or {}).get("em_analise")}, conta)
+
+
 def publicar(config, portfolio: dict | None = None, *, sessao=None, agora=None, forcar=False, historico=False,
-             geracao: list[dict] | None = None, refazer=()) -> dict:
+             geracao: list[dict] | None = None, refazer=(), relatorio: dict | None = None) -> dict:
     """Uma volta: confere a última gravação, faz a conta (ou usa o `portfolio` dado, nos testes), mescla com o banco e
     grava se mudou. Devolve só contagens."""
     import requests
@@ -316,12 +354,21 @@ def publicar(config, portfolio: dict | None = None, *, sessao=None, agora=None, 
                                              portfolio, agora)
         chaves = {l[0] for l in novas}
         novas = novas + [l for l in hist if l[0] not in chaves]
-    todas, congeladas = mesclar(banco, novas, agora.date(), refazer)
+    novas, sempre, rel_rel, conta = _com_o_relatorio(novas, base, s, agora, relatorio)
+    todas, congeladas = mesclar(banco, novas, agora.date(), refazer, sempre)
     if len({l[0] for l in todas}) != len(todas):
         return {"recusou": "usina e mês repetidos: o grão quebrou; o livro fica como está"}
     h = sha(todas)
     antes = next((str(r.get("sha_linhas") or "") for r in livros.ler(base, s, LIVRO, "atualizacao")), "")
-    rel = {"linhas": len(todas), "da_conta": len(novas), "congeladas": congeladas, **({"historico": rel_hist} if rel_hist else {})}
+    rel = {"linhas": len(todas), "da_conta": len(novas), "congeladas": congeladas, "relatorio": rel_rel,
+           **({"historico": rel_hist} if rel_hist else {})}
+    if conta and conta.get("paradas_linhas"):
+        try:
+            from . import relatorio_kpi as RK
+            rel["paradas"] = RK.publicar_paradas(base, config["GRIDCO_SQL_TOKEN"], s, conta["paradas_linhas"], agora)
+        except Exception as e:      # noqa: BLE001 — o retrato das paradas não segura o livro dos KPIs (regra 13)
+            log.warning("o retrato das paradas não gravou: %s", type(e).__name__)
+            rel["paradas"] = {"erro": type(e).__name__}
     if h == antes and not forcar:
         return dict(rel, pulou="as linhas não mudaram")
     atu = [agora.isoformat(timespec="seconds"), len(todas), h, congeladas, COMO_LER]

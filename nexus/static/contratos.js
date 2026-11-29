@@ -62,6 +62,7 @@
   function lerEndereco() {
     var r = (location.hash || "").replace(/^#\/?/, "").split("/"), ct = -1, aba = "regras";
     estado.quem = r[0] === "quem";
+    estado.analise = r[0] === "analise";
     if (r[0] === "c") {
       var k = decodeURIComponent(r[1] || "");
       for (var i = 0; i < R.contratos.length; i++) if (R.contratos[i].cliente === k) { ct = i; break; }
@@ -230,8 +231,9 @@
      atividade) é do servidor (`contratos/setores.py`): aqui chegam os ids, e o texto vem das fichas que a página já tem. */
   function vistas() {
     return '<span class="ctr-seg" role="group" aria-label="Vista">' +
-      '<a href="#/"' + (estado.quem ? "" : ' aria-current="page"') + ">Contratos</a>" +
-      '<a href="#/quem"' + (estado.quem ? ' aria-current="page"' : "") + ">Quem cuida de quê</a></span>";
+      '<a href="#/"' + (estado.quem || estado.analise ? "" : ' aria-current="page"') + ">Contratos</a>" +
+      '<a href="#/quem"' + (estado.quem ? ' aria-current="page"' : "") + ">Quem cuida de quê</a>" +
+      '<a href="#/analise"' + (estado.analise ? ' aria-current="page"' : "") + ">Em análise</a></span>";
   }
   function limpo(v) { var t = String(v == null ? "" : v).replace(/\s+/g, " ").trim(); return /^(none|null|—|-)$/i.test(t) ? "" : t; }
   function chipsPrazo(rs, max) {
@@ -848,7 +850,7 @@
   function linhasInd(d, linhas, uid) {
     return linhas.filter(function (l) { return indVisao === "completa" || (indVisao === "kpis" ? l.grupo === "kpi" : l.grupo === "manut"); }).map(function (l) {
       var sub = l.sub || SUB_IND[l.id] || "";
-      return '<tr class="ind-l"><td class="ind-nome">' + esc(l.nome === "Disponibilidade expurgada" ? "Disp. expurgada" : l.nome) + (sub ? " <small>" + esc(sub) + "</small>" : "") + "</td>" +
+      return '<tr class="ind-l"><td class="ind-nome">' + esc(l.nome) + (sub ? " <small>" + esc(sub) + "</small>" : "") + "</td>" +
         d.meses.map(function (m) { return celInd(l.cels[m.id], false, uid + "|" + l.id + "|" + m.id); }).join("") + celInd(l.acum, true, uid + "|" + l.id + "|acum") + "</tr>";
     }).join("");
   }
@@ -877,8 +879,8 @@
       var v = Array.isArray(x[1]) ? (x[1][1] ? x[1][0] + "/" + x[1][1] : "—") : (x[1] || "—");
       return "<div><small>" + x[0] + '</small><b class="' + (x[2] ? "c-" + x[2] : "") + '">' + esc(v) + "</b></div>";
     }).join("") + "</div></section>";
-    h += '<section class="ind-cartao"><h4><i class="ph ph-warning" aria-hidden="true"></i>Fora da meta no ano</h4><div class="ind-prev ind-fora"><div><small>Usina·mês PR</small><b class="' + (r.fora_pr ? "c-critico" : "") + '">' + (r.fora_pr || 0) + "</b></div>" +
-      '<div><small>Usina·mês Disp.</small><b class="' + (r.fora_disp ? "c-alerta" : "") + '">' + (r.fora_disp || 0) + "</b></div></div>" +
+    h += '<section class="ind-cartao"><h4><i class="ph ph-warning" aria-hidden="true"></i>Fora da meta no ano</h4><div class="ind-prev ind-fora"><div><small>Usina·mês PR expurgado</small><b class="' + (r.fora_pr ? "c-critico" : "") + '">' + (r.fora_pr || 0) + "</b></div>" +
+      '<div><small>Usina·mês Disp. expurgada</small><b class="' + (r.fora_disp ? "c-alerta" : "") + '">' + (r.fora_disp || 0) + "</b></div></div>" +
       "<p>" + (r.pior ? esc(r.pior.usina) + " responde por " + r.pior.fora + " dos " + ((r.fora_pr || 0) + (r.fora_disp || 0)) + ' · <a href="' + rota(estado.ct, "pontos") + '">abrir Pontos</a>' : (mt.pr || mt.disp ? "Nenhuma usina fora da meta no ano." : "Sem meta no contrato: grave a meta de PR e a garantia de disponibilidade em Editar dados.")) + "</p></section>";
     return h + "</div>";
   }
@@ -890,13 +892,14 @@
     var a = d.ano, anos = d.anos || [], mt = d.metas || {};
     function rotAno() { return d.meses[0].rot + " – " + d.meses[d.meses.length - 1].rot; }
     var nomeJanela = a.n ? a.n + "º ano contratual" : "Últimos 12 meses";
-    var metaTxt = mt.pr || mt.disp ? [mt.pr ? "PR ≥ " + pctTxt(mt.pr.pct) + "%" : "", mt.disp ? "Disp. expurgada ≥ " + pctTxt(mt.disp.pct) + "%" : ""].filter(Boolean).join(" · ") +
+    var metaTxt = mt.pr || mt.disp ? [mt.pr ? "PR ≥ " + pctTxt(mt.pr.pct) + "%" : "", mt.disp ? "Disponibilidade expurgada ≥ " + pctTxt(mt.disp.pct) + "%" : ""].filter(Boolean).join(" · ") +
       ' <span class="mudo">· ' + esc((mt.pr || mt.disp).origem) + "</span>" : '<span class="mudo">sem meta de PR e de disponibilidade no contrato</span>';
     var h = '<div class="ind-barra"><div class="ind-ano"><button type="button" class="ind-chip" data-ind-ano-abrir aria-expanded="' + indAnoAberto + '"><i class="ph ph-calendar-blank" aria-hidden="true"></i>' + nomeJanela + " <b>" + rotAno() + '</b> <i class="ph ph-caret-down" aria-hidden="true"></i></button>' +
       (indAnoAberto ? '<ul class="ind-anos"><li><button type="button" data-ind-ano="0"' + (!a.n ? ' aria-current="true"' : "") + ">Últimos 12 meses<small>até o mês de hoje; anda sozinho</small></button></li>" +
         anos.slice().reverse().map(function (x) {
           return '<li><button type="button" data-ind-ano="' + x.n + '"' + (x.n === a.n ? ' aria-current="true"' : "") + ">" + x.n + "º ano contratual" + (x.n === anos.length ? " (o de agora)" : "") +
             "<small>" + dBR(x.ini) + " a " + dBR(x.fim) + "</small></button></li>"; }).join("") + "</ul>" : "") + "</div>" +
+      explica("Como se conta o PR e a disponibilidade", TXT_SLA + '<p><a href="#/analise">Abrir as paradas em análise</a></p>') +
       '<span class="ind-chip ind-metas"><i class="ph ph-target" aria-hidden="true"></i>Metas ' + metaTxt + "</span>" +
       '<span class="ind-dir">' + seg("Visão", "data-ind-visao", indVisao, VIS) + '<button type="button" class="ind-chip" data-ind-exportar><i class="ph ph-export" aria-hidden="true"></i>Exportar</button></span></div>';
     h += '<h2 class="ind-so-print">Indicadores · ' + esc(c.cliente) + " · " + nomeJanela.toLowerCase().replace(/^ú/, "ú") + " (" + dBR(a.ini) + " a " + dBR(a.fim) + ")</h2>";
@@ -1131,14 +1134,130 @@
   }
 
   /* ── desenhar e os eventos ──────────────────────────────────────────────────────────────────────────────────────── */
+  /* ── Em análise (28/11/2026): as paradas que passaram do prazo de religamento do contrato ─────────────────────────
+     Levi: "conta as horas que passaram do prazo, mas todos esses casos devem ir para análise [...] uma tela para isso
+     [...] alguém vendo o que aconteceu, a ocorrência ali, a OS em si, e dizendo se aquilo é ou não culpa da grid". A
+     lista e a decisão são do servidor (`torres/comando/paradas_tela.py`); quem decide, ele confere de novo. */
+  var PA = {d: null, carregando: false, erro: "", cliente: "", mes: "", todas: false, marcadas: {}, causa: ""};
+  var DEC_ROT = {nao: "Não é da Grid", parcial: "Só o que passou do prazo", sim: "É da Grid"};
+  function explica(titulo, html) {
+    return '<details class="gc-explica"><summary class="gc-explica-bt" title="Entenda esta tela" aria-label="Entenda esta tela">!</summary>' +
+      '<section class="gc-explica-caixa" aria-label="Entenda esta tela"><p class="gc-explica-t"><b>' + titulo + '</b></p><div class="gc-explica-texto">' + html + "</div></section></details>";
+  }
+  // o que vale para as duas telas (a aba Indicadores e a Em análise): a conta, o SLA e as decisões que podem mudar
+  var TXT_SLA =
+    "<p><b>A conta.</b> O PR e a disponibilidade são os do relatório mensal de performance: a geração e a irradiação do dia (a medida; sem ela, o GHI; sem os dois, a prevista), " +
+    "e as horas de 06 a 18 h de cada parada, pesadas pela potência do equipamento parado. As paradas vêm da planilha de Tickets até 30/09/2026 (no banco ela parou em 14/09: " +
+    "de 15 a 30/09 não há registro) e do COS desde 01/10/2026. A Thopen segue a conta da Visão gerencial no PR.</p>" +
+    "<p><b>O expurgo pelo SLA de religamento.</b> A falta de energia da concessionária e a limitação imposta pela distribuidora saem sempre. A parada religada dentro do prazo do contrato sai da conta. " +
+    "A que passou do prazo, ou ficou sem fim, conta contra a Grid só nas horas depois do prazo e vai para <b>Em análise</b>, até alguém decidir se é ou não culpa da Grid.</p>" +
+    "<p><b>O prazo.</b> O do contrato do cliente para a parada daquele tamanho (a perda contra o corte de cada contrato), contado na janela que o contrato diz. " +
+    "Vale o prazo de resolução quando o contrato tem; senão, o de atendimento vale para a parada inteira. <b>Sem prazo no contrato, 6 horas</b> (decisão da gestão, 28/11/2026).</p>" +
+    "<p><b>O prazo de cada contrato e as decisões da gestão</b> (o contrato sem a tabela, o anexo que diverge, o contrato no nome de outra empresa do grupo) " +
+    "estão no banco, com a cláusula: a lista fica no \"!\" da tela Em análise. Na planilha de Tickets, a coluna \"Responsabilidade da Grid\" (Não, Sim, Parcial) vale como decisão já tomada.</p>" +
+    "<p><b>O documento R00 dos indicadores</b> (o de jan a out/2026) ainda não foi emitido: os ajustes manuais dele não entram aqui, e os números podem ser diferentes dos dele.</p>";
+  function hm(iso) { return iso ? String(iso).slice(8, 10) + "/" + String(iso).slice(5, 7) + " " + String(iso).slice(11, 16) : ""; }
+  // o fim no mesmo dia do início leva só a hora (28/11 12:45 → 15:55)
+  function intervalo(x) {
+    if (x.aberta) return esc(hm(x.inicio)) + ' → <span class="ctr-pill t-alerta">sem fim</span>';
+    return esc(hm(x.inicio)) + " → " + esc(String(x.fim).slice(0, 10) === String(x.inicio).slice(0, 10) ? String(x.fim).slice(11, 16) : hm(x.fim));
+  }
+  function carregarAnalise() {
+    if (PA.carregando) return;
+    PA.carregando = true; PA.erro = "";
+    var q = "paradas.json?cliente=" + encodeURIComponent(PA.cliente) + "&mes=" + encodeURIComponent(PA.mes) + (PA.todas ? "&todas=1" : "");
+    pedir(CAMINHO + q).then(function (d) {
+      PA.carregando = false;
+      if (!d || !d.ok) { PA.erro = (d && d.erro) || "a lista não veio"; PA.d = null; } else PA.d = d;
+      var pz = raiz.querySelector("[data-pa-prazos]"); if (pz && PA.d) pz.innerHTML = prazosAnalise(PA.d.prazos || []);
+      var el = raiz.querySelector("[data-pa-corpo]"); if (el) el.innerHTML = corpoAnalise();
+    }).catch(function (e) { PA.carregando = false; PA.erro = (e && e.message) || "a rede falhou"; var el = raiz.querySelector("[data-pa-corpo]"); if (el) el.innerHTML = corpoAnalise(); });
+  }
+  // o prazo de cada contrato, como está no banco (`dim_prazo_religamento`, a versão de agora): o nível, o prazo, a
+  // janela, a cláusula e a decisão da gestão. Fica no "!", não no repositório (os prazos são do contrato)
+  function prazosAnalise(lista) {
+    if (!lista.length) return '<p><b>Os prazos dos contratos</b> ainda não estão no banco: vale 6 h para todos.</p>';
+    return '<p><b>O prazo de cada contrato</b></p><table class="ctr-tab pa-prazos"><thead><tr><th>Contrato</th><th>Prazo</th><th>Janela</th><th>No contrato</th></tr></thead><tbody>' +
+      lista.map(function (p) {
+        return "<tr><td>" + esc(p.cliente) + (p.usina ? " <small>(" + esc(p.usina) + ")</small>" : "") + "</td><td>" + esc(p.prazo) + (p.tipo ? '<small class="pa-sub">' + esc(p.tipo) + "</small>" : "") +
+          "</td><td>" + esc(p.janela) + "</td><td>" + esc(p.fonte) + (p.decisao ? '<small class="pa-sub">' + esc(p.decisao) + "</small>" : "") + "</td></tr>";
+      }).join("") + "</tbody></table>";
+  }
+  function vAnalise() {
+    var h = '<div class="ctr-topo">' + escolha(opcoes(), -1) + vistas() + "</div>";
+    h += '<section class="qc-folha"><div class="gc-titulo-explica"><h2 class="qc-h">Paradas em análise</h2>' +
+      explica("Entenda esta tela", "<p>As paradas que passaram do prazo de religamento do contrato, ou ficaram sem fim. Para cada uma: o que aconteceu (do COS ou da planilha de Tickets), a OS, o prazo e quanto passou. " +
+        "<b>Não é da Grid</b> tira a parada da conta; <b>Só o que passou do prazo</b> deixa contar só as horas depois do prazo (é o que a conta já faz enquanto ninguém decide); <b>É da Grid</b> faz a parada inteira contar. " +
+        "A decisão vale na hora para esta lista; o PR e a disponibilidade do mês mudam na volta seguinte do livro (de hora em hora). " +
+        "Quem decide: a Performance, o gestor de contratos, a supervisão de campo e o administrador; os outros veem a lista.</p>" + TXT_SLA +
+        '<div data-pa-prazos><p class="mudo">Lendo os prazos dos contratos…</p></div>') +
+      '</div><div data-pa-corpo><p class="mudo">Lendo as paradas…</p></div></section>';
+    setTimeout(carregarAnalise, 0);
+    return h;
+  }
+  function corpoAnalise() {
+    if (PA.carregando && !PA.d) return '<p class="mudo">Lendo as paradas…</p>';
+    if (PA.erro) return '<p class="c-critico">Não li as paradas: ' + esc(PA.erro) + ".</p>";
+    var d = PA.d; if (!d) return "";
+    function opc(lista, atual, todos) { return '<option value="">' + todos + "</option>" + lista.map(function (x) { return '<option value="' + esc(x) + '"' + (x === atual ? " selected" : "") + ">" + esc(x) + "</option>"; }).join(""); }
+    var meses = (d.meses || []).map(function (m) { return m; });
+    var h = '<div class="pa-barra"><label>Cliente <select data-pa-cliente>' + opc(d.clientes || [], PA.cliente, "todos") + "</select></label>" +
+      '<label>Mês <select data-pa-mes>' + opc(meses, PA.mes, "todos") + "</select></label>" +
+      '<label class="pa-check"><input type="checkbox" data-pa-todas' + (PA.todas ? " checked" : "") + "> mostrar as já decididas</label>" +
+      '<span class="mudo">' + d.total + (d.total === 1 ? " parada" : " paradas") + (d.cortou ? " (as " + d.itens.length + " mais novas)" : "") + "</span></div>";
+    if (d.pode_decidir) {
+      var marc = Object.keys(PA.marcadas).filter(function (k) { return PA.marcadas[k]; }).length;
+      h += '<div class="pa-barra pa-decidir"><label>Causa <select data-pa-causa><option value="">escolha</option>' + Object.keys(d.causas || {}).map(function (k) {
+        return '<option value="' + esc(k) + '"' + (k === PA.causa ? " selected" : "") + ">" + esc(d.causas[k]) + "</option>"; }).join("") + "</select></label>" +
+        '<span class="mudo">' + (marc ? marc + (marc === 1 ? " marcada" : " marcadas") + ":" : "Marque as paradas ou decida na linha:") + "</span>" +
+        (marc ? '<span class="ctr-seg" role="group" aria-label="Decidir as marcadas">' + ["nao", "parcial", "sim"].map(function (k) {
+          return '<button type="button" data-pa-dec="' + k + '" data-pa-ids="*">' + DEC_ROT[k] + "</button>"; }).join("") + "</span>" : "") + "</div>";
+    }
+    if (!d.itens.length) return h + '<div class="ctr-vazio"><p>Nenhuma parada em análise' + (PA.cliente || PA.mes ? " com esse filtro" : "") + ".</p></div>";
+    h += '<div class="ctr-rol"><table class="ctr-tab pa-tab"><thead><tr>' + (d.pode_decidir ? '<th><input type="checkbox" data-pa-marca-todas aria-label="Marcar todas"></th>' : "") +
+      "<th>Usina · equipamento</th><th>Início → fim</th><th class=\"r\">Parada</th><th class=\"r\">Prazo</th><th class=\"r\" title=\"As horas de sol depois do prazo: é o que conta contra a Grid enquanto ninguém decide\">Passou do prazo</th><th>OS</th><th>O que aconteceu</th><th>Decisão</th></tr></thead><tbody>";
+    d.itens.forEach(function (x) {
+      var dec = x.decisao ? '<span class="ctr-pill ' + (x.decisao === "nao" ? "t-ok" : x.decisao === "sim" ? "t-critico" : "t-alerta") + '">' + esc(DEC_ROT[x.decisao] || x.decisao) + "</span>" +
+        '<small class="pa-sub">' + esc((d.causas || {})[x.causa] || "") + (x.decisao_origem ? (x.causa ? " · " : "") + esc(x.decisao_origem) : "") + "</small>" : "";
+      var botoes = d.pode_decidir ? '<span class="ctr-seg pa-seg" role="group" aria-label="Decidir esta parada">' + ["nao", "parcial", "sim"].map(function (k) {
+        return '<button type="button" data-pa-dec="' + k + '" data-pa-ids="' + esc(x.id) + '" title="' + DEC_ROT[k] + '">' + (k === "nao" ? "Não" : k === "sim" ? "Sim" : "Parcial") + "</button>"; }).join("") + "</span>" : "";
+      h += "<tr>" + (d.pode_decidir ? '<td><input type="checkbox" data-pa-marca="' + esc(x.id) + '"' + (PA.marcadas[x.id] ? " checked" : "") + ' aria-label="Marcar"></td>' : "") +
+        "<td><b>" + esc(x.usina) + "</b> · " + esc(x.equipamento) + '<small class="pa-sub">' + esc(x.cliente) + (x.peso != null ? " · " + pct(x.peso, 0) + "% da usina" : "") + "</small></td>" +
+        '<td class="pa-nw">' + intervalo(x) + '<small class="pa-sub">' + esc(x.fonte) + " · " + esc(String(x.inicio).slice(0, 4)) + "</small></td>" +
+        '<td class="r pa-nw">' + esc(x.duracao) + '</td><td class="r pa-nw">' + esc(x.prazo) + (x.prazo_padrao ? '<small class="pa-sub" title="Sem prazo no contrato: o padrão da gestão">padrão</small>' : "") + "</td>" +
+        '<td class="r pa-nw"><b>' + esc(x.contra) + "</b></td>" +
+        "<td>" + (x.os ? '<button type="button" class="ctr-gav-os" data-pa-os="' + esc(x.os) + '" title="Abrir o card da OS">' + esc(x.os) + "</button>" : '<span class="mudo">sem OS</span>') + "</td>" +
+        '<td class="pa-relato">' + esc([x.falha, x.protecoes ? "proteção " + x.protecoes : ""].filter(Boolean).join(" · ")) + (x.relato ? '<small class="pa-sub" title="' + esc(x.relato) + '">' + esc(x.relato.length > 160 ? x.relato.slice(0, 157) + "…" : x.relato) + "</small>" : "") + "</td>" +
+        "<td>" + (dec || botoes) + (dec && d.pode_decidir ? '<div class="pa-redecidir">' + botoes + "</div>" : "") + "</td></tr>";
+    });
+    return h + "</tbody></table></div>";
+  }
+  function decidirParadas(ids, decisao) {
+    if (!PA.causa) { toast("Escolha a causa antes de decidir."); var s = raiz.querySelector("[data-pa-causa]"); if (s) s.focus(); return; }
+    pedir(CAMINHO + "paradas/decidir", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ids: ids, decisao: decisao, causa: PA.causa})}).then(function (r) {
+      if (!r || !r.ok) { toast((r && r.erro) || "Não gravou: tente de novo."); return; }
+      toast(r.gravadas + (r.gravadas === 1 ? " parada decidida." : " paradas decididas.") + " O número do mês muda na próxima volta do livro.");
+      PA.marcadas = {}; carregarAnalise();
+    }).catch(function (e) { toast((e && e.message) || "A rede falhou: nada gravou."); });
+  }
   function render() {
     fechaEscolha(false);
     var antes = estado.ct;
     lerEndereco();
     if (estado.ct !== antes) { estado.soAditivo = false; estado.verRegras = "todas"; estado.mesCal = 0; estado.indAno = null; }
     raiz.innerHTML = (R.erro_edicoes ? '<p class="c-alerta" role="status" style="margin:0 0 8px">' + esc(R.erro_edicoes) + "</p>" : "") +
-      (estado.ct >= 0 ? vCliente(R.contratos[estado.ct]) : estado.quem ? vQuem() : vTodos());
+      (estado.ct >= 0 ? vCliente(R.contratos[estado.ct]) : estado.quem ? vQuem() : estado.analise ? vAnalise() : vTodos());
   }
+  raiz.addEventListener("change", function (e) {
+    var t = e.target, corpo = raiz.querySelector("[data-pa-corpo]");
+    if (!corpo || !corpo.contains(t)) return;
+    if (t.matches("[data-pa-cliente]")) { PA.cliente = t.value; carregarAnalise(); }
+    else if (t.matches("[data-pa-mes]")) { PA.mes = t.value; carregarAnalise(); }
+    else if (t.matches("[data-pa-todas]")) { PA.todas = t.checked; carregarAnalise(); }
+    else if (t.matches("[data-pa-causa]")) { PA.causa = t.value; }
+    else if (t.matches("[data-pa-marca]")) { PA.marcadas[t.getAttribute("data-pa-marca")] = t.checked; corpo.innerHTML = corpoAnalise(); }
+    else if (t.matches("[data-pa-marca-todas]")) { (PA.d && PA.d.itens || []).forEach(function (x) { if (!x.decisao) PA.marcadas[x.id] = t.checked; }); corpo.innerHTML = corpoAnalise(); }
+  });
   window.addEventListener("hashchange", function () {
     render();
     if (estado.aba !== ultimaAba || estado.ct !== ultimoCt) window.scrollTo(0, 0);
@@ -1146,6 +1265,11 @@
   });
   raiz.addEventListener("click", function (e) {
     var b;
+    if ((b = e.target.closest("[data-pa-dec]"))) {
+      var ids = b.getAttribute("data-pa-ids") === "*" ? Object.keys(PA.marcadas).filter(function (k) { return PA.marcadas[k]; }) : [b.getAttribute("data-pa-ids")];
+      if (ids.length) decidirParadas(ids, b.getAttribute("data-pa-dec"));
+      return; }
+    if ((b = e.target.closest("[data-pa-os]"))) { if (window.NexusOsCard) window.NexusOsCard.abrirFolio(b.getAttribute("data-pa-os"), {}); return; }
     var cAtual = estado.ct >= 0 ? R.contratos[estado.ct] : null;
     if ((b = e.target.closest("[data-prior]"))) { e.stopPropagation(); var on = b.getAttribute("aria-pressed") !== "true";
       leve(cAtual, "regra", b.getAttribute("data-prior").split(","), "alteracao", {prioritaria: on ? "sim" : "nao"}, on ? "Marcada como prioritária." : "Tirada das prioritárias."); return; }

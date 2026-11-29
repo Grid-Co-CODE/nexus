@@ -67,6 +67,8 @@ RESUMO = {
     "decisao_vinculo_os": "A OS do Fracttal vinculada a cada falha de string e de tracker",
     "meta_usina_mes": "Quanto cada usina gerou no mês contra a meta, pelo Gerencial",
     "kpi_usina_mes": "O PR e a disponibilidade de cada usina no mês, com e sem expurgo",
+    "parada_religamento": "Cada parada de usina com o prazo de religamento do contrato",
+    "validacao_parada": "A decisão de cada parada fora do prazo: é ou não culpa da Grid",
     "desempenho_usina_dia": "A geração, o POA e o PR de cada usina dia a dia, contra a meta",
     "disponibilidade_os": "As OS de religamento e corretiva que tiraram disponibilidade",
     "disponibilidade_os_dia": "Quanto cada OS tirou da disponibilidade em cada dia",
@@ -276,6 +278,11 @@ PARA_QUE = {
     "decisao_cobertura": "Guarda cada decisão de incluir ou tirar uma usina de uma fonte do tempo real, tomada por um "
                          "administrador na tela Fontes do tempo real. A Plataforma de Performance lê esta tabela e só "
                          "coleta e mostra as usinas incluídas; usina nova numa fonte espera a liberação.",
+    "parada_religamento": "Guarda cada parada de usina (a da planilha de Tickets e, desde outubro, a do COS) com o prazo "
+                          "de religamento do contrato e se a usina voltou dentro dele. A que passou do prazo vai para "
+                          "análise; é daqui que sai a disponibilidade expurgada dos contratos.",
+    "validacao_parada": "Guarda a decisão de cada parada que passou do prazo do contrato: é culpa da Grid, não é, ou só o "
+                        "que passou do prazo. Quem decide é a Performance, o gestor do contrato ou a supervisão de campo.",
     "kpi_usina_mes": "Guarda, para cada usina e cada mês, o PR e a disponibilidade com e sem o expurgo do contrato (a "
                      "queda da rede e a limitação imposta), já calculados pela conta da Visão gerencial, e a potência para "
                      "a média do contrato. A aba Indicadores dos contratos lê daqui sem refazer a conta; o mês fechado "

@@ -28,7 +28,8 @@ muito boa"; e "construa o que você sugere"). PRD e tarefas no formato do Taskma
 | `avisos.py` + `../casca/__init__.py` (`_avisos_do_sino`, `POST /t/comando/aviso/lida`) | Os avisos das OS de cada pessoa no sino ("OS x concluída pelo técnico", "Sua solicitação gerou uma OS" e, desde 08/11/2026, "OS x criada para você"; desde 11/11/2026, tudo da OS da solicitação, com a cancelada; desde 22/11/2026, a OS pausada, em três linhas) e o Marcar como lida: o livro `nexus_avisos · fato_evento_aviso` |
 | `demandas_regras.py` + `demandas.py` + `../torres/comando/demandas_tela.py` | As demandas entre setores (12/11/2026): a regra do prazo e dos avisos, o livro `nexus_demandas` e as telas (o bloco da Caixa, a Nova demanda, os Temas do setor e o sininho); ver a seção abaixo |
 | `carteira_ia.py` + `dossie_cliente.py` | O dossiê da carteira para a Nexus IA do Comando › Usinas e o dossiê do cliente em .md, com as UFVs pontuadas (16/11/2026); ver as seções abaixo |
-| `kpi_mes.py` | O livro `nexus_kpi_usina_mes` (27/11/2026): o PR e a disponibilidade de cada usina e mês, com e sem o expurgo do contrato, da conta da Visão gerencial, gravado de hora em hora (:47) só quando muda, o mês fechado congelado no dia 11 do seguinte; a aba Indicadores dos contratos lê dele (`nexus/contratos/CLAUDE.md`). `NEXUS_KPI_PUBLICAR=0` desliga |
+| `kpi_mes.py` | O livro `nexus_kpi_usina_mes` (27/11/2026): o PR e a disponibilidade de cada usina e mês, com e sem o expurgo do contrato, da conta do relatório de performance (desde 28/11/2026, as usinas do bd_performance em 2026) e da Visão gerencial (a Thopen), gravado de hora em hora (:47) só quando muda, o mês fechado congelado no dia 11 do seguinte; a aba Indicadores dos contratos lê dele (`nexus/contratos/CLAUDE.md`). `NEXUS_KPI_PUBLICAR=0` desliga |
+| `relatorio_conta.py` + `relatorio_kpi.py` + `../torres/comando/paradas_tela.py` | A conta do relatório mensal de performance e o SLA de religamento (28/11/2026): o PR do gerador da Performance, as paradas (planilha de Tickets e COS) com o prazo do contrato, os livros `nexus_paradas` e `nexus_paradas_decisoes` e a tela Comando › Contratos › Em análise; ver a seção abaixo |
 | `gerencial.py` + `../torres/comando/gerencial_tela.py` + `comando/gerencial.html` + `static/gerencial.js` e `.css` | A Visão gerencial (teste), 19/11/2026: o portfólio que afunila (portfólio → cliente → usina) e a nota de cumprimento do contrato por usina; ver a seção abaixo |
 | `insights_portfolio.py` + `../torres/comando/insights_tela.py` + `comando/_insights_portfolio.html` + `static/comando-insights.js` | O Comando › Nexus Insights com a Nexus IA no alto e o portfólio em funil (19/11/2026): cliente → porquê → usina → prontuário; ver a seção abaixo |
 | `solicitacoes_fracttal.py` | As solicitações do Fracttal que viraram OS (REST `work_requests`, por trás, a cada 5 min, na memória) e o motivo das OS delas canceladas, para os avisos de quem pediu (11/11/2026); desde 12/11/2026 também o mapa OS → quem pediu, da leitura inteira (~400 dias, 100 por página, uma vez por dia), para o filtro Solicitante do Histórico de OS (`ligar_historico`, o gancho da ponte). Desde 16/11/2026 o solicitante de cada OS sai de um índice montado uma vez por leitura (`_da_leitura`), e a `versao_do_mapa` só muda quando o solicitante de alguma OS muda (ela faz o Histórico refazer as linhas guardadas; com a hora da leitura no lugar, isso era de 5 em 5 min) |
@@ -1633,3 +1634,27 @@ cruzamento com a planilha de tickets. Em 22/11: "agora segue com o cálculo dos 
   maior, 50); por cliente em outubro, sem → com: Thopen 71 → 81, Athon 78 → 89, Axis 50 → 59, GreenYellow 78 → 82. Os
   clientes sem cláusula de exclusão (Renogrid, E1, Sal Energia, Qair, Elis Energia, Faro) não mudam.
 - Prova: `tests/test_comando_expurgos_22_11.py` (contratos e números de mentira, a montagem inteira).
+
+## A conta do relatório de performance e o SLA de religamento (28/11/2026; `relatorio_conta.py`, `relatorio_kpi.py`)
+
+O porquê e as decisões do Levi estão no `nexus/contratos/CLAUDE.md` ("O PR e a disponibilidade pela conta do
+relatório"). Aqui, a conta:
+- **PR** = Σ geração ÷ Σ dias (irradiação efetiva × fator de temperatura × kWp da UFV ÷ 1000), as regras do
+  `perdas_novas.py` do Relatorios_Grid portadas uma a uma (`ipoa_ok_dia`, o GHI de 1 a 12, a prevista ÷ dias do mês). A
+  geração é a soma dos inversores; o multimedidor só nas três da Apolo que o usam. O fator de temperatura só com o
+  coeficiente da Info Geral; a Apolo sem ele. Duas abas da mesma usina (o nome antigo e o novo) contam o dia uma vez.
+- **Disponibilidade** = 1 − Σ (horas de 06 a 18 h × peso) ÷ (dias até ontem × 12); o peso é a potência do equipamento ÷
+  a da UFV (aba Equipamentos). Sem a potência do equipamento, a parada fica fora da conta e conta em `paradas_sem_potencia`.
+  A expurgada só soma as horas depois do `corte` de cada parada (`relatorio_conta.classificar`).
+- **PR expurgado** = (geração + a energia que saiu) ÷ o mesmo denominador; a energia que saiu = horas antes do corte ÷ 12 ×
+  irradiação efetiva do dia × kWp do equipamento ÷ 1000, mais a limitação imposta pela distribuidora (a causa diz
+  "restri": horas × kW ÷ 1000 × (1 − a fração que ficou)).
+- **O prazo** no nível que o peso atinge, contado só na janela do contrato (`fim_do_prazo`), com o prazo de fim de semana
+  quando o contrato tem; a regra da usina ("cliente|pedaço do nome") vence a do cliente.
+- **A parada da planilha sem fim** conta até 01/10/2026, quando o COS assume (a Ibirapuã I ficou "aberta" desde 09/01).
+- **O livro:** `kpi_mes.publicar` chama `relatorio_kpi.ler_e_montar` (uns 25 s de leitura, menos de 1 s de conta); as
+  linhas dele trocam as de antes mesmo no mês fechado (`mesclar(trocar_sempre=)`), com a meta da Visão gerencial; a
+  fonte que não abre (menos de 30 abas, Tickets vazio) não troca nada. Na mesma volta grava o retrato das paradas
+  (`nexus_paradas · fato_parada_religamento`, só quando o sha muda). A decisão da tela vai ao `nexus_paradas_decisoes ·
+  fato_validacao_parada` (só cresce); vale a mais nova de cada parada, depois a coluna da planilha.
+- Prova: `tests/test_comando_relatorio_conta_28_11.py` e `tests/test_comando_relatorio_kpi_28_11.py`.

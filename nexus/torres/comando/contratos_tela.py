@@ -340,8 +340,10 @@ def _usinas_kpi(cliente: str):
         meses, exp = dict(u.get("meses") or {}), dict(u.get("com_expurgo") or {})
         for mid, v in (kpi.get(u["uid"]) or {}).items():
             com_dado.add(mid)
-            if g is not None and mid >= mes_hoje and (meses.get(mid) or {}).get("pr") is not None:
-                continue                         # o mês em curso: a conta de agora, mais nova que o livro
+            if (g is not None and mid >= mes_hoje and (meses.get(mid) or {}).get("pr") is not None
+                    and v.get("fonte") != KM_RELATORIO):
+                continue                         # o mês em curso: a conta de agora, mais nova que o livro (a do
+                #                                  relatório só existe no livro: vale ela, como nos meses fechados)
             meses[mid] = {**(meses.get(mid) or {}), "pr": v["pr"], "disp": v["disp"], "fonte": v.get("fonte") or ""}
             exp[mid] = {k: x for k, x in (("pr", v["pr_exp"]), ("disp", v["disp_exp"])) if x is not None}
         u["meses"], u["com_expurgo"] = meses, exp
@@ -417,6 +419,7 @@ def contratos_indicadores():
 # célula (usina ou o contrato inteiro, uma linha, um mês ou o acumulado) se explica: as OS do PCM com o estado e as
 # datas, os serviços de zeladoria com a data, o PR e a disponibilidade com a meta, o expurgo e a conta. Só lê: as fontes
 # são as mesmas da aba, nas cópias que já estão na memória.
+KM_RELATORIO = "relatorio de performance"     # a fonte das linhas da conta do relatório (`relatorio_kpi.FONTE_KPI`)
 _ROT_LINHA = {"MPM": "MPM", "MPS": "MPS", "MPA": "MPA", "rocada": "Supressão vegetal", "lavagem": "Lavagem de módulos",
               "pr": "PR", "pr_exp": "PR expurgado", "disp": "Disponibilidade", "disp_exp": "Disponibilidade expurgada"}
 
@@ -538,6 +541,7 @@ def contratos_indicadores_celula():
         meta = (mt["pr"] if e_pr else mt["disp"]) or {}
         metas_bd = _metas_pr_bd(alvo, nomes) if e_pr and not meta else {}
         clausulas: set = set()
+        relatorio_na_gaveta = False
         for u in sorted((usinas[x] for x in alvo), key=lambda x: -(x.get("mwp") or 0)):
             for mid in ids:
                 mm = (u.get("meses") or {}).get(mid) or {}
@@ -553,11 +557,17 @@ def contratos_indicadores_celula():
                     extra = ""
                 # o original (sem o expurgo) e o porquê (Levi, 27/11/2026: "quando a pessoa clicar na expurgada, ele pode
                 # ver a original e entender por que aquilo ali está expurgado"): o texto do item da nota do contrato
+                if mm.get("fonte") == KM_RELATORIO:
+                    relatorio_na_gaveta = True
                 if expurgado:
                     o = mm.get("pr") if e_pr else mm.get("disp")
                     o = o if o is not None and (not e_pr or 0 < o <= I.PR_MAX) else None
                     if mm.get("fonte") == "historico bd":
                         extra = "do histórico das BDs: antes de 10/2026 não há registro de expurgo" + (" · " + extra if extra else "")
+                    elif mm.get("fonte") == KM_RELATORIO:
+                        if o is not None and v is not None:
+                            extra = ((f"original {_br(o)}%" + (" (o expurgo não mudou)" if round(o, 2) == round(v, 2) else ""))
+                                     + (" · " + extra if extra else ""))
                     elif o is not None and v is not None:
                         extra = ((f"original {_br(o)}%" + (" (o expurgo não mudou)" if round(o, 2) == round(v, 2) else ""))
                                  + (" · " + extra if extra else ""))
@@ -581,16 +591,28 @@ def contratos_indicadores_celula():
                                       "val": _br(v) + "%" if v is not None else "s/d", "tom": I.tom_kpi(v, mu), "extra": extra})
         out["numeros"] = [{"rot": "Meta do contrato" if meta else "Meta", "val": (_br(meta["pct"]) + "%") if meta.get("pct") is not None
                            else ("por usina, da BD Performance" if e_pr else "sem meta")}]
-        if expurgado and out["textos"]:
+        if expurgado and relatorio_na_gaveta:
+            out["textos"].insert(0, "Por que o número mudou: pelo SLA de religamento do contrato, a parada religada no "
+                                    "prazo sai da conta; a que passou do prazo conta só as horas depois dele e vai para "
+                                    "Em análise, até alguém decidir se é ou não culpa da Grid. A falta de energia da "
+                                    "concessionária e a limitação imposta pela distribuidora saem sempre.")
+        elif expurgado and out["textos"]:
             out["textos"].insert(0, "Por que o número mudou: o expurgo do contrato tira da conta a queda da rede e a limitação "
                                     "imposta (as horas e a energia que não são da Grid)"
                                     + (", " + "; ".join(sorted(clausulas)) if clausulas else "") + ".")
-        out["fonte"] = ("O livro do PR e da disponibilidade de cada usina e mês (a conta da Visão gerencial já feita, de hora em "
-                        "hora; o mês fechado congela no dia 11 do seguinte): o PR que a Performance publica (desde 10/2026) e a "
-                        "disponibilidade do Fracttal e do COS. " + ("Com o expurgo do contrato: a queda da rede e a limitação "
-                        "imposta saem da conta. " if expurgado else "Sem o expurgo do contrato. ") + "O contrato pondera pela potência. "
-                        "Meta: " + (meta.get("origem") or ("a da BD Performance (Info Mensal) e da BD Thopen (Dados Mensais 2026), por usina e mês" if e_pr else "o contrato não traz")) + ".")
-        if any(i < "2026-10" for i in ids):
+        if relatorio_na_gaveta:
+            out["fonte"] = ("O livro do PR e da disponibilidade de cada usina e mês, pela conta do relatório mensal de "
+                            "performance (a geração e a irradiação do bd_performance; as paradas da planilha de Tickets até "
+                            "30/09/2026 e do COS desde 01/10/2026). " + ("Com o expurgo pelo SLA de religamento de cada "
+                            "contrato. " if expurgado else "Sem o expurgo: toda parada conta, menos a falta de energia da "
+                            "concessionária. ") + "O contrato pondera pela potência. A Thopen segue a conta da Visão gerencial.")
+        else:
+            out["fonte"] = ("O livro do PR e da disponibilidade de cada usina e mês (a conta da Visão gerencial já feita, de hora em "
+                            "hora; o mês fechado congela no dia 11 do seguinte): o PR que a Performance publica (desde 10/2026) e a "
+                            "disponibilidade do Fracttal e do COS. " + ("Com o expurgo do contrato: a queda da rede e a limitação "
+                            "imposta saem da conta. " if expurgado else "Sem o expurgo do contrato. ") + "O contrato pondera pela potência. "
+                            "Meta: " + (meta.get("origem") or ("a da BD Performance (Info Mensal) e da BD Thopen (Dados Mensais 2026), por usina e mês" if e_pr else "o contrato não traz")) + ".")
+        if any(i < "2026-10" for i in ids) and not relatorio_na_gaveta:
             out["textos"].append("Antes de 10/2026 o banco não tem o PR nem a disponibilidade por mês: esses meses ficam sem dado.")
     resp = jsonify(out)
     resp.headers["Cache-Control"] = "no-store"

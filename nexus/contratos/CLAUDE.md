@@ -236,9 +236,53 @@ visão gerencial para o CEO, para os heads darem uma olhada, vai ser muito impor
 - **Medido em 26/11/2026** com os dados reais, na cópia de prova: cerca de 1 s por contrato; na 2C, as 661 tarefas do PCM
   e as 5 usinas do Radar ligaram todas.
 - **Falta (fase 2):** o relatório de aniversário em PDF, guardado congelado no ano que fechou; o histórico de PR e
-  disponibilidade antes de 10/2026 (a Performance); MPM, MPS e MPA no banco (hoje o arquivo do PCM, por nome); o Radar
+  disponibilidade de jan a set/2026, a refazer pela conta do relatório mensal de performance, com o SLA abaixo; MPM, MPS e MPA no banco (hoje o arquivo do PCM, por nome); o Radar
   ligado ao cadastro; o planejado do Radar (diarista), que não está nas tabelas copiadas; a ligação contrato × usina para o cliente com vários contratos.
 - Prova: `tests/test_contratos_indicadores_26_11.py` e `tests/test_comando_kpi_mes_27_11.py` (o livro).
+
+### O PR e a disponibilidade pela conta do relatório, com o SLA de religamento (28/11/2026)
+
+Pedidos do Levi: "a performance do relatório é a mais confiável"; "PR tem que ser calculado de acordo com o relatório";
+o expurgo é "pelo SLA de religamento [...] Se foi dentro do SLA, tranquilo [...] Se não for, aí você deixa calculado
+automático, mas bota assim para em análise"; o SLA é o do contrato e, "se não tiver, [...] 6 horas. E aí a gente tem que
+documentar isso". O código: `nexus/comando/relatorio_conta.py` (a conta, pura), `relatorio_kpi.py` (as fontes e os
+livros) e `torres/comando/paradas_tela.py` (a tela); a regra da conta está no `nexus/comando/CLAUDE.md`.
+- **O que muda no livro dos KPIs:** as usinas do `bd_performance` (todas menos a Thopen) têm 2026 inteiro pela conta do
+  gerador do relatório mensal, `fonte = relatorio de performance`, refeito a cada volta (a decisão de uma parada antiga
+  muda o mês dela). Conferido em 28/11/2026: o PR bate com o porte dos PDFs em 396 de 397 usina·mês. A Thopen segue a
+  Visão gerencial no PR (método próprio; a geração dela é o `bd_thopen`); as paradas dela entram na lista Em análise.
+- **A parada:** a da planilha de Tickets até 30/09/2026 (no banco ela parou em 14/09; de 15 a 30/09 não há registro em
+  lugar nenhum) e a do COS desde 01/10/2026, uma por equipamento. A falha de comunicação não é parada. A falta de energia
+  da concessionária sai sempre. A "Queda de energia" da planilha é a usina desligada pela proteção: o relatório da
+  Performance a tirava sempre, e com o SLA ela é a que se RELIGA e entra no prazo (decisão de 28/11/2026, porque o Levi
+  falou em "SLA de religamento"; volta a sair sempre mudando a classe `rede` em `relatorio_kpi`).
+- **O prazo é o do contrato do cliente**, no nível que a parada atinge (a potência do equipamento parado ÷ a da usina,
+  contra o corte de cada contrato), contado só na janela do contrato. Vale o prazo de resolução quando o contrato tem um;
+  senão, o de atendimento ou chegada vale para a parada inteira (abrir a OS, chegar e religar). **Sem prazo no contrato,
+  6 horas** (RenoGrid e GD Energy: a proposta com a tabela não veio no PDF; Qair: sem contrato na pasta). Os prazos de
+  cada cliente moram no banco (`nexus_paradas_decisoes · dim_prazo_religamento`, uma versão por mudança, com a cláusula,
+  a página e a decisão da gestão), gravados por `ferramentas/prazos_religamento.py` a partir do arquivo da leitura dos
+  PDFs, que fica fora do repositório (a pasta de dados). Nada do contrato vai para cá.
+- **Fora do prazo:** contam contra a Grid só as horas DEPOIS do prazo, e toda parada assim vai para **Em análise**
+  (Levi: "conta as horas que passaram do prazo, mas todos esses casos devem ir para análise"). A decisão: "Não é da
+  Grid" (nada conta), "Só o que passou do prazo" e "É da Grid" (a parada inteira), com a causa de uma lista fechada.
+- **As decisões da gestão de 28/11/2026** (o anexo que vale quando dois divergem, o cliente cujo campo passou para a
+  Grid, o contrato no nome de outra empresa do grupo) vão no campo `decisao` do prazo, no banco, e a tela as mostra no
+  "!" da Em análise, na lista dos prazos (`paradas_tela.prazos_para_tela`): o prazo de cliente não entra no repositório.
+  A coluna "Responsabilidade da Grid Co.?" da planilha de Tickets (Não, Sim,
+  Parcial; preenchida de março a junho em cerca de 650 paradas, o "Parcial" era "horas − 6") vale como decisão tomada; o
+  documento R00 dos indicadores ainda não foi emitido, e os ajustes manuais dele não entram (a regra do Levi: "se o R00
+  já estiver sendo usado para relatórios [...] a gente deve considerar").
+- **A tela Em análise** (`#/analise`, ao lado de "Quem cuida de quê"): as paradas fora do prazo ou sem fim, do cliente e
+  do mês, com o que aconteceu (a falha, a proteção e o relato do COS; a classificação e os comentários da planilha), a
+  OS (abre o card do Fracttal), o prazo e quanto passou. Decidem o administrador e os setores Performance, Supervisor de
+  Contrato e Supervisão Campo (Levi: "os 3 podem fazer"); uma linha ou as marcadas de uma vez. A decisão vale na hora
+  para a lista; o número do mês muda na volta seguinte do livro.
+- **Medido em 28/11/2026** (ensaio com o banco de verdade, sem gravar): 50 usinas, 443 usina·mês; 6.055 paradas
+  (3.673 da planilha e 2.382 do COS), 790 em análise, 540 delas da Thopen em out e nov. Pendente: a
+  proposta técnica da RenoGrid e da GD Energy.
+- Prova: `tests/test_comando_relatorio_conta_28_11.py`, `tests/test_comando_relatorio_kpi_28_11.py` e
+  `tests/test_comando_paradas_tela_28_11.py`.
 
 ## Quem cuida de quê: a visão reduzida por setor (26/11/2026; `setores.py`)
 

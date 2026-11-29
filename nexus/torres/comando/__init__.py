@@ -1473,6 +1473,7 @@ from . import demandas_tela  # noqa: E402,F401
 # as Contestações e a Prévia do contrato, vindas da torre Contratos e clientes (12/11/2026)
 from . import contestacoes_tela  # noqa: E402,F401
 from . import contratos_tela  # noqa: E402,F401
+from . import paradas_tela  # noqa: E402,F401
 from . import gerencial_tela  # noqa: E402,F401
 # o Nexus Insights com o portfólio no alto e a Nexus IA (19/11/2026)
 from . import insights_tela  # noqa: E402,F401

@@ -1345,6 +1345,45 @@ FATOS = (
     # o PR e a disponibilidade de cada usina em cada mês, com e sem o expurgo do contrato, já calculados (27/11/2026, Levi,
     # na aba Indicadores dos contratos: "Pode até criar um book sobre isso para você não ficar carregando, calculando toda
     # vez que abre"): derivado no Nexus da conta da Visão gerencial (nexus/comando/kpi_mes.py)
+    # 28/11/2026 (Levi: o expurgo "é pelo SLA de religamento [...] Se não for, aí você deixa calculado automático, mas bota
+    # assim para em análise"): cada parada com o prazo do contrato e a situação, derivada no Nexus; e a decisão de cada uma
+    Fato("parada_religamento", "Parada de usina com o prazo de religamento do contrato", "comando",
+         "derivado no Nexus das paradas da planilha de Tickets e do COS (nexus/comando/relatorio_kpi.py)",
+         "1 linha = 1 parada de 1 equipamento de 1 usina (a da planilha de Tickets até 30/09/2026; a do COS desde "
+         "01/10/2026)",
+         _d(data=("id", "data_id_inicio (o dia de Brasília em que a parada começou)"),
+            usina=("id", "usina_id (o COS já traz ligada; a planilha, pelo de-para do nome)"),
+            cliente=("cod", "cliente (o nome do cadastro)"),
+            equipamento=("cod", "equipamento (o nome da aba Equipamentos do bd_performance: ufv, inversor x.y, ug nn)")),
+         tipo="snapshot_periodico", chave=("parada_id",),
+         medidas=_m((("peso_pct", "%", "nao"), ("duracao_sol_min", "min", "aditiva"), ("prazo_min", "min", "nao"),
+                     ("contra_grid_min", "min", "aditiva"), ("aberta", "1/0", "aditiva"), ("em_analise", "1/0", "aditiva"),
+                     ("regra_padrao", "1/0", "aditiva"))),
+         fontes=("tickets_performance · Desligamentos", "nexus_cos_normalizacoes · fato_normalizacao",
+                 "bd_performance · Equipamentos", "nexus_paradas_decisoes · dim_prazo_religamento",
+                 "nexus_paradas_decisoes · fato_validacao_parada"),
+         janela_origem="a planilha de Tickets de 01/2026 a 14/09/2026 (no banco ela parou ali) e o COS desde 01/10/2026",
+         estado="conformado", conformado_em="nexus_paradas · fato_parada_religamento",
+         observacao="classe: queda (a usina desligada, que se religa), equipamento, manutencao ou rede (a falta de "
+                    "energia da concessionária, que sai sempre); a falha de comunicação não é parada. situacao: rede, "
+                    "no_prazo, fora ou aberta, pelo prazo do contrato no nível que o peso atinge, contado na janela "
+                    "do contrato. contra_grid_min = as horas de sol DEPOIS do prazo × o peso (a parada no prazo, a "
+                    "rede e a decisão 'nao' dão 0; 'sim' dá a parada inteira). em_analise = fora do prazo ou sem fim, "
+                    "sem decisão. A decisão vem da tela Em análise ou da coluna 'Responsabilidade da Grid Co.?' da "
+                    "planilha (decisao_origem). peso_pct vazio = a potência do equipamento não achada: a parada fica "
+                    "fora da conta do mês. O texto da ocorrência fica na fonte (regra 8). Foto da hora: troca inteira"),
+    Fato("validacao_parada", "Decisão sobre uma parada: é ou não culpa da Grid", "comando",
+         "nexus_paradas_decisoes · fato_validacao_parada",
+         "1 linha = 1 decisão de 1 pessoa sobre 1 parada (é ou não culpa da Grid)",
+         _d(data=("id", "data_id_decisao (o dia de Brasília da decisão); data_id_parada (o dia em que a parada começou)"),
+            usina=("id", "usina_id (a da parada)"),
+            pessoa=("cod", "pessoa_hmac (o código do e-mail de quem decidiu)")),
+         tipo="sem_medida", chave=("validacao_id",), fontes=("nexus_paradas_decisoes · fato_validacao_parada",),
+         janela_origem="o Nexus é a fonte",
+         estado="conformado", conformado_em="nexus_paradas_decisoes · fato_validacao_parada",
+         observacao="decisao: sim (a parada inteira conta contra a Grid), nao (nada conta) ou parcial (só o que passou do "
+                    "prazo); causa: lista fechada (rede, furto, cliente, fabricante, forca_maior, grid, prazo, outro), "
+                    "sem texto livre. Vale a mais nova de cada parada_id. origem: tela (Em análise). Só acrescenta"),
     Fato("kpi_usina_mes", "PR e disponibilidade da usina no mês, com e sem o expurgo", "comando",
          "derivado no Nexus da conta da Visão gerencial (nexus/comando/kpi_mes.py, gerencial.montar + expurgos.aplicar)",
          "1 linha = 1 usina × 1 mês (o PR e a disponibilidade do mês, com e sem o expurgo do contrato)",
@@ -1942,6 +1981,18 @@ LIVROS = (
           "plataforma/gerencial_publicar.py (worker do servidor, `_ger_publicar` no app.py)", True,
           "no banco desde 12/10/2026 19:55 (1ª volta do worker do servidor depois do deploy da plataforma, conferida "
           "por GET). A Visão do responsável do Nexus lê; sem o livro, ela diz que a meta ainda não chegou"),
+    Livro("nexus_paradas", ("fato_parada_religamento", "atualizacao"), "de hora em hora, na mesma volta do livro dos "
+          "KPIs, só quando as paradas mudam",
+          "nexus/comando/kpi_mes.py (relatorio_kpi.publicar_paradas; NEXUS_KPI_PUBLICAR=0 desliga numa máquina)", False,
+          "registrado em 28/11/2026 antes de existir (regra 10): foto da hora, troca inteira; a tela Em análise dos "
+          "contratos lê daqui"),
+    Livro("nexus_paradas_decisoes", ("dim_prazo_religamento", "fato_validacao_parada"),
+          "a cada decisão na tela Em análise; o prazo, quando a gestão muda o de um contrato (uma versão nova)",
+          "nexus/torres/comando/paradas_tela.py e ferramentas/prazos_religamento.py", False,
+          "registrado em 28/11/2026 antes de existir (regra 10). dim_prazo_religamento: 1 linha = 1 nível do prazo de "
+          "religamento de 1 contrato numa versão (corte_pct, prazo_h, a janela, só dia útil, a fonte no contrato e a "
+          "decisão da gestão); vale a versão mais nova de cada (cliente, usina_contem); sem linha, 6 h. Só acrescenta",
+          so_cresce=True),
     Livro("nexus_kpi_usina_mes", ("fato_kpi_usina_mes", "atualizacao"), "de hora em hora (:47), uma máquina por vez, só "
           "quando as linhas mudam",
           "nexus/comando/kpi_mes.py (laço do app.py e do servir.py; NEXUS_KPI_PUBLICAR=0 desliga numa máquina)", False,
