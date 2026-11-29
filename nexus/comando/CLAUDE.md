@@ -454,6 +454,10 @@ do chamado:
 - o cartão do quadro de Garantias diz a situação (`por_os`, pela cópia do sininho): aberta com o prazo, vencida ou
   respondida. Prova: `tests/test_garantias_demanda_chamado_24_11.py` e `tests/test_raio_x_garantias_11_11.py`.
 
+**A Nova demanda em cada tela (28/11/2026).** O que cada botão de Nova demanda traz pronto (setor, pessoa, tema, usina,
+OS) e as regras que valem em todas estão numa página só: `nexus/comando/NOVA_DEMANDA.md` (Levi: "vários setores terão esse
+botão e a depender dos setores a demanda e setores selecionados são diferentes"). Botão novo numa tela entra lá.
+
 **A demanda da ETM (25/11/2026).** A gaveta da usina das ETMs (Performance) tem a Nova demanda, para a Performance passar
 a outra pessoa da Performance (Levi). Mesmo caminho da do chamado: o formulário vai a `demandas/nova?etm=1` e
 `_no_chamado("etm", ...)` volta à tela ETMs com o aviso. O que a janela traz pronto mora em

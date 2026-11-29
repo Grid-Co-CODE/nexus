@@ -939,7 +939,7 @@
   }
 
   /* ── a gaveta da célula (26/11/2026): desliza da direita e explica o dado; a OS abre o card do Fracttal ───────── */
-  var gav = null;
+  var gav = null, gavDados = null;
   function gaveta() {
     if (gav) return gav;
     var veu = document.createElement("div"); veu.className = "ctr-veu"; veu.hidden = true;
@@ -949,6 +949,8 @@
     el.addEventListener("click", function (e) {
       var b;
       if (e.target.closest("[data-gav-fechar]")) { fecharGaveta(); return; }
+      if ((b = e.target.closest("[data-gav-pedir]"))) { formPedir(b.closest("[data-gav-dm]"), gavDados || {}); return; }
+      if ((b = e.target.closest("[data-gav-dm-cancelar]"))) { var bl = b.closest("[data-gav-dm]"); bl.outerHTML = pedirBloco(gavDados || {}); return; }
       if ((b = e.target.closest("[data-os-abrir]"))) {
         var id = b.getAttribute("data-os-abrir"), folio = b.getAttribute("data-os-folio"), st = b.getAttribute("data-os-status") || "";
         if (window.NexusOsCard) { if (id) window.NexusOsCard.abrir(id, {status: st, folio: folio}); else window.NexusOsCard.abrirFolio(folio, {status: st}); }
@@ -970,12 +972,189 @@
     requestAnimationFrame(function () { g.el.classList.add("aberta"); g.veu.classList.add("aberta"); });
     pedir(CAMINHO + "indicadores/celula.json?cliente=" + encodeURIComponent(c.cliente) + (estado.indAno ? "&ano=" + estado.indAno : "") +
       "&uid=" + encodeURIComponent(p[0]) + "&linha=" + encodeURIComponent(p[1]) + "&mes=" + encodeURIComponent(p[2])).then(function (d) {
-      g.el.innerHTML = conteudoGaveta(d);
+      gavDados = d; g.el.innerHTML = conteudoGaveta(d);
     }).catch(function (e) { g.el.innerHTML = '<button type="button" class="ctr-gav-fechar" data-gav-fechar aria-label="Fechar">×</button><p class="c-critico" style="padding:30px 0">Não li o dado: ' + esc((e && e.message) || "") + "</p>"; });
+  }
+  /* ── o que a gaveta desenha (28/11/2026): Levi, com a gaveta do PR da Tucano 2 aberta: "além de um texto e um valor
+     exemplo bem mais visuais do que aconteceu". A conta é do servidor (`contratos/gaveta.py`); aqui só o desenho. ── */
+  function num(t) { var x = parseFloat(String(t == null ? "" : t).replace("%", "").replace(".", "").replace(",", ".")); return isNaN(x) ? null : x; }
+  function tomPct(v) { return v == null ? "" : v >= 99 ? "ok" : v >= 90 ? "alerta" : "critico"; }
+  // minutos em texto curto: "35 min", "3 h 30", "52 dias"
+  function duracao(m) { m = Math.round(m); return m < 60 ? m + " min" : m < 2880 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + ("0" + m % 60).slice(-2) : "") : Math.round(m / 1440) + " dias"; }
+  function hmCurto(iso) { return iso ? String(iso).slice(8, 10) + "/" + String(iso).slice(5, 7) + " " + String(iso).slice(11, 16) : ""; }
+  // a cascata do PR: o original, o que cada tipo de parada devolveu, o expurgado
+  function visCascata(c) {
+    if (!c) return "";
+    var esc100 = function (v) { return Math.max(0, Math.min(100, v)); }, x = c.pr;
+    var h = '<h3>Do PR original ao expurgado</h3><div class="gv-cas"><div class="gv-cas-l"><span class="gv-cas-r">PR original</span>' +
+      '<span class="gv-cas-trilho"><i class="gv-cas-base" style="width:' + esc100(c.pr) + '%"></i></span><b>' + pct(c.pr) + "%</b></div>";
+    c.itens.forEach(function (it) {
+      h += '<div class="gv-cas-l"><span class="gv-cas-r">' + esc(it.rot) + '</span><span class="gv-cas-trilho"><i class="gv-cas-mais" style="left:' + esc100(x) + "%;width:" + Math.max(0.6, esc100(x + it.pts) - esc100(x)) + '%"></i></span><b>+' + pct(it.pts) + "</b></div>";
+      x += it.pts;
+    });
+    h += '<div class="gv-cas-l gv-cas-fim"><span class="gv-cas-r">PR expurgado</span><span class="gv-cas-trilho"><i class="gv-cas-base gv-cas-exp" style="width:' + esc100(c.pr_exp) + '%"></i></span><b>' + pct(c.pr_exp) + "%</b></div></div>";
+    if (c.contra_pts > 0.05) h += '<p class="ctr-gav-p mudo">Ficou contra a Grid o que passou do prazo do contrato: ' + pct(c.contra_pts) + " pontos de PR.</p>";
+    return h;
+  }
+  // o dia a dia do mês: um quadrado por dia, sem e com o expurgo
+  function visDias(dias) {
+    if (!(dias || []).length) return "";
+    function fila(rot, k) {
+      return '<div class="gv-dias-l"><span class="gv-dias-r">' + rot + '</span><span class="gv-dias">' + dias.map(function (d) {
+        var v = d[k]; return '<i class="gv-dia t-' + tomPct(v) + '" title="' + dBR(d.dia) + ": " + pct(v) + '%"></i>'; }).join("") + "</span></div>";
+    }
+    return '<h3>Dia a dia</h3><div class="gv-dias-bloco">' + fila("Sem o expurgo", "pct") + fila("Com o expurgo", "pct_exp") +
+      '<div class="gv-dias-l"><span class="gv-dias-r"></span><span class="gv-dias-eixo"><span>' + dBR(dias[0].dia).slice(0, 5) + "</span><span>" + dBR(dias[dias.length - 1].dia).slice(0, 5) + "</span></span></div></div>";
+  }
+  // a linha do tempo das paradas no eixo do mês: o pedaço até o prazo e o que passou dele
+  var SIT_TXT = {rede: "Concessionária: sai sempre", no_prazo: "Religada no prazo: saiu", fora: "Passou do prazo", aberta: "Sem fim"};
+  var DEC_TXT = {nao: "Não é da Grid", sim: "É da Grid", parcial: "Só o que passou"};
+  function visParadas(ps) {
+    if (!ps) return "";
+    if (!ps.length) return '<h3>As paradas do mês</h3><p class="mudo">Nenhuma parada registrada neste mês.</p>';
+    var mostrar = ps.slice(0, 30);
+    var h = "<h3>As paradas do mês (" + ps.length + ')</h3><ul class="gv-par">' + mostrar.map(function (p) {
+      var tom = p.classe === "rede" ? "neutro" : p.decisao === "nao" || p.situacao === "no_prazo" ? "ok" : p.situacao === "aberta" ? "alerta" : "critico";
+      var x0 = p.x0 * 100, x1 = Math.max(p.x1 * 100, x0 + 0.6), xc = p.xc != null ? p.xc * 100 : null;
+      var barra = xc != null ? '<i class="gv-par-b t-ok" style="left:' + x0 + "%;width:" + Math.max(0.4, xc - x0) + '%" title="até o prazo: sai da conta"></i>' +
+        '<i class="gv-par-b t-critico" style="left:' + xc + "%;width:" + Math.max(0.4, x1 - xc) + '%" title="depois do prazo: conta contra a Grid"></i>'
+        : '<i class="gv-par-b t-' + tom + '" style="left:' + x0 + "%;width:" + (x1 - x0) + '%"></i>';
+      var sit = p.decisao ? DEC_TXT[p.decisao] || p.decisao : SIT_TXT[p.situacao] || p.situacao;
+      return '<li><span class="gv-par-t"><b>' + esc(p.equipamento.toUpperCase() === "UFV" ? "UFV" : p.equipamento.charAt(0).toUpperCase() + p.equipamento.slice(1)) + "</b> " +
+        esc(hmCurto(p.inicio)) + " → " + (p.aberta ? "sem fim" : esc(String(p.fim).slice(0, 10) === String(p.inicio).slice(0, 10) ? hmCurto(p.fim).slice(-5) : hmCurto(p.fim))) +
+        '<small><span class="ctr-pill t-' + (tom === "neutro" ? "info" : tom) + '">' + esc(sit) + "</span>" +
+        (p.prazo_min != null && p.classe !== "rede" ? " prazo " + Math.round(p.prazo_min / 60) + " h" : "") +
+        (p.contra_min ? " · " + duracao(p.contra_min) + " contra a Grid" : "") + "</small></span>" +
+        '<span class="gv-par-trilho">' + barra + "</span>" +
+        (p.os ? '<button type="button" class="ctr-gav-os" data-os-abrir="" data-os-folio="' + esc(p.os) + '" title="Abrir o card da OS">' + esc(p.os) + "</button>" : '<span class="mudo gv-par-sem">sem OS</span>') + "</li>";
+    }).join("") + "</ul>";
+    if (ps.length > mostrar.length) h += '<p class="mudo">E mais ' + (ps.length - mostrar.length) + ' paradas. A lista inteira fica em <a href="#/analise">Em análise</a>, com as decididas.</p>';
+    return h;
+  }
+  // o contrato inteiro ou o acumulado: uma barra por usina, contra a meta
+  function visBarras(d) {
+    var us = (d.usinas || []).map(function (u) { return {u: u, v: num(u.val)}; }).filter(function (x) { return x.v != null; });
+    if (us.length < 2) return "";
+    // várias usinas em vários meses (o contrato inteiro na janela toda): o mapa de calor, usina por mês
+    var nomes = [], meses = [];
+    us.forEach(function (x) { if (nomes.indexOf(x.u.usina) < 0) nomes.push(x.u.usina); if (meses.indexOf(x.u.mes) < 0) meses.push(x.u.mes); });
+    if (nomes.length > 1 && meses.length > 1) {
+      var ordem = (d.eixo || []).map(function (m) { return m.rot; }).filter(function (r) { return meses.indexOf(r) >= 0; });
+      if (ordem.length === meses.length) meses = ordem;
+      var cel = {}; us.forEach(function (x) { cel[x.u.usina + "|" + x.u.mes] = x; });
+      return '<h3>Usina por mês</h3><div class="gv-mapa" style="grid-template-columns:minmax(110px,34%) repeat(' + meses.length + ',1fr)"><span></span>' +
+        meses.map(function (m) { return '<span class="gv-mapa-m">' + esc(m) + "</span>"; }).join("") +
+        nomes.map(function (n) {
+          return '<span class="gv-mapa-u">' + esc(n) + "</span>" + meses.map(function (m) {
+            var x = cel[n + "|" + m];
+            return x ? '<i class="gv-mapa-c t-' + esc(x.u.tom || "") + '" title="' + esc(n + " · " + m + ": " + x.u.val) + '"></i>' : '<i class="gv-mapa-c"></i>'; }).join("");
+        }).join("") + "</div>";
+    }
+    var meta = num(((d.numeros || [])[0] || {}).val), mx = Math.max(100, Math.max.apply(null, us.map(function (x) { return x.v; })));
+    return '<h3>Usina a usina</h3><ul class="gv-barras">' + us.map(function (x) {
+      return '<li><span class="gv-barras-r">' + esc(x.u.usina) + (x.u.mes ? " <small>" + esc(x.u.mes) + "</small>" : "") + '</span><span class="gv-cas-trilho"><i class="gv-barra t-' + esc(x.u.tom || "") + '" style="width:' + (x.v / mx * 100) + '%"></i>' +
+        (meta != null ? '<i class="gv-meta" style="left:' + (meta / mx * 100) + '%" title="meta ' + pct(meta) + '%"></i>' : "") + "</span><b>" + esc(x.u.val) + "</b></li>";
+    }).join("") + "</ul>";
+  }
+  // as manutenções: as tarefas feitas sobre as planejadas, por usina
+  function visTarefas(d) {
+    if (!(d.os || []).length) return "";
+    var por = {}, ordem = [];
+    d.os.forEach(function (o) { var k = o.usina || "—"; if (!por[k]) { por[k] = {f: 0, t: 0}; ordem.push(k); } por[k].t += 1; if (o.estado === "Finalizada") por[k].f += 1; });
+    return '<h3>Feitas sobre planejadas</h3><ul class="gv-barras">' + ordem.map(function (k) {
+      var x = por[k], p = x.t ? x.f / x.t * 100 : 0;
+      return '<li><span class="gv-barras-r">' + esc(k) + '</span><span class="gv-cas-trilho"><i class="gv-barra t-' + (p >= 100 ? "ok" : p ? "alerta" : "critico") + '" style="width:' + p + '%"></i></span><b>' + x.f + "/" + x.t + "</b></li>";
+    }).join("") + "</ul>";
+  }
+  // a supressão e a lavagem: um ponto por serviço feito, no eixo dos meses, por usina
+  function visServicos(d) {
+    var eixo = d.eixo || [], sv = d.servicos || [];
+    if (!sv.length || eixo.length < 2) return "";
+    var idx = {}; eixo.forEach(function (m, i) { idx[m.id] = i; });
+    var por = {}, ordem = [];
+    sv.forEach(function (s) { if (!(s.data.slice(0, 7) in idx)) return; if (!por[s.usina]) { por[s.usina] = []; ordem.push(s.usina); } por[s.usina].push(s); });
+    if (!ordem.length) return "";
+    return '<h3>Quando foi feito</h3><div class="gv-svc"><div class="gv-svc-l"><span></span><span class="gv-svc-eixo">' + eixo.map(function (m) { return "<span>" + esc(m.rot) + "</span>"; }).join("") + "</span></div>" +
+      ordem.map(function (u) {
+        return '<div class="gv-svc-l"><span class="gv-barras-r">' + esc(u) + '</span><span class="gv-svc-trilho">' + por[u].map(function (s) {
+          var x = (idx[s.data.slice(0, 7)] + (parseInt(s.data.slice(8, 10), 10) - 1) / 31) / eixo.length * 100;
+          return '<i class="gv-svc-p" style="left:' + x + '%" title="' + dBR(s.data) + " · " + esc(s.servico) + '"></i>'; }).join("") + "</span></div>";
+      }).join("") + "</div>";
+  }
+  function visuais(d) {
+    var v = d.visual, h = "";
+    if (v) h += visCascata(v.cascata) + visDias(v.dias) + visParadas(v.paradas);
+    else if ((d.os || []).length) h += visTarefas(d);
+    else if ((d.servicos || []).length) h += visServicos(d);
+    else h += visBarras(d);
+    return h;
+  }
+
+  /* ── o "Pedir a um setor" da gaveta (28/11/2026): a Nova demanda da Caixa de entrada, a mesma do Raio X do chamado e da
+     usina das ETMs (Levi: "a opção de enviar uma caixa de entrada para uma área [...] Com regras de OS claro!"). A janela
+     pede os dados a `contratos/demanda.json`, o formulário vai à rota de sempre e volta para esta aba com o aviso. O que
+     vem sugerido em cada linha está em `nexus/comando/NOVA_DEMANDA.md`. ── */
+  var DMG = null;
+  function pedirBloco(d) {
+    if (!d.pedir) return "";
+    return '<div class="gv-pedir" data-gav-dm><button type="button" class="ind-chip" data-gav-pedir data-pedir="' + esc(JSON.stringify(d.pedir)) + '" data-titulo="' + esc(d.titulo) + '">' +
+      '<i class="ph ph-paper-plane-tilt" aria-hidden="true"></i>Pedir a um setor</button></div>';
+  }
+  function opcoesSel(lista, valor, vazio) {
+    return (vazio != null ? '<option value="">' + esc(vazio) + "</option>" : "") + lista.map(function (o) {
+      return '<option value="' + esc(o[0]) + '"' + (o[0] === valor ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("");
+  }
+  function encherPorSetor(f) {
+    var setor = f.elements.para_setor_id.value, sid = setor.split(":")[0];
+    f.elements.para_hmac.innerHTML = opcoesSel(DMG.pessoas.filter(function (p) { return String(p.setor_id) === sid; }).map(function (p) { return [p.hmac, p.nome]; }), "", setor ? "Escolha a pessoa" : "Escolha o setor primeiro");
+    f.elements.tema_id.innerHTML = opcoesSel(DMG.temas.filter(function (t) { return t.setor === setor; }).map(function (t) { return [t.tema_id, t.nome]; }), "", setor ? "Escolha o tema" : "Escolha o setor primeiro");
+  }
+  function formPedir(bloco, d0) {
+    var p = JSON.parse(bloco.querySelector("[data-gav-pedir]").getAttribute("data-pedir")), c = R.contratos[estado.ct];
+    bloco.innerHTML = '<p class="mudo">Lendo os setores, as pessoas e as OS…</p>';
+    pedir(CAMINHO + "demanda.json?cliente=" + encodeURIComponent(c.cliente) + "&uid=" + encodeURIComponent(p.uid) + "&linha=" + encodeURIComponent(p.linha) + "&mes=" + encodeURIComponent(p.mes)).then(function (j) {
+      DMG = j;
+      var titulo = (d0.titulo || "").slice(0, j.limites.titulo);
+      var h = '<form class="gv-dm" method="post" enctype="multipart/form-data" action="' + esc(j.acao) + '">' +
+        '<h3>Pedir a um setor</h3><input type="hidden" name="codigo" value="' + esc(j.codigo) + '"><input type="hidden" name="novo_id" value="' + esc(j.novo_id) + '">' +
+        (j.usina ? '<input type="hidden" name="usinas" value="' + esc(j.usina[0]) + '">' : "") +
+        '<div class="gv-dm-dupla"><label>Setor<select class="gc-campo" name="para_setor_id" required>' + opcoesSel(j.setores.map(function (s) { return [s.valor, s.nome]; }), j.sugestao.setor, "Escolha o setor") + "</select></label>" +
+        '<label>Para quem<select class="gc-campo" name="para_hmac" required></select></label></div>' +
+        '<label>Tema<select class="gc-campo" name="tema_id" required></select></label>' +
+        '<label>Título<input class="gc-campo" name="titulo" required maxlength="' + j.limites.titulo + '" autocomplete="off" value="' + esc(titulo) + '"></label>' +
+        '<label>Descrição<textarea class="gc-campo" name="descricao" rows="4" required maxlength="' + j.limites.texto + '" placeholder="O que você precisa, e por quê">' + esc(textoPedido(d0)) + "</textarea></label>" +
+        '<div class="gv-dm-dupla"><div><span class="gc-rotulo">Usina</span><span class="gv-dm-fixo">' + esc(j.usina ? j.usina[1] : "O contrato inteiro (sem usina e sem OS)") + "</span></div>" +
+        (j.usina ? '<label>OS vinculada (opcional)<select class="gc-campo" name="os">' + opcoesSel(j.oss.map(function (o) { return [o.os, o.rot]; }), j.os_sugerida, j.oss.length ? "Sem OS" : "Nenhuma OS aberta dela agora") + "</select></label>" : "<span></span>") + "</div>" +
+        '<label>Anexos (opcional)<input class="gc-campo" type="file" name="anexos" multiple></label>' +
+        '<p class="gv-dm-nota mudo">A OS só pode ser uma aberta ou em verificação da usina; o prazo é o do tema, em dias úteis. Quem recebe é avisado no sininho e responde pela Caixa de entrada.</p>' +
+        '<div class="gv-dm-bts"><button type="button" class="ind-chip" data-gav-dm-cancelar>Cancelar</button><button type="submit" class="ind-chip gv-dm-enviar">Enviar demanda</button></div></form>';
+      bloco.innerHTML = h;
+      var f = bloco.querySelector("form");
+      encherPorSetor(f);
+      f.elements.tema_id.value = j.sugestao.tema_id || "";
+      if (j.sugestao.pessoa) {
+        var alvo = semAcento(j.sugestao.pessoa), op = Array.prototype.filter.call(f.elements.para_hmac.options, function (o) { return o.value && semAcento(o.textContent).indexOf(alvo) >= 0; })[0];
+        if (op) f.elements.para_hmac.value = op.value;
+      }
+      f.elements.para_setor_id.addEventListener("change", function () { encherPorSetor(f); });
+      bloco.scrollIntoView({behavior: "smooth", block: "nearest"});
+    }).catch(function (e) { bloco.innerHTML = '<p class="c-critico">Não abriu o pedido: ' + esc((e && e.message) || "tente de novo") + "</p>"; });
+  }
+  // o texto do pedido já com o que a gaveta mostra: o número, a meta e, havendo, as paradas que passaram do prazo
+  function textoPedido(d) {
+    var linhas = ["Da aba Indicadores do contrato: " + d.titulo + "."];
+    var u = (d.usinas || [])[0];
+    if (u && u.val) linhas.push("Valor: " + u.val + (u.extra ? " (" + u.extra + ")" : "") + ".");
+    var ps = ((d.visual || {}).paradas || []).filter(function (p) { return p.situacao === "fora" || p.situacao === "aberta"; });
+    if (ps.length) linhas.push(ps.length + (ps.length === 1 ? " parada passou" : " paradas passaram") + " do prazo do contrato" +
+      (ps.some(function (p) { return p.os; }) ? " (OS " + ps.filter(function (p) { return p.os; }).slice(0, 6).map(function (p) { return p.os; }).join(", ") + ")" : "") + ".");
+    linhas.push("Pode verificar e responder por aqui?");
+    return linhas.join(" ");
   }
   function conteudoGaveta(d) {
     var h = '<button type="button" class="ctr-gav-fechar" data-gav-fechar aria-label="Fechar">×</button><div class="ctr-gav-cab"><h2 id="ctr-gav-t">' + esc(d.titulo) + "</h2></div>";
     if ((d.numeros || []).length) h += '<div class="ctr-gav-kpis">' + d.numeros.map(function (n) { return '<div><span class="v">' + esc(n.val) + '</span><span class="n">' + esc(n.rot) + "</span></div>"; }).join("") + "</div>";
+    h += visuais(d) + pedirBloco(d);
     if ((d.os || []).length) {
       // a OS uma vez, com as tarefas dentro: o PCM conta tarefa a tarefa (uma MPM tem a cabine, o inversor, a segurança…)
       var porOs = {}, ordem = [];
@@ -997,9 +1176,19 @@
       return '<li><span class="ctr-gav-data">' + dBR(s.data) + '</span><span class="ctr-gav-txt"><b>' + esc(s.servico) + "</b><small>" + esc(s.usina) + (s.origem ? " · " + esc(s.origem) : "") + "</small></span>" +
         (s.os ? '<button type="button" class="ctr-gav-os" data-os-abrir="' + esc(s.id || "") + '" data-os-folio="' + esc(s.os) + '" title="Abrir o card da OS">' + esc(s.os) + "</button>" : "") + "</li>"; }).join("") + "</ul>";
     else if (/Supressão|Lavagem/.test(d.titulo)) h += '<p class="mudo">Nenhum serviço feito neste período.</p>';
-    if ((d.usinas || []).length) h += "<h3>" + esc(d.usinas_titulo || "Usina a usina") + "</h3><ul class=\"ctr-gav-lista\">" + d.usinas.map(function (u) {
-      return '<li><span class="ind' + (u.tom ? " t-" + u.tom : "") + '">' + esc(u.val) + '</span><span class="ctr-gav-txt"><b>' + esc(u.usina) + " · " + esc(u.mes) + "</b>" + (u.extra ? "<small>" + esc(u.extra) + "</small>" : "") + "</span></li>"; }).join("") + "</ul>";
-    if ((d.textos || []).length) h += "<h3>O que mais conta</h3>" + d.textos.map(function (x) { return '<p class="ctr-gav-p">' + esc(x) + "</p>"; }).join("");
+    if ((d.usinas || []).length) {
+      var lista = '<ul class="ctr-gav-lista">' + d.usinas.map(function (u) {
+        return '<li><span class="ind' + (u.tom ? " t-" + u.tom : "") + '">' + esc(u.val) + '</span><span class="ctr-gav-txt"><b>' + esc(u.usina) + " · " + esc(u.mes) + "</b>" + (u.extra ? "<small>" + esc(u.extra) + "</small>" : "") + "</span></li>"; }).join("") + "</ul>";
+      // a lista longa (o contrato na janela toda) fica recolhida: o mapa de calor de cima já mostra tudo
+      h += d.usinas.length > 24 ? '<details class="gv-recolhe"><summary>' + esc(d.usinas_titulo || "Usina a usina") + " (" + d.usinas.length + ")</summary>" + lista + "</details>"
+        : "<h3>" + esc(d.usinas_titulo || "Usina a usina") + "</h3>" + lista;
+    }
+    if ((d.textos || []).length) {
+      // o porquê fica à vista; a mudança usina a usina, quando é longa (o contrato na janela toda), recolhida
+      var tx = d.textos, cab = tx[0].indexOf("Por que") === 0 ? [tx[0]] : [], resto = tx.slice(cab.length);
+      h += "<h3>O que mais conta</h3>" + cab.concat(resto.length > 12 ? [] : resto).map(function (x) { return '<p class="ctr-gav-p">' + esc(x) + "</p>"; }).join("");
+      if (resto.length > 12) h += '<details class="gv-recolhe"><summary>A mudança usina a usina (' + resto.length + ")</summary>" + resto.map(function (x) { return '<p class="ctr-gav-p">' + esc(x) + "</p>"; }).join("") + "</details>";
+    }
     if (d.fonte) h += '<h3>De onde vem</h3><p class="ctr-gav-p mudo">' + esc(d.fonte) + "</p>";
     return h;
   }
@@ -1335,6 +1524,8 @@
     return pedir(CAMINHO + "dados.json").then(function (d) {
       if (!d || !d.ok) { raiz.innerHTML = '<div class="ctr-vazio"><p>Os contratos ainda não chegaram a este Nexus.</p></div>'; return; }
       R = d; render();
+      var q = new URLSearchParams(location.search), aviso = q.get("ok") || q.get("erro");
+      if (aviso) { toast(aviso); history.replaceState(null, "", location.pathname + location.hash); }
     }).catch(function (e) { raiz.innerHTML = '<p class="c-critico">Não li os contratos: ' + esc(e && e.message) + "</p>"; });
   }
   carregar();

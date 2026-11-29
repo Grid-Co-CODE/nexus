@@ -130,6 +130,10 @@ def test_o_mes_disponibilidade_e_pr_com_e_sem_o_expurgo():
     # a energia que sai: (6 + 2 + 12) h ÷ 12 × 5 × 0,25 MWp
     e = (6 + 2 + 12) / 12 * 5 * 0.25
     assert m["pr_exp_pct"] == pytest.approx((31 + e) / (31 * 5 * 0.25) * 100)
+    # a energia de cada parada fica nela (a cascata da gaveta): a que saiu e a que ficou contra a Grid
+    assert paradas[0]["e_exp_mwh"] == pytest.approx(6 / 12 * 5 * 0.25)
+    assert paradas[0]["e_contra_mwh"] == pytest.approx(3 / 12 * 5 * 0.25)
+    assert paradas[2]["e_contra_mwh"] == 0.0
 
 
 def test_o_mes_em_curso_usa_os_dias_ate_ontem():

@@ -423,7 +423,8 @@ GRAO_PARADA = ("1 linha = 1 parada de 1 equipamento de 1 usina (a da planilha de
 TIPO_VALID, GRAO_VALID = "sem_medida", "1 linha = 1 decisão de 1 pessoa sobre 1 parada (é ou não culpa da Grid)"
 CAB_PARADA = ["parada_id", "fonte", "registro_cos", "usina_id", "usina_ligada_por", "cliente", "equipamento", "os", "classe",
               "data_id_inicio", "inicio", "fim", "aberta", "peso_pct", "duracao_sol_min", "prazo_min", "prazo_fim",
-              "situacao", "contra_grid_min", "em_analise", "decisao", "decisao_origem", "regra_padrao", "calculado_em"]
+              "situacao", "contra_grid_min", "em_analise", "decisao", "decisao_origem", "regra_padrao",
+              "energia_expurgada_kwh", "energia_contra_kwh", "calculado_em"]
 CAB_ATU = ["gerado_em", "linhas", "sha_linhas", "em_analise_qtd"]
 LIGADA_POR_COS, LIGADA_POR_NOME = "COS (fato_normalizacao)", "de-para do nome (Tickets)"
 MIN_ABAS = 30                     # menos que isso de abas de geração lidas = a fonte não abriu: não grava nada
@@ -453,7 +454,11 @@ def linhas_paradas(paradas: list[dict], cliente_de, agora: datetime) -> list[lis
                     round(peso * 100, 2) if peso is not None else "", round(_horas_sol(p["inicio"], b) * 60),
                     round(p["prazo_h"] * 60) if p.get("prazo_h") is not None else "", _hm(p.get("prazo_fim")),
                     p["situacao"], round(contra * 60 * (peso if peso is not None else 1.0)), 1 if p.get("em_analise") else 0,
-                    p.get("decisao") or "", p.get("decisao_origem") or "", 1 if p.get("regra_padrao") else 0, iso])
+                    p.get("decisao") or "", p.get("decisao_origem") or "", 1 if p.get("regra_padrao") else 0,
+                    # a energia do mês que a parada tirou da conta e a que ficou contra a Grid (vazia sem a potência
+                    # do equipamento ou fora das usinas do bd_performance: a Thopen)
+                    round(p["e_exp_mwh"] * 1000) if "e_exp_mwh" in p else "",
+                    round(p["e_contra_mwh"] * 1000) if "e_contra_mwh" in p else "", iso])
     return sorted(out, key=lambda l: (l[9], l[0]))
 
 

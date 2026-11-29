@@ -345,6 +345,8 @@ def _usinas_kpi(cliente: str):
                 continue                         # o mês em curso: a conta de agora, mais nova que o livro (a do
                 #                                  relatório só existe no livro: vale ela, como nos meses fechados)
             meses[mid] = {**(meses.get(mid) or {}), "pr": v["pr"], "disp": v["disp"], "fonte": v.get("fonte") or ""}
+            if v.get("prod_kwh") is not None and (v.get("fonte") == KM_RELATORIO or meses[mid].get("prod_kwh") is None):
+                meses[mid]["prod_kwh"] = v["prod_kwh"]
             exp[mid] = {k: x for k, x in (("pr", v["pr_exp"]), ("disp", v["disp_exp"])) if x is not None}
         u["meses"], u["com_expurgo"] = meses, exp
     return usinas, com_dado, avisos
@@ -428,6 +430,26 @@ def _br(v, casas=1):
     return "—" if v is None else f"{float(v):.{casas}f}".replace(".", ",")
 
 
+def _visual_da_usina(uid: int, mes: str, rot_mes: str, e_pr: bool, u: dict, textos: list) -> dict | None:
+    """As paradas da usina no mês (o retrato `nexus_paradas`), o dia a dia e, no PR, a cascata (`contratos/gaveta.py`)."""
+    from ...campo import visao
+    from ...comando import relatorio_kpi as RK
+    from ...contratos import gaveta as GV
+    try:
+        linhas = visao._livro(RK.LIVRO_PARADAS, RK.ABA_PARADAS)
+    except Exception:            # noqa: BLE001 — sem o retrato, a gaveta fica com o número e o texto
+        _log.exception("Contratos · Indicadores: o retrato das paradas não abriu")
+        textos.append("As paradas do mês não abriram agora: abra a célula de novo em instantes.")
+        return None
+    agora = visao._agora().replace(tzinfo=None)
+    ps = GV.paradas_do_mes(linhas, {uid}, mes, agora)
+    vis = {"tipo": "usina_mes", "mes": mes, "rot_mes": rot_mes, "paradas": ps, "dias": GV.dias_do_mes(linhas, uid, mes, agora)}
+    if e_pr:
+        mm = (u.get("meses") or {}).get(mes) or {}
+        vis["cascata"] = GV.cascata(mm.get("pr"), ((u.get("com_expurgo") or {}).get(mes) or {}).get("pr"), mm.get("prod_kwh"), ps)
+    return vis
+
+
 @bp.route("/contratos/indicadores/celula.json")
 def contratos_indicadores_celula():
     """`?cliente=&ano=&uid=&linha=&mes=`: uid "t" = o contrato inteiro; mes "acum" = a janela toda."""
@@ -469,7 +491,9 @@ def contratos_indicadores_celula():
             abort(404)
         alvo, nome_alvo = {uid}, usinas[uid].get("usina")
     out = {"ok": True, "titulo": f"{_ROT_LINHA[linha]} · {nome_alvo} · {rot_mes}", "os": [], "servicos": [], "numeros": [],
-           "usinas": [], "textos": [], "fonte": ""}
+           "usinas": [], "textos": [], "fonte": "", "eixo": [{"id": m["id"], "rot": m["rot"]} for m in meses],
+           # o "Pedir a um setor" da gaveta pede o resto a `contratos/demanda.json` com estes três (28/11/2026)
+           "pedir": {"linha": linha, "uid": uid_txt, "mes": mes}}
     nomes = R.Nomes(visao._Base())
     memo: dict = {}
 
@@ -591,6 +615,10 @@ def contratos_indicadores_celula():
                                       "val": _br(v) + "%" if v is not None else "s/d", "tom": I.tom_kpi(v, mu), "extra": extra})
         out["numeros"] = [{"rot": "Meta do contrato" if meta else "Meta", "val": (_br(meta["pct"]) + "%") if meta.get("pct") is not None
                            else ("por usina, da BD Performance" if e_pr else "sem meta")}]
+        # o que aconteceu, desenhado (28/11/2026, Levi: "além de um texto e um valor [...] bem mais visuais do que
+        # aconteceu"): na usina e no mês, a linha do tempo das paradas, o dia a dia e, no PR, a cascata
+        if uid_txt != "t" and mes != "acum":
+            out["visual"] = _visual_da_usina(uid, mes, rot_mes, e_pr, usinas[uid], out["textos"])
         if expurgado and relatorio_na_gaveta:
             out["textos"].insert(0, "Por que o número mudou: pelo SLA de religamento do contrato, a parada religada no "
                                     "prazo sai da conta; a que passou do prazo conta só as horas depois dele e vai para "

@@ -50,6 +50,7 @@ ganha um. É ele que o Claude lê antes de mexer: lendo o `.md` da pasta, não p
 | Relatórios (Central de emissão: os quatro do PCM, o executivo do PCM e os da Performance; o setor de cada relatório) | `nexus/pcm/relatorios/CLAUDE.md`, `nexus/pcm/relatorio_exec/CLAUDE.md` e `nexus/torres/CLAUDE.md` |
 | Contratos (Comando › Contratos: o contrato editável com histórico, os Pontos de atenção e de divergência e a visão por setor, desde 19/11/2026; os Indicadores do ano contratual e o Quem cuida de quê, a visão reduzida por setor, desde 26/11/2026; o PR e a disponibilidade pela conta do relatório de performance, com o SLA de religamento de cada contrato, e a tela Em análise das paradas fora do prazo, desde 28/11/2026; Contestações do cliente, vindas do Dashboard Thopen) | `nexus/contratos/CLAUDE.md` |
 | Comando (desde 03/11/2026: o motor de insights com as regras que cruzam as fontes, a Caixa de entrada por setor, o Assumir e o Concluir no banco e o sino no topo; as fases seguintes, conversa e pedidos entre setores, no PRD do Taskmaster em `.taskmaster/`) | `nexus/comando/CLAUDE.md` |
+| A Nova demanda em cada tela (desde 28/11/2026: o que cada botão de Nova demanda traz pronto, setor, pessoa, tema, usina e OS, e as regras de OS que valem em todas) | `nexus/comando/NOVA_DEMANDA.md` |
 | COS | `nexus/torres/cos/CLAUDE.md` |
 | Usinas 360° (era Campo · App até 05/11/2026; o id e o /t/campo ficaram): a usina por inteiro, do responsável e, a seguir, do cliente | `nexus/torres/campo/CLAUDE.md` |
 | OS Creator embutido | `nexus/torres/oscreator/README.md` |

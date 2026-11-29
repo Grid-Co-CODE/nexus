@@ -267,19 +267,27 @@ def mes_da_usina(dias: list[dict], paradas: list[dict], limitacoes: list[dict], 
         corte = p.get("corte")
         if corte is not None and not p.get("rede"):
             h_grid += sum(horas_sol_por_dia(max(a, corte), b, ini, fim).values()) * peso
-        # a energia das horas que SAEM da conta (antes do corte; a rede, todas): horas ÷ 12 × irradiação × potência
+        # a energia das horas que SAEM da conta (antes do corte; a rede, todas): horas ÷ 12 × irradiação × potência; e a
+        # das que FICAM contra a Grid (depois do corte). As duas ficam também na parada (a cascata do PR na gaveta)
         pe = p.get("pot_kwp")
         if pe:
             sai = por_dia if (p.get("rede") or corte is None) else horas_sol_por_dia(a, min(b, max(a, corte)), ini, fim)
-            e_exp += sum(hd / 12.0 * ipd[d] * pe / 1000.0 for d, hd in sai.items() if d in ipd)
+            fica = {} if (p.get("rede") or corte is None) else horas_sol_por_dia(max(a, corte), b, ini, fim)
+            e_sai = sum(hd / 12.0 * ipd[d] * pe / 1000.0 for d, hd in sai.items() if d in ipd)
+            e_fica = sum(hd / 12.0 * ipd[d] * pe / 1000.0 for d, hd in fica.items() if d in ipd)
+            e_exp += e_sai
+            p["e_exp_mwh"] = p.get("e_exp_mwh", 0.0) + e_sai
+            p["e_contra_mwh"] = p.get("e_contra_mwh", 0.0) + e_fica
+    e_lim = 0.0
     for lm in limitacoes:
         a, b = lm["inicio"], lm.get("fim") or fim
         if b <= ini or a >= fim or not lm.get("kw"):
             continue
         hrs = sum(horas_sol_por_dia(a, b, ini, fim).values())
-        e_exp += hrs * float(lm["kw"]) / 1000.0 * (1.0 - max(0.0, min(1.0, float(lm.get("lim") or 0.0))))
+        e_lim += hrs * float(lm["kw"]) / 1000.0 * (1.0 - max(0.0, min(1.0, float(lm.get("lim") or 0.0))))
+    e_exp += e_lim
     out = {"ger_mwh": pr["ger"], "den_mwh": pr["den"], "origem": pr["origem"], "h_ufv": h_ufv, "h_rede": h_rede,
-           "h_grid": h_grid, "e_exp_mwh": e_exp, "dias": len(dias_mes), "base_h": base_h}
+           "h_grid": h_grid, "e_exp_mwh": e_exp, "e_lim_mwh": e_lim, "dias": len(dias_mes), "base_h": base_h}
     # sem o coeficiente (a Apolo, e quem não tem na Info Geral) o fator é 1: o PR é o simples, como no gerador
     out["pr_pct"] = pr["pr"] * 100 if pr["pr"] is not None else None
     out["pr_exp_pct"] = (pr["ger"] + e_exp) / pr["den"] * 100 if pr["pr"] is not None and pr["den"] else None

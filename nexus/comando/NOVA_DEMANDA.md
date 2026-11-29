@@ -1,0 +1,63 @@
+# A Nova demanda em cada tela: o que vem pronto e as regras que valem em todas
+
+Levi, 28/11/2026: "Poderíamos atualizar um .MD de como esses botões funcionam pois vários setores terão esse botão e a
+depender dos setores a demanda e setores selecionados são diferentes!". Esta página é isso. A demanda é UMA só em todas
+as telas: o mesmo livro (`nexus_demandas`), os mesmos passos e a mesma Caixa de entrada (`nexus/comando/CLAUDE.md`, "As
+demandas entre setores"). O que muda de tela para tela é só o que já vem escolhido e para onde a pessoa volta depois de
+enviar.
+
+## As regras que valem em todas (conferidas no servidor, `demandas.abrir`)
+
+- **Quem pede** precisa ter entrado com a conta da Grid (Microsoft ou Fracttal): a senha de administrador não pede
+  demanda. O servidor precisa das chaves `NEXUS_CHAVE_CADASTRO`, `NEXUS_PESSOA_HMAC` e `GRIDCO_SQL_TOKEN`; sem uma
+  delas, a janela diz qual falta e nada é enviado.
+- **Um setor por demanda**, com a **pessoa** daquele setor (Base › Acessos › Pessoas e setores). O setor pode ser a
+  área de um setor ("Chamados", dentro da Performance): aí só recebem as pessoas marcadas na área, se houver.
+- **O tema é do setor escolhido** (o da área, se for área), e o **prazo é o do tema**, em dias úteis. Setor sem tema
+  não recebe demanda: ele cria o tema na Caixa de entrada › Temas do setor.
+- **A OS é opcional** e só pode ser uma OS **aberta ou em verificação de uma das usinas** da demanda (o retrato do
+  Fracttal no banco, `nexus_os · fato_tarefa_os`). Demanda sem usina não leva OS. Depois, no meio das mensagens, a
+  conversa pode atrelar mais OS, pela mesma regra.
+- **Anexos** opcionais: até 5 arquivos, 5 MB cada e 15 MB juntos (a regra das Sugestões). Título e descrição
+  obrigatórios, com o limite do livro (`TITULO_MAX`, `TEXTO_MAX`).
+- **O 2º clique não duplica** (`novo_id`), e o formulário de outro site é recusado (o `codigo` da sessão).
+- O texto, o título, os nomes e os anexos vão só cifrados para o banco; em claro, só códigos, setores, prazos, OS e datas.
+
+## Onde o botão aparece e o que vem pronto
+
+| Onde | Quem vê | Setor | Para quem | Tema | Usina | OS | Volta para |
+|---|---|---|---|---|---|---|---|
+| Caixa de entrada › Nova demanda | todo setor | quem pede escolhe | quem pede escolhe | quem pede escolhe | uma ou mais, da lista | das usinas escolhidas | a Caixa, "Que eu pedi" |
+| Prontuário da usina › Conversa › Pedir a um setor | quem abre o prontuário com o Comando | o que o "Fazer" do diagnóstico do dia mandar (setor, tema, título, texto e OS) | quem pede escolhe | o do diagnóstico, se for do setor | a usina, fixa | da usina | a janela, aba Demandas da usina |
+| Nexus IA (prontuário, carteira e Insights) › Mandar para a caixa de entrada | quem abre a tela | o da ação que a IA escreveu (lista fechada de setores) | quem pede escolhe | o que a IA escolheu, se for do setor | a da ação (na carteira, as usinas dela) | a da ação, se estiver no retrato | a resposta da IA |
+| Raio X da OS de chamado (Garantias) › Nova demanda | quem abre o Raio X | Supervisão Campo | o supervisor de campo da usina (a região; sem ele, o Responsável O&M) | Acompanhamento de chamado | a do chamado | a OS do chamado | o Raio X do chamado |
+| ETMs › gaveta da usina › Nova demanda | Performance | Performance, fixo | quem pede escolhe, da Performance | Verificação de ativo | a da ETM | as OS de ETM abertas da usina | a tela ETMs |
+| Contratos › Indicadores › gaveta da célula › Pedir a um setor (28/11/2026) | quem abre Contratos (todo setor) | pela linha da aba (abaixo) | na Supervisão Campo, o supervisor da usina | pela linha da aba | a da célula; a célula do contrato inteiro vai sem usina | abertas ou em verificação da usina; na disponibilidade e no PR, a OS de uma parada do mês que ainda está aberta vem escolhida | a aba Indicadores do contrato |
+
+### Contratos › Indicadores: o que cada linha sugere (`torres/comando/indicadores_demanda.SUGESTAO`)
+
+| Linha da aba | Setor sugerido | Tema sugerido | Por quê |
+|---|---|---|---|
+| PR e PR expurgado | Performance | Análise de geração e PR | a geração e o PR são da Performance |
+| Disponibilidade e Disponibilidade expurgada | Supervisão Campo (com o supervisor da usina) | Informação de campo | a parada que passou do prazo pede o que aconteceu no campo |
+| MPM, MPS e MPA | PCM | Programação de manutenção | a preventiva não feita é da programação |
+| Supressão vegetal | Zeladoria | Roçada e vegetação | o serviço é da zeladoria |
+| Lavagem de módulos | Zeladoria | Limpeza de módulos | idem |
+
+O título vem com o que a célula é (a linha, a usina e o mês) e a descrição com o valor, a meta e, havendo, as paradas
+que passaram do prazo com as OS. Quem pede troca o setor, a pessoa, o tema e o texto antes de enviar: a sugestão é só o
+começo. Tema sugerido que o setor não tem fica em branco para escolher.
+
+## Pôr o botão numa tela nova (os três pedaços)
+
+1. **Os dados da janela**: uma rota JSON da tela, como `contratos/demanda.json` ou `etm/usina/demanda`, que devolve o
+   `codigo` da sessão, um `novo_id`, a `acao` (a rota de sempre, `/t/comando/caixa-de-entrada/demandas/nova`, com o
+   contexto na consulta), os setores, as pessoas, os temas, a sugestão, a usina e as OS dela (`demandas.os_das_usinas`).
+2. **A volta**: o contexto em `demandas_tela.demanda_nova` (`?chamado=`, `?etm=1`, `?contrato=`) e o endereço de volta em
+   `_no_chamado`, com o `?ok=` ou o `?erro=` que a tela mostra como aviso.
+3. **Esta página**: a linha da tabela, com o que vem pronto e por quê.
+
+Nada de demanda paralela nem de regra de OS própria: a gravação é sempre o `demandas.abrir`.
+
+Prova: `tests/test_comando_demandas.py` (as regras), `tests/test_garantias_demanda_chamado_24_11.py` (o chamado) e
+`tests/test_contratos_gaveta_28_11.py` (a gaveta dos Contratos).

@@ -155,8 +155,13 @@ def demanda_nova():
     # vinda da usina das ETMs (25/11/2026): volta à tela ETMs, com o aviso nela; pelo mesmo caminho da do chamado
     if not ch and request.args.get("etm") == "1":
         ch = "etm"
+    # vinda da gaveta da aba Indicadores dos contratos (28/11/2026): volta à aba do contrato, com o aviso nela
+    ctr = request.args.get("contrato", "")
+    if not ch and ctr:
+        from .indicadores_demanda import cliente_valido
+        ch = ("ctr:" + ctr) if cliente_valido(ctr) else ""
     destino = (na_raiz(f"/t/comando/conversa/usina/{jan}/janela?aba=pedir") if jan else
-               _no_chamado(ch, "erro", f"O formulário venceu: abra {'a usina' if ch == 'etm' else 'o chamado'} de novo. "
+               _no_chamado(ch, "erro", f"O formulário venceu: abra {_o_que(ch)} de novo. "
                                        "Nada foi enviado.") if ch else
                _volta("pedi"))
     # o tamanho ANTES de ler o corpo (o `_form_venceu` lê o formulário): o pedido maior que o teto não chega a ocupar a
@@ -182,7 +187,7 @@ def demanda_nova():
         d = D.abrir(form, arquivos, _usuario())
         if ch:
             return redirect(_no_chamado(ch, "ok", "Demanda enviada: quem recebeu é avisado no sininho e a vê na Caixa de "
-                                                  "entrada" + ("." if ch == "etm" else "; a resposta volta para este chamado.")),
+                                                  "entrada" + ("." if not ch.isdigit() else "; a resposta volta para este chamado.")),
                             code=303)
         if jan:
             session[_AVISO] = ("ok", "Demanda enviada. Quem recebeu é avisado no sininho; ela está aqui e em \"Que eu "
@@ -204,11 +209,19 @@ def demanda_nova():
     return redirect(destino, code=303)
 
 
+def _o_que(ch: str) -> str:
+    return "a usina" if ch == "etm" else ("a célula" if ch.startswith("ctr:") else "o chamado")
+
+
 def _no_chamado(folio: str, tipo: str, texto: str, did: str = "") -> str:
     """O Raio X do chamado de Garantias, com o aviso na página (o `?ok=`/`?erro=` que ele mostra) e no bloco das demandas;
     com a demanda (`did`), ela volta aberta. `folio` "etm": a tela ETMs da Performance (a Nova demanda da usina, 25/11/2026),
     com o mesmo aviso."""
     from urllib.parse import urlencode
+    if folio.startswith("ctr:"):
+        from .indicadores_demanda import volta_do_contrato
+        base, hash_ = volta_do_contrato(folio[4:])
+        return base + "?" + urlencode({tipo: texto}) + hash_
     if folio == "etm":
         return na_raiz("/t/performance/etm") + "?" + urlencode({tipo: texto}) + "#abertas"
     q = {"de": "garantias", tipo: texto}

@@ -226,6 +226,28 @@ visão gerencial para o CEO, para os heads darem uma olhada, vai ser muito impor
   Fracttal…) e a OS clicável, e as usinas com o serviço atrasado (na usina, os meses sem ele, com a última). PR e
   disponibilidade (as quatro linhas): usina a usina, com a meta, o número sem o expurgo na linha expurgada e o texto do
   expurgo (o mesmo da nota da Visão gerencial). Toda gaveta diz de onde vem.
+- **A gaveta desenhada e o "Pedir a um setor"** (28/11/2026, Levi, com a gaveta do PR da Tucano 2 aberta: "além de um
+  texto e um valor exemplo bem mais visuais do que aconteceu e a opção de enviar uma caixa de entrada para uma área [...]
+  Com regras de OS claro!"). A conta do desenho é pura (`contratos/gaveta.py`); a tela só desenha (`contratos.js`, `gv-*`):
+  - **na usina e no mês, PR e disponibilidade:** o dia a dia (um quadrado por dia, sem e com o expurgo), a linha do
+    tempo das paradas no eixo do mês (o pedaço até o prazo do contrato em verde, o que passou dele em vermelho, a
+    concessionária neutra, com a situação, a decisão, quanto ficou contra a Grid e a OS, que abre o card) e, no PR, a
+    **cascata** do original ao expurgado (o quanto a concessionária, as religadas no prazo, as decididas "não é da Grid"
+    e o pedaço até o prazo das que passaram devolveram, e quantos pontos ficaram contra a Grid). As paradas vêm do retrato
+    `nexus_paradas`; a energia de cada uma (as colunas `energia_expurgada_kwh` e `energia_contra_kwh`) é a da parada
+    inteira, e a gaveta usa o pedaço do mês pelas horas de sol (a parada da Tucano 2 de 12/05 a 24/08 punha 1.247 h num
+    mês só: "291,9 pontos contra a Grid" virou 66,4). Pontos = energia × PR ÷ geração do mês;
+  - **o contrato inteiro na janela toda:** o mapa de calor usina por mês, e a lista longa recolhida (eram 120 linhas);
+    **o contrato num mês ou a usina na janela:** uma barra por usina ou por mês, com a marca da meta;
+  - **MPM, MPS e MPA:** as tarefas feitas sobre as planejadas, por usina; **supressão e lavagem:** um ponto por serviço
+    feito, no eixo dos meses, por usina;
+  - **"Pedir a um setor"**, logo abaixo do desenho: a Nova demanda da Caixa de entrada dentro da gaveta, com o setor e o
+    tema sugeridos pela linha (PR → Performance; disponibilidade → Supervisão Campo, com o supervisor da usina;
+    preventivas → PCM; supressão e lavagem → Zeladoria), o título e a descrição já com o número, a meta e as paradas que
+    passaram do prazo, a usina fixa e as OS dela (só abertas ou em verificação; a de uma parada do mês ainda aberta vem
+    escolhida). Vai pela rota de sempre (`?contrato=<cliente>`) e volta à aba com o aviso. O que cada tela com esse botão
+    traz pronto, e as regras que valem em todas: `nexus/comando/NOVA_DEMANDA.md`. Prova:
+    `tests/test_contratos_gaveta_28_11.py`.
 - **A legenda** são amostras do mesmo tamanho, com o valor no meio, em colunas iguais.
 - **O PR acima de 100% é leitura errada** (`indicadores.PR_MAX`, a régua da Visão gerencial): na prévia de 26/11/2026,
   uma usina da Thopen com PR de mais de 1.000% fazia o PR do contrato dar 730,5%. A célula diz "s/d" com a dica.

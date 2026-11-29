@@ -1474,6 +1474,7 @@ from . import demandas_tela  # noqa: E402,F401
 from . import contestacoes_tela  # noqa: E402,F401
 from . import contratos_tela  # noqa: E402,F401
 from . import paradas_tela  # noqa: E402,F401
+from . import indicadores_demanda  # noqa: E402,F401
 from . import gerencial_tela  # noqa: E402,F401
 # o Nexus Insights com o portfólio no alto e a Nexus IA (19/11/2026)
 from . import insights_tela  # noqa: E402,F401
