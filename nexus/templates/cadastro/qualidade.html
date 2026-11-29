@@ -30,8 +30,9 @@
 <div class="cad-aviso cad-aviso--ok"><i class="ph ph-check-circle"></i><div><strong>Nenhuma pendência.</strong></div></div>
 {% endfor %}
 
-<div class="cad-bloco" style="margin-top:24px">
-  <h2>Últimas alterações</h2>
+{# recolhidas por padrão (28/11/2026, Levi: "últimas alterações quero sempre recolhido, se eu quiser expandir eu clico") #}
+<details class="cad-bloco cad-recolhe" style="margin-top:24px">
+  <summary><h2>Últimas alterações</h2><span class="mudo">{{ auditoria|length }} · mostrar</span></summary>
   <div class="cad-rolagem">
     <table class="cad-tabela">
       <thead><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Registro</th><th>Campos</th></tr></thead>
@@ -44,5 +45,13 @@
       </tbody>
     </table>
   </div>
-</div>
+</details>
+<style>
+  .cad-recolhe > summary{display:flex;align-items:baseline;gap:10px;cursor:pointer;list-style:none}
+  .cad-recolhe > summary::-webkit-details-marker{display:none}
+  .cad-recolhe > summary h2{margin:0}
+  .cad-recolhe > summary .mudo{font-size:12.5px}
+  .cad-recolhe[open] > summary .mudo{display:none}
+  .cad-recolhe > .cad-rolagem{margin-top:10px}
+</style>
 {% endblock %}

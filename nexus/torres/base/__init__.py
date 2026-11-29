@@ -20,7 +20,7 @@ from ..modelo import Tela, Torre
 from ..moldura import registrar_molduras
 from .acessos_clientes_tela import registrar_acessos_clientes
 from .emails_tela import registrar_emails
-from .mapa_base_tela import registrar_mapa_base
+from .mapa_base_tela import aba_mapa_base, registrar_mapa_base
 from .metas_tela import registrar_metas
 
 TORRE = Torre(
@@ -121,9 +121,12 @@ TORRE = Torre(
              dentro_de="acessos"),
         # Mapa base (11/11/2026): a subida do mapa do Brasil do Mapa de equipe (o PMTiles de ~2,4 GB não cabe no git; Levi
         # escolheu o "Upload pelo Nexus"). Só administrador. A view: nexus/torres/base/mapa_base_tela.py
+        # desde 28/11/2026 é uma aba das Chaves das fontes (Levi: "Mapa base na base quero em chave das fontes, deixe uma
+        # aba nova para isso!"): sai do menu e acende o item das Chaves; o endereço leva à aba
         Tela("mapa-base", "Mapa base",
              "O mapa do Brasil do Mapa de equipe está no servidor?",
-             "O arquivo PMTiles do Brasil (OpenStreetMap, recorte do Protomaps) na pasta de dados do servidor; só administrador"),
+             "O arquivo PMTiles do Brasil (OpenStreetMap, recorte do Protomaps) na pasta de dados do servidor; só administrador",
+             dentro_de="chaves-fontes"),
         # E-mails automáticos (24/11/2026): o que o App de Campo manda sozinho por e-mail, para quem e se saiu; só
         # administrador (Levi: "Só admin"). Lê os livros que o App publica (email_tipos_app_campo e
         # email_todos_envios_app_campo) e escreve a regra no nexus_email_controle. A view: nexus/torres/base/emails_tela.py;
@@ -132,9 +135,6 @@ TORRE = Torre(
              "Que e-mail o App manda sozinho, para quem, e saiu? Ligar, desligar, modo teste e destinatários",
              "Os livros Tipos e Todos os envios que o App de Campo publica e o controle nexus_email_controle; só "
              "administrador"),
-        Tela("ia", "Nexus IA",
-             "O que a IA leu e sugeriu, e quanto custou?",
-             "API do Claude (a definir)"),
         Tela("notificacoes", "Notificações",
              "Que evento avisa quem, por qual canal?",
              "Regras de notificação do Nexus"),
@@ -165,7 +165,9 @@ registrar_emails(bp)        # /t/base/emails-automaticos: os e-mails automático
 registrar_raio_x(bp)        # /t/base/raio-x: o que o processo faz agora (14/10/2026), só administrador, fora do menu
 # as abas das Chaves das fontes: a página da plataforma, a do Nexus e, desde 13/11/2026, a moldura das Fontes do tempo
 # real (uma tela vizinha: a moldura dela mostra as mesmas abas, com a dona = chaves-fontes)
-_ABAS_FONTES = {"primeira": "Fontes da Performance", "outras": [("nexus", "Nexus", aba_nexus), ("ia", "IA", aba_ia)],
+# desde 28/11/2026 o Mapa base é a última aba ("deixe uma aba nova para isso!")
+_ABAS_FONTES = {"primeira": "Fontes da Performance", "outras": [("nexus", "Nexus", aba_nexus), ("ia", "IA", aba_ia),
+                                                                ("mapa-base", "Mapa base", aba_mapa_base)],
                 "vizinhas": [("fontes-tempo-real", "Fontes do tempo real")]}
 registrar_molduras(bp, TORRE, abas={"chaves-fontes": _ABAS_FONTES,
                                     "fontes-tempo-real": dict(_ABAS_FONTES, dona="chaves-fontes")})

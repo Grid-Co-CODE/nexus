@@ -669,7 +669,8 @@ def _pagina(erro: str | None = None, status: int = 200, abas=None, grupo: str = 
     from ..performance import porta
     if abas is None:
         t = next(x for x in porta.da_torre("base") if x.tela == "chaves-fontes")
-        abas = abas_da_tela(t, "Fontes da Performance", [("nexus", "Nexus", None), ("ia", "IA", None)], grupo or "nexus")
+        abas = abas_da_tela(t, "Fontes da Performance", [("nexus", "Nexus", None), ("ia", "IA", None),
+                                                          ("mapa-base", "Mapa base", None)], grupo or "nexus")
     lista = [c for c in estado(current_app.config) if (c.get("grupo") or "") == grupo]
     resp = current_app.make_response((render_template(
         "acessos/chaves.html", torre=TORRE, tela=TORRE.tela("chaves-fontes"), abas=abas, chaves=lista, grupo=grupo,

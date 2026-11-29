@@ -37,12 +37,16 @@ TORRE = Torre(
     # Sala de comando e o Kanban, que eram só o lugar reservado; o Tempo de resposta fica por dentro da Prévia do contrato
     # (a página segue no endereço); os Temas do setor viraram uma aba das demandas na Caixa de entrada
     telas=[
-        # a ordem do menu (16/11/2026, Levi: "Ordem comando 1 - Caixa de entrada [...] 3 - Visão de contrato 4 - Metas do
-        # book 5 - Contestações 6 - Nexus insights"); a Usinas, que era a 2ª, foi para a Usinas 360° no mesmo dia (Levi:
-        # "Usinas sai de comando e vai para Usinas 360 abaixo de Visão do responsável!"; as rotas, no `bp_usinas` abaixo)
+        # a ordem do menu (28/11/2026, Levi: "Ordem verdadeira: Caixa de entrada, Nexus Insights, Contratos, Contestações,
+        # Visão gerencial (teste)"); as Metas do book saíram no mesmo dia ("pode tirar esse metas do book, não vamos
+        # utilizar"). A de 16/11/2026 era Caixa, Visão de contrato, Metas do book, Contestações e Nexus Insights; a Usinas,
+        # que era a 2ª, foi para a Usinas 360° ("Usinas sai de comando e vai para Usinas 360"; as rotas, no `bp_usinas` abaixo)
         Tela("caixa-de-entrada", "Caixa de entrada",
              "O que é meu para fazer hoje, por prazo e valor?",
              "Itens de trabalho do Nexus (insights, OS, chamados, solicitações)", de_todos=True),
+        Tela("insights", "Nexus Insights",
+             "Que regra cruzou as fontes e apontou um problema com dono?",
+             "Regras R01 a R13 do motor de correlação"),
         # da torre Contratos e clientes, que saiu do menu (12/11/2026, Levi: "contestações, você vai jogar para o
         # comando, prévia visão do contrato, você vai jogar no comando"; as views em contestacoes_tela.py). A prévia é de
         # todos, para cada setor avaliar sem liberar um por um (o pedido: a avaliação de Contratos e dos outros setores)
@@ -55,18 +59,12 @@ TORRE = Torre(
         Tela("tempo-de-resposta", "Tempo de resposta",
              "Que área responde no prazo, e quais pedidos estão atrasados?",
              "Pedidos entre áreas, com prazo (nexus_pedidos)", dentro_de="contratos"),
-        Tela("metas", "Metas do book",
-             "Quais KPIs do book R02 estão fora da meta e piorando?",
-             "Aba KPIs do Plano de Documentação"),
         Tela("contestacoes", "Contestações",
              "O que os clientes contestaram nos dashboards, e o que o setor já respondeu?",
              "Dashboard Thopen: a contestação de cada dia, gravada cifrada no banco (livro thopen_contestacoes)"),
-        Tela("insights", "Nexus Insights",
-             "Que regra cruzou as fontes e apontou um problema com dono?",
-             "Regras R01 a R13 do motor de correlação"),
         # 19/11/2026: o portfólio para a gestão, que afunila em cliente e usina e dá a nota de cumprimento do contrato
         # (Levi: "Como a gestão pode acompanhar as carteiras, como está por cliente" e, com o mockup aprovado, "sobe como
-        # Visão gerencial (teste)"; as views em gerencial_tela.py). Fica no FIM do menu: a ordem dos outros itens é a que o Levi ditou em 16/11/2026, e a tela nova não a mexe.
+        # Visão gerencial (teste)"; as views em gerencial_tela.py). Fica no FIM do menu, como na ordem de 28/11/2026.
         # Não é de todos: tem o valor dos contratos, e só a vê o administrador e o setor que ele marcar em Base › Acessos
         Tela("visao-gerencial", "Visão gerencial (teste)",
              "Como está o portfólio, cliente por cliente e usina por usina, contra o que cada contrato pede?",

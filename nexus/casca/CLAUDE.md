@@ -886,7 +886,11 @@ Performance", a tela /tokens da plataforma; as abas saem do `registrar_molduras(
 3ª aba é **Fontes do tempo real** (Levi: "Essa fonte do tempo real, deixa junto de chave das fontes, aí vira mais uma
 abinha"): a moldura de `/admin/tempo-real` é uma tela VIZINHA (`abas["vizinhas"]`; a tela dela leva `dona="chaves-fontes"`
 e `Tela.dentro_de`), fora do menu, com as mesmas abas e o item das Chaves aceso; o mapa da porta não mudou (a plataforma
-não precisou mexer). O `/t/base/chaves-nexus`
+não precisou mexer). Desde 28/11/2026 a última aba é **Mapa base** (Levi: "Mapa base na base quero em chave das
+fontes, deixe uma aba nova para isso!"; `?aba=mapa-base`, `mapa_base_tela.aba_mapa_base`): saiu do menu da Base
+(`dentro_de="chaves-fontes"`), o `/t/base/mapa-base` leva à aba e as rotas da subida seguem nele. No mesmo dia o "Nexus
+IA" (o lugar reservado) saiu da Base ("Tire NEXUS IA de seção"), e a rolagem das duas páginas da plataforma nas abas
+(/tokens e /admin/tempo-real) ficou a do Nexus ("o scroll não está no formato nexus"). O `/t/base/chaves-nexus`
 recebe o formulário (POST, só administrador; o GET leva à aba). Código em `nexus/auth/chaves.py`: a chave colada é
 conferida e gravada em `chaves.json` na pasta de dados (`NEXUS_DADOS`, fora do git), CIFRADA com AES-256-GCM
 numa chave derivada da `NEXUS_SECRET_KEY` (HKDF) e presa ao nome. Vale na hora (relida a cada 30 s e logo depois de
@@ -986,7 +990,11 @@ que só reordenava o menu) saiu: no lugar dela o topo mostra "Setor: X". O códi
   administrador vazou para o pedido da pessoa do setor, que viu tudo; o teste pegou.
 - **A seção:** os setores em botões (quantas telas e quantas pessoas), o escolhido com a árvore do menu em caixas (a caixa
   da torre marca a torre inteira; "Copiar de" outro setor; Marcar tudo e Limpar; aviso de mudanças não salvas, e trocar
-  de setor com elas pergunta antes), e o Salvar. Os números do topo ganharam "Setores" e "Entraram sem setor"; a
+  de setor com elas pergunta antes), e o Salvar. Desde 28/11/2026 cada seção (torre) tem **"Aplicar a todos os
+  setores"** (Levi: "gostaria de ter a opção de aplicar a visualização de uma seção para todos!"; `acao=secao_todos`,
+  `telas_acessos._gravar_secao_todos`): pergunta antes e leva a seção, como está marcada na tela (mesmo sem o Salvar), a
+  todo setor ativo menos Clientes; as outras seções de cada setor não mudam. Os números do topo ganharam "Setores" e
+  "Entraram sem setor"; a
   lista de quem entrou e a de Administradores, a coluna Setor (pelo código do e-mail).
 - **Ao ligar num servidor** quem não tem setor passa a ver só a mensagem, e o setor sem telas marcadas, só o Início.
   Antes de o código novo subir, ponha as pessoas nos setores (Acessos → Pessoas e setores) e marque as telas de cada setor.

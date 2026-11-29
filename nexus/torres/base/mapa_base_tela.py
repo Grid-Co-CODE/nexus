@@ -4,7 +4,7 @@ Levi escolheu o "Upload pelo Nexus" (o arquivo, 2,39 GB, não cabe no git, que �
 PMTiles em partes de 8 MB (`campo/equipe/mapa_base.py`), cada uma conferida pelo SHA-256 dela, retoma de onde parou se
 a conexão cair, e o servidor confere o arquivo inteiro antes de trocar o que estava no ar. Os POST recusam pedido de
 outro site (`_de_outro_site`), como todo formulário de administrador do Nexus."""
-from flask import abort, current_app, jsonify, render_template, request, session
+from flask import abort, current_app, jsonify, redirect, render_template, request, session
 
 from ...campo.equipe import mapa_base as MB
 
@@ -27,8 +27,11 @@ def _resposta(fazer):
 def registrar_mapa_base(bp) -> None:
     @bp.route("/mapa-base")
     def mapa_base():
+        # desde 28/11/2026 a tela é a aba "Mapa base" das Chaves das fontes (Levi: "Mapa base na base quero em chave das
+        # fontes, deixe uma aba nova para isso!"); o endereço antigo leva a ela. As rotas da subida seguem aqui
         _so_admin_do_proprio_site()
-        return render_template("mapa_base.html", estado=MB.estado(current_app.config), parte_max=MB.PARTE_MAX)
+        from ...prefixo import na_raiz
+        return redirect(na_raiz("/t/base/chaves-fontes?aba=mapa-base"))
 
     @bp.route("/mapa-base/iniciar", methods=["POST"])
     def mapa_base_iniciar():
@@ -56,3 +59,11 @@ def registrar_mapa_base(bp) -> None:
         _so_admin_do_proprio_site()
         MB.cancelar(current_app.config)
         return jsonify(MB.estado(current_app.config))
+
+
+def aba_mapa_base(abas):
+    """A aba "Mapa base" de Base → Chaves das fontes (28/11/2026): a mesma página, com as abas no alto. Só administrador."""
+    _so_admin_do_proprio_site()
+    from . import TORRE
+    return render_template("mapa_base.html", estado=MB.estado(current_app.config), parte_max=MB.PARTE_MAX, abas=abas,
+                           tela=TORRE.tela("chaves-fontes"))

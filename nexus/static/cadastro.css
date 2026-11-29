@@ -357,6 +357,11 @@ details.cad-dif summary{cursor:pointer;padding:9px 12px;color:var(--tinta-2);fon
 .ace-torre input{accent-color:var(--verde);width:15px;height:15px;margin:0}
 .ace-torre legend i{font-size:16px;color:var(--mudo)}
 .ace-qtd{font-size:12px;font-weight:400;color:var(--mudo);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* o "Aplicar a todos os setores" da seção (28/11/2026): discreto, no fim da linha da seção */
+.ace-todos{margin-left:auto;flex:none;display:grid;place-items:center;width:26px;height:26px;border:0;background:none;
+  border-radius:6px;cursor:pointer;color:var(--mudo)}
+.ace-todos .ph{font-size:16px;color:inherit}
+.ace-todos:hover,.ace-todos:focus-visible{background:var(--superficie-2);color:var(--verde-texto)}
 .ace-torre ul{list-style:none;margin:4px 0 0;padding:0}
 /* a etiqueta "em construção" na ponta da linha, sem quebrar embaixo do nome (a prévia de 12/10 quebrava) */
 .ace-torre li{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:3px 0;font-size:13px}

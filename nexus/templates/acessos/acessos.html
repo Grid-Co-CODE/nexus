@@ -97,6 +97,9 @@
         <legend>
           <label><input type="checkbox" data-toda {% if t.marcadas == t.telas|length %}checked{% endif %} aria-label="Todas as telas de {{ t.nome }}"><i class="ph ph-{{ t.icone }}" aria-hidden="true"></i> {{ t.nome }}</label>
           <span class="ace-qtd"><span data-conta-torre>{{ t.marcadas }}</span> de {{ t.telas|length }}</span>
+          {# 28/11/2026 (Levi: "gostaria de ter a opção de aplicar a visualização de uma seção para todos!"): a seção como
+             está marcada aqui vai para todos os setores; as outras seções de cada um não mudam #}
+          {% if setor_sel.id != 900 and pode_gravar_setores %}<button type="button" class="ace-todos" data-secao-todos="{{ t.id }}" data-nome="{{ t.nome }}" title="Aplicar esta seção, como está aqui, a todos os setores" aria-label="Aplicar a seção {{ t.nome }} a todos os setores"><i class="ph ph-users-three" aria-hidden="true"></i></button>{% endif %}
         </legend>
         {# 07/11/2026 (Levi: "a limitação de visualização [...] o resto fica recolhido [...] a ideia é padronizar o
            tamanho"; e depois: "recolha todos os setores mesmo... pode ter um botão de expandir todos também!"): cada torre
@@ -288,6 +291,24 @@
     dobras.forEach(function (d) { d.addEventListener('toggle', rotulo); });
   }
   form.addEventListener('submit', function () { salvando = true; });
+  // "Aplicar a todos os setores" de uma seção (28/11/2026): pergunta, e manda o mesmo formulário com a ação e a seção
+  var nSetores = {{ (setores|rejectattr('id', 'equalto', 900)|list|length) }};
+  Array.prototype.forEach.call(form.querySelectorAll('[data-secao-todos]'), function (b) {
+    b.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      var f = b.closest('.ace-torre'), cx = f.querySelectorAll('input[name="tela"]'), m = 0;
+      Array.prototype.forEach.call(cx, function (c) { if (c.checked) m++; });
+      var txt = 'Aplicar a seção ' + b.getAttribute('data-nome') + ' a todos os ' + nSetores + ' setores, como está aqui (' +
+        m + ' de ' + cx.length + ' telas)?\n\nAs outras seções de cada setor não mudam.';
+      if (!window.confirm(txt)) return;
+      form.querySelector('input[name="acao"]').value = 'secao_todos';
+      var t = document.createElement('input');
+      t.type = 'hidden'; t.name = 'torre'; t.value = b.getAttribute('data-secao-todos');
+      form.appendChild(t);
+      salvando = true;
+      form.submit();
+    });
+  });
   // trocar de setor (ou sair) com marcas não salvas pergunta antes
   window.addEventListener('beforeunload', function (ev) {
     if (!salvando && alterado()) { ev.preventDefault(); ev.returnValue = ''; }

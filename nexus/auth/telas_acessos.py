@@ -232,6 +232,8 @@ def _gravar():
     cfg = current_app.config
     if acao == "telas_setor":
         return _gravar_telas()
+    if acao == "secao_todos":
+        return _gravar_secao_todos()
     if acao in _ACOES_APP:
         return _gravar_admins_app(acao)
     if acao in _ACOES_CLIENTES:
@@ -333,6 +335,50 @@ def _gravar_telas():
     else:
         aviso = f"Nada mudou: {setor['nome']} já via {telas}."
     session[_CHAVE_AVISO] = aviso
+    return redirect(url_for("torre_base.acessos", setor=sid, _anchor="ace-setores"), code=303)
+
+
+def _gravar_secao_todos():
+    """O "Aplicar a todos os setores" de uma seção (28/11/2026, Levi: "Em base acessos gostaria de ter a opção de aplicar a
+    visualização de uma seção para todos!"): as telas DESSA seção (a torre) ficam, em todo setor ativo, como estão
+    marcadas na tela agora (mesmo antes do Salvar); as das outras seções de cada setor não mudam. O setor Clientes fica de
+    fora (o que o cliente vê tem regra própria, `_gravar_telas_clientes`), e as telas que são DO setor não passam pela
+    matriz, como no Salvar."""
+    cfg = current_app.config
+    sid = request.form.get("setor", type=int)
+    torre = (request.form.get("torre") or "").strip()
+    todas = _todas_as_telas()
+    da_torre = {t for t in todas if t.split("/", 1)[0] == torre}
+    marcadas = set(request.form.getlist("tela")) & da_torre
+    if not da_torre:
+        return _pagina(erro="Seção desconhecida: nada foi gravado.", status=400, setor_escolhido=sid)
+    try:
+        base, sessao = ST._banco()
+        st = S.ler(base, sessao, forcar=True)
+        if st.get("erro"):
+            raise ST.Recusada(f"Não consegui ler os setores no banco ({st['erro'][:80]}): nada foi gravado.")
+        setores = [s for s in S.ativos(st["setores"]) if s["setor_id"] != SID.CLIENTES]
+        vig = ST.vigentes(ST._ler_banco(base, sessao))
+        mudou = 0
+        for s in setores:
+            do_setor = ST.das_do_setor({"id": s["setor_id"], "nome": s["nome"]})
+            novas = ((vig.get(s["setor_id"], set()) - da_torre) | marcadas) & todas
+            r = ST.gravar(s["setor_id"], [m for m in novas if m not in do_setor], todas - do_setor, cfg, base, sessao,
+                          _meu_email())
+            mudou += 1 if r["gravadas"] else 0
+    except ST.Recusada as ex:
+        return _pagina(erro=str(ex), status=400, setor_escolhido=sid)
+    except Exception as ex:      # noqa: BLE001 — a publicação falhou no meio: o que já foi gravado vale, o resto não
+        log.error("Telas por setor: o aplicar a todos falhou (%s: %s).", type(ex).__name__, ex)
+        return _pagina(erro=f"Não consegui gravar no banco ({type(ex).__name__}): confira os setores e tente de novo; se "
+                            "continuar, avise a T.I.", status=500, setor_escolhido=sid)
+    from ..torres import descobrir_torres
+    nome = next((t.nome for t in descobrir_torres() if t.id == torre), torre)
+    n = len(marcadas)
+    telas = "nenhuma tela" if not n else "1 tela" if n == 1 else f"{n} telas"
+    session[_CHAVE_AVISO] = (f"{nome}: {telas} de {len(da_torre)} em todos os {len(setores)} setores "
+                             f"({mudou} {'mudou' if mudou == 1 else 'mudaram'}). Vale no próximo clique de cada um (até 1 "
+                             "minuto).")
     return redirect(url_for("torre_base.acessos", setor=sid, _anchor="ace-setores"), code=303)
 
 

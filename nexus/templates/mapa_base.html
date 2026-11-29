@@ -22,6 +22,10 @@
       </div>
       <p class="cn-pergunta">O mapa do Brasil do Mapa de equipe está no servidor?</p></div>
   </div>
+  {# desde 28/11/2026 é uma aba das Chaves das fontes: as abas delas no alto #}
+  {% if abas is defined and abas %}<nav class="gc-subabas" aria-label="{{ tela.nome }}">
+    {% for a in abas %}<a href="{{ a.url|na_raiz }}"{% if a.atual %} aria-current="page"{% endif %}>{{ a.nome }}</a>{% endfor %}
+  </nav>{% endif %}
 
   <section class="mb-cartao" aria-labelledby="mb-no-ar">
     <h2 class="mb-h" id="mb-no-ar">No servidor</h2>

@@ -311,6 +311,31 @@ def test_a_tela_grava_so_o_que_mudou(app, setores, logado):
     assert not [v for x in _linhas(setores) for v in x.values() if "@" in str(v)]
 
 
+def test_aplicar_a_secao_a_todos_os_setores(app, setores, logado):
+    """28/11/2026, Levi: "Em base acessos gostaria de ter a opção de aplicar a visualização de uma seção para todos!". A
+    seção (a torre) vai a todos os setores como está marcada na tela; as outras seções de cada setor não mudam."""
+    _salvar(logado, SID.PERFORMANCE, ["cos/mesa", "os/inicio"])
+    _salvar(logado, SID.ENGENHARIA, ["pcm/quadro"])
+    html = logado.get(URL + "?setor=2").get_data(as_text=True)
+    assert 'data-secao-todos="cos"' in html and "Aplicar a seção COS a todos os setores" in html
+    r = logado.post(URL, data={"codigo": _codigo(logado), "acao": "secao_todos", "setor": str(SID.PERFORMANCE),
+                               "torre": "cos", "tela": ["cos/mesa", "os/inicio"]})
+    assert r.status_code == 303
+    vig = ST.vigentes(ST._ler_banco(BASE, setores))
+    for sid in range(1, 11):                                     # os 10 setores de produção
+        assert "cos/mesa" in vig.get(sid, set()), sid
+    assert "pcm/quadro" in vig[SID.ENGENHARIA] and "os/inicio" not in vig[SID.ENGENHARIA]   # as outras seções ficam
+    assert "os/inicio" in vig[SID.PERFORMANCE]
+    assert "todos os 10 setores" in logado.get(URL + "?setor=2").get_data(as_text=True)
+    # desmarcada aqui, a seção sai de todos
+    logado.post(URL, data={"codigo": _codigo(logado), "acao": "secao_todos", "setor": str(SID.PERFORMANCE),
+                           "torre": "cos", "tela": ["os/inicio"]})
+    vig = ST.vigentes(ST._ler_banco(BASE, setores))
+    assert not any("cos/mesa" in v for v in vig.values()) and "pcm/quadro" in vig[SID.ENGENHARIA]
+    assert logado.post(URL, data={"codigo": _codigo(logado), "acao": "secao_todos", "setor": "2", "torre": "nada",
+                                  "tela": []}).status_code == 400
+
+
 def test_a_tela_recusa_o_que_nao_deve_gravar(app, setores, logado):
     r = _salvar(logado, 99, ["cos/mesa"])
     assert r.status_code == 400 and "Setor desconhecido" in r.get_data(as_text=True)

@@ -15,6 +15,9 @@ e Parametros e mantém o que o Nexus incluiu) e a estrutura de campo (`estrutura
 por `srv.adicionar_valor`) usam. Valor fora da lista na ficha recusa dizendo que a lista vem do BD_Operações; a
 pendência "Valores parecidos na mesma lista" aparece na Qualidade sem link (não há tela para abrir).
 
+
+**Qualidade do cadastro: as Últimas alterações vêm RECOLHIDAS** (28/11/2026, Levi: "últimas alterações quero sempre recolhido, se
+eu quiser expandir eu clico"): um `<details>` fechado com a contagem; o clique abre a tabela.
 ## Os módulos
 
 | Arquivo | O que faz |

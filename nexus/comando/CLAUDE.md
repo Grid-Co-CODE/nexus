@@ -168,7 +168,9 @@ download do pdf da OS". No quiz, "resposta" é o técnico executar a OS.
 
 **Mudou para a Usinas 360° em 16/11/2026** (Levi: "Usinas sai de comando e vai para Usinas 360 abaixo de Visão do
 responsável!"; no mesmo dia, a ordem do Comando: "1 - Caixa de entrada [...] 3 - Visão de contrato 4 - Metas do book 5 -
-Contestações 6 - Nexus insights"). A tela é da torre `campo`, logo abaixo da Visão do responsável, e o endereço é
+Contestações 6 - Nexus insights"; desde 28/11/2026 a ordem é Caixa de entrada, Nexus Insights, Contratos,
+Contestações e Visão gerencial (teste), e as Metas do book saíram: "pode tirar esse metas do book, não vamos
+utilizar"). A tela é da torre `campo`, logo abaixo da Visão do responsável, e o endereço é
 **`/t/campo/usinas`** (a lista, o prontuário `/t/campo/usinas/<id>`, o PDF, o dossiê, a IA da usina e da carteira, os
 dossiês em .md): é ele que o menu, o portão por setor (`campo/usinas`), a busca do menu e a pré-carga leem. **O código
 não mudou de lugar**: as 15 rotas são do `bp_usinas` (blueprint `torre_campo_usinas`, em `torres/comando/__init__.py`),

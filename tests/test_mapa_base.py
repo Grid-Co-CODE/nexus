@@ -80,7 +80,10 @@ def test_o_upload_em_partes_poe_o_mapa_no_ar_e_os_blocos_saem_por_pedaco(cliente
     r = cliente.get(BLOCOS, headers={"Range": "bytes=2000-2009"})
     assert r.status_code == 206 and r.data == corpo[2000:2010]
     # a tela diz o que está no ar
-    html = cliente.get(URL).get_data(as_text=True)
+    # desde 28/11/2026 a tela é a aba "Mapa base" das Chaves das fontes; o endereço antigo leva a ela
+    assert cliente.get(URL).headers["Location"].endswith("/t/base/chaves-fontes?aba=mapa-base")
+    html = cliente.get("/t/base/chaves-fontes?aba=mapa-base").get_data(as_text=True)
+    assert 'aria-current="page">Mapa base</a>' in html
     assert hashlib.sha256(corpo).hexdigest() in html and "No ar" in html
 
 
