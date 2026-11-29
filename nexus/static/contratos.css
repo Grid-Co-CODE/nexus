@@ -409,7 +409,7 @@ button.ind:focus-visible { outline: 2px solid var(--verde); outline-offset: 1px;
 .qc-regras td{padding:5px 8px;border-bottom:1px solid var(--linha);vertical-align:top;background:var(--superficie)}
 .qc-rn{width:26%}.qc-rp{width:16%}.qc-rp span{margin:0 3px 2px 0}.qc-rc{width:10%;white-space:nowrap}
 .qc-rv{color:var(--tinta-2)}
-@media (max-width:760px){
+@media (max-width:820px){
   .qc-folha{padding:12px}
   .qc-mat{min-width:0;font-size:12.5px}.qc-mat th,.qc-mat td{padding-right:8px}
   .qc-cab{display:none}

@@ -1360,8 +1360,7 @@ FATOS = (
                      ("contra_grid_min", "min", "aditiva"), ("aberta", "1/0", "aditiva"), ("em_analise", "1/0", "aditiva"),
                      ("regra_padrao", "1/0", "aditiva"))),
          fontes=("tickets_performance · Desligamentos", "nexus_cos_normalizacoes · fato_normalizacao",
-                 "bd_performance · Equipamentos", "nexus_paradas_decisoes · dim_prazo_religamento",
-                 "nexus_paradas_decisoes · fato_validacao_parada"),
+                 "nexus_paradas_decisoes · dim_prazo_religamento", "nexus_paradas_decisoes · fato_validacao_parada"),
          janela_origem="a planilha de Tickets de 01/2026 a 14/09/2026 (no banco ela parou ali) e o COS desde 01/10/2026",
          estado="conformado", conformado_em="nexus_paradas · fato_parada_religamento",
          observacao="classe: queda (a usina desligada, que se religa), equipamento, manutencao ou rede (a falta de "
@@ -1371,7 +1370,8 @@ FATOS = (
                     "rede e a decisão 'nao' dão 0; 'sim' dá a parada inteira). em_analise = fora do prazo ou sem fim, "
                     "sem decisão. A decisão vem da tela Em análise ou da coluna 'Responsabilidade da Grid Co.?' da "
                     "planilha (decisao_origem). peso_pct vazio = a potência do equipamento não achada: a parada fica "
-                    "fora da conta do mês. O texto da ocorrência fica na fonte (regra 8). Foto da hora: troca inteira"),
+                    "fora da conta do mês (a potência vem da aba Equipamentos do bd_performance, que é apoio). O texto da "
+                    "ocorrência fica na fonte (regra 8). Foto da hora: troca inteira"),
     Fato("validacao_parada", "Decisão sobre uma parada: é ou não culpa da Grid", "comando",
          "nexus_paradas_decisoes · fato_validacao_parada",
          "1 linha = 1 decisão de 1 pessoa sobre 1 parada (é ou não culpa da Grid)",
@@ -2338,9 +2338,10 @@ CONHECIDAS = (
                                       "Base de dados - Usinas (desatu)", "Tracker", "Edicoes do app",
                                       "Edicoes do app v2", "Edicoes do app v3"), "apoio",
               "abas de apoio da planilha de tickets: painéis, listas, cadastro de usinas e o histórico das edições"),
-    Conhecida("tickets_performance", ("Desligamentos", "Inv. com baixa perfor.", "Inv. com lim. de potência"),
-              "candidata", "listas de acompanhamento da planilha de tickets (desligamentos, inversores com baixa "
-                           "performance ou com limitação de potência), ainda sem fato no catálogo"),
+    # a Desligamentos saiu daqui em 28/11/2026: é a fonte do fato parada_religamento (as paradas até 30/09/2026)
+    Conhecida("tickets_performance", ("Inv. com baixa perfor.", "Inv. com lim. de potência"),
+              "candidata", "listas de acompanhamento da planilha de tickets (inversores com baixa performance ou com "
+                           "limitação de potência), ainda sem fato no catálogo"),
     Conhecida("bd_thopen", ("Dados Gerais Usinas", "Clientes", "zz Caroá - Cliente"), "apoio",
               "o cadastro das usinas e dos clientes na planilha do coletor; o cadastro que vale é o do Nexus"),
     Conhecida("bd_thopen", ("Dados Mensais 2026", "Histórico Carteira", "Histórico Polaris"), "candidata",
