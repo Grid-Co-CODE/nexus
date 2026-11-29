@@ -211,11 +211,14 @@ def test_uma_tela_so_sem_numeros_no_alto_e_as_tres_luzes_na_lista(app_eq, cli, p
     assert 'aria-label="Chave: ok; equipamentos: atenção; fonte: atenção"' in lista
     assert 'aria-label="Chave: falta; equipamentos: sem leitura; fonte: sem leitura"' in lista   # Matões 100
     # os filtros no padrão do Histórico de OS, na lateral: listas de marcar, e dentro da lista vale qualquer um
-    assert 'data-fo>' in html and 'name="filtro" multiple' in html and 'name="cliente" multiple' in html
+    # desde 28/11/2026 o filtro vale na página (`data-fo="local"`): a lista vem inteira e a usina fora do filtro do
+    # endereço vem escondida, com as situações dela no `data-sit` para o cadastro-equipamentos-filtro.js
+    from test_base_equipamentos import _itens
+    assert 'data-fo="local"' in html and 'name="filtro" multiple' in html and 'name="cliente" multiple' in html
+    assert "cadastro-equipamentos-filtro.js" in html and 'data-sit="' in html
     html = cli.get("/t/base/equipamentos?filtro=depara").get_data(as_text=True)
-    itens = html.split('id="eq-itens"')[1]
-    assert "Brodowski" in itens and "Matões 100" not in itens
-    itens = cli.get("/t/base/equipamentos?filtro=depara&filtro=sem_chave").get_data(as_text=True).split('id="eq-itens"')[1]
+    assert "Brodowski" in _itens(html) and "Matões 100" not in _itens(html) and "Matões 100" in html.split('id="eq-itens"')[1]
+    itens = _itens(cli.get("/t/base/equipamentos?filtro=depara&filtro=sem_chave").get_data(as_text=True))
     assert "Brodowski" in itens and "Matões 100" in itens
 
 

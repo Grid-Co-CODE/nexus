@@ -119,6 +119,35 @@ def _abrir(u: dict, ano, mh: dict, salvas: dict) -> dict:
             "erro_meta": mh.get("erro") or ""}
 
 
+STATUS_ORDEM = ("OPERAÇÃO", "AGUARDANDO LIBERAÇÃO", "A MOBILIZAR", "FINALIZADO")
+
+
+def sem_meta(usinas: list[dict], ano: int, mh: dict, salvas: dict) -> dict:
+    """As usinas sem meta no ano (nem salva no Nexus nem na Info Mensal), por cliente (28/11/2026, Levi: "seria
+    interessante mostrar as UFVs sem metas atualmente para que passamos ir atrás de pegar o PV Syst mas de uma forma
+    visualmente boa"). -> {"ano", "total", "n", "por_status": [(status, n)], "clientes": [{"cliente", "n", "usinas"}]};
+    o cliente com mais usinas em operação sem meta primeiro, e dentro dele as em operação primeiro."""
+    def tem(u):
+        if salvas.get(M.chave_meta(u["id"], ano)):
+            return True
+        linha = M.linha_da_info_mensal(u["nome"], mh["exibicoes"].get(u["id"]), mh["mensal"])
+        return any(x["p50_mwh"] is not None for x in M.meta_de_hoje(mh["mensal"].get(linha) or {}, ano))
+    faltam = [u for u in usinas if not tem(u)]
+    peso = {s: i for i, s in enumerate(STATUS_ORDEM)}
+    por_cli: dict = {}
+    for u in faltam:
+        por_cli.setdefault(u["cliente"] or "Sem cliente", []).append(u)
+    clientes = []
+    for c, us in por_cli.items():
+        us.sort(key=lambda u: (peso.get((u["status"] or "").upper(), 9), M.norm(u["rotulo"])))
+        clientes.append({"cliente": c, "n": len(us), "op": sum(1 for u in us if (u["status"] or "").upper() == "OPERAÇÃO"),
+                         "usinas": us})
+    clientes.sort(key=lambda c: (-c["op"], -c["n"], M.norm(c["cliente"])))
+    conta = Counter((u["status"] or "").upper() or "SEM STATUS" for u in faltam)
+    return {"ano": ano, "total": len(usinas), "n": len(faltam),
+            "por_status": sorted(conta.items(), key=lambda x: peso.get(x[0], 9)), "clientes": clientes}
+
+
 def _json():
     if de_outro_site():
         abort(403)
@@ -138,8 +167,13 @@ def registrar_metas(bp, torre) -> None:
             usinas, erro = _usinas(), ""
         except RuntimeError as ex:   # o Registro mestre fora (sem a chave do cadastro): a página abre e diz
             usinas, erro = [], str(ex)
+        # as usinas sem meta no ano de agora (28/11/2026); sem a Info Mensal (o banco fora), a lista não diz: diria
+        # "sem meta" de usina que tem
+        mh = _meta_hoje() if usinas else {"mensal": {}, "exibicoes": {}, "erro": ""}
+        faltam = None if mh.get("erro") else sem_meta(usinas, datetime.now().year, mh, _salvas())
         return render_template("metas_usinas.html", torre=torre, tela=torre.tela("metas"), salvas=feitas,
-                               usinas=usinas, erro_cadastro=erro, descrever=M.descrever)
+                               usinas=usinas, erro_cadastro=erro, descrever=M.descrever, faltam=faltam,
+                               erro_meta=mh.get("erro") or "")
 
     @bp.route("/metas/abrir", methods=["POST"])
     def metas_abrir():

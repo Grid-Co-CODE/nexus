@@ -25,18 +25,7 @@
   toast.addEventListener('click', function () { if (toast.classList.contains('fr-toast--alerta')) toast.hidden = true; });
   function semAcento(s) { return String(s == null ? '' : s).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
 
-  /* a lista: filtra enquanto se digita (o Enter ainda filtra no servidor) */
-  var busca = document.getElementById('eq-q'), conta = document.getElementById('eq-conta');
-  if (busca) {
-    busca.addEventListener('input', function () {
-      var t = semAcento(busca.value), n = 0;
-      document.querySelectorAll('#eq-itens li[data-busca]').forEach(function (li) {
-        var ok = !t || semAcento(li.getAttribute('data-busca')).indexOf(t) >= 0;
-        li.hidden = !ok; if (ok) n++;
-      });
-      if (conta) conta.textContent = n;
-    });
-  }
+  /* a lista filtra na página, a busca junto com o cliente e a situação: cadastro-equipamentos-filtro.js (28/11/2026) */
   // só a LISTA rola até a usina aberta (13/11/2026): o scrollIntoView rolava a página também, e a usina do fim da lista
   // abria com o alto escondido (as abas Equipamentos e De-para e os números)
   var sel = document.querySelector('.eq-item--sel'), itens = document.getElementById('eq-itens');

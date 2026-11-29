@@ -596,7 +596,10 @@ def test_a_tela_mostra_o_aviso_da_chave_que_segue_com_a_aba():
 
 # ── o filtro de cliente (13/10/2026, Levi: "tem que dar para filtrar o cliente!") ─────────────────────────────────────
 def _itens(html: str) -> str:
-    return html.split('id="eq-itens"')[1].split("</ul>")[0]
+    """As usinas VISÍVEIS da lista: desde 28/11/2026 a lista vem inteira e a que não passa no filtro vai escondida (o
+    filtro vale na página, cadastro-equipamentos-filtro.js)."""
+    lista = html.split('id="eq-itens"')[1].split("</ul>")[0]
+    return "".join("<li " + li for li in lista.split("<li ")[1:] if " hidden>" not in li.split(">", 1)[0] + ">")
 
 
 def test_filtra_pelo_cliente_do_registro_mestre(cli):

@@ -22,6 +22,7 @@ import difflib
 import json
 import logging
 import os
+import re
 import threading
 import time
 from collections import Counter, defaultdict
@@ -348,6 +349,12 @@ def contexto(srv, cfg, args) -> dict:
         return na_busca(x) and (not filtros or any(no_filtro(x, f) for f in filtros))
     buscadas = [x for x in lista if na_busca(x)]
     chips = [(v, rot, sum(1 for x in buscadas if no_filtro(x, v))) for v, rot in FILTROS if v]
+    # o filtro vale na própria página (28/11/2026, Levi: "Por qual motivo toda vez que filtro atualiza a página
+    # novamente? é literalmente só filtrar"): a lista vai inteira, cada usina com as situações em que entra (`sit`); a
+    # que não passa no filtro do endereço vai escondida, e o cadastro-equipamentos-filtro.js filtra sem recarregar
+    for x in lista:
+        x["sit"] = [v for v, _ in FILTROS if v and no_filtro(x, v)]
+        x["passa"] = passa(x)
     sel = D._id(args.get("usina"))
     aberta = next((x for x in lista if x["id"] == sel), None)
     info = _info_usinas(srv, cfg, usinas)
@@ -367,7 +374,8 @@ def contexto(srv, cfg, args) -> dict:
     auto = E.proposta_pela_aba(aba["chaves"], L.ler(cfg), est, {u["id"] for u in usinas}) if not aba.get("erro") else \
         {"ligar": {}, "fora": [], "ja_ligadas": 0}
     auto = dict(auto, n_chaves=sum(len(v) for v in auto["ligar"].values()), n_usinas=len(auto["ligar"]))
-    return {"lista": [x for x in lista if passa(x)], "total": len(lista), "q": q, "filtros_escolhidos": filtros,
+    return {"lista": lista, "n_visiveis": sum(1 for x in lista if x["passa"]), "total": len(lista), "q": q,
+            "filtros_escolhidos": filtros,
             "filtros": FILTROS, "chips": chips, "dp": dp, "nome_usina": nome_usina,
             "clientes_escolhidos": cli_escolhidos, "clientes": clientes,
             "painel": painel, "aviso": aviso, "erro_livro": est.get("erro") or "", "livro_velho": est.get("velha", False),
@@ -392,6 +400,114 @@ def _motivo_curto(texto: str) -> str:
     return t.split(". A estrutura ficou", 1)[0].rstrip(".")
 
 
+# ── o que falta, por tema (28/11/2026) ───────────────────────────────────────────────────────────────────────────────
+# Levi, no bloco "Usina que segue com a aba": "Separe em Nome | Usinas | O QUE FALTA: quero resumido e direto para saber
+# exatamente o que fazer" e "categorize por temas para resolvermos tudo de uma vez". Os motivos são as frases do
+# `segura_a_usina` e do `fora_da_regra` (estrutura_usina.py); cada tema diz UMA ação, e cada usina o número dela. A frase
+# "da mesma usina, não vale(m)..." é a consequência (a usina vale inteira ou nada): com outro motivo na mesma usina, sai.
+_RX_KWP = re.compile(r"o kWp da usina é ([\d.,]+) kWp na aba e ([\d.,]+) kWp no Registro mestre \(([+\-−]?\d+)%\)")
+_RX_KWP_INV = re.compile(r"o kWp dos inversores soma ([\d.,]+) kWp na aba e ([\d.,]+) kWp no Nexus \(([+\-−]?\d+)%\)")
+_RX_CHAVE = re.compile(r"tem a usina também na\(s\) chave\(s\) (.+?), que o Nexus não tem")
+# "Rótulo: “a” na aba, “b” no Nexus" e "Rótulo: 20 na aba, 18 no Nexus" (`comparar_chave`); o tema é o rótulo sem os
+# números ("Strings do inversor 1.1" → "Strings do inversor"), para as chaves e os inversores do mesmo campo irem juntos
+_RX_CAMPO = re.compile(r"^([^:“”]{3,60}): “?(.*?)”? na aba, “?(.*?)”? no Nexus\.?$")
+_RX_SO = re.compile(r"^(.{1,120}?) está (na aba e não no Nexus|no Nexus e não na aba)\.?$")
+_INTEIRA = "da mesma usina, não vale(m) no lugar da aba"
+TEMAS = (("kwp", "kWp diferente do Registro mestre",
+          "Conferir o kWp no Registro mestre: a Sala passa a usar o dele."),
+         ("kwp_inv", "kWp dos inversores diferente da aba",
+          "Conferir o kWp dos inversores na estrutura da usina."),
+         ("chave", "Chave antiga na aba",
+          "Nada a cadastrar: é o nome antigo da chave e sai quando a plataforma deixar de ler a aba. Ligar a chave antiga "
+          "à usina faria a Sala contar a usina em dobro."),
+         ("Nome no Fracttal", "Nome no Fracttal diferente da aba",
+          "Conferir o nome da usina no Fracttal: o Nexus lê de lá, e a aba ficou com o antigo."),
+         ("Nome de exibição", "Nome de exibição diferente da aba",
+          "Conferir o nome de exibição da chave: o do Nexus é o que a Sala vai mostrar."),
+         ("outro", "Outras diferenças com a aba",
+          "Abrir a usina e acertar o que o aviso do Salvar diz."))
+
+
+# O lembrete de quem já pegou a pendência (28/11/2026, Levi: "Diamantino e Linhares 1 passa que conserto, só deixa um
+# disclaimer para eu não esquecer"). Aparece ao lado da usina enquanto ela estiver no "o que falta"; resolvida, some sozinho.
+LEMBRETES = {79: "Levi vai acertar o kWp no Registro mestre (28/11)",
+             96: "Levi vai acertar o kWp no Registro mestre (28/11)"}
+
+
+def _kw_num(t: str):
+    try:
+        return float(t.replace(".", "").replace(",", "."))
+    except ValueError:
+        return None
+
+
+def temas_da_virada(pendentes: list[dict]) -> list[dict]:
+    """[{id, nome, o_que_fazer, usinas: [{id, titulo, detalhe}]}] na ordem de TEMAS, só os que têm usina. No kWp, o par
+    de usinas trocadas entre si no Registro mestre (o da aba de uma é o do Registro da outra, a menos de 1%) ganha o aviso:
+    é a Araçoiaba da Serra IA e IB de 24/11/2026."""
+    grupos: dict[str, list] = {t[0]: [] for t in TEMAS}
+    campos_extra: dict[str, str] = {}
+    for u in pendentes:
+        motivos = [m for m in u.get("motivos") or [] if m]
+        if any(_INTEIRA not in m for m in motivos):
+            motivos = [m for m in motivos if _INTEIRA not in m]
+        for m in motivos:
+            if (r := _RX_KWP.search(m)):
+                grupos["kwp"].append({"id": u["id"], "titulo": u["titulo"], "aba": _kw_num(r.group(1)),
+                                      "registro": _kw_num(r.group(2)),
+                                      "detalhe": f"aba {r.group(1)} · Registro {r.group(2)} kWp ({r.group(3)}%)"})
+            elif (r := _RX_KWP_INV.search(m)):
+                grupos["kwp_inv"].append({"id": u["id"], "titulo": u["titulo"],
+                                          "detalhe": f"aba {r.group(1)} · Nexus {r.group(2)} kWp ({r.group(3)}%)"})
+            elif (r := _RX_CHAVE.search(m)):
+                grupos["chave"].append({"id": u["id"], "titulo": u["titulo"], "detalhe": r.group(1)})
+            elif (r := _RX_CAMPO.match(m)):
+                rotulo = r.group(1).strip()
+                campo = re.sub(r"\s+", " ", re.sub(r"\s*\d+(?:[.,]\d+)*", "", rotulo)).strip() or rotulo
+                if campo not in grupos:
+                    grupos[campo], campos_extra[campo] = [], campo
+                aspas = "“" in m
+                a, n = (f"“{r.group(2)}”", f"“{r.group(3)}”") if aspas else (r.group(2), r.group(3))
+                grupos[campo].append({"id": u["id"], "titulo": u["titulo"],
+                                      "detalhe": (f"{rotulo}: " if rotulo != campo else "") + f"aba {a} · Nexus {n}"})
+            elif (r := _RX_SO.match(m)):
+                campo = "Só na aba" if r.group(2).startswith("na aba") else "Só no Nexus"
+                if campo not in grupos:
+                    grupos[campo], campos_extra[campo] = [], campo
+                grupos[campo].append({"id": u["id"], "titulo": u["titulo"], "detalhe": r.group(1)})
+            else:
+                grupos["outro"].append({"id": u["id"], "titulo": u["titulo"], "detalhe": m[:220]})
+    # o par trocado no Registro mestre
+    kw = grupos["kwp"]
+    for a in kw:
+        for b in kw:
+            if a is not b and a["aba"] and b["registro"] and b["aba"] and a["registro"] \
+                    and abs(a["aba"] - b["registro"]) / a["aba"] < 0.01 and abs(b["aba"] - a["registro"]) / b["aba"] < 0.01:
+                a["detalhe"] += f": parece trocado com {b['titulo']} no Registro mestre"
+    ordem = [t[0] for t in TEMAS[:-1]] + sorted(campos_extra) + ["outro"]
+    nomes = {t[0]: (t[1], t[2]) for t in TEMAS}
+    out = []
+    for k in ordem:
+        us = grupos.get(k) or []
+        if not us:
+            continue
+        # a mesma usina duas vezes no tema (duas chaves com a mesma diferença): uma linha, os detalhes juntos
+        juntas: dict = {}
+        for x in us:
+            j = juntas.setdefault(x["id"], {"id": x["id"], "titulo": x["titulo"], "detalhes": []})
+            if x["detalhe"] not in j["detalhes"]:
+                j["detalhes"].append(x["detalhe"])
+        nome, fazer = nomes.get(k) or {
+            "Só na aba": ("Na aba e não no Nexus", "Cadastrar no Nexus o que só a aba tem (cabine ou inversor), ou confirmar que saiu."),
+            "Só no Nexus": ("No Nexus e não na aba", "Confirmar no Nexus a cabine ou o inversor que a aba não tem."),
+        }.get(k) or (f"{k} diferente da aba", "Abrir a usina e acertar o campo como está no Nexus, ou o Nexus como na aba.")
+        out.append({"id": k, "nome": nome, "o_que_fazer": fazer,
+                    "usinas": sorted(({"id": j["id"], "titulo": j["titulo"], "detalhe": "; ".join(j["detalhes"]),
+                                       "lembrete": LEMBRETES.get(j["id"], "")}
+                                      for j in juntas.values()), key=lambda x: E.norm(x["titulo"]))})
+    return out
+
+
 def _virada(est: dict, aba: dict, nome_usina: dict) -> dict:
     """O bloco do alto: quantas usinas com chave já valem pelo Nexus na Sala, quais seguem com a aba e por quê (da última
     conferência) e quantas chaves da aba o Nexus nem tem."""
@@ -404,7 +520,7 @@ def _virada(est: dict, aba: dict, nome_usina: dict) -> dict:
                          "motivos": list(dict.fromkeys(_motivo_curto(t) for t in pend.get(uid) or []))}
                         for uid, v in vale.items() if not v), key=lambda x: E.norm(x["titulo"]))
     return {"vale": sum(1 for v in vale.values() if v), "com_chave": len(vale), "pendentes": pendentes,
-            "fora_do_nexus": fora, "rodando": _VIRADA["rodando"], "conferida_em": _hora(_VIRADA["fim"]),
+            "temas": temas_da_virada(pendentes), "fora_do_nexus": fora, "rodando": _VIRADA["rodando"], "conferida_em": _hora(_VIRADA["fim"]),
             "erro": _VIRADA["erro"]}
 
 

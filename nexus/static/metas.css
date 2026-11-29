@@ -5,7 +5,6 @@
 .mt-barra{display:flex;align-items:flex-end;gap:10px 12px;flex-wrap:wrap;margin:20px 0 0}
 .mt-barra label{display:flex;flex-direction:column;gap:4px}
 .mt-campo-usina .gc-campo{width:280px;max-width:80vw}
-.mt-campo-ano .gc-campo{width:96px}
 .mt-estado{font-size:13px;align-self:center}
 .mt-erro{color:var(--critico)}
 .mt-leitura{margin:22px 0 0}
@@ -37,3 +36,35 @@
 .mt-mini{padding:4px 10px;font-size:12px}
 .mt-edicoes summary{cursor:pointer;color:var(--verde-texto)}
 .mt-edicoes ul{text-align:left;margin:6px 0 0;padding-left:16px;font-size:12px;max-width:520px}
+
+/* as usinas sem meta no ano (28/11/2026): a barra por situação, a legenda e, numa caixa só, uma linha por cliente com as
+   usinas em etiquetas; a cor é a da situação (em operação = verde, aguardando = azul, a mobilizar = âmbar, finalizada =
+   cinza), no ponto da etiqueta, e a etiqueta abre a usina em cima */
+.mt-sem{margin-top:12px}
+.mt-sem-barra{display:flex;gap:2px;height:8px;border-radius:999px;overflow:hidden;background:var(--superficie-2)}
+.mt-sem-seg{flex-basis:0;min-width:4px}
+.mt-sem-seg--op{background:var(--ok)}
+.mt-sem-seg--ag{background:var(--info)}
+.mt-sem-seg--mob{background:var(--alerta)}
+.mt-sem-seg--fim{background:var(--mudo)}
+.mt-sem-legenda{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--tinta-2)}
+.mt-sem-legenda li{display:inline-flex;align-items:center;gap:6px}
+.mt-sem-legenda b{color:var(--tinta)}
+.mt-ponto{display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+.mt-ponto--op{background:var(--ok)}
+.mt-ponto--ag{background:var(--info)}
+.mt-ponto--mob{background:var(--alerta)}
+.mt-ponto--fim{background:var(--mudo)}
+.mt-sem-lista{padding:0}
+.mt-sem-cli{display:grid;grid-template-columns:minmax(160px,220px) minmax(0,1fr);gap:8px 16px;padding:12px 14px;border-top:1px solid var(--linha)}
+.mt-sem-cli:first-child{border-top:0}
+.mt-sem-cli-nome{display:flex;flex-direction:column;gap:2px;font-size:14px;color:var(--tinta)}
+.mt-sem-cli-nome .mudo{font-size:12px}
+.mt-sem-usinas{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.mt-chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 10px;border:1px solid var(--linha);border-radius:999px;
+  background:transparent;color:var(--tinta);font:inherit;font-size:13px;cursor:pointer}
+.mt-chip:hover{background:var(--superficie-2);border-color:var(--linha-forte, var(--linha))}
+.mt-chip:focus-visible{outline:2px solid var(--verde);outline-offset:2px}
+.mt-chip--mob,.mt-chip--fim{color:var(--tinta-2)}
+.mt-sem-nada{margin:0;padding:12px 14px}
+@media (max-width:640px){.mt-sem-cli{grid-template-columns:minmax(0,1fr)}}

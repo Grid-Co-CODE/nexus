@@ -1010,3 +1010,37 @@ details.ace-mais>summary:focus-visible{outline:2px solid var(--foco);outline-off
 .eq-liga .eqx-luz{height:10px;flex:0 0 auto}
 .eq-liga-esc{min-width:130px;flex:1 1 130px}
 .eq-liga-fonte{flex-basis:100%;font-size:11px}
+
+/* o que falta, por tema (28/11/2026, Levi: "Separe em Nome | Usinas | O QUE FALTA [...] categorize por temas"; "Tire esse
+   underline e pinte de verde grid"): o nome do tema e quantas usinas; as usinas uma por linha, o nome em verde (abre a
+   usina no editor) e o número dela ao lado; a ação do tema na última coluna */
+.eq-temas{table-layout:fixed}
+.eq-temas thead th:nth-child(1){width:22%}
+.eq-temas thead th:nth-child(3){width:28%}
+.eq-temas tbody th{position:static;background:transparent;text-transform:none;letter-spacing:0;white-space:normal;
+  font:600 13px/19px var(--font-sans);color:var(--tinta);padding:12px;border-top:1px solid var(--linha);border-bottom:0;vertical-align:top}
+.eq-temas tbody tr:first-child th{border-top:0}
+.eq-temas tbody tr:hover th{background:var(--superficie-2)}
+.eq-tema-nome{display:block}
+.eq-tema-conta{display:block;margin-top:2px;font-weight:400;font-size:12px;color:var(--mudo)}
+.eq-temas td{padding:12px}
+.eq-tema-usinas{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.eq-tema-usinas li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0}
+.eq-tema-usinas a{color:var(--verde-texto);text-decoration:none;font-weight:600}
+.eq-tema-usinas a:hover,.eq-tema-usinas a:focus-visible{color:var(--tinta)}
+.eq-tema-usinas a:focus-visible{outline:2px solid var(--verde);outline-offset:2px;border-radius:2px}
+.eq-tema-det{font-size:12px;color:var(--tinta-2);font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
+.eq-tema-fazer{color:var(--tinta);line-height:19px}
+.eq-tema-lembrete{display:inline-flex;align-items:center;min-height:20px;padding:0 8px;border-radius:999px;font-size:11px;
+  font-weight:600;color:var(--alerta);background:var(--alerta-a10, var(--superficie-2));border:1px solid var(--alerta)}
+@media (max-width:820px){.eq-temas{table-layout:auto;min-width:640px}}
+
+/* o alto da usina aberta (28/11/2026, Levi: "seria muito mais legal tivesse um botão para isso e aproveitasse melhor o
+   espaço"): as etiquetas do cadastro à esquerda e o "Ver cadastro da UFV" à direita, numa linha */
+.eq-usina-cab{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin:0 0 14px}
+.eq-usina-tags{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.eq-usina-tags li{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border:1px solid var(--linha);
+  border-radius:999px;font-size:12px;color:var(--tinta-2);background:var(--superficie)}
+.eq-usina-tags li.eq-usina-tag-st{padding:0;border:0;background:transparent}
+.eq-usina-cab .gc-btn{flex:0 0 auto}
+#usina-aberta{scroll-margin-top:72px}            /* o link do "o que falta" para a usina não a esconde sob a barra do alto */

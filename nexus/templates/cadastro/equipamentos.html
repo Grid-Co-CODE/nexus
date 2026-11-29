@@ -68,16 +68,22 @@
 {% if erro_aba %}<div class="cad-aviso cad-aviso--alerta" role="alert"><i class="ph ph-table"></i><div><strong>Não consegui ler a aba Equipamentos.</strong>
   {{ erro_aba }}. As sugestões de chave e o "Trazer da aba" ficam sem ela.</div></div>{% endif %}
 {# a virada para o Nexus como fonte única (24/11/2026): quantas usinas já valem pelo Nexus e o que falta nas outras #}
-{% if virada.com_chave %}<details class="eq-ref eq-ref--alto eq-virada"{% if virada.pendentes or virada.fora_do_nexus %} open{% endif %}>
+{% if virada.com_chave %}<details class="eq-ref eq-ref--alto eq-virada"{% if (virada.pendentes or virada.fora_do_nexus) and not painel %} open{% endif %}>
   <summary><span class="gc-status gc-status--{{ 'ok' if not virada.pendentes else 'alerta' }}">Vale pelo Nexus na Sala</span>
-    <b>{{ virada.vale }}</b> de {{ virada.com_chave }} usinas{% if virada.pendentes %} · <b>{{ virada.pendentes|length }}</b> ainda pela aba Equipamentos: o que falta em cada uma{% endif %}{% if virada.fora_do_nexus %} · {{ virada.fora_do_nexus|length }} chave{{ 's' if virada.fora_do_nexus|length > 1 }} da aba fora do Nexus{% endif %}
+    <b>{{ virada.vale }}</b> de {{ virada.com_chave }} usinas{% if virada.pendentes %} · <b>{{ virada.pendentes|length }}</b> ainda pela aba Equipamentos, em {{ virada.temas|length }} tema{{ 's' if virada.temas|length != 1 }}{% endif %}{% if virada.fora_do_nexus %} · {{ virada.fora_do_nexus|length }} chave{{ 's' if virada.fora_do_nexus|length > 1 }} da aba fora do Nexus{% endif %}
     <span class="mudo">{% if virada.rodando %}· conferindo agora{% elif virada.conferida_em %}· conferido {{ virada.conferida_em }}{% endif %}</span></summary>
   {% if virada.erro %}<p class="eq-virada-erro">A última conferência falhou ({{ virada.erro }}); a próxima abertura tenta de novo.</p>{% endif %}
-  {% if virada.pendentes %}<div class="cad-rolagem"><table class="cad-tabela">
-    <thead><tr><th>Usina que segue com a aba</th><th>O que falta para valer pelo Nexus</th></tr></thead>
-    <tbody>{% for u in virada.pendentes %}<tr><td><a href="{{ url_for('torre_base.equipamentos', usina=u.id, **volta) }}">{{ u.titulo }}</a></td>
-      <td>{% if u.motivos %}{{ u.motivos[:3]|join('; ')|truncate(420) }}{% else %}<span class="mudo">conferindo</span>{% endif %}</td></tr>{% endfor %}</tbody>
-  </table></div>{% endif %}
+  {# por tema (28/11/2026, Levi: "Separe em Nome | Usinas | O QUE FALTA: quero resumido e direto para saber exatamente o que
+     fazer"; "categorize por temas para resolvermos tudo de uma vez"): uma ação por tema e o número de cada usina; a usina
+     abre no editor, embaixo (`#usina-aberta`) #}
+  {% if virada.temas %}<div class="cad-rolagem"><table class="cad-tabela eq-temas">
+    <thead><tr><th>Nome</th><th>Usinas</th><th>O que falta</th></tr></thead>
+    <tbody>{% for t in virada.temas %}<tr>
+      <th scope="row"><span class="eq-tema-nome">{{ t.nome }}</span><span class="eq-tema-conta">{{ t.usinas|length }} usina{{ 's' if t.usinas|length != 1 }}</span></th>
+      <td><ul class="eq-tema-usinas">{% for u in t.usinas %}<li><a href="{{ url_for('torre_base.equipamentos', usina=u.id, _anchor='usina-aberta', **volta) }}">{{ u.titulo }}</a><span class="eq-tema-det">{{ u.detalhe }}</span>{% if u.lembrete %}<span class="eq-tema-lembrete" title="Lembrete">{{ u.lembrete }}</span>{% endif %}</li>{% endfor %}</ul></td>
+      <td class="eq-tema-fazer">{{ t.o_que_fazer }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% elif virada.pendentes %}<p class="mudo">Conferindo o que falta em {{ virada.pendentes|length }} usina{{ 's' if virada.pendentes|length != 1 }}…</p>{% endif %}
   {% if virada.fora_do_nexus %}<p class="eq-virada-fora"><strong>Chaves da aba que o Nexus ainda não tem</strong> (a Sala as lê da aba): {{ virada.fora_do_nexus|join(', ') }}.</p>{% endif %}
 </details>{% endif %}
 {% if auto.fora %}<details class="eq-ref eq-ref--alto">
@@ -92,7 +98,9 @@
   <aside class="eq-lista" aria-label="Usinas do Registro mestre">
     {# os filtros no padrão do Histórico de OS (static/filtros-os.js): a busca e o botão Filtros, com o painel e as
        etiquetas; as <select multiple> ficam escondidas guardando o valor, e o Aplicar envia #}
-    <form class="eq-lista-topo cn-filtros eq-filtros" method="get" action="{{ url_for('torre_base.equipamentos') }}" data-fo>
+    {# o filtro vale na página (28/11/2026, Levi: "Por qual motivo toda vez que filtro atualiza a página novamente? é
+       literalmente só filtrar"): `data-fo="local"` e o cadastro-equipamentos-filtro.js; a lista vem inteira #}
+    <form class="eq-lista-topo cn-filtros eq-filtros" method="get" action="{{ url_for('torre_base.equipamentos') }}" data-fo="local" id="eq-filtros">
       {% if painel %}<input type="hidden" name="usina" value="{{ painel.usina.id }}">{% endif %}
       <input id="eq-q" type="search" name="q" class="gc-campo" value="{{ q }}" placeholder="Usina, código ou cidade" aria-label="Buscar usina" autocomplete="off">
       <label class="cn-filtro-par"><span class="gc-rotulo">Cliente</span>
@@ -106,11 +114,11 @@
       <button type="submit" data-fo-some>Filtrar</button>
     </form>
     <script src="{{ url_for('static', filename='filtros-os.js') }}"></script>
-    <p class="eq-lista-conta"><span class="gc-num" id="eq-conta">{{ lista|length }}</span> de {{ total }} usinas</p>
+    <p class="eq-lista-conta"><span class="gc-num" id="eq-conta">{{ n_visiveis }}</span> de {{ total }} usinas</p>
     <p class="eqx-legenda" aria-hidden="true"><span><i class="eqx-luz eqx-luz--ok"></i>chave</span><span><i class="eqx-luz eqx-luz--ok"></i>equipamentos</span><span><i class="eqx-luz eqx-luz--ok"></i>fonte</span></p>
     <ul class="eq-itens" id="eq-itens">
       {% for x in lista %}
-      <li data-busca="{{ (x.titulo ~ ' ' ~ (x.codigo or '') ~ ' ' ~ (x.cidade or ''))|lower }}">
+      <li data-busca="{{ (x.titulo ~ ' ' ~ (x.codigo or '') ~ ' ' ~ (x.cidade or ''))|lower }}" data-cliente="{{ x.cliente or '-' }}" data-sit="{{ x.sit|join(' ') }}"{% if not x.passa %} hidden{% endif %}>
         {% set rot = {'ok': 'ok', 'alerta': 'atenção', 'critico': 'falta', 'neutro': 'sem leitura'} %}
         <a class="eq-item eqx-item{% if painel and painel.usina.id == x.id %} eq-item--sel{% endif %}" href="{{ url_for('torre_base.equipamentos', usina=x.id, **volta) }}"{% if painel and painel.usina.id == x.id %} aria-current="page"{% endif %}>
           <span class="eq-item-nome">{{ x.nome }}</span>
@@ -118,17 +126,31 @@
           <span class="eq-item-cli">{{ x.cliente or 'sem cliente' }}{% if x.kwp %} · {{ kwp(x.kwp) }} kWp{% endif %}</span>
         </a>
       </li>
-      {% else %}<li class="eq-vazio">Nenhuma usina com esses filtros.</li>{% endfor %}
+      {% endfor %}
+      <li class="eq-vazio" id="eq-vazio"{% if n_visiveis %} hidden{% endif %}>Nenhuma usina com esses filtros.</li>
     </ul>
+    <script src="{{ url_for('static', filename='cadastro-equipamentos-filtro.js') }}"></script>
   </aside>
 
-  <div class="eq-painel">
+  <div class="eq-painel" id="usina-aberta">
   {% if painel %}{% set u = painel.usina %}
     {# o alto da usina: só o que não se repete embaixo (o nome está na lista e na Usina Supervisório; a potência, nos
        quadros do editor) #}
-    <p class="eq-meta eq-meta--alto">{{ u.cliente or 'sem cliente' }}{% if u.codigo %} · <span class="gc-dado">{{ u.codigo }}</span>{% endif %} · {{ u.cidade or 'cidade —' }}{% if u.uf %}/{{ u.uf }}{% endif %}{% if u.status %} · {{ u.status }}{% endif %}{% if u.equipe %} · equipe {{ u.equipe }}{% endif %}
-      {# a ficha do Registro mestre é só do administrador (o setor Performance abre esta tela desde 25/11/2026) #}
-      {% if session.get('admin') %}· <a href="{{ url_for('torre_base.cad_usina', id_=u.id) }}">abrir a ficha no Registro mestre</a>{% endif %}</p>
+    {# o alto da usina em etiquetas e o cadastro num botão (28/11/2026, Levi: "tem um texto de [...] abrir a ficha no
+       Registro mestre, mas ele fica feio e escondido, seria muito mais legal tivesse um botão para isso e aproveitasse
+       melhor o espaço"). A ficha do Registro mestre é só do administrador (o setor Performance abre esta tela desde
+       25/11/2026) #}
+    {% set tom = {'OPERAÇÃO': 'ok', 'A MOBILIZAR': 'alerta', 'AGUARDANDO LIBERAÇÃO': 'info', 'FINALIZADO': 'neutro'} %}
+    <div class="eq-usina-cab">
+      <ul class="eq-usina-tags" aria-label="Cadastro da usina">
+        <li>{{ u.cliente or 'Sem cliente' }}</li>
+        <li>{{ u.cidade or 'Cidade não informada' }}{% if u.uf %}/{{ u.uf }}{% endif %}</li>
+        {% if u.status %}<li class="eq-usina-tag-st"><span class="gc-status gc-status--{{ tom.get(u.status|upper, 'neutro') }}">{{ u.status|capitalize }}</span></li>{% endif %}
+        {% if u.equipe %}<li>Equipe {{ u.equipe }}</li>{% endif %}
+        {% if u.codigo %}<li><span class="gc-dado">{{ u.codigo }}</span></li>{% endif %}
+      </ul>
+      {% if session.get('admin') %}<a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ url_for('torre_base.cad_usina', id_=u.id) }}"><i class="ph ph-identification-card" aria-hidden="true"></i> Ver cadastro da UFV</a>{% endif %}
+    </div>
 
     {# Fontes de dados (17/11/2026): ligar a fonte que ainda não chega em usina nenhuma e os cartões das que chegam #}
     <section class="cad-secao eq-fontes" id="fontes">

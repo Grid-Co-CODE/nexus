@@ -27,13 +27,13 @@
 
 {% with aba='metas' %}{% include "cadastro/_metas_equip_abas.html" %}{% endwith %}
 {% if erro_cadastro %}<p class="aviso">O Registro mestre não abriu ({{ erro_cadastro }}): sem ele não há usinas para escolher.</p>{% endif %}
+{# sem o Ano (28/11/2026, Levi: "Esse filtro de ano em metas das usinas nem faz sentido, tira"): a meta que abre é a do
+   ano de agora (sem ela, a do próximo ano que tiver). A Usina também filtra as listas de baixo enquanto se digita (Levi:
+   "Quero a opção de filtrar por usina") #}
 <div class="mt-barra">
   <label class="mt-campo-usina"><span class="gc-rotulo">Usina</span>
     <input class="gc-campo" id="mt-usina" list="mt-lista-usinas" placeholder="Digite o nome da usina" autocomplete="off" spellcheck="false"></label>
   <datalist id="mt-lista-usinas">{% for u in usinas %}<option value="{{ u.rotulo }}" label="{{ u.cliente }}{% if u.status and u.status != 'OPERAÇÃO' %} · {{ u.status|lower }}{% endif %}">{% endfor %}</datalist>
-  <label class="mt-campo-ano"><span class="gc-rotulo">Ano</span>
-    <input class="gc-campo" id="mt-ano" list="mt-lista-anos" inputmode="numeric" autocomplete="off"></label>
-  <datalist id="mt-lista-anos"></datalist>
   <button type="button" class="gc-btn gc-btn--contorno" id="mt-anexar"><i class="ph ph-file-pdf" aria-hidden="true"></i> Anexar PVsyst</button>
   <input type="file" id="mt-arquivo" accept="application/pdf,.pdf" hidden>
   <span class="mt-estado mudo" id="mt-estado" role="status" aria-live="polite"></span>
@@ -51,11 +51,35 @@
   <div class="mt-caixa"><table class="mt-tabela mt-grade" id="mt-tabela"></table></div>
 </section>
 
+{# as usinas sem meta no ano (28/11/2026, Levi: "mostrar as UFVs sem metas atualmente para que passamos ir atrás de
+   pegar o PV Syst mas de uma forma visualmente boa"): por cliente, as em operação primeiro; o clique abre a usina em cima,
+   pronta para o Anexar PVsyst #}
+{% if faltam %}
+<h2 class="ui-kicker mt-kicker">Sem meta em {{ faltam.ano }} <span class="mudo">({{ faltam.n }} de {{ faltam.total }} usinas)</span></h2>
+{% set rot = {'OPERAÇÃO': 'Em operação', 'AGUARDANDO LIBERAÇÃO': 'Aguardando liberação', 'A MOBILIZAR': 'A mobilizar', 'FINALIZADO': 'Finalizada', 'SEM STATUS': 'Sem status'} %}
+{% set cls = {'OPERAÇÃO': 'op', 'AGUARDANDO LIBERAÇÃO': 'ag', 'A MOBILIZAR': 'mob', 'FINALIZADO': 'fim', 'SEM STATUS': 'fim'} %}
+{% if faltam.n %}
+<div class="mt-sem">
+  <div class="mt-sem-barra" role="img" aria-label="{% for st, n in faltam.por_status %}{{ rot.get(st, st) }}: {{ n }}{% if not loop.last %}; {% endif %}{% endfor %}">
+    {% for st, n in faltam.por_status %}<span class="mt-sem-seg mt-sem-seg--{{ cls.get(st, 'fim') }}" style="flex-grow:{{ n }}"></span>{% endfor %}
+  </div>
+  <ul class="mt-sem-legenda">{% for st, n in faltam.por_status %}<li><i class="mt-ponto mt-ponto--{{ cls.get(st, 'fim') }}" aria-hidden="true"></i>{{ rot.get(st, st) }} <b class="gc-num">{{ n }}</b></li>{% endfor %}</ul>
+  <div class="mt-caixa mt-sem-lista">
+    {% for c in faltam.clientes %}<div class="mt-sem-cli" data-filtro-grupo>
+      <div class="mt-sem-cli-nome"><b>{{ c.cliente }}</b><span class="mudo">{{ c.n }} usina{{ 's' if c.n != 1 }}{% if c.op and c.op != c.n %} · {{ c.op }} em operação{% endif %}</span></div>
+      <ul class="mt-sem-usinas">{% for u in c.usinas %}{% set st = (u.status or '')|upper or 'SEM STATUS' %}<li data-filtro-usina="{{ u.rotulo }}"><button type="button" class="mt-chip mt-chip--{{ cls.get(st, 'fim') }}" data-abrir="{{ u.id }}" title="{{ rot.get(st, st) }}: abrir para anexar o PVsyst ou digitar a meta"><i class="mt-ponto mt-ponto--{{ cls.get(st, 'fim') }}" aria-hidden="true"></i>{{ u.nome }}</button></li>{% endfor %}</ul>
+    </div>{% endfor %}
+    <p class="mt-sem-nada mudo" hidden>Nenhuma usina sem meta com esse nome.</p>
+  </div>
+</div>
+{% else %}<p class="mudo">Todas as {{ faltam.total }} usinas têm meta em {{ faltam.ano }}.</p>{% endif %}
+{% elif erro_meta %}<p class="aviso">A Info Mensal não abriu ({{ erro_meta }}): a lista das usinas sem meta volta quando ela abrir.</p>{% endif %}
+
 <h2 class="ui-kicker mt-kicker">Metas salvas <span class="mudo">({{ salvas|length }})</span></h2>
 {% if salvas %}
 <div class="mt-caixa"><table class="mt-tabela">
   <thead><tr><th>Usina</th><th>Ano</th><th>De onde</th><th>P50 do ano</th><th>Salvo</th><th>Edições</th><th></th></tr></thead>
-  <tbody>{% for s in salvas %}{% set tot = s.meta|sum(attribute='p50_mwh') %}<tr>
+  <tbody>{% for s in salvas %}{% set tot = s.meta|sum(attribute='p50_mwh') %}<tr data-filtro-usina="{{ s.usina }}">
     <td><b>{{ s.usina }}</b></td><td class="gc-num">{{ s.ano }}</td>
     <td>{{ s.origem }}{% if s.projeto %}<small class="mudo">{{ s.projeto }} · PVsyst {{ s.versao }}</small>{% endif %}</td>
     <td class="gc-num">{{ '{:,.1f}'.format(tot).replace(',', 'X').replace('.', ',').replace('X', '.') }} MWh</td>

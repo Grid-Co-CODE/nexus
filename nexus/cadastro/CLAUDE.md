@@ -533,9 +533,35 @@ Essa é a regra."
   (o `_tela` do cadastro, que segue valendo nas outras telas da Base). Portão por setor desligado não abre para quem não é
   administrador. A ficha do Registro mestre e o "De-para completo" da plataforma seguem só do administrador (o link da
   ficha some para os outros).
-- **As usinas de fora, à vista do time**: o bloco "Vale pelo Nexus na Sala" (aberto quando há pendência) diz "N de M
-  usinas · X ainda pela aba Equipamentos: o que falta em cada uma", com até três motivos por usina e o link que abre a
-  usina. Em 25/11/2026: 82 de 125 pelo Nexus, 43 pela aba.
+- **As usinas de fora, à vista do time, POR TEMA (28/11/2026)**: o bloco "Vale pelo Nexus na Sala" (aberto quando há
+  pendência e nenhuma usina aberta) diz "N de M usinas · X ainda pela aba Equipamentos, em T temas" e a tabela **Nome |
+  Usinas | O que falta** (Levi: "quero resumido e direto para saber exatamente o que fazer"; "categorize por temas para
+  resolvermos tudo de uma vez"): `temas_da_virada` lê as frases do `segura_a_usina` e do `fora_da_regra` e agrupa em kWp
+  diferente do Registro mestre, kWp dos inversores, chave da aba que o Nexus não tem, um tema por campo do de-para (o
+  rótulo sem os números: "Nome no Fracttal", "Nome de exibição", "Strings do inversor"...), na aba e não no Nexus (e o
+  contrário) e outras; cada tema diz UMA ação, cada usina o número dela, e o "vale por inteiro ou nada" (a consequência)
+  sai quando há outro motivo. O par trocado no Registro mestre (o kWp da aba de uma é o do Registro da outra, a menos de
+  1%) ganha "parece trocado com..." (a Araçoiaba da Serra IA e IB). O nome da usina é verde (`--verde-texto`), sem
+  sublinhado, e abre a usina no editor (`#usina-aberta`; antes o link recarregava a página no alto, com o bloco aberto, e
+  parecia "não levar a lugar nenhum"). Em 25/11/2026: 82 de 125 pelo Nexus, 43 pela aba; em 28/11/2026: 111 de 141, 30.
+  **A chave antiga da aba NÃO se liga à usina (28/11/2026).** O motivo dizia "cadastre essa chave na usina"; a simulação
+  com o `sobrepor` (a regra dos leitores) provou que DOBRA: a chave antiga ligada sem inversor não tem linha na visão, e o
+  leitor só troca as linhas das chaves que a visão traz (Aruanã de 10 para 20 inversores, União de 12 para 24, Segredo de
+  40 para 72). O tema virou "Chave antiga na aba: nada a cadastrar"; ela sai quando a plataforma deixar de ler a aba (a
+  visão total). As chaves antigas de 28/11/2026: “AP. do Taboado”, “Aruanã (56)”, “Rodrigues 2”, “Segredo 1.2 a 1.5
+  (643)” e “União” (a tabela do tempo real já usa as do Nexus: Segredo 1.2 (889) a 1.5 (892), Aruanã, União 1 e 2).
+  **O nome do Fracttal aceito** (`estrutura_usina.FRACTTAL_ACEITO`): a Nobres 1 com “RenoGrid - Nobres 1 - CE” (a
+  Classificação 1 do Fracttal, com as OS; o “- MT” da aba é só o local de almoxarifado) não segura mais; o Levi confere a
+  UF no Fracttal. **Os lembretes** (`telas_equipamentos.LEMBRETES`): a etiqueta ao lado da usina de quem já pegou a
+  pendência (a Diamantino e a Linhares 1, "Levi vai acertar o kWp no Registro mestre"); some com a pendência.
+- **O alto da usina aberta (28/11/2026)**: as etiquetas do cadastro (cliente, cidade/UF, a situação na cor dela, a equipe,
+  o código) e o botão **Ver cadastro da UFV** (a ficha do Registro mestre, só do administrador), no lugar da linha de texto
+  com o link "abrir a ficha no Registro mestre" (Levi: "fica feio e escondido").
+- **O filtro da lista vale na página (28/11/2026**, Levi: "Por qual motivo toda vez que filtro atualiza a página
+  novamente? é literalmente só filtrar"): a lista vem inteira (cada usina com `data-cliente` e `data-sit`, as situações em
+  que entra), o formulário leva `data-fo="local"` e o `static/cadastro-equipamentos-filtro.js` esconde o que não passa: a
+  busca no que se digita (o Enter não recarrega), o cliente e a situação no Aplicar. O endereço, os links das usinas e os
+  formulários de gravação levam o filtro de agora. O filtro do endereço vale na 1ª carga (a usina fora dele vem `hidden`).
 - **A regra do de-para na Sala**: o Salvar da usina grava a estrutura e, com a usina pronta (desde 27/11/2026 vale o
   Nexus em toda diferença de cadastro; só segura o que apagaria, desligaria ou dobraria dado nos leitores, ver "A fonte
   única de verdade" abaixo), marca a usina inteira "no lugar da aba" (`valer_prontas`); a plataforma relê a visão em ~60 s e a Sala de controle passa a mostrar o que se salvou aqui. A usina
@@ -1094,8 +1120,16 @@ mesmo dia ("metas das usinas tem que estar na parte de base"); `/t/performance/m
 
 - **As usinas são as do Registro mestre** (Levi: "essas usinas [...] são de acordo com o registro mestre"), menos as da
   Thopen (a Thopen manda a própria meta, no banco): 164 em 25/11/2026. A lista se DIGITA (`<input list>` + `<datalist>`,
-  regra de ouro do Levi: "Sempre que for fazer [...] um filtro, ele tem que ser digitável"); o ano também. Nome repetido
-  entre clientes ganha o cliente no rótulo. O kWp da conferência é o do Registro mestre (o real; sem ele, o contratual).
+  regra de ouro do Levi: "Sempre que for fazer [...] um filtro, ele tem que ser digitável"), e o que se digita filtra as
+  listas de baixo (28/11/2026, "Quero a opção de filtrar por usina"). **Sem o campo do Ano** desde 28/11/2026 ("Esse filtro
+  de ano em metas das usinas nem faz sentido"): abre a meta do ano de agora (sem ela, a do próximo ano que tiver), e o
+  Salvar grava nesse ano. Nome repetido entre clientes ganha o cliente no rótulo.
+- **Sem meta no ano (28/11/2026**, Levi: "mostrar as UFVs sem metas atualmente para que passamos ir atrás de pegar o PV
+  Syst mas de uma forma visualmente boa"): `metas_tela.sem_meta` (nem salva no Nexus nem na Info Mensal no ano de agora),
+  a barra por situação (em operação, aguardando liberação, a mobilizar, finalizada) e, numa caixa só, uma linha por
+  cliente (o com mais usinas em operação sem meta primeiro) com as usinas em etiquetas, as em operação primeiro; a
+  etiqueta abre a usina em cima, pronta para o Anexar PVsyst. Sem a Info Mensal (o banco fora), a lista não aparece e a
+  tela diz por quê. Medido em 28/11/2026: 113 de 164 sem meta em 2026 (51 em operação, 6 aguardando, 56 a mobilizar). O kWp da conferência é o do Registro mestre (o real; sem ele, o contratual).
 - **A meta de agora** (o que a tabela mostra, em valores limpos): a salva no Nexus para a usina e o ano; sem ela, a da aba
   Info Mensal do BD_Performance; sem as duas, vazia. A linha da Info Mensal casa pelo nome (`chave_nome`: sem acento,
   romano = número) ou, sem ele, pelo nome da usina em Base > Equipamentos (a "Usina" das chaves dela), se for um só. Medido

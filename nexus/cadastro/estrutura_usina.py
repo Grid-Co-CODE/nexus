@@ -578,7 +578,7 @@ def comparar_chave(g: dict | None, linhas: list[dict]) -> dict:
         # plataforma, e a usina marcada ficaria "fora do Fracttal" sem aviso (a Belo Jardim, 2ª revisão final de 20/10)
         fa, fn = texto(g["fracttal"]), texto(um.get("Usina Fractall"))
         if fa.lower() != fn.lower():
-            poe(f"Nome no Fracttal: “{fa or '—'}” na aba, “{fn or '—'}” no Nexus.", "fracttal")
+            poe(f"Nome no Fracttal: “{fa or '—'}” na aba, “{fn or '—'}” no Nexus.", "fracttal", nexus=fn)
         txt("Cliente", g["cliente"], um.get("Cliente"), "cliente")
         if g["full_om"] != (um.get("Full O&M") == "Sim"):
             poe(f"Full O&M: {'Sim' if g['full_om'] else 'Não'} na aba, {um.get('Full O&M')} no Nexus.", "full_om")
@@ -1167,9 +1167,14 @@ def segura_a_usina(est: dict, uid: int, info_u: dict | None, aba_chaves: dict | 
                         if nomes & {norm(n) for n in (g.get("usinas") or [g.get("usina")])}
                         and (g.get("inversores") or (com_ufv and (g.get("ufv_kwp") is not None or g.get("cabines")))))
         if soltas:
+            # o conselho era "cadastre essa chave na usina"; em 28/11/2026 a simulação com o `sobrepor` mostrou que DOBRA:
+            # a chave antiga ligada sem inversor não tem linha na visão, e o leitor só troca as linhas das chaves que a
+            # visão traz (a Aruanã ia de 10 para 20 inversores, a União de 12 para 24, a Segredo de 40 para 72). A chave
+            # antiga sai quando os leitores deixarem a aba (a visão total, `visao_total`)
             out.append("a aba Equipamentos tem a usina também na(s) chave(s) " + ", ".join(f"“{k}”" for k in soltas)
-                       + ", que o Nexus não tem, e os leitores ficariam com a usina em dobro (a da aba e a do Nexus): "
-                       "cadastre essa chave na usina, na Base > Equipamentos das usinas")
+                       + ", que o Nexus não tem, e os leitores ficariam com a usina em dobro (a da aba e a do Nexus): é o "
+                       "nome antigo, e sai quando os leitores deixarem a aba; não ligue a chave antiga à usina (sem linha "
+                       "na visão, os leitores a manteriam da aba, e a usina ficaria em dobro do mesmo jeito)")
     if kr and ka and abs(kr - ka) / ka > KWP_USINA_TOLERANCIA:
         out.append(f"o kWp da usina é {_kw(ka)} na aba e {_kw(kr)} no Registro mestre ({(kr - ka) / ka * 100:+.0f}%), e a "
                    "Sala passaria a usar o do Registro: confira o Registro mestre")
@@ -1734,11 +1739,19 @@ SEGURA_SEMPRE = {
 }
 
 
+# O nome no Fracttal que o Nexus tem e a aba não, ACEITO (28/11/2026). Levi, sobre a Nobres 1 ("Nobres vou ver mas faça
+# aí"): na aba, "RenoGrid - Nobres 1 - MT", que no Fracttal é só o local de almoxarifado (sem OS); no Nexus, "RenoGrid -
+# Nobres 1 - CE", a Classificação 1 com as OS da usina (532 tarefas na leitura das Ligações). O "fracttal" segura porque a
+# usina sairia do índice do Fracttal; com o nome do Nexus ela ENTRA nele. A UF errada no nome é do Fracttal (o Levi vê lá).
+FRACTTAL_ACEITO = {"RenoGrid - Nobres 1 - CE"}
+
+
 def fora_da_regra(cmp: dict, u: dict, info_u: dict | None = None) -> list[str]:
     """As diferenças de `comparar_chave` que ainda seguram a chave com a aba (textos; vazio = vale o Nexus). Desde
     27/11/2026 (a fonte única, ver SEGURA_SEMPRE): os tipos de SEGURA_SEMPRE e o kWp que o Nexus não tem (vazio ou zero)
     onde a aba tem, no inversor, na cabine ou na usina (o PR e a perda dividem por ele: a Pharma 2, 3 e 4, 27/11/2026). O
-    kWp que muda demais na usina inteira segura em `segura_a_usina`, não aqui."""
+    kWp que muda demais na usina inteira segura em `segura_a_usina`, não aqui. O nome do Fracttal de FRACTTAL_ACEITO não
+    segura (a Nobres 1, 28/11/2026)."""
     cab = {c["cabine_id"]: c for c in u["cabines"]}
     inv = {i["inversor_id"]: i for i in u["inversores"]}
     info_u = info_u or {}
@@ -1748,7 +1761,9 @@ def fora_da_regra(cmp: dict, u: dict, info_u: dict | None = None) -> list[str]:
     fora = []
     for it in cmp.get("itens") or ():
         t = it["tipo"]
-        if t in SEGURA_SEMPRE:
+        if t == "fracttal" and it.get("nexus") in FRACTTAL_ACEITO:
+            ok = True
+        elif t in SEGURA_SEMPRE:
             ok = False
         elif t == "kwp_inversor":
             ok = tem((inv.get(it.get("inversor_id")) or {}).get("potencia_kwp"))

@@ -101,37 +101,38 @@
   }
 
   // ── abrir a usina (e o ano) ──────────────────────────────────────────────────────────────────────────────────────
-  function poeAnos(r) {
-    $("mt-lista-anos").innerHTML = (r.anos || []).map(function (a) { return '<option value="' + a + '">'; }).join("");
-    $("mt-ano").value = r.ano;
-  }
+  // sem o campo do Ano (28/11/2026): a meta que abre é a do ano que o servidor escolhe (o de agora; sem meta nele, o
+  // próximo que tiver), e o ano vai no Salvar
   function abrir(id, ano) {
-    var guardaPv = !!PV;              // o PDF anexado é do arquivo: trocar a usina (ou o ano) mantém os valores dele
-    if (!guardaPv && EDITAR && META && mudados() && !window.confirm("Descartar o que mudou nesta meta?")) { if (U) { $("mt-usina").value = U.usina; $("mt-ano").value = U.ano; } return; }
+    var guardaPv = !!PV;              // o PDF anexado é do arquivo: trocar a usina mantém os valores dele
+    if (!guardaPv && EDITAR && META && mudados() && !window.confirm("Descartar o que mudou nesta meta?")) { if (U) $("mt-usina").value = U.usina; return; }
     estado("Abrindo " + rotuloDe(id) + "…");
     pedir(CFG.abrir, { usina_id: id, ano: ano || null }).then(function (r) {
       if (!r.ok) { estado(r.erro || "Não consegui abrir.", true); return; }
-      U = r; BASE = r.atual; $("mt-usina").value = r.usina; poeAnos(r);
+      U = r; BASE = r.atual; $("mt-usina").value = r.usina; filtrar();
       if (!guardaPv) { META = copia(BASE); EDITAR = false; }
       estado(""); desenhar();
     }, function () { estado("Sem conexão: nada foi aberto.", true); });
   }
   function escolherUsina() {
     var t = $("mt-usina").value, r = resolver(t);
-    if (r.id) { if (!U || U.usina_id !== r.id) abrir(r.id, $("mt-ano").value); else $("mt-usina").value = U.usina; return; }
+    if (r.id) { if (!U || U.usina_id !== r.id) abrir(r.id); else $("mt-usina").value = U.usina; return; }
     if (!sem(t)) return;
     estado(r.n ? r.n + " usinas têm “" + t + "”: continue digitando ou escolha na lista." : "Nenhuma usina do Registro mestre com “" + t + "”.", true);
   }
   $("mt-usina").addEventListener("change", escolherUsina);
   $("mt-usina").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); escolherUsina(); } });
-  function escolherAno() {
-    var a = parseInt($("mt-ano").value, 10);
-    if (!U) return;
-    if (!(a >= 2000 && a <= 2100)) { estado("Ano inválido: “" + $("mt-ano").value + "”.", true); $("mt-ano").value = U.ano; return; }
-    if (a !== U.ano) abrir(U.usina_id, a);
+  // a Usina filtra as listas de baixo (as sem meta e as salvas) enquanto se digita (28/11/2026, Levi: "Quero a opção de
+  // filtrar por usina"): todas as palavras digitadas, sem acento; o cliente sem usina que passa some junto
+  function filtrar() {
+    var p = sem($("mt-usina").value).split(" ").filter(Boolean);
+    var passa = function (t) { var s = " " + sem(t) + " "; return p.every(function (w) { return s.indexOf(w) >= 0; }); };
+    [].forEach.call(document.querySelectorAll("[data-filtro-usina]"), function (x) { x.hidden = !passa(x.getAttribute("data-filtro-usina")); });
+    [].forEach.call(document.querySelectorAll("[data-filtro-grupo]"), function (g) { g.hidden = !g.querySelector("[data-filtro-usina]:not([hidden])"); });
+    var lista = document.querySelector(".mt-sem-lista"), nada = lista && lista.querySelector(".mt-sem-nada");
+    if (nada) nada.hidden = !!lista.querySelector("[data-filtro-grupo]:not([hidden])");
   }
-  $("mt-ano").addEventListener("change", escolherAno);
-  $("mt-ano").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); escolherAno(); } });
+  $("mt-usina").addEventListener("input", filtrar);
 
   // ── editar, colar do Excel, cancelar ─────────────────────────────────────────────────────────────────────────────
   $("mt-editar").addEventListener("click", function () {
@@ -193,7 +194,7 @@
       var antes = U && U.usina_id;
       PV = r.pvsyst; META = copia(PV.meta); EDITAR = true;
       if (r.usina_id) {
-        U = r; BASE = r.atual; $("mt-usina").value = r.usina; poeAnos(r);
+        U = r; BASE = r.atual; $("mt-usina").value = r.usina; filtrar();
         estado(antes && antes !== r.usina_id ? "O projeto do PDF é de " + r.usina + ": a meta abriu nela." : "");
       }
       else { U = null; BASE = vazia(); estado("O projeto do PDF não bateu com nenhuma usina: digite a usina.", true); $("mt-usina").focus(); }
@@ -217,7 +218,7 @@
   });
 
   [].forEach.call(document.querySelectorAll("[data-abrir]"), function (b) {
-    b.addEventListener("click", function () { PV = null; abrir(b.getAttribute("data-abrir"), b.getAttribute("data-ano")); window.scrollTo(0, 0); });
+    b.addEventListener("click", function () { PV = null; abrir(b.getAttribute("data-abrir"), b.getAttribute("data-ano")); window.scrollTo(0, 0); });   // a usina sem meta abre no ano de agora
   });
   // depois do Salvar (e num link): a usina e o ano voltam abertos
   var q = new URLSearchParams(location.search);
