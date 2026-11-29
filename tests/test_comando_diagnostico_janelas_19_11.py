@@ -55,7 +55,7 @@ def test_a_leitura_que_faltou_segue_dizendo_sem_leitura():
 
 
 def test_a_performance_diz_que_o_mes_parcial_vai_ate_ontem():
-    linhas = DS._performance({}, {}, {"painel": {"perf": {"periodo": "10 de 31 dias", "medidores": []}}})
+    linhas = DS._performance({}, {}, {}, {"painel": {"perf": {"periodo": "10 de 31 dias", "medidores": []}}})   # x, u, cu, p
     assert "- O mês corrente é parcial: os números cobrem 10 de 31 dias." in linhas
     assert any("até ontem" in l and "hoje não entra" in l for l in linhas)
 

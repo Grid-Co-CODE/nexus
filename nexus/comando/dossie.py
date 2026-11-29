@@ -128,7 +128,7 @@ def _parecer(p: dict, com_pessoas: bool) -> list[str]:
     return out
 
 
-def _performance(u: dict, cu: dict, p: dict) -> list[str]:
+def _performance(x: dict, u: dict, cu: dict, p: dict) -> list[str]:
     perf = (p.get("painel") or {}).get("perf") or {}
     out = []
     if perf.get("periodo"):
@@ -145,6 +145,13 @@ def _performance(u: dict, cu: dict, p: dict) -> list[str]:
     anomalia = _t((u.get("meta") or {}).get("anomalia"))
     if anomalia:
         out.append(f"- Anomalia apontada na geração: {anomalia}")
+    # a falha provável de dado, com as pistas (29/11/2026, Levi: "o Guaratinguetá está com uma meta de 255%. Isso é para
+    # ser impossível [...] a gente tem que ter pistas"): os números do mês conferidos entre si (`qualidade_dado`)
+    from . import qualidade_dado as QD
+    kwp = x.get("mwp") * 1000 if isinstance(x.get("mwp"), (int, float)) else None
+    for f in QD.pistas(u.get("meta"), kwp):
+        out.append(f"- Possível falha de dado: {f['titulo']}.")
+        out += [f"  - Pista: {ps}" for ps in f["pistas"]]
     meses = p.get("meses") or []
     if meses:
         out += ["", "Mês a mês:"] + _tabela(
@@ -791,7 +798,7 @@ def montar(ctx: dict, agora: datetime, com_pessoas: bool = False, extras: dict |
     texto (4 caracteres por token): a conta exata só a API dá."""
     x, cu, p = ctx.get("x") or {}, ctx.get("cu") or {}, ctx.get("p") or {}
     u, extras = cu.get("u") or {}, extras or {}
-    corpos = (_identificacao(x, u, cu, p, com_pessoas), _parecer(p, com_pessoas), _performance(u, cu, p),
+    corpos = (_identificacao(x, u, cu, p, com_pessoas), _parecer(p, com_pessoas), _performance(x, u, cu, p),
               _cos(x, p) + [""] + _religamentos(extras),
               _os(u, p, com_pessoas), _engenharia(u, extras, com_pessoas), _equipamentos(p), _strings(p), _chamados(p),
               _rondas(u, p, com_pessoas), _seguranca(u, cu, p, com_pessoas), _insights(ctx, com_pessoas),

@@ -169,7 +169,7 @@ def test_a_tela_do_painel_do_responsavel(tela, logado):
     html = logado.get("/t/campo/responsaveis?responsavel=Ciclano+Chefe").get_data(as_text=True)
     assert 'aria-current="page">Painel' in html and '<h1 class="cn-titulo">Ciclano Chefe</h1>' in html
     assert '<div class="campo-nativa pn-pagina">' in html                     # a página 20% menor (29/10/2026)
-    for t in ("Usinas abaixo da performance", "Chamados abertos", "PTs pendentes", "Pendências de OS",
+    for t in ("Usinas ordenadas pela performance", "Chamados abertos", "PTs pendentes", "Pendências de OS",
               "Acompanhamento de rondas", "Extintores vencidos"):
         assert t in html
     # todas as usinas do responsável na Performance e nas Rondas (Altair e Brodowski 1), nunca a do outro
@@ -300,21 +300,27 @@ def test_nenhuma_regua_nova():
 
 def test_o_nexus_ia_insights_de_cada_usina_no_painel(tela, logado):
     """29/11/2026, Levi: "Quero trazer esse Nexus IA Insights de Usinas > Prontuário usinas para Usinas 360° · Visão do
-    responsável [...] uma não anula a outra, elas vão coexistir trazendo o mesmo resultado [...] vai aparecer entre a
-    linha dos filtros e a linha dos KPIS de PTs pendentes". O Painel de um responsável traz o Insights de CADA usina dele
-    (o mesmo diagnóstico do dia do prontuário, a mesma rota), da pior meta para a melhor, a primeira aberta; o Painel de
-    todos (sem responsável) não traz (seriam todas as usinas)."""
+    responsável [...] vai aparecer entre a linha dos filtros e a linha dos KPIS de PTs pendentes". Na 1ª versão (um
+    bloco por usina): "ficou muita poluição [...] Deixa uma linha assim, escrita Nexus IA Insights. Clique na usina [...]
+    E aí o cara vai lá, clica e carrega o insight"; na 2ª (o campo para digitar a usina): "eu não quero essa barra de
+    pesquisar [...] ele vai clicar na usina e usinas abaixo da performance, que não é usinas abaixo da performance, né?
+    É todas as usinas [...] renomear [...] para usinas ordenadas pela performance". Uma linha, sem campo: o clique na
+    usina do quadro da Performance carrega o Insights dela embaixo da linha (o mesmo do prontuário); o dia a dia da meta,
+    que era o clique da linha, vira um botão ao lado do Ver prontuário. O Painel de todos não traz a linha."""
     html = logado.get("/t/campo/responsaveis?responsavel=Ciclano+Chefe").get_data(as_text=True)
     i, f = html.index('<section class="pn-ia"'), html.index('<div class="pn-topo">')
     assert html.index("campo-filtros.js") < i < f                       # entre os filtros e os KPIs
     sec = html[i:f]
-    usinas = re.findall(r'data-pu-diag="/t/campo/usinas/(\d+)/ia/diagnostico\?ler=1"', sec)      # só lê
-    assert usinas == ["1", "2"]                                          # Altair (85%) antes de Brodowski 1 (95%)
-    assert sec.count("data-pu-diag-aberto") == 1 and sec.index("data-pu-diag-aberto") < sec.index('/usinas/2/ia')
-    assert 'href="/t/campo/usinas/1">Altair</a>' in sec and "Nexus IA Insights" in sec
-    assert "comando/diag-ia.js" in html and "comando.css" in html
+    assert "Nexus IA Insights" in sec and "Clique na usina em Usinas ordenadas pela performance" in sec
+    assert "<input" not in sec and "datalist" not in sec and "data-pu-diag=\"" not in sec
+    perf = html[html.index('id="pn-perf-t"'):]
+    perf = perf[:perf.index("</section>")]
+    assert ">Usinas ordenadas pela performance</h2>" in perf
+    assert re.findall(r'data-pn-ia-usina="(\d+)"', perf) == ["1", "2"]     # Altair (85%) antes de Brodowski 1 (95%)
+    assert perf.count('/meta" title=') == 2 and perf.count(">Dia a dia da meta</button>") == 2
+    assert '<template id="pn-ia-modelo">' in sec and "comando/diag-ia.js" in html and "comando.css" in html
     todos = logado.get("/t/campo/responsaveis?modo=painel&responsavel=*").get_data(as_text=True)
-    assert 'class="pn-ia"' not in todos
+    assert 'class="pn-ia"' not in todos and "data-pn-ia-usina" not in todos
 
 
 def test_o_insights_e_um_codigo_so_no_prontuario_e_no_painel():
@@ -333,8 +339,10 @@ def test_o_insights_e_um_codigo_so_no_prontuario_e_no_painel():
     assert "p.get('os')" in pront and "p.get('jan')" in pront and "/t/comando/conversa/usina/' + uid + '/janela" in pront
 
 
-def test_o_painel_so_le_o_diagnostico():
-    """O Painel pede o diagnóstico com `?ler=1` (só lê, nunca manda a IA fazer: test_o_so_ler_do_painel_nunca_manda_a_ia_fazer)."""
+def test_a_usina_escolhida_carrega_o_insights_de_hoje():
+    """A usina escolhida no Painel pede o diagnóstico de hoje como o prontuário (a rota sem o `?ler=1`): é um clique de
+    quem quer ver, uma usina por vez, como abrir o prontuário dela."""
     from pathlib import Path
     tpl = (Path(__file__).resolve().parents[1] / "nexus" / "torres" / "campo" / "templates" / "campo" / "responsaveis.html").read_text(encoding="utf-8")
-    assert "url_for('torre_campo_usinas.usina_ia_diagnostico', usina_id=u.usina_id, ler=1)" in tpl
+    assert "'/t/campo/usinas/' + id + '/ia/diagnostico'" in tpl and "ler=1" not in tpl
+    assert "NexusDiag.ligar(el, {fora: true, cardOs: true})" in tpl

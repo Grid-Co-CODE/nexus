@@ -2519,12 +2519,17 @@ tr.rd-linha--ativa td{background:var(--verde-suave)}
 .eq-av1{background:var(--alerta-cheio)}.eq-av2{background:var(--severo)}.eq-av3{background:var(--critico)}
 .eq-radar-leg small:last-child{text-align:right}
 
-/* o Nexus IA Insights de cada usina no Painel da Visão do responsável (29/11/2026): o desenho é o do prontuário
-   (`pu-diag`, comando.css); aqui só a pilha das usinas, entre os filtros e os KPIs */
+/* o Nexus IA Insights no Painel da Visão do responsável (29/11/2026): uma linha (o nome e a usina para digitar ou
+   escolher; "ficou muita poluição [...] Deixa uma linha assim") e, embaixo, o Insights da escolhida com o desenho do
+   prontuário (`pu-diag`, comando.css) */
 .pn-ia{display:grid;gap:8px;margin:14px 0 4px}
-.pn-ia-cab{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
-.pn-ia-cab h2{margin:0;font:700 15px/1.3 var(--font-sans);color:var(--tinta)}
-.pn-ia-cab p{margin:0;font-size:12.5px;color:var(--mudo)}
+.pn-ia-linha{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 14px;background:var(--superficie);
+  border:1px solid var(--linha);border-radius:var(--raio-md)}
+.pn-ia-nome-t{font:700 14px/1.3 var(--font-sans);color:var(--verde-texto);white-space:nowrap}
+.pn-ia-dica{font-size:13px;color:var(--mudo)}
+.pn-it--perf[aria-pressed="true"]{outline:2px solid var(--verde);outline-offset:-2px}
+button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
+.pn-ia-alvo:empty{display:none}
 .pn-ia .pu-parecer{margin-top:0;padding:10px 16px}
 .pn-ia-nome{font:700 14px/1.3 var(--font-sans);color:var(--tinta);text-decoration:none;white-space:nowrap}
 .pn-ia-nome:hover{text-decoration:underline;text-underline-offset:4px}

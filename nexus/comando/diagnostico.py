@@ -37,7 +37,8 @@ ESPERA_ERRO_S = 20 * 60          # o erro guardado vale isto; depois a próxima 
 TRAVA_MORTA_S = 5 * 60           # a trava mais velha que isto é de um pedido que morreu (o servidor reiniciou)
 # a versão do pedido e da conferência: o guardado de outra versão é refeito na próxima abertura (18/11/2026: o pedido
 # trazia um exemplo com "16 desligamentos", e duas usinas saíram com 16 no lugar de 11 e de 3)
-VERSAO = 6
+VERSAO = 6                       # a falha provável de dado (29/11/2026) NÃO subiu a versão: o dossiê novo já faz o lote
+                                 # da madrugada refazer, a preço de lote; subir refaria o de hoje a preço cheio
 # o diagnóstico vai em Busca, sem o pensamento do Claude (18/11/2026, Levi, com a 1ª abertura do dia em 40 s: "diagnóstico
 # em busca, rode alguns diagnósticos e bata os dados para ver se a informação está confiável"). True volta a pensar
 PENSAR = False
@@ -56,6 +57,7 @@ Responda SÓ com o bloco abaixo, em JSON válido, sem nada antes ou depois, sem 
 - pendente: o que está em aberto esperando alguém (fabricante, concessionária, outro setor, peça, chamado); até 4; até 110 caracteres.
 - Cada número com o nome que o dossiê dá a ele. Desligamento é só a parada em que a geração parou (a perda de comunicação não conta): o número de desligamentos é o da coluna "Desligamentos (a geração parou)" da tabela por mês da seção do COS, na linha do mês corrente. Não conte as linhas das paradas e não use outro número no lugar.
 - Janela de tempo: cada número do texto leva a janela que o dossiê dá a ele: "hoje" ou "agora" (o COS agora, as OS, as pendências), "até ontem" (a meta, a geração, o PR e a disponibilidade do mês, que é parcial) e "normalizados no mês" (os desligamentos da tabela por mês, que só conta a parada em que a usina já voltou). A ocorrência aberta agora NÃO está na tabela por mês: com equipamento parado hoje, nunca escreva que o mês teve zero ou nenhum desligamento sem dizer "já normalizados" e sem citar a parada de hoje na mesma frase.
+- Possível falha de dado (a seção da Performance, com as pistas): o número apontado NÃO é desempenho real. Não diga que a usina vai bem ou mal por ele; diga na situação que o número está errado, e o PRIMEIRO item de tem_que_fazer é conferir o dado, com a pista principal do dossiê, pedindo à Performance ("pedir": "Performance") com o pedido trazendo as pistas.
 - Ronda: só peça para programar a ronda quando o dossiê diz que ela está atrasada ou sem cobertura. Zeladoria vencida não é ronda: é pedido à Zeladoria.
 - O que o dossiê marca como "sem dado" ou "sem leitura" não vira item nem conclusão: não é zero, nem "sem conferência", nem pendência.
 - "os": o número de uma OS do dossiê ligada ao item, ou null. Nunca invente OS, pendência ou número.
@@ -276,6 +278,24 @@ def _nasce_de_sem_dado(texto: str, assuntos: list[str]) -> bool:
         return True
     return any(re.search(rf"\b{re.escape(a)}\b", texto) if a.isupper() else re.search(rf"\b{re.escape(a)}", plano)
                for a in assuntos)
+
+
+_RX_FALHA_DE_DADO = re.compile(r"^- Possível falha de dado: (.+?)\.?\s*$", re.M)
+
+
+def garantir_falha_de_dado(diag: dict | None, dossie: str) -> bool:
+    """A falha provável de dado do dossiê sempre chega ao Insights (29/11/2026, Levi: "isso vai dizer no Nexus Insights
+    também, tem que ir pro negócio da usina"): quando nenhum item do "Tem que fazer" fala do dado, o Nexus põe no alto
+    "Conferir o dado: <a falha>", com o Visualizar da Performance do prontuário. Devolve se pôs."""
+    falhas = _RX_FALHA_DE_DADO.findall(dossie or "")
+    if not diag or not falhas:
+        return False
+    if any("dado" in _sem_acento(x.get("texto") or "") for x in diag.get("tem_que_fazer") or []):
+        return False
+    item = {"texto": _limpo("Conferir o dado: " + falhas[0], MAX_ITEM), "os": "", "os_tipo": "",
+            "destino": {"tipo": "ver", "onde": "performance"}, "ver": "performance", "pedido": ""}
+    diag["tem_que_fazer"] = ([item] + list(diag.get("tem_que_fazer") or []))[:MAX_ITENS["tem_que_fazer"]]
+    return True
 
 
 def tirar_sem_dado(diag: dict | None, dossie: str) -> int:
@@ -532,6 +552,7 @@ def gerar(cfg, usina_id: int, dossie: str, dossie_tokens: int = 0, dia: str | No
         r = rs[0] if rs else {"ok": False, "erro": "Nenhuma IA ligada para o diagnóstico."}
         diag = ler(r.get("texto") or "", dossie, setores) if r.get("ok") else None
         tirar_sem_dado(diag, dossie)        # o item que nasce de "sem dado" não chega à tela (Levi: "Não deve poder")
+        garantir_falha_de_dado(diag, dossie)    # a falha provável de dado sempre chega ao Insights (29/11/2026)
         return r, diag
 
     try:

@@ -140,33 +140,61 @@
   {# o filtro suspenso (10/11/2026, Levi: "a estrutura de filtros usando como referência os filtros de histórico de OS, um filtro suspenso e simples"): o campo-filtros.js monta o botão Filtros, o painel com o Aplicar e as etiquetas com as listas deste formulário #}
   <script src="{{ url_for('static', filename='campo-filtros.js') }}"></script>
 
-  {# o Nexus IA Insights de cada usina do responsável, entre os filtros e os KPIs (29/11/2026, Levi: "Quero trazer esse
+  {# o Nexus IA Insights das usinas do responsável, entre os filtros e os KPIs (29/11/2026, Levi: "Quero trazer esse
      Nexus IA Insights de Usinas > Prontuário usinas para Usinas 360° · Visão do responsável [...] uma não anula a outra,
-     elas vão coexistir trazendo o mesmo resultado [...] Vamos facilitar a vida do supervisor!"): o MESMO diagnóstico do
-     dia do prontuário (a mesma rota e o mesmo desenho, comando/diag-ia.js), da pior meta para a melhor; a primeira usina
-     aberta, as outras numa linha (o "Ver o que fazer" abre). O que se faz abre o prontuário da usina noutra aba, já no
-     lugar; o card da OS abre aqui mesmo #}
+     elas vão coexistir trazendo o mesmo resultado"). Uma linha só (na 1ª versão, um bloco por usina: "ficou muita
+     poluição [...] Deixa uma linha assim, escrita Nexus IA Insights. Clique na usina [...] E aí o cara vai lá, clica e
+     carrega o insight"); e, vendo o campo de busca da 2ª: "eu não quero essa barra de pesquisar [...] ele vai clicar na
+     usina e usinas abaixo da performance, que não é usinas abaixo da performance, né? É todas as usinas [...] renomear
+     [...] para usinas ordenadas pela performance". O clique na usina do quadro da Performance carrega aqui embaixo o
+     Insights de hoje dela, o MESMO do prontuário (a rota e o desenho de lá, comando/diag-ia.js). O que se faz abre o
+     prontuário da usina noutra aba, já no lugar; o card da OS abre aqui mesmo #}
   {% if modo == 'painel' and painel and insights_ia %}
-  <section class="pn-ia" aria-labelledby="pn-ia-t">
-    <header class="pn-ia-cab"><h2 id="pn-ia-t">Nexus IA Insights</h2><p>O diagnóstico do dia de cada usina, o mesmo do prontuário, da pior meta para a melhor.</p></header>
-    {% for u in insights_ia %}
-    <section class="pu-parecer pu-parecer--neutro pu-diag pn-ia-usina" aria-label="Nexus IA Insights · {{ u.usina }}" data-pu-diag="{{ url_for('torre_campo_usinas.usina_ia_diagnostico', usina_id=u.usina_id, ler=1) }}" data-pu-diag-usina="{{ u.usina_id }}" data-pu-diag-nome="{{ u.usina }}"{% if loop.first %} data-pu-diag-aberto{% endif %}>
-      <div class="pu-diag-linha">
-        <span class="pu-par-selo"><i class="pu-ponto pu-ponto--neutro" aria-hidden="true"></i><span data-pu-diag-selo>Nexus IA Insights</span></span>
-        <a class="pn-ia-nome" href="{{ url_for('torre_campo_usinas.usina', usina_id=u.usina_id) }}">{{ u.usina }}</a>
-        <p class="pu-par-t" data-pu-diag-frase>Carregando o diagnóstico do dia…</p>
-        <button type="button" class="pu-diag-alterna" data-pu-diag-alterna aria-expanded="true" hidden><i class="ph ph-caret-up" aria-hidden="true"></i><span>Recolher</span></button>
-      </div>
-      <div class="pu-diag-corpo" data-pu-diag-corpo hidden></div>
-      <p class="pu-diag-fonte" data-pu-diag-fonte hidden></p>
-    </section>
-    {% endfor %}
+  <section class="pn-ia" aria-label="Nexus IA Insights">
+    <div class="pn-ia-linha">
+      <span class="pn-ia-nome-t"><i class="ph ph-sparkle" aria-hidden="true"></i> Nexus IA Insights</span>
+      <span class="pn-ia-dica">Clique na usina em Usinas ordenadas pela performance para ver o insight dela</span>
+    </div>
+    <div class="pn-ia-alvo" data-pn-ia-alvo></div>
+    <template id="pn-ia-modelo">
+      <section class="pu-parecer pu-parecer--neutro pu-diag pn-ia-usina" data-pu-diag-aberto>
+        <div class="pu-diag-linha">
+          <span class="pu-par-selo"><i class="pu-ponto pu-ponto--neutro" aria-hidden="true"></i><span data-pu-diag-selo>Nexus IA Insights</span></span>
+          <a class="pn-ia-nome" target="_blank" rel="noopener"></a>
+          <p class="pu-par-t" data-pu-diag-frase>Carregando o diagnóstico de hoje…</p>
+          <button type="button" class="pu-diag-alterna" data-pu-diag-alterna aria-expanded="true" hidden><i class="ph ph-caret-up" aria-hidden="true"></i><span>Recolher</span></button>
+        </div>
+        <div class="pu-diag-corpo" data-pu-diag-corpo hidden></div>
+        <p class="pu-diag-fonte" data-pu-diag-fonte hidden></p>
+      </section>
+    </template>
   </section>
   <script src="{{ url_for('static', filename='comando/diag-ia.js') }}"></script>
   <script>
   (function () {
-    if (!window.NexusDiag || !window.fetch) return;
-    document.querySelectorAll('.pn-ia [data-pu-diag]').forEach(function (el) { NexusDiag.ligar(el, {fora: true, cardOs: true}); });
+    var alvo = document.querySelector('[data-pn-ia-alvo]'), linha = document.querySelector('.pn-ia');
+    var modelo = document.getElementById('pn-ia-modelo');
+    if (!alvo || !modelo || !window.NexusDiag || !window.fetch) return;
+    // a usina clicada no quadro da Performance: o Insights de hoje dela, como o prontuário pede (sem o "só ler" da rota:
+    // é um clique de quem quer ver, uma usina por vez); a linha da usina fica marcada e a tela sobe até o Insights
+    function carregar(bt) {
+      var id = bt.getAttribute('data-pn-ia-usina'), nome = bt.getAttribute('data-pn-ia-nome');
+      document.querySelectorAll('[data-pn-ia-usina]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === bt)); });
+      var el = modelo.content.firstElementChild.cloneNode(true);
+      el.setAttribute('data-pu-diag', nexusRota('/t/campo/usinas/' + id + '/ia/diagnostico'));
+      el.setAttribute('data-pu-diag-usina', id);
+      el.setAttribute('data-pu-diag-nome', nome);
+      var a = el.querySelector('.pn-ia-nome');
+      a.href = nexusRota('/t/campo/usinas/' + id); a.textContent = nome;
+      alvo.innerHTML = '';
+      alvo.appendChild(el);
+      NexusDiag.ligar(el, {fora: true, cardOs: true});
+      if (linha) linha.scrollIntoView({block: 'start'});
+    }
+    document.addEventListener('click', function (ev) {
+      var bt = ev.target.closest('[data-pn-ia-usina]');
+      if (bt) { ev.preventDefault(); carregar(bt); }
+    });
     // o card da OS abre aqui mesmo (o mesmo do prontuário, oscreator/card_os_abrir.html)
     document.addEventListener('click', function (ev) {
       var b = ev.target.closest('.pn-ia [data-pu-os]');
@@ -235,7 +263,7 @@
      cada usina lado a lado #}
   <div class="pn">
     <section class="pn-q pn-q--largo" aria-labelledby="pn-perf-t">
-      <header class="pn-cab"><h2 id="pn-perf-t"><i class="ph ph-chart-line-up" aria-hidden="true"></i>Usinas abaixo da performance</h2>{{ ver(modo='geral', filtro='perf.abaixo_meta', bloco=None, equipe=None) }}</header>
+      <header class="pn-cab"><h2 id="pn-perf-t"><i class="ph ph-chart-line-up" aria-hidden="true"></i>Usinas ordenadas pela performance</h2>{{ ver(modo='geral', filtro='perf.abaixo_meta', bloco=None, equipe=None) }}</header>
       {# os números lado a lado, numa linha só (Levi, 29/10/2026, no card largo: "tem um espaço grande, dá para fazer o
          texto caber melhor na parte de performance"): cada um em destaque com o rótulo, na cor da régua da meta #}
       <div class="pn-num pn-num--linha"><b class="{{ 'cn-t-critico' if pf.criticas else ('cn-t-alerta' if pf.abaixo else 'cn-t-ok') }}">{{ pf.abaixo }}</b>
@@ -250,7 +278,10 @@
       <div class="pn-perf-cab" aria-hidden="true"><span>Usina</span><span>Meta do mês</span><span></span><span>PR × previsto</span><span>Disponibilidade</span><span>Sujidade</span><span>Vegetação</span><span></span></div>
       <ol class="pn-lista pn-perf" tabindex="0" aria-label="Todas as usinas pela meta do mês, da pior para a melhor">
         {% for x in pf.linhas %}
-        <li><button type="button" class="pn-it pn-it--perf cr-abre" data-cr-painel="{{ url_for('torre_campo.responsaveis_painel', usina_id=x.usina_id, painel='meta') }}" title="{{ x.usina }}: ver o dia a dia da meta">
+        {# o clique na usina carrega o Nexus IA Insights dela na linha do alto (29/11/2026, Levi: "ele vai clicar na
+           usina [...] e carrega o insight"), quando a linha está na tela (o Painel de um responsável); no de todos, o
+           clique segue abrindo o dia a dia da meta #}
+        <li><button type="button" class="pn-it pn-it--perf{% if not insights_ia %} cr-abre{% endif %}"{% if insights_ia %} data-pn-ia-usina="{{ x.usina_id }}" data-pn-ia-nome="{{ x.usina }}" aria-pressed="false" title="{{ x.usina }}: ver o Nexus IA Insights"{% else %} data-cr-painel="{{ url_for('torre_campo.responsaveis_painel', usina_id=x.usina_id, painel='meta') }}" title="{{ x.usina }}: ver o dia a dia da meta"{% endif %}>
           <span class="pn-it-nome"><b>{{ x.usina }}</b><small>{{ x.cliente or '—' }}{% if x.anomalia %} · anômalo{% endif %}</small></span>
           <span class="pn-barra" aria-hidden="true">{% if x.atingimento is not none %}<i class="{{ barra_situ[x.situacao] }}" style="width: {{ [[x.atingimento, 0]|max, 100]|min }}%"></i>{% endif %}</span>
           <b class="pn-v {{ cor_situ[x.situacao] }}">{{ 'sem meta' if x.atingimento is none else pct(x.atingimento) }}</b>
@@ -261,6 +292,7 @@
           {# o "Ver prontuário" (Levi, 16/11/2026: "no painel na parte de performance vai ter a opção 'ver prontuário' e vai
              para a parte de UFV"): a página da usina no Comando > Usinas, pelo endereço de hoje (o chat do Comando vai mover a
              tela; o antigo segue valendo) #}
+          {% if insights_ia %}<button type="button" class="pn-pront cr-abre" data-cr-painel="{{ url_for('torre_campo.responsaveis_painel', usina_id=x.usina_id, painel='meta') }}" title="{{ x.usina }}: ver o dia a dia da meta">Dia a dia da meta</button>{% endif %}
           <a class="pn-pront" href="{{ raiz }}/t/campo/usinas/{{ x.usina_id }}" title="Abrir o prontuário de {{ x.usina }}">Ver prontuário</a></li>
         {% else %}<li class="pn-vazio">Nenhuma usina com esses filtros.</li>{% endfor %}
       </ol>

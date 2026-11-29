@@ -958,10 +958,22 @@ Prova: `tests/test_comando_dossie_cliente.py`.
 ## O diagnóstico do dia da IA no prontuário (14/11/2026; `nexus/comando/diagnostico.py`)
 
 > **Desde 29/11/2026 o desenho mora em `static/comando/diag-ia.js`** (`NexusDiag.ligar`), o mesmo no prontuário e no
-> Painel da Visão do responsável (que mostra o Insights de cada usina do supervisor; ver `nexus/torres/campo/CLAUDE.md`,
+> Painel da Visão do responsável (a linha "Nexus IA Insights" com a usina para escolher; ver `nexus/torres/campo/CLAUDE.md`,
 > "O Painel do responsável"). A rota ganhou o **só ler** (`?ler=1`): o de hoje, ou `sem_hoje` com o `anterior`, sem
 > nunca pegar a trava nem mandar a IA fazer. O prontuário abre o que o Painel pede noutra aba: `?os=` (o card) e `?jan=`
 > (a janela do Fazer/Solicitar e dos extintores, só a da própria usina).
+>
+> **A falha provável de dado (29/11/2026**, Levi: "o Guaratinguetá está com uma meta de 255%. Isso é para ser impossível
+> [...] Se o cálculo do registro mestre ali, o kWp está muito baixo, se a geração está muito alta, a gente tem que ter
+> pistas [...] isso vai dizer no Nexus Insights também"): `nexus/comando/qualidade_dado.py` (pura) confere os números do
+> mês entre si (a produção, a meta, o PR e a irradiação do Gerencial, que a meta do mês passou a levar, `ipoa` e
+> `ipoa_meta`; a potência do cadastro): PR acima de 100%, meta acima de 130% e PR baixo com a irradiação alta demais, com
+> as pistas (a geração por kWp normal, alta ou baixa; a irradiação medida baixa ou alta, e contra a prevista; a meta
+> pequena para o tamanho da usina). O dossiê escreve "Possível falha de dado" e as pistas na Performance; o `PEDIDO`
+> manda o 1º item do "Tem que fazer" ser conferir o dado (pedindo à Performance); se a IA não puser, o Nexus põe
+> (`garantir_falha_de_dado`, no diagnóstico do dia e no lote da madrugada). O caso: a Guaratinguetá 5 em novembro, PR em
+> 255,0% com a meta em 80% (a geração por kWp normal: a irradiação medida está errada, a estação meteorológica). **A
+> versão do pedido NÃO subiu**: o dossiê novo já faz o lote da madrugada refazer a usina com falha, a preço de lote.
 
 Levi, 14/11/2026: "Sempre que a pessoa for abrir o prontuário da usina, abrir o diagnóstico da IA [...] Se a pessoa abrir
 duas vezes no mesmo dia, ou se uma pessoa abrir, uma pessoa diferente abrir também no mesmo dia, usar o mesmo diagnóstico

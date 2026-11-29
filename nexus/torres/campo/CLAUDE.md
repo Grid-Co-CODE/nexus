@@ -975,19 +975,24 @@ da performance, chamados abertos, PTs pendentes, Ranking das equipes do maior pa
 uma tela inicial claro, se for para se aprofundar aí é outro nível". A aba **Painel** (`modo=painel`), a conta em
 `nexus/campo/painel_responsavel.py` (pura) e o bloco `{% if modo == 'painel' %}` do `responsaveis.html`.
 
-**O Nexus IA Insights de cada usina, entre os filtros e os KPIs (29/11/2026**, Levi: "Quero trazer esse Nexus IA Insights
-de Usinas > Prontuário usinas para Usinas 360° · Visão do responsável [...] uma não anula a outra, elas vão coexistir
-trazendo o mesmo resultado, vai servir para guiar o supervisor e ele não ter que ficar abrindo a mesma aba"). Só no Painel
-de UM responsável (`insights_ia` na rota; o de todos seriam todas as usinas): uma seção `pu-diag` por usina dele, da pior
-meta para a melhor (`ordem_da_meta`, a da Performance do Painel), a primeira aberta (`data-pu-diag-aberto`) e as outras
-numa linha com o "Ver o que fazer". **É o mesmo diagnóstico e o mesmo desenho do prontuário**: a rota
-`/t/campo/usinas/<id>/ia/diagnostico` e o `static/comando/diag-ia.js` (o `comando.css` entra na página só com o Insights).
-**O Painel só lê** (`?ler=1`): o de hoje ou o último que deu certo, com a data; nunca manda a IA fazer (abrir o Painel
-pediria 10 ou 15 diagnósticos de uma vez); quem faz o de hoje é o lote da madrugada ou o prontuário aberto. O que se faz
-abre o prontuário da usina noutra aba, já no lugar: o cartão (`#pu-<cartão>`) e a janela do Fazer/Solicitar e dos
-extintores (`?jan=`, só a da própria usina); o card da OS abre ali mesmo (o `card_os_abrir.html` da página). Prova:
-`test_o_nexus_ia_insights_de_cada_usina_no_painel`, `test_o_insights_e_um_codigo_so_no_prontuario_e_no_painel` e
-`test_o_so_ler_do_painel_nunca_manda_a_ia_fazer`.
+**O Nexus IA Insights, entre os filtros e os KPIs (29/11/2026**, Levi: "Quero trazer esse Nexus IA Insights de Usinas >
+Prontuário usinas para Usinas 360° · Visão do responsável [...] uma não anula a outra, elas vão coexistir trazendo o mesmo
+resultado, vai servir para guiar o supervisor e ele não ter que ficar abrindo a mesma aba"). **Uma linha só, e o
+clique na usina** (no mesmo dia saíram a 1ª versão, um bloco por usina: "ficou muita poluição [...] Deixa uma linha
+assim, escrita Nexus IA Insights. Clique na usina [...] E aí o cara vai lá, clica e carrega o insight"; e a 2ª, com um
+campo para digitar a usina: "eu não quero essa barra de pesquisar [...] ele vai clicar na usina e usinas abaixo da
+performance, que não é usinas abaixo da performance, né? É todas as usinas"): a linha diz "Clique na usina em Usinas
+ordenadas pela performance" e o **clique na linha da usina daquele quadro** (que passou a se chamar **Usinas ordenadas
+pela performance**, eram todas as usinas) carrega embaixo da linha o Insights de hoje dela, como o prontuário pede (um
+clique de quem quer ver, uma usina por vez); a usina fica marcada e a tela sobe até o Insights. O **dia a dia da meta**,
+que era o clique da linha, virou o botão "Dia a dia da meta" ao lado do "Ver prontuário". Só no Painel de UM
+responsável (`insights_ia` na rota); no de todos, a linha não aparece e o clique segue abrindo o dia a dia da meta. **É o mesmo diagnóstico e o mesmo desenho do prontuário**: a rota `/t/campo/usinas/<id>/ia/diagnostico` e o
+`static/comando/diag-ia.js` (o `comando.css` entra na página só com o Insights). O que se faz abre o prontuário da usina
+noutra aba, já no lugar: o cartão (`#pu-<cartão>`) e a janela do Fazer/Solicitar e dos extintores (`?jan=`, só a da
+própria usina); o card da OS abre ali mesmo (o `card_os_abrir.html` da página). A rota tem também o **só ler**
+(`?ler=1`: o de hoje ou o último, sem nunca mandar a IA fazer), para tela que mostre muitas usinas de uma vez. Prova:
+`test_o_nexus_ia_insights_de_cada_usina_no_painel`, `test_a_usina_escolhida_carrega_o_insights_de_hoje`,
+`test_o_insights_e_um_codigo_so_no_prontuario_e_no_painel` e `test_o_so_ler_do_painel_nunca_manda_a_ia_fazer`.
 
 **As Pendências de OS no lugar do Ranking das equipes (09/11/2026**, Levi: "Em Visão do responsável > Painel deve ter um
 acompanhamento de pendências de OSs com OSs e motivos!"; `painel_responsavel.pendencias_os`): as listas INTEIRAS do bloco

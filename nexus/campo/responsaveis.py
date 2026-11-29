@@ -205,6 +205,14 @@ def metas(nomes: Nomes, mes_id: int) -> tuple[dict, dict]:
             mp = sum(_num(r["meta_kwh"]) for r in com_pr)
             pr = round(sum(_num(r["pr_pct"]) * _num(r["meta_kwh"]) for r in com_pr) / mp, 1) if mp else None
             prm = round(sum(_num(r["pr_meta_pct"]) * _num(r["meta_kwh"]) for r in com_pr) / mp, 1) if mp else None
+        # a irradiação do mês (29/11/2026, a conta da falha provável de dado, `comando/qualidade_dado.py`): a da linha
+        # e, com duas linhas, a média pesada pela meta (é a mesma região)
+        def _ipoa(campo):
+            com = [r for r in rs if _num(r.get(campo)) is not None]
+            if len(com) == 1:
+                return _num(com[0][campo])
+            peso = sum(_num(r.get("meta_kwh")) or 0 for r in com)
+            return round(sum(_num(r[campo]) * (_num(r.get("meta_kwh")) or 0) for r in com) / peso, 1) if peso else None
         prod = [_num(r.get("prod_kwh")) for r in rs if _num(r.get("prod_kwh")) is not None]
         meta = [_num(r.get("meta_kwh")) for r in rs if _num(r.get("meta_kwh")) is not None]
         cob = [_int(r.get("dias_cobertos_qtd")) for r in rs if _int(r.get("dias_cobertos_qtd")) is not None]
@@ -218,6 +226,7 @@ def metas(nomes: Nomes, mes_id: int) -> tuple[dict, dict]:
         out[uid] = {"prod_kwh": sum(prod) if prod else None, "meta_kwh": sum(meta) if meta else None,
                     "anomalia": anomalia,
                     "atingimento": ating, "pr": pr, "pr_meta": prm, "dias_cob": min(cob) if cob else None,
+                    "ipoa": _ipoa("ipoa_kwh_m2"), "ipoa_meta": _ipoa("ipoa_meta_kwh_m2"),
                     "dias_mes": _int(rs[0].get("dias_mes_qtd")), "full_om": any(_int(r.get("full_om")) == 1 for r in rs),
                     "linhas": [str(r.get("usina") or "") for r in rs]}
     meses = sorted({_int(r.get("mes_id")) for r in todas if _int(r.get("mes_id"))})
