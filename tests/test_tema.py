@@ -67,7 +67,9 @@ ESCURO_DE_SEMPRE = {
     "--cartao-sombra-alta": "rgba(0,0,0,.95)", "--rolagem": "#243154", "--rolagem-hover": "#34426b",
     "--pessoa-padrao": "#c7cede", "--marca-fundo": "#0d1526", "--foto-veu": "rgba(9,13,24,.92)",
     "--foto-etiqueta": "rgba(9,13,24,.78)", "--foto-tinta": "#fff", "--foto-legenda": "#e6e9f2",
-    "--foto-borda": "rgba(255,255,255,.3)", "--foto-borda-hover": "#a3d900", "--papel": "#fff",
+    "--foto-borda": "rgba(255,255,255,.3)", "--foto-borda-hover": "#a3d900",
+    "--radar-1": "#7fd3ff", "--radar-2": "#2a8cff", "--radar-3": "#1749d6", "--radar-4": "#ffd23f",
+    "--radar-5": "#ff8a1f", "--radar-6": "#ff3b3b", "--radar-7": "#c2185b", "--papel": "#fff",
     "--papel-mudo": "#5b6475", "--papel-link": "#3d5c00",
     # a folha de papel do One Page do Acompanhamento do PCM (14/10/2026): tokens novos, nenhum valor de antes mudou
     "--papel-tinta": "#1d2433", "--papel-titulo": "#1e2140", "--papel-linha": "#dfe4ea", "--papel-fundo-2": "#f5f6f9",

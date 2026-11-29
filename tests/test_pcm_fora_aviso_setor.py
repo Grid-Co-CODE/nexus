@@ -163,7 +163,8 @@ def no_app(app, cfg):
 
 
 SINO_VAZIO = {"n": 0, "criticos": 0, "mencoes": [], "n_mencoes": 0, "pedidos": [], "n_pedidos": 0, "avisos": [],
-              "n_avisos": 0, "icone_os": "clipboard-text", "perf": [], "n_perf": 0}
+              "n_avisos": 0, "icone_os": "clipboard-text", "perf": [], "n_perf": 0, "pts": [],
+              "n_pts": 0}
 
 
 def _entrar(c, setor, monkeypatch, tudo=False):

@@ -2027,7 +2027,7 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .pcm-pc-acoes{display:flex;gap:8px;flex-wrap:wrap}
 .pcm-pc-copia{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pcm-pc-copia .gc-campo{flex:1 1 280px;min-width:0}
-.pcm-pc-codigo .gc-campo{font-family:var(--fonte-mono,monospace);font-size:12px}
+.pcm-pc-codigo .gc-campo{font-family:var(--font-mono);font-size:12px}
 .pcm-pc-lista{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .pcm-pc-item{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--linha);border-radius:var(--raio-md)}
 .pcm-pc-item form{margin-left:auto}

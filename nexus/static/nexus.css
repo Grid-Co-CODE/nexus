@@ -73,6 +73,9 @@
   /* iguais nos dois temas: a foto ampliada é sempre no escuro, e a assinatura é sempre em papel branco */
   --foto-veu:rgba(9,13,24,.92); --foto-etiqueta:rgba(9,13,24,.78); --foto-tinta:#fff; --foto-legenda:#e6e9f2;
   --foto-borda:rgba(255,255,255,.3); --foto-borda-hover:#a3d900;
+  /* a chuva do radar (29/11/2026), igual nos dois temas: a escala do RainViewer, a cor que a camada do mapa pinta */
+  --radar-1:#7fd3ff; --radar-2:#2a8cff; --radar-3:#1749d6; --radar-4:#ffd23f; --radar-5:#ff8a1f; --radar-6:#ff3b3b;
+  --radar-7:#c2185b;
   --papel:#fff; --papel-mudo:#5b6475; --papel-link:#3d5c00;
   /* a folha de papel das telas (o One Page do Acompanhamento do PCM, 14/10/2026): tinta escura e o semáforo de impressão,
      iguais nos dois temas (o papel é sempre branco) */
@@ -138,6 +141,9 @@ html[data-tema="claro"]{color-scheme:light}
   --rolagem:#c3c9d3; --rolagem-hover:#a3abb8; --pessoa-padrao:#c7cede; --marca-fundo:#0d1526;
   --foto-veu:rgba(9,13,24,.92); --foto-etiqueta:rgba(9,13,24,.78); --foto-tinta:#fff; --foto-legenda:#e6e9f2;
   --foto-borda:rgba(255,255,255,.3); --foto-borda-hover:#a3d900;
+  /* a chuva do radar (29/11/2026), igual nos dois temas: a escala do RainViewer, a cor que a camada do mapa pinta */
+  --radar-1:#7fd3ff; --radar-2:#2a8cff; --radar-3:#1749d6; --radar-4:#ffd23f; --radar-5:#ff8a1f; --radar-6:#ff3b3b;
+  --radar-7:#c2185b;
   --papel:#fff; --papel-mudo:#5b6475; --papel-link:#3d5c00;
   /* a folha de papel das telas (o One Page do Acompanhamento do PCM, 14/10/2026): tinta escura e o semáforo de impressão,
      iguais nos dois temas (o papel é sempre branco) */

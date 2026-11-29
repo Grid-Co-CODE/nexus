@@ -2508,7 +2508,8 @@ tr.rd-linha--ativa td{background:var(--verde-suave)}
 .eq-radar-hora{font-weight:700;color:var(--tinta);white-space:nowrap;font-variant-numeric:tabular-nums}
 .eq-radar-leg{display:grid;grid-template-columns:auto auto;gap:2px 40px}
 .eq-radar-leg i{grid-column:1 / -1;display:block;width:120px;height:7px;border-radius:999px;
-  background:linear-gradient(90deg,#7fd3ff,#2a8cff,#1749d6,#ffd23f,#ff8a1f,#ff3b3b,#c2185b)}
+  background:linear-gradient(90deg,var(--radar-1),var(--radar-2),var(--radar-3),var(--radar-4),var(--radar-5),var(--radar-6),
+    var(--radar-7))}
 .eq-radar-leg small{font-size:10.5px;color:var(--mudo)}
 .eq-radar-leg b{grid-column:1 / -1;font-size:11px;font-weight:700;color:var(--tinta)}
 /* a chave dos avisos do INMET no vídeo wall (27/11/2026): as cores do mapa (amarelo, laranja, vermelho) */
@@ -2627,7 +2628,7 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .eqtv-zoom button:hover{border-color:var(--verde);color:var(--verde)}
 .eqtv-zoom button:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
 .eq-tvpop .maplibregl-popup-content{background:var(--superficie);color:var(--tinta);border:1px solid var(--linha);border-radius:10px;
-  padding:10px 14px;font:400 14px/1.4 var(--font-sans);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+  padding:10px 14px;font:400 14px/1.4 var(--font-sans);box-shadow:0 8px 24px var(--sombra)}
 .eq-tvpop .maplibregl-popup-tip{border-top-color:var(--superficie);border-bottom-color:var(--superficie)}
 .eq-tvpop b{display:block;font-size:15px}
 .eq-tvpop small{display:block;color:var(--tinta-2)}
