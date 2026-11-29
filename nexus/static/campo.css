@@ -1529,9 +1529,16 @@ button.pn-it:hover{background:var(--superficie-2)}
    lado esquerdo de parado agora"); sem paradas, ele fica sozinho na linha */
 /* os números com a altura deles (12/11/2026): com a Parada agora numa linha, que abre a lista para baixo, o
    `stretch` esticaria os dois números vazios, como o bloco de texto de antes fazia */
-.pn-topo{display:flex;align-items:flex-start;gap:14px;margin-top:16px}
-.pn-topo > .pn-kpi{margin-left:0;flex:none}
+/* e a faixa fechada na altura dos números (29/11/2026, Levi: "as paradas agora, quando são só uma linha, não está do
+   mesmo tamanho de OS sem verificação e PTs pendentes, tem que estar [...] mais simetria"): medido, os números tinham
+   58 px (o ícone de 40, 8 + 8 de folga e a borda) e a faixa, 44. Uma medida só para os dois lados, cravada com a borda
+   dentro (o zoom de .8 da página arredonda a borda de 1 px e a faixa ficava meio pixel mais alta); a linha que se clica
+   tem a medida sem a borda. Aberta, a faixa cresce para baixo com a lista */
+.pn-topo{--pn-topo-alto:58px;display:flex;align-items:flex-start;gap:14px;margin-top:16px}
+.pn-topo > .pn-kpi{margin-left:0;flex:none;height:var(--pn-topo-alto)}
 .pn-topo > .cr-parada{flex:1;min-width:0;margin-top:0}
+.pn-topo > details.cr-parada > summary{box-sizing:border-box;min-height:calc(var(--pn-topo-alto) - 2px);align-items:center}
+.pn-topo > details.cr-parada:not([open]){box-sizing:border-box;height:var(--pn-topo-alto)}
 /* a lista das PT na janela: inteira, sem o limite das 6 linhas do quadro */
 .pn-lista--jan{max-height:none;overflow:visible;margin:0;padding:0}
 /* as OSs em verificação (29/10/2026): o número chega depois da página, neutro até lá; na janela, uma tabela com a OS

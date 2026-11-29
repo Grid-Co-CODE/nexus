@@ -1031,7 +1031,9 @@ pessoa abrir uma informação e analisar!". O código e as regras: `nexus/auth/p
   demoradas para abrir na primeira vez"). Ele não é tela do menu, e as cópias dele (as de todas as usinas: o mês a mês, o
   COS, as tarefas, a Visão do responsável, as PT) só enchiam no 1º clique numa usina. Medido no PC em 16/11: a 1ª usina
   51,9 s, as seguintes 0,1 s. Ao aquecer `comando/usinas` (`PRONTUARIO_JUNTO`), a volta abre também o prontuário da 1ª
-  usina da lista. O diagnóstico do dia da IA não roda aí: quem o pede é o navegador.
+  usina da lista, e desde 29/11/2026 o dossiê dela (`dossie.md?aquecer=1`): a 1ª pergunta à IA depois de um deploy
+  montava o dossiê do zero em 48 a 55 s ("já era para ele vir montado"; `nexus/comando/CLAUDE.md`). O diagnóstico do dia
+  da IA não roda aí: quem o pede é o navegador.
 - **Medido antes e depois** (12/10/2026, dado real, uma pessoa da Supervisão Campo com as 50 telas que o Levi marcou, o
   Fracttal bloqueado): sem a pré-carga, os 40 primeiros cliques somaram 35,3 s (8 acima de 0,5 s); com ela, a volta abriu
   35 telas em 39 s de relógio, sem erro e sem Fracttal, e os 40 cliques somaram 1,0 s (nenhum acima de 0,5 s; Clima

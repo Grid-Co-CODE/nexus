@@ -387,14 +387,49 @@ def usina_relatorio(usina_id):
     return responsaveis_usina_relatorio(usina_id)
 
 
+# a cópia vencida de uma fonte do dossiê ainda vale, enquanto se relê por trás, até 1 h depois de vencer; mais velha que
+# isso (o Nexus sem pergunta nenhuma de madrugada), a pergunta espera a leitura de agora
+DOSSIE_FONTE_VELHA_S = 3600
+
+
+def _por_tras(f) -> None:
+    """Roda `f` numa thread (a releitura de uma fonte do dossiê). Os testes trocam por uma lista, para rodar na hora."""
+    import threading
+    threading.Thread(target=f, daemon=True, name="nexus-dossie-fonte").start()
+
+
 def _guardado_do_dossie(chave, ler, ttl_s: int = 600):
     """A leitura que serve a TODAS as usinas (a programação das duas semanas, as fichas dos contratos), guardada 10 minutos
     por app: o Insights de madrugada monta 144 dossiês em fila e não pode ler o mesmo livro 144 vezes. O erro não se
-    guarda: sobe, e a fonte vai para "O que ficou de fora"."""
-    import time
+    guarda: sobe, e a fonte vai para "O que ficou de fora".
+
+    **Vencida, volta na hora e se relê por trás** (29/11/2026, Levi: "Por que o Next está demorando tanto para montar o
+    dossiê? Sendo que já era para ele vir montado"): medido no banco real, a pergunta feita 11 min depois da anterior
+    esperava 8,7 s pelo dossiê, e 3,6 s eram a programação do PCM relida na frente dela (até 14 s com o banco ocupado). A
+    programação muda uma vez por semana e o contrato quase nunca: a cópia de antes responde, a releitura acontece por trás
+    (uma por fonte) e a pergunta seguinte já tem a nova. A releitura que falha deixa a cópia de antes (o erro vai para o
+    log) e a próxima pergunta tenta de novo. Sem cópia, ou com ela mais de `DOSSIE_FONTE_VELHA_S` vencida, espera."""
+    import logging
     guarda = current_app.extensions.setdefault("nexus_dossie_fontes", {})
+    relendo = current_app.extensions.setdefault("nexus_dossie_fontes_relendo", set())
     g = guarda.get(chave)
-    if g and time.time() < g[0]:
+    agora = time.time()
+    if g and agora < g[0]:
+        return g[1]
+    if g and agora < g[0] + DOSSIE_FONTE_VELHA_S:
+        if chave not in relendo:
+            relendo.add(chave)
+            app = current_app._get_current_object()
+
+            def reler():
+                try:
+                    with app.app_context():
+                        guarda[chave] = (time.time() + ttl_s, ler())
+                except Exception:       # noqa: BLE001 — a releitura que falha deixa a cópia de antes
+                    logging.getLogger(__name__).exception("dossiê: a releitura de %s falhou; fica a cópia de antes", chave[0])
+                finally:
+                    relendo.discard(chave)
+            _por_tras(reler)
         return g[1]
     valor = ler()
     guarda.clear() if len(guarda) > 8 else None
@@ -526,8 +561,17 @@ def usina_dossie(usina_id):
 @bp_usinas.route("/<int:usina_id>/dossie.md")
 def usina_dossie_md(usina_id):
     """O mesmo dossiê em texto puro (Markdown), para colar numa conversa com a IA ou para o Nexus IA mandar pela API.
-    `?baixar=1` baixa o arquivo. Sem cópia em cache: o dossiê é de agora."""
+    `?baixar=1` baixa o arquivo. Sem cópia em cache: o dossiê é de agora.
+
+    `?aquecer=1` monta o dossiê e não devolve o texto (204): o navegador pede quando a pessoa vai perguntar (entrou na
+    caixa de texto da IA, ou clicou na usina do Painel), e a pré-carga pede depois de cada deploy (29/11/2026, Levi: "já
+    era para ele vir montado"). Montar deixa prontas as fontes que o dossiê lê, e a pergunta, segundos depois, monta o
+    dela em 0,3 a 0,8 s: o dossiê segue sendo o de agora, só não espera mais as fontes."""
     ctx, d = _dossie(usina_id)
+    if request.args.get("aquecer") == "1":
+        resp = current_app.response_class(status=204)
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
     resp = current_app.response_class(d["texto"], mimetype="text/markdown")
     nome = "".join(c if c.isalnum() or c in "-_" else "-" for c in str(ctx["x"].get("codigo") or usina_id))
     resp.headers["Content-Disposition"] = (f'{"attachment" if request.args.get("baixar") else "inline"}; '

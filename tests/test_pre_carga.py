@@ -175,7 +175,8 @@ def test_a_lista_do_comando_leva_junto_o_prontuario_da_primeira_usina():
                 status_code = 200
             return R()
     PC._prontuario_junto(Cliente(), {}, '<a href="/t/campo/usinas/60">Marabá 200</a><a href="/t/campo/usinas/59">x</a>')
-    assert pedidos == ["/t/campo/usinas/60"]
+    # e o dossiê dela (29/11/2026; tests/test_comando_dossie_pronto_29_11.py)
+    assert pedidos == ["/t/campo/usinas/60", "/t/campo/usinas/60/dossie.md?aquecer=1"]
     PC._prontuario_junto(Cliente(), {}, "<p>sem usina</p>")
-    assert pedidos == ["/t/campo/usinas/60"]
+    assert pedidos == ["/t/campo/usinas/60", "/t/campo/usinas/60/dossie.md?aquecer=1"]
     assert PC.PRONTUARIO_JUNTO == "campo/usinas"

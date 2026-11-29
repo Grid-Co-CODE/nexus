@@ -761,6 +761,12 @@ vez, 3,2 MB); (5) Ranking e Ocorrências. Uma tela por vez. **Feito até aqui (1
   deixar nada de fora"). Os dois números do alto (PTs pendentes, OSs em verificação) ficam com a altura deles
   (`.pn-topo` com `align-items:flex-start`; antes esticavam vazios até a altura do bloco). **Não mexi** no que é decisão
   dele no Painel: a página 20% menor (`zoom:.8`), o título com o nome da pessoa, as 6 linhas por quadro com rolagem.
+  **A faixa fechada na altura dos dois números** (29/11/2026, Levi: "as paradas agora, quando são só uma linha, não está
+  do mesmo tamanho de OS sem verificação e PTs pendentes, tem que estar [...] mais simetria"): medido no Edge, 58 px os
+  números e 44 a faixa. Uma medida só, `--pn-topo-alto` (58 px) no `.pn-topo`, cravada nos números e na faixa fechada
+  com a borda dentro (o `zoom:.8` arredonda a borda de 1 px e a faixa ficava meio pixel mais alta); aberta, ela cresce
+  para baixo com a lista. Prova: `tests/test_campo_painel_parada_simetria_29_11.py` e a medida no Edge (46,39 px os três
+  depois do zoom).
 - **Visão geral:** o número do bloco sem caixa (eram 12 caixas dentro de 3 cartões; fica um fio à esquerda, e só o
   número escolhido como filtro ganha o fundo); na lista, **o valor em dia fica sem fundo** (`.cr-gr-lista .cr-v--ok`; a
   cor é do crítico e da atenção: eram 13 células coloridas por linha); a procedência da Manutenção ("A semana vem do
@@ -1000,6 +1006,9 @@ própria usina); o card da OS abre ali mesmo (o `card_os_abrir.html` da página)
 (`?ler=1`: o de hoje ou o último, sem nunca mandar a IA fazer), para tela que mostre muitas usinas de uma vez. Prova:
 `test_o_nexus_ia_insights_de_cada_usina_no_painel`, `test_a_usina_escolhida_carrega_o_insights_de_hoje`,
 `test_o_insights_e_um_codigo_so_no_prontuario_e_no_painel` e `test_o_so_ler_do_painel_nunca_manda_a_ia_fazer`.
+O clique na usina também **monta o dossiê dela por trás** (`dossie.md?aquecer=1`, 204 sem o texto), para a pergunta à IA
+achar as fontes prontas (29/11/2026, "já era para ele vir montado"; a regra em `nexus/comando/CLAUDE.md`, "O dossiê pronto
+quando a pessoa pergunta").
 
 **As Pendências de OS no lugar do Ranking das equipes (09/11/2026**, Levi: "Em Visão do responsável > Painel deve ter um
 acompanhamento de pendências de OSs com OSs e motivos!"; `painel_responsavel.pendencias_os`): as listas INTEIRAS do bloco

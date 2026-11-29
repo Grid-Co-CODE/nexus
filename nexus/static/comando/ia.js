@@ -404,6 +404,22 @@
     if (d) { enviarDemanda(raiz, d); return; }
     enviar(raiz, raiz.querySelector('[data-ia-pergunta]').value);
   });
+  // o dossiê da usina montado enquanto a pessoa escreve (29/11/2026, Levi: "Por que o Next está demorando tanto para
+  // montar o dossiê? Sendo que já era para ele vir montado"): ao entrar na caixa de texto, o Nexus deixa prontas as
+  // fontes que o dossiê lê (`dossie.md?aquecer=1`, sem o texto), e a pergunta monta o dela sem esperar o banco. De novo
+  // enquanto ela digita, no máximo uma vez por minuto por caixa (as leituras de 1 min das outras telas, como as decisões
+  // da Segurança, vencem numa pergunta longa); a da carteira não tem o endereço (não há uma usina)
+  var AQUECER_DE_NOVO_MS = 60000;
+  function aquecerDossie(ev) {
+    var c = ev.target;
+    if (!c.matches || !c.matches('[data-ia-pergunta]')) return;
+    var raiz = c.closest('[data-ia]'), url = raiz && raiz.getAttribute('data-ia-dossie-url');
+    if (!url || Date.now() - (raiz._aquecidoEm || 0) < AQUECER_DE_NOVO_MS) return;
+    raiz._aquecidoEm = Date.now();
+    fetch(url, {credentials: 'same-origin'}).catch(function () { /* só aquece */ });
+  }
+  document.addEventListener('focusin', aquecerDossie);
+  document.addEventListener('input', aquecerDossie);
   document.addEventListener('keydown', function (ev) {
     var c = ev.target;
     if (!c.matches || !c.matches('[data-ia-pergunta]') || ev.key !== 'Enter' || ev.shiftKey || ev.isComposing) return;

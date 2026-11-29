@@ -591,6 +591,23 @@ programação da semana do PCM também não entram ainda.
 `/t/comando/usinas/<id>/dossie.md` (o texto puro, `text/markdown`, sem cache; `?baixar=1` baixa). Abre para quem abre o
 prontuário (é o mesmo dado); o atalho "Dossiê para a IA" no prontuário aparece só para o administrador, como o "Pergunte à IA".
 
+**O dossiê pronto quando a pessoa pergunta (29/11/2026).** Levi: "Por que o Next está demorando tanto para montar o
+dossiê? Sendo que já era para ele vir montado [...] Bora otimizar nosso tempo, sem perder qualidade". O dossiê **segue
+montado na hora da pergunta** (é o "de agora"; o texto não fica guardado, e é por pessoa: as demandas são as que ela vê).
+Montar o texto leva 0,3 a 0,8 s; a demora era das FONTES que não estavam prontas (medida inteira no `DESEMPENHO.md`, 29/11):
+- **a fonte que serve a todas as usinas** (`_guardado_do_dossie`: a programação do PCM, os contratos) vencida volta NA
+  HORA e se relê por trás (uma releitura por fonte, `_por_tras`); a que falha por trás deixa a cópia de antes. Sem cópia,
+  ou com ela vencida há mais de `DOSSIE_FONTE_VELHA_S` (1 h), a pergunta espera. Era 3,6 s (até 14 s) na frente da pergunta;
+- **o dossiê se monta antes da pergunta** pelo `dossie.md?aquecer=1` (monta e responde 204, sem o texto): o `ia.js`
+  pede ao entrar na caixa de texto e de novo enquanto a pessoa digita, no máximo uma vez por minuto por caixa (o
+  `data-ia-dossie-url`, só na caixa da usina; a da carteira não tem); o clique na usina do Painel pede o mesmo; e a
+  pré-carga depois de cada deploy o pede junto do prontuário da 1ª usina (`auth/pre_carga._prontuario_junto`). A
+  pergunta, segundos depois, acha as fontes prontas;
+- **não mexi** nas cópias de 1 e 2 min das telas donas (as decisões da Segurança, as atribuições, a Engenharia, a série
+  do dia): são a regra delas ("quem acabou de gravar tem de ver"); custam ~1 s quando a pergunta passa de 1 min do aquecer.
+Prova: `tests/test_comando_dossie_pronto_29_11.py`. **Fonte nova do dossiê que lê o livro de todas as usinas** entra pelo
+`_guardado_do_dossie` (senão a releitura volta para a frente da pergunta).
+
 **As regras do texto** (o que faz uma IA ler bem e errar menos; mexeu no formato, sobe a `VERSAO`):
 - 16 seções, sempre na mesma ordem e com o mesmo título (`SECOES`): Identificação, Parecer e o que pede atenção,
   Performance (com o mês a mês e a geração de cada dia), COS, OS e manutenção, Engenharia, Equipamentos, Chamados de

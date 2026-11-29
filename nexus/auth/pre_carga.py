@@ -220,6 +220,13 @@ def _prontuario_junto(cliente, cabecalhos, html: str) -> None:
     st = cliente.get(f"/t/campo/usinas/{m.group(1)}", headers=cabecalhos).status_code
     if st >= 400:
         log.warning("Pré-carga: o prontuário da usina %s respondeu %s.", m.group(1), st)
+        return
+    # e o dossiê dela (29/11/2026, Levi: "Por que o Next está demorando tanto para montar o dossiê?"): depois de cada
+    # deploy a 1ª pergunta à IA montava o dossiê do zero em 48 a 55 s; montado aqui, as fontes que ele lê de todas as
+    # usinas (a programação do PCM, os contratos, a Engenharia) já estão prontas quando alguém perguntar
+    st = cliente.get(f"/t/campo/usinas/{m.group(1)}/dossie.md?aquecer=1", headers=cabecalhos).status_code
+    if st >= 400:
+        log.warning("Pré-carga: o dossiê da usina %s respondeu %s.", m.group(1), st)
 
 
 def resumo(app) -> dict:

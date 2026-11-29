@@ -212,7 +212,7 @@
       // o dossiê da usina já pedido por trás (29/11/2026, Levi: "Tá dizendo aí que a IA demorou 4 segundos para
       // responder, só que na verdade demorou uns 40"): a pergunta monta o mesmo dossiê, e com as fontes frias isso leva
       // de 4 a 24 s; pedido no clique, fica pronto enquanto ele lê o Insights
-      fetch(nexusRota('/t/campo/usinas/' + id + '/dossie.md'), {credentials: 'same-origin'}).catch(function () { /* só aquece */ });
+      fetch(nexusRota('/t/campo/usinas/' + id + '/dossie.md') + '?aquecer=1', {credentials: 'same-origin'}).catch(function () { /* só aquece */ });
       var dos = document.querySelector('[data-pn-dossie]');
       if (dos) {
         dos.href = nexusRota('/t/campo/usinas/' + id + '/dossie.md') + '?baixar=1';

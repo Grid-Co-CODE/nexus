@@ -377,6 +377,6 @@ def test_o_clique_na_usina_ja_aquece_o_dossie_e_o_cartao_diz_o_tempo_todo():
     from pathlib import Path
     raiz = Path(__file__).resolve().parents[1]
     tpl = (raiz / "nexus" / "torres" / "campo" / "templates" / "campo" / "responsaveis.html").read_text(encoding="utf-8")
-    assert "fetch(nexusRota('/t/campo/usinas/' + id + '/dossie.md'), {credentials: 'same-origin'})" in tpl
+    assert "fetch(nexusRota('/t/campo/usinas/' + id + '/dossie.md') + '?aquecer=1', {credentials: 'same-origin'})" in tpl
     js = (raiz / "nexus" / "static" / "comando" / "ia.js").read_text(encoding="utf-8")
     assert "r.total_ms = total" in js and "' s no total ('" in js and "' s da IA)'" in js
