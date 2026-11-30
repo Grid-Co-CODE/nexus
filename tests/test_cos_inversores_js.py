@@ -137,10 +137,12 @@ def test_os_pedidos_sao_os_tres_caminhos_do_repasse_do_nexus():
     # as strings de AGORA vêm na resposta de 3 s do monitoramento; desde 13/11/2026 o histórico do dia vem do terceiro
     # caminho (`scada/entradas/<logger>/<modbus>?dia=`), e a curva leva o `?dia=`. Nada além do que o servidor repassa
     texto = JS.read_text(encoding="utf-8")
-    # desde 25/11/2026, também os inversores do SunOP (`/sunop/monitoramento`), na janela e no laço de 20 s
+    # desde 25/11/2026, também os inversores do SunOP (`/sunop/monitoramento`), na janela e no laço de 20 s, e desde
+    # 30/11/2026 os do SolarEdge (`/solaredge/monitoramento`, a RenoGrid), no laço de 30 s; a janela pede o caminho da
+    # fonte da usina (`caminhoDoVivo`)
     assert set(re.findall(r'pedir\("([^"]+)"', texto)) == {"/scada/monitoramento?entradas=separadas", "/scada/curva/",
-                                                          "/scada/entradas/", "/sunop/monitoramento"}
-    assert 'pedir(art._sunop ? "/sunop/monitoramento" : "/scada/monitoramento?entradas=separadas")' in texto
+                                                          "/scada/entradas/", "/sunop/monitoramento", "/solaredge/monitoramento"}
+    assert 'pedir(caminhoDoVivo(art._portal))' in texto
     # o refresh do login, o pedido direto, o pela porta e, desde 26/11/2026, o do nome de campo (que escreve)
     assert "fetch(" in texto and texto.count("fetch(") == 4
 
@@ -394,8 +396,9 @@ def test_o_eixo_cortado_se_diz_e_o_ampliar_e_o_isolar_estao_na_tela():
 def test_o_link_do_ver_abre_a_usina_so_com_id_de_cartao():
     # 13/11/2026: o "Ver" do aviso de falha do Console embutido traz ?usina=<id do cartão> — só scada-/sunop- abrem.
     r = rodar("console.log(JSON.stringify([N.usinaDoLink('?usina=scada-exa01'), N.usinaDoLink('?x=1&usina=sunop-exa100'),"
-              " N.usinaDoLink('?usina=fusion-NE%3D1'), N.usinaDoLink(''), N.usinaDoLink('?usina=scada-exa01%22%3E')]))")
-    assert r == ["scada-exa01", "sunop-exa100", None, None, None]
+              " N.usinaDoLink('?usina=fusion-NE%3D1'), N.usinaDoLink(''), N.usinaDoLink('?usina=scada-exa01%22%3E'),"
+              " N.usinaDoLink('?usina=solaredge-cts100')]))")
+    assert r == ["scada-exa01", "sunop-exa100", None, None, None, "solaredge-cts100"]
 
 
 def test_a_ponta_ao_vivo_leva_a_hora_da_leitura_e_nao_a_do_pedido():
@@ -413,7 +416,8 @@ def test_a_ponta_ao_vivo_leva_a_hora_da_leitura_e_nao_a_do_pedido():
     assert r[3] == r[4]               # nunca uma hora adiante do relógio daqui
     texto = JS.read_text(encoding="utf-8")
     assert 'anotarPonta("u:" + pid, mapa[pid].pac_total_kw, horaDaLeitura(' in texto
-    assert 'anotarPonta("i:" + i.id, i.pac, lidoEm)' in texto
+    # 30/11/2026: o do SolarEdge na hora do balde dele (o `lido_em`), os outros na hora da leitura da usina
+    assert 'anotarPonta("i:" + i.id, i.pac, isFinite(doBalde) ? doBalde : lidoEm)' in texto
 
 
 def test_a_curva_interrompe_onde_ninguem_mediu_em_vez_de_ligar_com_uma_reta():
@@ -531,9 +535,41 @@ def test_a_janela_do_sunop_nao_para_mais_no_aviso_e_nao_pede_o_historico_das_str
     assert "aberta._sunop) { return; }" not in texto
     corpo = texto[texto.index("function desenharEntradasDoDia(i, hoje, dia) {"):]
     corpo = corpo[: corpo.index("lerHistorico(")]
-    assert "if (ehDoSunop(i)) {" in corpo and "return;" in corpo          # volta antes de pedir o histórico
+    assert "if (ehDePortal(i)) {" in corpo and "return;" in corpo         # volta antes de pedir o histórico (SunOP e SolarEdge)
     pre = texto[texto.index("var preCarregarHist = function () {"):]
-    assert pre.index("if (ehDoSunop(i)) { return; }") < pre.index("lerHistorico(")
+    assert pre.index("if (ehDePortal(i)) { return; }") < pre.index("lerHistorico(")
+
+
+# --- o SolarEdge na janela (30/11/2026) --------------------------------------------------------------------------------
+# As sete usinas da RenoGrid, lidas do portal SolarEdge pela Ronda COS, nos mesmos campos do SunOP. A janela abria só um
+# aviso ("ainda não abrem nesta janela"); o dono, com a Crateús 1 aberta: "não abre".
+
+def test_o_solaredge_se_reconhece_e_e_um_portal_com_nome_proprio():
+    r = rodar("process.stdout.write(JSON.stringify(JSON.parse(A[0]).map(function (x) {"
+              " return [N.ehDoSolaredge(x), N.ehDoSunop(x), N.ehDePortal(x), x ? N.nomeDoPortal(x) : null]; })));", json.dumps([
+        {"pid": "solaredge-cts100"}, {"fonte": "SOLAREDGE"}, {"id": "SOLAREDGE-CTS100:7"}, {"usina_id": "SOLAREDGE-CTS100"},
+        {"pid": "sunop-exa100"}, {"pid": "scada-exa01"}, None]))
+    se = [True, False, True, "SolarEdge"]
+    assert r == [se, se, se, se, [False, True, True, "SunOP"], [False, False, False, "SunOP"], [False, False, False, None]]
+
+
+def test_cada_cartao_pede_os_inversores_pelo_caminho_da_fonte_dele():
+    r = rodar("process.stdout.write(JSON.stringify(JSON.parse(A[0]).map(function (x) {"
+              " var p = N.portalDoCartao(x[0], x[1]); return [p, N.caminhoDoVivo(p)]; })));", json.dumps([
+        ["solaredge-cts100", "SolarEdge"], ["solaredge-cts100", ""], ["x", "SolarEdge"],
+        ["sunop-exa100", "SunOP"], ["scada-exa01", "SCADA Grid"]]))
+    assert r == [["solaredge", "/solaredge/monitoramento"], ["solaredge", "/solaredge/monitoramento"],
+                 ["solaredge", "/solaredge/monitoramento"], ["sunop", "/sunop/monitoramento"],
+                 ["", "/scada/monitoramento?entradas=separadas"]]
+
+
+def test_a_janela_do_solaredge_nao_para_mais_no_aviso_e_tem_o_laco_dela():
+    texto = JS.read_text(encoding="utf-8")
+    assert "ainda não abrem nesta janela. O cartão mostra a usina inteira" not in texto
+    assert "function temSolaredgeNaTela() { return !!document.querySelector('[data-gid^=\"solaredge-\"]'); }" in texto
+    assert "\n  lerSolaredge();\n" in texto.replace("\r\n", "\n") and "proximoSolaredge(0);" in texto
+    # a ponta do inversor do SolarEdge fica na hora do balde dele (o `lido_em`), não na da leitura da usina
+    assert "var doBalde = ehDoSolaredge(c) && i.lido_em ? Date.parse(i.lido_em) : NaN;" in texto
 
 
 # --- as barras na JANELA da usina (25/11/2026) --------------------------------------------------------------------------
