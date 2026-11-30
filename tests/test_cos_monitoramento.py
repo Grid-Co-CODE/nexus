@@ -575,3 +575,18 @@ def test_sem_a_ronda_cos_a_sala_recebe_o_motivo(logado):
     assert r.status_code == 503 and "não está ligada" in r.get_json()["erro"]
     assert logado.get("/t/performance/sala-de-controle/cos/inversores").status_code == 503
     assert logado.get("/t/performance/sala-de-controle/cos/entradas?inv=EXA01:2").status_code == 503
+
+
+def test_a_usina_do_portal_solaredge_sai_com_o_selo_dela_e_a_fonte_avisa():
+    """30/11/2026: as usinas da RenoGrid vêm do portal SolarEdge (`fonte: "SOLAREDGE"`). Antes, tudo que não era SunOP
+    saía "SCADA Grid" no cartão; e a fonte que falha diz, com o motivo da Ronda COS, como as outras."""
+    d = _geracao()
+    d["fontes"]["solaredge"] = {"configurado": True, "ok": False, "motivo": "1 de 7 usinas sem leitura do portal agora.",
+                                "sem_leitura": ["solaredge-cld200"]}
+    d["usinas"].append(_u("solaredge-cts100", "EX-CTS100", "Usina Exemplo SolarEdge", "Cliente C", kw=900,
+                          fonte="SOLAREDGE"))
+    p = MO.painel(_leitura(d), None, AGORA)
+    fontes = {x["id"]: x["fonte"] for x in p.itens}
+    assert fontes["solaredge-cts100"] == "SolarEdge"
+    assert fontes["sunop-mro100"] == "SunOP" and fontes["scada-a1"] == "SCADA Grid"
+    assert "SolarEdge: 1 de 7 usinas sem leitura do portal agora" in p.avisos

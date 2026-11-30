@@ -2645,6 +2645,15 @@
     corpo.textContent = "";
     var lendo = document.createElement("p"); lendo.className = "mudo"; lendo.textContent = "Lendo os inversores na Ronda COS…"; corpo.appendChild(lendo);
     if (typeof dlg.showModal === "function") { if (!dlg.open) { dlg.showModal(); } } else { dlg.setAttribute("open", ""); }
+    // 30/11/2026: as usinas da RenoGrid (portal SolarEdge, id `solaredge-<código>`) ainda não têm a janela dos inversores
+    // aqui. Sem esta guarda ela iria ao SCADA e diria "não veio no monitoramento do SCADA" — a tela mentindo sobre a fonte.
+    if (String(gid).indexOf("solaredge-") === 0) {
+      if (diasEl) { diasEl.hidden = true; }
+      if (zoomEl) { zoomEl.hidden = true; }
+      corpo.textContent = "";
+      aviso("Os inversores e as strings das usinas do portal SolarEdge ainda não abrem nesta janela. O cartão mostra a usina inteira.");
+      return;
+    }
     art._sunop = art.getAttribute("data-fonte") === "SunOP" || String(gid).indexOf("sunop-") === 0;
     // 25/11/2026: o SunOP tem a série gravada desde 13/11 (`SUNOP-<código>`), então o dia e o zoom valem para ele também
     if (diasEl) { diasEl.hidden = false; mostrarDia(); }
