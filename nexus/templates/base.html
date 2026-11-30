@@ -28,6 +28,12 @@
     window.nexusIrAoEntrar = window.nexusEntrarDeNovo;
     if (window.nexusReentrar) window.nexusEntrarDeNovo = function () { return window.nexusReentrar({tipo: "nexus"}); };
   </script>
+  {# a 1ª abertura do Nexus (Levi, 30/11/2026: "só na primeira abertura, não precisa ser a cada atualização"): a aba marca
+     `nexus.aberto` em toda página, e o Início do responsável confere a marca ANTES (o bloco vem antes do script da marca) #}
+  <script>{% block primeira_abertura %}{% endblock %}
+    // sessionStorage pode lançar (janela privada, dado bloqueado): sem ele, só não há marca
+    try { sessionStorage.setItem("nexus.aberto", "1"); } catch (e) {}
+  </script>
   <script>
     // Aplica o menu recolhido antes de pintar, para a página não piscar aberta e depois fechar.
     // localStorage pode faltar (janela privada, dado bloqueado): aí o menu só abre expandido.

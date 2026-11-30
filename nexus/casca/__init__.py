@@ -89,7 +89,27 @@ def inicio():
                            # a versão no ar: a hora do commit e desde quando está no ar; leva às Atualizações
                            # (casca/versao.py, 13/10/2026). Os pedidos presos saíram do cartão a pedido do Levi
                            # ("tire ... preso em 24hrs"): seguem no log, pelo casca/presos.py
-                           versao=versao.cartao(app), aba="inicio", sug_abertas=_sugestoes_abertas())
+                           versao=versao.cartao(app), aba="inicio", sug_abertas=_sugestoes_abertas(), painel_url=_painel_do_responsavel())
+
+
+def _painel_do_responsavel() -> str:
+    """O endereço do Painel do responsável para o Início levar a pessoa na 1ª abertura do Nexus (Levi, 30/11/2026: "caso o
+    responsável esteja acessando o Nexus, ele tem que ser direcionado direto para o painel"); "" para quem não é levado:
+    o administrador pela senha (sem `usuario`), o cliente, quem não é responsável no cadastro e quem não abre a tela. Nunca
+    derruba o Início: qualquer falha do cadastro vira "" (o responsável só abre no Início, como antes)."""
+    try:
+        u = session.get("usuario")
+        if not (isinstance(u, dict) and u.get("email")) or session.get("via") == "cliente":
+            return ""
+        from ..torres.campo import _responsavel_logado_pelo_cadastro    # adiado: casca -> torres seria circular no import
+        if not _responsavel_logado_pelo_cadastro():
+            return ""
+        liberadas = setor_telas.liberadas_do_menu()
+        if liberadas is not None and not setor_telas.pode("/t/campo/responsaveis", liberadas):
+            return ""
+        return na_raiz("/t/campo/responsaveis")
+    except Exception:       # noqa: BLE001 — o Início não quebra por causa do atalho
+        return ""
 
 
 def _torres_da_pessoa() -> list:

@@ -1,5 +1,12 @@
 {% extends "base.html" %}
 {% block titulo %}Início{% endblock %}
+{# o responsável abre o Nexus no Painel dele (Levi, 30/11/2026: "toda vez que ele abrir o Nexus, ele vai direto para o painel"):
+   só quando esta é a 1ª página da aba. Atualizar, voltar ao Início pelo menu e o link direto (e-mail, cartão de OS) não levam #}
+{% block primeira_abertura %}{% if painel_url %}
+    try {
+      if (!sessionStorage.getItem("nexus.aberto")) { sessionStorage.setItem("nexus.aberto", "1"); location.replace({{ painel_url|tojson }}); }
+    } catch (e) {}
+{% endif %}{% endblock %}
 {% block conteudo %}
 <p class="gc-eyebrow">{{ ("Setor " ~ setor.nome) if setor else "Nexus" }}</p>
 <h1 class="titulo-pagina">Início</h1>
