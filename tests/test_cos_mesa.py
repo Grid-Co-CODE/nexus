@@ -130,7 +130,7 @@ def _limpa():
 @pytest.fixture
 def ligada(app, monkeypatch):
     app.config.update(NEXUS_COS_ANDAMENTO_URL="http://andamento.exemplo:3002", NEXUS_COS_ANDAMENTO_CHAVE=CHAVE,
-                      NEXUS_COS_ANDAMENTO_CLIENTES="Cliente A,Cliente B")
+                      NEXUS_COS_ANDAMENTO_CLIENTES="Cliente A,Cliente B", NEXUS_COS_WEB_URL="https://console.exemplo")
     monkeypatch.setattr(AND, "agora", lambda: AGORA)
     return app
 
@@ -162,7 +162,7 @@ def test_a_tela_abre_na_carteira_de_quem_entrou(ligada, cliente, monkeypatch):
     assert "Sua carteira: <b>Cliente A</b>" in html and "CLIENTE FORA" in html
     assert not any("Cliente%20B" in x for x in pedidos)                     # só os clientes da mesa
     assert html.index('cn-pill cn-critico">Atrasada<') < html.index('cn-pill cn-info">Correndo<')
-    assert "abrir na Ronda COS" in html
+    assert "abrir na Ronda COS" in html and 'href="/t/cos/console?registro=' in html and ":3000" not in html
     assert "/t/cos/ronda?cliente=Cliente%20A" in html
     # o e-mail de quem entrou está no menu da conta (o do Nexus); o HMAC da carteira não sai na tela
     assert AND.chave_da_pessoa(ANA["email"], CHAVE) not in html

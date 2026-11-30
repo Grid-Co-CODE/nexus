@@ -171,9 +171,9 @@ def test_o_placar_conta_so_o_que_se_mede():
     assert [x.o["registro"] for x in fora.itens] == ["b"] and fora.total == 2
 
 
-def test_o_link_abre_a_ocorrencia_na_ronda_cos_no_mesmo_servidor():
-    assert OC.link_da_plataforma("http://andamento.exemplo:3002", "r 1") == "http://andamento.exemplo:3000/console?registro=r%201"
-    assert OC.link_da_plataforma("", "r1") == "" and OC.link_da_plataforma("http://andamento.exemplo:3002", "") == ""
+def test_o_link_abre_a_ocorrencia_no_console_do_nexus():
+    assert OC.link_do_console("/t/cos/console", "r 1") == "/t/cos/console?registro=r%201"
+    assert OC.link_do_console("", "r1") == "" and OC.link_do_console("/t/cos/console", "") == ""
 
 
 def test_os_dias():
@@ -208,6 +208,7 @@ def test_a_tela_sem_a_fonte_diz_que_ela_nao_esta_ligada(logado):
 
 
 def test_a_tela_mostra_o_ciclo_o_placar_e_o_link(ligada, logado, monkeypatch):
+    ligada.config["NEXUS_COS_WEB_URL"] = "https://console.exemplo"
     _servir(monkeypatch, {"/api/nexus/Cliente%20A/ocorrencias?dias=7": _dados([
         _oc("r1"),
         _oc("r2", usina="Usina Exemplo Dois", estado="EM_CAMPO", estado_rotulo="Técnico acionado", aberta=True, normalizada=None,
@@ -220,7 +221,7 @@ def test_a_tela_mostra_o_ciclo_o_placar_e_o_link(ligada, logado, monkeypatch):
     assert r.status_code == 200
     assert "Usina Exemplo Um" in html and "Usina Exemplo Dois" in html and "OS 90001" in html
     assert "só automático" in html and "não avisado" in html and "flash · em 6 min" in html
-    assert "http://andamento.exemplo:3000/console?registro=r1" in html
+    assert 'href="/t/cos/console?registro=r1"' in html and ":3000" not in html
     assert "50%" in html                                                         # 1 de 2 avisadas a tempo
     assert 'aria-current="page">Cliente A<' in html and CHAVE not in html
     fora = logado.get("/t/cos/ocorrencias?situacao=fora").get_data(as_text=True)
@@ -460,3 +461,35 @@ def test_o_placar_tem_a_demora_ate_o_cos_ver():
            _oc("r3", detectada_em=None)]
     d = OC.painel(AND.Leitura("Cliente A", _dados(ocs)), AGORA).resumo["deteccao"]
     assert (d["n"], d["sem"]) == (2, 1) and d["mediana"] == OC.duracao(30)       # a mediana alta de 10 e 30
+
+
+# ⚠ 30/11/2026: o "abrir na Ronda COS" ia a `<host do Andamento>:3000`, e com o Andamento em HTTPS
+# (`https://andamento.<IP>.sslip.io`, 27/11) o navegador dava ERR_SSL_PROTOCOL_ERROR. Agora abre o Console do Nexus.
+def test_com_o_andamento_em_https_o_link_abre_o_console_do_nexus(ligada, logado, monkeypatch):
+    ligada.config["NEXUS_COS_ANDAMENTO_URL"] = "https://andamento.10-0-0-1.sslip.io"
+    _servir(monkeypatch, {"/api/nexus/Cliente%20A/ocorrencias?dias=7": _dados([_oc("r1")])})
+    monkeypatch.setattr(AND, "agora", lambda: AGORA)
+    html = logado.get("/t/cos/ocorrencias").get_data(as_text=True)
+    assert 'href="/t/cos/console?registro=r1"' in html
+    assert "sslip.io:3000" not in html and "andamento.10-0-0-1.sslip.io/console" not in html
+
+
+def test_sem_o_site_da_ronda_cos_o_link_nao_aparece(ligada, logado, monkeypatch):
+    """O Andamento por um nome (não IP) e sem NEXUS_COS_WEB_URL: a moldura só diria "não ligado", então não há link."""
+    _servir(monkeypatch, {"/api/nexus/Cliente%20A/ocorrencias?dias=7": _dados([_oc("r1")])})
+    monkeypatch.setattr(AND, "agora", lambda: AGORA)
+    html = logado.get("/t/cos/ocorrencias").get_data(as_text=True)
+    assert "Usina Exemplo Um" in html and "abrir na Ronda COS" not in html and "/t/cos/console?registro" not in html
+
+
+def test_quem_nao_abre_o_console_nao_ve_o_link(ligada, logado, monkeypatch):
+    from nexus.auth import setor_telas as ST
+    ligada.config["NEXUS_COS_WEB_URL"] = "https://console.exemplo"
+    _servir(monkeypatch, {"/api/nexus/Cliente%20A/ocorrencias?dias=7": _dados([_oc("r1")])})
+    monkeypatch.setattr(AND, "agora", lambda: AGORA)
+    monkeypatch.setattr(ST, "acesso", lambda: {"tudo": False, "telas": {ST.chave("cos", "ocorrencias")}, "setor": None,
+                                               "erro": ""})
+    r = logado.get("/t/cos/ocorrencias")
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and "Usina Exemplo Um" in html
+    assert "abrir na Ronda COS" not in html and "/t/cos/console?registro" not in html

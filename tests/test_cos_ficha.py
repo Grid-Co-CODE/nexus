@@ -86,7 +86,7 @@ def test_cada_bloco_e_a_conta_da_tela_dona_recortada_pela_usina():
                                       _n("n2", usina="Usina Exemplo Amarela", usina_codigo="EX-AMA200",
                                          volta="2026-10-20T08:00:00-03:00", inicio="2026-10-20T07:00:00-03:00")]})
     _lt, u = FI.achar([foto], VER)
-    f = FI.painel(foto, u, ciclo, os_lt, norm_lt, AGORA, "http://andamento.exemplo:3002")
+    f = FI.painel(foto, u, ciclo, os_lt, norm_lt, AGORA, "/t/cos/console")
 
     # aberto agora: as duas da fotografia; a r1 está no ciclo e traz o prazo, a r4 (ainda sem ciclo) não
     assert [o["registro"] for o in f.abertas] == ["r1", "r4"]
