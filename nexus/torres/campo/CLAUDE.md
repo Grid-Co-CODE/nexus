@@ -1283,7 +1283,7 @@ COLUNAS DAQUELE BLOCO E ORDENE DE ACORDO COM AQUELE BLOCO" e "deixe mais adaptá
   só move os selects e a busca para o painel Filtros, o grupo fica na barra). Por modo, nesta ordem: **Painel** =
   "Visão em tabela" (a Visão geral, com o responsável e o cliente), "Minha equipe"/"Equipe", "Baixar dossiê", "Exportar
   relatório"; **Visão geral** = "Painel", "Minha equipe"/"Equipe"; **cartões** (Todos, só quem não é responsável) =
-  "Painel" (o de todos, `responsavel=*`) e "Visão em tabela" (a Visão geral de todos). A "Minha equipe" (rota
+  "Painel" (o de todos, `responsavel=*`) e "Visão em tabela" (a Visão geral de todos). Com "Todos" no filtro e quem olha NÃO é responsável, o Painel e a Visão geral ganham "Por responsável" (`ph-users`, o primeiro do grupo, volta a `modo=cartoes`: nenhuma entrada se perde); o responsável logado nunca o vê. A "Minha equipe" (rota
   `responsaveis_equipe`) só existe com UM responsável escolhido: o rótulo é "Minha equipe" quando ele é o logado e
   "Equipe" para o de outro. A Minha equipe aberta sem responsável volta para cá com `aviso=minha_equipe` e o recado
   "Escolha um responsável para abrir a Minha equipe" (só enquanto não há responsável). Onde focar saiu: escolhido o

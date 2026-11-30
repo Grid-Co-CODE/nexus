@@ -145,6 +145,9 @@
       <a class="gc-btn gc-btn--contorno" href="{{ url(modo='painel', responsavel='*', equipe=None, filtro=None, bloco=None, ver=None) }}"><i class="ph ph-squares-four" aria-hidden="true"></i> Painel</a>
       <a class="gc-btn gc-btn--contorno" href="{{ url(modo='geral', responsavel='*', filtro=None, bloco=None, ver=None) }}"><i class="ph ph-table" aria-hidden="true"></i> Visão em tabela</a>
       {% else %}
+      {# o caminho de volta à tabela comparativa (30/11/2026, revisão: "nenhuma entrada de hoje se perde"): com "Todos" no filtro o
+         `modo` escondido mantém o Painel ou a Visão geral de todos, e a tabela só abria pelo menu. O responsável logado nunca a vê (12/10/2026) #}
+      {% if not responsavel_logado and not responsavel %}<a class="gc-btn gc-btn--contorno" href="{{ url(modo='cartoes', responsavel='*', equipe=None, filtro=None, bloco=None, ver=None) }}"><i class="ph ph-users" aria-hidden="true"></i> Por responsável</a>{% endif %}
       {% if modo == 'painel' %}<a class="gc-btn gc-btn--contorno" href="{{ url(modo='geral', responsavel=responsavel or '*', filtro=None, bloco=None, ver=None) }}"><i class="ph ph-table" aria-hidden="true"></i> Visão em tabela</a>
       {% else %}<a class="gc-btn gc-btn--contorno" href="{{ url(modo='painel', equipe=None, filtro=None, bloco=None, ver=None) }}"><i class="ph ph-squares-four" aria-hidden="true"></i> Painel</a>{% endif %}
       {% if responsavel and responsavel != sem_responsavel %}<a class="gc-btn gc-btn--contorno" href="{{ url_for('torre_campo.responsaveis_equipe', responsavel=responsavel) }}"><i class="ph ph-users-three" aria-hidden="true"></i> {{ 'Minha equipe' if responsavel == responsavel_logado else 'Equipe' }}</a>{% endif %}
