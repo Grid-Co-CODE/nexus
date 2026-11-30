@@ -3,7 +3,7 @@
 Levi: "Ordem comando 1 - Caixa de entrada 2 - Usina 3 - Visão de contrato 4 - Metas do book 5 - Contestações 6 - Nexus
 insights" e, logo depois, "Usinas sai de comando e vai para Usinas 360 abaixo de Visão do responsável!".
 
-O que estes testes seguram: a ordem dos itens do menu do Comando; a Usinas como 2º item da Usinas 360°, logo abaixo da
+O que estes testes seguram: a ordem dos itens do menu do Comando (a de 28/11/2026, que trocou esta); a Usinas como 2º item da Usinas 360°, logo abaixo da
 Visão do responsável, com o endereço /t/campo/usinas (a lista, o prontuário e o resto das rotas); o endereço antigo
 /t/comando/usinas/... respondendo 308 com o resto do caminho e o filtro; a marca "comando/usinas" de um setor valendo para
 "campo/usinas"; e o menu abrindo a Usinas 360° (e não o Comando) quando a Usinas está aberta."""
@@ -16,9 +16,9 @@ from nexus.torres import descobrir_torres, montar_menu
 def test_a_ordem_do_comando_e_a_usinas_na_usinas_360():
     torres = {t.id: t for t in descobrir_torres()}
     menu = {m["id"]: [t["nome"] for t in m["telas"]] for m in montar_menu(list(torres.values()), None)}
-    # a Visão gerencial (teste) entrou em 19/11/2026 no FIM: a ordem que o Levi ditou para os outros não muda
-    assert menu["comando"] == ["Caixa de entrada", "Contratos", "Metas do book", "Contestações",
-                               "Nexus Insights", "Visão gerencial (teste)"]
+    # a ordem de 28/11/2026 (o Levi de novo: Caixa de entrada, Nexus Insights, Contratos, Contestações e a Visão gerencial
+    # (teste); as Metas do book saíram: "pode tirar esse metas do book, não vamos utilizar"). A de 16/11 está acima
+    assert menu["comando"] == ["Caixa de entrada", "Nexus Insights", "Contratos", "Contestações", "Visão gerencial (teste)"]
     assert menu["campo"][:2] == ["Visão do responsável", "Usinas"]
     assert torres["comando"].tela("usinas") is None and torres["campo"].tela("usinas") is not None
 
