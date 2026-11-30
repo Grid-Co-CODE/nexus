@@ -1539,7 +1539,9 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   dos técnicos está na página).
 - **Nenhuma regra de dado nova.** Cada bloco vem da tela dona, cada fonte no `try` dela (`_fonte`, a regra do
   `campo_resp._ler_fonte`): a que falha vira "Não consegui ler <fonte> agora (<erro>)" no bloco dela, nunca um 500.
-  1. **Kanban:** o Quadro do PCM (`pcm.telas._ctx_quadro(..., recorte=...)`) recortado pela USINA do cadastro
+  1. **Kanban:** o Quadro do PCM (`pcm.telas._ctx_quadro(..., recorte=...)`; com o recorte, o "Zeladoria" das semanas
+     antigas troca pelo tipo do Fracttal pela cópia da Gestão PCM na memória, `ler_gestao_sem_esperar`, e não espera o
+     download de 14,9 MB do GitHub: sem cópia, fica o tipo da planilha; revisão final de 30/11/2026) recortado pela USINA do cadastro
      (`minha_equipe.recortar_semana`: `visao._Base().lig.usina(texto, código)` e o técnico pelo mapa nome -> pessoa do
      fato da programação, `ligacao_campo.mapas_de` com as linhas que a Visão já leu, guardado enquanto a lista de pessoas
      for a mesma). Nunca pelo `responsavel` da linha (é o gestor de contrato desde 09/10/2026) nem pelo `cluster`
@@ -1547,19 +1549,27 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
      que entrou não entra e as OS da FAMA ficam fora (o cartão dela não traz a usina do cadastro: apareceriam as de
      outros). O cartão é o do Quadro com a linha da equipe e do técnico (`mostrar_equipe`, `.q-c-eq`), 128 px de altura
      SÓ nesta página (`.me-pagina .q-cartao`; o Quadro do PCM segue com 112). O clique abre a janela do Quadro e o arrastar
-     para outro dia abre o Reprogramar no dia (o `pcm-quadro.js`, o mesmo das duas telas); o Gravar da fila leva
-     `volta_equipe` e volta para cá com a frase do Quadro (`feito`/`n`). A linha que o cadastro não liga sai e a página
+     para outro dia abre o Reprogramar no dia (o `pcm-quadro.js`, o mesmo das duas telas; na semana só de consulta, a
+     que já acabou, soltar avisa "Esta semana é só para consulta" e nada abre); o Gravar da fila leva `volta_equipe` e
+     volta para cá com a frase do Quadro (`feito`/`n`), na MESMA semana (`semana`/`rodada`) e com a equipe e a busca
+     (`pcm.telas._url_da_equipe`; revisão final de 30/11/2026: só com o responsável, voltava na semana padrão, a frase
+     dizia outra semana e o `D.feito` limpava a fila errada). A confirmação da semana em curso leva a equipe e a busca
+     adiante e o Voltar dela diz "Voltar à Minha equipe". A linha que o cadastro não liga sai e a página
      diz "N tarefas da semana sem usina do cadastro" (é a contagem da semana inteira: não é de responsável nenhum).
   2. **Horas no alto:** `minha_equipe.horas` sobre as linhas do filtro (programadas, abertas = não iniciada + em
-     progresso, pausadas, finalizadas), com uma casa e vírgula ("13,0 h").
-  3. **OS pausadas:** as "Pausada" do Quadro (do filtro) e as `manutencao.todas_paradas` da Visão, uma por OS
-     (`minha_equipe.pausadas`); o tom é o do Painel (pausada = neutro).
+     progresso, pausadas, finalizadas), com uma casa e vírgula ("13,0 h"). Programadas, abertas e pausadas são neutras
+     (pausada = neutro, a regra do Painel e a das listas; revisão final de 30/11/2026: as pausadas ficavam vermelhas e
+     as abertas laranja); só as finalizadas em verde.
+  3. **OS pausadas:** as "Pausada" do Quadro (com o filtro de equipe, SEM a busca: `Q.filtrar(rows, {**filtros,
+     "q": ""})`) e as `manutencao.todas_paradas` da Visão, uma por OS (`minha_equipe.pausadas`); o tom é o do Painel
+     (pausada = neutro). Revisão final de 30/11/2026: a metade do Quadro seguia a busca e a da Visão não.
   4. **Últimas rondas:** `minha_equipe.rondas_pela_falta` (nunca primeiro, depois mais dias sem ronda), as cores do
      Painel; a usina leva às Rondas dela.
   5. **Backlog:** o Radar de Backlog do Acompanhamento PCM (`acompanhamento.dados.abertas` + `backlog`, mais de 25 dias)
      pela cópia da Gestão PCM que já está na memória (`fonte.ler_gestao_sem_esperar`: a página não espera o GitHub; sem
      cópia ainda, "Lendo a Gestão PCM"), ligado pela usina do Fracttal (`lig.usina_do_fracttal`). A conta sobre as ~14 MB
-     de tarefas só se refaz quando a cópia muda ou o dia vira. À parte, "Não couberam na semana" (as pendentes do Quadro
+     de tarefas só se refaz quando a cópia muda ou o dia vira. A ligação pela usina do Fracttal também fica no `_fonte`
+     do bloco (o de-para que estoura é o aviso do Backlog, não um 500). À parte, "Não couberam na semana" (as pendentes do Quadro
      recortadas): N tarefas de M usinas e as horas, com o dia, o turno e o Inserir na fila, como no Quadro.
   6. **Pendências:** as atrasadas da Visão (`manutencao.todas_atrasadas`, a régua do Painel), na página; e as OS em
      verificação DEPOIS dela, como no Painel: o JS pede a rota do Painel (`responsaveis_verificacao?responsavel=<nome>`,
@@ -1574,12 +1584,17 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
      `abriu_mapa` vai antes, ao montar a página e a cada releitura).
 - **A equipe escolhida vale nos blocos também** (o desenho: "a página volta com a equipe, as horas e as contas refeitas"):
   as usinas dela no cadastro e as que ela tem na semana do PCM (a equipe da linha pode não ser a da ficha da usina). A
-  busca vale só no kanban e nas horas, como no Quadro.
+  busca vale só no kanban e nas horas (e nas "Não couberam na semana", que são as pendentes do próprio Quadro), como
+  no Quadro; os blocos das outras telas (pausadas, rondas, o Radar de Backlog, pendências) não a seguem.
 - **O filtro de equipe** é a lista digitável do Nexus (`lista-sugestoes.js`, `data-lista="me-equipes"`, a lista
   `["Todas as equipes", ...]` de `minha_equipe.equipes`: o `cluster` do Quadro e a `equipe` do cadastro). Escolher aplica
   na hora (troca o `?equipe=`; "Todas as equipes" tira); o texto digitado com Enter vale pela lista (a igual sem acento e
   sem caixa, ou a 1ª que começa com ele; nenhuma: "Nenhuma equipe com esse nome"). No servidor, "Todas as equipes" tira o
-  filtro e a grafia do cadastro vale ("sp norte 02" acha "SP Norte 02"). "Abrir no Quadro da semana" leva a semana e as
+  filtro, `equipe=` repetido e "A|B" (o `Q.SEP`, que a volta do Gravar leva) valem as duas, e a grafia da lista vale
+  ("sp norte 02" acha "SP Norte 02"). A equipe que não é das usinas dele (o texto digitado e não confirmado, que o Enter
+  na busca mandava junto e deixava o quadro vazio com "0,0 h") sai do filtro e o campo diz "A equipe X não é das usinas
+  deste responsável" (`_so_as_dele`; a semana se refaz sem ela; sem a semana do PCM, não se confere). O campo junta as
+  escolhidas com "|", nunca ", " (revisão final de 30/11/2026). "Abrir no Quadro da semana" leva a semana e as
   equipes dele (ou as escolhidas) em `equipe=` repetido.
 - **A marca do técnico:** o clique (ou Enter/espaço) numa `li.me-tec` marca os `.q-cartao` da usina dela
   (`data-usina-id`, quando o técnico está na usina) ou, fora de usina, os do técnico (`data-tec-id`): `q-cartao--marca`
@@ -1598,13 +1613,19 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   `demandas.abrir`.
 - **A OS das listas** abre o card dela por cima (`.cr-os`, o mesmo do Painel).
 - **Provar:** `tests/test_campo_minha_equipe_30_11.py` (o recorte, o filtro, as horas, a linha sem usina, a volta ao
-  Painel, o portão, o Quadro do PCM igual sem o recorte, o Pedir com e sem pessoa, a volta da demanda e
+  Painel, o portão, o Quadro do PCM igual sem o recorte, o Pedir com e sem pessoa, a volta da demanda, a revisão final:
+  a Gestão PCM sem esperar, a semana pedida, o Backlog que falha, a busca fora das pausadas, as cores, a equipe que não
+  é dele e o "|" no campo, e
   `test_o_pedido_da_pagina_nao_le_o_fracttal`: o `ler_pessoal` e o `_verificacao_das` que estouram e não são chamados); as contas em
   `tests/test_campo_minha_equipe_contas_30_11.py`; a coluna em `tests/test_campo_minha_equipe_onde_30_11.py`. O JS foi
   conferido no navegador (30/11/2026) com o app dos testes servido local: a marca por usina e por técnico, o teclado, a
   releitura (a marca seguiu o técnico que entrou na usina), a releitura que falha, o filtro (a escolha e o digitado com
-  Enter), a janela da tarefa, as duas janelas do Pedir e o card da OS. Medir a 1ª abertura fria e a quente pelo
-  `DESEMPENHO.md` (alvo: quente abaixo de 1 s).
+  Enter), a janela da tarefa, as duas janelas do Pedir e o card da OS. A volta do Gravar: `tests/test_pcm_reprogramar_volta_30_11.py`;
+  o soltar na semana de consulta: `tests/test_pcm_quadro_arrastar_30_11.py`.
+- **Tempo** (`DESEMPENHO.md`, 30/11/2026; alvo: quente abaixo de 1 s): medido no banco real, num processo novo, com o
+  Fracttal recusado, a Minha equipe do responsável de mais usinas (33): fria 3,05 s (9 pedidos; a Visão já calculada),
+  quente 0,39 s e 0,14 s; 628 KB, 200 cartões; a coluna de posições 0,02 s; 0 pedidos ao Fracttal. Depois disso, a
+  revisão final tirou o único caminho que esperava o GitHub (o tipo do Fracttal pela Gestão PCM, item 1 acima).
 
 ## Visão do cliente (05/11/2026)
 
@@ -3203,7 +3224,8 @@ página Minha equipe (Levi, 30/11/2026: o supervisor vê o kanban do PCM só das
 cadastro, nunca por `responsavel` da linha do PCM (é o gestor de contrato desde 09/10/2026) nem por `cluster` (pode vir vazio).
 - `usinas_do_responsavel`: as linhas da Visão com ele como Responsável O&M.
 - `recortar_semana`: cópia da semana só das usinas dele, com `_uid`/`_tid`; devolve também quantas linhas ficaram sem usina do cadastro.
-- `horas`: horas e contagens por estado do Quadro (abertas = não iniciada + em progresso); a duração "2,0" com vírgula é lida.
+- `horas`: horas e contagens por estado do Quadro (abertas = não iniciada + em progresso); a duração pela régua do Quadro
+  (`Q._num(r["duracao"])`, a mesma das horas da coluna: o Quadro já grava a duração como número).
 - `pausadas`: Quadro "Pausada" + `todas_paradas`, uma por OS; a parada manda no motivo e nos dias; a do Quadro não tem dias (não se inventa).
 - `rondas_pela_falta`: "nunca" primeiro, depois mais dias sem ronda, "sem_dado" por último (a situação é a `_situacao_da_ronda` do Painel).
 - `backlog`: itens do Radar de Backlog das usinas dele, o mais velho em cima (ordena por `dias`; o Radar diz a idade em

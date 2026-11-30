@@ -92,8 +92,11 @@
 
   // Arrastar o cartão para outro dia (Levi, 30/11/2026: "a pessoa arrasta, já vai preencher o dia e a pessoa só
   // preenche o turno"). Pura para o node provar; o motor e o robô só entendem segunda a sexta, então fim de semana avisa.
-  function diaDoArrasto(diaOrigem, diaDestino, diasValidos) {
+  // `soConsulta` (revisão final de 30/11/2026): a semana sem destino de reprogramação (`D.destino` vazio, a que já
+  // acabou) não tem o bloco Reprogramar na janela; soltar abria a janela calada, sem o dia. Agora avisa e não abre.
+  function diaDoArrasto(diaOrigem, diaDestino, diasValidos, soConsulta) {
     if (diaDestino === diaOrigem) return { dia: null, aviso: "" };
+    if (soConsulta) return { dia: null, aviso: "Esta semana é só para consulta: reprogramar não vale aqui." };
     if (diasValidos.indexOf(diaDestino) < 0)
       return { dia: null, aviso: "Reprogramar só para dia útil: o motor e o robô do PCM entendem de segunda a sexta." };
     return { dia: diaDestino, aviso: "" };
@@ -508,7 +511,7 @@
       col.classList.remove("q-col--alvo");
       if (!arrastando) return;
       e.preventDefault();
-      var a = arrastando, r = diaDoArrasto(a.dia, col.getAttribute("data-dia"), DIAS_UTEIS);
+      var a = arrastando, r = diaDoArrasto(a.dia, col.getAttribute("data-dia"), DIAS_UTEIS, !D.destino);
       arrastando = null;
       if (r.aviso) aviso(r.aviso);
       else if (r.dia) abrir(a.i, document.querySelector("[data-cartao=\"" + a.i + "\"]"), { dia: r.dia });

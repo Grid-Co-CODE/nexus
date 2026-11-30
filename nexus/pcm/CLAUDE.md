@@ -2249,7 +2249,7 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
   público). Quem gravou o quê: `reprogramacoes.jsonl` na pasta de trabalho, À VISTA DE TODOS (só gravar é do PCM):
   na semana em curso, em "Quem gravou nesta semana", dentro do bloco abaixo; nas outras, em "Já gravadas para esta
   semana", cada uma com o lugar onde foi parar.
-- **Desvio `volta_equipe`** (30/11/2026; Levi: gravar a fila na Minha equipe volta para ela): o formulário da janela (`_quadro_janela.html`) pode levar `volta_equipe` (nome do responsável; `telas._volta_equipe` limpa: sem quebra de linha, até 160). Com ele, `quadro_reprogramar` redireciona o "salvo" e o "aplicado" para `/t/campo/responsaveis/equipe?responsavel=...&feito=...&n=...` (caminho fixo, só o nome na query) e `reprogramar.html` leva o campo adiante; os erros (400/409/502) seguem nas telas do PCM. Sem o campo, tudo como antes. Prova: `tests/test_pcm_reprogramar_volta_30_11.py`.
+- **Desvio `volta_equipe`** (30/11/2026; Levi: gravar a fila na Minha equipe volta para ela): o formulário da janela (`_quadro_janela.html`) pode levar `volta_equipe` (nome do responsável; `telas._volta_equipe` limpa: sem quebra de linha, até 160). Com ele, `quadro_reprogramar` redireciona o "salvo" e o "aplicado" para `/t/campo/responsaveis/equipe?responsavel=...&semana=...[&rodada=][&equipe=][&q=]&feito=...&n=...` (`_url_da_equipe`: caminho fixo, só a query muda) e `reprogramar.html` leva o campo adiante; os erros (400/409/502) seguem nas telas do PCM. A volta leva a MESMA semana e os filtros que a Minha equipe tem (`equipe`, `q`; o tipo e os outros não): revisão final de 30/11/2026, só com o responsável a página voltava na semana padrão, a frase "N linhas gravadas nas observações da ..." dizia a semana errada e o `D.feito` limpava a fila de outra semana. Na semana em curso, a confirmação (`reprogramar.html`) leva a equipe e a busca adiante (`filtros_volta`, `f_*`) e o Voltar dela é "Voltar à Minha equipe" (`url_volta`). Sem o campo, tudo como antes (o "Voltar ao quadro" e a volta sem os filtros depois da confirmação). Prova: `tests/test_pcm_reprogramar_volta_30_11.py`.
 - **Reprogramações da semana em curso** (19/10/2026; o programador do PCM: "eu não achei isso da reprogramação", "ainda
   tá meio que fantasma pra mim, sem poder editar"). A fila só ACRESCENTA linhas; o bloco `#reprogramacoes`, no fim do
   Quadro da semana em curso (no lugar de "Já gravadas"; Levi escolheu "Dentro do Quadro" entre página própria, bloco e
@@ -2269,7 +2269,7 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
   commita o `banco_dados.json`; a planilha só muda pela publicação) e aplica o arquivo inteiro de novo. Até 19/10 o
   bloco dizia o contrário. No
   registro, `acao: "edicao"` com o que entrou ou mudou e o que saiu.
-- **Arrastar o cartão para outro dia** (Levi, 30/11/2026: "a pessoa arrasta, já vai preencher o dia e a pessoa só preenche o turno"): o cartão tem `draggable` e a coluna `data-dia`; soltar numa coluna abre a janela da OS com o Reprogramar já no dia escolhido e o foco no turno (`abrir(i, origem, {dia})`). Só vale segunda a sexta, os `D.dias` do `#q-dados` (o motor e o robô não entendem fim de semana: sábado/domingo mostram o aviso e nada abre); soltar no mesmo dia não faz nada; o cartão FAMA não arrasta. A regra é `QuadroLinha.diaDoArrasto` (pura, no `pcm-quadro.js`), provada no node por `tests/test_pcm_quadro_arrastar_30_11.py`; a coluna-alvo ganha `q-col--alvo`. O teclado não mudou (Enter abre a janela). A mesma página do Minha equipe usa o mesmo JS.
+- **Arrastar o cartão para outro dia** (Levi, 30/11/2026: "a pessoa arrasta, já vai preencher o dia e a pessoa só preenche o turno"): o cartão tem `draggable` e a coluna `data-dia`; soltar numa coluna abre a janela da OS com o Reprogramar já no dia escolhido e o foco no turno (`abrir(i, origem, {dia})`). Só vale segunda a sexta, os `D.dias` do `#q-dados` (o motor e o robô não entendem fim de semana: sábado/domingo mostram o aviso e nada abre); na semana só de consulta (`D.destino` vazio, a que já acabou: a janela não tem o bloco Reprogramar) soltar avisa "Esta semana é só para consulta: reprogramar não vale aqui." e nada abre (revisão final de 30/11/2026: abria a janela calada); soltar no mesmo dia não faz nada; o cartão FAMA não arrasta. A regra é `QuadroLinha.diaDoArrasto` (pura, no `pcm-quadro.js`), provada no node por `tests/test_pcm_quadro_arrastar_30_11.py`; a coluna-alvo ganha `q-col--alvo`. O teclado não mudou (Enter abre a janela). A mesma página do Minha equipe usa o mesmo JS.
 - **Onde o PCM vê a reprogramação** (Levi, 09/10: "Onde o PCM tem essa informação?", sobre a frase "vira linha de
   observação, que só o PCM grava"): a frase da fonte do quadro diz o lugar pelo nome, conforme a semana. Semana em
   curso: o `Observacoes_Semana_Atual.txt` do repositório do PCM (o robô aplica). Semana que o Nexus gera: as
@@ -2292,9 +2292,13 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
   erro=None, recorte=None)`. `recorte(sem) -> sem` roda logo depois do `_tipo_do_fracttal`, antes de qualquer conta, e os
   filtros do Quadro (`equipe=`, a busca...) valem por cima. Com ele: o filtro do gestor que entrou não entra (a página já é
   de um responsável) e as OS da FAMA ficam fora (o cartão da FAMA não traz a usina do cadastro até o Quadro; com elas,
-  apareceriam as das usinas de outros). Sem `recorte`, nada muda: os mesmos `q["total"]` e `q["horas"]` de antes (6 e
-  "9 h" no fixture da semana em curso). Quem usa: `nexus/torres/campo/minha_equipe_tela.py`. Prova:
-  `tests/test_campo_minha_equipe_30_11.py::test_o_quadro_do_pcm_nao_mudou`.
+  apareceriam as das usinas de outros) e o tipo do Fracttal sai da cópia da Gestão PCM na memória
+  (`_tipo_do_fracttal(..., sem_esperar=True)` -> `fonte.ler_gestao_sem_esperar`; sem cópia, o tipo da planilha): a
+  Minha equipe é porta de entrada e não espera os 14,9 MB do GitHub (até 30 s, o caso de 16/11/2026; revisão final de
+  30/11/2026). Sem `recorte`, nada muda (o Quadro e Tarefas e OS esperam o `ler_gestao`, como sempre): os mesmos
+  `q["total"]` e `q["horas"]` de antes (6 e "9 h" no fixture da semana em curso). Quem usa:
+  `nexus/torres/campo/minha_equipe_tela.py`. Prova: `tests/test_campo_minha_equipe_30_11.py::test_o_quadro_do_pcm_nao_mudou`
+  e `::test_a_minha_equipe_nao_espera_a_gestao_pcm`.
 - **Provar:** `tests/test_pcm_quadro.py` (60 testes; 24 mutações em 09/10 e mais 12 no tirar tarefa em 15/10, todas
   pegas; o `aplicar_sem` está no `test_pcm_geracao.py`). Ver a tela: a cópia de conferência do
   Claude, com o armazém do PCM numa CÓPIA (`NEXUS_PCM_TRABALHO` no `app.config`: não é chave do `.env`, e sem isso ela

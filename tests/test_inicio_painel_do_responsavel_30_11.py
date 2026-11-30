@@ -70,3 +70,14 @@ def test_toda_pagina_marca_a_aba(cliente, monkeypatch):
     html = r.get_data(as_text=True)
     assert r.status_code == 200 and MARCA in html
     assert REDIRECIONA not in html
+
+
+def test_entrar_de_novo_e_abrir_o_nexus(cliente):
+    """Entrar de novo na mesma aba conta como abrir o Nexus (Levi: "toda vez que ele abrir o Nexus"): o Entrar, que não
+    usa o base.html, TIRA a marca da aba, e o Início depois do login leva o responsável ao Painel de novo. Só na janela de
+    cima (na moldura, quem entra é a página de fora)."""
+    for pedido in ("/entrar", "/entrar?admin=1", "/entrar?cliente=1"):
+        html = cliente.get(pedido).get_data(as_text=True)
+        assert 'sessionStorage.removeItem("nexus.aberto")' in html, pedido
+        assert MARCA not in html, pedido
+        assert "window.top === window.self" in html.split('sessionStorage.removeItem("nexus.aberto")', 1)[0][-300:]

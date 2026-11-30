@@ -108,20 +108,44 @@ def _radar(cfg, hoje) -> list[dict] | None:
 
 
 def _args_do_quadro(b) -> ImmutableMultiDict:
-    """O endereço como o Quadro lê: sem o que é só daqui; "Todas as equipes" (a 1ª opção da lista) tira o filtro, e a
-    equipe digitada ganha a grafia do cadastro ("sp norte 02" acha "SP Norte 02"; o filtro digitável do Nexus)."""
+    """O endereço como o Quadro lê: sem o que é só daqui; "Todas as equipes" (a 1ª opção da lista) tira o filtro, e cada
+    equipe (`equipe=` repetido ou "A|B", o `Q.SEP` que a volta do Gravar leva) ganha a grafia do cadastro ("sp norte 02"
+    acha "SP Norte 02"; o filtro digitável do Nexus)."""
     nomes = {_sem_acento(n): n for n in ((b.nome_equipe.values() if b else ()) or ()) if n}
     out = []
     for k, v in request.args.items(multi=True):
         if k in _SO_DAQUI:
             continue
         if k == "equipe":
-            v = (v or "").strip()
-            if not v or _sem_acento(v) == _sem_acento(TODAS):
-                continue
-            v = nomes.get(_sem_acento(v), v)
+            out += [(k, nomes.get(_sem_acento(e), e)) for e in sorted(Q.varios(v))
+                    if _sem_acento(e) != _sem_acento(TODAS)]
+            continue
         out.append((k, v))
     return ImmutableMultiDict(out)
+
+
+def _so_as_dele(args: ImmutableMultiDict, dele: list[str]) -> tuple[ImmutableMultiDict, list[str]]:
+    """(o endereço só com as equipes dele, na grafia da lista; as pedidas que não são dele). Revisão final de 30/11/2026:
+    o texto digitado no campo da equipe e não confirmado ia junto quando o Enter era dado na busca, e o quadro voltava
+    vazio, com "0,0 h" e sem dizer por quê. A equipe que não é das usinas dele sai do filtro e a página avisa (como o
+    "Nenhuma equipe com esse nome" do JS); nunca um quadro vazio por ela."""
+    lista = {_sem_acento(e): e for e in dele}
+    pedidas = [e for v in args.getlist("equipe") for e in Q.varios(v)]
+    boas = sorted({lista[_sem_acento(e)] for e in pedidas if _sem_acento(e) in lista})
+    fora = sorted({e[:80] for e in pedidas if _sem_acento(e) not in lista})
+    resto = [(k, v) for k, v in args.items(multi=True) if k != "equipe"]
+    return ImmutableMultiDict(resto + [("equipe", e) for e in boas]), fora
+
+
+def _aviso_de_equipe(fora: list[str], sobraram: int) -> str:
+    """A frase ao lado do campo da equipe (o mesmo lugar do "Nenhuma equipe com esse nome" do JS)."""
+    if not fora:
+        return ""
+    quais = (f"A equipe {fora[0]} não é" if len(fora) == 1
+             else "As equipes " + ", ".join(fora[:-1]) + f" e {fora[-1]} não são")
+    resto = ("a página mostra todas as equipes dele." if not sobraram
+             else "vale só a outra escolhida." if sobraram == 1 else "valem só as outras escolhidas.")
+    return f"{quais} das usinas deste responsável: {resto}"
 
 
 def _url_quadro(sem, rodada, equipes) -> str:
@@ -193,6 +217,18 @@ def montar():
     qctx = _fonte("quadro", lambda: PT._ctx_quadro(cfg, args, recorte=recorte), avisos) if b else None
     sem = (qctx or {}).get("sem")
     rows = (sem or {}).get("rows") or []
+    # as equipes dele: as da semana recortada (antes dos filtros) e as do cadastro das usinas dele
+    equipes = ME.equipes(rows, minhas)
+    # a equipe pedida que não é dele sai do filtro, com o aviso; a semana se refaz sem ela (só nesse caso: raro). Sem a
+    # semana do PCM a lista dele é só a do cadastro, e o filtro nem vale (os blocos ficam com todas): não se confere
+    fora: list[str] = []
+    if sem:
+        args_dele, fora = _so_as_dele(args, equipes)
+        if sorted(args_dele.getlist("equipe")) != sorted(args.getlist("equipe")):
+            args = args_dele
+            qctx = _fonte("quadro", lambda: PT._ctx_quadro(cfg, args, recorte=recorte), avisos)
+            sem = (qctx or {}).get("sem")
+            rows = (sem or {}).get("rows") or []
     filtros = (qctx or {}).get("filtros") or {}
     sel = Q.filtrar(rows, filtros) if sem else []
     # a equipe escolhida vale nos blocos também ("a página volta com a equipe, as horas e as contas refeitas"): as usinas
@@ -206,16 +242,17 @@ def montar():
         usinas = minhas
     vis = {u["usina_id"] for u in usinas}
     radar = _fonte("backlog", lambda: _radar(cfg, hoje), avisos)
-    # o Radar diz a idade em `idade`; a ordem do `ME.backlog` lê `dias`
-    backlog = (ME.backlog([dict(x, dias=x.get("idade")) for x in radar], vis, b.lig.usina_do_fracttal)
+    # o Radar diz a idade em `idade`; a ordem do `ME.backlog` lê `dias`. A ligação pela usina do Fracttal fica no `try` da
+    # fonte também (revisão final de 30/11/2026): o de-para que estoura vira o aviso do bloco, nunca um 500 na página
+    backlog = (_fonte("backlog", lambda: ME.backlog([dict(x, dias=x.get("idade")) for x in radar], vis,
+                                                   b.lig.usina_do_fracttal), avisos, [])
                if radar is not None and b else [])
-    pend =Q.filtrar_pendentes((sem or {}).get("pendentes") or [], filtros) if sem else []
+    pend = Q.filtrar_pendentes((sem or {}).get("pendentes") or [], filtros) if sem else []
     onde = _fonte("onde", lambda: equipe_tela.posicoes_do_responsavel(pid), avisos)
     if onde is None:
         onde = {"pode": False, "aviso": "Não consegui ler onde a equipe está agora: a coluna tenta de novo em 2 minutos.",
                 "linhas": [], "resumo": [], "hora": ""}
     logado = "" if leitura.erro else _responsavel_do_login(d)
-    equipes = ME.equipes(rows, minhas)
     # o endereço desta página sem o "mostrar todas" e sem o aviso do Gravar (que não se repete ao pedir as colunas inteiras)
     semana_args = [(k, v) for k, v in args.items(multi=True) if k not in ("todos", "feito", "n", "commit")]
     # o Quadro que não abriu (ou a semana pedida que não existe) deixa a página com os blocos e a coluna
@@ -224,8 +261,14 @@ def montar():
     ctx.update(_comum(
         "responsaveis", leitura, responsavel=nome, responsavel_pid=pid,
         titulo="Minha equipe" if logado and logado == nome else "Equipe",
-        equipes=equipes, equipe_atual=", ".join(sorted(escolhidas)), todas_rot=TODAS,
-        horas=ME.horas(sel), pausadas=ME.pausadas(sel, usinas, hoje), rondas=ME.rondas_pela_falta(usinas),
+        # o campo leva as equipes com o "|" do Quadro (`Q.SEP`), o que o servidor separa (com ", " voltava como uma equipe
+        # só, que não existe); a pedida que não é dele vem no aviso ao lado do campo
+        equipes=equipes, equipe_atual=Q.SEP.join(sorted(escolhidas)), todas_rot=TODAS,
+        aviso_equipe=_aviso_de_equipe(fora, len(escolhidas)),
+        # as OS pausadas são da equipe, não da busca: a busca vale no kanban e nas horas, como no Quadro (revisão final de
+        # 30/11/2026: a metade do Quadro seguia a busca e a das paradas da Visão não)
+        horas=ME.horas(sel), pausadas=ME.pausadas(Q.filtrar(rows, {**filtros, "q": ""}), usinas, hoje),
+        rondas=ME.rondas_pela_falta(usinas),
         backlog=backlog, lendo_backlog=radar is None and "backlog" not in avisos,
         nao_couberam={"n": len(pend), "usinas": len({p.get("_uid") for p in pend}),
                       "horas": round(sum(Q._num(p.get("duracao")) for p in pend), 1),

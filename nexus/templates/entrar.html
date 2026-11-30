@@ -38,6 +38,11 @@
                                     + (motivo ? "&motivo=" + encodeURIComponent(motivo) : ""));
       } catch (e) {}
     })();
+    // Entrar de novo na mesma aba é abrir o Nexus (Levi, 30/11/2026: "toda vez que ele abrir o Nexus, ele vai direto para
+    // o painel"). O Entrar não usa o base.html, que marca a aba (`nexus.aberto`); aqui a marca sai, e o Início depois do
+    // login leva o responsável ao Painel de novo. Só na janela de cima: na moldura (o OS Creator, a Sala), quem entra é a
+    // página de fora, que é levada a este mesmo Entrar.
+    try { if (window.top === window.self) sessionStorage.removeItem("nexus.aberto"); } catch (e) {}
   </script>
   <style>.entrar-na-sala-aviso{display:none}html.entrar-na-sala .entrar-na-sala-aviso{display:block}
     html.entrar-na-sala main.entrar>*:not(.entrar-logo):not(.entrar-na-sala-aviso){display:none!important}</style>

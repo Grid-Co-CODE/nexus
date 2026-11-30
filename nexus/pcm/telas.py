@@ -464,6 +464,20 @@ def _volta_equipe(f) -> str:
     return str(f.get("volta_equipe") or "").replace("\r", "").replace("\n", "").strip()[:160]
 
 
+# os filtros do Quadro que a Minha equipe tem na página (o campo da equipe e a busca): só eles voltam para ela
+_FILTROS_DA_EQUIPE = ("equipe", "q")
+
+
+def _url_da_equipe(volta_equipe: str, volta: dict, **q) -> str:
+    """O endereço da Minha equipe de onde veio o Gravar, com a MESMA semana (`semana`, `rodada`) e os filtros que existem
+    nela (`equipe`, `q`). Revisão final de 30/11/2026: só com o responsável, a página voltava na semana padrão e com todas
+    as equipes; numa semana que não era a padrão, a frase "N linhas gravadas nas observações da ..." dizia a semana errada
+    e o `D.feito` do pcm-quadro.js limpava a fila de outra semana. Caminho fixo: só a query muda."""
+    ida = [("responsavel", volta_equipe)] + [(k, volta[k]) for k in ("semana", "rodada") + _FILTROS_DA_EQUIPE
+                                             if volta.get(k)]
+    return "/t/campo/responsaveis/equipe?" + urlencode(ida + list(q.items()))
+
+
 def quadro_reprogramar():
     """Grava a fila de reprogramação da página. Administrador ou setor PCM (`pode_programar`). Semana que o Nexus
     gera: nas observações dela no Nexus, direto. Semana em curso: nos ajustes da semana em curso do repositório do
@@ -492,8 +506,7 @@ def quadro_reprogramar():
 
     def _depois(**q):
         if volta_equipe:
-            return redirect(na_raiz("/t/campo/responsaveis/equipe?") + urlencode(dict(responsavel=volta_equipe, **q)),
-                            code=303)
+            return redirect(na_raiz(_url_da_equipe(volta_equipe, volta, **q)), code=303)
         return redirect(na_raiz("/t/pcm/quadro?") + urlencode(dict(volta, **q)), code=303)
     # os filtros da tela voltam junto: quem reprogramou a equipe dele continua nela
     volta.update({k: str(f.get("f_" + k))[:160] for k in Q.FILTROS if f.get("f_" + k)})
@@ -511,23 +524,23 @@ def quadro_reprogramar():
     if not f.get("confirmo"):
         return render_template("pcm/reprogramar.html", **_ctx_reprogramar(cfg, sem["week"], linhas, problemas,
                                                                           itens_json,
-                                                                          volta_equipe=volta_equipe))
+                                                                          volta_equipe=volta_equipe, volta=volta))
     if problemas or not linhas:
         return render_template("pcm/reprogramar.html", **_ctx_reprogramar(
             cfg, sem["week"], linhas, problemas, itens_json, erro="Nada foi gravado.",
-            volta_equipe=volta_equipe)), 400
+            volta_equipe=volta_equipe, volta=volta)), 400
     try:
         res = Q.aplicar_na_semana_em_curso(cfg, sem["week"], linhas, quem, f.get("sha_visto") or "",
                                            apagar_sem_semana=f.get("apagar") == "1", ativos=Q.tarefas_por_os(sem))
     except (Q.QuadroErro, PB.PublicacaoErro) as ex:
         return render_template("pcm/reprogramar.html", **_ctx_reprogramar(
             cfg, sem["week"], linhas, problemas, itens_json, erro=f"Não gravei: {ex}.",
-            volta_equipe=volta_equipe)), 409
+            volta_equipe=volta_equipe, volta=volta)), 409
     except Exception as ex:      # noqa: BLE001 — rede, GitHub fora: a tela diz e nada muda
         return render_template("pcm/reprogramar.html", **_ctx_reprogramar(
             cfg, sem["week"], linhas, problemas, itens_json,
             erro=f"O GitHub não respondeu ({type(ex).__name__}): confira o repositório antes de tentar de novo.",
-            volta_equipe=volta_equipe)), 502
+            volta_equipe=volta_equipe, volta=volta)), 502
     return _depois(feito="aplicado", n=len(linhas), commit=res.get("commit") or "")
 
 
@@ -1464,14 +1477,27 @@ def _gestor_da_sessao(sem) -> str:
     return ""
 
 
-def _tipo_do_fracttal(cfg, sem: dict) -> dict:
+def _tipo_do_fracttal(cfg, sem: dict, sem_esperar: bool = False) -> dict:
     """O "Zeladoria" das semanas geradas antes do motor corrigido (pelo nome da tarefa) volta ao tipo do Fracttal
     (`quadro.tipo_do_fracttal`), no Quadro e em Tarefas e OS. As tarefas da Gestão PCM só são lidas quando a semana tem
-    zeladoria; fora do ar, a tela abre com o tipo da planilha."""
+    zeladoria; fora do ar, a tela abre com o tipo da planilha.
+
+    `sem_esperar` (a Minha equipe, revisão final de 30/11/2026): a página é a porta de entrada do responsável e não pode
+    ficar 10 a 30 s parada. O `ler_gestao` espera o download dos 14,9 MB da Gestão PCM do GitHub quando a cópia está vazia
+    (a cada deploy, e quem chega junto espera na mesma trava) ou vencida e mudada: até 30 s, o caso do Comando › Usinas
+    preso 37 s em 16/11/2026. Com ele, vale a cópia que já está na memória (`ler_gestao_sem_esperar`, a mesma do `_radar`
+    da página); sem cópia ainda, a semana fica com o tipo da planilha, como quando a Gestão PCM está fora do ar. O Quadro
+    do PCM e Tarefas e OS seguem esperando, como sempre."""
     if not Q.tem_zeladoria(sem):
         return sem
     try:
-        return Q.tipo_do_fracttal(sem, (fonte.ler_gestao(cfg).dados or {}).get("tarefas"))[0]
+        if sem_esperar:
+            lei = fonte.ler_gestao_sem_esperar(cfg)
+            if lei is None:
+                return sem
+        else:
+            lei = fonte.ler_gestao(cfg)
+        return Q.tipo_do_fracttal(sem, (lei.dados or {}).get("tarefas"))[0]
     except Exception:      # noqa: BLE001 — a Gestão PCM fora do ar não derruba a tela
         return sem
 
@@ -1490,7 +1516,8 @@ def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], di
         if pedida and base["leitura"].dados is not None:
             return None
         return dict(ctx, sem=None, chips=[], erro=erro, ok=None)
-    sem = _tipo_do_fracttal(cfg, sem)
+    # com o recorte (a Minha equipe), o tipo do Fracttal sai da cópia da Gestão PCM na memória, sem esperar o GitHub
+    sem = _tipo_do_fracttal(cfg, sem, sem_esperar=recorte is not None)
     if recorte is not None:
         sem = recorte(sem)
     # vários valores por filtro (27/10/2026): `equipe=A&equipe=B`, ou "A|B" vindo de um link, viram "A|B" (`Q.varios`)
@@ -1587,13 +1614,18 @@ def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], di
 
 
 def _ctx_reprogramar(cfg, semana: str, linhas: list, problemas: list, itens_json: str, erro: str | None = None,
-                    volta_equipe: str = "") -> dict:
+                    volta_equipe: str = "", volta: dict | None = None) -> dict:
     atual = Q.ler_atual(cfg)
     novo, res = ("", {"saem": [], "saem_outra_semana": []})
     if not atual["erro"] and linhas:
         novo, res = Q.novo_texto_atual(atual["texto"], semana, linhas)
+    # vindo da Minha equipe (revisão final de 30/11/2026): a confirmação leva adiante a equipe e a busca dela (`f_*`), para
+    # o "aplicado" voltar à mesma página, e o Voltar leva à Minha equipe, não ao Quadro do PCM. Sem ela, como sempre
+    volta = dict(volta or {"semana": semana})
+    filtros_volta = {k: volta[k] for k in _FILTROS_DA_EQUIPE if volta.get(k)} if volta_equipe else {}
     return {"semana": semana, "linhas": linhas, "problemas": problemas, "itens_json": itens_json, "atual": atual,
-            "novo": novo, "res": res, "erro": erro, "volta_equipe": volta_equipe}
+            "novo": novo, "res": res, "erro": erro, "volta_equipe": volta_equipe, "filtros_volta": filtros_volta,
+            "url_volta": _url_da_equipe(volta_equipe, volta) if volta_equipe else ""}
 
 
 # ── as reprogramações da semana em curso (19/10/2026, `quadro_reprogramacoes`) ─────────────────────────────────────

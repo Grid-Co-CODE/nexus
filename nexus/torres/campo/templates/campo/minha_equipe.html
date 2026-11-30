@@ -45,17 +45,20 @@
     <input class="gc-campo me-eq" id="me-eq" name="equipe" data-lista="me-equipes" value="{{ equipe_atual }}" autocomplete="off" spellcheck="false"
            placeholder="{{ ('todas as ' ~ equipes|length) if equipes|length != 1 else equipes[0] }} (digite para filtrar)" aria-describedby="me-eq-msg">
     <input class="gc-campo me-busca" type="search" name="q" value="{{ filtros.q or '' }}" placeholder="OS, usina ou tarefa" aria-label="Buscar OS, usina ou tarefa na semana" enterkeyhint="search">
-    <span class="me-eq-msg" id="me-eq-msg" role="status" data-me-eq-msg></span>
+    {# a equipe pedida que não é das usinas dele saiu do filtro (o servidor diz aqui, onde o JS diz o "Nenhuma equipe") #}
+    <span class="me-eq-msg" id="me-eq-msg" role="status" data-me-eq-msg>{{ aviso_equipe }}</span>
     <a class="gc-btn gc-btn--contorno me-dir" href="{{ url_quadro|na_raiz }}" title="O Quadro da semana do PCM com as equipes {{ 'escolhidas' if equipe_atual else 'dele' }}"><i class="ph ph-arrow-square-out" aria-hidden="true"></i> Abrir no Quadro da semana</a>
     {% if tem_login %}<button type="button" class="gc-btn gc-btn--primario" data-me-pedir="{{ url_pedir|na_raiz }}"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Pedir a um setor</button>
     {% else %}<button type="button" class="gc-btn gc-btn--primario" disabled title="{{ sem_login }}"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Pedir a um setor</button>{% endif %}
   </form>
 
-  {# as horas do Quadro por estado, do filtro aplicado (abertas = não iniciada + em progresso; nexus/campo/minha_equipe.horas) #}
+  {# as horas do Quadro por estado, do filtro aplicado (abertas = não iniciada + em progresso; nexus/campo/minha_equipe.horas).
+     Abertas e pausadas são neutras, como as listas (pausada = neutro, a regra do Painel; revisão final de 30/11/2026: o
+     número das pausadas ficava vermelho e o das abertas laranja, contradizendo os blocos); só as finalizadas têm cor #}
   <div class="me-kpis" role="group" aria-label="Horas da semana{% if equipe_atual %} da equipe {{ equipe_atual }}{% endif %}">
     {{ kpi('neutro', 'calendar-check', 'Programadas', horas.programadas, pl(horas.n_programadas, 'tarefa', 'tarefas') ~ ' na semana') }}
-    {{ kpi('alerta', 'play-circle', 'Abertas', horas.abertas, pl(horas.n_nao_iniciadas, 'não iniciada', 'não iniciadas') ~ ' · ' ~ horas.n_em_progresso ~ ' em progresso') }}
-    {{ kpi('critico' if horas.n_pausadas else 'neutro', 'pause-circle', 'Pausadas', horas.pausadas, pl(horas.n_pausadas, 'tarefa', 'tarefas')) }}
+    {{ kpi('neutro', 'play-circle', 'Abertas', horas.abertas, pl(horas.n_nao_iniciadas, 'não iniciada', 'não iniciadas') ~ ' · ' ~ horas.n_em_progresso ~ ' em progresso') }}
+    {{ kpi('neutro', 'pause-circle', 'Pausadas', horas.pausadas, pl(horas.n_pausadas, 'tarefa', 'tarefas')) }}
     {{ kpi('ok', 'check-circle', 'Finalizadas', horas.finalizadas, pl(horas.n_finalizadas, 'tarefa', 'tarefas')) }}
   </div>
   {# a linha que o cadastro não liga não é de ninguém: sai da Minha equipe, e a página diz quantas (a regra da Task 4) #}

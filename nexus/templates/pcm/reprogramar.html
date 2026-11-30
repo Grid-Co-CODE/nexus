@@ -4,6 +4,9 @@
 {# A confirmação antes de gravar nos ajustes da semana em curso (nexus/pcm/quadro.py, `aplicar_na_semana_em_curso`):
    muda o que o campo está fazendo nesta semana, então tudo o que importa fica à vista antes do botão. #}
 <link rel="stylesheet" href="{{ url_for('static', filename='pcm.css') }}">
+{# o Voltar: à Minha equipe de onde veio o Gravar (`url_volta`, a mesma semana e a equipe dela; revisão final de
+   30/11/2026), ou ao Quadro do PCM, como sempre #}
+{% macro voltar() %}{% if volta_equipe and url_volta %}<a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ raiz }}{{ url_volta }}">Voltar à Minha equipe</a>{% else %}<a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ raiz }}/t/pcm/quadro?semana={{ semana }}">Voltar ao quadro</a>{% endif %}{% endmacro %}
 <p class="gc-eyebrow">PCM · Quadro da semana</p>
 <h1 class="titulo-pagina">Aplicar na semana {{ semana }} em curso</h1>
 
@@ -17,7 +20,7 @@
 {% if problemas %}
 <div class="pcm-aviso pcm-aviso--critico"><i class="ph ph-prohibit"></i><div><strong>Itens da fila que não entram:</strong>
   <ul class="pcm-pub-lista">{% for p in problemas %}<li>{{ p }}</li>{% endfor %}</ul>
-  Volte ao quadro, tire esses itens da fila e grave de novo.</div></div>
+  Volte {{ 'à Minha equipe' if volta_equipe else 'ao quadro' }}, tire esses itens da fila e grave de novo.</div></div>
 {% endif %}
 
 <section class="pcm-rodada">
@@ -60,6 +63,7 @@
   <input type="hidden" name="itens" value="{{ itens_json }}">
   <input type="hidden" name="sha_visto" value="{{ atual.sha }}">
   {% if volta_equipe %}<input type="hidden" name="volta_equipe" value="{{ volta_equipe }}">{% endif %}
+  {% for k, v in (filtros_volta or {}).items() %}<input type="hidden" name="f_{{ k }}" value="{{ v }}">{% endfor %}
   {% if atual.texto.strip() and not atual.semana %}
   <label class="pcm-confirma"><input type="checkbox" name="apagar" value="1"> Apagar as linhas que já estavam no arquivo.</label>
   {% endif %}
@@ -67,10 +71,10 @@
     programação da semana {{ semana }}, que o campo está seguindo.</label>
   <div class="pcm-pub-acoes">
     <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit"><i class="ph ph-floppy-disk"></i> Aplicar na semana em curso</button>
-    <a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ raiz }}/t/pcm/quadro?semana={{ semana }}">Voltar ao quadro</a>
+    {{ voltar() }}
   </div>
 </form>
 {% else %}
-<p><a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ raiz }}/t/pcm/quadro?semana={{ semana }}">Voltar ao quadro</a></p>
+<p>{{ voltar() }}</p>
 {% endif %}
 {% endblock %}

@@ -29,7 +29,7 @@ def test_a_linha_sem_usina_do_cadastro_fica_fora_e_e_contada():
 
 
 def test_as_horas_por_estado():
-    rows = [{"status_bd": "Finalizada", "duracao": "2,0"}, {"status_bd": "Finalizada", "duracao": 3.5},
+    rows = [{"status_bd": "Finalizada", "duracao": 2.0}, {"status_bd": "Finalizada", "duracao": 3.5},
             {"status_bd": "Pausada", "duracao": 4.0}, {"status_bd": "Não iniciada", "duracao": 1.5},
             {"status_bd": "Em progresso", "duracao": 2.0}]
     h = M.horas(rows)

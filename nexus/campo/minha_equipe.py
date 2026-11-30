@@ -58,9 +58,9 @@ def horas(rows: list[dict]) -> dict:
     n = dict.fromkeys(soma, 0)
     for r in rows:
         e = Q.estado(r)
-        d = r.get("duracao")
-        # a duração do robô pode vir "2,0" (vírgula), que o `_num` do Quadro lê como 0
-        soma[e] += Q._num(d.replace(",", ".") if isinstance(d, str) else d)
+        # a régua do Quadro (`quadro.montar`, as horas da coluna): o Quadro já grava a `duracao` como número
+        # (`quadro.py`, a leitura da planilha), então um número só vale nas duas telas
+        soma[e] += Q._num(r.get("duracao"))
         n[e] += 1
     abertas = soma["Não iniciada"] + soma["Em progresso"]
     return {"programadas": round(sum(soma.values()), 1), "abertas": round(abertas, 1),

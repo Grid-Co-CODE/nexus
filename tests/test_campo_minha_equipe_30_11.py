@@ -15,6 +15,7 @@ Supervisor, da Coração 1); a semana do PCM é um banco_dados.json de mentira; 
 (as delas têm testes próprios). Nomes de mentira (repositório público)."""
 import json
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 from flask import session
@@ -277,3 +278,142 @@ def test_a_demanda_da_minha_equipe_volta_para_ela(pagina, cliente):
     assert r.headers["Location"].startswith("/t/campo/responsaveis/equipe?responsavel=Ciclano+Chefe&erro=")
     html = cliente.get(r.headers["Location"]).get_data(as_text=True)
     assert "O formulário venceu" in html
+
+
+# ── a revisão final (30/11/2026) ──────────────────────────────────────────────────────────────────────────────────
+def _reescrever(app, mudar):
+    """Muda o banco_dados.json do `pagina` antes do 1º pedido (a semana do PCM que a página lê)."""
+    caminho = Path(app.config["NEXUS_PCM_FONTE"])
+    d = json.loads(caminho.read_text(encoding="utf-8"))
+    mudar(d)
+    caminho.write_text(json.dumps(d), encoding="utf-8")
+
+
+def _com_zeladoria(d):
+    # a 19540 com o "Zeladoria" das semanas de antes do motor corrigido: o Quadro consulta a Gestão PCM pelo tipo
+    d["semanas"][0]["rows"][1]["tipo"] = "Zeladoria"
+
+
+def _esperou(cfg):
+    raise RuntimeError("esperou o download da Gestão PCM")
+
+
+def test_a_minha_equipe_nao_espera_a_gestao_pcm(app, pagina, logado, monkeypatch):
+    """A Minha equipe é porta de entrada: não espera o download da Gestão PCM (14,9 MB, até 30 s do GitHub, o caso de
+    16/11/2026) para trocar o tipo "Zeladoria". Com a cópia fria (logo depois de um deploy), a página abre com o tipo da
+    planilha; o Quadro do PCM segue lendo a Gestão PCM como antes."""
+    from nexus.pcm import fonte
+    _reescrever(app, _com_zeladoria)
+    chamadas = []
+
+    def esperou(cfg):
+        chamadas.append(1)
+        _esperou(cfg)
+    monkeypatch.setattr(fonte, "ler_gestao", esperou)
+    monkeypatch.setattr(fonte, "ler_gestao_sem_esperar", lambda cfg: None)
+    html = _html(logado, responsavel=CICLANO)
+    assert chamadas == []
+    assert html.count("data-cartao=") == 4 and "Lendo a Gestão PCM" in html
+    # sem o recorte, nada muda: o Quadro do PCM lê a Gestão PCM (e abre com o tipo da planilha quando ela falha)
+    r = logado.get("/t/pcm/quadro", query_string={"semana": SEMANA})
+    assert r.status_code == 200 and chamadas
+
+
+def test_a_minha_equipe_troca_o_zeladoria_pela_copia_que_ja_esta_na_memoria(app, pagina, logado, monkeypatch):
+    """Com a cópia da Gestão PCM na memória, o tipo do Fracttal vale na Minha equipe como no Quadro."""
+    from nexus.pcm import fonte
+    _reescrever(app, _com_zeladoria)
+    copia = fonte.Leitura(dados={"tarefas": [{"os": "19540", "tarefa": "Tarefa 19540", "tipo": "Corretiva"}]},
+                          fonte="memória", baixado_em=1.0)
+    monkeypatch.setattr(fonte, "ler_gestao", _esperou)
+    monkeypatch.setattr(fonte, "ler_gestao_sem_esperar", lambda cfg: copia)
+    html = _html(logado, responsavel=CICLANO)
+    dados = json.loads(html.split('id="q-dados">', 1)[1].split("</script>", 1)[0])
+    assert {i["os"]: i["tp"] for i in dados["itens"]}["19540"] == "Corretiva"
+
+
+def test_a_minha_equipe_segue_a_semana_pedida(app, pagina, logado):
+    """O Gravar volta com a semana (`semana=`): a página mostra ESSA semana e a frase do Gravar diz a semana certa."""
+    def mais_uma(d):
+        w41 = d["semanas"][0]
+        d["semanas"].append(dict(w41, week="2026-W42", num=42, label="Semana 42", pendentes=[],
+                                 rows=[_l(19700, "Terça-feira", ALTAIR, "THPN-ALT100", "SP Norte 01", "Não Iniciada", 2.0)],
+                                 dates={"seg": "12/10", "ter": "13/10", "qua": "14/10", "qui": "15/10", "sex": "16/10"}))
+    _reescrever(app, mais_uma)
+    html = _html(logado, responsavel=CICLANO, semana="2026-W42", feito="salvo", n="1")
+    assert html.count("data-cartao=") == 1 and 'data-os="19700"' in html
+    assert "1 linha gravada nas observações da 2026-W42" in html
+    # o filtro de equipe (o formulário do alto) não perde a semana
+    form = html.split("data-me-filtros", 1)[1].split("</form>", 1)[0]
+    assert 'name="semana" value="2026-W42"' in form
+
+
+def test_o_backlog_que_falha_nao_derruba_a_pagina(pagina, logado, monkeypatch):
+    """O ligador da usina do Fracttal que estoura no Backlog vira o aviso do bloco (a regra da página: nunca um 500)."""
+    from nexus.campo import visao
+    real = visao._Base
+
+    class LigQuebrado:
+        def __init__(self, lig):
+            self._lig = lig
+
+        def __getattr__(self, k):
+            return getattr(self._lig, k)
+
+        def usina_do_fracttal(self, texto):
+            raise RuntimeError("de-para fora")
+
+    def base():
+        b = real()
+        b.lig = LigQuebrado(b.lig)
+        return b
+    monkeypatch.setattr(visao, "_Base", base)
+    html = _html(logado, responsavel=CICLANO)
+    backlog = _bloco(html, "Backlog")
+    assert "Não consegui ler o Radar de Backlog (Gestão PCM) agora (RuntimeError)" in backlog
+    assert "Nenhuma OS aberta há mais de 25 dias" not in backlog
+    assert html.count("data-cartao=") == 4            # o resto da página segue
+
+
+def test_a_busca_nao_mexe_nas_pausadas(pagina, logado):
+    """A busca vale só no kanban e nas horas (como no Quadro): as OS pausadas são da equipe, não da busca."""
+    html = _html(logado, responsavel=CICLANO, q="19540")
+    assert html.count("data-cartao=") == 1                       # o kanban com a busca
+    pausadas = _bloco(html, "OS pausadas")
+    assert "OS 19533" in pausadas and "pausada no Fracttal" in pausadas
+    # o filtro de equipe segue valendo nelas
+    assert "OS 19533" not in _bloco(_html(logado, responsavel=CICLANO, equipe="SP Norte 02"), "OS pausadas")
+
+
+def test_abertas_e_pausadas_sao_neutras(pagina, logado):
+    """Pausada é neutro (a regra do Painel, a mesma das listas); só as finalizadas têm cor."""
+    html = _html(logado, responsavel=CICLANO)
+    kpis = html.split('class="me-kpis"', 1)[1].split('class="me-grade"', 1)[0]
+    assert "pn-kpi--critico" not in kpis and "pn-kpi--alerta" not in kpis
+    assert kpis.count("pn-kpi--neutro") == 3 and kpis.count("pn-kpi--ok") == 1
+
+
+def test_equipe_que_nao_e_dele_e_ignorada_com_aviso(pagina, logado):
+    """O texto que não é equipe dele (digitado e não confirmado, e o Enter na busca mandou) não esvazia o quadro: a
+    equipe sai do filtro e a página diz por quê, como o aviso do JS."""
+    for pedida in ("Equipe Fantasma", "SC Oeste 01"):           # a 2ª existe, mas é das usinas do Beltrano
+        html = _html(logado, responsavel=CICLANO, equipe=pedida, q="")
+        assert html.count("data-cartao=") == 4, pedida
+        assert f"A equipe {pedida} não é das usinas deste responsável" in html
+        assert 'id="me-eq" name="equipe" data-lista="me-equipes" value=""' in html
+    # com uma boa e uma de fora, vale a boa
+    html = _html(logado, responsavel=CICLANO, equipe=["SP Norte 02", "Equipe Fantasma"])
+    assert html.count("data-cartao=") == 2 and "A equipe Equipe Fantasma não é das usinas deste responsável" in html
+    # a equipe dele, mesmo com outra grafia, não leva aviso
+    html = _html(logado, responsavel=CICLANO, equipe="sp norte 02")
+    assert html.count("data-cartao=") == 2 and "não é das usinas deste responsável" not in html
+
+
+def test_varias_equipes_no_campo_com_o_separador_do_quadro(pagina, logado):
+    """Duas equipes (a volta do Gravar leva "A|B"): o campo as junta com o "|" do Quadro (`Q.SEP`), que é o que o
+    servidor separa, e não com ", "."""
+    html = _html(logado, responsavel=CICLANO, equipe=["SP Norte 01", "SP Norte 02"])
+    assert 'id="me-eq" name="equipe" data-lista="me-equipes" value="SP Norte 01|SP Norte 02"' in html
+    assert html.count("data-cartao=") == 4
+    html = _html(logado, responsavel=CICLANO, equipe="SP Norte 01|SP Norte 02")
+    assert html.count("data-cartao=") == 4 and "não é das usinas deste responsável" not in html
