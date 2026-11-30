@@ -1664,9 +1664,7 @@ FATOS = (
                     "(equipamentos_de diz de onde: fotografia, ocorrencias ou vazio); sem a tag, equipamentos_citados guarda o que "
                     "o COS cita pelo nome em referência curta (Inversor 2.7 → INV2.7, Cabine 2 → CAB2). O tipo pelo rótulo vira código "
                     "pelas normalizações. abertas_em na atualizacao é a hora do retrato: na falha da leitura, o de "
-                    "antes fica. Impacto, falha (texto livre), a última nota e o que se aguarda não entram (regra 8). "
-                    "furto (30/11/2026): o que o texto do time diz que foi furtado, só o código (FURTO_STRINGS, "
-                    "FURTO_CABOS, FURTO; vazio sem furto constatado), para o comentário do dia dizer o furto"),
+                    "antes fica. Impacto, falha (texto livre), a última nota e o que se aguarda não entram (regra 8)"),
     # o comentário de cada dia para a Plataforma de Performance (09/11/2026, o dono: "Eu só preciso que os comentários
     # cheguem ao cliente pra explicar corretamente porque a disponibilidade está baixa naquele dia"): derivado, no mesmo
     # livro, dos dois fatos acima
