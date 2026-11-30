@@ -3215,19 +3215,20 @@ fundo que nem quando vamos criar OS." O menu e a janela são da plataforma (Moni
   Nexus (`ponte.demandas_chamados`, pela cópia das demandas do sininho, sem esperar o banco), que põe no pedido do quadro
   `os_web.demandas_chamados` (`rotas_acomp.DEMANDAS`); o OS Creator sozinho não mostra nada.
 
-## A Inspeção nasce Corretiva no OS Creator Web (18/11/2026)
-- **A regra** (Levi: "para as próximas OSs de inspeção ... configure para o tipo de tarefa nascer como corretiva, o resto do
-  passado já se foi"): toda OS avulsa que pediria o tipo Inspeção nasce Corretiva (`api.tipo_que_nasce`, chamada pelo
-  `create_os_rpc`: Fila do PCM, Criar OS do zero, Clonar, Nova solicitação da Performance e da Engenharia). A Fila do PCM e
-  o Criar OS do zero não oferecem mais a Inspeção. A OS já criada não muda.
-- **O caso:** a OS 19361 (inspeção de inversor por alarme de ventoinha) nasceu Inspeção pela Fila do PCM (solicitação
-  4342). O técnico respondeu que era preciso abrir chamado, mas o App só pergunta "O equipamento ficou resolvido em
-  campo?" em corretiva, corretiva emergencial e religamento (`chamado_garantia.TIPOS_ORIGEM`), e o chamado não nasceu. A
-  administrativa dela foi criada à mão em 18/11/2026 (OS 19884, filha da 19361).
-- **O que não muda:** a inspeção de CHAMADO (o formulário do fabricante, `create_inspecao_chamado`, pelo
-  `create_planned_os`) segue Inspeção: é pelo tipo Inspeção que a administrativa dela nasce (o relógio do Nexus e o do
-  App). O "Inspeção e Normalização" do COS é outro tipo. A Inspeção Geral do Inversor da Performance já saía Corretiva
-  desde 29/10/2026.
+## A Inspeção no OS Creator Web: só a da Performance nasce Corretiva (18/11 e 30/11/2026)
+- **A regra de hoje:** a OS nasce com o tipo escolhido, a Inspeção também; a Fila do PCM e o Criar OS do zero oferecem
+  todos os tipos do Fracttal. Só a **Inspeção Geral do Inversor da Performance** nasce Corretiva, desde 29/10/2026, pelo
+  plano (`os_planos.TIPO_TAREFA_DO_PLANO`; Levi: "PERFORMANCE > INSPEÇÃO DO INVERSOR QUERO O TIPO DA TAREFA COMO
+  CORRETIVA!"), porque o App só pergunta "O equipamento ficou resolvido em campo?" (o que abre o chamado) em corretiva,
+  corretiva emergencial e religamento (`chamado_garantia.TIPOS_ORIGEM`).
+- **O que houve:** em 18/11/2026 (Levi: "para as próximas OSs de inspeção ... configure para o tipo de tarefa nascer como
+  corretiva"), depois da OS 19361 (inspeção de inversor por alarme de ventoinha, que nasceu Inspeção pela Fila do PCM e
+  não abriu o chamado), a troca foi posta em TODA OS avulsa (`create_os_rpc`) e a Inspeção saiu da Fila e do Criar do
+  zero. Em 30/11/2026 o Levi deu falta dela na Fila ("o tipo de tarefa inspeção sumiu da parte do PCM") e explicou o
+  pedido: "eu quis dizer da parte de performance -> inspeção de inversores meu amigo... não geral". A troca geral saiu e
+  a Inspeção voltou às duas listas.
+- **O que não muda:** a inspeção de CHAMADO (o formulário do fabricante, `create_inspecao_chamado`) segue Inspeção: é por
+  ela que a administrativa nasce. O "Inspeção e Normalização" do COS é outro tipo.
 - **Como provar:** `tests/test_oscreator_inspecao_corretiva_18_11.py`.
 
 ## Garantias: a equipe de chamados pela tela, o Clonar com a OS pai e o chamado no Raio X sem moldura (16/11/2026)

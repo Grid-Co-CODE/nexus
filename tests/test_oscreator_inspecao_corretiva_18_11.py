@@ -1,9 +1,8 @@
-"""A Inspeção nasce Corretiva no OS Creator Web (18/11/2026, Levi: "para as próximas OSs de inspeção ... configure para o
-tipo de tarefa nascer como corretiva"). A OS 19361 nasceu Inspeção pela Fila do PCM e o App não perguntou "resolvido em
-campo?", que só vale em corretiva, corretiva emergencial e religamento; o chamado do inversor não nasceu. Toda OS avulsa
-(`api.create_os_rpc`) troca a Inspeção pela Corretiva, e a Fila do PCM e o Criar OS do zero não oferecem mais a Inspeção.
-A inspeção de CHAMADO (o formulário do fabricante) segue Inspeção: é por ela que a administrativa nasce. O Fracttal é de
-mentira; nada vai à rede."""
+"""A Inspeção no OS Creator Web: só a inspeção de inversores da Performance nasce Corretiva (Levi, 30/11/2026: "eu quis
+dizer da parte de performance -> inspeção de inversores meu amigo... não geral"). De 18 a 30/11/2026 toda OS avulsa que
+pedia Inspeção nascia Corretiva, e a Fila do PCM e o Criar OS do zero não ofereciam a Inspeção ("o tipo de tarefa inspeção
+sumiu da parte do PCM"). A Inspeção Geral do Inversor da Performance nasce Corretiva pelo plano desde 29/10/2026
+(`os_planos.TIPO_TAREFA_DO_PLANO`); a inspeção de CHAMADO segue Inspeção. O Fracttal é de mentira; nada vai à rede."""
 import sys
 
 import pytest
@@ -17,17 +16,6 @@ if ponte.RAIZ_CLONE not in sys.path:
 import api  # noqa: E402 — o api.py do clone
 
 CORRETIVA, INSPECAO = api.TASK_TYPE_MAIN["Corretiva"], api.TASK_TYPE_MAIN["Inspeção"]
-
-
-@pytest.mark.parametrize("main_id,nome,esperado", [
-    (None, "Inspeção", (CORRETIVA, "Corretiva")), (INSPECAO, "Inspeção", (CORRETIVA, "Corretiva")),
-    (INSPECAO, "", (CORRETIVA, "Corretiva")), (None, " inspecao ", (CORRETIVA, "Corretiva")),
-    (api.TASK_TYPE_MAIN["Corretiva Emergencial"], "Corretiva Emergencial",
-     (api.TASK_TYPE_MAIN["Corretiva Emergencial"], "Corretiva Emergencial")),
-    (77001, "Inspeção e Normalização", (77001, "Inspeção e Normalização")),       # o tipo do COS é outro
-    (api.TASK_TYPE_MAIN["Administrativa"], "Administrativa", (api.TASK_TYPE_MAIN["Administrativa"], "Administrativa"))])
-def test_so_a_inspecao_vira_corretiva(main_id, nome, esperado):
-    assert api.tipo_que_nasce(main_id, nome) == esperado
 
 
 class _Pedido(Exception):
@@ -45,7 +33,7 @@ def _enviado(monkeypatch):
     return enviado
 
 
-def test_a_os_avulsa_de_inspecao_nasce_corretiva(monkeypatch):
+def test_a_os_avulsa_nasce_com_o_tipo_escolhido_a_inspecao_tambem(monkeypatch):
     enviado = _enviado(monkeypatch)
     ativo = {"id": 5, "code": "TST-INV1", "description": "Inversor 1.1"}
     with pytest.raises(_Pedido):
@@ -55,8 +43,20 @@ def test_a_os_avulsa_de_inspecao_nasce_corretiva(monkeypatch):
     with pytest.raises(_Pedido):
         api.create_os_rpc(ativo, "T", "Corretiva Emergencial", [])
     p = [e[0]["params"] for e in enviado]
-    assert [x["id_task_type_main"] for x in p] == [CORRETIVA, CORRETIVA, api.TASK_TYPE_MAIN["Corretiva Emergencial"]]
-    assert [x["tasks_types_main_description"] for x in p] == ["Corretiva", "Corretiva", "Corretiva Emergencial"]
+    assert [x["id_task_type_main"] for x in p] == [INSPECAO, INSPECAO, api.TASK_TYPE_MAIN["Corretiva Emergencial"]]
+    assert [x["tasks_types_main_description"] for x in p] == ["Inspeção", "Inspeção", "Corretiva Emergencial"]
+    assert not hasattr(api, "tipo_que_nasce")                  # a troca geral saiu
+
+
+def test_a_inspecao_de_inversores_da_performance_segue_corretiva():
+    import os_planos
+    plano = {"description": "[Grid Co.] - Inspeção Geral do Inversor", "id_task_type_main": INSPECAO,
+             "tasks_types_main_description": "Inspeção"}
+    saiu = os_planos.com_tipo_da_tarefa(plano)
+    assert saiu["id_task_type_main"] == CORRETIVA and saiu["tasks_types_main_description"] == "Corretiva"
+    outro = {"description": "[Grid Co.] - MPA - Inversor (Diurno)", "id_task_type_main": INSPECAO,
+             "tasks_types_main_description": "Inspeção"}
+    assert os_planos.com_tipo_da_tarefa(outro) is outro         # só a inspeção de inversores troca
 
 
 def test_a_inspecao_de_chamado_segue_inspecao(monkeypatch):
@@ -71,13 +71,13 @@ def test_a_inspecao_de_chamado_segue_inspecao(monkeypatch):
     assert planos and planos[0]["id_task_type_main"] == INSPECAO and planos[0]["tasks_types_main_description"] == "Inspeção"
 
 
-def test_a_fila_e_o_criar_do_zero_nao_oferecem_a_inspecao(tela, monkeypatch):
+def test_a_fila_e_o_criar_do_zero_oferecem_a_inspecao(tela, monkeypatch):
     c, _, _ = tela
     import catalogos
     tipos = {"tipos": [{"id": CORRETIVA, "description": "Corretiva"}, {"id": INSPECAO, "description": "Inspeção"},
                        {"id": 77001, "description": "Inspeção e Normalização"}], "c1": [], "c2": []}
     monkeypatch.setattr(catalogos, "tipos_classif", lambda *a, **k: tipos)
     j = c.get("/os/api/tradicional/tipos").get_json()
-    assert [t["description"] for t in j["tipos"]] == ["Corretiva", "Inspeção e Normalização"]
+    assert [t["description"] for t in j["tipos"]] == ["Corretiva", "Inspeção", "Inspeção e Normalização"]
     fonte = open(ponte.RAIZ_CLONE + "/os_web/rotas_solic.py", encoding="utf-8").read()
-    assert 't.get("description") != api.TIPO_QUE_VIRA_CORRETIVA' in fonte
+    assert 'tipos=[t.get("description") for t in (tipos.get("tipos") or []) if t.get("description")]' in fonte
