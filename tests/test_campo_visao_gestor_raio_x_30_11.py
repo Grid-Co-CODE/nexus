@@ -60,3 +60,24 @@ def test_tipos_abertos_na_manutencao():
                             [], set(), date(2026, 10, 21))[1]
     assert r["tipos_abertos"] == ["corretiva", "preventiva"]
     assert M._vazio()["tipos_abertos"] == []
+
+
+def test_ofensor_e_campo_juntos():
+    r = G.raio_x([_u(1, tipos=["preventiva"], atras=6)])
+    l = r["linhas"][0]
+    assert (l["alertas"], l["alerta"]) == (["ofensor", "campo"], "ofensor")
+    assert (r["n_ofensor"], r["n_campo"]) == (1, 1)
+
+
+def test_pr_igual_ao_previsto_nao_e_baixo_e_previsto_zero_e_sem_dado():
+    assert _l(_u(1, pr=79.0, prev=79.0))["pr_baixo"] is False
+    l = _l(_u(2, pr=70.0, prev=0))
+    assert (l["sem_dado"], l["alertas"]) == (True, [])
+
+
+def test_os_em_verificacao_nao_entra_nos_tipos_abertos():
+    t = {"fracttal_tarefa_id": 1, "os": 100, "fracttal_os_id": 50100, "tarefa_chave": D.tarefa_chave("x"),
+         "codigo_ativo": "THPN-ALT100-INVR1", "usina_id": 1, "data_id_programada": 20261020, "data_id_fim": 20261020,
+         "tipo_tarefa": "corretiva", "status_os": "em_verificacao", "estado_tarefa": "finalizada", "do_backoffice": 0}
+    r = M.tarefas_por_usina([t], [], set(), date(2026, 10, 21))[1]
+    assert (r["os_abertas"], r["tipos_abertos"]) == (1, [])
