@@ -3097,3 +3097,17 @@ A lista e a página da usina (`/t/campo/clima`, `/t/campo/clima/usina/<id>`) mor
 (o Mapa de risco saiu). Os endereços antigos `/t/performance/clima/...` respondem 308 (`torres/performance/mapa_tela.py`) e a
 marca de "performance/clima" vale para "campo/clima" (`setor_telas.RENOMEADAS`). Prova: `tests/test_torre_performance_clima*.py`
 e `tests/test_performance_etm.py` (os endereços antigos e o menu).
+
+## Minha equipe: as contas (30/11/2026)
+
+`nexus/campo/minha_equipe.py` reúne as contas puras (sem Flask, banco ou rede; o `hoje` e os ligadores entram de fora) da
+página Minha equipe (Levi, 30/11/2026: o supervisor vê o kanban do PCM só das usinas dele). O recorte é pela USINA do
+cadastro, nunca por `responsavel` da linha do PCM (é o gestor de contrato desde 09/10/2026) nem por `cluster` (pode vir vazio).
+- `usinas_do_responsavel`: as linhas da Visão com ele como Responsável O&M.
+- `recortar_semana`: cópia da semana só das usinas dele, com `_uid`/`_tid`; devolve também quantas linhas ficaram sem usina do cadastro.
+- `horas`: horas e contagens por estado do Quadro (abertas = não iniciada + em progresso); a duração "2,0" com vírgula é lida.
+- `pausadas`: Quadro "Pausada" + `todas_paradas`, uma por OS; a parada manda no motivo e nos dias; a do Quadro não tem dias (não se inventa).
+- `rondas_pela_falta`: "nunca" primeiro, depois mais dias sem ronda, "sem_dado" por último (a situação é a `_situacao_da_ronda` do Painel).
+- `backlog`: itens do Radar de Backlog das usinas dele, o mais velho em cima. `pendencias`: atrasadas + em verificação.
+- `equipes`: `cluster` do Quadro mais `equipe` do cadastro, sem repetir, ordem sem acento.
+Prova: `tests/test_campo_minha_equipe_contas_30_11.py`.
