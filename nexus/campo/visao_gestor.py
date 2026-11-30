@@ -206,3 +206,38 @@ def semana_detalhe(tarefas: list[dict] | None, uids: set[int], usina_de: Callabl
     if r["programadas"]:
         r["taxa"] = round(100 * r["executadas"] / r["programadas"])
     return r
+
+
+# chamado parado há tanto tempo sem atualização fica vermelho (Levi, 30/11/2026)
+DIAS_SEM_ATUALIZAR_CRITICO = 10
+
+
+def chamados(usinas: list[dict], ultimas: dict, hoje: date) -> dict:
+    """Os chamados em aberto por usina, o mais antigo primeiro (Levi, 30/11/2026: "a parte de chamados [...] mostrando
+    usina, chamado [...] quanto tempo ele está em aberto e qual foi a última atualização"; "em vez de botar atualizado há
+    tantos dias, bota uma coluna do lado"). Mesma seleção do quadro do Painel (`painel_responsavel.chamados`): só
+    `situacao == "aberto"` (concluído não entra; em verificação o Painel só conta) e o equipamento pelo `ativo`, sem a
+    marca. "Aberto há" é o `dias` do fato (a abertura até hoje); "Atualizado" é a última observação do OS Creator
+    (`ultimas`, {OS: "quando" ISO}) e, sem ela, a abertura. Chamado sem a data de abertura fica sem os dois números (não
+    se inventa) e vai para o fim."""
+    grupos = []
+    for u in usinas:
+        itens = []
+        for x in (u.get("chamados") or {}).get("lista") or ():
+            if x.get("situacao") != "aberto":
+                continue
+            aberto = x.get("dias")
+            obs = _dia((ultimas or {}).get(str(x.get("os"))))
+            atual = max((hoje - obs).days, 0) if obs else aberto
+            itens.append({"os": x.get("os"), "equipamento": x.get("ativo") or x.get("equip") or "equipamento",
+                          "status": x.get("status") or "", "aberto_ha": aberto, "atualizado_ha": atual,
+                          "atualizado_cor": "critico" if atual is not None and atual >= DIAS_SEM_ATUALIZAR_CRITICO else ""})
+        if not itens:
+            continue
+        itens.sort(key=lambda i: (i["aberto_ha"] is None, -(i["aberto_ha"] or 0), str(i["os"])))
+        grupos.append({"usina_id": u.get("usina_id"), "usina": u.get("usina"), "cliente": u.get("cliente") or "",
+                       "equipe": u.get("equipe") or "", "itens": itens})
+    grupos.sort(key=lambda g: (g["itens"][0]["aberto_ha"] is None, -(g["itens"][0]["aberto_ha"] or 0), str(g["usina"])))
+    todos = [i for g in grupos for i in g["itens"]]
+    return {"n": len(todos), "n_usinas": len(grupos),
+            "sem_atualizacao_10": sum(1 for i in todos if i["atualizado_cor"] == "critico"), "grupos": grupos}
