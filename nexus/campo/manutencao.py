@@ -72,7 +72,8 @@ def _vazio() -> dict:
             "atrasadas_os": 0, "maior_atraso": None,
             "lista_atrasadas": [], "todas_atrasadas": [], "vencem": 0, "paradas": 0, "motivo_comum": None,
             "lista_paradas": [], "todas_paradas": [], "os_verificacao": [], "os_nao_iniciadas": [], "os_em_execucao": [],
-            "zeladoria_proxima": None, "zeladoria_vencida": None, "zeladoria_ultima": None}
+            "zeladoria_proxima": None, "zeladoria_vencida": None, "zeladoria_ultima": None,
+            "tipos_abertos": []}
 
 
 def _min(a, b):
@@ -148,6 +149,8 @@ def tarefas_por_usina(tarefas, marcas: list[dict], os_de_chamado: set, hoje: dat
                 paradas.setdefault(m["usina_id"], []).append(m)
     for uid, r in out.items():
         r["os_abertas"], r["em_verificacao"] = len(abertas.get(uid, ())), len(verif.get(uid, ()))
+        # os tipos das OS abertas (Visão do gestor, 30/11/2026: o raio-x vê se há OS que mapeie o PR baixo)
+        r["tipos_abertos"] = sorted({t for o in abertas.get(uid, ()) for t in (info.get(o) or {}).get("tipos", ())})
         em_processo = abertas.get(uid, set()) - verif.get(uid, set())
         r["nao_iniciadas"] = len(em_processo - comecou)
         r["em_execucao"] = len(em_processo) - r["nao_iniciadas"]
