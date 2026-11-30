@@ -650,6 +650,32 @@ def tema_para_salvar(corpo: dict, atuais: list):
                 tipo_equipamento=str(c.get("tipo_equipamento") or "").strip(), subtarefas=subs, etiquetas=etq), ""
 
 
+def mensagem_juntas(res: dict, ids: list) -> dict:
+    """O resultado do `api.aprovar_solicitacoes_juntas` (várias SS numa OS, 30/11/2026) em uma frase, com as mesmas três saídas
+    do `mensagem_aprovacao`: a OS numerada; as tarefas sem OS (a fila as mostra e o Juntar de novo retoma); e o erro. `entraram`
+    = as SS que o Fracttal mostra ligadas à OS, lidas de volta; a que não aparece ligada é dita, e não some da fila."""
+    r = res or {}
+    os_ = r.get("os") if isinstance(r.get("os"), dict) else {}
+    folio = os_.get("wo_folio")
+    lista = ", ".join(str(i) for i in ids)
+    if r.get("ok") and folio:
+        ligadas = [str(i) for i in r.get("ligadas", ids)]
+        fora = [str(i) for i in r.get("fora", [])]
+        msg = "OS Nº %s criada com as solicitações %s." % (folio, ", ".join(ligadas) or lista)
+        if fora:
+            msg += (" Atenção: o Fracttal ainda não mostra %s ligada%s a ela — confira no Histórico de solicitações antes "
+                    "de juntar de novo." % (", ".join(fora), "s" if len(fora) > 1 else ""))
+        if r.get("aviso"):
+            msg += " " + str(r["aviso"])
+        return {"ok": True, "mensagem": msg, "folio": folio, "id_work_order": os_.get("id_work_order"),
+                "entraram": ligadas, "fora": fora}
+    if r.get("ok"):
+        return {"ok": False, "mensagem": "%s As solicitações %s continuam na fila — junte de novo, que retoma de onde parou."
+                                         % (r.get("aviso") or "A OS não recebeu número.", lista)}
+    return {"ok": False, "mensagem": "Não consegui juntar as solicitações %s. %s"
+                                     % (lista, str(r.get("erro") or "a API não disse o motivo."))}
+
+
 def mensagem_aprovacao(res: dict, id_code) -> dict:
     """O resultado do `api.aprovar_solicitacao` em uma frase.
 

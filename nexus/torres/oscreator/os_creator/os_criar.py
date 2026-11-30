@@ -573,7 +573,8 @@ def clonar_os(tarefas: list, id_responsible, responsible_name: str = "",
     """Cria UMA OS nova com TODAS as 'tarefas' dadas (cada uma: asset, tipo, descricao,
     subtarefas — formato de get_os_para_clonar). Fase 1: cria N tarefas pendentes. Fase 2:
     1 work_order_insert com as N → 1 OS multi-tarefa + responsável. Fase 3: etiquetas.
-    'note' (se preenchido) sobrescreve a observação de TODAS as tarefas; senão usa a de cada uma.
+    'note' (se preenchido) sobrescreve a observação de TODAS as tarefas; senão usa a de cada uma. Cada tarefa pode trazer o
+    seu 'id_request' (a SS dela: várias SS numa OS, 30/11/2026) e o 'registro' do kanban da tarefa que JÁ existe (não cria outra).
     Data programada: cada tarefa pode trazer seu próprio 'event_date' (datetime); 'scheduled_date'
     é o fallback p/ as que não tiverem (default de ambos = agora). 'prog_date' (datetime) separa a data PROGRAMADA da
     do evento (a solicitação aprovada na Fila do PCM nasce programada na data sugerida, 15/10/2026). 'duracao' (segundos)
@@ -588,7 +589,17 @@ def clonar_os(tarefas: list, id_responsible, responsible_name: str = "",
     # Fase 1 — cria as tarefas pendentes (uma por tarefa da OS de referência)
     id_tasks, erros = [], []
     dur_tarefa = {}                    # id da tarefa → o tempo dela (a OS leva a soma)
+    registros = {}                     # id da tarefa → o registro do kanban que já existia (não é lido de novo)
     for t in val:
+        # a tarefa que JÁ existe pendente no Fracttal (a de uma SS cuja aprovação parou no meio, 30/11/2026: juntar várias SS
+        # numa OS) entra na OS como está: criar outra para a mesma SS volta `unique_violation`
+        rec = t.get("registro")
+        if isinstance(rec, dict) and rec.get("id_task"):
+            idt = rec["id_task"]
+            id_tasks.append(idt)
+            registros[idt] = rec
+            dur_tarefa[idt] = api._segundos(rec.get("duration")) or t.get("duracao") or api.DURACAO_OS_AVULSA
+            continue
         try:
             # a classificação da OS de origem, resolvida no catálogo vivo. Sem isto a OS
             # clonada nascia com Tipo mas SEM Classificação 1 e 2 — e ninguém percebia até
@@ -607,7 +618,9 @@ def clonar_os(tarefas: list, id_responsible, responsible_name: str = "",
                                 note=(note or t.get("notas") or ""),
                                 event_date=(t.get("event_date") or scheduled_date),
                                 prog_date=t.get("prog_date"), duracao=t.get("duracao"),
-                                id_parent=id_parent, id_request=id_request)
+                                id_parent=id_parent,
+                                # cada tarefa com a SUA solicitação (várias SS numa OS, 30/11/2026); sem ela, a da chamada
+                                id_request=t.get("id_request", id_request))
             if os_.get("id_task"):
                 id_tasks.append(os_["id_task"])
                 dur_tarefa[os_["id_task"]] = t.get("duracao") or api.DURACAO_OS_AVULSA
@@ -627,7 +640,7 @@ def clonar_os(tarefas: list, id_responsible, responsible_name: str = "",
     # "nas SSs o tempo que aparece na OS do Fracttal permanece 10 min, porém nas tarefas aparece o tempo que foi solicitado") e as
     # etiquetas: a mesma de todos os caminhos (`os_juntar`), com as frases desta tela
     jun = os_juntar.juntar_em_os(id_tasks, dur_tarefa, id_responsible, responsible_name, etiqueta_ids=etiqueta_ids,
-                                 id_parent=id_parent, frases=os_juntar.FRASES_CLONAR)
+                                 id_parent=id_parent, registros=registros or None, frases=os_juntar.FRASES_CLONAR)
     if "id_work_order" not in jun:                       # a OS não saiu: as tarefas ficam pendentes no Fracttal
         return {"ok": True, "os": os_juntar.da_os(jun), "aviso": jun["aviso"],
                 "n_tarefas": len(val), "n_criadas": len(id_tasks)}

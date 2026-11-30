@@ -27,6 +27,7 @@
   var PERF = String(D.etiqueta_perf || 'PERFORMANCE').toUpperCase();
   var atual = null, tituloManual = false, subsDoBloco = false, obsOriginal = '', expandida = false;
   var etq = [], doTema = new Set(), tirados = new Set(), paiSel = null, paiRelogio = null, paiSeq = 0;
+  var marcadas = new Set(), JUNTAR_MAX = Number(D.juntar_max) || 20;
 
   var lista = $('fl_lista'), cont = $('fl_cont'), nada = $('fl_nada'), ficha = $('fl_ficha'), titulo = $('fl_titulo'),
       tituloEd = $('fl_titulo_ed'), orig = $('fl_orig'), obs = $('fl_obs'), ver = $('fl_ver'), resp = $('fl_resp'),
@@ -69,20 +70,42 @@
   function pintarLista() {
     lista.innerHTML = itens.map(function (f, i) {
       var t = temaDe(f.tema), chip = f.tema ? (t ? t.nome : f.tema) : 'sem tema';
-      return '<div class="spc-cel' + (f === atual ? ' on' : '') + (String(f.id) === leitura ? ' leitura' : '')
+      var so = String(f.id) === leitura, marcada = !so && marcadas.has(String(f.id));
+      // a marca para juntar várias numa OS (30/11/2026); a que está só para ler não junta
+      var marca = so ? '<b class="spc-num">Nº ' + esc(f.id) + '</b>'
+        : '<label class="spc-marca"><input type="checkbox" data-marca="' + esc(f.id) + '"' + (marcada ? ' checked' : '')
+          + ' aria-label="Marcar a solicitação Nº ' + esc(f.id) + ' para juntar numa OS"><b class="spc-num">Nº ' + esc(f.id) + '</b></label>';
+      return '<div class="spc-cel' + (f === atual ? ' on' : '') + (so ? ' leitura' : '') + (marcada ? ' marcada' : '')
         + '" role="option" tabindex="0" aria-selected="' + (f === atual) + '" data-i="' + i + '" title="Aberta em ' + esc(f.aberta) + '">'
-        + '<span class="spc-cel-topo"><b class="spc-num">Nº ' + esc(f.id) + '</b>' + pill(f.status, f.cor) + '</span>'
+        + '<span class="spc-cel-topo">' + marca + pill(f.status, f.cor) + '</span>'
         + '<span class="spc-cel-usina">' + esc(f.usina) + '</span>'
         + '<span class="spc-cel-ativo">' + esc(f.ativo) + '</span>'
         + '<span class="spc-cel-quem">' + esc(f.solicitante) + ' · ' + esc(f.quando) + '</span>'
         + '<span class="spc-chip' + (f.tema ? ' sim' : '') + '" title="' + esc(chip) + '">' + esc(chip) + '</span></div>';
     }).join('') || '<p class="spc-vazio">Nenhuma solicitação aguardando o PCM.</p>';
     contador();
+    pintarJuntar();
   }
   lista.addEventListener('click', function (e) {
+    if (e.target.closest('.spc-marca')) return;            // marcar não abre a ficha
     var c = e.target.closest('.spc-cel'); if (c) selecionar(itens[Number(c.dataset.i)]);
   });
+  lista.addEventListener('change', function (e) {
+    var id = e.target.getAttribute && e.target.getAttribute('data-marca');
+    if (!id) return;
+    if (e.target.checked) {
+      if (marcadas.size >= JUNTAR_MAX) {
+        e.target.checked = false;
+        SP.aviso('Uma OS junta até ' + JUNTAR_MAX + ' solicitações.', true);
+        return;
+      }
+      marcadas.add(id);
+    } else marcadas.delete(id);
+    var cel = e.target.closest('.spc-cel'); if (cel) cel.classList.toggle('marcada', e.target.checked);
+    pintarJuntar();
+  });
   lista.addEventListener('keydown', function (e) {
+    if (e.target.closest && e.target.closest('.spc-marca')) return;     // o espaço marca a caixa, não abre a ficha
     var i = itens.indexOf(atual);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
@@ -165,9 +188,19 @@
     editor.editavel(on);
     titulo.classList.toggle('travado', !on);
   }
+  // o título, o tema e as subtarefas que o PCM mexeu ficam com a solicitação: ao voltar a ela, e no Juntar (30/11/2026)
+  function guardarFicha() {
+    var f = atual;
+    if (!f || soLeitura()) return;
+    var t = (titulo.textContent || '').trim();
+    if (t && t !== '—') f.titulo = t;
+    if (tema.value !== (temaDe(f.tema) ? f.tema : '')) f.tema = tema.value;      // o tema fora da lista não vira 'sem tema'
+    if (editor.mexeu()) { f.subs = editor.itens(); f.subs_do_bloco = true; }
+  }
   function selecionar(f) {
     if (!tituloEd.hidden) fecharTitulo();
     if (!obs.readOnly) obs.blur();
+    if (f !== atual) guardarFicha();
     atual = f || null;
     pintarLista();
     nada.hidden = !!atual; ficha.hidden = !atual;
@@ -380,6 +413,7 @@
     var i = itens.indexOf(f);
     if (i < 0) return;
     itens.splice(i, 1);
+    marcadas.delete(String(f.id));
     if (String(f.id) === leitura) leitura = '';
     selecionar(itens[i] || itens[i - 1] || null);
   }
@@ -453,6 +487,134 @@
         f.status = x.j.status || f.status; f.cor = '';
         if (colunaDe(f) !== 'pendente') tirar(f); else pintarLista();
       });
+  });
+
+  // ── juntar várias solicitações numa OS (30/11/2026, o PCM: "Algumas pessoas solicitam várias SSs pra uma mesma OS, aí eu
+  // preciso fazer esse processo na mão pelo Fracttal"). No Fracttal: uma tarefa por SS, marcar nas Tarefas Pendentes, "Criar
+  // OS" e o técnico. Aqui: marcar na lista e criar pela janela; cada SS vira uma tarefa com o título e as subtarefas da ficha
+  // dela, e o que é da OS (técnico, data, tipo, classificações, etiquetas) vem da janela. ──
+  var jBarra = $('fl_juntar'), jN = $('fl_juntar_n'), jBtn = $('fl_juntar_btn'), jModal = $('fl_j_modal'),
+      jT = $('fl_j_t'), jAviso = $('fl_j_aviso'), jDica = $('fl_j_dica'), jLista = $('fl_j_lista'), jResp = $('fl_j_resp'),
+      jData = $('fl_j_data'), jTipo = $('fl_j_tipo'), jC1 = $('fl_j_c1'), jC2 = $('fl_j_c2'), jEtq = $('fl_j_etq'),
+      jOk = $('fl_j_ok'), jSel = [], jEtqIds = [];
+  jResp.innerHTML = resp.innerHTML; jTipo.innerHTML = tipo.innerHTML; jC1.innerHTML = c1.innerHTML; jC2.innerHTML = c2.innerHTML;
+  function marcadasNaLista() {
+    return itens.filter(function (f) { return marcadas.has(String(f.id)) && String(f.id) !== leitura; });
+  }
+  function pintarJuntar() {
+    var n = marcadasNaLista().length;
+    jBarra.hidden = !n;
+    jN.textContent = n === 1 ? '1 marcada · marque mais uma' : n + ' marcadas';
+    jBtn.disabled = n < 2;
+  }
+  $('fl_juntar_limpar').addEventListener('click', function () { marcadas.clear(); pintarLista(); });
+  function distintos(l, chave) {
+    var v = []; l.forEach(function (f) { var x = String(f[chave] || '').trim(); if (x && v.indexOf(x) < 0) v.push(x); });
+    return v;
+  }
+  function etiquetasDe(f) {          // as do tema dela (a regra da ficha: `etqDoTema`), pelo nome
+    var t = temaDe(f.tema);
+    if (t && t.etiquetas) return t.etiquetas.map(up);
+    return ((t && t.perf_tema) || f.perf_ativo) ? [PERF] : [];
+  }
+  function abrirJuntar() {
+    guardarFicha();
+    jSel = marcadasNaLista();
+    if (jSel.length < 2) return;
+    jT.textContent = 'Criar uma OS com ' + jSel.length + ' solicitações';
+    var usinas = distintos(jSel, 'usina'), ativos = distintos(jSel, 'ativo');
+    jAviso.hidden = usinas.length < 2;
+    jAviso.textContent = usinas.length < 2 ? '' : 'Atenção: são de ' + usinas.length + ' usinas diferentes ('
+      + usinas.join(', ') + '). A OS vai levar uma tarefa em cada uma — confira se é isso mesmo.';
+    jDica.textContent = (ativos.length > 1 ? 'Ativos diferentes: cada solicitação vira uma tarefa no ativo dela. '
+      : 'Todas no mesmo ativo: cada solicitação vira uma tarefa nele. ')
+      + 'O título e as subtarefas são os da ficha de cada uma.';
+    var sem = jSel.filter(function (f) { return !f.ativo_ok; });
+    jLista.innerHTML = jSel.map(function (f) {
+      return '<div class="spc-j-item"><span class="spc-j-item-t">Nº ' + esc(f.id) + ' · ' + esc(f.titulo || f.titulo_orig || '—') + '</span>'
+        + '<span class="spc-j-item-sub">' + esc(f.usina) + ' · ' + esc(f.ativo) + (f.ativo_ok ? '' : ' · ativo fora do catálogo') + '</span>'
+        + '<span class="spc-tempo" title="Tempo estimado desta tarefa (HH:mm)"><input type="text" inputmode="numeric" maxlength="5" autocomplete="off"'
+        + ' data-tempo="' + esc(f.id) + '" value="' + hhmm(TEMPO_PADRAO) + '" aria-label="Tempo estimado da solicitação Nº ' + esc(f.id) + ' (HH:mm)"></span></div>';
+    }).join('');
+    if (sem.length) {
+      jAviso.hidden = false;
+      jAviso.textContent = (jAviso.textContent ? jAviso.textContent + ' ' : '') + 'Sem o ativo no catálogo: Nº '
+        + sem.map(function (f) { return f.id; }).join(', ') + '. Recarregue os ativos antes; com elas, nada é criado.';
+    }
+    // o técnico: o sugerido, se todas sugerem o mesmo e ele está na lista
+    var tecs = distintos(jSel, 'tecnico'), achou = '';
+    if (tecs.length === 1) {
+      for (var i = 0; i < jResp.options.length; i++) {
+        if (jResp.options[i].value && jResp.options[i].text.trim().toLowerCase() === tecs[0].toLowerCase()) { achou = jResp.options[i].value; break; }
+      }
+    }
+    jResp.value = achou;
+    var datas = jSel.map(function (f) { return f.data_sug_iso || ''; }).filter(Boolean).sort();
+    jData.value = datas[0] || '';
+    jTipo.value = temOpcao(jTipo, D.tipo_padrao) ? D.tipo_padrao : (jTipo.options[0] ? jTipo.options[0].value : '');
+    jC1.value = temOpcao(jC1, D.classif1_padrao) ? D.classif1_padrao : '';
+    var discs = distintos(jSel.map(function (f) { return {d: (temaDe(f.tema) || {}).disciplina || ''}; }), 'd');
+    jC2.value = discs.length === 1 && temOpcao(jC2, discs[0]) ? discs[0] : '';
+    var nomes = [];
+    jSel.forEach(function (f) { etiquetasDe(f).forEach(function (n) { if (nomes.indexOf(n) < 0) nomes.push(n); }); });
+    var achadas = nomes.map(function (n) { return ETQ.filter(function (e) { return up(e.nome) === n; })[0]; }).filter(Boolean);
+    jEtqIds = achadas.map(function (e) { return e.id; });
+    jEtq.textContent = achadas.length ? achadas.map(function (e) { return e.nome; }).join(', ') + ' (dos temas)' : 'nenhuma (os temas não pedem)';
+    jOk.disabled = false;
+    jModal.hidden = false;
+    // o foco na janela, e não no Técnico: a busca dele abre a lista ao ganhar o foco e cobria a janela (30/11/2026)
+    jModal.querySelector('[role=dialog]').focus();
+  }
+  function fecharJuntar() { jModal.hidden = true; }
+  jBtn.addEventListener('click', abrirJuntar);
+  jModal.addEventListener('click', function (e) { if (e.target.hasAttribute('data-fechar')) fecharJuntar(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !jModal.hidden) fecharJuntar(); });
+  jLista.addEventListener('change', function (e) {             // o que não é tempo volta ao padrão
+    if (!e.target.hasAttribute('data-tempo')) return;
+    var m = lerTempo(e.target.value);
+    e.target.value = hhmm(m == null ? TEMPO_PADRAO : m);
+  });
+  jOk.addEventListener('click', function () {
+    if (!jResp.value) {
+      SP.aviso('Escolha o técnico da OS. Sem ele as tarefas nascem e NÃO viram OS numerada — ficam pendentes no kanban do '
+               + 'Fracttal e ninguém as vê.', true);
+      return;
+    }
+    if (jSel.some(function (f) { return !f.ativo_ok; })) {
+      SP.aviso('Há solicitação sem o ativo no catálogo. Recarregue os ativos e tente de novo.', true);
+      return;
+    }
+    var itensJ = {}, total = 0;
+    jSel.forEach(function (f) {
+      var campo = jLista.querySelector('[data-tempo="' + String(f.id).replace(/"/g, '') + '"]');
+      var m = campo ? lerTempo(campo.value) : null;
+      m = m == null ? TEMPO_PADRAO : m;
+      total += m;
+      itensJ[String(f.id)] = {titulo: (f.titulo || f.titulo_orig || '').trim(), subtarefas: f.subs || [],
+                              duracao: m !== TEMPO_PADRAO ? m * 60 : null};
+    });
+    var quando = jData.value ? ', programada para ' + dataSug({data_sug_iso: jData.value}) : ' (sem data: programada para agora)';
+    var usinas = distintos(jSel, 'usina');
+    if (!window.confirm('Criar UMA OS com as ' + jSel.length + ' solicitações (Nº ' + jSel.map(function (f) { return f.id; }).join(', ')
+                        + ')' + quando + ', técnico ' + jResp.options[jResp.selectedIndex].text + ', tempo total ' + hhmm(total)
+                        + (usinas.length > 1 ? ', em ' + usinas.length + ' usinas diferentes' : '')
+                        + '?\n\nA API do Fracttal NÃO edita OS já criada — confira antes.')) return;
+    jOk.disabled = true;
+    SP.pedir('/os/api/solic/juntar', {
+      ids: jSel.map(function (f) { return f.id; }), itens: itensJ, id_responsible: jResp.value,
+      responsavel: jResp.options[jResp.selectedIndex].text, data_programada: jData.value, tipo: jTipo.value,
+      classif1: jC1.value, classif2: jC2.value, etiquetas: jEtqIds
+    }, 'Criando a OS no Fracttal…').then(function (x) {
+      jOk.disabled = false;
+      if (!x.ok) { SP.aviso(x.j.erro || 'Não consegui criar a OS.', true); return; }
+      fecharJuntar();
+      SP.aviso(x.j.mensagem || ('OS ' + x.j.folio + ' criada.'), !!(x.j.fora && x.j.fora.length) || !!x.j.anexos_falhas);
+      var foram = (x.j.entraram || []).map(String);
+      jSel.forEach(function (f) { marcadas.delete(String(f.id)); });
+      var ficou = atual && foram.indexOf(String(atual.id)) < 0 ? atual : null;
+      itens = itens.filter(function (f) { return foram.indexOf(String(f.id)) < 0; });
+      if (atual && !ficou) { atual = null; selecionar(itens[0] || null); } else pintarLista();
+    });
   });
 
   pintarLista();

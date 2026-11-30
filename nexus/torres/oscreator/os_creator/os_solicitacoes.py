@@ -208,6 +208,81 @@ def aprovar_solicitacao(asset: dict, descricao: str, subtarefas: list, id_reques
             "n_tarefas": 1, "n_criadas": 1 if idwo else 0}
 
 
+def _tarefas_das_solicitacoes(ids) -> dict:
+    """{id da SS: a tarefa pendente que JÁ existe para ela}, numa leitura só do kanban (o `_tarefa_da_solicitacao` de várias)."""
+    alvos = {str(i) for i in ids or [] if i}
+    if not alvos:
+        return {}
+    res = api._rpc_call(api.RPC_KANBAN, {"page": 1, "limit": 500, "start": 0, "append": True,
+                                         "is_tree": False, "id_type_item": 0, "filter": [],
+                                         "group": {}, "sort": []})
+    data = res.get("data") if isinstance(res, dict) else res
+    out = {}
+    for t in (data if isinstance(data, list) else []):
+        if isinstance(t, dict) and str(t.get("id_request") or "") in alvos:
+            out[str(t["id_request"])] = t
+    return out
+
+
+JUNTAR_MAX = 20          # SS numa OS só: a OS com 20 tarefas já é um dia inteiro de campo
+
+
+def aprovar_solicitacoes_juntas(itens: list, id_responsible, responsible_name: str = "", tipo: str = "Corretiva",
+                                etiqueta_ids: list = None, classif=None, prog_date: datetime = None) -> dict:
+    """VÁRIAS solicitações numa OS numerada só (30/11/2026; o PCM: "Algumas pessoas solicitam várias SSs pra uma mesma OS, aí
+    eu preciso fazer esse processo na mão pelo Fracttal"). É o caminho do Fracttal web, feito daqui: cada SS vira a SUA tarefa
+    pendente (ligada a ela pelo `id_request`, como no `aprovar_solicitacao`), e as tarefas viram UMA OS com o técnico — o
+    "Criar OS" das Tarefas Pendentes com várias marcadas, que é o `_work_order_insert` com todas (`os_juntar`).
+
+    `itens` = [{asset, descricao, subtarefas, id_request, note, duracao}]. Antes de criar qualquer coisa, confere que nenhuma
+    já virou OS (a lista da tela pode estar velha: recusa todas, dizendo quais). A SS cuja aprovação parou no meio (a tarefa
+    existe, a OS não) entra com a tarefa que já tem. Depois de criar, relê cada SS e diz quais o Fracttal mostra ligadas à OS
+    (`ligadas`) e quais não (`fora`): conferir depois de gravar.
+    → o envelope do `clonar_os` + {'ligadas': [nº], 'fora': [nº]}."""
+    itens = [i for i in (itens or []) if i.get("id_request")]
+    n = len(itens)
+    if n < 2:
+        return {"ok": False, "erro": "Marque pelo menos duas solicitações para juntar numa OS.", "n_tarefas": n, "n_criadas": 0}
+    if n > api.JUNTAR_MAX:
+        return {"ok": False, "erro": "Uma OS junta até %d solicitações; marque menos." % api.JUNTAR_MAX, "n_tarefas": n,
+                "n_criadas": 0}
+    if not id_responsible:
+        return {"ok": False, "erro": "Escolha o técnico: sem ele as tarefas nascem e NÃO viram OS numerada.",
+                "n_tarefas": n, "n_criadas": 0}
+    ja = []
+    for i in itens:
+        try:
+            row = api._solicitacao_row(i["id_request"]) or {}
+        except FracttalError:
+            row = {}
+        if row.get("id_work_order"):
+            ja.append("%s (OS %s)" % (i["id_request"], row.get("wo_folio") or row.get("id_work_order")))
+    if ja:
+        return {"ok": False, "n_tarefas": n, "n_criadas": 0,
+                "erro": "Já viraram OS: %s. Nada foi criado; atualize a fila e marque de novo." % ", ".join(ja)}
+    try:
+        existentes = api._tarefas_das_solicitacoes([i["id_request"] for i in itens])
+    except FracttalError:
+        existentes = {}         # sem a checagem, o caminho normal; o pior caso é o `unique_violation` daquela SS
+    c1, c2 = (classif or ("", ""))
+    tarefas = [{"asset": i["asset"], "tipo": tipo, "descricao": i.get("descricao") or "", "classif_1": c1, "classif_2": c2,
+                "subtarefas": i.get("subtarefas") or [], "prog_date": prog_date, "duracao": i.get("duracao"),
+                "notas": i.get("note") or "", "id_request": i["id_request"], "code": "SS %s" % i["id_request"],
+                "registro": existentes.get(str(i["id_request"]))} for i in itens]
+    res = api.clonar_os(tarefas, id_responsible, responsible_name, etiqueta_ids=etiqueta_ids)
+    idwo = ((res or {}).get("os") or {}).get("id_work_order")
+    if idwo:
+        ligadas, fora = [], []
+        for i in itens:
+            try:
+                row = api._solicitacao_row(i["id_request"]) or {}
+            except FracttalError:
+                row = {}
+            (ligadas if str(row.get("id_work_order") or "") == str(idwo) else fora).append(i["id_request"])
+        res = dict(res, ligadas=ligadas, fora=fora)
+    return res
+
+
 # ── Histórico de Solicitações (work requests) ─────────────────────────────────
 RPC_REQ_LIST = "requests.requests_list"
 # requests_x_status_description (string estável) → rótulo PT. OT = Ordem de Trabalho (= OS).

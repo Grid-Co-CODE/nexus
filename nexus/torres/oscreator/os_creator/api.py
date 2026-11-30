@@ -1265,7 +1265,8 @@ from os_historico import (  # noqa: E402,F401
 from os_solicitacoes import (  # noqa: E402,F401
     REQ_STATUS, RPC_REQ_INSERT, RPC_REQ_LIST, RPC_REQ_STATUS_INSERT, RPC_REQ_STATUS_LIST, RPC_REQ_TYPES,
     RPC_REQ_TYPES_1, RPC_REQ_TYPES_2, RPC_REQ_UPDATE, STATUS_SOLICITACAO, _cor_de, _req_row_to_d, _req_status_label,
-    _req_type_list, _solicitacao_row, _tarefa_da_solicitacao, aprovar_solicitacao, cancelar_solicitacao,
+    _req_type_list, _solicitacao_row, _tarefa_da_solicitacao, _tarefas_das_solicitacoes, aprovar_solicitacao,
+    aprovar_solicitacoes_juntas, JUNTAR_MAX, cancelar_solicitacao,
     create_solicitacao, create_solicitacoes_bulk, editar_observacao_solicitacao, get_request_types,
     get_solicitacao_por_os, list_minhas_solicitacoes, mudar_status_solicitacao, status_solicitacao_catalogo)
 from os_criar import (  # noqa: E402,F401

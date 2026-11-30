@@ -27,6 +27,13 @@
   <div class="spc-corpo">
     <aside class="spc-lista" aria-label="Aguardando aprovação">
       <div class="spc-cabcol">AGUARDANDO APROVAÇÃO</div>
+      {# várias SS numa OS só (30/11/2026, o PCM: "não consigo juntar todas as SS em uma OS só no Nexus"): marcar na lista e
+         criar a OS pela janela do Juntar, como o "Criar OS" das Tarefas Pendentes do Fracttal #}
+      <div class="spc-juntar" id="fl_juntar" hidden>
+        <span class="spc-juntar-n" id="fl_juntar_n" aria-live="polite"></span>
+        <button type="button" class="spc-btn-aprovar spc-btn-aprovar--baixo" id="fl_juntar_btn">Criar uma OS com as selecionadas</button>
+        <button type="button" class="spc-link-btn" id="fl_juntar_limpar">Desmarcar</button>
+      </div>
       <div class="spc-lista-itens" id="fl_lista" role="listbox" aria-label="Solicitações pendentes"></div>
     </aside>
     <div class="spc-det" id="fl_det">
@@ -113,11 +120,38 @@
   </div>
 </div>
 
+<div class="spc-modal" id="fl_j_modal" hidden>
+  <div class="spc-modal-fundo" data-fechar></div>
+  <div class="spc-modal-card spc-modal-card--juntar" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="fl_j_t">
+    <h2 class="spc-modal-t" id="fl_j_t">Criar uma OS com as solicitações</h2>
+    <p class="spc-alerta" id="fl_j_aviso" hidden></p>
+    <p class="spc-dica" id="fl_j_dica"></p>
+    <div class="spc-j-lista" id="fl_j_lista"></div>
+    <div class="spc-linhas spc-linhas--juntar">
+      <label class="spc-fixo" for="fl_j_resp">Técnico:</label>
+      <div class="spc-inline"><select id="fl_j_resp" data-busca="1" aria-label="Técnico responsável pela OS"></select></div>
+      <label class="spc-fixo" for="fl_j_data">Data:</label>
+      <div class="spc-inline spc-inline--data"><input type="datetime-local" id="fl_j_data" aria-label="Data programada da OS"
+        title="a mais cedo das datas sugeridas: a OS nasce programada nela; clique para trocar"></div>
+      <label class="spc-fixo" for="fl_j_tipo">Tipo de tarefa:</label>
+      <div class="spc-inline"><select id="fl_j_tipo"></select></div>
+      <label class="spc-fixo" for="fl_j_c1">Classificação 1:</label>
+      <div class="spc-inline"><select id="fl_j_c1"></select></div>
+      <label class="spc-fixo" for="fl_j_c2">Classificação 2:</label>
+      <div class="spc-inline"><select id="fl_j_c2"></select></div>
+      <span class="spc-fixo">Etiquetas:</span>
+      <p class="spc-dica spc-j-etq" id="fl_j_etq"></p>
+    </div>
+    <div class="spc-modal-acoes"><button type="button" class="spc-btn-sec" data-fechar>Cancelar</button>
+      <button type="button" class="spc-btn-aprovar spc-btn-aprovar--baixo" id="fl_j_ok">Criar a OS</button></div>
+  </div>
+</div>
+
 <script type="application/json" id="fl_dados">{{ {
   "fichas": fichas, "sel": sel, "leitura": leitura, "n_hoje": n_hoje,
   "pessoas": pessoas, "etiquetas": etiquetas, "tipos": tipos, "cl1": cl1, "cl2": cl2, "status": status,
   "temas": temas, "tipos_sub": tipos_sub, "tipo_padrao": tipo_padrao, "classif1_padrao": classif1_padrao,
-  "nenhuma": nenhuma, "etiqueta_perf": etiqueta_perf, "tempo_padrao": tempo_padrao}|tojson }}</script>
+  "nenhuma": nenhuma, "etiqueta_perf": etiqueta_perf, "tempo_padrao": tempo_padrao, "juntar_max": juntar_max}|tojson }}</script>
 {% endblock %}
 
 {% block scripts %}

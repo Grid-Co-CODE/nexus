@@ -312,6 +312,24 @@ body.os-form select.spc-sub-tipo:hover{color:var(--spc-tinta);border-bottom:1px 
 .spc-negado-txt{margin:0 0 10px;color:var(--spc-tinta);font-size:13.5px;line-height:1.5}
 .spc-negado a{color:var(--spc-verde);font-weight:600}
 
+/* ── juntar várias SS numa OS (30/11/2026): a marca na lista, a barra de cima e a janela ── */
+.spc-marca{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.spc-marca input{width:18px;height:18px;margin:0;accent-color:var(--spc-verde);cursor:pointer}
+.spc-cel.marcada{background:var(--spc-verde-suave)}
+.spc-juntar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;background:var(--spc-sup);border-bottom:1px solid var(--spc-risco)}
+.spc-juntar-n{color:var(--spc-tinta);font-size:12.5px;font-weight:600}
+.spc-juntar .spc-btn-aprovar{min-height:36px}
+.spc-modal-card--juntar{width:min(640px,100%)}
+.spc-j-lista{display:flex;flex-direction:column;border:1px solid var(--spc-risco);border-radius:10px;max-height:38vh;overflow:auto}
+.spc-j-item{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--spc-risco)}
+.spc-j-item:last-child{border-bottom:none}
+.spc-j-item-t{color:var(--spc-forte);font-size:13px;font-weight:600;word-break:break-word}
+.spc-j-item-sub{grid-column:1;color:var(--spc-mudo);font-size:11.5px;word-break:break-word}
+.spc-j-item .spc-tempo{grid-column:2;grid-row:1 / span 2}
+.spc-j-item .spc-tempo input{width:64px;text-align:center}
+.spc-linhas--juntar{margin-top:10px}
+.spc-j-etq{margin:0}
+
 /* ── telas estreitas: a lista vai para cima e a ficha embaixo; o kanban vira uma coluna ── */
 @media (max-width:900px){
   .spc-fila,.spc-painel,.spc-temas{height:auto}

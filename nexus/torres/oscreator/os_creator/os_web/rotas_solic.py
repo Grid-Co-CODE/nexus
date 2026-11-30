@@ -413,7 +413,7 @@ def fila():
         status=[{"id": i, "cod": cod, "rot": rot} for i, cod, rot in status],
         temas=sw.temas_da_fila(), tipos_sub=sw.TIPOS_SUB, tipo_padrao=sw.TIPO_PADRAO,
         classif1_padrao=sw.CLASSIF1_PADRAO, nenhuma=sw.SEM_CLASSIF, etiqueta_perf=sp.ETIQUETA_PERFORMANCE,
-        tempo_padrao=api.DURACAO_OS_AVULSA,
+        tempo_padrao=api.DURACAO_OS_AVULSA, juntar_max=api.JUNTAR_MAX,
         # de quando é o catálogo de ativos (as duas horas no `title`, Ruling AL) e se o servidor lê os novos sozinho (o link
         # dele demora segundos, não minutos); na volta do link do catálogo, o desfecho da busca dos novos, e a leitura recusada
         # ou o download que falhou, com o texto do SERVIDOR: a URL só traz o sinal (`?recusa=1`, `?falha=1`), e nenhum texto
@@ -512,6 +512,92 @@ def api_aprovar(id_code):
             pass
     if out.get("ok") or (res or {}).get("ok"):
         _esquecer_lista()              # nasceu OS (ou a tarefa): a solicitação saiu da fila para todo mundo
+    return (jsonify(out), 200) if out.get("ok") else (jsonify({"erro": out["mensagem"]}), 400)
+
+
+@bp.route("/api/solic/juntar", methods=["POST"])
+@exige_sessao
+def api_juntar():
+    """VÁRIAS solicitações numa OS só (30/11/2026, o PCM: "Algumas pessoas solicitam várias SSs pra uma mesma OS, aí eu preciso
+    fazer esse processo na mão pelo Fracttal, porque não consigo juntar todas as SS em uma OS só no Nexus"). No Fracttal web ela
+    cria uma tarefa por SS, marca as que vão juntas nas Tarefas Pendentes e clica em "Criar OS" com o técnico; aqui é o mesmo
+    caminho (`api.aprovar_solicitacoes_juntas`). O que é da OS inteira (técnico, data, tipo, classificações, etiquetas) vem da
+    janela do Juntar; o título, as subtarefas e o tempo de cada SS, da ficha dela (`itens`), e sem eles, os da ficha lida aqui.
+    O ativo de cada uma é resolvido AQUI, como no aprovar. Nada é criado se alguma SS não tiver o ativo no catálogo."""
+    negado = _sem_area_pcm_api()
+    if negado:
+        return negado
+    corpo = request.get_json(silent=True) or {}
+    ids = []
+    for x in corpo.get("ids") or []:
+        x = str(x).strip()
+        if x and x not in ids:
+            ids.append(x)
+    if len(ids) < 2:
+        return jsonify({"erro": "Marque pelo menos duas solicitações para juntar numa OS."}), 400
+    if len(ids) > api.JUNTAR_MAX:
+        return jsonify({"erro": "Uma OS junta até %d solicitações; marque menos." % api.JUNTAR_MAX}), 400
+    if not corpo.get("id_responsible"):
+        return jsonify({"erro": "Escolha o técnico da OS. Sem ele as tarefas nascem e NÃO viram OS numerada — ficam "
+                                "pendentes no kanban do Fracttal e ninguém as vê."}), 400
+    prog = None
+    if str(corpo.get("data_programada") or "").strip():
+        prog = sw.data_programada_escolhida(corpo.get("data_programada"))
+        if prog is None:
+            return jsonify({"erro": "Data programada inválida: escolha o dia e a hora no campo Data."}), 400
+    pedidos = corpo.get("itens") if isinstance(corpo.get("itens"), dict) else {}
+    itens, sols, sugeridas = [], [], []
+    for idc in ids:
+        row = api._solicitacao_row(idc)
+        if not row:
+            return jsonify({"erro": "Não achei a solicitação nº %s. Nada foi criado." % idc}), 404
+        s = sw.linha(api._req_row_to_d(row, api._code_to_loc()))
+        asset = _ativo_para_aprovar(s)
+        if not asset:
+            return jsonify({"erro": "Solicitação %s: %s Nada foi criado." % (idc, sw.ERRO_SEM_ASSET)}), 400
+        p = pedidos.get(idc) if isinstance(pedidos.get(idc), dict) else {}
+        subs = p.get("subtarefas")
+        if subs is None:      # sem a ficha: a do supervisor (o bloco [PCM]) ou a do tema, como a ficha mostra
+            subs = (sw.subs_para_api(s.get("_subs")) if s.get("_subs") else None) or \
+                sw.subtarefas_do_tema(s.get("_tema") or "", asset.get("tipo") or "")
+        else:
+            subs = sw.subs_para_api(subs) or sp.subtarefas_base()
+        dur = None
+        if p.get("duracao") not in (None, ""):
+            dur = sw.duracao_escolhida(p.get("duracao"))
+            if dur is None:
+                return jsonify({"erro": "Solicitação %s: tempo estimado inválido (de 00:01 a 23:59). Nada foi criado."
+                                        % idc}), 400
+        titulo = str(p.get("titulo") or "").strip() or sw.ficha(s, asset)["titulo"]
+        itens.append({"asset": asset, "descricao": titulo, "subtarefas": subs, "id_request": s.get("id_code") or idc,
+                      "note": sp.sem_bloco(s.get("observacao") or ""), "duracao": dur})
+        sols.append(s)
+        sugeridas.append(sw.data_sugerida_dt(s.get("_data_sug")))
+    if prog is None:          # sem a data da janela: a mais cedo das sugeridas (sem nenhuma, agora)
+        prog = min((d for d in sugeridas if d), default=None)
+    res = api.aprovar_solicitacoes_juntas(
+        itens, corpo.get("id_responsible"), corpo.get("responsavel") or "", tipo=corpo.get("tipo") or sw.TIPO_PADRAO,
+        etiqueta_ids=corpo.get("etiquetas") or None, classif=(corpo.get("classif1") or "", corpo.get("classif2") or ""),
+        prog_date=prog)
+    out = sw.mensagem_juntas(res, ids)
+    if out.get("ok"):
+        out["programada"] = prog.strftime("%d/%m/%Y %H:%M") if prog else ""
+        out = _levar_anexos_de_varias(out, [s.get("id_code") or i for s, i in zip(sols, ids)])
+    lista_central.criadas(res)
+    if out.get("ok") and AO_APROVAR is not None:
+        conta = session.get("conta") or {}
+        entraram = {str(x) for x in out.get("entraram") or []}
+        for s in sols:
+            if str(s.get("id_code")) not in entraram:
+                continue
+            try:
+                AO_APROVAR({"solicitacao": s.get("id_code"), "solicitante": s.get("criado_por") or "",
+                            "folio": out.get("folio"), "id_work_order": out.get("id_work_order"),
+                            "aprovador": conta.get("nome") or "", "aprovador_email": conta.get("email") or ""})
+            except Exception:          # noqa: BLE001 — o aviso nunca derruba a aprovação (a OS já nasceu no Fracttal)
+                pass
+    if out.get("ok") or (res or {}).get("ok"):
+        _esquecer_lista()
     return (jsonify(out), 200) if out.get("ok") else (jsonify({"erro": out["mensagem"]}), 400)
 
 
@@ -634,6 +720,37 @@ def _levar_anexos(out: dict, id_code) -> dict:
         resultados = reg.anexar(alvos, anexos_ok, api.attach_imagem_os, api._ids_tarefas_da_os, mapa=ex.map)
     solic_anexos.apagar(id_code, [r["nome"] for r in resultados if r["ok"] and not r["falhas"]])
     return reg.com_anexos(out, resultados, len(anexos_ok))
+
+
+def _levar_anexos_de_varias(out: dict, ids: list) -> dict:
+    """Os anexos guardados de cada SS juntada sobem na OS (como o `_levar_anexos` de uma): na tarefa da SS quando a OS tem uma
+    tarefa por SS, na mesma ordem (o `os_juntar` casa assim as fotos); senão, na 1ª tarefa da OS. Uma mensagem só, no fim."""
+    if not out.get("id_work_order"):
+        return out
+    guardados = [(i, g) for i in ids for g in solic_anexos.listar(i)]
+    if not guardados:
+        return out
+    try:
+        tarefas = api._ids_tarefas_da_os(out["id_work_order"]) or []
+    except Exception:                  # noqa: BLE001 — o reg.anexar diz a falha de cada envio
+        tarefas = None
+    alvos = [{"folio": out.get("folio"), "id_work_order": out["id_work_order"]}]
+    resultados = []
+    with api._ExecutorComContexto(max_workers=reg.ENVIOS_PARALELOS) as ex:
+        for k, i in enumerate(ids):
+            meus = [g for j, g in guardados if j == i]
+            if not meus:
+                continue
+            if tarefas is not None and len(tarefas) == len(ids):
+                def da_os(_wo, t=tarefas[k]):
+                    return [t]
+            else:
+                da_os = api._ids_tarefas_da_os
+            anexos_ok = [dict(g, bytes=solic_anexos.ler(i, g["nome"])) for g in meus]
+            rs_ = reg.anexar(alvos, anexos_ok, api.attach_imagem_os, da_os, mapa=ex.map)
+            solic_anexos.apagar(i, [r["nome"] for r in rs_ if r["ok"] and not r["falhas"]])
+            resultados += rs_
+    return reg.com_anexos(out, resultados, len(guardados))
 
 
 @bp.route("/api/solic/<id_code>/cancelar", methods=["POST"])

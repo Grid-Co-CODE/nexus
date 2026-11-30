@@ -1022,6 +1022,43 @@ da tarefa.
 - **Prova:** `tests/test_oscreator_solic_pcm.py::test_o_pcm_troca_o_tempo_estimado_na_decisao` (a rota) e
   `::test_o_tempo_estimado_vai_na_tarefa_da_os` (o pedido ao Fracttal, de mentira). No app de mesa a Fila não tem o campo.
 
+## Fila do PCM: várias SS numa OS (30/11/2026)
+
+Uma programadora do PCM: "Algumas pessoas solicitam várias SSs pra uma mesma OS, aí eu preciso fazer esse processo na mão
+pelo Fracttal, porque não consigo juntar todas as SS em uma OS só no Nexus." No Fracttal web ela cria uma tarefa por SS,
+marca nas Tarefas Pendentes as que vão juntas, clica em "Criar OS" e escolhe o técnico.
+
+- **A tela:** cada SS da lista tem uma caixa de marcar (a que está só para ler não tem); marcar não abre a ficha. Com uma
+  marcada, a barra no alto da lista diz "marque mais uma"; com duas ou mais, "Criar uma OS com as selecionadas" abre a
+  janela: a lista das marcadas (nº, título, usina, ativo e o tempo estimado de cada uma, 00:10 de começo), o Técnico (o
+  sugerido quando todas sugerem o mesmo), a Data (a mais cedo das sugeridas), Tipo de tarefa, Classificação 1 (a padrão) e 2
+  (a disciplina, quando os temas concordam) e as etiquetas, a soma das que os temas pedem (a regra da ficha). **Usinas
+  diferentes** dão o aviso em âmbar; ativos diferentes, a dica de que cada SS vira uma tarefa no ativo dela. A SS sem o
+  ativo no catálogo aparece no aviso e trava o Criar. Até 20 SS por OS (`api.JUNTAR_MAX`).
+- **De cada SS:** o título e as subtarefas da ficha dela. O que o PCM mexeu numa ficha (título, tema, subtarefas) fica
+  com a SS ao trocar de ficha (`guardarFicha` no `solic_fila.js`) e vai no Juntar; a SS que ele não abriu vai com o da
+  ficha (título no padrão do tema, subtarefas do bloco [PCM] ou do tema). A nota de cada tarefa é o relato da SS, sem o
+  bloco [PCM], como no Aprovar.
+- **O caminho** (`POST /os/api/solic/juntar` → `api.aprovar_solicitacoes_juntas`): primeiro relê cada SS no Fracttal, e se
+  alguma já virou OS recusa tudo sem criar nada (a lista da tela pode estar velha). Depois o `clonar_os` cria uma tarefa
+  por SS, cada uma com o `id_request` DELA (até aqui o `clonar_os` punha o mesmo em todas), e o `os_juntar.juntar_em_os`
+  faz UMA OS com todas, o técnico e o tempo somado: é o `tasks.work_order_insert` com as N tarefas no `array_tasks_todo`,
+  a mesma chamada do "Criar OS" das Tarefas Pendentes com várias marcadas (sondada em 26/08/2026, `_work_order_insert`).
+  A SS cuja aprovação parou no meio (a tarefa existe, a OS não) entra com a tarefa que já tem (`registro` no `clonar_os`;
+  o Fracttal não aceita outra tarefa para a mesma SS), achada numa leitura só do kanban (`_tarefas_das_solicitacoes`).
+- **Conferido depois de gravar:** cada SS é relida, e a resposta diz quais o Fracttal mostra ligadas à OS (`entraram`) e
+  quais não (`fora`). A tela só tira da fila as que entraram; a que não aparece ligada fica, com o aviso para conferir no
+  Histórico antes de juntar de novo. O aviso "Sua solicitação gerou uma OS" vai a quem pediu cada uma que entrou; os anexos
+  guardados de cada SS sobem na tarefa dela (na 1ª tarefa da OS, se a OS não tiver uma tarefa por SS).
+- **Prova:** `tests/test_oscreator_juntar_ss_30_11.py` (a função com o Fracttal de mentira: uma tarefa por SS com a sua SS,
+  uma OS com todas, a SS retomada, a recusa da que já virou OS; a rota: o que vai de cada ficha, as recusas sem criar nada,
+  a área do PCM; a tela). **No Fracttal de verdade (30/11/2026, TESTE - PA, pela tela da Fila numa cópia de prova):** as SS
+  4698 (Inversor 1.1) e 4699 (Chave Seccionadora 1) marcadas e juntadas viraram a OS 20917 com os dois ativos e as 6
+  subtarefas, o técnico escolhido e as duas SS relidas "OS em processo" na OS 20917 (`entraram` as duas). Desfeito: a OS
+  cancelada (motivo Teste); **cancelar a OS devolve as SS a "Reaberta (refazer)", sem OS**, e o Cancelar da SS que já teve
+  OS volta `FOREIGN_KEY_VIOLATION` no Fracttal (o status Cancelada também): as duas ficaram Rejeitadas. Não lido de volta:
+  a data programada e o tempo da OS (o caminho é o do Aprovar e do `os_juntar`, provados antes).
+
 ## Nova solicitação: o título é só o motivo, e a OS pai (24/10/2026)
 
 Levi: "o título está com um subtexto de "[Ativo] - Motivo": O certo seria só motivo pois o ativo já tem que ir no título
