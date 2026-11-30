@@ -167,7 +167,7 @@ def test_o_nome_do_ativo_sem_a_marca():
 # ── a tela, com o banco falso ───────────────────────────────────────────────────────────────────────────────────────
 def test_a_tela_do_painel_do_responsavel(tela, logado):
     html = logado.get("/t/campo/responsaveis?responsavel=Ciclano+Chefe").get_data(as_text=True)
-    assert 'aria-current="page">Painel' in html and '<h1 class="cn-titulo">Ciclano Chefe</h1>' in html
+    assert 'class="pn"' in html and "Visão em tabela</a>" in html and '<h1 class="cn-titulo">Ciclano Chefe</h1>' in html
     assert '<div class="campo-nativa pn-pagina">' in html                     # a página 20% menor (29/10/2026)
     for t in ("Usinas ordenadas pela performance", "Chamados abertos", "PTs pendentes", "Pendências de OS",
               "Acompanhamento de rondas", "Extintores vencidos"):
@@ -213,7 +213,7 @@ def test_a_tela_do_painel_do_responsavel(tela, logado):
     # o outro nível: o dia a dia da meta (no Insights da usina clicada desde 29/11/2026), a PT por cima, a equipe e a
     # Visão geral com o filtro do quadro
     assert "'/t/campo/responsaveis/usina/' + id + '/meta'" in html and "/t/campo/responsaveis/pt/PT-1" in html
-    assert "/t/campo/responsaveis/equipe" not in html and "filtro=perf.abaixo_meta" in html
+    assert "/t/campo/responsaveis/equipe/" not in html and "filtro=perf.abaixo_meta" in html
     assert "filtro=acomp.chamados" in html and "filtro=acomp.rondas" in html and "modo=ranking" not in html
     assert "filtro=manut.atrasadas" in html
     assert "filtro=acomp.ext" in html
@@ -233,7 +233,7 @@ def test_o_link_do_email_da_seguranca_abre_o_painel_pelo_numero_da_pessoa(tela, 
     """O e-mail semanal da Segurança leva o número da pessoa (`r`), nunca o nome (03/11/2026, Levi: "O link do Nexus que
     vai para o e-mail tem que ser o nexus > campo app > painel (filtrado no responsável)")."""
     html = logado.get("/t/campo/responsaveis?r=91&modo=painel").get_data(as_text=True)
-    assert 'aria-current="page">Painel' in html and '<h1 class="cn-titulo">Ciclano Chefe</h1>' in html
+    assert 'class="pn"' in html and '<h1 class="cn-titulo">Ciclano Chefe</h1>' in html
     # o número de quem não é responsável não filtra nada: os cartões de todos
     assert 'class="cr-quadro"' in logado.get("/t/campo/responsaveis?r=999").get_data(as_text=True)
 
@@ -247,11 +247,11 @@ def test_todos_sem_responsavel_segue_nos_cartoes_e_o_painel_de_todos_abre(tela, 
 
 def test_o_responsavel_logado_entra_no_painel_dele(tela, cliente):
     html = _responsavel(cliente).get("/t/campo/responsaveis").get_data(as_text=True)
-    assert '<h1 class="cn-titulo">Beltrano Supervisor</h1>' in html and 'aria-current="page">Painel' in html
-    assert ">Por responsável</a>" not in html
+    assert '<h1 class="cn-titulo">Beltrano Supervisor</h1>' in html and 'class="pn"' in html
+    assert ">Por responsável</a>" not in html and 'class="cr-quadro"' not in html
     # com "Todos" ele fica na Visão geral de todas, como antes
     html = cliente.get("/t/campo/responsaveis?responsavel=*").get_data(as_text=True)
-    assert 'aria-current="page">Visão geral' in html and 'class="pn"' not in html
+    assert 'class="cr-gr"' in html and 'class="pn"' not in html
 
 
 def test_a_janela_dos_extintores_da_usina(tela, logado):

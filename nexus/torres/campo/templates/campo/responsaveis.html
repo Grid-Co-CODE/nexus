@@ -105,17 +105,13 @@
 
   {# na Central da usina, a busca da usina fica à direita, na linha das abas (05/11/2026, Levi: "Quero o 'Buscar usinas'
      do lado direito paralelizando com os botões a visão dos responsáveis!") #}
+  {# a Minha equipe aberta sem um responsável escolhido volta para cá (30/11/2026, Levi: o botão só existe com UM
+     responsável; o endereço guardado ou o "Todos" cai aqui com o recado, sem abrir a equipe de ninguém) #}
+  {% if aviso == 'minha_equipe' and not responsavel %}<div class="cn-erro cn-aviso" role="status"><b>Escolha um responsável para abrir a Minha equipe.</b> Ela mostra as equipes e as usinas de um responsável por vez.</div>{% endif %}
   <form class="cn-filtros" method="get" data-fs>
     {# o responsável que entrou pelo Fracttal não vê os cartões dos outros: vai direto para a Visão geral, que desde
        18/10/2026 ocupa o lugar de Onde focar. O Ranking das equipes saiu em 09/11/2026 (Levi, pelo Scrum master: "Pode
        remover o ranking das equipes de 'Visão do Responsável'"): o endereço antigo (modo=ranking) abre o Painel #}
-    <div class="cn-seg" aria-label="Visão">
-      {% if not responsavel_logado %}<a href="{{ url(modo='cartoes', responsavel='*', equipe=None, filtro=None, bloco=None) }}"{% if modo == 'cartoes' %} aria-current="page"{% endif %}>Por responsável</a>{% endif %}
-      <a href="{{ url(modo='painel', equipe=None, filtro=None, bloco=None) }}"{% if modo == 'painel' %} aria-current="page"{% endif %}>Painel</a>
-      <a href="{{ url(modo='geral', responsavel=responsavel or '*', filtro=None, bloco=None) }}"{% if modo == 'geral' %} aria-current="page"{% endif %}>Visão geral</a>
-      {# a aba "Prontuário da usina" (04/11/2026; o prontuário desde 12/11) saiu em 16/11/2026 (Levi: "Tire a opção de
-         prontuário da Visão do Responsável"): o prontuário abre pelo "Ver prontuário" da Performance do Painel #}
-    </div>
     <label class="gc-rotulo" for="cr-responsavel">Responsável O&amp;M</label>
     <select class="gc-campo" id="cr-responsavel" name="responsavel" onchange="this.form.submit()">
       <option value="*"{% if not responsavel %} selected{% endif %}>Todos</option>{% for r in opcoes_responsavel %}<option value="{{ r }}"{% if r == responsavel %} selected{% endif %}>{{ r }}</option>{% endfor %}
@@ -138,8 +134,24 @@
     {# o dossiê da usina clicada (29/11/2026, Levi: "conseguir baixar o dossiê [...] ao lado esquerdo de exportar
        relatório"): apagado até o clique numa usina do quadro da Performance; depois baixa o dossiê dela (o mesmo texto que
        a IA lê, sem o nome das pessoas) #}
+    {# a barra Por responsável | Painel | Visão geral saiu (30/11/2026, Levi: "tirar esse botão de visão do responsável,
+       porque tem por responsável, painel e visão geral [...] acrescentar do lado desse exportar relatório, sempre do lado
+       esquerdo [...] exportar relatório a gente deixa do direito"): a troca de visão virou botões na ponta direita da linha
+       dos filtros, o Exportar relatório sempre o último. O responsável logado continua sem a tabela comparativa (12/10/2026):
+       o "Painel" de quem olha todos vai ao Painel de todos, e a "Visão em tabela" à Visão geral. A "Minha equipe" (a dele)
+       ou "Equipe" (a de outro) só existe com UM responsável escolhido #}
+    <div class="pn-acoes">
+      {% if modo == 'cartoes' %}
+      <a class="gc-btn gc-btn--contorno" href="{{ url(modo='painel', responsavel='*', equipe=None, filtro=None, bloco=None, ver=None) }}"><i class="ph ph-squares-four" aria-hidden="true"></i> Painel</a>
+      <a class="gc-btn gc-btn--contorno" href="{{ url(modo='geral', responsavel='*', filtro=None, bloco=None, ver=None) }}"><i class="ph ph-table" aria-hidden="true"></i> Visão em tabela</a>
+      {% else %}
+      {% if modo == 'painel' %}<a class="gc-btn gc-btn--contorno" href="{{ url(modo='geral', responsavel=responsavel or '*', filtro=None, bloco=None, ver=None) }}"><i class="ph ph-table" aria-hidden="true"></i> Visão em tabela</a>
+      {% else %}<a class="gc-btn gc-btn--contorno" href="{{ url(modo='painel', equipe=None, filtro=None, bloco=None, ver=None) }}"><i class="ph ph-squares-four" aria-hidden="true"></i> Painel</a>{% endif %}
+      {% if responsavel and responsavel != sem_responsavel %}<a class="gc-btn gc-btn--contorno" href="{{ url_for('torre_campo.responsaveis_equipe', responsavel=responsavel) }}"><i class="ph ph-users-three" aria-hidden="true"></i> {{ 'Minha equipe' if responsavel == responsavel_logado else 'Equipe' }}</a>{% endif %}
     {% if modo == 'painel' and painel and insights_ia %}<a class="gc-btn gc-btn--contorno pn-dossie" data-pn-dossie aria-disabled="true" title="Clique numa usina para baixar o dossiê dela"><i class="ph ph-file-text" aria-hidden="true"></i> Baixar dossiê</a>{% endif %}
     {% if modo == 'painel' and painel %}<button type="button" class="gc-btn gc-btn--contorno pn-exportar" data-pn-rel aria-haspopup="dialog" title="Escolher os temas e baixar o relatório do Painel em PDF"><i class="ph ph-file-pdf" aria-hidden="true"></i> Exportar relatório</button>{% endif %}
+      {% endif %}
+    </div>
   </form>
   {# o filtro suspenso (10/11/2026, Levi: "a estrutura de filtros usando como referência os filtros de histórico de OS, um filtro suspenso e simples"): o campo-filtros.js monta o botão Filtros, o painel com o Aplicar e as etiquetas com as listas deste formulário #}
   <script src="{{ url_for('static', filename='campo-filtros.js') }}"></script>

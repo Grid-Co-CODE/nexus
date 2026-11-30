@@ -243,9 +243,9 @@ def test_tela_dos_cartoes_e_a_dos_dois_blocos(tela, logado):
     # escolhido o responsável, o Painel (Levi, 28/10/2026: "uma tela inicial claro, se for para se aprofundar aí é outro
     # nível"); a Visão geral (18/10/2026, no lugar de Onde focar) é a aba do outro nível
     html = logado.get("/t/campo/responsaveis?responsavel=Ciclano+Chefe").get_data(as_text=True)
-    assert 'aria-current="page">Painel' in html and '<h1 class="cn-titulo">Ciclano Chefe</h1>' in html
+    assert 'class="pn"' in html and '<h1 class="cn-titulo">Ciclano Chefe</h1>' in html
     html = logado.get("/t/campo/responsaveis?responsavel=Ciclano+Chefe&modo=geral").get_data(as_text=True)
-    assert 'aria-current="page">Visão geral' in html
+    assert 'class="cr-gr"' in html
     lista = _bloco_manut(html)
     assert "Altair" in lista and "85%" in lista and "1 ativo crítico" in lista
     assert "Brodowski 1" in lista and "usina em dia</b>" not in lista        # em dia vira linha (13/10/2026)
@@ -893,7 +893,7 @@ def test_filtro_da_visao_geral_com_lixo_e_ignorado():
 
 def test_a_visao_geral_mostra_os_tres_blocos_e_a_lista_unica(manut, logado):
     html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral").get_data(as_text=True)
-    assert 'aria-current="page">Visão geral' in html
+    assert 'class="cr-gr"' in html
     geral = html[html.index('class="cr-gr"'):]
     for b in ("Performance", "Acompanhamento", "Manutenção"):
         assert b in geral
@@ -925,7 +925,7 @@ def test_quem_entra_pelo_fracttal_ve_so_as_usinas_dele_na_visao_geral(manut, cli
     _responsavel(cliente)
     html = cliente.get("/t/campo/responsaveis?modo=geral").get_data(as_text=True)
     dele = [u for u in _com_manut().values() if u.get("responsavel") == "Beltrano Supervisor"]
-    assert 'aria-current="page">Visão geral' in html
+    assert 'class="cr-gr"' in html
     assert html.count('class="cr-gr-lin') == len(dele) > 0
 
 
@@ -987,10 +987,10 @@ def test_a_lista_unica_vira_cartoes_ate_1180_px():
 def test_onde_focar_saiu_e_a_visao_geral_e_o_padrao(manut, logado):
     # desde 28/10/2026 o padrão de um responsável escolhido é o Painel; a Visão geral segue na aba, sem Onde focar
     html = logado.get("/t/campo/responsaveis?responsavel=Ciclano+Chefe").get_data(as_text=True)
-    assert 'aria-current="page">Painel' in html and ">Visão geral</a>" in html and ">Onde focar</a>" not in html
+    assert 'class="pn"' in html and "Visão em tabela</a>" in html and ">Onde focar</a>" not in html
     # o endereço antigo (o link guardado, o cartão do ranking de antes) abre a Visão geral
     html = logado.get("/t/campo/responsaveis?responsavel=*&modo=foco").get_data(as_text=True)
-    assert 'aria-current="page">Visão geral' in html and 'class="cr-gr"' in html
+    assert 'class="cr-gr"' in html
 
 
 def test_as_colunas_da_visao_geral_na_ordem_do_levi(manut, logado):

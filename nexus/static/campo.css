@@ -1546,7 +1546,9 @@ button.pn-it:hover{background:var(--superficie-2)}
    pdf"; no toque, ele aparece com a linha em foco) */
 .pn-kpi--neutro .pn-kpi-ico{background:var(--superficie-2);color:var(--mudo)}
 /* o Exportar relatório na ponta direita da linha dos filtros (29/10/2026) */
-.cn-filtros .pn-exportar{margin-left:auto;white-space:nowrap}
+/* o grupo de botões da linha dos filtros na ponta direita (30/11/2026, Levi: a Visão em tabela e a Minha equipe "do lado esquerdo" do Exportar relatório, que fica à direita) */
+.cn-filtros .pn-acoes{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.cn-filtros .pn-exportar{white-space:nowrap}
 /* a escolha dos temas do relatório na janela (30/10/2026: "a pessoa possa marcar o tema que ela quer levar"): duas
    colunas de caixas de marcar, o Marcar todos / Tirar todos em cima e o Baixar PDF embaixo, à direita */
 .cr-modal:has(.pn-rel){width:min(620px,calc(100vw - 32px))}

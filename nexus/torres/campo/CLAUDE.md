@@ -882,7 +882,7 @@ Campo. Conta em `nexus/campo/responsaveis.py`.
 - **O responsável que entra pelo Fracttal vai direto para o Painel dele** (Levi, 12/10/2026: "caso a pessoa que logue
   seja algum desses responsáveis não vai aparecer por responsável, já vai direto para Onde Focar!"; Onde focar virou a
   Visão geral em 18/10/2026, e o Painel passou a ser a tela inicial em 28/10/2026): `_responsavel_do_login`
-  (guardado em `session["responsavel_padrao"]`) marca o filtro nele, a aba "Por responsável" some e o `modo=cartoes` do
+  (guardado em `session["responsavel_padrao"]`) marca o filtro nele, os cartões comparativos (`modo=cartoes`, o "Por responsável") não abrem e o `modo=cartoes` do
   endereço não vale para ele (o Ranking das equipes, desde 18/10/2026, ele vê, com as equipes dele); o filtro continua (para olhar as usinas de quem ele estiver cobrindo; "Todos" mostra as
   de todos, ainda na Visão geral). Quem não é responsável (admin, coordenador) segue com os cartões; o clique no cartão
   de um responsável abre o Painel dele.
@@ -1276,8 +1276,19 @@ atenção daquele bloco"; "centralize o cabeçalho e todas as colunas exceto Usi
 GERAL SEJA UMA MELHORIA DO ONDE FOCAR, ENTÃO PODE TIRAR O ONDE FOCAR", "AO CLICAR NO BLOCO EM VISÃO GERAL DESTAQUE AS
 COLUNAS DAQUELE BLOCO E ORDENE DE ACORDO COM AQUELE BLOCO" e "deixe mais adaptável". Desenho:
 `docs/superpowers/specs/2026-10-18-visao-responsavel-visao-geral-design.md`.
-- **As abas:** Por responsável, Visão geral e Ranking das equipes. Onde focar saiu: escolhido o responsável (ou o
-  responsável logado), abre a Visão geral; o endereço antigo `modo=foco` também.
+- **A barra de abas SAIU em 30/11/2026** (Levi: "tirar esse botão de visão do responsável, porque tem por responsável,
+  painel e visão geral [...] acrescentar do lado desse exportar relatório, sempre do lado esquerdo [...] exportar
+  relatório a gente deixa do direito"): nenhum `cn-seg` na Visão do responsável. A troca de visão são BOTÕES no grupo
+  `div.pn-acoes` (na ponta direita da linha dos filtros; `.cn-filtros .pn-acoes{margin-left:auto}`, o `campo-filtros.js`
+  só move os selects e a busca para o painel Filtros, o grupo fica na barra). Por modo, nesta ordem: **Painel** =
+  "Visão em tabela" (a Visão geral, com o responsável e o cliente), "Minha equipe"/"Equipe", "Baixar dossiê", "Exportar
+  relatório"; **Visão geral** = "Painel", "Minha equipe"/"Equipe"; **cartões** (Todos, só quem não é responsável) =
+  "Painel" (o de todos, `responsavel=*`) e "Visão em tabela" (a Visão geral de todos). A "Minha equipe" (rota
+  `responsaveis_equipe`) só existe com UM responsável escolhido: o rótulo é "Minha equipe" quando ele é o logado e
+  "Equipe" para o de outro. A Minha equipe aberta sem responsável volta para cá com `aviso=minha_equipe` e o recado
+  "Escolha um responsável para abrir a Minha equipe" (só enquanto não há responsável). Onde focar saiu: escolhido o
+  responsável (ou o responsável logado), o padrão é o Painel; o endereço antigo `modo=foco` abre a Visão geral. A regra do
+  modo (o logado nunca vê os cartões) não mudou. Prova: `tests/test_campo_painel_botoes_30_11.py`.
 - **Em cima, os três blocos** na ordem Performance, Manutenção e Acompanhamento (`BLOCOS_GERAL`), com os MESMOS números
   do resumo (`soma`) e a triagem de cada um; o campo do limite das atrasadas e a nota de onde vem a semana e as OS ficam
   no bloco Manutenção.
