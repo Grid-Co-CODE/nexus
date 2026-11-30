@@ -117,12 +117,14 @@ normalizadas (a tela `normalizacoes`, abaixo); esta tela segue no mesmo id e end
   3. normalizada **sem ir a campo**: dentro dos 30 min, "não precisou"; depois, "sem campo", em âmbar, fora da conta;
   4. o prazo se compara em **minutos inteiros** (o início é digitado em minutos; "em 30 min (prazo 30 min)" lido como fora
      por causa de segundos seria a tela se contradizendo);
-  5. o link "abrir na Ronda COS" sai do endereço do Andamento, na porta 3000 (`PORTA_DA_PLATAFORMA`), como o painel do
-     próprio Andamento faz; o endereço não entra no repositório.
+  5. o link "abrir na Ronda COS" abre o **Console do Nexus** (a moldura de `/t/cos/console`) com `?registro=`
+     (`ocorrencias.link_do_console`), e só para quem abre o Console e com o site da Ronda COS ligado. ⚠ Até 30/11/2026
+     saía do endereço do Andamento na porta 3000, e com o Andamento em HTTPS (27/11) virou
+     `https://andamento.<IP>.sslip.io:3000` — ERR_SSL_PROTOCOL_ERROR. O dono: "já que existe no próprio Nexus".
 - A tela vem **depois do Acompanhamento** no menu, como a Ronda e a Parede: o cartão do COS na página inicial leva à
   primeira tela pronta, e ela continua sendo o Acompanhamento.
 - Testes: `tests/test_cos_ocorrencias.py`, com controle positivo (o escalonamento contado, "só automático" e "não
-  precisou" contados como cumpridos, a régua de "antes do envio" desligada e a porta do link trocada: vermelhos).
+  precisou" contados como cumpridos, a régua de "antes do envio" desligada e o link de volta à porta 3000 do Andamento: vermelhos).
 
 ## Religamentos: onde o remoto resolve e onde se repete (26/10/2026)
 

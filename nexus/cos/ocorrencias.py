@@ -13,7 +13,7 @@ O que o Andamento já separou, e esta tela não junta de volta:
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 from . import andamento as AND
 from . import normalizacoes as NO
@@ -83,9 +83,6 @@ def quando_o_cos_viu(o: dict) -> tuple[datetime | None, str]:
             return t, base
     return None, ""
 
-# A Ronda COS (a plataforma) atende no mesmo servidor do Andamento, na porta 3000: o link "abrir na Ronda COS" sai do
-# endereço do Andamento, como o painel do próprio Andamento faz. O endereço não entra no repositório.
-PORTA_DA_PLATAFORMA = 3000
 
 ETAPAS = (
     ("detectada", "Detectada"),
@@ -180,15 +177,18 @@ def _min(a: datetime, b: datetime) -> int:
     return int((b - a).total_seconds() // 60)
 
 
-def link_da_plataforma(url_do_andamento: str, registro: str) -> str:
-    """O Console da Ronda COS com a ocorrência aberta, no mesmo servidor do Andamento (porta 3000)."""
-    try:
-        p = urlsplit(url_do_andamento)
-    except ValueError:
+def link_do_console(console: str, registro: str) -> str:
+    """O link "abrir na Ronda COS": o Console da Ronda COS DENTRO do Nexus (a moldura de /t/cos/console) com a ocorrência
+    aberta. `console` é o endereço da tela no Nexus, já com o prefixo (a rota o monta); vazio quando a pessoa não abre o
+    Console ou o site da Ronda COS não está ligado.
+
+    ⚠ ATÉ 30/11/2026 O LINK IA AO SITE DA RONDA COS, na porta 3000 do servidor do Andamento — e desde que o Andamento
+    passou a HTTPS (27/11, `https://andamento.<IP>.sslip.io`) isso virou `https://andamento.<IP>.sslip.io:3000`, que
+    não existe (ERR_SSL_PROTOCOL_ERROR). O dono: "acho que tá redirecionando pro lugar errado, já que existe no próprio
+    Nexus". O Console dentro do Nexus já aceita `?registro=` e acha o site da Ronda COS sozinho (`web_da_ronda`)."""
+    if not console or not registro:
         return ""
-    if not p.scheme or not p.hostname or not registro:
-        return ""
-    return f"{p.scheme}://{p.hostname}:{PORTA_DA_PLATAFORMA}/console?registro={quote(registro, safe='')}"
+    return f"{console}?registro={quote(registro, safe='')}"
 
 
 def _do_registro(base: str) -> str:
@@ -313,7 +313,7 @@ def _encerrada(o: dict, agora: datetime) -> Etapa:
     return Etapa("aberta", "—")
 
 
-def linha(o: dict, envio: dict, agora: datetime, url_do_andamento: str = "", cliente: str = "") -> Linha:
+def linha(o: dict, envio: dict, agora: datetime, console: str = "", cliente: str = "") -> Linha:
     # Dois relógios (11/11/2026): o INÍCIO da falha para a Detectada e a Normalizada; QUANDO O COS VIU para os prazos.
     origem = AND.instante(o.get(CONTA_DE))
     viu, base = quando_o_cos_viu(o)
@@ -329,7 +329,7 @@ def linha(o: dict, envio: dict, agora: datetime, url_do_andamento: str = "", cli
         severidade_tom=SEVERIDADE_TOM.get(sev, "neutro"),
         estado=o.get("estado_rotulo") or o.get("estado") or "",
         os=str(o["os"]) if o.get("os") else "",
-        link_plataforma=link_da_plataforma(url_do_andamento, o.get("registro") or ""),
+        link_plataforma=link_do_console(console, o.get("registro") or ""),
         etapas={
             "detectada": _detectada(o, origem, agora),
             "informado": _informado(o, viu, envio, agora, base),
@@ -381,7 +381,7 @@ def _na_situacao(x: Linha, situacao: str) -> bool:
     return True
 
 
-def painel(leitura, agora: datetime, situacao: str = "", url_do_andamento: str = "",
+def painel(leitura, agora: datetime, situacao: str = "", console: str = "",
            filtros: dict | None = None) -> Painel | None:
     """O que a tela mostra: as linhas (filtradas pela situação), as contagens de cada situação (antes do filtro de
     situação) e o placar das duas etapas com prazo.
@@ -402,7 +402,7 @@ def painel(leitura, agora: datetime, situacao: str = "", url_do_andamento: str =
         d = lei.dados
         envio = d.get("envio_ao_cliente") or {}
         cliente = d.get("cliente") or getattr(lei, "cliente", "") or ""
-        todas += [linha(o, envio, agora, url_do_andamento, cliente) for o in d.get("ocorrencias") or []]
+        todas += [linha(o, envio, agora, console, cliente) for o in d.get("ocorrencias") or []]
     if len(validas) > 1:
         todas.sort(key=lambda x: AND.instante(x.o.get("registrada_em")) or _NUNCA, reverse=True)
     um = validas[0].dados if len(validas) == 1 else None

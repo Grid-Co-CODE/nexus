@@ -427,9 +427,11 @@ def test_o_andamento_fora_e_503_com_o_motivo(ligada, logado, monkeypatch):
 
 def test_com_o_endereco_da_api_o_cartao_abre_os_inversores(tela, ligada):
     ligada.config["NEXUS_COS_API_URL"] = "https://api.exemplo/"
+    ligada.config["NEXUS_COS_WEB_URL"] = "https://console.exemplo"
     html = tela.get("/t/cos/monitoramento").get_data(as_text=True)
     assert 'id="cos-inv-dlg"' in html and "cos/inversores.js" in html and 'role="button"' in html
-    assert 'api: "https://api.exemplo",' in html and 'console: "http://andamento.exemplo:3000/console",' in html
+    # o "Console" da janela dos inversores é o do Nexus (30/11/2026: a porta 3000 do Andamento não existe em HTTPS)
+    assert 'api: "https://api.exemplo",' in html and 'console: "/t/cos/console",' in html
     assert "inversoresAbertos: {}" in html
 
 

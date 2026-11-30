@@ -133,13 +133,13 @@ def _erro(nome: str, lt):
     return (nome, lt.erro, lt.velha) if lt is not None and lt.erro else None
 
 
-def painel(foto, usina: dict, ciclo, os_lt, norm_lt, agora: datetime, url_do_andamento: str = "") -> Ficha:
+def painel(foto, usina: dict, ciclo, os_lt, norm_lt, agora: datetime, console: str = "") -> Ficha:
     """A ficha. `foto` é a leitura da fotografia do cliente da usina; `ciclo`, a das ocorrências de DIAS_DO_CICLO dias do
     mesmo cliente; `os_lt` e `norm_lt`, as de todos os clientes. Cada bloco usa a conta da tela dona e só recorta."""
     codigo = usina.get("codigo") or usina.get("cod") or ""
 
     # o ciclo de cada ocorrência (a conta da tela Ocorrências), desta usina, a mais nova primeiro
-    p_oc = OC.painel(ciclo, agora, "", url_do_andamento) if ciclo is not None else None
+    p_oc = OC.painel(ciclo, agora, "", console) if ciclo is not None else None
     linhas = [x for x in (p_oc.itens if p_oc else []) if mesma(x.o.get("usina_codigo"), codigo)]
     linhas.sort(key=lambda x: AND.instante(x.o.get("inicio")) or datetime.min.replace(tzinfo=AND._BRT), reverse=True)
     por_registro = {str(x.o.get("registro")): x for x in linhas if x.o.get("registro")}

@@ -252,7 +252,7 @@ def ocorrencias():
         situacao = ""
     # Os filtros da tela Normalizações (11/11/2026): falha, usina, criado por, técnico, status no Fracttal e a lupa.
     filtros = OC.filtros_pedidos(request.args)
-    p = OC.painel(leituras if todos else leitura, AND.agora(), situacao, fonte.url, filtros)
+    p = OC.painel(leituras if todos else leitura, AND.agora(), situacao, _console_no_nexus(cfg), filtros)
     if request.args.get("formato") == "csv":
         if not p:
             abort(404)
@@ -545,7 +545,7 @@ def mesa():
     m = ME.escolher(email, fonte.chave, carteiras, clientes, request.args.get("mesa", ""))
     fotos = [AND.ler(cfg, c) for c in m.clientes] if fonte.ligada else []
     ciclos = [AND.ler_ocorrencias(cfg, c, ME.DIAS_DA_MESA) for c in m.clientes] if fonte.ligada else []
-    p = ME.painel(fotos, ciclos, AND.agora(), fonte.url) if fonte.ligada and m.clientes else None
+    p = ME.painel(fotos, ciclos, AND.agora(), _console_no_nexus(cfg)) if fonte.ligada and m.clientes else None
     return render_template(
         "cos/mesa.html", torre=TORRE, tela=TORRE.tela("mesa"), ligada=fonte.ligada, mesa=m, p=p,
         erro_clientes=erro_clientes if fonte.ligada else "", ver=request.args.get("mesa", ""), prazos=OC.PRAZOS,
@@ -605,7 +605,7 @@ def usina(codigo: str = ""):
     ciclo = AND.ler_ocorrencias(cfg, foto.cliente, FI.DIAS_DO_CICLO) \
         if ve["ocorrencias"] or ve["religamentos"] or ve["ronda"] else None
     f = FI.painel(foto, u, ciclo, AND.ler_os_abertas(cfg) if ve["os-abertas"] else None,
-                  NO.ler(cfg, agora) if ve["normalizacoes"] else None, agora, fonte.url)
+                  NO.ler(cfg, agora) if ve["normalizacoes"] else None, agora, _console_no_nexus(cfg))
     acionar, erro_cadastro = None, ""
     chave = cfg.get("NEXUS_CHAVE_CADASTRO")
     if ve["acionamentos"]:
@@ -656,9 +656,15 @@ def conferencia_os():
 
 
 # ── Monitoramento (09/11/2026) ───────────────────────────────────────────────────────────────────────────────────────
-def _console_da_ronda(fonte) -> str:
-    """O Console da Ronda COS (o link "Console" da janela dos inversores), no servidor do Andamento."""
-    return OC.link_da_plataforma(fonte.url, "-").split("?", 1)[0] if fonte.ligada else ""
+def _console_no_nexus(cfg) -> str:
+    """O Console da Ronda COS DENTRO do Nexus (a moldura de /t/cos/console, com o prefixo): o link "abrir na Ronda COS"
+    das Ocorrências, da Mesa e da ficha da usina, e o "Console" da janela dos inversores. Vazio quando a pessoa não abre
+    o Console (Base → Acessos: o link levaria a uma tela que ela não vê) ou o site da Ronda COS não está ligado (a moldura
+    só diria isso). ⚠ Até 30/11/2026 era o site da Ronda COS na porta 3000 do servidor do Andamento, que deixou de
+    existir quando o Andamento passou a HTTPS (`ocorrencias.link_do_console`)."""
+    if not (_ve("console") and AND.web_da_ronda(cfg)):
+        return ""
+    return na_raiz("/t/cos/console")
 
 
 def _inversores_abertos(cfg) -> dict:
@@ -835,7 +841,7 @@ def monitoramento():
                # o ao vivo pelo servidor do Nexus (a rota abaixo), sem login da Ronda COS; com NEXUS_COS_API_URL, o
                # navegador lê a API direto, com o login da pessoa
                cos_api=AND.api_da_ronda(cfg) or (na_raiz("/t/cos/monitoramento/ronda-api") if fonte.ligada else ""),
-               cos_pela_porta=fonte.ligada and not AND.api_da_ronda(cfg), cos_console=_console_da_ronda(fonte),
+               cos_pela_porta=fonte.ligada and not AND.api_da_ronda(cfg), cos_console=_console_no_nexus(cfg),
                cos_inversores_abertos=lambda: _inversores_abertos(cfg) if fonte.ligada else {})
     corpo = "cos/_monitoramento_tv_corpo.html" if tv else "cos/_monitoramento_corpo.html"
     if a.get("parcial") == "1":

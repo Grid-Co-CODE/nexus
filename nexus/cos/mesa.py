@@ -96,7 +96,7 @@ def _ordem(i: Item):
     return (PARA_FAZER.index(i.etapa.estado), i.inicio or datetime.max.replace(tzinfo=AND._BRT))
 
 
-def painel(fotos: list, ciclos: list, agora: datetime, url_do_andamento: str = "") -> Painel:
+def painel(fotos: list, ciclos: list, agora: datetime, console: str = "") -> Painel:
     """`fotos` = a leitura da fotografia de cada cliente da mesa (`andamento.ler`); `ciclos` = a do ciclo das ocorrências
     (`andamento.ler_ocorrencias`, DIAS_DA_MESA dias). Só as ocorrências ABERTAS entram nas listas."""
     falta, campo, erros = [], [], []
@@ -110,7 +110,7 @@ def painel(fotos: list, ciclos: list, agora: datetime, url_do_andamento: str = "
         for o in d.get("ocorrencias") or []:
             if not o.get("aberta"):
                 continue
-            x = OC.linha(o, envio, agora, url_do_andamento)
+            x = OC.linha(o, envio, agora, console)
             inicio = AND.instante(o.get(OC.CONTA_DE))
             if x.etapas["informado"].estado in PARA_FAZER:
                 falta.append(Item(lt.cliente, x, x.etapas["informado"], inicio))
