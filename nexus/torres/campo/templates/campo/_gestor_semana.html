@@ -1,0 +1,46 @@
+{# A gaveta de uma semana da Visão do gestor (30/11/2026). Contas em nexus/campo/visao_gestor.py (`semana_detalhe`).
+   Levi, 30/11/2026: "a gente tem que ir por tarefas, não por OS"; "coração tem 12 programados, 3 executados. Quais são?";
+   "esse dia a dia [...] pode ser recolhível [...] tanto isso quanto as contagens"; "se o nome da tarefa for grande, pode
+   aumentar esse tamanho da barra lateral". Enxuta: a semana e as três contas numa linha só; "O que cada cor conta" e "Dia
+   a dia" RECOLHIDOS; o corpo é o "Usina por usina". A coluna Programada só com a data; a situação com a cor. #}
+{% set cor_situacao = {"Executada": "cn-t-ok", "Atrasada": "cn-t-critico", "Pausada": "cn-t-alerta", "Em progresso": "cn-t-info", "No prazo": "mudo"} %}
+<aside class="vg-gaveta" aria-label="Detalhe da {{ d.rot }}" data-semana="{{ d.w }}">
+  <header>
+    <div>
+      <p class="gc-eyebrow">Tarefas da semana</p>
+      <h3>{{ d.rot }} · {{ d.de }} a {{ d.ate }}</h3>
+      {% if d.pronto %}<p class="mudo vg-conta">{{ d.programadas }} programadas · {{ d.criadas }} criadas · {{ d.executadas }} executadas{% if d.taxa is not none %} · {{ d.taxa }}% das programadas{% endif %}</p>{% endif %}
+    </div>
+    <button type="button" class="gc-btn gc-btn--fantasma" data-vg-fechar aria-label="Fechar">×</button>
+  </header>
+  {% if not d.pronto %}
+  <p class="mudo">As tarefas da Gestão PCM ainda estão carregando; tente de novo em alguns segundos.</p>
+  {% else %}
+  <details class="vg-rec"><summary>O que cada cor conta</summary>
+    <ul class="vg-ex">
+      <li><i class="vg-b1"></i><div><b>programadas (cinza)</b><span>as tarefas que estavam na programação desta semana (a data programada cai entre {{ d.de }} e {{ d.ate }})</span></div></li>
+      <li><i class="vg-b2"></i><div><b>criadas (amarelo)</b><span>as tarefas abertas no Fracttal nesta semana, programadas ou não</span></div></li>
+      <li><i class="vg-b3"></i><div><b>executadas (verde)</b><span>as tarefas finalizadas nesta semana{% if d.taxa is not none %}; {{ d.taxa }}% das programadas ({{ d.executadas }} de {{ d.programadas }}){% endif %}</span></div></li>
+    </ul>
+  </details>
+  <details class="vg-rec"><summary>Dia a dia</summary>
+    <table class="vg-tab"><thead><tr><th>Dia</th><th>Progr.</th><th>Criadas</th><th>Exec.</th></tr></thead><tbody>
+      {% for x in d.dias %}<tr><td>{{ x.dia }}</td><td>{{ x.programadas }}</td><td>{{ x.criadas }}</td><td>{{ x.executadas }}</td></tr>{% endfor %}
+    </tbody></table>
+  </details>
+  <h4>Usina por usina</h4>
+  {% for u in d.usinas %}
+  <details class="vg-u"{% if loop.first %} open{% endif %}>
+    <summary><b>{{ u.usina }}</b><span>{{ u.programadas }} programadas · {{ u.executadas }} executadas</span></summary>
+    <table class="vg-tab vg-tar"><thead><tr><th>Tarefa</th><th>Programada</th><th>Situação</th></tr></thead><tbody>
+      {% for t in u.tarefas %}
+      <tr><td>OS {{ t.os }} · {{ t.tarefa }}<small>{{ t.tipo }} · {{ t.tecnico }}</small></td><td>{{ t.programada }}</td><td class="{{ cor_situacao.get(t.situacao, 'mudo') }}">{{ t.situacao }}</td></tr>
+      {% endfor %}
+    </tbody></table>
+  </details>
+  {% else %}
+  <p class="mudo">Nenhuma tarefa programada ou executada nesta semana nas usinas do filtro.</p>
+  {% endfor %}
+  {% if d.sem_usina %}<p class="mudo vg-fora">{{ d.sem_usina }} {{ "tarefa" if d.sem_usina == 1 else "tarefas" }} desta semana {{ "ficou" if d.sem_usina == 1 else "ficaram" }} de fora: a usina não liga ao cadastro.</p>{% endif %}
+  {% endif %}
+</aside>

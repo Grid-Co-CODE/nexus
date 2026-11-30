@@ -10,11 +10,15 @@ tela (`quem_ve_o_gestor`), porque o portão por setor fica desligado sem a NEXUS
 outro setor em Base -> Acessos abriria a tela. O cliente (sessão de cliente ou Modo cliente) nunca vê. Nesta entrega a
 página é só a casca; o conteúdo vem nas tarefas seguintes do plano."""
 
-from flask import current_app, render_template, session
+import logging
+
+from flask import current_app, render_template, request, session
 
 from ...auth import setor_telas
-from ...campo import gestores
-from . import bp
+from ...campo import gestores, visao, visao_gestor
+from . import CAMPOS_DA_BUSCA, bp
+
+_log = logging.getLogger(__name__)
 
 REGRA = "A Visão do gestor é dos administradores e dos gestores de contrato do cadastro."
 
@@ -54,5 +58,66 @@ def gestor():
     quem = quem_ve_o_gestor()
     r = current_app.make_response(render_template("campo/gestor.html", quem=quem, regra=REGRA))
     r.status_code = 200 if quem["pode"] else 403
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+def usinas_do_filtro(args, quem: dict, todas: list[dict]) -> set[int]:
+    """Os `usina_id` das usinas do filtro da página, sobre as linhas da Visão (`gestor`, `cliente`, `equipe`, e a busca
+    `q` nos mesmos campos da Visão do responsável). Padrão do gestor: o do login (`quem["nome"]`); "*" = todos; o
+    administrador que não é gestor de usina nenhuma (sem `pessoa_id`) abre em todos. Cliente e equipe pelo nome exato do
+    cadastro. A gaveta das semanas (esta tarefa) e a página (Task 7) usam esta mesma conta."""
+    gestor = args.get("gestor")
+    if gestor is None:
+        gestor = quem.get("nome") or "*" if quem.get("pessoa_id") else "*"
+    cliente, equipe = args.get("cliente") or "", args.get("equipe") or ""
+    q = str(args.get("q") or "").strip().lower()
+    saida = set()
+    for u in todas:
+        if gestor not in ("", "*") and (u.get("gestor") or visao.SEM_GESTOR) != gestor:
+            continue
+        if cliente and u.get("cliente") != cliente:
+            continue
+        if equipe and u.get("equipe") != equipe:
+            continue
+        if q and q not in " ".join(str(u.get(c) or "") for c in CAMPOS_DA_BUSCA).lower():
+            continue
+        if u.get("usina_id") is not None:
+            saida.add(u["usina_id"])
+    return saida
+
+
+def _sem_poder(quem: dict, codigo: int = 403):
+    r = current_app.make_response(quem["aviso"] or REGRA)
+    r.status_code = codigo
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@bp.route("/gestor/semana")
+def gestor_semana():
+    """A gaveta de uma semana (`?w=AAAA-Wnn`, mais os filtros da página: gestor, cliente, equipe, q): as tarefas da Gestão
+    PCM das usinas do filtro, usina por usina. Nunca espera a cópia da Gestão (`ler_gestao_sem_esperar`): sem ela, a gaveta
+    diz que está carregando e o JS tenta de novo. Sem poder, 403 com a regra, como a página."""
+    quem = quem_ve_o_gestor()
+    if not quem["pode"]:
+        return _sem_poder(quem)
+    w = request.args.get("w", "")
+    try:
+        visao_gestor._segunda(w)
+    except ValueError:
+        return _sem_poder({"aviso": "Semana inválida: use AAAA-Wnn (por exemplo 2026-W49)."}, 400)
+    from ...campo import responsaveis as campo_resp
+    from ...pcm import fonte as pcm_fonte
+    todas = (campo_resp.visao_responsaveis().dados or {}).get("usinas") or []
+    uids = usinas_do_filtro(request.args, quem, todas)
+    try:
+        leitura = pcm_fonte.ler_gestao_sem_esperar(current_app.config)
+        tarefas = None if leitura is None or leitura.dados is None else (leitura.dados.get("tarefas") or [])
+    except Exception:       # noqa: BLE001 — sem as tarefas, a gaveta diz que está carregando em vez de cair
+        _log.exception("Visão do gestor: a Gestão PCM não abriu")
+        tarefas = None
+    d = visao_gestor.semana_detalhe(tarefas, uids, visao._Base().lig.usina_do_fracttal, w, visao._agora().date())
+    r = current_app.make_response(render_template("campo/_gestor_semana.html", d=d))
     r.headers["Cache-Control"] = "no-store"
     return r
