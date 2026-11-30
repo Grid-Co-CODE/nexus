@@ -2405,6 +2405,8 @@ o de outro dia com o contorno e sem rota, e o Ver percurso: a ordem, a hora, o p
 Cada regra de segurança foi provada por quebra de propósito. A bancada só leitura (um técnico falso mandando um lote
 pelo `test_client`, o mapa a 1440 px e 375 px sem rolagem de lado) é o passo final da prova.
 
+- **Novo consumidor das posições: a coluna da Minha equipe (30/11/2026).** Levi: "na coluna lateral, uma coluna de localização da equipe"; "onde minha equipe está agora". `equipe_tela.posicoes_do_responsavel(pessoa_id)` devolve `{pode, aviso, linhas, resumo, hora}` dos técnicos das equipes em que a pessoa é Responsável O&M (`_supervisores_por_equipe` + `_no_filtro`), reusando `_quem_ve`, `_equipe` e `_linhas`, sem copiar regra. Grava `abriu_mapa` ANTES de devolver qualquer posição (sem o disco, `SEM_REGISTRO` e nenhuma linha); sem responsável escolhido não há posição. Quem vê é quem vê o Mapa (todo setor da Grid e o administrador; o cliente, nunca). A rota `GET /t/campo/responsaveis/equipe/onde?responsavel=<nome>` (`responsaveis_equipe_onde`, `Cache-Control: no-store`, 404 para nome que não é responsável) devolve o pedaço `_minha_equipe_onde.html`; cada abertura é uma linha de LGPD, então a coluna que se relê a cada 2 min enche o registro por quem a deixa aberta. Só rótulo, lugar e o link do percurso saem: coordenada nunca.
+
 ## Estrutura de O&M de 10/2026: região de campo e gestor de contrato (08/10/2026)
 
 Levi, 08/10, sobre a "Nova Estrutura O&M Equipe": "pode adaptar, deixa as vagas preparadas". O antigo "Supervisor de

@@ -1227,6 +1227,49 @@ def equipe():
         "agora": f"{agora.astimezone(_BRT):%H:%M}"})
 
 
+def posicoes_do_responsavel(responsavel_pid) -> dict:
+    """{"pode", "aviso", "linhas", "resumo", "hora"}: onde está AGORA cada técnico das equipes em que a pessoa é
+    Responsável O&M (`_supervisores_por_equipe`), para a coluna da Minha equipe (Levi, 30/11/2026: "na coluna lateral,
+    uma coluna de localização da equipe" e "onde minha equipe está agora"). Reusa o Mapa de equipe sem copiar a regra:
+    quem vê (`_quem_ve`), o piloto, o filtro por supervisor (`_no_filtro`) e as linhas (`_linhas`). A linha da LGPD
+    ("abriu_mapa") vai ao disco ANTES de qualquer posição sair; sem ela, nenhuma posição (`SEM_REGISTRO`). Sem
+    responsável escolhido não há posição: "todos" abriria o mapa inteiro por uma tela que não é a do mapa. A coordenada
+    não sai daqui, como no Mapa: só o rótulo, o lugar e o endereço do percurso."""
+    vazio = {"pode": False, "aviso": "", "linhas": [], "resumo": [], "hora": ""}
+    quem = _quem_ve()
+    if not quem["pode"]:
+        return {**vazio, "aviso": quem["aviso"]}
+    if not responsavel_pid:
+        return {**vazio, "aviso": "Escolha um responsável para ver onde a equipe dele está agora."}
+    srv, aviso = _servico_da_tela()
+    if srv is None:
+        return {**vazio, "aviso": aviso}
+    agora = S._agora()
+    try:
+        b, tecnicos, piloto, aviso_piloto = _equipe(srv, agora)
+    except Exception as e:      # noqa: BLE001 — sem o cadastro, a coluna diz por quê
+        _log.warning("equipe: não consegui ler o cadastro para a coluna da Minha equipe (%s)", type(e).__name__)
+        return {**vazio, "aviso": f"Não consegui ler o cadastro do Nexus agora ({type(e).__name__}); tente de novo "
+                                  "em instantes."}
+    if aviso_piloto:
+        return {**vazio, "aviso": aviso_piloto}
+    filtro = {"supervisor": int(responsavel_pid), "equipe": None, "sup_de": _supervisores_por_equipe(b)}
+    vistos = {pid: t for pid, t in tecnicos.items() if _no_filtro(b, t, filtro)}
+    # o registro da LGPD antes de a posição de qualquer um sair
+    if not _registrar_acesso(srv, "abriu_mapa", None, None, agora):
+        return {**vazio, "aviso": SEM_REGISTRO}
+    coords, _erro = MR.coordenadas()
+    nomes_usina = {str(uid): str(u.get("nome") or "").strip() for uid, u in b.por_id.items()}
+    linhas, _pontos = _linhas(srv, b, vistos, piloto, coords, nomes_usina, agora)
+    for l in linhas:
+        l["q_ponto"] = {"tecnico": l["pid"], **_percurso_do_dia(l, agora)}
+        perto = l["s"]["usina_perto"]
+        uid = perto[0] if perto and l["s"]["chave"] == "na_usina" else None
+        l["usina_id"] = int(uid) if uid is not None and str(uid).isdigit() else uid
+    return {"pode": True, "aviso": "", "linhas": linhas, "resumo": _resumo(linhas),
+            "hora": f"{agora.astimezone(_BRT):%H:%M}"}
+
+
 @bp.route("/equipe/mapa-base.pmtiles", endpoint="equipe_mapa_base")
 def equipe_mapa_base():
     """Os blocos do mapa base do Brasil (11/11/2026), lidos por pedaço (HTTP Range) pelo MapLibre do Mapa de equipe: o

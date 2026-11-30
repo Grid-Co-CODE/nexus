@@ -745,6 +745,23 @@ def responsaveis_verificacao():
                            cor_espera=_cor_espera)
 
 
+@bp.route("/responsaveis/equipe/onde")
+def responsaveis_equipe_onde():
+    """A coluna "Onde a equipe está agora" da Minha equipe (Levi, 30/11/2026: "na coluna lateral, uma coluna de
+    localização da equipe"; "onde minha equipe está agora"): o último ponto do Nexus Field de cada técnico das equipes do
+    responsável, pelo Mapa de equipe (equipe_tela.posicoes_do_responsavel; o registro da LGPD é gravado antes). A tela
+    pede este pedaço a cada 2 min e ele nunca fica na cópia do navegador. O nome que não é de responsável nenhum: 404."""
+    nome = request.args.get("responsavel", "").strip()
+    d = campo_resp.visao_responsaveis().dados or {}
+    pid = next((p for p, n in (d.get("responsaveis_por_pessoa") or {}).items() if n == nome), None) if nome else None
+    if pid is None:
+        abort(404)
+    r = make_response(render_template("campo/_minha_equipe_onde.html", responsavel_pid=pid,
+                                      **equipe_tela.posicoes_do_responsavel(pid)))
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
 @bp.route("/responsaveis/relatorio.pdf")
 def responsaveis_relatorio():
     """O relatório do Painel em PDF (Levi, 29/10/2026: "Botão de baixar relatório (...) será em PDF com basicamente o que

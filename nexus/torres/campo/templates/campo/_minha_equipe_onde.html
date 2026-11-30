@@ -1,0 +1,28 @@
+{# Onde a equipe está agora (Levi, 30/11/2026: "na coluna lateral, uma coluna de localização da equipe"; "onde minha
+   equipe está agora"). O pedaço que a Minha equipe pede a cada 2 min (rota responsaveis_equipe_onde): o último ponto
+   do Nexus Field de cada técnico, só o rótulo e o lugar (nunca a coordenada). Sem `pode`, só o aviso. #}
+{% if not pode %}
+<p class="me-onde-aviso">{{ aviso }}</p>
+{% else %}
+<ul class="me-tecs">
+  {% for l in linhas %}
+  <li class="me-tec me-tec--{{ l.s.tom }}" data-tec-id="{{ l.pid }}"{% if l.usina_id %} data-usina-id="{{ l.usina_id }}"{% endif %}>
+    <span class="me-tec-ponto" aria-hidden="true"></span>
+    <span class="me-tec-nome">{{ l.nome }}</span>
+    <span class="me-tec-equipe">{{ l.equipe }}</span>
+    <span class="me-tec-situacao">{{ l.s.rotulo }}</span>
+    {% if l.perto or l.onde %}<span class="me-tec-lugar">{{ l.perto or l.onde }}</span>{% endif %}
+    {% if l.hora %}<span class="me-tec-hora">{{ l.hora }}</span>{% endif %}
+    <a class="me-tec-percurso" href="{{ url_for('torre_campo.equipe', **l.q_ponto) }}">percurso</a>
+  </li>
+  {% else %}
+  <li class="me-tec-vazio">Nenhum técnico desta equipe usa o Nexus Field ainda.</li>
+  {% endfor %}
+</ul>
+{% if resumo %}
+<p class="me-onde-resumo">{% for n, rotulo, _tom in resumo %}{{ n }} {{ rotulo }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+{% endif %}
+<p class="me-onde-hora">Atualizado às {{ hora }}</p>
+<a class="me-onde-mapa" href="{{ url_for('torre_campo.equipe', supervisor=responsavel_pid) }}">abrir no Mapa de equipe</a>
+<p class="me-onde-lgpd">Último ponto do Nexus Field. Cada abertura fica registrada (LGPD).</p>
+{% endif %}
