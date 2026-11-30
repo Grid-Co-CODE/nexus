@@ -76,7 +76,7 @@ GRAO_ABERTAS = "1 linha = 1 ocorrência ainda aberta na Ronda COS (o registro), 
 CAB_ABERTA = ("registro", "os", "cliente", "usina_codigo", "usina_id", "usina_ligada_por", "equipamentos_codigos",
               "equipamentos_qtd", "equipamentos_de", "equipamentos_citados", "tipo_falha", "severidade", "etapa", "inicio",
               "data_id_inicio",
-              "dias_aberta_qtd", "geracao_parou", "protecoes")
+              "dias_aberta_qtd", "geracao_parou", "protecoes", "furto")
 # o comentário de cada dia para a Plataforma de Performance (09/11/2026): ver `comentarios_do_dia`
 ABA_COMENTARIOS = "fato_comentario_dia"
 # QUEM GANHA O COMENTÁRIO. 09/11/2026: só a Aparecida do Taboado — o dono, ao ver na Plataforma as abertas antigas
@@ -102,6 +102,20 @@ COMENTARIOS_DESDE = datetime(2026, 10, 1, tzinfo=timezone(timedelta(hours=-3)))
 # comunicação aberta (nível 2, a Mandaguaçu desde fevereiro) segue fora. Medido em 25/11: 15 das 72 abertas da Thopen,
 # 258 dias de 01/10 até hoje. Voltar com as outras abertas só com o OK do dono.
 TIPOS_ABERTA_QUE_PARA = frozenset({"ATUACAO_PROTECAO", "FALHA_CONCESSIONARIA"})
+# OS FURTOS (30/11/2026, o dono, ao ver a Aparecida III na Plataforma: "cadê as informações dos furtos? tá muito genérico";
+# e "Sim, fazer agora" para entrarem sozinhos de dezembro em diante). O furto de cabos da Aparecida 3 (OS 19693, 19765 e
+# 19955) e da Guaratinguetá 5 (OS 20470) estava na Ronda COS como falha de string, que o nível 1 deixa fora, e a aberta de
+# desligamento com furto (OS 20035) saía com o texto fixo, sem dizer o furto. Agora a aberta cujo texto do time (a
+# descrição e as notas de pessoa da API, a falha e a última nota da fotografia) diz furto ou roubo entra no comentário,
+# de qualquer tipo, e o texto diz o furto (`_evento_furto`). O texto livre não vai ao banco (regra 8): só a coluna
+# `furto`, com o que foi furtado (`furto_dos_textos`). Novembro ficou com os textos escritos à mão na Plataforma (o
+# `comentarios_pv` do PerformancePainel, publicado em 30/11): o furto entra a partir de `FURTO_NO_COMENTARIO_DESDE`.
+FURTO_NO_COMENTARIO_DESDE = datetime(2026, 12, 1, tzinfo=timezone(timedelta(hours=-3))).date()
+_FURTO = re.compile(r"\b(?:furt|roub)\w*", re.IGNORECASE)
+# "não houve furto", "sem furto", "suspeita de furto", "possível furto", "indícios de furto": não é furto constatado
+_FURTO_NEGADO = re.compile(r"\b(?:n[aã]o|sem|nenhum\w*|descart\w*|suspeit\w*|poss[ií]ve\w*|ind[ií]cio\w*)\b[^.;:!?]{0,30}$",
+                           re.IGNORECASE)
+_FURTO_TEXTO = {"FURTO_STRINGS": "furto de cabos de strings", "FURTO_CABOS": "furto de cabos", "FURTO": "furto"}
 TIPO_COMENTARIOS = "snapshot_acumulado"
 GRAO_COMENTARIOS = ("1 linha = 1 usina (o código do Fracttal) × 1 dia de Brasília em que uma ocorrência da Ronda COS "
                     "tocou o horário de sol (06h às 18h)")
@@ -149,6 +163,32 @@ def _txt(v) -> str:
 
 def _um_zero(v) -> str | int:
     return "" if not isinstance(v, bool) else int(v)
+
+
+def furto_dos_textos(textos) -> str:
+    """O que o texto do time diz que foi furtado: "FURTO_STRINGS" (cita string), "FURTO_CABOS" (cita cabo), "FURTO", ou
+    "" sem furto constatado ("não houve furto", "suspeita de furto" não contam). Só o código vai ao banco."""
+    textos = [_txt(t) for t in textos or () if _txt(t)]
+    if not any(not _FURTO_NEGADO.search(t[max(0, m.start() - 45):m.start()])
+               for t in textos for m in _FURTO.finditer(t)):
+        return ""
+    tudo = " ".join(textos).lower()
+    if re.search(r"\bstrings?\b", tudo):
+        return "FURTO_STRINGS"
+    return "FURTO_CABOS" if re.search(r"\bcabos?\b", tudo) else "FURTO"
+
+
+def _textos_do_time(o: dict, extra: dict, n: dict) -> list:
+    """A descrição e as notas de pessoa da API das normalizações, a falha e a última nota da fotografia e a descrição e as
+    notas da rota de 30 dias: só para achar o furto (não vão ao banco)."""
+    out = []
+    for d in (n.get("detalhes"), extra):
+        if isinstance(d, dict):
+            out.append(d.get("descricao"))
+            out += [x.get("texto") if isinstance(x, dict) else x for x in d.get("notas") or () if x]
+    un = o.get("ultima_nota")
+    out += [o.get("falha"), un.get("texto") if isinstance(un, dict) else un]
+    return [t for t in out if isinstance(t, str)]
 
 
 def _data_id(d: datetime | None) -> str | int:
@@ -272,7 +312,8 @@ def linha_aberta(u: dict, o: dict, extra: dict, idx, tipos: dict, n: dict | None
             _txt(n.get("tipo_falha")).upper() or _tipo_aberta(o, extra, tipos),
             _txt(o.get("severidade") or n.get("severidade")).upper(),
             _txt(o.get("etapa") or n.get("estado_rotulo") or n.get("estado")), _iso(inicio), _data_id(inicio), dias,
-            _um_zero(gp), protecoes([*prot, *(extra.get("protecoes") or ())])]
+            _um_zero(gp), protecoes([*prot, *(extra.get("protecoes") or ())]),
+            furto_dos_textos(_textos_do_time(o, extra, n))]
 
 
 def _do_cliente(n: dict) -> bool:
@@ -360,35 +401,71 @@ def _citados_dos_codigos(codigos) -> list:
     return out
 
 
-def aberta_entra_no_comentario(linha) -> bool:
-    """A aberta (CAB_ABERTA) entra no comentário do dia? Só a que para a geração (25/11/2026, nível 1): desligamento
-    (o código da API, ou o que veio do rótulo, "DESLIGAMENTO_DE_SKID"), atuação de proteção, falta da concessionária, ou
-    a "geração parou?" = sim. Falha de comunicação, string, ventilador, tracker e a sem tipo ficam fora."""
-    r = dict(zip(CAB_ABERTA, linha))
+def _aberta_que_para(r: dict) -> bool:
     tipo = str(r.get("tipo_falha") or "").upper()
     parou = str(r.get("geracao_parou")).strip().split(".")[0] in ("1", "True", "true")
     return tipo.startswith("DESLIGAMENTO") or tipo in TIPOS_ABERTA_QUE_PARA or parou
 
 
+def aberta_entra_no_comentario(linha) -> bool:
+    """A aberta (CAB_ABERTA) entra no comentário do dia? A que para a geração (25/11/2026, nível 1): desligamento
+    (o código da API, ou o que veio do rótulo, "DESLIGAMENTO_DE_SKID"), atuação de proteção, falta da concessionária, ou
+    a "geração parou?" = sim. E a de furto, de qualquer tipo (30/11/2026; só nos dias a partir de
+    `FURTO_NO_COMENTARIO_DESDE`, ver `comentarios_do_dia`). Falha de comunicação, string, ventilador, tracker e a sem tipo
+    sem furto ficam fora."""
+    r = dict(zip(CAB_ABERTA, linha))
+    return _aberta_que_para(r) or bool(r.get("furto"))
+
+
+def _tipo_da(r: dict) -> str:
+    return re.sub(r"^DESLIGAMENTO_DE_", "DESLIGAMENTO_", str(r.get("tipo_falha") or "").upper())
+
+
+def _nomes_citados(r: dict) -> list:
+    """Os nomes dos equipamentos ("Cabine 2", "Inversor 1.4") pela referência curta que o COS citou ou, sem ela, pela
+    tag do Fracttal."""
+    citados = ([c for c in str(r.get("equipamentos_citados") or "").split(";") if c]
+               or _citados_dos_codigos(r.get("equipamentos_codigos")))
+    nomes = []
+    for c in citados:
+        for padrao, modelo in _CITADO:
+            m = padrao.match(c)
+            if m:
+                nomes.append(" ".join(modelo.format(m.group(1)).split()))
+                break
+    return nomes
+
+
 def _evento_aberto(r: dict) -> str:
     """"Cabine 2 desligada" pela referência curta que o COS citou (CAB2) ou, sem ela, pela tag ("...-CABN2"); sem as
     duas, o tipo ("Cabine desligada"). O tipo que veio do rótulo ("DESLIGAMENTO_DE_INVERSOR") vale como o código."""
-    tipo = re.sub(r"^DESLIGAMENTO_DE_", "DESLIGAMENTO_", str(r.get("tipo_falha") or "").upper())
+    tipo = _tipo_da(r)
     base = _EVENTO_ABERTO.get(tipo, "Ocorrência")
-    citados = ([c for c in str(r.get("equipamentos_citados") or "").split(";") if c]
-               or _citados_dos_codigos(r.get("equipamentos_codigos")))
-    if tipo in _PARTES and citados:
-        nomes = []
-        for c in citados:
-            for padrao, modelo in _CITADO:
-                m = padrao.match(c)
-                if m:
-                    nomes.append(" ".join(modelo.format(m.group(1)).split()))
-                    break
-        if nomes:
-            fim = base.split(" ", 1)[1] + ("s" if len(nomes) > 1 else "")
-            return " e ".join(nomes) + " " + fim
+    nomes = _nomes_citados(r) if tipo in _PARTES else []
+    if nomes:
+        fim = base.split(" ", 1)[1] + ("s" if len(nomes) > 1 else "")
+        return " e ".join(nomes) + " " + fim
     return base
+
+
+def _lista(xs) -> str:
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " e " + xs[-1]
+
+
+def _evento_furto(r: dict) -> str:
+    """O evento da aberta com furto (30/11/2026): o tipo que tem nome ganha "por furto ..." ("Inversor 1.2 desligado por
+    furto de cabos de strings"); o que não tem (a falha de string) vira o furto, onde foi ("Furto de cabos de strings nos
+    inversores 1.4, 1.5 e 1.8")."""
+    o_que = _FURTO_TEXTO.get(str(r.get("furto") or ""), "furto")
+    if _tipo_da(r) in _EVENTO_ABERTO:
+        return f"{_evento_aberto(r)} por {o_que}"
+    nomes = _nomes_citados(r)
+    if nomes and all(x.startswith("Inversor ") for x in nomes):
+        nums = [x.split(" ", 1)[1] for x in nomes]
+        onde = f" no inversor {nums[0]}" if len(nums) == 1 else f" nos inversores {_lista(nums)}"
+    else:
+        onde = f" em {_lista(nomes)}" if nomes else ""
+    return o_que[0].upper() + o_que[1:] + onde
 
 
 def _dias_no_sol(inicio: datetime, fim: datetime, desde: datetime) -> list:
@@ -415,7 +492,8 @@ def comentarios_do_dia(fato_linhas, abertas_linhas, agora: datetime, desde: date
     - No 1º dia da ocorrência vai o `relato_cliente` (o parágrafo da Ronda COS); nos seguintes, o `relato_continuacao`.
       A normalizada sem relato (sem hora real da volta, ou gravada antes de 09/11/2026) não entra: o dia fica sem
       comentário do Nexus, e a Plataforma usa a linha dela.
-    - A ocorrência ainda aberta entra com "<evento> desde <início>, em atendimento pelo COS".
+    - A ocorrência ainda aberta entra com "<evento> desde <início>, em atendimento pelo COS". A de furto (30/11/2026),
+      nos dias a partir de `FURTO_NO_COMENTARIO_DESDE`, diz o furto (`_evento_furto`), mesmo a de string.
     - Várias no mesmo dia: uma por linha, pela hora de início. Só a partir de `desde` (o que a memória guarda)."""
     por_dia: dict = {}
 
@@ -441,9 +519,15 @@ def comentarios_do_dia(fato_linhas, abertas_linhas, agora: datetime, desde: date
         ini = AND.instante(r.get("inicio"))
         if not ini:
             continue
-        evento = _evento_aberto(r)
+        para, furto = _aberta_que_para(r), bool(r.get("furto"))
         quando = f"{ini.strftime('%d/%m')} às {ini.strftime('%H:%M')}"
         for i, d in enumerate(_dias_no_sol(ini, agora, desde)):
+            if furto and d >= FURTO_NO_COMENTARIO_DESDE:
+                evento = _evento_furto(r)
+            elif para:
+                evento = _evento_aberto(r)
+            else:
+                continue
             texto = (f"{evento} desde {quando}, em atendimento pelo COS." if i == 0
                      else f"Continuação: {evento} desde {quando}, em atendimento pelo COS.")
             junta(r, d, texto, ini)
