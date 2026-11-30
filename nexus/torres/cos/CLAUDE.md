@@ -220,6 +220,11 @@ em andamento têm o delas na faixa (e as de 7 dias ou mais).
   notas, quem abriu a OS) e o Panorama das OS abertas (o status da OS). São as cópias da Ronda e da Prazos da R04. A já
   normalizada (na memória ou no ciclo) não entra: conta uma vez, pela normalização. O cliente cuja fotografia não veio
   fica fora, e a tela diz.
+- **A operação assistida** (30/11/2026, o dono: "Porque não encontro essa ocorrência de operação assistida?", a
+  Aparecida do Taboado 3, inversor 1.3, aberta desde 19/10): o Andamento tira as 7 usinas da assistida da fotografia da
+  Thopen (`regras/escopo.ts`, 19/11/2026), e a "Thopen - Operação Assistida" é cliente só de card, fora de `clientes()`.
+  A aberta delas entra pelas abertas da API das normalizações (`fora_do_escopo_oem`, `_item_aberta_da_api`), uma vez, com
+  "· operação assistida" na etapa. A de O&M que só a API traz continua fora (a fotografia manda nela).
 - **A linha:** o Indisp. conta até agora ("e contando"; em dias depois de 48 h); na Normalização, em que pé ela está (a
   etapa e o que aguarda); as Proteções da abertura (o trip); a **Geração parou** pelo tipo (`PARAM_PELO_TIPO`: Sim nos
   desligamentos e na atuação de proteção; na falha de comunicação e no inversor offline "responde na volta", e "a

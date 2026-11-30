@@ -517,12 +517,38 @@ def _item_andamento(cliente: str, u: dict, o: dict, o7: dict | None, os_map: dic
     }
 
 
-def andamento(fotografias, ocorrencias: dict, os_abertas, agora: datetime) -> list[dict]:
+# O estado da Ronda COS em palavras, para a aberta que só a API traz (a fotografia já manda a etapa escrita)
+_ESTADO_ROTULO = {"CONFIRMADO": "Confirmada", "TRATATIVA_REMOTA": "Tratativa remota", "EM_CAMPO": "Técnico acionado",
+                  "EM_EXECUCAO": "Em execução", "BLOQUEADO": "Bloqueada"}
+
+
+def _item_aberta_da_api(n: dict, os_map: dict, varredura, agora: datetime) -> dict:
+    """A aberta da operação assistida (30/11/2026), que só a API das normalizações traz (`abertas=sim`, marcada
+    `fora_do_escopo_oem`): o Andamento tira as usinas da assistida da fotografia do cliente de O&M (`regras/escopo.ts`,
+    19/11/2026), e a lista em andamento sai da fotografia. A mesma linha da em andamento, com o detalhe da própria API."""
+    det = _detalhes(n.get("detalhes"))
+    estado = str(n.get("estado") or "").upper()
+    o7 = {"registro": n.get("registro"), "os": n.get("os"), "inicio": n.get("inicio"),
+          "tipo_falha": n.get("tipo_falha_rotulo") or n.get("tipo_falha"), "tipo_falha_codigo": n.get("tipo_falha"),
+          "severidade": n.get("severidade"), "protecoes": n.get("protecoes"), "notas": det["notas"],
+          "os_aberta_por": n.get("os_aberta_por"), "tecnico": n.get("tecnico"), "acao": det["acao"],
+          "descricao": det["descricao"], "usina": n.get("usina"), "usina_codigo": n.get("usina_codigo"),
+          "equipamentos": n.get("equipamentos"), "os_fracttal": n.get("os_aberta_no_fracttal"),
+          "estado_rotulo": n.get("estado_rotulo") or _ESTADO_ROTULO.get(estado, estado.replace("_", " ").capitalize())}
+    i = _item_andamento(str(n.get("cliente") or ""), {}, {"registro": n.get("registro")}, o7, os_map, varredura, agora)
+    i["fora_do_escopo"] = True
+    i["etapa"] = f"{i['etapa']} · operação assistida"
+    return i
+
+
+def andamento(fotografias, ocorrencias: dict, os_abertas, agora: datetime, abertas_api=None) -> list[dict]:
     """As ocorrências em andamento de todos os clientes, da que começou por último. `fotografias`: [(cliente, dados da
     fotografia)] (o que está aberto agora em cada usina, de qualquer data); `ocorrencias`: {registro: a do ciclo de 7 dias}
     (o detalhe: início, tipo, proteções, notas, quem abriu a OS); `os_abertas`: os dados do Panorama das OS abertas (o
     status no Fracttal), ou None. A mesma ocorrência em duas usinas da fotografia entra uma vez; a que a Ronda COS já diz
-    normalizada no ciclo de 7 dias, não entra (a fotografia é da hora)."""
+    normalizada no ciclo de 7 dias, não entra (a fotografia é da hora).
+    `abertas_api` (30/11/2026, o dono: "Porque não encontro essa ocorrência de operação assistida?"): as abertas da API
+    das normalizações; entram as da operação assistida (`fora_do_escopo_oem`) que a fotografia não trouxe."""
     os_map, varredura = {}, None
     if isinstance(os_abertas, dict):
         varredura = AND.instante(os_abertas.get("varredura_em"))
@@ -539,6 +565,12 @@ def andamento(fotografias, ocorrencias: dict, os_abertas, agora: datetime) -> li
                     continue
                 vistos.add(reg)
                 out.append(_item_andamento(cliente, u, o, o7, os_map, varredura, agora))
+    for n in abertas_api or ():
+        reg = str(n.get("registro") or "") if isinstance(n, dict) else ""
+        if not reg or reg in vistos or not eh_aberta(n) or not n.get("fora_do_escopo_oem"):
+            continue
+        vistos.add(reg)
+        out.append(_item_aberta_da_api(n, os_map, varredura, agora))
     out.sort(key=lambda i: i["data"] or agora, reverse=True)
     return out
 
