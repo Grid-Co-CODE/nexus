@@ -180,11 +180,15 @@ def _ler_cascata(usina: str, ano: int, mes: int) -> tuple[dict | None, str]:
     except Exception as e:      # noqa: BLE001 — a rota nunca cai por causa da plataforma
         _log.warning("Visão do gestor: a cascata de %s não veio (%s)", usina, type(e).__name__)
         return None, f"a plataforma não respondeu ({type(e).__name__})"
-    if not isinstance(d, dict) or not d.get("ok"):
-        return None, str((d or {}).get("motivo") or "a plataforma não montou a cascata")[:120] if isinstance(d, dict) \
-            else "a resposta da plataforma não pôde ser lida"
+    if not isinstance(d, dict):
+        return None, "a resposta da plataforma não pôde ser lida"
+    if not d.get("ok"):
+        return None, str(d.get("motivo") or "a plataforma não montou a cascata")[:120]
     with _TRAVA_COPIA:
-        _COPIA[chave] = (time.monotonic(), d)
+        agora = time.monotonic()
+        for k in [k for k, v in _COPIA.items() if agora - v[0] >= _COPIA_S]:      # a cópia vencida não fica para sempre
+            del _COPIA[k]
+        _COPIA[chave] = (agora, d)
     return d, ""
 
 
@@ -221,6 +225,9 @@ def gestor_ofensor(usina_id: int):
         ger, pos = d.get("geracao"), d.get("possivel")
         d = dict(d, abaixo=(pos - ger) if isinstance(pos, (int, float)) and isinstance(ger, (int, float)) else None,
                  deslig=sum(d.get(k) or 0 for k in ("perda_rede", "perda_equip")),
+                 # Fracttal fora: a plataforma devolve 0 nas quedas e põe tudo no "não explicado"; trackers fora, o
+                 # mesmo no degrau dele. Nenhum dos dois é leitura (Levi, 30/11/2026: sem dado não se inventa)
+                 sem_fracttal=d.get("fracttal_ok") is False, sem_trk=d.get("trk_ok") is False,
                  abertos=[dict(a, desde_br=_data_br(a.get("desde"))) for a in (d.get("abertos") or [])
                           if isinstance(a, dict)])
     r = current_app.make_response(render_template("campo/_gestor_ofensor.html", d=d, motivo=motivo, usina=usina,

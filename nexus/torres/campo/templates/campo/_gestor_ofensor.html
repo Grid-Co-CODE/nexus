@@ -1,21 +1,25 @@
 {# O ofensor não mapeado de uma usina, pela cascata da Análise da usina (Visão do gestor, 30/11/2026). Conta na rota
    (`gestor_tela.gestor_ofensor`). Levi, 30/11/2026: o alerta tem que dizer onde a energia foi. Sem a plataforma, a linha
-   de aviso e nenhum número: sem dado não se inventa. #}
+   de aviso e nenhum número: sem dado não se inventa. Degrau sem leitura (Fracttal, trackers) = "sem leitura", e o "não
+   explicado" sem número também: a plataforma põe 0 no degrau fora e o resto cai nele. #}
 <div class="vg-ofensor" data-usina="{{ usina }}">
   {% if not d %}
   <p class="mudo">A Análise da usina não respondeu agora ({{ motivo }}).</p>
   {% else %}
+  <p class="mudo vg-conta">Antes disso, a irradiação (externo) tirou {{ mwh(d.perda_ipoa) }} do P50.</p>
   <p class="vg-conta"><b>Da Análise da usina ({{ "%02d"|format(mes) }}/{{ ano }}): {{ mwh(d.abaixo) }} abaixo do possível</b></p>
   <table class="vg-tab">
     <tbody>
-      <tr><td>Irradiação (externo)</td><td>{{ mwh(d.perda_ipoa) }}</td></tr>
-      <tr><td>Trackers parados</td><td>{{ mwh(d.perda_trk) }}</td></tr>
-      <tr><td>Desligamentos (rede {{ mwh(d.perda_rede) }} · equipamento {{ mwh(d.perda_equip) }})</td><td>{{ mwh(d.deslig) }}</td></tr>
-      <tr class="cn-t-critico"><td><b>Não explicado (o ofensor não mapeado)</b></td><td><b>{{ mwh(d.nao_explicado) }}</b></td></tr>
+      <tr><td>Trackers parados</td><td>{% if d.sem_trk %}<span class="mudo">sem leitura</span>{% else %}{{ mwh(d.perda_trk) }}{% endif %}</td></tr>
+      <tr><td>Desligamentos{% if not d.sem_fracttal %} (rede {{ mwh(d.perda_rede) }} · equipamento {{ mwh(d.perda_equip) }}){% endif %}</td><td>{% if d.sem_fracttal %}<span class="mudo">sem leitura</span>{% else %}{{ mwh(d.deslig) }}{% endif %}</td></tr>
+      <tr class="cn-t-critico"><td><b>Não explicado (o ofensor não mapeado)</b></td><td>{% if d.sem_fracttal or d.sem_trk %}<span class="mudo">sem número</span>{% else %}<b>{{ mwh(d.nao_explicado) }}</b>{% endif %}</td></tr>
     </tbody>
   </table>
-  {% if d.fracttal_ok is false %}
-  <p class="mudo vg-fora">Desligamentos sem leitura: {{ d.fracttal_erro or "o Fracttal não respondeu" }}.</p>
+  {% if d.sem_fracttal %}
+  <p class="mudo vg-fora">Sem os desligamentos do Fracttal não dá para separar o não explicado. {{ d.fracttal_erro or "O Fracttal não respondeu." }}</p>
+  {% endif %}
+  {% if d.sem_trk %}
+  <p class="mudo vg-fora">Sem os trackers não dá para separar o não explicado. {{ d.trk_erro or "O livro de paradas não respondeu." }}</p>
   {% endif %}
   {% if d.abertos %}
   <h4>Ofensores em aberto</h4>

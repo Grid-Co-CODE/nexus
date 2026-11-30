@@ -23,7 +23,7 @@ class _Resp:
 
 
 CASCATA = {"ok": True, "usina": "Usina Alfa", "ano": 2026, "mes": 11, "possivel": 1234.5, "geracao": 1000.0,
-           "perda_ipoa": 50.0, "perda_trk": 20.3, "perda_rede": 10.0, "perda_equip": 5.5, "nao_explicado": 148.7,
+           "perda_ipoa": 50.0, "perda_trk": 20.3, "perda_rede": 10.0, "perda_equip": 5.5, "nao_explicado": 198.7,
            "abertos": [{"tipo": "Tracker", "escopo": "TCU-07", "desde": "2026-11-12"},
                        {"tipo": "String", "escopo": "INV-3", "desde": None}],
            "fracttal_ok": True, "fracttal_erro": None}
@@ -65,10 +65,15 @@ def test_a_cascata_vira_o_detalhe(logado, monkeypatch):
     # possivel - geracao = 234,5 MWh abaixo do possível
     assert "234,5 MWh abaixo do possível" in html
     assert "50,0 MWh" in html and "20,3 MWh" in html and "15,5 MWh" in html
-    assert "Não explicado (o ofensor não mapeado)" in html and "148,7 MWh" in html
+    assert "Não explicado (o ofensor não mapeado)" in html and "198,7 MWh" in html
     assert "cn-t-critico" in html
     assert "TCU-07" in html and "INV-3" in html and "12/11/2026" in html
     assert "/t/performance/analise-das-usinas" in html and "abrir a Análise da usina" in html
+    # a conta fecha: trackers + desligamentos + não explicado = o "abaixo do possível" do cabeçalho
+    assert round(20.3 + 15.5 + 198.7, 1) == round(1234.5 - 1000.0, 1) == 234.5
+    # a irradiação fica à parte, antes do cabeçalho, porque está acima do possível
+    assert "Antes disso, a irradiação (externo) tirou 50,0 MWh do P50" in html
+    assert html.index("Antes disso") < html.index("abaixo do possível")
     # a segunda abertura sai da cópia de 10 minutos: a ponte não é chamada de novo
     logado.get(URL)
     assert len(pedidos) == 1
@@ -100,3 +105,33 @@ def test_quem_nao_ve_o_gestor_leva_403(logado, monkeypatch):
     monkeypatch.setattr(GT, "quem_ve_o_gestor", lambda: {"pode": False, "aviso": GT.REGRA, "pessoa_id": None, "nome": ""})
     r = logado.get(URL)
     assert r.status_code == 403 and GT.REGRA in r.get_data(as_text=True) and not pedidos
+
+
+def _linha(html, rotulo):
+    return next(l for l in html.splitlines() if rotulo in l)
+
+
+def test_sem_fracttal_nao_mostra_zero_nem_nao_explicado(logado, monkeypatch):
+    # o Fracttal fora: a plataforma devolve 0 nas quedas e joga tudo no não explicado; isso não é leitura
+    c = dict(CASCATA, perda_rede=0.0, perda_equip=0.0, nao_explicado=219.0, fracttal_ok=False,
+             fracttal_erro="o Fracttal não respondeu (Timeout)")
+    _ponte(monkeypatch, _Resp(200, c))
+    html = logado.get(URL).get_data(as_text=True)
+    des = _linha(html, "Desligamentos")
+    assert "sem leitura" in des and "0,0 MWh" not in des and "MWh" not in des
+    nex = _linha(html, "Não explicado")
+    assert "MWh" not in nex and "219" not in html
+    assert "Sem os desligamentos do Fracttal não dá para separar o não explicado" in html
+    assert "o Fracttal não respondeu (Timeout)" in html
+
+
+def test_sem_trackers_nao_mostra_zero_nem_nao_explicado(logado, monkeypatch):
+    c = dict(CASCATA, perda_trk=0.0, nao_explicado=218.9, trk_ok=False,
+             trk_erro="o livro de paradas de tracker não respondeu (OSError)")
+    _ponte(monkeypatch, _Resp(200, c))
+    html = logado.get(URL).get_data(as_text=True)
+    trk = _linha(html, "Trackers parados")
+    assert "sem leitura" in trk and "MWh" not in trk
+    assert "MWh" not in _linha(html, "Não explicado") and "218" not in html
+    assert "Sem os trackers não dá para separar o não explicado" in html
+    assert "o livro de paradas de tracker não respondeu (OSError)" in html
