@@ -330,11 +330,18 @@ def valor_adicional(a: dict) -> float:
     return 0.0
 
 
+def alerta_padrao(parametros: dict | None) -> int:
+    """A antecedência padrão do alerta (Cadastros, "Antecedência padrão"); sem ela, 7 dias. Uma conta só, para o
+    `com_datas` e para quem pinta com o mesmo semáforo fora dele (a Visão do gestor, nas recorrências do calendário)."""
+    par = parametros or {}
+    return int(par["alerta_padrao"]) if par.get("alerta_padrao") is not None else ALERTA_PADRAO
+
+
 def com_datas(dados: dict, hoje: date) -> dict:
     """Os contratos e as obrigações com as contas de hoje: dias até o fim da vigência, a data limite do aviso de renovação
     (fim menos o aviso prévio), o próximo reajuste, as obrigações em atraso; e o tom de cada obrigação."""
     par = dados.get("parametros") or {}
-    alerta = int(par["alerta_padrao"]) if par.get("alerta_padrao") is not None else ALERTA_PADRAO
+    alerta = alerta_padrao(par)
     prazo = int(par["prazo_memoria"]) if par.get("prazo_memoria") is not None else PRAZO_MEMORIA
     obr = []
     for o in dados.get("obrigacoes") or []:

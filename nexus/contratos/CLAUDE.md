@@ -83,7 +83,7 @@ OBRIGATÓRIO (arquivo ou o texto colado), o administrador liga o gestor a uma pe
     Recorrentes e Entrega única.
   - **Financeiro mês a mês:** a mensalidade do contrato, os adicionais do mês, e os `lancamento` do gestor (acréscimo,
     penalidade, desconto; com motivo e prova), com o total previsto.
-- **Quem mais lê (30/11/2026): a Visão do gestor** (Usinas 360°, `campo/visao_gestor.contratos`): o `edicao.visao` como a Visão gerencial, o cliente ligado pelo `gerencial.chave_cliente`, e as recorrências do Calendário desdobradas por uma CÓPIA do `ocorrencias`/`diasUteis`/`feriados` do `contratos.js`: mudou o calendário aqui, muda o de lá (`nexus/torres/campo/CLAUDE.md`, Visão do gestor).
+- **Quem mais lê (30/11/2026): a Visão do gestor** (Usinas 360°, `campo/visao_gestor.contratos`): o `edicao.visao` como a Visão gerencial, o cliente ligado pelo `gerencial.chave_cliente`, a antecedência pelo `controle.alerta_padrao`, e as recorrências do Calendário desdobradas no servidor pelo `contratos/calendario.py`, o ESPELHO do `pascoa`/`feriados`/`diasUteis`/`ocorrencias` do `contratos.js`: mudou o calendário lá, muda aqui; o `tests/test_contratos_calendario_js.py` roda o JS no node e confere os dois.
 - Prova: `tests/test_contratos_editavel_18_11.py`.
 
 ## Pontos de atenção e de divergência, o setor e a cláusula (19/11/2026; `pontos.py`)

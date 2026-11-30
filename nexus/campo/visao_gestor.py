@@ -3,7 +3,6 @@ rede. O raio-x por usina: PR contra o previsto, OS, zeladoria pela nota e os doi
 os chamados em aberto; e o quadro dos contratos (o Comando › Contratos já lido, por cliente do filtro)."""
 from __future__ import annotations
 
-import calendar
 import re
 import unicodedata
 from collections.abc import Mapping
@@ -11,6 +10,7 @@ from datetime import date, timedelta
 from typing import Callable
 from urllib.parse import quote
 
+from ..contratos import calendario as CAL
 from ..contratos import controle as K
 
 # os tipos de OS que "mapeiam" um PR baixo: há alguém indo olhar (Levi, 30/11/2026). `tipos_abertos` não traz o tipo da
@@ -253,32 +253,21 @@ def chamados(usinas: list[dict], ultimas: dict, hoje: date) -> dict:
 # ── Os contratos (Levi, 30/11/2026: "E cadê a parte de contratos aí também? [...] Pesquise em comando contratos") ──────
 # O quadro lê o Comando › Contratos como a tela dele mostra (o `edicao.visao`, a carga da planilha + as edições), só dos
 # clientes das usinas do filtro: um cartão por cliente com a vigência, o aniversário, os entregáveis e as medições do mês
-# e os adicionais aprovados sem NF. Nenhuma régua nova: o semáforo e o "conta no KPI de entregáveis" são os do
-# `contratos/controle.py` (as fórmulas da planilha); a ligação com o cadastro é a da Visão gerencial; as recorrências do
-# calendário são as da tela (cópia do JS, abaixo). O que o Contratos não guarda não se inventa: não há data de aprovação
-# do BM mensal nem NF da mensalidade lá (só nos adicionais), e o cartão mostra o status da obrigação como está.
+# e os adicionais aprovados sem NF. A cor de cada item é o semáforo da planilha (`contratos/controle.py`, as fórmulas
+# dela); o "conta no KPI de entregáveis" também é o de lá; a ligação com o cadastro é a da Visão gerencial; as
+# recorrências do calendário são as da tela (`contratos/calendario.py`, o espelho do JS). O que o Contratos não guarda não
+# se inventa: não há data de aprovação do BM mensal nem NF da mensalidade lá (só nos adicionais), o check de entregue de
+# uma recorrência não tem a data da entrega (só o dia previsto e quando foi marcado), e o cartão mostra o status da
+# obrigação como está.
+A_VENCER_DIAS = 7              # Levi, 30/11/2026: "a vencer em 7 dias" (o número do alto e a janela do mês que vem)
 ANIVERSARIO_DIAS = 60          # Levi, 30/11/2026 (a régua do plano: "aniversário em 60 dias"); a aba Pontos avisa a 30
 CONTRATOS_URL = "/t/comando/contratos"
 ABA_DO_CARTAO = "calendario"   # o cartão é o calendário do mês: o botão abre a aba em que se marca a entrega
 # a pasta do contrato só vira link quando é do SharePoint: a mesma régua do `seguro()` do `static/contratos.js`
 _PASTA_SEGURA = re.compile(r"^https://[a-z0-9.-]+\.sharepoint\.com/", re.IGNORECASE)
 _ORDEM_TOM = {"critico": 0, "alerta": 1, "neutro": 2, "sem_data": 3, "ok": 4}
-
-
-# As recorrências do calendário ("5º dia útil", "dia 10", "às segundas"): o Comando › Contratos as desdobra só no
-# navegador (`ocorrencias`, `diasUteis` e `feriados` do `static/contratos.js`); o Python não tinha. Estas três são CÓPIA
-# de lá, linha a linha: mudou lá, muda aqui (o `nexus/contratos/CLAUDE.md` diz o mesmo). Os feriados são os da tela, com
-# a segunda E a terça de Carnaval (o `dados.calendario.nacionais_calculados` não tem a segunda): o "5º dia útil" tem de
-# cair no mesmo dia que a gestora vê no calendário do contrato.
-_DSEM = {"segunda": 0, "terça": 1, "quarta": 2, "quinta": 3, "sexta": 4, "sábado": 5, "domingo": 6}
-_PASSO = {"trimestral": 3, "semestral": 6, "anual": 12}
-
-
-def _feriados_do_contrato(ano: int) -> set:
-    from ..dados.calendario import _pascoa
-    p = _pascoa(ano)
-    fixos = ((1, 1), (4, 21), (5, 1), (9, 7), (10, 12), (11, 2), (11, 15), (11, 20), (12, 25))
-    return {date(ano, m, d) for m, d in fixos} | {p + timedelta(days=k) for k in (-48, -47, -2, 60)}
+# a situação do adicional aprovado e ainda não faturado, como o `controle.situacao_adicional` a escreve
+_A_FATURAR = "Aprovado — faturar"
 
 
 def _inteiro(v) -> int | None:
@@ -286,33 +275,6 @@ def _inteiro(v) -> int | None:
         return int(v)
     except (TypeError, ValueError):
         return None
-
-
-def ocorrencias(rec: dict, ano: int, mes: int) -> list[date]:
-    """Os dias do mês (1 a 12) em que a recorrência do calendário do Contratos cai. Sem o dia definido, nenhum (a tela diz
-    "defina o dia"); fora do `inicio`/`fim` da recorrência, nenhum."""
-    n = calendar.monthrange(ano, mes)[1]
-    dias = [date(ano, mes, d) for d in range(1, n + 1)]
-    out: list[date] = []
-    if rec.get("frequencia") == "semanal":
-        w = _DSEM.get(rec.get("dia_semana"))
-        out = [] if w is None else [d for d in dias if d.weekday() == w]
-    else:
-        passo = _PASSO.get(rec.get("frequencia")) or 1
-        if passo > 1:
-            ini = _inteiro(rec.get("mes_inicio"))
-            if not ini or (mes - ini) % passo:
-                return []
-        du, dm = _inteiro(rec.get("dia_util")), _inteiro(rec.get("dia_mes"))
-        if du:
-            fer = _feriados_do_contrato(ano)
-            uteis = [d for d in dias if d.weekday() < 5 and d not in fer]
-            if 1 <= du <= len(uteis):
-                out.append(uteis[du - 1])
-        elif dm:
-            out.append(date(ano, mes, min(dm, n)))
-    ini, fim = _dia(rec.get("inicio")), _dia(rec.get("fim"))
-    return [d for d in out if (not ini or d >= ini) and (not fim or d <= fim)]
 
 
 def _regra_da_recorrencia(rec: dict) -> str:
@@ -351,18 +313,25 @@ def _situacao(tom: str, dias: int | None) -> tuple[str, str]:
     return "sem data", "neutro"
 
 
+def _a_vencer(dias: int | None) -> bool:
+    """Vence de hoje até daqui a `A_VENCER_DIAS` (a régua do Levi), seja qual for a cor da linha."""
+    return dias is not None and 0 <= dias <= A_VENCER_DIAS
+
+
 def _da_planilha(obrigacoes: list[dict], hoje: date) -> list[dict]:
     """As obrigações do Calendário que contam no KPI de entregáveis (tipo Entregável ou Medição, não cancelada: o
-    `entregavel` do `controle.conta_entregavel`) e são do mês: as que vencem no mês, as atrasadas de antes, as que vencem
-    dentro da antecedência (o mês que vem também; a da linha, sem ela a padrão da planilha) e as sem data."""
+    `entregavel` do `controle.conta_entregavel`) e são do mês: as que vencem no mês, as atrasadas de antes, as sem data e,
+    do mês que vem, as que vencem em até 7 dias (`A_VENCER_DIAS`) e as que a própria linha já pinta de âmbar (a
+    antecedência dela)."""
     mes = hoje.isoformat()[:7]
     out = []
     for o in obrigacoes:
-        tom = o.get("tom")
-        if not o.get("entregavel") or not (o.get("mes") == mes or tom in ("critico", "alerta", "sem_data")):
+        tom, dias = o.get("tom"), o.get("dias")
+        do_mes = o.get("mes") == mes or tom in ("critico", "alerta", "sem_data") or (tom != "ok" and _a_vencer(dias))
+        if not o.get("entregavel") or not do_mes:
             continue
         venc = _dia(o.get("vencimento"))
-        situacao, cor = _situacao(tom, o.get("dias"))
+        situacao, cor = _situacao(tom, dias)
         if tom == "ok":
             ent = _dia(o.get("entrega"))
             quando = (f"entregue {_ddmm(ent, hoje)}" + (" · com atraso" if o.get("no_prazo") is False else "")
@@ -372,16 +341,23 @@ def _da_planilha(obrigacoes: list[dict], hoje: date) -> list[dict]:
         else:
             quando = ("venceu " if tom == "critico" else "até ") + _ddmm(venc, hoje)
         out.append({"o_que": o.get("descricao") or "", "quando": quando, "situacao": situacao, "cor": cor,
-                    "tipo": "obrigacao", "_tom": tom, "_dia": venc})
+                    "tipo": "obrigacao", "_tom": tom, "_dia": venc, "_dias": dias})
     return out
 
 
 def _do_calendario(recorrencias: list[dict], entregas: list[dict], hoje: date, alerta: int) -> list[dict]:
-    """As ocorrências das recorrências de Entregável ou Medição: as do mês, todas, como o calendário do contrato pinta
-    (entregue com o check; vencida sem ele, vermelha); as do mês que vem dentro da antecedência; e as atrasadas de antes,
-    só desde que a recorrência entrou no calendário (antes disso ninguém podia marcar a entrega: seria atraso inventado)."""
+    """As ocorrências das recorrências de Entregável ou Medição (`contratos.calendario.ocorrencias`), com a cor pelo mesmo
+    semáforo da planilha (`alerta` = a antecedência padrão dela):
+    - **o mês corrente, todas**, como o calendário do contrato pinta: com o check, entregue; vencida sem ele, atrasada,
+      MESMO que o dia seja de antes de a recorrência entrar no calendário (é o que a tela do contrato mostra);
+    - **o mês que vem**, só as que vencem em até 7 dias (`A_VENCER_DIAS`);
+    - **os meses anteriores**, só as atrasadas (sem o check) e só a partir do dia em que a recorrência entrou no
+      calendário (o `_quando` da inclusão). Antes disso não há prova nem de entrega nem de falta (o check não existia), e
+      o quadro não acusa atraso sem prova; a entregue de um mês anterior não é do mês.
+    O check guarda só o dia previsto e quando foi marcado: o item diz os dois ("previsto 09/11 · marcado em 20/11"), nunca
+    a hora do clique como a data da entrega."""
     marcadas = {(str(e.get("recorrencia_id") or ""), str(e.get("data") or "")): e for e in entregas}
-    ini_mes, ate = hoje.replace(day=1), hoje + timedelta(days=alerta)
+    ini_mes, ate = hoje.replace(day=1), hoje + timedelta(days=A_VENCER_DIAS)
     out = []
     for rec in recorrencias:
         if not K.conta_entregavel({"tipo": rec.get("tipo"), "status": ""}):
@@ -391,30 +367,28 @@ def _do_calendario(recorrencias: list[dict], entregas: list[dict], hoje: date, a
         a, m = comeco.year, comeco.month
         regra = _regra_da_recorrencia(rec)
         while (a, m) <= (ate.year, ate.month):
-            for d in ocorrencias(rec, a, m):
+            for d in CAL.ocorrencias(rec, a, m):
                 ent = marcadas.get((str(rec.get("_id") or ""), d.isoformat()))
                 if (d.year, d.month) != (hoje.year, hoje.month):
-                    # fora do mês: a do mês que vem só dentro da antecedência; a de antes só a atrasada (sem o check) e
-                    # só depois de a recorrência entrar no calendário
                     if d > ate or (d < hoje and (ent or not desde or d < desde)):
                         continue
                 tom = K.tom_obrigacao({"status": "Entregue" if ent else "", "vencimento": d.isoformat()}, hoje, alerta)
                 situacao, cor = _situacao(tom, (d - hoje).days)
                 if tom == "ok":
-                    marcada = _dia_br(ent.get("_quando"))       # o check não tem a data da entrega: vale quando marcou
-                    quando = f"entregue {_ddmm(marcada, hoje)}" if marcada else "entregue"
+                    marcada = _dia_br(ent.get("_quando"))
+                    quando = f"previsto {_ddmm(d, hoje)}" + (f" · marcado em {_ddmm(marcada, hoje)}" if marcada else "")
                 else:
                     quando = ("venceu " if tom == "critico" else "até ") + _ddmm(d, hoje) + (f" · {regra}" if regra else "")
                 out.append({"o_que": rec.get("nome") or "", "quando": quando, "situacao": situacao, "cor": cor,
-                            "tipo": "recorrencia", "_tom": tom, "_dia": d})
+                            "tipo": "recorrencia", "_tom": tom, "_dia": d, "_dias": (d - hoje).days})
             a, m = (a + 1, 1) if m == 12 else (a, m + 1)
     return out
 
 
 def _sem_nf(a: dict) -> bool:
-    """O adicional aprovado (ou aprovado parcial, como na `controle.situacao_adicional`) ainda sem NF: nem o número da NF
-    nem a data do faturamento (o faturado já foi cobrado, mesmo que a planilha não tenha o número)."""
-    return K._chave(a.get("resposta")) in ("aprovado", "aprovado parcial") and not a.get("nf") and not a.get("faturamento")
+    """O adicional aprovado e ainda sem NF: a situação que o `controle.com_datas` já calculou ("Aprovado — faturar":
+    aprovado ou aprovado parcial, a memória enviada, sem a data do faturamento) e sem o número da NF."""
+    return a.get("situacao") == _A_FATURAR and not a.get("nf")
 
 
 def _url_contrato(cliente: str) -> str:
@@ -441,22 +415,24 @@ def contratos(dados: dict | None, clientes, hoje: date) -> dict:
     quantas usinas no filtro} (um `Counter`) dá o `n_usinas` do cartão (o "N usinas" do mockup); um set deixa o
     `n_usinas` None (não se inventa). A ligação com o cliente do Contratos é UMA, a da Visão gerencial e da aba
     Indicadores (`comando.gerencial.chave_cliente`: sem acento, sem caixa, romano em número, "E1 Energia" = "E1"): duas
-    grafias do cadastro do mesmo cliente viram um cartão (as usinas somadas); o cliente que não liga ("THOPEN ENERGIA"
-    contra "Thopen") vira o cartão `sem_contrato_lido`, nunca some. Cliente vazio (usina sem cliente no cadastro) não
-    tem cartão.
+    grafias do cadastro do mesmo cliente viram um cartão (as usinas somadas); o cliente do cadastro sem contrato no
+    Contratos (ou numa grafia que essa regra não liga) vira o cartão `sem_contrato_lido`, no fim, e nunca some. Grafia que
+    deveria ligar e não liga se corrige UMA vez, no `chave_cliente` (vale para a Visão gerencial também), nunca aqui.
+    Cliente vazio (usina sem cliente no cadastro) não tem cartão.
 
-    Os itens: as obrigações de Entregável e Medição do mês (e as atrasadas de antes, as que vencem dentro da
-    antecedência e as sem data: `_da_planilha`) e as ocorrências das recorrências do calendário (`_do_calendario`),
-    atrasadas primeiro; por fim "Adicionais: N aprovados sem NF". No alto: `atrasados`, `a_vencer_7` (o âmbar da
-    planilha: dentro da antecedência da linha, sem ela a padrão de 7 dias), `adicionais_sem_nf` e `aniversarios_60` (o
-    aniversário de 0 a 60 dias)."""
+    Os itens: as obrigações de Entregável e Medição do mês (`_da_planilha`) e as ocorrências das recorrências do
+    calendário (`_do_calendario`: o mês corrente inteiro; dos meses anteriores só as atrasadas desde que a recorrência
+    entrou no calendário), atrasadas primeiro; por fim "Adicionais: N aprovados sem NF". No alto: `atrasados`,
+    `a_vencer_7` (Levi: "a vencer em 7 dias": o que não foi entregue e vence de hoje até daqui a `A_VENCER_DIAS`),
+    `adicionais_sem_nf` e `aniversarios_60` (o aniversário de 0 a 60 dias). A COR de cada item é o semáforo da planilha
+    (a antecedência de cada linha) e o NÚMERO do alto é a régua dos 7 dias: os dois podem divergir (a linha com 15 dias
+    de antecedência é âmbar a 10 dias e não conta; a com 1 dia é neutra a 3 dias e conta)."""
     if dados is None:
         return {"pronto": False, "atrasados": None, "a_vencer_7": None, "adicionais_sem_nf": None,
                 "aniversarios_60": None, "cartoes": []}
     from ..comando.gerencial import chave_cliente
     dd = K.com_datas(dados, hoje)
-    par = dd.get("parametros") or {}
-    alerta = int(par["alerta_padrao"]) if par.get("alerta_padrao") is not None else K.ALERTA_PADRAO
+    alerta = K.alerta_padrao(dd.get("parametros"))
     por_chave = {chave_cliente(c.get("cliente")): c for c in dd.get("contratos") or [] if c.get("cliente")}
     quantas = clientes if isinstance(clientes, Mapping) else dict.fromkeys(clientes or ())
     cartoes: dict = {}
@@ -475,6 +451,7 @@ def contratos(dados: dict | None, clientes, hoje: date) -> dict:
         return [x for x in dd.get(lista) or [] if x.get("cliente") == cli]
 
     tot = {"atrasados": 0, "a_vencer_7": 0, "adicionais_sem_nf": 0, "aniversarios_60": 0}
+    urgencia: dict = {}
     for ch, cart in cartoes.items():
         if cart["sem_contrato_lido"]:
             continue
@@ -483,10 +460,13 @@ def contratos(dados: dict | None, clientes, hoje: date) -> dict:
         itens = (_da_planilha(do_cliente("obrigacoes", cli), hoje)
                  + _do_calendario(do_cliente("recorrencias", cli), do_cliente("entregas", cli), hoje, alerta))
         itens.sort(key=lambda i: (_ORDEM_TOM.get(i["_tom"], 9), i["_dia"] or date.max, i["o_que"]))
-        tot["atrasados"] += sum(1 for i in itens if i["_tom"] == "critico")
-        tot["a_vencer_7"] += sum(1 for i in itens if i["_tom"] == "alerta")
+        atrasados = sum(1 for i in itens if i["_tom"] == "critico")
+        a_vencer = sum(1 for i in itens if i["_tom"] != "ok" and _a_vencer(i["_dias"]))
+        tot["atrasados"] += atrasados
+        tot["a_vencer_7"] += a_vencer
+        urgencia[ch] = (-atrasados, -a_vencer)
         for i in itens:
-            del i["_tom"], i["_dia"]
+            del i["_tom"], i["_dia"], i["_dias"]
         sem_nf = sum(1 for a in do_cliente("adicionais", cli) if _sem_nf(a))
         if sem_nf:
             itens.append({"o_que": "Adicionais", "quando": f"{sem_nf} aprovado{'s' if sem_nf != 1 else ''} sem NF",
@@ -499,7 +479,7 @@ def contratos(dados: dict | None, clientes, hoje: date) -> dict:
                     url_contrato=_url_contrato(cli), url_pasta=pasta if _PASTA_SEGURA.match(pasta) else None,
                     itens=itens)
 
-    def urgencia(cart):
-        cores = [i["cor"] for i in cart["itens"] if i["tipo"] != "adicionais"]
-        return (cart["sem_contrato_lido"], -cores.count("critico"), -cores.count("alerta"), _sem_acento(cart["cliente"]))
-    return {"pronto": True, **tot, "cartoes": sorted(cartoes.values(), key=urgencia)}
+    # os de mais atraso primeiro, depois os de mais a vencer em 7 dias, depois o nome; os sem contrato lido no fim
+    ordem = sorted(cartoes, key=lambda ch: (cartoes[ch]["sem_contrato_lido"], urgencia.get(ch, (0, 0)),
+                                            _sem_acento(cartoes[ch]["cliente"])))
+    return {"pronto": True, **tot, "cartoes": [cartoes[ch] for ch in ordem]}

@@ -573,6 +573,7 @@
           "</td><td>" + selo(o) + '</td><td class="num">' + (o.entrega ? dBR(o.entrega) : '<span class="mudo">—</span>') + '</td><td class="r">' + lapis(c, "obrigacao", [o._id], "Editar esta obrigação") + "</td></tr>";
       }).join("") + novo(c, "obrigacao", rotuloNovo || "Incluir obrigação", preset) + "</tbody></table></div>";
   }
+  // o servidor tem o ESPELHO de pascoa, feriados, diasUteis e ocorrencias em nexus/contratos/calendario.py (a Visão do gestor usa); o tests/test_contratos_calendario_js.py confere os dois: mudou aqui, muda lá
   // os feriados nacionais (os fixos e os da Páscoa): o dia útil não cai neles
   function pascoa(a) {
     var b = a % 19, c = Math.floor(a / 100), d = a % 100, e = Math.floor(c / 4), f = c % 4, g = Math.floor((c + 8) / 25), h = Math.floor((c - g + 1) / 3),
