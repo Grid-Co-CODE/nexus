@@ -269,8 +269,11 @@ def instrucoes(setor: str, temas: list, usinas_por_cliente: dict, hoje: dt.date,
     # bloco vão à IA (~15 tokens cada); as subtarefas saem do Markdown, no Nexus, nunca do texto da IA
     com_pops = bool(s["subtarefas"] and pops)
     campo_pop = ', "pop": ""' if com_pops else ""
-    regra_pop = ("\n- pop: só quando NENHUM tema servir, a chave do procedimento (POP) da lista abaixo que é o serviço "
-                 "pedido, no tipo do ativo; senão, vazio.") if com_pops else ""
+    # o tema só se for o MESMO serviço, não só o mesmo equipamento (30/11/2026: "coletar óleo do transformador" vinha com o
+    # tema da proteção do transformador); o pop sempre que um casar, e quem decide entre os dois é o Nexus
+    regra_pop = ("\n- tema e pop: o tema só se ele for o MESMO serviço pedido (não basta ser o mesmo equipamento).\n"
+                 "- pop: a chave do procedimento (POP) da lista abaixo que é o serviço pedido, no tipo do ativo, mesmo "
+                 "quando houver tema; vazio se nenhum for.") if com_pops else ""
     bloco_pops = ("\n\nPOPs, os procedimentos da Grid Co. (chave: procedimento, tipos de ativo):\n%s"
                   % POPS.para_ia(pops)) if com_pops else ""
     codigos = codigos or {}
@@ -439,18 +442,26 @@ def ficha(setor: str, ia: dict, assets: list, clientes: list, usinas_de, ativos_
     tipo = (ativo or {}).get("tipo") or tipo_sel or ""
     validos = temas_do_tipo(temas, tipo) if tipo and com_subs else []
     tema = next((t for t in validos if t["chave"] == str(ia.get("tema") or "").strip()), None)
-    subs = [dict(x, da_ia=False) for x in (subs_do_tema(tema["chave"] if tema else "", tipo) or [])] if com_subs else []
     # sem tema, o POP (Levi, 30/11/2026: "se não tiver no tema, ele vai procurar nos POPs [...] e aí já vai montar todas
-    # as subtarefas"): as do bloco vêm antes da base, que fecha o serviço como no tema; o tema cadastrado vence o POP
+    # as subtarefas"): as do bloco vêm antes da base, que fecha o serviço como no tema. O tema vence o POP só se for o
+    # MESMO serviço: na 1ª prova no ar, "coletar óleo do transformador" vinha com o tema da proteção do transformador (o
+    # mesmo equipamento) e a Coleta de Óleo do POP sumia (`solic_pops.tema_e_o_servico`)
     pop, pops_outros = None, []
-    if com_subs and not tema and pops:
+    if com_subs and pops:
         ant_pop = str((anterior or {}).get("pop") or "") if isinstance(anterior, dict) else ""
         pista = " ".join(str(x or "") for x in (texto, ia.get("titulo"), ia.get("descricao"), ia.get("ativo"), ia.get("tipo")))
-        pop, pops_outros = POPS.escolher(ia.get("pop") or ant_pop, pista, tipo, pops)
-        if pop:
-            dele = POPS.subtarefas(pop)
-            ja = {norm(x["desc"]) for x in dele}
-            subs = dele + [x for x in subs if norm(x.get("desc")) not in ja]
+        achado, outros = POPS.escolher(ia.get("pop") or ant_pop, pista, tipo, pops)
+        pedido = " ".join(str(x or "") for x in (texto, ia.get("titulo")))     # o que a pessoa pediu, não o que a IA explicou
+        nomes_tipo = [nome_tipo(tipo)] if nome_tipo and tipo else []
+        if tema and achado and not POPS.tema_e_o_servico(tema, pedido, nomes_tipo):
+            tema = None
+        if not tema:
+            pop, pops_outros = achado, outros
+    subs = [dict(x, da_ia=False) for x in (subs_do_tema(tema["chave"] if tema else "", tipo) or [])] if com_subs else []
+    if com_subs and pop:
+        dele = POPS.subtarefas(pop)
+        ja = {norm(x["desc"]) for x in dele}
+        subs = dele + [x for x in subs if norm(x.get("desc")) not in ja]
     subs += extras(ia.get("subtarefas"), subs) if com_subs else []
     titulo = _txt(ia.get("titulo"), MAX_TITULO)
     descricao = str(ia.get("descricao") or "").strip()[:1500]

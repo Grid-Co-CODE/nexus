@@ -227,6 +227,21 @@ def nota(b: dict, texto: str) -> int:
     return pts + len(ditas & do_bloco)
 
 
+def _prefixos(s, tirar=()) -> set:
+    """As palavras pelo começo (5 letras): "inspeção" e "inspecionar", "coleta" e "coletar" são o mesmo serviço."""
+    fora = {p[:5] for t in tirar for p in _palavras(t)}
+    return {p[:5] for p in _palavras(s)} - fora
+
+
+def tema_e_o_servico(tema: dict, pedido: str, tipos_nomes=()) -> bool:
+    """O tema é o serviço pedido, e não só o mesmo equipamento? Caso que criou (30/11/2026, a 1ª prova no ar): "coletar
+    óleo do transformador" vinha com o tema "Proteção — transformador e cabine", só porque é o transformador, e o tema
+    tirava o POP da Coleta de Óleo. As palavras do nome do tema, sem as do equipamento, têm de estar no pedido; o tema
+    que só traz o equipamento no nome (nada a comparar) vale como antes."""
+    servico = _prefixos(tema.get("nome") or "", tirar=list(tema.get("tipos") or []) + list(tipos_nomes or []))
+    return not servico or bool(servico & _prefixos(pedido))
+
+
 def escolher(pista, texto: str, tipo: str, lista: list) -> tuple:
     """(o bloco escolhido ou None, [os outros do tipo, os mais parecidos primeiro]). A chave que a IA propôs vale se for
     um bloco do tipo; senão, o de maior nota pelas palavras do pedido, a partir de `NOTA_MINIMA`."""

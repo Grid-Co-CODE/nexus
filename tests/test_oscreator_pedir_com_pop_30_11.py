@@ -154,6 +154,21 @@ def test_o_tema_cadastrado_vence_o_pop(pops):
     assert not any(s.get("do_pop") for s in f["subtarefas"]) and "Subtarefas pelo" not in f["descricao"]
 
 
+def test_o_tema_so_do_mesmo_equipamento_nao_tira_o_pop(pops):
+    """A 1ª prova no ar (30/11/2026): "coletar óleo do transformador" vinha com o tema da proteção do transformador, só por
+    ser o mesmo equipamento, e o tema tirava o POP da Coleta de Óleo. Aqui, "Inspeção de inversor" para trocar a
+    ventoinha: o tema cai e vem o POP. Com "inspeção" no pedido, o tema fica."""
+    pops.resposta["j"] = dict(RESPOSTA, titulo="Trocar a ventoinha", pop="", subtarefas=[])          # a IA: tema de inspeção
+    f = pops.post("/os/api/solic/ia/preencher", json={"setor": "pcm", "texto": "troca da ventoinha do inversor 1.1"}).get_json()
+    assert f["tema"] == "" and f["pop"]["chave"] == "POP_TST_01/1" and f["subtarefas"][0]["do_pop"] is True
+    sistema = pops.pedidos[-1]["sistema"]
+    assert "MESMO serviço" in sistema and "mesmo quando houver tema" in sistema
+    assert P.tema_e_o_servico({"nome": "Proteção — transformador e cabine", "tipos": ["Transformador", "Cabine"]},
+                              "coletar óleo do transformador") is False
+    assert P.tema_e_o_servico({"nome": "Inversor — inspeção e medição", "tipos": ["Inversor"]}, "inspecionar o inversor 2.1")
+    assert P.tema_e_o_servico({"nome": "Nobreak", "tipos": ["NBRK"]}, "trocar a bateria", ["Nobreak"])  # nada a comparar
+
+
 def test_na_engenharia_e_na_performance_nao_ha_pop(pops):
     for setor in ("engenharia", "performance"):
         pops.resposta["j"] = dict(RESPOSTA, pop="POP_TST_01/1")

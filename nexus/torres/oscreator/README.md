@@ -3583,9 +3583,13 @@ subtarefas automaticamente, alimentada pelos POPs e procedimentos do PCM; gera s
   (`juntar_partes`); com parte faltando, o POP fica fora. 1ª gravação (30/11/2026): 20 POPs em 25 linhas, todas lidas de
   volta iguais, e os 82 blocos lidos do banco são os da pasta.
 - **A regra:** só na Nova solicitação do PCM (a da Engenharia e a da Performance não têm subtarefas) e **só sem tema**: o
-  tema cadastrado vence o POP. A IA recebe a chave, o rótulo e os tipos de cada bloco (~15 tokens cada, ~1.200 no total;
-  o texto do POP não vai) e propõe o `pop`; o Nexus confere que o bloco vale para o tipo do ativo (o POP de inversor nunca
-  monta a OS do transformador). Sem proposta da IA, ou com uma fora do tipo, o Nexus procura pelas palavras do pedido
+  tema cadastrado vence o POP, **se for o mesmo serviço**. Na 1ª prova no ar (30/11/2026) a IA dava o tema da proteção do
+  transformador para "coletar óleo do transformador", só por ser o mesmo equipamento, e o POP da Coleta de Óleo sumia: o
+  tema agora só fica se o nome dele, sem as palavras do equipamento, cruzar com o pedido (pelas 5 primeiras letras:
+  "inspeção" e "inspecionar"; `solic_pops.tema_e_o_servico`); senão, havendo POP, vale o POP. O tema que só tem o
+  equipamento no nome vale como antes. A IA recebe a chave, o rótulo e os tipos de cada bloco (~15 tokens cada, ~1.200 no
+  total; o texto do POP não vai) e propõe o `pop` mesmo com tema; o Nexus confere que o bloco vale para o tipo do ativo (o
+  POP de inversor nunca monta a OS do transformador). Sem proposta da IA, ou com uma fora do tipo, o Nexus procura pelas palavras do pedido
   (`solic_pops.nota`: a expressão inteira das `palavras:` vale 3, cada palavra solta vale 1; abaixo de 3, nenhum POP:
   melhor a base que o POP errado). As subtarefas do POP vêm antes das da base, que fecham o serviço, como no tema.
 - **Quem pediu confere:** embaixo da caixa, "Subtarefas do POP_SD_06 · Garantia de Inversores › Ventoinhas (12)", e os
