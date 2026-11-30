@@ -933,9 +933,11 @@ que só reordenava o menu) saiu: no lugar dela o topo mostra "Setor: X". O códi
   entra"): quem está aprovado no `perfis` do Radar (a cópia em memória; `nexus/zeladoria/acesso.py`) e não tem setor
   vale como do setor Zeladoria; com outro setor, ganha as telas da Zeladoria. O portão nunca espera o banco por isso: sem
   a cópia em memória, responde "não" e a carrega por trás.
-  **Gancho da Visão do gestor** (30/11/2026, Levi: "só vai aparecer para administradores e gestores de contrato"): quem é o
-  `gestor_contrato_id` de uma usina mobilizada ganha `campo/gestor` em `acesso()["telas"]`, com ou sem setor
-  (`torres/campo/gestor_tela.pessoa_gestora_do_pedido`; falhou a leitura, não inclui).
+  **Gancho da Visão do gestor** (30/11/2026, Levi: "só vai aparecer para administradores e gestores de contrato"): quem tem
+  o e-mail da ficha de `gestor_contrato_id` de uma usina mobilizada ganha `campo/gestor` em `acesso()["telas"]`, com ou
+  sem setor; a marca de setor nessa tela é descartada; a conta é uma lista pronta na memória (`campo/gestores.py`, sem
+  esperar o banco). **Exceção exata do portão**: o endpoint `torre_campo.gestor` passa por ele para a própria rota dizer a
+  regra (403) a quem não é gestor; o gestor sem setor continua "Sem setor" em todo o resto.
 - **A matriz** setor × tela mora no livro `nexus_setor_telas · fato_decisao_tela_setor` (catálogo: fato
   `decisao_tela_setor`): só acrescenta, e vale a última decisão de cada setor × tela; a tela é `torre/tela`, o endereço
   do menu. Setor novo nasce sem nada marcado. O Salvar relê o banco, grava só o que mudou e troca a aba inteira (o

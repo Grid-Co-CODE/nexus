@@ -50,7 +50,14 @@ TORRE = Torre(
     descricao=("A usina por inteiro: visão do responsável, Central da usina, pendências, aprovação de OS, PT, rondas e "
                "zeladoria; a visão do cliente vem a seguir."),
     telas=[
-        # A tela dos supervisores (Levi, 12/10/2026: "construa a visão dos responsáveis da usina!"): a 1ª do Campo
+        # a Visão do gestor (30/11/2026; Levi: "só vai aparecer para administradores e gestores de contrato"): não há setor
+        # de gestor de contrato, então a tela NÃO é de setor nenhum: o item do menu vem do gancho em
+        # `setor_telas.acesso` (a pessoa é o gestor_contrato_id de uma usina mobilizada) e a rota confere de novo
+        # (gestor_tela.py); a marca em Base -> Acessos é descartada pelo `acesso`. No menu logo antes da Visão do responsável
+        Tela("gestor", "Visão do gestor",
+             "Nas usinas do meu contrato, onde estão os resultados e o que pede minha decisão?",
+             "Cadastro do Nexus (gestor de contrato por usina) + as telas donas de cada número"),
+        # A tela dos supervisores (Levi, 12/10/2026: "construa a visão dos responsáveis da usina!"): a 1ª do Campo (até 30/11/2026, quando a Visão do gestor entrou antes dela)
         Tela("responsaveis", "Visão do responsável",
              "Nas minhas usinas, onde focar primeiro e o que pode esperar?",
              "Gerencial, Confiabilidade, COS, tickets, rondas e PT, no banco do Nexus"),
@@ -88,13 +95,6 @@ TORRE = Torre(
              f"Onde há aviso do {_FONTES.extenso('inmet')}, foco de queimada ou risco de fogo perto das usinas?",
              f"avisos do {_FONTES.extenso('inmet')}; focos e risco de fogo do {_FONTES.extenso('inpe')}; cruzados com as "
              "coordenadas do cadastro; só leitura"),
-        # a Visão do gestor (30/11/2026; Levi: "só vai aparecer para administradores e gestores de contrato"): não há setor
-        # de gestor de contrato, então a tela NÃO é de setor nenhum: o item do menu vem do gancho em
-        # `setor_telas.acesso` (a pessoa é o gestor_contrato_id de uma usina mobilizada) e a rota confere de novo
-        # (gestor_tela.py): a marca em Base -> Acessos não abre a tela a quem não é gestor
-        Tela("gestor", "Visão do gestor",
-             "Nas usinas do meu contrato, onde estão os resultados e o que pede minha decisão?",
-             "Cadastro do Nexus (gestor de contrato por usina) + as telas donas de cada número"),
         Tela("atencao", "Central de atenção",
              "O que no campo pede ação agora: usina sem ronda, PT parada, ronda sem OS?", FONTE_APP),
         Tela("aprovacao", "Aprovação de OS",

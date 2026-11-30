@@ -322,11 +322,6 @@ def setor_da_pessoa(cfg, email: str, base: str, sessao) -> dict | None:
     return {"id": setor["setor_id"], "nome": setor["nome"]}
 
 
-def _nome_do_login() -> str:
-    u = session.get("usuario")
-    return str(u.get("nome") or "").strip() if isinstance(u, dict) else ""
-
-
 def acesso() -> dict:
     """O que a sessão de agora vê, uma vez por pedido: {"tudo": bool, "telas": set, "setor": dict | None, "erro": str}.
     Administrador (de qualquer jeito) e o portão desligado: tudo. Fica guardado no próprio pedido, não no `g`: o `g` é
@@ -369,12 +364,14 @@ def acesso() -> dict:
             else:
                 r = {"tudo": False, "telas": set(), "setor": None, "erro": ""}
             # a Visão do gestor (30/11/2026; Levi: "só vai aparecer para administradores e gestores de contrato"): não há
-            # setor de gestor de contrato, então quem é o gestor_contrato_id de uma usina mobilizada do cadastro ganha a
-            # tela além das do setor (e sem setor nenhum). A leitura do cadastro fica guardada no pedido; falhou, não
-            # inclui (`campo/gestor_tela.py`)
-            from ..torres.campo import gestor_tela as GT
-            if GT.pessoa_gestora_do_pedido(_email(), _nome_do_login()):
-                r = dict(r, telas=set(r["telas"]) | {"campo/gestor"})
+            # setor de gestor de contrato, então a marca de setor NUNCA dá a tela (sai das do setor) e só o gestor do
+            # cadastro a ganha, pelo e-mail exato da ficha, numa lista já pronta na memória (`campo/gestores.py`: o
+            # portão não espera o banco nem decifra pessoas; fria, responde "não"). Não abre o resto ao gestor sem setor
+            from ..campo import gestores
+            telas_g = set(r["telas"]) - {"campo/gestor"}
+            if gestores.gestor_do_login(current_app, _email()):
+                telas_g.add("campo/gestor")
+            r = dict(r, telas=telas_g)
         except Exception as e:   # noqa: BLE001 — sem saber o setor, fecha (a mensagem diz que é leitura, não falta de setor)
             r = {"tudo": False, "telas": set(), "setor": None, "erro": type(e).__name__}
     elif session.get("logado") and session.get("admin"):
@@ -652,8 +649,7 @@ def portao():
     # administradores e dos gestores de contrato"), não "tela não liberada para o seu setor" nem "sem setor"
     if request.endpoint == "torre_campo.gestor":
         return None
-    if not a["setor"] and not a["telas"]:
-        # sem setor mas com tela: só o gestor de contrato (`campo/gestor`, o gancho do `acesso`); ele não é "sem setor"
+    if not a["setor"]:
         if not _quer_pagina():
             return jsonify(ok=False, erro="Sem setor, fale com o responsável."), 403
         return render_template("sem_setor.html", leitura=bool(a["erro"])), 403

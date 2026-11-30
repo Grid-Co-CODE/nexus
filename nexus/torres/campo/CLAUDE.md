@@ -3236,10 +3236,13 @@ do responsável.
 
 ## Visão do gestor (30/11/2026): quem vê
 Levi, 30/11/2026: "só vai aparecer para administradores e gestores de contrato". **Não há setor de gestor de contrato**:
-a pessoa é gestora quando o login dela (`visao.pessoa_do_login`) é o `gestor_contrato_id` de alguma usina **mobilizada**
-do cadastro (gestor só de usina não mobilizada não vê). Duas guardas em `gestor_tela.py`: o item do menu vem do gancho em
-`setor_telas.acesso()` (`pessoa_gestora_do_pedido`, a leitura do cadastro guardada no pedido; falhou, não inclui; vale
-também para quem não tem setor, e o `portao` não o trata como "sem setor"), e a rota `/t/campo/gestor` confere de novo
-(`quem_ve_o_gestor`: administrador, ou gestor do cadastro; cliente, nunca; sem poder, 403 com a regra). O `portao` deixa
-essa rota passar para a conferência dela dizer a regra. A página é só a casca por ora. Prova:
+a pessoa é gestora quando o **e-mail exato** do login é o da ficha do `gestor_contrato_id` de alguma usina **mobilizada**
+do cadastro (nunca pelo nome: `visao.pessoa_do_login`, que cai no nome, não vale aqui; sem e-mail na sessão, não é
+gestor). A conta mora em `nexus/campo/gestores.py`: uma lista pronta {e-mail: pessoa} só dos gestores, na memória por 10
+min, montada por trás (fria, o portão responde "não" e não espera o banco; a rota da tela espera). Duas guardas: o item
+do menu vem do gancho em `setor_telas.acesso()` (que também **descarta** a marca `campo/gestor` de qualquer setor: só
+administrador e gestor a têm; não vale para quem está sem setor abrir o resto do Nexus: só ganha a própria tela) e a rota
+`/t/campo/gestor` (`gestor_tela.quem_ve_o_gestor`: administrador, ou gestor; cliente e Modo cliente, nunca; sem poder,
+403 com a regra). O `portao` deixa passar só o endpoint `torre_campo.gestor`, para essa conferência dizer a regra. No
+menu fica logo antes da Visão do responsável (a do cliente é só do cliente). A página é só a casca por ora. Prova:
 `tests/test_campo_visao_gestor_acesso_30_11.py`.
