@@ -88,6 +88,13 @@ TORRE = Torre(
              f"Onde há aviso do {_FONTES.extenso('inmet')}, foco de queimada ou risco de fogo perto das usinas?",
              f"avisos do {_FONTES.extenso('inmet')}; focos e risco de fogo do {_FONTES.extenso('inpe')}; cruzados com as "
              "coordenadas do cadastro; só leitura"),
+        # a Visão do gestor (30/11/2026; Levi: "só vai aparecer para administradores e gestores de contrato"): não há setor
+        # de gestor de contrato, então a tela NÃO é de setor nenhum: o item do menu vem do gancho em
+        # `setor_telas.acesso` (a pessoa é o gestor_contrato_id de uma usina mobilizada) e a rota confere de novo
+        # (gestor_tela.py): a marca em Base -> Acessos não abre a tela a quem não é gestor
+        Tela("gestor", "Visão do gestor",
+             "Nas usinas do meu contrato, onde estão os resultados e o que pede minha decisão?",
+             "Cadastro do Nexus (gestor de contrato por usina) + as telas donas de cada número"),
         Tela("atencao", "Central de atenção",
              "O que no campo pede ação agora: usina sem ronda, PT parada, ronda sem OS?", FONTE_APP),
         Tela("aprovacao", "Aprovação de OS",
@@ -2276,6 +2283,7 @@ from . import cliente_tela  # noqa: E402,F401
 # o Mapa de equipe (08/11/2026): as três rotas públicas do contrato com o Nexus Field e a tela (o mapa, o Abrir rota e o
 # piloto), em equipe_tela.py
 from . import equipe_tela  # noqa: E402,F401
+from . import gestor_tela  # noqa: E402,F401  (a Visão do gestor, 30/11/2026)
 # o Guia do App de Campo (21/11/2026), em guia_tela.py
 from . import guia_tela  # noqa: E402,F401
 # o Clima e risco (veio da Performance em 24/11/2026), em clima_tela.py

@@ -3233,3 +3233,13 @@ cadastro, nunca por `responsavel` da linha do PCM (é o gestor de contrato desde
 - `equipes`: `cluster` do Quadro mais `equipe` do cadastro, sem repetir, ordem sem acento.
 Prova: `tests/test_campo_minha_equipe_contas_30_11.py`. A página que usa estas contas: "A Minha equipe", na seção da Visão
 do responsável.
+
+## Visão do gestor (30/11/2026): quem vê
+Levi, 30/11/2026: "só vai aparecer para administradores e gestores de contrato". **Não há setor de gestor de contrato**:
+a pessoa é gestora quando o login dela (`visao.pessoa_do_login`) é o `gestor_contrato_id` de alguma usina **mobilizada**
+do cadastro (gestor só de usina não mobilizada não vê). Duas guardas em `gestor_tela.py`: o item do menu vem do gancho em
+`setor_telas.acesso()` (`pessoa_gestora_do_pedido`, a leitura do cadastro guardada no pedido; falhou, não inclui; vale
+também para quem não tem setor, e o `portao` não o trata como "sem setor"), e a rota `/t/campo/gestor` confere de novo
+(`quem_ve_o_gestor`: administrador, ou gestor do cadastro; cliente, nunca; sem poder, 403 com a regra). O `portao` deixa
+essa rota passar para a conferência dela dizer a regra. A página é só a casca por ora. Prova:
+`tests/test_campo_visao_gestor_acesso_30_11.py`.

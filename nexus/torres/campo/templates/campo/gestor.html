@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titulo %}Visão do gestor{% endblock %}
+{% block conteudo %}
+<link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
+{# A Visão do gestor (Usinas 360°, 30/11/2026). Levi: "só vai aparecer para administradores e gestores de contrato".
+   Casca: o conteúdo vem nas próximas tarefas do plano. Quem vê: nexus/torres/campo/gestor_tela.py #}
+<div class="campo-nativa pn-pagina">
+  <div class="cn-cab"><div><p class="gc-eyebrow">Usinas 360°</p>
+    <h1 class="cn-titulo">Visão do gestor</h1>
+    {% if quem.pode %}<p class="cn-sub">{{ quem.nome }}</p>{% endif %}</div></div>
+  {% if quem.pode %}
+  <p class="cn-sub">{{ regra }}</p>
+  {% else %}
+  <div class="pcm-aviso pcm-aviso--alerta" role="alert"><i class="ph ph-lock" aria-hidden="true"></i><div>{{ regra }}</div></div>
+  {% endif %}
+</div>
+{% endblock %}
