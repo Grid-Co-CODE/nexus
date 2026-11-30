@@ -113,3 +113,14 @@ def test_o_cliente_so_ve_o_aviso(cliente, pontos, setor, visao_dublada):
     # o portão do cliente já barra a rota; e se passasse, o `_quem_ve` dentro dela deixa só o aviso
     assert 'class="me-tec ' not in html and NOME[NA_USINA] not in html
     assert _acessos(pontos) == []
+
+
+def test_coordenadas_que_nao_abriram_avisam_e_as_linhas_saem(cliente, pontos, setor, visao_dublada, monkeypatch):
+    """Como o Mapa: sem as coordenadas das usinas ninguém conta como na usina, e a coluna diz isso em vez de mostrar
+    "Parado fora de usina" como se fosse certo."""
+    from nexus.campo import mapa_responsaveis as MR
+    monkeypatch.setattr(MR, "coordenadas", lambda: ({}, "x"))
+    _entrar(cliente, EMAIL[PCM])
+    html = cliente.get(URL, query_string={"responsavel": NOME_SUP[SUP_CENTRO]}).get_data(as_text=True)
+    assert "Sem as coordenadas das usinas neste servidor (x)" in html
+    assert html.count('class="me-tec ') == 4

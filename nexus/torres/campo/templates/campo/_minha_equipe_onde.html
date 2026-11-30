@@ -4,6 +4,7 @@
 {% if not pode %}
 <p class="me-onde-aviso">{{ aviso }}</p>
 {% else %}
+{% if aviso_dado %}<p class="me-onde-aviso me-onde-aviso--dado">{{ aviso_dado }}</p>{% endif %}
 <ul class="me-tecs">
   {% for l in linhas %}
   <li class="me-tec me-tec--{{ l.s.tom }}" data-tec-id="{{ l.pid }}"{% if l.usina_id %} data-usina-id="{{ l.usina_id }}"{% endif %}>

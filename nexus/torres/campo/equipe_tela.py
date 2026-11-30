@@ -1182,8 +1182,7 @@ def equipe():
             _log.exception("equipe: o clima não abriu (técnicos)")
             avisos.append(CLIMA_FORA)
     if erro_coords:
-        avisos.append(f"Sem as coordenadas das usinas neste servidor ({erro_coords}): ninguém conta como na usina, e o "
-                      "parado fica fora do mapa.")
+        avisos.append(_aviso_coordenadas(erro_coords))
     # os dados do mapa de verdade: depois do registro da LGPD, só de quem o mapa mostra
     mapa_js = (_dados_do_mapa("tecnicos", coords, lambda uid: nomes_usina.get(str(uid)) or f"Usina {uid}",
                               lambda uid: "Usina", linhas=linhas, pontos=pontos, sel=sel, perc=perc, clima=clima,
@@ -1227,6 +1226,13 @@ def equipe():
         "agora": f"{agora.astimezone(_BRT):%H:%M}"})
 
 
+def _aviso_coordenadas(erro: str) -> str:
+    """O aviso do Mapa quando as coordenadas das usinas não abriram; a coluna da Minha equipe (30/11/2026) diz a mesma
+    frase, para quem lê "Parado fora de usina" saber que o dado está degradado."""
+    return (f"Sem as coordenadas das usinas neste servidor ({erro}): ninguém conta como na usina, e o "
+            "parado fica fora do mapa.")
+
+
 def posicoes_do_responsavel(responsavel_pid) -> dict:
     """{"pode", "aviso", "linhas", "resumo", "hora"}: onde está AGORA cada técnico das equipes em que a pessoa é
     Responsável O&M (`_supervisores_por_equipe`), para a coluna da Minha equipe (Levi, 30/11/2026: "na coluna lateral,
@@ -1258,7 +1264,7 @@ def posicoes_do_responsavel(responsavel_pid) -> dict:
     # o registro da LGPD antes de a posição de qualquer um sair
     if not _registrar_acesso(srv, "abriu_mapa", None, None, agora):
         return {**vazio, "aviso": SEM_REGISTRO}
-    coords, _erro = MR.coordenadas()
+    coords, erro_coords = MR.coordenadas()
     nomes_usina = {str(uid): str(u.get("nome") or "").strip() for uid, u in b.por_id.items()}
     linhas, _pontos = _linhas(srv, b, vistos, piloto, coords, nomes_usina, agora)
     for l in linhas:
@@ -1266,7 +1272,8 @@ def posicoes_do_responsavel(responsavel_pid) -> dict:
         perto = l["s"]["usina_perto"]
         uid = perto[0] if perto and l["s"]["chave"] == "na_usina" else None
         l["usina_id"] = int(uid) if uid is not None and str(uid).isdigit() else uid
-    return {"pode": True, "aviso": "", "linhas": linhas, "resumo": _resumo(linhas),
+    return {"pode": True, "aviso": "", "aviso_dado": _aviso_coordenadas(erro_coords) if erro_coords else "",
+            "linhas": linhas, "resumo": _resumo(linhas),
             "hora": f"{agora.astimezone(_BRT):%H:%M}"}
 
 
@@ -1389,7 +1396,7 @@ def equipe_rota():
     agora = S._agora()
     pedido_t = str(request.args.get("tecnico") or "").strip()
     pedido_u = str(request.args.get("usina") or "").strip()
-    coords, _erro = MR.coordenadas()
+    coords, erro_coords = MR.coordenadas()
     destino = coords.get(pedido_u) if _ID.fullmatch(pedido_u) else None
     if not _ID.fullmatch(pedido_t) or destino is None:
         return _texto(404, NAO_HA_ROTA)
