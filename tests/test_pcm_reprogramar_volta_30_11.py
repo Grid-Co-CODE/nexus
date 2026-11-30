@@ -58,3 +58,19 @@ def test_a_confirmacao_leva_a_volta_adiante(app, logado, tmp_path, monkeypatch):
                                                        "sha_visto": sha, "volta_equipe": "Ciclano Chefe"})
     assert r.status_code == 303 and gh.commits
     assert "/t/campo/responsaveis/equipe?responsavel=Ciclano+Chefe&feito=aplicado&n=1&commit=" in r.headers["Location"]
+
+
+def test_o_502_do_publicar_segue_a_tela_de_erro(app, logado, config, origem, monkeypatch):
+    """Regressão (30/11/2026): a troca do volta_equipe pegou o Publicar por engano e a falha do GitHub virava 500."""
+    from nexus.pcm import publicar as PB
+    from test_pcm_publicar import SABADO_ANTES
+    monkeypatch.setattr(PB, "_agora", lambda: SABADO_ANTES)
+    app.config.update({k: v for k, v in config.items() if k != "TESTING"})
+    rid = _rodada(app.config, origem)
+    _com_github(app.config, GitHubFalso({}))
+
+    def _fora(*a, **k):
+        raise ConnectionError("fora")
+    monkeypatch.setattr(PB, "publicar", _fora)
+    r = logado.post("/t/pcm/gerar/publicar", data={"rodada": rid, "repo_ja_tem": "1", "confirmo": "1", "substituir": "1"})
+    assert r.status_code == 502 and "O GitHub não respondeu (ConnectionError)" in r.get_data(as_text=True)

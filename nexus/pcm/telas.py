@@ -303,8 +303,7 @@ def gerar_publicar():
         except Exception as ex:      # noqa: BLE001 — rede, GitHub fora: a tela diz e nada muda na rodada
             return render_template("pcm/publicar.html", **_ctx_publicar(cfg, st, motivos,
                                    erro=f"O GitHub não respondeu ({type(ex).__name__}): nada foi publicado, ou "
-                                        f"só parte; confira o repositório antes de tentar de novo.",
-            volta_equipe=volta_equipe)), 502
+                                        f"só parte; confira o repositório antes de tentar de novo.")), 502
         return redirect(na_raiz(f"/t/pcm/gerar?rodada={rid}&feito=publicada"), code=303)
     return render_template("pcm/publicar.html", **_ctx_publicar(cfg, st, motivos))
 
