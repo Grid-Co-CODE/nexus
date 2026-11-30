@@ -10,6 +10,9 @@
     <a class="pa-fechar cn-link" href="{{ raiz }}/" aria-label="Fechar e ir para o início do Nexus">Fechar</a>
     <p class="gc-eyebrow">Permissões de trabalho</p>
     <h1 id="pa-titulo" class="pa-titulo">PTs para o seu De acordo{% if lista %} <span class="pa-conta">{{ lista|length }}</span>{% endif %}</h1>
+    {# depois de assinar, o card volta aqui (30/11/2026) e diz o que salvou #}
+    {% if gravada %}<div class="cn-certo" role="status"><b>De acordo da {{ gravada }} salvo.</b> O técnico vê quando o App aplicar a decisão, em até 2 minutos.</div>{% endif %}
+    {% if aviso %}<div class="cn-erro" role="alert"><b>{{ aviso }}</b></div>{% endif %}
     {% if leitura.erro %}
     <div class="cn-erro" role="alert"><b>{{ leitura.erro }}.</b> Tente de novo em instantes.</div>
     {% elif erro %}
@@ -17,7 +20,7 @@
     {% elif lista %}
     <p class="pa-texto mudo">Da mais antiga para a mais nova. Toque na PT para ver e assinar.</p>
     <ul class="pa-lista">{% for o in lista %}
-      <li><a class="pa-item" href="{{ url_for('torre_campo.pt_assinar', numero=o.numero, ativo=o.codigo) }}">
+      <li><a class="pa-item" href="{{ url_for('torre_campo.pt_assinar', numero=o.numero, ativo=o.codigo, de='/t/campo/pt/assinar') }}">
         <span class="pa-item-nome"><span class="m">{{ o.numero }}</span><span class="pa-det">{{ o.usina }}{% if o.ativo %} · {{ o.ativo }}{% endif %}</span></span>
         {% if o.idade_min is not none %}<span class="pa-espera {{ 'cn-t-critico' if o.parada else 'cn-t-alerta' }}">há {{ idade_min(o.idade_min) }}</span>{% endif %}</a></li>{% endfor %}
     </ul>

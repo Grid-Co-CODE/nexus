@@ -10,7 +10,9 @@
 {% macro situacao(p, extra='') %}{% set s = situacoes.get(p.situacao, (p.situacao, 'neutro')) %}<span class="cn-st cn-t-{{ s[1] }}{{ ' ' ~ extra if extra }}">{{ s[0] }}</span>{% endmacro %}
 <div class="pa-fundo">
   <article class="pa-card" aria-labelledby="pa-titulo">
-    <a class="pa-fechar cn-link" href="{{ raiz }}/" aria-label="Fechar e ir para o início do Nexus">Fechar</a>
+    {# o Voltar leva à tela de onde se veio (o `de`, 30/11/2026); sem ele (o link do e-mail), ao Início #}
+    {% if de %}<a class="pa-fechar cn-link" href="{{ raiz }}{{ de }}" aria-label="Voltar à tela de antes">Voltar</a>
+    {% else %}<a class="pa-fechar cn-link" href="{{ raiz }}/" aria-label="Fechar e ir para o início do Nexus">Fechar</a>{% endif %}
     {% if leitura.erro %}
     <p class="gc-eyebrow">Permissão de trabalho</p>
     <h1 id="pa-titulo" class="pa-titulo">{{ numero }}</h1>
@@ -29,7 +31,7 @@
     <p class="pa-texto"><b>Esta PT tem {{ linhas|length }} equipamentos, e cada um tem a sua decisão.</b> Escolha o
       equipamento{% if ativo %} (o link pedia {{ ativo }}, que esta PT não tem){% endif %}.</p>
     <ul class="pa-lista">{% for l in linhas %}
-      <li><a class="pa-item" href="{{ url_for('torre_campo.pt_assinar', numero=l.numero, ativo=l.codigo) }}">
+      <li><a class="pa-item" href="{{ url_for('torre_campo.pt_assinar', numero=l.numero, ativo=l.codigo, de=de or None) }}">
         <span class="pa-item-nome">{{ l.ativo or l.codigo or 'sem equipamento' }}</span>{{ situacao(l) }}</a></li>{% endfor %}
     </ul>
     {% else %}
@@ -172,7 +174,7 @@
       <h2 class="pa-sub">Outras PTs esperando nas suas usinas{% if outras %} <span class="pa-conta">{{ outras|length }}</span>{% endif %}</h2>
       {% if outras %}
       <ul class="pa-lista">{% for o in outras %}
-        <li><a class="pa-item" href="{{ url_for('torre_campo.pt_assinar', numero=o.numero, ativo=o.codigo) }}">
+        <li><a class="pa-item" href="{{ url_for('torre_campo.pt_assinar', numero=o.numero, ativo=o.codigo, de=de or None) }}">
           <span class="pa-item-nome"><span class="m">{{ o.numero }}</span><span class="pa-det">{{ o.usina }}{% if o.ativo %} · {{ o.ativo }}{% endif %}</span></span>
           {% if o.idade_min is not none %}<span class="pa-espera {{ 'cn-t-critico' if o.parada else 'cn-t-alerta' }}">há {{ idade_min(o.idade_min) }}</span>{% endif %}</a></li>{% endfor %}
       </ul>

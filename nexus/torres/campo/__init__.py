@@ -1180,7 +1180,24 @@ def pt_assinar_lista():
             erro = f"Não consegui montar a sua lista agora ({type(e).__name__})"
     return render_template("campo/pt_assinar_lista.html", **_comum(
         "pt", leitura, lista=lista, erro=erro, achada=achada, cos_fora=cos_fora, plantao=decisao_pt.PLANTAO_COS,
-        idade_min=_idade_min))
+        idade_min=_idade_min, gravada=session.pop("pt_gravada", ""), aviso=session.pop("pt_aviso", "")))
+
+
+# para onde o card de assinar volta (30/11/2026, um supervisor: "não tem como depois que eu assinar uma PT ele voltar
+# justamente pra tela que estava? toda PT que eu assino ele volta pro Início, aí preciso voltar lá, botar o filtro de novo
+# pra ver as que estão pra mim e assinar"). A lista de onde se veio vai no `de` do link; estas duas mostram o "salvo" no
+# alto e recebem a volta direta depois de assinar; de outra tela (o sino, a Central), o card fica com o salvo e as outras
+# PTs, e o Voltar leva à tela de antes
+VOLTA_DIRETA = ("/t/hseq/apr-pt", "/t/campo/pt/assinar")
+
+
+def _de_seguro(v) -> str:
+    """O `de` do card: um caminho deste Nexus (sem o prefixo), nunca um endereço de fora."""
+    from ...prefixo import sem_raiz
+    d = sem_raiz(str(v or "").strip())
+    if not d.startswith("/") or d.startswith("//") or any(c in d for c in ("\\", "\r", "\n")):
+        return ""
+    return d[:600]
 
 
 @bp.route("/pt/<numero>/assinar")
@@ -1237,12 +1254,16 @@ def pt_assinar(numero):
     por_nexus = ""
     if nexus:
         por_nexus = visao._nome(visao._quem(), nexus.get("decidida_por_hmac"))
+    de = _de_seguro(request.args.get("de"))
     volta = f"/t/campo/pt/{quote(str(numero), safe='')}/assinar?ativo={quote(str(p.get('codigo') or ''), safe='')}" \
         if p else ""
+    if volta and de:
+        # da lista que mostra o salvo, a volta é direta; das outras telas, o card guarda o `de` para o Voltar
+        volta = de if de.split("?")[0] in VOLTA_DIRETA else volta + "&de=" + quote(de, safe="")
     return render_template("campo/pt_assinar.html", **_comum(
         "pt", leitura, p=p, linhas=linhas, escolher=bool(linhas) and p is None, ativo=ativo, numero=numero,
         nexus=nexus, por_nexus=por_nexus, erro_nexus=erro_nexus, recusa_app=recusa_app, situacoes=SITUACAO_PT,
-        pode=pode, porque=porque, achada=achada, outras=outras, volta=volta, gravada=gravada,
+        pode=pode, porque=porque, achada=achada, outras=outras, volta=volta, gravada=gravada, de=de,
         aviso=session.pop("pt_aviso", ""),
         entrar=_login_da_pt(p["numero"], p.get("codigo") or "", card=True) if p else "",
         idade_min=_idade_min, decisoes=decisao_pt.DECISOES, quando=visao._dt))

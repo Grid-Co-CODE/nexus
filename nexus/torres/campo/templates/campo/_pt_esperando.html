@@ -98,7 +98,7 @@
       <td>{% if coluna_responsavel %}{% if p.responsavel %}{{ p.responsavel }}{% else %}<span class="mudo">sem responsável</span>{% endif %}{% else %}{{ p.regiao_br or '—' }}{% endif %}{% if p.equipe %}<span class="det">{{ p.equipe }}</span>{% endif %}</td>
       <td>{{ p.solicitante or '—' }}</td>
       <td>{% if p.respostas_nao %}<span class="cn-t-critico pt-nao">{{ p.respostas_nao }} NÃO</span>{% else %}<span class="mudo">ok</span>{% endif %}</td>
-      <td class="pt-acoes"><a class="gc-btn gc-btn--primario pt-assinar" href="{{ url_for('torre_campo.pt_assinar', numero=p.numero, ativo=p.codigo or '') }}">Assinar</a><a class="cn-link" href="{{ url_for('torre_campo.pt_apr_pdf', numero=p.numero) }}" title="O PDF da APR que o App anexou na tarefa do Fracttal">PDF da APR</a></td></tr>
+      <td class="pt-acoes"><a class="gc-btn gc-btn--primario pt-assinar" href="{{ url_for('torre_campo.pt_assinar', numero=p.numero, ativo=p.codigo or '', de=request.full_path.rstrip('?')) }}">Assinar</a><a class="cn-link" href="{{ url_for('torre_campo.pt_apr_pdf', numero=p.numero) }}" title="O PDF da APR que o App anexou na tarefa do Fracttal">PDF da APR</a></td></tr>
     {# o detalhe da PT esperando (Levi, 09/10/2026: "estou achando o atual muito cru, precisamos trazer a informação da
        assinatura e a opção de aprovar logo de cara"): o que a PT diz, quem pode assinar, a assinatura do técnico na
        APR (do Fracttal, pelo login de quem olha, carregada ao abrir) e a decisão ali mesmo, que volta para esta tela #}
@@ -138,7 +138,7 @@
           <input type="hidden" name="codigo" value="{{ p.codigo or '' }}">
           <input class="gc-campo pt-motivo" name="motivo" maxlength="400" placeholder="Motivo (obrigatório para Não autorizo; o técnico lê)" aria-label="Motivo">
           {# o De acordo pede a assinatura desenhada desde 26/11/2026: ele mora no card de assinar, com o quadro (campo/pt_desenho.py); aqui fica o Não autorizo, que pede o motivo #}
-          <a class="gc-btn gc-btn--primario" href="{{ url_for('torre_campo.pt_assinar', numero=p.numero, ativo=p.codigo or '') }}">Assinar o De acordo</a>
+          <a class="gc-btn gc-btn--primario" href="{{ url_for('torre_campo.pt_assinar', numero=p.numero, ativo=p.codigo or '', de=request.full_path.rstrip('?')) }}">Assinar o De acordo</a>
           <button class="gc-btn gc-btn--contorno cn-btn-negar" type="submit" name="decisao" value="negada">Não autorizo</button>
           <a class="gc-btn gc-btn--contorno" href="{{ url_for('torre_campo.pt_aprovar', numero=p.numero, ativo=p.codigo) }}">Ver PT</a>
           <a class="gc-btn gc-btn--contorno" href="{{ url_for('torre_campo.pt_apr_pdf', numero=p.numero) }}">Baixar APR</a>

@@ -343,7 +343,8 @@ def test_tela_de_pt_tabela_com_o_responsavel_e_historico(banco, logado):
     # a tabela enxuta (23/11/2026, Levi: "a tabela dá para dar uma enxugada"): 7 colunas, o Assinar e o PDF da APR
     cab = "<th>Espera</th><th>OS</th><th>Usina</th><th>Responsável UFV</th><th>Técnico</th><th>APR</th>"
     assert cab in html and "<th>Estado</th>" not in html and "/t/campo/pt/PT-1/apr.pdf" in html
-    assert 'href="/t/campo/pt/PT-1/assinar?ativo=THPN-ALT100-INVR1">Assinar</a>' in html
+    # o Assinar leva a tela no `de`, para voltar a ela depois de assinar (30/11/2026)
+    assert 'href="/t/campo/pt/PT-1/assinar?ativo=THPN-ALT100-INVR1&amp;de=/t/hseq/apr-pt?modo%3Dtabela">Assinar</a>' in html
     assert 'class="cn-detalhe" hidden' in html and "Atividades críticas" in html and "Eletricidade" in html
     assert "Inversor 1" in html and "THPN-ALT100-INVR1" in html
     # a Central segue com a região na tabela (o pedaço é o mesmo; só a APR e PT pede o responsável)

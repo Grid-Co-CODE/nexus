@@ -65,7 +65,9 @@ def test_o_link_fixo_lista_as_pts_para_o_de_acordo_de_quem_entrou(app, com_respo
     celular?"): as PTs que a pessoa da sessão pode decidir, cada uma abrindo o card de assinar dela."""
     c = _sessao(app, RESP, "Responsável Exemplo")
     html = c.get("/t/campo/pt/assinar").get_data(as_text=True)
-    assert "PTs para o seu De acordo" in html and 'href="/t/campo/pt/PT-1/assinar?ativo=THPN-ALT100-INVR1"' in html
+    # o card guarda a lista no `de` e volta a ela depois de assinar (30/11/2026)
+    assert "PTs para o seu De acordo" in html
+    assert 'href="/t/campo/pt/PT-1/assinar?ativo=THPN-ALT100-INVR1&amp;de=/t/campo/pt/assinar"' in html
     assert "Salve este endereço no celular" in html
     # quem não pode decidir nenhuma lê que não há, e quem o Nexus não acha no cadastro lê o que fazer
     outro = _sessao(app, "ninguem@exemplo.test", "Ninguém Exemplo")

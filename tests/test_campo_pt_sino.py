@@ -28,7 +28,8 @@ def test_o_responsavel_ufv_ve_as_pts_dele_no_sino(app, com_responsavel):
     html = _sessao(app, RESP, "Responsável Exemplo").get("/").get_data(as_text=True)
     sino = _sino(html)
     assert "As PTs esperando o seu De acordo" in html
-    assert f'href="{CARD_PT1}"' in sino and "PT PT-1 · Altair" in sino and "Esperando o seu De acordo há" in sino
+    # o card leva a tela de onde se abriu o sino no `de` (30/11/2026): o Voltar volta a ela
+    assert f'href="{CARD_PT1}&amp;de=/"' in sino and "PT PT-1 · Altair" in sino and "Esperando o seu De acordo há" in sino
     assert ">Assinar</a>" in sino
 
 

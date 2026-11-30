@@ -64,7 +64,7 @@
       <textarea class="gc-campo" id="cr-motivo" name="motivo" rows="3" maxlength="400"></textarea>
       <div class="cn-botoes">
         {# o De acordo pede a assinatura desenhada desde 26/11/2026: ele mora no card de assinar, com o quadro (campo/pt_desenho.py); aqui fica o Não autorizo, que pede o motivo #}
-        <a class="gc-btn gc-btn--primario" href="{{ url_for('torre_campo.pt_assinar', numero=p.numero, ativo=p.codigo or '') }}">Assinar o De acordo</a>
+        <a class="gc-btn gc-btn--primario" href="{{ url_for('torre_campo.pt_assinar', numero=p.numero, ativo=p.codigo or '', de=request.full_path.rstrip('?')) }}">Assinar o De acordo</a>
         <button class="gc-btn gc-btn--contorno cn-btn-negar" type="submit" name="decisao" value="negada">Não autorizo</button>
       </div>
     </form>

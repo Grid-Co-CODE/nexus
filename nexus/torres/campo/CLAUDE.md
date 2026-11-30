@@ -2545,6 +2545,12 @@ supervisor pode assinar, ao assinar ele vê também se tem mais alguma aberta pa
   quadro "Aprovação" do PDF. As outras telas que decidiam (o detalhe da APR e PT, a tela da PT e a Visão do
   responsável) levam ao card pelo "Assinar o De acordo"; o Não autorizo segue nelas. Prova:
   `tests/test_campo_pt_desenho.py`.
+- **A volta depois de assinar** (30/11/2026, um supervisor: "toda PT que eu assino ele volta pro Início, aí preciso
+  voltar lá, botar o filtro de novo"): todo link que abre o card leva a tela de onde se veio no `de` (a APR e PT com o
+  filtro, a Central, a lista do celular, a tela da PT, a Visão do responsável e o sino). Vindo da APR e PT ou da lista
+  do celular (`VOLTA_DIRETA`, as que mostram o "salvo"), assinar volta direto para elas, com o filtro; de outra tela, o
+  card fica com o salvo e as outras PTs, e o "Voltar" leva à tela de antes. Sem `de` (o link do e-mail), o "Fechar" vai
+  ao Início, como antes. Endereço de fora não vira volta (`_de_seguro`). Prova: `tests/test_campo_pt_volta.py`.
 - **A PT no sino do topo** (26/11/2026, Levi: "além de receber o e-mail, ele também tem que receber notificação no
   Nexus"): as linhas que a pessoa do login pode decidir agora (`decisao_pt.assinaveis`, sem o administrador por ser
   administrador), a parada há mais de 2 h em vermelho, o clique no card de assinar (`campo/pt_sino.py`,

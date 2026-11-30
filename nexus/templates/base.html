@@ -122,7 +122,7 @@
       <ul class="nt-lista">
         {# as PTs esperando o De acordo de quem pode assinar (casca._pts_do_sino, 26/11/2026): primeiro, porque o técnico
            está parado no campo; a parada há mais de 2 h em vermelho; o clique abre o card de assinar #}
-        {% if sino %}{% for p in sino.pts %}{{ aviso_nt(p.link, 'clipboard-text', 'PT ' ~ p.numero ~ (' · ' ~ p.usina if p.usina else ''), 'Esperando o seu De acordo' ~ (' há ' ~ p.espera if p.espera else '') ~ (' · ' ~ p.ativo if p.ativo else ''), 'critico' if p.parada else '', acao='Assinar') }}{% endfor %}
+        {% if sino %}{% for p in sino.pts %}{{ aviso_nt(p.link ~ ('&' if '?' in p.link else '?') ~ 'de=' ~ caminho_completo|urlencode, 'clipboard-text', 'PT ' ~ p.numero ~ (' · ' ~ p.usina if p.usina else ''), 'Esperando o seu De acordo' ~ (' há ' ~ p.espera if p.espera else '') ~ (' · ' ~ p.ativo if p.ativo else ''), 'critico' if p.parada else '', acao='Assinar') }}{% endfor %}
         {% if sino.n_pts > sino.pts|length %}<li class="nt-mais"><a href="{{ raiz }}/t/campo/pt/assinar">E mais {{ sino.n_pts - sino.pts|length }} {{ 'PT esperando' if sino.n_pts - sino.pts|length == 1 else 'PTs esperando' }} o seu De acordo</a></li>{% endif %}{% endif %}
         {# as demandas entre setores (casca._sino_demandas): a que pede você e a resposta da que você pediu #}
         {% if sino_dem %}{% for a in sino_dem.itens %}{{ aviso_nt(a.link, 'paper-plane-tilt', a.titulo, 'Demanda ' ~ a.rotulo|lower ~ (' · ' ~ a.detalhe if a.detalhe else ''), 'critico' if a.tom == 'critico' else '', acao='Abrir a demanda') }}{% endfor %}{% endif %}
