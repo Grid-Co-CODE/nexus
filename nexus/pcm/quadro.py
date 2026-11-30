@@ -837,7 +837,11 @@ def montar(sem: dict, publicadas: list[dict], filtros: dict, todos: bool = False
                             "tc": classe_tipo(r.get("tipo")), "st": estado(r), "ini": str(r.get("h_ini") or ""),
                             "tur": turno(r.get("h_ini")), "h": _horas(r.get("duracao")),
                             "rep": _norm(r.get("reprog")) == "sim", "rol": int(_num(r.get("vezes"))),
-                            "frep": bool(r.get("fama_rep"))})
+                            "frep": bool(r.get("fama_rep")),
+                            # a usina, o técnico e a equipe no cartão (Levi, 30/11/2026: "vai estar escrito ali qual é a
+                            # equipe"): a Minha equipe põe _uid/_tid na linha antes; no Quadro do PCM ficam vazios
+                            "uid": r.get("_uid"), "tid": r.get("_tid"),
+                            "eq": str(r.get("cluster") or ""), "tec": str(r.get("resp_os") or "")})
         n = len(todos_d)
         colunas.append({"id": d, "nome": NOMES_DIA[d], "data": dia_data[d], "n": n,
                         "horas": _horas(sum(_num(r.get("duracao")) for r in todos_d)),

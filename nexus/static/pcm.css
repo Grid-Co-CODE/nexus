@@ -2034,3 +2034,5 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .pcm-pc-item--desligado{opacity:.6}
 .pcm-pc-nome{font-weight:600}
 .pcm-historico-pe{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 0}
+/* a equipe e o técnico no cartão, só na Minha equipe (30/11/2026) */
+.q-c-eq{font-size:11.5px;color:var(--mudo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

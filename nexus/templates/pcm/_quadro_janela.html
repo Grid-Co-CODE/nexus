@@ -1,0 +1,40 @@
+{# A janela da OS, a fila de reprogramação e o aviso do Quadro (30/11/2026): em pedaço para a Minha equipe incluir os mesmos.
+   Usa `destino`, `pode`, `sem`, `rodada`, `filtros`, `raiz` e, opcional, `volta_equipe` (o responsável: o Gravar volta para a
+   Minha equipe dele, e não para o Quadro). #}
+{# A fila de reprogramação: aparece com o primeiro item. Grava o administrador ou quem é do setor PCM (`pode`, 16/10/2026);
+   os outros copiam e mandam ao PCM. #}
+<aside class="q-fila" id="q-fila" hidden aria-label="Fila de reprogramação">
+  <div class="q-fila-cab">
+    <span class="q-fila-n" data-fila-n></span>
+    <span class="q-fila-dest">{{ destino.texto }}</span>
+    <span class="q-fila-acoes">
+      <button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma" data-fila-ver aria-expanded="false">Ver linhas</button>
+      <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-fila-copiar><i class="ph ph-copy"></i> Copiar tudo</button>
+      <button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma" data-fila-limpar>Limpar</button>
+      {% if destino.id in ('atual', 'nexus') %}
+        {% if pode %}
+        <form method="post" action="{{ raiz }}/t/pcm/quadro/reprogramar" class="q-fila-form">
+          <input type="hidden" name="semana" value="{{ sem.week }}">
+          {% if rodada %}<input type="hidden" name="rodada" value="{{ rodada }}">{% endif %}
+          <input type="hidden" name="itens" value="[]">
+          {% if volta_equipe %}<input type="hidden" name="volta_equipe" value="{{ volta_equipe }}">{% endif %}
+          {% for k, v in filtros.items() if v %}<input type="hidden" name="f_{{ k }}" value="{{ v }}">{% endfor %}
+          <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit"><i class="ph ph-floppy-disk"></i>
+            {% if destino.id == 'atual' %}Aplicar na semana em curso{% else %}Gravar nas observações da {{ sem.week }}{% endif %}</button>
+        </form>
+        {% else %}
+        <span class="q-fila-so"><i class="ph ph-lock-key"></i> Quem grava é o PCM (o setor PCM ou um administrador): copie as linhas e mande ao PCM.</span>
+        {% endif %}
+      {% endif %}
+    </span>
+  </div>
+  <pre class="q-fila-linhas" data-fila-linhas></pre>
+</aside>
+
+<dialog class="q-det" id="q-det" aria-labelledby="q-det-titulo">
+  <div class="q-det-corpo">
+    <div class="q-det-acoes"><button type="button" data-det-fechar aria-label="Fechar"><i class="ph ph-x"></i></button></div>
+    <div data-det-corpo></div>
+  </div>
+</dialog>
+<div class="q-aviso" id="q-aviso" role="status" hidden></div>

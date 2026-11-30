@@ -428,7 +428,7 @@ def test_tela_quadro_com_as_os_da_fama(app, logado, tmp_path, monkeypatch):
 def test_a_etiqueta_de_repeticao_e_dita_no_rotulo_do_cartao():
     """Revisão de 11/11/2026, item 7: a frase vai no aria-label do cartão (o leitor de tela lê o rótulo do botão), e o
     texto escondido sai (ele escapava da rolagem do quadro e alargava a página a 375 px)."""
-    html = (RAIZ / "nexus" / "templates" / "pcm" / "quadro.html").read_text(encoding="utf-8")
+    html = (RAIZ / "nexus" / "templates" / "pcm" / "_quadro_kanban.html").read_text(encoding="utf-8")
     assert "inv-so-leitor" not in html
     assert "{% if k.frep %}. " + REPETICAO + "{% endif %}" in html
 
