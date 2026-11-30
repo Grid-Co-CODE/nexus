@@ -2268,6 +2268,7 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
   commita o `banco_dados.json`; a planilha só muda pela publicação) e aplica o arquivo inteiro de novo. Até 19/10 o
   bloco dizia o contrário. No
   registro, `acao: "edicao"` com o que entrou ou mudou e o que saiu.
+- **Arrastar o cartão para outro dia** (Levi, 30/11/2026: "a pessoa arrasta, já vai preencher o dia e a pessoa só preenche o turno"): o cartão tem `draggable` e a coluna `data-dia`; soltar numa coluna abre a janela da OS com o Reprogramar já no dia escolhido e o foco no turno (`abrir(i, origem, {dia})`). Só vale segunda a sexta, os `D.dias` do `#q-dados` (o motor e o robô não entendem fim de semana: sábado/domingo mostram o aviso e nada abre); soltar no mesmo dia não faz nada; o cartão FAMA não arrasta. A regra é `QuadroLinha.diaDoArrasto` (pura, no `pcm-quadro.js`), provada no node por `tests/test_pcm_quadro_arrastar_30_11.py`; a coluna-alvo ganha `q-col--alvo`. O teclado não mudou (Enter abre a janela). A mesma página do Minha equipe usa o mesmo JS.
 - **Onde o PCM vê a reprogramação** (Levi, 09/10: "Onde o PCM tem essa informação?", sobre a frase "vira linha de
   observação, que só o PCM grava"): a frase da fonte do quadro diz o lugar pelo nome, conforme a semana. Semana em
   curso: o `Observacoes_Semana_Atual.txt` do repositório do PCM (o robô aplica). Semana que o Nexus gera: as

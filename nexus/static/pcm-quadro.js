@@ -90,7 +90,16 @@
       ? "A outra tarefa da OS continua na semana." : "As outras " + fica + " tarefas da OS continuam na semana.");
   }
 
-  raiz.QuadroLinha = { linha: linha, sigla: sigla, chaveDaTarefa: chaveDaTarefa, nomeDaTarefa: nomeDaTarefa,
+  // Arrastar o cartão para outro dia (Levi, 30/11/2026: "a pessoa arrasta, já vai preencher o dia e a pessoa só
+  // preenche o turno"). Pura para o node provar; o motor e o robô só entendem segunda a sexta, então fim de semana avisa.
+  function diaDoArrasto(diaOrigem, diaDestino, diasValidos) {
+    if (diaDestino === diaOrigem) return { dia: null, aviso: "" };
+    if (diasValidos.indexOf(diaDestino) < 0)
+      return { dia: null, aviso: "Reprogramar só para dia útil: o motor e o robô do PCM entendem de segunda a sexta." };
+    return { dia: diaDestino, aviso: "" };
+  }
+
+  raiz.QuadroLinha = { linha: linha, diaDoArrasto: diaDoArrasto, sigla: sigla, chaveDaTarefa: chaveDaTarefa, nomeDaTarefa: nomeDaTarefa,
                        opcoesAlvo: opcoesAlvo, textoTirar: textoTirar };
   if (typeof document === "undefined") return;          // no node (o teste), só a linha
 
@@ -368,7 +377,7 @@
       });
   }
 
-  function abrir(i, origem) {
+  function abrir(i, origem, opcoes) {
     var t = ITENS[i];
     if (!t || !dlg) return;
     abriu = origem || null;
@@ -451,7 +460,11 @@
     });
     pintarFila();
     if (!dlg.open) dlg.showModal();
-    dlg.querySelector("[data-det-fechar]").focus();
+    // veio de um arrasto: o dia já está escolhido e só falta o turno (Levi, 30/11/2026)
+    var selDia = opcoes && opcoes.dia ? dlg.querySelector("[data-rp-dia]") : null;
+    var selTurno = selDia ? dlg.querySelector("[data-rp-turno]") : null;
+    if (selDia && selTurno) { selDia.value = opcoes.dia; selTurno.focus(); }
+    else dlg.querySelector("[data-det-fechar]").focus();
   }
   function fechar() {
     if (dlg && dlg.open) dlg.close();
@@ -467,6 +480,38 @@
     el.addEventListener("click", function () { abrir(i, el); });
     el.addEventListener("keydown", function (e) {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(i, el); }
+    });
+    // arrastar para outra coluna abre o Reprogramar com o dia (os cartões FAMA não têm draggable nem data-cartao)
+    el.addEventListener("dragstart", function (e) {
+      var col = el.closest ? el.closest("[data-dia]") : null;
+      arrastando = { i: i, dia: col ? col.getAttribute("data-dia") : "" };
+      if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); }
+    });
+    el.addEventListener("dragend", function () {
+      arrastando = null;
+      document.querySelectorAll(".q-col--alvo").forEach(function (c) { c.classList.remove("q-col--alvo"); });
+    });
+  });
+  var arrastando = null;
+  var DIAS_UTEIS = (D.dias || []).map(function (d) { return d[0]; });
+  document.querySelectorAll(".q-col[data-dia]").forEach(function (col) {
+    col.addEventListener("dragover", function (e) {
+      if (!arrastando) return;
+      e.preventDefault();
+      col.classList.add("q-col--alvo");
+    });
+    col.addEventListener("dragleave", function (e) {
+      if (e.relatedTarget && col.contains(e.relatedTarget)) return;   // ainda dentro da coluna (filhos disparam o leave)
+      col.classList.remove("q-col--alvo");
+    });
+    col.addEventListener("drop", function (e) {
+      col.classList.remove("q-col--alvo");
+      if (!arrastando) return;
+      e.preventDefault();
+      var a = arrastando, r = diaDoArrasto(a.dia, col.getAttribute("data-dia"), DIAS_UTEIS);
+      arrastando = null;
+      if (r.aviso) aviso(r.aviso);
+      else if (r.dia) abrir(a.i, document.querySelector("[data-cartao=\"" + a.i + "\"]"), { dia: r.dia });
     });
   });
 
