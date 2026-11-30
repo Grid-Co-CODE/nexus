@@ -8,8 +8,8 @@ a segunda com [EXCEDE HH] até as 23 h, e o resto da semana ficava vazio: na W44
 393 tarefas na segunda contra 79 na sexta (na W43, nenhuma MPM com [EXCEDE HH]).
 
 O que estes testes seguram: na última semana, a MPM tenta caber como as outras e a sobra vai para os dias livres (o
-passe de preenchimento); só a que não cabe em dia nenhum entra forçada, no dia da usina com mais folga, e nunca vira
-pendência (a regra continua). A corretiva não é mais forçada (13/11/2026, Levi: "até 70% das horas semanais"): a que
+passe de preenchimento); desde 30/11/2026 a que não cabe em dia nenhum vira pendência com o motivo, sem forçar
+(até ali entrava forçada no dia da usina com mais folga). A corretiva não é mais forçada (13/11/2026, Levi: "até 70% das horas semanais"): a que
 não cabe no dia vai para outro dia ou para as pendências (`test_a_corretiva_respeita_os_70_por_cento_do_dia`).
 
 O motor roda tudo no import (lê o Fracttal), então o escalonador é tirado do arquivo pelo `ast`: as funções e as
@@ -31,7 +31,7 @@ FUNCOES = {"DayCapacity", "alloc_diurno", "commit_diurno", "alloc_noturno", "age
            "haversine_km", "_usina_match", "_norm_usina", "_usina_pode_no_dia", "_os_eh_multi", "_casa_tarefa",
            "_tarefa_excluida"}
 CONSTANTES = re.compile(r"^(WORK_|FIRST_OS|LUNCH_|PCM_END|NIGHT_|TERMO_|GAP_|TRAVEL_|DESLOC_|CARGA_MAX|USEFUL_|MPA_|TIER_"
-                        r"|PREVENTIVA_ORDER)")
+                        r"|PREVENTIVA_ORDER|DIA_SIGLA)")
 
 
 def _escalonador(semana_inicio: date):
@@ -89,17 +89,16 @@ def test_ultima_semana_do_mes_espalha_a_mpm_pelos_dias_livres():
     assert len(por_dia) >= 3 and max(por_dia.values()) < 29, por_dia     # não fica tudo num dia só
 
 
-def test_a_mpm_que_nao_cabe_em_dia_nenhum_entra_forcada_no_dia_com_mais_folga():
-    """Mais MPM do que a semana inteira comporta: a sobra entra com [EXCEDE HH] (a regra do fim do mês), mas
-    distribuída, e não empilhada no primeiro dia."""
+def test_a_mpm_que_nao_cabe_em_dia_nenhum_vira_pendencia_com_o_motivo():
+    """Mais MPM do que a semana inteira comporta: a sobra vai às pendências com o motivo (30/11/2026; até ali entrava com
+    [EXCEDE HH], a regra do fim do mês). A semana fica cheia, sem nenhum dia estourado."""
     ns = _escalonador(date(2026, 10, 26))
     tarefas = [_tarefa(15568, "Usina A", n, dur_h=1.0) for n in range(40)]
     rows, pend = ns["schedule_team"]("PA Teste", tarefas)
-    assert pend == [] and len(rows) == 40
-    excede = [r for r in rows if "EXCEDE HH" in r["Dia"]]
-    assert excede, "40 h numa semana de ~30 h: alguma tem de exceder"
-    dias_excede = {r["DiaIdx"] for r in excede}
-    assert len(dias_excede) >= 2, dias_excede
+    assert len(rows) + len(pend) == 40 and pend
+    assert not [r for r in rows if "EXCEDE HH" in r["Dia"]]
+    assert len({r["DiaIdx"] for r in rows}) == 5
+    assert all(p["Motivo"].startswith("MPM do fim do mês") for p in pend)
 
 
 def test_fora_da_ultima_semana_nada_muda_a_mpm_que_sobra_e_pendencia():
@@ -135,15 +134,14 @@ def test_a_corretiva_respeita_os_70_por_cento_do_dia(semana):
 @pytest.mark.parametrize("semana", [date(2026, 10, 26), date(2026, 10, 19)])
 def test_o_preenchimento_respeita_o_dia_fixo_da_usina(semana):
     """"@usina X = qua" nas observações: a sobra da usina não vai para outro dia livre (na W44, a Santa Bárbara 1, fixada
-    na quarta, ganhou 14 tarefas na sexta pelo passe de preenchimento). Na última semana do mês ela entra forçada na
-    quarta; fora dela, vira pendência, como sempre."""
+    na quarta, ganhou 14 tarefas na sexta pelo passe de preenchimento). Desde 30/11/2026, nas duas, a sobra vira
+    pendência, com o motivo dos dias da usina."""
     ns = _escalonador(semana)
     ns["USINA_DIAS"] = {"usina a": {2}}
     tarefas = [_tarefa(15765, "Usina A", n, dur_h=1.0) for n in range(12)] + [_tarefa(15305, "Usina B", 0)]
     rows, pend = ns["schedule_team"]("SP Teste", tarefas)
     dias_a = {r["DiaIdx"] for r in rows if r["Ativo (Usina)"] == "Usina A"}
     assert dias_a == {2}, dias_a
-    if ns["ULTIMA_SEMANA_MES"]:
-        assert pend == [] and sum(r["Ativo (Usina)"] == "Usina A" for r in rows) == 12
-    else:
-        assert pend and all(p["Ativo"] == "Usina A" for p in pend)
+    assert pend and all(p["Ativo"] == "Usina A" for p in pend)
+    assert all("(qua)" in p["Motivo"] for p in pend), [p["Motivo"] for p in pend]
+    assert not [r for r in rows if "EXCEDE HH" in r["Dia"]]

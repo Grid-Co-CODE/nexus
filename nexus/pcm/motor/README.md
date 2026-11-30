@@ -21,10 +21,14 @@ que o achou atrás do PCM. Conferido pelo hash (SHA-256 da cópia com CRLF):
 
 | Arquivo | Hash |
 |---|---|
-| `programacao_v7.py` | `c39c897033dc…` (30/11/2026: a zeladoria fora da grade) |
+| `programacao_v7.py` | `e277e7a77add…` (30/11/2026: a zeladoria fora da grade e nenhuma tarefa forçada acima do dia) |
 | `fonte_bd_api.py` | `b81d2c394d67…` |
 | `gerar_bd_via_api.py` | `9ba396a7874d…` (do `31aa38f`, 09/11/2026) |
 | `fora_da_programacao.py` | `91f9a81140c0…` |
+
+## Nenhuma tarefa forçada acima do dia (30/11/2026)
+
+**Nenhuma tarefa forçada acima do dia** (30/11/2026, reunião do PCM; Levi: "se lotou um dia, passa pro próximo e vai passando pro próximo. E se não caber na semana, tem que explicar o motivo"): a coleta de geração no dia programado, a OS com dia fixo nas observações (modo A) e a MPM da última semana do mês não entram mais com `[EXCEDE HH]`. O dia cheio passa ao seguinte da semana (nunca antes do dia pedido) e, sem folga até sexta, a tarefa vai à `_Pendentes` com o motivo escrito ("Coleta de geração: do dia programado (ter) até sexta...", "Dia fixo pelo PCM (qua) sem folga...", "Sem folga (70% do dia) nos dias em que a usina pode ser atendida (qua)..."). A zeladoria saiu da grade no mesmo dia. Exceções que continuam: a janela da noite da MPA e a OS nova do robô no meio da semana (a cascata do mesmo dia, regra de 16/10). Prova: `tests/test_pcm_motor_sem_excede_30_11.py` e a W49 pela foto.
 
 ## A zeladoria fora da grade (30/11/2026)
 
@@ -34,7 +38,7 @@ daí as OS às 23h15, meia-noite e 2h da manhã (era também o que levava uma eq
 e ficavam abertas de 3 a 5 semanas, porque duram o serviço inteiro e a equipe não abre nem fecha direito. Agora não
 entra na grade nem nas pendências; o resumo conta quantas ficaram fora ("Zeladoria (fora da grade)"), e no App de
 Campo ela aparece em acompanhamento. A FAMA segue a mesma regra (a roçada e a limpeza de módulos dela são Zeladoria,
-`fama_motor.TIPO_NO_MOTOR`). No repositório do PCM (`dec1650`), o mesmo motor e o robô do meio da semana (`atualizacao_semanal`,
+`fama_motor.TIPO_NO_MOTOR`). No repositório do PCM (`dec1650`; a regra de nenhuma tarefa forçada no `7e7a50e`), o mesmo motor e o robô do meio da semana (`atualizacao_semanal`,
 STEP A2), que não inclui zeladoria como OS nova. Prova: `tests/test_pcm_motor_zeladoria_fora_30_11.py`.
 
 ## A coleta de geração no dia da data programada e o `--semana` (24/11/2026)

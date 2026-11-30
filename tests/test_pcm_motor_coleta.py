@@ -4,7 +4,7 @@ Quem programa escolhe o dia da coleta pela presença do time na usina, em geral 
 anterior; o motor escolhia o dia sem olhar a data e adiantava a coleta (a W49 começa na segunda 30/11, antes de o mês
 fechar). Provado na W41 real, pela foto de 02/10: as 48 coletas da semana no dia programado, nenhuma antes; 21 forçadas
 com [EXCEDE HH] (todas com data na segunda). O que estes testes seguram: quem é coleta de geração; o dia sai da data só
-dentro da semana; no escalonador ela cai no dia, nunca antes, mesmo forçada; feriado vai para o próximo dia útil e, sem
+dentro da semana; no escalonador ela cai no dia, nunca antes, e o dia cheio passa ao seguinte (30/11/2026: não é mais forçada); feriado vai para o próximo dia útil e, sem
 dia útil depois, para as pendências (entra na próxima semana como atrasada); o pin das observações vence."""
 import ast
 import unicodedata
@@ -60,13 +60,14 @@ def test_a_coleta_cai_no_dia_programado_e_nunca_antes():
     assert pend == [] and len(coleta) == 1 and coleta[0]["DiaIdx"] == 3, [(r["Tarefa"], r["DiaIdx"]) for r in rows]
 
 
-def test_dia_cheio_de_coletas_entra_forcado_no_mesmo_dia():
+def test_dia_cheio_de_coletas_passa_aos_dias_seguintes():
+    """30/11/2026: o dia cheio não é mais forçado ([EXCEDE HH]); a coleta passa ao dia seguinte, nunca antes."""
     ns = _escalonador(date(2026, 11, 30))
     tarefas = [_coleta(20100 + n, "Usina A", 0, n, dur_h=1.0) for n in range(12)]   # 12 h numa segunda
     rows, pend = ns["schedule_team"]("PA Teste", tarefas)
     assert pend == [] and len(rows) == 12
-    assert {r["DiaIdx"] for r in rows} == {0}
-    assert any("EXCEDE HH" in r["Dia"] for r in rows)
+    assert 0 in {r["DiaIdx"] for r in rows} and len({r["DiaIdx"] for r in rows}) >= 2
+    assert not any("EXCEDE HH" in r["Dia"] for r in rows)
 
 
 def test_feriado_vai_para_o_proximo_dia_util_e_sem_ele_para_a_proxima_semana():
