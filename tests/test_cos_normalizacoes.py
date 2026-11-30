@@ -421,7 +421,8 @@ def test_a_tela_ocorrencias_com_as_em_andamento_e_o_csv(ligada, logado, monkeypa
     import nexus.torres.cos as T
     monkeypatch.setattr(AND, "agora", lambda: AGORA)
     _servir(monkeypatch, _resp(ITENS))
-    monkeypatch.setattr(T, "_andamento_cos", lambda cfg, agora: (_em_andamento(), [], ["Cliente B: o Andamento falhou"]))
+    monkeypatch.setattr(T, "_andamento_cos", lambda cfg, agora, leitura=None: (_em_andamento(), [],
+                                                                                  ["Cliente B: o Andamento falhou"]))
     html = logado.get("/t/cos/normalizacoes").get_data(as_text=True)
     assert '<h1 class="cn-titulo">Ocorrências</h1>' in html and 'name="situacao"' in html and "Em andamento (2)" in html
     assert html.index('data-f-situacao="andamento"') < html.index('data-f-situacao="normalizada"')
@@ -430,3 +431,33 @@ def test_a_tela_ocorrencias_com_as_em_andamento_e_o_csv(ligada, logado, monkeypa
     linhas = r.data.decode("utf-8").lstrip("﻿").splitlines()
     assert linhas[0].endswith(";Situação") and len(linhas) == 3
     assert all(";Em andamento · Técnico acionado" in x for x in linhas[1:])
+
+
+def test_a_aberta_da_operacao_assistida_vem_da_api_porque_a_fotografia_nao_a_traz():
+    """30/11/2026, o dono: "Porque não encontro essa ocorrência de operação assistida?" (Aparecida do Taboado 3, inversor
+    1.3, aberta desde 19/10). O Andamento tira as usinas da assistida da fotografia da Thopen; a API das normalizações
+    manda a aberta com `fora_do_escopo_oem`. Entra a da assistida que a fotografia não trouxe, uma vez, marcada; a aberta
+    de O&M que só a API traz e a normalizada não entram."""
+    assistida = {"registro": "x1", "aberta": True, "normalizada": False, "os": None, "cliente": "THOPEN",
+                 "usina": "Aparecida do Taboado 3", "usina_codigo": "THPN-ADT300", "fora_do_escopo_oem": True,
+                 "equipamentos": [{"codigo": "THPN-ADT300-INVR1.3", "nome": "Inversor 1.3"}],
+                 "tipo_falha": "DESLIGAMENTO_INVERSOR", "tipo_falha_rotulo": "Desligamento de inversor",
+                 "severidade": "CRITICO", "estado": "EM_CAMPO", "inicio": "2026-10-19T10:20:00-03:00",
+                 "protecoes": [], "detalhes": {"acao": "Religamento Local", "descricao": "Inversor desligado",
+                                               "notas": ["nota do time"]}}
+    oem = dict(assistida, registro="x2", fora_do_escopo_oem=False)
+    normalizada = dict(assistida, registro="x3", aberta=False, normalizada=True)
+    da_foto = dict(assistida, registro="a1")                    # a fotografia já trouxe: não repete
+    itens = NO.andamento([("Cliente A", _foto(_aberta("a1")))], CICLO, PANORAMA, AGORA,
+                         [assistida, oem, normalizada, da_foto, "lixo", {"sem": "registro"}])
+    assert [i["registro"] for i in itens] == ["a1", "x1"]
+    x1 = itens[1]
+    assert (x1["situacao"], x1["cliente"], x1["usina"], x1["usina_codigo"]) == (
+        "andamento", "THOPEN", "Aparecida do Taboado 3", "THPN-ADT300")
+    assert x1["etapa"] == "Técnico acionado · operação assistida" and x1["fora_do_escopo"] is True
+    assert x1["falha"] == "Desligamento de inversor" and x1["equipamentos"] == ["Inversor 1.3"]
+    assert x1["geracao"] == "sim" and x1["os"] == "" and x1["fracttal"]["rotulo"] == ""
+    assert x1["inicio"] == AND.instante("2026-10-19T10:20:00-03:00") and x1["dias_andamento"] == 7
+    assert (x1["acao"], x1["descricao"], x1["notas"]) == ("Religamento Local", "Inversor desligado", ["nota do time"])
+    # sem as abertas da API, a lista é a de antes
+    assert [i["registro"] for i in NO.andamento([("Cliente A", _foto(_aberta("a1")))], CICLO, PANORAMA, AGORA)] == ["a1"]

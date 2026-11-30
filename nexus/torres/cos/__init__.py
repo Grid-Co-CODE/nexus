@@ -467,19 +467,22 @@ def _celula_csv(v):
     return "'" + t if t[:1] in ("=", "+", "-", "@") else t
 
 
-def _andamento_cos(cfg, agora):
+def _andamento_cos(cfg, agora, leitura=None):
     """As ocorrências em andamento de todos os clientes, para a tela Ocorrências: a fotografia de cada um (o que está aberto
     agora, de qualquer data), o ciclo de 7 dias (o detalhe: início, tipo, proteções, notas, quem abriu a OS) e o Panorama
     das OS abertas (o status no Fracttal). → (itens, leituras, erros). O cliente cuja fotografia não veio fica fora e é
     dito na tela; sem o ciclo ou o Panorama a linha só perde o detalhe. As leituras são as cópias das outras telas do COS
-    (a fotografia é a da Ronda, o ciclo o da Prazos da R04), então abrir esta tela quase nunca vai à Ronda COS."""
+    (a fotografia é a da Ronda, o ciclo o da Prazos da R04), então abrir esta tela quase nunca vai à Ronda COS.
+    `leitura`: a das normalizações (30/11/2026): as abertas da operação assistida vêm das abertas dela, porque a
+    fotografia não as traz."""
     lista, erro_clientes = AND.clientes(cfg)
     fotos = [(c, AND.ler(cfg, c)) for c in lista]
     ciclos = [AND.ler_ocorrencias(cfg, c, 7) for c in lista]
     panorama = AND.ler_os_abertas(cfg)
     ocorrencias = {str(o.get("registro")): o for x in ciclos if x.dados for o in x.dados.get("ocorrencias") or []
                    if isinstance(o, dict)}
-    itens = NO.andamento([(c, x.dados) for c, x in fotos if x.dados], ocorrencias, panorama.dados, agora)
+    abertas_api = ((leitura.dados or {}).get("abertas") if leitura is not None else None) or []
+    itens = NO.andamento([(c, x.dados) for c, x in fotos if x.dados], ocorrencias, panorama.dados, agora, abertas_api)
     erros = ([f"a lista de clientes: {erro_clientes}"] if erro_clientes else [])
     erros += [f"{c}: {x.erro}" for c, x in fotos if x.erro and not x.dados]
     return itens, [x for _c, x in fotos] + ciclos + [panorama], erros
@@ -505,7 +508,7 @@ def normalizacoes():
     busca = " ".join((a.get("q") or "").split())[:NO.BUSCA_MAX]
     andamento, lidas_andamento, erros_andamento = None, [], []
     if fonte.ligada and mes == NO.meses(agora)[0][0]:
-        andamento, lidas_andamento, erros_andamento = _andamento_cos(cfg, agora)
+        andamento, lidas_andamento, erros_andamento = _andamento_cos(cfg, agora, leitura)
     p = NO.painel(leitura, agora, mes, cliente, usina, status, busca, operador, tecnico, falha, situacao, andamento)
     if a.get("formato") == "csv":
         if not p:
