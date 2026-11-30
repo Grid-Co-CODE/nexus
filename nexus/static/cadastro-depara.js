@@ -14,6 +14,10 @@
    Nada aqui decide um par sozinho; a ponte com a plataforma é só de leitura. */
 (function () {
   'use strict';
+  /* o painel troca sem recarregar a página (30/11/2026, cadastro-equipamentos-abrir.js) e este script roda de novo: os
+     ouvintes do document e da window da rodada anterior se calam */
+  var VEZ = window.__eqVez = window.__eqVez || {}, minha = VEZ.depara = (VEZ.depara || 0) + 1;
+  function viva() { return VEZ.depara === minha; }
   var raiz = document.getElementById('dpx');
   var dadosEl = document.getElementById('dpx-dados');
   var E = dadosEl ? JSON.parse(dadosEl.textContent) : null;
@@ -285,14 +289,16 @@
     jan.addEventListener('click', function (ev) { if (ev.target.closest('[data-dpx-fechar-janela]')) fecharJanela(); });
     jan.addEventListener('cancel', function (ev) { ev.preventDefault(); fecharJanela(); });
     window.addEventListener('message', function (ev) {
+      if (!viva()) return;
       if (ev.origin === location.origin && ev.data && ev.data.gc === 'depara-fechar') fecharJanela();
     });
   }
 
   // a tabela dos inversores gravou ligações na plataforma: os cartões (e a coluna Equipamento Supervisório) se releem
-  document.addEventListener('eq-fontes-reler', function () { ler(true); });
+  document.addEventListener('eq-fontes-reler', function () { if (viva()) ler(true); });
 
   document.addEventListener('click', function (ev) {
+    if (!viva()) return;
     var b = ev.target.closest('button');
     if (!b || b.disabled) return;
     if (b.hasAttribute('data-dpx-ligar')) { abrirJanela(b.getAttribute('data-dpx-ligar'), b.getAttribute('data-dpx-nome')); return; }

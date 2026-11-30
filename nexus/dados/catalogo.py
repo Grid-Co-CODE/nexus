@@ -475,6 +475,20 @@ FATOS = (
                     "espaço repetido: é por ela que a gaveta acha os comentários; usina_id vazio quando as OS de ETM da "
                     "usina não ligam ao cadastro. Quem e o texto só cifrados (Cofre, a chave do cadastro). Só acrescenta: "
                     "nada se edita nem se apaga"),
+    # a diferença com a aba antiga confirmada como certa no Nexus (30/11/2026, Levi, no "Conferir no Nexus" de Base ›
+    # Metas e equipamentos: "tem que ter um check [...] aparece já o cardzinho ali só para eu salvar")
+    Fato("diferenca_confirmada", "A diferença com a aba antiga confirmada como certa no Nexus", "base",
+         "nexus_conferencia_cadastro · fato_diferenca_confirmada",
+         "1 linha = 1 confirmação de que as diferenças de 1 usina num tema do \"Conferir no Nexus\" (as mesmas, pela "
+         "diferenca_chave) estão certas no Nexus",
+         _d(data=("id", "data_id (o dia de Brasília da confirmação)"),
+            usina=("id", "usina_id (a usina do Registro mestre)"),
+            pessoa=("cod", "pessoa_hmac (quem confirmou)")),
+         tipo="sem_medida", chave=("id",), fontes=("nexus_conferencia_cadastro · fato_diferenca_confirmada",),
+         janela_origem="o Nexus é a fonte",
+         observacao="tema é o código do tema na tela (chave, Nome no Fracttal, Nome de exibição, kwp_aba...); "
+                    "diferenca_chave é o sha1 da usina, do tema e dos textos da diferença: mudou um dos lados, a chave "
+                    "muda e a usina volta à tabela. Sem texto livre nem nome. Só acrescenta: nada se edita nem se apaga"),
     # o FMEA e a causa raiz dos ativos da Confiabilidade (Levi, 29/10/2026: "Tem que ter emitir FEMEA emitir causa raiz
     # do pcm.gridco.com.br use como referência e implemente"). O Nexus é a FONTE; registrado antes da 1ª gravação
     Fato("relatorio_falha", "FMEA e causa raiz da Engenharia", "engenharia",
@@ -1883,6 +1897,11 @@ LIVROS = (
           "a cada comentário avulso na gaveta da usina da tela Performance › ETMs",
           "nexus/performance/etm_comentarios.py, pela gaveta da usina da tela ETMs", False,
           "registrado em 26/11/2026 antes da 1ª gravação (regra 10): nasce no 1º comentário avulso",
+          so_cresce=True),
+    Livro("nexus_conferencia_cadastro", ("fato_diferenca_confirmada",),
+          "a cada Confirmar no \"Conferir no Nexus\" de Base › Metas e equipamentos",
+          "nexus/cadastro/conferencia_resolvida.py, pelo Resolver da tabela por tema", False,
+          "registrado em 30/11/2026 antes da 1ª gravação (regra 10): nasce na 1ª confirmação",
           so_cresce=True),
     Livro("nexus_engenharia_relatorios", ("fato_relatorio_falha",),
           "a cada FMEA ou causa raiz emitido (e a cada nova revisão) pela Engenharia",

@@ -545,7 +545,7 @@ def test_a_tela_mostra_a_comparacao_e_o_salvar_devolve_a_nova(cli, banco):
     assert not any("INVERSOR0" in t for t in c["dif"])              # os dois inversores agora batem
     assert len(banco.linhas(E.LIVRO, E.ABA_VISAO)) == 4             # UFV, UG 01 e os 2 inversores
     html = cli.get("/t/base/equipamentos?usina=1").get_data(as_text=True)
-    assert "Vale pelo Nexus na Sala" in html and "Refazer a visão" in html
+    assert 'id="eq-virada"' in html and "Refazer a visão" in html     # o bloco do alto (30/11: "Conferir no Nexus")
     r = cli.post("/t/base/equipamentos/visao", data={"usina": 1})
     assert "já estava em dia" in cli.get(r.headers["Location"]).get_data(as_text=True)
 

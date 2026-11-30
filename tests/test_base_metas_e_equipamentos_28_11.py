@@ -45,21 +45,25 @@ def test_os_motivos_viram_temas_com_uma_acao_e_o_numero_de_cada_usina():
     temas = {t["id"]: t for t in T.temas_da_virada(PEND)}
     assert list(temas)[:2] == ["kwp", "chave"]
     kw = {u["titulo"]: u["detalhe"] for u in temas["kwp"]["usinas"]}
-    assert kw["Diamantino"] == "aba 6.629,56 · Registro 3.284,4 kWp (-50%)"
+    # sem a estrutura do Nexus (este teste), o outro lado do kWp é o da aba antiga; com ela, a soma dos inversores
+    # (test_base_equipamentos_explica_30_11.py)
+    assert kw["Diamantino"] == "Registro mestre: 3.284,4 kWp · Aba antiga: 6.629,56 kWp · o Registro está 50% abaixo da aba antiga"
     # o par trocado no Registro mestre (a Araçoiaba IA e IB): o da aba de uma é o do Registro da outra
     assert kw["Araçoiaba da Serra IA"].endswith("parece trocado com Araçoiaba da Serra IB no Registro mestre")
     assert "trocado" not in kw["Diamantino"]
-    assert temas["chave"]["usinas"] == [{"id": 128, "titulo": "Segredo", "detalhe": "“Segredo 1.2 (643)”, “Segredo 1.3 (643)”", "lembrete": ""}]
-    assert temas["Nome no Fracttal"]["usinas"][0]["detalhe"] == "aba “RenoGrid - Nobres 1 - MT” · Nexus “RenoGrid - Nobres 1 - CE”"
+    assert [(u["id"], u["titulo"], u["detalhe"]) for u in temas["chave"]["usinas"]] == [
+        (128, "Segredo", "Aba antiga: “Segredo 1.2 (643)”, “Segredo 1.3 (643)”")]
+    assert temas["Nome no Fracttal"]["usinas"][0]["detalhe"] == "Fracttal: “RenoGrid - Nobres 1 - CE” · Aba antiga: “RenoGrid - Nobres 1 - MT”"
     # a Taguaí: as duas chaves numa linha só, e o "vale por inteiro ou nada" (a consequência) sai
     (tg,) = temas["Nome de exibição"]["usinas"]
-    assert tg["detalhe"] == "aba “Taguaí 1 (173)” · Nexus “Taguaí”; aba “Taguaí 2 (174)” · Nexus “Taguaí”"
+    assert tg["detalhe"] == ("Equipamentos do Nexus: “Taguaí” · Aba antiga: “Taguaí 1 (173)”; "
+                             "Equipamentos do Nexus: “Taguaí” · Aba antiga: “Taguaí 2 (174)”")
     assert all("inteiro ou nada" not in u["detalhe"] for t in temas.values() for u in t["usinas"])
     # um campo novo do de-para vira tema próprio; a frase desconhecida vai para "Outras diferenças"
-    assert temas["Strings do inversor"]["usinas"] == [{"id": 7, "titulo": "Usina X", "detalhe": "Strings do inversor 1.1: aba 20 · Nexus 18", "lembrete": ""}]
+    assert [u["detalhe"] for u in temas["Strings do inversor"]["usinas"]] == ["Strings do inversor 1.1: Equipamentos do Nexus: 18 · Aba antiga: 20"]
     assert [u["titulo"] for u in temas["outro"]["usinas"]] == ["Usina Y"] and list(temas)[-1] == "outro"
-    assert temas["Só na aba"]["usinas"][0]["detalhe"] == "Cabine 3" and temas["Só na aba"]["nome"] == "Na aba e não no Nexus"
-    assert all(t["o_que_fazer"].endswith(".") for t in temas.values())
+    assert temas["Só na aba"]["usinas"][0]["detalhe"] == "Aba antiga: Cabine 3" and temas["Só na aba"]["nome"] == "Só na aba antiga"
+    assert all(t["o_que_fazer"].endswith(".") and t["quem"] for t in temas.values())
 
 
 def test_so_a_consequencia_fica_quando_e_o_unico_motivo():
@@ -76,7 +80,7 @@ def test_a_tabela_dos_temas_e_o_botao_do_cadastro():
     html = _tela()
     assert "<th>Nome</th><th>Usinas</th><th>O que falta</th>" in html and "Usina que segue com a aba" not in html
     assert "_anchor='usina-aberta'" in html and 'id="usina-aberta"' in html           # o link abre a usina no editor
-    assert "and not painel %} open" in html                                            # com a usina aberta, o bloco fecha
+    assert "{% if virada.temas or virada.fora_do_nexus %} open" in html                # aberto também com a usina aberta (30/11)
     css = (RAIZ / "static" / "cadastro.css").read_text(encoding="utf-8")
     assert ".eq-tema-usinas a{color:var(--verde-texto);text-decoration:none" in css
     assert "Ver cadastro da UFV" in html and "abrir a ficha no Registro mestre" not in html
@@ -93,7 +97,8 @@ def test_o_filtro_vale_na_pagina():
 
 @pytest.mark.skipif(not shutil.which("node"), reason="sem o node")
 def test_os_scripts_novos_tem_sintaxe_valida():
-    for f in ("cadastro-equipamentos-filtro.js", "metas.js", "cadastro-equipamentos.js"):
+    for f in ("cadastro-equipamentos-filtro.js", "metas.js", "cadastro-equipamentos.js", "cadastro-equipamentos-abrir.js",
+              "cadastro-depara.js"):
         r = subprocess.run(["node", "--check", str(RAIZ / "static" / f)], capture_output=True, text=True)
         assert r.returncode == 0, (f, r.stderr)
 
@@ -145,7 +150,7 @@ def test_a_chave_antiga_nao_manda_mais_cadastrar():
     assert "não ligue a chave antiga à usina" in fonte and ": cadastre essa chave na usina, na Base" not in fonte
     assert not hasattr(E, "chave_renomeada")
     (t,) = [t for t in T.temas_da_virada(PEND) if t["id"] == "chave"]
-    assert t["nome"] == "Chave antiga na aba" and t["o_que_fazer"].startswith("Nada a cadastrar")
+    assert t["nome"] == "Nome antigo da chave" and t["o_que_fazer"].startswith("Nada a fazer") and t["quem"] == T.NINGUEM
 
 
 def test_o_lembrete_da_diamantino_e_da_linhares():

@@ -1013,26 +1013,84 @@ details.ace-mais>summary:focus-visible{outline:2px solid var(--foco);outline-off
 
 /* o que falta, por tema (28/11/2026, Levi: "Separe em Nome | Usinas | O QUE FALTA [...] categorize por temas"; "Tire esse
    underline e pinte de verde grid"): o nome do tema e quantas usinas; as usinas uma por linha, o nome em verde (abre a
-   usina no editor) e o número dela ao lado; a ação do tema na última coluna */
+   usina embaixo) e, em cada diferença, o valor de cada lugar com o nome do lugar; quem corrige e a ação na última coluna.
+   30/11/2026, Levi: o Nome "precisa estar centralizado e o nome um pouco maior, até para dar um contraste [...] tanto
+   verticalmente como horizontalmente" */
+.eq-virada-intro{margin:10px 0 8px;max-width:88ch;font-size:13px;line-height:20px;color:var(--tinta-2)}
+.eq-virada-legenda{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 16px;margin:0 0 12px;
+  padding:10px 12px;border:1px solid var(--linha);border-radius:8px}
+.eq-virada-legenda>div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.eq-virada-legenda dt{font-size:12px;font-weight:600;color:var(--tinta)}
+.eq-virada-legenda dd{margin:0;font-size:12px;line-height:17px;color:var(--tinta-2)}
 .eq-temas{table-layout:fixed}
-.eq-temas thead th:nth-child(1){width:22%}
-.eq-temas thead th:nth-child(3){width:28%}
+.eq-temas thead th:nth-child(1){width:18%}
+.eq-temas thead th:nth-child(3){width:30%}
 .eq-temas tbody th{position:static;background:transparent;text-transform:none;letter-spacing:0;white-space:normal;
-  font:600 13px/19px var(--font-sans);color:var(--tinta);padding:12px;border-top:1px solid var(--linha);border-bottom:0;vertical-align:top}
+  font:600 16px/22px var(--font-sans);color:var(--tinta);padding:16px 12px;border-top:1px solid var(--linha);border-bottom:0;
+  text-align:center;vertical-align:middle}
 .eq-temas tbody tr:first-child th{border-top:0}
 .eq-temas tbody tr:hover th{background:var(--superficie-2)}
-.eq-tema-nome{display:block}
-.eq-tema-conta{display:block;margin-top:2px;font-weight:400;font-size:12px;color:var(--mudo)}
-.eq-temas td{padding:12px}
-.eq-tema-usinas{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.eq-tema-usinas li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0}
+.eq-tema-nome{display:block;text-wrap:balance}
+.eq-tema-conta{display:block;margin-top:4px;font-weight:400;font-size:12px;line-height:16px;color:var(--mudo)}
+.eq-temas td{padding:12px;vertical-align:top}
+.eq-tema-usinas{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.eq-tema-usinas li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0;padding:2px 6px;margin:0 -6px;border-radius:6px}
+.eq-tema-usinas li:has(a[aria-current]){background:var(--superficie-2)}
 .eq-tema-usinas a{color:var(--verde-texto);text-decoration:none;font-weight:600}
 .eq-tema-usinas a:hover,.eq-tema-usinas a:focus-visible{color:var(--tinta)}
 .eq-tema-usinas a:focus-visible{outline:2px solid var(--verde);outline-offset:2px;border-radius:2px}
-.eq-tema-det{font-size:12px;color:var(--tinta-2);font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
+.eq-tema-linha{flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 14px;font-size:12px;line-height:18px;color:var(--tinta);
+  font-variant-numeric:tabular-nums;min-width:0}
+.eq-tema-rotulo{flex-basis:100%;color:var(--tinta-2)}
+.eq-tema-par{min-width:0;overflow-wrap:anywhere}
+.eq-tema-fonte{color:var(--mudo)}
+.eq-tema-nota{flex-basis:100%;color:var(--tinta-2)}
+.eq-tema-nota--alerta{color:var(--alerta);font-weight:600}
 .eq-tema-fazer{color:var(--tinta);line-height:19px}
+.eq-tema-fazer p{margin:0}
+.eq-tema-fazer p+p{margin-top:6px;color:var(--tinta-2)}
+.eq-tema-quem-rot{display:block;font-size:11px;color:var(--mudo)}
+.eq-tema-quem b{font-size:14px;font-weight:600;color:var(--tinta)}
 .eq-tema-lembrete{display:inline-flex;align-items:center;min-height:20px;padding:0 8px;border-radius:999px;font-size:11px;
   font-weight:600;color:var(--alerta);background:var(--alerta-a10, var(--superficie-2));border:1px solid var(--alerta)}
+/* o Resolver de cada usina (30/11/2026, cadastro-equipamentos-resolver.js): o botão pequeno ao lado, o quadro embaixo com
+   o motivo, o check (verde bate, vermelho ainda diverge, cinza sem conta) e o card do que muda, que só aparece com o check
+   verde. Um nível de superfície (à la Nexus): o quadro é borda, o card é a superfície de cima */
+.eq-res-abrir{margin-left:auto;align-self:center;background:transparent;border:1px solid var(--linha);border-radius:6px;
+  padding:2px 10px;font:600 12px/18px var(--font-sans);color:var(--verde-texto);cursor:pointer}
+.eq-res-abrir:hover{border-color:var(--verde-texto)}
+.eq-res-abrir:focus-visible{outline:2px solid var(--verde);outline-offset:2px}
+.eq-res-abrir[aria-expanded="true"]{background:var(--superficie-2)}
+.eq-res{flex-basis:100%;margin:6px 0 4px;padding:12px;border:1px solid var(--linha);border-radius:8px;display:flex;
+  flex-direction:column;gap:8px;max-width:640px}
+.eq-res[hidden]{display:none}
+.eq-res p{margin:0}
+.eq-res-motivo{font-size:13px;line-height:19px;color:var(--tinta)}
+.eq-res-campo{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--tinta-2)}
+.eq-res-campo .gc-campo{max-width:220px;font-variant-numeric:tabular-nums}
+.eq-res-check,.eq-res-volta{font-size:12px;line-height:18px;padding-left:18px;position:relative}
+.eq-res-check::before,.eq-res-volta::before{content:"";position:absolute;left:2px;top:5px;width:8px;height:8px;border-radius:50%;
+  background:var(--mudo)}
+.eq-res-check[data-estado="ok"],.eq-res-volta[data-estado="ok"]{color:var(--verde-texto)}
+.eq-res-check[data-estado="ok"]::before,.eq-res-volta[data-estado="ok"]::before{background:var(--verde)}
+.eq-res-check[data-estado="erro"],.eq-res-volta[data-estado="erro"]{color:var(--critico)}
+.eq-res-check[data-estado="erro"]::before,.eq-res-volta[data-estado="erro"]::before{background:var(--critico)}
+.eq-res-check[data-estado="neutro"]{color:var(--tinta-2)}
+.eq-res-card{background:var(--superficie-2);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.eq-res-card[hidden]{display:none}
+.eq-res-card-tit{font-size:11px;color:var(--mudo)}
+.eq-res-lugar{font-size:12px;color:var(--tinta-2)}
+.eq-res-de-para{font-size:15px;font-variant-numeric:tabular-nums;color:var(--tinta)}
+.eq-res-antes{color:var(--tinta-2);text-decoration:line-through}
+.eq-res-muda{margin:0;display:flex;flex-direction:column;gap:4px}
+.eq-res-muda>div{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:13px}
+.eq-res-muda dt{min-width:150px;color:var(--tinta-2);font-size:12px}
+.eq-res-muda dd{margin:0;color:var(--tinta);overflow-wrap:anywhere}
+.eq-res-card-mot{font-size:12px;line-height:18px;color:var(--tinta-2)}
+.eq-res-acoes{display:flex;gap:8px;flex-wrap:wrap}
+.eq-tema-resolvida>a,.eq-tema-resolvida>.eq-tema-linha{opacity:.55}
+/* a usina abrindo embaixo, sem recarregar (cadastro-equipamentos-abrir.js) */
+.eq-painel--abrindo{opacity:.55;pointer-events:none}
 @media (max-width:820px){.eq-temas{table-layout:auto;min-width:640px}}
 
 /* o alto da usina aberta (28/11/2026, Levi: "seria muito mais legal tivesse um botão para isso e aproveitasse melhor o

@@ -5,6 +5,10 @@
    campo muda só o rascunho, e o Salvar manda tudo de uma vez (JSON) e recebe de volta o estado gravado, com os IDs novos.
    Sair da página, ou usar um botão do passo 1, com mudança não salva pede confirmação. */
 (function () {
+  /* a usina abre embaixo sem recarregar (30/11/2026, cadastro-equipamentos-abrir.js): o painel troca e este script roda de
+     novo; os ouvintes do document e da window da rodada anterior se calam (`viva`), e o rascunho não salvo é desta */
+  var VEZ = window.__eqVez = window.__eqVez || {}, minha = VEZ.editor = (VEZ.editor || 0) + 1;
+  function viva() { return VEZ.editor === minha; }
   var toast = document.getElementById('eq-toast'), relogio = null;
   function avisar(texto, ok) {
     /* ok = 'alerta': o aviso fica até a pessoa fechar. O "Salvo" verde de 5 s passou batido na Petrolina 2 (23/11/2026):
@@ -22,7 +26,7 @@
     clearTimeout(relogio);
     if (tom !== 'alerta') relogio = setTimeout(function () { toast.hidden = true; }, ok ? 5000 : 10000);
   }
-  toast.addEventListener('click', function () { if (toast.classList.contains('fr-toast--alerta')) toast.hidden = true; });
+  toast.addEventListener('click', function () { if (viva() && toast.classList.contains('fr-toast--alerta')) toast.hidden = true; });
   function semAcento(s) { return String(s == null ? '' : s).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
 
   /* a lista filtra na página, a busca junto com o cliente e a situação: cadastro-equipamentos-filtro.js (28/11/2026) */
@@ -37,6 +41,7 @@
   var raiz = document.getElementById('eq-editor');
   var dados = document.getElementById('eq-dados');
   var sujo = function () { return false; };
+  window.__eqSujo = function () { return viva() && sujo(); };
   /* passo 1: confirmação quando há rascunho não salvo, ou quando o formulário pede (desligar chave com inversores) */
   document.querySelectorAll('form.eq-guarda').forEach(function (f) {
     f.addEventListener('submit', function (e) {
@@ -423,6 +428,7 @@
       (meus.length > 1 ? '<span class="gc-status gc-status--alerta" title="A fonte manda ' + meus.length + ' inversores ligados a este: escolha um">' + meus.length + ' da fonte</span>' : '') + '</span>';
   }
   document.addEventListener('eq-fontes', function (e) {
+    if (!viva()) return;
     COMO = {};
     (e.detail || []).forEach(function (c) {
       // a plataforma sem a lista da fonte (a leitura do ciclo dela) não diz "sem par": diz que não leu
@@ -609,8 +615,9 @@
     else if (a === 'descartar') { if (!sujo() || window.confirm('Descartar as mudanças não salvas?')) { st = JSON.parse(base); LIGA = {}; chaveSozinha(); desenhar(); } }
     else if (a === 'salvar') { salvar(b); }
   });
-  window.addEventListener('beforeunload', function (e) { if (sujo()) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { if (viva() && sujo()) { e.preventDefault(); e.returnValue = ''; } });
   document.addEventListener('keydown', function (e) {
+    if (!viva()) return;
     if (e.key === 'Escape' && document.activeElement && document.activeElement.classList.contains('fr-dica-botao')) document.activeElement.blur();
   });
 

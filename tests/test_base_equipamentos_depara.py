@@ -1488,7 +1488,8 @@ def test_o_salvar_da_base_passa_a_usina_pronta_a_valer_pelo_nexus_sozinho(cli, c
     assert {E.chave_efetiva(x) for x in _livro(banco)["visao"]} == {CH_USINA, CH1, CH2}
     assert all(c["substitui_aba"] for c in j["editor"]["chaves"])           # a tela recebe o estado novo
     html = cli.get("/t/base/equipamentos").get_data(as_text=True)
-    assert "Vale pelo Nexus na Sala" in html and "<b>1</b> de 1 usinas" in html
+    # a usina passou a valer: o bloco do alto (30/11/2026, "Conferir no Nexus") não tem o que conferir
+    assert "Nada a conferir" in html and "nenhuma usina diferente da aba antiga" in html
 
 
 def test_a_usina_com_diferenca_fora_da_regra_segue_com_a_aba_e_o_aviso_diz_por_que(cli, cfg, banco):

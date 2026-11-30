@@ -40,13 +40,13 @@
 <p><strong>Usina Supervisório dos inversores.</strong> Com uma chave só na usina, o inversor sem chave entra nela sozinho; com mais de uma, escolha.</p>
 <p><strong>Chaves do supervisório.</strong> O nome que o supervisório dá à usina. Uma usina pode ter mais de uma: a Altair tem seis na aba, uma com as cabines e uma por cabine com os inversores. Cada chave serve a uma usina só.</p>
 <p><strong>Cabines e inversores.</strong> O "N de Inversores" da cabine cria os inversores com o nome da cabine ("Inversor 1.1", "1.2"…); depois é só preencher as strings. Sem a potência do inversor, conta a da cabine dividida pelos inversores dela (calculado).</p>
-<p><strong>Vale na Sala.</strong> O Nexus é a fonte: a usina que difere da aba Equipamentos só no que o de-para corrige (strings, kWp pelo Registro mestre, cabine pelo Fracttal) passa a valer pelo Nexus sozinha, na Sala de controle, no tempo real, no gêmeo e nas Ligações, em cerca de 1 minuto. A usina vale inteira ou nada. A que tem outra diferença segue com a aba, e o bloco do alto e o aviso do Salvar dizem o que acertar.</p>
+<p><strong>Conferir no Nexus.</strong> Desde 29/11/2026 a Sala de controle, o tempo real e o gêmeo leem o cadastro das usinas só do Nexus; a aba Equipamentos do BD_Performance (a aba antiga) ficou de reserva, se a leitura do Nexus falhar. O bloco do alto mostra, por tema, as usinas em que o Nexus difere dessa aba, com o valor de cada lugar (Registro mestre, Equipamentos do Nexus, Fracttal, aba antiga) e quem corrige. Clicar na usina abre ela embaixo, sem recarregar a página.</p>
 <p><strong>Ligar pela aba.</strong> Liga cada chave da aba à usina pela Usina Fractall dela e traz a estrutura das usinas que ainda não têm. A usina que já tem algo gravado à mão fica como está.</p>
 <p><strong>Refazer a visão.</strong> A visão no formato da aba é refeita a cada gravação desta tela; o botão refaz quando o nome, o cliente ou a potência mudaram no Registro mestre.</p>
     {% endcall %}</div>
     {% if aba_lida_em %}<p class="cad-sub">Aba Equipamentos lida em {{ aba_lida_em }}.</p>{% endif %}
   </div>
-  <div class="fr-acoes">
+  <div class="fr-acoes" id="eq-acoes">
     {% if n_no_lugar or n_visao %}<form method="post" action="{{ url_for('torre_base.equipamentos_visao') }}" class="eq-form-inline">
       {% if painel %}<input type="hidden" name="usina" value="{{ painel.usina.id }}">{% endif %}{{ mantem() }}
       <button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit"{% if not pode_gravar %} disabled{% endif %}><i class="ph ph-arrows-clockwise"></i> Refazer a visão</button>
@@ -67,24 +67,72 @@
   Sem a <span class="gc-dado">GRIDCO_SQL_TOKEN</span>, as chaves do supervisório e a estrutura ficam só para ver.</div></div>{% endif %}
 {% if erro_aba %}<div class="cad-aviso cad-aviso--alerta" role="alert"><i class="ph ph-table"></i><div><strong>Não consegui ler a aba Equipamentos.</strong>
   {{ erro_aba }}. As sugestões de chave e o "Trazer da aba" ficam sem ela.</div></div>{% endif %}
-{# a virada para o Nexus como fonte única (24/11/2026): quantas usinas já valem pelo Nexus e o que falta nas outras #}
-{% if virada.com_chave %}<details class="eq-ref eq-ref--alto eq-virada"{% if (virada.pendentes or virada.fora_do_nexus) and not painel %} open{% endif %}>
-  <summary><span class="gc-status gc-status--{{ 'ok' if not virada.pendentes else 'alerta' }}">Vale pelo Nexus na Sala</span>
-    <b>{{ virada.vale }}</b> de {{ virada.com_chave }} usinas{% if virada.pendentes %} · <b>{{ virada.pendentes|length }}</b> ainda pela aba Equipamentos, em {{ virada.temas|length }} tema{{ 's' if virada.temas|length != 1 }}{% endif %}{% if virada.fora_do_nexus %} · {{ virada.fora_do_nexus|length }} chave{{ 's' if virada.fora_do_nexus|length > 1 }} da aba fora do Nexus{% endif %}
+{# a virada para o Nexus como fonte única (24/11/2026); desde 29/11/2026 a plataforma lê o cadastro só do Nexus (a visão
+   total), e o bloco virou "o que conferir no Nexus": as usinas em que ele difere da aba antiga, por tema.
+   30/11/2026, Levi: "Aba o quê? Que caralho de aba? [...] Que caralho é Nexus? Nexus é registro mestre? [...] eu tenho
+   que saber quem é que eu vou cobrar": cada lado leva o nome do lugar onde o dado mora (a legenda diz o que é cada um), e
+   cada tema diz quem corrige; o nome do tema no centro da célula, maior ("ela precisa estar centralizada e o nome um
+   pouco maior"). A usina abre embaixo SEM recarregar e o bloco fica aberto (cadastro-equipamentos-abrir.js) #}
+{% if virada.com_chave %}<details class="eq-ref eq-ref--alto eq-virada" id="eq-virada" data-resolver-url="{{ url_for('torre_base.equipamentos_resolver') }}"{% if virada.temas or virada.fora_do_nexus %} open{% endif %}>
+  <summary>{% if virada.temas %}<span class="gc-status gc-status--alerta">Conferir no Nexus</span>
+    <b>{{ virada.n_com_diferenca }}</b> usina{{ 's' if virada.n_com_diferenca != 1 }} diferente{{ 's' if virada.n_com_diferenca != 1 }} da aba antiga, em {{ virada.temas|length }} tema{{ 's' if virada.temas|length != 1 }}
+    {%- else %}<span class="gc-status gc-status--ok">Nada a conferir</span> nenhuma usina diferente da aba antiga{% endif %}
     <span class="mudo">{% if virada.rodando %}· conferindo agora{% elif virada.conferida_em %}· conferido {{ virada.conferida_em }}{% endif %}</span></summary>
   {% if virada.erro %}<p class="eq-virada-erro">A última conferência falhou ({{ virada.erro }}); a próxima abertura tenta de novo.</p>{% endif %}
-  {# por tema (28/11/2026, Levi: "Separe em Nome | Usinas | O QUE FALTA: quero resumido e direto para saber exatamente o que
-     fazer"; "categorize por temas para resolvermos tudo de uma vez"): uma ação por tema e o número de cada usina; a usina
-     abre no editor, embaixo (`#usina-aberta`) #}
+  <p class="eq-virada-intro">Desde 29/11/2026 a Sala de controle lê o cadastro das usinas só do Nexus. A aba antiga ficou de reserva: só volta a valer se a leitura do Nexus falhar. As usinas abaixo têm alguma diferença entre o Nexus e essa aba; cada tema diz quem corrige e o que fazer.</p>
+  <dl class="eq-virada-legenda" aria-label="De onde vem cada valor">
+    <div><dt>Registro mestre</dt><dd>a ficha da usina (Base › Registro mestre): kWp, cliente, cidade e UF</dd></div>
+    <div><dt>Equipamentos do Nexus</dt><dd>as chaves, cabines e inversores desta tela (Base › Equipamentos)</dd></div>
+    <div><dt>Fracttal</dt><dd>o ativo da usina no Fracttal, o nome que as OS usam</dd></div>
+    <div><dt>Aba antiga</dt><dd>a aba Equipamentos do BD_Performance, a planilha que a Sala lia até 29/11</dd></div>
+  </dl>
   {% if virada.temas %}<div class="cad-rolagem"><table class="cad-tabela eq-temas">
     <thead><tr><th>Nome</th><th>Usinas</th><th>O que falta</th></tr></thead>
     <tbody>{% for t in virada.temas %}<tr>
       <th scope="row"><span class="eq-tema-nome">{{ t.nome }}</span><span class="eq-tema-conta">{{ t.usinas|length }} usina{{ 's' if t.usinas|length != 1 }}</span></th>
-      <td><ul class="eq-tema-usinas">{% for u in t.usinas %}<li><a href="{{ url_for('torre_base.equipamentos', usina=u.id, _anchor='usina-aberta', **volta) }}">{{ u.titulo }}</a><span class="eq-tema-det">{{ u.detalhe }}</span>{% if u.lembrete %}<span class="eq-tema-lembrete" title="Lembrete">{{ u.lembrete }}</span>{% endif %}</li>{% endfor %}</ul></td>
-      <td class="eq-tema-fazer">{{ t.o_que_fazer }}</td></tr>{% endfor %}</tbody>
+      <td><ul class="eq-tema-usinas">{% for u in t.usinas %}<li>
+        <a href="{{ url_for('torre_base.equipamentos', usina=u.id, _anchor='usina-aberta', **volta) }}" data-eq-abrir="{{ u.id }}">{{ u.titulo }}</a>{% if u.lembrete %}<span class="eq-tema-lembrete" title="Lembrete">{{ u.lembrete }}</span>{% endif %}{% if u.resolver and u.resolver.tipo %}<button type="button" class="eq-res-abrir" aria-expanded="false" aria-controls="eq-res-{{ u.diferenca_chave[:12] }}">Resolver</button>{% endif %}
+        {% for l in u.linhas %}<div class="eq-tema-linha">{% if l.rotulo %}<span class="eq-tema-rotulo">{{ l.rotulo }}</span>{% endif %}{% for p in l.pares %}<span class="eq-tema-par"><span class="eq-tema-fonte">{{ p.fonte }}</span> {{ p.valor }}</span>{% endfor %}{% if l.nota %}<span class="eq-tema-nota{% if 'corrigir' in l.nota or 'trocado' in l.nota %} eq-tema-nota--alerta{% endif %}">{{ l.nota }}</span>{% endif %}</div>{% endfor %}
+        {# o Resolver (30/11/2026, Levi: "ter um check de que se eu estou escrevendo certo [...] aparece já o cardzinho ali só
+           para eu salvar [...] explique o motivo e mostre exatamente o que eu tô alterando"): o motivo, o check e o card;
+           o kWp grava no Registro mestre (só administrador), o resto confirma (nada muda no cadastro nem na Sala).
+           static/cadastro-equipamentos-resolver.js #}
+        {% set r = u.resolver %}{% if r and r.tipo %}{% set rid = 'eq-res-' ~ u.diferenca_chave[:12] %}
+        <div class="eq-res" id="{{ rid }}" hidden data-tipo="{{ r.tipo }}" data-usina="{{ u.id }}" data-tema="{{ t.id }}" data-chave="{{ u.diferenca_chave }}">
+          <p class="eq-res-motivo">{{ r.motivo }}</p>
+          {% if r.tipo == 'kwp' %}
+            {% if session.get('admin') %}
+            <label class="eq-res-campo"><span>Potência real no Registro mestre, em kWp</span>
+              <input type="text" inputmode="decimal" class="gc-campo" value="{{ r.sugerido }}" autocomplete="off" data-soma="{{ r.soma_kwp }}" data-n="{{ r.n_inv }}" data-tol="{{ 5 }}"></label>
+            <p class="eq-res-check" data-estado="ok" role="status">{{ r.check.texto }}</p>
+            <div class="eq-res-card">
+              <p class="eq-res-card-tit">O que vai mudar</p>
+              <p class="eq-res-lugar">{{ r.lugar }}</p>
+              <p class="eq-res-de-para"><span class="eq-res-antes">{{ r.antes_mwp }} MWp</span> <span aria-label="para">→</span> <b class="eq-res-depois">{{ r.sugerido }}</b></p>
+              <p class="eq-res-card-mot">Motivo: {{ r.motivo_card }}</p>
+              <div class="eq-res-acoes"><button type="button" class="gc-btn gc-btn--ui" data-res-acao="kwp">{{ r.botao }}</button><button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-res-cancelar>Cancelar</button></div>
+            </div>
+            {% else %}<p class="eq-res-check" data-estado="neutro">Só o administrador grava o kWp no Registro mestre.</p>{% endif %}
+          {% else %}
+            <p class="eq-res-check" data-estado="{{ r.check.estado }}" role="status">{{ r.check.texto }}</p>
+            {% if r.tipo == 'confirmar' and r.check.estado != 'erro' %}
+            <div class="eq-res-card">
+              <p class="eq-res-card-tit">O que vai mudar</p>
+              <dl class="eq-res-muda">{% for m in r.muda %}<div><dt>{{ m.rotulo }}{% if m.campo %} · {{ m.campo }}{% endif %}</dt><dd>{{ m.valor }} <span class="eq-tema-fonte">({{ m.onde }})</span></dd></div>{% endfor %}</dl>
+              <p class="eq-res-card-mot">Motivo: {{ r.motivo_card }}</p>
+              <div class="eq-res-acoes"><button type="button" class="gc-btn gc-btn--ui" data-res-acao="confirmar">{{ r.botao }}</button><button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-res-cancelar>Cancelar</button></div>
+            </div>
+            {% elif r.tipo == 'abrir' %}<p><a href="{{ url_for('torre_base.equipamentos', usina=u.id, _anchor='usina-aberta', **volta) }}" data-eq-abrir="{{ u.id }}">Abrir a usina embaixo</a></p>{% endif %}
+          {% endif %}
+          <p class="eq-res-volta" role="status" hidden></p>
+        </div>{% endif %}
+      </li>{% endfor %}</ul></td>
+      <td class="eq-tema-fazer"><p class="eq-tema-quem"><span class="eq-tema-quem-rot">Quem corrige</span> <b>{{ t.quem }}</b></p><p>{{ t.o_que_fazer }}</p></td></tr>{% endfor %}</tbody>
   </table></div>
-  {% elif virada.pendentes %}<p class="mudo">Conferindo o que falta em {{ virada.pendentes|length }} usina{{ 's' if virada.pendentes|length != 1 }}…</p>{% endif %}
-  {% if virada.fora_do_nexus %}<p class="eq-virada-fora"><strong>Chaves da aba que o Nexus ainda não tem</strong> (a Sala as lê da aba): {{ virada.fora_do_nexus|join(', ') }}.</p>{% endif %}
+  {% elif virada.pendentes and virada.rodando %}<p class="mudo">Conferindo o que falta em {{ virada.pendentes|length }} usina{{ 's' if virada.pendentes|length != 1 }}…</p>{% endif %}
+  {% if virada.sem_conferencia %}<p class="eq-virada-fora"><strong>Ainda sem conferência</strong> ({{ virada.sem_conferencia|length }}): {{ virada.sem_conferencia|join(', ') }}. A conferência é automática ao abrir esta tela.</p>{% endif %}
+  {% if virada.fora_do_registro %}<p class="eq-virada-fora"><strong>Fora do Registro mestre</strong> ({{ virada.fora_do_registro|length }}): {{ virada.fora_do_registro|join(', ') }}. Têm chave nos Equipamentos do Nexus, mas não estão na lista de usinas do Registro mestre, e a conferência só olha as do Registro. Quem corrige: o Registro mestre.</p>{% endif %}
+  {% if virada.fora_do_nexus %}<p class="eq-virada-fora"><strong>Chaves da aba antiga que o Nexus não tem</strong>: {{ virada.fora_do_nexus|join(', ') }}. A Sala não as lê mais: confira se a usina delas está nos Equipamentos do Nexus com outra chave.</p>{% endif %}
 </details>{% endif %}
 {% if auto.fora %}<details class="eq-ref eq-ref--alto">
   <summary>{{ auto.fora|length }} chave{{ 's' if auto.fora|length > 1 }} da aba não liga{{ 'm' if auto.fora|length > 1 }} sozinha{{ 's' if auto.fora|length > 1 }} pela aba</summary>
@@ -120,7 +168,7 @@
       {% for x in lista %}
       <li data-busca="{{ (x.titulo ~ ' ' ~ (x.codigo or '') ~ ' ' ~ (x.cidade or ''))|lower }}" data-cliente="{{ x.cliente or '-' }}" data-sit="{{ x.sit|join(' ') }}"{% if not x.passa %} hidden{% endif %}>
         {% set rot = {'ok': 'ok', 'alerta': 'atenção', 'critico': 'falta', 'neutro': 'sem leitura'} %}
-        <a class="eq-item eqx-item{% if painel and painel.usina.id == x.id %} eq-item--sel{% endif %}" href="{{ url_for('torre_base.equipamentos', usina=x.id, **volta) }}"{% if painel and painel.usina.id == x.id %} aria-current="page"{% endif %}>
+        <a class="eq-item eqx-item{% if painel and painel.usina.id == x.id %} eq-item--sel{% endif %}" href="{{ url_for('torre_base.equipamentos', usina=x.id, **volta) }}" data-eq-abrir="{{ x.id }}"{% if painel and painel.usina.id == x.id %} aria-current="page"{% endif %}>
           <span class="eq-item-nome">{{ x.nome }}</span>
           <span class="eqx-luzes" role="img" aria-label="Chave: {{ rot[x.luzes[0]] }}; equipamentos: {{ rot[x.luzes[1]] }}; fonte: {{ rot[x.luzes[2]] }}">{% for l in x.luzes %}<i class="eqx-luz eqx-luz--{{ l }}"></i>{% endfor %}</span>
           <span class="eq-item-cli">{{ x.cliente or 'sem cliente' }}{% if x.kwp %} · {{ kwp(x.kwp) }} kWp{% endif %}</span>
@@ -265,4 +313,7 @@
 <script src="{{ url_for('static', filename='eq-ligacao.js') }}"></script>
 <script src="{{ url_for('static', filename='cadastro-equipamentos.js') }}"></script>
 {% if painel and painel.fontes %}<script src="{{ url_for('static', filename='cadastro-depara.js') }}"></script>{% endif %}
+{# a usina abre embaixo sem recarregar (30/11/2026): troca o painel e roda de novo os dois scripts dele #}
+<script src="{{ url_for('static', filename='cadastro-equipamentos-abrir.js') }}"></script>
+<script src="{{ url_for('static', filename='cadastro-equipamentos-resolver.js') }}"></script>
 {% endblock %}

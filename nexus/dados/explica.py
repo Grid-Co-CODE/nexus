@@ -49,6 +49,7 @@ RESUMO = {
     "os_na_cadeia": "As OS que alguém incluiu à mão na cadeia do Raio X de uma OS",
     "marcacao_etm": "O diagnóstico e as marcações da Engenharia em cada OS de ETM",
     "comentario_etm_usina": "O comentário avulso da Performance na ETM de uma usina, sem OS",
+    "diferenca_confirmada": "A diferença com a aba antiga que alguém confirmou estar certa no Nexus",
     "relatorio_falha": "Cada FMEA e cada causa raiz emitidos pela Engenharia, com as revisões",
     "contestacao_cliente": "O que o cliente contestou no Dashboard Thopen, por setor",
     "decisao": "O que o painel do App decidiu: aprovar, tratar ou devolver",
@@ -245,6 +246,10 @@ PARA_QUE = {
                          "e cada comentário, com o dia e a hora; o comentário vai também para a nota da OS no "
                          "Fracttal. Serve para saber em que pé está cada OS da Engenharia, quais pararam e, com o "
                          "tempo, quanto cada etapa leva por tipo de ativo e usina. Quem e o texto vão cifrados.",
+    "diferenca_confirmada": "Guarda cada vez que alguém da Performance confirma, no Conferir no Nexus de Base › Metas e "
+                            "equipamentos, que a diferença de uma usina com a aba antiga está certa no Nexus (o nome "
+                            "antigo da chave, o nome novo do Fracttal): a usina sai da lista enquanto a diferença for a "
+                            "mesma, e fica quem confirmou e quando.",
     "comentario_etm_usina": "Guarda o comentário que a Performance escreve na ETM de uma usina sem ligar a OS nenhuma, na "
                             "gaveta da usina da tela ETMs: o acompanhamento da estação (o que se viu, o que se combinou "
                             "com o cliente) com quem escreveu e quando.",
