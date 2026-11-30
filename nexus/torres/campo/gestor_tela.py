@@ -11,6 +11,8 @@ outro setor em Base -> Acessos abriria a tela. O cliente (sessão de cliente ou 
 página é só a casca; o conteúdo vem nas tarefas seguintes do plano."""
 
 import logging
+import threading
+import time
 
 from flask import current_app, render_template, request, session
 
@@ -141,5 +143,87 @@ def gestor_semana():
         tarefas = None
     d = visao_gestor.semana_detalhe(tarefas, uids, base.lig.usina_do_fracttal, w, visao._agora().date())
     r = current_app.make_response(render_template("campo/_gestor_semana.html", d=d, sem_usinas=sem_usinas))
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+# ── o ofensor não mapeado, detalhado pela cascata da Análise da usina (no clique) ───────────────────────────────────────
+# Levi, 30/11/2026: o alerta "Ofensor não mapeado" tem que dizer ONDE a energia foi. A resposta é a cascata que a
+# plataforma já monta (`/api/cascata`): possível - geração = perda de irradiação (externo) + trackers + desligamentos +
+# o que NENHUM desses explica (o ofensor não mapeado). Cópia de 10 min por (usina, ano, mês): a conta da plataforma é
+# pesada (série diária, livro de paradas, Fracttal) e o gestor abre a mesma usina várias vezes. A falha NÃO é guardada:
+# a próxima abertura tenta de novo.
+_COPIA_S = 600
+_COPIA: dict = {}
+_TRAVA_COPIA = threading.Lock()
+
+
+def _ler_cascata(usina: str, ano: int, mes: int) -> tuple[dict | None, str]:
+    """(cascata, "") ou (None, motivo curto). Nunca levanta: sem dado não se inventa (Levi, 30/11/2026)."""
+    chave = (usina, ano, mes)
+    with _TRAVA_COPIA:
+        c = _COPIA.get(chave)
+        if c and time.monotonic() - c[0] < _COPIA_S:
+            return c[1], ""
+    url, token = current_app.config.get("NEXUS_PLATAFORMA_URL"), current_app.config.get("NEXUS_PLATAFORMA_TOKEN")
+    if not url or not token:
+        return None, "a plataforma não está ligada neste servidor"
+    from ...performance import ponte
+    try:
+        r = ponte.enviar(**ponte.montar_pedido(url, token, "GET", "/api/cascata",
+                                               [("usina", usina), ("ano", str(ano)), ("mes", str(mes))], None, None))
+        if r.status_code != 200:
+            return None, f"a plataforma respondeu {r.status_code}"
+        d = r.json()
+    except ValueError:
+        return None, "a resposta da plataforma não pôde ser lida"
+    except Exception as e:      # noqa: BLE001 — a rota nunca cai por causa da plataforma
+        _log.warning("Visão do gestor: a cascata de %s não veio (%s)", usina, type(e).__name__)
+        return None, f"a plataforma não respondeu ({type(e).__name__})"
+    if not isinstance(d, dict) or not d.get("ok"):
+        return None, str((d or {}).get("motivo") or "a plataforma não montou a cascata")[:120] if isinstance(d, dict) \
+            else "a resposta da plataforma não pôde ser lida"
+    with _TRAVA_COPIA:
+        _COPIA[chave] = (time.monotonic(), d)
+    return d, ""
+
+
+def _mwh(v) -> str:
+    """Energia em MWh com vírgula decimal e ponto de milhar (pt-BR); sem número, o travessão."""
+    if not isinstance(v, (int, float)):
+        return "—"
+    return f"{v:,.1f}".replace(",", "X").replace(".", ",").replace("X", ".") + " MWh"
+
+
+def _data_br(iso) -> str:
+    p = str(iso or "")[:10].split("-")
+    return f"{p[2]}/{p[1]}/{p[0]}" if len(p) == 3 and all(p) else ""
+
+
+@bp.route("/gestor/ofensor/<int:usina_id>")
+def gestor_ofensor(usina_id: int):
+    """O pedaço do ofensor de uma usina (`?ano=&mes=`, padrão o mês corrente em UTC-3). Sem poder, 403 com a regra."""
+    quem = quem_ve_o_gestor()
+    if not quem["pode"]:
+        return _sem_poder(quem)
+    hoje = visao._agora()
+    try:
+        ano, mes = int(request.args.get("ano") or hoje.year), int(request.args.get("mes") or hoje.month)
+        if not (1 <= mes <= 12 and 2000 <= ano <= 2100):
+            raise ValueError
+    except ValueError:
+        return _sem_poder({"aviso": "Mês inválido: use ano e mês numéricos (por exemplo ano=2026&mes=11)."}, 400)
+    usina = str(((getattr(visao._Base(), "por_id", None) or {}).get(usina_id) or {}).get("nome") or "")
+    if not usina:
+        return _sem_poder({"aviso": "Usina não encontrada no cadastro."}, 404)
+    d, motivo = _ler_cascata(usina, ano, mes)
+    if d:
+        ger, pos = d.get("geracao"), d.get("possivel")
+        d = dict(d, abaixo=(pos - ger) if isinstance(pos, (int, float)) and isinstance(ger, (int, float)) else None,
+                 deslig=sum(d.get(k) or 0 for k in ("perda_rede", "perda_equip")),
+                 abertos=[dict(a, desde_br=_data_br(a.get("desde"))) for a in (d.get("abertos") or [])
+                          if isinstance(a, dict)])
+    r = current_app.make_response(render_template("campo/_gestor_ofensor.html", d=d, motivo=motivo, usina=usina,
+                                                  ano=ano, mes=mes, mwh=_mwh))
     r.headers["Cache-Control"] = "no-store"
     return r
