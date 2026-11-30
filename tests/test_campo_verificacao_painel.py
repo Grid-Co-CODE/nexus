@@ -221,4 +221,5 @@ def test_o_css_do_mais_e_das_perdas():
     # o "mais" e a lista das perdas eram do Ranking das equipes, que saiu da Visão do responsável em 09/11/2026 (Levi,
     # pelo Scrum master): o CSS dele saiu junto (`cr-rk-*`)
     assert ".cr-rk-j-mais" not in css
-    assert ".pv-tab tbody tr:hover .pv-pdf" in css and ".cn-filtros .pn-exportar{margin-left:auto" in css
+    # o Exportar fica na ponta direita pelo grupo pn-acoes desde 30/11/2026 (os botões à esquerda dele)
+    assert ".pv-tab tbody tr:hover .pv-pdf" in css and ".cn-filtros .pn-acoes{margin-left:auto" in css
