@@ -260,19 +260,52 @@ class Arquivo:
             return self._planilhas
         out = []
         if self.ext in (".xlsx", ".xlsm"):
-            # read_only não serve: portal grava a dimensão errada e a leitura para na linha 1
-            wb = openpyxl.load_workbook(self.caminho, data_only=True)
-            try:
-                for ws in wb.worksheets:
-                    out.append((ws.title, [tuple(r) for r in ws.iter_rows(values_only=True)]))
-            finally:
-                wb.close()
+            curto = _bucket_curto(self.caminho)
+            if curto is not None:
+                out = curto
+            else:
+                # read_only não serve: portal grava a dimensão errada e a leitura para na linha 1
+                wb = openpyxl.load_workbook(self.caminho, data_only=True)
+                try:
+                    for ws in wb.worksheets:
+                        out.append((ws.title, [tuple(r) for r in ws.iter_rows(values_only=True)]))
+                finally:
+                    wb.close()
         elif self.ext == ".xls":
             out = _ler_xls(self.caminho)
         elif self.ext in (".csv", ".txt"):
             out = [(self.nome, [tuple(r) for r in self.linhas_csv()])]
         self._planilhas = out
         return out
+
+
+BUCKET_LINHAS = 1000
+
+
+def _bucket_curto(caminho):
+    """[(aba, cabeçalho + primeiras linhas)] do export por minuto da estação solarimétrica ("bucket" na A1, cada canal em
+    _avg/_first/_last/_max/_min), ou None se não for ele. Os dados_Novembro_2026 (4)-(8) da Lara (30/11/2026) têm de 45
+    a 135 MB, 40 mil linhas por até 106 colunas: a leitura inteira sem read_only (a que os relatórios do portal pedem)
+    levaria minutos e GB por arquivo, e todo leitor olha todo arquivo. Aqui só o começo, para os outros leitores verem que
+    não é deles e para o dado bruto da tela; o leitor polaris_bucket lê o arquivo inteiro sozinho, só as colunas que usa."""
+    try:
+        wb = openpyxl.load_workbook(caminho, read_only=True, data_only=True)
+    except Exception:
+        return None
+    try:
+        ws = wb.worksheets[0]
+        linhas = []
+        for i, r in enumerate(ws.iter_rows(values_only=True)):
+            if i == 0 and (not r or norm(r[0]) != "bucket"):
+                return None
+            linhas.append(tuple(r))
+            if i >= BUCKET_LINHAS:
+                break
+        return [(ws.title, linhas)] if linhas else None
+    except Exception:
+        return None
+    finally:
+        wb.close()
 
 
 def _ler_xls(caminho):

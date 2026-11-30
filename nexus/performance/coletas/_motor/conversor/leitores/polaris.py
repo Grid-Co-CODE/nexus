@@ -167,8 +167,14 @@ def _parecido(texto, abas):
     return sorted(abas, key=lambda a: -difflib.SequenceMatcher(None, t, " ".join(sorted(_partes(a)[0]))).ratio())
 
 
+# abas do BD_Thopen que não são usina: um arquivo "dados_4.xlsx" casava com "Dados Mensais" e "Dados Gerais Usinas"
+# (a palavra "dados" contida nas duas) e a tela perguntava a usina de um field log sem usina (30/11/2026)
+_NAO_USINA = re.compile(r"^(dados |historico|clientes|zz )")
+
+
 def _abas(ctx):
-    return ctx.abas(BD_THOPEN) or sorted(set(PLANTA.values()) | set(ETM_ABAS))
+    abas = [a for a in ctx.abas(BD_THOPEN) if not _NAO_USINA.match(norm(a))]
+    return abas or sorted(set(PLANTA.values()) | set(ETM_ABAS))
 
 
 def _achar(nome, abas):
@@ -848,10 +854,11 @@ class EtmPolaris(Leitor):
                 for k, pts in s.items():
                     serie.setdefault(k, []).append(pts)
         else:
-            meus = _pontos_logger(arq.texto(), fmt)
+            # o export por minuto da estação (EtmBucket) lê o .xlsx sozinho e não vem em partes na pasta
+            meus = _pontos_bucket(arq.caminho, fmt) if fmt["tipo"] == "bucket" else _pontos_logger(arq.texto(), fmt)
             dias = sorted({t.date() for (_, t) in meus})
             junto = dict(meus)
-            partes = _irmaos(arq, fmt, usinas, abas)
+            partes = [] if fmt["tipo"] == "bucket" else _irmaos(arq, fmt, usinas, abas)
             conflito = 0
             for p in partes:
                 for k, v in _pontos_logger(p.texto(), fmt).items():
@@ -947,4 +954,105 @@ class EtmPolaris(Leitor):
         return cel, avisos
 
 
-LEITORES = [RelatorioInversor, RelatorioInstalacao, EtmPolaris]
+# ------------------------------------------------------------------------------------------------ export por minuto
+# 4. dados_<Mês>_<Ano>.xlsx da estação solarimétrica (Lara, 30/11/2026: Jucurutu, Bernardino, Alto Paraná 1 e 2, Areia
+#    Branca): aba "Estação Solarimétrica", "bucket" = "01/11/2026, 00:00:00" (um minuto) e cada canal em
+#    <canal>_avg/_first/_last/_max/_min. A média do minuto é a leitura e o dia fecha pela regra do etm_pol (_fechar_dia):
+#    -999 e lixo (4 milhões de W/m² na Bernardino) saem, sensor que lê 0 o dia todo fica vazio, nunca 0.
+#    Canais conferidos nos 5 arquivos (integral do dia = API PV no 3º dígito em 01-05/11 da Jucurutu e da Areia Branca):
+#    POA = irradiancia_poa (Jucurutu) ou pira_poa1 = ir_poa1 (o mesmo canal duas vezes); GHI = ir_ghi = pira_ghi1. Fora:
+#    pira_poa2/ir_poa2 (2º piranômetro, 0 o mês todo nas Alto Paraná), poa_ri (traseira do bifacial), albedo e
+#    ir_total1 (20 a 52 "kWh/m²" por dia: não é irradiação). Chuva = chuva_total, o contador que nunca zera (chuva_avg é
+#    0,2 o dia inteiro). Sem nome de usina dentro nem no arquivo: vai para "Sem usina" sem perguntar (regra de 26/11).
+BUCKET_CANAIS = {
+    "poa": ("irradiancia_poa", "irradiacao_poa", "ir_poa", "ir_poa1", "pira_poa1", "pira_poa", "rad_poa"),
+    "ghi": ("ir_ghi", "irradiancia_ghi", "irradiacao_ghi", "pira_ghi1", "ir_ghi1", "pira_ghi", "rad_ghi"),
+    "temp": ("temp_modulo", "temp_mod", "temp_modulo1", "temp_mod1", "temp_pv"),
+}
+
+
+def _formato_bucket(arq):
+    """{'tipo': 'bucket', 'poa', 'ghi', 'temp', 'chuva', ...} com os índices das colunas, ou None."""
+    if arq.ext not in (".xlsx", ".xlsm"):
+        return None
+    for _, linhas in arq.planilhas():
+        if not linhas:
+            continue
+        h = [norm(x) for x in linhas[0]]
+        if not h or h[0] != "bucket":
+            continue
+
+        def canal(tipo):
+            for base in BUCKET_CANAIS[tipo]:
+                if base + "_avg" in h:
+                    return h.index(base + "_avg")
+            return None
+
+        jc = next((h.index("chuva_total" + s) for s in ("_last", "_max", "_avg") if "chuva_total" + s in h), None)
+        fmt = {"tipo": "bucket", "poa": canal("poa"), "ghi": canal("ghi"), "temp": canal("temp"),
+               "chuva": (jc, "total") if jc is not None else None, "nomes": None, "etm": []}
+        return fmt if fmt["poa"] is not None or fmt["ghi"] is not None else None
+    return None
+
+
+def _hora_bucket(v):
+    if isinstance(v, dt.datetime):
+        return v
+    s = str(v or "").strip()
+    for f in ("%d/%m/%Y, %H:%M:%S", "%d/%m/%Y %H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S"):
+        try:
+            return dt.datetime.strptime(s, f)
+        except ValueError:
+            continue
+    return None
+
+
+def _pontos_bucket(caminho, fmt):
+    """{(canal, datetime): valor} do export inteiro, em read_only e só das colunas usadas (o arquivo tem até 135 MB).
+    -999 é o "sem leitura" do export e fica fora aqui; o resto da faixa é com o _fechar_dia."""
+    import openpyxl
+    canais = [(c, j) for c, j in (("IPOA", fmt["poa"]), ("GHI", fmt["ghi"]), ("Temperatura", fmt.get("temp")),
+                                  ("Chuva", (fmt.get("chuva") or (None,))[0])) if j is not None]
+    out = {}
+    wb = openpyxl.load_workbook(caminho, read_only=True, data_only=True)
+    try:
+        for i, r in enumerate(wb.worksheets[0].iter_rows(values_only=True)):
+            if i == 0 or not r:
+                continue
+            t = _hora_bucket(r[0])
+            if not t:
+                continue
+            for canal, j in canais:
+                v = r[j] if j < len(r) else None
+                if isinstance(v, (int, float)) and not isinstance(v, bool) and v > -900:
+                    out[(canal, t)] = float(v)
+    finally:
+        wb.close()
+    return out
+
+
+class EtmBucket(EtmPolaris):
+    """O ler() é o do datalogger da EtmPolaris (dia pela _fechar_dia, temperatura pela regra da Tucano, chuva só em
+    célula vazia); só o reconhecimento e a leitura dos pontos são deste formato."""
+    id = "polaris_bucket"
+    fonte = "Estação solarimétrica, export por minuto"
+
+    def reconhecer(self, arq, ctx):
+        try:
+            fmt = _formato_bucket(arq)
+        except Exception:                                  # arquivo de outro formato não derruba a tela
+            return None
+        if not fmt:
+            return None
+        abas = _abas(ctx)
+        usinas, cand, perg = _usinas_etm(arq, fmt, set(), abas)
+        o_que = [n for n, ok in (("IPOA", fmt["poa"] is not None), ("GHI", fmt["ghi"] is not None),
+                                 ("temperatura do módulo", fmt["temp"] is not None),
+                                 ("chuva", fmt["chuva"] is not None)) if ok]
+        rec = Reconhecimento(self.fonte, usinas=usinas, estado=fmt, detalhe="%s · export por minuto" % ", ".join(o_que))
+        if not usinas and perg != SEM_INFO_USINA:
+            rec.candidatas, rec.pergunta = cand, perg
+        return rec
+
+
+LEITORES = [RelatorioInversor, RelatorioInstalacao, EtmPolaris, EtmBucket]

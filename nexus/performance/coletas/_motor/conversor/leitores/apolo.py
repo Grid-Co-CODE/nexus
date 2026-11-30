@@ -433,7 +433,10 @@ def _chuva_do_dia(pts, modo="acumulado"):
     arquivo (leitura até 00:10 e depois das 23:50): chuva se conta de madrugada também. "acumulado" = contador do dia
     que zera à meia-noite: o maior depois da zeragem (a 1ª leitura ainda pode trazer a véspera, como o acumulado da
     irradiação); "incremento" = a chuva de cada minuto, somada. 0 entra: é o dia medido sem chuva."""
-    pts = sorted((s, v) for s, v in pts if v is not None and 0 <= v < 1000)
+    # o contador que nunca zera passa de 1.000 mm em poucos anos (Alto Paraná 1, 30/11/2026: 1.239 a 1.428 mm em
+    # novembro; Areia Branca: 3.327) — o teto de 1.000 é para o acumulado do dia e a chuva do minuto
+    teto = 1e6 if modo == "total" else 1000
+    pts = sorted((s, v) for s, v in pts if v is not None and 0 <= v < teto)
     if not pts:
         return None, "sem leitura de chuva"
     if pts[0][0] > 600 or pts[-1][0] < 23 * 3600 + 50 * 60:
