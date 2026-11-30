@@ -42,6 +42,9 @@ CLIENTE_DA_ASSISTIDA = "Thopen - Operação Assistida"
 CLIENTE_SEM_CADASTRO = {"scada-noig": CLIENTE_DA_ASSISTIDA, "scada-noigb": CLIENTE_DA_ASSISTIDA,      # Nova Iguaçu 2.1 e 2.2
                         "scada-arbr": CLIENTE_DA_ASSISTIDA, "scada-arbrb": CLIENTE_DA_ASSISTIDA}      # Areia Branca 1.1 e 1.2
 BUSCA_MAX = 80
+# O selo da fonte no cartão, pelo `fonte` da linha da Ronda COS. 30/11/2026: as usinas da RenoGrid vêm do portal
+# SolarEdge (`fonte: "SOLAREDGE"`, id `solaredge-<código>`); antes tudo que não era SunOP saía "SCADA Grid".
+ROTULO_DA_FONTE = {"SUNOP": "SunOP", "SOLAREDGE": "SolarEdge"}
 
 
 def dobrar(texto: str) -> str:
@@ -128,7 +131,7 @@ def _linha(u: dict, c: Curva | None, agora: datetime) -> dict:
     lido = AND.instante(u.get("lido_em"))
     return {
         "id": str(u.get("id") or ""),
-        "fonte": "SunOP" if u.get("fonte") == "SUNOP" else "SCADA Grid",
+        "fonte": ROTULO_DA_FONTE.get(str(u.get("fonte") or ""), "SCADA Grid"),
         "codigo": u.get("usina_codigo") or "",
         "nome": str(u.get("nome") or u.get("id") or ""),
         "sub_usina": u.get("sub_usina"),
@@ -182,7 +185,8 @@ def painel(geracao, curvas, agora: datetime, cliente: str = "", grupo: str = "",
     frescas = [x for x in lista if x["fresca"] and x["kw"] is not None]
     avisos = []
     fontes = d.get("fontes") or {}
-    for nome, f in (("SCADA Grid", fontes.get("scada") or {}), ("SunOP", fontes.get("sunop") or {})):
+    for nome, f in (("SCADA Grid", fontes.get("scada") or {}), ("SunOP", fontes.get("sunop") or {}),
+                    ("SolarEdge", fontes.get("solaredge") or {})):
         if f.get("configurado") and not f.get("ok") and f.get("motivo"):
             avisos.append(f"{nome}: {str(f['motivo']).rstrip('. ')}")
     if (fontes.get("scada") or {}).get("canal_calado"):
