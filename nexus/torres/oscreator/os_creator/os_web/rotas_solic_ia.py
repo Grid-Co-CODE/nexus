@@ -13,6 +13,7 @@ import solic_spec as sp
 
 from . import solic_eng_web as reg
 from . import solic_ia as IA
+from . import solic_pops as POPS
 from . import solic_web as sw
 from . import tradicional_web as trad
 from . import rotas
@@ -110,7 +111,8 @@ def preencher():
     anterior = corpo.get("anterior") if isinstance(corpo.get("anterior"), dict) else None
     opcoes_c1 = _opcoes_c1() if setor == "pcm" else []
     codigos = IA.codigos_das_usinas(assets)
-    res = IA.chamar(chave, IA.instrucoes(setor, temas, usinas, agora, [o["txt"] for o in opcoes_c1], codigos),
+    pops = POPS.blocos() if IA.setor_de(setor)["subtarefas"] else []                # os POPs, só onde há subtarefas
+    res = IA.chamar(chave, IA.instrucoes(setor, temas, usinas, agora, [o["txt"] for o in opcoes_c1], codigos, pops=pops),
                     IA.mensagem(texto, anterior))
     if res.get("erro"):
         return jsonify({"erro": res["erro"]}), 502
@@ -125,10 +127,26 @@ def preencher():
     f = IA.ficha(setor, lido, assets, clientes, lambda c: usinas.get(c) or [],
                  lambda u: reg.ativos_da_usina(assets, u, api._asset_short_name), temas,
                  lambda tema, tipo: sp.de_api(sw.subtarefas_do_tema(tema, tipo)), agora, nome_tipo=reg.rotulo_tipo,
-                 pessoas=_equipe(setor), anterior=anterior)
+                 pessoas=_equipe(setor), anterior=anterior, pops=pops, texto=texto)
     if setor == "pcm":
         _com_c1(f, opcoes_c1, pista=str(lido.get("classif1") or ""))
     f["anterior"] = IA.resumo(f)
     # o que respondeu, em quanto tempo e quantos tokens: a medida para a ordem dos modelos e para o raciocínio
     f["ia_info"] = {"modelo": res.get("modelo") or "", "segundos": res.get("segundos"), "tokens": res.get("tokens") or {}}
     return jsonify(f)
+
+
+@bp.route("/api/solic/ia/pop")
+@exige_sessao
+def pop():
+    """Trocar o POP sem gastar a IA (30/11/2026): a pessoa clica num dos outros POPs do tipo, ou em "Sem POP", e a tela
+    troca só as subtarefas que vieram do POP. `chave` vazia = sem POP. O bloco tem de valer para o `tipo` do ativo."""
+    if not _liberada():
+        return jsonify({"erro": EM_TESTE}), 403
+    chave, tipo = str(request.args.get("chave") or "").strip(), str(request.args.get("tipo") or "").strip()
+    if not chave:
+        return jsonify({"pop": None, "subtarefas": [], "linha": ""})
+    b = next((x for x in POPS.do_tipo(POPS.blocos(), tipo) if x["chave"] == chave), None)
+    if b is None:
+        return jsonify({"erro": "Este POP não vale para o tipo do ativo marcado."}), 404
+    return jsonify({"pop": POPS.resumo(b), "subtarefas": POPS.subtarefas(b), "linha": POPS.linha_desc(b)})

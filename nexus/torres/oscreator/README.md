@@ -3560,6 +3560,49 @@ dia por este pedido.
   dias às 08:00 (a Urgente segue com a dela; a tela sem a IA, com os 7 dias); subtarefa nenhuma, mesmo se vier no corpo.
 - Prova: `tests/test_oscreator_pedir_com_ia_15_11.py`.
 
+### As subtarefas pelos POPs e o pedido por voz (30/11/2026)
+
+Levi, da reunião do PCM: "Solicitação de OS com IA: criação de solicitação de OS por voz; IA para montar estrutura de
+subtarefas automaticamente, alimentada pelos POPs e procedimentos do PCM; gera subtarefas mesmo sem tema cadastrado no PCM";
+"se não tiver no tema, ele vai procurar nos POPs, no Markdown dos POPs, e aí já vai montar todas as subtarefas".
+
+- **Os POPs em Markdown:** um arquivo por POP (20 em 30/11/2026: os 19 finalizados de Sob demanda, Semestral e Anual, e o
+  POP_SD_08 da Estação Meteorológica, que está em revisão e aparece assim), tirados do Word e dos POP FLASH da pasta
+  "16. Procedimentos Operacionais" do O&M. A unidade é o **bloco** (`## Procedimento:`), um por equipamento ou parte do
+  serviço (a Inspeção Geral Anual tem 17), com os `tipos:` do cadastro (o `tipo` do catálogo: `Inversor`, `CMBB`, `DJMT`…),
+  as `palavras:` com que se pede e as `### Subtarefas` (`[verif]`, `[num]`, `[simnao]`, `[texto]`, `[foto]` = Texto com
+  anexo obrigatório). 82 blocos, 780 subtarefas. O formato e a leitura: `os_web/solic_pops.py`.
+- **Onde moram:** o procedimento é da empresa e o repositório é público. Os arquivos ficam na pasta de dados (`dados/pops/`,
+  fora do git), e o servidor lê do banco, cifrado, no livro `nexus_textos_reservados`, área `pops_om` (a chave é o código):
+  `python -I ferramentas/pops.py conferir dados/pops` (lê como o Nexus lê; recusa e-mail, telefone, link e o arquivo
+  cujo código de dentro não é o nome) e `publicar dados/pops` (grava só o que mudou e lê de volta). A ponte liga
+  `solic_pops.FONTE` (`pops_reservados.py`, cópia de 5 minutos). POP revisado = editar o `.md` e publicar de novo.
+  **O POP grande vai em partes:** a célula do banco guarda até 32.767 caracteres, e na 1ª publicação a cifra da Inspeção
+  Geral Anual e da Cabine de MT voltou cortada. Acima de 18 mil caracteres o `.md` se corta antes de um bloco
+  (`solic_pops.partir`: `POP_ANU_08`, `POP_ANU_08~2`…, com `partes: N` no cabeçalho da 1ª), e o leitor junta
+  (`juntar_partes`); com parte faltando, o POP fica fora. 1ª gravação (30/11/2026): 20 POPs em 25 linhas, todas lidas de
+  volta iguais, e os 82 blocos lidos do banco são os da pasta.
+- **A regra:** só na Nova solicitação do PCM (a da Engenharia e a da Performance não têm subtarefas) e **só sem tema**: o
+  tema cadastrado vence o POP. A IA recebe a chave, o rótulo e os tipos de cada bloco (~15 tokens cada, ~1.200 no total;
+  o texto do POP não vai) e propõe o `pop`; o Nexus confere que o bloco vale para o tipo do ativo (o POP de inversor nunca
+  monta a OS do transformador). Sem proposta da IA, ou com uma fora do tipo, o Nexus procura pelas palavras do pedido
+  (`solic_pops.nota`: a expressão inteira das `palavras:` vale 3, cada palavra solta vale 1; abaixo de 3, nenhum POP:
+  melhor a base que o POP errado). As subtarefas do POP vêm antes das da base, que fecham o serviço, como no tema.
+- **Quem pediu confere:** embaixo da caixa, "Subtarefas do POP_SD_06 · Garantia de Inversores › Ventoinhas (12)", e os
+  outros POPs do tipo como botões, mais o "Sem POP". Trocar não gasta a IA (`/os/api/solic/ia/pop?chave=&tipo=`): a tela
+  troca só as subtarefas que vieram do POP (`doPop`), e as editadas à mão ficam. O relato ganha a linha "Subtarefas pelo
+  POP_..." (`solic_pops.com_linha`), que o PCM lê na Fila; trocar o POP troca a linha. O 2º pedido leva o POP da tela
+  (`anterior.pop`), e o mesmo POP não reescreve as subtarefas que a pessoa editou.
+- **A voz:** o botão **Falar** usa o reconhecimento de fala do navegador (`webkitSpeechRecognition`, pt-BR): o que a
+  pessoa diz aparece na caixa enquanto ela fala; **Parar** e confere; nada é enviado sozinho. Só aparece onde o navegador
+  ouve (Chrome e Edge, no computador e no Android; no Firefox não existe). No Chrome o áudio passa pelo serviço de fala do
+  Google, como em qualquer ditado do navegador; o texto depois vai à IA como o digitado. Microfone negado vira aviso.
+- **Os POPs têm divergências entre o Word e o FLASH** (temperaturas de termografia, tempo de ensaio de isolamento, EPI da
+  média tensão no SD_03, passos copiados de outra folha): no Markdown valeu o Word; a lista está no relatório de
+  30/11/2026 ao Levi, para o dono dos POPs corrigir a origem.
+- Prova: `tests/test_oscreator_pedir_com_pop_30_11.py` (POPs, IA e Fracttal de mentira) e a bancada com os 20 POPs de
+  verdade: "trocar a ventoinha do inversor 1.1" monta as 12 do POP_SD_06 › Ventoinhas + as 3 da base.
+
 ## O link de criar OS de Performance com vários inversores (16/11/2026, a Sala de controle)
 
 A Sala de controle da Plataforma de Performance marca inversores e pede UMA OS (Levi: "1 OS só para todos [...] E a data

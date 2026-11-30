@@ -29,8 +29,9 @@ from . import livros
 LIVRO, NOME_LIVRO, ABA = ("nexus_textos_reservados", "Nexus · textos reservados (fora do repositório público)",
                           "dim_texto_reservado")
 CAB = ("texto_id", "area", "chave", "texto_cifrado", "atualizado_em")
-# cada área é de quem lê: o clone do Radar da Zeladoria e o canal de abertura dos fabricantes do OS Creator
-AREAS = ("zeladoria_radar", "oscreator_canal")
+# cada área é de quem lê: o clone do Radar da Zeladoria, o canal de abertura dos fabricantes do OS Creator e os POPs da
+# Grid Co. em Markdown (o Pedir com IA do OS Creator monta as subtarefas por eles; `ferramentas/pops.py`)
+AREAS = ("zeladoria_radar", "oscreator_canal", "pops_om")
 TTL_S = 300
 TTL_ERRO_S = 60
 # a ficha vale dentro de um nome do JS, de uma regex, de um texto de tela e de um comentário: só letras e dois algarismos.

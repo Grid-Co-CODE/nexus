@@ -431,6 +431,12 @@ def _criar_clone(app):
 
     from ...comando import ia as nexus_ia
     solic_ia.CHAVE = lambda: nexus_ia.chave_os_creator(app.config)
+    # os POPs que montam as subtarefas do Pedir com IA sem tema (30/11/2026): o Markdown de cada POP, cifrado no banco do
+    # Nexus (área pops_om do livro de textos reservados), porque o conteúdo é da empresa e o repositório é público
+    from os_web import solic_pops
+
+    from . import pops_reservados
+    solic_pops.FONTE = pops_reservados.ligar(app)
     # o canal de abertura dos fabricantes que traz e-mail (19/11/2026): saiu do código, que é público, e vem cifrado do
     # banco do Nexus (canais_reservados.py); conferido antes de cada rota do clone, para o "Como abrir", o Raio X e o
     # Controle de fornecedores mostrarem o canal inteiro

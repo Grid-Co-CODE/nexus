@@ -29,7 +29,7 @@ def test_o_livro_esta_no_catalogo_antes_da_1a_gravacao_e_so_cresce():
     l = catalogo.LIVRO_POR_NOME[TR.LIVRO]
     assert TR.LIVRO == "nexus_textos_reservados" and l.abas == (TR.ABA,) == ("dim_texto_reservado",)
     assert l.so_cresce == (TR.ABA,) and catalogo.aba_segue_a_regra(TR.ABA)
-    assert set(TR.AREAS) == {RADAR, CANAL}
+    assert set(TR.AREAS) == {RADAR, CANAL, "pops_om"}            # os POPs do Pedir com IA (30/11/2026)
 
 
 def test_publica_cifrado_e_le_de_volta_o_texto_inteiro():

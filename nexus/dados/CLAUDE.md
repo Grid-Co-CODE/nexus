@@ -462,7 +462,9 @@ ferramenta, à mão, com a lista de termos FORA do repositório (a lista é o da
 
 - **As áreas** (`AREAS`): `zeladoria_radar` (o clone do Radar: 25 fichas em 19/11, os nomes de cliente e de fornecedor e os
   valores; ver `nexus/torres/zeladoria/CLAUDE.md`) e `oscreator_canal` (o canal de abertura de 4 fabricantes; a chave é o
-  fabricante; ver o README do OS Creator). Área nova entra em `AREAS` e ganha quem leia.
+  fabricante; ver o README do OS Creator) e `pops_om` (30/11/2026: o Markdown de cada POP de O&M, a chave é o código do
+  POP; o texto inteiro, sem ficha em arquivo: quem publica é `ferramentas/pops.py publicar <pasta>` e quem lê é o Pedir
+  com IA do OS Creator, seção "As subtarefas pelos POPs" do README dele). Área nova entra em `AREAS` e ganha quem leia.
 - **A ficha** tem formato fixo: `Zl`, `zl` ou `ZL` + `cliente`, `fornecedor`, `valor`, `trecho` ou `texto` + dois
   algarismos (`Zlfornecedor01`, `ZLVALOR03`). Só letras e algarismos, para valer dentro de um nome do JS
   (`temZlcliente01`), de uma regex, de um texto de tela e de um comentário. As palavras são fixas porque "Zl + letras +

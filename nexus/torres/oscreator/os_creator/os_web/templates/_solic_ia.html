@@ -10,6 +10,10 @@
     <label class="sia-sinal" for="sia_txt" aria-hidden="true">›</label>
     <textarea id="sia_txt" rows="1" maxlength="1200" aria-label="O que você precisa"
               placeholder="A OS, o ativo e a usina. Ex.: inspeção no inversor 2.1 de CPP100, que desliga à tarde…"></textarea>
+    {# o pedido por voz (Levi, 30/11/2026: "criação de solicitação de OS por voz"): o navegador escreve o que a pessoa
+       diz na caixa, e ela confere antes de Preencher. Só aparece onde o navegador ouve (Chrome e Edge; o solic_ia.js) #}
+    <button type="button" class="os-btn secondary sia-voz" id="sia_voz" hidden aria-pressed="false"
+            title="Falar o pedido: o navegador escreve o que você diz, e você confere antes de preencher">Falar</button>
     <button type="submit" class="os-btn sia-enviar" id="sia_enviar">Preencher</button>
     <button type="button" class="os-btn secondary" id="sia_limpar" title="Tira tudo o que está na tela, da IA e o digitado">Limpar</button>
   </form>
@@ -27,5 +31,10 @@
   {# o que falta, uma pergunta por linha com a resposta ao lado (Levi, 15/11/2026: "pode quebrar o texto, aí a pessoa pode
      responder ao lado da pergunta, apertando tab para passar a linha"); o solic_ia.js monta #}
   <div class="sia-perguntas" id="sia_perguntas" hidden></div>
+  {% if (ia.setores.get(ia_setor) or {}).get('subtarefas') %}
+  {# sem tema, as subtarefas pelo POP (Levi, 30/11/2026): de qual POP vieram, e os outros POPs do tipo para trocar, sem
+     gastar a IA (`/os/api/solic/ia/pop`); o solic_ia.js monta #}
+  <div class="sia-pop" id="sia_pop" hidden aria-live="polite"></div>
+  {% endif %}
 </section>
 {% endif %}

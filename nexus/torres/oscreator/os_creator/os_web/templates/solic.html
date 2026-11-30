@@ -219,6 +219,9 @@
   var cbTema = document.getElementById("cb_tema"), hintTema = document.getElementById("hint_tema"),
       cbC1 = document.getElementById("cb_c1"), caixaSubs = document.getElementById("subs");
   var subs = [];
+  // as subtarefas que vieram de um POP (Pedir com IA sem tema, 30/11/2026) levam `doPop`: trocar o POP troca só elas, e
+  // `popAtual` é a chave do POP na tela (a leitura das subtarefas do tema ou da base zera)
+  var popAtual = "";
   function semAcento(t) { return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase(); }
   function pintarSubs() {
     caixaSubs.innerHTML = subs.map(function (s, i) {
@@ -256,7 +259,7 @@
   function carregarSubs() {
     var tema = cbTema.value || "";
     cargaSubs = busca_json("/os/api/solic/subtarefas?tema=" + encodeURIComponent(tema)).then(function (j) {
-      if ((cbTema.value || "") === tema) { subs = j.subtarefas || []; pintarSubs(); }
+      if ((cbTema.value || "") === tema) { subs = j.subtarefas || []; popAtual = ""; pintarSubs(); }
     });
     return cargaSubs;
   }
@@ -518,12 +521,26 @@
   var edObs = document.getElementById("ed_obs"), dtInc = document.getElementById("dt_inc"), dtSug = document.getElementById("dt_sug");
   var INICIO = {inc: dtInc.value, sug: dtSug.value};
   function temOpcao(sel, v) { return Array.prototype.some.call(sel.options, function (o) { return o.value === String(v); }); }
+  // o POP: as subtarefas dele vão na frente (a base, que fecha o serviço, fica no fim, como no tema)
+  function porPop(lista, chave) {
+    var novas = (lista || []).map(function (s) { return {desc: s.desc, tipo: s.tipo, anexo: !!s.anexo, doPop: true}; });
+    var tem = {};
+    novas.forEach(function (s) { tem[semAcento(s.desc)] = 1; });
+    subs = novas.concat(subs.filter(function (s) { return !s.doPop && !tem[semAcento(s.desc)]; }));
+    popAtual = chave || ""; pintarSubs();
+  }
+  // a linha "Subtarefas pelo POP_..." do relato: o PCM vê na Fila de onde vieram (solic_pops.com_linha, no servidor)
+  function comLinhaPop(texto, linha) {
+    var resto = String(texto || "").split("\n").filter(function (l) { return l.trim().indexOf("Subtarefas pelo POP") !== 0; })
+      .join("\n").replace(/\s+$/, "");
+    return linha ? (resto ? resto + "\n\n" : "") + linha : resto;
+  }
   window.SolicForm = {
     estado: function () {
       var m = marcadosLista();
       return {cliente: cbCli.value, usina: cbUsi.value, tipo: cbTipo.value,
               ativo: m.map(function (a) { return a.curto || a.label; }).join("; "), titulo: edDesc.value, descricao: edObs.value,
-              tema: cbTema.value, classif1: txt(cbC1),
+              tema: cbTema.value, classif1: txt(cbC1), pop: popAtual,
               subtarefas: subs.filter(function (s) { return String(s.desc || "").trim(); }).map(function (s) { return {desc: s.desc, tipo: s.tipo}; })};
     },
     preencher: function (f) {
@@ -544,6 +561,11 @@
         }
         return cargaSubs;               // a leitura das subtarefas em curso (a do tema, ou a da base que o filtro dos temas pediu)
       }).then(function () {
+        // sem tema, as do POP que a ficha achou; o mesmo POP de antes não se mexe (a pessoa pode ter editado)
+        if (f.com_subtarefas && !cbTema.value) {
+          var chavePop = (f.pop && f.pop.chave) || "";
+          if (chavePop !== popAtual) porPop((f.subtarefas || []).filter(function (s) { return s.do_pop; }), chavePop);
+        }
         // as subtarefas que o pedido acrescentou (as do tema já vieram pela tela), sem repetir
         var tem = {};
         subs.forEach(function (s) { tem[semAcento(s.desc)] = 1; });
@@ -557,6 +579,11 @@
         if (f.programada_iso) dtSug.value = f.programada_iso.replace(" ", "T");
         previaTitulo(); dicaTema();
       });
+    },
+    // trocar o POP pela linha do Pedir com IA (sem a IA): só as subtarefas que vieram do POP saem; `linha` vazia = sem POP
+    trocarPop: function (lista, chave, linha) {
+      porPop(lista, chave);
+      edObs.value = comLinhaPop(edObs.value, linha);
     },
     limpar: function () {
       cbCli.value = ""; busca.value = "";

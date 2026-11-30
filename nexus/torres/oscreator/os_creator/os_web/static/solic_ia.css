@@ -64,8 +64,23 @@ body.os-form .sia-perguntas .sia-r:disabled{opacity:.5}
 @keyframes sia-pisca{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.sia-cursor{animation:none}}
 
+/* a voz (30/11/2026): o botão Falar aceso enquanto o navegador ouve */
+/* o fundo é o sólido do secundário: o translúcido, medido contra a página clara, dava 1,8:1 (test_contraste_aa) */
+.sia-barra .os-btn.secondary.sia-voz.on{background:var(--sia-sec);color:var(--sia-lima);border-color:var(--sia-lima)}
+/* de qual POP vieram as subtarefas (30/11/2026) e os outros POPs do tipo, para trocar sem gastar a IA */
+.sia-pop[hidden]{display:none!important}
+.sia-pop{margin:6px 0 0 18px;font-size:12px;line-height:1.5;color:var(--sia-mudo-2)}
+.sia-pop b{color:var(--sia-texto);font-weight:700}
+.sia-pop-op{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:5px}
+.sia-chip{font-family:var(--sia-mono);font-size:11.5px;line-height:1.3;padding:4px 9px;border-radius:999px;cursor:pointer;
+  background:var(--sia-sec);color:var(--sia-sec-txt);border:1px solid var(--sia-linha);text-align:left}
+.sia-chip:hover{border-color:var(--sia-lima-borda);color:var(--sia-texto)}
+.sia-chip:focus-visible{outline:2px solid var(--sia-lima);outline-offset:2px}
+.sia-chip:disabled{opacity:.5;cursor:default}
+
 @media (max-width:640px){
   .sia-prompt{flex-wrap:wrap}
+  .sia-pop{margin-left:0}
   body.os-form .sia-prompt textarea{flex:1 1 calc(100% - 24px)}
   .sia-barra .os-btn{flex:1 1 0}
   .sia-linha{margin-left:0}
