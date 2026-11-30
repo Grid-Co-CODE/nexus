@@ -21,10 +21,21 @@ que o achou atrás do PCM. Conferido pelo hash (SHA-256 da cópia com CRLF):
 
 | Arquivo | Hash |
 |---|---|
-| `programacao_v7.py` | `f3c1a5972956…` (24/11/2026: a coleta no dia e o `--semana`) |
+| `programacao_v7.py` | `c39c897033dc…` (30/11/2026: a zeladoria fora da grade) |
 | `fonte_bd_api.py` | `b81d2c394d67…` |
 | `gerar_bd_via_api.py` | `9ba396a7874d…` (do `31aa38f`, 09/11/2026) |
 | `fora_da_programacao.py` | `91f9a81140c0…` |
+
+## A zeladoria fora da grade (30/11/2026)
+
+Reunião do PCM: a zeladoria (o TIPO da tarefa no Fracttal, `is_zeladoria`: roçada, verificação, inspeção) ocupava ~200 h
+da programação e distorcia os indicadores do time e da empresa: ia "paralela na segunda", empilhada desde as 07h30, e
+daí as OS às 23h15, meia-noite e 2h da manhã (era também o que levava uma equipe a 24 h na grade); são longas (8 h, 2 h)
+e ficavam abertas de 3 a 5 semanas, porque duram o serviço inteiro e a equipe não abre nem fecha direito. Agora não
+entra na grade nem nas pendências; o resumo conta quantas ficaram fora ("Zeladoria (fora da grade)"), e no App de
+Campo ela aparece em acompanhamento. A FAMA segue a mesma regra (a roçada e a limpeza de módulos dela são Zeladoria,
+`fama_motor.TIPO_NO_MOTOR`). No repositório do PCM (`dec1650`), o mesmo motor e o robô do meio da semana (`atualizacao_semanal`,
+STEP A2), que não inclui zeladoria como OS nova. Prova: `tests/test_pcm_motor_zeladoria_fora_30_11.py`.
 
 ## A coleta de geração no dia da data programada e o `--semana` (24/11/2026)
 
