@@ -62,19 +62,35 @@ def gestor():
     return r
 
 
-def usinas_do_filtro(args, quem: dict, todas: list[dict]) -> set[int]:
+def _sem_acento(s) -> str:
+    return visao_gestor._sem_acento(s)
+
+
+def usinas_do_filtro(args, quem: dict, todas: list[dict], gestor_id_de=None) -> set[int]:
     """Os `usina_id` das usinas do filtro da página, sobre as linhas da Visão (`gestor`, `cliente`, `equipe`, e a busca
-    `q` nos mesmos campos da Visão do responsável). Padrão do gestor: o do login (`quem["nome"]`); "*" = todos; o
-    administrador que não é gestor de usina nenhuma (sem `pessoa_id`) abre em todos. Cliente e equipe pelo nome exato do
-    cadastro. A gaveta das semanas (esta tarefa) e a página (Task 7) usam esta mesma conta."""
-    gestor = args.get("gestor")
-    if gestor is None:
-        gestor = quem.get("nome") or "*" if quem.get("pessoa_id") else "*"
+    `q` nos mesmos campos da Visão do responsável). Padrão do gestor (sem `gestor` na URL): as usinas dele PELO NÚMERO da
+    pessoa (`gestor_id_de(usina_id)` = o `gestor_contrato_id` do cadastro, contra `quem["pessoa_id"]`), para que uma
+    grafia diferente entre o nome da ficha e o texto da linha da Visão não esvazie a tela; sem `gestor_id_de`, cai no
+    nome. O gestor digitado vale pelo nome (sem acento e sem maiúscula); "*" = todos; o administrador sem usina
+    (sem `pessoa_id`) abre em todos. Cliente e equipe pelo nome exato do cadastro. A gaveta das semanas e a página
+    (Task 7) usam esta mesma conta."""
+    pedido = args.get("gestor")
+    pid = quem.get("pessoa_id")
     cliente, equipe = args.get("cliente") or "", args.get("equipe") or ""
     q = str(args.get("q") or "").strip().lower()
     saida = set()
     for u in todas:
-        if gestor not in ("", "*") and (u.get("gestor") or visao.SEM_GESTOR) != gestor:
+        uid = u.get("usina_id")
+        if uid is None:
+            continue
+        if pedido is None:
+            if pid:
+                if gestor_id_de is not None:
+                    if gestor_id_de(uid) != pid:
+                        continue
+                elif _sem_acento(u.get("gestor") or visao.SEM_GESTOR) != _sem_acento(quem.get("nome")):
+                    continue
+        elif pedido not in ("", "*") and _sem_acento(u.get("gestor") or visao.SEM_GESTOR) != _sem_acento(pedido):
             continue
         if cliente and u.get("cliente") != cliente:
             continue
@@ -82,8 +98,7 @@ def usinas_do_filtro(args, quem: dict, todas: list[dict]) -> set[int]:
             continue
         if q and q not in " ".join(str(u.get(c) or "") for c in CAMPOS_DA_BUSCA).lower():
             continue
-        if u.get("usina_id") is not None:
-            saida.add(u["usina_id"])
+        saida.add(uid)
     return saida
 
 
@@ -104,20 +119,27 @@ def gestor_semana():
         return _sem_poder(quem)
     w = request.args.get("w", "")
     try:
-        visao_gestor._segunda(w)
+        visao_gestor.segunda(w)
     except ValueError:
         return _sem_poder({"aviso": "Semana inválida: use AAAA-Wnn (por exemplo 2026-W49)."}, 400)
     from ...campo import responsaveis as campo_resp
     from ...pcm import fonte as pcm_fonte
-    todas = (campo_resp.visao_responsaveis().dados or {}).get("usinas") or []
-    uids = usinas_do_filtro(request.args, quem, todas)
+    leitura_v = campo_resp.visao_responsaveis()
+    todas = (leitura_v.dados or {}).get("usinas") or []
+    base = visao._Base()
+    # sem a Visão (erro ou sem linhas) o filtro daria zero usinas e a gaveta mostraria "nenhuma tarefa": um zero que não
+    # é dado. Diz que não leu as usinas agora (revisão de 30/11/2026)
+    sem_usinas = bool(getattr(leitura_v, "erro", None)) or not todas
+    por_id = getattr(base, "por_id", None) or {}
+    uids = usinas_do_filtro(request.args, quem, todas,
+                            lambda uid: visao.D._id((por_id.get(uid) or {}).get("gestor_contrato_id")))
     try:
         leitura = pcm_fonte.ler_gestao_sem_esperar(current_app.config)
         tarefas = None if leitura is None or leitura.dados is None else (leitura.dados.get("tarefas") or [])
     except Exception:       # noqa: BLE001 — sem as tarefas, a gaveta diz que está carregando em vez de cair
         _log.exception("Visão do gestor: a Gestão PCM não abriu")
         tarefas = None
-    d = visao_gestor.semana_detalhe(tarefas, uids, visao._Base().lig.usina_do_fracttal, w, visao._agora().date())
-    r = current_app.make_response(render_template("campo/_gestor_semana.html", d=d))
+    d = visao_gestor.semana_detalhe(tarefas, uids, base.lig.usina_do_fracttal, w, visao._agora().date())
+    r = current_app.make_response(render_template("campo/_gestor_semana.html", d=d, sem_usinas=sem_usinas))
     r.headers["Cache-Control"] = "no-store"
     return r

@@ -106,7 +106,7 @@ def situacao_da_tarefa(t: dict, hoje: date) -> str:
     return "Em progresso" if est == "em progresso" else "No prazo"
 
 
-def _segunda(w: str) -> date:
+def segunda(w: str) -> date:
     """A segunda-feira da semana "AAAA-Wnn" (ValueError se não for uma semana ISO)."""
     try:
         ano, resto = w.split("-W")
@@ -168,7 +168,7 @@ def semana_detalhe(tarefas: list[dict] | None, uids: set[int], usina_de: Callabl
     """A gaveta de uma semana: as três contas, a taxa (executadas ÷ programadas), o dia a dia e, usina por usina, as
     tarefas programadas ou executadas na semana (Levi, 30/11/2026: "coração tem 12 programados, 3 executados. Quais
     são?"). As usinas vêm da que mais ficou para trás (programadas menos executadas) para a que menos."""
-    seg = _segunda(w)
+    seg = segunda(w)
     dom = seg + timedelta(days=6)
     dias_sem = [seg + timedelta(days=i) for i in range(_DIAS_DA_SEMANA)]
     r = {**_rotulo(seg), "pronto": tarefas is not None, "programadas": 0, "criadas": 0, "executadas": 0, "taxa": None,

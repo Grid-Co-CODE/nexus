@@ -113,7 +113,7 @@ def test_a_gaveta_recolhe_as_contas_e_o_dia_a_dia(app):
     assert corpo.count("<details") == 2 and "open" not in corpo.split("O que cada cor conta")[0][-80:]
     assert "<details class=\"vg-rec\" open" not in corpo
     assert "O que cada cor conta" in corpo and "Dia a dia" in corpo
-    assert "2 programadas" in html or "programadas" in html
+    assert "<span>2 programadas · 1 executadas</span>" in html
     # a coluna Programada só com a data e as cores das situações
     assert ">30/11<" in html and "cn-t-critico" in html and "cn-t-ok" in html
     # a 1ª usina vem aberta
@@ -146,20 +146,48 @@ def test_o_filtro_abre_no_gestor_do_login_e_estrela_e_todos():
     assert f({"gestor": "*", "q": "gama"}, GESTORA, LINHAS) == {3}
 
 
-def test_a_rota_da_gaveta_so_para_quem_pode_e_sem_a_copia(app, logado, monkeypatch):
+def _rota(monkeypatch, leitura_visao, tarefas, por_id=None):
     from nexus.campo import responsaveis as R, visao
     from nexus.pcm import fonte
-    monkeypatch.setattr(R, "visao_responsaveis", lambda: SimpleNamespace(dados={"usinas": LINHAS}, erro=None))
-    monkeypatch.setattr(visao, "_Base", lambda: SimpleNamespace(lig=SimpleNamespace(usina_do_fracttal=_de)))
-    monkeypatch.setattr(fonte, "ler_gestao_sem_esperar", lambda cfg: None)
+    monkeypatch.setattr(R, "visao_responsaveis", lambda: leitura_visao)
+    monkeypatch.setattr(visao, "_Base", lambda: SimpleNamespace(
+        lig=SimpleNamespace(usina_do_fracttal=_de), por_id=por_id or {}))
+    lei = None if tarefas is None else SimpleNamespace(dados={"tarefas": tarefas})
+    monkeypatch.setattr(fonte, "ler_gestao_sem_esperar", lambda cfg: lei)
+
+
+def test_a_rota_da_gaveta_sem_a_copia_e_semana_invalida(logado, monkeypatch):
+    _rota(monkeypatch, SimpleNamespace(dados={"usinas": LINHAS}, erro=None), None)
     r = logado.get("/t/campo/gestor/semana?w=2026-W49")
     assert r.status_code == 200 and "carregando" in r.get_data(as_text=True).lower()
     assert "no-store" in r.headers["Cache-Control"]
     assert logado.get("/t/campo/gestor/semana?w=lixo").status_code == 400
-    lei = SimpleNamespace(dados={"tarefas": [_t(os_=9, tarefa="Tarefa nomeada")]})
-    monkeypatch.setattr(fonte, "ler_gestao_sem_esperar", lambda cfg: lei)
-    html = logado.get("/t/campo/gestor/semana?w=2026-W49").get_data(as_text=True)
-    assert "Tarefa nomeada" in html or "programadas" in html
+
+
+def test_a_rota_so_mostra_as_usinas_do_filtro(logado, monkeypatch):
+    ts = [_t(os_=9, tarefa="Tarefa da Alfa", usina="Usina Alfa"), _t(os_=8, tarefa="Tarefa da Gama", usina="Usina Gama")]
+    _rota(monkeypatch, SimpleNamespace(dados={"usinas": LINHAS}, erro=None), ts)
+    html = logado.get("/t/campo/gestor/semana?w=2026-W49&gestor=Gestora Teste").get_data(as_text=True)
+    assert "Tarefa da Alfa" in html and "Tarefa da Gama" not in html
+
+
+def test_sem_a_visao_a_gaveta_diz_sem_dado_e_nao_zero(logado, monkeypatch):
+    ts = [_t(os_=9, tarefa="Tarefa da Alfa")]
+    for lv in (SimpleNamespace(dados=None, erro="falhou"), SimpleNamespace(dados={"usinas": []}, erro=None),
+               SimpleNamespace(dados={"usinas": LINHAS}, erro="parcial")):
+        _rota(monkeypatch, lv, ts)
+        html = logado.get("/t/campo/gestor/semana?w=2026-W49&gestor=*").get_data(as_text=True)
+        assert "sem dado" in html and "Nenhuma tarefa" not in html
+
+
+def test_o_padrao_do_gestor_e_pelo_numero_da_pessoa_nao_pelo_nome():
+    # o nome da ficha ("Gestora Teste") difere do texto da linha da Visão: pelo número ainda acha as usinas dela
+    linhas = [dict(l, gestor=("Gestora  T. (grafia outra)" if l["usina_id"] in (1, 2) else "Outro Gestor")) for l in LINHAS]
+    dono = {1: 77, 2: 77, 3: 55}
+    assert GT.usinas_do_filtro({}, GESTORA, linhas, dono.get) == {1, 2}
+    assert GT.usinas_do_filtro({}, GESTORA, linhas) == set()          # só pelo nome, a grafia outra esvaziaria
+    # o digitado vale pelo nome, sem acento nem maiúscula
+    assert GT.usinas_do_filtro({"gestor": "OUTRO géstor"}, GESTORA, linhas, dono.get) == {3}
 
 
 def test_a_rota_da_gaveta_403_para_quem_nao_e_gestor(logado, monkeypatch):
