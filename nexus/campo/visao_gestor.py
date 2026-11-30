@@ -1,10 +1,17 @@
 """A Visão do gestor (Usinas 360°, 30/11/2026): contas puras sobre as linhas da Visão do responsável, sem banco nem
-rede. O raio-x por usina: PR contra o previsto, OS, zeladoria pela nota e os dois alertas do Levi."""
+rede. O raio-x por usina: PR contra o previsto, OS, zeladoria pela nota e os dois alertas do Levi; as tarefas por semana;
+os chamados em aberto; e o quadro dos contratos (o Comando › Contratos já lido, por cliente do filtro)."""
 from __future__ import annotations
 
+import calendar
+import re
 import unicodedata
+from collections.abc import Mapping
 from datetime import date, timedelta
 from typing import Callable
+from urllib.parse import quote
+
+from ..contratos import controle as K
 
 # os tipos de OS que "mapeiam" um PR baixo: há alguém indo olhar (Levi, 30/11/2026). `tipos_abertos` não traz o tipo da
 # OS em verificação (trabalho feito, esperando a aprovação): ela não mapeia a perda, de propósito
@@ -241,3 +248,258 @@ def chamados(usinas: list[dict], ultimas: dict, hoje: date) -> dict:
     todos = [i for g in grupos for i in g["itens"]]
     return {"n": len(todos), "n_usinas": len(grupos),
             "sem_atualizacao_10": sum(1 for i in todos if i["atualizado_cor"] == "critico"), "grupos": grupos}
+
+
+# ── Os contratos (Levi, 30/11/2026: "E cadê a parte de contratos aí também? [...] Pesquise em comando contratos") ──────
+# O quadro lê o Comando › Contratos como a tela dele mostra (o `edicao.visao`, a carga da planilha + as edições), só dos
+# clientes das usinas do filtro: um cartão por cliente com a vigência, o aniversário, os entregáveis e as medições do mês
+# e os adicionais aprovados sem NF. Nenhuma régua nova: o semáforo e o "conta no KPI de entregáveis" são os do
+# `contratos/controle.py` (as fórmulas da planilha); a ligação com o cadastro é a da Visão gerencial; as recorrências do
+# calendário são as da tela (cópia do JS, abaixo). O que o Contratos não guarda não se inventa: não há data de aprovação
+# do BM mensal nem NF da mensalidade lá (só nos adicionais), e o cartão mostra o status da obrigação como está.
+ANIVERSARIO_DIAS = 60          # Levi, 30/11/2026 (a régua do plano: "aniversário em 60 dias"); a aba Pontos avisa a 30
+CONTRATOS_URL = "/t/comando/contratos"
+ABA_DO_CARTAO = "calendario"   # o cartão é o calendário do mês: o botão abre a aba em que se marca a entrega
+# a pasta do contrato só vira link quando é do SharePoint: a mesma régua do `seguro()` do `static/contratos.js`
+_PASTA_SEGURA = re.compile(r"^https://[a-z0-9.-]+\.sharepoint\.com/", re.IGNORECASE)
+_ORDEM_TOM = {"critico": 0, "alerta": 1, "neutro": 2, "sem_data": 3, "ok": 4}
+
+
+# As recorrências do calendário ("5º dia útil", "dia 10", "às segundas"): o Comando › Contratos as desdobra só no
+# navegador (`ocorrencias`, `diasUteis` e `feriados` do `static/contratos.js`); o Python não tinha. Estas três são CÓPIA
+# de lá, linha a linha: mudou lá, muda aqui (o `nexus/contratos/CLAUDE.md` diz o mesmo). Os feriados são os da tela, com
+# a segunda E a terça de Carnaval (o `dados.calendario.nacionais_calculados` não tem a segunda): o "5º dia útil" tem de
+# cair no mesmo dia que a gestora vê no calendário do contrato.
+_DSEM = {"segunda": 0, "terça": 1, "quarta": 2, "quinta": 3, "sexta": 4, "sábado": 5, "domingo": 6}
+_PASSO = {"trimestral": 3, "semestral": 6, "anual": 12}
+
+
+def _feriados_do_contrato(ano: int) -> set:
+    from ..dados.calendario import _pascoa
+    p = _pascoa(ano)
+    fixos = ((1, 1), (4, 21), (5, 1), (9, 7), (10, 12), (11, 2), (11, 15), (11, 20), (12, 25))
+    return {date(ano, m, d) for m, d in fixos} | {p + timedelta(days=k) for k in (-48, -47, -2, 60)}
+
+
+def _inteiro(v) -> int | None:
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def ocorrencias(rec: dict, ano: int, mes: int) -> list[date]:
+    """Os dias do mês (1 a 12) em que a recorrência do calendário do Contratos cai. Sem o dia definido, nenhum (a tela diz
+    "defina o dia"); fora do `inicio`/`fim` da recorrência, nenhum."""
+    n = calendar.monthrange(ano, mes)[1]
+    dias = [date(ano, mes, d) for d in range(1, n + 1)]
+    out: list[date] = []
+    if rec.get("frequencia") == "semanal":
+        w = _DSEM.get(rec.get("dia_semana"))
+        out = [] if w is None else [d for d in dias if d.weekday() == w]
+    else:
+        passo = _PASSO.get(rec.get("frequencia")) or 1
+        if passo > 1:
+            ini = _inteiro(rec.get("mes_inicio"))
+            if not ini or (mes - ini) % passo:
+                return []
+        du, dm = _inteiro(rec.get("dia_util")), _inteiro(rec.get("dia_mes"))
+        if du:
+            fer = _feriados_do_contrato(ano)
+            uteis = [d for d in dias if d.weekday() < 5 and d not in fer]
+            if 1 <= du <= len(uteis):
+                out.append(uteis[du - 1])
+        elif dm:
+            out.append(date(ano, mes, min(dm, n)))
+    ini, fim = _dia(rec.get("inicio")), _dia(rec.get("fim"))
+    return [d for d in out if (not ini or d >= ini) and (not fim or d <= fim)]
+
+
+def _regra_da_recorrencia(rec: dict) -> str:
+    """O "quando" curto da recorrência (o `quandoRec` da tela, sem a frequência): "5º dia útil", "dia 10", "às segundas"."""
+    if rec.get("frequencia") == "semanal":
+        return f"às {rec['dia_semana']}s" if rec.get("dia_semana") else ""
+    du, dm = _inteiro(rec.get("dia_util")), _inteiro(rec.get("dia_mes"))
+    return f"{du}º dia útil" if du else (f"dia {dm}" if dm else "")
+
+
+def _dia_br(v) -> date | None:
+    """O dia de um "dd/mm/aaaa às HH:MM" (o `_quando` que o `edicao.visao` dá a cada item incluído)."""
+    m = re.match(r"\s*(\d{2})/(\d{2})/(\d{4})", str(v or ""))
+    try:
+        return date(int(m.group(3)), int(m.group(2)), int(m.group(1))) if m else None
+    except ValueError:
+        return None
+
+
+def _ddmm(d: date, hoje: date) -> str:
+    return d.strftime("%d/%m" if d.year == hoje.year else "%d/%m/%Y")
+
+
+def _dias(n: int) -> str:
+    return f"{n} dia" if n == 1 else f"{n} dias"
+
+
+def _situacao(tom: str, dias: int | None) -> tuple[str, str]:
+    """(situação, cor) a partir do semáforo da planilha (`controle.tom_obrigacao`)."""
+    if tom == "ok":
+        return "entregue", "ok"
+    if tom == "critico":
+        return f"atrasado {_dias(-dias)}", "critico"
+    if tom in ("alerta", "neutro"):
+        return ("a vencer hoje" if dias == 0 else f"a vencer em {_dias(dias)}"), tom
+    return "sem data", "neutro"
+
+
+def _da_planilha(obrigacoes: list[dict], hoje: date) -> list[dict]:
+    """As obrigações do Calendário que contam no KPI de entregáveis (tipo Entregável ou Medição, não cancelada: o
+    `entregavel` do `controle.conta_entregavel`) e são do mês: as que vencem no mês, as atrasadas de antes, as que vencem
+    dentro da antecedência (o mês que vem também; a da linha, sem ela a padrão da planilha) e as sem data."""
+    mes = hoje.isoformat()[:7]
+    out = []
+    for o in obrigacoes:
+        tom = o.get("tom")
+        if not o.get("entregavel") or not (o.get("mes") == mes or tom in ("critico", "alerta", "sem_data")):
+            continue
+        venc = _dia(o.get("vencimento"))
+        situacao, cor = _situacao(tom, o.get("dias"))
+        if tom == "ok":
+            ent = _dia(o.get("entrega"))
+            quando = (f"entregue {_ddmm(ent, hoje)}" + (" · com atraso" if o.get("no_prazo") is False else "")
+                      if ent else "entregue, sem a data")
+        elif tom == "sem_data":
+            quando = "sem data na planilha"
+        else:
+            quando = ("venceu " if tom == "critico" else "até ") + _ddmm(venc, hoje)
+        out.append({"o_que": o.get("descricao") or "", "quando": quando, "situacao": situacao, "cor": cor,
+                    "tipo": "obrigacao", "_tom": tom, "_dia": venc})
+    return out
+
+
+def _do_calendario(recorrencias: list[dict], entregas: list[dict], hoje: date, alerta: int) -> list[dict]:
+    """As ocorrências das recorrências de Entregável ou Medição: as do mês, todas, como o calendário do contrato pinta
+    (entregue com o check; vencida sem ele, vermelha); as do mês que vem dentro da antecedência; e as atrasadas de antes,
+    só desde que a recorrência entrou no calendário (antes disso ninguém podia marcar a entrega: seria atraso inventado)."""
+    marcadas = {(str(e.get("recorrencia_id") or ""), str(e.get("data") or "")): e for e in entregas}
+    ini_mes, ate = hoje.replace(day=1), hoje + timedelta(days=alerta)
+    out = []
+    for rec in recorrencias:
+        if not K.conta_entregavel({"tipo": rec.get("tipo"), "status": ""}):
+            continue
+        desde = _dia_br(rec.get("_quando"))
+        comeco = min(desde, ini_mes) if desde else ini_mes
+        a, m = comeco.year, comeco.month
+        regra = _regra_da_recorrencia(rec)
+        while (a, m) <= (ate.year, ate.month):
+            for d in ocorrencias(rec, a, m):
+                ent = marcadas.get((str(rec.get("_id") or ""), d.isoformat()))
+                if (d.year, d.month) != (hoje.year, hoje.month):
+                    # fora do mês: a do mês que vem só dentro da antecedência; a de antes só a atrasada (sem o check) e
+                    # só depois de a recorrência entrar no calendário
+                    if d > ate or (d < hoje and (ent or not desde or d < desde)):
+                        continue
+                tom = K.tom_obrigacao({"status": "Entregue" if ent else "", "vencimento": d.isoformat()}, hoje, alerta)
+                situacao, cor = _situacao(tom, (d - hoje).days)
+                if tom == "ok":
+                    marcada = _dia_br(ent.get("_quando"))       # o check não tem a data da entrega: vale quando marcou
+                    quando = f"entregue {_ddmm(marcada, hoje)}" if marcada else "entregue"
+                else:
+                    quando = ("venceu " if tom == "critico" else "até ") + _ddmm(d, hoje) + (f" · {regra}" if regra else "")
+                out.append({"o_que": rec.get("nome") or "", "quando": quando, "situacao": situacao, "cor": cor,
+                            "tipo": "recorrencia", "_tom": tom, "_dia": d})
+            a, m = (a + 1, 1) if m == 12 else (a, m + 1)
+    return out
+
+
+def _sem_nf(a: dict) -> bool:
+    """O adicional aprovado (ou aprovado parcial, como na `controle.situacao_adicional`) ainda sem NF: nem o número da NF
+    nem a data do faturamento (o faturado já foi cobrado, mesmo que a planilha não tenha o número)."""
+    return K._chave(a.get("resposta")) in ("aprovado", "aprovado parcial") and not a.get("nf") and not a.get("faturamento")
+
+
+def _url_contrato(cliente: str) -> str:
+    """O Comando › Contratos daquele cliente: o endereço da própria tela (`#/c/<cliente>/<aba>`, o `rota()` do
+    contratos.js), com o prefixo do Nexus quando há pedido (fora dele, o caminho como está)."""
+    from ..prefixo import na_raiz
+    return na_raiz(CONTRATOS_URL) + "#/c/" + quote(cliente, safe="") + "/" + ABA_DO_CARTAO
+
+
+def _vazio(cliente: str) -> dict:
+    return {"cliente": cliente, "n_usinas": None, "vigencia_ate": None, "aniversario_em": None, "url_contrato": None,
+            "url_pasta": None, "itens": [], "sem_contrato_lido": True}
+
+
+def contratos(dados: dict | None, clientes, hoje: date) -> dict:
+    """O quadro Contratos: um cartão por cliente do filtro, os de mais atraso primeiro e os sem contrato lido no fim.
+
+    `dados` = o `edicao.visao` do Comando › Contratos (o que a Visão gerencial lê em `gerencial_tela._contratos`: a carga
+    + as edições do livro), ou None quando ele não abriu: `pronto` False, nenhum cartão e os números None (o quadro diz,
+    e nada vira zero). As contas de hoje são refeitas aqui pelo `controle.com_datas` (idempotente): valem com o `hoje`
+    desta conta, mesmo que a visão tenha sido montada noutra hora.
+
+    `clientes` = os clientes DO CADASTRO das usinas do filtro (o `cliente` das linhas do raio-x). Um dict {cliente:
+    quantas usinas no filtro} (um `Counter`) dá o `n_usinas` do cartão (o "N usinas" do mockup); um set deixa o
+    `n_usinas` None (não se inventa). A ligação com o cliente do Contratos é UMA, a da Visão gerencial e da aba
+    Indicadores (`comando.gerencial.chave_cliente`: sem acento, sem caixa, romano em número, "E1 Energia" = "E1"): duas
+    grafias do cadastro do mesmo cliente viram um cartão (as usinas somadas); o cliente que não liga ("THOPEN ENERGIA"
+    contra "Thopen") vira o cartão `sem_contrato_lido`, nunca some. Cliente vazio (usina sem cliente no cadastro) não
+    tem cartão.
+
+    Os itens: as obrigações de Entregável e Medição do mês (e as atrasadas de antes, as que vencem dentro da
+    antecedência e as sem data: `_da_planilha`) e as ocorrências das recorrências do calendário (`_do_calendario`),
+    atrasadas primeiro; por fim "Adicionais: N aprovados sem NF". No alto: `atrasados`, `a_vencer_7` (o âmbar da
+    planilha: dentro da antecedência da linha, sem ela a padrão de 7 dias), `adicionais_sem_nf` e `aniversarios_60` (o
+    aniversário de 0 a 60 dias)."""
+    if dados is None:
+        return {"pronto": False, "atrasados": None, "a_vencer_7": None, "adicionais_sem_nf": None,
+                "aniversarios_60": None, "cartoes": []}
+    from ..comando.gerencial import chave_cliente
+    dd = K.com_datas(dados, hoje)
+    par = dd.get("parametros") or {}
+    alerta = int(par["alerta_padrao"]) if par.get("alerta_padrao") is not None else K.ALERTA_PADRAO
+    por_chave = {chave_cliente(c.get("cliente")): c for c in dd.get("contratos") or [] if c.get("cliente")}
+    quantas = clientes if isinstance(clientes, Mapping) else dict.fromkeys(clientes or ())
+    cartoes: dict = {}
+    for nome, n in quantas.items():
+        nome = " ".join(str(nome or "").split())
+        ch = chave_cliente(nome)
+        if not ch:
+            continue
+        if ch not in cartoes:
+            c = por_chave.get(ch)
+            cartoes[ch] = _vazio(nome) if c is None else {**_vazio(c["cliente"]), "sem_contrato_lido": False}
+        if n is not None:
+            cartoes[ch]["n_usinas"] = (cartoes[ch]["n_usinas"] or 0) + int(n)
+
+    def do_cliente(lista, cli):
+        return [x for x in dd.get(lista) or [] if x.get("cliente") == cli]
+
+    tot = {"atrasados": 0, "a_vencer_7": 0, "adicionais_sem_nf": 0, "aniversarios_60": 0}
+    for ch, cart in cartoes.items():
+        if cart["sem_contrato_lido"]:
+            continue
+        c = por_chave[ch]
+        cli, fim, pasta = c["cliente"], _dia(c.get("fim")), str(c.get("pasta") or "").strip()
+        itens = (_da_planilha(do_cliente("obrigacoes", cli), hoje)
+                 + _do_calendario(do_cliente("recorrencias", cli), do_cliente("entregas", cli), hoje, alerta))
+        itens.sort(key=lambda i: (_ORDEM_TOM.get(i["_tom"], 9), i["_dia"] or date.max, i["o_que"]))
+        tot["atrasados"] += sum(1 for i in itens if i["_tom"] == "critico")
+        tot["a_vencer_7"] += sum(1 for i in itens if i["_tom"] == "alerta")
+        for i in itens:
+            del i["_tom"], i["_dia"]
+        sem_nf = sum(1 for a in do_cliente("adicionais", cli) if _sem_nf(a))
+        if sem_nf:
+            itens.append({"o_que": "Adicionais", "quando": f"{sem_nf} aprovado{'s' if sem_nf != 1 else ''} sem NF",
+                          "situacao": "cobrar a NF", "cor": "alerta", "tipo": "adicionais"})
+            tot["adicionais_sem_nf"] += sem_nf
+        aniv = c.get("dias_aniversario")
+        if aniv is not None and 0 <= aniv <= ANIVERSARIO_DIAS:
+            tot["aniversarios_60"] += 1
+        cart.update(vigencia_ate=fim.strftime("%m/%Y") if fim else None, aniversario_em=aniv,
+                    url_contrato=_url_contrato(cli), url_pasta=pasta if _PASTA_SEGURA.match(pasta) else None,
+                    itens=itens)
+
+    def urgencia(cart):
+        cores = [i["cor"] for i in cart["itens"] if i["tipo"] != "adicionais"]
+        return (cart["sem_contrato_lido"], -cores.count("critico"), -cores.count("alerta"), _sem_acento(cart["cliente"]))
+    return {"pronto": True, **tot, "cartoes": sorted(cartoes.values(), key=urgencia)}
