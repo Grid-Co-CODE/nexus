@@ -74,15 +74,6 @@ TORRE = Torre(
         Tela("usinas", "Usinas",
              "Como está cada usina agora, e o que cada setor diz dela?",
              "Visão do responsável, tempo real, Nexus Insights, extintores e luvas das rondas + cadastro do Nexus"),
-        # a Visão do gestor (30/11/2026; Levi: "só vai aparecer para administradores e gestores de contrato"): não há setor
-        # de gestor de contrato, então a tela NÃO é de setor nenhum: o item do menu vem do gancho em
-        # `setor_telas.acesso` (a pessoa é o gestor_contrato_id de uma usina mobilizada) e a rota confere de novo
-        # (gestor_tela.py); a marca em Base -> Acessos é descartada pelo `acesso`. No menu logo depois da Usinas:
-        # a 1ª tela da torre é a que abre ao clicar nela (casca), e a ordem de 16/11 ("Usinas ... abaixo de Visão do
-        # responsável") segue valendo
-        Tela("gestor", "Visão do gestor",
-             "Nas usinas do meu contrato, onde estão os resultados e o que pede minha decisão?",
-             "Cadastro do Nexus (gestor de contrato por usina) + as telas donas de cada número"),
         # o Mapa de equipe (08/11/2026; o pedido do Levi: "identificar onde o técnico está e qual seria a melhor rota para
         # ele"): a posição dos técnicos do piloto do Nexus Field, nas rotas de equipe_tela.py. De TODO setor da Grid desde
         # 27/11/2026 (Levi: "Quero o mapa de equipe liberado para todo mundo"; até ali, só os cinco donos abaixo): a rota
@@ -90,6 +81,15 @@ TORRE = Torre(
         Tela("equipe", "Mapa de equipe", "Onde está cada técnico de campo agora, e qual a rota dele até uma usina?",
              "Posições do Nexus Field (o diário do dia e os livros nexus_equipe_*) + cadastro do Nexus",
              do_setor=(SID.PCM, SID.COS, SID.PERFORMANCE, SID.SUPERVISAO_CAMPO, SID.RESPONSAVEL_UFV), de_todos=True),
+        # a Visão do gestor (30/11/2026; Levi: "só vai aparecer para administradores e gestores de contrato"): não há setor
+        # de gestor de contrato, então a tela NÃO é de setor nenhum: o item do menu vem do gancho em
+        # `setor_telas.acesso` (a pessoa é o gestor_contrato_id de uma usina mobilizada) e a rota confere de novo
+        # (gestor_tela.py); a marca em Base -> Acessos é descartada pelo `acesso`. No menu logo depois do Mapa de equipe
+        # a 1ª tela da torre é a que abre ao clicar nela (casca), e a ordem de 16/11 ("Usinas ... abaixo de Visão do
+        # responsável") e o Mapa de equipe logo depois da Usinas seguem valendo
+        Tela("gestor", "Visão do gestor",
+             "Nas usinas do meu contrato, onde estão os resultados e o que pede minha decisão?",
+             "Cadastro do Nexus (gestor de contrato por usina) + as telas donas de cada número"),
         # o Clima e risco veio da Performance em 24/11/2026 (Levi: "clima e risco vai para usinas 360. Mapa de risco pode
         # tirar. Já está tudo lá na parte de mapa de equipe"): a lista e a página da usina, em clima_tela.py; o mapa das
         # usinas com os alertas é o do Mapa de equipe, no botão Usinas. O nome de cada fonte por extenso, de fontes.NOMES
