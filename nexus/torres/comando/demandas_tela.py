@@ -160,6 +160,11 @@ def demanda_nova():
     if not ch and ctr:
         from .indicadores_demanda import cliente_valido
         ch = ("ctr:" + ctr) if cliente_valido(ctr) else ""
+    # vinda do botão do alto da Minha equipe (Usinas 360° › Visão do responsável, 30/11/2026; Levi: "criar uma caixa de
+    # entrada para alguém"): volta à página do responsável, com o aviso nela. O nome vai só na consulta, o caminho é fixo
+    eq = _nome_da_equipe(request.args.get("equipe", ""))
+    if not ch and eq:
+        ch = "eq:" + eq
     destino = (na_raiz(f"/t/comando/conversa/usina/{jan}/janela?aba=pedir") if jan else
                _no_chamado(ch, "erro", f"O formulário venceu: abra {_o_que(ch)} de novo. "
                                        "Nada foi enviado.") if ch else
@@ -210,14 +215,24 @@ def demanda_nova():
 
 
 def _o_que(ch: str) -> str:
+    if ch.startswith("eq:"):
+        return "a Minha equipe"
     return "a usina" if ch == "etm" else ("a célula" if ch.startswith("ctr:") else "o chamado")
+
+
+def _nome_da_equipe(v: str) -> str:
+    """O responsável da Minha equipe de onde veio a demanda: só texto limpo (sem quebra de linha, até 160 caracteres), a
+    mesma régua do `volta_equipe` do Quadro. Vazio = não veio de lá."""
+    return str(v or "").replace("\r", "").replace("\n", "").strip()[:160]
 
 
 def _no_chamado(folio: str, tipo: str, texto: str, did: str = "") -> str:
     """O Raio X do chamado de Garantias, com o aviso na página (o `?ok=`/`?erro=` que ele mostra) e no bloco das demandas;
     com a demanda (`did`), ela volta aberta. `folio` "etm": a tela ETMs da Performance (a Nova demanda da usina, 25/11/2026),
-    com o mesmo aviso."""
+    com o mesmo aviso; "eq:<responsável>": a Minha equipe dele (30/11/2026)."""
     from urllib.parse import urlencode
+    if folio.startswith("eq:"):
+        return na_raiz("/t/campo/responsaveis/equipe") + "?" + urlencode({"responsavel": folio[3:], tipo: texto})
     if folio.startswith("ctr:"):
         from .indicadores_demanda import volta_do_contrato
         base, hash_ = volta_do_contrato(folio[4:])

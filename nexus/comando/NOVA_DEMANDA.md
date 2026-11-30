@@ -33,6 +33,8 @@ enviar.
 | Raio X da OS de chamado (Garantias) › Nova demanda | quem abre o Raio X | Supervisão Campo | o supervisor de campo da usina (a região; sem ele, o Responsável O&M) | Acompanhamento de chamado | a do chamado | a OS do chamado | o Raio X do chamado |
 | ETMs › gaveta da usina › Nova demanda | Performance | Performance, fixo | quem pede escolhe, da Performance | Verificação de ativo | a da ETM | as OS de ETM abertas da usina | a tela ETMs |
 | Contratos › Indicadores › gaveta da célula › Pedir a um setor (28/11/2026) | quem abre Contratos (todo setor) | pela linha da aba (abaixo) | na Supervisão Campo, o supervisor da usina | pela linha da aba | a da célula; a célula do contrato inteiro vai sem usina | abertas ou em verificação da usina; na disponibilidade e no PR, a OS de uma parada do mês que ainda está aberta vem escolhida | a aba Indicadores do contrato |
+| Usinas 360° › Minha equipe › Pedir a um setor (o botão do alto, 30/11/2026) | quem abre a Visão do responsável, com login de pessoa (sem ele, o botão fica apagado e diz por quê) | quem pede escolhe | quem pede escolhe | quem pede escolhe | uma ou mais, da lista (a da Caixa) | das usinas escolhidas | a Minha equipe do responsável (`?equipe=<responsável>`), com o aviso |
+| Usinas 360° › Minha equipe › o "Pedir" de cada linha dos blocos (30/11/2026) | idem | quem pede escolhe | quem pede escolhe | quem pede escolhe | a da linha, fixa (é a janela da usina do prontuário, aba Pedir) | a OS da linha vem escolhida, se estiver no retrato | a janela, aba Demandas da usina |
 
 ### Contratos › Indicadores: o que cada linha sugere (`torres/comando/indicadores_demanda.SUGESTAO`)
 
@@ -53,11 +55,15 @@ começo. Tema sugerido que o setor não tem fica em branco para escolher.
 1. **Os dados da janela**: uma rota JSON da tela, como `contratos/demanda.json` ou `etm/usina/demanda`, que devolve o
    `codigo` da sessão, um `novo_id`, a `acao` (a rota de sempre, `/t/comando/caixa-de-entrada/demandas/nova`, com o
    contexto na consulta), os setores, as pessoas, os temas, a sugestão, a usina e as OS dela (`demandas.os_das_usinas`).
-2. **A volta**: o contexto em `demandas_tela.demanda_nova` (`?chamado=`, `?etm=1`, `?contrato=`) e o endereço de volta em
-   `_no_chamado`, com o `?ok=` ou o `?erro=` que a tela mostra como aviso.
+   Ou, sem nada a sugerir, os campos de sempre (`comando/_demanda_nova.html` com o `demandas_tela.contexto`) num pedaço
+   de página que a tela põe na janela, como a Minha equipe (`/t/campo/responsaveis/equipe/pedir`); e, com uma usina, a
+   própria janela da conversa da usina (`/t/comando/conversa/usina/<id>/janela?aba=pedir&os=<nº>`, a do prontuário).
+2. **A volta**: o contexto em `demandas_tela.demanda_nova` (`?chamado=`, `?etm=1`, `?contrato=`, `?equipe=`) e o
+   endereço de volta em `_no_chamado`, com o `?ok=` ou o `?erro=` que a tela mostra como aviso.
 3. **Esta página**: a linha da tabela, com o que vem pronto e por quê.
 
 Nada de demanda paralela nem de regra de OS própria: a gravação é sempre o `demandas.abrir`.
 
-Prova: `tests/test_comando_demandas.py` (as regras), `tests/test_garantias_demanda_chamado_24_11.py` (o chamado) e
-`tests/test_contratos_gaveta_28_11.py` (a gaveta dos Contratos).
+Prova: `tests/test_comando_demandas.py` (as regras), `tests/test_garantias_demanda_chamado_24_11.py` (o chamado),
+`tests/test_contratos_gaveta_28_11.py` (a gaveta dos Contratos) e `tests/test_campo_minha_equipe_30_11.py` (a Minha
+equipe: o pedaço, o botão apagado sem login de pessoa e a volta com `?equipe=`).

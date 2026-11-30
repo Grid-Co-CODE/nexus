@@ -2288,6 +2288,13 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
   equipe, `cluster`) e `tec` (o técnico, `resp_os`); o HTML ganha `data-dia` na coluna e `draggable`, `data-usina-id` e
   `data-tec-id` no cartão (não no da FAMA), e a linha `q-c-eq` só com `mostrar_equipe`. Prova:
   `tests/test_pcm_quadro_pedacos_30_11.py`.
+- **O recorte da Minha equipe** (30/11/2026; Levi: o kanban do Quadro "só as usinas dele"): `_ctx_quadro(cfg, args,
+  erro=None, recorte=None)`. `recorte(sem) -> sem` roda logo depois do `_tipo_do_fracttal`, antes de qualquer conta, e os
+  filtros do Quadro (`equipe=`, a busca...) valem por cima. Com ele: o filtro do gestor que entrou não entra (a página já é
+  de um responsável) e as OS da FAMA ficam fora (o cartão da FAMA não traz a usina do cadastro até o Quadro; com elas,
+  apareceriam as das usinas de outros). Sem `recorte`, nada muda: os mesmos `q["total"]` e `q["horas"]` de antes (6 e
+  "9 h" no fixture da semana em curso). Quem usa: `nexus/torres/campo/minha_equipe_tela.py`. Prova:
+  `tests/test_campo_minha_equipe_30_11.py::test_o_quadro_do_pcm_nao_mudou`.
 - **Provar:** `tests/test_pcm_quadro.py` (60 testes; 24 mutações em 09/10 e mais 12 no tirar tarefa em 15/10, todas
   pegas; o `aplicar_sem` está no `test_pcm_geracao.py`). Ver a tela: a cópia de conferência do
   Claude, com o armazém do PCM numa CÓPIA (`NEXUS_PCM_TRABALHO` no `app.config`: não é chave do `.env`, e sem isso ela

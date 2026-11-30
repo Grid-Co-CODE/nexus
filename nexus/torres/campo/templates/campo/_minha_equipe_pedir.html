@@ -1,0 +1,19 @@
+{# O pedaço da Nova demanda do "Pedir a um setor" do alto da Minha equipe (30/11/2026; Levi, 30/11/2026: "criar uma caixa
+   de entrada para alguém"). Os campos são os da Caixa de entrada (comando/_demanda_nova.html, ligados pelo
+   NexusDemandaNova do comando/demandas.js, que a página chama ao pôr este pedaço na janela). O Enviar vai à rota de sempre
+   (`demandas.abrir`, com todas as recusas dela) com `?equipe=` e volta para a Minha equipe com o aviso. Sem usina fixa: quem
+   pede escolhe uma ou mais (ou nenhuma), e a OS sai delas. A regra de cada tela com o botão: nexus/comando/NOVA_DEMANDA.md. #}
+{% import "comando/_demanda_nova.html" as nova %}
+{% if not tem_login %}<p class="mudo">{{ sem_login }}: a senha de administrador não diz quem é a pessoa.</p>
+{% elif dem.falta %}<p class="cn-erro cn-aviso">As demandas entre setores ainda não estão ligadas neste servidor (falta {{ dem.falta|join(', ') }}).</p>
+{% else %}
+<form class="dm-form me-dm-nova" method="post" enctype="multipart/form-data" action="{{ acao|na_raiz }}"
+      data-pessoas-url="{{ '/t/comando/caixa-de-entrada/demandas/pessoas'|na_raiz }}"
+      data-os-url="{{ '/t/comando/caixa-de-entrada/demandas/os'|na_raiz }}" data-me-dm-nova>
+  <p class="dm-nota">Peça a outro setor algo da equipe de {{ responsavel }}, sem abrir uma OS. Quem recebe é avisado no sininho, e o prazo é o do tema. A demanda também fica na Caixa de entrada, em "Que eu pedi".</p>
+  {{ nova.campos(dem, codigo, pre='me-dm') }}
+  <div class="dm-botoes dm-botoes--fim">
+    <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Enviar demanda</button>
+  </div>
+</form>
+{% endif %}

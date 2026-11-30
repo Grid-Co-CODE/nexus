@@ -11,6 +11,7 @@ import json
 import logging
 import re
 from collections import Counter
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 
@@ -1475,7 +1476,12 @@ def _tipo_do_fracttal(cfg, sem: dict) -> dict:
         return sem
 
 
-def _ctx_quadro(cfg, args, erro: str | None = None) -> dict | None:
+def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], dict] | None = None) -> dict | None:
+    """O contexto do Quadro da semana. `recorte(sem) -> sem` (30/11/2026, a Minha equipe da Visão do responsável; Levi:
+    "Kanban da programação semanal do quadro da semana do PCM [...] só as usinas dele"): a semana passa por ele antes de
+    qualquer conta, e os filtros do Quadro (equipe, busca...) valem por cima. Com ele, o filtro do gestor que entrou não
+    entra (a Minha equipe já é de um responsável) e as OS da FAMA ficam fora: o cartão da FAMA não traz a usina do
+    cadastro até aqui, e sem ela apareceriam as OS das usinas de outros. Sem `recorte`, nada muda."""
     pedida = (args.get("semana") or "").strip() or None
     base = _quadro_semana(cfg, pedida, (args.get("rodada") or "").strip() or None)
     ctx = _contexto_fonte(base["leitura"])
@@ -1485,6 +1491,8 @@ def _ctx_quadro(cfg, args, erro: str | None = None) -> dict | None:
             return None
         return dict(ctx, sem=None, chips=[], erro=erro, ok=None)
     sem = _tipo_do_fracttal(cfg, sem)
+    if recorte is not None:
+        sem = recorte(sem)
     # vários valores por filtro (27/10/2026): `equipe=A&equipe=B`, ou "A|B" vindo de um link, viram "A|B" (`Q.varios`)
     def _valores(k):
         lista = args.getlist(k) if hasattr(args, "getlist") else [args.get(k)]
@@ -1493,7 +1501,7 @@ def _ctx_quadro(cfg, args, erro: str | None = None) -> dict | None:
         return Q.SEP.join(sorted({x for v in lista for x in Q.varios(v)}))[:400]
     filtros = {k: _valores(k) for k in Q.FILTROS}
     filtro_gestor = False
-    if not pedida and not any(filtros.values()) and not args.get("rodada"):
+    if recorte is None and not pedida and not any(filtros.values()) and not args.get("rodada"):
         g = _gestor_da_sessao(sem)
         if g:
             filtros["resp"], filtro_gestor = g, True
@@ -1504,7 +1512,7 @@ def _ctx_quadro(cfg, args, erro: str | None = None) -> dict | None:
     # Desde 13/11/2026 a FAMA está no programador: a semana que já traz as linhas dela (o rascunho da rodada) dá o plano e
     # as perde como tarefas; sem elas, o plano é o da rodada que publicou a semana (`fama_quadro.plano_publicado`)
     sem, plano_fama = FQ.separar_da_semana(sem)
-    fama = FQ.para_o_quadro(cfg, sem, base["dia"], plano=plano_fama)
+    fama = FQ.para_o_quadro(cfg, sem, base["dia"], plano=plano_fama) if recorte is None else FQ._vazio()
     sem = FQ.marcar_repeticao(sem, fama)
     q = Q.montar(sem, base["publicadas"], filtros, todos=todos, mostrar_pendentes=True if args.get("pend") == "1" else None,
                  outras_opcoes=fama["linhas"])

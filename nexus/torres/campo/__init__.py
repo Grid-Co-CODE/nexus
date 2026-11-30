@@ -762,6 +762,23 @@ def responsaveis_equipe_onde():
     return r
 
 
+@bp.route("/responsaveis/equipe")
+def responsaveis_equipe():
+    """A Minha equipe (Levi, 30/11/2026: "Kanban da programação semanal do quadro da semana do PCM [...] a pessoa pode
+    filtrar por equipe. E embaixo desse Kanban aí pode ter OS pausadas, últimas rondas, backlog, pendências da equipe. Na
+    coluna lateral, uma coluna de localização da equipe"): o Quadro só com as usinas do responsável, os quatro blocos e
+    onde cada técnico está. A montagem mora em minha_equipe_tela.py; sem UM responsável, volta ao Painel com o aviso."""
+    from . import minha_equipe_tela
+    return minha_equipe_tela.montar()
+
+
+@bp.route("/responsaveis/equipe/pedir")
+def responsaveis_equipe_pedir():
+    """O pedaço da Nova demanda do "Pedir a um setor" do alto da Minha equipe (a da Caixa de entrada, que volta para cá)."""
+    from . import minha_equipe_tela
+    return minha_equipe_tela.pedir()
+
+
 @bp.route("/responsaveis/relatorio.pdf")
 def responsaveis_relatorio():
     """O relatório do Painel em PDF (Levi, 29/10/2026: "Botão de baixar relatório (...) será em PDF com basicamente o que

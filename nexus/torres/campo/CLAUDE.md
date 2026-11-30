@@ -1510,6 +1510,83 @@ usinas mobilizadas, para quem abre a Visão (sem o filtro de responsável, de cl
   rolagem de lado; a exclamação no celular presa à tela), a PT de 29 d 22 h na janela do número, o relatório com
   outubro marcado.
 
+### A Minha equipe (30/11/2026)
+
+Levi, 30/11/2026: "Kanban da programação semanal do quadro da semana do PCM [...] vai estar escrito ali qual é a equipe
+[...] a pessoa pode filtrar por equipe. E embaixo desse Kanban aí pode ter OS pausadas, últimas rondas, backlog,
+pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"; "clicando ali no onde a equipe está agora
+[...] vai marcar as OS desse lugar na programação semanal"; "Dinamismo e garanta que o back-end está bom". Desenho:
+`docs/superpowers/specs/2026-11-30-minha-equipe-design.md` (seção 3); maquete aprovada: `docs/mockups/minha-equipe/`.
+
+- **Onde:** `GET /t/campo/responsaveis/equipe?responsavel=<nome>[&equipe=<nome>...][&q=][&semana=|&rodada=][&feito=&n=]`
+  (`torre_campo.responsaveis_equipe`; a montagem em `minha_equipe_tela.py`, a página em `campo/minha_equipe.html`, o JS
+  em `static/minha-equipe.js`, o CSS `me-*` no fim do `campo.css`). Debaixo de `/t/campo/responsaveis/`: herda o portão da
+  Visão do responsável (quem não a abre leva 403; o cliente, o 403 do portão dele e um `abort(403)` de reserva). Sem
+  `responsavel`, o do login (`_responsavel_do_login`, como o Painel); "Todos" (`*`), vazio ou nome que não é Responsável
+  O&M de ninguém voltam ao Painel com `?aviso=minha_equipe` (a página nunca abre com o dado de outro). O título é "Minha
+  equipe" para o próprio responsável logado e "Equipe" para quem olha a de outro. `Cache-Control: no-store` (a posição
+  dos técnicos está na página).
+- **Nenhuma regra de dado nova.** Cada bloco vem da tela dona, cada fonte no `try` dela (`_fonte`, a regra do
+  `campo_resp._ler_fonte`): a que falha vira "Não consegui ler <fonte> agora (<erro>)" no bloco dela, nunca um 500.
+  1. **Kanban:** o Quadro do PCM (`pcm.telas._ctx_quadro(..., recorte=...)`) recortado pela USINA do cadastro
+     (`minha_equipe.recortar_semana`: `visao._Base().lig.usina(texto, código)` e o técnico pelo mapa nome -> pessoa do
+     fato da programação, `ligacao_campo.mapas_de` com as linhas que a Visão já leu, guardado enquanto a lista de pessoas
+     for a mesma). Nunca pelo `responsavel` da linha (é o gestor de contrato desde 09/10/2026) nem pelo `cluster`
+     (pode vir vazio). Os filtros do Quadro (`equipe=`, a busca `q`) valem por cima; com o recorte, o filtro do gestor
+     que entrou não entra e as OS da FAMA ficam fora (o cartão dela não traz a usina do cadastro: apareceriam as de
+     outros). O cartão é o do Quadro com a linha da equipe e do técnico (`mostrar_equipe`, `.q-c-eq`), 128 px de altura
+     SÓ nesta página (`.me-pagina .q-cartao`; o Quadro do PCM segue com 112). O clique abre a janela do Quadro e o arrastar
+     para outro dia abre o Reprogramar no dia (o `pcm-quadro.js`, o mesmo das duas telas); o Gravar da fila leva
+     `volta_equipe` e volta para cá com a frase do Quadro (`feito`/`n`). A linha que o cadastro não liga sai e a página
+     diz "N tarefas da semana sem usina do cadastro" (é a contagem da semana inteira: não é de responsável nenhum).
+  2. **Horas no alto:** `minha_equipe.horas` sobre as linhas do filtro (programadas, abertas = não iniciada + em
+     progresso, pausadas, finalizadas), com uma casa e vírgula ("13,0 h").
+  3. **OS pausadas:** as "Pausada" do Quadro (do filtro) e as `manutencao.todas_paradas` da Visão, uma por OS
+     (`minha_equipe.pausadas`); o tom é o do Painel (pausada = neutro).
+  4. **Últimas rondas:** `minha_equipe.rondas_pela_falta` (nunca primeiro, depois mais dias sem ronda), as cores do
+     Painel; a usina leva às Rondas dela.
+  5. **Backlog:** o Radar de Backlog do Acompanhamento PCM (`acompanhamento.dados.abertas` + `backlog`, mais de 25 dias)
+     pela cópia da Gestão PCM que já está na memória (`fonte.ler_gestao_sem_esperar`: a página não espera o GitHub; sem
+     cópia ainda, "Lendo a Gestão PCM"), ligado pela usina do Fracttal (`lig.usina_do_fracttal`). A conta sobre as ~14 MB
+     de tarefas só se refaz quando a cópia muda ou o dia vira. À parte, "Não couberam na semana" (as pendentes do Quadro
+     recortadas): N tarefas de M usinas e as horas, com o dia, o turno e o Inserir na fila, como no Quadro.
+  6. **Pendências:** as atrasadas da Visão (`manutencao.todas_atrasadas`, a régua do Painel) e as OS em verificação pela
+     fila da Aprovação (`_verificacao_das`, a mesma do Painel; fila ainda não lida = o bloco diz).
+  7. **Onde a equipe está agora:** `equipe_tela.posicoes_do_responsavel` (seção do Mapa de equipe; a linha da LGPD
+     `abriu_mapa` vai antes, ao montar a página e a cada releitura).
+- **A equipe escolhida vale nos blocos também** (o desenho: "a página volta com a equipe, as horas e as contas refeitas"):
+  as usinas dela no cadastro e as que ela tem na semana do PCM (a equipe da linha pode não ser a da ficha da usina). A
+  busca vale só no kanban e nas horas, como no Quadro.
+- **O filtro de equipe** é a lista digitável do Nexus (`lista-sugestoes.js`, `data-lista="me-equipes"`, a lista
+  `["Todas as equipes", ...]` de `minha_equipe.equipes`: o `cluster` do Quadro e a `equipe` do cadastro). Escolher aplica
+  na hora (troca o `?equipe=`; "Todas as equipes" tira); o texto digitado com Enter vale pela lista (a igual sem acento e
+  sem caixa, ou a 1ª que começa com ele; nenhuma: "Nenhuma equipe com esse nome"). No servidor, "Todas as equipes" tira o
+  filtro e a grafia do cadastro vale ("sp norte 02" acha "SP Norte 02"). "Abrir no Quadro da semana" leva a semana e as
+  equipes dele (ou as escolhidas) em `equipe=` repetido.
+- **A marca do técnico:** o clique (ou Enter/espaço) numa `li.me-tec` marca os `.q-cartao` da usina dela
+  (`data-usina-id`, quando o técnico está na usina) ou, fora de usina, os do técnico (`data-tec-id`): `q-cartao--marca`
+  no cartão, `me-tec--ativo` e `aria-pressed` na linha, os outros cartões esmaecidos; clicar de novo desmarca; sem OS do
+  lugar na semana, o aviso do Quadro diz. A marca sobrevive à releitura e acompanha o técnico que mudou de lugar.
+- **A releitura da coluna** (a cada 2 min): SÓ com a aba à vista (`visibilityState`), e uma vez ao voltar para a aba depois
+  de mais de 2 min. Cada leitura grava uma linha de LGPD: a aba esquecida aberta não pode encher o registro. A leitura
+  que falha (404 do nome que saiu da Visão, rede, login vencido) mantém a lista e diz "não consegui atualizar agora",
+  nunca "não existe".
+- **Pedir a um setor** (`nexus/comando/NOVA_DEMANDA.md`): só com login de pessoa; sem ele (a senha de administrador), os
+  botões ficam apagados com o motivo no `title` ("Pedir a um setor exige o login de pessoa (Microsoft ou Fracttal)").
+  O "Pedir" de cada linha abre a janela da usina do prontuário (`/t/comando/conversa/usina/<id>/janela?aba=pedir&os=<nº>`)
+  por cima, com o envio por trás e a volta na própria janela; o do alto traz os campos da Caixa de entrada
+  (`/t/campo/responsaveis/equipe/pedir`, o `_demanda_nova.html` com o `demandas_tela.contexto`) e o Enviar vai à rota de
+  sempre com `?equipe=` (`demandas_tela._no_chamado`), que volta para cá com `?ok=`/`?erro=`. A gravação é sempre o
+  `demandas.abrir`.
+- **A OS das listas** abre o card dela por cima (`.cr-os`, o mesmo do Painel).
+- **Provar:** `tests/test_campo_minha_equipe_30_11.py` (o recorte, o filtro, as horas, a linha sem usina, a volta ao
+  Painel, o portão, o Quadro do PCM igual sem o recorte, o Pedir com e sem pessoa e a volta da demanda); as contas em
+  `tests/test_campo_minha_equipe_contas_30_11.py`; a coluna em `tests/test_campo_minha_equipe_onde_30_11.py`. O JS foi
+  conferido no navegador (30/11/2026) com o app dos testes servido local: a marca por usina e por técnico, o teclado, a
+  releitura (a marca seguiu o técnico que entrou na usina), a releitura que falha, o filtro (a escolha e o digitado com
+  Enter), a janela da tarefa, as duas janelas do Pedir e o card da OS. Medir a 1ª abertura fria e a quente pelo
+  `DESEMPENHO.md` (alvo: quente abaixo de 1 s).
+
 ## Visão do cliente (05/11/2026)
 
 **Só do cliente desde 09/11/2026** (Levi, pelo Scrum master: "O 'visão do cliente' pode tirar pois já temos no modo cliente
@@ -3110,6 +3187,8 @@ cadastro, nunca por `responsavel` da linha do PCM (é o gestor de contrato desde
 - `horas`: horas e contagens por estado do Quadro (abertas = não iniciada + em progresso); a duração "2,0" com vírgula é lida.
 - `pausadas`: Quadro "Pausada" + `todas_paradas`, uma por OS; a parada manda no motivo e nos dias; a do Quadro não tem dias (não se inventa).
 - `rondas_pela_falta`: "nunca" primeiro, depois mais dias sem ronda, "sem_dado" por último (a situação é a `_situacao_da_ronda` do Painel).
-- `backlog`: itens do Radar de Backlog das usinas dele, o mais velho em cima. `pendencias`: atrasadas + em verificação.
+- `backlog`: itens do Radar de Backlog das usinas dele, o mais velho em cima (ordena por `dias`; o Radar diz a idade em
+  `idade`, e a página passa `dias=idade`). `pendencias`: atrasadas + em verificação.
 - `equipes`: `cluster` do Quadro mais `equipe` do cadastro, sem repetir, ordem sem acento.
-Prova: `tests/test_campo_minha_equipe_contas_30_11.py`.
+Prova: `tests/test_campo_minha_equipe_contas_30_11.py`. A página que usa estas contas: "A Minha equipe", na seção da Visão
+do responsável.

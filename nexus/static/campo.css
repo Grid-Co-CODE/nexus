@@ -2640,3 +2640,100 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .eq-tvpop b{display:block;font-size:15px}
 .eq-tvpop small{display:block;color:var(--tinta-2)}
 .eq-tvpop span{display:block;margin-top:4px;color:var(--ok-cheio);font-weight:600}
+
+/* ── Minha equipe (Usinas 360° › Visão do responsável, 30/11/2026; campo/minha_equipe.html) ─────────────────────────────
+   Levi, 30/11/2026: "Kanban da programação semanal do quadro da semana do PCM [...] E embaixo desse Kanban aí pode ter OS
+   pausadas, últimas rondas, backlog, pendências da equipe. Na coluna lateral, uma coluna de localização da equipe". A
+   grade da maquete aprovada (docs/mockups/minha-equipe): o kanban e os quatro blocos à esquerda, a posição à direita. Só os
+   tokens do tema (navy, verde Grid, a severidade por cor); nada de cor nova. O cartão do Quadro ganha a linha da equipe e
+   do técnico (`.q-c-eq`) e fica mais alto SÓ aqui: o Quadro do PCM mantém os 112 px. */
+.me-filtros{flex-wrap:wrap}
+.me-filtros .me-dir{margin-left:auto}
+.me-eq{min-width:220px}
+.me-busca{min-width:200px}
+.me-eq-msg{font-size:12.5px;color:var(--alerta)}
+.me-eq-msg:empty{display:none}
+.me-kpis{display:flex;gap:14px;margin-top:16px;flex-wrap:wrap}
+.me-kpis > .pn-kpi{margin-left:0;cursor:default;height:58px}
+.me-kpis > .pn-kpi:hover{background:var(--superficie);border-color:var(--linha)}
+.me-sem-usina{margin:12px 0 0;font-size:12.5px;color:var(--alerta)}
+.me-sem-usina .ph{vertical-align:-2px}
+.me-falha{margin:0 0 10px;padding:8px 10px;font-size:12.5px;color:var(--alerta);background:var(--alerta-a10);
+  border:1px solid var(--alerta-a35);border-radius:8px}
+.me-grade{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;margin-top:16px;align-items:start}
+.me-esq{min-width:0}
+.me-kanban{min-width:0}
+.me-conta{margin:0 0 8px}
+/* o cartão da Minha equipe: a linha da equipe e do técnico entre a usina e a tarefa (as linhas se medem pelo conteúdo) */
+.me-pagina .q-cartao{height:128px;grid-template-rows:none}
+.me-pagina .q-cartoes{max-height:calc(4 * 128px + 3 * 8px + 20px)}
+.me-pagina .q-c-eq{font-size:9.2px;line-height:13px;color:var(--mudo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* as OS do lugar do técnico clicado na coluna (Levi: "vai marcar as OS desse lugar na programação semanal") */
+.me-pagina .q-cartao.q-cartao--marca{outline:2px solid var(--verde-texto);outline-offset:1px;background:var(--verde-suave)}
+.me-marcando .q-cartao:not(.q-cartao--marca){opacity:.45}
+.me-blocos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:16px}
+.me-bloco{background:var(--superficie);border:1px solid var(--linha);border-radius:12px;padding:12px 14px;min-width:0}
+.me-bloco header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.me-bloco h3,.me-lado h3{font:600 14px/20px var(--font-sans);margin:0;color:var(--tinta)}
+.me-n{font:700 18px/1 var(--font-sans);margin-left:auto;color:var(--tinta)}
+.me-lista{list-style:none;margin:0;padding:0;max-height:340px;overflow-y:auto;scrollbar-width:thin}
+.me-lista:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.me-lista li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0;
+  border-top:1px solid var(--linha)}
+.me-l-t{display:grid;min-width:0}
+.me-l-t b{font-size:13px;font-weight:600;color:var(--tinta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me-l-t span{font-size:12px;color:var(--mudo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me-l-d{font-size:12px;font-weight:600;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.me-vazio,.me-nota{margin:6px 0 0;font-size:12.5px;color:var(--mudo)}
+.me-pedir{all:unset;cursor:pointer;color:var(--mudo);font-size:16px;padding:2px;border-radius:6px}
+.me-pedir:hover{color:var(--verde-texto)}
+.me-pedir:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+.me-pedir:disabled{cursor:not-allowed;opacity:.45}
+.me-pedir:disabled:hover{color:var(--mudo)}
+.me-pend{margin-top:8px;border-top:1px solid var(--linha);padding-top:8px}
+.me-pend > summary{cursor:pointer;list-style:none;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.me-pend > summary::-webkit-details-marker{display:none}
+.me-pend[open] > summary .q-seta{transform:rotate(90deg)}
+.me-pend > summary .mudo{font-size:12px}
+.me-pend .q-pend-u{margin-top:8px}
+/* no bloco estreito a linha da pendente empilha: a tarefa em cima, o dia, o turno e o Inserir embaixo (lado a lado, o
+   texto ficava com uma letra por linha na prova no navegador de 30/11/2026) */
+.me-pend .q-pend-l{grid-template-columns:minmax(0,1fr)}
+.me-pend .q-pend-ctr{justify-content:flex-start}
+/* a coluna da posição (o pedaço campo/_minha_equipe_onde.html, o mesmo que a página relê a cada 2 min) */
+.me-lado{background:var(--superficie);border:1px solid var(--linha);border-radius:12px;padding:12px 14px;position:sticky;top:12px;
+  min-width:0}
+.me-lado header{display:grid;gap:2px;margin-bottom:8px}
+.me-lado header .mudo{font-size:12px}
+.me-onde-falha{font-size:12px;color:var(--alerta)}
+.me-onde-aviso{margin:0 0 8px;padding:8px 10px;font-size:12.5px;color:var(--alerta);background:var(--alerta-a10);
+  border:1px solid var(--alerta-a35);border-radius:8px}
+.me-onde-aviso--dado{font-size:12px}
+.me-tecs{list-style:none;margin:0 0 10px;padding:0}
+.me-tec{display:grid;grid-template-columns:12px minmax(0,1fr) auto;column-gap:10px;align-items:baseline;padding:9px 6px;
+  border-top:1px solid var(--linha);cursor:pointer;border-radius:8px}
+.me-tec > *{grid-column:2;min-width:0}
+.me-tec-ponto{grid-column:1;grid-row:1 / span 5;align-self:start;width:10px;height:10px;border-radius:50%;margin-top:5px;
+  background:var(--mudo)}
+.me-tec-nome{grid-row:1;font-size:13px;font-weight:600;color:var(--tinta)}
+.me-tec-percurso{grid-column:3;grid-row:1;font-size:12px;color:var(--verde-texto);text-decoration:none;white-space:nowrap}
+.me-tec-percurso:hover{text-decoration:underline}
+.me-tec-equipe{font-size:11.5px;color:var(--mudo)}
+.me-tec-situacao{font-size:12.5px;font-weight:600;color:var(--tinta-2)}
+.me-tec-lugar,.me-tec-hora{font-size:12px;color:var(--mudo)}
+.me-tec--ok .me-tec-ponto{background:var(--ok)} .me-tec--ok .me-tec-situacao{color:var(--ok)}
+.me-tec--info .me-tec-ponto{background:var(--info)} .me-tec--info .me-tec-situacao{color:var(--info)}
+.me-tec--alerta .me-tec-ponto{background:var(--alerta)} .me-tec--alerta .me-tec-situacao{color:var(--alerta)}
+.me-tec--critico .me-tec-ponto{background:var(--critico)} .me-tec--critico .me-tec-situacao{color:var(--critico)}
+.me-tec--neutro .me-tec-ponto{background:transparent;border:2px solid var(--mudo);width:6px;height:6px}
+.me-tec:hover{background:var(--superficie-2)}
+.me-tec:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+.me-tec--ativo,.me-tec--ativo:hover{background:var(--verde-suave);box-shadow:inset 3px 0 0 var(--verde-texto)}
+.me-tec-vazio{padding:9px 0;font-size:12.5px;color:var(--mudo);border-top:1px solid var(--linha)}
+.me-onde-resumo{margin:0 0 6px;font-size:12.5px;color:var(--tinta-2)}
+.me-onde-hora,.me-onde-lgpd{margin:6px 0 0;font-size:11.5px;color:var(--mudo)}
+.me-onde-mapa{font:600 12px/16px var(--font-sans);color:var(--verde-texto);text-decoration:none}
+.me-onde-mapa:hover{text-decoration:underline}
+@media (max-width:1400px){.me-blocos{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1100px){.me-grade{grid-template-columns:minmax(0,1fr)}.me-lado{position:static}}
+@media (max-width:640px){.me-blocos{grid-template-columns:minmax(0,1fr)}.me-filtros .me-dir{margin-left:0}}

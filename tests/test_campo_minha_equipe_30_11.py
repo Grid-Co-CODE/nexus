@@ -1,0 +1,253 @@
+"""A página Minha equipe (Usinas 360° > Visão do responsável, 30/11/2026; a rota `/t/campo/responsaveis/equipe`, a
+montagem em `nexus/torres/campo/minha_equipe_tela.py`).
+
+Levi, 30/11/2026: "Kanban da programação semanal do quadro da semana do PCM [...] vai estar escrito ali qual é a equipe
+[...] a pessoa pode filtrar por equipe. E embaixo desse Kanban aí pode ter OS pausadas, últimas rondas, backlog,
+pendências da equipe. Na coluna lateral, uma coluna de localização da equipe".
+
+O que estes testes seguram: o kanban só com as usinas DO responsável (a da outra pessoa e a linha sem usina do cadastro
+ficam fora, e a página diz quantas ficaram), a equipe e o técnico no cartão, os blocos, a coluna da posição, a janela e a
+fila do Quadro com a volta para cá, o filtro de equipe (as horas mudam junto), as horas com vírgula, a volta ao Painel
+sem um responsável, o portão da Visão do responsável e o Quadro do PCM igual a antes sem o recorte.
+
+A Visão é a dos testes do Painel (`tela`: Ciclano Chefe é o Responsável O&M da Altair e da Brodowski 1; Beltrano
+Supervisor, da Coração 1); a semana do PCM é um banco_dados.json de mentira; a posição e as OS em verificação são dubladas
+(as delas têm testes próprios). Nomes de mentira (repositório público)."""
+import json
+from datetime import date, timedelta
+
+import pytest
+from flask import session
+from test_campo_responsaveis import _responsavel, banco, tela  # noqa: F401  (fixtures)
+from werkzeug.datastructures import ImmutableMultiDict
+
+import nexus.torres.campo as T
+from nexus.pcm import quadro as Q
+from nexus.pcm import telas as PT
+from nexus.torres.campo import equipe_tela as ET
+
+URL = "/t/campo/responsaveis/equipe"
+SEMANA = "2026-W41"
+HOJE_Q = date(2026, 10, 7)          # a quarta da W41: a semana em curso, que o Reprogramar grava nos ajustes dela
+ALTAIR, BRODOWSKI, CORACAO = "Thopen - Altair 1 - SP", "Thopen - Brodowski 1 - SP", "Thopen - Coração 1 - SC"
+CICLANO = "Ciclano Chefe"
+
+
+def _l(os_, dia, usina, codigo, cluster, status, horas, **kw):
+    return dict({"os_id": str(os_), "dia": dia, "h_ini": "08:00", "h_fim": "", "tarefa": f"Tarefa {os_}",
+                 "tipo": "Corretiva", "cluster": cluster, "usina": usina, "codigo": codigo, "cliente": "Thopen",
+                 "duracao": horas, "status": status, "vezes": 1, "reprog": "Não", "responsavel": "Beltrano Supervisor",
+                 "resp_os": ""}, **kw)
+
+
+# a semana: quatro tarefas das usinas do Ciclano (a Brodowski 1 com a equipe SP Norte 02 no PCM), uma da Coração 1 (de
+# outro responsável) e uma de usina que o cadastro não liga
+ROWS = [
+    _l(19533, "Segunda-feira", ALTAIR, "THPN-ALT100-INVR1", "SP Norte 01", "Pausado", 3.0, resp_os="Supervisora Campo"),
+    _l(19540, "Terça-feira", ALTAIR, "THPN-ALT100", "SP Norte 01", "Não Iniciada", 4.0),
+    _l(19541, "Quarta-feira", BRODOWSKI, "THPN-BWK100-TRK7", "SP Norte 02", "Em progresso", 4.0),
+    _l(19542, "Segunda-feira", BRODOWSKI, "THPN-BWK100", "SP Norte 02", "Finalizados", 2.0),
+    _l(19999, "Terça-feira", CORACAO, "THPN-COR100", "SC Oeste 01", "Não Iniciada", 5.0),
+    _l(19998, "Quinta-feira", "Cliente X - Usina Fantasma - XX", "", "SP Norte 01", "Não Iniciada", 1.0),
+]
+PEND = [{"os_id": "19600", "usina": ALTAIR, "codigo": "THPN-ALT100", "cliente": "Thopen", "cluster": "SP Norte 01",
+         "tarefa": "Troca do fusível", "tipo": "Corretiva", "duracao": 2.5, "motivo": "Sem capacidade"},
+        {"os_id": "19601", "usina": CORACAO, "codigo": "THPN-COR100", "cliente": "Thopen", "cluster": "SC Oeste 01",
+         "tarefa": "Outra", "tipo": "Corretiva", "duracao": 1.0, "motivo": ""}]
+
+
+def _tarefa_gestao(os_, usina, dias_atras):
+    criada = (date.today() - timedelta(days=dias_atras)).isoformat()
+    return {"os": str(os_), "osStatus": "Em processo", "estado": "Aberta", "criacao": criada, "dataProg": criada,
+            "tipo": "Corretiva", "usina": usina, "cluster": "SP Norte 01", "responsavel": "X", "tarefa": "Troca do cabo"}
+
+
+ONDE = {"pode": True, "aviso": "", "aviso_dado": "", "linhas": [], "resumo": [], "hora": "09:42"}
+
+
+@pytest.fixture
+def pagina(app, tela, tmp_path, monkeypatch):
+    """A semana do PCM, a Gestão PCM (o Radar de Backlog), a posição e as OS em verificação dubladas."""
+    monkeypatch.setattr(Q, "hoje", lambda: HOJE_Q)
+    sem = {"week": SEMANA, "num": 41, "label": "Semana 41", "rows": ROWS, "pendentes": PEND,
+           "geradaEm": "2026-10-02T21:54:41Z",
+           "dates": {"seg": "05/10", "ter": "06/10", "qua": "07/10", "qui": "08/10", "sex": "09/10"}}
+    fonte = tmp_path / "banco_dados.json"
+    fonte.write_text(json.dumps({"geradoEm": "2026-10-07T12:00:00Z", "semana_ativa": SEMANA, "semanas": [sem]}),
+                     encoding="utf-8")
+    gestao = tmp_path / "gestao_pcm.json"
+    gestao.write_text(json.dumps({"geradoEm": "2026-10-07T12:00:00Z", "tarefas": [
+        _tarefa_gestao(18877, ALTAIR, 40), _tarefa_gestao(18900, CORACAO, 60)]}), encoding="utf-8")
+    app.config.update(NEXUS_PCM_FONTE=str(fonte), NEXUS_PCM_GESTAO_FONTE=str(gestao),
+                      NEXUS_PCM_TRABALHO=str(tmp_path / "trab"))
+    pedidos = []
+
+    def onde(pid):
+        pedidos.append(pid)
+        return dict(ONDE)
+    monkeypatch.setattr(ET, "posicoes_do_responsavel", onde)
+    monkeypatch.setattr(T, "_verificacao_das", lambda nomes: {
+        "r": {"lista": [{"os": "777", "usina": "Altair", "espera_d": 2}] if "Altair" in nomes else [], "fora": 0},
+        "pronta": True, "lida": "07/10 09:00", "cos": None, "erro_cos": ""})
+    return pedidos
+
+
+def _html(c, **q):
+    r = c.get(URL, query_string=q)
+    assert r.status_code == 200, r.status_code
+    return r.get_data(as_text=True)
+
+
+def _bloco(html, titulo):
+    """O trecho de um bloco (do título até o próximo bloco)."""
+    i = html.index(titulo)
+    fim = html.find('<section class="me-bloco', i)
+    return html[i:fim if fim > 0 else len(html)]
+
+
+def test_a_minha_equipe_do_responsavel(pagina, logado):
+    html = _html(logado, responsavel=CICLANO)
+    # só os cartões das usinas dele: a Coração 1 é do Beltrano, e a linha sem usina do cadastro não é de ninguém
+    assert html.count("data-cartao=") == 4
+    assert all(f'data-os="{o}"' in html for o in ("19533", "19540", "19541", "19542"))
+    assert 'data-os="19999"' not in html and 'data-os="19998"' not in html
+    # o cartão com a equipe e o técnico (Levi: "vai estar escrito ali qual é a equipe"), a usina e o técnico do cadastro
+    assert 'class="q-c-eq"' in html and "SP Norte 01 · Supervisora Campo" in html
+    assert 'data-usina-id="1"' in html and 'data-tec-id="92"' in html
+    for titulo in ("OS pausadas", "Últimas rondas", "Backlog", "Pendências", "Onde a equipe está agora"):
+        assert titulo in html, titulo
+    # o filtro digitável do Nexus, com as equipes dele (a do PCM e a do cadastro)
+    assert 'data-lista="me-equipes"' in html
+    equipes = json.loads(html.split('id="me-equipes">', 1)[1].split("</script>", 1)[0])
+    assert equipes == ["Todas as equipes", "SP Norte 01", "SP Norte 02"]
+    # a janela e a fila do Quadro, com o mesmo pcm-quadro.js; o Gravar volta para cá
+    assert 'id="q-dados"' in html and 'id="q-det"' in html and "pcm-quadro.js" in html and "minha-equipe.js" in html
+    assert f'name="volta_equipe" value="{CICLANO}"' in html
+    dados = json.loads(html.split('id="q-dados">', 1)[1].split("</script>", 1)[0])
+    assert {i["os"] for i in dados["itens"]} == {"19533", "19540", "19541", "19542", "19600"}
+    # os blocos com o dado de cada tela dona
+    assert "OS 19533" in _bloco(html, "OS pausadas") and "pausada no Fracttal" in _bloco(html, "OS pausadas")
+    assert "Altair" in _bloco(html, "Últimas rondas") and "Brodowski 1" in _bloco(html, "Últimas rondas")
+    backlog = _bloco(html, "Backlog")
+    assert "OS 18877" in backlog and "OS 18900" not in backlog            # a da Coração 1 não é dele
+    assert "Não couberam na semana" in backlog and "19600" in backlog and "19601" not in backlog
+    assert "OS 777" in _bloco(html, "Pendências") and "Em verificação" in _bloco(html, "Pendências")
+    # a coluna da posição: o pedaço do Mapa de equipe, montado para a pessoa do responsável (91), e a rota que a relê
+    assert pagina == [91] and "Nenhum técnico desta equipe usa o Nexus Field ainda." in html
+    assert 'data-me-onde-url="/t/campo/responsaveis/equipe/onde?responsavel=Ciclano+Chefe"' in html
+    # o "Abrir no Quadro da semana" com as equipes dele
+    assert "/t/pcm/quadro?semana=2026-W41&amp;equipe=SP+Norte+01&amp;equipe=SP+Norte+02" in html
+
+
+def test_todos_ou_sem_responsavel_volta_ao_painel(pagina, logado):
+    for pedido in ({"responsavel": "*"}, {"responsavel": "Fulano"}, {"responsavel": ""}, {}):
+        r = logado.get(URL, query_string=pedido)
+        assert r.status_code == 302, pedido
+        assert r.headers["Location"].startswith("/t/campo/responsaveis?") and "aviso=minha_equipe" in r.headers["Location"]
+
+
+def test_sem_responsavel_no_endereco_vale_o_do_login(pagina, cliente):
+    _responsavel(cliente, email="beltrano@exemplo.test", nome="Beltrano Supervisor")
+    html = _html(cliente)
+    assert '<p class="cn-sub">Beltrano Supervisor' in html and 'data-os="19999"' in html and 'data-os="19533"' not in html
+
+
+def test_o_filtro_de_equipe(pagina, logado):
+    html = _html(logado, responsavel=CICLANO, equipe="SP Norte 02")
+    assert html.count("data-cartao=") == 2 and 'data-os="19541"' in html and 'data-os="19542"' in html
+    assert 'value="SP Norte 02"' in html
+    # as horas do filtro: 4,0 em progresso e 2,0 finalizadas
+    assert "<b>6,0 h</b>" in html and "<b>4,0 h</b>" in html
+    # "Todas as equipes" é o mesmo que sem filtro
+    assert _html(logado, responsavel=CICLANO, equipe="Todas as equipes").count("data-cartao=") == 4
+    # o Abrir no Quadro leva só a equipe escolhida
+    assert "/t/pcm/quadro?semana=2026-W41&amp;equipe=SP+Norte+02" in html
+
+
+def test_as_horas_no_alto(pagina, logado):
+    html = _html(logado, responsavel=CICLANO)
+    kpis = html.split('class="me-kpis"', 1)[1].split('class="me-grade"', 1)[0]
+    # programadas 3 + 4 + 4 + 2; abertas = não iniciada + em progresso; pausadas; finalizadas
+    assert [x in kpis for x in ("<b>13,0 h</b>", "<b>8,0 h</b>", "<b>3,0 h</b>", "<b>2,0 h</b>")] == [True] * 4
+    assert "4 tarefas na semana" in kpis and "1 não iniciada · 1 em progresso" in kpis
+
+
+def test_a_semana_sem_usina_do_cadastro_avisa(pagina, logado):
+    html = _html(logado, responsavel=CICLANO)
+    assert "1 tarefa da semana sem usina do cadastro" in html
+
+
+def test_o_portao_e_o_da_visao_do_responsavel(app, pagina, monkeypatch):
+    """Quem não abre a Visão do responsável (Base > Acessos) não abre a Minha equipe: ela mora debaixo de
+    /t/campo/responsaveis/ e herda o portão."""
+    from nexus.auth import setor_telas as ST
+    app.config["NEXUS_ACESSO_POR_SETOR"] = "1"
+    c = app.test_client()
+    with c.session_transaction() as s:
+        s["logado"], s["admin"] = True, False
+        s["usuario"] = {"email": "pessoa.teste@exemplo.test", "nome": "Pessoa Teste", "perfil": ""}
+
+    def com(telas):
+        return lambda: {"tudo": False, "telas": set(telas), "setor": {"id": 99, "nome": "Outro"}, "erro": ""}
+    monkeypatch.setattr(ST, "acesso", com({"cos/ocorrencias"}))
+    assert c.get(URL, query_string={"responsavel": CICLANO}).status_code == 403
+    assert c.get(URL + "/pedir", query_string={"responsavel": CICLANO}).status_code == 403
+    monkeypatch.setattr(ST, "acesso", com({"campo/responsaveis"}))
+    assert c.get(URL, query_string={"responsavel": CICLANO}).status_code == 200
+
+
+def test_o_quadro_do_pcm_nao_mudou(app, tmp_path, monkeypatch):
+    """Sem o recorte, o `_ctx_quadro` é o de antes (os números tirados antes da mudança, com o fixture da semana em curso
+    dos testes do Quadro); com ele, o recorte vale antes das contas."""
+    from test_pcm_quadro import _banco
+    monkeypatch.setattr(Q, "hoje", lambda: date(2026, 10, 7))
+    app.config.update(NEXUS_PCM_FONTE=str(_banco(tmp_path)), NEXUS_PCM_TRABALHO=str(tmp_path / "trab"))
+    with app.test_request_context("/t/pcm/quadro"):
+        session["logado"], session["admin"] = True, True
+        ctx = PT._ctx_quadro(app.config, ImmutableMultiDict())
+        assert (ctx["q"]["total"], ctx["q"]["horas"], ctx["q"]["pend_total"]) == (6, "9 h", 2)
+        ctx = PT._ctx_quadro(app.config, ImmutableMultiDict([("equipe", "RN Sul 01")]))
+        assert (ctx["q"]["total"], ctx["q"]["horas"]) == (1, "1,5 h")
+        igual = PT._ctx_quadro(app.config, ImmutableMultiDict(), recorte=lambda s: s)
+        assert (igual["q"]["total"], igual["q"]["horas"]) == (6, "9 h")
+        so_duas = PT._ctx_quadro(app.config, ImmutableMultiDict(),
+                                 recorte=lambda s: dict(s, rows=s["rows"][:2], pendentes=[]))
+        assert (so_duas["q"]["total"], so_duas["q"]["horas"], so_duas["q"]["pend_total"]) == (2, "3 h", 0)
+
+
+def test_o_feito_do_quadro_aparece_aqui(pagina, logado):
+    """O Gravar da fila volta com `feito` e `n` (Task 3): a frase é a do Quadro."""
+    html = _html(logado, responsavel=CICLANO, feito="aplicado", n="2", commit="abc1234")
+    assert "2 linhas gravadas nos ajustes da semana em curso (commit abc1234)" in html
+
+
+def test_pedir_a_um_setor_sem_login_de_pessoa_fica_apagado(pagina, logado):
+    html = _html(logado, responsavel=CICLANO)
+    assert 'title="Pedir a um setor exige o login de pessoa (Microsoft ou Fracttal)"' in html
+    assert "data-me-jan=" not in html                    # nenhum "Pedir" das linhas abre a janela
+
+
+def test_pedir_a_um_setor_com_a_pessoa(pagina, cliente):
+    """A linha leva a janela "Pedir a um setor" da usina (a do prontuário) com a OS; o botão do alto, a Nova demanda da
+    Caixa de entrada, que volta para cá."""
+    _responsavel(cliente)
+    html = _html(cliente, responsavel=CICLANO)
+    assert 'data-me-jan="/t/comando/conversa/usina/1/janela?aba=pedir&amp;os=19533"' in html
+    assert 'data-me-pedir="/t/campo/responsaveis/equipe/pedir?responsavel=Ciclano+Chefe"' in html
+    r = cliente.get(URL + "/pedir", query_string={"responsavel": CICLANO})
+    corpo = r.get_data(as_text=True)
+    assert r.status_code == 200 and r.headers["Cache-Control"] == "no-store"
+    assert 'action="/t/comando/caixa-de-entrada/demandas/nova?equipe=Ciclano+Chefe"' in corpo
+    assert "data-pessoas-url=" in corpo and 'name="para_setor_id"' in corpo
+    assert cliente.get(URL + "/pedir", query_string={"responsavel": "Fulano"}).status_code == 404
+
+
+def test_a_demanda_da_minha_equipe_volta_para_ela(pagina, cliente):
+    """O Enviar vai à rota de sempre (`demandas.abrir`) e volta à Minha equipe, com o aviso nela (o formulário vencido,
+    aqui: nada é gravado)."""
+    _responsavel(cliente)
+    r = cliente.post("/t/comando/caixa-de-entrada/demandas/nova?equipe=Ciclano+Chefe", data={"codigo": "outro"})
+    assert r.status_code == 303
+    assert r.headers["Location"].startswith("/t/campo/responsaveis/equipe?responsavel=Ciclano+Chefe&erro=")
+    html = cliente.get(r.headers["Location"]).get_data(as_text=True)
+    assert "O formulário venceu" in html
