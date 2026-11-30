@@ -465,6 +465,27 @@
     if (!x) { return false; }
     return x.fonte === "SUNOP" || /^sunop-/i.test(String(x.pid || "")) || /^SUNOP-/i.test(String(x.usina_id || x.id || ""));
   }
+  // ── O SOLAREDGE NA JANELA (30/11/2026) ──────────────────────────────────────────────────────────────────────────
+  // As sete usinas da RenoGrid, lidas do portal SolarEdge pela Ronda COS: o cartão `solaredge-<código>`, a série gravada
+  // `SOLAREDGE-<código>` e o inversor `SOLAREDGE-<código>:<n>` — os mesmos campos do SunOP (`/solaredge/monitoramento`).
+  // É um PORTAL como o SunOP: o ritmo de portal (30 s; o inversor vem em baldes de 5 min), sem endereço modbus e sem o
+  // histórico das strings nesta janela. `ehDePortal` é a pergunta "não é o coletor"; `nomeDoPortal`, o nome nas frases.
+  function ehDoSolaredge(x) {
+    if (!x) { return false; }
+    return x.fonte === "SOLAREDGE" || /^solaredge-/i.test(String(x.pid || "")) || /^SOLAREDGE-/i.test(String(x.usina_id || x.id || ""));
+  }
+  function ehDePortal(x) { return ehDoSunop(x) || ehDoSolaredge(x); }
+  function nomeDoPortal(x) { return ehDoSolaredge(x) ? "SolarEdge" : "SunOP"; }
+  /** O portal de um cartão da grade pelo `data-gid`/`data-fonte` (antes de haver leitura dele): "sunop", "solaredge" ou "". */
+  function portalDoCartao(gid, fonte) {
+    if (fonte === "SolarEdge" || String(gid).indexOf("solaredge-") === 0) { return "solaredge"; }
+    if (fonte === "SunOP" || String(gid).indexOf("sunop-") === 0) { return "sunop"; }
+    return "";
+  }
+  /** O caminho dos inversores de agora de cada fonte (o que o Nexus repassa do Andamento). */
+  function caminhoDoVivo(portal) {
+    return portal === "solaredge" ? "/solaredge/monitoramento" : portal === "sunop" ? "/sunop/monitoramento" : "/scada/monitoramento?entradas=separadas";
+  }
 
   // ── AS BARRAS POR INVERSOR (25/11/2026) ─────────────────────────────────────────────────────────────────────────
   // O cliente pediu poder ver as usinas em barras para comparar os inversores: uma barra por inversor, o kW de agora, na
@@ -629,7 +650,8 @@
     faixaDoTrecho: faixaDoTrecho, escalaJusta: escalaJusta, limitarFaixa: limitarFaixa, caixaDoArraste: caixaDoArraste,
     LIMIAR_Y_PX: LIMIAR_Y_PX, LIMIAR_X_PX: LIMIAR_X_PX, maisPerto: maisPerto, visiveis: visiveis,
     releSemMedicao: releSemMedicao, releDesequilibrio: releDesequilibrio, releFaseDoCodigo: releFaseDoCodigo, releDisjuntor: releDisjuntor,
-    ehDoSunop: ehDoSunop, barrasDaUsina: barrasDaUsina, resumoDasBarras: resumoDasBarras, medianaDe: medianaDe,
+    ehDoSunop: ehDoSunop, ehDoSolaredge: ehDoSolaredge, ehDePortal: ehDePortal, nomeDoPortal: nomeDoPortal,
+    portalDoCartao: portalDoCartao, caminhoDoVivo: caminhoDoVivo, barrasDaUsina: barrasDaUsina, resumoDasBarras: resumoDasBarras, medianaDe: medianaDe,
     energiaDaSerie: energiaDaSerie, valorDaBarra: valorDaBarra, textoDaMediana: textoDaMediana, kwh: kwh,
     serialDoInversor: serialDoInversor, textoDoSerial: textoDoSerial,
     serieComForma: serieComForma, textoDoColetor: textoDoColetor, textoDaBusca: textoDaBusca, textoDoResultado: textoDoResultado,
@@ -1210,7 +1232,8 @@
       if (n.semcom) { partes.push(n.semcom + " sem comunicação"); }
       escrever(st, "className", marca === "fora" ? "st st--inv" : marca === "semcom" ? "st st--semresp" : "st st--normal");
       escrever(st, "textContent", partes.length ? partes.join(" · ") + " · " + (n.total - n.fora - n.semcom) + "/" + n.total : n.total + "/" + n.total + " inversores");
-      escrever(st, "title", ehDoSunop(c) ? "Estado de cada inversor no SunOP (o portal é lido a cada minuto)" : "Estado de cada inversor no SCADA, ao vivo");
+      escrever(st, "title", ehDoSolaredge(c) ? "Estado de cada inversor no SolarEdge (o portal é lido a cada minuto; o inversor vem em baldes de 5 min)"
+        : ehDoSunop(c) ? "Estado de cada inversor no SunOP (o portal é lido a cada minuto)" : "Estado de cada inversor no SCADA, ao vivo");
     });
     var num = document.getElementById("cos-mon-inv");      // o número da faixa da tela normal
     if (num) {
@@ -1293,9 +1316,32 @@
   // em 20 s, só com cartão do SunOP na tela). Quem lê `vivo`/`mapaVivo` acha as duas fontes do mesmo jeito.
   var vivo = null, mapaVivo = {}, vivoEm = 0, laco = null, falhas = 0, voando = false, aberta = null;
   var vivoScada = null, vivoSunop = null, sunopEm = 0, lacoSunop = null, falhasSunop = 0, voandoSunop = false, SUNOP_MS = 20000;
+  // 30/11/2026: e os do SolarEdge (`vivoSolaredge`, de 30 em 30 s, só com cartão do SolarEdge na tela). O portal é lido
+  // uma vez por minuto na Ronda COS e o inversor vem em baldes de 5 min: 30 s basta para não perder uma leitura.
+  var vivoSolaredge = null, solaredgeEm = 0, lacoSolaredge = null, falhasSolaredge = 0, voandoSolaredge = false, SOLAREDGE_MS = 30000;
   function juntarVivo() {
-    vivo = vivoScada || vivoSunop ? { cartoes: [].concat((vivoScada && vivoScada.cartoes) || [], (vivoSunop && vivoSunop.cartoes) || []) } : null;
+    vivo = vivoScada || vivoSunop || vivoSolaredge ? { cartoes: [].concat((vivoScada && vivoScada.cartoes) || [], (vivoSunop && vivoSunop.cartoes) || [],
+      (vivoSolaredge && vivoSolaredge.cartoes) || []) } : null;
     mapaVivo = mapaDosCartoes(vivo);
+  }
+  function temSolaredgeNaTela() { return !!document.querySelector('[data-gid^="solaredge-"]'); }
+  function proximoSolaredge(ms) { clearTimeout(lacoSolaredge); lacoSolaredge = setTimeout(lerSolaredge, ms); }
+  function lerSolaredge() {
+    if (voandoSolaredge) { return; }
+    if (document.hidden || !temSolaredgeNaTela()) { proximoSolaredge(SOLAREDGE_MS); return; }
+    voandoSolaredge = true;
+    pedir("/solaredge/monitoramento").then(function (m) {
+      voandoSolaredge = false; falhasSolaredge = 0;
+      proximoSolaredge(SOLAREDGE_MS);
+      vivoSolaredge = m && Array.isArray(m.cartoes) ? m : { cartoes: [] }; solaredgeEm = Date.now();
+      juntarVivo();
+      try { aplicarNaGrade(vivo, solaredgeEm); } catch (e) { console.error("inversores: a grade (SolarEdge)", e); }
+      try { if (aberta && ehDoSolaredge(mapaVivo[aberta.getAttribute("data-gid")])) { aoVivoNaJanela(); } } catch (e) { console.error("inversores: a janela (SolarEdge)", e); }
+    }, function () {
+      voandoSolaredge = false; falhasSolaredge++;
+      // a rota ainda não existe (Nexus antes do Andamento) ou o login venceu: tenta de novo devagar, sem nota própria
+      proximoSolaredge(Math.min(5 * 60000, SOLAREDGE_MS * Math.pow(2, falhasSolaredge)));
+    });
   }
   function temSunopNaTela() { return !!document.querySelector('[data-gid^="sunop-"]'); }
   function proximoSunop(ms) { clearTimeout(lacoSunop); lacoSunop = setTimeout(lerSunop, ms); }
@@ -1358,7 +1404,7 @@
     }
     document.body.appendChild(n);
   }
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) { proximo(0); proximoSunop(0); } });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { proximo(0); proximoSunop(0); proximoSolaredge(0); } });
   var corpoGrade = document.getElementById("cos-tv-corpo") || document.getElementById("cos-mon-corpo");
   if (corpoGrade && window.MutationObserver) {
     // a grade inteira é trocada pelo servidor a cada 30 s: a leitura ao vivo volta por cima na hora
@@ -1481,7 +1527,10 @@
   }
   function textoDoSerial(i) { var s = serialDoInversor(i); return s ? "S/N " + s : ""; }
   function motivoDoEstado(i, e) {
-    if (e.grupo === "semcom") { return ehDoSunop(i) ? "o portal SunOP acusa falha de comunicação: pode estar gerando" : "não responde ao SCADA: pode estar gerando"; }
+    if (e.grupo === "semcom") {
+      return ehDoSolaredge(i) ? "sem leitura no portal SolarEdge há mais de 20 min: pode estar gerando"
+        : ehDoSunop(i) ? "o portal SunOP acusa falha de comunicação: pode estar gerando" : "não responde ao SCADA: pode estar gerando";
+    }
     return i.veredito === "FALHA" ? (i.descricao_falha || i.estado) : (e.grupo ? i.estado : "");
   }
 
@@ -1768,7 +1817,7 @@
         // detalhe abre, o gráfico das strings já vem com o gravado (o dono: "eu preciso do gráfico do dia em tempo real")
         var antesHist = null;
         var preCarregarHist = function () {
-          if (ehDoSunop(i)) { return; }                    // o SunOP não tem histórico de strings (25/11/2026)
+          if (ehDePortal(i)) { return; }                   // o portal (SunOP, SolarEdge) não tem histórico de strings aqui
           clearTimeout(antesHist);
           antesHist = setTimeout(function () { lerHistorico(id, diaEscolhido).catch(function () {}); }, 150);
         };
@@ -1917,7 +1966,7 @@
     // a escala comum dos inversores, pelo que se vê no trecho do zoom (o de agora entra só se agora está à vista)
     var eInv = escalaDe(invs.map(function (i) { return porId[i.id] || []; }), 2, hoje && agoraVisivel() ? invs.map(function (i) { return i.pac; }) : []);
     escrever(partes.tituloU, "textContent", "A usina " + quando);
-    escrever(partes.detU, "textContent", (hoje ? "a curva gravada de 5 em 5 min e a ponta ao vivo, " + (ehDoSunop(c) ? "a cada leitura do portal (1 min)" : "de 3 em 3 s") : "a curva gravada de 5 em 5 min") +
+    escrever(partes.detU, "textContent", (hoje ? "a curva gravada de 5 em 5 min e a ponta ao vivo, " + (ehDePortal(c) ? "a cada leitura do portal (1 min)" : "de 3 em 3 s") : "a curva gravada de 5 em 5 min") +
       " · passe o mouse (ou use as setas) para ler a hora; arraste para aproximar (uma caixa aproxima também o valor; duplo clique volta)");
     escrever(partes.thMax, "textContent", "Máximo " + quando);
     escrever(partes.thEnergia, "textContent", "Energia " + quando);
@@ -2205,7 +2254,8 @@
         var foco = detCorpo.contains(document.activeElement);
         detCorpo.textContent = "";
         var av = document.createElement("p"); av.className = "cos-inv-aviso";
-        av.textContent = ehDoSunop(c) ? "Este inversor não veio na leitura do SunOP agora. A janela tenta de novo a cada 20 segundos."
+        av.textContent = ehDePortal(c) ? "Este inversor não veio na leitura do " + nomeDoPortal(c) + " agora. A janela tenta de novo a cada "
+          + (ehDoSolaredge(c) ? "30" : "20") + " segundos."
           : "Este inversor não veio na leitura do SCADA agora. A janela tenta de novo a cada 3 segundos.";
         detCorpo.appendChild(av); det = { falta: true };
         if (foco) { detTitulo.focus({ preventScroll: true }); }
@@ -2240,7 +2290,7 @@
     // a nominal derivada do nome do modelo se diz como tal (o número medido e o derivado não têm o mesmo peso)
     escrever(campos.nominal, "textContent", i.capacidade != null ? kw(i.capacidade) + (i.capacidade_origem === "modelo" ? " (pelo modelo)" : "") : "—");
     escrever(campos.serie, "textContent", serialDoInversor(i) || "—");
-    escrever(campos.endereco, "textContent", ehDoSunop(i) ? "—" : i.modbus_id + " (" + String(i.id).split(":")[0] + ")");
+    escrever(campos.endereco, "textContent", ehDePortal(i) ? "—" : i.modbus_id + " (" + String(i.id).split(":")[0] + ")");
     // o botão do nome de campo e o formulário (que fica aberto entre as leituras de 3 s, com o que se digitou)
     var pode = podeEditarNome(c);
     escrever(det.nomeLinha, "hidden", !pode || !!det.edicao);
@@ -2313,7 +2363,8 @@
       // nem MPPT nem string nesta leitura: o Sungrow do pacote 2026.09.23, que não lê os dois (e não é a noite), ou o
       // inversor que não responde agora
       var p = document.createElement("p"); p.className = "cos-inv-ent-vazio";
-      p.textContent = ehDoSunop(i) ? "O SunOP não manda MPPT nem string deste inversor nesta leitura: fica a curva dele, acima."
+      p.textContent = ehDoSolaredge(i) ? "As strings do SolarEdge (pelos otimizadores) ainda não abrem nesta janela: fica a curva do inversor, acima."
+        : ehDoSunop(i) ? "O SunOP não manda MPPT nem string deste inversor nesta leitura: fica a curva dele, acima."
         : "O coletor não lê MPPT nem string deste inversor agora: fica a curva dele, acima.";
       det.ent.appendChild(p); escrever(det.nota, "textContent", ""); return;
     }
@@ -2379,10 +2430,12 @@
     return ent.tipo + "|" + ent.lista.map(function (e) { return e.chave + "@" + (e.grupo || "-"); }).join(",");
   }
   function desenharEntradasDoDia(i, hoje, dia) {
-    if (ehDoSunop(i)) {
-      // 25/11/2026: a Ronda COS não grava as strings do SunOP (a `scada_entradas` é só do coletor): nada a pedir
+    if (ehDePortal(i)) {
+      // 25/11/2026: a Ronda COS não grava as strings do SunOP (a `scada_entradas` é só do coletor): nada a pedir.
+      // 30/11/2026: nem as do SolarEdge — elas existem na Ronda COS (os otimizadores), mas ainda não nesta janela
       escrever(det.stTit, "textContent", "As strings " + (hoje ? "hoje" : "em " + diaCurto(dia)));
-      escrever(det.stAviso, "textContent", "O SunOP não guarda o histórico das strings: fica a curva do inversor, acima.");
+      escrever(det.stAviso, "textContent", ehDoSolaredge(i) ? "As strings do SolarEdge ainda não abrem nesta janela: fica a curva do inversor, acima."
+        : "O SunOP não guarda o histórico das strings: fica a curva do inversor, acima.");
       escrever(det.stDet, "textContent", "");
       det.modos.hidden = true; det.chips.hidden = true; det.sg.textContent = ""; det.montado = "";
       return;
@@ -2552,15 +2605,21 @@
     if (!aberta || !vivo) { return; }
     var gid = aberta.getAttribute("data-gid"), c = mapaVivo[gid];
     if (!c) {
-      aviso(aberta._sunop ? "Esta usina não veio na leitura do SunOP agora. A janela tenta de novo a cada 20 segundos."
+      aviso(aberta._portal === "solaredge" ? "Esta usina não veio na leitura do SolarEdge agora. A janela tenta de novo a cada 30 segundos."
+        : aberta._portal === "sunop" ? "Esta usina não veio na leitura do SunOP agora. A janela tenta de novo a cada 20 segundos."
         : "Esta usina não veio no monitoramento do SCADA agora. A janela tenta de novo a cada 3 segundos.");
       return;
     }
     // a curva DO DIA ESCOLHIDO (13/11/2026): guardada por usina e dia; trocar o dia não deixa a de outro dia na tela
     var dia = diaEscolhido, hoje = ehHoje(), guardada = curvas[chaveDaCurva(gid, dia)];
     curva = guardada ? guardada.cv : null; curvaEm = guardada ? guardada.em : 0;
-    var lidoEm = horaDaLeitura(c, ehDoSunop(c) ? sunopEm : vivoEm);   // a hora da leitura, não a do pedido
-    (c.inversores || []).forEach(function (i) { anotarPonta("i:" + i.id, i.pac, lidoEm); });
+    var lidoEm = horaDaLeitura(c, ehDoSolaredge(c) ? solaredgeEm : ehDoSunop(c) ? sunopEm : vivoEm);   // a hora da leitura, não a do pedido
+    // 30/11/2026: o inversor do SolarEdge vem em baldes de 5 min, e o `lido_em` dele é o início do balde — a ponta fica
+    // na hora do balde, não na da leitura da usina (que é de agora e poria o valor de 5 a 10 min atrás no lugar errado)
+    (c.inversores || []).forEach(function (i) {
+      var doBalde = ehDoSolaredge(c) && i.lido_em ? Date.parse(i.lido_em) : NaN;
+      anotarPonta("i:" + i.id, i.pac, isFinite(doBalde) ? doBalde : lidoEm);
+    });
     // a ponta das entradas de hoje: cada leitura de 3 s, só desta usina (outra usina limpa); leitura velha não entra
     if (pontasDe !== gid) { limparPontaEnt(); pontasDe = gid; }
     if (c.fresca !== false) {
@@ -2571,7 +2630,7 @@
     // o zoom que contém agora acompanha a ponta ao vivo (em hoje); o de um trecho do passado fica parado
     if (zoom && zoom.segue) { zoom = seguirPonta(zoom, minutoDeAgora()); mostrarZoom(); }
     atualizar(c, curva);
-    escrever(lido, "textContent", (ehDoSunop(c) ? "SunOP · lido às " + hhmmss(lidoEm) : "ao vivo · " + hhmmss(vivoEm)) + (!curva ? " · lendo a curva do dia…"
+    escrever(lido, "textContent", (ehDePortal(c) ? nomeDoPortal(c) + " · lido às " + hhmmss(lidoEm) : "ao vivo · " + hhmmss(vivoEm)) + (!curva ? " · lendo a curva do dia…"
       : hoje ? " · curva gravada lida às " + hhmmss(curvaEm) : " · curva gravada de " + diaCurto(dia)));
     // a de hoje é relida de 5 em 5 min; a de um dia que passou não muda, e fica com a primeira leitura
     if (!curva || (hoje && Date.now() - curvaEm > CURVA_MS)) {
@@ -2645,25 +2704,19 @@
     corpo.textContent = "";
     var lendo = document.createElement("p"); lendo.className = "mudo"; lendo.textContent = "Lendo os inversores na Ronda COS…"; corpo.appendChild(lendo);
     if (typeof dlg.showModal === "function") { if (!dlg.open) { dlg.showModal(); } } else { dlg.setAttribute("open", ""); }
-    // 30/11/2026: as usinas da RenoGrid (portal SolarEdge, id `solaredge-<código>`) ainda não têm a janela dos inversores
-    // aqui. Sem esta guarda ela iria ao SCADA e diria "não veio no monitoramento do SCADA" — a tela mentindo sobre a fonte.
-    if (String(gid).indexOf("solaredge-") === 0) {
-      if (diasEl) { diasEl.hidden = true; }
-      if (zoomEl) { zoomEl.hidden = true; }
-      corpo.textContent = "";
-      aviso("Os inversores e as strings das usinas do portal SolarEdge ainda não abrem nesta janela. O cartão mostra a usina inteira.");
-      return;
-    }
-    art._sunop = art.getAttribute("data-fonte") === "SunOP" || String(gid).indexOf("sunop-") === 0;
-    // 25/11/2026: o SunOP tem a série gravada desde 13/11 (`SUNOP-<código>`), então o dia e o zoom valem para ele também
+    // de qual fonte é a usina: o SCADA (""), o SunOP ou, desde 30/11/2026, o SolarEdge (as sete da RenoGrid)
+    art._portal = portalDoCartao(gid, art.getAttribute("data-fonte"));
+    // 25/11/2026: o SunOP tem a série gravada desde 13/11 (`SUNOP-<código>`), e o SolarEdge desde 30/11
+    // (`SOLAREDGE-<código>`): o dia e o zoom valem para os dois também
     if (diasEl) { diasEl.hidden = false; mostrarDia(); }
     if (zoomEl) { zoomEl.hidden = false; mostrarZoom(); }
     if (vivo && mapaVivo[gid]) { aoVivoNaJanela(); return; }
     var pedidoEm = Date.now();
-    // o SunOP pelo caminho dele (`/sunop/monitoramento`, 25/11/2026); o SCADA pelo de sempre
-    pedir(art._sunop ? "/sunop/monitoramento" : "/scada/monitoramento?entradas=separadas").then(function (m) {
+    // cada portal pelo caminho dele (`/sunop/monitoramento`, `/solaredge/monitoramento`); o SCADA pelo de sempre
+    pedir(caminhoDoVivo(art._portal)).then(function (m) {
       if (!aberta || aberta.getAttribute("data-gid") !== gid) { return; }      // a janela já mudou de usina
-      if (art._sunop) { if (pedidoEm > sunopEm) { vivoSunop = m; sunopEm = Date.now(); juntarVivo(); } }
+      if (art._portal === "solaredge") { if (pedidoEm > solaredgeEm) { vivoSolaredge = m; solaredgeEm = Date.now(); juntarVivo(); } }
+      else if (art._portal === "sunop") { if (pedidoEm > sunopEm) { vivoSunop = m; sunopEm = Date.now(); juntarVivo(); } }
       else if (pedidoEm > vivoEm) { vivoScada = m; vivoEm = Date.now(); juntarVivo(); }
       aoVivoNaJanela();
     }).catch(function (e) {
@@ -2754,6 +2807,7 @@
   }
   lerVivo();
   lerSunop();
+  lerSolaredge();
 
   // ── O LINK QUE ABRE UMA USINA (13/11/2026) ──────────────────────────────────────────────────────────────────────
   // O "Ver" do aviso de falha do Console embutido traz `?usina=<id do cartão>` (o mesmo `data-gid`): a janela daquela
@@ -2761,7 +2815,7 @@
   function usinaDoLink(busca) {
     var m = /(?:^|[?&])usina=([^&#]*)/.exec(busca || "");
     var id = m ? decodeURIComponent(m[1].replace(/\+/g, " ")) : "";
-    return /^(scada|sunop)-[A-Za-z0-9_-]{1,80}$/.test(id) ? id : null;
+    return /^(scada|sunop|solaredge)-[A-Za-z0-9_-]{1,80}$/.test(id) ? id : null;
   }
   function abrirPeloLink() {
     var id = usinaDoLink(raiz.location && raiz.location.search);

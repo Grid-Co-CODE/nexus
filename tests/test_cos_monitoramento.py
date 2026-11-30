@@ -309,6 +309,30 @@ def test_os_inversores_do_sunop_pelo_servidor_do_nexus(ligada, logado, monkeypat
     assert logado.get("/t/cos/monitoramento/ronda-api/sunop/curva").status_code == 404
 
 
+def test_os_inversores_do_solaredge_pelo_servidor_do_nexus(ligada, logado, monkeypatch):
+    """30/11/2026, o dono com a Crateús 1 aberta: "não abre". As usinas da RenoGrid vêm do Andamento
+    (`/api/nexus/geracao/solaredge`) nos campos do SunOP, com a mesma cópia de 15 s, e a curva pelo caminho de sempre
+    (`SOLAREDGE-<código>`)."""
+    solaredge = {"versao": 1, "fonte": {"configurado": True, "ok": True}, "cartoes": [
+        {"pid": "solaredge-cts100", "fonte": "SOLAREDGE", "usina_id": "SOLAREDGE-CTS100", "usina_ids": ["SOLAREDGE-CTS100"],
+         "inversores_online": 50, "inversores_total": 50,
+         "inversores": [{"id": "SOLAREDGE-CTS100:1", "modbus_id": 1, "pac": 1.6}]}]}
+    curva = {"versao": 1, "dia": "2026-11-30", "usina_ids": ["SOLAREDGE-CTS100"],
+             "inversores": [{"usina_id": "SOLAREDGE-CTS100", "modbus_id": 1, "pontos": []}]}
+    pedidos = _servir(monkeypatch, {"/api/nexus/geracao/solaredge": solaredge, "/api/nexus/geracao/scada-curva": curva})
+    relogio = [1000.0]
+    monkeypatch.setattr(AND.time, "monotonic", lambda: relogio[0])
+    r = logado.get("/t/cos/monitoramento/ronda-api/solaredge/monitoramento")
+    assert r.status_code == 200 and r.get_json()["cartoes"][0]["inversores_online"] == 50
+    assert r.headers["Cache-Control"] == "private, no-store"
+    relogio[0] += 10                                     # dentro dos 15 s: a mesma leitura
+    logado.get("/t/cos/monitoramento/ronda-api/solaredge/monitoramento")
+    assert [p[0] for p in pedidos] == ["/api/nexus/geracao/solaredge"]
+    r = logado.get("/t/cos/monitoramento/ronda-api/scada/curva/SOLAREDGE-CTS100")
+    assert r.status_code == 200 and pedidos[-1][0] == "/api/nexus/geracao/scada-curva?ids=SOLAREDGE-CTS100"
+    assert logado.get("/t/cos/monitoramento/ronda-api/solaredge/curva").status_code == 404
+
+
 def test_o_seletor_curva_ou_barras_so_com_o_ao_vivo_e_comeca_na_curva(tela):
     """25/11/2026, o pedido do cliente: escolher entre a curva de hoje e as barras por inversor, para comparar os
     inversores. O seletor nasce escondido e na curva (quem nunca escolheu não muda nada); o JavaScript mostra e aplica a
