@@ -59,6 +59,7 @@
   <input type="hidden" name="semana" value="{{ semana }}">
   <input type="hidden" name="itens" value="{{ itens_json }}">
   <input type="hidden" name="sha_visto" value="{{ atual.sha }}">
+  {% if volta_equipe %}<input type="hidden" name="volta_equipe" value="{{ volta_equipe }}">{% endif %}
   {% if atual.texto.strip() and not atual.semana %}
   <label class="pcm-confirma"><input type="checkbox" name="apagar" value="1"> Apagar as linhas que já estavam no arquivo.</label>
   {% endif %}

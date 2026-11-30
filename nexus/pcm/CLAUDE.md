@@ -2249,6 +2249,7 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
   público). Quem gravou o quê: `reprogramacoes.jsonl` na pasta de trabalho, À VISTA DE TODOS (só gravar é do PCM):
   na semana em curso, em "Quem gravou nesta semana", dentro do bloco abaixo; nas outras, em "Já gravadas para esta
   semana", cada uma com o lugar onde foi parar.
+- **Desvio `volta_equipe`** (30/11/2026; Levi: gravar a fila na Minha equipe volta para ela): o formulário da janela (`_quadro_janela.html`) pode levar `volta_equipe` (nome do responsável; `telas._volta_equipe` limpa: sem quebra de linha, até 160). Com ele, `quadro_reprogramar` redireciona o "salvo" e o "aplicado" para `/t/campo/responsaveis/equipe?responsavel=...&feito=...&n=...` (caminho fixo, só o nome na query) e `reprogramar.html` leva o campo adiante; os erros (400/409/502) seguem nas telas do PCM. Sem o campo, tudo como antes. Prova: `tests/test_pcm_reprogramar_volta_30_11.py`.
 - **Reprogramações da semana em curso** (19/10/2026; o programador do PCM: "eu não achei isso da reprogramação", "ainda
   tá meio que fantasma pra mim, sem poder editar"). A fila só ACRESCENTA linhas; o bloco `#reprogramacoes`, no fim do
   Quadro da semana em curso (no lugar de "Já gravadas"; Levi escolheu "Dentro do Quadro" entre página própria, bloco e

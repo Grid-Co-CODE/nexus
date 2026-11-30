@@ -303,7 +303,8 @@ def gerar_publicar():
         except Exception as ex:      # noqa: BLE001 — rede, GitHub fora: a tela diz e nada muda na rodada
             return render_template("pcm/publicar.html", **_ctx_publicar(cfg, st, motivos,
                                    erro=f"O GitHub não respondeu ({type(ex).__name__}): nada foi publicado, ou "
-                                        f"só parte; confira o repositório antes de tentar de novo.")), 502
+                                        f"só parte; confira o repositório antes de tentar de novo.",
+            volta_equipe=volta_equipe)), 502
         return redirect(na_raiz(f"/t/pcm/gerar?rodada={rid}&feito=publicada"), code=303)
     return render_template("pcm/publicar.html", **_ctx_publicar(cfg, st, motivos))
 
@@ -456,6 +457,13 @@ def _quadro_do_cliente():
                            erro=leitura.dados is None or nomes is None)
 
 
+def _volta_equipe(f) -> str:
+    """O responsável da Minha equipe de onde veio o Gravar (Levi, 30/11/2026: gravar a fila na Minha equipe volta para
+    ela, não para o Quadro do PCM). Só texto limpo: sem quebra de linha e até 160 caracteres; o caminho do destino é
+    fixo, o nome vai só na query (nada de redirecionamento aberto). Vazio = sem desvio."""
+    return str(f.get("volta_equipe") or "").replace("\r", "").replace("\n", "").strip()[:160]
+
+
 def quadro_reprogramar():
     """Grava a fila de reprogramação da página. Administrador ou setor PCM (`pode_programar`). Semana que o Nexus
     gera: nas observações dela no Nexus, direto. Semana em curso: nos ajustes da semana em curso do repositório do
@@ -480,6 +488,13 @@ def quadro_reprogramar():
     volta = {"semana": sem["week"]}
     if base["rodada"]:
         volta["rodada"] = base["rodada"]
+    volta_equipe = _volta_equipe(f)
+
+    def _depois(**q):
+        if volta_equipe:
+            return redirect(na_raiz("/t/campo/responsaveis/equipe?") + urlencode(dict(responsavel=volta_equipe, **q)),
+                            code=303)
+        return redirect(na_raiz("/t/pcm/quadro?") + urlencode(dict(volta, **q)), code=303)
     # os filtros da tela voltam junto: quem reprogramou a equipe dele continua nela
     volta.update({k: str(f.get("f_" + k))[:160] for k in Q.FILTROS if f.get("f_" + k)})
     if dest["id"] == "nexus":
@@ -488,29 +503,32 @@ def quadro_reprogramar():
                                                                           else "a fila está vazia") + ".")
             return render_template("pcm/quadro.html", **ctx), 400
         Q.salvar_no_nexus(cfg, sem["week"], linhas, quem, Q.tarefas_por_os(sem))
-        return redirect(na_raiz("/t/pcm/quadro?") + urlencode(dict(volta, feito="salvo", n=len(linhas))), code=303)
+        return _depois(feito="salvo", n=len(linhas))
     if dest["id"] != "atual":
         ctx = _ctx_quadro(cfg, volta, erro="Esta semana não aceita gravar reprogramação: " + dest["texto"])
         return render_template("pcm/quadro.html", **ctx), 400
     itens_json = json.dumps(itens if isinstance(itens, list) else [], ensure_ascii=False)
     if not f.get("confirmo"):
         return render_template("pcm/reprogramar.html", **_ctx_reprogramar(cfg, sem["week"], linhas, problemas,
-                                                                          itens_json))
+                                                                          itens_json,
+                                                                          volta_equipe=volta_equipe))
     if problemas or not linhas:
         return render_template("pcm/reprogramar.html", **_ctx_reprogramar(
-            cfg, sem["week"], linhas, problemas, itens_json, erro="Nada foi gravado.")), 400
+            cfg, sem["week"], linhas, problemas, itens_json, erro="Nada foi gravado.",
+            volta_equipe=volta_equipe)), 400
     try:
         res = Q.aplicar_na_semana_em_curso(cfg, sem["week"], linhas, quem, f.get("sha_visto") or "",
                                            apagar_sem_semana=f.get("apagar") == "1", ativos=Q.tarefas_por_os(sem))
     except (Q.QuadroErro, PB.PublicacaoErro) as ex:
         return render_template("pcm/reprogramar.html", **_ctx_reprogramar(
-            cfg, sem["week"], linhas, problemas, itens_json, erro=f"Não gravei: {ex}.")), 409
+            cfg, sem["week"], linhas, problemas, itens_json, erro=f"Não gravei: {ex}.",
+            volta_equipe=volta_equipe)), 409
     except Exception as ex:      # noqa: BLE001 — rede, GitHub fora: a tela diz e nada muda
         return render_template("pcm/reprogramar.html", **_ctx_reprogramar(
             cfg, sem["week"], linhas, problemas, itens_json,
-            erro=f"O GitHub não respondeu ({type(ex).__name__}): confira o repositório antes de tentar de novo.")), 502
-    return redirect(na_raiz("/t/pcm/quadro?") + urlencode(dict(volta, feito="aplicado", n=len(linhas),
-                                                       commit=res.get("commit") or "")), code=303)
+            erro=f"O GitHub não respondeu ({type(ex).__name__}): confira o repositório antes de tentar de novo.",
+            volta_equipe=volta_equipe)), 502
+    return _depois(feito="aplicado", n=len(linhas), commit=res.get("commit") or "")
 
 
 def quadro_reprogramacoes():
@@ -1561,13 +1579,14 @@ def _ctx_quadro(cfg, args, erro: str | None = None) -> dict | None:
                 rp_ok=_ok_reprogramacoes(args) if dest["id"] == "atual" else None)
 
 
-def _ctx_reprogramar(cfg, semana: str, linhas: list, problemas: list, itens_json: str, erro: str | None = None) -> dict:
+def _ctx_reprogramar(cfg, semana: str, linhas: list, problemas: list, itens_json: str, erro: str | None = None,
+                    volta_equipe: str = "") -> dict:
     atual = Q.ler_atual(cfg)
     novo, res = ("", {"saem": [], "saem_outra_semana": []})
     if not atual["erro"] and linhas:
         novo, res = Q.novo_texto_atual(atual["texto"], semana, linhas)
     return {"semana": semana, "linhas": linhas, "problemas": problemas, "itens_json": itens_json, "atual": atual,
-            "novo": novo, "res": res, "erro": erro}
+            "novo": novo, "res": res, "erro": erro, "volta_equipe": volta_equipe}
 
 
 # ── as reprogramações da semana em curso (19/10/2026, `quadro_reprogramacoes`) ─────────────────────────────────────
