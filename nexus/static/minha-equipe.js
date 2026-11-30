@@ -15,7 +15,8 @@
    - o "Pedir a um setor": a janela da usina (a aba Pedir da conversa da usina, a do prontuário) ou a Nova demanda do alto;
      os campos são os do comando/demandas.js (NexusDemandaNova). Na janela da usina o formulário vai por trás e a resposta
      (depois do 303) é a janela de novo, com o aviso; o do alto vai do jeito de sempre e volta para esta página;
-   - a OS das listas abre o card dela por cima (o mesmo do Painel, `.cr-os`). */
+   - a OS das listas abre o card dela por cima (o mesmo do Painel, `.cr-os`);
+   - as OS em verificação chegam depois da página, pela rota do Painel (o pedido da página não lê o Fracttal). */
 (function () {
   'use strict';
   var raiz = document.querySelector('[data-me]');
@@ -170,6 +171,52 @@
     ev.preventDefault();
     NexusOsCard.abrirFolio(b.getAttribute('data-folio'), {folio: b.getAttribute('data-folio'), status: ''});
   });
+
+  // ── as OS em verificação, DEPOIS da página (revisão de 30/11/2026) ──────────────────────────────────────────
+  // a lista é o pedaço da rota do Painel (`responsaveis_verificacao`, `_resp_verificacao.html`): saber quem é do COS lê o
+  // pessoal do Fracttal quando a cópia de 1 h dele está fria, e o pedido da página não pode esperar o Fracttal. Aqui a
+  // lista só se vê (a OS abre o card); concluir e baixar o PDF ficam no Painel, onde o script deles mora
+  var verif = raiz.querySelector('[data-me-verif]');
+  if (verif) {
+    var vCorpo = verif.querySelector('[data-me-verif-corpo]'), vN = verif.querySelector('[data-me-verif-n]');
+    var pendN = raiz.querySelector('[data-me-pend-n]'), tentativas = 0;
+    // a 1ª leitura vai logo (como o número do Painel; a página aberta numa aba por trás também), a nova tentativa da fila
+    // ainda não lida espera a aba à vista
+    var depois = function () {
+      if (document.visibilityState === 'visible') { lerVerif(); return; }
+      var aoVoltar = function () {
+        if (document.visibilityState !== 'visible') return;
+        document.removeEventListener('visibilitychange', aoVoltar);
+        lerVerif();
+      };
+      document.addEventListener('visibilitychange', aoVoltar);
+    };
+    var lerVerif = function () {
+      fetch(verif.getAttribute('data-me-verif-url'), {credentials: 'same-origin'}).then(function (r) {
+        if (r.redirected && /\/entrar/.test(r.url)) throw new Error('sessão');
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      }).then(function (html) {
+        vCorpo.innerHTML = html;
+        // o cabeçalho do pedaço (o nome do responsável) já está na página: fica a frase dele ("N esperando concluir ·
+        // fila do Fracttal lida às ...")
+        var cab = vCorpo.querySelector('.cr-jan-cab'), frase = cab && cab.querySelector('.mudo');
+        var n = vCorpo.querySelectorAll('tr[data-pv-wo]').length, lendo = !!vCorpo.querySelector('.cn-erro');
+        if (cab) cab.remove();
+        vN.textContent = lendo ? '· a fila ainda está sendo lida neste servidor'
+          : '· ' + (frase ? frase.textContent : n + ' esperando concluir');
+        if (pendN) pendN.textContent = String((+pendN.getAttribute('data-me-pend-n') || 0) + n);
+        if (lendo && ++tentativas < 10) setTimeout(depois, 30000);        // como no Painel: a fila chega em minutos
+      }).catch(function () { vN.textContent = '· não consegui ler a fila agora'; });
+    };
+    lerVerif();
+    vCorpo.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-pv-os]'), tr = b && b.closest('tr[data-pv-wo]');
+      if (!tr || !window.NexusOsCard) return;
+      ev.preventDefault();
+      NexusOsCard.abrir(tr.getAttribute('data-pv-wo'), {status: 'Em Verificação', folio: tr.getAttribute('data-pv-folio')});
+    });
+  }
 
   // ── o "Pedir a um setor" ────────────────────────────────────────────────────────────────────────────────────
   var jan = document.getElementById('me-jan');

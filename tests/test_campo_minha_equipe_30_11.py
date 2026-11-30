@@ -86,8 +86,10 @@ def pagina(app, tela, tmp_path, monkeypatch):
         pedidos.append(pid)
         return dict(ONDE)
     monkeypatch.setattr(ET, "posicoes_do_responsavel", onde)
+    # a fila da rota do Painel (`responsaveis_verificacao`), que a página pede DEPOIS de abrir
     monkeypatch.setattr(T, "_verificacao_das", lambda nomes: {
-        "r": {"lista": [{"os": "777", "usina": "Altair", "espera_d": 2}] if "Altair" in nomes else [], "fora": 0},
+        "r": {"lista": [{"os": "777", "id_wo": 9777, "usina": "Altair", "espera_d": 2, "espera": "2 d", "titulo": "T"}]
+              if "Altair" in nomes else [], "fora": {"etiqueta": 0, "cos": 0}},
         "pronta": True, "lida": "07/10 09:00", "cos": None, "erro_cos": ""})
     return pedidos
 
@@ -131,12 +133,36 @@ def test_a_minha_equipe_do_responsavel(pagina, logado):
     backlog = _bloco(html, "Backlog")
     assert "OS 18877" in backlog and "OS 18900" not in backlog            # a da Coração 1 não é dele
     assert "Não couberam na semana" in backlog and "19600" in backlog and "19601" not in backlog
-    assert "OS 777" in _bloco(html, "Pendências") and "Em verificação" in _bloco(html, "Pendências")
+    # as OS em verificação chegam depois da página, pela rota do Painel (o mesmo pedaço da janela de lá)
+    pend = _bloco(html, "Pendências")
+    assert "Em verificação" in pend and "OS 777" not in pend
+    assert 'data-me-verif-url="/t/campo/responsaveis/verificacao?responsavel=Ciclano+Chefe"' in pend
+    lista = logado.get("/t/campo/responsaveis/verificacao", query_string={"responsavel": CICLANO}).get_data(as_text=True)
+    assert "OS 777" in lista and 'data-pv-wo="9777"' in lista
     # a coluna da posição: o pedaço do Mapa de equipe, montado para a pessoa do responsável (91), e a rota que a relê
     assert pagina == [91] and "Nenhum técnico desta equipe usa o Nexus Field ainda." in html
     assert 'data-me-onde-url="/t/campo/responsaveis/equipe/onde?responsavel=Ciclano+Chefe"' in html
     # o "Abrir no Quadro da semana" com as equipes dele
     assert "/t/pcm/quadro?semana=2026-W41&amp;equipe=SP+Norte+01&amp;equipe=SP+Norte+02" in html
+
+
+def test_o_pedido_da_pagina_nao_le_o_fracttal(pagina, logado, monkeypatch):
+    """A regra do plano: nenhum pedido ao Fracttal no pedido da página. As OS em verificação passam por quem é do COS
+    (`_verificacao_das` -> `criadores_cos` -> `fracttal_pessoal.ler_pessoal`), que lê o pessoal do Fracttal quando a cópia
+    de 1 h dele está fria (depois de cada deploy): a página não os chama, e a lista chega depois, pela rota do Painel."""
+    from nexus.cadastro import fracttal_pessoal
+    chamadas = []
+
+    def nao_pode(*a, **k):
+        chamadas.append(a)
+        raise RuntimeError("leu o Fracttal no pedido da página")
+    monkeypatch.setattr(fracttal_pessoal, "ler_pessoal", nao_pode)
+    monkeypatch.setattr(T, "_verificacao_das", nao_pode)
+    html = _html(logado, responsavel=CICLANO)
+    pend = _bloco(html, "Pendências")
+    assert chamadas == []
+    assert "Em verificação" in pend and "lendo a fila da Aprovação de OS" in pend
+    assert 'data-me-verif-url="/t/campo/responsaveis/verificacao?responsavel=Ciclano+Chefe"' in pend
 
 
 def test_todos_ou_sem_responsavel_volta_ao_painel(pagina, logado):

@@ -8,9 +8,11 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
 [...] vai marcar as OS desse lugar na programação semanal"; "Dinamismo e garanta que o back-end está bom".
 
 Nenhuma regra de dado nova: cada número vem da tela dona (o Quadro do PCM pelo `_ctx_quadro` com o recorte das usinas
-dele, a Visão do responsável, o Radar de Backlog do Acompanhamento PCM, a fila da Aprovação de OS, o Mapa de equipe) e
-as contas puras moram em `nexus/campo/minha_equipe.py`. Cada fonte no `try` dela, como o `campo_resp._ler_fonte`: a que
-falha vira um aviso curto no bloco dela e a página abre com as outras. Nada aqui lê o Fracttal (só as cópias)."""
+dele, a Visão do responsável, o Radar de Backlog do Acompanhamento PCM, o Mapa de equipe) e as contas puras moram em
+`nexus/campo/minha_equipe.py`. Cada fonte no `try` dela, como o `campo_resp._ler_fonte`: a que falha vira um aviso curto
+no bloco dela e a página abre com as outras. Nada no pedido da página lê o Fracttal (só as cópias): as OS em verificação
+chegam DEPOIS dela, pela rota do Painel (`responsaveis_verificacao`), porque quem é do COS (`_verificacao_das` ->
+`criadores_cos`) lê o pessoal do Fracttal quando a cópia de 1 h dele está fria (depois de cada deploy)."""
 from __future__ import annotations
 
 import logging
@@ -37,7 +39,7 @@ SEM_LOGIN = "Pedir a um setor exige o login de pessoa (Microsoft ou Fracttal)"
 _SO_DAQUI = ("responsavel", "ok", "erro")
 # o que cada fonte que falhou diz no bloco dela
 FONTES = {"cadastro": "o cadastro do Nexus", "quadro": "a semana do PCM", "backlog": "o Radar de Backlog (Gestão PCM)",
-          "verificacao": "as OS em verificação", "onde": "onde a equipe está agora", "pessoas": "os técnicos do cadastro"}
+          "onde": "onde a equipe está agora", "pessoas": "os técnicos do cadastro"}
 
 
 def _sem_acento(s) -> str:
@@ -159,7 +161,6 @@ def montar():
     """A resposta da rota: a página, ou o redirecionamento ao Painel quando não há UM responsável (Todos, vazio ou um
     nome que não é de responsável: a Minha equipe não abre com o dado de outro)."""
     from . import _comum, _responsavel_do_login, equipe_tela
-    from . import _verificacao_das as _verif     # pelo módulo: o teste dubla a fila
     from ...pcm import telas as PT
     from ..comando import _meu_hmac
     if session.get("via") == "cliente":
@@ -208,9 +209,7 @@ def montar():
     # o Radar diz a idade em `idade`; a ordem do `ME.backlog` lê `dias`
     backlog = (ME.backlog([dict(x, dias=x.get("idade")) for x in radar], vis, b.lig.usina_do_fracttal)
                if radar is not None and b else [])
-    verif = _fonte("verificacao", lambda: _verif({u["usina"] for u in usinas}), avisos)
-    em_verif = (verif["r"]["lista"] if verif and verif.get("pronta") else [])
-    pend = Q.filtrar_pendentes((sem or {}).get("pendentes") or [], filtros) if sem else []
+    pend =Q.filtrar_pendentes((sem or {}).get("pendentes") or [], filtros) if sem else []
     onde = _fonte("onde", lambda: equipe_tela.posicoes_do_responsavel(pid), avisos)
     if onde is None:
         onde = {"pode": False, "aviso": "Não consegui ler onde a equipe está agora: a coluna tenta de novo em 2 minutos.",
@@ -232,7 +231,9 @@ def montar():
                       "horas": round(sum(Q._num(p.get("duracao")) for p in pend), 1),
                       "grupos": (qctx["q"]["pendentes"] if sem else []),
                       "mostradas": bool(sem and qctx["q"]["pend_mostradas"])},
-        pendencias=ME.pendencias(usinas, em_verif), verif=verif or {}, sem_usina=conta["sem_usina"],
+        # as atrasadas aqui; as em verificação chegam depois da página (o `url_verif`, a rota do Painel), como no Painel
+        pendencias=ME.pendencias(usinas, []), sem_usina=conta["sem_usina"],
+        url_verif="/t/campo/responsaveis/verificacao?" + urlencode({"responsavel": nome}),
         onde=onde, mostrar_equipe=True, volta_equipe=nome, avisos=avisos, fontes=FONTES,
         tem_login=bool(_meu_hmac()), sem_login=SEM_LOGIN, pode_janela=_pode_a_janela(), janela=_janela,
         aviso_pedido=_aviso_do_pedido(),

@@ -1550,8 +1550,15 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
      cópia ainda, "Lendo a Gestão PCM"), ligado pela usina do Fracttal (`lig.usina_do_fracttal`). A conta sobre as ~14 MB
      de tarefas só se refaz quando a cópia muda ou o dia vira. À parte, "Não couberam na semana" (as pendentes do Quadro
      recortadas): N tarefas de M usinas e as horas, com o dia, o turno e o Inserir na fila, como no Quadro.
-  6. **Pendências:** as atrasadas da Visão (`manutencao.todas_atrasadas`, a régua do Painel) e as OS em verificação pela
-     fila da Aprovação (`_verificacao_das`, a mesma do Painel; fila ainda não lida = o bloco diz).
+  6. **Pendências:** as atrasadas da Visão (`manutencao.todas_atrasadas`, a régua do Painel), na página; e as OS em
+     verificação DEPOIS dela, como no Painel: o JS pede a rota do Painel (`responsaveis_verificacao?responsavel=<nome>`,
+     o pedaço `_resp_verificacao.html`, a fila da Aprovação) e a põe no fim do bloco, com a frase de lá ("N esperando
+     concluir · fila do Fracttal lida às …"); fila ainda não lida = o bloco diz e tenta de novo a cada 30 s (até 10 vezes,
+     só com a aba à vista). Aqui a lista só se vê (a OS abre o card); Concluir e o PDF ficam no Painel, onde o script
+     deles mora. O filtro de equipe não vale nela (a rota é a do Painel: responsável, cliente e busca). **O pedido da
+     página nunca chama `_verificacao_das`** (revisão de 30/11/2026): quem é do COS (`criadores_cos`) lê o pessoal do
+     Fracttal (`fracttal_pessoal.ler_pessoal`) quando a cópia de 1 h está fria (a cada deploy) ou depois de uma leitura
+     que falhou, e a regra do plano é nenhum pedido ao Fracttal no pedido da página.
   7. **Onde a equipe está agora:** `equipe_tela.posicoes_do_responsavel` (seção do Mapa de equipe; a linha da LGPD
      `abriu_mapa` vai antes, ao montar a página e a cada releitura).
 - **A equipe escolhida vale nos blocos também** (o desenho: "a página volta com a equipe, as horas e as contas refeitas"):
@@ -1580,7 +1587,8 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   `demandas.abrir`.
 - **A OS das listas** abre o card dela por cima (`.cr-os`, o mesmo do Painel).
 - **Provar:** `tests/test_campo_minha_equipe_30_11.py` (o recorte, o filtro, as horas, a linha sem usina, a volta ao
-  Painel, o portão, o Quadro do PCM igual sem o recorte, o Pedir com e sem pessoa e a volta da demanda); as contas em
+  Painel, o portão, o Quadro do PCM igual sem o recorte, o Pedir com e sem pessoa, a volta da demanda e
+  `test_o_pedido_da_pagina_nao_le_o_fracttal`: o `ler_pessoal` e o `_verificacao_das` que estouram e não são chamados); as contas em
   `tests/test_campo_minha_equipe_contas_30_11.py`; a coluna em `tests/test_campo_minha_equipe_onde_30_11.py`. O JS foi
   conferido no navegador (30/11/2026) com o app dos testes servido local: a marca por usina e por técnico, o teclado, a
   releitura (a marca seguiu o técnico que entrou na usina), a releitura que falha, o filtro (a escolha e o digitado com

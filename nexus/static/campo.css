@@ -2685,6 +2685,16 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-l-t span{font-size:12px;color:var(--mudo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .me-l-d{font-size:12px;font-weight:600;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .me-vazio,.me-nota{margin:6px 0 0;font-size:12.5px;color:var(--mudo)}
+/* as OS em verificação no bloco Pendências: o pedaço da rota do Painel (`_resp_verificacao.html`), lido depois da
+   página; aqui só se vê (concluir e o PDF ficam no Painel), e a tabela rola de lado no bloco estreito */
+.me-verif{margin-top:10px;padding-top:8px;border-top:1px solid var(--linha)}
+.me-verif-t{margin:0 0 6px;font-size:13px;color:var(--tinta)}
+.me-verif-t .mudo{font-size:12px}
+.me-verif .pv-tab-caixa{max-height:280px;overflow:auto}
+.me-verif .pv-tab{font-size:12px}
+.me-verif .pv-tab th:last-child,.me-verif .pv-tab td.pv-acoes{display:none}
+.me-verif .cr-jan-nota{font-size:11.5px;color:var(--mudo);margin:0 0 6px}
+.me-verif .cn-erro{font-size:12.5px}
 .me-pedir{all:unset;cursor:pointer;color:var(--mudo);font-size:16px;padding:2px;border-radius:6px}
 .me-pedir:hover{color:var(--verde-texto)}
 .me-pedir:focus-visible{outline:2px solid var(--foco);outline-offset:1px}

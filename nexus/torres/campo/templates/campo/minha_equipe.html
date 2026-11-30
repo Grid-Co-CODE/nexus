@@ -130,17 +130,21 @@
           {% endif %}
         </section>
 
-        {# Pendências: as atrasadas (a régua do Painel, mais de 10 dias) e as OSs em verificação esperando concluir (a fila
-           da Aprovação de OS, a mesma do Painel) #}
+        {# Pendências: as atrasadas (a régua do Painel, mais de 10 dias), aqui; e as OSs em verificação esperando concluir,
+           DEPOIS da página, pela rota do Painel (`responsaveis_verificacao`, o pedaço `_resp_verificacao.html`): saber
+           quem é do COS lê o pessoal do Fracttal quando a cópia de 1 h dele está fria, e o pedido da página não lê o
+           Fracttal (revisão de 30/11/2026; no Painel é igual: "Pense em como fazer isso sem pesar todo carregamento") #}
         <section class="me-bloco" aria-labelledby="me-b-pendencias">
-          <header><h3 id="me-b-pendencias"><i class="ph ph-warning-circle" aria-hidden="true"></i> Pendências</h3><span class="me-n gc-num">{{ pendencias|length }}</span></header>
-          {{ falhou('verificacao') }}
-          {% if verif and not verif.get('pronta') and not avisos.get('verificacao') %}<p class="me-vazio" role="status">A fila da Aprovação de OS ainda está sendo lida: as OS em verificação aparecem quando ela chegar.</p>{% endif %}
-          {% if pendencias %}<ul class="me-lista" tabindex="0" aria-label="As OS atrasadas e em verificação, a mais antiga em cima">{% for x in pendencias %}
+          <header><h3 id="me-b-pendencias"><i class="ph ph-warning-circle" aria-hidden="true"></i> Pendências</h3><span class="me-n gc-num" data-me-pend-n="{{ pendencias|length }}">{{ pendencias|length }}</span></header>
+          {% if pendencias %}<ul class="me-lista" tabindex="0" aria-label="As OS atrasadas, a mais antiga em cima">{% for x in pendencias %}
             <li><div class="me-l-t"><b>{{ os_card(x.os) }} · {{ x.usina }}</b><span>{{ x.texto }}</span></div>
               <span class="me-l-d cn-t-{{ 'alerta' if x.situacao == 'Atrasada' else 'neutro' }}">{{ x.situacao }}{% if x.dias is not none %} · {{ x.dias }} d{% endif %}</span>{{ pedir(x.usina_id, x.os, x.usina) }}</li>{% endfor %}</ul>
-          {% else %}<p class="me-vazio">Nenhuma OS atrasada ou em verificação.</p>{% endif %}
-          {% if verif.get('lida') %}<p class="me-nota mudo">Fila da Aprovação lida em {{ verif.lida }}.</p>{% endif %}
+          {% else %}<p class="me-vazio">Nenhuma OS atrasada.</p>{% endif %}
+          <div class="me-verif" data-me-verif data-me-verif-url="{{ url_verif|na_raiz }}">
+            <p class="me-verif-t"><b>Em verificação</b> <span class="mudo" data-me-verif-n role="status">· lendo a fila da Aprovação de OS…</span></p>
+            <div data-me-verif-corpo></div>
+            <p class="me-nota mudo">A fila das usinas do responsável, a mesma do Painel{% if equipe_atual %} (o filtro de equipe não vale aqui){% endif %}. Concluir e baixar o PDF: no <a class="cn-link" href="{{ url_painel|na_raiz }}">Painel</a>, em "OSs em verificação".</p>
+          </div>
         </section>
       </div>
     </div>
