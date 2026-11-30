@@ -155,8 +155,8 @@ de 4.989 px com 40 linhas de validação (uma por item, cinco campos cada). Fico
   comunicação que o COS registrou só nos inversores com furo (desde 24/11, abaixo); sem justificativa no COS, **vermelho** = a usina
   toda sem dado no dia (o item "UFV toda", ou todos os equipamentos de geração) e **laranja** = parcial, um inversor ou
   alguns (3ª rodada: "vermelho total é porque caiu a usina inteira [...] tal cor, é porque caiu parcialmente"); com um
-  **traço azul embaixo**, o COS tem uma queda curta no dia, que não justifica; **vazado** = falta só IPOA ou GHI;
-  **azul** = a usina toda justificada por queda (a regra do R01; a queda que pegou só parte da usina, com o resto da
+  **traço branco embaixo** (azul até 30/11), o COS tem uma queda curta no dia, que não justifica; **vazado** = falta só IPOA ou GHI;
+  **branco** (azul até 30/11/2026, abaixo) = a usina toda justificada por queda (a regra do R01; a queda que pegou só parte da usina, com o resto da
   geração com dado, é verde desde 24/11); **verde cheio** = completo OU validado, a mesma cor ("a validação já
   tem que ser automática [...] teve todas as gerações, automaticamente vai ficar verde": o dia com todo o dado é o
   validado automático; o motivo da equipe continua para o furo que não tem dado).
@@ -221,9 +221,9 @@ de 23/11: a Nova Xavantina 1 tinha 16 dias roxos e 6 azuis, e nenhum dos dois er
   roxo, e o dos outros não. O verde-água foi testado e some ao lado do verde na tira de 11 px: ficou o rosa, que nenhuma
   outra cor da tira usa (no mapa ele é o "valor anômalo", por isso o mapa não o usa para isto).
 - **A queda parcial** ("a queda foi parcial"; escolha dele: verde, a queda no detalhe). De 01 a 05/11 o "Desligamento de
-  usina" justificava 15 inversores e os outros 10 tinham dado: o dia saía azul, como se a usina toda tivesse caído. Agora,
+  usina" justificava 15 inversores e os outros 10 tinham dado: o dia saía da cor da queda, como se a usina toda tivesse caído. Agora,
   com algum equipamento de geração com dado no dia (`o` ou `a`), o dia é completo (verde) e o `title` diz quem a queda
-  justificou; o azul é a usina toda parada pela queda.
+  justificou; o branco é a usina toda parada pela queda.
 - **O peso** ("ele mostra por quantidade e não tá adiantando muito [...] Apollo só tem 3 usinas, as 3 estão com furo [...]
   tem que mostrar esse peso"; escolha dele, entre esta e a % das usinas com furo: a % dos dias das usinas). A barra é dias
   com furo pendente ÷ (usinas × dias verificados), de 0 a 100%: a Thopen, com 98 usinas, não esmaga quem tem 3. Na prova
@@ -237,6 +237,43 @@ de 23/11: a Nova Xavantina 1 tinha 16 dias roxos e 6 azuis, e nenhum dos dois er
   `test_a_tela_separa_o_bd_pesa_o_cliente_e_da_o_alcance_da_comunicacao`. Nova Xavantina 1 depois: 01 a 05 e 09/11
   verdes (o `title` diz "justificado por queda: 15 equipamentos (Inversor 2.1 a 3.5)"), 06 a 08 e 10 a 22/11 rosa (Inversor
   2.4); o IPOA desses dias no mapa sai vermelho, não roxo.
+
+**O desenho de 30/11/2026** (Levi: "começa a fazer aí"; quatro pedidos de uma vez):
+- **A queda que justifica é BRANCA** (o azul "tem um tom muito parecido com falha de comunicação por usina [...] bota um
+  branco, que dá esse sentido de vazio"). Na tira, no mapa, na linha do COS, no traço da queda curta e na etiqueta
+  "explica o dia": o token `--papel` (branco nos dois temas; na tela, o branco do vazio) com contorno `--mudo`, que o
+  mostra no tema claro (o `--linha-forte` sumia no branco). Nenhum azul (`--info-cheio`) sobrou no CSS da tela.
+- **"ETM com problema"** ("Tá dizendo aí para clicar no dia do furo [...] A gente pode ser melhor que isso [...] um botão
+  para ETM com problema. E aí todos os dias que tiver furo na ETM vão ser desconsiderados, porque a gente já está de olho
+  nisso"). No detalhe, logo acima do mapa, um botão: põe o motivo novo `etm_problema` (`furos_conf.MOTIVOS`) no item
+  inteiro do IPOA e do GHI do MÊS da tela (a entrada "@mês": a que vale para todos os meses, um comentário por exemplo,
+  fica como está), então os dias que ainda vão aparecer no mês também deixam de contar; o item validado em parte recebe
+  só os dias pendentes. Só o mês, de propósito: em outro mês a estação pode estar boa, e o furo tem de aparecer. Marcado,
+  o lugar diz quem e quando, e o "Desfazer" tira. O motivo também está na lista da barra (só para a ETM). A frase da barra
+  virou o caminho dos outros motivos.
+- **As OS de coleta da usina** ("ver se tem algum OS de coleta em aberto ou que foi feito esse mês [...] criada ou
+  finalizada naquele mês que a gente está observando"). Seção "OS de coleta" no detalhe, depois do que o COS registrou:
+  `/coletas/furos/r01/os?mes=` (`furos_os.os_de_coleta`) lê a lista central de OS do OS Creator (só no servidor; no PC a
+  tela diz isso) e devolve, por usina, as abertas de qualquer data e as criadas ou concluídas no mês (datas em Brasília;
+  a cancelada fica fora). OS de coleta = título com "coleta" e "dados" (o card "Geração e ETM" do OS Creator) ou qualquer
+  OS na estação meteorológica. A usina da OS é a do começo do código do ativo ("RNGD-CTS100-ESTM1" -> "RNGD-CTS100"), e o
+  código vem do cadastro do Nexus: a aba do BD -> usina pelo de-para publicado ("BD_* · aba"), a usina -> `codigo` e o
+  "Fracttal · Classificação 1" (`furos_fonte.ler_cadastro`, a chave `cad` de cada usina na conta). O clique na OS abre o
+  card dela (`NexusOsCard`).
+- **Criar OS de coleta** ("um botão que a gente consiga criar uma OS de ETM ou uma OS de recoleta, de acordo com o OS
+  Creator Web ali na parte da performance [...] apareceria um card na tela com essas opções"). Não existe OS "de recoleta"
+  no Fracttal: são as duas OS do card "Geração e ETM" do OS Creator (Performance), a de ETM (`[ETM] - Coleta e análise de
+  dados`, na estação) e a da usina inteira, a recoleta (`[Usina] - Coleta e análise de dados de geração`). O card monta a
+  observação com os furos do mês (editável) e abre o OS Creator em outra aba já preenchido (`/os/performance/criar?frase=
+  coleta de dados de geracao&usina=<a usina do Fracttal>&modo=etm|usina&obs=...&origem=furos-de-coleta`; a usina é o meio da
+  Classificação 1, "RenoGrid - Crateús 1 - CE" -> "Crateús 1", como o OS Creator a lista pela árvore de ativos): o responsável, a
+  data e o Criar são os de lá, com o login do Fracttal de quem cria. Para a observação entrar no modo Usina (o ativo da
+  planta não tem nome fixo), o `perf.js` do OS Creator passou a pôr a observação do link no ativo único do modo (ETM,
+  Usina) quando o link não diz o ativo.
+- Prova: `tests/test_coletas_furos_r01.py` (`test_etm_com_problema_...`, `test_as_os_de_coleta_da_usina_no_mes`,
+  `test_o_cadastro_liga_a_aba_a_usina_e_ao_fracttal`, `test_a_rota_das_os_de_coleta`, `test_o_card_criar_os_...`,
+  `test_a_queda_que_justifica_e_branca`) e a bancada (banco real, CSV do COS de 24/11, 3 OS de EXEMPLO porque a lista
+  central só existe no servidor).
 
 **O COS na tela** (`furos_r01.ocorrencias_cos`, a chave `oc` de cada usina). Toda ocorrência do COS da usina que toca o
 mês verificado, normalizada ou em aberto (a aberta vai até a hora da conta), com início, fim, falha, equipamentos, OS, se

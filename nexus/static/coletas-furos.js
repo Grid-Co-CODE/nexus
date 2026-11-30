@@ -38,11 +38,16 @@
     { k: "os", l: "Parada com OS ou manutenção programada", ap: "both" },
     { k: "zero_real", l: "Zero real (geração confirmada, não é furo)", ap: "inv" },
     { k: "corrigido", l: "Dado já corrigido, não é falha", ap: "both" },
-    { k: "outro", l: "Outro (descreva no comentário)", ap: "both" }];
+    { k: "outro", l: "Outro (descreva no comentário)", ap: "both" },
+    // a estação em acompanhamento (30/11/2026): o botão "ETM com problema" do detalhe põe este motivo no IPOA e no GHI do mês
+    { k: "etm_problema", l: "ETM com problema, em acompanhamento (o furo da estação no mês não conta)", ap: "etm" }];
   var MOTL = {}; MOT.forEach(function (m) { MOTL[m.k] = m.l; });
   // o motivo curto, para a linha do mapa (o longo fica no `title` e na lista de escolha)
   var MOTC = { sem_ipoa: "sem sensor de IPOA", sem_ghi: "sem sensor de GHI", coleta_alt: "outra fonte", fora_op: "inoperante",
-    nao_mob: "não mobilizada", os: "parada com OS", zero_real: "zero real", corrigido: "já corrigido", outro: "outro" };
+    nao_mob: "não mobilizada", os: "parada com OS", zero_real: "zero real", corrigido: "já corrigido", outro: "outro",
+    etm_problema: "ETM com problema" };
+  // que motivo vale para que item: "etm" é o IPOA e o GHI juntos
+  function cabe(mo, t) { return mo.ap === "both" || mo.ap === apOf(t.tipo) || (mo.ap === "etm" && kindLbl(t.tipo) === "ETM"); }
   var UFVN = "Furo de coleta da UFV toda";
   var isGen = function (e) { return e.nome !== "IPOA" && e.nome !== "GHI"; };
   var kindLbl = function (t) { return (t === "IPOA" || t === "GHI") ? "ETM" : "Geração"; };
@@ -362,9 +367,9 @@
       else if (tem) { x.s = "c"; dV++; }
       else if (p.eqs.some(function (e) { return e.st[k] === "e"; })) {
         // a queda que pegou só parte da usina (Levi, 24/11/2026: "a queda foi parcial"; na Nova Xavantina 1, de 01 a 05/11,
-        // 10 dos 25 inversores com dado e o "Desligamento de usina" justificando os outros 15 saía azul, como se a usina
+        // 10 dos 25 inversores com dado e o "Desligamento de usina" justificando os outros 15 saía da cor da queda, como se a usina
         // toda tivesse caído): com algum equipamento de geração com dado no dia, é completo; quem caiu fica no `title` e
-        // no mapa do mês. O azul fica para a queda da usina toda
+        // no mapa do mês. O branco (era azul até 30/11/2026) fica para a queda da usina toda
         if (p.eqs.some(function (e) { return isGen(e) && "oa".indexOf(e.st[k]) >= 0; })) {
           x.jp = p.eqs.filter(function (e) { return e.st[k] === "e"; }).map(function (e) { return e.nome; }); dJp++;
         } else { x.s = "e"; dJ++; }
@@ -747,8 +752,8 @@
     h += '<div class="fr-rola"><table class="fr-heat"><thead><tr><th></th>' + days.map(function (d) { return '<th class="gc-num">' + d + "</th>"; }).join("") + "</tr></thead><tbody>";
     if ((p.oc || []).length) {
       h += '<tr class="fr-heat-cos"><th>COS</th>' + days.map(function (d, i) {
-        // a linha do COS pela causa: roxo, falha de comunicação; azul, queda que justifica (6 h ou mais de sol); contorno
-        // azul, queda curta; cinza, outra ocorrência (string, tracker)
+        // a linha do COS pela causa: roxo, falha de comunicação; branco, queda que justifica (6 h ou mais de sol); contorno
+        // branco, queda curta; cinza, outra ocorrência (string, tracker)
         var js = m.ocd[i], oc = p.oc, cls = !js.length ? "fr-c-nada" : js.some(function (j) { return ehCom(oc[j]); }) ? "fr-c-m" :
           js.some(function (j) { return oc[j][5] === "s" && solNoDia(p, j, d) >= 6; }) ? "fr-c-e" :
           js.some(function (j) { return oc[j][5] === "s"; }) ? "fr-c-qc" : "fr-c-cos";
@@ -776,7 +781,7 @@
     var um = isel === 1 ? m.items.filter(function (t) { return Object.keys(SEL[id + "|" + t.nome] || {}).length; })[0] : null;
     var att = 'data-id="' + esc(id) + '"', des = nsel ? "" : " disabled";
     h += '<div class="fr-acao" ' + att + '><span class="fr-acao-n">' + (nsel ? "<b>" + nsel + "</b> " + (nsel === 1 ? "dia marcado" : "dias marcados") + (isel > 1 ? " em " + isel + " itens" : um ? " em " + esc(um.tipo === "UFV" ? "usina toda" : um.nome) : "") :
-      '<span class="mudo">Clique nos dias com furo do mapa, ou no nome da linha, para marcar.</span>') + "</span>" +
+      '<span class="mudo">Outro motivo: marque no mapa os dias (ou o nome da linha) e escolha abaixo.</span>') + "</span>" +
       '<select class="gc-campo fr-sel" data-a="amot" ' + att + des + ' aria-label="Motivo"><option value="">Motivo</option>' + MOT.map(function (x) { return '<option value="' + x.k + '">' + x.l + "</option>"; }).join("") + "</select>" +
       '<select class="gc-campo fr-sel fr-sel--curto" data-a="avig" ' + att + des + ' aria-label="Vale para"><option value="m">só este mês</option><option value="*">todos os meses</option></select>' +
       '<input type="text" class="gc-campo fr-obs" data-a="aobs" ' + att + des + ' maxlength="2000" placeholder="Comentário (opcional)" aria-label="Comentário" value="' + esc(um && um.ent && um.ent.o ? um.ent.o : "") + '">' +
@@ -792,10 +797,165 @@
     if (isNaN(d)) return "";
     return (ent.q ? ent.q + " em " : "") + pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
   }
+  // ── "ETM com problema" (30/11/2026; Levi: "Tá dizendo aí para clicar no dia do furo [...] A gente pode ser melhor que
+  // isso [...] um botão para ETM com problema. E aí todos os dias que tiver furo na ETM vão ser desconsiderados, porque a
+  // gente já está de olho nisso"). Um clique põe o motivo no IPOA e no GHI do MÊS que está na tela, no item inteiro: os
+  // dias que ainda vão aparecer no mês também deixam de contar. Só o mês: em outro mês a estação pode estar boa (e o furo
+  // tem de aparecer). O item validado em parte (por dia) recebe só os dias pendentes.
+  function itensEtm(m) { return m.items.filter(function (t) { return kindLbl(t.tipo) === "ETM"; }); }
+  function etmMarcada(p, t) {
+    var e = getEntry(p, t.nome);
+    if (!e) return false;
+    return e.dm && e.dm[MONTH] ? Object.keys(e.dm[MONTH]).some(function (d) { return e.dm[MONTH][d] === "etm_problema"; }) : e.r === "etm_problema";
+  }
+  // a entrada SÓ deste mês do item: a que vale para todos os meses (um comentário, por exemplo) fica como está
+  function doMes(p, n) {
+    var ref = entryRef(p, n), k = ckey(p, n);
+    if (!ref) return ensure(p, n, false);
+    var c = CONF[ref];
+    if (c.v === MONTH) return c;
+    CONF[k + "@" + MONTH] = { r: "", v: MONTH, o: c.o || "", t: "" };
+    return CONF[k + "@" + MONTH];
+  }
+  function marcarEtm(p, m) {
+    var feitos = [];
+    itensEtm(m).forEach(function (t) {
+      if (!t.pi.length) return;
+      feitos.push(t.nome);
+      if (t.nv) { setDays(p, t.nome, t.idx.map(function (k) { return p.days[k]; }), t.pi.map(function (k) { return p.days[k]; }), "etm_problema"); return; }
+      var c = doMes(p, t.nome);
+      c.r = "etm_problema";
+      if (c.dm) { delete c.dm[MONTH]; if (!Object.keys(c.dm).length) delete c.dm; }
+      touch(c);
+    });
+    return feitos;
+  }
+  function tirarEtm(p, m) {
+    itensEtm(m).forEach(function (t) {
+      var ref = entryRef(p, t.nome), e = ref ? CONF[ref] : null;
+      if (!e) return;
+      if (e.dm && e.dm[MONTH]) {
+        var ds = Object.keys(e.dm[MONTH]).filter(function (d) { return e.dm[MONTH][d] === "etm_problema"; }).map(Number);
+        if (ds.length) setDays(p, t.nome, t.idx.map(function (k) { return p.days[k]; }), ds, "");
+        return;
+      }
+      if (e.r !== "etm_problema") return;
+      setConf(p, t.nome, "");
+      // a entrada do mês que só repetia o comentário da que vale para todos os meses sai junto
+      var base = ckey(p, t.nome), c = CONF[ref];
+      if (c && ref !== base && CONF[base] && !c.r && !c.dm && (c.o || "") === (CONF[base].o || "")) delete CONF[ref];
+    });
+  }
+  function acaoEtm(p, m, id) {
+    var et = itensEtm(m);
+    if (!et.length) return "";
+    var att = 'data-id="' + esc(id) + '"', mar = et.filter(function (t) { return etmMarcada(p, t); });
+    var pend = et.filter(function (t) { return t.pi.length; }), dias = {};
+    pend.forEach(function (t) { t.pi.forEach(function (k) { dias[k] = 1; }); });
+    var nomes = function (ts) { return ts.map(function (t) { return t.nome; }).join(" e "); };
+    if (mar.length && !pend.length) {
+      var ent = getEntry(p, mar[0].nome);
+      return '<div class="fr-acao-etm fr-acao-etm--on"><i class="ph ph-binoculars" aria-hidden="true"></i><span><b>ETM com problema em ' + mlabel(MONTH) +
+        "</b>: os furos de " + nomes(mar) + " não contam neste mês." + (quando(ent) ? ' <small class="mudo">Marcado por ' + esc(quando(ent)) + ".</small>" : "") +
+        '</span><button type="button" class="gc-btn gc-btn--fantasma fr-mini" data-a="etm-tirar" ' + att + ">Desfazer</button></div>";
+    }
+    if (!pend.length) return "";
+    var n = Object.keys(dias).length;
+    return '<div class="fr-acao-etm"><button type="button" class="gc-btn gc-btn--contorno fr-mini" data-a="etm" ' + att +
+      ' title="Põe o motivo “ETM com problema” no IPOA e no GHI de ' + mlabel(MONTH) + ', no mês inteiro: os dias com furo da estação deixam de contar, inclusive os que ainda vão aparecer no mês">' +
+      '<i class="ph ph-binoculars" aria-hidden="true"></i>ETM com problema</button><span class="mudo">' + nomes(pend) + " com furo em " + n + (n === 1 ? " dia" : " dias") +
+      ". Já está sendo acompanhada? Um clique e a estação deixa de contar como furo neste mês.</span></div>";
+  }
+  // ── as OS de coleta da usina (30/11/2026; Levi: "ver se tem algum OS de coleta em aberto ou que foi feito esse mês
+  // [...] criada ou finalizada naquele mês que a gente está observando"). Uma leitura por mês para a tela inteira
+  // (`/coletas/furos/r01/os`, a lista central de OS do OS Creator, só no servidor); o clique na OS abre o card dela.
+  var OSM = {};
+  function lerOs(mes) {
+    if (OSM[mes]) return;
+    OSM[mes] = { estado: "lendo", por: {} };
+    nexusPedir(CFG.os + "?mes=" + encodeURIComponent(mes)).then(function (r) {
+      OSM[mes] = { estado: r.ok ? "ok" : "aviso", por: r.por_usina || {}, aviso: r.aviso || "" }; render();
+    }, function (e) { OSM[mes] = { estado: "aviso", por: {}, aviso: e.message || "Não consegui ler as OS." }; render(); });
+  }
+  function osItem(x) {
+    var tom = !x.aberta ? "ok" : /verifica/i.test(x.status) ? "info" : "alerta";
+    var quando = (x.criada ? "criada em " + x.criada.slice(0, 5) : "") + (x.fim ? " · concluída em " + x.fim.slice(0, 5) : "") + (x.tecnico ? " · " + esc(x.tecnico) : "");
+    return '<li><button type="button" class="fr-os-item" data-os-wid="' + esc(x.wid) + '" data-os-folio="' + esc(x.folio) + '" data-os-status="' + esc(x.status) +
+      '" title="Abrir o card da OS ' + esc(x.folio) + '"><b class="gc-num">OS ' + esc(x.folio) + '</b><span class="fr-os-tipo">' + esc(x.tipo === "Usina" ? "Recoleta" : x.tipo) +
+      '</span><span class="fr-os-tit">' + esc(x.titulo) + '</span><span class="gc-status gc-status--' + tom + '">' + esc(x.status || "—") + '</span><small class="mudo">' + quando + "</small></button></li>";
+  }
+  function osColeta(p, m, id) {
+    lerOs(MONTH);
+    var o = OSM[MONTH] || {}, lst = (o.por || {})[id] || [], cod = (p.cad || {}).codigo;
+    var h = '<section class="fr-os"><div class="fr-os-topo"><h3 class="fr-h3">OS de coleta</h3><span class="mudo">abertas agora, ou criadas ou concluídas em ' + mlabel(MONTH) + "</span>" +
+      '<button type="button" class="gc-btn gc-btn--contorno fr-mini" data-a="os-criar" data-id="' + esc(id) + '"><i class="ph ph-plus" aria-hidden="true"></i>Criar OS de coleta</button></div>';
+    if (!cod) h += '<p class="mudo">Esta aba do BD não está ligada a uma usina no cadastro do Nexus (o de-para de Base › Metas e equipamentos): sem o código da usina não dá para achar as OS dela.</p>';
+    else if (o.estado === "lendo") h += '<p class="mudo">Lendo as OS da usina…</p>';
+    else if (o.estado === "aviso") h += '<p class="mudo">' + esc(o.aviso) + "</p>";
+    else if (!lst.length) h += '<p class="mudo">Nenhuma OS de coleta aberta, nem criada ou concluída em ' + mlabel(MONTH) + ".</p>";
+    else h += '<ul class="fr-os-lista">' + lst.map(osItem).join("") + "</ul>";
+    return h + "</section>";
+  }
+  // ── o card "Criar OS de coleta" (30/11/2026; Levi: "um botão que a gente consiga criar uma OS de ETM ou uma OS de
+  // recoleta, de acordo com o OS Creator Web ali na parte da performance [...] apareceria um card na tela com essas
+  // opções"). São as duas OS do card "Geração e ETM" do OS Creator (Performance): a de ETM (o ativo é a estação, título
+  // fixo "[ETM] - Coleta e análise de dados") e a da usina inteira, a recoleta ("[Usina] - Coleta e análise de dados de
+  // geração"). O card monta a observação com os furos do mês e abre o OS Creator já preenchido (usina, ativo, observação):
+  // o responsável, a data e o Criar são os de lá, com o login do Fracttal de quem cria.
+  var OS_TIPOS = {
+    etm: { nome: "OS de ETM", titulo: "[ETM] - Coleta e análise de dados", onde: "na estação meteorológica da usina", ativo: "Estação Meteorológica" },
+    usina: { nome: "OS de recoleta", titulo: "[Usina] - Coleta e análise de dados de geração", onde: "na usina inteira, uma OS só", ativo: "" }};
+  var DLG = { id: null, modo: "etm" };
+  function diasTxt(t, p) { return ranges(t.pi, p.days) + "/" + MONTH.split("-")[1]; }
+  function obsDaOs(p, m, modo) {
+    var cab = "Furos de coleta (Nexus), " + mlabel(MONTH) + ": ", partes = [];
+    if (modo === "etm") {
+      itensEtm(m).filter(function (t) { return t.pi.length; }).forEach(function (t) { partes.push(t.nome + " sem dado em " + diasTxt(t, p)); });
+      return partes.length ? cab + partes.join("; ") + ". Verificar a estação meteorológica e recoletar os dados." : "Estação meteorológica com problema na coleta de dados (Furos de coleta, Nexus). Verificar e recoletar.";
+    }
+    // os equipamentos com os MESMOS dias numa frase só ("39 equipamentos de geração sem dado em 01 a 22/11"), não um por um
+    var gen = m.pend.filter(function (t) { return kindLbl(t.tipo) === "Geração"; }), grupos = {}, ordem = [];
+    gen.forEach(function (t) {
+      var d = diasTxt(t, p);
+      if (!grupos[d]) { grupos[d] = []; ordem.push(d); }
+      grupos[d].push(t);
+    });
+    ordem.slice(0, 4).forEach(function (d) {
+      var ts = grupos[d], ufv = ts.filter(function (t) { return t.tipo === "UFV"; }), inv = ts.filter(function (t) { return t.tipo !== "UFV"; });
+      if (ufv.length) partes.push("usina toda sem dado em " + d);
+      if (inv.length === 1) partes.push(inv[0].nome + " sem dado em " + d);
+      else if (inv.length > 1 && inv.length <= 6) partes.push("Inversores " + inv.map(function (t) { return curto(t.nome); }).join(", ") + " sem dado em " + d);
+      else if (inv.length > 6) partes.push(inv.length + " equipamentos de geração sem dado em " + d);
+    });
+    if (ordem.length > 4) partes.push("e outros dias em " + (ordem.length - 4) + (ordem.length - 4 === 1 ? " grupo" : " grupos") + " de equipamentos");
+    return partes.length ? cab + partes.join("; ") + ". Recoletar os dados de geração." : "Recoletar os dados de geração da usina (Furos de coleta, Nexus).";
+  }
+  function abrirDlgOs(p, m, id) {
+    var etmPend = itensEtm(m).some(function (t) { return t.pi.length; }), genPend = m.pend.some(function (t) { return kindLbl(t.tipo) === "Geração"; });
+    DLG.id = id; DLG.modo = etmPend && !genPend ? "etm" : genPend ? "usina" : "etm";
+    $("fr-os-usina").textContent = p.usina + (p.cad && p.cad.fracttal ? " · " + p.cad.fracttal : "");
+    desenharDlgOs(p, m);
+    var d = $("fr-dlg-os");
+    if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+  }
+  function desenharDlgOs(p, m) {
+    $("fr-os-opcoes").innerHTML = ["etm", "usina"].map(function (k) {
+      var t = OS_TIPOS[k], on = DLG.modo === k;
+      return '<button type="button" class="fr-os-opcao" data-modo="' + k + '" aria-pressed="' + on + '"><b>' + t.nome + "</b><span>" + esc(t.titulo) + '</span><small class="mudo">' + t.onde + "</small></button>";
+    }).join("");
+    $("fr-os-obs").value = obsDaOs(p, m, DLG.modo);
+    $("fr-os-sem").hidden = !!(p.cad && p.cad.fracttal);
+  }
+  function linkDaOs(p) {
+    var t = OS_TIPOS[DLG.modo], q = { frase: "coleta de dados de geracao", usina: (p.cad && (p.cad.usina_fr || p.cad.fracttal)) || p.usina, modo: DLG.modo,
+      obs: $("fr-os-obs").value.trim().slice(0, 1500), origem: "furos-de-coleta" };
+    if (t.ativo) q.ativo = t.ativo;
+    return nexusRota("/os/performance/criar?" + new URLSearchParams(q).toString());
+  }
   function painel(p, m) {
     return '<div class="fr-painel"><div class="fr-painel-topo"><b>' + esc(p.usina) + '</b> <span class="mudo">' + esc(p.cliente) + (p.carteira && p.carteira !== "—" && p.carteira !== p.cliente ? " · " + esc(p.carteira) : "") + " · " + esc(p.src) +
       (p.supervisor ? " · supervisor " + esc(p.supervisor) : "") + (p.status ? " · " + esc(p.status) : "") + "</span></div>" +
-      ocorrencias(p, m, rid(p)) + mapa(p, m, rid(p)) + "</div>";
+      ocorrencias(p, m, rid(p)) + osColeta(p, m, rid(p)) + acaoEtm(p, m, rid(p)) + mapa(p, m, rid(p)) + "</div>";
   }
   var KAN = [["com", "m", "Comunicação da usina", "dCom", "resolver com o COS e coletar"],
     ["comi", "k", "Comunicação no inversor", "dComI", "resolver com o COS e coletar o inversor"],
@@ -865,7 +1025,7 @@
       m.items.forEach(function (t) {
         var s = SEL[id + "|" + t.nome] || {}, dias = Object.keys(s).map(Number);
         if (!dias.length) return;
-        if (!tirar && mot && mo.ap !== "both" && mo.ap !== apOf(t.tipo)) { recusados++; recusadosN.push(t.nome); return; }
+        if (!tirar && mot && !cabe(mo, t)) { recusados++; recusadosN.push(t.nome); return; }
         var gap = t.idx.map(function (k) { return p.days[k]; }), todos = gap.every(function (d) { return s[d]; });
         if (tirar) { if (todos) setConf(p, t.nome, ""); else setDays(p, t.nome, gap, dias, ""); }
         else if (mot) { if (todos) setConf(p, t.nome, mot, vig); else setDays(p, t.nome, gap, dias, mot); }
@@ -912,6 +1072,15 @@
         var obs = obsEl.value.trim();
         if (a === "aval" && !mot && !obs) { bx.querySelector("[data-a=amot]").focus(); recado("Escolha o motivo dos dias marcados.", true); return; }
         validarMarcados(p, m, id, mot, bx.querySelector("[data-a=avig]").value, obs === "" && !obsEl.defaultValue ? null : obs, a === "atirar");
+      } else if (a === "os-criar") {
+        abrirDlgOs(p, m, id);
+      } else if (a === "etm") {
+        var feitos = [];
+        mudar(function () { feitos = marcarEtm(p, m); });
+        recado(feitos.length ? "ETM com problema em " + mlabel(MONTH) + ": " + feitos.join(" e ") + " não contam mais como furo neste mês." : "Nada pendente na estação.");
+      } else if (a === "etm-tirar") {
+        mudar(function () { tirarEtm(p, m); });
+        recado("Desfeito: o furo da estação volta a contar em " + mlabel(MONTH) + ".");
       } else if (a === "all") { if (TODOS.has(id)) TODOS.delete(id); else TODOS.add(id); render(); }
       else if (a === "octodas") { if (OCTODAS.has(id)) OCTODAS.delete(id); else OCTODAS.add(id); render(); }
       else if (a === "sug") {
@@ -1020,7 +1189,32 @@
   // a conta é refeita no servidor a cada 10 min: a tela busca a nova de 5 em 5
   setInterval(function () { if (DB && !document.hidden) carregar(); }, 300000);
 
+  $("fr-tabela").addEventListener("click", function (e) {
+    var o = e.target.closest("[data-os-wid]");
+    if (!o) return;
+    e.stopPropagation();
+    if (window.NexusOsCard) NexusOsCard.abrir(o.getAttribute("data-os-wid"), { status: o.getAttribute("data-os-status") || "", folio: o.getAttribute("data-os-folio") });
+  }, true);
   $("fr-tabela").addEventListener("click", aoClicar);
+  (function () {
+    var d = $("fr-dlg-os"), fechar = function () { if (d.close) d.close(); else d.removeAttribute("open"); };
+    $("fr-os-opcoes").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-modo]"), p = porId(DLG.id);
+      if (!b || !p) return;
+      DLG.modo = b.getAttribute("data-modo");
+      desenharDlgOs(p, calc(p));
+    });
+    $("fr-os-abrir").addEventListener("click", function () {
+      var p = porId(DLG.id);
+      if (!p) return;
+      window.open(linkDaOs(p), "_blank", "noopener");
+      fechar();
+      recado("O OS Creator abriu em outra aba. Depois de criar, a OS aparece aqui em até 3 minutos.");
+      setTimeout(function () { delete OSM[MONTH]; render(); }, 180000);
+    });
+    [].forEach.call(d.querySelectorAll("[data-fechar]"), function (b) { b.addEventListener("click", fechar); });
+    d.addEventListener("click", function (e) { if (e.target === d) fechar(); });
+  })();
   $("fr-tabela").addEventListener("change", aoMudar);
   $("fr-tabela").addEventListener("input", aoMudar);
   $("fr-tabela").addEventListener("keydown", function (e) {

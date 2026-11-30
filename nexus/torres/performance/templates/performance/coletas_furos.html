@@ -21,11 +21,11 @@
     furo. Zero enquanto os outros inversores geraram também é furo. Parada com 6 horas ou mais entre 6h e 18h explica o
     dia. A OS 16493 e o cliente E1 ficam de fora. Na Ultragaz, valor acima de 5 vezes a mediana é coleta equivocada.</dd>
   {{ termo('A tira do mês') }}<dd>Um quadrado por dia, pela causa: verde, completo (todo o dado no dia: validado
-    automático), validado pela equipe, ou com parte da usina parada por uma queda que justifica e o resto com dado; azul,
+    automático), validado pela equipe, ou com parte da usina parada por uma queda que justifica e o resto com dado; branco,
     a usina toda justificada por queda; roxo, furo com falha de comunicação da usina no COS (a usina gerava e o dado não
     veio: resolver); rosa, a falha de comunicação que o COS registrou só nos inversores com furo, com o resto da
     geração com dado. Sem justificativa no COS: vermelho, a usina toda sem dado; laranja, parcial (um
-    inversor ou alguns); traço azul embaixo, o COS tem uma queda curta no dia, que não justifica; vazado, falta só o IPOA
+    inversor ou alguns); traço branco embaixo, o COS tem uma queda curta no dia, que não justifica; vazado, falta só o IPOA
     ou o GHI. Passe o mouse para ver a ocorrência e de que hora a que hora. A legenda fica fixa no alto da lista, conta os
     dias de cada cor e o clique filtra. Kanban: uma coluna por causa, a usina na causa que mais tem dias.</dd>
   {{ termo('O COS') }}<dd>Só justifica o dia (deixa de ser furo) a queda com geração parada de 6 horas ou mais entre 6h e
@@ -101,8 +101,22 @@
 <script type="application/json" id="fr-config">{{ {
   "dados": url_for('torre_performance.coletas_furos_r01'),
   "conf": url_for('torre_performance.coletas_furos_r01_conf'),
-  "importar": url_for('torre_performance.coletas_furos_r01_importar')
+  "importar": url_for('torre_performance.coletas_furos_r01_importar'),
+  "os": url_for('torre_performance.coletas_furos_r01_os')
 }|tojson }}</script>
+{# o card "Criar OS de coleta" (30/11/2026): as duas OS do card "Geração e ETM" do OS Creator, abertas lá já preenchidas #}
+<dialog class="fr-dlg" id="fr-dlg-os" aria-labelledby="fr-os-t">
+  <div class="fr-dlg-cab"><div><h2 id="fr-os-t">Criar OS de coleta</h2><p class="mudo" id="fr-os-usina"></p></div>
+    <button type="button" class="fr-dlg-x" data-fechar aria-label="Fechar"><i class="ph ph-x" aria-hidden="true"></i></button></div>
+  <div class="fr-os-opcoes" id="fr-os-opcoes" role="group" aria-label="Que OS"></div>
+  <label class="fr-dlg-campo"><span class="gc-rotulo">Observação da OS</span>
+    <textarea class="gc-campo" id="fr-os-obs" rows="4" maxlength="1500"></textarea></label>
+  <p class="gc-ajuda" id="fr-os-sem" hidden>A aba não está ligada à usina do Fracttal no cadastro: o OS Creator abre com o nome da aba, e pode pedir a usina.</p>
+  <p class="gc-ajuda">O OS Creator abre em outra aba com a usina, o ativo e esta observação. Lá você escolhe o responsável e cria, com o seu login do Fracttal.</p>
+  <div class="fr-dlg-botoes"><button type="button" class="gc-btn gc-btn--fantasma" data-fechar>Cancelar</button>
+    <button type="button" class="gc-btn gc-btn--primario" id="fr-os-abrir"><i class="ph ph-arrow-square-out" aria-hidden="true"></i>Abrir no OS Creator</button></div>
+</dialog>
+{% include "oscreator/card_os_abrir.html" %}
 <script src="{{ url_for('static', filename='filtros-os.js') }}"></script>
 <script src="{{ url_for('static', filename='coletas-furos.js') }}"></script>
 {% endblock %}

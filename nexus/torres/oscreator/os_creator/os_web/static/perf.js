@@ -31,6 +31,9 @@
   // o link da Sala de controle (16/11/2026): vários ativos numa OS só, a observação da OS inteira e a data do evento
   let sugLista = []; try { sugLista = JSON.parse(root.dataset.sugLista || '[]') || []; } catch (e) { sugLista = []; }
   if (!sugLista.length && sug.ativo) sugLista = [{ativo: sug.ativo, obs: sug.obs}];
+  // ETM e Usina têm UM ativo só (já vem marcado): a observação do link vale para ele mesmo sem o nome do ativo (30/11/2026,
+  // o Criar OS de coleta dos Furos de coleta manda a recoleta da usina com a observação e sem o ativo, que lá não tem nome fixo)
+  else if (!sugLista.length && sug.obs && (sug.modo === 'etm' || sug.modo === 'usina')) sugLista = [{ativo: '', obs: sug.obs}];
   let sugObsOs = root.dataset.sugObsos || '';
   if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(root.dataset.sugEvento || '')) $('dt_prog').value = root.dataset.sugEvento;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -396,12 +399,14 @@
   function aplicarSugestao() {                             // deep link da plataforma: marca os inversores + observação + OS pai
     if (!sugLista.length) return;
     const achados = [], faltam = [], achadosIds = [];
+    const unicos = (modo === 'etm' || modo === 'usina') ? alvos.filter(visivel) : [];
     sugLista.forEach(s => {
       const alvo = norm(s.ativo); const numAlvo = (alvo.match(/(\d+(?:\.\d+)?)\s*$/) || [])[1];
-      let al = alvos.find(a => norm(a.label) === alvo || (numAlvo && (norm(a.label).match(/(\d+(?:\.\d+)?)\s*$/) || [])[1] === numAlvo));
-      if (!al) al = alvos.find(a => norm(a.label).includes(alvo));
+      let al = !alvo ? (unicos.length === 1 ? unicos[0] : null)       // sem nome: o ativo único do modo (ETM, Usina)
+        : alvos.find(a => norm(a.label) === alvo || (numAlvo && (norm(a.label).match(/(\d+(?:\.\d+)?)\s*$/) || [])[1] === numAlvo));
+      if (!al && alvo) al = alvos.find(a => norm(a.label).includes(alvo));
       if (al) { checked.add(al.id); if (s.obs) obs[al.id] = s.obs; if (sug.os_pai && sugLista.length === 1) ospai[al.id] = sug.os_pai; achados.push(al.label); achadosIds.push(al.id); }
-      else faltam.push(s.ativo);
+      else if (s.ativo) faltam.push(s.ativo);
     });
     // a observação da OS inteira só existe na agrupada (mais de um ativo); com um só, ela já é a observação do ativo
     if (sugObsOs && achados.length > 1) { $('ed_obs_os').value = sugObsOs; if (sug.os_pai) $('ed_pai_os').value = sug.os_pai; }

@@ -536,3 +536,146 @@ def test_a_etm_aceita_equipamento_inoperante():
     assert '{ k: "fora_op", l: "Equipamento inoperante, fora de operação (fica sinalizado)", ap: "both" }' in js
     assert 'var inop = p.eqs.filter(function (e) { return /[vxzp]/.test(e.st) && hasReason(getEntry(p, e.nome), "fora_op"); })' in js
     assert "recusadosN.push(t.nome)" in js and 'recusadosN.join(", ")' in js
+
+
+def test_etm_com_problema_valida_a_estacao_do_mes_num_clique(tmp_path):
+    """30/11/2026, Levi: "Tá dizendo aí para clicar no dia do furo [...] A gente pode ser melhor que isso [...] um botão
+    para ETM com problema. E aí todos os dias que tiver furo na ETM vão ser desconsiderados, porque a gente já está de
+    olho nisso". O servidor aceita o motivo novo no item inteiro do mês e por dia; a tela põe o motivo no IPOA e no GHI do
+    MÊS (a entrada "@mês", sem mexer na que vale para todos os meses) e o "Desfazer" tira."""
+    c = FC.Confirmacoes(str(tmp_path))
+    conf, _ = c.aplicar([{"k": K + "@2026-11", "v": {"r": "etm_problema", "v": "2026-11", "o": ""}, "base": ""},
+                         {"k": "BD_Performance|U|GHI", "v": {"r": "", "v": "2026-11", "o": "", "dm": {"2026-11": {"3": "etm_problema"}}}, "base": ""}], "x")
+    assert conf[K + "@2026-11"]["r"] == "etm_problema" and conf["BD_Performance|U|GHI"]["dm"]["2026-11"] == {"3": "etm_problema"}
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    js = open(os.path.join(raiz, "nexus", "static", "coletas-furos.js"), encoding="utf-8").read()
+    assert '{ k: "etm_problema", l: "ETM com problema, em acompanhamento (o furo da estação no mês não conta)", ap: "etm" }' in js
+    assert 'mo.ap === "etm" && kindLbl(t.tipo) === "ETM"' in js                     # só o IPOA e o GHI aceitam
+    assert 'CONF[k + "@" + MONTH] = { r: "", v: MONTH, o: c.o || "", t: "" };' in js     # só o mês: a de todos os meses fica
+    assert 'data-a="etm"' in js and 'data-a="etm-tirar"' in js
+
+
+# ── as OS de coleta da usina e o Criar OS (30/11/2026) ───────────────────────────────────────────────────────────────
+class _Reg:
+    """Uma OS da lista central de mentira, com os campos que o `furos_os` lê."""
+
+    def __init__(self, folio, descricao, codigos, status_id, data, data_fim="", ativo="", atribuido_a=""):
+        self.id, self.folio, self.descricao, self.codigos = int(folio) * 10, str(folio), descricao, tuple(codigos)
+        self.status_id, self.data, self.data_fim, self.ativo, self.atribuido_a = status_id, data, data_fim, ativo, atribuido_a
+
+    @property
+    def status(self):
+        return {1: "Em Processo", 2: "Em Verificação", 3: "Concluída", 4: "Cancelada"}.get(self.status_id, "")
+
+
+class _Lista:
+    def __init__(self, regs):
+        self.por_folio = {r.folio: r for r in regs}
+        self.por_codigo_ativo = {}
+        for r in regs:
+            for c in r.codigos:
+                self.por_codigo_ativo.setdefault(c, []).append(r)
+
+
+def _lista_de_mentira():
+    return _Lista([
+        _Reg(900, "[ETM] - Coleta e análise de dados", ["CLI-U100-ESTM1"], 1, "2026-09-02T12:00:00", ativo="Estação Meteorológica"),
+        _Reg(901, "[Usina] - Coleta e análise de dados de geração", ["CLI-U100"], 3, "2026-10-30T12:00:00", "2026-11-03T15:00:00"),
+        _Reg(902, "[Inversor 1.1] - Coleta de dados de geração", ["CLI-U100-INV1.1"], 3, "2026-10-01T12:00:00", "2026-10-05T12:00:00"),
+        _Reg(903, "[Usina] - Coleta e análise de dados de geração", ["CLI-U100"], 4, "2026-11-04T12:00:00"),
+        _Reg(904, "Religamento da usina", ["CLI-U100"], 1, "2026-11-04T12:00:00"),
+        _Reg(905, "[Usina] - Coleta e análise de dados de geração", ["CLI-U1000"], 1, "2026-11-04T12:00:00"),
+        # criada em 01/11 00:30 em Brasília = 31/10 no UTC errado; a lista grava em UTC: 01/11 03:30
+        _Reg(906, "[ETM] - Coleta e análise de dados", ["CLI-U100-ESTM1"], 3, "2026-11-01T03:30:00", "2026-11-01T05:00:00"),
+    ])
+
+
+def test_as_os_de_coleta_da_usina_no_mes():
+    """30/11/2026, Levi: "ver se tem algum OS de coleta em aberto ou que foi feito esse mês [...] criada ou finalizada
+    naquele mês que a gente está observando". Aberta de qualquer data; criada ou concluída no mês; a cancelada e a OS que
+    não é de coleta ficam fora; a usina é a do começo do código do ativo (CLI-U1000 não é CLI-U100)."""
+    from nexus.performance.coletas import furos_os
+    out = furos_os.os_de_coleta(_lista_de_mentira(), {"BD_Performance|U": "CLI-U100", "BD_Thopen|T": ""}, "2026-11")
+    lst = out["BD_Performance|U"]
+    assert [x["folio"] for x in lst] == ["900", "906", "901"]                  # a aberta primeiro; depois a mais nova
+    assert [x["tipo"] for x in lst] == ["ETM", "ETM", "Usina"]
+    assert lst[0]["aberta"] and lst[0]["criada"] == "02/09/2026" and not lst[0]["criada_no_mes"]
+    assert lst[2]["concluida_no_mes"] and lst[2]["fim"] == "03/11/2026" and not lst[2]["criada_no_mes"]
+    assert lst[1]["criada_no_mes"] and lst[1]["criada"] == "01/11/2026"      # a data em Brasília, não em UTC
+    assert "BD_Thopen|T" not in out
+    out10 = furos_os.os_de_coleta(_lista_de_mentira(), {"BD_Performance|U": "CLI-U100"}, "2026-10")
+    assert [x["folio"] for x in out10["BD_Performance|U"]] == ["900", "901", "902"]
+
+
+def test_o_cadastro_liga_a_aba_a_usina_e_ao_fracttal():
+    from nexus.performance.coletas import furos_fonte as FF
+
+    class Banco:
+        def abas(self):
+            return {"cadastro_nexus": {"de_para": {"id": "dp"}, "usinas": {"id": "us"}}}
+
+        def linhas(self, sid):
+            def r(cab, vals):
+                return [{"headers": cab, "values": v} for v in vals]
+            if sid == "dp":
+                return r(["usina_id", "sistema", "chave_externa", "casou_por"], [
+                    [14, "BD_Performance · aba", "U", "código"], [14, "Fracttal · Classificação 1", "Cliente X - Usina U - SP", ""],
+                    [15, "BD_Thopen · aba", "Dupla", ""], [16, "BD_Thopen · aba", "Dupla", ""]])
+            return r(["usina_id", "nome", "codigo"], [[14, "Usina U", "CLI-U100"], [15, "A", "A1"], [16, "B", "B1"]])
+    liga = FF.ler_cadastro(Banco())
+    assert liga == {"BD_Performance|U": {"uid": 14, "codigo": "CLI-U100", "fracttal": "Cliente X - Usina U - SP", "usina_fr": "Usina U",
+                                         "nome": "Usina U"}}
+    assert FF.usina_do_grupo("Thopen - Ipixuna 1 e 2 - PA") == "Ipixuna 1 e 2" and FF.usina_do_grupo("Solta") == "Solta"
+    assert FF.ler_cadastro(type("Vazio", (), {"abas": lambda self: {}})()) == {}
+
+
+def test_a_rota_das_os_de_coleta(furos, app):
+    class ComCadastro(BancoDeMentira):
+        def __init__(self):
+            super().__init__()
+            self.dados["c:de_para"] = [{"headers": ["usina_id", "sistema", "chave_externa"], "values": [14, "BD_Performance · aba", "U"]}]
+            self.dados["c:usinas"] = [{"headers": ["usina_id", "nome", "codigo"], "values": [14, "Usina U", "CLI-U100"]}]
+
+        def abas(self):
+            out = super().abas()
+            out["bd_thopen"] = {k: v for k, v in out["bd_thopen"].items() if not v["id"].startswith("c:")}
+            out["cadastro_nexus"] = {"de_para": {"id": "c:de_para"}, "usinas": {"id": "c:usinas"}}
+            return out
+    app.config["NEXUS_COLETAS_BANCO"] = ComCadastro
+    d = _dados(furos)
+    u = next(p for p in d["months"]["2026-11"]["plants"] if p["usina"] == "U")
+    assert u["cad"]["codigo"] == "CLI-U100"
+    sem = furos.get("/t/performance/coletas/furos/r01/os?mes=2026-11").get_json()
+    assert sem["ok"] is False and "servidor" in sem["aviso"]                    # no PC (e no teste) não há a lista central
+    app.config["NEXUS_FUROS_OS_LISTA"] = _lista_de_mentira
+    r = furos.get("/t/performance/coletas/furos/r01/os?mes=2026-11").get_json()
+    assert r["ok"] and [x["folio"] for x in r["por_usina"]["BD_Performance|U"]] == ["900", "906", "901"]
+    assert r["sem_codigo"] == ["BD_Thopen|T"]
+    assert furos.get("/t/performance/coletas/furos/r01/os?mes=1999-01").get_json()["ok"] is False
+
+
+def test_o_card_criar_os_abre_o_os_creator_preenchido():
+    """30/11/2026, Levi: "um botão que a gente consiga criar uma OS de ETM ou uma OS de recoleta, de acordo com o OS
+    Creator Web ali na parte da performance". As duas OS do card "Geração e ETM" do OS Creator, abertas lá com a usina do
+    Fracttal, o ativo e a observação; no modo Usina (um ativo só) a observação vale sem o nome do ativo."""
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    js = open(os.path.join(raiz, "nexus", "static", "coletas-furos.js"), encoding="utf-8").read()
+    assert 'nexusRota("/os/performance/criar?" + new URLSearchParams(q).toString())' in js
+    assert 'frase: "coleta de dados de geracao"' in js and 'origem: "furos-de-coleta"' in js
+    assert 'titulo: "[ETM] - Coleta e análise de dados"' in js and 'titulo: "[Usina] - Coleta e análise de dados de geração"' in js
+    from nexus.torres.oscreator.os_creator.os_web import perf_web
+    assert perf_web.ETM_TITULO == "[ETM] - Coleta e análise de dados" and perf_web.USINA_TITULO == "[Usina] - Coleta e análise de dados de geração"
+    assert perf_web.FRASE_COLETA == "coleta de dados de geracao"
+    perf = open(os.path.join(raiz, "nexus", "torres", "oscreator", "os_creator", "os_web", "static", "perf.js"), encoding="utf-8").read()
+    assert "else if (!sugLista.length && sug.obs && (sug.modo === 'etm' || sug.modo === 'usina')) sugLista = [{ativo: '', obs: sug.obs}];" in perf
+    assert "let al = !alvo ? (unicos.length === 1 ? unicos[0] : null)" in perf
+
+
+def test_a_queda_que_justifica_e_branca():
+    """30/11/2026, Levi: o azul da queda "tem um tom muito parecido com falha de comunicação por usina [...] bota um
+    branco, que dá esse sentido de vazio". O branco é o --papel (branco nos dois temas), com contorno para o claro."""
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    css = open(os.path.join(raiz, "nexus", "static", "coletas-furos.css"), encoding="utf-8").read()
+    assert ".fr-q--e{background:var(--papel);box-shadow:inset 0 0 0 1px var(--mudo)}" in css
+    assert ".fr-c-e{background:var(--papel);box-shadow:inset 0 0 0 1px var(--mudo)}" in css
+    assert "info-cheio" not in css

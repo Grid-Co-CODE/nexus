@@ -24,7 +24,9 @@ import re
 import shutil
 import threading
 
-MOTIVOS = ("sem_ipoa", "sem_ghi", "coleta_alt", "fora_op", "nao_mob", "os", "zero_real", "corrigido", "outro")
+# "etm_problema" (30/11/2026, Levi: "um botão para ETM com problema. E aí todos os dias que tiver furo na ETM vão ser
+# desconsiderados, porque a gente já está de olho nisso"): o IPOA e o GHI do mês inteiro, num clique da tela
+MOTIVOS = ("sem_ipoa", "sem_ghi", "coleta_alt", "fora_op", "nao_mob", "os", "zero_real", "corrigido", "outro", "etm_problema")
 FONTES = ("BD_Performance", "BD_Thopen")
 _RX_MES = re.compile(r"^\d{4}-\d{2}$")
 OBS_MAX = 2000

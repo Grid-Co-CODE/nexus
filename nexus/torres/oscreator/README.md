@@ -559,6 +559,11 @@ aparece quando clicamos em uma OS no histórico do OS Creator Web. Como fazem pa
   (`perf.js`: `comSugeridosNoTopo`, `avisoDoTopo`, o `#sug_topo` do `perf_criar.html`) põe os ativos do link que o
   Fracttal reconheceu no topo da tabela e diz no alto o que veio e o que faltou (no tracker, a falta do de-para de
   trackers da usina). Teste: `tests/test_sala_janela_19_11.py`.
+- **O Criar OS de coleta dos Furos de coleta** (30/11/2026; a regra em `nexus/performance/coletas/CLAUDE.md`): a aba
+  Performance > Coletas > Furos de coleta abre `/os/performance/criar` em outra aba com `frase=coleta de dados de geracao`,
+  `modo=etm` (com `ativo=Estação Meteorológica`) ou `modo=usina` (sem o ativo), `usina` (o meio da Classificação 1 do cadastro: "RenoGrid - Crateús 1 - CE" -> "Crateús 1"),
+  `obs` (os furos do mês) e `origem=furos-de-coleta`. No modo ETM ou Usina o ativo é um só e já vem marcado: o `perf.js`
+  põe a observação do link nele mesmo quando o link não diz o ativo (o item-usina não tem nome fixo).
 - **O X do card** ficava escondido atrás do cabeçalho fixo dele, também no Histórico (`.os-modal-x` com z-index 2, o
   `.det-top` com 3, e o clique caía no cabeçalho). Passou a 4, no `os.css`.
 - **Como provar:** `tests/test_torre_oscreator.py` (a moldura, o aviso sem login, o `ir`) e

@@ -77,6 +77,39 @@ def coletas_furos_r01():
     return _json(d)
 
 
+def _lista_central():
+    """A lista central de OS do OS Creator (só no servidor). Bancada e teste: `NEXUS_FUROS_OS_LISTA` (uma função)."""
+    dublada = current_app.config.get("NEXUS_FUROS_OS_LISTA")
+    if dublada is not None:
+        return dublada()
+    from ..oscreator import ponte
+    return ponte.modulo_do_clone("os_central").atual()
+
+
+@bp.route("/coletas/furos/r01/os")
+def coletas_furos_r01_os():
+    """As OS de coleta (ETM, coleta da usina e dos inversores) de cada usina do mês: abertas, criadas ou concluídas nele
+    (`furos_os.os_de_coleta`). Uma leitura por mês para a tela inteira (o detalhe de cada usina lê daqui)."""
+    from ...performance.coletas import furos_os
+    res, _rodando = servico().resultado()
+    mes = str(request.args.get("mes") or "")
+    mv = ((res or {}).get("months") or {}).get(mes)
+    if not mv:
+        return _json({"ok": False, "aviso": "Mês sem conta.", "por_usina": {}})
+    codigos = {f"{p['src']}|{p['usina']}": (p.get("cad") or {}).get("codigo") or "" for p in mv.get("plants") or []}
+    try:
+        lista = _lista_central()
+        n = len(getattr(lista, "por_folio", {}) or {})
+    except Exception:                                   # noqa: BLE001 — sem a lista, o detalhe diz e segue
+        current_app.logger.info("furos: a lista central de OS não respondeu", exc_info=True)
+        return _json({"ok": False, "por_usina": {},
+                      "aviso": "A lista de OS do Fracttal não respondeu agora (ela só existe no servidor do Nexus)."})
+    if not n:
+        return _json({"ok": False, "por_usina": {}, "aviso": "A lista de OS do Fracttal ainda não carregou neste servidor."})
+    return _json({"ok": True, "aviso": "", "por_usina": furos_os.os_de_coleta(lista, codigos, mes),
+                  "sem_codigo": sorted(k for k, c in codigos.items() if not c)})
+
+
 @bp.route("/coletas/furos/r01/conf")
 def coletas_furos_r01_conf():
     try:

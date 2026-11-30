@@ -124,8 +124,8 @@
 .fr-legenda .fr-q{width:10px;height:12px}
 /* as cores pela CAUSA do furo (Levi, 19/11/2026: "uma cor para o que foi justificado em questão de geração, uma cor que tem
    furo e foi falha de comunicação [...] melhora um pouco o contraste"): roxo (o token semcom, "sem comunicação") = furo com
-   falha de comunicação no COS, a resolver; vermelho = furo sem justificativa; azul = justificado por queda; verde CHEIO =
-   validado (a 40% ele sumia no navy); cinza = completo. Vazado = só IPOA ou GHI; traço azul embaixo = queda curta no COS */
+   falha de comunicação no COS, a resolver; vermelho = furo sem justificativa; branco = justificado por queda (30/11/2026; era azul); verde CHEIO =
+   validado (a 40% ele sumia no navy); cinza = completo. Vazado = só IPOA ou GHI; traço branco embaixo = queda curta no COS */
 /* 24/11/2026, a falha de comunicação no INVERSOR (Levi: "tem que ter uma cor só para inversor"): o rosa, que nenhuma outra
    cor da tira usa (o verde-água foi testado e some ao lado do verde); a roxa fica para a da usina. No mapa do mês a linha
    já é o equipamento: lá o furo dele com falha de comunicação no COS segue roxo */
@@ -133,20 +133,22 @@
 .fr-q--k{background:var(--anomalo)}
 .fr-q--s{background:var(--critico-cheio)}
 .fr-q--p{background:var(--severo-cheio)}
-.fr-q--e{background:var(--info-cheio)}
+/* a queda que justifica é BRANCA, o vazio (Levi, 30/11/2026: o azul "tem um tom muito parecido com falha de comunicação por
+   usina [...] bota um branco, que dá esse sentido de vazio"); o --papel é branco nos dois temas, e o contorno --mudo o mostra no claro (o --linha-forte sumia no branco) */
+.fr-q--e{background:var(--papel);box-shadow:inset 0 0 0 1px var(--mudo)}
 .fr-q--c{background:var(--ok-cheio)}
 .fr-q--o{background:var(--ok-cheio)}
 .fr-q--n{background:transparent;box-shadow:inset 0 0 0 1px var(--linha-forte)}
 .fr-q--m.fr-q--t{background:transparent;box-shadow:inset 0 0 0 2px var(--semcom)}
 .fr-q--s.fr-q--t{background:transparent;box-shadow:inset 0 0 0 2px var(--critico-cheio)}
-.fr-q--qc::after{content:"";position:absolute;left:0;right:0;bottom:-5px;height:3px;border-radius:2px;background:var(--info-cheio)}
+.fr-q--qc::after{content:"";position:absolute;left:0;right:0;bottom:-5px;height:3px;border-radius:2px;background:var(--papel);box-shadow:0 0 0 1px var(--mudo)}
 .fr-legenda .fr-q--qc{margin-bottom:5px}
 .fr-txt-com{color:var(--semcom)}
 
 .fr-selo{display:inline-block;font:600 11px/16px var(--font-sans);padding:2px 8px;border-radius:var(--raio-tag);background:var(--superficie-2);color:var(--tinta-2)}
 .fr-selo--alerta{color:var(--alerta);background:var(--alerta-suave)}
 .fr-tag{display:inline-block;font:600 11px/16px var(--font-sans);padding:2px 8px;border-radius:var(--raio-tag);white-space:nowrap}
-.fr-tag--e{color:var(--info);background:var(--info-suave)}
+.fr-tag--e{color:var(--tinta);background:transparent;box-shadow:inset 0 0 0 1px var(--linha-forte)}
 .fr-tag--f{color:var(--alerta);background:var(--alerta-suave)}
 .fr-okt{color:var(--ok);font-weight:600}
 .fr-parc{color:var(--alerta);font-weight:600}
@@ -172,7 +174,7 @@
 .fr-oc-tab tr.fr-oc-nofuro>td:first-child{box-shadow:inset 3px 0 0 var(--critico-cheio)}
 .fr-oc-tab tr.fr-oc-com>td:first-child{box-shadow:inset 3px 0 0 var(--semcom)}
 .fr-oc-tab tr.fr-oc-com b{color:var(--semcom)}
-.fr-oc-tab tr.fr-oc-just>td:first-child{box-shadow:inset 3px 0 0 var(--info-cheio)}
+.fr-oc-tab tr.fr-oc-just>td:first-child{box-shadow:inset 3px 0 0 var(--papel)}
 
 .fr-chave{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;line-height:16px;color:var(--mudo);flex:1 1 320px}
 .fr-chave span{display:inline-flex;align-items:center;gap:6px}
@@ -197,16 +199,22 @@
 .fr-c-z{background:var(--alerta-cheio)}
 .fr-c-d{background:var(--severo-cheio)}
 .fr-c-a{background:var(--anomalo)}
-.fr-c-e{background:var(--info-cheio)}
+.fr-c-e{background:var(--papel);box-shadow:inset 0 0 0 1px var(--mudo)}
 .fr-c-c{background:var(--ok-cheio)}
 .fr-c-i{background:var(--fraco)}
 .fr-c-p,.fr-c-w,.fr-c-n{background:var(--superficie-3)}
-/* a linha do COS: cinza forte = teve ocorrência; azul = a ocorrência explica o dia pela regra do R01 */
+/* a linha do COS: cinza forte = teve ocorrência; branco = a ocorrência explica o dia pela regra do R01 */
 .fr-c-cos{background:var(--mudo)}
-.fr-heat td.fr-c-qc,.fr-chave .fr-c-qc{background:transparent;box-shadow:inset 0 0 0 2px var(--info-cheio)}
+.fr-heat td.fr-c-qc,.fr-chave .fr-c-qc{background:transparent;box-shadow:inset 0 0 0 2px var(--papel),inset 0 0 0 3px var(--mudo)}
 .fr-c-nada{background:transparent;box-shadow:inset 0 0 0 1px var(--linha)}
 
 /* a barra única de validação, embaixo do mapa */
+/* o atalho "ETM com problema" (30/11/2026), logo acima do mapa do mês */
+.fr-acao-etm{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;padding:10px 12px;border:1px dashed var(--linha-forte);border-radius:var(--raio-md);font-size:13px;line-height:18px}
+.fr-acao-etm .gc-btn i{font-size:15px}
+.fr-acao-etm--on{border-style:solid;background:var(--superficie-2)}
+.fr-acao-etm--on>i{font-size:18px;color:var(--ok)}
+.fr-acao-etm--on>span{flex:1 1 260px;min-width:0}
 .fr-acao{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;background:var(--superficie);border:1px solid var(--linha);
   border-radius:var(--raio-md)}
 .fr-acao-n{font-size:13px;margin-right:6px}
@@ -251,3 +259,40 @@
   .fr-menu-caixa{left:0;right:0;min-width:0}
   .fr-usina{min-width:150px}
 }
+
+/* as OS de coleta da usina e o card de criar (30/11/2026) */
+.fr-os{display:flex;flex-direction:column;gap:8px}
+.fr-os-topo{display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap}
+.fr-os-topo .mudo{font-size:12px}
+.fr-os-topo .gc-btn{margin-left:auto}
+.fr-os .mudo{margin:0;font-size:13px}
+.fr-os-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.fr-os-item{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:9px 12px;cursor:pointer;
+  border:1px solid var(--linha);border-radius:var(--raio-tag);background:var(--superficie);font-size:13px;line-height:18px}
+.fr-os-item:hover{border-color:var(--linha-forte);background:var(--superficie-2)}
+.fr-os-item:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+.fr-os-tipo{font:600 11px/16px var(--font-sans);padding:1px 7px;border-radius:var(--raio-tag);background:var(--superficie-3);color:var(--tinta-2)}
+.fr-os-tit{flex:1 1 220px;min-width:0;color:var(--tinta-2)}
+.fr-os-item small{flex-basis:100%;font-size:12px}
+.fr-dlg{padding:20px 22px;border:1px solid var(--linha-forte);border-radius:var(--raio-md);background:var(--superficie);color:var(--tinta);
+  width:min(560px,calc(100vw - 32px));box-shadow:0 18px 48px var(--sombra)}
+.fr-dlg::backdrop{background:var(--veu)}
+.fr-dlg-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.fr-dlg-cab h2{margin:0;font:700 20px/1.3 var(--font-display)}
+.fr-dlg-cab .mudo{margin:2px 0 0;font-size:13px}
+.fr-dlg-x{all:unset;cursor:pointer;color:var(--mudo);font-size:18px;padding:4px;border-radius:var(--raio-tag)}
+.fr-dlg-x:hover{color:var(--tinta)}
+.fr-dlg-x:focus-visible{outline:2px solid var(--foco)}
+.fr-os-opcoes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.fr-os-opcao{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;padding:12px 14px;cursor:pointer;border:1px solid var(--linha-forte);
+  border-radius:var(--raio-md);background:var(--superficie-2);font-size:13px;line-height:18px}
+.fr-os-opcao b{font-size:14px}
+.fr-os-opcao small{font-size:12px}
+.fr-os-opcao:hover{background:var(--superficie-3)}
+.fr-os-opcao[aria-pressed="true"]{border-color:var(--verde);box-shadow:inset 0 0 0 1px var(--verde);background:var(--verde-suave)}
+.fr-os-opcao:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+.fr-dlg-campo{display:flex;flex-direction:column;gap:6px}
+.fr-dlg-campo textarea{width:100%;box-sizing:border-box;resize:vertical;font-family:var(--font-sans)}
+.fr-dlg .gc-ajuda{margin:8px 0 0}
+.fr-dlg-botoes{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
+@media (max-width:639px){.fr-os-opcoes{grid-template-columns:1fr}.fr-os-topo .gc-btn{margin-left:0}}

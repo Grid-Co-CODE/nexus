@@ -24,6 +24,7 @@ import concurrent.futures as cf
 import csv
 import datetime as dt
 import json
+import logging
 import os
 import threading
 import time
@@ -105,6 +106,61 @@ def ler_banco(banco, juntas=LEITURAS_JUNTAS):
         planilhas += [p for p in lidas if p["sheet"] not in v]
     return dict(planilhas=planilhas, cad=R.cadastro(info, base), marca=marca_do_banco(livros), subidas=subidas,
                 velhas=velhas)
+
+
+# ── a usina de cada aba no cadastro do Nexus (30/11/2026: as OS de coleta da usina e o Criar OS no detalhe) ──────────
+# A aba do BD liga à usina pelo de-para PUBLICADO (`cadastro_nexus · de_para`, os sistemas "BD_* · aba", o mesmo que o
+# `dados/geracao.usina_da_aba` usa), e a usina dá o código do ativo dela no Fracttal (o `codigo` do cadastro, ex.:
+# "RNGD-CTS100" da Crateús) e o nome que o OS Creator usa (o "Fracttal · Classificação 1", "RenoGrid - Crateús 1 - CE").
+# Aba que o de-para liga a 2+ usinas não liga (a mesma regra do `usina_da_aba`).
+LIVRO_CADASTRO = "cadastro_nexus"
+SISTEMA_ABA = {"BD_Performance": "BD_Performance · aba", "BD_Thopen": "BD_Thopen · aba"}
+SISTEMA_FRACTTAL = "Fracttal · Classificação 1"
+
+
+def ler_cadastro(banco):
+    """{"<fonte>|<aba>": {"uid", "codigo", "fracttal", "nome"}} do banco; {} sem o livro."""
+    sh = (banco.abas() or {}).get(LIVRO_CADASTRO) or {}
+
+    def dicts(nome):
+        x = sh.get(nome)
+        return [dict(zip(r.get("headers") or [], r.get("values") or [])) for r in banco.linhas(x["id"])] if x else []
+    de_para, usinas = dicts("de_para"), dicts("usinas")
+    por_id = {_int(u.get("usina_id")): u for u in usinas if _int(u.get("usina_id"))}
+    fracttal, abas = {}, {}
+    for d in de_para:
+        uid, sis = _int(d.get("usina_id")), str(d.get("sistema") or "")
+        if not uid:
+            continue
+        if sis == SISTEMA_FRACTTAL:
+            fracttal.setdefault(uid, str(d.get("chave_externa") or "").strip())
+        for src, sistema in SISTEMA_ABA.items():
+            if sis == sistema:
+                abas.setdefault(f"{src}|{str(d.get('chave_externa') or '').strip()}", set()).add(uid)
+    out = {}
+    for k, ids in abas.items():
+        if len(ids) != 1:
+            continue
+        uid = next(iter(ids))
+        u = por_id.get(uid) or {}
+        fr = fracttal.get(uid, "")
+        out[k] = {"uid": uid, "codigo": str(u.get("codigo") or "").strip(), "fracttal": fr,
+                  "usina_fr": usina_do_grupo(fr), "nome": str(u.get("nome") or "").strip()}
+    return out
+
+
+def usina_do_grupo(grupo):
+    """"RenoGrid - Crateús 1 - CE" -> "Crateús 1": a usina como o OS Creator a lista (o 2º nível da árvore de ativos do
+    Fracttal, `ativos_central`), que é o meio do nome do grupo; sem as três partes, o grupo inteiro."""
+    partes = [x.strip() for x in str(grupo or "").split(" - ")]
+    return " - ".join(partes[1:-1]) if len(partes) >= 3 else str(grupo or "").strip()
+
+
+def anotar_cadastro(res, liga):
+    """Põe em cada usina de cada mês o `cad` dela ({} = a aba sem usina no de-para)."""
+    for mv in (res.get("months") or {}).values():
+        for p in mv.get("plants") or []:
+            p["cad"] = liga.get(f"{p['src']}|{p['usina']}") or {}
 
 
 def linhas_cos(cfg, agora):
@@ -209,6 +265,10 @@ class Servico:
             cos, aviso = lido["cos"]
             cong = Congeladas(self.pasta)
             res = R.gerar_de(self._bd["planilhas"], self._bd["cad"], cos, cong.meses(), agora.date(), agora)
+            try:
+                anotar_cadastro(res, ler_cadastro(banco))
+            except Exception:                                # noqa: BLE001 — sem o cadastro, o detalhe só não lista as OS
+                logging.getLogger(__name__).warning("furos: o cadastro das usinas não veio", exc_info=True)
             info_cong = {m: {k: x.get(k) for k in ("gen", "origem", "importado_em", "quem")} | {"usinas": len(x["usinas"])}
                          for m, x in (cong.ler().get("meses") or {}).items()}
             d1 = R.d1_de(agora.date())
