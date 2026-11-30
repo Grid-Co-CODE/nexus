@@ -881,7 +881,9 @@ def test_assinatura_fora_do_ascii_e_401_e_nao_500_nas_rotas_publicas(com_livro, 
 
 def test_dois_envios_iguais_da_mesma_foto_nao_disputam_o_arquivo_temporario(com_livro, app, tmp_path, monkeypatch):
     """Achado 11 da auditoria de 08/11/2026: o `.parcial` tinha nome fixo; o reenvio do App com o 1º POST ainda rodando
-    escrevia no mesmo arquivo, e o 2º `replace` dava FileNotFoundError (500)."""
+    escrevia no mesmo arquivo, e o 2º `replace` dava FileNotFoundError (500). Desde 30/11/2026 (até 5 fotos por
+    conferência, que chegam juntas) uma trava por extintor põe as gravações em fila: as duas dão 200 e nunca trocam de
+    nome ao mesmo tempo."""
     import pathlib
     import threading
     import time
@@ -889,16 +891,16 @@ def test_dois_envios_iguais_da_mesma_foto_nao_disputam_o_arquivo_temporario(com_
     app.config["NEXUS_DADOS"] = str(tmp_path)
     dados, ts, dia, cod = _foto_jpeg(), int(time.time()), "2026-10-08", "ALT100-INFC1-PPCI-EXT01"
     sig = FOT.assinatura(FOT.chave(app.config), cod, dia, ts, dados)
-    ponto = threading.Barrier(2, timeout=10)
-    replace, trava = pathlib.Path.replace, threading.Lock()   # a trava: no Windows o replace simultâneo no MESMO destino falha à parte
+    replace, ao_mesmo_tempo, dentro = pathlib.Path.replace, [], []
 
-    def replace_juntos(self, alvo):          # os dois já escreveram o temporário quando o 1º troca de nome
+    def replace_vigiado(self, alvo):
         if self.name.endswith(".parcial"):
-            ponto.wait()
-            with trava:
-                return replace(self, alvo)
+            dentro.append(1)
+            ao_mesmo_tempo.append(len(dentro))
+            time.sleep(0.2)                   # o outro envio chega enquanto este grava
+            dentro.pop()
         return replace(self, alvo)
-    monkeypatch.setattr(pathlib.Path, "replace", replace_juntos)
+    monkeypatch.setattr(pathlib.Path, "replace", replace_vigiado)
     saidas = []
 
     def envia():
@@ -910,6 +912,7 @@ def test_dois_envios_iguais_da_mesma_foto_nao_disputam_o_arquivo_temporario(com_
     [f.start() for f in fios]
     [f.join(20) for f in fios]
     assert [s[0] for s in saidas] == [200, 200], saidas
+    assert ao_mesmo_tempo == [1, 1]           # um de cada vez
 
 
 def test_texto_que_comeca_com_igual_vai_para_a_planilha_como_texto_e_nao_formula():

@@ -70,6 +70,9 @@
 .ext-tab .ext-par > a.ext-foto-bt{width:auto;height:auto;overflow:visible;padding:1px 8px;border-radius:6px;
   font:600 12px/18px var(--font-sans);color:var(--verde-texto);text-decoration:none}
 .ext-tab .ext-par > a.ext-foto-bt:hover,.ext-tab .ext-par > a.ext-foto-bt:focus{border-color:var(--verde-texto)}
+/* as outras fotos da conferência (até 5, 30/11/2026) só entram no visualizador: o `inline-block` das partes vencia o
+   `hidden` */
+.ext-tab .ext-par > a.ext-foto-mais[hidden]{display:none}
 /* Não reconhecidos em campo (14/10/2026; na Axis Linhares 1 a equipe só achou 4 dos 17 extintores do cadastro): a caixa
    âmbar logo abaixo da faixa, a mesma cor do aviso do Campo, com a tabela do que a TST precisa conferir no cadastro */
 .ext-naorec{margin-top:16px;padding:12px 16px 14px;border:1px solid var(--alerta);border-radius:var(--raio-md);

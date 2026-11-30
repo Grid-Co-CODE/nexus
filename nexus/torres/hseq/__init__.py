@@ -490,6 +490,7 @@ def extintores():
         sem_responsavel=visao.SEM_RESPONSAVEL, sem_cliente=EXT.SEM_CLIENTE, situacoes=EXT.SITUACOES,
         status_tst=EXT.STATUS_TST, tempo=EXT.tempo, alerta_dias=EXT.ALERTA_DIAS,
         sem_atualizacao_dias=EXT.SEM_ATUALIZACAO_DIAS, fotos=FOT.disponiveis(current_app.config),
+        fotos_n=FOT.ordens(current_app.config),
         filtros_url={k: request.args.get(k) for k in FILTROS_URL if request.args.get(k)}, nao_rec=nao_rec)
 
 
@@ -506,7 +507,8 @@ def extintores_usina():
     return render_template("hseq/_extintores_usina.html", d=d, extintores=EXT.ordenar(_lista(base, f)),
                            nao_reconhecidos=nao_rec if f in ("", NR) else [], pode=_pode(), sem_cliente=EXT.SEM_CLIENTE,
                            situacoes=EXT.SITUACOES, status_tst=EXT.STATUS_TST, tempo=EXT.tempo,
-                           alerta_dias=EXT.ALERTA_DIAS, fotos=FOT.disponiveis(current_app.config))
+                           alerta_dias=EXT.ALERTA_DIAS, fotos=FOT.disponiveis(current_app.config),
+                           fotos_n=FOT.ordens(current_app.config))
 
 
 def _volta(cliente: str, usina: str, **aviso) -> str:
@@ -768,8 +770,10 @@ def extintores_foto_receber():
     no app) ... deve ter a opção de visualizar foto de extintor"). Sem sessão: vale a assinatura HMAC (`fotos.receber`);
     o portão de login deixa só esta rota passar (`auth.ROTAS_PUBLICAS`)."""
     arq = request.files.get("foto")
+    # `n` e `total`: a ordem da foto e quantas a conferência tem, até 5 (30/11/2026); sem `n`, a v1 (uma foto só)
     status, msg = FOT.receber(current_app.config, request.form.get("codigo"), request.form.get("dia"),
-                              request.form.get("ts"), request.form.get("assinatura"), arq.read() if arq else b"")
+                              request.form.get("ts"), request.form.get("assinatura"), arq.read() if arq else b"",
+                              n=request.form.get("n"), total=request.form.get("total"))
     return jsonify({"ok": status == 200, "mensagem": msg}), status
 
 
@@ -793,8 +797,17 @@ def extintores_info(codigo):
 
 @bp.route("/extintores/foto/<codigo>.jpg")
 def extintores_foto(codigo):
-    """A foto do extintor (a mais recente que o App enviou)."""
+    """A foto do extintor: a primeira da conferência mais recente que o App enviou."""
     dados = FOT.foto(current_app.config, codigo)
+    if not dados:
+        abort(404)
+    return Response(dados, mimetype="image/jpeg", headers={"Cache-Control": "private, max-age=300"})
+
+
+@bp.route("/extintores/foto/<codigo>/<int:n>.jpg")
+def extintores_foto_n(codigo, n):
+    """A foto `n` (0 a 4) da conferência mais recente do extintor (até 5 por conferência, 30/11/2026)."""
+    dados = FOT.foto(current_app.config, codigo, n)
     if not dados:
         abort(404)
     return Response(dados, mimetype="image/jpeg", headers={"Cache-Control": "private, max-age=300"})

@@ -206,7 +206,15 @@ deles, a Tabela (o padrão) ou os cartões **Por responsável**.
   `_extintores_usina.html`, os mesmos filtros da tela e o da faixa, a usina com o cliente) e os guarda na página
   ("Carregando os N extintores...", e na falha o "Tentar de novo"); com o filtro de usina (o clique num não
   reconhecido) eles já vêm na página. Nenhuma lista leva `<img>` de extintor: no lugar da miniatura, o botão "Foto" com o
-  dia da foto, e a caixa das Rondas pede a imagem no clique. As linhas do extintor moram em `_extintores_linha.html`
+  dia da foto, e a caixa das Rondas pede a imagem no clique. **Até 5 fotos por conferência** (30/11/2026, a Segurança:
+  "só estão conseguindo colocar 1 foto por extintor, podemos aumentar esse número pra 5?"; feito com o chat do App de
+  Campo): o App manda cada foto com o `n` (0 a 4), o `total` da conferência (1 a 5) e a assinatura v2
+  ("código|dia|ts|n|total|sha256"; sem `n`, a v1 e a foto 0; o `total` tira do mesmo dia as fotos com `n` >= total, o
+  técnico que refaz o extintor com menos fotos),
+  o Nexus guarda o conjunto da conferência mais recente (`<código>.jpg` e `<código>~<n>.jpg`, o dia de cada uma no
+  `.json`; a conferência nova apaga o conjunto anterior; uma trava por extintor) e o botão vira "Fotos (N)": as outras
+  vão escondidas ao lado (`ext-foto-mais`) e o visualizador passa por elas com as setas. Cada foto tem o seu endereço
+  (`/t/hseq/extintores/foto/<código>/<n>.jpg`); o PDF leva a primeira. Prova: `tests/test_hseq_extintores_cinco_fotos.py`. As linhas do extintor moram em `_extintores_linha.html`
   (a tela e o pedaço usam as mesmas). Cada linha de cliente e de usina vai numa linha só do HTML (o recuo pesava ~20 KB).
   Medido no banco real (só leitura, no PC): de 897 KB e 1.105 linhas para 199 KB e 207; quente, de 0,16 s para 0,05 s;
   o pedaço de uma usina, 1 a 10 KB em 0,01 s. Os testes do orçamento: nenhuma `<img>` de foto nas listas, a página sem
