@@ -302,6 +302,14 @@ para a geração (desligamento de usina, cabine, SKID, QGBT ou inversor; atuaç�
 o COS citou ou, sem isso, da tag: `_citados_dos_codigos`). A falha de comunicação, a string, o ventilador, o tracker, a
 estação, o relé e a sem tipo ficam fora: foi a repetição delas na Mandaguaçu que tirou as abertas em 09/11. Medido em
 25/11: 15 das 72 abertas da Thopen, 258 dias. Normalizada, a linha da aberta dá lugar ao relato.
+**O furto na aberta** (30/11/2026, o dono, ao ver a Aparecida III: "cadê as informações dos furtos? tá muito genérico" e
+"Sim, fazer agora"): a aberta cujo texto do time diz furto ou roubo entra de qualquer tipo, também a de string, e o texto
+diz o furto: "Furto de cabos de strings nos inversores 1.4, 1.5 e 1.8 desde 17/11 às 13:13, em atendimento pelo COS." ou
+"Inversor 1.2 desligado por furto de cabos de strings desde ...". O texto do time vem da descrição e das notas de pessoa
+da API (e da falha e da última nota da fotografia). `furto_dos_textos` não conta "não houve furto", "suspeita" ou
+"possível furto". Só o código vai ao banco, na coluna `furto` do `fato_ocorrencia_aberta` (regra 8). Vale nos dias a partir
+de `FURTO_NO_COMENTARIO_DESDE` (01/12/2026): novembro ficou com o texto escrito à mão na Plataforma (`comentarios_pv` do
+PerformancePainel). Medido em 30/11: 5 das 79 abertas da Thopen (Aparecida 3 e Guaratinguetá 5), sem falso positivo.
 
 - **De onde:** `GET <Andamento>/api/normalizacoes?desde=&limite=` (contrato `versao: 1`, a mesma chave `X-Nexus-Chave`). A
   API é **incremental**: devolve `cursor` e `mais`. O Nexus guarda em memória (`nexus/cos/normalizacoes.py`) desde o

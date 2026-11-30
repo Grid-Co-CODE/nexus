@@ -594,3 +594,70 @@ def test_a_gravacao_le_as_abertas_da_memoria(app, banco, monkeypatch):
     assert vistos == [(["r1"], ["a1"])]
     assert rel["gravado"][NB.ABA] == 1 and rel["gravado"][NB.ABA_ABERTAS] == 1
     assert [r["registro"] for r in banco.linhas(NB.LIVRO, NB.ABA_ABERTAS)] == ["a1"]
+
+
+# ── os furtos (30/11/2026) ─────────────────────────────────────────────────────────────────────────────────────────────
+def test_o_furto_pelo_texto_do_time_e_o_que_nao_e_furto():
+    f = NB.furto_dos_textos
+    assert f(["Identificado furto nos inversores 5 e 7. Técnico está realizando o levantamento do material."]) == "FURTO"
+    assert f(["UFV: Aparecida 3 | Falha: String zerada", "Identificado furto nos inversores 5 e 7."]) == "FURTO_STRINGS"
+    assert f(["Identificado furto em todas as strings do inversor 2 (24 strings)."]) == "FURTO_STRINGS"
+    assert f(["Cabos furtados no QGBT."]) == "FURTO_CABOS"
+    assert f(["Usina roubada durante a madrugada."]) == "FURTO"
+    for nao in ("Verificado, não houve furto nas strings.", "Sem furto, string com umidade.",
+                "Suspeita de furto, equipe a caminho.", "Possível furto de cabos.", "Nenhum indício de furto.", "", None):
+        assert f([nao]) == "", nao
+    # o furto constatado depois da suspeita vale
+    assert f(["Suspeita de furto.", "Constatado furto. 1 string - inversor 5"]) == "FURTO_STRINGS"
+
+
+def test_a_aberta_guarda_so_o_codigo_do_furto_pela_api_e_pela_fotografia():
+    api = _n("a1", aberta=True, normalizada=False, normalizado_em=None, tipo_falha="INVERSOR_FALHA_STRING",
+             equipamentos=[{"codigo": "TSTE-AAA100-INVR1.4"}, {"codigo": "TSTE-AAA100-INVR1.5"}],
+             detalhes={"descricao": "Falha: String zerada", "notas": ["Identificado novo furto nos inversores 04 e 05."]})
+    l = dict(zip(NB.CAB_ABERTA, NB.abertas(None, [], [], USINAS, [api])[0][0]))
+    assert (l["furto"], l["tipo_falha"], l["equipamentos_codigos"]) == (
+        "FURTO_STRINGS", "INVERSOR_FALHA_STRING", "TSTE-AAA100-INVR1.4;TSTE-AAA100-INVR1.5")
+    assert "Identificado" not in " ".join(str(v) for v in l.values())          # o texto livre não vai ao banco
+    foto = _foto(("TSTE-AAA100", [_oc("a2", ultima_nota={"quando": "x", "texto": "Constatado furto de cabos."})]))
+    assert dict(zip(NB.CAB_ABERTA, NB.abertas(foto, [], [], USINAS)[0][0]))["furto"] == "FURTO_CABOS"
+    assert dict(zip(NB.CAB_ABERTA, NB.abertas(_foto(("TSTE-AAA100", [_oc("a3")])), [], [], USINAS)[0][0]))["furto"] == ""
+
+
+def test_a_aberta_com_furto_entra_de_dezembro_em_diante_e_diz_o_furto():
+    """A Aparecida 3: o furto de string (fora do nível 1) entra só a partir de 01/12 (novembro ficou com o texto escrito
+    na Plataforma); o desligamento com furto diz o furto a partir de 01/12 e, antes, fica com o texto de sempre; a
+    string sem furto continua fora."""
+    assert NB.FURTO_NO_COMENTARIO_DESDE.isoformat() == "2026-12-01"
+    def _ab(registro, inicio, **kw):
+        linha = _aberta_linha(registro, **kw)
+        linha[NB.CAB_ABERTA.index("inicio")] = inicio
+        return linha
+
+    string = _ab("a1", "2026-11-17T13:13:00-03:00", tipo_falha="INVERSOR_FALHA_STRING", furto="FURTO_STRINGS",
+                 equipamentos_codigos="APR300-INVR1.4;APR300-INVR1.5;APR300-INVR1.8")
+    deslig = _ab("a2", "2026-11-20T06:00:00-03:00", tipo_falha="DESLIGAMENTO_INVERSOR", furto="FURTO_STRINGS",
+                 equipamentos_codigos="APR300-INVR1.2")
+    so_string = _ab("a3", "2026-11-20T06:00:00-03:00", tipo_falha="INVERSOR_FALHA_STRING",
+                    equipamentos_codigos="APR300-INVR1.3")
+    assert NB.aberta_entra_no_comentario(string) and NB.aberta_entra_no_comentario(deslig)
+    assert not NB.aberta_entra_no_comentario(so_string)
+    agora = datetime(2026, 12, 2, 12, 0, tzinfo=NB._BRT)
+    d = _por_dia(NB.comentarios_do_dia([], [string, deslig], agora, DESDE))
+    assert d["2026-11-20"]["relato_do_dia"] == "Inversor 1.2 desligado desde 20/11 às 06:00, em atendimento pelo COS."
+    assert d["2026-11-20"]["registros"] == "a2"                         # a de string não entra em novembro
+    assert d["2026-12-01"]["relato_do_dia"] == (
+        "Continuação: Furto de cabos de strings nos inversores 1.4, 1.5 e 1.8 desde 17/11 às 13:13, em atendimento pelo COS.\n"
+        "Continuação: Inversor 1.2 desligado por furto de cabos de strings desde 20/11 às 06:00, em atendimento pelo COS.")
+    assert d["2026-12-02"]["registros"] == "a1;a2"
+    assert "2026-11-17" not in d
+
+
+def test_o_evento_do_furto_pelo_equipamento():
+    ev = lambda **kw: NB._evento_furto(dict(zip(NB.CAB_ABERTA, _aberta_linha("x", **kw))))  # noqa: E731
+    assert ev(tipo_falha="INVERSOR_FALHA_STRING", furto="FURTO_STRINGS",
+              equipamentos_codigos="GTA500-INVR1.3") == "Furto de cabos de strings no inversor 1.3"
+    assert ev(tipo_falha="INVERSOR_FALHA_STRING", furto="FURTO") == "Furto"
+    assert ev(tipo_falha="DESLIGAMENTO_USINA", furto="FURTO_CABOS") == "Usina desligada por furto de cabos"
+    assert ev(tipo_falha="FALHA_COMUNICACAO", furto="FURTO") == "Perda de comunicação com a usina por furto"
+    assert ev(tipo_falha="ANORMALIDADE_VENTILADOR", furto="FURTO", equipamentos_citados="CAB2") == "Furto em Cabine 2"
