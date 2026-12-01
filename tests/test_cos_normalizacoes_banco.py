@@ -106,6 +106,60 @@ def test_fato_ordenado_pelo_registro_e_conta_as_ligadas():
     assert rel == {"linhas": 2, "ligadas": 1, "sem_usina": ["TSTE-ZZZ900"]}
 
 
+# ── o conjunto de usinas repartido (01/12/2026, Levi: "Faz o Nexus repartir o PHS100 pelas três") ──────────────────
+CONJ = [{"usina_id": 8, "codigo": "THPN-PHS200", "excluido": ""}, {"usina_id": 9, "codigo": "THPN-PHS300", "excluido": ""},
+        {"usina_id": 10, "codigo": "THPN-PHS400", "excluido": ""}]
+
+
+def _conj(registro, equipamentos=(), **kw):
+    return _n(registro, usina_codigo="THPN-PHS100", usina="Pharmas 2, 3 e 4",
+              equipamentos=[{"codigo": c} for c in equipamentos], **kw)
+
+
+def test_o_conjunto_parado_inteiro_vira_uma_linha_por_usina():
+    linhas, rel = NB.fato([_conj("r9")], USINAS + CONJ)
+    ls = [dict(zip(NB.CAB, l)) for l in linhas]
+    assert [(l["registro"], l["usina_codigo"], l["usina_id"]) for l in ls] == [
+        ("r9:THPN-PHS200", "THPN-PHS200", 8), ("r9:THPN-PHS300", "THPN-PHS300", 9), ("r9:THPN-PHS400", "THPN-PHS400", 10)]
+    assert all(l["usina_ligada_por"] == "repartida do conjunto THPN-PHS100" and l["equipamentos_codigos"] == ""
+               for l in ls)
+    assert rel["ligadas"] == 3 and rel["sem_usina"] == []
+    assert len({l[0] for l in linhas}) == len(linhas)              # a chave segue única: o publicar não recusa
+
+
+def test_o_equipamento_vai_para_a_usina_do_numero_dele():
+    linhas, _ = NB.fato([_conj("r9", ["THPN-PHS100-INVR2.3", "THPN-PHS100-CABN4"])], USINAS + CONJ)
+    ls = {l["usina_codigo"]: l for l in (dict(zip(NB.CAB, x)) for x in linhas)}
+    assert set(ls) == {"THPN-PHS200", "THPN-PHS400"}                # a Pharma 3 não tem nada parado
+    assert ls["THPN-PHS200"]["equipamentos_codigos"] == "THPN-PHS200-INVR1.3"
+    assert ls["THPN-PHS400"]["equipamentos_codigos"] == "THPN-PHS400-CABN1"
+
+
+def test_o_equipamento_sem_o_numero_da_usina_e_de_todas():
+    linhas, _ = NB.fato([_conj("r9", ["THPN-PHS100-ESTM1"])], USINAS + CONJ)
+    assert sorted(dict(zip(NB.CAB, l))["equipamentos_codigos"] for l in linhas) == [
+        "THPN-PHS200-ESTM1", "THPN-PHS300-ESTM1", "THPN-PHS400-ESTM1"]
+
+
+def test_a_aberta_do_conjunto_tambem_e_repartida_e_o_comentario_sai_por_usina():
+    foto = {"usinas": [{"codigo": "THPN-PHS100", "ocorrencias": [
+        {"registro": "a1", "tipo": "Desligamento de usina", "inicio": "2026-11-19T14:00:00-03:00", "etapa": "Em campo"}]}]}
+    ab, _ = NB.abertas(foto, [], [], USINAS + CONJ)
+    assert [dict(zip(NB.CAB_ABERTA, l))["usina_id"] for l in ab] == [8, 9, 10]
+    linhas, _ = NB.fato([_conj("r9", inicio="2026-11-05T06:34:00-03:00", normalizado_em="2026-11-05T10:35:00-03:00",
+                               relato_cliente="Usina desligada de 05/11 às 06:34 a 05/11 às 10:35.")], USINAS + CONJ)
+    com = NB.comentarios_do_dia(linhas, [], AGORA.replace(month=11, day=6), AGORA.replace(month=11, day=1))
+    assert [(c[0], c[1], c[5]) for c in com] == [("THPN-PHS200", 8, "2026-11-05"), ("THPN-PHS300", 9, "2026-11-05"),
+                                               ("THPN-PHS400", 10, "2026-11-05")]
+
+
+def test_a_usina_que_ja_liga_nao_e_repartida():
+    linhas, _ = NB.fato([_n("r1"), _conj("r9")], USINAS)          # sem as Pharmas no cadastro: nada liga, nada some
+    assert {dict(zip(NB.CAB, l))["registro"] for l in linhas} == {"r1", "r9:THPN-PHS200", "r9:THPN-PHS300",
+                                                                  "r9:THPN-PHS400"}
+    assert all(dict(zip(NB.CAB, l))["usina_ligada_por"] == "" for l in linhas if ":" in l[0])
+
+
 # ── o laço que grava ────────────────────────────────────────────────────────────────────────────────────────────────
 @pytest.fixture
 def banco(app):

@@ -1618,7 +1618,8 @@ FATOS = (
     # referência"): o Nexus grava, a plataforma faz a régua da disponibilidade da Thopen (só ela, decisão dele). Os
     # valores repetem os de nexus/cos/normalizacoes_banco.py (o teste confere): importar o módulo daqui seria circular
     Fato("normalizacao", "Normalização da Ronda COS", "cos", "fora do banco: API de normalizações da Ronda COS (Andamento)",
-         "1 linha = 1 ocorrência normalizada da Ronda COS (o registro), no estado mais recente",
+         "1 linha = 1 ocorrência normalizada da Ronda COS (o registro), no estado mais recente; a do conjunto "
+         "de usinas (CONJUNTOS) vira uma linha por usina, com o registro e o código dela",
          _d(data=("id", "data_id_inicio (o dia de Brasília da falha) e data_id_volta (o da normalização)"),
             usina=("id", "usina_id (o código do Fracttal da usina contra o código do Registro mestre; só o código de "
                          "uma usina liga)"),
@@ -1645,7 +1646,8 @@ FATOS = (
     # precisamos puxar os dados dessa fonte"): o retrato da hora, no mesmo livro das normalizações
     Fato("ocorrencia_aberta", "Ocorrência aberta da Ronda COS", "cos",
          "fora do banco: a fotografia do Andamento da Ronda COS (as ocorrências de cada usina)",
-         "1 linha = 1 ocorrência ainda aberta na Ronda COS (o registro), no retrato da última volta",
+         "1 linha = 1 ocorrência ainda aberta na Ronda COS (o registro), no retrato da última volta; a do "
+         "conjunto de usinas (CONJUNTOS) vira uma linha por usina, com o registro e o código dela",
          _d(data=("id", "data_id_inicio (o dia de Brasília da falha)"),
             usina=("id", "usina_id (o código do Fracttal da usina contra o código do Registro mestre; só o código de "
                          "uma usina liga)"),

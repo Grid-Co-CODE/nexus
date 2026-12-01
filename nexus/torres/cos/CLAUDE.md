@@ -259,6 +259,8 @@ só o que está nas normalizações): `nexus/cos/normalizacoes_banco.py` grava `
 (1 linha = 1 `registro`, a usina ligada pelo código do Fracttal contra o Registro mestre, os dias de Brasília, a hora da
 falha e da volta, o tipo, `geracao_parou` 1/0, as proteções em código) de hora em hora, entre :22 e :27, só onde a chave
 do Andamento está (o servidor) e só com a memória completa e sem erro. Os dois nomes de pessoa e o texto livre não vão.
+O ativo que junta várias usinas no Fracttal (o THPN-PHS100, "Pharmas 2, 3 e 4", que o COS usa desde novembro) é
+repartido numa linha por usina (`CONJUNTOS`, 01/12/2026; regra no docstring do módulo e em `nexus/dados/CLAUDE.md`).
 A régua (que tipo conta, a janela solar, o kWp) é da plataforma (`plataforma/disponibilidade.py` do PerformancePainel).
 **Desde 30/10/2026 vão também as ainda abertas** (Levi: "para as em aberto contar na disponibilidade precisamos puxar os
 dados dessa fonte"; a OS 16958 de Santarém, inversor parado desde 12/07 aguardando peça, não contava nada): na mesma volta,

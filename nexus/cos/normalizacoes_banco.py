@@ -33,6 +33,17 @@ Desde 12/11/2026 a API das normalizações também manda as abertas (`abertas=si
 normalização: elas vencem a fotografia nas tags, no código do tipo, no início e na "geração parou?" (a fotografia
 mandava a OS 16956 de Ribeirão Cascalheiras como "Desligamento", sem a tag, e a plataforma a deixava fora da conta), e
 a aberta que só a API traz entra também. A fotografia segue dando a etapa e os dias em aberto.
+
+**O conjunto de usinas é repartido** (01/12/2026, Levi: "Faz o Nexus repartir o PHS100 pelas três"). Em novembro o COS
+passou a registrar as Pharmas no ativo "Thopen - Pharmas 2, 3 e 4" (THPN-PHS100), uma árvore a mais no Fracttal que junta
+as três usinas; o código não é de usina nenhuma do Registro mestre, e as seis paradas do mês (falta de energia da
+concessionária, 01 a 03/11, 19 a 23/11...) não ligavam: no Dashboard Thopen as três saíam a 100% e sem comentário. Em
+outubro o COS usava a árvore de cada uma (PHS200, PHS300, PHS400), e ligava. Agora a linha do conjunto (`CONJUNTOS`) vira
+uma linha por usina (`repartir`), com o registro e o código dela (`<registro>:THPN-PHS200`: a chave segue única) e a
+ligação dita (`usina_ligada_por` = "repartida do conjunto ..."). O equipamento vai para a usina do 1º número dele, que na
+árvore do conjunto é a usina (INVR2.3 → o INVR1.3 da Pharma 2; CABN3 → o CABN1 da Pharma 3); o sem esse número (a
+estação, o supervisório) e a usina inteira vão para as três. Vale para as normalizadas e para as abertas, e o comentário
+do dia sai por usina.
 Quando a ocorrência normaliza, sai daqui e entra no `fato_normalizacao` (a mesma chave, o registro). Na falha da leitura,
 o retrato de antes fica, com a hora dele (`abertas_em` na `atualizacao`): quem conta sabe de quando é.
 
@@ -60,7 +71,8 @@ LIVRO = "nexus_cos_normalizacoes"
 ABA = "fato_normalizacao"
 NOME_LIVRO = "Nexus · COS: normalizações da Ronda COS (a hora da volta, o tipo de falha e as proteções)"
 TIPO = "snapshot_acumulado"
-GRAO = "1 linha = 1 ocorrência normalizada da Ronda COS (o registro), no estado mais recente"
+GRAO = ("1 linha = 1 ocorrência normalizada da Ronda COS (o registro), no estado mais recente; a do conjunto "
+        "de usinas (CONJUNTOS) vira uma linha por usina, com o registro e o código dela")
 CHAVE = ("registro",)
 CAB = ("registro", "os", "os_relacionadas", "cliente", "usina_codigo", "usina_id", "usina_ligada_por",
        "equipamentos_codigos", "equipamentos_qtd", "tipo_falha", "severidade", "estado", "normalizada", "hora_real",
@@ -72,7 +84,8 @@ CAB_ATUALIZACAO = ("atualizado_em", "linhas_qtd", "desde", "ligadas_qtd", "abert
 # as ocorrências ainda abertas (30/10/2026): o retrato da hora, trocado inteiro a cada volta
 ABA_ABERTAS = "fato_ocorrencia_aberta"
 TIPO_ABERTAS = "snapshot_periodico"
-GRAO_ABERTAS = "1 linha = 1 ocorrência ainda aberta na Ronda COS (o registro), no retrato da última volta"
+GRAO_ABERTAS = ("1 linha = 1 ocorrência ainda aberta na Ronda COS (o registro), no retrato da última volta; a do "
+                "conjunto de usinas (CONJUNTOS) vira uma linha por usina, com o registro e o código dela")
 CAB_ABERTA = ("registro", "os", "cliente", "usina_codigo", "usina_id", "usina_ligada_por", "equipamentos_codigos",
               "equipamentos_qtd", "equipamentos_de", "equipamentos_citados", "tipo_falha", "severidade", "etapa", "inicio",
               "data_id_inicio",
@@ -127,6 +140,11 @@ MEDIDAS_ABERTAS = (("equipamentos_qtd", "qtd", "nao"), ("dias_aberta_qtd", "dias
                    ("geracao_parou", "1/0", "aditiva"))
 # Só a Thopen (a disponibilidade pelo COS é só dela, decisão do Levi em 29/10/2026); o nome é o da rota do Andamento
 CLIENTE_ABERTAS = "Thopen"
+# o conjunto de usinas no Fracttal: {código do conjunto: {nº da usina no conjunto: código da usina}} (01/12/2026). Na árvore
+# do conjunto o 1º número do equipamento é a usina (CABN2, INVR2.1 a 2.6 = Pharma 2), e na árvore dela o mesmo
+# equipamento é o 1 (CABN1, INVR1.1 a 1.6), conferido na foto do Fracttal: as três têm a mesma árvore
+CONJUNTOS = {"THPN-PHS100": {2: "THPN-PHS200", 3: "THPN-PHS300", 4: "THPN-PHS400"}}
+_PARTE_DO_EQUIPAMENTO = re.compile(r"^([A-Z]+)(\d+)(.*)$")
 # a rota das ocorrências completa o que a fotografia não manda (as tags, o código do tipo, o início): 30 dias é o teto dela
 DIAS_COMPLEMENTO = 30
 # O equipamento que o COS cita pelo nome, em referência curta (30/10/2026: a OS 16958 de Santarém vem só com "Inversor
@@ -231,13 +249,54 @@ def linha(n: dict, idx) -> list:
             _txt(n.get("relato_cliente")), _txt(n.get("relato_continuacao"))]
 
 
+def _na_usina(cod_conjunto: str, equipamento: str, partes: dict) -> tuple[int | None, str]:
+    """(nº da usina no conjunto ou None = de todas, o sufixo do equipamento na árvore da usina)."""
+    eq = EQ.canon(equipamento)
+    suf = eq[len(cod_conjunto) + 1:] if eq.startswith(cod_conjunto + "-") else eq
+    m = _PARTE_DO_EQUIPAMENTO.match(suf)
+    if m and int(m.group(2)) in partes:
+        return int(m.group(2)), f"{m.group(1)}1{m.group(3)}"
+    return None, suf
+
+
+def repartir(linhas, cab, idx) -> list:
+    """As linhas (de `cab`: CAB ou CAB_ABERTA) com a do conjunto de usinas (`CONJUNTOS`) trocada por uma por usina: o
+    registro com o código dela, a usina ligada por ele, e os equipamentos dela (vazio = a usina inteira). A ocorrência só
+    de equipamentos de outra usina do conjunto não entra na usina. A linha que já ligou fica como está."""
+    i = {c: k for k, c in enumerate(cab)}
+    out = []
+    for l in linhas:
+        cod = EQ.canon(l[i["usina_codigo"]])
+        partes = CONJUNTOS.get(cod)
+        if not partes or l[i["usina_id"]]:
+            out.append(l)
+            continue
+        equips = [e for e in str(l[i["equipamentos_codigos"]] or "").split(";") if e]
+        da = {n: [] for n in partes}
+        for e in equips:
+            n, suf = _na_usina(cod, e, partes)
+            for x in ([n] if n else list(partes)):
+                da[x].append(f"{partes[x]}-{suf}")
+        for n, pcod in sorted(partes.items()):
+            if equips and not da[n]:
+                continue
+            nl = list(l)
+            uid, _ = EQ.usina_do_codigo(pcod, idx)
+            nl[i["registro"]] = f"{l[i['registro']]}:{pcod}"
+            nl[i["usina_codigo"]], nl[i["usina_id"]] = pcod, uid or ""
+            nl[i["usina_ligada_por"]] = f"repartida do conjunto {cod}" if uid else ""
+            nl[i["equipamentos_codigos"]], nl[i["equipamentos_qtd"]] = ";".join(dict.fromkeys(da[n])), len(set(da[n]))
+            out.append(nl)
+    return out
+
+
 def fato(itens, usinas) -> tuple[list, dict]:
     """(linhas, relatório). `usinas`: a aba `usinas` do cadastro. Ordenado pelo registro: o mesmo conteúdo dá a mesma
     gravação em qualquer máquina (regra 11)."""
     idx = EQ.IndiceUsinas(usinas)
     # a aberta (`abertas=sim`, 12/11/2026) não é normalização: vai para a aba das abertas, nunca para este grão
-    linhas = sorted((linha(n, idx) for n in itens or ()
-                     if isinstance(n, dict) and n.get("registro") and n.get("aberta") is not True),
+    linhas = sorted(repartir([linha(n, idx) for n in itens or ()
+                              if isinstance(n, dict) and n.get("registro") and n.get("aberta") is not True], CAB, idx),
                     key=lambda l: l[0])
     ligadas = sum(1 for l in linhas if l[5])
     sem = sorted({l[4] or "(sem código)" for l in linhas if not l[5]})
@@ -352,7 +411,7 @@ def abertas(fotografia: dict | None, ocorrencias, normalizacoes, usinas, abertas
             continue
         so_api += 1
         linhas.append(linha_aberta({}, {}, extra.get(reg, {}), idx, tipos, n))
-    linhas.sort(key=lambda l: l[0])
+    linhas = sorted(repartir(linhas, CAB_ABERTA, idx), key=lambda l: l[0])
     de = Counter(l[8] or "sem" for l in linhas)
     return linhas, {"abertas": len(linhas), "abertas_ligadas": sum(1 for l in linhas if l[4]),
                     "abertas_ja_normalizadas": ja, "abertas_equipamentos_de": dict(de),
