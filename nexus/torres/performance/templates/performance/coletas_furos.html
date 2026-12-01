@@ -17,7 +17,7 @@
   {{ termo('De onde vem') }}<dd>Os BDs vêm do banco, da última subida da coleta (a hora está abaixo dos números). De
     novembro em diante, as paradas vêm das Ocorrências do COS, só as que têm "Geração parou" = sim, inclusive as em
     aberto. As de outubro ficaram como a analista de Performance mapeou, com as OS do Fracttal e os tickets.</dd>
-  {{ termo('Como se conta') }}<dd>Cada célula é um equipamento num dia. A verificação vai até anteontem: vazio até lá é
+  {{ termo('Como se conta') }}<dd>Cada célula é um equipamento num dia. A verificação vai até ontem: vazio até lá é
     furo. Zero enquanto os outros inversores geraram também é furo. Parada com 6 horas ou mais entre 6h e 18h explica o
     dia. A OS 16493 e o cliente E1 ficam de fora. Na Ultragaz, valor acima de 5 vezes a mediana é coleta equivocada.</dd>
   {{ termo('A tira do mês') }}<dd>Um quadrado por dia, pela causa: verde, completo (todo o dado no dia: validado
@@ -45,7 +45,7 @@
   {{ termo('Geração e ETM') }}<dd>Geração é furo de inversor, de medidor ou da usina toda. ETM é furo da estação: IPOA
     ou GHI.</dd>
 {% endcall %}</div>
-<p class="lead">Onde falta dado nos BDs até anteontem, o que uma parada do COS já explica e o que a equipe já validou.</p>
+<p class="lead">Onde falta dado nos BDs até ontem, o que uma parada do COS já explica e o que a equipe já validou.</p>
 <nav class="gc-subabas" aria-label="{{ tela.nome }}">
   <a href="{{ url_for('torre_performance.coletas') }}">Conversor</a>
   <a href="{{ url_for('torre_performance.coletas_furos_tela') }}" aria-current="page">Furos de coleta</a>

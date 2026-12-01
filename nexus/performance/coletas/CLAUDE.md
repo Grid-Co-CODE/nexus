@@ -16,7 +16,7 @@ qualquer gravação direta na subida seguinte. O .exe segue de reserva até esta
 | `pg.py` | o BD lido do banco com a cara do `nucleo.BD` do Conversor (`abas`, `aba`, `estilos`, `lido_em`), com o mapa de fórmulas por cima; uma leitura por subida, guardada 10 min |
 | `servico.py` | uma `Sessao` do Conversor por navegador (a pasta temporária dela, os envios em lotes, o reconhecimento em fundo, o BD em Excel solto junto, o separar formato novo) e a leitura do relatório de furos |
 | `nexus/torres/performance/coletas_tela.py` | as rotas: a casca (`/coletas`), a página do Conversor (`/coletas/app`), `/coletas/api/<método>` (a lista `METODOS`), `/coletas/arquivo`, `/coletas/planilha/<i>`, `/coletas/furos` |
-| `furos_r01.py` | o motor dos furos de coleta: a regra do R01 da analista (estados, d-2, Ultragaz, COS, cruzamento de 6 h), sem ler arquivo nenhum |
+| `furos_r01.py` | o motor dos furos de coleta: a regra do R01 da analista (estados, d-1, Ultragaz, COS, cruzamento de 6 h), sem ler arquivo nenhum |
 | `furos_fonte.py` | de onde o motor tira cada dado no servidor (BDs do banco, paradas do COS, outubro congelado) e a conta em segundo plano |
 | `furos_conf.py` | as validações de todos (`confirmacoes_furos.json`) e as paradas congeladas do HTML R01, em `<NEXUS_DADOS>/coletas/furos/` |
 | `nexus/torres/performance/furos_tela.py` | as rotas da aba Furos de coleta: `/coletas/furos-de-coleta` (a tela), `/coletas/furos/r01` (a conta), `.../conf` (ler e gravar validação), `.../importar` |
@@ -102,15 +102,18 @@ no Nexus** e **valida quem tem a tela Coletas** (fica quem e quando). E o desenh
 para novos usuários entenderem melhor [...] melhor espaçamento, título, leitura em F".
 
 **O que é.** Célula = equipamento × dia. A aba **Furos de coleta** (`/t/performance/coletas/furos-de-coleta`, sub-aba da tela
-Coletas, ao lado do Conversor) mostra, por usina, o que falta de geração, IPOA e GHI até anteontem (d-2), o que uma parada
-explica e o que já foi validado.
+Coletas, ao lado do Conversor) mostra, por usina, o que falta de geração, IPOA e GHI até ONTEM (d-1), o que uma parada
+explica e o que já foi validado. Era até anteontem (d-2, a regra da analista) até 30/11/2026: a tela parava no dia 28
+com o banco já até o 29 (Levi: "troca para d-1"). O custo, aceito: a usina que a coleta da noite não pegou aparece como
+furo de manhã (`furos_r01.d1_de`).
 
 **De onde vem cada coisa** (`furos_fonte.py`):
 - **BDs, Info Geral e Base UFV: do banco** (Levi: "Faça ler pelo PG mesmo [...] em tese, no dia a dia, para um ser igual ao
   outro"). A leitura inteira leva ~30 s e fica guardada até a próxima subida (o `updated_at` dos livros `bd_performance` e
   `bd_thopen`). O banco tem UMA subida por noite: o que a equipe cola no Excel durante o dia só aparece depois dela. A tela
-  avisa quando a subida não cobre d-2 (`fontes.bd_atrasado`): em 16/11 a última era a de sábado 14/11 23:47, e o dia 14
-  inteiro aparecia como furo.
+  avisa quando a subida não cobre ontem (`fontes.bd_atrasado`, `furos_fonte.subida_atrasada`): o fechamento das 23:30
+  coleta até o próprio dia, então vale a subida de depois das 22h de ontem ou uma mais nova. Em 16/11 a última era a de
+  sábado 14/11 23:47, e o dia 14 inteiro aparecia como furo.
 - **Aba velha:** o banco não apaga a aba renomeada. Sai a que termina antes do mês em que a maioria das abas termina
   (`furos_r01.velhas`): a "Iramaia" (parou em 31/10, hoje "Iramaia II") entrava em outubro como usina a mais. Quando o
   `bd_formulas` subir, a lista de abas dele é a régua certa.
@@ -124,7 +127,7 @@ explica e o que já foi validado.
   por um HTML gerado depois (o `gen` dele): importar relatório velho não desfaz.
 
 **A regra** é a do documento da analista, portada função a função em `furos_r01.py` (o cabeçalho dele lista cada regra e o caso
-que a criou): os estados o/v/x/z/p/d/a/e, d-2 sem tolerância, o último dia do mês, a régua da Ultragaz (5× a mediana), a
+que a criou): os estados o/v/x/z/p/d/a/e, d-1 sem tolerância (era d-2 até 30/11/2026), o último dia do mês, a régua da Ultragaz (5× a mediana), a
 linha sem Usina e a data repetida, 6 h na janela 06-18 h, UFV/UG/Inversor, a OS 16493, o E1, "Geração parou" = sim, a usina
 agrupada e os aliases do COS (quatro ainda "supostos", esperando a analista). Mudou a regra dela: muda lá e no caso de
 `tests/test_coletas_furos_r01.py`.

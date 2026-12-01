@@ -18,8 +18,8 @@ from nexus.performance.coletas import furos_conf as FC
 from nexus.performance.coletas import furos_r01 as R
 
 CAB = ["Usina", "Data", "IPOA (kWh/m²)", "IPOA DEF", "GHI (kWh/m²)", "Inversor 1.1", "Inversor 1.2", "Inversor 2.1", "Obs"]
-HOJE = dt.date(2026, 11, 10)                    # d-2 = 08/11
-AGORA = dt.datetime(2026, 11, 10, 12, 0)
+HOJE = dt.date(2026, 11, 9)                     # d-1 = 08/11 (era d-2 até 30/11/2026)
+AGORA = dt.datetime(2026, 11, 9, 23, 59)
 
 
 def linha(dia, ipoa, idef, ghi, a, b, c, usina="U", mes=11):
@@ -38,7 +38,7 @@ def linhas_u():
         linha(6, 5.0, None, 4.0, 10, 11, 12),
         linha(7, 5.0, None, 4.0, 10, 11, 12),
         linha(8, None, None, 4.0, 10, 11, 12),
-        linha(9, 5.0, None, 4.0, 10, 11, 12),           # depois de d-2: não é avaliado
+        linha(9, 5.0, None, 4.0, 10, 11, 12),           # depois de d-1: não é avaliado
     ]
 
 
@@ -67,7 +67,7 @@ def st(res, mes="2026-11", usina="U"):
 
 
 # ── os estados (§3 e §4) ─────────────────────────────────────────────────────────────────────────────────────────
-def test_estados_d2_linhas_soltas_e_data_repetida():
+def test_estados_d1_linhas_soltas_e_data_repetida():
     res = gerar([("U", CAB, linhas_u())])
     assert res["months"]["2026-11"]["end"] == 8 and res["stats"]["d1"] == "2026-11-08"
     p, e = st(res)
@@ -79,6 +79,27 @@ def test_estados_d2_linhas_soltas_e_data_repetida():
     assert e["Inversor 2.1"]["st"] == "oopxoooo"
     assert (p["cliente"], p["status"], p["supervisor"], p["days"]) == ("Cliente X", "OPERAÇÃO", "Supervisora", list(range(1, 9)))
     assert res["stats"]["linhas_ignoradas"] == 2             # a data repetida e a linha sem Usina
+
+
+def test_a_verificacao_vai_ate_ontem_d1():
+    """30/11/2026 (Levi, "troca para d-1"): a tela parava no dia 28 com o banco já até o 29 ("por que a parte dos furos
+    [...] está até o dia 28, se a gente tem dados até o dia 29?"). A regra era a d-2 da analista (12/11); agora é ontem."""
+    assert R.d1_de(dt.date(2026, 11, 30)) == dt.date(2026, 11, 29)
+    ls = [linha(d, 5.0, None, 4.0, 10, 11, 12) for d in range(1, 30)]
+    res = gerar([("U", CAB, ls)], hoje=dt.date(2026, 11, 30), agora=dt.datetime(2026, 11, 30, 18, 0))
+    assert res["months"]["2026-11"]["end"] == 29 and res["stats"]["d1"] == "2026-11-29"
+    assert st(res)[1]["Inversor 1.1"]["st"] == "o" * 29
+
+
+def test_subida_atrasada_e_a_que_nao_cobre_ontem():
+    """O fechamento das 23:30 coleta até o PRÓPRIO dia (depois das 22h, `fechamento_noturno.py`): a subida da noite de
+    ontem já cobre ontem. Antes disso (a subida do meio-dia de ontem) o dia d-1 pode estar no Excel e não no banco."""
+    from nexus.performance.coletas import furos_fonte as FF
+    d1 = dt.date(2026, 11, 29)
+    assert not FF.subida_atrasada(dt.datetime(2026, 11, 29, 23, 47), d1)     # a da noite de ontem
+    assert not FF.subida_atrasada(dt.datetime(2026, 11, 30, 17, 34), d1)     # uma de hoje
+    assert FF.subida_atrasada(dt.datetime(2026, 11, 29, 17, 34), d1)         # a de ontem antes da coleta da noite
+    assert FF.subida_atrasada(dt.datetime(2026, 11, 28, 23, 47), d1) and FF.subida_atrasada(None, d1)
 
 
 def test_o_ultimo_dia_do_mes_fechado_e_o_ultimo_com_geracao_de_qualquer_usina():
@@ -137,7 +158,7 @@ def test_parada_aberta_vale_ate_agora_sem_os_e_ponto_de_atencao_e_a_fechada_venc
         cos(os="200", ini="04/11/2026 05:00", fim="04/11/2026 19:00", falha="Desligamento de usina"),
     ])
     p, e = st(res)
-    assert p["os"] == [["C", "s/ nº", "UFV", "Desligamento de usina", "08/11 06:00", "10/11 12:00 (aberta)", "A"],
+    assert p["os"] == [["C", "s/ nº", "UFV", "Desligamento de usina", "08/11 06:00", "09/11 23:59 (aberta)", "A"],
                        ["C", "200", "UFV", "Desligamento de usina", "04/11 05:00", "04/11 19:00", ""]]
     assert e["IPOA"]["cv"] == {"7": [0], "3": [1]}             # a usina toda cobre a estação: o vazio do dia 8 e a linha ausente do 4
     assert e["Inversor 1.1"]["cv"] == {"3": [1]}               # o dia 8 foi coletado: "o" nunca vira esperado
@@ -173,7 +194,7 @@ def test_o_cos_inteiro_do_mes_vai_para_a_tela_com_as_horas_sem_mexer_na_conta(mo
         cos(os="", ini="08/11/2026 06:00", fim="", falha="Desligamento de usina"),
         cos(os="16493", ini="04/11/2026 00:00", fim="04/11/2026 23:00", falha="Desligamento de usina"),
         cos(os="104", ini="04/11/2026 00:00", fim="04/11/2026 23:00", falha="Desligamento de usina", cliente="E1 Energia"),
-        cos(os="105", ini="09/11/2026 08:00", fim="09/11/2026 09:00", falha="Falha de comunicação", parou=""),   # depois de d-2
+        cos(os="105", ini="09/11/2026 08:00", fim="09/11/2026 09:00", falha="Falha de comunicação", parou=""),   # depois de d-1
     ]
     res = gerar([("U", CAB, linhas_u())], linhas)
     p, _ = st(res)
@@ -181,7 +202,7 @@ def test_o_cos_inteiro_do_mes_vai_para_a_tela_com_as_horas_sem_mexer_na_conta(mo
         ["2026-11-02T00:00", "2026-11-02T23:00", "Falha de comunicação", "", "102", "n", 0, 0],
         ["2026-11-05T06:00", "2026-11-05T13:00", "Desligamento de cabine", "Cabine 1", "100", "s", 0, 1],
         ["2026-11-05T13:00", "2026-11-05T18:00", "Desligamento de inversor", "Inversor 2.1", "101", "s", 0, 0],
-        ["2026-11-08T06:00", "2026-11-10T12:00", "Desligamento de usina", "", "", "s", 1, 1],
+        ["2026-11-08T06:00", "2026-11-09T23:59", "Desligamento de usina", "", "", "s", 1, 1],
     ]
     assert res["stats"]["cos_ocorrencias"] == 4
     monkeypatch.setattr(R, "ocorrencias_cos", lambda *a: 0)
@@ -418,7 +439,7 @@ def test_a_conta_vem_do_banco_e_do_cos(furos):
     p = next(p for p in d["months"]["2026-11"]["plants"] if p["usina"] == "U")
     e = {x["nome"]: x for x in p["eqs"]}
     assert e["Inversor 1.1"]["st"] == "ozpxvooo" and e["Inversor 1.1"]["cv"] == {"4": [0]}     # igual ao Excel, com a data em texto
-    assert d["conf"] == {} and d["gen"] == "10/11/2026 12:00" and not any(k.startswith("_") for k in d)
+    assert d["conf"] == {} and d["gen"] == "09/11/2026 23:59" and not any(k.startswith("_") for k in d)
     # a tela 3 do Conversor lê a mesma conta
     t3 = furos.get("/t/performance/coletas/furos").get_json()
     assert t3["nome"].startswith("Calculado pelo Nexus") and list(t3["db"]["months"]) == ["2026-11"] and t3["conf_arquivo"] == {}
@@ -490,7 +511,7 @@ def test_as_paradas_saem_das_mesmas_linhas_do_csv_do_cos(monkeypatch):
         ("", "08/11/2026 06:00", "", "sim (pelo tipo)"), ("100", "05/11/2026 06:00", "05/11/2026 13:00", "sim"),
         ("102", "02/11/2026 00:00", "02/11/2026 23:00", "não")]
     res = gerar([("U", CAB, linhas_u())], ls)
-    assert [o[:3] + o[5:] for o in st(res)[0]["os"]] == [["C", "s/ nº", "UFV", "10/11 12:00 (aberta)", "A"], ["C", "100", "UG 1", "05/11 13:00", ""]]
+    assert [o[:3] + o[5:] for o in st(res)[0]["os"]] == [["C", "s/ nº", "UFV", "09/11 23:59 (aberta)", "A"], ["C", "100", "UG 1", "05/11 13:00", ""]]
     # sem o COS (o PC): a conta sai sem as paradas e diz por quê
     monkeypatch.setattr(NO, "ler", lambda cfg, ag=None: AND.Leitura("", None, erro="a fonte do Andamento não está ligada neste servidor"))
     assert FF.linhas_cos({}, agora) == (None, "a fonte do Andamento não está ligada neste servidor")

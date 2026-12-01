@@ -60,6 +60,13 @@ def _quando(txt):
     return d
 
 
+def subida_atrasada(subida, d1):
+    """A subida do banco não cobre `d1` (ontem): o fechamento das 23:30 coleta até o próprio dia (depois das 22h,
+    `fechamento_noturno.py` da coleta) e a subida vem logo depois, então só a subida de depois das 22h de `d1` (ou uma
+    mais nova) já traz `d1`. Antes dela, o que a equipe pôs no Excel de `d1` aparece aqui como furo."""
+    return not subida or subida < dt.datetime.combine(d1, dt.time(22, 0))
+
+
 def marca_do_banco(livros):
     return tuple((k, (livros.get(k) or {}).get("updated_at")) for _s, k in LIVROS)
 
@@ -273,8 +280,7 @@ class Servico:
                          for m, x in (cong.ler().get("meses") or {}).items()}
             d1 = R.d1_de(agora.date())
             subidas = {s: (d.strftime("%d/%m/%Y %H:%M") if d else None) for s, d in self._bd["subidas"].items()}
-            # a subida da noite traz até a véspera: sem a subida de d-1, o dia d-2 pode estar no Excel e não no banco
-            atrasado = [s for s, d in self._bd["subidas"].items() if not d or d.date() < d1 + dt.timedelta(days=1)]
+            atrasado = [s for s, d in self._bd["subidas"].items() if subida_atrasada(d, d1)]
             res["fontes"] = dict(bd=subidas, bd_atrasado=atrasado, velhas=self._bd["velhas"],
                                  cos=dict(ligado=cos is not None, linhas=len(cos or []), aviso=aviso),
                                  congelado=info_cong)

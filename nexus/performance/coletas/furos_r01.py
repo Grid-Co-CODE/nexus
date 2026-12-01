@@ -9,8 +9,9 @@ paradas de outubro congeladas do HTML R01. A saída é o JSON do §9.1 (`months`
 `os`), o mesmo que a tela 3 do Conversor lê.
 
 As regras e o caso que criou cada uma (o documento da analista, seções entre parênteses):
-- célula = equipamento × dia; estados o/v/x/z/p/d/a/e/w (§4); verificação até d-2 em Brasília, sem tolerância (§3);
-- o último dia de cada mês é o último com geração de QUALQUER usina; no mês de d-2, no máximo d-2 (§3);
+- célula = equipamento × dia; estados o/v/x/z/p/d/a/e/w (§4); verificação até ONTEM (d-1) em Brasília, sem tolerância
+  (§3 dizia d-2; o Levi trocou em 30/11/2026: a tela parava no dia 28 com o banco já até o 29);
+- o último dia de cada mês é o último com geração de QUALQUER usina; no mês de d-1, no máximo d-1 (§3);
 - Ultragaz: valor acima de 5× a mediana dos positivos de setembro em diante, com 10 valores no mínimo, é coleta
   equivocada (`a`; 2× deu falso positivo, a analista validou 5×) (§4.2);
 - só linha com data na coluna B; com a coluna A cheia na maior parte da aba, linha de A vazia é ignorada (as linhas de
@@ -192,8 +193,11 @@ def _lookup(cad, nome):
 
 
 def d1_de(hoje):
-    """A regra d-2 (a analista, 12/11/2026): os dados têm de estar em dia até dois dias antes de hoje (Brasília)."""
-    return hoje - dt.timedelta(days=2)
+    """Até onde a verificação vai: ONTEM (Brasília). Era a regra d-2 da analista (12/11/2026, dois dias antes de hoje);
+    em 30/11/2026 a tela parava no dia 28 com o banco já até o 29 (Levi: "por que [...] está até o dia 28, se a gente
+    tem dados até o dia 29?" e "troca para d-1"). O fechamento das 23:30 coleta até o próprio dia, então a subida da
+    noite já cobre ontem; a usina que a coleta da noite não pegou aparece como furo de manhã, e isso é o que se quer."""
+    return hoje - dt.timedelta(days=1)
 
 
 def meses_de(hoje, desde=DESDE):
