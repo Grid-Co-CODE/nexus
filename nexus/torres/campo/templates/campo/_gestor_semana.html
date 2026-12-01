@@ -14,7 +14,7 @@
     <button type="button" class="gc-btn gc-btn--fantasma" data-vg-fechar aria-label="Fechar">×</button>
   </header>
   {% if sem_usinas %}
-  <p class="mudo">Não consegui ler as usinas agora (sem dado); tente de novo em alguns segundos.</p>
+  <p class="mudo">Não consegui ler as usinas agora (sem dado{% if motivo %}: {{ motivo }}{% endif %}); tente de novo em alguns segundos.</p>
   {% elif not d.pronto %}
   <p class="mudo">As tarefas da Gestão PCM ainda estão carregando; tente de novo em alguns segundos.</p>
   {% else %}

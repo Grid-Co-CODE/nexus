@@ -407,7 +407,7 @@ def test_o_disparo_que_falha_nao_trava_a_releitura(producao, monkeypatch):
 
 def test_o_esquecer_da_visao_tira_o_cadastro_guardado(producao, monkeypatch):
     """O cadastro guardado da página segue a invalidação da casa: `visao.esquecer` (e o `limpar`) o tira, e o gestor
-    trocado em Base aparece na abertura seguinte, não 5 min depois."""
+    trocado em Base aparece em até 5 min (`CADASTRO_S`) e antes se uma decisão de PT ou ronda avulsa limpar a Visão."""
     from nexus.campo import visao
     montadas = []
     monkeypatch.setattr(visao, "_Base", lambda: montadas.append(1) or SimpleNamespace(por_id={}, lig=None))
@@ -530,3 +530,62 @@ def test_as_tarefas_da_janela_dao_a_mesma_conta_que_a_gestao_inteira():
             assert GT._INDICE["lista"] is ts
     finally:
         GT.esquecer()
+
+
+# revisão final, 01/12/2026: livro de origem vazio (`publicado` False) é fonte fora, não "zero OS" nem "nenhum chamado"
+def _com_info(fontes, **info):
+    sem_manut = [dict(l, manutencao={}) for l in LINHAS] if info.get("manut", {}).get("publicado") is False else LINHAS
+    fontes.visao = SimpleNamespace(dados={"usinas": sem_manut, "erros": {}, "info": info}, erro=None)
+
+
+def _topo(html):
+    return html[html.index('class="pn-topo vg-topo"'):html.index('<div class="pn vg-pn">')]
+
+
+def test_livro_das_os_nao_publicado_nao_vira_alerta_nem_zero(logado, fontes):
+    _com_info(fontes, manut={"publicado": False})
+    html = _html(logado)
+    rx = _quadro(html, "vg-rx")
+    assert 'class="vg-al cn-t-critico"' not in rx and 'class="vg-al cn-t-alerta"' not in rx
+    assert "As OS do Fracttal ainda não chegaram ao banco" in rx
+    assert "<b>—</b> · — atrasadas" in _topo(html) and _topo(html).count("<b>—</b>") == 3
+
+
+def test_metas_nao_publicadas_valem_como_o_pr_fora(logado, fontes):
+    _com_info(fontes, metas={"publicado": False})
+    html = _html(logado)
+    assert "A meta do mês ainda não chegou ao banco" in _quadro(html, "vg-rx")
+    assert 'class="vg-al cn-t-critico"' not in _quadro(html, "vg-rx")
+    assert _topo(html).count("<b>—</b>") == 2
+
+
+def test_chamados_nao_publicados_dizem_que_nao_chegaram(logado, fontes):
+    _com_info(fontes, chamados={"publicado": False})
+    ch = _quadro(_html(logado), "vg-chq")
+    assert "Os chamados ainda não chegaram ao banco" in ch and "Nenhum chamado em aberto" not in ch
+
+
+def test_info_ausente_ou_publicado_segue_normal(logado, fontes):
+    _com_info(fontes, manut={"publicado": True}, metas={}, chamados={"publicado": True})
+    html = _html(logado)
+    assert "ainda não chegaram" not in html and "ainda não chegou" not in html
+    assert 'class="vg-al cn-t-critico"' in _quadro(html, "vg-rx")
+
+
+def test_sem_nenhuma_usina_avaliavel_os_numeros_nao_viram_zero_verde(logado, fontes):
+    sem_pr = [dict(l, meta={"pr": None, "pr_meta": None}) for l in LINHAS]
+    fontes.visao = SimpleNamespace(dados={"usinas": sem_pr, "erros": {}}, erro=None)
+    html = _html(logado)
+    topo = _topo(html)
+    assert topo.count("<b>—</b>") == 2 and "pn-kpi--ok" not in topo
+    rx = _quadro(html, "vg-rx")
+    assert '<b class="cn-t-neutro">—</b>' in rx and 'cn-t-ok">0<' not in rx
+
+
+def test_chamados_sem_usina_ligada_ficam_numa_linha_discreta(logado, fontes):
+    fontes.visao = SimpleNamespace(dados={"usinas": LINHAS, "erros": {}, "info": {"chamados": {
+        "publicado": True, "sem_usina": 3}}}, erro=None)
+    ch = _quadro(_html(logado, URL + "?gestor=Todos"), "vg-chq")
+    assert "3 chamados sem usina ligada ficam fora" in ch
+    fontes.quem = GESTORA
+    assert "sem usina ligada" not in _quadro(_html(logado), "vg-chq")      # só na carteira inteira

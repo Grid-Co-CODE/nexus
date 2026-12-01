@@ -154,11 +154,12 @@ def _pagina(args, quem: dict) -> dict:
     hoje = agora.date()
 
     # as usinas: as linhas da Visão do responsável (a conta pronta de 5 min) e o cadastro (o gestor de cada usina)
-    todas, erros, sem_usinas = [], {}, ""
+    todas, erros, sem_usinas, info = [], {}, "", {}
     try:
         leitura_v = campo_resp.visao_responsaveis()
         d = leitura_v.dados or {}
         todas, erros = d.get("usinas") or [], d.get("erros") or {}
+        info = d.get("info") or {}
         if getattr(leitura_v, "erro", None) and not todas:
             sem_usinas = _curto(leitura_v.erro)
         elif not todas:
@@ -210,19 +211,38 @@ def _pagina(args, quem: dict) -> dict:
     # o raio-x por usina e os três números do alto (sem o PR ou sem as OS, os alertas não se fazem: sem dado)
     rx = visao_gestor.raio_x(usinas)
     sem_pr, sem_os = _curto(erros.get("metas")), _curto(erros.get("manut"))
-    if sem_os:
+    # revisão final, 01/12/2026: o livro de origem vazio (`publicado` False, sem erro nenhum) é fonte fora do mesmo jeito:
+    # "nenhuma OS que mapeie a perda" e "0 atrasadas" seriam inventados. A chave `publicado` ausente = publicado
+    def _nao_publicado(k):
+        return not sem_usinas and (info.get(k) or {}).get("publicado") is False
+    pr_nao_pub = not sem_pr and _nao_publicado("metas")
+    os_nao_pub = not sem_os and _nao_publicado("manut")
+    if pr_nao_pub:
+        sem_pr = "livro ainda vazio"
+    if os_nao_pub:
+        sem_os = "livro ainda vazio"
+    if sem_os or pr_nao_pub:      # sem o livro das metas o PR de uma linha velha não vale para acusar ofensor
         for l in rx["linhas"]:
             l["alertas"], l["alerta"] = [], ""
-    alertas_ok = not (sem_usinas or sem_pr or sem_os)
+    # revisão final, 01/12/2026: sem nenhuma usina avaliável (todas sem PR/previsto, ou nenhuma linha) o 0 verde seria um
+    # "tudo bem" que ninguém mediu: os números ficam em "—"
+    avaliavel = any(not l.get("sem_dado") for l in rx["linhas"])
+    alertas_ok = not (sem_usinas or sem_pr or sem_os) and avaliavel
     kpis = {"ofensor": rx["n_ofensor"] if alertas_ok else None, "campo": rx["n_campo"] if alertas_ok else None,
             "os": rx["os_abertas"] if not (sem_usinas or sem_os) else None,
             "atrasadas": rx["atrasadas"] if not (sem_usinas or sem_os) else None}
     rx_avisos = []
     if sem_usinas:
         rx_avisos.append(f"Não consegui ler as usinas agora ({sem_usinas}): sem dado, e nada aqui vira zero.")
-    if sem_pr:
+    if pr_nao_pub:
+        rx_avisos.append("A meta do mês ainda não chegou ao banco (a plataforma publica o Gerencial de hora em hora): o "
+                         "PR e os dois alertas ficam sem dado.")
+    elif sem_pr:
         rx_avisos.append(f"Não consegui ler o PR do mês agora ({sem_pr}): o PR e os dois alertas ficam sem dado.")
-    if sem_os:
+    if os_nao_pub:
+        rx_avisos.append("As OS do Fracttal ainda não chegaram ao banco (o Nexus as lê de hora em hora): as colunas de "
+                         "OS e os dois alertas ficam sem dado.")
+    elif sem_os:
         rx_avisos.append(f"Não consegui ler as OS agora ({sem_os}): as colunas de OS e os dois alertas ficam sem dado.")
     if erros.get("limpeza"):
         rx_avisos.append(f"Não consegui ler a sujidade e a vegetação das rondas agora ({_curto(erros['limpeza'])}).")
@@ -237,6 +257,9 @@ def _pagina(args, quem: dict) -> dict:
         ch_aviso = f"Não consegui ler as usinas agora ({sem_usinas})."
     elif erros.get("chamados"):
         ch_aviso = f"Não consegui ler os chamados agora ({_curto(erros['chamados'])})."
+    elif (info.get("chamados") or {}).get("publicado") is False:
+        ch_aviso = ("Os chamados ainda não chegaram ao banco: o Nexus publica as OS de acompanhamento de chamado de hora "
+                    "em hora.")
     else:
         try:
             ultimas, obs_aviso = _ultimas_obs()
@@ -306,10 +329,18 @@ def _pagina(args, quem: dict) -> dict:
             _log.exception("Visão do gestor: os contratos não abriram")
             ct, ct_aviso = None, f"Não consegui ler os contratos agora ({type(e).__name__})."
 
+    # revisão final, 01/12/2026: o chamado cuja OS não liga a usina nenhuma do cadastro não está em linha alguma; na
+    # carteira inteira ("Todos") a página diz quantos ficam fora, como o Painel do responsável
+    ch_sem_usina = 0
+    sem_u = (info.get("chamados") or {}).get("sem_usina")
+    if cab["carteira"] and not (args.get("cliente") or args.get("equipe") or args.get("q")) and isinstance(sem_u, int)             and not isinstance(sem_u, bool) and sem_u > 0:
+        ch_sem_usina = sem_u
+
     filtros = _filtros(args)
     com_recuo = lambda n: _endereco("/t/campo/gestor", {**filtros, **({"recuo": n} if n else {})})  # noqa: E731
     return {"cab": cab, "filtro": filtro, "kpis": kpis, "rx": rx, "rx_avisos": rx_avisos, "sem_os": bool(sem_os),
-            "sem_pr": bool(sem_pr), "sem_usinas": bool(sem_usinas), "ch": ch, "ch_aviso": ch_aviso, "obs_aviso": obs_aviso,
+            "sem_pr": bool(sem_pr), "sem_usinas": bool(sem_usinas), "sem_avaliavel": not avaliavel,
+            "ch_sem_usina": ch_sem_usina, "ch": ch, "ch_aviso": ch_aviso, "obs_aviso": obs_aviso,
             "obs_velha": obs_velha, "ct_velha": ct_velha,
             "sem": sem, "sem_estado": sem_estado, "sem_aviso": sem_aviso, "graf": graf, "recuo": recuo,
             "url_antes": com_recuo(min(recuo + SEMANAS_NA_TELA, RECUO_MAX)) if recuo < RECUO_MAX else "",
@@ -438,7 +469,8 @@ def esquecer() -> None:
 
 def _esquecer_cadastro() -> None:
     """O cadastro guardado sai junto com a invalidação da casa (`visao.esquecer` e `visao.limpar`): ele é feito dos
-    mesmos livros, e o gestor trocado em Base aparece na abertura seguinte, não 5 min depois."""
+    mesmos livros. Revisão final, 01/12/2026: `visao.esquecer` só é chamado pelas decisões de PT e pelas rondas avulsas;
+    o gestor trocado em Base aparece em até `CADASTRO_S` (a validade da cópia) e antes se uma delas limpar a Visão."""
     with _TRAVA_FONTES:
         _FONTES.pop("cadastro", None)
 
@@ -660,12 +692,28 @@ def gestor_semana():
         return _sem_poder({"aviso": "Semana inválida: use AAAA-Wnn (por exemplo 2026-W49)."}, 400)
     from ...campo import responsaveis as campo_resp
     from ...pcm import fonte as pcm_fonte
-    leitura_v = campo_resp.visao_responsaveis()
-    todas = (leitura_v.dados or {}).get("usinas") or []
-    base, _velho = _base_guardada()
-    # sem a Visão (erro ou sem linhas) o filtro daria zero usinas e a gaveta mostraria "nenhuma tarefa": um zero que não
-    # é dado. Diz que não leu as usinas agora (revisão de 30/11/2026)
-    sem_usinas = bool(getattr(leitura_v, "erro", None)) or not todas
+    # revisão final, 01/12/2026: a Visão e o cadastro fora davam 500 aqui (a página já os tinha no try); agora a gaveta diz
+    # o motivo, como a página
+    todas, motivo = [], ""
+    try:
+        leitura_v = campo_resp.visao_responsaveis()
+        todas = (leitura_v.dados or {}).get("usinas") or []
+        # sem a Visão (erro ou sem linhas) o filtro daria zero usinas e a gaveta mostraria "nenhuma tarefa": um zero que
+        # não é dado. Diz que não leu as usinas agora (revisão de 30/11/2026)
+        if getattr(leitura_v, "erro", None) or not todas:
+            motivo = _curto(getattr(leitura_v, "erro", None)) or "a Visão do responsável veio sem nenhuma usina"
+    except Exception as e:      # noqa: BLE001
+        _log.exception("Visão do gestor: a Visão do responsável não abriu (gaveta)")
+        motivo = type(e).__name__
+    base = None
+    try:
+        base, _velho = _base_guardada()
+    except Exception as e:      # noqa: BLE001
+        _log.exception("Visão do gestor: o cadastro não abriu (gaveta)")
+        motivo = motivo or f"o cadastro não respondeu ({type(e).__name__})"
+    if getattr(base, "lig", None) is None:
+        motivo = motivo or "o cadastro veio sem a ligação das usinas"
+    sem_usinas = bool(motivo)
     por_id = getattr(base, "por_id", None) or {}
     gestor_id_de = lambda uid: visao.D._id((por_id.get(uid) or {}).get("gestor_contrato_id"))  # noqa: E731
     uids = usinas_do_filtro(_sem_o_gestor_padrao(request.args, quem, todas, gestor_id_de)[0], quem, todas, gestor_id_de)
@@ -675,8 +723,10 @@ def gestor_semana():
     except Exception:       # noqa: BLE001 — sem as tarefas, a gaveta diz que está carregando em vez de cair
         _log.exception("Visão do gestor: a Gestão PCM não abriu")
         tarefas = None
-    d = visao_gestor.semana_detalhe(tarefas, uids, base.lig.usina_do_fracttal, w, visao._agora().date())
-    r = current_app.make_response(render_template("campo/_gestor_semana.html", d=d, sem_usinas=sem_usinas))
+    d = visao_gestor.semana_detalhe(None if sem_usinas else tarefas, uids,
+                                    None if sem_usinas else base.lig.usina_do_fracttal, w, visao._agora().date())
+    r = current_app.make_response(render_template("campo/_gestor_semana.html", d=d, sem_usinas=sem_usinas,
+                                                  motivo=motivo))
     r.headers["Cache-Control"] = "no-store"
     return r
 
@@ -751,7 +801,17 @@ def gestor_ofensor(usina_id: int):
             raise ValueError
     except ValueError:
         return _sem_poder({"aviso": "Mês inválido: use ano e mês numéricos (por exemplo ano=2026&mes=11)."}, 400)
-    usina = str(((getattr(visao._Base(), "por_id", None) or {}).get(usina_id) or {}).get("nome") or "")
+    # revisão final, 01/12/2026: o cadastro pela cópia de 5 min (`_base_guardada`), não direto, e com o motivo se falhar
+    try:
+        base, _velho = _base_guardada()
+    except Exception as e:      # noqa: BLE001
+        _log.exception("Visão do gestor: o cadastro não abriu (ofensor)")
+        r = current_app.make_response(render_template(
+            "campo/_gestor_ofensor.html", d=None, motivo=f"não consegui ler o cadastro: {type(e).__name__}", usina="",
+            ano=ano, mes=mes, mwh=_mwh))
+        r.headers["Cache-Control"] = "no-store"
+        return r
+    usina = str(((getattr(base, "por_id", None) or {}).get(usina_id) or {}).get("nome") or "")
     if not usina:
         return _sem_poder({"aviso": "Usina não encontrada no cadastro."}, 404)
     d, motivo = _ler_cascata(usina, ano, mes)

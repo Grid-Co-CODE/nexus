@@ -234,6 +234,13 @@ def gerar_xlsx(d: dict, *, gerado_em: str) -> bytes:
         rx_l.append([l["usina"], l["cliente"], l["equipe"], l["pr"], l["pr_meta"],
                      None if d["sem_os"] else l["os_abertas"], None if d["sem_os"] else l["atrasadas"],
                      l["sujidade"], l["vegetacao"], _alertas(l, d)])
+    # revisão final, 01/12/2026: a fonte que falhou (ou o livro ainda vazio) deixava a aba só com o cabeçalho e o aviso
+    # escondido nas propriedades da pasta: planilha vazia parece "nada a reportar". Agora o aviso é uma linha da aba
+    prefixos = ("Não consegui ler as usinas", "Não consegui ler o PR", "Não consegui ler as OS", "A meta do mês",
+                "As OS do Fracttal")
+    rx_fora = [a for a in d["rx_avisos"] if a.startswith(prefixos)]
+    if rx_fora:
+        rx_l.append([f"Sem dado: {' '.join(rx_fora)}"])
     folha(rx, ["Usina", "Cliente", "Equipe", "PR", "PR previsto", "OS abertas", "Atrasadas", "Sujidade", "Vegetação",
                "Alertas"], rx_l, (28, 22, 14, 9, 12, 11, 11, 10, 11, 44))
     ch_l = []
@@ -245,6 +252,11 @@ def gerar_xlsx(d: dict, *, gerado_em: str) -> bytes:
             os_ = int(os_) if re.fullmatch(r"[0-9]{1,15}", str(os_)) else _limpo(str(os_))
             ch_l.append([g["usina"], g["cliente"], os_, i["equipamento"], i["status"] or "Sem status", i["aberto_ha"],
                          i["atualizado_ha"]])
+    if d["ch_aviso"]:
+        ch_l.append([f"Sem dado: {d['ch_aviso']}"])
+    elif d.get("obs_aviso") and ch_l:
+        # as observações do OS Creator não vieram: a coluna Atualizado está vazia e a planilha tem de dizer por quê
+        ch_l.append([f"Sem dado: a coluna Atualizado não foi lida ({d['obs_aviso']})"])
     folha(ch, ["Usina", "Cliente", "OS", "Equipamento", "Status", "Aberto há (dias)", "Atualizado há (dias)"], ch_l,
           (28, 22, 11, 28, 22, 16, 20))
     # os filtros e os avisos das fontes ficam na descrição da pasta (o cabeçalho de cada aba segue na linha 1)

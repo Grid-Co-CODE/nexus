@@ -369,8 +369,13 @@ def acesso() -> dict:
             # portão não espera o banco nem decifra pessoas; fria, responde "não"). Não abre o resto ao gestor sem setor
             from ..campo import gestores
             telas_g = set(r["telas"]) - {"campo/gestor"}
-            if gestores.gestor_do_login(current_app, _email()):
-                telas_g.add("campo/gestor")
+            # revisão final, 01/12/2026: o gancho tem o próprio try; antes, uma falha dele caía no except de fora e a
+            # pessoa perdia TODO o acesso do setor. Agora falhar = só "sem a tela do gestor"
+            try:
+                if gestores.gestor_do_login(current_app, _email()):
+                    telas_g.add("campo/gestor")
+            except Exception as e:   # noqa: BLE001 — só o tipo no log (o e-mail é dado pessoal)
+                log.warning("Visão do gestor: o gancho dos gestores falhou (%s)", type(e).__name__)
             r = dict(r, telas=telas_g)
         except Exception as e:   # noqa: BLE001 — sem saber o setor, fecha (a mensagem diz que é leitura, não falta de setor)
             r = {"tudo": False, "telas": set(), "setor": None, "erro": type(e).__name__}
@@ -635,6 +640,10 @@ def _quer_pagina() -> bool:
     return quer_pagina()
 
 
+ENDPOINTS_DO_GESTOR = frozenset({"torre_campo.gestor", "torre_campo.gestor_semana", "torre_campo.gestor_ofensor",
+                                 "torre_campo.gestor_relatorio_pdf", "torre_campo.gestor_relatorio_xlsx"})
+
+
 def portao():
     """O portão por setor, depois do login (`instalar_portao`): None = segue; senão a resposta."""
     cfg = current_app.config
@@ -647,7 +656,9 @@ def portao():
         return None
     # a Visão do gestor decide sozinha (30/11/2026): não é de setor nenhum, e quem leva 403 deve ler a regra dela ("é dos
     # administradores e dos gestores de contrato"), não "tela não liberada para o seu setor" nem "sem setor"
-    if request.endpoint == "torre_campo.gestor":
+    # revisão final, 01/12/2026: valia só o endpoint da página; a gaveta, o ofensor e os dois relatórios do gestor sem setor
+    # caíam em "Sem setor". Cada rota confere `quem_ve_o_gestor()` (403 com a regra), então abrir os cinco não alarga nada
+    if request.endpoint in ENDPOINTS_DO_GESTOR:
         return None
     if not a["setor"]:
         if not _quer_pagina():

@@ -135,3 +135,28 @@ def test_sem_trackers_nao_mostra_zero_nem_nao_explicado(logado, monkeypatch):
     assert "MWh" not in _linha(html, "Não explicado") and "218" not in html
     assert "Sem os trackers não dá para separar o não explicado" in html
     assert "o livro de paradas de tracker não respondeu (OSError)" in html
+
+
+# revisão final, 01/12/2026: o cadastro ou a Visão fora não derrubam a gaveta nem o ofensor (antes, 500)
+def test_o_cadastro_fora_a_gaveta_e_o_ofensor_dizem_o_motivo(logado, monkeypatch):
+    from nexus.torres.campo import gestor_tela as GT
+
+    def fora():
+        raise RuntimeError("cadastro fora")
+    from nexus.campo import responsaveis as R
+    monkeypatch.setattr(R, "visao_responsaveis", lambda: SimpleNamespace(dados={"usinas": [{"usina_id": 1}]}, erro=None))
+    monkeypatch.setattr(GT, "_base_guardada", fora)
+    r = logado.get("/t/campo/gestor/semana?w=2026-W49")
+    assert r.status_code == 200 and "cadastro" in r.get_data(as_text=True) and "RuntimeError" in r.get_data(as_text=True)
+    r = logado.get("/t/campo/gestor/ofensor/1")
+    assert r.status_code == 200 and "cadastro" in r.get_data(as_text=True) and "RuntimeError" in r.get_data(as_text=True)
+
+
+def test_a_visao_fora_a_gaveta_diz_o_motivo(logado, monkeypatch):
+    from nexus.campo import responsaveis as R
+
+    def fora():
+        raise RuntimeError("visao fora")
+    monkeypatch.setattr(R, "visao_responsaveis", fora)
+    r = logado.get("/t/campo/gestor/semana?w=2026-W49")
+    assert r.status_code == 200 and "RuntimeError" in r.get_data(as_text=True)

@@ -170,3 +170,47 @@ def test_a_marca_do_setor_nao_da_a_tela_a_quem_nao_e_gestor(app, setores, logado
     assert 'href="/t/cos/mesa"' in html and not _menu(html)           # a marca valeu para o resto, não para esta
     r = c.get(URL)
     assert r.status_code == 403 and REGRA in r.get_data(as_text=True)
+
+
+# revisão final, 01/12/2026: o portão só deixava passar `torre_campo.gestor`; a gaveta, o ofensor e os dois relatórios do
+# gestor sem setor caíam em "Sem setor" mesmo com a rota dele já conferindo `quem_ve_o_gestor()`
+SUBROTAS = ("/t/campo/gestor/semana?w=2026-W49", "/t/campo/gestor/ofensor/1", "/t/campo/gestor/relatorio.pdf",
+            "/t/campo/gestor/relatorio.xlsx")
+
+
+def test_o_gestor_sem_setor_abre_as_subrotas_da_propria_tela(app, setores):
+    c = _como(app, GESTOR)
+    for caminho in SUBROTAS:
+        r = c.get(caminho)
+        assert r.status_code != 403, (caminho, r.get_data(as_text=True)[:200])
+
+
+def test_quem_nao_e_gestor_e_sem_setor_leva_403_com_a_regra_nas_subrotas(app, setores):
+    c = _como(app, "ninguem@exemplo.test")
+    for caminho in SUBROTAS:
+        r = c.get(caminho)
+        assert r.status_code == 403 and REGRA in r.get_data(as_text=True), caminho
+
+
+def test_o_gancho_dos_gestores_que_falha_nao_derruba_o_acesso_do_setor(app, setores, monkeypatch):
+    def quebra(*a, **k):
+        raise RuntimeError("banco fora")
+    monkeypatch.setattr(gestores, "gestor_do_login", quebra)
+    with app.test_request_context(URL):
+        _contexto(ANA, "Ana Teste")
+        a = ST.acesso()
+        # a Ana segue com as telas do setor dela (Performance); só não ganha a do gestor
+        assert a["setor"] is not None and a["telas"] and "campo/gestor" not in a["telas"]
+        assert not a["erro"]
+
+
+def test_a_montagem_que_nao_parte_nao_trava_a_lista_para_sempre(app, monkeypatch):
+    app.config["TESTING"] = False
+
+    class _T:
+        def __init__(self, **kw): pass
+        def start(self): raise RuntimeError("sem threads")
+    monkeypatch.setattr(gestores.threading, "Thread", _T)
+    monkeypatch.setattr(gestores, "RECARGA_S", 0)
+    gestores.gestor_do_login(app, GESTOR)            # não levanta e deixa de estar "montando"
+    assert gestores._ESTADO["montando"] is False

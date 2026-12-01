@@ -3241,9 +3241,9 @@ do cadastro (nunca pelo nome: `visao.pessoa_do_login`, que cai no nome, não val
 gestor). A conta mora em `nexus/campo/gestores.py`: uma lista pronta {e-mail: pessoa} só dos gestores, na memória por 10
 min, montada por trás (fria, o portão responde "não" e não espera o banco; a rota da tela espera). Duas guardas: o item
 do menu vem do gancho em `setor_telas.acesso()` (que também **descarta** a marca `campo/gestor` de qualquer setor: só
-administrador e gestor a têm; não vale para quem está sem setor abrir o resto do Nexus: só ganha a própria tela) e a rota
+administrador e gestor a têm; não vale para quem está sem setor abrir o resto do Nexus: só ganha as cinco rotas do gestor, `ENDPOINTS_DO_GESTOR`; o resto segue "Sem setor") e a rota
 `/t/campo/gestor` (`gestor_tela.quem_ve_o_gestor`: administrador, ou gestor; cliente e Modo cliente, nunca; sem poder,
-403 com a regra). O `portao` deixa passar só o endpoint `torre_campo.gestor`, para essa conferência dizer a regra. No
+403 com a regra). O `portao` deixa passar só os cinco endpoints do gestor (a página, a gaveta, o ofensor e os dois relatórios), para essa conferência dizer a regra. No
 menu fica logo depois do Clima e risco (a 1ª tela da torre é a que abre ao clicar nela; a Usinas segue logo abaixo da Visão do responsável, a ordem de 16/11, o Mapa de equipe logo depois da Usinas e o Clima e risco logo depois do Mapa). Quem vê não lê a regra: o cabeçalho é o gestor e a carteira dele (abaixo, **A página**); o 403 a escreve. Prova:
 `tests/test_campo_visao_gestor_acesso_30_11.py`.
 
@@ -3284,6 +3284,8 @@ clique no véu; a gaveta mora fora do `.pn-pagina`, onde o zoom de 80% não a al
 (`visao_gestor.contratos(dados, Counter dos clientes das usinas do filtro, hoje)` sobre o `edicao.visao` do Comando ›
 Contratos, a mesma leitura da Visão gerencial, em `_ler_contratos`; a cor pela chave `cor`, nunca pelo texto). Sem
 animação nenhuma (o Windows com movimento reduzido).
+
+**Fonte fora e livro vazio (revisão final, 01/12/2026).** `publicado` False na Visão (`info["manut"]`, `info["metas"]`, `info["chamados"]`; chave ausente = publicado) vale como a fonte falhar: sem selo de alerta, KPIs e colunas de OS "—" e o aviso "As OS do Fracttal ainda não chegaram ao banco" (metas: "A meta do mês ainda não chegou ao banco", como o PR fora; chamados: "Os chamados ainda não chegaram ao banco" no lugar de "Nenhum chamado em aberto"). Sem nenhuma usina avaliável (todas `sem_dado`, ou nenhuma linha) os números do Ofensor/Campo e o "N de M com PR abaixo" ficam "—", nunca um 0 verde. Na carteira inteira ("Todos"), o quadro dos chamados diz "N chamados sem usina ligada ficam fora" (`info["chamados"]["sem_usina"]`). A gaveta e o ofensor têm cada fonte no try (cadastro e Visão fora = 200 com o motivo, nunca 500) e o ofensor lê o cadastro pela cópia (`_base_guardada`). No Excel, a fonte fora escreve UMA linha "Sem dado: <aviso>" na aba (o cabeçalho segue na linha 1; com chamados e sem as observações, a linha vem embaixo dos dados).
 
 **O relatório em PDF e Excel** (rotas `GET /t/campo/gestor/relatorio.pdf` e `/t/campo/gestor/relatorio.xlsx` com os filtros da tela
 `gestor`, `cliente`, `equipe`, `q`; `gestor_tela._relatorio`, escrita em `nexus/campo/gestor_relatorio.py`; prova
@@ -3331,7 +3333,7 @@ são as costuras `gestor_tela._agora` e `_disparar` (os testes trocam estas, nun
 **marcar uma entrega no Comando › Contratos aparece aqui em até 5 min**. O cadastro guardado vale também para a gaveta (o
 `_livro` dura 2 min: montado a cada pedido, a cada 2 min uma abertura esperaria os cinco livros do cadastro; o Painel não
 o monta no pedido) e segue a invalidação da casa: o `visao.esquecer` e o `visao.limpar` o tiram junto (o gancho
-`visao.ao_esquecer`), e a abertura seguinte o monta de novo. A Gestão traz o ano inteiro (~20 mil tarefas): o índice por semana
+`visao.ao_esquecer`), e a abertura seguinte o monta de novo. **Mas o `visao.esquecer` só roda nas decisões de PT e nas rondas avulsas**: o gestor trocado em Base aparece em até `CADASTRO_S` (5 min) e antes se uma delas limpar a Visão (revisão final, 01/12/2026). A Gestão traz o ano inteiro (~20 mil tarefas): o índice por semana
 (`_tarefas_da_janela`, refeito só quando a lista da Gestão é outra, conferida pela identidade, ~50 ms uma vez por cópia)
 entrega às contas só as tarefas da janela, e o `visao_gestor._cancelada` guarda o tirar acento de cada texto de
 estado e de status (`lru_cache`: são poucos; 2/3 do tempo das semanas era tirar de novo, a cada tarefa, o acento de "Não

@@ -83,7 +83,12 @@ def _pronto(app, esperar: bool) -> dict:
     if sincrono:
         _atualizar(app)
     else:
-        threading.Thread(target=_atualizar, args=(app,), daemon=True, name="nexus-gestores").start()
+        try:
+            threading.Thread(target=_atualizar, args=(app,), daemon=True, name="nexus-gestores").start()
+        except Exception as e:      # noqa: BLE001 — revisão final, 01/12/2026: sem isto `montando` ficava True para sempre
+            with _TRAVA:
+                _ESTADO["montando"] = False
+            _log.warning("gestores: a montagem por trás não partiu (%s)", type(e).__name__)
     return _ESTADO["por_email"]
 
 

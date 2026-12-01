@@ -63,7 +63,7 @@
     <section class="pn-q pn-q--largo vg-rx" aria-labelledby="vg-rx-t">
       <header class="pn-cab"><h2 id="vg-rx-t"><i class="ph ph-chart-line-up" aria-hidden="true"></i>Raio-x por usina</h2><span class="pn-ver">PR × OS</span></header>
       {% for a in rx_avisos %}{{ aviso(a) }}{% endfor %}
-      <div class="pn-num pn-num--linha"><b class="{{ 'cn-t-neutro' if sem_pr or sem_usinas else ('cn-t-critico' if rx.n_pr_baixo else 'cn-t-ok') }}">{{ '—' if sem_pr or sem_usinas else n(rx.n_pr_baixo) }}</b>
+      <div class="pn-num pn-num--linha"><b class="{{ 'cn-t-neutro' if sem_pr or sem_usinas or sem_avaliavel else ('cn-t-critico' if rx.n_pr_baixo else 'cn-t-ok') }}">{{ '—' if sem_pr or sem_usinas or sem_avaliavel else n(rx.n_pr_baixo) }}</b>
         <span>de {{ pl(rx.linhas|length, 'usina', 'usinas') }} com PR abaixo do previsto</span>
         <span class="pn-st"><b class="cn-t-critico">{{ n(kpis.ofensor) }}</b> ofensor não mapeado</span>
         <span class="pn-st"><b class="cn-t-alerta">{{ n(kpis.campo) }}</b> campo não executando</span></div>
@@ -114,6 +114,7 @@
           </ul></li>
         {% else %}<li class="pn-vazio">Nenhum chamado em aberto nas usinas do filtro.</li>{% endfor %}
       </ol>
+      {% if ch_sem_usina %}<p class="mudo vg-fora">{{ pl(ch_sem_usina, 'chamado', 'chamados') }} sem usina ligada {{ 'fica' if ch_sem_usina == 1 else 'ficam' }} fora.</p>{% endif %}
       {% endif %}
     </section>
 

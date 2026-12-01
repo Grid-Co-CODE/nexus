@@ -129,7 +129,14 @@ def test_fonte_que_falha_escreve_o_aviso_e_nenhum_numero(logado, fontes):
     wb = _xlsx(logado)
     alfa = next(l for l in wb["Raio-x"].iter_rows(min_row=2, values_only=True) if l[0] == "Usina Alfa")
     assert alfa[5] is None and alfa[6] is None and alfa[9] in (None, "")
-    assert wb["Chamados"].max_row == 1                              # só o cabeçalho: a fonte falhou
+    # a fonte falhou: o cabeçalho segue na linha 1 e UMA linha diz "Sem dado: ..." (revisão final, 01/12/2026: o aviso não
+    # fica escondido nas propriedades da pasta, e a aba não parece "nada a reportar")
+    assert wb["Chamados"].max_row == 2
+    assert wb["Chamados"]["A1"].value == "Usina"
+    assert wb["Chamados"]["A2"].value.startswith("Sem dado: Não consegui ler os chamados")
+    assert wb["Chamados"]["A2"].data_type == "s"
+    rx_notas = [l[0] for l in wb["Raio-x"].iter_rows(min_row=2, values_only=True) if str(l[0]).startswith("Sem dado")]
+    assert len(rx_notas) == 1 and "Não consegui ler as OS" in rx_notas[0]
 
 
 def test_a_gestao_sem_copia_diz_que_ainda_nao_foi_lida(logado, fontes):
@@ -205,3 +212,21 @@ def test_pdf_com_e_comercial_e_menor_no_nome(logado, fontes):
                                    erro=None)
     t = _pdf(logado)
     assert "Usina A&B <Norte>" in t and "Quadro <1> & 2" in t
+
+
+def test_xlsx_sem_as_usinas_escreve_uma_linha_de_sem_dado_no_raio_x(logado, fontes):
+    fontes.quem = ADMIN
+    fontes.visao = SimpleNamespace(dados={}, erro="Não consegui ler o banco do Nexus (SemBanco)")
+    wb = _xlsx(logado)
+    rx = wb["Raio-x"]
+    assert rx.max_row == 2 and rx["A1"].value == "Usina"
+    assert rx["A2"].value.startswith("Sem dado: Não consegui ler as usinas") and rx["A2"].data_type == "s"
+    assert wb["Chamados"]["A2"].value.startswith("Sem dado:")
+
+
+def test_xlsx_chamados_sem_as_observacoes_avisa_embaixo_dos_dados(logado, fontes):
+    fontes.quem = ADMIN
+    fontes.obs = RuntimeError("observações fora")
+    ch = _xlsx(logado)["Chamados"]
+    ultima = [c.value for c in ch[ch.max_row]]
+    assert ch.max_row >= 3 and str(ultima[0]).startswith("Sem dado: a coluna Atualizado")

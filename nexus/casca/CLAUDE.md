@@ -936,8 +936,11 @@ que só reordenava o menu) saiu: no lugar dela o topo mostra "Setor: X". O códi
   **Gancho da Visão do gestor** (30/11/2026, Levi: "só vai aparecer para administradores e gestores de contrato"): quem tem
   o e-mail da ficha de `gestor_contrato_id` de uma usina mobilizada ganha `campo/gestor` em `acesso()["telas"]`, com ou
   sem setor; a marca de setor nessa tela é descartada; a conta é uma lista pronta na memória (`campo/gestores.py`, sem
-  esperar o banco). **Exceção exata do portão**: o endpoint `torre_campo.gestor` passa por ele para a própria rota dizer a
-  regra (403) a quem não é gestor; o gestor sem setor continua "Sem setor" em todo o resto.
+  esperar o banco). **Exceção exata do portão** (revisão final, 01/12/2026): os cinco endpoints do gestor
+  (`setor_telas.ENDPOINTS_DO_GESTOR`: a página, `gestor_semana`, `gestor_ofensor` e os dois relatórios) passam por ele para a
+  própria rota dizer a regra (403) a quem não é gestor; cada uma re-confere `quem_ve_o_gestor()`, então abrir os cinco não
+  alarga nada. O resto do Nexus segue fechado ao gestor sem setor ("Sem setor"). O gancho tem o próprio try: se
+  `gestores.gestor_do_login` falhar, a pessoa perde só a tela do gestor, nunca o acesso do setor.
 - **A matriz** setor × tela mora no livro `nexus_setor_telas · fato_decisao_tela_setor` (catálogo: fato
   `decisao_tela_setor`): só acrescenta, e vale a última decisão de cada setor × tela; a tela é `torre/tela`, o endereço
   do menu. Setor novo nasce sem nada marcado. O Salvar relê o banco, grava só o que mudou e troca a aba inteira (o
