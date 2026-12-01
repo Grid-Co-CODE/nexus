@@ -35,6 +35,7 @@ Três formatos, reconhecidos pelo CONTEÚDO:
    "Rendimento PV" (a aba não tem coluna de inversor; valor, não fórmula); Rondonópolis -> IPOA = "Irradiação global".
    Outra usina nesse formato vira aviso: sem prova, não se adivinha se a irradiação global é POA ou GHI.
 """
+import collections
 import csv
 import datetime as dt
 import difflib
@@ -43,7 +44,7 @@ import os
 import re
 import statistics
 
-from conversor.nucleo import (BD_THOPEN, SEM_USINA, Arquivo, Celula, Leitor, Reconhecimento, br, data_de, norm,
+from conversor.nucleo import (BD_PERFORMANCE, BD_THOPEN, SEM_USINA, Arquivo, Celula, Leitor, Reconhecimento, br, data_de, norm,
                               num)
 
 # ------------------------------------------------------------------------------------------------ usinas
@@ -593,6 +594,12 @@ def _canal_logger(h, tipo):
     for j, x in enumerate(h):
         if re.sub(r"[^a-z0-9]", "", x) in exato:
             return j
+    # o datalogger 8057 (Levi, 01/12/2026) chama o POA de "GHI_2.Inclinado" e o GHI de "GHI_1.Horizontal": vale o fim do
+    # nome. O "GHI_2.Inclinado.Total" ao lado é o acumulado do dia em kWh/m² (zera à meia-noite), não o canal
+    fim = {"poa": ("inclinado", "inclinada"), "ghi": ("horizontal",)}[tipo]
+    for j, x in enumerate(h):
+        if re.split(r"[._\s]+", x)[-1] in fim and not any(k in x for k in ("total", "acum", "max", "min", "rear")):
+            return j
     cand = [j for j, x in enumerate(h) if tipo in x and "rear" not in x and "kwh" not in x
             and x.endswith(("_med", "_act", "_avg", "_mean"))]
     return cand[0] if len(cand) == 1 else None
@@ -602,7 +609,8 @@ def _canal_temp(h):
     """temperatura do MÓDULO no datalogger (Temp_PV_MED, Temp_Modulo_MED...), nunca a do ar. Levi, 10/11/2026: "seria
     interessante IPOA, GHI e temperatura dos módulos, o que não tem fica nulo mesmo"."""
     for j, x in enumerate(h):
-        if "temp" in x and any(k in x for k in ("pv", "mod", "painel", "placa", "celula")) and \
+        # "T_Module_Avg" no datalogger 8057 (01/12/2026): o "T" sozinho é a temperatura
+        if ("temp" in x or re.match(r"t[_.\s]*mod", x)) and any(k in x for k in ("pv", "mod", "painel", "placa", "celula")) and \
                 not any(k in x for k in ("_ar", "amb", "max", "min")) and \
                 x.endswith(("_med", "_act", "_avg", "_mean", "_atual", "_actual")):
             return j
@@ -668,13 +676,19 @@ def _formato_etm(linhas):
     if not sep:
         return None
     h = [norm(x).strip().strip('"').strip() for x in cab.strip().split(sep)]     # "DATE";"TIME" (ETMs_1, 27/11)
-    if "date" not in h or "time" not in h:
+    if "timestamp" in h:
+        # 8057_Dados_<data>.csv (Levi, 01/12/2026): "2026-12-01 10:06:00" numa coluna só, vírgula separa e ponto é o
+        # decimal; date e time apontam para a mesma coluna
+        jd = jt = h.index("timestamp")
+    elif "date" in h and "time" in h:
+        jd, jt = h.index("date"), h.index("time")
+    else:
         return None
     poa, ghi = _canal_logger(h, "poa"), _canal_logger(h, "ghi")
     etm = _canais_soltos(h) if poa is None and ghi is None else []
     if poa is None and ghi is None and not etm:
         return None
-    return {"tipo": "logger", "sep": sep, "date": h.index("date"), "time": h.index("time"), "poa": poa, "ghi": ghi,
+    return {"tipo": "logger", "sep": sep, "date": jd, "time": jt, "poa": poa, "ghi": ghi,
             "etm": etm, "temp": _canal_temp(h), "chuva": _canal_chuva(h),
             "nomes": (h[poa] if poa is not None else None, h[ghi] if ghi is not None else None), "cab": cab.strip()}
 
@@ -736,7 +750,13 @@ def _pontos_logger(texto, fmt):
         r = [c.strip().strip('"') for c in l.split(fmt["sep"])]           # valor entre aspas: "1164,7"
         if max(jd, jt) >= len(r):
             continue
-        t = _hora("%s %s" % (r[jd].strip(), r[jt].split(",")[0].strip()))
+        if jd == jt:
+            try:
+                t = dt.datetime.fromisoformat(r[jd].strip())
+            except ValueError:
+                t = _hora(r[jd])
+        else:
+            t = _hora("%s %s" % (r[jd].strip(), r[jt].split(",")[0].strip()))
         if not t:
             continue
         canais = [("IPOA", fmt["poa"]), ("GHI", fmt["ghi"]), ("Temperatura", fmt.get("temp")),
@@ -826,7 +846,7 @@ class EtmPolaris(Leitor):
     destino = BD_THOPEN
 
     def reconhecer(self, arq, ctx):
-        if arq.ext not in (".csv", ".txt"):
+        if arq.ext not in (".csv", ".txt") or _logger_performance(arq.nome):
             return None
         try:
             cab = arq.cabeca(6)
@@ -892,8 +912,8 @@ class EtmPolaris(Leitor):
             # o export por minuto da estação (EtmBucket) lê o .xlsx sozinho e não vem em partes na pasta
             meus = _pontos_bucket(arq.caminho, fmt) if fmt["tipo"] == "bucket" else _pontos_logger(arq.texto(), fmt)
             dias = sorted({t.date() for (_, t) in meus})
-            junto = dict(meus)
             partes = [] if fmt["tipo"] == "bucket" else _irmaos(arq, fmt, usinas, abas)
+            junto = dict(meus) if partes else meus
             conflito = 0
             for p in partes:
                 for k, v in _pontos_logger(p.texto(), fmt).items():
@@ -931,7 +951,7 @@ class EtmPolaris(Leitor):
                     if d not in dias:                       # só os dias deste arquivo, como o IPOA e o GHI
                         continue
                     for aba in usinas:
-                        cel_temp = Celula(BD_THOPEN, aba, d, "Temperatura", v)
+                        cel_temp = Celula(self.destino, aba, d, "Temperatura", v)
                         serie.setdefault(("_temp", d), []).append(cel_temp)
             if chuva:
                 # o dia inteiro no arquivo, 0 entra (dia medido sem chuva); só em célula vazia, como a chuva
@@ -947,7 +967,8 @@ class EtmPolaris(Leitor):
                         fora_chuva.append(d)
                         continue
                     for aba in usinas:
-                        serie.setdefault(("_temp", d), []).append(Celula(BD_THOPEN, aba, d, "Chuva", v, so_vazio=True))
+                        serie.setdefault(("_temp", d), []).append(Celula(self.destino, aba, d, "Chuva", v,
+                                                                         so_vazio=True))
                 if fora_chuva:
                     avisos.append("chuva fora em %d dia(s) sem o dia inteiro no arquivo: %s" % (
                         len(fora_chuva), ", ".join(d.strftime("%d/%m") for d in fora_chuva[:12])))
@@ -975,7 +996,7 @@ class EtmPolaris(Leitor):
                 if m:
                     parciais.setdefault(d, []).append("%s: %s" % (canal, m))
                 for aba in usinas:
-                    cel.append(Celula(BD_THOPEN, aba, d, canal, v, nota=("parcial: " + m) if m else None))
+                    cel.append(Celula(self.destino, aba, d, canal, v, nota=("parcial: " + m) if m else None))
         if parciais:
             ds = sorted(parciais)
             txt = "; ".join("%s (%s)" % (d.strftime("%d/%m"), " | ".join(parciais[d])) for d in ds)
@@ -1090,4 +1111,68 @@ class EtmBucket(EtmPolaris):
         return rec
 
 
-LEITORES = [RelatorioInversor, RelatorioInstalacao, EtmPolaris, EtmBucket]
+# ------------------------------------------------------------------------------------------------ datalogger de usina
+#    do BD_Performance
+# 5. 8057_Dados_<data>.csv (Levi, 01/12/2026: "incluir formato no conversor"): datalogger com TIMESTAMP numa coluna só,
+#    vírgula separa e ponto é o decimal, por minuto desde 12/05/2024. POA = GHI_2.Inclinado, GHI = GHI_1.Horizontal,
+#    T_Module_Avg = módulo; os ".Total" são o acumulado do dia (o dia do Conversor bate com eles: mediana 0,00% em 1.078
+#    dias). O nome do arquivo é o número do datalogger, sem usina dentro. O 8057 é a estação da PE II e da PE III: em
+#    298 dias de jan-nov/2026 o IPOA dele é o do BD_Performance (dentro de 2%) e o GHI é o da PEII (0,2% de erro médio
+#    em 18 dias); nenhuma aba do BD_Thopen chega perto. Vai só para a PEII: o IPOA da PEIII é fórmula que lê a PEII
+#    (=IFERROR(TPEII[IPOA (kWh/m²) DEF],0)) e ela não tem GHI.
+LOGGER_PERFORMANCE = {"8057": ("PEII",)}
+
+
+def _logger_performance(nome):
+    """as abas do BD_Performance do datalogger pelo número no começo do nome ("8057_Dados_..."), ou None."""
+    m = re.match(r"(\d{3,6})_dados", norm(nome))
+    return LOGGER_PERFORMANCE.get(m.group(1)) if m else None
+
+
+class EtmLoggerPerformance(EtmPolaris):
+    """O ler() é o do datalogger da EtmPolaris (dia pela _fechar_dia, temperatura pela regra da Tucano); muda o destino
+    (BD_Performance) e a usina vem do número do datalogger. Canal que a aba não tem (temperatura na PEII) fica de fora
+    com um aviso, sem virar erro. Só entra em célula VAZIA (Levi, 01/12/2026: "Não trocar nada"): o IPOA antigo da PEII
+    está com 1 casa e até 5% abaixo do datalogger em 125 dias (7,6 x 7,69) e o histórico não muda; os 7 dias parciais
+    de verdade (03/11/2026: 3,7 x 7,97) também ficam como estão."""
+    id = "logger_performance"
+    fonte = "Datalogger da estação (BD_Performance)"
+    destino = BD_PERFORMANCE
+
+    def reconhecer(self, arq, ctx):
+        abas = _logger_performance(arq.nome)
+        if not abas or arq.ext not in (".csv", ".txt"):
+            return None
+        try:
+            cab = arq.cabeca(6)
+            fmt = _formato_etm(cab)
+            if not fmt or fmt["tipo"] != "logger":
+                return None
+            dias = [d for d in (_data_linha(l, fmt) for l in cab[1:3] + [_ultima_linha(arq.caminho)] if l.strip()) if d]
+        except Exception:                                  # arquivo de outro formato não derruba a tela
+            return None
+        no_bd = ctx.abas(BD_PERFORMANCE)
+        usinas = [next((a for a in no_bd if norm(a) == norm(x)), x) for x in abas]
+        o_que = [n for n, ok in (("IPOA", fmt["poa"] is not None), ("GHI", fmt["ghi"] is not None),
+                                 ("temperatura do módulo", fmt.get("temp") is not None),
+                                 ("chuva", fmt.get("chuva") is not None)) if ok]
+        n = re.match(r"(\d+)", norm(arq.nome)).group(1)
+        return Reconhecimento(self.fonte, usinas=usinas, periodo=(min(dias), max(dias)) if dias else None,
+                              estado=fmt, detalhe="%s · datalogger %s" % (", ".join(o_que), n))
+
+    def ler(self, arq, ctx, rec, escolha=None):
+        cel, avisos = super().ler(arq, ctx, rec, escolha)
+        fora, out = collections.Counter(), []
+        for c in cel:
+            ab = ctx.aba(c.destino, c.aba)
+            if ab is not None and ab.col(c.coluna) is None:
+                fora[(c.aba, c.coluna)] += 1
+                continue
+            out.append(c._replace(so_vazio=True))
+        for (aba, col), k in sorted(fora.items()):
+            avisos.append(("info", "%s não tem a coluna %s: %d dia(s) do datalogger ficaram só nas outras abas"
+                           % (aba, col, k)))
+        return out, avisos
+
+
+LEITORES = [RelatorioInversor, RelatorioInstalacao, EtmPolaris, EtmBucket, EtmLoggerPerformance]

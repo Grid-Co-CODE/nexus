@@ -11,7 +11,8 @@ _MODULOS = [
     "huawei_emi",     # EMI da Huawei (Macaíba) -> BD_Performance
     "neowind",        # NeoWind / Inverter History da Cascavel (Sunpower) -> BD_Performance
     "fusion_mensal",  # Relatório mensal INV do portal -> BD_Thopen
-    "polaris",        # Relatório de inversor diário (Polaris, Canarana), ETM das usinas Polaris -> BD_Thopen
+    "polaris",        # Relatório de inversor diário (Polaris, Canarana), ETM das usinas Polaris -> BD_Thopen;
+                      # datalogger 8057 (PE II) -> BD_Performance
 ]
 
 ERROS = []
