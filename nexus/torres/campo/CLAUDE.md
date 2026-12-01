@@ -1812,13 +1812,14 @@ percurso" abaixo), pedido do Levi pela sessão Nexus Field; sobe com o OK dele.
 | Situação e desenho | `campo/equipe/situacao.py` | a situação de cada técnico pelo último ponto, o desenho do mapa e o do percurso (só x/y), a UF pelo contorno do IBGE, o link da rota |
 | Cidade | `campo/equipe/municipios.py` | a cidade de quem está parado fora de usina e os municípios de fundo do percurso (`na_caixa`), pela malha do IBGE do ESTADO inteiro |
 | Piloto | `campo/equipe/piloto.py` | grava quem entra e quem sai do piloto (`nexus_equipe_piloto`) |
+| Chuva no ponto | `campo/equipe/chuva.py`, `radar_cores.csv` | o maior eco do radar a até 5 km da usina, pela tabela cor → dBZ da RainViewer, e a régua da chuva (painel da usina, 01/12/2026); puro |
 | Painel do vídeo wall | `campo/equipe/parede.py` | as ocorrências abertas da Ronda COS por grupo (a régua de Comando > Usinas), um cartão por usina, os números de cima e o rodapé; puro |
 | Eventos do dia | `campo/equipe/eventos.py` | a primeira posição, as saídas e chegadas, o sem sinal e o sem permissão de hoje, dos pontos, no formato que outra tela pode ler |
 | Registro da LGPD | `campo/equipe/acessos.py` | quem abriu o mapa, a rota ou o percurso de quem (o percurso com o período) |
 | Jornal das filas | `campo/equipe/jornal.py` | os eventos de chave e os acessos esperando o gravador, cifrados em disco (`equipe/fila_*.jsonl`): o reinício antes da rodada não perde nada |
 | Estado do processo | `campo/equipe/servico.py` | junta chaves, diário, piloto e cadastro por trás das rotas; nada daqui grava no banco |
 | Gravador em lote | `campo/equipe/gravador.py` | a cada 5 min leva ao banco o que está nas filas e no diário, e apara o jornal |
-| Rotas e tela | `torres/campo/equipe_tela.py`, `templates/campo/equipe.html`, `static/campo.css` (bloco `eq-*`) | as três rotas do celular, o mapa, o Abrir rota, o piloto, o filtro por supervisor e equipe, o botão Usinas (só as usinas, no mesmo mapa) e o Incluir clima (o clima por usina, pelo `clima.mapa.montar` na vista deste mapa) |
+| Rotas e tela | `torres/campo/equipe_tela.py`, `templates/campo/equipe.html`, `static/campo.css` (bloco `eq-*`) | as três rotas do celular, o mapa, o Abrir rota, o piloto, o filtro por supervisor e equipe, o botão Usinas (só as usinas, no mesmo mapa, a lista pelo Agora e o painel da usina) e o Incluir clima (o clima por usina, pelo `clima.mapa.montar` na vista deste mapa) |
 
 ### De onde vem o dado: o contrato com o Nexus Field
 
@@ -2190,8 +2191,57 @@ equipes"; "pode até clicar e dar um zoom automático. Mas é importante ter um 
     ficava com metade dela.
   - Prova: `tests/test_equipe_videowall_26_11.py`.
 
-**A 2ª parte (a seguir):** na tela, o painel da usina na visão de Usinas (as ocorrências, os técnicos mais perto, a chuva
-no local e o aviso) e o percurso aberto sem recarregar a página.
+**A 2ª parte:** o percurso aberto sem recarregar a página subiu em 27/11/2026 (`1f4086c7`, `abrirNoLugar` no
+`campo-mapa.js`); o painel da usina na visão Usinas, em 01/12/2026 (ver "O painel da usina" logo abaixo).
+
+### O painel da usina (01/12/2026)
+
+**Para que serve.** Na visão Usinas, o clique numa usina (no mapa ou na lista) mostra, sem sair do mapa, o que está
+acontecendo nela e quem pode ir: o Agora do COS, as ocorrências abertas, o aviso do INMET, a chuva agora e os técnicos
+mais perto. Era a 2ª parte do redesenho de 26/11/2026 (o protótipo aprovado com "ok sobe" já trazia o painel). Desenho:
+`docs/superpowers/specs/2026-12-01-painel-da-usina-mapa-equipe-design.md`; plano: `docs/superpowers/plans/2026-12-01-painel-da-usina.md`.
+
+**As decisões do Levi (01/12/2026, por pergunta):**
+- **Técnicos mais perto:** só a posição de HOJE, os 5 mais perto (`PERTO_N`), em linha reta. Ficam fora o "sem
+  permissão" e o ponto de outro dia (a regra do Abrir rota: ponto velho não diz onde o técnico está) e a pessoa de teste.
+  Pela estrada, só com o OSRM (as fases 2 e 3 do guia, não feitas).
+- **Chuva agora:** o MAIOR eco do radar a até 5 km da usina (`RAIO_CHUVA_KM`, o raio dos focos de queimada), no último
+  quadro, com a hora dele. Régua em dBZ (`chuva.REGUA`): abaixo de 20 sem chuva; 20 a 29 fraca; 30 a 39 moderada; 40 a
+  49 forte; 50 ou mais muito forte.
+- **LGPD:** os técnicos aparecem ao abrir o painel, e cada abertura grava "abriu_mapa" com a usina (`usina_id`) ANTES de
+  ler qualquer posição. Sem o registro gravado, o painel abre sem os técnicos e diz por quê. A lista do Usinas segue sem
+  gravar nada (não há dado pessoal nela). Nenhuma coordenada de técnico vai à página no Usinas (só nome, situação e km).
+
+**De onde vem cada pedaço** (`equipe_tela._painel_da_usina`; cada um que não lê diz que não leu, e o resto vale):
+- **O Agora e as ocorrências:** a MESMA fotografia da Ronda COS que pinta a usina (`_cos_por_usina`, a régua de Comando >
+  Usinas) e que o vídeo wall lista (`parede.da_usina`, os itens de `ocorrencias_recentes` com a etapa). Sem a fotografia,
+  ou sem a usina nela: "O COS não trouxe esta usina agora", e não "nenhuma ocorrência".
+- **O aviso do INMET:** o aviso que cobre a usina no desenho em coordenadas do clima (`clima.mapa._geo`, lido sempre,
+  como o vídeo wall, sem depender do `clima=1`): o em vigor antes do que vai começar, o mais grave primeiro, com o
+  evento, o nível, o que quer dizer, quando vale e o que pode acontecer na usina. O nível do Clima e risco (foco, risco
+  de fogo) vai numa linha à parte quando não é "sem alerta".
+- **A chuva:** `campo/equipe/chuva.py` (puro) lê os blocos do radar que o Nexus já repassa ao mapa (`_bloco_do_radar`, a
+  mesma cópia de 15 min da rota do bloco; `_radar_quadros`, a de 2 min da lista), no zoom 7, e transforma a cor de cada
+  pixel em dBZ pela tabela pública da RainViewer (`radar_cores.csv`, a coluna Universal Blue de
+  `rainviewer_api_colors_table.csv`). Medido em 01/12/2026: a API pública IGNORA o esquema de cor pedido e devolve sempre o
+  Universal Blue, e 100% dos pixels de um bloco com chuva casaram com a tabela. A cor fora da tabela (o radar que mudou
+  de cores) é erro (`CorForaDaTabela`), nunca "sem chuva"; o raio perto da borda lê o bloco vizinho.
+- **Os técnicos:** `_linhas` (a mesma situação do mapa dos técnicos) e `mais_perto` (puro); o clique abre o percurso do
+  dia dele no Técnicos.
+
+**Na tela:** o painel entra no `.eq-lado` no lugar da lista (`?ver=usinas&usina=<id>`), com "Ver todas as usinas" no
+alto; a troca é no lugar, sem recarregar (o `usina` é livre no `trocaNoLugar`), e o clique na usina no mapa chama a mesma
+troca. A câmera vai à usina (zoom 9, sem afastar) e a escolhida ganha o anel claro com o halo (`usinas-sel`, como o
+técnico escolhido). A lista do Usinas sai agrupada pelo Agora (crítico, sem comunicação, atenção, normal, sem leitura;
+`ORDEM_AGORA`), com o motivo na linha de cada usina; sem a fotografia do COS, pelo nome, como antes. Estilo: bloco
+`eq-pu-*` do `campo.css`.
+
+**Tempo (bancada, 01/12/2026):** 1,4 s com as cópias quentes; a primeira abertura, com o clima frio, ~19 s.
+
+**Prova:** `tests/test_equipe_painel_usina_01_12.py` (a tabela cor → dBZ, a régua, o raio e a borda do bloco, a cor fora
+da tabela; as ocorrências da usina; o registro antes da posição, os mais perto de hoje sem o sem permissão nem o ponto
+velho, no máximo 5 e sem a pessoa de teste, sem o registro, a usina que não existe, o aviso, a chuva e o radar fora, a
+lista pelo Agora, sem o COS, quem vê; a troca no lugar e o JSON do mapa com a usina escolhida).
 
 ### O vídeo wall (12/11/2026)
 

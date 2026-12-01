@@ -65,7 +65,8 @@
     try { b = new URL(atual); a = new URL(alvo, b.href); } catch (e) { return false; }
     if (a.origin !== b.origin || a.pathname !== b.pathname) return false;
     if (a.searchParams.get("tv") === "1" || b.searchParams.get("tv") === "1") return false;
-    var LIVRES = { tecnico: 1, de: 1, ate: 1, painel: 1 }, chaves = {};
+    // a usina escolhida no Usinas (01/12/2026, o painel da usina) também troca no lugar
+    var LIVRES = { tecnico: 1, de: 1, ate: 1, painel: 1, usina: 1 }, chaves = {};
     a.searchParams.forEach(function (_v, k) { chaves[k] = 1; });
     b.searchParams.forEach(function (_v, k) { chaves[k] = 1; });
     return Object.keys(chaves).every(function (k) {
@@ -298,6 +299,7 @@
       var selo = !!(u.nivel && u.agora && (u.agora.tom === "critico" || u.agora.tom === "alerta"));
       // `icone` = a cor de sempre (o foco usina e o Usinas); `icone_t` = a do foco técnico
       return ponto(u.c, { id: u.id, nome: u.nome, tom: u.agora ? u.agora.tom : "", icone: "u-" + cor + (selo ? "-!" : ""),
+                          sel: !!D.usina_sel && D.usina_sel === u.id,
                           icone_t: "u-" + corT + (selo && corT !== "cinza" ? "-!" : ""), ordem: ORD[cor] || 0 });
     }));
   }
@@ -440,6 +442,10 @@
       { id: "perc-pontas", type: "circle", source: "perc-pontos", filter: ["get", "ponta"], paint: { "circle-color": ["get", "cor"], "circle-radius": 7, "circle-stroke-color": P.forte, "circle-stroke-width": 2.4 } },
       // a usina: o losango que cresce com o zoom (Levi, 11/11/2026), uma a uma (nunca agrupada). O anel vermelho que
       // pulsava em volta da crítica saiu (Levi, 12/11/2026: "TIRE ESSA BORDA ENORME DAS UFVs em vermelho!")
+      // a usina escolhida no Usinas (01/12/2026, o painel da usina): o anel claro com o halo escuro, como o técnico
+      // escolhido (o anel branco), por baixo do losango
+      { id: "usinas-sel-halo", type: "circle", source: "usinas", filter: ["get", "sel"], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 15, 10, 21, 15, 30], "circle-color": P.t["--papel-tinta"], "circle-opacity": 0.55 } },
+      { id: "usinas-sel", type: "circle", source: "usinas", filter: ["get", "sel"], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 12, 10, 17, 15, 25], "circle-color": "transparent", "circle-stroke-color": P.t["--papel"], "circle-stroke-width": 3 } },
       { id: "usinas", type: "symbol", source: "usinas", layout: { "icon-image": ["get", "icone"], "icon-size": tamanhoUsina(1),
         "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["get", "ordem"] } },
       // no vídeo wall a usina é a bolinha na cor do estado (27/11/2026, Levi: "as usinas poderiam ficar com bolinha
@@ -612,6 +618,7 @@
           var cx = D.percurso.caixa;
           mapa.fitBounds([[cx[0], cx[1]], [cx[2], cx[3]]], { padding: 90, maxZoom: 15, duration: REDUZIDO ? 0 : 500 });
         }
+        if (D.usina_sel) irAUsina(D.usina_sel, 0);          // a página aberta já com a usina escolhida
         if (D.radar && RAD.ligado) radarCarregar();
         if (D.tv) tvComecar();
       });
@@ -635,6 +642,12 @@
   var porPid = {}, porUsina = {};
   D.tecnicos.forEach(function (t) { porPid[t.pid] = t; });
   D.usinas.forEach(function (u) { porUsina[u.id] = u; });
+  // a câmera vai à usina escolhida (01/12/2026, o painel da usina): perto o bastante para ver em volta (zoom 9, o do
+  // protótipo), sem afastar quem já está mais perto
+  function irAUsina(id, dur) {
+    var u = porUsina[String(id)];
+    if (u) mapa.easeTo({ center: u.c, zoom: Math.max(mapa.getZoom(), 9), duration: REDUZIDO ? 0 : (dur == null ? 450 : dur), essential: true });
+  }
   function linha(tag, texto) {
     if (!texto) return;
     var e = document.createElement(tag); e.textContent = texto; dica.appendChild(e);
@@ -693,6 +706,13 @@
   mapa.on("click", "usinas-bola", function (e) { if (D.tv) tvZoomUsina(e.features[0].properties.id); });
   mapa.on("click", "usinas", function (e) {
     if (D.tv) { tvZoomUsina(e.features[0].properties.id); return; }
+    // no Usinas, o clique abre o painel da usina no lugar da lista (01/12/2026, a 2ª parte do redesenho de 26/11/2026)
+    if (D.modo === "usinas") {
+      var alvo = new URL(location.href);
+      alvo.searchParams.set("usina", String(e.features[0].properties.id));
+      abrirNoLugar(alvo.href, true);
+      return;
+    }
     var c = e.features[0].geometry.coordinates;
     mapa.flyTo({ center: c, zoom: Math.max(mapa.getZoom(), ZOOM_USINA), duration: REDUZIDO ? 300 : 900, essential: true });
   });
@@ -862,11 +882,17 @@
         var z0 = quadro.querySelector(".eq-zoom"), z1 = doc.querySelector(".eq-zoom");
         if (z0 && z1) z0.replaceWith(document.adoptNode(z1));
         D.percurso = N.percurso; D.tecnicos = N.tecnicos;
+        var outraUsina = (N.usina_sel || null) !== (D.usina_sel || null);
+        D.usina_sel = N.usina_sel || null;
         porPid = {};
         D.tecnicos.forEach(function (t) { porPid[t.pid] = t; });
         if (empurrar) history.pushState({ eq: 1 }, "", url);
         if (!mapa.getSource("tecnicos")) return;
         mapa.getSource("tecnicos").setData(tecnicosGeo());
+        if (outraUsina) {
+          mapa.getSource("usinas").setData(usinasGeo());
+          if (D.usina_sel) irAUsina(D.usina_sel);
+        }
         var pg = percursoGeo();
         mapa.getSource("perc-linha").setData(pg.linha);
         mapa.getSource("perc-atual").setData(pg.atual);

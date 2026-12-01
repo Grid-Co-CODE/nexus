@@ -48,6 +48,7 @@ from ...campo import equipe as E
 from ...campo import mapa_responsaveis as MR
 from ...campo import visao
 from ...campo.equipe import celulares as CE
+from ...campo.equipe import chuva as CH
 from ...campo.equipe import eventos as EV
 from ...campo.equipe import gravador as G
 from ...campo.equipe import mapa_base as MB
@@ -810,7 +811,7 @@ def _no_filtro(b, t: dict, f: dict) -> bool:
 
 
 # o que diz qual tela está aberta: o botão Incluir clima troca só o clima e guarda o resto
-_CHAVES_DA_TELA = ("ver", "tecnico", "de", "ate", "painel", "supervisor", "equipe")
+_CHAVES_DA_TELA = ("ver", "tecnico", "de", "ate", "painel", "supervisor", "equipe", "usina")
 
 
 def _com_clima() -> bool:
@@ -908,13 +909,14 @@ def _satelite() -> dict | None:
 
 
 def _dados_do_mapa(modo, coords, nome_de_usina, onde_de_usina, *, linhas=(), pontos=(), sel=None, perc=None,
-                   clima=None, b=None, tv=False) -> dict:
+                   clima=None, b=None, tv=False, agora_de=None) -> dict:
     """O que o campo-mapa.js desenha (11/11/2026, o guia do Willian com o MapLibre): as usinas uma a uma (a coordenada do
     cadastro, a ocorrência aberta e, com o clima, o nível), os técnicos que o mapa mostra (o último ponto, a situação e o
     endereço do clique), o percurso aberto e o clima em coordenadas. A coordenada do técnico vai SÓ de quem está em
     `pontos` (o piloto, o filtro, com ponto nos 7 dias), e esta função só roda depois do registro da LGPD (Levi, 11/11/2026:
     "Pode trocar" a regra de antes, a página sem coordenada nenhuma)."""
-    agora_de = _agora_por_usina(b, list(coords)) if coords else {}
+    if agora_de is None:
+        agora_de = _agora_por_usina(b, list(coords)) if coords else {}
     por_nivel = (clima or {}).get("por_id") or {}
     usinas = []
     for uid, (lat, lon, *_r) in coords.items():
@@ -999,9 +1001,13 @@ def _tela_usinas(com_clima: bool):
     """O botão Usinas (Levi, 11/11/2026: "esse botão usinas poderia mostrar só as usinas no mapa"): o MESMO mapa do
     Técnicos, só com as usinas em operação do cadastro (em destaque, com o nome na dica) e a lista delas ao lado. De
     08/11 a 10/11/2026 este botão trazia a tela inteira do Mapa de risco da Performance para dentro desta; o clima
-    passou ao botão Incluir clima, que vale aqui e no Técnicos (`_clima`). Nada de técnico: o serviço das posições nem
-    sobe, e a abertura não grava "abriu_mapa" na trilha da LGPD (não há dado pessoal). Quem vê é o mesmo do Técnicos
-    (`_quem_ve`, conferido antes). Sem o clima pedido, a página nem vai às fontes do clima."""
+    passou ao botão Incluir clima, que vale aqui e no Técnicos (`_clima`). Quem vê é o mesmo do Técnicos (`_quem_ve`,
+    conferido antes). Sem o clima pedido e sem usina escolhida, a página nem vai às fontes do clima.
+
+    A lista sai agrupada pelo Agora de Comando > Usinas (01/12/2026, o protótipo do redesenho de 26/11/2026, aprovado
+    com "ok sobe": o crítico primeiro); sem a fotografia do COS, pelo nome, como antes. Com `?usina=<id>` (o clique na
+    usina, no mapa ou na lista), o painel da usina no lugar da lista (`_painel_da_usina`). Sem usina escolhida, nada de
+    técnico: o serviço das posições nem sobe, e a abertura não grava "abriu_mapa" (não há dado pessoal)."""
     cad, erro = _cadastro_do_clima()
     do_cadastro = cad.usinas if cad else []
     lista = sorted(({"id": str(u.id), "nome": u.nome, "onde": f"{u.cliente} · {u.uf}" if u.uf else u.cliente}
@@ -1023,17 +1029,161 @@ def _tela_usinas(com_clima: bool):
             _log.exception("equipe: o clima não abriu (usinas)")
             avisos.append(CLIMA_FORA)
     usina_de = {u["id"]: u for u in lista}
+    try:
+        b = visao._Base()
+    except Exception:           # noqa: BLE001 — sem o cadastro, as usinas seguem sem a cor do COS
+        b = None
+    # o Agora de cada usina, uma leitura só para a lista, o mapa e o painel
+    agora_de = _agora_por_usina(b, list(coords)) if b is not None and coords else {}
+    q_clima = {"clima": "1"} if com_clima else {}
+    pedida = str(request.args.get("usina") or "").strip()
+    usina_sel = (_painel_da_usina(usina_de[pedida], coords[pedida], agora_de.get(pedida), b, cad, erro)
+                 if pedida in usina_de and pedida in coords else None)
     mapa_js = None
     if ml:
-        try:
-            b = visao._Base()
-        except Exception:       # noqa: BLE001 — sem o cadastro, as usinas seguem sem a cor do COS
-            b = None
         mapa_js = _dados_do_mapa("usinas", coords, lambda uid: usina_de[str(uid)]["nome"],
-                                 lambda uid: usina_de[str(uid)]["onde"], clima=clima, b=b)
+                                 lambda uid: usina_de[str(uid)]["onde"], clima=clima, b=b, agora_de=agora_de)
+        mapa_js["usina_sel"] = usina_sel["id"] if usina_sel else None
     return _tela({"ver": "usinas", "mapa": mapa, "usinas_lista": lista, "usina_de": usina_de,
+                  "usinas_grupos": _grupos_pelo_agora(lista, agora_de), "usina_sel": usina_sel, "q_clima": q_clima,
                   "erro_usinas": erro, "clima": clima, "avisos": avisos, "perc": None, "sel": None,
                   "painel_ev": False, "admin": False, "piloto_msg": None, "mapa_js": mapa_js})
+
+
+# ── o painel da usina (01/12/2026) ───────────────────────────────────────────────────────────────────────────────────
+# A 2ª parte do redesenho de 26/11/2026 (o protótipo aprovado trazia o painel): o clique na usina, na visão Usinas, mostra
+# o que está acontecendo nela e quem pode ir. As decisões do Levi em 01/12/2026 (por pergunta): os técnicos mais perto são
+# só os com posição de HOJE, os 5 mais perto; a chuva é o maior eco do radar a até 5 km (`campo/equipe/chuva.py`); o
+# registro da LGPD grava ao abrir o painel.
+PERTO_N = 5
+# a lista do Usinas pelo Agora, na ordem do protótipo (quem pede ação primeiro): (estado, título, tom)
+ORDEM_AGORA = (("critico", "Crítico", "critico"), ("sem_com", "Sem comunicação", "semcom"),
+               ("atencao", "Atenção", "alerta"), ("normal", "Normal", "ok"),
+               ("sem_leitura", "Sem leitura do COS", "neutro"))
+# o tom do nível do aviso do INMET (1 Perigo Potencial, 2 Perigo, 3 Grande Perigo), na etiqueta do semáforo
+TOM_DO_AVISO = {1: "alerta", 2: "alerta", 3: "critico"}
+SEM_REGISTRO_PAINEL = ("Não consegui gravar o registro desta abertura no disco do servidor (o registro da LGPD de quem "
+                       "olhou): sem ele, os técnicos mais perto não aparecem. Tente de novo em instantes.")
+RADAR_FORA = "O radar da chuva não respondeu agora."
+RADAR_CORES = "As cores do radar mudaram e a leitura não confere; a chuva fica fora do painel até o ajuste."
+
+
+def _grupos_pelo_agora(lista: list, agora_de: dict) -> list | None:
+    """[(estado, título, tom, [usina])] só os que têm usina; sem o Agora (o COS desligado ou fora), None: a lista pelo
+    nome, como antes."""
+    if not agora_de:
+        return None
+    estado = {uid: (a or {}).get("estado") or "sem_leitura" for uid, a in agora_de.items()}
+    return [(e, titulo, tom, us) for e, titulo, tom in ORDEM_AGORA
+            if (us := [{**u, "agora": agora_de.get(u["id"])} for u in lista if estado.get(u["id"], "sem_leitura") == e])]
+
+
+def mais_perto(linhas: list, pontos: list, lat: float, lon: float, n: int = PERTO_N) -> list:
+    """Os técnicos mais perto da usina, em linha reta (Levi, 01/12/2026: "Hoje, os 5 mais perto"): só a última posição
+    de HOJE; ficam fora o "sem permissão" e o ponto de outro dia (a regra do Abrir rota: ponto velho não diz onde o
+    técnico está) e a pessoa de teste (não é técnico de campo). `linhas` e `pontos` são os de `_linhas`; a coordenada
+    não sai daqui. [{"pid", "nome", "equipe", "rotulo", "tom", "hora", "km", "linha"}]."""
+    from ...campo.equipe.deslocamentos import haversine_km
+    pos = {pid: (la, lo) for pid, la, lo, _tom, _velho in pontos}
+    achados = []
+    for l in linhas:
+        s = l["s"]
+        if l.get("teste") or not s.get("no_mapa") or s.get("velho") or s.get("chave") == "sem_permissao":
+            continue
+        if l["pid"] not in pos:
+            continue
+        achados.append((haversine_km(lat, lon, *pos[l["pid"]]), chave_texto(l["nome"]), l))
+    achados.sort(key=lambda x: (x[0], x[1]))
+    return [{"pid": l["pid"], "nome": l["nome"], "equipe": l["equipe"], "rotulo": l["s"]["rotulo"], "tom": l["s"]["tom"],
+             "hora": l["hora"], "km": SI.km_texto(km), "linha": l} for km, _n, l in achados[:n]]
+
+
+def _aviso_da_usina(clima: dict | None, lat: float, lon: float) -> dict | None:
+    """O aviso do INMET que cobre a usina, pelo desenho em coordenadas do clima (`clima.mapa._geo`: o evento, o nível, o
+    que quer dizer, quando vale e o que pode acontecer na usina): o em vigor antes do que vai começar, o mais grave
+    primeiro; com "mais" = quantos outros a cobrem."""
+    feats = ((((clima or {}).get("m") or {}).get("geo") or {}).get("avisos") or {}).get("features") or ()
+    achados = []
+    for f in feats:
+        g = f.get("geometry") or {}
+        pols = g.get("coordinates") or []
+        pols = pols if g.get("type") == "MultiPolygon" else [pols]
+        if any(SI.no_poligono(lon, lat, p) for p in pols):
+            achados.append(f.get("properties") or {})
+    if not achados:
+        return None
+    achados.sort(key=lambda p: (bool(p.get("futuro")), -int(p.get("nivel") or 0)))
+    return {**achados[0], "tom": TOM_DO_AVISO.get(int(achados[0].get("nivel") or 0), "alerta"), "mais": len(achados) - 1}
+
+
+def _chuva_da_usina(lat: float, lon: float) -> dict:
+    """A chuva agora a até 5 km da usina (`campo/equipe/chuva.py`), no último quadro do radar que o mapa já mostra, pelos
+    mesmos blocos repassados (a cópia de 15 min): {"texto", "tom", "dbz", "hora"} ou {"erro"}."""
+    try:
+        quadros = _radar_quadros()
+        if not quadros:
+            raise ValueError("sem quadro")
+        q = quadros[-1]
+        base = q["path"].lstrip("/")
+        blocos = {(x, y): _bloco_do_radar(f"{base}/256/{CH.ZOOM}/{x}/{y}/8/1_1.png")
+                  for x, y in CH.blocos_do_raio(lat, lon)}
+        r = CH.regua(CH.maior_dbz(blocos, lat, lon))
+    except CH.CorForaDaTabela:
+        _log.warning("equipe: o radar trouxe uma cor fora da tabela (painel da usina)")
+        return {"erro": RADAR_CORES}
+    except Exception as e:      # noqa: BLE001 — a chuva é um pedaço do painel: sem ela, o resto vale
+        _log.warning("equipe: a chuva da usina não veio (%s)", type(e).__name__)
+        return {"erro": RADAR_FORA}
+    return {**r, "hora": datetime.fromtimestamp(q["time"], _BRT).strftime("%H:%M")}
+
+
+def _perto_da_usina(uid: str, lat: float, lon: float) -> dict:
+    """Os técnicos mais perto, DEPOIS do registro da LGPD ("abriu_mapa" com a usina, antes de ler qualquer posição; Levi,
+    01/12/2026: "Ao abrir o painel"). Sem o registro, nenhum técnico e o porquê. {"linhas", "erro"}."""
+    srv, aviso = _servico_da_tela()
+    if srv is None:
+        return {"linhas": [], "erro": aviso}
+    agora = S._agora()
+    if not _registrar_acesso(srv, "abriu_mapa", None, int(uid), agora):
+        return {"linhas": [], "erro": SEM_REGISTRO_PAINEL}
+    try:
+        b, tecnicos, piloto, aviso_piloto = _equipe(srv, agora)
+    except Exception as e:      # noqa: BLE001 — sem o cadastro, o painel diz e o resto vale
+        _log.warning("equipe: não li o cadastro para os técnicos mais perto (%s)", type(e).__name__)
+        return {"linhas": [], "erro": f"Não consegui ler o cadastro do Nexus agora ({type(e).__name__})."}
+    coords, _erro = MR.coordenadas()
+    nomes_usina = {str(u): str(f.get("nome") or "").strip() for u, f in b.por_id.items()}
+    linhas, pontos = _linhas(srv, b, tecnicos, piloto, coords, nomes_usina, agora)
+    perto = mais_perto(linhas, pontos, lat, lon)
+    # os parâmetros do link (o template monta o endereço pelo url_for, como todo link do Nexus: o test_prefixo)
+    for t in perto:
+        t["q"] = {"tecnico": t["pid"], **_percurso_do_dia(t.pop("linha"), agora)}
+    return {"linhas": perto, "erro": aviso_piloto}
+
+
+def _painel_da_usina(u: dict, coord: tuple, agora_u: dict | None, b, cad, erro_cad) -> dict:
+    """O painel: o Agora do COS (a mesma leitura que pinta a usina), as ocorrências abertas (a fotografia do vídeo wall,
+    `parede.da_usina`), o aviso do INMET e o nível do Clima e risco (o `clima.mapa.montar`, lido sempre, como o vídeo
+    wall), a chuva do radar e os técnicos mais perto. Cada pedaço que não lê diz que não leu; o resto vale."""
+    from ...campo.equipe import parede as PA
+    lat, lon = coord[0], coord[1]
+    try:
+        cos = _cos_por_usina(b) if b is not None else None
+    except Exception:           # noqa: BLE001 — sem o COS, o painel diz e o resto vale
+        _log.exception("equipe: a fotografia do COS não abriu (painel da usina)")
+        cos = None
+    ocs = PA.da_usina(cos, u["id"], S._agora())
+    clima_u, aviso, clima_erro = None, None, ""
+    try:
+        clima = _clima(None, cad, erro_cad, geo=True)
+        clima_u = clima["por_id"].get(u["id"])
+        aviso = _aviso_da_usina(clima, lat, lon)
+    except Exception:           # noqa: BLE001 — o clima é um pedaço do painel
+        _log.exception("equipe: o clima não abriu (painel da usina)")
+        clima_erro = CLIMA_FORA
+    return {"id": u["id"], "nome": u["nome"], "onde": u["onde"], "agora": agora_u, "ocs": ocs, "aviso": aviso,
+            "clima": clima_u if clima_u and clima_u.get("nivel") not in (RISCO.A.SEM_ALERTA, RISCO.NX) else None,
+            "clima_erro": clima_erro, "chuva": _chuva_da_usina(lat, lon), "perto": _perto_da_usina(u["id"], lat, lon)}
 
 
 # o vídeo wall (12/11/2026): a tela se relê sozinha a cada 2 minutos (Levi, a escolha dele: "2 minutos"); cada releitura
@@ -1315,27 +1465,55 @@ def _buscar_radar(url: str) -> tuple:
     return r.status_code, (r.json() if url.endswith(".json") else r.content)
 
 
+def _radar_quadros() -> list:
+    """Os quadros do radar ([{time, path}], do mais velho ao mais novo), da cópia de 2 min; a fonte fora levanta. A rota
+    da lista e o painel da usina (01/12/2026, a chuva no ponto) usam a mesma cópia."""
+    agora = _tempo.monotonic()
+    with _RADAR_TRAVA:
+        lista = _RADAR["lista"] if _RADAR["lista"] and agora - _RADAR["lista_em"] < RADAR_LISTA_S else None
+    if lista is None:
+        st, j = _buscar_radar(RADAR_LISTA)
+        if st != 200:
+            raise ValueError(f"status {st}")
+        lista = [{"time": int(q["time"]), "path": str(q["path"])} for q in (j.get("radar") or {}).get("past") or ()
+                 if _RADAR_CAMINHO.fullmatch(str(q.get("path", "")).lstrip("/") + "/256/1/1/1/8/1_1.png")]
+        with _RADAR_TRAVA:
+            _RADAR.update(lista=lista, lista_em=agora)
+    return lista
+
+
+def _bloco_do_radar(caminho: str) -> bytes:
+    """O PNG de um bloco do radar, da cópia de 15 min (no máximo RADAR_BLOCOS, o mais velho sai); o caminho é conferido
+    pela forma do radar, e a fonte fora levanta. A rota do bloco e o painel da usina usam a mesma cópia."""
+    if not _RADAR_CAMINHO.fullmatch(caminho):
+        raise ValueError("caminho fora da forma do radar")
+    agora = _tempo.monotonic()
+    with _RADAR_TRAVA:
+        guardado = _RADAR["blocos"].get(caminho)
+        if guardado and agora - guardado[0] < RADAR_BLOCO_S:
+            _RADAR["blocos"].move_to_end(caminho)
+            return guardado[1]
+    st, corpo = _buscar_radar(RADAR_BLOCO + caminho)
+    if st != 200:
+        raise ValueError(f"status {st}")
+    with _RADAR_TRAVA:
+        _RADAR["blocos"][caminho] = (agora, corpo)
+        while len(_RADAR["blocos"]) > RADAR_BLOCOS:
+            _RADAR["blocos"].popitem(last=False)
+    return corpo
+
+
 @bp.route("/equipe/radar.json", endpoint="equipe_radar_lista")
 def equipe_radar_lista():
     """Os quadros do radar ({"quadros": [{time, path}]}, do mais velho ao mais novo), sem o servidor de lá: o navegador
     pede cada bloco a `/t/campo/equipe/radar/<path>/256/{z}/{x}/{y}/8/1_1.png`."""
     if not _quem_ve()["pode"]:
         abort(403)
-    agora = _tempo.monotonic()
-    with _RADAR_TRAVA:
-        lista = _RADAR["lista"] if _RADAR["lista"] and agora - _RADAR["lista_em"] < RADAR_LISTA_S else None
-    if lista is None:
-        try:
-            st, j = _buscar_radar(RADAR_LISTA)
-            if st != 200:
-                raise ValueError(f"status {st}")
-            lista = [{"time": int(q["time"]), "path": str(q["path"])} for q in (j.get("radar") or {}).get("past") or ()
-                     if _RADAR_CAMINHO.fullmatch(str(q.get("path", "")).lstrip("/") + "/256/1/1/1/8/1_1.png")]
-        except Exception as e:      # noqa: BLE001 — o radar é uma camada a mais: o mapa segue sem ele
-            _log.warning("equipe: o radar da chuva não respondeu (%s)", type(e).__name__)
-            return jsonify({"erro": "O radar da chuva não respondeu agora."}), 503
-        with _RADAR_TRAVA:
-            _RADAR.update(lista=lista, lista_em=agora)
+    try:
+        lista = _radar_quadros()
+    except Exception as e:      # noqa: BLE001 — o radar é uma camada a mais: o mapa segue sem ele
+        _log.warning("equipe: o radar da chuva não respondeu (%s)", type(e).__name__)
+        return jsonify({"erro": "O radar da chuva não respondeu agora."}), 503
     r = jsonify({"quadros": lista})
     r.headers["Cache-Control"] = "private, max-age=60"
     return r
@@ -1347,26 +1525,11 @@ def equipe_radar_bloco(caminho):
         abort(403)
     if not _RADAR_CAMINHO.fullmatch(caminho):
         abort(404)
-    agora = _tempo.monotonic()
-    with _RADAR_TRAVA:
-        guardado = _RADAR["blocos"].get(caminho)
-        if guardado and agora - guardado[0] < RADAR_BLOCO_S:
-            _RADAR["blocos"].move_to_end(caminho)
-            corpo = guardado[1]
-        else:
-            corpo = None
-    if corpo is None:
-        try:
-            st, corpo = _buscar_radar(RADAR_BLOCO + caminho)
-            if st != 200:
-                raise ValueError(f"status {st}")
-        except Exception as e:      # noqa: BLE001
-            _log.warning("equipe: o bloco do radar não veio (%s)", type(e).__name__)
-            return _texto(503, "O radar da chuva não respondeu agora.")
-        with _RADAR_TRAVA:
-            _RADAR["blocos"][caminho] = (agora, corpo)
-            while len(_RADAR["blocos"]) > RADAR_BLOCOS:
-                _RADAR["blocos"].popitem(last=False)
+    try:
+        corpo = _bloco_do_radar(caminho)
+    except Exception as e:      # noqa: BLE001
+        _log.warning("equipe: o bloco do radar não veio (%s)", type(e).__name__)
+        return _texto(503, "O radar da chuva não respondeu agora.")
     r = Response(corpo, mimetype="image/png")
     r.headers["Cache-Control"] = "private, max-age=600"
     return r

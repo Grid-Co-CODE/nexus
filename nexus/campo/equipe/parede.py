@@ -210,10 +210,23 @@ def ocorrencias_recentes(cos: dict | None, uids, nome_de, ficha_de, tecnicos: di
                 "ha": duracao(int((agora - abriu).total_seconds() // 60)) if abriu else "",
                 "texto": f"{NOME_DO_GRUPO[g]}: {falha}", "os": f"OS {os_}" if os_.isdigit() else "ainda sem OS",
                 "nota": f"{_hora(nota.get('quando'), agora)} · {nota.get('texto')}".strip(" ·") if nota.get("texto") else "",
-                "tom": TOM_DO_GRUPO[g], "tecnicos": list(tecnicos.get(uid) or [])}))
+                "tom": TOM_DO_GRUPO[g], "tecnicos": list(tecnicos.get(uid) or []),
+                # a etapa da Ronda COS (01/12/2026: o painel da usina a mostra, como o cartão do vídeo wall)
+                "etapa": str(o.get("etapa") or "").strip(), "etapa_tom": tom_da_etapa(str(o.get("etapa") or ""))}))
     # a mais nova primeiro; a sem abertura (não devia acontecer) vai para o fim
     itens.sort(key=lambda x: x[0].timestamp() if x[0] else float("-inf"), reverse=True)
     return [i for _a, i in itens]
+
+
+def da_usina(cos: dict | None, uid, agora: datetime) -> dict:
+    """As ocorrências abertas de UMA usina, para o painel da usina do Mapa de equipe › Usinas (01/12/2026, a 2ª parte do
+    redesenho de 26/11/2026): {"lida" (a fotografia do COS trouxe a usina), "itens" (os de `ocorrencias_recentes`, da
+    mais nova para a mais velha, com a etapa)}. Sem a fotografia, ou sem a usina nela, "lida" False: o painel diz que não
+    leu, e não "nenhuma ocorrência"."""
+    uid = str(uid)
+    if cos is None or uid not in {str(x) for x in cos.get("lidas") or ()}:
+        return {"lida": False, "itens": []}
+    return {"lida": True, "itens": ocorrencias_recentes(cos, [uid], lambda u: "", lambda u: {}, {}, agora)}
 
 
 def _no_brt(x):

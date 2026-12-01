@@ -269,17 +269,73 @@
        vai tendo a barra de rolagem"): abre nos eventos; o botão leva à lista de técnicos (?painel=tecnicos); o técnico
        escolhido abre a gaveta dele #}
     <aside class="eq-lado{% if painel_ev %} eq-lado--ev{% endif %}" aria-label="{{ 'As usinas no mapa' if usinas else ('Os eventos do dia' if painel_ev else 'Os técnicos com o Nexus Field') }}">
-      {% if usinas %}
-      {# o Usinas (11/11/2026): a lista das usinas do mapa, pelo nome; com o clima, a etiqueta do nível de cada uma #}
+      {% if usinas and usina_sel %}{% set p = usina_sel %}{% set perto1 = p.perto.linhas[0] if p.perto.linhas else none %}
+      {# o painel da usina (01/12/2026, a 2ª parte do redesenho de 26/11/2026, o protótipo aprovado): o Agora do COS, os
+         três números, as ocorrências abertas, o aviso do INMET e os técnicos mais perto. As decisões do Levi em
+         01/12/2026: só posição de hoje e os 5 mais perto; a chuva pelo maior eco a até 5 km; o registro da LGPD ao abrir.
+         Cada pedaço que não lê diz que não leu; nenhuma coordenada de técnico vai à página #}
+      <section class="eq-det eq-pu" aria-label="A usina">
+        <a class="cn-link eq-voltar eq-voltar--alto" href="{{ url_for('torre_campo.equipe', ver='usinas', **q_clima) }}"><i class="ph ph-arrow-left" aria-hidden="true"></i>Ver todas as usinas</a>
+        <div class="eq-det-cab"><h2 class="eq-det-nome">{{ p.nome }}</h2><span class="cn-pill cn-{{ p.agora.tom if p.agora else 'neutro' }}">{{ p.agora.rotulo if p.agora else 'Sem leitura do COS' }}</span></div>
+        <p class="eq-det-eq">{% if p.agora and p.agora.motivo %}{{ p.agora.motivo }} · {% endif %}{{ p.onde }}</p>
+        <div class="eq-pu-kpis">
+          <div class="eq-pu-kpi"><span>Técnico mais perto</span><b>{{ perto1.km if perto1 else '—' }}</b></div>
+          <div class="eq-pu-kpi eq-pu-kpi--{{ 'neutro' if p.chuva.erro else p.chuva.tom }}"><span>Chuva agora</span><b>{{ '—' if p.chuva.erro else p.chuva.texto }}</b></div>
+          <div class="eq-pu-kpi eq-pu-kpi--{{ p.aviso.tom if p.aviso else 'neutro' }}"><span>Aviso do INMET</span><b>{{ p.aviso.severidade if p.aviso else ('—' if p.clima_erro else 'Nenhum') }}</b></div>
+        </div>
+        <p class="eq-nota">{% if p.chuva.erro %}{{ p.chuva.erro }}{% else %}Chuva: o maior eco do radar a até 5 km da usina, no quadro das {{ p.chuva.hora }}.{% endif %}</p>
+        <section class="eq-pu-sec" aria-label="Ocorrências abertas no COS">
+          <h3>Ocorrências abertas no COS{% if p.ocs.lida %} <span>{{ p.ocs.itens|length }}</span>{% endif %}</h3>
+          {% if not p.ocs.lida %}<p class="eq-vazio">O COS não trouxe esta usina agora (ou a leitura do Andamento não está ligada): as ocorrências ficam fora do painel.</p>
+          {% else %}{% for o in p.ocs.itens %}
+          <div class="eq-pu-oc eq-pu-oc--{{ o.tom }}"><b>{{ o.texto }}</b><small>{{ [o.os, 'aberta ' ~ o.quando if o.quando else '', 'há ' ~ o.ha if o.ha else '']|select|join(' · ') }}</small>{% if o.etapa %}<span class="cn-pill cn-{{ o.etapa_tom }}">{{ o.etapa }}</span>{% endif %}{% if o.nota %}<small>Última nota: {{ o.nota }}</small>{% endif %}</div>
+          {% else %}<p class="eq-vazio">Nenhuma ocorrência aberta agora.</p>{% endfor %}{% endif %}
+        </section>
+        {% if p.aviso or p.clima or p.clima_erro %}
+        <section class="eq-pu-sec" aria-label="Clima">
+          <h3>Aviso do INMET</h3>
+          {% if p.aviso %}{% set a = p.aviso %}
+          <div class="eq-pu-oc eq-pu-oc--{{ a.tom }}"><b>{{ a.evento }} · {{ a.severidade }}</b>{% if a.quer_dizer %}<small>{{ a.quer_dizer }}</small>{% endif %}{% if a.validade %}<small>{{ 'Começa' if a.futuro else 'Vale' }}: {{ a.validade }}</small>{% endif %}{% if a.na_usina %}<small>Na usina: {{ a.na_usina }}</small>{% endif %}{% if a.mais %}<small>E mais {{ a.mais }} aviso{{ 's' if a.mais > 1 }} sobre a usina.</small>{% endif %}</div>
+          {% elif p.clima_erro %}<p class="eq-vazio">{{ p.clima_erro }}</p>
+          {% else %}<p class="eq-vazio">Nenhum aviso sobre a usina.</p>{% endif %}
+          {% if p.clima %}<p class="eq-nota">Clima e risco: <span class="cn-pill cn-{{ p.clima.tom }}">{{ p.clima.rotulo }}</span> {{ p.clima.motivo_curto }}</p>{% endif %}
+        </section>
+        {% endif %}
+        <section class="eq-pu-sec eq-pu-perto" aria-label="Técnicos mais perto">
+          <h3>Técnicos mais perto{% if p.perto.linhas %} <span>{{ p.perto.linhas|length }}</span>{% endif %}</h3>
+          {% if p.perto.linhas %}
+          <ul class="eq-lista">
+            {% for t in p.perto.linhas %}
+            <li><a href="{{ url_for('torre_campo.equipe', **t.q) }}"><span class="eq-lin"><b>{{ t.nome }}</b><small>{{ t.km }} · {{ t.equipe or 'sem equipe' }}{% if t.hora %} · {{ t.hora }}{% endif %}</small></span><span class="cn-pill cn-{{ t.tom }}">{{ t.rotulo }}</span></a></li>
+            {% endfor %}
+          </ul>
+          {% elif not p.perto.erro %}<p class="eq-vazio">Ninguém com posição de hoje no Nexus Field.</p>{% endif %}
+          {% if p.perto.erro %}<p class="eq-vazio" role="status">{{ p.perto.erro }}</p>{% endif %}
+          <p class="eq-nota">Em linha reta, pela última posição de hoje no Nexus Field; fica fora quem está sem permissão no celular. O clique abre o percurso do dia. Esta abertura fica registrada.</p>
+        </section>
+      </section>
+      {% elif usinas %}
+      {# o Usinas (11/11/2026): a lista das usinas do mapa; desde 01/12/2026 agrupada pelo Agora de Comando > Usinas (o
+         crítico primeiro, como no protótipo do redesenho), e o clique abre o painel da usina; sem o COS, pelo nome #}
+      {% macro item_usina(u) %}{% set c = clima.por_id.get(u.id) if clima else none %}<li><a href="{{ url_for('torre_campo.equipe', ver='usinas', usina=u.id, **q_clima) }}"><span class="eq-lin"><b>{{ u.nome }}</b><small>{% if u.agora and u.agora.motivo and u.agora.estado != 'normal' %}{{ u.agora.motivo }} · {% endif %}{{ u.onde }}</small></span>{% if c %}<span class="cn-pill cn-{{ c.tom }}">{{ c.rotulo }}</span>{% endif %}</a></li>{% endmacro %}
+      <div class="eq-usinas-cab"><h2>Usinas no mapa <span>{{ usinas_lista|length }} usina{{ 's' if usinas_lista|length != 1 }}</span></h2>
+        {% if usinas_lista %}<p class="eq-nota">Clique numa usina para ver as ocorrências, a chuva e os técnicos mais perto.</p>{% endif %}</div>
+      {% if usinas_grupos %}
+      {% for _e, titulo, tom, us in usinas_grupos %}
       <section class="eq-grupo eq-usinas-lista">
-        <h2>Usinas no mapa <span>{{ usinas_lista|length }} usina{{ 's' if usinas_lista|length != 1 }}</span></h2>
+        <h2><i class="eq-pu-bola eq-pu-bola--{{ tom }}" aria-hidden="true"></i>{{ titulo }} <span>{{ us|length }}</span></h2>
+        <ul class="eq-lista">{% for u in us %}{{ item_usina(u) }}{% endfor %}</ul>
+      </section>
+      {% endfor %}
+      {% else %}
+      <section class="eq-grupo eq-usinas-lista">
         <ul class="eq-lista">
-          {% for u in usinas_lista %}{% set c = clima.por_id.get(u.id) if clima else none %}
-          <li class="eq-lista-item"><span class="eq-lin"><b>{{ u.nome }}</b><small>{{ u.onde }}</small></span>{% if c %}<span class="cn-pill cn-{{ c.tom }}">{{ c.rotulo }}</span>{% endif %}</li>
+          {% for u in usinas_lista %}{{ item_usina(u) }}
           {% else %}<li class="eq-vazio">Nenhuma usina em operação com coordenada no cadastro.</li>
           {% endfor %}
         </ul>
       </section>
+      {% endif %}
       {% elif sel %}{% set s = sel.s %}
       <section class="eq-det">
         {# o Ver todos os técnicos no alto, antes do nome (Levi, 13/11/2026: "tem que estar na parte de cima, antes do nome
