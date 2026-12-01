@@ -165,9 +165,11 @@ def test_a_caixa_vem_com_o_contrato_escolhido_e_a_troca(logado, rotas):
     assert 'data-ia-url="/t/comando/contratos/ia/c/Solar%20Alfa/perguntar"' in h
     assert '<option value="Solar Alfa" selected>' in h and "sobre o contrato da Solar Alfa" in h
     assert "/t/comando/contratos/Solar%20Alfa/contrato.md?baixar=1" in h
-    assert "Qual o prazo de atendimento da corretiva emergencial?" in h
+    assert "Qual o prazo da corretiva emergencial?" in h and h.count('data-ia-sugestao') == 3     # só 3 sugestões
+    assert "data-ia-chat" in h and "data-ia-rolo" in h and "Assistente de contratos" in h and "data-cia-menu" in h
     t = logado.get("/t/comando/contratos/ia?cliente=nada").get_data(as_text=True)
-    assert '<option value="todos" selected>' in t and "Quais contratos estão vencidos" in t
+    assert '<option value="todos" selected>' in t and "Quais contratos vencem nos próximos 90 dias?" in t
+    assert "data-cia-ver" not in t                                       # sem contrato escolhido, não há PDF para ver
 
 
 def test_a_pergunta_vai_com_o_markdown_sem_nomes_e_as_instrucoes_dos_contratos(logado, rotas, monkeypatch):
@@ -212,7 +214,7 @@ def test_a_pagina_mostra_o_robo_so_para_quem_pode(logado, rotas, monkeypatch):
     from nexus.contratos import controle as K
     monkeypatch.setattr(K, "ARQUIVO", __import__("pathlib").Path(__file__).name)
     h = logado.get("/t/comando/contratos").get_data(as_text=True)
-    assert "data-cia-abrir" in h and "Pergunte sobre o contrato" in h and "contratos-ia.js" in h
+    assert "data-cia-abrir" in h and "Dúvida sobre o contrato?" in h and "contratos-ia.js" in h and "cia-janela" in h
     monkeypatch.setattr(rotas, "pode_o_chat", lambda: False)
     assert "data-cia-abrir" not in logado.get("/t/comando/contratos").get_data(as_text=True)
 

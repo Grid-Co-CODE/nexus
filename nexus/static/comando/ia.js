@@ -59,7 +59,7 @@
       }).join('') + '</tbody></table></div>';
   }
   // o mínimo de Markdown que as IAs escrevem: parágrafo, lista com "-" ou "*" ou "1.", tabela, **negrito** e *itálico*
-  function texto(md, mapaOs, raiz, usinas, citas, cliente) {
+  function texto(md, mapaOs, raiz, usinas, citas, cliente, numero) {
     var linhas = esc(md).split(/\r?\n/), out = [], lista = null;
     function fecha() { if (lista) { out.push('</' + lista + '>'); lista = null; } }
     for (var i = 0; i < linhas.length; i++) {
@@ -96,6 +96,13 @@
     h = h.replace(/\(((?:[A-Z0-9][\w-]*, )?(?:cl\.|Cl\.|Anexo|Considerando)[^()<>]{0,90}?p\. ?\d+[^()<>]{0,40})\)/g, function (_t, g) {
       var fila = porRotulo[g], c = fila && (fila.length > 1 ? fila.shift() : fila[0]);
       if (!c) return '<span class="ia-cita" title="Cláusula e página do contrato">' + g + '</span>';
+      var dados = ' data-ia-cita data-cliente="' + esc(cliente || '') + '" data-doc="' + esc(c.doc) + '" data-pagina="' + c.pagina +
+        '" data-trecho="' + esc(c.trecho || '') + '" data-rotulo="' + g + '"';
+      if (numero) {
+        // o chat dos contratos (01/12/2026, o mockup aprovado): o número pequeno no texto; a fonte por extenso vai no pé
+        return '<button type="button" class="ia-cita-n" title="' + g + ': ver no contrato, com o trecho marcado"' + dados + '>' +
+          numero(c) + '</button>';
+      }
       return '<button type="button" class="ia-cita ia-cita--abre" title="Ver no contrato: página ' + c.pagina + ', com o trecho marcado"' +
         ' data-ia-cita data-cliente="' + esc(cliente || '') + '" data-doc="' + esc(c.doc) + '" data-pagina="' + c.pagina +
         '" data-trecho="' + esc(c.trecho || '') + '"><i class="ph ph-file-pdf" aria-hidden="true"></i> ' + g + '</button>';
@@ -172,12 +179,25 @@
       (n.fora.length ? 'Fora do dossiê (cálculo da IA ou invenção): ' + esc(n.fora.join(', ')) : 'Todos os números da resposta estão no dossiê') +
       '">' + n.no_dossie + ' de ' + n.n + ' números no dossiê</span>' : '';
     var custo = 'US$ ' + num(r.custo_usd, 4) + (r.preco_oficial ? '' : ' (ref.)');
-    var corpo = texto(r.texto, r.os, raiz, r.usinas, r.citacoes, r.cliente);
+    var chat = !!(raiz && raiz.hasAttribute && raiz.hasAttribute('data-ia-chat')), fontes = [], porFonte = {};
+    function numero(c) {
+      var k = c.doc + '|' + c.pagina + '|' + (c.trecho || '');
+      if (!porFonte[k]) { fontes.push(c); porFonte[k] = fontes.length; }
+      return porFonte[k];
+    }
+    var corpo = texto(r.texto, r.os, raiz, r.usinas, r.citacoes, r.cliente, chat && (r.citacoes || []).length ? numero : null);
+    var pe = fontes.length ? '<div class="ia-fontes"><span class="ia-fontes-t">Fontes</span>' + fontes.map(function (c, i) {
+      var onde = String(c.rotulo || '').replace(/,?\s*p\.\s*\d+.*$/, '');
+      return '<button type="button" class="ia-fonte" data-ia-cita data-cliente="' + esc(r.cliente || '') + '" data-doc="' + esc(c.doc) +
+        '" data-pagina="' + c.pagina + '" data-trecho="' + esc(c.trecho || '') + '" data-rotulo="' + esc(c.rotulo || '') +
+        '" title="Ver no contrato, com o trecho marcado">' +
+        '<i class="ph ph-file-pdf" aria-hidden="true"></i> ' + (i + 1) + ' · p. ' + c.pagina + (onde ? ', ' + esc(onde) : '') + '</button>';
+    }).join('') + '</div>' : '';
     // a tabela da resposta baixa para o Excel (o CSV com ";" e BOM, que o Excel em português abre em colunas)
     var csv = corpo.indexOf('<table') >= 0 ? '<button type="button" class="gc-btn gc-btn--ui gc-btn--contorno ia-csv" data-ia-csv>' +
       '<i class="ph ph-microsoft-excel-logo" aria-hidden="true"></i> Baixar a tabela (Excel)</button>' : '';
     return '<article class="ia-r">' + cab + (r.troca ? '<p class="ia-r-troca">' + esc(r.troca) + '</p>' : '') +
-      '<div class="ia-r-texto">' + corpo + '</div>' + acoes(r, ri) +
+      '<div class="ia-r-texto">' + corpo + '</div>' + pe + acoes(r, ri) +
       (r.parou ? '<p class="ia-r-aviso">A resposta foi cortada (' + esc(r.parou) + ').</p>' : '') +
       '<p class="ia-r-pe">' + conf + '<span class="mudo">' + (r.sem_ia
         // a pergunta sugerida da carteira, contada pelo Nexus (16/11/2026: na hora e certa, sem IA)
@@ -237,6 +257,10 @@
     return passo();
   }
 
+  function rolar(raiz) {
+    var sc = raiz.closest && raiz.closest('[data-ia-rolo]');
+    if (sc) sc.scrollTop = sc.scrollHeight;
+  }
   var respostas = {};          // as respostas de cada pergunta, para a demanda achar a ação e o texto
   var seq = 0;
   function enviar(raiz, pergunta) {
@@ -255,8 +279,16 @@
       (marcados.length ? '<div class="ia-respostas ia-respostas--' + Math.min(marcados.length, 3) + '"><p class="ia-lendo mudo">Lendo o dossiê e perguntando a ' +
         marcados.length + (marcados.length === 1 ? ' modelo' : ' modelos') + '…</p></div>'
         : '<p class="ia-r-erro" role="alert">Marque ao menos um modelo.</p>');
-    // a mais nova em cima, logo abaixo da caixa (a caixa fica na tela, sem janela: 16/11/2026)
-    conversa.insertBefore(turno, conversa.firstChild);
+    // a mais nova em cima, logo abaixo da caixa (a caixa fica na tela, sem janela: 16/11/2026); no chat dos contratos
+    // (data-ia-chat, 01/12/2026), embaixo, como toda conversa, com a caixa de texto presa no pé
+    if (raiz.hasAttribute('data-ia-chat')) {
+      conversa.appendChild(turno);
+      var lendo0 = turno.querySelector('.ia-lendo');
+      if (lendo0) lendo0.innerHTML = '<span class="ia-digita"><i></i><i></i><i></i></span> ' + esc(raiz.getAttribute('data-ia-lendo') || 'Lendo');
+      rolar(raiz);
+    } else {
+      conversa.insertBefore(turno, conversa.firstChild);
+    }
     var limpar = raiz.querySelector('[data-ia-limpar]');
     if (limpar) limpar.hidden = false;
     if (!marcados.length) return;
@@ -266,6 +298,7 @@
     // correndo dizem que está trabalhando
     var lendo = turno.querySelector('.ia-lendo'), t0 = Date.now();
     var base = lendo ? lendo.textContent.replace(/…$/, '') : '';
+    if (raiz.hasAttribute('data-ia-chat')) lendo = null;
     // o texto ao vivo: um modelo só, a caixa com a rota em fluxo e o navegador que lê o corpo em pedaços
     var marcadoModo = raiz.querySelector('[data-ia-modo]:checked'), modo = marcadoModo ? marcadoModo.value : 'busca';
     var fluxoUrl = raiz.getAttribute('data-ia-fluxo-url');
@@ -317,7 +350,8 @@
       var total = Date.now() - t0;
       j.respostas.forEach(function (r) { r.total_ms = total; });
       respostas[id] = {pergunta: pergunta, lista: j.respostas};
-      caixa.innerHTML = j.respostas.map(function (r, ri) { return cartao(r, id + '-' + ri, raiz.getAttribute('data-ia-raiz') || ''); }).join('');
+      caixa.innerHTML = j.respostas.map(function (r, ri) { return cartao(r, id + '-' + ri, raiz); }).join('');
+      rolar(raiz);
       // o relatório do tema da conversa, para baixar (o PDF do prontuário só com aquele tema)
       if ((j.relatorios || []).length) {
         caixa.insertAdjacentHTML('afterend', '<div class="ia-rel-ofertas">' + j.relatorios.map(function (r) {
@@ -463,7 +497,7 @@
     if (cita) {
       document.dispatchEvent(new CustomEvent('nexus:contrato-cita', {detail: {cliente: cita.getAttribute('data-cliente'),
         doc: cita.getAttribute('data-doc'), pagina: +cita.getAttribute('data-pagina'), trecho: cita.getAttribute('data-trecho'),
-        rotulo: cita.textContent.trim()}}));
+        rotulo: cita.getAttribute('data-rotulo') || cita.textContent.trim()}}));
       return;
     }
     var os = ev.target.closest('[data-ia-os]');

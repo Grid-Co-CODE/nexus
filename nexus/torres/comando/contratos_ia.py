@@ -181,9 +181,8 @@ def contratos_ia():
         "comando/_contratos_ia.html", cliente=cliente, clientes=sorted(clientes, key=str.lower), modelos=pagos, padrao=padrao,
         sugestoes=DC.SUGESTOES_TODOS if cliente == TODOS else DC.SUGESTOES,
         gasto=IA.gasto_do_mes(cfg), teto=IA.teto(cfg), max_pergunta=IA.MAX_PERGUNTA, setores=_ia_setores(),
-        criar_os={}, ia_base="/t/comando/contratos/ia/c/" + quote(cliente, safe=""), ia_sobre=sobre,
-        ia_exemplo="Ex.: qual o prazo de atendimento de corretiva emergencial?" if cliente != TODOS
-        else "Ex.: quais contratos vencem nos próximos 90 dias?"))
+        criar_os={}, ia_chat=True, ia_base="/t/comando/contratos/ia/c/" + quote(cliente, safe=""), ia_sobre=sobre,
+        ia_exemplo="Pergunte sobre o contrato" if cliente != TODOS else "Pergunte sobre a carteira de contratos"))
     resp.headers["Cache-Control"] = "no-store"
     return resp
 

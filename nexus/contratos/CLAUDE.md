@@ -313,7 +313,7 @@ Levi, 30/11/2026: "eu quero que cada contrato vire um markdown. [...] um chat pa
 perguntas para IA. E aí vai ser respondido de acordo com o contrato. E aí já vai dizer, ó, tá aqui no contrato. E aí vai
 encaminhar". Decisões dele: os valores em reais vão à IA ("Eu quero que apareça"); quem usa é o administrador (o CEO entra
 como administrador) e o setor Supervisor de Contrato; a tela é o chat "estilo os bancos", com o robô no canto inferior
-direito dizendo "Pergunte sobre o contrato" e a barra lateral com a caixa de texto e as perguntas prontas.
+direito dizendo "Pergunte sobre o contrato" (a barra lateral da 1ª versão virou, em 01/12/2026, a janela flutuante: abaixo).
 - **O Markdown nunca vai para o repositório**: `dossie_contrato.montar(cliente, vis, hoje, prazos)` o monta na hora do
   `edicao.visao` (a carteira, as fichas lidas dos PDFs com a cláusula, a página e o trecho, as edições, as obrigações, os
   adicionais e os pontos) e do prazo de religamento do banco. `carteira(...)` é o resumo de todos os clientes ("Todos os
@@ -321,13 +321,24 @@ direito dizendo "Pergunte sobre o contrato" e a barra lateral com a caixa de tex
   separada. O que falta está escrito ("o contrato não diz", "sem ficha"). Mexeu no formato, sobe a `VERSAO`.
 - **Os nomes**: o texto que vai à IA leva as pessoas da Grid pelo papel ("[gestor do contrato]"); o `.md` baixado
   (`/t/comando/contratos/<cliente>/contrato.md?baixar=1`, `todos` = a carteira) leva os nomes.
-- **A tela** (`torres/comando/contratos_ia.py`, `comando/_contratos_ia.html`, `static/contratos-ia.js`, `cia-*` no
-  `contratos.css`): o botão do robô só aparece para quem pode (`pode_o_chat`: administrador ou o setor "Supervisor de
-  Contrato", pelo nome); a barra pede o pedaço `/t/comando/contratos/ia?cliente=` com o contrato aberto na página (o
-  `#/c/<cliente>`) e troca de contrato pela lista (a conversa recomeça: é outro documento). A caixa é a Nexus IA de sempre
-  (`comando/_ia.html` + `comando/ia.js`), com as instruções dos contratos (`INSTRUCOES`: a resposta direta primeiro, a
-  referência "(cl. 5.4, p. 19)" em toda afirmação, o trecho "Está no contrato:", "o contrato não diz" em vez de inventar)
-  e as citações viram etiqueta. A pergunta em "Todos" que cita UM cliente vai ao contrato dele (`cliente_da_pergunta`).
+- **A tela: a janela flutuante no canto** (01/12/2026; até então uma barra lateral, que o Levi achou feia: "Veja como as
+  empresas estão fazendo [...] Mais enxuta, não precisa ficar mostrando essa porrada de pergunta"; o mockup aprovado no
+  padrão Intercom, Zendesk e assistentes de banco: "Constrói assim"). `torres/comando/contratos_ia.py`,
+  `comando/_contratos_ia.html`, `static/contratos-ia.js`, `cia-*` no `contratos.css`:
+  - o robô só aparece para quem pode (`pode_o_chat`: administrador ou o setor "Supervisor de Contrato", pelo nome); o
+    balão "Dúvida sobre o contrato?" convida uma vez por sessão (o X dispensa); o robô vira o X com a janela aberta;
+  - a janela (400 px, acima do robô; no celular, a tela inteira) pede o pedaço `/t/comando/contratos/ia?cliente=` com o
+    contrato aberto na página (o `#/c/<cliente>`). O cabeçalho tem o chip do contrato (trocar recomeça a conversa: é
+    outro documento) e o menu "⋯": Ver o contrato (o PDF), Baixar o .md, Pensar mais (o Pensamento da caixa) e Nova
+    conversa;
+  - a conversa é a caixa da Nexus IA de sempre (`comando/_ia.html` + `comando/ia.js`) no **modo chat** (`ia_chat`,
+    `data-ia-chat`; só aqui: a usina e a carteira seguem como eram): a saudação, 3 sugestões que somem depois da 1ª
+    pergunta, os balões de cima para baixo, os três pontinhos enquanto a IA lê, a caixa de texto presa no pé, e o
+    cabeçalho e o rodapé técnicos de cada resposta escondidos. As citações viram os números pequenos no texto e a linha
+    "Fontes" no pé ("1 · p. 70, Anexo II, item 2.4.1"); a mesma fonte leva o mesmo número;
+  - as instruções são as dos contratos (`INSTRUCOES`: a resposta direta primeiro, a referência "(cl. 5.4, p. 19)" em toda
+    afirmação, o trecho "Está no contrato:", "o contrato não diz" em vez de inventar). A pergunta em "Todos" que cita UM
+    cliente vai ao contrato dele (`cliente_da_pergunta`).
 - **Só o Claude responde**: dado de contrato não cai nas IAs grátis (no plano grátis o provedor pode usar o que recebe).
   Sem o Claude, ou com o teto do mês atingido, a pergunta é recusada com o motivo (503 e 429).
 - **Encaminhar**: a ação de outro setor da resposta abre a Nova demanda ali mesmo (`/ia/c/<cliente>/demanda`,
@@ -335,11 +346,11 @@ direito dizendo "Pergunte sobre o contrato" e a barra lateral com a caixa de tex
 - **O contrato em PDF, aberto na citação com o trecho marcado** (01/12/2026, Levi: "mostrasse exatamente que parte do
   contrato fica isso [...] ver o contrato até cobrindo a tela ali na esquerda, como um card que dá para fechar. Ele vai
   apontar a página e já vai marcar onde é que está"; o Haiku fica). Como funciona:
-  - cada citação da resposta ("(cl. 5.4, p. 19)") vira o botão verde com o ícone do PDF: o servidor liga cada uma, na
+  - cada citação da resposta ("(cl. 5.4, p. 19)") vira o número da fonte (no modo chat): o servidor liga cada uma, na
     ordem do texto, ao documento, à página e ao trecho (`dossie_contrato.citacoes`): o trecho entre aspas que a resposta
     mostrou e, sem aspas, o trecho da leitura daquela cláusula e página que mais casa com a frase (o mesmo rótulo pode
     citar duas linhas da mesma tabela);
-  - o clique abre o card à esquerda da barra (`cia-doc`, no `contratos-ia.js`; no celular, a tela inteira), com o leitor
+  - o clique no número ou na fonte abre o card à esquerda da janela (`cia-doc`, no `contratos-ia.js`; no celular, a tela inteira), com o leitor
     de PDF do navegador na página. A marca é uma anotação de destaque amarelo gravada numa cópia (`pdf_contrato.marcar`,
     com o `pypdf` que o servidor já tem): o trecho é achado na página citada e nas vizinhas, cada pedaço separado por
     "…" também. O PDF guardado não muda. Página que é imagem (tabela escaneada) abre sem marca, e o card diz por quê;
@@ -350,7 +361,7 @@ direito dizendo "Pergunte sobre o contrato" e a barra lateral com a caixa de tex
     noutro lugar. Medido na 2C em 01/12/2026: os 6 PDFs com as mesmas páginas da leitura, e o trecho achado no PDF em 205
     das 213 regras (as 8 que faltam são tabelas que a leitura transcreveu de imagem);
   - rotas em `torres/comando/contratos_pdf.py` (`/contratos/pdf/<cliente>/lista`, `/<doc>/onde`, `/<doc>.pdf` e o POST
-    do envio). O "Ver o contrato" da barra abre o 1º documento na página 1.
+    do envio). O "Ver o contrato" do menu "⋯" abre o 1º documento na página 1.
 - **As contas prontas da carteira** (`_contas_prontas`, 01/12/2026): os vencidos, os que vencem em 90 dias e em 12 meses,
   o valor mensal do maior para o menor, os reajustes em 90 dias, quem garante disponibilidade em percentual, quem está
   sem leitura do PDF e as obrigações atrasadas, contados pelo Nexus no alto do resumo. No teste o Haiku da API deu como

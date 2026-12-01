@@ -1,22 +1,26 @@
-/* A Nexus IA dos contratos na página Comando › Contratos (30/11/2026).
+/* A Nexus IA dos contratos na página Comando › Contratos (30/11/2026; a janela, 01/12/2026).
 
-   Levi: "a gente pode fazer estilo os bancos, né? Eles botam no canto inferior direito um chatzinho. Aí a gente pode
-   colocar a figura de um robô e vai ter como se esse robô estivesse mandando mensagem. Pergunte sobre o contrato. [...]
-   clica, vai abrir uma caixa de texto [...] Uma barra lateral. E já pode ter perguntas prontas".
+   Levi, 30/11: "estilo os bancos [...] no canto inferior direito um chatzinho [...] a figura de um robô [...] Pergunte
+   sobre o contrato". Em 01/12 ele achou feia a barra lateral ("Veja como as empresas estão fazendo [...] Mais enxuta,
+   não precisa ficar mostrando essa porrada de pergunta") e aprovou o mockup da janela flutuante: o balão convida uma vez
+   por sessão; o robô abre a janela compacta no canto e vira o X; o cabeçalho tem o chip do contrato e o menu "⋯"; a
+   conversa corre de cima para baixo, com a caixa de texto presa no pé.
 
-   O botão do canto abre a barra lateral; a barra pede o pedaço da caixa (`/t/comando/contratos/ia?cliente=`) com o
-   contrato aberto na página (o `#/c/<cliente>` do contratos.js) ou, fora de um contrato, "Todos os contratos". A
-   pergunta, as respostas, as ações e a Nova demanda são do comando/ia.js (o mesmo do prontuário). Trocar o contrato na
-   barra recomeça a conversa (é outro documento). A conversa fica guardada ao fechar a barra. */
+   A janela pede o pedaço (`/t/comando/contratos/ia?cliente=`) com o contrato aberto na página (o `#/c/<cliente>` do
+   contratos.js) ou "Todos os contratos". A pergunta, as respostas, as fontes, as ações e a Nova demanda são do
+   comando/ia.js no modo chat (o mesmo do prontuário). Trocar o contrato recomeça a conversa (é outro documento); a
+   conversa fica guardada ao minimizar. */
 (function () {
   'use strict';
   var raiz = document.querySelector('[data-cia]');
   if (!raiz) return;
   var painel = raiz.querySelector('[data-cia-painel]'), corpo = raiz.querySelector('[data-cia-corpo]');
   var chama = raiz.querySelector('[data-cia-abrir]'), url = raiz.getAttribute('data-cia-url');
+  var ico = raiz.querySelector('[data-cia-ico]'), balao = raiz.querySelector('[data-cia-balao]');
   var atual = null, pedido = 0;
   var card = raiz.querySelector('[data-cia-doc]'), pdfBase = raiz.getAttribute('data-cia-pdf');
   var listas = {};
+  var BALAO = 'nexus-cia-balao';
 
   function doContratoAberto() {
     var m = (location.hash || '').match(/^#\/c\/([^/?]+)/);
@@ -25,13 +29,13 @@
   function carregar(cliente) {
     var meu = ++pedido;
     atual = cliente;
-    corpo.innerHTML = '<p class="mudo cia-lendo"><i class="ph ph-circle-notch" aria-hidden="true"></i> Lendo o contrato…</p>';
+    corpo.innerHTML = '<p class="mudo cia-lendo"><span class="ia-digita"><i></i><i></i><i></i></span> Abrindo o assistente…</p>';
     fetch(url + '?cliente=' + encodeURIComponent(cliente), {credentials: 'same-origin', headers: {'Accept': 'text/html'}})
       .then(function (r) { return r.text().then(function (t) { return {ok: r.ok, status: r.status, t: t}; }); })
       .then(function (x) {
         if (meu !== pedido) return;
         if (!x.ok && x.status === 403) {
-          corpo.innerHTML = '<p class="ia-r-erro">A Nexus IA dos contratos é do administrador e do Supervisor de Contrato.</p>';
+          corpo.innerHTML = '<p class="ia-r-erro cia-lendo">O assistente de contratos é do administrador e do Supervisor de Contrato.</p>';
           return;
         }
         corpo.innerHTML = x.t;
@@ -39,36 +43,75 @@
         if (c && !c.disabled) c.focus();
       })
       .catch(function () {
-        if (meu === pedido) corpo.innerHTML = '<p class="ia-r-erro">Sem conexão: feche e abra de novo.</p>';
+        if (meu === pedido) corpo.innerHTML = '<p class="ia-r-erro cia-lendo">Sem conexão: minimize e abra de novo.</p>';
       });
+  }
+  function fecharMenu() {
+    var m = corpo.querySelector('[data-cia-menu-lista]'), b = corpo.querySelector('[data-cia-menu]');
+    if (m) m.hidden = true;
+    if (b) b.setAttribute('aria-expanded', 'false');
   }
   function abrir(sim) {
     painel.hidden = !sim;
     chama.setAttribute('aria-expanded', sim ? 'true' : 'false');
+    chama.setAttribute('aria-label', sim ? 'Minimizar o assistente de contratos' : 'Abrir o assistente de contratos');
+    if (ico) ico.className = 'ph ' + (sim ? 'ph-x' : 'ph-robot');
     raiz.classList.toggle('cia--aberta', sim);
-    if (!sim) { fecharDoc(); chama.focus(); return; }
+    dispensar();
+    if (!sim) { fecharMenu(); fecharDoc(); chama.focus(); return; }
     var c = doContratoAberto();
-    // a conversa aberta fica; a barra vazia segue o contrato que a página mostra agora
+    // a conversa aberta fica; a janela vazia segue o contrato que a página mostra agora
     if (atual === null || (atual !== c && !corpo.querySelector('[data-ia-turno]'))) carregar(c);
     else {
       var campo = corpo.querySelector('[data-ia-pergunta]');
       if (campo && !campo.disabled) campo.focus();
     }
   }
-  // o robô "digitando" e depois a mensagem (o balão chega aos 0,6 s; a frase troca os pontinhos aos 2,2 s)
-  setTimeout(function () { raiz.classList.add('cia--falou'); }, 2200);
+  // o balão convida uma vez por sessão (o X dispensa; abrir a janela também)
+  function dispensar() {
+    if (balao) balao.hidden = true;
+    try { sessionStorage.setItem(BALAO, '1'); } catch (e) { /* sem o armazenamento, o balão volta na próxima página */ }
+  }
+  try {
+    if (balao && !sessionStorage.getItem(BALAO)) setTimeout(function () { if (painel.hidden) balao.hidden = false; }, 1200);
+  } catch (e) { /* idem */ }
+
   chama.addEventListener('click', function () { abrir(painel.hidden); });
   raiz.addEventListener('click', function (ev) {
-    if (ev.target.closest('[data-cia-fechar]')) abrir(false);
+    if (ev.target.closest('[data-cia-abrir-balao]')) { abrir(true); return; }
+    if (ev.target.closest('[data-cia-dispensar]')) { dispensar(); return; }
+    if (ev.target.closest('[data-cia-fechar]')) { abrir(false); return; }
+    var mb = ev.target.closest('[data-cia-menu]');
+    if (mb) {
+      var m = corpo.querySelector('[data-cia-menu-lista]');
+      m.hidden = !m.hidden;
+      mb.setAttribute('aria-expanded', m.hidden ? 'false' : 'true');
+      return;
+    }
+    if (ev.target.closest('[data-cia-nova]')) {
+      var lp = corpo.querySelector('[data-ia-limpar]');
+      if (lp) lp.click();                 // o "Limpar" do comando/ia.js: a conversa e o histórico que vai junto
+      fecharMenu();
+      return;
+    }
+    if (!ev.target.closest('[data-cia-menu-lista]')) fecharMenu();
   });
   raiz.addEventListener('change', function (ev) {
     var s = ev.target.closest('[data-cia-cliente]');
-    if (s) carregar(s.value);
+    if (s) { carregar(s.value); return; }
+    var p = ev.target.closest('[data-cia-pensar]');
+    if (p) {
+      // o "Pensar mais" do menu marca o Pensamento da caixa (o comando/ia.js lê o [data-ia-modo] marcado)
+      var alvo = corpo.querySelector('[data-ia-modo][value="' + (p.checked ? 'pensamento' : 'busca') + '"]');
+      if (alvo) alvo.checked = true;
+    }
   });
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Escape' || painel.hidden || document.querySelector('dialog[open]')) return;
     if (ev.target.closest && ev.target.closest('[data-ia-demanda]')) return;     // o Esc da Nova demanda é dela
-    if (card && !card.hidden) { fecharDoc(); return; }                           // o 1º Esc fecha o contrato; o 2º, a barra
+    var m = corpo.querySelector('[data-cia-menu-lista]');
+    if (m && !m.hidden) { fecharMenu(); return; }                               // o menu fecha primeiro
+    if (card && !card.hidden) { fecharDoc(); return; }                           // depois o contrato; por fim a janela
     abrir(false);
   });
 

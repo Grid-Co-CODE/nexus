@@ -68,12 +68,11 @@ Ações de outro setor: quando a resposta mostrar algo que um setor da lista <se
 <acoes>[{"setor": "nome exato de um setor da lista", "acao": "o pedido, numa frase de até 100 caracteres, com a cláusula", "os": null}]</acoes>
 No máximo 3 ações, só com o que o documento sustenta. Executar OS é do técnico de campo e nunca vira ação. Pergunta só de fato, sem nada a fazer: sem o bloco."""
 
-SUGESTOES = ("Qual o prazo de atendimento da corretiva emergencial?", "Qual a disponibilidade garantida e a multa se ficar abaixo?",
-             "Quando vence e com quanto tempo de aviso se renova?", "Quanto a Grid recebe por mês e como é o reajuste?",
-             "Quais obrigações e entregáveis estão atrasados?", "O que o contrato não diz?")
-SUGESTOES_TODOS = ("Quais contratos estão vencidos ou vencem nos próximos 90 dias?", "Quais contratos garantem disponibilidade em percentual?",
-                   "Quais obrigações estão atrasadas na carteira?", "Quais reajustes vêm nos próximos 3 meses?",
-                   "Quais contratos ainda não têm a leitura do PDF no Nexus?")
+# 3 sugestões, que somem depois da 1ª pergunta (01/12/2026, Levi: "não precisa ficar mostrando essa porrada de pergunta")
+SUGESTOES = ("Qual o prazo da corretiva emergencial?", "Quando vence e qual o aviso para renovar?",
+             "Qual a multa se a disponibilidade ficar abaixo?")
+SUGESTOES_TODOS = ("Quais contratos vencem nos próximos 90 dias?", "Quais garantem disponibilidade em percentual?",
+                   "Quais obrigações estão atrasadas?")
 
 
 # ── formatação ───────────────────────────────────────────────────────────────────────────────────────────────────────

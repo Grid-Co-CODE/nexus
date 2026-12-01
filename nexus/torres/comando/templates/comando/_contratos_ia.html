@@ -1,16 +1,31 @@
-{# A barra lateral da Nexus IA dos contratos (30/11/2026): a escolha do contrato, o .md para baixar e a caixa da Nexus IA
-   de sempre (comando/_ia.html). Quem põe na tela é o static/contratos-ia.js; as rotas e as regras, em
-   torres/comando/contratos_ia.py e nexus/contratos/dossie_contrato.py. #}
-<div class="cia-escolha">
-  <label class="cia-escolha-l">Contrato
-    <select class="gc-campo" data-cia-cliente aria-label="Contrato">
-      <option value="todos"{% if cliente == 'todos' %} selected{% endif %}>Todos os contratos (o resumo de cada um)</option>
-      {% for c in clientes %}<option value="{{ c }}"{% if c == cliente %} selected{% endif %}>{{ c }}</option>{% endfor %}
-    </select>
-  </label>
-  {% if cliente != 'todos' %}<button type="button" class="gc-btn gc-btn--ui gc-btn--contorno cia-baixar" data-cia-ver data-cliente="{{ cliente }}"
-     title="O contrato em PDF, à esquerda"><i class="ph ph-file-pdf" aria-hidden="true"></i> Ver o contrato</button>{% endif %}
-  <a class="gc-btn gc-btn--ui gc-btn--contorno cia-baixar" href="{{ raiz }}/t/comando/contratos/{{ cliente|urlencode }}/contrato.md?baixar=1"
-     title="O contrato em Markdown, o mesmo texto que a IA lê (com os nomes das pessoas)"><i class="ph ph-download-simple" aria-hidden="true"></i> Baixar .md</a>
+{# A janela da Nexus IA dos contratos (01/12/2026; antes, 30/11, uma barra lateral): o cabeçalho com o chip do contrato e
+   o menu "⋯" (Ver o contrato, Baixar o .md, Pensar mais, Nova conversa), a saudação e a caixa da Nexus IA de sempre
+   (comando/_ia.html no modo chat: a conversa de cima para baixo, a caixa de texto presa no pé, as fontes numeradas).
+   Quem põe na tela é o static/contratos-ia.js; as rotas e as regras, em torres/comando/contratos_ia.py. #}
+<header class="cia-cab">
+  <span class="cia-av" aria-hidden="true"><i class="ph ph-robot"></i></span>
+  <div class="cia-cab-t">
+    <h2 id="cia-titulo">Assistente de contratos</h2>
+    <label class="cia-chip-sel" title="O contrato da conversa"><span class="so-leitor">Contrato</span>
+      <select data-cia-cliente>
+        <option value="todos"{% if cliente == 'todos' %} selected{% endif %}>Todos os contratos</option>
+        {% for c in clientes %}<option value="{{ c }}"{% if c == cliente %} selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select><i class="ph ph-caret-down" aria-hidden="true"></i>
+    </label>
+  </div>
+  <div class="cia-menu-w">
+    <button type="button" class="cia-icone" data-cia-menu aria-haspopup="menu" aria-expanded="false" aria-label="Mais opções"><i class="ph ph-dots-three" aria-hidden="true"></i></button>
+    <div class="cia-menu" data-cia-menu-lista role="menu" hidden>
+      {% if cliente != 'todos' %}<button type="button" role="menuitem" data-cia-ver data-cliente="{{ cliente }}"><i class="ph ph-file-pdf" aria-hidden="true"></i> Ver o contrato</button>{% endif %}
+      <a role="menuitem" href="{{ raiz }}/t/comando/contratos/{{ cliente|urlencode }}/contrato.md?baixar=1"><i class="ph ph-download-simple" aria-hidden="true"></i> Baixar o .md</a>
+      <label role="menuitemcheckbox" class="cia-menu-ck" title="A IA raciocina antes de responder: demora mais, para a pergunta que cruza várias cláusulas"><input type="checkbox" data-cia-pensar> <i class="ph ph-brain" aria-hidden="true"></i> Pensar mais</label>
+      <button type="button" role="menuitem" data-cia-nova><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i> Nova conversa</button>
+      <p class="cia-menu-pe">Responde só pelo contrato no Nexus, com a cláusula e a página.</p>
+    </div>
+  </div>
+  <button type="button" class="cia-icone" data-cia-fechar aria-label="Minimizar"><i class="ph ph-minus" aria-hidden="true"></i></button>
+</header>
+<div class="cia-rolo" data-ia-rolo>
+  <div class="cia-ola">{% if cliente == 'todos' %}Oi! Pergunte sobre a carteira de contratos. Para o detalhe de uma cláusula, escolha o contrato ali em cima.{% else %}Oi! Pergunte qualquer coisa do contrato da {{ cliente }}. Eu mostro onde está no PDF.{% endif %}</div>
+  {% include "comando/_ia.html" %}
 </div>
-{% include "comando/_ia.html" %}

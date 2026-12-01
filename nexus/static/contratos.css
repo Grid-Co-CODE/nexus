@@ -11,7 +11,7 @@
 .ctr{max-width:1280px}
 .ctr .num{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
 .ctr .mudo{color:var(--mudo)}
-.ctr .so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ctr .so-leitor, .cia .so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .ctr button,.ctr input,.ctr select,.ctr textarea{font:inherit;color:inherit}
 
 /* o topo: uma linha */
@@ -487,72 +487,127 @@ button.ind:focus-visible { outline: 2px solid var(--verde); outline-offset: 1px;
 .gv-mapa-c.t-ok { background: var(--ok); } .gv-mapa-c.t-alerta { background: var(--alerta); } .gv-mapa-c.t-critico { background: var(--critico); }
 .gv-recolhe { margin: 6px 0 14px; } .gv-recolhe summary { cursor: pointer; font-weight: 700; color: var(--tinta-2); }
 
-/* A Nexus IA dos contratos (30/11/2026): o robô no canto inferior direito, "estilo os bancos", que "manda" a mensagem
-   "Pergunte sobre o contrato", e a barra lateral com a caixa da Nexus IA de sempre (comando.css, .ia-*). contratos-ia.js */
-.cia-chama { position: fixed; right: 22px; bottom: 22px; z-index: 50; display: flex; align-items: flex-end; gap: 10px;
-  padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
-.cia-robo { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; flex: none;
-  border-radius: 50%; background: var(--verde); color: var(--sobre-verde); font-size: 30px;
-  box-shadow: 0 8px 24px var(--sombra); transition: transform .15s ease; }
-.cia-chama:hover .cia-robo, .cia-chama:focus-visible .cia-robo { transform: translateY(-2px) scale(1.04); }
+/* A Nexus IA dos contratos (30/11/2026; a janela flutuante, 01/12/2026, no lugar da barra lateral que o Levi achou feia):
+   o robô no canto, o balão que convida uma vez por sessão e a janela compacta acima dele, como os assistentes das
+   empresas (Intercom, Zendesk, os bancos): cabeçalho curto com o chip do contrato e o menu "⋯", a conversa em balões de
+   cima para baixo, 3 sugestões só antes da 1ª pergunta, a caixa de texto presa no pé e as fontes numeradas. A caixa é a
+   Nexus IA de sempre (comando.css, .ia-*) no modo chat (data-ia-chat). contratos-ia.js */
+.cia-chama { position: fixed; right: 20px; bottom: 20px; z-index: 50; padding: 0; border: 0; background: none; cursor: pointer; }
+.cia-robo { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 50%;
+  background: var(--verde); color: var(--sobre-verde); font-size: 28px; box-shadow: 0 8px 24px var(--sombra);
+  transition: transform .15s ease; }
+.cia-chama:hover .cia-robo, .cia-chama:focus-visible .cia-robo { transform: translateY(-2px); }
 .cia-chama:focus-visible { outline: none; } .cia-chama:focus-visible .cia-robo { outline: 2px solid var(--foco); outline-offset: 3px; }
-.cia-balao { position: relative; display: inline-flex; align-items: center; margin-bottom: 10px; padding: 9px 14px;
-  border: 1px solid var(--linha-forte); border-radius: 14px 14px 4px 14px; background: var(--superficie-2);
-  color: var(--tinta); font: 600 13px/18px var(--font-sans); white-space: nowrap; box-shadow: 0 6px 18px var(--sombra);
-  animation: cia-chega .35s ease-out .6s both; }
-/* os três pontinhos de "digitando" e depois a frase: o robô "mandando" a mensagem */
-.cia-digita { display: inline-flex; gap: 4px; padding: 6px 0; }
-.cia-digita i { width: 6px; height: 6px; border-radius: 50%; background: var(--mudo); animation: cia-ponto 1s ease-in-out infinite; }
-.cia-digita i:nth-child(2) { animation-delay: .15s; } .cia-digita i:nth-child(3) { animation-delay: .3s; }
-.cia-balao-t { display: none; }
-.cia--falou .cia-digita { display: none; } .cia--falou .cia-balao-t { display: inline; animation: cia-chega .25s ease-out both; }
+.cia-balao { position: fixed; right: 86px; bottom: 30px; z-index: 50; display: flex; align-items: center; gap: 2px;
+  padding: 4px 4px 4px 12px; border: 1px solid var(--linha-forte); border-radius: 14px 14px 4px 14px;
+  background: var(--superficie-2); box-shadow: 0 6px 18px var(--sombra); animation: cia-chega .3s ease-out both; }
+.cia-balao[hidden] { display: none; }
+.cia-balao-t { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; border: 0; background: none; cursor: pointer;
+  color: var(--tinta); font: 500 13px/18px var(--font-sans); }
+.cia-balao-t .ph { font-size: 16px; color: var(--verde-texto); }
+.cia-balao-x { width: 26px; height: 26px; border: 0; border-radius: 50%; background: none; color: var(--mudo); cursor: pointer; }
+.cia-balao-x:hover { background: var(--superficie-3); color: var(--tinta); }
 .cia--aberta .cia-balao { display: none; }
-@keyframes cia-chega { from { opacity: 0; transform: translateY(6px) scale(.96); } to { opacity: 1; transform: none; } }
-@keyframes cia-ponto { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+@keyframes cia-chega { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
-.cia-painel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 55; display: flex; flex-direction: column;
-  width: min(480px, 100vw); border-left: 1px solid var(--linha-forte); background: var(--fundo);
-  box-shadow: -14px 0 36px var(--sombra); animation: cia-entra .2s ease-out; }
-.cia-painel[hidden] { display: none; }
-@keyframes cia-entra { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
-.cia-cab { display: flex; align-items: flex-start; gap: 12px; padding: 16px 16px 12px; border-bottom: 1px solid var(--linha); }
-.cia-robo--p { width: 40px; height: 40px; font-size: 22px; box-shadow: none; }
-.cia-cab-t { flex: 1; min-width: 0; }
-.cia-cab-t h2 { margin: 0; font: 700 16px/22px var(--font-display); color: var(--tinta); }
-.cia-cab-t p { margin: 2px 0 0; font-size: 12px; line-height: 16px; }
-.cia-fechar { flex: none; }
-.cia-corpo { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 24px; }
-.cia-corpo .ia--embutida { padding: 0; border: 0; background: transparent; }
-/* na barra (480 px) a caixa de texto ocupa a linha inteira, com altura de conversa; Busca, Pensamento e Perguntar embaixo */
-.cia-corpo .ia--embutida .ia-form { grid-template-columns: minmax(0, 1fr) auto; }
-.cia-corpo .ia--embutida .ia-form textarea { grid-column: 1 / -1; min-height: 76px; resize: vertical; }
-.cia-corpo .ia-form--modo .ia-modo { justify-self: start; }
-.cia-corpo .ia-selo { display: none; }
-/* a ação para outro setor e a Nova demanda empilhadas, como no celular: lado a lado não cabem em 480 px */
-.cia-corpo .ia--embutida .ia-acao, .cia-corpo .ia--embutida .ia-demanda { grid-template-columns: minmax(0, 1fr); }
-.cia-corpo .ia--embutida .ia-acao-setor { justify-self: start; }
-.cia-corpo .ia--embutida .ia-acao-botoes { justify-content: flex-start; }
-.cia-escolha { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 12px; }
-.cia-escolha-l { flex: 1; min-width: 0; display: grid; gap: 4px; font: 600 11px/14px var(--font-sans); color: var(--mudo); }
-.cia-escolha-l select { width: 100%; }
-.cia-baixar { flex: none; }
-.cia-lendo { padding: 12px 0; }
+.cia-janela { position: fixed; right: 20px; bottom: 88px; z-index: 55; display: flex; flex-direction: column;
+  width: 400px; height: min(620px, calc(100vh - 110px)); overflow: hidden; border: 1px solid var(--linha-forte);
+  border-radius: 16px; background: var(--fundo); box-shadow: 0 18px 48px var(--sombra);
+  transform-origin: bottom right; animation: cia-abre .18s ease-out; }
+.cia-janela[hidden] { display: none; }
+@keyframes cia-abre { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+.cia-corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.cia-lendo { margin: 0; padding: 18px 16px; font-size: 13px; }
+.cia-cab { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--linha);
+  background: var(--superficie); }
+.cia-av { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px;
+  border-radius: 50%; background: var(--verde); color: var(--sobre-verde); font-size: 19px; }
+.cia-cab-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.cia-cab-t h2 { margin: 0; font: 600 14px/18px var(--font-sans); color: var(--tinta); }
+.cia-chip-sel { position: relative; display: inline-flex; align-items: center; justify-self: start; max-width: 100%; }
+.cia-chip-sel select { appearance: none; max-width: 230px; padding: 1px 22px 1px 8px; border: 1px solid var(--linha-forte);
+  border-radius: 999px; background: transparent; color: var(--tinta-2); font: 500 12px/18px var(--font-sans); cursor: pointer;
+  text-overflow: ellipsis; }
+.cia-chip-sel select:focus-visible { outline: 2px solid var(--foco); outline-offset: 1px; }
+.cia-chip-sel .ph { position: absolute; right: 7px; font-size: 11px; color: var(--mudo); pointer-events: none; }
+.cia-icone { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px;
+  border: 0; border-radius: 8px; background: none; color: var(--mudo); font-size: 18px; cursor: pointer; }
+.cia-icone:hover, .cia-icone[aria-expanded="true"] { background: var(--superficie-3); color: var(--tinta); }
+.cia-icone:focus-visible { outline: 2px solid var(--foco); outline-offset: 1px; }
+.cia-menu-w { position: relative; }
+.cia-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 2; display: grid; min-width: 230px; padding: 6px;
+  border: 1px solid var(--linha-forte); border-radius: 12px; background: var(--superficie-2); box-shadow: 0 10px 28px var(--sombra); }
+.cia-menu[hidden] { display: none; }
+.cia-menu > button, .cia-menu > a, .cia-menu-ck { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0;
+  border-radius: 8px; background: none; color: var(--tinta); font: 400 13px/18px var(--font-sans); text-decoration: none;
+  text-align: left; cursor: pointer; }
+.cia-menu > button:hover, .cia-menu > a:hover, .cia-menu-ck:hover { background: var(--superficie-3); }
+.cia-menu .ph { font-size: 16px; color: var(--mudo); }
+.cia-menu-ck input { margin: 0; accent-color: var(--verde); }
+.cia-menu-pe { margin: 4px 0 0; padding: 8px 10px 4px; border-top: 1px solid var(--linha); color: var(--mudo); font-size: 11.5px; line-height: 15px; }
+
+/* a conversa: a saudação e os balões rolam; a caixa de texto fica presa no pé */
+.cia-rolo { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 14px 14px 0; }
+.cia-ola { align-self: flex-start; max-width: 88%; margin-bottom: 10px; padding: 9px 12px; border-radius: 14px 14px 14px 4px;
+  background: var(--superficie-2); color: var(--tinta); font-size: 13.5px; line-height: 1.5; }
+.cia-rolo .ia--embutida { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0; border: 0; background: transparent; }
+.cia-rolo .ia-cab { display: none; }
+.cia-rolo .ia-aviso { order: 0; }
+.cia-rolo .ia-sugestoes { order: 1; }
+.cia-rolo .ia-conversa { order: 2; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+.cia-rolo .ia:has(.ia-turno) .ia-sugestoes { display: none; }
+.cia-rolo .ia-sugestao { font-size: 12.5px; padding: 5px 12px; }
+.cia-rolo .ia-turno { padding-top: 0; border-top: 0; gap: 8px; }
+.cia-rolo .ia-pergunta { max-width: 85%; border-radius: 14px 14px 4px 14px; background: var(--verde-suave); color: var(--tinta); font-size: 13.5px; }
+.cia-rolo .ia-respostas { justify-items: start; }
+.cia-rolo .ia-r { max-width: 92%; padding: 10px 12px; border: 0; border-radius: 14px 14px 14px 4px; background: var(--superficie-2); }
+.cia-rolo .ia-r--erro { border: 1px solid var(--critico-suave); }
+.cia-rolo .ia-r-cab, .cia-rolo .ia-r-pe { display: none; }
+.cia-rolo .ia-lendo { display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 14px 14px 14px 4px;
+  background: var(--superficie-2); color: var(--mudo); }
+.cia-rolo .ia-form { order: 3; position: sticky; bottom: 0; margin-top: auto; display: flex; align-items: flex-end; gap: 8px; margin-left: -14px; margin-right: -14px;
+  padding: 10px 12px 12px; border-top: 1px solid var(--linha); background: var(--fundo); }
+.cia-rolo .ia--embutida .ia-form textarea { flex: 1; min-height: 40px; max-height: 120px; padding: 9px 14px; border-radius: 20px;
+  resize: none; font-size: 13.5px; }
+.cia-rolo .ia-modo { display: none; }
+.cia-rolo .ia-form [data-ia-enviar] { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 0;
+  justify-content: center; }
+.cia-rolo .ia-form [data-ia-enviar] .ph { font-size: 18px; }
+/* os três pontinhos: o robô "digitando" (a espera da resposta e a abertura da janela) */
+.ia-digita { display: inline-flex; gap: 4px; }
+.ia-digita i { width: 6px; height: 6px; border-radius: 50%; background: var(--mudo); animation: cia-ponto 1s ease-in-out infinite; }
+.ia-digita i:nth-child(2) { animation-delay: .15s; } .ia-digita i:nth-child(3) { animation-delay: .3s; }
+@keyframes cia-ponto { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+/* as fontes: o número pequeno no texto e a linha "Fontes" no pé; os dois abrem o contrato na página, com o trecho marcado */
+.cia .ia-cita-n { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; margin: 0 1px;
+  padding: 0 4px; border: 0; border-radius: 5px; background: var(--verde-suave); color: var(--verde-texto); cursor: pointer;
+  font: 600 10.5px/16px var(--font-sans); vertical-align: 2px; }
+.cia .ia-cita-n:hover, .cia .ia-cita-n:focus-visible { background: var(--verde); color: var(--sobre-verde); outline: none; }
+.cia .ia-fontes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 8px; border-top: 1px solid var(--linha); }
+.cia .ia-fontes-t { width: 100%; color: var(--mudo); font-size: 11.5px; }
+.cia .ia-fonte { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border: 1px solid var(--linha-forte);
+  border-radius: 999px; background: none; color: var(--tinta-2); cursor: pointer; font: 500 11.5px/16px var(--font-sans); }
+.cia .ia-fonte .ph { color: var(--verde-texto); }
+.cia .ia-fonte:hover, .cia .ia-fonte:focus-visible { border-color: var(--verde); color: var(--tinta); outline: none; }
+.cia-rolo .ia--embutida .ia-acao, .cia-rolo .ia--embutida .ia-demanda { grid-template-columns: minmax(0, 1fr); }
+.cia-rolo .ia--embutida .ia-acao-setor { justify-self: start; }
+.cia-rolo .ia--embutida .ia-acao-botoes { justify-content: flex-start; }
 @media (max-width: 640px) {
   .cia-chama { right: 14px; bottom: 14px; }
-  .cia-balao { font-size: 12px; padding: 7px 11px; }
-  .cia-painel { width: 100vw; border-left: 0; }
-  .cia-escolha { flex-wrap: wrap; }
+  .cia-balao { right: 78px; bottom: 24px; }
+  .cia-janela { inset: 0; width: auto; height: auto; border: 0; border-radius: 0; }
+  .cia--aberta .cia-chama { display: none; }
 }
 
-/* O contrato em PDF à esquerda da barra (01/12/2026): o card cobre a tela até a barra lateral e fecha no X ou no Esc; a
+/* O contrato em PDF à esquerda da janela (01/12/2026): o card cobre a tela até a janela do assistente e fecha no X ou no Esc; a
    citação da resposta (a etiqueta com o ícone do PDF) o abre na página, com o trecho marcado. contratos-ia.js */
 .cia .ia-cita--abre { border: 0; cursor: pointer; font: inherit; font-weight: 600; font-size: 10.5px; line-height: 17px;
   background: var(--verde-suave); color: var(--verde-texto); }
 .cia .ia-cita--abre:hover, .cia .ia-cita--abre:focus-visible { background: var(--verde); color: var(--sobre-verde); outline: none; }
 .cia .ia-cita--abre .ph { vertical-align: -1px; }
-.cia-doc { position: fixed; top: 0; bottom: 0; left: 0; right: min(480px, 100vw); z-index: 55; display: flex;
-  flex-direction: column; background: var(--fundo); border-right: 1px solid var(--linha-forte);
-  box-shadow: 14px 0 36px var(--sombra); animation: cia-doc-entra .2s ease-out; }
+.cia-doc { position: fixed; top: 16px; bottom: 16px; left: 16px; right: 440px; z-index: 55; display: flex;
+  flex-direction: column; overflow: hidden; background: var(--fundo); border: 1px solid var(--linha-forte); border-radius: 16px;
+  box-shadow: 0 18px 48px var(--sombra); animation: cia-doc-entra .2s ease-out; }
 .cia-doc[hidden] { display: none; }
 @keyframes cia-doc-entra { from { transform: translateX(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
 /* o cabeçalho em duas linhas: o arquivo, a troca de documento e os botões em cima; onde está (página e trecho) embaixo */
@@ -570,7 +625,7 @@ button.ind:focus-visible { outline: 2px solid var(--verde); outline-offset: 1px;
 .cia-doc-envio { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
 .cia-doc-msg { margin: 10px 0 0; font-size: 13px; }
 @media (max-width: 900px) {
-  .cia-doc { right: 0; z-index: 57; border-right: 0; }
+  .cia-doc { inset: 0; z-index: 57; border: 0; border-radius: 0; }
   .cia-doc-cab { grid-template-columns: auto minmax(0, 1fr) auto auto; }
   .cia-doc-sel { grid-column: 1 / -1; grid-row: 3; max-width: none; }
 }
