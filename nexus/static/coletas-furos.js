@@ -22,7 +22,7 @@
   var BDS = ["BD_Performance", "BD_Thopen"], BD = BDS[0];
   (function () { var k = "nexus.furos.bd"; try { var v = localStorage.getItem(k); if (BDS.indexOf(v) >= 0) BD = v; } catch (e) {} })();
   var ORD = { k: "tam", d: -1 };
-  var VISAO = "tabela", ABERTAS = new Set(), TODOS = new Set(), OCTODAS = new Set(), SEL = {}, BARRA = {}, MAPA = {};
+  var VISAO = "kanban", GAVETA = null, ABERTAS = new Set(), TODOS = new Set(), OCTODAS = new Set(), SEL = {}, BARRA = {}, MAPA = {};
   var fila = Promise.resolve(), enviando = 0;
 
   var MN = ["", "janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -431,7 +431,7 @@
     if (!f || !f.elements.cliente) return null;
     ["cliente", "carteira", "fonte", "status", "sit"].forEach(function (n) { o[n] = varios(n); });
     ["tipo", "zero", "paradas", "validados"].forEach(function (n) { o[n] = opt(n); });
-    o.q = f.elements.q ? f.elements.q.value : "";
+    o.q = $("fr-q") ? $("fr-q").value : "";               // a busca mora no cabeçalho fixo da lista (30/11/2026)
     return o;
   }
   function montarFiltros(trocouBD) {
@@ -459,7 +459,6 @@
       '<label class="fr-mes"><select name="mes" class="fr-mes-sel" aria-label="Mês" data-fo-fora>' + MKEYS.slice().reverse().map(function (k) {
         return '<option value="' + k + '"' + (k === MONTH ? " selected" : "") + ">" + mlabel(k) + "</option>";
       }).join("") + "</select></label>" +
-      '<input type="search" name="q" placeholder="Buscar usina" aria-label="Buscar usina" value="' + esc(antes.q) + '">' +
       lista("sit", "Situação", SITS, antes.sit) +
       '<label><span class="gc-rotulo">Tipo de furo</span><select name="tipo"><option value="">Todos</option>' +
       [["ger", "Geração (com ou sem ETM)"], ["etm", "ETM (com ou sem Geração)"], ["ambos", "Geração e ETM juntos"]].map(function (o) {
@@ -475,11 +474,10 @@
     [].slice.call(caixa.querySelectorAll(".fo-etiquetas")).forEach(function (x) { x.remove(); });
     caixa.replaceChild(f, $("fr-filtros"));
     f.addEventListener("change", function (e) {
-      if (e.target.name === "mes") { MONTH = e.target.value; ABERTAS.clear(); TODOS.clear(); OCTODAS.clear(); SEL = {}; montarFiltros(); render(); return; }
+      if (e.target.name === "mes") { MONTH = e.target.value; fecharGaveta(); ABERTAS.clear(); TODOS.clear(); OCTODAS.clear(); SEL = {}; montarFiltros(); render(); return; }
       if (e.target.name === "paradas") applyOS();
       render();
     });
-    f.addEventListener("input", function (e) { if (e.target.name === "q") render(); });
     if (window.FiltrosOS) window.FiltrosOS.montar(document);
   }
   function porValores(nome, valores) {
@@ -569,6 +567,12 @@
   // só, e a barra sai por carteira
   var campoCli = function () { return BD === "BD_Thopen" ? "carteira" : "cliente"; };
   var nomeCli = function (k) { return k === "—" || !k ? "Sem carteira" : k; };
+  // em COLUNAS desde 30/11/2026 (Levi: "eu quero as colunas em pé. E aí os nomes vão para o eixo X. E aí já vem com os
+  // valores"): uma coluna por cliente, do maior peso para o menor, a altura na escala de 0 a 100% dos dias, as camadas nas
+  // cores da legenda (de baixo para cima: comunicação da usina, do inversor, a usina toda, parcial, só a estação) e o valor
+  // em cima. O resto (dias por causa, usinas) vai no balão do passar do mouse
+  var CLI_CAMADAS = [["com", "Falha de comunicação da usina"], ["comi", "Falha de comunicação no inversor"], ["semt", "Usina toda sem dado"],
+    ["semp", "Parcial"], ["etm", "Só IPOA ou GHI"]];
   function desenharClientes(todas) {
     var cs = {}, campo = campoCli(), sel = varios(campo);
     todas.forEach(function (x) {
@@ -581,21 +585,25 @@
     var com = nomes.filter(function (k) { return cs[k].dd; }).sort(function (a, b) { return peso(cs[b]) - peso(cs[a]) || cs[b].dd - cs[a].dd; }), sem = nomes.filter(function (k) { return !cs[k].dd; });
     $("fr-cli-titulo").textContent = campo === "carteira" ? "Peso do furo por carteira" : "Peso do furo por cliente";
     $("fr-clientes").setAttribute("aria-label", campo === "carteira" ? "Filtrar por carteira" : "Filtrar por cliente");
-    $("fr-clientes").innerHTML = com.map(function (k) {
-      var c = cs[k], on = sel.length === 1 && sel[0] === k;
-      return '<button type="button" class="fr-cli' + (sel.length && !on ? " fr-cli--fora" : "") + '" data-cli="' + esc(k) + '" aria-pressed="' + on + '">' +
-        '<span class="fr-cli-nome">' + esc(nomeCli(k)) + "</span>" +
-        '<span class="fr-cli-barra" title="' + pct(peso(c)) + " dos dias das usinas: " + c.dd + " de " + c.cap + ". Falha de comunicação: " + c.com + " da usina, " + c.comi +
-        " no inversor; sem justificativa: " + c.semt + " com a usina toda, " + c.semp + " parciais, " + c.etm + ' só de IPOA ou GHI">' +
-        [["com", c.com], ["comi", c.comi], ["semt", c.semt], ["semp", c.semp], ["etm", c.etm]].map(function (s) {
-          return '<i class="fr-cli-' + s[0] + '" style="width:' + (c.cap ? 100 * s[1] / c.cap : 0).toFixed(2) + '%"></i>';
-        }).join("") + "</span>" +
-        '<span class="fr-cli-num"><b class="gc-num">' + pct(peso(c)) + '</b> <span class="mudo">· ' + c.dd + " de " + c.cap + " dias</span>" +
-        (c.com + c.comi ? ' <span class="fr-txt-com">· ' + (c.com + c.comi) + " de comunicação</span>" : "") +
-        ' <span class="mudo">· ' + c.f + " de " + c.n + (c.n === 1 ? " usina" : " usinas") + "</span></span></button>";
-    }).join("") + (sem.length ? '<p class="fr-cli-sem-furo mudo">Sem furo pendente: ' + sem.map(function (k) {
-      return '<button type="button" class="fr-cli-link" data-cli="' + esc(k) + '">' + esc(nomeCli(k)) + "</button>";
-    }).join(", ") + "</p>" : "") + (com.length ? "" : '<p class="mudo">Nenhum' + (campoCli() === "carteira" ? "a carteira" : " cliente") + ' com furo pendente neste mês.</p>');
+    var eixo = '<div class="fr-cg-eixo" aria-hidden="true">' + [100, 75, 50, 25, 0].map(function (v) { return "<span>" + v + "%</span>"; }).join("") + "</div>";
+    var colunas = com.map(function (k) {
+      var c = cs[k], on = sel.length === 1 && sel[0] === k, nc = c.com + c.comi;
+      var balao = '<span class="fr-cg-balao" role="tooltip"><b>' + esc(nomeCli(k)) + "</b><span>" + pct(peso(c)) + " dos dias das usinas (" + c.dd + " de " + c.cap + ")</span>" +
+        CLI_CAMADAS.filter(function (s) { return c[s[0]]; }).map(function (s) {
+          return '<span class="fr-cg-bl"><i class="fr-cli-' + s[0] + '"></i>' + s[1] + ": " + c[s[0]] + (c[s[0]] === 1 ? " dia" : " dias") + "</span>";
+        }).join("") + '<span class="mudo">' + c.f + " de " + c.n + (c.n === 1 ? " usina" : " usinas") + " com furo</span></span>";
+      return '<button type="button" class="fr-cg-col' + (sel.length && !on ? " fr-cli--fora" : "") + '" data-cli="' + esc(k) + '" aria-pressed="' + on + '" aria-label="' +
+        esc(nomeCli(k)) + ": " + pct(peso(c)) + " dos dias das usinas, " + c.dd + " de " + c.cap + (nc ? ", " + nc + " de comunicação" : "") + ", " + c.f + " de " + c.n + ' usinas com furo">' +
+        '<span class="fr-cg-area"><span class="fr-cg-pilha" style="height:' + (100 * peso(c)).toFixed(2) + '%"><b class="fr-cg-val gc-num">' + pct(peso(c)) + "</b>" +
+        CLI_CAMADAS.slice().reverse().filter(function (s) { return c[s[0]]; }).map(function (s) {
+          return '<i class="fr-cli-' + s[0] + '" style="flex-grow:' + c[s[0]] + '"></i>';
+        }).join("") + "</span></span>" +
+        '<span class="fr-cg-nome">' + esc(nomeCli(k)) + '</span><small class="fr-cg-us mudo">' + c.f + "/" + c.n + (c.n === 1 ? " usina" : " usinas") + "</small>" + balao + "</button>";
+    }).join("");
+    $("fr-clientes").innerHTML = (com.length ? '<div class="fr-cg"><div class="fr-cg-rola">' + eixo + '<div class="fr-cg-plot">' + colunas + "</div></div></div>" : "") +
+      (sem.length ? '<p class="fr-cli-sem-furo mudo">Sem furo pendente: ' + sem.map(function (k) {
+        return '<button type="button" class="fr-cli-link" data-cli="' + esc(k) + '">' + esc(nomeCli(k)) + "</button>";
+      }).join(", ") + "</p>" : "") + (com.length ? "" : '<p class="mudo">Nenhum' + (campoCli() === "carteira" ? "a carteira" : " cliente") + ' com furo pendente neste mês.</p>');
   }
   var DIA_T = { m: "furo com falha de comunicação da usina no COS", k: "furo com falha de comunicação no inversor, no COS (o resto da geração tem dado)", s: "furo sem justificativa no COS: a usina toda sem dado",
     p: "furo sem justificativa no COS: parte dos inversores sem dado", c: "furo validado pela equipe",
@@ -647,14 +655,15 @@
     ordenar(rows);
     var h = "";
     rows.forEach(function (x) {
-      var p = x.p, m = x.m, id = rid(p), ab = ABERTAS.has(id);
-      h += '<tr class="fr-linha fr-linha--' + (m.sit === "falha" ? m.sev : m.sit) + (ab ? " fr-aberta" : "") + '" data-id="' + esc(id) + '" tabindex="0" aria-expanded="' + (ab ? "true" : "false") + '">' +
+      var p = x.p, m = x.m, id = rid(p), ab = GAVETA === id;
+      h += '<tr class="fr-linha fr-linha--' + (m.sit === "falha" ? m.sev : m.sit) + (ab ? " fr-aberta" : "") + '" data-id="' + esc(id) + '" tabindex="0" aria-haspopup="dialog">' +
         COLS.map(function (c) { return celula(c[0], p, m); }).join("") + "</tr>";
-      if (ab) h += '<tr class="fr-detalhe"><td colspan="' + COLS.length + '">' + painel(p, m) + "</td></tr>";
     });
     tb.tBodies[0].innerHTML = h || '<tr><td colspan="' + COLS.length + '" class="fr-vazio">Nenhuma usina com estes filtros.</td></tr>';
-    // a barra de validação lembra o motivo, a vigência e o comentário escolhidos antes de marcar os dias
-    [].forEach.call(tb.querySelectorAll(".fr-acao[data-id]"), function (bx) {
+  }
+  // a barra de validação lembra o motivo, a vigência e o comentário escolhidos antes de marcar os dias
+  function lembrarBarra(raiz) {
+    [].forEach.call(raiz.querySelectorAll(".fr-acao[data-id]"), function (bx) {
       var b = BARRA[bx.getAttribute("data-id")];
       if (!b) return;
       ["amot", "avig", "aobs"].forEach(function (a) { var el = bx.querySelector("[data-a=" + a + "]"); if (el && b[a] != null && !el.disabled) el.value = b[a]; });
@@ -952,10 +961,70 @@
     if (t.ativo) q.ativo = t.ativo;
     return nexusRota("/os/performance/criar?" + new URLSearchParams(q).toString());
   }
-  function painel(p, m) {
-    return '<div class="fr-painel"><div class="fr-painel-topo"><b>' + esc(p.usina) + '</b> <span class="mudo">' + esc(p.cliente) + (p.carteira && p.carteira !== "—" && p.carteira !== p.cliente ? " · " + esc(p.carteira) : "") + " · " + esc(p.src) +
-      (p.supervisor ? " · supervisor " + esc(p.supervisor) : "") + (p.status ? " · " + esc(p.status) : "") + "</span></div>" +
-      ocorrencias(p, m, rid(p)) + osColeta(p, m, rid(p)) + acaoEtm(p, m, rid(p)) + mapa(p, m, rid(p)) + "</div>";
+  // ── o detalhe da usina, numa gaveta (30/11/2026; Levi: "ao clicar na usina em Kanban, ele transforma a visão em tabela,
+  // naquela visão feia: faça um rebranding dessa parte"). Antes o clique trocava a lista para a tabela e abria a usina
+  // embaixo da linha, em texto corrido. Agora: o parecer numa linha, quatro números, a tira do mês grande, o mapa com a
+  // validação e, lado a lado, o que o COS registrou e as OS de coleta. A lista fica parada atrás; ‹ › (e as setas do
+  // teclado) andam pelas usinas na ordem da lista, para validar uma atrás da outra ───────────────────────────────────
+  var ULTIMA = [];                                        // as usinas na ordem em que a lista está desenhada
+  var pct1 = function (v) { return Math.round(100 * v) + "%"; };
+  function numero(rot, valor, sub, tom, frac) {
+    return '<div class="fr-gv-num"><span class="fr-gv-num-rot">' + rot + '</span><b class="fr-gv-num-v gc-num' + (tom ? " fr-gv-tom--" + tom : "") + '">' + valor + "</b>" +
+      (frac != null ? '<span class="fr-gv-barra" aria-hidden="true"><i class="' + (tom ? "fr-gv-fundo--" + tom : "") + '" style="width:' + Math.max(0, Math.min(100, 100 * frac)).toFixed(1) + '%"></i></span>' : "") +
+      '<span class="fr-gv-num-sub mudo">' + sub + "</span></div>";
+  }
+  function detalhe(p, m) {
+    var id = rid(p), col = KAN.filter(function (c) { return c[0] === colunaDe(m); })[0], pos = ULTIMA.indexOf(id), dias = p.days.length;
+    var tom = m.sit !== "falha" ? "ok" : m.sev === "cr" ? "cr" : "at", nc = m.dCom + m.dComI;
+    var ir = function (d, ic, rot) {
+      var alvo = ULTIMA[pos + d];
+      return '<button type="button" class="fr-gv-ir" data-gv="ir" data-alvo="' + esc(alvo || "") + '"' + (alvo ? "" : " disabled") + ' aria-label="' + rot + '" title="' + rot + '"><i class="ph ph-caret-' + ic + '" aria-hidden="true"></i></button>';
+    };
+    var parecer = m.dd ? "<b>" + m.dd + (m.dd === 1 ? " dia" : " dias") + " com furo pendente</b> em " + mlabel(MONTH) + (oQueFalta(m) ? ": " + esc(oQueFalta(m)) : "") + "." :
+      m.sit === "conf" ? "<b>Tudo validado</b> em " + mlabel(MONTH) + ": cada furo tem motivo registrado." : "<b>Completo</b> em " + mlabel(MONTH) + ": nada faltando.";
+    var h = '<header class="fr-gv-cab"><div class="fr-gv-id"><p class="fr-gv-kicker">' + esc(p.cliente) + (p.carteira && p.carteira !== "—" && p.carteira !== p.cliente ? " · " + esc(p.carteira) : "") + " · " + esc(p.src) + "</p>" +
+      '<h2 id="fr-gv-nome">' + esc(p.usina) + "</h2>" +
+      (p.supervisor || p.status ? '<p class="fr-gv-meta mudo">' + (p.supervisor ? "Supervisor " + esc(p.supervisor) : "") + (p.supervisor && p.status ? " · " : "") + (p.status ? esc(p.status) : "") + "</p>" : "") + "</div>" +
+      '<div class="fr-gv-nav">' + (pos >= 0 ? '<span class="fr-gv-pos mudo gc-num">' + (pos + 1) + " de " + ULTIMA.length + "</span>" + ir(-1, "left", "Usina anterior da lista (seta para a esquerda)") + ir(1, "right", "Próxima usina da lista (seta para a direita)") : "") +
+      '<button type="button" class="fr-gv-ir" data-gv="fechar" aria-label="Fechar (Esc)" title="Fechar (Esc)"><i class="ph ph-x" aria-hidden="true"></i></button></div></header>';
+    h += '<div class="fr-gv-corpo">';
+    h += '<p class="fr-gv-parecer">' + (m.dd && col ? '<i class="fr-q fr-q--' + col[1] + '" aria-hidden="true"></i>' : '<i class="ph ph-check-circle fr-gv-tom--ok" aria-hidden="true"></i>') + "<span>" + parecer + "</span></p>";
+    h += '<div class="fr-gv-nums">' +
+      numero("Furo pendente", m.dd + '<small> de ' + dias + "</small>", (dias === 1 ? "dia verificado" : "dias verificados") + " no mês", tom, dias ? m.dd / dias : 0) +
+      numero("Causa principal", m.dd && col ? '<i class="fr-q fr-q--' + col[1] + '" aria-hidden="true"></i><span>' + esc(col[2]) + "</span>" : "—",
+        m.dd && col && col[3] ? m[col[3]] + (m[col[3]] === 1 ? " dia" : " dias") + " · " + esc(col[4]) : "nenhum furo pendente", "", null) +
+      numero("Completude", pct1(m.comp), (m.cellT - m.cp) + " de " + m.cellT + " células com dado ou explicadas", m.comp >= 0.95 ? "ok" : m.comp >= 0.5 ? "at" : "cr", m.comp) +
+      numero("COS no mês", String(m.ocN), m.ocN ? m.ocFN + " nos dias com furo" + (nc ? " · " + nc + (nc === 1 ? " dia" : " dias") + " de comunicação" : "") : "nenhuma ocorrência registrada", "", null) + "</div>";
+    h += '<div class="fr-gv-tira" style="--n:' + dias + '">' + tira(p, m) + '<span class="fr-gv-dias gc-num" aria-hidden="true">' + p.days.map(function (d) { return "<span>" + d + "</span>"; }).join("") + "</span></div>";
+    h += '<div class="fr-gv-bloco fr-gv-bloco--mapa">' + acaoEtm(p, m, id) + mapa(p, m, id) + "</div>";
+    h += '<div class="fr-gv-par"><div class="fr-gv-bloco">' + ocorrencias(p, m, id) + '</div><div class="fr-gv-bloco">' + osColeta(p, m, id) + "</div></div>";
+    return h + "</div>";
+  }
+  function desenharGaveta() {
+    var p = GAVETA && porId(GAVETA), cx = $("fr-gv-caixa");
+    if (!p) { fecharGaveta(); return; }
+    cx.innerHTML = detalhe(p, calc(p));
+    lembrarBarra(cx);
+  }
+  function abrirGaveta(id) {
+    if (!porId(id)) return;
+    if (!GAVETA) document.documentElement.classList.add("fr-gv-aberta");
+    GAVETA = id;
+    $("fr-gaveta").hidden = false;
+    render();
+    $("fr-gv-caixa").scrollTop = 0;
+    $("fr-gv-caixa").focus({ preventScroll: true });
+  }
+  function fecharGaveta() {
+    if (!GAVETA) return;
+    var id = GAVETA;
+    GAVETA = null;
+    $("fr-gaveta").hidden = true;
+    document.documentElement.classList.remove("fr-gv-aberta");
+    render();
+    // o foco volta para a usina na lista (a última vista, se andou com ‹ ›)
+    var alvo = [].filter.call(document.querySelectorAll("[data-abrir],tr.fr-linha"), function (x) { return (x.getAttribute("data-abrir") || x.getAttribute("data-id")) === id; })[0];
+    if (alvo) { alvo.focus({ preventScroll: true }); alvo.scrollIntoView({ block: "nearest" }); }
   }
   var KAN = [["com", "m", "Comunicação da usina", "dCom", "resolver com o COS e coletar"],
     ["comi", "k", "Comunicação no inversor", "dComI", "resolver com o COS e coletar o inversor"],
@@ -973,14 +1042,18 @@
     ordenar(rows);
     var por = {};
     rows.forEach(function (x) { (por[colunaDe(x.m)] = por[colunaDe(x.m)] || []).push(x); });
-    $("fr-kanban").innerHTML = KAN.filter(function (c) { return c[0] !== "ok" || (por.ok || []).length; }).map(function (c) {
+    var cols = KAN.filter(function (c) { return c[0] !== "ok" || (por.ok || []).length; });
+    ULTIMA = [];
+    cols.forEach(function (c) { (por[c[0]] || []).forEach(function (x) { ULTIMA.push(rid(x.p)); }); });
+    $("fr-kanban").style.setProperty("--fr-kan-n", cols.length);
+    $("fr-kanban").innerHTML = cols.map(function (c) {
       var cs = por[c[0]] || [], dias = c[3] ? cs.reduce(function (a, x) { return a + x.m[c[3]]; }, 0) : 0;
       return '<section class="fr-kan-col"><header><i class="fr-q fr-q--' + c[1] + '" aria-hidden="true"></i><b>' + c[2] + '</b><span class="gc-num">' + cs.length + "</span>" +
         '<small class="mudo">' + c[4] + (dias ? " · " + dias + " dias" : "") + "</small></header>" +
         (cs.length ? cs.map(function (x) {
           var p = x.p, m = x.m;
-          return '<button type="button" class="fr-kan-card" data-abrir="' + esc(rid(p)) + '"><span class="fr-kan-topo"><b>' + esc(p.usina) + '</b><span class="gc-num">' +
-            (m.dd ? m.dd + (m.dd === 1 ? " dia" : " dias") : "ok") + '</span></span><small class="mudo">' + esc(p.cliente) + "</small>" + tira(p, m) +
+          return '<button type="button" class="fr-kan-card' + (GAVETA === rid(p) ? " fr-kan-card--on" : "") + '" data-abrir="' + esc(rid(p)) + '" aria-haspopup="dialog"><span class="fr-kan-topo"><b>' + esc(p.usina) + '</b><span class="gc-num">' +
+            (m.dd ? m.dd + (m.dd === 1 ? " dia" : " dias") : "ok") + '</span></span><small class="mudo">' + esc(p.cliente) + "</small>" + '<span class="fr-kan-tira" style="--n:' + p.days.length + '">' + tira(p, m) + "</span>" +
             (m.dd ? '<small class="fr-kan-oque">' + esc(oQueFalta(m)) + "</small>" : "") + "</button>";
         }).join("") : '<p class="mudo fr-kan-vazio">Nenhuma usina.</p>') + "</section>";
     }).join("");
@@ -1002,7 +1075,8 @@
     $("fr-titulo-lista").textContent = "Usinas (" + rows.length + (rows.length !== todas.length ? " de " + todas.length : "") + ")";
     $("fr-caixa").hidden = VISAO !== "tabela"; $("fr-kanban").hidden = VISAO !== "kanban";
     [].forEach.call(document.querySelectorAll("[data-visao]"), function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-visao") === VISAO); });
-    if (VISAO === "kanban") desenharKanban(rows); else desenharTabela(rows);
+    if (VISAO === "kanban") desenharKanban(rows); else { desenharTabela(rows); ULTIMA = rows.map(function (x) { return rid(x.p); }); }
+    if (GAVETA) desenharGaveta();
     var n = Object.keys(CONF).length;
     $("fr-conf-n").textContent = n + " validação(ões) guardada(s) no Nexus" + (enviando ? " · gravando…" : "");
   }
@@ -1098,9 +1172,9 @@
       }
       return;
     }
-    if (e.target.closest("select,input,button,.fr-detalhe")) return;
+    if (e.target.closest("select,input,button")) return;
     var tr = e.target.closest("tr.fr-linha");
-    if (tr) { var rid_ = tr.getAttribute("data-id"); if (ABERTAS.has(rid_)) ABERTAS.delete(rid_); else ABERTAS.add(rid_); render(); }
+    if (tr) abrirGaveta(tr.getAttribute("data-id"));
   }
   function aoMudar(e) {
     var t = e.target, a = t.getAttribute("data-a"), id = t.getAttribute("data-id");
@@ -1145,7 +1219,7 @@
   }
 
   // ── a carga ──────────────────────────────────────────────────────────────────────────────────────────────────
-  function mexendo() { var a = document.activeElement; return !!(a && a.closest && a.closest("#fr-tabela") && /^(INPUT|SELECT)$/.test(a.tagName)); }
+  function mexendo() { var a = document.activeElement; return !!(a && a.closest && a.closest("#fr-tabela,#fr-gaveta") && /^(INPUT|SELECT)$/.test(a.tagName)); }
   function aplicar(d) {
     var novo = !DB || DB.gen !== d.gen;
     if (novo) {
@@ -1189,13 +1263,32 @@
   // a conta é refeita no servidor a cada 10 min: a tela busca a nova de 5 em 5
   setInterval(function () { if (DB && !document.hidden) carregar(); }, 300000);
 
-  $("fr-tabela").addEventListener("click", function (e) {
-    var o = e.target.closest("[data-os-wid]");
-    if (!o) return;
-    e.stopPropagation();
-    if (window.NexusOsCard) NexusOsCard.abrir(o.getAttribute("data-os-wid"), { status: o.getAttribute("data-os-status") || "", folio: o.getAttribute("data-os-folio") });
-  }, true);
-  $("fr-tabela").addEventListener("click", aoClicar);
+  ["fr-tabela", "fr-gaveta"].forEach(function (k) {
+    $(k).addEventListener("click", function (e) {
+      var o = e.target.closest("[data-os-wid]");
+      if (!o) return;
+      e.stopPropagation();
+      if (window.NexusOsCard) NexusOsCard.abrir(o.getAttribute("data-os-wid"), { status: o.getAttribute("data-os-status") || "", folio: o.getAttribute("data-os-folio") });
+    }, true);
+    $(k).addEventListener("click", aoClicar);
+    $(k).addEventListener("change", aoMudar);
+    $(k).addEventListener("input", aoMudar);
+  });
+  // a gaveta: fechar (x, véu, Esc) e andar pela lista (‹ ›, e as setas do teclado fora dos campos)
+  $("fr-gaveta").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-gv]"); if (!b || b.disabled) return;
+    if (b.getAttribute("data-gv") === "fechar") fecharGaveta();
+    else if (b.getAttribute("data-alvo")) abrirGaveta(b.getAttribute("data-alvo"));
+  });
+  document.addEventListener("keydown", function (e) {
+    if (!GAVETA || document.querySelector("dialog[open], .nexus-card-os")) return;     // o Criar OS e o card da OS fecham primeiro
+    if (e.key === "Escape") { e.preventDefault(); fecharGaveta(); return; }
+    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || "")) {
+      var alvo = ULTIMA[ULTIMA.indexOf(GAVETA) + (e.key === "ArrowLeft" ? -1 : 1)];
+      if (alvo) { e.preventDefault(); abrirGaveta(alvo); }
+    }
+  });
+  $("fr-q").addEventListener("input", render);
   (function () {
     var d = $("fr-dlg-os"), fechar = function () { if (d.close) d.close(); else d.removeAttribute("open"); };
     $("fr-os-opcoes").addEventListener("click", function (e) {
@@ -1215,8 +1308,6 @@
     [].forEach.call(d.querySelectorAll("[data-fechar]"), function (b) { b.addEventListener("click", fechar); });
     d.addEventListener("click", function (e) { if (e.target === d) fechar(); });
   })();
-  $("fr-tabela").addEventListener("change", aoMudar);
-  $("fr-tabela").addEventListener("input", aoMudar);
   $("fr-tabela").addEventListener("keydown", function (e) {
     if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("fr-linha")) { e.preventDefault(); e.target.click(); }
   });
@@ -1229,7 +1320,7 @@
     var b = e.target.closest("[data-bd]"); if (!b || b.getAttribute("data-bd") === BD) return;
     BD = b.getAttribute("data-bd");
     var k = "nexus.furos.bd"; try { localStorage.setItem(k, BD); } catch (x) {}
-    ABERTAS.clear(); TODOS.clear(); OCTODAS.clear(); SEL = {};
+    fecharGaveta(); ABERTAS.clear(); TODOS.clear(); OCTODAS.clear(); SEL = {};
     montarFiltros(true); render();
   });
   // o contador filtra pelo ponto dele; clicar de novo volta ao padrão (só o furo pendente)
@@ -1241,13 +1332,10 @@
   [].forEach.call(document.querySelectorAll("[data-visao]"), function (b) {
     b.addEventListener("click", function () { VISAO = b.getAttribute("data-visao"); render(); });
   });
-  // o cartão do Kanban abre a usina na tabela, no lugar dela
+  // o cartão do Kanban abre a usina na gaveta, com o Kanban parado atrás (até 30/11/2026 trocava para a tabela)
   $("fr-kanban").addEventListener("click", function (e) {
     var b = e.target.closest("[data-abrir]"); if (!b) return;
-    var id = b.getAttribute("data-abrir");
-    VISAO = "tabela"; ABERTAS.add(id); render();
-    var tr = [].filter.call(document.querySelectorAll("tr.fr-linha"), function (x) { return x.getAttribute("data-id") === id; })[0];
-    if (tr) tr.scrollIntoView({ block: "start" });
+    abrirGaveta(b.getAttribute("data-abrir"));
   });
   // a altura do cabeçalho fixo da lista vai para o CSS: o cabeçalho da tabela e o das colunas do Kanban prendem logo abaixo
   (function () {

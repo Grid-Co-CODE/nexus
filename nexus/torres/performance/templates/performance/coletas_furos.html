@@ -27,7 +27,8 @@
     geração com dado. Sem justificativa no COS: vermelho, a usina toda sem dado; laranja, parcial (um
     inversor ou alguns); traço branco embaixo, o COS tem uma queda curta no dia, que não justifica; vazado, falta só o IPOA
     ou o GHI. Passe o mouse para ver a ocorrência e de que hora a que hora. A legenda fica fixa no alto da lista, conta os
-    dias de cada cor e o clique filtra. Kanban: uma coluna por causa, a usina na causa que mais tem dias.</dd>
+    dias de cada cor e o clique filtra. Kanban: uma coluna por causa, a usina na causa que mais tem dias; o clique na usina
+    abre o detalhe dela ao lado.</dd>
   {{ termo('O COS') }}<dd>Só justifica o dia (deixa de ser furo) a queda com geração parada de 6 horas ou mais entre 6h e
     18h, no equipamento que caiu. Falha de comunicação nunca justifica: é furo a coletar. Ao abrir a usina aparece o que o
     COS registrou, normalizado ou em aberto, com o início e o fim.</dd>
@@ -84,17 +85,31 @@
      (Levi, 19/11/2026: "quando eu estiver scrollando, a parte que mostra a quantidade de usinas e o que cada cor
      significa precisa ficar fixa lá em cima") #}
   <div class="fr-cab-lista">
+    {# a busca fica no cabeçalho fixo, na linha do Kanban e da Tabela (Levi, 30/11/2026: "ao descer, eu gostaria que a
+       barra de pesquisa ficasse no topo [...] sempre fica ali visível"); a lista abre no Kanban ("sempre aparecesse em
+       formato de Kanban") #}
     <div class="fr-cab-linha">
       <h2 class="ui-kicker" id="fr-titulo-lista">Usinas</h2>
+      <label class="fo-campo fo-busca fr-busca"><i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+        <input type="search" id="fr-q" placeholder="Buscar usina" aria-label="Buscar usina" autocomplete="off"></label>
       <div class="fr-visoes" role="group" aria-label="Visão da lista">
-        <button type="button" class="gc-chip" data-visao="tabela" aria-pressed="true">Tabela</button>
-        <button type="button" class="gc-chip" data-visao="kanban" aria-pressed="false">Kanban</button>
+        <button type="button" class="gc-chip" data-visao="kanban" aria-pressed="true">Kanban</button>
+        <button type="button" class="gc-chip" data-visao="tabela" aria-pressed="false">Tabela</button>
       </div>
     </div>
     <div class="fr-legenda" id="fr-legenda" role="group" aria-label="O que cada cor quer dizer; o clique filtra"></div>
   </div>
-  <div class="fr-caixa" id="fr-caixa"><table class="fr-tabela" id="fr-tabela"><thead></thead><tbody></tbody></table></div>
-  <div class="fr-kanban" id="fr-kanban" hidden></div>
+  <div class="fr-caixa" id="fr-caixa" hidden><table class="fr-tabela" id="fr-tabela"><thead></thead><tbody></tbody></table></div>
+  <div class="fr-kanban" id="fr-kanban"></div>
+</div>
+{# o detalhe da usina numa gaveta sobre a lista, aberto do Kanban e da tabela (Levi, 30/11/2026: "ao clicar na usina em
+   Kanban, ele transforma a visão em tabela, naquela visão feia: faça um rebranding dessa parte"). A lista fica onde
+   estava: fechar (o x, o Esc, o clique fora) volta a ela sem perder a rolagem #}
+{# camada comum e não <dialog> modal: o card da OS (NexusOsCard) abre numa moldura por cima da página, e o modal deixaria
+   o resto inerte, inclusive ela; o Criar OS de coleta (<dialog>) abre por cima normalmente #}
+<div class="fr-gaveta" id="fr-gaveta" hidden>
+  <div class="fr-gv-veu" data-gv="fechar"></div>
+  <section class="fr-gv-caixa" id="fr-gv-caixa" role="dialog" aria-modal="true" aria-labelledby="fr-gv-nome" tabindex="-1"></section>
 </div>
 <div class="fr-recado" id="fr-recado" role="status" aria-live="polite" hidden></div>
 

@@ -700,3 +700,34 @@ def test_a_queda_que_justifica_e_branca():
     assert ".fr-q--e{background:var(--papel);box-shadow:inset 0 0 0 1px var(--mudo)}" in css
     assert ".fr-c-e{background:var(--papel);box-shadow:inset 0 0 0 1px var(--mudo)}" in css
     assert "info-cheio" not in css
+
+
+def test_a_visao_de_30_11_colunas_busca_presa_kanban_e_gaveta(furos):
+    """30/11/2026, Levi: "eu quero as colunas em pé [...] os nomes vão para o eixo X [...] já vem com os valores"; "ao
+    descer, eu gostaria que a barra de pesquisa ficasse no topo [...] na mesma linha daquele botão Tabela e Kanban";
+    "sempre aparecesse em formato de Kanban"; e "ao clicar na usina em Kanban, ele transforma a visão em tabela, naquela
+    visão feia: faça um rebranding dessa parte"."""
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    js = open(os.path.join(raiz, "nexus", "static", "coletas-furos.js"), encoding="utf-8").read()
+    css = open(os.path.join(raiz, "nexus", "static", "coletas-furos.css"), encoding="utf-8").read()
+    html = furos.get("/t/performance/coletas/furos-de-coleta").get_data(as_text=True)
+    # as colunas: altura = o peso na escala de 0 a 100%, o valor em cima, o nome embaixo; a barra deitada saiu
+    assert """<span class="fr-cg-pilha" style="height:' + (100 * peso(c)).toFixed(2) + '%"><b class="fr-cg-val gc-num">' + pct(peso(c))""" in js
+    assert 'class="fr-cg-val gc-num"' in js and 'class="fr-cg-nome"' in js and "fr-cli-barra" not in js
+    assert ".fr-cg-area{" in css and ".fr-cli-barra" not in css
+    # a busca: fora do formulário dos filtros, na linha fixa da lista, entre o título e a troca de visão
+    cab = html[html.index('class="fr-cab-linha"'):html.index('id="fr-legenda"')]
+    assert cab.index('id="fr-titulo-lista"') < cab.index('id="fr-q"') < cab.index('data-visao="kanban"')
+    assert 'name="q"' not in js and 'o.q = $("fr-q") ? $("fr-q").value : "";' in js
+    # o Kanban abre sempre, com as causas numa linha, na ordem pedida
+    assert 'var VISAO = "kanban"' in js and 'data-visao="kanban" aria-pressed="true"' in html
+    assert re.search(r'<div class="fr-caixa" id="fr-caixa" hidden>', html) and '<div class="fr-kanban" id="fr-kanban"></div>' in html
+    kan = js[js.index("var KAN = ["):js.index("function colunaDe(m)")]
+    ordem = [kan.index(k) for k in ('"Comunicação da usina"', '"Comunicação no inversor"', '"Usina toda sem dado"', '"Parcial"', '"Só IPOA ou GHI"')]
+    assert ordem == sorted(ordem) and "repeat(var(--fr-kan-n,5),minmax(0,1fr))" in css
+    # o detalhe: gaveta (não <dialog> modal, por causa da moldura do card da OS), aberta do Kanban e da tabela
+    assert 'id="fr-gaveta" hidden' in html and 'role="dialog" aria-modal="true"' in html and "<dialog class=\"fr-gaveta\"" not in html
+    assert "abrirGaveta(b.getAttribute(\"data-abrir\"));" in js and "if (tr) abrirGaveta(tr.getAttribute(\"data-id\"));" in js
+    assert 'VISAO = "tabela"; ABERTAS.add(id)' not in js and "function painel(" not in js and "fr-detalhe" not in js
+    assert 'document.querySelector("dialog[open], .nexus-card-os")' in js          # o Esc fecha primeiro o que está por cima
+    assert "acaoEtm(p, m, id) + mapa(p, m, id)" in js and "ocorrencias(p, m, id)" in js and "osColeta(p, m, id)" in js

@@ -182,17 +182,19 @@ de 4.989 px com 40 linhas de validação (uma por item, cinco campos cada). Fico
 - **a lista abre só no "Furo pendente"** (o padrão da Situação; Levi: "tirasse dessa lista [...] o que está
   justificado"); a etiqueta mostra o filtro e o × traz as outras. Opções de Situação para cada cor da legenda;
 - **Kanban** ("dá para ter em Kanban também?"): uma coluna por causa (falha de comunicação, usina toda, parcial, só IPOA
-  ou GHI; e "sem furo pendente" quando o filtro as traz), a usina na causa com mais dias; o cartão tem a tira e abre a
-  usina na tabela;
-- **o peso do furo por cliente** (era o "tamanho", a soma dos dias; virou peso em 24/11, abaixo): uma barra por cliente
-  (por carteira no BD_Thopen), o maior peso em cima, nas cores da tira. O clique filtra;
+  ou GHI; e "sem furo pendente" quando o filtro as traz), a usina na causa com mais dias; o cartão tem a tira. Desde
+  30/11/2026 é a visão padrão, as colunas ficam numa linha só e o cartão abre a usina na gaveta (abaixo);
+- **o peso do furo por cliente** (era o "tamanho", a soma dos dias; virou peso em 24/11, abaixo): uma coluna por cliente
+  (por carteira no BD_Thopen) desde 30/11/2026 (eram barras deitadas), o maior peso à esquerda, nas cores da tira. O
+  clique filtra;
 - **a lista**: usina, a **tira do mês** (o `title` de cada dia diz a causa e a ocorrência do COS com as horas), o furo
   pendente em dias com o que falta numa linha, e os dias com falha de comunicação. Ordem: o maior furo primeiro;
 - **a aba "3 · Furos de coleta" do Conversor saiu da tela do Nexus** ("o furo de coleta no conversor pode tirar. Se já
   tem furo de coleta do lado, não tem porque ter"): uma troca no `ferramentas/portar_tela_conversor.py` esconde o botão
   da aba; no .exe ela fica;
 - **o Mês** fica na linha e na altura da busca e do Filtros, sem o rótulo em cima ("tá desalinhado [...] tá feião");
-- **o detalhe**: "O que o COS registrou" (só as dos dias com furo e as que explicam o dia; "Ver as N" mostra todas):
+- **o detalhe** (na gaveta desde 30/11/2026, abaixo; até lá, embaixo da linha da tabela): "O que o COS registrou" (só as
+  dos dias com furo e as que explicam o dia; "Ver as N" mostra todas):
   início → fim ou "em aberto", a duração, a falha, o equipamento, a OS, se a geração parou, e a etiqueta "explica o dia"
   ou "no dia do furo". Embaixo, o **mapa do mês** com a linha do COS no alto, e a validação NELE: clica-se no dia com
   furo (ou no nome da linha, que marca os pendentes dela) e uma barra só valida (motivo, vigência, comentário). Item com
@@ -277,6 +279,39 @@ de 23/11: a Nova Xavantina 1 tinha 16 dias roxos e 6 azuis, e nenhum dos dois er
   `test_o_cadastro_liga_a_aba_a_usina_e_ao_fracttal`, `test_a_rota_das_os_de_coleta`, `test_o_card_criar_os_...`,
   `test_a_queda_que_justifica_e_branca`) e a bancada (banco real, CSV do COS de 24/11, 3 OS de EXEMPLO porque a lista
   central só existe no servidor).
+
+**A 2ª rodada de 30/11/2026** (Levi: "já que a gente está aqui, bora melhorar essa visão"). Só a tela; a conta não mudou
+(a não ser o d-1, acima, que subiu antes e à parte):
+- **O peso por cliente em colunas** ("eu quero as colunas em pé. E aí os nomes vão para o eixo X. E aí já vem com os
+  valores"). Uma coluna por cliente (carteira no BD_Thopen), do maior peso para o menor, na escala FIXA de 0 a 100% dos
+  dias (com as linhas de 25 em 25), as camadas nas cores da legenda de baixo para cima (comunicação da usina, do
+  inversor, usina toda, parcial, só a estação), 2 px de fundo entre elas, o % em cima da coluna, o nome e "usinas com
+  furo/usinas" embaixo. O resto vai no balão do passar do mouse (e no `aria-label`). Muitos clientes: o gráfico rola de lado
+  dentro dele, a página não. O clique filtra, como antes.
+- **A busca presa no alto** ("ao descer, eu gostaria que a barra de pesquisa ficasse no topo [...] na mesma linha daquele
+  botão Tabela e Kanban"). Saiu do formulário dos filtros (`#fr-q`, fora do `FiltrosOS`) e foi para a linha fixa da lista,
+  entre "Usinas (N)" e a troca Kanban/Tabela. O valor sobrevive à troca de mês e de BD.
+- **Kanban sempre** ("eu gostaria que sempre aparecesse em formato de Kanban"): abre no Kanban toda vez (a escolha não fica
+  guardada). As cinco causas numa linha só, na ordem dele ("comunicação na usina, comunicação no inversor, usina sem dado,
+  parcial, e só depois GHI"; a 5ª antes quebrava para baixo da 1ª), abaixo de 1200 px voltam a quebrar; as colunas com a
+  mesma altura, para o cabeçalho de toda coluna ficar preso ao rolar (o da coluna curta sumia). A tira do cartão é uma
+  grade de um dia por coluna e cabe em qualquer largura.
+- **O detalhe numa gaveta** ("ao clicar na usina em Kanban, ele transforma a visão em tabela, naquela visão feia: faça um
+  rebranding dessa parte"). O clique no cartão (e na linha da tabela, para ser um detalhe só) abre a usina numa gaveta à
+  direita, com a lista parada atrás: o nome, cliente · BD, supervisor e status no alto; o parecer numa linha; quatro
+  números (furo pendente em dias com a barra, a causa principal com a cor dela, a completude, o COS no mês); a tira do mês
+  grande com o número do dia; o "ETM com problema" e o mapa (agora na largura toda, alinhado com a tira) com a barra de
+  validação; e, lado a lado, o que o COS registrou e as OS de coleta. ‹ › (e as setas do teclado fora dos campos) andam
+  pelas usinas na ordem da lista, "9 de 39", para validar uma atrás da outra; o x, o véu e o Esc fecham e o foco volta ao
+  cartão. Um nível de superfície (a gaveta tem o fundo da página; os cartões são os números, a barra e as OS). **A gaveta
+  NÃO é um `<dialog>` modal**: o card da OS (`NexusOsCard`) abre numa moldura por cima da página, e o modal deixaria o
+  resto da página inerte, ela inclusive. O Criar OS de coleta (`<dialog>`) abre por cima dela normalmente, e o Esc fecha
+  primeiro o que estiver por cima. As funções do detalhe (`ocorrencias`, `osColeta`, `acaoEtm`, `mapa`) e a validação não
+  mudaram; o `painel` e a linha `fr-detalhe` da tabela saíram.
+- Prova: `test_a_visao_de_30_11_colunas_busca_presa_kanban_e_gaveta` e a bancada (launch `furos-visao`, porta 8806: a conta
+  de 30/11 com o banco das 18:04 e a regra d-1, o CSV do COS de 24/11). Na bancada: o gráfico com 10 clientes, a busca
+  "quixa" deixa 2 de 50, marcar um dia na gaveta acende o Validar, a seta leva à 10ª usina, o Esc fecha e devolve o foco, a
+  linha da tabela abre a mesma gaveta, e os temas escuro e claro.
 
 **O COS na tela** (`furos_r01.ocorrencias_cos`, a chave `oc` de cada usina). Toda ocorrência do COS da usina que toca o
 mês verificado, normalizada ou em aberto (a aberta vai até a hora da conta), com início, fim, falha, equipamentos, OS, se

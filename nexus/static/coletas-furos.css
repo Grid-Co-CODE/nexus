@@ -44,30 +44,60 @@
 .fr-bds .gc-chip[aria-pressed="true"]{background:var(--superficie-2);box-shadow:inset 0 0 0 1px var(--verde)}
 .fr-dobra-cli>summary:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
 .fr-dobra-cli[open]>summary{margin-bottom:10px}
-.fr-clientes{display:flex;flex-direction:column;gap:2px;max-width:980px}
-.fr-cli{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(110px,190px) minmax(0,1fr) minmax(170px,auto);align-items:center;gap:14px;
-  padding:6px 10px;border-radius:var(--raio-tag);cursor:pointer;font-size:13px;line-height:18px;color:var(--tinta)}
-.fr-cli:hover{background:var(--superficie-2)}
-.fr-cli:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
-.fr-cli[aria-pressed="true"]{background:var(--superficie-2);box-shadow:inset 3px 0 0 var(--verde)}
-.fr-cli--fora{opacity:.55}
-.fr-cli-nome{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fr-cli-barra{display:flex;height:10px;border-radius:5px;background:var(--barra);overflow:hidden}
-.fr-cli-barra i{display:block;height:100%}
+.fr-clientes{display:flex;flex-direction:column;gap:6px}
+.fr-cli--fora{opacity:.45}
+/* em COLUNAS desde 30/11/2026 (Levi: "as colunas em pé [...] os nomes vão para o eixo X [...] já vem com os valores"): a
+   altura na escala fixa de 0 a 100% dos dias, as camadas com 2 px de fundo entre elas, o valor em cima e o balão no passar
+   do mouse. Muitos clientes: o gráfico rola de lado dentro da caixa dele, a página não */
+.fr-cg{--fr-cg-h:200px;max-width:1180px}
+.fr-cg-rola{display:flex;gap:10px;overflow-x:auto;padding:24px 4px 4px 0}
+.fr-cg-eixo{position:relative;flex:none;width:34px;height:var(--fr-cg-h);font-size:11px;line-height:12px;color:var(--mudo)}
+.fr-cg-eixo span{position:absolute;right:0;transform:translateY(50%)}
+.fr-cg-eixo span:nth-child(1){bottom:100%}
+.fr-cg-eixo span:nth-child(2){bottom:75%}
+.fr-cg-eixo span:nth-child(3){bottom:50%}
+.fr-cg-eixo span:nth-child(4){bottom:25%}
+.fr-cg-eixo span:nth-child(5){bottom:0}
+.fr-cg-plot{position:relative;flex:1 1 auto;display:flex;align-items:flex-start;gap:8px;min-width:max-content}
+.fr-cg-plot::before{content:"";position:absolute;left:0;right:0;top:0;height:var(--fr-cg-h);pointer-events:none;
+  background:repeating-linear-gradient(to bottom,var(--linha) 0 1px,transparent 1px calc(var(--fr-cg-h) / 4))}
+.fr-cg-col{all:unset;box-sizing:border-box;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;flex:1 0 72px;max-width:110px;
+  padding-bottom:4px;border-radius:var(--raio-tag);cursor:pointer}
+.fr-cg-area{position:relative;display:flex;align-items:flex-end;justify-content:center;width:100%;height:var(--fr-cg-h);border-bottom:1px solid var(--linha-forte)}
+.fr-cg-col:hover .fr-cg-area{background:var(--superficie)}
+.fr-cg-col:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.fr-cg-pilha{position:relative;display:flex;flex-direction:column;gap:2px;width:min(40px,62%);min-height:3px}
+.fr-cg-pilha i{display:block;flex-basis:0;min-height:2px}
+.fr-cg-pilha i:first-of-type{border-radius:4px 4px 0 0}
+.fr-cg-val{position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);font-size:13px;line-height:16px;font-weight:700;color:var(--tinta);white-space:nowrap}
+.fr-cg-nome{max-width:100%;font-size:12px;line-height:15px;font-weight:600;color:var(--tinta);text-align:center;overflow:hidden;word-break:break-word;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.fr-cg-us{margin-top:-4px;font-size:11px;line-height:14px;white-space:nowrap}
+.fr-cg-col[aria-pressed="true"] .fr-cg-area{background:var(--superficie)}
+.fr-cg-col[aria-pressed="true"] .fr-cg-nome{color:var(--verde-texto);text-decoration:underline;text-underline-offset:3px}
+.fr-cg-balao{display:none;position:absolute;top:4px;left:calc(50% + 26px);z-index:5;width:max-content;max-width:250px;flex-direction:column;gap:4px;padding:10px 12px;
+  background:var(--superficie-3);border:1px solid var(--linha-forte);border-radius:var(--raio-md);box-shadow:0 12px 32px var(--sombra);
+  font-size:12px;line-height:16px;color:var(--tinta-2);text-align:left;pointer-events:none}
+.fr-cg-col:nth-last-child(-n+2):not(:nth-child(-n+2)) .fr-cg-balao{left:auto;right:calc(50% + 26px)}
+.fr-cg-col:hover .fr-cg-balao,.fr-cg-col:focus-visible .fr-cg-balao{display:flex}
+.fr-cg-balao b{font-size:13px;color:var(--tinta)}
+.fr-cg-bl{display:flex;align-items:center;gap:6px}
+.fr-cg-bl i{flex:none;width:10px;height:10px;border-radius:2px}
 .fr-cli-com{background:var(--semcom)}
 .fr-cli-comi{background:var(--anomalo)}
 .fr-cli-semt{background:var(--critico-cheio)}
 .fr-cli-semp{background:var(--severo-cheio)}
 .fr-cli-etm{background:repeating-linear-gradient(135deg,var(--critico-cheio) 0 2px,transparent 2px 5px)}
-.fr-cli-num{white-space:nowrap;font-size:12px}
-.fr-cli-num b{font-size:14px;color:var(--tinta)}
 .fr-cli-sem-furo{font-size:12px;line-height:18px;margin:8px 10px 0}
 .fr-cli-link{all:unset;cursor:pointer;color:var(--tinta-2);text-decoration:underline;text-underline-offset:2px}
 .fr-cli-link:hover{color:var(--tinta)}
 
 .fr-cab-lista{position:sticky;top:var(--topo);z-index:6;display:flex;flex-direction:column;gap:8px;margin:28px 0 12px;padding:10px 0;
   background:var(--fundo);border-bottom:1px solid var(--linha)}
-.fr-cab-linha{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+.fr-cab-linha{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
+/* a busca presa no alto com a lista (Levi, 30/11/2026: "ao descer [...] a barra de pesquisa ficasse no topo [...] na mesma
+   linha daquele botão Tabela e Kanban") */
+.fr-busca{flex:0 1 360px;margin-left:auto}
 .fr-cab-lista .ui-kicker{margin:0}
 .fr-visoes{display:flex;gap:6px}
 .fr-visoes .gc-chip{cursor:pointer;background:transparent;color:var(--tinta)}
@@ -155,11 +185,7 @@
 .fr-pend{color:var(--alerta);font-weight:600}
 .fr-sug{color:var(--info)}
 
-/* o detalhe da usina: o que o COS registrou, e o mapa do mês com a validação embaixo */
-.fr-tabela>tbody>tr.fr-detalhe>td{padding:0;background:var(--fundo)}
-/* width:0 + min-width:100%: o detalhe ocupa a largura da lista e NÃO a alarga (o mapa rola dentro da caixa dele) */
-.fr-painel{display:flex;flex-direction:column;gap:22px;padding:18px 22px 22px;box-shadow:inset 3px 0 0 var(--verde);width:0;min-width:100%;box-sizing:border-box}
-.fr-painel-topo{font-size:14px}
+/* o detalhe da usina (o que o COS registrou, o mapa do mês com a validação, as OS): mora na gaveta, abaixo */
 .fr-h3{font:700 13px/18px var(--font-sans);color:var(--tinta);margin:0}
 .fr-mini{padding:6px 11px;font-size:12px;line-height:16px}
 .fr-rola{overflow-x:auto}
@@ -222,7 +248,12 @@
 .fr-sel--curto{min-width:130px;max-width:160px}
 .fr-obs{flex:1 1 180px;min-width:160px;max-width:340px;padding-top:6px;padding-bottom:6px}
 
-.fr-kanban{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;align-items:start}
+/* as cinco causas numa linha só, na ordem (Levi, 30/11/2026: "comunicação na usina, comunicação no inversor, usina sem
+   dado, parcial, e só depois GHI"); abaixo de 1200 px elas quebram em linhas, como antes */
+/* as colunas com a mesma altura: o cabeçalho de cada uma fica preso ao rolar, mesmo o da coluna curta */
+.fr-kanban{display:grid;grid-template-columns:repeat(var(--fr-kan-n,5),minmax(0,1fr));gap:12px;align-items:stretch}
+.fr-kan-col{align-self:stretch}
+@media (max-width:1199px){.fr-kanban{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
 .fr-kan-col{display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md);min-width:0}
 .fr-kan-col>header{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2px 8px;padding:10px 14px 8px;margin:-10px -10px 0;
   border-bottom:1px solid var(--linha);position:sticky;top:calc(var(--topo) + var(--fr-cab-h, 0px));z-index:3;background:var(--superficie);
@@ -236,11 +267,13 @@
 .fr-kan-card:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
 .fr-kan-topo{display:flex;justify-content:space-between;gap:8px;font-size:13px}
 .fr-kan-topo .gc-num{white-space:nowrap;color:var(--tinta-2)}
-.fr-kan-card .fr-tira{flex-wrap:wrap;padding-bottom:6px}
-.fr-kan-card .fr-q{width:8px;height:12px}
+.fr-kan-card--on{border-color:var(--verde);box-shadow:inset 0 0 0 1px var(--verde)}
+/* a tira do mês ocupa a largura do cartão: um dia por coluna, qualquer que seja a largura */
+.fr-kan-tira .fr-tira{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:2px;width:100%;padding-bottom:6px}
+.fr-kan-tira .fr-q{width:auto;height:12px}
 .fr-kan-oque{font-size:11px;line-height:15px;color:var(--mudo)}
 .fr-kan-vazio{font-size:12px;margin:4px}
-.fr-recado{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;max-width:min(620px,calc(100vw - 32px));padding:12px 18px;
+.fr-recado{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1100;max-width:min(620px,calc(100vw - 32px));padding:12px 18px;
   background:var(--superficie-3);color:var(--tinta);border:1px solid var(--linha-forte);border-radius:var(--raio-md);box-shadow:0 12px 32px var(--sombra);
   font-size:13px;line-height:20px}
 .fr-recado--erro{border-color:var(--critico)}
@@ -248,9 +281,6 @@
 @media (max-width:899px){
   .fr-caixa{overflow-x:auto}
   .fr-acoes{margin-left:0}
-  .fr-painel{padding:16px 14px 20px}
-  .fr-cli{grid-template-columns:minmax(90px,140px) minmax(0,1fr);}
-  .fr-cli-num{grid-column:2}
 }
 @media (max-width:639px){
   .fr-barra{margin-top:20px}
@@ -296,3 +326,73 @@
 .fr-dlg .gc-ajuda{margin:8px 0 0}
 .fr-dlg-botoes{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
 @media (max-width:639px){.fr-os-opcoes{grid-template-columns:1fr}.fr-os-topo .gc-btn{margin-left:0}}
+
+/* ── a gaveta do detalhe da usina (30/11/2026; Levi: "ao clicar na usina em Kanban, ele transforma a visão em tabela,
+   naquela visão feia: faça um rebranding dessa parte"). Um nível de superfície: a gaveta tem o fundo da página, e os
+   únicos cartões são os quatro números, a barra de validação e as OS. Cor só no estado (o número e a barra dele) ── */
+html.fr-gv-aberta{overflow:hidden}
+.fr-gaveta{position:fixed;inset:0;z-index:1000;display:flex;justify-content:flex-end}
+.fr-gaveta[hidden]{display:none}
+.fr-gv-veu{position:absolute;inset:0;background:var(--veu)}
+.fr-gv-caixa{position:relative;box-sizing:border-box;width:min(1180px,calc(100vw - 40px));height:100%;overflow-y:auto;overscroll-behavior:contain;
+  background:var(--fundo);border-left:1px solid var(--linha-forte);box-shadow:-24px 0 48px var(--sombra);outline:none;animation:fr-gv-entra .18s ease-out}
+@keyframes fr-gv-entra{from{transform:translateX(28px);opacity:.3}to{transform:none;opacity:1}}
+/* movimento reduzido (o Windows da equipe, sem efeitos de animação): encurta, não some */
+@media (prefers-reduced-motion:reduce){.fr-gv-caixa{animation-duration:.08s}}
+.fr-gv-cab{position:sticky;top:0;z-index:5;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px 28px 16px;
+  background:var(--fundo);border-bottom:1px solid var(--linha)}
+.fr-gv-id{min-width:0}
+.fr-gv-kicker{margin:0;font:500 12px/16px var(--font-sans);letter-spacing:2px;text-transform:uppercase;color:var(--verde-texto)}
+.fr-gv-id h2{margin:4px 0 0;font:700 26px/1.2 var(--font-display);color:var(--tinta);text-wrap:balance}
+.fr-gv-meta{margin:4px 0 0;font-size:13px;line-height:18px}
+.fr-gv-nav{display:flex;align-items:center;gap:6px;flex:none}
+.fr-gv-pos{margin-right:6px;font-size:12px;white-space:nowrap}
+.fr-gv-ir{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;
+  border:1px solid var(--linha-forte);color:var(--tinta-2);font-size:16px;cursor:pointer}
+.fr-gv-ir:hover{background:var(--superficie-2);color:var(--tinta)}
+.fr-gv-ir:disabled{opacity:.35;cursor:default;background:transparent}
+.fr-gv-ir:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+.fr-gv-corpo{display:flex;flex-direction:column;gap:22px;padding:20px 28px 44px}
+.fr-gv-parecer{display:flex;align-items:center;gap:10px;margin:0;font-size:15px;line-height:22px;color:var(--tinta-2)}
+.fr-gv-parecer b{color:var(--tinta)}
+.fr-gv-parecer .fr-q{flex:none;width:12px;height:18px}
+.fr-gv-parecer .ph{flex:none;font-size:20px}
+.fr-gv-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.fr-gv-num{display:flex;flex-direction:column;gap:6px;min-width:0;padding:14px 16px;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md)}
+.fr-gv-num-rot{font:700 11px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo)}
+.fr-gv-num-v{display:flex;align-items:center;gap:8px;min-width:0;font:700 20px/26px var(--font-sans);color:var(--tinta)}
+.fr-gv-num-v small{font-size:13px;font-weight:500;color:var(--mudo)}
+.fr-gv-num-v .fr-q{flex:none;width:10px;height:16px}
+.fr-gv-num-v span{overflow:hidden;font-size:15px;text-overflow:ellipsis;white-space:nowrap}
+.fr-gv-num-sub{font-size:12px;line-height:16px}
+.fr-gv-barra{display:block;height:4px;border-radius:2px;background:var(--barra);overflow:hidden}
+.fr-gv-barra i{display:block;height:100%;border-radius:2px;background:var(--mudo)}
+.fr-gv-tom--cr{color:var(--critico)}
+.fr-gv-tom--at{color:var(--alerta)}
+.fr-gv-tom--ok{color:var(--ok)}
+.fr-gv-barra i.fr-gv-fundo--cr{background:var(--critico-cheio)}
+.fr-gv-barra i.fr-gv-fundo--at{background:var(--alerta-cheio)}
+.fr-gv-barra i.fr-gv-fundo--ok{background:var(--ok-cheio)}
+/* a tira do mês grande, com o número do dia embaixo */
+.fr-gv-tira .fr-tira{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3px;width:100%;padding-bottom:8px}
+.fr-gv-tira .fr-q{width:auto;height:26px;border-radius:3px}
+.fr-gv-tira .fr-q--qc::after{bottom:-6px}
+.fr-gv-dias{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3px;margin-top:2px;font-size:10px;line-height:12px;color:var(--mudo);text-align:center}
+.fr-gv-bloco{display:flex;flex-direction:column;gap:12px;min-width:0}
+.fr-gv-bloco--mapa{padding-top:20px;border-top:1px solid var(--linha)}
+.fr-gv-par{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:28px;padding-top:20px;border-top:1px solid var(--linha)}
+.fr-gaveta .fr-h3{font:700 15px/20px var(--font-display);color:var(--tinta)}
+/* o mapa ocupa a largura da gaveta, alinhado com a tira de cima; a chave das cores desce para baixo do título */
+.fr-gaveta .fr-heat{width:100%}
+.fr-gaveta .fr-heat th:first-child{width:1%}
+.fr-gaveta .fr-heat td.fr-c{min-width:20px;height:22px}
+.fr-gaveta .fr-mapa-topo .fr-h3{margin-right:auto}
+.fr-gaveta .fr-mapa-topo .fr-chave{order:3;flex-basis:100%}
+@media (max-width:899px){
+  .fr-gv-caixa{width:100vw;border-left:0}
+  .fr-gv-cab{padding:16px 16px 12px}
+  .fr-gv-corpo{padding:16px 16px 36px}
+  .fr-gv-nums{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fr-gv-par{grid-template-columns:minmax(0,1fr)}
+  .fr-gv-pos{display:none}
+}
