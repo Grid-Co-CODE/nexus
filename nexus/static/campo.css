@@ -2674,7 +2674,7 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-pagina.me-cab-novas{--me-cab-h:136px}
 .me-pagina .q-col-dia{line-height:18px}
 .me-pagina .q-col-h,.me-pagina .q-col-novas{line-height:16px}
-.me-grade{display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:"topo ." "kanban lado" "blocos lado";
+.me-grade{display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:"topo ." "kanban lado" "nc lado" "blocos lado";
   column-gap:16px;row-gap:0;margin-top:16px;align-items:start}
 .me-topo{grid-area:topo;min-width:0}
 .me-topo > :last-child{margin-bottom:10px}
@@ -2687,7 +2687,8 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-pagina .q-c-eq{font-size:9.2px;line-height:13px;color:var(--mudo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* as OS do lugar do técnico clicado na coluna (Levi: "vai marcar as OS desse lugar na programação semanal") */
 .me-pagina .q-cartao.q-cartao--marca{outline:2px solid var(--verde-texto);outline-offset:1px;background:var(--verde-suave)}
-.me-marcando .q-cartao:not(.q-cartao--marca){opacity:.45}
+/* a faixa do Não couberam não é a programação: não esmaece */
+.me-marcando .q-cartao[data-cartao]:not(.q-cartao--marca){opacity:.45}
 /* cinco blocos (o Fora da programação entrou em 01/12/2026): três em cima e, embaixo, o Backlog e as Pendências mais
    largos (as duas listas que mais crescem: as que não couberam e as em verificação), sem buraco na grade */
 .me-blocos{grid-area:blocos;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-top:16px;min-width:0}
@@ -2723,16 +2724,50 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-pedir:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
 .me-pedir:disabled{cursor:not-allowed;opacity:.45}
 .me-pedir:disabled:hover{color:var(--mudo)}
-.me-pend{margin-top:8px;border-top:1px solid var(--linha);padding-top:8px}
-.me-pend > summary{cursor:pointer;list-style:none;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
-.me-pend > summary::-webkit-details-marker{display:none}
-.me-pend[open] > summary .q-seta{transform:rotate(90deg)}
-.me-pend > summary .mudo{font-size:12px}
-.me-pend .q-pend-u{margin-top:8px}
-/* no bloco estreito a linha da pendente empilha: a tarefa em cima, o dia, o turno e o Inserir embaixo (lado a lado, o
-   texto ficava com uma letra por linha na prova no navegador de 30/11/2026) */
-.me-pend .q-pend-l{grid-template-columns:minmax(0,1fr)}
-.me-pend .q-pend-ctr{justify-content:flex-start}
+/* Não couberam na semana (Levi, 01/12/2026: "pode ser uma barra com cada cardzinho OS dessa, cinza [...] se o supervisor
+   quiser, ele consegue incluir na semana"): a faixa à vista debaixo do kanban, na largura dele (a área "nc" da grade; vazia,
+   a página não a desenha). Os cartões numa linha só, que rola de lado (nunca quebram em várias linhas). O cartão é o
+   `.q-cartao` do kanban, com a mesma largura e as mesmas letras (a largura de uma coluna do kanban, pelo número de dias
+   `--nc-cols` que a página passa, menos o respiro dela, 2 x 10 px, e a borda; os 26 px devolvem o respiro e a borda da
+   faixa; o mínimo é o da coluna do Quadro, 196 px), mas cinza: o fundo da superfície e a borda tracejada de quem está
+   fora da semana (a do cartão da FAMA).
+   A altura cresce quando o "Incluir na semana" mostra o dia e o turno; os vizinhos não esticam (align-items:start).
+   Na fila (o `marcar()` do Quadro põe `q-na-fila` pelo data-os), o verde da fila e a etiqueta "na fila" */
+.me-nc{grid-area:nc;min-width:0;margin-top:12px;padding:10px 12px 8px;background:var(--superficie);border:1px solid var(--linha);
+  border-radius:var(--raio-md)}
+.me-nc-cab{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:8px}
+.me-nc-cab h3{font:600 14px/20px var(--font-sans);margin:0;color:var(--tinta)}
+.me-nc-cab .mudo{font-size:12px}
+.me-nc-rolo{display:grid;grid-auto-flow:column;gap:8px;
+  grid-auto-columns:max(176px, calc((100% + 26px - (var(--nc-cols, 5) - 1) * 10px) / var(--nc-cols, 5) - 22px));
+  align-items:start;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:6px;scrollbar-width:thin;
+  scrollbar-color:var(--rolagem) transparent}
+.me-nc-rolo:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.me-pagina .q-cartao.me-nc-cartao{height:auto;min-height:128px;cursor:default;background:var(--superficie);
+  border:1px dashed var(--linha-forte);border-left:3px dashed var(--linha-forte)}
+.me-pagina .q-cartao.me-nc-cartao[draggable="true"]{cursor:grab}
+.me-pagina .q-cartao.me-nc-cartao:hover{border-color:var(--mudo)}
+.me-nc-corpo{display:grid;gap:3px;min-width:0;cursor:pointer;border-radius:4px}
+.me-nc-corpo:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.me-nc-cartao .q-c-os{color:var(--tinta-2);min-width:0;overflow:hidden;text-overflow:ellipsis}
+.me-nc-cartao .q-c-tarefa{color:var(--mudo)}
+.me-nc-cartao .q-c-tp{min-width:0}
+.me-nc-mot{font-size:8.8px;line-height:13px;color:var(--mudo);font-style:italic;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+.me-nc-fila{display:none;flex:none;font:600 8.8px/13px var(--font-sans);padding:0 6px;border-radius:var(--raio-tag);
+  color:var(--verde-texto);background:var(--verde-a16)}
+.me-pagina .q-cartao.me-nc-cartao.q-na-fila{background:var(--verde-suave);border-color:var(--verde-a60);border-style:solid}
+.me-nc-cartao.q-na-fila .me-nc-fila{display:inline-flex}
+.me-nc-incluir{justify-self:start;display:inline-flex;align-items:center;gap:4px;margin-top:2px;padding:2px 8px;
+  font:600 10.5px/16px var(--font-sans);color:var(--verde-texto);background:transparent;border:1px solid var(--linha-forte);
+  border-radius:var(--raio-tag);cursor:pointer}
+.me-nc-incluir:hover{border-color:var(--verde-a60)}
+.me-nc-incluir:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+.me-nc-incluir[aria-expanded="true"]{background:var(--verde-a16);border-color:var(--verde-a60)}
+/* o dia, o turno e o Inserir empilhados no cartão estreito (o pcm.css, que vem depois, os põe em linha no Quadro) */
+.me-nc-cartao .me-nc-ctr{display:grid;gap:4px;justify-content:stretch}
+.me-nc-cartao .me-nc-ctr[hidden]{display:none}
+.me-nc-cartao .me-nc-ctr .gc-campo{width:100%;font-size:11px}
 /* a coluna da posição (o pedaço campo/_minha_equipe_onde.html, o mesmo que a página relê a cada 2 min) */
 .me-lado{grid-area:lado;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md);position:sticky;
   top:12px;min-width:0}
@@ -2773,7 +2808,7 @@ a.me-onde-ico{cursor:pointer}
 .me-tec-vazio{padding:9px 0;font-size:12.5px;color:var(--mudo);border-top:1px solid var(--linha)}
 @media (max-width:1180px){.me-blocos{grid-template-columns:repeat(2,minmax(0,1fr))}
   .me-blocos > .me-bloco,.me-blocos > .me-bloco:nth-child(n+4){grid-column:auto}}
-@media (max-width:1100px){.me-grade{grid-template-columns:minmax(0,1fr);grid-template-areas:"topo" "kanban" "blocos" "lado"}
+@media (max-width:1100px){.me-grade{grid-template-columns:minmax(0,1fr);grid-template-areas:"topo" "kanban" "nc" "blocos" "lado"}
   .me-lado{position:static;margin-top:16px}.me-lado-cab{height:auto}}
 @media (max-width:640px){.me-blocos{grid-template-columns:minmax(0,1fr)}.me-filtros .me-dir{margin-left:0}}
 

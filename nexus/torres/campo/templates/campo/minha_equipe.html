@@ -90,6 +90,38 @@
       {% endif %}
     </section>
 
+    {# Não couberam na semana (Levi, 01/12/2026: "eu queria aquele não couberam na semana, que fica lá no quadro da semana do
+       PCM [...] pode ser uma barra com cada cardzinho OS dessa, cinza [...] se o supervisor quiser, ele consegue incluir na
+       semana"): até então um <details> fechado no Backlog, que ele não achou. As pendentes do Quadro recortadas (equipe,
+       usina e busca), à vista logo abaixo do kanban, um cartão cinza por tarefa numa linha que rola de lado. O cartão é o
+       do kanban (mesmo tamanho e mesmas letras) com a borda tracejada de quem está fora da semana; o corpo abre a janela
+       do Quadro (`data-abrir`), e ele entra na fila de reprogramação arrastado para um dia (pcm-quadro.js) ou pelo
+       "Incluir na semana", que mostra o dia e o turno do `q-tpl-pend` no próprio cartão (minha-equipe.js). Nada grava sem
+       o Gravar da fila. Na semana só de consulta (sem `destino`) o cartão só abre a janela. #}
+    {% if nao_couberam.n %}
+    {% set pode_incluir = destino and destino.id %}
+    <section class="me-nc" style="--nc-cols:{{ q.colunas|length if q and q.colunas else 5 }}" aria-labelledby="me-nc-t"{% if pode_incluir and nao_couberam.mostradas %} title="Arraste o cartão para um dia da semana ou use Incluir na semana: ele entra na fila, e só grava com o Gravar"{% endif %}>
+      <header class="me-nc-cab"><h3 id="me-nc-t"><i class="ph ph-tray" aria-hidden="true"></i> Não couberam na semana</h3>
+        <span class="mudo">{{ pl(nao_couberam.n, 'tarefa', 'tarefas') }} de {{ pl(nao_couberam.usinas, 'usina', 'usinas') }} · {{ hh(nao_couberam.horas) }}</span></header>
+      {% if nao_couberam.mostradas %}
+      <div class="me-nc-rolo" tabindex="0" aria-label="As tarefas que não couberam na semana, rolagem horizontal">
+        {% for g in nao_couberam.grupos %}{% for p in g.itens %}
+        <div class="q-cartao me-nc-cartao" data-pend="{{ p.i }}" data-os="{{ p.os }}"{% if pode_incluir %} draggable="true"{% endif %}>
+          <div class="me-nc-corpo" data-abrir role="button" tabindex="0" aria-label="Abrir a OS {{ p.os }}: {{ p.t }}">
+            <div class="q-c-topo"><span class="q-c-os gc-num" title="OS {{ p.os }} · {{ g.uc }}">OS {{ p.os }} · {{ g.uc }}</span><span class="me-nc-fila">na fila</span></div>
+            <div class="q-c-tarefa" title="{{ p.t }}">{{ p.t or 'tarefa sem nome' }}</div>
+            <div class="q-c-pe"><span class="q-c-tp">{{ p.tp or 'Sem tipo' }}</span><span>{{ p.h }}</span></div>
+            {% if p.mot %}<div class="me-nc-mot" title="{{ p.mot }}">{{ p.mot }}</div>{% endif %}
+          </div>
+          {% if pode_incluir %}<button type="button" class="me-nc-incluir" data-me-incluir aria-expanded="false" aria-label="Incluir na semana a OS {{ p.os }}"><i class="ph ph-calendar-plus" aria-hidden="true"></i> Incluir na semana</button>
+          <div class="q-pend-ctr me-nc-ctr" hidden></div>{% endif %}
+        </div>
+        {% endfor %}{% endfor %}
+      </div>
+      {% else %}<p class="me-vazio">São muitas para a página: <a class="pcm-link" href="{{ url_quadro|na_raiz }}&amp;pend=1#pendentes">veja no Quadro da semana</a>.</p>{% endif %}
+    </section>
+    {% endif %}
+
       <div class="me-blocos">
         {# OS pausadas: as do Quadro em "Pausada" e as paradas da Visão (o motivo do PCM ou a justificativa do App), uma por OS,
            a mais antiga em cima; o tom é o do Painel (pausada = neutro) #}
@@ -104,7 +136,7 @@
         {# Fora da programação (Levi, 01/12/2026: "eu também quero que apareça as OS que estão fora da programação"): as
            tarefas do painel do PCM (motivo que tira da programação e as justificativas do App, menos as finalizadas no
            Fracttal) das usinas dele, com a equipe e a usina escolhidas; a mais antiga em cima. Não é o "Não couberam na
-           semana" do Backlog (esse é o do Quadro). Sem a Gestão PCM na memória, a finalizada não tem como sair: o bloco diz #}
+           semana" (esse é o do Quadro, na faixa debaixo do kanban). Sem a Gestão PCM na memória, a finalizada não tem como sair: o bloco diz #}
         <section class="me-bloco" aria-labelledby="me-b-fora">
           <header><h3 id="me-b-fora"><i class="ph ph-calendar-x" aria-hidden="true"></i> Fora da programação</h3><span class="me-n gc-num">{{ fora_prog.itens|length if fora_prog and not fora_prog.lendo else '—' }}</span></header>
           {{ falhou('fora') }}{% if not fora_prog and not avisos.get('fora') %}{{ falhou('cadastro') }}{% endif %}
@@ -131,8 +163,8 @@
           {% else %}<p class="me-vazio">Nenhuma usina mobilizada {{ 'desta equipe' if equipe_atual else 'deste responsável' }}.</p>{% endif %}
         </section>
 
-        {# Backlog: o Radar de Backlog do Acompanhamento PCM (OS em processo abertas há mais de 25 dias) das usinas dele e, à
-           parte, as que não couberam na semana (as pendentes do Quadro, com o dia e o turno para a fila, como lá) #}
+        {# Backlog: o Radar de Backlog do Acompanhamento PCM (OS em processo abertas há mais de 25 dias) das usinas dele. As
+           que não couberam na semana saíram daqui para a faixa debaixo do kanban (Levi, 01/12/2026) #}
         <section class="me-bloco" aria-labelledby="me-b-backlog">
           <header><h3 id="me-b-backlog"><i class="ph ph-stack" aria-hidden="true"></i> Backlog</h3><span class="me-n gc-num">{{ backlog|length }}</span></header>
           {{ falhou('backlog') }}
@@ -141,26 +173,6 @@
             <li><div class="me-l-t"><b>{{ os_card(x.os) }} · {{ x.u }}</b><span>{{ x.tipo }}{% if x.cri %} · aberta em {{ dia_curto(x.cri) }}{% endif %}{% if x.pct %} · {{ x.pct }}% feita{% endif %}</span></div>
               <span class="me-l-d cn-t-alerta">{{ x.idade }} d</span>{{ pedir(x.usina_id, x.os, x.u) }}</li>{% endfor %}</ul>
           {% elif not lendo_backlog and not avisos.get('backlog') %}<p class="me-vazio">Nenhuma OS aberta há mais de 25 dias.</p>{% endif %}
-          {% if nao_couberam.n %}
-          <details class="me-pend">
-            <summary><i class="ph ph-caret-right q-seta" aria-hidden="true"></i> <b>Não couberam na semana</b>
-              <span class="mudo">{{ pl(nao_couberam.n, 'tarefa', 'tarefas') }} de {{ pl(nao_couberam.usinas, 'usina', 'usinas') }} · {{ hh(nao_couberam.horas) }}</span></summary>
-            {% if nao_couberam.mostradas %}
-            {% for g in nao_couberam.grupos %}
-            <div class="q-pend-u" data-usina="{{ g.usina }}">
-              <div class="q-pend-u-cab"><b>{{ g.uc }}</b> <span class="q-pend-n gc-num">{{ g.itens|length }}</span></div>
-              {% for p in g.itens %}
-              <div class="q-pend-l" data-pend="{{ p.i }}" data-os="{{ p.os }}">
-                <div class="q-pend-t" data-abrir role="button" tabindex="0" aria-label="Abrir a OS {{ p.os }}: {{ p.t }}">{{ p.t }}
-                  <small>OS {{ p.os }} · {{ p.tp or 'sem tipo' }} · {{ p.h }}{% if p.mot %} · <i>{{ p.mot }}</i>{% endif %}</small></div>
-                {% if destino and destino.id %}<div class="q-pend-ctr"></div>{% endif %}
-              </div>
-              {% endfor %}
-            </div>
-            {% endfor %}
-            {% else %}<p class="me-vazio">São muitas para a página: <a class="pcm-link" href="{{ url_quadro|na_raiz }}&amp;pend=1#pendentes">veja no Quadro da semana</a>.</p>{% endif %}
-          </details>
-          {% endif %}
         </section>
 
         {# Pendências: as atrasadas (a régua do Painel, mais de 10 dias), aqui; e as OSs em verificação esperando concluir,

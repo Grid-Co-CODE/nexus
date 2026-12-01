@@ -16,6 +16,9 @@
    - o "Pedir a um setor": a janela da usina (a aba Pedir da conversa da usina, a do prontuário) ou a Nova demanda do alto;
      os campos são os do comando/demandas.js (NexusDemandaNova). Na janela da usina o formulário vai por trás e a resposta
      (depois do 303) é a janela de novo, com o aviso; o do alto vai do jeito de sempre e volta para esta página;
+   - o "Incluir na semana" do cartão cinza do "Não couberam na semana" (Levi, 01/12/2026: "se o supervisor quiser, ele
+     consegue incluir na semana"): mostra e esconde o dia, o turno e o Inserir do Quadro no próprio cartão (o pcm-quadro.js
+     os põe ali, do `q-tpl-pend`, e o Inserir põe na fila); o arrastar para um dia é do pcm-quadro.js;
    - a OS das listas abre o card dela por cima (o mesmo do Painel, `.cr-os`);
    - as OS em verificação chegam depois da página, pela rota do Painel (o pedido da página não lê o Fracttal). */
 (function () {
@@ -172,6 +175,21 @@
   setInterval(function () { if (Date.now() - ultima >= PASSO - 1000) atualizar(); }, PASSO);
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && Date.now() - ultima > PASSO) atualizar();
+  });
+
+  // ── o "Incluir na semana" do cartão cinza (Levi, 01/12/2026) ────────────────────────────────────────────────
+  // um <button>: Enter e espaço valem sem código. Abrir leva o foco ao dia (ou ao turno, se o dia já veio de um arrasto)
+  raiz.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-me-incluir]');
+    if (!b) return;
+    var c = b.closest('[data-pend]'), ctr = c && c.querySelector('.me-nc-ctr');
+    if (!ctr) return;
+    ctr.hidden = !ctr.hidden;
+    b.setAttribute('aria-expanded', ctr.hidden ? 'false' : 'true');
+    if (ctr.hidden) return;
+    var dia = ctr.querySelector('[data-pend-dia]'), tur = ctr.querySelector('[data-pend-turno]');
+    var alvo = dia && dia.value && tur ? tur : dia;
+    if (alvo) alvo.focus();
   });
 
   // ── a OS das listas abre o card dela por cima (o mesmo do Painel) ──────────────────────────────────────────

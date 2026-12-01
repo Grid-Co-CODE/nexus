@@ -133,7 +133,10 @@ def test_a_minha_equipe_do_responsavel(pagina, logado):
     assert "Altair" in _bloco(html, "Últimas rondas") and "Brodowski 1" in _bloco(html, "Últimas rondas")
     backlog = _bloco(html, "Backlog")
     assert "OS 18877" in backlog and "OS 18900" not in backlog            # a da Coração 1 não é dele
-    assert "Não couberam na semana" in backlog and "19600" in backlog and "19601" not in backlog
+    # as que não couberam saíram do Backlog para a faixa debaixo do kanban (Levi, 01/12/2026)
+    assert "Não couberam na semana" not in backlog
+    nc = html.split('<section class="me-nc"', 1)[1].split("</section>", 1)[0]
+    assert "Não couberam na semana" in nc and "19600" in nc and "19601" not in nc
     # as OS em verificação chegam depois da página, pela rota do Painel (o mesmo pedaço da janela de lá)
     pend = _bloco(html, "Pendências")
     assert "Em verificação" in pend and "OS 777" not in pend

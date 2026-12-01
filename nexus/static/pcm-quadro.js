@@ -490,12 +490,13 @@
       arrastando = { i: i, dia: col ? col.getAttribute("data-dia") : "" };
       if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); }
     });
-    el.addEventListener("dragend", function () {
-      arrastando = null;
-      document.querySelectorAll(".q-col--alvo").forEach(function (c) { c.classList.remove("q-col--alvo"); });
-    });
+    el.addEventListener("dragend", fimDoArrasto);
   });
   var arrastando = null;
+  function fimDoArrasto() {
+    arrastando = null;
+    document.querySelectorAll(".q-col--alvo").forEach(function (c) { c.classList.remove("q-col--alvo"); });
+  }
   var DIAS_UTEIS = (D.dias || []).map(function (d) { return d[0]; });
   document.querySelectorAll(".q-col[data-dia]").forEach(function (col) {
     col.addEventListener("dragover", function (e) {
@@ -514,6 +515,7 @@
       var a = arrastando, r = diaDoArrasto(a.dia, col.getAttribute("data-dia"), DIAS_UTEIS, !D.destino);
       arrastando = null;
       if (r.aviso) aviso(r.aviso);
+      else if (r.dia && a.pend) inserirPend(ITENS[a.i], r.dia, "", a.el);
       else if (r.dia) abrir(a.i, document.querySelector("[data-cartao=\"" + a.i + "\"]"), { dia: r.dia });
     });
   });
@@ -521,8 +523,30 @@
   // ── as pendentes: dia e turno na própria linha, e "todas" por usina ────────────────────────────────────────
   // Os controles vêm dos <template> da página, clonados aqui (repetidos no HTML pesavam 1,8 MB na W41).
   var tplPend = document.getElementById("q-tpl-pend"), tplLote = document.getElementById("q-tpl-lote");
+  // a pendente na fila com o dia e o turno ("" = o turno do motor), o mesmo aviso do Inserir e do soltar num dia
+  function inserirPend(t, dia, turno, el) {
+    if (!t) return null;
+    var r = inserir(t.os, t.t, dia, turno, t.cod);
+    if (!r) return null;
+    aviso("OS " + t.os + " → " + r.dia + (r.turno ? " (" + r.turno + ")" : "") + " · " + FILA.length + " na fila");
+    // o dia solto fica no controle do cartão: quem abrir o "Incluir na semana" vê o dia e escolhe o turno
+    var sd = el && el.querySelector("[data-pend-dia]");
+    if (sd) sd.value = r.dia;
+    return r;
+  }
   document.querySelectorAll("[data-pend]").forEach(function (el) {
     var t = ITENS[+el.getAttribute("data-pend")];
+    // O cartão cinza do "Não couberam na semana" da Minha equipe (Levi, 01/12/2026: "se o supervisor quiser, ele
+    // consegue incluir na semana") se arrasta para um dia como o cartão do kanban; ao soltar entra na fila com o dia e o
+    // turno do motor (o `inserir` aceita sem turno: é o "turno do motor" do controle). Só ele tem draggable: a linha da
+    // pendente do Quadro do PCM não tem, e lá nada muda.
+    if (t && el.getAttribute("draggable") === "true") {
+      el.addEventListener("dragstart", function (e) {
+        arrastando = { i: +el.getAttribute("data-pend"), dia: "", pend: true, el: el };
+        if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.os); }
+      });
+      el.addEventListener("dragend", fimDoArrasto);
+    }
     // o nome da pendente abre a janela da OS (o motivo também se marca na pendente; 16/10/2026)
     var nome = el.querySelector("[data-abrir]");
     if (nome && t) {
@@ -535,8 +559,7 @@
     ctr.appendChild(tplPend.content.cloneNode(true));
     var bt = ctr.querySelector("[data-pend-inserir]");
     bt.addEventListener("click", function () {
-      var r = inserir(t.os, t.t, el.querySelector("[data-pend-dia]").value, el.querySelector("[data-pend-turno]").value, t.cod);
-      if (r) aviso("OS " + t.os + " → " + r.dia + (r.turno ? " (" + r.turno + ")" : "") + " · " + FILA.length + " na fila");
+      inserirPend(t, el.querySelector("[data-pend-dia]").value, el.querySelector("[data-pend-turno]").value);
     });
   });
   document.querySelectorAll("[data-lote]").forEach(function (el) {

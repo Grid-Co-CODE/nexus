@@ -111,7 +111,8 @@ def test_o_filtro_de_usina_e_digitavel_e_recorta_tudo(pagina, atrasadas, logado)
     pend = _bloco(html, 'id="me-b-pendencias"')
     assert "OS 17001" in pend and "OS 17002" not in pend
     backlog = _bloco(html, 'id="me-b-backlog"')
-    assert "OS 18877" in backlog and "19600" in backlog
+    assert "OS 18877" in backlog
+    assert "OS 19600 · Altair" in html.split('<section class="me-nc"', 1)[1].split("</section>", 1)[0]
     # a lista de equipes segue a dele inteira (a Brodowski 1 é a SP Norte 02)
     assert _lista(html, "me-equipes") == ["Todas as equipes", "SP Norte 01", "SP Norte 02"]
     # o Em verificação pede a lista com a usina; o "Abrir no Quadro" segue sem ela (o Quadro não filtra por usina)

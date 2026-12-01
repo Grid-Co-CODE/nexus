@@ -1569,8 +1569,8 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
      pela cópia da Gestão PCM que já está na memória (`fonte.ler_gestao_sem_esperar`: a página não espera o GitHub; sem
      cópia ainda, "Lendo a Gestão PCM"), ligado pela usina do Fracttal (`lig.usina_do_fracttal`). A conta sobre as ~14 MB
      de tarefas só se refaz quando a cópia muda ou o dia vira. A ligação pela usina do Fracttal também fica no `_fonte`
-     do bloco (o de-para que estoura é o aviso do Backlog, não um 500). À parte, "Não couberam na semana" (as pendentes do Quadro
-     recortadas): N tarefas de M usinas e as horas, com o dia, o turno e o Inserir na fila, como no Quadro.
+     do bloco (o de-para que estoura é o aviso do Backlog, não um 500). O "Não couberam na semana" saiu daqui em
+     01/12/2026 para a faixa debaixo do kanban (item 9).
   6. **Pendências:** as atrasadas da Visão (`manutencao.todas_atrasadas`, a régua do Painel), na página; e as OS em
      verificação DEPOIS dela, como no Painel: o JS pede a rota do Painel na forma de lista
      (`responsaveis_verificacao?responsavel=<nome>&forma=lista[&usina=<nome>]`, a fila da Aprovação) e a põe no fim do
@@ -1592,7 +1592,7 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   8. **Fora da programação** (01/12/2026; Levi: "eu também quero que apareça as OS que estão fora da programação"): as
      linhas do painel PCM › Fora da programação (motivo que tira da programação e as justificativas do App, menos as
      finalizadas no Fracttal) das usinas dele, com a equipe e a usina escolhidas. NÃO está no Quadro da semana (lá é o
-     "Não couberam na semana", que fica no Backlog). A conta é a do painel, `pcm.telas.linhas_fora` (saiu do `_ctx_fora`,
+     "Não couberam na semana", a faixa debaixo do kanban, item 9). A conta é a do painel, `pcm.telas.linhas_fora` (saiu do `_ctx_fora`,
      que não pode ser chamado daqui: consome o aviso da sessão); a Gestão PCM nunca é esperada
      (`_gestao_tarefas(cfg, esperar=False)`, a cópia na memória): sem ela, a finalizada não tem como sair e o bloco diz
      "Sem a Gestão PCM agora: pode haver tarefa já finalizada na lista." A usina da linha (o texto da marca ou da Gestão
@@ -1608,6 +1608,35 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
      livro muda (quantas decisões e a última), o cadastro dos motivos muda, a cópia da Gestão PCM muda ou o dia vira. Nos
      testes (`TESTING`) a conta é na hora. Os cinco blocos ficam
      três em cima e dois embaixo, mais largos (o Backlog e as Pendências; a grade de 6 colunas do `campo.css`).
+  9. **Não couberam na semana, À VISTA em cartões cinza** (01/12/2026; Levi: "eu queria aquele não couberam na semana,
+     que fica lá no quadro da semana do PCM [...] pode ser uma barra com cada cardzinho OS dessa, cinza [...] e aí se o
+     supervisor quiser, ele consegue incluir na semana"). Até então era um `<details class="me-pend">` FECHADO no fim do
+     Backlog, que ele não achou. Agora é a faixa `section.me-nc` logo abaixo do kanban, na largura dele (a área `nc` da
+     grade); vazia, a página não a desenha. O dado não mudou: as pendentes do Quadro recortadas
+     (`Q.filtrar_pendentes` com a equipe, a usina e a busca; `nao_couberam` em `minha_equipe_tela.py`). O título diz
+     "N tarefas de M usinas · H h"; muitas para a página (`mostradas` falso, acima do `TETO_PENDENTES`), o link "veja no
+     Quadro da semana". Os cartões numa linha só que rola de lado (`.me-nc-rolo`, grid em coluna com `overflow-x:auto`).
+     O cartão é o `.q-cartao` do kanban (mesma largura, pela `--nc-cols` = número de dias do kanban, e mesmas letras),
+     cinza: fundo da superfície e borda tracejada; nele, "OS N · usina", a tarefa em até 2 linhas, o tipo e as horas e o
+     motivo (se houver). O corpo (`data-abrir`) abre a janela do Quadro. **Incluir na semana**, dois jeitos, os dois só
+     põem na FILA (nada grava sem o Gravar da barra): (a) ARRASTAR o cartão (`draggable` + `data-pend`) para um dia do
+     kanban: o `pcm-quadro.js` aceita no mesmo drop do kanban (`arrastando.pend`) e chama `inserirPend` = `inserir(os,
+     tarefa, dia, "", código)`, com o turno do motor (o `inserir` aceita sem turno; o controle chama o vazio de "turno do
+     motor"), o mesmo aviso do Inserir e o dia escrito no controle do cartão; dia que não é útil e a semana de consulta
+     avisam (`diaDoArrasto`); (b) o botão "Incluir na semana" (`data-me-incluir`, `minha-equipe.js`) mostra no cartão o dia,
+     o turno e o Inserir do `q-tpl-pend` (o `pcm-quadro.js` os põe em `.me-nc-ctr`, escondido) e leva o foco ao dia. Na
+     fila, o `marcar()` do Quadro põe `q-na-fila` pelo `data-os`: o cartão fica verde, com a borda cheia e a etiqueta "na
+     fila". Sem `destino` (a semana que já acabou), o cartão não arrasta nem tem o botão. O `.me-marcando` (a marca do
+     técnico) não esmaece a faixa: ela não é a programação. O Quadro do PCM não muda: lá a linha da pendente não tem
+     `draggable`, e o Inserir dela passou a chamar o mesmo `inserirPend` (o mesmo aviso). Prova no Edge `--headless=new`
+     (01/12/2026, o HTML do cliente de teste com 13 cartões cinza e o CSS e o JS locais, px da tela com o `zoom:.8`): a
+     1280, 1440 e 1920 px os 13 cartões numa linha só (um só `top`), a faixa rola (825/3411, 1025/4277, 1625/6877 px) e a
+     página não estoura; o cartão cinza 204,0 x 102,4 contra 203,7 x 102,4 do kanban (257,3 / 257,1; 417,3 / 417,1), as
+     mesmas letras (9,6 e 10 px); o drop na terça deixou a fila com 1 item (19600, ter, turno do motor), o aviso "OS
+     19600 → ter · 1 na fila", a barra com o Gravar e o cartão verde com "na fila", sem abrir a janela; o Incluir abriu
+     os controles (foco no Dia, o vizinho não cresceu) e o Inserir pôs o 2º (qui, manhã); o cartão do kanban arrastado
+     seguiu abrindo o Reprogramar com o dia; o clique no corpo abriu a janela da OS. Testes:
+     `tests/test_campo_minha_equipe_nao_couberam_01_12.py`.
 - **O filtro de usina** (01/12/2026; Levi: "eu quero um filtro para a usina, com a lista no estilo grid"): o campo
   "Usina" logo depois da Equipe, o mesmo componente (`data-lista="me-usinas"`, "Todas as usinas" e as usinas dele pelo
   nome; nunca `<select>`), parâmetro `usina=`. Casa pelo nome do cadastro, sem acento e sem caixa, só com as usinas dele
@@ -1642,7 +1671,7 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   diz), "atualizado às HH:MM" foi ao canto do cabeçalho (o pedaço relido traz `data-me-onde-hora` e o JS copia), o Mapa
   de equipe e a LGPD viraram ícones (o aviso "Último ponto do Nexus Field; cada abertura fica registrada (LGPD)" fica no
   `aria-label`/`title` do ícone: não some). Os avisos de falha ficam. A grade: `grid-template-areas` "topo ." / "kanban
-  lado" / "blocos lado"; os avisos da semana na faixa `me-topo` (só da esquerda; a grade não tem espaço entre linhas,
+  lado" / "nc lado" / "blocos lado" (o "nc" é a faixa do Não couberam, item 9; vazia, não ocupa nada); os avisos da semana na faixa `me-topo` (só da esquerda; a grade não tem espaço entre linhas,
   então vazia ela não ocupa nada) e a coluna irmã da semana, começando na linha dela; o cabeçalho da coluna e o dos dias
   têm a mesma altura (`--me-cab-h`, o mais alto do dia nesta página: dia, número, horas, "criadas após o plano" e a
   barra; a FAMA não entra aqui) e a lista começa com o respiro dos cartões (10 px). O `_quadro_kanban.html` não mudou
@@ -1675,7 +1704,8 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   é dele e o "|" no campo, e
   `test_o_pedido_da_pagina_nao_le_o_fracttal`: o `ler_pessoal` e o `_verificacao_das` que estouram e não são chamados); a rodada de
   01/12/2026 (o filtro de usina, o Fora da programação com e sem a Gestão PCM e o que falha, o painel do PCM igual, o Em
-  verificação em lista, o texto necessário e a ordem da grade) em `tests/test_campo_minha_equipe_01_12.py`; as contas em
+  verificação em lista, o texto necessário e a ordem da grade) em `tests/test_campo_minha_equipe_01_12.py`; o Não couberam
+  à vista em `tests/test_campo_minha_equipe_nao_couberam_01_12.py`; as contas em
   `tests/test_campo_minha_equipe_contas_30_11.py`; a coluna em `tests/test_campo_minha_equipe_onde_30_11.py`. O JS foi
   conferido no navegador (30/11/2026) com o app dos testes servido local: a marca por usina e por técnico, o teclado, a
   releitura (a marca seguiu o técnico que entrou na usina), a releitura que falha, o filtro (a escolha e o digitado com
