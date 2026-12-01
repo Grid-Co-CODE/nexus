@@ -294,6 +294,14 @@ def marcar(cfg, usinas: dict, uid: int, situacao: str, dona_id: int | None, pess
     return f"{u['nome']} marcada: {ROTULO[situacao].lower()}."
 
 
+def _tela_sem_dados(args, ex: Exception) -> dict:
+    """O `montar` vazio de quando a tela não montou: nada de número nem de selo, a marcação parada e o erro no aviso."""
+    return {"lista_velha": False, "linhas": [], "n_usinas": 0, "clientes": [],
+            "filtro": {"cliente": _txt(args.get("cliente")), "situacao": _txt(args.get("situacao"))},
+            "filtro_situacao": FILTRO_SITUACAO, "contas": {}, "almox_lido": False, "livro_lido": False, "fora": [],
+            "rotulo": ROTULO, "erro_livro": f"A tela não montou ({type(ex).__name__}: {str(ex)[:300]})."}
+
+
 def registrar(bp) -> None:
     from . import telas
     from .inventario import quem
@@ -302,8 +310,14 @@ def registrar(bp) -> None:
     def almox_usinas():
         """A aba Usinas e almoxarifados: a lista (todos que veem o Almoxarifado) e a marcação (quem pode programar)."""
         cfg = current_app.config
-        return render_template("pcm/almox_usinas.html", d=montar(cfg, request.args), pode=telas.pode_programar(),
-                               aviso=session.pop("pcm_almox_usinas_aviso", None))
+        aviso, pode = session.pop("pcm_almox_usinas_aviso", None), telas.pode_programar()
+        try:
+            return render_template("pcm/almox_usinas.html", d=montar(cfg, request.args), pode=pode, aviso=aviso)
+        except Exception as ex:      # noqa: BLE001 — a tela diz o erro em vez do 500 (01/12/2026)
+            # no ar a tela dava 500 em todo filtro e no PC abria: sem o erro na tela não havia como saber o que só o
+            # servidor tinha. Abre sem número nem selo, como o livro que não se leu, com o tipo e a mensagem do erro
+            current_app.logger.exception("Usinas e almoxarifados: a tela não montou")
+            return render_template("pcm/almox_usinas.html", d=_tela_sem_dados(request.args, ex), pode=pode, aviso=aviso)
 
     @bp.route("/pecas/usinas/marcar", methods=["POST"], endpoint="almox_usinas_marcar")
     def almox_usinas_marcar():

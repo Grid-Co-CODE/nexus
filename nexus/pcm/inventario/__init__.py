@@ -78,8 +78,11 @@ def registrar(bp) -> None:
         a = request.args
         auditoria = R.montar_auditoria(current_app.config, pode_programar(), str(a.get("tipo") or ""),
                                        str(a.get("busca") or ""), contagem_id=contagem_id)
+        # as fotos do técnico (01/12/2026): só para quem revisa, como na Curadoria (a rota da foto é 403 para os outros)
+        from . import curadoria as CU
+        fotos_tecnico = CU.fotos_da_contagem(current_app.config, ctx["c"].get("linhas")) if pode_programar() else []
         return render_template("pcm/inventario_contagem.html", erro="", a_revisar=None, auditoria=auditoria, **ctx,
-                               **_da_gravacao(contagem_id))
+                               fotos_tecnico=fotos_tecnico, **_da_gravacao(contagem_id))
 
     @bp.route("/pecas/inventario/<contagem_id>/estado.json", endpoint="inventario_estado")
     def inventario_estado(contagem_id):

@@ -134,6 +134,26 @@
         {% else %}<p class="mudo inv-card-corpo">Nenhuma peça nesta contagem.</p>{% endif %}
       </details>
       {% endif %}
+      {# as fotos do técnico (01/12/2026): a da peça fora do catálogo, as dos dados dela e a do almoxarifado vazio, com a
+         contagem aberta ou gravada; a miniatura abre a caixa da Curadoria (pcm-fotos.js), e as setas passam pelas da mesma linha #}
+      {% if fotos_tecnico %}
+      <details class="inv-card inv-fotos" open>
+        <summary class="inv-card-cab"><h3>Fotos do técnico ({{ fotos_tecnico|length }})</h3><span class="inv-card-nota">o que o App mandou nesta contagem</span></summary>
+        <ul class="inv-fotos-lista">
+          {% for g in fotos_tecnico %}
+          <li class="inv-fotos-l" data-cu-grupo>
+            <p class="inv-fotos-t">{{ g.titulo }}</p>
+            <div class="inv-fotos-m">
+              {% for f in g.fotos %}
+              {% if f.tem %}<button type="button" class="cu-mini cu-mini--peca" data-cu-foto="{{ raiz }}/t/pcm/pecas/inventario/curadoria/foto/{{ f.foto_id }}.jpg?v={{ f.versao }}" data-cu-legenda="{{ f.rotulo }} · {{ g.titulo }}" aria-label="Ampliar a foto: {{ f.rotulo }}"><img class="cu-img" loading="lazy" src="{{ raiz }}/t/pcm/pecas/inventario/curadoria/foto/{{ f.foto_id }}.jpg?mini=1&amp;v={{ f.versao }}" alt=""></button>
+              {% else %}<span class="cu-sem-foto mudo">{{ f.rotulo }}: foto ainda não chegou</span>{% endif %}
+              {% endfor %}
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+      </details>
+      {% endif %}
     </div>
     <aside class="inv-card inv-lado" aria-label="Regras do inventário">
       <div class="inv-card-cab"><h3>Regras</h3></div>
@@ -680,4 +700,22 @@
 {% endif %}
 {% endif %}
 </div>
+{% if fotos_tecnico %}
+{# a caixa da foto, a mesma da Curadoria (01/12/2026): uma só para a página; a foto inteira só é pedida ao abrir #}
+<dialog class="cu-caixa" id="cu-caixa" aria-labelledby="cu-caixa-legenda">
+  <div class="cu-caixa-in">
+    <figure class="cu-caixa-fig">
+      <img class="cu-caixa-img" id="cu-caixa-img" alt="">
+      <figcaption class="cu-caixa-legenda" id="cu-caixa-legenda"></figcaption>
+    </figure>
+    <div class="cu-caixa-acoes">
+      <button type="button" class="cu-caixa-bt" data-cu-anterior aria-label="Foto anterior da mesma linha">Anterior</button>
+      <span class="cu-caixa-conta" id="cu-caixa-conta" aria-live="polite"></span>
+      <button type="button" class="cu-caixa-bt" data-cu-proxima aria-label="Próxima foto da mesma linha">Próxima</button>
+      <button type="button" class="cu-caixa-bt" data-cu-fechar aria-label="Fechar a foto" autofocus>Fechar</button>
+    </div>
+  </div>
+</dialog>
+<script src="{{ url_for('static', filename='pcm-fotos.js') }}"></script>
+{% endif %}
 {% endblock %}

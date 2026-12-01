@@ -475,3 +475,17 @@ def test_o_leitor_conferido_do_banco(app):
     finally:
         app.extensions.pop("nexus_dados_sessao", None)
         AU.limpar()
+
+
+def test_a_tela_que_nao_monta_diz_o_erro_em_vez_do_500(au, monkeypatch):
+    """01/12/2026: no ar a tela dava 500 em todo filtro, até no que não traz linha, e no PC abria: sem o erro na tela não
+    havia como saber o que só o servidor tinha. Agora a tela abre com o tipo e a mensagem do erro, sem número nem selo
+    (como o livro que não se leu), e o erro vai ao log com o traceback."""
+    def quebra(cfg, args, b=None):
+        raise KeyError("campo_de_mentira")
+    monkeypatch.setattr(P, "montar", quebra)
+    r = _pcm(au, monkeypatch).get(TELA)
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200
+    assert "KeyError" in html and "campo_de_mentira" in html
+    assert 'aria-label="Resumo das usinas"' not in html

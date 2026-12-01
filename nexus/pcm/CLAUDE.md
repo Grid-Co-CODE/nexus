@@ -672,6 +672,8 @@ PCM"; a prévia com os dados reais foi aprovada no mesmo dia. Desenho e plano: `
     (`lista_para_o_app`): o cliente do cadastro; sem ele, o das outras usinas do mesmo 1º nó do local no Fracttal (quando é um
     só); sem nenhum, o próprio nó. Vai junto de cada marcação; quando o cadastro mudou depois da última, a tela avisa e o botão
     "Atualizar a lista do App" (`POST /t/pcm/pecas/usinas/lista`, quem pode programar) a grava sem marcação nem decisão.
+  - **A tela que não monta diz o erro** (01/12/2026): no ar ela dava 500 em todo filtro, até no que não traz linha, e no PC
+    abria. Agora abre sem número nem selo, com "A tela não montou (Tipo: mensagem)" no aviso do livro e o traceback no log.
   - **Provar:** `tests/test_pcm_almox_usinas.py` (o contrato, o catálogo e o radar, marcar e desmarcar, as recusas, quem pode, o
     outro site, a tela, o livro que não se lê e o banco falso; da revisão: o nome dos Técnicos por usina, o nome que não
     congela, a fora da lista, a regra sobre o livro relido, o Nada mudou e o leitor conferido). Na cópia de prova,
@@ -908,10 +910,10 @@ script desliga o filtro só na cópia e deixa a sigla `TST` para ele), com o liv
 
 **Falta:**
 - O lado do App da revisão de 30/10/2026 (a sessão do App monta pelo contrato `_propostas/inventario-contagens/REVISAO-2026-10-30.md`):
-  ler os pedidos de recontagem (o da peça e o da contagem inteira) e mostrá-los ao técnico, mandar as fotos ao Nexus (a rota está
-  pronta desde 30/10/2026, `fotos_app.py`) e a aba Avariados. Até lá o App de hoje (v321) não faz nenhum dos três, e as telas dizem
-  isso sozinhas, pela versão do livro (`leitura._o_que_o_app_faz`); quando o App publicar as cinco colunas, os textos mudam sem
-  deploy nem chave.
+  ler os pedidos de recontagem (o da peça e o da contagem inteira) e mostrá-los ao técnico e a aba Avariados. As fotos o App
+  manda desde a v323 (04/11/2026; em 01/12, cerca de 150, todas aceitas): a da peça fora do catálogo, as dos dados dela e a
+  do almoxarifado vazio; a peça do catálogo é contagem cega, sem câmera, de propósito. As telas dizem o que o App faz pela
+  versão do livro (`leitura._o_que_o_app_faz`), sem deploy nem chave.
 - A tela da contagem no App (a sessão do App constrói pelo contrato).
 - A prova no Fracttal de verdade (TESTE - PA, lendo de volta) do lote dos acordados de 11/11/2026: o fim da gravação de uma
   contagem mandando a régua acordada (a peça recém-ligada, de 0 e 0 para o acordado) e o botão "Gravar no Fracttal todos os
@@ -1632,7 +1634,10 @@ branco não é pendência, nem a avariada sem o ID E sem o Código da peça boa 
 - **A foto** fica fora do banco: `<NEXUS_DADOS>/almox_inventario/fotos/<nome_da_foto(chave)>.jpg` (SHA-1 da chave que o App põe em
   `Foto` ou em "Fotos dos dados"; o nome nunca é caminho) e a miniatura de 160 px em `mini/<nome>.jpg`, servidas em
   `.../curadoria/foto/<nome>.jpg` (`?mini=1`, a miniatura) atrás do login, só para quem `pode_programar`. Sem a foto, a tela diz
-  "sem foto".
+  "sem foto". **Onde aparecem** (01/12/2026, "as fotos que o técnico tira na hora de fazer inventário não estão
+  aparecendo"): na Curadoria, enquanto a contagem está aberta, e na etapa Contagem de cada contagem, aberta ou gravada, no
+  cartão "Fotos do técnico" (`curadoria.fotos_da_contagem`, uma entrada por linha do App com foto, só para quem revisa). Até
+  ali a contagem gravada não mostrava foto em tela nenhuma. Prova: `tests/test_pcm_inventario_fotos_contagem_01_12.py`.
 - **As fotos chegam pela rota assinada** `POST <raiz>/t/pcm/pecas/inventario/foto` (`fotos_app.py`, 30/10/2026; endpoint
   `torre_pcm.inventario_foto_receber`, em `auth.ROTAS_PUBLICAS`, só POST): multipart com `chave` (a mesma do livro), `ts` (segundos
   Unix), `assinatura` e o arquivo `foto`. Chave da assinatura = HMAC-SHA256(NEXUS_PESSOA_HMAC, `"nexus:pcm:fotos-inventario"`);

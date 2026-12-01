@@ -581,6 +581,28 @@ def _fotos_da_linha(cfg, l: dict) -> list[dict]:
     return out
 
 
+# o título de cada grupo de fotos na tela da contagem, pelo "Tipo" da linha do App
+_TITULO_DO_TIPO = {"fora_do_catalogo": "Fora do catálogo", "vazio": "Almoxarifado vazio", "avariado": "Avariada",
+                   "identificar": "Genérico a identificar", "item": "Peça"}
+
+
+def fotos_da_contagem(cfg, linhas: list[dict]) -> list[dict]:
+    """As fotos que o técnico mandou numa contagem, uma entrada por linha do App que tem foto: `{"titulo", "fotos"}` (as de
+    `_fotos_da_linha`). 01/12/2026: o App manda desde 04/11 a foto da peça fora do catálogo, as dos dados dela e a do
+    almoxarifado vazio, e o Nexus só as mostrava na Curadoria, com a contagem aberta; depois de gravada, nenhuma tela as
+    mostrava ("as fotos que o técnico tira na hora de fazer inventário não estão aparecendo")."""
+    out = []
+    for l in linhas or []:
+        fotos = _fotos_da_linha(cfg, l)
+        if not fotos:
+            continue
+        tipo = _txt(l.get("Tipo")).lower()
+        titulo = _TITULO_DO_TIPO.get(tipo, "Linha do App")
+        detalhe = "" if tipo == "vazio" else (_txt(l.get("Descrição")) or _txt(l.get("Código")))
+        out.append({"titulo": f"{titulo}: {detalhe}" if detalhe else titulo, "fotos": fotos})
+    return out
+
+
 # ── as pendências ────────────────────────────────────────────────────────────────────────────────────────────────────
 _BRT = timezone(timedelta(hours=-3))
 
