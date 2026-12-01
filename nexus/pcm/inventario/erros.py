@@ -56,6 +56,9 @@ def resposta(ex: Exception, *, ao: str | None = None) -> tuple[int, str]:
             if ao == "transferencia":
                 return 502, ("Não consegui falar com o Fracttal agora (rede). Se foi no Transferir, ele pode ter transferido: "
                              "recarregue a página e confira as últimas transferências antes de repetir.")
+            if ao == "ligacao":
+                return 502, ("Não consegui falar com o Fracttal agora (rede). Ele pode ter ligado alguma peça: recarregue a "
+                             "página, que relê o almoxarifado, antes de repetir.")
             if ao == "cadastro":
                 return 502, ("Não consegui falar com o Fracttal agora (rede). Se a peça chegou a ser criada, o código ficou "
                              "reservado nesta linha e tentar de novo, com os mesmos dados, não cria outra. Nada foi decidido.")

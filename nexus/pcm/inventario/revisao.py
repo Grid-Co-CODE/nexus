@@ -296,18 +296,19 @@ ROTULO_EVENTO = {"contagem_recebida": "Contagem recebida", "aprovada": "Aprovada
                  "transferencia_vinculo": "Peça vinculada para a transferência", "transferencia_saida": "Transferência: saída",
                  "transferencia_entrada": "Transferência: entrada", "transferencia_falha": "Transferência não feita",
                  "transferencia_travada": "Transferência sem resposta (confira no Fracttal)",
-                 "contagem_cancelada": "Contagem cancelada", "contagem_concluida": "Contagem concluída sem alteração"}
+                 "contagem_cancelada": "Contagem cancelada", "contagem_concluida": "Contagem concluída sem alteração",
+                 "peca_ligada": "Peça ligada ao almoxarifado", "peca_ligada_falha": "Peça não ligada"}
 # o selo de cada evento, pelas quatro famílias do mockup do Spare Parts (Levi, 27/10/2026): a gravação no Fracttal em verde, a
 # curadoria em âmbar, a aprovação e a revisão em azul, o conflito e o erro em vermelho. A cor só reforça a palavra (o rótulo)
 SELO_EVENTO = {"peca_gravada": "ok", "regua_gravada": "ok", "curadoria": "alerta", "conflito": "critico", "erro": "critico",
                "requisicao_aceita": "ok", "requisicao_aceita_sozinha": "ok", "requisicao_recusada": "alerta",
                "requisicao_falha": "critico", "requisicao_travada": "critico", "transferencia_vinculo": "ok",
                "transferencia_saida": "ok", "transferencia_entrada": "ok", "transferencia_falha": "critico",
-               "transferencia_travada": "critico"}
+               "transferencia_travada": "critico", "peca_ligada": "ok", "peca_ligada_falha": "critico"}
 # o aceite da requisição leva no `dados` cifrado a OS e a curva, não um motivo (12/11/2026), e a transferência o código, o outro
 # almoxarifado e a referência do PCM: a linha não diz "motivo cifrado"
 _SEM_MOTIVO = frozenset({"requisicao_aceita", "requisicao_aceita_sozinha", "transferencia_vinculo", "transferencia_saida",
-                         "transferencia_entrada"})
+                         "transferencia_entrada", "peca_ligada"})
 
 
 def _retorno(tipo: str, movimento: str, codigo: str) -> str:
@@ -332,8 +333,10 @@ def _retorno(tipo: str, movimento: str, codigo: str) -> str:
         return "não aceita"
     if tipo == "requisicao_travada":
         return "travada: confira no Fracttal"
-    if tipo == "transferencia_vinculo":
+    if tipo in ("transferencia_vinculo", "peca_ligada"):
         return "vínculo criado com 0 e 0"
+    if tipo == "peca_ligada_falha":
+        return "não ligada"
     if tipo in ("transferencia_saida", "transferencia_entrada"):
         return f"movimento {movimento}" if movimento else "transferida"
     if tipo == "transferencia_falha":

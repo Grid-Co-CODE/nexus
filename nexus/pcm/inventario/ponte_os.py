@@ -414,6 +414,55 @@ def transferir():
     return _falhou_ou(_com_o_fracttal(TRANSFERIR, fazer, ao="transferencia"), TRANSFERIR, "pcm_transferir_aviso")
 
 
+# ── ligar peças do catálogo a um almoxarifado (01/12/2026) ───────────────────────────────────────────────────────────────
+# A página fica em /t/pcm/pecas/ligar (`ligar_pecas.registrar`) e pede aqui, com o login do Fracttal de quem está nela: a lista dos
+# almoxarifados (a mesma da Transferência), as peças do catálogo que ainda não estão ligadas ao escolhido e o Ligar. As recusas
+# são as de toda rota da ponte (`_com_o_fracttal`). O Ligar só roda no servidor.
+LIGAR = "/t/pcm/pecas/ligar"
+
+
+@bp.route("/ligar/almoxarifados")
+def ligar_almoxarifados():
+    """Os almoxarifados ativos do Fracttal: `{"ok", "almoxarifados": [{"id", "nome", "cliente", "teste"}]}`."""
+    from . import transferencia as T
+    cfg = current_app.config
+    r = _com_o_fracttal(LIGAR, lambda est: {"lista": T.opcoes(T.contexto(cfg, est))})
+    if not isinstance(r, dict):
+        return r
+    return _json({"ok": True, "almoxarifados": [{"id": a["id"], "nome": a["nome"], "cliente": a["cliente"],
+                                                 "teste": a["teste"]} for a in r["lista"]]}, 200)
+
+
+@bp.route("/ligar/pecas")
+def ligar_pecas_lista():
+    """As peças do catálogo do App que ainda não estão ligadas ao almoxarifado (`?almox=<id>`), lido no Fracttal na hora:
+    `{"ok", "pecas": [{"id", "codigo", "nome"}], "max"}`."""
+    from . import ligar_pecas as LP
+    almox = request.args.get("almox")
+    r = _com_o_fracttal(LIGAR, lambda est: {"pecas": LP.pecas_para_ligar(est, LP.nomes_do_app().get("itens", {}), almox)})
+    if not isinstance(r, dict):
+        return r
+    return _json({"ok": True, "pecas": r["pecas"], "max": LP.MAX_POR_VEZ}, 200)
+
+
+@bp.route("/ligar", methods=["POST"])
+def ligar_pecas():
+    """O Ligar (`ligar_pecas.ligar`): `{"almox", "itens": [id, ...]}`. Relê e valida, liga uma a uma e relê, no login de quem
+    apertou. Só no servidor, antes de qualquer leitura."""
+    from . import ligar_pecas as LP
+    from . import transferencia as T
+    cfg, corpo = current_app.config, _corpo_json()
+
+    def fazer(est):
+        LP.so_no_servidor(cfg)
+        try:
+            return LP.ligar(cfg, est, T.contexto(cfg, est), corpo.get("almox"), corpo.get("itens") or [],
+                            quem_=quem.colunas(cfg, quem.do_pedido()))
+        except LP.Falhou as ex:
+            return {"falhou": ex.mensagem, "status": ex.status}
+    return _falhou_ou(_com_o_fracttal(LIGAR, fazer, ao="ligacao"), LIGAR, "pcm_ligar_aviso")
+
+
 # ── a gravação da contagem no Fracttal: gravar, continuar, encerrar (Task 7) ─────────────────────────────────────────────
 # Respostas em `{"ok", "erro"?, "login"?, "mensagem"?, "estado"?}`. Além do `_barrar` (403), a gravação confere a PESSOA: ela vai
 # no nome de quem aprova (`pessoa_hmac`), então a senha de administrador, que não é uma pessoa, leva 409; e a conta do Fracttal

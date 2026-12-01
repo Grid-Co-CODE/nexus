@@ -3,7 +3,7 @@
    na aba delas (`?aba=`), e as quatro do inventário (Inventário, Mínimo e máximo, Curadoria, Auditoria) ficam juntas logo
    depois, com a de agora marcada (`aba_inventario`, que a página põe antes de incluir; sem ela, o Inventário). A tela
    principal (almoxarifado.html) troca as suas quatro no lugar, por JavaScript, e põe as do inventário como link. A das
-   Requisições, a das Usinas e almoxarifados e a do Transferir (12/11/2026) vêm por último, também como link. `a_revisar`:
+   Requisições, a das Usinas e almoxarifados, a do Transferir (12/11/2026) e a do Ligar peças (01/12/2026) vêm por último, também como link. `a_revisar`:
    quantas contagens esperam o PCM (a lista do Inventário). #}
 {% set _aba = aba_inventario or 'inventario' %}
 <nav class="alm-abas" role="tablist" aria-label="Partes do almoxarifado">
@@ -20,6 +20,8 @@
   <a class="alm-aba" role="tab" aria-selected="{{ 'true' if _aba == 'usinas' else 'false' }}" href="{{ raiz }}/t/pcm/pecas/usinas">Usinas e almoxarifados</a>
   {# transferir peça entre almoxarifados do mesmo cliente (12/11/2026): a peça guardada que muda de lugar #}
   <a class="alm-aba" role="tab" aria-selected="{{ 'true' if _aba == 'transferir' else 'false' }}" href="{{ raiz }}/t/pcm/pecas/transferir">Transferir</a>
+  {# ligar peças do catálogo a um almoxarifado (01/12/2026): o almoxarifado novo nasce vazio no Fracttal #}
+  <a class="alm-aba" role="tab" aria-selected="{{ 'true' if _aba == 'ligar' else 'false' }}" href="{{ raiz }}/t/pcm/pecas/ligar">Ligar peças</a>
 </nav>
 <script>
   // no celular a fila das onze abas rola por dentro e a de agora (o Inventário é a 5ª, o Transferir a 11ª) ficava fora da tela:

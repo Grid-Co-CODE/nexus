@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block titulo %}Ligar peças · Almoxarifado{% endblock %}
+{% block conteudo %}
+{% from "_explica.html" import explica %}
+<link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='engenharia.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='pcm.css') }}">
+{# PCM → Almoxarifado → Ligar peças (01/12/2026): o almoxarifado novo nasce vazio no Fracttal, e o inventário do App só lista a
+   peça ligada. A casca: a lista dos almoxarifados, as peças do catálogo que faltam e o Ligar vêm da ponte do login do Fracttal
+   (/os/_nexus/inventario/ligar, o cookie dele só chega em /os), por pcm-ligar-pecas.js; as Últimas ligações saem do livro do
+   inventário, aqui. As regras estão em nexus/pcm/inventario/ligar_pecas.py. #}
+<div class="pg alm inv rq tr lg">
+<p class="gc-eyebrow">PCM · Almoxarifado</p>
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">Ligar peças</h1>
+{% call explica('Entenda esta tela') %}<p><b>Para que serve.</b> Ligar peças do catálogo a um almoxarifado no Fracttal, sem sair
+  do Nexus. O almoxarifado novo nasce vazio, e o inventário do App de Campo só mostra a peça ligada: sem nenhuma, o técnico vê
+  "Almoxarifado vazio" e não acha a peça para baixar na OS.</p>
+<p><b>Entra com 0.</b> A peça é ligada com saldo, mínimo e máximo 0. O saldo de verdade vem da contagem do inventário, e o
+  mínimo e máximo, do Mínimo e máximo.</p>
+<p><b>De onde vem.</b> Os almoxarifados e as peças já ligadas são lidos no Fracttal agora, com o seu login; a lista mostra só as
+  peças do catálogo do App que ainda não estão ligadas ao escolhido. Até {{ max_por_vez }} peças por vez: cada uma é um pedido
+  ao Fracttal, e a cota é da empresa inteira.</p>
+<p><b>Não passa:</b> o almoxarifado inativo, o que está em ajuste ou inventário aberto no Fracttal e o que tem uma contagem sendo
+  gravada. O Nexus relê o almoxarifado depois e só dá por ligada a peça que aparece lá.</p>{% endcall %}</div>
+{% set aba_inventario = 'ligar' %}
+{% include "pcm/_almox_abas.html" %}
+{% if aviso %}<div class="{{ 'cn-certo' if aviso.ok else 'cn-erro cn-aviso' }}" role="status"><span><b>{{ aviso.texto }}</b></span></div>{% endif %}
+{% if not pode %}
+<div class="inv-vazio"><p><b>Ligar peças a um almoxarifado é do setor PCM:</b> grava no Fracttal com o login de quem liga.</p></div>
+{% elif not com_pessoa %}
+<div class="cn-erro cn-aviso" role="status"><span><b>Para ligar peças, entre no Nexus pelo Fracttal.</b> A ligação usa o login do
+  Fracttal de quem liga, e a senha de administrador não tem esse login.</span></div>
+{% else %}
+<section class="inv-card">
+<div class="inv-card-cab"><h3>Ligar ao almoxarifado</h3><span class="inv-card-nota">até {{ max_por_vez }} peças por vez</span></div>
+<form class="tr-form lg-form" data-lg-form novalidate data-lg-max="{{ max_por_vez }}"
+      data-lg-almox="{{ raiz }}/os/_nexus/inventario/ligar/almoxarifados"
+      data-lg-pecas="{{ raiz }}/os/_nexus/inventario/ligar/pecas"
+      data-lg-ligar="{{ raiz }}/os/_nexus/inventario/ligar">
+  <div class="tr-campo"><label class="gc-rotulo" for="lg-almox">Almoxarifado</label>
+    <select class="gc-campo" id="lg-almox" name="almox" required disabled><option value="">Lendo os almoxarifados no Fracttal…</option></select></div>
+  <div class="tr-campo"><label class="gc-rotulo" for="lg-busca">Buscar peça (código ou nome)</label>
+    <input class="gc-campo" id="lg-busca" type="search" autocomplete="off" disabled placeholder="Escolha o almoxarifado antes"></div>
+  <p class="alm-det lg-conta" data-lg-conta aria-live="polite"></p>
+  <ul class="lg-lista" data-lg-lista aria-label="Peças do catálogo que ainda não estão ligadas"></ul>
+  <div class="tr-botoes">
+    <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit" data-lg-btn disabled>Ligar as peças marcadas</button>
+  </div>
+  <p class="rq-erro" data-lg-erro role="alert" hidden></p>
+</form>
+</section>
+<script src="{{ url_for('static', filename='pcm-ligar-pecas.js') }}"></script>
+{% endif %}
+
+<section class="inv-card">
+<div class="inv-card-cab"><h3>Últimas ligações</h3><span class="inv-card-nota">do livro do Nexus, a mais nova primeiro</span></div>
+{% if historico.erro %}<div class="cn-erro cn-aviso" role="status"><span><b>{{ historico.erro }}</b></span></div>
+{% elif historico.linhas %}
+<div class="inv-tw"><table class="alm-t inv-t">
+  <thead><tr><th>Quando</th><th>Almoxarifado</th><th>Peça</th><th>Situação</th></tr></thead>
+  <tbody>{% for x in historico.linhas %}
+  <tr><td data-r="Quando"><span class="alm-v">{{ x.quando_txt or '?' }}</span></td>
+    <td data-r="Almoxarifado"><span class="alm-v">{{ x.almox }}</span></td>
+    <td data-r="Peça"><span class="alm-v"><span class="alm-cod">{{ x.peca }}</span> {{ x.peca_nome }}</span></td>
+    <td data-r="Situação"><span class="alm-v"><span class="inv-selo inv-selo--{{ 'ok' if x.ok else 'critico' }}">{{ x.situacao }}</span></span></td></tr>
+  {% endfor %}</tbody></table></div>
+{% else %}<div class="inv-vazio"><p>Nenhuma peça ligada pelo Nexus ainda.</p></div>{% endif %}
+</section>
+</div>
+{% endblock %}

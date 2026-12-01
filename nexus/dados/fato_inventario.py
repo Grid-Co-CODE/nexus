@@ -97,7 +97,10 @@ TIPOS_EVENTO = ("contagem_recebida", "aprovada", "peca_gravada", "conflito", "er
                 # a contagem concluída sem alteração (23/11/2026, o PCM: "salvar mesmo com a usina zerada"): nenhuma peça do
                 # lote mexe no estoque, e o PCM a dá por feita. Nada vai ao Fracttal; conta como a última contagem do
                 # almoxarifado, como a gravada
-                "contagem_concluida")
+                "contagem_concluida",
+                # a peça do catálogo ligada a um almoxarifado pelo Nexus (01/12/2026, PCM → Almoxarifado → Ligar peças; os
+                # almoxarifados da Apolo nasceram vazios): a ligação confirmada pela releitura, e a que o Fracttal não fez
+                "peca_ligada", "peca_ligada_falha")
 # os eventos que levam o motivo ao técnico: o App mostra o pedido de recontagem (a da peça e a da contagem inteira); a peça
 # tirada e o número corrigido não voltam ao técnico
 TIPOS_MOTIVO_TECNICO = ("recontagem_pedida", "recontagem_item_pedida")
