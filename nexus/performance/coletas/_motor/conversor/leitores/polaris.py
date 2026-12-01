@@ -117,6 +117,15 @@ DISPOSITIVO = {
     "Canarana 1": CANARANA_SN,
     "Caxambu": {"inverter(mbus-2)": "Inversor 1.2"},
 }
+# Junco (Levi, 01/12/2026: "Conversor não reconhece esse formato de junco"): o portal chama as instalações de "Junco 1",
+# "Junco 2-1", "Junco 2-2" e "Junco 2-3", todas na aba Junco, e o dispositivo de "TR2-INV-4" (TR = transformador; o
+# inversor é o número do fim). O grupo da coluna é a UG do cadastro (Junco 1 = UG 01 = 1.x, Junco 2.1 = UG 02 = 2.x,
+# Junco 2.2 = 3.x, Junco 2.3 = 4.x). Conferido ao centavo: "Relatório de inversor_27-11-2026 (3)" da Junco 2-1 =
+# Inversor 2.1 a 2.4 do BD em 27/11 (1930,2 / 1911,39 / 1926,6 / 1967,13).
+GRUPO_INSTALACAO = {"junco 1": ("Junco", 1), "junco 2-1": ("Junco", 2), "junco 2-2": ("Junco", 3),
+                    "junco 2-3": ("Junco", 4)}
+PLANTA.update({k: aba for k, (aba, _) in GRUPO_INSTALACAO.items()})
+_NUM_FIM = re.compile(r"inv(?:ersor|erter)?[\s_.\-]*0*(\d{1,3})$")
 # Sem o BD lido, o grupo das colunas de inversor (a aba é a fonte de verdade quando existe)
 GRUPO_2 = ("Boa Esperança do Sul 2", "Santarém 2", "Aparecida do Taboado 2")
 
@@ -345,13 +354,17 @@ class RelatorioInversor(Leitor):
                 avisos.append("%s: dispositivo %r fora do de-para por S/N — ficou de fora" % (aba, dev))
                 continue
             else:
+                grupo = GRUPO_INSTALACAO.get(norm(planta))
                 n = _numero(dev)
+                if grupo:
+                    m = _NUM_FIM.search(norm(dev))        # "TR2-INV-4": o 2 é o transformador, o inversor é o 4
+                    n = int(m.group(1)) if m else n
                 if not n:
                     extra = " (MBUS-N é o endereço Modbus, não o número do inversor)" if "mbus" in norm(dev) else ""
                     avisos.append("%s: dispositivo %r sem número de inversor reconhecível%s — ficou de fora"
                                   % (aba, dev, extra))
                     continue
-                col = _coluna_inversor(aba, n, ctx)
+                col = ("Inversor %d.%d" % (grupo[1], n)) if grupo and grupo[0] == aba else _coluna_inversor(aba, n, ctx)
                 if not col:
                     avisos.append("%s: a aba tem inversores de vários grupos; %r não diz qual — ficou de fora"
                                   % (aba, dev))
