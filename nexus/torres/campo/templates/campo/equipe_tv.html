@@ -26,8 +26,9 @@
    (`campo/equipe/parede.py`, a mesma fotografia que pinta as usinas), à direita o mapa de verdade. As letras seguem a
    altura da tela (o mesmo desenho em 1920 x 1080 e em 3840 x 2160). A rota é a do mapa: o mesmo portão, quem vê é o
    mesmo, e cada abertura vai ao registro da LGPD. #}
-<body class="eqtv-pagina">
-<div class="eqtv" data-eq-tv data-recarrega-s="{{ recarrega_s }}" data-saude="{{ url_for('casca.saude') }}">
+{# o cabeçalho e as duas listas da direita, em macros (01/12/2026): a de 1 tela os põe onde sempre esteve; a de 6 telas põe o cabeçalho no
+   alto do mapa e as duas listas, cada uma na sua tela #}
+{% macro cabecalho() %}
   <header class="eqtv-cab">
     <div class="eqtv-titulo">
       <p class="gc-eyebrow">Nexus · {{ torre.nome }}</p>
@@ -41,7 +42,52 @@
     </div>
     <a class="gc-btn gc-btn--contorno eqtv-sair" href="{{ url_for('torre_campo.equipe', **q_sair) }}">Sair do vídeo wall</a>
   </header>
-  <main class="eqtv-meio eqtv-tres">
+{% endmacro %}
+{% macro lista_ocorrencias() %}
+      <div class="eqtv-lista eqtv-lista--mao">
+        <ol class="eqtv-tl-lista">
+          {% for o in recentes %}
+          <li class="eqtv-tl-item" data-tv-uid="{{ o.uid }}" tabindex="0"><time>{{ o.quando }}</time>
+            <div class="eqtv-ev eqtv-ev--{{ o.tom }}">
+              <div class="eqtv-ev-corpo">
+                <p><b>{% if o.codigo %}{{ o.codigo }} {% endif %}{{ o.usina }}</b> <span class="eqtv-ev-ha">há {{ o.ha }}</span></p>
+                <p class="eqtv-ev-txt">{{ o.texto }}</p>
+                <p class="eqtv-ev-nota">{% if o.nota %}{{ o.nota }} · {% endif %}{{ o.os }}</p>
+                {% for x in o.tecnicos %}<span class="eqtv-tec eqtv-tec--{{ x.tipo }}"><i class="ph ph-{{ 'map-pin' if x.tipo == 'na_usina' else 'navigation-arrow' }}" aria-hidden="true"></i>{{ x.texto }}</span>{% endfor %}
+              </div>
+            </div></li>
+          {% else %}
+          <li class="eqtv-vazio">{{ 'Nenhuma ocorrência aberta no COS agora.' if p.ligada else 'Sem a leitura do COS agora.' }}</li>
+          {% endfor %}
+        </ol>
+      </div>
+      <p class="eqtv-nota-tec">O técnico aparece quando o Nexus Field dele está na usina ou indo para ela.</p>
+{% endmacro %}
+{% macro lista_tecnicos() %}
+        {# uma lista só, pelo horário, com a hora na lateral como as ocorrências (27/11/2026, Levi: "Não separe por tema.
+           Faça que nem nas ocorrências") #}
+        <div class="eqtv-lista eqtv-lista--mao">
+          <ol class="eqtv-tl-lista">
+            {% for x in visao_tec %}
+            <li class="eqtv-tl-item eqtv-tecv" data-tv-pid="{{ x.pid }}"{% if x.uid %} data-tv-uid="{{ x.uid }}"{% endif %} tabindex="0"><time>{{ x.quando or '—' }}</time>
+              <div class="eqtv-ev eqtv-ev--{{ x.tom }}">
+                <div class="eqtv-ev-corpo">
+                  <p><b>{{ x.nome }}</b>{% if x.equipe %} <span class="eqtv-ev-ha">{{ x.equipe }}</span>{% endif %}</p>
+                  <p class="eqtv-ev-txt">{{ x.texto }}</p>
+                  {% if x.oc %}<p class="eqtv-ev-nota">ocorrência aberta: {{ x.oc }}</p>{% endif %}
+                </div>
+                <span class="cn-pill cn-{{ x.tom }}">{{ x.rotulo }}</span>
+              </div></li>
+            {% else %}
+            <li class="eqtv-vazio">Nenhum técnico com o Nexus Field agora.</li>
+            {% endfor %}
+          </ol>
+        </div>
+{% endmacro %}
+<body class="eqtv-pagina">
+<div class="eqtv{% if seis %} eqtv--seis{% endif %}" data-eq-tv data-recarrega-s="{{ recarrega_s }}" data-saude="{{ url_for('casca.saude') }}">
+  {% if not seis %}{{ cabecalho() }}{% endif %}
+  <main class="eqtv-meio {{ 'eqtv-seis' if seis else 'eqtv-tres' }}">
     <section class="eqtv-cos" aria-label="Ocorrências abertas no COS">
       <header class="eqtv-cos-cab">
         <div><p class="gc-eyebrow">COS · Ocorrências abertas</p><h2>Usinas com problema agora</h2></div>
@@ -90,6 +136,7 @@
        Chuva, Equipes; Levi: "a cada 20 segundos vai mudar"); o clique numa usina, num cartão ou num evento dá o zoom, e o
        Brasil inteiro volta pelo botão ou sozinho ("é importante ter um botão para voltar pro mapa") #}
     <section class="eqtv-mapa" aria-label="O mapa" data-tv-giro-s="{{ giro_s }}">
+      {% if seis %}{{ cabecalho() }}{% endif %}
       <header class="eqtv-mapa-cab">
         {# abre com o foco nas usinas (27/11/2026, Levi: "Eu quero que abra focado nas usinas [...] ênfase em usinas"): a
            usina vira a bolinha na cor do estado, e o técnico fica menor #}
@@ -127,6 +174,20 @@
        duas opções"): abre nas Ocorrências; a troca fica no navegador (a tela se relê a cada 2 min). O cabeçalho é só o
        título e os botões (27/11/2026, Levi: "não precisa explicar da mais nova para a mais antiga. Isso aí tá óbvio [...]
        Bote só ocorrências mais recentes COS. E os botões, acabou") #}
+    {# as 6 telas (01/12/2026, Levi: "As 2 da direita ficariam ali pelas ocorrências mais recentes e localização dos
+       técnicos"): as duas listas ao mesmo tempo, as ocorrências na tela de cima e os técnicos na de baixo, sem a troca #}
+    {% if seis %}
+    <section class="eqtv-tl eqtv-tl--oc" aria-label="Ocorrências mais recentes do COS">
+      <header class="eqtv-cos-cab"><div><h2>Ocorrências mais recentes <span class="eqtv-fonte">COS</span></h2></div></header>
+      <div class="eqtv-visao" data-tv-visao-so="ocorrencias">
+{{ lista_ocorrencias() }}      </div>
+    </section>
+    <section class="eqtv-tl eqtv-tl--tec" aria-label="Técnicos agora">
+      <header class="eqtv-cos-cab"><div><h2>Técnicos agora <span class="eqtv-fonte">Nexus Field</span></h2></div></header>
+      <div class="eqtv-visao" data-tv-visao-so="tecnicos">
+{{ lista_tecnicos() }}      </div>
+    </section>
+    {% else %}
     <section class="eqtv-tl" aria-label="Ocorrências e técnicos" data-tv-visao="ocorrencias">
       <header class="eqtv-cos-cab"><div>
         <h2 data-tv-visao-so="ocorrencias">Ocorrências mais recentes <span class="eqtv-fonte">COS</span></h2><h2 data-tv-visao-so="tecnicos" hidden>Técnicos agora <span class="eqtv-fonte">Nexus Field</span></h2></div>
@@ -135,47 +196,13 @@
           <button type="button" data-tv-visao-bt="tecnicos" aria-pressed="false">Técnicos</button>
         </div></header>
       <div class="eqtv-visao" data-tv-visao-so="ocorrencias">
-      <div class="eqtv-lista eqtv-lista--mao">
-        <ol class="eqtv-tl-lista">
-          {% for o in recentes %}
-          <li class="eqtv-tl-item" data-tv-uid="{{ o.uid }}" tabindex="0"><time>{{ o.quando }}</time>
-            <div class="eqtv-ev eqtv-ev--{{ o.tom }}">
-              <div class="eqtv-ev-corpo">
-                <p><b>{% if o.codigo %}{{ o.codigo }} {% endif %}{{ o.usina }}</b> <span class="eqtv-ev-ha">há {{ o.ha }}</span></p>
-                <p class="eqtv-ev-txt">{{ o.texto }}</p>
-                <p class="eqtv-ev-nota">{% if o.nota %}{{ o.nota }} · {% endif %}{{ o.os }}</p>
-                {% for x in o.tecnicos %}<span class="eqtv-tec eqtv-tec--{{ x.tipo }}"><i class="ph ph-{{ 'map-pin' if x.tipo == 'na_usina' else 'navigation-arrow' }}" aria-hidden="true"></i>{{ x.texto }}</span>{% endfor %}
-              </div>
-            </div></li>
-          {% else %}
-          <li class="eqtv-vazio">{{ 'Nenhuma ocorrência aberta no COS agora.' if p.ligada else 'Sem a leitura do COS agora.' }}</li>
-          {% endfor %}
-        </ol>
-      </div>
-      <p class="eqtv-nota-tec">O técnico aparece quando o Nexus Field dele está na usina ou indo para ela.</p>
+{{ lista_ocorrencias() }}
       </div>
       <div class="eqtv-visao" data-tv-visao-so="tecnicos" hidden>
-        {# uma lista só, pelo horário, com a hora na lateral como as ocorrências (27/11/2026, Levi: "Não separe por tema.
-           Faça que nem nas ocorrências") #}
-        <div class="eqtv-lista eqtv-lista--mao">
-          <ol class="eqtv-tl-lista">
-            {% for x in visao_tec %}
-            <li class="eqtv-tl-item eqtv-tecv" data-tv-pid="{{ x.pid }}"{% if x.uid %} data-tv-uid="{{ x.uid }}"{% endif %} tabindex="0"><time>{{ x.quando or '—' }}</time>
-              <div class="eqtv-ev eqtv-ev--{{ x.tom }}">
-                <div class="eqtv-ev-corpo">
-                  <p><b>{{ x.nome }}</b>{% if x.equipe %} <span class="eqtv-ev-ha">{{ x.equipe }}</span>{% endif %}</p>
-                  <p class="eqtv-ev-txt">{{ x.texto }}</p>
-                  {% if x.oc %}<p class="eqtv-ev-nota">ocorrência aberta: {{ x.oc }}</p>{% endif %}
-                </div>
-                <span class="cn-pill cn-{{ x.tom }}">{{ x.rotulo }}</span>
-              </div></li>
-            {% else %}
-            <li class="eqtv-vazio">Nenhum técnico com o Nexus Field agora.</li>
-            {% endfor %}
-          </ol>
-        </div>
+{{ lista_tecnicos() }}
       </div>
     </section>
+    {% endif %}
   </main>
 </div>
 <script src="{{ url_for('static', filename='campo-videowall.js') }}"></script>

@@ -2243,6 +2243,29 @@ da tabela; as ocorrências da usina; o registro antes da posição, os mais pert
 velho, no máximo 5 e sem a pessoa de teste, sem o registro, a usina que não existe, o aviso, a chuva e o radar fora, a
 lista pelo Agora, sem o COS, quem vê; a troca no lugar e o JSON do mapa com a usina escolhida).
 
+### O vídeo wall de 6 telas (01/12/2026)
+
+**Para que serve.** A parede do COS com 6 telas, 3 em cima e 3 embaixo, num PC com 6 saídas de vídeo. Levi, 01/12/2026:
+"uma vista para 6 telas [...] o mapa é em 3x2 [...] o mapa pegaria as 2 do meio. As 2 da direita ficariam ali pelas
+ocorrências mais recentes e localização dos técnicos, e a da esquerda ficaria o que está em aberto".
+
+- **Onde:** `?tv=1&telas=6` (o botão "6 telas" ao lado do Vídeo wall no Mapa de equipe). A mesma rota, o mesmo portão, o
+  mesmo registro da LGPD e os mesmos dados do vídeo wall de 1 tela, que segue igual sem o `telas=6`.
+- **A grade 3 x 2 exata** (`.eqtv-seis` no `campo.css`): cada coluna 1/3 da largura, cada linha metade da altura, SEM
+  espaço entre as células; cada painel leva a margem dentro da própria tela, e nada cai na emenda. Esquerda (as 2 telas)
+  = as usinas com problema agora (o painel do COS, rolando sozinho); meio (as 2 telas) = o mapa, com o título e o
+  relógio no alto (o cabeçalho de cima atravessaria as 3 telas); direita em cima = as ocorrências mais recentes do COS,
+  embaixo = os técnicos agora, as DUAS à vista (sem os botões de troca e sem a escolha guardada no navegador). O
+  cabeçalho e as duas listas são macros do `equipe_tv.html`: a de 1 tela e a de 6 usam o mesmo HTML.
+- **As letras** seguem a altura da parede (2 telas): `--eqtv-f` 1,1 vh, 24 px numa parede de 5760 x 2160 (2,2% da
+  altura de cada tela).
+- **A página ocupa a parede numa janela só.** Num PC com 6 saídas, o Edge em tela cheia cobre um monitor só: quem abre a
+  janela por cima das 6 é o `Video wall Nexus.exe` da bandeja (`ferramentas/videowall/`, ver o CLAUDE.md de lá).
+- Medido na bancada em 5760 x 2160: esquerda 46 a 1874 px (tela 0 a 1920), mapa 1966 a 3794 (1920 a 3840),
+  ocorrências 30 a 1050 de altura e técnicos 1110 a 2130 na coluna da direita; a página não rola; 11 dos 24 cartões de
+  uma vez na esquerda (o resto rola sozinho).
+- Prova: `tests/test_equipe_videowall_seis_01_12.py`.
+
 ### O vídeo wall (12/11/2026)
 
 Levi, com o mockup do COS ("COS · Ocorrências abertas · Usinas com problema agora"): "Prepare um modo vídeo wall que apareça

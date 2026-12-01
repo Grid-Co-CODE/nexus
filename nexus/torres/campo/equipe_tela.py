@@ -1240,8 +1240,11 @@ def _tela_tv(b, coords, nomes_usina, mapa_js, filtro, agora, linhas=(), eventos=
     oc_de = {str(c["uid"]): g["nome"] for g in painel.get("grupos") or () for c in g["cartoes"]}
     visao_tec = PA.visao_tecnicos(list(linhas), list(eventos), oc_de, nome_de, agora)
     local = agora.astimezone(_BRT)
+    # as 6 telas (01/12/2026, Levi: "uma vista para 6 telas [...] 3 em cima, 3 embaixo [...] o mapa pegaria as 2 do
+    # meio"): a mesma tela na grade 3 x 2; sem o `telas=6`, a de 1 tela de sempre
+    seis = str(request.args.get("telas") or "").strip() == "6"
     r = current_app.make_response(render_template(
-        "campo/equipe_tv.html", torre=TORRE, tela=TORRE.tela("equipe"), p=painel, mapa_js=mapa_js,
+        "campo/equipe_tv.html", seis=seis, torre=TORRE, tela=TORRE.tela("equipe"), p=painel, mapa_js=mapa_js,
         contagem=contagem, deslocamentos=desloc, recentes=recentes, visao_tec=visao_tec, giro_s=GIRO_TV_S,
         recarrega_s=RECARREGA_TV_S, hora=local.strftime("%H:%M"), data=f"{DIAS[local.weekday()]}, {local:%d/%m}",
         prazo=_prazo_da_tv(), q_sair=dict(filtro["q"]), link_chaves=bool(session.get("admin"))))
