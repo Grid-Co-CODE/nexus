@@ -287,3 +287,77 @@ def test_a_coluna_de_onde_a_equipe_esta_comeca_na_linha_da_semana(pagina, logado
     css = (Path(__file__).resolve().parents[1] / "nexus" / "static" / "campo.css").read_text(encoding="utf-8")
     assert '"kanban lado"' in css and ".me-pagina .q-col-cab{height:var(--me-cab-h)" in css
     assert ".me-lado-cab{height:var(--me-cab-h)" in css
+
+
+
+def _fora_zerado(monkeypatch):
+    from nexus.torres.campo import minha_equipe_tela as MET
+    monkeypatch.setattr(MET, "_FORA", {"chave": None, "linhas": [], "lendo": False, "erro": ""})
+    return MET
+
+
+def test_fora_da_programacao_conta_por_tras_e_nao_no_pedido(motivos, logado, app, monkeypatch):
+    """Medido no ar em 01/12/2026: a página ia de 0,6 s a 23 s com a conta no pedido. Fora dos testes, a conta vai para a
+    thread (`_disparar`) e o pedido só lê a cópia do livro (`M.copia`): sem conta pronta, o bloco diz "lendo"; a conta
+    pronta aparece na abertura seguinte."""
+    from nexus.pcm import motivos as M
+    from nexus.pcm import telas as PT
+    MET = _fora_zerado(monkeypatch)
+    est = M.ler(app.config)
+    monkeypatch.setattr(M, "copia", lambda cfg: est)
+    no_pedido, fila = [], []
+    real = PT.linhas_fora
+
+    def contada(*a, **k):
+        no_pedido.append(1)
+        return real(*a, **k)
+    monkeypatch.setattr(PT, "linhas_fora", contada)
+    monkeypatch.setattr(MET, "_disparar", lambda alvo, *args: fila.append((alvo, args)))
+    # no servidor a cópia da Gestão PCM é o MESMO objeto enquanto vale; o arquivo do teste se relê a cada pedido
+    with app.app_context():
+        g = PT._gestao_tarefas(app.config, esperar=False)
+    monkeypatch.setattr(PT, "_gestao_tarefas", lambda cfg, esperar=True: g)
+    app.config["TESTING"] = False
+    try:
+        html = _html(logado, responsavel=CICLANO)
+        fora = _bloco(html, 'id="me-b-fora"')
+        assert "Lendo o Fora da programação" in fora and no_pedido == [] and len(fila) == 1
+        _html(logado, responsavel=CICLANO)
+        assert len(fila) == 1                      # uma conta por vez: a 2ª abertura não dispara outra
+        alvo, args = fila[0]
+        alvo(*args)                                # a thread roda
+        assert no_pedido == [1] and MET._FORA["lendo"] is False
+        fora = _bloco(_html(logado, responsavel=CICLANO), 'id="me-b-fora"')
+        assert "OS 19540" in fora and "Lendo o Fora" not in fora and len(fila) == 1
+    finally:
+        app.config["TESTING"] = True
+
+
+def test_fora_da_programacao_sem_o_livro_ainda_diz_lendo(motivos, logado, app, monkeypatch):
+    from nexus.pcm import motivos as M
+    MET = _fora_zerado(monkeypatch)
+    monkeypatch.setattr(M, "copia", lambda cfg: None)
+    monkeypatch.setattr(MET, "_disparar", lambda *a: (_ for _ in ()).throw(AssertionError("não devia contar")))
+    app.config["TESTING"] = False
+    try:
+        fora = _bloco(_html(logado, responsavel=CICLANO), 'id="me-b-fora"')
+    finally:
+        app.config["TESTING"] = True
+    assert "Lendo o Fora da programação" in fora and "Nenhuma tarefa fora" not in fora
+
+
+def test_fora_da_programacao_conta_que_falhou_sem_nenhuma_boa_avisa(motivos, logado, app, monkeypatch):
+    from nexus.pcm import motivos as M
+    from nexus.pcm import telas as PT
+    MET = _fora_zerado(monkeypatch)
+    est = M.ler(app.config)
+    monkeypatch.setattr(M, "copia", lambda cfg: est)
+    monkeypatch.setattr(PT, "linhas_fora", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("livro torto")))
+    monkeypatch.setattr(MET, "_disparar", lambda alvo, *args: alvo(*args))
+    app.config["TESTING"] = False
+    try:
+        fora = _bloco(_html(logado, responsavel=CICLANO), 'id="me-b-fora"')
+    finally:
+        app.config["TESTING"] = True
+    assert "Não consegui ler o Fora da programação (PCM) agora (RuntimeError)" in fora
+    assert MET._FORA["lendo"] is False

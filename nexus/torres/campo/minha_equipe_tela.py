@@ -16,6 +16,7 @@ chegam DEPOIS dela, pela rota do Painel (`responsaveis_verificacao`), porque que
 from __future__ import annotations
 
 import logging
+import threading
 import unicodedata
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
@@ -82,7 +83,35 @@ _RADAR: dict = {"chave": None, "itens": []}
 # o Fora da programação: o `linhas_fora` do PCM decifra o livro dos motivos e refaz o histórico de cada linha (medido em
 # 01/12/2026 com um livro de mentira de 3.000 decisões: 3,2 s a cada abertura, quente). A conta só se refaz quando o livro
 # muda (quantas decisões e a última), o cadastro dos motivos muda, a cópia da Gestão PCM muda ou o dia vira
-_FORA: dict = {"chave": None, "linhas": []}
+# Medido no ar em 01/12/2026, logo depois de subir: a Minha equipe ia de 0,6 s a 23 s entre uma abertura e outra (a coluna
+# "onde" e a lista em verificação, 0,2 a 0,7 s): o livro dos motivos relido no pedido (cópia de 1 min) e a conta refeita a
+# cada justificativa nova. Desde então a conta roda POR TRÁS (`_disparar`), com o livro pela cópia que já está na memória
+# (`M.copia`, a do aviso do topo de toda página), e a página serve a última conta pronta; sem nenhuma ainda, o bloco diz
+# "lendo". `erro` é o da última conta que falhou (sem conta boa, vira o aviso do bloco)
+_FORA: dict = {"chave": None, "linhas": [], "lendo": False, "erro": ""}
+_TRAVA_FORA = threading.Lock()
+
+
+def _disparar(alvo, *args) -> None:
+    """A thread da conta (a costura dos testes: trocada por uma chamada direta)."""
+    threading.Thread(target=alvo, args=args, name="nexus-minha-equipe-fora", daemon=True).start()
+
+
+def _contar_fora(app, est, g, chave) -> None:
+    """A conta do Fora da programação por trás: grava as linhas com a chave, ou o erro; nunca derruba nada."""
+    from ...pcm import telas as PT
+    try:
+        with app.app_context():
+            linhas, _finalizadas, _ilegiveis = PT.linhas_fora(app.config, g, est)
+        with _TRAVA_FORA:
+            _FORA.update(chave=chave, linhas=linhas, erro="")
+    except Exception as e:      # noqa: BLE001 — a conta que falhou: a página segue com a última boa, ou avisa
+        _log.exception("Minha equipe: a conta do Fora da programação falhou")
+        with _TRAVA_FORA:
+            _FORA["erro"] = type(e).__name__
+    finally:
+        with _TRAVA_FORA:
+            _FORA["lendo"] = False
 
 
 def _pessoa_por_nome(cfg, b) -> dict:
@@ -121,7 +150,12 @@ def _fora(cfg, b, usinas: list[dict]) -> dict:
     nenhuma leitura boa) é falha da fonte, nunca "nenhuma tarefa"."""
     from ...pcm import motivos as M
     from ...pcm import telas as PT
-    est = M.ler(cfg)
+    testes = bool(cfg.get("TESTING"))
+    # o livro pela cópia que já está na memória (renova por trás); nos testes, a leitura direta (o arquivo do teste)
+    est = M.ler(cfg) if testes else M.copia(cfg)
+    lendo = {"itens": [], "sem_usina": 0, "sem_gestao": False, "lendo": True}
+    if est is None:
+        return lendo                    # logo depois de subir: a 1ª leitura do livro está a caminho
     if est.get("erro") and not est.get("lido_em"):
         raise RuntimeError(est["erro"])
     g = PT._gestao_tarefas(cfg, esperar=False)
@@ -131,11 +165,29 @@ def _fora(cfg, b, usinas: list[dict]) -> dict:
              tuple((m["id"], m["nome"], m["tira"]) for m in M.ativos(est)), (g or {}).get("chave"),
              M._agora().astimezone(_BRT).date(), Q.hoje())
     if _FORA["chave"] != chave:
-        linhas, _finalizadas, _ilegiveis = PT.linhas_fora(cfg, g, est)
-        _FORA.update(chave=chave, linhas=linhas)
-    linhas = _FORA["linhas"]
+        if testes:
+            linhas, _finalizadas, _ilegiveis = PT.linhas_fora(cfg, g, est)
+            _FORA.update(chave=chave, linhas=linhas, erro="")
+        else:
+            with _TRAVA_FORA:
+                vai = not _FORA["lendo"]
+                if vai:
+                    _FORA["lendo"] = True
+            if vai:
+                try:
+                    _disparar(_contar_fora, current_app._get_current_object(), est, g, chave)
+                except Exception:
+                    with _TRAVA_FORA:
+                        _FORA["lendo"] = False       # a thread que não subiu não prende a próxima conta
+                    raise
+    with _TRAVA_FORA:
+        pronta, linhas, erro = _FORA["chave"] is not None, _FORA["linhas"], _FORA["erro"]
+    if not pronta:
+        if erro:
+            raise RuntimeError(erro)        # nenhuma conta boa ainda e a última falhou: o aviso do bloco, nunca "nenhuma"
+        return lendo
     itens, sem_usina = ME.fora_da_programacao(linhas, usinas, lambda t, c: b.lig.usina(t, c)[0])
-    return {"itens": itens, "sem_usina": sem_usina, "sem_gestao": g is None}
+    return {"itens": itens, "sem_usina": sem_usina, "sem_gestao": g is None, "lendo": False}
 
 
 def _args_do_quadro(b) -> ImmutableMultiDict:

@@ -106,9 +106,10 @@
            Fracttal) das usinas dele, com a equipe e a usina escolhidas; a mais antiga em cima. Não é o "Não couberam na
            semana" do Backlog (esse é o do Quadro). Sem a Gestão PCM na memória, a finalizada não tem como sair: o bloco diz #}
         <section class="me-bloco" aria-labelledby="me-b-fora">
-          <header><h3 id="me-b-fora"><i class="ph ph-calendar-x" aria-hidden="true"></i> Fora da programação</h3><span class="me-n gc-num">{{ fora_prog.itens|length if fora_prog else '—' }}</span></header>
+          <header><h3 id="me-b-fora"><i class="ph ph-calendar-x" aria-hidden="true"></i> Fora da programação</h3><span class="me-n gc-num">{{ fora_prog.itens|length if fora_prog and not fora_prog.lendo else '—' }}</span></header>
           {{ falhou('fora') }}{% if not fora_prog and not avisos.get('fora') %}{{ falhou('cadastro') }}{% endif %}
-          {% if fora_prog %}
+          {% if fora_prog and fora_prog.lendo %}<p class="me-vazio" role="status">Lendo o Fora da programação: aparece ao recarregar em instantes.</p>
+          {% elif fora_prog %}
           {% if fora_prog.sem_gestao %}<p class="me-falha" role="status">Sem a Gestão PCM agora: pode haver tarefa já finalizada na lista.</p>{% endif %}
           {% if fora_prog.itens %}<ul class="me-lista" tabindex="0" aria-label="As tarefas fora da programação, a mais antiga em cima">{% for x in fora_prog.itens %}
             <li><div class="me-l-t"><b>{{ os_card(x.os) }} · {{ x.usina }}</b><span title="{{ x.tarefa }}">{{ x.tarefa or 'tarefa sem nome' }}</span><span>{{ [x.motivo, 'do App' if x.do_app else '', x.quem]|select|join(' · ') }}</span></div>

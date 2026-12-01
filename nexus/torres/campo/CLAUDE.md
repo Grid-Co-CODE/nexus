@@ -1599,9 +1599,14 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
      PCM) liga pelo mesmo `lig.usina` do recorte da semana; a que não liga sai e o bloco diz quantas
      (`minha_equipe.fora_da_programacao`). O livro dos motivos que não abriu (sem nenhuma leitura boa) é o aviso do bloco,
      nunca "Nenhuma tarefa". Cada linha: OS · usina (o card), a tarefa, o motivo ("do App" e quem justificou), os dias e o
-     Pedir; a mais antiga em cima; o link "Abrir o Fora da programação". **Cópia curta** (`_FORA`): o `linhas_fora`
-     decifra o livro e refaz o histórico de cada linha (medido abaixo); a conta só se refaz quando o livro muda (quantas
-     decisões e a última), o cadastro dos motivos muda, a cópia da Gestão PCM muda ou o dia vira. Os cinco blocos ficam
+     Pedir; a mais antiga em cima; o link "Abrir o Fora da programação". **A conta roda POR TRÁS** (`_FORA`,
+     `_contar_fora` numa thread, uma por vez): o `linhas_fora` decifra o livro e refaz o histórico de cada linha, e no ar,
+     logo depois de subir em 01/12/2026, a página ia de 0,6 s a 23 s entre uma abertura e outra com essa conta e a
+     releitura do livro (cópia de 1 min) dentro do pedido. Desde então o pedido lê o livro pela cópia da memória
+     (`M.copia`, a do aviso do topo, que renova por trás) e serve a última conta pronta; sem nenhuma ainda, o bloco diz
+     "Lendo o Fora da programação"; a conta que falha sem nenhuma boa antes é o aviso do bloco. A conta se refaz quando o
+     livro muda (quantas decisões e a última), o cadastro dos motivos muda, a cópia da Gestão PCM muda ou o dia vira. Nos
+     testes (`TESTING`) a conta é na hora. Os cinco blocos ficam
      três em cima e dois embaixo, mais largos (o Backlog e as Pendências; a grade de 6 colunas do `campo.css`).
 - **O filtro de usina** (01/12/2026; Levi: "eu quero um filtro para a usina, com a lista no estilo grid"): o campo
   "Usina" logo depois da Equipe, o mesmo componente (`data-lista="me-usinas"`, "Todas as usinas" e as usinas dele pelo
@@ -1682,8 +1687,8 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   revisão final tirou o único caminho que esperava o GitHub (o tipo do Fracttal pela Gestão PCM, item 1 acima). O Fora
   da programação (01/12/2026), medido no cliente de teste com um livro de motivos de mentira: o `linhas_fora` leva 0,4 a
   1,0 s com 1.000 decisões (112 linhas no painel) e 3,2 a 6,0 s com 3.000 (383 linhas), a cada chamada (é o custo de
-  toda abertura do painel do PCM também, que não mudou); com a cópia curta (`_FORA`), 1 a 5 ms. A conta inteira volta
-  quando o livro muda (uma justificativa nova): a 1ª abertura depois dela paga. O volume real do livro não foi medido.
+  toda abertura do painel do PCM também, que não mudou); com a cópia curta (`_FORA`), 1 a 5 ms. A conta que volta
+  quando o livro muda (uma justificativa nova) roda por trás desde 01/12/2026 (acima): nenhuma abertura a paga.
 
 ## Visão do cliente (05/11/2026)
 
