@@ -22,4 +22,27 @@
 {# o card da OS do Fracttal, aberto pela gaveta da célula da aba Indicadores (26/11/2026; oscreator/README.md) #}
 {% include "oscreator/card_os_abrir.html" %}
 <script src="{{ url_for('static', filename='contratos.js') }}" defer></script>
+{# a Nexus IA dos contratos (30/11/2026, Levi: "estilo os bancos [...] no canto inferior direito um chatzinho [...] a figura
+   de um robô [...] Pergunte sobre o contrato [...] Uma barra lateral"): só o administrador e o Supervisor de Contrato
+   (torres/comando/contratos_ia.py). A caixa dentro da barra é a Nexus IA de sempre (comando/_ia.html + comando/ia.js) #}
+{% if pode_chat %}
+<link rel="stylesheet" href="{{ url_for('static', filename='comando.css') }}">
+<div class="cia" data-cia data-cia-url="{{ '/t/comando/contratos/ia'|na_raiz }}">
+  <button type="button" class="cia-chama" data-cia-abrir aria-controls="cia-painel" aria-expanded="false" aria-label="Pergunte sobre o contrato">
+    <span class="cia-balao" aria-hidden="true"><span class="cia-digita"><i></i><i></i><i></i></span><span class="cia-balao-t">Pergunte sobre o contrato</span></span>
+    <span class="cia-robo"><i class="ph ph-robot" aria-hidden="true"></i></span>
+  </button>
+  <aside class="cia-painel" id="cia-painel" data-cia-painel hidden aria-labelledby="cia-titulo">
+    <header class="cia-cab">
+      <span class="cia-robo cia-robo--p"><i class="ph ph-robot" aria-hidden="true"></i></span>
+      <div class="cia-cab-t"><h2 id="cia-titulo">Pergunte sobre o contrato</h2>
+        <p class="mudo">A resposta vem da ficha do contrato no Nexus, com a cláusula e a página do PDF.</p></div>
+      <button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma cia-fechar" data-cia-fechar aria-label="Fechar"><i class="ph ph-x" aria-hidden="true"></i></button>
+    </header>
+    <div class="cia-corpo" data-cia-corpo></div>
+  </aside>
+</div>
+<script src="{{ url_for('static', filename='comando/ia.js') }}" defer></script>
+<script src="{{ url_for('static', filename='contratos-ia.js') }}" defer></script>
+{% endif %}
 {% endblock %}

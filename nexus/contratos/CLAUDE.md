@@ -306,6 +306,36 @@ livros) e `torres/comando/paradas_tela.py` (a tela); a regra da conta está no `
 - Prova: `tests/test_comando_relatorio_conta_28_11.py`, `tests/test_comando_relatorio_kpi_28_11.py` e
   `tests/test_comando_paradas_tela_28_11.py`.
 
+## O contrato em Markdown e a Nexus IA dos contratos (30/11/2026; `dossie_contrato.py`)
+
+Levi, 30/11/2026: "eu quero que cada contrato vire um markdown. [...] um chat para o gestor de contrato, o CEO, fazer
+perguntas para IA. E aí vai ser respondido de acordo com o contrato. E aí já vai dizer, ó, tá aqui no contrato. E aí vai
+encaminhar". Decisões dele: os valores em reais vão à IA ("Eu quero que apareça"); quem usa é o administrador (o CEO entra
+como administrador) e o setor Supervisor de Contrato; a tela é o chat "estilo os bancos", com o robô no canto inferior
+direito dizendo "Pergunte sobre o contrato" e a barra lateral com a caixa de texto e as perguntas prontas.
+- **O Markdown nunca vai para o repositório**: `dossie_contrato.montar(cliente, vis, hoje, prazos)` o monta na hora do
+  `edicao.visao` (a carteira, as fichas lidas dos PDFs com a cláusula, a página e o trecho, as edições, as obrigações, os
+  adicionais e os pontos) e do prazo de religamento do banco. `carteira(...)` é o resumo de todos os clientes ("Todos os
+  contratos"). A regra igual em vários contratos do cliente sai uma vez com os contratos em que vale; a diferente sai
+  separada. O que falta está escrito ("o contrato não diz", "sem ficha"). Mexeu no formato, sobe a `VERSAO`.
+- **Os nomes**: o texto que vai à IA leva as pessoas da Grid pelo papel ("[gestor do contrato]"); o `.md` baixado
+  (`/t/comando/contratos/<cliente>/contrato.md?baixar=1`, `todos` = a carteira) leva os nomes.
+- **A tela** (`torres/comando/contratos_ia.py`, `comando/_contratos_ia.html`, `static/contratos-ia.js`, `cia-*` no
+  `contratos.css`): o botão do robô só aparece para quem pode (`pode_o_chat`: administrador ou o setor "Supervisor de
+  Contrato", pelo nome); a barra pede o pedaço `/t/comando/contratos/ia?cliente=` com o contrato aberto na página (o
+  `#/c/<cliente>`) e troca de contrato pela lista (a conversa recomeça: é outro documento). A caixa é a Nexus IA de sempre
+  (`comando/_ia.html` + `comando/ia.js`), com as instruções dos contratos (`INSTRUCOES`: a resposta direta primeiro, a
+  referência "(cl. 5.4, p. 19)" em toda afirmação, o trecho "Está no contrato:", "o contrato não diz" em vez de inventar)
+  e as citações viram etiqueta. A pergunta em "Todos" que cita UM cliente vai ao contrato dele (`cliente_da_pergunta`).
+- **Só o Claude responde**: dado de contrato não cai nas IAs grátis (no plano grátis o provedor pode usar o que recebe).
+  Sem o Claude, ou com o teto do mês atingido, a pergunta é recusada com o motivo (503 e 429).
+- **Encaminhar**: a ação de outro setor da resposta abre a Nova demanda ali mesmo (`/ia/c/<cliente>/demanda`,
+  `demandas.abrir`), sem usina nem OS (`nexus/comando/NOVA_DEMANDA.md`).
+- **O teste de 30/11/2026** (48 perguntas com o gabarito conferido no trecho do PDF e, na 2C, no PDF original; Haiku,
+  Sonnet e Opus pela conta do Levi e depois o Haiku da API no servidor): o resultado e as 14 divergências entre a
+  carteira e os PDFs achadas na montagem do gabarito estão no relatório da entrega (fora do repositório: citam valores).
+- Prova: `tests/test_contratos_ia_30_11.py`.
+
 ## Quem cuida de quê: a visão reduzida por setor (26/11/2026; `setores.py`)
 
 Em Todos os contratos, a vista "Quem cuida de quê" (`#/quem`): as regras de Atendimento, Entregáveis, Metas e Financeiro de

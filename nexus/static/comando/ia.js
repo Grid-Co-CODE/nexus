@@ -86,6 +86,11 @@
     h = h.replace(/\((§\d+(?:,\s*§\d+)*)\)/g, function (_t, g) {
       return '<span class="ia-cita" title="Seção do dossiê">' + g.split(/,\s*/).join(' · ') + '</span>';
     });
+    // as citações do contrato (30/11/2026, a Nexus IA dos contratos): "(cl. 5.4, p. 19)", "(CLIENTE-USINA1, cl. 7.3, p. 12)" e
+    // "(Anexo III, item 3.2, p. 41)" viram a mesma etiqueta, com a cláusula e a página
+    h = h.replace(/\(((?:[A-Z0-9][\w-]*, )?(?:cl\.|Cl\.|Anexo|Considerando)[^()<>]{0,90}?p\. ?\d+[^()<>]{0,40})\)/g, function (_t, g) {
+      return '<span class="ia-cita" title="Cláusula e página do contrato">' + g + '</span>';
+    });
     // as OS do dossiê viram link (o número sozinho, de 4 a 6 dígitos, que o mapa conhece)
     if (mapaOs) {
       h = h.replace(/(^|[^\d.,#])(\d{4,6})(?![\d]|[.,]\d)/g, function (t, antes, n) {

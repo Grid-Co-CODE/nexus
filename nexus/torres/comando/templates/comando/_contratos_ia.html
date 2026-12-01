@@ -1,0 +1,14 @@
+{# A barra lateral da Nexus IA dos contratos (30/11/2026): a escolha do contrato, o .md para baixar e a caixa da Nexus IA
+   de sempre (comando/_ia.html). Quem põe na tela é o static/contratos-ia.js; as rotas e as regras, em
+   torres/comando/contratos_ia.py e nexus/contratos/dossie_contrato.py. #}
+<div class="cia-escolha">
+  <label class="cia-escolha-l">Contrato
+    <select class="gc-campo" data-cia-cliente aria-label="Contrato">
+      <option value="todos"{% if cliente == 'todos' %} selected{% endif %}>Todos os contratos (o resumo de cada um)</option>
+      {% for c in clientes %}<option value="{{ c }}"{% if c == cliente %} selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select>
+  </label>
+  <a class="gc-btn gc-btn--ui gc-btn--contorno cia-baixar" href="{{ raiz }}/t/comando/contratos/{{ cliente|urlencode }}/contrato.md?baixar=1"
+     title="O contrato em Markdown, o mesmo texto que a IA lê (com os nomes das pessoas)"><i class="ph ph-download-simple" aria-hidden="true"></i> Baixar .md</a>
+</div>
+{% include "comando/_ia.html" %}

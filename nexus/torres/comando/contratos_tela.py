@@ -101,7 +101,9 @@ def contratos():
         tem = (_pasta_contratos() / K.ARQUIVO).exists()
     except Exception:            # noqa: BLE001 — sem a pasta de dados (o teste sem NEXUS_DADOS): a página diz que não chegou
         tem = False
-    return render_template("comando/contratos.html", torre=TORRE, tela=TORRE.tela("contratos"), tem_carga=tem)
+    from .contratos_ia import pode_o_chat
+    return render_template("comando/contratos.html", torre=TORRE, tela=TORRE.tela("contratos"), tem_carga=tem,
+                           pode_chat=tem and pode_o_chat())
 
 
 @bp.route("/visao-do-contrato", defaults={"resto": ""})
