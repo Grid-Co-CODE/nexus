@@ -142,6 +142,18 @@ O desfecho e a repetição são daqui (`nexus/cos/religamentos.py`).
 - **Andamento antigo** (sem os campos novos): conta o remoto que normalizou pela plataforma e a OS com religamento local,
   agrupa pelo nome, e a tela diz que está incompleta.
 - Testes: `tests/test_cos_religamentos.py` (controle positivo: contando o escalonamento automático como campo, vermelho).
+- **O PDF dos religamentos remotos com falha, por cliente** (01/12/2026, o dono: *"coloca uma opção de download desses
+  relatorios por cliente no nexus"*): o formulário "Baixar PDF" da tela (cliente da aba, período De/Até, de 13/11/2026 em
+  diante, até 186 dias) leva a `/t/cos/religamentos/remotos.pdf`, que segue a marca da tela Religamentos. Lê na hora,
+  sem cópia, `GET /api/nexus/<cliente>/religamentos-remotos?desde&ate` (contrato `versao` 1: as ocorrências com o campo
+  de religamento da abertura respondido que NÃO religaram — a tentativa sem sucesso e a sem tentativa, com o motivo) e
+  cada print (`.../print/<id>`, os bytes; quatro de cada vez, só `image/*`). O PDF é de `nexus/cos/religamentos_pdf.py`:
+  o resumo, as tentativas por resultado e as sem tentativa por motivo, cada uma com os prints reduzidos a JPEG. O print
+  que sumiu da Ronda COS (a retenção apaga) vira a frase "não está mais no servidor". Sem nome de pessoa: o Andamento não
+  manda quem registrou nem quem anexou. A falha do Andamento volta à tela com o aviso (`?pdf=falhou`). A THOPEN de 13/11
+  a 01/12 (187 ocorrências, 206 prints) dá ~10 MB, montado em ~5 s.
+  - Testes: `tests/test_cos_religamentos_pdf.py` (controle positivo: sem o filtro `image/*` e sem a trava do cliente,
+    vermelhos).
 
 ## Acionamentos e distribuidoras: quem aciono e o canal da distribuidora (26/10/2026)
 

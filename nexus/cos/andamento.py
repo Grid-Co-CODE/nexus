@@ -39,6 +39,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
@@ -462,6 +463,67 @@ def ler_distribuidoras(config, cliente: str) -> Leitura:
         _aquecer_irmaos(config, "distribuidoras", lambda c: ler_distribuidoras(config, c), cliente)
     return _com_copia(config, chave, TTL_DISTRIBUIDORAS_S, lambda: validar_distribuidoras(
         _pedir(f, f"/api/nexus/{urllib.parse.quote(cliente, safe='')}/distribuidoras")), cliente)
+
+
+# O relatório dos religamentos remotos com falha (01/12/2026, o dono: "coloca uma opção de download desses relatorios
+# por cliente no nexus"): a lista de um cliente num período (`GET /api/nexus/<cliente>/religamentos-remotos`) e os
+# prints, um a um (`.../print/<id>`, os bytes). SEM CÓPIA: é um download, pedido de vez em quando, e tem de ser o de
+# agora. Os prints vêm de quatro em quatro, como as leituras por trás (o servidor da Ronda COS é pequeno).
+VERSAO_DOS_RELIGAMENTOS_REMOTOS = 1
+TIMEOUT_DO_PRINT_S = 20
+_ID_DO_PRINT = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
+
+
+def validar_religamentos_remotos(d) -> dict:
+    if not isinstance(d, dict):
+        raise FonteErro("a resposta do Andamento não é um objeto")
+    if d.get("versao") != VERSAO_DOS_RELIGAMENTOS_REMOTOS:
+        raise FonteErro(f"o Andamento fala a versão {d.get('versao')!r} dos religamentos remotos, e o Nexus entende a "
+                        f"{VERSAO_DOS_RELIGAMENTOS_REMOTOS}")
+    if not isinstance(d.get("religamentos"), list):
+        raise FonteErro("a resposta do Andamento não tem religamentos")
+    return d
+
+
+def ler_religamentos_remotos(config, cliente: str, desde: str, ate: str) -> dict:
+    """Os religamentos remotos que falharam ou não foram tentados de um cliente, de `desde` a `ate` (AAAA-MM-DD, dias
+    de Brasília, inclusive). Erra com FonteErro, em palavras."""
+    f = fonte(config)
+    if not f.ligada:
+        raise FonteErro("a fonte do Andamento não está ligada neste servidor")
+    q = urllib.parse.urlencode({"desde": desde, "ate": ate})
+    return validar_religamentos_remotos(_pedir(
+        f, f"/api/nexus/{urllib.parse.quote(cliente, safe='')}/religamentos-remotos?{q}"))
+
+
+def _pedir_bytes(f: Fonte, caminho: str, timeout: float = TIMEOUT_DO_PRINT_S) -> tuple[str, bytes] | None:
+    """GET de um arquivo, com a chave no cabeçalho: (tipo, bytes), ou None quando o Andamento diz que não existe (404)."""
+    req = urllib.request.Request(f.url + caminho, headers={"X-Nexus-Chave": f.chave, "User-Agent": "Nexus-GridCo/1 (cos)"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 — endereço do .env
+            return (r.headers.get_content_type() or "application/octet-stream", r.read())
+    except urllib.error.HTTPError as ex:
+        if ex.code == 404:
+            return None
+        raise FonteErro("o Andamento recusou a chave do Nexus" if ex.code == 401 else f"o Andamento respondeu {ex.code}",
+                        ex.code) from None
+    except (urllib.error.URLError, TimeoutError, OSError) as ex:
+        raise FonteErro(f"o Andamento não respondeu ({type(ex).__name__})") from None
+
+
+def ler_prints_dos_religamentos(config, cliente: str, ids: list[str]) -> dict[str, bytes]:
+    """Os bytes de cada print (id → bytes). O print que não existe mais (a retenção da Ronda COS apaga) fica de fora, e
+    o relatório diz que ele não está mais lá; a falha da rede derruba o pedido inteiro (FonteErro)."""
+    f = fonte(config)
+    if not f.ligada:
+        raise FonteErro("a fonte do Andamento não está ligada neste servidor")
+    base = f"/api/nexus/{urllib.parse.quote(cliente, safe='')}/religamentos-remotos/print/"
+    validos = [i for i in dict.fromkeys(ids) if isinstance(i, str) and _ID_DO_PRINT.match(i)]
+    if not validos:
+        return {}
+    with ThreadPoolExecutor(max_workers=LEITURAS_JUNTAS) as ex:
+        lidos = list(ex.map(lambda i: (i, _pedir_bytes(f, base + i)), validos))
+    return {i: r[1] for i, r in lidos if r is not None and r[0].startswith("image/")}
 
 
 # A tela OS em aberto (27/10/2026) lê a quarta rota, com contrato próprio: o Panorama da Ronda COS, de TODOS os clientes
