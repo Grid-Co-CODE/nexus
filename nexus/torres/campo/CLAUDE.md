@@ -3300,7 +3300,7 @@ linha por semana ISO: "W49 · 30/11 a 06/12", programadas, criadas, executadas; 
 cliente: usinas, vigência, aniversário, entregáveis/BM com prazo e situação, adicionais sem NF). **Excel** (openpyxl): abas
 "Raio-x" (Usina, Cliente, Equipe, PR, PR previsto, OS abertas, Atrasadas, Sujidade, Vegetação, Alertas) e "Chamados" (Usina,
 Cliente, OS, Equipamento, Status, Aberto há (dias), Atualizado há (dias)); cabeçalho em negrito e congelado, números como
-números, fonte que falhou = célula vazia; sem caractere de controle (o Excel recusa a pasta); os filtros e os avisos vão na
+números, fonte que falhou = célula vazia; sem caractere de controle (o Excel recusa a pasta; vale também para as propriedades da pasta); **todo texto é escrito como texto** (`data_type = "s"`: usina, equipamento ou status que comece com `=`, `+`, `-` ou `@` nunca vira fórmula); a OS só vira número com 1 a 15 dígitos ASCII; os filtros e os avisos vão na
 descrição da pasta, para o cabeçalho ficar na linha 1. Os botões "Relatório em PDF" e "Relatório em Excel" levam os filtros
 da tela no endereço (montados no servidor; a página recarrega a cada filtro, então o JS não os reescreve).
 

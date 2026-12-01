@@ -221,6 +221,10 @@ def gerar_xlsx(d: dict, *, gerado_em: str) -> bytes:
             c.alignment = Alignment(vertical="top", wrap_text=True)
         for l in linhas:
             ws.append([_limpo(v) for v in l])
+            # texto de gente (Fracttal, cadastro) NUNCA vira fórmula: "=...", "+...", "-..." e "@..." ficam como texto
+            for c in ws[ws.max_row]:
+                if isinstance(c.value, str):
+                    c.data_type = "s"
         ws.freeze_panes = "A2"
         for i, w in enumerate(larguras, 1):
             ws.column_dimensions[get_column_letter(i)].width = w
@@ -237,14 +241,15 @@ def gerar_xlsx(d: dict, *, gerado_em: str) -> bytes:
     for g in (c["grupos"] if c and not d["ch_aviso"] else []):
         for i in g["itens"]:
             os_ = i["os"]
-            os_ = int(os_) if str(os_).isdigit() else os_
+            # só dígito ASCII de até 15 casas vira número (exato no Excel); "²", 16+ dígitos e o resto seguem texto
+            os_ = int(os_) if re.fullmatch(r"[0-9]{1,15}", str(os_)) else _limpo(str(os_))
             ch_l.append([g["usina"], g["cliente"], os_, i["equipamento"], i["status"] or "Sem status", i["aberto_ha"],
                          i["atualizado_ha"]])
     folha(ch, ["Usina", "Cliente", "OS", "Equipamento", "Status", "Aberto há (dias)", "Atualizado há (dias)"], ch_l,
           (28, 22, 11, 28, 22, 16, 20))
     # os filtros e os avisos das fontes ficam na descrição da pasta (o cabeçalho de cada aba segue na linha 1)
     avisos = [a for a in (list(d["rx_avisos"]) + [d["ch_aviso"]]) if a]
-    wb.properties.title = f"Visão do gestor · {d['cab']['nome']}"
+    wb.properties.title = _limpo(f"Visão do gestor · {d['cab']['nome']}")
     wb.properties.creator = "Nexus · Grid Co."
     wb.properties.description = _limpo(" · ".join(filtros_escritos(d)) + f" · gerado em {gerado_em}"
                                        + (" · Avisos: " + " ".join(avisos) if avisos else ""))

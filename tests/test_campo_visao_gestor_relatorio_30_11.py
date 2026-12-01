@@ -4,18 +4,20 @@
 O que estes testes seguram:
 - os dois arquivos saem das MESMAS contas e dos MESMOS avisos da página (`_pagina`), com os filtros dela;
 - o PDF abre (`%PDF`), traz os filtros escritos no topo, o resumo e os cinco quadros, com números certos;
-- o Excel abre com as abas "Raio-x" e "Chamados" e os cabeçalhos da tela, números como números e datas como datas;
+- o Excel abre com as abas "Raio-x" e "Chamados" e os cabeçalhos da tela, números como números (a pasta não tem datas: a tela só mostra "há N dias");
 - o filtro vale: a usina de outro gestor NÃO está no padrão e ESTÁ com `gestor=Todos`;
 - sem poder, 403 com a regra (nenhum arquivo); fonte que falha escreve o aviso e nunca um número.
 
 Fontes todas dubladas (as da página). Dados INVENTADOS (o repositório é público)."""
 import io
+import zipfile
+import xml.etree.ElementTree as ET
 
 import fitz
 import openpyxl
 
 from nexus.torres.campo import gestor_tela as GT
-from tests.test_campo_visao_gestor_30_11 import ADMIN, GESTORA, LINHAS, SimpleNamespace, fontes  # noqa: F401
+from tests.test_campo_visao_gestor_30_11 import ADMIN, GESTORA, GRAFIA, LINHAS, SimpleNamespace, fontes  # noqa: F401
 
 PDF, XLSX = "/t/campo/gestor/relatorio.pdf", "/t/campo/gestor/relatorio.xlsx"
 
@@ -44,7 +46,7 @@ def test_o_pdf_abre_e_traz_os_quadros(logado, fontes):
     fontes.quem = GESTORA
     t = _pdf(logado)
     # os filtros aplicados escritos no topo ("Todos" quando vazio)
-    assert "Gestor de contrato: Gestora T. Teste" in t or "Gestor de contrato: Gestora Teste" in t
+    assert f"Gestor de contrato: {GRAFIA}" in t
     assert "Cliente: Todos" in t and "Equipe: Todas" in t and "Busca: nenhuma" in t
     # o resumo e os cinco quadros
     for titulo in ("Ofensor não mapeado", "Campo não executando", "OS em aberto", "Raio-x por usina",
@@ -143,3 +145,63 @@ def test_o_botao_oferece_pdf_e_excel_com_os_filtros(logado, fontes):
     assert 'href="/t/campo/gestor/relatorio.pdf?gestor=Todos&amp;cliente=Cliente+Um"' in html
     assert 'href="/t/campo/gestor/relatorio.xlsx?gestor=Todos&amp;cliente=Cliente+Um"' in html
     assert 'gestor/relatorio"' not in html and 'gestor/relatorio?' not in html          # o marcador antigo saiu
+
+
+def _com(linhas_extra, chamado_os=51001, ativo="Tracker 3", status="", cab_nome=None):
+    """As linhas da Visão com a Alfa de nome/equipamento/status trocados (texto de gente: Fracttal e cadastro)."""
+    alfa = dict(LINHAS[0], usina=linhas_extra)
+    alfa["chamados"] = {"abertos": 1, "lista": [{"os": chamado_os, "ativo": ativo, "status": status,
+                                                 "situacao": "aberto", "dias": 3}]}
+    return [alfa] + LINHAS[1:]
+
+
+def test_texto_nunca_vira_formula_no_excel(logado, fontes):
+    fontes.quem = ADMIN
+    for perigo in ("=HYPERLINK(\"http://x\",\"a\")", "+1+1", "-2+3", "@SOMA(1)", "=cmd"):
+        fontes.visao = SimpleNamespace(dados={"usinas": _com(perigo, ativo=perigo, status=perigo), "erros": {}}, erro=None)
+        wb = _xlsx(logado)
+        achou = 0
+        for ws in wb:
+            for linha in ws.iter_rows():
+                for c in linha:
+                    if isinstance(c.value, str) and c.value == perigo:
+                        achou += 1
+                        assert c.data_type == "s", (ws.title, c.coordinate, perigo)
+                    assert c.data_type != "f", (ws.title, c.coordinate)
+        assert achou >= 4, perigo          # usina nas duas abas, equipamento e status
+
+
+def test_controle_nao_corrompe_o_arquivo(logado, fontes):
+    fontes.quem = ADMIN
+    fontes.visao = SimpleNamespace(dados={"usinas": _com("Usina Alfa"), "erros": {}}, erro=None)
+    r = logado.get(XLSX)
+    assert r.status_code == 200
+    wb = openpyxl.load_workbook(io.BytesIO(r.data))
+    assert any(l[0] == "Usina Alfa" for l in wb["Raio-x"].iter_rows(min_row=2, values_only=True))
+    z = zipfile.ZipFile(io.BytesIO(r.data))
+    for nome in z.namelist():
+        if nome.endswith(".xml"):
+            ET.fromstring(z.read(nome))
+    # o nome do cabeçalho (cab.nome) também passa pela limpeza
+    from nexus.campo import gestor_relatorio as G
+    d = {"cab": {"nome": "Gestor"}, "filtro": {"gestor": "G", "cliente": "", "equipe": "", "q": ""},
+         "rx": {"linhas": []}, "ch": None, "ch_aviso": "", "rx_avisos": []}
+    z = zipfile.ZipFile(io.BytesIO(G.gerar_xlsx(d, gerado_em="x")))
+    ET.fromstring(z.read("docProps/core.xml"))
+    assert "" not in z.read("docProps/core.xml").decode()
+
+
+def test_os_com_digito_que_nao_e_numero_nao_derruba(logado, fontes):
+    fontes.quem = ADMIN
+    for os_, esperado in (("²", "²"), ("51001", 51001), ("1" * 16, "1" * 16), ("12 3", "12 3")):
+        fontes.visao = SimpleNamespace(dados={"usinas": _com("Usina Alfa", chamado_os=os_), "erros": {}}, erro=None)
+        linha = next(l for l in _xlsx(logado)["Chamados"].iter_rows(min_row=2, values_only=True) if l[0] == "Usina Alfa")
+        assert linha[2] == esperado and type(linha[2]) is type(esperado), os_
+
+
+def test_pdf_com_e_comercial_e_menor_no_nome(logado, fontes):
+    fontes.quem = ADMIN
+    fontes.visao = SimpleNamespace(dados={"usinas": _com("Usina A&B <Norte>", ativo="Quadro <1> & 2"), "erros": {}},
+                                   erro=None)
+    t = _pdf(logado)
+    assert "Usina A&B <Norte>" in t and "Quadro <1> & 2" in t
