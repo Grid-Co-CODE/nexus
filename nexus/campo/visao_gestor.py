@@ -91,7 +91,14 @@ def _dia(v) -> date | None:
 
 
 def _cancelada(t: dict) -> bool:
-    return any(_sem_acento(t.get(c)).startswith("cancel") for c in ("osStatus", "estado"))
+    """Cancelada pelo `osStatus` ou pelo `estado` ("cancel..." sem acento e sem caixa). O tirar acento (NFD letra a letra)
+    só roda no texto que ainda pode dizer "cancel" (começa com c/ç e tem acento): medido em 30/11/2026, a página da Visão
+    do gestor sobre as 20 mil tarefas do ano gastava 2/3 do tempo das semanas tirando acento de "Não iniciada"."""
+    for c in ("osStatus", "estado"):
+        s = str(t.get(c) or "").strip().lower()
+        if s.startswith("cancel") or (s[:1] in ("c", "ç") and not s.isascii() and _sem_acento(s).startswith("cancel")):
+            return True
+    return False
 
 
 def _finalizada(t: dict) -> bool:

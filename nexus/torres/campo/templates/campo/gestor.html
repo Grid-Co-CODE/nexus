@@ -1,17 +1,193 @@
 {% extends "base.html" %}
-{% block titulo %}Visão do gestor{% endblock %}
+{% block titulo %}Visão do gestor{% if quem.pode and cab %} · {{ cab.nome }}{% endif %}{% endblock %}
 {% block conteudo %}
 <link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
-{# A Visão do gestor (Usinas 360°, 30/11/2026). Levi: "só vai aparecer para administradores e gestores de contrato".
-   Casca: o conteúdo vem nas próximas tarefas do plano. Quem vê: nexus/torres/campo/gestor_tela.py #}
+{# A Visão do gestor (Usinas 360°, 30/11/2026). Levi: "só vai aparecer para administradores e gestores de contrato"; "se
+   inspire na visão dos responsáveis para criar essa visão!". O desenho é o da maquete aprovada
+   (docs/mockups/visao-do-gestor, sem os dados de exemplo): o cabeçalho do gestor, os filtros digitáveis, três números
+   no alto (SEM o de chamados: "a parte de chamadas está repetindo tanto em cima quanto embaixo"), na 1ª linha o raio-x
+   (2/3) e os chamados (1/3), na 2ª as OS por semana na largura toda e na 3ª os contratos. A montagem, as fontes e o
+   aviso de cada quadro: nexus/torres/campo/gestor_tela.py (`_pagina`); as contas: nexus/campo/visao_gestor.py. #}
+{% if not quem.pode %}
 <div class="campo-nativa pn-pagina">
   <div class="cn-cab"><div><p class="gc-eyebrow">Usinas 360°</p>
-    <h1 class="cn-titulo">Visão do gestor</h1>
-    {% if quem.pode %}<p class="cn-sub">{{ quem.nome }}</p>{% endif %}</div></div>
-  {% if quem.pode %}
-  <p class="cn-sub">{{ regra }}</p>
-  {% else %}
-  <div class="pcm-aviso pcm-aviso--alerta" role="alert"><i class="ph ph-lock" aria-hidden="true"></i><div>{{ regra }}</div></div>
-  {% endif %}
+    <h1 class="cn-titulo">Visão do gestor</h1></div></div>
+  <div class="cn-erro cn-aviso" role="alert"><i class="ph ph-lock" aria-hidden="true"></i><div>{{ regra }}</div></div>
 </div>
+{% else %}
+{% set tom = {'ok': 'cn-t-ok', 'alerta': 'cn-t-alerta', 'critico': 'cn-t-critico', 'neutro': 'cn-t-neutro', 'sem_data': 'cn-t-neutro'} %}
+{% macro pl(n_, um, varios) %}{{ n(n_) }} {{ um if n_ == 1 else varios }}{% endmacro %}
+{% macro dias(v) %}{% if v is none %}—{% elif v == 0 %}hoje{% else %}{{ n(v) }} d{% endif %}{% endmacro %}
+{% macro aviso(txt) %}<p class="vg-aviso" role="status"><i class="ph ph-warning-circle" aria-hidden="true"></i> {{ txt }}</p>{% endmacro %}
+<div class="campo-nativa pn-pagina vg-pagina" data-vg data-vg-semana="{{ '/t/campo/gestor/semana'|na_raiz }}" data-vg-filtros="{{ filtros_qs }}">
+  <div class="cn-cab"><div><p class="gc-eyebrow">Usinas 360° · Visão do gestor</p>
+    <h1 class="cn-titulo">{{ cab.nome }}</h1>
+    <p class="cn-sub">{{ 'Gestores de contrato' if cab.carteira else 'Gestor de contrato' }} · {{ pl(cab.usinas, 'usina', 'usinas') }} · {{ pl(cab.clientes, 'cliente', 'clientes') }} · {{ pl(cab.equipes, 'equipe', 'equipes') }}</p></div></div>
+
+  {# os filtros digitáveis do Nexus (lista-sugestoes.js; a regra de ouro do Levi, 25/11/2026: filtro SEMPRE digitável,
+     nunca um <select>): escolher na lista aplica na hora (visao-gestor.js); sem o script, o Enter envia o formulário. O
+     Gestor de contrato abre no gestor de quem entrou; "Todos" é a carteira inteira #}
+  <form class="cn-filtros vg-filtros" method="get" action="{{ '/t/campo/gestor'|na_raiz }}" data-vg-form>
+    <label class="gc-rotulo" for="vg-gestor">Gestor de contrato</label>
+    <input class="gc-campo vg-campo" id="vg-gestor" name="gestor" value="{{ filtro.gestor }}" data-lista="vg-gestores" data-vg-filtro="gestor" autocomplete="off" spellcheck="false" placeholder="Todos (digite para filtrar)">
+    <label class="gc-rotulo" for="vg-cliente">Cliente</label>
+    <input class="gc-campo vg-campo" id="vg-cliente" name="cliente" value="{{ filtro.cliente }}" data-lista="vg-clientes" data-vg-filtro="cliente" autocomplete="off" spellcheck="false" placeholder="Todos os clientes">
+    <label class="gc-rotulo" for="vg-equipe">Equipe</label>
+    <input class="gc-campo vg-campo" id="vg-equipe" name="equipe" value="{{ filtro.equipe }}" data-lista="vg-equipes" data-vg-filtro="equipe" autocomplete="off" spellcheck="false" placeholder="Todas as equipes">
+    <input class="gc-campo" type="search" name="q" value="{{ filtro.q }}" placeholder="usina ou cidade" aria-label="Buscar usina ou cidade" enterkeyhint="search">
+    <div class="pn-acoes">
+      {# o relatório (o PDF no padrão Grid e o Excel) com os filtros da tela: a rota vem na próxima entrega do plano #}
+      <a class="gc-btn gc-btn--contorno" href="{{ url_relatorio|na_raiz }}"><i class="ph ph-file-pdf" aria-hidden="true"></i> Gerar relatório</a>
+    </div>
+  </form>
+
+  {# os três números do alto (Levi, 30/11/2026); o número dos chamados fica só no quadro deles. Sem o dado, o travessão #}
+  <div class="pn-topo vg-topo" role="group" aria-label="Os números da carteira">
+    <div class="pn-kpi pn-kpi--{{ 'neutro' if kpis.ofensor is none else ('critico' if kpis.ofensor else 'ok') }}">
+      <span class="pn-kpi-ico" aria-hidden="true"><i class="ph ph-magnifying-glass"></i></span>
+      <span class="pn-kpi-txt"><small>Ofensor não mapeado</small><span><b>{{ n(kpis.ofensor) }}</b> {{ 'usina' if kpis.ofensor == 1 else 'usinas' }} com PR baixo e sem OS que mapeie a perda</span></span></div>
+    <div class="pn-kpi pn-kpi--{{ 'neutro' if kpis.campo is none else ('alerta' if kpis.campo else 'ok') }}">
+      <span class="pn-kpi-ico" aria-hidden="true"><i class="ph ph-hourglass-medium"></i></span>
+      <span class="pn-kpi-txt"><small>Campo não executando</small><span><b>{{ n(kpis.campo) }}</b> {{ 'usina' if kpis.campo == 1 else 'usinas' }} com PR baixo e {{ atrasadas_campo }}+ OS atrasadas</span></span></div>
+    <div class="pn-kpi pn-kpi--neutro">
+      <span class="pn-kpi-ico" aria-hidden="true"><i class="ph ph-wrench"></i></span>
+      <span class="pn-kpi-txt"><small>OS em aberto</small><span><b>{{ n(kpis.os) }}</b> · {{ n(kpis.atrasadas) }} atrasadas</span></span></div>
+  </div>
+
+  <div class="pn vg-pn">
+    {# o raio-x (Levi, 30/11/2026: "as colunas centralizadas, exceto a coluna usinas"; "Sujidade é de nota 1 a 5 [...] no
+       2 já fica amarelo, a partir do 3 para frente já fica vermelho"). Os dois alertas são independentes (os dois selos
+       podem aparecer); o do ofensor abre embaixo da linha a cascata da Análise da usina (lida no clique) #}
+    <section class="pn-q pn-q--largo vg-rx" aria-labelledby="vg-rx-t">
+      <header class="pn-cab"><h2 id="vg-rx-t"><i class="ph ph-chart-line-up" aria-hidden="true"></i>Raio-x por usina</h2><span class="pn-ver">PR × OS</span></header>
+      {% for a in rx_avisos %}{{ aviso(a) }}{% endfor %}
+      <div class="pn-num pn-num--linha"><b class="{{ 'cn-t-neutro' if sem_pr or sem_usinas else ('cn-t-critico' if rx.n_pr_baixo else 'cn-t-ok') }}">{{ '—' if sem_pr or sem_usinas else n(rx.n_pr_baixo) }}</b>
+        <span>de {{ pl(rx.linhas|length, 'usina', 'usinas') }} com PR abaixo do previsto</span>
+        <span class="pn-st"><b class="cn-t-critico">{{ n(kpis.ofensor) }}</b> ofensor não mapeado</span>
+        <span class="pn-st"><b class="cn-t-alerta">{{ n(kpis.campo) }}</b> campo não executando</span></div>
+      <div class="pn-perf-cab vg-cab" aria-hidden="true"><span>Usina</span><span>PR × previsto</span><span>OS abertas</span><span>Atrasadas</span><span>Sujidade</span><span>Vegetação</span><span>Alerta</span></div>
+      <ol class="pn-lista vg-lista" tabindex="0" aria-label="As usinas do filtro, PR baixo primeiro">
+        {% for l in rx.linhas %}
+        <li class="vg-l">
+          <div class="pn-it vg-it">
+            <span class="pn-it-nome"><b>{{ l.usina }}</b><small>{{ l.cliente or '—' }}</small></span>
+            {% if l.pr is none %}<span class="vg-c vg-pr cn-t-neutro"><b>—</b> <small>sem PR</small></span>
+            {% elif not l.pr_meta %}<span class="vg-c vg-pr cn-t-neutro"><b>{{ pct(l.pr) }}</b> <small>sem previsto</small></span>
+            {% else %}<span class="vg-c vg-pr {{ 'cn-t-critico' if l.pr_baixo else 'cn-t-ok' }}"><b>{{ pct(l.pr) }}</b> <small>de {{ pct(l.pr_meta) }}</small></span>{% endif %}
+            {% if sem_os %}<span class="vg-c cn-t-neutro">—</span><span class="vg-c cn-t-neutro">—</span>
+            {% else %}<span class="vg-c">{{ n(l.os_abertas) }}</span><span class="vg-c{% if l.atrasadas >= atrasadas_campo %} cn-t-alerta{% endif %}">{{ n(l.atrasadas) }}</span>{% endif %}
+            <span class="vg-c {{ tom[l.sujidade_cor] }}"><b>{{ '—' if l.sujidade is none else l.sujidade }}</b></span>
+            <span class="vg-c {{ tom[l.vegetacao_cor] }}"><b>{{ '—' if l.vegetacao is none else l.vegetacao }}</b></span>
+            <span class="vg-c vg-als">
+              {% if 'ofensor' in l.alertas %}<button type="button" class="vg-al cn-t-critico" data-vg-ofensor="{{ ('/t/campo/gestor/ofensor/' ~ l.usina_id)|na_raiz }}" aria-expanded="false" aria-controls="vg-of-{{ l.usina_id }}" title="PR abaixo do previsto e nenhuma OS que mapeie a perda: ver onde a energia foi">Ofensor não mapeado <i class="ph ph-caret-down" aria-hidden="true"></i></button>{% endif %}
+              {% if 'campo' in l.alertas %}<span class="vg-al cn-t-alerta" title="PR abaixo do previsto e {{ atrasadas_campo }} ou mais OS atrasadas">Campo não executando</span>{% endif %}
+              {% if l.sem_dado and not sem_pr %}<span class="vg-al cn-t-neutro" title="Sem PR ou sem previsto no mês: fora dos alertas">sem dado</span>{% endif %}
+            </span>
+          </div>
+          {% if 'ofensor' in l.alertas %}<div class="vg-ofen" id="vg-of-{{ l.usina_id }}" hidden></div>{% endif %}
+        </li>
+        {% else %}{% if not sem_usinas %}<li class="pn-vazio">Nenhuma usina com esses filtros.</li>{% endif %}{% endfor %}
+      </ol>
+    </section>
+
+    {# os chamados em aberto (Levi, 30/11/2026: "em vez de botar atualizado há tantos dias, bota uma coluna do lado"): por
+       usina, o mais antigo primeiro, Aberto há e Atualizado (a última observação do OS Creator; 10 dias ou mais em
+       vermelho). Sem as observações, Atualizado fica "—": a abertura não vale no lugar #}
+    <section class="pn-q vg-chq" aria-labelledby="vg-ch-t">
+      <header class="pn-cab"><h2 id="vg-ch-t"><i class="ph ph-lifebuoy" aria-hidden="true"></i>Chamados em aberto</h2><span class="pn-ver">o mais antigo primeiro</span></header>
+      {% if ch_aviso %}{{ aviso(ch_aviso) }}
+      {% else %}
+      {% if obs_aviso %}{{ aviso('Não consegui ler as observações do OS Creator agora (' ~ obs_aviso ~ '): a coluna Atualizado fica sem dado.') }}{% endif %}
+      <div class="pn-num"><b class="{{ 'cn-t-alerta' if ch.n else 'cn-t-ok' }}">{{ n(ch.n) }}</b>
+        <span>{{ 'chamado' if ch.n == 1 else 'chamados' }} em aberto{% if ch.sem_atualizacao_10 %} · {{ n(ch.sem_atualizacao_10) }} sem atualização há {{ dias_critico }}+ dias{% endif %}</span></div>
+      <div class="pn-perf-cab vg-ch-cab" aria-hidden="true"><span>Usina · chamado</span><span>Aberto há</span><span>Atualizado</span></div>
+      <ol class="pn-lista vg-ch-lista" tabindex="0" aria-label="Os chamados em aberto por usina, o mais antigo primeiro">
+        {% for g in ch.grupos %}
+        <li class="pn-grupo"><p class="pn-grupo-cab"><b>{{ g.usina }}</b><span>{{ [g.cliente, g.equipe]|select|join(' · ') or '—' }}</span></p>
+          <ul>{% for i in g.itens %}
+            <li><span class="pn-it vg-ch-l" title="OS {{ i.os }}: aberto há {{ dias(i.aberto_ha) }}, atualizado há {{ dias(i.atualizado_ha) }}">
+              <span class="pn-it-nome"><b>OS {{ i.os }} · {{ i.equipamento }}</b><small>{{ i.status or 'Sem status' }}</small></span>
+              {% if i.aberto_ha is none %}<b class="pn-v cn-t-neutro">—</b>{% else %}<b class="pn-v">{{ dias(i.aberto_ha) }}</b>{% endif %}{% if i.atualizado_ha is none %}<b class="pn-v cn-t-neutro">—</b>{% else %}<b class="pn-v{% if i.atualizado_cor %} {{ tom[i.atualizado_cor] }}{% endif %}">{{ dias(i.atualizado_ha) }}</b>{% endif %}</span></li>{% endfor %}
+          </ul></li>
+        {% else %}<li class="pn-vazio">Nenhum chamado em aberto nas usinas do filtro.</li>{% endfor %}
+      </ol>
+      {% endif %}
+    </section>
+
+    {# as OS por semana (Levi, 30/11/2026: "cada agrupamento de coluna dessa seria uma semana [...] W49, aí mostra embaixo
+       desse W49 quais são os dias [...] se o cara for clicar em cima, vai abrir uma barra lateral"; e a revisão: "a gente
+       tem que ir por tarefas, não por OS"). O desenho sai do servidor; o clique numa semana abre a gaveta (a rota
+       /t/campo/gestor/semana, com os filtros da tela). Sem a cópia da Gestão PCM, "carregando" e o JS tenta de novo #}
+    <section class="pn-q pn-q--largo vg-semq" id="vg-semanas" aria-labelledby="vg-sem-t"{% if sem_estado == 'carregando' %} data-vg-carregando{% endif %}>
+      <header class="pn-cab"><h2 id="vg-sem-t"><i class="ph ph-chart-bar" aria-hidden="true"></i>OS por semana</h2>
+        <span class="vg-sem">
+          {% if url_antes %}<a class="gc-btn gc-btn--fantasma vg-seta" href="{{ url_antes|na_raiz }}" aria-label="As 8 semanas anteriores" title="As 8 semanas anteriores">‹</a>{% endif %}
+          <span>{% if sem and recuo %}{{ sem.semanas[0].rot }} a {{ sem.semanas[-1].rot }}{% else %}últimas 8 semanas{% endif %}</span>
+          {% if url_depois %}<a class="gc-btn gc-btn--fantasma vg-seta" href="{{ url_depois|na_raiz }}" aria-label="As 8 semanas seguintes" title="As 8 semanas seguintes">›</a>{% endif %}
+        </span></header>
+      {% if sem_estado == 'carregando' %}
+      <p class="vg-carregando" role="status" data-vg-carregando-txt>As tarefas da Gestão PCM ainda estão carregando neste servidor: tento de novo em 15 s.</p>
+      {% elif sem_aviso %}{{ aviso(sem_aviso) }}
+      {% elif sem and graf %}
+      {% set ult = sem.semanas[-1] %}
+      <div class="pn-num"><b>{{ n(ult.programadas) }}</b>
+        <span>tarefas programadas na {{ ult.rot }} · {{ n(ult.criadas) }} criadas · {{ n(ult.executadas) }} executadas · clique numa semana para o detalhe</span></div>
+      <svg class="vg-graf" viewBox="0 0 {{ graf.larg }} 262" role="group" aria-label="Tarefas programadas, criadas e executadas por semana">
+        <line x1="{{ graf.grupos[0].x if graf.grupos else 30 }}" y1="{{ graf.base }}" x2="{{ graf.larg - 10 }}" y2="{{ graf.base }}" class="vg-base"/>
+        {% for s in graf.grupos %}
+        <g class="vg-grupo" role="button" tabindex="0" data-vg-w="{{ s.w }}" aria-label="{{ s.rot }}, {{ s.de }} a {{ s.ate }}: {{ s.programadas }} programadas, {{ s.criadas }} criadas, {{ s.executadas }} executadas. Ver o detalhe">
+          <rect class="vg-alvo" x="{{ s.x }}" y="6" width="{{ graf.grupo }}" height="250" rx="8"/>
+          {% for b in s.barras %}{% if b.h %}<rect class="{{ b.cls }}" x="{{ b.x }}" y="{{ b.y }}" width="{{ graf.barra }}" height="{{ b.h }}" rx="3"><title>{{ s.rot }}: {{ n(b.v) }} {{ b.campo }}</title></rect>{% endif %}
+          <text x="{{ b.cx }}" y="{{ b.ty }}" text-anchor="middle" class="vg-val">{{ n(b.v) }}</text>{% endfor %}
+          <text x="{{ s.cx }}" y="224" text-anchor="middle" class="vg-w">{{ s.rot }}</text>
+          <text x="{{ s.cx }}" y="244" text-anchor="middle" class="vg-eixo">{{ s.de }} a {{ s.ate }}</text>
+        </g>{% endfor %}
+      </svg>
+      <p class="vg-leg"><i class="vg-b1"></i>programadas <i class="vg-b2"></i>criadas <i class="vg-b3"></i>executadas</p>
+      {% if sem.sem_usina %}<p class="mudo vg-fora">{{ pl(sem.sem_usina, 'tarefa', 'tarefas') }} destas semanas não {{ 'liga' if sem.sem_usina == 1 else 'ligam' }} a nenhuma usina do cadastro e {{ 'fica' if sem.sem_usina == 1 else 'ficam' }} fora de todos os filtros.</p>{% endif %}
+      {% endif %}
+    </section>
+
+    {# os contratos (Levi, 30/11/2026: "E cadê a parte de contratos aí também? [...] Pesquise em comando contratos"): um
+       cartão por cliente das usinas do filtro, do Comando › Contratos; a cor de cada item pela chave (`cor`), nunca pelo
+       texto da situação #}
+    <section class="pn-q pn-q--largo vg-ctq" aria-labelledby="vg-ct-t">
+      <header class="pn-cab"><h2 id="vg-ct-t"><i class="ph ph-file-text" aria-hidden="true"></i>Contratos</h2><span class="pn-ver">do Comando › Contratos · entregáveis do mês</span></header>
+      {% if ct_aviso %}{{ aviso(ct_aviso) }}
+      {% elif ct %}
+      <div class="pn-num pn-num--linha"><b class="{{ 'cn-t-critico' if ct.atrasados else 'cn-t-ok' }}">{{ n(ct.atrasados) }}</b> <span>{{ 'entregável atrasado' if ct.atrasados == 1 else 'entregáveis atrasados' }}</span>
+        <span class="pn-st"><b{% if ct.a_vencer_7 %} class="cn-t-alerta"{% endif %}>{{ n(ct.a_vencer_7) }}</b> a vencer em 7 dias</span>
+        <span class="pn-st"><b{% if ct.adicionais_sem_nf %} class="cn-t-alerta"{% endif %}>{{ n(ct.adicionais_sem_nf) }}</b> {{ 'adicional' if ct.adicionais_sem_nf == 1 else 'adicionais' }} sem NF</span>
+        <span class="pn-st"><b>{{ n(ct.aniversarios_60) }}</b> {{ 'aniversário' if ct.aniversarios_60 == 1 else 'aniversários' }} em 60 dias</span></div>
+      <div class="vg-cts">
+        {% for c in ct.cartoes %}
+        <article class="vg-ct{% if c.sem_contrato_lido %} vg-ct--sem{% endif %}">
+          <header><div><b>{{ c.cliente }}</b><small>{{ [pl(c.n_usinas, 'usina', 'usinas') if c.n_usinas is not none else '', ('vigência até ' ~ c.vigencia_ate) if c.vigencia_ate else '', ('aniversário em ' ~ pl(c.aniversario_em, 'dia', 'dias')) if c.aniversario_em is not none and 0 <= c.aniversario_em <= 60 else '']|select|join(' · ') }}</small></div>
+            {% if not c.sem_contrato_lido %}<span class="vg-ct-acoes">{% if c.url_contrato %}<a class="gc-btn gc-btn--contorno vg-mini" href="{{ c.url_contrato|na_raiz }}">Abrir contrato</a>{% endif %}
+              {# a pasta só é link quando é do SharePoint (o `_PASTA_SEGURA` do visao_gestor): o na_raiz não mexe em endereço completo #}
+              {% if c.url_pasta %}<a class="gc-btn gc-btn--fantasma vg-mini" href="{{ c.url_pasta|na_raiz }}" target="_blank" rel="noopener noreferrer">Pasta</a>{% endif %}</span>{% endif %}</header>
+          {% if c.sem_contrato_lido %}<p class="mudo vg-ct-nada">Sem contrato lido no Comando › Contratos para este cliente.</p>
+          {% elif c.itens %}<ul>{% for i in c.itens %}
+            <li><span>{{ i.o_que }}<small>{{ i.quando }}</small></span><b class="{{ tom.get(i.cor, 'cn-t-neutro') }}">{{ i.situacao }}</b></li>{% endfor %}
+          </ul>
+          {% else %}<p class="mudo vg-ct-nada">Nenhum entregável nem medição do mês no Calendário.</p>{% endif %}
+        </article>
+        {% else %}<p class="mudo">Nenhum cliente nas usinas do filtro.</p>{% endfor %}
+      </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{# a gaveta da semana fica fora da página (o zoom de 80% do Painel não alcança a camada fixa): o JS põe ali o pedaço da
+   rota da semana; fecha no X, no Esc e no clique fora. Sem animação (o Windows com movimento reduzido) #}
+<div class="campo-nativa vg-camada" data-vg-camada hidden>
+  <div class="vg-veu" data-vg-veu></div>
+  <div class="vg-gaveta-lugar" role="dialog" aria-modal="true" aria-label="Detalhe da semana" data-vg-gaveta></div>
+</div>
+<script type="application/json" id="vg-gestores">{{ filtro.gestores|tojson }}</script>
+<script type="application/json" id="vg-clientes">{{ filtro.clientes|tojson }}</script>
+<script type="application/json" id="vg-equipes">{{ filtro.equipes|tojson }}</script>
+<script src="{{ url_for('static', filename='lista-sugestoes.js') }}"></script>
+<script src="{{ url_for('static', filename='visao-gestor.js') }}" defer></script>
+{% endif %}
 {% endblock %}

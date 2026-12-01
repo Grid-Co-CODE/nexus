@@ -1,4 +1,6 @@
-"""A Visão do gestor (Usinas 360°, 30/11/2026): quem vê e a casca da tela.
+"""A Visão do gestor (Usinas 360°, 30/11/2026): quem vê, a página e os dois pedaços que ela pede no clique (a gaveta de
+uma semana e o ofensor de uma usina). As contas são puras, em `nexus/campo/visao_gestor.py`; aqui, as fontes (cada uma no
+try dela) e o filtro.
 
 Levi, 30/11/2026: "só vai aparecer para administradores e gestores de contrato". Não existe setor de gestor de contrato:
 a pessoa é gestora quando o e-mail do login é o da ficha do `gestor_contrato_id` de alguma usina MOBILIZADA do cadastro
@@ -7,12 +9,13 @@ ninguém gestor: o gestor dela não tem o que ver ali.
 
 Duas guardas, de propósito: o item do menu (`setor_telas.acesso`, que pergunta a `campo/gestores`) e o portão da própria
 tela (`quem_ve_o_gestor`), porque o portão por setor fica desligado sem a NEXUS_PESSOA_HMAC (e nos testes) e a marca de
-outro setor em Base -> Acessos abriria a tela. O cliente (sessão de cliente ou Modo cliente) nunca vê. Nesta entrega a
-página é só a casca; o conteúdo vem nas tarefas seguintes do plano."""
+outro setor em Base -> Acessos abriria a tela. O cliente (sessão de cliente ou Modo cliente) nunca vê."""
 
 import logging
 import threading
 import time
+from datetime import timedelta
+from urllib.parse import urlencode
 
 from flask import current_app, render_template, request, session
 
@@ -56,16 +59,276 @@ def quem_ve_o_gestor() -> dict:
 
 @bp.route("/gestor")
 def gestor():
-    """A Visão do gestor (casca; o conteúdo vem nas próximas tarefas). Sem poder: 403 com a regra."""
+    """A Visão do gestor: o raio-x PR × OS, os chamados em aberto, as tarefas por semana e os contratos das usinas do
+    filtro (`_pagina`). Sem poder: 403 com a regra."""
     quem = quem_ve_o_gestor()
-    r = current_app.make_response(render_template("campo/gestor.html", quem=quem, regra=REGRA))
+    extra = _pagina(request.args, quem) if quem["pode"] else {}
+    r = current_app.make_response(render_template("campo/gestor.html", quem=quem, regra=REGRA, **extra))
     r.status_code = 200 if quem["pode"] else 403
     r.headers["Cache-Control"] = "no-store"
     return r
 
 
+# ── a página (Levi, 30/11/2026; maquete aprovada em docs/mockups/visao-do-gestor) ─────────────────────────────────────
+# Cada número é o da tela dona e cada fonte está no try dela: a que falha vira o aviso do quadro dela e o resto sai
+# ("sem dado não se inventa": nunca um zero no lugar do que não foi lido). Nada aqui chama o Fracttal, a SunOp, a PV
+# Operation ou a plataforma: a cascata do ofensor é lida no clique (`gestor_ofensor`) e a gaveta da semana também
+# (`gestor_semana`). A Gestão PCM nunca é esperada (`ler_gestao_sem_esperar`: sem a cópia, "carregando" e o JS tenta de
+# novo em 15 s).
+SEMANAS_NA_TELA = 8          # Levi, 30/11/2026: as últimas 8 semanas, a corrente à direita, com setas para as anteriores
+RECUO_MAX = 104              # as setas voltam até 2 anos (a Gestão PCM traz o ano)
+# o desenho do gráfico (o da maquete aprovada): um grupo de 3 colunas por semana, o número em cima de cada coluna
+_G = {"x0": 30, "passo": 166, "grupo": 150, "barra": 38, "vao": 44, "base": 200, "alto": 170, "larg_extra": 14}
+_COLUNAS = (("programadas", "vg-b1"), ("criadas", "vg-b2"), ("executadas", "vg-b3"))
+
+
+def _n(v) -> str:
+    """Um inteiro em pt-BR (ponto no milhar); sem número, o travessão."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return "—"
+    return f"{int(v):,}".replace(",", ".")
+
+
+def _pct(v, casas: int = 1) -> str:
+    """Um percentual em pt-BR ("71,2%"); sem número, o travessão."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return "—"
+    return f"{v:,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".") + "%"
+
+
+def _curto(erro) -> str:
+    return str(erro or "").strip()[:140]
+
+
+def _recuo(args) -> int:
+    """Quantas semanas antes da corrente termina o gráfico (as setas): múltiplo de 8, de 0 a `RECUO_MAX`."""
+    try:
+        n = int(str(args.get("recuo") or "0").strip())
+    except ValueError:
+        return 0
+    return max(0, min(RECUO_MAX, n)) // SEMANAS_NA_TELA * SEMANAS_NA_TELA
+
+
+def _filtros(args) -> dict:
+    """Os filtros do pedido que seguem adiante (o relatório, a gaveta, as setas), na ordem da tela. O `gestor` vazio
+    segue (é "todos"); sem `gestor` no endereço, o padrão (as usinas de quem entrou)."""
+    out = {}
+    for k in ("gestor", "cliente", "equipe", "q"):
+        v = args.get(k)
+        if v is not None and (str(v).strip() or k == "gestor"):
+            out[k] = str(v).strip()
+    return out
+
+
+def _endereco(caminho: str, params: dict) -> str:
+    return caminho + ("?" + urlencode(params) if params else "")
+
+
+def _grafico(semanas: list[dict]) -> dict:
+    """As coordenadas do SVG das tarefas por semana (o desenho da maquete): a altura de cada coluna proporcional à maior
+    das três contas na janela; o número sempre em cima (zero também, na linha da base)."""
+    g = _G
+    maior = max((s[c] for s in semanas for c, _ in _COLUNAS), default=0)
+    grupos = []
+    for i, s in enumerate(semanas):
+        x = g["x0"] + i * g["passo"]
+        barras = []
+        for j, (campo, cls) in enumerate(_COLUNAS):
+            h = round(g["alto"] * s[campo] / maior) if maior else 0
+            bx = x + 10 + j * g["vao"]
+            barras.append({"campo": campo, "cls": cls, "v": s[campo], "x": bx, "y": g["base"] - h, "h": h,
+                           "cx": bx + g["barra"] // 2, "ty": g["base"] - h - 6})
+        grupos.append({**s, "x": x, "cx": x + g["grupo"] // 2, "barras": barras})
+    return {"grupos": grupos, "larg": g["x0"] + len(semanas) * g["passo"] + g["larg_extra"], "base": g["base"],
+            "grupo": g["grupo"], "barra": g["barra"]}
+
+
+def _pagina(args, quem: dict) -> dict:
+    """Tudo o que a página mostra, cada fonte no try dela: a que falha vira o aviso do quadro dela."""
+    from collections import Counter
+
+    from ...campo import responsaveis as campo_resp
+    from ...pcm import fonte as pcm_fonte
+    agora = visao._agora()
+    hoje = agora.date()
+
+    # as usinas: as linhas da Visão do responsável (a conta pronta de 5 min) e o cadastro (o gestor de cada usina)
+    todas, erros, sem_usinas = [], {}, ""
+    try:
+        leitura_v = campo_resp.visao_responsaveis()
+        d = leitura_v.dados or {}
+        todas, erros = d.get("usinas") or [], d.get("erros") or {}
+        if getattr(leitura_v, "erro", None) and not todas:
+            sem_usinas = _curto(leitura_v.erro)
+        elif not todas:
+            sem_usinas = "a Visão do responsável veio sem nenhuma usina"
+    except Exception as e:      # noqa: BLE001 — sem a Visão a página diz, nunca mostra "nenhuma usina"
+        _log.exception("Visão do gestor: a Visão do responsável não abriu")
+        sem_usinas = type(e).__name__
+    base, por_id, sem_cadastro = None, {}, ""
+    try:
+        base = _base_guardada()
+        por_id = getattr(base, "por_id", None) or {}
+    except Exception as e:      # noqa: BLE001 — sem o cadastro, o filtro do gestor cai no nome e as semanas não ligam
+        _log.exception("Visão do gestor: o cadastro não abriu")
+        sem_cadastro = _curto(e) or type(e).__name__
+    gestor_id_de = (lambda uid: visao.D._id((por_id.get(uid) or {}).get("gestor_contrato_id"))) if base else None
+    uids = usinas_do_filtro(args, quem, todas, gestor_id_de)
+    usinas = [u for u in todas if u.get("usina_id") in uids]
+
+    # o cabeçalho e os filtros digitáveis (as listas são das usinas do gestor escolhido, como o Cliente do Painel)
+    pedido = args.get("gestor")
+    so_gestor = usinas_do_filtro({} if pedido is None else {"gestor": pedido}, quem, todas, gestor_id_de)
+    do_gestor = [u for u in todas if u.get("usina_id") in so_gestor]
+    if (pedido is None and not quem.get("pessoa_id")) or (pedido is not None and _e_todos(pedido)):
+        nome, valor_gestor, carteira = "Todos os gestores", TODOS, True
+    elif pedido is None:
+        minhas = usinas_do_filtro({}, quem, todas, gestor_id_de)
+        valor_gestor = next((u.get("gestor") for u in todas if u.get("usina_id") in minhas and u.get("gestor")),
+                            quem.get("nome") or "")
+        nome, carteira = quem.get("nome") or valor_gestor, False
+    else:
+        nome = next((u.get("gestor") for u in todas
+                     if _sem_acento(u.get("gestor") or visao.SEM_GESTOR) == _sem_acento(pedido)), pedido.strip())
+        valor_gestor, carteira = nome, False
+    clientes_f = Counter(str(u.get("cliente")).strip() for u in usinas if str(u.get("cliente") or "").strip())
+    equipes_f = {u.get("equipe") for u in usinas if u.get("equipe") and u.get("equipe") != visao.SEM_EQUIPE}
+    cab = {"nome": nome, "carteira": carteira, "usinas": len(usinas), "clientes": len(clientes_f),
+           "equipes": len(equipes_f)}
+    cliente_pedido, equipe_pedida = args.get("cliente") or "", args.get("equipe") or ""
+    filtro = {"gestor": valor_gestor, "cliente": "" if _e_todos(cliente_pedido) else cliente_pedido,
+              "equipe": "" if _e_todos(equipe_pedida) else equipe_pedida, "q": args.get("q") or "",
+              "gestores": [TODOS] + sorted({u.get("gestor") or visao.SEM_GESTOR for u in todas},
+                                           key=lambda n: (n == visao.SEM_GESTOR, _sem_acento(n))),
+              "clientes": [TODOS_CLIENTES] + sorted({u.get("cliente") for u in do_gestor if u.get("cliente")},
+                                                    key=_sem_acento),
+              "equipes": [TODAS_EQUIPES] + sorted({u.get("equipe") for u in do_gestor if u.get("equipe")},
+                                                  key=_sem_acento)}
+
+    # o raio-x por usina e os três números do alto (sem o PR ou sem as OS, os alertas não se fazem: sem dado)
+    rx = visao_gestor.raio_x(usinas)
+    sem_pr, sem_os = _curto(erros.get("metas")), _curto(erros.get("manut"))
+    if sem_os:
+        for l in rx["linhas"]:
+            l["alertas"], l["alerta"] = [], ""
+    alertas_ok = not (sem_usinas or sem_pr or sem_os)
+    kpis = {"ofensor": rx["n_ofensor"] if alertas_ok else None, "campo": rx["n_campo"] if alertas_ok else None,
+            "os": rx["os_abertas"] if not (sem_usinas or sem_os) else None,
+            "atrasadas": rx["atrasadas"] if not (sem_usinas or sem_os) else None}
+    rx_avisos = []
+    if sem_usinas:
+        rx_avisos.append(f"Não consegui ler as usinas agora ({sem_usinas}): sem dado, e nada aqui vira zero.")
+    if sem_pr:
+        rx_avisos.append(f"Não consegui ler o PR do mês agora ({sem_pr}): o PR e os dois alertas ficam sem dado.")
+    if sem_os:
+        rx_avisos.append(f"Não consegui ler as OS agora ({sem_os}): as colunas de OS e os dois alertas ficam sem dado.")
+    if erros.get("limpeza"):
+        rx_avisos.append(f"Não consegui ler a sujidade e a vegetação das rondas agora ({_curto(erros['limpeza'])}).")
+    if sem_cadastro and not sem_usinas:
+        rx_avisos.append(f"Não consegui ler o cadastro agora ({sem_cadastro}): o filtro do gestor vale pelo nome.")
+
+    # os chamados em aberto (o fato dos chamados, pela Visão) e a última observação de cada um (o OS Creator)
+    ch, ch_aviso, obs_aviso = None, "", ""
+    if sem_usinas:
+        ch_aviso = f"Não consegui ler as usinas agora ({sem_usinas})."
+    elif erros.get("chamados"):
+        ch_aviso = f"Não consegui ler os chamados agora ({_curto(erros['chamados'])})."
+    else:
+        try:
+            ultimas, obs_aviso = _ultimas_obs()
+        except Exception as e:      # noqa: BLE001 — sem as observações, a coluna Atualizado fica sem dado
+            _log.exception("Visão do gestor: as observações dos chamados não abriram")
+            ultimas, obs_aviso = None, type(e).__name__
+        try:
+            ch = visao_gestor.chamados(usinas, ultimas or {}, hoje)
+            if ultimas is None:
+                # sem as observações a abertura NÃO vale como a última atualização (essa régua é para o chamado sem
+                # observação nenhuma): a coluna fica "—" e o número dos 10+ dias some
+                for g in ch["grupos"]:
+                    for i in g["itens"]:
+                        i["atualizado_ha"], i["atualizado_cor"] = None, ""
+                ch["sem_atualizacao_10"] = None
+                obs_aviso = obs_aviso or "sem resposta"
+            else:
+                obs_aviso = ""
+        except Exception as e:      # noqa: BLE001
+            _log.exception("Visão do gestor: os chamados não montaram")
+            ch, ch_aviso = None, f"Não consegui montar os chamados agora ({type(e).__name__})."
+
+    # as tarefas por semana (a Gestão PCM, sem esperar o download)
+    recuo = _recuo(args)
+    sem, sem_estado, sem_aviso, graf = None, "", "", None
+    try:
+        leitura_g = pcm_fonte.ler_gestao_sem_esperar(current_app.config)
+        if leitura_g is None:
+            sem_estado, tarefas = "carregando", None
+        elif leitura_g.dados is None:
+            sem_estado, tarefas = "erro", None
+            sem_aviso = f"Não consegui ler a Gestão PCM agora ({_curto(getattr(leitura_g, 'erro', '')) or 'sem dado'})."
+        else:
+            tarefas = leitura_g.dados.get("tarefas") or []
+    except Exception as e:      # noqa: BLE001 — a Gestão fora vira o aviso do quadro
+        _log.exception("Visão do gestor: a Gestão PCM não abriu")
+        sem_estado, tarefas, sem_aviso = "erro", None, f"Não consegui ler a Gestão PCM agora ({type(e).__name__})."
+    if tarefas is not None:
+        if sem_usinas:
+            sem_estado, sem_aviso = "erro", f"Não consegui ler as usinas agora ({sem_usinas})."
+        elif base is None or getattr(base, "lig", None) is None:
+            sem_estado, sem_aviso = "erro", (f"Não consegui ler o cadastro agora ({sem_cadastro or 'sem dado'}): as "
+                                             "tarefas não ligam às usinas.")
+        else:
+            try:
+                ref = hoje - timedelta(weeks=recuo)
+                ultima = ref - timedelta(days=ref.weekday())
+                janela = _tarefas_da_janela(tarefas, ultima - timedelta(weeks=SEMANAS_NA_TELA - 1), ultima)
+                sem = visao_gestor.semanas(janela, uids, base.lig.usina_do_fracttal, ref, SEMANAS_NA_TELA)
+                graf = _grafico(sem["semanas"])
+            except Exception as e:      # noqa: BLE001
+                _log.exception("Visão do gestor: as semanas não montaram")
+                sem, sem_estado, sem_aviso = None, "erro", f"Não consegui montar as semanas agora ({type(e).__name__})."
+
+    # os contratos dos clientes das usinas do filtro (o Comando › Contratos)
+    ct, ct_aviso = None, ""
+    if sem_usinas:
+        ct_aviso = f"Não consegui ler as usinas agora ({sem_usinas})."
+    else:
+        try:
+            dados_ct, aviso = _ler_contratos(hoje)
+            if dados_ct is None:
+                ct_aviso = f"Não consegui ler os contratos agora ({aviso or 'sem dado'})."
+            else:
+                ct = visao_gestor.contratos(dados_ct, clientes_f, hoje)
+        except Exception as e:      # noqa: BLE001 — o Contratos fora vira o aviso do quadro
+            _log.exception("Visão do gestor: os contratos não abriram")
+            ct, ct_aviso = None, f"Não consegui ler os contratos agora ({type(e).__name__})."
+
+    filtros = _filtros(args)
+    com_recuo = lambda n: _endereco("/t/campo/gestor", {**filtros, **({"recuo": n} if n else {})})  # noqa: E731
+    return {"cab": cab, "filtro": filtro, "kpis": kpis, "rx": rx, "rx_avisos": rx_avisos, "sem_os": bool(sem_os),
+            "sem_pr": bool(sem_pr), "sem_usinas": bool(sem_usinas), "ch": ch, "ch_aviso": ch_aviso, "obs_aviso": obs_aviso,
+            "sem": sem, "sem_estado": sem_estado, "sem_aviso": sem_aviso, "graf": graf, "recuo": recuo,
+            "url_antes": com_recuo(min(recuo + SEMANAS_NA_TELA, RECUO_MAX)) if recuo < RECUO_MAX else "",
+            "url_depois": com_recuo(recuo - SEMANAS_NA_TELA) if recuo else "",
+            "ct": ct, "ct_aviso": ct_aviso,
+            "filtros_qs": urlencode(filtros), "url_relatorio": _endereco("/t/campo/gestor/relatorio", filtros),
+            "n": _n, "pct": _pct, "atrasadas_campo": visao_gestor.OS_ATRASADAS_CAMPO,
+            "dias_critico": visao_gestor.DIAS_SEM_ATUALIZAR_CRITICO}
+
+
 def _sem_acento(s) -> str:
     return visao_gestor._sem_acento(s)
+
+
+# o "todos" dos filtros digitáveis: a 1ª opção de cada lista ("Todos", "Todos os clientes", "Todas as equipes"), o "*"
+# de antes e o campo vazio. "gestor=Todos" é a carteira inteira; sem `gestor` no endereço, o padrão (as usinas dele)
+TODOS = "Todos"
+TODOS_CLIENTES = "Todos os clientes"
+TODAS_EQUIPES = "Todas as equipes"
+_TODOS = {"", "*", "todos", "todas", "todos os gestores", "todos os clientes", "todas as equipes"}
+
+
+def _e_todos(v) -> bool:
+    return _sem_acento(v) in _TODOS
 
 
 def usinas_do_filtro(args, quem: dict, todas: list[dict], gestor_id_de=None) -> set[int]:
@@ -73,12 +336,14 @@ def usinas_do_filtro(args, quem: dict, todas: list[dict], gestor_id_de=None) -> 
     `q` nos mesmos campos da Visão do responsável). Padrão do gestor (sem `gestor` na URL): as usinas dele PELO NÚMERO da
     pessoa (`gestor_id_de(usina_id)` = o `gestor_contrato_id` do cadastro, contra `quem["pessoa_id"]`), para que uma
     grafia diferente entre o nome da ficha e o texto da linha da Visão não esvazie a tela; sem `gestor_id_de`, cai no
-    nome. O gestor digitado vale pelo nome (sem acento e sem maiúscula); "*" = todos; o administrador sem usina
-    (sem `pessoa_id`) abre em todos. Cliente e equipe pelo nome exato do cadastro. A gaveta das semanas e a página
-    (Task 7) usam esta mesma conta."""
+    nome. O administrador sem usina (sem `pessoa_id`) abre em todos. O gestor digitado vale pelo nome; "Todos" (ou "*",
+    ou vazio) = a carteira inteira. Cliente e equipe pelo nome do cadastro; "Todos os clientes"/"Todas as equipes" (ou
+    vazio) = sem filtro. Os três textos sem acento e sem maiúscula: o filtro é digitável (lista-sugestoes.js) e o que se
+    digita e confirma com Enter, sem o script, chega como foi escrito. A gaveta das semanas e a página usam esta conta."""
     pedido = args.get("gestor")
     pid = quem.get("pessoa_id")
     cliente, equipe = args.get("cliente") or "", args.get("equipe") or ""
+    cliente, equipe = ("" if _e_todos(cliente) else _sem_acento(cliente)), ("" if _e_todos(equipe) else _sem_acento(equipe))
     q = str(args.get("q") or "").strip().lower()
     saida = set()
     for u in todas:
@@ -92,16 +357,160 @@ def usinas_do_filtro(args, quem: dict, todas: list[dict], gestor_id_de=None) -> 
                         continue
                 elif _sem_acento(u.get("gestor") or visao.SEM_GESTOR) != _sem_acento(quem.get("nome")):
                     continue
-        elif pedido not in ("", "*") and _sem_acento(u.get("gestor") or visao.SEM_GESTOR) != _sem_acento(pedido):
+        elif not _e_todos(pedido) and _sem_acento(u.get("gestor") or visao.SEM_GESTOR) != _sem_acento(pedido):
             continue
-        if cliente and u.get("cliente") != cliente:
+        if cliente and _sem_acento(u.get("cliente")) != cliente:
             continue
-        if equipe and u.get("equipe") != equipe:
+        if equipe and _sem_acento(u.get("equipe")) != equipe:
             continue
         if q and q not in " ".join(str(u.get(c) or "") for c in CAMPOS_DA_BUSCA).lower():
             continue
         saida.add(uid)
     return saida
+
+
+# ── as duas fontes da página que não são contas guardadas da Visão ──────────────────────────────────────────────────────
+# Levi, 30/11/2026: "se inspire na visão dos responsáveis". A página não pode ficar mais lenta que o Painel do
+# responsável, que só lê contas prontas na memória. Duas fontes daqui não eram: o livro das edições do Comando ›
+# Contratos (a Visão gerencial o lê a cada abertura: a listagem do banco e as linhas, ~1 s) e as observações dos chamados
+# do OS Creator (a loja dele guarda 60 s e relê por trás, mas a 1ª leitura do processo espera o banco). Cada uma fica
+# pronta na memória; a FALHA fica lembrada 60 s (com o banco fora, cada abertura esperaria o tempo-limite da leitura: 20 s
+# na loja, 60 s nos Contratos) e a próxima depois disso tenta de novo. Nos testes a leitura é sempre na hora.
+FALHA_S = 60
+CONTRATOS_S = 300           # 5 min, a cópia das contas da Visão (`visao.TTL_S`): marcar uma entrega aparece em até isso
+_FONTES: dict = {}          # nome -> {"em", "v", "lendo", "falhou_em", "aviso"}
+_TRAVA_FONTES = threading.Lock()
+
+
+def esquecer() -> None:
+    """Tira da memória as cópias das fontes da página e o índice das tarefas (os testes; e quem quiser reler)."""
+    with _TRAVA_FONTES:
+        _FONTES.clear()
+    with _TRAVA_INDICE:
+        _INDICE.update(lista=None, por_semana={})
+
+
+# as tarefas da janela do gráfico: a Gestão PCM traz o ano inteiro (~20 mil tarefas) e varrer todas a cada abertura
+# custava ~45 ms (medido em 30/11/2026: quase toda a diferença entre esta página e o Painel do responsável sobre o mesmo
+# banco). O índice (a segunda-feira de cada uma das três datas -> as posições das tarefas) é feito uma vez por cópia da
+# Gestão: a lista é a mesma por 5 min, e fica guardada aqui para a conferência ser pela identidade dela (um `id()` pode
+# ser reaproveitado por outra lista). As contas recebem só as tarefas que têm alguma data na janela, na ordem da Gestão:
+# o resultado é o da varredura inteira (o `visao_gestor._conta` deixa de fora as outras do mesmo jeito).
+_INDICE: dict = {"lista": None, "por_semana": {}}
+_TRAVA_INDICE = threading.Lock()
+
+
+def _tarefas_da_janela(tarefas: list[dict], ini, fim) -> list[dict]:
+    """As tarefas com a data programada, a de criação ou a de fim entre as segundas-feiras `ini` e `fim` (as semanas
+    inteiras), na ordem da lista."""
+    with _TRAVA_INDICE:
+        if _INDICE["lista"] is not tarefas:
+            por: dict = {}
+            for i, t in enumerate(tarefas):
+                for c in ("dataProg", "criacao", "dataFinal"):
+                    d = visao_gestor._dia(t.get(c))
+                    if d is not None:
+                        por.setdefault(d - timedelta(days=d.weekday()), set()).add(i)
+            _INDICE.update(lista=tarefas, por_semana=por)
+        por = _INDICE["por_semana"]
+    pos: set = set()
+    s = ini
+    while s <= fim:
+        pos |= por.get(s, set())
+        s += timedelta(weeks=1)
+    return [tarefas[i] for i in sorted(pos)]
+
+
+def _guardada(nome: str, ler, validade: float):
+    """(valor, aviso) de `ler()` (que devolve (valor, aviso) e pode levantar), com a cópia de `validade` s: dentro dela,
+    da memória; vencida, a cópia sai na hora e a leitura nova vem por trás (uma por vez); sem cópia, a leitura é na hora;
+    falhou há menos de `FALHA_S`, o aviso da falha sem ler de novo. Valor None = a fonte não abriu (o aviso diz por quê)."""
+    agora = time.monotonic()
+    testando = bool(current_app.config.get("TESTING"))
+    with _TRAVA_FONTES:
+        e = _FONTES.setdefault(nome, {"em": 0.0, "v": None, "lendo": False, "falhou_em": None, "aviso": ""})
+        if e["v"] is not None and agora - e["em"] < validade and not testando:
+            return e["v"], ""
+        if e["v"] is None and e["falhou_em"] is not None and agora - e["falhou_em"] < FALHA_S and not testando:
+            return None, e["aviso"]
+        por_tras = e["v"] is not None and not testando
+        if por_tras:
+            if e["lendo"]:
+                return e["v"], ""
+            e["lendo"] = True
+
+    def gravar(v, aviso):
+        with _TRAVA_FONTES:
+            if v is not None:
+                e.update(em=time.monotonic(), v=v, falhou_em=None, aviso="")
+            elif e["v"] is None:                  # com uma cópia boa, a falha da releitura não a apaga
+                e.update(falhou_em=time.monotonic(), aviso=aviso)
+
+    def tentar():
+        try:
+            v, aviso = ler()
+        except Exception as ex:      # noqa: BLE001 — a fonte fora vira o aviso do quadro dela
+            _log.warning("Visão do gestor: %s não abriu (%s)", nome, type(ex).__name__)
+            v, aviso = None, type(ex).__name__
+        gravar(v, aviso)
+        return v, aviso
+
+    if not por_tras:
+        return tentar()
+    app = current_app._get_current_object()
+
+    def renovar():
+        try:
+            with app.app_context():
+                tentar()
+        finally:
+            with _TRAVA_FONTES:
+                e["lendo"] = False
+    threading.Thread(target=renovar, daemon=True, name=f"nexus-gestor-{nome}").start()
+    with _TRAVA_FONTES:
+        return e["v"], ""
+
+
+CADASTRO_S = 300            # 5 min, a mesma cópia da conta da Visão do responsável, de onde vêm as linhas da página
+
+
+def _base_guardada():
+    """O cadastro (`visao._Base()`: o gestor de contrato de cada usina e a ligação das usinas do Fracttal), guardado 5 min
+    como as linhas da Visão. O `visao._livro` dura 2 min: montado a cada pedido, a cada 2 min uma abertura esperaria os
+    cinco livros do cadastro (o Painel do responsável não monta o cadastro no pedido). Levanta se ele não abre."""
+    b, aviso = _guardada("cadastro", lambda: (visao._Base(), ""), CADASTRO_S)
+    if b is None:
+        raise visao.SemBanco(f"o cadastro não abriu ({aviso or 'sem resposta'})")
+    return b
+
+
+def _ler_contratos(hoje):
+    """(o `edicao.visao` do Comando › Contratos, None) ou (None, o aviso): a MESMA leitura da Visão gerencial
+    (`gerencial_tela._contratos`: a carga da planilha + as edições decifradas do livro), guardada 5 min. O
+    `visao_gestor.contratos` refaz as contas de hoje (`controle.com_datas`), então a cópia de alguns minutos vale hoje."""
+    def ler():
+        from ...contratos import edicao as E
+        from ..comando.contratos_tela import _base
+        base = _base()
+        if not base["itens"]["cliente"]:
+            return None, "a carga inicial do Comando › Contratos não está neste servidor"
+        return E.visao(base, E.aplicar(base, E.abrir(E.ler_banco())), hoje, [], None, False), ""
+    d, aviso = _guardada("contratos", ler, CONTRATOS_S)
+    return d, (None if d is not None else aviso)
+
+
+def _ultimas_obs() -> tuple[dict | None, str]:
+    """({nº da OS: quando da última observação}, "") ou (None, o aviso). A régua do Acompanhamento de chamados: a
+    `chamados_obs_store.ultima_por_os()` do OS Creator, lida num try como o `rotas_acomp._ultimas` lê. A aba mora no
+    mesmo banco do Nexus (o db_performace): o teste sem a sessão do banco nunca vai à rede (a régua do
+    `dados/conexao.sessao`, que levanta `SemBanco`)."""
+    def ler():
+        from ...dados import conexao
+        conexao.sessao()
+        from ..oscreator import ponte
+        return ponte.modulo_do_clone("chamados_obs_store").ultima_por_os(), ""
+    # a loja já guarda 60 s e relê por trás; a cópia daqui só evita esperar a 1ª leitura e lembra a falha
+    return _guardada("observacoes", ler, 60)
 
 
 def _sem_poder(quem: dict, codigo: int = 403):
@@ -128,7 +537,7 @@ def gestor_semana():
     from ...pcm import fonte as pcm_fonte
     leitura_v = campo_resp.visao_responsaveis()
     todas = (leitura_v.dados or {}).get("usinas") or []
-    base = visao._Base()
+    base = _base_guardada()
     # sem a Visão (erro ou sem linhas) o filtro daria zero usinas e a gaveta mostraria "nenhuma tarefa": um zero que não
     # é dado. Diz que não leu as usinas agora (revisão de 30/11/2026)
     sem_usinas = bool(getattr(leitura_v, "erro", None)) or not todas

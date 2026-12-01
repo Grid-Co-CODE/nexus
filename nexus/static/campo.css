@@ -2752,7 +2752,7 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 
 /* A gaveta das semanas da Visão do gestor (30/11/2026, maquete docs/mockups/visao-do-gestor). Levi: "se o nome da tarefa for
    grande, pode aumentar esse tamanho da barra lateral": alarga de 420px até 62% da tela, o nome da tarefa sem quebrar */
-.vg-gaveta{position:fixed;top:60px;right:0;bottom:0;width:auto;min-width:420px;max-width:62vw;background:var(--superficie);border-left:1px solid var(--linha);box-shadow:var(--sombra);padding:18px 20px;overflow:auto;zoom:1 !important;z-index:20}
+.vg-gaveta{position:fixed;top:60px;right:0;bottom:0;width:auto;min-width:420px;max-width:62vw;background:var(--superficie);border-left:1px solid var(--linha);box-shadow:-16px 0 40px var(--sombra);padding:18px 20px;overflow:auto;zoom:1 !important;z-index:20}
 .vg-gaveta header{display:flex;justify-content:space-between;align-items:start;margin-bottom:10px}
 .vg-gaveta h3{margin:2px 0 0;font:700 18px var(--font-sans);color:var(--tinta)} .vg-gaveta h4{margin:16px 0 6px;font:600 13px var(--font-sans);color:var(--tinta)}
 .vg-conta{margin:2px 0 0;font-size:12.5px} .vg-fora{margin-top:12px;font-size:12px}
@@ -2766,3 +2766,95 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .vg-u{border-top:1px solid var(--linha);padding:6px 0} .vg-u summary{display:flex;justify-content:space-between;gap:12px;cursor:pointer;font-size:13px} .vg-u summary b{color:var(--tinta)} .vg-u summary span{color:var(--mudo);font-size:12.5px}
 .vg-tar{margin-top:6px} .vg-tar td:first-child{white-space:nowrap;text-align:left} .vg-tar td small{display:block;color:var(--mudo);font-size:11.5px}
 .vg-rec{border-top:1px solid var(--linha);padding:8px 0} .vg-rec summary{cursor:pointer;font:600 13px var(--font-sans);color:var(--tinta-2)}
+
+/* A página da Visão do gestor (30/11/2026; maquete aprovada em docs/mockups/visao-do-gestor; Levi: "se inspire na visão
+   dos responsáveis"). O desenho do Painel do responsável (pn-*) e o que é só dela (vg-*). Os quadros crescem com o
+   conteúdo (o raio-x e os chamados rolam por dentro passando de ~14 linhas, para a carteira inteira não virar uma página
+   sem fim); o gráfico e os contratos ocupam a largura toda. Sem transição nenhuma (o Windows com movimento reduzido). */
+.vg-pagina .cn-sub{margin:4px 0 0;font-size:14px;color:var(--tinta-2)}
+.vg-filtros .vg-campo{min-width:190px}
+.vg-topo{flex-wrap:wrap}
+.vg-topo > .pn-kpi{cursor:default}
+.vg-topo > .pn-kpi:hover{background:var(--superficie);border-color:var(--linha)}
+.pn .pn-q.vg-rx,.pn .pn-q.vg-chq{height:auto}
+.pn .pn-q.vg-semq,.pn .pn-q.vg-ctq{grid-column:1/-1;height:auto}
+.vg-aviso{display:flex;gap:8px;align-items:flex-start;margin:8px 0 4px;padding:8px 10px;border-left:3px solid var(--alerta);
+  border-radius:6px;background:var(--superficie-2);font-size:12.5px;line-height:1.4;color:var(--tinta-2)}
+.vg-aviso .ph{flex:none;margin-top:2px;color:var(--alerta)}
+.vg-carregando{margin:10px 0 4px;font-size:13px;color:var(--mudo)}
+/* o raio-x: a Usina à esquerda e TODAS as outras colunas centralizadas, cabeçalho e valores (Levi, 30/11/2026: "eu quero
+   as colunas centralizadas, exceto a coluna usinas") */
+.pn-perf-cab.vg-cab,.pn-it.vg-it{display:grid;grid-template-columns:minmax(0,1.5fr) 1.1fr .7fr .7fr .7fr .8fr 1.4fr;gap:8px;
+  align-items:center}
+.pn-perf-cab.vg-cab span:not(:first-child){text-align:center;justify-self:center}
+.pn-it.vg-it{height:auto;min-height:var(--pn-linha);cursor:default}
+.pn-lista.vg-lista,.pn-lista.vg-ch-lista{max-height:calc(14 * var(--pn-linha) + 13 * 2px)}
+.pn-lista.vg-lista > li{display:block}
+.vg-c{justify-self:center;text-align:center;font:600 13px/18px var(--font-mono);white-space:nowrap}
+.vg-c small{font:500 11px/15px var(--font-sans);color:var(--mudo)}
+.vg-als{display:grid;gap:2px;justify-items:center}
+.vg-al{font:600 12px/16px var(--font-sans);white-space:nowrap}
+button.vg-al{appearance:none;display:inline-flex;align-items:center;gap:4px;margin:0;padding:2px 6px;border:0;border-radius:6px;
+  background:transparent;cursor:pointer}
+button.vg-al:hover{background:var(--superficie-2)}
+button.vg-al:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+button.vg-al[aria-expanded="true"] .ph{transform:rotate(180deg)}
+/* o ofensor aberto embaixo da linha (a cascata da Análise da usina, `_gestor_ofensor.html`) */
+.vg-ofen{margin:2px 0 10px;padding:10px 12px;border-left:3px solid var(--critico);border-radius:8px;background:var(--superficie-2);
+  font-size:12.5px;color:var(--tinta-2)}
+.vg-ofen[hidden]{display:none}
+.vg-ofen p{margin:0 0 6px}
+.vg-ofen .vg-tab{max-width:620px}
+.vg-ofen h4{margin:10px 0 4px;font:600 12.5px/18px var(--font-sans);color:var(--tinta)}
+.vg-ofen a{color:var(--verde-texto);font-weight:600}
+/* os ofensores ainda em aberto (trackers, strings) da cascata: uma linha cada, com o ponto âmbar */
+.vg-ab{list-style:none;margin:0;padding:0;display:grid;gap:2px;max-width:620px}
+.vg-ab li{display:flex;align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--linha);font-size:12.5px;color:var(--tinta-2)}
+.vg-ab li::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--alerta)}
+/* os chamados: Aberto há e Atualizado em duas colunas à direita */
+.pn-perf-cab.vg-ch-cab,.pn-it.vg-ch-l{display:grid;grid-template-columns:minmax(0,1fr) 76px 76px;gap:8px;align-items:center}
+.pn-perf-cab.vg-ch-cab span{white-space:nowrap}
+.pn-perf-cab.vg-ch-cab span:nth-child(n+2){text-align:right}
+.vg-ch-l .pn-v{min-width:0}
+/* as OS por semana: um grupo de 3 colunas por semana, o número em cima, a semana e os dias embaixo; o grupo é o botão */
+.vg-sem{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:12.5px;color:var(--tinta-2)}
+.vg-seta{min-height:0;padding:2px 10px;font-size:16px;line-height:20px}
+.vg-graf{display:block;width:100%;height:auto;margin-top:6px}
+.vg-base{stroke:var(--linha)}
+.vg-val{font:700 13px var(--font-sans);fill:var(--tinta)}
+.vg-w{font:700 14px var(--font-sans);fill:var(--tinta)}
+.vg-eixo{font:600 13px var(--font-sans);fill:var(--mudo)}
+.vg-grupo{cursor:pointer;outline:none}
+.vg-alvo{fill:transparent}
+.vg-grupo:hover .vg-alvo,.vg-grupo:focus-visible .vg-alvo,.vg-sel .vg-alvo{fill:var(--superficie-2)}
+.vg-grupo:focus-visible .vg-alvo,.vg-sel .vg-alvo{stroke:var(--verde-texto);stroke-width:1.5}
+.vg-leg{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:4px 0 0;font-size:12px;color:var(--mudo)}
+.vg-leg i{display:inline-block;width:10px;height:10px;margin-right:4px;border-radius:2px;vertical-align:-1px}
+.vg-leg i.vg-b1{background:var(--mudo)} .vg-leg i.vg-b2{background:var(--alerta)} .vg-leg i.vg-b3{background:var(--ok)}
+/* os contratos: um cartão por cliente, três por linha */
+.vg-cts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:8px}
+.vg-ct{padding:10px 12px;border:1px solid var(--linha);border-radius:10px;background:var(--superficie-2)}
+.vg-ct header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}
+.vg-ct header b{font-size:14px;color:var(--tinta)}
+.vg-ct header small{display:block;font-size:11.5px;color:var(--mudo)}
+.vg-ct-acoes{display:flex;flex:none;gap:6px}
+.vg-mini{min-height:0;padding:3px 8px;font-size:11.5px}
+.vg-ct ul{list-style:none;margin:0;padding:0}
+.vg-ct li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--linha);font-size:12.5px;
+  color:var(--tinta-2)}
+.vg-ct li small{display:block;font-size:11.5px;color:var(--mudo)}
+.vg-ct li b{font-size:12px;white-space:nowrap}
+.vg-ct-nada{margin:6px 0 0;font-size:12.5px}
+.vg-ct--sem{background:transparent}
+/* a gaveta da semana por cima, com o véu atrás (o clique nele fecha) */
+.vg-camada[hidden]{display:none}
+.vg-veu{position:fixed;inset:0;z-index:19;background:var(--veu)}
+@media (max-width:1180px){.vg-cts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:820px){
+  .vg-cts{grid-template-columns:minmax(0,1fr)}
+  .pn-perf-cab.vg-cab{display:none}
+  .pn-it.vg-it{grid-template-columns:minmax(0,1fr) auto}
+  .pn-it.vg-it > .vg-c:not(.vg-pr):not(.vg-als){display:none}
+  .pn-it.vg-it > .vg-als{grid-column:1/-1;justify-self:start}
+  .vg-gaveta{left:0;min-width:0;max-width:none}
+}
