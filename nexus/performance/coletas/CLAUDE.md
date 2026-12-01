@@ -293,7 +293,7 @@ de 23/11: a Nova Xavantina 1 tinha 16 dias roxos e 6 azuis, e nenhum dos dois er
   entre "Usinas (N)" e a troca Kanban/Tabela. O valor sobrevive à troca de mês e de BD.
 - **Kanban sempre** ("eu gostaria que sempre aparecesse em formato de Kanban"): abre no Kanban toda vez (a escolha não fica
   guardada). As cinco causas numa linha só, na ordem dele ("comunicação na usina, comunicação no inversor, usina sem dado,
-  parcial, e só depois GHI"; a 5ª antes quebrava para baixo da 1ª), abaixo de 1200 px voltam a quebrar; as colunas com a
+  parcial, e só depois GHI"; a 5ª antes quebrava para baixo da 1ª), abaixo de 1180 px (a largura do padrão) voltam a quebrar; as colunas com a
   mesma altura, para o cabeçalho de toda coluna ficar preso ao rolar (o da coluna curta sumia). A tira do cartão é uma
   grade de um dia por coluna e cabe em qualquer largura.
 - **O detalhe numa gaveta** ("ao clicar na usina em Kanban, ele transforma a visão em tabela, naquela visão feia: faça um

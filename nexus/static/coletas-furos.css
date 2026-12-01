@@ -249,11 +249,11 @@
 .fr-obs{flex:1 1 180px;min-width:160px;max-width:340px;padding-top:6px;padding-bottom:6px}
 
 /* as cinco causas numa linha só, na ordem (Levi, 30/11/2026: "comunicação na usina, comunicação no inversor, usina sem
-   dado, parcial, e só depois GHI"); abaixo de 1200 px elas quebram em linhas, como antes */
+   dado, parcial, e só depois GHI"); abaixo de 1180 px (a largura do padrão) elas quebram em linhas, como antes */
 /* as colunas com a mesma altura: o cabeçalho de cada uma fica preso ao rolar, mesmo o da coluna curta */
 .fr-kanban{display:grid;grid-template-columns:repeat(var(--fr-kan-n,5),minmax(0,1fr));gap:12px;align-items:stretch}
 .fr-kan-col{align-self:stretch}
-@media (max-width:1199px){.fr-kanban{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
+@media (max-width:1179px){.fr-kanban{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
 .fr-kan-col{display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md);min-width:0}
 .fr-kan-col>header{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2px 8px;padding:10px 14px 8px;margin:-10px -10px 0;
   border-bottom:1px solid var(--linha);position:sticky;top:calc(var(--topo) + var(--fr-cab-h, 0px));z-index:3;background:var(--superficie);
