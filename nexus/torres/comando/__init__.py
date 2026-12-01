@@ -1550,6 +1550,7 @@ from . import demandas_tela  # noqa: E402,F401
 from . import contestacoes_tela  # noqa: E402,F401
 from . import contratos_tela  # noqa: E402,F401
 from . import contratos_ia  # noqa: E402,F401
+from . import contratos_pdf  # noqa: E402,F401
 from . import paradas_tela  # noqa: E402,F401
 from . import indicadores_demanda  # noqa: E402,F401
 from . import gerencial_tela  # noqa: E402,F401

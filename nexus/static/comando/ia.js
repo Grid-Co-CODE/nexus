@@ -59,7 +59,7 @@
       }).join('') + '</tbody></table></div>';
   }
   // o mínimo de Markdown que as IAs escrevem: parágrafo, lista com "-" ou "*" ou "1.", tabela, **negrito** e *itálico*
-  function texto(md, mapaOs, raiz, usinas) {
+  function texto(md, mapaOs, raiz, usinas, citas, cliente) {
     var linhas = esc(md).split(/\r?\n/), out = [], lista = null;
     function fecha() { if (lista) { out.push('</' + lista + '>'); lista = null; } }
     for (var i = 0; i < linhas.length; i++) {
@@ -88,8 +88,17 @@
     });
     // as citações do contrato (30/11/2026, a Nexus IA dos contratos): "(cl. 5.4, p. 19)", "(CLIENTE-USINA1, cl. 7.3, p. 12)" e
     // "(Anexo III, item 3.2, p. 41)" viram a mesma etiqueta, com a cláusula e a página
+    // e, com o PDF ligado pelo servidor (r.citacoes, 01/12/2026), a etiqueta vira o botão que abre o contrato à esquerda,
+    // na página, com o trecho marcado (contratos-ia.js ouve o evento "nexus:contrato-cita")
+    // as citações vêm na ordem do texto: o mesmo rótulo duas vezes (duas linhas da mesma tabela) leva cada uma o seu trecho
+    var porRotulo = {};
+    (citas || []).forEach(function (c) { (porRotulo[esc(c.rotulo)] = porRotulo[esc(c.rotulo)] || []).push(c); });
     h = h.replace(/\(((?:[A-Z0-9][\w-]*, )?(?:cl\.|Cl\.|Anexo|Considerando)[^()<>]{0,90}?p\. ?\d+[^()<>]{0,40})\)/g, function (_t, g) {
-      return '<span class="ia-cita" title="Cláusula e página do contrato">' + g + '</span>';
+      var fila = porRotulo[g], c = fila && (fila.length > 1 ? fila.shift() : fila[0]);
+      if (!c) return '<span class="ia-cita" title="Cláusula e página do contrato">' + g + '</span>';
+      return '<button type="button" class="ia-cita ia-cita--abre" title="Ver no contrato: página ' + c.pagina + ', com o trecho marcado"' +
+        ' data-ia-cita data-cliente="' + esc(cliente || '') + '" data-doc="' + esc(c.doc) + '" data-pagina="' + c.pagina +
+        '" data-trecho="' + esc(c.trecho || '') + '"><i class="ph ph-file-pdf" aria-hidden="true"></i> ' + g + '</button>';
     });
     // as OS do dossiê viram link (o número sozinho, de 4 a 6 dígitos, que o mapa conhece)
     if (mapaOs) {
@@ -163,7 +172,7 @@
       (n.fora.length ? 'Fora do dossiê (cálculo da IA ou invenção): ' + esc(n.fora.join(', ')) : 'Todos os números da resposta estão no dossiê') +
       '">' + n.no_dossie + ' de ' + n.n + ' números no dossiê</span>' : '';
     var custo = 'US$ ' + num(r.custo_usd, 4) + (r.preco_oficial ? '' : ' (ref.)');
-    var corpo = texto(r.texto, r.os, raiz, r.usinas);
+    var corpo = texto(r.texto, r.os, raiz, r.usinas, r.citacoes, r.cliente);
     // a tabela da resposta baixa para o Excel (o CSV com ";" e BOM, que o Excel em português abre em colunas)
     var csv = corpo.indexOf('<table') >= 0 ? '<button type="button" class="gc-btn gc-btn--ui gc-btn--contorno ia-csv" data-ia-csv>' +
       '<i class="ph ph-microsoft-excel-logo" aria-hidden="true"></i> Baixar a tabela (Excel)</button>' : '';
@@ -450,6 +459,13 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   }
   document.addEventListener('click', function (ev) {
+    var cita = ev.target.closest('[data-ia-cita]');
+    if (cita) {
+      document.dispatchEvent(new CustomEvent('nexus:contrato-cita', {detail: {cliente: cita.getAttribute('data-cliente'),
+        doc: cita.getAttribute('data-doc'), pagina: +cita.getAttribute('data-pagina'), trecho: cita.getAttribute('data-trecho'),
+        rotulo: cita.textContent.trim()}}));
+      return;
+    }
     var os = ev.target.closest('[data-ia-os]');
     if (os) { abrirOs(os.getAttribute('data-ia-os')); return; }
     var csv = ev.target.closest('[data-ia-csv]');

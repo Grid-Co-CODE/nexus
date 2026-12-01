@@ -27,7 +27,7 @@
    (torres/comando/contratos_ia.py). A caixa dentro da barra é a Nexus IA de sempre (comando/_ia.html + comando/ia.js) #}
 {% if pode_chat %}
 <link rel="stylesheet" href="{{ url_for('static', filename='comando.css') }}">
-<div class="cia" data-cia data-cia-url="{{ '/t/comando/contratos/ia'|na_raiz }}">
+<div class="cia" data-cia data-cia-url="{{ '/t/comando/contratos/ia'|na_raiz }}" data-cia-pdf="{{ '/t/comando/contratos/pdf'|na_raiz }}">
   <button type="button" class="cia-chama" data-cia-abrir aria-controls="cia-painel" aria-expanded="false" aria-label="Pergunte sobre o contrato">
     <span class="cia-balao" aria-hidden="true"><span class="cia-digita"><i></i><i></i><i></i></span><span class="cia-balao-t">Pergunte sobre o contrato</span></span>
     <span class="cia-robo"><i class="ph ph-robot" aria-hidden="true"></i></span>
@@ -41,6 +41,19 @@
     </header>
     <div class="cia-corpo" data-cia-corpo></div>
   </aside>
+  {# o contrato em PDF à esquerda, na página da citação, com o trecho marcado (01/12/2026, Levi: "ver o contrato até
+     cobrindo a tela ali na esquerda, como um card que dá para fechar. Ele vai apontar a página e já vai marcar");
+     torres/comando/contratos_pdf.py #}
+  <section class="cia-doc" id="cia-doc" data-cia-doc hidden aria-labelledby="cia-doc-t">
+    <header class="cia-doc-cab">
+      <i class="ph ph-file-pdf cia-doc-ico" aria-hidden="true"></i>
+      <div class="cia-doc-cab-t"><h2 id="cia-doc-t" data-cia-doc-t>O contrato</h2><p class="mudo" data-cia-doc-s></p></div>
+      <select class="gc-campo cia-doc-sel" data-cia-doc-sel aria-label="Documento do contrato" hidden></select>
+      <a class="gc-btn gc-btn--ui gc-btn--contorno" data-cia-doc-aba target="_blank" rel="noopener" hidden><i class="ph ph-arrow-square-out" aria-hidden="true"></i> Abrir noutra aba</a>
+      <button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma" data-cia-doc-fechar aria-label="Fechar o contrato"><i class="ph ph-x" aria-hidden="true"></i></button>
+    </header>
+    <div class="cia-doc-corpo" data-cia-doc-corpo></div>
+  </section>
 </div>
 <script src="{{ url_for('static', filename='comando/ia.js') }}" defer></script>
 <script src="{{ url_for('static', filename='contratos-ia.js') }}" defer></script>

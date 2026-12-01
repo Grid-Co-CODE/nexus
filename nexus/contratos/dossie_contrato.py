@@ -54,6 +54,7 @@ Como responder:
 - Quando o cliente tem vários contratos e a regra muda entre eles, diga para quais contratos vale cada versão. Quando vale para todos, diga isso.
 - Antes de dizer que o documento não traz algo, procure em todas as seções: os dados principais de cada contrato, as regras por assunto (a regra de um contrato só vem numa linha separada, marcada "só no contrato ..."), as lacunas, as obrigações e os pontos.
 - A primeira frase não generaliza: se o dado vale só para parte (alguns itens, alguns contratos, algumas usinas), diga para qual parte. Confira que a cláusula citada é a do fato citado: a obrigação da Grid e a do cliente costumam estar em cláusulas vizinhas.
+- No resumo da carteira, as listas e os rankings (vencidos, vencem em breve, maior valor, quem garante disponibilidade, sem leitura do PDF) estão prontos em "Contas prontas da carteira": use-os como estão, sem recontar.
 - Se o documento é o resumo da carteira e a pergunta pede o detalhe de uma cláusula de um cliente, responda o que o resumo tem e diga para escolher o contrato do cliente na barra para ver as regras inteiras.
 - As pessoas da Grid aparecem pelo papel; não tente descobrir nomes.
 - Responda em texto, com tópicos ("- ") quando listar, nunca em tabela. Português do Brasil, direto, sem emojis e sem títulos. No máximo 200 palavras, a não ser que peçam mais. Sem nota de rodapé nem observação final em itálico.
@@ -537,6 +538,7 @@ def carteira(vis: dict, hoje: date, prazos: list[dict] | None = None, com_pessoa
               "", COMO_LER.replace("(seção 1)", "(cada bloco)"),
               "- Este texto é o RESUMO de cada contrato. As regras inteiras, com o trecho do PDF, estão no contrato de cada cliente: "
               "para a pergunta de detalhe de um cliente, diga para escolher o contrato dele.", ""]
+    linhas += _contas_prontas(vis, garantia_de_disponibilidade) + [""]
     por_cli_prazo: dict[str, list] = {}
     for p in prazos or []:
         por_cli_prazo.setdefault(_norm(p.get("cliente")), []).append(p)
@@ -552,7 +554,7 @@ def carteira(vis: dict, hoje: date, prazos: list[dict] | None = None, com_pessoa
         bloco.append(f"- Contratos lidos dos PDFs: {len(ks)}" + (f" ({', '.join(k.get('id') or '' for k in ks)})" if ks else " (sem ficha)"))
         g = garantia_de_disponibilidade(fi)
         if fi:
-            bloco.append(f"- Garantia de disponibilidade no contrato: {g['texto']} (cl. {g['clausula']})" if g else
+            bloco.append(f"- Garantia de disponibilidade no contrato: {g['texto']} ({ref({'clausula': g['clausula']})})" if g else
                          "- Garantia de disponibilidade no contrato: o contrato lido não garante disponibilidade em percentual")
             slas = []
             vistos = set()
@@ -577,6 +579,195 @@ def carteira(vis: dict, hoje: date, prazos: list[dict] | None = None, com_pessoa
         n += 1
     texto = limpa("\n".join(linhas).rstrip() + "\n")
     return {"cliente": "", "texto": texto, "caracteres": len(texto), "tokens_estimados": len(texto) // 4, "secoes": []}
+
+
+def _contas_prontas(vis: dict, garantia) -> list[str]:
+    """As listas que a pergunta da carteira pede e que a IA errava ao contar sozinha (o teste de 01/12/2026: o Haiku da
+    API deu como o maior valor mensal um cliente com um terço do valor do primeiro, no mesmo texto, e contou três vencidos onde
+    eram dois). Contadas aqui, uma vez, dos mesmos campos dos blocos de cada cliente: a IA só lê."""
+    cs = sorted(vis.get("contratos") or [], key=lambda c: _norm(c.get("cliente")))
+    fichas = vis.get("fichas") or {}
+
+    def dias(c, k):
+        try:
+            return int(c.get(k))
+        except (TypeError, ValueError):
+            return None
+    out = ["## Contas prontas da carteira (contadas pelo Nexus; use estas, não conte linha por linha)"]
+    venc = [c for c in cs if dias(c, "dias_fim") is not None and dias(c, "dias_fim") < 0]
+    out.append(f"- Vigência vencida hoje ({len(venc)}): " + ("; ".join(
+        f"{c['cliente']} (fim {_data(c.get('fim'))}, vencida há {-dias(c, 'dias_fim')} dias)" for c in venc) or "nenhum"))
+    for janela, rot in ((90, "nos próximos 90 dias"), (365, "nos próximos 12 meses")):
+        v = sorted((c for c in cs if dias(c, "dias_fim") is not None and 0 <= dias(c, "dias_fim") <= janela), key=lambda c: dias(c, "dias_fim"))
+        out.append(f"- Vencem {rot} ({len(v)}): " + ("; ".join(
+            f"{c['cliente']} (fim {_data(c.get('fim'))}, faltam {dias(c, 'dias_fim')} dias)" for c in v) or "nenhum"))
+    sem_fim = [c["cliente"] for c in cs if not c.get("fim")]
+    if sem_fim:
+        out.append(f"- Sem data de fim na carteira ({len(sem_fim)}): " + ", ".join(sem_fim))
+    com_valor = sorted((c for c in cs if c.get("valor_mensal") not in (None, "")), key=lambda c: -float(c["valor_mensal"]))
+    out.append("- Valor mensal, do maior para o menor: " + ("; ".join(
+        f"{i}º {c['cliente']} {brl(c['valor_mensal'])}" for i, c in enumerate(com_valor, 1)) or "nenhum com valor"))
+    sem_valor = [c["cliente"] for c in cs if c.get("valor_mensal") in (None, "")]
+    if sem_valor:
+        out.append(f"- Sem valor mensal na carteira ({len(sem_valor)}): " + ", ".join(sem_valor))
+    reaj = sorted((c for c in cs if dias(c, "dias_reajuste") is not None and 0 <= dias(c, "dias_reajuste") <= 90),
+                  key=lambda c: dias(c, "dias_reajuste"))
+    out.append(f"- Reajuste nos próximos 90 dias ({len(reaj)}): " + ("; ".join(
+        f"{c['cliente']} ({_data(c.get('proximo_reajuste'))}, {c.get('indice') or 'índice sem dado'})" for c in reaj) or "nenhum"))
+    gar, nao, sem = [], [], []
+    for c in cs:
+        fi = fichas.get(c["cliente"])
+        if not fi:
+            sem.append(c["cliente"])
+            continue
+        g = garantia(fi)
+        if g:
+            gar.append(f"{c['cliente']} {str(g['pct']).replace('.', ',').rstrip('0').rstrip(',')}% ({ref({'clausula': g['clausula']})})")
+        else:
+            nao.append(c["cliente"])
+    out.append(f"- Garantem disponibilidade em percentual ({len(gar)}): " + ("; ".join(gar) or "nenhum"))
+    out.append(f"- O contrato lido não garante disponibilidade em percentual ({len(nao)}): " + (", ".join(nao) or "nenhum"))
+    out.append(f"- Sem leitura do PDF no Nexus ({len(sem)}): " + (", ".join(sem) or "nenhum"))
+    atr = {}
+    for o in vis.get("obrigacoes") or []:
+        if o.get("tom") == "critico":
+            atr[o.get("cliente")] = atr.get(o.get("cliente"), 0) + 1
+    out.append(f"- Obrigações atrasadas ({sum(atr.values())}): " + ("; ".join(
+        f"{k} {v}" for k, v in sorted(atr.items(), key=lambda kv: (-kv[1], _norm(kv[0])))) or "nenhuma"))
+    return out
+
+
+# ── o contrato em PDF: os documentos do cliente e as citações da resposta (01/12/2026) ──────────────────────────────
+# A mesma expressão do comando/ia.js, que transforma a citação em etiqueta: o rótulo que o servidor devolve tem de ser o
+# texto de dentro dos parênteses, igual ao que a tela acha, para a etiqueta virar o botão que abre o contrato.
+RX_CITACAO = re.compile(r"\(((?:[A-Z0-9][\w-]*, )?(?:cl\.|Cl\.|Anexo|Considerando)[^()<>]{0,90}?p\. ?\d+[^()<>]{0,40})\)")
+_RX_ASPAS = re.compile(r"[\"“]([^\"”]{15,400})[\"”]")
+
+
+def doc_id(arquivo: str) -> str:
+    """O código curto e estável do documento (pelo nome do arquivo da leitura): vai no endereço do PDF."""
+    import hashlib
+    return hashlib.sha1(_txt(arquivo).encode("utf-8")).hexdigest()[:10]
+
+
+def documentos(cliente: str, vis: dict) -> list[dict]:
+    """Os PDFs do contrato do cliente, como a leitura os lista: [{id, arquivo, contrato_id, paginas, tipo, assinado}].
+    Os documentos da ficha primeiro; o arquivo de um contrato que a lista de documentos não traz entra depois."""
+    fi = (vis.get("fichas") or {}).get(cliente) or {}
+    por_arquivo = {k.get("arquivo"): k.get("id") for k in fi.get("contratos") or [] if k.get("arquivo")}
+    out, vistos = [], set()
+    for d in fi.get("documentos") or []:
+        a = _txt(d.get("arquivo"))
+        if a and a not in vistos:
+            vistos.add(a)
+            out.append({"id": doc_id(a), "arquivo": a, "contrato_id": por_arquivo.get(d.get("arquivo")) or "",
+                        "paginas": d.get("paginas"), "tipo": _txt(d.get("tipo")), "assinado": bool(d.get("assinado"))})
+    for a, cid in por_arquivo.items():
+        a = _txt(a)
+        if a and a not in vistos:
+            vistos.add(a)
+            out.append({"id": doc_id(a), "arquivo": a, "contrato_id": cid or "", "paginas": None, "tipo": "", "assinado": False})
+    return out
+
+
+def _refs_do_contrato(k: dict):
+    """(rótulo do campo, ref, trecho) de tudo que o contrato cita: os dados principais e cada regra."""
+    if k.get("objeto_ref"):
+        yield k.get("objeto_ref"), k.get("objeto_trecho")
+    for u in k.get("usinas") or []:
+        yield u.get("ref"), u.get("trecho")
+    for campo in ("vigencia", "renovacao", "valor", "reajuste", "faturamento"):
+        x = k.get(campo) or {}
+        if x.get("ref"):
+            yield x.get("ref"), x.get("trecho")
+        for pu in x.get("por_usina") or []:
+            yield pu.get("ref"), pu.get("trecho")
+    for rg in k.get("regras") or []:
+        yield rg.get("ref"), rg.get("trecho")
+
+
+def indice_de_citacoes(cliente: str, vis: dict) -> list[dict]:
+    """Tudo o que o Markdown do cliente cita, para achar o trecho de cada citação da resposta:
+    [{contrato_id, doc, clausula (normalizada), pagina, trecho}]."""
+    fi = (vis.get("fichas") or {}).get(cliente) or {}
+    conhecidos = {d["arquivo"] for d in documentos(cliente, vis)}
+    out = []
+    for k in fi.get("contratos") or []:
+        doc = doc_id(k.get("arquivo")) if k.get("arquivo") else ""
+        for ref_, trecho in _refs_do_contrato(k):
+            ref_ = ref_ or {}
+            try:
+                pag = int(ref_.get("pagina"))
+            except (TypeError, ValueError):
+                continue
+            arq = _txt(ref_.get("arquivo"))
+            # o trecho que vem de outro documento do cliente (um aditivo, um anexo à parte) abre nele; o arquivo que a
+            # lista de documentos não traz fica com o PDF do contrato da regra
+            out.append({"contrato_id": k.get("id") or "", "doc": doc_id(arq) if arq in conhecidos else doc,
+                        "clausula": _norm(ref_.get("clausula")), "pagina": pag, "trecho": _txt(trecho)})
+    return out
+
+
+_POUCO = frozenset("a o as os de da do das dos e em no na nos nas um uma por para com que se ate ou ao aos".split())
+
+
+def _palavras(t: str) -> set[str]:
+    """As palavras que contam (sem acento, sem pontuação, sem as miúdas): "alto)," e "Alto" são a mesma."""
+    return {w for w in re.sub(r"[^a-z0-9]+", " ", _norm(t)).split() if len(w) > 1 and w not in _POUCO}
+
+
+def _mesma_clausula(cl: set[str], da_leitura: str) -> bool:
+    """A cláusula da citação ("Anexo B, item 3, Tabela 2") dentro da da leitura ("Anexo B (Proposta), item 3,
+    Anexo – B, Tabela 2"): todas as palavras da citação estão na da leitura."""
+    return bool(cl) and cl <= _palavras(da_leitura)
+
+
+def citacoes(texto: str, indice: list[dict]) -> list[dict]:
+    """Cada citação da resposta ("(cl. 8.1, p. 23)", "(CLIENTE-USINA1, cl. 7.3, p. 12)"), NA ORDEM em que aparece, ligada
+    ao documento, à página e ao trecho que a tela marca no PDF: [{rotulo, doc, pagina, trecho}]. A tela casa as
+    ocorrências na mesma ordem (o mesmo rótulo pode citar duas linhas da mesma tabela).
+    O trecho é o que a resposta pôs entre aspas na mesma linha (ou na vizinha sem citação própria), que é o texto do PDF
+    que ela mostrou; sem aspas, o trecho da leitura daquela cláusula e página que mais casa com a frase da resposta. A
+    citação de um contrato que o índice não tem fica de fora (a etiqueta continua, só não abre)."""
+    if not indice:
+        return []
+    ids = {e["contrato_id"] for e in indice if e["contrato_id"]}
+    linhas = str(texto or "").splitlines()
+    out = []
+    for n, linha in enumerate(linhas):
+        for m in RX_CITACAO.finditer(linha):
+            rot = m.group(1)
+            pref = re.match(r"^([A-Z0-9][\w-]*), ", rot)
+            if pref and pref.group(1) not in ids:
+                continue                                  # o código de um contrato que este cliente não tem
+            cid = pref.group(1) if pref else ""
+            pm = re.search(r"p\. ?(\d+)", rot)
+            if not pm:
+                continue
+            pag = int(pm.group(1))
+            cl = _palavras(re.sub(r"^(?:[A-Z0-9][\w-]*, )?", "", rot).split(", p.")[0]) - {"cl"}
+            cand = [e for e in indice if (not cid or e["contrato_id"] == cid) and e["pagina"] == pag]
+            mesma = [e for e in cand if _mesma_clausula(cl, e["clausula"])] or cand
+            if mesma:
+                # a frase da resposta até esta citação: o trecho que mais palavras divide com ela
+                frase = _palavras(linha[:m.start()][-300:])
+                melhor = max(mesma, key=lambda e: len(frase & _palavras(e["trecho"])))
+            else:
+                docs = {e["doc"] for e in indice if (not cid or e["contrato_id"] == cid)}
+                if len(docs) != 1:
+                    continue
+                melhor = {"doc": docs.pop(), "trecho": ""}
+            aspas = None
+            for viz in (n, n - 1, n + 1):
+                # as aspas de outra linha só valem se aquela linha não tem citação dela (senão são do trecho dela)
+                if 0 <= viz < len(linhas) and (viz == n or not RX_CITACAO.search(linhas[viz])):
+                    a = _RX_ASPAS.search(linhas[viz])
+                    if a:
+                        aspas = a.group(1)
+                        break
+            out.append({"rotulo": rot, "doc": melhor["doc"], "pagina": pag,
+                        "trecho": _txt(aspas) if aspas else melhor.get("trecho") or ""})
+    return out
 
 
 def cliente_da_pergunta(pergunta: str, clientes: list[str]) -> str | None:

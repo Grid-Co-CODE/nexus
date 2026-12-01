@@ -59,6 +59,15 @@ def pode_o_chat() -> bool:
     return bool(st) and norm(st.get("nome")) == SETOR_DO_CHAT
 
 
+def _meu_hmac_ou_admin() -> str:
+    """Quem fez, para o log: o código da pessoa (HMAC do e-mail) ou "administrador"; nunca o nome nem o e-mail."""
+    try:
+        from . import _meu_hmac
+        return _meu_hmac() or ("administrador" if session.get("admin") else "sem login de pessoa")
+    except Exception:            # noqa: BLE001
+        return "desconhecido"
+
+
 def _barrar():
     _so_interno()
     if not pode_o_chat():
@@ -218,6 +227,12 @@ def contratos_ia_perguntar(cliente):
     setores, meu_setor, pensar = [s["nome"] for s in _ia_setores()], _ia_meu_setor(), _ia_pensar(b)
     respostas = [IA.responder(cfg, m, d["texto"], pergunta, historico, setores, meu_setor, DC.INSTRUCOES, pensar)
                  for m in escolhidos]
+    # cada citação vira o botão que abre o contrato à esquerda, na página, com o trecho marcado (01/12/2026)
+    indice = DC.indice_de_citacoes(cliente, vis) if cliente != TODOS else []
+    for r in respostas:
+        if r.get("ok"):
+            r["citacoes"] = DC.citacoes(r.get("texto") or "", indice)
+            r["cliente"] = cliente
     IA.registrar(cfg, 0, f"[contratos · {cliente}] {pergunta}", respostas, _meu_hmac(), d["tokens_estimados"])
     resp = jsonify(ok=True, respostas=respostas, dossie_tokens=d["tokens_estimados"], gasto=IA.gasto_do_mes(cfg),
                    teto=IA.teto(cfg), relatorios=[], cliente=cliente)

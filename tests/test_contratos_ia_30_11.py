@@ -104,6 +104,14 @@ def test_a_carteira_resume_cada_cliente_sem_as_regras_inteiras():
     assert "Obrigações atrasadas (1): Enviar o relatório anual" in t
     assert "Soma dos valores mensais da carteira: R$ 24.691,34" in t
     assert 'Trecho: "' not in t and "Gestora Fictícia" not in t
+    # as contas prontas (01/12/2026: a IA errava o maior valor e a contagem dos vencidos ao contar sozinha)
+    assert "- Vigência vencida hoje (0): nenhum" in t
+    assert "- Vencem nos próximos 90 dias (1): Beta Energia (fim 15/12/2026, faltam 15 dias)" in t
+    assert "- Valor mensal, do maior para o menor: 1º Solar Alfa R$ 24.691,34" in t
+    assert "- Sem valor mensal na carteira (1): Beta Energia" in t
+    assert "- Garantem disponibilidade em percentual (1): Solar Alfa 98% (cl. 11.2)" in t
+    assert "- Sem leitura do PDF no Nexus (1): Beta Energia" in t
+    assert "- Obrigações atrasadas (1): Solar Alfa 1" in t
 
 
 def test_o_cliente_citado_na_pergunta():
@@ -223,3 +231,114 @@ def test_contrato_nunca_vai_a_uma_ia_gratis(logado, rotas, monkeypatch):
     assert r.status_code == 429 and "teto do mês" in r.get_json()["erro"] and not chamou
     h = logado.get("/t/comando/contratos/ia?cliente=Solar%20Alfa").get_data(as_text=True)
     assert 'value="haiku"' in h and 'value="nemotron"' not in h            # a caixa só oferece o Claude
+
+
+# ── o contrato em PDF, com o trecho marcado (01/12/2026) ─────────────────────────────────────────────────────────────
+TRECHO_PDF = "O atendimento da ocorrência será em até 4 horas no período de geração solar, contado do aviso"
+
+
+def _pdf(paginas=2, frase_na=2):
+    """Um PDF de mentira (reportlab) com a frase do contrato numa página."""
+    import io
+
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+    b = io.BytesIO()
+    c = canvas.Canvas(b, pagesize=A4)
+    for n in range(1, paginas + 1):
+        c.setFont("Helvetica", 11)
+        c.drawString(72, 780, f"Contrato de teste, página {n}.")
+        if n == frase_na:
+            c.drawString(72, 700, "5.2. " + TRECHO_PDF[:60])
+            c.drawString(72, 686, TRECHO_PDF[60:] + ", conforme o Anexo.")
+        c.showPage()
+    c.save()
+    return b.getvalue()
+
+
+def test_o_trecho_e_achado_na_pagina_ou_na_vizinha_e_marcado():
+    from pypdf import PdfReader
+
+    from nexus.contratos import pdf_contrato as P
+    b = _pdf()
+    i = P.localizar(b, 2, TRECHO_PDF)
+    assert i["achou"] and i["pagina"] == 2 and i["paginas"] == 2 and len(i["linhas"]) == 2
+    assert P.localizar(b, 1, TRECHO_PDF)["pagina"] == 2                 # a leitura contou uma página a menos
+    marcado, info = P.marcar(b, 2, TRECHO_PDF)
+    anot = PdfReader(__import__("io").BytesIO(marcado)).pages[1].get("/Annots")
+    assert info["achou"] and anot and len(anot) == 2
+    nada, info2 = P.marcar(b, 2, "Uma frase que não está em lugar nenhum do contrato de teste")
+    assert not info2["achou"] and nada == b and info2["pagina"] == 2      # abre na página citada, sem marca
+
+
+def _vis_pdf():
+    v = _vis()
+    v["fichas"]["Solar Alfa"]["documentos"] = [{"arquivo": "SA-1.pdf", "tipo": "contrato", "assinado": True, "paginas": 2},
+                                              {"arquivo": "SA-2.pdf", "tipo": "contrato", "assinado": True, "paginas": 2}]
+    return v
+
+
+def test_cada_citacao_da_resposta_aponta_o_documento_a_pagina_e_o_trecho():
+    v = _vis_pdf()
+    docs = DC.documentos("Solar Alfa", v)
+    assert [d["arquivo"] for d in docs] == ["SA-1.pdf", "SA-2.pdf"] and docs[0]["contrato_id"] == "SA-1"
+    assert docs[0]["id"] == DC.doc_id("SA-1.pdf") and len(docs[0]["id"]) == 10
+    ind = DC.indice_de_citacoes("Solar Alfa", v)
+    texto = ("A disponibilidade é de 99% no SA-2 (SA-2, cl. 11.2, p. 41).\n"
+             "- Está no contrato: \"O atendimento da ocorrência será em até 4 horas\" (Anexo III, item 3.2, p. 41).\n"
+             "- O reajuste é anual (SA-9, cl. 9.3, p. 10).")
+    cs = {c["rotulo"]: c for c in DC.citacoes(texto, ind)}
+    assert cs["SA-2, cl. 11.2, p. 41"]["doc"] == DC.doc_id("SA-2.pdf")
+    assert cs["SA-2, cl. 11.2, p. 41"]["trecho"] == ""                  # a regra de mentira não tem trecho
+    assert cs["Anexo III, item 3.2, p. 41"]["trecho"] == "O atendimento da ocorrência será em até 4 horas"   # as aspas
+    assert "SA-9, cl. 9.3, p. 10" not in cs                              # contrato que o cliente não tem: não abre
+
+
+@pytest.fixture
+def com_pdf(rotas, monkeypatch, tmp_path):
+    from nexus.torres.comando import contratos_tela as CT
+    monkeypatch.setattr(rotas, "_visao", lambda: _vis_pdf())
+    from nexus.torres.comando import contratos_pdf as CP
+    monkeypatch.setattr(CP, "_visao", lambda: _vis_pdf())
+    monkeypatch.setattr(CT, "_pasta_contratos", lambda: tmp_path)
+    return DC.doc_id("SA-1.pdf")
+
+
+def test_o_pdf_so_entra_inteiro_e_com_as_paginas_da_leitura(logado, com_pdf, tmp_path):
+    from io import BytesIO
+    url = f"/t/comando/contratos/pdf/Solar%20Alfa/{com_pdf}"
+    j = logado.get("/t/comando/contratos/pdf/Solar%20Alfa/lista").get_json()
+    assert [d["tem_pdf"] for d in j["documentos"]] == [False, False]
+    assert logado.get(url + "/onde?pagina=2").get_json()["tem_pdf"] is False
+    r = logado.post(url, data={"arquivo": (BytesIO(b"texto qualquer"), "x.pdf")}, content_type="multipart/form-data")
+    assert r.status_code == 400 and "não é um PDF" in r.get_json()["erro"]
+    r = logado.post(url, data={"arquivo": (BytesIO(_pdf(paginas=3)), "x.pdf")}, content_type="multipart/form-data")
+    assert r.status_code == 400 and "tem 3 páginas" in r.get_json()["erro"] and not list(tmp_path.rglob("*.pdf"))
+    r = logado.post(url, data={"arquivo": (BytesIO(_pdf()), "x.pdf")}, content_type="multipart/form-data")
+    assert r.status_code == 200 and r.get_json()["paginas"] == 2 and len(list(tmp_path.rglob("*.pdf"))) == 1
+    o = logado.get(url + "/onde", query_string={"pagina": "1", "trecho": TRECHO_PDF}).get_json()
+    assert o["tem_pdf"] and o["achou"] and o["pagina"] == 2
+    v = logado.get(url + ".pdf", query_string={"pagina": "2", "trecho": TRECHO_PDF})
+    assert v.status_code == 200 and v.mimetype == "application/pdf" and v.headers["Content-Disposition"].startswith("inline")
+    assert b"/Highlight" in v.data
+    assert logado.get("/t/comando/contratos/pdf/Solar%20Alfa/0000000000/onde").status_code == 404
+
+
+def test_o_pdf_e_so_de_quem_usa_a_ia_dos_contratos(logado, com_pdf, rotas, monkeypatch):
+    monkeypatch.setattr(rotas, "pode_o_chat", lambda: False)
+    assert logado.get("/t/comando/contratos/pdf/Solar%20Alfa/lista").status_code == 403
+    assert logado.get(f"/t/comando/contratos/pdf/Solar%20Alfa/{com_pdf}.pdf").status_code == 403
+
+
+def test_a_resposta_leva_as_citacoes_para_o_pdf(logado, com_pdf, monkeypatch):
+    from nexus.comando import ia as IA
+    from nexus.torres import comando as TC
+    monkeypatch.setattr(IA, "responder", lambda cfg, m, *a, **k: {"id": m.id, "ok": True, "acoes": [],
+                                                                   "texto": "Em até 4 h (SA-1, cl. 11.2, p. 40)."})
+    monkeypatch.setattr(IA, "chave", lambda cfg, prov: "k")
+    monkeypatch.setattr(IA, "pago_liberado", lambda cfg: True)
+    monkeypatch.setattr(IA, "registrar", lambda *a, **k: None)
+    monkeypatch.setattr(TC, "_ia_setores", lambda: [])
+    r = logado.post("/t/comando/contratos/ia/c/Solar%20Alfa/perguntar", json={"pergunta": "Qual a disponibilidade?",
+                                                                              "modelos": ["haiku"]}).get_json()["respostas"][0]
+    assert r["cliente"] == "Solar Alfa" and r["citacoes"][0]["doc"] == com_pdf and r["citacoes"][0]["pagina"] == 40

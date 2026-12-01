@@ -8,6 +8,8 @@
       {% for c in clientes %}<option value="{{ c }}"{% if c == cliente %} selected{% endif %}>{{ c }}</option>{% endfor %}
     </select>
   </label>
+  {% if cliente != 'todos' %}<button type="button" class="gc-btn gc-btn--ui gc-btn--contorno cia-baixar" data-cia-ver data-cliente="{{ cliente }}"
+     title="O contrato em PDF, à esquerda"><i class="ph ph-file-pdf" aria-hidden="true"></i> Ver o contrato</button>{% endif %}
   <a class="gc-btn gc-btn--ui gc-btn--contorno cia-baixar" href="{{ raiz }}/t/comando/contratos/{{ cliente|urlencode }}/contrato.md?baixar=1"
      title="O contrato em Markdown, o mesmo texto que a IA lê (com os nomes das pessoas)"><i class="ph ph-download-simple" aria-hidden="true"></i> Baixar .md</a>
 </div>

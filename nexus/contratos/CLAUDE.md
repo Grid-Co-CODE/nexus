@@ -331,9 +331,37 @@ direito dizendo "Pergunte sobre o contrato" e a barra lateral com a caixa de tex
   Sem o Claude, ou com o teto do mês atingido, a pergunta é recusada com o motivo (503 e 429).
 - **Encaminhar**: a ação de outro setor da resposta abre a Nova demanda ali mesmo (`/ia/c/<cliente>/demanda`,
   `demandas.abrir`), sem usina nem OS (`nexus/comando/NOVA_DEMANDA.md`).
-- **O teste de 30/11/2026** (48 perguntas com o gabarito conferido no trecho do PDF e, na 2C, no PDF original; Haiku,
-  Sonnet e Opus pela conta do Levi e depois o Haiku da API no servidor): o resultado e as 14 divergências entre a
-  carteira e os PDFs achadas na montagem do gabarito estão no relatório da entrega (fora do repositório: citam valores).
+- **O contrato em PDF, aberto na citação com o trecho marcado** (01/12/2026, Levi: "mostrasse exatamente que parte do
+  contrato fica isso [...] ver o contrato até cobrindo a tela ali na esquerda, como um card que dá para fechar. Ele vai
+  apontar a página e já vai marcar onde é que está"; o Haiku fica). Como funciona:
+  - cada citação da resposta ("(cl. 5.4, p. 19)") vira o botão verde com o ícone do PDF: o servidor liga cada uma, na
+    ordem do texto, ao documento, à página e ao trecho (`dossie_contrato.citacoes`): o trecho entre aspas que a resposta
+    mostrou e, sem aspas, o trecho da leitura daquela cláusula e página que mais casa com a frase (o mesmo rótulo pode
+    citar duas linhas da mesma tabela);
+  - o clique abre o card à esquerda da barra (`cia-doc`, no `contratos-ia.js`; no celular, a tela inteira), com o leitor
+    de PDF do navegador na página. A marca é uma anotação de destaque amarelo gravada numa cópia (`pdf_contrato.marcar`,
+    com o `pypdf` que o servidor já tem): o trecho é achado na página citada e nas vizinhas, cada pedaço separado por
+    "…" também. O PDF guardado não muda. Página que é imagem (tabela escaneada) abre sem marca, e o card diz por quê;
+  - **os PDFs moram na pasta de dados do servidor** (`contratos/pdf/<cliente>/<código>.pdf`, fora do git), um por documento
+    da leitura (`documentos`; o código é o do nome do arquivo lido). Quem envia é quem usa o chat, pelo próprio card ("O
+    PDF deste documento ainda não está no Nexus"). **Só entra o PDF com o mesmo número de páginas da leitura**: a página
+    que a IA cita é a desse arquivo, e outro PDF (a minuta no lugar do assinado, o arquivo sem anexos) faria a marca cair
+    noutro lugar. Medido na 2C em 01/12/2026: os 6 PDFs com as mesmas páginas da leitura, e o trecho achado no PDF em 205
+    das 213 regras (as 8 que faltam são tabelas que a leitura transcreveu de imagem);
+  - rotas em `torres/comando/contratos_pdf.py` (`/contratos/pdf/<cliente>/lista`, `/<doc>/onde`, `/<doc>.pdf` e o POST
+    do envio). O "Ver o contrato" da barra abre o 1º documento na página 1.
+- **As contas prontas da carteira** (`_contas_prontas`, 01/12/2026): os vencidos, os que vencem em 90 dias e em 12 meses,
+  o valor mensal do maior para o menor, os reajustes em 90 dias, quem garante disponibilidade em percentual, quem está
+  sem leitura do PDF e as obrigações atrasadas, contados pelo Nexus no alto do resumo. No teste o Haiku da API deu como
+  maior valor mensal um cliente com um terço do valor do primeiro, no mesmo texto, e contou três vencidos onde eram dois.
+- **O teste de 30/11 e 01/12/2026** (48 perguntas; gabarito conferido no trecho do PDF e, nas 8 da 2C, no PDF original;
+  correção às cegas por um avaliador que não sabia o modelo): pela conta do Levi, o Opus acertou 46, o Sonnet 41 e o Haiku
+  27 (5 erradas); o Haiku da API no servidor, 30 certas, 12 parciais e 6 erradas, nenhuma inventada, 3,5 s por pergunta e
+  US$ 0,07 as 48. Nas 33 perguntas com a ficha igual à do gabarito, o Haiku da API e o da conta ficaram iguais (19 e 18
+  certas, 3 erradas cada). O "parcial" é quase sempre um detalhe secundário de fora; o erro do Haiku é confundir
+  contratos do mesmo cliente (o da GreenYellow, com 5 contratos de datas e páginas diferentes) e as listas de aditivos. As
+  14 divergências entre a carteira e os PDFs achadas na montagem do gabarito ficaram no relatório da entrega (fora do
+  repositório: citam valores e prazos de cliente).
 - Prova: `tests/test_contratos_ia_30_11.py`.
 
 ## Quem cuida de quê: a visão reduzida por setor (26/11/2026; `setores.py`)
