@@ -12524,6 +12524,9 @@ function onSalvarPlanejado(){
   salvarPlanejados(lista);
   editingPlanejado = null;
   document.getElementById('overlay-planejado').classList.remove('open');
+  /* sem isto, a OS que já estava aberta só acha este planejado de novo depois de recarregar a página
+     (revisão de 2026-11-25: a "foto" dos serviços pra ligar com OS não se atualizava sozinha aqui) */
+  _itensOSCache = null;
   showToast('Serviço planejado salvo.');
   persist();
 }
@@ -12533,6 +12536,7 @@ function onExcluirPlanejado(){
     p.excluido = true; p.excluidoEm = new Date().toISOString(); p.excluidoPor = whoami();
     salvarPlanejados(lista); editingPlanejado = null;
     document.getElementById('overlay-planejado').classList.remove('open');
+    _itensOSCache = null;
     showToast('Serviço planejado excluído.'); persist();
   });
 }
@@ -12598,7 +12602,8 @@ function lerCronogramaPorEstado(txt){
   return Object.keys(out).length ? out : null;
 }
 /* Formato "ROWS" (2026-10-22, "Campanha de Regularização — Usinas Zlcliente01 / Demais Clientes"):
-   const ROWS=[["Usina" ou "Usina · Cliente", UF, V, S, [{k:"R"|"L", seg:[[a,b],…], st, lbl}]]]. O
+   const ROWS=[["Usina" ou "Usina · Cliente", UF, V, S, [{k:"R"|"L"|"P", seg:[[a,b],…], st, lbl}]]]. P =
+   poda química (acrescentado 2026-12-01), usa a criticidade de vegetação (V), igual à roçagem. O
    EXECUTOR e as datas REAIS vêm no texto do lbl, separados por " · ": "09/10–24/10 · Zlfornecedor06 · real
    15/10 – em andamento", "Rota Equipe", "um fornecedor", "outro fornecedor (contrato anual ES)", "executor a definir (…)",
    "stand by · Zlfornecedor02". st: done/prog/late/hold (stand by)/pend (executor a definir). Linha só com
@@ -12633,11 +12638,13 @@ function lerCronogramaRows(txt){
   arr.forEach(function(r){
     var nome = String(r[0] || ''), uf = r[1] || '', V = r[2], S = r[3];
     (r[4] || []).forEach(function(b){
-      if (!b || !Array.isArray(b.seg) || !b.seg.length || (b.k !== 'R' && b.k !== 'L')) return;
+      if (!b || !Array.isArray(b.seg) || !b.seg.length || (b.k !== 'R' && b.k !== 'L' && b.k !== 'P')) return;
       var partes = b.seg.map(function(pt){ return [iso(pt[0]), iso(pt[1])]; }).filter(function(pt){ return pt[0] && pt[1]; });
       if (!partes.length) return;
       var ex = executorDoRotuloCrono(b.lbl);
-      linhas.push({ u: nome.replace(/\s+·\s+/, ' - '), uNome: nome.split(' · ')[0].trim(), uf: uf, s: b.k, crit: String(b.k === 'R' ? V : S), i: partes[0][0], f: partes[partes.length - 1][1],
+      /* poda química usa a mesma criticidade de vegetação da roçagem (2026-12-01: arquivo "Rota Eco
+         Clean" trazia linhas k:"P" que o import simplesmente ignorava) */
+      linhas.push({ u: nome.replace(/\s+·\s+/, ' - '), uNome: nome.split(' · ')[0].trim(), uf: uf, s: b.k, crit: String(b.k === 'L' ? S : V), i: partes[0][0], f: partes[partes.length - 1][1],
         forn: ex.forn, semExecutor: !ex.forn, parts: partes.length > 1 ? partes : undefined, st: b.st || '', ri: ex.ri ? iso(ex.ri) : null, rf: ex.rf ? iso(ex.rf) : null, rotulo: b.lbl || '' });
     });
   });
@@ -12686,16 +12693,16 @@ function planoImportCrono(linhas, cliente){
     return cotCache.filter(function(c){ return c.usinaId === uid && c.servico === sv; });
   }
   linhas.forEach(function(x, idx){
-    var servico = x.s === 'L' ? 'LIMPEZA DE MÓDULOS' : 'ROÇAGEM';
+    var servico = x.s === 'L' ? 'LIMPEZA DE MÓDULOS' : (x.s === 'P' ? 'PODA QUÍMICA' : 'ROÇAGEM');
     var u = (cliente && usinaPorNome(x.u + ' - ' + cliente)) || usinaPorNome(x.u) || (x.uNome && x.uNome !== x.u ? usinaPorNome(x.uNome) : null);
     var partes = Array.isArray(x.parts) && x.parts.length > 1 ? x.parts : null;
     var a = { idx: idx, x: x, servico: servico, usina: u, ini: partes ? partes[0][0] : x.i, fim: partes ? partes[partes.length - 1][1] : x.f, partes: partes, sel: true, motivo: x.st === 'hold' ? 'Stand by no arquivo' : (x.st === 'pend' ? 'Executor a definir no arquivo' : '') };
     if (!u) { a.tipo = 'sem-usina'; a.sel = false; a.motivo = 'Usina não encontrada no cadastro'; acoes.push(a); return; }
     var formatoRows = ('st' in x), jaFeito = x.st === 'done' || !!x.ri;
-    var cr = crit[u.id], nivel = cr ? (servico === 'ROÇAGEM' ? cr.vegetacao : cr.sujidade) : null;
+    var cr = crit[u.id], nivel = cr ? (servico === 'LIMPEZA DE MÓDULOS' ? cr.sujidade : cr.vegetacao) : null;
     if (nivel != null && nivel <= 2) {
-      if (!formatoRows) { a.sel = false; a.motivo = 'Criticidade atual ' + (servico === 'ROÇAGEM' ? 'Veg ' : 'Suj ') + nivel + ' (o arquivo dizia ' + x.crit + ') — desmarcado'; }
-      else a.motivo = [a.motivo, 'criticidade atual ' + (servico === 'ROÇAGEM' ? 'Veg ' : 'Suj ') + nivel].filter(Boolean).join(' · ');
+      if (!formatoRows) { a.sel = false; a.motivo = 'Criticidade atual ' + (servico === 'LIMPEZA DE MÓDULOS' ? 'Suj ' : 'Veg ') + nivel + ' (o arquivo dizia ' + x.crit + ') — desmarcado'; }
+      else a.motivo = [a.motivo, 'criticidade atual ' + (servico === 'LIMPEZA DE MÓDULOS' ? 'Suj ' : 'Veg ') + nivel].filter(Boolean).join(' · ');
     }
     var fornArq = String(x.forn || '');
     /* cotação já lançada no app para essa usina+serviço (o arquivo não aponta contrato nem rota) */
