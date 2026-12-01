@@ -35,6 +35,7 @@ from ...cos import ocorrencias as OC
 from ...cos import ocorrencias_planilha as OP
 from ...cos import os_abertas as OA
 from ...cos import religamentos as RE
+from ...cos import religamentos_pdf as RP
 from ...cos import turno as TU
 from ...prefixo import na_raiz
 from ..modelo import Tela, Torre
@@ -325,7 +326,47 @@ def religamentos():
         "cos/religamentos.html", torre=TORRE, tela=TORRE.tela("religamentos"), ligada=fonte.ligada, clientes=clientes,
         cliente=cliente, leitura=leitura, p=RE.painel(leitura, ver), dias=dias, dias_opcoes=RE.DIAS_OPCOES, ver=ver,
         vers=RE.VER, desfechos=RE.DESFECHOS, repete=RE.REPETE_A_PARTIR, reincidente=RE.REINCIDENTE_A_PARTIR,
-        lido=_lido([leitura]), url=_url)
+        lido=_lido([leitura]), url=_url, pdf=_pdf_da_tela(cliente))
+
+
+def _pdf_da_tela(cliente: str) -> dict:
+    """O formulário do relatório dos religamentos remotos com falha: o período padrão e o aviso da última tentativa."""
+    hoje = AND.agora().date()
+    desde, ate = RP.periodo_pedido(None, None, hoje)
+    return {"desde": max(desde, RP.DESDE_O_CAMPO).isoformat(), "ate": ate.isoformat(), "min": RP.DESDE_O_CAMPO.isoformat(),
+            "max": hoje.isoformat(), "dias_max": RP.DIAS_MAX,
+            "falhou": request.args.get("pdf") == "falhou", "periodo_ruim": request.args.get("pdf") == "periodo"}
+
+
+@bp.route("/religamentos/remotos.pdf")
+def religamentos_remotos_pdf():
+    """O relatório dos religamentos remotos que falharam ou não foram tentados, de um cliente num período (01/12/2026,
+    o dono: "coloca uma opção de download desses relatorios por cliente no nexus"). A lista e os prints vêm do Andamento
+    na hora (sem cópia); o PDF é de nexus/cos/religamentos_pdf.py. Só lê. O acesso é o da tela Religamentos (a sub-rota
+    segue a marca da tela). Erro: volta à tela, com o aviso."""
+    cfg = current_app.config
+    if not AND.fonte(cfg).ligada:
+        abort(404)
+    clientes, _erro = AND.clientes(cfg)
+    cliente = request.args.get("cliente", "")
+    if cliente not in clientes:
+        abort(404)
+    voltar = na_raiz("/t/cos/religamentos") + "?" + urlencode({"cliente": cliente})
+    periodo = RP.periodo_pedido(request.args.get("desde") or None, request.args.get("ate") or None, AND.agora().date())
+    if not periodo:
+        return redirect(voltar + "&pdf=periodo#relatorio")
+    desde, ate = periodo
+    try:
+        dados = AND.ler_religamentos_remotos(cfg, cliente, desde.isoformat(), ate.isoformat())
+        ids = [p.get("id") for r in dados["religamentos"] for p in (r.get("prints") or []) if isinstance(p, dict)]
+        prints = AND.ler_prints_dos_religamentos(cfg, cliente, ids)
+    except AND.FonteErro as ex:
+        _log.warning("relatório dos religamentos remotos de %s: %s", cliente, ex)
+        return redirect(voltar + "&pdf=falhou#relatorio")
+    resp = Response(RP.montar(dados, prints, AND.agora()), mimetype="application/pdf")
+    resp.headers["Content-Disposition"] = f'attachment; filename="{RP.nome_do_arquivo(cliente, desde, ate)}"'
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp
 
 
 @bp.route("/acionamentos")

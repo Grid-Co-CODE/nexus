@@ -37,6 +37,25 @@
   {% if leitura.erro %}<div class="cn-erro" role="alert"><b>{{ leitura.erro[:1]|upper }}{{ leitura.erro[1:] }}.</b>
     {% if leitura.velha %}A tela mostra a última leitura boa, das {{ lido }}.{% endif %}</div>{% endif %}
 
+  {# O relatório dos religamentos remotos que falharam ou não foram tentados (01/12/2026, o dono: "coloca uma opção de
+     download desses relatorios por cliente no nexus"): o PDF do cliente da aba, com os prints anexados na abertura da
+     ocorrência. A lista e os prints vêm do Andamento na hora (nexus/cos/religamentos_pdf.py). #}
+  {% if cliente %}
+  <form id="relatorio" class="cn-filtros cos-relatorio" method="get" action="{{ raiz }}/t/cos/religamentos/remotos.pdf">
+    <input type="hidden" name="cliente" value="{{ cliente }}">
+    <span class="gc-rotulo">Religamentos remotos que falharam ou não foram tentados · {{ cliente }} · PDF com os prints</span>
+    <label class="cn-filtro-par"><span class="gc-rotulo">De</span>
+      <input class="gc-campo" type="date" name="desde" value="{{ pdf.desde }}" min="{{ pdf.min }}" max="{{ pdf.max }}" required></label>
+    <label class="cn-filtro-par"><span class="gc-rotulo">Até</span>
+      <input class="gc-campo" type="date" name="ate" value="{{ pdf.ate }}" min="{{ pdf.min }}" max="{{ pdf.max }}" required></label>
+    <button class="gc-btn gc-btn--contorno" type="submit">Baixar PDF</button>
+  </form>
+  {% if pdf.falhou %}<div class="cn-erro" role="alert"><b>Não consegui montar o relatório agora:</b> o Andamento da Ronda
+    COS não respondeu. Tente de novo em instantes.</div>{% endif %}
+  {% if pdf.periodo_ruim %}<div class="cn-erro cn-aviso" role="alert"><b>Período inválido.</b> Escolha o início antes do
+    fim, com no máximo {{ pdf.dias_max }} dias.</div>{% endif %}
+  {% endif %}
+
   {% if p %}
   <div class="cn-filtros">
     <div class="cn-seg" aria-label="Período">
