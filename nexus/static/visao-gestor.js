@@ -57,10 +57,24 @@
     var achadas = window.ListaSugestoes ? window.ListaSugestoes.filtrar(lista, campo.value) : [];
     return achadas.length ? achadas[0] : null;
   }
+  // o gestor de quem entrou (o padrão, pelo número da pessoa): o campo vem com o nome dele, e esse nome NÃO vai no endereço
+  // (gestor=<o nome> trocaria o filtro pelo número pelo filtro pelo nome; o servidor também o tira, por garantia)
+  var campoGestor = raiz.querySelector('input[data-vg-filtro="gestor"]');
+  function ehPadrao(valor) {
+    var p = campoGestor && campoGestor.getAttribute('data-vg-padrao');
+    return !!p && sem(valor) === sem(p);
+  }
+  var form = raiz.querySelector('[data-vg-form]');
+  if (form && campoGestor) {
+    form.addEventListener('submit', function () {
+      if (ehPadrao(campoGestor.value)) campoGestor.removeAttribute('name');
+    });
+  }
   function aplicar(nome, valor) {
     var u = new URL(location.href);
     u.searchParams.delete('recuo');                     // as setas do gráfico voltam para as últimas semanas
-    if (nome === 'gestor') u.searchParams.set('gestor', valor);
+    if (nome === 'gestor' && ehPadrao(valor)) u.searchParams.delete('gestor');
+    else if (nome === 'gestor') u.searchParams.set('gestor', valor);
     else if (valor === TODOS[nome]) u.searchParams.delete(nome);
     else u.searchParams.set(nome, valor);
     if (u.href !== location.href) location.assign(u.href);

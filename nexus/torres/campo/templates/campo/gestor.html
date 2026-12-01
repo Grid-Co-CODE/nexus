@@ -29,7 +29,7 @@
      Gestor de contrato abre no gestor de quem entrou; "Todos" é a carteira inteira #}
   <form class="cn-filtros vg-filtros" method="get" action="{{ '/t/campo/gestor'|na_raiz }}" data-vg-form>
     <label class="gc-rotulo" for="vg-gestor">Gestor de contrato</label>
-    <input class="gc-campo vg-campo" id="vg-gestor" name="gestor" value="{{ filtro.gestor }}" data-lista="vg-gestores" data-vg-filtro="gestor" autocomplete="off" spellcheck="false" placeholder="Todos (digite para filtrar)">
+    <input class="gc-campo vg-campo" id="vg-gestor" name="gestor" value="{{ filtro.gestor }}" data-lista="vg-gestores" data-vg-filtro="gestor"{% if filtro.padrao %} data-vg-padrao="{{ filtro.padrao }}"{% endif %} autocomplete="off" spellcheck="false" placeholder="Todos (digite para filtrar)">
     <label class="gc-rotulo" for="vg-cliente">Cliente</label>
     <input class="gc-campo vg-campo" id="vg-cliente" name="cliente" value="{{ filtro.cliente }}" data-lista="vg-clientes" data-vg-filtro="cliente" autocomplete="off" spellcheck="false" placeholder="Todos os clientes">
     <label class="gc-rotulo" for="vg-equipe">Equipe</label>
@@ -65,7 +65,7 @@
         <span>de {{ pl(rx.linhas|length, 'usina', 'usinas') }} com PR abaixo do previsto</span>
         <span class="pn-st"><b class="cn-t-critico">{{ n(kpis.ofensor) }}</b> ofensor não mapeado</span>
         <span class="pn-st"><b class="cn-t-alerta">{{ n(kpis.campo) }}</b> campo não executando</span></div>
-      <div class="pn-perf-cab vg-cab" aria-hidden="true"><span>Usina</span><span>PR × previsto</span><span>OS abertas</span><span>Atrasadas</span><span>Sujidade</span><span>Vegetação</span><span>Alerta</span></div>
+      <div class="pn-perf-cab vg-cab"><span>Usina</span><span>PR × previsto</span><span>OS abertas</span><span>Atrasadas</span><span>Sujidade</span><span>Vegetação</span><span>Alerta</span></div>
       <ol class="pn-lista vg-lista" tabindex="0" aria-label="As usinas do filtro, PR baixo primeiro">
         {% for l in rx.linhas %}
         <li class="vg-l">
@@ -98,9 +98,10 @@
       {% if ch_aviso %}{{ aviso(ch_aviso) }}
       {% else %}
       {% if obs_aviso %}{{ aviso('Não consegui ler as observações do OS Creator agora (' ~ obs_aviso ~ '): a coluna Atualizado fica sem dado.') }}{% endif %}
+      {% if obs_velha %}{{ aviso('Observações do OS Creator: ' ~ obs_velha ~ '.') }}{% endif %}
       <div class="pn-num"><b class="{{ 'cn-t-alerta' if ch.n else 'cn-t-ok' }}">{{ n(ch.n) }}</b>
         <span>{{ 'chamado' if ch.n == 1 else 'chamados' }} em aberto{% if ch.sem_atualizacao_10 %} · {{ n(ch.sem_atualizacao_10) }} sem atualização há {{ dias_critico }}+ dias{% endif %}</span></div>
-      <div class="pn-perf-cab vg-ch-cab" aria-hidden="true"><span>Usina · chamado</span><span>Aberto há</span><span>Atualizado</span></div>
+      <div class="pn-perf-cab vg-ch-cab"><span>Usina · chamado</span><span>Aberto há</span><span>Atualizado</span></div>
       <ol class="pn-lista vg-ch-lista" tabindex="0" aria-label="Os chamados em aberto por usina, o mais antigo primeiro">
         {% for g in ch.grupos %}
         <li class="pn-grupo"><p class="pn-grupo-cab"><b>{{ g.usina }}</b><span>{{ [g.cliente, g.equipe]|select|join(' · ') or '—' }}</span></p>
@@ -155,6 +156,7 @@
       <header class="pn-cab"><h2 id="vg-ct-t"><i class="ph ph-file-text" aria-hidden="true"></i>Contratos</h2><span class="pn-ver">do Comando › Contratos · entregáveis do mês</span></header>
       {% if ct_aviso %}{{ aviso(ct_aviso) }}
       {% elif ct %}
+      {% if ct_velha %}{{ aviso('Contratos: ' ~ ct_velha ~ '.') }}{% endif %}
       <div class="pn-num pn-num--linha"><b class="{{ 'cn-t-critico' if ct.atrasados else 'cn-t-ok' }}">{{ n(ct.atrasados) }}</b> <span>{{ 'entregável atrasado' if ct.atrasados == 1 else 'entregáveis atrasados' }}</span>
         <span class="pn-st"><b{% if ct.a_vencer_7 %} class="cn-t-alerta"{% endif %}>{{ n(ct.a_vencer_7) }}</b> a vencer em 7 dias</span>
         <span class="pn-st"><b{% if ct.adicionais_sem_nf %} class="cn-t-alerta"{% endif %}>{{ n(ct.adicionais_sem_nf) }}</b> {{ 'adicional' if ct.adicionais_sem_nf == 1 else 'adicionais' }} sem NF</span>

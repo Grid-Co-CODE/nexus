@@ -196,16 +196,38 @@ def _livros_dos_fatos(fato: str, outros) -> tuple:
             ("_workbooks",), ("_mapas",), *outros)
 
 
+# quem guarda, fora daqui, uma cópia feita destas contas e livros (o cadastro da Visão do gestor, 30/11/2026) se registra
+# em `ao_esquecer`: a cópia sai junto a cada `esquecer`/`limpar` e não vive mais que a origem
+_AO_ESQUECER: list = []
+
+
+def ao_esquecer(fn) -> None:
+    """Registra `fn()`, chamada (fora da trava) a cada `esquecer` e `limpar`."""
+    if fn not in _AO_ESQUECER:
+        _AO_ESQUECER.append(fn)
+
+
+def _avisar_esquecimento() -> None:
+    for fn in list(_AO_ESQUECER):
+        try:
+            fn()
+        except Exception:       # noqa: BLE001 — quem guarda a cópia de fora não derruba quem gravou
+            __import__("logging").getLogger(__name__).exception("visao: o esquecer de %s falhou",
+                                                                getattr(fn, "__qualname__", fn))
+
+
 def esquecer(contas=(), livros_=(), envelhecer=()) -> None:
     """Tira da memória as `contas` (pelo nome, o 1º item da chave: a Central tem uma por janela de dias), que voltam na
     próxima visita (uma vez, `_fria`), e os `livros_`; as de `envelhecer` ficam com a cópia e são refeitas por trás na
-    próxima visita ou na volta do `manter_quente`. O resto não muda."""
+    próxima visita ou na volta do `manter_quente`. O resto não muda, menos as cópias de fora registradas em
+    `ao_esquecer`, que saem junto."""
     with _TRAVA:
         for k in [k for k in _CACHE if k and k[0] in contas]:
             _CACHE.pop(k, None)
         _VENCIDAS.update(k for k in _CACHE if k and k[0] in envelhecer)
         for p in livros_:
             _LIVROS.pop(p, None)
+    _avisar_esquecimento()
 
 
 def esquecer_pt() -> None:
@@ -2100,3 +2122,4 @@ def limpar():
     _USADO.clear()
     _EM_CALCULO.clear()
     _VENCIDAS.clear()
+    _avisar_esquecimento()

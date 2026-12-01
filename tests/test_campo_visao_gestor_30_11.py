@@ -56,7 +56,10 @@ LINHAS = [
            tipos=("corretiva",), suj=2, veg=1, chamados=[_chamado(51002, "Quadro geral", 4, "Aguardando peça")]),
 ]
 POR_ID = {1: {"nome": "Usina Alfa", "gestor_contrato_id": 77}, 2: {"nome": "Usina Beta", "gestor_contrato_id": 77},
-          3: {"nome": "Usina Gama", "gestor_contrato_id": 55}}
+          3: {"nome": "Usina Gama", "gestor_contrato_id": 55}, 4: {"nome": "Usina Delta", "gestor_contrato_id": 55}}
+# um homônimo: a Delta é de OUTRA pessoa (a 55) com o mesmo nome escrito na Visão. Pelo número da pessoa ela fica fora das
+# usinas da gestora; pelo nome, entraria (o teste que prova qual dos dois caminhos a página usou)
+HOMONIMO = _linha(4, "Usina Delta", "Cliente Um", "Equipe 01", GRAFIA, 70.0, 80.0, os_ab=2, suj=1, veg=1)
 
 
 def _tarefa(os_, usina, prog, tarefa="Limpeza dos módulos", criacao="2026-11-20", final="", estado="Não iniciada"):
@@ -150,7 +153,7 @@ def test_a_pagina_do_gestor(logado, fontes):
         assert f"</i>{titulo}</h2>" in html, titulo
     # o raio-x: as colunas, com Sujidade e Vegetação, centralizadas menos a Usina
     rx = _quadro(html, "vg-rx")
-    assert ('<div class="pn-perf-cab vg-cab" aria-hidden="true"><span>Usina</span><span>PR × previsto</span>'
+    assert ('<div class="pn-perf-cab vg-cab"><span>Usina</span><span>PR × previsto</span>'
             '<span>OS abertas</span><span>Atrasadas</span><span>Sujidade</span><span>Vegetação</span>'
             '<span>Alerta</span></div>') in rx
     alfa = rx[rx.index("<b>Usina Alfa</b>"):rx.index("</li>", rx.index("<b>Usina Alfa</b>"))]
@@ -165,7 +168,8 @@ def test_a_pagina_do_gestor(logado, fontes):
     assert '<span class="vg-c cn-t-neutro"><b>—</b></span>' in beta           # vegetação sem leitura: neutro
     # os chamados: as duas colunas, o mais antigo, e o "Atualizado" pela última observação (12 dias: vermelho)
     ch = _quadro(html, "vg-chq")
-    assert "<span>Usina · chamado</span><span>Aberto há</span><span>Atualizado</span>" in ch
+    # os rótulos das colunas para o leitor de tela também (sem aria-hidden)
+    assert '<div class="pn-perf-cab vg-ch-cab"><span>Usina · chamado</span><span>Aberto há</span><span>Atualizado</span>' in ch
     assert "OS 51001 · Tracker 3" in ch and '<b class="pn-v">26 d</b><b class="pn-v cn-t-critico">12 d</b>' in ch
     assert "51002" not in ch                                    # a Gama não é desta gestora
     # as OS por semana: o gráfico do servidor, a W49 com as datas embaixo, o clique abre a gaveta pela rota da Task 3
@@ -281,15 +285,31 @@ def test_os_filtros_sao_digitaveis(logado, fontes):
     assert "lista-sugestoes.js" in html
 
 
-def test_a_fonte_guardada_nao_faz_a_pagina_esperar(app, monkeypatch):
-    """O cadastro, os contratos e as observações (`gestor_tela._guardada`) como na produção (fora do TESTING): sem cópia,
-    lê na hora; dentro da validade, da memória; vencida, a cópia sai na hora e a nova vem por trás (uma por vez); a falha
-    fica lembrada 60 s (com o banco fora, cada abertura esperaria o tempo-limite da leitura)."""
+class _Relogio:
+    """O relógio e o disparo por trás do `gestor_tela` (as costuras `_agora` e `_disparar`): nada do processo inteiro
+    (`time`, `threading`) é trocado."""
+
+    def __init__(self, monkeypatch, inicio=AGORA.timestamp()):
+        self.t, self.por_tras = inicio, []
+        monkeypatch.setattr(GT, "_agora", lambda: self.t)
+        monkeypatch.setattr(GT, "_disparar", lambda fn, nome: self.por_tras.append(fn))
+
+
+@pytest.fixture
+def producao(app, monkeypatch):
+    """A cópia guardada como na produção (fora do TESTING), limpa antes e depois."""
     GT.esquecer()
     app.config["TESTING"] = False
-    por_tras, lidas, relogio = [], [], [1000.0]
-    monkeypatch.setattr(GT.threading, "Thread", lambda target, daemon, name: SimpleNamespace(start=lambda: por_tras.append(target)))
-    monkeypatch.setattr(GT.time, "monotonic", lambda: relogio[0])
+    with app.test_request_context(URL):
+        yield _Relogio(monkeypatch)
+    GT.esquecer()
+
+
+def test_a_fonte_guardada_nao_faz_a_pagina_esperar(producao):
+    """O cadastro, os contratos e as observações (`gestor_tela._guardada`) como na produção: sem cópia, lê na hora; dentro
+    da validade, da memória; vencida, a cópia sai na hora e a nova vem por trás (uma por vez); a falha fica lembrada 60 s
+    (com o banco fora, cada abertura esperaria o tempo-limite da leitura)."""
+    lidas = []
 
     def ler():
         lidas.append("ok")
@@ -298,23 +318,185 @@ def test_a_fonte_guardada_nao_faz_a_pagina_esperar(app, monkeypatch):
     def falha():
         lidas.append("falha")
         raise ConnectionError("banco fora")
-    try:
-        with app.test_request_context(URL):
-            assert GT._guardada("x", ler, 300) == ("v1", "") and lidas == ["ok"]          # sem cópia: na hora
-            assert GT._guardada("x", ler, 300) == ("v1", "") and lidas == ["ok"]          # na validade: da memória
-            relogio[0] += 301
-            assert GT._guardada("x", ler, 300) == ("v1", "") and len(por_tras) == 1        # vencida: a velha, já
-            assert GT._guardada("x", ler, 300) == ("v1", "") and len(por_tras) == 1        # uma releitura por vez
-            assert lidas == ["ok"]
-            por_tras[0]()                                                                  # a releitura roda
-            assert GT._guardada("x", ler, 300) == ("v2", "")
-            assert GT._guardada("y", falha, 300) == (None, "ConnectionError")
-            n = len(lidas)
-            assert GT._guardada("y", falha, 300) == (None, "ConnectionError") and len(lidas) == n   # lembrada
-            relogio[0] += GT.FALHA_S + 1
-            assert GT._guardada("y", falha, 300) == (None, "ConnectionError") and len(lidas) == n + 1
-    finally:
-        GT.esquecer()
+    assert GT._guardada("x", ler, 300) == ("v1", "") and lidas == ["ok"]           # sem cópia: na hora
+    assert GT._guardada("x", ler, 300) == ("v1", "") and lidas == ["ok"]           # na validade: da memória
+    producao.t += 301
+    assert GT._guardada("x", ler, 300) == ("v1", "") and len(producao.por_tras) == 1   # vencida: a velha, já
+    assert GT._guardada("x", ler, 300) == ("v1", "") and len(producao.por_tras) == 1   # uma releitura por vez
+    assert lidas == ["ok"]
+    producao.por_tras[0]()                                                          # a releitura roda
+    assert GT._guardada("x", ler, 300) == ("v2", "")
+    assert GT._guardada("y", falha, 300) == (None, "ConnectionError")
+    n = len(lidas)
+    assert GT._guardada("y", falha, 300) == (None, "ConnectionError") and len(lidas) == n    # lembrada
+    producao.t += GT.FALHA_S + 1
+    assert GT._guardada("y", falha, 300) == (None, "ConnectionError") and len(lidas) == n + 1
+
+
+def test_a_copia_velha_vem_com_o_aviso_da_hora(producao):
+    """A cópia passada de 3 validades sai com a hora dela (UTC-3) e o porquê: a releitura que falhou não vira uma leitura
+    de agora (sem dado não se inventa)."""
+    def ler():
+        return "v1", ""
+
+    def falha():
+        raise ConnectionError("banco fora")
+    assert GT._guardada("c", ler, 300) == ("v1", "")                       # lida às 10:00 (UTC-3)
+    producao.t += 301
+    assert GT._guardada("c", falha, 300) == ("v1", "")                     # vencida, ainda dentro de 3 validades
+    producao.por_tras.pop()()                                              # a releitura falha
+    producao.t += 2 * 300                                                  # 15 min e 1 s depois da leitura boa
+    assert GT._guardada("c", falha, 300) == ("v1", "cópia de 10:00 (a leitura nova falhou)")
+    # ninguém abriu a página por uma hora: a cópia velha também diz a hora dela, e a nova está a caminho
+    assert GT._guardada("d", ler, 300) == ("v1", "")
+    producao.t += 3600
+    assert GT._guardada("d", ler, 300) == ("v1", "cópia de 10:15 (a leitura nova está a caminho)")
+
+
+def test_a_copia_velha_aparece_no_quadro_dela(logado, fontes):
+    fontes.contratos = (_contratos(), "cópia de 10:00 (a leitura nova falhou)")
+    fontes.obs = ({"51001": "2026-11-20T09:00:00-03:00"}, "cópia de 09:30 (a leitura nova falhou)")
+    html = _html(logado)
+    assert "Contratos: cópia de 10:00 (a leitura nova falhou)." in _quadro(html, "vg-ctq")
+    ch = _quadro(html, "vg-chq")
+    assert "Observações do OS Creator: cópia de 09:30 (a leitura nova falhou)." in ch and "12 d" in ch
+
+
+def test_a_leitura_fria_e_uma_so(producao, app):
+    """Depois de um deploy, duas aberturas juntas não fazem a mesma leitura fria duas vezes (o caso do visao._fria,
+    19/10/2026): a 2ª espera a 1ª e leva o mesmo valor."""
+    import threading
+    import time
+    solta, contas, saidas = threading.Event(), [], []
+
+    def ler():
+        contas.append(1)
+        solta.wait(5)
+        return "cadastro", ""
+
+    def abrir():
+        with app.app_context():
+            saidas.append(GT._guardada("fria", ler, 300))
+    a = threading.Thread(target=abrir)
+    a.start()
+    limite = time.monotonic() + 5
+    while not contas and time.monotonic() < limite:
+        time.sleep(0.01)
+    b = threading.Thread(target=abrir)
+    b.start()
+    time.sleep(0.2)                         # a 2ª abertura chegou com a 1ª ainda lendo
+    solta.set()
+    a.join(5)
+    b.join(5)
+    assert contas == [1] and saidas == [("cadastro", ""), ("cadastro", "")]
+
+
+def test_o_disparo_que_falha_nao_trava_a_releitura(producao, monkeypatch):
+    """Se a thread da releitura não sobe, a fonte não fica marcada "lendo" para sempre: a próxima abertura tenta de novo."""
+    assert GT._guardada("t", lambda: ("v1", ""), 300) == ("v1", "")
+    producao.t += 301
+
+    def nao_sobe(fn, nome):
+        raise RuntimeError("can't start new thread")
+    monkeypatch.setattr(GT, "_disparar", nao_sobe)
+    assert GT._guardada("t", lambda: ("v2", ""), 300) == ("v1", "")
+    assert GT._FONTES["t"]["lendo"] is False
+    monkeypatch.setattr(GT, "_disparar", lambda fn, nome: producao.por_tras.append(fn))
+    assert GT._guardada("t", lambda: ("v2", ""), 300) == ("v1", "") and len(producao.por_tras) == 1
+
+
+def test_o_esquecer_da_visao_tira_o_cadastro_guardado(producao, monkeypatch):
+    """O cadastro guardado da página segue a invalidação da casa: `visao.esquecer` (e o `limpar`) o tira, e o gestor
+    trocado em Base aparece na abertura seguinte, não 5 min depois."""
+    from nexus.campo import visao
+    montadas = []
+    monkeypatch.setattr(visao, "_Base", lambda: montadas.append(1) or SimpleNamespace(por_id={}, lig=None))
+    GT._base_guardada()
+    GT._base_guardada()
+    assert len(montadas) == 1
+    visao.esquecer()
+    GT._base_guardada()
+    assert len(montadas) == 2
+
+
+def test_sem_as_os_nao_ha_alerta_inventado(logado, fontes):
+    """As OS fora (`erros["manut"]`; a linha vem sem o bloco Manutenção): "nenhuma OS que mapeie a perda" seria inventado,
+    então nenhum selo, as colunas de OS e os três números do alto em "—"."""
+    sem_manut = [dict(l, manutencao={}) for l in LINHAS]
+    fontes.visao = SimpleNamespace(dados={"usinas": sem_manut, "erros": {"manut": "ReadTimeout: banco lento"}}, erro=None)
+    html = _html(logado)
+    rx = _quadro(html, "vg-rx")
+    assert 'class="vg-al cn-t-critico"' not in rx and 'class="vg-al cn-t-alerta"' not in rx
+    assert "Não consegui ler as OS agora (ReadTimeout: banco lento)" in rx
+    assert rx.count('<span class="vg-c cn-t-neutro">—</span>') == 2 * len(LINHAS)
+    topo = html[html.index('class="pn-topo vg-topo"'):html.index('<div class="pn vg-pn">')]
+    assert topo.count("<b>—</b>") == 3 and "<b>—</b> · — atrasadas" in topo
+
+
+def test_sem_a_limpeza_as_notas_ficam_sem_dado(logado, fontes):
+    sem_limpeza = [dict(l, limpeza=None) for l in LINHAS]
+    fontes.visao = SimpleNamespace(dados={"usinas": sem_limpeza, "erros": {"limpeza": "ReadTimeout: x"}}, erro=None)
+    rx = _quadro(_html(logado), "vg-rx")
+    assert "Não consegui ler a sujidade e a vegetação das rondas agora" in rx
+    assert rx.count('<span class="vg-c cn-t-neutro"><b>—</b></span>') == 2 * len(LINHAS)
+
+
+def test_o_cadastro_fora_filtra_pelo_nome_e_as_semanas_dizem(logado, fontes, monkeypatch):
+    """Sem o cadastro, o padrão do gestor cai no NOME (o homônimo entra: é o que o nome acha) e o raio-x avisa; as
+    semanas dizem que as tarefas não ligam às usinas, sem gráfico."""
+    def fora():
+        raise RuntimeError("cadastro fora")
+    monkeypatch.setattr(GT, "_base_guardada", fora)
+    fontes.quem = dict(GESTORA, nome=GRAFIA)
+    fontes.visao = SimpleNamespace(dados={"usinas": LINHAS + [HOMONIMO], "erros": {}}, erro=None)
+    html = _html(logado)
+    rx = _quadro(html, "vg-rx")
+    assert "<b>Usina Delta</b>" in rx and "<b>Usina Alfa</b>" in rx and "<b>Usina Gama</b>" not in rx
+    assert "o filtro do gestor vale pelo nome" in rx
+    sem = _quadro(html, "vg-semq")
+    assert "as tarefas não ligam às usinas" in sem and "<svg" not in sem
+
+
+def test_a_gestao_sem_dados_diz_que_nao_leu(logado, fontes):
+    fontes.gestao = SimpleNamespace(dados=None, erro="HTTPError: 404")
+    sem = _quadro(_html(logado), "vg-semq")
+    assert "Não consegui ler a Gestão PCM agora (HTTPError: 404)" in sem
+    assert "<svg" not in sem and "data-vg-carregando" not in sem
+
+
+def test_a_busca_com_o_gestor_padrao_segue_pelo_numero_da_pessoa(logado, fontes):
+    """A busca envia o formulário com o campo do gestor ainda no padrão (o nome como a Visão escreve): o filtro segue
+    pelo NÚMERO da pessoa (o homônimo fica fora), o título segue o da ficha e o gestor não vai adiante na gaveta."""
+    fontes.quem = GESTORA
+    fontes.visao = SimpleNamespace(dados={"usinas": LINHAS + [HOMONIMO], "erros": {}}, erro=None)
+    html = _html(logado, URL + "?" + __import__("urllib.parse").parse.urlencode({"gestor": GRAFIA, "q": "usina"}))
+    rx = _quadro(html, "vg-rx")
+    assert "<b>Usina Alfa</b>" in rx and "<b>Usina Beta</b>" in rx and "<b>Usina Delta</b>" not in rx
+    assert '<h1 class="cn-titulo">Gestora Teste</h1>' in html
+    assert 'data-vg-filtros="q=usina"' in html
+    # o campo diz ao JS qual é o padrão, para ele não mandar o gestor na busca
+    assert f'data-vg-padrao="{GRAFIA}"' in _campo(html, "gestor")
+
+
+def test_cancelada_igual_a_regra_antiga_com_qualquer_primeira_letra():
+    """O `_cancelada` rápido (o tirar acento guardado por texto) dá o mesmo que a regra de antes, inclusive com acento
+    ou marca combinante na primeira letra ("Ćancelada", "\u0301cancelada")."""
+    from nexus.campo import visao_gestor as G
+
+    def antiga(t):
+        return any(G._sem_acento(t.get(c)).startswith("cancel") for c in ("osStatus", "estado"))
+    textos = [chr(cp) + "ancelada" for cp in range(0x20, 0x3000)]
+    textos += ["Ćancelada", "\u0301cancelada", "c\u0301ancelados", "  CANCELADA", "Cancelados", "Não iniciada", "", None, 0]
+    for x in textos:
+        for t in ({"osStatus": x, "estado": "Não iniciada"}, {"osStatus": "Em processo", "estado": x}):
+            assert G._cancelada(t) == antiga(t), repr(x)
+
+
+def test_a_coluna_pequena_aparece():
+    """Uma conta acima de zero nunca vira coluna de altura zero ao lado de uma grande (o mínimo de 2 px)."""
+    s = {"w": "2026-W49", "rot": "W49", "de": "30/11", "ate": "06/12", "programadas": 1000, "criadas": 1, "executadas": 0}
+    barras = {b["campo"]: b["h"] for b in GT._grafico([s])["grupos"][0]["barras"]}
+    assert barras["programadas"] == 170 and barras["criadas"] >= 2 and barras["executadas"] == 0
 
 
 def test_as_tarefas_da_janela_dao_a_mesma_conta_que_a_gestao_inteira():

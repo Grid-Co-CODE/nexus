@@ -3264,19 +3264,21 @@ menu fica logo depois do Clima e risco (a 1ª tela da torre é a que abre ao cli
 mostra e de onde vem cada número**: o cabeçalho é o gestor (o nome da ficha; "Todos os gestores" na carteira inteira) e
 "Gestor de contrato · N usinas · N clientes · N equipes" das usinas do filtro. Os filtros são digitáveis
 (`lista-sugestoes.js`, `data-lista`; nunca `<select>`, a regra de ouro): Gestor de contrato (abre no gestor de quem
-entrou, pelo número da pessoa; o campo vem com o nome COMO A VISÃO O ESCREVE, para o Enter achar; "Todos" =
-`gestor=Todos`), Cliente e Equipe (as listas são das usinas do gestor escolhido, como o Cliente do Painel) e a busca;
+entrou, pelo número da pessoa; o campo vem com o nome COMO A VISÃO O ESCREVE, para o Enter achar, e esse nome NÃO vai
+no endereço: a busca e os outros filtros mandariam `gestor=<o nome>` e o padrão viraria o nome, com o homônimo dentro e
+outro título; o JS não o manda (`data-vg-padrao`) e o servidor tira o `gestor` igual ao nome de quem entrou,
+`_sem_o_gestor_padrao`, na página e na gaveta; "Todos" = `gestor=Todos`), Cliente e Equipe (as listas são das usinas do gestor escolhido, como o Cliente do Painel) e a busca;
 escolher na lista aplica na hora, e fora da lista vale o que foi digitado. "Gerar relatório", à direita, leva os filtros
 a `/t/campo/gestor/relatorio` (a rota é da entrega seguinte do plano). No alto, três números: Ofensor não mapeado e Campo
 não executando (`raio_x.n_ofensor`/`n_campo`) e OS em aberto · atrasadas (o bloco Manutenção da Visão); **o número dos
 chamados fica só no quadro deles**. Na 1ª linha, o raio-x (2/3: `visao_gestor.raio_x` sobre as linhas da Visão do
 responsável, PR e previsto da `meta`, OS da `manutencao`, sujidade e vegetação da `limpeza` pela `cor_da_nota`; colunas
-centralizadas menos a Usina; os dois selos independentes; o do ofensor pede o pedaço `/t/campo/gestor/ofensor/<id>` no
+centralizadas menos a Usina, com os rótulos para o leitor de tela; os dois selos independentes; o do ofensor pede o pedaço `/t/campo/gestor/ofensor/<id>` no
 clique e o abre embaixo da linha, o 2º clique fecha e o que veio fica guardado na linha) e os chamados (1/3:
 `visao_gestor.chamados` sobre os chamados das linhas, o fato, e a última observação de `_ultimas_obs()` =
 `chamados_obs_store.ultima_por_os()`, lida num try como o `rotas_acomp._ultimas`). Na 2ª, as OS por semana na largura
 toda (`visao_gestor.semanas` sobre a Gestão PCM; o SVG sai do servidor: um grupo de 3 colunas por semana, o número em
-cima, "W49" e "30/11 a 06/12" embaixo; as setas andam de 8 em 8 semanas, `recuo`, até 104; o clique ou o Enter numa
+cima, "W49" e "30/11 a 06/12" embaixo; a conta acima de zero tem no mínimo 2 px de coluna; as setas andam de 8 em 8 semanas, `recuo`, até 104; o clique ou o Enter numa
 semana abre a gaveta `/t/campo/gestor/semana` com os filtros da tela, `data-vg-filtros`, e ela fecha no X, no Esc e no
 clique no véu; a gaveta mora fora do `.pn-pagina`, onde o zoom de 80% não a alcança). Na 3ª, os contratos
 (`visao_gestor.contratos(dados, Counter dos clientes das usinas do filtro, hoje)` sobre o `edicao.visao` do Comando ›
@@ -3292,23 +3294,34 @@ Atualizado fica "—" com o aviso e o "10+ dias" some; **a abertura NÃO vale no
 não tem observação nenhuma). A Gestão sem cópia neste servidor (`None`, logo depois de subir): "carregando" com
 `data-vg-carregando`, e o JS relê a própria página a cada 15 s (até 20 vezes) e troca só esse quadro; a Gestão com erro:
 o aviso. O cadastro fora: o filtro do gestor cai no nome (o raio-x avisa) e as semanas dizem que não ligam às usinas. Os
-contratos fora, ou sem a carga inicial neste servidor: o aviso no quadro.
+contratos fora, ou sem a carga inicial neste servidor: o aviso no quadro. A cópia guardada que passou de 3 validades (o
+cadastro, os contratos, as observações) sai com a linha da hora dela no quadro dela, em UTC-3: "Contratos: cópia de
+10:00 (a leitura nova falhou)" (ou "a leitura nova está a caminho", quando ninguém abriu a página nesse tempo): uma
+leitura de horas atrás não passa por uma de agora.
 
 **Desempenho** (a página não pode ser mais lenta que o Painel do responsável). Nada no pedido chama o Fracttal, a SunOp,
 a PV Operation ou a plataforma (a cascata e a gaveta vêm no clique). As linhas são a conta de 5 min da Visão; o
-cadastro, os contratos e as observações ficam em `_guardada` (5 min, 5 min e 60 s: vencida, a cópia sai na hora e a
-nova vem por trás, uma por vez; sem cópia, na hora; a falha fica lembrada 60 s, porque com o banco fora cada abertura
-esperaria o tempo-limite da leitura, 20 s na loja das observações e 60 s nos Contratos; nos testes, sempre na hora).
-Por isso **marcar uma entrega no Comando › Contratos aparece aqui em até 5 min**. O cadastro guardado vale também para a
-gaveta (o `_livro` dura 2 min: montado a cada pedido, a cada 2 min uma abertura esperaria os cinco livros do cadastro; o
-Painel não o monta no pedido). A Gestão traz o ano inteiro (~20 mil tarefas): o índice por semana
+cadastro, os contratos e as observações ficam em `_guardada` (5 min, 5 min e 60 s). Sem cópia, a leitura é na hora e
+**uma só por fonte**: quem chega junto (depois de um deploy, várias aberturas e a gaveta) espera a mesma, até 60 s, como
+o `visao._fria` (19/10/2026: duas Visões frias juntas pararam o Nexus); o `_fria` não serve como está (uma validade só
+para toda conta, sem lembrar a falha, a cópia guardada de um teste para o outro). Vencida, a cópia sai na hora e a nova
+vem por trás, uma por vez (a thread que não sobe não deixa a fonte presa em "lendo"); passada de 3 validades, sai com a
+hora dela (acima). A falha sem cópia fica lembrada 60 s, porque com o banco fora cada abertura esperaria o tempo-limite
+da leitura (20 s na loja das observações, 60 s nos Contratos). Nos testes, sempre na hora; o relógio e o disparo por trás
+são as costuras `gestor_tela._agora` e `_disparar` (os testes trocam estas, nunca o `time` e o `threading`). Por isso
+**marcar uma entrega no Comando › Contratos aparece aqui em até 5 min**. O cadastro guardado vale também para a gaveta (o
+`_livro` dura 2 min: montado a cada pedido, a cada 2 min uma abertura esperaria os cinco livros do cadastro; o Painel não
+o monta no pedido) e segue a invalidação da casa: o `visao.esquecer` e o `visao.limpar` o tiram junto (o gancho
+`visao.ao_esquecer`), e a abertura seguinte o monta de novo. A Gestão traz o ano inteiro (~20 mil tarefas): o índice por semana
 (`_tarefas_da_janela`, refeito só quando a lista da Gestão é outra, conferida pela identidade, ~50 ms uma vez por cópia)
-entrega às contas só as tarefas da janela, e o `visao_gestor._cancelada` só tira acento do texto que ainda pode dizer
-"cancel" (2/3 do tempo das semanas era tirar o acento de "Não iniciada"; a regra é a mesma, conferida em 484
-combinações). Medido em 30/11/2026, no test client com as fontes dubladas no tamanho real (131 usinas, 20 mil
-tarefas): 15 ms com um gestor (11 usinas) e 32 ms com a carteira inteira (223 KB); antes do índice e do `_cancelada`,
-111 e 130 ms. Sobre o banco de mentira dos testes do Painel, o Painel leva 3 ms e esta página 13 ms: a diferença é a
+entrega às contas só as tarefas da janela, e o `visao_gestor._cancelada` guarda o tirar acento de cada texto de
+estado e de status (`lru_cache`: são poucos; 2/3 do tempo das semanas era tirar de novo, a cada tarefa, o acento de "Não
+iniciada"); a regra é exatamente a de antes, conferida com toda primeira letra de U+0020 a U+2FFF. Medido em 30/11/2026, no test client com as fontes dubladas no tamanho real (131 usinas, 20 mil
+tarefas): 18 ms com um gestor (11 usinas) e 33 ms com a carteira inteira (223 KB); antes do índice e do `_cancelada`,
+111 e 130 ms. Sobre o banco de mentira dos testes do Painel, o Painel leva 3 ms e esta página 12 ms: a diferença é a
 janela da Gestão, que o Painel não lê. **Como provar**: `python -m pytest -q tests/test_campo_visao_gestor_30_11.py` (os
 quadros; o filtro padrão pelo número da pessoa com a grafia da Visão diferente da ficha; "Todos"; gestor sem usina e
-filtro vazio; "carregando"; cada fonte que falha; os filtros digitáveis; a cópia guardada; o índice igual à varredura
-inteira) e `python -m pytest -q tests/ -k "gestor or responsav or prefixo or larguras"`.
+filtro vazio; "carregando"; cada fonte que falha, inclusive as OS fora sem nenhum alerta inventado; a busca com o
+gestor padrão seguindo pelo número; os filtros digitáveis; a cópia guardada, a leitura fria uma só, a cópia velha com a
+hora, o disparo que falha e o `visao.esquecer`; o `_cancelada` igual ao de antes; a coluna mínima; o índice igual à
+varredura inteira) e `python -m pytest -q tests/ -k "gestor or responsav or prefixo or larguras"`.

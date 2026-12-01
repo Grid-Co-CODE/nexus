@@ -7,6 +7,7 @@ import re
 import unicodedata
 from collections.abc import Mapping
 from datetime import date, timedelta
+from functools import lru_cache
 from typing import Callable
 from urllib.parse import quote
 
@@ -90,15 +91,17 @@ def _dia(v) -> date | None:
         return None
 
 
+@lru_cache(maxsize=1024)
+def _sem_acento_do_status(s: str) -> str:
+    return _sem_acento(s)
+
+
 def _cancelada(t: dict) -> bool:
     """Cancelada pelo `osStatus` ou pelo `estado` ("cancel..." sem acento e sem caixa). O tirar acento (NFD letra a letra)
-    só roda no texto que ainda pode dizer "cancel" (começa com c/ç e tem acento): medido em 30/11/2026, a página da Visão
-    do gestor sobre as 20 mil tarefas do ano gastava 2/3 do tempo das semanas tirando acento de "Não iniciada"."""
-    for c in ("osStatus", "estado"):
-        s = str(t.get(c) or "").strip().lower()
-        if s.startswith("cancel") or (s[:1] in ("c", "ç") and not s.isascii() and _sem_acento(s).startswith("cancel")):
-            return True
-    return False
+    de cada texto fica guardado (`_sem_acento_do_status`): a Gestão tem poucos estados e status diferentes, e, medido em
+    30/11/2026, a página da Visão do gestor sobre as 20 mil tarefas do ano gastava 2/3 do tempo das semanas tirando de
+    novo, a cada tarefa, o acento de "Não iniciada". A regra é exatamente a de antes, com qualquer letra."""
+    return any(_sem_acento_do_status(str(t.get(c) or "")).startswith("cancel") for c in ("osStatus", "estado"))
 
 
 def _finalizada(t: dict) -> bool:

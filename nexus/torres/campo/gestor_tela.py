@@ -14,7 +14,7 @@ outro setor em Base -> Acessos abriria a tela. O cliente (sessão de cliente ou 
 import logging
 import threading
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 
 from flask import current_app, render_template, request, session
@@ -134,7 +134,8 @@ def _grafico(semanas: list[dict]) -> dict:
         x = g["x0"] + i * g["passo"]
         barras = []
         for j, (campo, cls) in enumerate(_COLUNAS):
-            h = round(g["alto"] * s[campo] / maior) if maior else 0
+            # a conta acima de zero nunca vira coluna de altura zero ao lado de uma grande: no mínimo 2 px
+            h = max(round(g["alto"] * s[campo] / maior), 2 if s[campo] > 0 else 0) if maior else 0
             bx = x + 10 + j * g["vao"]
             barras.append({"campo": campo, "cls": cls, "v": s[campo], "x": bx, "y": g["base"] - h, "h": h,
                            "cx": bx + g["barra"] // 2, "ty": g["base"] - h - 6})
@@ -165,14 +166,15 @@ def _pagina(args, quem: dict) -> dict:
     except Exception as e:      # noqa: BLE001 — sem a Visão a página diz, nunca mostra "nenhuma usina"
         _log.exception("Visão do gestor: a Visão do responsável não abriu")
         sem_usinas = type(e).__name__
-    base, por_id, sem_cadastro = None, {}, ""
+    base, por_id, sem_cadastro, cadastro_velho = None, {}, "", ""
     try:
-        base = _base_guardada()
+        base, cadastro_velho = _base_guardada()
         por_id = getattr(base, "por_id", None) or {}
     except Exception as e:      # noqa: BLE001 — sem o cadastro, o filtro do gestor cai no nome e as semanas não ligam
         _log.exception("Visão do gestor: o cadastro não abriu")
         sem_cadastro = _curto(e) or type(e).__name__
     gestor_id_de = (lambda uid: visao.D._id((por_id.get(uid) or {}).get("gestor_contrato_id"))) if base else None
+    args, grafia_padrao = _sem_o_gestor_padrao(args, quem, todas, gestor_id_de)
     uids = usinas_do_filtro(args, quem, todas, gestor_id_de)
     usinas = [u for u in todas if u.get("usina_id") in uids]
 
@@ -183,9 +185,7 @@ def _pagina(args, quem: dict) -> dict:
     if (pedido is None and not quem.get("pessoa_id")) or (pedido is not None and _e_todos(pedido)):
         nome, valor_gestor, carteira = "Todos os gestores", TODOS, True
     elif pedido is None:
-        minhas = usinas_do_filtro({}, quem, todas, gestor_id_de)
-        valor_gestor = next((u.get("gestor") for u in todas if u.get("usina_id") in minhas and u.get("gestor")),
-                            quem.get("nome") or "")
+        valor_gestor = grafia_padrao
         nome, carteira = quem.get("nome") or valor_gestor, False
     else:
         nome = next((u.get("gestor") for u in todas
@@ -196,7 +196,9 @@ def _pagina(args, quem: dict) -> dict:
     cab = {"nome": nome, "carteira": carteira, "usinas": len(usinas), "clientes": len(clientes_f),
            "equipes": len(equipes_f)}
     cliente_pedido, equipe_pedida = args.get("cliente") or "", args.get("equipe") or ""
-    filtro = {"gestor": valor_gestor, "cliente": "" if _e_todos(cliente_pedido) else cliente_pedido,
+    # `padrao`: o campo do gestor com o gestor de quem entrou; o JS não o manda junto com a busca e os outros filtros
+    filtro = {"gestor": valor_gestor, "padrao": valor_gestor if pedido is None and quem.get("pessoa_id") else "",
+              "cliente": "" if _e_todos(cliente_pedido) else cliente_pedido,
               "equipe": "" if _e_todos(equipe_pedida) else equipe_pedida, "q": args.get("q") or "",
               "gestores": [TODOS] + sorted({u.get("gestor") or visao.SEM_GESTOR for u in todas},
                                            key=lambda n: (n == visao.SEM_GESTOR, _sem_acento(n))),
@@ -226,9 +228,11 @@ def _pagina(args, quem: dict) -> dict:
         rx_avisos.append(f"Não consegui ler a sujidade e a vegetação das rondas agora ({_curto(erros['limpeza'])}).")
     if sem_cadastro and not sem_usinas:
         rx_avisos.append(f"Não consegui ler o cadastro agora ({sem_cadastro}): o filtro do gestor vale pelo nome.")
+    if cadastro_velho and not sem_usinas:
+        rx_avisos.append(f"Cadastro: {cadastro_velho}.")
 
     # os chamados em aberto (o fato dos chamados, pela Visão) e a última observação de cada um (o OS Creator)
-    ch, ch_aviso, obs_aviso = None, "", ""
+    ch, ch_aviso, obs_aviso, obs_velha = None, "", "", ""
     if sem_usinas:
         ch_aviso = f"Não consegui ler as usinas agora ({sem_usinas})."
     elif erros.get("chamados"):
@@ -250,7 +254,7 @@ def _pagina(args, quem: dict) -> dict:
                 ch["sem_atualizacao_10"] = None
                 obs_aviso = obs_aviso or "sem resposta"
             else:
-                obs_aviso = ""
+                obs_aviso, obs_velha = "", obs_aviso
         except Exception as e:      # noqa: BLE001
             _log.exception("Visão do gestor: os chamados não montaram")
             ch, ch_aviso = None, f"Não consegui montar os chamados agora ({type(e).__name__})."
@@ -288,7 +292,7 @@ def _pagina(args, quem: dict) -> dict:
                 sem, sem_estado, sem_aviso = None, "erro", f"Não consegui montar as semanas agora ({type(e).__name__})."
 
     # os contratos dos clientes das usinas do filtro (o Comando › Contratos)
-    ct, ct_aviso = None, ""
+    ct, ct_aviso, ct_velha = None, "", ""
     if sem_usinas:
         ct_aviso = f"Não consegui ler as usinas agora ({sem_usinas})."
     else:
@@ -297,7 +301,7 @@ def _pagina(args, quem: dict) -> dict:
             if dados_ct is None:
                 ct_aviso = f"Não consegui ler os contratos agora ({aviso or 'sem dado'})."
             else:
-                ct = visao_gestor.contratos(dados_ct, clientes_f, hoje)
+                ct, ct_velha = visao_gestor.contratos(dados_ct, clientes_f, hoje), aviso or ""
         except Exception as e:      # noqa: BLE001 — o Contratos fora vira o aviso do quadro
             _log.exception("Visão do gestor: os contratos não abriram")
             ct, ct_aviso = None, f"Não consegui ler os contratos agora ({type(e).__name__})."
@@ -306,6 +310,7 @@ def _pagina(args, quem: dict) -> dict:
     com_recuo = lambda n: _endereco("/t/campo/gestor", {**filtros, **({"recuo": n} if n else {})})  # noqa: E731
     return {"cab": cab, "filtro": filtro, "kpis": kpis, "rx": rx, "rx_avisos": rx_avisos, "sem_os": bool(sem_os),
             "sem_pr": bool(sem_pr), "sem_usinas": bool(sem_usinas), "ch": ch, "ch_aviso": ch_aviso, "obs_aviso": obs_aviso,
+            "obs_velha": obs_velha, "ct_velha": ct_velha,
             "sem": sem, "sem_estado": sem_estado, "sem_aviso": sem_aviso, "graf": graf, "recuo": recuo,
             "url_antes": com_recuo(min(recuo + SEMANAS_NA_TELA, RECUO_MAX)) if recuo < RECUO_MAX else "",
             "url_depois": com_recuo(recuo - SEMANAS_NA_TELA) if recuo else "",
@@ -329,6 +334,26 @@ _TODOS = {"", "*", "todos", "todas", "todos os gestores", "todos os clientes", "
 
 def _e_todos(v) -> bool:
     return _sem_acento(v) in _TODOS
+
+
+def _sem_o_gestor_padrao(args, quem: dict, todas: list[dict], gestor_id_de=None) -> tuple[dict, str]:
+    """(os filtros do pedido, o gestor de quem entrou como a Visão o escreve). O campo Gestor de contrato abre com o
+    gestor de quem entrou escrito como a Visão o escreve (para o Enter achar); a busca e os outros filtros enviados pelo
+    formulário o mandariam junto (`gestor=<o nome>`), e o padrão, que é pelo NÚMERO da pessoa, viraria o nome: o homônimo
+    entraria e o título mudaria (revisão de 30/11/2026). O `gestor` igual ao nome de quem entrou (o da Visão ou o da
+    ficha) sai do pedido e o padrão segue; "Todos" e outro nome valem como antes."""
+    d = {k: args.get(k) for k in args}
+    pid = quem.get("pessoa_id")
+    if not pid:
+        return d, ""
+    minhas = usinas_do_filtro({}, quem, todas, gestor_id_de)
+    grafia = next((u.get("gestor") for u in todas if u.get("usina_id") in minhas and u.get("gestor")), "") \
+        or str(quem.get("nome") or "")
+    pedido = d.get("gestor")
+    if pedido is not None and not _e_todos(pedido) \
+            and _sem_acento(pedido) in {_sem_acento(grafia), _sem_acento(quem.get("nome"))} - {""}:
+        d.pop("gestor")
+    return d, grafia
 
 
 def usinas_do_filtro(args, quem: dict, todas: list[dict], gestor_id_de=None) -> set[int]:
@@ -369,17 +394,37 @@ def usinas_do_filtro(args, quem: dict, todas: list[dict], gestor_id_de=None) -> 
     return saida
 
 
-# ── as duas fontes da página que não são contas guardadas da Visão ──────────────────────────────────────────────────────
+# ── as fontes da página que não são contas guardadas da Visão ──────────────────────────────────────────────────────────
 # Levi, 30/11/2026: "se inspire na visão dos responsáveis". A página não pode ficar mais lenta que o Painel do
-# responsável, que só lê contas prontas na memória. Duas fontes daqui não eram: o livro das edições do Comando ›
-# Contratos (a Visão gerencial o lê a cada abertura: a listagem do banco e as linhas, ~1 s) e as observações dos chamados
-# do OS Creator (a loja dele guarda 60 s e relê por trás, mas a 1ª leitura do processo espera o banco). Cada uma fica
-# pronta na memória; a FALHA fica lembrada 60 s (com o banco fora, cada abertura esperaria o tempo-limite da leitura: 20 s
-# na loja, 60 s nos Contratos) e a próxima depois disso tenta de novo. Nos testes a leitura é sempre na hora.
+# responsável, que só lê contas prontas na memória. Três fontes daqui não eram: o cadastro (`visao._Base()`, cinco livros
+# de 2 min), o livro das edições do Comando › Contratos (a Visão gerencial o lê a cada abertura: a listagem do banco e as
+# linhas, ~1 s) e as observações dos chamados do OS Creator (a loja dele guarda 60 s e relê por trás, mas a 1ª leitura
+# do processo espera o banco). Cada uma fica pronta na memória (`_guardada`):
+# - a leitura FRIA é uma só por fonte: quem chega enquanto ela roda espera a mesma (até `ESPERA_S`), como o `visao._fria`
+#   (19/10/2026: duas Visões frias calculando juntas pararam o Nexus). O `_fria` não serve aqui como está: a validade
+#   dele é uma só (5 min) para toda conta, não lembra a falha e guarda a cópia entre os testes;
+# - vencida, a cópia sai na hora e a nova vem por trás, uma por vez;
+# - a cópia com mais de `VELHA_VEZES` validades sai com o aviso da hora dela ("cópia de 10:00 (a leitura nova
+#   falhou)"): a releitura que falhou não faz uma leitura de horas atrás parecer de agora (sem dado não se inventa);
+# - a FALHA sem cópia fica lembrada 60 s: com o banco fora, cada abertura esperaria o tempo-limite da leitura (20 s na
+#   loja das observações, 60 s nos Contratos).
+# Nos testes a leitura é sempre na hora (nada fica guardado de um teste para o outro).
 FALHA_S = 60
+ESPERA_S = 60               # quem espera a leitura fria de outro desiste aqui (o `visao.ESPERA_S`)
+VELHA_VEZES = 3             # passada de 3 validades, a cópia diz a hora dela
 CONTRATOS_S = 300           # 5 min, a cópia das contas da Visão (`visao.TTL_S`): marcar uma entrega aparece em até isso
-_FONTES: dict = {}          # nome -> {"em", "v", "lendo", "falhou_em", "aviso"}
+_BRT = timezone(timedelta(hours=-3))
+_FONTES: dict = {}          # nome -> {"em", "v", "lendo", "falhou_em", "aviso", "evento"}
 _TRAVA_FONTES = threading.Lock()
+
+
+# as costuras dos testes: o relógio (segundos de época; a hora da cópia sai dele) e o disparo da releitura por trás. Os
+# testes trocam estas duas, nunca o `time` e o `threading` do processo inteiro
+_agora = time.time
+
+
+def _disparar(fn, nome: str) -> None:
+    threading.Thread(target=fn, daemon=True, name=f"nexus-gestor-{nome}").start()
 
 
 def esquecer() -> None:
@@ -388,6 +433,16 @@ def esquecer() -> None:
         _FONTES.clear()
     with _TRAVA_INDICE:
         _INDICE.update(lista=None, por_semana={})
+
+
+def _esquecer_cadastro() -> None:
+    """O cadastro guardado sai junto com a invalidação da casa (`visao.esquecer` e `visao.limpar`): ele é feito dos
+    mesmos livros, e o gestor trocado em Base aparece na abertura seguinte, não 5 min depois."""
+    with _TRAVA_FONTES:
+        _FONTES.pop("cadastro", None)
+
+
+visao.ao_esquecer(_esquecer_cadastro)
 
 
 # as tarefas da janela do gráfico: a Gestão PCM traz o ano inteiro (~20 mil tarefas) e varrer todas a cada abertura
@@ -421,73 +476,106 @@ def _tarefas_da_janela(tarefas: list[dict], ini, fim) -> list[dict]:
     return [tarefas[i] for i in sorted(pos)]
 
 
-def _guardada(nome: str, ler, validade: float):
-    """(valor, aviso) de `ler()` (que devolve (valor, aviso) e pode levantar), com a cópia de `validade` s: dentro dela,
-    da memória; vencida, a cópia sai na hora e a leitura nova vem por trás (uma por vez); sem cópia, a leitura é na hora;
-    falhou há menos de `FALHA_S`, o aviso da falha sem ler de novo. Valor None = a fonte não abriu (o aviso diz por quê)."""
-    agora = time.monotonic()
-    testando = bool(current_app.config.get("TESTING"))
-    with _TRAVA_FONTES:
-        e = _FONTES.setdefault(nome, {"em": 0.0, "v": None, "lendo": False, "falhou_em": None, "aviso": ""})
-        if e["v"] is not None and agora - e["em"] < validade and not testando:
-            return e["v"], ""
-        if e["v"] is None and e["falhou_em"] is not None and agora - e["falhou_em"] < FALHA_S and not testando:
-            return None, e["aviso"]
-        por_tras = e["v"] is not None and not testando
-        if por_tras:
-            if e["lendo"]:
-                return e["v"], ""
-            e["lendo"] = True
-
-    def gravar(v, aviso):
+def _tentar(nome: str, ler, e: dict | None):
+    """Uma leitura: (valor, aviso). Grava em `e` (a entrada da fonte; None nos testes): a boa troca a cópia; a falha fica
+    marcada e, com uma cópia boa, não a apaga (ela segue saindo, com a hora dela quando ficar velha)."""
+    try:
+        v, aviso = ler()
+    except Exception as ex:      # noqa: BLE001 — a fonte fora vira o aviso do quadro dela
+        _log.warning("Visão do gestor: %s não abriu (%s)", nome, type(ex).__name__)
+        v, aviso = None, type(ex).__name__
+    if e is not None:
         with _TRAVA_FONTES:
             if v is not None:
-                e.update(em=time.monotonic(), v=v, falhou_em=None, aviso="")
-            elif e["v"] is None:                  # com uma cópia boa, a falha da releitura não a apaga
-                e.update(falhou_em=time.monotonic(), aviso=aviso)
+                e.update(em=_agora(), v=v, falhou_em=None, aviso="")
+            else:
+                e.update(falhou_em=_agora(), aviso=aviso or "sem resposta")
+    return v, aviso
 
-    def tentar():
+
+def _aviso_da_copia(e: dict, validade: float, agora: float) -> str:
+    """A cópia passada de `VELHA_VEZES` validades diz a hora dela (UTC-3) e por que é velha; antes disso, nada."""
+    if agora - e["em"] <= VELHA_VEZES * validade:
+        return ""
+    hora = datetime.fromtimestamp(e["em"], _BRT).strftime("%H:%M")
+    return f"cópia de {hora} ({'a leitura nova falhou' if e['falhou_em'] is not None else 'a leitura nova está a caminho'})"
+
+
+def _guardada(nome: str, ler, validade: float):
+    """(valor, aviso) de `ler()` (que devolve (valor, aviso) e pode levantar), com a cópia de `validade` s: dentro dela,
+    da memória; vencida, a cópia sai na hora (com a hora dela, se passou de `VELHA_VEZES` validades) e a nova vem por trás,
+    uma por vez; sem cópia, a leitura é na hora e UMA só (quem chega junto espera a mesma); falhou sem cópia há menos de
+    `FALHA_S`, o aviso da falha sem ler de novo. Valor None = a fonte não abriu (o aviso diz por quê)."""
+    if current_app.config.get("TESTING"):
+        return _tentar(nome, ler, None)
+    agora = _agora()
+    with _TRAVA_FONTES:
+        e = _FONTES.setdefault(nome, {"em": 0.0, "v": None, "lendo": False, "falhou_em": None, "aviso": "",
+                                      "evento": None})
+        if e["v"] is not None:
+            if agora - e["em"] < validade:
+                return e["v"], ""
+            velha = _aviso_da_copia(e, validade, agora)
+            if e["lendo"]:
+                return e["v"], velha
+            e["lendo"] = True
+            fria, evento, dono = False, None, False
+        else:
+            if e["falhou_em"] is not None and agora - e["falhou_em"] < FALHA_S:
+                return None, e["aviso"]
+            fria, evento = True, e["evento"]
+            dono = evento is None
+            if dono:
+                evento = e["evento"] = threading.Event()
+
+    if not fria:
+        app = current_app._get_current_object()
+
+        def renovar():
+            try:
+                with app.app_context():
+                    _tentar(nome, ler, e)
+            finally:
+                with _TRAVA_FONTES:
+                    e["lendo"] = False
         try:
-            v, aviso = ler()
-        except Exception as ex:      # noqa: BLE001 — a fonte fora vira o aviso do quadro dela
-            _log.warning("Visão do gestor: %s não abriu (%s)", nome, type(ex).__name__)
-            v, aviso = None, type(ex).__name__
-        gravar(v, aviso)
-        return v, aviso
-
-    if not por_tras:
-        return tentar()
-    app = current_app._get_current_object()
-
-    def renovar():
-        try:
-            with app.app_context():
-                tentar()
-        finally:
+            _disparar(renovar, nome)
+        except Exception:            # noqa: BLE001 — a thread não subiu: sem isto a fonte ficaria "lendo" para sempre
+            _log.exception("Visão do gestor: a releitura de %s não subiu", nome)
             with _TRAVA_FONTES:
                 e["lendo"] = False
-    threading.Thread(target=renovar, daemon=True, name=f"nexus-gestor-{nome}").start()
-    with _TRAVA_FONTES:
-        return e["v"], ""
+        return e["v"], velha
+    if not dono:
+        evento.wait(ESPERA_S)
+        with _TRAVA_FONTES:
+            return (e["v"], "") if e["v"] is not None else (None, e["aviso"] or "a leitura ainda está sendo feita")
+    try:
+        return _tentar(nome, ler, e)
+    finally:
+        with _TRAVA_FONTES:
+            e["evento"] = None
+        evento.set()
 
 
 CADASTRO_S = 300            # 5 min, a mesma cópia da conta da Visão do responsável, de onde vêm as linhas da página
 
 
 def _base_guardada():
-    """O cadastro (`visao._Base()`: o gestor de contrato de cada usina e a ligação das usinas do Fracttal), guardado 5 min
-    como as linhas da Visão. O `visao._livro` dura 2 min: montado a cada pedido, a cada 2 min uma abertura esperaria os
-    cinco livros do cadastro (o Painel do responsável não monta o cadastro no pedido). Levanta se ele não abre."""
+    """(o cadastro, o aviso da cópia velha ou ""): o `visao._Base()` (o gestor de contrato de cada usina e a ligação das
+    usinas do Fracttal), guardado 5 min como as linhas da Visão. O `visao._livro` dura 2 min: montado a cada pedido, a cada
+    2 min uma abertura esperaria os cinco livros do cadastro (o Painel do responsável não monta o cadastro no pedido). Sai
+    da memória com o `visao.esquecer` (`_esquecer_cadastro`). Levanta se ele não abre."""
     b, aviso = _guardada("cadastro", lambda: (visao._Base(), ""), CADASTRO_S)
     if b is None:
         raise visao.SemBanco(f"o cadastro não abriu ({aviso or 'sem resposta'})")
-    return b
+    return b, aviso
 
 
 def _ler_contratos(hoje):
-    """(o `edicao.visao` do Comando › Contratos, None) ou (None, o aviso): a MESMA leitura da Visão gerencial
-    (`gerencial_tela._contratos`: a carga da planilha + as edições decifradas do livro), guardada 5 min. O
-    `visao_gestor.contratos` refaz as contas de hoje (`controle.com_datas`), então a cópia de alguns minutos vale hoje."""
+    """(o `edicao.visao` do Comando › Contratos, o aviso da cópia velha ou None) ou (None, o aviso da falha): a MESMA
+    leitura da Visão gerencial (`gerencial_tela._contratos`: a carga da planilha + as edições decifradas do livro),
+    guardada 5 min. O `visao_gestor.contratos` refaz as contas de hoje (`controle.com_datas`), então a cópia de alguns
+    minutos vale hoje."""
     def ler():
         from ...contratos import edicao as E
         from ..comando.contratos_tela import _base
@@ -496,11 +584,12 @@ def _ler_contratos(hoje):
             return None, "a carga inicial do Comando › Contratos não está neste servidor"
         return E.visao(base, E.aplicar(base, E.abrir(E.ler_banco())), hoje, [], None, False), ""
     d, aviso = _guardada("contratos", ler, CONTRATOS_S)
-    return d, (None if d is not None else aviso)
+    return d, (aviso or None)
 
 
 def _ultimas_obs() -> tuple[dict | None, str]:
-    """({nº da OS: quando da última observação}, "") ou (None, o aviso). A régua do Acompanhamento de chamados: a
+    """({nº da OS: quando da última observação}, o aviso da cópia velha ou "") ou (None, o aviso da falha). A régua do
+    Acompanhamento de chamados: a
     `chamados_obs_store.ultima_por_os()` do OS Creator, lida num try como o `rotas_acomp._ultimas` lê. A aba mora no
     mesmo banco do Nexus (o db_performace): o teste sem a sessão do banco nunca vai à rede (a régua do
     `dados/conexao.sessao`, que levanta `SemBanco`)."""
@@ -537,13 +626,13 @@ def gestor_semana():
     from ...pcm import fonte as pcm_fonte
     leitura_v = campo_resp.visao_responsaveis()
     todas = (leitura_v.dados or {}).get("usinas") or []
-    base = _base_guardada()
+    base, _velho = _base_guardada()
     # sem a Visão (erro ou sem linhas) o filtro daria zero usinas e a gaveta mostraria "nenhuma tarefa": um zero que não
     # é dado. Diz que não leu as usinas agora (revisão de 30/11/2026)
     sem_usinas = bool(getattr(leitura_v, "erro", None)) or not todas
     por_id = getattr(base, "por_id", None) or {}
-    uids = usinas_do_filtro(request.args, quem, todas,
-                            lambda uid: visao.D._id((por_id.get(uid) or {}).get("gestor_contrato_id")))
+    gestor_id_de = lambda uid: visao.D._id((por_id.get(uid) or {}).get("gestor_contrato_id"))  # noqa: E731
+    uids = usinas_do_filtro(_sem_o_gestor_padrao(request.args, quem, todas, gestor_id_de)[0], quem, todas, gestor_id_de)
     try:
         leitura = pcm_fonte.ler_gestao_sem_esperar(current_app.config)
         tarefas = None if leitura is None or leitura.dados is None else (leitura.dados.get("tarefas") or [])
