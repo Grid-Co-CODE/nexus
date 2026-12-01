@@ -130,7 +130,10 @@ _NUM_FIM = re.compile(r"inv(?:ersor|erter)?[\s_.\-]*0*(\d{1,3})$")
 # endereço) e um de "INV 03". O N do COM é o número do inversor nesta usina: conferido ao centavo nos 9 de 13/11/2026
 # (COM1-1 = 1.1 = 459,87 ... COM2-9 = 1.9 = 1032,08; INV 03 = 1.3 = 1223,66). Em outra usina o endereço não vale sem prova
 # (na Canarana 1 o MBUS-19 é o 1.6), por isso a regra é desta aba só.
-ENDERECO_E_INVERSOR = ("Ribeirão Cascalheiras",)
+# Santana (01/12/2026): "UFV Santana do Ipanema", 24 inversores "Inverter(COM1-1)" a "Inverter(COM3-24)", o N do COM =
+# Inversor 1.N, conferido ao centavo nos 24 de 30/11/2026 (COM1-3 = 1.3 = 779,46; COM3-24 = 1.24 = 554,8).
+ENDERECO_E_INVERSOR = ("Ribeirão Cascalheiras", "Santana")
+PLANTA.setdefault("ufv santana do ipanema", "Santana")
 _COM_N = re.compile(r"\(com\d+-0*(\d{1,3})\)")
 # Sem o BD lido, o grupo das colunas de inversor (a aba é a fonte de verdade quando existe)
 GRUPO_2 = ("Boa Esperança do Sul 2", "Santarém 2", "Aparecida do Taboado 2")
