@@ -1,10 +1,11 @@
 /* Minha equipe (Usinas 360° › Visão do responsável, 30/11/2026; campo/minha_equipe.html). O kanban, a janela da tarefa,
    a fila e o arrastar são os do Quadro (pcm-quadro.js); aqui fica só o que é desta página:
 
-   - o filtro de equipe (Levi, 30/11/2026: "a pessoa pode filtrar por equipe"): a lista digitável do Nexus
-     (lista-sugestoes.js, data-lista="me-equipes"), "Todas as equipes" primeiro; escolher aplica na hora (a página volta
-     com a equipe, as horas e os blocos refeitos). O que se digita e confirma com Enter vale pela lista: a igual (sem acento
-     e sem caixa) ou a 1ª que começa com o texto;
+   - os filtros de equipe (Levi, 30/11/2026: "a pessoa pode filtrar por equipe") e de usina (Levi, 01/12/2026: "eu quero
+     um filtro para a usina, com a lista no estilo grid"): a lista digitável do Nexus (lista-sugestoes.js,
+     data-lista="me-equipes" e "me-usinas"), "Todas as ..." primeiro; escolher aplica na hora (a página volta com o
+     filtro, as horas e os blocos refeitos). O que se digita e confirma com Enter vale pela lista: a igual (sem acento e
+     sem caixa) ou a 1ª que começa com o texto; nenhuma, o aviso ao lado do campo;
    - a marca do técnico (Levi: "clicando ali no onde a equipe está agora [...] vai marcar as OS desse lugar na programação
      semanal"): na usina, as OS daquela usina (data-usina-id); fora de usina (em deslocamento, parado, sem sinal), as OS
      dele (data-tec-id). Clicar de novo desmarca; Enter e espaço também;
@@ -21,7 +22,6 @@
   'use strict';
   var raiz = document.querySelector('[data-me]');
   if (!raiz) return;
-  var TODAS = 'Todas as equipes';
   var PASSO = 120000;                 // 2 min entre as leituras da posição
 
   function esc(s) {
@@ -37,33 +37,33 @@
     clearTimeout(avisoT); avisoT = setTimeout(function () { a.hidden = true; }, 4000);
   }
 
-  // ── o filtro de equipe ──────────────────────────────────────────────────────────────────────────────────────
-  var campo = document.getElementById('me-eq'), msgEq = raiz.querySelector('[data-me-eq-msg]');
-  var opcoes = [];
-  try { opcoes = JSON.parse((document.getElementById('me-equipes') || {}).textContent || '[]') || []; } catch (e) { opcoes = []; }
+  // ── os filtros de equipe e de usina (o mesmo comportamento nos dois) ─────────────────────────────────────────
   function semAcento(s) {
     return window.ListaSugestoes ? window.ListaSugestoes.sem(s)
       : String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
   }
-  function resolver(texto) {
-    var t = semAcento(texto);
-    if (!t) return TODAS;
-    for (var i = 0; i < opcoes.length; i++) if (semAcento(opcoes[i]) === t) return opcoes[i];
-    var achadas = window.ListaSugestoes ? window.ListaSugestoes.filtrar(opcoes, texto) : [];
-    return achadas.length ? achadas[0] : null;
-  }
-  function aplicar(equipe) {
-    var u = new URL(location.href);
-    // a equipe nova e a mesma semana; o aviso do Gravar e o "mostrar todas" eram da página de antes
-    ['equipe', 'feito', 'n', 'commit', 'ok', 'erro', 'todos', 'pend'].forEach(function (k) { u.searchParams.delete(k); });
-    if (equipe && equipe !== TODAS) u.searchParams.set('equipe', equipe);
-    if (u.href !== location.href) location.assign(u.href);
-  }
-  if (campo) {
+  function filtroDigitavel(f) {
+    var campo = document.getElementById(f.campo), msg = raiz.querySelector(f.msg), opcoes = [];
+    if (!campo) return;
+    try { opcoes = JSON.parse((document.getElementById(f.lista) || {}).textContent || '[]') || []; } catch (e) { opcoes = []; }
+    function resolver(texto) {
+      var t = semAcento(texto);
+      if (!t) return f.todas;
+      for (var i = 0; i < opcoes.length; i++) if (semAcento(opcoes[i]) === t) return opcoes[i];
+      var achadas = window.ListaSugestoes ? window.ListaSugestoes.filtrar(opcoes, texto) : [];
+      return achadas.length ? achadas[0] : null;
+    }
+    function aplicar(valor) {
+      var u = new URL(location.href);
+      // o filtro novo e a mesma semana; o aviso do Gravar e o "mostrar todas" eram da página de antes
+      [f.param, 'feito', 'n', 'commit', 'ok', 'erro', 'todos', 'pend'].forEach(function (k) { u.searchParams.delete(k); });
+      if (valor && valor !== f.todas) u.searchParams.set(f.param, valor);
+      if (u.href !== location.href) location.assign(u.href);
+    }
     // a escolha na lista chega como `input` sem `inputType` (o lista-sugestoes.js manda o evento); o que se digita, com
     // `inputType`, só filtra a lista
     campo.addEventListener('input', function (ev) {
-      if (msgEq) msgEq.textContent = '';
+      if (msg) msg.textContent = '';
       if (ev.inputType) return;
       var v = resolver(campo.value);
       if (v) aplicar(v);
@@ -73,9 +73,13 @@
       ev.preventDefault();
       var v = resolver(campo.value);
       if (v) aplicar(v);
-      else if (msgEq) msgEq.textContent = 'Nenhuma equipe com esse nome nas usinas dele.';
+      else if (msg) msg.textContent = f.nenhuma;
     });
   }
+  filtroDigitavel({campo: 'me-eq', lista: 'me-equipes', msg: '[data-me-eq-msg]', param: 'equipe',
+                   todas: 'Todas as equipes', nenhuma: 'Nenhuma equipe com esse nome nas usinas dele.'});
+  filtroDigitavel({campo: 'me-us', lista: 'me-usinas', msg: '[data-me-us-msg]', param: 'usina',
+                   todas: 'Todas as usinas', nenhuma: 'Nenhuma usina dele com esse nome.'});
 
   // ── a marca do técnico na semana ────────────────────────────────────────────────────────────────────────────
   var lado = raiz.querySelector('[data-me-onde]'), falha = raiz.querySelector('[data-me-onde-falha]');
@@ -152,6 +156,12 @@
       return r.text();
     }).then(function (html) {
       lado.innerHTML = html;
+      // a hora da leitura mora no canto do cabeçalho da coluna (Levi, 01/12/2026: "muito texto pequeno solto")
+      var h = lado.querySelector('[data-me-onde-hora]'), cabH = raiz.querySelector('[data-me-onde-hora-cab]');
+      if (h && cabH && h.getAttribute('data-me-onde-hora')) {
+        cabH.textContent = 'atualizado às ' + h.getAttribute('data-me-onde-hora');
+        cabH.title = 'Atualizado às ' + h.getAttribute('data-me-onde-hora');
+      }
       preparar();
       pintar(false);
       if (falha) { falha.hidden = true; falha.textContent = ''; }
@@ -173,9 +183,10 @@
   });
 
   // ── as OS em verificação, DEPOIS da página (revisão de 30/11/2026) ──────────────────────────────────────────
-  // a lista é o pedaço da rota do Painel (`responsaveis_verificacao`, `_resp_verificacao.html`): saber quem é do COS lê o
-  // pessoal do Fracttal quando a cópia de 1 h dele está fria, e o pedido da página não pode esperar o Fracttal. Aqui a
-  // lista só se vê (a OS abre o card); concluir e baixar o PDF ficam no Painel, onde o script deles mora
+  // a lista é o pedaço da rota do Painel (`responsaveis_verificacao`) na forma desta página (`forma=lista`, com a usina
+  // escolhida: `_minha_equipe_verif.html`, um item por OS; Levi, 01/12/2026: a tabela de 9 colunas "claramente não cabe"):
+  // saber quem é do COS lê o pessoal do Fracttal quando a cópia de 1 h dele está fria, e o pedido da página não pode
+  // esperar o Fracttal. Aqui a lista só se vê (a OS abre o card); concluir e baixar o PDF ficam no Painel
   var verif = raiz.querySelector('[data-me-verif]');
   if (verif) {
     var vCorpo = verif.querySelector('[data-me-verif-corpo]'), vN = verif.querySelector('[data-me-verif-n]');
@@ -201,7 +212,7 @@
         // o cabeçalho do pedaço (o nome do responsável) já está na página: fica a frase dele ("N esperando concluir ·
         // fila do Fracttal lida às ...")
         var cab = vCorpo.querySelector('.cr-jan-cab'), frase = cab && cab.querySelector('.mudo');
-        var n = vCorpo.querySelectorAll('tr[data-pv-wo]').length, lendo = !!vCorpo.querySelector('.cn-erro');
+        var n = vCorpo.querySelectorAll('[data-pv-wo]').length, lendo = !!vCorpo.querySelector('.cn-erro');
         if (cab) cab.remove();
         vN.textContent = lendo ? '· a fila ainda está sendo lida neste servidor'
           : '· ' + (frase ? frase.textContent : n + ' esperando concluir');
@@ -211,10 +222,10 @@
     };
     lerVerif();
     vCorpo.addEventListener('click', function (ev) {
-      var b = ev.target.closest('[data-pv-os]'), tr = b && b.closest('tr[data-pv-wo]');
-      if (!tr || !window.NexusOsCard) return;
+      var b = ev.target.closest('[data-pv-os]'), item = b && b.closest('[data-pv-wo]');
+      if (!item || !window.NexusOsCard) return;
       ev.preventDefault();
-      NexusOsCard.abrir(tr.getAttribute('data-pv-wo'), {status: 'Em Verificação', folio: tr.getAttribute('data-pv-folio')});
+      NexusOsCard.abrir(item.getAttribute('data-pv-wo'), {status: 'Em Verificação', folio: item.getAttribute('data-pv-folio')});
     });
   }
 

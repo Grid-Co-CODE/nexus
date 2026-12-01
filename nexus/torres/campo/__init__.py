@@ -747,11 +747,27 @@ def responsaveis_verificacao():
     a lista na janela. Os filtros são os do Painel: responsável, cliente e busca."""
     d = campo_resp.visao_responsaveis().dados or {}
     responsavel, cliente, q = _filtros_do_painel(d)
-    v = _verificacao_das({u.get("usina") for u in d.get("usinas") or [] if _no_painel(u, responsavel, cliente, q)})
+    nomes = {u.get("usina") for u in d.get("usinas") or [] if _no_painel(u, responsavel, cliente, q)}
+    # `forma=lista` é a Minha equipe (Levi, 01/12/2026: "mostra uma tabela toda pequena que claramente não cabe no
+    # kanban, melhore isso!"): um item por OS no estilo das outras listas da página, com a usina escolhida lá. O Painel
+    # (sem `forma`) segue com a tabela e sem o recorte de usina
+    lista = request.args.get("forma") == "lista"
+    if lista:
+        nomes = _so_a_usina(nomes, request.args.get("usina"))
+    v = _verificacao_das(nomes)
     if request.args.get("so") == "n":
         return {"n": len(v["r"]["lista"]), "lida": v["lida"], "pronta": v["pronta"]}
-    return render_template("campo/_resp_verificacao.html", **v, responsavel=responsavel, fila=campo_aprovacao.estado(),
-                           cor_espera=_cor_espera)
+    return render_template("campo/_minha_equipe_verif.html" if lista else "campo/_resp_verificacao.html", **v,
+                           responsavel=responsavel, fila=campo_aprovacao.estado(), cor_espera=_cor_espera)
+
+
+def _so_a_usina(nomes: set, pedida) -> set:
+    """As usinas do pedido só com a escolhida na Minha equipe (o nome sem acento e sem caixa). A que não está entre elas
+    não recorta (a regra do filtro de usina da página: o nome que não é dele sai do filtro, nunca uma lista vazia)."""
+    from ...campo.minha_equipe import _chave_usina
+    alvo = _chave_usina(pedida)
+    so = {n for n in nomes if n and alvo and _chave_usina(n) == alvo}
+    return so or nomes
 
 
 @bp.route("/responsaveis/equipe/onde")

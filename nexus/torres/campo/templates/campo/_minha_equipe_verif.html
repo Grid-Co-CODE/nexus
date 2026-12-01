@@ -1,0 +1,21 @@
+{# As OS em verificação na coluna Pendências da Minha equipe (rota responsaveis_verificacao com `forma=lista`). Levi,
+   01/12/2026: "ali na parte de pendências mostra uma tabela toda pequena que claramente não cabe no kanban, melhore
+   isso!". A tabela de 9 colunas do Painel (_resp_verificacao.html) rolava de lado dentro da coluna; aqui é um item por OS
+   no estilo `me-lista` dos outros blocos: a OS e a usina (o botão abre o card da OS) e quanto tempo sem conclusão, com a
+   cor do Painel; embaixo o título (até duas linhas), o técnico e a criação. Sem Cliente e Ativos (a usina já diz). Concluir
+   e o PDF ficam no Painel, onde o script deles mora: nada de botão de ação aqui. A regra da fila: nexus/campo/verificacao.py. #}
+{# o cabeçalho é lido pelo minha-equipe.js (a frase vai para o título "Em verificação" da página) e sai #}
+<header class="cr-jan-cab"><p class="mudo">{{ r.lista|length }} esperando concluir{% if lida %} · fila do Fracttal lida às {{ lida }}{% endif %}</p></header>
+{% if not pronta %}
+<div class="cn-erro cn-aviso" role="status"><b>A fila de verificação do Fracttal ainda não foi lida neste servidor.</b> O Nexus lê em segundo plano; abra de novo em alguns minutos.{% if fila.erro %} Última tentativa: {{ fila.erro[:120] }}.{% endif %}</div>
+{% else %}
+{% if erro_cos %}<p class="me-falha" role="status">Quem é do COS não abriu agora ({{ erro_cos[:90] }}): as criadas pelo COS podem aparecer.</p>{% endif %}
+{% if r.lista %}<ul class="me-lista me-verif-lista" tabindex="0" aria-label="As OS em verificação, esperando concluir">{% for o in r.lista %}
+  <li data-pv-wo="{{ o.id_wo }}" data-pv-folio="{{ o.os }}"><div class="me-l-t"><b><button type="button" class="cn-link cr-link-botao" data-pv-os title="Abrir o card da OS {{ o.os }}">OS {{ o.os }}</button> · {{ o.usina }}</b>
+    <span class="me-verif-tit" title="{{ o.titulo }}">{{ o.titulo or 'Sem título' }}</span>
+    <span>{{ [o.tecnico, ('criada em ' ~ o.criada_txt[:5]) if o.criada_txt and o.criada_txt != '—' else '']|select|join(' · ') }}</span></div>
+    <span class="me-l-d cn-t-{{ cor_espera(o.espera_d) }}" title="Sem conclusão há {{ o.espera }}">{{ o.espera }} sem conclusão</span></li>{% endfor %}</ul>
+{% else %}<p class="me-vazio">Nenhuma OS esperando concluir.</p>{% endif %}
+{% if r.fora.etiqueta or r.fora.cos %}<details class="me-verif-fora"><summary class="mudo">{{ r.fora.etiqueta + r.fora.cos }} fora da lista</summary>
+  <p class="mudo">As OS com etiqueta PERFORMANCE, CHAMADOS ou ENGENHARIA ({{ r.fora.etiqueta }}) e as criadas por alguém do COS ({{ r.fora.cos }}).</p></details>{% endif %}
+{% endif %}

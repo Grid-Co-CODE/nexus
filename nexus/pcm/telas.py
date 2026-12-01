@@ -1801,12 +1801,17 @@ def _finalizada(estado) -> bool:
     return M.norm(estado) == "finalizada"
 
 
-def _gestao_tarefas(cfg) -> dict | None:
+def _gestao_tarefas(cfg, esperar: bool = True) -> dict | None:
     """As tarefas da Gestão PCM (o gestao_pcm.json que o robô do PCM regrava) por OS e por (OS, nome): o painel tira a
     tarefa FINALIZADA (Levi, 16/10/2026: "Sai do painel sozinha") e marca pelo número da OS. None quando a Gestão PCM não
-    abre: o painel mostra todas e diz."""
+    abre: o painel mostra todas e diz. `esperar=False` (a Minha equipe, Levi, 01/12/2026): vale só a cópia que já está
+    na memória (`ler_gestao_sem_esperar`), e sem ela ainda, None; a porta de entrada do responsável nunca espera o
+    download dos 14,9 MB do GitHub (o caso do Comando › Usinas preso 37 s em 16/11/2026)."""
     try:
-        d = fonte.ler_gestao(cfg).dados or {}
+        lei = fonte.ler_gestao(cfg) if esperar else fonte.ler_gestao_sem_esperar(cfg)
+        if lei is None:
+            return None
+        d = lei.dados or {}
     except Exception:      # noqa: BLE001 — fora do ar: o painel segue sem ela
         return None
     tarefas = d.get("tarefas")
@@ -1978,15 +1983,15 @@ def _so_no_dia(tira: bool, ultima, dia_hoje) -> bool:
     return not tira and (ultima is None or ultima.date() != dia_hoje)
 
 
-def _ctx_fora(cfg, args) -> dict:
-    """O painel Fora da programação: as tarefas com um motivo que tira da programação e TODA justificativa que veio do
-    App, de qualquer motivo, menos as finalizadas no Fracttal; o filtro é só o Motivo (Levi, 16/10/2026). A justificativa
-    é do App pelo motivo (`origem_motivo`): a observação editada pelo PCM não a tira daqui nem troca quem marcou."""
-    est = M.ler(cfg)
+def linhas_fora(cfg, g: dict | None, est: dict | None = None) -> tuple[list[dict], int, int]:
+    """(as linhas do painel Fora da programação, quantas saíram por estarem finalizadas no Fracttal, quantas marcas não
+    abriram com a chave). Saiu do `_ctx_fora` em 01/12/2026 para a Minha equipe da Visão do responsável mostrar as
+    mesmas linhas das usinas dele (Levi: "eu também quero que apareça as OS que estão fora da programação") sem chamar o
+    `_ctx_fora` inteiro, que consome o aviso da sessão (`session.pop`). `g` é o `_gestao_tarefas` de quem chama (o painel
+    espera a Gestão PCM; a Minha equipe, não). As linhas saem com os campos dos filtros (`_campos_de_filtro`)."""
+    est = M.ler(cfg) if est is None else est
     vig = M.vigentes(cfg, est)
     ilegiveis = vig.pop("_ilegiveis", 0)
-    motivos = M.ativos(est)
-    g = _gestao_tarefas(cfg)
     hoje = Q.hoje()
     dia_hoje = M._agora().astimezone(_BRT).date()        # o mesmo relógio das marcas
     linhas, finalizadas = [], 0
@@ -2017,6 +2022,18 @@ def _ctx_fora(cfg, args) -> dict:
                            fora_da_gestao=g is not None and not estados))
     for l in linhas:
         l.update(_campos_de_filtro(l, g))
+    return linhas, finalizadas, ilegiveis
+
+
+def _ctx_fora(cfg, args) -> dict:
+    """O painel Fora da programação: as tarefas com um motivo que tira da programação e TODA justificativa que veio do
+    App, de qualquer motivo, menos as finalizadas no Fracttal; o filtro é só o Motivo (Levi, 16/10/2026). A justificativa
+    é do App pelo motivo (`origem_motivo`): a observação editada pelo PCM não a tira daqui nem troca quem marcou. As
+    linhas vêm de `linhas_fora` (a mesma conta da Minha equipe)."""
+    est = M.ler(cfg)
+    motivos = M.ativos(est)
+    g = _gestao_tarefas(cfg)
+    linhas, finalizadas, ilegiveis = linhas_fora(cfg, g, est)
     passam, pedido, opcoes_f = _filtrar(linhas, args)
     conta = Counter(l["motivo_id"] for l in linhas)
     sel = pedido["motivo"]

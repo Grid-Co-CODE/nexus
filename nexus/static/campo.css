@@ -2651,7 +2651,7 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
    do técnico (`.q-c-eq`) e fica mais alto SÓ aqui: o Quadro do PCM mantém os 112 px. */
 .me-filtros{flex-wrap:wrap}
 .me-filtros .me-dir{margin-left:auto}
-.me-eq{min-width:220px}
+.me-eq,.me-us{min-width:200px}
 .me-busca{min-width:200px}
 .me-eq-msg{font-size:12.5px;color:var(--alerta)}
 .me-eq-msg:empty{display:none}
@@ -2662,9 +2662,24 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-sem-usina .ph{vertical-align:-2px}
 .me-falha{margin:0 0 10px;padding:8px 10px;font-size:12.5px;color:var(--alerta);background:var(--alerta-a10);
   border:1px solid var(--alerta-a35);border-radius:8px}
-.me-grade{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;margin-top:16px;align-items:start}
-.me-esq{min-width:0}
-.me-kanban{min-width:0}
+/* a grade (Levi, 01/12/2026: "o alinhamento de onde a equipe está. Não está na mesma linha dos cards da programação
+   semanal"): os avisos da semana numa faixa só da esquerda (`me-topo`, que some vazia: a grade não tem espaço entre as
+   linhas), e a coluna de onde a equipe está começa na linha da semana. O cabeçalho dela tem a altura do cabeçalho dos
+   dias (--me-cab-h, nas duas) e a lista começa com o mesmo respiro dos cartões (10px): o 1º técnico fica na linha do 1º
+   cartão. A altura é a soma do cabeçalho do dia com as alturas de linha fixadas aqui (sem elas, a "normal" muda com a
+   fonte): 12 + 18 (dia) + 3 + 24 (número) + 3 + 16 (horas) + 3 + 12 (barra) + 12 + 1 = 104; com a linha "criadas após
+   o plano" (a semana com a data de criação das OS: `me-cab-novas`), mais 3 + 28 = 135, e o selo arredonda para 135,4
+   (medido no Edge em 01/12/2026): 136. A FAMA não entra na Minha equipe */
+.me-pagina{--me-cab-h:104px}
+.me-pagina.me-cab-novas{--me-cab-h:136px}
+.me-pagina .q-col-dia{line-height:18px}
+.me-pagina .q-col-h,.me-pagina .q-col-novas{line-height:16px}
+.me-grade{display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:"topo ." "kanban lado" "blocos lado";
+  column-gap:16px;row-gap:0;margin-top:16px;align-items:start}
+.me-topo{grid-area:topo;min-width:0}
+.me-topo > :last-child{margin-bottom:10px}
+.me-kanban{grid-area:kanban;min-width:0}
+.me-pagina .q-col-cab{height:var(--me-cab-h);align-content:start}
 .me-conta{margin:0 0 8px}
 /* o cartão da Minha equipe: a linha da equipe e do técnico entre a usina e a tarefa (as linhas se medem pelo conteúdo) */
 .me-pagina .q-cartao{height:128px;grid-template-rows:none}
@@ -2673,7 +2688,11 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 /* as OS do lugar do técnico clicado na coluna (Levi: "vai marcar as OS desse lugar na programação semanal") */
 .me-pagina .q-cartao.q-cartao--marca{outline:2px solid var(--verde-texto);outline-offset:1px;background:var(--verde-suave)}
 .me-marcando .q-cartao:not(.q-cartao--marca){opacity:.45}
-.me-blocos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:16px}
+/* cinco blocos (o Fora da programação entrou em 01/12/2026): três em cima e, embaixo, o Backlog e as Pendências mais
+   largos (as duas listas que mais crescem: as que não couberam e as em verificação), sem buraco na grade */
+.me-blocos{grid-area:blocos;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-top:16px;min-width:0}
+.me-blocos > .me-bloco{grid-column:span 2}
+.me-blocos > .me-bloco:nth-child(n+4){grid-column:span 3}
 .me-bloco{background:var(--superficie);border:1px solid var(--linha);border-radius:12px;padding:12px 14px;min-width:0}
 .me-bloco header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .me-bloco h3,.me-lado h3{font:600 14px/20px var(--font-sans);margin:0;color:var(--tinta)}
@@ -2687,15 +2706,17 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-l-t span{font-size:12px;color:var(--mudo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .me-l-d{font-size:12px;font-weight:600;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .me-vazio,.me-nota{margin:6px 0 0;font-size:12.5px;color:var(--mudo)}
-/* as OS em verificação no bloco Pendências: o pedaço da rota do Painel (`_resp_verificacao.html`), lido depois da
-   página; aqui só se vê (concluir e o PDF ficam no Painel), e a tabela rola de lado no bloco estreito */
+/* as OS em verificação no bloco Pendências: a rota do Painel na forma de lista (`_minha_equipe_verif.html`, Levi,
+   01/12/2026: a tabela de 9 colunas "claramente não cabe"), lida depois da página; aqui só se vê (concluir e o PDF
+   ficam no Painel). O título vai em até duas linhas; o resto, numa */
 .me-verif{margin-top:10px;padding-top:8px;border-top:1px solid var(--linha)}
 .me-verif-t{margin:0 0 6px;font-size:13px;color:var(--tinta)}
 .me-verif-t .mudo{font-size:12px}
-.me-verif .pv-tab-caixa{max-height:280px;overflow:auto}
-.me-verif .pv-tab{font-size:12px}
-.me-verif .pv-tab th:last-child,.me-verif .pv-tab td.pv-acoes{display:none}
-.me-verif .cr-jan-nota{font-size:11.5px;color:var(--mudo);margin:0 0 6px}
+.me-verif .me-lista li{align-items:start}
+.me-l-t .me-verif-tit{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;color:var(--tinta-2)}
+.me-verif-fora{margin-top:6px;font-size:12px}
+.me-verif-fora > summary{cursor:pointer;width:max-content}
+.me-verif-fora p{margin:4px 0 0}
 .me-verif .cn-erro{font-size:12.5px}
 .me-pedir{all:unset;cursor:pointer;color:var(--mudo);font-size:16px;padding:2px;border-radius:6px}
 .me-pedir:hover{color:var(--verde-texto)}
@@ -2713,15 +2734,23 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-pend .q-pend-l{grid-template-columns:minmax(0,1fr)}
 .me-pend .q-pend-ctr{justify-content:flex-start}
 /* a coluna da posição (o pedaço campo/_minha_equipe_onde.html, o mesmo que a página relê a cada 2 min) */
-.me-lado{background:var(--superficie);border:1px solid var(--linha);border-radius:12px;padding:12px 14px;position:sticky;top:12px;
-  min-width:0}
-.me-lado header{display:grid;gap:2px;margin-bottom:8px}
-.me-lado header .mudo{font-size:12px}
-.me-onde-falha{font-size:12px;color:var(--alerta)}
+.me-lado{grid-area:lado;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md);position:sticky;
+  top:12px;min-width:0}
+.me-lado-cab{height:var(--me-cab-h);padding:12px 14px;border-bottom:1px solid var(--linha);display:grid;align-content:start;
+  gap:6px}
+.me-lado-meta{display:flex;align-items:center;gap:10px}
+.me-onde-hora{font-size:11.5px;color:var(--mudo);margin-right:auto}
+.me-onde-ico{color:var(--mudo);font-size:16px;line-height:1;text-decoration:none;border-radius:6px;cursor:help}
+a.me-onde-ico{cursor:pointer}
+.me-onde-ico:hover{color:var(--verde-texto)}
+.me-onde-ico:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.me-lado-corpo{padding:10px 14px 12px}
+.me-onde-falha{margin:0 0 8px;font-size:12px;color:var(--alerta)}
 .me-onde-aviso{margin:0 0 8px;padding:8px 10px;font-size:12.5px;color:var(--alerta);background:var(--alerta-a10);
   border:1px solid var(--alerta-a35);border-radius:8px}
 .me-onde-aviso--dado{font-size:12px}
-.me-tecs{list-style:none;margin:0 0 10px;padding:0}
+.me-tecs{list-style:none;margin:0;padding:0}
+.me-tecs > li:first-child{border-top:0}
 .me-tec{display:grid;grid-template-columns:12px minmax(0,1fr) auto;column-gap:10px;align-items:baseline;padding:9px 6px;
   border-top:1px solid var(--linha);cursor:pointer;border-radius:8px}
 .me-tec > *{grid-column:2;min-width:0}
@@ -2742,12 +2771,10 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-tec:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
 .me-tec--ativo,.me-tec--ativo:hover{background:var(--verde-suave);box-shadow:inset 3px 0 0 var(--verde-texto)}
 .me-tec-vazio{padding:9px 0;font-size:12.5px;color:var(--mudo);border-top:1px solid var(--linha)}
-.me-onde-resumo{margin:0 0 6px;font-size:12.5px;color:var(--tinta-2)}
-.me-onde-hora,.me-onde-lgpd{margin:6px 0 0;font-size:11.5px;color:var(--mudo)}
-.me-onde-mapa{font:600 12px/16px var(--font-sans);color:var(--verde-texto);text-decoration:none}
-.me-onde-mapa:hover{text-decoration:underline}
-@media (max-width:1180px){.me-blocos{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:1100px){.me-grade{grid-template-columns:minmax(0,1fr)}.me-lado{position:static}}
+@media (max-width:1180px){.me-blocos{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .me-blocos > .me-bloco,.me-blocos > .me-bloco:nth-child(n+4){grid-column:auto}}
+@media (max-width:1100px){.me-grade{grid-template-columns:minmax(0,1fr);grid-template-areas:"topo" "kanban" "blocos" "lado"}
+  .me-lado{position:static;margin-top:16px}.me-lado-cab{height:auto}}
 @media (max-width:640px){.me-blocos{grid-template-columns:minmax(0,1fr)}.me-filtros .me-dir{margin-left:0}}
 
 /* A gaveta das semanas da Visão do gestor (30/11/2026, maquete docs/mockups/visao-do-gestor). Levi: "se o nome da tarefa for

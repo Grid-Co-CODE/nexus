@@ -137,7 +137,7 @@ def test_a_minha_equipe_do_responsavel(pagina, logado):
     # as OS em verificação chegam depois da página, pela rota do Painel (o mesmo pedaço da janela de lá)
     pend = _bloco(html, "Pendências")
     assert "Em verificação" in pend and "OS 777" not in pend
-    assert 'data-me-verif-url="/t/campo/responsaveis/verificacao?responsavel=Ciclano+Chefe"' in pend
+    assert 'data-me-verif-url="/t/campo/responsaveis/verificacao?responsavel=Ciclano+Chefe&amp;forma=lista"' in pend
     lista = logado.get("/t/campo/responsaveis/verificacao", query_string={"responsavel": CICLANO}).get_data(as_text=True)
     assert "OS 777" in lista and 'data-pv-wo="9777"' in lista
     # a coluna da posição: o pedaço do Mapa de equipe, montado para a pessoa do responsável (91), e a rota que a relê
@@ -163,7 +163,7 @@ def test_o_pedido_da_pagina_nao_le_o_fracttal(pagina, logado, monkeypatch):
     pend = _bloco(html, "Pendências")
     assert chamadas == []
     assert "Em verificação" in pend and "lendo a fila da Aprovação de OS" in pend
-    assert 'data-me-verif-url="/t/campo/responsaveis/verificacao?responsavel=Ciclano+Chefe"' in pend
+    assert 'data-me-verif-url="/t/campo/responsaveis/verificacao?responsavel=Ciclano+Chefe&amp;forma=lista"' in pend
 
 
 def test_todos_ou_sem_responsavel_volta_ao_painel(pagina, logado):

@@ -92,8 +92,10 @@ def test_a_rota_devolve_o_pedaco_e_nao_guarda_copia(app, cliente, pontos, setor,
     html = r.get_data(as_text=True)
     assert r.status_code == 200 and r.headers["Cache-Control"] == "no-store"
     assert 'class="me-tecs"' in html and html.count('class="me-tec ') == 4
-    assert f'data-tec-id="{NA_USINA}"' in html and "Último ponto do Nexus Field" in html
-    assert f"/t/campo/equipe?supervisor={SUP_CENTRO}" in html and f"tecnico={NA_USINA}" in html
+    assert f'data-tec-id="{NA_USINA}"' in html and 'data-me-onde-hora="' in html and f"tecnico={NA_USINA}" in html
+    # 01/12/2026 (Levi: "muito texto pequeno solto"): o aviso da LGPD e o link do Mapa de equipe moram no cabeçalho da
+    # coluna, na página, como ícones com rótulo (test_campo_minha_equipe_01_12); o pedaço relido traz só a lista e a hora
+    assert "Último ponto do Nexus Field" not in html and f"/t/campo/equipe?supervisor={SUP_CENTRO}" not in html
     assert NOME[SEM_POSICAO] not in html
     assert [a["acao"] for a in _acessos(pontos)] == ["abriu_mapa"]
 

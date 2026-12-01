@@ -1529,7 +1529,7 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
 [...] vai marcar as OS desse lugar na programação semanal"; "Dinamismo e garanta que o back-end está bom". Desenho:
 `docs/superpowers/specs/2026-11-30-minha-equipe-design.md` (seção 3); maquete aprovada: `docs/mockups/minha-equipe/`.
 
-- **Onde:** `GET /t/campo/responsaveis/equipe?responsavel=<nome>[&equipe=<nome>...][&q=][&semana=|&rodada=][&feito=&n=]`
+- **Onde:** `GET /t/campo/responsaveis/equipe?responsavel=<nome>[&equipe=<nome>...][&usina=<nome>][&q=][&semana=|&rodada=][&feito=&n=]`
   (`torre_campo.responsaveis_equipe`; a montagem em `minha_equipe_tela.py`, a página em `campo/minha_equipe.html`, o JS
   em `static/minha-equipe.js`, o CSS `me-*` no fim do `campo.css`). Debaixo de `/t/campo/responsaveis/`: herda o portão da
   Visão do responsável (quem não a abre leva 403; o cliente, o 403 do portão dele e um `abort(403)` de reserva). Sem
@@ -1572,16 +1572,48 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
      do bloco (o de-para que estoura é o aviso do Backlog, não um 500). À parte, "Não couberam na semana" (as pendentes do Quadro
      recortadas): N tarefas de M usinas e as horas, com o dia, o turno e o Inserir na fila, como no Quadro.
   6. **Pendências:** as atrasadas da Visão (`manutencao.todas_atrasadas`, a régua do Painel), na página; e as OS em
-     verificação DEPOIS dela, como no Painel: o JS pede a rota do Painel (`responsaveis_verificacao?responsavel=<nome>`,
-     o pedaço `_resp_verificacao.html`, a fila da Aprovação) e a põe no fim do bloco, com a frase de lá ("N esperando
-     concluir · fila do Fracttal lida às …"); fila ainda não lida = o bloco diz e tenta de novo a cada 30 s (até 10 vezes,
-     só com a aba à vista). Aqui a lista só se vê (a OS abre o card); Concluir e o PDF ficam no Painel, onde o script
-     deles mora. O filtro de equipe não vale nela (a rota é a do Painel: responsável, cliente e busca). **O pedido da
+     verificação DEPOIS dela, como no Painel: o JS pede a rota do Painel na forma de lista
+     (`responsaveis_verificacao?responsavel=<nome>&forma=lista[&usina=<nome>]`, a fila da Aprovação) e a põe no fim do
+     bloco, com a frase de lá ("N esperando concluir · fila do Fracttal lida às …"); fila ainda não lida = o bloco diz e
+     tenta de novo a cada 30 s (até 10 vezes, só com a aba à vista). **Em lista desde 01/12/2026** (Levi: "mostra uma
+     tabela toda pequena que claramente não cabe no kanban, melhore isso!"): a tabela de 9 colunas do Painel rolava de
+     lado dentro da coluna; com `forma=lista` a rota devolve `campo/_minha_equipe_verif.html`, um item `me-lista` por OS
+     (a OS e a usina, o botão abre o card; à direita o tempo sem conclusão na cor do Painel, `_cor_espera`; embaixo o
+     título em até duas linhas, o técnico e "criada em dd/mm"; sem Cliente e Ativos), e o "Fora da lista" (etiquetas, COS)
+     num `<details>` fechado. Com `forma=lista`, `usina=` recorta a fila pelo nome (sem acento e sem caixa;
+     `_so_a_usina`; a que não está entre as do pedido não recorta). Sem `forma`, o Painel segue com a tabela dele e sem o
+     recorte de usina. Aqui a lista só se vê (a OS abre o card); Concluir e o PDF ficam no Painel, onde o script deles
+     mora. O filtro de equipe não vale nela (a rota é a do Painel: responsável, cliente e busca). **O pedido da
      página nunca chama `_verificacao_das`** (revisão de 30/11/2026): quem é do COS (`criadores_cos`) lê o pessoal do
      Fracttal (`fracttal_pessoal.ler_pessoal`) quando a cópia de 1 h está fria (a cada deploy) ou depois de uma leitura
      que falhou, e a regra do plano é nenhum pedido ao Fracttal no pedido da página.
   7. **Onde a equipe está agora:** `equipe_tela.posicoes_do_responsavel` (seção do Mapa de equipe; a linha da LGPD
      `abriu_mapa` vai antes, ao montar a página e a cada releitura).
+  8. **Fora da programação** (01/12/2026; Levi: "eu também quero que apareça as OS que estão fora da programação"): as
+     linhas do painel PCM › Fora da programação (motivo que tira da programação e as justificativas do App, menos as
+     finalizadas no Fracttal) das usinas dele, com a equipe e a usina escolhidas. NÃO está no Quadro da semana (lá é o
+     "Não couberam na semana", que fica no Backlog). A conta é a do painel, `pcm.telas.linhas_fora` (saiu do `_ctx_fora`,
+     que não pode ser chamado daqui: consome o aviso da sessão); a Gestão PCM nunca é esperada
+     (`_gestao_tarefas(cfg, esperar=False)`, a cópia na memória): sem ela, a finalizada não tem como sair e o bloco diz
+     "Sem a Gestão PCM agora: pode haver tarefa já finalizada na lista." A usina da linha (o texto da marca ou da Gestão
+     PCM) liga pelo mesmo `lig.usina` do recorte da semana; a que não liga sai e o bloco diz quantas
+     (`minha_equipe.fora_da_programacao`). O livro dos motivos que não abriu (sem nenhuma leitura boa) é o aviso do bloco,
+     nunca "Nenhuma tarefa". Cada linha: OS · usina (o card), a tarefa, o motivo ("do App" e quem justificou), os dias e o
+     Pedir; a mais antiga em cima; o link "Abrir o Fora da programação". **Cópia curta** (`_FORA`): o `linhas_fora`
+     decifra o livro e refaz o histórico de cada linha (medido abaixo); a conta só se refaz quando o livro muda (quantas
+     decisões e a última), o cadastro dos motivos muda, a cópia da Gestão PCM muda ou o dia vira. Os cinco blocos ficam
+     três em cima e dois embaixo, mais largos (o Backlog e as Pendências; a grade de 6 colunas do `campo.css`).
+- **O filtro de usina** (01/12/2026; Levi: "eu quero um filtro para a usina, com a lista no estilo grid"): o campo
+  "Usina" logo depois da Equipe, o mesmo componente (`data-lista="me-usinas"`, "Todas as usinas" e as usinas dele pelo
+  nome; nunca `<select>`), parâmetro `usina=`. Casa pelo nome do cadastro, sem acento e sem caixa, só com as usinas dele
+  (`minha_equipe.usina_pedida`); "Todas as usinas" ou vazio tiram. O nome que não é dele sai do filtro e o campo diz "A
+  usina X não é deste responsável: a página mostra todas." A usina vale em TUDO: o `recorte` da semana recorta para ela
+  (o kanban, as horas, as pausadas e o "Não couberam"), e os blocos (rondas, Backlog, pendências, Fora da programação)
+  e o Em verificação. A lista de equipes NÃO encolhe: sai das linhas de todas as usinas dele, guardadas pelo `recorte`
+  antes da usina (sem uma 2ª conta do Quadro). Usina e equipe somam. O "Abrir no Quadro da semana" segue sem a usina (o
+  Quadro não filtra por usina); o "mostrar todas" (`url_todos`) a leva; a volta do Gravar da fila não a leva (só a
+  equipe e a busca, como antes). O JS (`filtroDigitavel`) é o mesmo para as duas listas: escolher aplica, Enter vale
+  pela lista, nenhuma = "Nenhuma usina dele com esse nome."
 - **A equipe escolhida vale nos blocos também** (o desenho: "a página volta com a equipe, as horas e as contas refeitas"):
   as usinas dela no cadastro e as que ela tem na semana do PCM (a equipe da linha pode não ser a da ficha da usina). A
   busca vale só no kanban e nas horas (e nas "Não couberam na semana", que são as pendentes do próprio Quadro), como
@@ -1596,6 +1628,26 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   deste responsável" (`_so_as_dele`; a semana se refaz sem ela; sem a semana do PCM, não se confere). O campo junta as
   escolhidas com "|", nunca ", " (revisão final de 30/11/2026). "Abrir no Quadro da semana" leva a semana e as
   equipes dele (ou as escolhidas) em `equipe=` repetido.
+- **Só o texto necessário e a coluna na linha dos cartões** (01/12/2026; Levi: "o alinhamento de onde a equipe está. Não
+  está na mesma linha dos cards da programação semanal. Eu também estou achando muito texto pequeno solto [...] Se a
+  gente já tiver informação, não precisa ficar repetindo"). Acima da semana: a linha "N tarefas · clique na tarefa..."
+  saiu (o número está em "Programadas"); só volta, curta, quando a busca ou a usina estreitam a semana ("2 de 4 tarefas
+  na Altair", `recorte_n`), e o "clique e arraste" é o `title` da semana; o aviso da linha sem usina do cadastro ficou
+  mais curto. Na coluna: a frase de baixo do título virou o `title` do cabeçalho, a contagem por situação saiu (a lista
+  diz), "atualizado às HH:MM" foi ao canto do cabeçalho (o pedaço relido traz `data-me-onde-hora` e o JS copia), o Mapa
+  de equipe e a LGPD viraram ícones (o aviso "Último ponto do Nexus Field; cada abertura fica registrada (LGPD)" fica no
+  `aria-label`/`title` do ícone: não some). Os avisos de falha ficam. A grade: `grid-template-areas` "topo ." / "kanban
+  lado" / "blocos lado"; os avisos da semana na faixa `me-topo` (só da esquerda; a grade não tem espaço entre linhas,
+  então vazia ela não ocupa nada) e a coluna irmã da semana, começando na linha dela; o cabeçalho da coluna e o dos dias
+  têm a mesma altura (`--me-cab-h`, o mais alto do dia nesta página: dia, número, horas, "criadas após o plano" e a
+  barra; a FAMA não entra aqui) e a lista começa com o respiro dos cartões (10 px). O `_quadro_kanban.html` não mudou
+  (o Quadro do PCM o usa). As alturas: 104 px (12 + 18 + 3 + 24 + 3 + 16 + 3 + 12 + 12 + 1, com as alturas de linha
+  fixadas no escopo `.me-pagina`, que sem isso mudam com a fonte) e 136 px com a linha "criadas após o plano" (classe
+  `me-cab-novas`, quando a semana tem a data de criação das OS). Prova pela geometria (01/12/2026, Edge `--headless`, sem
+  janela, o HTML do cliente de teste com o CSS local; px da tela com o `zoom:.8` da página): a 1280, 1440 e 1920 px, a
+  coluna do dia e a lateral começam em 317,9; os dois cabeçalhos vão de 318,9 a 402,1 (e de 318,9 a 427,7 com a linha
+  "criadas após o plano"); o 1º cartão e o 1º técnico começam juntos em 410,1 (435,7); o conteúdo do cabeçalho do dia
+  cabe na caixa (83,2 de 83,2; 108,3 de 108,8).
 - **A marca do técnico:** o clique (ou Enter/espaço) numa `li.me-tec` marca os `.q-cartao` da usina dela
   (`data-usina-id`, quando o técnico está na usina) ou, fora de usina, os do técnico (`data-tec-id`): `q-cartao--marca`
   no cartão, `me-tec--ativo` e `aria-pressed` na linha, os outros cartões esmaecidos; clicar de novo desmarca; sem OS do
@@ -1616,7 +1668,9 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   Painel, o portão, o Quadro do PCM igual sem o recorte, o Pedir com e sem pessoa, a volta da demanda, a revisão final:
   a Gestão PCM sem esperar, a semana pedida, o Backlog que falha, a busca fora das pausadas, as cores, a equipe que não
   é dele e o "|" no campo, e
-  `test_o_pedido_da_pagina_nao_le_o_fracttal`: o `ler_pessoal` e o `_verificacao_das` que estouram e não são chamados); as contas em
+  `test_o_pedido_da_pagina_nao_le_o_fracttal`: o `ler_pessoal` e o `_verificacao_das` que estouram e não são chamados); a rodada de
+  01/12/2026 (o filtro de usina, o Fora da programação com e sem a Gestão PCM e o que falha, o painel do PCM igual, o Em
+  verificação em lista, o texto necessário e a ordem da grade) em `tests/test_campo_minha_equipe_01_12.py`; as contas em
   `tests/test_campo_minha_equipe_contas_30_11.py`; a coluna em `tests/test_campo_minha_equipe_onde_30_11.py`. O JS foi
   conferido no navegador (30/11/2026) com o app dos testes servido local: a marca por usina e por técnico, o teclado, a
   releitura (a marca seguiu o técnico que entrou na usina), a releitura que falha, o filtro (a escolha e o digitado com
@@ -1625,7 +1679,11 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
 - **Tempo** (`DESEMPENHO.md`, 30/11/2026; alvo: quente abaixo de 1 s): medido no banco real, num processo novo, com o
   Fracttal recusado, a Minha equipe do responsável de mais usinas (33): fria 3,05 s (9 pedidos; a Visão já calculada),
   quente 0,39 s e 0,14 s; 628 KB, 200 cartões; a coluna de posições 0,02 s; 0 pedidos ao Fracttal. Depois disso, a
-  revisão final tirou o único caminho que esperava o GitHub (o tipo do Fracttal pela Gestão PCM, item 1 acima).
+  revisão final tirou o único caminho que esperava o GitHub (o tipo do Fracttal pela Gestão PCM, item 1 acima). O Fora
+  da programação (01/12/2026), medido no cliente de teste com um livro de motivos de mentira: o `linhas_fora` leva 0,4 a
+  1,0 s com 1.000 decisões (112 linhas no painel) e 3,2 a 6,0 s com 3.000 (383 linhas), a cada chamada (é o custo de
+  toda abertura do painel do PCM também, que não mudou); com a cópia curta (`_FORA`), 1 a 5 ms. A conta inteira volta
+  quando o livro muda (uma justificativa nova): a 1ª abertura depois dela paga. O volume real do livro não foi medido.
 
 ## Visão do cliente (05/11/2026)
 

@@ -30,6 +30,52 @@ def usinas_do_responsavel(usinas: list[dict], responsavel: str) -> list[dict]:
     return [u for u in usinas if u.get("responsavel") == responsavel]
 
 
+TODAS_AS_USINAS = "Todas as usinas"
+
+
+def _chave_usina(s) -> str:
+    return " ".join(_sem_acento(str(s or "")).split())
+
+
+def usina_pedida(usinas: list[dict], pedida: str) -> tuple[dict | None, str]:
+    """(a usina dele escolhida no filtro, o texto pedido que não é dele). Levi, 01/12/2026: "eu quero um filtro para a
+    usina, com a lista no estilo grid". Casa pelo nome, sem acento e sem caixa, só com as usinas DELE; "Todas as usinas"
+    ou vazio tiram o filtro. O nome que não é de usina dele sai do filtro e volta para o aviso ao lado do campo (como a
+    equipe que não é dele): nunca uma página vazia por isso."""
+    t = _chave_usina(pedida)
+    if not t or t == _chave_usina(TODAS_AS_USINAS):
+        return None, ""
+    achada = next((u for u in usinas if _chave_usina(u.get("usina")) == t), None)
+    return (achada, "") if achada else (None, " ".join(str(pedida).split())[:80])
+
+
+def nomes_das_usinas(usinas: list[dict]) -> list[str]:
+    """As usinas do filtro, pelo nome (sem acento), sem repetir."""
+    return sorted({u["usina"] for u in usinas if u.get("usina")}, key=_chave_usina)
+
+
+def fora_da_programacao(linhas: list[dict], usinas: list[dict],
+                        usina_de: Callable[[str, str], int | None]) -> tuple[list[dict], int]:
+    """(as linhas do painel Fora da programação do PCM que são das `usinas`, quantas não ligam a usina nenhuma do
+    cadastro). Levi, 01/12/2026: "eu também quero que apareça as OS que estão fora da programação". A usina da linha (o
+    texto da marca ou da Gestão PCM, o nome do Fracttal) liga pelo MESMO ligador do recorte da semana (`lig.usina`, o
+    de-para do Fracttal e depois o código do ativo); a que não liga não é de ninguém: sai e é contada, como o `sem_usina`
+    do kanban. A mais antiga em cima (pelo `desde` do motivo)."""
+    nome = {u["usina_id"]: u["usina"] for u in usinas}
+    saida, sem_usina = [], 0
+    for l in linhas:
+        uid = usina_de(l.get("usina") or "", l.get("codigo") or "")
+        if uid is None:
+            sem_usina += 1
+            continue
+        if uid in nome:
+            saida.append({"os": str(l.get("os") or ""), "usina_id": uid, "usina": nome[uid],
+                          "tarefa": l.get("tarefa") or "", "motivo": l.get("motivo") or "", "tira": bool(l.get("tira")),
+                          "do_app": bool(l.get("do_app")), "quem": l.get("quem_mostra") or "",
+                          "dias": l.get("dias"), "desde": l.get("desde") or ""})
+    return sorted(saida, key=lambda x: (not x["desde"], x["desde"], x["os"])), sem_usina
+
+
 def recortar_semana(sem: dict, uids: set[int], usina_de: Callable[[str, str], int | None],
                     pessoa_de: Callable[[str], int | None]) -> tuple[dict, int]:
     """A semana do PCM só com as usinas `uids` (cópia; a original não muda), cada linha com `_uid` e `_tid`. Levi,

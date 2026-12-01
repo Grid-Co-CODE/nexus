@@ -20,10 +20,8 @@
   <li class="me-tec-vazio">Nenhum técnico desta equipe usa o Nexus Field ainda.</li>
   {% endfor %}
 </ul>
-{% if resumo %}
-<p class="me-onde-resumo">{% for n, rotulo, _tom in resumo %}{{ n }} {{ rotulo }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
-{% endif %}
-<p class="me-onde-hora">Atualizado às {{ hora }}</p>
-<a class="me-onde-mapa" href="{{ url_for('torre_campo.equipe', supervisor=responsavel_pid) }}">abrir no Mapa de equipe</a>
-<p class="me-onde-lgpd">Último ponto do Nexus Field. Cada abertura fica registrada (LGPD).</p>
+{# a hora vai ao canto do cabeçalho da coluna (o minha-equipe.js a copia a cada releitura); o link do Mapa de equipe e o
+   aviso da LGPD moram no cabeçalho, como ícones; a contagem por situação saiu (Levi, 01/12/2026: "Se a gente já tiver
+   informação, não precisa ficar repetindo": a lista já diz) #}
+<span hidden data-me-onde-hora="{{ hora }}"></span>
 {% endif %}

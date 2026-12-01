@@ -289,6 +289,11 @@ abaixo foi decisão dele (perguntada antes, pela regra "me pergunte antes de bot
   escolha dele foi "geração e robô"). Não aparece no painel, e no App não tira nada. Em 16/10 a lista do Levi casava 286 tarefas
   abertas (208 de uma pessoa só); um dos 11 nomes não aparece como responsável de OS no Fracttal. Os nomes vão ao robô
   em claro, no arquivo do repositório do PCM ("precisa disso não, faz o simples").
+- **As linhas do painel em `telas.linhas_fora(cfg, g, est=None)`** (01/12/2026): saíram do `_ctx_fora` para a Minha
+  equipe da Visão do responsável mostrar as mesmas linhas das usinas dele sem chamar o `_ctx_fora` (que consome o aviso
+  da sessão); devolve (linhas com os campos dos filtros, finalizadas, ilegíveis). O painel não mudou. O
+  `_gestao_tarefas(cfg, esperar=False)` usa só a cópia da Gestão PCM na memória (`ler_gestao_sem_esperar`; sem ela, None):
+  é o da Minha equipe, que nunca espera o download; o painel segue com `esperar=True`.
 - **O painel Fora da programação** (`/t/pcm/fora-da-programacao`, `templates/pcm/fora.html`): as tarefas com motivo
   que tira e TODA justificativa que veio do App, de qualquer motivo, com o texto do técnico, quem e desde quando; a
   marca do PCM que não tira não aparece (16/10/2026: as 10 justificativas "Prioridade" de um técnico estavam gravadas e

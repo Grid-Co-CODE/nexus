@@ -39,7 +39,8 @@ SEM_LOGIN = "Pedir a um setor exige o login de pessoa (Microsoft ou Fracttal)"
 _SO_DAQUI = ("responsavel", "ok", "erro")
 # o que cada fonte que falhou diz no bloco dela
 FONTES = {"cadastro": "o cadastro do Nexus", "quadro": "a semana do PCM", "backlog": "o Radar de Backlog (Gestão PCM)",
-          "onde": "onde a equipe está agora", "pessoas": "os técnicos do cadastro"}
+          "onde": "onde a equipe está agora", "pessoas": "os técnicos do cadastro",
+          "fora": "o Fora da programação (PCM)"}
 
 
 def _sem_acento(s) -> str:
@@ -78,6 +79,10 @@ def responsavel_pedido(d: dict, leitura) -> tuple[str, int | None]:
 _PESSOAS: dict = {"lista": None, "mapa": {}}
 # o Radar de Backlog: as contas sobre as ~14 MB de tarefas da Gestão PCM só se refazem quando a cópia dela muda ou o dia vira
 _RADAR: dict = {"chave": None, "itens": []}
+# o Fora da programação: o `linhas_fora` do PCM decifra o livro dos motivos e refaz o histórico de cada linha (medido em
+# 01/12/2026 com um livro de mentira de 3.000 decisões: 3,2 s a cada abertura, quente). A conta só se refaz quando o livro
+# muda (quantas decisões e a última), o cadastro dos motivos muda, a cópia da Gestão PCM muda ou o dia vira
+_FORA: dict = {"chave": None, "linhas": []}
 
 
 def _pessoa_por_nome(cfg, b) -> dict:
@@ -105,6 +110,32 @@ def _radar(cfg, hoje) -> list[dict] | None:
         tarefas = lei.dados.get("tarefas") or []
         _RADAR.update(chave=chave, itens=AD.backlog(tarefas, AD.abertas(tarefas, hoje), hoje))
     return _RADAR["itens"]
+
+
+def _fora(cfg, b, usinas: list[dict]) -> dict:
+    """O bloco "Fora da programação" (Levi, 01/12/2026: "eu também quero que apareça as OS que estão fora da
+    programação"): as linhas do painel do PCM (`pcm.telas.linhas_fora`, a mesma conta, sem o `session.pop` do
+    `_ctx_fora`) das `usinas` (as dele, com a equipe e a usina escolhidas), ligadas pelo ligador do recorte da semana.
+    NÃO está no Quadro da semana (lá é o "Não couberam na semana"). A Gestão PCM nunca é esperada: sem a cópia na memória,
+    as finalizadas no Fracttal não têm como sair e o bloco diz (`sem_gestao`). O livro dos motivos que não abriu (sem
+    nenhuma leitura boa) é falha da fonte, nunca "nenhuma tarefa"."""
+    from ...pcm import motivos as M
+    from ...pcm import telas as PT
+    est = M.ler(cfg)
+    if est.get("erro") and not est.get("lido_em"):
+        raise RuntimeError(est["erro"])
+    g = PT._gestao_tarefas(cfg, esperar=False)
+    marcas = est.get("marcas") or []
+    chave = (str(M._arquivo_local(cfg) or "banco"), len(marcas),
+             max((str(x.get("decidida_em") or "") for x in marcas), default=""),
+             tuple((m["id"], m["nome"], m["tira"]) for m in M.ativos(est)), (g or {}).get("chave"),
+             M._agora().astimezone(_BRT).date(), Q.hoje())
+    if _FORA["chave"] != chave:
+        linhas, _finalizadas, _ilegiveis = PT.linhas_fora(cfg, g, est)
+        _FORA.update(chave=chave, linhas=linhas)
+    linhas = _FORA["linhas"]
+    itens, sem_usina = ME.fora_da_programacao(linhas, usinas, lambda t, c: b.lig.usina(t, c)[0])
+    return {"itens": itens, "sem_usina": sem_usina, "sem_gestao": g is None}
 
 
 def _args_do_quadro(b) -> ImmutableMultiDict:
@@ -202,23 +233,37 @@ def montar():
     hoje = _hoje()
     minhas = ME.usinas_do_responsavel(d.get("usinas") or [], nome)
     uids = {u["usina_id"] for u in minhas}
+    # o filtro de usina (Levi, 01/12/2026: "eu quero um filtro para a usina, com a lista no estilo grid"): a usina dele
+    # escolhida vale em tudo da página; o nome que não é dele sai do filtro com o aviso ao lado do campo
+    escolhida, usina_fora = ME.usina_pedida(minhas, request.args.get("usina") or "")
     b = _fonte("cadastro", visao._Base, avisos)
     pessoas = _fonte("pessoas", lambda: _pessoa_por_nome(cfg, b), avisos, {}) if b else {}
     from ...dados.programacao import _pessoa
-    conta = {"sem_usina": 0}
+    conta = {"sem_usina": 0, "dele": []}
 
     def recorte(sem):
         # Levi, 30/11/2026: só as usinas dele, pela usina do cadastro (nunca o `responsavel` da linha, o gestor de contrato)
         novo, fora = ME.recortar_semana(sem, uids, lambda t, c: b.lig.usina(t, c)[0], lambda n: _pessoa(pessoas, n))
         conta["sem_usina"] = fora
+        # as linhas de TODAS as usinas dele, antes da usina escolhida: a lista de equipes não encolhe com o filtro de
+        # usina, e sem uma 2ª conta do Quadro
+        conta["dele"] = novo.get("rows") or []
+        if escolhida:
+            # recortar as uids para a usina escolhida já leva o kanban, as horas, as pausadas e o "Não couberam"
+            so = escolhida["usina_id"]
+            novo = dict(novo, rows=[r for r in novo.get("rows") or () if r["_uid"] == so],
+                        pendentes=[p for p in novo.get("pendentes") or () if p["_uid"] == so])
         return novo
+    # o endereço leva a usina na grafia da lista, ou nenhuma (a que não é dele não segue no "mostrar todas")
     args = _args_do_quadro(b)
+    args = ImmutableMultiDict([(k, v) for k, v in args.items(multi=True) if k != "usina"]
+                              + ([("usina", escolhida["usina"])] if escolhida else []))
     # sem o cadastro nenhuma linha liga: o kanban fica de fora com o aviso (e não "todas sem usina do cadastro")
     qctx = _fonte("quadro", lambda: PT._ctx_quadro(cfg, args, recorte=recorte), avisos) if b else None
     sem = (qctx or {}).get("sem")
     rows = (sem or {}).get("rows") or []
-    # as equipes dele: as da semana recortada (antes dos filtros) e as do cadastro das usinas dele
-    equipes = ME.equipes(rows, minhas)
+    # as equipes dele: as da semana recortada (antes dos filtros e da usina escolhida) e as do cadastro das usinas dele
+    equipes = ME.equipes(conta["dele"], minhas)
     # a equipe pedida que não é dele sai do filtro, com o aviso; a semana se refaz sem ela (só nesse caso: raro). Sem a
     # semana do PCM a lista dele é só a do cadastro, e o filtro nem vale (os blocos ficam com todas): não se confere
     fora: list[str] = []
@@ -231,6 +276,11 @@ def montar():
             rows = (sem or {}).get("rows") or []
     filtros = (qctx or {}).get("filtros") or {}
     sel = Q.filtrar(rows, filtros) if sem else []
+    # a linha acima da semana só quando a busca ou a usina estreitam a semana (Levi, 01/12/2026: "Se a gente já tiver
+    # informação, não precisa ficar repetindo": o número de tarefas já está em "Programadas"): N de M, com M as da semana
+    # dele com a equipe escolhida, sem a busca e sem a usina
+    de = len(Q.filtrar(conta["dele"], {**filtros, "q": ""})) if sem else 0
+    recorte_n = ({"n": len(sel), "de": de} if sem and (filtros.get("q") or escolhida) and len(sel) != de else None)
     # a equipe escolhida vale nos blocos também ("a página volta com a equipe, as horas e as contas refeitas"): as usinas
     # dela no cadastro e as que ela tem na semana do PCM (a equipe da linha pode não ser a da ficha da usina)
     escolhidas = Q.varios(filtros.get("equipe"))
@@ -240,6 +290,8 @@ def montar():
         usinas = [u for u in minhas if u["usina_id"] in da_equipe]
     else:
         usinas = minhas
+    if escolhida:
+        usinas = [u for u in usinas if u["usina_id"] == escolhida["usina_id"]]
     vis = {u["usina_id"] for u in usinas}
     radar = _fonte("backlog", lambda: _radar(cfg, hoje), avisos)
     # o Radar diz a idade em `idade`; a ordem do `ME.backlog` lê `dias`. A ligação pela usina do Fracttal fica no `try` da
@@ -248,6 +300,8 @@ def montar():
                                                    b.lig.usina_do_fracttal), avisos, [])
                if radar is not None and b else [])
     pend = Q.filtrar_pendentes((sem or {}).get("pendentes") or [], filtros) if sem else []
+    # sem o cadastro nada liga: o bloco fica com o aviso do cadastro (e não "nenhuma tarefa")
+    fora_prog = _fonte("fora", lambda: _fora(cfg, b, usinas), avisos) if b else None
     onde = _fonte("onde", lambda: equipe_tela.posicoes_do_responsavel(pid), avisos)
     if onde is None:
         onde = {"pode": False, "aviso": "Não consegui ler onde a equipe está agora: a coluna tenta de novo em 2 minutos.",
@@ -265,6 +319,10 @@ def montar():
         # só, que não existe); a pedida que não é dele vem no aviso ao lado do campo
         equipes=equipes, equipe_atual=Q.SEP.join(sorted(escolhidas)), todas_rot=TODAS,
         aviso_equipe=_aviso_de_equipe(fora, len(escolhidas)),
+        usinas_lista=ME.nomes_das_usinas(minhas), usina_atual=escolhida["usina"] if escolhida else "",
+        todas_usinas=ME.TODAS_AS_USINAS,
+        aviso_usina=f"A usina {usina_fora} não é deste responsável: a página mostra todas." if usina_fora else "",
+        fora_prog=fora_prog, recorte_n=recorte_n,
         # as OS pausadas são da equipe, não da busca: a busca vale no kanban e nas horas, como no Quadro (revisão final de
         # 30/11/2026: a metade do Quadro seguia a busca e a das paradas da Visão não)
         horas=ME.horas(sel), pausadas=ME.pausadas(Q.filtrar(rows, {**filtros, "q": ""}), usinas, hoje),
@@ -276,7 +334,10 @@ def montar():
                       "mostradas": bool(sem and qctx["q"]["pend_mostradas"])},
         # as atrasadas aqui; as em verificação chegam depois da página (o `url_verif`, a rota do Painel), como no Painel
         pendencias=ME.pendencias(usinas, []), sem_usina=conta["sem_usina"],
-        url_verif="/t/campo/responsaveis/verificacao?" + urlencode({"responsavel": nome}),
+        # a lista compacta (`forma=lista`, Levi, 01/12/2026: "uma tabela toda pequena que claramente não cabe") com a
+        # usina escolhida; o Painel segue com a tabela dele
+        url_verif="/t/campo/responsaveis/verificacao?" + urlencode(
+            [("responsavel", nome), ("forma", "lista")] + ([("usina", escolhida["usina"])] if escolhida else [])),
         onde=onde, mostrar_equipe=True, volta_equipe=nome, avisos=avisos, fontes=FONTES,
         tem_login=bool(_meu_hmac()), sem_login=SEM_LOGIN, pode_janela=_pode_a_janela(), janela=_janela,
         aviso_pedido=_aviso_do_pedido(),
