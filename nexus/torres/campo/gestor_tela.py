@@ -315,7 +315,8 @@ def _pagina(args, quem: dict) -> dict:
             "url_antes": com_recuo(min(recuo + SEMANAS_NA_TELA, RECUO_MAX)) if recuo < RECUO_MAX else "",
             "url_depois": com_recuo(recuo - SEMANAS_NA_TELA) if recuo else "",
             "ct": ct, "ct_aviso": ct_aviso,
-            "filtros_qs": urlencode(filtros), "url_relatorio": _endereco("/t/campo/gestor/relatorio", filtros),
+            "filtros_qs": urlencode(filtros), "url_relatorio_pdf": _endereco("/t/campo/gestor/relatorio.pdf", filtros),
+            "url_relatorio_xlsx": _endereco("/t/campo/gestor/relatorio.xlsx", filtros),
             "n": _n, "pct": _pct, "atrasadas_campo": visao_gestor.OS_ATRASADAS_CAMPO,
             "dias_critico": visao_gestor.DIAS_SEM_ATUALIZAR_CRITICO}
 
@@ -607,6 +608,41 @@ def _sem_poder(quem: dict, codigo: int = 403):
     r.status_code = codigo
     r.headers["Cache-Control"] = "no-store"
     return r
+
+
+def _relatorio(formato: str):
+    """O relatório (PDF ou Excel) com os filtros da tela: o MESMO `_pagina` da página (as mesmas contas, as mesmas fontes
+    guardadas e os mesmos avisos), só escrito em outro formato. Sem poder, 403 com a regra, como a página (o cliente
+    nunca vê); sempre `no-store` e `attachment`, com a data em UTC-3 no nome."""
+    quem = quem_ve_o_gestor()
+    if not quem["pode"]:
+        return _sem_poder(quem)
+    from ...campo import gestor_relatorio
+    d = _pagina(request.args, quem)
+    agora = visao._agora()
+    gerado_em = agora.strftime("%d/%m/%Y %H:%M")
+    if formato == "pdf":
+        corpo, mime = gestor_relatorio.gerar_pdf(d, gerado_em=gerado_em), "application/pdf"
+    else:
+        corpo = gestor_relatorio.gerar_xlsx(d, gerado_em=gerado_em)
+        mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    r = current_app.make_response(corpo)
+    r.mimetype = mime
+    r.headers["Content-Disposition"] = f'attachment; filename="visao-do-gestor-{agora.strftime("%Y-%m-%d")}.{formato}"'
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@bp.route("/gestor/relatorio.pdf")
+def gestor_relatorio_pdf():
+    """O PDF da Visão do gestor: o resumo, o raio-x, os chamados, as semanas e os contratos, com os filtros da tela."""
+    return _relatorio("pdf")
+
+
+@bp.route("/gestor/relatorio.xlsx")
+def gestor_relatorio_xlsx():
+    """O Excel da Visão do gestor: as abas "Raio-x" e "Chamados", com os filtros da tela."""
+    return _relatorio("xlsx")
 
 
 @bp.route("/gestor/semana")

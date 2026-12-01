@@ -182,8 +182,8 @@ def test_a_pagina_do_gestor(logado, fontes):
     assert "<b>Cliente Um</b>" in ct and "atrasado 7 dias" in ct and "Abrir contrato" in ct
     assert "<b>Cliente Dois</b>" in ct and "Sem contrato lido" in ct
     assert "Cliente Três" not in ct
-    # o Gerar relatório à direita, com os filtros da tela (a rota é da Task 8)
-    assert 'href="/t/campo/gestor/relatorio"' in html and "Gerar relatório" in html
+    # o relatório à direita, em PDF e Excel, com os filtros da tela (as rotas e o conteúdo: test_campo_visao_gestor_relatorio)
+    assert 'href="/t/campo/gestor/relatorio.pdf"' in html and 'href="/t/campo/gestor/relatorio.xlsx"' in html
     assert 'src="/static/visao-gestor.js' in html
 
 
@@ -204,7 +204,7 @@ def test_abre_nas_usinas_do_gestor_e_todos_mostra_a_carteira(logado, fontes):
     # a gaveta da semana e o relatório levam os filtros da tela
     com = _html(logado, URL + "?gestor=Todos&cliente=Cliente+Um")
     assert 'data-vg-filtros="gestor=Todos&amp;cliente=Cliente+Um"' in com
-    assert 'href="/t/campo/gestor/relatorio?gestor=Todos&amp;cliente=Cliente+Um"' in com
+    assert 'href="/t/campo/gestor/relatorio.pdf?gestor=Todos&amp;cliente=Cliente+Um"' in com
     assert "<b>Usina Alfa</b>" in _quadro(com, "vg-rx") and "<b>Usina Gama</b>" not in _quadro(com, "vg-rx")
     # o administrador sem usina dele abre na carteira inteira
     fontes.quem = ADMIN

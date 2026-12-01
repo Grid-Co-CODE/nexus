@@ -3268,8 +3268,8 @@ entrou, pelo número da pessoa; o campo vem com o nome COMO A VISÃO O ESCREVE, 
 no endereço: a busca e os outros filtros mandariam `gestor=<o nome>` e o padrão viraria o nome, com o homônimo dentro e
 outro título; o JS não o manda (`data-vg-padrao`) e o servidor tira o `gestor` igual ao nome de quem entrou,
 `_sem_o_gestor_padrao`, na página e na gaveta; "Todos" = `gestor=Todos`), Cliente e Equipe (as listas são das usinas do gestor escolhido, como o Cliente do Painel) e a busca;
-escolher na lista aplica na hora, e fora da lista vale o que foi digitado. "Gerar relatório", à direita, leva os filtros
-a `/t/campo/gestor/relatorio` (a rota é da entrega seguinte do plano). No alto, três números: Ofensor não mapeado e Campo
+escolher na lista aplica na hora, e fora da lista vale o que foi digitado. À direita, os dois botões do relatório
+(PDF e Excel), com os filtros da tela no endereço (**O relatório**, abaixo). No alto, três números: Ofensor não mapeado e Campo
 não executando (`raio_x.n_ofensor`/`n_campo`) e OS em aberto · atrasadas (o bloco Manutenção da Visão); **o número dos
 chamados fica só no quadro deles**. Na 1ª linha, o raio-x (2/3: `visao_gestor.raio_x` sobre as linhas da Visão do
 responsável, PR e previsto da `meta`, OS da `manutencao`, sujidade e vegetação da `limpeza` pela `cor_da_nota`; colunas
@@ -3284,6 +3284,25 @@ clique no véu; a gaveta mora fora do `.pn-pagina`, onde o zoom de 80% não a al
 (`visao_gestor.contratos(dados, Counter dos clientes das usinas do filtro, hoje)` sobre o `edicao.visao` do Comando ›
 Contratos, a mesma leitura da Visão gerencial, em `_ler_contratos`; a cor pela chave `cor`, nunca pelo texto). Sem
 animação nenhuma (o Windows com movimento reduzido).
+
+**O relatório em PDF e Excel** (rotas `GET /t/campo/gestor/relatorio.pdf` e `/t/campo/gestor/relatorio.xlsx` com os filtros da tela
+`gestor`, `cliente`, `equipe`, `q`; `gestor_tela._relatorio`, escrita em `nexus/campo/gestor_relatorio.py`; prova
+`tests/test_campo_visao_gestor_relatorio_30_11.py`). **O dado é o da página, não uma conta paralela**: as duas rotas chamam o
+mesmo `_pagina(request.args, quem)` e só escrevem o resultado, então os números, os filtros (inclusive o gestor padrão pelo
+número da pessoa e o `gestor=Todos`) e os **avisos de fonte** são exatamente os da tela; nenhuma fonte nova (sem Fracttal,
+SunOp, PV Operation ou plataforma) e a Gestão PCM nunca é esperada (sem a cópia, "a Gestão PCM ainda não foi lida"). Fonte que
+falhou escreve o aviso na seção dela e "—" no lugar do número (nunca zero). Mesmo portão da página (403 com a regra, o cliente
+nunca vê), `Cache-Control: no-store` e `attachment; filename="visao-do-gestor-AAAA-MM-DD.pdf|xlsx"` (data em UTC-3). **PDF** no padrão do
+`painel_relatorio` (reportlab, Helvetica, a faixa navy com a linha verde): os filtros escritos no topo ("Todos" quando
+vazio), o resumo (os três números do alto), o raio-x (Usina, PR × previsto, OS abertas, Atrasadas, Sujidade, Vegetação,
+Alertas, os dois quando os dois valem), os chamados (Usina, OS, Equipamento, Status, Aberto há, Atualizado), as semanas (uma
+linha por semana ISO: "W49 · 30/11 a 06/12", programadas, criadas, executadas; sem gráfico) e os contratos (um bloco por
+cliente: usinas, vigência, aniversário, entregáveis/BM com prazo e situação, adicionais sem NF). **Excel** (openpyxl): abas
+"Raio-x" (Usina, Cliente, Equipe, PR, PR previsto, OS abertas, Atrasadas, Sujidade, Vegetação, Alertas) e "Chamados" (Usina,
+Cliente, OS, Equipamento, Status, Aberto há (dias), Atualizado há (dias)); cabeçalho em negrito e congelado, números como
+números, fonte que falhou = célula vazia; sem caractere de controle (o Excel recusa a pasta); os filtros e os avisos vão na
+descrição da pasta, para o cabeçalho ficar na linha 1. Os botões "Relatório em PDF" e "Relatório em Excel" levam os filtros
+da tela no endereço (montados no servidor; a página recarrega a cada filtro, então o JS não os reescreve).
 
 **Cada fonte no try dela: a que falha vira o aviso do quadro dela, o resto sai, e nada vira zero.** A Visão fora (erro ou
 sem linhas): o raio-x diz "Não consegui ler as usinas agora" (nunca "Nenhuma usina"), os números do alto ficam "—" e os

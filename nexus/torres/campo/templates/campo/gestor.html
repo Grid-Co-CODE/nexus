@@ -36,8 +36,10 @@
     <input class="gc-campo vg-campo" id="vg-equipe" name="equipe" value="{{ filtro.equipe }}" data-lista="vg-equipes" data-vg-filtro="equipe" autocomplete="off" spellcheck="false" placeholder="Todas as equipes">
     <input class="gc-campo" type="search" name="q" value="{{ filtro.q }}" placeholder="usina ou cidade" aria-label="Buscar usina ou cidade" enterkeyhint="search">
     <div class="pn-acoes">
-      {# o relatório (o PDF no padrão Grid e o Excel) com os filtros da tela: a rota vem na próxima entrega do plano #}
-      <a class="gc-btn gc-btn--contorno" href="{{ url_relatorio|na_raiz }}"><i class="ph ph-file-pdf" aria-hidden="true"></i> Gerar relatório</a>
+      {# o relatório com os filtros da tela, em PDF (o padrão Grid) e em Excel (Raio-x e Chamados); o endereço vem do
+         servidor com os filtros, e a página recarrega a cada filtro, então os dois links o acompanham #}
+      <a class="gc-btn gc-btn--contorno" href="{{ url_relatorio_pdf|na_raiz }}"><i class="ph ph-file-pdf" aria-hidden="true"></i> Relatório em PDF</a>
+      <a class="gc-btn gc-btn--contorno" href="{{ url_relatorio_xlsx|na_raiz }}"><i class="ph ph-file-xls" aria-hidden="true"></i> Relatório em Excel</a>
     </div>
   </form>
 
