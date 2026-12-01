@@ -403,7 +403,9 @@ def _atualizacoes():
     19/10/2026 só novidade e correção. Desde 12/11/2026 (Levi: "ao lado das atualizações, tivesse os cards de quantos
     commits as pessoas que estão mexendo no Nexus fizeram. E clicando nas pessoas vai ficar filtrado. E também que esteja
     sempre filtrado no mês atual, que dê para filtrar em outros meses também"): um mês por vez (`?mes=AAAA-MM`, o atual no
-    padrão), os cartões por pessoa ao lado (`versao.pessoas`) e o filtro por pessoa (`?autor=`, um ou mais)."""
+    padrão), os cartões por pessoa ao lado (`versao.pessoas`) e o filtro por pessoa (`?autor=`, um ou mais). Desde
+    01/12/2026 o mês anterior e o seguinte ficam à vista (`versao.vizinhos`; Levi, no dia 1: "cadê meus commits
+    antigos???")."""
     historico = versao.historico()
     mes = versao.mes_pedido(request.args.get("mes"), historico)
     pessoas = versao.pessoas(historico, mes)
@@ -413,6 +415,7 @@ def _atualizacoes():
     return render_template("atualizacoes.html", dias=versao.dias(itens), total=len(itens), tem_git=bool(historico),
                            mes=mes, mes_nome=versao.nome_do_mes(mes), meses=versao.meses(historico),
                            mes_atual=versao.mes_pedido(None, historico), pessoas=pessoas, autores=autores,
+                           vizinhos=versao.vizinhos(historico, mes),
                            commits_mes=sum(p["commits"] for p in pessoas),
                            no_ar=versao.local()["sha"], conta=versao.contagem,
                            versao=versao.cartao(current_app._get_current_object()), aba="atualizacoes",

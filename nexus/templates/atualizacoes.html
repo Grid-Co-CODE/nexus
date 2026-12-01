@@ -30,8 +30,26 @@
 </form>
 <script src="{{ url_for('static', filename='filtros-os.js') }}"></script>
 
+{# o mês anterior e o seguinte À VISTA, com quantas atualizações têm (01/12/2026, Levi, com a tela de dezembro no dia 1:
+   "cadê meus commits antigos???"): a troca de mês morava dentro do Filtros, e o mês que começa vem quase vazio. Sem o
+   filtro de pessoa: a pessoa de um mês pode não ter commit no outro #}
+{% macro meses_vizinhos(fim=false) %}
+{% if vizinhos.anterior or vizinhos.seguinte %}
+<nav class="atu-meses{% if fim %} atu-meses--fim{% endif %}" aria-label="Outros meses">
+  {% if vizinhos.anterior %}{% set v = vizinhos.anterior %}
+  <a class="atu-mes" href="{{ url_for('casca.inicio', aba='atualizacoes', mes=(v.mes if v.mes != mes_atual else none)) }}">
+    <i class="ph ph-caret-left" aria-hidden="true"></i><span>{{ v.nome }}</span><span class="atu-mes-n">{{ v.n }} {{ 'atualização' if v.n == 1 else 'atualizações' }}</span></a>
+  {% endif %}
+  {% if vizinhos.seguinte %}{% set v = vizinhos.seguinte %}
+  <a class="atu-mes atu-mes--seguinte" href="{{ url_for('casca.inicio', aba='atualizacoes', mes=(v.mes if v.mes != mes_atual else none)) }}">
+    <span>{{ v.nome }}</span><span class="atu-mes-n">{{ v.n }} {{ 'atualização' if v.n == 1 else 'atualizações' }}</span><i class="ph ph-caret-right" aria-hidden="true"></i></a>
+  {% endif %}
+</nav>
+{% endif %}
+{% endmacro %}
 <div class="atu-grade">
 <div class="atualizacoes">
+  {{ meses_vizinhos() }}
   {% if not dias %}
   <p class="aviso">Nenhuma novidade, correção ou melhoria de desempenho em {{ mes_nome }}{% if autores %} com esse filtro de pessoa{% endif %}.</p>
   {% endif %}
@@ -76,6 +94,7 @@
   </details>
   {% endfor %}
   {% if dias %}<p class="mudo atu-rodape">{{ total }} {{ 'atualização' if total == 1 else 'atualizações' }} em {{ mes_nome }}{% if autores %}, de {{ pessoas|selectattr('chave', 'in', autores)|map(attribute='nome')|join(', ') }}{% endif %}.</p>{% endif %}
+  {% if dias %}{{ meses_vizinhos(true) }}{% endif %}
 </div>
 
 {# os cartões por pessoa ao lado (12/11/2026, Levi: "ao lado das atualizações, tivesse os cards de quantos commits as

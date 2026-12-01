@@ -14,6 +14,9 @@ observações abaixo do commit") e ganhou a aba de baixo ("Inclua no início uma
   `blocos`). O corte do mês é na hora do pedido (`da_aba`): o processo pode ficar dias no ar. O "no ar" marca o commit
   em execução, que pode nem estar na lista (uma documentação). Sem horários (14/10/2026, Levi: "Esconda os horários!"):
   o dia agrupa. Ao lado, um cartão por pessoa com os commits dela no mês (`pessoas`), que filtra a lista no clique.
+  Desde 01/12/2026 o mês anterior e o seguinte ficam À VISTA, com quantas atualizações têm (`vizinhos`): no dia 1 o
+  mês atual vinha quase vazio e a troca de mês morava dentro do botão Filtros (Levi, com a tela de dezembro: "cadê meus
+  commits antigos???"; novembro tinha 746).
 
 Tudo sai do git da própria pasta (no servidor, a /opt/nexus, do usuário do serviço), lido uma vez por processo: cada
 deploy reinicia o Nexus, e a lista nova vem junto. Sem git (a vitrine estática, uma pasta copiada), o cartão diz "—" e a
@@ -176,6 +179,21 @@ def da_aba(itens, mes: str, pessoas=()) -> list:
     quem = set(pessoas or ())
     return [x for x in itens if x["tipo_id"] in TIPOS_NA_ABA and x.get("em") is not None and mes_de(x["em"]) == mes
             and (not quem or x.get("pessoa") in quem)]
+
+
+def vizinhos(itens, mes: str, agora: datetime | None = None) -> dict:
+    """O mês anterior e o seguinte ao da aba, À VISTA no alto e no fim da lista (01/12/2026, Levi, com a tela de dezembro
+    no dia 1: "cadê meus commits antigos???"): {"anterior": {mes, nome, n} | None, "seguinte": ...}, onde `n` conta o que
+    a lista daquele mês mostra (`da_aba`, sem filtro de pessoa). Os meses são os do filtro (`meses`): o seguinte do mês
+    passado é o atual, mesmo sem commit; o anterior do mais antigo, nenhum."""
+    chaves = [k for k, _ in meses(itens, agora)]
+    if mes not in chaves:
+        return {"anterior": None, "seguinte": None}
+    i = chaves.index(mes)
+
+    def um(k):
+        return {"mes": k, "nome": nome_do_mes(k), "n": len(da_aba(itens, k))} if k else None
+    return {"anterior": um(chaves[i + 1] if i + 1 < len(chaves) else None), "seguinte": um(chaves[i - 1] if i else None)}
 
 
 def pessoas(itens, mes: str) -> list[dict]:

@@ -334,3 +334,39 @@ def test_os_dias_antes_de_hoje_ficam_recolhidos_com_a_contagem(app, logado, monk
     cab20 = dia20.split("</summary>", 1)[0]
     assert "open" not in dia20.split(">", 1)[0] and ">20/10/2026</h2>" in cab20 and "no ar</span>" in cab20
     assert "a foto da ronda" in ontem and "fora da aba" not in html     # o item segue lá dentro, só recolhido
+
+
+def test_o_mes_anterior_e_o_seguinte_ficam_a_vista_com_a_contagem(app, logado, monkeypatch):
+    """01/12/2026, Levi, com a tela de dezembro no dia 1: "cadê meus commits antigos???". A aba segue no mês atual, mas o
+    anterior e o seguinte ficam à vista, no alto e no fim da lista, com quantas atualizações a lista deles mostra: a troca
+    de mês morava dentro do Filtros."""
+    monkeypatch.setattr(versao, "_git", lambda *a, **k: LOG_PESSOAS if a[1] != "-1" else
+                        "a111111222333444555666777888999000aaaa\x1f2026-11-12T10:00:00-03:00\x1ffeat(pcm): o quadro novo\n")
+    monkeypatch.setattr(casca, "_commit", lambda: "a111111")
+
+    class Dia(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 1, 9, 0, tzinfo=tz)
+    monkeypatch.setattr(versao, "datetime", Dia)
+    versao.local.cache_clear()
+    versao.historico.cache_clear()
+    try:
+        h = versao.historico()
+        assert versao.vizinhos(h, "2026-12", Dia.now(versao._BRT)) == {
+            "anterior": {"mes": "2026-11", "nome": "novembro de 2026", "n": 3}, "seguinte": None}
+        assert versao.vizinhos(h, "2026-10", Dia.now(versao._BRT))["anterior"] is None
+        dezembro = logado.get("/?aba=atualizacoes").get_data(as_text=True)
+        novembro = logado.get("/?aba=atualizacoes&mes=2026-11").get_data(as_text=True)
+    finally:
+        versao.local.cache_clear()
+        versao.historico.cache_clear()
+    # dezembro vazio: o novembro à vista no alto, com a contagem; sem lista, sem o do fim
+    nav = dezembro.split('class="atu-meses"', 1)[1].split("</nav>", 1)[0]
+    assert 'href="/?aba=atualizacoes&amp;mes=2026-11"' in nav and "novembro de 2026" in nav and "3 atualizações" in nav
+    assert dezembro.count('class="atu-meses') == 1
+    # novembro: outubro antes e dezembro (o atual, sem ?mes=) depois, no alto e no fim
+    assert novembro.count('class="atu-meses') == 2 and 'class="atu-meses atu-meses--fim"' in novembro
+    nav = novembro.split('class="atu-meses"', 1)[1].split("</nav>", 1)[0]
+    assert 'mes=2026-10"' in nav and "outubro de 2026" in nav and "2 atualizações" in nav
+    assert 'class="atu-mes atu-mes--seguinte" href="/?aba=atualizacoes"' in nav and "0 atualizações" in nav

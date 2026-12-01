@@ -1092,7 +1092,11 @@ atualizações dos commits e o que mudou! Ao clicar em versão no ar já leva pa
   processo (o deploy reinicia e a lista nova vem junto), com o autor e os pais no FIM do registro; o corte do mês, da
   pessoa e dos tipos é na hora do pedido (`versao.da_aba(itens, mes, pessoas)`), porque o processo pode ficar dias no ar.
   **O mês** vem de `?mes=AAAA-MM` (`versao.mes_pedido`: o que não está em `versao.meses`, os meses com commit e o de
-  hoje, cai no de hoje). **Os cartões por pessoa ao lado** (12/11/2026, Levi: "ao lado das atualizações, tivesse os cards
+  hoje, cai no de hoje). **O mês anterior e o seguinte ficam À VISTA** (01/12/2026, Levi, com a tela de dezembro no dia
+  1: "cadê meus commits antigos???"; novembro tinha 746 atualizações, mas a troca de mês morava dentro do Filtros):
+  `versao.vizinhos(itens, mes)` dá os dois, com quantas atualizações a lista deles mostra (sem filtro de pessoa), e o
+  `atualizacoes.html` os põe no alto da lista e, havendo lista, no fim; o seguinte do mês passado é o atual (sem
+  `?mes=`). O padrão segue o mês atual. **Os cartões por pessoa ao lado** (12/11/2026, Levi: "ao lado das atualizações, tivesse os cards
   de quantos commits as pessoas que estão mexendo no Nexus fizeram. E clicando nas pessoas vai ficar filtrado";
   `versao.pessoas`): por pessoa, TODO commit dela no mês (qualquer tipo, **sem os merges**: juntar o trabalho de outro
   não é commit dela) e, deles, quantos são novidade, correção e desempenho, com o "outros N" do resto; o "Todos" soma o
