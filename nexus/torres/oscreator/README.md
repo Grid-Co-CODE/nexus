@@ -3507,9 +3507,10 @@ subtarefas só no PCM), pelo `window.SolicForm` de cada tela
 editadas). O **Limpar** tira tudo da tela, o da IA e o digitado. `/os/solicitacao/ia` leva à do PCM com a caixa aberta
 (`?ia=1`). Sem a chave 4 no Nexus, nada disso aparece. A 1ª versão (a janela de vidro com a ficha própria) saiu no mesmo
 dia por este pedido.
-- **No ar em teste (15/11/2026, Levi: "uma janela de teste no Nexus pra gente testar"):** só o administrador do Nexus vê o
-  botão e usa o preencher; a ponte marca cada pedido (`ponte.ia_liberada`, `os_web.ia_liberada`), e os outros veem a
-  Nova solicitação de sempre. `NEXUS_PEDIR_COM_IA=1` no `.env` libera para todos; o cartão do Início entra junto.
+- **De todos desde 02/12/2026** (Levi: "esse botão de pedir à IA tem que estar livre para todos usarem"; de 15/11 a 02/12
+  ficou em teste, só com o administrador do Nexus): a ponte marca cada pedido (`ponte.ia_liberada`, `os_web.ia_liberada`)
+  como liberado. `NEXUS_PEDIR_COM_IA=0` no `.env` volta ao teste: só o administrador vê o botão e usa o preencher, e os
+  outros veem a Nova solicitação de sempre. O cartão do Início segue a mesma marca.
 - **A IA:** os modelos grátis do OpenRouter, na chave 4 da aba IA (Base › Chaves das fontes, a "só para o OS Creator"),
   pelo gancho `solic_ia.CHAVE` que a ponte liga (`nexus.comando.ia.chave_os_creator`, relida a cada pedido). Fora do
   rodízio da Nexus IA. O grátis dá 50 pedidos por dia na conta; cada mensagem gasta um. Sem a chave, a tela diz e nada sai.

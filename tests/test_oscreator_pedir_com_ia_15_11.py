@@ -278,18 +278,19 @@ def test_em_teste_so_quem_a_ponte_libera_ve_e_usa(ia):
     assert 'id="sia"' in ia.get("/os/solicitacao", environ_overrides={"os_web.ia_liberada": True}).get_data(as_text=True)
 
 
-def test_a_ponte_libera_o_administrador_e_a_variavel_libera_todos(app, monkeypatch):
+def test_a_ponte_libera_todos_e_a_variavel_volta_ao_teste(app, monkeypatch):
+    """De todos desde 02/12/2026 (Levi: "esse botão de pedir à IA tem que estar livre para todos usarem"); a
+    NEXUS_PEDIR_COM_IA=0 volta ao teste de 15/11, só com o administrador."""
     from flask import session
 
     from nexus.torres.oscreator import ponte
     monkeypatch.delenv("NEXUS_PEDIR_COM_IA", raising=False)
     with app.test_request_context("/os/solicitacao"):
         session["admin"] = False
+        assert ponte.ia_liberada() is True
+        monkeypatch.setitem(app.config, "NEXUS_PEDIR_COM_IA", "0")
         assert ponte.ia_liberada() is False
         session["admin"] = True
-        assert ponte.ia_liberada() is True
-        session["admin"] = False
-        monkeypatch.setitem(app.config, "NEXUS_PEDIR_COM_IA", "1")
         assert ponte.ia_liberada() is True
 
 

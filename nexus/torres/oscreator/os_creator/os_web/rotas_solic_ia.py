@@ -29,8 +29,8 @@ def _chave() -> str:
         return ""
 
 
-# No Nexus, a ponte diz em cada pedido se o Pedir com IA está liberado para quem pede (em teste, só o administrador; a
-# NEXUS_PEDIR_COM_IA=1 libera para todos). O OS Creator sozinho (sem a ponte) não tem a marca: liberado.
+# No Nexus, a ponte diz em cada pedido se o Pedir com IA está liberado para quem pede (de todos desde 02/12/2026; a
+# NEXUS_PEDIR_COM_IA=0 volta a deixar só o administrador). O OS Creator sozinho (sem a ponte) não tem a marca: liberado.
 IA_LIBERADA = "os_web.ia_liberada"
 EM_TESTE = "O Pedir com IA está em teste: por enquanto só os administradores do Nexus o usam."
 

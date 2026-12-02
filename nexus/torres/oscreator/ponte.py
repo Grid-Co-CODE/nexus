@@ -536,17 +536,17 @@ def _sem_acento(t: str) -> str:
     return unicodedata.normalize("NFKD", str(t or "")).encode("ascii", "ignore").decode().strip().lower()
 
 
-# O Pedir com IA da Nova solicitação (15/11/2026) entra no ar em TESTE: só o administrador do Nexus vê a janela (Levi: "uma
-# janela de teste no Nexus pra gente testar. Aí sobe lá e usa a chave"). NEXUS_PEDIR_COM_IA=1 libera para todos; sem ela, a
-# tela de quem não é administrador é a de sempre e o preencher recusa.
+# O Pedir com IA da Nova solicitação: de 15/11 a 02/12/2026 ficou em teste, só com o administrador do Nexus (Levi: "uma
+# janela de teste no Nexus pra gente testar"); desde 02/12/2026 é de todos (Levi: "esse botão de pedir à IA tem que estar
+# livre para todos usarem"). NEXUS_PEDIR_COM_IA=0 volta ao teste (só o administrador), se a cota grátis da IA não der conta.
 IA_LIBERADA = "os_web.ia_liberada"
 
 
 def ia_liberada() -> bool:
-    todos = current_app.config.get("NEXUS_PEDIR_COM_IA") or os.environ.get("NEXUS_PEDIR_COM_IA") or ""
-    if str(todos).strip().lower() in ("1", "sim"):
-        return True
-    return bool(session.get("admin"))
+    so_admin = current_app.config.get("NEXUS_PEDIR_COM_IA") or os.environ.get("NEXUS_PEDIR_COM_IA") or ""
+    if str(so_admin).strip().lower() in ("0", "nao", "não"):
+        return bool(session.get("admin"))
+    return True
 
 
 def area_pcm() -> dict:
