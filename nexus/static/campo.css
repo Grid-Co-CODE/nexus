@@ -2573,24 +2573,10 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .eqtv-tipo button .ph{margin-right:.35em}
 .eqtv-tipo button[aria-pressed="true"]{background:var(--verde);color:var(--sobre-verde)}
 .eqtv-brasil[hidden]{display:none}
-.eqtv-gira{position:absolute;left:1vw;right:1vw;bottom:.5vh;height:3px;border-radius:999px;background:var(--linha);overflow:hidden}
-.eqtv-gira::after{content:"";display:block;height:100%;width:0;background:var(--verde)}
-.eqtv-gira.anda::after{animation:eqtv-gira var(--giro,20s) linear forwards}
-.eqtv-gira.parado::after{width:100%;background:var(--mudo)}
-@keyframes eqtv-gira{to{width:100%}}
 .eqtv-quadro{position:relative;flex:1;min-height:0;display:flex}
 .eqtv .eq-topo-mapa{display:none}
 .eqtv .eq-radar{display:none}
-.eqtv--chuva .eq-radar:not([hidden]){display:flex;left:auto;right:12px;bottom:12px}
-.eqtv-desloc{position:absolute;left:1vw;bottom:1.4vh;z-index:3;width:min(24em,62%);padding:.8em 1em;font-size:.85em;
-  background:color-mix(in srgb,var(--superficie) 94%,transparent);border:1px solid var(--linha);border-radius:var(--raio-md)}
-.eqtv-desloc h3{margin:0 0 .5em;font:700 .8em/1.3 var(--font-sans);color:var(--tinta-2);letter-spacing:.06em;text-transform:uppercase}
-.eqtv-desloc ul{list-style:none;margin:0;padding:0}
-.eqtv-desloc li{display:flex;justify-content:space-between;gap:.8em;padding:.45em 0;border-top:1px solid var(--linha)}
-.eqtv-desloc li:first-child{border-top:0}
-.eqtv-desloc small{display:block;color:var(--mudo);font-size:.85em}
-.eqtv-desloc em{font-style:normal;font-weight:700;color:var(--info-cheio);white-space:nowrap}
-.eqtv-desloc-vazio{color:var(--mudo)}
+.eqtv--clima .eq-radar:not([hidden]){display:flex;left:auto;right:12px;bottom:12px}
 .eqtv .eqtv-card,.eqtv-tl-item{cursor:pointer}
 .eqtv .eqtv-card:focus-visible,.eqtv-tl-item:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
 .eqtv-card-corpo p.eqtv-card-tec{display:flex;flex-wrap:wrap;gap:.4em;white-space:normal;overflow:visible}
@@ -2966,9 +2952,69 @@ button.vg-al[aria-expanded="true"] .ph{transform:rotate(180deg)}
 .eqtv--seis{--eqtv-f:clamp(13px,1.1vh,48px);padding:0;grid-template-rows:minmax(0,1fr);gap:0}
 .eqtv-seis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:0;min-height:0}
 .eqtv--seis .eqtv-seis > *{margin:1.4vh .8vw;min-height:0;min-width:0}
-.eqtv--seis .eqtv-cos{grid-column:1;grid-row:1 / span 2}
+.eqtv--seis .eqtv-mon{grid-column:3;grid-row:1 / span 2}
 .eqtv--seis .eqtv-mapa{grid-column:2;grid-row:1 / span 2}
-.eqtv--seis .eqtv-tl--oc{grid-column:3;grid-row:1}
-.eqtv--seis .eqtv-tl--tec{grid-column:3;grid-row:2}
+.eqtv--seis .eqtv-tl--oc{grid-column:1;grid-row:1}
+.eqtv--seis .eqtv-tl--tec{grid-column:1;grid-row:2}
+.eqtv--seis .eqtv-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
 /* o título e o relógio no alto do mapa (o cabeçalho de cima atravessaria as 3 telas de cima) */
 .eqtv--seis .eqtv-mapa > .eqtv-cab{padding:0 .2vw}
+
+/* ── o vídeo wall de 01/12/2026: as colunas trocadas e os números mais diretos ──────────────────────────────────────
+   Levi: "Ocorrências mais recentes e técnicos agora vão para o lado esquerdo e usinas com problema agora vão para o lado
+   direito". Só a posição muda (a ordem do HTML segue a mesma): na de 1 tela, a coluna das ocorrências e dos técnicos à
+   esquerda, o mapa no meio e as usinas com problema à direita; na de 6 telas, as ocorrências e os técnicos nas 2 telas
+   da esquerda e as usinas com problema nas 2 da direita */
+.eqtv-tres > .eqtv-tl{grid-column:1;grid-row:1}
+.eqtv-tres > .eqtv-mapa{grid-column:2;grid-row:1}
+.eqtv-tres > .eqtv-mon{grid-column:3;grid-row:1}
+/* os números (Levi: "A gente pode ser um pouco mais direto, assim. Usina parada, comunicação, inversor fora [...] E esse
+   aberto, tá somando tudo?"): o total em cima, com o que ele é, e um número por grupo com o que engloba */
+.eqtv-kpi-total{display:flex;align-items:center;gap:.7em;padding:.2em .1em}
+.eqtv-kpi-total strong{font:700 2.4em/1 var(--font-mono);color:var(--tinta)}
+.eqtv-kpi-total span{display:grid;gap:.15em;color:var(--tinta);font-weight:600}
+.eqtv-kpi-total small{color:var(--mudo);font-weight:500;font-size:.8em}
+.eqtv-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+.eqtv-kpi small{color:var(--mudo);font-size:.72em;line-height:1.3}
+.eqtv-kpi--semcom strong{color:var(--semcom)}
+.eqtv-kpi--zero strong{color:var(--mudo)}
+/* a causa da parada no cartão (a usina sem energia da concessionária) */
+.eqtv-causa{color:var(--critico);font-weight:700}
+/* o Monitoramento com alarme (01/12/2026): o mesmo painel do lado (a superfície, a lista que rola sozinha), o cliente em
+   destaque ("tem que ficar importante para ver os clientes") e um cartão por usina com alarme, na cor dele: a parada em
+   vermelho, a sem comunicação e o inversor fora em amarelo, a sem leitura nova em cinza (a régua das salas de controle
+   do Monitoramento: só a anormal ganha cor E palavra) */
+.eqtv-mon{display:flex;flex-direction:column;gap:1.2vh;min-height:0;padding:1.4vh 1vw;background:var(--superficie);
+  border:1px solid var(--linha);border-radius:var(--raio-md)}
+.eqtv-mon-cli{display:grid;gap:.6vh}
+.eqtv-mon-cli + .eqtv-mon-cli{padding-top:1.2vh;border-top:1px solid var(--linha)}
+.eqtv-mon-cli-tit{display:flex;align-items:baseline;justify-content:space-between;gap:.6em;margin:0;
+  font:800 1.15em/1.2 var(--font-display);color:var(--tinta)}
+.eqtv-mon-cli-tit small{font:600 .7em/1.3 var(--font-sans);color:var(--tinta-2);white-space:nowrap}
+.eqtv-mon-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(11em,1fr));gap:.6vh .5vw}
+.eqtv-mon-u{--k:var(--mudo);display:grid;gap:.2em;padding:.55em .7em .4em;background:var(--fundo);border:1px solid var(--linha);
+  border-left:4px solid var(--k);border-radius:var(--raio-controle);min-width:0}
+.eqtv-mon-u[data-tv-uid]{cursor:pointer}
+.eqtv-mon-u--parada{--k:var(--critico)}
+.eqtv-mon-u--semcom,.eqtv-mon-u--inversor{--k:var(--alerta)}
+.eqtv-mon-u .n{margin:0;font-weight:700;color:var(--tinta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eqtv-mon-u .l{display:flex;justify-content:space-between;gap:.5em;margin:0;font-size:.82em}
+.eqtv-mon-u .st{font-weight:700;color:var(--k)}
+.eqtv-mon-u--velha .st{color:var(--tinta-2)}
+.eqtv-mon-u .kw{font-family:var(--font-mono);color:var(--tinta-2)}
+.eqtv-mon-cv{width:100%;height:1.6em}
+.eqtv-mon-cv .a{fill:color-mix(in srgb,var(--k) 18%,transparent)}
+.eqtv-mon-cv .l{fill:none;stroke:var(--k);stroke-width:1.4;vector-effect:non-scaling-stroke}
+.eqtv-mon-aviso{margin:0;color:var(--mudo);font-size:.75em}
+.eqtv-kpi--neutro strong{color:var(--tinta-2)}
+.eqtv--seis .eqtv-mon .eqtv-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+/* o total de cada cliente (01/12/2026) e as páginas de 10 s */
+.eqtv-mon .eqtv-trilho{position:relative;transition:transform .45s ease}
+.eqtv-mon-cli-tot{display:flex;flex-wrap:wrap;gap:.35em .8em;margin:0;font-size:.82em;color:var(--tinta-2)}
+.eqtv-mon-tot b{font-family:var(--font-mono)}
+.eqtv-mon-tot--parada b{color:var(--critico)}
+.eqtv-mon-tot--semcom b,.eqtv-mon-tot--inversor b{color:var(--alerta)}
+.eqtv-mon-tot--velha b{color:var(--tinta-2)}
+.eqtv-mon-pagina{margin:0;color:var(--tinta-2);font-size:.78em;text-align:right}
+@media (prefers-reduced-motion:reduce){.eqtv-mon .eqtv-trilho{transition:none}}
+.eqtv-mon .eqtv-fora{visibility:hidden}

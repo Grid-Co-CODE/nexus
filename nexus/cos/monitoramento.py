@@ -253,6 +253,66 @@ def parede(p: Painel) -> dict:
     return {"clientes": clientes, "atencao": atencao}
 
 
+# ── só as com alarme, para o vídeo wall do Mapa de equipe (01/12/2026) ─────────────────────────────────────────────────
+# Levi, 01/12/2026, no vídeo wall do Mapa de equipe: "na parte de monitoramento [...] tem os alarmes, então fica em
+# vermelho, às vezes em amarelo. Eu quero que você faça uma visão só que está com problema. E aí vai pegar duas telas da
+# direita"; e sobre os números: "Usina parada, comunicação, inversor fora". A régua é a desta tela (`anormal`): a parada e
+# a sem comunicação da Ronda COS e a sem leitura nova; mais o INVERSOR FORA, a usina gerando com menos inversores
+# respondendo que o total (a contagem da própria Ronda COS, `inversores_online`/`inversores_total`). Cada usina conta uma
+# vez, no alarme mais grave. O STANDBY (o inversor dormindo sem sol) não é alarme.
+# (alarme, ordem, tom)
+ALARMES = {"parada": (0, "critico"), "semcom": (1, "alerta"), "inversor": (2, "alerta"), "velha": (3, "neutro")}
+
+
+def alarme(x: dict) -> str:
+    """O alarme da usina no vídeo wall: "parada", "semcom", "velha", "inversor" ou "" (sem alarme)."""
+    a = anormal(x)
+    if a:
+        return a
+    on, tot = x.get("inversores_online"), x.get("inversores_total")
+    if x["grupo"] == "gerando" and tot and on is not None and on < tot:
+        return "inversor"
+    return ""
+
+
+def _palavra(x: dict, a: str) -> str:
+    if a == "parada":
+        return "Parada"
+    if a == "semcom":
+        return "Sem comunicação"
+    if a == "inversor":
+        return f"{x['inversores_online']} de {x['inversores_total']} inversores"
+    return f"Sem leitura nova há {x['minutos_atras']} min" if x.get("minutos_atras") else "Sem leitura nova"
+
+
+def alarmes(p: Painel) -> dict:
+    """{"kpis" {parada, semcom, inversor, velha, com_alarme, monitoradas, kw_agora}, "clientes" [{cliente, kw_agora,
+    usinas (todas as do cliente), com_alarme, por_alarme {alarme: quantas}, itens (só as com alarme, a pior primeiro, com
+    alarme, palavra e tom)}]}: os clientes em ORDEM ALFABÉTICA, com o total de cada um (01/12/2026, Levi: "Tenta mostrar
+    um total por cliente. E aí a gente vai por ordem alfabética"; o cliente fica sempre no mesmo lugar da parede)."""
+    por_cliente: dict[str, list] = {}
+    for x in p.itens:
+        por_cliente.setdefault(x["cliente"] or "(sem cliente)", []).append(x)
+    clientes, kpis = [], {a: 0 for a in ALARMES}
+    for nome, todas in por_cliente.items():
+        itens = []
+        for x in todas:
+            a = alarme(x)
+            if a:
+                kpis[a] += 1
+                itens.append({**x, "alarme": a, "palavra": _palavra(x, a), "tom": ALARMES[a][1]})
+        if not itens:
+            continue
+        itens.sort(key=lambda x: (ALARMES[x["alarme"]][0], x["nome"].lower(), x["sub_usina"] or 0))
+        frescas = [x for x in todas if x["fresca"] and x["kw"] is not None]
+        clientes.append({"cliente": nome, "kw_agora": sum(x["kw"] for x in frescas) if frescas else None,
+                         "usinas": len(todas), "com_alarme": len(itens), "itens": itens,
+                         "por_alarme": {a: n for a in ALARMES if (n := sum(1 for x in itens if x["alarme"] == a))}})
+    clientes.sort(key=lambda c: dobrar(c["cliente"]))
+    kpis.update(com_alarme=sum(kpis[a] for a in ALARMES), monitoradas=len(p.itens), kw_agora=p.resumo.get("kw_agora"))
+    return {"kpis": kpis, "clientes": clientes}
+
+
 def abertas_de_inversor(fotografias) -> dict:
     """{código da usina: [[equipamento, tipo, OS, desde (AAAA-MM-DD)]]}: as ocorrências abertas que citam um INVERSOR
     (desligamento ou offline de inversor, ou um equipamento "Inversor ..."), pelas fotografias do Andamento (a mesma

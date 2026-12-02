@@ -116,6 +116,23 @@
     TOKENS.forEach(function (n) { t[n] = cs.getPropertyValue(n).trim(); });
     var claro = raiz.getAttribute("data-tema") === "claro";
     var terra = mistura(t["--superficie"], t["--verde"], claro ? 0.04 : 0.025);
+    // o vídeo wall NEUTRO (01/12/2026, Levi: "O mapa todo verde. [...] essa visão de satélite a gente pode ter quando
+    // for dar zoom. Mas quando não for dar zoom, fica uma cor neutra, [...] pra dar um contraste legal"): a terra cinza,
+    // sem a mata verde, a água mais escura e as vias e divisas cinza; o verde fica só para a borda do Brasil
+    if (D.tv) {
+      var cinza = mistura(t["--superficie"], t["--tinta"], claro ? 0.05 : 0.07);
+      return {
+        t: t, claro: claro, terra: cinza, agua: mistura(t["--fundo"], t["--tinta"], claro ? 0.12 : 0.02),
+        mata: cinza, urbano: mistura(cinza, t["--tinta"], 0.06), predio: mistura(cinza, t["--tinta"], 0.12),
+        casco: mistura(t["--fundo"], t["--tinta"], claro ? 0.12 : 0.0),
+        viaRodovia: mistura(cinza, t["--tinta-2"], 0.45), viaMaior: mistura(cinza, t["--tinta-2"], 0.35),
+        viaMedia: mistura(cinza, t["--tinta-2"], 0.25), viaMenor: mistura(cinza, t["--tinta-2"], 0.15),
+        limiteUf: mistura(cinza, t["--tinta-2"], 0.4),
+        verde: t["--verde"], rotulo: t["--tinta-2"], forte: t["--tinta"], fraco: t["--mudo"],
+        halo: claro ? t["--superficie"] : t["--fundo"], fora: t["--fundo"],
+        rotuloAgua: mistura(t["--tinta-2"], t["--fundo"], 0.3)
+      };
+    }
     return {
       t: t, claro: claro, terra: terra,
       agua: mistura(t["--fundo"], t["--info-cheio"], claro ? 0.22 : 0.16),
@@ -389,7 +406,9 @@
   // no vídeo wall o satélite é fixo (27/11/2026, Levi: "Deixa fixo em modo satélite"; até ali valia só até a próxima
   // recarga, a opção A de 15/11). A cota grátis da Esri (2 milhões de imagens por mês) aguenta porque a TV não recarrega
   // mais a página a cada 2 min: ela se relê no lugar (campo-videowall.js) e o satélite baixa uma vez por hora
-  var fundoBase = D.satelite ? (D.tv ? "satelite" : guardado("nexus.equipe.base", "mapa")) : "mapa";
+  // desde 01/12/2026 o vídeo wall é "auto": o mapa neutro no Brasil inteiro e o satélite entrando com o zoom (a partir do
+  // 8, inteiro no 9,5), pedido do Levi; abaixo do 8 o satélite nem pede bloco (a cota da Esri agradece)
+  var fundoBase = D.satelite ? (D.tv ? "auto" : guardado("nexus.equipe.base", "mapa")) : "mapa";
 
   var brasilGeo = null;
   function nossas() {
@@ -414,19 +433,26 @@
     add("rotas", rotasGeo());
     var nv = { 1: P.t["--alerta-cheio"], 2: P.t["--severo"], 3: P.t["--critico"] };
     var corAviso = ["match", ["get", "nivel"], 1, nv[1], 2, nv[2], nv[3]];
+    // o aviso só com as linhas (01/12/2026, Levi: "esse alerta aí de tempestade, ele fica primeiro uma sombra amarelada
+    // e umas linhas, né? Deixa só as linhas, aí você pode preencher o espaço entre as linhas para mostrar ali o que tá
+    // laranja, o que não tá"): o contorno na cor do nível (cheio o que vale agora, tracejado o que vai começar) e o
+    // preenchimento só no laranja (Perigo) e no vermelho (Grande perigo); o amarelo (Perigo potencial) fica só na linha
+    var preenche = ["match", ["get", "nivel"], 1, 0, 2, 0.2, 0.28];
     var L = [
+      // o clima ANTES da máscara de fora do Brasil (01/12/2026, Levi: "tá pegando uns pontos de um possível incêndio
+      // fora do país [...] pontos vermelhos no fundo preto"): o foco, o anel e o aviso de fora ficam cobertos por ela
+      { id: "avisos", type: "fill", source: "avisos", filter: ["!", ["get", "futuro"]], paint: { "fill-color": corAviso, "fill-opacity": preenche } },
+      { id: "avisos-linha", type: "line", source: "avisos", filter: ["!", ["get", "futuro"]], layout: { "line-join": "round" }, paint: { "line-color": corAviso, "line-width": ["match", ["get", "nivel"], 3, 2.4, 2, 2, 1.6], "line-opacity": 0.95 } },
+      { id: "avisos-futuro", type: "line", source: "avisos", filter: ["get", "futuro"], paint: { "line-color": corAviso, "line-width": 1.5, "line-dasharray": [3, 2] } },
+      // a área do aviso que ainda vai começar, quase transparente: só para o mouse achar o aviso (o contorno é fino)
+      { id: "avisos-area", type: "fill", source: "avisos", filter: ["get", "futuro"], paint: { "fill-color": corAviso, "fill-opacity": 0.03 } },
+      { id: "focos", type: "circle", source: "focos", paint: { "circle-color": P.t["--severo"], "circle-opacity": 0.8, "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 1.6, 10, 3.2] } },
+      { id: "aneis", type: "circle", source: "aneis", paint: { "circle-color": comAlfa(P.t["--critico"], 0.12), "circle-stroke-color": P.t["--critico"], "circle-stroke-width": 2, "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 6, 12, 14] } },
       // só o Brasil: o resto do mundo coberto, e o contorno do país em verde Grid (pulsa de leve)
       { id: "fora", type: "fill", source: "fora", paint: { "fill-color": P.fora } },
       { id: "brasil-borda", type: "line", source: "brasil", layout: { "line-join": "round" },
         paint: { "line-color": P.verde, "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1.2, 10, 2.4], "line-opacity": 0.85,
                  "line-opacity-transition": { duration: 1300, delay: 0 } } },
-      // o clima: a área do aviso (o que ainda vai começar, só o contorno tracejado), os focos e o anel perto de usina
-      { id: "avisos", type: "fill", source: "avisos", filter: ["!", ["get", "futuro"]], paint: { "fill-color": corAviso, "fill-opacity": 0.24 } },
-      { id: "avisos-futuro", type: "line", source: "avisos", filter: ["get", "futuro"], paint: { "line-color": corAviso, "line-width": 1.5, "line-dasharray": [3, 2] } },
-      // a área do aviso que ainda vai começar, quase transparente: só para o mouse achar o aviso (o contorno é fino)
-      { id: "avisos-area", type: "fill", source: "avisos", filter: ["get", "futuro"], paint: { "fill-color": corAviso, "fill-opacity": 0.05 } },
-      { id: "focos", type: "circle", source: "focos", paint: { "circle-color": P.t["--severo"], "circle-opacity": 0.8, "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 1.6, 10, 3.2] } },
-      { id: "aneis", type: "circle", source: "aneis", paint: { "circle-color": comAlfa(P.t["--critico"], 0.12), "circle-stroke-color": P.t["--critico"], "circle-stroke-width": 2, "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 6, 12, 14] } },
       { id: "rotas", type: "line", source: "rotas", paint: { "line-color": P.t["--info-cheio"], "line-width": 2.2, "line-dasharray": [2, 2] } },
       { id: "rotas-rot", type: "symbol", source: "rotas", layout: { "symbol-placement": "line-center", "text-field": ["get", "rot"], "text-font": FONTE_M, "text-size": 12 },
         paint: { "text-color": P.t["--info-cheio"], "text-halo-color": P.halo, "text-halo-width": 2 } },
@@ -451,11 +477,16 @@
       // no vídeo wall a usina é a bolinha na cor do estado (27/11/2026, Levi: "as usinas poderiam ficar com bolinha
       // redonda, né? E as equipes um pouquinho menores"), maior quanto mais grave
       { id: "usinas-bola", type: "circle", source: "usinas", layout: { visibility: D.tv ? "visible" : "none", "circle-sort-key": ["get", "ordem"] },
+        // o redesenho de 01/12/2026 (Levi: "essas bolinhas de por usina, bora tentar fazer um redesign"): quem pede
+        // ação aparece e o resto recua. A crítica grande, com o fio claro em volta; a atenção e a sem comunicação médias;
+        // a normal pequena e apagada, sem contorno; a sem leitura só o aro cinza (sem cor, que não há o que dizer)
         paint: { "circle-color": ["match", ["get", "tom"], "critico", P.t["--critico"], "alerta", P.t["--alerta-cheio"], "semcom", P.t["--semcom-cheio"],
-                                  "ok", P.t["--ok-cheio"], mistura(P.terra, P.t["--mudo"], 0.6)],
-                 "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, ["match", ["get", "tom"], "critico", 7.5, "semcom", 6.5, "alerta", 6.5, "ok", 5, 3.5],
-                                   10, ["match", ["get", "tom"], "critico", 13, "semcom", 12, "alerta", 12, "ok", 10, 7]],
-                 "circle-stroke-color": P.t["--fundo"], "circle-stroke-width": 1.6 } },
+                                  "ok", mistura(P.t["--ok-cheio"], P.terra, 0.35), P.terra],
+                 "circle-opacity": ["match", ["get", "tom"], "ok", 0.8, 1],
+                 "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, ["match", ["get", "tom"], "critico", 7, "semcom", 5.5, "alerta", 5.5, "ok", 3.2, 2.8],
+                                   10, ["match", ["get", "tom"], "critico", 13, "semcom", 10, "alerta", 10, "ok", 6.5, 5.5]],
+                 "circle-stroke-color": ["match", ["get", "tom"], "critico", P.t["--papel"], "ok", P.terra, "alerta", P.t["--fundo"], "semcom", P.t["--fundo"], P.t["--mudo"]],
+                 "circle-stroke-width": ["match", ["get", "tom"], "critico", 1.8, "ok", 0, "alerta", 1.4, "semcom", 1.4, 1.2] } },
       { id: "usinas-nome", type: "symbol", source: "usinas", minzoom: 8.5, layout: { "text-field": ["get", "nome"], "text-font": FONTE_M, "text-size": ["interpolate", ["linear"], ["zoom"], 8.5, 10.5, 13, 12.5],
         "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 1.1, "text-optional": true }, paint: { "text-color": P.forte, "text-halo-color": P.halo, "text-halo-width": 1.6 } },
       { id: "perc-marcos", type: "symbol", source: "perc-marcos", layout: { "text-field": ["get", "texto"], "text-font": FONTE_M, "text-size": 11.5, "text-max-width": 16,
@@ -513,8 +544,23 @@
   // o Mapa | Satélite (Levi, 12/11/2026: "Quero a visão de mapa e satélite"; a Esri, com a chave de Base > Chaves): no
   // satélite a imagem manda, e as ruas ficam finas e translúcidas por cima
   var SO_MAPA = ["terra", "mata-baixa", "uso-verde", "uso-urbano", "agua", "predio"];
+  var ZOOM_SAT = [8, 9.5];
   function aplicarBase() {
     if (!D.satelite || !mapa.getLayer("satelite")) return;
+    if (fundoBase === "auto") {
+      var entra = function (a, b) { return ["interpolate", ["linear"], ["zoom"], ZOOM_SAT[0], a, ZOOM_SAT[1], b]; };
+      mapa.setLayoutProperty("satelite", "visibility", "visible");
+      mapa.setLayerZoomRange("satelite", ZOOM_SAT[0], 24);
+      mapa.setPaintProperty("satelite", "raster-opacity", entra(0, 1));
+      SO_MAPA.forEach(function (id) {
+        if (mapa.getLayer(id)) { mapa.setLayoutProperty(id, "visibility", "visible"); mapa.setPaintProperty(id, "fill-opacity", entra(1, 0)); }
+      });
+      ["menor", "media", "maior", "rodovia"].forEach(function (v) {
+        if (mapa.getLayer("via-" + v)) mapa.setPaintProperty("via-" + v, "line-opacity", entra(1, v === "menor" ? 0 : 0.55));
+        if (mapa.getLayer("casco-" + v)) mapa.setPaintProperty("casco-" + v, "line-opacity", entra(1, 0));
+      });
+      return;
+    }
     var sat = fundoBase === "satelite";
     mapa.setLayoutProperty("satelite", "visibility", sat ? "visible" : "none");
     SO_MAPA.forEach(function (id) { if (mapa.getLayer(id)) mapa.setLayoutProperty(id, "visibility", sat ? "none" : "visible"); });
@@ -936,24 +982,24 @@
 
   // ── o vídeo wall (26/11/2026) ─────────────────────────────────────────────────────────────────────────────────────
   // O protótipo aprovado ("ok sobe") e a referência do COS: o Brasil inteiro fixo na caixa do meio ("tem que ser que caiba
-  // exatamente a figura do Brasil e não vai ficar sendo necessário dar zoom, mudar"), o tipo que gira a cada 20 s ("a cada
-  // 20 segundos vai mudar [...] alarmes, chuva e equipes") e o clique com zoom automático e o botão de voltar ("pode até
-  // clicar e dar um zoom automático. Mas é importante ter um botão para voltar pro mapa"); sem clique, volta em 45 s
+  // exatamente a figura do Brasil e não vai ficar sendo necessário dar zoom, mudar") e o clique com zoom automático e o
+  // botão de voltar ("pode até clicar e dar um zoom automático. Mas é importante ter um botão para voltar pro mapa").
+  // SEM giro desde 01/12/2026 (Levi: "tira esse negócio de ciclo, de ficar atualizando. Eu quero conseguir clicar e ficar
+  // fixo ali [...] a pessoa decide o que vai ver"): o tipo (Usinas, Clima, Equipes) e o zoom ficam até alguém mudar; de
+  // 26/11 a 01/12 o tipo girava a cada 20 s e o zoom voltava sozinho ao Brasil em 45 s
   function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
   var TV = null;
   function tvEnquadrar(dur) { mapa.fitBounds(BRASIL, { padding: 16, duration: dur || 0 }); }
-  function tvMarcar(parado) {
-    if (!TV.barra) return;
-    TV.barra.classList.remove("anda", "parado"); void TV.barra.offsetWidth; TV.barra.classList.add(parado ? "parado" : "anda");
-  }
   function tvTipo(t) {
     TV.tipo = t;
     document.querySelectorAll("[data-tv-tipo]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-tv-tipo") === t)); });
-    if (TV.raiz) TV.raiz.classList.toggle("eqtv--chuva", t === "chuva");
-    radarLigar(t === "chuva");
-    if (t === "chuva" && RAD.q.length) radarMostrar(RAD.q.length - 1);
-    ["avisos", "avisos-futuro", "avisos-area", "focos", "aneis"].forEach(function (id) {
-      if (mapa.getLayer(id)) mapa.setLayoutProperty(id, "visibility", t === "chuva" ? "visible" : "none");
+    // "Clima" e não "Chuva" (01/12/2026, Levi: "Nem sempre é chuva, né? Às vezes tem incêndio também"): o radar, os avisos
+    // do INMET e os focos de queimada
+    if (TV.raiz) TV.raiz.classList.toggle("eqtv--clima", t === "clima");
+    radarLigar(t === "clima");
+    if (t === "clima" && RAD.q.length) radarMostrar(RAD.q.length - 1);
+    ["avisos", "avisos-linha", "avisos-futuro", "avisos-area", "focos", "aneis"].forEach(function (id) {
+      if (mapa.getLayer(id)) mapa.setLayoutProperty(id, "visibility", t === "clima" ? "visible" : "none");
     });
     foco = t === "equipes" ? "tecnico" : "usina";
     aplicarFoco();
@@ -964,17 +1010,12 @@
     }
     if (mapa.getLayer("usinas-bola")) mapa.setPaintProperty("usinas-bola", "circle-opacity", t === "equipes" ? 0.55 : 1);
   }
-  function tvGirar() {
-    clearInterval(TV.giro); tvMarcar(false);
-    TV.giro = setInterval(function () { tvTipo(TV.TIPOS[(TV.TIPOS.indexOf(TV.tipo) + 1) % TV.TIPOS.length]); tvMarcar(false); }, TV.ms);
-  }
   function tvZoom(c, html, z) {
     if (!c) return;
-    TV.zoom = true; clearInterval(TV.giro); tvMarcar(true);
+    TV.zoom = true;
     mapa.flyTo({ center: c, zoom: z || ZOOM_TECNICO, duration: REDUZIDO ? 0 : 1200, essential: true });
     TV.pop.setLngLat(c).setHTML(html).addTo(mapa);
     if (TV.brasil) TV.brasil.hidden = false;
-    clearTimeout(TV.volta); TV.volta = setTimeout(tvVoltar, 45000);
   }
   function tvZoomUsina(uid) {
     var u = porUsina[String(uid)];
@@ -983,36 +1024,32 @@
     var tec = ((D.tv_usinas || {})[String(uid)] || []).map(function (x) { return "<span>" + esc(x) + "</span>"; }).join("");
     tvZoom(u.c, "<b>" + esc(u.nome) + "</b>" + (cos ? "<small>" + esc(cos) + "</small>" : "") + tec, ZOOM_USINA);
   }
-  // o + e o − do canto (27/11/2026): um nível por toque, pelo centro; param o giro como o clique e voltam sozinhos em 45 s.
-  // O − que chega ao tamanho do Brasil inteiro devolve o mapa de sempre (o enquadramento e o giro)
+  // o + e o − do canto (27/11/2026): um nível por toque, pelo centro, e ficam (sem a volta sozinha desde 01/12/2026).
+  // O − que chega ao tamanho do Brasil inteiro devolve o mapa de sempre (o enquadramento)
   function tvZoomBotao(q) {
     var brasil = (mapa.cameraForBounds(BRASIL, { padding: 16 }) || {}).zoom || 3;
     var alvo = Math.min(18, mapa.getZoom() + (q === "mais" ? 1 : -1));
     if (q === "menos" && alvo <= brasil + 0.25) { tvVoltar(); return; }
-    TV.zoom = true; clearInterval(TV.giro); tvMarcar(true);
+    TV.zoom = true;
     if (TV.brasil) TV.brasil.hidden = false;
     mapa.easeTo({ zoom: alvo, duration: REDUZIDO ? 0 : 400, essential: true });
-    clearTimeout(TV.volta); TV.volta = setTimeout(tvVoltar, 45000);
   }
   function tvVoltar() {
     if (!TV) return;
-    TV.zoom = false; clearTimeout(TV.volta); TV.pop.remove();
+    TV.zoom = false; TV.pop.remove();
     if (TV.brasil) TV.brasil.hidden = true;
     tvEnquadrar(REDUZIDO ? 0 : 900);
-    tvGirar();
   }
   function tvComecar() {
-    var sec = document.querySelector(".eqtv-mapa");
-    TV = { raiz: document.querySelector("[data-eq-tv]"), TIPOS: ["usinas", "chuva", "equipes"], tipo: "usinas", giro: null,
-           zoom: false, volta: null, barra: document.querySelector("[data-tv-gira]"), brasil: document.querySelector("[data-tv-brasil]"),
-           ms: (parseInt(sec && sec.getAttribute("data-tv-giro-s"), 10) || 20) * 1000,
+    TV = { raiz: document.querySelector("[data-eq-tv]"), tipo: "usinas", zoom: false, brasil: document.querySelector("[data-tv-brasil]"),
            pop: new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14, className: "eq-tvpop" }) };
-    if (TV.barra) TV.barra.style.setProperty("--giro", TV.ms / 1000 + "s");
     // o Brasil fixo: nada de arrastar, girar ou dar zoom com a mão (o clique ainda dá o zoom automático)
     ["scrollZoom", "boxZoom", "dragPan", "keyboard", "doubleClickZoom", "touchZoomRotate"].forEach(function (h) { mapa[h].disable(); });
     tvEnquadrar(0);
-    tvTipo("usinas");
-    tvGirar();
+    // a visão de abertura pelo endereço (`?tipo=clima`, 01/12/2026): a parede pode abrir direto no Clima ou nas Equipes;
+    // sem ele, nas Usinas, como sempre
+    var pedido = new URLSearchParams(location.search).get("tipo");
+    tvTipo(["usinas", "clima", "equipes"].indexOf(pedido) >= 0 ? pedido : "usinas");
     // a caixa do mapa muda de tamanho quando a página assenta (a legenda, as fontes) ou a TV muda de resolução: o mapa
     // acompanha e reenquadra o Brasil (27/11/2026: na bancada o desenho ficou com metade da caixa)
     var reenquadrar = function () { mapa.resize(); if (!TV.zoom) tvEnquadrar(0); };
@@ -1021,7 +1058,7 @@
     setTimeout(reenquadrar, 600);
     document.addEventListener("click", function (e) {
       var tb = e.target.closest("[data-tv-tipo]");
-      if (tb) { tvTipo(tb.getAttribute("data-tv-tipo")); if (!TV.zoom) tvGirar(); return; }
+      if (tb) { tvTipo(tb.getAttribute("data-tv-tipo")); return; }
       if (e.target.closest("[data-tv-brasil]")) { tvVoltar(); return; }
       var zb = e.target.closest("[data-tv-zoom]");
       if (zb) { tvZoomBotao(zb.getAttribute("data-tv-zoom")); return; }

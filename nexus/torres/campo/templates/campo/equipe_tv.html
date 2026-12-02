@@ -88,54 +88,62 @@
 <div class="eqtv{% if seis %} eqtv--seis{% endif %}" data-eq-tv data-recarrega-s="{{ recarrega_s }}" data-saude="{{ url_for('casca.saude') }}">
   {% if not seis %}{{ cabecalho() }}{% endif %}
   <main class="eqtv-meio {{ 'eqtv-seis' if seis else 'eqtv-tres' }}">
-    <section class="eqtv-cos" aria-label="Ocorrências abertas no COS">
+    {# o Monitoramento com alarme (01/12/2026, Levi: "ao invés de usinas com problema agora, na parte de monitoramento [...]
+       tem os alarmes, então fica em vermelho, às vezes em amarelo. Eu quero que você faça uma visão só que está com
+       problema"): a leitura do Monitoramento do COS (o kW ao vivo do SCADA Grid e do SunOP), só as usinas com alarme, por
+       cliente (o cliente em destaque), a pior primeiro; os números são os que ele pediu ("Usina parada, comunicação,
+       inversor fora"), e cada usina conta uma vez. A régua é a de `cos/monitoramento.alarmes`. Até 01/12/2026 aqui ficava
+       o painel das ocorrências abertas do COS por grupo, que segue nas Ocorrências mais recentes #}
+    <section class="eqtv-mon" aria-label="Monitoramento: as usinas com alarme agora">
       <header class="eqtv-cos-cab">
-        <div><p class="gc-eyebrow">COS · Ocorrências abertas</p><h2>Usinas com problema agora</h2></div>
-        {% if p.leitura %}<span class="eqtv-leitura">leitura {{ p.leitura }}</span>{% endif %}
+        <div><p class="gc-eyebrow">COS · Monitoramento ao vivo</p><h2>Usinas com alarme agora</h2></div>
+        {% if mon.lido %}<span class="eqtv-leitura">lido às {{ mon.lido }}</span>{% endif %}
       </header>
-      {% if not p.ligada %}
-      <p class="eqtv-sem" role="status">Sem a leitura do COS agora (a fonte da Ronda COS não respondeu ou não está ligada neste
-        servidor). O mapa segue com os técnicos, e as usinas ficam sem a cor de agora.</p>
-      {% else %}
+      {% if not mon.ligada %}
+      <p class="eqtv-sem" role="status">A leitura do Monitoramento (o Andamento da Ronda COS) não está ligada neste servidor.</p>
+      {% elif mon.erro %}
+      <p class="eqtv-sem" role="status">{{ mon.erro[:1]|upper }}{{ mon.erro[1:] }}. A tela tenta de novo sozinha.</p>
+      {% else %}{% set k = mon.a.kpis %}
+      <div class="eqtv-kpi-total"><strong>{{ k.com_alarme }}</strong><span>de {{ k.monitoradas }} usinas monitoradas com alarme<small>cada usina conta uma vez, no alarme mais grave · gerando agora {{ kw_txt(k.kw_agora) }}</small></span></div>
       <div class="eqtv-kpis">
-        {% for k in p.kpis %}<div class="eqtv-kpi{% if k.tom %} eqtv-kpi--{{ k.tom }}{% endif %}{% if not k.n and k.tom %} eqtv-kpi--zero{% endif %}"><span>{{ k.rotulo }}</span><strong>{{ k.n }}</strong></div>{% endfor %}
+        <div class="eqtv-kpi eqtv-kpi--critico{% if not k.parada %} eqtv-kpi--zero{% endif %}"><span>Paradas</span><strong>{{ k.parada }}</strong><small>a usina parou de gerar</small></div>
+        <div class="eqtv-kpi eqtv-kpi--alerta{% if not k.semcom %} eqtv-kpi--zero{% endif %}"><span>Sem comunicação</span><strong>{{ k.semcom }}</strong><small>o logger não responde</small></div>
+        <div class="eqtv-kpi eqtv-kpi--alerta{% if not k.inversor %} eqtv-kpi--zero{% endif %}"><span>Inversor fora</span><strong>{{ k.inversor }}</strong><small>gerando, com inversor sem responder</small></div>
+        <div class="eqtv-kpi eqtv-kpi--neutro{% if not k.velha %} eqtv-kpi--zero{% endif %}"><span>Sem leitura nova</span><strong>{{ k.velha }}</strong><small>o número está parado</small></div>
       </div>
-      {% set icone = {"parada": "power", "inversor": "lightning-slash", "rede": "plugs", "com": "wifi-slash", "outras": "warning"} %}
-      <div class="eqtv-lista" data-eqtv-rola>
+      {# os clientes em ordem alfabética, com o total de cada um (01/12/2026, Levi: "Tenta mostrar um total por cliente. E aí
+         a gente vai por ordem alfabética. E caso não caiba na tela, aí muda a cada 10 segundos. Vai passando [...] E
+         reinicia depois"): o que não cabe vira páginas, que o campo-videowall.js troca de 10 em 10 s e recomeça #}
+      {% set rot = {"parada": ("parada", "paradas"), "semcom": ("sem comunicação", "sem comunicação"), "inversor": ("inversor fora", "inversor fora"), "velha": ("sem leitura nova", "sem leitura nova")} %}
+      <div class="eqtv-lista" data-eqtv-paginas="10">
         <div class="eqtv-trilho">
-          {% for g in p.grupos %}
-          <section class="eqtv-grupo" aria-label="{{ g.nome }}">
-            <h3 class="eqtv-grupo-tit"><i class="ph ph-{{ icone[g.id] }}" aria-hidden="true"></i><span>{{ g.nome }}</span><span class="eqtv-grupo-n">{{ g.cartoes|length }}</span></h3>
-            {% for c in g.cartoes %}
-            <article class="eqtv-card eqtv-card--{{ g.tom }}" data-tv-uid="{{ c.uid }}" tabindex="0">
-              <div class="eqtv-card-corpo">
-                <p class="eqtv-card-l1">{% if c.codigo %}<b class="eqtv-cod">{{ c.codigo }}</b>{% endif %}<span class="eqtv-nome">{{ c.nome }}{% if c.mwp %} · {{ c.mwp }}{% endif %}</span></p>
-                <p class="eqtv-card-l2">{{ c.falha }}</p>
-                <p class="eqtv-card-l3">{% if c.nota %}{{ c.nota }} · {% endif %}{{ c.os }}{% if c.mais %} · e mais {{ c.mais }} {{ 'ocorrência' if c.mais == 1 else 'ocorrências' }}{% endif %}</p>
-                {# o técnico ligado à ocorrência (26/11/2026, Levi: "mostra informações, tipo assim, técnico na usina"): na
-                   usina (a última posição a até 1 km, desde a chegada) ou a caminho (o destino da programação) #}
-                {% if c.tecnicos %}<p class="eqtv-card-tec">{% for x in c.tecnicos %}<span class="eqtv-tec eqtv-tec--{{ x.tipo }}"><i class="ph ph-{{ 'map-pin' if x.tipo == 'na_usina' else 'navigation-arrow' }}" aria-hidden="true"></i>{{ x.texto }}</span>{% endfor %}</p>{% endif %}
-              </div>
-              <div class="eqtv-card-lado">
-                <span class="eqtv-dur">{{ c.dur }}</span>
-                {% if c.etapa %}<span class="cn-pill cn-{{ c.etapa_tom }}">{{ c.etapa }}</span>{% endif %}
-              </div>
-            </article>
-            {% endfor %}
+          {% for c in mon.a.clientes %}
+          <section class="eqtv-mon-cli" aria-label="{{ c.cliente }}">
+            <h3 class="eqtv-mon-cli-tit"><span>{{ c.cliente }}</span><small>{{ c.com_alarme }} de {{ c.usinas }} {{ 'usina' if c.usinas == 1 else 'usinas' }} com alarme · {{ kw_txt(c.kw_agora) }}</small></h3>
+            <p class="eqtv-mon-cli-tot">{% for a, n in c.por_alarme.items() %}<span class="eqtv-mon-tot eqtv-mon-tot--{{ a }}"><b>{{ n }}</b> {{ rot[a][0] if n == 1 else rot[a][1] }}</span>{% endfor %}</p>
+            <div class="eqtv-mon-grade">
+              {% for x in c.itens %}
+              <article class="eqtv-mon-u eqtv-mon-u--{{ x.alarme }}"{% if x.uid %} data-tv-uid="{{ x.uid }}" tabindex="0"{% endif %}>
+                <p class="n">{{ x.nome }}{% if x.sub_usina %} · {{ x.sub_usina }}{% endif %}</p>
+                <p class="l"><span class="st">{{ x.palavra }}</span><span class="kw">{{ x.kw_txt }}</span></p>
+                {% if x.curva and x.curva.linha %}<svg class="eqtv-mon-cv" viewBox="0 0 {{ mon.largura }} {{ mon.altura }}" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="{{ x.curva.area }}"></path><path class="l" d="{{ x.curva.linha }}"></path></svg>{% endif %}
+              </article>
+              {% endfor %}
+            </div>
           </section>
           {% else %}
-          <p class="eqtv-vazio">Nenhuma ocorrência aberta na Ronda COS agora.</p>
+          <p class="eqtv-vazio">Nenhuma usina monitorada com alarme agora.</p>
           {% endfor %}
         </div>
       </div>
-      {% set r = p.rodape %}
-      <footer class="eqtv-ok"><i class="ph ph-check-circle" aria-hidden="true"></i><span>{{ r.sem_ocorrencia }} {{ 'usina sem ocorrência aberta' if r.sem_ocorrencia == 1 else 'usinas sem ocorrência aberta' }} no COS{% if r.sem_leitura %} · {{ r.sem_leitura }} sem leitura do COS{% endif %}</span></footer>
+      <p class="eqtv-mon-pagina" data-eqtv-pagina hidden></p>
+      {% if mon.avisos %}<p class="eqtv-mon-aviso">{% for a in mon.avisos %}{{ a }}. {% endfor %}</p>{% endif %}
       {% endif %}
     </section>
     {# o mapa no meio (26/11/2026): o Brasil inteiro fixo, sem arrastar nem zoom de mão; o tipo gira a cada 20 s (Alarmes,
        Chuva, Equipes; Levi: "a cada 20 segundos vai mudar"); o clique numa usina, num cartão ou num evento dá o zoom, e o
        Brasil inteiro volta pelo botão ou sozinho ("é importante ter um botão para voltar pro mapa") #}
-    <section class="eqtv-mapa" aria-label="O mapa" data-tv-giro-s="{{ giro_s }}">
+    <section class="eqtv-mapa" aria-label="O mapa">
       {% if seis %}{{ cabecalho() }}{% endif %}
       <header class="eqtv-mapa-cab">
         {# abre com o foco nas usinas (27/11/2026, Levi: "Eu quero que abra focado nas usinas [...] ênfase em usinas"): a
@@ -146,12 +154,11 @@
         <span class="eqtv-conta">{% for k in contagem %}<span class="eqtv-conta-i eqtv-conta-i--{{ k.id }}"><b>{{ k.n }}</b><span><strong>{{ k.rotulo }}</strong><small>{{ k.explica }}</small></span></span>{% endfor %}</span>
         <div class="cn-seg eqtv-tipo" role="group" aria-label="O que o mapa mostra">
           <button type="button" data-tv-tipo="usinas" aria-pressed="true"><i class="ph ph-solar-panel" aria-hidden="true"></i>Usinas</button>
-          <button type="button" data-tv-tipo="chuva" aria-pressed="false"><i class="ph ph-cloud-rain" aria-hidden="true"></i>Chuva</button>
+          <button type="button" data-tv-tipo="clima" aria-pressed="false"><i class="ph ph-cloud-lightning" aria-hidden="true"></i>Clima</button>
           <button type="button" data-tv-tipo="equipes" aria-pressed="false"><i class="ph ph-users-three" aria-hidden="true"></i>Equipes</button>
         </div>
         <button type="button" class="gc-btn gc-btn--primario eqtv-brasil" data-tv-brasil hidden><i class="ph ph-arrows-out" aria-hidden="true"></i>Brasil inteiro</button>
         <a class="gc-btn gc-btn--contorno eqtv-sair-mapa" href="{{ url_for('torre_campo.equipe', **q_sair) }}"><i class="ph ph-x" aria-hidden="true"></i>Sair</a>
-        <span class="eqtv-gira" data-tv-gira aria-hidden="true"></span>
       </header>
       <div class="eq-quadro eqtv-quadro">
         {% include "campo/_equipe_mapa_ml.html" %}
@@ -161,10 +168,8 @@
           <button type="button" data-tv-zoom="mais" aria-label="Aproximar" title="Aproximar"><i class="ph ph-plus" aria-hidden="true"></i></button>
           <button type="button" data-tv-zoom="menos" aria-label="Afastar" title="Afastar"><i class="ph ph-minus" aria-hidden="true"></i></button>
         </div>
-        <div class="eqtv-desloc" aria-label="Equipes em deslocamento">
-          <h3>Equipes em deslocamento</h3>
-          <ul>{% for d in deslocamentos %}<li><span><b>{{ d.nome }}</b>{% if d.saiu %} · saiu {{ d.saiu }}{% endif %}<small>{{ 'para ' ~ d.para if d.para else 'destino não programado' }}</small></span>{% if d.chega %}<em>chega {{ d.chega }}</em>{% endif %}</li>{% else %}<li class="eqtv-desloc-vazio">Ninguém em deslocamento agora.</li>{% endfor %}</ul>
-        </div>
+        {# o quadro "Equipes em deslocamento" no canto do mapa saiu em 01/12/2026 (Levi: "Não precisa dessa informação porque
+           eu já tenho técnicos agora. E está sempre puxando o último ponto"); a rota tracejada até a usina segue no mapa #}
       </div>
     </section>
     {# à direita, as ocorrências mais recentes do COS e o técnico de cada uma (27/11/2026, Levi: "mostrar as ocorrências

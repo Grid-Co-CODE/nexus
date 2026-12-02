@@ -620,6 +620,13 @@ Ignora esse monitoramento que já existe no nexus" (a Performance › Tempo real
   - Ao vivo como a tela normal (o corpo a cada 30 s pelo `nexusPedir`), com o relógio de Brasília, a tela acesa (Wake
     Lock, onde o navegador deixa) e os controles (tela cheia, sair) só ao mexer o mouse.
 
+- **Só as com alarme, para o vídeo wall do Mapa de equipe** (01/12/2026, `monitoramento.alarmes`): o Levi pôs esta visão
+  nas 2 telas da direita da parede do Mapa de equipe ("faça uma visão só que está com problema"). A régua é a desta tela
+  (`anormal`: a parada, a sem comunicação, a sem leitura nova) mais o **inversor fora** (`alarme`): a usina GERANDO com
+  menos inversores respondendo que o total, pela contagem da própria Ronda COS (`inversores_online`/`inversores_total`);
+  o STANDBY não é alarme. Cada usina conta uma vez, no alarme mais grave (parada, sem comunicação, inversor, leitura
+  velha). Os clientes em ordem alfabética (`dobrar`, o acento não pesa), cada um com o total (`usinas`, `com_alarme`,
+  `por_alarme`, `kw_agora`). Quem desenha é `torres/campo/equipe_tela._monitoramento_tv`; mudou a régua aqui, muda lá.
 ## Console e Conferência de OS: a Ronda COS dentro do Nexus (12/11/2026)
 
 O dono, no protótipo do COS: as duas telas da Ronda COS no menu do COS, dentro do Nexus. **Só a moldura**

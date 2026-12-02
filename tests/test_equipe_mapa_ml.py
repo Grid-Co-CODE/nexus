@@ -291,7 +291,7 @@ def test_fora_do_video_wall_a_escolha_do_fundo_fica_guardada():
     a página (test_equipe_tv_e_percurso_27_11). Fora do vídeo wall a escolha segue guardada no navegador; no vídeo wall
     ela não é gravada."""
     js = (Path(__file__).resolve().parent.parent / "nexus" / "static" / "campo-mapa.js").read_text(encoding="utf-8")
-    assert re.search(r'var fundoBase = D\.satelite \? \(D\.tv \? "satelite" : guardado\("nexus\.equipe\.base", "mapa"\)\) : "mapa";', js)
+    assert re.search(r'var fundoBase = D\.satelite \? \(D\.tv \? "auto" : guardado\("nexus\.equipe\.base", "mapa"\)\) : "mapa";', js)
     clique = js[js.index('closest("[data-eq-base]")'):]
     clique = clique[:clique.index("aplicarBase(); return;")]
     assert re.search(r'if \(!D\.tv\) guardar\("nexus\.equipe\.base", fundoBase\)', clique)

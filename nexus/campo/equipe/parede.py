@@ -17,16 +17,23 @@ from ...comando import usinas as CU
 from . import situacao as SI
 from ...cos import andamento as AND
 
-# os grupos na ordem do painel (a do mockup: usina desligada, inversores, rede; depois comunicação e as outras):
-# (id, título, rótulo curto do número de cima, tom)
-GRUPOS = (("parada", "Usina parada", "Usina parada", "critico"),
-          ("inversor", "Inversores desligados", "Inversor fora", "alerta"),
-          ("rede", "Rede concessionária", "Rede", "critico"),
-          ("com", "Sem comunicação", "Comunicação", "semcom"),      # o roxo de Comando > Usinas (12/11/2026)
-          ("outras", "Outras ocorrências", "Outras", "alerta"))
-# a pior ocorrência da usina decide o grupo do cartão: o crítico primeiro (a parada antes da rede), depois a atenção
-# (o inversor antes das outras) e a comunicação por último, como o Agora de Comando > Usinas pinta a usina
-_GRAVIDADE = {"parada": 0, "rede": 1, "inversor": 2, "outras": 3, "com": 4}
+# os grupos, na ordem dos números de cima e da lista (01/12/2026, Levi: "A gente pode ser um pouco mais direto, assim.
+# Usina parada, comunicação, inversor fora [...] O que é rede? Rede também tem a ver com comunicação"): (id, título da
+# lista, rótulo do número, tom, o que o número engloba). Até 01/12/2026 havia o grupo "Rede concessionária" ao lado da
+# usina parada, e ele lia como rede de comunicação: a usina sem energia da concessionária está PARADA, e entrou nas
+# Paradas com a causa no cartão. O "Inversor fora" virou "Inversor ou string": no ar, em 01/12/2026, a maioria dos 24
+# cartões era falha de corrente em strings, com o inversor ligado
+GRUPOS = (("parada", "Usinas paradas", "Paradas", "critico", ""),
+          ("com", "Sem comunicação", "Sem comunicação", "semcom", "o COS não enxerga a usina ou parte dela"),
+          ("inversor", "Inversor ou string", "Inversor ou string", "alerta", "a usina gera, com inversor ou string em falha"),
+          ("outras", "Outras ocorrências", "Outras", "alerta", "trackers, ventilação, manutenção e o resto"))
+# a pior ocorrência da usina decide o grupo do cartão: a parada primeiro, depois a atenção (o inversor antes das outras)
+# e a comunicação por último, como o Agora de Comando > Usinas pinta a usina. Cada usina conta UMA vez, na pior
+_GRAVIDADE = {"parada": 0, "inversor": 2, "outras": 3, "com": 4}
+CONCESSIONARIA = "Sem energia da concessionária"
+# o rótulo de UMA ocorrência (a linha das ocorrências mais recentes): o singular do grupo
+ROTULO_DA_OCORRENCIA = {"parada": "Usina parada", "com": "Sem comunicação", "inversor": "Inversor ou string",
+                        "outras": "Outra ocorrência"}
 
 
 def grupo(oc: dict) -> str:
@@ -34,14 +41,20 @@ def grupo(oc: dict) -> str:
     g, _rot = CU.classificar(oc)
     falha, prob = CU._norm(oc.get("tipo_falha")), CU._norm(oc.get("problema"))
     if g == "critico":
-        # a Rede concessionária é o grupo `rede` do placar da própria Ronda COS (a regra de lá; o religamento de uma
-        # usina que a rede derrubou também é dela), ou a falha que diz concessionária
-        return "rede" if prob == "rede" or "concessionaria" in falha else "parada"
+        # a falta de energia da concessionária também para a usina (01/12/2026): é uma parada, com a causa à parte
+        return "parada"
     if g == "sem_com":
         return "com"
     if "inversor" in falha or prob == "inv":
         return "inversor"
     return "outras"
+
+
+def da_concessionaria(oc: dict) -> bool:
+    """A usina parada por falta de energia da concessionária: o grupo `rede` do placar da própria Ronda COS (a regra de
+    lá; o religamento de uma usina que a rede derrubou também é dela), ou a falha que diz concessionária."""
+    falha, prob = CU._norm(oc.get("tipo_falha")), CU._norm(oc.get("problema"))
+    return grupo(oc) == "parada" and (prob == "rede" or "concessionaria" in falha)
 
 
 def duracao(minutos: int) -> str:
@@ -104,7 +117,8 @@ def _cartao(uid: str, ocs: list[dict], nome: str, ficha: dict, agora: datetime) 
     nota = o.get("ultima_nota") or None
     os_ = str(o.get("os") or "")
     etapa = str(o.get("etapa") or "").strip()
-    return {"uid": uid, "grupo": grupo(o), "codigo": _codigo(o, ficha), "nome": nome, "mwp": _mwp(ficha),
+    return {"uid": uid, "grupo": grupo(o), "causa": CONCESSIONARIA if da_concessionaria(o) else "",
+            "codigo": _codigo(o, ficha), "nome": nome, "mwp": _mwp(ficha),
             "falha": " · ".join([falha] + equip), "minutos": minutos, "dur": duracao(minutos),
             "nota": f"{_hora(nota.get('quando'), agora)} · {nota.get('texto')}".strip(" ·") if nota and nota.get("texto") else "",
             "os": f"OS {os_}" if os_.isdigit() else "ainda sem OS", "etapa": etapa, "etapa_tom": tom_da_etapa(etapa),
@@ -112,22 +126,28 @@ def _cartao(uid: str, ocs: list[dict], nome: str, ficha: dict, agora: datetime) 
 
 
 def montar(cos: dict | None, uids, nome_de, ficha_de, agora: datetime) -> dict:
-    """O painel: {"ligada", "leitura" ("HH:MM" da fotografia mais velha), "kpis" [{"id", "rotulo", "n", "tom"}], "grupos"
+    """O painel: {"ligada", "leitura" ("HH:MM" da fotografia mais velha), "total" (as usinas com ocorrência aberta, cada uma
+    uma vez), "kpis" [{"id", "rotulo", "n", "tom", "nota"}] (um por grupo: a soma é o total), "grupos"
     [{"id", "nome", "tom", "cartoes"}] (só os que têm cartão), "rodape" {"sem_ocorrencia", "sem_leitura"}}. `cos` =
     {"ocs": {usina_id: [ocorrências]}, "lidas", "leitura"} (None = o COS não respondeu); `uids` = as usinas do mapa (as
     de fora, sem coordenada, ficam de fora do painel também, para os números baterem com o mapa)."""
     if cos is None:
-        return {"ligada": False, "leitura": "", "kpis": [], "grupos": [], "rodape": {}}
+        return {"ligada": False, "leitura": "", "total": 0, "kpis": [], "grupos": [], "rodape": {}}
     ocs = {str(k): v for k, v in (cos.get("ocs") or {}).items() if v}
     lidas = {str(x) for x in cos.get("lidas") or ()}
     uids = [str(u) for u in uids]
     cartoes = [_cartao(u, ocs[u], nome_de(u), ficha_de(u) or {}, agora) for u in uids if u in lidas and u in ocs]
     por_grupo = {g[0]: sorted((c for c in cartoes if c["grupo"] == g[0]), key=lambda c: -c["minutos"]) for g in GRUPOS}
-    kpis = [{"id": "abertas", "rotulo": "Abertas", "n": len(cartoes), "tom": ""}]
-    kpis += [{"id": gid, "rotulo": curto, "n": len(por_grupo[gid]), "tom": tom} for gid, _n, curto, tom in GRUPOS]
-    return {"ligada": True, "leitura": str(cos.get("leitura") or ""), "kpis": kpis,
+    # a Paradas diz de onde vem: na usina ou sem energia da concessionária
+    conc = sum(1 for c in por_grupo["parada"] if c["causa"])
+    na_usina = len(por_grupo["parada"]) - conc
+    nota_parada = " · ".join(x for x in ((f"{na_usina} na usina" if na_usina else ""),
+                                         (f"{conc} sem energia da concessionária" if conc else "")) if x)
+    kpis = [{"id": gid, "rotulo": curto, "n": len(por_grupo[gid]), "tom": tom,
+             "nota": nota_parada if gid == "parada" else nota} for gid, _n, curto, tom, nota in GRUPOS]
+    return {"ligada": True, "leitura": str(cos.get("leitura") or ""), "total": len(cartoes), "kpis": kpis,
             "grupos": [{"id": gid, "nome": nome, "tom": tom, "cartoes": por_grupo[gid]}
-                       for gid, nome, _c, tom in GRUPOS if por_grupo[gid]],
+                       for gid, nome, _c, tom, _nota in GRUPOS if por_grupo[gid]],
             "rodape": {"sem_ocorrencia": sum(1 for u in uids if u in lidas and u not in ocs),
                        "sem_leitura": sum(1 for u in uids if u not in lidas)}}
 
@@ -145,8 +165,8 @@ NOME_DO_GRUPO = {g[0]: g[1] for g in GRUPOS}
 # ver a legenda num bloco à parte: "unir o texto [...] com esse usinas, alarmes e equipes e tentar deixar o texto mais
 # resumido, porque deixou o mapa pequeno"). É a régua de `comando.usinas.classificar`: mudou lá, muda aqui.
 # (id, rótulo, o que engloba)
-CONTAGEM = (("critico", "críticas", "usina desligada, rede ou religamento"),
-            ("alerta", "em atenção", "inversor, tracker ou string"),
+CONTAGEM = (("critico", "críticas", "parada, concessionária ou religamento"),
+            ("alerta", "em atenção", "inversor, string, tracker e outras"),
             ("semcom", "sem comunicação", "o COS não enxerga a usina"),
             ("ok", "normais", "sem ocorrência aberta"),
             ("neutro", "sem leitura", "o COS não trouxe a usina"))
@@ -208,7 +228,8 @@ def ocorrencias_recentes(cos: dict | None, uids, nome_de, ficha_de, tecnicos: di
                 "uid": uid, "usina": nome_de(uid), "codigo": _codigo(o, ficha_de(uid) or {}),
                 "quando": _hora(o.get("abertura"), agora) if abriu else "",
                 "ha": duracao(int((agora - abriu).total_seconds() // 60)) if abriu else "",
-                "texto": f"{NOME_DO_GRUPO[g]}: {falha}", "os": f"OS {os_}" if os_.isdigit() else "ainda sem OS",
+                "texto": f"{CONCESSIONARIA if da_concessionaria(o) else ROTULO_DA_OCORRENCIA[g]}: {falha}",
+                "os": f"OS {os_}" if os_.isdigit() else "ainda sem OS",
                 "nota": f"{_hora(nota.get('quando'), agora)} · {nota.get('texto')}".strip(" ·") if nota.get("texto") else "",
                 "tom": TOM_DO_GRUPO[g], "tecnicos": list(tecnicos.get(uid) or []),
                 # a etapa da Ronda COS (01/12/2026: o painel da usina a mostra, como o cartão do vídeo wall)

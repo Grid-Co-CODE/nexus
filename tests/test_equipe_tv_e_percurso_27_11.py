@@ -33,7 +33,7 @@ def _funcao(js: str, nome: str) -> str:
 def test_no_video_wall_o_satelite_e_fixo():
     """O vídeo wall abre e fica no satélite (sem o botão Mapa | Satélite); fora dele, a escolha segue guardada."""
     js = _js("campo-mapa.js")
-    assert re.search(r'var fundoBase = D\.satelite \? \(D\.tv \? "satelite" : guardado\("nexus\.equipe\.base", "mapa"\)\) : "mapa";', js)
+    assert re.search(r'var fundoBase = D\.satelite \? \(D\.tv \? "auto" : guardado\("nexus\.equipe\.base", "mapa"\)\) : "mapa";', js)
     tpl = (RAIZ.parent / "torres" / "campo" / "templates" / "campo" / "_equipe_mapa_ml.html").read_text(encoding="utf-8")
     seg = tpl[tpl.index('aria-label="Fundo do mapa"') - 200:tpl.index('aria-label="Fundo do mapa"')]
     assert "{% if not mapa_js.tv %}" in seg, "no vídeo wall o Mapa | Satélite não aparece: o satélite é fixo"
@@ -183,5 +183,7 @@ def test_o_video_wall_tem_os_botoes_de_zoom_no_canto():
     assert ".eqtv-zoom{position:absolute;top:12px;right:12px;" in css
     js = _js("campo-mapa.js")
     passo = _funcao(js, "tvZoomBotao")
-    assert "mapa.cameraForBounds(BRASIL" in passo and "tvVoltar()" in passo and "clearInterval(TV.giro)" in passo
+    # sem giro e sem a volta sozinha desde 01/12/2026 (Levi: "Eu quero conseguir clicar e ficar fixo ali")
+    assert "mapa.cameraForBounds(BRASIL" in passo and "tvVoltar()" in passo and "TV.giro" not in passo
+    assert "setTimeout(tvVoltar" not in _js("campo-mapa.js") and "tvGirar" not in _js("campo-mapa.js")
     assert 'e.target.closest("[data-tv-zoom]")' in js

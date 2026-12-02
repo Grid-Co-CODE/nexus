@@ -2336,6 +2336,59 @@ da tabela; as ocorrências da usina; o registro antes da posição, os mais pert
 velho, no máximo 5 e sem a pessoa de teste, sem o registro, a usina que não existe, o aviso, a chuva e o radar fora, a
 lista pelo Agora, sem o COS, quem vê; a troca no lugar e o JSON do mapa com a usina escolhida).
 
+### O vídeo wall redesenhado (01/12/2026, à noite)
+
+**Para que serve e quem pediu.** O Levi, olhando o vídeo wall no ar, pediu de uma vez (e aprovou o exemplo da bancada com
+"Eu aprovo", tirando só o quadro de deslocamento): os focos de fora do país não aparecem; o aviso do INMET só com as
+linhas; "Clima" no lugar de "Chuva"; as bolinhas das usinas redesenhadas; o mapa neutro, com o satélite só no zoom; sem
+o giro; as colunas trocadas; e, no lugar de "Usinas com problema agora", a visão do **Monitoramento** só com o que tem
+alarme, por cliente, nas 2 telas da direita.
+
+- **O clima por baixo da máscara** (`campo-mapa.js`, `nossas`): os avisos, os focos e os anéis entram ANTES da camada
+  `fora` (a máscara cheia do mundo fora do Brasil). Caso: "tá pegando uns pontos de um possível incêndio fora do país [...]
+  pontos vermelhos no fundo preto". Vale também na tela.
+- **O aviso só com as linhas** (`avisos-linha`, `preenche`): o contorno na cor do nível (cheio o que vale agora, tracejado
+  o que vai começar) e o preenchimento SÓ no laranja (Perigo, 0,2) e no vermelho (Grande perigo, 0,28); o amarelo (Perigo
+  potencial) fica só na linha. Até ali, todo aviso em vigor tinha o mesmo véu de 0,24 ("uma sombra amarelada e umas
+  linhas [...] Deixa só as linhas [...] para mostrar ali o que tá laranja, o que não tá"). Vale também na tela.
+- **"Clima" no lugar de "Chuva"** no vídeo wall (o tipo `clima`: o radar, os avisos e os focos; "Nem sempre é chuva, né?
+  Às vezes tem incêndio também"). A escala do radar segue dizendo "Chuva" (ela é da chuva).
+- **O mapa neutro e o satélite no zoom** (só no vídeo wall): a paleta da TV é cinza (`paleta`, `if (D.tv)`: a terra sem
+  a mata verde, as vias e divisas cinza; o verde só na borda do Brasil), e o fundo é `auto`: o satélite da Esri entra do
+  zoom 8 ao 9,5 (`ZOOM_SAT`) e não pede bloco abaixo do 8. Até ali a TV era fixa no satélite e o Brasil inteiro ficava
+  verde ("O mapa todo verde [...] essa visão de satélite a gente pode ter quando for dar zoom. Mas quando não for dar zoom,
+  fica uma cor neutra"). Os botões Mapa | Satélite ainda trocam na mão. Na bancada não há a chave da Esri: o satélite só
+  se vê no ar.
+- **As bolinhas** (`usinas-bola`): a crítica grande, com o fio claro (`--papel`); a atenção e a sem comunicação médias; a
+  normal pequena, apagada e sem contorno; a sem leitura só o aro cinza. Sem anel pulsando (a regra de 12/11 segue).
+- **Sem giro**: o tipo (Usinas, Clima, Equipes) e o zoom ficam até alguém mudar ("tira esse negócio de ciclo [...] Eu quero
+  conseguir clicar e ficar fixo ali"); saíram o giro de 20 s, a barrinha dele e a volta sozinha ao Brasil em 45 s. A
+  visão de abertura pode vir no endereço (`?tipo=clima` ou `?tipo=equipes`). A releitura dos dados de 2 em 2 min segue.
+- **As colunas trocadas** (só o CSS; o HTML na mesma ordem): na de 1 tela, as ocorrências e os técnicos à esquerda, o
+  mapa no meio e o Monitoramento à direita; na de 6, as ocorrências (em cima) e os técnicos (embaixo) nas 2 telas da
+  esquerda e o Monitoramento nas 2 da direita.
+- **O Monitoramento com alarme** (`_monitoramento_tv`, `cos/monitoramento.alarmes`; regras em `nexus/torres/cos/CLAUDE.md`,
+  "Só as com alarme"): a MESMA leitura da tela Monitoramento do COS (o kW ao vivo do SCADA Grid e do SunOP pelo
+  Andamento), só as usinas com alarme, por cliente. Os números são os que o Levi pediu ("Usina parada, comunicação,
+  inversor fora"): Paradas (vermelho), Sem comunicação e Inversor fora (amarelo), Sem leitura nova (cinza), o total de
+  usinas com alarme sobre as monitoradas e o "gerando agora"; cada usina conta UMA vez, no alarme mais grave. Cada
+  cliente traz o total dele (as usinas, quantas com alarme, de que tipo, o kW), em ORDEM ALFABÉTICA ("Tenta mostrar um
+  total por cliente. E aí a gente vai por ordem alfabética"). O que não cabe vira **páginas de 10 s** que recomeçam
+  (`paginar` no `campo-videowall.js`: a página quebra entre clientes, e o cliente maior que a tela entre cartões; cada
+  página esconde o pedaço que é da seguinte, `eqtv-fora`). O cartão da usina leva ao zoom no mapa pelo código curto do
+  cadastro. Sem a fonte do Andamento ligada, o painel diz. O painel das ocorrências por grupo (`eqtv-cos`) saiu do
+  vídeo wall; a ocorrência do COS segue nas Ocorrências mais recentes.
+- **O grupo "Rede" virou causa dentro das Paradas** (`parede.py`): "O que é rede? Rede também tem a ver com comunicação" (é
+  a falta de energia da concessionária, que para a usina). `grupo()` devolve "parada" e `da_concessionaria()` diz a
+  causa; a ocorrência mais recente lê "Sem energia da concessionária: ...". O "Inversor fora" das ocorrências virou
+  "Inversor ou string" (no ar, em 01/12/2026, a maioria eram falhas de string com o inversor ligado). Os números do painel
+  das ocorrências (`montar`: `total` e um por grupo, a Paradas com "N na usina · N sem energia da concessionária") ficaram
+  prontos, mas o painel saiu do vídeo wall.
+- **O quadro "Equipes em deslocamento"** no canto do mapa saiu ("Não precisa dessa informação porque eu já tenho técnicos
+  agora. E está sempre puxando o último ponto"); a rota tracejada até a usina de destino segue no mapa.
+- Prova: `tests/test_equipe_videowall_monitoramento_01_12.py` e os testes do vídeo wall de antes, atualizados. Na bancada
+  (dados de exemplo no Monitoramento, `mon_falso.py` no scratchpad), medido: as páginas trocam sem cartão cortado.
+
 ### O vídeo wall de 6 telas (01/12/2026)
 
 **Para que serve.** A parede do COS com 6 telas, 3 em cima e 3 embaixo, num PC com 6 saídas de vídeo. Levi, 01/12/2026:

@@ -19,8 +19,9 @@ def test_seis_telas_em_3x2(cliente, pontos, setor, com_mapa_base, monkeypatch): 
     st, html = _html(_entrar(cliente, EMAIL[PCM]), query_string={"tv": "1", "telas": "6"})
     assert st == 200 and 'class="eqtv eqtv--seis"' in html
     meio = html.split('<main class="eqtv-meio eqtv-seis">', 1)[1]
-    # a esquerda o que está em aberto, o meio o mapa, a direita as ocorrências em cima e os técnicos embaixo
-    posicoes = [meio.index(x) for x in ('class="eqtv-cos"', 'class="eqtv-mapa"', 'eqtv-tl eqtv-tl--oc', 'eqtv-tl eqtv-tl--tec')]
+    # o HTML: o Monitoramento com alarme, o mapa, as ocorrências e os técnicos (a posição na parede é do CSS: desde
+    # 01/12/2026 as ocorrências e os técnicos à esquerda e o Monitoramento nas 2 telas da direita)
+    posicoes = [meio.index(x) for x in ('class="eqtv-mon"', 'class="eqtv-mapa"', 'eqtv-tl eqtv-tl--oc', 'eqtv-tl eqtv-tl--tec')]
     assert posicoes == sorted(posicoes)
     oc = meio.split("eqtv-tl eqtv-tl--oc", 1)[1].split("eqtv-tl eqtv-tl--tec", 1)[0]
     tec = meio.split("eqtv-tl eqtv-tl--tec", 1)[1]
@@ -34,7 +35,7 @@ def test_seis_telas_em_3x2(cliente, pontos, setor, com_mapa_base, monkeypatch): 
     mapa = meio.split('class="eqtv-mapa"', 1)[1].split("eqtv-tl eqtv-tl--oc", 1)[0]
     assert html.count('class="eqtv-hora"') == 1 and 'class="eqtv-hora"' in mapa and "eqtv-estado" in mapa
     assert 'href="/t/campo/equipe"' in mapa or "Sair" in mapa
-    # o mapa e o resto do vídeo wall de sempre (o giro, o Brasil inteiro, a contagem)
+    # o mapa e o resto do vídeo wall de sempre (o Brasil inteiro, a contagem)
     assert 'data-tv-tipo="usinas" aria-pressed="true"' in mapa and "data-tv-brasil" in mapa and "críticas" in mapa
 
 
@@ -58,7 +59,10 @@ def test_a_grade_3x2_sem_espaco_entre_as_telas():
     bloco = css.split(".eqtv-seis{", 1)[1].split("}", 1)[0]
     assert "grid-template-columns:repeat(3,minmax(0,1fr))" in bloco and "grid-template-rows:repeat(2,minmax(0,1fr))" in bloco
     assert "gap:0" in bloco
-    for regra in (".eqtv--seis .eqtv-cos{grid-column:1;grid-row:1 / span 2",
+    # 01/12/2026 (Levi: "Ocorrências mais recentes e técnicos agora vão para o lado esquerdo e usinas com problema agora
+    # vão para o lado direito"; e o Monitoramento no lugar delas: "vai pegar duas telas da direita")
+    for regra in (".eqtv--seis .eqtv-mon{grid-column:3;grid-row:1 / span 2",
                   ".eqtv--seis .eqtv-mapa{grid-column:2;grid-row:1 / span 2",
-                  ".eqtv--seis .eqtv-tl--oc{grid-column:3;grid-row:1", ".eqtv--seis .eqtv-tl--tec{grid-column:3;grid-row:2"):
+                  ".eqtv--seis .eqtv-tl--oc{grid-column:1;grid-row:1", ".eqtv--seis .eqtv-tl--tec{grid-column:1;grid-row:2",
+                  ".eqtv-tres > .eqtv-tl{grid-column:1;grid-row:1}", ".eqtv-tres > .eqtv-mon{grid-column:3;grid-row:1}"):
         assert regra in css, regra

@@ -31,14 +31,16 @@ FURTO = dict(tipo_falha="Furto", problema="furto")
 
 
 def test_o_grupo_de_cada_ocorrencia_pela_regua_do_comando():
-    """O grupo do painel refina a régua de Comando > Usinas (`classificar`): o crítico que é falta de energia da rede vai
-    à Rede concessionária, o outro crítico é usina parada (o religamento em campo também); o inversor, a comunicação e o
-    que sobra (furto, outra corretiva) têm o grupo deles."""
-    assert PA.grupo(_oc(5, **PARADA)) == "parada"
+    """O grupo do painel refina a régua de Comando > Usinas (`classificar`): todo crítico é usina parada (o religamento
+    em campo também); o inversor, a comunicação e o que sobra (furto, outra corretiva) têm o grupo deles. Desde 01/12/2026
+    a falta de energia da concessionária é uma PARADA, com a causa à parte (Levi: "O que é rede? Rede também tem a ver com
+    comunicação": o grupo "Rede concessionária" lia como rede de comunicação)."""
+    assert PA.grupo(_oc(5, **PARADA)) == "parada" and not PA.da_concessionaria(_oc(5, **PARADA))
     assert PA.grupo(_oc(5, tipo_falha="Atuação de proteção", problema="")) == "parada"
-    assert PA.grupo(_oc(5, **REDE)) == "rede"
-    # o religamento de uma usina que a rede derrubou é Rede concessionária, como o placar da Ronda COS a conta
-    assert PA.grupo(_oc(5, tipo_tarefa="Religamento", tipo_falha="Desligamento de usina", problema="rede")) == "rede"
+    assert PA.grupo(_oc(5, **REDE)) == "parada" and PA.da_concessionaria(_oc(5, **REDE))
+    # o religamento de uma usina que a rede derrubou é da concessionária, como o placar da Ronda COS a conta
+    religa = _oc(5, tipo_tarefa="Religamento", tipo_falha="Desligamento de usina", problema="rede")
+    assert PA.grupo(religa) == "parada" and PA.da_concessionaria(religa)
     assert PA.grupo(_oc(5, **INVERSOR)) == "inversor"
     assert PA.grupo(_oc(5, **COM)) == "com"
     assert PA.grupo(_oc(5, **FURTO)) == "outras"
@@ -63,11 +65,15 @@ def test_o_painel_um_cartao_por_usina_no_grupo_da_pior():
     p = PA.montar(cos, uids=["7", "8", "9", "10", "11"], nome_de=lambda u: f"Usina {u}",
                   ficha_de=lambda u: fichas.get(int(u), {}), agora=AGORA)
     assert p["ligada"] and p["leitura"] == "23:37"
-    # a usina 12 não está no mapa (sem coordenada): fica fora do painel e das contas
-    assert [(k["id"], k["n"]) for k in p["kpis"]] == [("abertas", 3), ("parada", 1), ("inversor", 1), ("rede", 1),
-                                                      ("com", 0), ("outras", 0)]
-    assert [g["id"] for g in p["grupos"]] == ["parada", "inversor", "rede"]           # só os grupos com cartão
-    c = p["grupos"][0]["cartoes"][0]
+    # a usina 12 não está no mapa (sem coordenada): fica fora do painel e das contas. Os números (01/12/2026, Levi: "Usina
+    # parada, comunicação, inversor fora [...] esse aberto, tá somando tudo?"): um por grupo, e a soma é o total
+    assert p["total"] == 3
+    assert [(k["id"], k["n"]) for k in p["kpis"]] == [("parada", 2), ("com", 0), ("inversor", 1), ("outras", 0)]
+    assert p["kpis"][0]["nota"] == "1 na usina · 1 sem energia da concessionária"
+    assert [g["id"] for g in p["grupos"]] == ["parada", "inversor"]                     # só os grupos com cartão
+    # nas paradas, a mais antiga primeiro: a da concessionária (6 d), com a causa no cartão
+    conc, c = p["grupos"][0]["cartoes"]
+    assert (conc["dur"], conc["causa"]) == ("6 d", "Sem energia da concessionária") and c["causa"] == ""
     assert (c["codigo"], c["nome"], c["mwp"], c["dur"], c["os"], c["mais"]) == \
         ("APR100", "Usina 7", "3,2 MWp", "2 h 12", "OS 18858", 1)
     assert c["falha"] == "Queda total, trip 27" and c["nota"] == "11/11 23:48 · Equipe a caminho"           # de outro dia: com a data
@@ -76,7 +82,6 @@ def test_o_painel_um_cartao_por_usina_no_grupo_da_pior():
     assert (c["codigo"], c["mwp"], c["dur"], c["os"], c["etapa_tom"]) == ("RDR200", "0,9 MWp", "1 d 4 h", "ainda sem OS",
                                                                           "alerta")
     assert c["falha"] == "Sem gerar · Inversor 3"
-    assert p["grupos"][2]["cartoes"][0]["dur"] == "6 d"
     assert p["rodape"] == {"sem_ocorrencia": 1, "sem_leitura": 1}
 
 
@@ -88,7 +93,7 @@ def test_a_ordem_no_grupo_e_a_mais_antiga_primeiro():
 
 def test_sem_a_leitura_do_cos_o_painel_diz():
     p = PA.montar(None, uids=["1"], nome_de=str, ficha_de=lambda u: {}, agora=AGORA)
-    assert not p["ligada"] and p["grupos"] == [] and p["kpis"] == []
+    assert not p["ligada"] and p["grupos"] == [] and p["kpis"] == [] and p["total"] == 0
 
 
 # ── a rota ────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -104,15 +109,15 @@ def test_o_video_wall_abre_sem_a_casca_com_o_painel_e_o_mapa(cliente, pontos, se
     st, html = _html(_entrar(cliente, EMAIL[PCM]), query_string={"tv": "1"})
     assert st == 200 and "data-eq-tv" in html
     assert 'class="casca' not in html and "ph-sidebar-simple" not in html                 # sem o menu do Nexus
-    painel = html.split('class="eqtv-cos"', 1)[1].split('class="eqtv-mapa"', 1)[0]
-    assert "Usinas com problema agora" in painel and "leitura 11:40" in painel
-    assert "Usina parada" in painel and "ALF100" in painel and "Queda total" in painel
-    assert "1 usina sem ocorrência aberta no COS" in painel
+    # desde 01/12/2026 o painel do lado é o Monitoramento com alarme; a ocorrência do COS segue nas mais recentes, com o
+    # rótulo da ocorrência (o singular do grupo)
+    assert 'class="eqtv-cos"' not in html and 'class="eqtv-mon"' in html
+    tl = html.split('eqtv-visao" data-tv-visao-so="ocorrencias"', 1)[1]
+    assert "ALF100" in tl and "Usina parada: Queda total" in tl
     d = _dados(html)
     assert d["modo"] == "tecnicos" and d["tv"] is True and d["tecnicos"]
-    # a tela se atualiza sozinha a cada 2 minutos (com e sem JavaScript) e a lista que não cabe rola sozinha
+    # a tela se atualiza sozinha a cada 2 minutos (com e sem JavaScript)
     assert 'data-recarrega-s="120"' in html and '<meta http-equiv="refresh" content="120">' in html
-    assert "data-eqtv-rola" in html
     # cada abertura (e cada atualização) do vídeo wall é um acesso no registro da LGPD, como a do mapa
     assert [a["acao"] for a in _acessos(pontos)] == ["abriu_mapa"]
 
@@ -133,5 +138,5 @@ def test_sem_o_cos_o_painel_diz_e_o_mapa_segue(cliente, pontos, setor, com_mapa_
     from nexus.torres.campo import equipe_tela as ET
     monkeypatch.setattr(ET, "_cos_por_usina", lambda b: None)
     st, html = _html(_entrar(cliente, EMAIL[PCM]), query_string={"tv": "1"})
-    painel = html.split('class="eqtv-cos"', 1)[1].split('class="eqtv-mapa"', 1)[0]
-    assert st == 200 and "Sem a leitura do COS" in painel and _dados(html)["usinas"]
+    tl = html.split('eqtv-visao" data-tv-visao-so="ocorrencias"', 1)[1]
+    assert st == 200 and "Sem a leitura do COS agora" in tl and _dados(html)["usinas"]

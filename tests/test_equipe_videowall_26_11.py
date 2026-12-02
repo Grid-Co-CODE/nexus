@@ -124,25 +124,27 @@ def test_o_video_wall_em_tres_colunas(cliente, pontos, setor, com_mapa_base, mon
     _cos_falso(monkeypatch)
     st, html = _html(_entrar(cliente, EMAIL_T[PCM]), query_string={"tv": "1"})
     assert st == 200
-    cos = html.split('class="eqtv-cos"', 1)[1].split('class="eqtv-mapa"', 1)[0]
+    mon = html.split('class="eqtv-mon"', 1)[1].split('class="eqtv-mapa"', 1)[0]
     mapa = html.split('class="eqtv-mapa"', 1)[1].split('class="eqtv-tl"', 1)[0]
     tl = html.split('class="eqtv-tl"', 1)[1]
-    # à esquerda, a usina com problema e o técnico que está nela (a Naira, a 0,8 km da Alfa, primeira posição do dia)
-    assert "Queda total" in cos and "Naira Teste na usina desde" in cos and 'data-tv-uid="7"' in cos
-    # no meio, o tipo do mapa (gira a cada 20 s), o Brasil inteiro e o Sair sempre à vista, e a contagem
-    # 27/11/2026 (Levi: "Eu quero que abra focado nas usinas [...] ênfase em usinas"): o 1º tipo é Usinas, e abre nele
-    for tipo in ("usinas", "chuva", "equipes"):
+    # 01/12/2026: no lugar do painel das ocorrências por grupo, o Monitoramento com alarme (aqui sem a fonte ligada: diz)
+    assert 'class="eqtv-cos"' not in html and "Usinas com alarme agora" in mon and "não está ligada" in mon
+    # no meio, o tipo do mapa (sem giro desde 01/12/2026), o Brasil inteiro e o Sair sempre à vista, e a contagem
+    # 27/11/2026 (Levi: "Eu quero que abra focado nas usinas [...] ênfase em usinas"): o 1º tipo é Usinas, e abre nele;
+    # 01/12/2026: "Clima" no lugar de "Chuva" ("Nem sempre é chuva, né? Às vezes tem incêndio também")
+    for tipo in ("usinas", "clima", "equipes"):
         assert f'data-tv-tipo="{tipo}"' in mapa
     assert 'data-tv-tipo="alarmes"' not in mapa and 'data-tv-tipo="usinas" aria-pressed="true"' in mapa
     assert "Usinas, alarmes e equipes" in mapa
     # o que cada cor engloba, junto da contagem no alto do mapa e curto (27/11/2026: a legenda separada encolhia o mapa)
     assert 'class="eqtv-legenda"' not in html
-    for termo in ("usina desligada", "inversor", "o COS não enxerga", "sem ocorrência aberta", "o COS não trouxe"):
+    for termo in ("parada, concessionária", "inversor", "o COS não enxerga", "sem ocorrência aberta", "o COS não trouxe"):
         assert termo in mapa, termo
     # a linha do tempo não rola sozinha (Levi: "não precisa ficar rolando automático não"): rola na mão
     assert "data-eqtv-rola-tl" not in html
-    assert "data-tv-brasil" in mapa and "data-tv-gira" in mapa and "Sair" in mapa
-    assert "críticas" in mapa and "normais" in mapa and "Equipes em deslocamento" in mapa
+    assert "data-tv-brasil" in mapa and "data-tv-gira" not in html and "data-tv-giro-s" not in html and "Sair" in mapa
+    # o quadro "Equipes em deslocamento" saiu (01/12/2026, Levi: "já tenho técnicos agora")
+    assert "críticas" in mapa and "normais" in mapa and "Equipes em deslocamento" not in html
     # à direita, as ocorrências mais recentes do COS com o técnico de cada uma (27/11/2026): a Naira na Alfa
     assert "Ocorrências mais recentes" in tl and "Queda total" in tl and "Naira Teste na usina desde" in tl
     assert "Eventos de hoje" not in tl and "chegou na usina" not in tl
@@ -159,6 +161,8 @@ def test_o_video_wall_em_tres_colunas(cliente, pontos, setor, com_mapa_base, mon
     # uma lista só, pelo horário, com a hora na lateral como as ocorrências (27/11/2026: "Não separe por tema")
     assert "eqtv-grupo-tit" not in tec and '<li class="eqtv-tl-item eqtv-tecv"' in tec and "<time>" in tec
     assert "ocorrência aberta: Usina parada" in tec and 'data-tv-pid="1"' in tec
+    # a usina com problema e o técnico nela (a Naira, a 0,8 km da Alfa) seguem nas ocorrências mais recentes
+    assert 'data-tv-uid="7"' in tl
     d = _dados(html)
     # o mapa do vídeo wall: o radar pelo Nexus, o que dizer de cada usina no zoom e o clima (avisos) para a vez da Chuva
     assert d["radar"]["lista"] == "/t/campo/equipe/radar.json" and d["radar"]["bloco"] == "/t/campo/equipe/radar/"

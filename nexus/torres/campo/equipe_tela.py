@@ -1192,8 +1192,41 @@ RECARREGA_TV_S = 120
 DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 
 
-# a troca do tipo do mapa do vídeo wall (Levi, 26/11/2026: "a cada 20 segundos vai mudar [...] alarmes, chuva e equipes")
-GIRO_TV_S = 20
+
+
+def _monitoramento_tv(b) -> dict:
+    """O Monitoramento com alarme do vídeo wall (01/12/2026, Levi: "na parte de monitoramento [...] tem os alarmes [...] faça
+    uma visão só que está com problema"): a MESMA leitura da tela Monitoramento do COS (`andamento.ler_geracao` e
+    `ler_curvas`, as cópias de 20 s e 60 s) e a régua `monitoramento.alarmes`. O clique na usina dá o zoom no mapa: o
+    código do cartão casa com o código curto do cadastro. Sem a fonte, ou sem a leitura, o painel diz; o resto vale."""
+    from ...cos import andamento as AND
+    from ...cos import monitoramento as MO
+    cfg = current_app.config
+    base = {"largura": MO.LARGURA, "altura": MO.ALTURA}
+    if not AND.fonte(cfg).ligada:
+        return {**base, "ligada": False}
+    try:
+        geracao, curvas = AND.ler_geracao(cfg), AND.ler_curvas(cfg)
+        p = MO.painel(geracao, curvas, AND.agora(), fixa=True)
+    except Exception as e:      # noqa: BLE001 — o Monitoramento é um painel: sem ele, o mapa e o resto seguem
+        _log.warning("equipe: o monitoramento do vídeo wall não abriu (%s)", type(e).__name__)
+        return {**base, "ligada": True, "erro": "a leitura do Monitoramento não abriu agora"}
+    if p is None:
+        return {**base, "ligada": True, "erro": geracao.erro or "sem a leitura da geração agora"}
+    a = MO.alarmes(p)
+    curto = lambda c: str(c or "").split("-")[-1].strip().upper()      # noqa: E731
+    uid_de = {curto(f.get("codigo")): str(uid) for uid, f in (b.por_id.items() if b is not None else ()) if f.get("codigo")}
+    for c in a["clientes"]:
+        for x in c["itens"]:
+            x["uid"] = uid_de.get(curto(x["codigo"]), "")
+    lido = p.gerado_em.astimezone(_BRT).strftime("%H:%M") if p.gerado_em else ""
+    avisos = list(p.avisos) + ([f"Leitura velha: {geracao.erro}"] if geracao.velha else [])
+    return {**base, "ligada": True, "erro": "", "a": a, "lido": lido, "avisos": avisos}
+
+
+def _kw_txt():
+    from ...cos import monitoramento as MO
+    return MO.kw_txt
 
 
 def _tela_tv(b, coords, nomes_usina, mapa_js, filtro, agora, linhas=(), eventos=()):
@@ -1237,15 +1270,16 @@ def _tela_tv(b, coords, nomes_usina, mapa_js, filtro, agora, linhas=(), eventos=
     contagem = PA.contagem({u["id"]: u.get("agora") for u in (mapa_js or {}).get("usinas") or ()})
     recentes = PA.ocorrencias_recentes(cos, list(coords), nome_de, ficha, tec, agora)
     # a visão dos técnicos (27/11/2026): a ocorrência da usina de cada um é a do cartão (a pior, pelo grupo)
-    oc_de = {str(c["uid"]): g["nome"] for g in painel.get("grupos") or () for c in g["cartoes"]}
+    oc_de = {str(c["uid"]): c.get("causa") or PA.ROTULO_DA_OCORRENCIA.get(g["id"], g["nome"])
+             for g in painel.get("grupos") or () for c in g["cartoes"]}
     visao_tec = PA.visao_tecnicos(list(linhas), list(eventos), oc_de, nome_de, agora)
     local = agora.astimezone(_BRT)
     # as 6 telas (01/12/2026, Levi: "uma vista para 6 telas [...] 3 em cima, 3 embaixo [...] o mapa pegaria as 2 do
     # meio"): a mesma tela na grade 3 x 2; sem o `telas=6`, a de 1 tela de sempre
     seis = str(request.args.get("telas") or "").strip() == "6"
     r = current_app.make_response(render_template(
-        "campo/equipe_tv.html", seis=seis, torre=TORRE, tela=TORRE.tela("equipe"), p=painel, mapa_js=mapa_js,
-        contagem=contagem, deslocamentos=desloc, recentes=recentes, visao_tec=visao_tec, giro_s=GIRO_TV_S,
+        "campo/equipe_tv.html", seis=seis, mon=_monitoramento_tv(b), kw_txt=_kw_txt(), torre=TORRE, tela=TORRE.tela("equipe"), p=painel, mapa_js=mapa_js,
+        contagem=contagem, deslocamentos=desloc, recentes=recentes, visao_tec=visao_tec,
         recarrega_s=RECARREGA_TV_S, hora=local.strftime("%H:%M"), data=f"{DIAS[local.weekday()]}, {local:%d/%m}",
         prazo=_prazo_da_tv(), q_sair=dict(filtro["q"]), link_chaves=bool(session.get("admin"))))
     r.headers["Cache-Control"] = "no-store"         # a posição de pessoas não fica na cópia do navegador nem de proxy
