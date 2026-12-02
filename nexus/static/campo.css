@@ -3044,7 +3044,7 @@ button.vg-al[aria-expanded="true"] .ph{transform:rotate(180deg)}
 .eqtv--seis{--eqtv-f:clamp(13px,1.1vh,48px);padding:0;grid-template-rows:minmax(0,1fr);gap:0}
 .eqtv-seis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:0;min-height:0}
 .eqtv--seis .eqtv-seis > *{margin:1.4vh .8vw;min-height:0;min-width:0}
-.eqtv--seis .eqtv-mon{grid-column:3;grid-row:1 / span 2}
+.eqtv--seis .eqtv-mon{grid-column:3;grid-row:1}
 .eqtv--seis .eqtv-mapa{grid-column:2;grid-row:1 / span 2}
 .eqtv--seis .eqtv-tl--oc{grid-column:1;grid-row:1}
 .eqtv--seis .eqtv-tl--tec{grid-column:1;grid-row:2}
@@ -3110,3 +3110,36 @@ button.vg-al[aria-expanded="true"] .ph{transform:rotate(180deg)}
 .eqtv-mon-pagina{margin:0;color:var(--tinta-2);font-size:.78em;text-align:right}
 @media (prefers-reduced-motion:reduce){.eqtv-mon .eqtv-trilho{transition:none}}
 .eqtv-mon .eqtv-fora{visibility:hidden}
+/* a parede de 6 telas de 02/12/2026: o Monitoramento com alarme só na tela de cima, à direita (compacto, para caber
+   tudo; o que não couber vira páginas de 7,5 s), e as barras por inversor das usinas sem alarme na de baixo */
+.eqtv--seis .eqtv-bar{grid-column:3;grid-row:2}
+.eqtv--seis .eqtv-mon:not(.eqtv-bar) .eqtv-mon-grade{grid-template-columns:repeat(auto-fill,minmax(9.5em,1fr))}
+.eqtv--seis .eqtv-mon:not(.eqtv-bar) .eqtv-mon-cv{height:1.1em}
+.eqtv--seis .eqtv-mon .eqtv-kpi{padding:.45em .7em}
+.eqtv--seis .eqtv-mon .eqtv-kpi strong{font-size:1.5em}
+/* as barras (a conta da tela do COS): uma por inversor, a altura na fração da maior (ou da nominal), a cor do estado da
+   Ronda COS e a linha tracejada da mediana dos que estão gerando */
+.eqtv-bar-grade{grid-template-columns:repeat(auto-fill,minmax(10.5em,1fr))}
+.eqtv-bar-u{--k:var(--linha-forte)}
+.eqtv-bar-u .st{color:var(--tinta-2);font-weight:600}
+.eqtv-barras{position:relative;display:flex;align-items:flex-end;gap:2px;height:2.6em;padding-top:.15em}
+.eqtv-b{flex:1 1 0;min-width:2px;height:max(var(--h),2px);border-radius:2px 2px 0 0;background:var(--ok)}
+.eqtv-b--fora{background:var(--critico)}
+.eqtv-b--semcom{background:var(--alerta)}
+.eqtv-b--sem{background:transparent;border:1px solid var(--mudo);height:100%}
+.eqtv-med{position:absolute;left:0;right:0;bottom:var(--m);border-top:1px dashed var(--tinta-2);pointer-events:none}
+.eqtv-bar-sem{margin:0;color:var(--mudo);font-size:.75em}
+/* compacto na parede de 6 telas (02/12/2026, Levi: "A primeira tela, tenta fazer tudo caber"): o cliente numa linha só (o
+   nome, a conta e o total por tipo lado a lado), o cartão do alarme sem a curvinha e mais estreito, e menos espaço entre os
+   clientes; as barras também mais baixas. O que ainda não couber vira páginas de 7,5 s */
+.eqtv--seis .eqtv-mon .eqtv-trilho{gap:.9vh}
+.eqtv--seis .eqtv-mon-cli{grid-template-columns:auto minmax(0,1fr);align-items:baseline;column-gap:1.2em;row-gap:.5vh}
+.eqtv--seis .eqtv-mon-cli > .eqtv-mon-grade{grid-column:1 / -1}
+.eqtv--seis .eqtv-mon-cli-tit{justify-content:flex-start;gap:.8em}
+.eqtv--seis .eqtv-mon-cli + .eqtv-mon-cli{padding-top:.8vh}
+.eqtv--seis .eqtv-mon:not(.eqtv-bar) .eqtv-mon-cv{display:none}
+.eqtv--seis .eqtv-mon:not(.eqtv-bar) .eqtv-mon-grade{grid-template-columns:repeat(auto-fill,minmax(8.4em,1fr));gap:.5vh .4vw}
+.eqtv--seis .eqtv-mon-u{padding:.4em .55em .35em;font-size:.92em}
+.eqtv--seis .eqtv-bar-grade{grid-template-columns:repeat(auto-fill,minmax(9.2em,1fr));gap:.5vh .4vw}
+.eqtv--seis .eqtv-barras{height:2.1em}
+.eqtv-mon-continua{margin:0 0 -.4vh;color:var(--tinta-2);font:700 .85em/1.2 var(--font-display)}

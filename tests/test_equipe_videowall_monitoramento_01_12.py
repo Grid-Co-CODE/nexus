@@ -93,7 +93,7 @@ def test_o_painel_no_video_wall_por_cliente_com_o_total_e_as_paginas(cliente, po
         assert ">4</strong><span>de 4 usinas monitoradas com alarme" in mon
         assert "<span>Paradas</span><strong>1</strong>" in mon and "<span>Inversor fora</span><strong>2</strong>" in mon
         # os clientes em ordem alfabética, com o total de cada um, e as páginas de 10 s
-        assert mon.index("Cliente A") < mon.index("Cliente B") and 'data-eqtv-paginas="10"' in mon
+        assert mon.index("Cliente A") < mon.index("Cliente B") and 'data-eqtv-paginas="7.5"' in mon
         assert '<span class="eqtv-mon-tot eqtv-mon-tot--parada"><b>1</b> parada</span>' in mon
         assert "9 de 10 inversores" in mon and "Sem leitura nova há 42 min" in mon and "data-eqtv-pagina" in mon
 
@@ -119,8 +119,89 @@ def test_o_mapa_do_video_wall_de_01_12():
 def test_as_paginas_de_10_s_e_o_fim_do_quadro_de_deslocamento():
     vw = _js("campo-videowall.js")
     assert "function paginas(caixa, trilho)" in vw and "function paginar(caixa, trilho)" in vw
-    assert 'classList.toggle("eqtv-fora"' in vw and '".eqtv-mon"' in vw
+    assert 'classList.toggle("eqtv-fora"' in vw and '".eqtv-mon:not(.eqtv-bar)"' in vw and '".eqtv-bar"' in vw
+    # 7,5 s desde 02/12/2026: o número com fração, e todas as listas paginadas (o alarme e as barras)
+    assert 'parseFloat(caixa.getAttribute("data-eqtv-paginas"))' in vw and 'querySelectorAll("[data-eqtv-paginas]")' in vw
     css = _js("campo.css")
     assert ".eqtv-mon .eqtv-fora{visibility:hidden}" in css and "eqtv-desloc" not in css
     tpl = (RAIZ / "nexus/torres/campo/templates/campo/equipe_tv.html").read_text(encoding="utf-8")
     assert 'class="eqtv-desloc"' not in tpl
+
+
+# ── as barras por inversor das usinas SEM alarme (02/12/2026) ────────────────────────────────────────────────────────
+# Levi, 02/12/2026: o Monitoramento com alarme numa tela só (a de cima, à direita) e, na de baixo, "os gráficos de barra
+# por inversor [...] todas menos essas que estão com algum problema [...] por cliente [...] vai ficar atualizando a cada 7
+# segundos, 7,5 segundos". A conta das barras é a da tela do COS (`inversores.js`, `barrasDaUsina`).
+def _inv(n, pac, cap=None, veredito="GERANDO"):
+    return {"id": f"X:{n}", "modbus_id": n, "nome": f"INV{n:02d}", "pac": pac, "capacidade": cap, "veredito": veredito}
+
+
+def test_as_barras_pela_nominal_com_a_mediana():
+    b = MO.barras({"inversores": [_inv(1, 50, 100), _inv(2, 100, 100), _inv(3, 0, 100, "DESLIGADO"), _inv(4, None, 100)]})
+    assert b["por_nominal"] and [x["pct"] for x in b["barras"]] == [50, 100, 0, None]
+    assert [x["tom"] for x in b["barras"]] == ["ok", "ok", "fora", "sem"]
+    assert b["barras"][1]["fracao"] == 1 and b["barras"][0]["fracao"] == 0.5
+    assert b["mediana"] == 0.75 and b["mediana_txt"] == "mediana 75%"         # a dos que estão gerando: 50 e 100
+
+
+def test_as_barras_pelo_kw_quando_falta_a_nominal():
+    b = MO.barras({"inversores": [_inv(1, 30), _inv(2, 60, 100), _inv(3, 45, veredito="SEM_COMUNICACAO")]})
+    assert not b["por_nominal"] and [round(x["fracao"], 2) for x in b["barras"]] == [0.5, 1, 0.75]
+    assert b["barras"][2]["tom"] == "semcom" and b["mediana_txt"] == "mediana 45 kW"
+
+
+def test_so_as_sem_alarme_por_cliente_em_ordem_alfabetica():
+    vivo = {"scada-a1": {"inversores": [_inv(1, 80, 100), _inv(2, 90, 100)]},
+            "sunop-mro100": {"inversores": [_inv(1, 30, 50)]}}
+    s = MO.sem_alarme_com_barras(_painel(), vivo)
+    # o "Usina Exemplo Um" (9 de 10 inversores) e o SunOP têm alarme de inversor fora; a parada e a velha também: no
+    # fixture, nenhuma fica; com a contagem cheia, o Um entra com as barras
+    assert s["clientes"] == [] and s["usinas"] == 0
+    usinas = _geracao()["usinas"]
+    usinas[0]["inversores_online"] = 10
+    s = MO.sem_alarme_com_barras(_painel(usinas=usinas), vivo)
+    assert [c["cliente"] for c in s["clientes"]] == ["Cliente A"] and s["usinas"] == 1
+    u = s["clientes"][0]["itens"][0]
+    assert u["nome"] == "Usina Exemplo Um" and [x["pct"] for x in u["barras"]["barras"]] == [80, 90]
+    assert s["clientes"][0]["kw_agora"] == 812.4
+
+
+def test_sem_a_leitura_dos_inversores_a_usina_entra_sem_barras():
+    usinas = [_u("scada-x", "EX-X100", "Usina Sem Vivo", "Cliente C", inversores_online=10, inversores_total=10)]
+    s = MO.sem_alarme_com_barras(_painel(usinas=usinas), {})
+    u = s["clientes"][0]["itens"][0]
+    assert u["barras"] is None and u["nome"] == "Usina Sem Vivo"
+
+
+def test_as_barras_na_tela_de_baixo_da_parede(cliente, pontos, setor, com_mapa_base, monkeypatch):  # noqa: F811
+    """As barras só na parede de 6 telas (a de 1 tela nem lê os inversores ao vivo), as usinas sem alarme por cliente,
+    com as páginas de 7,5 s."""
+    from test_cos_monitoramento import _curvas
+
+    from nexus.cos import andamento as AND
+
+    class _Ligada:
+        ligada = True
+    usinas = _geracao()["usinas"]
+    usinas[0]["inversores_online"] = 10                      # o "Usina Exemplo Um" sem alarme
+    lidos = []
+
+    def ao_vivo(cfg, caminho, ttl):
+        lidos.append(caminho)
+        if caminho == "/api/nexus/geracao/scada":
+            return {"cartoes": [{"pid": "scada-a1", "inversores": [_inv(1, 80, 100), _inv(2, 40, 100)]}]}, ""
+        return None, "fora"
+    monkeypatch.setattr(AND, "fonte", lambda cfg: _Ligada())
+    monkeypatch.setattr(AND, "ler_geracao", lambda cfg: _leitura(_geracao(usinas=usinas)))
+    monkeypatch.setattr(AND, "ler_curvas", lambda cfg: _leitura(_curvas()))
+    monkeypatch.setattr(AND, "ler_ao_vivo", ao_vivo)
+    monkeypatch.setattr(AND, "agora", lambda: AGORA)
+    _entrar(cliente, EMAIL[PCM])
+    _st, um = _html(cliente, query_string={"tv": "1"})
+    assert 'class="eqtv-mon eqtv-bar"' not in um and lidos == []
+    _st, html = _html(cliente, query_string={"tv": "1", "telas": "6"})
+    bar = html.split('class="eqtv-mon eqtv-bar"', 1)[1].split("data-eqtv-pagina hidden", 1)[0]
+    assert "Usinas sem alarme" in bar and "Usina Exemplo Um" in bar and 'data-eqtv-paginas="7.5"' in bar
+    assert bar.count('class="eqtv-b eqtv-b--ok"') == 2 and 'style="--h:100.0%"' in bar and 'style="--h:50.0%"' in bar
+    assert "mediana 60%" in bar and "Usina Exemplo Dois" not in bar          # a parada fica no painel de cima
+    assert set(lidos) == {"/api/nexus/geracao/scada", "/api/nexus/geracao/sunop", "/api/nexus/geracao/solaredge"}

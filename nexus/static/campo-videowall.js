@@ -62,7 +62,7 @@
     var nova = doc.querySelector("[data-eq-tv]");
     if (!nova) { location.reload(); return; }
     // o Monitoramento com alarme (01/12/2026) no lugar do painel das ocorrências por grupo
-    [".eqtv-cos", ".eqtv-mon", ".eqtv-conta", ".eqtv-prazo"].forEach(function (s) { substituir(doc, s); });
+    [".eqtv-cos", ".eqtv-mon:not(.eqtv-bar)", ".eqtv-bar", ".eqtv-conta", ".eqtv-prazo"].forEach(function (s) { substituir(doc, s); });
     ["ocorrencias", "tecnicos"].forEach(function (v) {
       var sel = '.eqtv-visao[data-tv-visao-so="' + v + '"]', velho = raiz.querySelector(sel), novo = nova.querySelector(sel);
       if (!velho || !novo) return;
@@ -78,8 +78,8 @@
     }
     var c = raiz.querySelector("[data-eqtv-rola]");
     rolar(c, c && c.querySelector(".eqtv-trilho"));
-    var pg = raiz.querySelector("[data-eqtv-paginas]");
-    paginar(pg, pg && pg.querySelector(".eqtv-trilho"));
+    // as duas listas paginadas da parede (o Monitoramento com alarme e as barras, 02/12/2026), cada uma no seu passo
+    raiz.querySelectorAll("[data-eqtv-paginas]").forEach(function (pg) { paginar(pg, pg.querySelector(".eqtv-trilho")); });
   }
   function reler() {
     feitas += 1;
@@ -129,25 +129,24 @@
   // pedaços da altura dela). A conta é refeita a cada troca (a tela muda de tamanho, a releitura traz outro número de
   // usinas); o laço para quando a lista é trocada na releitura, e o da nova começa da 1ª página
   function paginas(caixa, trilho) {
+    // a página ENCHE (02/12/2026, Levi: "A primeira tela, tenta fazer tudo caber"): o cliente que não cabe inteiro continua
+    // na página seguinte, cortado entre os cartões, e o título dele nunca fica sozinho no pé (ele vai com a 1ª fileira).
+    // De 01/12 a 02/12 o cliente que não cabia pulava inteiro para a página seguinte e a página sobrava pela metade
     var h = caixa.clientHeight, ini = 0, out = [0];
     if (trilho.scrollHeight <= h + 2) return out;
-    trilho.querySelectorAll(".eqtv-mon-cli").forEach(function (s) {
-      var topo = s.offsetTop, fim = topo + s.offsetHeight;
-      if (fim - ini <= h) return;                          // cabe na página de agora
-      if (topo > ini) { ini = topo; out.push(ini); }        // o cliente começa a página seguinte
-      if (fim - ini <= h) return;
-      // o cliente maior que a tela: a página quebra ENTRE os cartões, nunca no meio de um (na bancada, o 1º corte pegava a
-      // metade de cima de um cartão)
-      s.querySelectorAll(".eqtv-mon-u").forEach(function (c) {
-        var ct = c.offsetTop, cf = ct + c.offsetHeight;
-        if (cf - ini > h && ct > ini) { ini = ct; out.push(ini); }
-      });
+    trilho.querySelectorAll(".eqtv-mon-cli-tit, .eqtv-mon-u").forEach(function (el) {
+      var t = el.offsetTop, f = t + el.offsetHeight;
+      if (el.classList.contains("eqtv-mon-cli-tit")) {
+        var c1 = el.parentNode.querySelector(".eqtv-mon-u");
+        if (c1) f = Math.max(f, c1.offsetTop + c1.offsetHeight);
+      }
+      if (f - ini > h && t > ini) { ini = t; out.push(ini); }
     });
     return out;
   }
   function paginar(caixa, trilho) {
     if (!caixa || !trilho) return;
-    var ms = (parseInt(caixa.getAttribute("data-eqtv-paginas"), 10) || 10) * 1000, i = 0;
+    var ms = (parseFloat(caixa.getAttribute("data-eqtv-paginas")) || 7.5) * 1000, i = 0;
     var ind = caixa.parentNode.querySelector("[data-eqtv-pagina]");
     var passo = function () {
       if (!caixa.isConnected) return;
@@ -162,14 +161,23 @@
           el.classList.toggle("eqtv-fora", t < ps[i] - 1 || f > fimDaPagina + 1);
         });
       }
-      if (ind) { ind.hidden = ps.length < 2; ind.textContent = "Página " + (i + 1) + " de " + ps.length + " · troca a cada " + ms / 1000 + " s"; }
+      // a página que começa no meio de um cliente diz de quem são os cartões ("Cliente X (continuação)")
+      var cont = caixa.parentNode.querySelector("[data-eqtv-continua]");
+      if (cont) {
+        var primeiro = null;
+        trilho.querySelectorAll(".eqtv-mon-cli-tit, .eqtv-mon-u").forEach(function (el) { if (!primeiro && el.offsetTop >= ps[i] - 1) primeiro = el; });
+        var meio = primeiro && primeiro.classList.contains("eqtv-mon-u");
+        var tit = meio && primeiro.closest(".eqtv-mon-cli") && primeiro.closest(".eqtv-mon-cli").querySelector(".eqtv-mon-cli-tit span");
+        cont.hidden = !tit;
+        cont.textContent = tit ? tit.textContent + " (continuação)" : "";
+      }
+      if (ind) { ind.hidden = ps.length < 2; ind.textContent = "Página " + (i + 1) + " de " + ps.length + " · troca a cada " + String(ms / 1000).replace(".", ",") + " s"; }
       i += 1;
       setTimeout(passo, ms);
     };
     passo();
   }
-  var p1 = raiz.querySelector("[data-eqtv-paginas]");
-  paginar(p1, p1 && p1.querySelector(".eqtv-trilho"));
+  raiz.querySelectorAll("[data-eqtv-paginas]").forEach(function (pg) { paginar(pg, pg.querySelector(".eqtv-trilho")); });
 
   // a linha do tempo da direita não rola sozinha (27/11/2026, Levi: "não precisa ficar rolando automático não"): rola na mão
   var c1 = raiz.querySelector("[data-eqtv-rola]");

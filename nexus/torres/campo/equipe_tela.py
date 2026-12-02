@@ -1194,7 +1194,7 @@ DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 
 
 
-def _monitoramento_tv(b) -> dict:
+def _monitoramento_tv(b, com_barras: bool = False) -> dict:
     """O Monitoramento com alarme do vídeo wall (01/12/2026, Levi: "na parte de monitoramento [...] tem os alarmes [...] faça
     uma visão só que está com problema"): a MESMA leitura da tela Monitoramento do COS (`andamento.ler_geracao` e
     `ler_curvas`, as cópias de 20 s e 60 s) e a régua `monitoramento.alarmes`. O clique na usina dá o zoom no mapa: o
@@ -1214,14 +1214,32 @@ def _monitoramento_tv(b) -> dict:
     if p is None:
         return {**base, "ligada": True, "erro": geracao.erro or "sem a leitura da geração agora"}
     a = MO.alarmes(p)
+    # as barras por inversor das sem alarme (02/12/2026, Levi: na parede de 6 telas, "os gráficos de barra por inversor
+    # [...] todas menos essas que estão com algum problema [...] por cliente"): os inversores ao vivo da MESMA leitura da
+    # tela do COS (o Andamento: SCADA, SunOP e SolarEdge, as cópias de 2 s e 15 s), casados pelo id do cartão
+    barras = None
+    if com_barras:
+        vivo = {}
+        for caminho, ttl in (("/api/nexus/geracao/scada", AND.TTL_AO_VIVO_S), ("/api/nexus/geracao/sunop", AND.TTL_SUNOP_AO_VIVO_S),
+                             ("/api/nexus/geracao/solaredge", AND.TTL_SUNOP_AO_VIVO_S)):
+            try:
+                dados, _erro = AND.ler_ao_vivo(cfg, caminho, ttl)
+            except Exception as e:      # noqa: BLE001 — uma fonte fora: as usinas dela entram sem as barras
+                _log.warning("equipe: os inversores ao vivo não vieram (%s)", type(e).__name__)
+                dados = None
+            for cartao in (dados or {}).get("cartoes") or ():
+                if cartao.get("pid"):
+                    vivo[str(cartao["pid"])] = cartao
+        barras = MO.sem_alarme_com_barras(p, vivo)
+        barras["sem_vivo"] = not vivo
     curto = lambda c: str(c or "").split("-")[-1].strip().upper()      # noqa: E731
     uid_de = {curto(f.get("codigo")): str(uid) for uid, f in (b.por_id.items() if b is not None else ()) if f.get("codigo")}
-    for c in a["clientes"]:
+    for c in a["clientes"] + ((barras or {}).get("clientes") or []):
         for x in c["itens"]:
             x["uid"] = uid_de.get(curto(x["codigo"]), "")
     lido = p.gerado_em.astimezone(_BRT).strftime("%H:%M") if p.gerado_em else ""
     avisos = list(p.avisos) + ([f"Leitura velha: {geracao.erro}"] if geracao.velha else [])
-    return {**base, "ligada": True, "erro": "", "a": a, "lido": lido, "avisos": avisos}
+    return {**base, "ligada": True, "erro": "", "a": a, "barras": barras, "lido": lido, "avisos": avisos}
 
 
 def _kw_txt():
@@ -1278,7 +1296,7 @@ def _tela_tv(b, coords, nomes_usina, mapa_js, filtro, agora, linhas=(), eventos=
     # meio"): a mesma tela na grade 3 x 2; sem o `telas=6`, a de 1 tela de sempre
     seis = str(request.args.get("telas") or "").strip() == "6"
     r = current_app.make_response(render_template(
-        "campo/equipe_tv.html", seis=seis, mon=_monitoramento_tv(b), kw_txt=_kw_txt(), torre=TORRE, tela=TORRE.tela("equipe"), p=painel, mapa_js=mapa_js,
+        "campo/equipe_tv.html", seis=seis, mon=_monitoramento_tv(b, com_barras=seis), kw_txt=_kw_txt(), torre=TORRE, tela=TORRE.tela("equipe"), p=painel, mapa_js=mapa_js,
         contagem=contagem, deslocamentos=desloc, recentes=recentes, visao_tec=visao_tec,
         recarrega_s=RECARREGA_TV_S, hora=local.strftime("%H:%M"), data=f"{DIAS[local.weekday()]}, {local:%d/%m}",
         prazo=_prazo_da_tv(), q_sair=dict(filtro["q"]), link_chaves=bool(session.get("admin"))))

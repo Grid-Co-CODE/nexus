@@ -2561,6 +2561,33 @@ da tabela; as ocorrências da usina; o registro antes da posição, os mais pert
 velho, no máximo 5 e sem a pessoa de teste, sem o registro, a usina que não existe, o aviso, a chuva e o radar fora, a
 lista pelo Agora, sem o COS, quem vê; a troca no lugar e o JSON do mapa com a usina escolhida).
 
+### As barras por inversor na parede de 6 telas (02/12/2026)
+
+**Para que serve e quem pediu.** Levi, 02/12/2026: o Monitoramento com alarme "ficou legal", mas numa tela só (a de CIMA,
+à direita); na de BAIXO, à direita, "os gráficos de barra por inversor [...] todas menos essas que estão com algum problema
+[...] por cliente [...] vai ficar atualizando a cada 7 segundos, 7,5 segundos"; e "A primeira tela, tenta fazer tudo caber,
+e aí caso não caiba, em 7,5 segundos também se atualiza". A tela das barras foi a escolha dele por pergunta ("Inferior
+direita": a coluna da esquerda segue com as Ocorrências e os Técnicos).
+
+- **Onde:** só na parede de 6 telas (`?tv=1&telas=6`, `_monitoramento_tv(b, com_barras=seis)`); a de 1 tela segue só com o
+  Monitoramento com alarme e nem lê os inversores ao vivo.
+- **De onde:** os inversores ao vivo da MESMA leitura da tela Monitoramento do COS (`andamento.ler_ao_vivo`: SCADA
+  `/api/nexus/geracao/scada`, SunOP e SolarEdge, as cópias de 2 s e 15 s), casados com a usina pelo id do cartão (o `pid`).
+  Uma fonte fora: as usinas dela entram sem as barras ("sem a leitura dos inversores agora"); nenhuma: o aviso no alto.
+- **A conta** é a das barras da tela do COS (`cos/monitoramento.barras`, a cópia em Python do `barrasDaUsina` do
+  `static/cos/inversores.js`): a fração da nominal (todos com nominal) ou o kW, a mediana dos que estão gerando (a linha
+  tracejada) e a cor do estado da Ronda COS. As usinas são as SEM alarme (`sem_alarme_com_barras`, o complemento de
+  `alarmes`), os clientes em ordem alfabética.
+- **Compacto para caber** (só nas 6 telas): o cliente numa linha só (o nome, a conta e o total por tipo), o cartão do
+  alarme sem a curvinha e mais estreito, as barras mais baixas.
+- **As páginas de 7,5 s** nos DOIS painéis (`data-eqtv-paginas="7.5"`, `paginar`, cada um no seu passo) e a página ENCHE:
+  o cliente que não cabe continua na página seguinte, cortado entre os cartões, com "Cliente X (continuação)" no alto
+  (`data-eqtv-continua`); o título do cliente nunca fica sozinho no pé. Até 02/12 eram 10 s, e o cliente que não cabia
+  pulava inteiro para a página seguinte (a página sobrava pela metade). Medido na bancada (dados de exemplo, 49 usinas com
+  alarme e 71 sem): o alarme em 5 páginas, a página 2 com 547 dos 570 px.
+- Prova: `tests/test_equipe_videowall_monitoramento_01_12.py` (as barras pela nominal e pelo kW, a mediana, o complemento
+  por cliente, a usina sem leitura ao vivo, a rota só nas 6 telas e as três fontes lidas).
+
 ### O vídeo wall redesenhado (01/12/2026, à noite)
 
 **Para que serve e quem pediu.** O Levi, olhando o vídeo wall no ar, pediu de uma vez (e aprovou o exemplo da bancada com

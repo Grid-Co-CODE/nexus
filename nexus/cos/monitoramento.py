@@ -313,6 +313,68 @@ def alarmes(p: Painel) -> dict:
     return {"kpis": kpis, "clientes": clientes}
 
 
+# ── as barras por inversor das usinas SEM alarme, para o vídeo wall (02/12/2026) ──────────────────────────────────────
+# Levi, 02/12/2026: na parede de 6 telas, o Monitoramento com alarme numa tela só (a de cima, à direita) e, na de baixo,
+# "os gráficos de barra por inversor [...] todas menos essas que estão com algum problema [...] por cliente". A conta é a
+# das barras da tela do COS (`static/cos/inversores.js`, `barrasDaUsina`, 25/11/2026): uma barra por inversor com o kW de
+# agora; com a potência nominal de TODOS os que têm medida, a barra é a fração da nominal, senão o kW; a linha da MEDIANA
+# dos que estão gerando; a cor do estado da Ronda COS (desligado ou em falha, sem comunicação), e sem medida só o
+# contorno. Nenhum limiar inventado. Mudou a conta lá, muda aqui (e vice-versa).
+_GRUPO_DO_INVERSOR = {"DESLIGADO": "fora", "FALHA": "fora", "SEM_COMUNICACAO": "semcom"}
+
+
+def _num(v):
+    try:
+        return None if v is None or v == "" else float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def barras(cartao: dict) -> dict:
+    """{"barras" [{nome, kw, fracao (0 a 1 da maior), pct (da nominal ou None), tom}], "por_nominal", "mediana" (fração),
+    "mediana_txt"} do cartão ao vivo de uma usina (o `inversores` da Ronda COS, na ordem da usina)."""
+    invs = list((cartao or {}).get("inversores") or [])
+    com = [i for i in invs if _num(i.get("pac")) is not None]
+    por_nominal = bool(com) and all((_num(i.get("capacidade")) or 0) > 0 for i in com)
+    vals = [None if _num(i.get("pac")) is None else (_num(i.get("pac")) / _num(i.get("capacidade")) if por_nominal
+                                                    else _num(i.get("pac"))) for i in invs]
+    topo = max([v for v in vals if v is not None] or [0])
+    gerando = [v for i, v in zip(invs, vals)
+               if v is not None and (i.get("veredito") == "GERANDO" if i.get("veredito") else v > 0)]
+    med = None
+    if gerando:
+        g, n = sorted(gerando), len(gerando)
+        med = g[(n - 1) // 2] if n % 2 else (g[n // 2 - 1] + g[n // 2]) / 2
+    out = []
+    for i, v in zip(invs, vals):
+        out.append({"nome": i.get("nome") or f"Inversor {i.get('modbus_id')}", "kw": _num(i.get("pac")),
+                    "fracao": 0 if v is None or topo <= 0 else max(0.0, min(1.0, v / topo)),
+                    "pct": round(v * 100) if por_nominal and v is not None else None,
+                    "tom": "sem" if v is None else _GRUPO_DO_INVERSOR.get(str(i.get("veredito") or ""), "ok")})
+    return {"barras": out, "por_nominal": por_nominal,
+            "mediana": None if med is None or topo <= 0 else max(0.0, min(1.0, med / topo)),
+            "mediana_txt": "" if med is None else (f"mediana {round(med * 100)}%" if por_nominal else f"mediana {kw_txt(med)}")}
+
+
+def sem_alarme_com_barras(p: Painel, vivo: dict) -> dict:
+    """{"clientes" [{cliente, kw_agora, itens (as usinas sem alarme, pelo nome, cada uma com as `barras` ou None sem a
+    leitura ao vivo dos inversores)}], "usinas"}: o complemento de `alarmes` (as que lá não aparecem), os clientes em ordem
+    alfabética. `vivo` = {id do cartão: o cartão ao vivo da Ronda COS (scada, sunop ou solaredge)}."""
+    por_cliente: dict[str, list] = {}
+    for x in p.itens:
+        if alarme(x):
+            continue
+        c = vivo.get(x["id"])
+        item = {**x, "barras": barras(c) if c and c.get("inversores") else None}
+        por_cliente.setdefault(x["cliente"] or "(sem cliente)", []).append(item)
+    clientes = []
+    for nome, itens in sorted(por_cliente.items(), key=lambda kv: dobrar(kv[0])):
+        itens.sort(key=lambda x: (dobrar(x["nome"]), x["sub_usina"] or 0))
+        frescas = [x for x in itens if x["fresca"] and x["kw"] is not None]
+        clientes.append({"cliente": nome, "kw_agora": sum(x["kw"] for x in frescas) if frescas else None, "itens": itens})
+    return {"clientes": clientes, "usinas": sum(len(c["itens"]) for c in clientes)}
+
+
 def abertas_de_inversor(fotografias) -> dict:
     """{código da usina: [[equipamento, tipo, OS, desde (AAAA-MM-DD)]]}: as ocorrências abertas que citam um INVERSOR
     (desligamento ou offline de inversor, ou um equipamento "Inversor ..."), pelas fotografias do Andamento (a mesma

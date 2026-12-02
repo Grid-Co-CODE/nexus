@@ -113,9 +113,11 @@
       </div>
       {# os clientes em ordem alfabética, com o total de cada um (01/12/2026, Levi: "Tenta mostrar um total por cliente. E aí
          a gente vai por ordem alfabética. E caso não caiba na tela, aí muda a cada 10 segundos. Vai passando [...] E
-         reinicia depois"): o que não cabe vira páginas, que o campo-videowall.js troca de 10 em 10 s e recomeça #}
+         reinicia depois"): o que não cabe vira páginas, que o campo-videowall.js troca e recomeça; de 7,5 em 7,5 s desde
+         02/12/2026 ("A primeira tela, tenta fazer tudo caber, e aí caso não caiba, em 7,5 segundos também se atualiza") #}
       {% set rot = {"parada": ("parada", "paradas"), "semcom": ("sem comunicação", "sem comunicação"), "inversor": ("inversor fora", "inversor fora"), "velha": ("sem leitura nova", "sem leitura nova")} %}
-      <div class="eqtv-lista" data-eqtv-paginas="10">
+      <p class="eqtv-mon-continua" data-eqtv-continua hidden></p>
+      <div class="eqtv-lista" data-eqtv-paginas="7.5">
         <div class="eqtv-trilho">
           {% for c in mon.a.clientes %}
           <section class="eqtv-mon-cli" aria-label="{{ c.cliente }}">
@@ -140,6 +142,46 @@
       {% if mon.avisos %}<p class="eqtv-mon-aviso">{% for a in mon.avisos %}{{ a }}. {% endfor %}</p>{% endif %}
       {% endif %}
     </section>
+    {# as barras por inversor das usinas SEM alarme (02/12/2026, Levi: na tela de baixo, à direita, "os gráficos de barra por
+       inversor [...] todas menos essas que estão com algum problema [...] por cliente [...] atualizando a cada 7 segundos,
+       7,5 segundos"): a conta das barras da tela do COS (`cos/monitoramento.barras`), os clientes em ordem alfabética e as
+       páginas de 7,5 s. Só na parede de 6 telas #}
+    {% if seis and mon.barras %}{% set bb = mon.barras %}
+    <section class="eqtv-mon eqtv-bar" aria-label="As usinas sem alarme, com as barras por inversor">
+      <header class="eqtv-cos-cab">
+        <div><p class="gc-eyebrow">COS · Monitoramento ao vivo</p><h2>Usinas sem alarme · barras por inversor</h2></div>
+        <span class="eqtv-leitura">{{ bb.usinas }} {{ 'usina' if bb.usinas == 1 else 'usinas' }}</span>
+      </header>
+      {% if bb.sem_vivo %}<p class="eqtv-mon-aviso">Sem a leitura ao vivo dos inversores agora: as usinas aparecem sem as barras.</p>{% endif %}
+      <p class="eqtv-mon-continua" data-eqtv-continua hidden></p>
+      <div class="eqtv-lista" data-eqtv-paginas="7.5">
+        <div class="eqtv-trilho">
+          {% for c in bb.clientes %}
+          <section class="eqtv-mon-cli" aria-label="{{ c.cliente }}">
+            <h3 class="eqtv-mon-cli-tit"><span>{{ c.cliente }}</span><small>{{ c.itens|length }} {{ 'usina' if c.itens|length == 1 else 'usinas' }} sem alarme · {{ kw_txt(c.kw_agora) }}</small></h3>
+            <div class="eqtv-mon-grade eqtv-bar-grade">
+              {% for x in c.itens %}{% set b = x.barras %}
+              <article class="eqtv-mon-u eqtv-bar-u"{% if x.uid %} data-tv-uid="{{ x.uid }}" tabindex="0"{% endif %}>
+                <p class="n">{{ x.nome }}{% if x.sub_usina %} · {{ x.sub_usina }}{% endif %}</p>
+                <p class="l"><span class="st">{% if x.inversores_total %}{{ x.inversores_online if x.inversores_online is not none else '—' }}/{{ x.inversores_total }} inversores{% else %}{{ x.situacao }}{% endif %}</span><span class="kw">{{ x.kw_txt }}</span></p>
+                {% if b %}
+                <div class="eqtv-barras" role="img" aria-label="{{ b.barras|length }} inversores{% if b.mediana_txt %}, {{ b.mediana_txt }}{% endif %}">
+                  {% for i in b.barras %}<i class="eqtv-b eqtv-b--{{ i.tom }}" style="--h:{{ '%.1f'|format(i.fracao * 100) }}%" title="{{ i.nome }} · {% if i.pct is not none %}{{ i.pct }}% da nominal{% elif i.kw is not none %}{{ kw_txt(i.kw) }}{% else %}sem medida{% endif %}"></i>{% endfor %}
+                  {% if b.mediana is not none %}<span class="eqtv-med" style="--m:{{ '%.1f'|format(b.mediana * 100) }}%" title="{{ b.mediana_txt }}"></span>{% endif %}
+                </div>
+                {% else %}<p class="eqtv-bar-sem">sem a leitura dos inversores agora</p>{% endif %}
+              </article>
+              {% endfor %}
+            </div>
+          </section>
+          {% else %}
+          <p class="eqtv-vazio">Nenhuma usina sem alarme agora.</p>
+          {% endfor %}
+        </div>
+      </div>
+      <p class="eqtv-mon-pagina" data-eqtv-pagina hidden></p>
+    </section>
+    {% endif %}
     {# o mapa no meio (26/11/2026): o Brasil inteiro fixo, sem arrastar nem zoom de mão; o tipo gira a cada 20 s (Alarmes,
        Chuva, Equipes; Levi: "a cada 20 segundos vai mudar"); o clique numa usina, num cartão ou num evento dá o zoom, e o
        Brasil inteiro volta pelo botão ou sozinho ("é importante ter um botão para voltar pro mapa") #}

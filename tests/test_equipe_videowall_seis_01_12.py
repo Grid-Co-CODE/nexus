@@ -61,7 +61,8 @@ def test_a_grade_3x2_sem_espaco_entre_as_telas():
     assert "gap:0" in bloco
     # 01/12/2026 (Levi: "Ocorrências mais recentes e técnicos agora vão para o lado esquerdo e usinas com problema agora
     # vão para o lado direito"; e o Monitoramento no lugar delas: "vai pegar duas telas da direita")
-    for regra in (".eqtv--seis .eqtv-mon{grid-column:3;grid-row:1 / span 2",
+    # 02/12/2026: o Monitoramento com alarme só na tela de cima, à direita, e as barras na de baixo
+    for regra in (".eqtv--seis .eqtv-mon{grid-column:3;grid-row:1}", ".eqtv--seis .eqtv-bar{grid-column:3;grid-row:2}",
                   ".eqtv--seis .eqtv-mapa{grid-column:2;grid-row:1 / span 2",
                   ".eqtv--seis .eqtv-tl--oc{grid-column:1;grid-row:1", ".eqtv--seis .eqtv-tl--tec{grid-column:1;grid-row:2",
                   ".eqtv-tres > .eqtv-tl{grid-column:1;grid-row:1}", ".eqtv-tres > .eqtv-mon{grid-column:3;grid-row:1}"):

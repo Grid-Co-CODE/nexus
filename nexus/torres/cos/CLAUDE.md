@@ -627,6 +627,11 @@ Ignora esse monitoramento que já existe no nexus" (a Performance › Tempo real
   o STANDBY não é alarme. Cada usina conta uma vez, no alarme mais grave (parada, sem comunicação, inversor, leitura
   velha). Os clientes em ordem alfabética (`dobrar`, o acento não pesa), cada um com o total (`usinas`, `com_alarme`,
   `por_alarme`, `kw_agora`). Quem desenha é `torres/campo/equipe_tela._monitoramento_tv`; mudou a régua aqui, muda lá.
+- **As barras por inversor das sem alarme, para a mesma parede** (02/12/2026, `monitoramento.barras` e
+  `sem_alarme_com_barras`): a cópia em Python da conta das barras desta tela (`static/cos/inversores.js`, `barrasDaUsina`,
+  sem o modo de energia): a fração da nominal ou o kW, a mediana dos que estão gerando, a cor do estado da Ronda COS.
+  **Mudou a conta das barras no `inversores.js`, muda no `barras` (e vice-versa).** Os inversores vêm do
+  `andamento.ler_ao_vivo`, as mesmas rotas e cópias desta tela.
 ## Console e Conferência de OS: a Ronda COS dentro do Nexus (12/11/2026)
 
 O dono, no protótipo do COS: as duas telas da Ronda COS no menu do COS, dentro do Nexus. **Só a moldura**
