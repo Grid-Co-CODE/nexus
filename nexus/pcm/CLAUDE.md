@@ -295,6 +295,10 @@ abaixo foi decisão dele (perguntada antes, pela regra "me pergunte antes de bot
   da sessão); devolve (linhas com os campos dos filtros, finalizadas, ilegíveis). O painel não mudou. O
   `_gestao_tarefas(cfg, esperar=False)` usa só a cópia da Gestão PCM na memória (`ler_gestao_sem_esperar`; sem ela, None):
   é o da Minha equipe, que nunca espera o download; o painel segue com `esperar=True`.
+- **`motivos.ids_vigentes(est)`** (01/12/2026, rodada 4 da Minha equipe): os item_id cuja última decisão marca um motivo que
+  vale, a MESMA régua do `vigentes` (o agrupamento das decisões por item mora em `_decisoes_por_item`, usado pelos dois),
+  sem decifrar nada. A Minha equipe confere com ele se a OS pausada da cópia da Visão (até 5 min) ainda tem motivo: o
+  "Voltar para a programação" grava no livro na hora e a cópia do livro já sabe.
 - **O "tirar" em `telas.tirar_motivo(cfg, item)`** (01/12/2026, rodada 3 da Minha equipe; Levi: "tem um jeito do
   supervisor fazer voltar para a programação, tá certo? Tanto como o PCM faz, ele tem que ter esse poder"): saiu do
   `fora_marcar` (o "Retornar à programação" do painel, `tirar=1`) para a tabela Fora da programação da Minha equipe chamar
@@ -2310,6 +2314,12 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
   equipe, `cluster`) e `tec` (o técnico, `resp_os`); o HTML ganha `data-dia` na coluna e `draggable`, `data-usina-id` e
   `data-tec-id` no cartão (não no da FAMA), e a linha `q-c-eq` só com `mostrar_equipe`. Prova:
   `tests/test_pcm_quadro_pedacos_30_11.py`.
+- **Os números com a unidade (01/12/2026, rodada 4 da Minha equipe; Levi: "E esse 28 é o quê? [...] 9 criadas após o
+  plano, 9 o quê? OS, tarefas [...] bota tarefas ali no mesmo tamanho de fonte do horas programadas, do lado [...] E
+  branco"):** no cabeçalho do dia, o número segue grande e a unidade vai ao lado (`<b class="gc-num">N</b> <span
+  class="q-col-un">tarefa(s)</span>`; o `.q-col-un` tem a fonte do `.q-col-h`, 12 px, e a cor `--tinta`); "N tarefa(s)
+  criada(s) após o plano"; o `title` da barra de carga no singular; "+N tarefa(s) não exibida(s) · mostrar todas". É o
+  `_quadro_kanban.html`, então vale no Quadro do PCM também. Prova: `tests/test_campo_minha_equipe_rodada4_01_12.py`.
 - **O recorte da Minha equipe** (30/11/2026; Levi: o kanban do Quadro "só as usinas dele"): `_ctx_quadro(cfg, args,
   erro=None, recorte=None)`. `recorte(sem) -> sem` roda logo depois do `_tipo_do_fracttal`, antes de qualquer conta, e os
   filtros do Quadro (`equipe=`, a busca...) valem por cima. Com ele: o filtro do gestor que entrou não entra (a página já é

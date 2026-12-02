@@ -233,7 +233,10 @@ def test_a_coluna_de_onde_a_equipe_esta_comeca_na_linha_da_semana(pagina, logado
     assert ordem == sorted(ordem) and "me-esq" not in html
     assert grade.index("me-conta") < grade.index('<section class="me-kanban"')     # a linha da busca, acima da semana
     css = (Path(__file__).resolve().parents[1] / "nexus" / "static" / "campo.css").read_text(encoding="utf-8")
-    assert '"kanban lado"' in css and ".me-pagina .q-col-cab{height:var(--me-cab-h)" in css
+    # os cabeçalhos dos dias com a mesma altura: desde a rodada 4 (01/12/2026) pela grade dos dias (`subgrid`), não mais
+    # pela altura cravada (`--me-cab-h`), que não cabia com "N tarefas criadas após o plano" em duas linhas
+    assert '"kanban lado"' in css and ".me-pagina .q-col{grid-row:span 2;display:grid;grid-template-rows:subgrid}" in css
+    assert "--me-cab-h:" not in css
     # rodada 3 (Levi: "ele estendeu ali o cabeçalho e ficou enorme"): o cabeçalho da coluna numa linha, sem a altura forçada
     assert ".me-lado-cab{height:var(--me-cab-h)" not in css and ".me-lado-cab{display:flex;align-items:center" in css
 

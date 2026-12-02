@@ -347,6 +347,23 @@ def _ctx_backoffice(nh: str, quando: str) -> str:
     return f"pcm/backoffice/{nh}/{quando}"
 
 
+def _decisoes_por_item(est: dict) -> dict[str, list[dict]]:
+    """{item_id: [decisões, da mais velha à mais nova]}: a base do `vigentes` e do `ids_vigentes`."""
+    por_item: dict[str, list[dict]] = {}
+    for x in sorted(est["marcas"], key=lambda x: D._txt(x.get("decidida_em"))):
+        por_item.setdefault(D._txt(x.get("item_id")), []).append(x)
+    return por_item
+
+
+def ids_vigentes(est: dict) -> set[str]:
+    """Os item_id cuja última decisão marca um motivo que vale: a MESMA régua do `vigentes`, sem decifrar nada (a linha
+    que não abre com a chave fica aqui e sai do `vigentes`). A Minha equipe confere com ele, a cada abertura, se a OS
+    pausada da cópia da Visão ainda tem motivo (rodada 4, 01/12/2026: o "Voltar para a programação" do menu da pausada
+    grava aqui na hora, e a cópia da Visão do responsável leva até 5 min para saber)."""
+    validos = {m["id"] for m in ativos(est)}
+    return {iid for iid, lst in _decisoes_por_item(est).items() if D._id(lst[-1].get("motivo_id")) in validos}
+
+
 def vigentes(cfg, est: dict) -> dict:
     """{item_id: marca}: a última decisão de cada tarefa, quando ela marca um motivo que vale (não excluído). A marca
     traz a OS, o código, a tarefa e o resto do que foi cifrado (usina, cliente, tipo, observação, quem), o motivo, desde
@@ -356,9 +373,7 @@ def vigentes(cfg, est: dict) -> dict:
     justificativa "Prioridade" do técnico sumia e o nome dele virava o do PCM). Linha que não abre com a chave conta em
     `_ilegiveis` e não entra."""
     validos = {m["id"]: m for m in ativos(est)}
-    por_item: dict[str, list[dict]] = {}
-    for x in sorted(est["marcas"], key=lambda x: D._txt(x.get("decidida_em"))):
-        por_item.setdefault(D._txt(x.get("item_id")), []).append(x)
+    por_item = _decisoes_por_item(est)
     cofre = _cofre_ou_nada(cfg)
     from . import clientes
     m_cli = clientes.mapa()

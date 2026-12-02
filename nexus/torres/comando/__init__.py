@@ -1453,11 +1453,17 @@ def conversa_janela(usina_id):
     é isso? Escolher o setor e tudo mais. Faça no mesmo modelo de janela [...] algo bem versátil"): um pedaço de página
     (comando/_conversa_janela.html) com a conversa da usina, a Nova demanda com a usina já escolhida e as demandas que a
     citam. `aba` = a que abre (conversa, pedir, demandas). Os formulários são os de sempre (a conversa e a Nova demanda)
-    e voltam aqui; aberta sozinha (sem o prontuário), leva à página da conversa."""
+    e voltam aqui; aberta sozinha (sem o prontuário), leva à página da conversa.
+
+    Mais rápida desde 01/12/2026 (rodada 4 da Minha equipe; Levi: "poderia abrir mais rápido, já que é um processo
+    interno do Nexus"): a aba Pedir usa só o formulário da Nova demanda (`demandas_tela.contexto_nova`, com os temas numa
+    cópia curta), não mais a Caixa de entrada inteira, e as demandas são decifradas UMA vez (eram duas: a Caixa e a aba das
+    demandas da usina). O livro vem da cópia que já está na memória (`demandas.copia`, a do sino de toda página, que
+    renova por trás): a janela não espera o banco a cada minuto; sem cópia (logo depois de subir, ou logo depois de uma
+    gravação, que a limpa), lê na hora."""
     from ...comando import conversa as CV
     from ...comando import demandas as D
-    from .demandas_tela import _hoje, _pode_ver
-    from .demandas_tela import contexto as contexto_demandas
+    from .demandas_tela import _hoje, _pode_ver, contexto_nova
     ob = CV.objeto("usina", str(usina_id))
     if not ob:
         abort(404)
@@ -1466,11 +1472,17 @@ def conversa_janela(usina_id):
     nome = _usinas().get(usina_id) or f"usina {usina_id}"
     aba = request.args.get("aba") if request.args.get("aba") in ("conversa", "pedir", "demandas") else "conversa"
     lido = CV.ler()
-    dem = contexto_demandas()
-    demandas = []
-    if not dem["falta"]:
+    livro, demandas = None, []
+    if not D.faltam_chaves():
         try:
-            demandas = [d for d in D.lista(_hoje()) if any(u == usina_id for u, _n in d["usinas"]) and _pode_ver(d)]
+            livro = D.copia() or D.ler()
+        except Exception:        # noqa: BLE001 — o livro fora: a Nova demanda sai sem os temas, e a conversa segue
+            current_app.logger.exception("conversa da usina: o livro das demandas não abriu")
+    dem = contexto_nova(livro)
+    if livro is not None:
+        try:
+            demandas = [d for d in D.lista(_hoje(), livro)
+                        if any(u == usina_id for u, _n in d["usinas"]) and _pode_ver(d)]
         except Exception:        # noqa: BLE001 — o livro fora: a aba diz que não há, e a conversa segue
             current_app.logger.exception("conversa da usina: as demandas não abriram")
     # o pedido já preenchido, vindo do "Fazer" do diagnóstico do dia (14/11/2026, Levi: "E aí já vai preenchido

@@ -2649,23 +2649,40 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
   border:1px solid var(--alerta-a35);border-radius:8px}
 /* a grade (Levi, 01/12/2026: "o alinhamento de onde a equipe está. Não está na mesma linha dos cards da programação
    semanal"): os avisos da semana numa faixa só da esquerda (`me-topo`, que some vazia: a grade não tem espaço entre as
-   linhas), e a coluna de onde a equipe está começa na linha da semana (o topo dela no topo do kanban). Os cabeçalhos dos
-   dias têm uma altura só (--me-cab-h): a soma do cabeçalho do dia com as alturas de linha fixadas aqui (sem elas, a
-   "normal" muda com a fonte): 12 + 18 (dia) + 3 + 24 (número) + 3 + 16 (horas) + 3 + 12 (barra) + 12 + 1 = 104; com a
-   linha "criadas após o plano" (a semana com a data de criação das OS: `me-cab-novas`), mais 3 + 28 = 135, e o selo
-   arredonda para 135,4 (medido no Edge em 01/12/2026): 136. A FAMA não entra na Minha equipe. O cabeçalho da coluna NÃO
-   usa mais essa altura (rodada 3, Levi: "ele estendeu ali o cabeçalho e ficou enorme. Não tá legal. Deixa a linha fina
-   que separa a primeira equipe do título, deixa mais perto"): é uma linha só */
-.me-pagina{--me-cab-h:104px}
-.me-pagina.me-cab-novas{--me-cab-h:136px}
+   linhas), e a coluna de onde a equipe está começa na linha da semana (o topo dela no topo do kanban). O cabeçalho da
+   coluna é uma linha só (rodada 3, Levi: "ele estendeu ali o cabeçalho e ficou enorme").
+   O espaço (rodada 4; Levi, 01/12/2026: "a mesma margem que está lateral, entre um Kanban e outro ali da semana, a gente
+   bota essa margem embaixo também [...] Tanto vertical quanto horizontal"): UM vão só, o `--me-vao`, que é o mesmo das
+   colunas dos dias do kanban (o `gap` do `.q-quadro` do pcm.css, 10 px), entre o kanban e o Não couberam, entre ele e
+   os blocos, entre os blocos, entre os blocos e a tabela do Fora e entre o kanban e a coluna da equipe. Até então eram
+   18 (os 6 do rolo + 12), 16, 14 e 16 px.
+   `--me-topo`: a altura da barra do Nexus nos px desta página. O `zoom:.8` do `.pn-pagina` multiplica o `top` e o `vh`
+   de quem está dentro dele (medido no Edge em 01/12/2026: `top:100px` caiu a 80 px da tela e `100vh` a 80% da janela);
+   o `sticky:top:12px` de antes caía a 9,6 px da tela, DEBAIXO da barra de 60 px */
+.me-pagina{--me-vao:10px;--me-topo:calc(var(--topo) / .8)}
 .me-pagina .q-col-dia{line-height:18px}
 .me-pagina .q-col-h,.me-pagina .q-col-novas{line-height:16px}
 .me-grade{display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:"topo ." "kanban lado" "nc lado" "blocos lado";
-  column-gap:16px;row-gap:0;margin-top:16px;align-items:start}
+  column-gap:var(--me-vao);row-gap:0;margin-top:16px;align-items:start}
 .me-topo{grid-area:topo;min-width:0}
-.me-topo > :last-child{margin-bottom:10px}
+.me-topo > :last-child{margin-bottom:var(--me-vao)}
 .me-kanban{grid-area:kanban;min-width:0}
-.me-pagina .q-col-cab{height:var(--me-cab-h);align-content:start}
+/* os dias fixos na rolagem (rodada 4; Levi: "eu queria que ficasse fixo o cabeçalho ali da semana [...] segunda, terça,
+   quarta, quinta e sexta, fica fixo e o cara vai scrollando, ele pelo menos vê quantas tarefas são"): o cabeçalho do dia
+   gruda logo abaixo da barra do Nexus enquanto a coluna dele passa. O `overflow-x:auto` do `.q-rolo` (o rolo de lado do
+   Quadro) fazia dele o contêiner da rolagem e matava o sticky: SÓ nesta página ele deixa de rolar, e as colunas encolhem
+   para caber na largura (nada rola de lado; até 760 px volta o rolo, com a coluna mínima, sem o cabeçalho fixo). Os
+   cabeçalhos têm a mesma altura em todos os dias pela grade dos dias (`subgrid`: a 1ª linha é a dos cabeçalhos, do
+   tamanho do mais alto; a 2ª, a dos cartões); a altura cravada de antes (`--me-cab-h`, 104/136 px) não cabe mais quando
+   "N tarefas criadas após o plano" quebra em duas linhas na coluna estreita. O Quadro do PCM não muda */
+.me-pagina .q-rolo{overflow:visible;padding-bottom:0}
+.me-pagina .q-quadro{grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:auto auto;gap:var(--me-vao);
+  min-width:0}
+.me-pagina .q-col{grid-row:span 2;display:grid;grid-template-rows:subgrid}
+.me-pagina .q-col-cab{position:sticky;top:var(--me-topo);z-index:2;background:var(--superficie);
+  border-radius:calc(var(--raio-md) - 1px) calc(var(--raio-md) - 1px) 0 0;align-content:start}
+@media (max-width:760px){.me-pagina .q-rolo{overflow-x:auto;padding-bottom:6px}
+  .me-pagina .q-quadro{grid-template-columns:repeat(var(--cols),minmax(176px,1fr));min-width:calc(var(--cols) * 186px)}}
 .me-conta{margin:0 0 8px}
 /* o cartão da Minha equipe: a linha da equipe e do técnico entre a usina e a tarefa (as linhas se medem pelo conteúdo) */
 .me-pagina .q-cartao{height:128px;grid-template-rows:none}
@@ -2677,12 +2694,16 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-marcando .q-cartao[data-cartao]:not(.q-cartao--marca){opacity:.45}
 /* três blocos lado a lado (rodada 3, 01/12/2026): as OS pausadas, as Tarefas atrasadas e o Backlog. As Últimas rondas
    foram para cada técnico, o Em verificação saiu e o Fora da programação virou a tabela de baixo (`.me-fora`) */
-.me-blocos{grid-area:blocos;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px;min-width:0}
+.me-blocos{grid-area:blocos;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--me-vao);margin-top:var(--me-vao);
+  min-width:0}
 .me-bloco{background:var(--superficie);border:1px solid var(--linha);border-radius:12px;padding:12px 14px;min-width:0}
 .me-bloco header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .me-bloco header[title]{cursor:help}
 .me-bloco h3,.me-lado h3{font:600 14px/20px var(--font-sans);margin:0;color:var(--tinta)}
-.me-n{font:700 18px/1 var(--font-sans);margin-left:auto;color:var(--tinta)}
+.me-n{font:700 18px/1 var(--font-sans);margin-left:auto;color:var(--tinta);white-space:nowrap}
+/* a unidade do número do bloco (rodada 4; Levi, 01/12/2026: "A pessoa não deve ficar tentando adivinhar 71 o quê"): a
+   mesma do cabeçalho dos dias, pequena e na cor do texto principal, ao lado do número */
+.me-n-un{font-size:12px;font-weight:500;color:var(--tinta)}
 .me-lista{list-style:none;margin:0;padding:0;max-height:340px;overflow-y:auto;scrollbar-width:thin}
 .me-lista:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
 .me-lista li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0;
@@ -2697,22 +2718,53 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-pedir:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
 .me-pedir:disabled{cursor:not-allowed;opacity:.45}
 .me-pedir:disabled:hover{color:var(--mudo)}
+/* o menu das OS pausadas (rodada 4; Levi, 01/12/2026: "ao passar o mouse poderia aparecer os 3 pontos aqui, que ele clica
+   e manda voltar para a programação [...] algo parecido com o que acontece na parte de PCM fora da programação"): o botão
+   do PCM (`.fp-mais-b`), invisível até o mouse passar na linha ou o teclado chegar nele (opacity, e não visibility: o Tab
+   precisa alcançá-lo); na tela de toque, sempre à vista. O menu abre na própria linha, logo abaixo, à direita: a lista
+   rola por dentro e cortaria um menu solto por cima dela */
+/* a coluna do botão sai do motivo, não do nome da OS: o motivo encolhe e vai inteiro no `title` (a 1440 px, o nome ia
+   a "OS 19540 · Alt…") */
+.me-lista--mais li{grid-template-columns:minmax(0,1fr) auto auto auto}
+.me-lista--mais .me-l-d{max-width:110px}
+.me-mais-b{opacity:0;display:inline-grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:6px;
+  background:transparent;color:var(--mudo);cursor:pointer}
+.me-mais-b i{font-size:18px}
+.me-lista li:hover .me-mais-b,.me-lista li:focus-within .me-mais-b,.me-mais-b:focus-visible,.me-mais-b[aria-expanded="true"]{opacity:1}
+.me-mais-b:hover,.me-mais-b[aria-expanded="true"]{color:var(--tinta);background:var(--superficie-3)}
+.me-mais-b:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+@media (hover:none){.me-mais-b{opacity:1}}
+.me-mais{grid-column:1 / -1;justify-self:end;max-width:100%;padding:4px;border:1px solid var(--linha);border-radius:var(--raio-md);
+  background:var(--superficie-2)}
+.me-mais[hidden]{display:none}
+.me-mais form{display:block;margin:0}
+.me-mais-i{display:flex;align-items:center;gap:8px;width:100%;border:0;border-radius:6px;background:transparent;color:var(--tinta);
+  font:600 13px/18px var(--font-sans);padding:6px 10px;text-align:left;white-space:nowrap;cursor:pointer}
+.me-mais-i i{font-size:16px;color:var(--verde-texto)}
+.me-mais-i:hover,.me-mais-i:focus-visible{background:var(--superficie-3);outline:none}
+.me-mais-nota{margin:0;padding:6px 10px;font-size:12.5px;color:var(--mudo)}
+/* o campo "Tipo" do Backlog (rodada 4; Levi, 01/12/2026: "eu gostaria de que ele pudesse selecionar o tipo de tarefa"):
+   pequeno, logo abaixo do cabeçalho do bloco; a lista é a do Nexus (lista-sugestoes.js) */
+.me-bk-tipo{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 6px}
+.me-bk-tipo .gc-rotulo{margin:0}
+.me-tipo{flex:1 1 160px;min-width:0;font-size:12.5px;padding-top:4px;padding-bottom:4px}
 /* Não couberam na semana (Levi, 01/12/2026: "pode ser uma barra com cada cardzinho OS dessa, cinza [...] se o supervisor
    quiser, ele consegue incluir na semana"): a faixa à vista debaixo do kanban, na largura dele (a área "nc" da grade; vazia,
    a página não a desenha). Os cartões numa linha só, que rola de lado (nunca quebram em várias linhas). O cartão é o
    `.q-cartao` do kanban, com a mesma largura e as mesmas letras (a largura de uma coluna do kanban, pelo número de dias
    `--nc-cols` que a página passa, menos o respiro dela, 2 x 10 px, e a borda; os 26 px devolvem o respiro e a borda da
-   faixa; o mínimo é o da coluna do Quadro, 196 px), mas cinza: o fundo da superfície e a borda tracejada de quem está
+   faixa; desde a rodada 4 as colunas do kanban encolhem para caber, e o mínimo do cartão cinza baixou de 176 a 120 px
+   para acompanhar), mas cinza: o fundo da superfície e a borda tracejada de quem está
    fora da semana (a do cartão da FAMA).
    A altura cresce quando o "Incluir na semana" mostra o dia e o turno; os vizinhos não esticam (align-items:start).
    Na fila (o `marcar()` do Quadro põe `q-na-fila` pelo data-os), o verde da fila e a etiqueta "na fila" */
-.me-nc{grid-area:nc;min-width:0;margin-top:12px;padding:10px 12px 8px;background:var(--superficie);border:1px solid var(--linha);
+.me-nc{grid-area:nc;min-width:0;margin-top:var(--me-vao);padding:10px 12px 8px;background:var(--superficie);border:1px solid var(--linha);
   border-radius:var(--raio-md)}
 .me-nc-cab{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:8px}
 .me-nc-cab h3{font:600 14px/20px var(--font-sans);margin:0;color:var(--tinta)}
 .me-nc-cab .mudo{font-size:12px}
 .me-nc-rolo{display:grid;grid-auto-flow:column;gap:8px;
-  grid-auto-columns:max(176px, calc((100% + 26px - (var(--nc-cols, 5) - 1) * 10px) / var(--nc-cols, 5) - 22px));
+  grid-auto-columns:max(120px, calc((100% + 26px - (var(--nc-cols, 5) - 1) * var(--me-vao)) / var(--nc-cols, 5) - 22px));
   align-items:start;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:6px;scrollbar-width:thin;
   scrollbar-color:var(--rolagem) transparent}
 .me-nc-rolo:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
@@ -2741,12 +2793,15 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-nc-cartao .me-nc-ctr{display:grid;gap:4px;justify-content:stretch}
 .me-nc-cartao .me-nc-ctr[hidden]{display:none}
 .me-nc-cartao .me-nc-ctr .gc-campo{width:100%;font-size:11px}
-/* a coluna da posição (o pedaço campo/_minha_equipe_onde.html, o mesmo que a página relê a cada 2 min) */
+/* a coluna da posição (o pedaço campo/_minha_equipe_onde.html, o mesmo que a página relê a cada 2 min). Fixa na rolagem
+   (rodada 4; Levi, 01/12/2026: "quando a pessoa for scrollando, eu quero que onde a equipe está agora fique fixo"): gruda
+   um vão abaixo da barra do Nexus e, mais alta que a janela, a lista rola por dentro (o cabeçalho fica) */
 .me-lado{grid-area:lado;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md);position:sticky;
-  top:12px;min-width:0}
+  top:calc(var(--me-topo) + var(--me-vao));max-height:calc(100vh / .8 - var(--me-topo) - 2 * var(--me-vao));display:flex;
+  flex-direction:column;min-width:0}
 /* o cabeçalho da coluna em UMA linha (rodada 3): o título à esquerda; a hora pequena e os ícones à direita; a linha fina
    logo abaixo, e o 1º técnico logo depois (o respiro do corpo) */
-.me-lado-cab{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--linha)}
+.me-lado-cab{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--linha);flex:none}
 .me-lado-cab h3{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .me-lado-meta{display:flex;align-items:center;gap:8px;flex:none}
 .me-onde-hora{font-size:11px;color:var(--mudo);font-variant-numeric:tabular-nums}
@@ -2754,7 +2809,8 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 a.me-onde-ico{cursor:pointer}
 .me-onde-ico:hover{color:var(--verde-texto)}
 .me-onde-ico:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
-.me-lado-corpo{padding:4px 14px 12px}
+.me-lado-corpo{padding:4px 14px 12px;overflow-y:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;
+  scrollbar-color:var(--rolagem) transparent}
 .me-onde-falha{margin:0 0 8px;font-size:12px;color:var(--alerta)}
 .me-onde-aviso{margin:0 0 8px;padding:8px 10px;font-size:12.5px;color:var(--alerta);background:var(--alerta-a10);
   border:1px solid var(--alerta-a35);border-radius:8px}
@@ -2804,7 +2860,7 @@ a.me-onde-ico{cursor:pointer}
 /* o Fora da programação em TABELA, na largura toda, abaixo dos blocos e da coluna (rodada 3; Levi, 01/12/2026: "pode ser
    uma tabela abaixo, explicando a OS, qual é o nome da tarefa e o motivo dela ter ficado fora"). A tabela cabe na largura:
    `table-layout:fixed` com as larguras por coluna e o texto que quebra linha (nada rola de lado dentro da página) */
-.me-fora{margin-top:16px;padding:12px 14px;background:var(--superficie);border:1px solid var(--linha);border-radius:12px;
+.me-fora{margin-top:var(--me-vao);padding:12px 14px;background:var(--superficie);border:1px solid var(--linha);border-radius:12px;
   min-width:0}
 .me-fora-cab{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:8px}
 .me-fora-cab h3{font:600 14px/20px var(--font-sans);margin:0;color:var(--tinta)}
@@ -2825,7 +2881,8 @@ a.me-onde-ico{cursor:pointer}
 .me-voltar{white-space:nowrap;font-size:12px;padding:4px 10px}
 @media (max-width:1180px){.me-blocos{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:1100px){.me-grade{grid-template-columns:minmax(0,1fr);grid-template-areas:"topo" "kanban" "nc" "blocos" "lado"}
-  .me-lado{position:static;margin-top:16px}.me-voltar{white-space:normal;text-align:left}.me-fora-acoes{flex-wrap:wrap}}
+  .me-lado{position:static;margin-top:var(--me-vao);max-height:none}.me-lado-corpo{overflow:visible}
+  .me-voltar{white-space:normal;text-align:left}.me-fora-acoes{flex-wrap:wrap}}
 /* a tabela do Fora na tela estreita: a Usina e o Desde vão para debaixo da Tarefa (as linhas seguem sem rolar de lado) */
 @media (max-width:760px){.me-fora-tab colgroup,.me-fora-tab thead{display:none}
   .me-fora-tab,.me-fora-tab tbody,.me-fora-tab tr,.me-fora-tab td{display:block;width:auto}

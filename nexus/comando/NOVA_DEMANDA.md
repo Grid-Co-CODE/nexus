@@ -58,7 +58,10 @@ começo. Tema sugerido que o setor não tem fica em branco para escolher.
    contexto na consulta), os setores, as pessoas, os temas, a sugestão, a usina e as OS dela (`demandas.os_das_usinas`).
    Ou, sem nada a sugerir, os campos de sempre (`comando/_demanda_nova.html` com o `demandas_tela.contexto`) num pedaço
    de página que a tela põe na janela, como a Minha equipe (`/t/campo/responsaveis/equipe/pedir`); e, com uma usina, a
-   própria janela da conversa da usina (`/t/comando/conversa/usina/<id>/janela?aba=pedir&os=<nº>`, a do prontuário).
+   própria janela da conversa da usina (`/t/comando/conversa/usina/<id>/janela?aba=pedir&os=<nº>`, a do prontuário),
+   cujo formulário sai de `demandas_tela.contexto_nova` (só o que ele mostra, com os temas numa cópia curta; desde
+   01/12/2026, não mais do `contexto` da Caixa inteira). A Minha equipe pede essa janela ao passar o mouse na seta e usa
+   a resposta UMA vez (o `novo_id`).
 2. **A volta**: o contexto em `demandas_tela.demanda_nova` (`?chamado=`, `?etm=1`, `?contrato=`, `?equipe=`) e o
    endereço de volta em `_no_chamado`, com o `?ok=` ou o `?erro=` que a tela mostra como aviso.
 3. **Esta página**: a linha da tabela, com o que vem pronto e por quê.

@@ -1888,6 +1888,9 @@ details.inv-card:not([open])>summary{border-bottom:0}
 }
 
 .q-col-n{font:800 20px/24px var(--font-sans);letter-spacing:-.01em;font-variant-numeric:tabular-nums lining-nums}
+/* a unidade ao lado do número do dia (01/12/2026, Levi: "bota tarefas ali no mesmo tamanho de fonte do horas programadas,
+   do lado [...] E branco"): a fonte de `.q-col-h` (12 px) e a cor do texto principal do tema, na linha do número */
+.q-col-un{font-family:var(--font-sans);font-size:12px;font-weight:500;letter-spacing:0;color:var(--tinta)}
 .q-cartoes{max-height:calc(4 * 112px + 3 * 8px + 20px);overflow-y:auto;overscroll-behavior:contain;
   scrollbar-width:thin;scrollbar-color:var(--rolagem) transparent}
 .q-cartoes:hover{scrollbar-color:var(--rolagem-hover) transparent}

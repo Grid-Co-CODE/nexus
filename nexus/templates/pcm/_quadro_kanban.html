@@ -27,17 +27,21 @@
   <div class="q-quadro" style="--cols:{{ q.colunas|length or 1 }}">
   {% for c in q.colunas %}
     <section class="q-col" data-dia="{{ c.id }}" aria-label="{{ c.nome }} {{ c.data }}">
+      {# os números com a unidade (01/12/2026, Levi, na Minha equipe: "E esse 28 é o quê? [...] A pessoa não deve ficar
+         tentando adivinhar [...] 9 criadas após o plano, 9 o quê? OS, tarefas [...] bota tarefas ali no mesmo tamanho de
+         fonte do horas programadas, do lado [...] E branco"): o número segue grande e a unidade vai ao lado dele, na fonte
+         de "horas programadas" e na cor do texto principal (`.q-col-un`); vale para o Quadro do PCM também #}
       <header class="q-col-cab">
         <div class="q-col-dia">{{ c.nome }} <span>{{ c.data }}</span></div>
-        <div class="q-col-n gc-num">{{ c.n }}</div>
+        <div class="q-col-n"><b class="gc-num">{{ c.n }}</b> <span class="q-col-un">{{ 'tarefa' if c.n == 1 else 'tarefas' }}</span></div>
         <div class="q-col-h">{{ c.horas }} programadas</div>
         {% if c.novas is not none %}
         <div class="q-col-novas{% if not c.novas %} q-zero{% endif %}"
              title="OS criadas a partir do sábado {{ q.janela[0].strftime('%d/%m') }} 00:00, depois que o plano da semana fechou"><b class="gc-num">{{ c.novas }}</b>
-          {{ 'criada' if c.novas == 1 else 'criadas' }} após o plano</div>
+          {{ 'tarefa criada' if c.novas == 1 else 'tarefas criadas' }} após o plano</div>
         {% endif %}
         {% if c.fama_n %}<div class="q-col-fama"><b class="gc-num">{{ c.fama_n }}</b> OS da FAMA</div>{% endif %}
-        <div class="q-carga" title="{{ c.n }} tarefas{% if c.pico %}: o dia mais cheio{% endif %}"><i class="{% if c.pico %}q-pico{% endif %}" style="width:{{ c.carga }}%"></i></div>
+        <div class="q-carga" title="{{ c.n }} {{ 'tarefa' if c.n == 1 else 'tarefas' }}{% if c.pico %}: o dia mais cheio{% endif %}"><i class="{% if c.pico %}q-pico{% endif %}" style="width:{{ c.carga }}%"></i></div>
       </header>
       <div class="q-cartoes">
       {% for k in c.cartoes %}
@@ -70,7 +74,7 @@
       {% else %}
         {% if not c.fama_n %}<p class="q-vazio">Nenhuma tarefa com esses filtros.</p>{% endif %}
       {% endfor %}
-      {% if c.ocultos %}<a class="q-mais" href="{{ (url_todos)|na_raiz }}">+{{ c.ocultos }} não {{ 'exibida' if c.ocultos == 1 else 'exibidas' }} · mostrar todas</a>{% endif %}
+      {% if c.ocultos %}<a class="q-mais" href="{{ (url_todos)|na_raiz }}">+{{ c.ocultos }} {{ 'tarefa não exibida' if c.ocultos == 1 else 'tarefas não exibidas' }} · mostrar todas</a>{% endif %}
       {# as OS da FAMA do dia, DEPOIS das tarefas oficiais (revisão de 11/11/2026: no alto, 30 atrasadas empurravam a
          programação para fora da vista), com o mesmo teto de cartões; as atrasadas num bloco recolhido da segunda #}
       {% for f in c.fama or [] %}{{ cartao_fama(f) }}{% endfor %}

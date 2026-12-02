@@ -340,8 +340,15 @@ setor** (a Nova demanda da Caixa, com a usina fixa e as OS dela: os campos moram
 script em `window.NexusDemandaNova`, do `comando/demandas.js`, os mesmos do diálogo da Caixa) e **Demandas da usina**
 (as que a citam, das que a pessoa pode ver). O que se faz lá dentro fica lá: os formulários vão por trás e a resposta,
 depois do 303, é a janela de novo, com o aviso (a conversa volta pelo `voltar`; a Nova demanda, pelo `?usina_jan=<id>`,
-cai na aba das demandas). A rota da janela aberta sozinha no navegador leva à página da conversa. Teste:
-`tests/test_comando_demandas.py` (a janela) e `tests/test_comando_dossie.py` (o dossiê na janela). O botão "Criar ticket" da 1ª versão
+cai na aba das demandas). A rota da janela aberta sozinha no navegador leva à página da conversa. **A aba Pedir não monta
+a Caixa de entrada** (01/12/2026, rodada 4 da Minha equipe; Levi: "poderia abrir mais rápido, já que é um processo interno
+do Nexus"): o formulário sai de `demandas_tela.contexto_nova(livro)` (o que falta, o `novo_id` sempre novo, os temas com a
+data do prazo numa cópia curta `_NOVA` por leitura do livro e dia, os limites e os anexos), e não mais do `contexto()`
+inteiro (as listas das abas, os temas do setor e as usinas, que a janela não mostra); o livro vem do `demandas.copia()`
+(a cópia do sino, que renova por trás; sem ela, `ler()`), e as demandas são decifradas UMA vez (eram duas). Medido no
+cliente de teste com 400 demandas: a 1ª abertura de 316 para 168 ms, a quente de 58 para 40 ms (mediana de 20), 804 para
+401 decifrações por janela. Teste: `tests/test_comando_demandas.py` (a janela), `tests/test_comando_dossie.py` (o dossiê
+na janela) e `tests/test_campo_minha_equipe_rodada4_01_12.py` (a cópia curta e a lista uma vez só). O botão "Criar ticket" da 1ª versão
 (os planos da Performance direto) saiu no mesmo dia. Relatório = o PDF do
 cliente da Usinas 360° (`campo/relatorio_usina.py`), também pelo endereço do Comando
 (`/t/comando/usinas/<id>/relatorio.pdf`, que chama a rota de lá), para quem tem o Comando e não a Visão do responsável.

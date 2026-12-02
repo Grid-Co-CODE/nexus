@@ -302,12 +302,14 @@ def _temas_de(linhas: list[dict], cofre) -> dict[str, dict]:
     return out
 
 
-def temas(setor_id: int | None = None, so_ativos: bool = True) -> list[dict]:
+def temas(setor_id: int | None = None, so_ativos: bool = True, lido: dict | None = None) -> list[dict]:
+    """Os temas (os ativos, por padrão), de um setor ou de todos. `lido`: a leitura do livro que quem chama já tem (a
+    janela da usina, pela cópia: 01/12/2026)."""
     try:
         cofre = _cofre()
     except Recusada:
         cofre = None
-    ts = [t for t in _temas_de(ler()["temas"], cofre).values()
+    ts = [t for t in _temas_de((lido or ler())["temas"], cofre).values()
           if (setor_id is None or t["setor_id"] == setor_id) and (t["ativo"] or not so_ativos)]
     return sorted(ts, key=lambda t: (t["setor_id"] or 0, t["nome"].lower()))
 

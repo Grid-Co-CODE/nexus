@@ -63,7 +63,10 @@ def marcas_paradas(vigentes: dict, usina_de) -> list[dict]:
                     "motivo": D._txt(m.get("motivo")) or None, "desde": _dia(D.data_do_registro(m.get("desde"))),
                     "quem": D._txt(m.get("quem_motivo") or m.get("quem")) or None,
                     "origem": "app" if m.get("origem_motivo") == "app" else "pcm", "tira": bool(m.get("tira")),
-                    "obs": D._txt(m.get("obs"))[:300] or None, "tarefa": D._txt(m.get("tarefa"))[:120] or None})
+                    "obs": D._txt(m.get("obs"))[:300] or None, "tarefa": D._txt(m.get("tarefa"))[:120] or None,
+                    # o item da marca no livro dos motivos (rodada 4 da Minha equipe, 01/12/2026: o "Voltar para a
+                    # programação" do menu da OS pausada tira o motivo por ele, como a tabela do Fora da programação)
+                    "item": iid})
     return out
 
 
@@ -173,7 +176,7 @@ def tarefas_por_usina(tarefas, marcas: list[dict], os_de_chamado: set, hoje: dat
         unicas = {(m["os"], m["codigo"], m["chave"]): m for m in ps}
         r["todas_paradas"] = [{"os": m["os"], "wid": wids.get(m["os"]), "motivo": m["motivo"], "desde": m["desde"],
                                "quem": m["quem"], "origem": m.get("origem"), "tira": m.get("tira"), "obs": m.get("obs"),
-                               "tarefa": m.get("tarefa")}
+                               "tarefa": m.get("tarefa"), "item": m.get("item")}
                               for m in sorted(unicas.values(), key=lambda m: (m["desde"] or date.max, m["os"]))]
         r["lista_paradas"] = r["todas_paradas"][:5]
     return out

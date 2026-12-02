@@ -17,7 +17,10 @@ mantém, últimas rondas vai ficar ali junto dos técnicos. Em verificação vai
 [...] E fora da programação virou uma tabela abaixo"): as horas e a linha de baixo do título saíram (o texto foi para o
 "!"), as tarefas sem usina do cadastro viraram aviso do administrador (`sem_usina_da_semana`, lido pelo sino), as rondas
 foram para cada técnico (`coluna`), as Pendências viraram as Tarefas atrasadas e o Em verificação saiu; o Fora da
-programação é uma tabela com o "Voltar para a programação" (`voltar`, o "Tirar motivo" do PCM)."""
+programação é uma tabela com o "Voltar para a programação" (`voltar`, o "Tirar motivo" do PCM).
+
+Rodada 4 (Levi, 01/12/2026): o Backlog com o filtro de tipo (sem administrativa e zeladoria ao abrir) e o "Voltar para a
+programação" também no menu de cada OS pausada com motivo (`voltar` aceita os itens da OS, um ou mais)."""
 from __future__ import annotations
 
 import logging
@@ -276,6 +279,17 @@ def _fora(cfg, b, usinas: list[dict]) -> dict:
     return {"itens": itens, "sem_usina": sem_usina, "sem_gestao": g is None, "lendo": False}
 
 
+def _ids_vigentes(cfg) -> set | None:
+    """Os itens que ainda têm motivo no livro de agora (`motivos.ids_vigentes`), pela cópia que já está na memória (a do
+    aviso do topo, que renova por trás e que o "Voltar para a programação" atualiza na hora; nos testes, a leitura
+    direta). Sem o livro, None: a lista das pausadas fica com a cópia da Visão."""
+    from ...pcm import motivos as M
+    est = M.ler(cfg) if cfg.get("TESTING") else M.copia(cfg)
+    if not est or (est.get("erro") and not est.get("lido_em")):
+        return None
+    return M.ids_vigentes(est)
+
+
 def _args_do_quadro(b) -> ImmutableMultiDict:
     """O endereço como o Quadro lê: sem o que é só daqui; "Todas as equipes" (a 1ª opção da lista) tira o filtro, e cada
     equipe (`equipe=` repetido ou "A|B", o `Q.SEP` que a volta do Gravar leva) ganha a grafia do cadastro ("sp norte 02"
@@ -483,9 +497,14 @@ def montar():
         volta_fora=[(k, v) for k, v in args.items(multi=True) if k in _VOLTA],
         # as OS pausadas são da equipe, não da busca: a busca vale no kanban, como no Quadro (revisão final de
         # 30/11/2026: a metade do Quadro seguia a busca e a das paradas da Visão não)
-        pausadas=ME.pausadas(Q.filtrar(rows, {**filtros, "q": ""}), usinas, hoje),
+        # a parada cujo motivo acabou de sair do livro (o "Voltar" do menu da pausada) não volta pela cópia da Visão
+        pausadas=ME.pausadas(Q.filtrar(rows, {**filtros, "q": ""}), usinas, hoje,
+                             _fonte("pausadas", lambda: _ids_vigentes(cfg), {})),
         atrasadas=atrasadas, lendo_gestao=radar is None and "backlog" not in avisos,
         backlog=backlog, lendo_backlog=radar is None and "backlog" not in avisos,
+        # o campo "Tipo" do Backlog (rodada 4; Levi, 01/12/2026: "E ficar mostrando sem essas administrativas e zeladoria
+        # [...] se ele quiser ver, ele vai lá e filtra"): as duas opções fixas e os tipos que aparecem nele
+        tipos_backlog=ME.tipos_do_backlog(backlog), sem_adm_zel=ME.SEM_ADM_ZEL,
         nao_couberam={"n": len(pend), "usinas": len({p.get("_uid") for p in pend}),
                       "horas": round(sum(Q._num(p.get("duracao")) for p in pend), 1),
                       "grupos": (qctx["q"]["pendentes"] if sem else []),
@@ -509,26 +528,35 @@ def montar():
 
 def voltar():
     """O "Voltar para a programação" da tabela Fora da programação (Levi, 01/12/2026: "tem um jeito do supervisor fazer
-    voltar para a programação, tá certo? Tanto como o PCM faz, ele tem que ter esse poder"). É o "Tirar motivo" do painel
-    do PCM: a MESMA permissão (`pode_marcar()`: administrador, setor PCM e Responsáveis UFV), o MESMO `_de_outro_site()` e
-    a MESMA conta (`pcm.telas.tirar_motivo`, que grava pelo `motivos.marcar` e publica pelo `_publicar_arquivo`). Volta à
-    Minha equipe do responsável, com a semana e os filtros (caminho fixo, só a query; cada valor até 80 caracteres) e a
-    frase de sempre (ok ou erro) na sessão. A conta do Fora (`_FORA`) se refaz na abertura seguinte: a decisão nova muda a
-    chave dela (quantas decisões e a última)."""
+    voltar para a programação, tá certo? Tanto como o PCM faz, ele tem que ter esse poder") e, desde a rodada 4, do menu
+    de cada OS pausada com motivo ("ao passar o mouse poderia aparecer os 3 pontos aqui, que ele clica e manda voltar para
+    a programação"). É o "Tirar motivo" do painel do PCM: a MESMA permissão (`pode_marcar()`: administrador, setor PCM e
+    Responsáveis UFV), o MESMO `_de_outro_site()` e a MESMA conta (`pcm.telas.tirar_motivo`, que grava pelo
+    `motivos.marcar` e publica pelo `_publicar_arquivo`). A linha da tabela manda um `item` (uma tarefa); a da pausada, os
+    da OS (uma linha por OS: com duas tarefas marcadas, as duas saem). Volta à Minha equipe do responsável, com a semana e
+    os filtros (caminho fixo, só a query; cada valor até 80 caracteres) e a frase de sempre (ok ou erro, sem repetir) na
+    sessão. A conta do Fora (`_FORA`) se refaz na abertura seguinte: a decisão nova muda a chave dela (quantas decisões e
+    a última)."""
     from ...pcm import telas as PT
     if session.get("via") == "cliente":
         abort(403)
     if not PT.pode_marcar() or PT._de_outro_site():
         abort(403)
     f = request.form
-    item = (f.get("item") or "").strip()
-    aviso = PT.tirar_motivo(current_app.config, item)
-    if aviso.get("ok"):
+    itens = list(dict.fromkeys(i.strip() for i in f.getlist("item") if i.strip()))[:20] or [""]
+    oks, erros, tirados = [], [], set()
+    for item in itens:
+        aviso = PT.tirar_motivo(current_app.config, item)
+        if aviso.get("ok"):
+            tirados.add(item)
+        oks += [aviso["ok"]] if aviso.get("ok") and aviso["ok"] not in oks else []
+        erros += [aviso["erro"]] if aviso.get("erro") and aviso["erro"] not in erros else []
+    if tirados:
         # a conta do Fora roda por trás (`_FORA`): a abertura logo depois do "Voltar" serviria a conta de antes, com a
         # tarefa ainda lá. O item sai da cópia na hora; a decisão nova muda a chave e a conta inteira se refaz por trás
         with _TRAVA_FORA:
-            _FORA["linhas"] = [l for l in _FORA["linhas"] if l.get("item_id") != item]
-    session[AVISO_FORA] = {"ok": aviso.get("ok") or "", "erro": aviso.get("erro") or ""}
+            _FORA["linhas"] = [l for l in _FORA["linhas"] if l.get("item_id") not in tirados]
+    session[AVISO_FORA] = {"ok": " ".join(oks), "erro": " ".join(erros)}
     nome = str(f.get("responsavel") or "").replace("\r", "").replace("\n", "").strip()[:160]
     q = [("responsavel", nome)] + [(k, str(f.get("v_" + k))[:80]) for k in _VOLTA if f.get("v_" + k)]
     return redirect(na_raiz(CAMINHO) + "?" + urlencode(q), code=303)

@@ -70,6 +70,11 @@ ONDE = {"pode": True, "aviso": "", "aviso_dado": "", "linhas": [], "resumo": [],
 def pagina(app, tela, tmp_path, monkeypatch):
     """A semana do PCM, a Gestão PCM (o Radar de Backlog), a posição e as OS em verificação dubladas."""
     monkeypatch.setattr(Q, "hoje", lambda: HOJE_Q)
+    # a cópia curta das tarefas sem usina do cadastro (o aviso do administrador no sino): cada página aberta a grava, e
+    # ela vazava para os testes seguintes (01/12/2026: o sino do administrador pela senha no test_comando_demandas, que
+    # falhava só na rodada da área, também no origin/main)
+    from nexus.torres.campo import minha_equipe_tela as MET
+    monkeypatch.setattr(MET, "_SEM_USINA", {"n": 0, "semana": "", "dia": None, "hora": ""}, raising=False)
     sem = {"week": SEMANA, "num": 41, "label": "Semana 41", "rows": ROWS, "pendentes": PEND,
            "geradaEm": "2026-10-02T21:54:41Z",
            "dates": {"seg": "05/10", "ter": "06/10", "qua": "07/10", "qui": "08/10", "sex": "09/10"}}

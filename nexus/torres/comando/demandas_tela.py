@@ -133,6 +133,36 @@ def contexto() -> dict:
     return out
 
 
+# o que a Nova demanda da janela da usina mostra igual para todas as usinas e pessoas (os temas com o prazo de hoje):
+# feito uma vez por leitura do livro e por dia (rodada 4 da Minha equipe; Levi, 01/12/2026: "poderia abrir mais rápido, já
+# que é um processo interno do Nexus")
+_NOVA: dict = {"chave": None, "temas": []}
+
+
+def contexto_nova(lido: dict | None) -> dict:
+    """O formulário da Nova demanda com a usina fixa (a aba "Pedir a um setor" da janela da conversa da usina,
+    `comando/_demanda_nova.html`): o que falta para gravar, o `novo_id` (sempre novo: o 2º envio do mesmo formulário acha
+    a demanda e não grava outra), os temas com a data do prazo, os limites e os anexos. É o que o `contexto()` da Caixa de
+    entrada dá a esse formulário, sem o resto da Caixa (as listas das abas e as contas delas, os temas do setor e as
+    usinas), que a janela não mostra: medido em 01/12/2026 no cliente de teste com 400 demandas, a janela montava a Caixa
+    inteira e decifrava a lista duas vezes. `lido`: a leitura do livro que a janela já tem; os temas ficam na cópia
+    `_NOVA` até o livro ser lido de novo (a gravação de um tema limpa a cópia do livro) ou o dia virar."""
+    from ...casca import sugestoes as SUG
+    falta = D.faltam_chaves()
+    out = {"falta": falta, "tem_login": bool(_meu_hmac()), "novo_id": D.novo_id("d"), "temas": [],
+           "anexo": {"aceitos": SUG.aceitos(), "max_mb": SUG.MAX_MB_ARQUIVO, "max_arquivos": SUG.MAX_ARQUIVOS,
+                     "max_total": SUG.MAX_MB_TOTAL},
+           "limites": {"titulo": D.TITULO_MAX, "texto": D.TEXTO_MAX, "passo": D.PASSO_MAX}}
+    if falta or not lido:
+        return out
+    hoje = _hoje()
+    chave = (lido.get("lido_em"), id(lido), hoje)
+    if _NOVA["chave"] != chave or lido.get("lido_em") is None:
+        _NOVA.update(chave=chave, temas=[dict(t, ate=dia_txt(R.somar_dias_uteis(hoje, t["prazo_dias_uteis"])))
+                                         for t in D.temas(lido=lido)])
+    return dict(out, temas=_NOVA["temas"])
+
+
 def _volta(aba: str = "", did: str = "") -> str:
     q = []
     if aba:

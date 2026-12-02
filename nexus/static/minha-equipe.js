@@ -23,7 +23,17 @@
    - as rondas de cada técnico (rodada 3, Levi, 01/12/2026: "últimas rondas vai ficar ali junto dos técnicos"): um
      <details> na linha do técnico, que abre sozinho (clique e teclado); o clique nele não marca as OS do técnico.
    O Em verificação saiu na rodada 3 (Levi: "E essas em verificação aí, tem que sair"): esta página não pede mais a
-   fila da Aprovação. */
+   fila da Aprovação.
+   Rodada 4 (Levi, 01/12/2026):
+   - o filtro de tipo do Backlog ("E ficar mostrando sem essas administrativas e zeladoria [...] se ele quiser ver, ele
+     vai lá e filtra"): ao abrir vale "Sem administrativa e zeladoria" (o `data-padrao` do campo); a escolha na lista ou
+     o Enter esconde e mostra as OS do bloco ali mesmo, sem recarregar, e o número do cabeçalho acompanha. Sem este
+     arquivo, o bloco mostra todas;
+   - o menu das OS pausadas ("ao passar o mouse poderia aparecer os 3 pontos aqui, que ele clica e manda voltar para a
+     programação"): o botão abre e fecha o menu da linha (um aberto por vez), Esc fecha e devolve o foco ao botão;
+   - o "Pedir a um setor" mais rápido ("poderia abrir mais rápido, já que é um processo interno do Nexus"): a janela da
+     usina é pedida ao passar o mouse (ou focar) na seta, e o clique usa o que já chegou. A cópia vale `PRE_VALIDADE` e
+     serve UMA vez: o formulário leva o `novo_id` dele, e dois envios do mesmo formulário viram uma demanda só. */
 (function () {
   'use strict';
   var raiz = document.querySelector('[data-me]');
@@ -86,6 +96,85 @@
                    todas: 'Todas as equipes', nenhuma: 'Nenhuma equipe com esse nome nas usinas dele.'});
   filtroDigitavel({campo: 'me-us', lista: 'me-usinas', msg: '[data-me-us-msg]', param: 'usina',
                    todas: 'Todas as usinas', nenhuma: 'Nenhuma usina dele com esse nome.'});
+
+  // ── o filtro de tipo do Backlog (rodada 4) ─────────────────────────────────────────────────────────────────────
+  (function () {
+    var bloco = raiz.querySelector('[data-me-backlog]'), campo = document.getElementById('me-tipo');
+    if (!bloco || !campo) return;
+    var itens = [].slice.call(bloco.querySelectorAll('li[data-tipo]')), numero = bloco.querySelector('[data-me-bk-n]');
+    var unidade = numero && numero.parentNode.querySelector('.me-n-un'), msg = bloco.querySelector('[data-me-tipo-msg]');
+    var vazio = bloco.querySelector('[data-me-bk-vazio]'), opcoes = [];
+    var PADRAO = campo.getAttribute('data-padrao') || 'Sem administrativa e zeladoria', TODOS = 'Todos os tipos';
+    try { opcoes = JSON.parse((document.getElementById('me-tipos') || {}).textContent || '[]') || []; } catch (e) { opcoes = []; }
+    function resolver(texto) {
+      var t = semAcento(texto);
+      if (!t) return TODOS;
+      for (var i = 0; i < opcoes.length; i++) if (semAcento(opcoes[i]) === t) return opcoes[i];
+      var achadas = window.ListaSugestoes ? window.ListaSugestoes.filtrar(opcoes, texto) : [];
+      return achadas.length ? achadas[0] : null;
+    }
+    function aplicar(escolha) {
+      campo.value = escolha;
+      var n = 0, alvo = semAcento(escolha);
+      itens.forEach(function (li) {
+        var ver = escolha === TODOS ? true : escolha === PADRAO ? !li.hasAttribute('data-me-adm')
+          : semAcento(li.getAttribute('data-tipo')) === alvo;
+        li.hidden = !ver;
+        if (ver) n++;
+      });
+      if (numero) numero.textContent = String(n);
+      if (unidade) unidade.textContent = 'OS';
+      if (vazio) {
+        vazio.hidden = n > 0;
+        vazio.textContent = escolha === PADRAO ? 'Só administrativa e zeladoria no Backlog: escolha "Todos os tipos" para ver as '
+          + itens.length + ' OS.' : 'Nenhuma OS desse tipo no Backlog.';
+      }
+    }
+    // a escolha na lista chega como `input` sem `inputType` (o lista-sugestoes.js manda o evento); o que se digita só
+    // filtra a lista, e o Enter vale pela lista (a igual sem acento e sem caixa, ou a 1ª que começa com o texto)
+    campo.addEventListener('input', function (ev) {
+      if (msg) msg.textContent = '';
+      if (ev.inputType) return;
+      var v = resolver(campo.value);
+      if (v) aplicar(v);
+    });
+    campo.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' || ev.defaultPrevented) return;
+      ev.preventDefault();
+      var v = resolver(campo.value);
+      if (v) aplicar(v);
+      else if (msg) msg.textContent = 'Nenhum tipo com esse nome no Backlog.';
+    });
+    aplicar(PADRAO);
+  })();
+
+  // ── o menu das OS pausadas (rodada 4) ────────────────────────────────────────────────────────────────────────────
+  var menuAberto = null;
+  function fecharMenu(devolver) {
+    if (!menuAberto) return;
+    var b = menuAberto, m = document.getElementById(b.getAttribute('aria-controls'));
+    if (m) m.hidden = true;
+    b.setAttribute('aria-expanded', 'false');
+    menuAberto = null;
+    if (devolver) b.focus();
+  }
+  raiz.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.me-mais-b');
+    if (!b) {
+      if (menuAberto && !ev.target.closest('.me-mais')) fecharMenu(false);
+      return;
+    }
+    if (menuAberto === b) { fecharMenu(false); return; }
+    fecharMenu(false);
+    var m = document.getElementById(b.getAttribute('aria-controls'));
+    if (!m) return;
+    m.hidden = false;
+    b.setAttribute('aria-expanded', 'true');
+    menuAberto = b;
+    var item = m.querySelector('button, a');
+    if (item) item.focus();
+  });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') fecharMenu(true); });
 
   // ── a marca do técnico na semana ────────────────────────────────────────────────────────────────────────────
   var lado = raiz.querySelector('[data-me-onde]'), falha = raiz.querySelector('[data-me-onde-falha]');
@@ -217,12 +306,48 @@
     // quem recebe vem com a aba à vista (a do alto não tem abas; a da usina abre na Pedir)
     novas.forEach(function (x) { if (!x.f.closest('[hidden]')) x.n.carregarPessoas(); });
   }
-  function carregar(url, opcoes) {
-    corpo.setAttribute('aria-busy', 'true');
+  // a janela pré-carregada (rodada 4): pedida ao passar o mouse (depois de um instante, para o mouse que só cruza a
+  // lista não pedir todas) ou ao focar a seta; vale `PRE_VALIDADE` e serve UMA vez (o `novo_id` do formulário)
+  var PRE_VALIDADE = 60000, PRE_ESPERA = 120, pre = {}, preT = null;
+  function buscar(url, opcoes) {
     return fetch(url, Object.assign({credentials: 'same-origin'}, opcoes || {})).then(function (r) {
-      if (r.redirected && /\/entrar/.test(r.url)) { location.reload(); return null; }     // a sessão do Nexus caiu
+      if (r.redirected && /\/entrar/.test(r.url)) return {sessao: true};     // a sessão do Nexus caiu
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.text();
+      return r.text().then(function (html) { return {html: html}; });
+    });
+  }
+  function preCarregar(url) {
+    var x = pre[url];
+    if (x && Date.now() - x.t < PRE_VALIDADE) return;
+    var p = buscar(url);
+    p.catch(function () { if (pre[url] && pre[url].p === p) delete pre[url]; });     // a que falhou não fica guardada
+    pre[url] = {t: Date.now(), p: p};
+  }
+  function usarPre(url) {
+    var x = pre[url];
+    delete pre[url];                    // uma vez só: a próxima abertura pede outra (outro `novo_id`)
+    return x && Date.now() - x.t < PRE_VALIDADE ? x.p : null;
+  }
+  // o mouseenter/mouseleave não sobem: a página os ouve na captura, e só os da própria seta valem (o do ícone dentro
+  // dela, ao passar do ícone para a borda do botão, cancelaria o pedido com o mouse ainda na seta)
+  raiz.addEventListener('mouseenter', function (ev) {
+    var b = ev.target;
+    if (!b.matches || !b.matches('[data-me-jan]') || b.disabled) return;
+    clearTimeout(preT);
+    preT = setTimeout(function () { preCarregar(b.getAttribute('data-me-jan')); }, PRE_ESPERA);
+  }, true);
+  raiz.addEventListener('mouseleave', function (ev) {
+    if (ev.target.matches && ev.target.matches('[data-me-jan]')) clearTimeout(preT);
+  }, true);
+  raiz.addEventListener('focusin', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-me-jan]');
+    if (b && !b.disabled) preCarregar(b.getAttribute('data-me-jan'));
+  });
+  function carregar(url, opcoes, pronta) {
+    corpo.setAttribute('aria-busy', 'true');
+    return (pronta || buscar(url, opcoes)).then(function (r) {
+      if (r.sessao) { location.reload(); return null; }
+      return r.html;
     }).then(function (html) {
       if (html === null) return;
       corpo.innerHTML = html;
@@ -235,7 +360,7 @@
     titulo.textContent = rotulo || 'Pedir a um setor';
     corpo.innerHTML = '<p class="mudo pu-jan-carregando">Carregando…</p>';
     if (!jan.open) jan.showModal();
-    carregar(url);
+    carregar(url, null, usarPre(url));
   }
   raiz.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-me-jan], [data-me-pedir]');
@@ -256,8 +381,25 @@
     f.querySelectorAll('button[type="submit"]').forEach(function (b) { b.disabled = true; });
     carregar(f.action, {method: 'POST', body: dados});
   });
+  // o clique no véu fecha a janela, e SÓ o clique que começa E termina fora da caixa dela (01/12/2026). O `ev.target ===
+  // jan` sozinho também é o clique no respiro da própria caixa e o soltar de um arrasto que começou dentro dela (escolher
+  // a opção de uma lista digitável, selecionar um texto e soltar fora): a janela fechava no meio do formulário. O começo
+  // é ouvido na captura do documento, para todo clique trocar o valor (o que começa fora da janela também)
+  var comecouFora = false;
+  function foraDaCaixa(ev) {
+    var r = jan.getBoundingClientRect();
+    return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+  }
+  document.addEventListener('pointerdown', function (ev) {
+    comecouFora = jan.open && ev.target === jan && foraDaCaixa(ev);
+  }, true);
   jan.addEventListener('click', function (ev) {
-    if (ev.target === jan) { jan.close(); return; }              // o clique no véu
+    if (ev.target === jan) {
+      var fecha = comecouFora && foraDaCaixa(ev);
+      comecouFora = false;
+      if (fecha) jan.close();
+      return;
+    }
     if (ev.target.closest('[data-me-jan-fechar]')) { jan.close(); return; }
     var s = ev.target.closest('[data-pu-seg]');                  // as abas da janela da usina trocam sem pedido
     if (!s) return;

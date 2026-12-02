@@ -178,16 +178,16 @@ def test_sem_o_bloco_ultimas_rondas_e_com_o_indicador_por_tecnico(pagina, rondas
     alfa, beta, gama = (_tec(lado, n) for n in ("Técnico Alfa", "Técnico Beta", "Técnica Gama"))
     # pela atribuição do PCM: o Alfa só a Brodowski 1 (em dia); o Beta a Altair e a Coração 1 (as duas sem ronda)
     assert "me-tec-rondas--ok" in alfa and "rondas em dia" in alfa
-    assert "me-tec-rondas--critico" in beta and "2 sem ronda" in beta
+    assert "me-tec-rondas--critico" in beta and "2 usinas sem ronda" in beta    # com a unidade (rodada 4)
     assert 'href="/t/campo/rondas/usina/1"' in beta and 'href="/t/campo/rondas/usina/3"' in beta
     # a técnica sem o Nexus Field aparece, sem posição e sem percurso, com as usinas da equipe (e diz isso)
     assert "sem Nexus Field" in gama and "percurso" not in gama and "me-tec--sem-field" in gama
-    assert "1 sem ronda" in gama and "sem atribuição no Nexus: as usinas da equipe SP Norte 01" in gama
+    assert "1 usina sem ronda" in gama and "sem atribuição no Nexus: as usinas da equipe SP Norte 01" in gama
     # a ordem: dentro do mesmo estado (na usina), quem tem mais usina sem ronda primeiro; sem o Field, no fim
     assert lado.index("Técnico Beta") < lado.index("Técnico Alfa") < lado.index("Técnica Gama")
     # o pedaço relido a cada 2 min traz o mesmo indicador
     parte = logado.get(URL + "/onde", query_string={"responsavel": CICLANO}).get_data(as_text=True)
-    assert "2 sem ronda" in parte and "Técnica Gama" in parte and "rondas em dia" in parte
+    assert "2 usinas sem ronda" in parte and "Técnica Gama" in parte and "rondas em dia" in parte
 
 
 def test_o_indicador_abre_com_o_teclado_e_nao_marca_o_tecnico(pagina, rondas, tecnicos, logado):
@@ -293,7 +293,7 @@ def test_rondas_do_tecnico_conta_pura():
     def u(i, tipo, dias):
         return {"usina_id": i, "usina": f"U{i}", "ronda": {"tipo": tipo, "dias": dias}}
     r = ME.rondas_do_tecnico([u(1, "nunca", 999), u(2, "sem_ronda", 9), u(3, "longa_pendente", 3), u(4, "x", 1)])
-    assert (r["sem_ronda"], r["longa"], r["tom"], r["texto"]) == (2, 1, "critico", "2 sem ronda · 1 longa")
+    assert (r["sem_ronda"], r["longa"], r["tom"], r["texto"]) == (2, 1, "critico", "2 usinas sem ronda · 1 com a longa pendente")
     assert ME.rondas_do_tecnico([u(4, "x", 1)])["texto"] == "rondas em dia"
     assert ME.rondas_do_tecnico([u(3, "longa_pendente", 3)])["tom"] == "alerta"
     assert ME.rondas_do_tecnico([])["tom"] == "neutro"

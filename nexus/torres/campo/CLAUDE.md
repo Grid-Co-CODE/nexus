@@ -1563,6 +1563,20 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   3. **OS pausadas:** as "Pausada" do Quadro (com o filtro de equipe, SEM a busca: `Q.filtrar(rows, {**filtros,
      "q": ""})`) e as `manutencao.todas_paradas` da Visão, uma por OS (`minha_equipe.pausadas`); o tom é o do Painel
      (pausada = neutro). Revisão final de 30/11/2026: a metade do Quadro seguia a busca e a da Visão não.
+     **O menu da linha** (rodada 4, 01/12/2026; Levi: "ao passar o mouse poderia aparecer os 3 pontos aqui, que ele clica
+     e manda voltar para a programação [...] algo parecido com o que acontece na parte de PCM fora da programação"): o
+     botão `.me-mais-b` (o ícone Phosphor `dots-three`, o mesmo desenho do `.fp-mais-b` do PCM) fica com `opacity:0` e
+     aparece ao passar o mouse na linha, ao focar com o teclado (opacity, e não visibility: o Tab o alcança) e sempre na
+     tela de toque; só para quem `pode_marcar()`. O menu abre na própria linha, logo abaixo e à direita (a lista rola por
+     dentro e cortaria um menu solto), um por vez; Esc fecha e devolve o foco. Com motivo marcado (o do PCM ou a
+     justificativa do App), o "Voltar para a programação" da tabela do Fora (item 8): a mesma rota, a mesma permissão e a
+     mesma confirmação, com os itens da OS (`itens`: a marca da parada leva o `item` dela desde a rodada 4,
+     `manutencao.marcas_paradas`; uma linha por OS, então com duas tarefas marcadas vão os dois). Pausada no Fracttal
+     (sem motivo para tirar), a frase "Pausada no Fracttal: retome a OS pelo App ou pelo Fracttal", sem botão falso. A
+     seta do Pedir continua. A cópia da Visão leva até 5 min para saber do "Voltar": a cada abertura a lista confere os
+     itens com o livro de agora (`motivos.ids_vigentes`, pela cópia do livro que o próprio "Voltar" atualiza; nos testes,
+     a leitura direta) e a parada cujo motivo saiu não volta (a OS também pausada no Fracttal fica, como "pausada no
+     Fracttal").
   4. **As rondas vão em cada técnico** (rodada 3; Levi: "últimas rondas vai ficar ali junto dos técnicos"; "Conseguir
      direcionar quais técnicos estão piores em relação a rondas"): o bloco Últimas rondas saiu; a régua dele
      (`rondas_pela_falta` e as cores: nunca e sem ronda em vermelho, longa pendente em âmbar, em dia em verde) mora no
@@ -1573,7 +1587,16 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
      de tarefas só se refaz quando a cópia muda ou o dia vira. A ligação pela usina do Fracttal também fica no `_fonte`
      do bloco (o de-para que estoura é o aviso do Backlog, não um 500). O "Não couberam na semana" saiu daqui em
      01/12/2026 para a faixa debaixo do kanban (item 9). O `title` do cabeçalho diz a regra; a OS daqui não se repete nas
-     Tarefas atrasadas (item 6).
+     Tarefas atrasadas (item 6). **O filtro de tipo** (rodada 4, 01/12/2026; Levi: "Tem muita zeladoria em backlog
+     administrativa [...] E ficar mostrando sem essas administrativas e zeladoria [...] se ele quiser ver, ele vai lá e
+     filtra"): o campo pequeno "Tipo" logo abaixo do cabeçalho do bloco, a lista digitável do Nexus (`data-lista="me-tipos"`,
+     nunca `<select>`) com "Sem administrativa e zeladoria" (o padrão ao abrir), "Todos os tipos" e um nome por tipo do
+     bloco (`minha_equipe.tipos_do_backlog`: o `tipo` do Radar, o do Fracttal, sem acento e sem caixa, "ZELADORIA" é a
+     "Zeladoria"). Cada OS leva `data-tipo` e, a administrativa e a zeladoria, `data-me-adm` (`adm_ou_zeladoria`: o tipo
+     que começa com "administrativa" ou "zeladoria", sem acento e sem caixa; os nomes reais do Fracttal são
+     "Administrativa" e "Zeladoria"). É no navegador (`minha-equipe.js`): ao abrir vale o padrão, a escolha na lista ou o
+     Enter esconde e mostra ali mesmo e o número do cabeçalho acompanha; nenhuma à vista, a frase diz (com o padrão, "Só
+     administrativa e zeladoria no Backlog..."). Sem JavaScript, mostra todas (o campo vem vazio, "Todos os tipos").
   6. **Tarefas atrasadas** (rodada 3, 01/12/2026, no lugar das Pendências; Levi: "tem coisa em verificação e tem outras
      coisas que só estão atrasadas. Seria interessante trocar por tarefas atrasadas [...] E essas em verificação aí, tem
      que sair"; "Pendências, você compara com o backlog e vê o que realmente é necessário"). Tarefa a tarefa, pela MESMA
@@ -1600,7 +1623,8 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
        (`visao.equipes_das_usinas`), qualquer que seja o responsável da usina. Sem atribuição, as usinas DELE (do
        responsável) da equipe do técnico, e o `title` do indicador diz "sem atribuição no Nexus: as usinas da equipe X"; a
        atribuição que não abre vira a mesma volta, com o erro no `title`;
-     - **o indicador** (`minha_equipe.rondas_do_tecnico`): "2 sem ronda · 1 longa" (nunca + sem ronda; longa pendente),
+     - **o indicador** (`minha_equipe.rondas_do_tecnico`): "2 usinas sem ronda · 1 com a longa pendente" (nunca + sem
+       ronda; longa pendente; com a unidade desde a rodada 4, era "2 sem ronda · 1 longa"),
        "rondas em dia" ou "sem dado de ronda", na cor da régua; é um `<details>` (abre com clique e teclado) com a lista
        das usinas dele e a última ronda, cada uma levando às Rondas da usina. O clique nele não marca as OS do técnico
        (`minha-equipe.js` ignora `.me-tec-rondas`);
@@ -1639,7 +1663,8 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
      `POST /t/campo/responsaveis/equipe/fora/voltar` (`responsaveis_equipe_fora_voltar` -> `minha_equipe_tela.voltar`),
      debaixo do portão da Visão do responsável (o supervisor que não abre o painel do PCM também tira), com o MESMO
      `pode_marcar()` (administrador, setor PCM, Responsáveis UFV) e o MESMO `_de_outro_site()` (os dois do
-     `pcm.telas`): quem não pode leva 403, e o botão só aparece para quem pode. O formulário leva o `item`, o
+     `pcm.telas`): quem não pode leva 403, e o botão só aparece para quem pode. A rota aceita um `item` ou vários (a linha
+     da OS pausada manda os da OS, item 3), até 20, e a frase não se repete. O formulário leva o `item`, o
      responsável e a semana e os filtros (`v_semana`, `v_rodada`, `v_equipe`, `v_usina`, `v_q`); a volta é sempre a
      Minha equipe (caminho fixo, só a query, cada valor até 80 caracteres) com a frase de sempre ("Motivo tirado da OS
      N." ou o erro) na sessão (`minha_equipe_fora_aviso`, só desta página). Antes de enviar, a confirmação "A tarefa
@@ -1728,18 +1753,14 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   `aria-label`/`title` do ícone: não some). Os avisos de falha ficam. A grade: `grid-template-areas` "topo ." / "kanban
   lado" / "nc lado" / "blocos lado" (o "nc" é a faixa do Não couberam, item 9; vazia, não ocupa nada); os avisos da semana na faixa `me-topo` (só da esquerda; a grade não tem espaço entre linhas,
   então vazia ela não ocupa nada) e a coluna irmã da semana, começando na linha dela (o topo da coluna no topo do
-  kanban). Os cabeçalhos dos dias têm uma altura só (`--me-cab-h`, o mais alto do dia nesta página: dia, número, horas,
-  "criadas após o plano" e a barra; a FAMA não entra aqui). **O cabeçalho da coluna NÃO usa mais essa altura** (rodada
-  3, Levi: "ele estendeu ali o cabeçalho e ficou enorme. Não tá legal. Deixa a linha fina que separa a primeira equipe
-  do título, deixa mais perto"): é uma linha só (o título, a hora pequena e os dois ícones), a linha fina logo abaixo e o
-  1º técnico logo depois (o corpo com 4 px de respiro em cima). Medidas: ver "Prova da rodada 3" abaixo. O `_quadro_kanban.html` não mudou
-  (o Quadro do PCM o usa). As alturas: 104 px (12 + 18 + 3 + 24 + 3 + 16 + 3 + 12 + 12 + 1, com as alturas de linha
-  fixadas no escopo `.me-pagina`, que sem isso mudam com a fonte) e 136 px com a linha "criadas após o plano" (classe
-  `me-cab-novas`, quando a semana tem a data de criação das OS). Prova pela geometria (01/12/2026, Edge `--headless`, sem
-  janela, o HTML do cliente de teste com o CSS local; px da tela com o `zoom:.8` da página): a 1280, 1440 e 1920 px, a
-  coluna do dia e a lateral começam em 317,9; os dois cabeçalhos vão de 318,9 a 402,1 (e de 318,9 a 427,7 com a linha
-  "criadas após o plano"); o 1º cartão e o 1º técnico começam juntos em 410,1 (435,7); o conteúdo do cabeçalho do dia
-  cabe na caixa (83,2 de 83,2; 108,3 de 108,8).
+  kanban). Os cabeçalhos dos dias têm a mesma altura em todos os dias pela grade dos dias (rodada 4: `subgrid`, a 1ª
+  linha do `.q-quadro` é a dos cabeçalhos, do tamanho do mais alto, e a 2ª a dos cartões; as colunas dos dias ficam com a
+  mesma altura). Até a rodada 3 era uma altura cravada (`--me-cab-h`, 104 px, e 136 com a linha "criadas após o plano",
+  a classe `me-cab-novas`), que saiu: "N tarefas criadas após o plano" quebra em duas linhas na coluna estreita (a 1280
+  e a 1440 px) e não cabia. **O cabeçalho da coluna da equipe não segue essa altura** (rodada 3, Levi: "ele estendeu ali
+  o cabeçalho e ficou enorme. Não tá legal. Deixa a linha fina que separa a primeira equipe do título, deixa mais
+  perto"): é uma linha só (o título, a hora pequena e os dois ícones), a linha fina logo abaixo e o 1º técnico logo
+  depois (o corpo com 4 px de respiro em cima). Medidas: "Prova da rodada 3" e "Rodada 4" abaixo.
 - **Prova da rodada 3** (01/12/2026, Edge `--headless=new` com perfil próprio, sem janela; o HTML do cliente de teste
   com o CSS e o JS locais; px da tela com o `zoom:.8` da página; a 1280, 1440 e 1920 px, os mesmos números): o cabeçalho
   da coluna tinha 83,2 px (104 de CSS, o `--me-cab-h`) e passou a 31,4, numa linha só (o título de 201,5 a 217,5 e a hora
@@ -1749,6 +1770,41 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   na tabela, 1165/1365/1965, na seção e na página, 1244/1404/1884), a linha de 42,2 / 35 / 35 px com a ação numa linha
   e a de tarefa longa de 56,7 / 56,7 / 41,7 px (quebra, não rola). Com a coluna da ação a 17% o botão quebrava em duas
   linhas e a linha ia a 75 px: foi para 24%.
+- **Rodada 4 (01/12/2026): o mesmo espaço entre tudo, os dias e a coluna fixos na rolagem, os números com a unidade.**
+  - **Um espaço só** (Levi: "a mesma margem que está lateral, entre um Kanban e outro ali da semana, a gente bota essa
+    margem embaixo também [...] Tanto vertical quanto horizontal"): o `--me-vao` (10 px, o `gap` das colunas dos dias,
+    que o `.me-pagina .q-quadro` passa a ler dele) entre o kanban e o Não couberam, entre ele e os blocos, entre os
+    blocos, entre os blocos e a tabela do Fora e entre o kanban e a coluna da equipe; o `padding-bottom` de 6 px do rolo
+    saiu (somava ao vão). Eram 18 (6 + 12), 16, 14, 16 e 16 px.
+  - **Os dias e a coluna fixos** (Levi: "quando a pessoa for scrollando, eu quero que onde a equipe está agora fique
+    fixo"; "eu queria que ficasse fixo o cabeçalho ali da semana [...] ele pelo menos vê quantas tarefas são"): o
+    `.q-col-cab` é `sticky` logo abaixo da barra do Nexus enquanto a coluna dele passa (fundo da superfície, acima dos
+    cartões); a coluna da equipe é `sticky` um vão abaixo da barra, com `max-height` da janela, e a lista rola por dentro
+    (o cabeçalho dela fica). O que matava o sticky dos dias era o `overflow-x:auto` do `.q-rolo` (o rolo de lado do
+    Quadro, ancestral do cabeçalho): SÓ nesta página ele vira `overflow:visible`, e as colunas encolhem para caber
+    (`minmax(0,1fr)`, sem o `min-width` de 206 px por dia; o cartão cinza do Não couberam acompanha, mínimo de 120 px). Até
+    760 px volta o rolo de lado com a coluna mínima (e o cabeçalho não gruda). O `zoom:.8` do `.pn-pagina` multiplica o
+    `top` e o `vh` de quem está dentro dele (medido: `top:100px` caiu a 80 px da tela), daí o `--me-topo` (a barra de 60
+    px ÷ 0,8) e o `100vh / .8`; o `top:12px` de antes caía a 9,6 px da tela, DEBAIXO da barra. O Quadro do PCM não muda.
+  - **Os números com a unidade** (Levi: "E esse 28 é o quê? [...] A pessoa não deve ficar tentando adivinhar 71 o quê
+    [...] bota tarefas ali no mesmo tamanho de fonte do horas programadas, do lado [...] E branco"): no cabeçalho do dia,
+    "**28** tarefas" (o número grande e a unidade `.q-col-un` na fonte de "horas programadas", 12 px, na cor `--tinta`) e
+    "9 tarefas criadas após o plano", no `_quadro_kanban.html` (vale no Quadro do PCM: `nexus/pcm/CLAUDE.md`); "+N
+    tarefas não exibidas"; o número de cada bloco com a unidade dele (OS pausadas e Backlog em "OS", Tarefas atrasadas e
+    Fora da programação em "tarefas", o macro `numero`, `.me-n-un`); as rondas do técnico em usinas (item 7).
+  - **Prova** (01/12/2026, Edge `--headless=new` com perfil próprio, sem janela; o HTML do cliente de teste, com 9 a 11
+    cartões por dia, e o CSS e o JS locais; px da tela com o `zoom:.8`): a 1280, 1440 e 1920 px, todos os vãos com 8 px
+    (10 de CSS): entre os dias, kanban → Não couberam, → blocos, entre os blocos, → Fora e kanban → coluna (antes: 8;
+    29,4 a 1280 com a barra de rolagem lateral e 14,4 nas outras; 12,8; 11,2; 12,8; 12,8). Rolada a página (331/293/293
+    px), o cabeçalho do 1º e do último dia em 60 (a barra do Nexus vai até 60) e a coluna em 68 (antes: o cabeçalho em
+    -99,5 e a coluna em 9,6, debaixo da barra); rolada mais 400 px, o cabeçalho acompanha o fim da coluna dele e a coluna
+    segue em 68. O kanban sem rolagem lateral (o rolo 855/855, 1055/1055, 1655/1655; antes, a 1280, 1030 em 849) e a
+    página também; a coluna do dia com 130,4 / 162,4 / 258,4 px (antes 158,4 com rolagem lateral a 1280). O cabeçalho do
+    dia cabe (123,3 px com "2 tarefas criadas após o plano" em duas linhas a 1280 e 1440; 110,5 a 1920); a unidade com
+    12 px, como "horas programadas", na cor rgb(233, 238, 246) (o `--tinta`), na linha do número. O "⋯", pelo mouse do
+    Edge (protocolo de depuração): opacidade 0, 1 no hover da linha e no foco; o clique abre o menu dentro da linha, à
+    direita, com o foco em "Voltar para a programação"; Esc fecha e devolve o foco; a pausada no Fracttal mostra a frase,
+    sem botão. O Backlog com 5 OS (3 de administrativa e zeladoria) abre com 2 à vista e "2 OS" no cabeçalho.
 - **A marca do técnico:** o clique (ou Enter/espaço) numa `li.me-tec` marca os `.q-cartao` da usina dela
   (`data-usina-id`, quando o técnico está na usina) ou, fora de usina, os do técnico (`data-tec-id`): `q-cartao--marca`
   no cartão, `me-tec--ativo` e `aria-pressed` na linha, os outros cartões esmaecidos; clicar de novo desmarca; sem OS do
@@ -1765,7 +1821,15 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   por cima, com o envio por trás e a volta na própria janela; o do alto traz os campos da Caixa de entrada
   (`/t/campo/responsaveis/equipe/pedir`, o `_demanda_nova.html` com o `demandas_tela.contexto`) e o Enviar vai à rota de
   sempre com `?equipe=` (`demandas_tela._no_chamado`), que volta para cá com `?ok=`/`?erro=`. A gravação é sempre o
-  `demandas.abrir`.
+  `demandas.abrir`. **Mais rápido** (rodada 4, 01/12/2026; Levi: "poderia abrir mais rápido, já que é um processo interno
+  do Nexus"): (1) a janela da usina não monta mais a Caixa de entrada inteira para a aba Pedir (o formulário sai de
+  `demandas_tela.contexto_nova`, com os temas numa cópia curta) e decifra as demandas uma vez só, pela cópia do livro
+  (`nexus/comando/CLAUDE.md`); (2) a seta pede a janela ao passar o mouse (depois de 120 ms, para o mouse que só cruza a
+  lista) ou ao focar, e o clique usa o que já chegou: a cópia vale 60 s e serve UMA vez (o formulário leva o `novo_id`
+  dele: dois envios do mesmo formulário viram uma demanda só). A janela fecha no clique no véu só quando ele começa
+  (pointerdown) E termina fora da caixa dela: o `ev.target === jan` sozinho fechava também com o arrasto que começa dentro
+  e solta fora (escolher uma opção, selecionar um texto). Provado pelo mouse do Edge sem janela: antes, começar dentro e
+  soltar no véu fechava, e começar no véu e soltar dentro também; agora só o clique inteiro no véu fecha.
 - **A OS das listas** abre o card dela por cima (`.cr-os`, o mesmo do Painel).
 - **Provar:** `tests/test_campo_minha_equipe_30_11.py` (o recorte, o filtro, as horas, a linha sem usina, a volta ao
   Painel, o portão, o Quadro do PCM igual sem o recorte, o Pedir com e sem pessoa, a volta da demanda, a revisão final:
@@ -1779,7 +1843,10 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   `sem_field`); a rodada 3 (sem as horas e sem o `cn-sub`, o "!", as Ligações no sino só do administrador, as rondas por
   técnico com o sem Field e a ordem, sem o Em verificação, as Tarefas atrasadas pela régua do gestor sem o Backlog, a
   tabela do Fora com o Voltar só para quem pode, o 403 e o tirar do PCM igual) em
-  `tests/test_campo_minha_equipe_rodada3_01_12.py`. O JS foi
+  `tests/test_campo_minha_equipe_rodada3_01_12.py`; a rodada 4 (as unidades no cabeçalho dos dias, no Quadro do PCM, nos
+  blocos e nas rondas, o filtro de tipo do Backlog, o menu das pausadas com e sem motivo e só para quem pode, o "Voltar"
+  com dois itens e a pausada que sai na hora, a regra do CSS do vão e do sticky, a janela do Pedir sem a Caixa, a cópia
+  curta, o pré-carregamento e o fechar no véu) em `tests/test_campo_minha_equipe_rodada4_01_12.py`. O JS foi
   conferido no navegador (30/11/2026) com o app dos testes servido local: a marca por usina e por técnico, o teclado, a
   releitura (a marca seguiu o técnico que entrou na usina), a releitura que falha, o filtro (a escolha e o digitado com
   Enter), a janela da tarefa, as duas janelas do Pedir e o card da OS. A volta do Gravar: `tests/test_pcm_reprogramar_volta_30_11.py`;
@@ -1791,7 +1858,10 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   da programação (01/12/2026), medido no cliente de teste com um livro de motivos de mentira: o `linhas_fora` leva 0,4 a
   1,0 s com 1.000 decisões (112 linhas no painel) e 3,2 a 6,0 s com 3.000 (383 linhas), a cada chamada (é o custo de
   toda abertura do painel do PCM também, que não mudou); com a cópia curta (`_FORA`), 1 a 5 ms. A conta que volta
-  quando o livro muda (uma justificativa nova) roda por trás desde 01/12/2026 (acima): nenhuma abertura a paga.
+  quando o livro muda (uma justificativa nova) roda por trás desde 01/12/2026 (acima): nenhuma abertura a paga. A
+  janela do Pedir (rodada 4), no cliente de teste com 400 demandas, num processo novo cada: a 1ª abertura de 316 para
+  168 ms, a quente de 58,1 para 39,6 ms (mediana de 20), 2 para 1 lista e 804 para 401 decifrações por janela. No banco
+  real não deu para medir: o `.env` local não tem o `GRIDCO_SQL_TOKEN`, e a janela sem ele não lê o livro das demandas.
 
 ## Visão do cliente (05/11/2026)
 

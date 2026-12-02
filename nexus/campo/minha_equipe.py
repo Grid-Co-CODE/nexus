@@ -112,10 +112,16 @@ def _por_dias(itens: list[dict], desempate: str) -> list[dict]:
     return sorted(itens, key=lambda x: (x["dias"] is None, -(x["dias"] or 0), x.get(desempate) or ""))
 
 
-def pausadas(rows: list[dict], usinas: list[dict], hoje: date) -> list[dict]:
+def pausadas(rows: list[dict], usinas: list[dict], hoje: date, vigentes: set | None = None) -> list[dict]:
     """Uma linha por OS pausada: as do Quadro em "Pausada" e as `manutencao.todas_paradas` da Visão. A OS nas duas fica
     uma vez, com o motivo e os dias da parada (a do Quadro só diz "pausada no Fracttal", e a data dela não é confiável:
-    não se inventa dias). A mais antiga em cima."""
+    não se inventa dias). A mais antiga em cima.
+
+    `itens` (rodada 4, 01/12/2026): os itens das marcas do motivo da OS (o motivo do PCM ou a justificativa do App), os
+    que o "Voltar para a programação" do menu da linha tira (Levi: "ao passar o mouse poderia aparecer os 3 pontos aqui,
+    que ele clica e manda voltar para a programação"); vazio = pausada no Fracttal, sem motivo para tirar. `vigentes` =
+    os itens que ainda têm motivo no livro de agora (`motivos.ids_vigentes`): a parada da cópia da Visão (até 5 min) cujo
+    motivo acabou de sair não volta à lista; sem o livro (None), vale a Visão."""
     nome = {u["usina_id"]: u["usina"] for u in usinas}
     saida: dict[tuple, dict] = {}
     for r in rows:
@@ -125,16 +131,20 @@ def pausadas(rows: list[dict], usinas: list[dict], hoje: date) -> list[dict]:
         saida.setdefault(chave, {"os": str(r.get("os_id")), "usina_id": r["_uid"],
                                  "usina": nome.get(r["_uid"]) or r.get("usina") or "", "tarefa": r.get("tarefa") or "",
                                  "tecnico": r.get("resp_os") or "", "motivo": "pausada no Fracttal", "dias": None,
-                                 "origem": "quadro"})
+                                 "origem": "quadro", "itens": []})
     for u in usinas:
         for x in (u.get("manutencao") or {}).get("todas_paradas") or ():
+            if vigentes is not None and x.get("item") and x["item"] not in vigentes:
+                continue                    # o motivo já saiu do livro: a cópia da Visão ainda não sabe
             desde = x.get("desde")
             motivo = str(x.get("motivo") or "").strip() or "pausada sem motivo escrito"
             motivo += f" · por {x['quem']}" if x.get("quem") else ""
             item = saida.setdefault((u["usina_id"], str(x["os"])), {
                 "os": str(x["os"]), "usina_id": u["usina_id"], "usina": u["usina"], "tarefa": "", "tecnico": "",
-                "motivo": motivo, "dias": None, "origem": "parada"})
+                "motivo": motivo, "dias": None, "origem": "parada", "itens": []})
             item.update(motivo=motivo, dias=(hoje - desde).days if desde else None, origem="parada")
+            if x.get("item") and x["item"] not in item["itens"]:
+                item["itens"].append(x["item"])
     return _por_dias(list(saida.values()), "os")
 
 
@@ -154,13 +164,40 @@ def rondas_pela_falta(usinas: list[dict]) -> list[dict]:
     return sorted(linhas, key=ordem)
 
 
+# o filtro de tipo do Backlog (rodada 4; Levi, 01/12/2026: "Tem muita zeladoria em backlog administrativa [...] E ficar
+# mostrando sem essas administrativas e zeladoria [...] se ele quiser ver, ele vai lá e filtra"): as duas primeiras
+# opções da lista digitável; a 1ª é o padrão ao abrir (no navegador: sem JavaScript, o bloco mostra todas)
+SEM_ADM_ZEL = "Sem administrativa e zeladoria"
+TODOS_OS_TIPOS = "Todos os tipos"
+# os tipos do Fracttal (`tasks_log_task_type_main`, como o `dados.fato_tarefa_os.TIPOS_TAREFA` os escreve) que o padrão tira
+_ADM_ZEL = ("administrativa", "zeladoria")
+
+
+def adm_ou_zeladoria(tipo) -> bool:
+    """O tipo é Administrativa ou Zeladoria (sem acento e sem caixa; pelo começo, como o `pcm.quadro.classe_tipo` lê a
+    zeladoria)."""
+    return _chave_usina(tipo).startswith(_ADM_ZEL)
+
+
+def tipos_do_backlog(itens: list[dict]) -> list[str]:
+    """A lista do campo "Tipo" do Backlog: as duas opções fixas e um nome por tipo que aparece nele (sem acento e sem
+    caixa: "ZELADORIA" é a "Zeladoria"; fica a grafia do 1º item, o mais velho), em ordem sem acento."""
+    nomes: dict[str, str] = {}
+    for it in itens:
+        t = " ".join(str(it.get("tipo") or "").split())
+        if t:
+            nomes.setdefault(_chave_usina(t), t)
+    return [SEM_ADM_ZEL, TODOS_OS_TIPOS] + [nomes[k] for k in sorted(nomes)]
+
+
 def backlog(itens: list[dict], uids: set[int], usina_do_fracttal: Callable[[str], int | None]) -> list[dict]:
-    """Os itens do Radar de Backlog das usinas dele, o mais velho em cima (cada um ganha `usina_id`)."""
+    """Os itens do Radar de Backlog das usinas dele, o mais velho em cima (cada um ganha `usina_id` e `adm`, a marca da
+    administrativa e da zeladoria que o filtro de tipo esconde por padrão)."""
     saida = []
     for it in itens:
         uid = usina_do_fracttal(it.get("usina") or "")
         if uid in uids:
-            saida.append({**it, "usina_id": uid})
+            saida.append({**it, "usina_id": uid, "adm": adm_ou_zeladoria(it.get("tipo"))})
     return sorted(saida, key=lambda x: -(Q._num(x.get("dias"))))
 
 
@@ -213,12 +250,17 @@ COR_RONDA = {"nunca": "critico", "sem_ronda": "critico", "longa_pendente": "aler
 def rondas_do_tecnico(usinas: list[dict]) -> dict:
     """O indicador das rondas das usinas de UM técnico (Levi, 01/12/2026: "Conseguir direcionar quais técnicos estão
     piores em relação a rondas"): quantas sem ronda (nunca + sem ronda há 7 dias ou mais), quantas com a longa pendente,
-    o texto curto ("2 sem ronda · 1 longa" ou "rondas em dia"), o tom (vermelho com alguma sem ronda, âmbar com a longa,
+    o texto curto ("2 usinas sem ronda · 1 com a longa pendente" ou "rondas em dia"), o tom (vermelho com alguma sem ronda, âmbar com a longa,
     verde em dia) e a lista das usinas pela falta, como o bloco mostrava."""
     lista = rondas_pela_falta(usinas)
     n = {k: sum(1 for x in lista if x["situacao"] == k) for k in ("nunca", "sem_ronda", "longa_pendente", "em_dia")}
     sem, longa = n["nunca"] + n["sem_ronda"], n["longa_pendente"]
-    partes = [f"{sem} sem ronda" if sem else "", f"{longa} longa" if longa else ""]
+    # o número com a unidade (rodada 4; Levi, 01/12/2026: "A pessoa não deve ficar tentando adivinhar 71 o quê"): era
+    # "2 sem ronda · 1 longa"; a unidade é a usina
+    def us(k):
+        return f"{k} {'usina' if k == 1 else 'usinas'}"
+    partes = [f"{us(sem)} sem ronda" if sem else "",
+              (f"{longa} com a longa pendente" if sem else f"{us(longa)} com a longa pendente") if longa else ""]
     texto = " · ".join(p for p in partes if p) or ("rondas em dia" if n["em_dia"] else
                                                    "sem dado de ronda" if lista else "nenhuma usina")
     tom = "critico" if sem else "alerta" if longa else "ok" if n["em_dia"] else "neutro"
