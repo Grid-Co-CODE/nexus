@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='pcm.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='comando.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='minha-equipe-notas.css') }}">
 {# A Minha equipe (Usinas 360° › Visão do responsável, 30/11/2026). Levi: "Kanban da programação semanal do quadro da semana
    do PCM [...] vai estar escrito ali qual é a equipe [...] a pessoa pode filtrar por equipe. E embaixo desse Kanban aí pode
    ter OS pausadas, últimas rondas, backlog, pendências da equipe. Na coluna lateral, uma coluna de localização da equipe";
@@ -42,7 +43,7 @@
       {% if sem %}<p><b>{{ sem.label or sem.week }}</b>{% if dd.seg and dd.sex %}, {{ dd.seg }} a {{ dd.sex }}{% endif %}{% if origem_txt %} · {{ origem_txt }}{% endif %}.</p>{% endif %}
       <p>Só as usinas em que {{ responsavel }} é o Responsável O&amp;M no cadastro do Nexus.</p>
       {% if sem_usina %}<p>{{ pl(sem_usina, 'tarefa', 'tarefas') }} da semana sem usina do cadastro: ligue em <a class="pcm-link" href="{{ '/t/base/ligacoes'|na_raiz }}">Base → Ligações</a>.</p>{% endif %}
-    {% endcall %}</div></div></div>
+    {% endcall %}</div></div>{% include "campo/_minha_equipe_notas_lembrete.html" %}</div>
 
   {# o Gravar da fila voltou para cá (o `feito` do Quadro, a mesma frase de lá) e a demanda que voltou da Caixa de entrada #}
   {% if ok %}<div class="pcm-aviso pcm-aviso--ok" role="status"><i class="ph ph-check-circle" aria-hidden="true"></i><div>{{ ok }}{% if ok_link %}
@@ -54,29 +55,59 @@
   {% if motivos_erro %}<div class="pcm-aviso pcm-aviso--alerta"><i class="ph ph-tag" aria-hidden="true"></i><div>Os motivos das tarefas não abriram
     agora ({{ motivos_erro }}): a semana sai sem eles e não dá para marcar até a leitura voltar.</div></div>{% endif %}
 
-  {# o filtro de equipe é a lista digitável do Nexus (lista-sugestoes.js; Levi: "aparece uma lista feia, não tá no padrão
-     Nexus"): "Todas as equipes" primeiro, e escolher aplica na hora (minha-equipe.js); sem o script, o formulário de
-     sempre. A busca é a do Quadro (OS, usina, tarefa, equipe, código do ativo) #}
-  <form class="cn-filtros me-filtros" method="get" action="{{ '/t/campo/responsaveis/equipe'|na_raiz }}" data-me-filtros>
-    <a class="gc-btn gc-btn--fantasma" href="{{ url_painel|na_raiz }}"><i class="ph ph-arrow-left" aria-hidden="true"></i> Painel</a>
+  {# A barra de filtros compacta (Levi, 01/12/2026: "Nessa parte de filtro de equipe usina, a gente deixa pequenininho, para
+     ficar no mesmo estilo do histórico de OS Creator, e aí a gente abre espaço para um botão, notas do responsável"). O
+     padrão do Histórico de OS do Nexus (os fo-* do nexus.css, o mesmo do filtros-os.js): a busca com a lupa, o botão
+     Filtros com quantos estão aplicados e o painel suspenso com a Equipe e a Usina, e uma etiqueta por filtro aplicado,
+     com o × que tira só aquele. Os dois filtros seguem a lista digitável do Nexus (lista-sugestoes.js, NUNCA <select>: a
+     regra de ouro): "Todas as ..." primeiro, e escolher aplica na hora (minha-equipe.js); o Aplicar do painel envia o
+     que foi digitado. O painel é um <details> (abre sem script, com o teclado); o aviso da equipe ou da usina que não é
+     dele o deixa aberto. A busca é a do Quadro (OS, usina, tarefa, equipe, código do ativo). O painel fecha com Esc e com
+     o clique fora (minha-equipe-notas.js) #}
+  {% set n_filtros = (1 if equipe_atual else 0) + (1 if usina_atual else 0) %}
+  <form class="cn-filtros me-filtros fo-barra me-fs" method="get" action="{{ '/t/campo/responsaveis/equipe'|na_raiz }}" data-me-filtros>
+    <a class="fo-btn fo-fantasma" href="{{ url_painel|na_raiz }}"><i class="ph ph-arrow-left" aria-hidden="true"></i> Painel</a>
     <input type="hidden" name="responsavel" value="{{ responsavel }}">
     {% if rodada %}<input type="hidden" name="rodada" value="{{ rodada }}">{% elif request.args.get('semana') %}<input type="hidden" name="semana" value="{{ request.args.get('semana') }}">{% endif %}
-    <label class="gc-rotulo" for="me-eq">Equipe</label>
-    <input class="gc-campo me-eq" id="me-eq" name="equipe" data-lista="me-equipes" value="{{ equipe_atual }}" autocomplete="off" spellcheck="false"
-           placeholder="{{ ('todas as ' ~ equipes|length) if equipes|length != 1 else equipes[0] }} (digite para filtrar)" aria-describedby="me-eq-msg">
-    {# a usina (Levi, 01/12/2026: "eu quero um filtro para a usina, com a lista no estilo grid"): o mesmo componente do
-       campo Equipe, com as usinas dele; vale em tudo da página. NUNCA um <select> (a regra de ouro: filtro digitável) #}
-    <label class="gc-rotulo" for="me-us">Usina</label>
-    <input class="gc-campo me-us" id="me-us" name="usina" data-lista="me-usinas" value="{{ usina_atual }}" autocomplete="off" spellcheck="false"
-           placeholder="{{ ('todas as ' ~ usinas_lista|length) if usinas_lista|length != 1 else usinas_lista[0] }} (digite para filtrar)" aria-describedby="me-us-msg">
-    <span class="me-eq-msg" id="me-us-msg" role="status" data-me-us-msg>{{ aviso_usina }}</span>
-    <input class="gc-campo me-busca" type="search" name="q" value="{{ filtros.q or '' }}" placeholder="OS, usina ou tarefa" aria-label="Buscar OS, usina ou tarefa na semana" enterkeyhint="search">
-    {# a equipe pedida que não é das usinas dele saiu do filtro (o servidor diz aqui, onde o JS diz o "Nenhuma equipe") #}
-    <span class="me-eq-msg" id="me-eq-msg" role="status" data-me-eq-msg>{{ aviso_equipe }}</span>
-    <a class="gc-btn gc-btn--contorno me-dir" href="{{ url_quadro|na_raiz }}" title="O Quadro da semana do PCM com as equipes {{ 'escolhidas' if equipe_atual else 'dele' }}"><i class="ph ph-arrow-square-out" aria-hidden="true"></i> Abrir no Quadro da semana</a>
-    {% if tem_login %}<button type="button" class="gc-btn gc-btn--primario" data-me-pedir="{{ url_pedir|na_raiz }}"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Pedir a um setor</button>
-    {% else %}<button type="button" class="gc-btn gc-btn--primario" disabled title="{{ sem_login }}"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Pedir a um setor</button>{% endif %}
+    <label class="fo-campo fo-busca me-fs-busca"><i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+      <input class="me-busca" type="search" name="q" value="{{ filtros.q or '' }}" placeholder="OS, usina ou tarefa" aria-label="Buscar OS, usina ou tarefa na semana" enterkeyhint="search"></label>
+    <details class="me-fs-filtros" data-me-fs{% if aviso_equipe or aviso_usina %} open{% endif %}>
+      <summary class="fo-btn" aria-label="Filtros: equipe e usina{% if n_filtros %} ({{ n_filtros }} aplicado{{ 's' if n_filtros > 1 }}){% endif %}"><i class="ph ph-sliders-horizontal" aria-hidden="true"></i>Filtros{% if n_filtros %}<span class="fo-badge">{{ n_filtros }}</span>{% endif %}</summary>
+      <div class="fo-painel me-fs-painel" role="group" aria-label="Filtros da Minha equipe">
+        <div class="fo-topo"><h4>Filtros</h4></div>
+        <div class="fo-grade">
+          <div class="fo-cel"><label class="fo-rot" for="me-eq">Equipe</label>
+            <input class="gc-campo me-eq" id="me-eq" name="equipe" data-lista="me-equipes" value="{{ equipe_atual }}" autocomplete="off" spellcheck="false"
+                   placeholder="{{ ('todas as ' ~ equipes|length) if equipes|length != 1 else equipes[0] }} (digite para filtrar)" aria-describedby="me-eq-msg">
+            {# a equipe pedida que não é das usinas dele saiu do filtro (o servidor diz aqui, onde o JS diz o "Nenhuma equipe") #}
+            <span class="me-eq-msg" id="me-eq-msg" role="status" data-me-eq-msg>{{ aviso_equipe }}</span></div>
+          {# a usina (Levi, 01/12/2026: "eu quero um filtro para a usina, com a lista no estilo grid"): o mesmo componente do
+             campo Equipe, com as usinas dele; vale em tudo da página #}
+          <div class="fo-cel"><label class="fo-rot" for="me-us">Usina</label>
+            <input class="gc-campo me-us" id="me-us" name="usina" data-lista="me-usinas" value="{{ usina_atual }}" autocomplete="off" spellcheck="false"
+                   placeholder="{{ ('todas as ' ~ usinas_lista|length) if usinas_lista|length != 1 else usinas_lista[0] }} (digite para filtrar)" aria-describedby="me-us-msg">
+            <span class="me-eq-msg" id="me-us-msg" role="status" data-me-us-msg>{{ aviso_usina }}</span></div>
+        </div>
+        <div class="fo-rodape"><a class="fo-link" href="{{ me_barra.limpar|na_raiz }}">Limpar</a>
+          <div class="fo-dir"><button type="submit" class="fo-btn fo-aplicar">Aplicar</button></div></div>
+      </div>
+    </details>
+    <div class="me-dir me-fs-acoes">
+      <a class="fo-btn" href="{{ url_quadro|na_raiz }}" title="O Quadro da semana do PCM com as equipes {{ 'escolhidas' if equipe_atual else 'dele' }}"><i class="ph ph-arrow-square-out" aria-hidden="true"></i> Abrir no Quadro da semana</a>
+      {# as Anotações do responsável (Levi, 01/12/2026: "a gente abre espaço para um botão, notas do responsável"): a janela
+         da anotação (campo/_minha_equipe_notas.html); sem o login de pessoa ela abre com o formulário apagado e o motivo,
+         e o histórico segue à mão #}
+      <button type="button" class="fo-btn me-fs-notas" data-mn-novo aria-haspopup="dialog"><i class="ph ph-note-pencil" aria-hidden="true"></i> Anotações do responsável</button>
+      {% if tem_login %}<button type="button" class="gc-btn gc-btn--primario" data-me-pedir="{{ url_pedir|na_raiz }}"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Pedir a um setor</button>
+      {% else %}<button type="button" class="gc-btn gc-btn--primario" disabled title="{{ sem_login }}"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Pedir a um setor</button>{% endif %}
+    </div>
   </form>
+  {% if n_filtros %}<div class="fo-etiquetas me-fs-etiquetas" role="group" aria-label="Filtros aplicados">
+    {% if equipe_atual %}<span class="fo-chip"><i>Equipe</i><span class="fo-chip-v">{{ equipe_atual|replace('|', ', ') }}</span><a class="fo-chip-x" href="{{ me_barra.sem_equipe|na_raiz }}" title="Tirar este filtro" aria-label="Tirar o filtro Equipe">&times;</a></span>{% endif %}
+    {% if usina_atual %}<span class="fo-chip"><i>Usina</i><span class="fo-chip-v">{{ usina_atual }}</span><a class="fo-chip-x" href="{{ me_barra.sem_usina|na_raiz }}" title="Tirar este filtro" aria-label="Tirar o filtro Usina">&times;</a></span>{% endif %}
+  </div>{% endif %}
+  {# as Anotações do responsável: a faixa logo acima do kanban e as janelas (a anotação, o formulário, o histórico) #}
+  {% include "campo/_minha_equipe_notas.html" %}
 
   {# as horas por estado (a fileira `me-kpis`) saíram na rodada 3 (Levi, 01/12/2026: "não faz sentido estar em hora,
      não. Não agrega em nada esse valor aí. Na verdade, só ocupa espaço visual"); a linha das tarefas sem usina do
@@ -277,4 +308,5 @@
 <script src="{{ url_for('static', filename='comando/conversa.js') }}" defer></script>
 <script src="{{ url_for('static', filename='comando/demandas.js') }}" defer></script>
 <script src="{{ url_for('static', filename='minha-equipe.js') }}" defer></script>
+<script src="{{ url_for('static', filename='minha-equipe-notas.js') }}" defer></script>
 {% endblock %}

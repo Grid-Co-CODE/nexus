@@ -1,0 +1,96 @@
+{# As Anotações do responsável (Levi, 01/12/2026: "a gente pode incluir como notas do supervisor, que ficaria em cima na
+   parte da programação, tá? Ocupando menos espaço, mostrando só o título. E aí, quando ele clica, aparece mesmo um
+   formatinho de nota, de um bloco de notas bem legal, como se fosse só anotações do responsável"). Mora entre a barra de
+   filtros e a grade (logo acima do kanban), e as janelas ficam fora do zoom da página (filhas diretas dela, como a do
+   "Pedir a um setor"). O livro, as contas e as rotas: campo/anotacoes_responsavel.py e torres/campo/minha_equipe_notas.py.
+   - a faixa: uma linha fina com as anotações de hoje em diante, cada uma um botão só com usina · equipe · título · turno
+     (o dia de cada grupo, curto, na frente); sem anotação, a faixa não aparece (fica só o botão da barra);
+   - o clique abre a anotação no bloco de notas (o mesmo dado do JS, `mn-dados`), com quem escreveu e quando, e o Editar e
+     o Excluir para o autor ou o administrador;
+   - o formulário: a usina (digitável, as dele) preenche a equipe (digitável e editável), o título (obrigatório, até 120),
+     a anotação (opcional, até 1.000), o dia (hoje) e o turno em botões (os do Quadro do PCM; nunca <select>);
+   - o histórico: as anotações cujo turno já passou, pedidas ao abrir a janela. #}
+{% set n = notas %}
+{% if n %}
+{% if n.aviso.ok %}<div class="pcm-aviso pcm-aviso--ok mn-aviso" role="status"><i class="ph ph-check-circle" aria-hidden="true"></i><div>{{ n.aviso.ok }}</div></div>{% endif %}
+{% if n.aviso.erro %}<div class="pcm-aviso pcm-aviso--critico mn-aviso" role="alert"><i class="ph ph-warning-circle" aria-hidden="true"></i><div>{{ n.aviso.erro }}</div></div>{% endif %}
+{% if n.erro %}<p class="me-falha mn-falha" role="status">Não consegui ler as anotações do responsável agora ({{ n.erro }}): o resto da página segue.</p>{% endif %}
+{% if n.faixa %}
+<section class="mn-faixa" aria-labelledby="mn-faixa-t">
+  <h3 class="mn-faixa-t" id="mn-faixa-t" title="Anotações do responsável: de hoje em diante"><i class="ph ph-note-pencil" aria-hidden="true"></i><span class="so-leitor">Anotações do responsável</span></h3>
+  <ul class="mn-chips" aria-label="As anotações de hoje em diante">
+    {% for g in n.faixa %}
+    <li class="mn-dia">{{ g.rotulo }}</li>
+    {% for x in g.notas %}<li><button type="button" class="mn-chip{% if x.agora %} mn-chip--agora{% endif %}" data-mn-abrir="{{ x.id }}" title="{{ x.dia_txt }} · {{ x.turno_rot }}: abrir a anotação"><span class="mn-c-us">{{ x.usina }}</span>{% if x.equipe %}<span class="mn-c-sep"> · </span><span class="mn-c-eq">{{ x.equipe }}</span>{% endif %}<span class="mn-c-sep"> · </span><b class="mn-c-t">{{ x.titulo }}</b><span class="mn-c-sep"> · </span><span class="mn-c-tu">{{ x.turno_rot }}</span></button></li>{% endfor %}
+    {% endfor %}
+  </ul>
+  <button type="button" class="cn-link mn-hist-link" data-mn-historico>Histórico das anotações</button>
+</section>
+{% endif %}
+
+{# o bloco de notas: preenchido pelo JS com o dado da anotação clicada (só textContent) #}
+<dialog class="cr-modal mn-jan mn-bloco-jan" id="mn-bloco" aria-labelledby="mn-b-titulo">
+  <article class="mn-papel">
+    <header class="mn-papel-cab"><p class="gc-eyebrow">Anotações do responsável</p>
+      <button type="button" class="mn-fechar" data-mn-fechar aria-label="Fechar" title="Fechar">&times;</button></header>
+    <h2 class="mn-b-titulo" id="mn-b-titulo" data-mn-b="titulo"></h2>
+    <p class="mn-b-meta" data-mn-b="meta"></p>
+    <div class="mn-b-texto" data-mn-b="anotacao"></div>
+    <footer class="mn-b-pe">
+      <p class="mn-b-quem"><span data-mn-b="quem"></span><span class="mn-b-ed" data-mn-b="editada"></span></p>
+      <div class="mn-b-acoes" data-mn-b-acoes hidden>
+        <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-mn-editar><i class="ph ph-pencil-simple" aria-hidden="true"></i> Editar</button>
+        <form method="post" action="{{ n.url_excluir|na_raiz }}" onsubmit="return confirm('{{ n.confirma_excluir }}')">
+          <input type="hidden" name="anotacao_id" value="" data-mn-x-id><input type="hidden" name="novo_id" value="{{ n.novo_id_excluir }}">
+          {% for k, v in n.volta %}<input type="hidden" name="v_{{ k }}" value="{{ v }}">{% endfor %}
+          <button type="submit" class="gc-btn gc-btn--ui gc-btn--contorno mn-excluir"><i class="ph ph-trash" aria-hidden="true"></i> Excluir</button>
+        </form>
+      </div>
+    </footer>
+  </article>
+</dialog>
+
+{# o formulário: criar e editar (o JS preenche ao Editar). Sem o login de pessoa, os campos ficam apagados com o motivo #}
+<dialog class="cr-modal mn-jan mn-form-jan" id="mn-form" aria-labelledby="mn-form-t">
+  <div class="cr-modal-barra mn-barra"><h2 class="mn-jan-t" id="mn-form-t" data-mn-jan-titulo>Anotações do responsável</h2>
+    <button type="button" class="gc-btn gc-btn--contorno" data-mn-fechar>Fechar</button></div>
+  <div class="cr-modal-corpo mn-corpo">
+    {% if not n.tem_login %}<p class="me-falha mn-sem-login" role="status">{{ n.sem_login }}.</p>{% endif %}
+    <form class="mn-form" method="post" action="{{ n.url_salvar|na_raiz }}" data-mn-form>
+      <input type="hidden" name="novo_id" value="{{ n.novo_id }}"><input type="hidden" name="anotacao_id" value="" data-mn-f-id>
+      {% for k, v in n.volta %}<input type="hidden" name="v_{{ k }}" value="{{ v }}">{% endfor %}
+      <fieldset class="mn-campos"{% if not n.tem_login %} disabled{% endif %}>
+        <legend class="so-leitor">A anotação</legend>
+        <label class="mn-cel"><span class="gc-rotulo">Usina</span>
+          <input class="gc-campo" id="mn-f-usina" name="usina" data-lista="mn-nota-usinas" value="" required autocomplete="off" spellcheck="false" placeholder="Digite e escolha a usina" data-mn-f-usina></label>
+        <label class="mn-cel"><span class="gc-rotulo">Equipe</span>
+          <input class="gc-campo" id="mn-f-equipe" name="equipe" data-lista="mn-nota-equipes" value="" maxlength="{{ n.equipe_max }}" autocomplete="off" spellcheck="false" placeholder="A da usina (pode mudar)" data-mn-f-equipe></label>
+        <label class="mn-cel mn-cel--toda"><span class="gc-rotulo">Título</span>
+          <input class="gc-campo" name="titulo" value="" required maxlength="{{ n.titulo_max }}" autocomplete="off" placeholder="Ex.: chamar o técnico, ajeitar o portão" data-mn-f-titulo></label>
+        <label class="mn-cel mn-cel--toda"><span class="gc-rotulo">Anotação <span class="mn-opc">(opcional)</span></span>
+          <textarea class="gc-campo mn-f-texto" name="anotacao" maxlength="{{ n.anotacao_max }}" rows="4" data-mn-f-anotacao></textarea></label>
+        <label class="mn-cel"><span class="gc-rotulo">Dia</span>
+          <input class="gc-campo" type="date" name="dia" value="{{ n.hoje }}" required data-mn-f-dia data-mn-hoje="{{ n.hoje }}"></label>
+        <div class="mn-cel" role="radiogroup" aria-labelledby="mn-f-turno-t"><span class="gc-rotulo" id="mn-f-turno-t">Turno</span>
+          <div class="mn-turnos" data-mn-turno-agora="{{ n.turno_agora }}">{% for cod, rot in n.turnos %}<label class="mn-turno"><input type="radio" name="turno" value="{{ cod }}"{% if cod == n.turno_agora %} checked{% endif %} required><span>{{ rot }}</span></label>{% endfor %}</div></div>
+      </fieldset>
+      <div class="mn-rodape">
+        <button type="button" class="cn-link mn-hist-link" data-mn-historico><i class="ph ph-clock-counter-clockwise" aria-hidden="true"></i> Histórico das anotações</button>
+        <div class="mn-dir"><button type="button" class="gc-btn gc-btn--fantasma" data-mn-fechar>Cancelar</button>
+          <button type="submit" class="gc-btn gc-btn--primario"{% if not n.tem_login %} disabled title="{{ n.sem_login }}"{% endif %}>Salvar</button></div>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+{# o histórico: o pedaço da rota, pedido ao abrir #}
+<dialog class="cr-modal mn-jan mn-hist-jan" id="mn-hist" aria-labelledby="mn-hist-t" data-mn-hist-url="{{ n.url_historico|na_raiz }}">
+  <div class="cr-modal-barra mn-barra"><h2 class="mn-jan-t" id="mn-hist-t">Histórico das anotações</h2>
+    <button type="button" class="gc-btn gc-btn--contorno" data-mn-fechar>Fechar</button></div>
+  <div class="cr-modal-corpo mn-corpo" data-mn-hist-corpo></div>
+</dialog>
+<script type="application/json" id="mn-dados">{{ n.dados|tojson }}</script>
+<script type="application/json" id="mn-nota-usinas">{{ n.usinas_lista|tojson }}</script>
+<script type="application/json" id="mn-nota-equipes">{{ n.equipes_lista|tojson }}</script>
+<script type="application/json" id="mn-usina-equipe">{{ n.usina_equipe|tojson }}</script>
+{% endif %}

@@ -18,6 +18,7 @@ RESUMO = {
     "ronda_checklist": "As respostas das rondas antigas que ficaram sem OS",
     "ronda_avulsa": "Ronda lançada à mão no Nexus e o nível validado pela foto",
     "observacao_responsavel": "A observação do Responsável O&M sobre a usina, com dia e hora",
+    "evento_anotacao_responsavel": "As anotações do responsável na Minha equipe, com o dia e o turno",
     "evento_ocorrencia": "Cada ocorrência das usinas, o plano de ação e o andamento",
     "sugestao": "As sugestões que as pessoas mandam para melhorar o Nexus",
     "status_sugestao": "Cada mudança de status das sugestões, de Iniciada a Concluída",
@@ -161,6 +162,10 @@ PARA_QUE = {
     "observacao_responsavel": "Guarda o que o Responsável O&M escreveu sobre a usina na Visão do responsável, com o dia "
                               "e a hora e se ele cobria outro responsável (férias). O texto e o nome vão cifrados; "
                               "serve para juntar as observações nos relatórios.",
+    "evento_anotacao_responsavel": "Guarda cada anotação que o supervisor faz na Minha equipe para se lembrar de uma "
+                                   "atividade avulsa (chamar um técnico, ajeitar o portão): a usina, a equipe, o título, "
+                                   "o dia e o turno. Cada criação, edição e exclusão é uma linha, e o texto vai cifrado. "
+                                   "A página mostra as de hoje em diante no alto da programação e lembra no turno.",
     "mensagem_conversa": "Guarda as mensagens que as pessoas trocam na conversa de cada insight, OS e usina, com quem "
                          "foi mencionado (uma pessoa ou uma área inteira) e quem já leu. Serve para a Caixa de entrada "
                          "e o sino avisarem quem foi chamado e para o combinado entre os setores ficar registrado.",

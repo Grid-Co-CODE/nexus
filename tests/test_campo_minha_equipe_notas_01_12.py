@@ -1,0 +1,449 @@
+"""Minha equipe: as Anotações do responsável e a barra de filtros compacta (01/12/2026).
+
+Levi, 01/12/2026: "eu queria que a gente conseguisse incluir atividades avulsas. E aí ela não precisa ser nada sério. Tipo
+assim, o cara bota lá a equipe, a usina e um título só. Se ele quiser, ele coloca alguma observação também [...] a gente
+pode incluir como notas do supervisor, que ficaria em cima na parte da programação [...] mostrando só o título. E aí,
+quando ele clica, aparece mesmo um formatinho de nota, de um bloco de notas"; "Nessa parte de filtro de equipe usina, a
+gente deixa pequenininho, para ficar no mesmo estilo do histórico de OS Creator, e aí a gente abre espaço para um botão";
+"quando [...] ele estiver nesse turno [...] vai aparecer [...] ao lado direito, extremo lado direito, [...] um lembrete
+para ele, daquela atividade [...] E aí depois se perde. Aí ele pode até ver um histórico".
+
+O que estes testes seguram:
+- criar, editar e excluir (o livro só acrescenta: cada um é um evento; o excluído sai da faixa e do histórico);
+- o texto cifrado no banco: a linha gravada não tem o título, a anotação nem o nome em claro;
+- a faixa acima do kanban com cada nota como "usina · equipe · título · turno", só as de hoje em diante e só as do
+  responsável da página;
+- o lembrete no turno certo (a régua do Quadro do PCM, horário de Brasília) e fora dele, a noite que passa da meia-noite;
+- o histórico (as notas cujo turno acabou, da mais nova para a mais velha);
+- quem grava: o login de pessoa; quem edita e exclui: o autor ou o administrador; o cliente leva 403; o POST de outro site
+  é recusado;
+- a usina preenche a equipe (o mapa no HTML, que o JS lê);
+- a barra de filtros compacta, no padrão do Histórico de OS (a busca, o botão Filtros com o painel e as etiquetas), sem
+  nenhum <select>, com o botão "Anotações do responsável".
+
+Fixtures: as da Minha equipe (`pagina`: Ciclano Chefe é o Responsável O&M da Altair e da Brodowski 1, as duas da equipe
+SP Norte 01 no cadastro; a Coração 1 é do Beltrano Supervisor). Nomes de mentira (repositório público)."""
+import json
+import re
+import uuid
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import urlencode
+
+import pytest
+from test_campo_minha_equipe_30_11 import CICLANO, URL, _html, pagina  # noqa: F401  (fixture)
+from test_campo_responsaveis import _responsavel, banco, tela  # noqa: F401  (fixtures)
+from test_campo_visao import CHAVE_CADASTRO
+
+from nexus.cadastro.cifra import Cofre
+from nexus.campo import anotacoes_responsavel as AR
+from nexus.dados import catalogo, explica
+from nexus.pcm import quadro as Q
+
+RAIZ = Path(__file__).resolve().parents[1]
+BRT = timezone(timedelta(hours=-3))
+SALVAR, EXCLUIR, HIST = URL + "/notas/salvar", URL + "/notas/excluir", URL + "/notas/historico"
+DONO = {"responsavel": CICLANO}
+TITULO = "Chamar o técnico do portão"
+TEXTO = "Ligar antes das 8h para combinar a peça."
+BELTRANO = ("beltrano@exemplo.test", "Beltrano Supervisor")
+
+
+def _em(dia: date, hh: int, mm: int = 0) -> datetime:
+    """Um instante no horário de Brasília, em UTC (o `_agora` do módulo devolve UTC)."""
+    return datetime(dia.year, dia.month, dia.day, hh, mm, tzinfo=BRT).astimezone(timezone.utc)
+
+
+HOJE = date(2026, 10, 7)            # a quarta da W41 (o `Q.hoje` do fixture `pagina`)
+
+
+@pytest.fixture
+def relogio(monkeypatch):
+    """O relógio das anotações: começa na manhã de hoje (09:30 de Brasília); `relogio(dia, hh, mm)` muda a hora."""
+    agora = {"t": _em(HOJE, 9, 30)}
+    monkeypatch.setattr(AR, "_agora", lambda: agora["t"])
+
+    def mudar(dia, hh, mm=0):
+        agora["t"] = _em(dia, hh, mm)
+    return mudar
+
+
+def _salvar(c, dono=CICLANO, **campos):
+    dados = {"usina": "Altair", "equipe": "SP Norte 01", "titulo": TITULO, "anotacao": TEXTO,
+             "dia": HOJE.isoformat(), "turno": "manha", "novo_id": uuid.uuid4().hex[:12]}
+    dados.update(campos)
+    return c.post(SALVAR + "?" + urlencode({"responsavel": dono}), data=dados)
+
+
+def _linhas(banco):
+    return banco.linhas(AR.LIVRO, AR.ABA)
+
+
+def _faixa(html):
+    if '<section class="mn-faixa"' not in html:
+        return ""
+    return html.split('<section class="mn-faixa"', 1)[1].split("</section>", 1)[0]
+
+
+def _lembrete(html):
+    cab = html.split('<div class="cn-cab">', 1)[1].split('<form', 1)[0]
+    if "data-mn-lembrete" not in cab:
+        return None
+    return cab.split("data-mn-lembrete", 1)[1].split("</div>", 1)[0]
+
+
+def _dados(html):
+    return json.loads(html.split('id="mn-dados">', 1)[1].split("</script>", 1)[0])
+
+
+def _pessoa(c, email, nome, admin=False):
+    """Uma pessoa logada pelo Fracttal (sem a senha de administrador, salvo `admin`)."""
+    with c.session_transaction() as s:
+        s["logado"], s["admin"] = True, admin
+        s["usuario"] = {"email": email, "nome": nome, "perfil": ""}
+    return c
+
+
+# ── 1. criar, cifrado no banco, a faixa ──────────────────────────────────────────────────────────────────────────
+def test_criar_grava_cifrado_e_volta_com_o_aviso(pagina, cliente, banco, relogio):
+    _responsavel(cliente, *BELTRANO)
+    r = _salvar(cliente, v_equipe="SP Norte 01")
+    assert r.status_code == 303
+    assert r.headers["Location"] == URL + "?" + urlencode({"responsavel": CICLANO, "equipe": "SP Norte 01"})
+    linhas = _linhas(banco)
+    assert len(linhas) == 1
+    x = linhas[0]
+    assert list(x) == list(AR.CAB)
+    assert (x["evento"], x["usina_id"], x["equipe_id"], x["responsavel_pessoa_id"]) == ("criou", 1, 10, 91)
+    assert (x["data_id_anotacao"], x["turno"], x["usina_ligada_por"], x["equipe_ligada_por"]) == (
+        20261007, "manha", "tela", "nome do cadastro")
+    assert x["data_id"] == 20261007 and x["evento_em"].endswith("Z") and x["pessoa_hmac"]
+    assert x["anotacao_id"] == x["id"]
+    # nada em claro no banco (a API tem leitura aberta): nem o título, nem a anotação, nem quem escreveu
+    bruto = json.dumps(x, ensure_ascii=False)
+    for claro in ("técnico do portão", "Ligar antes", "Beltrano", "beltrano@", "SP Norte 01"):
+        assert claro not in bruto, claro
+    assert x["dados_cifrados"].startswith("cf1:")
+    corpo = json.loads(Cofre(CHAVE_CADASTRO).decifrar(x["dados_cifrados"], f"campo/anotacoes/{x['anotacao_id']}/{x['id']}"))
+    assert (corpo["titulo"], corpo["anotacao"], corpo["equipe"], corpo["quem"]) == (
+        TITULO, TEXTO, "SP Norte 01", "Beltrano Supervisor")
+    # copiado para outra linha, não abre (o contexto é a linha)
+    with pytest.raises(Exception):
+        Cofre(CHAVE_CADASTRO).decifrar(x["dados_cifrados"], f"campo/anotacoes/{x['anotacao_id']}/outro")
+    html = cliente.get(r.headers["Location"]).get_data(as_text=True)
+    assert "Anotação salva." in html
+
+
+def test_a_faixa_so_com_usina_equipe_titulo_e_turno(pagina, cliente, banco, relogio):
+    _responsavel(cliente, *BELTRANO)
+    html = _html(cliente, responsavel=CICLANO)
+    # sem notas, a faixa não aparece: só o botão
+    assert _faixa(html) == "" and "data-mn-novo" in html
+    _salvar(cliente)
+    _salvar(cliente, usina="Brodowski 1", equipe="", titulo="Ajeitar o portão", anotacao="", dia="2026-10-09",
+            turno="tarde")
+    _salvar(cliente, titulo="Coisa de ontem", dia="2026-10-06")
+    html = _html(cliente, responsavel=CICLANO)
+    faixa = _faixa(html)
+    assert faixa
+    chips = re.findall(r'<button type="button" class="mn-chip[^"]*"[^>]*>(.*?)</button>', faixa, re.S)
+    textos = [" ".join(re.sub(r"<[^>]+>", " ", c).split()) for c in chips]
+    # só usina · equipe · título · turno (a equipe vazia não deixa um "·" sobrando); a de ontem não está na faixa
+    assert textos == [f"Altair · SP Norte 01 · {TITULO} · manhã", "Brodowski 1 · Ajeitar o portão · tarde"]
+    assert TEXTO not in faixa and "Coisa de ontem" not in faixa
+    # a faixa mora logo acima do kanban (antes da grade), e a de outro dia leva o dia
+    assert html.index('<section class="mn-faixa"') < html.index('<div class="me-grade">')
+    assert "sex 09/10" in faixa and "Hoje" in faixa
+    # a nota inteira (o bloco de notas) vem no dado da página, para o clique: a anotação, quem e quando
+    nota = next(n for n in _dados(html)["notas"] if n["titulo"] == TITULO)
+    assert nota["anotacao"] == TEXTO and nota["autor"] == "Beltrano Supervisor" and nota["pode"] is True
+    assert nota["dia"] == "2026-10-07" and nota["turno"] == "manha" and nota["criada_txt"].startswith("07/10/2026 às ")
+
+
+def test_a_faixa_e_do_responsavel_da_pagina(pagina, cliente, banco, relogio):
+    _responsavel(cliente, *BELTRANO)
+    _salvar(cliente)
+    assert TITULO in _faixa(_html(cliente, responsavel=CICLANO))
+    # a Minha equipe do Beltrano não mostra a anotação da página do Ciclano
+    assert _faixa(_html(cliente, responsavel="Beltrano Supervisor")) == ""
+
+
+def test_a_usina_tem_de_ser_do_responsavel_e_o_titulo_e_obrigatorio(pagina, cliente, banco, relogio):
+    _responsavel(cliente, *BELTRANO)
+    for campos, erro in (({"usina": "Coração 1"}, "Escolha a usina na lista"),
+                         ({"usina": ""}, "Escolha a usina na lista"),
+                         ({"titulo": "  "}, "Escreva o título"),
+                         ({"titulo": "x" * 121}, "O título passou de 120 caracteres"),
+                         ({"anotacao": "y" * 1001}, "A anotação passou de 1.000 caracteres"),
+                         ({"turno": "madrugada"}, "Escolha o turno"),
+                         ({"dia": "ontem"}, "Escolha o dia")):
+        r = _salvar(cliente, **campos)
+        assert r.status_code == 303, campos
+        assert erro in cliente.get(r.headers["Location"]).get_data(as_text=True), campos
+    assert _linhas(banco) == []
+    # a grafia da lista não importa: "altair" é a Altair
+    _salvar(cliente, usina="altair")
+    assert _linhas(banco)[0]["usina_id"] == 1
+
+
+# ── 2. editar e excluir ──────────────────────────────────────────────────────────────────────────────────────────
+def test_editar_e_excluir(pagina, cliente, banco, relogio):
+    _responsavel(cliente, *BELTRANO)
+    _salvar(cliente)
+    aid = _linhas(banco)[0]["anotacao_id"]
+    r = _salvar(cliente, anotacao_id=aid, titulo="Chamar o eletricista", equipe="Equipe avulsa", turno="tarde")
+    assert r.status_code == 303
+    linhas = _linhas(banco)
+    assert [l["evento"] for l in linhas] == ["criou", "editou"] and linhas[1]["anotacao_id"] == aid
+    # a equipe digitada que não é do cadastro vai sem id (não liga = vazio), e o texto, cifrado
+    assert linhas[1]["equipe_id"] in (None, "") and linhas[1]["equipe_ligada_por"] in (None, "")
+    html = cliente.get(r.headers["Location"]).get_data(as_text=True)
+    faixa = _faixa(html)
+    assert "Chamar o eletricista" in faixa and TITULO not in faixa and "Equipe avulsa" in faixa and "tarde" in faixa
+    nota = next(n for n in _dados(html)["notas"] if n["id"] == aid)
+    assert nota["editada_txt"].startswith("editada por Beltrano Supervisor em 07/10/2026")
+    # o Salvar e o Excluir da mesma página levam códigos diferentes (o 2º não é tomado pelo envio repetido do 1º)
+    codigos = re.findall(r'name="novo_id" value="([0-9a-f]{12})"', html)
+    assert len(codigos) == 2 and len(set(codigos)) == 2
+    r = cliente.post(EXCLUIR + "?" + urlencode(DONO), data={"anotacao_id": aid, "novo_id": uuid.uuid4().hex[:12]})
+    assert r.status_code == 303
+    assert [l["evento"] for l in _linhas(banco)] == ["criou", "editou", "excluiu"]
+    html = cliente.get(r.headers["Location"]).get_data(as_text=True)
+    assert "Anotação excluída." in html and _faixa(html) == ""
+    assert "Chamar o eletricista" not in cliente.get(HIST, query_string=DONO).get_data(as_text=True)
+
+
+def test_o_mesmo_envio_duas_vezes_nao_duplica(pagina, cliente, banco, relogio):
+    _responsavel(cliente, *BELTRANO)
+    _salvar(cliente, novo_id="abcdef012345")
+    _salvar(cliente, novo_id="abcdef012345")
+    assert len(_linhas(banco)) == 1
+
+
+def test_so_o_autor_ou_o_administrador_edita_e_exclui(app, pagina, banco, relogio):
+    autor = _pessoa(app.test_client(), "autor.teste@exemplo.test", "Autor Teste")
+    _salvar(autor)
+    aid = _linhas(banco)[0]["anotacao_id"]
+    # outra pessoa (sem ser administrador): vê a nota sem Editar e Excluir, e não grava
+    outra = _pessoa(app.test_client(), "outra.pessoa@exemplo.test", "Outra Pessoa")
+    html = _html(outra, responsavel=CICLANO)
+    assert next(n for n in _dados(html)["notas"] if n["id"] == aid)["pode"] is False
+    r = _salvar(outra, anotacao_id=aid, titulo="Trocado por outra pessoa")
+    assert "Só quem escreveu a anotação ou o administrador" in outra.get(r.headers["Location"]).get_data(as_text=True)
+    outra.post(EXCLUIR + "?" + urlencode(DONO), data={"anotacao_id": aid, "novo_id": uuid.uuid4().hex[:12]})
+    assert [l["evento"] for l in _linhas(banco)] == ["criou"]
+    # o autor edita a dele
+    _salvar(autor, anotacao_id=aid, titulo="Chamar o técnico amanhã")
+    # o administrador (com o login de pessoa: a lista de agora, `_admin_em_dia`) edita e exclui a de outro
+    app.config["NEXUS_ADMINS"] = "adm.teste@exemplo.test"
+    adm = _pessoa(app.test_client(), "adm.teste@exemplo.test", "Adm Teste", admin=True)
+    _salvar(adm, anotacao_id=aid, titulo="Visto pelo administrador")
+    adm.post(EXCLUIR + "?" + urlencode(DONO), data={"anotacao_id": aid, "novo_id": uuid.uuid4().hex[:12]})
+    assert [l["evento"] for l in _linhas(banco)] == ["criou", "editou", "editou", "excluiu"]
+
+
+# ── 3. quem grava ────────────────────────────────────────────────────────────────────────────────────────────────
+def test_sem_login_de_pessoa_nao_grava(pagina, logado, banco, relogio):
+    """A senha de administrador não diz quem é a pessoa (como o "Pedir a um setor")."""
+    html = _html(logado, responsavel=CICLANO)
+    assert "Anotar exige o login de pessoa (Microsoft ou Fracttal)" in html
+    r = _salvar(logado)
+    assert "Anotar exige o login de pessoa" in logado.get(r.headers["Location"]).get_data(as_text=True)
+    assert _linhas(banco) == []
+
+
+def test_o_cliente_leva_403(pagina, cliente, banco, relogio, monkeypatch):
+    """A conta de cliente ativa (o portão do cliente: só a tela exata dele) e, de reserva, a guarda da própria rota."""
+    import time
+    from nexus.auth import clientes
+    monkeypatch.setattr(clientes, "conta_ativa", lambda *a, **k: True)
+    with cliente.session_transaction() as s:
+        s.update(logado=True, admin=False, via="cliente", cliente_id=1, cliente_ate=time.time() + 3600,
+                 usuario={"email": "cliente.teste@exemplo.test", "nome": "Cliente Teste", "perfil": ""})
+    assert _salvar(cliente).status_code == 403
+    assert cliente.post(EXCLUIR + "?" + urlencode(DONO), data={"anotacao_id": "abc"}).status_code == 403
+    assert cliente.get(HIST, query_string=DONO).status_code == 403
+    assert _linhas(banco) == []
+
+
+def test_a_rota_recusa_o_cliente_mesmo_sem_o_portao(app, pagina, banco, relogio):
+    """A guarda de reserva das rotas (como a `abort(403)` do `montar`): chamada direta, sem o portão na frente."""
+    from werkzeug.exceptions import Forbidden
+    from nexus.torres.campo import minha_equipe_notas as MN
+    for rota, metodo in ((MN.responsaveis_equipe_notas_salvar, "POST"), (MN.responsaveis_equipe_notas_excluir, "POST"),
+                         (MN.responsaveis_equipe_notas_historico, "GET")):
+        with app.test_request_context(SALVAR, method=metodo, query_string=DONO):
+            from flask import session
+            session.update(logado=True, via="cliente")
+            with pytest.raises(Forbidden):
+                rota()
+    assert _linhas(banco) == []
+
+
+def test_o_post_de_outro_site_e_recusado(pagina, cliente, banco, relogio):
+    _responsavel(cliente, *BELTRANO)
+    dados = {"usina": "Altair", "titulo": TITULO, "dia": HOJE.isoformat(), "turno": "manha"}
+    r = cliente.post(SALVAR + "?" + urlencode(DONO), data=dados, headers={"Sec-Fetch-Site": "cross-site"})
+    assert r.status_code == 403
+    r = cliente.post(EXCLUIR + "?" + urlencode(DONO), data={"anotacao_id": "abc"},
+                     headers={"Origin": "https://fora.exemplo.test"})
+    assert r.status_code == 403
+    assert _linhas(banco) == []
+
+
+def test_responsavel_que_nao_existe_leva_404(pagina, cliente, banco, relogio):
+    _responsavel(cliente, *BELTRANO)
+    assert _salvar(cliente, dono="Fulano").status_code == 404
+    assert cliente.get(HIST, query_string={"responsavel": "Fulano"}).status_code == 404
+
+
+# ── 4. o lembrete ───────────────────────────────────────────────────────────────────────────────────────────────
+def test_a_regua_dos_turnos_e_a_do_quadro():
+    """Manhã 07–12, tarde 12–17, noite 17–07 (`pcm.quadro.turno`): a régua do lembrete é a mesma, minuto a minuto, e a
+    noite que passa da meia-noite é a do dia anterior."""
+    rotulo = {"manha": "Manhã", "tarde": "Tarde", "noite": "Noite"}
+    for m in range(24 * 60):
+        hh, mm = divmod(m, 60)
+        dia, turno = AR.turno_de(_em(HOJE, hh, mm))
+        assert rotulo[turno] == Q.turno(f"{hh:02d}:{mm:02d}"), (hh, mm)
+        assert dia == (HOJE - timedelta(days=1) if m < 7 * 60 else HOJE), (hh, mm)
+        # a régua que vai ao navegador (o JS confere o turno a cada minuto) é a mesma
+        cod = next(c for c, ini, fim in AR.REGUA if (ini <= m < fim if ini < fim else (m >= ini or m < fim)))
+        assert cod == turno, (hh, mm)
+    assert [c for c, _r in AR.TURNOS] == ["manha", "tarde", "noite"]
+    assert [r for _c, r in AR.TURNOS] == list(Q.TURNOS)
+    assert AR.fim_do_turno(HOJE, "noite") == datetime(2026, 10, 8, 7, 0, tzinfo=BRT)
+
+
+def test_o_lembrete_no_turno_certo_e_fora_dele(pagina, cliente, banco, relogio):
+    _responsavel(cliente, *BELTRANO)
+    _salvar(cliente, titulo="Da manhã")
+    _salvar(cliente, titulo="Da tarde", turno="tarde")
+    _salvar(cliente, titulo="Da noite", turno="noite")
+    _salvar(cliente, titulo="De amanhã cedo", dia="2026-10-08")
+    html = _html(cliente, responsavel=CICLANO)                         # 09:30: a manhã
+    lem = _lembrete(html)
+    assert lem is not None and "Da manhã" in lem and "Da tarde" not in lem and "manhã" in lem
+    assert ' hidden' not in lem.split(">", 1)[0]
+    # o lembrete fica no cabeçalho, à direita do título, e abre a nota
+    assert 'data-mn-abrir="' in lem
+    relogio(HOJE, 13, 0)
+    lem = _lembrete(_html(cliente, responsavel=CICLANO))
+    assert "Da tarde" in lem and "Da manhã" not in lem
+    relogio(HOJE, 18, 30)
+    assert "Da noite" in _lembrete(_html(cliente, responsavel=CICLANO))
+    # a noite passa da meia-noite: às 02:00 do dia seguinte ainda é a noite de hoje
+    relogio(HOJE + timedelta(days=1), 2, 0)
+    html = _html(cliente, responsavel=CICLANO)
+    assert "Da noite" in _lembrete(html) and "De amanhã cedo" not in _lembrete(html)
+    # o turno passou: o lembrete some ("depois se perde"), a nota fica no histórico
+    relogio(HOJE + timedelta(days=1), 7, 30)
+    html = _html(cliente, responsavel=CICLANO)
+    lem = _lembrete(html)
+    assert "Da noite" not in lem and "De amanhã cedo" in lem
+    # sem nota no turno, o espaço fica escondido (o JS o acende quando o turno vira)
+    relogio(HOJE + timedelta(days=1), 13, 0)
+    lem = _lembrete(_html(cliente, responsavel=CICLANO))
+    assert lem is not None and ' hidden' in lem.split(">", 1)[0] and "De amanhã cedo" not in lem
+    hist = cliente.get(HIST, query_string=DONO).get_data(as_text=True)
+    assert "Da noite" in hist
+    # o navegador confere o turno sozinho: a régua e as notas de ontem em diante vão no dado da página
+    d = _dados(_html(cliente, responsavel=CICLANO))
+    assert d["regua"] == [list(t) for t in AR.REGUA]
+    assert {n["titulo"] for n in d["notas"]} == {"Da manhã", "Da tarde", "Da noite", "De amanhã cedo"}
+
+
+# ── 5. o histórico ──────────────────────────────────────────────────────────────────────────────────────────────
+def test_o_historico_das_anotacoes(pagina, cliente, banco, relogio):
+    _responsavel(cliente, *BELTRANO)
+    _salvar(cliente, titulo="Antiga", dia="2026-10-01", turno="tarde")
+    _salvar(cliente, titulo="Mais nova", dia="2026-10-06", turno="noite")
+    _salvar(cliente, titulo="Desta manhã", dia=HOJE.isoformat(), turno="manha")
+    _salvar(cliente, titulo="Da tarde de hoje", dia=HOJE.isoformat(), turno="tarde")
+    relogio(HOJE, 13, 0)                                                # a manhã de hoje acabou; a tarde, não
+    r = cliente.get(HIST, query_string=DONO)
+    assert r.status_code == 200 and r.headers["Cache-Control"] == "no-store"
+    hist = r.get_data(as_text=True)
+    assert "<html" not in hist
+    assert "Da tarde de hoje" not in hist
+    i = [hist.index(t) for t in ("Desta manhã", "Mais nova", "Antiga")]
+    assert i == sorted(i)                                               # da mais nova para a mais velha
+    assert TEXTO in hist and "Beltrano Supervisor" in hist
+    # o link do histórico, na janela da anotação
+    html = _html(cliente, responsavel=CICLANO)
+    assert "Histórico das anotações" in html and f'data-mn-hist-url="{HIST}?responsavel=Ciclano+Chefe"' in html
+
+
+# ── 6. a usina preenche a equipe ─────────────────────────────────────────────────────────────────────────────────
+def test_a_usina_preenche_a_equipe(pagina, cliente, banco, relogio):
+    _responsavel(cliente, *BELTRANO)
+    html = _html(cliente, responsavel=CICLANO)
+    mapa = json.loads(html.split('id="mn-usina-equipe">', 1)[1].split("</script>", 1)[0])
+    assert mapa == {"Altair": "SP Norte 01", "Brodowski 1": "SP Norte 01"}
+    usinas = json.loads(html.split('id="mn-nota-usinas">', 1)[1].split("</script>", 1)[0])
+    assert usinas == ["Altair", "Brodowski 1"]
+    form = html.split('data-mn-form', 1)[1].split("</form>", 1)[0]
+    assert 'name="usina" data-lista="mn-nota-usinas"' in form and 'name="equipe" data-lista="mn-nota-equipes"' in form
+    assert 'name="titulo"' in form and 'maxlength="120"' in form and 'maxlength="1000"' in form
+    assert 'type="date" name="dia" value="2026-10-07"' in form
+    # o turno em botões (nunca <select>), o de agora marcado
+    assert "<select" not in form
+    assert re.search(r'type="radio" name="turno" value="manha"[^>]*checked', form)
+    js = (RAIZ / "nexus" / "static" / "minha-equipe-notas.js").read_text(encoding="utf-8")
+    assert "mn-usina-equipe" in js
+
+
+# ── 7. a barra de filtros compacta ───────────────────────────────────────────────────────────────────────────────
+def test_a_barra_de_filtros_compacta_sem_select(pagina, cliente, banco, relogio):
+    _responsavel(cliente, *BELTRANO)
+    html = _html(cliente, responsavel=CICLANO, equipe="SP Norte 01")
+    form = html.split("data-me-filtros", 1)[1].split("</form>", 1)[0]
+    assert "<select" not in form
+    # o padrão do Histórico de OS (fo-*): a busca com a lupa, o botão Filtros com quantos estão aplicados e o painel
+    assert 'class="fo-campo fo-busca' in form and "ph-magnifying-glass" in form
+    assert re.search(r'<summary class="fo-btn[^"]*"[^>]*>.*?Filtros.*?<span class="fo-badge">1</span>', form, re.S)
+    assert 'class="fo-painel' in form
+    # os filtros seguem digitáveis, com as mesmas listas
+    assert 'id="me-eq" name="equipe" data-lista="me-equipes" value="SP Norte 01"' in form
+    assert 'id="me-us" name="usina" data-lista="me-usinas" value=""' in form
+    # o botão novo, com o ícone note-pencil
+    botao = form.split("data-mn-novo", 1)[1].split("</button>", 1)[0]
+    assert "ph-note-pencil" in botao and "Anotações do responsável" in botao
+    # a etiqueta do filtro aplicado, com o × que tira só aquele
+    etq = html.split('class="fo-etiquetas', 1)[1].split("</div>", 1)[0]
+    assert "SP Norte 01" in etq and 'href="/t/campo/responsaveis/equipe?responsavel=Ciclano+Chefe"' in etq
+    css = (RAIZ / "nexus" / "static" / "minha-equipe-notas.css").read_text(encoding="utf-8")
+    assert ".me-fs" in css and ".mn-papel" in css
+    assert "minha-equipe-notas.css" in html and "minha-equipe-notas.js" in html
+
+
+def test_o_aviso_do_filtro_abre_o_painel(pagina, cliente, banco, relogio):
+    """A equipe pedida que não é dele: o aviso fica à vista (o painel abre), como antes ao lado do campo."""
+    _responsavel(cliente, *BELTRANO)
+    html = _html(cliente, responsavel=CICLANO, equipe="Equipe Fantasma")
+    form = html.split("data-me-filtros", 1)[1].split("</form>", 1)[0]
+    assert re.search(r"<details[^>]*data-me-fs[^>]*\bopen\b", form)
+    assert "A equipe Equipe Fantasma não é das usinas deste responsável" in form
+
+
+# ── 8. o livro no catálogo, a fonte que falha ────────────────────────────────────────────────────────────────────
+def test_o_livro_registrado_antes_da_1a_gravacao():
+    livro = catalogo.LIVRO_POR_NOME[AR.LIVRO]
+    assert livro.abas == (AR.ABA,) and livro.so_cresce == (AR.ABA,) and not livro.no_banco
+    f = catalogo.POR_ID["evento_anotacao_responsavel"]
+    assert f.livro == f"{AR.LIVRO} · {AR.ABA}" and f.chave == ("id",) and f.tipo == "sem_medida"
+    assert f.dims["usina"][0] == f.dims["data"][0] == f.dims["equipe"][0] == f.dims["pessoa"][0] == "id"
+    assert "evento_anotacao_responsavel" in explica.RESUMO and "evento_anotacao_responsavel" in explica.PARA_QUE
+    # nada de texto em claro no cabeçalho: o texto livre e quem fez só em dados_cifrados
+    assert not [c for c in AR.CAB if c in ("titulo", "anotacao", "equipe", "nome", "quem", "texto")]
+
+
+def test_o_livro_que_nao_abre_vira_aviso(pagina, cliente, banco, relogio, monkeypatch):
+    _responsavel(cliente, *BELTRANO)
+
+    def quebrado(cfg):
+        raise RuntimeError("banco fora")
+    monkeypatch.setattr(AR, "linhas", quebrado)
+    html = _html(cliente, responsavel=CICLANO)
+    assert "Não consegui ler as anotações do responsável agora (RuntimeError)" in html
+    assert html.count("data-cartao=") == 4                              # o resto da página segue

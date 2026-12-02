@@ -1,0 +1,16 @@
+{# O histórico das anotações do responsável (Levi, 01/12/2026: "E aí depois se perde. Aí ele pode até ver um histórico lá de
+   anotações [...] do responsável"): as anotações cujo turno já passou, da mais nova para a mais velha, inteiras (a
+   anotação, quem escreveu e quando). A excluída não está aqui. O pedaço vai na janela da Minha equipe. #}
+{% if erro %}<p class="me-falha" role="status">Não consegui ler as anotações do responsável agora ({{ erro }}): tente de novo em instantes.</p>
+{% elif not itens %}<p class="me-vazio">Nenhuma anotação passada de {{ responsavel }}.</p>
+{% else %}
+<ol class="mn-hist" aria-label="As anotações passadas de {{ responsavel }}, da mais nova para a mais velha">
+  {% for x in itens %}<li class="mn-hist-it">
+    <p class="mn-hist-quando">{{ x.dia_txt }} · {{ x.turno_rot }}</p>
+    <h3 class="mn-hist-t">{{ x.titulo }}</h3>
+    <p class="mn-hist-meta">{{ x.usina }}{% if x.equipe %} · {{ x.equipe }}{% endif %}</p>
+    {% if x.anotacao %}<p class="mn-hist-texto">{{ x.anotacao }}</p>{% endif %}
+    <p class="mn-hist-quem">{{ x.autor }}{% if x.criada_txt %}, {{ x.criada_txt }}{% endif %}{% if x.editada_txt %} · {{ x.editada_txt }}{% endif %}</p>
+  </li>{% endfor %}
+</ol>
+{% endif %}

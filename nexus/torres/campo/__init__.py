@@ -2306,3 +2306,5 @@ from . import gestor_tela  # noqa: E402,F401  (a Visão do gestor, 30/11/2026)
 from . import guia_tela  # noqa: E402,F401
 # o Clima e risco (veio da Performance em 24/11/2026), em clima_tela.py
 from . import clima_tela  # noqa: E402,F401
+# as Anotações do responsável da Minha equipe (01/12/2026): salvar, excluir e o histórico, em minha_equipe_notas.py
+from . import minha_equipe_notas  # noqa: E402,F401

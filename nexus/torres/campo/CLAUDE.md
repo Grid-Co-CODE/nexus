@@ -1863,6 +1863,88 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   168 ms, a quente de 58,1 para 39,6 ms (mediana de 20), 2 para 1 lista e 804 para 401 decifrações por janela. No banco
   real não deu para medir: o `.env` local não tem o `GRIDCO_SQL_TOKEN`, e a janela sem ele não lê o livro das demandas.
 
+#### Anotações do responsável e a barra de filtros compacta (01/12/2026)
+
+Levi, 01/12/2026: "eu queria que a gente conseguisse incluir atividades avulsas. E aí ela não precisa ser nada sério [...]
+o cara bota lá a equipe, a usina e um título só. Se ele quiser, ele coloca alguma observação também [...] chamar um
+técnico, ou coisas como [...] ajeitar o portão [...] a gente pode incluir como notas do supervisor, que ficaria em cima na
+parte da programação [...] mostrando só o título. E aí, quando ele clica, aparece mesmo um formatinho de nota, de um bloco
+de notas"; "Nessa parte de filtro de equipe usina, a gente deixa pequenininho, para ficar no mesmo estilo do histórico de
+OS Creator, e aí a gente abre espaço para um botão"; "quando [...] ele estiver nesse turno [...] vai aparecer [...] ao lado
+direito, extremo lado direito, [...] um lembrete para ele, daquela atividade [...] E aí depois se perde. Aí ele pode até
+ver um histórico".
+
+- **Onde:** o livro e as contas puras em `nexus/campo/anotacoes_responsavel.py`; o contexto da página e as rotas em
+  `nexus/torres/campo/minha_equipe_notas.py` (registrado no fim do `__init__` da torre); os pedaços
+  `campo/_minha_equipe_notas.html` (a faixa e as três janelas), `_minha_equipe_notas_lembrete.html` (o cabeçalho) e
+  `_minha_equipe_notas_historico.html`; o CSS e o JS em arquivos próprios (`static/minha-equipe-notas.css`,
+  `minha-equipe-notas.js`: o resto da página muda em paralelo). No `minha_equipe_tela.py` só entram as chaves `notas`
+  (`MN.contexto`) e `me_barra` (`MN.barra`, os endereços do × de cada etiqueta e do Limpar).
+- **O dado:** o Nexus é a fonte, `nexus_anotacoes_responsavel · fato_evento_anotacao` (`nexus/dados/CLAUDE.md`): 1 linha =
+  1 evento (`criou`, `editou`, `excluiu`) sobre 1 anotação; só acrescenta; vale o último evento de cada `anotacao_id` e o
+  `excluiu` a tira da faixa e do histórico. Em claro só os ids, o evento, o dia (`data_id_anotacao`) e o turno; o título,
+  a anotação, a equipe digitada, a usina como estava e quem fez só em `dados_cifrados` (Cofre, contexto da linha). A
+  página lê o livro por uma cópia de 1 min (`AR.linhas`: vencida, serve a de antes e relê por trás; sem cópia nenhuma,
+  lê na hora uma vez, para a faixa não sumir calada); quem grava relê o banco (leitura conferida) e troca a cópia pela
+  lista gravada (quem salvou vê a própria anotação). O livro que não abre é o aviso no lugar da faixa ("Não consegui ler
+  as anotações do responsável agora"), nunca um 500.
+- **O formulário** (o botão "Anotações do responsável", ícone `note-pencil`, na barra): uma `dialog` `cr-modal` com a
+  Usina (digitável, só as dele: `data-lista="mn-nota-usinas"`), a Equipe (digitável e editável; escolher a usina a
+  PREENCHE com a equipe da usina no cadastro, pelo mapa `mn-usina-equipe` que o JS lê), o Título (obrigatório, até 120),
+  a Anotação (opcional, até 1.000), o Dia (`type=date`, hoje) e o Turno em botões (`manhã`, `tarde`, `noite`, os do Quadro:
+  `Q.TURNOS`; o de agora marcado; nunca `<select>`). O servidor confere tudo de novo (`AR.validar`: a usina tem de ser
+  dele, sem acento e sem caixa; o dia até um ano de hoje). A equipe liga ao `equipe_id` só quando é o nome de UMA equipe
+  do cadastro (regra 4). O envio leva um `novo_id`: a janela enviada duas vezes não grava duas. Salvar e Excluir voltam à
+  Minha equipe com os filtros (`v_*`, como o "Voltar para a programação") e a frase de sempre ("Anotação salva." /
+  "Anotação excluída." / o erro) na sessão (`minha_equipe_notas_aviso`, só desta página), logo acima da faixa.
+- **Quem:** a rota mora debaixo de `/t/campo/responsaveis/equipe/notas/...` (o portão da Visão do responsável). Gravar
+  exige o login de pessoa (Microsoft ou Fracttal), como o "Pedir a um setor": sem ele a janela abre com os campos
+  apagados e "Anotar exige o login de pessoa (Microsoft ou Fracttal)", e o POST é recusado. As anotações são do
+  responsável da PÁGINA (`responsavel_pessoa_id`): quem vê a Minha equipe dele vê as dele. Editar e excluir: o autor (o
+  código do e-mail do login) ou o administrador, conferido no livro RELIDO na hora de gravar (não na cópia). O cliente
+  leva 403 (o portão dele e a guarda da rota, também no Modo cliente); o POST de outro site, 403 (`de_outro_site`).
+- **A faixa:** entre a barra e a grade (logo acima do kanban, na largura toda), uma linha fina com as anotações de hoje
+  em diante, agrupadas pelo dia ("Hoje", "qua 02/12"); cada uma é um botão só com usina · equipe · título · turno (sem
+  equipe, sem o "·" sobrando). A do turno de agora fica em âmbar. Sem anotação, a faixa não aparece (fica só o botão). O
+  clique abre o bloco de notas (papel pautado no navy, a margem em verde): o título, usina · equipe · dia · turno, a
+  anotação inteira, quem escreveu e quando (e quem editou), e o Editar e o Excluir (com a confirmação) só para quem pode.
+- **O lembrete:** no extremo direito do cabeçalho (`.cn-cab`, à direita do título), a anotação cujo dia e turno são os de
+  agora; com mais de uma, "+N". **A régua dos turnos é a do Quadro do PCM** (`pcm.quadro.turno`: manhã 07–12, tarde
+  12–17, noite 17–07; `AR.REGUA`, que um teste confere minuto a minuto contra o `Q.turno`), no horário de Brasília: das
+  00:00 às 07:00 o turno de agora é a NOITE DO DIA ANTERIOR (a anotação "terça à noite" ainda lembra às 02:00 da
+  quarta). O navegador confere o turno a cada minuto e ao voltar para a aba (a régua e as anotações de ontem em diante
+  vão no `mn-dados`), sem pedir nada ao servidor: o turno passa, o lembrete some ("depois se perde").
+- **O histórico:** o link "Histórico das anotações" (na faixa e no formulário) abre a janela com o pedaço
+  `GET .../notas/historico?responsavel=`: as anotações cujo turno já acabou (`AR.fim_do_turno`), da mais nova para a mais
+  velha, inteiras; a excluída não está.
+- **A barra de filtros compacta:** o padrão do Histórico de OS do Nexus (os `fo-*` do `nexus.css`, o mesmo visual do
+  `filtros-os.js`), mais baixa (32 px de CSS): o Painel, a busca com a lupa (`fo-campo fo-busca`), o botão **Filtros**
+  com quantos estão aplicados e o painel suspenso com a Equipe e a Usina, e à direita o "Abrir no Quadro da semana", as
+  Anotações e o "Pedir a um setor". Embaixo, uma etiqueta por filtro aplicado (o × tira só aquele: `me_barra`). Os campos
+  seguem a lista digitável (`data-lista`, com os mesmos `id`, `name` e avisos; escolher aplica na hora pelo
+  `minha-equipe.js`) e o Aplicar envia o que foi digitado. O `filtros-os.js` não serve aqui porque monta o painel com
+  `<select>` escondidas (a Minha equipe nunca tem `<select>`): o painel é um `<details>` do servidor, que abre sem script
+  e com o teclado, fecha com Esc e com o clique fora (`minha-equipe-notas.js`) e fica aberto quando há o aviso da equipe
+  ou da usina que não é dele.
+- **O caso que criou a regra do véu:** na prova headless, escolher a usina na lista (o `mousedown` na opção, que some na
+  hora) e soltar sobre o campo de baixo dava um `click` com o alvo na própria `dialog` (o ancestral comum), e o
+  `ev.target === jan` fechava o formulário no meio. O véu só fecha o clique que COMEÇA e termina fora da caixa. A lista de
+  sugestões (que mora no `body`) entra na janela enquanto ela está aberta: com a `dialog` modal, o resto da página fica
+  inerte e a lista ficaria atrás dela.
+- **Provar:** `tests/test_campo_minha_equipe_notas_01_12.py` (criar, editar, excluir, o envio repetido, o texto cifrado
+  na linha e o contexto da linha, a faixa só com usina · equipe · título · turno e só do responsável da página, a usina
+  que não é dele, o título e os limites, o autor ou o administrador, sem login de pessoa, o cliente com o portão e sem
+  ele, o POST de outro site, a régua minuto a minuto, o lembrete no turno e fora dele com a noite que passa da
+  meia-noite, o histórico, o mapa usina → equipe, a barra sem `<select>` com o botão e as etiquetas, o painel aberto pelo
+  aviso, o livro no catálogo, o livro que não abre). **Prova headless de 01/12/2026** (Edge `--headless=new`, perfil
+  próprio, sem janela; o app dos testes servido em 127.0.0.1 com o banco de mentira e uma pessoa de teste; px da tela com
+  o `zoom:.8`; a 1280, 1440 e 1920 px): as duas anotações criadas pela janela (a lista de usinas dentro da janela, o
+  clique de verdade na opção, a equipe preenchida "SP Norte 01"), a faixa com 34 px de altura, os grupos "Hoje" e "qua
+  02/12" e a do turno de agora em âmbar, o lembrete com a borda direita igual à do cabeçalho (1238 / 1398 / 1878), a
+  barra numa linha com 26 px (busca e Filtros 25,6), nenhum `<select>`, sem rolagem lateral, o painel de 432 px que fecha
+  com Esc, o bloco de notas com a anotação de duas linhas, quem e quando e o Editar e o Excluir, o lembrete que abre a
+  mesma nota, o histórico, e nenhum erro de JavaScript.
+
 ## Visão do cliente (05/11/2026)
 
 **Só do cliente desde 09/11/2026** (Levi, pelo Scrum master: "O 'visão do cliente' pode tirar pois já temos no modo cliente

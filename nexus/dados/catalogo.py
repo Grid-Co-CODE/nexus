@@ -105,6 +105,22 @@ FATOS = (
          observacao="o texto e o nome de quem escreveu só cifrados (Cofre, a chave do cadastro); do_responsavel = sim "
                     "quando quem escreveu é o Responsável O&M da usina, não quando cobria outro (férias). Só "
                     "responsável escreve (pelo login do Fracttal). O banco não apaga: nada se edita"),
+    # o Nexus é a FONTE deste (Levi, 01/12/2026, na Minha equipe: "eu queria que a gente conseguisse incluir atividades
+    # avulsas [...] o cara bota lá a equipe, a usina e um título só [...] a gente pode incluir como notas do supervisor"):
+    # as anotações do responsável, com o dia e o turno. Registrado antes da 1ª gravação
+    Fato("evento_anotacao_responsavel", "Anotação do responsável", "campo",
+         "nexus_anotacoes_responsavel · fato_evento_anotacao",
+         "1 linha = 1 evento (criou, editou, excluiu) sobre 1 anotação do responsável (anotacao_id)",
+         _d(data=("id", "data_id (o dia de Brasília do evento); papel data_id_anotacao (o dia da anotação)"),
+            usina=("id", "usina_id (escolhida na tela, só das usinas do responsável; usina_ligada_por)"),
+            equipe=("id", "equipe_id (a equipe digitada, quando é o nome de UMA equipe do cadastro; equipe_ligada_por)"),
+            pessoa=("id", "responsavel_pessoa_id (o dono da Minha equipe) e pessoa_id; pessoa_hmac de quem fez")),
+         tipo="sem_medida", chave=("id",), fontes=("nexus_anotacoes_responsavel · fato_evento_anotacao",),
+         janela_origem="o Nexus é a fonte (só acrescenta: vale o último evento de cada anotação; excluiu a tira)",
+         observacao="o título, a anotação, a equipe como foi digitada, a usina como estava e quem fez só cifrados em "
+                    "dados_cifrados (Cofre, a chave do cadastro; o contexto é a linha: copiado para outra, não abre). "
+                    "Em claro: os ids, o evento, o dia e o turno (manha, tarde, noite: os do Quadro do PCM). Grava quem "
+                    "entrou com o login de pessoa; edita e exclui o autor ou o administrador"),
     # o Nexus é a FONTE deste (Levi, 18/10/2026: "Próximas peças: o mapa das usinas e as ocorrências com plano de ação.
     # siga!"): a ocorrência de uma usina, o plano de ação e o andamento, escritos na tela Campo · App > Ocorrências.
     # Registrado antes da 1ª gravação
@@ -1914,6 +1930,12 @@ LIVROS = (
     Livro("nexus_observacoes", ("fato_observacao_responsavel",), "a cada observação escrita no Nexus",
           "nexus/campo/observacao_responsavel.py", False,
           "registrado em 13/10/2026 antes da 1ª gravação (regra 10): nasce na 1ª observação de um responsável",
+          so_cresce=True),
+    Livro("nexus_anotacoes_responsavel", ("fato_evento_anotacao",),
+          "a cada anotação criada, editada ou excluída na Minha equipe",
+          "nexus/campo/anotacoes_responsavel.py, pela Minha equipe (Usinas 360° > Visão do responsável)", False,
+          "registrado em 01/12/2026 antes da 1ª gravação (regra 10): nasce na 1ª anotação. A página lê com cópia de 1 "
+          "minuto e a gravação relê o banco antes (troca o livro inteiro)",
           so_cresce=True),
     Livro("nexus_ocorrencias", ("fato_evento_ocorrencia",),
           "a cada ocorrência criada ou mudada, ação do plano e andamento (tela Usinas 360° > Ocorrências, que saiu em "

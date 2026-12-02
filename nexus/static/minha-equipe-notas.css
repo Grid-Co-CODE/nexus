@@ -1,0 +1,129 @@
+/* Minha equipe: a barra de filtros compacta e as Anotações do responsável (01/12/2026; campo/minha_equipe.html,
+   campo/_minha_equipe_notas.html, campo/_minha_equipe_notas_lembrete.html, minha-equipe-notas.js).
+   Arquivo próprio: o resto da Minha equipe (o me-* do campo.css) muda em paralelo. Só os tokens da casa (vale nos dois
+   temas), sem animação (o Windows do Levi tem o movimento reduzido), e o tamanho é o de antes do zoom de .8 da página. */
+
+/* ── a barra de filtros compacta (Levi, 01/12/2026: "a gente deixa pequenininho, para ficar no mesmo estilo do histórico de
+   OS Creator, e aí a gente abre espaço para um botão"): o fo-* do nexus.css (o padrão do Histórico de OS), mais baixo ── */
+.me-fs{gap:8px}
+.me-fs .fo-btn,.me-fs .fo-campo{height:32px;font-size:12.5px}
+.me-fs .fo-campo input{height:30px}
+.me-fs .gc-btn{padding:6px 12px;font-size:12.5px;line-height:18px}
+.me-fs .fo-busca{flex:0 1 260px;max-width:300px}
+.me-fs .me-busca{min-width:0;width:100%}
+.me-fs-filtros{position:relative}
+.me-fs-filtros > summary{list-style:none}
+.me-fs-filtros > summary::-webkit-details-marker{display:none}
+.me-fs-filtros[open] > summary{border-color:var(--info-a42)}
+.me-fs-filtros > summary:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.me-fs-painel{width:min(540px,calc(100vw - 32px));max-width:none}
+.me-fs-painel .gc-campo{width:100%;min-width:0}
+.me-fs-painel .me-eq-msg{display:block;margin-top:5px}
+.me-fs-painel .me-eq-msg:empty{display:none}
+.me-fs .me-dir{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.me-fs-notas .ph{color:var(--verde-texto)}
+.me-fs-etiquetas{margin-top:8px}
+@media (max-width:640px){.me-fs .fo-busca{flex:1 1 100%;max-width:none}}
+
+/* ── a faixa acima do kanban: uma linha fina, cada anotação um botão só com usina · equipe · título · turno ── */
+.mn-aviso{margin-top:10px}
+.mn-falha{margin:10px 0 0}
+.mn-faixa{display:flex;align-items:center;gap:8px;min-width:0;margin:10px 0 0;padding:5px 10px;border:1px solid var(--linha);
+  border-radius:var(--raio-md);background:var(--superficie)}
+.mn-faixa-t{display:flex;flex:none;margin:0;font-size:16px;line-height:1;color:var(--verde-texto)}
+.mn-faixa .so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mn-chips{display:flex;flex:1 1 auto;align-items:center;gap:6px;min-width:0;margin:0;padding:2px 0;list-style:none;overflow-x:auto;
+  scrollbar-width:thin}
+.mn-chips > li{flex:none}
+.mn-dia{padding:0 2px 0 8px;font:600 10.5px/1 var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo)}
+.mn-dia:first-child{padding-left:0}
+.mn-chip{display:inline-flex;align-items:center;max-width:380px;height:26px;padding:0 11px;border:1px solid var(--linha-forte);
+  border-radius:999px;background:var(--superficie-2);color:var(--tinta-2);font:500 12px/1 var(--font-sans);white-space:nowrap;
+  cursor:pointer}
+.mn-chip > span,.mn-chip > b{flex:none}
+.mn-chip .mn-c-sep{color:var(--mudo);white-space:pre}
+.mn-chip .mn-c-t{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--tinta);font-weight:600}
+.mn-chip:hover{border-color:var(--verde)}
+.mn-chip:focus-visible,.mn-lem:focus-visible,.mn-fechar:focus-visible,.mn-turno input:focus-visible + span{outline:2px solid var(--foco);
+  outline-offset:2px}
+/* a anotação do turno de agora: o mesmo âmbar do lembrete */
+.mn-chip--agora{border-color:var(--alerta);background:var(--alerta-suave)}
+/* o "Histórico das anotações" é um botão com a cara de link (o cn-link é de <a>: no <button> ficava o fundo do navegador) */
+.mn-hist-link{flex:none;display:inline-flex;align-items:center;gap:5px;padding:0;border:0;background:none;font:600 12px/1.4 var(--font-sans);
+  color:var(--verde-texto);white-space:nowrap;cursor:pointer}
+.mn-hist-link:hover{text-decoration:underline}
+.mn-hist-link:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+
+/* ── o lembrete do turno, no extremo direito do cabeçalho (o espaço vazio à direita do título) ── */
+.mn-lembrete{align-self:center;max-width:min(440px,100%);margin-left:auto}
+.mn-lembrete[hidden]{display:none}
+.mn-lem{display:flex;align-items:center;gap:10px;max-width:100%;padding:7px 12px;border:1px solid var(--alerta);border-left-width:4px;
+  border-radius:var(--raio-md);background:var(--alerta-suave);color:var(--tinta);font:inherit;text-align:left;cursor:pointer}
+.mn-lem > .ph{flex:none;font-size:20px;color:var(--alerta)}
+.mn-lem-txt{display:grid;gap:2px;min-width:0}
+.mn-lem-rot{font:600 10.5px/1.2 var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--alerta)}
+.mn-lem-t,.mn-lem-us{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mn-lem-t{font:600 13.5px/1.3 var(--font-sans)}
+.mn-lem-us{font-size:12px;color:var(--tinta-2)}
+.mn-lem-mais{flex:none;min-width:24px;height:20px;padding:0 6px;border-radius:10px;background:var(--alerta);color:var(--fundo);
+  font:700 11px/20px var(--font-sans);text-align:center}
+
+/* ── as janelas (o padrão cr-modal da página, mais estreitas) ── */
+.mn-jan{width:min(600px,calc(100vw - 32px))}
+.mn-barra{justify-content:space-between;align-items:center;padding:12px 18px 0}
+.mn-jan-t{margin:0;font:600 16px/1.3 var(--font-sans)}
+.mn-corpo{padding:10px 18px 18px}
+.mn-sem-login{margin:0 0 10px}
+.mn-campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;margin:0;padding:0;border:0;min-width:0}
+.mn-campos[disabled]{opacity:.6}
+.mn-campos .so-leitor,.mn-papel .so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mn-cel{display:flex;flex-direction:column;gap:5px;min-width:0;margin:0}
+.mn-cel--toda{grid-column:1 / -1}
+.mn-cel .gc-campo{width:100%;min-width:0}
+.mn-opc{font-weight:400;color:var(--mudo);text-transform:none;letter-spacing:0}
+.mn-f-texto{resize:vertical;min-height:84px;font-family:inherit}
+/* o turno em botões (nunca <select>, por coerência com a regra dos filtros): os três do Quadro do PCM */
+.mn-turnos{display:flex;gap:6px;flex-wrap:wrap}
+.mn-turno{position:relative;margin:0;cursor:pointer}
+.mn-turno input{position:absolute;opacity:0;width:1px;height:1px}
+.mn-turno span{display:inline-flex;align-items:center;height:34px;padding:0 14px;border:1px solid var(--linha-forte);border-radius:var(--raio-controle);
+  background:var(--superficie);color:var(--tinta-2);font:500 13px/1 var(--font-sans)}
+.mn-turno input:checked + span{border-color:var(--verde);background:var(--verde-suave);color:var(--tinta);font-weight:600}
+.mn-rodape{display:flex;align-items:center;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--linha)}
+.mn-dir{display:flex;align-items:center;gap:8px;margin-left:auto}
+@media (max-width:560px){.mn-campos{grid-template-columns:minmax(0,1fr)}}
+
+/* ── o bloco de notas (Levi: "aparece mesmo um formatinho de nota, de um bloco de notas bem legal"): o papel pautado no
+   navy, a margem em verde Grid e as linhas na cor da linha da casa; o texto corre sobre as pautas (28 px cada) ── */
+.mn-bloco-jan{width:min(540px,calc(100vw - 32px));border-color:var(--linha-forte)}
+.mn-papel{position:relative;padding:0 0 4px;background:var(--superficie)}
+.mn-papel-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px 10px 52px;
+  border-bottom:2px solid var(--verde-suave);background:var(--superficie-2)}
+.mn-papel-cab .gc-eyebrow{margin:0}
+.mn-fechar{width:30px;height:30px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--mudo);font-size:20px;line-height:1;
+  cursor:pointer}
+.mn-fechar:hover{background:var(--superficie-3);color:var(--tinta)}
+.mn-papel::before{content:"";position:absolute;top:0;bottom:0;left:38px;width:2px;background:var(--verde-suave);pointer-events:none}
+.mn-b-titulo{margin:14px 18px 2px 52px;font:600 19px/28px var(--font-sans);color:var(--tinta);overflow-wrap:anywhere}
+.mn-b-meta{margin:0 18px 0 52px;font:500 12.5px/28px var(--font-sans);color:var(--tinta-2)}
+.mn-b-texto{min-height:112px;margin:0;padding:0 18px 0 52px;font:400 14.5px/28px var(--font-sans);color:var(--tinta);white-space:pre-wrap;
+  overflow-wrap:anywhere;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 27px,var(--linha) 27px,var(--linha) 28px)}
+.mn-b-texto:empty::before{content:"Sem anotação: só o título.";color:var(--mudo)}
+.mn-b-pe{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:10px 16px 12px 52px;
+  border-top:1px solid var(--linha)}
+.mn-b-quem{display:grid;gap:2px;margin:0;font-size:12px;color:var(--mudo)}
+.mn-b-ed:empty{display:none}
+.mn-b-acoes{display:flex;align-items:center;gap:8px}
+.mn-b-acoes[hidden]{display:none}
+.mn-b-acoes form{margin:0}
+.mn-excluir{color:var(--critico)}
+
+/* ── o histórico ── */
+.mn-hist{display:grid;gap:0;margin:0;padding:0;list-style:none}
+.mn-hist-it{padding:12px 0;border-bottom:1px solid var(--linha)}
+.mn-hist-it:last-child{border-bottom:0}
+.mn-hist-quando{margin:0;font:600 10.5px/1.4 var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo)}
+.mn-hist-t{margin:2px 0 0;font:600 14.5px/1.35 var(--font-sans);color:var(--tinta);overflow-wrap:anywhere}
+.mn-hist-meta{margin:2px 0 0;font-size:12.5px;color:var(--tinta-2)}
+.mn-hist-texto{margin:6px 0 0;font-size:13px;line-height:1.5;color:var(--tinta);white-space:pre-wrap;overflow-wrap:anywhere}
+.mn-hist-quem{margin:6px 0 0;font-size:12px;color:var(--mudo)}
