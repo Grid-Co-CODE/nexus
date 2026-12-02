@@ -122,7 +122,7 @@
 .mn-turno input:checked + span{border-color:var(--verde);background:var(--verde-suave);color:var(--tinta);font-weight:600}
 .mn-rodape{display:flex;align-items:center;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--linha)}
 .mn-dir{display:flex;align-items:center;gap:8px;margin-left:auto}
-@media (max-width:560px){.mn-campos{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.mn-campos{grid-template-columns:minmax(0,1fr)}}
 
 /* ── o bloco de notas (Levi: "aparece mesmo um formatinho de nota, de um bloco de notas bem legal"): o papel pautado no
    navy, a margem em verde Grid e as linhas na cor da linha da casa; o texto corre sobre as pautas (28 px cada) ── */

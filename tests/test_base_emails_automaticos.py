@@ -93,9 +93,18 @@ def test_o_grafico_conta_envios_por_dia_de_brasilia():
     assert {x["tipo"]: x for x in EA.montar(None, None, SEMANAL, AGORA)["tipos"]}["pt_aviso"]["dias"] is None
 
 
+class _Relogio(datetime):
+    """O relógio da tela parado em AGORA (o CLAUDE.md, "Teste com data fixa"): com o de verdade, os envios de 20 a 24/11 do
+    teste saíram da janela da tela em 02/12/2026, e o teste quebrou sozinho."""
+    @classmethod
+    def now(cls, tz=None):
+        return AGORA if tz is not None else AGORA.replace(tzinfo=None)
+
+
 @pytest.fixture
 def com_livros(monkeypatch):
     from nexus.torres.base import emails_tela as ET
+    monkeypatch.setattr(ET, "datetime", _Relogio)
     monkeypatch.setattr(ET, "_livros", lambda: (dict(zip(ET._PARES, (TIPOS, TODOS, SEMANAL))), ""))
     monkeypatch.setattr(ET, "_pessoas", lambda: [])
     monkeypatch.setattr(ET, "_nomes", lambda pessoas, extras=(): {"abc123": "Fulana Prado"})

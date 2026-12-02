@@ -2681,7 +2681,7 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-pagina .q-col{grid-row:span 2;display:grid;grid-template-rows:subgrid}
 .me-pagina .q-col-cab{position:sticky;top:var(--me-topo);z-index:2;background:var(--superficie);
   border-radius:calc(var(--raio-md) - 1px) calc(var(--raio-md) - 1px) 0 0;align-content:start}
-@media (max-width:760px){.me-pagina .q-rolo{overflow-x:auto;padding-bottom:6px}
+@media (max-width:820px){.me-pagina .q-rolo{overflow-x:auto;padding-bottom:6px}
   .me-pagina .q-quadro{grid-template-columns:repeat(var(--cols),minmax(176px,1fr));min-width:calc(var(--cols) * 186px)}}
 .me-conta{margin:0 0 8px}
 /* o cartão da Minha equipe: a linha da equipe e do técnico entre a usina e a tarefa (as linhas se medem pelo conteúdo) */
@@ -2884,7 +2884,7 @@ a.me-onde-ico{cursor:pointer}
   .me-lado{position:static;margin-top:var(--me-vao);max-height:none}.me-lado-corpo{overflow:visible}
   .me-voltar{white-space:normal;text-align:left}.me-fora-acoes{flex-wrap:wrap}}
 /* a tabela do Fora na tela estreita: a Usina e o Desde vão para debaixo da Tarefa (as linhas seguem sem rolar de lado) */
-@media (max-width:760px){.me-fora-tab colgroup,.me-fora-tab thead{display:none}
+@media (max-width:820px){.me-fora-tab colgroup,.me-fora-tab thead{display:none}
   .me-fora-tab,.me-fora-tab tbody,.me-fora-tab tr,.me-fora-tab td{display:block;width:auto}
   .me-fora-tab tr{padding:8px 0;border-top:1px solid var(--linha)}.me-fora-tab td{border:0;padding:2px 0}
   .me-fora-acoes{justify-content:flex-start}}
