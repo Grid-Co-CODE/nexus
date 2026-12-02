@@ -252,10 +252,12 @@ def _uma_linha(s) -> str:
 def validar(form, usinas: list[dict], nomes_equipe: dict, hoje: date) -> dict:
     """Os campos do formulário, conferidos: {usina_id, usina, equipe, equipe_id, titulo, anotacao, dia, turno}. `usinas`
     são as do responsável (a linha da Visão: usina_id, usina); `nomes_equipe` = {equipe_id: nome} do cadastro."""
+    # a usina é opcional (Levi, 02/12/2026: "pode soltar a usina obrigatória na nota"): em branco, a nota vai sem usina;
+    # digitada, tem de ser uma das dele (o erro de digitação não vira, calado, uma nota sem usina)
     pedida = sem_acento(form.get("usina"))
     usina = next((u for u in usinas if pedida and sem_acento(u.get("usina")) == pedida), None)
-    if usina is None:
-        raise Recusada("Escolha a usina na lista: só as usinas deste responsável.")
+    if pedida and usina is None:
+        raise Recusada("Escolha a usina na lista ou deixe em branco: só as usinas deste responsável.")
     titulo = _uma_linha(form.get("titulo"))
     if not titulo:
         raise Recusada("Escreva o título da anotação.")
@@ -276,7 +278,7 @@ def validar(form, usinas: list[dict], nomes_equipe: dict, hoje: date) -> dict:
         raise Recusada("Escolha o dia da anotação: até um ano antes ou depois de hoje.")
     # a equipe liga pelo nome de UMA equipe do cadastro, sem acento e sem caixa (regra 4: dois ou nenhum = vazio)
     ids = [i for i, nome in (nomes_equipe or {}).items() if equipe and sem_acento(nome) == sem_acento(equipe)]
-    return {"usina_id": usina["usina_id"], "usina": usina.get("usina") or "", "equipe": equipe,
+    return {"usina_id": usina["usina_id"] if usina else None, "usina": (usina or {}).get("usina") or "", "equipe": equipe,
             "equipe_id": ids[0] if len(ids) == 1 else None, "titulo": titulo, "anotacao": anotacao, "dia": dia,
             "turno": turno}
 

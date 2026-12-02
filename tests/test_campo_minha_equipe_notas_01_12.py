@@ -171,7 +171,6 @@ def test_a_faixa_e_do_responsavel_da_pagina(pagina, cliente, banco, relogio):
 def test_a_usina_tem_de_ser_do_responsavel_e_o_titulo_e_obrigatorio(pagina, cliente, banco, relogio):
     _responsavel(cliente, *BELTRANO)
     for campos, erro in (({"usina": "Coração 1"}, "Escolha a usina na lista"),
-                         ({"usina": ""}, "Escolha a usina na lista"),
                          ({"titulo": "  "}, "Escreva o título"),
                          ({"titulo": "x" * 121}, "O título passou de 120 caracteres"),
                          ({"anotacao": "y" * 1001}, "A anotação passou de 1.000 caracteres"),
@@ -447,3 +446,19 @@ def test_o_livro_que_nao_abre_vira_aviso(pagina, cliente, banco, relogio, monkey
     html = _html(cliente, responsavel=CICLANO)
     assert "Não consegui ler as anotações do responsável agora (RuntimeError)" in html
     assert html.count("data-cartao=") == 4                              # o resto da página segue
+
+
+
+def test_a_nota_sem_usina_grava_e_aparece_sem_usina(pagina, cliente, banco, relogio):
+    """Levi, 02/12/2026: "pode soltar a usina obrigatória na nota". Em branco, a nota grava sem usina e aparece só com a
+    equipe, o título e o turno (sem um " · " sobrando); digitada fora da lista, segue recusada (o erro de digitação não
+    vira nota sem usina calado)."""
+    _responsavel(cliente, *BELTRANO)
+    r = _salvar(cliente, usina="", equipe="", titulo="Ligar para o almoxarifado")
+    assert r.status_code == 303
+    linhas = _linhas(banco)
+    assert len(linhas) == 1 and linhas[0]["usina_id"] in (None, "") and linhas[0]["usina_ligada_por"] in (None, "")
+    html = cliente.get(r.headers["Location"]).get_data(as_text=True)
+    assert "Ligar para o almoxarifado" in html and "usina fora das dele" not in html
+    chip = html.split('class="mn-chip', 1)[1].split("</button>", 1)[0]
+    assert "mn-c-us" not in chip and '<span class="mn-c-sep"> · </span><b class="mn-c-t">' not in chip

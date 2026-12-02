@@ -73,7 +73,10 @@ def _para_tela(n: dict, nomes: dict, meu: str, admin: bool, hoje) -> dict:
     """A anotação como a página e o JS a usam (o bloco de notas do clique e o lembrete)."""
     n = _sem_texto(n)
     autor = n.get("autor") or "alguém sem nome no registro"
-    return {"id": n["id"], "usina": nomes.get(n.get("usina_id")) or n.get("usina_txt") or "usina fora das dele",
+    uid = n.get("usina_id")
+    # sem usina (opcional desde 02/12/2026): vazio; com usina que saiu das dele, o nome de quando foi escrita
+    usina = (nomes.get(uid) or n.get("usina_txt") or "usina fora das dele") if uid else (n.get("usina_txt") or "")
+    return {"id": n["id"], "usina": usina,
             "equipe": n.get("equipe") or "", "titulo": n.get("titulo") or "", "anotacao": n.get("anotacao") or "",
             "dia": n["dia"].isoformat() if n.get("dia") else "",
             "dia_txt": "Hoje" if n.get("dia") == hoje else _dia_txt(n.get("dia")),

@@ -1889,11 +1889,12 @@ ver um histórico".
   lista gravada (quem salvou vê a própria anotação). O livro que não abre é o aviso no lugar da faixa ("Não consegui ler
   as anotações do responsável agora"), nunca um 500.
 - **O formulário** (o botão "Anotações do responsável", ícone `note-pencil`, na barra): uma `dialog` `cr-modal` com a
-  Usina (digitável, só as dele: `data-lista="mn-nota-usinas"`), a Equipe (digitável e editável; escolher a usina a
+  Usina (opcional desde 02/12/2026, Levi: "pode soltar a usina obrigatória na nota"; digitável, só as dele:
+  `data-lista="mn-nota-usinas"`; sem usina, a faixa e o lembrete mostram só a equipe, o título e o turno), a Equipe (digitável e editável; escolher a usina a
   PREENCHE com a equipe da usina no cadastro, pelo mapa `mn-usina-equipe` que o JS lê), o Título (obrigatório, até 120),
   a Anotação (opcional, até 1.000), o Dia (`type=date`, hoje) e o Turno em botões (`manhã`, `tarde`, `noite`, os do Quadro:
-  `Q.TURNOS`; o de agora marcado; nunca `<select>`). O servidor confere tudo de novo (`AR.validar`: a usina tem de ser
-  dele, sem acento e sem caixa; o dia até um ano de hoje). A equipe liga ao `equipe_id` só quando é o nome de UMA equipe
+  `Q.TURNOS`; o de agora marcado; nunca `<select>`). O servidor confere tudo de novo (`AR.validar`: a usina, se digitada, tem
+  de ser dele, sem acento e sem caixa; o dia até um ano de hoje). A equipe liga ao `equipe_id` só quando é o nome de UMA equipe
   do cadastro (regra 4). O envio leva um `novo_id`: a janela enviada duas vezes não grava duas. Salvar e Excluir voltam à
   Minha equipe com os filtros (`v_*`, como o "Voltar para a programação") e a frase de sempre ("Anotação salva." /
   "Anotação excluída." / o erro) na sessão (`minha_equipe_notas_aviso`, só desta página), logo acima da faixa.

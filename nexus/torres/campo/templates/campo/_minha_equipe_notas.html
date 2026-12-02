@@ -21,7 +21,7 @@
   <ul class="mn-chips" aria-label="As anotações de hoje em diante">
     {% for g in n.faixa %}
     <li class="mn-dia">{{ g.rotulo }}</li>
-    {% for x in g.notas %}<li><button type="button" class="mn-chip{% if x.agora %} mn-chip--agora{% endif %}" data-mn-abrir="{{ x.id }}" title="{{ x.dia_txt }} · {{ x.turno_rot }}: abrir a anotação"><span class="mn-c-us">{{ x.usina }}</span>{% if x.equipe %}<span class="mn-c-sep"> · </span><span class="mn-c-eq">{{ x.equipe }}</span>{% endif %}<span class="mn-c-sep"> · </span><b class="mn-c-t">{{ x.titulo }}</b><span class="mn-c-sep"> · </span><span class="mn-c-tu">{{ x.turno_rot }}</span></button></li>{% endfor %}
+    {% for x in g.notas %}<li><button type="button" class="mn-chip{% if x.agora %} mn-chip--agora{% endif %}" data-mn-abrir="{{ x.id }}" title="{{ x.dia_txt }} · {{ x.turno_rot }}: abrir a anotação">{% if x.usina %}<span class="mn-c-us">{{ x.usina }}</span><span class="mn-c-sep"> · </span>{% endif %}{% if x.equipe %}<span class="mn-c-eq">{{ x.equipe }}</span><span class="mn-c-sep"> · </span>{% endif %}<b class="mn-c-t">{{ x.titulo }}</b><span class="mn-c-sep"> · </span><span class="mn-c-tu">{{ x.turno_rot }}</span></button></li>{% endfor %}
     {% endfor %}
   </ul>
   <button type="button" class="cn-link mn-hist-link" data-mn-historico>Histórico das anotações</button>
@@ -62,7 +62,7 @@
       <fieldset class="mn-campos"{% if not n.tem_login %} disabled{% endif %}>
         <legend class="so-leitor">A anotação</legend>
         <label class="mn-cel"><span class="gc-rotulo">Usina</span>
-          <input class="gc-campo" id="mn-f-usina" name="usina" data-lista="mn-nota-usinas" value="" required autocomplete="off" spellcheck="false" placeholder="Digite e escolha a usina" data-mn-f-usina></label>
+          <input class="gc-campo" id="mn-f-usina" name="usina" data-lista="mn-nota-usinas" value="" autocomplete="off" spellcheck="false" placeholder="Digite e escolha a usina (opcional)" data-mn-f-usina></label>
         <label class="mn-cel"><span class="gc-rotulo">Equipe</span>
           <input class="gc-campo" id="mn-f-equipe" name="equipe" data-lista="mn-nota-equipes" value="" maxlength="{{ n.equipe_max }}" autocomplete="off" spellcheck="false" placeholder="A da usina (pode mudar)" data-mn-f-equipe></label>
         <label class="mn-cel mn-cel--toda"><span class="gc-rotulo">Título</span>
