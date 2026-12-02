@@ -174,8 +174,10 @@ leitura); a conta em `nexus/performance/satelite_consulta.py`, a rota `consulta.
   "desde" sai como "satélite", nunca como ETM.
 - **Na frente**: a média por dia de cada fonte (com quantos dias ela tem) e o SARAH-3 contra o GHI da ETM nos dias com os
   dois; o gráfico (um eixo, kWh/m²/dia; a ETM com a cor do Clima e risco, `--serie-etm`); o dia a dia fechado.
-- **Saída do servidor**: `satellite-api.open-meteo.com` (ou o `customer-` com a chave) e `ftp.cptec.inpe.br`, pedidas à
-  T.I. em 02/12/2026 (DEPLOY.md, seção 0). Sem elas, as duas fontes saem "fora: sem resposta" e a ETM aparece sozinha.
+- **Saída do servidor**: `satellite-api.open-meteo.com` (ou o `customer-` com a chave) e `ftp.cptec.inpe.br` (DEPLOY.md,
+  seção 0) já estavam abertas: no ar em 02/12/2026, a Marialva 1 em nov/2026 veio com 30 de 30 dias nas duas fontes, iguais
+  valor a valor às colunas de satélite gravadas no BD (diferença 0,000). Servidor novo sem elas: as duas saem "fora: sem
+  resposta" e a ETM aparece sozinha.
 - Prova: `tests/test_performance_satelite_consulta_02_12.py` (nada vai à rede).
 
 ## ETMs (24/11/2026, vieram da Engenharia; a tela é de 26/10/2026)

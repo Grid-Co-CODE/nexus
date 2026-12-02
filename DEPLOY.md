@@ -37,7 +37,7 @@ ou grupo de conversa.
   de uma usina em Performance → ETMs → Satélite (o SARAH-3 pelo Open-Meteo e o GHI diário do INPE/CPTEC, só leitura, sem
   chave). Com a chave do plano comercial do Open-Meteo gravada em Base → Chaves (`NEXUS_SATELITE_OPENMETEO_CHAVE`), a saída
   é `customer-satellite-api.open-meteo.com` no lugar do primeiro. Sem elas, a consulta diz "SARAH-3 fora" ou "INPE fora:
-  sem resposta" e mostra o resto (a ETM do banco).
+  sem resposta" e mostra o resto (a ETM do banco). No servidor de hoje já estavam abertas (conferido em 02/12/2026).
 - Saída para `login.microsoftonline.com` (HTTPS, 443) quando o Entrar com a Microsoft for ligado (seção 7g, 14/10/2026):
   a troca do código pelo login é feita pelo próprio servidor. Sem ela, ninguém entra pela Microsoft (a tela diz "Sem
   resposta da Microsoft") e só a senha de administrador abre o Nexus.
