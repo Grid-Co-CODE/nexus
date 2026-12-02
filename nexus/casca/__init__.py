@@ -759,6 +759,31 @@ def _sino_fora() -> dict | None:
         return None
 
 
+def _sino_admin() -> dict | None:
+    """O aviso só do administrador (01/12/2026; Levi, sobre a linha "N tarefas da semana sem usina do cadastro… Base →
+    Ligações" que a Minha equipe mostrava: "Isso aí tem que chegar de notificação para mim. Não tem que estar na parte de
+    equipe"). O número é o que o recorte da semana do PCM já conta (o mesmo para todo responsável: é a semana inteira),
+    guardado pela Minha equipe numa cópia curta a cada abertura na semana que vale e lido aqui sem conta nenhuma
+    (`minha_equipe_tela.sem_usina_da_semana`; vale no dia em que foi contado). Sai sozinho quando a contagem zera. Nem o
+    cliente nem o administrador no Modo cliente o veem."""
+    if (not session.get("logado") or not session.get("admin") or session.get("via") == "cliente"
+            or setor_telas.em_modo_cliente()):
+        return None
+    try:
+        from ..torres.campo import minha_equipe_tela as MET
+        c = MET.sem_usina_da_semana()
+        if not c:
+            return None
+        n = c["n"]
+        return {"n": 1, "itens": [{
+            "link": "/t/base/ligacoes", "titulo": f"{n} {'tarefa' if n == 1 else 'tarefas'} da semana sem usina do cadastro",
+            "detalhe": " · ".join(x for x in (c["semana"], f"contadas às {c['hora']} na Minha equipe" if c["hora"] else "",
+                                               "ligue em Base → Ligações") if x)}]}
+    except Exception:            # noqa: BLE001 — o aviso nunca derruba uma página
+        current_app.logger.exception("aviso do administrador: as tarefas sem usina do cadastro")
+        return None
+
+
 def _contestacoes_do_sino() -> list | None:
     """As contestações SEM RESPOSTA do setor da pessoa, para a bandeja (16/11/2026, `contratos/aviso.py`, as escolhas do
     Levi: some na 1ª resposta de qualquer um do setor ou quando alguém resolve; o administrador recebe só a do setor dele).
@@ -906,6 +931,8 @@ def instalar_contexto(app) -> None:
             "sino_dem": _sino_demandas(),
             # o aviso do Fora da programação ao setor citado (16/11/2026), ao lado do OS Creator: ver `_sino_fora`
             "sino_fora": _sino_fora(),
+            # o aviso só do administrador (01/12/2026): as tarefas da semana sem usina do cadastro; ver `_sino_admin`
+            "sino_adm": _sino_admin(),
             # o Modo cliente do administrador (07/11/2026): o cliente que ele está vendo, e o código dos formulários
             # (`cliente_modo`, não `modo_cliente`: a Visão do cliente passa o seu próprio `modo_cliente`, que venceria)
             "cliente_modo": session.get("modo_cliente") if setor_telas.em_modo_cliente() else None,

@@ -1,23 +1,36 @@
 {# Onde a equipe está agora (Levi, 30/11/2026: "na coluna lateral, uma coluna de localização da equipe"; "onde minha
    equipe está agora"). O pedaço que a Minha equipe pede a cada 2 min (rota responsaveis_equipe_onde): o último ponto
-   do Nexus Field de cada técnico, só o rótulo e o lugar (nunca a coordenada). Sem `pode`, só o aviso. #}
+   do Nexus Field de cada técnico, só o rótulo e o lugar (nunca a coordenada). Sem `pode`, só o aviso.
+   Rodada 3 (Levi, 01/12/2026: "essa parte de últimas rondas, a gente podia embutir com a parte dos técnicos. [...]
+   Conseguir direcionar quais técnicos estão piores em relação a rondas"): cada técnico leva o indicador das rondas das
+   usinas DELE (`minha_equipe_tela.coluna`: a atribuição do PCM no Nexus; sem ela, as usinas da equipe, e o title diz),
+   com a régua das Últimas rondas (nunca e sem ronda em vermelho, longa pendente em âmbar, em dia em verde). O indicador
+   é um <details>: abre com o clique ou o teclado e mostra as usinas com a última ronda. O técnico das equipes dele que
+   não usa o Nexus Field também aparece, sem posição e sem percurso ("sem Nexus Field"). A ordem: dentro do mesmo estado
+   de posição, quem tem mais usina sem ronda primeiro. #}
+{% set cor_ronda = {'nunca': 'critico', 'sem_ronda': 'critico', 'longa_pendente': 'alerta', 'em_dia': 'ok'} %}
 {% if not pode %}
 <p class="me-onde-aviso">{{ aviso }}</p>
 {% else %}
 {% if aviso_dado %}<p class="me-onde-aviso me-onde-aviso--dado">{{ aviso_dado }}</p>{% endif %}
 <ul class="me-tecs">
   {% for l in linhas %}
-  <li class="me-tec me-tec--{{ l.s.tom }}" data-tec-id="{{ l.pid }}"{% if l.usina_id %} data-usina-id="{{ l.usina_id }}"{% endif %}>
+  <li class="me-tec me-tec--{{ l.s.tom }}{% if l.sem_field %} me-tec--sem-field{% endif %}" data-tec-id="{{ l.pid }}"{% if l.usina_id %} data-usina-id="{{ l.usina_id }}"{% endif %}>
     <span class="me-tec-ponto" aria-hidden="true"></span>
     <span class="me-tec-nome">{{ l.nome }}</span>
     <span class="me-tec-equipe">{{ l.equipe }}</span>
     <span class="me-tec-situacao">{{ l.s.rotulo }}</span>
     {% if l.perto or l.onde %}<span class="me-tec-lugar">{{ l.perto or l.onde }}</span>{% endif %}
     {% if l.hora %}<span class="me-tec-hora">{{ l.hora }}</span>{% endif %}
-    <a class="me-tec-percurso" href="{{ url_for('torre_campo.equipe', **l.q_ponto) }}">percurso</a>
+    {% if l.q_ponto %}<a class="me-tec-percurso" href="{{ url_for('torre_campo.equipe', **l.q_ponto) }}">percurso</a>{% endif %}
+    {% set r = l.rondas %}{% if r %}<details class="me-tec-rondas me-tec-rondas--{{ r.tom }}">
+      <summary title="As rondas das usinas de {{ l.nome }}, {{ r.fonte }}" aria-label="Rondas de {{ l.nome }}: {{ r.texto }} ({{ r.fonte }})">{{ r.texto }}</summary>
+      {% if r.lista %}<ul class="me-tec-rondas-lista">{% for x in r.lista %}<li><a class="cn-link" href="{{ ('/t/campo/rondas/usina/' ~ x.usina_id)|na_raiz }}">{{ x.usina }}</a><span class="cn-t-{{ cor_ronda.get(x.situacao, 'neutro') }}">{% if x.situacao == 'nunca' %}nunca teve ronda pelo App{% elif x.situacao == 'sem_dado' %}sem dado de ronda{% else %}{% if x.situacao == 'longa_pendente' %}longa pendente · {% endif %}{% if x.ultima|length >= 10 %}última em {{ x.ultima[8:10] }}/{{ x.ultima[5:7] }}{% endif %}{% if x.dias is not none %} ({{ 'hoje' if x.dias == 0 else x.dias ~ ' d' }}){% endif %}{% endif %}</span></li>{% endfor %}</ul>
+      {% else %}<p class="me-tec-rondas-vazio">Nenhuma usina dele na Visão do responsável.</p>{% endif %}
+    </details>{% endif %}
   </li>
   {% else %}
-  <li class="me-tec-vazio">Nenhum técnico desta equipe usa o Nexus Field ainda.</li>
+  <li class="me-tec-vazio">Nenhum técnico de campo nas equipes deste responsável.</li>
   {% endfor %}
 </ul>
 {# a hora vai ao canto do cabeçalho da coluna (o minha-equipe.js a copia a cada releitura); o link do Mapa de equipe e o

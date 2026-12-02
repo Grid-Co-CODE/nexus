@@ -748,26 +748,13 @@ def responsaveis_verificacao():
     d = campo_resp.visao_responsaveis().dados or {}
     responsavel, cliente, q = _filtros_do_painel(d)
     nomes = {u.get("usina") for u in d.get("usinas") or [] if _no_painel(u, responsavel, cliente, q)}
-    # `forma=lista` é a Minha equipe (Levi, 01/12/2026: "mostra uma tabela toda pequena que claramente não cabe no
-    # kanban, melhore isso!"): um item por OS no estilo das outras listas da página, com a usina escolhida lá. O Painel
-    # (sem `forma`) segue com a tabela e sem o recorte de usina
-    lista = request.args.get("forma") == "lista"
-    if lista:
-        nomes = _so_a_usina(nomes, request.args.get("usina"))
+    # a forma de lista da Minha equipe (`forma=lista`, 01/12/2026) saiu com o Em verificação de lá na rodada 3 do mesmo
+    # dia (Levi: "E essas em verificação aí, tem que sair"): a rota é só a do Painel, com a tabela dele
     v = _verificacao_das(nomes)
     if request.args.get("so") == "n":
         return {"n": len(v["r"]["lista"]), "lida": v["lida"], "pronta": v["pronta"]}
-    return render_template("campo/_minha_equipe_verif.html" if lista else "campo/_resp_verificacao.html", **v,
-                           responsavel=responsavel, fila=campo_aprovacao.estado(), cor_espera=_cor_espera)
-
-
-def _so_a_usina(nomes: set, pedida) -> set:
-    """As usinas do pedido só com a escolhida na Minha equipe (o nome sem acento e sem caixa). A que não está entre elas
-    não recorta (a regra do filtro de usina da página: o nome que não é dele sai do filtro, nunca uma lista vazia)."""
-    from ...campo.minha_equipe import _chave_usina
-    alvo = _chave_usina(pedida)
-    so = {n for n in nomes if n and alvo and _chave_usina(n) == alvo}
-    return so or nomes
+    return render_template("campo/_resp_verificacao.html", **v, responsavel=responsavel, fila=campo_aprovacao.estado(),
+                           cor_espera=_cor_espera)
 
 
 @bp.route("/responsaveis/equipe/onde")
@@ -775,14 +762,17 @@ def responsaveis_equipe_onde():
     """A coluna "Onde a equipe está agora" da Minha equipe (Levi, 30/11/2026: "na coluna lateral, uma coluna de
     localização da equipe"; "onde minha equipe está agora"): o último ponto do Nexus Field de cada técnico das equipes do
     responsável, pelo Mapa de equipe (equipe_tela.posicoes_do_responsavel; o registro da LGPD é gravado antes). A tela
-    pede este pedaço a cada 2 min e ele nunca fica na cópia do navegador. O nome que não é de responsável nenhum: 404."""
+    pede este pedaço a cada 2 min e ele nunca fica na cópia do navegador. O nome que não é de responsável nenhum: 404.
+    Desde a rodada 3 (01/12/2026) cada técnico traz as rondas das usinas dele e o técnico sem o Nexus Field aparece
+    (`minha_equipe_tela.coluna`, a mesma conta da página)."""
+    from . import minha_equipe_tela
     nome = request.args.get("responsavel", "").strip()
     d = campo_resp.visao_responsaveis().dados or {}
     pid = next((p for p, n in (d.get("responsaveis_por_pessoa") or {}).items() if n == nome), None) if nome else None
     if pid is None:
         abort(404)
-    r = make_response(render_template("campo/_minha_equipe_onde.html", responsavel_pid=pid,
-                                      **equipe_tela.posicoes_do_responsavel(pid)))
+    onde = minha_equipe_tela.coluna(current_app.config, equipe_tela.posicoes_do_responsavel(pid), d, nome)
+    r = make_response(render_template("campo/_minha_equipe_onde.html", responsavel_pid=pid, **onde))
     r.headers["Cache-Control"] = "no-store"
     return r
 
@@ -795,6 +785,16 @@ def responsaveis_equipe():
     onde cada técnico está. A montagem mora em minha_equipe_tela.py; sem UM responsável, volta ao Painel com o aviso."""
     from . import minha_equipe_tela
     return minha_equipe_tela.montar()
+
+
+@bp.route("/responsaveis/equipe/fora/voltar", methods=["POST"])
+def responsaveis_equipe_fora_voltar():
+    """O "Voltar para a programação" da tabela Fora da programação da Minha equipe (Levi, 01/12/2026: "tem um jeito do
+    supervisor fazer voltar para a programação, tá certo? Tanto como o PCM faz, ele tem que ter esse poder"): o "Tirar
+    motivo" do PCM, com a mesma permissão e a mesma conta (`minha_equipe_tela.voltar`). Mora debaixo de
+    /t/campo/responsaveis/ (o portão da Visão do responsável): o supervisor que não abre o painel do PCM também tira."""
+    from . import minha_equipe_tela
+    return minha_equipe_tela.voltar()
 
 
 @bp.route("/responsaveis/equipe/pedir")

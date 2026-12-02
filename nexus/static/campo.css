@@ -2632,7 +2632,8 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 /* ── Minha equipe (Usinas 360° › Visão do responsável, 30/11/2026; campo/minha_equipe.html) ─────────────────────────────
    Levi, 30/11/2026: "Kanban da programação semanal do quadro da semana do PCM [...] E embaixo desse Kanban aí pode ter OS
    pausadas, últimas rondas, backlog, pendências da equipe. Na coluna lateral, uma coluna de localização da equipe". A
-   grade da maquete aprovada (docs/mockups/minha-equipe): o kanban e os quatro blocos à esquerda, a posição à direita. Só os
+   grade da maquete aprovada (docs/mockups/minha-equipe): o kanban e os blocos à esquerda, a posição à direita (desde a
+   rodada 3, 01/12/2026, o Fora da programação é a tabela de baixo, na largura toda). Só os
    tokens do tema (navy, verde Grid, a severidade por cor); nada de cor nova. O cartão do Quadro ganha a linha da equipe e
    do técnico (`.q-c-eq`) e fica mais alto SÓ aqui: o Quadro do PCM mantém os 112 px. */
 .me-filtros{flex-wrap:wrap}
@@ -2641,21 +2642,20 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-busca{min-width:200px}
 .me-eq-msg{font-size:12.5px;color:var(--alerta)}
 .me-eq-msg:empty{display:none}
-.me-kpis{display:flex;gap:14px;margin-top:16px;flex-wrap:wrap}
-.me-kpis > .pn-kpi{margin-left:0;cursor:default;height:58px}
-.me-kpis > .pn-kpi:hover{background:var(--superficie);border-color:var(--linha)}
-.me-sem-usina{margin:12px 0 0;font-size:12.5px;color:var(--alerta)}
-.me-sem-usina .ph{vertical-align:-2px}
+/* as horas por estado e a linha das tarefas sem usina do cadastro saíram na rodada 3 (Levi, 01/12/2026: "não faz
+   sentido estar em hora, não"; "Isso aí tem que chegar de notificação para mim"): a 2ª está no "!" e no sino */
+.me-pagina .so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .me-falha{margin:0 0 10px;padding:8px 10px;font-size:12.5px;color:var(--alerta);background:var(--alerta-a10);
   border:1px solid var(--alerta-a35);border-radius:8px}
 /* a grade (Levi, 01/12/2026: "o alinhamento de onde a equipe está. Não está na mesma linha dos cards da programação
    semanal"): os avisos da semana numa faixa só da esquerda (`me-topo`, que some vazia: a grade não tem espaço entre as
-   linhas), e a coluna de onde a equipe está começa na linha da semana. O cabeçalho dela tem a altura do cabeçalho dos
-   dias (--me-cab-h, nas duas) e a lista começa com o mesmo respiro dos cartões (10px): o 1º técnico fica na linha do 1º
-   cartão. A altura é a soma do cabeçalho do dia com as alturas de linha fixadas aqui (sem elas, a "normal" muda com a
-   fonte): 12 + 18 (dia) + 3 + 24 (número) + 3 + 16 (horas) + 3 + 12 (barra) + 12 + 1 = 104; com a linha "criadas após
-   o plano" (a semana com a data de criação das OS: `me-cab-novas`), mais 3 + 28 = 135, e o selo arredonda para 135,4
-   (medido no Edge em 01/12/2026): 136. A FAMA não entra na Minha equipe */
+   linhas), e a coluna de onde a equipe está começa na linha da semana (o topo dela no topo do kanban). Os cabeçalhos dos
+   dias têm uma altura só (--me-cab-h): a soma do cabeçalho do dia com as alturas de linha fixadas aqui (sem elas, a
+   "normal" muda com a fonte): 12 + 18 (dia) + 3 + 24 (número) + 3 + 16 (horas) + 3 + 12 (barra) + 12 + 1 = 104; com a
+   linha "criadas após o plano" (a semana com a data de criação das OS: `me-cab-novas`), mais 3 + 28 = 135, e o selo
+   arredonda para 135,4 (medido no Edge em 01/12/2026): 136. A FAMA não entra na Minha equipe. O cabeçalho da coluna NÃO
+   usa mais essa altura (rodada 3, Levi: "ele estendeu ali o cabeçalho e ficou enorme. Não tá legal. Deixa a linha fina
+   que separa a primeira equipe do título, deixa mais perto"): é uma linha só */
 .me-pagina{--me-cab-h:104px}
 .me-pagina.me-cab-novas{--me-cab-h:136px}
 .me-pagina .q-col-dia{line-height:18px}
@@ -2675,13 +2675,12 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-pagina .q-cartao.q-cartao--marca{outline:2px solid var(--verde-texto);outline-offset:1px;background:var(--verde-suave)}
 /* a faixa do Não couberam não é a programação: não esmaece */
 .me-marcando .q-cartao[data-cartao]:not(.q-cartao--marca){opacity:.45}
-/* cinco blocos (o Fora da programação entrou em 01/12/2026): três em cima e, embaixo, o Backlog e as Pendências mais
-   largos (as duas listas que mais crescem: as que não couberam e as em verificação), sem buraco na grade */
-.me-blocos{grid-area:blocos;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-top:16px;min-width:0}
-.me-blocos > .me-bloco{grid-column:span 2}
-.me-blocos > .me-bloco:nth-child(n+4){grid-column:span 3}
+/* três blocos lado a lado (rodada 3, 01/12/2026): as OS pausadas, as Tarefas atrasadas e o Backlog. As Últimas rondas
+   foram para cada técnico, o Em verificação saiu e o Fora da programação virou a tabela de baixo (`.me-fora`) */
+.me-blocos{grid-area:blocos;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px;min-width:0}
 .me-bloco{background:var(--superficie);border:1px solid var(--linha);border-radius:12px;padding:12px 14px;min-width:0}
 .me-bloco header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.me-bloco header[title]{cursor:help}
 .me-bloco h3,.me-lado h3{font:600 14px/20px var(--font-sans);margin:0;color:var(--tinta)}
 .me-n{font:700 18px/1 var(--font-sans);margin-left:auto;color:var(--tinta)}
 .me-lista{list-style:none;margin:0;padding:0;max-height:340px;overflow-y:auto;scrollbar-width:thin}
@@ -2693,18 +2692,6 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-l-t span{font-size:12px;color:var(--mudo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .me-l-d{font-size:12px;font-weight:600;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .me-vazio,.me-nota{margin:6px 0 0;font-size:12.5px;color:var(--mudo)}
-/* as OS em verificação no bloco Pendências: a rota do Painel na forma de lista (`_minha_equipe_verif.html`, Levi,
-   01/12/2026: a tabela de 9 colunas "claramente não cabe"), lida depois da página; aqui só se vê (concluir e o PDF
-   ficam no Painel). O título vai em até duas linhas; o resto, numa */
-.me-verif{margin-top:10px;padding-top:8px;border-top:1px solid var(--linha)}
-.me-verif-t{margin:0 0 6px;font-size:13px;color:var(--tinta)}
-.me-verif-t .mudo{font-size:12px}
-.me-verif .me-lista li{align-items:start}
-.me-l-t .me-verif-tit{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;color:var(--tinta-2)}
-.me-verif-fora{margin-top:6px;font-size:12px}
-.me-verif-fora > summary{cursor:pointer;width:max-content}
-.me-verif-fora p{margin:4px 0 0}
-.me-verif .cn-erro{font-size:12.5px}
 .me-pedir{all:unset;cursor:pointer;color:var(--mudo);font-size:16px;padding:2px;border-radius:6px}
 .me-pedir:hover{color:var(--verde-texto)}
 .me-pedir:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
@@ -2757,15 +2744,17 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 /* a coluna da posição (o pedaço campo/_minha_equipe_onde.html, o mesmo que a página relê a cada 2 min) */
 .me-lado{grid-area:lado;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md);position:sticky;
   top:12px;min-width:0}
-.me-lado-cab{height:var(--me-cab-h);padding:12px 14px;border-bottom:1px solid var(--linha);display:grid;align-content:start;
-  gap:6px}
-.me-lado-meta{display:flex;align-items:center;gap:10px}
-.me-onde-hora{font-size:11.5px;color:var(--mudo);margin-right:auto}
+/* o cabeçalho da coluna em UMA linha (rodada 3): o título à esquerda; a hora pequena e os ícones à direita; a linha fina
+   logo abaixo, e o 1º técnico logo depois (o respiro do corpo) */
+.me-lado-cab{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--linha)}
+.me-lado-cab h3{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me-lado-meta{display:flex;align-items:center;gap:8px;flex:none}
+.me-onde-hora{font-size:11px;color:var(--mudo);font-variant-numeric:tabular-nums}
 .me-onde-ico{color:var(--mudo);font-size:16px;line-height:1;text-decoration:none;border-radius:6px;cursor:help}
 a.me-onde-ico{cursor:pointer}
 .me-onde-ico:hover{color:var(--verde-texto)}
 .me-onde-ico:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
-.me-lado-corpo{padding:10px 14px 12px}
+.me-lado-corpo{padding:4px 14px 12px}
 .me-onde-falha{margin:0 0 8px;font-size:12px;color:var(--alerta)}
 .me-onde-aviso{margin:0 0 8px;padding:8px 10px;font-size:12.5px;color:var(--alerta);background:var(--alerta-a10);
   border:1px solid var(--alerta-a35);border-radius:8px}
@@ -2792,10 +2781,56 @@ a.me-onde-ico{cursor:pointer}
 .me-tec:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
 .me-tec--ativo,.me-tec--ativo:hover{background:var(--verde-suave);box-shadow:inset 3px 0 0 var(--verde-texto)}
 .me-tec-vazio{padding:9px 0;font-size:12.5px;color:var(--mudo);border-top:1px solid var(--linha)}
-@media (max-width:1180px){.me-blocos{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .me-blocos > .me-bloco,.me-blocos > .me-bloco:nth-child(n+4){grid-column:auto}}
+/* o técnico que não usa o Nexus Field (rodada 3): sem posição; o nome segue, o estado em cinza */
+.me-tec--sem-field .me-tec-situacao{color:var(--mudo);font-weight:500}
+/* as rondas das usinas de cada técnico (rodada 3; Levi, 01/12/2026: "Conseguir direcionar quais técnicos estão piores em
+   relação a rondas"): o texto curto na cor da régua das Últimas rondas; aberto, a lista das usinas com a última ronda */
+.me-tec-rondas{margin-top:3px;font-size:12px}
+.me-tec-rondas > summary{display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;list-style:none;
+  border-radius:var(--raio-tag);padding:0 6px;margin-left:-6px}
+.me-tec-rondas > summary::-webkit-details-marker{display:none}
+.me-tec-rondas > summary::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.me-tec-rondas > summary:hover{background:var(--superficie-2)}
+.me-tec-rondas > summary:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+.me-tec-rondas--critico > summary{color:var(--critico)}
+.me-tec-rondas--alerta > summary{color:var(--alerta)}
+.me-tec-rondas--ok > summary{color:var(--ok)}
+.me-tec-rondas--neutro > summary{color:var(--mudo)}
+.me-tec-rondas-lista{list-style:none;margin:4px 0 0;padding:0}
+.me-tec-rondas-lista > li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;padding:3px 0;
+  border-top:1px solid var(--linha)}
+.me-tec-rondas-lista > li > span{font-weight:600}
+.me-tec-rondas-vazio{margin:4px 0 0;color:var(--mudo)}
+/* o Fora da programação em TABELA, na largura toda, abaixo dos blocos e da coluna (rodada 3; Levi, 01/12/2026: "pode ser
+   uma tabela abaixo, explicando a OS, qual é o nome da tarefa e o motivo dela ter ficado fora"). A tabela cabe na largura:
+   `table-layout:fixed` com as larguras por coluna e o texto que quebra linha (nada rola de lado dentro da página) */
+.me-fora{margin-top:16px;padding:12px 14px;background:var(--superficie);border:1px solid var(--linha);border-radius:12px;
+  min-width:0}
+.me-fora-cab{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:8px}
+.me-fora-cab h3{font:600 14px/20px var(--font-sans);margin:0;color:var(--tinta)}
+.me-fora-cab .me-n{margin-left:0}
+.me-fora-link{margin-left:auto;font-size:12.5px}
+.me-fora-tab{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12.5px}
+.me-fora-tab th{text-align:left;font-weight:600;font-size:11.5px;color:var(--mudo);padding:6px 8px;
+  border-bottom:1px solid var(--linha-forte)}
+.me-fora-tab td{padding:7px 8px;border-top:1px solid var(--linha);vertical-align:top;color:var(--tinta-2);
+  overflow-wrap:anywhere;word-break:normal}
+.me-fora-tab tbody tr:first-child td{border-top:0}
+/* a ação numa linha só (o botão e o Pedir lado a lado): medido no Edge headless em 01/12/2026, com 17% o botão quebrava
+   em duas linhas e a linha da tabela ia a 75 px */
+.me-fc-os{width:8%}.me-fc-usina{width:12%}.me-fc-tarefa{width:29%}.me-fc-motivo{width:19%}.me-fc-desde{width:8%}
+.me-fc-acao{width:24%}
+.me-fora-desde{white-space:nowrap}
+.me-fora-acoes{display:flex;justify-content:flex-end;align-items:center;gap:6px}
+.me-voltar{white-space:nowrap;font-size:12px;padding:4px 10px}
+@media (max-width:1180px){.me-blocos{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:1100px){.me-grade{grid-template-columns:minmax(0,1fr);grid-template-areas:"topo" "kanban" "nc" "blocos" "lado"}
-  .me-lado{position:static;margin-top:16px}.me-lado-cab{height:auto}}
+  .me-lado{position:static;margin-top:16px}.me-voltar{white-space:normal;text-align:left}.me-fora-acoes{flex-wrap:wrap}}
+/* a tabela do Fora na tela estreita: a Usina e o Desde vão para debaixo da Tarefa (as linhas seguem sem rolar de lado) */
+@media (max-width:760px){.me-fora-tab colgroup,.me-fora-tab thead{display:none}
+  .me-fora-tab,.me-fora-tab tbody,.me-fora-tab tr,.me-fora-tab td{display:block;width:auto}
+  .me-fora-tab tr{padding:8px 0;border-top:1px solid var(--linha)}.me-fora-tab td{border:0;padding:2px 0}
+  .me-fora-acoes{justify-content:flex-start}}
 @media (max-width:640px){.me-blocos{grid-template-columns:minmax(0,1fr)}.me-filtros .me-dir{margin-left:0}}
 
 /* A gaveta das semanas da Visão do gestor (30/11/2026, maquete docs/mockups/visao-do-gestor). Levi: "se o nome da tarefa for

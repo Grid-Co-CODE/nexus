@@ -660,35 +660,61 @@ def fora():
     return render_template("pcm/fora.html", **_ctx_fora(cfg, request.args))
 
 
+def _marca_vigente(cfg, iid: str) -> tuple[dict, dict]:
+    """(a marca que vale na tarefa `iid`, a tarefa como o livro a guarda), lidas do banco agora; senão M.Recusada com a
+    frase da tela. O alvo sai do livro, nunca da página."""
+    if not iid or iid.startswith("_"):
+        raise M.Recusada("A tarefa não foi achada: atualize a página.")
+    est = M.ler(cfg, forcar=True)
+    if est.get("erro"):
+        raise M.Recusada(f"Não consegui ler os motivos no banco ({est['erro']}): nada foi gravado.")
+    m = M.vigentes(cfg, est).get(iid)
+    if not m:
+        raise M.Recusada("Essa tarefa não tem mais motivo (alguém mudou agora): atualize a página.")
+    return m, {k: m[k] for k in ("os", "codigo", "tarefa", "usina", "cliente", "tipo", "cluster", "data_prog")}
+
+
+def tirar_motivo(cfg, iid: str) -> dict:
+    """Tira o motivo da tarefa `iid` (o "Retornar à programação" do painel) e devolve o aviso da tela ({ok, erro,
+    nota_pedido}). Saiu do `fora_marcar` em 01/12/2026 para a Minha equipe ter o mesmo poder (Levi: "tem um jeito do
+    supervisor fazer voltar para a programação, tá certo? Tanto como o PCM faz, ele tem que ter esse poder"): as duas
+    rotas chamam ESTA conta, cada uma com o `pode_marcar()` e o `_de_outro_site()` antes. O motivo do App também se
+    tira (só a troca dele é recusada). A origem gravada é "painel": o livro não conhece outra (`motivos.ORIGENS`)."""
+    try:
+        _m, alvo = _marca_vigente(cfg, iid)
+        r = M.marcar(cfg, alvo, None, "", _usuario(), origem="painel")
+    except M.Recusada as ex:
+        return {"erro": str(ex)}
+    arq = _publicar_arquivo(cfg) if r["gravou"] else {"ok": True, "texto": ""}
+    ok = f"Motivo tirado da OS {alvo['os']}." if r["gravou"] else "Nada mudou."
+    return {"ok": " ".join(x for x in (ok, arq["texto"] if arq["ok"] else "") if x),
+            "erro": "" if arq["ok"] else arq["texto"], "nota_pedido": None}
+
+
 def fora_marcar():
     """Do painel, numa tarefa que já tem motivo (`item`): troca o motivo marcado pelo PCM (na própria célula Motivo),
     edita a observação (na própria célula Observação) ou tira o motivo. O motivo que o técnico mandou pelo App não
     se troca aqui (Levi, 16/10/2026: "se o técnico disse tá dito"); a observação e o "Tirar motivo", sim. O
-    "Marcar pela OS" saiu ("atrapalha mais que ajuda"): marca-se no Quadro da semana e pelo App."""
+    "Marcar pela OS" saiu ("atrapalha mais que ajuda"): marca-se no Quadro da semana e pelo App. O tirar é o
+    `tirar_motivo`, o mesmo do "Voltar para a programação" da Minha equipe."""
     cfg = current_app.config
     if not pode_marcar() or _de_outro_site():
         abort(403)
     f = request.form
     volta = {k: str(f.get("v_" + k))[:80] for k in FILTROS_FORA if f.get("v_" + k)}
-    tirar = f.get("tirar") == "1"
+    destino = na_raiz("/t/pcm/fora-da-programacao") + ("?" + urlencode(volta) if volta else "")
+    if f.get("tirar") == "1":
+        session["pcm_motivos_aviso"] = tirar_motivo(cfg, (f.get("item") or "").strip())
+        return redirect(destino, code=303)
     try:
-        iid = (f.get("item") or "").strip()
-        if not iid or iid.startswith("_"):
-            raise M.Recusada("A tarefa não foi achada: atualize a página.")
-        est = M.ler(cfg, forcar=True)
-        if est.get("erro"):
-            raise M.Recusada(f"Não consegui ler os motivos no banco ({est['erro']}): nada foi gravado.")
-        m = M.vigentes(cfg, est).get(iid)
-        if not m:
-            raise M.Recusada("Essa tarefa não tem mais motivo (alguém mudou agora): atualize a página.")
-        alvo = {k: m[k] for k in ("os", "codigo", "tarefa", "usina", "cliente", "tipo", "cluster", "data_prog")}
+        m, alvo = _marca_vigente(cfg, (f.get("item") or "").strip())
         pedido = str(f.get("motivo_id") or "").strip()
         motivo_id = pedido or m["motivo_id"]
-        if not tirar and m["origem_motivo"] == "app" and str(motivo_id) != str(m["motivo_id"]):
+        if m["origem_motivo"] == "app" and str(motivo_id) != str(m["motivo_id"]):
             raise M.Recusada("O motivo que o técnico mandou pelo App não se troca: dá para editar a observação ou "
                              "tirar o motivo.")
         obs = f.get("obs") if f.get("obs") is not None else m["obs"]
-        r = M.marcar(cfg, alvo, None if tirar else motivo_id, "" if tirar else obs, _usuario(), origem="painel")
+        r = M.marcar(cfg, alvo, motivo_id, obs, _usuario(), origem="painel")
     except M.Recusada as ex:
         session["pcm_motivos_aviso"] = {"erro": str(ex)}
     else:
@@ -697,16 +723,15 @@ def fora_marcar():
         # trocar o motivo é escolher: a nota da OS no Fracttal (20/10/2026, `nota_os`), que a página escreve pela ponte
         # /os/_nexus/pcm/nota ao abrir com este pedido (o cookie do Fracttal não vem a /t/pcm; 26/10/2026)
         nota_pedido = None
-        if not tirar and r["gravou"] and nova and nova["motivo_id"] != m["motivo_id"]:
+        if r["gravou"] and nova and nova["motivo_id"] != m["motivo_id"]:
             nota_pedido = NO.pedido(current_app._get_current_object(), alvo["os"], NO.linha(
                 M._agora(), nova["motivo"], alvo["tarefa"], alvo["codigo"], obs), _usuario())
         ok = ("Nada mudou." if not r["gravou"] else
-              f"Motivo tirado da OS {alvo['os']}." if tirar else
               f"OS {alvo['os']}: {nova['motivo']}." if nova and nova["motivo_id"] != m["motivo_id"] else
               f"OS {alvo['os']}: observação salva.")
         session["pcm_motivos_aviso"] = {"ok": " ".join(x for x in (ok, arq["texto"] if arq["ok"] else "") if x),
                                         "erro": "" if arq["ok"] else arq["texto"], "nota_pedido": nota_pedido}
-    return redirect(na_raiz("/t/pcm/fora-da-programacao") + ("?" + urlencode(volta) if volta else ""), code=303)
+    return redirect(destino, code=303)
 
 
 def fora_cadastro():

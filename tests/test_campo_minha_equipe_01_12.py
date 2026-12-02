@@ -1,19 +1,17 @@
-"""Minha equipe, rodada de 01/12/2026: o filtro de usina digitável, o "Fora da programação" das usinas dele e o "Em
-verificação" em lista que cabe na coluna.
+"""Minha equipe, rodada de 01/12/2026: o filtro de usina digitável e o "Fora da programação" das usinas dele. (O "Em
+verificação" em lista que cabia na coluna saiu na rodada 3 do mesmo dia: test_campo_minha_equipe_rodada3_01_12.)
 
 Levi, 01/12/2026: "Na visão do responsável, na parte de equipes, eu quero um filtro para a usina, com a lista no estilo
 grid, e eu também quero que apareça as OS que estão fora da programação. [...] Outro ponto, ali na parte de pendências
 mostra uma tabela toda pequena que claramente não cabe no kanban, melhore isso!"
 
-O que estes testes seguram: a usina escolhida vale em tudo da página (o kanban, as horas, as rondas, as pendências, o
-Backlog, o Fora da programação e o Em verificação) e a lista de equipes segue completa; a usina que não é dele sai do
-filtro com o aviso; o Fora da programação só com as usinas dele (a de outro responsável e a finalizada no Fracttal ficam
-fora, a que não liga é contada), sem esperar a Gestão PCM; o painel do PCM igual; e o Em verificação em `me-lista`, sem a
-tabela, com o Painel seguindo com a dele.
+O que estes testes seguram: a usina escolhida vale em tudo da página (o kanban, o Backlog, o Não couberam e o Fora da
+programação) e a lista de equipes segue completa; a usina que não é dele sai do filtro com o aviso; o Fora da programação
+só com as usinas dele (a de outro responsável e a finalizada no Fracttal ficam fora, a que não liga é contada), sem
+esperar a Gestão PCM; e o painel do PCM igual.
 
 Fixtures: as da Minha equipe de 30/11 (`pagina`: Ciclano Chefe é o Responsável O&M da Altair e da Brodowski 1; a Coração
 1 é do Beltrano Supervisor). Nomes de mentira (repositório público)."""
-import copy
 import json
 from datetime import timedelta
 from pathlib import Path
@@ -24,7 +22,6 @@ from test_campo_minha_equipe_30_11 import (ALTAIR, BRODOWSKI, CICLANO, CORACAO, 
 from test_campo_responsaveis import banco, tela  # noqa: F401  (fixtures)
 
 import nexus.torres.campo as T
-from nexus.campo import responsaveis as R
 from nexus.pcm import fonte
 from nexus.pcm import motivos as M
 
@@ -43,22 +40,6 @@ def _bloco(html, ancora):
 
 def _lista(html, id_):
     return json.loads(html.split(f'id="{id_}">', 1)[1].split("</script>", 1)[0])
-
-
-@pytest.fixture
-def atrasadas(monkeypatch):
-    """Uma OS atrasada em cada usina do Ciclano (a Visão dos testes do Painel não traz nenhuma): numa CÓPIA da leitura,
-    para não mexer na que a Visão guarda."""
-    real = R.visao_responsaveis
-
-    def com_atrasadas(*a, **k):
-        lei = copy.deepcopy(real(*a, **k))
-        for u in (lei.dados or {}).get("usinas") or []:
-            if u.get("usina") in ("Altair", "Brodowski 1"):
-                u["manutencao"] = dict(u.get("manutencao") or {},
-                                       todas_atrasadas=[{"os": f"1700{u['usina_id']}", "dias": 40}])
-        return lei
-    monkeypatch.setattr(R, "visao_responsaveis", com_atrasadas)
 
 
 @pytest.fixture
@@ -91,32 +72,25 @@ def motivos(app, pagina, tmp_path, monkeypatch):
 
 
 # ── 1. o filtro de usina ──────────────────────────────────────────────────────────────────────────────────────────
-def test_o_filtro_de_usina_e_digitavel_e_recorta_tudo(pagina, atrasadas, logado):
+def test_o_filtro_de_usina_e_digitavel_e_recorta_tudo(pagina, logado):
     html = _html(logado, responsavel=CICLANO)
     form = html.split("data-me-filtros", 1)[1].split("</form>", 1)[0]
     # a lista digitável do Nexus (a regra de ouro: filtro sempre digitável), nunca um <select>
     assert 'id="me-us" name="usina" data-lista="me-usinas" value=""' in form and "<select" not in form
     assert _lista(html, "me-usinas") == ["Todas as usinas", "Altair", "Brodowski 1"]
-    assert html.count("data-cartao=") == 4 and "OS 17002" in _bloco(html, 'id="me-b-pendencias"')
+    assert html.count("data-cartao=") == 4
 
     html = _html(logado, responsavel=CICLANO, usina="Altair")
     assert 'id="me-us" name="usina" data-lista="me-usinas" value="Altair"' in html
-    # o kanban e as horas: só as da Altair (3 h pausada + 4 h não iniciada)
+    # o kanban: só as da Altair (as horas, as rondas e as pendências saíram na rodada 3)
     assert html.count("data-cartao=") == 2 and 'data-os="19533"' in html and 'data-os="19540"' in html
-    kpis = html.split('class="me-kpis"', 1)[1].split('class="me-grade"', 1)[0]
-    assert "<b>7,0 h</b>" in kpis and "2 tarefas na semana" in kpis
-    # as rondas, as pendências, o Backlog e as que não couberam: só a Altair
-    rondas = _bloco(html, 'id="me-b-rondas"')
-    assert "Altair" in rondas and "Brodowski" not in rondas
-    pend = _bloco(html, 'id="me-b-pendencias"')
-    assert "OS 17001" in pend and "OS 17002" not in pend
+    # o Backlog e as que não couberam: só a Altair
     backlog = _bloco(html, 'id="me-b-backlog"')
     assert "OS 18877" in backlog
     assert "OS 19600 · Altair" in html.split('<section class="me-nc"', 1)[1].split("</section>", 1)[0]
     # a lista de equipes segue a dele inteira (a Brodowski 1 é a SP Norte 02)
     assert _lista(html, "me-equipes") == ["Todas as equipes", "SP Norte 01", "SP Norte 02"]
-    # o Em verificação pede a lista com a usina; o "Abrir no Quadro" segue sem ela (o Quadro não filtra por usina)
-    assert 'data-me-verif-url="/t/campo/responsaveis/verificacao?responsavel=Ciclano+Chefe&amp;forma=lista&amp;usina=Altair"' in html
+    # o "Abrir no Quadro" segue sem a usina (o Quadro não filtra por usina)
     assert "/t/pcm/quadro?semana=2026-W41&amp;equipe=SP+Norte+01&amp;equipe=SP+Norte+02\"" in html
 
     # sem acento e sem caixa vale; "Todas as usinas" tira o filtro
@@ -201,34 +175,6 @@ def test_o_painel_fora_da_programacao_nao_mudou(motivos, logado):
     assert 'data-os="18950"' not in html and "1 finalizada no Fracttal saiu daqui" in html
 
 
-# ── 3. o Em verificação em lista ──────────────────────────────────────────────────────────────────────────────────
-def _verif_das(nomes):
-    lista = [{"os": str(700 + i), "id_wo": 9700 + i, "usina": n, "espera_d": 8, "espera": "8 d",
-              "titulo": f"Título da OS da {n}", "tecnico": "Técnico Teste", "criada_txt": "05/10/2026", "ativos": 2,
-              "cliente": "Thopen"} for i, n in enumerate(sorted(nomes))]
-    return {"r": {"lista": lista, "fora": {"etiqueta": 1, "cos": 0}}, "pronta": True, "lida": "07/10 09:00",
-            "cos": None, "erro_cos": ""}
-
-
-def test_em_verificacao_em_lista_cabe_na_coluna(pagina, logado, monkeypatch):
-    monkeypatch.setattr(T, "_verificacao_das", _verif_das)
-    lista = logado.get(VERIF, query_string={"responsavel": CICLANO, "forma": "lista"}).get_data(as_text=True)
-    assert 'class="me-lista' in lista and "<table" not in lista
-    assert "Título da OS da Altair" in lista and "Título da OS da Brodowski 1" in lista
-    assert "Técnico Teste · criada em 05/10" in lista and 'cn-t-alerta' in lista and "sem conclusão" in lista
-    assert 'data-pv-wo="9700"' in lista and "data-pv-os" in lista
-    assert "data-pv-concluir" not in lista and "data-pv-pdf" not in lista      # Concluir e PDF ficam no Painel
-    assert "fila do Fracttal lida às 07/10 09:00" in lista and "Cliente" not in lista
-    # recorta pela usina (sem acento e sem caixa)
-    so = logado.get(VERIF, query_string={"responsavel": CICLANO, "forma": "lista", "usina": "altair"}).get_data(as_text=True)
-    assert "Título da OS da Altair" in so and "Brodowski" not in so
-    # sem `forma`, o Painel segue com a tabela e sem recorte de usina
-    painel = logado.get(VERIF, query_string={"responsavel": CICLANO, "usina": "Altair"}).get_data(as_text=True)
-    assert "<table" in painel and "Título da OS da Brodowski 1" in painel and "data-pv-concluir" in painel
-    # o número do Painel (`so=n`) não muda
-    assert logado.get(VERIF, query_string={"responsavel": CICLANO, "so": "n"}).get_json()["n"] == 2
-
-
 # ── 4. só o texto necessário e a coluna de onde a equipe está na linha dos cartões ─────────────────────────────────
 LGPD = "Último ponto do Nexus Field; cada abertura fica registrada (LGPD)"
 
@@ -251,8 +197,8 @@ def test_so_o_texto_necessario_acima_da_semana(pagina, logado):
     assert 'title="Clique na tarefa para ver e reprogramar, ou arraste para outro dia"' in html
     assert '<b class="gc-num">1</b> de 4 tarefas com a busca "19540"' in _html(logado, responsavel=CICLANO, q="19540")
     assert '<b class="gc-num">2</b> de 4 tarefas na Altair' in _html(logado, responsavel=CICLANO, usina="Altair")
-    # o aviso que falta (a linha sem usina do cadastro) fica, mais curto
-    assert "1 tarefa da semana sem usina do cadastro: ligue em" in html
+    # a linha sem usina do cadastro foi para o "!" do título na rodada 3 (e para o sino do administrador)
+    assert "1 tarefa da semana sem usina do cadastro: ligue em" in html.split('class="gc-explica-caixa"', 1)[1]
 
 
 def test_so_o_texto_necessario_na_coluna_de_onde_a_equipe_esta(pagina, logado, monkeypatch):
@@ -267,7 +213,8 @@ def test_so_o_texto_necessario_na_coluna_de_onde_a_equipe_esta(pagina, logado, m
     assert '<span class="mudo">atualiza sozinha' not in lado and "abrir no Mapa de equipe</a>" not in lado
     assert "Cada abertura fica registrada (LGPD).</p>" not in lado
     assert 'title="Atualiza sozinha a cada 2 min; clique num técnico para marcar na semana as OS do lugar dele"' in cab
-    assert "atualizado às 09:42" in cab and 'aria-label="Abrir no Mapa de equipe"' in cab
+    # rodada 3: o cabeçalho numa linha, com a hora pequena (o "Atualizado às" no title)
+    assert '>09:42</span>' in cab and 'title="Atualizado às 09:42"' in cab and 'aria-label="Abrir no Mapa de equipe"' in cab
     assert f'role="img" tabindex="0" title="{LGPD}" aria-label="{LGPD}"' in cab
     # o pedaço relido a cada 2 min leva a hora para o cabeçalho, e nada do texto solto
     parte = logado.get(URL + "/onde", query_string={"responsavel": CICLANO}).get_data(as_text=True)
@@ -287,7 +234,8 @@ def test_a_coluna_de_onde_a_equipe_esta_comeca_na_linha_da_semana(pagina, logado
     assert grade.index("me-conta") < grade.index('<section class="me-kanban"')     # a linha da busca, acima da semana
     css = (Path(__file__).resolve().parents[1] / "nexus" / "static" / "campo.css").read_text(encoding="utf-8")
     assert '"kanban lado"' in css and ".me-pagina .q-col-cab{height:var(--me-cab-h)" in css
-    assert ".me-lado-cab{height:var(--me-cab-h)" in css
+    # rodada 3 (Levi: "ele estendeu ali o cabeçalho e ficou enorme"): o cabeçalho da coluna numa linha, sem a altura forçada
+    assert ".me-lado-cab{height:var(--me-cab-h)" not in css and ".me-lado-cab{display:flex;align-items:center" in css
 
 
 

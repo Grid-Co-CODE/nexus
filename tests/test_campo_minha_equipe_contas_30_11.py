@@ -1,5 +1,6 @@
-"""As contas da Minha equipe (Levi, 30/11/2026): o recorte pela usina, as horas, as pausadas, as rondas pela falta, o
-backlog e as pendencias. Tudo puro: o `hoje` e os ligadores entram de fora."""
+"""As contas da Minha equipe (Levi, 30/11/2026): o recorte pela usina, as pausadas, as rondas pela falta e o backlog.
+Tudo puro: o `hoje` e os ligadores entram de fora. As horas e as pendências saíram na rodada 3 (01/12/2026); as Tarefas
+atrasadas e as rondas de cada técnico estão em test_campo_minha_equipe_rodada3_01_12."""
 from datetime import date, timedelta
 
 from nexus.campo import minha_equipe as M
@@ -28,16 +29,6 @@ def test_a_linha_sem_usina_do_cadastro_fica_fora_e_e_contada():
     assert fora == 1
 
 
-def test_as_horas_por_estado():
-    rows = [{"status_bd": "Finalizada", "duracao": 2.0}, {"status_bd": "Finalizada", "duracao": 3.5},
-            {"status_bd": "Pausada", "duracao": 4.0}, {"status_bd": "Não iniciada", "duracao": 1.5},
-            {"status_bd": "Em progresso", "duracao": 2.0}]
-    h = M.horas(rows)
-    assert (h["programadas"], h["abertas"], h["pausadas"], h["finalizadas"]) == (13.0, 3.5, 4.0, 5.5)
-    assert h["n_abertas"] == 2 and h["n_pausadas"] == 1 and h["n_finalizadas"] == 2
-    assert h["n_programadas"] == 5 and h["n_nao_iniciadas"] == 1 and h["n_em_progresso"] == 1
-
-
 def test_pausadas_juntam_quadro_e_paradas_uma_vez_por_os():
     usinas = [{"usina_id": 1, "usina": "Altair", "manutencao": {"todas_paradas": [
         {"os": "19533", "wid": 1, "desde": HOJE - timedelta(days=2), "motivo": "aguardando peça", "quem": "Bia"}]}}]
@@ -64,17 +55,6 @@ def test_backlog_so_das_usinas_dele():
              {"os": "3", "usina": "F1", "dias": 30}]
     b = M.backlog(itens, {1}, lambda n: {"F1": 1, "F9": 9}.get(n))
     assert [x["os"] for x in b] == ["3", "1"]
-
-
-def test_pendencias_atrasadas_e_em_verificacao():
-    usinas = [{"usina_id": 1, "usina": "Altair", "manutencao": {"todas_atrasadas": [
-        {"os": "10", "wid": 1, "dias": 12, "tipo": "preventiva"}]}}]
-    ver = [{"os": "11", "usina": "Altair", "titulo": "t", "tecnico": "Ana", "espera_d": 3},
-           {"os": "12", "usina": "Outra", "titulo": "t", "tecnico": "Ana", "espera_d": 9}]
-    p = M.pendencias(usinas, ver)
-    assert [(x["os"], x["situacao"], x["dias"]) for x in p] == [("10", "Atrasada", 12), ("11", "Em verificação", 3)]
-    assert p[0]["texto"] == "programada há 12 dias e não feita"
-    assert p[1]["texto"] == "em verificação: esperando concluir" and p[1]["usina_id"] == 1
 
 
 def test_equipes_juntam_quadro_e_cadastro_sem_repetir():

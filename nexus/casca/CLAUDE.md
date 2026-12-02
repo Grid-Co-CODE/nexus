@@ -1328,7 +1328,12 @@ que é uma tela dentro de uma tela!".
   1. o **sino** (`ph-bell`, `<details class="sino-topo sino-dem">`, aria-label "Notificações: N"): as demandas e as
      contestações (`_sino_demandas`), o Fora da programação (`_sino_fora`) e, desde a 2ª rodada do mesmo dia ("a caixa
      de entrada tem que ser no sino"), os pedidos ao setor, as menções nas conversas e as usinas novas da Sala de controle
-     (de `_sino`).
+     (de `_sino`). Desde 01/12/2026, também o aviso SÓ do administrador (`_sino_admin`, contexto `sino_adm`; Levi, sobre
+     a linha "N tarefas da semana sem usina do cadastro… Base → Ligações" da Minha equipe: "Isso aí tem que chegar de
+     notificação para mim. Não tem que estar na parte de equipe"): uma linha que leva a `/t/base/ligacoes`, contada no
+     número do sino (`n_adm_sino` entra no `n_cx`). Só com `session["admin"]` (nem o cliente, nem o Modo cliente). Sem
+     conta nova: lê a cópia curta que a Minha equipe guarda a cada abertura da semana que vale
+     (`torres/campo/minha_equipe_tela.sem_usina_da_semana`, do dia; sai sozinho quando zera).
      O número é a soma; aparece quando uma das partes existe (o administrador pela senha só com pedido, menção ou usina
      nova). O "Marcar como lida" do Fora segue pelo mesmo script (`data-lidas` só quando há a parte do Fora);
   2. o **botão do OS Creator, só com as OS** ("A do OS Creator tem que ser focada apenas em OS mesmo"): os avisos das OS

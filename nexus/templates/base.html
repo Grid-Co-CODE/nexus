@@ -83,7 +83,10 @@
        quando alguém resolve;
      - o Fora da programação (16/11/2026; casca._sino_fora, pcm/fora_avisos.py): as tarefas que seguem fora da
        programação com um motivo que cita o setor da pessoa, até ela marcar como lida; o clique abre o card da OS. Só para o
-       setor que algum motivo cita.
+       setor que algum motivo cita;
+     - o aviso só do administrador (01/12/2026; casca._sino_admin): as tarefas da semana do PCM sem usina do cadastro, que
+       a Minha equipe mostrava como texto solto (Levi: "Isso aí tem que chegar de notificação para mim"); leva a Base →
+       Ligações e sai sozinho quando a contagem zera.
      Desde a 2ª rodada do mesmo dia, também o que era da Caixa de entrada no botão do OS Creator (os pedidos ao setor, as
      menções e as usinas novas da Sala de controle; Levi: "a caixa de entrada tem que ser no sino").
      O sino aparece quando uma das partes existe (o administrador pela senha só o vê com pedido, menção ou usina nova). A explicação ao
@@ -118,10 +121,11 @@
      "(N fora do Fracttal)" de Base > Acessos > Pessoas e setores sumiu por um n_fora daqui) #}
   {% set n_dem = sino_dem.n if sino_dem else 0 %}{% set n_fora_sino = sino_fora.n if sino_fora else 0 %}
   {% set n_cx = (sino.n_mencoes + sino.n_pedidos + sino.n_perf + sino.n_pts) if sino else 0 %}
+  {% set n_adm_sino = sino_adm.n if sino_adm else 0 %}{% set n_cx = n_cx + n_adm_sino %}
   {% if sino_dem is not none or sino_fora is not none or n_cx %}
   <details class="sino-topo sino-dem">
     <summary class="gc-btn gc-btn--ui gc-btn--fantasma sino-bt" aria-label="Notificações: {{ n_dem + n_fora_sino + n_cx }}" data-rotulo="Notificações">
-      <i class="ph ph-bell" aria-hidden="true"></i>{% if n_dem + n_fora_sino + n_cx %}<b class="sino-n sino-n--dem{% if (sino_dem and sino_dem.criticos) or (sino and sino.criticos) %} sino-n--critico{% endif %}">{{ n_dem + n_fora_sino + n_cx }}</b>{% endif %}<span class="sino-dica" aria-hidden="true"><span class="sino-dica-t">O que chega aqui</span><span class="sino-dica-i">As PTs esperando o seu De acordo</span><span class="sino-dica-i">As demandas entre setores que pedem você, com o prazo, e a resposta das que você pediu</span><span class="sino-dica-i">Os pedidos para o seu setor</span><span class="sino-dica-i">As menções a você nas conversas da Caixa de entrada</span><span class="sino-dica-i">As contestações de clientes que o seu setor ainda não respondeu</span><span class="sino-dica-i">As tarefas fora da programação do PCM com um motivo que cita o seu setor</span><span class="sino-dica-i">As usinas com ocorrência nova na Sala de controle da Performance</span></span></summary>
+      <i class="ph ph-bell" aria-hidden="true"></i>{% if n_dem + n_fora_sino + n_cx %}<b class="sino-n sino-n--dem{% if (sino_dem and sino_dem.criticos) or (sino and sino.criticos) %} sino-n--critico{% endif %}">{{ n_dem + n_fora_sino + n_cx }}</b>{% endif %}<span class="sino-dica" aria-hidden="true"><span class="sino-dica-t">O que chega aqui</span><span class="sino-dica-i">As PTs esperando o seu De acordo</span><span class="sino-dica-i">As demandas entre setores que pedem você, com o prazo, e a resposta das que você pediu</span><span class="sino-dica-i">Os pedidos para o seu setor</span><span class="sino-dica-i">As menções a você nas conversas da Caixa de entrada</span><span class="sino-dica-i">As contestações de clientes que o seu setor ainda não respondeu</span><span class="sino-dica-i">As tarefas fora da programação do PCM com um motivo que cita o seu setor</span><span class="sino-dica-i">As usinas com ocorrência nova na Sala de controle da Performance</span>{% if sino_adm %}<span class="sino-dica-i">Para o administrador: as tarefas da semana do PCM sem usina do cadastro</span>{% endif %}</span></summary>
     <div class="sino-caixa nt-caixa" role="region" aria-label="Notificações" data-vazio="Nada novo para você.">
       <div class="nt-cab"><b>Notificações</b>{% if n_fora_sino %}<form method="post" action="{{ raiz }}/t/comando/aviso/lida" class="sino-lidas" data-n="{{ n_fora_sino }}"><input type="hidden" name="todos" value="fora"><input type="hidden" name="voltar" value="{{ caminho_completo }}"><button type="submit" class="nt-todas">Marcar todas como lidas</button></form>{% endif %}</div>
       {% if n_dem + n_fora_sino + n_cx %}
@@ -144,6 +148,9 @@
         {# o novo da Sala de controle da Performance, por usina (casca._perf_do_sino): some quando a pessoa abre lá #}
         {% if sino %}{% for u in sino.perf %}{{ aviso_nt(u.link or '/t/performance/sala-de-controle', 'solar-panel', u.usina, 'Nova na Sala de controle' ~ (' · ' ~ u.detalhe if u.detalhe else ''), acao='Ver na Sala') }}{% endfor %}
         {% if sino.n_perf > sino.perf|length %}<li class="nt-mais"><a href="{{ raiz }}/t/performance/sala-de-controle">E mais {{ sino.n_perf - sino.perf|length }} {{ 'usina' if sino.n_perf - sino.perf|length == 1 else 'usinas' }} na Sala de controle</a></li>{% endif %}{% endif %}
+        {# o aviso só do administrador (casca._sino_admin): as tarefas da semana sem usina do cadastro, que se ligam em
+           Base → Ligações; sai sozinho quando a contagem zera #}
+        {% if sino_adm %}{% for a in sino_adm.itens %}{{ aviso_nt(a.link, 'link-break', a.titulo, a.detalhe, acao='Abrir Ligações') }}{% endfor %}{% endif %}
       </ul>
       {% else %}<p class="nt-vazio">Nada novo para você.</p>{% endif %}
       {% if sino or (sino_dem and sino_dem.com_demandas) %}<a class="nt-pe" href="{{ raiz }}/t/comando/caixa-de-entrada">Ver tudo na Caixa de entrada</a>{% endif %}

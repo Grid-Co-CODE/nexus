@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_explica.html" import explica %}
 {% block titulo %}{{ titulo }} · {{ responsavel }}{% endblock %}
 {% block conteudo %}
 <link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
@@ -8,14 +9,16 @@
    do PCM [...] vai estar escrito ali qual é a equipe [...] a pessoa pode filtrar por equipe. E embaixo desse Kanban aí pode
    ter OS pausadas, últimas rondas, backlog, pendências da equipe. Na coluna lateral, uma coluna de localização da equipe";
    "clicando ali no onde a equipe está agora [...] vai marcar as OS desse lugar na programação semanal". A grade é a da
-   maquete aprovada (docs/mockups/minha-equipe): o kanban e os quatro blocos à esquerda, a posição à direita. O kanban, a
+   maquete aprovada (docs/mockups/minha-equipe): o kanban e os blocos à esquerda, a posição à direita. O kanban, a
    janela da tarefa e a fila são os MESMOS do Quadro do PCM (pcm/_quadro_kanban.html, pcm/_quadro_janela.html e o
-   pcm-quadro.js), só com as usinas do responsável; a montagem e as fontes, em nexus/torres/campo/minha_equipe_tela.py. #}
+   pcm-quadro.js), só com as usinas do responsável; a montagem e as fontes, em nexus/torres/campo/minha_equipe_tela.py.
+   Rodada 3 (Levi, 01/12/2026: "Essa visão de equipe é voltada para campo, voltada para tempo real. [...] Eu não quero
+   que ele tenha que se preocupar com o que ele tem que concluir"): sem as horas e sem a linha de baixo do título (o "!"),
+   as rondas em cada técnico, as Tarefas atrasadas no lugar das Pendências (sem o Em verificação) e o Fora da programação
+   numa tabela abaixo de tudo. #}
 {% macro hh(v) %}{{ ('%.1f'|format(v or 0))|replace('.', ',') }} h{% endmacro %}
 {% macro pl(n, um, varios) %}{{ n }} {{ um if n == 1 else varios }}{% endmacro %}
 {% macro falhou(nome) %}{% if avisos.get(nome) %}<p class="me-falha" role="status">Não consegui ler {{ fontes[nome] }} agora ({{ avisos[nome] }}): o resto da página segue.</p>{% endif %}{% endmacro %}
-{% macro kpi(tom, ico, rot, h, txt) %}<div class="pn-kpi pn-kpi--{{ tom }} me-kpi"><span class="pn-kpi-ico" aria-hidden="true"><i class="ph ph-{{ ico }}"></i></span>
-<span class="pn-kpi-txt"><small>{{ rot }}</small><span><b>{{ hh(h) }}</b> {{ txt }}</span></span></div>{% endmacro %}
 {# a OS abre o card dela por cima, sem sair da página (o mesmo do Painel: `.cr-os`, pelo número) #}
 {% macro os_card(os_) %}<button type="button" class="cn-link cr-link-botao cr-os" data-folio="{{ os_ }}" title="Abrir o card da OS {{ os_ }}">OS {{ os_ }}</button>{% endmacro %}
 {# o "Pedir" da linha: a janela "Pedir a um setor" da usina (a do prontuário), com a OS da linha já escolhida. Sem o login
@@ -23,14 +26,26 @@
 {% macro pedir(uid, os_=none, onde='') %}{% if not tem_login %}<button type="button" class="me-pedir" disabled title="{{ sem_login }}" aria-label="Pedir a um setor (exige o login de pessoa)"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i></button>{% elif pode_janela and uid %}<button type="button" class="me-pedir" data-me-jan="{{ janela(uid, os_)|na_raiz }}" data-me-jan-t="Pedir a um setor · {{ onde }}" title="Pedir a um setor{% if os_ %} sobre a OS {{ os_ }}{% else %} sobre a {{ onde }}{% endif %}" aria-label="Pedir a um setor{% if os_ %} sobre a OS {{ os_ }}{% else %} sobre a {{ onde }}{% endif %}"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i></button>{% endif %}{% endmacro %}
 {% set dd = (sem.dates if sem else none) or {} %}
 <div class="campo-nativa pn-pagina me-pagina{% if sem and q and q.colunas and q.colunas[0].novas is not none %} me-cab-novas{% endif %}" data-me data-me-onde-url="{{ url_onde|na_raiz }}">
+  {# o "!" ao lado do título (Levi, 01/12/2026: "poderia estar facilmente como uma exclamação ao lado da palavra equipes,
+     que nem a gente já adota esse sistema de disclaimer"): o que era a linha de baixo do título (o responsável, as
+     equipes, a semana e a origem) e a linha das tarefas sem usina do cadastro, que saiu da página como texto solto e
+     chega ao administrador no sino (Levi: "Isso aí tem que chegar de notificação para mim") #}
   <div class="cn-cab"><div><p class="gc-eyebrow">Usinas 360° · Visão do responsável</p>
-    <h1 class="cn-titulo">{{ titulo }}</h1>
-    <p class="cn-sub">{{ responsavel }} · {{ pl(equipes|length, 'equipe', 'equipes') }}{% if sem %} · {{ sem.label or sem.week }}{% if dd.seg and dd.sex %}, {{ dd.seg }} a {{ dd.sex }}{% endif %}{% if origem_txt %} · {{ origem_txt }}{% endif %}{% endif %}</p></div></div>
+    <div class="gc-titulo-explica"><h1 class="cn-titulo">{{ titulo }}</h1>
+    {% call explica('Sobre esta página') %}
+      <p><b>{{ responsavel }}</b> · {{ pl(equipes|length, 'equipe', 'equipes') }}{% if equipes %}: {{ equipes|join(', ') }}{% endif %}.</p>
+      {% if sem %}<p><b>{{ sem.label or sem.week }}</b>{% if dd.seg and dd.sex %}, {{ dd.seg }} a {{ dd.sex }}{% endif %}{% if origem_txt %} · {{ origem_txt }}{% endif %}.</p>{% endif %}
+      <p>Só as usinas em que {{ responsavel }} é o Responsável O&amp;M no cadastro do Nexus.</p>
+      {% if sem_usina %}<p>{{ pl(sem_usina, 'tarefa', 'tarefas') }} da semana sem usina do cadastro: ligue em <a class="pcm-link" href="{{ '/t/base/ligacoes'|na_raiz }}">Base → Ligações</a>.</p>{% endif %}
+    {% endcall %}</div></div></div>
 
   {# o Gravar da fila voltou para cá (o `feito` do Quadro, a mesma frase de lá) e a demanda que voltou da Caixa de entrada #}
   {% if ok %}<div class="pcm-aviso pcm-aviso--ok" role="status"><i class="ph ph-check-circle" aria-hidden="true"></i><div>{{ ok }}{% if ok_link %}
     <a class="pcm-link" href="{{ ok_link|na_raiz }}">Ver nas observações da semana</a>.{% endif %}</div></div>{% endif %}
   {% if aviso_pedido %}<div class="pcm-aviso pcm-aviso--{{ 'ok' if aviso_pedido[0] == 'ok' else 'critico' }}" role="{{ 'status' if aviso_pedido[0] == 'ok' else 'alert' }}"><i class="ph ph-{{ 'check-circle' if aviso_pedido[0] == 'ok' else 'warning-circle' }}" aria-hidden="true"></i><div>{{ aviso_pedido[1] }}</div></div>{% endif %}
+  {# o "Voltar para a programação" que voltou para cá (a frase do "Tirar motivo" do PCM) #}
+  {% if aviso_fora.ok %}<div class="pcm-aviso pcm-aviso--ok" role="status"><i class="ph ph-check-circle" aria-hidden="true"></i><div>{{ aviso_fora.ok }}</div></div>{% endif %}
+  {% if aviso_fora.erro %}<div class="pcm-aviso pcm-aviso--critico" role="alert"><i class="ph ph-warning-circle" aria-hidden="true"></i><div>{{ aviso_fora.erro }}</div></div>{% endif %}
   {% if motivos_erro %}<div class="pcm-aviso pcm-aviso--alerta"><i class="ph ph-tag" aria-hidden="true"></i><div>Os motivos das tarefas não abriram
     agora ({{ motivos_erro }}): a semana sai sem eles e não dá para marcar até a leitura voltar.</div></div>{% endif %}
 
@@ -58,24 +73,17 @@
     {% else %}<button type="button" class="gc-btn gc-btn--primario" disabled title="{{ sem_login }}"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Pedir a um setor</button>{% endif %}
   </form>
 
-  {# as horas do Quadro por estado, do filtro aplicado (abertas = não iniciada + em progresso; nexus/campo/minha_equipe.horas).
-     Abertas e pausadas são neutras, como as listas (pausada = neutro, a regra do Painel; revisão final de 30/11/2026: o
-     número das pausadas ficava vermelho e o das abertas laranja, contradizendo os blocos); só as finalizadas têm cor #}
-  <div class="me-kpis" role="group" aria-label="Horas da semana{% if equipe_atual %} da equipe {{ equipe_atual }}{% endif %}">
-    {{ kpi('neutro', 'calendar-check', 'Programadas', horas.programadas, pl(horas.n_programadas, 'tarefa', 'tarefas') ~ ' na semana') }}
-    {{ kpi('neutro', 'play-circle', 'Abertas', horas.abertas, pl(horas.n_nao_iniciadas, 'não iniciada', 'não iniciadas') ~ ' · ' ~ horas.n_em_progresso ~ ' em progresso') }}
-    {{ kpi('neutro', 'pause-circle', 'Pausadas', horas.pausadas, pl(horas.n_pausadas, 'tarefa', 'tarefas')) }}
-    {{ kpi('ok', 'check-circle', 'Finalizadas', horas.finalizadas, pl(horas.n_finalizadas, 'tarefa', 'tarefas')) }}
-  </div>
-  {# a linha que o cadastro não liga não é de ninguém: sai da Minha equipe, e a página diz quantas (a regra da Task 4) #}
-  {% if sem_usina %}<p class="me-sem-usina" role="note"><i class="ph ph-link-break" aria-hidden="true"></i> {{ pl(sem_usina, 'tarefa', 'tarefas') }} da semana sem usina do cadastro: ligue em <a class="pcm-link" href="{{ '/t/base/ligacoes'|na_raiz }}">Base → Ligações</a>.</p>{% endif %}
+  {# as horas por estado (a fileira `me-kpis`) saíram na rodada 3 (Levi, 01/12/2026: "não faz sentido estar em hora,
+     não. Não agrega em nada esse valor aí. Na verdade, só ocupa espaço visual"); a linha das tarefas sem usina do
+     cadastro foi para o "!" e para o sino do administrador #}
 
   {# A grade (Levi, 01/12/2026: "o alinhamento de onde a equipe está. Não está na mesma linha dos cards da programação
      semanal"; "Eu quero que tenha só o que é necessário mesmo. Se a gente já tiver informação, não precisa ficar
      repetindo"): os avisos da semana ficam numa faixa só da coluna da esquerda, ACIMA da linha da semana, e a coluna de
-     onde a equipe está começa na linha da semana, com o cabeçalho da altura do cabeçalho dos dias (o --me-cab-h do
-     campo.css): o 1º técnico fica na linha do 1º cartão. O número de tarefas já está em "Programadas": a linha acima da
-     semana só aparece quando a busca ou a usina estreitam a semana; o "clique e arraste" virou o title da semana #}
+     onde a equipe está começa na linha da semana (o topo da coluna no topo do kanban). Desde a rodada 3 o cabeçalho da
+     coluna é compacto, numa linha (Levi: "ele estendeu ali o cabeçalho e ficou enorme. Não tá legal. Deixa a linha fina
+     que separa a primeira equipe do título, deixa mais perto"). A linha acima da semana só aparece quando a busca ou a
+     usina estreitam a semana; o "clique e arraste" virou o title da semana #}
   <div class="me-grade">
     <div class="me-topo">
       {{ falhou('cadastro') }}{{ falhou('quadro') }}{{ falhou('pessoas') }}
@@ -133,40 +141,27 @@
           {% else %}<p class="me-vazio">Nenhuma OS pausada.</p>{% endif %}
         </section>
 
-        {# Fora da programação (Levi, 01/12/2026: "eu também quero que apareça as OS que estão fora da programação"): as
-           tarefas do painel do PCM (motivo que tira da programação e as justificativas do App, menos as finalizadas no
-           Fracttal) das usinas dele, com a equipe e a usina escolhidas; a mais antiga em cima. Não é o "Não couberam na
-           semana" (esse é o do Quadro, na faixa debaixo do kanban). Sem a Gestão PCM na memória, a finalizada não tem como sair: o bloco diz #}
-        <section class="me-bloco" aria-labelledby="me-b-fora">
-          <header><h3 id="me-b-fora"><i class="ph ph-calendar-x" aria-hidden="true"></i> Fora da programação</h3><span class="me-n gc-num">{{ fora_prog.itens|length if fora_prog and not fora_prog.lendo else '—' }}</span></header>
-          {{ falhou('fora') }}{% if not fora_prog and not avisos.get('fora') %}{{ falhou('cadastro') }}{% endif %}
-          {% if fora_prog and fora_prog.lendo %}<p class="me-vazio" role="status">Lendo o Fora da programação: aparece ao recarregar em instantes.</p>
-          {% elif fora_prog %}
-          {% if fora_prog.sem_gestao %}<p class="me-falha" role="status">Sem a Gestão PCM agora: pode haver tarefa já finalizada na lista.</p>{% endif %}
-          {% if fora_prog.itens %}<ul class="me-lista" tabindex="0" aria-label="As tarefas fora da programação, a mais antiga em cima">{% for x in fora_prog.itens %}
-            <li><div class="me-l-t"><b>{{ os_card(x.os) }} · {{ x.usina }}</b><span title="{{ x.tarefa }}">{{ x.tarefa or 'tarefa sem nome' }}</span><span>{{ [x.motivo, 'do App' if x.do_app else '', x.quem]|select|join(' · ') }}</span></div>
-              <span class="me-l-d cn-t-neutro">{% if x.dias is not none %}{{ x.dias }} d{% else %}—{% endif %}</span>{{ pedir(x.usina_id, x.os, x.usina) }}</li>{% endfor %}</ul>
-          {% else %}<p class="me-vazio">Nenhuma tarefa fora da programação.</p>{% endif %}
-          {% if fora_prog.sem_usina %}<p class="me-nota">{{ pl(fora_prog.sem_usina, 'tarefa', 'tarefas') }} sem usina do cadastro {{ 'fica' if fora_prog.sem_usina == 1 else 'ficam' }} de fora.</p>{% endif %}
-          <p class="me-nota"><a class="cn-link" href="{{ '/t/pcm/fora-da-programacao'|na_raiz }}">Abrir o Fora da programação</a></p>
-          {% endif %}
-        </section>
-
-        {# Últimas rondas pela falta (Levi, 30/11/2026: "Primeiro aparecer as que não tem rondas [...] E depois aparecer as
-           que mais dia sem rondas"); as cores são as do Painel #}
-        {% set cor_ronda = {'nunca': 'critico', 'sem_ronda': 'critico', 'longa_pendente': 'alerta', 'em_dia': 'ok'} %}
-        <section class="me-bloco" aria-labelledby="me-b-rondas">
-          <header><h3 id="me-b-rondas"><i class="ph ph-path" aria-hidden="true"></i> Últimas rondas</h3><span class="me-n gc-num">{{ rondas|length }}</span></header>
-          {% if rondas %}<ul class="me-lista" tabindex="0" aria-label="As usinas pela ronda, a que mais falta em cima">{% for x in rondas %}
-            <li><div class="me-l-t"><b><a class="cn-link" href="{{ ('/t/campo/rondas/usina/' ~ x.usina_id)|na_raiz }}">{{ x.usina }}</a></b><span>{% if x.situacao == 'nunca' %}nunca teve ronda pelo App{% elif x.situacao == 'sem_dado' %}sem dado de ronda{% else %}{% if x.situacao == 'longa_pendente' %}longa pendente · {% endif %}última em {{ dia_curto(x.ultima) }}{% if x.tecnico %} · {{ x.tecnico }}{% endif %}{% endif %}</span></div>
-              <span class="me-l-d cn-t-{{ cor_ronda.get(x.situacao, 'neutro') }}">{% if x.situacao == 'nunca' %}nunca{% elif x.dias is not none %}{{ 'hoje' if x.dias == 0 else pl(x.dias, 'dia', 'dias') }}{% else %}—{% endif %}</span>{{ pedir(x.usina_id, none, x.usina) }}</li>{% endfor %}</ul>
-          {% else %}<p class="me-vazio">Nenhuma usina mobilizada {{ 'desta equipe' if equipe_atual else 'deste responsável' }}.</p>{% endif %}
+        {# Tarefas atrasadas (rodada 3; Levi, 01/12/2026: "tem coisa em verificação e tem outras coisas que só estão
+           atrasadas. Seria interessante trocar por tarefas atrasadas [...] E essas em verificação aí, tem que sair"): tarefa
+           a tarefa, pela régua de "Atrasada" da Visão do gestor (programada antes de hoje e não executada; a pausada fica
+           no bloco das OS pausadas; a cancelada sai), das usinas dele com a equipe, a usina e a busca. A tarefa cuja OS já
+           está no Backlog não entra ("você compara com o backlog e vê o que realmente é necessário"). Pela cópia da Gestão
+           PCM que já está na memória: sem ela, "lendo", nunca "nenhuma" #}
+        <section class="me-bloco" aria-labelledby="me-b-atrasadas">
+          <header title="Programada antes de hoje e não executada (a régua da Visão do gestor). A pausada fica em OS pausadas, a cancelada sai, e a tarefa cuja OS já está no Backlog fica lá: aqui é o que venceu e precisa ir a campo agora."><h3 id="me-b-atrasadas"><i class="ph ph-alarm" aria-hidden="true"></i> Tarefas atrasadas</h3><span class="me-n gc-num">{{ atrasadas|length if not lendo_gestao else '—' }}</span></header>
+          {{ falhou('atrasadas') }}
+          {% if lendo_gestao %}<p class="me-vazio" role="status">Lendo a Gestão PCM: as tarefas atrasadas aparecem ao recarregar em instantes.</p>
+          {% elif atrasadas %}<ul class="me-lista" tabindex="0" aria-label="As tarefas atrasadas, a mais atrasada em cima">{% for x in atrasadas %}
+            <li><div class="me-l-t"><b>{{ os_card(x.os) }} · {{ x.usina }}</b><span title="{{ x.tarefa }}">{{ x.tarefa or 'tarefa sem nome' }}</span><span>programada em {{ x.programada }}</span></div>
+              <span class="me-l-d cn-t-alerta">{{ x.dias }} d</span>{{ pedir(x.usina_id, x.os, x.usina) }}</li>{% endfor %}</ul>
+          {% elif not avisos.get('atrasadas') and not avisos.get('backlog') %}<p class="me-vazio">Nenhuma tarefa atrasada.</p>{% endif %}
         </section>
 
         {# Backlog: o Radar de Backlog do Acompanhamento PCM (OS em processo abertas há mais de 25 dias) das usinas dele. As
-           que não couberam na semana saíram daqui para a faixa debaixo do kanban (Levi, 01/12/2026) #}
+           que não couberam na semana saíram daqui para a faixa debaixo do kanban (Levi, 01/12/2026). A OS daqui não se
+           repete nas Tarefas atrasadas (rodada 3) #}
         <section class="me-bloco" aria-labelledby="me-b-backlog">
-          <header><h3 id="me-b-backlog"><i class="ph ph-stack" aria-hidden="true"></i> Backlog</h3><span class="me-n gc-num">{{ backlog|length }}</span></header>
+          <header title="OS em processo aberta há mais de 25 dias (o Radar de Backlog do Acompanhamento PCM): a OS velha. As tarefas dela não se repetem em Tarefas atrasadas."><h3 id="me-b-backlog"><i class="ph ph-stack" aria-hidden="true"></i> Backlog</h3><span class="me-n gc-num">{{ backlog|length }}</span></header>
           {{ falhou('backlog') }}
           {% if lendo_backlog %}<p class="me-vazio" role="status">Lendo a Gestão PCM: o Radar de Backlog aparece ao recarregar em instantes.</p>{% endif %}
           {% if backlog %}<ul class="me-lista" tabindex="0" aria-label="As OS abertas há mais de 25 dias, a mais velha em cima">{% for x in backlog %}
@@ -175,37 +170,21 @@
           {% elif not lendo_backlog and not avisos.get('backlog') %}<p class="me-vazio">Nenhuma OS aberta há mais de 25 dias.</p>{% endif %}
         </section>
 
-        {# Pendências: as atrasadas (a régua do Painel, mais de 10 dias), aqui; e as OSs em verificação esperando concluir,
-           DEPOIS da página, pela rota do Painel (`responsaveis_verificacao` com `forma=lista` e a usina escolhida: o pedaço
-           `_minha_equipe_verif.html`, um item por OS, que cabe na coluna; Levi, 01/12/2026): saber
-           quem é do COS lê o pessoal do Fracttal quando a cópia de 1 h dele está fria, e o pedido da página não lê o
-           Fracttal (revisão de 30/11/2026; no Painel é igual: "Pense em como fazer isso sem pesar todo carregamento") #}
-        <section class="me-bloco" aria-labelledby="me-b-pendencias">
-          <header><h3 id="me-b-pendencias"><i class="ph ph-warning-circle" aria-hidden="true"></i> Pendências</h3><span class="me-n gc-num" data-me-pend-n="{{ pendencias|length }}">{{ pendencias|length }}</span></header>
-          {% if pendencias %}<ul class="me-lista" tabindex="0" aria-label="As OS atrasadas, a mais antiga em cima">{% for x in pendencias %}
-            <li><div class="me-l-t"><b>{{ os_card(x.os) }} · {{ x.usina }}</b><span>{{ x.texto }}</span></div>
-              <span class="me-l-d cn-t-{{ 'alerta' if x.situacao == 'Atrasada' else 'neutro' }}">{{ x.situacao }}{% if x.dias is not none %} · {{ x.dias }} d{% endif %}</span>{{ pedir(x.usina_id, x.os, x.usina) }}</li>{% endfor %}</ul>
-          {% else %}<p class="me-vazio">Nenhuma OS atrasada.</p>{% endif %}
-          <div class="me-verif" data-me-verif data-me-verif-url="{{ url_verif|na_raiz }}">
-            <p class="me-verif-t"><b>Em verificação</b> <span class="mudo" data-me-verif-n role="status">· lendo a fila da Aprovação de OS…</span></p>
-            <div data-me-verif-corpo></div>
-            <p class="me-nota mudo">Concluir e baixar o PDF: no <a class="cn-link" href="{{ url_painel|na_raiz }}">Painel</a>{% if equipe_atual %} (o filtro de equipe não vale nesta lista){% endif %}.</p>
-          </div>
-        </section>
       </div>
 
     {# Onde a equipe está agora: o pedaço do Mapa de equipe (campo/_minha_equipe_onde.html; a linha da LGPD é gravada
        antes de cada abertura). Relido a cada 2 min só com a aba à vista; o clique num técnico marca na semana as OS do
-       lugar dele (minha-equipe.js). O cabeçalho tem a altura do dos dias da semana; o que era texto solto embaixo da lista
-       (Levi, 01/12/2026: "muito texto pequeno solto") virou o title do cabeçalho (atualiza sozinha, o clique), a hora no
-       canto, o ícone do Mapa de equipe e o ícone da LGPD com o aviso no rótulo (o aviso não some: o leitor de tela o lê).
-       A contagem por situação saiu: a lista já diz #}
+       lugar dele (minha-equipe.js). O cabeçalho é UMA linha (rodada 3, Levi, 01/12/2026: "ele estendeu ali o cabeçalho e
+       ficou enorme"): o título, a hora pequena e os ícones, com a linha fina logo abaixo e o 1º técnico logo depois. O que
+       era texto solto embaixo da lista (Levi: "muito texto pequeno solto") é o title do cabeçalho (atualiza sozinha, o
+       clique), o ícone do Mapa de equipe e o da LGPD com o aviso no rótulo (o aviso não some: o leitor de tela o lê).
+       Cada técnico leva as rondas das usinas dele (as Últimas rondas saíram como bloco) #}
     {% set lgpd = 'Último ponto do Nexus Field; cada abertura fica registrada (LGPD)' %}
     <aside class="me-lado" aria-labelledby="me-onde-t">
       <header class="me-lado-cab" title="Atualiza sozinha a cada 2 min{% if onde.pode and onde.linhas %}; clique num técnico para marcar na semana as OS do lugar dele{% endif %}">
         <h3 id="me-onde-t"><i class="ph ph-map-pin" aria-hidden="true"></i> Onde a equipe está agora</h3>
         {% if onde.pode %}<div class="me-lado-meta">
-          <span class="me-onde-hora" data-me-onde-hora-cab{% if onde.hora %} title="Atualizado às {{ onde.hora }}"{% endif %}>{% if onde.hora %}atualizado às {{ onde.hora }}{% endif %}</span>
+          <span class="me-onde-hora" data-me-onde-hora-cab{% if onde.hora %} title="Atualizado às {{ onde.hora }}"{% endif %}>{{ onde.hora }}</span>
           <a class="me-onde-ico" href="{{ url_for('torre_campo.equipe', supervisor=responsavel_pid) }}" title="Abrir no Mapa de equipe" aria-label="Abrir no Mapa de equipe"><i class="ph ph-map-trifold" aria-hidden="true"></i></a>
           <span class="me-onde-ico me-onde-lgpd" role="img" tabindex="0" title="{{ lgpd }}" aria-label="{{ lgpd }}"><i class="ph ph-info" aria-hidden="true"></i></span>
         </div>{% endif %}
@@ -217,6 +196,42 @@
       </div>
     </aside>
   </div>
+
+  {# Fora da programação em TABELA, na largura toda, abaixo dos blocos e da coluna (rodada 3; Levi, 01/12/2026: "pode ser
+     uma tabela abaixo, explicando a OS, qual é o nome da tarefa e o motivo dela ter ficado fora"): as tarefas do painel do
+     PCM (motivo que tira da programação e as justificativas do App, menos as finalizadas no Fracttal) das usinas dele, com
+     a equipe e a usina escolhidas; a mais antiga em cima. As colunas quebram linha: nada rola de lado. O "Voltar para a
+     programação" é o "Tirar motivo" do PCM (Levi: "Tanto como o PCM faz, ele tem que ter esse poder"), só para quem
+     `pode_marcar()`, com a confirmação antes; o motivo do App também se tira. Não é o "Não couberam na semana" (o do
+     Quadro, debaixo do kanban). Sem a Gestão PCM na memória, a finalizada não tem como sair: a tabela diz #}
+  <section class="me-fora" aria-labelledby="me-b-fora">
+    <header class="me-fora-cab"><h3 id="me-b-fora"><i class="ph ph-calendar-x" aria-hidden="true"></i> Fora da programação</h3><span class="me-n gc-num">{{ fora_prog.itens|length if fora_prog and not fora_prog.lendo else '—' }}</span>
+      <a class="cn-link me-fora-link" href="{{ '/t/pcm/fora-da-programacao'|na_raiz }}">Abrir o Fora da programação</a></header>
+    {{ falhou('fora') }}{% if not fora_prog and not avisos.get('fora') %}{{ falhou('cadastro') }}{% endif %}
+    {% if fora_prog and fora_prog.lendo %}<p class="me-vazio" role="status">Lendo o Fora da programação: aparece ao recarregar em instantes.</p>
+    {% elif fora_prog %}
+    {% if fora_prog.sem_gestao %}<p class="me-falha" role="status">Sem a Gestão PCM agora: pode haver tarefa já finalizada na lista.</p>{% endif %}
+    {% if fora_prog.itens %}
+    <table class="me-fora-tab">
+      <colgroup><col class="me-fc-os"><col class="me-fc-usina"><col class="me-fc-tarefa"><col class="me-fc-motivo"><col class="me-fc-desde"><col class="me-fc-acao"></colgroup>
+      <thead><tr><th scope="col">OS</th><th scope="col">Usina</th><th scope="col">Tarefa</th><th scope="col">Motivo</th><th scope="col">Desde</th><th scope="col"><span class="so-leitor">Ação</span></th></tr></thead>
+      <tbody>{% for x in fora_prog.itens %}
+        <tr>
+          <td>{{ os_card(x.os) }}</td>
+          <td>{{ x.usina }}</td>
+          <td>{{ x.tarefa or 'tarefa sem nome' }}</td>
+          <td>{{ [x.motivo, 'do App' if x.do_app else '', x.quem]|select|join(' · ') }}</td>
+          <td class="me-fora-desde">{% if x.desde_dm %}{{ x.desde_dm }}{% endif %}{% if x.dias is not none %} <span class="mudo">· {{ x.dias }} d</span>{% endif %}{% if not x.desde_dm and x.dias is none %}—{% endif %}</td>
+          <td class="me-fora-acao"><div class="me-fora-acoes">{% if pode_voltar and x.item_id %}<form method="post" action="{{ url_voltar|na_raiz }}" onsubmit="return confirm('{{ confirma_voltar }}')">
+              <input type="hidden" name="item" value="{{ x.item_id }}"><input type="hidden" name="responsavel" value="{{ responsavel }}">{% for k, v in volta_fora %}<input type="hidden" name="v_{{ k }}" value="{{ v }}">{% endfor %}
+              <button type="submit" class="gc-btn gc-btn--ui gc-btn--contorno me-voltar" title="Tira o motivo, como o Tirar motivo do PCM: {{ confirma_voltar }}"><i class="ph ph-arrow-u-up-left" aria-hidden="true"></i> Voltar para a programação</button></form>{% endif %}{{ pedir(x.usina_id, x.os, x.usina) }}</div></td>
+        </tr>{% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="me-vazio">Nenhuma tarefa fora da programação.</p>{% endif %}
+    {% if fora_prog.sem_usina %}<p class="me-nota">{{ pl(fora_prog.sem_usina, 'tarefa', 'tarefas') }} sem usina do cadastro {{ 'fica' if fora_prog.sem_usina == 1 else 'ficam' }} de fora.</p>{% endif %}
+    {% endif %}
+  </section>
 
   {# a janela do "Pedir a um setor": a da usina (a aba Pedir da conversa da usina) ou a Nova demanda do alto #}
   <dialog class="cr-modal pu-jan me-jan" id="me-jan" aria-labelledby="me-jan-t">

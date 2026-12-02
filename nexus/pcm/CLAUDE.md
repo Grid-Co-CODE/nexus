@@ -295,6 +295,16 @@ abaixo foi decisão dele (perguntada antes, pela regra "me pergunte antes de bot
   da sessão); devolve (linhas com os campos dos filtros, finalizadas, ilegíveis). O painel não mudou. O
   `_gestao_tarefas(cfg, esperar=False)` usa só a cópia da Gestão PCM na memória (`ler_gestao_sem_esperar`; sem ela, None):
   é o da Minha equipe, que nunca espera o download; o painel segue com `esperar=True`.
+- **O "tirar" em `telas.tirar_motivo(cfg, item)`** (01/12/2026, rodada 3 da Minha equipe; Levi: "tem um jeito do
+  supervisor fazer voltar para a programação, tá certo? Tanto como o PCM faz, ele tem que ter esse poder"): saiu do
+  `fora_marcar` (o "Retornar à programação" do painel, `tirar=1`) para a tabela Fora da programação da Minha equipe chamar
+  a MESMA conta ("Voltar para a programação", rota `POST /t/campo/responsaveis/equipe/fora/voltar`). Lê a marca que vale
+  do banco agora (`_marca_vigente`, a mesma leitura e as mesmas recusas de antes), grava `M.marcar(cfg, alvo, None, "",
+  _usuario(), origem="painel")` (o livro só conhece `quadro`, `painel` e `app`: a Minha equipe grava como "painel"),
+  publica pelo `_publicar_arquivo` e devolve o aviso ({ok, erro, nota_pedido}); cada rota põe o aviso na sessão dela e
+  volta para a sua tela. As duas rotas checam ANTES o `pode_marcar()` (administrador, setor PCM e Responsáveis UFV) e o
+  `_de_outro_site()`. O motivo do App também se tira (só a troca dele é recusada, no `fora_marcar`). O painel e a frase
+  ("Motivo tirado da OS N.") não mudaram: `tests/test_campo_minha_equipe_rodada3_01_12.py::test_o_tirar_do_painel_do_pcm_segue_igual`.
 - **O painel Fora da programação** (`/t/pcm/fora-da-programacao`, `templates/pcm/fora.html`): as tarefas com motivo
   que tira e TODA justificativa que veio do App, de qualquer motivo, com o texto do técnico, quem e desde quando; a
   marca do PCM que não tira não aparece (16/10/2026: as 10 justificativas "Prioridade" de um técnico estavam gravadas e

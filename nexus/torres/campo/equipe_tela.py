@@ -1428,7 +1428,7 @@ def posicoes_do_responsavel(responsavel_pid) -> dict:
     ("abriu_mapa") vai ao disco ANTES de qualquer posição sair; sem ela, nenhuma posição (`SEM_REGISTRO`). Sem
     responsável escolhido não há posição: "todos" abriria o mapa inteiro por uma tela que não é a do mapa. A coordenada
     não sai daqui, como no Mapa: só o rótulo, o lugar e o endereço do percurso."""
-    vazio = {"pode": False, "aviso": "", "linhas": [], "resumo": [], "hora": ""}
+    vazio = {"pode": False, "aviso": "", "linhas": [], "resumo": [], "hora": "", "sem_field": []}
     quem = _quem_ve()
     if not quem["pode"]:
         return {**vazio, "aviso": quem["aviso"]}
@@ -1459,8 +1459,14 @@ def posicoes_do_responsavel(responsavel_pid) -> dict:
         perto = l["s"]["usina_perto"]
         uid = perto[0] if perto and l["s"]["chave"] == "na_usina" else None
         l["usina_id"] = int(uid) if uid is not None and str(uid).isdigit() else uid
+    # os técnicos das equipes dele que não usam o Nexus Field (fora do piloto): sem posição nenhuma, só o nome e a equipe,
+    # para a coluna mostrar as rondas deles também (Levi, 01/12/2026: "Conseguir direcionar quais técnicos estão piores em
+    # relação a rondas"; o técnico sem o Field sumia da coluna). A pessoa de teste do piloto nunca entra aqui
+    sem_field = sorted(({"pid": pid, "nome": t["nome"], "equipe": b.nome_equipe.get(t["equipe_id"]) or ""}
+                        for pid, t in vistos.items() if pid not in piloto and not t.get("teste")),
+                       key=lambda x: chave_texto(x["nome"]))
     return {"pode": True, "aviso": "", "aviso_dado": _aviso_coordenadas(erro_coords) if erro_coords else "",
-            "linhas": linhas, "resumo": _resumo(linhas),
+            "linhas": linhas, "resumo": _resumo(linhas), "sem_field": sem_field,
             "hora": f"{agora.astimezone(_BRT):%H:%M}"}
 
 

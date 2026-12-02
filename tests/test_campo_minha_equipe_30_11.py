@@ -117,7 +117,8 @@ def test_a_minha_equipe_do_responsavel(pagina, logado):
     # o cartão com a equipe e o técnico (Levi: "vai estar escrito ali qual é a equipe"), a usina e o técnico do cadastro
     assert 'class="q-c-eq"' in html and "SP Norte 01 · Supervisora Campo" in html
     assert 'data-usina-id="1"' in html and 'data-tec-id="92"' in html
-    for titulo in ("OS pausadas", "Últimas rondas", "Backlog", "Pendências", "Onde a equipe está agora"):
+    # rodada 3 (01/12/2026): as Últimas rondas foram para cada técnico e as Pendências viraram as Tarefas atrasadas
+    for titulo in ("OS pausadas", "Tarefas atrasadas", "Backlog", "Onde a equipe está agora"):
         assert titulo in html, titulo
     # o filtro digitável do Nexus, com as equipes dele (a do PCM e a do cadastro)
     assert 'data-lista="me-equipes"' in html
@@ -130,21 +131,19 @@ def test_a_minha_equipe_do_responsavel(pagina, logado):
     assert {i["os"] for i in dados["itens"]} == {"19533", "19540", "19541", "19542", "19600"}
     # os blocos com o dado de cada tela dona
     assert "OS 19533" in _bloco(html, "OS pausadas") and "pausada no Fracttal" in _bloco(html, "OS pausadas")
-    assert "Altair" in _bloco(html, "Últimas rondas") and "Brodowski 1" in _bloco(html, "Últimas rondas")
-    backlog = _bloco(html, "Backlog")
+    backlog = _bloco(html, 'id="me-b-backlog"')
     assert "OS 18877" in backlog and "OS 18900" not in backlog            # a da Coração 1 não é dele
     # as que não couberam saíram do Backlog para a faixa debaixo do kanban (Levi, 01/12/2026)
     assert "Não couberam na semana" not in backlog
     nc = html.split('<section class="me-nc"', 1)[1].split("</section>", 1)[0]
     assert "Não couberam na semana" in nc and "19600" in nc and "19601" not in nc
-    # as OS em verificação chegam depois da página, pela rota do Painel (o mesmo pedaço da janela de lá)
-    pend = _bloco(html, "Pendências")
-    assert "Em verificação" in pend and "OS 777" not in pend
-    assert 'data-me-verif-url="/t/campo/responsaveis/verificacao?responsavel=Ciclano+Chefe&amp;forma=lista"' in pend
+    # o Em verificação saiu da página na rodada 3 (Levi, 01/12/2026: "E essas em verificação aí, tem que sair"); a rota
+    # do Painel segue
+    assert "OS 777" not in html and "data-me-verif" not in html
     lista = logado.get("/t/campo/responsaveis/verificacao", query_string={"responsavel": CICLANO}).get_data(as_text=True)
     assert "OS 777" in lista and 'data-pv-wo="9777"' in lista
     # a coluna da posição: o pedaço do Mapa de equipe, montado para a pessoa do responsável (91), e a rota que a relê
-    assert pagina == [91] and "Nenhum técnico desta equipe usa o Nexus Field ainda." in html
+    assert pagina == [91] and "Nenhum técnico de campo nas equipes deste responsável." in html
     assert 'data-me-onde-url="/t/campo/responsaveis/equipe/onde?responsavel=Ciclano+Chefe"' in html
     # o "Abrir no Quadro da semana" com as equipes dele
     assert "/t/pcm/quadro?semana=2026-W41&amp;equipe=SP+Norte+01&amp;equipe=SP+Norte+02" in html
@@ -153,7 +152,8 @@ def test_a_minha_equipe_do_responsavel(pagina, logado):
 def test_o_pedido_da_pagina_nao_le_o_fracttal(pagina, logado, monkeypatch):
     """A regra do plano: nenhum pedido ao Fracttal no pedido da página. As OS em verificação passam por quem é do COS
     (`_verificacao_das` -> `criadores_cos` -> `fracttal_pessoal.ler_pessoal`), que lê o pessoal do Fracttal quando a cópia
-    de 1 h dele está fria (depois de cada deploy): a página não os chama, e a lista chega depois, pela rota do Painel."""
+    de 1 h dele está fria (depois de cada deploy): a página não os chama (desde a rodada 3, 01/12/2026, ela nem mostra
+    mais o Em verificação)."""
     from nexus.cadastro import fracttal_pessoal
     chamadas = []
 
@@ -163,10 +163,7 @@ def test_o_pedido_da_pagina_nao_le_o_fracttal(pagina, logado, monkeypatch):
     monkeypatch.setattr(fracttal_pessoal, "ler_pessoal", nao_pode)
     monkeypatch.setattr(T, "_verificacao_das", nao_pode)
     html = _html(logado, responsavel=CICLANO)
-    pend = _bloco(html, "Pendências")
-    assert chamadas == []
-    assert "Em verificação" in pend and "lendo a fila da Aprovação de OS" in pend
-    assert 'data-me-verif-url="/t/campo/responsaveis/verificacao?responsavel=Ciclano+Chefe&amp;forma=lista"' in pend
+    assert chamadas == [] and html.count("data-cartao=") == 4
 
 
 def test_todos_ou_sem_responsavel_volta_ao_painel(pagina, logado):
@@ -179,30 +176,22 @@ def test_todos_ou_sem_responsavel_volta_ao_painel(pagina, logado):
 def test_sem_responsavel_no_endereco_vale_o_do_login(pagina, cliente):
     _responsavel(cliente, email="beltrano@exemplo.test", nome="Beltrano Supervisor")
     html = _html(cliente)
-    assert '<p class="cn-sub">Beltrano Supervisor' in html and 'data-os="19999"' in html and 'data-os="19533"' not in html
+    # o responsável no "!" do título (rodada 3: a linha `cn-sub` saiu)
+    assert "<p><b>Beltrano Supervisor</b>" in html and 'data-os="19999"' in html and 'data-os="19533"' not in html
 
 
 def test_o_filtro_de_equipe(pagina, logado):
     html = _html(logado, responsavel=CICLANO, equipe="SP Norte 02")
     assert html.count("data-cartao=") == 2 and 'data-os="19541"' in html and 'data-os="19542"' in html
     assert 'value="SP Norte 02"' in html
-    # as horas do filtro: 4,0 em progresso e 2,0 finalizadas
-    assert "<b>6,0 h</b>" in html and "<b>4,0 h</b>" in html
     # "Todas as equipes" é o mesmo que sem filtro
     assert _html(logado, responsavel=CICLANO, equipe="Todas as equipes").count("data-cartao=") == 4
     # o Abrir no Quadro leva só a equipe escolhida
     assert "/t/pcm/quadro?semana=2026-W41&amp;equipe=SP+Norte+02" in html
 
 
-def test_as_horas_no_alto(pagina, logado):
-    html = _html(logado, responsavel=CICLANO)
-    kpis = html.split('class="me-kpis"', 1)[1].split('class="me-grade"', 1)[0]
-    # programadas 3 + 4 + 4 + 2; abertas = não iniciada + em progresso; pausadas; finalizadas
-    assert [x in kpis for x in ("<b>13,0 h</b>", "<b>8,0 h</b>", "<b>3,0 h</b>", "<b>2,0 h</b>")] == [True] * 4
-    assert "4 tarefas na semana" in kpis and "1 não iniciada · 1 em progresso" in kpis
-
-
 def test_a_semana_sem_usina_do_cadastro_avisa(pagina, logado):
+    """Desde a rodada 3 (01/12/2026), no "!" do título e no sino do administrador (test_campo_minha_equipe_rodada3_01_12)."""
     html = _html(logado, responsavel=CICLANO)
     assert "1 tarefa da semana sem usina do cadastro" in html
 
@@ -372,7 +361,7 @@ def test_o_backlog_que_falha_nao_derruba_a_pagina(pagina, logado, monkeypatch):
         return b
     monkeypatch.setattr(visao, "_Base", base)
     html = _html(logado, responsavel=CICLANO)
-    backlog = _bloco(html, "Backlog")
+    backlog = _bloco(html, 'id="me-b-backlog"')
     assert "Não consegui ler o Radar de Backlog (Gestão PCM) agora (RuntimeError)" in backlog
     assert "Nenhuma OS aberta há mais de 25 dias" not in backlog
     assert html.count("data-cartao=") == 4            # o resto da página segue
@@ -386,14 +375,6 @@ def test_a_busca_nao_mexe_nas_pausadas(pagina, logado):
     assert "OS 19533" in pausadas and "pausada no Fracttal" in pausadas
     # o filtro de equipe segue valendo nelas
     assert "OS 19533" not in _bloco(_html(logado, responsavel=CICLANO, equipe="SP Norte 02"), "OS pausadas")
-
-
-def test_abertas_e_pausadas_sao_neutras(pagina, logado):
-    """Pausada é neutro (a regra do Painel, a mesma das listas); só as finalizadas têm cor."""
-    html = _html(logado, responsavel=CICLANO)
-    kpis = html.split('class="me-kpis"', 1)[1].split('class="me-grade"', 1)[0]
-    assert "pn-kpi--critico" not in kpis and "pn-kpi--alerta" not in kpis
-    assert kpis.count("pn-kpi--neutro") == 3 and kpis.count("pn-kpi--ok") == 1
 
 
 def test_equipe_que_nao_e_dele_e_ignorada_com_aviso(pagina, logado):

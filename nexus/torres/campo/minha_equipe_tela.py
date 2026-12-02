@@ -10,9 +10,14 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
 Nenhuma regra de dado nova: cada número vem da tela dona (o Quadro do PCM pelo `_ctx_quadro` com o recorte das usinas
 dele, a Visão do responsável, o Radar de Backlog do Acompanhamento PCM, o Mapa de equipe) e as contas puras moram em
 `nexus/campo/minha_equipe.py`. Cada fonte no `try` dela, como o `campo_resp._ler_fonte`: a que falha vira um aviso curto
-no bloco dela e a página abre com as outras. Nada no pedido da página lê o Fracttal (só as cópias): as OS em verificação
-chegam DEPOIS dela, pela rota do Painel (`responsaveis_verificacao`), porque quem é do COS (`_verificacao_das` ->
-`criadores_cos`) lê o pessoal do Fracttal quando a cópia de 1 h dele está fria (depois de cada deploy)."""
+no bloco dela e a página abre com as outras. Nada no pedido da página lê o Fracttal (só as cópias).
+
+Rodada 3 (Levi, 01/12/2026: "Essa visão de equipe é voltada para campo, voltada para tempo real. [...] OS pausadas
+mantém, últimas rondas vai ficar ali junto dos técnicos. Em verificação vai sumir. Pendências, você compara com o backlog
+[...] E fora da programação virou uma tabela abaixo"): as horas e a linha de baixo do título saíram (o texto foi para o
+"!"), as tarefas sem usina do cadastro viraram aviso do administrador (`sem_usina_da_semana`, lido pelo sino), as rondas
+foram para cada técnico (`coluna`), as Pendências viraram as Tarefas atrasadas e o Em verificação saiu; o Fora da
+programação é uma tabela com o "Voltar para a programação" (`voltar`, o "Tirar motivo" do PCM)."""
 from __future__ import annotations
 
 import logging
@@ -40,8 +45,16 @@ SEM_LOGIN = "Pedir a um setor exige o login de pessoa (Microsoft ou Fracttal)"
 _SO_DAQUI = ("responsavel", "ok", "erro")
 # o que cada fonte que falhou diz no bloco dela
 FONTES = {"cadastro": "o cadastro do Nexus", "quadro": "a semana do PCM", "backlog": "o Radar de Backlog (Gestão PCM)",
+          "atrasadas": "as tarefas atrasadas (Gestão PCM)",
           "onde": "onde a equipe está agora", "pessoas": "os técnicos do cadastro",
           "fora": "o Fora da programação (PCM)"}
+# o aviso do "Voltar para a programação" que volta para cá (o ok ou o erro do `pcm.telas.tirar_motivo`), na sessão: a
+# chave é desta página, para a frase não aparecer depois no painel do PCM
+AVISO_FORA = "minha_equipe_fora_aviso"
+# os filtros que a volta do "Voltar para a programação" leva de volta (o caminho é fixo: só a query)
+_VOLTA = ("semana", "rodada", "equipe", "usina", "q")
+# a pergunta antes de tirar (Levi, 01/12/2026: "tem um jeito do supervisor fazer voltar para a programação")
+CONFIRMA_VOLTAR = "A tarefa volta para a programação na próxima geração."
 
 
 def _sem_acento(s) -> str:
@@ -78,8 +91,14 @@ def responsavel_pedido(d: dict, leitura) -> tuple[str, int | None]:
 # o mapa nome -> pessoa do cadastro: decifrar as fichas a cada abertura pesava; vale enquanto a Visão serve a MESMA lista
 # de pessoas (o `_livro` de 2 min). Guarda a própria lista: o `is` não confunde uma lista nova com a velha
 _PESSOAS: dict = {"lista": None, "mapa": {}}
-# o Radar de Backlog: as contas sobre as ~14 MB de tarefas da Gestão PCM só se refazem quando a cópia dela muda ou o dia vira
-_RADAR: dict = {"chave": None, "itens": []}
+# o Radar de Backlog e as tarefas atrasadas: as contas sobre as ~14 MB de tarefas da Gestão PCM só se refazem quando a
+# cópia dela muda ou o dia vira (as atrasadas entraram na rodada 3, 01/12/2026, na mesma passada e com a mesma chave)
+_RADAR: dict = {"chave": None, "itens": [], "atrasadas": []}
+# as tarefas da semana do PCM sem usina do cadastro (Levi, 01/12/2026: "Isso aí tem que chegar de notificação para mim.
+# Não tem que estar na parte de equipe"): o número que o recorte da semana já conta (o mesmo para todo responsável: é a
+# semana inteira), guardado a cada abertura da Minha equipe na semana que vale, para o sino do administrador ler sem
+# conta nenhuma (`casca._sino_admin`). Vale no dia em que foi contado
+_SEM_USINA: dict = {"n": 0, "semana": "", "dia": None, "hora": ""}
 # o Fora da programação: o `linhas_fora` do PCM decifra o livro dos motivos e refaz o histórico de cada linha (medido em
 # 01/12/2026 com um livro de mentira de 3.000 decisões: 3,2 s a cada abertura, quente). A conta só se refaz quando o livro
 # muda (quantas decisões e a última), o cadastro dos motivos muda, a cópia da Gestão PCM muda ou o dia vira
@@ -123,10 +142,19 @@ def _pessoa_por_nome(cfg, b) -> dict:
     return _PESSOAS["mapa"]
 
 
-def _radar(cfg, hoje) -> list[dict] | None:
-    """Os itens do Radar de Backlog do Acompanhamento PCM (`acompanhamento.dados.backlog`, OS em processo abertas há mais
-    de `IDADE_BACKLOG` dias), pela cópia da Gestão PCM que já está na memória (`ler_gestao_sem_esperar`: a página não
-    espera o GitHub, o caso do Comando › Usinas preso 37 s em 16/11/2026). None = a 1ª leitura ainda está a caminho."""
+def sem_usina_da_semana() -> dict | None:
+    """O aviso do administrador (o sino, `casca._sino_admin`): {n, semana, hora} das tarefas da semana do PCM sem usina do
+    cadastro, contadas hoje pela Minha equipe; None sem nenhuma (ou de outro dia). Só lê a cópia: nenhuma conta."""
+    c = dict(_SEM_USINA)
+    return c if c["n"] and c["dia"] == _hoje() else None
+
+
+def _radar(cfg, hoje) -> dict | None:
+    """{"itens", "atrasadas"}: os itens do Radar de Backlog do Acompanhamento PCM (`acompanhamento.dados.backlog`, OS em
+    processo abertas há mais de `IDADE_BACKLOG` dias) e as tarefas atrasadas de todas as usinas
+    (`minha_equipe.atrasadas_da_gestao`, a régua da Visão do gestor), pela cópia da Gestão PCM que já está na memória
+    (`ler_gestao_sem_esperar`: a página não espera o GitHub, o caso do Comando › Usinas preso 37 s em 16/11/2026). None =
+    a 1ª leitura ainda está a caminho."""
     from ...pcm import fonte
     from ...pcm.acompanhamento import dados as AD
     lei = fonte.ler_gestao_sem_esperar(cfg)
@@ -137,8 +165,66 @@ def _radar(cfg, hoje) -> list[dict] | None:
     chave = (lei.fonte, lei.baixado_em, hoje)
     if lei.baixado_em is None or _RADAR["chave"] != chave:
         tarefas = lei.dados.get("tarefas") or []
-        _RADAR.update(chave=chave, itens=AD.backlog(tarefas, AD.abertas(tarefas, hoje), hoje))
-    return _RADAR["itens"]
+        _RADAR.update(chave=chave, itens=AD.backlog(tarefas, AD.abertas(tarefas, hoje), hoje),
+                      atrasadas=ME.atrasadas_da_gestao(tarefas, hoje))
+    return {"itens": _RADAR["itens"], "atrasadas": _RADAR["atrasadas"]}
+
+
+def _usinas_dos_tecnicos(cfg) -> dict:
+    """{pessoa_id: {usina_id}}: as usinas de cada técnico pela atribuição do PCM no Nexus (Técnicos por usina,
+    `pcm.atribuicoes`, o papel `executa` que vale hoje), a mesma fonte da Visão do responsável (`visao.equipes_das_usinas`).
+    Levi, 01/12/2026: "a regra é o nexus". A leitura que falha sem nenhuma boa sobe (quem chama usa as usinas da equipe)."""
+    from ...pcm import atribuicoes as A
+    est = A.ler(cfg)
+    if est.get("erro") and not est.get("velha"):
+        raise RuntimeError(est["erro"])
+    out: dict = {}
+    for (uid, pid, _papel), x in A.atuais(est, A.hoje_id()).items():
+        if x.get("status") == "vale":
+            out.setdefault(pid, set()).add(uid)
+    return out
+
+
+def coluna(cfg, onde: dict, d: dict, nome: str) -> dict:
+    """A coluna "Onde a equipe está agora" com as rondas de cada técnico (rodada 3; Levi, 01/12/2026: "essa parte de
+    últimas rondas, a gente podia embutir com a parte dos técnicos. [...] Conseguir direcionar quais técnicos estão
+    piores em relação a rondas"). A mesma conta na página e no pedaço relido a cada 2 min:
+    - os técnicos com posição (`onde["linhas"]`) e os das equipes dele sem o Nexus Field (`onde["sem_field"]`), estes sem
+      posição nenhuma, no estado "sem Nexus Field";
+    - as usinas de cada um pela atribuição do PCM (`_usinas_dos_tecnicos`); sem atribuição, as usinas dele (do
+      responsável) da equipe do técnico, e o `title` diz;
+    - o indicador pela régua das Últimas rondas (`minha_equipe.rondas_do_tecnico`);
+    - a ordem: dentro do mesmo estado de posição (a dos grupos do Mapa de equipe), quem tem mais usina sem ronda primeiro.
+    Sem `pode` (quem não vê o Mapa, o registro da LGPD que falhou), só o aviso, como antes."""
+    if not onde.get("pode"):
+        return onde
+    from . import equipe_tela
+    todas = d.get("usinas") or []
+    por_id = {u["usina_id"]: u for u in todas}
+    minhas = ME.usinas_do_responsavel(todas, nome)
+    try:
+        atrib, erro = _usinas_dos_tecnicos(cfg), ""
+    except Exception as e:      # noqa: BLE001 — sem a atribuição do PCM: as usinas da equipe de cada técnico, e diz
+        _log.exception("Minha equipe: a atribuição dos técnicos por usina não abriu")
+        atrib, erro = {}, type(e).__name__
+    linhas = [dict(l) for l in onde.get("linhas") or ()]
+    for x in onde.get("sem_field") or ():
+        linhas.append({"pid": x["pid"], "nome": x["nome"], "equipe": x.get("equipe") or "", "sem_field": True,
+                       "s": {"chave": "sem_field", "tom": "neutro", "rotulo": "sem Nexus Field"}, "usina_id": None,
+                       "perto": "", "onde": "", "hora": "", "q_ponto": None})
+    for l in linhas:
+        us = [por_id[u] for u in sorted(atrib.get(l["pid"]) or ()) if u in por_id]
+        if us:
+            fonte = "pela atribuição do PCM no Nexus (Técnicos por usina)"
+        else:
+            us = [u for u in minhas if l.get("equipe") and u.get("equipe") == l["equipe"]]
+            fonte = (f"sem atribuição no Nexus: as usinas da equipe {l['equipe']}" if l.get("equipe")
+                     else "sem atribuição no Nexus e sem equipe no cadastro")
+            if erro:
+                fonte = f"a atribuição do PCM não abriu agora ({erro}): as usinas da equipe {l.get('equipe') or '—'}"
+        l["rondas"] = dict(ME.rondas_do_tecnico(us), fonte=fonte)
+    ordem = tuple(k for k, _t in equipe_tela.GRUPOS) + ("sem_field",)
+    return dict(onde, linhas=ME.ordenar_tecnicos(linhas, ordem))
 
 
 def _fora(cfg, b, usinas: list[dict]) -> dict:
@@ -348,16 +434,33 @@ def montar():
     radar = _fonte("backlog", lambda: _radar(cfg, hoje), avisos)
     # o Radar diz a idade em `idade`; a ordem do `ME.backlog` lê `dias`. A ligação pela usina do Fracttal fica no `try` da
     # fonte também (revisão final de 30/11/2026): o de-para que estoura vira o aviso do bloco, nunca um 500 na página
-    backlog = (_fonte("backlog", lambda: ME.backlog([dict(x, dias=x.get("idade")) for x in radar], vis,
+    backlog = (_fonte("backlog", lambda: ME.backlog([dict(x, dias=x.get("idade")) for x in radar["itens"]], vis,
                                                    b.lig.usina_do_fracttal), avisos, [])
                if radar is not None and b else [])
+    # as Tarefas atrasadas (rodada 3; Levi, 01/12/2026: "Seria interessante trocar por tarefas atrasadas"): a régua da
+    # Visão do gestor tarefa a tarefa, das usinas dele (com a equipe e a usina escolhidas) e com a busca, SEM as OS que já
+    # estão no Backlog (o Radar inteiro: a OS velha é do Backlog, aqui fica o que venceu e precisa ir a campo agora)
+    atrasadas = (_fonte("atrasadas", lambda: ME.tarefas_atrasadas(
+        radar["atrasadas"], usinas, b.lig.usina_do_fracttal, {str(x.get("os")) for x in radar["itens"]},
+        filtros.get("q") or ""), avisos, []) if radar is not None and b else [])
+    if radar is None and "backlog" in avisos:
+        avisos.setdefault("atrasadas", avisos["backlog"])    # a Gestão PCM que não abriu: o bloco diz, nunca "nenhuma"
     pend = Q.filtrar_pendentes((sem or {}).get("pendentes") or [], filtros) if sem else []
     # sem o cadastro nada liga: o bloco fica com o aviso do cadastro (e não "nenhuma tarefa")
     fora_prog = _fonte("fora", lambda: _fora(cfg, b, usinas), avisos) if b else None
-    onde = _fonte("onde", lambda: equipe_tela.posicoes_do_responsavel(pid), avisos)
+    onde = _fonte("onde", lambda: coluna(cfg, equipe_tela.posicoes_do_responsavel(pid), d, nome), avisos)
     if onde is None:
         onde = {"pode": False, "aviso": "Não consegui ler onde a equipe está agora: a coluna tenta de novo em 2 minutos.",
                 "linhas": [], "resumo": [], "hora": ""}
+    # a cópia curta das tarefas sem usina do cadastro, para o aviso do administrador: só a semana que vale (a pedida pelo
+    # endereço, uma semana antiga, não troca o número de agora)
+    if sem and not request.args.get("semana") and not request.args.get("rodada"):
+        _SEM_USINA.update(n=conta["sem_usina"], semana=sem.get("label") or sem.get("week") or "", dia=hoje,
+                          hora=datetime.now(_BRT).strftime("%H:%M"))
+    # o "Voltar para a programação" (a mesma permissão do "Tirar motivo" do PCM: administrador, setor PCM e Responsáveis
+    # UFV) e o aviso dele que voltou para cá
+    pode_voltar = PT.pode_marcar()
+    aviso_fora = session.pop(AVISO_FORA, None) or {}
     logado = "" if leitura.erro else _responsavel_do_login(d)
     # o endereço desta página sem o "mostrar todas" e sem o aviso do Gravar (que não se repete ao pedir as colunas inteiras)
     semana_args = [(k, v) for k, v in args.items(multi=True) if k not in ("todos", "feito", "n", "commit")]
@@ -374,22 +477,21 @@ def montar():
         usinas_lista=ME.nomes_das_usinas(minhas), usina_atual=escolhida["usina"] if escolhida else "",
         todas_usinas=ME.TODAS_AS_USINAS,
         aviso_usina=f"A usina {usina_fora} não é deste responsável: a página mostra todas." if usina_fora else "",
-        fora_prog=fora_prog, recorte_n=recorte_n,
-        # as OS pausadas são da equipe, não da busca: a busca vale no kanban e nas horas, como no Quadro (revisão final de
+        fora_prog=fora_prog, recorte_n=recorte_n, pode_voltar=pode_voltar, confirma_voltar=CONFIRMA_VOLTAR,
+        aviso_fora=aviso_fora, url_voltar=CAMINHO + "/fora/voltar",
+        # o que a volta do "Voltar para a programação" leva (a semana e os filtros desta página)
+        volta_fora=[(k, v) for k, v in args.items(multi=True) if k in _VOLTA],
+        # as OS pausadas são da equipe, não da busca: a busca vale no kanban, como no Quadro (revisão final de
         # 30/11/2026: a metade do Quadro seguia a busca e a das paradas da Visão não)
-        horas=ME.horas(sel), pausadas=ME.pausadas(Q.filtrar(rows, {**filtros, "q": ""}), usinas, hoje),
-        rondas=ME.rondas_pela_falta(usinas),
+        pausadas=ME.pausadas(Q.filtrar(rows, {**filtros, "q": ""}), usinas, hoje),
+        atrasadas=atrasadas, lendo_gestao=radar is None and "backlog" not in avisos,
         backlog=backlog, lendo_backlog=radar is None and "backlog" not in avisos,
         nao_couberam={"n": len(pend), "usinas": len({p.get("_uid") for p in pend}),
                       "horas": round(sum(Q._num(p.get("duracao")) for p in pend), 1),
                       "grupos": (qctx["q"]["pendentes"] if sem else []),
                       "mostradas": bool(sem and qctx["q"]["pend_mostradas"])},
-        # as atrasadas aqui; as em verificação chegam depois da página (o `url_verif`, a rota do Painel), como no Painel
-        pendencias=ME.pendencias(usinas, []), sem_usina=conta["sem_usina"],
-        # a lista compacta (`forma=lista`, Levi, 01/12/2026: "uma tabela toda pequena que claramente não cabe") com a
-        # usina escolhida; o Painel segue com a tabela dele
-        url_verif="/t/campo/responsaveis/verificacao?" + urlencode(
-            [("responsavel", nome), ("forma", "lista")] + ([("usina", escolhida["usina"])] if escolhida else [])),
+        # a contagem da semana inteira (de responsável nenhum): só no "!" da página e no aviso do administrador
+        sem_usina=conta["sem_usina"],
         onde=onde, mostrar_equipe=True, volta_equipe=nome, avisos=avisos, fontes=FONTES,
         tem_login=bool(_meu_hmac()), sem_login=SEM_LOGIN, pode_janela=_pode_a_janela(), janela=_janela,
         aviso_pedido=_aviso_do_pedido(),
@@ -403,6 +505,33 @@ def montar():
     # a posição dos técnicos está na página: nunca na cópia do navegador (como o pedaço da coluna)
     r.headers["Cache-Control"] = "no-store"
     return r
+
+
+def voltar():
+    """O "Voltar para a programação" da tabela Fora da programação (Levi, 01/12/2026: "tem um jeito do supervisor fazer
+    voltar para a programação, tá certo? Tanto como o PCM faz, ele tem que ter esse poder"). É o "Tirar motivo" do painel
+    do PCM: a MESMA permissão (`pode_marcar()`: administrador, setor PCM e Responsáveis UFV), o MESMO `_de_outro_site()` e
+    a MESMA conta (`pcm.telas.tirar_motivo`, que grava pelo `motivos.marcar` e publica pelo `_publicar_arquivo`). Volta à
+    Minha equipe do responsável, com a semana e os filtros (caminho fixo, só a query; cada valor até 80 caracteres) e a
+    frase de sempre (ok ou erro) na sessão. A conta do Fora (`_FORA`) se refaz na abertura seguinte: a decisão nova muda a
+    chave dela (quantas decisões e a última)."""
+    from ...pcm import telas as PT
+    if session.get("via") == "cliente":
+        abort(403)
+    if not PT.pode_marcar() or PT._de_outro_site():
+        abort(403)
+    f = request.form
+    item = (f.get("item") or "").strip()
+    aviso = PT.tirar_motivo(current_app.config, item)
+    if aviso.get("ok"):
+        # a conta do Fora roda por trás (`_FORA`): a abertura logo depois do "Voltar" serviria a conta de antes, com a
+        # tarefa ainda lá. O item sai da cópia na hora; a decisão nova muda a chave e a conta inteira se refaz por trás
+        with _TRAVA_FORA:
+            _FORA["linhas"] = [l for l in _FORA["linhas"] if l.get("item_id") != item]
+    session[AVISO_FORA] = {"ok": aviso.get("ok") or "", "erro": aviso.get("erro") or ""}
+    nome = str(f.get("responsavel") or "").replace("\r", "").replace("\n", "").strip()[:160]
+    q = [("responsavel", nome)] + [(k, str(f.get("v_" + k))[:80]) for k in _VOLTA if f.get("v_" + k)]
+    return redirect(na_raiz(CAMINHO) + "?" + urlencode(q), code=303)
 
 
 def pedir():

@@ -126,3 +126,15 @@ def test_coordenadas_que_nao_abriram_avisam_e_as_linhas_saem(cliente, pontos, se
     html = cliente.get(URL, query_string={"responsavel": NOME_SUP[SUP_CENTRO]}).get_data(as_text=True)
     assert "Sem as coordenadas das usinas neste servidor (x)" in html
     assert html.count('class="me-tec ') == 4
+
+
+def test_o_tecnico_sem_o_nexus_field_vem_sem_posicao(app, pontos, setor):
+    """Rodada 3 (Levi, 01/12/2026: "Conseguir direcionar quais técnicos estão piores em relação a rondas"): o técnico das
+    equipes do responsável que não usa o Nexus Field (fora do piloto) vem em `sem_field`, só com o nome e a equipe, para a
+    coluna mostrar as rondas dele; nenhuma posição. A Oeste só tem o técnico de fora do piloto."""
+    from test_equipe_tela import SUP_OESTE
+    r = _como(app, EMAIL[PCM], lambda: ET.posicoes_do_responsavel(SUP_OESTE))
+    assert r["linhas"] == []
+    assert r["sem_field"] == [{"pid": 9, "nome": NOME[9], "equipe": "Equipe Oeste Teste"}]
+    centro = _como(app, EMAIL[PCM], lambda: ET.posicoes_do_responsavel(SUP_CENTRO))
+    assert centro["sem_field"] == []

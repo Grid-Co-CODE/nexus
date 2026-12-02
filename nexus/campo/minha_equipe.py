@@ -2,8 +2,12 @@
 O `hoje` e os ligadores (usina, pessoa, usina do Fracttal) entram de fora, para a rota ligar e o teste dublar.
 
 Por que existe (Levi, 30/11/2026): o supervisor (Responsável O&M) quer ver o kanban da semana do PCM só das usinas DELE,
-mais as OS pausadas, as últimas rondas, o backlog e as pendências. O recorte é pela USINA do cadastro, nunca pelo
-`responsavel` da linha do PCM (desde 09/10/2026 é o gestor de contrato) nem pelo `cluster` (pode vir vazio)."""
+mais as OS pausadas, as rondas, o backlog e o que está atrasado. O recorte é pela USINA do cadastro, nunca pelo
+`responsavel` da linha do PCM (desde 09/10/2026 é o gestor de contrato) nem pelo `cluster` (pode vir vazio).
+
+Rodada 3 (Levi, 01/12/2026: "Essa visão de equipe é voltada para campo, voltada para tempo real"): as horas por estado e
+as pendências (com as em verificação) saíram; entraram as Tarefas atrasadas (a régua da Visão do gestor, tarefa a
+tarefa) e as rondas de cada técnico (a régua das Últimas rondas, que saiu como bloco)."""
 from __future__ import annotations
 
 import unicodedata
@@ -12,6 +16,8 @@ from typing import Callable
 
 from ..pcm import quadro as Q
 from . import visao
+# a régua de "Atrasada" da Visão do gestor (Levi, 01/12/2026: "trocar por tarefas atrasadas"): a MESMA função, sem cópia
+from .visao_gestor import _cancelada, _dia, situacao_da_tarefa
 # a mesma régua do Painel: nunca, sem_ronda, longa_pendente, em_dia, sem_dado
 from .painel_responsavel import _situacao_da_ronda
 
@@ -72,7 +78,11 @@ def fora_da_programacao(linhas: list[dict], usinas: list[dict],
             saida.append({"os": str(l.get("os") or ""), "usina_id": uid, "usina": nome[uid],
                           "tarefa": l.get("tarefa") or "", "motivo": l.get("motivo") or "", "tira": bool(l.get("tira")),
                           "do_app": bool(l.get("do_app")), "quem": l.get("quem_mostra") or "",
-                          "dias": l.get("dias"), "desde": l.get("desde") or ""})
+                          "dias": l.get("dias"), "desde": l.get("desde") or "",
+                          # o item da marca: o "Voltar para a programação" tira o motivo por ele (rodada 3, 01/12/2026)
+                          "item_id": l.get("item_id") or "",
+                          # o dd/mm do "desde" (o `desde_txt` do painel do PCM já está na hora de Brasília)
+                          "desde_dm": str(l.get("desde_txt") or "")[:5]})
     return sorted(saida, key=lambda x: (not x["desde"], x["desde"], x["os"])), sem_usina
 
 
@@ -95,25 +105,6 @@ def recortar_semana(sem: dict, uids: set[int], usina_de: Callable[[str, str], in
                 saida.append({**r, "_uid": uid, "_tid": pessoa_de(r.get("resp_os") or "")})
         novo[chave] = saida
     return novo, fora
-
-
-def horas(rows: list[dict]) -> dict:
-    """Horas por estado do Quadro (Levi, 30/11/2026: "quais são as horas que estão pausadas, abertas"). Abertas = não
-    iniciada + em progresso; o estado e o número vêm do próprio Quadro."""
-    soma = {"Não iniciada": 0.0, "Em progresso": 0.0, "Pausada": 0.0, "Finalizada": 0.0}
-    n = dict.fromkeys(soma, 0)
-    for r in rows:
-        e = Q.estado(r)
-        # a régua do Quadro (`quadro.montar`, as horas da coluna): o Quadro já grava a `duracao` como número
-        # (`quadro.py`, a leitura da planilha), então um número só vale nas duas telas
-        soma[e] += Q._num(r.get("duracao"))
-        n[e] += 1
-    abertas = soma["Não iniciada"] + soma["Em progresso"]
-    return {"programadas": round(sum(soma.values()), 1), "abertas": round(abertas, 1),
-            "pausadas": round(soma["Pausada"], 1), "finalizadas": round(soma["Finalizada"], 1),
-            "n_programadas": len(rows), "n_abertas": n["Não iniciada"] + n["Em progresso"],
-            "n_pausadas": n["Pausada"], "n_finalizadas": n["Finalizada"],
-            "n_nao_iniciadas": n["Não iniciada"], "n_em_progresso": n["Em progresso"]}
 
 
 def _por_dias(itens: list[dict], desempate: str) -> list[dict]:
@@ -173,22 +164,78 @@ def backlog(itens: list[dict], uids: set[int], usina_do_fracttal: Callable[[str]
     return sorted(saida, key=lambda x: -(Q._num(x.get("dias"))))
 
 
-def pendencias(usinas: list[dict], em_verificacao: list[dict]) -> list[dict]:
-    """Atrasadas (`manutencao.todas_atrasadas`, o texto do Painel) e OS em verificação das usinas dele (casadas pelo
-    nome do cadastro), a mais antiga em cima."""
-    por_nome = {u["usina"]: u for u in usinas}
-    saida = []
-    for u in usinas:
-        for x in (u.get("manutencao") or {}).get("todas_atrasadas") or ():
-            saida.append({"os": str(x["os"]), "usina_id": u["usina_id"], "usina": u["usina"], "situacao": "Atrasada",
-                          "dias": x.get("dias"), "texto": f"programada há {x.get('dias')} dias e não feita"})
-    for v in em_verificacao:
-        u = por_nome.get(v.get("usina"))
-        if u is None:
+def atrasadas_da_gestao(tarefas: list[dict], hoje: date) -> list[dict]:
+    """As tarefas atrasadas de TODAS as usinas na Gestão PCM, compactas (a conta sobre as ~14 MB de tarefas fica guardada
+    pela tela enquanto a cópia não muda). Levi, 01/12/2026: "Seria interessante trocar por tarefas atrasadas". A régua é
+    a da Visão do gestor, `situacao_da_tarefa` == "Atrasada": programada antes de hoje e não finalizada nem pausada (a
+    pausada fica no bloco das OS pausadas); a cancelada sai. `usina_fr` é o nome do Fracttal (a ligação é de quem chama)."""
+    out = []
+    for t in tarefas or ():
+        if _cancelada(t) or situacao_da_tarefa(t, hoje) != "Atrasada":
             continue
-        saida.append({"os": str(v["os"]), "usina_id": u["usina_id"], "usina": u["usina"], "situacao": "Em verificação",
-                      "dias": v.get("espera_d"), "texto": "em verificação: esperando concluir"})
-    return _por_dias(saida, "os")
+        prog = _dia(t.get("dataProg"))
+        out.append({"os": str(t.get("os") or "").strip(), "usina_fr": str(t.get("usina") or ""),
+                    "tarefa": str(t.get("tarefa") or ""), "cluster": str(t.get("cluster") or ""),
+                    "prog": prog, "dias": (hoje - prog).days})
+    return out
+
+
+def tarefas_atrasadas(itens: list[dict], usinas: list[dict], usina_de: Callable[[str], int | None],
+                      fora_os: set, q: str = "") -> list[dict]:
+    """As tarefas atrasadas (`atrasadas_da_gestao`) das `usinas` (as dele, com a equipe e a usina escolhidas), a mais
+    atrasada em cima. A OS que já está no Backlog (`fora_os`, o Radar: OS em processo aberta há mais de 25 dias) NÃO
+    entra: Levi, 01/12/2026, "Pendências, você compara com o backlog e vê o que realmente é necessário"; aqui fica o que
+    venceu e precisa ir a campo agora, lá a OS velha. A busca `q` é a do Quadro (OS, usina, tarefa e equipe, sem acento
+    e sem caixa). `usina_de` liga o nome do Fracttal (o de-para, como a Visão do gestor e o Backlog)."""
+    nome = {u["usina_id"]: u["usina"] for u in usinas}
+    termo = Q._norm(q)
+    memo: dict = {}
+    saida = []
+    for x in itens:
+        if x["os"] in fora_os:
+            continue
+        if x["usina_fr"] not in memo:
+            memo[x["usina_fr"]] = usina_de(x["usina_fr"])
+        uid = memo[x["usina_fr"]]
+        if uid not in nome:
+            continue
+        if termo and termo not in Q._norm(" ".join((x["os"], x["usina_fr"], nome[uid], x["tarefa"], x["cluster"]))):
+            continue
+        saida.append({"os": x["os"], "usina_id": uid, "usina": nome[uid], "tarefa": x["tarefa"],
+                      "programada": x["prog"].strftime("%d/%m"), "dias": x["dias"]})
+    return sorted(saida, key=lambda x: (-x["dias"], x["os"], x["tarefa"]))
+
+
+# a régua de cores das rondas (a das Últimas rondas, que saiu como bloco em 01/12/2026, e a do Painel)
+COR_RONDA = {"nunca": "critico", "sem_ronda": "critico", "longa_pendente": "alerta", "em_dia": "ok"}
+
+
+def rondas_do_tecnico(usinas: list[dict]) -> dict:
+    """O indicador das rondas das usinas de UM técnico (Levi, 01/12/2026: "Conseguir direcionar quais técnicos estão
+    piores em relação a rondas"): quantas sem ronda (nunca + sem ronda há 7 dias ou mais), quantas com a longa pendente,
+    o texto curto ("2 sem ronda · 1 longa" ou "rondas em dia"), o tom (vermelho com alguma sem ronda, âmbar com a longa,
+    verde em dia) e a lista das usinas pela falta, como o bloco mostrava."""
+    lista = rondas_pela_falta(usinas)
+    n = {k: sum(1 for x in lista if x["situacao"] == k) for k in ("nunca", "sem_ronda", "longa_pendente", "em_dia")}
+    sem, longa = n["nunca"] + n["sem_ronda"], n["longa_pendente"]
+    partes = [f"{sem} sem ronda" if sem else "", f"{longa} longa" if longa else ""]
+    texto = " · ".join(p for p in partes if p) or ("rondas em dia" if n["em_dia"] else
+                                                   "sem dado de ronda" if lista else "nenhuma usina")
+    tom = "critico" if sem else "alerta" if longa else "ok" if n["em_dia"] else "neutro"
+    return {"sem_ronda": sem, "longa": longa, "texto": texto, "tom": tom, "lista": lista}
+
+
+def ordenar_tecnicos(linhas: list[dict], ordem: tuple) -> list[dict]:
+    """A coluna "Onde a equipe está agora" (rodada 3, 01/12/2026): dentro do mesmo estado de posição (`ordem`, a dos
+    grupos do Mapa de equipe, com o "sem Nexus Field" no fim), quem tem mais usina sem ronda primeiro, depois mais longa
+    pendente, depois o nome. Sem botão de ordenar: a ordem já aponta quem está pior."""
+    pos = {k: i for i, k in enumerate(ordem)}
+
+    def chave(l):
+        r = l.get("rondas") or {}
+        return (pos.get(l["s"].get("chave"), len(ordem)), -(r.get("sem_ronda") or 0), -(r.get("longa") or 0),
+                _sem_acento(l.get("nome") or ""))
+    return sorted(linhas, key=chave)
 
 
 def equipes(rows: list[dict], usinas: list[dict]) -> list[str]:
