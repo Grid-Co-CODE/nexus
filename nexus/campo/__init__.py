@@ -49,6 +49,10 @@ def instalar(app):
     from . import prefiltro_fundo
     threading.Thread(target=lambda: (aprovacao.carregar_do_disco(app), prefiltro_fundo.carregar_do_disco(app)),
                      daemon=True, name="nexus-fila-disco").start()
+    # as Anotações do responsável salvas e ainda não gravadas quando o processo parou (02/12/2026: o POST volta na hora e
+    # o livro grava por trás): voltam do disco e o gravador recomeça, sem esperar a 1ª Minha equipe aberta
+    from . import anotacoes_responsavel
+    anotacoes_responsavel.retomar(app)
     # NEXUS_CAMPO_AQUECER=0 desliga só o que vai ao Fracttal ao subir (a cota é de 200/min para a empresa inteira)
     if str(app.config.get("NEXUS_CAMPO_AQUECER", "1")) != "0":
         from . import ronda_checklist

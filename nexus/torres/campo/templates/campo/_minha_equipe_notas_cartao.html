@@ -13,8 +13,10 @@
    [...] e o título embaixo, e ali o turno [...] tem uma etiqueta ali de anotação. E fica a altura um pouquinho menor do que
    os demais". No ar, o cartão saía como uma faixa amarela vazia: a grade do .q-cartao (as linhas das tarefas) dentro de um
    <button> resolvia as linhas em 0 px; o cartão da nota agora é flex, com a etiqueta e o turno no alto #}
-<button type="button" class="q-cartao mn-cartao{% if x.agora %} mn-cartao--agora{% endif %}" data-mn-abrir="{{ x.id }}" aria-label="Anotação: {{ x.titulo }}{% if x.outro_dia %}, {{ x.outro_dia }}{% endif %}, {{ x.turno_rot }}. Abrir a anotação">
-  <span class="mn-c-cab"><span class="mn-c-marca"><i class="ph ph-note-pencil" aria-hidden="true"></i>Anotação</span>{% if x.outro_dia %}<span class="mn-c-dia">{{ x.outro_dia }}</span>{% endif %}<span class="q-tur q-tur--{{ x.turno or 'sem' }} mn-c-tur">{{ (x.turno_rot or 'sem turno')|capitalize }}</span></span>
+{# 02/12/2026 (salvar na hora): a nota que ainda espera o gravador por trás leva a marca "gravando…" até o banco a ter
+   (a nota não finge estar no banco; a página seguinte já a mostra, Levi: "tem que ser meio que instantâneo") #}
+<button type="button" class="q-cartao mn-cartao{% if x.agora %} mn-cartao--agora{% endif %}{% if x.gravando %} mn-cartao--gravando{% endif %}" data-mn-abrir="{{ x.id }}" aria-label="Anotação: {{ x.titulo }}{% if x.outro_dia %}, {{ x.outro_dia }}{% endif %}, {{ x.turno_rot }}{% if x.gravando %}, gravando no banco{% endif %}. Abrir a anotação">
+  <span class="mn-c-cab"><span class="mn-c-marca"><i class="ph ph-note-pencil" aria-hidden="true"></i>Anotação</span>{% if x.gravando %}<span class="mn-c-grav" title="Salva: gravando no banco, em instantes os outros a veem">gravando…</span>{% endif %}{% if x.outro_dia %}<span class="mn-c-dia">{{ x.outro_dia }}</span>{% endif %}<span class="q-tur q-tur--{{ x.turno or 'sem' }} mn-c-tur">{{ (x.turno_rot or 'sem turno')|capitalize }}</span></span>
   {% if x.usina or x.equipe %}<span class="mn-c-onde" title="{{ [x.usina, x.equipe]|select|join(' · ') }}">{{ [x.usina, x.equipe]|select|join(' · ') }}</span>{% endif %}
   <b class="mn-c-t" title="{{ x.titulo }}">{{ x.titulo }}</b>
 </button>

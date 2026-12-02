@@ -1889,10 +1889,41 @@ ficou lá, não sumiu essa notificação. Bora tomar cuidado para não deixar mu
   1 evento (`criou`, `editou`, `excluiu`) sobre 1 anotação; só acrescenta; vale o último evento de cada `anotacao_id` e o
   `excluiu` a tira do kanban e do histórico. Em claro só os ids, o evento, o dia (`data_id_anotacao`) e o turno; o título,
   a anotação, a equipe digitada, a usina como estava e quem fez só em `dados_cifrados` (Cofre, contexto da linha). A
-  página lê o livro por uma cópia de 1 min (`AR.linhas`: vencida, serve a de antes e relê por trás; sem cópia nenhuma,
-  lê na hora uma vez, para as notas não sumirem caladas); quem grava relê o banco (leitura conferida) e troca a cópia
-  pela lista gravada (quem salvou vê a própria anotação). O livro que não abre é o aviso entre a barra e a grade ("Não
-  consegui ler as anotações do responsável agora"), nunca um 500.
+  cópia da página (`AR.linhas`) é o livro MAIS as pendentes da fila (abaixo): o livro por uma cópia de 1 min (vencida,
+  serve a de antes e relê por trás; sem cópia nenhuma, lê na hora uma vez, para as notas não sumirem caladas; a
+  releitura que começou antes de uma gravação não troca a cópia de quem gravou), e as pendentes depois dele. O gravador
+  troca a cópia pela lista que acabou de gravar. O livro que não abre é o aviso entre a barra e a grade ("Não consegui
+  ler as anotações do responsável agora"), nunca um 500.
+- **Salvar na hora, o livro grava por trás (02/12/2026).** Levi: "está demorando muito para salvar as anotações. Acho que
+  demorou uns 20 segundos para salvar uma coisa que é pouco dado, simples, e é um processo interno [...] tem que ser
+  meio que instantâneo". O `livros.publicar` faz quatro idas ao banco (listar os livros, conferir o "só cresce", o
+  `sync-xlsx` com `replace=true`, reler e contar), ~20 s, e o POST esperava todas. O padrão da casa NÃO mudou
+  (`acrescentar` → `ler_conferido` → `publicar` com a conferência); mudou QUANDO se grava:
+  - **O POST** (salvar e excluir) valida (`AR.validar`), confere a permissão pela cópia da página (o livro mais as
+    pendentes: a nota criada há pouco já se edita), monta a linha cifrada (`linha_do_evento`) e a põe na fila
+    (`AR.enfileirar`), e volta na hora com "Anotação salva." / "Anotação excluída.". Sem o `GRIDCO_SQL_TOKEN` ou com o
+    disco que falha, o POST diz que não gravou (nada entra calado). Medido no cliente de teste com o `publicar` dublado em
+    20 s: de 20.031 ms para 21 ms (o 1º; a mediana de 15, 1 ms).
+  - **A fila:** na memória E em `<NEXUS_DADOS>/anotacoes_responsavel/fila.json` (escrita atômica: rascunho na mesma
+    pasta + `os.replace`), só com as linhas já cifradas, como vão ao banco, e se quem pediu era o administrador. O
+    reinício no meio não perde a nota: no boot (`AR.retomar`, pelo `campo.instalar`) ou no 1º uso, o disco volta e o
+    gravador recomeça. O arquivo que não abre fica ao lado (`fila.json.ilegivel`) e a fila começa vazia. O mesmo
+    `novo_id` duas vezes não entra duas (nem na fila, nem no livro).
+  - **Um gravador só** (a thread `nexus-anotacoes-gravador`, uma por vez; a que roda pega as novas na volta seguinte):
+    junta TODAS as pendentes num `AR.acrescentar` (relê UMA vez, confere cada linha na ordem pelo livro relido mais as
+    aceitas antes dela, publica uma vez). Deu certo: as gravadas saem da fila e do disco e a cópia é a lista gravada.
+    Erro de banco (a leitura, o `publicar`, a trava do livro que só cresce, a contagem que não bateu): nada sai da fila,
+    e ele tenta de novo depois de 10 s, 30 s, 2 min e, daí em diante, 10 min (`AR.ESPERAS_S`). Recusada pela conferência
+    (`AR.conferir_dono`: a nota que outro Nexus excluiu, ou a permissão): a linha sai da fila sem ir ao banco e vira o
+    aviso de erro na Minha equipe do responsável da linha ('A anotação "<título>" não foi gravada: <motivo>.', o
+    `pcm-aviso--critico` com o ×, uma vez, como o erro do salvar; no disco, o texto cifrado). Nada de dado inventado: a
+    nota pendente leva a marca "gravando…" no cartão (`mn-cartao--gravando`, `mn-c-grav`) até o banco a ter, e a
+    recusada some.
+  - **As costuras dos testes** são as do `gestor_tela`: `AR._disparar(fn, nome)` (o disparo da thread) e `AR._esperar(s)`
+    (a espera da nova tentativa); nunca o `threading` nem o `time` do processo. Nos testes, o gravador roda na hora,
+    dentro do POST (fixture `gravador`), e a seção 10 segura o disparo para ver a pendente.
+  - **O que fica igual:** o PC e o servidor gravam o mesmo livro, cada um com a fila dele; a corrida entre os dois (cada
+    um relê e troca o livro inteiro) é a de antes.
 - **O formulário** (o botão "Anotações do responsável", ícone `note-pencil`, na barra): uma `dialog` `cr-modal` com a
   Usina (opcional desde 02/12/2026, Levi: "pode soltar a usina obrigatória na nota"; digitável, só as dele:
   `data-lista="mn-nota-usinas"`; sem usina, o cartão e o lembrete mostram só a equipe, o título e o turno), a Equipe (digitável e editável; escolher a usina a
@@ -1908,7 +1939,8 @@ ficou lá, não sumiu essa notificação. Bora tomar cuidado para não deixar mu
   exige o login de pessoa (Microsoft ou Fracttal), como o "Pedir a um setor": sem ele a janela abre com os campos
   apagados e "Anotar exige o login de pessoa (Microsoft ou Fracttal)", e o POST é recusado. As anotações são do
   responsável da PÁGINA (`responsavel_pessoa_id`): quem vê a Minha equipe dele vê as dele. Editar e excluir: o autor (o
-  código do e-mail do login) ou o administrador, conferido no livro RELIDO na hora de gravar (não na cópia). O cliente
+  código do e-mail do login) ou o administrador, conferido no POST pela cópia da página (o livro mais as pendentes) e de
+  novo pelo gravador no livro RELIDO na hora de gravar (desde 02/12/2026; a recusa ali vira o aviso de erro). O cliente
   leva 403 (o portão dele e a guarda da rota, também no Modo cliente); o POST de outro site, 403 (`de_outro_site`).
 - **No kanban (02/12/2026; a faixa acima dos dias saiu):** cada anotação da semana mostrada é um cartão NO TOPO da coluna
   do dia dela, antes das tarefas, na ordem do dia, do turno e de quando foi criada (a semana inteira, também os dias que
@@ -1972,7 +2004,11 @@ ficou lá, não sumiu essa notificação. Bora tomar cuidado para não deixar mu
   que não é dele, o título e os limites, o autor ou o administrador, sem login de pessoa, o cliente com o portão e sem
   ele, o POST de outro site, a régua minuto a minuto, o lembrete no turno e fora dele com a noite que passa da
   meia-noite, o histórico, o mapa usina → equipe, a barra sem `<select>` com o botão e as etiquetas, o painel aberto pelo
-  aviso, o livro no catálogo, o livro que não abre). **Prova headless de 01/12/2026** (Edge `--headless=new`, perfil
+  aviso, o livro no catálogo, o livro que não abre; e, desde 02/12/2026, salvar na hora: o POST abaixo de 300 ms com o
+  `publicar` dublado em 20 s e o gravador numa thread de verdade, a pendente com o "gravando…" e depois no banco; a
+  pendente que sobrevive ao reinício pelo 1º uso e pelo `retomar`, só cifrada no disco; o banco fora, a trava do "só
+  cresce" e a contagem que não bateu tentando de novo (10, 30, 120 s) sem perder; a recusada que vira o aviso de erro da
+  Minha equipe dela, uma vez, e some; criar, editar e excluir pendentes numa publicação só). **Prova headless de 01/12/2026** (Edge `--headless=new`, perfil
   próprio, sem janela; o app dos testes servido em 127.0.0.1 com o banco de mentira e uma pessoa de teste; px da tela com
   o `zoom:.8`; a 1280, 1440 e 1920 px): as duas anotações criadas pela janela (a lista de usinas dentro da janela, o
   clique de verdade na opção, a equipe preenchida "SP Norte 01"), a faixa com 34 px de altura, os grupos "Hoje" e "qua

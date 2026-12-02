@@ -27,10 +27,19 @@ O que estes testes seguram:
 - a barra de filtros compacta, no padrão do Histórico de OS (a busca, o botão Filtros com o painel e as etiquetas), sem
   nenhum <select>, com o botão "Anotações do responsável".
 
+Levi, 02/12/2026 (salvar na hora): "está demorando muito para salvar as anotações. Acho que demorou uns 20 segundos para
+salvar uma coisa que é pouco dado, simples, e é um processo interno, não depende de API nenhuma, então tem que ser meio
+que instantâneo". O POST confere e põe a linha cifrada na fila (memória e disco) e volta na hora; um gravador por trás
+grava todas as que esperam numa publicação só, tenta de novo quando o banco falha e avisa quando a conferência recusa.
+Nos testes, o gravador roda NA HORA, dentro do próprio POST (a costura `_disparar`, fixture `gravador`): a página
+seguinte já lê o banco, como antes. Os testes da seção 10 seguram o disparo para ver a nota pendente.
+
 Fixtures: as da Minha equipe (`pagina`: Ciclano Chefe é o Responsável O&M da Altair e da Brodowski 1, as duas da equipe
 SP Norte 01 no cadastro; a Coração 1 é do Beltrano Supervisor). Nomes de mentira (repositório público)."""
 import json
 import re
+import threading
+import time
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -72,6 +81,41 @@ def relogio(monkeypatch):
     def mudar(dia, hh, mm=0):
         agora["t"] = _em(dia, hh, mm)
     return mudar
+
+
+@pytest.fixture(autouse=True)
+def gravador(monkeypatch):
+    """A costura do gravador por trás (como o `_disparar` / `_agora` do `gestor_tela`; nunca o `threading` nem o `time` do
+    processo inteiro). Por padrão o gravador roda NA HORA, dentro do próprio POST: a página seguinte já lê o banco.
+    `gravador.segurar()` guarda o disparo (a nota fica pendente) e `gravador()` roda o gravador quando o teste quiser;
+    `gravador.esperas` são as esperas da nova tentativa (o banco que falhou), sem dormir. A fila começa e termina vazia
+    (`esquecer_fila`: a memória que um reinício perde; o disco fica)."""
+    modo, disparos, esperas = {"segurar": False}, [], []
+
+    def disparar(fn, nome):
+        if modo["segurar"]:
+            disparos.append(fn)
+        else:
+            fn()
+    def esperar(s):
+        esperas.append(s)
+        if len(esperas) > 50:           # o gravador na hora, dentro do POST, não pode girar para sempre num teste
+            raise RuntimeError("o gravador não para de falhar (teste)")
+    monkeypatch.setattr(AR, "_disparar", disparar, raising=False)
+    monkeypatch.setattr(AR, "_esperar", esperar, raising=False)
+    esquecer = getattr(AR, "esquecer_fila", lambda: None)
+    esquecer()
+
+    def rodar():
+        n = 0
+        while disparos:
+            disparos.pop(0)()
+            n += 1
+        return n
+    rodar.disparos, rodar.esperas = disparos, esperas
+    rodar.segurar = lambda: modo.update(segurar=True)
+    yield rodar
+    esquecer()
 
 
 def _salvar(c, dono=CICLANO, **campos):
@@ -632,3 +676,193 @@ def test_o_aviso_de_sucesso_e_marcado_para_sumir(pagina, cliente, banco, relogio
     js = (RAIZ / "nexus" / "static" / "minha-equipe-notas.js").read_text(encoding="utf-8")
     assert "[data-me-some]" in js and "4000" in js and "history.replaceState" in js and "[data-me-aviso-x]" in js
     assert "transition" not in js and "animate" not in js
+
+
+# ── 10. salvar na hora, o livro grava por trás (Levi, 02/12/2026) ────────────────────────────────────────────────────
+ATRASO_S = 20           # o `publicar` no ar: listar os livros, conferir o "só cresce", o sync-xlsx e reler, ~20 s
+MARCA = "gravando…"
+
+
+def _publicar_contado(monkeypatch, falhas=()):
+    """O `publicar` da casa, contado; as primeiras chamadas levantam as exceções de `falhas` (o banco fora, a trava do
+    livro que só cresce com a listagem incompleta, a contagem que não bateu): nada é gravado nelas."""
+    real, chamadas = AR.livros.publicar, []
+
+    def publicar(livro, *a, **k):
+        chamadas.append(livro)
+        if len(chamadas) <= len(falhas):
+            raise falhas[len(chamadas) - 1]
+        return real(livro, *a, **k)
+    monkeypatch.setattr(AR.livros, "publicar", publicar)
+    return chamadas
+
+
+def _cartao(html, titulo):
+    """O cartão do kanban da nota com o `titulo` (o HTML dele), ou None."""
+    for col in _kanban(html).values():
+        for m in re.finditer(r'<button type="button" class="q-cartao mn-cartao[^"]*"[^>]*>.*?</button>', col, re.S):
+            if f">{titulo}</b>" in m.group(0):
+                return m.group(0)
+    return None
+
+
+def _fila(app):
+    return json.loads(AR.arquivo_da_fila(app.config).read_text(encoding="utf-8"))
+
+
+def test_salvar_responde_na_hora_e_grava_por_tras(pagina, cliente, banco, relogio, monkeypatch):
+    """O `publicar` dublado leva até `ATRASO_S` (o que o banco leva no ar), e o gravador é uma thread de verdade (pela
+    costura `_disparar`). O POST volta em menos de 300 ms, a página seguinte já mostra a nota com o "gravando…" e o banco
+    ainda não a tem; o banco respondeu, ela está nele e a marca sai."""
+    _responsavel(cliente, *BELTRANO)
+    real, liberar = AR.livros.publicar, threading.Event()
+
+    def publicar(*a, **k):
+        liberar.wait(ATRASO_S)
+        return real(*a, **k)
+    monkeypatch.setattr(AR.livros, "publicar", publicar)
+    threads = []
+
+    def disparar(fn, nome):
+        t = threading.Thread(target=fn, name=f"teste-{nome}", daemon=True)
+        threads.append(t)
+        t.start()
+    monkeypatch.setattr(AR, "_disparar", disparar, raising=False)
+    try:
+        t0 = time.perf_counter()
+        r = _salvar(cliente)
+        dt = time.perf_counter() - t0
+        assert r.status_code == 303
+        assert dt < 0.3, f"o POST levou {dt * 1000:.0f} ms com o publicar de {ATRASO_S} s"
+        html = cliente.get(r.headers["Location"]).get_data(as_text=True)
+        assert "Anotação salva." in html
+        cartao = _cartao(html, TITULO)
+        assert cartao and MARCA in cartao and "mn-cartao--gravando" in cartao
+        assert next(n for n in _dados(html)["notas"] if n["titulo"] == TITULO)["gravando"] is True
+        assert _linhas(banco) == [] and len(threads) == 1 and threads[0].is_alive()
+    finally:
+        liberar.set()
+        for t in threads:
+            t.join(10)
+    assert not threads[0].is_alive()
+    linhas = _linhas(banco)
+    assert len(linhas) == 1 and linhas[0]["evento"] == "criou"
+    cartao = _cartao(_html(cliente, responsavel=CICLANO), TITULO)
+    assert cartao and MARCA not in cartao and "mn-cartao--gravando" not in cartao
+
+
+def test_pendente_sobrevive_ao_reinicio(app, pagina, cliente, banco, relogio, gravador, tmp_path):
+    """A fila mora na memória E no disco (a pasta de dados do Nexus), só com as linhas já cifradas, como vão ao banco. O
+    reinício no meio perde a memória: no 1º uso (a página) ou no boot (`retomar`) as pendentes voltam do disco e o
+    gravador recomeça."""
+    app.config["NEXUS_DADOS"] = str(tmp_path / "dados")
+    _responsavel(cliente, *BELTRANO)
+    gravador.segurar()
+    _salvar(cliente)
+    assert _linhas(banco) == [] and len(gravador.disparos) == 1
+    fila = _fila(app)
+    assert len(fila["pendentes"]) == 1
+    linha = fila["pendentes"][0]["linha"]
+    assert list(linha) == list(AR.CAB) and linha["dados_cifrados"].startswith("cf1:")
+    bruto = AR.arquivo_da_fila(app.config).read_text(encoding="utf-8")
+    for claro in ("técnico do portão", "Ligar antes", "Beltrano", "beltrano@", "SP Norte 01"):
+        assert claro not in bruto, claro
+    # o reinício: a memória some (o disparo guardado era da thread que morreu junto)
+    AR.esquecer_fila()
+    gravador.disparos.clear()
+    html = _html(cliente, responsavel=CICLANO)
+    assert MARCA in (_cartao(html, TITULO) or "")
+    assert len(gravador.disparos) == 1                  # o 1º uso pôs o gravador de volta
+    gravador()
+    gravadas = _linhas(banco)
+    assert [(l["id"], l["dados_cifrados"]) for l in gravadas] == [(linha["id"], linha["dados_cifrados"])]
+    assert _fila(app)["pendentes"] == []
+    assert MARCA not in _cartao(_html(cliente, responsavel=CICLANO), TITULO)
+    # no boot (`campo.instalar` chama o `retomar`), sem esperar a página
+    _salvar(cliente, titulo="Depois do reinício")
+    AR.esquecer_fila()
+    gravador.disparos.clear()
+    AR.retomar(app)
+    assert len(gravador.disparos) == 1
+    gravador()
+    assert len(_linhas(banco)) == 2 and _fila(app)["pendentes"] == []
+
+
+def test_falha_de_banco_tenta_de_novo_sem_perder(app, pagina, cliente, banco, relogio, gravador, tmp_path, monkeypatch):
+    """O banco fora, a trava do livro que só cresce (a listagem incompleta) e a contagem que não bateu NÃO são recusa da
+    conferência: a linha fica na fila e no disco, a nota segue na página com o "gravando…", e o gravador tenta de novo com
+    a espera crescente (10 s, 30 s, 2 min, até 10 min)."""
+    import requests
+    app.config["NEXUS_DADOS"] = str(tmp_path / "dados")
+    _responsavel(cliente, *BELTRANO)
+    chamadas = _publicar_contado(monkeypatch, falhas=(
+        requests.ConnectionError("banco fora (teste)"), AR.livros.GravacaoRecusada("listagem incompleta (teste)"),
+        AR.livros.GravacaoErro("contagem diferente (teste)")))
+    no_disco = []
+
+    def esperar(s):
+        gravador.esperas.append(s)
+        no_disco.append(len(_fila(app)["pendentes"]))
+    monkeypatch.setattr(AR, "_esperar", esperar, raising=False)
+    gravador.segurar()
+    _salvar(cliente)
+    assert MARCA in (_cartao(_html(cliente, responsavel=CICLANO), TITULO) or "")
+    gravador()
+    assert gravador.esperas == [10, 30, 120] and no_disco == [1, 1, 1] and len(chamadas) == 4
+    assert AR.ESPERAS_S[-1] == 600
+    assert len(_linhas(banco)) == 1 and _fila(app)["pendentes"] == []
+    html = _html(cliente, responsavel=CICLANO)
+    assert MARCA not in _cartao(html, TITULO) and "não foi gravada" not in html
+
+
+def test_recusada_vira_aviso_de_erro_e_a_nota_some(app, pagina, cliente, banco, relogio, gravador):
+    """A edição passou pela cópia da página, mas, na hora de gravar, o livro relido diz que a nota foi excluída (por outro
+    Nexus: o PC e o servidor gravam o mesmo livro). A linha sai da fila sem ir ao banco e vira o aviso de erro na Minha
+    equipe do responsável dela (com o ×, como os erros de hoje), uma vez; a nota não finge estar no banco."""
+    _responsavel(cliente, *BELTRANO)
+    _salvar(cliente)                                    # gravada na hora
+    aid = _linhas(banco)[0]["anotacao_id"]
+    gravador.segurar()
+    r = _salvar(cliente, anotacao_id=aid, titulo="Chamar o eletricista")
+    html = cliente.get(r.headers["Location"]).get_data(as_text=True)
+    assert "Anotação salva." in html and MARCA in (_cartao(html, "Chamar o eletricista") or "")
+    # a exclusão gravada por outro Nexus, pelo caminho da casa
+    fora = AR.linha_do_evento(app.config, evento="excluiu", anotacao_id=aid, eid=uuid.uuid4().hex[:12],
+                              agora=AR._agora(), responsavel_pid=91, pessoa_id=None, pessoa_hmac="0" * 24,
+                              quem="Adm Teste", antes={"dia": HOJE, "turno": "manha", "usina_id": 1})
+    AR.acrescentar(app.config, [(fora, None)])
+    gravador()
+    assert [l["evento"] for l in _linhas(banco)] == ["criou", "excluiu"]
+    # o aviso é da Minha equipe do responsável da nota: a do Beltrano não o mostra (nem o consome)
+    assert "não foi gravada" not in _html(cliente, responsavel="Beltrano Supervisor")
+    html = _html(cliente, responsavel=CICLANO)
+    texto = 'A anotação "Chamar o eletricista" não foi gravada: esta anotação não existe mais nesta Minha equipe.'
+    aviso = _aviso(html, texto.replace('"', "&#34;"))
+    assert "pcm-aviso--critico" in aviso and 'role="alert"' in aviso and "data-me-aviso-x" in aviso
+    assert "data-me-some" not in aviso
+    assert _notas_no_kanban(html) == {} and "Chamar o eletricista" not in json.dumps(_dados(html), ensure_ascii=False)
+    # uma vez: a página seguinte não o traz de novo
+    assert "não foi gravada" not in _html(cliente, responsavel=CICLANO)
+
+
+def test_varias_pendentes_numa_publicacao_so(pagina, cliente, banco, relogio, gravador, monkeypatch):
+    """Criar duas, editar a 1ª (ainda pendente) e excluir a 2ª (ainda pendente): a página confere pela cópia (o livro mais
+    as pendentes), um gravador só é disparado, e ele grava as quatro linhas numa publicação, na ordem."""
+    _responsavel(cliente, *BELTRANO)
+    chamadas = _publicar_contado(monkeypatch)
+    gravador.segurar()
+    _salvar(cliente, titulo="Primeira")
+    _salvar(cliente, titulo="Segunda", turno="tarde")
+    ids = {n["titulo"]: n["id"] for n in _dados(_html(cliente, responsavel=CICLANO))["notas"]}
+    r = _salvar(cliente, anotacao_id=ids["Primeira"], titulo="Primeira editada")
+    assert "Anotação salva." in cliente.get(r.headers["Location"]).get_data(as_text=True)
+    r = cliente.post(EXCLUIR + "?" + urlencode(DONO), data={"anotacao_id": ids["Segunda"], "novo_id": uuid.uuid4().hex[:12]})
+    html = cliente.get(r.headers["Location"]).get_data(as_text=True)
+    assert "Anotação excluída." in html
+    assert _notas_no_kanban(html) == {"qua": [f"Anotação {MARCA} Manhã Altair · SP Norte 01 Primeira editada"]}
+    assert _linhas(banco) == [] and len(gravador.disparos) == 1 and chamadas == []
+    gravador()
+    assert chamadas == [AR.LIVRO]
+    assert [l["evento"] for l in _linhas(banco)] == ["criou", "criou", "editou", "excluiu"]
+    assert _notas_no_kanban(_html(cliente, responsavel=CICLANO)) == {
+        "qua": ["Anotação Manhã Altair · SP Norte 01 Primeira editada"]}

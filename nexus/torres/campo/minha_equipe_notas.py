@@ -15,7 +15,13 @@ As rotas moram debaixo de `/t/campo/responsaveis/equipe/` e herdam o portão da 
 de pessoa (Microsoft ou Fracttal), como o "Pedir a um setor": a senha de administrador não diz quem é a pessoa, e o evento
 leva quem fez. As anotações são do responsável da página (quem vê a Minha equipe dele vê as anotações dele); editar e
 excluir, o autor ou o administrador. O cliente nunca vê: 403. O POST de outro site é recusado (`_de_outro_site`, a régua
-de toda gravação do Nexus)."""
+de toda gravação do Nexus).
+
+Salvar e excluir respondem na hora (Levi, 02/12/2026: "demorou uns 20 segundos para salvar uma coisa que é pouco dado
+[...] tem que ser meio que instantâneo"): o POST confere pela cópia da página (o livro mais as pendentes) e põe a linha
+na fila do gravador por trás (`AR.enfileirar`); a página seguinte já mostra a nota, com o "gravando…" até o banco a ter.
+A recusa que só o livro relido vê (a nota que outro Nexus excluiu) volta como o aviso de erro desta página
+(`AR.avisos_de`)."""
 from __future__ import annotations
 
 import logging
@@ -89,7 +95,7 @@ def _para_tela(n: dict, nomes: dict, meu: str, admin: bool, hoje) -> dict:
             "autor": autor, "criada_txt": _quando_txt(n.get("criada_em")),
             "editada_txt": (f"editada por {n.get('editada_por') or 'alguém sem nome no registro'} em "
                             f"{_quando_txt(n['editada_em'])}") if n.get("editada_em") else "",
-            "pode": AR.pode_mexer(n, meu, admin)}
+            "pode": AR.pode_mexer(n, meu, admin), "gravando": bool(n.get("gravando"))}
 
 
 def _volta(fonte) -> list[tuple[str, str]]:
@@ -178,6 +184,12 @@ def contexto(cfg, nome: str, pid: int, minhas: list[dict], equipes: list[str], s
     except Exception as e:      # noqa: BLE001 — o livro fora (ou uma linha estranha): o aviso no lugar das notas
         _log.exception("Minha equipe: as anotações do responsável não abriram")
         out["erro"] = type(e).__name__
+    # as recusadas na hora de gravar, por trás: o aviso de erro desta Minha equipe, uma vez (o livro fora não o segura)
+    try:
+        out["avisos_gravacao"] = AR.avisos_de(cfg, pid)
+    except Exception:           # noqa: BLE001
+        _log.exception("Minha equipe: os avisos da gravação das anotações não abriram")
+        out["avisos_gravacao"] = []
     return out
 
 
@@ -244,21 +256,20 @@ def _id_do_form(v) -> str:
     return v if re.fullmatch(r"[0-9a-f]{12}", v) else ""
 
 
-def _conferir_dono(aid: str, pid: int, meu: str):
-    """A permissão de editar e excluir pelo livro RELIDO na hora de gravar: a anotação existe, é desta Minha equipe e quem
-    pede é o autor ou o administrador."""
-    def conferir(lidas):
-        n = AR.estado(current_app.config, lidas).get(aid)
-        if n is None or n.get("responsavel_pid") != pid:
-            raise AR.Recusada("Esta anotação não existe mais nesta Minha equipe: nada foi gravado.")
-        if not AR.pode_mexer(n, meu, bool(session.get("admin"))):
-            raise AR.Recusada("Só quem escreveu a anotação ou o administrador muda ou exclui: nada foi gravado.")
-    return conferir
+def _conferir_na_copia(cfg, copia: list[dict], aid: str, pid: int, meu: str, admin: bool) -> None:
+    """A permissão de editar e excluir pela cópia da página (o livro mais as pendentes: a nota criada há pouco, ainda na
+    fila, já se edita), sem esperar o banco. O gravador confere de novo no livro relido (`AR.conferir_dono`)."""
+    try:
+        AR.conferir_dono(cfg, aid, pid, meu, admin)(copia)
+    except AR.Recusada as e:
+        m = str(e)
+        raise AR.Recusada(f"{m[:1].upper()}{m[1:]}: nada foi gravado.") from None
 
 
 @bp.route("/responsaveis/equipe/notas/salvar", methods=["POST"])
 def responsaveis_equipe_notas_salvar():
-    """Cria a anotação (sem `anotacao_id`) ou edita (com ele). Volta à Minha equipe com o aviso de sempre."""
+    """Cria a anotação (sem `anotacao_id`) ou edita (com ele). Volta à Minha equipe com o aviso de sempre, na hora: a
+    linha vai para a fila do gravador por trás."""
     _portao_de_gravar()
     nome, pid, minhas = _dono()
     cfg = current_app.config
@@ -274,11 +285,13 @@ def responsaveis_equipe_notas_salvar():
         except Exception:       # noqa: BLE001 — sem o cadastro, a equipe vai sem id (não liga = vazio)
             nomes_equipe = {}
         campos = AR.validar(f, minhas, nomes_equipe, agora.astimezone(_BRT).date())
-        conferir = _conferir_dono(aid, pid, meu) if aid else None
+        admin = bool(session.get("admin"))
+        if aid:
+            _conferir_na_copia(cfg, AR.linhas(cfg), aid, pid, meu, admin)
         linha = AR.linha_do_evento(cfg, evento="editou" if aid else "criou", anotacao_id=aid or eid, eid=eid,
                                    agora=agora, responsavel_pid=pid, pessoa_id=pessoa_id, pessoa_hmac=meu, quem=quem,
                                    campos=campos)
-        AR.acrescentar(cfg, linha, conferir)
+        AR.enfileirar(cfg, linha, admin=admin)
     except AR.Recusada as e:
         return _voltar(nome, erro=str(e))
     except Exception as e:      # noqa: BLE001 — o banco que falhou na gravação: a página diz, nada some calado
@@ -300,12 +313,14 @@ def responsaveis_equipe_notas_excluir():
         meu, quem, pessoa_id = _quem()
         if not aid:
             raise AR.Recusada("Anotação desconhecida: nada foi excluído.")
-        conferir = _conferir_dono(aid, pid, meu)
-        # a linha do evento repete o dia, o turno e a usina da anotação: lida agora (a conferência relê na gravação)
-        antes = AR.estado(cfg, AR.linhas(cfg)).get(aid) or {}
+        admin = bool(session.get("admin"))
+        copia = AR.linhas(cfg)
+        _conferir_na_copia(cfg, copia, aid, pid, meu, admin)
+        # a linha do evento repete o dia, o turno e a usina da anotação, pela cópia (o gravador confere no livro relido)
+        antes = AR.estado(cfg, copia).get(aid) or {}
         linha = AR.linha_do_evento(cfg, evento="excluiu", anotacao_id=aid, eid=eid, agora=AR._agora(),
                                    responsavel_pid=pid, pessoa_id=pessoa_id, pessoa_hmac=meu, quem=quem, antes=antes)
-        AR.acrescentar(cfg, linha, conferir)
+        AR.enfileirar(cfg, linha, admin=admin)
     except AR.Recusada as e:
         return _voltar(nome, erro=str(e))
     except Exception as e:      # noqa: BLE001

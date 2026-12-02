@@ -19,6 +19,8 @@
 {% if n %}
 {% if n.aviso.ok %}<div class="pcm-aviso pcm-aviso--ok mn-aviso" role="status" data-me-some><i class="ph ph-check-circle" aria-hidden="true"></i><div>{{ n.aviso.ok }}</div></div>{% endif %}
 {% if n.aviso.erro %}<div class="pcm-aviso pcm-aviso--critico mn-aviso" role="alert"><i class="ph ph-warning-circle" aria-hidden="true"></i><div>{{ n.aviso.erro }}</div><button type="button" class="me-aviso-x" data-me-aviso-x aria-label="Fechar o aviso" title="Fechar">&times;</button></div>{% endif %}
+{# a anotação que o gravador por trás não gravou (a conferência recusou no livro relido, 02/12/2026): o erro de sempre #}
+{% for texto in n.avisos_gravacao %}<div class="pcm-aviso pcm-aviso--critico mn-aviso" role="alert"><i class="ph ph-warning-circle" aria-hidden="true"></i><div>{{ texto }}</div><button type="button" class="me-aviso-x" data-me-aviso-x aria-label="Fechar o aviso" title="Fechar">&times;</button></div>{% endfor %}
 {% if n.erro %}<p class="me-falha mn-falha" role="status">Não consegui ler as anotações do responsável agora ({{ n.erro }}): o resto da página segue.</p>{% endif %}
 
 {# o bloco de notas: preenchido pelo JS com o dado da anotação clicada (só textContent) #}
