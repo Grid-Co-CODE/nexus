@@ -36,6 +36,12 @@ if __name__ == "__main__":
     # ligados ANTES dos instalar_* abaixo, que já abrem laços que pedem ao Fracttal ao subir
     from nexus.casca import fracttal_conta
     fracttal_conta.ligar()
+    # o contador de pedidos ao banco (02/12/2026, a T.I.: "como se tivesse pedindo muitas vezes a mesma coisa"): só na
+    # memória, mostrado no Raio-X (nexus/casca/banco_conta.py)
+    from nexus.casca import banco_conta
+    from nexus.dados.conexao import base_de
+    banco_conta.configurar(base_de(app.config))
+    banco_conta.ligar()
     # a fila de subida (16/11/2026): as tarefas de aquecimento do boot uma depois da outra, e a pré-carga e o pré-filtro só
     # depois dela; ligada ANTES dos instalar_*, que abrem essas tarefas (nexus/casca/subida.py)
     from nexus.casca import subida

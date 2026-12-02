@@ -235,6 +235,44 @@
   {% else %}<p class="cad-vazio">Nenhuma tarefa de subida entrou na fila ainda.</p>{% endif %}
 </section>
 {% endif %}
+{# os pedidos do Nexus ao banco na última hora (02/12/2026, a T.I.: "como se tivesse pedindo muitas vezes a mesma
+   coisa"): só na memória, desde o último reinício (nexus/casca/banco_conta.py) #}
+{% if banco %}
+<section class="cad-secao" id="pedidos-ao-banco">
+  <h2>Pedidos ao banco, última hora</h2>
+  {% if not banco.total %}
+  <p class="cad-vazio">Nenhum pedido ao banco na última hora{% if not banco.ligado %} (a conta só liga no servidor){% endif %}.</p>
+  {% else %}
+  <div class="rx-kpis">
+    <div><p class="rx-tile-r">Pedidos</p><p class="rx-grande gc-num">{{ "{:,}".format(banco.total).replace(",", ".") }}</p></div>
+    <div><p class="rx-tile-r">Repetidos em menos de 1 min</p><p class="rx-grande gc-num">{{ "{:,}".format(banco.repetidos).replace(",", ".") }}</p></div>
+    <div><p class="rx-tile-r">Maior pico por minuto</p><p class="rx-grande gc-num">{{ banco.pico_minuto }}</p></div>
+    <div><p class="rx-tile-r">Recebido</p><p class="rx-grande gc-num">{{ "%.1f"|format(banco.mb)|replace(".", ",") }}<span class="rx-de"> MB</span></p></div>
+  </div>
+  <p class="cad-pe">Repetido é o pedido igual (o mesmo endereço, a mesma consulta e o mesmo corpo) a um que saiu há menos de 1 min. A conta é só deste processo, na memória: o reinício a zera.</p>
+  {% if banco.repetem %}
+  <h3 class="rx-sub">Quem mais repete</h3>
+  <div class="cad-rolagem cad-rolagem--secao"><table class="cad-tabela">
+    <thead><tr><th>Quem pede</th><th>Pedido</th><th>Repetidos</th><th>Pedidos</th><th>Tempo somado</th></tr></thead>
+    <tbody>{% for l in banco.repetem %}
+      <tr><td><span class="gc-dado">{{ l.origem }}</span></td><td><span class="gc-dado">{{ l.metodo }} {{ l.caminho }}</span></td>
+        <td class="num">{{ l.repetidos }}</td><td class="num">{{ l.pedidos }}</td><td class="num">{{ "%.1f"|format(l.segundos)|replace(".", ",") }} s</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  <h3 class="rx-sub">Os mais pedidos</h3>
+  <div class="cad-rolagem cad-rolagem--secao"><table class="cad-tabela">
+    <thead><tr><th>Quem pede</th><th>Pedido</th><th>Pedidos</th><th>Repetidos</th><th>Tempo somado</th><th>Recebido</th><th>Erros</th></tr></thead>
+    <tbody>{% for l in banco.linhas %}
+      <tr><td><span class="gc-dado">{{ l.origem }}</span></td><td><span class="gc-dado">{{ l.metodo }} {{ l.caminho }}</span></td>
+        <td class="num">{{ l.pedidos }}</td><td class="num">{{ l.repetidos }}</td><td class="num">{{ "%.1f"|format(l.segundos)|replace(".", ",") }} s</td>
+        <td class="num">{{ "%.1f"|format(l.mb)|replace(".", ",") }} MB</td><td class="num">{{ l.erros }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</section>
+{% endif %}
+
 <section class="cad-secao">
   <h2>Pedidos em andamento, do mais antigo</h2>
   {% if threads_atrasado %}<p class="cad-pe">A lista de threads não respondeu em {{ "%g"|format(prazo_memoria) }} s: a máquina está esperando o disco (o swap).{% if threads_quando %} Abaixo, a das {{ threads_quando }} (os tempos são daquela hora).{% else %} Ainda não há uma lista anterior.{% endif %}</p>{% endif %}

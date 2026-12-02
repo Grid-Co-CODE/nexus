@@ -55,7 +55,7 @@ def main() -> int:
         # `ativos_central`, a `os_central`, o `catalogos`, o `api`...). Antes o clone só carregava no 1º pedido ao /os/; agora o
         # `servir.py` o importa na subida, e um clone quebrado que o portão não pegasse deixaria o serviço caindo em laço. Só
         # importa, sem ligar: nenhum laço abre aqui (31/10/2026, revisão final)
-        from nexus.casca import fracttal_conta, uso_os            # noqa: F401
+        from nexus.casca import banco_conta, fracttal_conta, uso_os            # noqa: F401
         from nexus.torres.oscreator import ponte
         for nome_do_leitor in ponte.LEITORES_DO_CLONE:
             ponte.modulo_do_clone(nome_do_leitor)

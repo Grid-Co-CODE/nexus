@@ -1530,6 +1530,17 @@ def parecer(pedidos, threads: int, teto, maquina, travamentos, relatorios) -> di
     return {"tom": tom, "titulo": titulo, "itens": itens}
 
 
+def _pedidos_ao_banco() -> dict | None:
+    """A última hora de pedidos do Nexus ao banco (`banco_conta`, 02/12/2026), ou None se a conta quebrar (vai ao log; a
+    página abre igual)."""
+    try:
+        from . import banco_conta
+        return banco_conta.instantaneo()
+    except Exception:                                   # noqa: BLE001 - a seção nunca derruba o Raio-X
+        log.exception("Raio-X: não consegui montar os pedidos ao banco")
+        return None
+
+
 def registrar_raio_x(bp) -> None:
     @bp.route("/raio-x")
     def raio_x():
@@ -1556,7 +1567,7 @@ def registrar_raio_x(bp) -> None:
                                threads_atrasado=threads_atrasado,
                                threads_quando=lista.get("anterior_quando") if threads_atrasado else None,
                                travamentos=travamentos, abas=ABAS, aba=aba, subida=_fila_de_subida(),
-                               como_atualiza=_diagnostico_do_deploy(),
+                               como_atualiza=_diagnostico_do_deploy(), banco=_pedidos_ao_banco(),
                                # nos testes a medida não dispara (a thread dela, andando pelo disco, entrava na conta do
                                # processador por thread dos outros testes)
                                disco=_DISCO["medida"] if app.config.get("TESTING") else _disco(),
