@@ -37,6 +37,7 @@ ERRO_SEM_SUB = "Adicione ao menos uma subtarefa no Passo 3."
 ERRO_SEM_RESP = "Escolha o responsável."
 ERRO_FUTURO = "Data do evento não aceita futuro — é quando aconteceu."
 ERRO_DATA = "Data inválida."
+ERRO_TEMPO = "Tempo estimado inválido: use HH:mm, de 00:01 a 23:59."
 # as subtarefas com que o Criar OS do zero abre (Levi, 25/10/2026: "quero que essas subtarefas já fiquem como padrão na
 # parte de criação de OS do zero!"); a pessoa edita, tira ou põe mais. As mesmas palavras da BASE do `solic_spec`: a
 # "Descreva a atividade realizada" é a que a página da OS da Engenharia lê nas OS filhas (Demais respostas do técnico)
@@ -250,6 +251,16 @@ def montar_payload(corpo: dict, assets: list, imagens: dict | None = None, frase
         return "", (), {}, ERRO_DATA
     if event > dt.datetime.now(BRT) + _FOLGA_FUTURO:                 # travar_no_passado: o incidente já aconteceu
         return "", (), {}, ERRO_FUTURO
+    # o TEMPO ESTIMADO da tarefa (02/12/2026, Levi: "Tempo estimado da tarefa em criar OS do zero no OS Creator ao lado da
+    # data programada!"), em segundos, o mesmo campo da Fila do PCM: None = a pessoa não mexeu e vale o de sempre do
+    # `create_os_rpc` (10 min, a janela de 20); com ele, a duração e o fim da janela da programação saem dele
+    duracao = corpo.get("duracao")
+    if duracao is not None and duracao != "":
+        duracao = _int_ou_none(duracao)
+        if duracao is None or not 60 <= duracao < 24 * 3600:
+            return "", (), {}, ERRO_TEMPO
+    else:
+        duracao = None
     agrupar = bool(corpo.get("agrupar")) and len(ativos) > 1         # o checkbox só existe com mais de um ativo
     os_pai = corpo.get("os_pai")
     id_parent = _int_ou_none(os_pai.get("id")) if isinstance(os_pai, dict) else _int_ou_none(os_pai)
@@ -282,11 +293,11 @@ def montar_payload(corpo: dict, assets: list, imagens: dict | None = None, frase
     if agrupar:                                                       # app.py:999-1003
         args = (ativos, desc, tipo_txt, subs, etiqueta, nome_resp, id_personnel, etiqueta_ids, obs)
         kwargs = {"tipo": tipo_dict, "event_date": event, "id_parent": id_parent,
-                  "imagens_por_ativo": imagens_por_ativo, "prog_date": prog, "por_ativo": por_ativo}
+                  "imagens_por_ativo": imagens_por_ativo, "prog_date": prog, "por_ativo": por_ativo, "duracao": duracao}
         return "agrupada", args, kwargs, ""
     args = (ativos, desc, tipo_txt, subs, etiqueta, code_resp, nome_resp, id_personnel, etiqueta_ids, obs)   # app.py:1009-1011
     kwargs = {"tipo": tipo_dict, "finalizar": finalizar, "event_date": event, "id_parent": id_parent,
-              "imagens_por_ativo": imagens_por_ativo, "prog_date": prog, "por_ativo": por_ativo}
+              "imagens_por_ativo": imagens_por_ativo, "prog_date": prog, "por_ativo": por_ativo, "duracao": duracao}
     return "bulk", args, kwargs, ""
 
 

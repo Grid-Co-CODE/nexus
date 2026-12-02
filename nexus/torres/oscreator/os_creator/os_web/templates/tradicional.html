@@ -8,7 +8,7 @@
    2 Detalhes da Tarefa (steps/step2.py: cards "Detalhes da OS" e "Classificação"), 3 Sub tarefas (steps/step3.py) e
    4 Responsável (app.py::ResponsavelDialog, um diálogo — aqui um modal), com "Esta tarefa já foi realizada?" (steps/finalizar.py),
    "Agrupar em UMA OS com várias tarefas" e a OS pai (steps/ospai.py). O diálogo de imagens por ativo é o PerfAnexoDialog. #}
-<section class="os-pagina" id="trad" data-agora="{{ agora }}" data-programada="{{ programada }}" data-crit-default="{{ crit_default }}" data-subs-padrao='{{ subs_padrao|tojson }}'>
+<section class="os-pagina" id="trad" data-agora="{{ agora }}" data-programada="{{ programada }}" data-crit-default="{{ crit_default }}" data-tempo-padrao="{{ tempo_padrao }}" data-subs-padrao='{{ subs_padrao|tojson }}'>
   {# a sugestão pelo endereço (25/10/2026): o "Criar OS" da OS do Quadro da equipe da Engenharia abre esta tela com o
      ativo dela marcado, a data do incidente dela e ela como OS pai no Passo 1, ao lado das datas desde 26/10/2026
      (`tradicional_web.sugestao`, a mesma da Nova solicitação); a pessoa pode trocar tudo #}
@@ -54,6 +54,13 @@
         <span class="trad-dt-agora"><input id="dt_prog" type="datetime-local" value="{{ sug.data or agora }}" max="{{ agora }}" title="Data do evento não aceita futuro — é quando aconteceu."><button type="button" class="os-btn secondary" id="b_agora">Agora</button></span></label>
       <label class="os-campo"><span class="os-lbl">Data programada <small>(quando executar)</small></span>
         <input id="dt_exec" type="datetime-local" value="{{ programada }}"></label>
+      {# o tempo estimado da tarefa ao lado da programada (02/12/2026, Levi: "Tempo estimado da tarefa em criar OS do zero no
+         OS Creator ao lado da data programada!"): o HH:mm da Fila do PCM, a seta de 30 em 30 min; sem mexer, o de sempre #}
+      <div class="os-campo"><label class="os-lbl" for="tempo_est">Tempo estimado <small>(HH:mm)</small></label>
+        <span class="trad-tempo" title="Quanto a tarefa deve durar (HH:mm). A seta anda de 30 em 30 minutos.">
+          <input id="tempo_est" type="text" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="Tempo estimado da tarefa (HH:mm)">
+          <span class="tp-setas"><button type="button" class="tp-b" data-passo="1" tabindex="-1" aria-label="Mais 30 minutos"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
+            <button type="button" class="tp-b" data-passo="-1" tabindex="-1" aria-label="Menos 30 minutos"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></span></span></div>
       <div class="os-campo"><label class="os-lbl" for="ospai_in">OS pai <small>(opcional — ela depende de outra OS?)</small></label>
         <div class="trad-ospai">
           <input id="ospai_in" type="text" placeholder="Selecione a OS pai (nº) — opcional" title="Opcional: vincula esta OS a uma OS pai. Digite o número e escolha." autocomplete="off" inputmode="numeric">

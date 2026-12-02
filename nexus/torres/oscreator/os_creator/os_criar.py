@@ -704,7 +704,7 @@ def create_work_orders_bulk(assets: list, description: str, task_type: str, subt
                             etiqueta_ids: list = None, note: str = "", tipo: dict = None,
                             finalizar: dict = None, event_date=None, id_parent=None,
                             imagens_por_ativo: dict = None, por_ativo: dict = None,
-                            falha: dict = None, prog_date=None) -> list:
+                            falha: dict = None, prog_date=None, duracao: int = None) -> list:
     """Cria N OS (uma por ativo). Fase 1: cria a tarefa pendente (create_os_rpc). Fase 2 (se
     id_responsible): converte em WO numerada + atribui o responsável. Fase 3 (se etiqueta_ids):
     aplica as etiquetas na WO. Fase 4 (se imagens_por_ativo): anexa as imagens em cada OS.
@@ -727,7 +727,8 @@ def create_work_orders_bulk(assets: list, description: str, task_type: str, subt
             os_ = api.create_os_rpc(asset, desc_i, task_type, subtasks,
                                 requested_by=responsible_name, etiqueta=etiqueta, note=note_i,
                                 tipo=tipo, event_date=event_date, finalizar=finalizar,
-                                id_parent=id_parent, falha=falha, prog_date=prog_date)
+                                id_parent=id_parent, falha=falha, prog_date=prog_date,
+                                duracao=duracao)          # o Tempo estimado do Criar OS do zero (02/12/2026); None = o de sempre
             fase1.append({"code": code, "ok": True, "os": os_})
         except FracttalError as e:
             fase1.append({"code": code, "ok": False, "erro": str(e)})
@@ -763,7 +764,7 @@ def create_work_orders_agrupada(assets: list, description: str, task_type: str, 
                                 id_responsible=None, etiqueta_ids: list = None, note: str = "",
                                 tipo: dict = None, event_date=None, id_parent=None,
                                 imagens_por_ativo: dict = None, por_ativo: dict = None,
-                                falha: dict = None, prog_date=None) -> dict:
+                                falha: dict = None, prog_date=None, duracao: int = None) -> dict:
     """UMA OS com VÁRIAS tarefas — cada ativo marcado vira uma tarefa dentro da mesma OS.
 
     Levi, 31/08: é a lógica que o Performance já tinha ("Agrupar em UMA OS com várias tarefas") e
@@ -794,7 +795,8 @@ def create_work_orders_agrupada(assets: list, description: str, task_type: str, 
             r = api.create_os_rpc(asset, ov.get("description", description), task_type, subtasks,
                               requested_by=responsible_name, etiqueta=etiqueta,
                               note=ov.get("note", note), tipo=tipo, event_date=event_date,
-                              id_parent=id_parent, falha=falha, prog_date=prog_date)
+                              id_parent=id_parent, falha=falha, prog_date=prog_date,
+                              duracao=duracao)            # o Tempo estimado de cada tarefa (02/12/2026); None = o de sempre
             if r.get("id_task"):
                 id_tasks.append(r["id_task"])
                 por_task[r["id_task"]] = asset.get("code")

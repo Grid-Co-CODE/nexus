@@ -48,7 +48,14 @@ body.os-form textarea:focus{outline:none;border-color:var(--f-green)}
 .trad-ospai-item{padding:5px 8px;border-radius:6px;cursor:pointer;color:var(--txt);font-size:13px}.trad-ospai-item:hover{background:var(--f-input)}
 /* 26/10/2026: as duas datas e a OS pai numa linha só (no celular, uma embaixo da outra); as etiquetas marcadas embaixo
    da busca, cada uma um botão com o x para tirar (a lista só aparece ao pesquisar) */
-.trad-linha3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.trad-linha3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto minmax(0,1fr);gap:12px}
+/* o Tempo estimado (02/12/2026), ao lado da Data programada: o HH:mm e as duas setas, como na Fila do PCM */
+.trad-tempo{display:inline-flex;align-items:center;gap:6px}
+.trad-tempo input{width:76px;text-align:center}
+.trad-tempo .tp-setas{display:inline-flex;flex-direction:column;gap:2px}
+.trad-tempo .tp-b{width:24px;height:16px;padding:0;border:1px solid var(--f-border);border-radius:4px;background:var(--f-input);
+  color:var(--muted2);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.trad-tempo .tp-b:hover{border-color:var(--f-green);color:var(--txt)}
 @media (max-width:900px){.trad-linha3{grid-template-columns:1fr}}
 .trad-etiq-marcadas{display:flex;flex-wrap:wrap;gap:6px}.trad-etiq-marcadas:empty{display:none}
 /* imagens: botões, grade de 3 miniaturas (150px), nome editável e Remover */

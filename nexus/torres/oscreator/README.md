@@ -1188,6 +1188,17 @@ inversor ficará Inversor 1.1 ...)] - Título"; "5 - Abaixo de classificação a
   OS pai digitada e não escolhida); "[Usina] - Limpeza da subestação"; sem rolagem lateral. No oem, o
   `test_os_web_tradicional.py` cobra os textos novos (cópia de trabalho; sem commit lá).
 
+## Criar OS do zero: o Tempo estimado ao lado da Data programada (02/12/2026)
+
+Levi: "Tempo estimado da tarefa em criar OS do zero no OS Creator ao lado da data programada!". Na linha das datas, entre a
+Data programada e a OS pai, o campo HH:mm da Fila do PCM (a seta anda de 30 em 30 min, piso de 15 min, teto 23:30; o que
+não é horário volta ao que era). Começa no de sempre (10 min, `api.DURACAO_OS_AVULSA`) e só vai ao servidor se a pessoa
+mexer (`duracao`, em segundos; sem ele, o `create_os_rpc` faz o de sempre: 10 min e a janela de 20). Com ele, cada OS, ou
+cada tarefa da OS agrupada, nasce com esse tempo, e a janela da programação termina nele (`tradicional_web.montar_payload`
+→ `create_work_orders_bulk` / `create_work_orders_agrupada` → `create_os_rpc`, o caminho da Fila desde 21/10/2026). A
+confirmação diz o tempo; a OS seguinte volta ao de sempre. Fora de 00:01 a 23:59, o servidor recusa
+(`ERRO_TEMPO`). No celular, cada campo numa linha. Prova: `tests/test_oscreator_criar_os_tempo_02_12.py`.
+
 ## Clonagem de planos: a Noite (17:00) na programação em massa (28/10/2026)
 
 Levi: "Em OS Creator > PCM > Clonagem de Planos > Em 'Plano de tarefas' quero a opção Noite 17:00". Na "Programação em

@@ -43,6 +43,10 @@
   // ═══ Passo 1 — Step1 ═══
   const cbCli = $('cb_cliente'), cbUsi = $('cb_usina'), cbTipo = $('cb_tipo'), busca = $('busca'), tbody = $('tbody'), hint = $('hint');
   const dtProg = $('dt_prog'), dtExec = $('dt_exec');
+  // o Tempo estimado (02/12/2026): o HH:mm da Fila do PCM; começa no de sempre e só vai se a pessoa mexer
+  const tempoEst = $('tempo_est'), tempoSetas = tempoEst.parentNode.querySelectorAll('.tp-b');
+  const TEMPO_PADRAO = Math.floor((Number(root.dataset.tempoPadrao) || 600) / 60);
+  let tempoMin = TEMPO_PADRAO;
   let assets = [];                    // ativos da usina atual (Step1._assets, já filtrado por cliente/usina)
   const marcados = new Map();         // id -> ativo: persiste entre filtros E entre usinas (Step1._checked)
   // 10 em 10 (Levi, 22/09): so a EXIBICAO; o marcado continua valendo fora da tela
@@ -413,6 +417,7 @@
              id_c1: cbC1.value || null, desc_c1: opt(cbC1), id_c2: cbC2.value || null, desc_c2: opt(cbC2)},
       etiquetas: labels.filter((l) => etiqMarcadas.has(l.id)).map((l) => ({id: l.id, description: l.description})),
       subs: subtarefas(), event: dtProg.value, prog: dtExec.value,
+      duracao: tempoMin !== TEMPO_PADRAO ? tempoMin * 60 : null,       // sem mexer: o de sempre do servidor (10 min)
       responsavel: {id_personnel: pessoaSel.id_personnel, name: pessoaSel.name, code: pessoaSel.code},
       os_pai: ospaiSel, agrupar: agrupar, finalizar: finalizar,
     };
@@ -423,7 +428,8 @@
     const extra = finalizar ? '\nA OS nasce já realizada (' + (finalizar.to_in_review ? 'Verificação' : 'Finalizados') + ').' : '';
     const usinas = usinasMarcadas().size > 1
       ? '\n\nATENÇÃO: os ativos são de ' + usinasMarcadas().size + ' usinas diferentes:\n- ' + textoUsinas('\n- ') : '';
-    if (!confirm(frase + extra + (ospaiSel ? '\nOS pai: ' + ospaiSel.folio + '.' : '') + usinas + '\n\nContinuar?')) return;
+    const tempoTxt = '\nTempo estimado: ' + hhmm(tempoMin) + (agrupar ? ' por tarefa.' : ' por OS.');
+    if (!confirm(frase + extra + tempoTxt + (ospaiSel ? '\nOS pai: ' + ospaiSel.folio + '.' : '') + usinas + '\n\nContinuar?')) return;
     bGerar.disabled = true; bCancel.disabled = true; erroModal('');
     const rotulo = bGerar.textContent; bGerar.textContent = 'Gerando…';
     try {
@@ -444,12 +450,41 @@
     finally { bGerar.disabled = false; bGerar.textContent = rotulo; bCancel.disabled = false; }
   }
   bGerar.onclick = gerar;
+
+  // ── o tempo estimado: o HH:mm da Fila do PCM (solic_fila.js: lerTempo, hhmm, passoTempo) ──
+  const p2t = (n) => (n < 10 ? '0' : '') + n;
+  function hhmm(min) { const t = Math.max(0, Math.min(min, 23 * 60 + 59)); return p2t(Math.floor(t / 60)) + ':' + p2t(t % 60); }
+  function lerTempo(txt) {                                   // "01:30" (ou "1:30", "0130") → minutos; null se não é tempo
+    const m = /^\s*(\d{1,2}):?(\d{2})\s*$/.exec(txt || '');
+    if (!m) return null;
+    const h = Number(m[1]), mi = Number(m[2]), t = h * 60 + mi;
+    return (h <= 23 && mi <= 59 && t > 0) ? t : null;
+  }
+  // vai para o múltiplo de 30 seguinte NA DIREÇÃO do passo (01:10 sobe para 01:30 e desce para 01:00); piso de 15 min (ou
+  // o atual, se for menor); para em 23:30; no limite não anda
+  function passoTempo(m, passos) {
+    const PASSO = 30, TETO = 23 * 60 + 30;
+    let novo = passos > 0 ? (Math.floor(m / PASSO) + 1) * PASSO : (Math.floor((m + PASSO - 1) / PASSO) - 1) * PASSO;
+    novo = Math.max(Math.min(15, m) || 15, Math.min(TETO, novo));
+    if ((passos > 0 && novo < m) || (passos < 0 && novo > m)) novo = m;
+    return novo;
+  }
+  function andarTempo(passos) { tempoMin = passoTempo(tempoMin, passos); tempoEst.value = hhmm(tempoMin); }
+  tempoEst.value = hhmm(tempoMin);
+  tempoEst.addEventListener('input', () => { const m = lerTempo(tempoEst.value); if (m != null) tempoMin = m; });
+  tempoEst.addEventListener('change', () => { tempoEst.value = hhmm(tempoMin); });   // o que não é tempo volta ao que era
+  tempoEst.addEventListener('keydown', (e) => {
+    const passos = {ArrowUp: 1, PageUp: 1, ArrowDown: -1, PageDown: -1}[e.key];
+    if (passos) { e.preventDefault(); andarTempo(passos); }
+  });
+  tempoSetas.forEach((b) => b.addEventListener('click', () => andarTempo(Number(b.dataset.passo))));
   modal.addEventListener('click', (ev) => { if (ev.target.hasAttribute('data-fechar') && !bCancel.disabled) fecharModal(); });
 
   function novaOs() {                                         // MainWindow.nova_os: reset dos três passos
     marcados.clear();
     imgs.forEach((lista) => lista.forEach((im) => { if (im.url) URL.revokeObjectURL(im.url); })); imgs.clear();
     dtProg.value = agoraLocal(); progTocada = false; dtExec.value = amanhaLocal();
+    tempoMin = TEMPO_PADRAO; tempoEst.value = hhmm(tempoMin);   // a OS seguinte volta ao tempo de sempre
     busca.value = ''; cbCli.value = ''; onCliente();
     desc.value = ''; obs.value = ''; previaDesc();
     etiqMarcadas.clear(); etiqBusca.value = ''; filtrarEtiq();
