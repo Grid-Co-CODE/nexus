@@ -1,12 +1,15 @@
-"""As Anotações do responsável da Minha equipe (01/12/2026): o contexto da página (a faixa acima do kanban, o lembrete no
-cabeçalho, a janela da anotação) e as rotas (salvar, excluir, histórico). O livro e as contas puras moram em
-`nexus/campo/anotacoes_responsavel.py`; a página, em `minha_equipe_tela.py` (que só chama `contexto` e `barra`).
+"""As Anotações do responsável da Minha equipe (01/12/2026): o contexto da página (as notas no topo da coluna do dia no
+kanban, o lembrete no cabeçalho, a janela da anotação) e as rotas (salvar, excluir, histórico). O livro e as contas
+puras moram em `nexus/campo/anotacoes_responsavel.py`; a página, em `minha_equipe_tela.py` (que só chama `contexto` e
+`barra`).
 
 Levi, 01/12/2026: "o cara bota lá a equipe, a usina e um título só. Se ele quiser, ele coloca alguma observação também
 [...] a gente pode incluir como notas do supervisor, que ficaria em cima na parte da programação, tá? Ocupando menos
 espaço, mostrando só o título. E aí, quando ele clica, aparece mesmo um formatinho de nota, de um bloco de notas bem legal
 [...] anotações do responsável"; "vai aparecer ali naquele espaço vazio, paralelo à equipe [...] extremo lado direito,
-[...] um lembrete para ele, daquela atividade".
+[...] um lembrete para ele, daquela atividade". Levi, 02/12/2026 (a faixa acima do kanban saiu): "eu queria não que ela
+aparecesse uma barra em cima dos dias. Eu queria que ela entrasse, entre aspas, na programação semanal e ela ficasse ali
+no topo [...] Fica na mesma estrutura do Kanban. Vai entrar dentro do Kanban, na verdade".
 
 As rotas moram debaixo de `/t/campo/responsaveis/equipe/` e herdam o portão da Visão do responsável. Gravar exige o login
 de pessoa (Microsoft ou Fracttal), como o "Pedir a um setor": a senha de administrador não diz quem é a pessoa, e o evento
@@ -18,7 +21,7 @@ from __future__ import annotations
 import logging
 import re
 import uuid
-from datetime import timedelta, timezone
+from datetime import date, timedelta, timezone
 from urllib.parse import urlencode
 
 from flask import abort, current_app, make_response, redirect, render_template, request, session
@@ -28,6 +31,8 @@ from ...auth.origem import de_outro_site
 from ...campo import anotacoes_responsavel as AR
 from ...campo import minha_equipe as ME
 from ...campo import responsaveis as campo_resp
+from ...pcm import historico_banco as HB
+from ...pcm import quadro as Q
 from ...prefixo import na_raiz
 from . import bp
 
@@ -37,7 +42,7 @@ CAMINHO = "/t/campo/responsaveis/equipe"
 # o motivo do formulário apagado (o mesmo do "Pedir a um setor": a senha de administrador não diz quem é a pessoa)
 SEM_LOGIN = "Anotar exige o login de pessoa (Microsoft ou Fracttal)"
 AVISO = "minha_equipe_notas_aviso"         # o ok ou o erro do salvar e do excluir, na sessão: só desta página
-CONFIRMA_EXCLUIR = "Excluir esta anotação? Ela sai da faixa e do histórico."
+CONFIRMA_EXCLUIR = "Excluir esta anotação? Ela sai da programação e do histórico."
 # os filtros que voltam com a Minha equipe depois de salvar (os mesmos do "Voltar para a programação")
 _VOLTA = ("semana", "rodada", "equipe", "usina", "q")
 # o que a barra de filtros tira junto ao tirar um filtro (o aviso do Gravar e o "mostrar todas" eram da página de antes)
@@ -102,18 +107,62 @@ def barra() -> dict:
     return {"sem_equipe": url_sem("equipe"), "sem_usina": url_sem("usina"), "limpar": url_sem("equipe", "usina")}
 
 
-def contexto(cfg, nome: str, pid: int, minhas: list[dict], equipes: list[str]) -> dict:
-    """O que a página leva das anotações do responsável `nome` (pessoa `pid`): a faixa (de hoje em diante, agrupada por
-    dia), o lembrete do turno de agora, o dado do JS (as de ontem em diante, para o lembrete conferir o turno no
-    navegador), a janela do formulário e o aviso do último salvar. O livro que não abre vira o aviso da faixa (a regra 13:
-    o resto da página segue), nunca um 500."""
+def no_kanban(notas: list[dict], seg, colunas: list[str]) -> dict[str, list[dict]]:
+    """As notas no topo da coluna do dia delas (Levi, 02/12/2026: "ela ficasse ali no topo"): {o dia da coluna ("seg"...):
+    [as notas, na ordem em que vieram]}. `seg` = a segunda da semana mostrada; `colunas` = os dias das colunas do kanban
+    (o `id` de cada uma, os de `pcm.quadro.DIAS`). A chave é o dia da COLUNA, e não a data, porque o kanban (que é o do
+    Quadro do PCM) só conhece o `c.id`.
+    - a nota de fora da semana mostrada não entra (fica no histórico; a do futuro aparece quando a semana dela for a
+      mostrada);
+    - o dia sem coluna (o sábado e o domingo da semana de segunda a sexta, ou o dia sem tarefa nenhuma na semana, que o
+      Quadro não desenha) vai no topo da última coluna antes dele, ou da primeira se não há nenhuma antes, com o dia
+      escrito no cartão (`outro_dia`, "sáb 10/10"); na coluna dela, `outro_dia` fica vazio."""
+    if seg is None or not colunas:
+        return {}
+    data_de = {d: seg + timedelta(days=Q.DIAS.index(d)) for d in colunas if d in Q.DIAS}
+    ordem = sorted(data_de, key=data_de.get)
+    if not ordem:
+        return {}
+    coluna_do_dia = {v: k for k, v in data_de.items()}
+    fim = seg + timedelta(days=6)
+    out: dict[str, list[dict]] = {}
+    for x in notas:
+        try:
+            dia = date.fromisoformat(str(x.get("dia") or ""))
+        except ValueError:
+            continue
+        if not seg <= dia <= fim:
+            continue
+        col, outro = coluna_do_dia.get(dia), ""
+        if col is None:
+            antes = [d for d in ordem if data_de[d] < dia]
+            col, outro = (antes[-1] if antes else ordem[0]), _dia_txt(dia)
+        out.setdefault(col, []).append(dict(x, outro_dia=outro))
+    return out
+
+
+def _segunda(sem) -> date | None:
+    """A segunda da semana mostrada (`sem["week"]`, "2026-W41"); sem semana (o Quadro que não abriu), nada."""
+    try:
+        return HB.segunda((sem or {}).get("week") or "")
+    except ValueError:
+        return None
+
+
+def contexto(cfg, nome: str, pid: int, minhas: list[dict], equipes: list[str], sem: dict | None = None,
+             quadro: dict | None = None) -> dict:
+    """O que a página leva das anotações do responsável `nome` (pessoa `pid`): as notas no topo da coluna do dia no
+    kanban da semana mostrada (`sem`, `quadro`: a semana e o kanban do Quadro, o `q` da página; `por_dia`, que a página
+    passa ao kanban como `me_notas_por_dia`), o lembrete do turno de agora, o dado do JS (as de ontem em diante, para o lembrete conferir o
+    turno no navegador, e as do kanban, para o clique), a janela do formulário e o aviso do último salvar. O livro que não
+    abre vira o aviso no lugar das notas (a regra 13: o resto da página segue), nunca um 500."""
     agora = AR._agora()
     hoje = agora.astimezone(_BRT).date()
     _dia_t, turno_t = AR.turno_de(agora)
     meu, admin = _meu_hmac(), bool(session.get("admin"))
     nomes = {u["usina_id"]: u["usina"] for u in minhas}
     q = urlencode({"responsavel": nome})
-    out = {"faixa": [], "lembrete": [], "dados": {"notas": [], "regua": [list(t) for t in AR.REGUA]},
+    out = {"por_dia": {}, "lembrete": [], "dados": {"notas": [], "regua": [list(t) for t in AR.REGUA]},
            "erro": "", "aviso": session.pop(AVISO, None) or {}, "tem_login": bool(meu), "sem_login": SEM_LOGIN,
            "turnos": AR.TURNOS, "turno_agora": turno_t, "hoje": hoje.isoformat(), "novo_id": uuid.uuid4().hex[:12],
            # o Excluir leva o código dele: com o mesmo do Salvar, o 2º envio da mesma página seria tomado por repetido
@@ -123,30 +172,28 @@ def contexto(cfg, nome: str, pid: int, minhas: list[dict], equipes: list[str]) -
            "equipe_max": AR.EQUIPE_MAX, "volta": _volta(request.args), "confirma_excluir": CONFIRMA_EXCLUIR,
            "url_salvar": f"{CAMINHO}/notas/salvar?{q}", "url_excluir": f"{CAMINHO}/notas/excluir?{q}",
            "url_historico": f"{CAMINHO}/notas/historico?{q}"}
+    colunas = [c.get("id") for c in (quadro or {}).get("colunas") or []]
     try:
-        out.update(_anotacoes(cfg, pid, nomes, meu, admin, agora, hoje))
-    except Exception as e:      # noqa: BLE001 — o livro fora (ou uma linha estranha): a faixa avisa, a página abre
+        out.update(_anotacoes(cfg, pid, nomes, meu, admin, agora, hoje, _segunda(sem), colunas))
+    except Exception as e:      # noqa: BLE001 — o livro fora (ou uma linha estranha): o aviso no lugar das notas
         _log.exception("Minha equipe: as anotações do responsável não abriram")
         out["erro"] = type(e).__name__
     return out
 
 
-def _anotacoes(cfg, pid, nomes, meu, admin, agora, hoje) -> dict:
-    """A faixa (agrupada por dia), o lembrete e o dado do JS das anotações do responsável `pid`."""
+def _anotacoes(cfg, pid, nomes, meu, admin, agora, hoje, seg, colunas) -> dict:
+    """As notas do kanban (por dia da coluna), o lembrete e o dado do JS das anotações do responsável `pid`."""
     todas = AR.estado(cfg, AR.linhas(cfg))
-    dele = [n for n in todas.values() if n.get("responsavel_pid") == pid]
+    dele = sorted((n for n in todas.values() if n.get("responsavel_pid") == pid), key=AR._chave_ordem)
     tela = {n["id"]: _para_tela(n, nomes, meu, admin, hoje) for n in dele}
     lembrete = [tela[n["id"]] for n in AR.lembrete(dele, agora)]
     agora_ids = {x["id"] for x in lembrete}
-    grupos: list[dict] = []
-    for n in AR.faixa(dele, hoje):
-        x = dict(tela[n["id"]], agora=n["id"] in agora_ids)
-        if not grupos or grupos[-1]["dia"] != x["dia"]:
-            grupos.append({"dia": x["dia"], "rotulo": x["dia_txt"], "notas": []})
-        grupos[-1]["notas"].append(x)
+    # a do turno de agora fica destacada no kanban, como era na faixa (o JS confere a cada minuto)
+    por_dia = no_kanban([dict(tela[n["id"]], agora=n["id"] in agora_ids) for n in dele], seg, colunas)
+    no_quadro = {x["id"] for xs in por_dia.values() for x in xs}
     ontem = hoje - timedelta(days=1)
-    notas = [tela[n["id"]] for n in sorted(dele, key=AR._chave_ordem) if n.get("dia") and n["dia"] >= ontem]
-    return {"faixa": grupos, "lembrete": lembrete,
+    notas = [tela[n["id"]] for n in dele if n.get("dia") and (n["dia"] >= ontem or n["id"] in no_quadro)]
+    return {"por_dia": por_dia, "lembrete": lembrete,
             "dados": {"notas": notas, "regua": [list(t) for t in AR.REGUA]}}
 
 
@@ -242,7 +289,7 @@ def responsaveis_equipe_notas_salvar():
 
 @bp.route("/responsaveis/equipe/notas/excluir", methods=["POST"])
 def responsaveis_equipe_notas_excluir():
-    """Exclui a anotação (o evento `excluiu`: o banco não apaga, ela sai da faixa e do histórico)."""
+    """Exclui a anotação (o evento `excluiu`: o banco não apaga, ela sai do kanban e do histórico)."""
     _portao_de_gravar()
     nome, pid, _minhas = _dono()
     cfg = current_app.config

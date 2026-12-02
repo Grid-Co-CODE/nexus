@@ -520,9 +520,12 @@ def montar():
         url_pedir=CAMINHO + "/pedir?" + urlencode({"responsavel": nome}),
         # o "mostrar todas" das colunas cheias: o endereço DESTA página (o do Quadro perderia o responsável)
         url_todos="?" + urlencode([("responsavel", nome)] + semana_args + [("todos", "1")])))
-    # as Anotações do responsável e a barra de filtros compacta (Levi, 01/12/2026), em minha_equipe_notas.py
+    # as Anotações do responsável e a barra de filtros compacta (Levi, 01/12/2026), em minha_equipe_notas.py. As notas
+    # entram no topo da coluna do dia do kanban (Levi, 02/12/2026: "Vai entrar dentro do Kanban") pela
+    # `me_notas_por_dia`, que SÓ esta página define: o Quadro do PCM, que usa o mesmo kanban, não a tem e não muda
     from . import minha_equipe_notas as MN
-    ctx.update(notas=MN.contexto(cfg, nome, pid, minhas, equipes), me_barra=MN.barra())
+    notas = MN.contexto(cfg, nome, pid, minhas, equipes, sem=ctx.get("sem"), quadro=ctx.get("q"))
+    ctx.update(notas=notas, me_notas_por_dia=notas["por_dia"], me_barra=MN.barra())
     r = make_response(render_template("campo/minha_equipe.html", **ctx))
     # a posição dos técnicos está na página: nunca na cópia do navegador (como o pedaço da coluna)
     r.headers["Cache-Control"] = "no-store"

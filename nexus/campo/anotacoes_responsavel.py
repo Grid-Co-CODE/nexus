@@ -9,7 +9,7 @@ também"; "ele bota um tema e uma anotação, e o dia e o turno"; "quando [...] 
 O Nexus é a FONTE deste fato (nexus/dados/CLAUDE.md, "Como entra um dado novo"): o livro `nexus_anotacoes_responsavel` ·
 `fato_evento_anotacao`, registrado no catálogo antes da 1ª gravação (regra 10), com a trava de livro que só cresce.
 - **Grão:** 1 linha = 1 evento (`criou`, `editou`, `excluiu`) sobre 1 anotação (`anotacao_id`). Sem medida; só
-  acrescenta; o estado de cada anotação é o do último evento (na ordem da gravação); `excluiu` a tira da faixa e do
+  acrescenta; o estado de cada anotação é o do último evento (na ordem da gravação); `excluiu` a tira do kanban e do
   histórico (o banco não apaga: o evento fica).
 - **Dimensões:** `data_id` (o dia de Brasília do evento) e o papel `data_id_anotacao` (o dia da anotação); `usina_id`
   (escolhida na tela, só das usinas do responsável: `usina_ligada_por` = "tela"); `equipe_id` quando a equipe digitada é
@@ -54,7 +54,7 @@ _ORDEM_TURNO = {c: i for i, (c, _r) in enumerate(TURNOS)}
 REGUA = (("manha", 7 * 60, 12 * 60), ("tarde", 12 * 60, 17 * 60), ("noite", 17 * 60, 7 * 60))
 _DO_QUADRO = {"Manhã": "manha", "Tarde": "tarde", "Noite": "noite"}
 TITULO_MAX, ANOTACAO_MAX, EQUIPE_MAX = 120, 1000, 60
-# o dia da anotação fica perto de hoje: a data errada por um ano (2025 no lugar de 2026) não some da faixa sem aviso
+# o dia da anotação fica perto de hoje: a data errada por um ano (2025 no lugar de 2026) não some do kanban sem aviso
 DIAS_MAX = 366
 TTL_S = 60
 _BRT = timezone(timedelta(hours=-3))
@@ -115,7 +115,7 @@ def _ler_banco() -> list[dict]:
 def linhas(cfg) -> list[dict]:
     """As linhas do livro para a página. Nos testes, a leitura na hora. No ar, a cópia curta (`TTL_S`): vencida, a
     página serve a de antes e a leitura nova corre por trás (o padrão das cópias do PCM, `motivos.copia`); sem cópia
-    nenhuma (logo depois de subir), a leitura é na hora, uma vez: a faixa não pode sumir calada. Quem grava troca a
+    nenhuma (logo depois de subir), a leitura é na hora, uma vez: as notas não podem sumir caladas. Quem grava troca a
     cópia pela lista que acabou de gravar (quem salvou vê a própria anotação)."""
     if cfg.get("TESTING"):
         return _ler_banco()
@@ -216,11 +216,6 @@ def estado(cfg, cruas: list[dict]) -> dict[str, dict]:
 def _chave_ordem(n: dict):
     return (n.get("dia") or date.min, _ORDEM_TURNO.get(n.get("turno"), 9), n.get("criada_em") or datetime.min.replace(
         tzinfo=_BRT))
-
-
-def faixa(notas, hoje: date) -> list[dict]:
-    """As anotações de hoje em diante (a faixa no alto da programação), na ordem do dia e do turno."""
-    return sorted((n for n in notas if n.get("dia") and n["dia"] >= hoje), key=_chave_ordem)
 
 
 def lembrete(notas, agora: datetime) -> list[dict]:

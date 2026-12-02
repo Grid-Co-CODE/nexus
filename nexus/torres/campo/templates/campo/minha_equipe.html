@@ -45,13 +45,20 @@
       {% if sem_usina %}<p>{{ pl(sem_usina, 'tarefa', 'tarefas') }} da semana sem usina do cadastro: ligue em <a class="pcm-link" href="{{ '/t/base/ligacoes'|na_raiz }}">Base → Ligações</a>.</p>{% endif %}
     {% endcall %}</div></div>{% include "campo/_minha_equipe_notas_lembrete.html" %}</div>
 
+  {# os avisos (Levi, 02/12/2026: "depois de excluir a anotação, apareceu a anotação excluída, e aí ficou lá, não sumiu
+     essa notificação. Bora tomar cuidado para não deixar muita coisa ocupando espaço à toa"): o de SUCESSO leva o
+     `data-me-some` e some sozinho em ~4 s, sem animação (minha-equipe-notas.js, um lugar só para todos); o que veio pelo
+     endereço diz no `data-me-url` os parâmetros que o trouxeram, que o JS tira da URL (recarregar não o traz de volta).
+     O de ERRO fica, porque precisa ser lido, e fecha no × (`data-me-aviso-x`) #}
+  {% set aviso_x %}<button type="button" class="me-aviso-x" data-me-aviso-x aria-label="Fechar o aviso" title="Fechar">&times;</button>{% endset %}
   {# o Gravar da fila voltou para cá (o `feito` do Quadro, a mesma frase de lá) e a demanda que voltou da Caixa de entrada #}
-  {% if ok %}<div class="pcm-aviso pcm-aviso--ok" role="status"><i class="ph ph-check-circle" aria-hidden="true"></i><div>{{ ok }}{% if ok_link %}
+  {% if ok %}<div class="pcm-aviso pcm-aviso--ok" role="status" data-me-some data-me-url="feito n commit"><i class="ph ph-check-circle" aria-hidden="true"></i><div>{{ ok }}{% if ok_link %}
     <a class="pcm-link" href="{{ ok_link|na_raiz }}">Ver nas observações da semana</a>.{% endif %}</div></div>{% endif %}
-  {% if aviso_pedido %}<div class="pcm-aviso pcm-aviso--{{ 'ok' if aviso_pedido[0] == 'ok' else 'critico' }}" role="{{ 'status' if aviso_pedido[0] == 'ok' else 'alert' }}"><i class="ph ph-{{ 'check-circle' if aviso_pedido[0] == 'ok' else 'warning-circle' }}" aria-hidden="true"></i><div>{{ aviso_pedido[1] }}</div></div>{% endif %}
+  {% if aviso_pedido %}{% if aviso_pedido[0] == 'ok' %}<div class="pcm-aviso pcm-aviso--ok" role="status" data-me-some data-me-url="ok"><i class="ph ph-check-circle" aria-hidden="true"></i><div>{{ aviso_pedido[1] }}</div></div>
+  {%- else %}<div class="pcm-aviso pcm-aviso--critico" role="alert" data-me-url="erro"><i class="ph ph-warning-circle" aria-hidden="true"></i><div>{{ aviso_pedido[1] }}</div>{{ aviso_x }}</div>{% endif %}{% endif %}
   {# o "Voltar para a programação" que voltou para cá (a frase do "Tirar motivo" do PCM) #}
-  {% if aviso_fora.ok %}<div class="pcm-aviso pcm-aviso--ok" role="status"><i class="ph ph-check-circle" aria-hidden="true"></i><div>{{ aviso_fora.ok }}</div></div>{% endif %}
-  {% if aviso_fora.erro %}<div class="pcm-aviso pcm-aviso--critico" role="alert"><i class="ph ph-warning-circle" aria-hidden="true"></i><div>{{ aviso_fora.erro }}</div></div>{% endif %}
+  {% if aviso_fora.ok %}<div class="pcm-aviso pcm-aviso--ok" role="status" data-me-some><i class="ph ph-check-circle" aria-hidden="true"></i><div>{{ aviso_fora.ok }}</div></div>{% endif %}
+  {% if aviso_fora.erro %}<div class="pcm-aviso pcm-aviso--critico" role="alert"><i class="ph ph-warning-circle" aria-hidden="true"></i><div>{{ aviso_fora.erro }}</div>{{ aviso_x }}</div>{% endif %}
   {% if motivos_erro %}<div class="pcm-aviso pcm-aviso--alerta"><i class="ph ph-tag" aria-hidden="true"></i><div>Os motivos das tarefas não abriram
     agora ({{ motivos_erro }}): a semana sai sem eles e não dá para marcar até a leitura voltar.</div></div>{% endif %}
 
@@ -106,7 +113,8 @@
     {% if equipe_atual %}<span class="fo-chip"><i>Equipe</i><span class="fo-chip-v">{{ equipe_atual|replace('|', ', ') }}</span><a class="fo-chip-x" href="{{ me_barra.sem_equipe|na_raiz }}" title="Tirar este filtro" aria-label="Tirar o filtro Equipe">&times;</a></span>{% endif %}
     {% if usina_atual %}<span class="fo-chip"><i>Usina</i><span class="fo-chip-v">{{ usina_atual }}</span><a class="fo-chip-x" href="{{ me_barra.sem_usina|na_raiz }}" title="Tirar este filtro" aria-label="Tirar o filtro Usina">&times;</a></span>{% endif %}
   </div>{% endif %}
-  {# as Anotações do responsável: a faixa logo acima do kanban e as janelas (a anotação, o formulário, o histórico) #}
+  {# as Anotações do responsável: o aviso do salvar e as janelas (a anotação, o formulário, o histórico); as notas ficam no
+     topo da coluna do dia, dentro do kanban (Levi, 02/12/2026: a faixa que morava aqui saiu) #}
   {% include "campo/_minha_equipe_notas.html" %}
 
   {# as horas por estado (a fileira `me-kpis`) saíram na rodada 3 (Levi, 01/12/2026: "não faz sentido estar em hora,

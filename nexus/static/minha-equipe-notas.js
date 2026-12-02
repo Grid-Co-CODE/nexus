@@ -1,18 +1,22 @@
-/* Minha equipe: as Anotações do responsável e a barra de filtros compacta (01/12/2026; campo/_minha_equipe_notas.html,
-   campo/_minha_equipe_notas_lembrete.html; o livro e as rotas em campo/anotacoes_responsavel.py e
-   torres/campo/minha_equipe_notas.py). Arquivo próprio: o minha-equipe.js muda em paralelo.
+/* Minha equipe: as Anotações do responsável, a barra de filtros compacta (01/12/2026) e os avisos da página (02/12/2026)
+   (campo/_minha_equipe_notas.html, campo/_minha_equipe_notas_cartao.html, campo/_minha_equipe_notas_lembrete.html; o
+   livro e as rotas em campo/anotacoes_responsavel.py e torres/campo/minha_equipe_notas.py). Arquivo próprio: o
+   minha-equipe.js muda em paralelo.
 
    - a barra de filtros (Levi: "a gente deixa pequenininho, para ficar no mesmo estilo do histórico de OS Creator"): o
      painel Filtros é um <details>; aqui ele fecha com Esc e com o clique fora (o modelo do Histórico de OS);
    - o botão "Anotações do responsável" abre o formulário (Levi: "ele seleciona [...] a usina primeiro, e a equipe ele pode
      mudar [...] ele bota um tema e uma anotação, e o dia e o turno"): escolher a usina PREENCHE a equipe com a do cadastro
      (o mapa `mn-usina-equipe`), que segue editável;
-   - a anotação clicada (na faixa ou no lembrete) abre no bloco de notas, com o Editar e o Excluir para quem pode;
+   - a anotação clicada (o cartão no topo da coluna do dia, no kanban, ou o lembrete) abre no bloco de notas, com o
+     Editar e o Excluir para quem pode (Levi, 02/12/2026: "o cara pode ir lá e ver e excluir se quiser");
    - o histórico vem da rota ao abrir a janela;
    - o lembrete (Levi: "quando [...] ele estiver nesse turno [...] vai aparecer [...] um lembrete para ele [...] E aí depois
      se perde"): a cada minuto o navegador confere o turno de agora no horário de Brasília (UTC-3: o Brasil não tem horário
      de verão desde 2019) pela régua que o servidor manda (a do Quadro do PCM), e acende ou apaga o espaço do cabeçalho
-     sem pedir nada ao servidor. Só textContent: o texto da anotação nunca vira HTML. */
+     sem pedir nada ao servidor; o cartão da nota do turno de agora fica destacado no kanban;
+   - os avisos de sucesso somem sozinhos e o de erro fecha no × (abaixo, "os avisos da página").
+   Só textContent: o texto da anotação nunca vira HTML. */
 (function () {
   'use strict';
   var raiz = document.querySelector('[data-me]');
@@ -33,6 +37,42 @@
       if (s) s.focus();
     });
   }
+
+  // ── os avisos da página (Levi, 02/12/2026: "depois de excluir a anotação, apareceu a anotação excluída, e aí ficou lá,
+  //    não sumiu essa notificação. Bora tomar cuidado para não deixar muita coisa ocupando espaço à toa") ─────────────
+  // Um lugar só para todos os avisos de SUCESSO da Minha equipe (o `data-me-some`: o da anotação, o Gravar da fila, a
+  // Nova demanda e o "Voltar para a programação"): saem sozinhos em ~4 s e o espaço volta. Sem animação (o Windows dele
+  // tem o movimento reduzido): o aviso só sai. Com o mouse em cima ou o foco dentro (o link "Ver nas observações da
+  // semana" do Gravar), ele espera a pessoa sair. O de ERRO fica, porque precisa ser lido, e fecha no × (`data-me-aviso-x`).
+  // O parâmetro do endereço que trouxe o aviso (`data-me-url`: o `?ok=` da Nova demanda, o `feito`/`n`/`commit` do Gravar)
+  // sai com o replaceState, para recarregar não trazer o aviso de volta; o do erro, quando o × o fecha.
+  var SOME_MS = 4000;
+  function daUrl(av) { return (av.getAttribute('data-me-url') || '').split(/\s+/).filter(Boolean); }
+  function tirarDaUrl(nomes) {
+    if (!nomes.length || !window.history || !history.replaceState || !window.URL) return;
+    var u = new URL(location.href), mudou = false;
+    nomes.forEach(function (k) { if (u.searchParams.has(k)) { u.searchParams.delete(k); mudou = true; } });
+    if (mudou) history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+  }
+  function tirarAviso(av) { if (av.parentNode) av.parentNode.removeChild(av); }
+  var tirarDoEndereco = [];
+  raiz.querySelectorAll('[data-me-some]').forEach(function (av) {
+    tirarDoEndereco = tirarDoEndereco.concat(daUrl(av));
+    var venceu = false;
+    function emUso() { return av.matches(':hover') || av.contains(document.activeElement); }
+    setTimeout(function () { venceu = true; if (!emUso()) tirarAviso(av); }, SOME_MS);
+    av.addEventListener('mouseleave', function () { if (venceu && !av.contains(document.activeElement)) tirarAviso(av); });
+    av.addEventListener('focusout', function (ev) {
+      if (venceu && !av.contains(ev.relatedTarget) && !av.matches(':hover')) tirarAviso(av);
+    });
+  });
+  tirarDaUrl(tirarDoEndereco);
+  raiz.addEventListener('click', function (ev) {
+    var x = ev.target.closest('[data-me-aviso-x]'), av = x && x.closest('.pcm-aviso');
+    if (!av) return;
+    tirarDaUrl(daUrl(av));
+    tirarAviso(av);
+  });
 
   // ── o dado das anotações ──────────────────────────────────────────────────────────────────────────────────────
   function json(id, padrao) {
@@ -214,8 +254,8 @@
     var agora = t ? (dados.notas || []).filter(function (n) { return n.dia === t.dia && n.turno === t.turno; }) : [];
     var ids = {};
     agora.forEach(function (n) { ids[n.id] = true; });
-    raiz.querySelectorAll('.mn-chip[data-mn-abrir]').forEach(function (c) {
-      c.classList.toggle('mn-chip--agora', !!ids[c.getAttribute('data-mn-abrir')]);
+    raiz.querySelectorAll('.mn-cartao[data-mn-abrir]').forEach(function (c) {
+      c.classList.toggle('mn-cartao--agora', !!ids[c.getAttribute('data-mn-abrir')]);
     });
     if (!lembrete) return;
     lembrete.textContent = '';

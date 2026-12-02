@@ -1,32 +1,25 @@
 {# As Anotações do responsável (Levi, 01/12/2026: "a gente pode incluir como notas do supervisor, que ficaria em cima na
    parte da programação, tá? Ocupando menos espaço, mostrando só o título. E aí, quando ele clica, aparece mesmo um
    formatinho de nota, de um bloco de notas bem legal, como se fosse só anotações do responsável"). Mora entre a barra de
-   filtros e a grade (logo acima do kanban), e as janelas ficam fora do zoom da página (filhas diretas dela, como a do
-   "Pedir a um setor"). O livro, as contas e as rotas: campo/anotacoes_responsavel.py e torres/campo/minha_equipe_notas.py.
-   - a faixa: uma linha fina com as anotações de hoje em diante, cada uma um botão só com usina · equipe · título · turno
-     (o dia de cada grupo, curto, na frente); sem anotação, a faixa não aparece (fica só o botão da barra);
+   filtros e a grade (o aviso do salvar e as janelas), e as janelas ficam fora do zoom da página (filhas diretas dela,
+   como a do "Pedir a um setor"). O livro, as contas e as rotas: campo/anotacoes_responsavel.py e
+   torres/campo/minha_equipe_notas.py.
+   - as notas: no topo da coluna do dia, DENTRO do kanban (Levi, 02/12/2026: "eu queria não que ela aparecesse uma barra
+     em cima dos dias [...] Vai entrar dentro do Kanban"; a faixa que morava aqui saiu): campo/_minha_equipe_notas_cartao.html,
+     pela `me_notas_por_dia` que o pcm/_quadro_kanban.html lê;
    - o clique abre a anotação no bloco de notas (o mesmo dado do JS, `mn-dados`), com quem escreveu e quando, e o Editar e
      o Excluir para o autor ou o administrador;
    - o formulário: a usina (digitável, as dele) preenche a equipe (digitável e editável), o título (obrigatório, até 120),
-     a anotação (opcional, até 1.000), o dia (hoje) e o turno em botões (os do Quadro do PCM; nunca <select>);
-   - o histórico: as anotações cujo turno já passou, pedidas ao abrir a janela. #}
+     a anotação (opcional, até 1.000), o dia (hoje) e o turno em botões (os do Quadro do PCM; nunca <select>); no pé, o
+     "Histórico das anotações";
+   - o histórico: as anotações cujo turno já passou, pedidas ao abrir a janela;
+   - o aviso do salvar e do excluir (Levi, 02/12/2026: "apareceu a anotação excluída, e aí ficou lá, não sumiu essa
+     notificação"): o de sucesso some sozinho (`data-me-some`, minha-equipe-notas.js); o de erro fica, com o ×. #}
 {% set n = notas %}
 {% if n %}
-{% if n.aviso.ok %}<div class="pcm-aviso pcm-aviso--ok mn-aviso" role="status"><i class="ph ph-check-circle" aria-hidden="true"></i><div>{{ n.aviso.ok }}</div></div>{% endif %}
-{% if n.aviso.erro %}<div class="pcm-aviso pcm-aviso--critico mn-aviso" role="alert"><i class="ph ph-warning-circle" aria-hidden="true"></i><div>{{ n.aviso.erro }}</div></div>{% endif %}
+{% if n.aviso.ok %}<div class="pcm-aviso pcm-aviso--ok mn-aviso" role="status" data-me-some><i class="ph ph-check-circle" aria-hidden="true"></i><div>{{ n.aviso.ok }}</div></div>{% endif %}
+{% if n.aviso.erro %}<div class="pcm-aviso pcm-aviso--critico mn-aviso" role="alert"><i class="ph ph-warning-circle" aria-hidden="true"></i><div>{{ n.aviso.erro }}</div><button type="button" class="me-aviso-x" data-me-aviso-x aria-label="Fechar o aviso" title="Fechar">&times;</button></div>{% endif %}
 {% if n.erro %}<p class="me-falha mn-falha" role="status">Não consegui ler as anotações do responsável agora ({{ n.erro }}): o resto da página segue.</p>{% endif %}
-{% if n.faixa %}
-<section class="mn-faixa" aria-labelledby="mn-faixa-t">
-  <h3 class="mn-faixa-t" id="mn-faixa-t" title="Anotações do responsável: de hoje em diante"><i class="ph ph-note-pencil" aria-hidden="true"></i><span class="so-leitor">Anotações do responsável</span></h3>
-  <ul class="mn-chips" aria-label="As anotações de hoje em diante">
-    {% for g in n.faixa %}
-    <li class="mn-dia">{{ g.rotulo }}</li>
-    {% for x in g.notas %}<li><button type="button" class="mn-chip{% if x.agora %} mn-chip--agora{% endif %}" data-mn-abrir="{{ x.id }}" title="{{ x.dia_txt }} · {{ x.turno_rot }}: abrir a anotação">{% if x.usina %}<span class="mn-c-us">{{ x.usina }}</span><span class="mn-c-sep"> · </span>{% endif %}{% if x.equipe %}<span class="mn-c-eq">{{ x.equipe }}</span><span class="mn-c-sep"> · </span>{% endif %}<b class="mn-c-t">{{ x.titulo }}</b><span class="mn-c-sep"> · </span><span class="mn-c-tu">{{ x.turno_rot }}</span></button></li>{% endfor %}
-    {% endfor %}
-  </ul>
-  <button type="button" class="cn-link mn-hist-link" data-mn-historico>Histórico das anotações</button>
-</section>
-{% endif %}
 
 {# o bloco de notas: preenchido pelo JS com o dado da anotação clicada (só textContent) #}
 <dialog class="cr-modal mn-jan mn-bloco-jan" id="mn-bloco" aria-labelledby="mn-b-titulo">

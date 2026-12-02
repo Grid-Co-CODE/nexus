@@ -8,11 +8,17 @@ gente deixa pequenininho, para ficar no mesmo estilo do histórico de OS Creator
 "quando [...] ele estiver nesse turno [...] vai aparecer [...] ao lado direito, extremo lado direito, [...] um lembrete
 para ele, daquela atividade [...] E aí depois se perde. Aí ele pode até ver um histórico".
 
+Levi, 02/12/2026 (a faixa saiu): "eu queria não que ela aparecesse uma barra em cima dos dias. Eu queria que ela
+entrasse, entre aspas, na programação semanal e ela ficasse ali no topo [...] Fica na mesma estrutura do Kanban"; "depois
+de excluir a anotação, apareceu a anotação excluída, e aí ficou lá, não sumiu essa notificação".
+
 O que estes testes seguram:
-- criar, editar e excluir (o livro só acrescenta: cada um é um evento; o excluído sai da faixa e do histórico);
+- criar, editar e excluir (o livro só acrescenta: cada um é um evento; o excluído sai do kanban e do histórico);
 - o texto cifrado no banco: a linha gravada não tem o título, a anotação nem o nome em claro;
-- a faixa acima do kanban com cada nota como "usina · equipe · título · turno", só as de hoje em diante e só as do
-  responsável da página;
+- cada nota no topo da coluna do dia dela no kanban (antes das tarefas, sem arrastar, fora das contas do dia), com o
+  note-pencil, o título, "usina · equipe" e o turno; só as da semana mostrada e só as do responsável da página; o dia sem
+  coluna (o sábado) vai no topo da última coluna antes dele, com o dia escrito; o Quadro do PCM não ganha nota;
+- o aviso de sucesso marcado para sumir sozinho (e o parâmetro do endereço que o trouxe), o de erro com o ×;
 - o lembrete no turno certo (a régua do Quadro do PCM, horário de Brasília) e fora dele, a noite que passa da meia-noite;
 - o histórico (as notas cujo turno acabou, da mais nova para a mais velha);
 - quem grava: o login de pessoa; quem edita e exclui: o autor ou o administrador; o cliente leva 403; o POST de outro site
@@ -79,10 +85,31 @@ def _linhas(banco):
     return banco.linhas(AR.LIVRO, AR.ABA)
 
 
-def _faixa(html):
-    if '<section class="mn-faixa"' not in html:
-        return ""
-    return html.split('<section class="mn-faixa"', 1)[1].split("</section>", 1)[0]
+def _kanban(html) -> dict:
+    """{o dia da coluna: o HTML da coluna} do kanban da página."""
+    quadro = html.split('<div class="q-quadro"', 1)[1]
+    return dict(re.findall(r'<section class="q-col" data-dia="(\w+)"(.*?)</section>', quadro, re.S))
+
+
+_NOTA = re.compile(r'<button type="button" class="q-cartao mn-cartao[^"]*"[^>]*>(.*?)</button>', re.S)
+
+
+def _notas_no_kanban(html) -> dict:
+    """{o dia da coluna: [o texto de cada cartão de nota, na ordem]}, só das colunas com nota."""
+    out = {}
+    for dia, col in _kanban(html).items():
+        textos = [" ".join(re.sub(r"<[^>]+>", " ", c).split()) for c in _NOTA.findall(col)]
+        if textos:
+            out[dia] = textos
+    return out
+
+
+def _aviso(html, texto):
+    """O aviso (`pcm-aviso`) que traz `texto`: do começo dele até o próximo aviso ou formulário."""
+    i = html.index(texto)
+    ini = html.rindex('<div class="pcm-aviso', 0, i)
+    fim = min(x for x in (html.find('<div class="pcm-aviso', i), html.find("<form", i), len(html)) if x > 0)
+    return html[ini:fim]
 
 
 def _lembrete(html):
@@ -104,7 +131,7 @@ def _pessoa(c, email, nome, admin=False):
     return c
 
 
-# ── 1. criar, cifrado no banco, a faixa ──────────────────────────────────────────────────────────────────────────
+# ── 1. criar, cifrado no banco, no kanban ────────────────────────────────────────────────────────────────────────
 def test_criar_grava_cifrado_e_volta_com_o_aviso(pagina, cliente, banco, relogio):
     _responsavel(cliente, *BELTRANO)
     r = _salvar(cliente, v_equipe="SP Norte 01")
@@ -134,38 +161,115 @@ def test_criar_grava_cifrado_e_volta_com_o_aviso(pagina, cliente, banco, relogio
     assert "Anotação salva." in html
 
 
-def test_a_faixa_so_com_usina_equipe_titulo_e_turno(pagina, cliente, banco, relogio):
+def test_a_nota_no_kanban_so_com_usina_equipe_titulo_e_turno(pagina, cliente, banco, relogio):
     _responsavel(cliente, *BELTRANO)
     html = _html(cliente, responsavel=CICLANO)
-    # sem notas, a faixa não aparece: só o botão
-    assert _faixa(html) == "" and "data-mn-novo" in html
+    # sem notas, nenhum cartão de nota: só o botão
+    assert _notas_no_kanban(html) == {} and "data-mn-novo" in html
     _salvar(cliente)
     _salvar(cliente, usina="Brodowski 1", equipe="", titulo="Ajeitar o portão", anotacao="", dia="2026-10-09",
             turno="tarde")
     _salvar(cliente, titulo="Coisa de ontem", dia="2026-10-06")
     html = _html(cliente, responsavel=CICLANO)
-    faixa = _faixa(html)
-    assert faixa
-    chips = re.findall(r'<button type="button" class="mn-chip[^"]*"[^>]*>(.*?)</button>', faixa, re.S)
-    textos = [" ".join(re.sub(r"<[^>]+>", " ", c).split()) for c in chips]
-    # só usina · equipe · título · turno (a equipe vazia não deixa um "·" sobrando); a de ontem não está na faixa
-    assert textos == [f"Altair · SP Norte 01 · {TITULO} · manhã", "Brodowski 1 · Ajeitar o portão · tarde"]
-    assert TEXTO not in faixa and "Coisa de ontem" not in faixa
-    # a faixa mora logo acima do kanban (antes da grade), e a de outro dia leva o dia
-    assert html.index('<section class="mn-faixa"') < html.index('<div class="me-grade">')
-    assert "sex 09/10" in faixa and "Hoje" in faixa
+    # a semana da página tem as colunas de segunda a quarta (as das tarefas das usinas dele): a de ontem fica na terça
+    # (é a semana mostrada), a de hoje na quarta e a de sexta, sem coluna, no topo da quarta (a última antes dela), com
+    # o dia escrito. Só usina · equipe, título e turno: a equipe vazia não deixa um "·" sobrando, a anotação não aparece
+    assert _notas_no_kanban(html) == {
+        "ter": ["Anotação Coisa de ontem Altair · SP Norte 01 Manhã"],
+        "qua": [f"Anotação {TITULO} Altair · SP Norte 01 Manhã", "Anotação sex 09/10 Ajeitar o portão Brodowski 1 Tarde"]}
+    assert TEXTO not in "".join(_kanban(html).values())
     # a nota inteira (o bloco de notas) vem no dado da página, para o clique: a anotação, quem e quando
     nota = next(n for n in _dados(html)["notas"] if n["titulo"] == TITULO)
     assert nota["anotacao"] == TEXTO and nota["autor"] == "Beltrano Supervisor" and nota["pode"] is True
     assert nota["dia"] == "2026-10-07" and nota["turno"] == "manha" and nota["criada_txt"].startswith("07/10/2026 às ")
 
 
-def test_a_faixa_e_do_responsavel_da_pagina(pagina, cliente, banco, relogio):
+def test_as_notas_sao_do_responsavel_da_pagina(pagina, cliente, banco, relogio):
     _responsavel(cliente, *BELTRANO)
     _salvar(cliente)
-    assert TITULO in _faixa(_html(cliente, responsavel=CICLANO))
-    # a Minha equipe do Beltrano não mostra a anotação da página do Ciclano
-    assert _faixa(_html(cliente, responsavel="Beltrano Supervisor")) == ""
+    assert TITULO in json.dumps(_notas_no_kanban(_html(cliente, responsavel=CICLANO)), ensure_ascii=False)
+    # a Minha equipe do Beltrano (o kanban da Coração 1) não mostra a anotação da página do Ciclano
+    html = _html(cliente, responsavel="Beltrano Supervisor")
+    assert _kanban(html) and _notas_no_kanban(html) == {} and TITULO not in html
+
+
+def test_a_nota_fica_no_topo_da_coluna_do_dia(pagina, cliente, banco, relogio):
+    """Levi, 02/12/2026: "eu queria que ela entrasse [...] na programação semanal e ela ficasse ali no topo [...] Fica na
+    mesma estrutura do Kanban". A nota vem antes do 1º cartão de tarefa do dia, não arrasta, não entra na fila do Quadro
+    nem nas contas do cabeçalho do dia (o "N tarefas" é só das tarefas)."""
+    _responsavel(cliente, *BELTRANO)
+    antes = _html(cliente, responsavel=CICLANO)
+    _salvar(cliente)                                    # hoje (qua 07/10), manhã: o turno de agora (09:30)
+    html = _html(cliente, responsavel=CICLANO)
+    qua = _kanban(html)["qua"]
+    i_nota = qua.index('class="q-cartao mn-cartao')
+    assert i_nota < qua.index("data-cartao=")
+    cartao = qua[qua.rindex("<button", 0, i_nota):].split("</button>", 1)[0]
+    # o cartão do kanban com cara de nota: o note-pencil, o título em negrito, e a do turno de agora destacada
+    assert "ph-note-pencil" in cartao and f'<b class="mn-c-t" title="{TITULO}">{TITULO}</b>' in cartao
+    assert "mn-cartao--agora" in cartao
+    # sem arrastar e fora da fila: nada do que o pcm-quadro.js e o minha-equipe.js leem
+    for attr in ("draggable", "data-cartao", "data-os", "data-pend", "data-usina-id", "data-tec-id"):
+        assert attr not in cartao, attr
+    # o clique abre o bloco de notas: a nota está no dado da página
+    aid = _linhas(banco)[0]["anotacao_id"]
+    assert f'data-mn-abrir="{aid}"' in cartao and aid in {n["id"] for n in _dados(html)["notas"]}
+    # as contas do dia são só das tarefas: o cabeçalho, os cartões e os itens da fila são os de antes da nota
+    def cab(h):
+        return _kanban(h)["qua"].split("</header>", 1)[0]
+
+    def itens(h):
+        return json.loads(h.split('id="q-dados">', 1)[1].split("</script>", 1)[0])["itens"]
+    assert cab(html) == cab(antes)
+    assert html.count("data-cartao=") == antes.count("data-cartao=") == 4 and itens(html) == itens(antes)
+    # fora do turno de agora, o destaque sai (o JS também o confere a cada minuto)
+    relogio(HOJE, 13, 0)
+    assert "mn-cartao--agora" not in _kanban(_html(cliente, responsavel=CICLANO))["qua"]
+    # a de outra semana não entra no kanban (fica no histórico; a do futuro aparece quando a semana dela for mostrada); a
+    # de sábado, sem coluna, vai no topo da última coluna antes dela, com o dia escrito
+    _salvar(cliente, titulo="Da semana que vem", dia="2026-10-14")
+    _salvar(cliente, titulo="Da semana passada", dia="2026-09-30")
+    _salvar(cliente, titulo="Do sábado", dia="2026-10-10", turno="tarde")
+    notas = _notas_no_kanban(_html(cliente, responsavel=CICLANO))
+    tudo = json.dumps(notas, ensure_ascii=False)
+    assert "Da semana que vem" not in tudo and "Da semana passada" not in tudo
+    assert notas["qua"][-1] == "Anotação sáb 10/10 Do sábado Altair · SP Norte 01 Tarde"
+
+
+def test_a_nota_vai_para_a_semana_dela():
+    """A conta pura (`minha_equipe_notas.no_kanban`): a nota entra na coluna do dia dela só se o dia é da semana
+    mostrada; o dia sem coluna vai na última coluna antes dele (sem nenhuma antes, na primeira), com o dia escrito."""
+    from nexus.torres.campo import minha_equipe_notas as MN
+    seg = date(2026, 10, 12)                            # a W42
+
+    def nota(i, dia):
+        return {"id": i, "dia": dia, "dia_txt": "x", "titulo": i}
+    notas = [nota("a", "2026-10-07"), nota("b", "2026-10-12"), nota("c", "2026-10-14"), nota("d", "2026-10-15"),
+             nota("e", "2026-10-18"), nota("f", "2026-10-19")]
+    por_dia = MN.no_kanban(notas, seg, ["ter", "qui"])
+    assert {d: [(x["id"], x["outro_dia"]) for x in xs] for d, xs in por_dia.items()} == {
+        "ter": [("b", "seg 12/10"), ("c", "qua 14/10")], "qui": [("d", ""), ("e", "dom 18/10")]}
+    assert MN.no_kanban(notas, None, ["ter"]) == {} and MN.no_kanban(notas, seg, []) == {}
+
+
+def test_o_quadro_do_pcm_nao_ganha_notas(app, logado, tmp_path, monkeypatch):
+    """O kanban é o mesmo do Quadro do PCM (`pcm/_quadro_kanban.html`): a nota entra SÓ pela `me_notas_por_dia`, que só a
+    Minha equipe define. No Quadro do PCM a variável não existe e nada muda."""
+    from flask import render_template
+    from test_pcm_quadro_pedacos_30_11 import _pagina
+    html = _pagina(app, logado, tmp_path, monkeypatch)
+    assert "mn-cartao" not in html and "data-mn-abrir" not in html and "ph-note-pencil" not in html
+    linha = {"os_id": "9", "tarefa": "T", "usina": "Usina 1 - SP", "tipo": "Corretiva", "dia": "Segunda-feira",
+             "h_ini": "08:00", "duracao": 1, "vezes": 1}
+    q = Q.montar({"week": "2026-W42", "rows": [linha], "pendentes": []}, [], {})
+    x = {"id": "abcdef012345", "titulo": "Chamar o técnico", "usina": "Altair", "equipe": "SP Norte 01",
+         "turno": "manha", "turno_rot": "manhã", "outro_dia": "", "agora": False}
+    with app.test_request_context("/t/pcm/quadro"):
+        sem = render_template("pcm/_quadro_kanban.html", q=q, url_todos="/x")
+        com = render_template("pcm/_quadro_kanban.html", q=q, url_todos="/x", me_notas_por_dia={"seg": [x]})
+    assert "mn-cartao" not in sem
+    assert com.index('class="q-cartao mn-cartao') < com.index("data-cartao=")
+    assert re.sub(r"\s+", " ", com).count("Chamar o técnico") >= 1
 
 
 def test_a_usina_tem_de_ser_do_responsavel_e_o_titulo_e_obrigatorio(pagina, cliente, banco, relogio):
@@ -197,8 +301,7 @@ def test_editar_e_excluir(pagina, cliente, banco, relogio):
     # a equipe digitada que não é do cadastro vai sem id (não liga = vazio), e o texto, cifrado
     assert linhas[1]["equipe_id"] in (None, "") and linhas[1]["equipe_ligada_por"] in (None, "")
     html = cliente.get(r.headers["Location"]).get_data(as_text=True)
-    faixa = _faixa(html)
-    assert "Chamar o eletricista" in faixa and TITULO not in faixa and "Equipe avulsa" in faixa and "tarde" in faixa
+    assert _notas_no_kanban(html) == {"qua": ["Anotação Chamar o eletricista Altair · Equipe avulsa Tarde"]}
     nota = next(n for n in _dados(html)["notas"] if n["id"] == aid)
     assert nota["editada_txt"].startswith("editada por Beltrano Supervisor em 07/10/2026")
     # o Salvar e o Excluir da mesma página levam códigos diferentes (o 2º não é tomado pelo envio repetido do 1º)
@@ -208,7 +311,7 @@ def test_editar_e_excluir(pagina, cliente, banco, relogio):
     assert r.status_code == 303
     assert [l["evento"] for l in _linhas(banco)] == ["criou", "editou", "excluiu"]
     html = cliente.get(r.headers["Location"]).get_data(as_text=True)
-    assert "Anotação excluída." in html and _faixa(html) == ""
+    assert "Anotação excluída." in html and _notas_no_kanban(html) == {}
     assert "Chamar o eletricista" not in cliente.get(HIST, query_string=DONO).get_data(as_text=True)
 
 
@@ -460,5 +563,72 @@ def test_a_nota_sem_usina_grava_e_aparece_sem_usina(pagina, cliente, banco, relo
     assert len(linhas) == 1 and linhas[0]["usina_id"] in (None, "") and linhas[0]["usina_ligada_por"] in (None, "")
     html = cliente.get(r.headers["Location"]).get_data(as_text=True)
     assert "Ligar para o almoxarifado" in html and "usina fora das dele" not in html
-    chip = html.split('class="mn-chip', 1)[1].split("</button>", 1)[0]
-    assert "mn-c-us" not in chip and '<span class="mn-c-sep"> · </span><b class="mn-c-t">' not in chip
+    # no kanban, sem a linha "usina · equipe" (nem um "·" sobrando)
+    assert _notas_no_kanban(html) == {"qua": ["Anotação Ligar para o almoxarifado Manhã"]}
+    cartao = html.split('class="q-cartao mn-cartao', 1)[1].split("</button>", 1)[0]
+    assert "mn-c-onde" not in cartao and "·" not in cartao
+
+
+# ── 9. a faixa saiu: as notas no kanban, o histórico na janela, o aviso que some (Levi, 02/12/2026) ─────────────────
+def test_sem_faixa_de_notas(pagina, cliente, banco, relogio):
+    """Levi, 02/12/2026: "eu queria não que ela aparecesse uma barra em cima dos dias". A faixa saiu: o HTML, o CSS e o
+    JS dela; a nota está dentro do kanban."""
+    _responsavel(cliente, *BELTRANO)
+    _salvar(cliente)
+    html = _html(cliente, responsavel=CICLANO)
+    for velho in ("mn-faixa", "mn-chip", 'class="mn-dia"'):
+        assert velho not in html, velho
+    assert html.index('class="me-kanban"') < html.index('class="q-cartao mn-cartao') < html.index('class="me-blocos"')
+    css = (RAIZ / "nexus" / "static" / "minha-equipe-notas.css").read_text(encoding="utf-8")
+    js = (RAIZ / "nexus" / "static" / "minha-equipe-notas.js").read_text(encoding="utf-8")
+    assert "mn-faixa" not in css and "mn-chip" not in css and "mn-chip" not in js
+    assert ".mn-cartao" in css and "mn-cartao--agora" in js
+
+
+def test_o_historico_fica_na_janela(pagina, cliente, banco, relogio):
+    """O "Histórico das anotações" saiu da faixa: mora no pé do formulário do botão "Anotações do responsável", que segue
+    na barra."""
+    _responsavel(cliente, *BELTRANO)
+    _salvar(cliente)
+    html = _html(cliente, responsavel=CICLANO)
+    assert html.count("data-mn-historico") == 1
+    form = html.split('id="mn-form"', 1)[1].split("</dialog>", 1)[0]
+    rodape = form.split('class="mn-rodape"', 1)[1]
+    assert "data-mn-historico" in rodape and "Histórico das anotações" in rodape
+    barra = html.split("data-me-filtros", 1)[1].split("</form>", 1)[0]
+    assert "data-mn-novo" in barra and "Anotações do responsável" in barra
+
+
+def test_o_aviso_de_sucesso_e_marcado_para_sumir(pagina, cliente, banco, relogio):
+    """Levi, 02/12/2026: "depois de excluir a anotação, apareceu a anotação excluída, e aí ficou lá, não sumiu essa
+    notificação. Bora tomar cuidado para não deixar muita coisa ocupando espaço à toa". Todo aviso de SUCESSO da página
+    leva a marca que o JS lê para tirá-lo em ~4 s (`data-me-some`) e, se veio pelo endereço, os parâmetros que o
+    trouxeram (`data-me-url`, que o replaceState tira); o de ERRO fica, com o ×."""
+    _responsavel(cliente, *BELTRANO)
+    # a anotação (na sessão): o ok some, o erro fica com o ×
+    r = _salvar(cliente)
+    ok = _aviso(cliente.get(r.headers["Location"]).get_data(as_text=True), "Anotação salva.")
+    assert "pcm-aviso--ok" in ok and "data-me-some" in ok and 'role="status"' in ok and "data-me-url" not in ok
+    r = _salvar(cliente, titulo="  ")
+    erro = _aviso(cliente.get(r.headers["Location"]).get_data(as_text=True), "Escreva o título")
+    assert "pcm-aviso--critico" in erro and "data-me-some" not in erro
+    x = re.compile(r'<button type="button" class="me-aviso-x" data-me-aviso-x aria-label="Fechar o aviso"[^>]*>&times;'
+                   r'</button>')
+    assert x.search(erro)
+    # o Gravar da fila do Quadro (feito, n, commit) e a Nova demanda (ok / erro), pelo endereço
+    ok = _aviso(_html(cliente, responsavel=CICLANO, feito="aplicado", n="2", commit="abc1234"), "2 linhas gravadas")
+    assert "data-me-some" in ok and 'data-me-url="feito n commit"' in ok
+    ok = _aviso(_html(cliente, responsavel=CICLANO, ok="Demanda enviada ao PCM."), "Demanda enviada ao PCM.")
+    assert "data-me-some" in ok and 'data-me-url="ok"' in ok
+    erro = _aviso(_html(cliente, responsavel=CICLANO, erro="A demanda não foi enviada."), "A demanda não foi enviada.")
+    assert "data-me-some" not in erro and 'data-me-url="erro"' in erro and x.search(erro)
+    # o "Voltar para a programação" (na sessão)
+    for tipo, texto in (("ok", "A tarefa volta para a programação."), ("erro", "A tarefa não voltou.")):
+        with cliente.session_transaction() as s:
+            s["minha_equipe_fora_aviso"] = {"ok": "", "erro": "", tipo: texto}
+        av = _aviso(_html(cliente, responsavel=CICLANO), texto)
+        assert ("data-me-some" in av) == (tipo == "ok") and bool(x.search(av)) == (tipo == "erro")
+    # o JS: um lugar só, ~4 s, o replaceState e o ×
+    js = (RAIZ / "nexus" / "static" / "minha-equipe-notas.js").read_text(encoding="utf-8")
+    assert "[data-me-some]" in js and "4000" in js and "history.replaceState" in js and "[data-me-aviso-x]" in js
+    assert "transition" not in js and "animate" not in js

@@ -1,0 +1,17 @@
+{# Uma anotação do responsável no topo da coluna do dia (Levi, 02/12/2026: "eu queria que ela entrasse, entre aspas, na
+   programação semanal e ela ficasse ali no topo [...] E o cara pode ir lá e ver e excluir se quiser [...] Fica na mesma
+   estrutura do Kanban"). Incluído pelo pcm/_quadro_kanban.html SÓ quando a Minha equipe passa `me_notas_por_dia`; `x` é
+   a nota de `minha_equipe_notas._para_tela`, com `agora` e `outro_dia` (`no_kanban`).
+   - as linhas do cartão do kanban (`.q-c-topo`, `.q-c-usina`, `.q-c-pe`), com a cara de nota para não se confundir com
+     OS: o acento âmbar, o note-pencil e "Anotação" no lugar do número, o título em negrito, usina · equipe (só o que
+     houver) e o turno; o dia escrito quando ela não está na coluna dela (o sábado vai no topo da última coluna antes);
+   - um <button> (abre com o teclado sem script novo; por isso as linhas são <span>), SEM data-cartao, data-os nem
+     draggable: o pcm-quadro.js não o arrasta nem o põe na fila, e o "N tarefas" do dia segue só das tarefas;
+   - o clique abre o bloco de notas, com a anotação inteira, quem e quando, e o Editar e o Excluir (minha-equipe-notas.js,
+     pelo data-mn-abrir); a do turno de agora fica destacada (`mn-cartao--agora`, que o JS confere a cada minuto). #}
+<button type="button" class="q-cartao mn-cartao{% if x.agora %} mn-cartao--agora{% endif %}" data-mn-abrir="{{ x.id }}" aria-label="Anotação: {{ x.titulo }}{% if x.outro_dia %}, {{ x.outro_dia }}{% endif %}, {{ x.turno_rot }}. Abrir a anotação">
+  <span class="q-c-topo"><span class="mn-c-marca"><i class="ph ph-note-pencil" aria-hidden="true"></i>Anotação</span>{% if x.outro_dia %}<span class="mn-c-dia">{{ x.outro_dia }}</span>{% endif %}</span>
+  <b class="mn-c-t" title="{{ x.titulo }}">{{ x.titulo }}</b>
+  {% if x.usina or x.equipe %}<span class="q-c-usina mn-c-onde" title="{{ [x.usina, x.equipe]|select|join(' · ') }}">{{ [x.usina, x.equipe]|select|join(' · ') }}</span>{% endif %}
+  <span class="q-c-pe"><span class="q-tur q-tur--{{ x.turno or 'sem' }}">{{ (x.turno_rot or 'sem turno')|capitalize }}</span></span>
+</button>

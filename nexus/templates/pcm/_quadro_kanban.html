@@ -1,6 +1,7 @@
 {# O kanban do Quadro (30/11/2026, Levi: "vai estar escrito ali qual é a equipe"): saiu do quadro.html para ser incluído
    também pela Minha equipe (Usinas 360° › Visão do responsável), que é o mesmo Quadro com a equipe e o técnico no cartão. Usa
-   `q`, `url_todos` e, opcional, `mostrar_equipe`. O `data-dia`, o `draggable` e o `data-usina-id`/`data-tec-id` são o que o
+   `q`, `url_todos` e, opcionais, `mostrar_equipe` e `me_notas_por_dia` (as anotações do responsável no topo do dia, só da
+   Minha equipe: campo/_minha_equipe_notas_cartao.html). O `data-dia`, o `draggable` e o `data-usina-id`/`data-tec-id` são o que o
    arrastar da Minha equipe lê; no Quadro do PCM não mudam nada na tela. #}
 {# O cartão da OS da FAMA (11/11/2026, fase 1): só de leitura (sem a janela de reprogramar, que é da programação), com a
    borda tracejada de quem não está na programação, a marca FAMA e a severidade em cor e palavra. Não conta no número nem
@@ -44,6 +45,10 @@
         <div class="q-carga" title="{{ c.n }} {{ 'tarefa' if c.n == 1 else 'tarefas' }}{% if c.pico %}: o dia mais cheio{% endif %}"><i class="{% if c.pico %}q-pico{% endif %}" style="width:{{ c.carga }}%"></i></div>
       </header>
       <div class="q-cartoes">
+      {# as Anotações do responsável no topo do dia (Levi, 02/12/2026: "Vai entrar dentro do Kanban"): SÓ a Minha equipe
+         define `me_notas_por_dia` (o dia da coluna -> as notas); no Quadro do PCM a variável não existe e nada muda. O
+         cartão de nota não tem data-cartao, data-os nem draggable: fora da fila, do arrastar e das contas do dia #}
+      {% if me_notas_por_dia %}{% for x in me_notas_por_dia.get(c.id) or [] %}{% include "campo/_minha_equipe_notas_cartao.html" %}{% endfor %}{% endif %}
       {% for k in c.cartoes %}
         <div class="q-cartao q-t--{{ k.tc }}" data-cartao="{{ k.i }}" data-os="{{ k.os }}" data-usina-id="{{ k.uid or '' }}"
              data-tec-id="{{ k.tid or '' }}" draggable="true" role="button" tabindex="0"

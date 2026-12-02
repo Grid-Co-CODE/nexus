@@ -2307,13 +2307,16 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
   só filtradas (até 150) ou a pedido (`pend=1`, 1,4 MB): os seletores de dia e turno saem de um `<template>` clonado pelo
   JS, e a lista de tarefas de cada OS vai uma vez em `oss` (antes, em cada cartão: 4,4 MB).
 - **Em pedaços (30/11/2026, para a Minha equipe; Levi: "vai estar escrito ali qual é a equipe"):** o kanban e o `cartao_fama`
-  moram em `templates/pcm/_quadro_kanban.html` (usa `q`, `url_todos` e, opcional, `mostrar_equipe`); a fila de reprogramação,
+  moram em `templates/pcm/_quadro_kanban.html` (usa `q`, `url_todos` e, opcionais, `mostrar_equipe` e `me_notas_por_dia`); a fila de reprogramação,
   a janela da OS e o aviso, em `_quadro_janela.html` (usa `destino`, `pode`, `sem`, `rodada`, `filtros`, `raiz` e, opcional,
   `volta_equipe`, que vira um `hidden` no formulário da fila). O `quadro.html` só os inclui: o Quadro do PCM renderiza igual.
   O cartão de `montar` leva `uid`/`tid` (as chaves `_uid`/`_tid` que a Minha equipe põe na linha; vazias no PCM), `eq` (a
   equipe, `cluster`) e `tec` (o técnico, `resp_os`); o HTML ganha `data-dia` na coluna e `draggable`, `data-usina-id` e
   `data-tec-id` no cartão (não no da FAMA), e a linha `q-c-eq` só com `mostrar_equipe`. Prova:
-  `tests/test_pcm_quadro_pedacos_30_11.py`.
+  `tests/test_pcm_quadro_pedacos_30_11.py`. Desde 02/12/2026 o topo de cada coluna tem um `{% if me_notas_por_dia %}`:
+  as Anotações do responsável da Minha equipe (o cartão de nota, `campo/_minha_equipe_notas_cartao.html`, sem
+  `data-cartao` nem `draggable`); só a Minha equipe define a variável, e o Quadro do PCM renderiza igual
+  (`test_o_quadro_do_pcm_nao_ganha_notas` em `tests/test_campo_minha_equipe_notas_01_12.py`).
 - **Os números com a unidade (01/12/2026, rodada 4 da Minha equipe; Levi: "E esse 28 é o quê? [...] 9 criadas após o
   plano, 9 o quê? OS, tarefas [...] bota tarefas ali no mesmo tamanho de fonte do horas programadas, do lado [...] E
   branco"):** no cabeçalho do dia, o número segue grande e a unidade vai ao lado (`<b class="gc-num">N</b> <span

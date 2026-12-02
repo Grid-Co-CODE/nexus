@@ -1,5 +1,6 @@
-/* Minha equipe: a barra de filtros compacta e as Anotações do responsável (01/12/2026; campo/minha_equipe.html,
-   campo/_minha_equipe_notas.html, campo/_minha_equipe_notas_lembrete.html, minha-equipe-notas.js).
+/* Minha equipe: a barra de filtros compacta, as Anotações do responsável (01/12/2026; desde 02/12/2026 no topo da coluna do
+   dia do kanban) e os avisos da página (campo/minha_equipe.html, campo/_minha_equipe_notas.html,
+   campo/_minha_equipe_notas_cartao.html, campo/_minha_equipe_notas_lembrete.html, minha-equipe-notas.js).
    Arquivo próprio: o resto da Minha equipe (o me-* do campo.css) muda em paralelo. Só os tokens da casa (vale nos dois
    temas), sem animação (o Windows do Levi tem o movimento reduzido), e o tamanho é o de antes do zoom de .8 da página. */
 
@@ -25,30 +26,42 @@
 .me-fs-etiquetas{margin-top:8px}
 @media (max-width:640px){.me-fs .fo-busca{flex:1 1 100%;max-width:none}}
 
-/* ── a faixa acima do kanban: uma linha fina, cada anotação um botão só com usina · equipe · título · turno ── */
+/* ── os avisos da página (Levi, 02/12/2026: "Bora tomar cuidado para não deixar muita coisa ocupando espaço à toa"): o de
+   sucesso sai sozinho (minha-equipe-notas.js); o de erro fica e fecha no ×, à direita do texto ── */
 .mn-aviso{margin-top:10px}
 .mn-falha{margin:10px 0 0}
-.mn-faixa{display:flex;align-items:center;gap:8px;min-width:0;margin:10px 0 0;padding:5px 10px;border:1px solid var(--linha);
-  border-radius:var(--raio-md);background:var(--superficie)}
-.mn-faixa-t{display:flex;flex:none;margin:0;font-size:16px;line-height:1;color:var(--verde-texto)}
-.mn-faixa .so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.mn-chips{display:flex;flex:1 1 auto;align-items:center;gap:6px;min-width:0;margin:0;padding:2px 0;list-style:none;overflow-x:auto;
-  scrollbar-width:thin}
-.mn-chips > li{flex:none}
-.mn-dia{padding:0 2px 0 8px;font:600 10.5px/1 var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo)}
-.mn-dia:first-child{padding-left:0}
-.mn-chip{display:inline-flex;align-items:center;max-width:380px;height:26px;padding:0 11px;border:1px solid var(--linha-forte);
-  border-radius:999px;background:var(--superficie-2);color:var(--tinta-2);font:500 12px/1 var(--font-sans);white-space:nowrap;
-  cursor:pointer}
-.mn-chip > span,.mn-chip > b{flex:none}
-.mn-chip .mn-c-sep{color:var(--mudo);white-space:pre}
-.mn-chip .mn-c-t{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--tinta);font-weight:600}
-.mn-chip:hover{border-color:var(--verde)}
-.mn-chip:focus-visible,.mn-lem:focus-visible,.mn-fechar:focus-visible,.mn-turno input:focus-visible + span{outline:2px solid var(--foco);
-  outline-offset:2px}
-/* a anotação do turno de agora: o mesmo âmbar do lembrete */
-.mn-chip--agora{border-color:var(--alerta);background:var(--alerta-suave)}
-/* o "Histórico das anotações" é um botão com a cara de link (o cn-link é de <a>: no <button> ficava o fundo do navegador) */
+.me-aviso-x{flex:none;width:24px;height:24px;margin:-2px -4px -2px auto;padding:0;border:0;border-radius:50%;background:transparent;
+  color:var(--mudo);font:400 18px/24px var(--font-sans);text-align:center;cursor:pointer}
+.me-aviso-x:hover{background:var(--superficie-3);color:var(--tinta)}
+.me-aviso-x:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+
+/* ── a anotação no topo da coluna do dia (Levi, 02/12/2026: "eu queria que ela entrasse [...] na programação semanal e
+   ela ficasse ali no topo [...] Fica na mesma estrutura do Kanban"; campo/_minha_equipe_notas_cartao.html): o cartão do
+   kanban (a largura, o raio, as letras e as linhas `.q-c-*` do pcm.css), com cara de nota para não se confundir com OS: o
+   acento âmbar do tema (a faixa da esquerda, a borda e o fundo do `.pcm-aviso--alerta`), o note-pencil e "Anotação" no
+   lugar do número. A altura é a do conteúdo (o cartão da tarefa tem 128 px cravados; a nota tem 4 linhas e não ocupa o
+   espaço à toa). É um <button>: o fundo, a letra e o alinhamento do navegador saem. A do turno de agora fica destacada,
+   como era na faixa: a borda inteira em âmbar e o fundo mais forte ── */
+.me-pagina .q-cartao.mn-cartao{--q-cor:var(--alerta);width:100%;height:auto;margin:0;border-color:var(--alerta-a35);
+  border-left-color:var(--alerta);background:var(--alerta-a08);color:var(--tinta-2);font:inherit;text-align:left;
+  grid-template-rows:none}
+/* os cartões do dia no alto da coluna, um embaixo do outro. A grade dos dias (`subgrid`, campo.css) estica a área dos
+   cartões das colunas mais curtas até a altura da mais alta, e a grade de dentro repartia a sobra entre as linhas: a
+   tarefa (altura cravada) ganhava um vão maior embaixo, e a nota (altura do conteúdo) esticava. Na prova headless de
+   02/12/2026 a nota da terça media 94 px no lugar de 60, e as tarefas da segunda ficavam a 20 px uma da outra (o vão é 8) */
+.me-pagina .q-cartoes{align-content:start}
+.me-pagina .q-cartao.mn-cartao:hover{border-color:var(--alerta-a60);border-left-color:var(--alerta)}
+.me-pagina .q-cartao.mn-cartao.mn-cartao--agora{border-color:var(--alerta);background:var(--alerta-suave)}
+.mn-c-marca{display:inline-flex;align-items:center;gap:4px;min-width:0;font:700 8.4px/12px var(--font-sans);letter-spacing:.04em;
+  text-transform:uppercase;color:var(--alerta)}
+.mn-c-marca .ph{flex:none;font-size:11px}
+.mn-c-dia{flex:none;font:600 8.8px/13px var(--font-sans);color:var(--tinta-2)}
+.mn-cartao .mn-c-t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
+  font:700 10px/14px var(--font-sans);color:var(--tinta)}
+.mn-lem:focus-visible,.mn-fechar:focus-visible,.mn-turno input:focus-visible + span{outline:2px solid var(--foco);outline-offset:2px}
+
+/* o "Histórico das anotações" (no pé do formulário) é um botão com a cara de link (o cn-link é de <a>: no <button> ficava
+   o fundo do navegador) */
 .mn-hist-link{flex:none;display:inline-flex;align-items:center;gap:5px;padding:0;border:0;background:none;font:600 12px/1.4 var(--font-sans);
   color:var(--verde-texto);white-space:nowrap;cursor:pointer}
 .mn-hist-link:hover{text-decoration:underline}

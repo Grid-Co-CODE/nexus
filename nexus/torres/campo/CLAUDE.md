@@ -1872,50 +1872,82 @@ parte da programação [...] mostrando só o título. E aí, quando ele clica, a
 de notas"; "Nessa parte de filtro de equipe usina, a gente deixa pequenininho, para ficar no mesmo estilo do histórico de
 OS Creator, e aí a gente abre espaço para um botão"; "quando [...] ele estiver nesse turno [...] vai aparecer [...] ao lado
 direito, extremo lado direito, [...] um lembrete para ele, daquela atividade [...] E aí depois se perde. Aí ele pode até
-ver um histórico".
+ver um histórico". Levi, 02/12/2026 (a faixa saiu): "eu queria não que ela aparecesse uma barra em cima dos dias. Eu queria
+que ela entrasse, entre aspas, na programação semanal e ela ficasse ali no topo [...] E o cara pode ir lá e ver e excluir
+se quiser [...] Fica na mesma estrutura do Kanban"; "depois de excluir a anotação, apareceu a anotação excluída, e aí
+ficou lá, não sumiu essa notificação. Bora tomar cuidado para não deixar muita coisa ocupando espaço à toa".
 
 - **Onde:** o livro e as contas puras em `nexus/campo/anotacoes_responsavel.py`; o contexto da página e as rotas em
   `nexus/torres/campo/minha_equipe_notas.py` (registrado no fim do `__init__` da torre); os pedaços
-  `campo/_minha_equipe_notas.html` (a faixa e as três janelas), `_minha_equipe_notas_lembrete.html` (o cabeçalho) e
-  `_minha_equipe_notas_historico.html`; o CSS e o JS em arquivos próprios (`static/minha-equipe-notas.css`,
-  `minha-equipe-notas.js`: o resto da página muda em paralelo). No `minha_equipe_tela.py` só entram as chaves `notas`
-  (`MN.contexto`) e `me_barra` (`MN.barra`, os endereços do × de cada etiqueta e do Limpar).
+  `campo/_minha_equipe_notas.html` (o aviso do salvar e as três janelas), `_minha_equipe_notas_cartao.html` (o cartão
+  da nota no kanban), `_minha_equipe_notas_lembrete.html` (o cabeçalho) e `_minha_equipe_notas_historico.html`; o CSS e
+  o JS em arquivos próprios (`static/minha-equipe-notas.css`, `minha-equipe-notas.js`: o resto da página muda em
+  paralelo). No `minha_equipe_tela.py` só entram as chaves `notas` (`MN.contexto`, com a semana e o kanban da página),
+  `me_notas_por_dia` (o `notas.por_dia`, que o kanban lê) e `me_barra` (`MN.barra`, os endereços do × de cada etiqueta e
+  do Limpar).
 - **O dado:** o Nexus é a fonte, `nexus_anotacoes_responsavel · fato_evento_anotacao` (`nexus/dados/CLAUDE.md`): 1 linha =
   1 evento (`criou`, `editou`, `excluiu`) sobre 1 anotação; só acrescenta; vale o último evento de cada `anotacao_id` e o
-  `excluiu` a tira da faixa e do histórico. Em claro só os ids, o evento, o dia (`data_id_anotacao`) e o turno; o título,
+  `excluiu` a tira do kanban e do histórico. Em claro só os ids, o evento, o dia (`data_id_anotacao`) e o turno; o título,
   a anotação, a equipe digitada, a usina como estava e quem fez só em `dados_cifrados` (Cofre, contexto da linha). A
   página lê o livro por uma cópia de 1 min (`AR.linhas`: vencida, serve a de antes e relê por trás; sem cópia nenhuma,
-  lê na hora uma vez, para a faixa não sumir calada); quem grava relê o banco (leitura conferida) e troca a cópia pela
-  lista gravada (quem salvou vê a própria anotação). O livro que não abre é o aviso no lugar da faixa ("Não consegui ler
-  as anotações do responsável agora"), nunca um 500.
+  lê na hora uma vez, para as notas não sumirem caladas); quem grava relê o banco (leitura conferida) e troca a cópia
+  pela lista gravada (quem salvou vê a própria anotação). O livro que não abre é o aviso entre a barra e a grade ("Não
+  consegui ler as anotações do responsável agora"), nunca um 500.
 - **O formulário** (o botão "Anotações do responsável", ícone `note-pencil`, na barra): uma `dialog` `cr-modal` com a
   Usina (opcional desde 02/12/2026, Levi: "pode soltar a usina obrigatória na nota"; digitável, só as dele:
-  `data-lista="mn-nota-usinas"`; sem usina, a faixa e o lembrete mostram só a equipe, o título e o turno), a Equipe (digitável e editável; escolher a usina a
+  `data-lista="mn-nota-usinas"`; sem usina, o cartão e o lembrete mostram só a equipe, o título e o turno), a Equipe (digitável e editável; escolher a usina a
   PREENCHE com a equipe da usina no cadastro, pelo mapa `mn-usina-equipe` que o JS lê), o Título (obrigatório, até 120),
   a Anotação (opcional, até 1.000), o Dia (`type=date`, hoje) e o Turno em botões (`manhã`, `tarde`, `noite`, os do Quadro:
   `Q.TURNOS`; o de agora marcado; nunca `<select>`). O servidor confere tudo de novo (`AR.validar`: a usina, se digitada, tem
   de ser dele, sem acento e sem caixa; o dia até um ano de hoje). A equipe liga ao `equipe_id` só quando é o nome de UMA equipe
   do cadastro (regra 4). O envio leva um `novo_id`: a janela enviada duas vezes não grava duas. Salvar e Excluir voltam à
   Minha equipe com os filtros (`v_*`, como o "Voltar para a programação") e a frase de sempre ("Anotação salva." /
-  "Anotação excluída." / o erro) na sessão (`minha_equipe_notas_aviso`, só desta página), logo acima da faixa.
+  "Anotação excluída." / o erro) na sessão (`minha_equipe_notas_aviso`, só desta página), entre a barra e a grade. No pé
+  do formulário, o "Histórico das anotações".
 - **Quem:** a rota mora debaixo de `/t/campo/responsaveis/equipe/notas/...` (o portão da Visão do responsável). Gravar
   exige o login de pessoa (Microsoft ou Fracttal), como o "Pedir a um setor": sem ele a janela abre com os campos
   apagados e "Anotar exige o login de pessoa (Microsoft ou Fracttal)", e o POST é recusado. As anotações são do
   responsável da PÁGINA (`responsavel_pessoa_id`): quem vê a Minha equipe dele vê as dele. Editar e excluir: o autor (o
   código do e-mail do login) ou o administrador, conferido no livro RELIDO na hora de gravar (não na cópia). O cliente
   leva 403 (o portão dele e a guarda da rota, também no Modo cliente); o POST de outro site, 403 (`de_outro_site`).
-- **A faixa:** entre a barra e a grade (logo acima do kanban, na largura toda), uma linha fina com as anotações de hoje
-  em diante, agrupadas pelo dia ("Hoje", "qua 02/12"); cada uma é um botão só com usina · equipe · título · turno (sem
-  equipe, sem o "·" sobrando). A do turno de agora fica em âmbar. Sem anotação, a faixa não aparece (fica só o botão). O
-  clique abre o bloco de notas (papel pautado no navy, a margem em verde): o título, usina · equipe · dia · turno, a
-  anotação inteira, quem escreveu e quando (e quem editou), e o Editar e o Excluir (com a confirmação) só para quem pode.
+- **No kanban (02/12/2026; a faixa acima dos dias saiu):** cada anotação da semana mostrada é um cartão NO TOPO da coluna
+  do dia dela, antes das tarefas, na ordem do dia, do turno e de quando foi criada (a semana inteira, também os dias que
+  já passaram: o kanban é a semana). É o cartão do kanban (a largura, as letras e as linhas `.q-c-*`) com cara de nota:
+  o acento âmbar (a faixa da esquerda, a borda e o fundo do `.pcm-aviso--alerta`), o `note-pencil` e "Anotação" no lugar
+  do número, o título em negrito (até duas linhas), usina · equipe (só o que houver, sem o "·" sobrando) e o turno; a
+  altura é a do conteúdo (60 px de tela contra os 102 da tarefa). A do turno de agora fica destacada (a borda inteira e o
+  fundo mais forte; o JS confere a cada minuto). É um `<button>` sem `data-cartao`, `data-os` nem `draggable`: não
+  arrasta, não entra na fila do Quadro e o "N tarefas" do dia segue só das tarefas.
+  - **Como entra sem mexer no Quadro do PCM:** o `pcm/_quadro_kanban.html` (o mesmo kanban do Quadro) tem um
+    `{% if me_notas_por_dia %}` no topo de cada coluna; só a Minha equipe define a variável (`{dia da coluna: [notas]}`,
+    pela coluna e não pela data porque o kanban só conhece o `c.id`), e o Quadro do PCM renderiza igual.
+  - **A semana e o dia sem coluna** (`MN.no_kanban`): a nota de fora da semana mostrada não entra (fica no histórico; a
+    do futuro aparece quando a semana dela for a mostrada). O dia sem coluna (o sábado e o domingo, ou o dia sem tarefa
+    nenhuma, que o Quadro não desenha) vai no topo da última coluna antes dele (sem nenhuma antes, da primeira), com o
+    dia escrito no cartão ("sáb 10/10").
+  - **Os filtros** (equipe, usina, busca) não escondem nota: valem só para as tarefas, como valiam na faixa.
+  - O clique abre o bloco de notas (papel pautado no navy, a margem em verde): o título, usina · equipe · dia · turno, a
+    anotação inteira, quem escreveu e quando (e quem editou), e o Editar e o Excluir (com a confirmação) só para quem
+    pode. O `mn-dados` leva as notas de ontem em diante (o lembrete) e as do kanban (o clique).
+  - Os cartões do dia ficam juntos no alto da coluna (`.me-pagina .q-cartoes{align-content:start}`): a grade dos dias
+    (`subgrid`) estica a área dos cartões das colunas mais curtas, e a grade de dentro repartia a sobra; na prova de
+    02/12/2026 a nota da terça media 94 px no lugar de 60 e as tarefas da segunda ficavam a 20 px uma da outra.
+- **Os avisos da página (02/12/2026):** todo aviso de SUCESSO da Minha equipe ("Anotação salva.", "Anotação excluída.",
+  o ok do Gravar da fila e o do "Voltar para a programação", a Nova demanda que voltou) leva `data-me-some` e sai sozinho
+  em ~4 s (`minha-equipe-notas.js`, um lugar só), sem animação (o Windows dele tem o movimento reduzido), e o espaço
+  volta; com o mouse em cima ou o foco dentro (o link "Ver nas observações da semana" do Gravar), espera a pessoa sair.
+  O que veio pelo endereço diz no `data-me-url` os parâmetros que o trouxeram (`ok` da Nova demanda; `feito n commit` do
+  Gravar), que o `history.replaceState` tira na hora: recarregar não traz o aviso de volta. O de ERRO fica (precisa ser
+  lido), segue no `role="alert"` e fecha no × (`data-me-aviso-x`, à direita), que também tira o `erro` do endereço. O
+  aviso de leitura que falhou ("Não consegui ler...") e o dos motivos não são de ação: ficam como eram.
 - **O lembrete:** no extremo direito do cabeçalho (`.cn-cab`, à direita do título), a anotação cujo dia e turno são os de
   agora; com mais de uma, "+N". **A régua dos turnos é a do Quadro do PCM** (`pcm.quadro.turno`: manhã 07–12, tarde
   12–17, noite 17–07; `AR.REGUA`, que um teste confere minuto a minuto contra o `Q.turno`), no horário de Brasília: das
   00:00 às 07:00 o turno de agora é a NOITE DO DIA ANTERIOR (a anotação "terça à noite" ainda lembra às 02:00 da
   quarta). O navegador confere o turno a cada minuto e ao voltar para a aba (a régua e as anotações de ontem em diante
   vão no `mn-dados`), sem pedir nada ao servidor: o turno passa, o lembrete some ("depois se perde").
-- **O histórico:** o link "Histórico das anotações" (na faixa e no formulário) abre a janela com o pedaço
+- **O histórico:** o link "Histórico das anotações" (no pé do formulário do botão da barra; a faixa saiu) abre a janela
+  com o pedaço
   `GET .../notas/historico?responsavel=`: as anotações cujo turno já acabou (`AR.fim_do_turno`), da mais nova para a mais
   velha, inteiras; a excluída não está.
 - **A barra de filtros compacta:** o padrão do Histórico de OS do Nexus (os `fo-*` do `nexus.css`, o mesmo visual do
@@ -1933,7 +1965,10 @@ ver um histórico".
   sugestões (que mora no `body`) entra na janela enquanto ela está aberta: com a `dialog` modal, o resto da página fica
   inerte e a lista ficaria atrás dela.
 - **Provar:** `tests/test_campo_minha_equipe_notas_01_12.py` (criar, editar, excluir, o envio repetido, o texto cifrado
-  na linha e o contexto da linha, a faixa só com usina · equipe · título · turno e só do responsável da página, a usina
+  na linha e o contexto da linha, a nota no topo da coluna do dia, antes da 1ª tarefa, sem arrastar e fora das contas,
+  só com usina · equipe · título · turno, só da semana mostrada e só do responsável da página, o sábado na última coluna
+  antes dele, o Quadro do PCM sem nota, sem a faixa, o histórico na janela, o aviso de sucesso marcado para sumir e o de
+  erro com o ×, a usina
   que não é dele, o título e os limites, o autor ou o administrador, sem login de pessoa, o cliente com o portão e sem
   ele, o POST de outro site, a régua minuto a minuto, o lembrete no turno e fora dele com a noite que passa da
   meia-noite, o histórico, o mapa usina → equipe, a barra sem `<select>` com o botão e as etiquetas, o painel aberto pelo
@@ -1944,7 +1979,15 @@ ver um histórico".
   02/12" e a do turno de agora em âmbar, o lembrete com a borda direita igual à do cabeçalho (1238 / 1398 / 1878), a
   barra numa linha com 26 px (busca e Filtros 25,6), nenhum `<select>`, sem rolagem lateral, o painel de 432 px que fecha
   com Esc, o bloco de notas com a anotação de duas linhas, quem e quando e o Editar e o Excluir, o lembrete que abre a
-  mesma nota, o histórico, e nenhum erro de JavaScript.
+  mesma nota, o histórico, e nenhum erro de JavaScript. **Prova headless de 02/12/2026** (a mesma montagem; o relógio da
+  página na quarta 07/10/2026 09:30, o do fixture): a nota no topo da coluna, antes da tarefa, com a MESMA largura dela
+  a 1280 / 1440 / 1920 px (218 / 271,4 / 431,4) e 60,4 px de altura (a tarefa, 102,4); as duas da quarta e a de sexta
+  ("sex 09/10") no topo da quarta, a do turno de agora destacada, nenhuma com `draggable`, o cabeçalho "1 tarefa", a fila
+  vazia, sem rolagem lateral; o clique de verdade no cartão abre o bloco de notas com a anotação de duas linhas, quem e
+  quando, Editar e Excluir; o Excluir com a confirmação volta com "Anotação excluída." (38 px), que sai 4,02 s depois do
+  DOMContentLoaded, e a grade sobe 45,9 px (de 246 para 200,1); o `?ok=` sai da URL na hora, o aviso some em 4,5 s e não
+  volta ao recarregar; o `?erro=` segue com 38 px passados 5 s, e o × (à direita) o fecha e tira o `erro` da URL; nenhum
+  erro de JavaScript.
 
 ## Visão do cliente (05/11/2026)
 
