@@ -357,12 +357,15 @@ def test_download_que_falha_tenta_tres_vezes_e_espera(fundo):
 
 
 def test_grava_no_disco_durante_a_volta(fundo, monkeypatch):
-    """Cada push na main reinicia o servidor: o que a volta já leu vai ao disco a cada 10 OS, não só no fim."""
-    gravadas = []
+    """Cada push na main reinicia o servidor: o que a volta já leu vai ao disco durante ela, não só no fim (desde
+    02/12/2026 pelo relógio, a cada GRAVAR_A_CADA_S: `test_campo_prefiltro_gravacao_02_12.py`)."""
+    gravadas, relogio = [], [0.0]
     monkeypatch.setattr(prefiltro_fundo, "_gravar", lambda: gravadas.append(len(prefiltro_fundo._FATOS)))
+    monkeypatch.setattr(prefiltro_fundo, "_relogio", lambda: relogio[0])
+    monkeypatch.setattr(prefiltro_fundo, "_dormir", lambda s: relogio.__setitem__(0, relogio[0] + 12))
     _usar({str(15000 + i): [_anexo(str(15000 + i), i)] for i in range(25)})
     prefiltro_fundo.conferir(fundo["app"], [_tarefa(15000 + i) for i in range(25)])
-    assert gravadas[:2] == [10, 20] and gravadas[-1] == 25
+    assert gravadas == [11, 21, 25]               # a OS n aos (n - 1) x 12 s: na 11ª (120 s), na 21ª (240 s) e no fim
 
 
 def test_a_paginacao_para_quando_a_pagina_se_repete(fundo):

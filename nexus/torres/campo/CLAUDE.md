@@ -3448,7 +3448,7 @@ Aprovação e Triagem usam a lógica do App copiada, não refeita, para o númer
       propósito: medido no Raio-X em 05/11, 21:33, a thread das fotos passa o tempo todo baixando do S3 ("esperando a
       rede", 0,3 OS por minuto), e as quatro regras não precisam de imagem. Lê também a OS fechada inteira fora do App.
       Mesma ordem, releitura, espera depois do 429 e teto por volta da das fotos; `META_V` muda quando a conta muda (a
-      OS de versão velha é relida). Memória e `dados/campo/prefiltro_meta.json.gz`.
+      OS de versão velha é relida). Memória e `dados/campo/prefiltro_meta.json.gz` (gravada como a das fotos, abaixo).
     - **Fora do pré-filtro** (abaixo do quadro, com o motivo; aprova pelo cartão; **não entra na conta** das OS
       esperando, Levi 05/11/2026: "O que tiver fora do pré filtro não é contabilizado"): religamento, pelo tipo ou pela
       tarefa, e a etiqueta PERFORMANCE (Levi, 04/11: "religamento remoto ou religamento real não entra, nem OSs com
@@ -3479,7 +3479,11 @@ Aprovação e Triagem usam a lógica do App copiada, não refeita, para o númer
       OS"): a imagem ainda é baixada, porque a repetida compara a própria imagem (a mesma foto em dois campos ganha nome
       e carimbo diferentes), mas não se guarda miniatura e a rota `/t/campo/aprovacao/foto/<id>` saiu; as miniaturas de
       antes (`dados/campo/prefiltro_fotos/`) saem quando a OS deixa a fila.
-      Memória e `dados/campo/prefiltro.json.gz`, gravada a cada 10 OS (cada push reinicia o servidor); a volta carrega o
+      Memória e `dados/campo/prefiltro.json.gz`, gravada durante a volta no máximo a cada 2 min (`GRAVAR_A_CADA_S`) e
+      sempre no fim dela (cada push reinicia o servidor; desde 02/12/2026: era a cada 10 OS, e com os fatos em 108 MB e a
+      leitura rápida em 44 MB cada gravação custava 3,3 s e 1,6 s de processador, a `nexus-prefiltro-respostas` a 95% de
+      um núcleo no Raio-X; o texto agora vai ao compactador de uma vez, 0,9 s e 0,5 s; prova:
+      `tests/test_campo_prefiltro_gravacao_02_12.py`); a volta carrega o
       disco antes de ler, a OS que sai da fila sai dali com as miniaturas e a fila vazia (soluço) não apaga nada. Medido
       nas 476 fotos da medição: 10 ms de CPU e 144 KB por foto, 16 fotos por OS. **Onde roda** (`prefiltro_fundo.ligado`):
       `NEXUS_PREFILTRO` decide quando dito (0 desliga); sem ele, segue o `NEXUS_CAMPO_AQUECER` (o servidor lê, o PC não;

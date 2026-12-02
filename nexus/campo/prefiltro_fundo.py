@@ -69,7 +69,13 @@ RELER_S = 24 * 3600               # a OS conferida é relida uma vez por dia enq
 TENTATIVAS, ESPERA_FALHA_S = 3, 6 * 3600
 RECUSAS_POR_VOLTA = 5         # recusas seguidas do Fracttal (429) que param a volta
 ESPERA_RECUSA_S = 60          # a espera depois de uma recusa, antes da próxima OS
-GRAVAR_A_CADA = 10
+# A cópia em disco durante a volta, no máximo a cada GRAVAR_A_CADA_S, e sempre no fim dela (02/12/2026). Era a cada 10
+# OS: com os fatos em 108 MB (708 OS) e a leitura rápida em 44 MB (1.016 OS), cada gravação custava 3,3 s e 1,6 s de
+# processador, e o Raio-X de 02/12 às 10:56 mostrou a leitura rápida com 95% de um núcleo. Um reinício perde no máximo
+# esse intervalo de leitura, que a volta seguinte refaz.
+GRAVAR_A_CADA_S = 120
+NIVEL_GZIP = 6
+_relogio = time.monotonic
 _FATOS: dict = {}
 _FALHAS: dict = {}                # {id_wo: [falhas seguidas, quando foi a última]}: foto que não baixou (passageiro)
 _ESTADO = {"lendo": False, "erro": "", "erro_em": 0.0}
@@ -137,9 +143,17 @@ def _gravar(nome: str = "prefiltro.json.gz", corpo=None) -> None:
         pasta.mkdir(parents=True, exist_ok=True)
         arq = pasta / nome
         tmp = arq.with_name(arq.name + ".tmp")
-        with gzip.open(tmp, "wt", encoding="utf-8") as f:
-            json.dump(corpo if corpo is not None else {"v": 1, "fatos": _FATOS}, f, ensure_ascii=False)
-        os.replace(tmp, arq)
+        # o texto inteiro de uma vez e compactado de uma vez (02/12/2026): o `json.dump` direto no `gzip.open` entregava o
+        # texto em milhares de pedacinhos, e 85% do custo da gravação era isso (1,6 s contra 0,5 s na leitura rápida)
+        texto = json.dumps(corpo if corpo is not None else {"v": 1, "fatos": _FATOS}, ensure_ascii=False)
+        dados = gzip.compress(texto.encode("utf-8"), compresslevel=NIVEL_GZIP)
+        try:
+            with open(tmp, "wb") as f:
+                f.write(dados)
+            os.replace(tmp, arq)
+        except OSError:
+            tmp.unlink(missing_ok=True)
+            raise
     except OSError as e:
         logging.warning("pré-filtro: não gravei a cópia em disco (%s)", e)
 
@@ -350,7 +364,7 @@ def conferir(app, linhas: list[dict], cos: dict | None = None, do_app: dict[str,
                 relidas.append((k, ts))
         novas.sort(key=lambda c: max(str(w.get("final_date") or "") for w in c[1]), reverse=True)
         relidas.sort(key=lambda c: float(_FATOS[c[0]].get("lido_em") or 0))
-        lidas, recusas = 0, 0
+        lidas, recusas, gravou, ate = 0, 0, _relogio(), -1
         for k, ts in (novas + relidas)[:p["por_volta"]]:
             try:
                 f = _ler_os(ts, p, _FATOS.get(k), (do_app or {}).get(str(ts[0].get("wo_folio") or "")))
@@ -371,12 +385,14 @@ def conferir(app, linhas: list[dict], cos: dict | None = None, do_app: dict[str,
             _FATOS[k] = f
             _FALHAS.pop(k, None)
             lidas, recusas = lidas + 1, 0
-            if lidas % GRAVAR_A_CADA == 0:
+            if _relogio() - gravou >= GRAVAR_A_CADA_S:
                 _gravar()                 # cada push na main reinicia o servidor: o lido até aqui não se perde
+                gravou, ate = _relogio(), lidas
             _dormir(p["pausa_s"])
         else:
             _ESTADO.update(erro="", erro_em=0.0)
-        _gravar()
+        if ate != lidas:
+            _gravar()
     return lidas
 
 
@@ -434,7 +450,7 @@ def conferir_meta(app, linhas: list[dict], cos: dict | None = None, do_app: dict
                 relidas.append((k, ts))
         novas.sort(key=lambda c: max(str(w.get("final_date") or "") for w in c[1]), reverse=True)
         relidas.sort(key=lambda c: float(_META[c[0]].get("lido_em") or 0))
-        lidas, recusas = 0, 0
+        lidas, recusas, gravou, ate = 0, 0, _relogio(), -1
         for k, ts in (novas + relidas)[:p["por_volta"]]:
             try:
                 m = _ler_meta(ts, (do_app or {}).get(str(ts[0].get("wo_folio") or "")) if do_app is not None else None)
@@ -452,12 +468,14 @@ def conferir_meta(app, linhas: list[dict], cos: dict | None = None, do_app: dict
                 continue
             _META[k] = m
             lidas, recusas = lidas + 1, 0
-            if lidas % GRAVAR_A_CADA == 0:
+            if _relogio() - gravou >= GRAVAR_A_CADA_S:
                 _gravar_meta()
+                gravou, ate = _relogio(), lidas
             _dormir(p["pausa_s"])
         else:
             _ESTADO_META.update(erro="")
-        _gravar_meta()
+        if ate != lidas:
+            _gravar_meta()
     return lidas
 
 
