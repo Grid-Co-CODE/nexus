@@ -1565,6 +1565,8 @@ def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], di
     # as perde como tarefas; sem elas, o plano é o da rodada que publicou a semana (`fama_quadro.plano_publicado`)
     sem, plano_fama = FQ.separar_da_semana(sem)
     fama = FQ.para_o_quadro(cfg, sem, base["dia"], plano=plano_fama) if recorte is None else FQ._vazio()
+    from . import supervisores
+    supervisores.aplicar(fama, supervisores.mapa())   # o supervisor das linhas da FAMA pelo cadastro, como o das outras
     sem = FQ.marcar_repeticao(sem, fama)
     q = Q.montar(sem, base["publicadas"], filtros, todos=todos, mostrar_pendentes=True if args.get("pend") == "1" else None,
                  outras_opcoes=fama["linhas"])

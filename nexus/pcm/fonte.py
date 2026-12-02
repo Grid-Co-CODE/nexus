@@ -201,13 +201,22 @@ def ler_confiabilidade(config) -> Leitura:
     return _ler(config, "NEXUS_PCM_CONFIABILIDADE_FONTE", URL_CONFIABILIDADE, _validar_dict)
 
 
+def _versao_dos_nomes(m: dict) -> int:
+    """A versão dos dois mapas do cadastro que a cópia em memória carrega: o do cliente e o do responsável."""
+    from . import clientes, supervisores
+    vc, vr = clientes.versao(m), supervisores.versao(supervisores.mapa())
+    return 0 if not (vc or vr) else hash((vc, vr))
+
+
 def _com_nomes_do_nexus(fonte: str, entrada, m: dict):
     """A cópia em memória com o cliente pelo nome do cadastro (`nexus/pcm/clientes.py`; Levi, 18/10/2026: "Use o nome
-    do cliente no Nexus como principal"). Troca de novo só quando o mapa mudou (a troca é idempotente)."""
-    from . import clientes
-    v = clientes.versao(m)
+    do cliente no Nexus como principal") e o responsável pelo Responsável O&M da usina no cadastro
+    (`nexus/pcm/supervisores.py`, 02/12/2026). Troca de novo só quando um dos mapas mudou (as trocas são idempotentes)."""
+    from . import clientes, supervisores
+    v = _versao_dos_nomes(m)
     if entrada[4] != v:
         clientes.aplicar(entrada[1], m)
+        supervisores.aplicar(entrada[1], supervisores.mapa())
         entrada = entrada[:4] + (v,)
         _cache[fonte] = entrada
     return entrada
@@ -225,7 +234,7 @@ def _ler(config, chave: str, padrao: str, validar) -> Leitura:
     em_cache = _cache.get(fonte)
     # a cópia que já está com os nomes do cadastro sai sem esperar: dentro do prazo, ou enquanto outro pedido já baixa
     # este mesmo arquivo (esperar o download dele seria a tela parada pelo GitHub; a próxima leitura pega a cópia nova)
-    if em_cache and not local and em_cache[4] == clientes.versao(m) and (
+    if em_cache and not local and em_cache[4] == _versao_dos_nomes(m) and (
             agora - em_cache[0] < TTL_S or trava.locked()):
         return Leitura(em_cache[1], fonte, baixado_em=em_cache[2])
     with trava:
