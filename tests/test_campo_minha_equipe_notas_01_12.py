@@ -175,8 +175,8 @@ def test_a_nota_no_kanban_so_com_usina_equipe_titulo_e_turno(pagina, cliente, ba
     # (é a semana mostrada), a de hoje na quarta e a de sexta, sem coluna, no topo da quarta (a última antes dela), com
     # o dia escrito. Só usina · equipe, título e turno: a equipe vazia não deixa um "·" sobrando, a anotação não aparece
     assert _notas_no_kanban(html) == {
-        "ter": ["Anotação Coisa de ontem Altair · SP Norte 01 Manhã"],
-        "qua": [f"Anotação {TITULO} Altair · SP Norte 01 Manhã", "Anotação sex 09/10 Ajeitar o portão Brodowski 1 Tarde"]}
+        "ter": ["Anotação Manhã Altair · SP Norte 01 Coisa de ontem"],
+        "qua": [f"Anotação Manhã Altair · SP Norte 01 {TITULO}", "Anotação sex 09/10 Tarde Brodowski 1 Ajeitar o portão"]}
     assert TEXTO not in "".join(_kanban(html).values())
     # a nota inteira (o bloco de notas) vem no dado da página, para o clique: a anotação, quem e quando
     nota = next(n for n in _dados(html)["notas"] if n["titulo"] == TITULO)
@@ -233,7 +233,7 @@ def test_a_nota_fica_no_topo_da_coluna_do_dia(pagina, cliente, banco, relogio):
     notas = _notas_no_kanban(_html(cliente, responsavel=CICLANO))
     tudo = json.dumps(notas, ensure_ascii=False)
     assert "Da semana que vem" not in tudo and "Da semana passada" not in tudo
-    assert notas["qua"][-1] == "Anotação sáb 10/10 Do sábado Altair · SP Norte 01 Tarde"
+    assert notas["qua"][-1] == "Anotação sáb 10/10 Tarde Altair · SP Norte 01 Do sábado"
 
 
 def test_a_nota_vai_para_a_semana_dela():
@@ -301,7 +301,7 @@ def test_editar_e_excluir(pagina, cliente, banco, relogio):
     # a equipe digitada que não é do cadastro vai sem id (não liga = vazio), e o texto, cifrado
     assert linhas[1]["equipe_id"] in (None, "") and linhas[1]["equipe_ligada_por"] in (None, "")
     html = cliente.get(r.headers["Location"]).get_data(as_text=True)
-    assert _notas_no_kanban(html) == {"qua": ["Anotação Chamar o eletricista Altair · Equipe avulsa Tarde"]}
+    assert _notas_no_kanban(html) == {"qua": ["Anotação Tarde Altair · Equipe avulsa Chamar o eletricista"]}
     nota = next(n for n in _dados(html)["notas"] if n["id"] == aid)
     assert nota["editada_txt"].startswith("editada por Beltrano Supervisor em 07/10/2026")
     # o Salvar e o Excluir da mesma página levam códigos diferentes (o 2º não é tomado pelo envio repetido do 1º)
@@ -564,7 +564,7 @@ def test_a_nota_sem_usina_grava_e_aparece_sem_usina(pagina, cliente, banco, relo
     html = cliente.get(r.headers["Location"]).get_data(as_text=True)
     assert "Ligar para o almoxarifado" in html and "usina fora das dele" not in html
     # no kanban, sem a linha "usina · equipe" (nem um "·" sobrando)
-    assert _notas_no_kanban(html) == {"qua": ["Anotação Ligar para o almoxarifado Manhã"]}
+    assert _notas_no_kanban(html) == {"qua": ["Anotação Manhã Ligar para o almoxarifado"]}
     cartao = html.split('class="q-cartao mn-cartao', 1)[1].split("</button>", 1)[0]
     assert "mn-c-onde" not in cartao and "·" not in cartao
 

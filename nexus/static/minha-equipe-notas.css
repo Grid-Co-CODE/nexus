@@ -42,22 +42,37 @@
    lugar do número. A altura é a do conteúdo (o cartão da tarefa tem 128 px cravados; a nota tem 4 linhas e não ocupa o
    espaço à toa). É um <button>: o fundo, a letra e o alinhamento do navegador saem. A do turno de agora fica destacada,
    como era na faixa: a borda inteira em âmbar e o fundo mais forte ── */
-.me-pagina .q-cartao.mn-cartao{--q-cor:var(--alerta);width:100%;height:auto;margin:0;border-color:var(--alerta-a35);
-  border-left-color:var(--alerta);background:var(--alerta-a08);color:var(--tinta-2);font:inherit;text-align:left;
-  grid-template-rows:none}
+/* 02/12/2026: o cartão da nota é FLEX, não a grade do .q-cartao (dentro de um <button>, as linhas da grade das tarefas
+   resolviam em 0 px no ar e o cartão virava uma faixa vazia). Cara de cartão do iOS (Levi): canto mais redondo que o da
+   tarefa, a etiqueta "Anotação" e o turno no alto, usina · equipe e o título embaixo, mais baixo que a tarefa */
+.me-pagina .q-cartao.mn-cartao{--q-cor:var(--alerta);display:flex;flex-direction:column;align-items:stretch;gap:6px;
+  width:100%;height:auto;min-height:0;margin:0;padding:10px 12px 11px;border:1px solid var(--alerta-a35);border-radius:14px;
+  background:var(--alerta-a08);color:var(--tinta-2);font:inherit;text-align:left;cursor:pointer;grid-template:none;
+  /* a coluna do dia é uma grade com altura máxima que rola: com mais cartões do que cabem, a linha "auto" fica no tamanho
+     mínimo do item, e um item com overflow escondido tem mínimo 0 (no ar, a nota encolhia a ~15 px). O mínimo é o conteúdo,
+     e o corte de texto fica em cada linha (o título em 2 linhas, a usina com reticências) */
+  overflow:visible;min-height:max-content;flex-shrink:0}
+.mn-cartao .mn-c-cab{display:flex;align-items:center;gap:6px;min-width:0}
+.mn-cartao .mn-c-tur{margin-left:auto;flex:none}
+.mn-cartao .mn-c-onde{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  font:600 10px/13px var(--font-sans);color:var(--tinta-2)}
 /* os cartões do dia no alto da coluna, um embaixo do outro. A grade dos dias (`subgrid`, campo.css) estica a área dos
    cartões das colunas mais curtas até a altura da mais alta, e a grade de dentro repartia a sobra entre as linhas: a
    tarefa (altura cravada) ganhava um vão maior embaixo, e a nota (altura do conteúdo) esticava. Na prova headless de
    02/12/2026 a nota da terça media 94 px no lugar de 60, e as tarefas da segunda ficavam a 20 px uma da outra (o vão é 8) */
-.me-pagina .q-cartoes{align-content:start}
-.me-pagina .q-cartao.mn-cartao:hover{border-color:var(--alerta-a60);border-left-color:var(--alerta)}
+.me-pagina .q-cartoes{align-content:start;grid-auto-rows:max-content}
+/* 02/12/2026: com a coluna cheia (mais cartões do que cabem na altura máxima, que rola), as linhas "auto" da grade
+   ficavam no mínimo do item, e a nota (altura do conteúdo) virava uma linha de ~19 px com o cartão por cima. Cada linha
+   tem a altura do seu cartão: a tarefa, os 128 px cravados; a nota, o conteúdo */
+.me-pagina .q-cartao.mn-cartao:hover{border-color:var(--alerta-a60)}
 .me-pagina .q-cartao.mn-cartao.mn-cartao--agora{border-color:var(--alerta);background:var(--alerta-suave)}
-.mn-c-marca{display:inline-flex;align-items:center;gap:4px;min-width:0;font:700 8.4px/12px var(--font-sans);letter-spacing:.04em;
-  text-transform:uppercase;color:var(--alerta)}
+.mn-c-marca{display:inline-flex;align-items:center;gap:4px;min-width:0;padding:1px 7px;border-radius:999px;
+  background:var(--alerta-a18);font:700 8.6px/14px var(--font-sans);letter-spacing:.04em;text-transform:uppercase;
+  color:var(--alerta)}
 .mn-c-marca .ph{flex:none;font-size:11px}
 .mn-c-dia{flex:none;font:600 8.8px/13px var(--font-sans);color:var(--tinta-2)}
 .mn-cartao .mn-c-t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
-  font:700 10px/14px var(--font-sans);color:var(--tinta)}
+  font:700 12px/16px var(--font-sans);color:var(--tinta)}
 .mn-lem:focus-visible,.mn-fechar:focus-visible,.mn-turno input:focus-visible + span{outline:2px solid var(--foco);outline-offset:2px}
 
 /* o "Histórico das anotações" (no pé do formulário) é um botão com a cara de link (o cn-link é de <a>: no <button> ficava

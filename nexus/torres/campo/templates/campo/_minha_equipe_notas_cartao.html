@@ -9,9 +9,12 @@
      draggable: o pcm-quadro.js não o arrasta nem o põe na fila, e o "N tarefas" do dia segue só das tarefas;
    - o clique abre o bloco de notas, com a anotação inteira, quem e quando, e o Editar e o Excluir (minha-equipe-notas.js,
      pelo data-mn-abrir); a do turno de agora fica destacada (`mn-cartao--agora`, que o JS confere a cada minuto). #}
+{# 02/12/2026, Levi: "a ideia é tipo uma imitação desse card de iOS, só que um pouquinho menor, mostrando [...] Usina, equipe
+   [...] e o título embaixo, e ali o turno [...] tem uma etiqueta ali de anotação. E fica a altura um pouquinho menor do que
+   os demais". No ar, o cartão saía como uma faixa amarela vazia: a grade do .q-cartao (as linhas das tarefas) dentro de um
+   <button> resolvia as linhas em 0 px; o cartão da nota agora é flex, com a etiqueta e o turno no alto #}
 <button type="button" class="q-cartao mn-cartao{% if x.agora %} mn-cartao--agora{% endif %}" data-mn-abrir="{{ x.id }}" aria-label="Anotação: {{ x.titulo }}{% if x.outro_dia %}, {{ x.outro_dia }}{% endif %}, {{ x.turno_rot }}. Abrir a anotação">
-  <span class="q-c-topo"><span class="mn-c-marca"><i class="ph ph-note-pencil" aria-hidden="true"></i>Anotação</span>{% if x.outro_dia %}<span class="mn-c-dia">{{ x.outro_dia }}</span>{% endif %}</span>
+  <span class="mn-c-cab"><span class="mn-c-marca"><i class="ph ph-note-pencil" aria-hidden="true"></i>Anotação</span>{% if x.outro_dia %}<span class="mn-c-dia">{{ x.outro_dia }}</span>{% endif %}<span class="q-tur q-tur--{{ x.turno or 'sem' }} mn-c-tur">{{ (x.turno_rot or 'sem turno')|capitalize }}</span></span>
+  {% if x.usina or x.equipe %}<span class="mn-c-onde" title="{{ [x.usina, x.equipe]|select|join(' · ') }}">{{ [x.usina, x.equipe]|select|join(' · ') }}</span>{% endif %}
   <b class="mn-c-t" title="{{ x.titulo }}">{{ x.titulo }}</b>
-  {% if x.usina or x.equipe %}<span class="q-c-usina mn-c-onde" title="{{ [x.usina, x.equipe]|select|join(' · ') }}">{{ [x.usina, x.equipe]|select|join(' · ') }}</span>{% endif %}
-  <span class="q-c-pe"><span class="q-tur q-tur--{{ x.turno or 'sem' }}">{{ (x.turno_rot or 'sem turno')|capitalize }}</span></span>
 </button>
