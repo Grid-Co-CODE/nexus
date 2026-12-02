@@ -1,0 +1,43 @@
+/* Performance › ETMs › Satélite (02/12/2026): a lista das usinas que recebem irradiação de satélite no BD. Um nível de
+   superfície só: o fio separa; a cor é estado (o modo) ou a marca. Toda cor vem dos tokens do tema (tests/test_tema.py). */
+.sat{max-width:1360px}
+.sat-aviso{margin:10px 0}
+.sat-regra{margin:16px 0 22px;max-width:120ch;font-size:14px;line-height:1.5;color:var(--tinta)}
+.sat-regra p{margin:0 0 6px}
+.sat-sec-cab{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.sat-h2{margin:0;font:700 18px/1.25 var(--font-display)}
+.sat-n{display:inline-block;min-width:22px;padding:1px 7px;border-radius:999px;background:var(--superficie-2);color:var(--tinta-2);font-size:12px;font-weight:700;text-align:center}
+.sat-novo{margin-left:auto}
+.sat-tabela-rola{overflow-x:auto}
+.sat-tabela{width:100%;border-collapse:collapse;font-size:13.5px}
+.sat-tabela th{padding:8px 10px;border-bottom:1px solid var(--linha-forte);color:var(--mudo);font-size:12px;font-weight:600;text-align:left;white-space:nowrap}
+.sat-tabela td{padding:9px 10px;border-bottom:1px solid var(--linha);vertical-align:top}
+.sat-tabela td small{display:block;margin-top:2px;font-size:11.5px}
+.sat-n-col{text-align:right;font-variant-numeric:lining-nums tabular-nums}
+.sat-chip{display:inline-block;padding:2px 9px;border-radius:999px;border:1px solid var(--linha-forte);font-size:12px;font-weight:600;white-space:nowrap}
+.sat-chip--colunas{border-color:var(--verde-a42);background:var(--verde-suave);color:var(--verde-texto)}
+.sat-chip--ipoa{border-color:var(--alerta);background:var(--alerta-suave);color:var(--tinta)}
+.sat-acoes{white-space:nowrap;text-align:right}
+.sat-link{padding:2px 6px;border:0;background:none;color:var(--verde-texto);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.sat-link:hover{text-decoration:underline}
+.sat-link:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.sat-tirar{color:var(--tinta-2)}
+.sat-hist{margin:26px 0 0;border-top:1px solid var(--linha)}
+.sat-hist>summary{padding:12px 0;font:700 15px/1.3 var(--font-display);cursor:pointer}
+.sat-hist-lista{margin:0;padding:0 0 10px 18px;font-size:13.5px;line-height:1.7}
+.sat-dialogo{width:min(560px,94vw);padding:0;border:1px solid var(--linha-forte);border-radius:12px;background:var(--superficie);color:var(--tinta)}
+.sat-dialogo::backdrop{background:var(--fundo);opacity:.7}
+.sat-dialogo form{display:flex;flex-direction:column;gap:14px;padding:18px 20px 20px}
+.sat-d-cab{display:flex;align-items:center;justify-content:space-between}
+.sat-x{border:0;background:none;color:var(--tinta-2);font-size:24px;line-height:1;cursor:pointer}
+.sat-campo{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0;min-width:0;font-size:13.5px}
+.sat-campo legend{margin:0 0 6px;padding:0}
+.sat-seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--linha-forte);border-radius:8px;overflow:hidden;align-self:flex-start}
+.sat-seg-op{position:relative;cursor:pointer}
+.sat-seg-op+.sat-seg-op{border-left:1px solid var(--linha-forte)}
+.sat-seg-op input{position:absolute;opacity:0;pointer-events:none}
+.sat-seg-op span{display:block;padding:8px 14px;font-size:13px;font-weight:600;color:var(--tinta-2)}
+.sat-seg-op:has(input:checked) span{background:var(--verde-suave);color:var(--verde-texto)}
+.sat-seg-op:has(input:focus-visible) span{outline:2px solid var(--foco);outline-offset:-2px}
+.sat-d-falha{margin:0;color:var(--critico);font-size:13px}
+.sat-d-pe{display:flex;justify-content:flex-end}

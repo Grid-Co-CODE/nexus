@@ -46,6 +46,9 @@
     <a href="#planner" data-aba="planner">Planner</a>
     <a href="#historico" data-aba="historico">Histórico</a>
     <a href="#fechamentos" data-aba="fechamentos">Fechamentos</a>
+    {# a aba Satélite (02/12/2026): página própria, sem data-aba (o JS das abas acima não a toma); a regra em
+       nexus/performance/satelite_controle.py #}
+    <a href="{{ url_for('torre_performance.etm_satelite') }}">Satélite</a>
   </nav>
 
   {# os filtros no modelo do Histórico de OS do OS Creator (25/11/2026, Levi: "padronizar ali com os filtros do histórico

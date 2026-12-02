@@ -132,6 +132,30 @@ Nasceu aqui às 01:40 de 25/11/2026 e foi para a Base no mesmo dia (Levi: "metas
 base [...] Na performance a gente vai focar na performance em si"). `/t/performance/metas...` responde 308 para
 `/t/base/metas...` (`metas_mudou`, no fim do `__init__`). A seção mora em `nexus/cadastro/CLAUDE.md`.
 
+## ETMs › Satélite (02/12/2026): quais usinas recebem irradiação de satélite no BD
+
+Levi, 02/12/2026: "na parte de performance ETM, quero conseguir ter o controle das usinas que vão receber esses dados de
+estação". Página própria (`etm_satelite_tela.py`, `templates/performance/etm_satelite.html`, `static/etm_satelite.css`), com
+a mesma barra de abas das ETMs (o link "Satélite" na `etm.html` não tem `data-aba`: o JS das outras quatro não o toma). A
+regra e o livro em `nexus/performance/satelite_controle.py`. **Quem grava o BD é o coletor** (fechamento noturno, pedido
+mandado ao chat Coleta de Dados em 02/12): ele lê a aba `usinas_satelite` do livro `nexus_etm_satelite` pela API aberta e
+preenche o GHI do SARAH-3 e do INPE; a tela só decide quem recebe e como.
+
+- **Os dois modos** (o que foi feito à mão no BD_Performance em 02/12, regra 20 do CLAUDE.md do coletor): `colunas` (as
+  colunas "Satélite GHI SARAH-3/INPE (kWh/m²)" à direita do GHI e o IPOA DEF que usa o satélite só no dia sem medição:
+  Marialva, Castelo do Piauí, Demerval Lobão) e `ipoa` (o satélite escolhido no IPOA VAZIO, em amarelo: as 7 usinas
+  SolarEdge, cuja ETM parou na fonte em 05/11). O nome das colunas NÃO começa com "GHI": o coletor, a plataforma e o furos_r01
+  acham a medição por "começa com GHI", e a coluna viraria furo/OS.
+- **A regra** (fixa; mudar é pedido, não campo): SARAH-3; INPE quando o PR do SARAH sai de 60-100% e o do INPE fica dentro.
+  O kWp é o do cadastro do Nexus (potência real, ou a contratual), lido NO SERVIDOR na hora de pôr a usina; a página não
+  manda kWp (teste `test_por_pela_tela_usa_o_kwp_do_cadastro_e_nao_o_da_pagina`). Decisões do Levi em 02/12: kWp do cadastro,
+  limiares fixos, tirar não apaga o gravado, quem mexe = Performance + administrador (`_quem_pode_etm`).
+- **Sem o livro vale a SEMENTE** (as 10 usinas de 02/12, a mesma lista fixa do coletor); a 1ª decisão grava a semente junto
+  (origem `semente`), para o histórico começar nela. A tela diz "Lista inicial de 02/12/2026, ainda não gravada".
+- **Último dia no BD**: `estado.json`, por trás, lê a aba de cada usina no banco (cópia de 10 min): no modo `colunas`, o
+  último dia com a coluna de satélite; no `ipoa`, o último com IPOA DEF (o banco não guarda o amarelo).
+- Prova: `tests/test_performance_etm_satelite_02_12.py`.
+
 ## ETMs (24/11/2026, vieram da Engenharia; a tela é de 26/10/2026)
 
 Levi, 24/11/2026: "a parte de ETM agora vem para performance. Então, toda a parte de engenharia ETMs, eu quero que você

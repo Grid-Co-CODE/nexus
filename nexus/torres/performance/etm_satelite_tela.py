@@ -1,0 +1,137 @@
+"""Performance › ETMs › Satélite (02/12/2026): quais usinas recebem irradiação de satélite no BD no lugar da ETM.
+
+Levi, 02/12/2026: "na parte de performance ETM, quero conseguir ter o controle das usinas que vão receber esses dados de
+estação". Só o HTTP; a regra e o livro em `nexus/performance/satelite_controle.py`. Fica num módulo à parte, importado no
+fim do `__init__` da torre (como o `etm_tela`), e é uma página própria com a mesma barra de abas das ETMs: a tela das ETMs
+monta as outras quatro abas no navegador, e esta não precisa do Fracttal.
+
+- `GET /t/performance/etm/satelite`: a lista vigente, o Pôr uma usina e o histórico das decisões.
+- `GET /t/performance/etm/satelite/estado.json`: o último dia que já chegou ao BD de cada usina (pelo banco, por trás).
+- `POST /t/performance/etm/satelite/decidir`: pôr, mudar ou tirar. O kWp e o nome vêm do cadastro do Nexus, nunca da
+  página. Quem pode: o setor Performance e o administrador (`_quem_pode_etm`, Levi, 02/12/2026).
+"""
+import logging
+import time
+import unicodedata
+
+from flask import current_app, jsonify, render_template, request, session
+
+from ..engenharia import _quem_pode_etm
+from . import TORRE, bp
+
+_ABAS_BD: dict = {}
+
+
+def _norm(s) -> str:
+    return unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode().lower().strip()
+
+
+def _usinas_do_cadastro() -> tuple[list[dict], str]:
+    """As usinas em operação do cadastro, com o kWp da potência real (ou, sem ela, a contratual), em MWp × 1000."""
+    from ...cadastro.servico import chave_texto
+    from ...cadastro.telas import SemCadastro, servico
+    try:
+        srv = servico()
+        out = []
+        for r in srv.registros("usinas"):
+            if r.ilegivel or chave_texto(r.valores.get("status")) != "operacao":
+                continue
+            mwp = None
+            for c in ("potencia_real", "potencia_contratual"):
+                v = r.valores.get(c)
+                if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+                    mwp = float(v)
+                    break
+            nome = " ".join(str(r.valor("nome") or "").split())
+            cliente = " ".join(str(srv.titulo_de("clientes", r.valor("cliente")) or "").split())
+            out.append({"id": int(r.id), "nome": nome, "cliente": cliente,
+                        "kwp": round(mwp * 1000, 2) if mwp else None})
+        return sorted(out, key=lambda u: (_norm(u["cliente"]), _norm(u["nome"]))), ""
+    except SemCadastro as e:
+        return [], str(e)
+    except Exception as e:      # noqa: BLE001 — o cadastro que não abre não derruba a lista
+        logging.warning("satélite: cadastro fora (%s: %s)", type(e).__name__, str(e)[:120])
+        return [], f"{type(e).__name__}"
+
+
+def _abas_do_bd() -> dict:
+    """{bd: [nomes das abas]} pela listagem do banco, guardada 10 minutos (o datalist da aba no Pôr uma usina)."""
+    from ...performance import satelite_controle as SC
+    g = _ABAS_BD.get("v")
+    if g and time.time() - g["em"] < 600:
+        return g["abas"]
+    abas = {bd: [] for bd in SC.BDS}
+    if not current_app.config.get("TESTING"):
+        try:
+            base, sessao = SC._banco(current_app.config)
+            for s in sessao.get(f"{base}/api/sheets", timeout=60).json():
+                if s.get("workbook_key") in abas and s.get("visibility", "visible") == "visible":
+                    abas[s["workbook_key"]].append(s["sheet_name"])
+        except Exception as e:      # noqa: BLE001
+            logging.warning("satélite: listagem do banco fora (%s)", type(e).__name__)
+    for k in abas:
+        abas[k] = sorted(set(abas[k]), key=_norm)
+    _ABAS_BD["v"] = {"em": time.time(), "abas": abas}
+    return abas
+
+
+@bp.route("/etm/satelite")
+def etm_satelite():
+    from ...performance import satelite_controle as SC
+    cfg = current_app.config
+    est = SC.ler(cfg)
+    pode, _meu = _quem_pode_etm()
+    usinas, erro_cad = _usinas_do_cadastro() if pode else ([], "")
+    return render_template(
+        "performance/etm_satelite.html", torre=TORRE, tela=TORRE.tela("etm"), pode=pode,
+        vigentes=SC.vigentes(est["decisoes"]), historico=SC.historico(est["decisoes"]), existe=est.get("existe"),
+        erro=(est.get("erro") or "").split(":")[0], modos=SC.MODOS, bds=SC.BDS, regra=SC.REGRA,
+        usinas=usinas, erro_cadastro=erro_cad, abas_bd=_abas_do_bd() if pode else {},
+        hoje=SC.hoje().isoformat(), admin=bool(session.get("admin")))
+
+
+@bp.route("/etm/satelite/estado.json")
+def etm_satelite_estado():
+    """{"usinas": {"bd|aba": {"dia", "erro"}}}: o último dia que já chegou ao BD (pelo banco), por usina vigente."""
+    from ...performance import satelite_controle as SC
+    cfg = current_app.config
+    out = {}
+    for v in SC.vigentes(SC.ler(cfg)["decisoes"]):
+        out[f"{v['bd']}|{v['aba']}"] = ({"dia": None, "erro": "sem banco nos testes"} if cfg.get("TESTING")
+                                        else SC.ultimo_dia(cfg, v["bd"], v["aba"], v["modo"]))
+    return jsonify({"usinas": out})
+
+
+@bp.route("/etm/satelite/decidir", methods=["POST"])
+def etm_satelite_decidir():
+    from ...performance import satelite_controle as SC
+    pode, _meu = _quem_pode_etm()
+    if not pode:
+        return jsonify({"ok": False, "texto": "Só o setor Performance e o administrador mudam esta lista."}), 403
+    p = request.get_json(silent=True) or request.form
+    ativo = str(p.get("ativo") or "").lower() in ("1", "sim", "true")
+    usina_id, usina, kwp = None, "", None
+    if ativo:
+        try:
+            usina_id = int(str(p.get("usina_id") or "0"))
+        except ValueError:
+            usina_id = 0
+        u = next((x for x in _usinas_do_cadastro()[0] if x["id"] == usina_id), None)
+        if u is None:
+            return jsonify({"ok": False, "texto": "Escolha a usina da lista (do cadastro do Nexus, em operação)."}), 400
+        usina, kwp = u["nome"], u["kwp"]
+    else:
+        usina = str(p.get("usina") or "")
+    u_sessao = session.get("usuario")
+    usuario = u_sessao if isinstance(u_sessao, dict) else None      # a senha de administrador vai sem código
+    try:
+        r = SC.decidir(current_app.config, bd=str(p.get("bd") or ""), aba=str(p.get("aba") or ""), ativo=ativo,
+                       usuario=usuario, modo=str(p.get("modo") or ""), desde=str(p.get("desde") or ""),
+                       usina_id=usina_id, usina=usina, kwp=kwp)
+    except SC.Recusada as e:
+        return jsonify({"ok": False, "texto": str(e)}), 400
+    except Exception as e:      # noqa: BLE001 — a gravação que falhou diz por quê, sem derrubar a tela
+        logging.warning("satélite: gravação falhou (%s: %s)", type(e).__name__, str(e)[:200])
+        return jsonify({"ok": False, "texto": f"Não consegui gravar agora ({type(e).__name__}): nada mudou. Tente de "
+                                              "novo em instantes."}), 502
+    return jsonify({"ok": True, **r})

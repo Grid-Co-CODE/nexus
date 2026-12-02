@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% block titulo %}{{ tela.nome }} · Satélite{% endblock %}
+{% block conteudo %}
+<link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='etm_satelite.css') }}">
+{# Performance › ETMs › Satélite (02/12/2026). Levi: "na parte de performance ETM, quero conseguir ter o controle das
+   usinas que vão receber esses dados de estação". A lista vigente na frente (quem recebe, como, desde quando, e o último
+   dia que já chegou ao BD), o Pôr uma usina num painel que abre, e o histórico das decisões fechado no fim. A regra e o
+   livro: nexus/performance/satelite_controle.py; quem grava o BD é o coletor (fechamento noturno). #}
+<div class="campo-nativa sat">
+  <div class="cn-cab">
+    <div><p class="gc-eyebrow">{{ torre.nome }} · ETMs</p>
+      <h1 class="cn-titulo">Estações Meteorológicas</h1>
+      <p class="cn-pergunta">As usinas que recebem irradiação de satélite no BD no lugar da estação: as que não têm ETM e as
+        que estão com a ETM parada. O coletor preenche toda noite as usinas desta lista; nada aqui grava o BD direto.</p></div>
+  </div>
+
+  <nav class="cn-abas etm-abas" aria-label="Visões das ETMs">
+    <a href="{{ url_for('torre_performance.etm') }}#abertas">Estações em Aberto</a>
+    <a href="{{ url_for('torre_performance.etm') }}#planner">Planner</a>
+    <a href="{{ url_for('torre_performance.etm') }}#historico">Histórico</a>
+    <a href="{{ url_for('torre_performance.etm') }}#fechamentos">Fechamentos</a>
+    <a href="{{ url_for('torre_performance.etm_satelite') }}" aria-current="page">Satélite</a>
+  </nav>
+
+  {% if erro %}<div class="cn-erro cn-aviso" role="alert"><b>Não consegui ler a lista no banco ({{ erro }}).</b> Mostrando a última leitura boa, se houver; a gravação fica travada até ler de novo.</div>{% endif %}
+  {% if existe == False %}<div class="cn-erro cn-aviso sat-aviso" role="status"><b>Lista inicial de 02/12/2026, ainda não gravada no banco.</b> O coletor usa esta mesma lista até a primeira mudança feita aqui, que a grava com o histórico.</div>{% endif %}
+  <div class="cn-erro cn-ok" id="sat-ok" role="status" hidden></div>
+  <div class="cn-erro cn-aviso" id="sat-falha" role="alert" hidden></div>
+
+  <section class="sat-regra" aria-label="A regra">
+    <p><b>Como o satélite é escolhido:</b> {{ regra }}</p>
+    <p class="mudo">Os limiares de 60% e 100% são fixos. Tirar uma usina para o satélite a partir de amanhã; o que já foi
+      gravado no BD fica. Modo <b>{{ modos.colunas }}</b>: a aba ganha as colunas "Satélite GHI SARAH-3" e "Satélite GHI
+      INPE", e o IPOA DEF usa o satélite só no dia sem medição. Modo <b>{{ modos.ipoa }}</b>: o satélite escolhido entra no
+      IPOA só onde ele está vazio.</p>
+  </section>
+
+  <section aria-labelledby="sat-h-lista">
+    <div class="sat-sec-cab"><h2 class="sat-h2" id="sat-h-lista">Usinas que recebem satélite</h2>
+      <span class="sat-n">{{ vigentes|length }}</span>
+      {% if pode %}<button type="button" class="gc-btn sat-novo" id="sat-abrir">Pôr uma usina</button>{% endif %}</div>
+    {% if vigentes %}
+    <div class="sat-tabela-rola"><table class="sat-tabela">
+      <thead><tr><th scope="col">Usina</th><th scope="col">BD · aba</th><th scope="col">Modo</th><th scope="col">Desde</th>
+        <th scope="col" class="sat-n-col">kWp</th><th scope="col">Último dia no BD</th>{% if pode %}<th scope="col"><span class="sr-only">Ações</span></th>{% endif %}</tr></thead>
+      <tbody>
+      {% for v in vigentes %}
+        <tr data-chave="{{ v.bd }}|{{ v.aba }}">
+          <td><b>{{ v.usina or v.aba }}</b>{% if v.origem == 'semente' %}<small class="mudo">lista inicial</small>{% endif %}</td>
+          <td>{{ bds.get(v.bd, v.bd) }} · {{ v.aba }}</td>
+          <td><span class="sat-chip sat-chip--{{ v.modo }}">{{ modos.get(v.modo, v.modo) }}</span></td>
+          <td>{{ v.desde[8:10] }}/{{ v.desde[5:7] }}/{{ v.desde[:4] }}</td>
+          <td class="sat-n-col">{{ '{:,.1f}'.format(v.kwp).replace(',', 'X').replace('.', ',').replace('X', '.') if v.kwp else '—' }}</td>
+          <td class="sat-ultimo" data-ultimo><span class="mudo">lendo…</span></td>
+          {% if pode %}<td class="sat-acoes">
+            <button type="button" class="sat-link" data-mudar data-usina-id="{{ v.usina_id or '' }}" data-bd="{{ v.bd }}" data-aba="{{ v.aba }}" data-modo="{{ v.modo }}" data-desde="{{ v.desde }}">Mudar</button>
+            <button type="button" class="sat-link sat-tirar" data-tirar data-bd="{{ v.bd }}" data-aba="{{ v.aba }}" data-usina="{{ v.usina }}">Tirar</button>
+          </td>{% endif %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<p class="mudo">Nenhuma usina recebe satélite agora.</p>{% endif %}
+  </section>
+
+  {% if pode %}
+  <dialog class="sat-dialogo" id="sat-dialogo" aria-labelledby="sat-d-tit">
+    <form id="sat-form" method="dialog">
+      <div class="sat-d-cab"><h2 class="sat-h2" id="sat-d-tit">Pôr uma usina no satélite</h2>
+        <button type="button" class="sat-x" id="sat-fechar" aria-label="Fechar sem gravar">×</button></div>
+      {% if erro_cadastro %}<p class="cn-erro cn-aviso">Sem o cadastro do Nexus agora ({{ erro_cadastro }}): a usina e o kWp vêm dele.</p>{% endif %}
+      <label class="sat-campo"><span>Usina (do cadastro, em operação)</span>
+        <input class="gc-campo" id="sat-usina" list="sat-usinas" autocomplete="off" placeholder="Digite o nome da usina" required>
+        <small class="mudo" id="sat-kwp">O kWp vem do cadastro do Nexus (potência real).</small></label>
+      <datalist id="sat-usinas">{% for u in usinas %}<option value="{{ u.nome }}{% if u.cliente %} · {{ u.cliente }}{% endif %}" data-id="{{ u.id }}" data-kwp="{{ u.kwp or '' }}"></option>{% endfor %}</datalist>
+      <fieldset class="sat-campo"><legend>BD</legend>
+        <div class="sat-seg" role="radiogroup">{% for k, n in bds.items() %}
+          <label class="sat-seg-op"><input type="radio" name="bd" value="{{ k }}"{{ ' checked' if loop.first }}><span>{{ n }}</span></label>{% endfor %}</div></fieldset>
+      <label class="sat-campo"><span>Aba da usina no BD</span>
+        <input class="gc-campo" id="sat-aba" list="sat-abas" autocomplete="off" placeholder="O nome da aba, como está na planilha" required></label>
+      <datalist id="sat-abas"></datalist>
+      <fieldset class="sat-campo"><legend>Modo</legend>
+        <div class="sat-seg" role="radiogroup">{% for k, n in modos.items() %}
+          <label class="sat-seg-op"><input type="radio" name="modo" value="{{ k }}"{{ ' checked' if loop.first }}><span>{{ n }}</span></label>{% endfor %}</div></fieldset>
+      <label class="sat-campo"><span>Recebe a partir de</span>
+        <input class="gc-campo" id="sat-desde" type="date" value="{{ hoje }}" required></label>
+      <p class="sat-d-falha" id="sat-d-falha" role="alert" hidden></p>
+      <div class="sat-d-pe"><button type="submit" class="gc-btn" id="sat-gravar">Gravar</button></div>
+    </form>
+  </dialog>
+  {% endif %}
+
+  <details class="sat-hist">
+    <summary>Histórico das decisões <span class="sat-n">{{ historico|length }}</span></summary>
+    {% if historico %}<ul class="sat-hist-lista">
+      {% for h in historico %}<li><span class="mudo">{{ h.quando[8:10] }}/{{ h.quando[5:7] }}/{{ h.quando[:4] }}</span>
+        <b>{{ h.usina or h.aba }}</b> {{ {'pôs': 'passou a receber', 'tirou': 'deixou de receber', 'mudou': 'mudou para'}[h.acao] }}
+        {% if h.acao != 'tirou' %}{{ modos.get(h.modo, h.modo)|lower }}, desde {{ h.desde[8:10] }}/{{ h.desde[5:7] }}/{{ h.desde[:4] }}{% endif %}
+        {% if h.origem == 'semente' %}<small class="mudo">(lista inicial do pedido do Levi)</small>{% endif %}</li>{% endfor %}
+    </ul>{% else %}<p class="mudo">Nenhuma decisão ainda.</p>{% endif %}
+  </details>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var BDS = {{ bds|tojson }}, ABAS = {{ abas_bd|tojson }};
+  var URL_ESTADO = {{ url_for('torre_performance.etm_satelite_estado')|tojson }};
+  var URL_DECIDIR = {{ url_for('torre_performance.etm_satelite_decidir')|tojson }};
+  function dia(s) { return s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : ''; }
+  function diz(id, txt) { var el = document.getElementById(id); el.textContent = txt; el.hidden = !txt; }
+
+  // o último dia que já chegou ao BD, por trás (a página abre sem esperar o banco)
+  fetch(URL_ESTADO, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+    document.querySelectorAll('tr[data-chave]').forEach(function (tr) {
+      var e = (j.usinas || {})[tr.getAttribute('data-chave')] || {}, td = tr.querySelector('[data-ultimo]');
+      td.innerHTML = '';
+      var s = document.createElement('span');
+      if (e.dia) { s.textContent = dia(e.dia); } else { s.className = 'mudo'; s.textContent = e.erro ? 'não li (' + e.erro + ')' : 'nenhum ainda'; }
+      td.appendChild(s);
+    });
+  }).catch(function () {
+    document.querySelectorAll('[data-ultimo]').forEach(function (td) { td.innerHTML = '<span class="mudo">não li agora</span>'; });
+  });
+
+  {% if pode %}{# a edição só vai para quem pode mexer (o setor Performance e o administrador) #}
+  function decidir(corpo, quando_ok) {
+    return fetch(URL_DECIDIR, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
+                               body: JSON.stringify(corpo)})
+      .then(function (r) { return r.json().then(function (j) { return {ok: r.ok && j.ok, j: j}; }); })
+      .then(function (x) {
+        if (!x.ok) throw new Error((x.j && x.j.texto) || 'Não gravou.');
+        try { sessionStorage.setItem('sat-ok', x.j.texto || 'Gravado.'); } catch (e) { /* sem o armazenamento */ }
+        location.reload();
+      });
+  }
+  try { var okTxt = sessionStorage.getItem('sat-ok'); if (okTxt) { diz('sat-ok', okTxt); sessionStorage.removeItem('sat-ok'); } } catch (e) { /* sem o armazenamento da aba */ }
+
+  document.querySelectorAll('[data-tirar]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var u = b.getAttribute('data-usina') || b.getAttribute('data-aba');
+      if (!confirm(u + ' deixa de receber satélite a partir de amanhã. O que já foi gravado no BD fica. Tirar?')) return;
+      b.disabled = true;
+      decidir({ativo: 'nao', bd: b.getAttribute('data-bd'), aba: b.getAttribute('data-aba'), usina: u})
+        .catch(function (e) { b.disabled = false; diz('sat-falha', e.message); });
+    });
+  });
+
+  var dlg = document.getElementById('sat-dialogo');
+  if (!dlg) return;
+  var f = document.getElementById('sat-form'), inUsina = document.getElementById('sat-usina'),
+      inAba = document.getElementById('sat-aba'), dlAbas = document.getElementById('sat-abas');
+  function bdEscolhido() { var r = f.querySelector('input[name=bd]:checked'); return r ? r.value : 'bd_performance'; }
+  function encherAbas() {
+    dlAbas.innerHTML = '';
+    (ABAS[bdEscolhido()] || []).forEach(function (a) { var o = document.createElement('option'); o.value = a; dlAbas.appendChild(o); });
+  }
+  function opcaoDaUsina() {
+    var v = inUsina.value.trim();
+    return Array.prototype.find.call(document.querySelectorAll('#sat-usinas option'), function (o) { return o.value === v; }) || null;
+  }
+  inUsina.addEventListener('input', function () {
+    var o = opcaoDaUsina(), k = document.getElementById('sat-kwp');
+    k.textContent = o ? (o.getAttribute('data-kwp') ? 'kWp do cadastro: ' + Number(o.getAttribute('data-kwp')).toLocaleString('pt-BR') : 'Esta usina está sem potência no cadastro: o PR precisa dela.') : 'O kWp vem do cadastro do Nexus (potência real).';
+    if (o && !inAba.value) {
+      var nome = o.value.split(' · ')[0], abas = ABAS[bdEscolhido()] || [];
+      var igual = abas.find(function (a) { return a.toLowerCase() === nome.toLowerCase(); });
+      if (igual) inAba.value = igual;
+    }
+  });
+  f.querySelectorAll('input[name=bd]').forEach(function (r) { r.addEventListener('change', encherAbas); });
+  function abrir(dados) {
+    f.reset(); diz('sat-d-falha', ''); encherAbas();
+    document.getElementById('sat-desde').value = {{ hoje|tojson }};
+    if (dados) {
+      var o = Array.prototype.find.call(document.querySelectorAll('#sat-usinas option'), function (x) { return x.getAttribute('data-id') === dados.id; });
+      if (o) inUsina.value = o.value;
+      f.querySelector('input[name=bd][value="' + dados.bd + '"]').checked = true; encherAbas();
+      inAba.value = dados.aba;
+      var m = f.querySelector('input[name=modo][value="' + dados.modo + '"]'); if (m) m.checked = true;
+      document.getElementById('sat-desde').value = dados.desde;
+      document.getElementById('sat-d-tit').textContent = 'Mudar a usina no satélite';
+    } else {
+      document.getElementById('sat-d-tit').textContent = 'Pôr uma usina no satélite';
+    }
+    dlg.showModal(); inUsina.focus();
+  }
+  document.getElementById('sat-abrir').addEventListener('click', function () { abrir(null); });
+  document.querySelectorAll('[data-mudar]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      abrir({id: b.getAttribute('data-usina-id'), bd: b.getAttribute('data-bd'), aba: b.getAttribute('data-aba'),
+             modo: b.getAttribute('data-modo'), desde: b.getAttribute('data-desde')});
+    });
+  });
+  document.getElementById('sat-fechar').addEventListener('click', function () { dlg.close(); });
+  f.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var o = opcaoDaUsina();
+    if (!o) { diz('sat-d-falha', 'Escolha a usina da lista (do cadastro do Nexus).'); inUsina.focus(); return; }
+    if (!inAba.value.trim()) { diz('sat-d-falha', 'Diga a aba da usina no BD.'); inAba.focus(); return; }
+    var bt = document.getElementById('sat-gravar'); bt.disabled = true;
+    decidir({ativo: 'sim', usina_id: o.getAttribute('data-id'), bd: bdEscolhido(), aba: inAba.value.trim(),
+             modo: f.querySelector('input[name=modo]:checked').value, desde: document.getElementById('sat-desde').value})
+      .catch(function (e) { bt.disabled = false; diz('sat-d-falha', e.message); });
+  });
+  {% endif %}
+})();
+</script>
+{% endblock %}

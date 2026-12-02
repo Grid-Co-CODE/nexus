@@ -261,6 +261,24 @@ FATOS = (
                     "anexo e a subtarefa do plano de onde veio (origem); n_subtarefas = o tamanho dela; tipo_tarefa = o "
                     "tipo de tarefa da OS (Corretiva, Preventiva...; vazio = o do plano). O nome de quem salvou só "
                     "cifrado (Cofre). Nada se edita nem se apaga"),
+    # 02/12/2026 (Levi: "na parte de performance ETM, quero conseguir ter o controle das usinas que vão receber esses
+    # dados de estação"): a lista das usinas que recebem irradiação de satélite no BD, em Performance › ETMs › Satélite.
+    # Registrado antes da 1ª gravação (regra 10); a 1ª gravação leva a lista inicial de 02/12 (origem semente)
+    Fato("decisao_satelite", "Decisão de usina com satélite no lugar da ETM", "performance",
+         "nexus_etm_satelite · fato_decisao_satelite",
+         "1 linha = 1 decisão de pôr, mudar ou tirar 1 usina (pela aba do BD) da lista que recebe irradiação de satélite; "
+         "vale a última de cada (bd, aba)",
+         _d(data=("id", "data_id (o dia de Brasília da decisão); desde = o primeiro dia que a usina recebe"),
+            usina=("id", "usina_id (escolhida na tela, do cadastro; a lista inicial com os IDs do cadastro de 02/12)"),
+            pessoa=("id", "decidida_por_hmac (o código do e-mail do login; vazio na lista inicial e na senha de "
+                          "administrador)")),
+         tipo="sem_medida", chave=("decidida_em", "bd", "aba"), fontes=("nexus_etm_satelite · fato_decisao_satelite",),
+         janela_origem="o Nexus é a fonte (só acrescenta: vale a última decisão de cada aba)",
+         observacao="bd = bd_performance ou bd_thopen; aba = o nome da aba da usina no BD (a chave do coletor); modo = "
+                    "colunas (as colunas Satélite GHI SARAH-3 e Satélite GHI INPE e o IPOA DEF por PR) ou ipoa (o "
+                    "satélite escolhido no IPOA vazio, em amarelo); ativo = sim ou nao; kwp = a potência real do "
+                    "cadastro × 1000 no dia da decisão (o PR que escolhe entre o SARAH-3 e o INPE); origem = tela ou "
+                    "semente. Tirar não apaga nada do BD. Quem grava o BD é o coletor, pela aba usinas_satelite"),
     # 04/11/2026 (Levi: "notificações para OSs abertas por mim ... e tem que ter um botão de marcar como lida!"): os avisos
     # das OS de cada pessoa no sino. Registrado antes da 1ª gravação
     Fato("evento_aviso", "Aviso de OS gerado ou lido", "base", "nexus_avisos · fato_evento_aviso",
@@ -1975,6 +1993,13 @@ LIVROS = (
           "nexus/campo/limitacoes.py, pela tela Performance › Limitações de potência", False,
           "registrado em 19/11/2026 antes da 1ª gravação (regra 10): nasce na 1ª limitação registrada",
           so_cresce=True),
+    Livro("nexus_etm_satelite", ("fato_decisao_satelite", "usinas_satelite"),
+          "a cada pôr, mudar ou tirar uma usina em Performance › ETMs › Satélite",
+          "nexus/performance/satelite_controle.py, pela tela Performance › ETMs › Satélite", False,
+          "registrado em 02/12/2026 antes da 1ª gravação (regra 10): nasce na 1ª decisão, levando a lista inicial de "
+          "02/12 (as 10 usinas do pedido do Levi). O coletor (fechamento noturno) lê a usinas_satelite pela API aberta e "
+          "preenche o BD; sem o livro, usa a mesma lista fixa",
+          so_cresce=("fato_decisao_satelite",)),
     Livro("nexus_subtarefas_performance", ("fato_versao_subtarefas",),
           "a cada Salvar padrão ou Voltar ao do Fracttal das subtarefas de uma atividade da Performance",
           "nexus/torres/oscreator/subtarefas_padrao.py, pela tela de criar OS da Performance no OS Creator "
@@ -2300,6 +2325,9 @@ ABAS_FORA_DA_REGRA = {
                    "código; o que saiu do Fracttal fica, com fora_do_fracttal_desde): insumo da dimensão de equipamento e "
                    "do catálogo de ativos do OS Creator na máquina sem cópia",
     "meses": "a lista dos livros do mês do inversor × dia, com o sha de cada um (a geração regrava só o mês que mudou)",
+    "usinas_satelite": "a lista VIGENTE das usinas que recebem irradiação de satélite no BD (1 linha por usina: bd, aba, "
+                       "modo, desde, kwp), refeita a cada decisão de Performance › ETMs › Satélite; é o que o coletor "
+                       "lê (nexus/performance/satelite_controle.py)",
     "aba_equipamentos": "a visão da estrutura das usinas no formato da aba Equipamentos do bd_performance (as mesmas "
                         "colunas, com os IDs no fim), só das chaves marcadas \"no lugar da aba\": é o que deixa cada "
                         "leitor antigo da aba trocar a fonte sem ser reescrito (nexus/cadastro/estrutura_usina.py)",

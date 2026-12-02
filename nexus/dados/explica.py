@@ -38,6 +38,7 @@ RESUMO = {
     "mensagem_conversa": "As mensagens com @menção de cada insight, OS e usina",
     "evento_aviso": "Os avisos das OS no sino: solicitação que virou OS e quem já leu",
     "versao_limitacao": "As limitações de potência dos inversores, registradas pelo time",
+    "decisao_satelite": "As usinas que recebem irradiação de satélite no BD no lugar da estação",
     "versao_subtarefas": "As subtarefas padrão de cada atividade da Performance",
     "tratamento_contestacao": "Quem pegou cada contestação do cliente e o que escreveu sobre ela",
     "edicao_contrato": "Cada mudança nos contratos: quem, o quê, quando, o motivo e a prova",
@@ -173,6 +174,10 @@ PARA_QUE = {
                         "inversores, quanto da potência ficou liberado, desde quando até quando, a causa e se a "
                         "responsabilidade é da Grid Co. Serve para o cálculo dos expurgos do contrato e para tirar a "
                         "aba de limitações da planilha de tickets.",
+    "decisao_satelite": "Guarda cada vez que a Performance põe, muda ou tira uma usina da lista que recebe irradiação de "
+                        "satélite no BD (em Performance › ETMs › Satélite): a aba do BD, o modo, desde quando e o kWp. "
+                        "Serve para o coletor saber, toda noite, em quais usinas sem estação (ou com a estação parada) "
+                        "preencher o GHI do SARAH-3 e do INPE, e para saber quem decidiu e quando.",
     "versao_subtarefas": "Guarda cada versão das subtarefas padrão de uma atividade da Performance (a inspeção do inversor, "
                          "a recomposição de string, o tracker parado, a coleta de geração), com quem salvou e quando. "
                          "Serve para toda OS nova da atividade já sair com essas subtarefas, sem mexer no plano do "
