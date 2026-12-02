@@ -373,7 +373,10 @@ resposta de "Descreva a atividade realizada" da OS filha. Desenho em
   comum é o `Recusado`: o 429 da cota de 200 pedidos por minuto da empresa toda. Dentro do clique, o
   `campo/fracttal.ler` não tenta de novo, para não prender a tela o minuto que o Fracttal pede. Caso real: às 23h30 de
   04/11/2026 o App de Campo e esta página levaram 429 juntos, com o Nexus a 77 pedidos/min. A OS que não existe (404)
-  não tem o botão.
+  não tem o botão. Desde 02/12/2026 a página também **tenta de novo sozinha até abrir** (Levi, na OS 19106: "QUANDO DÁ
+  ESSE ERRO TEM QUE SE ATUALIZAR ATÉ ENTRAR"): a contagem aparece na própria mensagem, a espera cresce de 5 em 5 s até
+  30 s com uns segundos de sorteio (várias abas juntas não gastam a cota de novo), a aba escondida espera voltar, e a
+  tentativa conta por OS e zera depois de 2 min sem recusa.
 - **Trocar o responsável** (Levi, 24/10/2026: "em responsável quero a opção de mudar de responsável que nem é feito
   no chamados"): o clique no nome do responsável nos Dados (06/11/2026: "tire esse botão trocar e a troca pode ser feita ao
   clicar no nome"; o nome leva o traço de clique), só para a Engenharia, abre o diálogo da tela do chamado (Hoje

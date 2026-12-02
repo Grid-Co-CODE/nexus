@@ -264,7 +264,11 @@ def test_o_fracttal_que_recusa_deixa_o_botao_de_tentar_de_novo(pagina, cliente, 
     r = _como(cliente, ANA).get(url)
     html = r.get_data(as_text=True)
     assert r.status_code == 502 and "O Fracttal não respondeu (Recusado)" in html
-    assert f'<a class="eg-ac-btn eg-ac-btn--g" href="{url}">Tentar novamente</a>' in html
+    assert f'<a class="eg-ac-btn eg-ac-btn--g" href="{url}" data-tentar-link>Tentar novamente</a>' in html
+    # e tenta de novo sozinha até abrir (Levi, 02/12/2026: "QUANDO DÁ ESSE ERRO TEM QUE SE ATUALIZAR ATÉ ENTRAR"), com a
+    # espera crescente e a contagem por OS
+    assert "data-tentar-msg" in html and "window.location.replace(link.href)" in html
+    assert "Math.min(5 * n, 30)" in html and "nexus-tentar-os-" in html
 
 
 # ── Task 3: o comentário na nota da OS (pela ponte do OS Creator, na sessão do Fracttal da pessoa) ───────────────────
