@@ -304,9 +304,8 @@ def _programacao_recente(segundas: set, listagem: dict | None = None) -> list[di
     meta = (listagem or {}).get((PG.LIVRO, PG.ABA))
     if meta is None:
         try:
-            r = s.get(f"{base}/api/sheets", timeout=60)
-            r.raise_for_status()
-            meta = next(((x.get("id"), int(x.get("row_count") or 0)) for x in r.json()
+            from ..dados import livros          # a listagem de todos, 60 s no servidor (livros.LISTAGEM_S)
+            meta = next(((x.get("id"), int(x.get("row_count") or 0)) for x in livros.listagem(base, s)
                          if x.get("workbook_key") == PG.LIVRO and x.get("sheet_name") == PG.ABA), None)
         except Exception:       # noqa: BLE001 — sem a listagem: a aba inteira, pela cópia de sempre
             meta = None

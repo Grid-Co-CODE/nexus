@@ -639,5 +639,7 @@ def sincronizar(conteudo: bytes, *, base: str, token: str, sessao=None) -> dict:
                timeout=60).raise_for_status()
     r = s.post(f"{base}/api/workbooks/{WORKBOOK}/sync-xlsx", headers=h, params={"replace": "true"},
                files={"file": (f"{WORKBOOK}.xlsx", conteudo, MIME_XLSX)}, timeout=300)
+    from ..dados import livros                  # o replace cria as abas com id novo: a listagem guardada ficou velha
+    livros.esquecer_listagem()
     r.raise_for_status()
     return r.json()

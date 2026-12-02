@@ -300,9 +300,7 @@ def carregar(pares) -> dict:
     if not faltam:
         return {}
     base, sessao = _base(), _sessao()
-    r = sessao.get(f"{base}/api/sheets", timeout=60)
-    r.raise_for_status()
-    lista = r.json()
+    lista = livros.listagem(base, sessao)      # a de todos, 60 s no servidor (livros.LISTAGEM_S, 02/12/2026)
     meta = {(x.get("workbook_key"), x.get("sheet_name")): (x.get("id"), int(x.get("row_count") or 0)) for x in lista}
     primeira, abas = {}, collections.defaultdict(dict)
     for x in lista:

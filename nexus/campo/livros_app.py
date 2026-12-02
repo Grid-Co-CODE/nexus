@@ -52,9 +52,8 @@ def _epoch(iso) -> int:
 
 def ler(base, sessao, livro) -> list[dict]:
     """As linhas da 1ª aba do livro, como dicionários. Livro que ainda não existe = vazio."""
-    r = sessao.get(f"{base}/api/sheets", timeout=60)
-    r.raise_for_status()
-    abas = [x["id"] for x in r.json() if x.get("workbook_key") == livro]
+    from ..dados import livros                  # a listagem de todos, 60 s no servidor (livros.LISTAGEM_S, 02/12/2026)
+    abas = [x["id"] for x in livros.listagem(base, sessao) if x.get("workbook_key") == livro]
     return banco_campo._linhas_da_aba(base, sessao, abas[0]) if abas else []
 
 

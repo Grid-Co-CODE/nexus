@@ -64,15 +64,17 @@ def normalizar(linha: dict) -> dict:
 
 
 def _abas(base, s) -> dict:
-    r = s.get(f"{base}/api/sheets", timeout=60)
-    r.raise_for_status()
-    return {x["sheet_name"]: x["id"] for x in r.json() if x.get("workbook_key") == WORKBOOK}
+    from ..dados import livros                  # a listagem de todos, 60 s no servidor (livros.LISTAGEM_S, 02/12/2026)
+    return {x["sheet_name"]: x["id"] for x in livros.listagem(base, s) if x.get("workbook_key") == WORKBOOK}
 
 
 def _linhas_da_aba(base, s, sid) -> list[dict]:
     out, offset = [], 0
     while True:
         r = s.get(f"{base}/api/sheets/{sid}/rows", params={"limit": 1000, "offset": offset}, timeout=60)
+        if r.status_code == 404:                # a aba sumiu (o livro trocado): a listagem guardada ficou velha
+            from ..dados import livros
+            livros.esquecer_listagem()
         r.raise_for_status()
         rows = r.json()
         rows = rows.get("rows", rows) if isinstance(rows, dict) else rows
