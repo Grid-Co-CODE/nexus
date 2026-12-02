@@ -177,6 +177,37 @@ def horas_sol_por_dia(a: datetime, b: datetime, ini: datetime, fim: datetime) ->
     return out
 
 
+def horas_que_saem(paradas: list[dict], ano: int, mes: int, ate: date) -> dict:
+    """As horas de sol × peso das paradas no mês até `ate`: as que SAEM da conta (dentro do prazo, ou da rede) e as que
+    ficam contra a Grid (depois do corte), parada a parada, com os dias do mês. É a conta do PR expurgado de quem não tem
+    a irradiação do dia (a Thopen e o histórico das BDs): ver `kpi_mes.sla_pela_media`. → {sai, contra, dias, por: [(parada,
+    sai, contra)]}."""
+    import calendar
+    nd = calendar.monthrange(ano, mes)[1]
+    ini = datetime(ano, mes, 1)
+    ultimo = min(date(ano, mes, nd), ate)
+    if ultimo < ini.date():
+        return {"sai": 0.0, "contra": 0.0, "dias": 0, "por": []}
+    fim = datetime(ultimo.year, ultimo.month, ultimo.day) + timedelta(days=1)
+    sai = contra = 0.0
+    por = []
+    for p in paradas:
+        a, b = p["inicio"], p.get("fim_conta") or p.get("fim") or fim
+        if b <= ini or a >= fim:
+            continue
+        peso = max(0.0, min(1.0, float(p.get("peso") or 0.0)))
+        corte = p.get("corte")
+        if p.get("rede") or corte is None:
+            hs, hc = sum(horas_sol_por_dia(a, b, ini, fim).values()), 0.0
+        else:
+            hs = sum(horas_sol_por_dia(a, min(b, max(a, corte)), ini, fim).values())
+            hc = sum(horas_sol_por_dia(max(a, corte), b, ini, fim).values())
+        sai += hs * peso
+        contra += hc * peso
+        por.append((p, hs * peso, hc * peso))
+    return {"sai": sai, "contra": contra, "dias": (ultimo - ini.date()).days + 1, "por": por}
+
+
 # ── o SLA de religamento ───────────────────────────────────────────────────────────────────────────────────────────
 REGRA_PADRAO = {"niveis": [[0.0, PRAZO_PADRAO_H]], "janela": list(SOL), "uteis": False, "padrao": True}
 

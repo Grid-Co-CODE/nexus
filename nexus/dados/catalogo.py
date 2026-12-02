@@ -1458,7 +1458,10 @@ FATOS = (
                     "(regra 8). kpi_id = <usina_id>-<AAAAMM>. fonte = visao gerencial ou historico bd: o mês antes de "
                     "10/2026 vem do fato_geracao_usina_dia (o PR pela energia ÷ irradiação × a potência da Performance, só "
                     "na usina em que essa conta bate com o PR da Performance nos meses em comum; a disponibilidade da BD; "
-                    "o expurgo vazio, sem registro antes de 10/2026), gravado uma vez"),
+                    "a disponibilidade expurgada vazia), gravado uma vez. Desde 02/12/2026 a conta do relatório (fonte = "
+                    "relatorio de performance, com o SLA de religamento) vai a 2025, e o PR expurgado da Thopen e do "
+                    "histórico vem do SLA pela geração média da usina (pr × (1 + horas de sol que saem × peso ÷ (12 h × "
+                    "dias))), refeito a cada volta; vazio antes da 1ª parada registrada da usina"),
     # As janelas da Visão do responsável (12/10/2026, Levi: "PR ao clicar aparece um card (...) essa mesma visão do PAINEL
     # NOC > HISTÓRICO > PR > PR DIÁRIO EXPANDIDO"; a meta "com uma tabelinha de dia do mês, geração meta, geração real"):
     # o dia a dia do Gerencial (a geração que fecha no atingimento, 13/10/2026) com o POA e o PR do PR diário do Painel

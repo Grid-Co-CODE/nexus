@@ -5,9 +5,10 @@
 - `bd_performance`: as abas de geração (uma por usina: a data, os inversores, o multimedidor, a IPOA medida, o GHI e a
   temperatura do módulo), a `Equipamentos` (a potência da UFV e de cada equipamento), a `Info Mensal` (a IPOA prevista)
   e a `Info Geral` (o coeficiente de temperatura). A Thopen não está aqui (a geração dela é o `bd_thopen`, com método
-  próprio): as usinas dela ficam com a conta de antes no livro.
+  próprio): o PR dela fica o da Visão gerencial, e o expurgo pelo SLA entra pela geração média (`kpi_mes.sla_pela_media`).
 - as paradas: até 30/09/2026 a planilha de Tickets (`tickets_performance · Desligamentos`, a mesma que o gerador lê; no
-  banco ela parou em 14/09/2026, e a de 15 a 30/09 não existe em lugar nenhum), e desde 01/10/2026 o COS
+  banco ela começa em 14/03/2025 e as paradas, sem a comunicação, vão até 03/09/2026: de 04 a 30/09 não há parada em
+  lugar nenhum, medido em 02/12/2026, e o COS de antes de outubro tem só 25), e desde 01/10/2026 o COS
   (`nexus_cos_normalizacoes · fato_normalizacao`: a geração parou, uma parada por equipamento, como a Performance monta
   os desligamentos do mês "base COS"). A limitação imposta pela distribuidora vem da `Inv. com lim. de potência`.
 - os prazos e as decisões: `nexus_paradas_decisoes` (`dim_prazo_religamento`, o prazo de cada contrato, e
@@ -31,7 +32,9 @@ from . import relatorio_conta as C
 
 FONTE_KPI = "relatorio de performance"
 LIGADA_POR = "relatorio de performance"
-INICIO = date(2026, 1, 1)
+# desde 2025 (Levi, 02/12/2026: "ele não tá lendo os PRs passados? quando é dentro do SLA não deve entrar no baixo PR"):
+# as abas de geração e a planilha de Tickets vêm de 2025; antes, 2025 ficava com o histórico das BDs, sem expurgo
+INICIO = date(2025, 1, 1)
 TICKETS_ATE = date(2026, 9, 30)
 COS_DESDE = date(2026, 10, 1)
 OS_IGNORADAS = {"16493"}                  # a OS errada que a Performance tira de toda conta
@@ -523,6 +526,8 @@ def ler_e_montar(base: str, sessao, agora: datetime, fontes: dict | None = None)
     agora = agora.astimezone(_BRT).replace(tzinfo=None) if agora.tzinfo else agora
     out = montar(F, agora, uid_de, cliente_de)
     out["paradas_linhas"] = linhas_paradas(out["paradas"], cliente_de, agora)
+    # o `kpi_mes` põe a energia das paradas da Thopen e do histórico (pela geração média) e refaz as linhas com ele
+    out["cliente_de"], out["agora"] = cliente_de, agora
     return out
 
 

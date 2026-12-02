@@ -438,11 +438,14 @@ contratos. Medido em 27/11/2026 (ensaio, sem gravar): 266 linhas, 133 usinas, ou
 vem uma vez do `nexus_geracao · fato_geracao_usina_dia` (`fonte = historico bd`): o PR pela energia ÷ (irradiação × a
 potência da Performance), com a irradiação do dia pela média das abas, só na usina em que essa conta bate com o PR da
 Performance nos meses em comum (3 pontos); a disponibilidade da BD (em fração no fato: 0,98), sem o mês todo zerado (não
-lançado); o expurgo vazio. Ensaio de 27/11: 986 linhas, 01/2025 a 09/2026. **A trava do expurgo** (27/11/2026): a 1ª gravação, do PC, saiu
+lançado); a disponibilidade expurgada vazia, e o PR expurgado pelo SLA na geração média (abaixo). Ensaio de 27/11: 986
+linhas, 01/2025 a 09/2026. **A trava do expurgo** (27/11/2026): a 1ª gravação, do PC, saiu
 sem o expurgo (o PC não tem a carga dos contratos, e sem a cláusula nada sai da conta) e outubro congelou assim; foi
 refeita com `publicar(refazer={"2026-10", "2026-11"})`. Desde então a volta não grava com um aviso de fonte do expurgo na
-conta (`AVISOS_QUE_TRAVAM`: os contratos, a queda da rede, a limitação). **Desde 28/11/2026** as usinas do bd_performance têm 2026 pela conta
-do relatório de performance com o SLA de religamento (`fonte = relatorio de performance`, refeita a cada volta), e dois
+conta (`AVISOS_QUE_TRAVAM`: os contratos, a queda da rede, a limitação). **Desde 28/11/2026** as usinas do bd_performance têm 2026 (e, desde
+02/12/2026, 2025) pela conta do relatório de performance com o SLA de religamento (`fonte = relatorio de performance`,
+refeita a cada volta); a Thopen e o histórico têm o PR expurgado pelo SLA na geração média da usina
+(`kpi_mes.sla_pela_media`, também refeito a cada volta, só o expurgado); e dois
 livros novos, registrados antes de existir: `nexus_paradas · fato_parada_religamento` (1 linha = 1 parada de 1
 equipamento, foto da hora; IDs, minutos e a situação, sem texto) e `nexus_paradas_decisoes` (`dim_prazo_religamento`, o
 prazo de cada contrato por versão, e `fato_validacao_parada`, a decisão de cada parada com a causa de uma lista

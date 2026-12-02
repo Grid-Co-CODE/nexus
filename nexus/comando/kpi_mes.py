@@ -29,7 +29,8 @@ também, mesma lógica do PR expurgado"; "Pense que a gente está fazendo uma vi
   - a disponibilidade = a média do dia da BD (em fração: 0,98 = 98%), com 20 dias ou mais, e o mês todo zerado fica fora
     (a BD da Thopen tem out e nov/26 zerados: ainda não lançados). Conferida em 09/2026 contra a disponibilidade da
     Performance: 74 de 74 usinas da Thopen iguais;
-  - o expurgo não tem registro antes de 10/2026 (o COS começa em 01/10/2026): as colunas expurgadas ficam vazias.
+  - o expurgo: o PR expurgado vem do SLA pela geração média (`sla_pela_media`, abaixo); a disponibilidade expurgada fica
+    vazia (a disponibilidade da BD não diz quais paradas contou).
 - **A conta do relatório de performance, com o SLA de religamento** (28/11/2026; `relatorio_kpi`, `relatorio_conta`):
   as usinas do `bd_performance` (todas menos a Thopen, que tem método próprio) têm 2026 inteiro pela conta do relatório
   mensal da Performance (Levi: "a performance do relatório é a mais confiável"), `fonte = relatorio de performance`, no
@@ -37,7 +38,16 @@ também, mesma lógica do PR expurgado"; "Pense que a gente está fazendo uma vi
   que passou conta só as horas depois do prazo e vai para análise. Essas linhas são REFEITAS a cada volta, mesmo no mês
   fechado (`mesclar(trocar_sempre=...)`): a decisão de uma parada antiga na tela Em análise muda o mês dela. Na mesma
   volta grava o retrato das paradas (`nexus_paradas`). A fonte que não abre (menos de 30 abas de geração, Tickets
-  vazio) não troca nada: as linhas de antes ficam.
+  vazio) não troca nada: as linhas de antes ficam. Desde 02/12/2026 a conta vai a 2025 (as abas e a planilha de Tickets
+  têm 2025; antes, 2025 ficava com o histórico das BDs, sem expurgo).
+- **O SLA no PR de quem não tem a conta do relatório** (02/12/2026; Levi: "ele não tá lendo os PRs passados? quando é
+  dentro do SLA não deve entrar no baixo PR"): a Thopen (Visão gerencial) e as usinas só com o histórico das BDs não têm a
+  irradiação do dia no Nexus, então a energia das horas que saem (as paradas no prazo e as da rede, a mesma
+  classificação da conta do relatório) é a da GERAÇÃO MÉDIA da usina nas horas de sol do mês, o jeito do
+  `expurgos.aplicar`: `pr_exp = pr × (1 + horas que saem × peso ÷ (12 h × dias))`. Medido em 02/12/2026: a Thopen tinha
+  o PR expurgado igual ao PR em todas as linhas (a regra antiga só somava a rede e a limitação, e não somava nada).
+  Refeito a cada volta, mesmo no mês congelado (é só o expurgado: o PR, a geração e a disponibilidade congeladas ficam).
+  A disponibilidade expurgada dessas linhas não muda.
 """
 from __future__ import annotations
 
@@ -323,6 +333,56 @@ def _com_o_relatorio(novas: list[list], base: str, sessao, agora: datetime, rela
              "em_analise": (conta.get("rel") or {}).get("em_analise")}, conta)
 
 
+def _cobertura(paradas: list[dict]) -> dict:
+    """{usina_id: o 1º mês "AAAA-MM" com parada registrada}: antes dele o Nexus não sabe das paradas da usina (a Thopen só
+    tem as do COS, desde 10/2026), e o PR expurgado não se escreve (a tela diz que não há registro)."""
+    out: dict = {}
+    for p in paradas or []:
+        m = p["inicio"].strftime("%Y-%m")
+        if p.get("usina_id") and (p["usina_id"] not in out or m < out[p["usina_id"]]):
+            out[p["usina_id"]] = m
+    return out
+
+
+def sla_pela_media(todas: list[list], paradas: list[dict], ate: date) -> int:
+    """Escreve o PR expurgado pelo SLA nas linhas que NÃO são da conta do relatório (a Thopen e o histórico das BDs), pela
+    geração média (ver o cabeçalho), e põe na parada a energia que saiu e a que ficou contra a Grid (a cascata da
+    gaveta). `paradas` = as da conta do relatório, já classificadas (o corte, o peso, a rede). Muda `todas` e as paradas;
+    → quantas linhas ficaram com o PR expurgado acima do PR."""
+    from . import relatorio_conta as C
+    from . import relatorio_kpi as RK
+    i = {c: n for n, c in enumerate(CAB)}
+    por_uid: dict = {}
+    for p in paradas or []:
+        if p.get("peso") is not None:
+            por_uid.setdefault(p["usina_id"], []).append(p)
+    desde = _cobertura(paradas)
+    n = 0
+    for l in todas:
+        if str(l[i["fonte"]]) == RK.FONTE_KPI:
+            continue
+        pr, prod = _f(l[i["pr_pct"]]), _f(l[i["prod_kwh"]])
+        try:
+            uid, mes = int(l[i["usina_id"]]), str(int(l[i["data_id_mes"]]))
+        except (TypeError, ValueError):
+            continue
+        mid = f"{mes[:4]}-{mes[4:6]}"
+        if not pr or not prod or prod <= 0 or uid not in desde or mid < desde[uid]:
+            continue
+        h = C.horas_que_saem(por_uid.get(uid, []), int(mes[:4]), int(mes[4:6]), ate)
+        if not h["dias"]:
+            continue
+        base = 12.0 * h["dias"]
+        novo = round(pr * (1 + h["sai"] / base), 2)
+        l[i["pr_exp_pct"]] = novo if novo <= PR_MAX else pr      # acima de 100% é leitura errada: fica o PR
+        n += 1 if l[i["pr_exp_pct"]] > pr else 0
+        kwh_h = prod / base                                       # a geração média de uma hora de sol da usina inteira
+        for p, hs, hc in h["por"]:
+            p["e_exp_mwh"] = p.get("e_exp_mwh", 0.0) + hs * kwh_h / 1000.0
+            p["e_contra_mwh"] = p.get("e_contra_mwh", 0.0) + hc * kwh_h / 1000.0
+    return n
+
+
 def publicar(config, portfolio: dict | None = None, *, sessao=None, agora=None, forcar=False, historico=False,
              geracao: list[dict] | None = None, refazer=(), relatorio: dict | None = None) -> dict:
     """Uma volta: confere a última gravação, faz a conta (ou usa o `portfolio` dado, nos testes), mescla com o banco e
@@ -358,6 +418,14 @@ def publicar(config, portfolio: dict | None = None, *, sessao=None, agora=None, 
     todas, congeladas = mesclar(banco, novas, agora.date(), refazer, sempre)
     if len({l[0] for l in todas}) != len(todas):
         return {"recusou": "usina e mês repetidos: o grão quebrou; o livro fica como está"}
+    if conta and conta.get("paradas"):
+        # o SLA no PR da Thopen e do histórico (pela geração média), até ontem como a conta do relatório; a energia vai
+        # para as paradas, e o retrato delas é refeito com ela
+        ag = conta.get("agora") or agora.astimezone(_BRT).replace(tzinfo=None)
+        rel_rel["sla_pela_media"] = sla_pela_media(todas, conta["paradas"], (ag - timedelta(days=1)).date())
+        if conta.get("cliente_de"):
+            from . import relatorio_kpi as RK
+            conta["paradas_linhas"] = RK.linhas_paradas(conta["paradas"], conta["cliente_de"], ag)
     h = sha(todas)
     antes = next((str(r.get("sha_linhas") or "") for r in livros.ler(base, s, LIVRO, "atualizacao")), "")
     rel = {"linhas": len(todas), "da_conta": len(novas), "congeladas": congeladas, "relatorio": rel_rel,

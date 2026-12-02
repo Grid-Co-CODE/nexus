@@ -411,7 +411,8 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
                               else "; o expurgo não mudou o número")
                 historico = mm.get("fonte") == "historico bd"
                 if historico and k.endswith("_exp") and not ex.get(k[:-4]):
-                    extra += "; antes de 10/2026 o expurgo não tem registro: é o número sem o expurgo"
+                    extra += ("; sem parada registrada da usina até este mês: é o número sem o expurgo" if k == "pr_exp"
+                              else "; a disponibilidade da BD não diz quais paradas contou: é o número sem o expurgo")
                 if historico:
                     extra += "; do histórico das BDs (a geração, a irradiação e a disponibilidade do dia)"
                 cels_k[k][mid] = {"txt": _br(v), "tom": tom_kpi(v, meta), "dica": f"{rot}: {_br(v)}%{extra}{parcial}"}

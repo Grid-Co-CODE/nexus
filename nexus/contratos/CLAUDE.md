@@ -270,12 +270,22 @@ o expurgo é "pelo SLA de religamento [...] Se foi dentro do SLA, tranquilo [...
 automático, mas bota assim para em análise"; o SLA é o do contrato e, "se não tiver, [...] 6 horas. E aí a gente tem que
 documentar isso". O código: `nexus/comando/relatorio_conta.py` (a conta, pura), `relatorio_kpi.py` (as fontes e os
 livros) e `torres/comando/paradas_tela.py` (a tela); a regra da conta está no `nexus/comando/CLAUDE.md`.
-- **O que muda no livro dos KPIs:** as usinas do `bd_performance` (todas menos a Thopen) têm 2026 inteiro pela conta do
+- **O que muda no livro dos KPIs:** as usinas do `bd_performance` (todas menos a Thopen) têm 2025 e 2026 pela conta do
   gerador do relatório mensal, `fonte = relatorio de performance`, refeito a cada volta (a decisão de uma parada antiga
-  muda o mês dela). Conferido em 28/11/2026: o PR bate com o porte dos PDFs em 396 de 397 usina·mês. A Thopen segue a
-  Visão gerencial no PR (método próprio; a geração dela é o `bd_thopen`); as paradas dela entram na lista Em análise.
-- **A parada:** a da planilha de Tickets até 30/09/2026 (no banco ela parou em 14/09; de 15 a 30/09 não há registro em
-  lugar nenhum) e a do COS desde 01/10/2026, uma por equipamento. A falha de comunicação não é parada. A falta de energia
+  muda o mês dela). Conferido em 28/11/2026: o PR bate com o porte dos PDFs em 396 de 397 usina·mês. 2025 entrou em
+  02/12/2026 (Levi: "ele não tá lendo os PRs passados? quando é dentro do SLA não deve entrar no baixo PR"): antes ficava
+  com o histórico das BDs, sem expurgo; o PR da conta bate com o do histórico em 98 de 119 usina·mês (até 3 pontos). A
+  Thopen segue a Visão gerencial no PR (método próprio; a geração dela é o `bd_thopen`), e o histórico das BDs fica nas
+  usinas sem aba no `bd_performance`: nos dois, **o PR expurgado é o do SLA pela geração média da usina** (a irradiação
+  do dia delas não está no Nexus): `pr × (1 + horas de sol que saem × peso ÷ (12 h × dias))`, com a mesma classificação
+  das paradas (`kpi_mes.sla_pela_media`). Até 02/12/2026 a Thopen ficava com o PR expurgado igual ao PR em todas as
+  linhas. O mês antes da 1ª parada registrada da usina fica sem o expurgado ("sem parada registrada"), e a
+  disponibilidade expurgada dessas linhas não muda. Medido em 02/12/2026 (ensaio, sem gravar): 116 das 145 linhas da
+  Thopen com PR passaram a ter o expurgo (mediana de 1 ponto); nenhuma linha com o expurgado abaixo do PR.
+- **A parada:** a da planilha de Tickets até 30/09/2026 (no banco ela começa em 14/03/2025 e as paradas, sem a
+  comunicação, vão até 03/09/2026; de 04 a 30/09 não há parada em lugar nenhum, e o COS de antes de outubro tem só 25: em
+  setembro, 32 das 47 usinas ficam sem expurgo por falta do dado, não da conta) e a do COS desde 01/10/2026, uma por
+  equipamento. A falha de comunicação não é parada. A falta de energia
   da concessionária sai sempre. A "Queda de energia" da planilha é a usina desligada pela proteção: o relatório da
   Performance a tirava sempre, e com o SLA ela é a que se RELIGA e entra no prazo (decisão de 28/11/2026, porque o Levi
   falou em "SLA de religamento"; volta a sair sempre mudando a classe `rede` em `relatorio_kpi`).
