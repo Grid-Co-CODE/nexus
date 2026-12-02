@@ -156,6 +156,28 @@ preenche o GHI do SARAH-3 e do INPE; a tela só decide quem recebe e como.
   último dia com a coluna de satélite; no `ipoa`, o último com IPOA DEF (o banco não guarda o amarelo).
 - Prova: `tests/test_performance_etm_satelite_02_12.py`.
 
+### Ver o satélite de uma usina (02/12/2026)
+
+Levi, 02/12/2026: "todas as usinas que tiverem latitude, longitude, seja possível ver o dado de ETM desse dia, se tiver
+[...] a gente vai colocar lá o período, escolher a usina e já vai puxar automaticamente". Perguntado: o **servidor busca na
+hora** (a chave em Base › Chaves) e o histórico começa em **01/10/2026**. Seção da mesma página, para todos que a veem (só
+leitura); a conta em `nexus/performance/satelite_consulta.py`, a rota `consulta.json` no `etm_satelite_tela.py`.
+
+- **Quais usinas**: as em operação com coordenada no Brasil, a mesma lista do Clima e risco (`clima.usinas.do_app`). A
+  página recebe só id, nome e cliente; a coordenada fica no servidor (teste `_sem_coordenada`). Filtro digitável (datalist),
+  De e Até sem valor inicial; busca sozinha quando os três estão preenchidos.
+- **As três fontes, em paralelo, cada uma falha por si** (a tela diz qual e mostra as outras): SARAH-3 (Open-Meteo, horário
+  → dia, só o dia publicado inteiro, ~2 dias de atraso), INPE (o binário diário GOES-19, 2 bytes do pixel por dia, cópia em
+  disco em `NEXUS_DADOS/satelite/inpe_pixels.json`, só do que não muda mais) e a ETM (IPOA e GHI CRUS das abas que o de-para
+  publicado liga à usina; nunca o IPOA DEF, que pode ser satélite). O formato medido de cada uma está no docstring do módulo.
+- **Dia preenchido pelo satélite**: na usina da lista no modo `ipoa`, o IPOA igual ao SARAH-3 ou ao INPE a partir do
+  "desde" sai como "satélite", nunca como ETM.
+- **Na frente**: a média por dia de cada fonte (com quantos dias ela tem) e o SARAH-3 contra o GHI da ETM nos dias com os
+  dois; o gráfico (um eixo, kWh/m²/dia; a ETM com a cor do Clima e risco, `--serie-etm`); o dia a dia fechado.
+- **Saída do servidor**: `satellite-api.open-meteo.com` (ou o `customer-` com a chave) e `ftp.cptec.inpe.br`, pedidas à
+  T.I. em 02/12/2026 (DEPLOY.md, seção 0). Sem elas, as duas fontes saem "fora: sem resposta" e a ETM aparece sozinha.
+- Prova: `tests/test_performance_satelite_consulta_02_12.py` (nada vai à rede).
+
 ## ETMs (24/11/2026, vieram da Engenharia; a tela é de 26/10/2026)
 
 Levi, 24/11/2026: "a parte de ETM agora vem para performance. Então, toda a parte de engenharia ETMs, eu quero que você

@@ -241,6 +241,15 @@ def _conferir_esri(valor: str) -> str:
     return f"a chave tem {len(valor)} caracteres"
 
 
+def _conferir_openmeteo(valor: str) -> str:
+    """A chave da API comercial do Open-Meteo (o plano pago): um texto sem espaço. Sem ela, a consulta de satélite usa o
+    endereço grátis, que é só para uso não comercial."""
+    import re as _re
+    if not _re.fullmatch(r"[A-Za-z0-9._\-]{8,200}", valor or ""):
+        raise Recusada("A chave do Open-Meteo é um texto sem espaço (8 caracteres ou mais): nada foi gravado.")
+    return f"a chave tem {len(valor)} caracteres"
+
+
 def _conferir_openrouter(valor: str) -> str:
     """A chave do OpenRouter (14/11/2026, a Nexus IA pelo Nemotron 3 Ultra grátis): começa com sk-or-. Confere pela
     página da própria chave no OpenRouter (/api/v1/key), que não gasta pedido: recusada (401, 403) não grava."""
@@ -388,6 +397,18 @@ CHAVES = {
         "dica": "a chave de API criada em developers.arcgis.com (ArcGIS Location Platform), com o acesso a Basemaps; "
                 "restrinja-a ao endereço app.gridco.com.br na conta",
         "conferir": _conferir_esri,
+    },
+    # o satélite das ETMs (02/12/2026, Levi: o servidor busca na hora, "insere as chaves em base > chaves de acesso"): o
+    # SARAH-3 vem do Open-Meteo; com esta chave, pelo plano comercial (customer-satellite-api); sem ela, pelo endereço
+    # grátis, só para uso não comercial. O INPE não tem chave (o binário é público)
+    "NEXUS_SATELITE_OPENMETEO_CHAVE": {
+        "nome": "ETMs: satélite SARAH-3 (chave da API comercial do Open-Meteo)",
+        "para": "a consulta de satélite por usina e período em Performance › ETMs › Satélite pelo plano comercial do "
+                "Open-Meteo; sem ela, a consulta vai pelo endereço grátis (uso não comercial). O INPE não precisa de chave",
+        "arquivo": "",
+        "dica": "a chave (API key) do plano comercial em open-meteo.com; o servidor precisa de saída para "
+                "customer-satellite-api.open-meteo.com",
+        "conferir": _conferir_openmeteo,
     },
     # a gravação do Mapa de equipe (09/11/2026, pedido da sessão Nexus Field: a variável só existia no .env do servidor,
     # que o Levi não alcança). O chaves.json é da MÁQUINA (a pasta de dados): gravada na tela do servidor, vale só lá, e

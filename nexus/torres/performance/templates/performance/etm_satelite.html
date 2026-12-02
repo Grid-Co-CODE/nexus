@@ -64,6 +64,45 @@
     {% else %}<p class="mudo">Nenhuma usina recebe satélite agora.</p>{% endif %}
   </section>
 
+  {# Levi, 02/12/2026: "todas as usinas que tiverem latitude, longitude, seja possível ver o dado de ETM desse dia, se tiver
+     [...] a gente vai colocar lá o período, escolher a usina e já vai puxar automaticamente". O servidor busca na hora (o
+     SARAH-3 pelo Open-Meteo, o INPE pelo binário diário, a ETM no banco); a coordenada nunca vem para a página. #}
+  <section class="sat-cons" aria-labelledby="sat-h-cons">
+    <div class="sat-sec-cab"><h2 class="sat-h2" id="sat-h-cons">Ver o satélite de uma usina</h2></div>
+    <p class="mudo sat-cons-sub">Qualquer usina em operação com latitude e longitude no cadastro, de {{ inicio_consulta[8:10] }}/{{ inicio_consulta[5:7] }}/{{ inicio_consulta[:4] }} até ontem. Busca sozinho quando a usina e o período estão preenchidos.</p>
+    <form class="sat-cons-filtro" id="sat-cons-form" autocomplete="off" onsubmit="return false">
+      <label class="sat-campo sat-cons-usina"><span>Usina</span>
+        <input class="gc-campo" id="sat-c-usina" list="sat-c-usinas" placeholder="Digite o nome da usina"{{ ' disabled' if not usinas_consulta }}></label>
+      <datalist id="sat-c-usinas">{% for u in usinas_consulta %}<option value="{{ u.nome }}{% if u.cliente %} · {{ u.cliente }}{% endif %}" data-id="{{ u.id }}"></option>{% endfor %}</datalist>
+      <label class="sat-campo"><span>De</span>
+        <input class="gc-campo" id="sat-c-ini" type="date" min="{{ inicio_consulta }}" max="{{ ontem }}"></label>
+      <label class="sat-campo"><span>Até</span>
+        <input class="gc-campo" id="sat-c-fim" type="date" min="{{ inicio_consulta }}" max="{{ ontem }}"></label>
+    </form>
+    {% if not usinas_consulta %}<p class="cn-erro cn-aviso">Sem o cadastro do Nexus agora: a lista das usinas com coordenada vem dele.</p>{% endif %}
+    <p class="sat-cons-estado mudo" id="sat-c-estado" aria-live="polite"></p>
+    <div id="sat-c-avisos"></div>
+    <div class="sat-cons-res" id="sat-c-res" hidden>
+      <div class="sat-kpis" id="sat-c-kpis"></div>
+      <figure class="sat-graf">
+        <figcaption class="sat-graf-tit"><b>Irradiação por dia</b> <span class="mudo">kWh/m²</span></figcaption>
+        <ul class="sat-legenda" id="sat-c-legenda"></ul>
+        <div class="sat-graf-area" id="sat-c-graf"></div>
+        <div class="sat-dica" id="sat-c-dica" role="status" hidden></div>
+      </figure>
+      <details class="sat-dias">
+        <summary>Dia a dia <span class="sat-n" id="sat-c-n"></span></summary>
+        <div class="sat-tabela-rola"><table class="sat-tabela sat-tabela--dias">
+          <thead><tr><th scope="col">Dia</th><th scope="col" class="sat-n-col">SARAH-3</th><th scope="col" class="sat-n-col">INPE</th>
+            <th scope="col" class="sat-n-col">ETM GHI</th><th scope="col" class="sat-n-col">ETM IPOA</th>
+            <th scope="col" class="sat-n-col">SARAH-3 x ETM GHI</th></tr></thead>
+          <tbody id="sat-c-linhas"></tbody>
+        </table></div>
+        <p class="mudo sat-nota">Tudo em kWh/m² por dia. SARAH-3 e INPE são irradiação no plano horizontal (GHI): compare com o GHI da ETM; o IPOA é no plano dos módulos e sai maior. "—" = a fonte não tem o dia.</p>
+      </details>
+    </div>
+  </section>
+
   {% if pode %}
   <dialog class="sat-dialogo" id="sat-dialogo" aria-labelledby="sat-d-tit">
     <form id="sat-form" method="dialog">
@@ -102,6 +141,205 @@
   </details>
 </div>
 
+<script>
+(function () {
+  'use strict';
+  // a consulta de uma usina (só leitura, para todos que veem a tela)
+  var URL_CONS = {{ url_for('torre_performance.etm_satelite_consulta')|tojson }};
+  var form = document.getElementById('sat-cons-form');
+  if (!form) return;
+  var inU = document.getElementById('sat-c-usina'), inI = document.getElementById('sat-c-ini'), inF = document.getElementById('sat-c-fim');
+  var elEst = document.getElementById('sat-c-estado'), elAv = document.getElementById('sat-c-avisos'), elRes = document.getElementById('sat-c-res');
+  // a ETM é a mesma cor do Clima e risco (--serie-etm): a cor segue a fonte em todas as telas
+  var SERIES = [
+    {k: 'etm_ghi', nome: 'ETM GHI', cls: 'sat-s-etm'},
+    {k: 'etm_ipoa', nome: 'ETM IPOA', cls: 'sat-s-etm-ipoa'},
+    {k: 'sarah', nome: 'SARAH-3', cls: 'sat-s-sarah'},
+    {k: 'inpe', nome: 'INPE', cls: 'sat-s-inpe'}
+  ];
+  var ultimo = null, pedido = null, espera = null;
+  function num(v, c) { return v == null ? '—' : Number(v).toLocaleString('pt-BR', {minimumFractionDigits: c, maximumFractionDigits: c}); }
+  function pct(v) { return v == null ? '—' : (v > 0 ? '+' : '') + (v * 100).toLocaleString('pt-BR', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + '%'; }
+  function dia(s) { return s.slice(8, 10) + '/' + s.slice(5, 7); }
+  function diaAno(s) { return s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4); }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function usinaId() {
+    var v = inU.value.trim();
+    var o = Array.prototype.find.call(document.querySelectorAll('#sat-c-usinas option'), function (x) { return x.value === v; });
+    return o ? o.getAttribute('data-id') : null;
+  }
+  // leve = só informação (o atraso normal do SARAH-3), sem a cor de aviso
+  function aviso(txt, leve) { var p = el('p', leve ? 'mudo sat-cons-nota' : 'cn-erro cn-aviso sat-cons-aviso', txt); p.setAttribute('role', 'status'); elAv.appendChild(p); }
+
+  function talvez() {
+    clearTimeout(espera);
+    espera = setTimeout(buscar, 350);
+  }
+  function buscar() {
+    var id = usinaId(), ini = inI.value, fim = inF.value;
+    if (!id || !ini || !fim) {
+      elEst.textContent = inU.value.trim() && !id ? 'Escolha a usina da lista.' : '';
+      return;
+    }
+    if (ini > fim) { elEst.textContent = 'O início do período vem depois do fim.'; return; }
+    var chave = id + '|' + ini + '|' + fim;
+    if (chave === ultimo) return;
+    ultimo = chave;
+    if (pedido) pedido.abort();
+    pedido = new AbortController();
+    elEst.textContent = 'Buscando no SARAH-3, no INPE e no BD…';
+    elAv.innerHTML = '';
+    fetch(URL_CONS + '?usina_id=' + encodeURIComponent(id) + '&ini=' + ini + '&fim=' + fim,
+          {credentials: 'same-origin', signal: pedido.signal})
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j.ok) { ultimo = null; elRes.hidden = true; elEst.textContent = j.texto || 'Não consegui consultar agora.'; return; }
+        mostrar(j);
+      })
+      .catch(function (e) {
+        if (e.name === 'AbortError') return;
+        ultimo = null; elRes.hidden = true; elEst.textContent = 'Não consegui consultar agora: tente de novo em instantes.';
+      });
+  }
+
+  function mostrar(j) {
+    var L = j.linhas, R = j.resumo, F = j.fontes;
+    elEst.textContent = j.usina.nome + (j.usina.cliente ? ' · ' + j.usina.cliente : '') + ', de ' + diaAno(j.ini) + ' a ' + diaAno(j.fim) + '.';
+    elAv.innerHTML = '';
+    var semSaida = ' O servidor do Nexus precisa de saída liberada para esta fonte (pedido à T.I.).';
+    if (!F.sarah.ok) aviso('SARAH-3 fora: ' + F.sarah.erro + '.' + (/sem resposta/.test(F.sarah.erro) ? semSaida : ''));
+    if (!F.inpe.ok) aviso('INPE fora: ' + F.inpe.erro + '.' + (/sem resposta/.test(F.inpe.erro) ? semSaida : ''));
+    if (!F.etm.ok) aviso('Não li a ETM no banco agora (' + F.etm.erro + '): mostrando só o satélite.');
+    else if (!F.etm.abas.length) aviso('Esta usina não tem aba do BD ligada no de-para (Base › Ligações): sem ETM para comparar.');
+    else if (!R.etm_ghi.dias && !R.etm_ipoa.dias) aviso('A ETM (' + F.etm.abas.join(', ') + ') não tem medição neste período.');
+    if (R.preenchidos) aviso(R.preenchidos + ' dia(s) do IPOA foram preenchidos pelo satélite (a usina está na lista desde ' + diaAno(j.preenchido_desde) + '): saem como satélite, não como ETM.');
+    if (F.sarah.ok && F.sarah.ultimo && R.sarah.dias < R.dias && j.fim >= F.sarah.ultimo.slice(0, 10))
+      aviso('O SARAH-3 sai com cerca de 2 dias de atraso: o último dado publicado é de ' + diaAno(F.sarah.ultimo.slice(0, 10)) + ', ' + F.sarah.ultimo.slice(11, 13) + 'h.', true);
+
+    // os números do período: a média por dia de cada fonte (as fontes podem ter dias diferentes)
+    var K = document.getElementById('sat-c-kpis'); K.innerHTML = '';
+    function kpi(rot, r) {
+      var d = el('div', 'sat-kpi');
+      d.appendChild(el('span', 'sat-kpi-rot', rot));
+      d.appendChild(el('b', 'sat-kpi-v', r.dias ? num(r.total / r.dias, 2) : '—'));
+      d.appendChild(el('span', 'sat-kpi-nota mudo', r.dias ? 'kWh/m² por dia · ' + r.dias + ' de ' + R.dias + ' dias' : 'sem dado no período'));
+      K.appendChild(d);
+    }
+    kpi('SARAH-3', R.sarah); kpi('INPE', R.inpe);
+    kpi('ETM GHI', R.etm_ghi); kpi('ETM IPOA', R.etm_ipoa);
+    var d = el('div', 'sat-kpi');
+    d.appendChild(el('span', 'sat-kpi-rot', 'SARAH-3 x ETM GHI'));
+    d.appendChild(el('b', 'sat-kpi-v', pct(R.sarah_x_etm)));
+    d.appendChild(el('span', 'sat-kpi-nota mudo', R.dias_sarah_x_etm ? 'nos ' + R.dias_sarah_x_etm + ' dias com os dois' : 'sem dia com os dois'));
+    K.appendChild(d);
+
+    // a tabela, fechada
+    var tb = document.getElementById('sat-c-linhas'); tb.innerHTML = '';
+    document.getElementById('sat-c-n').textContent = L.length;
+    L.forEach(function (x) {
+      var tr = el('tr');
+      tr.appendChild(el('td', null, diaAno(x.dia)));
+      tr.appendChild(el('td', 'sat-n-col', num(x.sarah, 2)));
+      var ti = el('td', 'sat-n-col', num(x.inpe, 2)); if (x.inpe == null && x.inpe_motivo) ti.title = x.inpe_motivo; tr.appendChild(ti);
+      tr.appendChild(el('td', 'sat-n-col', num(x.etm_ghi, 2)));
+      var tp = el('td', 'sat-n-col', x.preenchido_por_satelite ? null : num(x.etm_ipoa, 2));
+      if (x.preenchido_por_satelite) tp.appendChild(el('span', 'sat-chip sat-chip--ipoa', 'satélite'));
+      tr.appendChild(tp);
+      tr.appendChild(el('td', 'sat-n-col', pct(x.dif_sarah_ghi)));
+      tb.appendChild(tr);
+    });
+    elRes.hidden = false;
+    desenhar(L);
+  }
+
+  // o gráfico: um eixo (kWh/m² por dia), uma linha por fonte que tem dado; a linha quebra no dia sem dado
+  var NS = 'http://www.w3.org/2000/svg', dados = null;
+  function sv(tag, at) { var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); return e; }
+  function amostra(cls, w) {
+    var s = sv('svg', {width: w, height: 10, 'aria-hidden': 'true'});
+    s.appendChild(sv('line', {x1: 1, y1: 5, x2: w - 1, y2: 5, 'class': 'sat-s ' + cls}));
+    return s;
+  }
+  function desenhar(L) {
+    dados = L || dados;
+    if (!dados) return;
+    L = dados;
+    var area = document.getElementById('sat-c-graf'), leg = document.getElementById('sat-c-legenda');
+    area.innerHTML = ''; leg.innerHTML = '';
+    var tem = SERIES.filter(function (s) { return L.some(function (x) { return x[s.k] != null; }); });
+    tem.forEach(function (s) {
+      var li = el('li'); li.appendChild(amostra(s.cls, 22)); li.appendChild(document.createTextNode(s.nome)); leg.appendChild(li);
+    });
+    if (!tem.length) { area.appendChild(el('p', 'mudo', 'Nenhuma fonte tem dado neste período.')); return; }
+    var W = Math.max(320, area.clientWidth), H = 260, m = {e: 40, d: 70, t: 12, b: 28};
+    var max = 0;
+    L.forEach(function (x) { tem.forEach(function (s) { if (x[s.k] != null && x[s.k] > max) max = x[s.k]; }); });
+    max = Math.max(1, Math.ceil(max));
+    var n = L.length, larg = W - m.e - m.d;
+    var px = function (i) { return m.e + (n === 1 ? larg / 2 : i * larg / (n - 1)); };
+    var py = function (v) { return m.t + (1 - v / max) * (H - m.t - m.b); };
+    var g = sv('svg', {width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, role: 'img',
+                       'aria-label': 'Irradiação por dia, em kWh/m², de ' + tem.map(function (s) { return s.nome; }).join(', ') + '. A tabela Dia a dia tem os valores.'});
+    var passoY = max <= 4 ? 1 : 2;
+    for (var v = 0; v <= max; v += passoY) {
+      g.appendChild(sv('line', {x1: m.e, x2: W - m.d, y1: py(v), y2: py(v), 'class': v === 0 ? 'sat-eixo' : 'sat-grade'}));
+      var t = sv('text', {x: m.e - 8, y: py(v) + 4, 'class': 'sat-rot', 'text-anchor': 'end'}); t.textContent = v; g.appendChild(t);
+    }
+    var cada = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(larg / 56))));
+    L.forEach(function (x, i) {
+      if (i % cada) return;
+      var t = sv('text', {x: px(i), y: H - 8, 'class': 'sat-rot', 'text-anchor': 'middle'}); t.textContent = dia(x.dia); g.appendChild(t);
+    });
+    var fins = [];
+    tem.forEach(function (s) {
+      var d = '', ab = false, ult = null;
+      L.forEach(function (x, i) {
+        var v = x[s.k];
+        if (v == null) { ab = false; return; }
+        d += (ab ? 'L' : 'M') + px(i).toFixed(1) + ' ' + py(v).toFixed(1) + ' ';
+        ab = true; ult = {i: i, v: v};
+        // dia isolado (sem vizinho com dado) vira um ponto, senão some
+        var antes = i > 0 && L[i - 1][s.k] != null, depois = i < n - 1 && L[i + 1][s.k] != null;
+        if (!antes && !depois) g.appendChild(sv('circle', {cx: px(i), cy: py(v), r: 4, 'class': 'sat-ponto ' + s.cls}));
+      });
+      if (d) g.appendChild(sv('path', {d: d, 'class': 'sat-s ' + s.cls}));
+      if (ult) fins.push({s: s, y: py(ult.v)});
+    });
+    // o nome de cada linha no fim dela, sem encavalar
+    fins.sort(function (a, b) { return a.y - b.y; });
+    for (var k = 1; k < fins.length; k++) if (fins[k].y - fins[k - 1].y < 13) fins[k].y = fins[k - 1].y + 13;
+    fins.forEach(function (f) { var t = sv('text', {x: W - m.d + 6, y: f.y + 4, 'class': 'sat-rot sat-rot-fim'}); t.textContent = f.s.nome; g.appendChild(t); });
+    // o passar do mouse: a linha do dia e os valores de cada fonte
+    var guia = sv('line', {y1: m.t, y2: H - m.b, 'class': 'sat-guia', visibility: 'hidden'}); g.appendChild(guia);
+    var alvo = sv('rect', {x: m.e - 10, y: 0, width: larg + 20, height: H, fill: 'transparent'}); g.appendChild(alvo);
+    var dica = document.getElementById('sat-c-dica');
+    function mexe(ev) {
+      var r = g.getBoundingClientRect(), x = ev.clientX - r.left;
+      var i = n === 1 ? 0 : Math.round((x - m.e) / (larg / (n - 1)));
+      i = Math.max(0, Math.min(n - 1, i));
+      guia.setAttribute('x1', px(i)); guia.setAttribute('x2', px(i)); guia.setAttribute('visibility', 'visible');
+      dica.innerHTML = '';
+      dica.appendChild(el('b', null, diaAno(L[i].dia)));
+      tem.forEach(function (s) {
+        var lin = el('span', 'sat-dica-lin');
+        lin.appendChild(amostra(s.cls, 14));
+        lin.appendChild(document.createTextNode(s.nome + ': ' + num(L[i][s.k], 2)));
+        dica.appendChild(lin);
+      });
+      if (L[i].preenchido_por_satelite) dica.appendChild(el('span', 'sat-dica-lin mudo', 'IPOA do BD preenchido pelo satélite'));
+      dica.hidden = false;
+      var dx = px(i) + 14;
+      dica.style.left = Math.max(0, dx + 200 > W ? px(i) - 14 - 200 : dx) + 'px';
+    }
+    alvo.addEventListener('mousemove', mexe);
+    alvo.addEventListener('mouseleave', function () { guia.setAttribute('visibility', 'hidden'); dica.hidden = true; });
+    area.appendChild(g);
+  }
+  var tam = null;
+  window.addEventListener('resize', function () { clearTimeout(tam); tam = setTimeout(function () { desenhar(); }, 200); });
+  [inU, inI, inF].forEach(function (e) { e.addEventListener('input', talvez); e.addEventListener('change', talvez); });
+})();
+</script>
 <script>
 (function () {
   'use strict';

@@ -33,6 +33,11 @@ ou grupo de conversa.
   (443), leitura pública, sem chave. A NASA só é chamada pela PÁGINA de uma usina (um pedido por
   usina, guardado por 12 h), nunca pela tela principal. Sem eles a tela abre e mostra as fontes como "fora agora". O mapa de
   calor do risco de fogo (Mapa de risco, 09/10/2026) usa o mesmo `dataserver-coids.inpe.br`: nenhuma saída nova.
+- Saída para `satellite-api.open-meteo.com` e `ftp.cptec.inpe.br` (HTTPS, 443, desde 02/12/2026): a consulta de satélite
+  de uma usina em Performance → ETMs → Satélite (o SARAH-3 pelo Open-Meteo e o GHI diário do INPE/CPTEC, só leitura, sem
+  chave). Com a chave do plano comercial do Open-Meteo gravada em Base → Chaves (`NEXUS_SATELITE_OPENMETEO_CHAVE`), a saída
+  é `customer-satellite-api.open-meteo.com` no lugar do primeiro. Sem elas, a consulta diz "SARAH-3 fora" ou "INPE fora:
+  sem resposta" e mostra o resto (a ETM do banco).
 - Saída para `login.microsoftonline.com` (HTTPS, 443) quando o Entrar com a Microsoft for ligado (seção 7g, 14/10/2026):
   a troca do código pelo login é feita pelo próprio servidor. Sem ela, ninguém entra pela Microsoft (a tela diz "Sem
   resposta da Microsoft") e só a senha de administrador abre o Nexus.

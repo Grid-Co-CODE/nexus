@@ -7,12 +7,17 @@ monta as outras quatro abas no navegador, e esta não precisa do Fracttal.
 
 - `GET /t/performance/etm/satelite`: a lista vigente, o Pôr uma usina e o histórico das decisões.
 - `GET /t/performance/etm/satelite/estado.json`: o último dia que já chegou ao BD de cada usina (pelo banco, por trás).
+- `GET /t/performance/etm/satelite/consulta.json?usina_id=&ini=&fim=`: uma usina com coordenada num período (de
+  01/10/2026 até ontem): SARAH-3, INPE e a ETM dia a dia, buscados na hora pelo servidor (`performance/satelite_consulta.py`).
+  Só leitura; a coordenada não sai do servidor. Levi, 02/12/2026.
 - `POST /t/performance/etm/satelite/decidir`: pôr, mudar ou tirar. O kWp e o nome vêm do cadastro do Nexus, nunca da
   página. Quem pode: o setor Performance e o administrador (`_quem_pode_etm`, Levi, 02/12/2026).
 """
 import logging
 import time
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 
 from flask import current_app, jsonify, render_template, request, session
 
@@ -75,8 +80,47 @@ def _abas_do_bd() -> dict:
     return abas
 
 
+_DE_PARA: dict = {}
+
+
+def _usinas_com_coordenada() -> tuple[list[dict], dict, str]:
+    """([{id, nome, cliente}], {id: Usina}, erro): as usinas em operação com coordenada no Brasil, a mesma lista do Clima e
+    risco (`clima.usinas.do_app`). A coordenada fica no servidor; a página só recebe o id e o nome."""
+    from ...performance.clima import usinas as U
+    try:
+        cad = U.do_app()
+    except U.SemCadastro as e:
+        return [], {}, str(e)
+    except Exception as e:      # noqa: BLE001
+        logging.warning("satélite: cadastro fora (%s)", type(e).__name__)
+        return [], {}, type(e).__name__
+    por_id = {}
+    for u in cad.usinas:
+        try:
+            por_id[int(str(u.id))] = u
+        except ValueError:
+            continue
+    lst = sorted(({"id": i, "nome": u.nome, "cliente": u.cliente} for i, u in por_id.items()),
+                 key=lambda u: (_norm(u["nome"]), _norm(u["cliente"])))
+    return lst, por_id, ""
+
+
+def _de_para(cfg) -> list[dict]:
+    """O de-para publicado (`cadastro_nexus · de_para`), guardado 10 minutos: é por ele que a usina acha as abas do BD."""
+    from ...dados import livros
+    from ...performance import satelite_controle as SC
+    g = _DE_PARA.get("v")
+    if g and time.time() - g["em"] < 600:
+        return g["linhas"]
+    base, sessao = SC._banco(cfg)
+    linhas = livros.ler(base, sessao, "cadastro_nexus", "de_para")
+    _DE_PARA["v"] = {"em": time.time(), "linhas": linhas}
+    return linhas
+
+
 @bp.route("/etm/satelite")
 def etm_satelite():
+    from ...performance import satelite_consulta as SQ
     from ...performance import satelite_controle as SC
     cfg = current_app.config
     est = SC.ler(cfg)
@@ -87,7 +131,9 @@ def etm_satelite():
         vigentes=SC.vigentes(est["decisoes"]), historico=SC.historico(est["decisoes"]), existe=est.get("existe"),
         erro=(est.get("erro") or "").split(":")[0], modos=SC.MODOS, bds=SC.BDS, regra=SC.REGRA,
         usinas=usinas, erro_cadastro=erro_cad, abas_bd=_abas_do_bd() if pode else {},
-        hoje=SC.hoje().isoformat(), admin=bool(session.get("admin")))
+        hoje=SC.hoje().isoformat(), admin=bool(session.get("admin")),
+        usinas_consulta=_usinas_com_coordenada()[0], inicio_consulta=SQ.INICIO.isoformat(),
+        ontem=(SC.hoje() - timedelta(days=1)).isoformat())
 
 
 @bp.route("/etm/satelite/estado.json")
@@ -135,3 +181,64 @@ def etm_satelite_decidir():
         return jsonify({"ok": False, "texto": f"Não consegui gravar agora ({type(e).__name__}): nada mudou. Tente de "
                                               "novo em instantes."}), 502
     return jsonify({"ok": True, **r})
+
+
+@bp.route("/etm/satelite/consulta.json")
+def etm_satelite_consulta():
+    """A consulta de uma usina num período: SARAH-3, INPE e a ETM, dia a dia (Levi, 02/12/2026: "a gente vai colocar lá o
+    período, escolher a usina e já vai puxar automaticamente"). Só leitura; a coordenada não sai do servidor."""
+    from ...performance import satelite_consulta as SQ
+    from ...performance import satelite_controle as SC
+    cfg = current_app.config
+    try:
+        usina_id = int(str(request.args.get("usina_id") or "0"))
+    except ValueError:
+        usina_id = 0
+    try:
+        ini, fim = SQ.periodo(request.args.get("ini") or "", request.args.get("fim") or "")
+    except ValueError as e:
+        return jsonify({"ok": False, "texto": str(e)}), 400
+    _lst, por_id, erro_cad = _usinas_com_coordenada()
+    u = por_id.get(usina_id)
+    if u is None:
+        return jsonify({"ok": False, "texto": erro_cad and f"Sem o cadastro agora ({erro_cad})."
+                        or "Escolha a usina da lista (só as que têm latitude e longitude no cadastro)."}), 400
+    fontes = {"sarah": {"ok": True, "erro": "", "ultimo": None}, "inpe": {"ok": True, "erro": ""},
+              "etm": {"ok": True, "erro": "", "abas": []}}
+
+    def _sarah():
+        try:
+            r = SQ.sarah(cfg, u.lat, u.lon, ini, fim)
+            fontes["sarah"]["ultimo"] = r["ultimo"]
+            return r["dias"]
+        except SQ.ForaDoAr as e:
+            fontes["sarah"].update(ok=False, erro=str(e))
+            return {}
+
+    def _inpe():
+        try:
+            return SQ.inpe(cfg, u.lat, u.lon, ini, fim)
+        except SQ.ForaDoAr as e:
+            fontes["inpe"].update(ok=False, erro=str(e))
+            return {}
+
+    def _etm():
+        if cfg.get("TESTING") and not cfg.get("NEXUS_SATELITE_ETM_TESTE"):
+            return {}
+        try:
+            base, sessao = SC._banco(cfg)
+            r = SQ.etm(base, sessao, _de_para(cfg), usina_id, ini, fim)
+            fontes["etm"]["abas"] = [f"{SC.BDS.get(bd, bd)} · {aba}" for bd, aba in r["abas"]]
+            return r["dias"]
+        except Exception as e:      # noqa: BLE001 — banco fora: a tela diz e segue com o satélite
+            fontes["etm"].update(ok=False, erro=type(e).__name__)
+            return {}
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        fs, fi, fe = ex.submit(_sarah), ex.submit(_inpe), ex.submit(_etm)
+        d_sarah, d_inpe, d_etm = fs.result(), fi.result(), fe.result()
+    preenchido = next((v["desde"] for v in SC.vigentes(SC.ler(cfg)["decisoes"])
+                       if v["usina_id"] == usina_id and v["modo"] == "ipoa"), None)
+    linhas = SQ.montar(d_sarah, d_inpe, d_etm, preenchido, ini, fim)
+    return jsonify({"ok": True, "usina": {"id": usina_id, "nome": u.nome, "cliente": u.cliente},
+                    "ini": ini.isoformat(), "fim": fim.isoformat(), "linhas": linhas, "resumo": SQ.resumo(linhas),
+                    "fontes": fontes, "preenchido_desde": preenchido})

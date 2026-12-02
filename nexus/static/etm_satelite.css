@@ -13,7 +13,7 @@
 .sat-tabela th{padding:8px 10px;border-bottom:1px solid var(--linha-forte);color:var(--mudo);font-size:12px;font-weight:600;text-align:left;white-space:nowrap}
 .sat-tabela td{padding:9px 10px;border-bottom:1px solid var(--linha);vertical-align:top}
 .sat-tabela td small{display:block;margin-top:2px;font-size:11.5px}
-.sat-n-col{text-align:right;font-variant-numeric:lining-nums tabular-nums}
+.sat-n-col,.sat-tabela th.sat-n-col{text-align:right;font-variant-numeric:lining-nums tabular-nums}
 .sat-chip{display:inline-block;padding:2px 9px;border-radius:999px;border:1px solid var(--linha-forte);font-size:12px;font-weight:600;white-space:nowrap}
 .sat-chip--colunas{border-color:var(--verde-a42);background:var(--verde-suave);color:var(--verde-texto)}
 .sat-chip--ipoa{border-color:var(--alerta);background:var(--alerta-suave);color:var(--tinta)}
@@ -41,3 +41,45 @@
 .sat-seg-op:has(input:focus-visible) span{outline:2px solid var(--foco);outline-offset:-2px}
 .sat-d-falha{margin:0;color:var(--critico);font-size:13px}
 .sat-d-pe{display:flex;justify-content:flex-end}
+/* Ver o satélite de uma usina (02/12/2026): o filtro numa linha, os números do período na frente, o gráfico e o dia a dia
+   fechado. Um eixo só (kWh/m² por dia). A ETM tem a cor dela no Clima e risco (--serie-etm): a cor segue a fonte; o IPOA
+   da ETM é a mesma cor pontilhada (a mesma estação, outro plano) e o INPE vai tracejado, além do nome no fim da linha. */
+.sat-cons{margin:30px 0 0;padding-top:20px;border-top:1px solid var(--linha)}
+.sat-cons-sub{margin:-4px 0 12px;font-size:13px}
+.sat-cons-filtro{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
+.sat-cons-usina{flex:1 1 320px;max-width:460px}
+.sat-cons-estado{min-height:1.4em;margin:10px 0 6px;font-size:13.5px}
+.sat-cons-aviso{margin:6px 0}
+.sat-cons-nota{margin:4px 0 0;font-size:13px}
+.sat-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0;margin:12px 0 18px;border-top:1px solid var(--linha);border-bottom:1px solid var(--linha)}
+.sat-kpi{display:flex;flex-direction:column;gap:2px;padding:12px 14px}
+.sat-kpi+.sat-kpi{border-left:1px solid var(--linha)}
+.sat-kpi-rot{color:var(--tinta-2);font-size:12.5px;font-weight:600}
+.sat-kpi-v{font:700 24px/1.2 var(--font-display);color:var(--tinta);font-variant-numeric:lining-nums tabular-nums}
+.sat-kpi-nota{font-size:12px}
+.sat-graf{position:relative;margin:0 0 14px}
+.sat-graf-tit{font-size:14px;margin:0 0 6px}
+.sat-legenda{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 6px;padding:0;list-style:none;font-size:12.5px;color:var(--tinta-2)}
+.sat-legenda li{display:inline-flex;align-items:center;gap:6px}
+.sat-graf-area{width:100%;min-height:60px}
+.sat-graf-area svg{display:block}
+.sat-s{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.sat-s-etm{stroke:var(--serie-etm)}
+.sat-s-etm-ipoa{stroke:var(--serie-etm);stroke-dasharray:1 4}
+.sat-s-sarah{stroke:var(--serie-vegetacao)}
+.sat-s-inpe{stroke:var(--bronze);stroke-dasharray:7 4}
+circle.sat-ponto{stroke:var(--superficie);stroke-width:2;stroke-dasharray:none}
+circle.sat-s-etm,circle.sat-s-etm-ipoa{fill:var(--serie-etm)}
+circle.sat-s-sarah{fill:var(--serie-vegetacao)}
+circle.sat-s-inpe{fill:var(--bronze)}
+.sat-grade{stroke:var(--linha);stroke-width:1}
+.sat-eixo{stroke:var(--linha-forte);stroke-width:1}
+.sat-guia{stroke:var(--linha-forte);stroke-width:1}
+.sat-rot{fill:var(--mudo);font-size:11.5px;font-variant-numeric:tabular-nums}
+.sat-rot-fim{fill:var(--tinta-2);font-weight:600}
+.sat-dica{position:absolute;top:34px;z-index:2;display:flex;flex-direction:column;gap:3px;min-width:180px;padding:8px 10px;border:1px solid var(--linha-forte);border-radius:8px;background:var(--superficie-2);color:var(--tinta);font-size:12.5px;pointer-events:none}
+.sat-dica-lin{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.sat-dias{border-top:1px solid var(--linha)}
+.sat-dias>summary{padding:12px 0;font:700 15px/1.3 var(--font-display);cursor:pointer}
+.sat-tabela--dias td{white-space:nowrap}
+.sat-nota{margin:8px 0 0;font-size:12px}
