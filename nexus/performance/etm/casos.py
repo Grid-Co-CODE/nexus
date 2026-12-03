@@ -122,6 +122,12 @@ def _quando_fim(o: dict) -> datetime | None:
     return max(q, criada) if q and criada else q
 
 
+def _filhas_conhecidas(filhas) -> set[str]:
+    """Os folios que a cópia das filhas tem debaixo de alguma pai. O "Criar OS filha" feito na própria ETM cai também na
+    cópia de ETM: é filha, não problema novo, e não abre caso, não entra como pai nem segura a conclusão."""
+    return {_folio(x.get("os")) for lista in (filhas or {}).values() for x in lista or [] if _folio(x.get("os"))}
+
+
 def _passos(eventos, oss, filhas, ligadas) -> tuple[list[dict], int]:
     """Os passos na ordem do relógio e quantos ficaram de fora sem hora legível (sem hora não há ordem: não se inventa).
     `ordem` desempata: os do Fracttal são numerados antes dos do livro, e o livro na ordem da gravação."""
@@ -139,10 +145,11 @@ def _passos(eventos, oss, filhas, ligadas) -> tuple[list[dict], int]:
         if st in (CONCLUIDA, CANCELADA):          # a OS aberta não tem passo de conclusão
             poe(_quando_fim(o), "os_concluida" if st == CONCLUIDA else "os_cancelada", f, o)
 
-    vistos, pai_do_wid = set(), {}
+    vistos, pai_do_wid, sao_filhas = set(), {}, _filhas_conhecidas(filhas)
     for o in oss:
         f = _folio(o.get("os"))
-        if f and f not in vistos:
+        # a filha não entra em `vistos`: se alguém a ligou à mão como pai, a conclusão dela vem das ligadas
+        if f and f not in vistos and f not in sao_filhas:
             vistos.add(f)
             poe(_hora(o.get("criada_iso"), BRT), "os_criada", f, o)
             fim(o, f)
@@ -351,9 +358,10 @@ def montar(eventos: list[dict], oss: list[dict], filhas: dict[str, list[dict]], 
     `sem_ligacao` (o "!" da tela) e não vira caso. `sem_hora`: passos sem hora legível, que ficaram de fora da dobra."""
     lista, sem_hora = _passos(eventos, oss, filhas, ligadas)
     usina_de, sem_usina = {}, set()          # a ligação uma vez por OS (a cópia tem uma linha por número)
+    sao_filhas = _filhas_conhecidas(filhas)  # a filha vai ao caso pela pai, não pela usina: não conta "sem ligação"
     for o in oss:
         f = _folio(o.get("os"))
-        if f and f not in usina_de and f not in sem_usina:
+        if f and f not in usina_de and f not in sem_usina and f not in sao_filhas:
             uid = _inteiro(usina_da_os(o)[0])
             if uid is None:
                 sem_usina.add(f)

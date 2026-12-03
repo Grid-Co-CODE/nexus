@@ -229,6 +229,20 @@ def test_ligar_os_ja_concluida_poe_em_conferencia():
     assert casos[1].estado == "abe" and casos[1].atual.pais == ["18480", "18700"]       # a 18480 segue aberta
 
 
+def test_os_de_etm_que_e_filha_nao_vira_pai():
+    """O "Criar OS filha" feito na própria ETM cai também na cópia de ETM: é filha, não problema novo. Não entra como pai,
+    não segura a conclusão e não conta como "sem ligação" (o grupo dela no Fracttal pode ser outro)."""
+    filha = os_("18481", criada="2026-12-05T10:00")             # na mesma usina: ligaria
+    pai = os_("18480", wid=901, status="Concluída", fim="2026-12-05T12:00")
+    casos, contas = _montar([], [pai, filha], {"901": [filha]})
+    c = casos[1]
+    assert c.atual.pais == ["18480"] and c.atual.filhas == {"18480": ["18481"]}
+    assert c.estado == "con" and c.atual.mudou_em == _brt(5, 12)        # a 18481 aberta não segura a conclusão
+    assert [p["tipo"] for p in C.passos([], [pai, filha], {"901": [filha]}, {}) if p["os"] == "18481"] == ["filha_criada"]
+    fora = os_("18481", criada="2026-12-05T10:00", usina="Cliente X - Usina Gama - SP")
+    assert _montar([], [pai, fora], {"901": [fora]})[1]["sem_ligacao"] == 0
+
+
 def test_etm_escolhida_entra_sem_repetir():
     casos, _ = _montar([ev("etm_escolhida", "2026-12-05T10:00", etm_codigo="ETM 01"),
                         ev("etm_escolhida", "2026-12-05T10:05", etm_codigo="ETM 01"),
