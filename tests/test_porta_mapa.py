@@ -23,25 +23,19 @@ CHAVE = "c" * 40
 
 # O texto canônico do mapa, igual ao da plataforma (`porta_nexus.texto_canonico_do_mapa()`). Mudou o mapa: muda aqui, lá
 # e no teste de lá. A assinatura é o sha256 deste texto (16 primeiros), a mesma que a plataforma confere.
-TEXTO_DA_PLATAFORMA = """performance|tempo-real|/tempo-real|/tempo-real/<fonte> /monitor|
-performance|noc|/painel||
-performance|diagnostico|/painel/usina/<id>||
-performance|strings-trackers|/painel/falhas||
-performance|sala-de-controle|/painel/sala-de-controle||
+TEXTO_DA_PLATAFORMA = """performance|sala-de-controle|/painel/sala-de-controle||
 performance|analise-das-usinas|/painel/analise-das-usinas||
 performance|gerencial|/gerencial||
-performance|disponibilidade|/gerencial/disponibilidade||
 relatorios|relatorio|/relatorio||
 relatorios|relatorio-semanal|/relatorio/semanal||
 relatorios|potencia-ativa|/relatorio/potencia-ativa||
-performance|gemeo|/gemeo/|/gemeo/<path:resto>|
 performance|monitor-ronda|/ronda/monitor||
 performance|comentarios|/painel/comentarios||
 cos|acompanhamento|/cos||
 base|chaves-fontes|/tokens||admin
 base|fontes-tempo-real|/admin/tempo-real||admin
 base|de-para-equipamentos|/admin/de-para||admin"""
-ASSINATURA_DA_PLATAFORMA = "d2a503b1c6507325"
+ASSINATURA_DA_PLATAFORMA = "a367b456b4b85a40"
 
 
 def _decodificar(passe: str) -> tuple[dict, bytes, bytes]:
@@ -55,7 +49,7 @@ def _decodificar(passe: str) -> tuple[dict, bytes, bytes]:
 def test_o_mapa_e_o_mesmo_da_plataforma():
     assert porta.texto_canonico_do_mapa() == TEXTO_DA_PLATAFORMA
     assert porta.assinatura_do_mapa() == ASSINATURA_DA_PLATAFORMA
-    assert len(porta.MAPA) == 18 and len({(t.torre, t.tela) for t in porta.MAPA}) == 18
+    assert len(porta.MAPA) == 12 and len({(t.torre, t.tela) for t in porta.MAPA}) == 12
 
 
 @pytest.mark.parametrize("caminho, tela", [

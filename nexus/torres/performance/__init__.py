@@ -27,29 +27,17 @@ TORRE = Torre(
         # a Análise das usinas (Levi, 25/11/2026: "aquela nova visão que vai substituir painel NOC, histórico de PR,
         # disponibilidade, vai trazer os expurgos"; "a gente vai chamar de análise das usinas"): as usinas em cards por
         # cliente e o diagnóstico de cada uma. Tela da Plataforma de Performance na moldura; entrega 1, a visão inicial
+        # Saíram em 03/12/2026, para a Sala de controle e a Análise das usinas: o Tempo real, o Painel NOC, o Diagnóstico,
+        # Strings e trackers, a Disponibilidade e o Gêmeo digital (os endereços antigos: `telas_que_mudaram`, abaixo)
         Tela("analise-das-usinas", "Análise das usinas",
              "Como está cada usina no mês, o que tirou energia e o que fazer?",
              "Plataforma de Performance: o Gerencial e a régua do COS"),
-        Tela("tempo-real", "Tempo real",
-             "O que está fora do normal agora na frota?",
-             "Plataforma de Performance, ao vivo"),
         # A Sala de controle (Levi, 16/11/2026: "uma visão parecida com essa para performance", a partir do Control room de
         # um portal de fora): a fonte do tempo real na lateral, o que falta acompanhar na frente, e a usina com as strings, os
         # trackers e a estação. É uma tela da Plataforma de Performance na moldura; entrega 1, só leitura
         Tela("sala-de-controle", "Sala de controle",
              "O que está em falha agora, o que ninguém está acompanhando e o que apareceu de novo?",
              "Plataforma de Performance: o tempo real por fonte e as falhas do mês"),
-        Tela("noc", "Painel NOC",
-             "Como está a carteira inteira de relance?",
-             "Plataforma de Performance"),
-        Tela("diagnostico", "Diagnóstico",
-             "Qual anomalia é falha real e qual é clima, e virou OS?",
-             "Plataforma de Performance + Fracttal, por usina"),
-        # o Vincular OS (20/10/2026): a tela da plataforma grava e lê a OS ligada a cada falha no livro nexus_falhas do
-        # banco (catálogo em nexus/dados/catalogo.py), como as Fontes do tempo real e o De-para gravam os deles
-        Tela("strings-trackers", "Strings e trackers",
-             "Quais strings e trackers estão perdendo energia?",
-             "Plataforma de Performance e o livro nexus_falhas no banco (as OS vinculadas a cada falha)"),
         # as ETMs (24/11/2026, Levi: "a parte de ETM agora vem para performance"): a tela que era da Engenharia, com as
         # OS das estações meteorológicas; do setor Performance (quem age nelas). As rotas em etm_tela.py
         Tela("etm", "ETMs",
@@ -59,9 +47,6 @@ TORRE = Torre(
         Tela("gerencial", "Visão gerencial",
              "O mês fecha dentro da meta de PR e geração?",
              "Plataforma de Performance (BD_Performance e BD_Thopen)"),
-        Tela("disponibilidade", "Disponibilidade",
-             "Quanto tempo cada usina ficou disponível no mês, e o que a parou?",
-             "Plataforma de Performance (antes só pelo Gerencial)"),
         # as Limitações de potência dos inversores (19/11/2026; Levi: "crie [...] um campo onde as pessoas consigam colocar
         # limitações de potência dos inversores. E aí vai ser usado também para o cálculo dos expurgos" e, à noite, "limitação
         # de potência quero na parte de performance e quero algo bem feito e construído!"): uma tela do Nexus (não da
@@ -74,9 +59,6 @@ TORRE = Torre(
         # estar na parte de base"): /t/performance/metas responde 308 para /t/base/metas (`metas_mudou`, no fim)
         # O Criador de relatório e o Relatório semanal foram para Relatórios → Central de emissão em 13/10/2026 (Levi:
         # "Sai da parte de Performance!"); os endereços antigos levam para lá (`_relatorio_mudou`, abaixo)
-        Tela("gemeo", "Gêmeo digital",
-             "Quanto a usina deveria ter gerado com o sol que teve?",
-             "Gêmeo digital, pela Plataforma de Performance"),
         Tela("monitor-ronda", "Rondas de Trackers",
              "A ronda dos trackers saiu em cada horário, e onde falhou?",
              "Plataforma de Performance"),
@@ -127,21 +109,19 @@ def _config_ponte():
     return url, token, falta
 
 
-def _tempo_real_pela_ponte(motivo: str):
-    """A reserva do Tempo real com a porta desligada: a ponte de 04/10, como ela funcionava (nada afeta o que funciona
-    hoje, spec 10). Com a NEXUS_SSO_CHAVE o item abre a moldura e a ponte sai do menu; a rota dela (/plataforma/...)
-    fica no código até a Operação em tempo real entrar. Sem a ponte configurada, None: a tela diz que não está ligada."""
-    url, _token, falta = _config_ponte()
-    if falta:
-        return None
-    return render_template("performance/tempo_real.html", torre=TORRE, tela=TORRE.tela("tempo-real"),
-                           prefixo=ponte.PREFIXO, plataforma=url, falta=falta, porta_motivo=motivo)
+# As molduras das telas da plataforma (uma view por item do mapa). O modo TV era só do Painel NOC, que saiu em 03/12/2026.
+registrar_molduras(bp, TORRE)
+
+# As telas que foram para a Sala de controle e a Análise das usinas (03/12/2026): o favorito e o link antigos levam à
+# tela nova. Quem tinha a antiga marcada em Base → Acessos ganha a nova (`setor_telas.RENOMEADAS`).
+TELAS_QUE_MUDARAM = {"tempo-real": "sala-de-controle", "strings-trackers": "sala-de-controle",
+                     "gemeo": "sala-de-controle", "noc": "analise-das-usinas", "diagnostico": "analise-das-usinas",
+                     "disponibilidade": "analise-das-usinas"}
 
 
-# As molduras das telas da plataforma (uma view por item do mapa); o Tempo real cai na ponte enquanto a porta não liga.
-# O Painel NOC tem modo TV (11/10/2026; Levi: "onde eu quiser que tenha TV já deixe um botão de TV, no caso só mapa e NOC
-# mesmo! não precisa de conta fixa"): o botão "Modo TV" na faixa e o ?tv=1 sem a casca (o do Mapa mora em mapa_tela.py).
-registrar_molduras(bp, TORRE, reserva={"tempo-real": _tempo_real_pela_ponte}, tv={"noc"})
+@bp.route('/<any("tempo-real", "strings-trackers", gemeo, noc, diagnostico, disponibilidade):antiga>')
+def telas_que_mudaram(antiga):
+    return redirect(na_raiz(f"/t/performance/{TELAS_QUE_MUDARAM[antiga]}"), code=308)
 
 
 # Os relatórios saíram da Performance para Relatórios → Central de emissão (13/10/2026): o favorito e o link antigos

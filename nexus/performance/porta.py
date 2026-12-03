@@ -38,21 +38,17 @@ from urllib.parse import unquote, urlsplit
 TelaDaPlataforma = namedtuple("TelaDaPlataforma", "torre tela nome caminho tambem so_admin")
 
 MAPA = (
-    # O Tempo real é a Entrada nível 2 da plataforma (cards por fonte); o nível 3 é /tempo-real/<fonte>, que embute
-    # /monitor?fonte=…&embed=1. O /monitor sem moldura (os atalhos do Painel NOC) é a mesma tela.
-    TelaDaPlataforma("performance", "tempo-real", "Tempo real", "/tempo-real", ("/tempo-real/<fonte>", "/monitor"),
-                     False),
-    TelaDaPlataforma("performance", "noc", "Painel NOC", "/painel", (), False),
-    # Diagnóstico = o diagnóstico da usina, aberto pelo seletor de usina do Nexus (Levi, 09/10/2026: "OK, cuida!")
-    TelaDaPlataforma("performance", "diagnostico", "Diagnóstico", "/painel/usina/<id>", (), False),
-    TelaDaPlataforma("performance", "strings-trackers", "Strings e trackers", "/painel/falhas", (), False),
+    # Saíram em 03/12/2026 (Levi: "Tempo real virou sala de controle [...] Painel NOC, diagnóstico e disponibilidade
+    # virou análise das usinas. E strings e trackers também foi para a sala de controle [...] E o gêmeo digital também"):
+    # o Tempo real, o Painel NOC, o Diagnóstico, Strings e trackers, a Disponibilidade e o Gêmeo digital. Os endereços
+    # antigos do Nexus levam à tela nova (`telas_que_mudaram`, na torre); os da plataforma, idem (redirecionamento lá).
+    # A Sala segue abrindo /painel/falhas por dentro: a sessão da plataforma não se limita ao mapa, só a entrada do passe.
     # a Sala de controle da plataforma (16/11/2026): a visão por fonte do tempo real; entrega 1, só leitura
     TelaDaPlataforma("performance", "sala-de-controle", "Sala de controle", "/painel/sala-de-controle", (), False),
     # a Análise das usinas da plataforma (25/11/2026): a tela que substitui o Painel NOC, o Histórico de PR e a
     # Disponibilidade, no desenho que o Levi aprovou no mockup; entrega 1, a visão inicial
     TelaDaPlataforma("performance", "analise-das-usinas", "Análise das usinas", "/painel/analise-das-usinas", (), False),
     TelaDaPlataforma("performance", "gerencial", "Visão gerencial", "/gerencial", (), False),
-    TelaDaPlataforma("performance", "disponibilidade", "Disponibilidade", "/gerencial/disponibilidade", (), False),
     # Os relatórios moram na torre Relatórios desde 13/10/2026 (Levi: "Criador de relatório e relatório semanal vai para
     # a central de emissão no Nexus > Relatórios [...] Sai da parte de Performance!"): abrem pela Central de emissão, que
     # mostra os do setor da pessoa. Os endereços antigos (/t/performance/relatorio...) levam aos novos.
@@ -62,9 +58,6 @@ MAPA = (
     # Cada inversor terá uma cor diferente")
     TelaDaPlataforma("relatorios", "potencia-ativa", "Potência Ativa dos Inversores", "/relatorio/potencia-ativa", (),
                      False),
-    # O gêmeo é outro processo, servido pelo proxy /gemeo/* da plataforma: tudo debaixo dele é a mesma tela (o Painel
-    # NOC abre /gemeo/usina/<id>).
-    TelaDaPlataforma("performance", "gemeo", "Gêmeo digital", "/gemeo/", ("/gemeo/<path:resto>",), False),
     # O Histórico da plataforma saiu em 11/10/2026 (Levi: "Pode matar a seção histórico da plataforma!"). A ronda virou
     # "Rondas de Trackers" no mesmo dia; o id (o endereço /t/performance/monitor-ronda) ficou, para o favorito não quebrar.
     TelaDaPlataforma("performance", "monitor-ronda", "Rondas de Trackers", "/ronda/monitor", (), False),

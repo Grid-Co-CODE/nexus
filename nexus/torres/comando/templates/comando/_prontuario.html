@@ -235,7 +235,7 @@
 
     {# strings e trackers (16/11/2026, Levi, na Aparecida 3: "Essa informação de string, tempo real, string tracker, não está
        chegando na usinas"): o que está fora agora, por inversor, e os trackers parados, da tela Strings e trackers #}
-    {% call cartao('strings', 'solar-panel', 'Strings e trackers', ('/t/performance/strings-trackers', 'Abrir Strings e trackers') if p.pode.strings else none) %}
+    {% call cartao('strings', 'solar-panel', 'Strings e trackers', ('/t/performance/sala-de-controle', 'Abrir a Sala de controle') if p.pode.strings else none) %}
       {% set st = p.strings %}
       {% if st is none %}<p class="pu-nota">Sem leitura das strings e dos trackers agora.</p>
       {% else %}

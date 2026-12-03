@@ -185,7 +185,7 @@ def _de_todas():
 _CAMINHOS = {"os": "/os/tradicional", "conversa": "/t/comando/conversa/usina/{id}", "rondas": "/t/campo/rondas/usina/{id}",
              "mesa": "/t/hseq/mesa", "cos": "/t/cos/ronda", "garantias": "/t/chamados/garantias",
              "insights": "/t/comando/insights", "caixa": "/t/comando/caixa-de-entrada", "central": "/t/campo/responsaveis",
-             "strings": "/t/performance/strings-trackers"}
+             "strings": "/t/performance/sala-de-controle"}
 
 
 def _pode(usina_id: int) -> dict:

@@ -89,7 +89,15 @@ RENOMEADAS = {"performance/relatorio": "relatorios/relatorio",
               "performance/clima": "campo/clima",
               # 25/11/2026: as Metas das usinas foram para a Base (Levi: "metas das usinas tem que estar na parte de
               # base"); o endereço antigo responde 308 (nexus/torres/performance, `metas_mudou`)
-              "performance/metas": "base/metas"}
+              "performance/metas": "base/metas",
+              # 03/12/2026: as telas antigas da Performance foram para a Sala de controle e a Análise das usinas; o
+              # endereço antigo responde 308 (nexus/torres/performance, `telas_que_mudaram`)
+              "performance/tempo-real": "performance/sala-de-controle",
+              "performance/strings-trackers": "performance/sala-de-controle",
+              "performance/gemeo": "performance/sala-de-controle",
+              "performance/noc": "performance/analise-das-usinas",
+              "performance/diagnostico": "performance/analise-das-usinas",
+              "performance/disponibilidade": "performance/analise-das-usinas"}
 # A torre que saiu do menu e só guarda os endereços antigos (nexus/torres/contratos: cada um responde um
 # redirecionamento para a tela nova). O portão deixa passar: sem isto, quem não é administrador recebia a recusa no
 # endereço salvo, em vez de chegar à tela nova, que tem o portão dela.
