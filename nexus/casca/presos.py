@@ -76,8 +76,9 @@ _QUEM = (
 # Arquivos nossos que só ficam NO MEIO do caminho de quem pede, e nunca são quem está pedindo. O contador de pedidos ao
 # Fracttal embrulha o `Session.send` do requests (`contado`): sem tirá-lo da conta ele era a linha nossa mais de dentro
 # de todo pedido esperando o Fracttal, e o rótulo (log e Raio-X) virava "nexus/casca/fracttal_conta.py:contado" em vez de
-# "Fracttal (Campo)" ou "Fracttal (OS Creator)".
-_GANCHOS = ("/nexus/casca/fracttal_conta.py",)
+# "Fracttal (Campo)" ou "Fracttal (OS Creator)". O contador de pedidos ao banco (02/12/2026) também: no Raio-X das 14:28
+# de 03/12 seis pedidos esperando o banco apareciam como "nexus/casca/banco_conta.py:163 contado".
+_GANCHOS = ("/nexus/casca/fracttal_conta.py", "/nexus/casca/banco_conta.py")
 
 
 def _arq(f) -> str:

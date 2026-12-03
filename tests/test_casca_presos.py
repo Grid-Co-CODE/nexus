@@ -146,6 +146,24 @@ def test_o_gancho_do_contador_de_pedidos_nao_rouba_o_rotulo():
         "onde": "nexus/torres/oscreator/os_creator/api.py:10 _rpc_chamar"}
 
 
+def test_o_gancho_do_contador_de_pedidos_ao_banco_nao_rouba_o_rotulo():
+    """03/12/2026: o contador de pedidos ao banco (casca/banco_conta.py, 02/12) também embrulha o `Session.send`, e o
+    Raio-X das 14:28 mostrou "nexus/casca/banco_conta.py:163 contado, esperando a rede" em 6 pedidos que esperavam o banco
+    (o inventário do PCM, a PT, o login): parecia o contador. Sai da conta como o do Fracttal; com os dois embrulhos na
+    pilha, o rótulo é quem pediu."""
+    from nexus.casca import banco_conta
+    venv = "/opt/nexus/.venv/lib/python3.12/site-packages/"
+    g_banco = _quadro(banco_conta.__file__, "contado", "resposta = enviar(self, request, **kwargs)")
+    g_fracttal = _quadro(fracttal_conta.__file__, "contado", "resposta = enviar(self, request, **kwargs)")
+    quem = _quadro(RAIZ + "nexus/dados/livros.py", "pagina", "r = sessao.get(url, params=p, timeout=60)")
+    pilha = [_quadro(venv + "waitress/task.py", "service"), quem, _quadro(venv + "requests/sessions.py", "get"),
+             _quadro(venv + "requests/sessions.py", "request"), g_banco, g_fracttal,
+             _quadro(venv + "requests/adapters.py", "send"), _quadro("/usr/lib/python3.12/ssl.py", "recv_into")]
+    r = presos.rotulo(pilha)
+    assert "banco_conta" not in r["onde"] and r["onde"] == "nexus/dados/livros.py:10 pagina"
+    assert r["como"] == "esperando a rede"
+
+
 # ── a ronda e o episódio ────────────────────────────────────────────────────────────────────────────────────────────
 def _preso_no_evento(evento):
     evento.wait(20)
