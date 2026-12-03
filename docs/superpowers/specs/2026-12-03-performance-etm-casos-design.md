@@ -250,21 +250,54 @@ de gravar juntos, sob a mesma trava. Separados, nenhum mexe no outro.
 2. Abas **Casos** e **Satélite** (a de 02/12/2026 fica como está). **Planner, Histórico, Fechamentos e Estações em
    Aberto saem**: a história de cada usina mora no caso, e o que está fechado aparece na Lista com o filtro de estado e de
    período. Os endereços antigos (`#planner`, `#historico`, `#abertas`, `#fechamentos`) caem em Casos.
-3. A **faixa baixa de números** (20 px): Sugeridos (quantos do robô), Abertos, Em tratamento, Em conferência, Resolvidos
-   em 30 dias, Caso mais antigo. Cada número leva à coluna dele.
-4. Uma linha de **parecer** ("N ETMs com caso em andamento. N sugestões esperam o analista...").
-5. A **barra**: busca (usina, cliente, OS, texto; sem acento nem caixa), Filtros (Cliente, Usina, Origem, Regra do robô,
-   Responsável, Estado, Período; todos digitáveis, `lista-sugestoes.js`), o segmentado **Quadro | Lista**, **Apontar
-   problema** e **Exportar**. **Responsável** = o responsável no Fracttal da OS pai mais recente do ciclo (sem atribuição
-   nova no Nexus).
-6. O **Quadro**: as cinco colunas do fluxo, com quem age em cada uma; a do Resolvido mostra os últimos 30 dias. O cartão:
-   usina (nome curto), cliente, ETM, o sinal numa frase com o número, as etiquetas (OS e filhas, "Voltou N×", satélite,
-   conferência reprovou, apontado), há quanto tempo. A cor do estado só na faixa lateral do cartão. No Sugerido, Confirmar
-   e Não é falha no próprio cartão.
-7. A **Lista**: a mesma informação em tabela, todos os casos (os resolvidos antigos e os descartados com o filtro), que é o
-   que o Exportar baixa.
-8. A **gaveta do caso** (clique no cartão ou na linha): cabeçalho (usina, cliente, ETM, há quanto tempo, estado,
-   etiquetas, diagnóstico), as ações, "O que o robô viu" (a frase, a regra e o gráfico de 30 dias: IPOA e GHI da ETM e o
+**O padrão é o do Quadro da semana do PCM** (Levi, 03/12/2026: "É interessante também que o Kanban seja no estilo da
+programação semanal do PCM, tá? Bora tentar manter esse padrão, bora sair do padrão não"): o quadro, o cartão, os filtros e a
+gaveta usam as **classes e o CSS de verdade** do `pcm.css` (`q-rolo`, `q-quadro`, `q-col`, `q-col-cab`, `q-cartoes`,
+`q-cartao`, `qf-*`, `q-det`, `q-fatos`) e os filtros rodam o **`pcm-quadro-filtros.js` como está** (ele depende só dos
+ids da barra e do `#qf_dados` no formato do `quadro.painel_filtros`: `campos`, `valores`, `linhas`, `fora`). Nada de cópia
+que se desencontra: a tela carrega o `pcm.css` e o script; o `etm.css` só tem o que é da ETM (as cores do sinal e o miolo
+da gaveta). Mudou o Quadro do PCM, muda aqui junto. O mockup (`docs/mockups/etm-casos.html`) roda com os dois arquivos
+reais.
+
+3. Uma linha de **parecer** ("N usinas com a ETM em caso aberto. N sugestões esperam o analista; N voltou depois de
+   resolvido. O mais antigo é X, há N dias."). A faixa de números do desenho anterior **saiu**: no padrão do Quadro, o
+   número de cada passo vai no topo da coluna dele, e repetir os mesmos números numa faixa em cima seria a mesma conta duas
+   vezes.
+4. A **barra no modelo A do Histórico de OS**, como no Quadro: a busca (usina, cliente, OS, responsável, texto; sem acento
+   nem caixa; vale no Enter), o botão **Filtros** com a contagem, e à direita, no lugar das Reprogramações do PCM e no mesmo
+   tamanho, o segmentado **Quadro | Lista**, **Apontar problema** e **Exportar**. Embaixo, as **etiquetas** do que está
+   aplicado (o × tira só aquela; "Limpar tudo") e a **conta** ("N de M casos · N sugeridos · 3 descartados em 30 dias").
+   O **painel**: os campos em duas colunas, cada um uma lista digitável com a contagem em cascata (cada opção conta os
+   casos que passam pelos outros campos; a sem caso some, a marcada nunca some), Limpar · "N alterações" · Aplicar; nada
+   filtra antes do Aplicar e fechar sem aplicar descarta; abaixo de 640 px, a folha de baixo para cima. Os campos:
+   **Cliente, Usina, Estado, Origem, Regra do robô, Responsável e Aberto em** (o mês em que o ciclo abriu: é o "Período"
+   do desenho anterior, em lista, como os outros; minha escolha). Os filtros vão na URL, repetidos para vários valores
+   (`cli=Thopen&cli=Axis`), como no Quadro. **Responsável** = o responsável no Fracttal da OS pai mais recente do ciclo
+   (sem atribuição nova no Nexus).
+5. O **Quadro**: as cinco colunas do fluxo no `q-col` do PCM. O topo de cada coluna: o nome do passo, o **número de casos
+   com a unidade ao lado** ("6 casos", a regra de 01/12/2026 do Quadro), quem age ("o analista confirma ou descarta"), a
+   etiqueta "**N entraram hoje**" (amarela; cinza quando zero, como a "criadas após o plano") e a **barra de carga** (a
+   coluna mais cheia em amarelo: onde os casos se acumulam). A do Resolvido mostra os últimos 30 dias; no pé do Sugerido,
+   "3 descartados em 30 dias · ver na lista". **4 cartões por vez**, a rolagem da coluna e a barra fina do Nexus; na tela
+   estreita o quadro rola de lado, como o do PCM.
+6. O **cartão** é o do Quadro (**112 px**, as cinco linhas, o texto menor), lido assim:
+   - topo: a **OS pai mais recente** ("OS 18431"; "Sem OS" no Sugerido) e, no canto, o **sinal em palavra** no semáforo
+     ("Sem leitura", "Sensor fora", "Atenção", "Apontado", "Normal");
+   - a linha do tipo: o ponto e a **regra** que disparou (nome curto, o inteiro no title), com as etiquetas na mesma linha,
+     como o "Reprog.": "**Voltou N×**" (o desenho do Reprog.), "**Reprovou**" (vermelha) e "**Satélite**" (a do "FAMA
+     também");
+   - a usina e o cliente numa linha;
+   - o sinal numa frase com o número, em até duas linhas;
+   - o pé: a ETM, "N OS" quando há mais de uma (a divisão pai e filhas fica na gaveta), o responsável e, na ponta, **há
+     quanto tempo** o caso está aberto, em vermelho a partir de 30 dias (como o "3ª sem"); no Resolvido, "em dd/mm".
+   - a **cor do sinal** faz o papel da cor do tipo do PCM: a faixa lateral e o ponto.
+   - **Sem botão no cartão** (a altura é fixa, como no PCM): o Confirmar e o Não é falha do Sugerido ficam na gaveta, que o
+     clique abre. Trocou um clique por um quadro igual ao do PCM.
+7. A **Lista**: a mesma informação em tabela, todos os casos (os resolvidos antigos e os descartados com o filtro Estado),
+   que é o que o Exportar baixa.
+8. A **gaveta do caso** é a `q-det` do Quadro (o dialog à direita, 580 px, o × preso no topo): eyebrow "Caso de ETM ·
+   cliente", o título com a usina, as etiquetas (o sinal, Voltou, satélite, diagnóstico), os **`q-fatos`** (Estado, ETM, OS,
+   Responsável, Aberto há), as ações, "O que o robô viu" (a frase, a regra e o gráfico de 30 dias: IPOA e GHI da ETM e o
    GHI do **INPE**, que é livre e já tem cópia em disco, `inpe_pixels.json`; o SARAH-3 só onde já está nas colunas do BD,
    para não depender da licença do Open-Meteo), "OS do caso" (as pai e as filhas embaixo, com o status do Fracttal, o
    Concluir no Fracttal da OS pai aberta e o link para a página da OS), a caixa Comentar em e a linha do tempo por ciclo.
@@ -319,7 +352,9 @@ A planilha leva o texto dos comentários (quem exporta está logado; é a mesma 
   (`leitura.py` = o `etm.py` de hoje, `marcas.py`, `historico.py`, `conferencia.py`, mais `casos.py`, `robo.py`,
   `filhas.py`, `exportar.py`). Os nomes dos livros antigos não mudam (`nexus_engenharia_etm` fica).
 - A tela segue em `nexus/torres/performance/etm_tela.py` e `templates/performance/etm.html`, com o CSS em
-  `nexus/static/etm.css` (sai do `engenharia.css`).
+  `nexus/static/etm.css` (sai do `engenharia.css`), que carrega também o `pcm.css` e o `pcm-quadro-filtros.js` do Quadro da
+  semana (8): o `etm.css` só tem o que é da ETM. Se o PCM um dia mexer nesses dois, a tela das ETMs vai junto, de
+  propósito; um teste da tela confere que ela usa os ids que o script espera.
 - A página da OS (`_pagina_da_os`) fica na Engenharia: troca o painel das marcações pelo "Caso desta OS" (6.2).
 - O Criar OS ganha o `observacao` (`nexus/torres/oscreator/tradicional_web.py`).
 - Atualizar `nexus/torres/performance/CLAUDE.md` (a seção ETMs, corrigida, não empilhada), `nexus/performance/CLAUDE.md`,
@@ -359,13 +394,19 @@ Fechamentos, e o prazo do silêncio escolhido por quem descarta, 7, 15 ou 30 dia
 Depois da revisão: o Analista de ETM é todo o setor Performance ("Todo o setor Performance"), com os mesmos botões do
 analista (8.1).
 
+O quadro no padrão do Quadro da semana do PCM ("É interessante também que o Kanban seja no estilo da programação semanal
+do PCM, tá? Bora tentar manter esse padrão, bora sair do padrão não"): as classes, o CSS e o script dos filtros de verdade
+(8).
+
 **Minhas (para o Levi conferir):** o caso é da usina, com a ETM em cada ciclo (antes eu tinha proposto "por ETM": o robô só
 vê a usina e o livro que só acrescenta não junta dois casos); a OS de ETM nova abre o caso em Aberto; a preventiva na ETM
 não abre caso; Aberto → Em tratamento e → Em conferência automáticos; a conferência reprovada só volta com conclusão
 nova; Confirmar sem OS; as marcações por OS saem e o diagnóstico vira do caso; o Concluir no Fracttal vai para a gaveta e
 para de finalizar; o robô às 06:00 e a conferência só no servidor; a virada dá caso a toda usina com OS de ETM; o gráfico
 com o INPE; o Responsável é o do Fracttal; livro próprio `nexus_etm_casos`; a regra 5 fora da 1ª leva; a ordem das
-entregas.
+entregas. No padrão do Quadro: a faixa de números saiu (os números vão no topo das colunas); o cartão sem botão (Confirmar
+e Não é falha na gaveta); o "Período" virou a lista "Aberto em" (o mês); a etiqueta "N entraram hoje" no lugar da "criadas
+após o plano"; no topo do cartão, a OS pai mais recente e o sinal em palavra.
 
 ## 14. Fica com quem constrói
 

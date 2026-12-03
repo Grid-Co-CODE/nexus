@@ -5,9 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ETMs · casos (mockup)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Raleway:wght@700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Raleway:wght@700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
 <link rel="stylesheet" href="../../nexus/static/nexus.css">
+<!-- O quadro, o cartão, os filtros e a gaveta são os do Quadro da semana do PCM (Levi, 03/12/2026: "É interessante também
+     que o Kanban seja no estilo da programação semanal do PCM [...] bora sair do padrão não"): as classes e o CSS de
+     verdade (pcm.css) e o comportamento dos filtros de verdade (pcm-quadro-filtros.js). O <style> abaixo só tem o que é da
+     ETM (as cores do sinal, a gaveta do caso) e a faixa do mockup. -->
+<link rel="stylesheet" href="../../nexus/static/pcm.css">
 <style>
 /* ── só do mockup: a faixa de cima, fora da moldura do Nexus ── */
 .mk{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 24px;background:var(--alerta-a12);border-bottom:1px solid var(--alerta-a35);
@@ -15,73 +20,38 @@
 .mk b{color:var(--alerta)}
 .mk .seg{margin-left:auto}
 
-/* ── segmentado (o do Por ETM | Por OS) ── */
-.seg{display:inline-flex;border:1px solid var(--linha-forte);border-radius:var(--raio-controle);overflow:hidden}
-.seg button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font:600 12.5px/1 var(--font-sans);color:var(--mudo)}
+/* ── segmentado (o do Por ETM | Por OS de hoje) ── */
+.seg{display:inline-flex;border:1px solid var(--linha-forte);border-radius:var(--raio-tag);overflow:hidden}
+.seg button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font:500 13px/1 var(--font-sans);color:var(--mudo)}
 .seg button+button{border-left:1px solid var(--linha-forte)}
 .seg button[aria-pressed="true"]{background:var(--verde-suave);color:var(--tinta)}
 .seg button:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
 
-/* ── faixa baixa de números ── */
-.nums{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--linha);border-radius:var(--raio-md);margin:18px 0 10px}
-.nums>button{all:unset;cursor:pointer;padding:10px 14px;border-left:1px solid var(--linha)}
-.nums>button:first-child{border-left:0}
-.nums>button:hover{background:var(--superficie-2)}
-.nums .r{font:700 10.5px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo)}
-.nums .v{font:600 20px/26px var(--font-sans);color:var(--tinta);font-variant-numeric:tabular-nums}
-.nums .v small{font-size:12px;font-weight:500;color:var(--mudo);margin-left:4px}
-.nums .v.c-sug{color:var(--info)} .nums .v.c-crit{color:var(--critico)}
-.parecer{margin:0 0 16px;font-size:14px;color:var(--tinta-2)}
+.parecer{margin:16px 0 14px;font-size:14px;color:var(--tinta-2)}
 .parecer b{color:var(--tinta)}
 
-/* ── barra: busca, filtros, visão, exportar ── */
-.barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
-.busca{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border:1px solid var(--linha-forte);border-radius:var(--raio-controle);min-width:280px;flex:0 1 360px}
-.busca i{color:var(--mudo)} .busca input{all:unset;flex:1;font-size:13px;color:var(--tinta)}
-.busca input::placeholder{color:var(--mudo)}
-.barra .gc-btn{height:34px;box-sizing:border-box}
-.barra .esp{margin-left:auto}
+/* ── a barra do Quadro: à direita da busca e do Filtros, o Quadro | Lista, o Apontar e o Exportar (no lugar das
+   Reprogramações do PCM, com o mesmo tamanho) ── */
+.e-dir{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.e-dir .gc-btn{height:34px;padding:0 12px;box-sizing:border-box;font-weight:500}
 .menu-exp{position:relative}
 .caixa-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:300px;background:var(--superficie);border:1px solid var(--linha-forte);
   border-radius:var(--raio-md);box-shadow:0 12px 32px var(--sombra);padding:6px}
 .caixa-menu[hidden]{display:none}
-.caixa-menu button{all:unset;cursor:pointer;display:block;box-sizing:border-box;width:100%;padding:9px 12px;border-radius:var(--raio-controle);font-size:13px;color:var(--tinta)}
+.caixa-menu button{all:unset;cursor:pointer;display:block;box-sizing:border-box;width:100%;padding:9px 12px;border-radius:8px;font-size:13px;color:var(--tinta)}
 .caixa-menu button small{display:block;color:var(--mudo);font-size:12px}
 .caixa-menu button:hover{background:var(--superficie-2)}
-.painel-filtros{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:14px;margin:-4px 0 14px;border:1px solid var(--linha);border-radius:var(--raio-md)}
-.painel-filtros[hidden]{display:none}
-.campo{display:flex;flex-direction:column;gap:4px}
-.campo span{font:700 10.5px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo)}
-.campo input,.campo textarea{box-sizing:border-box;width:100%;height:34px;padding:0 10px;border:1px solid var(--linha-forte);border-radius:var(--raio-controle);
-  background:var(--fundo);color:var(--tinta);font:400 13px var(--font-sans)}
-.campo textarea{height:auto;min-height:72px;padding:8px 10px;resize:vertical}
+@media (max-width:639px){.e-dir{margin-left:0;flex:1 1 100%}.e-dir>*{flex:1 1 auto}.e-dir .gc-btn{justify-content:center}}
 
-/* ── o quadro (o fluxo do caso) ── */
-.quadro{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:start}
-.col h2{display:flex;align-items:center;gap:8px;margin:0 0 4px;font:700 12px/16px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--tinta-2)}
-.col h2 .n{font-variant-numeric:tabular-nums;color:var(--mudo)}
-.col .quem{margin:0 0 10px;font-size:11.5px;color:var(--mudo);min-height:16px}
-.col .lista{display:flex;flex-direction:column;gap:8px}
-.cartao{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;background:var(--superficie);border:1px solid var(--linha);
-  border-left:3px solid var(--linha-forte);border-radius:var(--raio-md);padding:10px 12px}
-.cartao:hover{border-color:var(--linha-forte);background:var(--superficie-3)}
-.cartao:focus-visible{outline:2px solid var(--foco)}
-.cartao.s-crit{border-left-color:var(--critico)} .cartao.s-sev{border-left-color:var(--severo)} .cartao.s-ale{border-left-color:var(--alerta)}
-.cartao.s-info{border-left-color:var(--info)} .cartao.s-ok{border-left-color:var(--ok)}
-.c-nome{font:600 13.5px/18px var(--font-sans);color:var(--tinta)}
-.c-sub{font-size:11.5px;color:var(--mudo);margin-top:1px}
-.c-sinal{font-size:12.5px;line-height:1.4;color:var(--tinta-2);margin-top:6px}
-.c-pe{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:11.5px;color:var(--mudo)}
-.c-pe .t{margin-left:auto;font-variant-numeric:tabular-nums}
-.tag{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:var(--raio-tag);font:600 11px/17px var(--font-sans);background:var(--superficie-2);color:var(--tinta-2)}
-.tag i{font-size:12px}
-.tag.volta{background:var(--severo-suave);color:var(--severo)}
-.tag.sat{background:var(--info-suave);color:var(--info)}
-.tag.rep{background:var(--critico-suave);color:var(--critico)}
-.c-acoes{display:flex;gap:6px;margin-top:9px}
-.c-acoes .gc-btn{padding:5px 10px;font-size:12px}
-.col .mais{all:unset;cursor:pointer;font-size:12px;color:var(--mudo);padding:6px 2px}
-.col .mais:hover{color:var(--tinta)}
+/* ── o cartão do caso no cartão do Quadro: a cor do SINAL (semáforo) faz o papel da cor do tipo do PCM, na faixa
+   lateral e no ponto; a etiqueta do canto diz o sinal em palavra ── */
+.q-e--crit{--q-cor:var(--critico)} .q-e--sev{--q-cor:var(--severo)} .q-e--ale{--q-cor:var(--alerta)}
+.q-e--info{--q-cor:var(--info)} .q-e--ok{--q-cor:var(--ok)} .q-e--des{--q-cor:var(--fraco)}
+.q-st--crit{color:var(--critico);background:var(--critico-suave)} .q-st--sev{color:var(--severo);background:var(--severo-suave)}
+.q-st--ale{color:var(--alerta);background:var(--alerta-a10)} .q-st--info{color:var(--info);background:var(--info-suave)}
+.q-st--ok{color:var(--ok);background:var(--ok-suave)}
+.q-c-os.e-sem{color:var(--mudo)}
+.q-cartao .q-c-tipo .q-c-frep.e-rprv{color:var(--critico);background:var(--critico-suave)}
 
 /* ── a lista ── */
 .tabela{width:100%;border-collapse:collapse;font-size:13px}
@@ -90,74 +60,65 @@
 .tabela td:first-child{color:var(--tinta);font-weight:600}
 .tabela tr{cursor:pointer} .tabela tbody tr:hover td{background:var(--superficie-2)}
 .caixa-tabela{border:1px solid var(--linha);border-radius:var(--raio-md);overflow:auto}
+.caixa-tabela[hidden],.q-rolo[hidden]{display:none}
 
-/* ── a gaveta do caso ── */
-.veu{position:fixed;inset:0;z-index:40;background:var(--veu)}
-.gaveta{position:fixed;top:0;right:0;bottom:0;z-index:41;width:min(640px,100vw);overflow-y:auto;background:var(--superficie);
-  border-left:1px solid var(--linha-forte);box-shadow:-12px 0 32px var(--sombra);padding:22px 24px 32px;box-sizing:border-box}
-.veu[hidden],.gaveta[hidden]{display:none}
-.g-fechar{position:absolute;top:14px;right:16px;width:36px;height:36px;border-radius:8px;border:1px solid var(--linha-forte);background:transparent;color:var(--tinta);font:600 20px/1 var(--font-sans);cursor:pointer}
-.g-cab{padding-right:44px}
-.g-cab h2{margin:0;font:700 19px/1.3 var(--font-sans);color:var(--tinta)}
-.g-cab p{margin:3px 0 0;font-size:13px;color:var(--tinta-2)}
-.g-cab .linha{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.g-acoes{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 4px}
+/* ── a gaveta do caso (a q-det do Quadro, com o que é da ETM) ── */
+.g-linha{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.g-acoes{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
 .g-acoes .gc-btn{padding:7px 12px;font-size:12.5px}
-.gaveta h3{font:700 11px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo);margin:20px 0 8px;display:flex;align-items:center;gap:8px}
+.tag{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:var(--raio-tag);font:600 11px/16px var(--font-sans);background:var(--superficie-2);color:var(--tinta-2)}
+.tag i{font-size:12px}
+.tag.volta{background:var(--alerta-a10);color:var(--alerta)}
+.tag.sat{background:var(--info-suave);color:var(--info)}
 .g-sinal{margin:0;padding:10px 12px;border-radius:var(--raio-md);background:var(--superficie-2);font-size:13px;color:var(--tinta)}
 .g-sinal small{display:block;color:var(--mudo);margin-top:2px}
 .grafico{margin-top:8px}
 .grafico svg{display:block;width:100%;height:120px}
 .legenda{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--mudo);margin-top:4px}
 .legenda i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
-/* as OS do caso: a pai e as filhas embaixo */
 .os-arvore{list-style:none;margin:0;padding:0;border:1px solid var(--linha);border-radius:var(--raio-md)}
 .os-arvore li{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--linha);font-size:13px}
 .os-arvore li:first-child{border-top:0}
 .os-arvore li.filha{padding-left:30px;grid-template-columns:74px minmax(0,1fr) auto}
 .os-arvore .num{font:600 12.5px var(--font-mono);color:var(--tinta)}
-.os-arvore .num::before{content:"";}
 .os-arvore li.filha .num::before{content:"└ ";color:var(--mudo)}
 .os-arvore .desc{color:var(--tinta-2);min-width:0}
 .os-arvore .desc small{display:block;color:var(--mudo);font-size:11.5px}
-/* a linha do tempo, por ciclo */
 .ciclo{margin:14px 0 6px;display:flex;align-items:center;gap:10px;font:700 11px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--tinta-2)}
 .ciclo::after{content:"";flex:1;border-top:1px solid var(--linha-forte)}
 .ciclo.antigo{color:var(--mudo)}
-.tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--linha)}
+.tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--linha-forte)}
 .tl li{position:relative;padding:0 0 12px 12px}
-.tl li::before{content:"";position:absolute;left:-20px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--superficie);border:2px solid var(--mudo)}
+.tl li::before{content:"";position:absolute;left:-19px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--superficie);border:2px solid var(--mudo)}
 .tl li.robo::before{border-color:var(--info)} .tl li.os::before{border-color:var(--verde)} .tl li.fim::before{border-color:var(--ok);background:var(--ok)}
 .tl li.volta::before{border-color:var(--severo);background:var(--severo)} .tl li.dem::before{border-color:var(--alerta)}
 .tl .q{font-size:11.5px;color:var(--mudo)}
 .tl .q b{color:var(--tinta-2);font-weight:600}
 .tl .x{font-size:13px;color:var(--tinta);margin-top:1px}
 .tl .x code{font:600 12px var(--font-mono)}
-.comentar{display:grid;grid-template-columns:200px minmax(0,1fr);gap:8px;margin-top:6px}
-.comentar textarea{grid-column:1/-1}
-.comentar .gc-btn{grid-column:1/-1;justify-self:end}
+.comentar{display:grid;gap:8px;margin-top:6px}
+.comentar .gc-btn{justify-self:end}
+.campo{display:flex;flex-direction:column;gap:4px}
+.campo span{font:700 10.5px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo)}
+.campo input,.campo textarea,.comentar textarea{box-sizing:border-box;width:100%;height:34px;padding:0 10px;border:1px solid var(--linha-forte);border-radius:var(--raio-tag);
+  background:var(--superficie-2);color:var(--tinta);font:400 13px var(--font-sans)}
+.campo textarea,.comentar textarea{height:auto;min-height:64px;padding:8px 10px;resize:vertical}
 
-/* ── as janelas (confirmar, descartar, apontar) ── */
-.janela{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:var(--veu)}
-.janela[hidden]{display:none}
-.janela>div{width:min(520px,calc(100vw - 32px));background:var(--superficie);border:1px solid var(--linha-forte);border-radius:var(--raio-md);padding:20px 22px;box-shadow:0 16px 40px var(--sombra)}
-.janela h2{margin:0 0 4px;font:700 17px/1.3 var(--font-sans);color:var(--tinta)}
-.janela p.d{margin:0 0 14px;font-size:13px;color:var(--tinta-2)}
-.janela .campo{margin-bottom:10px}
-.janela .pe{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
-.aviso-mk{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:70;background:var(--superficie-3);color:var(--tinta);border:1px solid var(--linha-forte);
-  border-radius:var(--raio-controle);padding:9px 14px;font-size:13px;box-shadow:0 8px 24px var(--sombra)}
-.aviso-mk[hidden]{display:none}
+/* ── as janelas (confirmar, descartar, apontar): por cima da gaveta, que é modal ── */
+.j-dlg{width:min(520px,calc(100vw - 32px));box-sizing:border-box;padding:20px 22px;border:1px solid var(--linha-forte);border-radius:var(--raio-md);
+  background:var(--superficie);color:var(--tinta);box-shadow:0 16px 40px var(--sombra)}
+.j-dlg::backdrop{background:var(--veu)}
+.j-dlg h2{margin:0 0 4px;font:700 17px/1.3 var(--font-sans);color:var(--tinta)}
+.j-dlg p.d{margin:0 0 14px;font-size:13px;color:var(--tinta-2)}
+.j-dlg .campo{margin-bottom:10px}
+.j-dlg .pe{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+.aviso-mk{position:fixed;inset:auto auto 22px 50%;transform:translateX(-50%);margin:0;background:var(--superficie-3);color:var(--tinta);border:1px solid var(--linha-forte);
+  border-radius:var(--raio-md);padding:9px 14px;font-size:13px;box-shadow:0 8px 24px var(--sombra)}
 [data-pode][hidden]{display:none!important}
-
-@media (max-width:1100px){.quadro{grid-template-columns:repeat(2,minmax(0,1fr))}.nums{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .painel-filtros{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:640px){.quadro{grid-template-columns:1fr}.nums{grid-template-columns:repeat(2,minmax(0,1fr))}.busca{min-width:0;flex:1 1 100%}
-  .comentar{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<div class="mk"><b>MOCKUP</b> ETMs reformuladas em casos. Os sinais do robô são do ensaio real de nov/2026; OS, pessoas e datas são de exemplo.
+<div class="mk"><b>MOCKUP</b> ETMs em casos, no Quadro do PCM. Os sinais do robô são do ensaio real de nov/2026; OS, pessoas e datas são de exemplo.
   <span class="seg" role="group" aria-label="Ver como">
     <button type="button" data-persona="analista" aria-pressed="true">Setor Performance</button>
     <button type="button" data-persona="leitor" aria-pressed="false">Engenheiro, gestor, supervisor</button>
@@ -177,103 +138,129 @@
     <div class="gc-titulo-explica"><h1 class="titulo-pagina">ETMs</h1>
       <details class="gc-explica"><summary class="gc-explica-bt" aria-label="Entenda esta tela">!</summary>
         <div class="gc-explica-caixa"><p class="gc-explica-t"><b>Entenda esta tela</b></p><div class="gc-explica-texto">
-          <p><b>O caso.</b> Cada ETM com problema é um caso. Ele nasce do robô (que lê o BD_Thopen e o BD_Performance toda noite depois do fechamento) ou de qualquer pessoa que aponte o problema, e guarda as OS, os comentários, as demandas e o diagnóstico até resolver. Se a ETM falhar de novo, o mesmo caso volta, com a história inteira.</p>
-          <p><b>O fluxo.</b> Sugerido (o robô ou alguém apontou) → Aberto (o analista confirmou e abriu a OS pai) → Em tratamento (o analista de ETM abriu as OS filhas e diagnostica) → Em conferência (a OS foi concluída e o robô confere 5 dias no PG) → Resolvido.</p>
+          <p><b>O caso.</b> Cada usina com a ETM com problema tem um caso. Ele nasce do robô (que lê o BD_Thopen e o BD_Performance no PG toda manhã) ou de qualquer pessoa que aponte o problema, e guarda as OS, os comentários, as demandas e o diagnóstico até resolver. Se a ETM falhar de novo, o mesmo caso volta, com a história inteira.</p>
+          <p><b>O quadro.</b> O do Quadro da semana do PCM, com uma coluna por passo do fluxo: Sugerido (o robô ou alguém apontou) → Aberto (o analista confirmou e abriu a OS pai) → Em tratamento (OS filhas e diagnóstico) → Em conferência (a OS foi concluída e o robô confere 5 dias no PG) → Resolvido. O número no topo é o de casos da coluna; a barra embaixo dele mostra onde os casos se acumulam. Cada coluna mostra 4 cartões por vez e rola.</p>
+          <p><b>O cartão.</b> No canto, a OS pai mais recente e o sinal em palavra; a cor do sinal vai na faixa lateral. Depois a regra que disparou, a usina e o cliente, o sinal numa frase, a ETM, as OS filhas, o responsável no Fracttal e há quanto tempo o caso está aberto (em vermelho a partir de 30 dias). O clique abre o caso.</p>
           <p><b>A régua do robô.</b> IPOA ou GHI vazio ou zero com geração por 3 dias seguidos; o mesmo valor por 3 dias; na soma de 5 dias, IPOA abaixo de 92% ou acima de 150% do GHI; PR médio de 5 dias acima de 100%. É a mesma régua da conferência.</p>
         </div></div></details></div>
     <p class="lead">Onde as ETMs estão com problema, quem está cuidando e o que já foi feito.</p>
     <nav class="gc-subabas"><a href="#" aria-current="page">Casos</a><a href="#">Satélite</a></nav>
-
-    <div class="nums" id="nums"></div>
     <p class="parecer" id="parecer"></p>
 
-    <div class="barra">
-      <label class="busca"><i class="ph ph-magnifying-glass"></i><input id="q" placeholder="Buscar usina, cliente, OS ou texto"></label>
-      <button class="gc-btn gc-btn--contorno" type="button" id="bt-filtros"><i class="ph ph-funnel"></i>Filtros</button>
-      <span class="seg" role="group" aria-label="Visão"><button type="button" data-visao="quadro" aria-pressed="true"><i class="ph ph-kanban"></i>Quadro</button><button type="button" data-visao="lista" aria-pressed="false"><i class="ph ph-list"></i>Lista</button></span>
-      <span class="esp"></span>
-      <button class="gc-btn gc-btn--contorno" type="button" id="bt-apontar"><i class="ph ph-flag"></i>Apontar problema</button>
-      <span class="menu-exp"><button class="gc-btn gc-btn--contorno" type="button" id="bt-exportar"><i class="ph ph-download-simple"></i>Exportar</button>
-        <div class="caixa-menu" id="menu-exportar" hidden>
-          <button type="button" data-exp="Os casos da tela"><b>Os casos da tela</b><small>Uma linha por caso, com os filtros aplicados (.xlsx)</small></button>
-          <button type="button" data-exp="Os casos com a linha do tempo"><b>Os casos com a linha do tempo</b><small>Uma aba com os casos e outra com cada passo de cada um (.xlsx)</small></button>
-          <button type="button" data-exp="As OS dos casos"><b>As OS dos casos</b><small>A OS pai e as filhas de cada caso, com o status do Fracttal (.xlsx)</small></button>
-        </div></span>
-    </div>
-    <div class="painel-filtros" id="painel-filtros" hidden>
-      <label class="campo"><span>Cliente</span><input list="dl-clientes" placeholder="Digite"></label>
-      <label class="campo"><span>Usina</span><input list="dl-usinas" placeholder="Digite"></label>
-      <label class="campo"><span>Origem</span><input list="dl-origem" placeholder="Robô ou pessoa"></label>
-      <label class="campo"><span>Regra do robô</span><input list="dl-regra" placeholder="Digite"></label>
-      <label class="campo"><span>Responsável</span><input placeholder="Digite"></label>
-    </div>
-    <datalist id="dl-clientes"><option>Thopen</option><option>Athon</option><option>Axis</option><option>GreenYellow</option><option>RenoGrid</option></datalist>
-    <datalist id="dl-usinas"></datalist>
-    <datalist id="dl-origem"><option>Robô</option><option>Pessoa</option></datalist>
-    <datalist id="dl-regra"><option>IPOA vazio ou zero</option><option>GHI vazio ou zero</option><option>Travado</option><option>IPOA abaixo do GHI</option><option>IPOA acima do GHI</option><option>PR acima de 100%</option></datalist>
+    <!-- a barra e os filtros no modelo A do Histórico de OS, como no Quadro da semana (os mesmos ids: o
+         pcm-quadro-filtros.js de verdade roda aqui). O Aplicar manda o formulário: a página volta com os filtros na URL -->
+    <form class="q-barra" method="get" action="" data-q-barra>
+      <input type="hidden" name="visao" id="f_visao" value="quadro">
+      <div class="qf-barra" id="qf_barra">
+        <label class="q-busca qf-busca"><i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+          <input id="q" name="q" placeholder="Buscar usina, cliente, OS, responsável…" autocomplete="off" aria-label="Buscar" enterkeyhint="search"></label>
+        <button type="button" class="qf-btn" id="qf_botao" aria-haspopup="dialog" aria-expanded="false" aria-controls="qf_painel"><i class="ph ph-funnel-simple" aria-hidden="true"></i>Filtros<span class="qf-badge" id="qf_n" hidden></span></button>
+        <span class="e-dir">
+          <span class="seg" role="group" aria-label="Visão"><button type="button" data-visao="quadro" aria-pressed="true"><i class="ph ph-kanban"></i>Quadro</button><button type="button" data-visao="lista" aria-pressed="false"><i class="ph ph-list"></i>Lista</button></span>
+          <button class="gc-btn gc-btn--contorno" type="button" id="bt-apontar"><i class="ph ph-flag"></i>Apontar problema</button>
+          <span class="menu-exp"><button class="gc-btn gc-btn--contorno" type="button" id="bt-exportar" aria-expanded="false"><i class="ph ph-download-simple"></i>Exportar</button>
+            <div class="caixa-menu" id="menu-exportar" hidden>
+              <button type="button" data-exp="Os casos da tela"><b>Os casos da tela</b><small>Uma linha por caso, com os filtros aplicados (.xlsx)</small></button>
+              <button type="button" data-exp="Os casos com a linha do tempo"><b>Os casos com a linha do tempo</b><small>Uma aba com os casos e outra com cada passo de cada um (.xlsx)</small></button>
+              <button type="button" data-exp="As OS dos casos"><b>As OS dos casos</b><small>A OS pai e as filhas de cada caso, com o status do Fracttal (.xlsx)</small></button>
+            </div></span>
+        </span>
+        <div class="qf-veu" id="qf_veu" hidden></div>
+        <div class="qf-painel" id="qf_painel" role="dialog" aria-label="Filtros" tabindex="-1" hidden>
+          <div class="qf-painel-topo"><h2>Filtros</h2>
+            <button type="button" class="qf-fechar" id="qf_fechar" aria-label="Fechar os filtros sem aplicar"><i class="ph ph-x" aria-hidden="true"></i></button></div>
+          <div class="qf-painel-corpo"><div class="qf-grade" id="qf_grade"></div></div>
+          <div class="qf-rodape">
+            <button type="button" class="gc-btn gc-btn--fantasma qf-limpar" id="qf_limpar">Limpar</button>
+            <div class="qf-dir"><span id="qf_nalt" aria-live="polite">Sem alterações</span>
+              <button type="button" class="gc-btn gc-btn--primario" id="qf_aplicar" disabled>Aplicar</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="qf-etiquetas" id="qf_etiquetas" role="group" aria-label="Filtros aplicados" hidden></div>
+      <p class="pcm-conta q-conta" id="conta"></p>
+    </form>
+    <script type="application/json" id="qf_dados">{}</script>
 
-    <div id="vista-quadro" class="quadro"></div>
-    <div id="vista-lista" class="caixa-tabela" hidden></div>
+    <div class="q-rolo" id="vista-quadro" tabindex="0" aria-label="Quadro dos casos, rolagem horizontal">
+      <div class="q-quadro" id="quadro" style="--cols:5"></div>
+    </div>
+    <div class="caixa-tabela" id="vista-lista" hidden></div>
   </main>
 </div>
 
-<div class="veu" id="veu" hidden></div>
-<aside class="gaveta" id="gaveta" hidden aria-label="O caso"></aside>
+<!-- a gaveta do caso: a q-det do Quadro (o mesmo dialog à direita) -->
+<dialog class="q-det" id="q-det" aria-labelledby="q-det-titulo">
+  <div class="q-det-corpo">
+    <div class="q-det-acoes"><button type="button" data-det-fechar aria-label="Fechar"><i class="ph ph-x"></i></button></div>
+    <div data-det-corpo></div>
+  </div>
+</dialog>
 
-<div class="janela" id="j-confirmar" hidden><div>
-  <h2>Confirmar o problema</h2><p class="d" id="j-confirmar-d"></p>
+<dialog class="j-dlg" id="j-confirmar" aria-labelledby="j-confirmar-t">
+  <h2 id="j-confirmar-t">Confirmar o problema</h2><p class="d" id="j-confirmar-d"></p>
   <label class="campo"><span>ETM</span><input list="dl-etm" id="j-etm"></label>
   <datalist id="dl-etm"><option>ESTM1 · Estação Meteorológica</option><option>ESTM2 · Estação Meteorológica 2</option></datalist>
   <label class="campo"><span>O que está errado (vai para a OS)</span><textarea id="j-texto"></textarea></label>
-  <div class="pe"><button class="gc-btn gc-btn--fantasma" data-fecha>Cancelar</button><button class="gc-btn gc-btn--contorno" data-mk="Abre o caso e liga uma OS que já existe no Fracttal">Ligar OS que já existe</button><button class="gc-btn gc-btn--primario" data-mk="Abre o Criar OS com a ETM marcada; a OS criada vira a OS pai do caso">Abrir a OS pai</button></div>
-</div></div>
-<div class="janela" id="j-descartar" hidden><div>
-  <h2>Não é falha</h2><p class="d">O caso vai para os descartados, com o motivo, e a linha do tempo guarda quem descartou.</p>
+  <div class="pe"><button class="gc-btn gc-btn--fantasma" type="button" data-fecha>Cancelar</button><button class="gc-btn gc-btn--contorno" type="button" data-mk="Abre o caso e liga uma OS que já existe no Fracttal">Ligar OS que já existe</button><button class="gc-btn gc-btn--primario" type="button" data-mk="Abre o Criar OS com a ETM marcada; a OS criada vira a OS pai do caso">Abrir a OS pai</button></div>
+</dialog>
+<dialog class="j-dlg" id="j-descartar" aria-labelledby="j-descartar-t">
+  <h2 id="j-descartar-t">Não é falha</h2><p class="d">O caso vai para os descartados, com o motivo, e a linha do tempo guarda quem descartou.</p>
   <label class="campo"><span>Por que não é falha</span><textarea placeholder="Ex.: a usina estava desligada para manutenção; o sensor está certo"></textarea></label>
   <label class="campo"><span>Não sugerir esta regra nesta ETM por</span><input list="dl-dias" value="30 dias"></label>
   <datalist id="dl-dias"><option>7 dias</option><option>15 dias</option><option>30 dias</option></datalist>
-  <div class="pe"><button class="gc-btn gc-btn--fantasma" data-fecha>Cancelar</button><button class="gc-btn gc-btn--primario" data-mk="Caso descartado">Descartar</button></div>
-</div></div>
-<div class="janela" id="j-apontar" hidden><div>
-  <h2>Apontar problema numa ETM</h2><p class="d">Entra como Sugerido, com o seu nome, para o analista confirmar.</p>
+  <div class="pe"><button class="gc-btn gc-btn--fantasma" type="button" data-fecha>Cancelar</button><button class="gc-btn gc-btn--primario" type="button" data-mk="Caso descartado">Descartar</button></div>
+</dialog>
+<dialog class="j-dlg" id="j-apontar" aria-labelledby="j-apontar-t">
+  <h2 id="j-apontar-t">Apontar problema numa ETM</h2><p class="d">Entra como Sugerido, com o seu nome, para o analista confirmar.</p>
   <label class="campo"><span>Usina</span><input list="dl-usinas" placeholder="Digite"></label>
+  <datalist id="dl-usinas"></datalist>
   <label class="campo"><span>O que você viu</span><textarea placeholder="Ex.: na visita de hoje o piranômetro estava coberto de poeira"></textarea></label>
-  <div class="pe"><button class="gc-btn gc-btn--fantasma" data-fecha>Cancelar</button><button class="gc-btn gc-btn--primario" data-mk="Caso criado em Sugerido">Apontar</button></div>
-</div></div>
-<div class="aviso-mk" id="aviso" hidden></div>
+  <div class="pe"><button class="gc-btn gc-btn--fantasma" type="button" data-fecha>Cancelar</button><button class="gc-btn gc-btn--primario" type="button" data-mk="Caso criado em Sugerido">Apontar</button></div>
+</dialog>
+<div class="aviso-mk" id="aviso" popover="manual" role="status"></div>
 
 <script>
 // ── os casos (sinais reais do ensaio de nov/2026; OS, pessoas e datas de exemplo) ──
+const HOJE=new Date(2026,11,3);
 const ESTADOS=[
-  {id:'sug',nome:'Sugerido',quem:'Robô ou alguém apontou · o analista confirma'},
-  {id:'abe',nome:'Aberto',quem:'OS pai aberta · o analista de ETM assume'},
-  {id:'tra',nome:'Em tratamento',quem:'OS filhas e diagnóstico'},
-  {id:'con',nome:'Em conferência',quem:'OS concluída · o robô confere 5 dias'},
-  {id:'res',nome:'Resolvido',quem:'Últimos 30 dias'}];
+  {id:'sug',nome:'Sugerido',h:'o analista confirma ou descarta'},
+  {id:'abe',nome:'Aberto',h:'o analista de ETM assume'},
+  {id:'tra',nome:'Em tratamento',h:'OS filhas e diagnóstico'},
+  {id:'con',nome:'Em conferência',h:'o robô confere 5 dias no PG'},
+  {id:'res',nome:'Resolvido',h:'nos últimos 30 dias'}];
+const NOME_E={sug:'Sugerido',abe:'Aberto',tra:'Em tratamento',con:'Em conferência',res:'Resolvido',des:'Descartado'};
 const C=[
- {id:1,u:'Mandaguaçu',cli:'Thopen',e:'sug',sev:'sev',orig:'Robô',regra:'IPOA acima do GHI',sinal:'IPOA 338 vezes o GHI na soma de 5 dias (teto 150%): o GHI está quebrado ou em outra unidade',dias:1,os:[],graf:'ghi_baixo'},
- {id:2,u:'Ribeirão Cascalheiras',cli:'Thopen',e:'sug',sev:'sev',orig:'Robô',regra:'IPOA acima do GHI',sinal:'IPOA 11 vezes o GHI na soma de 5 dias (teto 150%)',dias:1,os:[],graf:'ghi_baixo'},
+ {id:1,u:'Mandaguaçu',cli:'Thopen',e:'sug',sev:'sev',orig:'Robô',regra:'IPOA acima do GHI',sinal:'IPOA 338 vezes o GHI na soma de 5 dias (teto 150%): o GHI está quebrado ou em outra unidade',dias:1,hoje:1,os:[],graf:'ghi_baixo'},
+ {id:2,u:'Ribeirão Cascalheiras',cli:'Thopen',e:'sug',sev:'sev',orig:'Robô',regra:'IPOA acima do GHI',sinal:'IPOA 11 vezes o GHI na soma de 5 dias (teto 150%)',dias:1,hoje:1,os:[],graf:'ghi_baixo'},
  {id:3,u:'Senador',cli:'Thopen',e:'sug',sev:'ale',orig:'Robô',regra:'IPOA abaixo do GHI',sinal:'IPOA 84% do GHI na soma de 5 dias (mínimo 92%)',dias:3,os:[],graf:'ipoa_baixo'},
  {id:4,u:'Alto Paraná 2',cli:'Thopen',e:'sug',sev:'ale',orig:'Robô',regra:'PR acima de 100%',sinal:'PR médio 125,1% em 5 dias (teto 100%): o sensor lê sol a menos',dias:2,os:[],graf:'ipoa_baixo'},
  {id:5,u:'Ibaté 1',cli:'Thopen',e:'sug',sev:'ale',orig:'Robô',regra:'Travado',sinal:'GHI travado: o mesmo valor por 8 dias seguidos',dias:5,os:[],graf:'travado'},
  {id:6,u:'Poconé 1',cli:'Thopen',e:'sug',sev:'info',orig:'Pessoa',regra:'',sinal:'Apontado pelo supervisor: piranômetro com poeira na visita de 02/12',dias:1,os:[],graf:'ipoa_baixo'},
- {id:7,u:'Caxambu',cli:'Thopen',e:'abe',sev:'crit',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'IPOA vazio em 21 dias seguidos com geração',dias:6,os:[{n:'18452',st:'Em processo',d:'Corretiva · ETM sem leitura de IPOA'}],graf:'ipoa_vazio'},
- {id:8,u:'Ipixuna 1',cli:'Thopen',e:'abe',sev:'crit',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'IPOA vazio em 19 dias seguidos com geração',dias:4,os:[{n:'18455',st:'Em processo',d:'Corretiva · ETM sem leitura de IPOA'}],graf:'ipoa_vazio'},
- {id:9,u:'Fernandópolis',cli:'Thopen',e:'abe',sev:'crit',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'IPOA vazio em 11 dias seguidos; nos outros, 84% do GHI',dias:2,os:[{n:'18460',st:'Em processo',d:'Corretiva · ETM com leitura falhando'}],graf:'ipoa_vazio'},
- {id:10,u:'Castelo do Piauí',cli:'GreenYellow',e:'tra',sev:'crit',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'IPOA vazio desde 02/09 com geração',dias:92,voltou:1,sat:'Satélite em colunas',diag:'Falha de alimentação',os:[{n:'18431',st:'Concluída',d:'Corretiva · ETM sem leitura de IPOA'},{n:'18467',st:'Em processo',d:'Campo · trocar a fonte do datalogger',filha:1}],graf:'ipoa_vazio',tl:'castelo'},
- {id:11,u:'Marialva 1',cli:'Axis',e:'tra',sev:'crit',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'IPOA vazio desde 14/10 (antes lia baixo: PR de 99 a 103%)',dias:50,sat:'Satélite em colunas',diag:'Sensor descalibrado',os:[{n:'18120',st:'Em processo',d:'Corretiva · ETM'},{n:'18188',st:'Concluída',d:'Campo · limpeza e inspeção do piranômetro',filha:1},{n:'18402',st:'Em processo',d:'Campo · retirar o piranômetro para calibração',filha:1}],graf:'ipoa_vazio'},
- {id:12,u:'Colíder 1',cli:'RenoGrid',e:'tra',sev:'crit',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'A ETM SolarEdge parou na fonte em 05/11 (as 5 da RenoGrid juntas)',dias:28,sat:'Satélite no IPOA',diag:'Falha na fonte (SolarEdge)',dem:'Chamado na SolarEdge',os:[{n:'18390',st:'Em processo',d:'Administrativa · chamado na SolarEdge'}],graf:'ipoa_vazio'},
- {id:13,u:'Canarana 2',cli:'Thopen',e:'tra',sev:'sev',orig:'Robô',regra:'IPOA acima do GHI',sinal:'IPOA 656% do GHI na soma de 5 dias (teto 150%)',dias:9,diag:'Sensor de GHI danificado',os:[{n:'18301',st:'Concluída',d:'Corretiva · GHI fora do esperado'},{n:'18322',st:'Em processo',d:'Campo · substituir o sensor de GHI',filha:1}],graf:'ghi_baixo'},
- {id:14,u:'Aparecida 3',cli:'Thopen',e:'tra',sev:'crit',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'Conferência reprovou em 01/12: PR médio 41,2% (abaixo de 50%)',dias:16,rep:1,os:[{n:'18270',st:'Concluída',d:'Corretiva · ETM sem leitura de IPOA'}],graf:'ipoa_vazio'},
- {id:15,u:'Jucurutu',cli:'Thopen',e:'con',sev:'ok',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'3 de 5 dias: PR médio 79,4% e IPOA 98% do GHI',dias:5,os:[{n:'18333',st:'Concluída',d:'Corretiva · ETM sem leitura de IPOA'}],graf:'normal'},
- {id:16,u:'Colorado 1',cli:'Thopen',e:'con',sev:'ok',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'4 de 5 dias: PR médio 76,8% e IPOA 101% do GHI',dias:7,os:[{n:'18341',st:'Concluída',d:'Corretiva · ETM'}],graf:'normal'},
- {id:17,u:'São Bento V',cli:'Thopen',e:'res',sev:'ok',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'Resolvido em 22/11 pela conferência: PR 81,2% e IPOA 112% do GHI',dias:11,os:[{n:'18210',st:'Concluída',d:'Corretiva · ETM sem comunicação'}],graf:'normal'},
- {id:18,u:'Ceilândia 2',cli:'Thopen',e:'res',sev:'ok',orig:'Pessoa',regra:'',sinal:'Resolvido em 18/11 pelo analista: troca do cabo de comunicação',dias:15,os:[{n:'18155',st:'Concluída',d:'Corretiva · ETM'}],graf:'normal'},
- {id:19,u:'Guaratinguetá V',cli:'Thopen',e:'res',sev:'ok',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'Resolvido em 15/11 pela conferência: PR 78,0% e IPOA 104% do GHI',dias:18,voltou:2,os:[{n:'17702',st:'Concluída',d:'Corretiva · ETM'},{n:'18044',st:'Concluída',d:'Corretiva · ETM'},{n:'18061',st:'Concluída',d:'Campo · reaperto dos bornes',filha:1}],graf:'normal',tl:'guara'}
+ {id:7,u:'Caxambu',cli:'Thopen',e:'abe',sev:'crit',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'IPOA vazio em 21 dias seguidos com geração',dias:6,resp:'Pessoa A',os:[{n:'18452',st:'Em processo',d:'Corretiva · ETM sem leitura de IPOA'}],graf:'ipoa_vazio'},
+ {id:8,u:'Ipixuna 1',cli:'Thopen',e:'abe',sev:'crit',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'IPOA vazio em 19 dias seguidos com geração',dias:4,resp:'Pessoa A',os:[{n:'18455',st:'Em processo',d:'Corretiva · ETM sem leitura de IPOA'}],graf:'ipoa_vazio'},
+ {id:9,u:'Fernandópolis',cli:'Thopen',e:'abe',sev:'crit',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'IPOA vazio em 11 dias seguidos; nos outros, 84% do GHI',dias:2,resp:'Pessoa B',os:[{n:'18460',st:'Em processo',d:'Corretiva · ETM com leitura falhando'}],graf:'ipoa_vazio'},
+ {id:10,u:'Castelo do Piauí',cli:'GreenYellow',e:'tra',sev:'crit',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'IPOA vazio desde 02/09 com geração',dias:92,voltou:1,resp:'Pessoa C',sat:'Satélite em colunas',diag:'Falha de alimentação',os:[{n:'18431',st:'Concluída',d:'Corretiva · ETM sem leitura de IPOA'},{n:'18467',st:'Em processo',d:'Campo · trocar a fonte do datalogger',filha:1}],graf:'ipoa_vazio',tl:'castelo'},
+ {id:11,u:'Marialva 1',cli:'Axis',e:'tra',sev:'crit',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'IPOA vazio desde 14/10 (antes lia baixo: PR de 99 a 103%)',dias:50,resp:'Pessoa B',sat:'Satélite em colunas',diag:'Sensor descalibrado',os:[{n:'18120',st:'Em processo',d:'Corretiva · ETM'},{n:'18188',st:'Concluída',d:'Campo · limpeza e inspeção do piranômetro',filha:1},{n:'18402',st:'Em processo',d:'Campo · retirar o piranômetro para calibração',filha:1}],graf:'ipoa_vazio'},
+ {id:12,u:'Colíder 1',cli:'RenoGrid',e:'tra',sev:'crit',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'A ETM SolarEdge parou na fonte em 05/11 (as 5 da RenoGrid juntas)',dias:28,resp:'Pessoa C',sat:'Satélite no IPOA',diag:'Falha na fonte (SolarEdge)',dem:'Chamado na SolarEdge',os:[{n:'18390',st:'Em processo',d:'Administrativa · chamado na SolarEdge'}],graf:'ipoa_vazio'},
+ {id:13,u:'Canarana 2',cli:'Thopen',e:'tra',sev:'sev',orig:'Robô',regra:'IPOA acima do GHI',sinal:'IPOA 656% do GHI na soma de 5 dias (teto 150%)',dias:9,resp:'Pessoa A',diag:'Sensor de GHI danificado',os:[{n:'18301',st:'Concluída',d:'Corretiva · GHI fora do esperado'},{n:'18322',st:'Em processo',d:'Campo · substituir o sensor de GHI',filha:1}],graf:'ghi_baixo'},
+ {id:14,u:'Aparecida 3',cli:'Thopen',e:'tra',sev:'crit',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'Conferência reprovou em 01/12: PR médio 41,2% (abaixo de 50%)',dias:16,rep:1,resp:'Pessoa B',os:[{n:'18270',st:'Concluída',d:'Corretiva · ETM sem leitura de IPOA'}],graf:'ipoa_vazio'},
+ {id:15,u:'Jucurutu',cli:'Thopen',e:'con',sev:'ok',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'3 de 5 dias: PR médio 79,4% e IPOA 98% do GHI',dias:5,resp:'Pessoa A',os:[{n:'18333',st:'Concluída',d:'Corretiva · ETM sem leitura de IPOA'}],graf:'normal'},
+ {id:16,u:'Colorado 1',cli:'Thopen',e:'con',sev:'ok',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'4 de 5 dias: PR médio 76,8% e IPOA 101% do GHI',dias:7,resp:'Pessoa C',os:[{n:'18341',st:'Concluída',d:'Corretiva · ETM'}],graf:'normal'},
+ {id:17,u:'São Bento V',cli:'Thopen',e:'res',sev:'ok',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'Resolvido em 22/11 pela conferência: PR 81,2% e IPOA 112% do GHI',dias:11,fim:'22/11',ab:'nov/2026',resp:'Pessoa B',os:[{n:'18210',st:'Concluída',d:'Corretiva · ETM sem comunicação'}],graf:'normal'},
+ {id:18,u:'Ceilândia 2',cli:'Thopen',e:'res',sev:'ok',orig:'Pessoa',regra:'',sinal:'Resolvido em 18/11 pelo analista: troca do cabo de comunicação',dias:15,fim:'18/11',ab:'nov/2026',resp:'Pessoa A',os:[{n:'18155',st:'Concluída',d:'Corretiva · ETM'}],graf:'normal'},
+ {id:19,u:'Guaratinguetá V',cli:'Thopen',e:'res',sev:'ok',orig:'Robô',regra:'IPOA vazio ou zero',sinal:'Resolvido em 15/11 pela conferência: PR 78,0% e IPOA 104% do GHI',dias:18,fim:'15/11',ab:'out/2026',voltou:2,resp:'Pessoa C',os:[{n:'17702',st:'Concluída',d:'Corretiva · ETM'},{n:'18044',st:'Concluída',d:'Corretiva · ETM'},{n:'18061',st:'Concluída',d:'Campo · reaperto dos bornes',filha:1}],graf:'normal',tl:'guara'},
+ // os descartados: fora do quadro; na Lista com o filtro Estado = Descartado (e pelo link no pé do Sugerido)
+ {id:20,u:'Usina de exemplo A',cli:'Thopen',e:'des',sev:'des',orig:'Robô',regra:'PR acima de 100%',sinal:'PR médio 101,8% em 5 dias',dias:3,ab:'nov/2026',motivo:'Corte de geração pela distribuidora nos 5 dias: o PR sai alto, o sensor está certo',os:[],graf:'normal'},
+ {id:21,u:'Usina de exemplo B',cli:'Athon',e:'des',sev:'des',orig:'Robô',regra:'Travado',sinal:'GHI travado: o mesmo valor por 3 dias seguidos',dias:2,ab:'nov/2026',motivo:'Dias nublados com o mesmo total; a leitura horária varia',os:[],graf:'normal'},
+ {id:22,u:'Usina de exemplo C',cli:'Thopen',e:'des',sev:'des',orig:'Pessoa',regra:'',sinal:'Apontado: leitura baixa na visita',dias:1,ab:'nov/2026',motivo:'Era a sombra de uma nuvem na hora da visita',os:[],graf:'normal'}
 ];
-// dias seguidos sem leitura de IPOA (para a faixa do gráfico)
 const VZ={'Caxambu':21,'Ipixuna 1':19,'Fernandópolis':11,'Castelo do Piauí':92,'Marialva 1':50,'Colíder 1':28,'Aparecida 3':16};
-const SEV={crit:['critico','Sem leitura'],sev:['severo','Sensor fora'],ale:['alerta','Atenção'],info:['info','Apontado'],ok:['ok','Normal']};
+// o sinal em cor e palavra (semáforo): a faixa lateral e o ponto do cartão, a etiqueta do canto
+const SEV={crit:'Sem leitura',sev:'Sensor fora',ale:'Atenção',info:'Apontado',ok:'Normal',des:'Descartado'};
+const ORDEM_SEV={crit:0,sev:1,ale:2,info:3,ok:4,des:5};
+// o nome curto da regra no cartão (o inteiro no title e na gaveta)
+const CURTA={'IPOA vazio ou zero':'IPOA vazio','GHI vazio ou zero':'GHI vazio'};
 
 // ── quem pode o quê: o setor Performance (analista e analista de ETM) age; todos leem, comentam, abrem demanda, apontam e exportam ──
 const PODE={analista:['confirmar','descartar','os','filha','diag','estado'],leitor:[]};
@@ -282,54 +269,122 @@ const pode=a=>PODE[persona].includes(a);
 
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const tempo=d=>d===1?'1 dia':d+' dias';
+const norm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+const MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+function mes(c){if(c.ab)return c.ab;const d=new Date(HOJE);d.setDate(d.getDate()-c.dias);return MESES[d.getMonth()]+'/'+d.getFullYear()}
 
-function numeros(){
-  const n=id=>C.filter(c=>c.e===id).length;
-  const robo=C.filter(c=>c.e==='sug'&&c.orig==='Robô').length;
-  const mais=C.filter(c=>c.e!=='res').sort((a,b)=>b.dias-a.dias)[0];
-  document.getElementById('nums').innerHTML=
-   `<button data-ir="sug"><div class="r">Sugeridos</div><div class="v c-sug">${n('sug')}<small>${robo} do robô</small></div></button>`+
-   `<button data-ir="abe"><div class="r">Abertos</div><div class="v">${n('abe')}</div></button>`+
-   `<button data-ir="tra"><div class="r">Em tratamento</div><div class="v">${n('tra')}</div></button>`+
-   `<button data-ir="con"><div class="r">Em conferência</div><div class="v">${n('con')}</div></button>`+
-   `<button data-ir="res"><div class="r">Resolvidos em 30 dias</div><div class="v">${n('res')}</div></button>`+
-   `<button data-caso="${mais.id}"><div class="r">Caso mais antigo</div><div class="v c-crit">${mais.dias}<small>dias · ${esc(mais.u)}</small></div></button>`;
-  const andamento=C.filter(c=>c.e!=='res').length;
-  document.getElementById('parecer').innerHTML=`<b>${andamento} ETMs com caso em andamento.</b> ${n('sug')} sugestões esperam o analista; ${C.filter(c=>c.voltou&&c.e!=='res').length} caso voltou depois de resolvido. O mais antigo é ${esc(mais.u)}, há ${mais.dias} dias.`;
+// ── os filtros: os campos do painel (modelo A), o valor de cada caso em cada um e o que a URL aplicou ──
+const CAMPOS=['cli','usina','estado','origem','regra','resp','mes'];
+const LAB={cli:['Cliente','Todos os clientes','clientes'],usina:['Usina','Todas as usinas','usinas'],estado:['Estado','Todos os estados','estados'],
+  origem:['Origem','Robô e pessoa','origens'],regra:['Regra do robô','Todas as regras','regras'],resp:['Responsável','Todos os responsáveis','responsáveis'],
+  mes:['Aberto em','Qualquer mês','meses']};
+function val(c,k){return {cli:c.cli,usina:c.u,estado:NOME_E[c.e],origem:c.orig,regra:c.regra||'Apontado (sem regra)',resp:c.resp||'Sem responsável',mes:mes(c)}[k]}
+const ORD_E=Object.values(NOME_E);
+const chaveMes=m=>{const [a,b]=m.split('/');return +b*12+MESES.indexOf(a)};
+const VALORES={};
+CAMPOS.forEach(k=>{const s=[...new Set(C.map(c=>val(c,k)))];
+  VALORES[k]=k==='estado'?ORD_E.filter(v=>s.includes(v)):k==='mes'?s.sort((a,b)=>chaveMes(b)-chaveMes(a)):s.sort((a,b)=>a.localeCompare(b,'pt-BR'))});
+
+const P=new URLSearchParams(location.search);
+const F={}; CAMPOS.forEach(k=>F[k]=P.getAll(k).filter(v=>VALORES[k].includes(v)));
+const Q=P.get('q')||'';
+let visao=P.get('visao')==='lista'?'lista':'quadro';
+const casaQ=c=>{const t=norm([c.u,c.cli,c.sinal,c.regra,c.resp,...c.os.map(o=>o.n)].join(' '));return norm(Q).split(' ').every(p=>!p||t.includes(p))};
+const passa=c=>casaQ(c)&&CAMPOS.every(k=>!F[k].length||F[k].includes(val(c,k)));
+const comDescartados=F.estado.includes('Descartado');
+const V=C.filter(passa).filter(c=>c.e!=='des'||comDescartados);     // o que a tela mostra (quadro e lista)
+const TOTAL=C.filter(c=>c.e!=='des').length;
+
+function link(F2,v){const p=new URLSearchParams();if(Q)p.append('q',Q);CAMPOS.forEach(k=>(F2[k]||[]).forEach(x=>p.append(k,x)));if(v==='lista')p.append('visao','lista');
+  const s=p.toString();return location.pathname.split('/').pop()+(s?'?'+s:'')}
+
+function montaFiltros(){
+  document.getElementById('q').value=Q;
+  document.getElementById('f_visao').value=visao;
+  document.getElementById('qf_grade').innerHTML=CAMPOS.map(k=>{
+    const [rot,todos,plural]=LAB[k], sel=F[k];
+    const txt=!sel.length?todos:sel.length===1?sel[0]:sel.length+' '+plural;
+    return `<div class="qf-cel" data-filtro="${k}"><span class="qf-rot" id="qf_rot_${k}">${rot}</span>
+      <details class="qf-multi${sel.length?' qf-tem':''}" data-nome="${k}">
+        <summary aria-labelledby="qf_rot_${k} qf_val_${k}"><span class="qf-multi-txt" data-todos="${todos}" data-plural="${plural}" id="qf_val_${k}">${esc(txt)}</span><i class="ph ph-caret-down" aria-hidden="true"></i></summary>
+        <div class="qf-lista" role="group" aria-labelledby="qf_rot_${k}">
+          <input type="search" class="qf-lista-busca" placeholder="Digite para filtrar…" autocomplete="off" spellcheck="false" aria-label="Filtrar ${rot.toLowerCase()}">
+          ${VALORES[k].map(v=>`<label class="qf-op" title="${esc(v)}"><input type="checkbox" name="${k}" value="${esc(v)}"${sel.includes(v)?' checked':''}><span>${esc(v)}</span><small class="gc-num">0</small></label>`).join('')}
+          <p class="qf-vazio" hidden>Nada para escolher com os outros filtros.</p>
+        </div></details></div>`}).join('');
+  // as linhas da cascata (o mesmo formato do quadro.painel_filtros): um índice por campo, dos casos que passam na busca
+  document.getElementById('qf_dados').textContent=JSON.stringify({campos:CAMPOS,valores:VALORES,
+    linhas:C.filter(casaQ).map(c=>CAMPOS.map(k=>VALORES[k].indexOf(val(c,k)))),fora:[]});
+  etiquetas();
+}
+function etiquetas(){
+  const ap=CAMPOS.filter(k=>F[k].length), el=document.getElementById('qf_etiquetas');
+  el.hidden=!ap.length;
+  el.innerHTML=ap.map(k=>{const [rot,,plural]=LAB[k],v=F[k],t=v.length<=2?v.join(', '):v.length+' '+plural;
+    return `<span class="qf-chip" data-filtro="${k}"><i>${rot}</i> <span class="qf-chip-v" title="${esc(v.join(', '))}">${esc(t)}</span><a class="qf-chip-x" href="${esc(link({...F,[k]:[]},visao))}" aria-label="Tirar o filtro ${rot}: ${esc(t)}"><i class="ph ph-x" aria-hidden="true"></i></a></span>`}).join('')+
+    `<a class="qf-link" href="${esc(link({},visao))}">Limpar tudo</a>`;
+  const n=document.getElementById('qf_n');n.textContent=ap.length;n.hidden=!ap.length;
 }
 
+function parecer(){
+  const ab=C.filter(c=>c.e!=='res'&&c.e!=='des'), sug=C.filter(c=>c.e==='sug').length;
+  const mais=ab.slice().sort((a,b)=>b.dias-a.dias)[0], volt=ab.filter(c=>c.voltou).length;
+  document.getElementById('parecer').innerHTML=`<b>${ab.length} usinas com a ETM em caso aberto.</b> ${sug} sugestões esperam o analista; ${volt} caso voltou depois de resolvido. O mais antigo é ${esc(mais.u)}, há ${mais.dias} dias.`;
+}
+function conta(){
+  const n=V.filter(c=>c.e!=='des').length, sug=V.filter(c=>c.e==='sug').length, des=V.filter(c=>c.e==='des').length;
+  document.getElementById('conta').innerHTML=`<b class="gc-num">${n}</b>${n!==TOTAL?' de '+TOTAL:''} casos · <b class="gc-num">${sug}</b> ${sug===1?'sugerido':'sugeridos'}${des?` · <b class="gc-num">${des}</b> descartados na lista`:` · <b class="gc-num">3</b> descartados em 30 dias`}`;
+}
+
+// ── o quadro: as colunas e os cartões do Quadro da semana ──
 function cartao(c){
-  const oss=c.os.length, filhas=c.os.filter(o=>o.filha).length;
-  let tags='';
-  if(oss) tags+=`<span class="tag"><i class="ph ph-clipboard-text"></i>${oss-filhas} OS${filhas?` · ${filhas} filha${filhas>1?'s':''}`:''}</span>`;
-  if(c.voltou) tags+=`<span class="tag volta"><i class="ph ph-arrow-counter-clockwise"></i>Voltou ${c.voltou}×</span>`;
-  if(c.sat) tags+=`<span class="tag sat"><i class="ph ph-globe-hemisphere-west"></i>${esc(c.sat)}</span>`;
-  if(c.rep) tags+=`<span class="tag rep">Conferência reprovou</span>`;
-  if(c.orig==='Pessoa'&&c.e==='sug') tags+=`<span class="tag"><i class="ph ph-user"></i>Apontado</span>`;
-  const acoes=c.e==='sug'?`<div class="c-acoes"><span class="gc-btn gc-btn--primario" data-pode="confirmar" data-confirmar="${c.id}">Confirmar</span><span class="gc-btn gc-btn--contorno" data-pode="descartar" data-descartar="${c.id}">Não é falha</span></div>`:'';
-  return `<div class="cartao s-${c.sev}" role="button" tabindex="0" data-caso="${c.id}">
-    <div class="c-nome">${esc(c.u)}</div><div class="c-sub">${esc(c.cli)} · ESTM1${c.orig==='Robô'?' · robô':''}</div>
-    <div class="c-sinal">${esc(c.sinal)}</div>
-    <div class="c-pe">${tags}<span class="t">${c.e==='res'?'':tempo(c.dias)}</span></div>${acoes}</div>`;
+  const pai=[...c.os].reverse().find(o=>!o.filha);
+  const regra=c.regra||'Apontado';
+  let chips='';
+  if(c.voltou) chips+=`<span class="q-c-rep"><i class="ph ph-arrow-counter-clockwise"></i> Voltou ${c.voltou}×</span>`;
+  if(c.rep) chips+=`<span class="q-c-frep e-rprv"><i class="ph ph-x-circle"></i> Reprovou</span>`;
+  if(c.sat) chips+=`<span class="q-c-frep" title="${esc(c.sat)}"><i class="ph ph-globe-hemisphere-west"></i> Satélite</span>`;
+  // o pé cabe numa linha (o do Guaratinguetá V, "2 OS pai +1 filha", empurrava a data para fora): mais de uma OS vira
+  // "N OS"; a divisão entre pai e filhas fica na gaveta
+  const pe=[`<span class="gc-dado">ESTM1</span>`];
+  if(c.os.length>1) pe.push(`<span>${c.os.length} OS</span>`);
+  if(c.resp) pe.push(`<span>${esc(c.resp)}</span>`);
+  const quando=c.e==='res'?`em ${c.fim}`:c.e==='des'?'descartado':tempo(c.dias);
+  return `<div class="q-cartao q-e--${c.sev}" data-caso="${c.id}" role="button" tabindex="0" aria-label="Abrir o caso ${esc(c.u)}: ${esc(c.sinal)}">
+    <div class="q-c-topo">${pai?`<span class="q-c-os gc-num">OS ${pai.n}</span>`:`<span class="q-c-os e-sem">Sem OS</span>`}<span class="q-st q-st--${c.sev}" title="${SEV[c.sev]}">${SEV[c.sev]}</span></div>
+    <div class="q-c-tipo"><i class="q-ponto"></i><span class="q-c-tp" title="${esc(regra)}">${esc(CURTA[regra]||regra)}</span>${chips}</div>
+    <div class="q-c-usina" title="${esc(c.u)} · ${esc(c.cli)}">${esc(c.u)} · ${esc(c.cli)}</div>
+    <div class="q-c-tarefa" title="${esc(c.sinal)}">${esc(c.sinal)}</div>
+    <div class="q-c-pe">${pe.join('')}<span class="q-c-n${c.e!=='res'&&c.dias>=30?' q-mal':''}">${quando}</span></div></div>`;
 }
-
-function filtrados(){
-  const q=document.getElementById('q').value.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
-  if(!q) return C;
-  return C.filter(c=>[c.u,c.cli,c.sinal,c.regra,...c.os.map(o=>o.n)].join(' ').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().includes(q));
-}
-
 function quadro(){
-  const L=filtrados();
-  document.getElementById('vista-quadro').innerHTML=ESTADOS.map(s=>{
-    const cs=L.filter(c=>c.e===s.id);
-    const pe=s.id==='sug'?'<button class="mais" type="button">3 descartados em 30 dias</button>':'';
-    return `<section class="col" id="col-${s.id}"><h2>${s.nome}<span class="n">${cs.length}</span></h2><p class="quem">${s.quem}</p><div class="lista">${cs.map(cartao).join('')}</div>${pe}</section>`;
+  const L=V.filter(c=>c.e!=='des');
+  const por=ESTADOS.map(s=>L.filter(c=>c.e===s.id).sort((a,b)=>ORDEM_SEV[a.sev]-ORDEM_SEV[b.sev]||b.dias-a.dias));
+  const max=Math.max(1,...por.map(x=>x.length));
+  document.getElementById('quadro').innerHTML=ESTADOS.map((s,i)=>{
+    const cs=por[i], novas=cs.filter(c=>c.hoje).length, pico=cs.length===max&&cs.length>0;
+    const pe=s.id==='sug'?`<a class="q-mais" href="${esc(link({...F,estado:['Descartado']},'lista'))}">3 descartados em 30 dias · ver na lista</a>`:'';
+    return `<section class="q-col" id="col-${s.id}" aria-label="${s.nome}">
+      <header class="q-col-cab">
+        <div class="q-col-dia">${s.nome}</div>
+        <div class="q-col-n"><b class="gc-num">${cs.length}</b> <span class="q-col-un">${cs.length===1?'caso':'casos'}</span></div>
+        <div class="q-col-h">${s.h}</div>
+        <div class="q-col-novas${novas?'':' q-zero'}" title="Casos que entraram nesta coluna hoje"><b class="gc-num">${novas}</b> ${novas===1?'entrou':'entraram'} hoje</div>
+        <div class="q-carga" title="${cs.length} de ${L.length} casos${pico?': a coluna mais cheia':''}"><i class="${pico?'q-pico':''}" style="width:${Math.round(cs.length/max*100)}%"></i></div>
+      </header>
+      <div class="q-cartoes">${cs.length?cs.map(cartao).join(''):'<p class="q-vazio">Nenhum caso com esses filtros.</p>'}${pe}</div></section>`;
   }).join('');
-  const nomeE=Object.fromEntries(ESTADOS.map(s=>[s.id,s.nome]));
-  document.getElementById('vista-lista').innerHTML=`<table class="tabela"><thead><tr><th>Usina</th><th>Cliente</th><th>Estado</th><th>Sinal</th><th>OS</th><th>Há</th></tr></thead><tbody>`+
-    L.map(c=>`<tr data-caso="${c.id}"><td>${esc(c.u)}</td><td>${esc(c.cli)}</td><td><span class="gc-status gc-status--${c.e==='res'?'ok':c.e==='sug'?'info':c.sev==='crit'?'critico':c.sev==='sev'||c.sev==='ale'?'alerta':'neutro'}">${nomeE[c.e]}</span></td><td>${esc(c.sinal)}</td><td>${c.os.map(o=>o.n).join(', ')||'—'}</td><td>${c.e==='res'?'—':tempo(c.dias)}</td></tr>`).join('')+`</tbody></table>`;
-  aplicaPersona();
+}
+function lista(){
+  document.getElementById('vista-lista').innerHTML=`<table class="tabela"><thead><tr><th>Usina</th><th>Cliente</th><th>Estado</th><th>Sinal</th><th>OS</th><th>Responsável</th><th>Há</th></tr></thead><tbody>`+
+    V.map(c=>`<tr data-caso="${c.id}"><td>${esc(c.u)}</td><td>${esc(c.cli)}</td><td><span class="q-st q-st--${c.e==='des'?'des':c.sev}">${NOME_E[c.e]}</span></td><td>${esc(c.sinal)}</td><td>${c.os.map(o=>o.n).join(', ')||'—'}</td><td>${esc(c.resp||'—')}</td><td>${c.e==='res'||c.e==='des'?'—':tempo(c.dias)}</td></tr>`).join('')+`</tbody></table>`;
+}
+function mostraVisao(){
+  document.querySelectorAll('[data-visao]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.visao===visao));
+  document.getElementById('vista-quadro').hidden=visao!=='quadro';
+  document.getElementById('vista-lista').hidden=visao!=='lista';
+  document.getElementById('f_visao').value=visao;
+  etiquetas();
 }
 
 // ── o gráfico do que o robô viu (30 dias, de exemplo) ──
@@ -357,7 +412,7 @@ function grafico(tipo,ini){
   if(i0>=0) faixa=`<rect x="${x(i0)}" y="4" width="${x(29)-x(i0)}" height="${H-12}" fill="var(--critico-a12)"/><text x="${x(i0)+6}" y="16" font-size="10" fill="var(--critico)" font-family="Poppins">IPOA sem leitura</text>`;
   return `<div class="grafico"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="IPOA, GHI e satélite nos últimos 30 dias">${faixa}
     <line x1="6" y1="${y(0)}" x2="${W-6}" y2="${y(0)}" stroke="var(--linha)"/>${linha(sat,'--info',1)}${linha(ghi,'--serie-etm')}${linha(ipoa,'--verde-texto')}</svg>
-    <div class="legenda"><span><i style="background:var(--verde-texto)"></i>IPOA da ETM</span><span><i style="background:var(--serie-etm)"></i>GHI da ETM</span><span><i style="background:var(--info)"></i>GHI do satélite (SARAH-3)</span><span>kWh/m² por dia · 30 dias</span></div></div>`;
+    <div class="legenda"><span><i style="background:var(--verde-texto)"></i>IPOA da ETM</span><span><i style="background:var(--serie-etm)"></i>GHI da ETM</span><span><i style="background:var(--info)"></i>GHI do satélite (INPE)</span><span>kWh/m² por dia · 30 dias</span></div></div>`;
 }
 
 // ── a linha do tempo ──
@@ -388,12 +443,13 @@ const TL={
 };
 function tlPadrao(c){
   const t=[{ciclo:'Ciclo 1 · aberto há '+tempo(c.dias)}];
-  if(c.e==='con') t.push({k:'',q:'Hoje 06:00 · <b>Robô</b> · conferência',x:c.sinal});
+  if(c.e==='des') t.push({k:'',q:'<b>Analista</b> · descartou · não sugerir esta regra por 30 dias',x:esc(c.motivo)});
+  if(c.e==='con') t.push({k:'',q:'Hoje 06:00 · <b>Robô</b> · conferência',x:esc(c.sinal)});
   if(c.rep) t.push({k:'volta',q:'01/12 06:00 · <b>Robô</b> · conferência reprovou',x:'PR médio 41,2% (abaixo de 50%) em 5 dias. Voltou para Em tratamento.'});
   if(c.diag) t.push({k:'',q:'<b>Analista de ETM</b> · diagnóstico',x:esc(c.diag)});
-  if(c.dem) t.push({k:'dem',q:'<b>Analista</b> → <b>Analista da Performance</b> · demanda',x:esc(c.dem)+' · aberta'});
+  if(c.dem) t.push({k:'dem',q:'<b>Analista</b> → <b>Analista de ETM</b> · demanda',x:esc(c.dem)+' · aberta'});
   [...c.os].reverse().forEach(o=>t.push({k:'os',q:(o.filha?'<b>Analista de ETM</b> · OS filha criada':'<b>Analista</b> · OS pai criada'),x:`<code>${o.n}</code> ${esc(o.d)} · ${esc(o.st)}`}));
-  if(c.e!=='sug') t.push({k:'',q:'<b>Analista</b> · confirmou',x:'Problema confirmado na ESTM1'});
+  if(c.e!=='sug'&&c.e!=='des') t.push({k:'',q:'<b>Analista</b> · confirmou',x:'Problema confirmado na ESTM1'});
   t.push({k:c.orig==='Robô'?'robo':'',q:(c.orig==='Robô'?'<b>Robô</b> · sugeriu':'<b>Supervisor</b> · apontou'),x:esc(c.sinal)});
   return t;
 }
@@ -407,67 +463,75 @@ function linhaDoTempo(c){
   return h+(aberto?'</ul>':'');
 }
 
+// ── a gaveta do caso (a q-det do Quadro: o eyebrow, o título, os fatos e as seções) ──
+const det=document.getElementById('q-det');
 function abrirCaso(id){
   const c=C.find(x=>x.id==id); if(!c) return;
-  const e=ESTADOS.find(s=>s.id===c.e);
-  const st=c.e==='res'?'ok':c.e==='sug'?'info':c.sev==='crit'?'critico':c.sev==='ok'?'ok':'alerta';
-  let chips=`<span class="gc-status gc-status--${st}">${e.nome}</span>`;
+  let chips=`<span class="q-st q-st--${c.sev}">${SEV[c.sev]}</span>`;
   if(c.voltou) chips+=`<span class="tag volta"><i class="ph ph-arrow-counter-clockwise"></i>Voltou ${c.voltou}×</span>`;
   if(c.sat) chips+=`<span class="tag sat"><i class="ph ph-globe-hemisphere-west"></i>${esc(c.sat)}</span>`;
   if(c.diag) chips+=`<span class="tag">Diagnóstico: ${esc(c.diag)}</span>`;
+  const pais=c.os.filter(o=>!o.filha).length, filhas=c.os.length-pais;
+  const fatos=[['Estado',NOME_E[c.e]],['ETM','ESTM1'],['OS',c.os.length?`${pais} pai${filhas?` · ${filhas} ${filhas>1?'filhas':'filha'}`:''}`:'Nenhuma'],
+    ['Responsável',c.resp||'Sem responsável'],c.e==='res'?['Resolvido em',c.fim]:['Aberto há',tempo(c.dias),c.e!=='des'&&c.dias>=30]];
   const ac=[];
-  if(c.e==='sug'){ac.push(`<button class="gc-btn gc-btn--primario" data-pode="confirmar" data-confirmar="${c.id}">Confirmar e abrir a OS pai</button>`,`<button class="gc-btn gc-btn--contorno" data-pode="descartar" data-descartar="${c.id}">Não é falha</button>`);}
-  else if(c.e!=='res'){ac.push(`<button class="gc-btn gc-btn--primario" data-pode="filha" data-mk="Abre o Criar OS com a OS pai do caso já marcada">Criar OS filha</button>`,
-    `<button class="gc-btn gc-btn--contorno" data-pode="os" data-mk="Liga ao caso uma OS que já existe no Fracttal (outra OS pai)">Ligar outra OS</button>`,
-    `<button class="gc-btn gc-btn--contorno" data-pode="diag" data-mk="Escolhe o diagnóstico (a lista das marcações de hoje)">Diagnóstico</button>`,
-    `<button class="gc-btn gc-btn--contorno" data-pode="estado" data-mk="Encerra o caso como resolvido, com o comentário obrigatório">Resolver</button>`);}
-  else ac.push(`<button class="gc-btn gc-btn--contorno" data-pode="estado" data-mk="Reabre o caso: começa um ciclo novo e a história fica">Reabrir</button>`);
-  ac.push(`<button class="gc-btn gc-btn--contorno" data-mk="A Nova demanda da Caixa de entrada, com o caso e as OS dele ligados">Nova demanda</button>`,
-          `<button class="gc-btn gc-btn--fantasma" data-mk="Baixa a planilha deste caso: o resumo, as OS e a linha do tempo"><i class="ph ph-download-simple"></i>Exportar o caso</button>`);
-  const osH=c.os.length?`<ul class="os-arvore">${c.os.map(o=>`<li class="${o.filha?'filha':''}"><span class="num">${o.n}</span><span class="desc">${esc(o.d)}<small>${o.filha?'OS filha':'OS pai'}</small></span><span class="gc-status gc-status--${o.st==='Concluída'?'ok':'info'}">${esc(o.st)}</span></li>`).join('')}</ul>`
-                    :`<p class="mudo" style="margin:0;font-size:13px">Nenhuma OS ainda. Quem confirma o problema abre a OS pai.</p>`;
+  if(c.e==='sug'){ac.push(`<button class="gc-btn gc-btn--primario" type="button" data-pode="confirmar" data-confirmar="${c.id}">Confirmar e abrir a OS pai</button>`,`<button class="gc-btn gc-btn--contorno" type="button" data-pode="descartar" data-descartar="${c.id}">Não é falha</button>`);}
+  else if(c.e!=='res'&&c.e!=='des'){ac.push(`<button class="gc-btn gc-btn--primario" type="button" data-pode="filha" data-mk="Abre o Criar OS com a OS pai do caso já marcada">Criar OS filha</button>`,
+    `<button class="gc-btn gc-btn--contorno" type="button" data-pode="os" data-mk="Liga ao caso uma OS que já existe no Fracttal (outra OS pai)">Ligar outra OS</button>`,
+    `<button class="gc-btn gc-btn--contorno" type="button" data-pode="diag" data-mk="Escolhe o diagnóstico (a lista das marcações de hoje)">Diagnóstico</button>`,
+    `<button class="gc-btn gc-btn--contorno" type="button" data-pode="estado" data-mk="Encerra o caso como resolvido, com o comentário obrigatório">Resolver</button>`);}
+  else if(c.e==='res') ac.push(`<button class="gc-btn gc-btn--contorno" type="button" data-pode="estado" data-mk="Reabre o caso: começa um ciclo novo e a história fica">Reabrir</button>`);
+  ac.push(`<button class="gc-btn gc-btn--contorno" type="button" data-mk="A Nova demanda da Caixa de entrada, com o caso e as OS dele ligados">Nova demanda</button>`,
+          `<button class="gc-btn gc-btn--fantasma" type="button" data-mk="Baixa a planilha deste caso: o resumo, as OS e a linha do tempo"><i class="ph ph-download-simple"></i>Exportar o caso</button>`);
+  const osH=c.os.length?`<ul class="os-arvore">${c.os.map(o=>`<li class="${o.filha?'filha':''}"><span class="num">${o.n}</span><span class="desc">${esc(o.d)}<small>${o.filha?'OS filha':'OS pai'}</small></span><span class="q-st q-st--${o.st==='Concluída'?'ok':'info'}">${esc(o.st)}</span></li>`).join('')}</ul>`
+                    :`<p class="q-nota" style="margin:0">Nenhuma OS ainda. Quem confirma o problema abre a OS pai.</p>`;
   const alvo=['O caso (sem OS)',...c.os.map(o=>'OS '+o.n)];
-  document.getElementById('gaveta').innerHTML=`<button class="g-fechar" type="button" aria-label="Fechar" data-fechar>×</button>
-    <div class="g-cab"><h2>${esc(c.u)}</h2><p>${esc(c.cli)} · ESTM1 · Estação Meteorológica · caso aberto há ${tempo(c.dias)}</p><div class="linha">${chips}</div></div>
+  det.querySelector('[data-det-corpo]').innerHTML=`<p class="gc-eyebrow">Caso de ETM · ${esc(c.cli)}</p>
+    <h2 class="q-det-titulo" id="q-det-titulo">${esc(c.u)}</h2>
+    <div class="g-linha">${chips}</div>
+    <div class="q-fatos">${fatos.map(f=>`<div><span>${f[0]}</span><b${f[2]?' class="q-mal"':''}>${esc(f[1])}</b></div>`).join('')}</div>
     <div class="g-acoes">${ac.join('')}</div>
     <h3>${c.orig==='Robô'?'O que o robô viu':'O que foi apontado'}</h3><p class="g-sinal">${esc(c.sinal)}<small>${c.regra?'Regra: '+esc(c.regra)+' · ':''}dados do ${c.cli==='Thopen'?'BD_Thopen':'BD_Performance'} no PG</small></p>${grafico(c.graf,Math.max(0,30-(VZ[c.u]||22)))}
-    <h3>OS do caso <span class="n">${c.os.length}</span></h3>${osH}
+    <h3>OS do caso · ${c.os.length}</h3>${osH}
     <h3>Linha do tempo</h3>
-    <div class="comentar"><label class="campo"><span>Comentar em</span><input list="dl-alvo" value="${alvo[0]}"></label><datalist id="dl-alvo">${alvo.map(a=>`<option>${a}</option>`).join('')}</datalist><span></span>
-      <textarea class="campo-t" placeholder="Escreva o comentário (o da OS também vai para a nota dela no Fracttal)" style="box-sizing:border-box;width:100%;min-height:64px;padding:8px 10px;border:1px solid var(--linha-forte);border-radius:var(--raio-controle);background:var(--fundo);color:var(--tinta);font:400 13px var(--font-sans)"></textarea>
-      <button class="gc-btn gc-btn--primario" data-mk="Comentário gravado na linha do tempo">Comentar</button></div>
+    <div class="comentar"><label class="campo"><span>Comentar em</span><input list="dl-alvo" value="${alvo[0]}"></label><datalist id="dl-alvo">${alvo.map(a=>`<option>${a}</option>`).join('')}</datalist>
+      <textarea placeholder="Escreva o comentário (o da OS também vai para a nota dela no Fracttal)"></textarea>
+      <button class="gc-btn gc-btn--primario" type="button" data-mk="Comentário gravado na linha do tempo">Comentar</button></div>
     ${linhaDoTempo(c)}`;
-  document.getElementById('gaveta').hidden=false; document.getElementById('veu').hidden=false;
   aplicaPersona();
+  if(!det.open) det.showModal();
+  det.querySelector('.q-det-corpo').scrollTop=0;
 }
-function fecharGaveta(){document.getElementById('gaveta').hidden=true;document.getElementById('veu').hidden=true}
 
 function aplicaPersona(){document.querySelectorAll('[data-pode]').forEach(el=>el.hidden=!pode(el.dataset.pode));}
-function aviso(t){const a=document.getElementById('aviso');a.textContent='No Nexus: '+t;a.hidden=false;clearTimeout(aviso.t);aviso.t=setTimeout(()=>a.hidden=true,2600)}
-function janela(id,on){document.getElementById(id).hidden=!on}
+function aviso(t){const a=document.getElementById('aviso');a.textContent='No Nexus: '+t;if(a.matches(':popover-open'))a.hidePopover();a.showPopover();clearTimeout(aviso.t);aviso.t=setTimeout(()=>a.hidePopover(),2600)}
+const janela=id=>document.getElementById(id).showModal();
 
 document.addEventListener('click',ev=>{
-  const t=ev.target.closest('[data-persona],[data-visao],[data-confirmar],[data-descartar],[data-caso],[data-fechar],[data-fecha],[data-mk],[data-exp],[data-ir],#bt-filtros,#bt-exportar,#bt-apontar,#veu');
-  if(!t){document.getElementById('menu-exportar').hidden=true;return}
+  const t=ev.target.closest('[data-persona],[data-visao],[data-confirmar],[data-descartar],[data-caso],[data-det-fechar],[data-fecha],[data-mk],[data-exp],#bt-exportar,#bt-apontar');
+  const menu=document.getElementById('menu-exportar');
+  if(!t||t.id!=='bt-exportar'){menu.hidden=true;document.getElementById('bt-exportar').setAttribute('aria-expanded','false')}
+  if(!t){if(ev.target===det)det.close();return}
   if(t.dataset.persona){persona=t.dataset.persona;document.querySelectorAll('[data-persona]').forEach(b=>b.setAttribute('aria-pressed',b===t));aplicaPersona();return}
-  if(t.dataset.visao){document.querySelectorAll('[data-visao]').forEach(b=>b.setAttribute('aria-pressed',b===t));document.getElementById('vista-quadro').hidden=t.dataset.visao!=='quadro';document.getElementById('vista-lista').hidden=t.dataset.visao!=='lista';return}
-  if(t.dataset.confirmar){ev.stopPropagation();const c=C.find(x=>x.id==t.dataset.confirmar);document.getElementById('j-confirmar-d').textContent=c.u+' · '+c.cli;document.getElementById('j-etm').value='ESTM1 · Estação Meteorológica';document.getElementById('j-texto').value=c.sinal;janela('j-confirmar',1);return}
-  if(t.dataset.descartar){ev.stopPropagation();janela('j-descartar',1);return}
-  if(t.dataset.fecha!==undefined){t.closest('.janela').hidden=true;return}
-  if(t.dataset.mk){aviso(t.dataset.mk);const j=t.closest('.janela');if(j)j.hidden=true;return}
-  if(t.dataset.exp){aviso('baixa a planilha "'+t.dataset.exp+'"');document.getElementById('menu-exportar').hidden=true;return}
-  if(t.dataset.ir){document.getElementById('col-'+t.dataset.ir).scrollIntoView({block:'start'});return}
-  if(t.id==='bt-filtros'){const p=document.getElementById('painel-filtros');p.hidden=!p.hidden;return}
-  if(t.id==='bt-exportar'){const m=document.getElementById('menu-exportar');m.hidden=!m.hidden;return}
-  if(t.id==='bt-apontar'){janela('j-apontar',1);return}
-  if(t.dataset.fechar!==undefined||t.id==='veu'){fecharGaveta();return}
+  if(t.dataset.visao){visao=t.dataset.visao;mostraVisao();return}
+  if(t.dataset.confirmar){const c=C.find(x=>x.id==t.dataset.confirmar);document.getElementById('j-confirmar-d').textContent=c.u+' · '+c.cli;document.getElementById('j-etm').value='ESTM1 · Estação Meteorológica';document.getElementById('j-texto').value=c.sinal;janela('j-confirmar');return}
+  if(t.dataset.descartar){janela('j-descartar');return}
+  if(t.dataset.fecha!==undefined){t.closest('dialog').close();return}
+  if(t.dataset.mk){aviso(t.dataset.mk);const j=t.closest('.j-dlg');if(j)j.close();return}
+  if(t.dataset.exp){aviso('baixa a planilha "'+t.dataset.exp+'" com os filtros da tela');return}
+  if(t.id==='bt-exportar'){menu.hidden=!menu.hidden;t.setAttribute('aria-expanded',String(!menu.hidden));return}
+  if(t.id==='bt-apontar'){janela('j-apontar');return}
+  if(t.dataset.detFechar!==undefined){det.close();return}
   if(t.dataset.caso){abrirCaso(t.dataset.caso);return}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){fecharGaveta();document.querySelectorAll('.janela').forEach(j=>j.hidden=true)}
-  if(e.key==='Enter'&&e.target.matches('.cartao'))abrirCaso(e.target.dataset.caso)});
-document.getElementById('q').addEventListener('input',quadro);
-document.getElementById('dl-usinas').innerHTML=C.map(c=>`<option>${esc(c.u)}</option>`).join('');
-numeros(); quadro();
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){document.getElementById('menu-exportar').hidden=true}
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches('.q-cartao')){e.preventDefault();abrirCaso(e.target.dataset.caso)}});
+document.getElementById('dl-usinas').innerHTML=C.filter(c=>c.e!=='des').map(c=>`<option>${esc(c.u)}</option>`).join('');
+
+montaFiltros(); parecer(); conta(); quadro(); lista(); mostraVisao();
 </script>
+<!-- o comportamento dos filtros é o do Quadro da semana, sem cópia: lê o #qf_dados que o script acima montou -->
+<script src="../../nexus/static/pcm-quadro-filtros.js"></script>
 </body>
 </html>
