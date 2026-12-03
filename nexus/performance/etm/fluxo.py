@@ -7,8 +7,10 @@ servidor refaz a conta com esta ao gravar, porque o que vale é o que o servidor
 no mesmo trabalho; o teste compara os dois nas 25 combinações.
 """
 
-# "des" (descartado) é estado, mas não é coluna: sai do quadro.
-ESTADOS = ("sug", "abe", "tra", "con", "res", "des")
+from ...dados.dominios import ESTADOS_CASO_ETM
+
+# Os estados vêm do domínio (uma fonte só, a mesma do livro). "des" (descartado) é estado, mas não é coluna: sai do quadro.
+ESTADOS = ESTADOS_CASO_ETM
 COLUNAS = ("sug", "abe", "tra", "con", "res")
 
 NOME = {"sug": "Sugerido", "abe": "Aberto", "tra": "Em tratamento", "con": "Em conferência", "res": "Resolvido",
