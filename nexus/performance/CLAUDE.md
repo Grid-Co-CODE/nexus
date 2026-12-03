@@ -9,7 +9,7 @@ Plataforma de Performance (repositório PerformancePainel) continua o motor e de
 gravação, dentro de uma moldura (iframe) do Nexus. Nada da plataforma passa pelo processo do Nexus (a ponte passava): o
 navegador fala com cada sistema.
 
-- **O mapa** (`porta.py`, `MAPA`): as 16 telas, `torre · tela -> caminho na plataforma`. Fonte única: o Nexus é o dono;
+- **O mapa** (`porta.py`, `MAPA`): as 12 telas (assinatura `a367b456b4b85a40`, desde 03/12/2026), `torre · tela -> caminho na plataforma`. Fonte única: o Nexus é o dono;
   a plataforma tem a cópia em `plataforma/porta_nexus.py`. Os dois comparam o mesmo texto canônico
   (`texto_canonico_do_mapa`; `tests/test_porta_mapa.py` aqui e o teste da porta lá): mudou um, muda o outro e o texto dos
   dois testes. Com `PLATAFORMA_REPO=<clone do PerformancePainel>` o teste daqui abre o módulo de lá e compara o mapa, a
@@ -19,13 +19,10 @@ navegador fala com cada sistema.
 
   | torre · tela | plataforma |
   |---|---|
-  | performance · `tempo-real` | `/tempo-real` (e `/tempo-real/<fonte>`, `/monitor`) |
-  | performance · `noc` | `/painel` |
-  | performance · `diagnostico` | `/painel/usina/<id>`, pelo seletor de usina |
-  | performance · `strings-trackers` | `/painel/falhas` |
-  | performance · `gerencial` e `disponibilidade` | `/gerencial` e `/gerencial/disponibilidade` |
+  | performance · `sala-de-controle` (16/11/2026) | `/painel/sala-de-controle` |
+  | performance · `analise-das-usinas` (25/11/2026) | `/painel/analise-das-usinas` |
+  | performance · `gerencial` | `/gerencial` |
   | relatorios · `relatorio`, `relatorio-semanal` e `potencia-ativa` (pela Central de emissão, 13/10/2026) | `/relatorio`, `/relatorio/semanal` e `/relatorio/potencia-ativa` |
-  | performance · `gemeo` | `/gemeo/` (e tudo debaixo dele) |
   | performance · `monitor-ronda` (o item "Rondas de Trackers") | `/ronda/monitor` |
   | performance · `comentarios` (03/11/2026) | `/painel/comentarios`: todos os comentários das usinas, com busca e filtro de usina, autor e período, responder e apagar dali |
   | cos · `acompanhamento` | `/cos` |
@@ -34,6 +31,16 @@ navegador fala com cada sistema.
   | base · `de-para-equipamentos` (só admin, 11/10/2026) | `/admin/de-para`: como cada usina de cada fonte se liga ao cadastro, e o editor (ponte pelo id, nome de cada inversor) |
 
   Os ids que já existiam no menu não mudaram (viraram endereço). Clima e risco (hoje na Usinas 360°) e as ETMs são do Nexus e ficam fora.
+  **As telas antigas saíram em 03/12/2026** (Levi: "Tempo real virou sala de controle [...] Painel NOC, diagnóstico e
+  disponibilidade virou análise das usinas. E strings e trackers também foi para a sala de controle [...] E o gêmeo
+  digital também"): `tempo-real`, `strings-trackers` e `gemeo` vão para a Sala de controle; `noc`, `diagnostico` e
+  `disponibilidade`, para a Análise das usinas. Saíram do mapa (dos dois lados), do menu e de Base → Acessos; o endereço
+  antigo `/t/performance/<id>` responde 308 para a tela nova (`telas_que_mudaram` na torre: uma rota fixa por endereço,
+  porque o placeholder `/<tela_id>` vencia um `<any(...)>` e dava 404) e a marca antiga do setor vale para a nova
+  (`setor_telas.RENOMEADAS`). Com elas saíram o seletor de usina do Diagnóstico, o modo TV do Painel NOC e a reserva do
+  Tempo real pela ponte de 04/10 (ver abaixo). Hoje nenhuma tela do mapa tem `<x>` no caminho (`porta.concreto` e a regra
+  do ponto codificado ficam, provadas com uma tela de mentira em `tests/test_porta_mapa.py`). A Sala segue abrindo
+  `/painel/falhas` por dentro: a sessão da plataforma não se limita ao mapa, só a entrada do passe.
   **Abas numa tela de moldura (14/10/2026):** `registrar_molduras(..., abas={tela: {"primeira", "outras"}})` põe a tela da
   plataforma como 1ª aba e páginas do Nexus ao lado (`?aba=<id>`), com as mesmas abas no topo (`gc-subabas`). Hoje só as
   Chaves das fontes: "Fontes da Performance" (o /tokens) e "Nexus" (as Chaves do Nexus, `nexus/auth/chaves.py`).
@@ -65,11 +72,10 @@ navegador fala com cada sistema.
   `admin@nexus.invalid` (domínio que não existe); com `PLATAFORMA_ANALISTAS=*` ele entra como analista.
 - **A tela** (`nexus/torres/moldura.py`, `registrar_molduras`): uma view por item do mapa, nas torres Performance, COS e
   Base; o template `performance/moldura.html` (a moldura ocupando a tela, o padrão `.conteudo--moldura`; sem a faixa "<tela> ·
-  Plataforma de Performance" desde 13/10/2026, Levi: "suma esse 2° cabeçalho": a faixa só nasce com controle, hoje o
-  seletor de usina do Diagnóstico) e o
-  `nexus/static/porta.js`. A página traz o formulário escondido (alvo = a moldura; o `porta.js` o envia ao carregar; sem
-  JavaScript, o botão "Abrir") e sai com `Cache-Control: no-store` (o passe vale 60 s e uma vez: voltar pelo navegador
-  gera outro). A plataforma confere, abre a sessão DELA (12 h) e responde 303 para a tela, no modo Nexus.
+  Plataforma de Performance" desde 13/10/2026, Levi: "suma esse 2° cabeçalho"; a faixa com o seletor de usina do
+  Diagnóstico saiu com ele em 03/12/2026) e o `nexus/static/porta.js`. A página traz o formulário escondido (alvo = a
+  moldura; o `porta.js` o envia ao carregar; sem JavaScript, o botão "Abrir") e sai com `Cache-Control: no-store` (o
+  passe vale 60 s e uma vez: voltar pelo navegador gera outro). A plataforma confere, abre a sessão DELA (12 h) e responde 303 para a tela, no modo Nexus.
 - **Os responsáveis para a Visão gerencial (12/10/2026**, Levi: "Quero um filtro de responsável -> Visão gerencial"): a
   tela da plataforma pede `{tipo: "nexus:pede-responsaveis"}` e o `porta.js` responde à moldura (só ela, só a mesma
   origem) `{tipo: "nexus:responsaveis", mapa}`, com o mapa que a página trouxe em `dados.responsaveis`
@@ -86,8 +92,8 @@ navegador fala com cada sistema.
   que ter essa opção, é só Nexus e já era!"): a faixa não oferece a tela fora da moldura. Abrir com `?p=` (F5, favorito): do
   mapa e do item, abre ali; de OUTRO item, 302 para o item dono; fora do mapa, a tela padrão do item (spec 7).
 - **A sessão da plataforma vence em 12 h e a moldura a renova** (auditoria A5 da porta única, 10/10/2026). O caso: a
-  sessão que o passe abre vale 12 h fixas (`SESSAO_DO_PASSE_S` da plataforma); depois, o `/api/macro` do Painel NOC dava
-  401 e o painel, que relê a cada 60 s, desenhava "Energia perdida 0,0 MWh", número falso numa tela de NOC ou de TV. O
+  sessão que o passe abre vale 12 h fixas (`SESSAO_DO_PASSE_S` da plataforma); depois, o `/api/macro` do Painel NOC (que
+  saiu em 03/12/2026) dava 401 e o painel, que relê a cada 60 s, desenhava "Energia perdida 0,0 MWh", número falso. O
   protocolo combinado entre os dois lados (mude nos dois juntos):
   - a página da plataforma em modo Nexus, ao receber 401 numa chamada de dado, manda à moldura
     `postMessage({tipo: "nexus:sessao-vencida", caminho: location.pathname + location.search}, <origem do Nexus>)`;
@@ -96,92 +102,36 @@ navegador fala com cada sistema.
     mapa (o `/login` dela): reabre o último que a moldura avisou. **No máximo 1 vez a cada 60 s**: se vencer de novo logo
     depois, a faixa de alerta manda clicar no item do menu (sem laço);
   - com a aba aberta, a cada 11 h (pelo relógio de parede, conferido a cada minuto e ao voltar à aba: um `setTimeout`
-    atrasa com o computador dormindo) o passe novo vai por `fetch` a `/painel/nexus/entrar` (o 303 não é seguido, como no
-    Diagnóstico) e a plataforma abre outra sessão de 12 h, sem recarregar a tela; falhou, tenta em 10 min;
+    atrasa com o computador dormindo) o passe novo vai por `fetch` a `/painel/nexus/entrar` (o 303 não é seguido) e a
+    plataforma abre outra sessão de 12 h, sem recarregar a tela; falhou, tenta em 10 min;
   - a rota do passe novo (`moldura._passe_novo`, uma por item, só POST, dentro de `/t/*` para o Caddy da raiz mandá-la ao
     Nexus): o mesmo passe da abertura (60 s, uso único, quem está logado) para qualquer caminho do MAPA (a moldura pode ter
-    ido do Painel NOC ao diagnóstico de uma usina); Chaves das fontes só para admin; 400 fora do mapa, 404 sem a chave, 403
+    ido de uma tela a outra por dentro); Chaves das fontes só para admin; 400 fora do mapa, 404 sem a chave, 403
     de outro site (`Sec-Fetch-Site` só `same-origin`; sem ele, o `Origin` deste host), `Cache-Control: no-store`. Sessão
     do Nexus encerrada: o portão responde antes (401 em JSON, ou o salto ao Entrar) e o `porta.js` leva a JANELA ao
     login (`nexusEntrarDeNovo`), que volta para a mesma tela.
-- **Diagnóstico:** sem `?p=` a página mostra o seletor e "Escolha uma usina". A lista vem da PLATAFORMA, pelo navegador
-  (o processo do Nexus não busca): o mesmo `/api/macro` e `/api/gerencial` do Painel NOC, com a regra dele (o `FMAP` e o
-  `drillUrl` de `painel_portfolio.html`, copiados no `porta.js`: a usina de fonte ao vivo abre com `?fonte=`, a que só
-  existe no Gerencial abre com `?hist=1`; mudou lá, muda aqui e no `tests/test_porta_js.py`; a Alves Lima — Morada Nova,
-  no `/api/macro` desde 19/10/2026 — abre como a SEMP, `pv`). Sem a sessão da plataforma
-  (401), o `porta.js` abre a sessão por `fetch` com um passe próprio da página (`passe_lista`, destino `/painel`, o 303
-  não é seguido) e lê de novo. Escolher a usina recarrega a página do Nexus com `?p=/painel/usina/<id>?...` (passe novo
-  para aquele destino).
-  **A lista de problemas é da plataforma** (a tela dona): desde 27/10/2026 ela separa "Sem tratamento" (na frente) e
-  "Explicado / em tratamento" (recolhido: OS de desligamento/religamento no período ou chamado de garantia aberto, com
-  causa, prova, desde e ação). Regra e fontes em `plataforma/CLAUDE.md`, seção "Diagnóstico: o que já tem tratamento"; o
-  dado de chamado é o livro `nexus_chamados · fato_chamado` daqui. Nada muda no Nexus: o mapa e o passe são os mesmos.
-- **Modo TV do Painel NOC** (11/10/2026; Levi: "onde eu quiser que tenha TV já deixe um botão de TV, no caso só mapa e
-  NOC mesmo! não precisa de conta fixa"). Só o Painel NOC e o Mapa de risco (o dele está na seção do Mapa) têm TV:
-  `registrar_molduras(bp, TORRE, ..., tv={"noc"})` marca a tela (`moldura.COM_TV`); tela nova com TV entra nesse
-  conjunto, sem mexer no mapa nem no texto canônico. No topo do Nexus, ao lado do Tema (o bloco `topo_acoes` do
-  `base.html`, desde 13/10/2026: na faixa da moldura ele era uma linha sozinha em cima da barra do NOC, o 2º cabeçalho que
-  saiu; no celular ele some), o botão "Modo TV" leva a `/t/performance/noc?tv=1`, com o `?p=` do caminho aberto. O
-  `?tv=1` responde `performance/moldura_tv.html`: sem a casca (sem menu e sem topo, o guarda anti-moldura e o tema como
-  na casca), a moldura em 100vw x 100vh sem rolagem e o MESMO `porta.js`, com o mesmo passe, a mesma renovação de 11 h e
-  o mesmo `nexus:sessao-vencida`, que cuidam da sessão da PLATAFORMA; a TV fica de pé enquanto valer a sessão do NEXUS
-  de quem a abriu, sem conta fixa (o limite está logo abaixo). Os
-  controles (o nome da tela, "Tela cheia" quando o navegador permite e "Sair do modo TV") aparecem ao abrir e ao mexer
-  o mouse ou apertar uma tecla, e somem em 6 s (Esc esconde); como a moldura cobre a tela, o `porta.js` ouve também o
-  documento da plataforma a cada página que a moldura carrega (mesma origem). Na TV o endereço guarda o `?tv=1`
-  enquanto a moldura fica no Painel NOC (o F5 volta à TV); se ela for ao diagnóstico de uma usina, o endereço fica o da
-  TV e o "Sair" leva à tela de sempre onde a moldura está. Fora da TV, o botão some quando a moldura sai do Painel NOC e
-  volta com ela (`tv` de cada item em `dados.telas`); a página aberta por outro item não tem o botão. Sem `<meta
-  refresh>`: cada recarga seria um passe novo, e quem relê o dado é o próprio NOC (que mantém o último número com a
-  faixa quando a leitura falha); a sessão vencida reabre no máximo 1 vez a cada 60 s. A TV de quem entrou pelo Fracttal
-  confere a sessão a cada 5 minutos como a casca (`_confere_sessao_js.html`) e vai ao login quando ela acaba (o login
-  volta à TV). Nas telas sem TV o `?tv=1` é ignorado.
-  - **O limite da TV: a sessão do Nexus de quem a abriu** (revisão de 11/10/2026). A primeira versão dizia que a
-    renovação de 11 h deixava a TV ligada o dia todo; ela renova só a sessão da PLATAFORMA. Quem entrou pelo Fracttal tem
-    a sessão do Nexus presa ao token dele (`fracttal_exp`, o `exp` do JWT, ~12 h a partir do LOGIN, não da abertura da
-    TV), que o portão confere em TODO pedido (`nexus/auth`, `_fim_do_fracttal`). Nada que a TV faz renova o token: a
-    conferência de 5 min (`/os/_nexus/sessao`) não passa pelo clone, o `vivo_no_fracttal` evita a renovação de propósito
-    e o POST de 11 h vai à rota do passe. O caso: login às 07:00 e TV às 08:00, por volta das 19:00 a conferência leva
-    401 com `sessao_encerrada` e a TV vai a `/entrar?motivo=venceu`, onde fica a noite toda até alguém entrar de novo;
-    com a TV aberta às 18:30, ela dura 30 minutos. Por isso a TV mostra o prazo (`moldura._prazo_da_tv`, no relógio de
-    Brasília, com o dia na frente quando não é hoje): nos controles, "Sessão de <nome> até HH:MM; depois, a TV pede
-    login", e, na última meia hora, o aviso fixo no canto esquerdo de baixo (`#porta-tv-vence`, que o `porta.js` mostra
-    pelo `dados.sessao_vence`, conferido a cada minuto pelo relógio de parede), sem precisar mexer o mouse. O nome, não o
-    e-mail: a TV fica numa sala com gente passando. A senha de administrador não tem esse limite (o POST de 11 h estica o
-    cookie permanente do Nexus) e não mostra prazo, mas é a senha compartilhada, não o login de uma pessoa; a sessão de
-    antes do `fracttal_exp` também não mostra. **Não provado:** se o Fracttal derruba o token quando a mesma pessoa entra
-    noutro aparelho (o `sso.py` do clone diz que o Fracttal aberto noutra aba renova a sessão e mata a cópia); se
-    derrubar, a conferência de 5 min leva a TV ao login antes do prazo. **Decisão do Levi, pendente:** TV 24 h com o
-    login de uma pessoa pede renovar o JWT pelo `/rpc/token` (o `_rpc_try_refresh` do clone) na conferência da TV, o que
-    é regra nova (hoje o Nexus vale enquanto o token valer, de propósito).
-  - Provas: `tests/test_porta_tv.py` (o servidor: o botão, o `?tv=1`, o prazo nos controles e no aviso, o token vencido
-    levando o F5, o passe novo e a conferência de 5 min ao Entrar com `motivo=venceu` e a volta à TV),
-    `tests/test_porta_js.py` (o endereço, o botão, o Sair, os controles e o aviso da última meia hora no node),
-    `tests/test_prefixo.py` (debaixo do `/nexus`); na tela, uma cópia na 5187 com uma plataforma de mentira na mesma
-    origem (11/10/2026: a moldura em 1440 x 860 sem rolagem, os controles somem em 6 s e voltam com o mouse em cima da
-    moldura, o diagnóstico aberto pelo NOC mantém o endereço da TV, o Sair volta à tela com menu, tema claro e escuro).
-    Depois do rebase sobre o b951816 e do prazo (11/10/2026), as páginas geradas pelo cliente de teste num servidor
-    estático: a faixa do NOC com 44 px e o "Modo TV" no canto direito (x 1341 a 1424 em 1440); o prazo nos controles e o
-    aviso do canto sem encostar um no outro em 1024, 1366 e 1440, sem rolagem, no escuro e no claro.
-- **Tempo real:** a visão "Ao vivo" é a moldura. A alternância "Ao vivo | Pelo banco" (spec 5.7) está pronta em
-  `moldura.VISOES_DO_TEMPO_REAL` com a "Pelo banco" em `pronta=False`: só aparece quando a Operação em tempo real
-  (branch `operacao-tempo-real`) entrar, DEPOIS que a Ao vivo estiver no servidor. Até a `NEXUS_SSO_CHAVE` chegar, o
-  Tempo real cai na ponte de 04/10 (a reserva, abaixo), se ela estiver configurada: nada afeta o que funciona hoje.
+- **O modo TV da moldura saiu com o Painel NOC (03/12/2026)**: o `tv=` do `registrar_molduras`, o
+  `performance/moldura_tv.html`, o botão "Modo TV" do topo e os controles do `porta.js`. O `?tv=1` de um favorito antigo
+  abre a tela de sempre. Fica o `moldura._prazo_da_tv` (o prazo da sessão de quem abre a TV, no relógio de Brasília), que
+  o vídeo wall do Mapa de equipe usa: quem entrou pelo Fracttal tem a sessão do Nexus presa ao token dele
+  (`fracttal_exp`, ~12 h a partir do LOGIN, não da abertura da TV), e nada que a TV faz a estica (login às 07:00 e TV
+  às 18:30 = 30 minutos de TV; revisão de 11/10/2026). TV 24 h com o login de uma pessoa pede renovar o JWT pelo
+  `/rpc/token`, regra nova que depende da decisão do Levi. Prova: `tests/test_prazo_da_tv.py`.
 - **Chaves das fontes** (`/tokens`): só admin do Nexus; quem não é recebe 403 com o porquê (como as telas do Cadastro), e
   a plataforma recusa de novo pelo `admin` do passe.
 - **Sem configuração:** sem a chave, com chave curta ou com a `NEXUS_PLATAFORMA_URL` inválida, cada item diz "Performance
   ainda não ligada neste servidor"; o que falta (nunca o valor) só para admin, e no menu as molduras ficam sem o verde
-  (`moldura.SO_COM_A_PORTA` em `telas_com_conteudo`; o Tempo real, que tem a ponte de reserva, segue verde). Revisão
+  (`moldura.SO_COM_A_PORTA` em `telas_com_conteudo`). Revisão
   de 10/10/2026: antes os 12 itens ficavam verdes e o aviso mostrava a variável a qualquer um, técnico inclusive. O
   resto do Nexus segue. A plataforma, sem a chave,
   responde 404 em `/painel/nexus/*`: as duas pontas ficam inertes até a T.I. pôr a MESMA chave nas duas (`DEPLOY.md`,
   seção 7e).
 - **Onde está a plataforma para o navegador** (`base_da_plataforma`): a `NEXUS_PLATAFORMA_URL`, a mesma da ponte. No
   servidor ela FICA `https://app.gridco.com.br` (a mesma origem do Nexus): vazia também serviria à moldura, mas a ponte
-  perderia o endereço e tirar a chave deixaria o Nexus sem Tempo real (revisão de 10/10/2026, DEPLOY 7e). A moldura
+  (a leitura do servidor: de-para, Visão do cliente, sino) perderia o endereço (revisão de 10/10/2026, DEPLOY 7e). A moldura
   **só abre na mesma origem**: a plataforma manda `frame-ancestors 'self'` e o aviso de rota vai só à origem dela. No PC
   as duas cópias ficam atrás da `ferramentas/porta_local.py`, com a URL vazia (`subir_copia_de_prova.py --plataforma
-  ""`). Em outra origem NADA sai do navegador (o `porta.js` não envia o passe nem lê a lista do Diagnóstico, e o Sair
+  ""`). Em outra origem NADA sai do navegador (o `porta.js` não envia o passe, e o Sair
   não faz o POST): só o aviso. E a base em loopback (`http://127.0.0.1:...`, o endereço interno) com o Nexus aberto por
   fora desliga a porta no servidor (`porta.motivo_da_origem`): sem isso o navegador de quem visita mandaria o passe, com o
   e-mail, à própria máquina. http só na máquina local.
@@ -193,13 +143,13 @@ navegador fala com cada sistema.
   entrava, e a sessão do passe de A na plataforma (12 h) seguia valendo para todo acesso direto: o diário gravava A.
 - **A camada da T.I. e o calço do `fetch`:** no servidor, uma camada fora do repositório põe `/nexus` em todo `fetch`
   começado por "/" (`nexus/casca/CLAUDE.md`). Por isso o `porta.js` e o Sair pedem a plataforma por URL COMPLETA
-  (`new URL(..., location.href)`); os endereços da plataforma no HTML (`/painel/nexus/...`, `/tempo-real`...) não são
+  (`new URL(..., location.href)`); os endereços da plataforma no HTML (`/painel/nexus/...`) não são
   caminhos do Nexus e a camada não os toca (`test_a_camada_do_servidor_nao_mexe_nos_enderecos_da_plataforma`).
 - **Prova:** `tests/test_porta_mapa.py` (mapa e passe; com `PLATAFORMA_REPO`, contra a plataforma de verdade),
-  `tests/test_porta_moldura.py` (cada tela nos dois modos, `?p=`, sem login, sem chave, só admin, Tempo real com e sem a
-  chave, Sair), `tests/test_porta_js.py` (no node: o seletor, o item que acende, o endereço, a reabertura pela sessão
-  vencida e a renovação de 11 h, com o relógio da página andando em `tests/porta_pagina_falsa.js`),
-  `tests/test_porta_renovar.py` (a rota do passe novo) e
+  `tests/test_porta_moldura.py` (cada tela nos dois modos, `?p=`, sem login, sem chave, só admin, Sair),
+  `tests/test_porta_js.py` (no node: o item que acende, o endereço, a reabertura pela sessão vencida e a renovação de
+  11 h, com o relógio da página andando em `tests/porta_pagina_falsa.js`), `tests/test_porta_renovar.py` (a rota do
+  passe novo), `tests/test_performance_telas_que_mudaram_03_12.py` (os 308 das telas antigas e a marca em Acessos) e
   `tests/test_prefixo.py::test_com_a_porta_da_performance_ligada_tambem` (o rastreador com a porta ligada; os endereços
   da plataforma escritos de propósito ficam em `Rastreio.da_plataforma`). No navegador: as duas cópias de prova atrás da
   `porta_local.py` (o Nexus com `--prefixo /nexus --plataforma ""` e a plataforma na raiz, as duas com a mesma
@@ -244,20 +194,19 @@ navegador fala com cada sistema.
   - sem a chave: só o Tempo real fica verde no menu; o técnico lê "ainda não ligada" sem o nome da variável e o Tempo
     real dele é a ponte sem a faixa; o admin vê o que falta.
 
-## Ponte para a Plataforma de Performance (04/10/2026): hoje só a reserva do Tempo real
+## Ponte para a Plataforma de Performance (04/10/2026): hoje só a leitura do servidor
 
-Desde a porta única (09/10/2026, acima) a ponte saiu do menu: com a `NEXUS_SSO_CHAVE` o Tempo real abre a moldura. Ela fica no código como a RESERVA do Tempo real enquanto a chave não chega ao servidor, e sai de vez quando a Operação em tempo real entrar (spec 2026-10-09, fase 2).
+A ponte nasceu para mostrar o Tempo real dentro do Nexus (Levi: "tudo da plataforma, só leitura"); desde a porta única
+(09/10/2026) ela era só a RESERVA dele, e saiu da tela com ele em 03/12/2026: a rota `/t/performance/plataforma/<path>`, o
+`performance/tempo_real.html` e o `performance/ponte_erro.html` foram apagados. **O módulo `ponte.py` fica**: é por ele que o
+SERVIDOR do Nexus lê a plataforma com a chave de leitura (`montar_pedido` + `enviar`): o de-para das fontes
+(`cadastro/depara_fontes.py`), a Visão do cliente (`/api/entrada/tempo-real`), a Visão do gestor (`/api/cascata`) e o sino
+da Sala de controle (`/api/sala/novas`). O que só a rota usava (`pode_passar`, `fora_por_api_pv`, `vai_para_login`,
+`ajustar_resposta` e `injetar`, com o visual e o guarda de leitura) segue no módulo, coberto por
+`tests/test_performance_ponte.py`, e pode sair numa faxina quando ninguém mais precisar.
 
-A aba Performance → Tempo real mostra a Entrada e o Monitoramento da própria plataforma (Levi: "tudo da plataforma,
-só leitura", "em paralelo por enquanto"). Fase 1 de cinco para a plataforma morar 100% no Nexus: ver o spec
-`docs/superpowers/specs/2026-10-04-tempo-real-no-nexus-design.md`, seção 10.
-
-- O navegador fala só com o Nexus. `ponte.py` leva o pedido à plataforma com `X-Nexus-Leitura`
-  (`NEXUS_PLATAFORMA_TOKEN` = `NEXUS_LEITURA_TOKEN` da plataforma) e `X-Forwarded-Prefix: /t/performance/plataforma`
-  (com o prefixo em que o Nexus roda na frente: `/nexus/t/performance/plataforma` no servidor; o guarda de leitura usa o
-  mesmo, 09/10/2026).
-  A plataforma devolve as páginas com o prefixo (`_SHIM_PREFIXO` + atributos): a ponte não reescreve HTML, só injeta
-  o visual (`#nexus-visual`) e o guarda (`#nexus-leitura`).
+- `ponte.py` leva o pedido à plataforma com `X-Nexus-Leitura` (`NEXUS_PLATAFORMA_TOKEN` = `NEXUS_LEITURA_TOKEN` da
+  plataforma) e `X-Forwarded-Prefix: /t/performance/plataforma` (o `PREFIXO`, que a plataforma usa nos links).
 - **Só leitura em três camadas:** portão da plataforma (403 com a chave), `pode_passar` aqui, guarda no navegador.
   Os únicos POSTs: `POSTS_DE_CONSULTA` (a mesma lista do `leitura_nexus.py` da plataforma — mudou lá, muda aqui).
 - **Os parâmetros que disparam trabalho saem de todo pedido** (`PARAMETROS_QUE_DISPARAM`: `force`, `forcar`, `run`, `backfill` — a mesma lista do `leitura_nexus.py` da plataforma, que recusa esses nomes com a chave): o "Atualizar" das páginas leria a SunOp na hora (cota). Pelo Nexus, lê-se o que o motor já montou.
@@ -269,7 +218,7 @@ só leitura", "em paralelo por enquanto"). Fase 1 de cinco para a plataforma mor
   plataforma faz o mesmo do lado dela (`leitura_nexus.NEGADOS_API_PV`, mesma lista) e, além disso, não fala com a API PV
   em pedido do Nexus nem monta cache por ele (`instalar_trava_api_pv`, `_swr`, Entrada) — prova com a rede cortada em
   `tests/test_nexus_sem_api_pv.py` da plataforma. Para liberar depois: tirar a rota das DUAS listas.
-- **Caminho com "?" ou "#" é recusado (400)**: o Flask decodifica `%3F`/`%23` dentro do caminho, e a query escondida passaria por fora do filtro. O caminho à plataforma sempre começa com "/" (com `@host` sem barra, a chave iria para outro servidor).
+- **Caminho com "?" ou "#" é recusado** (`montar_pedido` levanta `ValueError`): a query escondida passaria por fora do filtro. O caminho à plataforma sempre começa com "/" (com `@host` sem barra, a chave iria para outro servidor).
 - **Cabeçalhos em qualquer caixa**: `ajustar_resposta` casa por minúsculo e devolve os nomes canônicos; sem isso, um `content-type` minúsculo (Cloudflare, HTTP/2) mandaria o HTML sem o guarda.
 - Não passa `Set-Cookie` nem o cookie do Nexus; tempo-limite 150 s (o drill da API PV leva até 120 s).
 - **No máximo 4 pedidos ao mesmo tempo** (`_VAGAS`, espera de 2 s, depois `Ocupada` → 503 "Ponte ocupada"): cada pedido
@@ -277,46 +226,40 @@ só leitura", "em paralelo por enquanto"). Fase 1 de cinco para a plataforma mor
   A vaga volta num `finally`; uma única `requests.Session` (`_SESSAO`) reaproveita a conexão.
 - **Salto (3xx) só no mesmo servidor, até 3** (`allow_redirects=False` no pedido; `enviar` segue sozinha): o `requests`
   seguiria para qualquer host levando `X-Nexus-Leitura`. Outro esquema/host/porta → `RedirecionamentoRecusado`
-  (`ForaDoAr`); salto para `/login` volta como está e a rota diz "a plataforma recusou a chave" (sem sessão e sem a chave
-  valendo, a plataforma manda o pedido para o login dela). `NEXUS_PLATAFORMA_URL` com `http://` fora de
-  localhost/127.0.0.1/::1 é recusada antes de qualquer rede: a chave iria em texto puro.
+  (`ForaDoAr`); salto para `/login` volta como está (`vai_para_login`: sem sessão e sem a chave valendo, a plataforma
+  manda o pedido para o login dela). `NEXUS_PLATAFORMA_URL` com `http://` fora de localhost/127.0.0.1/::1 não deve ir à
+  rede: a chave iria em texto puro.
   `Location` com `\`, espaço ou controle é recusada (crua, antes do `urljoin`, que engole tabulação) e a origem é
   conferida pela URL que o `requests` vai usar (`Request.prepare()`, lida pelo `urllib3.parse_url` E pelo `urlparse` do
   adaptador do requests 2.34; se os dois discordam, recusa), não pelo `urlsplit`
   (04/10/2026: `//evil.com\@plat/x` passava pelo `urlsplit` e o urllib3 conectava em evil.com, com a chave). URL
   malformada (porta inválida, colchete solto: o `urljoin` do Python 3.14 levanta `ValueError`) é
   `RedirecionamentoRecusado`, nunca `ValueError`/500. A exceção traz o `motivo` (outro servidor, redirecionamentos
-  demais, endereço inválido) e a rota o mostra.
+  demais, endereço inválido).
   **O `requests` lê a Location sozinho no `Session.send`, mesmo com `allow_redirects=False`** (preenche `r._next`): o
   `urlparse` e o `latin1 -> utf8` dele levantam `ValueError` (`UnicodeDecodeError` incluso) DENTRO de `_SESSAO.request`,
   antes de a ponte ver a resposta; `_seguir` captura esse `ValueError` em volta do envio e recusa (502, não 500). A
   ponte relê a Location em UTF-8 como o requests (`encode("latin-1").decode("utf-8")`) antes das travas. **Teste
   de salto com sessão falsa não vê isso** (04/10/2026: os testes passavam e a rota dava 500): use
   `tests/sessao_real_sem_rede.py` (`requests.Session` real com adaptador falso montado, sem rede).
-- **A `NEXUS_PLATAFORMA_URL` é lida do mesmo jeito** (`ponte.origem_configurada`, usada pela rota): barra invertida,
-  espaço ou controle, ou URL que não é http(s), vira a página "Ponte não configurada" sem nenhuma chamada de rede; a
-  regra "http só em localhost/127.0.0.1/::1" usa esquema e host dessa leitura, não do `urlsplit`
+- **A `NEXUS_PLATAFORMA_URL` é lida do mesmo jeito** (`ponte.origem_configurada`): barra invertida, espaço ou controle,
+  ou URL que não é http(s), é recusada (`ValueError`) sem nenhuma chamada de rede; a regra "http só em
+  localhost/127.0.0.1/::1" usa esquema e host dessa leitura, não do `urlsplit`
   (04/10/2026: `http://evil.com\@localhost:5050` parecia localhost e o `requests` ia para evil.com em texto puro).
 - **Falha fechada se a plataforma não cumpre a chave:** resposta 2xx sem `X-Nexus-Leitura-Ok: 1` (cabeçalho que o
-  `_auth_gate` da plataforma só põe quando aceitou a chave) não é mostrada. Plataforma sem `NEXUS_LEITURA_TOKEN` ignora
-  a chave e deixa passar até gravação, e a ponte não tinha como saber.
-- `montar_pedido` recusa (`ValueError`) caminho sem "/" inicial ou com "?"/"#", além do 400 da rota: a regra vale
-  também para quem chamar a função sem passar pela rota.
+  `_auth_gate` da plataforma só põe quando aceitou a chave) não vale. Plataforma sem `NEXUS_LEITURA_TOKEN` ignora a
+  chave e deixa passar até gravação. Quem confere é quem lê (o `enviar` não confere): o de-para, a Visão do cliente e o
+  `sala_novas`, cada um; quem passar a ler pela ponte confere também.
 - Controle de gravação que aparecer na tela (seletor novo na plataforma): acrescentar em `_VISUAL`, com o atributo REAL
   da página (`onclick`, `onchange` ou `oninput`; confira no HTML da plataforma) e só o controle, nunca um contêiner de
   dado. Mesmo sem isso, o guarda não deixa gravar.
 
-## Risco conhecido (fase 1): mesma origem
+## Risco da mesma origem: saiu com a rota (03/12/2026)
 
-O HTML da plataforma roda na origem do Nexus, com a sessão do administrador. O guarda (`#nexus-leitura`) só embrulha
-`fetch`: um script injetado numa página da plataforma (texto de terceiro ou de usuário que chegue ao HTML sem escape)
-poderia usar a sessão do Nexus por outros caminhos (`XMLHttpRequest`, formulário, `window.open`). A correção de verdade é
-servir a ponte em **outra origem** (subdomínio ou porta, cookie próprio), antes do login por pessoa (fase 3). Até lá,
-todo texto de terceiro ou de usuário nas páginas da plataforma passa por `_he`. Levi aceitou o risco por agora
-(04/10/2026); a origem separada entra antes do login por pessoa (fase 3).
-
-Como provar: `tests/test_performance_ponte.py`, `tests/test_torre_performance.py` e, na tela, o Nexus local contra a
-plataforma local — mesmo número do card nos dois no mesmo minuto.
+Enquanto a rota da ponte servia o HTML da plataforma na origem do Nexus, com a sessão do administrador, um script injetado
+numa página dela poderia usar a sessão do Nexus por fora do guarda (`#nexus-leitura` só embrulhava `fetch`); o Levi
+aceitou o risco em 04/10/2026. Desde 03/12/2026 nenhum HTML da plataforma passa pelo Nexus: a moldura da porta única abre
+a plataforma com a sessão dela, e a ponte só lê JSON pelo servidor. Como provar a ponte: `tests/test_performance_ponte.py`.
 
 ## Clima e risco (06/10/2026): alertas públicos por usina, só leitura
 
@@ -766,7 +709,7 @@ Celular ficou fora (Levi, 09/10: "não precisa de no celular, por hora"): nada f
   servidor (as três vêm na página). Os controles aparecem ao mexer o mouse ou apertar uma tecla e somem em 6 s; o cursor some junto.
   O login vale igual (a mesma rota; sem sessão vai para o Entrar e volta), e cada releitura renova o cookie de 12 h do Nexus; quem
   entrou pelo Fracttal cai mesmo assim no fim do token dele, ~12 h depois do LOGIN (o limite do modo TV do Painel NOC, que mostra o
-  prazo; o Mapa ainda não mostra). É o modelo do modo TV do Painel NOC (11/10/2026, seção "Modo TV do Painel NOC", lá em cima).
+  prazo; o Mapa ainda não mostra). Foi o modelo do modo TV do Painel NOC (11/10/2026), que saiu em 03/12/2026.
 
 **O que o mapa não faz, de propósito:** mostrar a coordenada; ilhas oceânicas (o contorno mínimo não as tem: uma usina ali cai em
 "fora deste recorte"); pinça no celular (fora do escopo de 09/10); a NASA POWER no mapa (um pedido por usina, 12 h: só na página da

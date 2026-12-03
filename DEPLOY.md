@@ -384,20 +384,21 @@ da cota). Sem `NEXUS_PREFILTRO`, a leitura segue o `NEXUS_CAMPO_AQUECER`: o serv
 passada, depois do deploy, é a fila inteira (~2.000 OS, ~5 GB baixados do S3 em ~2 h): melhor subir depois das 18h.
 Desligar numa máquina: `NEXUS_PREFILTRO=0`. Conferir: Usinas 360° → Aprovação de OS, "fotos conferidas de N OS".
 
-## 7b. Servidor da PLATAFORMA (app.gridco.com.br): uma linha para ligar o Tempo real
+## 7b. Servidor da PLATAFORMA (app.gridco.com.br): a chave de leitura do Nexus
 
-*Desde 09/10/2026 esta é só a RESERVA do Tempo real: com a porta única ligada (seção 7e) o Tempo real abre a tela da plataforma numa moldura. A `NEXUS_PLATAFORMA_URL` fica como está no servidor (`https://app.gridco.com.br`): é ela que faz esta ponte voltar se a chave sair, e a moldura usa o mesmo endereço.*
+*A tela do Tempo real pela ponte (a reserva da porta única) saiu em 03/12/2026, com o Tempo real. A chave fica: é com ela
+que o SERVIDOR do Nexus lê a plataforma (o de-para das fontes, a Visão do cliente, a Visão do gestor e o sino da Sala de
+controle). A `NEXUS_PLATAFORMA_URL` fica como está no servidor (`https://app.gridco.com.br`): a ponte e a moldura usam o
+mesmo endereço.*
 
-A aba Performance → Tempo real do Nexus mostra a plataforma de Performance por uma chave só de leitura. O Nexus já leva a
-chave; a plataforma precisa da mesma. No pacote vem à parte o arquivo `plataforma-tokens-nexus.txt`, com UMA linha
-`NEXUS_LEITURA_TOKEN=...`: acrescente no `tokens.txt` da raiz da plataforma, no servidor dela, e reinicie a plataforma.
-Conferir: no Nexus, **Performance → Tempo real** abre a Entrada da plataforma (antes disso, a aba diz "A plataforma
-recusou a chave"; o resto do Nexus não depende dela). Pelo Nexus, a API PV fica de fora por enquanto: só o que a
-plataforma já tem guardado.
+O Nexus lê a plataforma de Performance por uma chave só de leitura. O Nexus já leva a chave; a plataforma precisa da
+mesma. No pacote vem à parte o arquivo `plataforma-tokens-nexus.txt`, com UMA linha `NEXUS_LEITURA_TOKEN=...`: acrescente
+no `tokens.txt` da raiz da plataforma, no servidor dela, e reinicie a plataforma. Conferir com o `curl` abaixo. Pelo
+Nexus, a API PV fica de fora por enquanto: só o que a plataforma já tem guardado.
 
 **Os dois valores são iguais e foram trocados em 13/10/2026** (o anterior apareceu numa saída de ferramenta): a
 `NEXUS_PLATAFORMA_TOKEN` do `.env` do Nexus e a `NEXUS_LEITURA_TOKEN` do `tokens.txt` da plataforma. Trocar um sem o
-outro faz a plataforma responder 401 à reserva. Conferir sem mostrar o valor (no servidor):
+outro faz a plataforma responder 401 às leituras do Nexus. Conferir sem mostrar o valor (no servidor):
 
 ```
 T=$(sudo grep '^NEXUS_PLATAFORMA_TOKEN=' /opt/nexus/.env | cut -d= -f2-)
@@ -416,8 +417,8 @@ Nexus: a página do Nexus manda um passe assinado (POST, vale 60 s, uma vez) a `
 abre a sessão dela e mostra a tela. Os dois sistemas continuam onde estão (Nexus em `/nexus`, plataforma na raiz).
 
 **Tudo fica desligado até a T.I. pôr a chave nos DOIS.** Sem ela, no Nexus cada item diz "Performance ainda não ligada
-neste servidor" (o que falta só aparece para admin) e fica como "em construção" no menu, sem o verde; o Tempo real
-segue pela leitura de 04/10 (seção 7b), como hoje. Na plataforma, `/painel/nexus/*` responde 404. O que muda para quem
+neste servidor" (o que falta só aparece para admin) e fica como "em construção" no menu, sem o verde (até 03/12/2026 o
+Tempo real seguia pela leitura de 04/10; saiu com ele). Na plataforma, `/painel/nexus/*` responde 404. O que muda para quem
 usa o Nexus antes da chave: o menu ganha 5 itens novos em construção (Disponibilidade, Relatório semanal, Rondas de
 Trackers, COS · Acompanhamento COS e Base · Chaves das fontes) e o Início conta 5 telas previstas a mais. Na plataforma, nada muda para ninguém.
 
@@ -429,22 +430,21 @@ Trackers, COS · Acompanhamento COS e Base · Chaves das fontes) e o Início con
    ```
 2. No `.env` do **Nexus**: `NEXUS_SSO_CHAVE=<a chave>`. **Não mexa na `NEXUS_PLATAFORMA_URL`**: ela fica
    `https://app.gridco.com.br`, a mesma origem do Nexus, que é onde a moldura abre (vazia também serviria à moldura,
-   mas aí a ponte de 04/10, seção 7b, perde o endereço e a volta do passo 5 deixa o Nexus sem Tempo real). Nunca um
-   endereço interno (`http://127.0.0.1:...`): com ele o Nexus desliga a porta e diz por quê. Com a chave, o Tempo real
-   já é a moldura e a ponte sai do menu. Reinicie: `sudo systemctl restart nexus`.
+   mas aí a leitura do servidor pela ponte, seção 7b, perde o endereço). Nunca um endereço interno
+   (`http://127.0.0.1:...`): com ele o Nexus desliga a porta e diz por quê. Reinicie: `sudo systemctl restart nexus`.
 3. No `.env` (ou `tokens.txt`) da **plataforma**: a MESMA `NEXUS_SSO_CHAVE=<a chave>` e `PLATAFORMA_ANALISTAS=*` (decisão
    do Levi, 09/10: todo login do Nexus entra como analista; restringir depois é trocar o `*` por e-mails). Reinicie a
    plataforma.
 4. Conferir:
    - `curl -s -D - -o /dev/null -X POST https://app.gridco.com.br/painel/nexus/entrar` responde da plataforma
      (`Server: waitress`, com `Via` do Caddy), e não 502 vazio do Caddy: sem passe, 403 com a chave e 404 sem ela;
-   - entrar no Nexus, abrir **Performance → Tempo real**: a Entrada da plataforma aparece dentro do Nexus, sem o menu
-     dela, e o endereço segue o que se abre lá dentro (`?p=...`); **Performance → Diagnóstico** lista as usinas;
+   - entrar no Nexus, abrir **Performance → Sala de controle**: a tela da plataforma aparece dentro do Nexus, sem o menu
+     dela, e o endereço segue o que se abre lá dentro (`?p=...`); **Performance → Análise das usinas** lista as usinas;
    - o Nexus e a plataforma abertos juntos no mesmo navegador sem um derrubar o login do outro (`nexus_sessao` em
      `/nexus`, `session` da plataforma em `/`);
    - **Sair** do Nexus volta ao Entrar e encerra também a sessão aberta na plataforma.
-5. Se algo der errado: tirar a `NEXUS_SSO_CHAVE` dos dois e reiniciar volta tudo ao de antes (o Tempo real volta pela
-   ponte de 04/10, porque a `NEXUS_PLATAFORMA_URL` ficou como estava; revisão de 10/10/2026).
+5. Se algo der errado: tirar a `NEXUS_SSO_CHAVE` dos dois e reiniciar desliga as telas da Performance no Nexus (cada
+   item diz "ainda não ligada"); o resto do Nexus segue. Desde 03/12/2026 não há reserva do Tempo real pela ponte.
 
 Trocar a chave derruba as sessões abertas pelo passe (todos abrem de novo pelo menu), não a senha da plataforma.
 

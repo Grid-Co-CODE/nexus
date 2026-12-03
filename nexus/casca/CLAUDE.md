@@ -9,7 +9,7 @@ Base → Acessos), o tema (escuro ou claro) e o `/saude`. A cadeira saiu em 12/1
 |---|---|
 | `nexus/__init__.py` | `create_app`: lê o `.env`, o cookie `nexus_sessao`, o prefixo, instala o portão e o contexto, descobre as torres |
 | `nexus/prefixo.py` | o caminho em que o Nexus é servido (`NEXUS_PREFIXO`): o middleware, `na_raiz`/`sem_raiz` e o cookie no caminho certo |
-| `nexus/templates/_raiz_js.html` | `window.NEXUS_RAIZ` e `nexusRota()` para o JavaScript, no `<head>` de base, entrar, modo TV e card da OS |
+| `nexus/templates/_raiz_js.html` | `window.NEXUS_RAIZ` e `nexusRota()` para o JavaScript, no `<head>` de base, entrar, vídeo wall e card da OS |
 | `nexus/config.py` | `OBRIGATORIAS` (sem elas o app não sobe e diz qual falta) e `OPCIONAIS` |
 | `nexus/casca/__init__.py` | `/` (Início, só com as torres do setor, e o cartão "Versão no ar"), `/tema` (troca sem JavaScript), `/saude` (`{"commit", "ok"}` e, com um commit esperando a vez de subir, `"espera"`) e o contexto dos templates (menu pelo setor, `setor`, `tema`) |
 | `nexus/casca/versao.py` + `templates/atualizacoes.html` | o cartão "Versão no ar" do Início (a hora do commit, o commit, desde quando está no ar e o commit que espera a vez de subir) e a aba Atualizações (`/?aba=atualizacoes`, só novidade, correção e desempenho, um mês por vez, por dia, com os cartões de commits por pessoa ao lado); seção "Versão no ar e Atualizações" abaixo |
@@ -1358,8 +1358,8 @@ que é uma tela dentro de uma tela!".
   lidas" (só quando há o que marcar); no pé do sino, "Ver tudo na Caixa de entrada". As regras do CSS são `.nt-caixa
   .nt-*`: a `.sino-caixa li a` antiga vencia a `.nt-a` sozinha e empilhava o ícone em cima do texto.
   No celular: o sino na coluna 2, o OS Creator na 3 e o avatar na 4.
-- **A ação da tela no topo:** o bloco `topo_acoes`, antes do sino. Hoje só o "Modo TV" do Painel NOC
-  (`performance/moldura.html`); no celular ele some.
+- **A ação da tela no topo:** o bloco `topo_acoes`, antes do sino. Vazio desde 03/12/2026: o único que o usava, o "Modo
+  TV" do Painel NOC, saiu com a tela (o Painel NOC foi para a Análise das usinas).
 - **O OS Creator dentro do Nexus sem o topo dele:** a ponte (`torres/oscreator/ponte.py`, `_MARCA_NO_NEXUS`) marca com
   `os-no-nexus` a tela logo abaixo do Nexus (a casca, o login, o card da OS) antes de pintar, e o topo some. Aberto sozinho
   no navegador, o OS Creator fica com o topo (é o único lugar com o nome e o "sair").
@@ -1370,9 +1370,9 @@ que é uma tela dentro de uma tela!".
   `/os/api/<x>/criar` (e, desde 13/11/2026, `/os/api/<x>/<y>/criar`: a solicitação à Performance e à Engenharia) que
   responde ok manda `{gc: "os-criada", mensagem, detalhes, falhas}` (a mensagem da inspeção vem do `texto` dela) à página de baixo, que fecha a janela
   e mostra a notificação. O código do OS Creator não muda: quem embrulha o fetch é a ponte.
-- **As telas da Plataforma de Performance sem a faixa** "<tela> · Plataforma de Performance": a faixa só nasce com
-  controle (o seletor de usina do Diagnóstico). Ver `nexus/performance/CLAUDE.md`.
-- **Prova:** `tests/test_sem_segundo_cabecalho_13_10.py` (7; 6 mutações pegas) e `tests/test_porta_tv.py`; no navegador,
+- **As telas da Plataforma de Performance sem a faixa** "<tela> · Plataforma de Performance" (a faixa com o seletor de
+  usina do Diagnóstico saiu com ele em 03/12/2026). Ver `nexus/performance/CLAUDE.md`.
+- **Prova:** `tests/test_sem_segundo_cabecalho_13_10.py` (7; 6 mutações pegas); no navegador,
   uma cópia de prova com uma pessoa de mentira e a plataforma do PC: o topo com "PE Pessoa Exemplo ADMINISTRATOR", o
   Performance do OS Creator começando no "← Voltar", o Tempo real e o Painel NOC sem a faixa (o "Modo TV" no topo), o
   Diagnóstico só com o seletor, o OS Creator aberto sozinho com o topo dele, 375 px só com o avatar, escuro e claro.
@@ -1525,7 +1525,7 @@ conferências moram em `nexus/auth/microsoft.py`; a ida, a volta e a sessão, no
   tela, pelo Entrar de sempre em JSON (`_em_json`: as mesmas travas e os mesmos cookies, a sessão do OS Creator junto), ou
   pelo `/os/login` quando só o OS Creator caiu; com a Microsoft ligada, o Entrar numa aba nova e o "já entrei". O de antes
   ficou em `nexusIrAoEntrar`. O OS Creator pede o mesmo pop-up pela janela de cima (`os_web/static/relogin.js`, README do
-  OS Creator). A TV (Painel NOC, Mapa de equipe) segue indo ao Entrar: não tem o que perder. `tests/test_reentrar_popup_24_11.py`.
+  OS Creator). A TV (o vídeo wall do Mapa de equipe) segue indo ao Entrar: não tem o que perder. `tests/test_reentrar_popup_24_11.py`.
 - **Variável da casca com nome próprio** (22/11/2026): um `{% set x = ... %}` no `base.html` passa por cima da variável `x`
   que a view manda à tela. O sino de 21/11 criou `n_fora` (as tarefas do Fora da programação) e Base > Acessos > Pessoas e
   setores perdeu o "(N fora do Fracttal)", que usa o mesmo nome. Virou `n_fora_sino`: o que a casca define leva o nome da
@@ -1616,8 +1616,7 @@ conferências moram em `nexus/auth/microsoft.py`; a ida, a volta e a sessão, no
     (`/os/_nexus/sessao`, ver o README do OS Creator). Aba escondida não pergunta.
   A senha de administrador não depende do Fracttal: só o sair a encerra. O login nunca fica numa moldura do Nexus (o
   OS Creator, o card da OS): o `entrar.html` leva a JANELA ao login, com o `next` da página de cima e o mesmo motivo; a
-  casca tem `window.nexusEntrarDeNovo(url)` para as telas que recebem o 401 (`_entrar_de_novo_js.html`; o modo TV do
-  Painel NOC, sem a casca, inclui o mesmo e a conferência de 5 minutos). Sessão de antes desta regra (sem
+  casca tem `window.nexusEntrarDeNovo(url)` para as telas que recebem o 401 (`_entrar_de_novo_js.html`). Sessão de antes desta regra (sem
   `fracttal_exp`) ganha o prazo no primeiro pedido de /os. Prova: `tests/test_auth_sair_fracttal.py`; na tela, uma
   cópia em 127.0.0.1 com o Fracttal simulado (09/10: sair do OS Creator, token derrubado e token de 45 s vencendo, os
   três levando a janela ao login com o aviso certo).
