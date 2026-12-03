@@ -146,6 +146,7 @@ def aprovadores(p: dict, b=None) -> dict:
                        else f"o Supervisor de Campo da {r['nome']} (vaga)"))
     if ids["gestor de contrato"]:
         partes.append(f"o gestor de contrato ({b.nome_da_pessoa(ids['gestor de contrato'], 'Gestor')})")
+    partes.append("outro supervisor (de qualquer usina)")
     partes.append(f"alguém do COS ({PLANTAO_COS})")
     partes.append("um administrador")
     texto = ", ".join(partes[:-1]) + " ou " + partes[-1]
@@ -156,9 +157,26 @@ QUEM_PEDIU = ("Quem pediu a PT não a decide: o De acordo ou o Não autorizo pre
               "assinar.")
 
 
-def pode_decidir(p: dict, email: str, nome: str = "", admin: bool = False, b=None) -> tuple[bool, str]:
+def e_supervisor(pid, b) -> bool:
+    """A pessoa tem papel de supervisor em alguma usina: o Responsável UFV da ficha de uma usina, o Supervisor ou o
+    Coordenador de Campo de uma região, ou o gestor de contrato de uma usina (os papéis que assinam a PT)."""
+    if not pid:
+        return False
+    if any(pid in (r.get("supervisor_id"), r.get("coordenador_id")) for r in b.regiao.values()):
+        return True
+    return any(pid in (D._id(u.get("responsavel_om_id")), D._id(u.get("gestor_contrato_id"))) for u in b.usinas
+               if str(u.get("excluido") or "").strip().lower() != "sim")
+
+
+def pode_decidir(p: dict, email: str, nome: str = "", admin: bool = False, b=None,
+                 so_as_minhas: bool = False) -> tuple[bool, str]:
     """(pode, papel ou o porquê não). Quem pediu a PT nunca a decide, nem sendo administrador; fora isso, o
     administrador do Nexus sempre pode.
+
+    Um supervisor assina a PT de outro (03/12/2026, Levi: "um supervisor pode assinar a PT de outro, pode liberar
+    isso"): quem tem papel de supervisor em alguma usina (`e_supervisor`) decide a PT de qualquer usina. `so_as_minhas`
+    é para as listas que avisam (o sino, a lista do celular, as outras PTs do card): ali entram só as usinas da pessoa,
+    senão cada supervisor veria todas as PTs esperando.
 
     Quem pediu = o código do e-mail de quem assina igual ao `solicitante_hmac` da linha (o `Solicitante (HMAC)` do
     pt_app_campo, o mesmo código que o App compara na regra 3). Revisão adversarial de 11/10/2026: o Nexus gravava a
@@ -180,9 +198,12 @@ def pode_decidir(p: dict, email: str, nome: str = "", admin: bool = False, b=Non
     papel = next((k for k, v in a["ids"].items() if pid and v == pid), None)
     if papel:
         return True, papel
-    if (pid and pid in a["cos"]) or _do_setor_cos(email):
-        if cos_no_plantao():
-            return True, "COS"
+    do_cos = (pid and pid in a["cos"]) or _do_setor_cos(email)
+    if do_cos and cos_no_plantao():
+        return True, "COS"
+    if not so_as_minhas and e_supervisor(pid, b):
+        return True, "supervisor de outra usina"
+    if do_cos:
         return False, (f"O COS dá o De acordo só no plantão, {PLANTAO_COS}. Agora, quem pode: "
                        f"{a['texto'][0].lower()}{a['texto'][1:]}.")
     return False, f"Quem pode dar o De acordo nesta PT: {a['texto'][0].lower()}{a['texto'][1:]}."
@@ -208,7 +229,7 @@ def assinaveis(aguardando: list, email: str, nome: str = "", admin: bool = False
         chave = (D._txt(p.get("numero")), D._txt(p.get("codigo")))
         if chave == fora or (chave in ja and not recusada_pelo_app(p, ja[chave])):
             continue
-        if pode_decidir(p, email, nome, admin, b)[0]:
+        if pode_decidir(p, email, nome, admin, b, so_as_minhas=True)[0]:
             out.append(p)
     return sorted(out, key=lambda p: (p.get("criada") is None, p.get("criada") or 0))
 

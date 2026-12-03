@@ -67,7 +67,7 @@ def test_o_detalhe_traz_a_assinatura_quem_assina_e_a_decisao_que_volta_para_a_li
     assert "Executante · assinatura da APR" in html
     assert 'action="/os/_nexus/pt/PT-1/decidir"' in html and '<input type="hidden" name="volta" value="/t/hseq/apr-pt?modo=tabela">' in html
     assert ("Quem assina</dt><dd>O Supervisor de Campo da Sudeste 03 (Supervisora Campo), o gestor de contrato "
-            "(Beltrano Supervisor), alguém do COS (de sexta 18h a segunda 6h e nos feriados) ou um administrador") in html
+            "(Beltrano Supervisor), outro supervisor (de qualquer usina), alguém do COS (de sexta 18h a segunda 6h e nos feriados) ou um administrador") in html
     assert "O App ainda não lê a\n          decisão do Nexus" in html or "O App ainda não lê a" in html
 
 
@@ -79,8 +79,9 @@ def test_quem_pode_dar_o_de_acordo(banco, app, monkeypatch):
     ok, porque = decisao_pt.pode_decidir(p, "sup@exemplo.test")                        # fora do cadastro
     assert ok is False and porque.startswith("Quem pode dar o De acordo nesta PT: o Supervisor de Campo da Sudeste 03")
     assert decisao_pt.pode_decidir(p, "sup@exemplo.test", admin=True) == (True, "administrador")
-    # o coordenador só aprova com a vaga de supervisor aberta (a Sudeste 03 tem supervisora)
-    assert decisao_pt.pode_decidir(p, "coordenador@exemplo.test")[0] is False
+    # o coordenador tem papel de supervisor: desde 03/12/2026 um supervisor assina a PT de outro (Levi: "um supervisor
+    # pode assinar a PT de outro, pode liberar isso"); antes, só com a vaga de supervisor aberta
+    assert decisao_pt.pode_decidir(p, "coordenador@exemplo.test") == (True, "supervisor de outra usina")
     _com_cos(banco)
     # o COS só no plantão, de sexta 18h a segunda 6h (Levi, 14/11/2026); o relógio parado no teste
     monkeypatch.setattr(decisao_pt, "_agora", lambda: datetime(2026, 11, 14, 10, tzinfo=decisao_pt._BRT))   # sábado

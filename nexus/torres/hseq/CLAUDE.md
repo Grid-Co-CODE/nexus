@@ -689,6 +689,11 @@ os PDFs) e em `nexus/campo` (`visao.pts`, `pt_fracttal`, `decisao_pt`): a regra 
 - **Quem pode dar o De acordo** (Levi, 09/10): o Supervisor de Campo da região da usina (com a vaga aberta, o
   Coordenador de Campo), o gestor de contrato da usina, quem é do COS e um administrador do Nexus
   (`decisao_pt.aprovadores` / `pode_decidir`, conferido no servidor; quem não pode recebe a recusa dizendo quem pode).
+  **Um supervisor assina a PT de outro** desde 03/12/2026 (Levi: "um supervisor pode assinar a PT de outro, pode
+  liberar isso"): quem tem papel de supervisor em alguma usina (Responsável UFV, Supervisor ou Coordenador de Campo,
+  gestor de contrato; `decisao_pt.e_supervisor`) decide a PT de qualquer usina. As listas que avisam (o sino, a lista do
+  celular e as outras PTs do card) seguem só com as usinas da pessoa (`so_as_minhas`), senão cada supervisor veria
+  todas as PTs esperando.
   **Quem pediu a PT nunca a decide**, nem sendo administrador (o App descarta essa decisão: regra e caso em
   `nexus/torres/campo/CLAUDE.md`). **Quem é do COS** é o vínculo "COS" no cadastro de pessoas (Pessoas > Colaborador):
   é o "campo onde fazemos essa relação". O responsável e o técnico da usina se trocam na ficha da usina (Base > Registro

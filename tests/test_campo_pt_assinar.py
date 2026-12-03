@@ -54,9 +54,11 @@ def test_o_responsavel_ufv_da_ficha_decide_a_pt(com_responsavel):
     # os papéis de antes seguem: a supervisora de campo da região e o gestor de contrato
     assert decisao_pt.pode_decidir(p, "supervisora@exemplo.test") == (True, "supervisor de campo")
     assert decisao_pt.pode_decidir(p, "beltrano@exemplo.test") == (True, "gestor de contrato")
-    # na usina de outro responsável, não: a Coração 1 não tem o 94 na ficha
+    # na usina de outro responsável também, desde 03/12/2026 (Levi: "um supervisor pode assinar a PT de outro, pode
+    # liberar isso"); mas ela não entra nas listas que avisam (o sino, a lista do celular): só as usinas dele
     coracao = dict(p, usina_id=3)
-    ok, porque = decisao_pt.pode_decidir(coracao, RESP)
+    assert decisao_pt.pode_decidir(coracao, RESP) == (True, "supervisor de outra usina")
+    ok, porque = decisao_pt.pode_decidir(coracao, RESP, so_as_minhas=True)
     assert ok is False and "Responsável UFV" not in porque
 
 
