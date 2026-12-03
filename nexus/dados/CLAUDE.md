@@ -451,6 +451,18 @@ equipamento, foto da hora; IDs, minutos e a situação, sem texto) e `nexus_para
 prazo de cada contrato por versão, e `fato_validacao_parada`, a decisão de cada parada com a causa de uma lista
 fechada; só crescem). A regra: `nexus/comando/CLAUDE.md`.
 
+**Os relatórios emitidos de 2026 (03/12/2026; `nexus/comando/relatorios_emitidos.py`).** Levi, com o pacote R00 dos
+indicadores da Gestão O&M: "Até novembro utiliza o que está nesse pacote aqui". O pacote (fora do repositório) entra uma
+vez pela `ferramentas/indicadores_emitidos.py --pacote <pasta> [--gravar]` no livro `nexus_relatorios_emitidos`,
+registrado antes de existir: `fato_relatorio_usina_mes` (1 usina × 1 mês do relatório emitido, ANTES dos ajustes; a usina
+ligada só entre as do mesmo cliente, com o de-para), `fato_ajuste_validado` (1 decisão da gestão, na ordem; o motivo e
+quem validou num `dados_cifrados`) e `fato_carteira_mes` (a Thopen como bloco). **Só grava se a conta bater o §9 do
+documento** (±0,1 ponto nos 12 clientes) e com o token e a chave do cadastro; a usina sem cadastro no Nexus entra só na
+conferência. O `kpi_mes` aplica os ajustes a cada volta e põe jan–out/2026 dessas usinas no `fato_kpi_usina_mes`
+(`fonte = relatorio emitido`, `fora do calculo`, `sem relatorio emitido`; colunas novas no fim: `pr_prev_pct` e
+`sinal_etm`). Nenhum número, motivo ou valor do pacote no repositório: o teste usa dados inventados
+(`tests/test_comando_relatorios_emitidos_03_12.py`).
+
 ## Os textos reservados (19/11/2026; `textos_reservados.py`, `ferramentas/textos_reservados.py`)
 
 **Para que serve.** O repositório é público. Valor de contrato, citação de cliente e de fornecedor e o e-mail de um

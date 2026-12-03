@@ -1444,9 +1444,10 @@ FATOS = (
          tipo="snapshot_periodico", chave=("kpi_id",),
          medidas=_m((("pr_pct", "%", "nao"), ("pr_exp_pct", "%", "nao"),
                      ("disp_pct", "%", "nao"), ("disp_exp_pct", "%", "nao"), ("prod_kwh", "kWh", "aditiva"),
-                     ("meta_kwh", "kWh", "aditiva"), ("mes_fechado", "1/0", "nao"))),
+                     ("meta_kwh", "kWh", "aditiva"), ("mes_fechado", "1/0", "nao"), ("pr_prev_pct", "%", "nao"))),
          fontes=("nexus_performance · fato_meta_usina_mes", "falhas_performance · disponibilidade_dia",
-                 "nexus_cos_normalizacoes · fato_normalizacao", "nexus_geracao · fato_geracao_usina_dia"),
+                 "nexus_cos_normalizacoes · fato_normalizacao", "nexus_geracao · fato_geracao_usina_dia",
+                 "nexus_relatorios_emitidos · fato_relatorio_usina_mes"),
          janela_origem="desde 10/2026 pela Visão gerencial e, antes disso, pelo histórico das BDs (desde 01/2025); o mês "
                        "fechado fica como foi gravado",
          estado="conformado", conformado_em="nexus_kpi_usina_mes · fato_kpi_usina_mes",
@@ -1463,7 +1464,68 @@ FATOS = (
                     "a disponibilidade expurgada vazia), gravado uma vez. Desde 02/12/2026 a conta do relatório (fonte = "
                     "relatorio de performance, com o SLA de religamento) vai a 2025, e o PR expurgado da Thopen e do "
                     "histórico vem do SLA pela geração média da usina (pr × (1 + horas de sol que saem × peso ÷ (12 h × "
-                    "dias))), refeito a cada volta; vazio antes da 1ª parada registrada da usina"),
+                    "dias))), refeito a cada volta; vazio antes da 1ª parada registrada da usina. Desde 03/12/2026, nos "
+                    "meses do pacote dos relatórios emitidos (jan–out/2026), a usina dele vem do relatório emitido com os "
+                    "ajustes da gestão (fonte = relatorio emitido; pr_exp_pct = a Performance GRID, disp_exp_pct = a "
+                    "conforme o contrato, pr_prev_pct = a Performance prevista, sinal_etm = o código da sinalização da "
+                    "ETM); a excluída pela gestão é fonte = fora do calculo e a do mesmo cliente sem relatório, sem "
+                    "relatorio emitido, as duas sem número"),
+    # Os indicadores dos relatórios emitidos aos clientes em 2026 (03/12/2026; Levi, com o pacote R00 da Gestão O&M: "Até
+    # novembro utiliza o que está nesse pacote aqui"): a fonte oficial de jan–out/2026, com as decisões da gestão por cima
+    Fato("relatorio_usina_mes", "Indicadores da usina no mês, do relatório emitido ao cliente", "comando",
+         "o pacote dos indicadores de 2026 da Gestão O&M (os relatórios emitidos, fora do repositório), pela "
+         "ferramentas/indicadores_emitidos.py",
+         "1 linha = 1 usina × 1 mês do relatório emitido ao cliente (jan/26 de Athon e Axis: a base interna)",
+         _d(data=("id", "data_id_mes (o dia 1º do mês, AAAAMM01)"),
+            usina=("id", "usina_id (o de-para e o nome, só entre as usinas do mesmo cliente)"),
+            cliente=("cod", "cliente (o nome no pacote)")),
+         tipo="snapshot_periodico", chave=("emitido_id",),
+         medidas=_m((("geracao_kwh", "kWh", "aditiva"), ("meta_kwh", "kWh", "aditiva"), ("disp_ufv_pct", "%", "nao"),
+                     ("disp_grid_pct", "%", "nao"), ("pr_ufv_pct", "%", "nao"), ("pr_meta_pct", "%", "nao"),
+                     ("pr_grid_pct", "%", "nao"), ("ipoa_kwh_m2", "kWh/m²", "semi"), ("ipoa_meta_kwh_m2", "kWh/m²", "semi"))),
+         fontes=("pacote dos indicadores · Base_Indicadores_Performance_2026", "pacote dos indicadores · hist_thopen"),
+         janela_origem="jan a out/2026 (os meses do documento de indicadores)",
+         estado="conformado", conformado_em="nexus_relatorios_emitidos · fato_relatorio_usina_mes",
+         observacao="o número como o relatório trouxe, ANTES dos ajustes da gestão (fato_ajuste_validado): a conta "
+                    "(nexus/comando/relatorios_emitidos.py) aplica os dois. pr_ufv_pct = Performance real, pr_grid_pct = "
+                    "Performance GRID (conforme as regras do contrato; vazio no relatório que não a traz), pr_meta_pct = "
+                    "Performance prevista, disp_grid_pct = a disponibilidade conforme as regras do contrato. A potencia_kwp "
+                    "é a do documento (§2 da especificação; a Thopen, a da carteira por usina), atributo e peso da média, "
+                    "não medida. modelo = o modelo do relatório (novo, powerbi, powerbi_visual, antigo, thopen_html, "
+                    "base_interna). sinal_relatorio = o que o relatório diz da ETM, em código. Duas linhas da Thopen que o "
+                    "cadastro tem como uma usina entram somadas (os percentuais pela potência). A usina sem cadastro no "
+                    "Nexus não entra (a Thopen fora do Full O&M fica só no bloco da carteira)"),
+    Fato("ajuste_validado", "Ajuste dos indicadores validado pela gestão", "comando",
+         "o pacote dos indicadores de 2026 da Gestão O&M (ajustes_validados), pela ferramentas/indicadores_emitidos.py",
+         "1 linha = 1 decisão da gestão sobre os indicadores (uma exclusão, uma sinalização, um número fixado), na ordem "
+         "em que se aplica",
+         _d(data=("id", "data_id_ini e data_id_fim (AAAAMM01, o período); data_id_decisao (AAAAMMDD)"),
+            usina=("id", "usina_ids (a lista dos usina_id, ou * = todas do cliente)"),
+            cliente=("cod", "cliente (o nome no pacote)"), pessoa=("nao", "quem validou vai só cifrado (em dados_cifrados), sem pessoa_id")),
+         tipo="sem_medida", chave=("ajuste_id",),
+         fontes=("pacote dos indicadores · ajustes_validados",),
+         estado="conformado", conformado_em="nexus_relatorios_emitidos · fato_ajuste_validado",
+         observacao="a ordem (ajuste_id) importa: aplicados um a um, como no pacote. campo = excluir, flag (valor = o "
+                    "código da sinalização), potencia (valor em kWp, para a usina inteira), disp, pr, prx, prm, ger, meta "
+                    "(o número fixado; ger e meta em kWh), prx_real (a Performance GRID igual à real) e renomear (já "
+                    "aplicado na carga: valor = a usina de destino); os outros (nota, meta, regra_*) só registram a "
+                    "decisão. O motivo e quem validou vão juntos em dados_cifrados (JSON cifrado, amarrado à linha: podem trazer o contrato e o nome da pessoa). A Performance "
+                    "prevista do contrato escrita no motivo (Anexo VI) virou um prm por usina na carga"),
+    Fato("carteira_mes", "Indicadores da carteira no mês, como bloco (a Thopen)", "comando",
+         "o pacote dos indicadores de 2026 da Gestão O&M (thopen_portfolio), pela ferramentas/indicadores_emitidos.py",
+         "1 linha = 1 carteira que entra como bloco × 1 mês",
+         _d(data=("id", "data_id_mes (AAAAMM01)"), cliente=("cod", "cliente (o nome no pacote)")),
+         tipo="snapshot_periodico", chave=("carteira_id",),
+         medidas=_m((("usinas_qtd", "qtd", "nao"), ("geracao_kwh", "kWh", "aditiva"), ("meta_kwh", "kWh", "aditiva"),
+                     ("pr_pct", "%", "nao"), ("pr_grid_pct", "%", "nao"), ("pr_meta_pct", "%", "nao"),
+                     ("disp_pct", "%", "nao"))),
+         fontes=("pacote dos indicadores · thopen_portfolio",),
+         janela_origem="jan a out/2026",
+         estado="conformado", conformado_em="nexus_relatorios_emitidos · fato_carteira_mes",
+         observacao="é esta série, e não a média das usinas, que o documento usa para a Thopen (medido na carga: a média "
+                    "das usinas pela potência dava 3,6 pontos acima). disp_pct é a disponibilidade pura do relatório "
+                    "consolidado; a conforme as regras do contrato é 100% por um ajuste da gestão. potencia_kwp = a da "
+                    "carteira no mês (peso, não medida)"),
     # As janelas da Visão do responsável (12/10/2026, Levi: "PR ao clicar aparece um card (...) essa mesma visão do PAINEL
     # NOC > HISTÓRICO > PR > PR DIÁRIO EXPANDIDO"; a meta "com uma tabelinha de dia do mês, geração meta, geração real"):
     # o dia a dia do Gerencial (a geração que fecha no atingimento, 13/10/2026) com o POA e o PR do PR diário do Painel
@@ -2073,6 +2135,13 @@ LIVROS = (
           "registrado em 27/11/2026 antes de existir (regra 10): nasce na 1ª volta depois do deploy. A aba Indicadores dos "
           "contratos lê dele; sem ele, faz a conta como antes",
           so_cresce=("fato_kpi_usina_mes",)),
+    Livro("nexus_relatorios_emitidos", ("fato_relatorio_usina_mes", "fato_ajuste_validado", "fato_carteira_mes",
+                                        "atualizacao"),
+          "uma vez por pacote da Gestão O&M (a revisão nova do pacote grava de novo, inteiro)",
+          "ferramentas/indicadores_emitidos.py (no PC, com o pacote fora do repositório; só grava se a conta bater o "
+          "documento)", False,
+          "registrado em 03/12/2026 antes de existir (regra 10). O kpi_mes lê dele a cada volta e põe os meses do pacote "
+          "no nexus_kpi_usina_mes; a aba Indicadores dos contratos lê a carteira (a Thopen como bloco)"),
     Livro("nexus_chamados", ("fato_chamado",), "de hora em hora (:50), uma máquina por vez",
           "nexus/campo/chamados_acompanhamento.py (laço do Campo; NEXUS_CHAMADOS_PUBLICAR=0 desliga numa máquina)", True,
           "no banco desde 12/10/2026 (1ª gravação pelo Nexus do PC, conferida por GET: 18 linhas, 17 abertas e 1 em "

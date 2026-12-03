@@ -303,9 +303,8 @@ livros) e `torres/comando/paradas_tela.py` (a tela); a regra da conta está no `
   Grid, o contrato no nome de outra empresa do grupo) vão no campo `decisao` do prazo, no banco, e a tela as mostra no
   "!" da Em análise, na lista dos prazos (`paradas_tela.prazos_para_tela`): o prazo de cliente não entra no repositório.
   A coluna "Responsabilidade da Grid Co.?" da planilha de Tickets (Não, Sim,
-  Parcial; preenchida de março a junho em cerca de 650 paradas, o "Parcial" era "horas − 6") vale como decisão tomada; o
-  documento R00 dos indicadores ainda não foi emitido, e os ajustes manuais dele não entram (a regra do Levi: "se o R00
-  já estiver sendo usado para relatórios [...] a gente deve considerar").
+  Parcial; preenchida de março a junho em cerca de 650 paradas, o "Parcial" era "horas − 6") vale como decisão tomada.
+  Os ajustes da gestão do documento R00 dos indicadores valem de jan a out/2026 desde 03/12/2026 (a seção abaixo).
 - **A tela Em análise** (`#/analise`, ao lado de "Quem cuida de quê"): as paradas fora do prazo ou sem fim, do cliente e
   do mês, com o que aconteceu (a falha, a proteção e o relato do COS; a classificação e os comentários da planilha), a
   OS (abre o card do Fracttal), o prazo e quanto passou. Decidem o administrador e os setores Performance, Supervisor de
@@ -316,6 +315,33 @@ livros) e `torres/comando/paradas_tela.py` (a tela); a regra da conta está no `
   proposta técnica da RenoGrid e da GD Energy.
 - Prova: `tests/test_comando_relatorio_conta_28_11.py`, `tests/test_comando_relatorio_kpi_28_11.py` e
   `tests/test_comando_paradas_tela_28_11.py`.
+
+### Jan a out/2026 pelos relatórios emitidos aos clientes (03/12/2026; `comando/relatorios_emitidos.py`)
+
+Levi, com o pacote R00 dos indicadores da Gestão O&M (a especificação, a base mensal dos relatórios emitidos, os ajustes
+validados pela gestão e a série da Thopen): "Até novembro utiliza o que está nesse pacote aqui". O pacote fica FORA do
+repositório (valores e motivos de cliente); entra no banco pela ferramenta (`nexus/dados/CLAUDE.md`, "Os relatórios
+emitidos de 2026"), que só grava se a conta reproduz o §9 do documento (±0,1 ponto; na carga de 03/12/2026, os 12
+clientes bateram).
+- **Os meses do pacote (jan a out/2026)** das usinas dele vêm do relatório emitido com os ajustes (o `kpi_mes` os põe no
+  livro a cada volta): na linha "PR expurgado", a **Performance GRID** (conforme as regras do contrato; o mês sem ela no
+  relatório é a real ÷ a disponibilidade, sem disponibilidade, a real); na "Disponibilidade expurgada", a conforme o
+  contrato; a meta é a **Performance prevista** do relatório (o número dos Dados do contrato ainda vence). Sem o corte de
+  100% (a gestão validou) e o mês sinalizado (falha de sensor, ausência de dados, sem ETM) **fica na conta**, com a
+  sinalização na dica. A usina·mês que a gestão tirou e a do mesmo cliente sem relatório no mês dizem **"fora"** e não
+  entram na conta. **Novembro em diante** segue a conta do Nexus (o relatório e o SLA, acima).
+- **As regras da conta, que valem para todos os meses** (o documento validado pela gestão): o contrato pondera pela
+  potência de **cada usina·mês** (a do relatório, que muda com o ajuste de potência); o **acumulado é sobre todos os
+  usina·meses**, não a média dos meses (antes era a média dos meses); a meta do contrato entra só nos usina·meses que têm a
+  Performance GRID. A **Thopen entra como bloco**: o mês do contrato é a série da carteira do relatório consolidado
+  (`fato_carteira_mes`), não a média das usinas (medido na carga: a média das usinas dava 3,6 pontos acima); a
+  disponibilidade conforme o contrato é 100% por decisão da gestão, e a do relatório fica na dica.
+- **A gaveta** do mês do pacote diz de onde vem, lista as usinas com a Performance real, a prevista e a sinalização, e
+  não desenha as paradas nem a cascata (são da conta do Nexus, e o número do mês é outro).
+- **Material para fora** (o documento, o relatório ao cliente): "Performance" e "Performance GRID", "conforme as regras do
+  contrato", nunca "expurgo" nem "PR Grid". A aba é interna e segue com os nomes dela. Critério novo de negócio só entra
+  validado com a gestão do contrato: uma linha nova de ajuste no pacote, carregada pela ferramenta.
+- Prova: `tests/test_comando_relatorios_emitidos_03_12.py` (dados inventados).
 
 ## O contrato em Markdown e a Nexus IA dos contratos (30/11/2026; `dossie_contrato.py`)
 

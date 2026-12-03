@@ -70,6 +70,9 @@ RESUMO = {
     "decisao_vinculo_os": "A OS do Fracttal vinculada a cada falha de string e de tracker",
     "meta_usina_mes": "Quanto cada usina gerou no mês contra a meta, pelo Gerencial",
     "kpi_usina_mes": "O PR e a disponibilidade de cada usina no mês, com e sem expurgo",
+    "relatorio_usina_mes": "Os indicadores de cada usina no mês, do relatório emitido ao cliente",
+    "ajuste_validado": "Cada decisão da gestão sobre os indicadores dos relatórios",
+    "carteira_mes": "Os indicadores da carteira da Thopen no mês, como bloco",
     "parada_religamento": "Cada parada de usina com o prazo de religamento do contrato",
     "validacao_parada": "A decisão de cada parada fora do prazo: é ou não culpa da Grid",
     "desempenho_usina_dia": "A geração, o POA e o PR de cada usina dia a dia, contra a meta",
@@ -302,6 +305,15 @@ PARA_QUE = {
                      "queda da rede e a limitação imposta), já calculados pela conta da Visão gerencial, e a potência para "
                      "a média do contrato. A aba Indicadores dos contratos lê daqui sem refazer a conta; o mês fechado "
                      "fica como foi gravado.",
+    "relatorio_usina_mes": "Guarda os números de cada usina e mês como o relatório emitido ao cliente trouxe em 2026 "
+                           "(jan a out): a Performance real, a Performance GRID, a prevista, a disponibilidade e a geração "
+                           "contra a meta. É a base oficial dos indicadores desses meses; a aba Indicadores dos contratos "
+                           "usa estes números, com os ajustes da gestão por cima.",
+    "ajuste_validado": "Guarda cada decisão da gestão sobre os indicadores dos relatórios: a usina que fica fora da conta, a "
+                       "sinalização de ETM, a disponibilidade e a Performance fixadas. O motivo e quem validou ficam "
+                       "cifrados; a ordem em que se aplicam também fica guardada.",
+    "carteira_mes": "Guarda os indicadores da carteira da Thopen mês a mês, do relatório consolidado: é como o documento "
+                    "conta a Thopen, como um bloco, e não pela média das usinas.",
     "meta_usina_mes": "Guarda, para cada usina e cada mês, a produção, a meta até os dias cobertos, o atingimento e o "
                       "PR contra o PR previsto, os mesmos números da Visão gerencial da plataforma. É de onde a Visão "
                       "do responsável do Nexus tira a meta do mês de cada usina.",

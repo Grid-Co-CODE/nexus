@@ -55,7 +55,8 @@ def test_a_leitura_aceita_numero_como_texto():
                                 "1000", "1200", "1", "x"]))]
     d = KM.por_usina(linhas)
     assert d == {7: {"2026-10": {"pr": 80.0, "pr_exp": 81.2, "disp": None, "disp_exp": 98.5, "kwp": 2500.0,
-                                 "prod_kwh": 1000.0, "meta_kwh": 1200.0, "cliente": "SOLAR ALFA", "fonte": KM.FONTE_CONTA}}}
+                                 "prod_kwh": 1000.0, "meta_kwh": 1200.0, "pr_prev": None, "sinal": "",
+                                 "cliente": "SOLAR ALFA", "fonte": KM.FONTE_CONTA}}}
 
 
 def test_publicar_grava_so_quando_muda_e_uma_vez_por_hora(monkeypatch):

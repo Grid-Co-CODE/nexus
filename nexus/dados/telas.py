@@ -202,6 +202,9 @@ QUEM_GRAVA_ORIGEM = (
     ("prefixo", "OS Creator (", "OS Creator (o Nexus lê a lista central de OS e o quadro, da memória)"),
     # as OS do cliente pela FAMA (11/11/2026): o Nexus lê a lista da prestadora (só GET) e grava o fato (nexus/dados/fama.py)
     ("igual", "FAMA (API da prestadora)", "FAMA (o Nexus lê a lista das OS atribuídas à Grid, só leitura)"),
+    # os indicadores dos relatórios emitidos em 2026 (03/12/2026): o pacote da Gestão O&M, carregado uma vez pela
+    # ferramentas/indicadores_emitidos.py no nexus_relatorios_emitidos
+    ("igual", "pacote dos indicadores", "Gestão O&M (o pacote dos relatórios emitidos, pela ferramenta)"),
     ("prefixo", "nexus_", "Nexus"),                              # livro do Nexus fora do LIVROS: viola a regra 10
 )
 A_DECLARAR = "a declarar"

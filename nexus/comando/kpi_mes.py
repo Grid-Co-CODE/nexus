@@ -48,6 +48,15 @@ também, mesma lógica do PR expurgado"; "Pense que a gente está fazendo uma vi
   o PR expurgado igual ao PR em todas as linhas (a regra antiga só somava a rede e a limitação, e não somava nada).
   Refeito a cada volta, mesmo no mês congelado (é só o expurgado: o PR, a geração e a disponibilidade congeladas ficam).
   A disponibilidade expurgada dessas linhas não muda.
+- **Os relatórios emitidos de 2026 por cima** (03/12/2026; Levi, com o pacote R00 da Gestão O&M: "Até novembro utiliza o
+  que está nesse pacote aqui"; `relatorios_emitidos`): nos meses do pacote (jan–out/2026), a usina que ele traz fica com
+  o número do relatório emitido ao cliente, com os ajustes validados pela gestão (`fonte = relatorio emitido`): o
+  pr_pct é a Performance real, o pr_exp_pct a Performance GRID (conforme as regras do contrato), o disp_pct a
+  disponibilidade do relatório, o disp_exp_pct a conforme o contrato, o pr_prev_pct a Performance prevista e o sinal_etm
+  a sinalização da ETM (o mês sinalizado fica na conta). A usina-mês que a gestão excluiu vira `fora do calculo`, e a
+  usina do mesmo cliente sem relatório no mês, `sem relatorio emitido` (as duas sem número: a aba diz "fora"). Refeitas a
+  cada volta (`trocar_sempre`): uma revisão do pacote muda o mês. O livro do pacote que não abre não muda nada: as linhas
+  dele que já estão no banco ficam (a conta do relatório não as troca). Novembro em diante segue a conta do Nexus.
 """
 from __future__ import annotations
 
@@ -81,16 +90,17 @@ INICIO_CONTA = "2026-10"         # o 1º mês do banco de performance (`diagnost
 CONFERE_PR = 3.0                 # pontos de PR entre a conta da BD e a da Performance nos meses em comum
 DIAS_MIN = 20
 CAB = ["kpi_id", "data_id_mes", "usina_id", "usina_ligada_por", "cliente", "potencia_kwp", "pr_pct", "pr_exp_pct", "disp_pct",
-       "disp_exp_pct", "prod_kwh", "meta_kwh", "mes_fechado", "calculado_em", "fonte"]
+       "disp_exp_pct", "prod_kwh", "meta_kwh", "mes_fechado", "calculado_em", "fonte", "pr_prev_pct", "sinal_etm"]
 # (coluna, unidade, soma). Nenhuma soma entre usinas: o PR e a disponibilidade do contrato são a média pela potência.
 # a potencia_kwp é atributo da linha (o peso da média do contrato), não medida: o kWp não é unidade da regra 3
 MEDIDAS = (("pr_pct", "%", "nao"), ("pr_exp_pct", "%", "nao"), ("disp_pct", "%", "nao"),
            ("disp_exp_pct", "%", "nao"), ("prod_kwh", "kWh", "aditiva"), ("meta_kwh", "kWh", "aditiva"),
-           ("mes_fechado", "1/0", "nao"))
+           ("mes_fechado", "1/0", "nao"), ("pr_prev_pct", "%", "nao"))
 CAB_ATUALIZACAO = ["gerado_em", "linhas", "sha_linhas", "meses_congelados", "como_ler"]
 COMO_LER = ("1 linha = 1 usina × 1 mês; data_id_mes = o dia 1º do mês (AAAAMM01); pr_exp_pct e disp_exp_pct com o "
             "expurgo do contrato (a queda da rede e a limitação imposta); o contrato pondera pela potencia_kwp; "
-            "mes_fechado 1 = congelado")
+            "mes_fechado 1 = congelado; fonte relatorio emitido = o relatório emitido ao cliente com os ajustes da gestão "
+            "(pr_prev_pct = a Performance prevista, sinal_etm = a sinalização da ETM, só nessas linhas)")
 PR_MAX = 100.0                   # o PR acima de 100% é leitura errada (a régua da Visão gerencial)
 CONGELA_DIA = 11                 # o mês fechado congela no dia 11 do seguinte (o Thopen fecha no dia 10)
 INTERVALO_MIN = 50
@@ -257,14 +267,15 @@ def mesclar(banco: list[dict], novas: list[list], hoje: date, refazer=(), trocar
                 and k not in trocar_sempre):
             congeladas += 1
             continue
-        out[k] = l
+        out[k] = list(l) + [""] * (len(CAB) - len(l))      # a linha de antes das colunas novas
     return sorted(out.values(), key=lambda l: (int(l[i["data_id_mes"]] or 0), int(l[i["usina_id"]] or 0))), congeladas
 
 
 def sha(linhas: list[list]) -> str:
     """O sha das linhas sem a hora do cálculo: o mesmo número de antes não regrava o livro."""
     corte = CAB.index("calculado_em")
-    return hashlib.sha1(json.dumps([l[:corte] for l in linhas], default=str).encode()).hexdigest()[:16]
+    return hashlib.sha1(json.dumps([list(l[:corte]) + list(l[corte + 1:]) for l in linhas],
+                                   default=str).encode()).hexdigest()[:16]
 
 
 def por_usina(linhas: list[dict]) -> dict:
@@ -282,8 +293,9 @@ def por_usina(linhas: list[dict]) -> dict:
             return None if v == "" else v
         out.setdefault(uid, {})[f"{mes[:4]}-{mes[4:6]}"] = {
             "pr": f("pr_pct"), "pr_exp": f("pr_exp_pct"), "disp": f("disp_pct"), "disp_exp": f("disp_exp_pct"),
-            "kwp": f("potencia_kwp"), "prod_kwh": f("prod_kwh"), "meta_kwh": f("meta_kwh"),
-            "cliente": str(r.get("cliente") or ""), "fonte": str(r.get("fonte") or FONTE_CONTA)}
+            "kwp": f("potencia_kwp"), "prod_kwh": f("prod_kwh"), "meta_kwh": f("meta_kwh"), "pr_prev": f("pr_prev_pct"),
+            "sinal": str(r.get("sinal_etm") or ""), "cliente": str(r.get("cliente") or ""),
+            "fonte": str(r.get("fonte") or FONTE_CONTA)}
     return out
 
 
@@ -333,6 +345,62 @@ def _com_o_relatorio(novas: list[list], base: str, sessao, agora: datetime, rela
              "em_analise": (conta.get("rel") or {}).get("em_analise")}, conta)
 
 
+def _com_os_emitidos(novas: list[list], banco: list[dict], base: str, sessao, agora: datetime, emitidos=None) -> tuple:
+    """(as linhas com as do pacote dos relatórios emitidos no lugar, os kpi_id que trocam sempre, as contagens). Ver o
+    cabeçalho. `emitidos` = o livro já lido (o teste) ou None (lê do banco). O cliente é o da conta (o do pacote só quando
+    a usina não tem linha na conta nem no banco)."""
+    from . import relatorios_emitidos as RE
+    from .gerencial import chave_cliente
+    i = {c: n for n, c in enumerate(CAB)}
+    erro = None
+    try:
+        dados = emitidos if emitidos is not None else RE.ler_livro(base, sessao)
+        linhas = RE.linhas_kpi(dados, agora.isoformat(timespec="seconds"))
+    except Exception as e:           # noqa: BLE001 — o pacote que não abre não muda nada
+        log.warning("o livro dos relatórios emitidos não abriu: %s", type(e).__name__)
+        linhas, erro = [], type(e).__name__
+    ja = {str(r.get("kpi_id")) for r in banco or [] if str(r.get("fonte") or "") in RE.FONTES_DO_PACOTE}
+    if not linhas:
+        # sem o pacote (não abriu ou sumiu), as linhas dele no banco ficam como estão: a conta não as troca
+        rel = {"protegidas": len(ja)} if ja else {}
+        return [l for l in novas if l[0] not in ja], set(), dict(rel, **({"erro": erro} if erro else {}))
+    cli = {str(r.get("kpi_id")): str(r.get("cliente") or "") for r in banco or []}
+    cli.update({l[0]: str(l[i["cliente"]] or "") for l in novas})
+    cli_uid: dict = {}
+    for k, c in cli.items():
+        if c:
+            cli_uid.setdefault(k.split("-")[0], c)
+    emit = []
+    for d in linhas:
+        l = [d.get(c, "") for c in CAB]
+        l[i["cliente"]] = cli.get(l[0]) or cli_uid.get(str(l[i["usina_id"]])) or l[i["cliente"]]
+        emit.append(l)
+    chaves = {l[0] for l in emit}
+    # a outra usina do mesmo cliente nos meses do pacote: sem relatório emitido (o documento não a conta)
+    clientes = {chave_cliente(l[i["cliente"]]) for l in emit if l[i["cliente"]]}
+    meses = {int(l[i["data_id_mes"]]) for l in emit}
+    iso = agora.isoformat(timespec="seconds")
+    outras: dict = {}
+    for k, uid, mes, c in ([(l[0], l[i["usina_id"]], l[i["data_id_mes"]], l[i["cliente"]]) for l in novas]
+                           + [(str(r.get("kpi_id")), r.get("usina_id"), r.get("data_id_mes"), r.get("cliente"))
+                              for r in banco or []]):
+        try:
+            uid, mes = int(uid), int(mes)
+        except (TypeError, ValueError):
+            continue
+        if k in chaves or k in outras or mes not in meses or chave_cliente(c) not in clientes:
+            continue
+        l = [""] * len(CAB)
+        for col, v in (("kpi_id", k), ("data_id_mes", mes), ("usina_id", uid), ("usina_ligada_por", "pacote"),
+                       ("cliente", c), ("mes_fechado", 1), ("calculado_em", iso), ("fonte", RE.SEM_RELATORIO)):
+            l[i[col]] = v
+        outras[k] = l
+    emit += list(outras.values())
+    chaves |= set(outras)
+    conta = {f: sum(1 for l in emit if l[i["fonte"]] == f) for f in RE.FONTES_DO_PACOTE}
+    return [l for l in novas if l[0] not in chaves] + emit, chaves, conta
+
+
 def _cobertura(paradas: list[dict]) -> dict:
     """{usina_id: o 1º mês "AAAA-MM" com parada registrada}: antes dele o Nexus não sabe das paradas da usina (a Thopen só
     tem as do COS, desde 10/2026), e o PR expurgado não se escreve (a tela diz que não há registro)."""
@@ -351,6 +419,7 @@ def sla_pela_media(todas: list[list], paradas: list[dict], ate: date) -> int:
     → quantas linhas ficaram com o PR expurgado acima do PR."""
     from . import relatorio_conta as C
     from . import relatorio_kpi as RK
+    from . import relatorios_emitidos as RE
     i = {c: n for n, c in enumerate(CAB)}
     por_uid: dict = {}
     for p in paradas or []:
@@ -359,8 +428,8 @@ def sla_pela_media(todas: list[list], paradas: list[dict], ate: date) -> int:
     desde = _cobertura(paradas)
     n = 0
     for l in todas:
-        if str(l[i["fonte"]]) == RK.FONTE_KPI:
-            continue
+        if str(l[i["fonte"]]) == RK.FONTE_KPI or str(l[i["fonte"]]) in RE.FONTES_DO_PACOTE:
+            continue                  # a conta do relatório tem o SLA dela; o pacote, o da gestão
         pr, prod = _f(l[i["pr_pct"]]), _f(l[i["prod_kwh"]])
         try:
             uid, mes = int(l[i["usina_id"]]), str(int(l[i["data_id_mes"]]))
@@ -384,7 +453,7 @@ def sla_pela_media(todas: list[list], paradas: list[dict], ate: date) -> int:
 
 
 def publicar(config, portfolio: dict | None = None, *, sessao=None, agora=None, forcar=False, historico=False,
-             geracao: list[dict] | None = None, refazer=(), relatorio: dict | None = None) -> dict:
+             geracao: list[dict] | None = None, refazer=(), relatorio: dict | None = None, emitidos: dict | None = None) -> dict:
     """Uma volta: confere a última gravação, faz a conta (ou usa o `portfolio` dado, nos testes), mescla com o banco e
     grava se mudou. Devolve só contagens."""
     import requests
@@ -415,7 +484,8 @@ def publicar(config, portfolio: dict | None = None, *, sessao=None, agora=None, 
         chaves = {l[0] for l in novas}
         novas = novas + [l for l in hist if l[0] not in chaves]
     novas, sempre, rel_rel, conta = _com_o_relatorio(novas, base, s, agora, relatorio)
-    todas, congeladas = mesclar(banco, novas, agora.date(), refazer, sempre)
+    novas, sempre_emit, rel_emit = _com_os_emitidos(novas, banco, base, s, agora, emitidos)
+    todas, congeladas = mesclar(banco, novas, agora.date(), refazer, sempre | sempre_emit)
     if len({l[0] for l in todas}) != len(todas):
         return {"recusou": "usina e mês repetidos: o grão quebrou; o livro fica como está"}
     if conta and conta.get("paradas"):
@@ -429,6 +499,7 @@ def publicar(config, portfolio: dict | None = None, *, sessao=None, agora=None, 
     h = sha(todas)
     antes = next((str(r.get("sha_linhas") or "") for r in livros.ler(base, s, LIVRO, "atualizacao")), "")
     rel = {"linhas": len(todas), "da_conta": len(novas), "congeladas": congeladas, "relatorio": rel_rel,
+           **({"emitidos": rel_emit} if rel_emit else {}),
            **({"historico": rel_hist} if rel_hist else {})}
     if conta and conta.get("paradas_linhas"):
         try:

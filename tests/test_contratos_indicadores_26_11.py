@@ -179,7 +179,9 @@ def test_o_pr_acima_de_100_e_leitura_errada_e_os_cartoes_do_alto():
     assert pr["txt"] == "s/d" and "leitura errada" in pr["dica"]
     r = _montar()["resumo"]
     assert [b["tom"] for b in r["pr_barras"][:4]] == ["vazio", "alerta", "ok", "futuro"]       # out/26: 76,8 contra 78
-    assert r["pr_abaixo"] == ["out/26"] and r["disp_sem_expurgo"] == "98,0"   # out/26 96,9 e nov/26 99,0, sem o expurgo
+    # sem o expurgo, o acumulado sobre os 3 usina·meses pela potência (96×3 + 99,5×1 + 99×3) ÷ 7 = 97,8, e não a média
+    # dos dois meses (96,9 e 99,0 = 98,0): a regra do documento dos indicadores (03/12/2026)
+    assert r["pr_abaixo"] == ["out/26"] and r["disp_sem_expurgo"] == "97,8"
     assert r["prev_tom"]["MPM"] == "alerta" and r["pior"] == {"usina": "Zeta 1", "fora": 2}
 
 

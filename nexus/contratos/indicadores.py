@@ -51,6 +51,11 @@ LINHAS = (("MPM", "MPM", "manut"), ("MPS", "MPS", "manut"), ("MPA", "MPA", "manu
 # a garantia de disponibilidade onde o contrato não traz o número (Levi, 26/11/2026: "Garantia de disponibilidade. Bota
 # 99% para tudo [...] As que faltam, bota 99%")
 DISP_PADRAO = 99.0
+# os meses do pacote dos relatórios emitidos aos clientes em 2026 (03/12/2026; Levi: "Até novembro utiliza o que está nesse
+# pacote aqui"): a fonte das linhas do livro dos KPIs (`comando/relatorios_emitidos.py`, que não se importa aqui: puro)
+EMITIDO, FORA, SEM_RELATORIO = "relatorio emitido", "fora do calculo", "sem relatorio emitido"
+FONTES_DO_PACOTE = (EMITIDO, FORA, SEM_RELATORIO)
+SINAIS = {"falha_sensor": "falha de sensor", "ausencia_dados": "ausência de dados de geração", "sem_etm": "sem ETM"}
 
 
 # os serviços de zeladoria feitos, como o Histórico de Serviços e a análise do Radar os juntam (Levi, 26/11/2026: "a
@@ -247,7 +252,7 @@ def passo_do_contrato(minimo) -> int | None:
 
 def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pcm: dict, zel: dict, zel_min: dict,
            hoje: date, meses_com_dado: set[str], ligacao: dict | None = None, avisos: list[str] | None = None,
-           metas_pr: dict | None = None, zel_desde: str | None = None) -> dict:
+           metas_pr: dict | None = None, zel_desde: str | None = None, carteira: dict | None = None) -> dict:
     """O que a aba lê.
 
     `usinas` = as do cliente: [{uid, usina, mwp, meses {"AAAA-MM": {pr, disp, ...}}, com_expurgo {"AAAA-MM": {disp, pr}}}]
@@ -255,8 +260,16 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
     [feitas, total]}}}; `zel` = {uid: {"rocada" | "lavagem": [datas ISO]}}; `zel_min` = {uid: {"rocada" | "lavagem": n por
     ano}}; `meses_com_dado` = os meses que o banco de performance tem (fora deles, "sem dado"); `metas_pr` = {uid:
     {"AAAA-MM": PR previsto em %}} (a BD Performance e a BD Thopen); `zel_desde` = "AAAA-MM", o 1º mês que o arquivo do
-    PCM traz (antes dele, o mês sem serviço é "sem dado")."""
+    PCM traz (antes dele, o mês sem serviço é "sem dado"); `carteira` = {"AAAA-MM": {pr, prx, prm, disp, dufv, kwp, sinal}}
+    da carteira que entra como bloco (a Thopen, no pacote dos relatórios emitidos): nesses meses o contrato é ela.
+
+    As regras do pacote dos relatórios emitidos (03/12/2026), que valem para todos: o PR e a disponibilidade do contrato
+    são pela potência de CADA usina·mês; o acumulado é sobre todos os usina·meses (não a média dos meses); a meta (a
+    Performance prevista) entra só nos usina·meses que têm o PR com o expurgo (a Performance GRID). Na linha do pacote
+    (`fonte` relatorio emitido) o número é o do relatório emitido, com os ajustes da gestão, sem o corte de 100% (a gestão
+    validou; o mês sinalizado fica na conta), e a usina·mês fora da conta diz "fora"."""
     metas_pr = metas_pr or {}
+    carteira = carteira or {}
     ms = meses_do_ano(ano)
     mes_hoje = hoje.isoformat()[:7]
     mt = metas(contrato, ficha)
@@ -290,6 +303,7 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
     kpis = ("pr", "pr_exp", "disp", "disp_exp")
     kpi_mes = {k: {m["id"]: [] for m in ms} for k in kpis}
     meta_mes_contrato = {m["id"]: [] for m in ms}             # a meta de PR do mês pela potência das usinas com PR
+    emit_mes: set = set()                                     # os meses com usina do pacote dos relatórios emitidos
     fora_pr = fora_disp = 0
     for u in usinas:
         uid, mwp = u.get("uid"), u.get("mwp")
@@ -384,18 +398,36 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
                     cels_k[k][mid] = {"txt": "s/d", "tom": "", "dica": "sem dado: nem a Performance (desde 10/2026) nem o histórico das BDs têm este mês da usina"}
                 continue
             mm, ex = um.get(mid) or {}, ue.get(mid) or {}
+            fonte = mm.get("fonte") or ""
+            if fonte in (FORA, SEM_RELATORIO):
+                emit_mes.add(mid)
+                dica = ("fora do cálculo do contrato no mês, por decisão da gestão do contrato" if fonte == FORA else
+                        "sem relatório emitido da usina no mês: fica fora da conta do contrato, como no documento")
+                for k in kpis:
+                    cels_k[k][mid] = {"txt": "fora", "tom": "", "dica": dica}
+                continue
+            emitido = fonte == EMITIDO
             pr_lido = mm.get("pr")
-            pr_b = valido(pr_lido)
-            pr_e = valido(ex.get("pr")) if ex.get("pr") is not None else pr_b
+            if emitido:                        # a gestão validou: sem o corte de 100%, o sinalizado fica na conta
+                emit_mes.add(mid)
+                pr_b, pr_e = pr_lido, ex.get("pr")
+            else:
+                pr_b = valido(pr_lido)
+                pr_e = valido(ex.get("pr")) if ex.get("pr") is not None else pr_b
             disp_b = mm.get("disp")
             disp_e = ex.get("disp") if ex.get("disp") is not None else disp_b
+            peso = (mm["kwp"] / 1000.0) if emitido and mm.get("kwp") else mwp      # a potência da usina NO MÊS
             parcial = " (mês em curso)" if mid == mes_hoje else ""
-            meta_u = meta_pr if meta_pr is not None else (metas_pr.get(uid) or {}).get(mid)
-            txt_meta = f"; meta {_br(meta_u)}%" if meta_u is not None else "; sem meta de PR"
+            meta_u = meta_pr if meta_pr is not None else (
+                mm.get("pr_prev") if emitido and mm.get("pr_prev") is not None else (metas_pr.get(uid) or {}).get(mid))
+            txt_meta = (f"; Performance prevista {_br(meta_u)}%" if emitido else f"; meta {_br(meta_u)}%") if meta_u is not None else "; sem meta de PR"
             errado = pr_lido is not None and pr_b is None
-            for k, v, meta, rot in (("pr", pr_b, meta_u, "PR sem o expurgo"), ("pr_exp", pr_e, meta_u, "PR com o expurgo do contrato"),
-                                    ("disp", disp_b, meta_disp, "disponibilidade sem o expurgo"),
-                                    ("disp_exp", disp_e, meta_disp, "disponibilidade com o expurgo do contrato")):
+            rots = (("Performance real", "Performance GRID (conforme as regras do contrato)", "disponibilidade do relatório",
+                     "disponibilidade conforme as regras do contrato") if emitido else
+                    ("PR sem o expurgo", "PR com o expurgo do contrato", "disponibilidade sem o expurgo",
+                     "disponibilidade com o expurgo do contrato"))
+            for k, v, meta, rot in (("pr", pr_b, meta_u, rots[0]), ("pr_exp", pr_e, meta_u, rots[1]),
+                                    ("disp", disp_b, meta_disp, rots[2]), ("disp_exp", disp_e, meta_disp, rots[3])):
                 if v is None:
                     falta = ("leitura errada: o PR publicado passa de 100%" if errado and k.startswith("pr") else
                              "a Performance não publicou o PR do mês" if k.startswith("pr") else "sem disponibilidade publicada no mês")
@@ -406,7 +438,10 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
                 else:
                     extra = f"; garantia {_br(meta)}%" if meta is not None else ""
                 orig = pr_b if k == "pr_exp" else (disp_b if k == "disp_exp" else None)
-                if orig is not None:
+                if orig is not None and emitido:
+                    extra += (f"; a {rots[0 if k == 'pr_exp' else 2]} {_br(orig)}%" if round(v, 2) != round(orig, 2)
+                              else f"; igual à {rots[0 if k == 'pr_exp' else 2]}")
+                elif orig is not None:
                     extra += (f"; o original (sem o expurgo) {_br(orig)}%" if round(v, 2) != round(orig, 2)
                               else "; o expurgo não mudou o número")
                 historico = mm.get("fonte") == "historico bd"
@@ -415,12 +450,17 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
                               else "; a disponibilidade da BD não diz quais paradas contou: é o número sem o expurgo")
                 if historico:
                     extra += "; do histórico das BDs (a geração, a irradiação e a disponibilidade do dia)"
+                if emitido:
+                    extra += "; do relatório emitido ao cliente, com os ajustes validados pela gestão"
+                    if mm.get("sinal") and k.startswith("pr"):
+                        extra += f"; sinalizado: {SINAIS.get(mm['sinal'], mm['sinal'])} (fica na conta, como no documento)"
                 cels_k[k][mid] = {"txt": _br(v), "tom": tom_kpi(v, meta), "dica": f"{rot}: {_br(v)}%{extra}{parcial}"}
-                vals_k[k].append(v)
-                kpi_mes[k][mid].append((v, mwp))
-            if pr_b is not None and meta_u is not None:
-                meta_mes_contrato[mid].append((meta_u, mwp))
-                metas_u.append(meta_u)
+                vals_k[k].append((v, peso))
+                kpi_mes[k][mid].append((v, peso))
+            # a meta nos mesmos usina·meses do PR com o expurgo (a Performance prevista ao lado da GRID, como o documento)
+            if pr_e is not None and meta_u is not None:
+                meta_mes_contrato[mid].append((meta_u, peso))
+                metas_u.append((meta_u, peso))
             # fora da meta: o número do contrato é o expurgado
             if pr_e is not None and meta_u is not None and pr_e < meta_u:
                 fora_pr += 1
@@ -430,10 +470,10 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
                 fora_disp += 1
                 fora_u += 1
                 fora_kpi_u += 1
-        meta_ac = meta_pr if meta_pr is not None else (round(sum(metas_u) / len(metas_u), 1) if metas_u else None)
+        meta_ac = meta_pr if meta_pr is not None else _media_pesada(metas_u)
         for k in kpis:
             vs = vals_k[k]
-            ac = round(sum(vs) / len(vs), 1) if vs else None
+            ac = _media_pesada(vs)                        # pela potência de cada mês (a usina que mudou de tamanho)
             mm_ac = meta_ac if k.startswith("pr") else meta_disp
             linhas[k] = {"cels": cels_k[k], "acum": {"txt": _br(ac) if ac is not None else "s/d", "tom": tom_kpi(ac, mm_ac),
                                                      "dica": f"a média dos {len(vs)} meses com dado"
@@ -469,9 +509,17 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
                       "acum": {"txt": f"{feitas}/{minimo}" if minimo else (str(feitas) if feitas else "—"),
                                "tom": ("ok" if feitas >= minimo else ("critico" if ano_fechado else "alerta")) if minimo else "",
                                "dica": f"{feitas} feitas; mínimo somado das usinas com contrato de zeladoria: {minimo}"}})
+    # a carteira que entra como bloco (a Thopen no pacote): nesses meses o contrato é a série dela, pela potência dela
+    bloco = {m["id"] for m in ms if m["id"] in carteira and m["id"] <= mes_hoje}
+    for mid in bloco:
+        c = carteira[mid]
+        w = (c.get("kwp") or 0) / 1000.0 or 1.0
+        for k, ck in (("pr", "pr"), ("pr_exp", "prx"), ("disp", "dufv"), ("disp_exp", "disp")):
+            kpi_mes[k][mid] = [(c.get(ck), w)] if c.get(ck) is not None else []
+        meta_mes_contrato[mid] = [(c["prm"], w)] if c.get("prm") is not None and c.get("prx") is not None else []
     meta_c = {mid: (meta_pr if meta_pr is not None else _media_pesada(v)) for mid, v in meta_mes_contrato.items()}
-    metas_ok = [v for v in meta_c.values() if v is not None]
-    meta_pr_ac = meta_pr if meta_pr is not None else (round(sum(metas_ok) / len(metas_ok), 1) if metas_ok else None)
+    # o acumulado sobre TODOS os usina·meses, não a média dos meses (a regra do documento dos indicadores)
+    meta_pr_ac = meta_pr if meta_pr is not None else _media_pesada([p for v in meta_mes_contrato.values() for p in v])
     pond = {k: {mid: _media_pesada(v) for mid, v in kpi_mes[k].items()} for k in kpis}
     ac_kpi = {}
     for k, nome in (("pr", "PR ponderado"), ("pr_exp", "PR expurgado"), ("disp", "Disponibilidade"),
@@ -486,14 +534,23 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
                 cels[m["id"]] = {"txt": "s/d", "tom": "", "dica": "sem dado no banco antes de 10/2026"}
             else:
                 orig = pond[k[:-4]].get(m["id"]) if k.endswith("_exp") else None
+                if m["id"] in bloco:
+                    como = ("a série da carteira no relatório consolidado (o bloco, como o documento dos indicadores conta)"
+                            + ("; sinalizado: falha de sensor (fica na conta)" if carteira[m["id"]].get("sinal") and k.startswith("pr") else ""))
+                elif m["id"] in emit_mes:
+                    como = ("conforme as regras do contrato, " if k.endswith("_exp") else "") + (
+                        "ponderado pela potência de cada usina no mês; dos relatórios emitidos aos clientes, com os ajustes "
+                        "validados pela gestão")
+                else:
+                    como = "com o expurgo do contrato, ponderado pela potência das usinas"
                 cels[m["id"]] = {"txt": _br(v) if v is not None else "s/d", "tom": tom_kpi(v, mm),
-                                 "dica": "com o expurgo do contrato, ponderado pela potência das usinas"
-                                         + (f"; meta {_br(mm)}%" if mm is not None else "")
-                                         + (f"; o original (sem o expurgo) {_br(orig)}%" if orig is not None and v is not None
+                                 "dica": como + (f"; meta {_br(mm)}%" if mm is not None else "")
+                                         + (f"; sem o expurgo {_br(orig)}%" if orig is not None and v is not None
                                             and round(orig, 1) != round(v, 1) else "")}
-        a = _media_pesada([(v, 1.0) for v in pond[k].values() if v is not None])
+        a = _media_pesada([p for mid, v in kpi_mes[k].items() if mid <= mes_hoje for p in v])
         ma = meta_pr_ac if k.startswith("pr") else meta_disp
-        ac_kpi[k] = {"txt": _br(a) if a is not None else "s/d", "tom": tom_kpi(a, ma), "dica": "a média dos meses com dado"}
+        ac_kpi[k] = {"txt": _br(a) if a is not None else "s/d", "tom": tom_kpi(a, ma),
+                     "dica": "todos os usina·meses com dado, pela potência de cada um"}
         if k.endswith("_exp"):                       # na tabela, só o expurgado; o original fica na dica e na gaveta
             total.append({"id": k, "nome": nome, "grupo": "kpi", "sub": "% ponderado", "cels": cels, "acum": ac_kpi[k]})
     tp = {s: [sum(v[0] for v in tot_prev[s].values()), sum(v[1] for v in tot_prev[s].values())] for s in SIGLAS}

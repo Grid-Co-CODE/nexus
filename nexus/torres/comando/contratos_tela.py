@@ -317,6 +317,7 @@ def _usinas_kpi(cliente: str):
     from ...campo import visao
     from ...comando import kpi_mes as KM
     from ...comando.gerencial import chave_cliente
+    from ...contratos import indicadores as I
     from .gerencial_tela import dados_gerencial_sem_esperar
     g = dados_gerencial_sem_esperar()
     kpi = KM.ler(current_app.config)
@@ -342,12 +343,17 @@ def _usinas_kpi(cliente: str):
         meses, exp = dict(u.get("meses") or {}), dict(u.get("com_expurgo") or {})
         for mid, v in (kpi.get(u["uid"]) or {}).items():
             com_dado.add(mid)
-            if (g is not None and mid >= mes_hoje and (meses.get(mid) or {}).get("pr") is not None
-                    and v.get("fonte") != KM_RELATORIO):
+            do_livro = v.get("fonte") == KM_RELATORIO or v.get("fonte") in I.FONTES_DO_PACOTE
+            if g is not None and mid >= mes_hoje and (meses.get(mid) or {}).get("pr") is not None and not do_livro:
                 continue                         # o mês em curso: a conta de agora, mais nova que o livro (a do
                 #                                  relatório só existe no livro: vale ela, como nos meses fechados)
             meses[mid] = {**(meses.get(mid) or {}), "pr": v["pr"], "disp": v["disp"], "fonte": v.get("fonte") or ""}
-            if v.get("prod_kwh") is not None and (v.get("fonte") == KM_RELATORIO or meses[mid].get("prod_kwh") is None):
+            if v.get("fonte") in I.FONTES_DO_PACOTE:
+                # o relatório emitido (03/12/2026): a potência do mês, a Performance prevista e a sinalização da ETM; a
+                # geração e a meta dele, e não as da conta
+                meses[mid].update(kwp=v.get("kwp"), pr_prev=v.get("pr_prev"), sinal=v.get("sinal") or "",
+                                  prod_kwh=v.get("prod_kwh"), meta_kwh=v.get("meta_kwh"))
+            elif v.get("prod_kwh") is not None and (v.get("fonte") == KM_RELATORIO or meses[mid].get("prod_kwh") is None):
                 meses[mid]["prod_kwh"] = v["prod_kwh"]
             exp[mid] = {k: x for k, x in (("pr", v["pr_exp"]), ("disp", v["disp_exp"])) if x is not None}
         u["meses"], u["com_expurgo"] = meses, exp
@@ -405,8 +411,11 @@ def contratos_indicadores():
                 avisos.append("a meta de PR da BD Performance")
             if not usinas:
                 avisos.append("o cliente não tem usina mobilizada no cadastro com este nome")
+            from ...comando import relatorios_emitidos as RE
+            from ...comando.gerencial import chave_cliente
             out = I.montar(c, (vis.get("fichas") or {}).get(cliente), ano, usinas, pcm, zel, zel_min, hoje, com_dado,
-                           ligacao, avisos + avisos_g, metas_pr=metas_pr, zel_desde=_zel_desde(current_app.config))
+                           ligacao, avisos + avisos_g, metas_pr=metas_pr, zel_desde=_zel_desde(current_app.config),
+                           carteira=RE.carteiras(current_app.config).get(chave_cliente(cliente)))
             atual = K.ano_contratual(prim, hoje)
             out["anos"] = [{"n": i, "ini": K.ano_contratual(prim, hoje, i)["ini"], "fim": K.ano_contratual(prim, hoje, i)["fim"]}
                            for i in range(1, atual["n"] + 1)] if atual else []
@@ -430,6 +439,11 @@ _ROT_LINHA = {"MPM": "MPM", "MPS": "MPS", "MPA": "MPA", "rocada": "Supressão ve
 
 def _br(v, casas=1):
     return "—" if v is None else f"{float(v):.{casas}f}".replace(".", ",")
+
+
+def _kwh(v) -> str:
+    """Energia com o ponto do milhar ("692.340"): "692340 kWh" na gaveta não se lia de relance (03/12/2026)."""
+    return "—" if v is None else f"{round(float(v)):,}".replace(",", ".")
 
 
 def _visual_da_usina(uid: int, mes: str, rot_mes: str, e_pr: bool, u: dict, textos: list) -> dict | None:
@@ -569,14 +583,45 @@ def contratos_indicadores_celula():
         clausulas: set = set()
         relatorio_na_gaveta = False
         media_na_gaveta = False        # o PR expurgado pelo SLA na geração média (a Thopen e o histórico, 02/12/2026)
+        emitido_na_gaveta = False      # o relatório emitido ao cliente, com os ajustes da gestão (03/12/2026)
         for u in sorted((usinas[x] for x in alvo), key=lambda x: -(x.get("mwp") or 0)):
             for mid in ids:
                 mm = (u.get("meses") or {}).get(mid) or {}
                 ex = (u.get("com_expurgo") or {}).get(mid) or {}
+                if mm.get("fonte") in I.FONTES_DO_PACOTE:
+                    emitido_na_gaveta = True
+                    rot_m = next(m["rot"] for m in meses if m["id"] == mid)
+                    if mm["fonte"] != I.EMITIDO:
+                        out["usinas"].append({"usina": u.get("usina"), "mes": rot_m, "val": "fora", "tom": "",
+                                              "extra": ("fora do cálculo, por decisão da gestão do contrato" if mm["fonte"] == I.FORA
+                                                        else "sem relatório emitido no mês")})
+                        continue
+                    if e_pr:
+                        v = ex.get("pr") if expurgado else mm.get("pr")
+                        o = mm.get("pr") if expurgado else None
+                    else:
+                        v = ex.get("disp") if expurgado else mm.get("disp")
+                        o = mm.get("disp") if expurgado else None
+                    mu = meta.get("pct") if meta else (mm.get("pr_prev") if e_pr else None)
+                    partes = []
+                    if o is not None and v is not None:
+                        partes.append((f"Performance real {_br(o)}%" if e_pr else f"do relatório {_br(o)}%")
+                                      + (" (igual)" if round(o, 2) == round(v, 2) else ""))
+                    if e_pr and not meta:
+                        partes.append(f"Performance prevista {_br(mu)}%" if mu is not None else "sem Performance prevista")
+                    if e_pr and mm.get("prod_kwh") is not None:
+                        partes.append(f"geração {_kwh(mm.get('prod_kwh'))} kWh" + (
+                            f" de {_kwh(mm.get('meta_kwh'))} kWh previstos" if mm.get("meta_kwh") is not None else ""))
+                    if mm.get("sinal") and e_pr:
+                        partes.append("sinalizado: " + I.SINAIS.get(mm["sinal"], mm["sinal"]) + " (fica na conta)")
+                    out["usinas"].append({"usina": u.get("usina"), "mes": rot_m, "val": _br(v) + "%" if v is not None else "s/d",
+                                          "tom": I.tom_kpi(v, mu if e_pr else (meta.get("pct") if meta else None)),
+                                          "extra": " · ".join(partes)})
+                    continue
                 if e_pr:
                     v = ex.get("pr") if expurgado and ex.get("pr") is not None else mm.get("pr")
                     v = v if v is not None and 0 < v <= I.PR_MAX else None
-                    extra = (f"geração {_br(mm.get('prod_kwh'), 0)} kWh" + (f" de {_br(mm.get('meta_kwh'), 0)} kWh previstos"
+                    extra = (f"geração {_kwh(mm.get('prod_kwh'))} kWh" + (f" de {_kwh(mm.get('meta_kwh'))} kWh previstos"
                                                                           if mm.get("meta_kwh") is not None else "")
                              if mm.get("prod_kwh") is not None else "")
                 else:
@@ -623,10 +668,12 @@ def contratos_indicadores_celula():
                 out["usinas"].append({"usina": u.get("usina"), "mes": next(m["rot"] for m in meses if m["id"] == mid),
                                       "val": _br(v) + "%" if v is not None else "s/d", "tom": I.tom_kpi(v, mu), "extra": extra})
         out["numeros"] = [{"rot": "Meta do contrato" if meta else "Meta", "val": (_br(meta["pct"]) + "%") if meta.get("pct") is not None
-                           else ("por usina, da BD Performance" if e_pr else "sem meta")}]
+                           else (("por usina: a Performance prevista" if emitido_na_gaveta else "por usina, da BD Performance")
+                                 if e_pr else "sem meta")}]
         # o que aconteceu, desenhado (28/11/2026, Levi: "além de um texto e um valor [...] bem mais visuais do que
         # aconteceu"): na usina e no mês, a linha do tempo das paradas, o dia a dia e, no PR, a cascata
-        if uid_txt != "t" and mes != "acum":
+        if uid_txt != "t" and mes != "acum" and ((usinas[uid].get("meses") or {}).get(mes) or {}).get("fonte") not in I.FONTES_DO_PACOTE:
+            # o desenho das paradas e a cascata são da conta do Nexus: no mês do relatório emitido, o número é outro
             out["visual"] = _visual_da_usina(uid, mes, rot_mes, e_pr, usinas[uid], out["textos"])
         if expurgado and (relatorio_na_gaveta or media_na_gaveta):
             out["textos"].insert(0, "Por que o número mudou: pelo SLA de religamento do contrato, a parada religada no "
@@ -637,7 +684,21 @@ def contratos_indicadores_celula():
             out["textos"].insert(0, "Por que o número mudou: o expurgo do contrato tira da conta a queda da rede e a limitação "
                                     "imposta (as horas e a energia que não são da Grid)"
                                     + (", " + "; ".join(sorted(clausulas)) if clausulas else "") + ".")
-        if relatorio_na_gaveta:
+        if emitido_na_gaveta:
+            from ...comando import relatorios_emitidos as RE
+            from ...comando.gerencial import chave_cliente
+            bloco = RE.carteiras(current_app.config).get(chave_cliente(cliente)) or {}
+            if uid_txt == "t" and any(i in bloco for i in ids):
+                out["textos"].insert(0, "Neste contrato o número de cada mês é a série da carteira no relatório "
+                                        "consolidado (o bloco), como o documento dos indicadores conta; abaixo, as usinas.")
+            out["textos"].insert(0, "De jan a out/2026 vale o relatório emitido ao cliente, com os ajustes validados pela "
+                                    "gestão do contrato: a Performance GRID é conforme as regras do contrato, o mês "
+                                    "sinalizado fica na conta e a usina·mês que a gestão tirou diz \"fora\".")
+        if emitido_na_gaveta and not (relatorio_na_gaveta or media_na_gaveta):
+            out["fonte"] = ("Os relatórios emitidos aos clientes em 2026 (o pacote dos indicadores da Gestão O&M, jan a "
+                            "out), com os ajustes validados pela gestão do contrato, no livro do PR e da disponibilidade de "
+                            "cada usina e mês. O contrato pondera pela potência de cada usina no mês.")
+        elif relatorio_na_gaveta:
             out["fonte"] = ("O livro do PR e da disponibilidade de cada usina e mês, pela conta do relatório mensal de "
                             "performance (a geração e a irradiação do bd_performance; as paradas da planilha de Tickets até "
                             "30/09/2026 e do COS desde 01/10/2026). " + ("Com o expurgo pelo SLA de religamento de cada "
@@ -655,7 +716,7 @@ def contratos_indicadores_celula():
                             "disponibilidade do Fracttal e do COS. " + ("Com o expurgo do contrato: a queda da rede e a limitação "
                             "imposta saem da conta. " if expurgado else "Sem o expurgo do contrato. ") + "O contrato pondera pela potência. "
                             "Meta: " + (meta.get("origem") or ("a da BD Performance (Info Mensal) e da BD Thopen (Dados Mensais 2026), por usina e mês" if e_pr else "o contrato não traz")) + ".")
-        if any(i < "2026-10" for i in ids) and not relatorio_na_gaveta:
+        if any(i < "2026-10" for i in ids) and not relatorio_na_gaveta and not emitido_na_gaveta:
             out["textos"].append("Antes de 10/2026 o banco não tem o PR nem a disponibilidade por mês: esses meses ficam sem dado.")
     resp = jsonify(out)
     resp.headers["Cache-Control"] = "no-store"
