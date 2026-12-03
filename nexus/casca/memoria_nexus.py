@@ -159,5 +159,8 @@ def ligar(app, intervalo_s: float = INTERVALO_S, primeira_s: float = PRIMEIRA_S)
                 medir_e_anotar(app)
             except Exception:                           # noqa: BLE001 — medir nunca derruba o Nexus
                 pass
+            # a memória que o Python soltou volta ao sistema (malloc_trim), mesmo se a medida quebrou (03/12/2026)
+            from . import alocador
+            alocador.devolve_memoria()
             time.sleep(intervalo_s)
     threading.Thread(target=laco, name="nexus-memoria", daemon=True).start()

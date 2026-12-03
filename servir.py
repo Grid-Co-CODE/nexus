@@ -13,13 +13,31 @@ import logging
 import os
 import sys
 
-from waitress import serve
 
-from nexus import create_app
-from nexus.campo import instalar as instalar_campo
-from nexus.dados import instalar as instalar_dados
-from nexus.engenharia import instalar as instalar_engenharia
-from nexus.config import ConfigErro
+def _alocador_do_sistema(environ=os.environ, plataforma=sys.platform, executar=os.execv) -> bool:
+    """No Linux, o Nexus se reinicia (o mesmo processo, pelo exec) com PYTHONMALLOC=malloc, ANTES do import pesado: o
+    pymalloc guarda os objetos pequenos em blocos de 1 MiB que só voltam ao sistema 100% vazios, e o Nexus foi de ~900 MB
+    a 3,1 GB + 0,8 GB de swap (Raio-X de 03/12/2026; nexus/casca/alocador.py). A volta, sem deploy: NEXUS_PYMALLOC=1 no
+    ambiente do serviço. Fora do Linux nada muda. Devolve se reiniciou (nos testes, o exec é de mentira)."""
+    if not plataforma.startswith("linux") or "PYTHONMALLOC" in environ or environ.get("NEXUS_PYMALLOC") == "1":
+        return False
+    environ["PYTHONMALLOC"] = "malloc"
+    if sys.stdout:
+        sys.stdout.flush()
+    executar(sys.executable, getattr(sys, "orig_argv", None) or [sys.executable] + sys.argv)
+    return True
+
+
+if __name__ == "__main__":
+    _alocador_do_sistema()
+
+from waitress import serve  # noqa: E402 — depois do exec do alocador: o import pesado não roda duas vezes
+
+from nexus import create_app  # noqa: E402
+from nexus.campo import instalar as instalar_campo  # noqa: E402
+from nexus.dados import instalar as instalar_dados  # noqa: E402
+from nexus.engenharia import instalar as instalar_engenharia  # noqa: E402
+from nexus.config import ConfigErro  # noqa: E402
 
 # 32 threads (eram 16, e 8 antes de 13/10/2026): os pedidos esperam a rede (banco, Fracttal, as fotos do S3). Em 14/10 o
 # OS Creator, que roda dentro do Nexus, prendia as 16 esperando o Fracttal e o /saude chegou a 60 s; agora o OS Creator usa
@@ -34,6 +52,9 @@ if __name__ == "__main__":
     # o contador de pedidos ao Fracttal (31/10/2026, etapa 0 do canto central do OS Creator) e, no mesmo gancho do
     # Session.send, o porteiro (etapa 5: o Nexus até 150 pedidos por minuto, o fundo até 90, o clique nunca recusado),
     # ligados ANTES dos instalar_* abaixo, que já abrem laços que pedem ao Fracttal ao subir
+    # no máximo 2 arenas da glibc, ANTES das threads (03/12/2026; nexus/casca/alocador.py): cada thread abriria a sua
+    from nexus.casca import alocador
+    alocador.limita_arenas()
     from nexus.casca import fracttal_conta
     fracttal_conta.ligar()
     # o contador de pedidos ao banco (02/12/2026, a T.I.: "como se tivesse pedindo muitas vezes a mesma coisa"): só na
