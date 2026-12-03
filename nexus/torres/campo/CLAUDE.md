@@ -338,6 +338,11 @@ As constantes ficam no topo do arquivo; cada função diz a regra no docstring.
 - **A cópia dos livros** (`_livro`, 2 min) e o **`carregar(pares)`** (17/10/2026): põe na cópia, com UMA listagem do
   banco e as leituras em paralelo, os livros pedidos que faltam. Cada `livros.ler` pede de novo a lista de todas as
   tabelas (~0,6 s): a tela que lê vários livros chama o `carregar` antes (Técnicos por usina do PCM: 11,6 s → 3,3 s).
+  **A cópia que ninguém pede há 10 min sai da memória** (`PRAZO_LIVRO_S`, `podar_livros`, no laço de cada minuto do
+  `manter_quente`; 03/12/2026): o Raio-X mostrou 219 entradas que nunca saíam, embora a cópia só valha 2 min. As
+  fontes de dados são relidas pelos laços a cada <= 5 min e nunca chegam ao prazo; nada muda para quem usa. O prazo
+  fica bem acima dos 2 min (a tela de E-mails lê as abas logo depois do `carregar`). Prova:
+  `tests/test_campo_livros_prazo_03_12.py`.
   **Desde 19/10/2026 as páginas também vão juntas:** a listagem diz quantas linhas cada aba tem, e as páginas de todas
   as abas pedidas saem no mesmo grupo de 6 (o `dim_equipamento`, 23 páginas, era lido uma depois da outra). A aba que
   cresceu depois da listagem segue página a página até a incompleta; a que encolheu para na 1ª incompleta; `(livro,

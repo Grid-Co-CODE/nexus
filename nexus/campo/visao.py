@@ -87,6 +87,12 @@ _RENOVANDO: set = set()
 _LIVROS: dict = {}           # (livro, aba) -> (quando, linhas): as contas de um mesmo ciclo leem o banco uma vez
 LIVRO_S = 120
 FALHA_LIVRO_S = 60
+# A cópia que ninguém pede há PRAZO_LIVRO_S sai da memória (03/12/2026, `podar_livros`, no laço de cada minuto do
+# `manter_quente`). O Raio-X desse dia mostrou 219 entradas: tudo o que foi lido uma vez ficava para sempre (a pré-carga
+# abre todas as telas logo depois do deploy), mas a cópia só é usada nos primeiros LIVRO_S; depois, quem pede relê de
+# qualquer jeito. As fontes de dados são relidas pelos laços a cada <= 5 min e nunca chegam ao prazo. Nada muda para
+# quem usa. O prazo tem de ficar bem acima do LIVRO_S: a tela de E-mails lê as abas logo depois do `carregar`.
+PRAZO_LIVRO_S = 600
 USO_S = 2 * 3600             # conta que ninguém abriu em 2 h para de ser renovada (volta na próxima visita)
 _TRAVA = __import__("threading").Lock()
 # a conta em andamento de cada chave (fria, no pedido, ou por trás, no `_renovar`): {"pronto": Event, "r": Leitura}.
@@ -264,6 +270,10 @@ def manter_quente(app, intervalo_s: int = 60):
         while True:
             time.sleep(intervalo_s)
             agora = time.time()
+            try:
+                podar_livros(agora)
+            except Exception:           # noqa: BLE001 — a poda nunca derruba as renovações
+                pass
             for chave in list(_CALCULOS):
                 g = _CACHE.get(chave)
                 if agora - _USADO.get(chave, 0) > USO_S:
@@ -357,6 +367,19 @@ def carregar(pares) -> dict:
 def _pagina(base, sessao, sid, off) -> list[dict]:
     with _VAGAS_BANCO:
         return livros.pagina(base, sessao, sid, off)
+
+
+def podar_livros(agora=None) -> int:
+    """Tira do `_LIVROS` as cópias com mais de PRAZO_LIVRO_S (acima). Devolve quantas saíram. A que foi regravada entre a
+    conta e a retirada fica (só sai o mesmo objeto que estava velho)."""
+    agora = time.time() if agora is None else agora
+    saiu = 0
+    for chave, v in list(_LIVROS.items()):
+        if isinstance(v, tuple) and v and isinstance(v[0], (int, float)) and agora - v[0] > PRAZO_LIVRO_S:
+            if _LIVROS.get(chave) is v:
+                _LIVROS.pop(chave, None)
+                saiu += 1
+    return saiu
 
 
 def _livro(nome, aba=None) -> list[dict]:
