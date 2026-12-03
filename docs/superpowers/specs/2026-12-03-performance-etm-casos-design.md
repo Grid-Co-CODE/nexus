@@ -82,7 +82,25 @@ vão ao mesmo caso; o sinal diz a aba.
 | Em conferência | **Em tratamento** | a conferência reprovou, ou o robô disparou uma regra com dias depois da última conclusão | robô |
 | Em tratamento (depois de reprovar) | **Em conferência** | só com uma conclusão NOVA depois da reprovação (OS pai nova concluída, ou filha concluída) | automático |
 | Aberto, Em tratamento, Em conferência | **Resolvido** | Resolver à mão, com comentário | analista, analista de ETM |
-| Resolvido | **Aberto** | Reabrir, com comentário (ciclo novo) | analista, analista de ETM |
+| Resolvido | **Aberto** | Reabrir, com comentário opcional (ciclo novo) | analista, analista de ETM |
+| Aberto, Em tratamento, Em conferência | **qualquer outro dos três** | **Mover à mão**: arrastar o cartão para a coluna, ou "Mover para" na gaveta; direto, sem janela | analista, analista de ETM |
+
+**Mover à mão** (Levi, 03/12/2026: "conseguir mover de uma para outra [...] A ideia mesmo é ficar bem direto"). O arrastar
+é o do Quadro do PCM (a Minha equipe, 30/11/2026): soltar numa coluna abre só o que falta preencher, e a coluna que não vale
+dá o aviso e não muda nada. Cada soltar é uma das linhas da tabela acima, nunca uma transição nova:
+- Sugerido → Aberto: abre a janela Confirmar (abrir a OS pai, ligar uma que existe, ou sem OS agora);
+- Aberto, Em tratamento, Em conferência → Resolvido: abre a janela Resolver (o comentário é obrigatório);
+- Resolvido → Aberto: reabre na hora, com um ciclo novo;
+- entre Aberto, Em tratamento e Em conferência: move na hora; a linha do tempo guarda quem moveu, de onde e para onde.
+  Posto em Em conferência à mão, a conferência conta os 5 dias a partir do dia seguinte, mesmo com a OS pai aberta no
+  Fracttal; tirado de Em conferência, a conferência para. À mão vale sempre (a trava "só com conclusão nova" é do
+  automático);
+- o resto avisa e não muda: Sugerido para outra coluna que não o Aberto ("primeiro confirme"), qualquer coluna para o
+  Sugerido (é a entrada do robô e de quem aponta), Resolvido para outra que não o Aberto.
+- **O automático vale no evento, não fica empurrando**: a 1ª filha, o 1º diagnóstico, a conclusão da última OS pai e o
+  sinal do robô movem o caso quando acontecem; o caso que alguém pôs à mão numa coluna fica lá até o próximo evento.
+- A regra fica numa função pura (`mover_para(de, para)` → a ação ou o aviso), como o `diaDoArrasto` do `pcm-quadro.js`,
+  e o servidor confere de novo ao gravar (a tela não é a trava).
 
 - Ciclo novo abre em: Sugerido ou Aberto vindos de Resolvido/Descartado, e no Reabrir. O ciclo anterior fica embaixo na
   linha do tempo, com a marca "Voltou em DD/MM".
@@ -292,7 +310,11 @@ reais.
      quanto tempo** o caso está aberto, em vermelho a partir de 30 dias (como o "3ª sem"); no Resolvido, "em dd/mm".
    - a **cor do sinal** faz o papel da cor do tipo do PCM: a faixa lateral e o ponto.
    - **Sem botão no cartão** (a altura é fixa, como no PCM): o Confirmar e o Não é falha do Sugerido ficam na gaveta, que o
-     clique abre. Trocou um clique por um quadro igual ao do PCM.
+     clique abre, e o Confirmar também sai de **arrastar o cartão para o Aberto**.
+   - **O cartão arrasta** de uma coluna para outra (4.2, "Mover à mão"): a coluna de destino ganha o contorno do Quadro
+     (`.q-col--alvo`) e o aviso de baixo diz o que aconteceu ("Caxambu: Aberto → Em tratamento") ou por que não vale. Só
+     o setor Performance arrasta; para os outros o cartão não é arrastável. Na gaveta, o **Mover para** faz o mesmo para
+     quem não arrasta (teclado, celular).
 7. A **Lista**: a mesma informação em tabela, todos os casos (os resolvidos antigos e os descartados com o filtro Estado),
    que é o que o Exportar baixa.
 8. A **gaveta do caso** é a `q-det` do Quadro (o dialog à direita, 580 px, o × preso no topo): eyebrow "Caso de ETM ·
@@ -313,7 +335,7 @@ dois papéis têm os mesmos botões, e a separação é de quem faz o quê no di
 | Ver, buscar, filtrar, exportar | sim | sim |
 | Comentar no caso, Nova demanda, Apontar problema | sim | sim |
 | Comentar numa OS | quem comenta na página da OS (`_quem_pode_na_os`) | idem |
-| Confirmar (com ou sem OS), Não é falha, Abrir a OS pai, Ligar e Desligar OS, Criar OS filha, Concluir no Fracttal, Diagnóstico, Resolver, Reabrir | sim | — |
+| Confirmar (com ou sem OS), Não é falha, Abrir a OS pai, Ligar e Desligar OS, Criar OS filha, Concluir no Fracttal, Diagnóstico, Resolver, Reabrir, mover o caso (arrastar ou Mover para) | sim | — (o cartão não arrasta) |
 
 "Todos com a tela" = quem tem Performance › ETMs marcada em Base › Acessos (o engenheiro, o gestor, o supervisor).
 Comentar, apontar e pedir exigem a conta da Grid (a pessoa); o administrador sem pessoa age nos casos, mas não comenta
@@ -364,7 +386,7 @@ A planilha leva o texto dos comentários (quem exporta está logado; é a mesma 
 
 1. **Os casos**: o livro, a leitura das filhas, a virada em ensaio e depois gravada, o Quadro, a Lista, a gaveta com as OS
    e a linha do tempo, Confirmar, Ligar OS, Concluir no Fracttal na gaveta, comentário do caso, Nova demanda, Apontar
-   problema, Resolver e Reabrir, o "Caso desta OS" na página da OS. Sem robô: os casos nascem da virada, das OS novas e das
+   problema, Resolver e Reabrir, mover o caso (arrastar e Mover para), o "Caso desta OS" na página da OS. Sem robô: os casos nascem da virada, das OS novas e das
    pessoas.
 2. **O robô**: as regras 1, 2, 3, 4 e 6, o Sugerido, o Não é falha com o silêncio, a reabertura, o satélite.
 3. **A conferência por caso** com o teto de 150%.
@@ -375,7 +397,9 @@ A planilha leva o texto dos comentários (quem exporta está logado; é a mesma 
 
 - Testes por peça, sem rede: a régua do robô sobre abas montadas (cada regra dispara e NÃO dispara: 2 dias não, 3 sim;
   sem geração não conta; aba sem GHI nos 90 dias não dispara o GHI), a ligação aba e OS → usina (e o "não chuta"), cada
-  transição da 4.2 e as que não estão nela (proibidas), o vaivém da conferência reprovada (só volta com conclusão nova),
+  transição da 4.2 e as que não estão nela (proibidas), o `mover_para` coluna a coluna (as 25 combinações: a ação ou o
+  aviso) e o servidor recusando o movimento que não vale mesmo vindo da tela, o automático que não desfaz o que foi
+  movido à mão, o vaivém da conferência reprovada (só volta com conclusão nova),
   as OS do ciclo (OS de ETM, preventiva fora, filha, ligada, desligada), a OS nova que abre o caso, o descarte com
   silêncio, a reabertura no mesmo caso, a conferência com o teto, o robô e a conferência desligados por padrão, a
   exportação abrindo no openpyxl, nenhum texto em claro no livro e as permissões da 8.1 (o setor Performance, o
@@ -394,6 +418,9 @@ Fechamentos, e o prazo do silêncio escolhido por quem descarta, 7, 15 ou 30 dia
 Depois da revisão: o Analista de ETM é todo o setor Performance ("Todo o setor Performance"), com os mesmos botões do
 analista (8.1).
 
+O desenho aprovado ("Boa, aprovado, tudo certo"), com o mover entre colunas ("Só acho interessante agora conseguir mover de
+uma para outra [...] A ideia mesmo é ficar bem direto"): o arrastar do Quadro do PCM, com as regras da 4.2.
+
 O quadro no padrão do Quadro da semana do PCM ("É interessante também que o Kanban seja no estilo da programação semanal
 do PCM, tá? Bora tentar manter esse padrão, bora sair do padrão não"): as classes, o CSS e o script dos filtros de verdade
 (8).
@@ -406,7 +433,9 @@ para de finalizar; o robô às 06:00 e a conferência só no servidor; a virada 
 com o INPE; o Responsável é o do Fracttal; livro próprio `nexus_etm_casos`; a regra 5 fora da 1ª leva; a ordem das
 entregas. No padrão do Quadro: a faixa de números saiu (os números vão no topo das colunas); o cartão sem botão (Confirmar
 e Não é falha na gaveta); o "Período" virou a lista "Aberto em" (o mês); a etiqueta "N entraram hoje" no lugar da "criadas
-após o plano"; no topo do cartão, a OS pai mais recente e o sinal em palavra.
+após o plano"; no topo do cartão, a OS pai mais recente e o sinal em palavra. No mover: quais soltar abrem janela
+(Confirmar, Resolver) e quais movem na hora; o Reabrir sem comentário obrigatório (era obrigatório: ficou direto); a
+conferência posta à mão conta a partir do dia seguinte; o automático vale no evento e não desfaz o que foi movido à mão.
 
 ## 14. Fica com quem constrói
 

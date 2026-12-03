@@ -52,6 +52,14 @@
 .q-st--ok{color:var(--ok);background:var(--ok-suave)}
 .q-c-os.e-sem{color:var(--mudo)}
 .q-cartao .q-c-tipo .q-c-frep.e-rprv{color:var(--critico);background:var(--critico-suave)}
+/* arrastar entre colunas (Levi, 03/12/2026: "conseguir mover de uma para outra [...] bem direto"): o do Quadro do PCM
+   (o contorno .q-col--alvo na coluna de destino); só o setor Performance arrasta */
+.q-cartao[draggable="true"]{cursor:grab}
+.q-cartao.e-arrastando{opacity:.45}
+.e-mover{position:relative;display:inline-flex}
+.e-mover>summary{list-style:none;cursor:pointer}
+.e-mover>summary::-webkit-details-marker{display:none}
+.e-mover .caixa-menu{left:0;right:auto;min-width:220px}
 
 /* ── a lista ── */
 .tabela{width:100%;border-collapse:collapse;font-size:13px}
@@ -140,6 +148,7 @@
         <div class="gc-explica-caixa"><p class="gc-explica-t"><b>Entenda esta tela</b></p><div class="gc-explica-texto">
           <p><b>O caso.</b> Cada usina com a ETM com problema tem um caso. Ele nasce do robô (que lê o BD_Thopen e o BD_Performance no PG toda manhã) ou de qualquer pessoa que aponte o problema, e guarda as OS, os comentários, as demandas e o diagnóstico até resolver. Se a ETM falhar de novo, o mesmo caso volta, com a história inteira.</p>
           <p><b>O quadro.</b> O do Quadro da semana do PCM, com uma coluna por passo do fluxo: Sugerido (o robô ou alguém apontou) → Aberto (o analista confirmou e abriu a OS pai) → Em tratamento (OS filhas e diagnóstico) → Em conferência (a OS foi concluída e o robô confere 5 dias no PG) → Resolvido. O número no topo é o de casos da coluna; a barra embaixo dele mostra onde os casos se acumulam. Cada coluna mostra 4 cartões por vez e rola.</p>
+          <p><b>Mover.</b> Quem é do setor Performance arrasta o cartão para outra coluna (ou usa o Mover para, no caso). Soltar no Aberto um sugerido abre o Confirmar; soltar no Resolvido pede o que resolveu; entre Aberto, Em tratamento e Em conferência move na hora. A linha do tempo guarda quem moveu.</p>
           <p><b>O cartão.</b> No canto, a OS pai mais recente e o sinal em palavra; a cor do sinal vai na faixa lateral. Depois a regra que disparou, a usina e o cliente, o sinal numa frase, a ETM, as OS filhas, o responsável no Fracttal e há quanto tempo o caso está aberto (em vermelho a partir de 30 dias). O clique abre o caso.</p>
           <p><b>A régua do robô.</b> IPOA ou GHI vazio ou zero com geração por 3 dias seguidos; o mesmo valor por 3 dias; na soma de 5 dias, IPOA abaixo de 92% ou acima de 150% do GHI; PR médio de 5 dias acima de 100%. É a mesma régua da conferência.</p>
         </div></div></details></div>
@@ -202,7 +211,12 @@
   <label class="campo"><span>ETM</span><input list="dl-etm" id="j-etm"></label>
   <datalist id="dl-etm"><option>ESTM1 · Estação Meteorológica</option><option>ESTM2 · Estação Meteorológica 2</option></datalist>
   <label class="campo"><span>O que está errado (vai para a OS)</span><textarea id="j-texto"></textarea></label>
-  <div class="pe"><button class="gc-btn gc-btn--fantasma" type="button" data-fecha>Cancelar</button><button class="gc-btn gc-btn--contorno" type="button" data-mk="Abre o caso e liga uma OS que já existe no Fracttal">Ligar OS que já existe</button><button class="gc-btn gc-btn--primario" type="button" data-mk="Abre o Criar OS com a ETM marcada; a OS criada vira a OS pai do caso">Abrir a OS pai</button></div>
+  <div class="pe"><button class="gc-btn gc-btn--fantasma" type="button" data-fecha>Cancelar</button><button class="gc-btn gc-btn--contorno" type="button" data-confirma="sem">Sem OS agora</button><button class="gc-btn gc-btn--contorno" type="button" data-confirma="ligar">Ligar OS que já existe</button><button class="gc-btn gc-btn--primario" type="button" data-confirma="abrir">Abrir a OS pai</button></div>
+</dialog>
+<dialog class="j-dlg" id="j-resolver" aria-labelledby="j-resolver-t">
+  <h2 id="j-resolver-t">Resolver o caso</h2><p class="d" id="j-resolver-d"></p>
+  <label class="campo"><span>O que resolveu (obrigatório, vai para a linha do tempo)</span><textarea id="j-resolver-txt" placeholder="Ex.: a fonte do datalogger foi trocada e a leitura voltou em 04/12"></textarea></label>
+  <div class="pe"><button class="gc-btn gc-btn--fantasma" type="button" data-fecha>Cancelar</button><button class="gc-btn gc-btn--primario" type="button" id="j-resolver-ok" disabled>Resolver</button></div>
 </dialog>
 <dialog class="j-dlg" id="j-descartar" aria-labelledby="j-descartar-t">
   <h2 id="j-descartar-t">Não é falha</h2><p class="d">O caso vai para os descartados, com o motivo, e a linha do tempo guarda quem descartou.</p>
@@ -285,6 +299,11 @@ const VALORES={};
 CAMPOS.forEach(k=>{const s=[...new Set(C.map(c=>val(c,k)))];
   VALORES[k]=k==='estado'?ORD_E.filter(v=>s.includes(v)):k==='mes'?s.sort((a,b)=>chaveMes(b)-chaveMes(a)):s.sort((a,b)=>a.localeCompare(b,'pt-BR'))});
 
+// ── os movimentos feitos no mockup ficam na sessão do navegador (o Aplicar dos filtros recarrega a página) ──
+const MOV_CHAVE='etm-casos-mockup-mov';
+const MOV=JSON.parse(sessionStorage.getItem(MOV_CHAVE)||'{}');
+C.forEach(c=>{const m=MOV[c.id];if(m)Object.assign(c,m.campos,{mov:m.mov})});
+
 const P=new URLSearchParams(location.search);
 const F={}; CAMPOS.forEach(k=>F[k]=P.getAll(k).filter(v=>VALORES[k].includes(v)));
 const Q=P.get('q')||'';
@@ -292,8 +311,9 @@ let visao=P.get('visao')==='lista'?'lista':'quadro';
 const casaQ=c=>{const t=norm([c.u,c.cli,c.sinal,c.regra,c.resp,...c.os.map(o=>o.n)].join(' '));return norm(Q).split(' ').every(p=>!p||t.includes(p))};
 const passa=c=>casaQ(c)&&CAMPOS.every(k=>!F[k].length||F[k].includes(val(c,k)));
 const comDescartados=F.estado.includes('Descartado');
-const V=C.filter(passa).filter(c=>c.e!=='des'||comDescartados);     // o que a tela mostra (quadro e lista)
-const TOTAL=C.filter(c=>c.e!=='des').length;
+let V, TOTAL;                                                     // o que a tela mostra (quadro e lista)
+function recalcula(){V=C.filter(passa).filter(c=>c.e!=='des'||comDescartados);TOTAL=C.filter(c=>c.e!=='des').length}
+recalcula();
 
 function link(F2,v){const p=new URLSearchParams();if(Q)p.append('q',Q);CAMPOS.forEach(k=>(F2[k]||[]).forEach(x=>p.append(k,x)));if(v==='lista')p.append('visao','lista');
   const s=p.toString();return location.pathname.split('/').pop()+(s?'?'+s:'')}
@@ -350,7 +370,7 @@ function cartao(c){
   if(c.os.length>1) pe.push(`<span>${c.os.length} OS</span>`);
   if(c.resp) pe.push(`<span>${esc(c.resp)}</span>`);
   const quando=c.e==='res'?`em ${c.fim}`:c.e==='des'?'descartado':tempo(c.dias);
-  return `<div class="q-cartao q-e--${c.sev}" data-caso="${c.id}" role="button" tabindex="0" aria-label="Abrir o caso ${esc(c.u)}: ${esc(c.sinal)}">
+  return `<div class="q-cartao q-e--${c.sev}" data-caso="${c.id}" draggable="${pode('estado')}" role="button" tabindex="0" aria-label="Abrir o caso ${esc(c.u)}: ${esc(c.sinal)}">
     <div class="q-c-topo">${pai?`<span class="q-c-os gc-num">OS ${pai.n}</span>`:`<span class="q-c-os e-sem">Sem OS</span>`}<span class="q-st q-st--${c.sev}" title="${SEV[c.sev]}">${SEV[c.sev]}</span></div>
     <div class="q-c-tipo"><i class="q-ponto"></i><span class="q-c-tp" title="${esc(regra)}">${esc(CURTA[regra]||regra)}</span>${chips}</div>
     <div class="q-c-usina" title="${esc(c.u)} · ${esc(c.cli)}">${esc(c.u)} · ${esc(c.cli)}</div>
@@ -364,7 +384,7 @@ function quadro(){
   document.getElementById('quadro').innerHTML=ESTADOS.map((s,i)=>{
     const cs=por[i], novas=cs.filter(c=>c.hoje).length, pico=cs.length===max&&cs.length>0;
     const pe=s.id==='sug'?`<a class="q-mais" href="${esc(link({...F,estado:['Descartado']},'lista'))}">3 descartados em 30 dias · ver na lista</a>`:'';
-    return `<section class="q-col" id="col-${s.id}" aria-label="${s.nome}">
+    return `<section class="q-col" id="col-${s.id}" data-estado="${s.id}" aria-label="${s.nome}">
       <header class="q-col-cab">
         <div class="q-col-dia">${s.nome}</div>
         <div class="q-col-n"><b class="gc-num">${cs.length}</b> <span class="q-col-un">${cs.length===1?'caso':'casos'}</span></div>
@@ -454,7 +474,9 @@ function tlPadrao(c){
   return t;
 }
 function linhaDoTempo(c){
-  const t=c.tl?TL[c.tl]:tlPadrao(c);
+  // os movimentos à mão vão no topo do ciclo atual; o Reabrir abre um ciclo novo e os de antes ficam "antigos"
+  const base=c.tl?TL[c.tl]:tlPadrao(c), mov=c.mov||[];
+  const t=!mov.length?base:mov[0].ciclo?[...mov,...base.map(p=>p.ciclo?{...p,antigo:1}:p)]:[base[0],...mov,...base.slice(1)];
   let h='',aberto=false;
   t.forEach(p=>{
     if(p.ciclo){ if(aberto) h+='</ul>'; h+=`<div class="ciclo${p.antigo?' antigo':''}">${p.ciclo}</div><ul class="tl">`; aberto=true; return; }
@@ -479,8 +501,11 @@ function abrirCaso(id){
   else if(c.e!=='res'&&c.e!=='des'){ac.push(`<button class="gc-btn gc-btn--primario" type="button" data-pode="filha" data-mk="Abre o Criar OS com a OS pai do caso já marcada">Criar OS filha</button>`,
     `<button class="gc-btn gc-btn--contorno" type="button" data-pode="os" data-mk="Liga ao caso uma OS que já existe no Fracttal (outra OS pai)">Ligar outra OS</button>`,
     `<button class="gc-btn gc-btn--contorno" type="button" data-pode="diag" data-mk="Escolhe o diagnóstico (a lista das marcações de hoje)">Diagnóstico</button>`,
-    `<button class="gc-btn gc-btn--contorno" type="button" data-pode="estado" data-mk="Encerra o caso como resolvido, com o comentário obrigatório">Resolver</button>`);}
-  else if(c.e==='res') ac.push(`<button class="gc-btn gc-btn--contorno" type="button" data-pode="estado" data-mk="Reabre o caso: começa um ciclo novo e a história fica">Reabrir</button>`);
+    `<button class="gc-btn gc-btn--contorno" type="button" data-pode="estado" data-resolver="${c.id}">Resolver</button>`);
+    // o "Mover para": o mesmo que arrastar o cartão, para quem não arrasta (teclado, celular)
+    const alvos=ESTADOS.filter(s=>s.id!=='res'&&moverPara(c.e,s.id).acao==='mover');
+    if(alvos.length) ac.push(`<details class="e-mover" data-pode="estado"><summary class="gc-btn gc-btn--contorno"><i class="ph ph-arrows-left-right"></i>Mover para</summary><div class="caixa-menu">${alvos.map(s=>`<button type="button" data-mover="${s.id}" data-caso-alvo="${c.id}"><b>${s.nome}</b><small>${s.h}</small></button>`).join('')}</div></details>`);}
+  else if(c.e==='res') ac.push(`<button class="gc-btn gc-btn--contorno" type="button" data-pode="estado" data-reabrir="${c.id}">Reabrir</button>`);
   ac.push(`<button class="gc-btn gc-btn--contorno" type="button" data-mk="A Nova demanda da Caixa de entrada, com o caso e as OS dele ligados">Nova demanda</button>`,
           `<button class="gc-btn gc-btn--fantasma" type="button" data-mk="Baixa a planilha deste caso: o resumo, as OS e a linha do tempo"><i class="ph ph-download-simple"></i>Exportar o caso</button>`);
   const osH=c.os.length?`<ul class="os-arvore">${c.os.map(o=>`<li class="${o.filha?'filha':''}"><span class="num">${o.n}</span><span class="desc">${esc(o.d)}<small>${o.filha?'OS filha':'OS pai'}</small></span><span class="q-st q-st--${o.st==='Concluída'?'ok':'info'}">${esc(o.st)}</span></li>`).join('')}</ul>`
@@ -503,18 +528,98 @@ function abrirCaso(id){
   det.querySelector('.q-det-corpo').scrollTop=0;
 }
 
-function aplicaPersona(){document.querySelectorAll('[data-pode]').forEach(el=>el.hidden=!pode(el.dataset.pode));}
-function aviso(t){const a=document.getElementById('aviso');a.textContent='No Nexus: '+t;if(a.matches(':popover-open'))a.hidePopover();a.showPopover();clearTimeout(aviso.t);aviso.t=setTimeout(()=>a.hidePopover(),2600)}
+function aplicaPersona(){document.querySelectorAll('[data-pode]').forEach(el=>el.hidden=!pode(el.dataset.pode));
+  document.querySelectorAll('.q-cartao[data-caso]').forEach(el=>el.setAttribute('draggable',String(pode('estado'))));}
+function aviso(t,cru){const a=document.getElementById('aviso');a.textContent=(cru?'':'No Nexus: ')+t;if(a.matches(':popover-open'))a.hidePopover();a.showPopover();clearTimeout(aviso.t);aviso.t=setTimeout(()=>a.hidePopover(),2600)}
 const janela=id=>document.getElementById(id).showModal();
 
+// ── mover o caso de uma coluna para outra (Levi, 03/12/2026: "conseguir mover de uma para outra [...] A ideia mesmo é
+// ficar bem direto"). Como no Quadro do PCM: soltar abre só o que falta preencher; destino que não vale avisa e não
+// muda nada. Pura, para o teste provar no node (como o diaDoArrasto do pcm-quadro.js).
+function moverPara(de,para){
+  if(de===para) return {};
+  if(de==='sug') return para==='abe'?{acao:'confirmar'}:{aviso:'Primeiro confirme o problema: solte o cartão no Aberto.'};
+  if(para==='sug') return {aviso:'O Sugerido é a entrada do robô e de quem aponta: o caso confirmado não volta para lá.'};
+  if(de==='res') return para==='abe'?{acao:'reabrir'}:{aviso:'O caso resolvido volta pelo Aberto: soltar lá reabre, com um ciclo novo.'};
+  if(para==='res') return {acao:'resolver'};
+  return {acao:'mover'};                                          // entre Aberto, Em tratamento e Em conferência: direto
+}
+const AGORA='Agora · <b>Setor Performance</b>';
+// o caso movido entrou hoje na coluna nova: conta no "N entraram hoje" dela
+function grava(c){c.hoje=1;MOV[c.id]={campos:{e:c.e,os:c.os,fim:c.fim,voltou:c.voltou,resp:c.resp,hoje:1},mov:c.mov||[]};sessionStorage.setItem(MOV_CHAVE,JSON.stringify(MOV))}
+function anota(c,item){c.mov=c.mov||[];c.mov.splice(c.mov[0]&&c.mov[0].ciclo?1:0,0,item)}
+function redesenha(c){grava(c);recalcula();quadro();lista();conta();parecer();aplicaPersona();if(det.open)abrirCaso(c.id)}
+function mover(c,para){
+  const de=c.e; c.e=para;
+  const x=para==='con'?'A conferência conta os 5 dias a partir de amanhã (04/12 a 08/12) no PG.'
+    :de==='con'?'A conferência parou; ela recomeça quando o caso voltar para Em conferência.':'Movido à mão no quadro.';
+  anota(c,{k:'',q:`${AGORA} · moveu de ${NOME_E[de]} para ${NOME_E[para]}`,x});
+  redesenha(c); aviso(`${c.u}: ${NOME_E[de]} → ${NOME_E[para]}`,1);
+}
+let jcaso=null;
+function abreConfirmar(c){jcaso=c;document.getElementById('j-confirmar-d').textContent=c.u+' · '+c.cli;document.getElementById('j-etm').value='ESTM1 · Estação Meteorológica';document.getElementById('j-texto').value=c.sinal;janela('j-confirmar')}
+function confirma(tipo){
+  const c=jcaso; if(!c) return;
+  if(tipo==='abrir') c.os=[{n:'18480',st:'Em processo',d:'Corretiva · ETM'}];
+  if(tipo==='ligar') c.os=[{n:'18471',st:'Em processo',d:'Corretiva · ETM (OS que já existia)'}];
+  if(tipo!=='sem') c.resp='Pessoa A';
+  c.e='abe'; document.getElementById('j-confirmar').close(); redesenha(c);
+  aviso(tipo==='abrir'?'abre o Criar OS com a ETM marcada; a OS criada (aqui, 18480) vira a OS pai e o caso vai para Aberto'
+    :tipo==='ligar'?'a OS 18471 vira a OS pai e o caso vai para Aberto':'caso confirmado sem OS, em Aberto');
+}
+function abreResolver(c){jcaso=c;document.getElementById('j-resolver-d').textContent=c.u+' · '+c.cli+' · '+NOME_E[c.e];const tx=document.getElementById('j-resolver-txt');tx.value='';document.getElementById('j-resolver-ok').disabled=true;janela('j-resolver')}
+document.getElementById('j-resolver-txt').addEventListener('input',e=>{document.getElementById('j-resolver-ok').disabled=!e.target.value.trim()});
+document.getElementById('j-resolver-ok').addEventListener('click',()=>{
+  const c=jcaso; if(!c) return;
+  const txt=document.getElementById('j-resolver-txt').value.trim();
+  c.e='res'; c.fim='03/12'; anota(c,{k:'fim',q:`${AGORA} · resolveu à mão`,x:esc(txt)});
+  document.getElementById('j-resolver').close(); redesenha(c); aviso(c.u+': resolvido',1);
+});
+function reabrir(c){
+  c.e='abe'; c.fim=undefined; c.voltou=(c.voltou||0)+1;
+  c.mov=[{ciclo:'Ciclo novo · aberto hoje'},{k:'volta',q:`${AGORA} · reabriu`,x:'O caso voltou; os ciclos anteriores ficam embaixo.'},...(c.mov||[])];
+  redesenha(c); aviso(c.u+': reaberto em Aberto, com um ciclo novo',1);
+}
+function solta(c,para){
+  const r=moverPara(c.e,para);
+  if(r.aviso) return aviso(r.aviso,1);
+  if(r.acao==='confirmar') abreConfirmar(c);
+  else if(r.acao==='resolver') abreResolver(c);
+  else if(r.acao==='reabrir') reabrir(c);
+  else if(r.acao==='mover') mover(c,para);
+}
+let arrastando=null;
+function fimDoArrasto(){arrastando=null;document.querySelectorAll('.e-arrastando').forEach(x=>x.classList.remove('e-arrastando'));document.querySelectorAll('.q-col--alvo').forEach(x=>x.classList.remove('q-col--alvo'))}
+document.addEventListener('dragstart',e=>{
+  const el=e.target.closest&&e.target.closest('.q-cartao[draggable="true"]'); if(!el) return;
+  arrastando=+el.dataset.caso; el.classList.add('e-arrastando');
+  e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',el.dataset.caso);
+});
+document.addEventListener('dragend',fimDoArrasto);
+document.addEventListener('dragover',e=>{
+  if(arrastando==null) return;
+  const col=e.target.closest&&e.target.closest('.q-col[data-estado]');
+  document.querySelectorAll('.q-col--alvo').forEach(x=>{if(x!==col)x.classList.remove('q-col--alvo')});
+  if(!col) return; e.preventDefault(); col.classList.add('q-col--alvo');
+});
+document.addEventListener('drop',e=>{
+  const col=e.target.closest&&e.target.closest('.q-col[data-estado]');
+  if(arrastando==null||!col) return;
+  e.preventDefault(); const c=C.find(x=>x.id===arrastando); fimDoArrasto(); solta(c,col.dataset.estado);
+});
+
 document.addEventListener('click',ev=>{
-  const t=ev.target.closest('[data-persona],[data-visao],[data-confirmar],[data-descartar],[data-caso],[data-det-fechar],[data-fecha],[data-mk],[data-exp],#bt-exportar,#bt-apontar');
+  const t=ev.target.closest('[data-persona],[data-visao],[data-confirmar],[data-confirma],[data-descartar],[data-resolver],[data-reabrir],[data-mover],[data-caso],[data-det-fechar],[data-fecha],[data-mk],[data-exp],#bt-exportar,#bt-apontar');
   const menu=document.getElementById('menu-exportar');
   if(!t||t.id!=='bt-exportar'){menu.hidden=true;document.getElementById('bt-exportar').setAttribute('aria-expanded','false')}
   if(!t){if(ev.target===det)det.close();return}
   if(t.dataset.persona){persona=t.dataset.persona;document.querySelectorAll('[data-persona]').forEach(b=>b.setAttribute('aria-pressed',b===t));aplicaPersona();return}
   if(t.dataset.visao){visao=t.dataset.visao;mostraVisao();return}
-  if(t.dataset.confirmar){const c=C.find(x=>x.id==t.dataset.confirmar);document.getElementById('j-confirmar-d').textContent=c.u+' · '+c.cli;document.getElementById('j-etm').value='ESTM1 · Estação Meteorológica';document.getElementById('j-texto').value=c.sinal;janela('j-confirmar');return}
+  if(t.dataset.confirmar){abreConfirmar(C.find(x=>x.id==t.dataset.confirmar));return}
+  if(t.dataset.confirma){confirma(t.dataset.confirma);return}
+  if(t.dataset.resolver){abreResolver(C.find(x=>x.id==t.dataset.resolver));return}
+  if(t.dataset.reabrir){reabrir(C.find(x=>x.id==t.dataset.reabrir));return}
+  if(t.dataset.mover){const d=t.closest('details');if(d)d.open=false;solta(C.find(x=>x.id==t.dataset.casoAlvo),t.dataset.mover);return}
   if(t.dataset.descartar){janela('j-descartar');return}
   if(t.dataset.fecha!==undefined){t.closest('dialog').close();return}
   if(t.dataset.mk){aviso(t.dataset.mk);const j=t.closest('.j-dlg');if(j)j.close();return}
