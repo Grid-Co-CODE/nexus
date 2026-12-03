@@ -28,7 +28,7 @@ def mesa(tela, monkeypatch):
               + [_os("IBI200-INV02", d) for d in (1, 4)] + [_os("IBI200-INV05", d) for d in (1, 2, 3, 4)])
     monkeypatch.setattr(os_falhas, "linhas", lambda: linhas)
     # as OS e as ETMs da pessoa (29/10/2026): o Quadro da equipe e a tela ETMs de mentira, vazios (nada vai à rede)
-    from nexus.engenharia import etm as ETM
+    from nexus.performance.etm import leitura as ETM
     from nexus.engenharia import os_equipe as OE
     for mod in (OE, ETM):
         monkeypatch.setattr(mod, "pedir_releitura", lambda app=None, esperar=False, forcar=False: None)

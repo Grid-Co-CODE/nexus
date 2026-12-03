@@ -1030,7 +1030,7 @@ def _codigo_da_etm(o: dict) -> str | None:
     """O código da ETM da OS: o 1º ativo dela que é de ETM, pela lista das ETMs da tela (se já lida) ou pelo nome do
     ativo no Fracttal. A OS de várias tarefas pode ter um inversor antes da ETM (revisão final de 26/10/2026: a página
     voltava para o Quadro, e a marcação ia com o código do inversor)."""
-    from ...engenharia import etm as ETM
+    from ...performance.etm import leitura as ETM
     from ...engenharia import os_equipe
     alvo = os_equipe._norm(ETM.ETM)
     for a in o.get("ativos") or [{"codigo": o.get("codigo"), "nome": o.get("ativo")}]:
@@ -1051,7 +1051,7 @@ def _na_etm(o: dict) -> dict:
 
 # o que cada marcação diz na linha do tempo da OS
 def _rotulo_da_marca(e: dict) -> str:
-    from ...engenharia import etm_marcas as M
+    from ...performance.etm import marcas as M
     ev, v, lig = e["evento"], e.get("valor_id"), e.get("ligado")
     if ev == "diagnostico":
         return "Diagnóstico: " + M.nome(M.DIAGNOSTICOS, v) if v else "Diagnóstico limpo"
@@ -1067,7 +1067,7 @@ def _rotulo_da_marca(e: dict) -> str:
 def _faixa_da_etm(o: dict, est: dict, marcas: dict, agora, sem_marcas: bool) -> list[dict]:
     """Os quatro números da OS de ETM: o Diagnóstico e o Status pós-OS da Engenharia, há quanto tempo a OS está aberta e
     a última atualização (o registro da Engenharia, a marcação, as tarefas no Fracttal ou a criação)."""
-    from ...engenharia import etm_marcas as M
+    from ...performance.etm import marcas as M
     from ...engenharia import os_acompanhamento as O
 
     def quem(evento, vazio):
@@ -1213,7 +1213,7 @@ def _pagina_da_os(folio: int, tela_id: str):
     extra = {}
     kpis = _faixa_da_os(o, est, datetime.now(BRT), sem_livro=bool(erro_livro))
     if eh_etm:
-        from ...engenharia import etm_marcas as M
+        from ...performance.etm import marcas as M
         lm = M.ler()
         erro_marcas = "" if lm.get("lido_em") else (lm.get("erro") or "").split(":")[0]
         marcas = (M.estado(lm["eventos"]).get(str(o["wid"])) or {}) if not erro_marcas else {}

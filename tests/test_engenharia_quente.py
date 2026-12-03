@@ -81,7 +81,7 @@ def test_instalar_liga_o_quente_sempre_e_a_leitura_da_subida_so_sem_a_chave(monk
     """O servidor (sem a chave) lê o quadro ao subir, depois das OS de falha, e a tela ETMs depois dele (26/10/2026); o
     PC (NEXUS_CAMPO_AQUECER=0) não lê nada do Fracttal ao subir. O quadro e a tela ETMs prontos enquanto alguém usa ligam
     nas duas: só leem com alguém usando."""
-    from nexus.engenharia import etm
+    from nexus.performance.etm import leitura as etm
     ligados, timers = [], []
     monkeypatch.setattr(E, "manter_quente", lambda app: ligados.append("quente"))
     monkeypatch.setattr(etm, "manter_quente", lambda app: ligados.append("etm"))
@@ -100,7 +100,7 @@ def test_instalar_liga_o_quente_sempre_e_a_leitura_da_subida_so_sem_a_chave(monk
         def __init__(self, config):
             self.config = config
     engenharia.instalar(_App({}))
-    assert ligados == ["quente", "etm", "performance"] and timers == [150, 210, 270, 330]
+    assert ligados == ["quente", "etm", "performance"] and sorted(timers) == [150, 210, 270, 330]
     ligados.clear()
     timers.clear()
     engenharia.instalar(_App({"NEXUS_CAMPO_AQUECER": "0"}))

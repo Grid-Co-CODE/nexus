@@ -35,7 +35,7 @@ import time
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 
-log = logging.getLogger("nexus.performance.etm_conferencia")
+log = logging.getLogger("nexus.performance.etm.conferencia")
 _BRT = timezone(timedelta(hours=-3))
 
 JANELA_DIAS = 5            # "Se os 5 dias estiverem ok, já tá tudo certo"
@@ -131,7 +131,7 @@ def conferir(conclusao: date | None, dias: dict, hoje: date, *, sem_ligacao: str
 # ── os dados (só leitura) ──────────────────────────────────────────────────────────────────────────────────────────
 def abas_da_usina(de_para: list[dict]) -> dict:
     """{usina_id: [(livro, aba)]} do de-para das abas do BD_Thopen e do BD_Performance."""
-    from ..dados import fatos as D
+    from ...dados import fatos as D
     out = defaultdict(list)
     for x in de_para or []:
         livro = SISTEMAS_ABA.get(str(x.get("sistema") or "").strip())
@@ -178,8 +178,8 @@ def pr_por_usina(linhas: list[dict], usina_de, desde: date, ate: date) -> dict:
 
 def ler_dias(uids: set, base, sessao, b, hoje: date) -> tuple[dict, dict]:
     """({usina_id: {date: {"pr", "ipoa", "ghi"}}}, {usina_id: o que falta na ligação}) das usinas pedidas."""
-    from ..campo.responsaveis import Nomes
-    from ..dados import livros
+    from ...campo.responsaveis import Nomes
+    from ...dados import livros
     desde, ate = hoje - timedelta(days=BUSCA_DIAS + 1), hoje
     nomes = Nomes(b)
     a = livros.abas(base, sessao, LIVRO_PR)
@@ -215,7 +215,7 @@ _TRAVA = threading.Lock()
 
 def _arquivo(cfg) -> str | None:
     try:
-        from ..cadastro.ligacoes import pasta_dados
+        from ...cadastro.ligacoes import pasta_dados
         p = os.path.join(pasta_dados(cfg), "performance")
     except RuntimeError:
         return None
@@ -267,10 +267,10 @@ def finalizar(itens: list[tuple[dict, dict]]) -> list[str]:
     """Marca "finalizado" (quem = a conferência automática) nas OS `itens` = [(a OS no formato do livro, o resultado)],
     numa gravação só, e põe o comentário com os números em cada uma (o mesmo começo do botão, `COMENTARIO_FIM`). Só as
     que o livro relido agora ainda tem abertas. Devolve os números das OS finalizadas."""
-    from ..engenharia import acompanhamento as AC
-    from ..engenharia import etm_marcas as M
-    from ..engenharia import os_acompanhamento as O
-    from ..torres.performance.etm_tela import COMENTARIO_FIM, NOTA_FIM
+    from ...engenharia import acompanhamento as AC
+    from . import marcas as M
+    from ...engenharia import os_acompanhamento as O
+    from ...torres.performance.etm_tela import COMENTARIO_FIM, NOTA_FIM
     cofre = AC._cofre()
     feitas, novos = [], []
     with M._TRAVA:
@@ -302,11 +302,11 @@ def finalizar(itens: list[tuple[dict, dict]]) -> list[str]:
 def rodar(app, *, gravar: bool = True) -> dict:
     """Uma rodada: confere as candidatas na cópia das OS de ETM e finaliza as ok. Devolve {"conferidas", "finalizadas",
     "por_estado"}. Sem a cópia do Fracttal ou sem o livro das marcações, não faz nada (não dá para saber o que está aberto)."""
-    from ..campo import visao
-    from ..dados.conexao import banco
-    from ..engenharia import etm as ETM
-    from ..engenharia import etm_marcas as M
-    from ..torres import engenharia as TE
+    from ...campo import visao
+    from ...dados.conexao import banco
+    from . import leitura as ETM
+    from . import marcas as M
+    from ...torres import engenharia as TE
     with app.app_context():
         d = ETM.dados()
         if not d.get("lido"):

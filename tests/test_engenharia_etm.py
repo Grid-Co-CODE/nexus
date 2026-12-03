@@ -7,7 +7,7 @@ from datetime import date
 
 import pytest
 
-from nexus.engenharia import etm as E
+from nexus.performance.etm import leitura as E
 from nexus.cadastro import setor_ids as SID
 
 HOJE = date(2026, 10, 26)
@@ -162,7 +162,7 @@ def banco(app):
     from pg_falso import ApiPGFalsa
 
     from nexus.cadastro.cifra import gerar_chave
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     api = ApiPGFalsa()
     app.config.update(GRIDCO_DB_API="http://pg.falso", NEXUS_CHAVE_CADASTRO=gerar_chave(),
                       NEXUS_PESSOA_HMAC="hmac-teste", GRIDCO_SQL_TOKEN="tk")
@@ -176,13 +176,13 @@ def banco(app):
 
 
 def _marcas(wid=OSE["wid"]):
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     return M.estado(M.ler(forcar=True)["eventos"]).get(str(wid)) or {}
 
 
 def test_catalogo_registra_o_livro_das_marcacoes():
     from nexus.dados import catalogo, explica
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     l = catalogo.LIVRO_POR_NOME[M.LIVRO]
     assert set(l.abas) == {M.ABA, M.ABA_DIAGNOSTICO, M.ABA_STATUS_POS, M.ABA_ETIQUETA}
     assert set(l.so_cresce) == set(l.abas) and all(catalogo.aba_segue_a_regra(x) for x in l.abas)
@@ -193,7 +193,7 @@ def test_catalogo_registra_o_livro_das_marcacoes():
 
 
 def test_as_listas_sao_as_do_app():
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     assert [n for _, n in M.DIAGNOSTICOS] == ["Falha de Equipamento", "Falha de Comunicação", "Sujidade", "Outro"]
     assert [n for _, n in M.STATUS_POS] == ["Chamado de Garantia", "Alinhamento com o Cliente", "Regularizado"]
     assert [n for _, n in M.ETIQUETAS] == ["OS em campo", "Stand By", "Validação Final"]
@@ -204,7 +204,7 @@ def test_cada_marcacao_e_um_evento_e_o_estado_le_o_ultimo(banco):
 
     from test_engenharia_acompanhamento import ANA, BETO
 
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     M.marcar(OSE, "diagnostico", 2, ANA, True)
     M.marcar(OSE, "status_pos", 1, ANA, True)
     M.marcar(OSE, "etiqueta", (2, True), BETO, True)
@@ -229,7 +229,7 @@ def test_cada_marcacao_e_um_evento_e_o_estado_le_o_ultimo(banco):
 def test_marcacao_recusada(banco):
     from test_engenharia_acompanhamento import ANA, BETO
 
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     M.marcar(OSE, "diagnostico", 1, ANA, True)
     with pytest.raises(M.Recusada, match="Nada mudou"):
         M.marcar(OSE, "diagnostico", 1, ANA, True)
@@ -247,7 +247,7 @@ def test_livro_existente_sem_a_aba_e_leitura_incompleta(banco):
     # a listagem que omite a aba por um instante não vira "sem marcação" (nem se grava por cima)
     from test_engenharia_acompanhamento import ANA
 
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     M.marcar(OSE, "diagnostico", 1, ANA, True)
     banco.omitir.add(M.LIVRO)
     M.limpar()
@@ -348,7 +348,7 @@ def test_o_status_da_os_vai_no_json_e_as_canceladas_so_pelo_filtro(tela, cliente
 def test_cada_os_leva_as_marcacoes_da_engenharia(tela, cliente):
     from test_engenharia_acompanhamento import ANA, _como
 
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     os2 = {"wid": 50002, "folio": "2", "codigo": "GAM300-ESTM1"}
     M.marcar(os2, "diagnostico", 2, ANA, True)
     M.marcar(os2, "status_pos", 1, ANA, True)
@@ -365,7 +365,7 @@ def test_cada_os_leva_as_marcacoes_da_engenharia(tela, cliente):
 def test_a_faixa_de_numeros(tela, cliente):
     from test_engenharia_acompanhamento import ANA, _como
 
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     M.marcar({"wid": 50001, "folio": "1", "codigo": "ALF100-ESTM1"}, "acompanhamento", True, ANA, True)
     html = _como(cliente, ANA).get(URL_TELA).get_data(as_text=True)
     kpis = html.split('aria-label="As ETMs agora"', 1)[1].split("</section>", 1)[0]
@@ -378,7 +378,7 @@ def test_a_faixa_de_numeros(tela, cliente):
 def test_sem_o_livro_a_tela_diz_e_nao_chuta_marcacao(tela, cliente, monkeypatch):
     from test_engenharia_acompanhamento import ANA, _como
 
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     monkeypatch.setattr(M, "ler", lambda forcar=False: {"eventos": [], "lido_em": None, "erro": "Timeout: banco"})
     html = _como(cliente, ANA).get(URL_TELA).get_data(as_text=True)
     assert "Não consegui ler as marcações da Performance (Timeout)" in html
@@ -489,7 +489,7 @@ def test_a_os_da_etm_tem_o_painel_das_marcacoes(pagina_etm, cliente):
 def test_marcar_grava_e_volta_com_o_aviso(pagina_etm, cliente):
     from test_engenharia_acompanhamento import ANA, SAME, _como
 
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     c = _como(cliente, ANA)
     r = c.post(URL_OS + "/marcar", data={"diagnostico": "2", "status_pos": "1"}, headers=SAME)
     assert r.status_code == 303 and r.headers["Location"].split("?", 1)[0].endswith(URL_OS) and "ok=" in r.headers["Location"]
@@ -571,7 +571,7 @@ def test_o_login_do_fracttal_do_comentario_volta_para_a_os_da_etm(pagina_etm, cl
 def test_os_de_varios_ativos_com_a_etm_depois_abre_como_etm_e_grava_a_etm(pagina_etm, cliente):
     from test_engenharia_acompanhamento import ANA, SAME, _como
 
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     c = _como(cliente, ANA)
     assert c.get("/t/performance/etm/os/17010").status_code == 200
     c.post("/t/performance/etm/os/17010/marcar", data={"diagnostico": "1"}, headers=SAME)
@@ -584,7 +584,7 @@ def test_formulario_com_um_salvo_e_outro_falhando_diz_os_dois(pagina_etm, client
 
     from test_engenharia_acompanhamento import ANA, SAME, _como
 
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     real = M.marcar
 
     def marcar(os_, evento, valor, usuario, pode):
@@ -709,7 +709,7 @@ def test_finalizar_pela_engenharia_em_lote(lote, cliente, monkeypatch):
     # o finalizado, numa gravação só; a que não está finalizada no Fracttal (a 1) e a que não é da tela (a 99) ficam
     from test_engenharia_acompanhamento import ANA, SAME, _como
 
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     gravacoes = []
     real = M._publicar
     monkeypatch.setattr(M, "_publicar", lambda eventos: (gravacoes.append(len(eventos)), real(eventos)))
@@ -729,7 +729,7 @@ def test_finalizar_pela_engenharia_em_lote(lote, cliente, monkeypatch):
 def test_finalizar_em_lote_pula_a_que_tem_diagnostico(lote, cliente):
     from test_engenharia_acompanhamento import ANA, SAME, _como
 
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     M.marcar({"wid": 50003, "folio": "3", "codigo": "ALF100-ESTM1"}, "diagnostico", 1, ANA, True)
     j = _como(cliente, ANA).post(URL_FIN, json={"usina": U, "os": ["3", "5"], "comentario": "ok"}, headers=SAME).get_json()
     assert j["feitas"] == ["5"] and j["ja"] == ["3"]
@@ -739,7 +739,7 @@ def test_finalizar_em_lote_so_quem_e_da_engenharia_e_do_proprio_site(lote, clien
     from test_engenharia_acompanhamento import ANA, BETO, SAME, _como
 
     from nexus.auth import setor_telas as ST
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     r = _como(cliente, ANA).post(URL_FIN, json={"usina": U, "os": ["3"]}, headers={"Sec-Fetch-Site": "cross-site"})
     assert r.status_code == 403
     # desde 24/11/2026 quem finaliza é a Performance: a Engenharia, com a tela marcada, lê e não grava
@@ -814,7 +814,7 @@ def test_sem_leitura_do_fracttal_finalizar_e_chat_dizem_que_estao_lendo(tela, cl
     # depois de subir, a cópia vazia não vira "nenhum comentário" nem "não está mais finalizada": a tela diz que lê
     from test_engenharia_acompanhamento import ANA, SAME, _como
 
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     monkeypatch.setattr(E, "dados", lambda: {"os": [], "usinas": {}, "lido": 0.0, "lendo": True, "erro": ""})
     c = _como(cliente, ANA)
     r = c.post(URL_FIN, json={"usina": U, "os": ["3"], "comentario": "ok"}, headers=SAME)
@@ -827,7 +827,7 @@ def test_sem_leitura_do_fracttal_finalizar_e_chat_dizem_que_estao_lendo(tela, cl
 def test_finalizar_em_lote_recusa_o_pedido_torto(lote, cliente):
     from test_engenharia_acompanhamento import ANA, SAME, _como
 
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     c = _como(cliente, ANA)
     for corpo in ([U], {"usina": U, "os": "35"}, {"usina": U, "os": 5}, {"os": ["3"]},
                   {"usina": U, "os": [str(n) for n in range(501)]}):
@@ -854,7 +854,7 @@ def test_a_data_em_que_a_engenharia_encerrou_a_os(banco):
     # o diagnóstico; sem os dois, a OS não está encerrada
     from datetime import datetime, timezone
 
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
 
     def d(dia):
         return datetime(2026, 10, dia, 12, 0, tzinfo=timezone.utc)
@@ -876,7 +876,7 @@ def test_a_tela_leva_o_dia_do_fechamento_pela_engenharia(tela, cliente):
 
     from test_engenharia_acompanhamento import ANA, _como
 
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     M.marcar({"wid": 50001, "folio": "1", "codigo": "ALF100-ESTM1"}, "diagnostico", 1, ANA, True)
     o = {x["os"]: x for x in _dados_da_tela(_como(cliente, ANA).get(URL_TELA).get_data(as_text=True))["oss"]}
     hoje = datetime.now(timezone(timedelta(hours=-3))).date().isoformat()
@@ -917,7 +917,7 @@ def test_o_finalizar_em_lote_pede_o_comentario_e_ele_fica_na_linha_do_tempo(lote
     # por tal pessoa, e aí o comentário [...] Não é para se perder essa linha do tempo"
     from test_engenharia_acompanhamento import ANA, SAME, _como
 
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     from nexus.torres.performance import etm_tela
     c = _como(cliente, ANA)
     r = c.post(URL_FIN, json={"usina": U, "os": ["3"], "comentario": "   "}, headers=SAME)

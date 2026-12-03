@@ -29,8 +29,8 @@ def _os_do_planner(o: dict, m: dict | None, n_coment: int | None = None) -> dict
     """A OS de ETM como as abas a desenham: o cartão do Fracttal enxuto, as marcações da Performance e quantos comentários
     ela tem (None sem ler o livro). A usina vai inteira (a chave do filtro: duas usinas de clientes diferentes podem ter
     o mesmo nome curto) e curta (o que a tela mostra)."""
-    from ...engenharia import etm as ETM
-    from ...engenharia import etm_marcas as M
+    from ...performance.etm import leitura as ETM
+    from ...performance.etm import marcas as M
     m = m or {}
     criada = o.get("criada") or ""
     enc = M.encerrada_em(m)         # o dia da semana dos Fechamentos pela Performance (Brasília)
@@ -55,13 +55,13 @@ def _os_do_planner(o: dict, m: dict | None, n_coment: int | None = None) -> dict
             "status_pos": M.nome(M.STATUS_POS, m.get("status_pos_id")) or None,
             "etiquetas_eng": [M.nome(M.ETIQUETAS, i) for i in sorted(m.get("etiquetas") or ())],
             "acompanhamento": bool(m.get("acompanhamento")), "finalizado": bool(m.get("finalizado")),
-            # a conferência automática pelos dados diários do PG (25/11/2026, `performance/etm_conferencia.py`): o que
+            # a conferência automática pelos dados diários do PG (25/11/2026, `performance/etm/conferencia.py`): o que
             # reprovou, o sem dado e o que espera os 5 dias (a ok vira finalizada sozinha e sai das abertas)
             "conf": _conf(o, m)}
 
 
 def _conf(o: dict, m: dict) -> dict | None:
-    from ...performance import etm_conferencia as C
+    from ...performance.etm import conferencia as C
     r = C.resultado(o.get("wid"))
     if not r or m.get("finalizado") or m.get("diagnostico_id") or o.get("coluna_etm") != "finalizada":
         return None
@@ -136,7 +136,7 @@ LENDO_ETM = "Lendo as OS de ETM no Fracttal agora; tente de novo em instantes"
 def _usinas_da_etm(d: dict, oss: list[dict]) -> list[dict]:
     """As usinas do Histórico: as das ETMs (com quantas ETMs cada uma tem; a usina sem OS também entra, como no app) e
     as das OS, por cliente e nome curto."""
-    from ...engenharia import etm as ETM
+    from ...performance.etm import leitura as ETM
     from ...engenharia import os_equipe
     etms = d.get("usinas") or {}
     nomes = set(etms) | {o["usina"] for o in oss if o.get("usina")}
@@ -149,13 +149,13 @@ def etm():
     """As OS das Estações Meteorológicas (o app de ETM da Engenharia) nas três abas do app: o Planner (as colunas e os
     filtros dele no navegador), o Histórico (cliente → usina → OS, com o chat da usina) e as Estações em Aberto (as
     usinas com OS aberta para a Performance e as em acompanhamento). Quem volta com ?atualizar=1 relê o Fracttal na hora."""
-    from ...engenharia import etm as ETM
-    from ...engenharia import etm_marcas as M
+    from ...performance.etm import leitura as ETM
+    from ...performance.etm import marcas as M
     from ...engenharia import os_acompanhamento as O
     import logging
     ETM.marcar_uso()                # relida por trás nas próximas 2 h (`etm.manter_quente`)
     from flask import current_app
-    from ...performance import etm_conferencia as C
+    from ...performance.etm import conferencia as C
     C.pedir(current_app._get_current_object())       # a conferência pelos dados do PG, por trás (meia em meia hora)
     # a volta da OS depois de trocar o responsável relê só aquela OS, num pedido (24/11/2026: a tela inteira são 15, e a
     # volta de cada OS relia tudo na hora e esbarrava na cota); o Fracttal que recusa deixa a cópia como estava, e a tela diz
@@ -211,8 +211,8 @@ def etm_finalizar():
     finalizadas no Fracttal) ou em "ja" (a Engenharia já encerrou)."""
     import logging
 
-    from ...engenharia import etm as ETM
-    from ...engenharia import etm_marcas as M
+    from ...performance.etm import leitura as ETM
+    from ...performance.etm import marcas as M
     from ...auth.origem import de_outro_site as _de_outro_site
     if _de_outro_site():
         abort(403)
@@ -254,7 +254,7 @@ def etm_finalizar():
 def etm_usina_comentarios():
     """O "Chat da usina" do Histórico (como no app): os comentários em todas as OS de ETM da usina, o mais
     novo primeiro, com o número e o título da OS. A cifra abre aqui, no clique, só para as OS da usina."""
-    from ...engenharia import etm as ETM
+    from ...performance.etm import leitura as ETM
     from ...engenharia import os_acompanhamento as O
     usina = request.args.get("usina") or ""
     d = ETM.dados()
@@ -282,7 +282,7 @@ def etm_usina_comentarios():
                          "iso": ev["quando"].isoformat() if ev["quando"] else ""}))
     # o comentário avulso da usina, sem OS (26/11/2026, `etm_comentarios`): na mesma linha do tempo, sem o nº da OS; o
     # livro dele fora não tira os das OS da gaveta, só avisa
-    from ...performance import etm_comentarios as EC
+    from ...performance.etm import comentarios as EC
     lu, erro_avulsos = EC.ler(), ""
     if lu.get("lido_em"):
         avulsos, il = EC.da_usina(lu["eventos"], usina)
@@ -314,8 +314,8 @@ def etm_usina_comentar():
     `nexus_performance_etm`), com o nome de quem escreveu e a hora; não vai a nota nenhuma do Fracttal. Comenta quem
     comenta nas OS da tela (`_quem_pode_na_os`)."""
     from ...auth.origem import de_outro_site as _de_outro_site
-    from ...engenharia import etm as ETM
-    from ...performance import etm_comentarios as EC
+    from ...performance.etm import leitura as ETM
+    from ...performance.etm import comentarios as EC
     if _de_outro_site():
         abort(403)
     corpo = request.get_json(silent=True)
@@ -360,7 +360,7 @@ def etm_os_marcar(folio: int):
     import logging
     from urllib.parse import urlencode
 
-    from ...engenharia import etm_marcas as M
+    from ...performance.etm import marcas as M
     from ...engenharia import os_equipe
     from ...auth.origem import de_outro_site as _de_outro_site
     if _de_outro_site():
@@ -450,7 +450,7 @@ def etm_usina_demanda():
     pede), os temas da Performance (sem os da área Chamados), a usina do Nexus e as OS abertas que dá para vincular."""
     from ...cadastro import setor_ids as SID
     from ...comando import demandas as D
-    from ...engenharia import etm as ETM
+    from ...performance.etm import leitura as ETM
     from ...prefixo import na_raiz
     from ..comando import _codigo, _meu_hmac
     usina = request.args.get("usina") or ""
@@ -523,9 +523,9 @@ def demandas_das(folios, usina_id=None) -> list[dict]:
 
 
 # a conferência automática das OS de ETM pelos dados diários do PG (25/11/2026): a guardada em disco na subida e a rodada
-# de meia em meia hora (fora dos testes), `performance/etm_conferencia.py`
+# de meia em meia hora (fora dos testes), `performance/etm/conferencia.py`
 def _ligar_conferencia(estado):
-    from ...performance import etm_conferencia as C
+    from ...performance.etm import conferencia as C
     C.ligar(estado.app)
 
 

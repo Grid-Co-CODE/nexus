@@ -88,8 +88,8 @@ def _erro(texto: str, status: int = 400, **extra):
 @bp_raiz.route("/os/_nexus/etm/os/<int:wid>/concluir", methods=["GET", "POST"])
 def etm_concluir(wid: int):
     from ...auth.origem import de_outro_site
-    from ...engenharia import etm as ETM
-    from ...engenharia import etm_marcas as M
+    from ...performance.etm import leitura as ETM
+    from ...performance.etm import marcas as M
     from ...engenharia import os_equipe
     from ..engenharia import _na_etm, _os_para_gravar, _quem_pode_etm
     from ..performance.etm_tela import comentar_fim, texto_do_fim

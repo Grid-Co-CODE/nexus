@@ -23,8 +23,8 @@ from datetime import datetime, timedelta, timezone
 
 from flask import current_app
 
-from ..dados import livros
-from ..engenharia import acompanhamento as AC
+from ...dados import livros
+from ...engenharia import acompanhamento as AC
 
 LIVRO, NOME_LIVRO = "nexus_performance_etm", "Nexus · os comentários avulsos da Performance nas ETMs das usinas"
 ABA = "fato_comentario_etm_usina"

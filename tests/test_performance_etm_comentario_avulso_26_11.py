@@ -8,7 +8,7 @@ import time
 import pytest
 
 from nexus.cadastro import setor_ids as SID
-from nexus.engenharia import etm as E
+from nexus.performance.etm import leitura as E
 from test_engenharia_acompanhamento import ANA, _como
 from test_engenharia_etm import SET, U, banco, w  # noqa: F401 (a fixture do banco falso)
 
@@ -16,7 +16,7 @@ from test_engenharia_etm import SET, U, banco, w  # noqa: F401 (a fixture do ban
 @pytest.fixture
 def tela(app, monkeypatch):
     from nexus.auth import setor_telas as ST
-    from nexus.performance import etm_comentarios as EC
+    from nexus.performance.etm import comentarios as EC
     from nexus.torres.performance import etm_tela
     oss = E.montar([w(1, "Corretiva"), w(3, "Corretiva", status=3, task="DONE")], {"ALF100-ESTM1"}, SET,
                    __import__("datetime").date.today())
@@ -35,7 +35,7 @@ def _comentar(cli, texto, usina=U):
 
 
 def test_o_comentario_avulso_grava_com_quem_e_aparece_na_linha_do_tempo_sem_os(banco, tela, cliente):
-    from nexus.performance import etm_comentarios as EC
+    from nexus.performance.etm import comentarios as EC
     r = _comentar(cliente, "Estação sem sinal desde ontem; cliente avisado")
     assert r.status_code == 200 and r.get_json()["ok"] is True
     j = _como(cliente, ANA).get("/t/performance/etm/usina/comentarios", query_string={"usina": U}).get_json()
@@ -50,7 +50,7 @@ def test_o_comentario_avulso_grava_com_quem_e_aparece_na_linha_do_tempo_sem_os(b
 
 
 def test_o_comentario_de_outra_usina_nao_aparece(banco, tela, cliente):
-    from nexus.performance import etm_comentarios as EC
+    from nexus.performance.etm import comentarios as EC
     assert _comentar(cliente, "da Alfa").status_code == 200
     lu = EC.ler(forcar=True)
     assert EC.da_usina(lu["eventos"], "Outra usina")[0] == []
@@ -70,7 +70,7 @@ def test_recusas(banco, tela, cliente, monkeypatch):
 
 def test_o_banco_fora_nao_tira_os_comentarios_das_os_da_gaveta(banco, tela, cliente, monkeypatch):
     from nexus.engenharia import os_acompanhamento as O
-    from nexus.performance import etm_comentarios as EC
+    from nexus.performance.etm import comentarios as EC
     monkeypatch.setattr(O, "ler", lambda: {"lido_em": "agora", "eventos": []})
     monkeypatch.setattr(EC, "ler", lambda forcar=False: {"eventos": [], "lido_em": None, "erro": "ConnectionError: fora"})
     j = _como(cliente, ANA).get("/t/performance/etm/usina/comentarios", query_string={"usina": U}).get_json()
@@ -79,7 +79,7 @@ def test_o_banco_fora_nao_tira_os_comentarios_das_os_da_gaveta(banco, tela, clie
 
 def test_catalogo_registra_o_livro():
     from nexus.dados import catalogo, explica
-    from nexus.performance import etm_comentarios as EC
+    from nexus.performance.etm import comentarios as EC
     l = catalogo.LIVRO_POR_NOME[EC.LIVRO]
     assert set(l.abas) == {EC.ABA} and set(l.so_cresce) == {EC.ABA} and catalogo.aba_segue_a_regra(EC.ABA)
     f = next(x for x in catalogo.FATOS if x.id == "comentario_etm_usina")

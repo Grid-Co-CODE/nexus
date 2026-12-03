@@ -23,9 +23,9 @@ from datetime import datetime, timedelta, timezone
 
 from flask import current_app
 
-from ..dados import livros
-from ..dados.equipamento import canon, equipamento_id
-from . import acompanhamento as AC
+from ...dados import livros
+from ...dados.equipamento import canon, equipamento_id
+from ...engenharia import acompanhamento as AC
 
 LIVRO, NOME_LIVRO = "nexus_engenharia_etm", "Nexus · o que a Engenharia marca nas OS de ETM"
 ABA = "fato_marcacao_etm"

@@ -10,7 +10,7 @@ from datetime import date, timedelta
 import pytest
 from test_engenharia_etm import OSE, banco  # noqa: F401
 
-from nexus.performance import etm_conferencia as C
+from nexus.performance.etm import conferencia as C
 
 HOJE = date(2026, 11, 25)
 FIM = date(2026, 11, 15)          # a OS concluída no Fracttal
@@ -104,7 +104,7 @@ def test_so_confere_a_concluida_no_fracttal_e_aberta_para_a_performance():
 def test_finalizar_marca_e_comenta_como_a_conferencia_automatica(banco):  # noqa: F811
     """A ok vira "Finalizado pela Performance" (origem "conferencia", quem = a conferência automática) com o comentário
     dos números; a que já estava finalizada fica como está."""
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     from nexus.engenharia import os_acompanhamento as O
     r = C.conferir(FIM, dias(), HOJE)
     assert C.finalizar([(OSE, r)]) == ["1"]
@@ -119,8 +119,8 @@ def test_finalizar_marca_e_comenta_como_a_conferencia_automatica(banco):  # noqa
 
 
 def test_a_rodada_finaliza_so_a_ok_e_guarda_o_resto_para_a_tela(banco, app, monkeypatch, tmp_path):  # noqa: F811
-    from nexus.engenharia import etm as ETM
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import leitura as ETM
+    from nexus.performance.etm import marcas as M
     from nexus.torres import engenharia as TE
     app.config["NEXUS_DADOS"] = str(tmp_path)
     oss = [{"wid": 50001, "os": 1, "coluna_etm": "finalizada", "fim_iso": "2026-11-15", "usina": "U1", "codigo": "A"},

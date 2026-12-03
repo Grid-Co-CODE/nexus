@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from nexus.engenharia import etm_historico as H
+from nexus.performance.etm import historico as H
 from nexus.cadastro import setor_ids as SID
 
 REPO = "dono/repositorio-de-teste"
@@ -116,7 +116,7 @@ def importacao(app, monkeypatch):
     from pg_falso import ApiPGFalsa
 
     from nexus.cadastro.cifra import gerar_chave
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     from nexus.engenharia import os_acompanhamento as O
     from nexus.engenharia import os_equipe
     from nexus.torres import engenharia as torre
@@ -149,7 +149,7 @@ def _ler_e_importar(app, escrever):
 
 
 def test_importar_grava_comentarios_e_marcacoes_e_a_nota_so_nas_abertas(importacao, app):
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     from nexus.engenharia import os_acompanhamento as O
     j = _ler_e_importar(app, importacao["escrever"])
     assert j["fase"] == "feito" and j["resultado"]["comentarios"] == 3 and j["resultado"]["marcacoes"] == 2
@@ -180,7 +180,7 @@ def test_importar_de_novo_nao_repete_nada(importacao, app):
 
 
 def test_nota_que_falha_fica_para_a_proxima(importacao, app):
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     from nexus.engenharia import os_acompanhamento as O
 
     def cai(o, linhas_):
@@ -247,8 +247,8 @@ def test_o_painel_so_para_o_administrador(app, cliente, monkeypatch):
     from test_engenharia_acompanhamento import ANA, _como
 
     from nexus.auth import setor_telas as ST
-    from nexus.engenharia import etm as E
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import leitura as E
+    from nexus.performance.etm import marcas as M
     monkeypatch.setattr(E, "dados", lambda: {"os": [], "lido": time.time(), "lendo": False, "erro": ""})
     monkeypatch.setattr(E, "pedir_releitura", lambda app=None, esperar=False, forcar=False: None)
     monkeypatch.setattr(M, "ler", lambda forcar=False: {"eventos": [], "lido_em": time.time(), "erro": ""})
@@ -302,7 +302,7 @@ def test_issues_com_o_mesmo_titulo_somam():
 
 def test_a_previa_confere_no_fracttal_a_os_que_nao_esta_no_quadro(importacao, app, monkeypatch):
     # a prévia não pode prometer menos notas do que a importação escreve: a OS fora do quadro é conferida no Fracttal
-    from nexus.engenharia import etm as E
+    from nexus.performance.etm import leitura as E
     monkeypatch.setattr(E, "dados", lambda: {"os": [], "lido": 0.0, "lendo": False, "erro": "HTTP 429"})
     j = H.iniciar_leitura(app, "token-de-teste", REPO, sessao=GitHubFalso())
     assert j["fase"] == "lido" and j["previa"]["notas"] == 1           # a 17001 aberta; a 17004 fechada

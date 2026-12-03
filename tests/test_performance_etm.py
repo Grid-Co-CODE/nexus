@@ -10,7 +10,7 @@ import time
 import pytest
 
 from nexus.cadastro import setor_ids as SID
-from nexus.engenharia import etm as E
+from nexus.performance.etm import leitura as E
 
 from test_engenharia_etm import SET, U, w
 
@@ -373,7 +373,7 @@ def concluir(app, monkeypatch):
     import types
 
     from nexus.auth import setor_telas as ST
-    from nexus.engenharia import etm_marcas as M
+    from nexus.performance.etm import marcas as M
     from nexus.engenharia import os_acompanhamento as O
     from nexus.engenharia import os_equipe
     from nexus.torres import engenharia as TE

@@ -111,7 +111,7 @@ def ler_github(token: str, repo: str, sessao=None) -> dict[str, dict]:
 
 def marcas_do_issue(it: dict) -> list[dict]:
     """As marcações que as labels de uma issue dizem, com a data em que a label foi posta (sem ela, a da issue)."""
-    from . import etm_marcas as M
+    from . import marcas as M
     diag = {n: i for i, n in M.DIAGNOSTICOS}
     pos = {n: i for i, n in M.STATUS_POS}
     etq = {n: i for i, n in M.ETIQUETAS}
@@ -155,7 +155,7 @@ def previa(pl: list[dict], abertas: dict) -> dict:
 def _abertas(pl: list[dict], do_quadro: dict) -> dict:
     """{nº: aberta?} das OS do plano com comentário: a coluna que a tela ETMs leu, e a OS que não está nela conferida
     agora no Fracttal (revisão final de 26/10/2026: a prévia contava só o quadro, e a importação escrevia nas outras)."""
-    from . import os_equipe
+    from ...engenharia import os_equipe
     out = {}
     for x in pl:
         if not x["comentarios"]:
@@ -173,7 +173,7 @@ def _abertas(pl: list[dict], do_quadro: dict) -> dict:
 
 
 def linha(c: dict) -> str:
-    from . import os_acompanhamento as O
+    from ...engenharia import os_acompanhamento as O
     return O.linha_da_nota(c["texto"], c["autor"], _quando(c.get("data")) or datetime.now(timezone.utc))
 
 
@@ -194,8 +194,8 @@ def _rodar(app, tarefa):
 
 
 def _ja_importados() -> tuple[set, set]:
-    from . import etm_marcas as M
-    from . import os_acompanhamento as O
+    from . import marcas as M
+    from ...engenharia import os_acompanhamento as O
     com = {str(e.get("origem_id")) for e in O._reler()["eventos"] if e.get("origem") == ORIGEM and e.get("origem_id")}
     mar = {str(e.get("origem_id")) for e in M._reler()["eventos"] if e.get("origem") == ORIGEM and e.get("origem_id")}
     return com, mar
@@ -212,7 +212,7 @@ def iniciar_leitura(app, token: str, repo: str, sessao=None) -> dict:
     def tarefa():
         try:
             with app.app_context():
-                from . import etm as ETM
+                from . import leitura as ETM
                 gh = ler_github(token, repo, sessao)
                 com, mar = _ja_importados()
                 pl = plano(gh, com, mar)
@@ -259,10 +259,10 @@ def iniciar_importacao(app, escrever_nota) -> dict:
 
 
 def _importar(pl: list[dict], escrever_nota) -> dict:
-    from ..torres.engenharia import _na_etm, _os_para_gravar
-    from . import etm_marcas as M
-    from . import os_acompanhamento as O
-    from . import os_equipe
+    from ...torres.engenharia import _na_etm, _os_para_gravar
+    from . import marcas as M
+    from ...engenharia import os_acompanhamento as O
+    from ...engenharia import os_equipe
     comentarios, marcas, adiadas, sem_os, notas = [], [], [], [], 0
     for item in pl:
         try:

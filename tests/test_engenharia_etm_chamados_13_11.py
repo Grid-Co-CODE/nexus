@@ -3,7 +3,7 @@ chamados"). Em 05/11 o setor Chamados foi excluído e as pessoas dele foram para
 do setor, ficou vazio, e as OS delas iam para Campo. Agora os grupos vão pelo setor_id. Banco e Fracttal de mentira,
 nomes fictícios."""
 from nexus.cadastro import setor_ids as SID
-from nexus.engenharia import etm as E
+from nexus.performance.etm import leitura as E
 
 SETORES = [{"setor_id": SID.ENGENHARIA, "nome": "Engenharia", "excluido": False},
            {"setor_id": SID.PERFORMANCE, "nome": "Performance", "excluido": False},

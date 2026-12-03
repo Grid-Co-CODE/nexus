@@ -45,8 +45,8 @@ import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
-from ..cadastro import setor_ids as SID
-from . import os_equipe
+from ...cadastro import setor_ids as SID
+from ...engenharia import os_equipe
 
 ETM = "Estação Meteorológica"
 BRT = timezone(timedelta(hours=-3))
@@ -82,7 +82,7 @@ def _arquivo():
     from flask import current_app, has_app_context
     if not has_app_context():
         return None
-    from ..cadastro.ligacoes import pasta_dados
+    from ...cadastro.ligacoes import pasta_dados
     try:
         return pasta_dados(current_app.config).joinpath(*ARQUIVO)
     except RuntimeError:
@@ -144,7 +144,7 @@ def _gravar():
 
 
 def _ler_fracttal(path):
-    from ..campo import fracttal
+    from ...campo import fracttal
     return fracttal.ler(path)
 
 
@@ -234,8 +234,8 @@ def _ler_setores(app) -> dict:
     """Os grupos Engenharia e Chamados pelos setores de Base → Acessos → Pessoas e setores (`GRUPO_DO_SETOR`: o setor
     Engenharia e o Performance): quem é de cada um pela última decisão (o id do Fracttal) e o nome do Fracttal dessas
     pessoas (para o solicitante, que é texto livre)."""
-    from ..cadastro import setores as S
-    from ..dados import conexao
+    from ...cadastro import setores as S
+    from ...dados import conexao
     st = S.ler(*conexao.banco())
     if not st.get("lido_em"):
         raise RuntimeError(st.get("erro") or "o livro dos setores não veio")
@@ -245,7 +245,7 @@ def _ler_setores(app) -> dict:
               if sid in alvo and _id(fid)}
     nomes: dict = {s: [] for s in SETORES}
     try:
-        from ..cadastro import fracttal_pessoal as FP
+        from ...cadastro import fracttal_pessoal as FP
         pessoal = {_id(p.get("id")): p.get("nome") for p in (FP.ler_pessoal().get("pessoas") or [])}
     except Exception:           # noqa: BLE001 — sem os nomes, o solicitante não separa; o responsável vai pelo id
         pessoal = {}
@@ -329,7 +329,7 @@ def pedir_releitura(app=None, esperar=False, forcar=False):
     if esperar or app.config.get("TESTING"):
         _reler(app)                     # na thread de quem pediu: com `esperar`, é o clique, e segue clique no porteiro
     else:
-        from ..casca import fracttal_conta          # a releitura por trás declara o fundo (o teto de 90 do porteiro)
+        from ...casca import fracttal_conta          # a releitura por trás declara o fundo (o teto de 90 do porteiro)
         threading.Thread(target=fracttal_conta.de_fundo("fundo:nexus-etm", _reler), args=(app,), daemon=True,
                          name="nexus-etm").start()
 

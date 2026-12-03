@@ -269,7 +269,7 @@ planilha de 33 MB com fórmulas. Aba das ETMs depois da Satélite, na mesma barr
 
 Levi, 24/11/2026: "a parte de ETM agora vem para performance. Então, toda a parte de engenharia ETMs, eu quero que você
 traga para dentro da performance". A tela mora em `etm_tela.py` e `templates/performance/etm.html`; a regra segue em
-`nexus/engenharia/etm.py` (a leitura do Fracttal), `etm_marcas.py` (o livro `nexus_engenharia_etm`, nome que não muda) e
+`nexus/performance/etm/leitura.py` (a leitura do Fracttal), `etm/marcas.py` (o livro `nexus_engenharia_etm`, nome que não muda) e
 `etm_historico.py`; a página da OS de ETM é a da Engenharia (`torres/engenharia._pagina_da_os`, uma só para o Quadro, o
 Garantias e as ETMs). O endereço antigo `/t/engenharia/etm/...` responde 308 para cá, e a marca de "engenharia/etm" em Base
 → Acessos vale para "performance/etm" (`setor_telas.RENOMEADAS`). O que mudou na vinda:
@@ -298,7 +298,7 @@ Garantias e as ETMs). O endereço antigo `/t/engenharia/etm/...` responde 308 pa
   `nexus_engenharia_os`; OS fechada fica só no Nexus, e a resposta diz). Quem não comenta na página da OS
   (`_quem_pode_na_os`) lê o chat sem a caixa. O `de` do login do Fracttal pode ser `/t/performance/etm`
   (`oscreator/ponte._PAGINA_DA_OS`).
-- **O comentário avulso da usina, sem OS (26/11/2026; `nexus/performance/etm_comentarios.py`).** Levi: "deve ser possível
+- **O comentário avulso da usina, sem OS (26/11/2026; `nexus/performance/etm/comentarios.py`).** Levi: "deve ser possível
   uma pessoa adicionar um comentário. Daí tem daquela usina, ele já vai para o usuário e o comentário. Não precisa ser OS
   alguma, mas é bom ter esse comentário avulso [...] Para a gente ter um acompanhamento". A caixa virou **Comentar em**, e
   a 1ª opção (a escolhida ao abrir) é **A usina (sem OS)**: `POST /t/performance/etm/usina/comentar` {usina, texto} grava
@@ -362,7 +362,7 @@ Garantias e as ETMs). O endereço antigo `/t/engenharia/etm/...` responde 308 pa
   as tarefas uma a uma, relê e só conclui sem nenhuma tarefa sem fim; a recusa no meio para tudo e diz qual (a OS não é
   concluída). Concluída lá, finaliza pela Performance com o comentário. Prova: `tests/test_performance_etm.py` (o `api`
   dublado: as travas, a ordem e a parada no meio).
-- **A conferência automática pelos dados diários do PG** (25/11/2026, `nexus/performance/etm_conferencia.py`; Levi: "Bata
+- **A conferência automática pelos dados diários do PG** (25/11/2026, `nexus/performance/etm/conferencia.py`; Levi: "Bata
   com os dados que a gente tem, os dados diários, no PG [...] se o PR não está abaixo de 50 ou [...] acima de 100. E se o
   IPOA não está abaixo do GHI. Aí se passar [...] dá como finalizado pela performance. E aí a gente vai ter a visão só das
   ETMs com problema mesmo"; nas escolhas: 5 dias, a regra no período, o IPOA "até 8%" abaixo do GHI, a sem dado fica):
@@ -393,8 +393,9 @@ Garantias e as ETMs). O endereço antigo `/t/engenharia/etm/...` responde 308 pa
   Nexus do tamanho dos botões da tela (34 px), com o ícone e a conta de cada visão; `.etm-ab-modo` no `engenharia.css`.
 - **Prova:** `tests/test_performance_etm.py` (a cópia, a OS relida, os endereços antigos, o menu, a gaveta, a Nova demanda
   e o JS no node) e os de antes, `tests/test_engenharia_etm*.py`. Bancada local: scratchpad `bancada_etm.py` (OS inventadas).
-- **Depois:** a regra (`nexus/engenharia/etm*.py`) ainda mora na pasta da Engenharia, que tem a trava de PR do programador
-  da área: mudar de pasta quando a Performance for mexer nela de novo.
+- **A regra mora em `nexus/performance/etm/` (03/12/2026):** `leitura`, `marcas`, `historico`, `conferencia` e `comentarios`
+  saíram da pasta da Engenharia (que tem a trava de PR do programador da área) sem mudar comportamento; o `instalar` do
+  pacote liga o quente e a 1ª leitura da subida, chamado pelo `instalar` da Engenharia.
 
 ### Como a tela era (26/10/2026), no que segue valendo
 
@@ -447,7 +448,7 @@ como no Quadro da equipe. Desenho em `docs/superpowers/specs/2026-10-26-engenhar
   Histórico. As duas rotas (`/etm/finalizar` e `/etm/usina/comentarios`) respondem 503 "lendo" com a cópia ainda
   vazia, logo depois de subir: "nenhum comentário" ou "não está mais finalizada" seria mentira. A página só se recarrega sozinha (8 s) enquanto a 1ª leitura está em curso; com o Fracttal recusando ela mostra o erro e para (auditoria de 08/11/2026: a aba esquecida recarregava de 8 em 8 s, cada vez com uma leitura). Sem o livro das marcações, a aba diz e não lista nada
   (não dá para saber o que está aberto para a Engenharia).
-- **A leitura** (`nexus/engenharia/etm.py`, medida em 26/10/2026, só leitura): `items?field_1=Estação Meteorológica` dá
+- **A leitura** (`nexus/performance/etm/leitura.py`, medida em 26/10/2026, só leitura): `items?field_1=Estação Meteorológica` dá
   as 172 ETMs (a descrição confere) e `work_orders?items_log_description=Estação Meteorológica` as 1213 OS delas: 15
   pedidos, contra os 172 do app (um por ETM). Fica a OS cujo código é de ETM, uma por número, no cartão do Quadro
   (`os_equipe._cartao`). A usina de cada ETM (`groups_1_description` do ativo) dá as usinas do Histórico; a da OS

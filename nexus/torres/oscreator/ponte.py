@@ -1295,7 +1295,7 @@ def engenharia_etm_historico():
 
     from flask import jsonify
 
-    from ...engenharia import etm_historico as H
+    from ...performance.etm import historico as H
     from ...auth.origem import de_outro_site as _de_outro_site
     if not session.get("admin"):
         return jsonify({"erro": "Só o administrador traz o histórico do app de ETM."}), 403
@@ -1326,7 +1326,7 @@ def engenharia_etm_historico():
 
 def _nota_do_historico(app, jwt: str, email: str, o: dict, linhas: list[str]) -> str:
     """As linhas do histórico na nota de uma OS aberta, na sessão do Fracttal de quem importa (por trás, fora do pedido)."""
-    from ...engenharia import etm_historico as H
+    from ...performance.etm import historico as H
     clone(app)                                   # põe o `api` do clone no sys.path
     import api as os_api                         # noqa: E402
     from os_web import os_acoes_web as regra     # noqa: E402

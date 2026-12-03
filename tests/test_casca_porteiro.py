@@ -418,7 +418,7 @@ LACOS = [
     ("nexus/campo/ronda_checklist.py", "nexus-ronda-checklist", 1),
     ("nexus/engenharia/os_falhas.py", "nexus-os-falhas", 1),
     ("nexus/engenharia/os_equipe.py", "nexus-os-equipe", 1),
-    ("nexus/engenharia/etm.py", "nexus-etm", 1),
+    ("nexus/performance/etm/leitura.py", "nexus-etm", 1),
     ("nexus/torres/oscreator/os_creator/ativos_leitor.py", "nexus-ativos-leitor", 1),
 ]
 
@@ -434,7 +434,8 @@ def test_quem_um_clique_chama_na_hora_nao_se_declara_fundo():
     # a releitura da Engenharia roda na thread do clique com `esperar=True`, e os `em_segundo_plano` do Campo também abrem
     # as fotos da ronda (que a pessoa espera): declarar ali faria o clique esperar como fundo
     from nexus.campo import aprovacao, ronda_checklist
-    from nexus.engenharia import etm, os_equipe, os_falhas
+    from nexus.engenharia import os_equipe, os_falhas
+    from nexus.performance.etm import leitura as etm
     for f in (os_equipe._reler, etm._reler, os_falhas._reler, aprovacao.em_segundo_plano, ronda_checklist.em_segundo_plano):
         fonte = inspect.getsource(f)
         assert "de_fundo" not in fonte and "origem(" not in fonte, f.__qualname__
