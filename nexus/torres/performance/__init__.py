@@ -119,9 +119,15 @@ TELAS_QUE_MUDARAM = {"tempo-real": "sala-de-controle", "strings-trackers": "sala
                      "disponibilidade": "analise-das-usinas"}
 
 
-@bp.route('/<any("tempo-real", "strings-trackers", gemeo, noc, diagnostico, disponibilidade):antiga>')
 def telas_que_mudaram(antiga):
     return redirect(na_raiz(f"/t/performance/{TELAS_QUE_MUDARAM[antiga]}"), code=308)
+
+
+# Uma rota fixa por endereço, e não um `<any(...)>`: o placeholder da torre (`/<tela_id>`) vencia o `any` no mapa de
+# rotas, e o endereço antigo dava 404 (visto no teste, 03/12/2026). Caminho fixo vence conversor.
+for _antiga in TELAS_QUE_MUDARAM:
+    bp.add_url_rule(f"/{_antiga}", endpoint="telas_que_mudaram_" + _antiga.replace("-", "_"),
+                    view_func=telas_que_mudaram, defaults={"antiga": _antiga})
 
 
 # Os relatórios saíram da Performance para Relatórios → Central de emissão (13/10/2026): o favorito e o link antigos
