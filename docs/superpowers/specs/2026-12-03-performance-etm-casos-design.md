@@ -244,16 +244,23 @@ de gravar juntos, sob a mesma trava. Separados, nenhum mexe no outro.
 | `caso_id` | uuid do caso (um por usina, para sempre) |
 | `usina_id`, `usina_ligada_por` | a usina do cadastro e por onde ligou (de-para da aba, ou a OS pelo `Ligador.usina`) |
 | `ciclo` | 1, 2, 3... (0 = a história de antes dos casos, só lida, nunca gravada) |
-| `evento` | `sugerido`, `apontado`, `aberto_por_os`, `confirmado`, `descartado`, `etm_escolhida`, `os_ligada`, `os_desligada`, `diagnostico`, `comentario`, `em_conferencia`, `conferencia_reprovou`, `resolvido`, `reaberto`, `sinal`, `migracao` |
+| `evento` | `sugerido`, `apontado`, `confirmado`, `descartado`, `etm_escolhida`, `os_ligada`, `os_desligada`, `diagnostico`, `comentario`, `movido`, `conferencia_reprovou`, `resolvido`, `reaberto`, `sinal`, `migracao` |
+| `estado_de`, `estado_para` | o "de onde para onde" do mover à mão (e o estado da virada), como a pessoa viu: `sug`, `abe`, `tra`, `con`, `res`, `des` |
+| `modo` | no Confirmar: `abrir` (abriu OS), `ligar` (ligou a uma OS que já existia) ou `sem` (sem OS) |
 | `equipamento_id`, `etm_codigo` | a ETM do evento (vazio enquanto não se sabe; regra 4: não chuta) |
 | `regra` | `1_ipoa`, `1_ghi`, `2_travado`, `3_ipoa_baixo`, `4_ipoa_alto`, `6_pr`, `satelite` (domínio em `dominios.py`) |
 | `valor_pct`, `dias_qtd` | o número do sinal (a razão em %, o PR em %; os dias seguidos) |
 | `os_id`, `os_folio` | a OS do evento (inteiro, regra 3) |
 | `diagnostico_id` | da `dim_diagnostico_etm` (`nexus_engenharia_etm`) |
 | `silencio_dias_qtd` | no descartado |
-| `origem` | `robo`, `pessoa`, `fracttal`, `conferencia`, `migracao` |
+| `data_id_conclusao` | a data da última conclusão do caso que a virada pôs em Resolvido (regra 7: segunda data = papel próprio) |
+| `origem` | `robo`, `pessoa`, `conferencia`, `migracao` |
 | `pessoa_hmac` | quem (vazio no robô) |
 | `dados_cifrados` | o texto (comentário, motivo, o que a pessoa viu) e o nome e o e-mail de quem fez, só cifrados (o Cofre; regra 8) |
+
+**Os passos do Fracttal não são gravados.** `aberto_por_os` e `em_conferencia` saem do domínio: a OS aberta e a conferência
+são lidas da cópia do Fracttal. Gravá-los no livro faria duas máquinas do Nexus duplicarem ou sobrescreverem o evento
+automático, e a cópia do Fracttal já tem o passo, com a hora. O estado de agora junta o livro e a cópia, na ordem do relógio.
 
 - Registrar em `catalogo.LIVROS` (`so_cresce`) e em `catalogo.py` como fato antes da 1ª gravação; o "para que serve" em
   `explica.py`.
@@ -430,7 +437,7 @@ vê a usina e o livro que só acrescenta não junta dois casos); a OS de ETM nov
 não abre caso; Aberto → Em tratamento e → Em conferência automáticos; a conferência reprovada só volta com conclusão
 nova; Confirmar sem OS; as marcações por OS saem e o diagnóstico vira do caso; o Concluir no Fracttal vai para a gaveta e
 para de finalizar; o robô às 06:00 e a conferência só no servidor; a virada dá caso a toda usina com OS de ETM; o gráfico
-com o INPE; o Responsável é o do Fracttal; livro próprio `nexus_etm_casos`; a regra 5 fora da 1ª leva; a ordem das
+com o INPE; o Responsável é o do Fracttal; livro próprio `nexus_etm_casos`; o estado sai do livro **e** da cópia do Fracttal, na ordem do relógio (os passos do Fracttal não são gravados: 7); a regra 5 fora da 1ª leva; a ordem das
 entregas. No padrão do Quadro: a faixa de números saiu (os números vão no topo das colunas); o cartão sem botão (Confirmar
 e Não é falha na gaveta); o "Período" virou a lista "Aberto em" (o mês); a etiqueta "N entraram hoje" no lugar da "criadas
 após o plano"; no topo do cartão, a OS pai mais recente e o sinal em palavra. No mover: quais soltar abrem janela

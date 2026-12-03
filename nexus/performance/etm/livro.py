@@ -1,0 +1,177 @@
+"""O livro `nexus_etm_casos`: os eventos do caso de ETM de cada usina (Levi, 03/12/2026: um caso por usina, para sempre,
+com ciclos; a linha do tempo com a OS, os comentários e a história de volta quando o caso volta).
+
+1 linha = 1 evento de 1 caso. Só acrescenta; o estado de agora sai dos eventos na ordem da gravação. Livro PRÓPRIO, e
+não uma aba do `nexus_performance_etm`: o `livros.publicar` troca o livro inteiro, e com duas abas o gravador do
+comentário avulso (que grava só a dele) passaria a ser recusado.
+
+Os passos do Fracttal (a OS aberta, a conferência) não são gravados aqui: duas máquinas do Nexus duplicariam ou
+sobrescreveriam o evento automático, e a cópia do Fracttal já os tem. A API do banco tem LEITURA ABERTA (regra 8): o
+texto e quem fez vão só CIFRADOS (o Cofre); a pessoa liga pelo código do e-mail (`pessoa_hmac`).
+"""
+import json
+import threading
+import time
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Callable
+
+from flask import current_app
+
+from ...dados import dominios as D
+from ...dados import livros
+from ...dados.equipamento import equipamento_id
+from ...engenharia import acompanhamento as AC
+
+LIVRO, NOME_LIVRO = "nexus_etm_casos", "ETMs em casos (Performance)"
+ABA = "fato_caso_etm_evento"
+CAB = ("id", "registrado_em", "data_id", "caso_id", "usina_id", "usina_ligada_por", "ciclo", "evento", "estado_de",
+       "estado_para", "modo", "equipamento_id", "etm_codigo", "regra", "valor_pct", "dias_qtd", "os_id", "os_folio",
+       "diagnostico_id", "silencio_dias_qtd", "data_id_conclusao", "origem", "pessoa_hmac", "dados_cifrados")
+TTL_S = 60
+PRAZO_S = 8                  # a tela lê o livro no clique: com a API do banco pendurada, no máximo isto
+_BRT = timezone(timedelta(hours=-3))
+_TRAVA = threading.Lock()
+_CACHE: dict = {}
+_txt = AC._txt
+
+
+def limpar() -> None:
+    _CACHE.clear()
+
+
+def caso_id_da_usina(usina_id: int) -> str:
+    """Um caso por usina, para sempre: o id sai da usina, igual em qualquer máquina e em qualquer carga."""
+    return uuid.uuid5(uuid.NAMESPACE_URL, f"nexus/etm-caso/{int(usina_id)}").hex
+
+
+def _ctx(eid) -> str:
+    return f"banco/etm_casos/{eid}/dados"
+
+
+def abrir(cofre, linha: dict) -> dict:
+    """{"quem": {"nome", "email"}, "texto"} do evento; sem cifra, cifra de outra chave ou adulterada → {}."""
+    if not cofre or not linha.get("dados_cifrados"):
+        return {}
+    try:
+        return json.loads(cofre.decifrar(_txt(linha.get("dados_cifrados")), _ctx(_txt(linha.get("id")))))
+    except Exception:           # noqa: BLE001 — a tela conta o que não abriu, não quebra
+        return {}
+
+
+def _dominio(nome: str, valor, lista, obrigatorio: bool = False) -> str:
+    v = _txt(valor)
+    if not v and not obrigatorio:
+        return ""
+    if v not in lista:
+        # É código nosso, não fonte externa: valor fora da lista é bug de quem chama, e some alto (regra 4 vale p/ fonte).
+        raise ValueError(f"{nome} fora do domínio: {v!r}")
+    return v
+
+
+def novo_evento(cofre, *, usina_id: int, usina_ligada_por: str, ciclo: int, evento: str, origem: str,
+                quem: dict | None, texto: str = "", quando: datetime | None = None, **campos) -> dict:
+    """A linha do evento, com todas as colunas de CAB. `campos`: estado_de, estado_para, modo, etm_codigo, regra,
+    valor_pct, dias_qtd, os_id, os_folio, diagnostico_id, silencio_dias_qtd, data_id_conclusao."""
+    extras = set(campos) - {"estado_de", "estado_para", "modo", "etm_codigo", "regra", "valor_pct", "dias_qtd", "os_id",
+                            "os_folio", "diagnostico_id", "silencio_dias_qtd", "data_id_conclusao"}
+    if extras:
+        raise ValueError(f"campo desconhecido no evento do caso: {sorted(extras)}")
+    eid = uuid.uuid4().hex[:12]
+    agora = (quando or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    etm = _txt(campos.get("etm_codigo"))
+    dados = {}
+    if quem:
+        dados["quem"] = {"nome": quem["nome"], "email": quem["email"]}
+    if texto:
+        dados["texto"] = texto
+    return {
+        "id": eid, "registrado_em": agora.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "data_id": int(agora.astimezone(_BRT).strftime("%Y%m%d")),
+        "caso_id": caso_id_da_usina(usina_id), "usina_id": int(usina_id), "usina_ligada_por": _txt(usina_ligada_por),
+        "ciclo": int(ciclo), "evento": _dominio("evento", evento, D.EVENTOS_CASO_ETM, True),
+        "estado_de": _dominio("estado_de", campos.get("estado_de"), D.ESTADOS_CASO_ETM),
+        "estado_para": _dominio("estado_para", campos.get("estado_para"), D.ESTADOS_CASO_ETM),
+        "modo": _dominio("modo", campos.get("modo"), D.MODOS_CONFIRMAR_ETM),
+        "equipamento_id": equipamento_id(etm) if etm else None, "etm_codigo": etm,
+        "regra": _dominio("regra", campos.get("regra"), D.REGRAS_ETM),
+        "valor_pct": campos.get("valor_pct"), "dias_qtd": campos.get("dias_qtd"),
+        "os_id": campos.get("os_id"), "os_folio": campos.get("os_folio"),
+        "diagnostico_id": campos.get("diagnostico_id"), "silencio_dias_qtd": campos.get("silencio_dias_qtd"),
+        "data_id_conclusao": campos.get("data_id_conclusao"),
+        "origem": _dominio("origem", origem, D.ORIGENS_CASO_ETM, True),
+        "pessoa_hmac": quem["hmac"] if quem else "",
+        "dados_cifrados": cofre.cifrar(json.dumps(dados, ensure_ascii=False), _ctx(eid)) if dados else "",
+    }
+
+
+def _ler_banco(base: str, sessao) -> dict:
+    a = livros.abas(base, sessao, LIVRO)
+    return {"eventos": livros._linhas(base, sessao, a[ABA]) if ABA in a else []}
+
+
+class _Curta:
+    """A sessão do banco com prazo curto (a mesma do comentário avulso)."""
+
+    def __init__(self, sessao):
+        self._s = sessao
+
+    def get(self, *a, **k):
+        k["timeout"] = min(float(k.get("timeout") or PRAZO_S), PRAZO_S)
+        return self._s.get(*a, **k)
+
+
+def ler(forcar: bool = False) -> dict:
+    """{"eventos", "lido_em", "erro"}, guardado por 1 minuto. A leitura que falha devolve a última boa com o erro; o livro
+    que existe e veio sem a aba é leitura incompleta, não "nenhum caso"."""
+    g = _CACHE.get("livro")
+    if g and not forcar and time.time() - g["lido_em"] < TTL_S:
+        return g
+    f = _CACHE.get("falha")
+    if f and not forcar and time.time() - f["em"] < TTL_S:
+        return dict(g, erro=f["erro"], velha=True) if g else {"eventos": [], "lido_em": None, "erro": f["erro"]}
+    try:
+        base, sessao = AC._banco()
+        curta = _Curta(sessao)
+        d = _ler_banco(base, curta)
+        token = current_app.config.get("GRIDCO_SQL_TOKEN")
+        if not d["eventos"] and token and livros.existe(LIVRO, base=base, token=token, sessao=curta):
+            raise livros.GravacaoRecusada(f"{LIVRO}: o livro existe e a aba dos eventos não veio na leitura")
+    except Exception as ex:      # noqa: BLE001 — banco fora, rede: a tela diz e segue
+        erro = f"{type(ex).__name__}: {str(ex)[:160]}"
+        _CACHE["falha"] = {"em": time.time(), "erro": erro}
+        if g:
+            return dict(g, erro=erro, velha=True)
+        return {"eventos": [], "lido_em": None, "erro": erro}
+    _CACHE.pop("falha", None)
+    g = dict(d, lido_em=time.time(), erro="")
+    _CACHE["livro"] = g
+    return g
+
+
+def _reler() -> dict:
+    """O livro relido do banco agora, sem a cópia. Com o livro no banco, a aba que não veio é leitura incompleta: gravar
+    sobre ela apagaria o que há (a troca do livro é integral)."""
+    base, sessao = AC._banco()
+    lido = _ler_banco(base, sessao)
+    if not lido["eventos"] and livros.existe(LIVRO, base=base, token=current_app.config["GRIDCO_SQL_TOKEN"],
+                                             sessao=sessao):
+        raise livros.GravacaoRecusada(f"{LIVRO}: os eventos não vieram na leitura do banco; não gravo por cima (tente "
+                                      "de novo em instantes)")
+    return lido
+
+
+def gravar_com(faz: Callable[[list[dict]], list[dict]]) -> list[dict]:
+    """Relê o livro DENTRO da trava, chama `faz(eventos)` (devolve as linhas novas) e grava antes + novas num `publicar`
+    só. Devolve as linhas gravadas. O `faz` decide sobre o estado relido, não sobre a cópia de 60 s."""
+    with _TRAVA:
+        lido = _reler()
+        novos = list(faz(lido["eventos"]) or [])
+        if not novos:
+            return []
+        base, sessao = AC._banco()
+        livros.publicar(LIVRO, NOME_LIVRO,
+                        {ABA: (list(CAB), [[e.get(c) for c in CAB] for e in lido["eventos"] + novos])},
+                        base=base, token=current_app.config["GRIDCO_SQL_TOKEN"], sessao=sessao)
+        limpar()
+    return novos

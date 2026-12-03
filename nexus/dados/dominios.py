@@ -291,3 +291,16 @@ def status_chamado(v):
         if t.startswith(k) and re.match(r"\s*[-–—:]", t[len(k):]):
             return s
     return None
+
+
+# ── Os casos de ETM da Performance (Levi, 03/12/2026) ─────────────────────────────────────────────────────────────
+# Um caso por usina, para sempre, com ciclos. Os passos que o Fracttal conta (a OS aberta, a conferência) NÃO são eventos
+# do livro: são lidos da cópia do Fracttal (duas máquinas do Nexus gravariam o automático em dobro). `movido` é o mover à
+# mão entre colunas, com o de-onde-para-onde em estado_de/estado_para.
+ESTADOS_CASO_ETM = ("sug", "abe", "tra", "con", "res", "des")
+EVENTOS_CASO_ETM = ("sugerido", "apontado", "confirmado", "descartado", "etm_escolhida", "os_ligada", "os_desligada",
+                    "diagnostico", "comentario", "movido", "conferencia_reprovou", "resolvido", "reaberto", "sinal",
+                    "migracao")
+REGRAS_ETM = ("1_ipoa", "1_ghi", "2_travado", "3_ipoa_baixo", "4_ipoa_alto", "6_pr", "satelite")
+ORIGENS_CASO_ETM = ("robo", "pessoa", "conferencia", "migracao")
+MODOS_CONFIRMAR_ETM = ("abrir", "ligar", "sem")

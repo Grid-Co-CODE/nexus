@@ -509,6 +509,23 @@ FATOS = (
                     "espaço repetido: é por ela que a gaveta acha os comentários; usina_id vazio quando as OS de ETM da "
                     "usina não ligam ao cadastro. Quem e o texto só cifrados (Cofre, a chave do cadastro). Só acrescenta: "
                     "nada se edita nem se apaga"),
+    # o caso de ETM de cada usina na Performance (Levi, 03/12/2026: um caso por usina, para sempre, com ciclos)
+    Fato("caso_etm_evento", "Cada evento do caso de ETM de uma usina", "performance",
+         "nexus_etm_casos · fato_caso_etm_evento",
+         "1 linha = 1 evento do caso de ETM de 1 usina (sugerido, apontado, confirmado, movido, resolvido...), na linha "
+         "do tempo da tela Performance › ETMs",
+         _d(data=("id", "data_id (o dia de Brasília do evento) e data_id_conclusao (a última conclusão do caso que a "
+                        "virada pôs em Resolvido: segunda data com papel próprio)"),
+            usina=("id", "usina_id (do cadastro; usina_ligada_por diz por onde ligou) e caso_id (um por usina)"),
+            equipamento=("id", "equipamento_id (a ETM do evento, pelo código do Fracttal)"),
+            pessoa=("cod", "pessoa_hmac (quem fez; vazio no robô)")),
+         tipo="sem_medida", chave=("id",), fontes=("nexus_etm_casos · fato_caso_etm_evento",),
+         janela_origem="o Nexus é a fonte",
+         observacao="ciclo 1, 2, 3...: o caso volta e ganha ciclo novo. evento, regra, origem, modo e estado_de/"
+                    "estado_para vêm das listas fechadas de dominios.py. valor_pct é o número do sinal (razão ou PR em "
+                    "%) e dias_qtd os dias seguidos. Os passos do Fracttal (OS aberta, conferência) não são gravados: "
+                    "são lidos da cópia do Fracttal. Quem e o texto só cifrados (Cofre, a chave do cadastro). Só "
+                    "acrescenta: nada se edita nem se apaga"),
     # a diferença com a aba antiga confirmada como certa no Nexus (30/11/2026, Levi, no "Conferir no Nexus" de Base ›
     # Metas e equipamentos: "tem que ter um check [...] aparece já o cardzinho ali só para eu salvar")
     Fato("diferenca_confirmada", "A diferença com a aba antiga confirmada como certa no Nexus", "base",
@@ -2000,6 +2017,12 @@ LIVROS = (
           "a cada comentário avulso na gaveta da usina da tela Performance › ETMs",
           "nexus/performance/etm/comentarios.py, pela gaveta da usina da tela ETMs", False,
           "registrado em 26/11/2026 antes da 1ª gravação (regra 10): nasce no 1º comentário avulso",
+          so_cresce=True),
+    Livro("nexus_etm_casos", ("fato_caso_etm_evento",),
+          "a cada evento do caso de ETM de uma usina (robô, gaveta e arrastar da tela Performance › ETMs)",
+          "nexus/performance/etm/livro.py", False,
+          "registrado em 03/12/2026 antes da 1ª gravação (regra 10): nasce no 1º evento. Livro próprio, não aba do "
+          "nexus_performance_etm: o publicar troca o livro inteiro e o gravador do comentário avulso seria recusado",
           so_cresce=True),
     Livro("nexus_conferencia_cadastro", ("fato_diferenca_confirmada",),
           "a cada Confirmar no \"Conferir no Nexus\" de Base › Metas e equipamentos",
