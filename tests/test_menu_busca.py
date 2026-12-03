@@ -35,7 +35,7 @@ def test_o_campo_no_alto_do_menu_e_o_menu_de_sempre(logado):
     assert "menu-busca.js" in html and '<p class="menu-busca-nada" hidden>' in m
     # nada da busca no HTML da página: nem a pergunta, nem as telas de dentro
     perf = next(t for t in descobrir_torres() if t.id == "performance")
-    assert perf.tela("disponibilidade").pergunta not in html and "data-pergunta" not in html
+    assert perf.tela("gerencial").pergunta not in html and "data-pergunta" not in html
     assert "menu-dentro" not in m and "/t/relatorios/relatorio-semanal" not in m
 
 
@@ -45,8 +45,8 @@ def test_o_menu_busca_entrega_a_pergunta_e_as_telas_de_dentro(logado):
     telas = r.get_json()["telas"]
     torres = {t.id: t for t in descobrir_torres()}
     # a pergunta vem da declaração da tela, e não de uma lista à mão; a chave é o endereço do link no menu
-    assert telas["/t/performance/disponibilidade"] == {"pergunta": torres["performance"].tela("disponibilidade").pergunta,
-                                                      "dentro": []}
+    assert telas["/t/performance/gerencial"] == {"pergunta": torres["performance"].tela("gerencial").pergunta,
+                                                "dentro": []}
     central = telas["/t/relatorios/central"]
     rel = [s for s in torres["relatorios"].telas if s.dentro_de == "central"]
     assert [d["url"] for d in central["dentro"]] == [f"/t/relatorios/{s.id}" for s in rel]

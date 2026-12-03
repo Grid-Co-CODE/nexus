@@ -138,7 +138,7 @@ def test_o_menu_tem_as_etms_na_performance_e_o_clima_na_usinas_360(app):
     torres = {t.id: t for t in app.extensions["nexus_torres"]}
     perf = [s.id for s in torres["performance"].telas]
     assert "etm" in perf and "clima" not in perf and "clima/mapa" not in perf
-    assert perf.index("etm") == perf.index("strings-trackers") + 1
+    assert perf.index("etm") == perf.index("sala-de-controle") + 1
     assert torres["performance"].tela("etm").do_setor == SID.PERFORMANCE and torres["engenharia"].tela("etm") is None
     campo = [s.id for s in torres["campo"].telas]
     assert campo.index("clima") == campo.index("equipe") + 1

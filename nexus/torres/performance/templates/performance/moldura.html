@@ -1,16 +1,11 @@
 {% extends "base.html" %}
 {% block titulo %}{{ tela.nome }}{% endblock %}
 {% block classe_conteudo %}conteudo--moldura{% endblock %}
-{# Modo TV (11/10/2026; Levi: "onde eu quiser que tenha TV já deixe um botão de TV, no caso só mapa e NOC mesmo!"): só na
-   tela registrada com TV (moldura.py). Desde 13/10/2026 mora no topo do Nexus, ao lado do Tema: na faixa ele era uma
-   linha sozinha em cima da barra do Painel NOC, o 2º cabeçalho que o Levi pediu para sumir. Leva o caminho aberto; o
-   porta.js o acompanha e o esconde quando a moldura vai a uma tela sem TV. #}
-{% block topo_acoes %}{% if tem_tv and ligada and destino and not recusa %}<a class="gc-btn gc-btn--ui gc-btn--fantasma topo-tv" id="porta-tv" href="{{ endereco_tv|na_raiz }}"><i class="ph ph-television-simple"></i><span>Modo TV</span></a>{% endif %}{% endblock %}
 {% block conteudo %}
 {# Uma tela da Plataforma de Performance dentro do Nexus (porta única, 09/10/2026; Levi: "a partir de segunda quero o
    Nexus como link principal"). O Nexus é a porta (menu, login, endereço); a plataforma desenha a tela na moldura. O
    formulário escondido leva o passe (POST, nunca na URL) a /painel/nexus/entrar com alvo na moldura; o porta.js o envia
-   ao carregar, acompanha o caminho que a moldura avisa e, no Diagnóstico, lê a lista de usinas. Regra e porquês em
+   ao carregar e acompanha o caminho que a moldura avisa. Regra e porquês em
    nexus/torres/moldura.py e nexus/performance/porta.py. Sem "Abrir em outra aba" desde 11/10/2026 (Levi: "é só Nexus e
    já era!"): a tela da plataforma só se abre dentro do Nexus. #}
 {% include "performance/_porta.html" %}

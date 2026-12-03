@@ -5,8 +5,8 @@ dentro de uma tela!").
 - o topo do Nexus mostra quem entrou como o topo do OS Creator mostrava: o avatar com as iniciais, o nome e o perfil do
   Fracttal; desde 03/11/2026 é o botão do menu da conta, com o Setor, o Tema e o Sair dentro;
 - o OS Creator logo abaixo do Nexus some com o topo dele (a ponte marca a tela antes de pintar); aberto sozinho, fica;
-- as telas da Plataforma de Performance perdem a faixa "<tela> · Plataforma de Performance": ela só nasce com controle
-  (o seletor de usina do Diagnóstico), e o Modo TV do Painel NOC foi para o topo do Nexus.
+- as telas da Plataforma de Performance perdem a faixa "<tela> · Plataforma de Performance" (a faixa com o seletor de
+  usina do Diagnóstico e o Modo TV do Painel NOC saíram com as duas telas em 03/12/2026).
 """
 import pytest
 
@@ -93,7 +93,7 @@ def test_no_celular_fica_so_o_avatar_ao_lado_do_sino():
     # e lá dentro o rótulo do Tema e o do Sair ficam sempre à vista (eram escondidos na barra estreita)
     assert ".rotulo-tema{display:none}" not in CSS and ".rotulo-sair{display:none}" not in CSS
     # o esconder do nome vem DEPOIS do .usuario-txt{display:flex}: antes dele, perdia (o nome seguia à vista a 375 px)
-    esconde = "@media (max-width:820px){.usuario-txt,.topo-tv{display:none}}"
+    esconde = "@media (max-width:820px){.usuario-txt{display:none}}"
     assert esconde in CSS and CSS.index(".usuario-txt{display:flex") < CSS.index(esconde)
 
 
@@ -121,12 +121,7 @@ def test_nenhuma_tela_da_plataforma_tem_a_faixa_com_o_nome(prefixo):
         h = cli.get(f"{prefixo}/t/{t.torre}/{t.tela}").get_data(as_text=True)
         assert "Plataforma de Performance</span>" not in h and "porta-origem" not in h, t
         corpo = h.split('<div class="porta" id="porta">', 1)[1]
-        if t.tela == "diagnostico":
-            # o seletor de usina é da página do Nexus: a faixa fica, só com ele
-            faixa = corpo.split('<div class="porta-faixa" id="porta-faixa">', 1)[1].split('<p class="porta-alerta"', 1)[0]
-            assert 'id="porta-usina"' in faixa and "Plataforma de Performance" not in faixa
-        else:
-            assert 'class="porta-faixa"' not in corpo, t
+        assert 'class="porta-faixa"' not in corpo, t
 
 
 # ── a criação de OS numa janela por cima do Tempo real (13/10/2026) ─────────────────────────────────────────────────

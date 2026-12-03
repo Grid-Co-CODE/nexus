@@ -53,11 +53,10 @@ def test_o_mapa_e_o_mesmo_da_plataforma():
 
 
 @pytest.mark.parametrize("caminho, tela", [
-    ("/tempo-real", "tempo-real"), ("/tempo-real/pv", "tempo-real"), ("/monitor", "tempo-real"),
-    ("/monitor?fonte=pv&embed=1", "tempo-real"), ("/painel", "noc"), ("/painel/usina/297410", "diagnostico"),
-    ("/painel/usina/abc?fonte=pg&nome=Usina%20X", "diagnostico"), ("/painel/falhas", "strings-trackers"), ("/painel/analise-das-usinas", "analise-das-usinas"),
-    ("/gerencial", "gerencial"), ("/gerencial/disponibilidade", "disponibilidade"), ("/relatorio", "relatorio"),
-    ("/relatorio/semanal", "relatorio-semanal"), ("/relatorio/potencia-ativa", "potencia-ativa"), ("/gemeo/", "gemeo"), ("/gemeo/usina/12", "gemeo"),
+    ("/painel/sala-de-controle", "sala-de-controle"),
+    ("/painel/sala-de-controle?usina=Usina%20X&aba=strings", "sala-de-controle"),
+    ("/painel/analise-das-usinas", "analise-das-usinas"), ("/gerencial", "gerencial"), ("/relatorio", "relatorio"),
+    ("/relatorio/semanal", "relatorio-semanal"), ("/relatorio/potencia-ativa", "potencia-ativa"),
     ("/ronda/monitor", "monitor-ronda"), ("/painel/comentarios", "comentarios"), ("/cos", "acompanhamento"),
     ("/tokens", "chaves-fontes"), ("/admin/tempo-real", "fontes-tempo-real"),
     ("/admin/de-para", "de-para-equipamentos"),
@@ -68,23 +67,50 @@ def test_cada_caminho_cai_na_tela_certa(caminho, tela):
 
 
 @pytest.mark.parametrize("ruim", [
-    None, "", "tempo-real", "//evil.example/x", "/\\evil.example", "https://evil.example/tempo-real", "/login",
-    "/os/", "/painel/nexus/entrar", "/painel/usina/", "/painel/usina/1/2", "/gemeo", "/tempo-real#x",
-    "/tempo-real x", "/painel/usina/a'b", '/painel/usina/a"b', "/painel/usina/<b>", "/tempo-real/../tokens",
-    "/painel/usina/1\n", "/" + "a" * 2048, "/api/macro", "/",
+    None, "", "gerencial", "//evil.example/x", "/\\evil.example", "https://evil.example/gerencial", "/login",
+    "/os/", "/painel/nexus/entrar", "/gerencial#x", "/gerencial x", "/gerencial/../tokens", "/painel/comentarios'",
+    '/painel/comentarios"', "/cos<b>", "/cos\n", "/" + "a" * 2048, "/api/macro", "/",
     "/historico-plataforma",                       # saiu do mapa em 11/10/2026 (Levi: "Pode matar a seção")
-    # revisão de 10/10/2026: o ponto CODIFICADO. '/gemeo/%2e%2e/tokens' casava com /gemeo/<path:resto> e o navegador
-    # resolve o %2e%2e como '..' (vai a /tokens); barra codificada vira outro segmento numa camada que decodifica
-    "/gemeo/%2e%2e/tokens", "/gemeo/%2E%2E/%2e%2e/nexus/sair", "/gemeo/.%2e/tokens", "/gemeo/%2e/x", "/gemeo/./x",
-    "/gemeo/%2e%2e%2ftokens", "/gemeo/x%5c..%5ctokens", "/painel/usina/%2e%2e",
+    # saíram do mapa em 03/12/2026, para a Sala de controle e a Análise das usinas
+    "/tempo-real", "/tempo-real/pv", "/monitor", "/painel", "/painel/usina/297410", "/painel/falhas",
+    "/gerencial/disponibilidade", "/gemeo/", "/gemeo/usina/12",
 ])
 def test_destino_fora_do_mapa_e_recusado(ruim):
     assert porta.destino_permitido(ruim) is None
 
 
-@pytest.mark.parametrize("bom", ["/gemeo/usina/12", "/painel/usina/S%C3%A3o%20Bento?hist=1&nome=S%C3%A3o",
-                                 "/painel/usina/a.b", "/gemeo/usina/12?d=..", "/monitor?fonte=pv&embed=1"])
+@pytest.mark.parametrize("bom", ["/painel/sala-de-controle?usina=S%C3%A3o%20Bento&aba=strings&inv=1,2",
+                                 "/painel/analise-das-usinas?cliente=S%C3%A3o", "/gerencial?d=..",
+                                 "/admin/de-para?usina=a.b"])
 def test_destino_com_porcento_de_nome_de_usina_segue_valendo(bom):
+    assert porta.destino_permitido(bom) == bom
+
+
+@pytest.fixture
+def mapa_com_resto(monkeypatch):
+    """Uma tela de mentira com `<x>` e `<path:x>` (desde 03/12/2026 nenhuma do mapa tem): a regra do ponto codificado
+    vale para o padrão, e a tela que voltar a ter um não pode reabrir o buraco."""
+    t = porta.TelaDaPlataforma("performance", "de-mentira", "De mentira", "/gemeo/", ("/gemeo/<path:resto>",
+                                                                                    "/painel/usina/<id>"), False)
+    monkeypatch.setattr(porta, "_PADROES", porta._PADROES + tuple(
+        (t, porta.re.compile(porta._fonte_do_padrao(p))) for p in (t.caminho,) + t.tambem))
+    return t
+
+
+@pytest.mark.parametrize("ruim", [
+    # revisão de 10/10/2026: o ponto CODIFICADO. '/gemeo/%2e%2e/tokens' casava com /gemeo/<path:resto> e o navegador
+    # resolve o %2e%2e como '..' (vai a /tokens); barra codificada vira outro segmento numa camada que decodifica
+    "/gemeo/%2e%2e/tokens", "/gemeo/%2E%2E/%2e%2e/nexus/sair", "/gemeo/.%2e/tokens", "/gemeo/%2e/x", "/gemeo/./x",
+    "/gemeo/%2e%2e%2ftokens", "/gemeo/x%5c..%5ctokens", "/painel/usina/%2e%2e", "/painel/usina/", "/painel/usina/1/2",
+    "/gemeo", "/painel/usina/a'b",
+])
+def test_padrao_com_parametro_recusa_o_ponto_codificado(mapa_com_resto, ruim):
+    assert porta.destino_permitido(ruim) is None
+
+
+@pytest.mark.parametrize("bom", ["/gemeo/usina/12", "/painel/usina/S%C3%A3o%20Bento?hist=1&nome=S%C3%A3o",
+                                 "/painel/usina/a.b", "/gemeo/usina/12?d=.."])
+def test_padrao_com_parametro_aceita_o_porcento_do_nome(mapa_com_resto, bom):
     assert porta.destino_permitido(bom) == bom
 
 
@@ -95,24 +121,28 @@ def test_padroes_do_navegador_valem_igual_no_python():
         for fonte in porta.padroes_do_navegador(t):
             assert "\\-" not in fonte and fonte.startswith("^") and fonte.endswith("$")
             assert re.compile(fonte)
-    assert porta.padroes_do_navegador(porta.tela_do_caminho("/gemeo/")) == ["^/gemeo/$", "^/gemeo/[^?#]+$"]
+    assert porta.padroes_do_navegador(porta.tela_do_caminho("/painel/sala-de-controle")) == ["^/painel/sala-de-controle$"]
+
+
+def test_padroes_do_navegador_com_parametro(mapa_com_resto):
+    assert porta.padroes_do_navegador(mapa_com_resto) == ["^/gemeo/$", "^/gemeo/[^?#]+$", "^/painel/usina/[^/?#]+$"]
 
 
 # ── o passe ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 def test_o_passe_assina_com_a_chave_e_vence_em_60_s():
     agora = time.time()
-    passe = porta.montar_passe(CHAVE, "pessoa@exemplo.test", "Pessoa Teste", False, "/painel")
+    passe = porta.montar_passe(CHAVE, "pessoa@exemplo.test", "Pessoa Teste", False, "/gerencial")
     dados, corpo, assin = _decodificar(passe)
     assert hmac.compare_digest(assin, hmac.new(CHAVE.encode(), corpo, hashlib.sha256).digest())
     assert dados["v"] == 1 and dados["email"] == "pessoa@exemplo.test" and dados["nome"] == "Pessoa Teste"
-    assert dados["admin"] is False and dados["destino"] == "/painel"
+    assert dados["admin"] is False and dados["destino"] == "/gerencial"
     assert agora + 59 <= dados["vence"] <= agora + 60
     assert 16 <= len(dados["numero"]) <= 128 and all(c.isalnum() or c in "-_" for c in dados["numero"])
     assert "=" not in passe and "/" not in passe and "+" not in passe     # base64url sem preenchimento
 
 
 def test_o_passe_muda_a_cada_abertura():
-    passes = {porta.montar_passe(CHAVE, "p@exemplo.test", "P", True, "/tempo-real") for _ in range(20)}
+    passes = {porta.montar_passe(CHAVE, "p@exemplo.test", "P", True, "/painel/sala-de-controle") for _ in range(20)}
     numeros = {_decodificar(p)[0]["numero"] for p in passes}
     assert len(passes) == 20 and len(numeros) == 20
 
@@ -126,7 +156,7 @@ def test_outra_chave_nao_confere():
 def test_sem_chave_ou_chave_curta_nao_monta_passe(chave):
     assert porta.motivo_da_chave(chave)
     with pytest.raises(ValueError):
-        porta.montar_passe(chave, "p@exemplo.test", "P", False, "/painel")
+        porta.montar_passe(chave, "p@exemplo.test", "P", False, "/gerencial")
 
 
 def test_o_motivo_da_chave_nunca_mostra_o_valor():
@@ -135,7 +165,7 @@ def test_o_motivo_da_chave_nunca_mostra_o_valor():
 
 
 def test_passe_para_fora_do_mapa_nao_sai():
-    for ruim in ("//evil.example/", "/login", "https://evil.example/painel"):
+    for ruim in ("//evil.example/", "/login", "https://evil.example/gerencial", "/tempo-real"):
         with pytest.raises(ValueError):
             porta.montar_passe(CHAVE, "p@exemplo.test", "P", False, ruim)
 
@@ -192,10 +222,10 @@ def test_com_o_clone_da_plataforma_o_mapa_e_a_regra_do_destino_sao_os_mesmos():
     assert pn.assinatura_do_mapa() == porta.assinatura_do_mapa()
     assert [t.nome for t in pn.MAPA] == [t.nome for t in porta.MAPA]
     casos = [t.caminho.replace("<id>", "297410") for t in porta.MAPA] + [
-        "/monitor?fonte=pv&embed=1", "/gemeo/usina/1", "/painel/usina/a%20b?nome=X%27Y", "//evil.example", "/login",
-        "/os/", "/tempo-real#x", "/painel/usina/a'b", "/tempo-real/../tokens", "/painel/nexus/entrar", "/", "",
-        "/tempo-real?x=<b>", "/api/macro", "/gemeo/%2e%2e/tokens", "/gemeo/.%2E/x", "/gemeo/a%2fb", "/gemeo/a%5Cb",
-        "/painel/usina/S%C3%A3o?hist=1", "/gemeo/usina/1?d=.."]
+        "/painel/sala-de-controle?usina=a%20b&nome=X%27Y", "//evil.example", "/login", "/os/", "/gerencial#x",
+        "/painel/comentarios'", "/gerencial/../tokens", "/painel/nexus/entrar", "/", "", "/gerencial?x=<b>",
+        "/api/macro", "/gerencial/%2e%2e/tokens", "/gerencial%2fx", "/painel/analise-das-usinas?cliente=S%C3%A3o",
+        "/gerencial?d=..", "/tempo-real", "/painel", "/painel/usina/1", "/gemeo/usina/1"]
     for c in casos:
         assert pn.destino_permitido(c) == porta.destino_permitido(c), c
 
@@ -203,10 +233,11 @@ def test_com_o_clone_da_plataforma_o_mapa_e_a_regra_do_destino_sao_os_mesmos():
 def test_com_o_clone_da_plataforma_o_passe_do_nexus_e_aceito_uma_vez():
     pn = _modulo_da_plataforma()
     usados = pn.NumerosUsados()
-    passe = porta.montar_passe(CHAVE, "Pessoa@Exemplo.test", "Pessoa Teste", True, "/painel/usina/12?fonte=pv")
+    passe = porta.montar_passe(CHAVE, "Pessoa@Exemplo.test", "Pessoa Teste", True,
+                               "/painel/sala-de-controle?usina=12&aba=strings")
     lido = pn.ler_passe(passe, CHAVE, time.time(), usados)
     assert lido == {"email": "pessoa@exemplo.test", "nome": "Pessoa Teste", "admin": True,
-                    "destino": "/painel/usina/12?fonte=pv"}
+                    "destino": "/painel/sala-de-controle?usina=12&aba=strings"}
     with pytest.raises(pn.PasseRecusado, match="já foi usado"):
         pn.ler_passe(passe, CHAVE, time.time(), usados)
     with pytest.raises(pn.PasseRecusado, match="venceu"):

@@ -366,29 +366,6 @@ def test_com_a_porta_da_performance_ligada_tambem(tmp_path, sem_rede, prefixo):
     assert not any(c.startswith("/nexus") for _, c in vistos)
 
 
-@pytest.mark.parametrize("prefixo", [PREFIXO, None])
-def test_o_modo_tv_do_painel_noc_tambem(sem_rede, prefixo):
-    """Modo TV do Painel NOC (11/10/2026): a página sem a casca escreve os endereços dela (o porta.js, o "Sair do modo
-    TV", a rota do passe novo, o Entrar da sessão vencida) com o prefixo, e os da plataforma (o formulário do passe) na
-    raiz. O rastreador guarda a página pelo caminho (o ?tv=1 não conta) e não a visitaria: ela passa aqui, sozinha."""
-    from rastreador_de_links import Rastreio
-    app = _app(prefixo, NEXUS_SSO_CHAVE="c" * 40)
-    cli = Client(_caddy_corta(app) if prefixo else app)
-    p = prefixo or ""
-    assert cli.post(p + "/entrar", data={"senha": SENHA_TESTE}).status_code == 302
-    normal = cli.get(p + "/t/performance/noc").get_data(as_text=True)
-    assert f'id="porta-tv" href="{p}/t/performance/noc?tv=1"' in normal
-    um = Rastreio(cli, p, limite=1).percorrer(p + "/t/performance/noc?tv=1")
-    assert um.visitados == {p + "/t/performance/noc": 200} and um.ruins == [], um.ruins
-    vistos = {(onde, c) for _, onde, c in um.da_plataforma}
-    assert ("action", "/painel/nexus/entrar") in vistos and not any(c.startswith("/nexus") for _, c in vistos)
-    tv = cli.get(p + "/t/performance/noc?tv=1").get_data(as_text=True)
-    assert "porta-tv-html" in tv
-    achados = set(caminhos_do_html(tv))
-    assert ("href", p + "/t/performance/noc") in achados and ("src", p + "/static/porta.js") in achados
-    assert ("href", p + "/static/nexus.css") in achados
-
-
 def test_o_rastreador_pega_o_endereco_esquecido():
     """O rastreador não pode passar tudo: um href, um action, um data-url, um fetch e um Location da raiz aparecem."""
     pagina = ('<a href="/t/x">a</a><form action="/sair"></form><div data-url="/os/x"></div><a href="/nexus/t/ok"></a>'
@@ -548,26 +525,6 @@ def test_a_assinatura_da_pt_volta_para_a_tela_debaixo_do_prefixo():
     assert j["entrar"] == "/nexus/os/login?next=%2Fos%2F_nexus%2Fpt%2FPT-1%2Fvoltar%3Fativo%3DTHPN-X-INVR2"
     r = cli.get("/nexus/os/_nexus/pt/PT-1/voltar", query_string={"ativo": "THPN-X-INVR2"})
     assert r.headers["Location"] == "/nexus/t/campo/pt/PT-1?ativo=THPN-X-INVR2"
-
-
-def test_a_ponte_do_tempo_real_leva_o_prefixo_a_plataforma(monkeypatch):
-    """A ponte de 04/10 (até a Operação em tempo real entrar): a plataforma escreve os links com o X-Forwarded-Prefix, e o
-    guarda de leitura compara com o mesmo caminho; debaixo do /nexus os dois levam o prefixo."""
-    from nexus.performance import ponte
-
-    class _Resp:
-        status_code, content = 200, b"<html><head></head><body></body></html>"
-        headers = {"Content-Type": "text/html; charset=utf-8", "X-Nexus-Leitura-Ok": "1"}
-    visto = {}
-    monkeypatch.setattr(ponte, "enviar", lambda **p: visto.update(p) or _Resp())
-    app = _app(NEXUS_PLATAFORMA_URL="https://plat.test", NEXUS_PLATAFORMA_TOKEN="chave-de-teste")
-    cli = Client(_caddy_corta(app))
-    cli.post("/nexus/entrar", data={"senha": SENHA_TESTE})
-    assert 'src="/nexus/t/performance/plataforma/tempo-real"' in cli.get("/nexus/t/performance/tempo-real").get_data(
-        as_text=True)
-    corpo = cli.get("/nexus/t/performance/plataforma/tempo-real").get_data(as_text=True)
-    assert visto["headers"]["X-Forwarded-Prefix"] == "/nexus/t/performance/plataforma"
-    assert ',P="/nexus/t/performance/plataforma"' in corpo          # o guarda de leitura (ponte._GUARDA)
 
 
 # ── a convivência com a camada da T.I. (ela reescreve a resposta no servidor de hoje) ─────────────────────────────────

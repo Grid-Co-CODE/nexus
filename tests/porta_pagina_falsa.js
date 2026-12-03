@@ -4,18 +4,14 @@
    e o base_da_plataforma aceita http em loopback: com a NEXUS_PLATAFORMA_URL interna do servidor, cada visitante mandava
    um passe válido, com o e-mail dele, para a porta local da própria máquina. O que se confere aqui é que nada sai para
    outra origem. Auditoria A5 (10/10/2026): também a renovação da sessão da plataforma, pelos `passos` (mensagens da
-   moldura e o relógio andando). Modo TV do Painel NOC (11/10/2026): o endereço que a TV mantém, o botão "Modo TV" e o
-   "Sair do modo TV" que acompanham a moldura, e os controles que aparecem ao mexer o mouse (`elementos`, `evento`,
-   `carregar`).
+   moldura e o relógio andando). O modo TV do Painel NOC e o seletor do Diagnóstico saíram do porta.js em 03/12/2026.
 
    Uso: node porta_pagina_falsa.js <arquivo.js> '<config JSON>'
-   config: {pagina: "https://app.exemplo.test/nexus/t/...", modo: "porta" | "sair", dados, moldura, seletor, acao, id,
+   config: {pagina: "https://app.exemplo.test/nexus/t/...", modo: "porta" | "sair", dados, moldura, acao, id,
             script, elementos: {"<id>": {hidden, href}} (outros elementos da página, devolvidos no fim),
             respostas: {"<url completa>": {status, tipo ("basic" | "opaqueredirect"), json}} (o resto: 401),
             passos: [{mensagem: {...}, origem: "<origem>" (padrão: a da página), de: "moldura" | "outra"}
-                     | {avancar: <ms no relógio>} | {intervalo: true} (roda os setInterval) | {visivel: true}
-                     | {evento: "mousemove" | "keydown" ..., em: "documento" | "moldura" (o documento da página dentro
-                        dela), tecla} | {carregar: true} (a moldura terminou de carregar uma página)]} */
+                     | {avancar: <ms no relógio>} | {intervalo: true} (roda os setInterval) | {visivel: true}]} */
 "use strict";
 const fs = require("fs");
 const vm = require("vm");
@@ -25,7 +21,7 @@ const cfg = JSON.parse(textoCfg);
 const feito = {envios: 0, passes: [], pedidos: [], corpos: [], alerta: null, foiPara: null, entrarDeNovo: null, respostas: [],
                enderecos: []};
 
-const ouvintes = {janela: {}, documento: {}, moldura: {}};
+const ouvintes = {janela: {}, documento: {}};
 function ouvir(onde) {
   return function (tipo, f) { (ouvintes[onde][tipo] = ouvintes[onde][tipo] || []).push(f); };
 }
@@ -52,15 +48,11 @@ if (cfg.modo === "sair") {
   els["porta-dados"] = elemento("porta-dados", {textContent: JSON.stringify(cfg.dados || {})});
   els["porta-alerta"] = elemento("porta-alerta");
   if (cfg.moldura) {
-    els["porta-moldura"] = elemento("porta-moldura", {contentWindow: {document: {addEventListener: ouvir("moldura")},
+    els["porta-moldura"] = elemento("porta-moldura", {contentWindow: {
       postMessage: function (m, origem) { feito.respostas.push({mensagem: m, origem: origem}); }}});
     els["porta-passe"] = elemento("porta-passe", {
       submit: function () { feito.envios++; feito.passes.push(campoPasse.value); },
       querySelector: function (sel) { return sel.indexOf("passe") >= 0 ? campoPasse : null; }});
-  }
-  if (cfg.seletor) {
-    els["porta-usina"] = elemento("porta-usina");
-    els["porta-usina-nota"] = elemento("porta-usina-nota");
   }
   Object.keys(cfg.elementos || {}).forEach(function (id) { els[id] = elemento(id, cfg.elementos[id]); });
 }
@@ -95,7 +87,7 @@ const caixa = {
       return Promise.resolve({type: r.tipo || "basic", status: r.status, ok: r.status >= 200 && r.status < 300,
                               json: function () { return Promise.resolve(r.json || {}); }});
     }
-    // a plataforma sem sessão: 401 (o Diagnóstico tenta abrir a sessão com o passe da lista)
+    // o que não tem resposta combinada: 401
     return Promise.resolve({type: "basic", status: 401, ok: false, json: function () { return Promise.resolve({}); }});
   },
   FormData: function (f) { this.f = f; },
@@ -121,11 +113,6 @@ function esperar() { return new Promise(function (ok) { setTimeout(ok, 20); }); 
     if (passo.avancar) agora += passo.avancar;
     if (passo.intervalo) intervalos.forEach(function (f) { f(); });
     if (passo.visivel) (ouvintes.documento.visibilitychange || []).forEach(function (f) { f(); });
-    if (passo.carregar) ((els["porta-moldura"] || {_ouvintes: {}})._ouvintes.load || []).forEach(function (f) { f(); });
-    if (passo.evento) {
-      const ev = {type: passo.evento, key: passo.tecla || ""};
-      (ouvintes[passo.em || "documento"][passo.evento] || []).forEach(function (f) { f(ev); });
-    }
     await esperar();
   }
   await new Promise(function (ok) { setTimeout(ok, 50); });

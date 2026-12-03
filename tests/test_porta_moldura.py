@@ -6,7 +6,7 @@ real de performance painel para o Nexus". Aqui se prova o lado Nexus da spec 202
 - o passe muda a cada abertura, vence em 60 s e diz quem é (e-mail, nome, admin), e nunca vai na URL;
 - sem login vai ao Entrar; sem a chave (ou com a configuração errada) a tela avisa e nada quebra;
 - o `?p=` do mapa abre a tela naquele caminho; de outro item, leva ao item dono; fora do mapa, a tela padrão;
-- Chaves das fontes só para admin; o Tempo real sem a chave cai na ponte de 04/10 e, com ela, a ponte sai do menu;
+- Chaves das fontes só para admin (a reserva do Tempo real pela ponte de 04/10 saiu com ele em 03/12/2026);
 - o Sair passa por /painel/nexus/sair quando a chave existe; sem ela, é o de sempre.
 Tudo nos dois modos: na raiz (o PC e a fase 4) e debaixo do /nexus (o servidor, com o Caddy cortando o caminho).
 """
@@ -95,8 +95,7 @@ def _dados(html: str) -> dict:
 
 def test_toda_tela_do_mapa_e_um_item_do_menu_com_a_moldura(app):
     """Cada tela do mapa está declarada na torre (é o que entra no menu) e o endereço dela cai na moldura, e não no
-    placeholder. Os ids que já existiam (tempo-real, noc, diagnostico, strings-trackers, gerencial, relatorio, gemeo) não
-    mudam: viraram endereço e favorito."""
+    placeholder. Os ids que já existiam (gerencial, relatorio, monitor-ronda) não mudam: viraram endereço e favorito."""
     torres = {t.id: t for t in app.extensions["nexus_torres"]}
     rotas = app.url_map.bind("localhost")
     for t in porta.MAPA:
@@ -131,13 +130,9 @@ def test_cada_tela_do_mapa_abre_a_moldura_com_o_formulario_certo(prefixo, t):
     assert f'href="{prefixo}/t/{no_menu}" class="com-conteudo" aria-current="page"' in h
     dados = _dados(h)
     assert dados["url"] == f"{prefixo}/t/{t.torre}/{t.tela}" and dados["plataforma"] == ""
-    assert all(x["url"].startswith(f"{prefixo}/t/") for x in dados["telas"]) and len(dados["telas"]) == 18
+    assert all(x["url"].startswith(f"{prefixo}/t/") for x in dados["telas"]) and len(dados["telas"]) == len(porta.MAPA)
     assert f'src="{prefixo}/static/porta.js"' in h
     form = _form(h)
-    if not porta.concreto(t):                                  # o Diagnóstico espera a usina do seletor
-        assert form is None and 'id="porta-usina"' in h and "Escolha uma usina" in h
-        assert _ler(dados["passe_lista"])["destino"] == "/painel"
-        return
     assert form == {"action": "/painel/nexus/entrar", "target": "porta-moldura", "method": "post",
                     "passe": form["passe"]}
     assert 'name="porta-moldura"' in h and '<iframe class="porta-moldura"' in h
@@ -146,13 +141,16 @@ def test_cada_tela_do_mapa_abre_a_moldura_com_o_formulario_certo(prefixo, t):
     assert p["email"] == porta.EMAIL_DA_SENHA_DE_ADMIN
     # sem "Abrir em outra aba" (Levi, 11/10/2026: "é só Nexus e já era!"): a tela da plataforma só abre na moldura
     assert "Abrir em outra aba" not in h and "porta-fora" not in h and f'href="{t.caminho}"' not in h
-    assert dados["passe_lista"] == "" and form["passe"] not in r.headers.get("Location", "")
+    assert "passe_lista" not in dados and "tv" not in dados and form["passe"] not in r.headers.get("Location", "")
+    # sem o modo TV nem o seletor de usina, que saíram com o Painel NOC e o Diagnóstico (03/12/2026)
+    assert 'id="porta-tv"' not in h and 'id="porta-usina"' not in h and "porta-faixa" not in h
 
 
 def test_o_passe_muda_a_cada_abertura_e_vence_em_60_s():
     cli = _cliente()
     antes = time.time()
-    passes = [_form(cli.get("/t/performance/noc").get_data(as_text=True))["passe"] for _ in range(3)]
+    passes = [_form(cli.get("/t/performance/sala-de-controle").get_data(as_text=True))["passe"]
+              for _ in range(3)]
     assert len(set(passes)) == 3
     lidos = [_ler(p) for p in passes]
     assert len({p["numero"] for p in lidos}) == 3
@@ -170,10 +168,10 @@ def test_o_passe_diz_quem_entrou_pelo_fracttal(monkeypatch):
 
 def test_a_url_da_plataforma_configurada_vai_no_formulario():
     cli = _cliente(NEXUS_PLATAFORMA_URL="http://127.0.0.1:5150/")
-    h = cli.get("/t/performance/tempo-real").get_data(as_text=True)
+    h = cli.get("/t/performance/sala-de-controle").get_data(as_text=True)
     assert _form(h)["action"] == "http://127.0.0.1:5150/painel/nexus/entrar"
     assert _dados(h)["plataforma"] == "http://127.0.0.1:5150"
-    assert 'href="http://127.0.0.1:5150/tempo-real"' not in h        # sem "Abrir em outra aba" (11/10/2026)
+    assert 'href="http://127.0.0.1:5150/painel/sala-de-controle"' not in h     # sem "Abrir em outra aba" (11/10/2026)
 
 
 # ── sem login, sem chave, sem configuração ───────────────────────────────────────────────────────────────────────────
@@ -181,7 +179,7 @@ def test_a_url_da_plataforma_configurada_vai_no_formulario():
 def test_sem_login_vai_ao_entrar(prefixo):
     cli = _cliente(prefixo, logar=False)
     for t in porta.MAPA:
-        r = cli.get(f"{prefixo}/t/{t.torre}/{t.tela}?p=/painel")
+        r = cli.get(f"{prefixo}/t/{t.torre}/{t.tela}?p=/gerencial")
         assert r.status_code == 302 and r.headers["Location"].startswith(f"{prefixo}/entrar?next=")
         assert "passe" not in r.get_data(as_text=True)
 
@@ -208,54 +206,43 @@ def test_sem_configuracao_a_tela_avisa_e_nada_quebra(extra, motivo):
 @pytest.mark.parametrize("prefixo", ["", PREFIXO])
 def test_p_do_mapa_abre_a_moldura_naquele_caminho(prefixo):
     cli = _cliente(prefixo)
-    h = cli.get(f"{prefixo}/t/performance/tempo-real", query_string={"p": "/monitor?fonte=pv&embed=1"}).get_data(
-        as_text=True)
-    assert _ler(_form(h)["passe"])["destino"] == "/monitor?fonte=pv&embed=1"
-    h = cli.get(f"{prefixo}/t/performance/diagnostico",
-                query_string={"p": "/painel/usina/297410?fonte=pv&nome=Usina%20Teste"}).get_data(as_text=True)
-    assert _ler(_form(h)["passe"])["destino"] == "/painel/usina/297410?fonte=pv&nome=Usina%20Teste"
-    assert _dados(h)["destino"] == "/painel/usina/297410?fonte=pv&nome=Usina%20Teste" and 'id="porta-usina"' in h
+    destino = "/painel/sala-de-controle?usina=Usina%20Teste&aba=strings"
+    h = cli.get(f"{prefixo}/t/performance/sala-de-controle", query_string={"p": destino}).get_data(as_text=True)
+    assert _ler(_form(h)["passe"])["destino"] == destino and _dados(h)["destino"] == destino
 
 
 @pytest.mark.parametrize("prefixo", ["", PREFIXO])
 def test_p_de_outro_item_leva_ao_item_dono(prefixo):
     cli = _cliente(prefixo)
-    r = cli.get(f"{prefixo}/t/performance/noc", query_string={"p": "/painel/falhas"})
+    r = cli.get(f"{prefixo}/t/performance/sala-de-controle", query_string={"p": "/painel/analise-das-usinas"})
     assert r.status_code == 302
-    assert r.headers["Location"] == f"{prefixo}/t/performance/strings-trackers?p=%2Fpainel%2Ffalhas"
-    r = cli.get(f"{prefixo}/t/performance/noc", query_string={"p": "/cos"})
+    assert r.headers["Location"] == f"{prefixo}/t/performance/analise-das-usinas?p=%2Fpainel%2Fanalise-das-usinas"
+    r = cli.get(f"{prefixo}/t/performance/sala-de-controle", query_string={"p": "/cos"})
     assert r.headers["Location"] == f"{prefixo}/t/cos/acompanhamento?p=%2Fcos"
 
 
-@pytest.mark.parametrize("ruim", ["//evil.example/x", "https://evil.example/painel", "/login", "/os/",
-                                  "/painel/nexus/entrar", "/painel/usina/a'b", "javascript:alert(1)", "/api/macro",
-                                  "/tempo-real#x", "/painel x"])
+@pytest.mark.parametrize("ruim", ["//evil.example/x", "https://evil.example/gerencial", "/login", "/os/",
+                                  "/painel/nexus/entrar", "/gerencial'", "javascript:alert(1)", "/api/macro",
+                                  "/gerencial#x", "/gerencial x", "/painel", "/tempo-real",
+                                  "/gerencial/%2e%2e/tokens", "/gerencial/%2e%2e/%2e%2e/nexus/sair"])
 def test_p_fora_do_mapa_cai_na_tela_padrao(ruim):
+    """Também o ponto CODIFICADO (revisão de 10/10/2026: ?p=/gemeo/%252e%252e/<caminho> virava o destino
+    '/gemeo/%2e%2e/<caminho>' no passe, e o navegador o resolve como '..') e o caminho das telas que saíram."""
     cli = _cliente()
-    r = cli.get("/t/performance/noc", query_string={"p": ruim})
+    r = cli.get("/t/performance/sala-de-controle", query_string={"p": ruim})
     assert r.status_code == 200
-    assert _ler(_form(r.get_data(as_text=True))["passe"])["destino"] == "/painel"
-    h = cli.get("/t/performance/diagnostico", query_string={"p": ruim}).get_data(as_text=True)
-    assert _form(h) is None and "Escolha uma usina" in h
+    h = r.get_data(as_text=True)
+    assert _ler(_form(h)["passe"])["destino"] == "/painel/sala-de-controle" and "%2e" not in h.lower()
 
 
-def test_p_com_ponto_ponto_codificado_cai_na_tela_padrao():
-    """Revisão de 10/10/2026: ?p=/gemeo/%252e%252e/<caminho> virava o destino '/gemeo/%2e%2e/<caminho>' no passe e no
-    "Abrir em outra aba", e o navegador o resolve como '..': a moldura ia a qualquer caminho da mesma origem."""
-    cli = _cliente()
-    for ruim in ("/gemeo/%2e%2e/%2e%2e/nexus/sair", "/gemeo/%2e%2e/tokens", "/gemeo/a%2fb"):
-        h = cli.get("/t/performance/gemeo", query_string={"p": ruim}).get_data(as_text=True)
-        assert _ler(_form(h)["passe"])["destino"] == "/gemeo/" and "%2e" not in h.lower(), ruim
-
-
-# ── só admin, Tempo real, menu ───────────────────────────────────────────────────────────────────────────────────────
+# ── só admin, menu ───────────────────────────────────────────────────────────────────────────────────────
 def test_chaves_das_fontes_so_para_admin(monkeypatch):
     cli = _fracttal(monkeypatch)
     r = cli.get("/t/base/chaves-fontes")
     h = r.get_data(as_text=True)
     assert r.status_code == 403 and "Só administradores do Nexus" in h and _form(h) is None and "porta-dados" not in h
     # o ?p= de outro item também não atravessa
-    assert cli.get("/t/performance/noc", query_string={"p": "/tokens"}).headers["Location"] \
+    assert cli.get("/t/performance/sala-de-controle", query_string={"p": "/tokens"}).headers["Location"] \
         == "/t/base/chaves-fontes?p=%2Ftokens"
     adm = _fracttal(monkeypatch, admins="pessoa@exemplo.test")
     h = adm.get("/t/base/chaves-fontes").get_data(as_text=True)
@@ -263,32 +250,8 @@ def test_chaves_das_fontes_so_para_admin(monkeypatch):
     assert p["destino"] == "/tokens" and p["admin"] is True
 
 
-def test_tempo_real_sem_a_chave_cai_na_ponte_e_com_ela_a_ponte_sai():
-    """A ponte de 04/10 segue no código (e é a reserva do Tempo real até a T.I. pôr a chave: nada afeta o que funciona
-    hoje); com a chave, o item abre a moldura e a ponte não aparece."""
-    ponte = {"NEXUS_PLATAFORMA_URL": "https://plat.exemplo.test", "NEXUS_PLATAFORMA_TOKEN": "segredo-xyz"}
-    sem = _cliente(NEXUS_SSO_CHAVE=None, **ponte)
-    h = sem.get("/t/performance/tempo-real").get_data(as_text=True)
-    assert 'src="/t/performance/plataforma/tempo-real"' in h and "Performance ainda não ligada neste servidor" in h
-    assert _form(h) is None and "segredo-xyz" not in h
-    # as outras telas, sem a chave, avisam (a ponte nunca as mostrou)
-    assert "Performance ainda não ligada" in sem.get("/t/performance/noc").get_data(as_text=True)
-    com = _cliente(**ponte)
-    h = com.get("/t/performance/tempo-real").get_data(as_text=True)
-    assert "/t/performance/plataforma" not in h and _form(h)["action"] == "https://plat.exemplo.test/painel/nexus/entrar"
-    # a rota da ponte continua no código (sai só do menu): o portão e a regra dela seguem valendo
-    assert com.post("/t/performance/plataforma/api/state/x").status_code == 403
-
-
-def test_a_alternancia_pelo_banco_fica_escondida():
-    from nexus.torres import moldura
-    assert [v["id"] for v in moldura.VISOES_DO_TEMPO_REAL] == ["ao-vivo", "banco"]
-    h = _cliente().get("/t/performance/tempo-real").get_data(as_text=True)
-    assert "Pelo banco" not in h and "porta-visoes" not in h
-
-
 def test_o_menu_traz_as_telas_novas_e_acende_o_item():
-    h = _cliente().get("/t/performance/disponibilidade").get_data(as_text=True)
+    h = _cliente().get("/t/performance/gerencial").get_data(as_text=True)
     for t in porta.MAPA:
         # os relatórios abrem pela Central de emissão (13/10/2026): o item é o dela
         assert f'href="/t/{_item_do_menu(t)}"' in h, t
@@ -307,7 +270,7 @@ def test_o_sair_passa_pela_plataforma_quando_a_chave_existe(prefixo):
     assert f'data-entrar="{prefixo}/entrar"' in h
     assert any(c.startswith("os_sessao=;") for c in r.headers.getlist("Set-Cookie"))
     # a sessão do Nexus acabou: a próxima tela vai ao Entrar
-    assert cli.get(prefixo + "/t/performance/noc").status_code == 302
+    assert cli.get(prefixo + "/t/performance/sala-de-controle").status_code == 302
 
 
 def test_o_sair_sem_a_chave_e_o_de_sempre():
@@ -363,21 +326,19 @@ def _rodar_sair(script: str, acao: str, id_form: str = "sair-plataforma") -> dic
 def test_com_a_url_interna_e_o_nexus_aberto_por_fora_a_porta_fica_desligada():
     """NEXUS_PLATAFORMA_URL em loopback (o endereço interno do servidor, que a ponte de 04/10 pode usar) e o Nexus aberto
     por um endereço de fora: o formulário levaria o passe, com o e-mail, à porta local da máquina de quem visita. A tela
-    diz que não está ligada e o Tempo real segue pela ponte (a reserva), como antes da chave."""
+    diz que não está ligada (a reserva do Tempo real pela ponte saiu com ele em 03/12/2026)."""
     cfg = {"NEXUS_PLATAFORMA_URL": "http://127.0.0.1:5050", "NEXUS_PLATAFORMA_TOKEN": "segredo-xyz"}
     app = _app(**cfg)
     fora = Client(app)
     assert fora.post("/entrar", data={"senha": SENHA_TESTE}, base_url="https://app.exemplo.test").status_code == 302
-    h = fora.get("/t/performance/noc", base_url="https://app.exemplo.test").get_data(as_text=True)
+    h = fora.get("/t/performance/sala-de-controle", base_url="https://app.exemplo.test").get_data(as_text=True)
     assert _form(h) is None and "porta-dados" not in h and "Performance ainda não ligada" in h
     assert "127.0.0.1:5050/painel" not in h
-    h = fora.get("/t/performance/tempo-real", base_url="https://app.exemplo.test").get_data(as_text=True)
-    assert 'src="/t/performance/plataforma/tempo-real"' in h and _form(h) is None
     r = fora.get("/sair", base_url="https://app.exemplo.test")
     assert r.status_code == 302                                   # sem POST à máquina de quem visita
     # no PC (o Nexus aberto em localhost), a mesma URL é a da cópia local: segue valendo
     local = _cliente(**cfg)
-    assert _form(local.get("/t/performance/noc").get_data(as_text=True))["action"] \
+    assert _form(local.get("/t/performance/sala-de-controle").get_data(as_text=True))["action"] \
         == "http://127.0.0.1:5050/painel/nexus/entrar"
 
 
@@ -390,45 +351,18 @@ def test_o_sair_nao_manda_post_a_outra_origem():
     assert feito["pedidos"] == [{"url": "https://app.exemplo.test/painel/nexus/sair", "metodo": "POST"}]
 
 
-# ── o roteiro do DEPLOY 7e, ida e volta (revisão de 10/10/2026) ──────────────────────────────────────────────────────
-def _tempo_real_no_servidor(**cfg) -> str:
-    app = _app(**cfg)
-    cli = Client(app)
-    assert cli.post("/entrar", data={"senha": SENHA_TESTE}, base_url="https://app.exemplo.test").status_code == 302
-    h = cli.get("/t/performance/tempo-real", base_url="https://app.exemplo.test").get_data(as_text=True)
-    if 'src="/t/performance/plataforma/tempo-real"' in h:
-        return "ponte"
-    form = _form(h)
-    return ("moldura " + form["action"]) if form else "não ligada"
-
-
-def test_o_roteiro_do_deploy_7e_ida_e_volta_mantem_o_tempo_real():
-    """O 7e mandava esvaziar a NEXUS_PLATAFORMA_URL ao pôr a chave, e dizia que tirar a chave "volta tudo ao de antes".
-    Mas a ponte de 04/10 precisa da URL: depois dos passos 2 e 5, o Tempo real dizia "não ligada" em vez da ponte de
-    hoje. A URL do servidor (o próprio endereço) serve à moldura: o roteiro agora a mantém."""
-    hoje = {"NEXUS_SSO_CHAVE": None, "NEXUS_PLATAFORMA_URL": "https://app.exemplo.test", "NEXUS_PLATAFORMA_TOKEN": "t"}
-    assert _tempo_real_no_servidor(**hoje) == "ponte"
-    com_chave = {**hoje, "NEXUS_SSO_CHAVE": CHAVE}                                      # passo 2 (a URL fica)
-    assert _tempo_real_no_servidor(**com_chave) == "moldura https://app.exemplo.test/painel/nexus/entrar"
-    assert _tempo_real_no_servidor(**hoje) == "ponte"                                   # passo 5: a volta
-    # o roteiro antigo (URL vazia), para registro: na volta, sem a URL, a ponte não abre
-    assert _tempo_real_no_servidor(**{**hoje, "NEXUS_PLATAFORMA_URL": None}) == "não ligada"
-
-
 # ── sem a chave, o menu e as telas não mudam para quem usa (revisão de 10/10/2026) ───────────────────────────────────
 def _verde(h: str, url: str) -> bool:
     return re.search(r'<a href="' + re.escape(url) + r'"[^>]*class="com-conteudo"', h) is not None
 
 
 def test_sem_a_chave_as_molduras_nao_ficam_verdes_no_menu(monkeypatch):
-    """O verde do menu ("uma marca esquecida não mente", 04/10) mentia: sem a chave, os 6 itens que eram "Em construção"
-    (Painel NOC, Diagnóstico...) e os 6 novos ficavam verdes e abriam o aviso. O Tempo real segue verde (a ponte de
-    04/10 é a reserva dele, como antes da porta); com a chave, todos verdes."""
+    """O verde do menu ("uma marca esquecida não mente", 04/10) mentia: sem a chave, os itens que eram "Em construção"
+    (Painel NOC, Diagnóstico...) e os novos ficavam verdes e abriam o aviso; com a chave, todos verdes."""
     ponte = {"NEXUS_PLATAFORMA_URL": "https://plat.exemplo.test", "NEXUS_PLATAFORMA_TOKEN": "segredo-xyz"}
     h = _cliente(NEXUS_SSO_CHAVE=None, **ponte).get("/").get_data(as_text=True)
-    assert _verde(h, "/t/performance/tempo-real")
     for t in porta.MAPA:
-        if t.tela != "tempo-real" and _item_do_menu(t) == f"{t.torre}/{t.tela}":
+        if _item_do_menu(t) == f"{t.torre}/{t.tela}":
             assert not _verde(h, f"/t/{t.torre}/{t.tela}"), t
     h = _cliente(**ponte).get("/").get_data(as_text=True)
     assert all(_verde(h, f"/t/{_item_do_menu(t)}") for t in porta.MAPA if t.torre != "relatorios")
@@ -437,20 +371,17 @@ def test_sem_a_chave_as_molduras_nao_ficam_verdes_no_menu(monkeypatch):
 
 def test_sem_a_chave_o_nome_da_variavel_so_aparece_para_admin(monkeypatch):
     """O aviso dizia "falta a NEXUS_SSO_CHAVE no .env do Nexus" a qualquer pessoa logada, técnico inclusive. Agora quem
-    não é admin lê só que ainda não está ligada; o admin lê o que falta. O mesmo na linha da reserva do Tempo real."""
+    não é admin lê só que ainda não está ligada; o admin lê o que falta."""
     ponte = {"NEXUS_PLATAFORMA_URL": "https://plat.exemplo.test", "NEXUS_PLATAFORMA_TOKEN": "segredo-xyz"}
     from nexus.auth import fracttal
     monkeypatch.setattr(fracttal, "entrar", lambda app, e, s: {"email": e, "nome": "Pessoa", "perfil": "",
                                                                   "cookie": ("os_sessao", "valor", 3600)})
     tecnico = _cliente(logar=False, NEXUS_SSO_CHAVE=None, **ponte)
     assert tecnico.post("/entrar", data={"email": "tecnico@exemplo.test", "senha": "x"}).status_code == 302
-    h = tecnico.get("/t/performance/noc").get_data(as_text=True)
+    h = tecnico.get("/t/performance/sala-de-controle").get_data(as_text=True)
     assert "Performance ainda não ligada neste servidor" in h and "NEXUS_SSO_CHAVE" not in h and ".env" not in h
-    h = tecnico.get("/t/performance/tempo-real").get_data(as_text=True)
-    assert 'src="/t/performance/plataforma/tempo-real"' in h and "NEXUS_SSO_CHAVE" not in h and "porta-reserva" not in h
     admin = _cliente(NEXUS_SSO_CHAVE=None, **ponte)
-    assert "falta a NEXUS_SSO_CHAVE" in admin.get("/t/performance/noc").get_data(as_text=True)
-    assert "porta-reserva" in admin.get("/t/performance/tempo-real").get_data(as_text=True)
+    assert "falta a NEXUS_SSO_CHAVE" in admin.get("/t/performance/sala-de-controle").get_data(as_text=True)
 
 
 # ── o Entrar encerra a sessão do passe de quem estava antes (revisão de 10/10/2026) ─────────────────────────────────

@@ -39,3 +39,8 @@ def test_as_telas_antigas_sairam_do_menu_e_do_mapa(app):
     # as Rondas de Trackers ficam (desde 18/11 são o mural da ronda do App de Campo)
     assert "monitor-ronda" in perf
 
+
+def test_a_ponte_do_tempo_real_saiu_com_ele(app):
+    """A rota /t/performance/plataforma/... era a reserva do Tempo real (a ponte de 04/10 numa moldura): saiu com ele. O
+    módulo nexus/performance/ponte.py fica (o de-para, a Visão do cliente e o sino leem a plataforma por ele)."""
+    assert not [r.rule for r in app.url_map.iter_rules() if r.rule.startswith("/t/performance/plataforma")]

@@ -7,9 +7,8 @@ numa moldura, uma por item do mapa (`nexus/performance/porta.py`; as views saem 
 """
 from datetime import datetime
 
-from flask import Response, current_app, jsonify, redirect, render_template, request
+from flask import redirect, render_template, request
 
-from ...performance import ponte
 from ...prefixo import na_raiz
 from ...cadastro import setor_ids as SID
 from ..modelo import Tela, Torre
@@ -66,7 +65,7 @@ TORRE = Torre(
         # comentários das usinas; o autor é quem entrou no Nexus (o nome do passe), sem digitar
         Tela("comentarios", "Comentários",
              "O que a equipe anotou sobre cada usina, e quem anotou?",
-             "Plataforma de Performance (os comentários do Tempo real, do Painel NOC e do Diagnóstico)"),
+             "Plataforma de Performance (os comentários das usinas)"),
         # o Quadro da equipe da Engenharia clonado para a Performance (Levi, 04/11/2026: "clone o quadro de equipe da
         # engenharia para o time de performance com as pessoas da performance"); a equipe é o setor Performance de
         # Base → Acessos → Pessoas e setores, e quem é dele vê a tela sem marcá-la
@@ -99,17 +98,9 @@ TORRE = Torre(
 bp = TORRE.criar_blueprint(__name__)
 
 
-# Tempo real (04/10/2026): a Entrada e o Monitoramento da própria plataforma, só leitura, pela ponte. Levi: "tudo da
-# plataforma, só leitura", "em paralelo por enquanto". A plataforma segue sendo o motor; o Nexus não pede nada a mais
-# às fontes. A regra mora em nexus/performance/ponte.py.
-def _config_ponte():
-    url = current_app.config.get("NEXUS_PLATAFORMA_URL")
-    token = current_app.config.get("NEXUS_PLATAFORMA_TOKEN")
-    falta = [n for n, v in (("NEXUS_PLATAFORMA_URL", url), ("NEXUS_PLATAFORMA_TOKEN", token)) if not v]
-    return url, token, falta
-
-
-# As molduras das telas da plataforma (uma view por item do mapa). O modo TV era só do Painel NOC, que saiu em 03/12/2026.
+# As molduras das telas da plataforma (uma view por item do mapa). Com o Tempo real (03/12/2026) saíram a reserva dele
+# (a ponte de 04/10 na tela, com a rota /t/performance/plataforma/...) e o modo TV, que era só do Painel NOC; o módulo
+# `nexus/performance/ponte.py` fica: o de-para, a Visão do cliente e o sino leem a plataforma por ele, sem rota.
 registrar_molduras(bp, TORRE)
 
 # As telas que foram para a Sala de controle e a Análise das usinas (03/12/2026): o favorito e o link antigos levam à
@@ -137,95 +128,6 @@ for _antiga in TELAS_QUE_MUDARAM:
 def _relatorio_mudou(tela):
     consulta = request.query_string.decode("latin-1")
     return redirect(na_raiz(f"/t/relatorios/{tela}") + ("?" + consulta if consulta else ""))
-
-
-_TITULO_PADRAO = "Plataforma de Performance sem resposta"
-# Fora da máquina local, http levaria a chave de leitura em texto puro pela rede.
-_LOCAL = ("localhost", "127.0.0.1", "::1")
-
-
-def _erro(texto: str, titulo: str = _TITULO_PADRAO, status: int = 502) -> Response:
-    hora = datetime.now().strftime("%H:%M")
-    html = render_template("performance/ponte_erro.html", texto=texto, hora=hora, titulo=titulo)
-    return Response(html, status=status, mimetype="text/html")
-
-
-def _url_invalida(url: str) -> bool:
-    # A mesma leitura do salto da ponte: barra invertida, espaço ou controle na URL configurada, ou uma URL que o
-    # `requests` não entende como http(s), é recusada. Com o `urlsplit`, "http://evil.com", barra invertida,
-    # "@localhost:5050" parecia localhost e passava pela regra do http, mas o `requests` conectava em evil.com, em texto
-    # puro e com a chave (revisão, 04/10/2026).
-    try:
-        ponte.origem_configurada(url)
-    except ValueError:
-        return True
-    return False
-
-
-def _http_fora_da_maquina_local(url: str) -> bool:
-    # Esquema e host vêm da URL como o `requests` a vai usar (`origem_configurada`), e não do `urlsplit`; chame depois de
-    # `_url_invalida`. O host de IPv6 já vem sem colchetes ("::1").
-    esquema, host, _porta = ponte.origem_configurada(url)
-    return esquema == "http" and host not in _LOCAL
-
-
-def _confirmou_a_chave(r) -> bool:
-    # Plataforma sem NEXUS_LEITURA_TOKEN (aberta) ignora a chave e deixa passar até gravação: só a que a cumpre devolve
-    # `X-Nexus-Leitura-Ok: 1`. Sem ele, nada é mostrado (falha fechada). Nome de cabeçalho não tem caixa fixa.
-    return {str(k).lower(): v for k, v in r.headers.items()}.get("x-nexus-leitura-ok") == "1"
-
-
-@bp.route("/plataforma/<path:caminho>", methods=["GET", "HEAD", "POST"])
-def plataforma(caminho: str):
-    url, token, falta = _config_ponte()
-    if falta:
-        return _erro("A ponte não está configurada: falta " + " e ".join(falta) + " no .env do Nexus.",
-                     titulo="Ponte não configurada")
-    if _url_invalida(url):
-        return _erro("NEXUS_PLATAFORMA_URL é inválida: use https://servidor[:porta], sem barra invertida, espaço ou "
-                     "caractere de controle.", titulo="Ponte não configurada")
-    if _http_fora_da_maquina_local(url):
-        return _erro("NEXUS_PLATAFORMA_URL tem de ser https fora da máquina local: a chave iria sem criptografia.",
-                     titulo="Ponte não configurada")
-    # A barra inicial é obrigatória: o <path:> chega sem ela, e "@evil.com/x" colado em "http://plat:5050" viraria
-    # usuário "plat" no servidor evil.com, levando a chave de leitura para fora (revisão da Tarefa 8).
-    c = "/" + caminho
-    # O Flask decodifica %3F e %23 dentro do <path:>: "/api/x%3Fforce=1%26run=1" chegaria aqui como "api/x?force=1&run=1"
-    # e iria à plataforma como query de verdade, por fora do filtro do montar_pedido (que só limpa a query real) e
-    # com o POST de consulta passando no pode_passar mesmo com a query colada. Caminho não leva "?" nem "#".
-    if "?" in c or "#" in c:
-        return jsonify({"ok": False, "error": "caminho inválido"}), 400
-    if not ponte.pode_passar(request.method, c):
-        return jsonify({"ok": False, "error": "somente leitura (Nexus)"}), 403
-    if ponte.fora_por_api_pv(c):
-        return jsonify({"ok": False, "error": ponte.AVISO_API_PV}), 403
-    # o caminho da ponte como o navegador o vê (com o prefixo em que o Nexus roda): a plataforma escreve os links com ele
-    prefixo = na_raiz(ponte.PREFIXO)
-    pedido = ponte.montar_pedido(url, token, request.method, c, list(request.args.items(multi=True)),
-                                 request.get_data() if request.method == "POST" else None, request.content_type,
-                                 prefixo=prefixo)
-    try:
-        r = ponte.enviar(**pedido)
-    except ponte.Ocupada:
-        return _erro("A ponte está ocupada com outros pedidos à plataforma. Tente de novo em instantes.",
-                     titulo="Ponte ocupada", status=503)
-    except ponte.RedirecionamentoRecusado as e:
-        # O motivo vem da exceção (outro servidor, redirecionamentos demais ou endereço inválido): antes a tela dizia
-        # sempre "outro servidor", e quem lia ia procurar a causa errada. É texto fixo da ponte, nunca a Location.
-        return _erro(f"A ponte não seguiu o redirecionamento da plataforma ({e.motivo}); a chave de leitura não sai do "
-                     "servidor configurado.", titulo="Redirecionamento recusado")
-    except ponte.ForaDoAr:
-        return _erro(f"Plataforma de Performance sem resposta em {ponte.TEMPO_LIMITE_S} s.")
-    destino = {str(k).lower(): v for k, v in r.headers.items()}.get("location", "")
-    # 401 é a chave errada; 3xx para /login é a plataforma sem sessão e sem a chave valendo (a ponte não o segue)
-    if r.status_code == 401 or (300 <= r.status_code < 400 and ponte.vai_para_login(destino)):
-        return _erro("A plataforma recusou a chave de leitura do Nexus. Confira NEXUS_PLATAFORMA_TOKEN no .env do "
-                     "Nexus e NEXUS_LEITURA_TOKEN na plataforma.", titulo="A plataforma recusou a chave")
-    if 200 <= r.status_code < 300 and not _confirmou_a_chave(r):
-        return _erro("A plataforma não confirmou a chave de leitura: ela pode estar aberta sem NEXUS_LEITURA_TOKEN. "
-                     "Nada foi mostrado.", titulo="Plataforma não confirmou a chave")
-    status, cab, corpo = ponte.ajustar_resposta(r.status_code, dict(r.headers), r.content, prefixo=prefixo)
-    return Response(corpo, status=status, headers=cab)
 
 
 # Clima e risco (06/10/2026): alertas públicos por usina. A rota mora em clima_tela.py, importada aqui no fim porque precisa

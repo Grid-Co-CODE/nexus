@@ -62,5 +62,5 @@ def test_o_relatorio_da_plataforma_vem_na_coluna_da_direita(logado):
     # sem título do Nexus em cima da tela da plataforma (o 2º cabeçalho saiu em 13/10/2026)
     assert 'class="titulo-pagina"' not in html and "gc-eyebrow" not in html.split('class="conteudo', 1)[1]
     # as telas da plataforma nas outras torres seguem na moldura de sempre, sem os blocos
-    html = logado.get("/t/performance/noc").get_data(as_text=True)
+    html = logado.get("/t/performance/sala-de-controle").get_data(as_text=True)
     assert 'id="porta"' in html and "rp-tela" not in html

@@ -4,28 +4,12 @@
 <div class="porta" id="porta">
   {# Sem o 2º cabeçalho (13/10/2026, Levi: "suma esse 2° cabeçalho tanto de OS Creator Web quanto de plataforma de
      performance! Dá a impressão que é uma tela dentro de uma tela!"): saiu o "<tela> · Plataforma de Performance" (o
-     menu lateral acende o item, e a tela da plataforma tem o título dela). A faixa só nasce com controle (as visões e o
-     seletor de usina do Diagnóstico), numa linha leve, sem cara de cabeçalho; o Modo TV foi para o topo do Nexus. #}
+     menu lateral acende o item, e a tela da plataforma tem o título dela). A faixa com as visões do Tempo real e o seletor
+     de usina do Diagnóstico saiu com as duas telas (03/12/2026). #}
   {# as abas da tela (14/10/2026): a da plataforma e as páginas do Nexus ao lado (Chaves das fontes → Nexus) #}
   {% if abas %}<nav class="gc-subabas porta-abas" aria-label="{{ tela.nome }}">
     {% for a in abas %}<a href="{{ a.url|na_raiz }}"{% if a.atual %} aria-current="page"{% endif %}>{{ a.nome }}</a>{% endfor %}
   </nav>{% endif %}
-  {% set seletor_aqui = seletor and ligada and not recusa %}
-  {% if visoes|length > 1 or seletor_aqui %}
-  <div class="porta-faixa" id="porta-faixa">
-    {% if visoes|length > 1 %}
-    <nav class="porta-visoes" aria-label="Visão do {{ tela.nome }}">
-      {% for v in visoes %}<a class="gc-chip" href="?ver={{ v.id }}" aria-pressed="{{ 'true' if v.id == ver else 'false' }}">{{ v.nome }}</a>{% endfor %}
-    </nav>
-    {% endif %}
-    {% if seletor_aqui %}
-    <label class="porta-usina"><span class="gc-rotulo">Usina</span>
-      <select id="porta-usina" class="gc-campo" disabled><option value="">Lendo as usinas da Plataforma...</option></select>
-    </label>
-    <span class="porta-nota mudo" id="porta-usina-nota" role="status"></span>
-    {% endif %}
-  </div>
-  {% endif %}
   <p class="porta-alerta" id="porta-alerta" role="alert" hidden></p>
   {% if recusa %}
   <div class="porta-aviso">
@@ -41,7 +25,9 @@
     <p class="mudo">O resto do Nexus funciona normalmente. A plataforma continua no endereço dela enquanto isso.</p>
   </div>
   {% elif not destino %}
-  <p class="porta-vazia" id="porta-vazia">Escolha uma usina, no alto, para abrir o diagnóstico dela.</p>
+  {# tela do mapa cuja entrada pede um parâmetro (`porta.concreto`): só abre por dentro de outra. Desde 03/12/2026, com o
+     Diagnóstico fora, nenhuma #}
+  <p class="porta-vazia" id="porta-vazia">Esta tela abre por dentro de outra tela da Plataforma de Performance.</p>
   {% else %}
   <form id="porta-passe" class="porta-passe" method="post" action="{{ plataforma }}/painel/nexus/entrar" target="porta-moldura">
     <input type="hidden" name="passe" value="{{ passe }}">

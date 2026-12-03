@@ -70,7 +70,7 @@ def test_o_relatorio_aberto_acende_a_central_no_menu_e_no_porta_js(tela):
     por_url = {x["url"]: x for x in dados["telas"]}
     for t in RELATORIOS:
         assert por_url[f"/t/relatorios/{t}"]["menu"] == "/t/relatorios/central"
-    assert "menu" not in por_url["/t/performance/noc"]          # as outras acendem o próprio item
+    assert "menu" not in por_url["/t/performance/sala-de-controle"]     # as outras acendem o próprio item
 
 
 def test_o_porta_js_acende_o_item_do_menu_da_tela():
