@@ -253,6 +253,24 @@
 </div>
 </section>
 {% endif %}
+{# os "Cadastro errado?" do App (03/12/2026): o técnico diz que o nome, o fabricante ou o modelo de uma peça do catálogo
+   está errado e como deveria ser; o PCM corrige no Fracttal. Só para quem decide #}
+{% if pode and ajustes %}
+<section class="inv-card cu-ajustes">
+<div class="inv-card-cab"><h3>Ajustes de cadastro pedidos ({{ ajustes|length }})</h3><span class="inv-card-nota">o técnico diz no App que o cadastro da peça está errado; a correção é no Fracttal</span></div>
+<div class="inv-tw"><table class="alm-t inv-t">
+  <thead><tr><th>Peça</th><th>Como deveria ser</th><th>Observação</th><th>Onde</th><th>Foto</th></tr></thead>
+  <tbody>{% for x in ajustes %}
+  <tr data-cu-grupo>
+    <td data-r="Peça"><span class="alm-v"><span class="alm-cod">{{ x.codigo }}</span> {{ x.nome }}</span></td>
+    <td data-r="Como deveria ser"><span class="alm-v">{{ x.ajuste or '—' }}</span></td>
+    <td data-r="Observação"><span class="alm-v">{{ x.obs or '—' }}</span></td>
+    <td data-r="Onde"><span class="alm-v">{{ x.almox }}{% if x.usina %}<span class="alm-det">{{ x.usina }}{% if x.quando %} · {{ x.quando }}{% endif %}</span>{% endif %}</span></td>
+    <td data-r="Foto"><span class="alm-v">{% if x.foto and x.foto.tem %}<button type="button" class="cu-mini cu-mini--dado" data-cu-foto="{{ raiz }}/t/pcm/pecas/inventario/curadoria/foto/{{ x.foto.foto_id }}.jpg?v={{ x.foto.versao }}" data-cu-legenda="Ajuste do cadastro · {{ x.codigo }}" aria-label="Ampliar a foto do ajuste"><img loading="lazy" src="{{ raiz }}/t/pcm/pecas/inventario/curadoria/foto/{{ x.foto.foto_id }}.jpg?mini=1&amp;v={{ x.foto.versao }}" alt=""></button>{% elif x.foto %}<span class="cu-sem mudo">foto ainda não chegou</span>{% else %}—{% endif %}</span></td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+</section>
+{% endif %}
 {% if pode %}
 {# a caixa da foto (30/10/2026): uma só para a página; o <img> nasce sem src, e a foto inteira só é pedida ao abrir #}
 <dialog class="cu-caixa" id="cu-caixa" aria-labelledby="cu-caixa-legenda">

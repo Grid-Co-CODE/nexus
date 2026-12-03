@@ -72,7 +72,13 @@ COLUNAS_CONTAGENS = ("ID da contagem", "Enviada em", "Contada em", "ID do almoxa
                      # "n/a" quando o técnico marca que a peça não tem), as chaves das fotos deles
                      # ("fabricante:<chave>|modelo:<chave>|serie:<chave>", só das que existem; a "Foto" continua sendo a
                      # da peça) e, na contagem de recontagem, o ID da contagem em que o PCM pediu para recontar
-                     "Fabricante", "Modelo", "Número de série", "Fotos dos dados", "Recontagem de")
+                     "Fabricante", "Modelo", "Número de série", "Fotos dos dados", "Recontagem de",
+                     # 03/12/2026 (o "Cadastro errado?" do App, v401; o PCM: "avisar quando um material já cadastrado precisa
+                     # de ajuste no nome, no fabricante ou no modelo"): na 1ª linha da peça (item, identificar, avariado), o
+                     # que o técnico diz que está errado e como deveria ser ("nome:…|fabricante:…|modelo:…", só os marcados),
+                     # a chave da foto da placa ou etiqueta e uma observação livre; a observação da contagem inteira vem numa
+                     # linha a mais, Tipo "observacao", sem item (ela não é peça: não conta nem grava)
+                     "Ajuste do cadastro", "Foto do ajuste", "Observação")
 # peça do catálogo; genérico com saldo que o técnico identifica; peça que não está no catálogo (vai à curadoria); e o
 # avariado (30/10/2026): as unidades avariadas de uma peça BOM, que o Nexus acha pelo código `<código do bom>-AV`
 TIPOS_CONTAGEM = ("item", "identificar", "fora_do_catalogo", "avariado")
@@ -90,6 +96,10 @@ COLUNAS_DECLARACOES = ("ID da declaração", "Declarada em", "Hora do celular", 
 SITUACOES_DECLARADAS = ("sem_almoxarifado", "compartilha")
 # os rótulos da coluna "Fotos dos dados", na ordem em que a tela mostra
 ROTULOS_FOTOS_DOS_DADOS = ("fabricante", "modelo", "serie")
+# os rótulos da coluna "Ajuste do cadastro" (03/12/2026), na ordem do contrato e da tela
+ROTULOS_AJUSTE = ("nome", "fabricante", "modelo")
+# a linha da observação da contagem inteira (03/12/2026): sem item, o texto na "Observação"
+TIPO_OBSERVACAO = "observacao"
 
 COMPLETUDE_MIN = 0.9        # lidos ÷ itens na lista: abaixo disso o ciclo é recusado (fica no último bom)
 CICLO_VELHO_H = 36          # a varredura é diária: mais de 36 h sem ciclo novo é o App parado
@@ -173,6 +183,18 @@ def fotos_dos_dados(v) -> dict[str, str]:
         rotulo, chave = rotulo.strip().lower(), chave.strip()
         if rotulo in ROTULOS_FOTOS_DOS_DADOS and chave:
             out[rotulo] = chave
+    return out
+
+
+def ajustes_do_cadastro(v) -> dict[str, str]:
+    """A coluna "Ajuste do cadastro" (`nome:…|fabricante:…|modelo:…`) como {rótulo: como deveria ser}, só dos três rótulos e
+    só dos que têm valor (o "None" do `sync-xlsx` é vazio). O valor é tudo depois do primeiro ":", com os espaços juntados."""
+    out = {}
+    for parte in campo(v).split("|"):
+        rotulo, _, valor = parte.partition(":")
+        rotulo, valor = rotulo.strip().lower(), " ".join(valor.split())
+        if rotulo in ROTULOS_AJUSTE and valor:
+            out[rotulo] = valor
     return out
 
 

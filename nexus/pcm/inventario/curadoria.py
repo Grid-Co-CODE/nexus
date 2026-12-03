@@ -586,6 +586,38 @@ _TITULO_DO_TIPO = {"fora_do_catalogo": "Fora do catálogo", "vazio": "Almoxarifa
                    "identificar": "Genérico a identificar", "item": "Peça"}
 
 
+AJUSTES_N = 100
+_ROTULO_AJUSTE = {"nome": "nome", "fabricante": "fabricante", "modelo": "modelo"}
+
+
+def texto_do_ajuste(ajuste: dict) -> str:
+    """"nome → X; fabricante → Y", na ordem do contrato (`A.ROTULOS_AJUSTE`)."""
+    return "; ".join(f"{_ROTULO_AJUSTE[r]} → {ajuste[r]}" for r in A.ROTULOS_AJUSTE if ajuste.get(r))
+
+
+def ajustes_pedidos(cfg, contagens: list[dict], catalogo: dict | None = None, n: int = AJUSTES_N) -> list[dict]:
+    """Os "Cadastro errado?" que os técnicos mandaram (03/12/2026, o App v401), da contagem mais nova para a mais velha: a peça,
+    o almoxarifado e a usina, o que está errado e como deveria ser, a observação e a foto. O PCM corrige no Fracttal (o Nexus
+    só mostra); a lista não depende de a contagem ainda estar aberta."""
+    from . import leitura
+    catalogo = catalogo or {}
+    out = []
+    for c in sorted(contagens or [], key=lambda x: str(x.get("enviada_em") or ""), reverse=True):
+        for item, a in leitura.ajustes_da_contagem(c).items():
+            meta = catalogo.get(item) or {}
+            foto = None
+            if a["foto"]:
+                versao = _versao_da_foto(cfg, a["foto"])
+                foto = {"foto_id": nome_da_foto(a["foto"]), "tem": bool(versao), "versao": versao}
+            out.append({"codigo": a["codigo"] or meta.get("codigo", "") or item, "nome": meta.get("nome", ""),
+                        "ajuste": texto_do_ajuste(a["ajuste"]), "obs": a["obs"], "foto": foto,
+                        "almox": c.get("almox") or "", "usina": c.get("usina") or "",
+                        "quando": _quando_txt(c.get("contada_em"))})
+            if len(out) >= n:
+                return out
+    return out
+
+
 def fotos_da_contagem(cfg, linhas: list[dict]) -> list[dict]:
     """As fotos que o técnico mandou numa contagem, uma entrada por linha do App que tem foto: `{"titulo", "fotos"}` (as de
     `_fotos_da_linha`). 01/12/2026: o App manda desde 04/11 a foto da peça fora do catálogo, as dos dados dela e a do
@@ -594,6 +626,11 @@ def fotos_da_contagem(cfg, linhas: list[dict]) -> list[dict]:
     out = []
     for l in linhas or []:
         fotos = _fotos_da_linha(cfg, l)
+        chave_ajuste = A.campo(l.get("Foto do ajuste"))
+        if chave_ajuste:                # a placa ou etiqueta do "Cadastro errado?" (03/12/2026, o App v401)
+            versao = _versao_da_foto(cfg, chave_ajuste)
+            fotos.append({"rotulo": "Ajuste do cadastro", "foto_id": nome_da_foto(chave_ajuste), "tem": bool(versao),
+                          "versao": versao})
         if not fotos:
             continue
         tipo = _txt(l.get("Tipo")).lower()
@@ -1159,8 +1196,13 @@ def _pagina(*, erro: str = "", status: int = 200):
                       lembrar_no_fracttal="", completar_no_fracttal="", fotos=[], sugestao=None, classificacao=None)
                  for p in lista]
     pendentes = [p for p in lista if p["decisao"] is None]
+    # os "Cadastro errado?" do App (03/12/2026): só para quem decide, como a descrição e as fotos dos achados
+    try:
+        ajustes = ajustes_pedidos(cfg, leitura.ler(cfg)["contagens"], catalogo) if pode and not erro_livro else []
+    except (F.Recusada, visao.SemBanco, OSError):
+        ajustes = []
     resp = render_template(
-        "pcm/inventario_curadoria.html", pendentes=pendentes, decididas=[p for p in lista if p["decisao"] is not None],
+        "pcm/inventario_curadoria.html", ajustes=ajustes, pendentes=pendentes, decididas=[p for p in lista if p["decisao"] is not None],
         siglas_de=lambda almox: siglas(cfg, almox), unidades=UNIDADES, fmt=fmt, pode=pode, ok=aviso or "",
         erro=erro, erro_livro=erro_livro, sem_catalogo=sem_catalogo, app_com_fotos=app_com_fotos,
         pecas=sorted(((v["codigo"], v["nome"]) for v in catalogo.values() if v["codigo"])),

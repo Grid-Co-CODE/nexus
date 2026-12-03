@@ -113,6 +113,8 @@
       {% elif c.aprovavel and not pode %}<p class="inv-espera">{{ so_pcm }}</p>
       {% elif gravacao %}<p class="inv-espera">O saldo do sistema foi lido na aprovação: o que cada peça virou no Fracttal está nas etapas Gravação e Auditoria.</p>
       {% else %}<p class="inv-espera">Sem o saldo do sistema não há divergência: aqui, só o número que o técnico contou.</p>{% endif %}
+      {# a observação do técnico para o PCM sobre a usina inteira (03/12/2026, a linha "observacao" do App v401) #}
+      {% if observacao_contagem %}<div class="cn-aviso inv-obs" role="note"><span><b>Observação do técnico:</b> {{ observacao_contagem }}</span></div>{% endif %}
       {% if not sem_catalogo %}
       <details class="inv-card inv-contado"{% if not vai_ler %} open{% endif %}>
         <summary class="inv-card-cab"><h3>Peças contadas ({{ itens|length }})</h3><span class="inv-card-nota">o número do App, sem o saldo do sistema</span></summary>

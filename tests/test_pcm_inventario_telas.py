@@ -1521,3 +1521,16 @@ def test_a_peca_da_contagem_leva_o_nome_inteiro(app, inv, falso, monkeypatch):
     visao.limpar()
     nomes = L.ler(app.config)["itens"]
     assert nomes["501"]["nome"] == "Fusível 10A NH00 retardado" and nomes["502"]["nome"] == "Cabo 6 mm"
+
+
+def test_o_filtro_por_usina(app, inv, falso, monkeypatch):
+    """03/12/2026, o PCM: "Nexus, inventário: filtro por usina. Hoje não dá para filtrar a lista por usina." A lista escolhe a
+    usina (as das contagens recebidas); a escolhida fica marcada e os números do alto contam só ela."""
+    _cenario(inv)
+    c = _pcm(app, monkeypatch)
+    html = c.get(LISTA).get_data(as_text=True)
+    assert 'name="usina"' in html and '<option value="Altair">Altair</option>' in html
+    so = c.get(LISTA, query_string={"usina": "Altair"}).get_data(as_text=True)
+    assert "Contagens recebidas (1)" in so and '<option value="Altair" selected>Altair</option>' in so
+    outra = c.get(LISTA, query_string={"usina": "Outra usina"}).get_data(as_text=True)
+    assert "Contagens recebidas (0)" in outra and f"{LISTA}/C-1" not in outra

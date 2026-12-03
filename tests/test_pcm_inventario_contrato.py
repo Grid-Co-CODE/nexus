@@ -26,10 +26,12 @@ def test_contrato_das_contagens():
                                    "ID do item", "Código", "Contado", "Identificado como", "Descrição", "Foto",
                                    "Contou (HMAC)", "ID da linha",
                                    # 30/10/2026 (as nove melhorias): os dados da peça achada, as fotos deles e a recontagem
-                                   "Fabricante", "Modelo", "Número de série", "Fotos dos dados", "Recontagem de")
-    assert "Contou (HMAC)" in A.COLUNAS_CONTAGENS and len(A.COLUNAS_CONTAGENS) == 19
+                                   "Fabricante", "Modelo", "Número de série", "Fotos dos dados", "Recontagem de",
+                                   # 03/12/2026 (o "Cadastro errado?" do App v401)
+                                   "Ajuste do cadastro", "Foto do ajuste", "Observação")
+    assert "Contou (HMAC)" in A.COLUNAS_CONTAGENS and len(A.COLUNAS_CONTAGENS) == 22
     assert A.COLUNAS_CONTAGENS[:14][-1] == "ID da linha"     # as 14 de 26/10 não mudam de lugar: coluna nova só no FIM
-    assert A.COLUNAS_CONTAGENS[-1] == "Recontagem de"
+    assert A.COLUNAS_CONTAGENS[18] == "Recontagem de" and A.COLUNAS_CONTAGENS[-1] == "Observação"
     assert not any("e-mail" in c.lower() or "email" in c.lower() for c in A.COLUNAS_CONTAGENS)
     assert A.TIPOS_CONTAGEM == ("item", "identificar", "fora_do_catalogo", "avariado")
 

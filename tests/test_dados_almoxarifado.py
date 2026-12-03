@@ -66,7 +66,8 @@ def test_colunas_novas_no_fim():
     assert A.COLUNAS_ITENS[-3:] == ("Criticidade", "Curva ABC", "Descrição")      # a Descrição, 16/11/2026
     assert A.COLUNAS_SALDO[-1] == "Custo unitário"
     assert A.COLUNAS_CONTAGENS[13] == "ID da linha"
-    assert A.COLUNAS_CONTAGENS[14:] == ("Fabricante", "Modelo", "Número de série", "Fotos dos dados", "Recontagem de")
+    assert A.COLUNAS_CONTAGENS[14:] == ("Fabricante", "Modelo", "Número de série", "Fotos dos dados", "Recontagem de",
+                                        "Ajuste do cadastro", "Foto do ajuste", "Observação")
     assert A.TIPOS_CONTAGEM[-1] == "avariado" and A.TIPOS_CONTAGEM[:3] == ("item", "identificar", "fora_do_catalogo")
     assert A.NA == "n/a"
 

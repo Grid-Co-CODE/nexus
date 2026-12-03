@@ -2054,3 +2054,7 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .lg-l:last-child{border-bottom:0}
 .lg-l label{display:flex;align-items:center;gap:8px;cursor:pointer}
 .lg-conta{margin:0}
+
+/* o filtro por usina da lista do Inventário (03/12/2026) */
+.inv-filtro{display:flex;align-items:center;gap:8px;padding:8px 16px;flex-wrap:wrap}
+.inv-filtro .gc-campo{max-width:320px}

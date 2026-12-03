@@ -48,7 +48,14 @@ def registrar(bp) -> None:
         # as declarações dos técnicos sobre o almoxarifado da usina, a confirmar (23/11/2026, `almox_declaracoes`): o Confirmar
         # e o Próprio vão à marcação de Usinas e almoxarifados, que volta aqui com o aviso
         from .. import almox_declaracoes as DC
-        return render_template("pcm/inventario.html", **R.montar_lista(current_app.config),
+        ctx = R.montar_lista(current_app.config)
+        # o filtro por usina (03/12/2026, o PCM: "Hoje não dá para filtrar a lista por usina"): as usinas das contagens
+        # recebidas; a escolhida filtra a lista e os números do alto
+        usinas = sorted({c.get("usina") for c in ctx.get("contagens") or [] if c.get("usina")}, key=str.casefold)
+        usina = str(request.args.get("usina") or "").strip()
+        if usina:
+            ctx["contagens"] = [c for c in ctx.get("contagens") or [] if c.get("usina") == usina]
+        return render_template("pcm/inventario.html", **ctx, usinas_filtro=usinas, usina_filtro=usina,
                                travadas=G.travadas(current_app.config), declaracoes=DC.pendentes(current_app.config),
                                pode_marcar_usina=pode_programar(), aviso_usina=session.pop("pcm_inventario_aviso", None))
 

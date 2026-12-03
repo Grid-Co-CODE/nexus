@@ -542,6 +542,14 @@ def _enriquecer(i: dict, c: dict, nomes: dict, revisao: dict, achados: dict, sis
             notas.append("saldo não informado pelo Fracttal (vale 0 na conta)")
     if sit == "curadoria" and i["id_item"]:
         notas.append("genérico por identificar: o PCM decide na curadoria")
+    # o "Cadastro errado?" do App (03/12/2026): o que o técnico diz que está errado no cadastro da peça, e a observação dele
+    if i["id_item"]:
+        aj = c.setdefault("_ajustes", leitura.ajustes_da_contagem(c)).get(i["id_item"])
+        if aj and aj["ajuste"]:
+            from .curadoria import texto_do_ajuste
+            notas.append("cadastro errado: " + texto_do_ajuste(aj["ajuste"]))
+        if aj and aj["obs"] and pode:
+            notas.append(aj["obs"])
     nome, descricao = meta.get("nome", ""), ""
     if sit == "curadoria" and not i["id_item"]:
         linha = achados.get(i["pendentes"][0] if i["pendentes"] else "", {})
@@ -668,6 +676,8 @@ def montar(cfg, contagem_id: str, pode: bool = False) -> dict | None:
            "enviada_txt": _hora(c["enviada_em"], com_as=True), "itens": [], "avisos_curadoria": [], "pode": pode,
            "so_pcm": SO_PCM, "vai_ler": False, "sem_login": SEM_LOGIN, "pausa": PAUSA, "original": None,
            "sem_catalogo": False, "app_com_recontagem": todas["app_com_recontagem"], "aviso_recontagem": None,
+           # a observação do técnico para o PCM sobre a usina inteira (03/12/2026, a linha "observacao" do App v401)
+           "observacao_contagem": leitura.observacao_da_contagem(c) if pode else "",
            "aviso_inteira": None}
     o = _original(c, todas["contagens"])
     if o:                    # a contagem de recontagem diz de qual é, com o link (a que a lista não tem, pelo ID: o template)

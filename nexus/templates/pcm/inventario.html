@@ -56,6 +56,17 @@
     <h3>Contagens recebidas ({{ contagens|length }})</h3>
     <span class="inv-card-nota">Da mais nova para a mais velha.{% if a_revisar %} {{ a_revisar }} {{ 'espera' if a_revisar == 1 else 'esperam' }} o PCM.{% endif %}</span>
   </div>
+  {# o filtro por usina (03/12/2026): a escolha recarrega a lista; sem JavaScript, o botão Filtrar #}
+  {% if usinas_filtro %}
+  <form class="inv-filtro" method="get" action="{{ raiz }}/t/pcm/pecas/inventario">
+    <label class="gc-rotulo" for="inv-usina">Usina</label>
+    <select class="gc-campo" id="inv-usina" name="usina" onchange="this.form.submit()">
+      <option value="">Todas</option>
+      {% for u in usinas_filtro %}<option value="{{ u }}"{% if u == usina_filtro %} selected{% endif %}>{{ u }}</option>{% endfor %}
+    </select>
+    <noscript><button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit">Filtrar</button></noscript>
+  </form>
+  {% endif %}
   {% if contagens %}
   <div class="inv-tw">
   <table class="alm-t inv-t">

@@ -256,6 +256,29 @@ def revisao_da(cfg, contagem_id: str, motivos: bool = True) -> dict:
             "recontar_em": recontar_em}
 
 
+def observacao_da_contagem(c: dict) -> str:
+    """O texto da linha "observacao" da contagem (03/12/2026, o App v401): a observação do técnico para o PCM sobre a usina
+    inteira. A linha não é peça (o Tipo dela não está em `TIPOS_CONTAGEM`): não conta, não vai ao lote nem grava."""
+    for l in c.get("linhas") or []:
+        if _txt(l.get("Tipo")).lower() == A.TIPO_OBSERVACAO and A.campo(l.get("Observação")):
+            return A.campo(l.get("Observação"))
+    return ""
+
+
+def ajustes_da_contagem(c: dict) -> dict[str, dict]:
+    """{id_item: {"ajuste": {rótulo: valor}, "foto": chave, "obs": texto}} das peças da contagem com "Cadastro errado?" ou
+    observação (03/12/2026). Vale a 1ª linha da peça que traz algum dos três (o contrato põe na 1ª)."""
+    out: dict[str, dict] = {}
+    for l in c.get("linhas") or []:
+        item = A.id_ou_vazio(l.get("ID do item"))
+        if not item or item in out:
+            continue
+        aj, foto, obs = A.ajustes_do_cadastro(l.get("Ajuste do cadastro")), A.campo(l.get("Foto do ajuste")),             A.campo(l.get("Observação"))
+        if aj or foto or obs:
+            out[item] = {"ajuste": aj, "foto": foto, "obs": obs, "codigo": A.campo(l.get("Código"))}
+    return out
+
+
 # ── as contas de cada contagem ─────────────────────────────────────────────────────────────────────────────────────────
 def _conta_as_linhas(linhas: list[dict], curadoria: dict) -> tuple[int, int, int]:
     """(contadas, em branco, na curadoria), pelas linhas depois do dedupe por (ID da contagem, ID da linha), como as contas
