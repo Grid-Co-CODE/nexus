@@ -1516,8 +1516,9 @@ def parecer(pedidos, threads: int, teto, maquina, travamentos, relatorios) -> di
     itens = []
     if threads and len(pedidos) >= threads:
         itens.append(("critico", f"Todas as {threads} threads do Nexus ocupadas: a fila espera"))
+    # só o Urgente e o Atenção mudam o alto (03/12/2026): o que já passou é informativo (presos.cartao, o grau)
     if travamentos and travamentos.get("classe") in ("critico", "alerta"):
-        itens.append((travamentos["classe"], travamentos["rotulo"]))
+        itens.append((travamentos["classe"], f"{travamentos.get('palavra') or ''}: {travamentos['rotulo']}".lstrip(": ")))
     if teto and teto.get("teto") and teto.get("em_uso", 0) >= teto["teto"]:
         itens.append(("alerta", f"O OS Creator está no teto: {teto['em_uso']} de {teto['teto']} threads em uso"))
     if maquina and maquina.get("trocando_mb_s") not in (None, "0"):

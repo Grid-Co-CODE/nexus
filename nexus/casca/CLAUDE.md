@@ -366,8 +366,12 @@ OS Creator, que roda DENTRO do processo do Nexus (a ponte, sem proxy).
 - **O desenho do Raio-X (16/11/2026)**, Levi: "vamos elegantizar a parte de raio-x [...] como a gente separa por
   categoria, deixou várias abinhas ali dentro da página [...] deixa bem visual [...] bem cara de televisão":
   - no alto, **o parecer** (`raio_x.parecer`): "Tudo respondendo", "Atenção" ou "Gargalo agora", com os motivos. Só os
-    sinais que a página já tinha, **sem régua nova**: todas as threads ocupadas (crítico), os pedidos presos das 24 h (o tom
-    do `presos.cartao`), o OS Creator no teto de threads, a máquina trocando com o swap neste segundo e o relatório de
+    sinais que a página já tinha, **sem régua nova**: todas as threads ocupadas (crítico), os pedidos presos pelo grau
+    do `presos.cartao` (03/12/2026, Levi: "pra gente saber o que é urgência e o que não é", depois de um travamento das
+    18:53 da véspera, já acabado, pôr "Gargalo agora" de madrugada): **Urgente** (vermelho) = preso ou travado AGORA;
+    **Atenção** (amarelo) = a fila encheu na última hora (`RECENTE_S`) ou 3 pedidos presos nela (`REPETIDOS_NA_HORA`);
+    **Já passou** (azul, informativo) = o resto das 24 h, que NÃO muda o alto; o cartão leva a palavra antes do rótulo
+    (prova: `tests/test_casca_presos_urgencia_03_12.py`), o OS Creator no teto de threads, a máquina trocando com o swap neste segundo e o relatório de
     memória que parou de anotar (`WORKER_VELHO_MIN`; o atrasado não conta: não se sabe). Régua nova aqui pede o OK do Levi;
   - **as abas** (`raio_x.ABAS`, `?aba=`): Agora, Memória, Pedidos e tarefas, Uso do OS Creator e Canto central. A página
     traz todas (a leitura é uma só) e mostra uma; o `static/raio-x.js` troca sem recarregar e põe a aba no endereço (o "Ler

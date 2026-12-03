@@ -86,7 +86,9 @@
     </article>
     {% endif %}
   </div>
-  {% if travamentos %}<div class="cad-aviso cad-aviso--{{ 'critico' if travamentos.classe == 'critico' else ('alerta' if travamentos.classe == 'alerta' else 'ok') }}"><i class="ph ph-clock-countdown"></i><div><strong>{{ travamentos.rotulo }}.</strong> {{ travamentos.detalhe }}{% if travamentos.titulo %}<br><span class="mudo">{{ travamentos.titulo }}</span>{% endif %}</div></div>{% endif %}
+  {# o grau (03/12/2026): Urgente (preso agora), Atenção (a fila encheu na última hora ou 3 presos nela), Já passou
+   (informativo); presos.cartao #}
+  {% if travamentos %}<div class="cad-aviso cad-aviso--{{ travamentos.classe if travamentos.classe in ('critico', 'alerta', 'info') else 'ok' }}"><i class="ph ph-clock-countdown"></i><div>{% if travamentos.palavra %}<strong>{{ travamentos.palavra }}.</strong> {% endif %}<strong>{{ travamentos.rotulo }}.</strong> {{ travamentos.detalhe }}{% if travamentos.titulo %}<br><span class="mudo">{{ travamentos.titulo }}</span>{% endif %}</div></div>{% endif %}
   {% if not ligado %}<div class="cad-aviso cad-aviso--info"><i class="ph ph-info"></i><div>O registro dos pedidos só liga no servidor (servir.py): aqui não há pedidos para mostrar.</div></div>{% endif %}
   {# como este servidor faz o deploy (16/11/2026): diagnóstico, só no Linux; sai quando o deploy de lá estiver acertado #}
   {% if como_atualiza %}

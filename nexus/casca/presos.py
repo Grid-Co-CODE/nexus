@@ -326,30 +326,50 @@ def _vezes(n: int) -> str:
     return "1 vez" if n == 1 else f"{n} vezes"
 
 
+# O grau do cartão (03/12/2026). O Raio-X da madrugada de 03/12 mostrava em vermelho, com "Gargalo agora" no alto, um
+# pedido das 18:53 da véspera que tinha durado 1 min 29 s e já acabado havia horas (Levi: "como é que pode ter um pedido
+# preso desde 6 horas da noite?" e "pra gente saber o que é urgência e o que não é"). Urgente: preso AGORA. Atenção: a
+# fila encheu na última hora, ou REPETIDOS_NA_HORA pedidos presos nela. Já passou: o resto das 24 h, informativo.
+RECENTE_S = 3600
+REPETIDOS_NA_HORA = 3
+_GRAUS = {"urgente": ("Urgente", "critico"), "atencao": ("Atenção", "alerta"), "passou": ("Já passou", "info"),
+          "nada": ("", "ok")}
+
+
+def _grau(urgencia: str) -> dict:
+    palavra, classe = _GRAUS[urgencia]
+    return {"urgencia": urgencia, "palavra": palavra, "classe": classe}
+
+
 def cartao(app) -> dict | None:
-    """O que o cartão "Versão no ar" do Início diz ao administrador sobre as últimas 24 h. TRAVOU = a fila encheu (todas
-    as threads ocupadas: ninguém mais era atendido); sem isso, foi um pedido preso, que só a pessoa dele sentiu. None =
-    desligado (os testes, a vitrine estática)."""
+    """O que o Raio-X diz ao administrador sobre as últimas 24 h, com o grau (`urgencia`, `palavra`, `classe`; acima).
+    TRAVOU = a fila encheu (todas as threads ocupadas: ninguém mais era atendido); sem isso, foi um pedido preso, que só a
+    pessoa dele sentiu. None = desligado (os testes, a vitrine estática)."""
     estado = app.extensions.get(CHAVE)
     if estado is None:
         return None
     agora = time.time()
     eps = [x for x in estado.episodios() if (x.get("fim") or agora) >= agora - DIA_S]
     if not eps:
-        return {"classe": "ok", "rotulo": "Nenhum pedido preso em 24 h", "detalhe": "", "titulo": ""}
+        return {**_grau("nada"), "rotulo": "Nenhum pedido preso em 24 h", "detalhe": "", "titulo": ""}
     ult = eps[-1]
     if ult.get("fim") is None and all(r.get("terminou") for r in ult.get("pedidos") or []):
         # os presos já soltaram e o episódio só espera os 15 s para fechar: não é "agora"
         ult["fim"] = ult.get("fim_visto") or agora
     aberto, travou = ult.get("fim") is None, ult.get("fila_cheia")
     travamentos = sum(1 for x in eps if x.get("fila_cheia"))
+    recentes = [x for x in eps if (x.get("fim") or agora) >= agora - RECENTE_S]
+    travou_na_hora = any(x.get("fila_cheia") for x in recentes)
     if aberto:
-        rot = "Travado agora" if travou else "Pedido preso agora"
+        rot, urgencia = ("Travado agora" if travou else "Pedido preso agora"), "urgente"
+    elif travou_na_hora:
+        rot, urgencia = f"Travou {_vezes(sum(1 for x in recentes if x.get('fila_cheia')))} na última hora", "atencao"
+    elif len(recentes) >= REPETIDOS_NA_HORA:
+        rot, urgencia = f"{len(recentes)} pedidos presos na última hora", "atencao"
     elif travamentos:
-        rot = f"Travou {_vezes(travamentos)} em 24 h"
+        rot, urgencia = f"Travou {_vezes(travamentos)} em 24 h", "passou"
     else:
-        rot = f"Pedido preso {_vezes(len(eps))} em 24 h"
-    classe = "critico" if aberto or travamentos else "alerta"
+        rot, urgencia = f"Pedido preso {_vezes(len(eps))} em 24 h", "passou"
     dur = _duracao((ult.get("fim") or agora) - ult["inicio"])
     if aberto:
         detalhe = f"Começou às {_hora(ult['inicio'], agora)} (há {dur})"
@@ -369,4 +389,4 @@ def cartao(app) -> dict | None:
         detalhe += "; acabou com o Nexus reiniciando"
     titulo = "; ".join(f"{r.get('metodo')} {r.get('caminho')} ({_duracao(r.get('espera_s', 0))}, "
                        f"{r.get('onde') or r.get('quem')})" for r in pedidos[:6])
-    return {"classe": classe, "rotulo": rot, "detalhe": detalhe + ".", "titulo": titulo}
+    return {**_grau(urgencia), "rotulo": rot, "detalhe": detalhe + ".", "titulo": titulo}

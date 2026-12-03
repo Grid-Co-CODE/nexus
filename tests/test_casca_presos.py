@@ -238,14 +238,14 @@ def test_o_resumo_do_travamento(app):
     e = presos._Estado(16, None)
     app.extensions[presos.CHAVE] = e
     assert _cartao(app).startswith("Nenhum pedido preso em 24 h")
-    e.historico.append(_travamento())
+    e.historico.append(_travamento(fim_ha_s=2 * 3600))      # de 2 h atrás: "em 24 h" (na última hora é "Atenção", 03/12)
     t = _cartao(app)
     assert "Travou 1 vez em 24 h" in t
     assert "e durou 3 min: até 16 pedidos presos juntos, com as 16 threads ocupadas; todos em Fracttal (OS Creator), " \
            "esperando a rede." in t
     assert "GET /os/api/performance/contagens (2 min 50 s, nexus/torres/oscreator/os_creator/api.py:1093 _rpc_call)" in t
     # o de mais de 24 h sai da conta; o cortado pelo restart diz isso
-    e.historico[:] = [_travamento(fim_ha_s=25 * 3600), _travamento(cortado=True)]
+    e.historico[:] = [_travamento(fim_ha_s=25 * 3600), _travamento(fim_ha_s=2 * 3600, cortado=True)]
     t = _cartao(app)
     assert "Travou 1 vez em 24 h" in t and "acabou com o Nexus reiniciando" in t
 
