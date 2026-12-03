@@ -159,8 +159,7 @@
 <body>
 <div class="mk"><b>MOCKUP</b> ETMs reformuladas em casos. Os sinais do robô são do ensaio real de nov/2026; OS, pessoas e datas são de exemplo.
   <span class="seg" role="group" aria-label="Ver como">
-    <button type="button" data-persona="analista" aria-pressed="true">Analista</button>
-    <button type="button" data-persona="etm" aria-pressed="false">Analista de ETM</button>
+    <button type="button" data-persona="analista" aria-pressed="true">Setor Performance</button>
     <button type="button" data-persona="leitor" aria-pressed="false">Engenheiro, gestor, supervisor</button>
   </span>
 </div>
@@ -276,8 +275,8 @@ const C=[
 const VZ={'Caxambu':21,'Ipixuna 1':19,'Fernandópolis':11,'Castelo do Piauí':92,'Marialva 1':50,'Colíder 1':28,'Aparecida 3':16};
 const SEV={crit:['critico','Sem leitura'],sev:['severo','Sensor fora'],ale:['alerta','Atenção'],info:['info','Apontado'],ok:['ok','Normal']};
 
-// ── quem pode o quê (proposta): todos leem, comentam, abrem demanda, apontam e exportam ──
-const PODE={analista:['confirmar','descartar','os','filha','diag','estado'],etm:['filha','diag','estado','os'],leitor:[]};
+// ── quem pode o quê: o setor Performance (analista e analista de ETM) age; todos leem, comentam, abrem demanda, apontam e exportam ──
+const PODE={analista:['confirmar','descartar','os','filha','diag','estado'],leitor:[]};
 let persona='analista';
 const pode=a=>PODE[persona].includes(a);
 

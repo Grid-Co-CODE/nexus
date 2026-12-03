@@ -271,17 +271,20 @@ de gravar juntos, sob a mesma trava. Separados, nenhum mexe no outro.
 
 ### 8.1 Quem pode o quê
 
-| Ação | Analista (setor Performance) | Analista de ETM | Todos os outros com a tela |
-|---|---|---|---|
-| Ver, buscar, filtrar, exportar | sim | sim | sim |
-| Comentar no caso, Nova demanda, Apontar problema | sim | sim | sim |
-| Comentar numa OS | quem comenta na página da OS (`_quem_pode_na_os`) | idem | idem |
-| Confirmar (com ou sem OS), Não é falha, Abrir a OS pai | sim | — | — |
-| Ligar e Desligar OS, Criar OS filha, Concluir no Fracttal, Diagnóstico, Resolver, Reabrir | sim | sim | — |
+O analista e o analista de ETM são **todo o setor Performance** (Levi, 03/12/2026: "Todo o setor Performance"): os
+dois papéis têm os mesmos botões, e a separação é de quem faz o quê no dia a dia, não de permissão. A regra de quem age
+é a de hoje (`_quem_pode_etm`: o setor Performance e o administrador).
 
-"Todos com a tela" = quem tem Performance › ETMs marcada em Base › Acessos. Comentar, apontar e pedir exigem a conta da
-Grid (a pessoa); o administrador sem pessoa só lê. **Quem é o Analista de ETM no sistema: decisão do Levi em aberto
-(seção 13).**
+| Ação | Setor Performance e administrador | Todos os outros com a tela |
+|---|---|---|
+| Ver, buscar, filtrar, exportar | sim | sim |
+| Comentar no caso, Nova demanda, Apontar problema | sim | sim |
+| Comentar numa OS | quem comenta na página da OS (`_quem_pode_na_os`) | idem |
+| Confirmar (com ou sem OS), Não é falha, Abrir a OS pai, Ligar e Desligar OS, Criar OS filha, Concluir no Fracttal, Diagnóstico, Resolver, Reabrir | sim | — |
+
+"Todos com a tela" = quem tem Performance › ETMs marcada em Base › Acessos (o engenheiro, o gestor, o supervisor).
+Comentar, apontar e pedir exigem a conta da Grid (a pessoa); o administrador sem pessoa age nos casos, mas não comenta
+nem pede (não há pessoa a quem atribuir).
 
 ### 8.2 Exportar
 
@@ -340,10 +343,11 @@ A planilha leva o texto dos comentários (quem exporta está logado; é a mesma 
   transição da 4.2 e as que não estão nela (proibidas), o vaivém da conferência reprovada (só volta com conclusão nova),
   as OS do ciclo (OS de ETM, preventiva fora, filha, ligada, desligada), a OS nova que abre o caso, o descarte com
   silêncio, a reabertura no mesmo caso, a conferência com o teto, o robô e a conferência desligados por padrão, a
-  exportação abrindo no openpyxl, nenhum texto em claro no livro e as permissões da 8.1 por perfil.
+  exportação abrindo no openpyxl, nenhum texto em claro no livro e as permissões da 8.1 (o setor Performance, o
+  administrador sem pessoa e quem só tem a tela).
 - Ensaio com o dado real antes de gravar (a virada e a 1ª rodada do robô): quantos casos, em que estado, contra a planilha
   do ensaio de nov/2026.
-- A tela no navegador, desktop e 375 px, nos dois temas, com o login de cada perfil.
+- A tela no navegador, desktop e 375 px, nos dois temas, com o login de alguém do setor Performance e de alguém de fora.
 
 ## 13. Decisões
 
@@ -352,8 +356,8 @@ OS e comentários e a história de volta quando o caso volta; a régua do robô 
 mockup "pode escrever" (o que inclui o que foi mostrado nele: quem pode o quê, a saída das abas Planner, Histórico e
 Fechamentos, e o prazo do silêncio escolhido por quem descarta, 7, 15 ou 30 dias).
 
-**Em aberto com o Levi:** quem é o Analista de ETM no sistema (uma marcação por pessoa em Base › Acessos, um setor que já
-existe, ou o próprio setor Performance).
+Depois da revisão: o Analista de ETM é todo o setor Performance ("Todo o setor Performance"), com os mesmos botões do
+analista (8.1).
 
 **Minhas (para o Levi conferir):** o caso é da usina, com a ETM em cada ciclo (antes eu tinha proposto "por ETM": o robô só
 vê a usina e o livro que só acrescenta não junta dois casos); a OS de ETM nova abre o caso em Aberto; a preventiva na ETM
