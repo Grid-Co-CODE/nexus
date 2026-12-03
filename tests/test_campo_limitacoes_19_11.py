@@ -148,13 +148,13 @@ def _analista(cliente):
     return cliente
 
 
-def test_a_tela_mora_na_performance_logo_depois_da_disponibilidade(app):
+def test_a_tela_mora_na_performance_logo_depois_da_visao_gerencial(app):
     """Levi, 19/11/2026, à noite: "limitação de potência quero na parte de performance e quero algo bem feito e
-    construído!" (a 1ª versão ficava em Usinas 360°)."""
+    construído!" (a 1ª versão ficava em Usinas 360°). Nasceu depois da Disponibilidade, que saiu em 03/12/2026."""
     from nexus.torres.campo import TORRE as CAMPO
     from nexus.torres.performance import TORRE
     ids = [t.id for t in TORRE.telas]
-    assert ids[ids.index("disponibilidade") + 1] == "limitacoes" and TORRE.tela("limitacoes").nome == "Limitações de potência"
+    assert ids[ids.index("gerencial") + 1] == "limitacoes" and TORRE.tela("limitacoes").nome == "Limitações de potência"
     assert CAMPO.tela("limitacoes") is None
 
 
