@@ -6,7 +6,7 @@
 | Clima e risco | foi para a Usinas 360° em 24/11/2026 (`/t/campo/clima`, `torres/campo/clima_tela.py`; Levi: "clima e risco vai para usinas 360"); `/t/performance/clima/...` responde 308 (`mapa_tela.py`) | `nexus/performance/clima/` (a regra fica aqui) |
 | Quadro da equipe (04/11/2026) | o Quadro da equipe da Engenharia clonado para a Performance (Levi: "clone o quadro de equipe da engenharia para o time de performance com as pessoas da performance"; "tira do BASE > ACESSOS > PESSOAS E SETORES"): supercards por pessoa, a faixa de números e o kanban das OS do Fracttal, o mesmo template. A mesma leitura que não some do quadro da Engenharia (10/11/2026: cada pessoa à parte, a última leitura no disco em `quadro_equipe_performance.json.gz`). **A equipe é o setor Performance** de Base → Acessos → Pessoas e setores (a última decisão de cada pessoa, livro `nexus_setores`), pelo id do Fracttal guardado na decisão (sem casar nome; homônimo fora); pessoa do setor que o Fracttal não tem sai em "Não achei no Fracttal: id N". **O clique abre a página da OS da Engenharia** (09/11/2026, Levi: "quando clico na parte de performance não abre a tela personalizada"; até então era o card do OS Creator), `/t/engenharia/equipe/os/<nº>?de=performance`: a página é do chat da Engenharia e não é copiada, para herdar o que ela ganhar (o editar o início e o fim da atividade, o anexo). O `?de=performance` diz de onde a pessoa veio; a volta para este quadro e a passagem do setor Performance pelo portão da página são da Engenharia. **Os Parâmetros** (09/11/2026, Levi: "no estilo de filtros do OS Creator, suspenso porém ao salvar o parâmetro deixa filtrado fixo mesmo que carregue ou reinicie"): depois da busca, o painel suspenso do modelo A do Histórico com Responsável e Etiqueta (listas com busca) e o Salvar; o salvo fica no localStorage do navegador (`kb_parametros_<area>`, um por quadro), some o supercard de quem ficou fora e aparece como etiqueta com × embaixo da barra. A faixa de números do topo segue sendo a da equipe toda. Vale nos dois quadros (o template é um só). **O pulso** da OS aberta parada há mais de 7 dias conta só o Fracttal (a mexida nas tarefas e a criação): a Performance não tem livro de OS. Do setor Performance (`do_setor`): quem é dele vê sem marcar em Acessos. Estado próprio (a cópia de 5 min, o "pronto antes de abrir" de 2 h e a leitura 330 s depois de subir, no `instalar` da Engenharia), separado do quadro da Engenharia | `nexus/performance/quadro_equipe.py` (a leitura, reusa `nexus/engenharia/os_equipe.py`), a rota `equipe()` no `__init__.py` daqui (os supercards e a faixa são os da torre Engenharia), o template `engenharia/equipe.html` com `area="performance"`. Prova: `python -m pytest -q tests/test_performance_quadro_equipe.py` (a rota calcula o pulso com `datetime.now`; o teste para esse relógio em AGORA, senão quebra quando as OS do teste passam dos 7 dias, como em 09/11/2026) |
 | Mapa de risco | saiu em 24/11/2026 (Levi: "Mapa de risco pode tirar. Já está tudo lá na parte de mapa de equipe"): `/t/performance/clima/mapa` leva ao Mapa de equipe com as usinas e o clima (`/t/campo/equipe?ver=usinas&clima=1`); a tela, o modo TV, os `_mapa_*.html` e o `clima-mapa.js/.css` foram apagados | o modelo `nexus/performance/clima/mapa.py` segue (o Mapa de equipe o usa) |
-| ETMs (24/11/2026) | as OS das estações meteorológicas, que vieram da Engenharia: Estações em Aberto, Planner, Histórico e Fechamentos, com a cópia em disco e o chat da usina com caixa de comentar (seção "ETMs", abaixo) | Fracttal (cópia em disco), o livro `nexus_engenharia_etm` e o `nexus_performance_etm` (o comentário avulso da usina, 26/11) |
+| ETMs (24/11/2026) | as OS das estações meteorológicas, que vieram da Engenharia: Estações em Aberto, Planner, Histórico e Fechamentos, com a cópia em disco e o chat da usina com caixa de comentar (seção "ETMs", abaixo); e as abas Satélite e Análise, a planilha de análise de ETM da Engenharia (seções "ETMs › Satélite" e "ETMs › Análise") | Fracttal (cópia em disco), o livro `nexus_engenharia_etm` e o `nexus_performance_etm` (o comentário avulso da usina, 26/11) |
 
 | Coletas | desde 11/11/2026: o Conversor Grid Co. do backoffice (o .exe) dentro do Nexus: Arquivos, Resultado e Furos de coleta. O BD vem do banco com o mapa de fórmulas que a coleta sobe (livro `bd_formulas`); sem ele, o BD em Excel solto junto. A saída é a planilha para colar, nada vai ao BD. Desde 16/11/2026 tem a sub-aba **Furos de coleta** (`/coletas/furos-de-coleta`): o relatório R01 da analista calculado pelo Nexus (banco + COS), com a validação de todos no servidor | `coletas_tela.py` e `furos_tela.py` (rotas), `performance/coletas_furos.html` com `static/coletas-furos.js` (a aba dos furos), `performance/coletas.html` (a casca com o "!") e `performance/coletas_app.html` (GERADO da tela do .exe por `ferramentas/portar_tela_conversor.py`), `nexus/static/coletas/furos.js` (gerado): leia `nexus/performance/coletas/CLAUDE.md` |
 
@@ -179,6 +179,91 @@ leitura); a conta em `nexus/performance/satelite_consulta.py`, a rota `consulta.
   valor a valor às colunas de satélite gravadas no BD (diferença 0,000). Servidor novo sem elas: as duas saem "fora: sem
   resposta" e a ETM aparece sozinha.
 - Prova: `tests/test_performance_satelite_consulta_02_12.py` (nada vai à rede).
+
+## ETMs › Análise (04/12/2026): a planilha de análise de ETM da Engenharia
+
+Sugestão de um engenheiro da Engenharia (16/11/2026, "Planilha de Análise de ETMs", a planilha padrão da Engenharia que
+ele passou para HTML) e Levi, 04/12/2026: "Inclua essa sugestão [...] identifica o objetivo [...], desenha, sobe". **Para
+que serve:** a pessoa sobe ou cola a série de uma ETM e a tela diz sozinha se a estação mede direito (buracos, valores
+congelados, negativos, fora da faixa, POA abaixo do GHI) e quanto ela somou por dia. Antes isso era colar colunas numa
+planilha de 33 MB com fórmulas. Aba das ETMs depois da Satélite, na mesma barra (`cn-abas etm-abas`; o link não tem
+`data-aba`, como o da Satélite: o JS das quatro abas do app não o toma); quem tem a tela "etm" vê e usa.
+
+- **Onde:** a leitura e as contas em `nexus/performance/etm_analise.py` (puro: sem Flask, sem rede, sem livro); as duas
+  rotas em `etm_analise_tela.py` (`GET /t/performance/etm/analise` e `POST /t/performance/etm/analise/processar`); o
+  template `templates/performance/etm_analise.html`; o JS `nexus/static/etm-analise.js` (só desenha e reenvia); o CSS
+  próprio `nexus/static/etm_analise.css` (o resto é o da Satélite, as classes `sat-*`, e a barra de abas do `campo.css`).
+- **De onde vem o dado: o arquivo que a pessoa traz.** NADA é gravado (nem banco, nem livro, nem Fracttal, nem fonte
+  paga). O navegador lê o arquivo (ou o texto colado) **uma vez**, guarda **comprimido em gzip** (`CompressionStream`)
+  e reenvia esse comprimido com as escolhas (colunas, filtro, dia da curva, dia/mês) a cada mudança; o servidor abre,
+  lê e conta de novo e devolve tudo. Assim as contas existem **só em Python** (o JS não faz conta nenhuma que vire
+  número: as porcentagens e os somados do quadro vêm prontos em `quadro`, com o mesmo arredondamento do parecer) e nada
+  fica no servidor. O gzip veio da revisão de 04/12/2026 (o logger de 12 MB subia 12 MB a cada clique); o texto colado
+  vai como `arquivo` com `colado=1` e volta a ser texto no servidor. Sem `CompressionStream`, vai o arquivo como é (lido
+  para a memória do mesmo jeito: a troca seguinte não relê o disco) e o colado no campo `texto`. O arquivo que mudou ou
+  sumiu do disco depois de escolhido diz "O arquivo mudou no disco: escolha de novo.". Tetos: a página recusa o arquivo
+  acima de 24 MB antes de comprimir; o servidor abre o gzip até **25 MB** (`ABERTO_MAX`, o mesmo do pedido sem
+  compressão: a compressão poupa a rede, não aumenta o que o servidor lê) e recusa o que passa sem abrir o resto (bomba
+  de zip; `zlib.decompressobj` com `max_length`); o gzip cortado diz que veio quebrado. O que vai para a página tem teto
+  (curva de 2.880 pontos, 300 buracos, 20 linhas ignoradas); o CSV leva tudo.
+- **A leitura:** UTF-16 com BOM (o "Texto Unicode" do Excel), UTF-8 (com BOM) e, se não for, latin-1 (o export do
+  SCADA); o .csv.gz também abre. Separador `;`, `,` ou tabulação (colar do
+  Excel), escolhido pela consistência das primeiras linhas; aspas; decimal com vírgula ou ponto (com os dois, o último é
+  o decimal). Data `DD/MM/AAAA`, `MM/DD/AAAA`, `AAAA/MM/DD` ou `AAAA-MM-DD`; hora com segundos, milissegundos
+  (`13:34:59,549`) ou AM/PM (`4:07:08 AM`); ou data e hora numa coluna, também o ISO com fuso (`Z`, `-03:00`,
+  `+0000`), que **vale como escrito**: o fuso sai e a hora não é convertida (a planilha usa o relógio do arquivo, e
+  converter mudaria o dia das leituras do fim da noite e a janela do filtro). Dia > 12 no 1º campo = DD/MM, no 2º = MM/DD;
+  **toda data ≤ 12 é ambígua**: lê DD/MM, diz isso em amarelo e deixa trocar. O formato **longo do SCADA** (`Nome do data
+  point,Tempo,Valor,...`, um sensor por linha) vira largo pelo nome do ponto. **Os pontos do mesmo instante nem sempre
+  têm o mesmo segundo** (o horizontal às :40 e o inclinado às :43): juntar pelo horário exato deixava cada linha com um
+  sensor só e a Diferença, a Razão e o Maior vazios (revisão de 04/12/2026). A referência é o ponto com mais horários
+  (no empate, o 1º do arquivo); cada leitura vai para o horário dele mais perto, na grade do passo dele (a até meio
+  passo; mais longe, o horário da grade que cai ali). Arredondar para o minuto não serve (:29 e :31, :59 e :01 cairiam
+  em minutos diferentes). Se, mesmo assim, mais da metade dos horários com as colunas escolhidas tiver um sensor só (o
+  inclinado de 5 em 5 min e o horizontal de 1 em 1), o parecer avisa em atenção. Linha que não
+  deu para ler (data que não existe, como 32/11) fica fora, com o número e o motivo; arquivo que não deu para ler
+  nenhuma linha volta 400 com "Linha N: motivo", nunca um zero. Horário repetido fica a primeira leitura; fora de ordem
+  é ordenado; os dois são contados e ditos (no SCADA, o mesmo ponto duas vezes no mesmo horário também). As colunas que
+  a tela oferece são as que têm número em **qualquer** leitura do arquivo (o sensor que só começa a gravar depois das
+  primeiras 500 leituras também aparece).
+- **As colunas:** a tela propõe GHI, POA e POARI pelo nome e deixa trocar (campos digitáveis; "sem" tira a coluna e as
+  contas dela somem). GHI = "GHI"/"Horizontal"; POA = "POA"/"Inclinada", sem "RI"/"REAR"; POARI = "POARI", "POA-RI",
+  "POA_RI" ou "REAR"; nunca "ACUM", "MAX" ou "MIN" (o acumulado do datalogger não é irradiância); entre as que servem, a com "MED" ganha.
+  O arquivo que só tem "Rad. GHI." e o POA acumulado propõe o GHI, deixa o POA "sem" e diz "O arquivo não tem POA
+  instantâneo".
+- **As regras da planilha, fiéis:** zero conta como vazio (`IF(x=0,"",x)`); Diferença = POA − GHI e Razão = POA ÷ GHI só
+  com os dois; Maior = POA (Razão > 1, o esperado), GHI (0 a 1), IGUAL, NEGATIVO (Razão ≤ 0). **Congelado** = o valor
+  igual ao da leitura seguinte, com os dois presentes. **GAP** = a próxima leitura não está a um passo; o passo é a moda
+  das diferenças (1 min nos loggers, 5 min em outras fontes; a planilha supõe 1 min), com folga de max(1 s, 2% do passo)
+  por causa dos milissegundos. As fórmulas são **por linha** e o filtro só esconde, como na planilha: o congelado e o GAP
+  olham a leitura seguinte mesmo escondida, e o resumo, a frequência, os buracos e o dia a dia contam só as visíveis.
+  Acumulado do dia = soma × passo em minutos ÷ 60.000 (kWh/m²); dia sem valor do sensor fica vazio, não zero.
+  Congelamentos da Diferença = os do POA − os do GHI; da Razão = POA ÷ GHI. Moda empatada = a que aparece primeiro.
+- **A faixa física (decisão nossa, a planilha não tem):** leitura fora de −50 a 1.600 W/m² sai das contas e aparece numa
+  conta própria, com o primeiro e o último horário, no filtro e no arquivo inteiro (o quadro e o CSV mostram os dois; o
+  sensor caído fora da janela escolhida também importa) (o datalogger grava `-654059,3` quando o sensor cai: caso real de
+  Guatambu em 31/10/2026; sem a faixa, a média do dia vira lixo). Os negativos de −50 a 0 contam normalmente e o parecer
+  diz quantos ("Para saber"): a análise quer vê-los.
+- **O parecer (decisão nossa, dita no "!" da tela; as constantes no topo do módulo):** fora da faixa = crítico; POA
+  abaixo do GHI em 25% das leituras com os dois = crítico, em 10% = atenção; congelado em 5% das leituras de um sensor =
+  crítico (abaixo, atenção); buraco de 1 h ou mais = crítico. A porcentagem sai com uma casa, como o quadro e o CSV.
+- **A noite:** arquivo sem as leituras da noite conta o salto da noite como buraco (o maior, de ~10 h), como a planilha;
+  a janela de horas do filtro (06:00 a 18:00) tira. Não é erro: é a regra fiel.
+- **Baixar o resultado:** o CSV (`;`, decimal com vírgula, UTF-8 com BOM para o Excel) com o resumo, a frequência, os
+  buracos e o dia a dia, feito no servidor; texto digitado que começa com `=`, `+`, `-` ou `@` sai com `'` na frente
+  (senão o Excel faria conta).
+- **Por que não lê do banco (ainda):** o PG só tem a ETM de 5 em 5 minutos (`raw_weather_station`), sem POARI, e a rota
+  da plataforma `/api/pg/etm/chart` zera os negativos e corta acima de 1.600 (`_etm_clamp`), o que esconderia
+  justamente o que a análise procura (o negativo, o fora da faixa, o congelado de 1 min). **Ler do banco é a próxima
+  etapa**, com uma rota nova sem o corte.
+- **Prova:** `python -m pytest -q tests/test_performance_etm_analise.py` (fixtures sintéticas de cada formato real:
+  DD/MM com vírgula, MM/DD com AM/PM e sem POA instantâneo, RECORD com milissegundos e MED/MAX/MIN, data ambígua, SCADA
+  longo em latin-1, colado do Excel com tabulação; e os da revisão: gzip igual ao puro, a bomba recusada, o gzip
+  cortado, o SCADA com segundos diferentes e o aviso de um sensor só, a coluna que começa tarde, UTF-16, ISO com fuso,
+  o quadro pronto; nada vai à rede; o JS da curva, o do arquivo que mudou e o quadro sem conta no node). **Bancada local:**
+  `bancada_etm_analise.py` no scratchpad da conversa (fora do repositório; `/__bancada` entra como administrador e
+  `/__amostra.csv` dá 2 dias inventados de 1 min com buraco de 2 h 15 min, POA congelado, `-654059,3` e POA abaixo do
+  GHI no fim da tarde).
 
 ## ETMs (24/11/2026, vieram da Engenharia; a tela é de 26/10/2026)
 

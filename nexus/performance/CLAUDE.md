@@ -261,6 +261,13 @@ numa página dela poderia usar a sessão do Nexus por fora do guarda (`#nexus-le
 aceitou o risco em 04/10/2026. Desde 03/12/2026 nenhum HTML da plataforma passa pelo Nexus: a moldura da porta única abre
 a plataforma com a sessão dela, e a ponte só lê JSON pelo servidor. Como provar a ponte: `tests/test_performance_ponte.py`.
 
+## ETMs › Análise (04/12/2026): `etm_analise.py`
+
+PURO (sem Flask, sem rede, sem livro): a aba Análise das ETMs, a planilha de análise de ETM da Engenharia. `ler` o
+arquivo que a pessoa traz (o gzip que o navegador manda é aberto por `descomprimir`, com teto), `analisar` (as regras da
+planilha, a faixa física, o parecer, o quadro dos números e o CSV); nada é gravado. As regras e os casos:
+`nexus/torres/performance/CLAUDE.md`, seção "ETMs › Análise".
+
 ## Clima e risco (06/10/2026): alertas públicos por usina, só leitura
 
 Usinas 360° → Clima e risco (`/t/campo/clima`; até 24/11/2026 na Performance, em `/t/performance/clima`, que responde

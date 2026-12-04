@@ -1,0 +1,482 @@
+/* Performance > ETMs > Análise (04/12/2026): a página da planilha de análise de ETM da Engenharia (sugestão de um
+   engenheiro da Engenharia, 16/11/2026; Levi, 04/12/2026: "Inclua essa sugestão [...] desenha, sobe").
+
+   A leitura e as contas são do servidor (nexus/performance/etm_analise.py): aqui só se manda o arquivo, ou o texto
+   colado, com as escolhas da tela, e se desenha a resposta. O arquivo fica guardado na página e vai de novo a cada troca
+   de coluna, de filtro, de ordem da data ou de dia: uma conta só, em Python, e nada fica no servidor entre um pedido e
+   outro. Desde a revisão de 04/12/2026 ele é lido do disco UMA vez e guardado comprimido (gzip, CompressionStream): o
+   logger de 12 MB subia 12 MB a cada clique; sem o CompressionStream, vai o arquivo como é, lido para a memória do mesmo
+   jeito (a troca seguinte não relê o disco). Nenhuma conta que vire número na tela é feita aqui: as porcentagens e os
+   somados vêm prontos (`quadro`). Todo texto que vem do arquivo (o nome das colunas, a usina, o motivo da linha
+   ilegível) entra pelo textContent.
+
+   As funções PURAS (o número em pt-BR, a data, os trechos da curva) carregam no node sem `document`, para o teste. */
+(function (raiz) {
+  "use strict";
+
+  var SENS = [{k: "ghi", nome: "GHI"}, {k: "poa", nome: "POA"}, {k: "poari", nome: "POARI"}];
+  var SERIES = SENS.concat([{k: "diferenca", nome: "Diferença"}, {k: "razao", nome: "Razão"}]);
+  // severidade é cor e palavra juntas (DESIGN.md): a palavra do parecer em cada nível
+  var NIVEL = {critico: "Crítico", alerta: "Atenção", info: "Para saber", ok: "Bom"};
+  var LIMITE_MB = 24;          // o Nexus aceita 25 MB por pedido (MAX_CONTENT_LENGTH) e abre o comprimido até 25 MB
+  var CODIFICACAO = {"utf-8": "UTF-8", "latin-1": "latin-1", "utf-16": "UTF-16"};
+
+  function num(v, casas, max) {
+    if (v == null || isNaN(v)) return "—";
+    return Number(v).toLocaleString("pt-BR", {minimumFractionDigits: casas, maximumFractionDigits: max == null ? casas : max});
+  }
+  function diaBR(iso) { return iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : ""; }
+  function dataHora(iso) { return iso ? diaBR(iso) + " " + iso.slice(11, 16) : ""; }
+  function hhmm(seg) {
+    var h = Math.floor(seg / 3600), m = Math.floor(seg % 3600 / 60), s = Math.floor(seg % 60);
+    return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m + (s ? ":" + (s < 10 ? "0" : "") + s : "");
+  }
+  /* Os trechos de uma linha da curva: quebra no vazio (o zero, o fora da faixa) e no buraco (duas leituras a mais de
+     `quebra` segundos), para a linha não ligar por cima do que faltou. pontos = [[segundo do dia, GHI, POA, POARI]]. */
+  function trechos(pontos, j, quebra) {
+    var out = [], cur = null, ant = null;
+    pontos.forEach(function (p) {
+      var v = p[j];
+      if (v == null) { cur = null; return; }
+      if (!cur || p[0] - ant > quebra) { cur = []; out.push(cur); }
+      cur.push([p[0], v]);
+      ant = p[0];
+    });
+    return out;
+  }
+  /* O eixo de um gráfico: o passo "redondo" (1, 2, 2,5 ou 5 × 10^n) que dá até 4 divisões, e o topo e o fundo no passo
+     (1.122 W/m² vai a 1.500 de 500 em 500, não a 2.000; o fundo só desce com valor negativo). */
+  function redondo(v) {
+    var e = Math.pow(10, Math.floor(Math.log10(v))), passos = [1, 2, 2.5, 5, 10];
+    for (var i = 0; i < passos.length; i++) if (passos[i] * e >= v) return passos[i] * e;
+    return 10 * e;
+  }
+  function eixo(mx, mn) {
+    mx = mx > 0 ? mx : 0; mn = mn < 0 ? mn : 0;
+    var amp = mx - mn;
+    if (!(amp > 0)) return {topo: 1, fundo: 0, passo: 0.25};
+    var passo = redondo(amp / 4);
+    return {topo: passo * Math.ceil(mx / passo - 1e-9) || passo, fundo: -passo * Math.ceil(-mn / passo - 1e-9), passo: passo};
+  }
+  /* O arquivo que não deu para ler do disco: o que mudou (ou sumiu) depois de escolhido falha com NotReadableError
+     (NotFoundError) na leitura; a pessoa lê a frase, não o nome do erro. */
+  function motivoDoArquivo(e) {
+    var n = e && e.name;
+    if (n === "NotReadableError" || n === "NotFoundError") return "O arquivo mudou no disco: escolha de novo.";
+    return "Não deu para ler o arquivo: escolha de novo.";
+  }
+  raiz.EtmAnalise = {num: num, diaBR: diaBR, hhmm: hhmm, trechos: trechos, eixo: eixo, motivoDoArquivo: motivoDoArquivo};
+  if (typeof document === "undefined" || !document.getElementById("ea-config")) return;
+
+  var cfg = JSON.parse(document.getElementById("ea-config").textContent);
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  var NS = "http://www.w3.org/2000/svg";
+  function sv(tag, at) { var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); return e; }
+
+  var entrada = null, res = null, pedido = 0, preparo = 0, seq = 0, ultimoEnvio = "";
+
+  function estado(t) { $("ea-estado").textContent = t || ""; }
+  function erro(t) { $("ea-erro-txt").textContent = t || ""; $("ea-erro").hidden = !t; }
+
+  function lerEntrada() {
+    var f = $("ea-arquivo").files[0];
+    if (f) {
+      if (f.size > LIMITE_MB * 1024 * 1024)
+        throw new Error("O arquivo tem " + num(f.size / 1048576, 1) + " MB e o limite é " + LIMITE_MB + " MB: exporte um período menor ou cole só os dias que quer ver.");
+      return {arquivo: f};
+    }
+    var t = $("ea-texto").value;
+    if (!t.trim()) throw new Error("Cole o texto da ETM ou escolha um arquivo .csv ou .txt.");
+    return {texto: t};
+  }
+
+  /* A entrada guardada para todas as trocas: lida uma vez e comprimida em gzip ({corpo, nome, colado}); sem o
+     CompressionStream, o arquivo vai como é (lido para a memória) e o texto colado vai no campo de texto, como antes. */
+  function preparar(e) {
+    var gz = typeof CompressionStream === "function" && typeof Response === "function" && Blob.prototype.stream;
+    if (!gz && !e.arquivo) return Promise.resolve({texto: e.texto});
+    // o disco é lido uma vez, pelo arrayBuffer: o erro do arquivo que mudou chega com o nome (NotReadableError); pelo
+    // stream com o Response ele vira um "Failed to fetch" sem nome (visto no navegador, 04/12/2026)
+    var lido = e.arquivo ? e.arquivo.arrayBuffer() : Promise.resolve(null);
+    return lido.then(function (buf) {
+      var bruto = buf ? new Blob([buf]) : new Blob([e.texto], {type: "text/plain;charset=utf-8"});
+      return gz ? new Response(bruto.stream().pipeThrough(new CompressionStream("gzip"))).blob() : bruto;
+    }).then(function (corpo) {
+      return {corpo: corpo, nome: e.arquivo ? e.arquivo.name : "texto-colado.txt", colado: !e.arquivo};
+    });
+  }
+
+  /* As escolhas da tela. Coluna vazia = a proposta da tela (o servidor devolve qual foi). */
+  function escolhas() {
+    var o = {usina: $("ea-usina").value.trim()};
+    if (!res) return o;
+    SENS.forEach(function (s) { o[s.k] = $("ea-c-" + s.k).value.trim(); });
+    var r = document.querySelector("input[name=ea-ordem]:checked");
+    if (r && res.leitura.data.ambigua) o.ordem = r.value;
+    o.de = $("ea-de").value; o.ate = $("ea-ate").value;
+    o.hora_de = $("ea-hora-de").value; o.hora_ate = $("ea-hora-ate").value;
+    o.dia = $("ea-dia").value.trim();
+    return o;
+  }
+
+  function enviar(o) {
+    var chave = JSON.stringify(o);
+    if (res && chave === ultimoEnvio) return;
+    ultimoEnvio = chave;
+    var fd = new FormData();
+    if (entrada.corpo) {
+      fd.append("arquivo", entrada.corpo, entrada.nome);
+      if (entrada.colado) fd.append("colado", "1");
+    } else fd.append("texto", entrada.texto);
+    Object.keys(o).forEach(function (k) { if (o[k] != null && o[k] !== "") fd.append(k, o[k]); });
+    var meu = ++pedido;
+    estado(res ? "Recalculando…" : "Lendo o arquivo…");
+    $("ea-analisar").disabled = true;
+    nexusPedir(cfg.processar, {method: "POST", body: fd}).then(function (j) {
+      if (meu !== pedido) return;
+      $("ea-analisar").disabled = false;
+      estado(""); erro("");
+      res = j;
+      desenhar(j);
+    }).catch(function (e) {
+      if (meu !== pedido) return;
+      $("ea-analisar").disabled = false;
+      ultimoEnvio = "";
+      estado("");
+      erro(e.status === 413 ? "O arquivo passa do limite do Nexus (25 MB): exporte um período menor."
+           : (e.message || "Não deu para analisar agora: tente de novo em instantes."));
+    });
+  }
+
+  // ── a entrada ──
+  $("ea-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var bruta;
+    try { bruta = lerEntrada(); } catch (e) { erro(e.message); return; }
+    var meu = ++preparo;
+    erro(""); estado("Preparando o arquivo…"); $("ea-analisar").disabled = true;
+    preparar(bruta).then(function (e) {
+      if (meu !== preparo) return;
+      entrada = e; res = null; ultimoEnvio = "";
+      ["ea-de", "ea-ate", "ea-hora-de", "ea-hora-ate", "ea-dia"].forEach(function (id) { $(id).value = ""; });
+      document.querySelectorAll("input[name=ea-ordem]").forEach(function (r) { r.checked = false; });
+      enviar(escolhas());
+    }).catch(function (e) {
+      if (meu !== preparo) return;
+      $("ea-analisar").disabled = false; estado("");
+      erro(motivoDoArquivo(e));
+    });
+  });
+  $("ea-arquivo").addEventListener("change", function () { if ($("ea-arquivo").files[0]) $("ea-texto").value = ""; });
+  $("ea-texto").addEventListener("input", function () { if ($("ea-texto").value) $("ea-arquivo").value = ""; });
+  $("ea-limpar").addEventListener("click", function () {
+    $("ea-form").reset(); entrada = null; res = null; ultimoEnvio = ""; pedido++; preparo++;
+    $("ea-analisar").disabled = false;
+    $("ea-res").hidden = true; erro(""); estado("");
+  });
+
+  // ── as trocas que refazem a conta (sem subir de novo) ──
+  function recalcular() { if (entrada && res) enviar(escolhas()); }
+  function opcoesDe(campo) {
+    var no = $(campo.getAttribute("data-lista"));
+    try { return JSON.parse(no ? no.textContent : "[]"); } catch (e) { return []; }
+  }
+  function ligarCampoDeLista(campo) {
+    // a escolha na lista (o lista-sugestoes dispara "input") vale na hora; o texto digitado vale ao sair do campo
+    campo.addEventListener("input", function () { if (opcoesDe(campo).indexOf(campo.value) >= 0) recalcular(); });
+    campo.addEventListener("change", recalcular);
+  }
+  SENS.forEach(function (s) { ligarCampoDeLista($("ea-c-" + s.k)); });
+  ligarCampoDeLista($("ea-dia"));
+  document.querySelectorAll("input[name=ea-ordem]").forEach(function (r) { r.addEventListener("change", recalcular); });
+  $("ea-filtro").addEventListener("submit", function (ev) { ev.preventDefault(); recalcular(); });
+  $("ea-filtro-limpar").addEventListener("click", function () {
+    ["ea-de", "ea-ate", "ea-hora-de", "ea-hora-ate"].forEach(function (id) { $(id).value = ""; });
+    recalcular();
+  });
+  $("ea-baixar").addEventListener("click", function () {
+    if (!res) return;
+    var nome = "analise-etm" + (res.usina ? "-" + res.usina.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() : "")
+      + (res.filtro.primeira ? "-" + res.filtro.primeira.slice(0, 10) : "") + ".csv";
+    var a = el("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + res.csv], {type: "text/csv;charset=utf-8"}));
+    a.download = nome;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  /* A lista de um campo digitável que muda a cada arquivo: um <script> novo com outro id, porque o lista-sugestoes guarda
+     a lista pelo id (o mesmo jeito da gaveta das ETMs, etm.html). */
+  function novaLista(prefixo, itens, campos) {
+    var id = prefixo + (++seq);
+    var s = document.createElement("script");
+    s.type = "application/json"; s.id = id; s.textContent = JSON.stringify(itens);
+    document.body.appendChild(s);
+    campos.forEach(function (c) {
+      var velho = c.getAttribute("data-lista");
+      c.setAttribute("data-lista", id);
+      var n = velho && velho !== id && $(velho);
+      if (n && !document.querySelector("[data-lista='" + velho + "']")) n.remove();
+    });
+  }
+
+  // ── o desenho ──
+  function desenhar(j) {
+    $("ea-res").hidden = false;
+    var L = j.leitura, F = j.filtro;
+    var lido = (L.linhas === 1 ? "Lida 1 leitura" : "Lidas " + num(L.linhas, 0) + " leituras") + ", de " + dataHora(L.primeira) + " a " + dataHora(L.ultima) + ". "
+      + (L.formato === "longo" ? "Formato do SCADA (um sensor por linha). " : "")
+      + "Separador " + L.separador + (L.decimal ? ", decimal com " + L.decimal : "")
+      + (L.codificacao ? ", " + (CODIFICACAO[L.codificacao] || L.codificacao) : "") + ".";
+    if (L.fora_de_ordem) lido += " O arquivo não estava em ordem de horário: as leituras foram postas em ordem.";
+    if (L.repetidas) lido += " " + L.repetidas + (L.repetidas > 1 ? " leituras com horário repetido saíram" : " leitura com horário repetido saiu") + " (fica a primeira).";
+    if (L.ignoradas_total) lido += " " + L.ignoradas_total + (L.ignoradas_total > 1 ? " linhas não deram para ler (lista no fim)." : " linha não deu para ler (no fim).");
+    $("ea-lido").textContent = lido;
+
+    $("ea-data").hidden = !L.data.ambigua;
+    if (L.data.ambigua) {
+      $("ea-data-lida").textContent = L.data.ordem === "md" ? "mês/dia" : "dia/mês";
+      document.querySelectorAll("input[name=ea-ordem]").forEach(function (r) { r.checked = r.value === L.data.ordem; });
+    }
+
+    novaLista("ea-cols-", ["sem"].concat(j.colunas), SENS.map(function (s) { return $("ea-c-" + s.k); }));
+    SENS.forEach(function (s) { $("ea-c-" + s.k).value = j.escolha[s.k] || "sem"; });
+    var av = $("ea-avisos-col"); av.innerHTML = "";
+    j.avisos_colunas.forEach(function (t) { av.appendChild(el("li", null, t)); });
+    $("ea-passo").textContent = j.passo.texto || "sem passo (uma leitura só)";
+
+    $("ea-de").min = $("ea-ate").min = L.primeira.slice(0, 10);
+    $("ea-de").max = $("ea-ate").max = L.ultima.slice(0, 10);
+    $("ea-de").value = F.de; $("ea-ate").value = F.ate; $("ea-hora-de").value = F.hora_de; $("ea-hora-ate").value = F.hora_ate;
+    $("ea-conta").textContent = F.visiveis
+      ? num(F.visiveis, 0) + " de " + num(F.total, 0) + " leituras no filtro, de " + dataHora(F.primeira) + " a " + dataHora(F.ultima) + "."
+      : "Nenhuma das " + num(F.total, 0) + " leituras cai no filtro.";
+
+    var P = $("ea-parecer"); P.innerHTML = "";
+    j.parecer.forEach(function (p) {
+      var li = el("li", "ea-p ea-p--" + p.nivel);
+      li.appendChild(el("span", "gc-status gc-status--" + p.nivel, NIVEL[p.nivel] || p.nivel));
+      li.appendChild(el("span", null, p.texto));
+      P.appendChild(li);
+    });
+    ultimoEnvio = JSON.stringify(escolhas());
+
+    kpis(j);
+    resumo(j);
+    frequencia(j);
+    dias(j);
+    curva(j);
+    detalhes(j);
+  }
+
+  function kpi(K, rot, v, nota) {
+    var d = el("div", "sat-kpi");
+    d.appendChild(el("span", "sat-kpi-rot", rot));
+    d.appendChild(el("b", "sat-kpi-v", v));
+    d.appendChild(el("span", "sat-kpi-nota mudo", nota));
+    K.appendChild(d);
+  }
+  /* Os números do quadro vêm prontos do servidor (j.quadro): aqui só se escreve. */
+  function kpis(j) {
+    var K = $("ea-kpis"), R = j.resumo, F = j.filtro, Q = j.quadro; K.innerHTML = "";
+    kpi(K, "Leituras no filtro", num(F.visiveis, 0), "de " + num(F.total, 0) + " no arquivo");
+    kpi(K, "Passo", j.passo.texto || "—", "o intervalo mais comum");
+    kpi(K, "Buracos", num(R.gaps, 0), j.maior_gap && R.gaps ? "o maior de " + j.maior_gap.texto : "nenhum no filtro");
+    var C = Q.congeladas;
+    if (C) kpi(K, "Congeladas", num(C.n, 0), C.n ? "no " + C.nome + (C.texto ? " (" + C.texto + " das leituras)" : "") : "nenhuma");
+    var FF = Q.fora_faixa;
+    kpi(K, "Fora da faixa física", num(FF.n, 0), FF.n_arquivo !== FF.n
+      ? "no filtro; " + num(FF.n_arquivo, 0) + " no arquivo inteiro" : "leituras fora das contas");
+    if (Q.poa_abaixo) kpi(K, "POA abaixo do GHI", Q.poa_abaixo.texto, "das " + num(Q.poa_abaixo.total, 0) + " leituras com os dois");
+    ["ghi", "poa"].forEach(function (k) {
+      var x = Q.somado[k];
+      if (!x) return;
+      kpi(K, (k === "ghi" ? "GHI" : "POA") + " somado", x.dias ? num(x.kwh, 2) : "—",
+          x.dias ? "kWh/m² em " + x.dias + (x.dias > 1 ? " dias" : " dia") : "sem valor no filtro");
+    });
+  }
+
+  function tabela(T, cab, linhas) {
+    T.innerHTML = "";
+    var th = el("thead"), tr = el("tr");
+    cab.forEach(function (c, i) { var x = el("th", i ? "sat-n-col" : null, c); x.scope = "col"; tr.appendChild(x); });
+    th.appendChild(tr); T.appendChild(th);
+    var tb = el("tbody");
+    linhas.forEach(function (l) {
+      var r = el("tr");
+      l.forEach(function (c, i) {
+        var x = el(i ? "td" : "th", i ? "sat-n-col" : null);
+        if (!i) x.scope = "row";
+        if (c && typeof c === "object") { x.textContent = c.t; if (c.title) x.title = c.title; } else x.textContent = c;
+        r.appendChild(x);
+      });
+      tb.appendChild(r);
+    });
+    T.appendChild(tb);
+  }
+
+  function resumo(j) {
+    var R = j.resumo, S = SERIES.filter(function (s) { return R[s.k]; });
+    function v(s, k) {
+      var x = R[s.k][k], razao = s.k === "razao";
+      if (k === "leituras") return num(x, 0);
+      if (k === "contagem_moda") return x == null ? {t: "—", title: "nenhum valor se repete"} : num(x, 0);
+      if (k === "congelamentos") return x == null ? "—" : num(x, razao ? 2 : 0, razao ? 2 : 0);
+      if (k === "moda" && x == null) return {t: "—", title: "nenhum valor se repete"};
+      if (razao) return num(x, 3);
+      return k === "media" ? num(x, 1) : num(x, 0, 2);
+    }
+    var linhas = [["Leituras com valor", "leituras"], ["Média", "media"], ["Moda", "moda"], ["Máximo", "maximo"],
+                  ["Mínimo", "minimo"], ["Contagem da moda", "contagem_moda"], ["Congelamentos", "congelamentos"]]
+      .map(function (l) { return [l[0]].concat(S.map(function (s) { return v(s, l[1]); })); });
+    tabela($("ea-resumo"), [""].concat(S.map(function (s) { return s.nome + (s.k === "razao" ? "" : " (W/m²)"); })), linhas);
+    $("ea-gaps-n").textContent = "Nº de gaps (buracos) no filtro: " + num(R.gaps, 0) + ". Congelamentos da Diferença = os do POA menos os do GHI; da Razão = os do POA ÷ os do GHI.";
+  }
+
+  var SENTIDO = {POA: "POA maior que o GHI (o esperado)", GHI: "POA menor que o GHI", IGUAL: "os dois iguais",
+                 NEGATIVO: "um dos dois negativo"};
+  function frequencia(j) {
+    var F = j.frequencia;
+    $("ea-freq-sec").hidden = !F;
+    if (!F) return;
+    tabela($("ea-freq"), ["Maior", "Leituras", "Relativa"], ["POA", "GHI", "IGUAL", "NEGATIVO"].map(function (k) {
+      return [k + " · " + SENTIDO[k], num(F[k].n, 0), F[k].texto || "—"];
+    }).concat([["Total com os dois", num(F.total, 0), F.total ? "100%" : "—"]]));
+  }
+
+  function legenda(ul, sens, tipo) {
+    ul.innerHTML = "";
+    sens.forEach(function (s) {
+      var li = el("li"), a = sv("svg", {width: 22, height: 10, "aria-hidden": "true"});
+      a.appendChild(tipo === "barra" ? sv("rect", {x: 4, y: 1, width: 14, height: 8, "class": "ea-b-" + s.k})
+                                     : sv("line", {x1: 1, y1: 5, x2: 21, y2: 5, "class": "sat-s ea-s-" + s.k}));
+      li.appendChild(a); li.appendChild(document.createTextNode(s.nome)); ul.appendChild(li);
+    });
+  }
+  function sensDe(j) { return SENS.filter(function (s) { return j.escolha[s.k]; }); }
+
+  /* as linhas da grade de passo em passo, com o rótulo à esquerda; a do zero mais forte */
+  function grade(g, E, py, m, W, casas) {
+    for (var v = E.fundo, k = 0; v <= E.topo + E.passo / 1000 && k < 12; v = E.fundo + E.passo * (++k)) {
+      var vv = Math.abs(v) < E.passo / 1000 ? 0 : v;
+      g.appendChild(sv("line", {x1: m.e, x2: W - m.d, y1: py(vv), y2: py(vv), "class": vv === 0 ? "sat-eixo" : "sat-grade"}));
+      var t = sv("text", {x: m.e - 8, y: py(vv) + 4, "class": "sat-rot", "text-anchor": "end"}); t.textContent = num(vv, 0, casas); g.appendChild(t);
+    }
+  }
+
+  function dias(j) {
+    var D = j.dias, S = sensDe(j), area = $("ea-dias-graf");
+    $("ea-dias-n").textContent = D.length;
+    tabela($("ea-dias"), ["Dia"].concat(S.map(function (s) { return s.nome + " (kWh/m²)"; })).concat(["Leituras"]),
+           D.map(function (d) { return [diaBR(d.dia)].concat(S.map(function (s) { return num(d[s.k], 3); })).concat([num(d.leituras, 0)]); }));
+    legenda($("ea-dias-legenda"), S, "barra");
+    area.innerHTML = "";
+    if (!D.length || !S.length) { area.appendChild(el("p", "mudo", "Sem dia no filtro.")); return; }
+    var W = Math.max(320, area.clientWidth), H = 240, m = {e: 44, d: 12, t: 12, b: 28};
+    var mx = 0, mn = 0;
+    D.forEach(function (d) { S.forEach(function (s) { if (d[s.k] != null) { mx = Math.max(mx, d[s.k]); mn = Math.min(mn, d[s.k]); } }); });
+    var E = eixo(mx, mn), topo = E.topo, fundo = E.fundo;
+    var py = function (v) { return m.t + (topo - v) / (topo - fundo) * (H - m.t - m.b); };
+    var larg = W - m.e - m.d, grupo = larg / D.length, barra = Math.max(1, Math.min(18, grupo * 0.8 / S.length));
+    var g = sv("svg", {width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img",
+                       "aria-label": "Irradiação somada por dia, em kWh/m². A tabela Dia a dia tem os valores."});
+    grade(g, E, py, m, W, 2);
+    var cada = Math.max(1, Math.ceil(D.length / Math.max(2, Math.floor(larg / 52))));
+    D.forEach(function (d, i) {
+      var x0 = m.e + i * grupo + (grupo - barra * S.length) / 2;
+      S.forEach(function (s, jj) {
+        var val = d[s.k];
+        if (val == null) return;
+        var y = py(Math.max(val, 0)), h = Math.abs(py(val) - py(0));
+        var r = sv("rect", {x: x0 + jj * barra, y: y, width: Math.max(1, barra - 1), height: Math.max(1, h), "class": "ea-b-" + s.k});
+        var tt = sv("title", {}); tt.textContent = diaBR(d.dia) + " · " + s.nome + ": " + num(val, 3) + " kWh/m²"; r.appendChild(tt);
+        g.appendChild(r);
+      });
+      if (i % cada === 0) {
+        var t = sv("text", {x: m.e + i * grupo + grupo / 2, y: H - 8, "class": "sat-rot", "text-anchor": "middle"});
+        t.textContent = d.dia.slice(8, 10) + "/" + d.dia.slice(5, 7); g.appendChild(t);
+      }
+    });
+    area.appendChild(g);
+  }
+
+  function curva(j) {
+    var C = j.curva, S = sensDe(j), area = $("ea-curva-graf"), dica = $("ea-curva-dica");
+    novaLista("ea-dias-", C.dias.map(diaBR), [$("ea-dia")]);
+    $("ea-dia").value = diaBR(C.dia);
+    $("ea-curva-tit").textContent = C.dia ? "Irradiação em " + diaBR(C.dia) : "Irradiação";
+    $("ea-curva-nota").textContent = C.a_cada > 1 ? "O dia tem muitas leituras: o gráfico mostra 1 a cada " + C.a_cada + "." : "";
+    legenda($("ea-curva-legenda"), S, "linha");
+    area.innerHTML = ""; dica.hidden = true;
+    var P = C.pontos;
+    if (!P.length || !S.length) { area.appendChild(el("p", "mudo", "Sem leitura neste dia.")); return; }
+    var W = Math.max(320, area.clientWidth), H = 260, m = {e: 48, d: 14, t: 12, b: 28};
+    var x0 = Math.floor(P[0][0] / 3600) * 3600, x1 = Math.ceil(P[P.length - 1][0] / 3600) * 3600;
+    if (x1 <= x0) x1 = x0 + 3600;
+    var mx = 0, mn = 0;
+    P.forEach(function (p) { for (var i = 1; i <= 3; i++) if (p[i] != null) { mx = Math.max(mx, p[i]); mn = Math.min(mn, p[i]); } });
+    var E = eixo(mx, mn), topo = E.topo, fundo = E.fundo, larg = W - m.e - m.d;
+    var px = function (x) { return m.e + (x - x0) / (x1 - x0) * larg; };
+    var py = function (v) { return m.t + (topo - v) / (topo - fundo) * (H - m.t - m.b); };
+    var g = sv("svg", {width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img",
+                       "aria-label": "Irradiação de " + diaBR(C.dia) + ", em W/m², de " + S.map(function (s) { return s.nome; }).join(", ") + "."});
+    grade(g, E, py, m, W, 0);
+    var horas = (x1 - x0) / 3600, passoH = Math.max(1, Math.ceil(horas / Math.max(2, Math.floor(larg / 56))));
+    for (var h = x0; h <= x1; h += passoH * 3600) {
+      var tx = sv("text", {x: px(h), y: H - 8, "class": "sat-rot", "text-anchor": "middle"}); tx.textContent = hhmm(h % 86400).slice(0, 2) + "h"; g.appendChild(tx);
+    }
+    var quebra = 1.5 * (j.passo.segundos || 60) * (C.a_cada || 1);
+    S.forEach(function (s) {
+      var jj = SENS.indexOf(s) + 1;
+      trechos(P, jj, quebra).forEach(function (tr) {
+        if (tr.length === 1) { g.appendChild(sv("circle", {cx: px(tr[0][0]), cy: py(tr[0][1]), r: 2.5, "class": "ea-ponto ea-pt-" + s.k})); return; }
+        g.appendChild(sv("path", {d: tr.map(function (q, i) { return (i ? "L" : "M") + px(q[0]).toFixed(1) + " " + py(q[1]).toFixed(1); }).join(" "),
+                                  "class": "sat-s ea-s-" + s.k}));
+      });
+    });
+    // o passar do mouse: a leitura mais perto e os três valores
+    var guia = sv("line", {y1: m.t, y2: H - m.b, "class": "sat-guia", visibility: "hidden"}); g.appendChild(guia);
+    var alvo = sv("rect", {x: m.e, y: 0, width: larg, height: H, fill: "transparent"}); g.appendChild(alvo);
+    alvo.addEventListener("mousemove", function (ev) {
+      var r = g.getBoundingClientRect(), x = x0 + (ev.clientX - r.left - m.e) / larg * (x1 - x0), i = 0, d = Infinity;
+      P.forEach(function (p, k) { var dd = Math.abs(p[0] - x); if (dd < d) { d = dd; i = k; } });
+      var p = P[i];
+      guia.setAttribute("x1", px(p[0])); guia.setAttribute("x2", px(p[0])); guia.setAttribute("visibility", "visible");
+      dica.innerHTML = "";
+      dica.appendChild(el("b", null, hhmm(p[0])));
+      S.forEach(function (s) { dica.appendChild(el("span", "sat-dica-lin", s.nome + ": " + (p[SENS.indexOf(s) + 1] == null ? "vazio" : num(p[SENS.indexOf(s) + 1], 1) + " W/m²"))); });
+      dica.hidden = false;
+      var dx = px(p[0]) + 14;
+      dica.style.left = Math.max(0, dx + 190 > W ? px(p[0]) - 14 - 190 : dx) + "px";
+    });
+    alvo.addEventListener("mouseleave", function () { guia.setAttribute("visibility", "hidden"); dica.hidden = true; });
+    area.appendChild(g);
+  }
+
+  function detalhes(j) {
+    $("ea-gaps-total").textContent = j.gaps_total;
+    tabela($("ea-gaps"), ["De", "Até", "Tamanho"], j.gaps.map(function (g) { return [dataHora(g.de) + g.de.slice(16, 19), dataHora(g.ate) + g.ate.slice(16, 19), g.texto]; }));
+    if (j.gaps_total > j.gaps.length) {
+      var tr = el("tr"), td = el("td", "mudo", "Mostrando os " + j.gaps.length + " primeiros de " + j.gaps_total + "; o arquivo baixado traz todos.");
+      td.colSpan = 3; tr.appendChild(td); $("ea-gaps").querySelector("tbody").appendChild(tr);
+    }
+    tabela($("ea-fora"), ["Sensor", "Fora da faixa", "Primeiro", "Último", "Não é número"],
+           sensDe(j).map(function (s) {
+             var f = j.fora_faixa[s.k];
+             return [s.nome, num(f.n, 0), f.primeiro ? dataHora(f.primeiro) : "—", f.ultimo ? dataHora(f.ultimo) : "—", num(j.nao_numericos[s.k], 0)];
+           }));
+    var L = j.leitura, ul = $("ea-ign");
+    $("ea-ign-det").hidden = !L.ignoradas_total;
+    $("ea-ign-n").textContent = L.ignoradas_total;
+    ul.innerHTML = "";
+    L.ignoradas.forEach(function (x) { ul.appendChild(el("li", null, "Linha " + x.linha + ": " + x.motivo + ".")); });
+    if (L.ignoradas_total > L.ignoradas.length) ul.appendChild(el("li", "mudo", "e mais " + (L.ignoradas_total - L.ignoradas.length) + "."));
+  }
+
+  var tam = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(tam);
+    tam = setTimeout(function () { if (res) { dias(res); curva(res); } }, 200);
+  });
+})(typeof window !== "undefined" ? window : globalThis);

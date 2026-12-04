@@ -1,0 +1,49 @@
+/* Performance › ETMs › Análise (04/12/2026): a planilha de análise de ETM da Engenharia. A tabela, os quadros dos números,
+   o gráfico e o segmentado são os da aba Satélite (etm_satelite.css, as classes sat-*); aqui fica só o que é desta tela.
+   Uma superfície só: o fio separa, a cor é severidade ou a série. Toda cor vem dos tokens do tema (tests/test_tema.py).
+   As séries: o GHI com a cor da ETM (--serie-etm, a mesma da Satélite e do Clima e risco: a cor segue a fonte), o POA
+   verde e o POARI bronze tracejado (a traseira do módulo, a mesma estação noutro plano). */
+.ea{max-width:1360px}
+.ea-entrada{margin:18px 0 0}
+.ea-grade{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 16px}
+.ea-arquivo{padding:6px 8px}
+.ea-colar{margin-top:12px}
+.ea-texto{width:100%;box-sizing:border-box;min-height:110px;resize:vertical;font:400 12.5px/1.5 var(--font-mono)}
+.ea-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+.ea-estado{font-size:13px}
+.ea-erro{max-width:none}
+.ea-nota-leve{margin:8px 0 0;font-size:13px}
+.ea-res{margin-top:6px}
+.ea-lido{margin:18px 0 0;font-size:13px;line-height:1.5}
+/* a data que serve nos dois sentidos: atenção, com a troca à mão */
+.ea-nota{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:12px 0 0;padding:10px 14px;
+  border-left:3px solid var(--alerta);background:var(--alerta-suave);font-size:13.5px}
+.ea-nota p{margin:0;color:var(--tinta)}
+.ea-linha{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
+.ea-col{flex:1 1 220px;max-width:360px}
+.ea-passo{margin:0 0 9px;font-size:13.5px}
+.ea-avisos-col{margin:8px 0 0;padding-left:18px;font-size:13px}
+.ea-avisos-col:empty{display:none}
+.ea-filtro-bt{display:flex;gap:8px}
+.ea-conta{margin:8px 0 0;font-size:13px}
+.ea-cab{display:flex;align-items:center;gap:12px}
+.ea-cab .ui-kicker{flex:1}
+.ea-baixar{margin:16px 0 0}
+/* o parecer: a palavra da severidade na cor dela, e a frase */
+.ea-parecer{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.ea-p{display:flex;align-items:baseline;gap:10px;font-size:14px;line-height:1.45;color:var(--tinta)}
+.ea-p .gc-status{flex:none;min-width:74px;justify-content:center}
+.ea-resumo th[scope="row"],.ea-freq th[scope="row"]{color:var(--tinta-2);font-weight:600;white-space:nowrap}
+.ea-dia{max-width:220px;margin:0 0 10px}
+.ea-ign{margin:0;padding:0 0 10px 18px;font-size:13px;line-height:1.7}
+.ea-s-ghi{stroke:var(--serie-etm)}
+.ea-s-poa{stroke:var(--serie-vegetacao)}
+.ea-s-poari{stroke:var(--bronze);stroke-dasharray:6 4}
+.ea-b-ghi,.ea-pt-ghi{fill:var(--serie-etm)}
+.ea-b-poa,.ea-pt-poa{fill:var(--serie-vegetacao)}
+.ea-b-poari,.ea-pt-poari{fill:var(--bronze)}
+@media (max-width:639px){
+  .ea-grade{grid-template-columns:minmax(0,1fr)}
+  .ea-col{max-width:none}
+  .ea-p{flex-direction:column;gap:4px}
+}

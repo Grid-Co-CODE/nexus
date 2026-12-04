@@ -140,6 +140,7 @@ from . import sala_tela  # noqa: E402,F401
 from . import limitacoes_tela  # noqa: E402,F401
 from . import etm_tela  # noqa: E402,F401
 from . import etm_satelite_tela  # noqa: E402,F401  (a aba Satélite das ETMs, 02/12/2026)
+from . import etm_analise_tela  # noqa: E402,F401  (a aba Análise das ETMs, a planilha da Engenharia, 04/12/2026)
 
 
 # ── Quadro da equipe (04/11/2026) ───────────────────────────────────────────────────────────────────────────────────

@@ -21,6 +21,7 @@
     <a href="{{ url_for('torre_performance.etm') }}#historico">Histórico</a>
     <a href="{{ url_for('torre_performance.etm') }}#fechamentos">Fechamentos</a>
     <a href="{{ url_for('torre_performance.etm_satelite') }}" aria-current="page">Satélite</a>
+    <a href="{{ url_for('torre_performance.etm_analise') }}">Análise</a>
   </nav>
 
   {% if erro %}<div class="cn-erro cn-aviso" role="alert"><b>Não consegui ler a lista no banco ({{ erro }}).</b> Mostrando a última leitura boa, se houver; a gravação fica travada até ler de novo.</div>{% endif %}

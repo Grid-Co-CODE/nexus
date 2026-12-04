@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block titulo %}{{ tela.nome }} · Análise{% endblock %}
+{% block conteudo %}
+<link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='etm_satelite.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='etm_analise.css') }}">
+{# Performance › ETMs › Análise (04/12/2026): a planilha de análise de ETM da Engenharia dentro do Nexus. Sugestão de um
+   engenheiro da Engenharia (16/11/2026), e o Levi: "Inclua essa sugestão [...] identifica o objetivo [...], desenha, sobe".
+   A leitura e as contas são do servidor (nexus/performance/etm_analise.py, puro); o static/etm-analise.js só manda o
+   arquivo com as escolhas e desenha a resposta. Uma superfície só: o fio separa, a cor é severidade; a tabela, o gráfico
+   e os quadros reaproveitam o etm_satelite.css (as classes sat-*), e o etm_analise.css tem só o que é desta tela. #}
+{% from "_explica.html" import explica %}
+<div class="ea">
+<p class="gc-eyebrow">{{ torre.nome }} · ETMs</p>
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">{{ tela.nome }}</h1>
+  {% call explica('Entenda esta tela') %}
+  <p><b>Para que serve.</b> É a planilha de análise de ETM da Engenharia: cole ou suba a série de uma estação
+    meteorológica e a tela diz se ela mede direito (buracos, valores congelados, negativos, POA abaixo do GHI) e quanto
+    ela somou por dia. Nada é gravado: o servidor faz a conta e esquece o arquivo. O navegador lê o arquivo uma vez,
+    guarda comprimido e o manda de novo a cada troca de coluna, de filtro ou de dia.</p>
+  <p><b>De onde vem.</b> Do arquivo que você traz: o .csv ou .txt do datalogger ou do SCADA, ou o texto colado do Excel,
+    com o cabeçalho. A tela acha sozinha o separador, o decimal, a data (dia/mês, mês/dia ou ano primeiro) e a hora; no
+    SCADA, que traz um sensor por linha, monta uma coluna por ponto e junta os pontos do mesmo instante mesmo com os
+    segundos diferentes (o horizontal às :40 e o inclinado às :43 caem na mesma linha). Data que serve nos dois sentidos
+    (todo dia até 12) é lida como dia/mês, e a tela deixa trocar. Horário com fuso (o Z ou o −03:00 do fim) vale como
+    escrito, sem converter.</p>
+  <p><b>Como se conta.</b> As regras da planilha. Zero conta como vazio. Diferença = POA − GHI e Razão = POA ÷ GHI, só com
+    os dois. Maior: POA quando a Razão passa de 1 (o esperado), GHI entre 0 e 1, IGUAL em 1, NEGATIVO em 0 ou menos.
+    Congelado: o valor igual ao da leitura seguinte (vazio não conta). Buraco: a leitura seguinte não está a um passo; o
+    passo é o intervalo mais comum da série (1 min nos loggers, 5 min em outras fontes), com folga de 2%. Acumulado do
+    dia: soma dos W/m² × passo em minutos ÷ 60.000, em kWh/m². O filtro só esconde linhas: o congelado e o buraco olham a
+    leitura seguinte do arquivo, como as fórmulas da planilha.</p>
+  <p><b>A faixa física.</b> Leitura fora de {{ '{:,.0f}'.format(faixa[0]).replace(',', '.') }} a {{ '{:,.0f}'.format(faixa[1]).replace(',', '.') }} W/m² (o
+    datalogger grava −654.059,3 quando o sensor cai) sai das contas e aparece à parte, com o primeiro e o último horário.
+    Os negativos dentro da faixa contam normalmente.</p>
+  <p><b>O parecer.</b> POA abaixo do GHI em {{ (limites.poa_critico * 100)|round|int }}% das leituras ou mais é crítico;
+    de {{ (limites.poa_alerta * 100)|round|int }}%, atenção. Congelado em {{ (limites.congelado * 100)|round|int }}% das
+    leituras de um sensor é crítico. Buraco de {{ limites.buraco_h }} h ou mais é crítico.</p>
+  <p><b>Por que não lê do banco.</b> O banco guarda a ETM só de 5 em 5 minutos, sem POARI, e a leitura que a plataforma
+    usa zera os negativos e corta acima de 1.600 W/m², justamente o que esta análise procura. Ler do banco é a próxima
+    etapa.</p>
+  {% endcall %}</div>
+<p class="lead">A série de uma estação meteorológica, conferida leitura a leitura: o que está errado e quanto ela somou por dia.</p>
+{# a barra das abas das ETMs, a mesma da Satélite (campo.css): as quatro do app abrem a página das ETMs na aba #}
+<nav class="cn-abas etm-abas" aria-label="Visões das ETMs">
+  <a href="{{ url_for('torre_performance.etm') }}#abertas">Estações em Aberto</a>
+  <a href="{{ url_for('torre_performance.etm') }}#planner">Planner</a>
+  <a href="{{ url_for('torre_performance.etm') }}#historico">Histórico</a>
+  <a href="{{ url_for('torre_performance.etm') }}#fechamentos">Fechamentos</a>
+  <a href="{{ url_for('torre_performance.etm_satelite') }}">Satélite</a>
+  <a href="{{ url_for('torre_performance.etm_analise') }}" aria-current="page">Análise</a>
+</nav>
+
+{# a entrada: o arquivo OU o texto colado (colar do Excel dá as colunas separadas por tabulação); a usina só dá nome à
+   análise, como o "Nome da Usina" da planilha, e é digitável (lista-sugestoes.js, Levi 25/11/2026: "filtro SEMPRE
+   digitável") #}
+<form class="ea-entrada" id="ea-form" autocomplete="off">
+  <div class="ea-grade">
+    <label class="sat-campo"><span>Usina (opcional, só dá nome à análise)</span>
+      <input class="gc-campo" id="ea-usina" data-lista="ea-usinas" placeholder="Digite o nome da usina"></label>
+    <label class="sat-campo"><span>Arquivo .csv ou .txt</span>
+      <input class="gc-campo ea-arquivo" type="file" id="ea-arquivo" accept=".csv,.txt,text/csv,text/plain"></label>
+  </div>
+  <label class="sat-campo ea-colar"><span>Ou cole aqui, com o cabeçalho</span>
+    <textarea class="gc-campo ea-texto" id="ea-texto" rows="5" spellcheck="false"
+              placeholder="Data;Hora;GHI;POA;POARI&#10;15/11/2026;10:00;812,4;905,1;96,3"></textarea></label>
+  <div class="ea-acoes">
+    <button type="submit" class="gc-btn gc-btn--primario" id="ea-analisar"><i class="ph ph-chart-line" aria-hidden="true"></i>Analisar</button>
+    <button type="button" class="gc-btn gc-btn--fantasma" id="ea-limpar">Começar de novo</button>
+    <span class="mudo ea-estado" id="ea-estado" role="status" aria-live="polite"></span>
+  </div>
+</form>
+<script type="application/json" id="ea-usinas">{{ usinas|tojson }}</script>
+{% if erro_cadastro %}<p class="mudo ea-nota-leve">Sem a lista das usinas agora ({{ erro_cadastro }}): o nome digitado vale do mesmo jeito.</p>{% endif %}
+<div class="sug-aviso sug-aviso--erro ea-erro" id="ea-erro" role="alert" hidden><i class="ph ph-warning-octagon" aria-hidden="true"></i><div id="ea-erro-txt"></div></div>
+
+<div class="ea-res" id="ea-res" hidden>
+  <p class="ea-lido mudo" id="ea-lido"></p>
+  {# a data que serve nos dois sentidos: lida como dia/mês, com a troca à mão #}
+  <div class="ea-nota" id="ea-data" role="status" hidden>
+    <p>Toda data deste arquivo serve como dia/mês e como mês/dia (nenhum dia passa de 12). Li como <b id="ea-data-lida"></b>.</p>
+    <div class="sat-seg" role="radiogroup" aria-label="A ordem da data">
+      <label class="sat-seg-op"><input type="radio" name="ea-ordem" value="dm"><span>Dia/mês (DD/MM)</span></label>
+      <label class="sat-seg-op"><input type="radio" name="ea-ordem" value="md"><span>Mês/dia (MM/DD)</span></label>
+    </div>
+  </div>
+
+  {# as colunas e o filtro (a âncora da planilha HTML era #filtro-dados): trocar refaz tudo sem a pessoa subir de novo
+     (o navegador reenvia o arquivo guardado) #}
+  <section class="ea-ajustes" aria-labelledby="ea-h-col">
+    <h2 class="ui-kicker" id="ea-h-col">Colunas</h2>
+    <div class="ea-linha">
+      <label class="sat-campo ea-col"><span>GHI</span><input class="gc-campo" id="ea-c-ghi" data-col="ghi" data-lista="ea-cols-0" placeholder="sem"></label>
+      <label class="sat-campo ea-col"><span>POA</span><input class="gc-campo" id="ea-c-poa" data-col="poa" data-lista="ea-cols-0" placeholder="sem"></label>
+      <label class="sat-campo ea-col"><span>POARI</span><input class="gc-campo" id="ea-c-poari" data-col="poari" data-lista="ea-cols-0" placeholder="sem"></label>
+      <p class="ea-passo"><span class="mudo">Passo da série</span> <b id="ea-passo">—</b></p>
+    </div>
+    <ul class="ea-avisos-col mudo" id="ea-avisos-col"></ul>
+    <h2 class="ui-kicker" id="filtro-dados">Filtro dos dados</h2>
+    <form class="ea-linha" id="ea-filtro" autocomplete="off">
+      <label class="sat-campo"><span>De</span><input class="gc-campo" type="date" id="ea-de"></label>
+      <label class="sat-campo"><span>Até</span><input class="gc-campo" type="date" id="ea-ate"></label>
+      <label class="sat-campo"><span>Hora de</span><input class="gc-campo" type="time" id="ea-hora-de"></label>
+      <label class="sat-campo"><span>Hora até</span><input class="gc-campo" type="time" id="ea-hora-ate"></label>
+      <div class="ea-filtro-bt"><button type="submit" class="gc-btn gc-btn--contorno">Aplicar</button>
+        <button type="button" class="gc-btn gc-btn--fantasma" id="ea-filtro-limpar">Tirar o filtro</button></div>
+    </form>
+    <p class="mudo ea-conta" id="ea-conta"></p>
+  </section>
+  <script type="application/json" id="ea-cols-0">[]</script>
+
+  <section aria-labelledby="ea-h-parecer">
+    <div class="ea-cab"><h2 class="ui-kicker" id="ea-h-parecer">Parecer</h2>
+      <button type="button" class="gc-btn gc-btn--contorno ea-baixar" id="ea-baixar"><i class="ph ph-download-simple" aria-hidden="true"></i>Baixar o resultado</button></div>
+    <ul class="ea-parecer" id="ea-parecer"></ul>
+    <div class="sat-kpis" id="ea-kpis"></div>
+  </section>
+
+  <section aria-labelledby="ea-h-resumo">
+    <h2 class="ui-kicker" id="ea-h-resumo">Resumo das leituras no filtro</h2>
+    <div class="sat-tabela-rola"><table class="sat-tabela ea-resumo" id="ea-resumo"></table></div>
+    <p class="mudo ea-nota-leve" id="ea-gaps-n"></p>
+  </section>
+
+  <section aria-labelledby="ea-h-freq" id="ea-freq-sec">
+    <h2 class="ui-kicker" id="ea-h-freq">Quem é maior, POA ou GHI</h2>
+    <div class="sat-tabela-rola"><table class="sat-tabela ea-freq" id="ea-freq"></table></div>
+  </section>
+
+  <section aria-labelledby="ea-h-dias">
+    <h2 class="ui-kicker" id="ea-h-dias">Valores acumulados por dia</h2>
+    <figure class="sat-graf">
+      <figcaption class="sat-graf-tit"><b>Irradiação somada no dia</b> <span class="mudo">kWh/m²</span></figcaption>
+      <ul class="sat-legenda" id="ea-dias-legenda"></ul>
+      <div class="sat-graf-area" id="ea-dias-graf"></div>
+    </figure>
+    <details class="sat-dias">
+      <summary>Dia a dia <span class="sat-n" id="ea-dias-n"></span></summary>
+      <div class="sat-tabela-rola"><table class="sat-tabela sat-tabela--dias" id="ea-dias"></table></div>
+    </details>
+  </section>
+
+  <section aria-labelledby="ea-h-curva">
+    <h2 class="ui-kicker" id="ea-h-curva">A curva de um dia</h2>
+    <label class="sat-campo ea-dia"><span>Dia</span><input class="gc-campo" id="ea-dia" data-lista="ea-dias-0" placeholder="dd/mm/aaaa"></label>
+    <script type="application/json" id="ea-dias-0">[]</script>
+    <figure class="sat-graf">
+      <figcaption class="sat-graf-tit"><b id="ea-curva-tit">Irradiação</b> <span class="mudo">W/m²</span></figcaption>
+      <ul class="sat-legenda" id="ea-curva-legenda"></ul>
+      <div class="sat-graf-area" id="ea-curva-graf"></div>
+      <div class="sat-dica" id="ea-curva-dica" role="status" hidden></div>
+    </figure>
+    <p class="mudo ea-nota-leve" id="ea-curva-nota"></p>
+  </section>
+
+  <details class="sat-dias" id="ea-gaps-det">
+    <summary>Buracos <span class="sat-n" id="ea-gaps-total"></span></summary>
+    <div class="sat-tabela-rola"><table class="sat-tabela" id="ea-gaps"></table></div>
+  </details>
+  <details class="sat-dias" id="ea-fora-det">
+    <summary>Fora da faixa física e valores que não são número</summary>
+    <div class="sat-tabela-rola"><table class="sat-tabela" id="ea-fora"></table></div>
+  </details>
+  <details class="sat-dias" id="ea-ign-det" hidden>
+    <summary>Linhas que não deu para ler <span class="sat-n" id="ea-ign-n"></span></summary>
+    <ul class="ea-ign" id="ea-ign"></ul>
+  </details>
+</div>
+</div>
+
+<script type="application/json" id="ea-config">{{ {"processar": url_for('torre_performance.etm_analise_processar')}|tojson }}</script>
+<script src="{{ url_for('static', filename='lista-sugestoes.js') }}"></script>
+<script src="{{ url_for('static', filename='etm-analise.js') }}"></script>
+{% endblock %}
