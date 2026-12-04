@@ -214,6 +214,36 @@ def test_linha_do_tempo_por_ciclo_com_o_ciclo_0(mesa, cliente, monkeypatch, app)
     assert blocos[1]["passos"][0]["texto"] == "Fonte do datalogger trocada" and blocos[1]["passos"][0]["os"] == "18431"
 
 
+def test_antes_dos_casos_junta_a_os_criada_e_cancelada_numa_linha():
+    """Levi, 04/12/2026 (a gaveta da Marialva): três OS de teste abertas e canceladas no Fracttal em
+    24/06, com "ACONTECE ISSO ISSO ISSO" no título, ocupavam seis linhas do "Antes dos casos". A criada e a cancelada da
+    mesma OS viram uma linha só (escolha dele: juntar, não esconder; a história fica inteira)."""
+    from datetime import date
+    from types import SimpleNamespace
+
+    def q(dia, h, m):
+        return datetime(2026, 6, dia, h, m, tzinfo=LT.BRT)
+
+    def passo(tipo, folio, quando, ordem, titulo):
+        return {"tipo": tipo, "os": folio, "quando": quando, "ordem": ordem, "linha": {"titulo": titulo}}
+    antes = [passo("os_criada", "8327", q(24, 13, 30), 1, "Teste no Fracttal"),
+             passo("os_cancelada", "8327", q(24, 13, 46), 2, "Teste no Fracttal"),
+             passo("os_criada", "8400", q(20, 9, 0), 3, "Outra"), passo("os_cancelada", "8400", q(25, 10, 0), 4, "Outra"),
+             passo("os_criada", "2181", q(23, 8, 0), 5, "Coleta"), passo("os_concluida", "2181", q(24, 9, 17), 6, "Coleta"),
+             passo("os_cancelada", "9000", q(24, 11, 0), 7, "Sem a criada na cópia")]
+    blocos = LT.montar(SimpleNamespace(antes=antes, ciclos=[]), {}, {}, hoje=date(2026, 12, 4))
+    passos = blocos[0]["passos"]
+    linhas = [(x["tipo"], x["os"], x["titulo"], x["quando"], x["texto"]) for x in passos]
+    assert ("os_cancelada", "8327", "OS 8327 criada às 13:30 e cancelada no Fracttal", "24/06 13:46",
+            "Teste no Fracttal") in linhas
+    assert ("os_cancelada", "8400", "OS 8400 criada em 20/06 e cancelada no Fracttal", "25/06 10:00", "Outra") in linhas
+    assert not [x for x in passos if x["tipo"] == "os_criada" and x["os"] in ("8327", "8400")]
+    # a concluída segue com as duas linhas; a cancelada sem a criada (de antes da cópia) segue como era
+    assert [x["tipo"] for x in passos if x["os"] == "2181"] == ["os_concluida", "os_criada"]
+    assert [x["titulo"] for x in passos if x["os"] == "9000"] == ["OS 9000 cancelada no Fracttal"]
+    assert len(passos) == 5
+
+
 def test_fonte_que_falha_vira_erro_e_o_resto_vem(mesa, cliente, monkeypatch):
     mesa["os"] = [OS_ALFA]
 

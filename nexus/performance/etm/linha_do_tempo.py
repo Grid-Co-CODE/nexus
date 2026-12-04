@@ -261,8 +261,28 @@ def _do_fracttal(p: dict) -> tuple[str, str]:
     titulo_os = str(o.get("titulo") or "").strip()
     if t == "filha_criada":
         return f"OS filha {f} criada no Fracttal", titulo_os + (f" (filha da OS {p['pai']})" if p.get("pai") else "")
+    if t == "os_cancelada" and p.get("criada_em"):
+        c, x = (d.astimezone(BRT) if d.tzinfo else d for d in (p["criada_em"], p["quando"]))
+        quando = f"às {c:%H:%M}" if c.date() == x.date() else f"em {c:%d/%m}"
+        return f"OS {f} criada {quando} e cancelada no Fracttal", titulo_os
     feito = {"os_criada": "criada", "os_concluida": "concluída", "os_cancelada": "cancelada"}[t]
     return f"OS {f} {feito} no Fracttal", titulo_os
+
+
+def _antes_enxuto(antes: list[dict]) -> list[dict]:
+    """O ciclo 0 com a OS criada e cancelada numa linha só: o passo da cancelada leva a hora da criada (`criada_em`) e o da
+    criada sai. Levi, 04/12/2026, na gaveta da Marialva: três OS de teste abertas e canceladas no Fracttal em 24/06
+    ("ACONTECE ISSO ISSO ISSO" no título) ocupavam seis linhas; ele escolheu juntar, não esconder (a história fica
+    inteira). Só no "Antes dos casos": dentro de um ciclo, a OS cancelada é passo do caso."""
+    canceladas = {p["os"] for p in antes if p["tipo"] == "os_cancelada" and p.get("os")}
+    criadas = {p["os"]: p["quando"] for p in antes if p["tipo"] == "os_criada" and p.get("os") in canceladas}
+    out = []
+    for p in antes:
+        if p["tipo"] == "os_criada" and p.get("os") in criadas:
+            continue
+        out.append({**p, "criada_em": criadas[p["os"]]} if p["tipo"] == "os_cancelada" and p.get("os") in criadas
+                   else p)
+    return out
 
 
 def _passo(p: dict, textos: dict, hoje: date) -> dict:
@@ -304,7 +324,7 @@ def montar(caso, fontes: dict, textos: dict, hoje: date | None = None) -> list[d
     veio antes deles (o que é de antes do 1º ciclo vai ao ciclo 0)."""
     hoje = hoje or datetime.now(BRT).date()
     inicios = [c.passos[0]["quando"] if c.passos else c.aberto_em for c in caso.ciclos]
-    blocos = {0: [(p["quando"], p["ordem"], _passo(p, textos, hoje)) for p in caso.antes]}
+    blocos = {0: [(p["quando"], p["ordem"], _passo(p, textos, hoje)) for p in _antes_enxuto(caso.antes)]}
     for c in caso.ciclos:
         blocos[c.n] = [(p["quando"], p["ordem"], _passo(p, textos, hoje)) for p in c.passos]
     for i, x in enumerate(_de_fora(fontes or {}, hoje)):

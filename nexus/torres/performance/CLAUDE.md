@@ -432,6 +432,10 @@ avulsos da usina de 26/11, `nexus_performance_etm`) e `demandas` (as da Caixa qu
 (`erros`), e conta o texto cuja cifra não abriu (`ilegiveis`). O "Finalizado pela Performance: " de um comentário (o
 `COMENTARIO_FIM`, que a conferência automática antiga gravava e grava onde ligada) vira "Finalizada pela Performance" na linha. Até 03/12/2026
 isso era o "Chat da usina".
+No ciclo 0 ("Antes dos casos"), a OS **criada e cancelada** vira uma linha só, "OS N criada às HH:MM (ou em DD/MM) e
+cancelada no Fracttal", na hora da cancelada (`_antes_enxuto`). Levi, 04/12/2026, na gaveta da Marialva: três OS de teste
+abertas e canceladas no Fracttal em 24/06 ("ACONTECE ISSO ISSO ISSO" no título) ocupavam seis linhas; ele escolheu juntar,
+não esconder. Dentro de um ciclo não se junta: ali a cancelada é passo do caso.
 
 ### O Concluir no Fracttal
 
