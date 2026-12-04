@@ -537,10 +537,13 @@ casos), porque a trava de pasta da Engenharia barrava toda mudança da ETM.
 
 Ficou aqui, porque a página da OS é uma só para o Quadro, o Garantias e as ETMs: o `_pagina_da_os` com `tela_id == "etm"`.
 Desde 03/12/2026 (os casos de ETM; Levi: o diagnóstico e o estado são do caso da usina) ela mostra o painel **"Caso desta
-OS"** no lugar das marcações por OS, em três estados (`_caso_da_os`, que nunca levanta): **com caso**, o estado do caso, o
-diagnóstico do ciclo e o link "Abrir o caso" (`/t/performance/etm?caso=<id>`, que abre a gaveta); **sem caso**, "Esta OS
-ainda não está num caso"; **fora** (a cópia do Fracttal, o livro dos casos ou o cadastro sem responder), "O caso não
-respondeu agora", na cor do crítico, e a página segue. O que mudou com isso (tarefa 13 do plano dos casos):
+OS"** no lugar das marcações por OS, em quatro estados (`_caso_da_os`, que nunca levanta): **com caso**, o estado do caso,
+o diagnóstico do ciclo e o link "Abrir o caso" (`/t/performance/etm?caso=<id>`, que abre a gaveta); **de antes** (a OS que
+só está no ciclo 0, aberta e encerrada antes da virada), "Esta OS é de antes dos casos e não entra em nenhum. O caso da
+usina está em <estado>." com o link do caso da usina (M5 da revisão final, 04/12/2026: antes caía no caso da usina como se
+fosse dele); **sem caso**, "Esta OS ainda não está num caso"; **fora** (a cópia do Fracttal, o livro dos casos ou o
+cadastro sem responder), "O caso não respondeu agora", na cor do crítico, com "Recarregue em instantes para ver o caso; o
+restante da página não depende dele.", e a página segue. O que mudou com isso (tarefa 13 do plano dos casos):
 - saíram o `POST /t/performance/etm/os/<nº>/marcar` (o `etm_os_marcar`), o `texto_do_fim`, o `comentar_fim` e o selo
   `_conf` da conferência; as marcações de antes dos casos seguem na linha do tempo da página (`_rotulo_da_marca`) e
   contam na Última atualização;
