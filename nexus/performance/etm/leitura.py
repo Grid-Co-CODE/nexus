@@ -339,6 +339,13 @@ def marcar_uso():
     _EST["usado"] = time.time()
 
 
+def usada_ha(segundos: float, agora: float | None = None) -> bool:
+    """A tela foi usada nos últimos `segundos`? A regra das 2 h mora aqui só: a cópia das filhas dos casos (`filhas.py`)
+    pergunta a mesma coisa em vez de guardar uma segunda hora de uso."""
+    agora = time.time() if agora is None else agora
+    return bool(_EST["usado"]) and agora - _EST["usado"] <= segundos
+
+
 def _tique(app, agora: float | None = None) -> bool:
     agora = time.time() if agora is None else agora
     if not _EST["usado"] or agora - _EST["usado"] > USO_S:
