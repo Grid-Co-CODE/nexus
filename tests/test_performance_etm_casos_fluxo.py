@@ -209,6 +209,27 @@ def test_virada_com_os_ligadas_da_migracao():
     assert c.estado == "con" and c.atual.mudou_em == _brt(6, 10)
 
 
+def test_virada_em_aberto_com_concluida_a_conferir_nao_depende_da_ordem():
+    """R15 (03/12/2026): o Aberto da virada leva também a OS concluída que espera a Performance, para o "Finalizado pela
+    Performance" da resolução chegar nela (spec 6.1). O `migracao` decide o estado no instante da virada: a regra da
+    conclusão não roda nos `os_ligada` dele, senão a concluída gravada primeiro levaria o caso a Em conferência."""
+    aberta = os_("18428", criada="2026-11-10T08:00")
+    concluida = os_("18300", criada="2026-11-02T08:00", status="Concluída", fim="2026-11-20")
+
+    def eventos(ordem):
+        return [ev("migracao", "2026-12-04T03:00:01Z", estado_para="abe"),
+                *(ev("os_ligada", "2026-12-04T03:00:01Z", origem="migracao", os_folio=f) for f in ordem)]
+    for ordem in ([18428, 18300], [18300, 18428]):
+        casos, contas = _montar(eventos(ordem), [aberta, concluida])
+        c = casos[1]
+        assert (c.estado, c.atual.pais, contas["ignorados"]) == ("abe", [str(f) for f in ordem], 0), ordem
+    # a aberta conclui depois da virada: todas as pai concluídas, Em conferência, com as duas no ciclo
+    concluiu = os_("18428", criada="2026-11-10T08:00", status="Concluída", fim="2026-12-05",
+                   atividade="2026-12-05T10:00")
+    c = _montar(eventos([18428, 18300]), [concluiu, concluida])[0][1]
+    assert (c.estado, c.atual.pais, c.atual.mudou_em) == ("con", ["18428", "18300"], _brt(5, 10))
+
+
 def test_virada_em_tratamento_traz_as_filhas_de_antes():
     filhas = {"930": [os_("18320", criada="2026-11-20T08:00")]}
     eventos = [ev("migracao", "2026-12-04T03:00:01Z", estado_para="tra"),

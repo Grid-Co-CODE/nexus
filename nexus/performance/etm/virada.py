@@ -8,15 +8,18 @@ Três peças, separadas de propósito:
 - `planilha` é o ensaio que vai ao Levi ANTES de gravar (spec 9: "a virada roda em modo ensaio e mostra quantos casos e
   em que estado, para o Levi ver"), com a razão de cada caso em português;
 - `gravar` grava o plano: um `migracao` por usina (o estado da virada) e um `os_ligada` por OS do ciclo, num
-  `livro.gravar_com` só, e só uma vez (o livro é para sempre, regra 10 do `nexus/dados/CLAUDE.md`).
+  `livro.gravar_com` só, e só uma vez (o livro é para sempre, regra 10 do `nexus/dados/CLAUDE.md`); `conferir` diz,
+  depois, onde o livro relido diverge do plano (a regra "conferir antes e depois de gravar").
 
 Quem a roda é `ferramentas/etm_virada.py` (`--ensaio` e, só com o OK do Levi, `--gravar`).
 
-As OS que entram em cada ciclo são escolhidas para o `casos.montar` dar de volta o estado do plano em qualquer ordem da
-gravação: no Aberto e no Em tratamento, só as abertas (a regra da conclusão, que roda a cada `os_ligada`, nunca acha uma
-concluída ali); no Em conferência, só as concluídas que seguem abertas para a Performance (a regra só mexe em Aberto e Em
-tratamento). A filha que também está na cópia de ETM (o "Criar OS filha" feito na própria ETM) não é OS pai, a mesma
-regra do `casos._filhas_conhecidas`: vai ao caso pela pai.
+As OS de cada ciclo: no Aberto e no Em tratamento, as abertas e, depois delas, as concluídas que seguem abertas para a
+Performance (R15, revisão de 03/12/2026: fora do ciclo, o "Finalizado pela Performance" que a resolução grava nas OS do
+ciclo, spec 6.1, nunca chegaria nelas, e o Finalizar em lote sai da tela, spec 6.2: ficariam pendentes para sempre); no Em
+conferência, só essas concluídas; no Resolvido, nenhuma. A finalizada e a cancelada ficam no ciclo 0. O `casos.montar` dá
+de volta o estado do plano em qualquer ordem da gravação porque o `os_ligada` da virada não roda a regra da conclusão (o
+`estado_para` do `migracao` é que vale no instante da virada). A filha que também está na cópia de ETM (o "Criar OS
+filha" feito na própria ETM) não é OS pai, a mesma regra do `casos._filhas_conhecidas`: vai ao caso pela pai.
 """
 from datetime import datetime, timezone
 from io import BytesIO
@@ -32,6 +35,7 @@ ESTADOS_DA_VIRADA = ("abe", "tra", "con", "res")     # os que a virada dá (Suge
 CAB_CASOS = ("Usina", "Estado", "OS no ciclo", "Data da conclusão", "Por quê", "usina_id")
 CAB_SEM = ("OS", "Usina no Fracttal", "Código do ativo")
 SEM_LIGACAO = "OS sem ligação (não viram caso)"
+SEM_FOLIO = "OS sem número (não viram caso)"
 
 
 def _txt(v) -> str:
@@ -73,17 +77,21 @@ def _caso(uid: int, lista: list[dict], marcas: dict, filhas: dict, ligada_por: s
         return [_folio(o.get("os")) for o in os_]
     abertas = [o for o in lista if _txt(o.get("status")) not in (CONCLUIDA, CANCELADA)]
     concluidas = [o for o in lista if _txt(o.get("status")) == CONCLUIDA]
+    pend = [(o, _pendente(marcas.get(_folio(o.get("wid"))) or {})) for o in concluidas]
+    a_conferir = [o for o, motivo in pend if motivo]
     data = None
     if abertas:
-        ciclo = abertas
+        ciclo = abertas + a_conferir          # as abertas primeiro (R15)
         com_filha = [o for o in abertas if filhas.get(_folio(o.get("wid")))]
         estado = "tra" if com_filha else "abe"
         por = _no_plural(folios(abertas), "aberta no Fracttal", "abertas no Fracttal")
         if com_filha:
             por += f"; com OS filha na {_lista(folios(com_filha))}"
+        if a_conferir:
+            n = len(a_conferir)
+            por += f"; e {n} {'concluída' if n == 1 else 'concluídas'} a conferir (OS {', '.join(folios(a_conferir))})"
     else:
-        pend = [(o, _pendente(marcas.get(_folio(o.get("wid"))) or {})) for o in concluidas]
-        ciclo = [o for o, motivo in pend if motivo]
+        ciclo = a_conferir
         if ciclo:
             estado = "con"
             por = f"Tudo concluído no Fracttal; {'aberta' if len(ciclo) == 1 else 'abertas'} para a Performance: " + \
@@ -105,7 +113,7 @@ def planejar(oss: list[dict], marcas_por_os: dict[str, dict], filhas: dict[str, 
              usina_da_os: Callable[[dict], tuple[int | None, str | None]]) -> dict:
     """`{"casos": [{"usina_id", "estado", "oss" (folios do ciclo, em ordem), "data_id_conclusao", "por", "ligada_por",
     "wids" ({folio: wid})}], "sem_ligacao": [folio], "sem_ligacao_onde": {folio: {"usina", "codigo"}}, "contas":
-    {estado: casos}}`.
+    {estado: casos, "sem_folio": OS sem nº}}`.
 
     `marcas_por_os` é o `marcas.estado(...)` (chave: o `wid` como texto); `filhas`, a cópia das filhas (chave: o `wid` da
     pai). A OS que não liga não vira caso e vai ao "Sem ligação" (regra 4: não liga = vazio + conta). A mesma cópia em
@@ -114,10 +122,13 @@ def planejar(oss: list[dict], marcas_por_os: dict[str, dict], filhas: dict[str, 
     sao_filhas = _filhas_conhecidas(filhas)
     por_usina: dict[int, list[dict]] = {}
     ligada_por: dict[int, str] = {}
-    sem, onde, vistos = [], {}, set()
+    sem, onde, vistos, sem_folio = [], {}, set(), 0
     for o in sorted(oss, key=lambda x: _inteiro(x.get("os")) or 0):
         f = _folio(o.get("os"))
-        if not f or f in vistos or f in sao_filhas:
+        if not f:
+            sem_folio += 1                    # regra 4: não liga = vazio + conta (a dobra também a deixa de fora)
+            continue
+        if f in vistos or f in sao_filhas:
             continue
         vistos.add(f)
         uid, por = usina_da_os(o)
@@ -130,7 +141,7 @@ def planejar(oss: list[dict], marcas_por_os: dict[str, dict], filhas: dict[str, 
         ligada_por.setdefault(uid, _txt(por))
     casos = [_caso(uid, por_usina[uid], marcas_por_os or {}, filhas, ligada_por[uid]) for uid in sorted(por_usina)]
     return {"casos": casos, "sem_ligacao": sem, "sem_ligacao_onde": onde,
-            "contas": {e: sum(c["estado"] == e for c in casos) for e in ESTADOS_DA_VIRADA}}
+            "contas": {**{e: sum(c["estado"] == e for c in casos) for e in ESTADOS_DA_VIRADA}, "sem_folio": sem_folio}}
 
 
 def planilha(plano: dict, nome_da_usina: Callable[[int], str]) -> bytes:
@@ -169,9 +180,41 @@ def planilha(plano: dict, nome_da_usina: Callable[[int], str]) -> bytes:
         ws.append([NOME[e], plano["contas"].get(e, 0)])
     ws.append(["Total de casos", len(plano["casos"])])
     ws.append([SEM_LIGACAO, len(plano["sem_ligacao"])])
+    ws.append([SEM_FOLIO, plano["contas"].get("sem_folio", 0)])
     buf = BytesIO()
     wb.save(buf)
     return buf.getvalue()
+
+
+def ja_rodou(eventos: list[dict]) -> str:
+    """"A virada já rodou em DD/MM" (o 1º `migracao` do livro, dia de Brasília), ou "" se não rodou. A mesma frase na
+    recusa do `gravar` e no aviso do ensaio."""
+    feitas = [e for e in eventos if _txt(e.get("evento")) == "migracao"]
+    if not feitas:
+        return ""
+    horas = [h for h in (_hora(e.get("registrado_em"), timezone.utc) for e in feitas) if h]
+    return "A virada já rodou" + (f" em {min(horas).astimezone(BRT):%d/%m}" if horas else "")
+
+
+def conferir(plano: dict, casos: dict, nome_da_usina: Callable[[int], str] | None = None) -> list[str]:
+    """Onde o livro relido, dobrado pelo `casos.montar`, diverge do plano: o estado e as OS do ciclo de cada usina, e o
+    caso que o plano não tem. Vazia = o que ficou gravado é o que o Levi aprovou no ensaio."""
+    nome = nome_da_usina or (lambda uid: f"Usina {uid}")
+
+    def com(oss):
+        return f"com {', '.join(oss)}" if oss else "sem OS"
+    out, planejadas = [], {c["usina_id"]: c for c in plano["casos"]}
+    for uid, c in planejadas.items():
+        caso = casos.get(uid)
+        quem, plano_diz = f"{nome(uid)} ({uid})", f"o plano dá {NOME[c['estado']]} {com(c['oss'])}"
+        if caso is None:
+            out.append(f"{quem}: {plano_diz}; o livro não tem o caso")
+        elif (caso.estado, list(caso.atual.pais)) != (c["estado"], c["oss"]):
+            out.append(f"{quem}: {plano_diz}; o livro dá {NOME.get(caso.estado, caso.estado)} {com(caso.atual.pais)}")
+    for uid in sorted(set(casos) - set(planejadas)):
+        out.append(f"{nome(uid)} ({uid}): o livro tem o caso em {NOME.get(casos[uid].estado, casos[uid].estado)} e o "
+                   "plano não")
+    return out
 
 
 def gravar(plano: dict) -> int:
@@ -185,10 +228,9 @@ def gravar(plano: dict) -> int:
     agora = datetime.now(timezone.utc)
 
     def faz(eventos: list[dict]) -> list[dict]:
-        feitas = [e for e in eventos if _txt(e.get("evento")) == "migracao"]
-        if feitas:
-            horas = [h for h in (_hora(e.get("registrado_em"), timezone.utc) for e in feitas) if h]
-            raise AC.Recusada("A virada já rodou" + (f" em {min(horas).astimezone(BRT):%d/%m}" if horas else ""))
+        ja = ja_rodou(eventos)
+        if ja:
+            raise AC.Recusada(ja)
         novas = []
         for c in plano["casos"]:
             base = {"usina_id": c["usina_id"], "usina_ligada_por": c.get("ligada_por") or "", "ciclo": 1,

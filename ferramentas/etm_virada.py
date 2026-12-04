@@ -7,7 +7,12 @@ servidor). Imprime só contagens. A regra: seção 9 de docs/superpowers/specs/2
                                                              virada no livro `nexus_etm_casos` (uma vez só)
 
 PARADA OBRIGATÓRIA: o ensaio vai ao Levi, com a planilha anexada, e o `--gravar` só roda com o OK dele (é dado novo no
-banco, e o livro é para sempre: regra 10 do `nexus/dados/CLAUDE.md`). A 2ª virada é recusada pelo próprio `gravar`.
+banco, e o livro é para sempre: regra 10 do `nexus/dados/CLAUDE.md`). A 2ª virada é recusada pelo próprio `gravar`, e o
+ensaio já avisa na 1ª linha ("A virada já rodou em DD/MM; o --gravar vai recusar").
+
+Conferir antes e depois de gravar (regra do projeto): depois de gravar, o `--gravar` relê o livro, dobra pelo
+`casos.montar` com as mesmas cópias e compara usina a usina com o plano; cada divergência sai numa linha, e a ferramenta
+termina com erro (código 1).
 
 O `--gravar` não grava com aviso: a filha que não veio (o Fracttal recusou) faria um Em tratamento virar Aberto, e os
 setores que não vieram mudam quais OS a cópia de ETM tem. O plano errado ficaria para sempre no livro; o ensaio mostra o
@@ -29,11 +34,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 FUNDO = "fundo:nexus-etm-virada"
 
 
-def preparar(app) -> tuple[dict, Callable[[int], str], list[str]]:
-    """`(plano, nome_da_usina, avisos)` com o Fracttal relido agora. Levanta `RuntimeError` quando falta uma fonte inteira
-    (as OS de ETM, o livro das marcações, o cadastro): sem ela o plano mentiria."""
+def preparar(app) -> dict:
+    """`{"plano", "nome_da_usina", "usina_da_os", "avisos", "ja_rodou"}` com o Fracttal relido agora. Levanta
+    `RuntimeError` quando falta uma fonte inteira (as OS de ETM, o livro das marcações, o cadastro): sem ela o plano
+    mentiria."""
     from nexus.casca import fracttal_conta
-    from nexus.performance.etm import filhas, leitura, marcas, retrato, virada
+    from nexus.performance.etm import filhas, leitura, livro, marcas, retrato, virada
     from nexus.performance.etm.casos import CANCELADA, CONCLUIDA, _inteiro
 
     t0 = time.time()
@@ -65,6 +71,10 @@ def preparar(app) -> tuple[dict, Callable[[int], str], list[str]]:
             return f"Usina {uid}"
 
     avisos = []
+    lv = livro.ler(forcar=True)
+    if not lv.get("lido_em") or lv.get("erro"):
+        avisos.append(f"o livro dos casos não respondeu ({lv.get('erro')}): não dá para saber se a virada já rodou")
+    ja = virada.ja_rodou(lv.get("eventos") or [])
     if d.get("erro_setores"):
         avisos.append(f"os setores não vieram ({d['erro_setores']}): a cópia de ETM pode ter OS a menos")
     abertas = [o for o in d["os"] if str(o.get("status") or "") not in (CONCLUIDA, CANCELADA)
@@ -78,23 +88,37 @@ def preparar(app) -> tuple[dict, Callable[[int], str], list[str]]:
     if fd.get("erro"):
         avisos.append(f"filhas: {fd['erro']}")
     plano = virada.planejar(d["os"], marcas.estado(lm["eventos"]), fd["filhas"], usina_da_os)
-    return plano, nome_da_usina, avisos
+    return {"plano": plano, "nome_da_usina": nome_da_usina, "usina_da_os": usina_da_os, "avisos": avisos,
+            "ja_rodou": f"{ja}; o --gravar vai recusar" if ja else ""}
+
+
+def conferir_depois(plano: dict, usina_da_os: Callable, nome_da_usina: Callable[[int], str]) -> list[str]:
+    """O livro relido agora (sem a cópia de 60 s), dobrado com as mesmas cópias do Fracttal do plano, contra o plano."""
+    from nexus.performance.etm import casos, filhas, leitura, livro, virada
+    lv = livro.ler(forcar=True)
+    if not lv.get("lido_em") or lv.get("erro"):
+        return [f"não consegui reler o livro dos casos depois de gravar ({lv.get('erro')}): confira antes de seguir"]
+    fd = filhas.dados()
+    feitos, _contas = casos.montar(lv["eventos"], leitura.dados()["os"], fd["filhas"], fd["ligadas"], usina_da_os)
+    return virada.conferir(plano, feitos, nome_da_usina)
 
 
 def rodar(app, *, ensaio: str | None = None, gravar: bool = False) -> dict:
-    """O ensaio (a planilha em `ensaio`) e/ou a gravação. Devolve as contas."""
+    """O ensaio (a planilha em `ensaio`) e/ou a gravação, conferida depois (`divergencias`). Devolve as contas."""
     from nexus.performance.etm import virada
     with app.app_context():
-        plano, nome, avisos = preparar(app)
-        rel = {"contas": plano["contas"], "casos": len(plano["casos"]), "sem_ligacao": len(plano["sem_ligacao"]),
-               "avisos": avisos}
+        p = preparar(app)
+        plano, avisos = p["plano"], p["avisos"]
+        rel = {"ja_rodou": p["ja_rodou"], "contas": plano["contas"], "casos": len(plano["casos"]),
+               "sem_ligacao": len(plano["sem_ligacao"]), "avisos": avisos}
         if ensaio:
-            Path(ensaio).write_bytes(virada.planilha(plano, nome))
+            Path(ensaio).write_bytes(virada.planilha(plano, p["nome_da_usina"]))
             rel.update(planilha=str(Path(ensaio).resolve()), ensaio="planejado com o dado real; nada gravado no banco")
         if gravar:
             if avisos:
                 raise RuntimeError(f"não gravo a virada com aviso ({'; '.join(avisos)}): rode o --ensaio de novo")
             rel["gravados"] = virada.gravar(plano)
+            rel["divergencias"] = conferir_depois(plano, p["usina_da_os"], p["nome_da_usina"])
     return rel
 
 
@@ -109,7 +133,13 @@ def main(argv=None) -> None:
     from nexus.casca import fracttal_conta
     fracttal_conta.ligar()          # o porteiro neste processo (o servidor liga no `servir.py`; aqui, à mão)
     rel = rodar(create_app(), ensaio=args.ensaio, gravar=args.gravar)
+    if rel["ja_rodou"]:
+        print(rel["ja_rodou"])          # antes de tudo: quem lê o ensaio vê na 1ª linha que o --gravar não vai rodar
     print(json.dumps(rel, ensure_ascii=False, indent=1, default=str))
+    for d in rel.get("divergencias") or []:
+        print(f"DIVERGE: {d}")
+    if rel.get("divergencias"):
+        sys.exit(1)
 
 
 if __name__ == "__main__":

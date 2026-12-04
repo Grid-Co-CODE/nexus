@@ -72,22 +72,29 @@ def _valores(wb) -> str:
 # ── o plano (spec 9) ──────────────────────────────────────────────────────────────────────────────────────────────────
 def test_aberta_vira_aberto():
     plano = _plano([_aberta("18428", "Alfa", 501),
-                    # a concluída da mesma usina fica fora do ciclo: no ciclo, só as abertas
-                    _concluida("18400", "Alfa", 500)])
+                    # R15: a concluída que espera a Performance entra no ciclo, DEPOIS das abertas (senão o finalizado
+                    # que a resolução grava nas OS do ciclo, spec 6.1, nunca chegaria nela); a finalizada e a cancelada,
+                    # não (ficam no ciclo 0)
+                    _concluida("18400", "Alfa", 500), _concluida("18401", "Alfa", 503), _cancelada("18402", "Alfa", 504)],
+                   {"503": _marca(finalizado=True)})
     c = _caso(plano, 1)
-    assert (c["estado"], c["oss"], c["data_id_conclusao"]) == ("abe", ["18428"], None)
-    assert "18428" in c["por"] and "aberta" in c["por"]
-    assert plano["contas"] == {"abe": 1, "tra": 0, "con": 0, "res": 0} and plano["sem_ligacao"] == []
+    assert (c["estado"], c["oss"], c["data_id_conclusao"]) == ("abe", ["18428", "18400"], None)
+    assert c["por"] == "OS 18428 aberta no Fracttal; e 1 concluída a conferir (OS 18400)"
+    assert plano["contas"] == {"abe": 1, "tra": 0, "con": 0, "res": 0, "sem_folio": 0} and plano["sem_ligacao"] == []
 
 
 def test_aberta_com_filha_vira_tratamento():
     filha = os_("18450", criada="2026-11-12T08:00")
-    plano = _plano([_aberta("18431", "Alfa", 502), _aberta("18428", "Alfa", 501),
+    plano = _plano([_aberta("18431", "Alfa", 502), _aberta("18428", "Alfa", 501), _concluida("18300", "Alfa", 701),
+                    _concluida("18310", "Alfa", 711),
                     # o "Criar OS filha" feito na própria ETM cai também na cópia de ETM: é filha, não outra OS pai
                     _aberta("18450", "Alfa", 601)], filhas_={"501": [filha]})
     c = _caso(plano, 1)
-    assert (c["estado"], c["oss"], c["data_id_conclusao"]) == ("tra", ["18428", "18431"], None)
-    assert "filha" in c["por"] and plano["sem_ligacao"] == []
+    # as abertas primeiro, depois as concluídas a conferir (mesmo com o nº menor)
+    assert (c["estado"], c["oss"], c["data_id_conclusao"]) == ("tra", ["18428", "18431", "18300", "18310"], None)
+    assert c["por"] == ("OS 18428 e 18431 abertas no Fracttal; com OS filha na 18428; e 2 concluídas a conferir "
+                        "(OS 18300, 18310)")
+    assert plano["sem_ligacao"] == []
     # sem filha na cópia, a mesma usina é só Aberto
     assert _caso(_plano([_aberta("18428", "Alfa", 501)], filhas_={"999": [filha]}), 1)["estado"] == "abe"
 
@@ -121,7 +128,17 @@ def test_tudo_finalizado_vira_resolvido_com_a_data():
     c = _caso(_plano(oss, marcas), 4)
     assert (c["estado"], c["oss"], c["data_id_conclusao"]) == ("res", [], 20261126)
     assert "26/11/2026" in c["por"]
-    assert _plano(oss, marcas)["contas"] == {"abe": 0, "tra": 0, "con": 0, "res": 1}
+    assert _plano(oss, marcas)["contas"] == {"abe": 0, "tra": 0, "con": 0, "res": 1, "sem_folio": 0}
+
+
+def test_os_sem_numero_entra_na_conta():
+    # R16 (regra 4: não liga = vazio + conta): a OS sem nº, ou com letra, não vira caso nem some calada
+    oss = [_aberta("18428", "Alfa", 501), _aberta("", "Beta", 502), _aberta("OS-A", "Gama", 503)]
+    plano = _plano(oss)
+    assert [c["usina_id"] for c in plano["casos"]] == [1] and plano["contas"]["sem_folio"] == 2
+    wb = load_workbook(io.BytesIO(virada.planilha(plano, NOMES.get)))
+    contas = {linha[0]: linha[1] for linha in wb["Contas"].iter_rows(min_row=2, values_only=True)}
+    assert contas["OS sem número (não viram caso)"] == 2
 
 
 def test_cancelada_nao_conta_como_aberta():
@@ -150,19 +167,20 @@ def test_sem_ligacao_vai_para_a_aba_propria():
 
 
 def test_planilha_abre_no_openpyxl():
-    plano = _plano([_aberta("18428", "Alfa", 501), _concluida("18300", "Beta", 701),
+    plano = _plano([_aberta("18428", "Alfa", 501), _concluida("18400", "Alfa", 500), _concluida("18300", "Beta", 701),
                     _concluida("18330", "Delta", 731, fim="2026-11-26")], {"731": _marca(finalizado=True)})
     wb = load_workbook(io.BytesIO(virada.planilha(plano, NOMES.get)))
     assert wb.sheetnames == ["Casos", "Sem ligação", "Contas"]
     casos = list(wb["Casos"].iter_rows(values_only=True))
     assert casos[0] == ("Usina", "Estado", "OS no ciclo", "Data da conclusão", "Por quê", "usina_id")
-    assert [linha[:4] for linha in casos[1:]] == [("Usina Alfa", "Aberto", "18428", None),
+    assert [linha[:4] for linha in casos[1:]] == [("Usina Alfa", "Aberto", "18428, 18400", None),
                                                   ("Usina Beta", "Em conferência", "18300", None),
                                                   ("Usina Delta", "Resolvido", None, datetime(2026, 11, 26))]
     assert [linha[5] for linha in casos[1:]] == [1, 2, 4] and all(linha[4] for linha in casos[1:])
     contas = list(wb["Contas"].iter_rows(values_only=True))
     assert contas == [("Estado", "Casos"), ("Aberto", 1), ("Em tratamento", 0), ("Em conferência", 1),
-                      ("Resolvido", 1), ("Total de casos", 3), ("OS sem ligação (não viram caso)", 0)]
+                      ("Resolvido", 1), ("Total de casos", 3), ("OS sem ligação (não viram caso)", 0),
+                      ("OS sem número (não viram caso)", 0)]
     # nenhum nome de pessoa (o responsável da OS, "Pessoa A", está na cópia do Fracttal)
     assert "Pessoa A" not in _valores(wb)
 
@@ -170,14 +188,16 @@ def test_planilha_abre_no_openpyxl():
 # ── a gravação ────────────────────────────────────────────────────────────────────────────────────────────────────────
 def _historia():
     """Uma usina em cada estado, com os dois casos do Task 4 que a dobra podia errar pela ordem da gravação: uma OS
-    concluída e uma aberta (Aberto) e duas concluídas sem o finalizado (Em conferência)."""
-    oss = [_concluida("18400", "Alfa", 500), _aberta("18428", "Alfa", 501),
+    concluída a conferir e uma aberta (Aberto, as duas no ciclo: R15) e duas concluídas sem o finalizado (Em conferência).
+    A finalizada da Alfa fica fora do ciclo."""
+    oss = [_concluida("18400", "Alfa", 500), _aberta("18428", "Alfa", 501), _concluida("18401", "Alfa", 503),
            _concluida("18301", "Beta", 702), _concluida("18300", "Beta", 701),
-           _aberta("18320", "Gama", 721),
+           _aberta("18320", "Gama", 721), _concluida("18321", "Gama", 722),
            _concluida("18330", "Delta", 731, fim="2026-11-26"),
            _cancelada("18344", "Teta", 745, fim="2026-11-07"),
            _aberta("18499", "Zeta", 799)]
-    return oss, {"731": _marca(finalizado=True)}, {"721": [os_("18450", criada="2026-11-12T08:00")]}
+    return (oss, {"731": _marca(finalizado=True), "503": _marca(finalizado=True)},
+            {"721": [os_("18450", criada="2026-11-12T08:00")]})
 
 
 def test_gravar_e_montar_concordam(banco):  # noqa: F811
@@ -188,12 +208,13 @@ def test_gravar_e_montar_concordam(banco):  # noqa: F811
     assert virada.planejar(list(reversed(oss)), marcas, fil, _liga) == plano
     assert virada.gravar(plano) == 5
     eventos = livro._reler()["eventos"]
-    assert sorted((e["evento"], C._folio(e.get("os_folio"))) for e in eventos if e["evento"] == "os_ligada") == \
-        [("os_ligada", "18300"), ("os_ligada", "18301"), ("os_ligada", "18320"), ("os_ligada", "18428")]
+    assert [C._folio(e.get("os_folio")) for e in eventos if e["evento"] == "os_ligada"] == \
+        ["18428", "18400", "18300", "18301", "18320", "18321"]
     assert sum(e["evento"] == "migracao" for e in eventos) == 5
     # a virada é do sistema: sem pessoa e sem texto (regra 8), origem "migracao"
     assert all(e["origem"] == "migracao" and not e.get("pessoa_hmac") and not e.get("dados_cifrados") for e in eventos)
-    assert {C._folio(e.get("os_id")) for e in eventos if e["evento"] == "os_ligada"} == {"501", "701", "702", "721"}
+    assert {C._folio(e.get("os_id")) for e in eventos if e["evento"] == "os_ligada"} == \
+        {"501", "500", "701", "702", "721", "722"}
     casos, contas = C.montar(eventos, oss, fil, {}, _liga)
     assert set(casos) == {1, 2, 3, 4, 5} and contas["sem_ligacao"] == 1 and contas["ignorados"] == 0
     for p in plano["casos"]:
@@ -201,6 +222,7 @@ def test_gravar_e_montar_concordam(banco):  # noqa: F811
         assert (c.estado, c.atual.pais, c.atual.origem, len(c.ciclos)) == (p["estado"], p["oss"], "migracao", 1)
     assert casos[4].atual.resolvido_em == datetime(2026, 11, 26, tzinfo=BRT) and casos[4].atual.resolvido_por == "migracao"
     assert casos[3].atual.filhas == {"18320": ["18450"]}
+    assert virada.conferir(plano, casos) == []
 
 
 def test_virada_nao_roda_duas_vezes(banco):  # noqa: F811
@@ -258,12 +280,14 @@ def test_linha_de_comando_ensaio_nao_grava_e_gravar_grava(app, linha, tmp_path):
     saida = tmp_path / "ensaio.xlsx"
     rel = cli.rodar(app, ensaio=str(saida))
     # sem o finalizado nas marcações (o livro está vazio), a Delta também fica Em conferência
-    assert rel["contas"] == {"abe": 1, "tra": 1, "con": 2, "res": 1} and rel["sem_ligacao"] == 1 and not rel["avisos"]
+    assert rel["contas"] == {"abe": 1, "tra": 1, "con": 2, "res": 1, "sem_folio": 0} and rel["sem_ligacao"] == 1
+    assert not rel["avisos"] and not rel["ja_rodou"]
     assert sorted(est["pedidos"]) == [501, 721]                # as filhas só das OS abertas que ligam a uma usina
     assert load_workbook(saida).sheetnames == ["Casos", "Sem ligação", "Contas"]
     assert livro._reler()["eventos"] == []                      # o ensaio não grava nada no banco
     rel = cli.rodar(app, gravar=True)
-    assert rel["gravados"] == 5
+    # gravou e conferiu: o livro relido, dobrado com as mesmas cópias, dá a cada usina o estado do plano
+    assert rel["gravados"] == 5 and rel["divergencias"] == []
     assert sum(e["evento"] == "migracao" for e in livro._reler()["eventos"]) == 5
 
 
@@ -275,3 +299,43 @@ def test_linha_de_comando_nao_grava_com_aviso(app, linha, tmp_path):
     with pytest.raises(RuntimeError, match="aviso"):
         cli.rodar(app, gravar=True)
     assert livro._reler()["eventos"] == []
+
+
+def _main(monkeypatch, app, argv):
+    """O `main` da ferramenta com o app do teste no lugar do `create_app` (o `.env` do servidor) e sem ligar o porteiro
+    (ele embrulharia o `Session.send` da suíte inteira)."""
+    import nexus
+    from ferramentas import etm_virada
+    from nexus.casca import fracttal_conta
+    monkeypatch.setattr(nexus, "create_app", lambda: app)
+    monkeypatch.setattr(fracttal_conta, "ligar", lambda: None)
+    etm_virada.main(argv)
+
+
+def test_linha_de_comando_confere_depois_de_gravar(app, linha, monkeypatch, capsys):
+    # R16 (conferir antes e depois de gravar): o que foi gravado sai diferente do plano (aqui, dublado: a Alfa gravada
+    # como Resolvido) e a ferramenta diz cada divergência e sai com erro
+    de_verdade = virada.gravar
+
+    def gravar_torto(plano):
+        torto = {**plano, "casos": [dict(c, estado="res", oss=[], data_id_conclusao=20261120) if c["usina_id"] == 1
+                                    else c for c in plano["casos"]]}
+        return de_verdade(torto)
+    monkeypatch.setattr(virada, "gravar", gravar_torto)
+    with pytest.raises(SystemExit) as saida:
+        _main(monkeypatch, app, ["--gravar"])
+    assert saida.value.code == 1
+    texto = capsys.readouterr().out
+    assert "Usina Alfa (1): o plano dá Aberto com 18428, 18400, 18401; o livro dá Resolvido sem OS" in texto
+    assert "Usina Beta" not in texto.split("}")[-1]           # só a que divergiu, depois das contas
+
+
+def test_ensaio_avisa_quando_a_virada_ja_rodou(app, linha, monkeypatch, capsys, tmp_path):
+    livro.gravar_com(lambda antes: [livro.novo_evento(None, usina_id=9, usina_ligada_por="teste", ciclo=1,
+                                                      evento="migracao", origem="migracao", quem=None,
+                                                      quando=datetime(2026, 12, 4, 3, 0, tzinfo=timezone.utc),
+                                                      estado_para="res", data_id_conclusao=20261101)])
+    _main(monkeypatch, app, ["--ensaio", str(tmp_path / "ensaio.xlsx")])
+    texto = capsys.readouterr().out
+    assert texto.splitlines()[0] == "A virada já rodou em 04/12; o --gravar vai recusar"
+    assert (tmp_path / "ensaio.xlsx").exists()                # o ensaio sai assim mesmo

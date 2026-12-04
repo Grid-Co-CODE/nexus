@@ -309,10 +309,16 @@ class _Dobra:
             # sozinho, sem `os_ligada` junto: R11) não muda nada: soma `ignorados`
             vale = est in ANDAMENTO and self._poe_pai(cic, f)
             if vale:
+                da_virada = _txt(e.get("origem")) == "migracao"
                 criada = _hora((self.cartao.get(f) or {}).get("criada_iso"), BRT)
-                if _txt(e.get("origem")) == "migracao" and cic.origem == "migracao" and criada:
+                if da_virada and cic.origem == "migracao" and criada:
                     cic.aberto_em = min(cic.aberto_em, criada)     # o ciclo da virada começa na OS mais antiga dele
-                self._conclusao(cic, q)
+                # Na virada, quem diz o estado é o `estado_para` do `migracao`: o Aberto dela leva também as concluídas
+                # que esperam a Performance (R15, 03/12/2026), e a regra rodada a cada `os_ligada` dependeria da ordem
+                # da gravação (a concluída gravada primeiro levaria o caso a Em conferência). A conclusão de verdade da
+                # aberta, depois da virada, move o caso pelo passo `os_concluida` dela.
+                if not da_virada:
+                    self._conclusao(cic, q)
         elif t == "os_desligada":
             vale = est in ANDAMENTO
             if vale and f in cic.pais:
