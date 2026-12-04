@@ -1,0 +1,231 @@
+"""O que a tela dos casos de ETM mostra (Levi, 03/12/2026): o cartão, as colunas, o parecer, a conta e os filtros.
+A vista é pura: os testes montam o Retrato e os casos à mão, sem livro, sem Flask e sem rede. Dados de exemplo."""
+from datetime import date, datetime, timedelta, timezone
+
+from nexus.performance.etm import casos as c, fluxo, vista
+from nexus.performance.etm.retrato import Retrato
+from tests.etm_casos_apoio import os_
+
+BRT = timezone(timedelta(hours=-3))
+HOJE = date(2026, 12, 3)
+
+
+def _h(dia: str, hora="12:00") -> datetime:
+    return datetime.fromisoformat(f"{dia}T{hora}").replace(tzinfo=BRT)
+
+
+def _ciclo(estado="abe", *, origem="fracttal", aberto="2026-12-01", mudou=None, pais=(), etms=(), **k) -> c.Ciclo:
+    return c.Ciclo(n=1, aberto_em=_h(aberto), origem=origem, estado=estado, mudou_em=_h(mudou or aberto),
+                   pais=list(pais), etms=list(etms), **k)
+
+
+def _caso(uid=1, ciclos=None) -> c.Caso:
+    return c.Caso(caso_id=f"caso{uid}", usina_id=uid, ciclos=ciclos or [_ciclo()])
+
+
+def _retrato(oss=None, etms=None, usinas=None) -> Retrato:
+    nomes = usinas or {1: ("Usina Alfa", "Cliente X"), 2: ("Usina Beta", "Cliente Y")}
+    return Retrato(casos={}, contas={}, oss=oss or {}, etms_da_usina=etms or {},
+                   usina=lambda uid: dict(zip(("usina", "cliente"), nomes.get(uid, (f"Usina {uid}", "")))), lido=True, filhas_lidas=True,
+                   virada=True, erro="")
+
+
+def _cartao(caso, r=None, textos=None, hoje=HOJE):
+    return vista.cartao(caso, r or _retrato(), textos or {}, hoje)
+
+
+def test_cartao_sugerido_pela_pessoa():
+    cic = _ciclo("sug", origem="pessoa", apontado_id="e1")
+    k = _cartao(_caso(ciclos=[cic]), textos={"e1": {"texto": "Sem leitura há dois dias"}})
+    assert (k["estado"], k["os_topo"], k["sinal"], k["sinal_palavra"]) == ("sug", "Sem OS", "info", "Apontado")
+    assert (k["regra"], k["origem"], k["frase"], k["n_os"], k["voltou"]) == ("Apontado", "Pessoa",
+                                                                           "Sem leitura há dois dias", 0, 0)
+    assert (k["usina"], k["cliente"], k["caso_id"]) == ("Usina Alfa", "Cliente X", "caso1")
+    assert k["responsavel"] == ""
+
+
+def test_cartao_aberto_com_os_e_sem_os():
+    r = _retrato(oss={"18430": os_(18430, titulo="Corretiva antiga", responsavel="Pessoa A"),
+                      "18431": os_(18431, titulo="Trocar o modem", responsavel="Pessoa B")}, etms={1: ["ETM 01"]})
+    k = _cartao(_caso(ciclos=[_ciclo("abe", pais=["18430", "18431"])]), r)
+    assert (k["os_topo"], k["sinal"], k["sinal_palavra"], k["regra"], k["origem"]) == (
+        "OS 18431", "ale", "Em OS", "OS do Fracttal", "Fracttal")
+    assert (k["frase"], k["responsavel"], k["n_os"], k["etm"]) == ("Trocar o modem", "Pessoa B", 2, "ETM 01")
+    s = _cartao(_caso(ciclos=[_ciclo("abe")]), r)
+    assert (s["os_topo"], s["sinal"], s["sinal_palavra"], s["frase"]) == ("Sem OS", "info", "Sem OS", "Sem OS no ciclo")
+    for estado in ("tra", "con"):
+        assert _cartao(_caso(ciclos=[_ciclo(estado, pais=["18431"])]), r)["sinal_palavra"] == "Em OS"
+
+
+def test_cartao_resolvido_e_descartado():
+    pessoa = _ciclo("res", origem="pessoa", pais=["1"], mudou="2026-11-20", resolvido_em=_h("2026-11-20"),
+                    resolvido_por="pessoa")
+    k = _cartao(_caso(ciclos=[pessoa]))
+    assert (k["sinal"], k["sinal_palavra"], k["quando"], k["frase"]) == (
+        "ok", "Normal", "em 20/11", "Resolvido em 20/11 pelo analista")
+    antigo = _ciclo("res", origem="migracao", pais=["1"], resolvido_em=_h("2026-11-05"), resolvido_por="migracao")
+    m = _cartao(_caso(ciclos=[antigo]))
+    assert (m["frase"], m["regra"], m["origem"]) == ("Resolvido em 05/11 (antes dos casos)", "Antes dos casos", "Virada")
+    d = _cartao(_caso(ciclos=[_ciclo("des", origem="pessoa")]))
+    assert (d["sinal"], d["sinal_palavra"]) == ("des", "Descartado")
+
+
+def test_etm_segue_a_cadeia_da_spec():
+    oss = {"1": os_(1) | {"codigo": "ETM 02"}, "2": os_(2) | {"codigo": "ETM 99"}}
+    # 1) as etms do ciclo
+    assert _cartao(_caso(ciclos=[_ciclo(etms=["ETM 03"])]), _retrato(oss, {1: ["ETM 01", "ETM 02"]}))["etm"] == "ETM 03"
+    # 2) os códigos das OS pai que são ETM da usina (a ETM 99 não é)
+    r = _retrato(oss, {1: ["ETM 01", "ETM 02"]})
+    assert _cartao(_caso(ciclos=[_ciclo(pais=["1", "2"])]), r)["etm"] == "ETM 02"
+    # 3) a única ETM da usina no Fracttal
+    assert _cartao(_caso(ciclos=[_ciclo()]), _retrato(oss, {1: ["ETM 01"]}))["etm"] == "ETM 01"
+    # 4) nenhuma (ou duas sem escolha)
+    for etms in ({}, {1: ["ETM 01", "ETM 02"]}):
+        assert _cartao(_caso(ciclos=[_ciclo()]), _retrato(oss, etms))["etm"] == "ETM sem cadastro no Fracttal"
+
+
+def test_quando_conta_no_dia_de_brasilia():
+    # 01:30 UTC de 04/12 = 22:30 de 03/12 em Brasília: é de hoje (03/12), não de amanhã
+    cic = _ciclo("abe", mudou="2026-12-03")
+    cic.mudou_em = datetime(2026, 12, 4, 1, 30, tzinfo=timezone.utc)
+    k = _cartao(_caso(ciclos=[cic]))
+    assert (k["novo_hoje"], k["quando"], k["quando_mal"]) == (True, "hoje", False)
+    assert _cartao(_caso(ciclos=[_ciclo(mudou="2026-12-02")]))["quando"] == "1 dia"
+    k = _cartao(_caso(ciclos=[_ciclo(mudou="2026-11-21")]))
+    assert (k["quando"], k["novo_hoje"]) == ("12 dias", False)
+
+
+def test_vermelho_a_partir_de_30_dias():
+    assert _cartao(_caso(ciclos=[_ciclo(mudou="2026-11-04")]))["quando_mal"] is False     # 29 dias
+    assert _cartao(_caso(ciclos=[_ciclo(mudou="2026-11-03")]))["quando_mal"] is True      # 30 dias
+    res = _ciclo("res", resolvido_em=_h("2026-10-01"), resolvido_por="pessoa", mudou="2026-10-01")
+    assert _cartao(_caso(ciclos=[res]))["quando_mal"] is False       # resolvido nunca é vermelho
+
+
+def test_voltou_e_mes():
+    caso = _caso(ciclos=[_ciclo("res", resolvido_em=_h("2026-10-05"), resolvido_por="pessoa", aberto="2026-10-01"),
+                         _ciclo("abe", aberto="2026-12-01")])
+    k = _cartao(caso)
+    assert (k["voltou"], k["mes"]) == (1, "dez/2026")
+
+
+def test_resolvido_so_30_dias_no_quadro():
+    dentro = _cartao(_caso(1, [_ciclo("res", resolvido_em=_h("2026-11-03"), resolvido_por="pessoa")]))
+    fora = _cartao(_caso(2, [_ciclo("res", resolvido_em=_h("2026-11-02"), resolvido_por="pessoa")]))
+    cols = {x["id"]: x for x in vista.colunas([dentro, fora], HOJE)}
+    assert [k["caso_id"] for k in cols["res"]["cartoes"]] == ["caso1"]
+    assert cols["res"]["n"] == 1
+
+
+def test_resolvido_migrado_conta_pela_conclusao_e_nao_pela_virada():
+    # o ciclo migrado tem aberto_em = mudou_em = a virada (ontem), MUITO depois do resolvido_em: se a vista usasse
+    # mudou_em, este caso de 60 dias atrás entraria no Resolvido de 30 dias com "em 02/12"
+    virada = _h("2026-12-02")
+    cic = c.Ciclo(n=1, aberto_em=virada, origem="migracao", estado="res", mudou_em=virada, pais=["7"],
+                  resolvido_em=_h("2026-10-04"), resolvido_por="migracao")
+    k = _cartao(_caso(ciclos=[cic]))
+    assert k["quando"] == "em 04/10" and k["novo_hoje"] is False
+    cols = {x["id"]: x for x in vista.colunas([k], HOJE)}
+    assert cols["res"]["cartoes"] == []
+
+
+def test_colunas_nome_contagem_ordem_e_descartado_fora():
+    a = _cartao(_caso(1, [_ciclo("abe", mudou="2026-11-21")]))
+    b = _cartao(_caso(2, [_ciclo("abe", mudou="2026-12-03")]))
+    s = _cartao(_caso(3, [_ciclo("sug", origem="pessoa", mudou="2026-12-03")]))
+    d = _cartao(_caso(4, [_ciclo("des", origem="pessoa")]))
+    cols = vista.colunas([b, a, s, d], HOJE)
+    assert [x["id"] for x in cols] == list(fluxo.COLUNAS)
+    abe = cols[1]
+    assert (abe["nome"], abe["h"], abe["n"], abe["unidade"], abe["novas"]) == (
+        "Aberto", fluxo.QUEM_AGE["abe"], 2, "casos", 1)
+    assert [k["caso_id"] for k in abe["cartoes"]] == ["caso1", "caso2"]       # o mais antigo em cima
+    assert (abe["pico"], abe["largura"]) == (True, 100)
+    sug = cols[0]
+    assert (sug["unidade"], sug["pico"], sug["largura"]) == ("caso", False, 50)
+    assert all("caso4" not in [k["caso_id"] for k in x["cartoes"]] for x in cols)
+
+
+def test_parecer_singular_plural_e_zero():
+    def ab(uid, estado, dia, voltou=False):
+        ciclos = [_ciclo("res", resolvido_em=_h("2026-10-01"), resolvido_por="pessoa")] if voltou else []
+        return _cartao(_caso(uid, ciclos + [_ciclo(estado, origem="pessoa", mudou=dia)]),
+                       _retrato(usinas={uid: (f"Usina {uid}", "")}))
+    assert vista.parecer([]) == "<b>Nenhuma usina com a ETM em caso aberto.</b>"
+    um = vista.parecer([ab(1, "sug", "2026-11-23")])
+    assert um == ("<b>1 usina com a ETM em caso aberto.</b> 1 sugestão espera o analista. "
+                  "O mais antigo é Usina 1, há 10 dias.")
+    varios = vista.parecer([ab(1, "sug", "2026-11-23", voltou=True), ab(2, "sug", "2026-12-01"), ab(3, "abe", "2026-12-02",
+                                                                                                    voltou=True)])
+    assert varios == ("<b>3 usinas com a ETM em caso aberto.</b> 2 sugestões esperam o analista; "
+                      "2 casos voltaram depois de resolvidos. O mais antigo é Usina 1, há 10 dias.")
+    assert "1 caso voltou depois de resolvido" in vista.parecer([ab(1, "abe", "2026-12-02", voltou=True)])
+    assert "nenhuma sugestão espera o analista" in vista.parecer([ab(1, "abe", "2026-12-02")])
+    # resolvido e descartado não são caso aberto; o nome da usina vem escapado
+    assert vista.parecer([_cartao(_caso(1, [_ciclo("des", origem="pessoa")]))]).startswith("<b>Nenhuma usina")
+    mau = _cartao(_caso(1, [_ciclo("abe")]), _retrato(usinas={1: ("<i>x</i>", "")}))
+    assert "&lt;i&gt;x&lt;/i&gt;" in vista.parecer([mau])
+
+
+def test_conta_em_html_e_escapada():
+    cs = [_cartao(_caso(1, [_ciclo("sug", origem="pessoa")])), _cartao(_caso(2, [_ciclo("abe")]))]
+    assert vista.conta(cs, 2) == '<b class="gc-num">2</b> casos · <b class="gc-num">1</b> sugerido'
+    assert vista.conta(cs, 5) == '<b class="gc-num">2</b> de 5 casos · <b class="gc-num">1</b> sugerido'
+    des = _cartao(_caso(3, [_ciclo("des", origem="pessoa")]))
+    assert vista.conta(cs + [des], 3).endswith(' · <b class="gc-num">1</b> descartados na lista')
+    assert vista.conta(cs + [des], 3).startswith('<b class="gc-num">2</b> de 3 casos')
+    assert "sugeridos" in vista.conta(cs + [_cartao(_caso(4, [_ciclo("sug", origem="pessoa")]))], 3)
+
+
+def _varios_cartoes():
+    r = _retrato(oss={"10": os_(10, titulo="Modem sem sinal", responsavel="Pessoa A")},
+                 usinas={1: ("Fernandópolis", "Cliente X"), 2: ("Usina Beta", "Cliente Y"), 3: ("Usina Gama", "")})
+    return [_cartao(_caso(1, [_ciclo("abe", pais=["10"])]), r),
+            _cartao(_caso(2, [_ciclo("sug", origem="pessoa")]), r),
+            _cartao(_caso(3, [_ciclo("tra", aberto="2026-11-10", mudou="2026-11-10")]), r)]
+
+
+def test_filtros_varios_valores_e_busca_sem_acento():
+    cs = _varios_cartoes()
+    assert [k["caso_id"] for k in vista.filtrar(cs, {}, "fernandopolis")] == ["caso1"]
+    assert [k["caso_id"] for k in vista.filtrar(cs, {}, "MODEM")] == ["caso1"]
+    assert [k["caso_id"] for k in vista.filtrar(cs, {"estado": {"Aberto", "Sugerido"}}, "")] == ["caso1", "caso2"]
+    assert vista.filtrar(cs, {"estado": {"Aberto"}, "cli": {"Cliente Y"}}, "") == []
+    assert [k["caso_id"] for k in vista.filtrar(cs, {"resp": {"Sem responsável"}}, "")] == ["caso2", "caso3"]
+    assert [k["caso_id"] for k in vista.filtrar(cs, {"mes": {"nov/2026"}}, "")] == ["caso3"]
+
+
+class _Args(dict):
+    def getlist(self, k):
+        return self.get(k, [])
+
+
+def test_filtros_da_url():
+    args = _Args(estado=["Aberto", "Sugerido"], cli=["Cliente X"], q="  fern ")
+    f, q = vista.filtros_da_url(args)
+    assert f == {"estado": {"Aberto", "Sugerido"}, "cli": {"Cliente X"}} and q == "fern"
+    assert vista.filtros_da_url(_Args()) == ({}, "")
+
+
+def test_valor_dos_campos():
+    k = _varios_cartoes()[0]
+    assert [vista.valor(k, x) for x in ("cli", "usina", "estado", "origem", "regra", "resp", "mes")] == [
+        "Cliente X", "Fernandópolis", "Aberto", "Fracttal", "Sem regra do robô", "Pessoa A", "dez/2026"]
+    assert vista.valor(_varios_cartoes()[1], "resp") == "Sem responsável"
+
+
+def test_painel_no_formato_do_pcm():
+    cs = _varios_cartoes()
+    p = vista.painel(cs, {"estado": {"Descartado"}}, "")
+    assert p["campos"] == [x[0] for x in vista.CAMPOS_PAINEL] and p["fora"] == []
+    assert p["valores"]["cli"] == ["Cliente X", "Cliente Y"]                    # o caso sem cliente não lista valor
+    assert p["valores"]["estado"] == ["Sugerido", "Aberto", "Em tratamento", "Descartado"]   # o escolhido vai ao fim
+    assert p["valores"]["resp"] == ["Pessoa A", "Sem responsável"]
+    assert p["valores"]["mes"] == ["dez/2026", "nov/2026"] or p["valores"]["mes"] == ["nov/2026", "dez/2026"]
+    assert len(p["linhas"]) == 3 and all(len(l) == len(p["campos"]) for l in p["linhas"])
+    i_cli, i_est = p["campos"].index("cli"), p["campos"].index("estado")
+    assert p["linhas"][2][i_cli] == -1                                          # sem cliente = -1
+    assert [p["valores"]["estado"][l[i_est]] for l in p["linhas"]] == ["Aberto", "Sugerido", "Em tratamento"]
+    # a busca vale para as linhas; o filtro escolhido não as tira (a página reconta)
+    so = vista.painel(cs, {}, "gama")
+    assert len(so["linhas"]) == 1 and so["valores"]["usina"] == ["Usina Gama"]

@@ -1,0 +1,218 @@
+"""O que a tela dos casos de ETM mostra (Levi, 03/12/2026): o cartão, as colunas do quadro, o parecer, a conta e os
+filtros. PURA de propósito (sem Flask e sem ler o livro): quem chama passa o Retrato e os textos já abertos
+(`livro.abrir`, `id` do evento -> dict), e o teste monta tudo com objetos simples.
+
+Os dias são sempre os de Brasília (regra 7): um `mudou_em` de 01:30 UTC de 04/12 é de 03/12, e "hoje" é a `date` que o
+chamador passa. Sem robô nesta entrega, o sinal sai da origem e do estado; a entrega 2 troca pela régua.
+"""
+import unicodedata
+from datetime import date, datetime, timedelta, timezone
+
+from markupsafe import escape
+
+from . import fluxo
+
+BRT = timezone(timedelta(hours=-3))
+DIAS_RESOLVIDO = 30       # o Resolvido do quadro mostra só o que fechou nos últimos 30 dias (spec, seção 5)
+DIAS_VERMELHO = 30        # o "quando" fica vermelho a partir de 30 dias no estado (spec, seção 5)
+SEM_RESPONSAVEL = "Sem responsável"
+SEM_ETM = "ETM sem cadastro no Fracttal"
+MESES = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
+
+# (campo, rótulo, o "todos", o plural do "N selecionad..."), na ordem do painel; o mesmo desenho do `pcm.quadro`
+CAMPOS_PAINEL = (("cli", "Cliente", "Todos os clientes", "clientes"), ("usina", "Usina", "Todas as usinas", "usinas"),
+                 ("estado", "Estado", "Todos os estados", "estados"), ("origem", "Origem", "Todas as origens", "origens"),
+                 ("regra", "Regra do robô", "Todas as regras", "regras"),
+                 ("resp", "Responsável", "Todos os responsáveis", "responsáveis"),
+                 ("mes", "Aberto em", "Qualquer mês", "meses"))
+
+_ORIGEM = {"pessoa": "Pessoa", "fracttal": "Fracttal", "migracao": "Virada"}
+_REGRA = {"pessoa": "Apontado", "fracttal": "OS do Fracttal", "migracao": "Antes dos casos"}
+
+
+def _norm(s) -> str:
+    """Sem acento nem caixa: "fernandopolis" acha "Fernandópolis"."""
+    s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode().lower()
+    return " ".join(s.split())
+
+
+def _dia(d: datetime) -> date:
+    """O dia de Brasília; sem fuso, a hora já é de Brasília (a mesma régua do `casos`)."""
+    return (d.astimezone(BRT) if d.tzinfo else d).date()
+
+
+def _dd_mm(d: datetime) -> str:
+    return _dia(d).strftime("%d/%m")
+
+
+def _dias(d: datetime, hoje: date) -> int:
+    return max((hoje - _dia(d)).days, 0)
+
+
+def _em_dias(n: int) -> str:
+    return "hoje" if n == 0 else "1 dia" if n == 1 else f"{n} dias"
+
+
+def _pai_mais_recente(cic, r) -> dict:
+    """A OS pai mais recente do ciclo: a última a entrar (`pais` vem na ordem de entrada)."""
+    return r.oss.get(cic.pais[-1], {}) if cic.pais else {}
+
+
+def _etm(cic, caso, r) -> str:
+    """Spec 4.1: o Confirmar só grava `etm_escolhida` quando o analista digitou, então o ciclo muitas vezes não tem ETM.
+    A cadeia: as do ciclo; os códigos das OS pai que são ETM da usina; a única ETM da usina; senão o aviso."""
+    if cic.etms:
+        return ", ".join(cic.etms)
+    da_usina = r.etms_da_usina.get(caso.usina_id) or []
+    codigos = []
+    for f in cic.pais:
+        cod = str(r.oss.get(f, {}).get("codigo") or "").strip()
+        if cod in da_usina and cod not in codigos:
+            codigos.append(cod)
+    if codigos:
+        return ", ".join(codigos)
+    return da_usina[0] if len(da_usina) == 1 else SEM_ETM
+
+
+def _sinal(cic) -> tuple[str, str]:
+    if cic.estado == "res":
+        return "ok", "Normal"
+    if cic.estado == "des":
+        return "des", fluxo.NOME["des"]
+    if cic.estado == "sug":
+        return "info", "Apontado"
+    return ("ale", "Em OS") if cic.pais else ("info", "Sem OS")
+
+
+def _frase(cic, pai: dict, textos: dict) -> str:
+    if cic.estado == "res":
+        quando = _dd_mm(cic.resolvido_em or cic.mudou_em)
+        return (f"Resolvido em {quando} (antes dos casos)" if cic.resolvido_por == "migracao"
+                else f"Resolvido em {quando} pelo analista")
+    texto = str((textos.get(cic.apontado_id) or {}).get("texto") or "").strip() if cic.apontado_id else ""
+    return texto or str(pai.get("titulo") or "").strip() or "Sem OS no ciclo"
+
+
+def cartao(caso, r, textos: dict, hoje: date) -> dict:
+    """O cartão de um caso (o ciclo atual). `dias` fica para a ordem das colunas e o parecer."""
+    cic = caso.atual
+    res = cic.estado == "res"
+    pai = _pai_mais_recente(cic, r)
+    sinal, palavra = _sinal(cic)
+    nome = r.usina(caso.usina_id)
+    # Resolvido migrado tem aberto_em = mudou_em = a virada, DEPOIS da conclusão: o dia do resolvido sai do `resolvido_em`
+    desde = (cic.resolvido_em or cic.mudou_em) if res else cic.mudou_em
+    dias = _dias(desde, hoje)
+    return {"caso_id": caso.caso_id, "estado": cic.estado, "os_topo": f"OS {cic.pais[-1]}" if cic.pais else "Sem OS",
+            "sinal": sinal, "sinal_palavra": palavra, "regra": _REGRA.get(cic.origem, ""), "voltou": caso.voltou,
+            "usina": nome.get("usina") or "", "cliente": nome.get("cliente") or "", "frase": _frase(cic, pai, textos),
+            "etm": _etm(cic, caso, r), "n_os": len(cic.pais), "responsavel": str(pai.get("responsavel") or "").strip(),
+            "quando": f"em {_dd_mm(desde)}" if res else _em_dias(dias),
+            "quando_mal": not res and cic.estado != "des" and dias >= DIAS_VERMELHO,
+            "novo_hoje": _dia(desde) == hoje, "origem": _ORIGEM.get(cic.origem, ""),
+            "mes": f"{MESES[_dia(cic.aberto_em).month - 1]}/{_dia(cic.aberto_em).year}", "dias": dias}
+
+
+def colunas(cartoes: list[dict], hoje: date) -> list[dict]:
+    """As cinco colunas do quadro. O descartado não é coluna; o Resolvido só tem o que fechou nos últimos 30 dias."""
+    por = {e: [] for e in fluxo.COLUNAS}
+    for k in cartoes:
+        if k["estado"] in por and (k["estado"] != "res" or k["dias"] <= DIAS_RESOLVIDO):
+            por[k["estado"]].append(k)
+    maior = max((len(v) for v in por.values()), default=0)
+    out = []
+    for e in fluxo.COLUNAS:
+        lista = sorted(por[e], key=lambda k: k["dias"], reverse=e != "res")   # o mais parado em cima; o Resolvido, o mais novo
+        n = len(lista)
+        out.append({"id": e, "nome": fluxo.NOME[e], "h": fluxo.QUEM_AGE[e], "n": n, "unidade": "caso" if n == 1 else "casos",
+                    "novas": sum(1 for k in lista if k["novo_hoje"]), "pico": n > 0 and n == maior,
+                    "largura": round(n / maior * 100) if maior else 0, "cartoes": lista})
+    return out
+
+
+def parecer(cartoes: list[dict]) -> str:
+    abertos = [k for k in cartoes if k["estado"] not in ("res", "des")]
+    if not abertos:
+        return "<b>Nenhuma usina com a ETM em caso aberto.</b>"
+    sug = sum(1 for k in abertos if k["estado"] == "sug")
+    volt = sum(1 for k in abertos if k["voltou"])
+    velho = max(abertos, key=lambda k: k["dias"])
+    n = len(abertos)
+    partes = [f"<b>{n} {'usina' if n == 1 else 'usinas'} com a ETM em caso aberto.</b>",
+              (f"{sug} {'sugestão espera' if sug == 1 else 'sugestões esperam'} o analista;" if sug
+               else "nenhuma sugestão espera o analista;")]
+    if volt:
+        partes.append(f"{volt} {'caso voltou depois de resolvido' if volt == 1 else 'casos voltaram depois de resolvidos'}.")
+    else:
+        partes[-1] = partes[-1][:-1] + "."
+    partes.append(f"O mais antigo é {escape(velho['usina'])}, há {velho['dias']} {'dia' if velho['dias'] == 1 else 'dias'}.")
+    return " ".join(partes)
+
+
+def conta(visiveis: list[dict], total: int) -> str:
+    """"N[ de M] casos · S sugerido(s)[ · D descartados na lista]": o descartado só entra na lista quando o filtro o mostra."""
+    n = sum(1 for k in visiveis if k["estado"] != "des")
+    sug = sum(1 for k in visiveis if k["estado"] == "sug")
+    des = sum(1 for k in visiveis if k["estado"] == "des")
+    texto = (f'<b class="gc-num">{n}</b>{f" de {int(total)}" if n != total else ""} casos · '
+             f'<b class="gc-num">{sug}</b> {"sugerido" if sug == 1 else "sugeridos"}')
+    if des:
+        texto += f' · <b class="gc-num">{des}</b> descartados na lista'
+    return texto
+
+
+def valor(cartao: dict, campo: str) -> str:
+    """O valor do cartão em cada campo do painel ("" = sem valor, que nenhum filtro lista)."""
+    return {"cli": cartao["cliente"], "usina": cartao["usina"], "estado": fluxo.NOME.get(cartao["estado"], ""),
+            "origem": cartao["origem"], "regra": "Sem regra do robô", "resp": cartao["responsavel"] or SEM_RESPONSAVEL,
+            "mes": cartao["mes"]}[campo]
+
+
+def filtros_da_url(args) -> tuple[dict[str, set[str]], str]:
+    """Os filtros repetidos da URL (`estado=A&estado=B`) e a busca `q` à parte."""
+    filtros = {}
+    for campo, *_ in CAMPOS_PAINEL:
+        escolhidos = {v.strip() for v in args.getlist(campo) if str(v).strip()}
+        if escolhidos:
+            filtros[campo] = escolhidos
+    return filtros, str(args.get("q") or "").strip()
+
+
+def _busca(cartoes: list[dict], q: str) -> list[dict]:
+    termo = _norm(q)
+    if not termo:
+        return list(cartoes)
+    return [k for k in cartoes if termo in _norm(" ".join(
+        (k["usina"], k["cliente"], k["os_topo"], k["responsavel"], k["frase"])))]
+
+
+def filtrar(cartoes: list[dict], filtros: dict[str, set[str]], q: str) -> list[dict]:
+    return [k for k in _busca(cartoes, q)
+            if all(valor(k, campo) in escolhidos for campo, escolhidos in filtros.items() if escolhidos)]
+
+
+def _chave_mes(m: str) -> tuple:
+    mes, _, ano = m.partition("/")
+    return (-int(ano), -(MESES.index(mes) + 1)) if mes in MESES and ano.isdigit() else (0, 0)
+
+
+def painel(cartoes: list[dict], filtros: dict[str, set[str]], q: str) -> dict:
+    """O `#qf_dados` do painel de filtros, no formato do `pcm.quadro.painel_filtros`: as linhas levam só a busca (ela só
+    muda pelo servidor) e a página recontém a cascata ao marcar. Cada linha tem o índice do valor de cada campo em
+    `valores` (-1 = sem valor); o escolhido que a busca não tem vai ao fim, porque a tela não esconde o filtro que vale."""
+    linhas = _busca(cartoes, q)
+    campos = [c[0] for c in CAMPOS_PAINEL]
+    valores = {}
+    for campo in campos:
+        tem = {valor(k, campo) for k in linhas} - {""}
+        if campo == "estado":
+            lista = [fluxo.NOME[e] for e in fluxo.ESTADOS if fluxo.NOME[e] in tem]
+        elif campo == "mes":
+            lista = sorted(tem, key=_chave_mes)
+        else:
+            lista = sorted(tem, key=_norm)
+        lista += [v for v in sorted(filtros.get(campo) or (), key=_norm) if v not in lista]
+        valores[campo] = lista
+    indice = {c: {v: i for i, v in enumerate(lst)} for c, lst in valores.items()}
+    return {"campos": campos, "valores": valores,
+            "linhas": [[indice[c].get(valor(k, c), -1) for c in campos] for k in linhas], "fora": []}
