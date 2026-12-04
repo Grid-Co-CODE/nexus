@@ -230,7 +230,124 @@ def test_texto_escapado(tela, cliente):
     assert "<script>alert(1)" not in html
 
 
+# ── as contas do painel: cada opção conta o que a visão mostra (spec 8.4) ─────────────────────────────────────────────
+# A 1ª versão contava todos os casos nas duas visões: o Quadro dizia "Cliente X (6)" e mostrava 5 cartões (o Resolvido
+# de 60 dias e o Descartado não são coluna), e "Cliente X (6)" escolhido dava "5 de 9 casos" (revisão da tarefa 10).
+def _opcoes(html: str, campo: str) -> list[tuple[str, int]]:
+    """As opções que a página mostra num campo do painel, na ordem da lista, com a conta (a escondida fica de fora)."""
+    d = html.split(f'data-nome="{campo}">', 1)[1].split("</details>", 1)[0]
+    return [(v, int(n)) for oculta, v, n in re.findall(
+        r'<label class="qf-op"( hidden)?[^>]*>\s*<input type="checkbox" name="\w+" value="([^"]*)"[^>]*>\s*'
+        r'<span>[^<]*</span><small class="gc-num">(\d+)</small>', d) if not oculta]
+
+
+def _no_quadro(html: str) -> list[str]:
+    return _casos(html.split('class="q-rolo"', 1)[1].split('id="etm-dados"', 1)[0])
+
+
+def _na_lista(html: str) -> list[str]:
+    return re.findall(r'<tr data-caso="([0-9a-f]+)"', html)
+
+
+def test_as_contas_do_painel_no_quadro_sao_as_dos_cartoes_do_quadro(tela, cliente):
+    _semear()
+    html = _html(cliente)
+    # o Quadro tem 9: o Resolvido de 60 dias (Capa) e o Descartado (Lambda) não entram nem nas opções
+    assert _opcoes(html, "cli") == [("Cliente X", 5), ("Cliente Y", 4)]
+    assert _opcoes(html, "estado") == [("Sugerido", 1), ("Aberto", 6), ("Em tratamento", 1), ("Resolvido", 1)]
+    usinas = [v for v, _n in _opcoes(html, "usina")]
+    assert len(usinas) == 9 and "Usina Capa" not in usinas and "Usina Lambda" not in usinas
+    dados = _json(html, "qf_dados")
+    assert len(dados["linhas"]) == 9 and "padrao" not in dados
+    assert len(_no_quadro(html)) == 9 and '<b class="gc-num">9</b> casos' in html
+    # escolher uma opção dá exatamente a conta dela; o campo não filtra a si mesmo
+    x = _html(cliente, query_string={"cli": "Cliente X"})
+    assert len(_no_quadro(x)) == 5 and '<b class="gc-num">5</b> de 9 casos' in x
+    assert _opcoes(x, "cli") == [("Cliente X", 5), ("Cliente Y", 4)]
+    assert _opcoes(x, "estado") == [("Sugerido", 1), ("Aberto", 3), ("Resolvido", 1)]
+    res = _html(cliente, query_string={"estado": "Resolvido"})
+    assert _no_quadro(res) == [_cid(41)] and '<b class="gc-num">1</b> de 9 casos' in res
+
+
+def test_as_contas_do_painel_na_lista_sao_as_das_linhas_da_lista(tela, cliente):
+    _semear()
+    html = _html(cliente, query_string={"visao": "lista"})
+    # a Lista tem o Resolvido antigo; o Descartado conta só no próprio Estado (a Lista padrão o esconde)
+    assert _opcoes(html, "cli") == [("Cliente X", 6), ("Cliente Y", 4)]
+    assert _opcoes(html, "estado") == [("Sugerido", 1), ("Aberto", 6), ("Em tratamento", 1), ("Resolvido", 2),
+                                       ("Descartado", 1)]
+    assert "Usina Lambda" not in [v for v, _n in _opcoes(html, "usina")]
+    assert _json(html, "qf_dados")["padrao"] == {"estado": ["Sugerido", "Aberto", "Em tratamento", "Resolvido"]}
+    assert len(_na_lista(html)) == 10 and '<b class="gc-num">10</b> casos' in html
+    y = _html(cliente, query_string=[("visao", "lista"), ("cli", "Cliente Y")])
+    assert len(_na_lista(y)) == 4 and '<b class="gc-num">4</b> de 10 casos' in y
+    assert _opcoes(y, "cli") == [("Cliente X", 6), ("Cliente Y", 4)]
+    # o "Descartado (1)" escolhido mostra 1, e aí o Descartado conta nos outros campos
+    des = _html(cliente, query_string=[("visao", "lista"), ("estado", "Descartado")])
+    assert _na_lista(des) == [_cid(51)] and '<b class="gc-num">1</b> descartados na lista' in des
+    assert _opcoes(des, "cli") == [("Cliente Y", 1)]
+    assert ("Descartado", 1) in _opcoes(des, "estado")
+
+
+# ── a cascata no node: o pcm-quadro-filtros.js reconta igual ao servidor (o DOM de mentira do Histórico) ────────────
+def _rodar_painel(html: str, pagina: str, cenario: str) -> dict:
+    from test_pcm_quadro_filtros_painel import AJUDA, FALSA, RODAR
+    if not shutil.which("node"):
+        pytest.skip("sem node nesta máquina")
+    opcoes = {"pagina": pagina, "script_js": str(RAIZ / "nexus" / "static" / "pcm-quadro-filtros.js")}
+    pronto = "(pag) => {" + AJUDA + " return (" + cenario + ")(pag); }"
+    r = subprocess.run(["node", "-e", RODAR, str(FALSA), json.dumps(opcoes), pronto], input=html,
+                       capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+def _como_no_node(par: list[tuple[str, int]]) -> list[list[str]]:
+    return [[v, str(n)] for v, n in par]
+
+
+def test_a_cascata_da_lista_esconde_o_descartado_ate_ele_ser_escolhido(tela, cliente):
+    _semear()
+    html = _html(cliente, query_string={"visao": "lista"})
+    r = _rodar_painel(html, URL + "?visao=lista", """(pag) => {
+      const s = {cli: opcoes("cli"), estado: opcoes("estado")};
+      pag.clicar("#qf_botao");
+      caixa("estado", "Descartado").click();
+      s.des = {cli: opcoes("cli"), estado: opcoes("estado")};
+      caixa("estado", "Descartado").click();
+      s.volta = opcoes("cli");
+      caixa("estado", "Aberto").click();
+      s.abe = {cli: opcoes("cli"), estado: opcoes("estado")};
+      return s;
+    }""")
+    assert r["cli"] == _como_no_node(_opcoes(html, "cli")) and r["estado"] == _como_no_node(_opcoes(html, "estado"))
+    assert r["des"]["cli"] == [["Cliente Y", "1"]]
+    assert r["volta"] == [["Cliente X", "6"], ["Cliente Y", "4"]]
+    assert r["abe"]["cli"] == [["Cliente X", "3"], ["Cliente Y", "3"]]      # Alfa, Beta, Gama · Delta, Epsilon, Zeta
+    assert ["Descartado", "1"] in r["abe"]["estado"]
+
+
+def test_a_cascata_do_quadro_reconta_so_os_cartoes_do_quadro(tela, cliente):
+    _semear()
+    html = _html(cliente)
+    x = _html(cliente, query_string={"cli": "Cliente X"})
+    r = _rodar_painel(html, URL, """(pag) => {
+      const s = {cli: opcoes("cli"), estado: opcoes("estado")};
+      pag.clicar("#qf_botao");
+      caixa("cli", "Cliente X").click();
+      s.x = {cli: opcoes("cli"), estado: opcoes("estado")};
+      return s;
+    }""")
+    assert r["cli"] == _como_no_node(_opcoes(html, "cli")) and r["estado"] == _como_no_node(_opcoes(html, "estado"))
+    assert r["x"] == {"cli": _como_no_node(_opcoes(x, "cli")), "estado": _como_no_node(_opcoes(x, "estado"))}
+
+
 # ── os estados especiais (R17 do plano, nesta ordem) ──────────────────────────────────────────────────────────────────
+# R19: a falha (o livro que não respondeu, o cadastro fora) tem a cor do crítico; a ampulheta é só do "lendo", que é bom
+def _aviso(html: str) -> str:
+    return re.search(r'<div class="pcm-aviso [^"]*e-aviso"[^>]*><i class="ph ([\w-]+)"', html)[0]
+
+
 def test_sem_o_livro_nao_desenha_o_quadro(tela, cliente, monkeypatch):
     _semear()
     monkeypatch.setattr(livro, "ler", lambda forcar=False: {"eventos": [], "lido_em": None,
@@ -239,6 +356,24 @@ def test_sem_o_livro_nao_desenha_o_quadro(tela, cliente, monkeypatch):
     assert ("Os casos não puderam ser lidos agora: o livro dos casos não respondeu agora (Timeout: banco fora). A tela "
             "tenta de novo na próxima visita.") in html
     assert 'class="q-quadro"' not in html and not _casos(html) and "data-q-barra" not in html
+    aviso = _aviso(html)
+    assert "pcm-aviso--critico" in aviso and 'role="alert"' in aviso and "ph-warning-octagon" in aviso
+    assert "ph-hourglass" not in aviso
+
+
+def test_sem_o_cadastro_nao_desenha_o_quadro_e_diz_que_falhou(tela, cliente):
+    # R18: sem o cadastro nenhuma OS liga à usina, e o quadro vazio diria "nenhum caso"
+    _semear()
+
+    def fora():
+        raise RuntimeError("banco fora")
+    tela["base"] = fora
+    html = _html(cliente)
+    assert ("Os casos não puderam ser lidos agora: o cadastro do Nexus não respondeu agora (RuntimeError: banco fora)"
+            ) in html
+    assert 'class="q-quadro"' not in html and not _casos(html) and "data-q-barra" not in html
+    aviso = _aviso(html)
+    assert "pcm-aviso--critico" in aviso and 'role="alert"' in aviso and "ph-hourglass" not in aviso
 
 
 def test_sem_copia_do_fracttal_nao_desenha_o_quadro(tela, cliente):
@@ -250,6 +385,8 @@ def test_sem_copia_do_fracttal_nao_desenha_o_quadro(tela, cliente):
     assert 'class="q-quadro"' not in html and not _casos(html) and "data-q-barra" not in html
     assert "location.reload()" in html                       # a 1ª leitura em curso, sem erro: a tela volta sozinha
     assert tela["fracttal_pedidos"][-1] == (False, False)     # a releitura vai sempre por trás
+    aviso = _aviso(html)                                     # ler não é falha: o âmbar com a ampulheta
+    assert "pcm-aviso--alerta" in aviso and "ph-hourglass-medium" in aviso and "critico" not in aviso
 
 
 def test_sem_virada_avisa(tela, cliente):

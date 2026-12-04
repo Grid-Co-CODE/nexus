@@ -39,8 +39,11 @@
 {% if aviso_erro %}<div class="pcm-aviso pcm-aviso--critico e-aviso" role="alert"><i class="ph ph-warning-octagon" aria-hidden="true"></i><div>{{ aviso_erro }}</div></div>{% endif %}
 {% if aviso_releia %}<div class="pcm-aviso pcm-aviso--alerta e-aviso" role="status"><i class="ph ph-warning" aria-hidden="true"></i><div>{{ aviso_releia }}</div></div>{% endif %}
 {# o quadro NÃO sai sem o livro, sem a cópia do Fracttal, sem a virada ou sem o cadastro (etm_tela._sem_quadro): os
-   casos voltariam ao estado da virada, e quadro vazio ou errado é pior que dizer #}
-{% if especial %}<div class="pcm-aviso pcm-aviso--alerta e-aviso" role="status"><i class="ph ph-hourglass-medium" aria-hidden="true"></i><div>{{ especial }}</div></div>{% endif %}
+   casos voltariam ao estado da virada, e quadro vazio ou errado é pior que dizer. A falha (o livro que não respondeu, o
+   cadastro fora) tem a cor do crítico; a ampulheta âmbar é só do que está a caminho (R19: severidade se comunica
+   por cor) #}
+{% if especial and especial_falhou %}<div class="pcm-aviso pcm-aviso--critico e-aviso" role="alert"><i class="ph ph-warning-octagon" aria-hidden="true"></i><div>{{ especial }}</div></div>
+{% elif especial %}<div class="pcm-aviso pcm-aviso--alerta e-aviso" role="status"><i class="ph ph-hourglass-medium" aria-hidden="true"></i><div>{{ especial }}</div></div>{% endif %}
 {% for linha in linhas_erro %}<p class="pcm-conta e-nota" role="status"><i class="ph ph-warning" aria-hidden="true"></i> {{ linha }}</p>
 {% endfor %}
 

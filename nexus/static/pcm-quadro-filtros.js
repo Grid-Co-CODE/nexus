@@ -12,6 +12,9 @@
 //    <select> comprido da página (a janela de reprogramar). A busca da lista esconde por classe (qf-fora); o [hidden] é
 //    da cascata, como no Histórico.
 //  - O Enter na busca de texto manda o formulário com o que está aplicado.
+//  - `padrao` (opcional, 03/12/2026): o que vale na cascata num campo sem marca. A Lista das ETMs esconde o Descartado
+//    sem o filtro de Estado: o Estado sem marca vale "todos menos o Descartado", e a opção Descartado conta só os
+//    dela até ser marcada (sem isso o Cliente contava o descartado que a Lista não mostra). O Quadro do PCM não manda.
 (function () {
   "use strict";
   var form = document.querySelector("[data-q-barra]"), painel = document.getElementById("qf_painel");
@@ -19,7 +22,7 @@
   var dadosEl = document.getElementById("qf_dados");
   var D = {};
   try { D = JSON.parse((dadosEl && dadosEl.textContent) || "{}"); } catch (e) { D = {}; }
-  var CAMPOS = D.campos || [], VALORES = D.valores || {};
+  var CAMPOS = D.campos || [], VALORES = D.valores || {}, PADRAO = D.padrao || {};
   var botao = document.getElementById("qf_botao"), veu = document.getElementById("qf_veu"), barra = document.getElementById("qf_barra");
   var bAplicar = document.getElementById("qf_aplicar"), nAlt = document.getElementById("qf_nalt"), busca = document.getElementById("q");
   var aberto = false;
@@ -40,7 +43,8 @@
   function reconta() {
     var quer = CAMPOS.map(function (c) {                           // os índices marcados de cada campo (null = sem filtro)
       var m = marcados(c), vals = VALORES[c] || [];
-      if (!m.length) return null;
+      if (!m.length && PADRAO[c]) m = PADRAO[c];                 // vazio = nenhum passa (só a opção de fora conta)
+      else if (!m.length) return null;
       var idx = {};
       m.forEach(function (v) { var i = vals.indexOf(v); if (i >= 0) idx[i] = true; });
       return idx;

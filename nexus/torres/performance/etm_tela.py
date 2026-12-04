@@ -86,9 +86,10 @@ DIAS_DESCARTADOS = 30
 
 
 def _sem_quadro(r) -> tuple[str, bool]:
-    """(o aviso que sai no lugar do quadro, ou "" quando ele sai; se o aviso já leva o `r.erro`). O cadastro fora
-    (`usina_da_os` None com a cópia lida) cai no aviso do livro: sem ele nenhuma OS liga à usina, e o quadro vazio diria
-    "nenhum caso" (sem dado não se inventa)."""
+    """(o aviso que sai no lugar do quadro, ou "" quando ele sai; se é falha). A falha (o livro que não respondeu, o
+    cadastro fora) já leva o `r.erro` no texto e sai na cor do crítico (R19: severidade se comunica por cor); o
+    "lendo" e o "sem virada" não são falha. O cadastro fora (`usina_da_os` None com a cópia lida) cai no aviso do
+    livro: sem ele nenhuma OS liga à usina, e o quadro vazio diria "nenhum caso" (sem dado não se inventa)."""
     def motivo() -> str:
         t = (r.erro or "o livro dos casos não respondeu").strip().rstrip(".")
         return t[:1].lower() + t[1:]
@@ -124,7 +125,7 @@ def _hora(ts) -> str:
     return q.strftime("das %H:%M") if q.date() == datetime.now(BRT).date() else q.strftime("de %d/%m às %H:%M")
 
 
-def _linhas(ld: dict, r, especial: str, ja_diz_o_erro: bool) -> list[str]:
+def _linhas(ld: dict, r, especial: str, falhou: bool) -> list[str]:
     """As linhas discretas em cima do quadro: o que falhou e não esconde a tela."""
     out = []
     if ld.get("lido") and ld.get("erro"):
@@ -135,7 +136,7 @@ def _linhas(ld: dict, r, especial: str, ja_diz_o_erro: bool) -> list[str]:
         motivo = str(ld["erro_setores"]).split(":")[0]
         out.append(f"Sem os setores agora ({motivo}): a leitura do Fracttal separa as OS de ETM pela lista do Quadro "
                    "da equipe e pode deixar alguma de fora; recarregue em instantes.")
-    if r.erro and not ja_diz_o_erro:
+    if r.erro and not falhou:           # a falha já disse o erro no aviso
         out.append(r.erro)
     if not especial and not r.filhas_lidas:
         out.append(FILHAS_LENDO)
@@ -156,12 +157,13 @@ def _url(filtros: dict, q: str = "", visao: str = "quadro") -> str:
 
 def _contas(painel: dict, filtros: dict) -> dict:
     """A contagem de cada opção do painel, na conta do `pcm-quadro-filtros.js` (a página reconta ao marcar): o caso que
-    passa por todos os campos conta em todos; o que falha num só conta só nele (o campo não filtra a si mesmo)."""
-    campos, valores = painel["campos"], painel["valores"]
+    passa por todos os campos conta em todos; o que falha num só conta só nele (o campo não filtra a si mesmo). O campo
+    sem marca vale o `padrao` dele, quando há (a Lista: o Estado sem marca é "todos menos o Descartado")."""
+    campos, valores, padrao = painel["campos"], painel["valores"], painel.get("padrao") or {}
     quer = []
     for c in campos:
-        idx = {i for i, v in enumerate(valores[c]) if v in (filtros.get(c) or ())}
-        quer.append(idx or None)
+        escolhidos = filtros.get(c) or (set(padrao[c]) if c in padrao else None)
+        quer.append(None if escolhidos is None else {i for i, v in enumerate(valores[c]) if v in escolhidos})
     contas = [{} for _ in campos]
     for linha in painel["linhas"]:
         falhas = [k for k, q in enumerate(quer) if q is not None and linha[k] not in q]
@@ -213,7 +215,7 @@ def etm():
     pessoa = bool(str((session.get("usuario") or {}).get("email") or "").strip())
     visao = "lista" if request.args.get("visao") == "lista" else "quadro"
     hoje = datetime.now(BRT).date()
-    especial, ja_diz_o_erro = _sem_quadro(r)
+    especial, falhou = _sem_quadro(r)
     cartoes = []
     if not especial:
         # a frase do Sugerido apontado é o texto de quem apontou, cifrado no livro: abre só a dos ciclos da tela
@@ -225,20 +227,25 @@ def etm():
     filtros, q = vista.filtros_da_url(request.args)
     vis = vista.filtrar(cartoes, filtros, q)
     colunas = vista.colunas(vis, hoje)
+    # o painel e o "N de M" contam o que a visão pode mostrar (spec 8.4): a 1ª versão contava todos os casos, e o Quadro
+    # dizia "Cliente X (6)" com 5 cartões (o Resolvido de 60 dias e o Descartado não são coluna; revisão da tarefa 10)
     if visao == "lista":
         # todos os casos, os resolvidos antigos inclusive; o descartado só com o filtro de estado (spec 8, item 7)
-        ver_des = "Descartado" in (filtros.get("estado") or ())
+        ver_des = fluxo.NOME["des"] in (filtros.get("estado") or ())
         linhas = sorted((k for k in vis if k["estado"] != "des" or ver_des), key=_ordem_da_lista)
         conta = vista.conta(linhas, sum(1 for k in cartoes if k["estado"] != "des"))
+        painel = vista.painel(cartoes, filtros, q)
+        # o Estado sem marca vale "todos menos o Descartado": o descartado conta só na opção dele até ela ser marcada
+        painel["padrao"] = {"estado": [v for v in painel["valores"]["estado"] if v != fluxo.NOME["des"]]}
     else:
         linhas = []
-        conta = vista.conta([k for c in colunas for k in c["cartoes"]],
-                            sum(c["n"] for c in vista.colunas(cartoes, hoje)))
-    painel = vista.painel(cartoes, filtros, q)
+        no_quadro = [k for c in vista.colunas(cartoes, hoje) for k in c["cartoes"]]
+        conta = vista.conta([k for c in colunas for k in c["cartoes"]], len(no_quadro))
+        painel = vista.painel(no_quadro, filtros, q)
     caso = str(request.args.get("caso") or "")
     return render_template(
         "performance/etm.html", torre=TORRE, tela=TORRE.tela("etm"), especial=especial,
-        linhas_erro=_linhas(ld, r, especial, ja_diz_o_erro),
+        linhas_erro=_linhas(ld, r, especial, falhou), especial_falhou=falhou,
         visao=visao, colunas=colunas, linhas=linhas, conta=conta, parecer=vista.parecer(cartoes), painel=painel,
         contas=_contas(painel, filtros), filtros=filtros, q=q, campos_painel=vista.CAMPOS_PAINEL,
         etiquetas=_etiquetas(filtros, q, visao), url_limpar=_url({}, q, visao),
