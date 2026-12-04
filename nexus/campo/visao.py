@@ -93,6 +93,44 @@ FALHA_LIVRO_S = 60
 # qualquer jeito. As fontes de dados são relidas pelos laços a cada <= 5 min e nunca chegam ao prazo. Nada muda para
 # quem usa. O prazo tem de ficar bem acima do LIVRO_S: a tela de E-mails lê as abas logo depois do `carregar`.
 PRAZO_LIVRO_S = 600
+# A cópia vencida do livro que não mudou não é relida (04/12/2026, `_ainda_vale`): o Raio-X de 03/12 mostrou o Nexus
+# pedindo 1,86 GB por hora ao banco, com os equipamentos (31 mil linhas) relidos ~14 vezes por hora sem mudar. Vencida a
+# cópia (LIVRO_S), confere a marca do livro (o `updated_at` do /api/workbooks, `_atualizados`, um pedido só, guardado
+# 2 min): igual à da leitura, a cópia segue; diferente, relê. A marca é lida ANTES das linhas. Só nos livros cuja marca
+# anda a cada gravação, provado (`_marca_provada`). O que a pessoa vê segue no máximo 2 min atrás do banco.
+_MARCAS: dict = {}           # (livro, aba) -> o `updated_at` do livro lido antes das linhas da cópia
+_MARCA_APP = frozenset({"rondas_app_campo", "pt_app_campo", "fechamentos_app_campo", "bd_thopen", "bd_performance"})
+
+
+def _marca_provada(livro) -> bool:
+    """Os livros do Nexus (o `livros.publicar` troca o livro inteiro, e a marca anda: conferido em 11/11/2026 no
+    `nexus_estrutura_usina`), o cadastro, os do App de ronda, PT e fechamento (o `_defasado` vive da marca deles desde
+    08/10) e os BDs (o `carga.gerar_geracao` depende dela). Os outros livros do App, os da plataforma e o do OS Creator
+    não: ninguém conferiu se o jeito de gravar deles anda a marca."""
+    livro = str(livro or "")
+    return livro.startswith("nexus_") or livro == "cadastro_nexus" or livro in _MARCA_APP
+
+
+def _marca_agora(livro):
+    """A marca do livro agora (cópia de 2 min do /api/workbooks), ou None (banco fora, livro sem marca, marca não provada)."""
+    if not _marca_provada(livro):
+        return None
+    try:
+        return _atualizados().get(livro) or None
+    except Exception:           # noqa: BLE001 — sem a marca, relê como antes
+        return None
+
+
+def _ainda_vale(chave, agora) -> bool:
+    """A cópia vencida de `chave` (livro, aba) segue valendo porque a marca do livro não andou: renova a hora dela."""
+    g = _LIVROS.get(chave)
+    if not g or not isinstance(chave, tuple) or not chave or str(chave[0]).startswith("_"):
+        return False
+    guardada = _MARCAS.get(chave)
+    if guardada is None or _marca_agora(chave[0]) != guardada:
+        return False
+    _LIVROS[chave] = (agora, g[1])
+    return True
 USO_S = 2 * 3600             # conta que ninguém abriu em 2 h para de ser renovada (volta na próxima visita)
 _TRAVA = __import__("threading").Lock()
 # a conta em andamento de cada chave (fria, no pedido, ou por trás, no `_renovar`): {"pronto": Event, "r": Leitura}.
@@ -307,8 +345,10 @@ def carregar(pares) -> dict:
     vieram ficam na cópia e o erro sobe (quem chama decide)."""
     agora = time.time()
     faltam = [p for p in pares if not (_LIVROS.get(p) and agora - _LIVROS[p][0] < LIVRO_S)]
+    faltam = [p for p in faltam if not _ainda_vale(p, agora)]
     if not faltam:
         return {}
+    marcas = {p: _marca_agora(p[0]) for p in faltam}       # ANTES das linhas
     base, sessao = _base(), _sessao()
     lista = livros.listagem(base, sessao)      # a de todos, 60 s no servidor (livros.LISTAGEM_S, 02/12/2026)
     meta = {(x.get("workbook_key"), x.get("sheet_name")): (x.get("id"), int(x.get("row_count") or 0)) for x in lista}
@@ -359,6 +399,7 @@ def carregar(pares) -> dict:
             falhas[p] = e
             continue
         _LIVROS[p] = (time.time(), linhas)
+        _MARCAS[p] = marcas.get(p)
     if falhas:
         raise next(iter(falhas.values()))
     return meta
@@ -378,6 +419,7 @@ def podar_livros(agora=None) -> int:
         if isinstance(v, tuple) and v and isinstance(v[0], (int, float)) and agora - v[0] > PRAZO_LIVRO_S:
             if _LIVROS.get(chave) is v:
                 _LIVROS.pop(chave, None)
+                _MARCAS.pop(chave, None)
                 saiu += 1
     return saiu
 
@@ -388,6 +430,9 @@ def _livro(nome, aba=None) -> list[dict]:
     g = _LIVROS.get(chave)
     if g and time.time() - g[0] < LIVRO_S:
         return g[1]
+    if g and _ainda_vale(chave, time.time()):
+        return g[1]
+    marca = _marca_agora(nome)                  # ANTES das linhas
     # a falha mora no mesmo `_LIVROS` (chave "_falha"): quem zera a cópia dos livros zera a falha lembrada junto
     f = _LIVROS.get(("_falha", nome, aba))
     if f and time.time() - f[0] < FALHA_LIVRO_S:
@@ -399,6 +444,7 @@ def _livro(nome, aba=None) -> list[dict]:
         raise
     _LIVROS.pop(("_falha", nome, aba), None)
     _LIVROS[chave] = (time.time(), linhas)
+    _MARCAS[chave] = marca
     return linhas
 
 
@@ -2139,6 +2185,7 @@ def equipes_das_usinas(uids, b: "_Base | None" = None) -> dict:
 def limpar():
     _CACHE.clear()
     _LIVROS.clear()
+    _MARCAS.clear()
     _CALCULOS.clear()
     _USADO.clear()
     _EM_CALCULO.clear()

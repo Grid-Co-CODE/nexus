@@ -343,6 +343,12 @@ As constantes ficam no topo do arquivo; cada função diz a regra no docstring.
   fontes de dados são relidas pelos laços a cada <= 5 min e nunca chegam ao prazo; nada muda para quem usa. O prazo
   fica bem acima dos 2 min (a tela de E-mails lê as abas logo depois do `carregar`). Prova:
   `tests/test_campo_livros_prazo_03_12.py`.
+  **A cópia vencida do livro que não mudou não é relida** (`_ainda_vale`, `_MARCAS`, `_marca_provada`; 04/12/2026): vencidos
+  os 2 min, a cópia é conferida pela marca do livro (o `updated_at` do `/api/workbooks`, um pedido só, guardado 2 min);
+  igual à da leitura, segue valendo sem ler as páginas; diferente, relê. A marca é lida ANTES das linhas. Só nos livros
+  de marca provada (os `nexus_*`, o `cadastro_nexus`, os do App de ronda, PT e fechamento e os BDs); os outros relêem
+  como antes. O caso: o Raio-X de 03/12 mostrou 1,86 GB por hora pedidos ao banco, com os equipamentos (31 mil linhas)
+  relidos ~14 vezes por hora sem mudar. Prova: `tests/test_campo_livro_sem_reler_04_12.py`.
   **Desde 19/10/2026 as páginas também vão juntas:** a listagem diz quantas linhas cada aba tem, e as páginas de todas
   as abas pedidas saem no mesmo grupo de 6 (o `dim_equipamento`, 23 páginas, era lido uma depois da outra). A aba que
   cresceu depois da listagem segue página a página até a incompleta; a que encolheu para na 1ª incompleta; `(livro,
