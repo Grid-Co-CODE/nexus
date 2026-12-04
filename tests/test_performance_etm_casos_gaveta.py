@@ -469,3 +469,71 @@ def test_a_gaveta_desenhada_no_node_escapa_o_texto_e_mostra_so_o_que_a_pessoa_po
     assert 'data-mover="tra"' not in d["corpo"] and 'data-mover="con"' in d["corpo"]
     assert "data-acao=" not in f["corpo"] and "data-concluir" not in f["corpo"] and "data-mover" not in f["corpo"]
     assert "Ciclo 1 · aberto em 25/11" in d["linha"]
+
+
+# browser check, 04/12/2026: a sessão encerrada desenhava a gaveta vazia. A página falsa abaixo roda o etm-casos.js de
+# verdade no node; o fetch responde como o navegador depois do 302 do portão para /entrar (redirected, 200, HTML do login)
+_PAGINA_FALSA = """
+const textoDe = n => n == null ? "" : (n.__t !== undefined ? n.__t : "") + (n.__filhos || []).map(textoDe).join("");
+function falso(extra) {
+  const alvo = Object.assign({__t: "", __filhos: [], classList: {toggle() {}, add() {}, remove() {}, contains() { return false; }},
+    style: {}, dataset: {}, appendChild(c) { this.__filhos.push(c); return c; },
+    replaceChildren(...cs) { this.__filhos = cs; this.__t = ""; },
+    set textContent(v) { this.__t = String(v); this.__filhos = []; }, get textContent() { return textoDe(this); },
+    getAttribute() { return null; },
+    querySelector(q) { return nos[q] || (nos[q] = falso()); }, setAttribute() {}, addEventListener() {}, matches() { return false; }}, extra || {});
+  return new Proxy(alvo, {get(o, k) {
+    if (k in o) return o[k];
+    if (typeof k === "symbol") return undefined;
+    if (k === "open" || k === "hidden" || k === "value" || k === "disabled") return o["__" + String(k)];
+    return function () { return falso(); };
+  }, set(o, k, v) { o[k] = v; return true; }});
+}
+var nos = {"etm-dados": falso({__t: '{"casos": {}}'})};
+global.document = {getElementById: id => nos[id] || (nos[id] = falso()), createElement: () => falso(),
+  createTextNode: t => ({__t: String(t)}), contains: () => true, body: falso(), addEventListener() {}};
+global.location = {search: "", hash: "", pathname: "/t/performance/etm", href: "", replaceArgs: [],
+  replace(u) { this.replaceArgs.push(u); }};
+global.history = {replaceState() {}};
+const guardado = {};
+global.sessionStorage = {getItem: k => guardado[k] || null, setItem: (k, v) => { guardado[k] = v; }, removeItem() {}};
+const SESSAO_FIM = {redirected: true, url: "http://nexus.teste/entrar?next=%2Ft%2Fperformance%2Fetm%2Fcaso%2Fx", status: 200,
+  ok: true, text: () => Promise.resolve("<!doctype html><html><body>Entrar</body></html>")};
+global.fetch = () => Promise.resolve(SESSAO_FIM);
+require(process.argv[1]);
+const E = globalThis.EtmCasos;
+const tudo = () => Object.values(nos).map(textoDe).join(" | ");
+"""
+
+
+def test_gaveta_com_sessao_encerrada_diz_isso_e_nao_desenha_vazio():
+    script = _PAGINA_FALSA + """
+    E.abrirCaso("x");
+    setTimeout(() => process.stdout.write(JSON.stringify({texto: tudo(), pedir: null})), 50);
+    """
+    d = _no_node(script)
+    assert "Sua sessão no Nexus acabou. Entre de novo; nada foi salvo nesta tentativa." in d["texto"]
+    assert "Nenhuma OS no ciclo" not in d["texto"] and "Nada na linha do tempo" not in d["texto"]
+
+
+def test_acao_com_sessao_encerrada_nao_diz_salvo_nem_recarrega():
+    script = _PAGINA_FALSA + """
+    E.postar({acao: "comentar", texto: "oi"}, {caso: "x", usina: "Usina Alfa"});
+    setTimeout(() => process.stdout.write(JSON.stringify({texto: tudo(), recarregou: location.replaceArgs.length,
+      aviso: guardado["etm-casos-aviso"] || null})), 50);
+    """
+    d = _no_node(script)
+    assert d["recarregou"] == 0 and d["aviso"] is None
+    assert "Salvo." not in d["texto"] and "Sua sessão no Nexus acabou" in d["texto"]
+
+
+def test_resposta_json_normal_e_a_recusa_do_servidor_seguem_como_antes():
+    script = """
+    require(process.argv[1]);
+    const L = globalThis.EtmCasos.lerResposta;
+    const ok = {ok: true, status: 200, redirected: false, url: "http://n/t/x"};
+    const ruim = {ok: false, status: 500, redirected: false, url: "http://n/t/x"};
+    process.stdout.write(JSON.stringify([L(ok, '{"a": 1}').j, L(ok, "{}").r.ok, L(ruim, "<html>").r.status,
+      L(ruim, "<html>").j, L({ok: true, status: 200, redirected: true, url: "http://n/nx/entrar?next=%2F"}, "{}").r.status]));
+    """
+    assert _no_node(script) == [{"a": 1}, True, 500, {}, 401]

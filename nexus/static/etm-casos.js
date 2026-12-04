@@ -202,9 +202,24 @@
     }).join("");
   }
 
+  // browser check, 04/12/2026: a sessão encerrada desenhava a gaveta vazia. Com a sessão do Nexus acabada, o portão responde
+  // 302 para /entrar, o navegador segue e devolve 200 com o HTML do login: o corpo não é JSON, mas o `r.ok` ficava
+  // verdadeiro e a gaveta mostrava "Nenhuma OS no ciclo" (dado inventado) e uma ação parecia "Salva" sem ter gravado.
+  // Aqui isso vira o que é: sessão encerrada (401, com o link do login), para todo chamador de uma vez.
+  var SESSAO_ACABOU = "Sua sessão no Nexus acabou. Entre de novo; nada foi salvo nesta tentativa.";
+  function lerResposta(r, texto) {
+    var j = null, noLogin = false;
+    try { j = JSON.parse(texto); } catch (e) { j = null; }
+    try { noLogin = !!r.redirected && /\/entrar\/?$/.test(new URL(r.url).pathname); } catch (e) { noLogin = false; }
+    if (noLogin || (r.ok && (j === null || typeof j !== "object"))) {
+      return { r: { ok: false, status: 401 }, j: { erro: SESSAO_ACABOU, login: r.url || "" } };
+    }
+    return { r: r, j: j || {} };
+  }
+
   raiz.EtmCasos = { moverPara: moverPara, hashVelho: hashVelho, limparBusca: limparBusca, buscaComCaso: buscaComCaso,
     soltar: soltar, destinos: destinos, avisoMovido: avisoMovido, esc: esc, htmlGaveta: htmlGaveta, htmlLinha: htmlLinha,
-    NOME: NOME };
+    NOME: NOME, lerResposta: lerResposta };
 
   // ── na página ──────────────────────────────────────────────────────────────────────────────────────────────────────
   if (typeof document === "undefined" || typeof location === "undefined" || typeof history === "undefined") return;
@@ -282,7 +297,7 @@
       op.body = JSON.stringify(corpo);
     }
     return fetch(url, op).then(function (r) {
-      return r.json().then(function (j) { return { r: r, j: j || {} }; }, function () { return { r: r, j: {} }; });
+      return r.text().then(function (t) { return lerResposta(r, t); }, function () { return { r: r, j: {} }; });
     }).then(function (x) {
       if (x.r.status === 401 && x.j.sessao_encerrada) location.href = x.j.entrar || location.href;
       return x;
@@ -380,7 +395,11 @@
     }
     pedir(urlCaso(id)).then(function (x) {
       if (minha !== vez) return;
-      if (!x.r.ok) { corpoDet.replaceChildren(el("p", "q-nota e-msg--ruim", erroDe(x))); linhaDet.hidden = true; return; }
+      if (!x.r.ok) {
+        var pErro = el("p", "q-nota e-msg--ruim", erroDe(x));
+        if (x.j.login) { var aL = el("a", "pcm-link", " Entrar de novo"); aL.href = x.j.login; pErro.appendChild(aL); }
+        corpoDet.replaceChildren(pErro); linhaDet.hidden = true; return;
+      }
       desenhar(x.j);
     }, function () {
       if (minha === vez) corpoDet.replaceChildren(el("p", "q-nota e-msg--ruim", FALHOU_REDE));
@@ -394,6 +413,10 @@
     marcarEndereco(id);
     lerCaso(id, true);
   }
+  // as portas da página para o teste no node (a página falsa dele chama o que o clique chamaria)
+  raiz.EtmCasos.abrirCaso = abrirCaso;
+  raiz.EtmCasos.pedir = pedir;
+  raiz.EtmCasos.postar = postar;
   det.addEventListener("close", function () {
     G = null;
     vez++;
