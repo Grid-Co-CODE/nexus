@@ -380,7 +380,7 @@ def test_concluir_le_as_tarefas_com_o_inicio_sugerido_e_o_checklist(concluir, cl
     assert t[3]["feita"] is True and t[3]["fim"] == "21/11/2026 11:00"
 
 
-def test_concluir_fecha_cada_tarefa_e_so_depois_conclui_e_finaliza(concluir, cliente):
+def test_concluir_fecha_cada_tarefa_e_so_depois_conclui(concluir, cliente):
     from test_engenharia_acompanhamento import ANA, SAME, _como
     api = concluir["instalar"](_ApiFalsa([{"id": 1, "titulo": "Limpar", "inicio": "", "fim": ""},
                                           {"id": 2, "titulo": "Cabo", "inicio": "2026-11-21T13:00:00Z", "fim": ""}]))
@@ -388,14 +388,32 @@ def test_concluir_fecha_cada_tarefa_e_so_depois_conclui_e_finaliza(concluir, cli
              "tarefas": [{"id": 1, "inicio": "2026-11-21T08:00", "fim": "2026-11-21T09:30"}, {"id": 2, "fim": "2026-11-21T11:00"}]}
     r = _como(cliente, ANA).post(URL_CONC, json=corpo, headers=SAME)
     assert r.status_code == 200 and r.get_json()["ok"] is True and "concluída no Fracttal" in r.get_json()["mensagem"]
+    assert "finalizada" not in r.get_json()["mensagem"]
     assert [x[0] for x in api.feito] == [1, 2] and api.concluida is True
     assert api.feito[1][1].isoformat().startswith("2026-11-21T13:00")             # o início que a tarefa já tinha fica
-    assert concluir["marcas"] == ["finalizado"]
-    assert concluir["comentarios"] == ["Finalizado pela Performance: Piranômetro limpo e cabo trocado"]
+    # o comentário vai pelo caminho do Comentar na OS, sem o prefixo do antigo Finalizar
+    assert concluir["comentarios"] == ["Piranômetro limpo e cabo trocado"]
+
+
+def test_concluir_nao_marca_finalizado(concluir, cliente):
+    """Levi, 03/12/2026: o caso anda pela regra; o Concluir só conclui, não marca o finalizado."""
+    from test_engenharia_acompanhamento import ANA, SAME, _como
+    api = concluir["instalar"](_ApiFalsa([{"id": 1, "titulo": "Limpar", "inicio": "", "fim": ""}]))
+    corpo = {"folio": "7", "comentario": "ok", "tarefas": [{"id": 1, "inicio": "2026-11-21T08:00", "fim": "2026-11-21T09:30"}]}
+    r = _como(cliente, ANA).post(URL_CONC, json=corpo, headers=SAME)
+    assert r.status_code == 200 and api.concluida is True and concluir["marcas"] == []
+
+
+def test_concluir_sem_comentario_vale(concluir, cliente):
+    from test_engenharia_acompanhamento import ANA, SAME, _como
+    api = concluir["instalar"](_ApiFalsa([{"id": 1, "titulo": "Limpar", "inicio": "", "fim": ""}]))
+    corpo = {"folio": "7", "comentario": "  ", "tarefas": [{"id": 1, "inicio": "2026-11-21T08:00", "fim": "2026-11-21T09:30"}]}
+    r = _como(cliente, ANA).post(URL_CONC, json=corpo, headers=SAME)
+    assert r.status_code == 200 and api.concluida is True and concluir["comentarios"] == []
+    assert r.get_json()["mensagem"].startswith("OS 7 concluída no Fracttal") and "Atenção" not in r.get_json()["mensagem"]
 
 
 @pytest.mark.parametrize("corpo, trecho", [
-    ({"comentario": "", "tarefas": [{"id": 1, "inicio": "2026-11-21T08:00", "fim": "2026-11-21T09:00"}]}, "obrigatório"),
     ({"comentario": "x", "tarefas": [{"id": 1, "inicio": "2026-11-21T08:00"}]}, "falta a data fim"),
     ({"comentario": "x", "tarefas": [{"id": 1, "inicio": "2026-11-21T08:00", "fim": "2026-11-21T07:00"}]}, "anterior ao início"),
     ({"comentario": "x", "tarefas": [{"id": 1, "inicio": "2026-11-21T08:00", "fim": "2099-01-01T07:00"}]}, "no futuro"),
@@ -435,7 +453,7 @@ def test_concluir_recusa_a_os_ja_concluida_e_quem_nao_e_da_performance(concluir,
     concluir["instalar"](_ApiFalsa([{"id": 1, "titulo": "Limpar", "inicio": "", "fim": ""}]))
     concluir["status"] = "Concluída"
     r = _como(cliente, ANA).get(URL_CONC, query_string={"folio": "7"})
-    assert r.status_code == 409 and "já está concluída" in r.get_json()["erro"]
+    assert r.status_code == 409 and r.get_json()["erro"] == "A OS 7 já está concluída no Fracttal."
     monkeypatch.setattr(ST, "acesso", lambda: {"tudo": False, "telas": {"performance/etm"},
                                                "setor": {"id": SID.ENGENHARIA, "nome": "Engenharia"}, "erro": ""})
     r = _como(cliente, BETO).post(URL_CONC, json=dict(PRONTO, tarefas=[]), headers=SAME)

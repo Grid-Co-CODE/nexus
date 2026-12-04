@@ -1,4 +1,4 @@
-"""Concluir a OS de ETM no Fracttal antes de finalizar pela Performance (25/11/2026).
+"""Concluir a OS de ETM no Fracttal (25/11/2026; desde 03/12/2026 sem finalizar).
 
 Levi, 25/11/2026: "para essas que a gente for finalizar pela performance e não tiver o S concluído ainda, a gente pode fazer
 esse trabalho de concluir. E aí teria que colocar a data fim de tarefa de um por um [...] a data início [...] no primeiro
@@ -31,6 +31,7 @@ BRT = timezone(timedelta(hours=-3))
 NOTA_EXECUCAO = "Concluída pela Performance no Nexus (Finalizar da ETM)"
 FOLGA_FUTURO = timedelta(minutes=5)          # o relógio da máquina de quem preenche pode estar uns minutos à frente
 VOLTA = "/t/performance/etm"
+NOTA_COMENTARIO = "a OS foi concluída no Fracttal: o comentário fica no Nexus"
 
 
 def _login() -> str:
@@ -89,10 +90,9 @@ def _erro(texto: str, status: int = 400, **extra):
 def etm_concluir(wid: int):
     from ...auth.origem import de_outro_site
     from ...performance.etm import leitura as ETM
-    from ...performance.etm import marcas as M
+    from ...engenharia import os_acompanhamento as O
     from ...engenharia import os_equipe
     from ..engenharia import _na_etm, _os_para_gravar, _quem_pode_etm
-    from ..performance.etm_tela import comentar_fim, texto_do_fim
     post = request.method == "POST"
     if post and de_outro_site():
         return _erro("Pedido de outro site: nada foi feito.", 403)
@@ -105,15 +105,18 @@ def etm_concluir(wid: int):
         return _erro("Pedido sem o nº da OS.")
     texto = ""
     if post:
-        try:
-            texto = texto_do_fim(c.get("comentario"))
-        except Exception as e:   # noqa: BLE001 — a Recusada do livro: o texto diz o que falta
-            return _erro(str(e))
+        # Levi, 03/12/2026: o caso anda pela regra (todas as OS pai concluídas -> Em conferência), então o Concluir não
+        # finaliza mais e o comentário deixou de ser obrigatório; quando vem, é conferido ANTES de escrever no Fracttal
+        if str(c.get("comentario") or "").strip():
+            try:
+                texto = O.texto_do_comentario(c.get("comentario"))
+            except Exception as e:   # noqa: BLE001 — a Recusada do livro: o texto diz o que falta
+                return _erro(str(e))
     o = os_equipe.ler_os(folio)                          # o REST da empresa: o status de agora, sem a sessão da pessoa
     if not o or str(o.get("wid")) != str(wid):
         return _erro("Não achei esta OS no Fracttal: recarregue a página.", 404)
     if o.get("status") in ("Concluída", "Cancelada"):
-        return _erro(f"A OS {folio} já está {o['status'].lower()} no Fracttal: use o Finalizar das concluídas.", 409)
+        return _erro(f"A OS {folio} já está {o['status'].lower()} no Fracttal.", 409)
     app = current_app._get_current_object()
     s = sessao_do_os(app)
     jwt = str(s.get("jwt") or "")
@@ -195,25 +198,22 @@ def etm_concluir(wid: int):
         lista_central.mudou(wid)
     except Exception:            # noqa: BLE001
         pass
-    # concluída no Fracttal: a cópia das ETMs, a marcação e o comentário do Finalizar
+    # concluída no Fracttal: a cópia das ETMs e, se veio, o comentário
     avisos = []
     try:
         ETM.reler_os(folio)
     except Exception:            # noqa: BLE001 — a cópia se acerta na próxima leitura
         avisos.append("a tela se atualiza na próxima leitura")
-    osg = _os_para_gravar(_na_etm(o))
-    try:
-        M.marcar(osg, "finalizado", True, session.get("usuario"), pode)
-    except M.Recusada as e:
-        if str(e) != "Nada mudou":
-            avisos.append(f"o finalizado não gravou ({e})")
-    except Exception as e:       # noqa: BLE001
-        logging.exception("ETM %s: concluída no Fracttal, o finalizado não gravou", folio)
-        avisos.append(f"o finalizado não gravou ({type(e).__name__}): finalize de novo")
-    if comentar_fim([osg], texto, pode):
-        avisos.append("o comentário não gravou: comente de novo na OS")
+    if texto:
+        # pelo mesmo caminho do Comentar na OS, sem o prefixo do antigo Finalizar. A nota da OS no Fracttal não aceita
+        # edição de OS concluída e outra chamada gastaria a cota (200/min da empresa): vai só ao livro do Nexus
+        try:
+            O.registrar_comentario(_os_para_gravar(_na_etm(o)), texto, session.get("usuario"), pode, NOTA_COMENTARIO)
+        except Exception:        # noqa: BLE001 — a OS já está concluída: diz que o comentário ficou sem gravar
+            logging.exception("ETM %s: concluída no Fracttal, o comentário não gravou", folio)
+            avisos.append("o comentário não gravou: comente de novo na OS")
     # a data fim da OS é a do fim da última tarefa (a que acabou de fechar ou a que já tinha)
     fins = [f for f in [_quando(t.get("fim")) for t in tarefas] + [p[3] for p in plano] if f]
-    msg = f"OS {folio} concluída no Fracttal" + (f" (data fim {_txt(max(fins))})" if fins else "") +           " e finalizada pela Performance."
+    msg = f"OS {folio} concluída no Fracttal" + (f" (data fim {_txt(max(fins))})" if fins else "") + "."
     return jsonify({"ok": True, "mensagem": msg + (" Atenção: " + "; ".join(avisos) + "." if avisos else ""),
                     "folio": folio})
