@@ -1,8 +1,15 @@
-"""A regra da ETM na Performance (03/12/2026): a leitura das OS de ETM do Fracttal (`leitura`), as marcações da equipe
-(`marcas`), o histórico do app de ETM (`historico`), a conferência automática pelo PG (`conferencia`) e os comentários
-avulsos da usina (`comentarios`).
+"""A regra da ETM na Performance. Desde 03/12/2026, os CASOS de ETM (um caso por usina, para sempre, com ciclos; spec em
+docs/superpowers/specs/2026-12-03-performance-etm-casos-design.md): o livro dos casos (`livro`), a dobra pura que monta os
+casos (`casos`) e o fluxo das colunas (`fluxo`), as ações das pessoas (`acoes`), a cópia das filhas e das OS ligadas à mão
+(`filhas`), o retrato que junta tudo (`retrato`), as contas da tela (`vista`), a linha do tempo da gaveta
+(`linha_do_tempo`) e a virada que abre os casos uma vez (`virada`, pela `ferramentas/etm_virada.py`).
 
-Esses cinco módulos moravam em `nexus/engenharia/` (e dois em `nexus/performance/etm_*.py`). Mudaram de lugar, sem mudar
+De antes dos casos e ainda em uso: a leitura das OS de ETM do Fracttal (`leitura`), o livro das marcações por OS
+(`marcas`; a tela não marca mais, a virada e a linha do tempo leem), o histórico do app de ETM (`historico`), os
+comentários avulsos da usina (`comentarios`, lidos na linha do tempo) e a conferência automática por OS pelo PG
+(`conferencia`, desligada por padrão desde 04/12/2026: só `NEXUS_ETM_CONFERENCIA_POR_OS=1` liga).
+
+Os módulos de antes moravam em `nexus/engenharia/` (e dois em `nexus/performance/etm_*.py`). Mudaram de lugar, sem mudar
 comportamento, porque a trava de pasta da Engenharia (`.github/workflows/pasta-da-area.yml`) barrava toda mudança da ETM,
 que é da Performance: quem cuida das ETMs é o setor Performance. As telas continuam em `nexus/torres/performance/`.
 """

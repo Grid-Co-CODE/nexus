@@ -8,7 +8,8 @@ performance").
   barra e o painel de filtros do Quadro da semana (os filtros repetidos na URL: `cli`, `usina`, `estado`, `origem`,
   `regra`, `resp`, `mes`, e a busca `q`); `?caso=<id>` diz à página qual caso abrir ao carregar. `?releia=<nº>` (a volta
   da OS depois de trocar o responsável) relê só aquela OS; `?atualizar=1` relê tudo por trás.
-- `GET /t/performance/etm/os/<nº>` e `POST .../marcar`: a página da OS de ETM (a mesma da Engenharia, `_pagina_da_os`).
+- `GET /t/performance/etm/os/<nº>`: a página da OS de ETM (a mesma da Engenharia, `_pagina_da_os`), com o painel "Caso
+  desta OS". O `POST .../marcar` (as marcações por OS) saiu em 03/12/2026: o estado e o diagnóstico são do caso.
 - `GET /t/performance/etm/caso/<id>`: a gaveta do caso (o JSON: os fatos, as OS com as filhas, as ações que a pessoa pode
   e a linha do tempo por ciclo, `performance/etm/linha_do_tempo.py`); `POST` no mesmo endereço: as ações do caso
   (`acoes.executar`); `POST /t/performance/etm/apontar`: o Apontar problema (`acoes.apontar`).
@@ -33,11 +34,12 @@ from ..engenharia import BRT, _pagina_da_os, _quem_pode_etm, _quem_pode_na_os
 from . import TORRE, bp
 
 
-# o comentário obrigatório do Finalizar pela Performance (25/11/2026, Levi: "deve ser obrigatório, eu coloco um comentário
-# [...] na linha do tempo [...] vai ter lá, finalizado por tal pessoa, e aí o comentário [...] caso aquela ETM venha dar
-# falha de novo, quando eu for clicar vai aparecer a linha do tempo inteira dela"): vai para o livro dos comentários da OS
-# (`nexus_engenharia_os`, o mesmo do Chat da usina, que não se apaga com a OS fechada) com este começo, e a linha do tempo
-# o mostra como "Finalizada pela Performance", com quem e o texto. Fica no Nexus: a OS fechada no Fracttal não aceita nota
+# o começo do comentário do antigo Finalizar pela Performance (25/11/2026, Levi: "deve ser obrigatório, eu coloco um
+# comentário [...] na linha do tempo [...] caso aquela ETM venha dar falha de novo, quando eu for clicar vai aparecer a
+# linha do tempo inteira dela"), no livro dos comentários da OS (`nexus_engenharia_os`). O Finalizar saiu com os casos
+# (03/12/2026); o começo fica porque os comentários de antes o têm (a linha do tempo do caso os mostra como "Finalizada
+# pela Performance", `linha_do_tempo`), o Concluir não o conta como 1º comentário da OS e a conferência antiga por OS,
+# onde ligada (`NEXUS_ETM_CONFERENCIA_POR_OS=1`), ainda grava com ele
 COMENTARIO_FIM = "Finalizado pela Performance: "
 NOTA_FIM = "o comentário do Finalizar fica no Nexus"
 
@@ -393,8 +395,9 @@ def etm_apontar():
 
 @bp.route("/etm/os/<int:folio>")
 def etm_os(folio: int):
-    """A OS de ETM (26/10/2026): a página da OS da Engenharia com as marcações do app de ETM no lugar do status e da
-    prioridade, o checklist da OS e as marcações na linha do tempo. OS que não é de ETM abre a página comum."""
+    """A OS de ETM (26/10/2026): a página da OS da Engenharia com o painel "Caso desta OS" no lugar do status e da
+    prioridade (desde 03/12/2026; antes, as marcações do app de ETM), o checklist da OS e as marcações de antes dos casos
+    na linha do tempo. OS que não é de ETM abre a página comum."""
     return _pagina_da_os(folio, "etm")
 
 

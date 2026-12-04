@@ -388,6 +388,25 @@ com a mesma hora, sem pessoa e sem texto.
   mudam quais OS a cópia tem): roda-se de novo. **Confere depois de gravar**: relê o livro, dobra pelo `montar` com as
   mesmas cópias e compara usina a usina com o plano (`virada.conferir`); cada divergência sai numa linha e a ferramenta
   termina com código 1.
+- **O instante da virada é a hora da foto do Fracttal** (I1/R26 da revisão final, 04/12/2026): o `preparar` da
+  ferramenta toma o `t0` ANTES de reler e o `virada.gravar(plano, quando=t0)` grava todos os eventos com ele (sem fuso,
+  recusa). Com a hora da escrita, a OS criada entre a foto e a gravação caía no ciclo 0 e nunca abria caso; com o `t0`
+  ela dobra depois da migração, como passo do Fracttal.
+- **O roteiro da subida, nesta ordem** (I5/R30 da revisão final, 04/12/2026):
+  1. **Antes do push**, no servidor, com o `.env` dele (o banco e o Fracttal de verdade): `python
+     ferramentas/etm_virada.py --ensaio <saida.xlsx>`, a planilha mostrada ao Levi e, com o OK dele, `python
+     ferramentas/etm_virada.py --gravar`. O código velho que ainda roda no servidor não lê o `nexus_etm_casos` (ignora o
+     livro novo): gravar antes não muda nada para quem usa a tela velha, e o código novo já sobe com os casos prontos.
+     Subir antes deixaria a tela dizendo "Os casos começam na virada, que ainda não rodou." até a gravação.
+  2. **Push para a main** (o servidor puxa sozinho) e conferir o `/saude` (a versão nova no ar); depois abrir Performance
+     › ETMs.
+  3. **Se o `--gravar` recusar, NÃO subir**: rodar de novo até gravar. A conferência que termina com código 1
+     (divergência entre o livro e o plano) também segura o push até cada linha estar entendida.
+  4. Depois do reinício, a **cópia das filhas no servidor começa vazia** (`<pasta de dados>/performance/
+     etm_filhas.json.gz` ainda não existe lá): a 1ª rodada vem no 1º uso da tela (`filhas.manter_quente`, só com a tela
+     em uso) e, até ela terminar, a tela diz "As OS filhas ainda estão sendo lidas: um caso pode aparecer em Aberto em
+     vez de Em tratamento.". É esperado, não falha; a virada não depende dessa cópia (o `--gravar` lê as filhas ele
+     mesmo).
 
 ### Bordas conhecidas
 

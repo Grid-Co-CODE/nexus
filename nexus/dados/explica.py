@@ -268,14 +268,16 @@ PARA_QUE = {
                             "equipamentos, que a diferença de uma usina com a aba antiga está certa no Nexus (o nome "
                             "antigo da chave, o nome novo do Fracttal): a usina sai da lista enquanto a diferença for a "
                             "mesma, e fica quem confirmou e quando.",
-    "comentario_etm_usina": "Guarda o comentário que a Performance escreve na ETM de uma usina sem ligar a OS nenhuma, na "
-                            "gaveta da usina da tela ETMs: o acompanhamento da estação (o que se viu, o que se combinou "
-                            "com o cliente) com quem escreveu e quando.",
-    "marcacao_etm": "Guarda o que a Engenharia marca em cada OS das Estações Meteorológicas na tela ETMs: o diagnóstico "
-                    "(falha de equipamento, de comunicação, sujidade ou outro), o status pós-OS (chamado de garantia, "
-                    "alinhamento com o cliente ou regularizado), as etiquetas, o acompanhamento e o finalizado pela "
-                    "Engenharia, com o dia e a hora. Serve para saber o que derruba as ETMs por usina e cliente, quanto "
-                    "leva para a Engenharia encerrar e quais seguem em garantia. Quem marcou vai cifrado.",
+    "comentario_etm_usina": "Guarda o comentário que a Performance escreveu na ETM de uma usina sem ligar a OS nenhuma, "
+                            "na antiga gaveta da usina da tela ETMs (de 26/11 a 03/12/2026): o acompanhamento da "
+                            "estação (o que se viu, o que se combinou com o cliente) com quem escreveu e quando. Desde os "
+                            "casos de ETM o comentário novo vai ao caso, e estes seguem na linha do tempo dele.",
+    "marcacao_etm": "Guarda o que se marcou em cada OS das Estações Meteorológicas na tela ETMs até 03/12/2026 (a "
+                    "Engenharia e, depois, a Performance): o diagnóstico (falha de equipamento, de comunicação, sujidade "
+                    "ou outro), o status pós-OS (chamado de garantia, alinhamento com o cliente ou regularizado), as "
+                    "etiquetas, o acompanhamento e o finalizado, com o dia e a hora. Desde então o estado e o "
+                    "diagnóstico são do caso da usina; estas marcações seguem na linha do tempo do caso e serviram de "
+                    "ponto de partida para a virada. Quem marcou vai cifrado.",
     "relatorio_falha": "Guarda cada relatório de análise de falha que a Engenharia emite na Confiabilidade: o FMEA (o "
                        "modo, o efeito e a causa da falha, e o risco em número, o RPN = ocorrência x severidade x "
                        "detecção) e a causa raiz (os cinco porquês, a causa e as ações com a matriz GUT), cada um com "

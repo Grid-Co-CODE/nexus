@@ -446,4 +446,13 @@ tests/test_engenharia_etm.py tests/test_engenharia_etm_historico.py tests/test_e
 linha do tempo) roda no node nos testes da tela, da gaveta e do mover. **Bancada local** com OS inventadas e o banco de
 mentira: `bancada_etm_casos.py` no scratchpad da conversa (fora do repositório; a virada gravada no livro falso, um caso
 em cada coluna, um que voltou, um sem OS, um descartado e um resolvido antigo só na Lista; `/__bancada` entra como alguém
-do setor Performance e `/__bancada_fora` como alguém de fora).
+do setor Performance e `/__bancada_fora` como alguém de fora). **A bancada é descartável**: o scratchpad some com a
+conversa (ou com uma limpeza), e nada do repositório depende dela. Para refazer, num script fora do repositório (nunca com
+o `.env` de verdade): o app de teste do `tests/conftest.py` (`create_app` com `TESTING`); o banco de mentira como no
+fixture `banco` do `tests/test_engenharia_etm.py` (`pg_falso.ApiPGFalsa` em `app.extensions["nexus_dados_sessao"]`, uma
+`NEXUS_CHAVE_CADASTRO` gerada por `gerar_chave()`); as cópias do Fracttal e o cadastro dublados como no `_dublar` do
+`tests/test_performance_etm_casos_acoes.py` (`leitura.dados`, `filhas.dados`, `retrato._base`) e o `setor_telas.acesso`
+como no fixture `tela` do `tests/test_performance_etm_casos_tela.py`; as OS feitas com o `os_` e o livro semeado com o
+`ev` do `tests/etm_casos_apoio.py` (`livro.gravar_com(lambda antes: [ev("migracao", ...), ...])`, como o `_semear` da
+tela, que tem um caso em cada coluna); e duas rotas que põem o usuário na sessão (Performance e de fora) e redirecionam
+para `/t/performance/etm`. Sobe na porta que estiver livre, só em localhost.

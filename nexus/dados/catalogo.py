@@ -478,8 +478,9 @@ FATOS = (
                     "se apaga"),
     Fato("marcacao_etm", "O que a Engenharia marca nas OS de ETM", "engenharia",
          "nexus_engenharia_etm · fato_marcacao_etm",
-         "1 linha = 1 marcação (diagnostico, status_pos, etiqueta, acompanhamento ou finalizado) da Engenharia sobre 1 "
-         "OS de ETM do Fracttal",
+         "1 linha = 1 marcação (diagnostico, status_pos, etiqueta, acompanhamento ou finalizado) sobre 1 OS de ETM do "
+         "Fracttal: da Engenharia até 24/11/2026, da Performance até 03/12/2026 (desde então o estado e o diagnóstico "
+         "são do caso da usina, nexus_etm_casos)",
          _d(data=("id", "data_id (o dia de Brasília da marcação)"),
             usina=("id", "usina_id (a ligação da OS com o cadastro; usina_ligada_por)"),
             equipamento=("id", "equipamento_id (o código da ETM)"),
@@ -491,14 +492,16 @@ FATOS = (
                     "ligado liga ou desliga a etiqueta, o acompanhamento e o finalizado. O estado de agora é o do último "
                     "evento de cada tipo. origem diz de onde veio (nexus, app_etm ou conferencia: o finalizado que a "
                     "conferência automática pelos dados diários do PG grava desde 25/11/2026, sem pessoa_hmac) e "
-                    "origem_id a chave de lá. Quem só "
+                    "origem_id a chave de lá. Desde 03/12/2026 a tela não marca mais: ficam o histórico do app e, só "
+                    "onde NEXUS_ETM_CONFERENCIA_POR_OS=1, a conferência por OS; a virada dos casos e a linha do tempo do "
+                    "caso o leem. Quem só "
                     "cifrado (Cofre, a chave do cadastro). Só acrescenta: nada se edita nem se apaga"),
     # o comentário avulso na ETM da usina, sem OS (Levi, 26/11/2026: "Não precisa ser OS alguma, mas é bom ter esse
     # comentário avulso [...] Para a gente ter um acompanhamento")
     Fato("comentario_etm_usina", "O comentário avulso da Performance na ETM de uma usina", "performance",
          "nexus_performance_etm · fato_comentario_etm_usina",
-         "1 linha = 1 comentário avulso (sem OS) da Performance na ETM de 1 usina, na gaveta da usina da tela "
-         "Performance › ETMs",
+         "1 linha = 1 comentário avulso (sem OS) da Performance na ETM de 1 usina, na antiga gaveta da usina da tela "
+         "Performance › ETMs (26/11 a 03/12/2026; desde os casos o comentário novo vai ao caso, nexus_etm_casos)",
          _d(data=("id", "data_id (o dia de Brasília do comentário)"),
             usina=("id", "usina_id (pelas OS de ETM da usina; usina_ligada_por) e usina_chave (sha1 do nome da usina "
                          "na tela ETMs)"),
@@ -2008,14 +2011,17 @@ LIVROS = (
           so_cresce=True),
     Livro("nexus_engenharia_etm", ("dim_diagnostico_etm", "dim_status_pos_etm", "dim_etiqueta_etm",
                                    "fato_marcacao_etm"),
-          "a cada marcação na OS de ETM (tela Engenharia > ETMs) e uma vez com o histórico do app de ETM",
-          "nexus/performance/etm/marcas.py, pela OS de ETM da tela ETMs", False,
+          "a cada marcação na OS de ETM até 03/12/2026 (a tela ETMs; desde os casos não marca mais), uma vez com o "
+          "histórico do app de ETM e, só onde NEXUS_ETM_CONFERENCIA_POR_OS=1, a cada finalizado da conferência por OS",
+          "nexus/performance/etm/marcas.py (historico.py e conferencia.py); lido pela virada e pela linha do tempo "
+          "dos casos", False,
           "registrado em 26/10/2026 antes da 1ª gravação (regra 10): nasce na 1ª marcação. As quatro abas vão juntas a "
           "cada gravação, sobre o livro relido do banco; as três dim são as listas fixas do código",
           so_cresce=True),
     Livro("nexus_performance_etm", ("fato_comentario_etm_usina",),
-          "a cada comentário avulso na gaveta da usina da tela Performance › ETMs",
-          "nexus/performance/etm/comentarios.py, pela gaveta da usina da tela ETMs", False,
+          "a cada comentário avulso na gaveta da usina da tela Performance › ETMs, de 26/11 a 03/12/2026; desde os "
+          "casos ninguém grava (o comentário novo vai ao caso) e a linha do tempo do caso o lê",
+          "nexus/performance/etm/comentarios.py (a rota que gravava saiu com a gaveta da usina em 03/12/2026)", False,
           "registrado em 26/11/2026 antes da 1ª gravação (regra 10): nasce no 1º comentário avulso",
           so_cresce=True),
     Livro("nexus_etm_casos", ("fato_caso_etm_evento",),

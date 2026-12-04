@@ -1013,8 +1013,10 @@ def etm_mudou(resto):
 
 def _quem_pode_etm() -> tuple[bool, str | None]:
     """(pode agir nas ETMs, o código da pessoa do login): o administrador e quem é do setor Performance, dono das ETMs desde
-    24/11/2026 (Levi: "a parte de ETM agora vem para performance"; até ali eram a Engenharia e o administrador). As
-    marcações, o Finalizar em lote e o painel das marcações da OS de ETM."""
+    24/11/2026 (Levi: "a parte de ETM agora vem para performance"; até ali eram a Engenharia e o administrador). Desde os
+    casos (03/12/2026): as ações do caso (confirmar, ligar e desligar OS, a ETM, o diagnóstico, resolver, reabrir, mover,
+    abrir a OS pai e criar a filha) e o Concluir no Fracttal. As marcações por OS, o Finalizar em lote e o painel das
+    marcações saíram."""
     from ...auth import setor_telas as ST
     from ...engenharia import acompanhamento as AC
     setor = (ST.acesso() or {}).get("setor") or {}
