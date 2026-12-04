@@ -1,12 +1,11 @@
 {% extends "base.html" %}
 {% block titulo %}{{ tela.nome }} · Análise{% endblock %}
 {% block conteudo %}
-<link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='etm_satelite.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='etm_analise.css') }}">
 {# Performance › ETMs › Análise (04/12/2026): a planilha de análise de ETM da Engenharia dentro do Nexus. Sugestão de um
    engenheiro da Engenharia (16/11/2026), e o Levi: "Inclua essa sugestão [...] identifica o objetivo [...], desenha, sobe".
-   A leitura e as contas são do servidor (nexus/performance/etm_analise.py, puro); o static/etm-analise.js só manda o
+   A leitura e as contas são do servidor (nexus/performance/etm/analise.py, puro); o static/etm-analise.js só manda o
    arquivo com as escolhas e desenha a resposta. Uma superfície só: o fio separa, a cor é severidade; a tabela, o gráfico
    e os quadros reaproveitam o etm_satelite.css (as classes sat-*), e o etm_analise.css tem só o que é desta tela. #}
 {% from "_explica.html" import explica %}
@@ -41,15 +40,7 @@
     etapa.</p>
   {% endcall %}</div>
 <p class="lead">A série de uma estação meteorológica, conferida leitura a leitura: o que está errado e quanto ela somou por dia.</p>
-{# a barra das abas das ETMs, a mesma da Satélite (campo.css): as quatro do app abrem a página das ETMs na aba #}
-<nav class="cn-abas etm-abas" aria-label="Visões das ETMs">
-  <a href="{{ url_for('torre_performance.etm') }}#abertas">Estações em Aberto</a>
-  <a href="{{ url_for('torre_performance.etm') }}#planner">Planner</a>
-  <a href="{{ url_for('torre_performance.etm') }}#historico">Histórico</a>
-  <a href="{{ url_for('torre_performance.etm') }}#fechamentos">Fechamentos</a>
-  <a href="{{ url_for('torre_performance.etm_satelite') }}">Satélite</a>
-  <a href="{{ url_for('torre_performance.etm_analise') }}" aria-current="page">Análise</a>
-</nav>
+<nav class="gc-subabas" aria-label="Visões das ETMs"><a href="{{ url_for('torre_performance.etm') }}">Casos</a><a href="{{ url_for('torre_performance.etm_satelite') }}">Satélite</a><a href="{{ url_for('torre_performance.etm_analise') }}" aria-current="page">Análise</a></nav>
 
 {# a entrada: o arquivo OU o texto colado (colar do Excel dá as colunas separadas por tabulação); a usina só dá nome à
    análise, como o "Nome da Usina" da planilha, e é digitável (lista-sugestoes.js, Levi 25/11/2026: "filtro SEMPRE

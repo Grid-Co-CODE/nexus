@@ -1,7 +1,7 @@
 /* Performance > ETMs > Análise (04/12/2026): a página da planilha de análise de ETM da Engenharia (sugestão de um
    engenheiro da Engenharia, 16/11/2026; Levi, 04/12/2026: "Inclua essa sugestão [...] desenha, sobe").
 
-   A leitura e as contas são do servidor (nexus/performance/etm_analise.py): aqui só se manda o arquivo, ou o texto
+   A leitura e as contas são do servidor (nexus/performance/etm/analise.py): aqui só se manda o arquivo, ou o texto
    colado, com as escolhas da tela, e se desenha a resposta. O arquivo fica guardado na página e vai de novo a cada troca
    de coluna, de filtro, de ordem da data ou de dia: uma conta só, em Python, e nada fica no servidor entre um pedido e
    outro. Desde a revisão de 04/12/2026 ele é lido do disco UMA vez e guardado comprimido (gzip, CompressionStream): o

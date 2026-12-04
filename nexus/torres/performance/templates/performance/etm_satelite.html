@@ -15,7 +15,8 @@
         que estão com a ETM parada. O coletor preenche toda noite as usinas desta lista; nada aqui grava o BD direto.</p></div>
   </div>
 
-  {# as abas das ETMs: Casos e Satélite (03/12/2026: Planner, Histórico, Estações em Aberto e Fechamentos viraram os casos) #}
+  {# as abas das ETMs: Casos, Satélite e Análise (03/12/2026: Planner, Histórico, Estações em Aberto e Fechamentos viraram os
+     casos; 04/12/2026: a Análise, a planilha de análise de ETM da Engenharia) #}
   <nav class="cn-abas etm-abas" aria-label="Visões das ETMs">
     <a href="{{ url_for('torre_performance.etm') }}">Casos</a>
     <a href="{{ url_for('torre_performance.etm_satelite') }}" aria-current="page">Satélite</a>

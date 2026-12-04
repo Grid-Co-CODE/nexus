@@ -2,8 +2,8 @@
 
 Sugestão de um engenheiro da Engenharia (16/11/2026, "Planilha de Análise de ETMs"), e o Levi, em 04/12/2026: "Inclua
 essa sugestão [...] identifica o objetivo [...], desenha, sobe". Só o HTTP; a leitura e as contas moram em
-`nexus/performance/etm_analise.py` (puro). Fica num módulo à parte, importado no fim do `__init__` da torre, como o
-`etm_satelite_tela`, e é uma página própria com a barra de abas das ETMs (as quatro do app, Satélite e Análise).
+`nexus/performance/etm/analise.py` (puro). Fica num módulo à parte, importado no fim do `__init__` da torre, como o
+`etm_satelite_tela`, e é uma página própria com a barra de abas das ETMs (Casos | Satélite | Análise).
 
 - `GET /t/performance/etm/analise`: a entrada (subir o .csv/.txt ou colar) e o lugar do resultado.
 - `POST /t/performance/etm/analise/processar`: o arquivo (`arquivo`) ou o texto (`texto`) com as escolhas da tela
@@ -28,7 +28,7 @@ from .etm_satelite_tela import _usinas_com_coordenada
 
 @bp.route("/etm/analise")
 def etm_analise():
-    from ...performance import etm_analise as A
+    from ...performance.etm import analise as A
     usinas, _por_id, erro_cad = _usinas_com_coordenada()
     nomes = [u["nome"] + (f" · {u['cliente']}" if u["cliente"] else "") for u in usinas]
     return render_template("performance/etm_analise.html", torre=TORRE, tela=TORRE.tela("etm"), usinas=nomes,
@@ -39,7 +39,7 @@ def etm_analise():
 
 @bp.route("/etm/analise/processar", methods=["POST"])
 def etm_analise_processar():
-    from ...performance import etm_analise as A
+    from ...performance.etm import analise as A
     if de_outro_site():
         return jsonify({"ok": False, "erro": "Pedido de outra página: recusado."}), 403
     f = request.files.get("arquivo")

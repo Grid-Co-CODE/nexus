@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from nexus.performance import etm_analise as A
+from nexus.performance.etm import analise as A
 
 URL = "/t/performance/etm/analise"
 SAME = {"Sec-Fetch-Site": "same-origin"}
@@ -506,9 +506,7 @@ def test_a_tela_abre_para_quem_tem_a_tela_das_etms(logado):
     r = logado.get(URL)
     assert r.status_code == 200
     html = r.get_data(as_text=True)
-    # a barra das abas das ETMs desta versão (Estações em Aberto, Planner, Histórico, Fechamentos, Satélite, Análise)
-    assert '<nav class="cn-abas etm-abas"' in html and 'aria-current="page">Análise</a>' in html
-    assert '/t/performance/etm#abertas">Estações em Aberto</a>' in html and '/t/performance/etm#fechamentos">' in html
+    assert 'aria-current="page">Análise</a>' in html and '/t/performance/etm">Casos</a>' in html
     assert '/t/performance/etm/satelite">Satélite</a>' in html
     assert "lista-sugestoes.js" in html and "etm-analise.js" in html
     assert 'id="ea-arquivo"' in html and 'id="ea-texto"' in html and 'data-lista="ea-usinas"' in html
@@ -564,7 +562,7 @@ def test_processar_sem_nada_e_de_outro_site(logado):
 
 def test_nada_e_gravado_nem_vai_a_rede():
     """A análise é só leitura e conta: o módulo não importa o banco, o Fracttal nem o requests."""
-    fonte = (RAIZ / "nexus/performance/etm_analise.py").read_text(encoding="utf-8")
+    fonte = (RAIZ / "nexus/performance/etm/analise.py").read_text(encoding="utf-8")
     assert not re.search(r"(?m)^\s*(from|import)\s+.*\b(requests|livros|fracttal|flask)\b", fonte)
 
 

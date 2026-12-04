@@ -288,6 +288,7 @@ dos livros antigos não mudaram (`nexus_engenharia_etm` fica). Nenhum `.py` impo
 | `vista.py` | PURO: o cartão, as colunas, o parecer, a conta, os filtros, a gaveta e as ações de cada pessoa |
 | `linha_do_tempo.py` | a linha do tempo da gaveta: os passos do caso e quatro fontes lidas no clique |
 | `virada.py` | a virada (dia 1): `planejar` (puro), `planilha` (o ensaio), `ja_rodou`, `gravar` e `conferir`; a linha de comando é `ferramentas/etm_virada.py` |
+| `analise.py` | PURO e fora dos casos (04/12/2026): a aba Análise, a planilha de análise de ETM da Engenharia. `ler` o arquivo que a pessoa traz, `analisar` (as regras da planilha, a faixa física, o parecer e o CSV); não grava nada nem vai à rede. As regras e os casos: `nexus/torres/performance/CLAUDE.md`, seção "ETMs › Análise" |
 
 ### O livro `nexus_etm_casos · fato_caso_etm_evento`
 
