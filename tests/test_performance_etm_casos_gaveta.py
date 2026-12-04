@@ -147,6 +147,23 @@ def test_a_gaveta_do_sugerido_e_do_resolvido(mesa, cliente):
     assert set(g["fatos"]) == {"Estado", "ETM", "OS", "Responsável", "Resolvido em"} and g["fatos"]["Resolvido em"] == "01/11"
 
 
+def test_a_gaveta_do_caso_migrado_mostra_o_responsavel_da_os_aberta(mesa, cliente):
+    """C1/R25 (revisão final, 04/12/2026): o caso migrado leva a aberta (28/11) e a concluída a conferir de setembro
+    (R15), gravada DEPOIS dela. O Responsável da gaveta é o da OS aberta, nunca o da última a entrar."""
+    aberta = os_("18480", criada="2026-11-28T09:00", wid=511, responsavel="Pessoa B")
+    velha = os_("18000", criada="2026-09-10T09:00", wid=510, status="Concluída", fim="2026-09-20",
+                responsavel="Pessoa C")
+    mesa["os"] = [aberta, velha]
+    livro.gravar_com(lambda antes: [ev("migracao", "2026-11-20T03:00:00Z", usina_id=1, estado_para="abe"),
+                                    ev("os_ligada", "2026-11-20T03:00:00Z", usina_id=1, origem="migracao",
+                                       os_folio=18480, os_id=511),
+                                    ev("os_ligada", "2026-11-20T03:00:00Z", usina_id=1, origem="migracao",
+                                       os_folio=18000, os_id=510)])
+    livro.limpar()
+    g = _gaveta(cliente, 1, query_string={"linha": "0"}).get_json()
+    assert g["estado"] == "abe" and g["fatos"]["Responsável"] == "Pessoa B"
+
+
 def test_a_gaveta_sem_caso_ou_sem_retrato(mesa, cliente):
     assert _como(cliente, PESSOA_A).get(f"{URL}/caso/nao-existe").status_code == 404
     mesa["lido"] = 0

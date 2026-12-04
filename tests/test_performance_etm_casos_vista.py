@@ -57,6 +57,29 @@ def test_cartao_aberto_com_os_e_sem_os():
         assert _cartao(_caso(ciclos=[_ciclo(estado, pais=["18431"])]), r)["sinal_palavra"] == "Em OS"
 
 
+def test_pai_corrente_e_a_aberta_mais_nova_e_nunca_a_ordem_de_entrada():
+    """C1/R25 (revisão final, 04/12/2026): no caso migrado o R15 põe no ciclo as concluídas a conferir DEPOIS das abertas,
+    e o `pais[-1]` mostrava a OS de setembro, já concluída, como topo, responsável e frase do cartão. O pai corrente é a
+    OS pai aberta de maior `criada_iso`; sem aberta, a de maior `criada_iso`. A ordem de gravação não muda nada."""
+    nova = os_(18480, criada="2026-11-28T09:00", titulo="Sem leitura do piranômetro", responsavel="Pessoa B")
+    velha = os_(18000, criada="2026-09-10T09:00", status="Concluída", fim="2026-09-20", titulo="Limpeza do piranômetro",
+                responsavel="Pessoa C")
+    r = _retrato(oss={"18480": nova, "18000": velha})
+    for ordem in (["18480", "18000"], ["18000", "18480"]):
+        k = _cartao(_caso(ciclos=[_ciclo("abe", origem="migracao", pais=ordem)]), r)
+        assert (k["os_topo"], k["responsavel"], k["frase"]) == ("OS 18480", "Pessoa B", "Sem leitura do piranômetro"), \
+            ordem
+    # a aberta mais VELHA ainda vence a concluída mais nova: quem cuida agora é o da OS aberta
+    concluida_nova = os_(18600, criada="2026-12-01T09:00", status="Concluída", fim="2026-12-02", responsavel="Pessoa C")
+    r = _retrato(oss={"18480": nova, "18600": concluida_nova})
+    assert _cartao(_caso(ciclos=[_ciclo("abe", pais=["18480", "18600"])]), r)["os_topo"] == "OS 18480"
+    # sem aberta (o Em conferência): a de maior `criada_iso`, em qualquer ordem
+    r = _retrato(oss={"18000": velha, "18600": concluida_nova})
+    for ordem in (["18600", "18000"], ["18000", "18600"]):
+        k = _cartao(_caso(ciclos=[_ciclo("con", pais=ordem)]), r)
+        assert (k["os_topo"], k["responsavel"]) == ("OS 18600", "Pessoa C"), ordem
+
+
 def test_cartao_resolvido_e_descartado():
     pessoa = _ciclo("res", origem="pessoa", pais=["1"], mudou="2026-11-20", resolvido_em=_h("2026-11-20"),
                     resolvido_por="pessoa")

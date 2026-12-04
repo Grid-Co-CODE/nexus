@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 from markupsafe import escape
 
 from . import fluxo
+from .casos import _hora           # a mesma leitura de hora do `casos` (puro): a do Fracttal sem fuso é de Brasília
 
 BRT = timezone(timedelta(hours=-3))
 DIAS_RESOLVIDO = 30       # o Resolvido do quadro mostra só o que fechou nos últimos 30 dias (spec, seção 5)
@@ -54,9 +55,19 @@ def _em_dias(n: int) -> str:
     return "hoje" if n == 0 else "1 dia" if n == 1 else f"{n} dias"
 
 
-def _pai_mais_recente(cic, r) -> dict:
-    """A OS pai mais recente do ciclo: a última a entrar (`pais` vem na ordem de entrada)."""
-    return r.oss.get(cic.pais[-1], {}) if cic.pais else {}
+def _pai_corrente(cic, r) -> str:
+    """O folio da OS pai corrente do ciclo ("" sem OS): a ABERTA de maior `criada_iso`; sem aberta, a de maior
+    `criada_iso`. Nunca a ordem de entrada (C1/R25 da revisão final, 04/12/2026): no caso migrado o R15 põe as concluídas
+    a conferir no ciclo DEPOIS das abertas, e o `pais[-1]` dava ao cartão, ao responsável (também filtro) e à gaveta a OS
+    de setembro já concluída. A OS sem `criada_iso` na cópia fica atrás; o nº desempata (o Fracttal numera em ordem)."""
+    if not cic.pais:
+        return ""
+
+    def chave(f: str) -> tuple:
+        o = r.oss.get(f) or {}
+        criada = _hora(o.get("criada_iso"), BRT)
+        return _aberta(o), criada is not None, criada or datetime.min.replace(tzinfo=BRT), int(f) if f.isdigit() else 0
+    return max(cic.pais, key=chave)
 
 
 def _etm(cic, caso, r) -> str:
@@ -98,13 +109,14 @@ def cartao(caso, r, textos: dict, hoje: date) -> dict:
     """O cartão de um caso (o ciclo atual). `dias` fica para a ordem das colunas e o parecer."""
     cic = caso.atual
     res = cic.estado == "res"
-    pai = _pai_mais_recente(cic, r)
+    topo = _pai_corrente(cic, r)
+    pai = (r.oss.get(topo) or {}) if topo else {}
     sinal, palavra = _sinal(cic)
     nome = r.usina(caso.usina_id)
     # Resolvido migrado tem aberto_em = mudou_em = a virada, DEPOIS da conclusão: o dia do resolvido sai do `resolvido_em`
     desde = (cic.resolvido_em or cic.mudou_em) if res else cic.mudou_em
     dias = _dias(desde, hoje)
-    return {"caso_id": caso.caso_id, "estado": cic.estado, "os_topo": f"OS {cic.pais[-1]}" if cic.pais else "Sem OS",
+    return {"caso_id": caso.caso_id, "estado": cic.estado, "os_topo": f"OS {topo}" if topo else "Sem OS",
             "sinal": sinal, "sinal_palavra": palavra, "regra": _REGRA.get(cic.origem, ""), "voltou": caso.voltou,
             "usina": nome.get("usina") or "", "cliente": nome.get("cliente") or "", "frase": _frase(cic, pai, textos),
             "etm": _etm(cic, caso, r), "n_os": len(cic.pais), "responsavel": str(pai.get("responsavel") or "").strip(),
