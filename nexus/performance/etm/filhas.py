@@ -113,10 +113,13 @@ def reler(pais: list[dict], ligadas: list[str], carimbar: bool = True) -> dict:
 
     `carimbar=False` é a releitura parcial da OS que alguém acabou de ligar ao caso (03/12/2026): só as pedidas mudam, e a
     hora (`ts`) e o `erro` da cópia ficam como estavam. A hora é da rodada INTEIRA: carimbada por uma OS só, a cópia
-    pareceria nova e o `manter_quente` adiaria por 30 min a volta de todas as outras pai."""
+    pareceria nova e o `manter_quente` adiaria por 30 min a volta de todas as outras pai.
+
+    A resposta traz também `falhas`, as chaves (o `wid` da pai, o nº da ligada) que não vieram: a virada relê só essas
+    (04/12/2026, o 429 no fim da rajada das 79 pai; reler todas encheria a cota de novo)."""
     _carregar()
     velhas, velhas_lig = _EST["filhas"], _EST["ligadas"]
-    filhas, lig, falhas = dict(velhas), dict(velhas_lig), 0
+    filhas, lig, falharam = dict(velhas), dict(velhas_lig), []
     for p in pais:
         wid = p.get("wid")
         if not wid:
@@ -132,7 +135,7 @@ def reler(pais: list[dict], ligadas: list[str], carimbar: bool = True) -> dict:
         try:
             filhas[k] = os_equipe.filhas(wid)
         except Exception:               # noqa: BLE001 — 429 ou rede: fica o que a cópia tinha dessa pai
-            falhas += 1
+            falharam.append(k)
     for folio in ligadas:
         k = str(folio)
         antes = velhas_lig.get(k)
@@ -143,17 +146,18 @@ def reler(pais: list[dict], ligadas: list[str], carimbar: bool = True) -> dict:
         try:
             o = os_equipe.ler_os(k)
         except Exception:               # noqa: BLE001
-            falhas += 1
+            falharam.append(k)
             continue
         if o is not None:
             lig[k] = o
     _EST.update(filhas=filhas, ligadas=lig)
+    falhas = len(falharam)
     if carimbar:
         _EST.update(ts=time.time(), erro=f"{falhas} OS não puderam ser relidas; ficou a cópia anterior" if falhas else "")
     elif falhas:
         logging.warning("Filhas dos casos de ETM: %s OS da releitura parcial não puderam ser relidas", falhas)
     _gravar()
-    return dados()
+    return {**dados(), "falhas": falharam}
 
 
 def _reler(app, pais, ligadas, carimbar=True):

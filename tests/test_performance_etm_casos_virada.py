@@ -370,6 +370,8 @@ def test_linha_de_comando_rele_as_filhas_que_o_fracttal_recusou(app, linha, tmp_
     assert rel["avisos"] == []
     assert rel["contas"]["tra"] == 1                     # a Gama, com a filha que veio na releitura
     assert est["pedidos"].count(721) == 2 and esperas == [cli.FILHAS_ESPERA_S]
+    # só a que falhou é pedida de novo: reler as outras encheria a cota outra vez e o 429 voltaria no fim da fila
+    assert all(est["pedidos"].count(w) == 1 for w in set(est["pedidos"]) - {721}) and est["pedidos"][-1] == 721
 
 
 def _main(monkeypatch, app, argv):

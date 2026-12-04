@@ -38,8 +38,9 @@ FUNDO = "fundo:nexus-etm-virada"
 
 # 04/12/2026, a 1ª virada de verdade (08:23 e 08:26): nas duas, uma OS pai em 79 voltou 429 do Fracttal ao pedir as
 # filhas, logo depois da leitura das OS de ETM (a cota de 200 pedidos/min é da empresa inteira e, de manhã, o App de
-# Campo usa a mesma); relida um minuto depois, veio inteira. A ferramenta espera e relê antes de desistir; se ainda
-# faltar alguma, o aviso fica e o --gravar recusa, como antes (a filha que não veio faria um Em tratamento virar Aberto).
+# Campo usa a mesma); relida sozinha, veio na hora. Era a 70ª de 79: o 429 vem no fim da rajada, e reler as 79 de novo
+# (a 3ª tentativa, às 08:32) encheu a cota outra vez. A ferramenta espera e relê SÓ as que falharam antes de desistir; se
+# ainda faltar alguma, o aviso fica e o --gravar recusa, como antes (a filha que não veio faria Em tratamento virar Aberto).
 FILHAS_TENTATIVAS = 3
 FILHAS_ESPERA_S = 60
 _esperar = time.sleep           # trocado nos testes, para a suíte não esperar de verdade
@@ -100,10 +101,11 @@ def preparar(app) -> dict:
             for o in abertas if _inteiro(o.get("wid"))]
     fd = fracttal_conta.de_fundo(FUNDO, filhas.reler)(pais, [], True)
     for _ in range(FILHAS_TENTATIVAS - 1):
-        if not fd.get("erro"):
+        de_novo = [p for p in pais if str(p["wid"]) in set(fd.get("falhas") or [])]
+        if not fd.get("erro") or not de_novo:
             break
         _esperar(FILHAS_ESPERA_S)
-        fd = fracttal_conta.de_fundo(FUNDO, filhas.reler)(pais, [], True)
+        fd = fracttal_conta.de_fundo(FUNDO, filhas.reler)(de_novo, [], True)
     if fd.get("erro"):
         avisos.append(f"filhas: {fd['erro']}")
     plano = virada.planejar(d["os"], marcas.estado(lm["eventos"]), fd["filhas"], usina_da_os)

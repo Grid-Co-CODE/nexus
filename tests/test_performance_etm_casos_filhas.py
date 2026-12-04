@@ -93,6 +93,8 @@ def test_falha_de_uma_pai_mantem_a_copia(app, fracttal):
         d = F.reler([_pai(901), _pai(902)], [])
     assert [o["os"] for o in d["filhas"]["901"]] == ["11", "12"] and [o["os"] for o in d["filhas"]["902"]] == ["21"]
     assert d["erro"] and "1" in d["erro"]
+    # a releitura diz QUAIS falharam: a virada relê só essas (04/12/2026, o 429 no fim da rajada das 79 pai)
+    assert d["falhas"] == ["901"]
 
 
 def test_ligadas_vem_por_ler_os(app, fracttal):
