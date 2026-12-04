@@ -215,3 +215,17 @@ def test_a_carteira_em_bloco_e_o_contrato_nos_meses_dela():
     assert pr["cels"]["2026-02"]["txt"] == "73,0"                              # fev não está no bloco: as usinas
     # o acumulado: (75×5 + 73×1) ÷ 6 = 74,7
     assert out["resumo"]["pr"] == "74,7"
+
+
+def test_a_ferramenta_divide_e_junta_pela_potencia():
+    """Uma linha do pacote para duas usinas do cadastro (a "Primavera" = a Primavera 1 e a 2, 03/12/2026): a potência, a
+    geração e a meta pela fração; os percentuais iguais. Duas partes de uma usina somam com os percentuais pela potência."""
+    from ferramentas import indicadores_emitidos as T
+    #        id        data_id   uid  como  cliente  modelo  kWp   kWh    meta   disp_u disp_g pr_u  pr_m  pr_g  ipoa ipoa_m sinal
+    linha = ["x-202605", 20260501, "x", "", "Solar Gama", "relatorio", 2632, 352000, 303800, 99.6, 99.6, 90.7, 78.2, 91.1, "", "", ""]
+    a = T._dividir(linha, 906, "202605", 0.5)
+    assert a[:3] == ["906-202605", 20260501, 906] and a[6:9] == [1316, 176000, 151900] and a[9:14] == linha[9:14]
+    p1 = ["905-202606", 20260601, 905, T.PARTE, "Solar Gama", "relatorio", 1307, 142600, 141000, 99.1, 98.9, 83.3, 83.2, 84.2, "", "", ""]
+    p3 = ["905-202606", 20260601, 905, T.PARTE, "Solar Gama", "relatorio", 410, 43000, 44200, 99.3, 99.1, 80.0, 75.3, 80.7, "", "", ""]
+    j = T._juntar(p1, p3)
+    assert j[6:9] == [1717, 185600, 185200] and j[13] == round((84.2 * 1307 + 80.7 * 410) / 1717, 2) and j[3] == T.PARTE

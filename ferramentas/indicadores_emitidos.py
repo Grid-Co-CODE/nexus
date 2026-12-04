@@ -102,6 +102,21 @@ def referencia(md: str) -> dict:
     return out
 
 
+DIVIDIDA = "dividida pela potência"      # um nome no pacote, várias usinas no cadastro (o de-para diz que são as duas)
+PARTE = "parte da usina do cadastro"     # várias partes no pacote ("X 1" a "X 5"), uma usina "X" no cadastro
+
+
+def _dividir(linha, uid, mes, fracao) -> list:
+    """A linha do pacote para uma das usinas em que ela se divide: a potência, a geração e a meta pela fração da
+    potência; os percentuais e a irradiação iguais (o relatório não separa as usinas)."""
+    out = list(linha)
+    out[0], out[2] = f"{uid}-{mes}", uid
+    for i in (6, 7, 8):
+        v = _f(out[i])
+        out[i] = "" if v is None else round(v * fracao)
+    return out
+
+
 def _juntar(a, b) -> list:
     """Duas linhas da mesma usina e mês (as colunas do `CAB_BASE`): soma a potência, a geração e a meta; os percentuais
     pela potência; a irradiação some (cada metade tem a sua); a sinalização, a primeira que houver."""
@@ -179,7 +194,36 @@ def main() -> int:
         cand |= {visao.D._id(d.get("usina_id")) for d in cad.de_para if R.norm_nome(d.get("chave_externa")) in alvo
                  and mesmo_cliente(cliente_cad(visao.D._id(d.get("usina_id"))), cliente)}
         cand.discard(None)
-        return (next(iter(cand)), "nome no cliente") if len(cand) == 1 else (None, None)
+        if len(cand) == 1:
+            return next(iter(cand)), "nome no cliente"
+        # um nome no pacote, duas usinas no cadastro, e o de-para já diz que o nome é das duas (a "Primavera" da Thopen é a
+        # Primavera 1 e a 2, 03/12/2026): a linha se divide pela potência; a potência confere abaixo
+        do_de_para = {visao.D._id(d.get("usina_id")) for d in cad.de_para if R.norm_nome(d.get("chave_externa")) == R.norm_nome(nome)
+                      and mesmo_cliente(cliente_cad(visao.D._id(d.get("usina_id"))), cliente)} - {None}
+        if len(cand) > 1 and len(do_de_para) > 1 and cand <= do_de_para:
+            return tuple(sorted(cand)), DIVIDIDA
+        # o pacote escreve em partes a usina que o cadastro tem como uma (Ouro Branco 1 a 5 da Thopen = a Ouro Branco,
+        # 03/12/2026): as partes somam como as outras juntas; a soma da potência confere abaixo
+        raiz = re.sub(r" \d+$", "", R.norm_nome(nome))
+        if raiz != R.norm_nome(nome):
+            parte = {uid for uid, u in cad.por_id.items() if mesmo_cliente(cliente_cad(uid), cliente)
+                     and str(u.get("excluido") or "").strip().lower() != "sim" and R.norm_nome(u.get("nome")) == raiz}
+            if len(parte) == 1:
+                return next(iter(parte)), PARTE
+        return None, None
+
+    def pot_cad(uid) -> list:
+        """A potência do cadastro em kWp, a real e a contratual (a que houver): a conferência aceita qualquer das duas."""
+        u = cad.por_id.get(uid) or {}
+        return [p * 1000 for p in (_f(u.get("potencia_real")), _f(u.get("potencia_contratual"))) if p]
+
+    def confere_pot(kwp, uids) -> bool:
+        """A potência do pacote bate com a do cadastro (a soma das usinas) em até 3%? Sem isso o id seria chute."""
+        pots = [pot_cad(u) for u in uids]
+        if not kwp or not all(pots):
+            return False
+        somas = (sum(p[0] for p in pots), sum(p[-1] for p in pots))     # a real (ou a contratual) e a contratual (ou a real)
+        return any(abs(kwp - s) <= 0.03 * s for s in somas)
     # o que a gestão tirou da conta, pelo nome (a usina não mobilizada nem está no cadastro)
     excluidas = {(x["cliente"], u.strip()) for x in aj_csv if x["campo"] == "excluir" for u in x["usinas"].split(",")}
     renomeia = [x for x in aj_csv if x["campo"] == "renomear"]
@@ -189,6 +233,7 @@ def main() -> int:
     PROVISORIO = 900000
     linhas_base, nome_de_uid, uid_do_nome, sem_cadastro = {}, {}, {}, {}
     juntas: dict = {}
+    divididas: dict = {}
     for r in base_csv:
         if "consolidado" in r["usina"]:
             continue
@@ -213,6 +258,16 @@ def main() -> int:
                  round(mwp * 1000) if mwp else "", kwh(_f(r["geracao_mwh"])), kwh(_f(r["geracao_meta_mwh"])),
                  *[_f(r[c]) if _f(r[c]) is not None else "" for c in ("disp_ufv", "disp_grid", "pr_ufv", "pr_meta", "pr_grid",
                                                                        "ipoa", "ipoa_meta")], s]
+        if isinstance(uid, tuple):
+            if not confere_pot(round(mwp * 1000) if mwp else None, uid):
+                erros.append(f"{r['cliente']} · {nome} ({r['mes']}): a potência do pacote não bate com a soma das usinas {uid} do cadastro")
+                continue
+            pots = [pot_cad(u)[-1] for u in uid]
+            for u, p in zip(uid, pots):
+                linhas_base[(u, r["mes"])] = _dividir(linha, u, r["mes"], p / sum(pots))
+                nome_de_uid.setdefault(u, nome)
+            divididas[uid] = nome
+            continue
         if nome_de_uid.get(uid, nome) != nome:
             if r["cliente"] != "Thopen":
                 erros.append(f"duas usinas do pacote no mesmo usina_id {uid}: {nome_de_uid[uid]} e {nome}")
@@ -227,6 +282,14 @@ def main() -> int:
         linhas_base[(uid, r["mes"])] = linha
     for uid, ns in juntas.items():
         avisos.append(f"Thopen: {' e '.join(sorted(ns))} são uma usina no cadastro ({uid}): entram somadas")
+    for uid in sorted({u for u, c in uid_do_nome.values() if c == PARTE}):
+        for (u, m), l in sorted(linhas_base.items()):
+            if u == uid and not confere_pot(_f(l[6]), (uid,)):
+                erros.append(f"{l[4]} · {' + '.join(sorted(juntas.get(uid, {nome_de_uid[uid]})))} ({m}): as partes somam {l[6]} kWp "
+                             f"e a usina {uid} do cadastro tem outra potência")
+    for uids, nome in divididas.items():
+        avisos.append(f"Thopen: {nome} são as usinas {', '.join(map(str, uids))} no cadastro: entra dividida pela potência "
+                      "(os percentuais iguais nas duas)")
     for (cli, nome), (uid, _c) in sem_cadastro.items():
         if (cli, nome) not in excluidas:
             avisos.append(f"{cli} · {nome} não está no cadastro do Nexus: entra na conferência e não vai ao banco")
@@ -299,7 +362,11 @@ def main() -> int:
         ids_l = []
         for nome in nomes if x["usinas"].strip() != "*" else []:
             u = (uid_do_nome.get((cli, nome)) or uid_de(nome, cli))[0]
-            if u:
+            if isinstance(u, tuple):        # a usina dividida: o ajuste vale para as duas; energia absoluta não se divide aqui
+                ids_l.extend(map(str, u))
+                if campo in ("ger", "meta", "potencia"):
+                    erros.append(f"o ajuste {campo} de {cli} cita {nome}, que se divide em {u}: valor absoluto não se divide")
+            elif u:
                 ids_l.append(str(u))
             elif campo in RE.APLICA and campo != "excluir":
                 erros.append(f"o ajuste {campo} de {cli} cita a usina {nome}, que não liga ao cadastro")

@@ -336,6 +336,12 @@ clientes bateram).
   Performance GRID. A **Thopen entra como bloco**: o mês do contrato é a série da carteira do relatório consolidado
   (`fato_carteira_mes`), não a média das usinas (medido na carga: a média das usinas dava 3,6 pontos acima); a
   disponibilidade conforme o contrato é 100% por decisão da gestão, e a do relatório fica na dica.
+- **A usina do pacote e a do cadastro** (a ferramenta liga pelo nome, só dentro do cliente, e confere a potência):
+  duas linhas do pacote para uma usina do cadastro somam (Santarém 1 e 2); as partes "X 1" a "X 5" de uma usina "X" do
+  cadastro somam se a potência delas bate com a do cadastro em até 3% (Ouro Branco 1 a 5 = a Ouro Branco, 4,034 MWp); um
+  nome do pacote que o de-para dá a duas usinas se divide (a "Primavera" = a Primavera 1 e a 2): os percentuais iguais
+  nas duas, a potência, a geração e a meta pela potência do cadastro, também com a potência conferida. O "Irece 1" do
+  cadastro é a Irecê 2 do pacote e da plataforma (Levi, 03/12/2026: "considere 1 com 2"); a ligação é o de-para.
 - **A gaveta** do mês do pacote diz de onde vem, lista as usinas com a Performance real, a prevista e a sinalização, e
   não desenha as paradas nem a cascata (são da conta do Nexus, e o número do mês é outro).
 - **Material para fora** (o documento, o relatório ao cliente): "Performance" e "Performance GRID", "conforme as regras do
