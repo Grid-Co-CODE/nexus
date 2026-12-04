@@ -146,14 +146,3 @@ def test_a_rodada_finaliza_so_a_ok_e_guarda_o_resto_para_a_tela(banco, app, monk
     C.carregar(app.config)                                             # a subida lê a guardada em disco
     assert C.resultado(50002)["estado"] == "falha"
     C._ESTADO.update(os={}, em=0)
-
-
-def test_a_tela_mostra_o_selo_so_na_aberta_para_a_performance():
-    from nexus.torres.performance import etm_tela as T
-    C._ESTADO["os"] = {"9": {"estado": "falha", "curto": "PR médio 30,0% (abaixo de 50%)", "texto": "Dados reprovados: x"}}
-    try:
-        o = {"wid": 9, "coluna_etm": "finalizada"}
-        assert T._conf(o, {})["estado"] == "falha"
-        assert T._conf(o, {"finalizado": True}) is None and T._conf(dict(o, coluna_etm="em_andamento"), {}) is None
-    finally:
-        C._ESTADO["os"] = {}

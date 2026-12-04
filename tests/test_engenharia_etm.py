@@ -385,53 +385,16 @@ def _secao_os(html, titulo):
     return html.split(f"<h2>{titulo}</h2>", 1)[1].split("</section>", 1)[0]
 
 
-def test_a_os_da_etm_tem_o_painel_das_marcacoes(pagina_etm, cliente):
+def test_a_os_da_etm_tem_o_painel_do_caso_no_lugar_das_marcacoes(pagina_etm, cliente):
     import re
 
     from test_engenharia_acompanhamento import ANA, _como
     html = _como(cliente, ANA).get(URL_OS).get_data(as_text=True)
-    p = _secao_os(html, "Marcações da Performance")
-    assert '<option value="0">— sem diagnóstico —</option>' in p
-    assert all(f">{n}</option>" in p for n in ("Falha de Equipamento", "Falha de Comunicação", "Sujidade", "Outro"))
-    assert all(f">{n}</option>" in p for n in ("Chamado de Garantia", "Alinhamento com o Cliente", "Regularizado"))
-    assert all(f'aria-pressed="false">{n}</button>' in p for n in ("OS em campo", "Stand By", "Validação Final"))
-    assert ">Pôr em acompanhamento</button>" in p and ">Finalizar pela Performance</summary>" in p
-    assert 'name="comentario"' in p and "required" in p.split('name="comentario"', 1)[1].split(">", 1)[0]
+    assert "<h2>Caso desta OS</h2>" in html and "<h2>Marcações da Performance</h2>" not in html
     assert "<h2>Status e prioridade</h2>" not in html                    # o painel da ETM no lugar dele
     assert re.search(r'class="eg-ac-volta" href="/t/performance/etm">← ETMs</a>', html)
     rot = re.findall(r'<div class="lbl">([^<]+)</div>', html.split('class="eg-ac-kpis"', 1)[1].split("</section>", 1)[0])
-    assert rot == ["Diagnóstico", "Status pós-OS", "Em aberto", "Última atualização"]
-
-
-def test_marcar_grava_e_volta_com_o_aviso(pagina_etm, cliente):
-    from test_engenharia_acompanhamento import ANA, SAME, _como
-
-    from nexus.performance.etm import marcas as M
-    c = _como(cliente, ANA)
-    r = c.post(URL_OS + "/marcar", data={"diagnostico": "2", "status_pos": "1"}, headers=SAME)
-    assert r.status_code == 303 and r.headers["Location"].split("?", 1)[0].endswith(URL_OS) and "ok=" in r.headers["Location"]
-    c.post(URL_OS + "/marcar", data={"evento": "etiqueta", "valor": "2", "ligado": "sim"}, headers=SAME)
-    c.post(URL_OS + "/marcar", data={"evento": "acompanhamento", "ligado": "sim"}, headers=SAME)
-    # o Finalizar sem o comentário é recusado e não marca nada (25/11/2026, Levi: "deve ser obrigatório")
-    r = c.post(URL_OS + "/marcar", data={"evento": "finalizado", "ligado": "sim"}, headers=SAME)
-    assert "erro=O+coment" in r.headers["Location"] and not M.estado(M.ler(forcar=True)["eventos"])["60003"].get("finalizado")
-    c.post(URL_OS + "/marcar", data={"evento": "finalizado", "ligado": "sim", "comentario": "Sensor limpo"}, headers=SAME)
-    e = M.estado(M.ler(forcar=True)["eventos"])["60003"]
-    assert (e["diagnostico_id"], e["status_pos_id"], e["etiquetas"], e["acompanhamento"], e["finalizado"]) == \
-           (2, 1, {2}, True, True)
-    html = c.get(URL_OS).get_data(as_text=True)
-    assert '<option value="2" selected>Falha de Comunicação</option>' in html
-    assert 'aria-pressed="true">Stand By</button>' in html and ">Tirar do acompanhamento</button>" in html
-    assert "Diagnóstico: Falha de Comunicação" in _secao_os(html, "Comentários")      # a linha do tempo diz
-    r = c.post(URL_OS + "/marcar", data={"diagnostico": "2", "status_pos": "1"}, headers=SAME)
-    assert "Nada+mudou" in r.headers["Location"] or "Nada%20mudou" in r.headers["Location"]
-
-
-def test_marcar_de_outro_site_e_recusado(pagina_etm, cliente):
-    from test_engenharia_acompanhamento import ANA, _como
-    r = _como(cliente, ANA).post(URL_OS + "/marcar", data={"diagnostico": "2"},
-                                 headers={"Sec-Fetch-Site": "cross-site"})
-    assert r.status_code == 403
+    assert rot == ["Em aberto", "Última atualização"]                   # sem o Diagnóstico e o Status pós-OS (03/12/2026)
 
 
 def test_o_checklist_da_os_com_as_respostas(pagina_etm, cliente):
@@ -441,15 +404,15 @@ def test_o_checklist_da_os_com_as_respostas(pagina_etm, cliente):
            ch.index("Ficou alguma pendência? Se sim, descreva") < ch.index(">Não<")
 
 
-def test_quem_nao_e_da_engenharia_le_as_marcacoes_sem_formularios(pagina_etm, cliente, monkeypatch):
+def test_quem_nao_e_da_performance_ve_o_caso_sem_formularios(pagina_etm, cliente, monkeypatch):
     from test_engenharia_acompanhamento import BETO, _como
 
     from nexus.auth import setor_telas as ST
-    # desde 24/11/2026 quem marca é a Performance: a Engenharia lê
+    # desde 24/11/2026 quem marca é a Performance: a Engenharia lê; o painel do caso é só leitura e um link
     monkeypatch.setattr(ST, "acesso", lambda: {"tudo": False, "telas": {"etm"}, "setor": {"id": SID.ENGENHARIA, "nome": "Engenharia"},
                                                "erro": ""})
-    p = _secao_os(_como(cliente, BETO).get(URL_OS).get_data(as_text=True), "Marcações da Performance")
-    assert "<form" not in p and "<dt>Diagnóstico</dt><dd>—</dd>" in p
+    p = _secao_os(_como(cliente, BETO).get(URL_OS).get_data(as_text=True), "Caso desta OS")
+    assert "<form" not in p
 
 
 def test_os_que_nao_e_de_etm_abre_a_pagina_comum(pagina_etm, cliente):
@@ -485,42 +448,25 @@ def test_o_login_do_fracttal_do_comentario_volta_para_a_os_da_etm(pagina_etm, cl
 
 
 # ── a revisão final (26/10/2026) ─────────────────────────────────────────────────────────────────────────────────────
-def test_os_de_varios_ativos_com_a_etm_depois_abre_como_etm_e_grava_a_etm(pagina_etm, cliente):
-    from test_engenharia_acompanhamento import ANA, SAME, _como
-
-    from nexus.performance.etm import marcas as M
-    c = _como(cliente, ANA)
-    assert c.get("/t/performance/etm/os/17010").status_code == 200
-    c.post("/t/performance/etm/os/17010/marcar", data={"diagnostico": "1"}, headers=SAME)
-    (l,) = [x for x in M._reler()["eventos"] if str(x["os_folio"]) == "17010"]
-    assert l["codigo_ativo"] == "ALF100-ESTM1"
-
-
-def test_formulario_com_um_salvo_e_outro_falhando_diz_os_dois(pagina_etm, cliente, monkeypatch):
-    from urllib.parse import parse_qs, urlsplit
-
-    from test_engenharia_acompanhamento import ANA, SAME, _como
-
-    from nexus.performance.etm import marcas as M
-    real = M.marcar
-
-    def marcar(os_, evento, valor, usuario, pode):
-        if evento == "status_pos":
-            raise RuntimeError("banco fora")
-        return real(os_, evento, valor, usuario, pode)
-    monkeypatch.setattr(M, "marcar", marcar)
-    r = _como(cliente, ANA).post(URL_OS + "/marcar", data={"diagnostico": "2", "status_pos": "1"}, headers=SAME)
-    q = parse_qs(urlsplit(r.headers["Location"]).query)
-    assert "Diagnóstico: Falha de Comunicação" in q["ok"][0] and "RuntimeError" in q["erro"][0]
-    assert "Nada mudou" not in q["erro"][0]
+def test_os_de_varios_ativos_com_a_etm_depois_abre_como_etm(pagina_etm, cliente):
+    from test_engenharia_acompanhamento import ANA, _como
+    html = _como(cliente, ANA).get("/t/performance/etm/os/17010")
+    assert html.status_code == 200 and "<h2>Caso desta OS</h2>" in html.get_data(as_text=True)
 
 
 def test_a_pilula_da_os_de_etm_conta_a_marcacao(pagina_etm, cliente):
-    from test_engenharia_acompanhamento import ANA, SAME, _como
+    # a marcação de antes dos casos segue contando como atualização (já não se faz marcação nova pela página)
+    from datetime import datetime, timezone
+
+    from test_engenharia_acompanhamento import ANA, _como
+
+    from nexus.performance.etm import marcas as M
     c = _como(cliente, ANA)
     antes = c.get("/t/performance/etm/os/17011").get_data(as_text=True)
     assert "dias sem atualização" in antes.split('class="eg-ac-tag', 1)[1].split("</span>", 1)[0]
-    c.post("/t/performance/etm/os/17011/marcar", data={"diagnostico": "3"}, headers=SAME)
+    M.importar_marcas([{"os_": {"wid": 60011, "folio": "17011", "codigo": "ALF100-ESTM1", "usina_id": 1},
+                        "evento": "diagnostico", "valor_id": 3, "origem_id": "p1",
+                        "quando": datetime.now(timezone.utc)}], "teste")
     depois = c.get("/t/performance/etm/os/17011").get_data(as_text=True)
     assert "sem atualização" not in depois.split('class="eg-ac-tag', 1)[1].split("</span>", 1)[0]
 

@@ -465,12 +465,15 @@ como no Quadro da equipe. Desenho em `docs/superpowers/specs/2026-10-26-engenhar
 - **Quais OS entram:** a regra do app sem nome no código. Corretivas e Administrativas de ETM, mais as de responsável ou
   solicitante da Engenharia ou de Chamados (o solicitante é texto livre: casa pelo nome do Fracttal das pessoas dos
   setores, `fracttal_pessoal`).
-- **A OS de ETM:** `/t/engenharia/etm/os/<nº>`, a mesma página da OS do Quadro (`_pagina_da_os`, uma só para as duas
-  telas) com o painel "Marcações da Engenharia" no lugar de Status e prioridade (o diagnóstico e o status pós-OS num
-  formulário; a etiqueta, o acompanhamento e o finalizado um botão cada; só a Performance grava, pelo
-  `/etm/os/<nº>/marcar`), o "Checklist da OS" (as subtarefas e as respostas, na ordem do Fracttal), as marcações na
-  linha do tempo junto dos comentários e os números Diagnóstico, Status pós-OS, Em aberto e Última atualização. A volta
-  e a troca de responsável voltam para ETMs; a OS que não é de ETM abre a página comum.
+- **A OS de ETM:** `/t/performance/etm/os/<nº>`, a mesma página da OS do Quadro (`_pagina_da_os`, uma só para as duas
+  telas) com o painel **"Caso desta OS"** no lugar de Status e prioridade (03/12/2026, Levi: o diagnóstico e o estado são
+  do caso da usina): o estado do caso, o diagnóstico do ciclo e o link "Abrir o caso" (`/t/performance/etm?caso=<id>`,
+  que abre a gaveta). Sem caso diz "Esta OS ainda não está num caso"; com o retrato fora (a cópia do Fracttal, o livro dos
+  casos ou o cadastro) diz "O caso não respondeu agora", na cor do crítico, e a página segue (`_caso_da_os`, nunca
+  levanta). A rota `POST /etm/os/<nº>/marcar` saiu, e com ela o `texto_do_fim`, o `comentar_fim` e o selo `_conf`; as
+  marcações de antes dos casos seguem na linha do tempo e contam na Última atualização. Também o "Checklist da OS" (as
+  subtarefas e as respostas, na ordem do Fracttal) e os números Em aberto e Última atualização. A volta e a troca de
+  responsável voltam para ETMs; a OS que não é de ETM abre a página comum.
 - **O livro das marcações:** `nexus_engenharia_etm` (`nexus/engenharia/etm_marcas.py`; regra no `nexus/dados/CLAUDE.md`),
   um evento por marcação, as listas do app nas três dim. Os comentários são os da OS da Engenharia
   (`nexus_engenharia_os`), que vão para a nota da OS com as mesmas travas do Quadro.

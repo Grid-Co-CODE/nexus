@@ -1064,24 +1064,12 @@ def _rotulo_da_marca(e: dict) -> str:
     return "Finalizado pela Performance" if lig else "Reaberto para a Performance"
 
 
-def _faixa_da_etm(o: dict, est: dict, marcas: dict, agora, sem_marcas: bool) -> list[dict]:
-    """Os quatro números da OS de ETM: o Diagnóstico e o Status pós-OS da Engenharia, há quanto tempo a OS está aberta e
-    a última atualização (o registro da Engenharia, a marcação, as tarefas no Fracttal ou a criação)."""
-    from ...performance.etm import marcas as M
+def _faixa_da_etm(o: dict, est: dict, marcas: dict, agora) -> list[dict]:
+    """Os dois números da OS de ETM: há quanto tempo a OS está aberta e a última atualização (o registro da Engenharia, a
+    marcação de antes dos casos, as tarefas no Fracttal ou a criação). O Diagnóstico e o Status pós-OS saíram da faixa em
+    03/12/2026 (Levi: o diagnóstico é do ciclo do caso, que o painel "Caso desta OS" mostra)."""
     from ...engenharia import os_acompanhamento as O
 
-    def quem(evento, vazio):
-        e = next((x for x in marcas.get("eventos") or [] if x["evento"] == evento), None)
-        return ([("por ", False), (e["nome"] or "alguém", True), (" em " + e["quando"].astimezone(BRT).strftime("%d/%m"), False)]
-                if e and e.get("quando") else [(vazio, False)])
-    if sem_marcas:
-        k1 = {"rotulo": "Diagnóstico", "valor": "—", "grav": "", "nota": [("sem ler as marcações", False)]}
-        k2 = {"rotulo": "Status pós-OS", "valor": "—", "grav": "", "nota": [("sem ler as marcações", False)]}
-    else:
-        k1 = {"rotulo": "Diagnóstico", "valor": M.nome(M.DIAGNOSTICOS, marcas.get("diagnostico_id")) or "—", "grav": "",
-              "nota": quem("diagnostico", "a Engenharia ainda não diagnosticou")}
-        k2 = {"rotulo": "Status pós-OS", "valor": M.nome(M.STATUS_POS, marcas.get("status_pos_id")) or "—", "grav": "",
-              "nota": quem("status_pos", "ainda sem status pós-OS")}
     criada = _iso(o.get("criada_iso"))
     if o["coluna"] in ("concluida", "cancelada"):
         k3 = {"rotulo": "Em aberto", "valor": (o.get("fim") or "—")[:5], "grav": "",
@@ -1101,7 +1089,29 @@ def _faixa_da_etm(o: dict, est: dict, marcas: dict, agora, sem_marcas: bool) -> 
               "nota": [(next((q for x, q in fontes if x and x == ultima), ""), False)]}
     else:
         k4 = {"rotulo": "Última atualização", "valor": "—", "grav": "", "nota": [("sem data no Fracttal", False)]}
-    return [k1, k2, k3, k4]
+    return [k3, k4]
+
+
+def _caso_da_os(folio) -> dict:
+    """O caso a que a OS pertence, para o painel "Caso desta OS" da página (spec 6.2). `{"estado": "ok", ...}` com o caso,
+    `{"estado": "sem"}` sem caso e `{"estado": "fora"}` quando o retrato não respondeu (a cópia do Fracttal, o livro ou o
+    cadastro): sem ele não se sabe se há caso, e dizer "sem caso" seria inventar. Nunca levanta: a página da OS segue."""
+    import logging
+    from ...performance.etm import fluxo, marcas as M, retrato as RT
+    try:
+        r = RT.retrato()
+        if not (r.lido and r.livro_lido and r.usina_da_os is not None):
+            return {"estado": "fora"}
+        c = RT.caso_da_os(r, folio)
+        if c is None:
+            return {"estado": "sem"}
+        return {"estado": "ok", "situacao": fluxo.NOME.get(c.estado, c.estado),
+                "diagnostico": M.nome(M.DIAGNOSTICOS, c.atual.diagnostico_id) or "",
+                "usina": (r.usina(c.usina_id) or {}).get("usina") or "",
+                "caso_id": c.caso_id}
+    except Exception:       # noqa: BLE001 — o caso não derruba a página da OS: o painel diz que não respondeu
+        logging.exception("OS de ETM %s: o caso não veio do retrato", folio)
+        return {"estado": "fora"}
 
 
 def _checklist(folio) -> tuple[list[dict], str]:
@@ -1218,7 +1228,7 @@ def _pagina_da_os(folio: int, tela_id: str):
         erro_marcas = "" if lm.get("lido_em") else (lm.get("erro") or "").split(":")[0]
         marcas = (M.estado(lm["eventos"]).get(str(o["wid"])) or {}) if not erro_marcas else {}
         checklist, erro_checklist = _checklist(o["os"])
-        kpis = _faixa_da_etm(o, est, marcas, datetime.now(BRT), sem_marcas=bool(erro_marcas))
+        kpis = _faixa_da_etm(o, est, marcas, datetime.now(BRT))
         # as marcações entram na linha do tempo, junto do que a Engenharia comentou
         linha = list(est.get("eventos") or []) + [dict(e, evento="marca", texto="", rotulo=_rotulo_da_marca(e))
                                                   for e in marcas.get("eventos") or []]
@@ -1238,14 +1248,9 @@ def _pagina_da_os(folio: int, tela_id: str):
         # marcação de hoje e o número da Última atualização dizendo "hoje")
         ultimos = [d for d in (est.get("ultimo"), marcas.get("ultima")) if d]
         est = dict(est, eventos=linha, ultimo=max(ultimos) if ultimos else None)
-        extra["etm"] = {"marcas": {"diagnostico_id": marcas.get("diagnostico_id"),
-                                   "status_pos_id": marcas.get("status_pos_id"),
-                                   "etiquetas": marcas.get("etiquetas") or set(),
-                                   "acompanhamento": bool(marcas.get("acompanhamento")),
-                                   "finalizado": bool(marcas.get("finalizado"))},
-                        "diagnosticos": M.DIAGNOSTICOS, "status_pos": M.STATUS_POS, "etiquetas": M.ETIQUETAS,
-                        "nome": M.nome, "erro_marcas": erro_marcas, "checklist": checklist,
-                        "erro_checklist": erro_checklist}
+        # as marcações por OS saíram da página em 03/12/2026: o diagnóstico e o estado são do caso da usina (o painel
+        # "Caso desta OS"); as de antes dos casos seguem só na linha do tempo, acima
+        extra["etm"] = {"caso": _caso_da_os(o["os"]), "checklist": checklist, "erro_checklist": erro_checklist}
     erro_filhas = ""
     try:
         fs = os_equipe.filhas(o["wid"])
@@ -1300,7 +1305,7 @@ def _pagina_da_os(folio: int, tela_id: str):
         criar_url=na_raiz("/os/_nexus/ir") + "?" + urlencode({"url": "/os/tradicional?" + sugestao}),
         # a seta do PDF de cada OS da cadeia vai ao OS Creator na sessão do Fracttal: sem ela, este login volta para cá
         login_fracttal=na_raiz("/os/login") + "?next=" + quote(
-            "/os/_nexus/card/voltar?" + urlencode({"de": f"/t/engenharia/{tela_id}/os/{o['os']}"}, safe="/"), safe=""),
+            "/os/_nexus/card/voltar?" + urlencode({"de": f"/t/{'performance' if eh_etm else 'engenharia'}/{tela_id}/os/{o['os']}"}, safe="/"), safe=""),
         comentar_url=na_raiz(f"/os/_nexus/engenharia/os/{o['wid']}/comentar"),
         # editar e apagar o comentário (30/10/2026): quem escreveu ou o administrador, pela ponte (a nota muda junto)
         comentario_url=na_raiz(f"/os/_nexus/engenharia/os/{o['wid']}/comentario"), meu=_meu,
@@ -1372,7 +1377,9 @@ def equipe_os_classificar(folio: int):
 # renomear como ficará a nomenclatura dessa OS na cadeia"): incluir, renomear e tirar, com quem pode mexer na página (o
 # mesmo do status). A OS incluída é conferida no Fracttal antes de gravar; a volta é a da tela de onde veio (o Quadro da
 # equipe ou ETMs, com o `de`)
-_ROTAS_DA_OS = ("torre_engenharia.equipe_os", "torre_engenharia.etm_os")
+# (a OS de ETM é da Performance desde 24/11/2026: a rota "torre_engenharia.etm_os" não existe mais, e a cadeia incluída
+# na página da ETM voltava para um endpoint que não monta)
+_ROTAS_DA_OS = ("torre_engenharia.equipe_os", "torre_performance.etm_os")
 
 
 @bp.route("/equipe/os/<int:folio>/cadeia", methods=["POST"])

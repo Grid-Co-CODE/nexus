@@ -27,19 +27,10 @@ import logging
 from datetime import datetime
 from urllib.parse import urlencode
 
-from flask import abort, jsonify, redirect, render_template, request, session, url_for
+from flask import jsonify, render_template, request, session, url_for
 
-from ..engenharia import BRT, FALHOU_BANCO, _na_etm, _os_para_gravar, _pagina_da_os, _quem_pode_etm, _quem_pode_na_os
+from ..engenharia import BRT, _pagina_da_os, _quem_pode_etm, _quem_pode_na_os
 from . import TORRE, bp
-
-
-# o selo da conferência automática na OS aberta para a Performance (25/11/2026); o teste da conferência o confere
-def _conf(o: dict, m: dict) -> dict | None:
-    from ...performance.etm import conferencia as C
-    r = C.resultado(o.get("wid"))
-    if not r or m.get("finalizado") or m.get("diagnostico_id") or o.get("coluna_etm") != "finalizada":
-        return None
-    return {"estado": r.get("estado"), "curto": r.get("curto") or "", "texto": r.get("texto") or ""}
 
 
 # o comentário obrigatório do Finalizar pela Performance (25/11/2026, Levi: "deve ser obrigatório, eu coloco um comentário
@@ -49,27 +40,6 @@ def _conf(o: dict, m: dict) -> dict | None:
 # o mostra como "Finalizada pela Performance", com quem e o texto. Fica no Nexus: a OS fechada no Fracttal não aceita nota
 COMENTARIO_FIM = "Finalizado pela Performance: "
 NOTA_FIM = "o comentário do Finalizar fica no Nexus"
-
-
-def texto_do_fim(texto) -> str:
-    """O comentário do Finalizar, conferido ANTES de marcar (nada se marca sem ele)."""
-    from ...engenharia import os_acompanhamento as O
-    if not str(texto or "").strip():
-        raise O.Recusada("O comentário é obrigatório para finalizar: escreva o que foi feito ou visto na ETM")
-    return O.texto_do_comentario(texto)
-
-
-def comentar_fim(oss: list[dict], texto: str, pode: bool) -> list[str]:
-    """O comentário do Finalizar em cada OS finalizada; devolve as OS em que não gravou (o resto gravou)."""
-    from ...engenharia import os_acompanhamento as O
-    falhas = []
-    for o in oss:
-        try:
-            O.registrar_comentario(o, COMENTARIO_FIM + texto, session.get("usuario"), pode, NOTA_FIM)
-        except Exception:       # noqa: BLE001 — a marcação já foi: diz quais ficaram sem o comentário
-            logging.exception("ETMs: o comentário do Finalizar da OS %s não gravou", o.get("folio"))
-            falhas.append(str(o.get("folio")))
-    return falhas
 
 
 # ── a tela dos casos (03/12/2026) ────────────────────────────────────────────────────────────────────────────────
@@ -419,71 +389,6 @@ def etm_os(folio: int):
     """A OS de ETM (26/10/2026): a página da OS da Engenharia com as marcações do app de ETM no lugar do status e da
     prioridade, o checklist da OS e as marcações na linha do tempo. OS que não é de ETM abre a página comum."""
     return _pagina_da_os(folio, "etm")
-
-
-@bp.route("/etm/os/<int:folio>/marcar", methods=["POST"])
-def etm_os_marcar(folio: int):
-    """As marcações da OS de ETM: o diagnóstico e o status pós-OS num formulário só (um evento por mudança), e a
-    etiqueta, o acompanhamento e o finalizado um botão cada (liga ou desliga)."""
-    import logging
-    from urllib.parse import urlencode
-
-    from ...performance.etm import marcas as M
-    from ...engenharia import os_equipe
-    from ...auth.origem import de_outro_site as _de_outro_site
-    if _de_outro_site():
-        abort(403)
-    pode, _meu = _quem_pode_etm()
-    volta = url_for("torre_performance.etm_os", folio=folio)
-    try:
-        o = os_equipe.ler_os(folio)                     # a OS conferida agora no Fracttal, não o que o formulário diz
-        if not o:
-            raise M.Recusada(f"Não achei a OS {folio} no Fracttal")
-        osg, quem, f = _os_para_gravar(_na_etm(o)), session.get("usuario"), request.form
-        ev = f.get("evento")
-        if ev == "finalizado" and f.get("ligado") == "sim":
-            from ...engenharia import os_acompanhamento as O
-            try:
-                texto = texto_do_fim(f.get("comentario"))
-            except O.Recusada as e:
-                raise M.Recusada(str(e))
-            aviso = M.marcar(osg, ev, True, quem, pode)["aviso"]
-            sem = comentar_fim([osg], texto, pode)
-            q = {"ok": "Salvo: " + aviso + ("." if not sem else "; o comentário não gravou, comente de novo na OS.")}
-            return redirect(volta + "?" + urlencode(q), 303)
-        if ev in ("etiqueta", "acompanhamento", "finalizado"):
-            lig = f.get("ligado") == "sim"
-            avisos = [M.marcar(osg, ev, (f.get("valor"), lig) if ev == "etiqueta" else lig, quem, pode)["aviso"]]
-            return redirect(volta + "?" + urlencode({"ok": "Salvo: " + "; ".join(avisos) + "."}), 303)
-        # o diagnóstico e o status pós-OS são duas gravações: a que entrou e a que falhou são ditas as duas (revisão
-        # final de 26/10/2026: o diagnóstico salvo aparecia como "Nada mudou")
-        avisos, falha = [], ""
-        for campo in ("diagnostico", "status_pos"):
-            if f.get(campo) is None:
-                continue
-            try:
-                avisos.append(M.marcar(osg, campo, f.get(campo), quem, pode)["aviso"])
-            except M.Recusada as e:
-                if str(e) != "Nada mudou":
-                    falha = str(e)
-                    break
-            except Exception as e:      # noqa: BLE001 — o banco fora no meio: o que já entrou é dito
-                logging.exception("ETMs: a marcação %s da OS %s não gravou", campo, folio)
-                falha = f"Não consegui gravar no banco ({type(e).__name__}); tente de novo em instantes"
-                break
-        if not avisos and not falha:
-            falha = "Nada mudou"
-        q = {}
-        if avisos:
-            q["ok"] = "Salvo: " + "; ".join(avisos) + "."
-        if falha:
-            q["erro"] = falha
-        return redirect(volta + "?" + urlencode(q), 303)
-    except M.Recusada as e:
-        return redirect(volta + "?" + urlencode({"erro": str(e)}), 303)
-    except Exception as e:      # noqa: BLE001 — banco ou Fracttal fora: nada mudou (a trava recusa antes de gravar)
-        logging.exception("ETMs: a marcação da OS %s não gravou", folio)
-        return redirect(volta + "?" + urlencode({"erro": FALHOU_BANCO.format(type(e).__name__)}), 303)
 
 
 # ── a Nova demanda da ETM (25/11/2026) ───────────────────────────────────────────────────────────────────────────────
