@@ -1,0 +1,357 @@
+"""As ações das pessoas no caso de ETM (Levi, 03/12/2026: um caso por usina, para sempre, com ciclos; "conseguir mover de
+uma para outra [...] A ideia mesmo é ficar bem direto"). A tabela das transições é a da spec 4.2; quem pode, a da 8.1.
+
+Cada ação decide sobre o estado FRESCO: o livro relido DENTRO da trava do `livro.gravar_com`, dobrado de novo pelo
+`casos.montar` com as mesmas cópias do Fracttal do retrato. A cópia de 60 s do livro que a página viu pode estar velha
+(outra pessoa moveu, a OS concluiu, a outra máquina do Nexus gravou): a ação que não vale mais recusa sem gravar nada, e o
+arrastar que partiu de uma coluna que o caso já deixou é o `Conflito` (o 409 da página velha: "a página vai recarregar").
+É isso que torna inofensivo o duplo clique: o 2º Reabrir acha o caso já em Aberto e recusa.
+
+A OS a ligar é conferida no Fracttal ANTES da trava (`os_equipe.ler_os`, um pedido do clique): o pedido pode levar
+segundos, e dentro da trava seguraria a gravação de todo mundo. A OS que já está numa das cópias não gasta pedido (ela
+existe no Fracttal, e a cota de 200 por minuto é da empresa inteira). A ligada não entra na cópia das filhas aqui: a
+releitura dela ficaria com a hora da cópia inteira (o `ts`) e adiaria por 30 min a volta das outras OS pai; ela entra na
+volta seguinte do `filhas.manter_quente`, com o `wid` que o clique grava (`os_id`).
+
+Sem Flask request aqui: a rota passa `usuario` (o da sessão) e `pode_agir` (`_quem_pode_etm`: o setor Performance e o
+administrador). O administrador sem pessoa (a senha) age nos casos, mas não comenta nem aponta: não há a quem atribuir.
+"""
+import re
+
+from flask import current_app
+
+from ...engenharia import acompanhamento as AC
+from ...engenharia import os_equipe
+from . import livro, retrato
+from .casos import ANDAMENTO, MAO, _folio, _inteiro, montar
+from .fluxo import ESTADOS, NOME, mover_para
+from .marcas import DIAGNOSTICOS
+from .retrato import _no_ciclo
+
+ACOES = ("confirmar", "ligar_os", "desligar_os", "etm", "diagnostico", "comentar", "resolver", "reabrir", "mover")
+MODOS = ("abrir", "ligar", "sem")
+SO_O_SETOR = "Só o setor Performance mexe no caso."
+LENDO = "A leitura do Fracttal ainda não terminou: tente em 1 minuto."
+SEM_VIRADA = "Os casos começam na virada, que ainda não rodou."
+SEM_ETM = "ETM sem cadastro no Fracttal"
+NAO_SUG = "O caso não está em Sugerido"
+NAO_ANDAMENTO = "O caso não está em andamento"
+NAO_MAO = "O caso não está em Aberto, Em tratamento ou Em conferência"
+NAO_RES = "O caso não está resolvido"
+
+
+class Conflito(AC.Recusada):
+    """A página viu outro estado (o 409): ela recarrega. `janela` ("confirmar" ou "resolver"): o arrastar pediu a janela,
+    e a página a abre em vez de mostrar o texto."""
+
+    def __init__(self, texto: str, janela: str | None = None):
+        super().__init__(texto)
+        self.janela = janela
+
+
+def _texto(v, obrigatorio: bool, vazio: str) -> str:
+    """Uma linha só (os espaços e as quebras viram um espaço), até o teto das Contestações."""
+    t = " ".join(str(v or "").split())
+    if obrigatorio and not t:
+        raise AC.Recusada(vazio)
+    if len(t) > AC.TEXTO_MAX:
+        raise AC.Recusada(f"Até {AC.TEXTO_MAX} caracteres: o texto tem {len(t)}.")
+    return t
+
+
+def _pessoa(usuario, exige: bool, para: str) -> dict | None:
+    """Quem faz (`AC._quem`), ou None para o administrador sem pessoa quando a ação não a exige (spec 8.1)."""
+    if not str((usuario or {}).get("email") or "").strip():
+        if exige:
+            raise AC.Recusada(f"Entre com o seu login (Microsoft ou Fracttal) para {para}: a senha de administrador não "
+                              "diz quem é a pessoa.")
+        if not current_app.config.get("GRIDCO_SQL_TOKEN"):
+            raise AC.Recusada("Este Nexus não tem a chave de gravação do banco (GRIDCO_SQL_TOKEN)")
+        return None
+    return AC._quem(usuario, True, para, dono="do setor Performance")
+
+
+def _folio_digitado(v) -> str:
+    """"18431", "OS 18431", "#18431" → "18431"."""
+    f = _folio(re.sub(r"^\s*OS\s*", "", str(v or ""), flags=re.I).strip().lstrip("#").strip())
+    if not f or int(f) <= 0:
+        raise AC.Recusada("Digite o número da OS (só os algarismos, como 18431).")
+    return f
+
+
+def _os_do_fracttal(r, folio: str) -> dict:
+    o = r.oss.get(folio)
+    if o is not None:
+        return o
+    try:
+        o = os_equipe.ler_os(folio)
+    except Exception as e:      # noqa: BLE001 — 429, rede: nada gravado, a pessoa tenta de novo
+        raise AC.Recusada(f"O Fracttal não respondeu agora ({type(e).__name__}): tente em 1 minuto.") from e
+    if o is None:
+        raise AC.Recusada(f"A OS {folio} não existe no Fracttal.")
+    return o
+
+
+def _etm_da_usina(digitada: str, etms: list[str]) -> str:
+    """O código como o Fracttal escreve (o campo é digitável: a caixa não importa)."""
+    if not etms:
+        raise AC.Recusada(f"{SEM_ETM}: esta usina não tem ETM para escolher.")
+    etm = {e.upper(): e for e in etms}.get(digitada.upper())
+    if not etm:
+        raise AC.Recusada(f"A ETM {digitada} não é desta usina no Fracttal (as dela: {', '.join(etms)}).")
+    return etm
+
+
+def _retrato_pronto():
+    r = retrato.retrato()
+    if not r.lido:
+        raise AC.Recusada(LENDO)
+    if r.usina_da_os is None:
+        raise AC.Recusada(f"{r.erro} Tente em 1 minuto.".strip())
+    return r
+
+
+def _dobra(r, eventos: list[dict]) -> dict:
+    """Os casos do livro relido (dentro da trava) com as cópias do retrato. Sem a virada não há caso (R5)."""
+    casos, contas = montar(eventos, r.copia["oss"], r.copia["filhas"], r.copia["ligadas"], r.usina_da_os)
+    if contas["virada_em"] is None:
+        raise AC.Recusada(SEM_VIRADA)
+    return casos
+
+
+def _so_em(caso, estados, texto: str) -> None:
+    if caso.estado not in estados:
+        raise AC.Recusada(f"{texto}: está em {NOME.get(caso.estado, caso.estado)}.")
+
+
+class _Vez:
+    """O que a regra de cada ação recebe dentro da trava: o caso fresco, os eventos relidos e a linha nova."""
+
+    def __init__(self, r, caso, eventos, cofre, quem):
+        self.r, self.caso, self.eventos, self.cofre, self.quem = r, caso, eventos, cofre, quem
+
+    def linha(self, evento: str, ciclo: int | None = None, texto: str = "", **campos) -> dict:
+        # `ciclo`: o do caso agora; o evento que abre um ciclo (o reaberto) leva o número do novo. A usina vem do caso
+        # (`usina_ligada_por` = "caso", como os eventos seguintes das Ocorrências levam "ocorrencia")
+        return livro.novo_evento(self.cofre, usina_id=self.caso.usina_id, usina_ligada_por="caso",
+                                 ciclo=self.caso.atual.n if ciclo is None else ciclo, evento=evento, origem="pessoa",
+                                 quem=self.quem, texto=texto, **campos)
+
+    def usina(self) -> str:
+        return self.r.usina(self.caso.usina_id)["usina"]
+
+    def frase(self) -> str:
+        """O texto do apontado do ciclo (a observação do Criar OS)."""
+        aid = self.caso.atual.apontado_id
+        e = next((x for x in self.eventos if str(x.get("id")) == aid), None) if aid else None
+        return (livro.abrir(self.cofre, e).get("texto") or "") if e else ""
+
+
+# ── cada ação: prepara fora da trava (o texto, o modo, a OS no Fracttal) e devolve a regra, que roda dentro dela ──────
+def _confirmar(r, dados):
+    modo = str(dados.get("modo") or "").strip()
+    if modo not in MODOS:
+        raise AC.Recusada("Escolha como confirmar: abrir a OS pai, ligar uma OS que existe ou sem OS agora.")
+    digitada = " ".join(str(dados.get("etm") or "").split())
+    folio, os_ = "", None
+    if modo == "ligar":
+        folio = _folio_digitado(dados.get("os_folio"))
+        os_ = _os_do_fracttal(r, folio)
+
+    def regra(v):
+        _so_em(v.caso, ("sug",), NAO_SUG)
+        etms = r.etms_da_usina.get(v.caso.usina_id, [])
+        if not etms and modo != "sem":
+            # spec 4.1: a usina sem ETM no Fracttal segue com o aviso e sem abrir OS
+            raise AC.Recusada(f"{SEM_ETM}: confirme sem OS (não há ETM para abrir ou ligar a OS).")
+        if len(etms) >= 2 and not digitada:
+            raise AC.Recusada(f"A usina tem {len(etms)} ETMs no Fracttal ({', '.join(etms)}): escolha qual.")
+        etm = _etm_da_usina(digitada, etms) if digitada else ""
+        # R11: só o `confirmado`; com o modo "ligar" ele já põe a OS como pai na dobra
+        campos = {"modo": modo}
+        if modo == "ligar":
+            campos.update(os_folio=int(folio), os_id=_inteiro(os_.get("wid")))
+        novas = [v.linha("confirmado", **campos)]
+        if etm:
+            novas.append(v.linha("etm_escolhida", etm_codigo=etm))
+        if modo == "abrir":
+            frase = v.frase()
+            obs = f"Caso de ETM · {v.usina()}" + (f": {frase}" if frase else "")
+            return novas, ("Caso confirmado: abra a OS pai no Criar OS (ela entra no caso na próxima leitura do "
+                           "Fracttal)."), {"etm": etm or etms[0], "observacao": obs}
+        if modo == "ligar":
+            return novas, f"Caso confirmado com a OS {folio}.", None
+        aviso = f" {SEM_ETM}: o caso segue sem abrir OS." if not etms else ""
+        return novas, "Caso confirmado sem OS." + aviso, None
+    return regra
+
+
+def _ligar_os(r, dados):
+    folio = _folio_digitado(dados.get("os_folio"))
+    os_ = _os_do_fracttal(r, folio)
+
+    def regra(v):
+        _so_em(v.caso, ANDAMENTO, NAO_ANDAMENTO)
+        if _no_ciclo(v.caso.atual, folio):
+            raise AC.Recusada(f"A OS {folio} já está no caso.")
+        return ([v.linha("os_ligada", os_folio=int(folio), os_id=_inteiro(os_.get("wid")))],
+                f"OS {folio} ligada ao caso.", None)
+    return regra
+
+
+def _desligar_os(r, dados):
+    folio = _folio_digitado(dados.get("os_folio"))
+
+    def regra(v):
+        _so_em(v.caso, ANDAMENTO, NAO_ANDAMENTO)
+        if folio not in v.caso.atual.pais:
+            if _no_ciclo(v.caso.atual, folio):
+                raise AC.Recusada(f"A OS {folio} não está no caso como OS pai: a filha vem do Fracttal (pela OS pai "
+                                  "dela) e não se desliga.")
+            raise AC.Recusada(f"A OS {folio} não está no caso.")
+        wid = _inteiro((r.oss.get(folio) or {}).get("wid")) or next(
+            (_inteiro(e.get("os_id")) for e in reversed(v.eventos)
+             if _folio(e.get("os_folio")) == folio and _inteiro(e.get("os_id"))), None)
+        return [v.linha("os_desligada", os_folio=int(folio), os_id=wid)], f"OS {folio} desligada do caso.", None
+    return regra
+
+
+def _etm(r, dados):
+    digitada = " ".join(str(dados.get("etm") or "").split())
+    if not digitada:
+        raise AC.Recusada("Escolha a ETM.")
+
+    def regra(v):
+        _so_em(v.caso, ANDAMENTO, NAO_ANDAMENTO)
+        etm = _etm_da_usina(digitada, r.etms_da_usina.get(v.caso.usina_id, []))
+        if etm in v.caso.atual.etms:
+            raise AC.Recusada(f"A ETM {etm} já está no caso.")
+        return [v.linha("etm_escolhida", etm_codigo=etm)], f"ETM {etm} no caso.", None
+    return regra
+
+
+def _diagnostico(r, dados):
+    did = AC._int(dados.get("diagnostico_id"))
+    nome = dict(DIAGNOSTICOS).get(did)
+    if not nome:
+        raise AC.Recusada("Escolha o diagnóstico da lista: " + ", ".join(n for _, n in DIAGNOSTICOS) + ".")
+
+    def regra(v):
+        _so_em(v.caso, MAO, NAO_MAO)
+        if v.caso.atual.diagnostico_id == did:
+            raise AC.Recusada(f"O diagnóstico do caso já é {nome}.")
+        extra = " O caso foi para Em tratamento." if v.caso.estado == "abe" else ""
+        return [v.linha("diagnostico", diagnostico_id=did)], f"Diagnóstico: {nome}.{extra}", None
+    return regra
+
+
+def _comentar(r, dados):
+    texto = _texto(dados.get("texto"), True, "Escreva o comentário antes de salvar.")
+
+    def regra(v):
+        return [v.linha("comentario", texto=texto)], "Comentário salvo no caso.", None
+    return regra
+
+
+def _resolver(r, dados):
+    texto = _texto(dados.get("texto"), True, "Escreva o que resolveu o caso: o Resolver pede um comentário.")
+
+    def regra(v):
+        _so_em(v.caso, MAO, NAO_MAO)
+        return [v.linha("resolvido", texto=texto)], "Caso resolvido.", None
+    return regra
+
+
+def _reabrir(r, dados):
+    texto = _texto(dados.get("texto"), False, "")
+
+    def regra(v):
+        _so_em(v.caso, ("res",), NAO_RES)
+        n = v.caso.atual.n + 1
+        return [v.linha("reaberto", ciclo=n, texto=texto)], f"Caso reaberto: ciclo {n}, em Aberto.", None
+    return regra
+
+
+def _mover(r, dados):
+    de, para = str(dados.get("de") or "").strip(), str(dados.get("para") or "").strip()
+    for x in (de, para):
+        if x not in ESTADOS:            # o `mover_para` leva o estado desconhecido ao "mover": a trava é aqui
+            raise AC.Recusada(f"Coluna desconhecida: {x or '(vazia)'}.")
+
+    def regra(v):
+        fresco = v.caso.estado
+        if de != fresco:
+            raise Conflito(f"O caso já está em {NOME[fresco]}: a página vai recarregar.")
+        m = mover_para(fresco, para)
+        if m["acao"] == "confirmar":
+            raise Conflito("Confirme na janela: abrir a OS pai, ligar uma que existe ou sem OS agora.",
+                           janela="confirmar")
+        if m["acao"] == "resolver":
+            raise Conflito("O Resolver pede um comentário: escreva na janela.", janela="resolver")
+        if m["acao"] == "reabrir":
+            n = v.caso.atual.n + 1
+            return [v.linha("reaberto", ciclo=n)], f"{v.usina()}: {NOME[de]} → {NOME[para]} (ciclo {n})", None
+        if m["acao"] == "mover":
+            return ([v.linha("movido", estado_de=de, estado_para=para)], f"{v.usina()}: {NOME[de]} → {NOME[para]}",
+                    None)
+        if m["aviso"]:
+            raise AC.Recusada(m["aviso"])
+        return [], f"O caso já está em {NOME[fresco]}.", None      # soltou na mesma coluna: nada a gravar
+    return regra
+
+
+_PREPARA = {"confirmar": _confirmar, "ligar_os": _ligar_os, "desligar_os": _desligar_os, "etm": _etm,
+            "diagnostico": _diagnostico, "comentar": _comentar, "resolver": _resolver, "reabrir": _reabrir,
+            "mover": _mover}
+
+
+def executar(caso_id: str, acao: str, dados: dict, usuario, pode_agir: bool) -> dict:
+    """`{"ok": True, "mensagem", "ir"}` (`ir` = `{"etm", "observacao"}` no Confirmar abrindo a OS: a rota monta o
+    endereço do Criar OS). Levanta `AC.Recusada` (o texto para a pessoa; nada gravado) e `Conflito` (a página velha)."""
+    if acao not in ACOES:
+        raise AC.Recusada(f"Ação desconhecida: {acao}.")
+    if acao != "comentar" and not pode_agir:
+        raise AC.Recusada(SO_O_SETOR)
+    quem = _pessoa(usuario, acao == "comentar", "comentar no caso")
+    r = _retrato_pronto()
+    regra = _PREPARA[acao](r, dict(dados or {}))
+    cofre = AC._cofre()
+    saida: dict = {}
+
+    def faz(eventos):
+        caso = next((c for c in _dobra(r, eventos).values() if c.caso_id == caso_id), None)
+        if caso is None:
+            raise AC.Recusada("Caso não encontrado: recarregue a página.")
+        novas, saida["mensagem"], saida["ir"] = regra(_Vez(r, caso, eventos, cofre, quem))
+        return novas
+    livro.gravar_com(faz)
+    return {"ok": True, "mensagem": saida["mensagem"], "ir": saida["ir"]}
+
+
+def apontar(usina_id: int, texto: str, usuario) -> dict:
+    """Apontar problema (todos com a tela; exige a pessoa). Sem caso em andamento, abre o Sugerido (ciclo novo); com caso
+    em andamento, o `apontado` vai à linha do tempo dele e não muda o estado. `caso_id` volta para a página abrir a
+    gaveta."""
+    quem = _pessoa(usuario, True, "apontar um problema")
+    texto = _texto(texto, True, "Escreva o que você viu na ETM.")
+    uid = AC._int(usina_id)
+    r = _retrato_pronto()
+    if uid is None or uid not in r.cadastro:
+        raise AC.Recusada("Escolha a usina na lista do cadastro.")
+    cofre = AC._cofre()
+    saida: dict = {}
+
+    def faz(eventos):
+        caso = _dobra(r, eventos).get(uid)
+        if caso is not None and caso.estado in ANDAMENTO:
+            ciclo = caso.atual.n
+            saida["mensagem"] = (f"A usina já tem um caso em {NOME[caso.estado]}: o apontamento foi para a linha do "
+                                 "tempo dele.")
+        else:
+            ciclo = caso.atual.n + 1 if caso else 1
+            saida["mensagem"] = "Problema apontado: o caso entrou em Sugerido e espera o analista."
+        # a usina foi escolhida na tela (`usina_ligada_por` = "tela", o das Ocorrências e das Anotações)
+        return [livro.novo_evento(cofre, usina_id=uid, usina_ligada_por="tela", ciclo=ciclo, evento="apontado",
+                                  origem="pessoa", quem=quem, texto=texto)]
+    livro.gravar_com(faz)
+    return {"ok": True, "mensagem": saida["mensagem"], "ir": None, "caso_id": livro.caso_id_da_usina(uid)}

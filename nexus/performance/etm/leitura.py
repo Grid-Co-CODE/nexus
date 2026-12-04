@@ -394,10 +394,12 @@ def reler_os(folio) -> bool:
 
 
 def dados() -> dict:
+    """A cópia. `etms` = {código da ETM: a usina dela no Fracttal}: o retrato dos casos (`retrato.py`, 03/12/2026) liga
+    cada código à usina do cadastro, para o Confirmar saber se a usina tem uma ETM, várias ou nenhuma (spec 4.1)."""
     _carregar()
-    return {"os": list(_EST["os"]), "usinas": dict(_EST["usinas"]), "lido": _EST["ts"], "lendo": _EST["lendo"],
-            "erro": _EST["erro"], "erro_em": _EST["erro_em"], "erro_setores": _EST["erro_setores"],
-            "disco": _EST["disco"]}
+    return {"os": list(_EST["os"]), "etms": dict(_EST["etms"]), "usinas": dict(_EST["usinas"]), "lido": _EST["ts"],
+            "lendo": _EST["lendo"], "erro": _EST["erro"], "erro_em": _EST["erro_em"],
+            "erro_setores": _EST["erro_setores"], "disco": _EST["disco"]}
 
 
 def eh_etm(codigo) -> bool | None:

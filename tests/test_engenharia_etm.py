@@ -418,9 +418,12 @@ def test_a_subida_liga_a_releitura_por_tras(app, monkeypatch):
     ligados = []
     monkeypatch.setattr(os_equipe, "manter_quente", lambda a: ligados.append("equipe"))
     monkeypatch.setattr(E, "manter_quente", lambda a: ligados.append("etm"))
+    # a cópia das filhas dos casos de ETM (03/12/2026) liga junto, com a lista do que reler (o retrato)
+    from nexus.performance.etm import filhas as F
+    monkeypatch.setattr(F, "manter_quente", lambda a, fonte: ligados.append("filhas"))
     app.config["NEXUS_CAMPO_AQUECER"] = "0"
     eng_pkg.instalar(app)
-    assert ligados == ["equipe", "etm"]
+    assert ligados == ["equipe", "etm", "filhas"]
 
 
 # ── a OS da ETM (Task 4): a página da OS da Engenharia com o painel das marcações ───────────────────────────────────
