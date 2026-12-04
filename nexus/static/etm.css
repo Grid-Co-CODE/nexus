@@ -51,3 +51,96 @@
 .e-hist summary{cursor:pointer;font:600 13px/20px var(--font-sans);color:var(--tinta)}
 .e-hist .pcm-conta{margin-top:8px}
 .e-hist-bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+/* ── a gaveta do caso (03/12/2026): a q-det do Quadro do PCM (o dialog, os fatos, os títulos), e aqui só o que é da ETM:
+   as etiquetas, as ações, o Mover para, as OS com as filhas e a linha do tempo por ciclo. Desenho aprovado em
+   docs/mockups/etm-casos.html ── */
+.e-g-linha{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.e-tag{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:var(--raio-tag);
+  font:600 11px/16px var(--font-sans);background:var(--superficie-2);color:var(--tinta-2)}
+.e-tag i{font-size:12px}
+.e-tag--volta{background:var(--alerta-a10);color:var(--alerta)}
+.e-g-acoes{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
+.e-g-acoes .gc-btn{padding:7px 12px;font-size:12.5px;text-decoration:none}
+.e-g-sinal{margin:0;padding:10px 12px;border-radius:var(--raio-md);background:var(--superficie-2);font-size:13px;
+  color:var(--tinta);overflow-wrap:anywhere}
+/* o Mover para: o mesmo que arrastar o cartão, para quem não arrasta (teclado, celular) */
+.e-mover{position:relative}
+.e-mover>summary{list-style:none;cursor:pointer}
+.e-mover>summary::-webkit-details-marker{display:none}
+.e-mover-menu{position:absolute;z-index:5;top:calc(100% + 4px);left:0;min-width:220px;display:grid;padding:6px;
+  border:1px solid var(--linha-forte);border-radius:var(--raio-md);background:var(--superficie);box-shadow:0 8px 24px var(--sombra)}
+.e-mover-menu button{display:grid;gap:2px;text-align:left;padding:8px 10px;border:0;border-radius:8px;background:transparent;
+  color:var(--tinta);font:inherit;font-size:13px;cursor:pointer}
+.e-mover-menu button:hover,.e-mover-menu button:focus-visible{background:var(--superficie-2);outline:none}
+.e-mover-menu small{color:var(--mudo);font-size:11.5px}
+/* as OS do caso: a pai e, embaixo dela, as filhas */
+.e-os-arvore{list-style:none;margin:0;padding:0;border:1px solid var(--linha);border-radius:var(--raio-md)}
+.e-os-arvore li{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:8px 12px;
+  border-top:1px solid var(--linha);font-size:13px}
+.e-os-arvore li:first-child{border-top:0}
+.e-os-arvore li.e-filha{padding-left:30px}
+.e-os-num{font:600 12.5px var(--font-mono);color:var(--tinta)}
+.e-filha .e-os-num::before{content:"└ ";color:var(--mudo)}
+.e-os-desc{color:var(--tinta-2);min-width:0;overflow-wrap:anywhere}
+.e-os-desc small{display:block;color:var(--mudo);font-size:11.5px}
+.e-os-acoes{grid-column:2 / -1;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.gc-btn.e-mini{padding:4px 10px;font-size:12px;text-decoration:none}
+/* a linha do tempo por ciclo: o ciclo de agora em cima; os passados mais apagados; o "Voltou em" na cor da volta */
+.e-ciclo{margin:14px 0 6px;display:flex;align-items:center;gap:10px;font:700 11px/14px var(--font-sans);letter-spacing:.05em;
+  text-transform:uppercase;color:var(--tinta-2)}
+.e-ciclo::after{content:"";flex:1;border-top:1px solid var(--linha-forte)}
+.e-ciclo--antigo{color:var(--mudo)}
+.e-voltou{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:12px;font-weight:600;color:var(--severo)}
+.e-tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--linha-forte)}
+.e-tl li{position:relative;padding:0 0 12px 12px}
+.e-tl li::before{content:"";position:absolute;left:-19px;top:5px;width:8px;height:8px;border-radius:50%;
+  background:var(--superficie);border:2px solid var(--mudo)}
+.e-tl li.e-tl--robo::before{border-color:var(--info)}
+.e-tl li.e-tl--os::before{border-color:var(--verde)}
+.e-tl li.e-tl--fim::before{border-color:var(--ok);background:var(--ok)}
+.e-tl li.e-tl--volta::before{border-color:var(--severo);background:var(--severo)}
+.e-tl li.e-tl--dem::before{border-color:var(--alerta)}
+.e-tl-q{font-size:11.5px;color:var(--mudo)}
+.e-tl-q b{color:var(--tinta-2);font-weight:600}
+.e-tl-x{font-size:13px;color:var(--tinta);margin-top:1px;overflow-wrap:anywhere;white-space:pre-wrap}
+/* o comentário e os campos (os da gaveta e os das janelas) */
+.e-comentar{display:grid;gap:8px;margin:6px 0 10px}
+.e-comentar .gc-btn{justify-self:end}
+.e-campo{display:flex;flex-direction:column;gap:4px;min-width:0}
+.e-campo>span{font:700 10.5px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo)}
+.e-campo .gc-campo{width:100%;box-sizing:border-box}
+.e-campo textarea.gc-campo{resize:vertical;font-family:var(--font-sans)}
+.e-msg{margin:0;font-size:12.5px;color:var(--tinta-2)}
+.e-msg--ruim{color:var(--critico)}
+.e-msg a{margin-left:4px}
+
+/* ── as janelas (Confirmar, Resolver, Apontar, um campo, Concluir, Nova demanda): por cima da gaveta, que também é modal ── */
+.e-jan{width:min(520px,calc(100vw - 32px));box-sizing:border-box;padding:20px 22px;border:1px solid var(--linha-forte);
+  border-radius:var(--raio-md);background:var(--superficie);color:var(--tinta);box-shadow:0 16px 40px var(--sombra)}
+.e-jan--larga{width:min(640px,calc(100vw - 32px))}
+.e-jan::backdrop{background:var(--veu)}
+.e-jan h2{margin:0 0 4px;font:700 17px/1.3 var(--font-sans);color:var(--tinta)}
+.e-jan-d{margin:0 0 14px;font-size:13px;color:var(--tinta-2)}
+.e-jan .e-campo{margin-bottom:10px}
+.e-jan-obs{margin:0 0 10px;padding:8px 10px;border-radius:var(--raio-tag);background:var(--superficie-2);font-size:12.5px;
+  color:var(--tinta-2);overflow-wrap:anywhere}
+.e-jan-pe{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap;margin-top:14px}
+.e-jan-pe .pcm-link{margin-right:auto}
+.e-jan-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.e-jan-largo{grid-column:1 / -1}
+.e-jan-fixo{font:600 13px/34px var(--font-sans);color:var(--tinta)}
+/* as tarefas do Concluir no Fracttal */
+.e-conc-t{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(150px,auto));gap:6px 10px;align-items:end;
+  padding:8px 0;border-top:1px solid var(--linha)}
+.e-conc-nome{font-size:13px;color:var(--tinta);align-self:center}
+.e-conc-ok{grid-column:2 / -1;font-size:12.5px;color:var(--ok)}
+.e-conc-falta{grid-column:1 / -1;font-size:12.5px;color:var(--critico)}
+@media (max-width:639px){.e-jan-grade,.e-conc-t{grid-template-columns:1fr}.e-conc-ok{grid-column:auto}}
+
+/* ── o arrastar: só o cartão de quem age tem a mão de pegar; o que está no ar fica apagado ── */
+.q-cartao[draggable="true"]{cursor:grab}
+.q-cartao.e-arrastando{opacity:.5}
+/* o aviso de baixo é o .q-aviso do PCM, no popover (fica por cima da gaveta e das janelas, que são modais): o navegador
+   põe inset:0 e margin:auto em todo [popover], e o aviso iria para o meio da tela */
+.e-aviso-baixo{top:auto;right:auto;margin:0}

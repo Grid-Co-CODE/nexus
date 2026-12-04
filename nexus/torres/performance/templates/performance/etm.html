@@ -229,6 +229,124 @@
 </script>
 {% endif %}
 
+{# ── a gaveta do caso e as janelas (03/12/2026; desenho aprovado em docs/mockups/etm-casos.html) ──
+   A gaveta é a q-det do Quadro do PCM (o mesmo dialog à direita); o corpo dela o etm-casos.js desenha com o JSON de
+   /t/performance/etm/caso/<id>, sempre pelo esc(). As janelas abrem por cima dela (showModal). Os campos de escolha são
+   digitáveis (lista-sugestoes.js, Levi 25/11/2026: "filtro SEMPRE digitável"), e por isso ficam AQUI, antes do script
+   dele: ele liga só os campos que existem ao carregar. As listas que mudam por caso vão num <script> novo a cada vez (o
+   lista-sugestoes guarda a lista pelo id). #}
+<script type="application/json" id="etm-l-vazia">[]</script>
+<script type="application/json" id="etm-usinas">{{ usinas_apontar|tojson }}</script>
+<dialog class="q-det" id="q-det" aria-labelledby="q-det-titulo">
+  <div class="q-det-corpo">
+    <div class="q-det-acoes"><button type="button" data-det-fechar aria-label="Fechar o caso"><i class="ph ph-x" aria-hidden="true"></i></button></div>
+    <div data-det-corpo></div>
+    <section class="e-g-linha-tempo" data-det-linha hidden>
+      <h3>Linha do tempo</h3>
+      <div class="e-comentar" data-det-comentar hidden>
+        <label class="e-campo"><span>Comentar em</span>
+          <input class="gc-campo" id="e-com-em" data-lista="etm-l-vazia" placeholder="Digite ou escolha" autocomplete="off"></label>
+        <label class="e-campo"><span>Comentário</span>
+          <textarea class="gc-campo" id="e-com-txt" rows="3" maxlength="2000" placeholder="O comentário na OS vai também para a nota dela no Fracttal"></textarea></label>
+        <p class="e-msg" id="e-com-msg" role="status" hidden></p>
+        <button class="gc-btn gc-btn--primario" type="button" id="e-com-ok">Comentar</button>
+      </div>
+      <p class="pcm-conta e-nota" data-det-erros role="status" hidden></p>
+      <div data-det-tl></div>
+    </section>
+  </div>
+</dialog>
+
+<dialog class="e-jan" id="j-confirmar" aria-labelledby="j-confirmar-t">
+  <h2 id="j-confirmar-t">Confirmar o problema</h2>
+  <p class="e-jan-d" data-j-desc></p>
+  <label class="e-campo" data-j-etm hidden><span>ETM</span>
+    <input class="gc-campo" id="j-confirmar-etm" data-lista="etm-l-vazia" placeholder="Digite ou escolha" autocomplete="off"></label>
+  <p class="e-jan-obs" data-j-obs hidden></p>
+  <label class="e-campo" data-j-os hidden><span>Nº da OS que já existe no Fracttal</span>
+    <input class="gc-campo" id="j-confirmar-os" inputmode="numeric" placeholder="Ex.: 18431" autocomplete="off"></label>
+  <p class="e-msg e-msg--ruim" data-j-msg role="alert" hidden></p>
+  <div class="e-jan-pe"><button class="gc-btn gc-btn--fantasma" type="button" data-j-fechar>Cancelar</button><button class="gc-btn gc-btn--contorno" type="button" data-confirma="sem">Sem OS agora</button><button class="gc-btn gc-btn--contorno" type="button" data-confirma="ligar">Ligar OS que já existe</button><button class="gc-btn gc-btn--primario" type="button" data-confirma="abrir">Abrir a OS pai</button></div>
+</dialog>
+
+<dialog class="e-jan" id="j-resolver" aria-labelledby="j-resolver-t">
+  <h2 id="j-resolver-t">Resolver o caso</h2>
+  <p class="e-jan-d" data-j-desc></p>
+  <label class="e-campo"><span>O que resolveu (obrigatório, vai para a linha do tempo)</span>
+    <textarea class="gc-campo" id="j-resolver-txt" rows="4" maxlength="2000" placeholder="Ex.: a fonte do datalogger foi trocada e a leitura voltou"></textarea></label>
+  <p class="e-msg e-msg--ruim" data-j-msg role="alert" hidden></p>
+  <div class="e-jan-pe"><button class="gc-btn gc-btn--fantasma" type="button" data-j-fechar>Cancelar</button><button class="gc-btn gc-btn--primario" type="button" id="j-resolver-ok" disabled>Resolver</button></div>
+</dialog>
+
+<dialog class="e-jan" id="j-apontar" aria-labelledby="j-apontar-t">
+  <h2 id="j-apontar-t">Apontar problema numa ETM</h2>
+  <p class="e-jan-d">Entra como Sugerido, com o seu nome, para o analista confirmar. Se a usina já tem caso em andamento, o
+    apontamento vai para a linha do tempo dele.</p>
+  <label class="e-campo"><span>Usina</span>
+    <input class="gc-campo" id="j-apontar-usina" data-lista="etm-l-usinas" placeholder="Digite a usina" autocomplete="off"></label>
+  <label class="e-campo"><span>O que você viu</span>
+    <textarea class="gc-campo" id="j-apontar-txt" rows="4" maxlength="2000" placeholder="Ex.: na visita de hoje o piranômetro estava coberto de poeira"></textarea></label>
+  <p class="e-msg e-msg--ruim" data-j-msg role="alert" hidden></p>
+  <div class="e-jan-pe"><button class="gc-btn gc-btn--fantasma" type="button" data-j-fechar>Cancelar</button><button class="gc-btn gc-btn--primario" type="button" id="j-apontar-ok">Apontar</button></div>
+</dialog>
+<script type="application/json" id="etm-l-usinas">[]</script>
+
+{# a janela de um campo só: o nº da OS do "Ligar outra OS" e o motivo (opcional) do Reabrir no campo de texto; o
+   diagnóstico e a ETM no digitável com a lista (o texto livre não abre a lista à toa) #}
+<dialog class="e-jan" id="j-campo" aria-labelledby="j-campo-t">
+  <h2 id="j-campo-t"></h2>
+  <p class="e-jan-d" data-j-desc></p>
+  <label class="e-campo" data-j-com-lista><span data-j-rotulo></span>
+    <input class="gc-campo" id="j-campo-lista" data-lista="etm-l-vazia" placeholder="Digite ou escolha" autocomplete="off"></label>
+  <label class="e-campo" data-j-sem-lista><span data-j-rotulo></span>
+    <input class="gc-campo" id="j-campo-texto" autocomplete="off"></label>
+  <p class="e-msg e-msg--ruim" data-j-msg role="alert" hidden></p>
+  <div class="e-jan-pe"><button class="gc-btn gc-btn--fantasma" type="button" data-j-fechar>Cancelar</button><button class="gc-btn gc-btn--primario" type="button" id="j-campo-ok">Salvar</button></div>
+</dialog>
+
+{# o Concluir no Fracttal da OS pai aberta: as tarefas lidas na sessão da pessoa (/os/_nexus/etm/os/<wid>/concluir), a data
+   fim de cada uma e o comentário #}
+<dialog class="e-jan e-jan--larga" id="j-concluir" aria-labelledby="j-concluir-t">
+  <h2 id="j-concluir-t">Concluir no Fracttal</h2>
+  <p class="e-jan-d" data-j-desc></p>
+  <div data-j-tarefas></div>
+  <label class="e-campo"><span>Comentário (vai para a linha do tempo)</span>
+    <textarea class="gc-campo" id="j-concluir-txt" rows="3" maxlength="2000" placeholder="O que foi feito na ETM"></textarea></label>
+  <p class="e-msg e-msg--ruim" data-j-msg role="alert" hidden></p>
+  <div class="e-jan-pe"><a class="pcm-link" data-j-abrir-os href="#">Abrir a OS</a><button class="gc-btn gc-btn--fantasma" type="button" data-j-fechar>Cancelar</button><button class="gc-btn gc-btn--primario" type="button" id="j-concluir-ok" disabled>Concluir no Fracttal</button></div>
+</dialog>
+
+{# a Nova demanda da usina (25/11/2026, Levi: "poder criar demanda [...] alguém da performance poder passar para outra
+   pessoa da performance"): a da Caixa de entrada, com o setor Performance fixo, o tema "Verificação de ativo" já escolhido
+   e a usina pelo retrato das OS (/t/performance/etm/usina/demanda). O Enviar vai pelo navegador (multipart, como na Caixa)
+   e a Caixa volta para cá com o aviso #}
+<dialog class="e-jan e-jan--larga" id="j-demanda" aria-labelledby="j-demanda-t">
+  <form method="post" enctype="multipart/form-data" id="j-demanda-form">
+    <h2 id="j-demanda-t">Nova demanda</h2>
+    <input type="hidden" name="codigo"><input type="hidden" name="novo_id"><input type="hidden" name="para_setor_id">
+    <input type="hidden" name="para_hmac"><input type="hidden" name="tema_id"><input type="hidden" name="os"><input type="hidden" name="usinas" disabled>
+    <div class="e-jan-grade">
+      <label class="e-campo"><span>Para quem (Performance)</span>
+        <input class="gc-campo" data-lista="etm-dm-pessoas" data-dm="pessoa" placeholder="Digite ou escolha" autocomplete="off" required></label>
+      <label class="e-campo"><span>Tema</span>
+        <input class="gc-campo" data-lista="etm-dm-temas" data-dm="tema" placeholder="Digite ou escolha" autocomplete="off" required></label>
+      <label class="e-campo e-jan-largo"><span>Título</span>
+        <input class="gc-campo" name="titulo" required placeholder="Em poucas palavras" autocomplete="off"></label>
+      <label class="e-campo e-jan-largo"><span>Descrição</span>
+        <textarea class="gc-campo" name="descricao" rows="4" required placeholder="O que você precisa, e por quê"></textarea></label>
+      <div class="e-campo"><span>Usina</span><b class="e-jan-fixo" data-dm-usina></b></div>
+      <label class="e-campo"><span>OS vinculada (opcional)</span>
+        <input class="gc-campo" data-lista="etm-dm-oss" data-dm="os" placeholder="Sem OS" autocomplete="off"></label>
+    </div>
+    <p class="e-msg e-msg--ruim" data-j-msg role="alert" hidden></p>
+    <div class="e-jan-pe"><button class="gc-btn gc-btn--fantasma" type="button" data-j-fechar>Cancelar</button><button class="gc-btn gc-btn--primario" type="submit">Enviar demanda</button></div>
+  </form>
+</dialog>
+<script type="application/json" id="etm-dm-pessoas">[]</script><script type="application/json" id="etm-dm-temas">[]</script><script type="application/json" id="etm-dm-oss">[]</script>
+
+{# o aviso de baixo (o do Quadro do PCM), no popover: fica por cima da gaveta e das janelas, que são modais #}
+<div class="q-aviso e-aviso-baixo" id="etm-aviso" popover="manual" role="status"></div>
+
 <script type="application/json" id="etm-dados">{{ dados|tojson }}</script>
 <script src="{{ url_for('static', filename='lista-sugestoes.js') }}"></script>
 <script src="{{ url_for('static', filename='etm-casos.js') }}"></script>

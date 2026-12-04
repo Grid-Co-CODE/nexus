@@ -260,16 +260,23 @@ def test_as_demandas_que_citam_a_os_ou_a_usina_entram_na_linha_do_tempo(app, mon
     assert ds[0]["ultimo"] == "Caio Reis respondeu: vou ver amanhã · 25/11 08:00" and ds[0]["caixa"].endswith("?d=d1#demandas")
 
 
-def test_o_chat_da_usina_traz_as_demandas(tela_perf, cliente, monkeypatch):
-    from test_engenharia_acompanhamento import ANA, _como
-
+def test_a_linha_do_tempo_do_caso_traz_as_demandas(app, monkeypatch):
+    # o "Chat da usina" saiu em 03/12/2026 (R6): as demandas entram na linha do tempo do caso pela fonte `demandas`, com a
+    # usina do cadastro (o id) e as OS do caso
     from nexus.engenharia import os_acompanhamento as O
+    from nexus.performance.etm import comentarios as EC
+    from nexus.performance.etm import linha_do_tempo as LT
+    from nexus.performance.etm import marcas as M
     from nexus.torres.performance import etm_tela
-    monkeypatch.setattr(O, "ler", lambda: {"lido_em": "agora", "eventos": []})
-    monkeypatch.setattr(etm_tela, "_usina_no_retrato", lambda folios: (42, set()))
+    vazio = lambda forcar=False: {"lido_em": "agora", "eventos": []}      # noqa: E731
+    monkeypatch.setattr(O, "ler", vazio)
+    monkeypatch.setattr(M, "ler", vazio)
+    monkeypatch.setattr(EC, "ler", vazio)
     monkeypatch.setattr(etm_tela, "demandas_das", lambda folios, uid: [{"id": "d1", "titulo": "x", "iso": ""}] if uid == 42 else [])
-    j = _como(cliente, ANA).get("/t/performance/etm/usina/comentarios", query_string={"usina": U}).get_json()
-    assert j["demandas"] == [{"id": "d1", "titulo": "x", "iso": ""}] and j["erro_demandas"] == ""
+    with app.test_request_context("/"):
+        f = LT.fontes({"id": 42, "nomes": [U]}, {"1"})
+        assert [d["id"] for d in f["demandas"]] == ["d1"] and f["erro_demandas"] == ""
+        assert LT.fontes({"id": 7, "nomes": [U]}, {"1"})["demandas"] == []
 
 
 # ── concluir no Fracttal, tarefa por tarefa, antes de finalizar (25/11/2026) ─────────────────────────────────────────

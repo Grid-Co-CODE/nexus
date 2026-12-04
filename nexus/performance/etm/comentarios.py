@@ -108,15 +108,21 @@ def ler(forcar: bool = False) -> dict:
     return g
 
 
-def da_usina(eventos: list[dict], nome) -> tuple[list[dict], int]:
-    """(os comentários avulsos da usina, o mais novo primeiro: {"nome", "quando", "texto", "iso"}; quantos não abriram)."""
-    ch = chave_usina(nome)
-    if not ch:
+def da_usina(eventos: list[dict], nome, usina_id=None) -> tuple[list[dict], int]:
+    """(os comentários avulsos da usina, o mais novo primeiro: {"nome", "quando", "texto", "iso"}; quantos não abriram).
+    `nome`: o nome da usina no Fracttal, ou vários (a gaveta do caso de ETM, 03/12/2026: a usina com mais de uma ETM pode
+    ter mais de um nome lá); `usina_id`: o comentário que ligou ao cadastro conta também pelo id."""
+    nomes = [nome] if isinstance(nome, str) else list(nome or [])
+    chaves = {c for c in (chave_usina(n) for n in nomes) if c}
+    uid = _int(usina_id)
+    if not chaves and uid is None:
         return [], 0
     cofre = AC._cofre_ou_nada()
     out, ilegiveis = [], 0
     for l in eventos or []:
-        if _txt(l.get("usina_chave")) != ch or _txt(l.get("evento")) not in EVENTOS:
+        if _txt(l.get("evento")) not in EVENTOS:
+            continue
+        if _txt(l.get("usina_chave")) not in chaves and (uid is None or _int(l.get("usina_id")) != uid):
             continue
         d = _abre(cofre, l)
         if not _txt(d.get("texto")):

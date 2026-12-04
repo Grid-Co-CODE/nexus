@@ -1,6 +1,10 @@
-/* Performance > ETMs em casos: o quadro de cartões (03/12/2026). Aqui a regra de soltar o cartão e a limpeza do endereço;
-   a gaveta, o arrastar e o Apontar entram na próxima tarefa. Carrega no node sem `document` (os testes chamam
-   `EtmCasos.moverPara`, `EtmCasos.hashVelho` e `EtmCasos.limparBusca`). */
+/* Performance > ETMs em casos (03/12/2026): a gaveta do caso, as janelas, o arrastar e o Apontar, no desenho aprovado em
+   docs/mockups/etm-casos.html (Levi: "conseguir mover de uma para outra [...] A ideia mesmo é ficar bem direto").
+
+   Duas partes. As funções PURAS (a regra de soltar, os avisos, o desenho da gaveta e da linha do tempo em texto HTML)
+   carregam no node sem `document`, e os testes as chamam com o JSON de verdade da rota. A parte da PÁGINA só liga com a
+   página presente. Todo texto que vem do servidor entra pelo `esc()` (ou pelo `textContent`): o texto de quem apontou e o
+   dos comentários são de qualquer pessoa. */
 (function (raiz) {
   "use strict";
 
@@ -34,6 +38,12 @@
     return HASH_VELHO.indexOf(String(h || "")) >= 0;
   }
 
+  function chaveDoPar(par) {
+    var chave = par.split("=")[0].replace(/\+/g, " ");
+    try { chave = decodeURIComponent(chave); } catch (e) { /* chave torta: fica como veio */ }
+    return chave;
+  }
+
   /* O que vale uma vez só: a volta da OS (`releia`), o histórico do app trazido (`atualizar`) e o aviso da Nova demanda
      (`ok`, `erro`). Saem do endereço para o F5 não reler o Fracttal de novo nem repetir o aviso; os filtros, a visão e o
      caso ficam. */
@@ -41,21 +51,800 @@
   function limparBusca(busca) {
     var s = String(busca || "").replace(/^\?/, "");
     if (!s) return "";
-    var fica = s.split("&").filter(function (par) {
-      if (!par) return false;
-      var chave = par.split("=")[0].replace(/\+/g, " ");
-      try { chave = decodeURIComponent(chave); } catch (e) { /* chave torta: fica como veio */ }
-      return SO_UMA_VEZ.indexOf(chave) < 0;
-    });
+    var fica = s.split("&").filter(function (par) { return par && SO_UMA_VEZ.indexOf(chaveDoPar(par)) < 0; });
     return fica.length ? "?" + fica.join("&") : "";
   }
 
-  raiz.EtmCasos = { moverPara: moverPara, hashVelho: hashVelho, limparBusca: limparBusca };
+  /* O endereço com (ou sem) o caso aberto: depois de uma ação a página recarrega com os filtros e a visão como estavam e,
+     se a ação foi na gaveta, com ela aberta de novo (`?caso=`). */
+  function buscaComCaso(busca, caso) {
+    var s = String(busca || "").replace(/^\?/, "");
+    var fica = s ? s.split("&").filter(function (par) { return par && chaveDoPar(par) !== "caso"; }) : [];
+    if (caso) fica.push("caso=" + encodeURIComponent(caso));
+    return fica.length ? "?" + fica.join("&") : "";
+  }
 
-  // na página: o endereço limpo, sem recarregar
+  var NOME = { sug: "Sugerido", abe: "Aberto", tra: "Em tratamento", con: "Em conferência", res: "Resolvido",
+    des: "Descartado" };
+  var COLUNAS = ["sug", "abe", "tra", "con", "res"];
+  // quem age em cada coluna (o `fluxo.QUEM_AGE`): o subtítulo do Mover para
+  var QUEM_AGE = { sug: "o analista confirma ou descarta", abe: "o analista de ETM assume", tra: "OS filhas e diagnóstico",
+    con: "OS concluídas, a conferir", res: "nos últimos 30 dias" };
+
+  var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" };
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; });
+  }
+
+  function avisoMovido(usina, de, para) {
+    return usina + ": " + (NOME[de] || de) + " → " + (NOME[para] || para);
+  }
+
+  /* O que a página faz ao soltar o cartão: o aviso (destino que não vale), a janela (o Confirmar e o Resolver pedem o que
+     falta) ou o POST "mover" (o servidor também reabre, com o ciclo novo, o resolvido solto no Aberto). */
+  function soltar(de, para) {
+    var m = moverPara(de, para);
+    if (m.acao === "confirmar" || m.acao === "resolver") return { tipo: "janela", janela: m.acao };
+    if (m.acao === "mover" || m.acao === "reabrir") return { tipo: "post", dados: { acao: "mover", de: de, para: para } };
+    if (m.aviso) return { tipo: "aviso", aviso: m.aviso };
+    return { tipo: "nada" };
+  }
+
+  // as colunas que o Mover para da gaveta oferece: as que movem direto (entre Aberto, Em tratamento e Em conferência)
+  function destinos(estado) {
+    return COLUNAS.filter(function (c) { return moverPara(estado, c).acao === "mover"; });
+  }
+
+  // ── o desenho da gaveta (texto HTML, puro) ─────────────────────────────────────────────────────────────────────────
+  var ORDEM_FATOS = ["Estado", "ETM", "OS", "Responsável", "Aberto há", "Resolvido em"];
+  var TOM_DO_SINAL = { crit: 1, sev: 1, ale: 1, info: 1, ok: 1, des: 1 };
+  // o ponto de cada passo na linha do tempo (as cores do mockup): a OS, o fim, a volta, a demanda e o robô
+  var PONTO = { os_criada: "os", filha_criada: "os", os_ligada: "os", os_concluida: "fim", os_cancelada: "fim",
+    resolvido: "fim", reaberto: "volta", demanda: "dem", sugerido: "robo", sinal: "robo", migracao: "robo" };
+
+  function tem(g, acao) { return (g.acoes || []).indexOf(acao) >= 0; }
+
+  function botao(rotulo, attrs, classe, icone) {
+    return "<button class=\"gc-btn " + (classe || "gc-btn--contorno") + "\" type=\"button\" " + attrs + ">" +
+      (icone ? "<i class=\"ph " + icone + "\" aria-hidden=\"true\"></i>" : "") + esc(rotulo) + "</button>";
+  }
+
+  function link(rotulo, url, classe, icone) {
+    return "<a class=\"" + classe + "\" href=\"" + esc(url) + "\">" +
+      (icone ? "<i class=\"ph " + icone + "\" aria-hidden=\"true\"></i>" : "") + esc(rotulo) + "</a>";
+  }
+
+  function htmlAcoes(g, ctx) {
+    var b = [], criar = g.criar_os || null;
+    if (tem(g, "confirmar")) b.push(botao("Confirmar o problema", "data-acao=\"confirmar\"", "gc-btn--primario", "ph-check"));
+    // o caso confirmado sem OS (ou com as OS desligadas) abre a OS pai daqui
+    if (criar && criar.pai && !(g.oss || []).length) b.push(link("Abrir a OS pai", criar.pai, "gc-btn gc-btn--primario", "ph-plus"));
+    if (tem(g, "ligar_os")) b.push(botao("Ligar outra OS", "data-acao=\"ligar_os\"", "", "ph-link"));
+    if (tem(g, "etm")) b.push(botao("Escolher a ETM", "data-acao=\"etm\"", "", "ph-thermometer"));
+    if (tem(g, "diagnostico")) b.push(botao("Diagnóstico", "data-acao=\"diagnostico\"", "", "ph-stethoscope"));
+    if (tem(g, "resolver")) b.push(botao("Resolver", "data-acao=\"resolver\"", "", "ph-check-circle"));
+    if (tem(g, "reabrir")) b.push(botao("Reabrir", "data-acao=\"reabrir\"", "", "ph-arrow-counter-clockwise"));
+    if (tem(g, "mover")) {
+      var alvos = destinos(g.estado);
+      if (alvos.length) {
+        b.push("<details class=\"e-mover\"><summary class=\"gc-btn gc-btn--contorno\"><i class=\"ph ph-arrows-left-right\" " +
+          "aria-hidden=\"true\"></i>Mover para</summary><div class=\"e-mover-menu\">" + alvos.map(function (s) {
+            return "<button type=\"button\" data-mover=\"" + s + "\"><b>" + esc(NOME[s]) + "</b><small>" + esc(QUEM_AGE[s]) +
+              "</small></button>";
+          }).join("") + "</div></details>");
+      }
+    }
+    // a Nova demanda da Caixa de entrada: quem tem a pessoa do login pede (a rota da janela confere de novo)
+    if (ctx && ctx.pessoa && g.demanda_usina) b.push(botao("Nova demanda", "data-demanda", "", "ph-paper-plane-tilt"));
+    return b.length ? "<div class=\"e-g-acoes\">" + b.join("") + "</div>" : "";
+  }
+
+  function htmlOs(o, g, filha) {
+    var st = o.status || "sem leitura";
+    var tom = o.status === "Concluída" ? "ok" : (o.status === "Cancelada" || !o.status) ? "des" : "info";
+    var acoes = [link("Abrir a OS", o.url, "pcm-link")];
+    if (!filha) {
+      var criar = (g.criar_os && g.criar_os.filha) || {};
+      if (o.concluir) acoes.push(botao("Concluir no Fracttal", "data-concluir=\"" + esc(o.folio) + "\"", "gc-btn--contorno e-mini"));
+      if (criar[o.folio]) acoes.push(link("Criar OS filha", criar[o.folio], "gc-btn gc-btn--contorno e-mini"));
+      if (tem(g, "desligar_os")) acoes.push(botao("Desligar do caso", "data-acao=\"desligar_os\" data-os=\"" + esc(o.folio) + "\"",
+        "gc-btn--fantasma e-mini"));
+    }
+    return "<li" + (filha ? " class=\"e-filha\"" : "") + "><span class=\"e-os-num\">OS " + esc(o.folio) + "</span>" +
+      "<span class=\"e-os-desc\">" + esc(o.titulo || "Sem o título na cópia do Fracttal") + "<small>" +
+      (filha ? "OS filha" : "OS pai") + "</small></span><span class=\"q-st q-st--" + tom + "\">" + esc(st) + "</span>" +
+      "<span class=\"e-os-acoes\">" + acoes.join("") + "</span></li>";
+  }
+
+  /* O corpo da gaveta: o eyebrow, o título, as etiquetas, os fatos, as ações (só as que a pessoa pode, `g.acoes`), o
+     problema e as OS do caso (as filhas embaixo da pai). A linha do tempo e o comentário ficam fora (`htmlLinha`). */
+  function htmlGaveta(g, ctx) {
+    var tags = (g.etiquetas || []).map(function (t) {
+      if (TOM_DO_SINAL[t.tom]) return "<span class=\"q-st q-st--" + t.tom + "\">" + esc(t.texto) + "</span>";
+      var volta = t.tom === "volta";
+      return "<span class=\"e-tag" + (volta ? " e-tag--volta" : "") + "\">" +
+        (volta ? "<i class=\"ph ph-arrow-counter-clockwise\" aria-hidden=\"true\"></i>" : "") + esc(t.texto) + "</span>";
+    }).join("");
+    var fatos = ORDEM_FATOS.filter(function (k) { return g.fatos && Object.prototype.hasOwnProperty.call(g.fatos, k); })
+      .map(function (k) {
+        return "<div><span>" + esc(k) + "</span><b" + ((g.mal || []).indexOf(k) >= 0 ? " class=\"q-mal\"" : "") + ">" +
+          esc(g.fatos[k]) + "</b></div>";
+      }).join("");
+    var oss = g.oss || [], n = oss.reduce(function (s, o) { return s + 1 + (o.filhas || []).length; }, 0);
+    var lista = n ? "<ul class=\"e-os-arvore\">" + oss.map(function (o) {
+      return htmlOs(o, g, false) + (o.filhas || []).map(function (f) { return htmlOs(f, g, true); }).join("");
+    }).join("") + "</ul>" : "<p class=\"q-nota\">Nenhuma OS no ciclo." +
+      (tem(g, "confirmar") ? " Quem confirma o problema abre a OS pai ou liga uma que já existe." : "") + "</p>";
+    return "<p class=\"gc-eyebrow\">Caso de ETM" + (g.cliente ? " · " + esc(g.cliente) : "") + "</p>" +
+      "<h2 class=\"q-det-titulo\" id=\"q-det-titulo\">" + esc(g.usina) + "</h2>" +
+      "<div class=\"e-g-linha\">" + tags + "</div><div class=\"q-fatos\">" + fatos + "</div>" + htmlAcoes(g, ctx) +
+      "<h3>" + (g.origem === "Pessoa" ? "O que foi apontado" : "O problema") + "</h3><p class=\"e-g-sinal\">" +
+      esc(g.frase) + "</p><h3>OS do caso · " + n + "</h3>" + lista;
+  }
+
+  /* A linha do tempo por ciclo, o mais novo em cima; o ciclo que voltou diz "Voltou em DD/MM"; o ciclo 0 é o de antes
+     dos casos. */
+  function htmlLinha(g) {
+    var blocos = g.linha_do_tempo || [];
+    if (!blocos.length) return "<p class=\"q-nota\">Nada na linha do tempo ainda.</p>";
+    var atual = blocos[0].ciclo;
+    return blocos.map(function (b) {
+      var itens = (b.passos || []).map(function (p) {
+        var titulo = p.url ? link(p.titulo, p.url, "pcm-link") : esc(p.titulo);
+        return "<li" + (PONTO[p.tipo] ? " class=\"e-tl--" + PONTO[p.tipo] + "\"" : "") + "><div class=\"e-tl-q\">" +
+          esc(p.quando) + " · <b>" + esc(p.quem) + "</b> · " + titulo + "</div>" +
+          (p.texto ? "<div class=\"e-tl-x\">" + esc(p.texto) + "</div>" : "") + "</li>";
+      }).join("");
+      return "<div class=\"e-ciclo" + (b.ciclo !== atual ? " e-ciclo--antigo" : "") + "\">" + esc(b.rotulo) + "</div>" +
+        (b.voltou_em ? "<p class=\"e-voltou\"><i class=\"ph ph-arrow-counter-clockwise\" aria-hidden=\"true\"></i>Voltou em " +
+          esc(b.voltou_em) + "</p>" : "") +
+        (itens ? "<ul class=\"e-tl\">" + itens + "</ul>" : "<p class=\"q-nota\">Nada neste ciclo.</p>");
+    }).join("");
+  }
+
+  raiz.EtmCasos = { moverPara: moverPara, hashVelho: hashVelho, limparBusca: limparBusca, buscaComCaso: buscaComCaso,
+    soltar: soltar, destinos: destinos, avisoMovido: avisoMovido, esc: esc, htmlGaveta: htmlGaveta, htmlLinha: htmlLinha,
+    NOME: NOME };
+
+  // ── na página ──────────────────────────────────────────────────────────────────────────────────────────────────────
   if (typeof document === "undefined" || typeof location === "undefined" || typeof history === "undefined") return;
+  // o endereço limpo, sem recarregar
   var busca = limparBusca(location.search), hash = hashVelho(location.hash) ? "" : location.hash;
   if (busca !== location.search || hash !== location.hash) {
     try { history.replaceState(null, "", location.pathname + busca + hash); } catch (e) { /* sem history */ }
   }
+  var noDados = document.getElementById("etm-dados");
+  if (!noDados) return;
+  var D;
+  try { D = JSON.parse(noDados.textContent) || {}; } catch (e) { D = {}; }
+  D.casos = D.casos || {};
+  // o caminho pelo nexusRota (o prefixo em que o Nexus roda), como todo caminho do Nexus no JavaScript
+  var rota = typeof nexusRota === "function" ? nexusRota : function (c) { return c; };
+  var BASE = rota("/t/performance/etm");
+  var CHAVE_AVISO = "etm-casos-aviso";
+  var FALHOU_REDE = "Não consegui falar com o Nexus. Tente de novo.";
+
+  function $(id) { return document.getElementById(id); }
+  function semAcento(s) {
+    return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  }
+  function el(tag, classe, texto) {
+    var e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (texto != null) e.textContent = texto;
+    return e;
+  }
+
+  // o aviso de baixo, no popover (fica por cima da gaveta e das janelas)
+  var avisoEl = $("etm-aviso"), avisoT = null;
+  function avisar(texto) {
+    if (!avisoEl || !texto) return;
+    avisoEl.textContent = texto;
+    try {
+      if (avisoEl.matches(":popover-open")) avisoEl.hidePopover();
+      avisoEl.showPopover();
+    } catch (e) { avisoEl.hidden = false; }
+    clearTimeout(avisoT);
+    avisoT = setTimeout(function () {
+      try { avisoEl.hidePopover(); } catch (e) { avisoEl.hidden = true; }
+    }, 4500);
+  }
+  // a mensagem dentro da janela (o link do login do Fracttal quando a rota pede)
+  function dizer(no, texto, login, neutro) {
+    if (!no) return;
+    no.replaceChildren(document.createTextNode(texto || ""));
+    if (login) {
+      var a = el("a", "pcm-link", "Entrar pelo Fracttal");
+      a.href = login;
+      no.appendChild(a);
+    }
+    no.classList.toggle("e-msg--ruim", !neutro);
+    no.hidden = !texto;
+  }
+  function msgDe(dlg) { return dlg ? dlg.querySelector("[data-j-msg]") : null; }
+
+  // depois da ação, a página recarrega (o quadro e a gaveta com o estado novo) e o aviso vem na página nova; sem o hash,
+  // senão o mesmo endereço com "#" não recarregaria
+  function recarregar(aviso, caso) {
+    try { if (aviso) sessionStorage.setItem(CHAVE_AVISO, aviso); } catch (e) { /* sem sessionStorage */ }
+    location.replace(location.pathname + buscaComCaso(location.search, caso || ""));
+  }
+  try {
+    var guardado = sessionStorage.getItem(CHAVE_AVISO);
+    if (guardado) { sessionStorage.removeItem(CHAVE_AVISO); avisar(guardado); }
+  } catch (e) { /* sem sessionStorage */ }
+
+  function pedir(url, corpo) {
+    var op = { credentials: "same-origin", headers: { "Accept": "application/json" } };
+    if (corpo !== undefined) {
+      op.method = "POST";
+      op.headers["Content-Type"] = "application/json";
+      op.body = JSON.stringify(corpo);
+    }
+    return fetch(url, op).then(function (r) {
+      return r.json().then(function (j) { return { r: r, j: j || {} }; }, function () { return { r: r, j: {} }; });
+    }).then(function (x) {
+      if (x.r.status === 401 && x.j.sessao_encerrada) location.href = x.j.entrar || location.href;
+      return x;
+    });
+  }
+  function erroDe(x) { return x.j.erro || ("O Nexus respondeu " + x.r.status + ": tente de novo."); }
+
+  // as listas digitáveis que mudam por caso: um <script> novo a cada vez (o lista-sugestoes.js guarda a lista pelo id)
+  var nLista = 0;
+  function usarLista(input, itens) {
+    var s = document.createElement("script");
+    s.type = "application/json";
+    s.id = "etm-l-" + (++nLista);
+    s.textContent = JSON.stringify(itens || []);
+    document.body.appendChild(s);
+    input.setAttribute("data-lista", s.id);
+  }
+
+  // ── as janelas (a gaveta inclusive): a de cima leva a lista digitável junto, senão ela ficaria atrás do modal ─────────
+  var pilha = [];
+  function levarLista() {
+    var menu = $("ls-menu");
+    var alvo = pilha.length ? pilha[pilha.length - 1] : document.body;
+    if (menu && menu.parentNode !== alvo) alvo.appendChild(menu);
+  }
+  function abrirJanela(dlg) {
+    if (!dlg) return;
+    if (!dlg.open) dlg.showModal();
+    pilha = pilha.filter(function (d) { return d !== dlg; });
+    pilha.push(dlg);
+    levarLista();
+  }
+  // o clique no véu fecha: só o que começa e termina fora da caixa (o de minha-equipe-notas.js: escolher na lista e soltar
+  // sobre outro campo dava um `click` na própria <dialog>)
+  function foraDaCaixa(dlg, ev) {
+    var r = dlg.getBoundingClientRect();
+    return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+  }
+  ["q-det", "j-confirmar", "j-resolver", "j-apontar", "j-campo", "j-concluir", "j-demanda"].forEach(function (id) {
+    var dlg = $(id), noVeu = false;
+    if (!dlg) return;
+    dlg.addEventListener("mousedown", function (ev) { noVeu = ev.target === dlg && foraDaCaixa(dlg, ev); });
+    dlg.addEventListener("click", function (ev) {
+      if (noVeu && ev.target === dlg && foraDaCaixa(dlg, ev)) dlg.close();
+      noVeu = false;
+    });
+    dlg.addEventListener("close", function () {
+      pilha = pilha.filter(function (d) { return d !== dlg; });
+      levarLista();
+    });
+    dlg.querySelectorAll("[data-j-fechar]").forEach(function (b) { b.addEventListener("click", function () { dlg.close(); }); });
+  });
+
+  // ── a gaveta ───────────────────────────────────────────────────────────────────────────────────────────────────────
+  var det = $("q-det");
+  if (!det) return;
+  var corpoDet = det.querySelector("[data-det-corpo]"), linhaDet = det.querySelector("[data-det-linha]");
+  var tlDet = det.querySelector("[data-det-tl]"), errosDet = det.querySelector("[data-det-erros]");
+  var boxCom = det.querySelector("[data-det-comentar]");
+  var G = null, vez = 0, voltaFoco = null;
+
+  function urlCaso(id, extra) { return BASE + "/caso/" + encodeURIComponent(id) + (extra || ""); }
+  function marcarEndereco(caso) {
+    try { history.replaceState(null, "", location.pathname + buscaComCaso(location.search, caso) + location.hash); } catch (e) { /* sem history */ }
+  }
+
+  function desenhar(g) {
+    G = g;
+    corpoDet.innerHTML = htmlGaveta(g, { pessoa: !!D.pessoa });
+    var erros = Object.keys(g.erros || {}).map(function (k) { return g.erros[k]; });
+    if (g.ilegiveis) {
+      erros.push(g.ilegiveis + (g.ilegiveis === 1 ? " comentário não abriu" : " comentários não abriram") +
+        " (a cifra é de outra chave).");
+    }
+    errosDet.textContent = erros.join(" ");
+    errosDet.hidden = !erros.length;
+    tlDet.innerHTML = htmlLinha(g);
+    var comenta = tem(g, "comentar");
+    boxCom.hidden = !comenta;
+    if (comenta) {
+      var em = $("e-com-em"), rots = (g.comentar_em || []).map(function (c) { return c.rotulo; });
+      usarLista(em, rots);
+      if (rots.indexOf(em.value) < 0) em.value = rots[0] || "";
+    }
+    dizer($("e-com-msg"), "");
+    linhaDet.hidden = false;
+  }
+
+  function lerCaso(id, inteiro) {
+    var minha = ++vez;
+    if (inteiro) {
+      G = null;
+      corpoDet.replaceChildren(el("p", "q-nota", "Lendo o caso…"));
+      linhaDet.hidden = true;
+    }
+    pedir(urlCaso(id)).then(function (x) {
+      if (minha !== vez) return;
+      if (!x.r.ok) { corpoDet.replaceChildren(el("p", "q-nota e-msg--ruim", erroDe(x))); linhaDet.hidden = true; return; }
+      desenhar(x.j);
+    }, function () {
+      if (minha === vez) corpoDet.replaceChildren(el("p", "q-nota e-msg--ruim", FALHOU_REDE));
+    });
+  }
+
+  function abrirCaso(id, de) {
+    if (!id) return;
+    voltaFoco = de || null;
+    abrirJanela(det);
+    marcarEndereco(id);
+    lerCaso(id, true);
+  }
+  det.addEventListener("close", function () {
+    G = null;
+    vez++;
+    marcarEndereco("");
+    if (voltaFoco && document.contains(voltaFoco)) voltaFoco.focus();
+  });
+
+  // o clique (ou Enter/Espaço) no cartão do Quadro e na linha da Lista abre a gaveta
+  function alvoDoCaso(ev) {
+    var a = ev.target && ev.target.closest ? ev.target.closest(".q-cartao[data-caso], tr[data-caso]") : null;
+    return a && !det.contains(a) ? a : null;
+  }
+  document.addEventListener("click", function (ev) {
+    var a = alvoDoCaso(ev);
+    if (a) abrirCaso(a.getAttribute("data-caso"), a);
+  });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    var a = alvoDoCaso(ev);
+    if (!a || ev.target !== a) return;
+    ev.preventDefault();
+    abrirCaso(a.getAttribute("data-caso"), a);
+  });
+
+  /* O POST de uma ação. Com o ok, a página recarrega com o aviso (a gaveta volta aberta, menos no arrastar); o 409 avisa e
+     recarrega, ou abre a janela que o arrastar pede; a recusa fica na janela (ou no aviso de baixo). */
+  function postar(dados, op) {
+    op = op || {};
+    var caso = op.caso || (G && G.caso_id), usina = op.usina || (G && G.usina) || (D.casos[caso] || {}).usina || "";
+    if (op.botao) op.botao.disabled = true;
+    function falha(texto, login) {
+      if (op.botao) op.botao.disabled = false;
+      if (op.msg) dizer(op.msg, texto, login); else avisar(texto);
+    }
+    return pedir(urlCaso(caso), dados).then(function (x) {
+      if (x.r.ok) {
+        if (x.j.ir) { location.href = x.j.ir; return; }       // o Confirmar que abre a OS pai: o Criar OS já preenchido
+        var aviso = dados.acao === "mover" && dados.de !== "res" ? avisoMovido(usina, dados.de, dados.para)
+          : x.j.mensagem || "Salvo.";
+        recarregar(aviso, op.semCaso ? "" : caso);
+        return;
+      }
+      if (x.r.status === 409 && x.j.janela) { if (op.botao) op.botao.disabled = false; abrirJanelaDoArrasto(x.j.janela, caso); return; }
+      if (x.r.status === 409) { recarregar(erroDe(x), op.semCaso ? "" : caso); return; }
+      falha(erroDe(x), x.j.login);
+    }, function () { falha(FALHOU_REDE); });
+  }
+
+  // os botões da gaveta
+  det.addEventListener("click", function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (!t || !det.contains(t)) return;
+    if (t.hasAttribute("data-det-fechar")) { det.close(); return; }
+    if (!G) return;
+    if (t.getAttribute("data-acao")) { acaoDaGaveta(t.getAttribute("data-acao"), t.getAttribute("data-os"), t); return; }
+    if (t.getAttribute("data-mover")) {
+      var d = t.closest("details");
+      if (d) d.open = false;
+      postar({ acao: "mover", de: G.estado, para: t.getAttribute("data-mover") }, { botao: t });
+      return;
+    }
+    if (t.getAttribute("data-concluir")) { abrirConcluir(t.getAttribute("data-concluir")); return; }
+    if (t.hasAttribute("data-demanda")) abrirDemanda();
+  });
+
+  function acaoDaGaveta(acao, folio, botaoEl) {
+    var g = G;
+    if (acao === "confirmar") abrirConfirmar(g);
+    else if (acao === "resolver") abrirResolver(g);
+    else if (acao === "desligar_os") {
+      if (confirm("Desligar a OS " + folio + " do caso? Ela continua no Fracttal; só sai deste caso.")) {
+        postar({ acao: "desligar_os", os_folio: folio }, { botao: botaoEl });
+      }
+    } else if (acao === "ligar_os") {
+      abrirCampo(g, { titulo: "Ligar outra OS", rotulo: "Nº da OS no Fracttal", placeholder: "Ex.: 18431", numerico: true,
+        desc: g.usina + ": a OS que já existe no Fracttal entra no caso como OS pai (a de outro ativo também).",
+        ok: "Ligar", obrigatorio: "Digite o número da OS (só os algarismos, como 18431).",
+        enviar: function (v) { return { acao: "ligar_os", os_folio: v }; } });
+    } else if (acao === "etm") {
+      abrirCampo(g, { titulo: "A ETM do caso", rotulo: "ETM", lista: g.etms, ok: "Salvar", obrigatorio: "Escolha a ETM.",
+        desc: g.usina + " tem " + (g.etms || []).length + " ETMs no Fracttal: qual está com o problema?",
+        enviar: function (v) { return { acao: "etm", etm: v }; } });
+    } else if (acao === "diagnostico") {
+      abrirCampo(g, { titulo: "Diagnóstico", rotulo: "Diagnóstico", ok: "Salvar", obrigatorio: "Escolha o diagnóstico.",
+        lista: (g.diagnosticos || []).map(function (d) { return d[1]; }),
+        desc: g.usina + (g.estado === "abe" ? ": com o diagnóstico, o caso vai para Em tratamento." : "."),
+        enviar: function (v) {
+          var d = (g.diagnosticos || []).filter(function (x) { return semAcento(x[1]) === semAcento(v); })[0];
+          return d ? { acao: "diagnostico", diagnostico_id: d[0] } : "Escolha o diagnóstico da lista.";
+        } });
+    } else if (acao === "reabrir") {
+      abrirCampo(g, { titulo: "Reabrir o caso", rotulo: "Por que reabre (opcional)", ok: "Reabrir",
+        desc: g.usina + ": o caso volta para Aberto, com um ciclo novo; os ciclos de antes ficam na linha do tempo.",
+        enviar: function (v) { return { acao: "reabrir", texto: v }; } });
+    }
+  }
+
+  // ── a janela de um campo ───────────────────────────────────────────────────────────────────────────────────────────
+  var jCampo = $("j-campo"), cfgCampo = null;
+  function campoDaVez() { return cfgCampo && cfgCampo.lista ? $("j-campo-lista") : $("j-campo-texto"); }
+  function abrirCampo(g, cfg) {
+    cfgCampo = cfg;
+    cfgCampo.g = g;
+    $("j-campo-t").textContent = cfg.titulo;
+    jCampo.querySelector("[data-j-desc]").textContent = cfg.desc || "";
+    jCampo.querySelectorAll("[data-j-rotulo]").forEach(function (s) { s.textContent = cfg.rotulo; });
+    jCampo.querySelector("[data-j-com-lista]").hidden = !cfg.lista;
+    jCampo.querySelector("[data-j-sem-lista]").hidden = !!cfg.lista;
+    var inp = campoDaVez();
+    inp.value = "";
+    if (cfg.lista) usarLista(inp, cfg.lista);
+    else {
+      inp.placeholder = cfg.placeholder || "";
+      inp.setAttribute("inputmode", cfg.numerico ? "numeric" : "text");
+    }
+    $("j-campo-ok").textContent = cfg.ok || "Salvar";
+    dizer(msgDe(jCampo), "");
+    abrirJanela(jCampo);
+    inp.focus();
+  }
+  function enviarCampo() {
+    if (!cfgCampo) return;
+    var inp = campoDaVez(), v = inp.value.trim(), msg = msgDe(jCampo);
+    if (!v && cfgCampo.obrigatorio) { dizer(msg, cfgCampo.obrigatorio); inp.focus(); return; }
+    var dados = cfgCampo.enviar(v);
+    if (typeof dados === "string") { dizer(msg, dados); inp.focus(); return; }
+    postar(dados, { caso: cfgCampo.g.caso_id, usina: cfgCampo.g.usina, msg: msg, botao: $("j-campo-ok") });
+  }
+  $("j-campo-ok").addEventListener("click", enviarCampo);
+  $("j-campo-texto").addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") { ev.preventDefault(); enviarCampo(); }
+  });
+
+  // ── o Confirmar (abrir a OS pai, ligar uma que existe ou sem OS agora; a ETM digitável quando há 2+) ─────────────────
+  var jConf = $("j-confirmar"), confG = null;
+  function abrirConfirmar(g) {
+    confG = g;
+    var etms = g.etms || [], varias = etms.length >= 2;
+    jConf.querySelector("[data-j-desc]").textContent = g.usina + (g.cliente ? " · " + g.cliente : "") +
+      ": abra a OS pai no Criar OS, ligue uma OS que já existe no Fracttal ou confirme sem OS agora.";
+    jConf.querySelector("[data-j-etm]").hidden = !varias;
+    var etm = $("j-confirmar-etm");
+    etm.value = "";
+    if (varias) usarLista(etm, etms);
+    var obs = jConf.querySelector("[data-j-obs]");
+    obs.textContent = etms.length ? "Vai para a OS: Caso de ETM · " + g.usina + (g.origem === "Pessoa" && g.frase ? ": " + g.frase : "")
+      : "ETM sem cadastro no Fracttal: não há ETM para abrir ou ligar a OS; confirme sem OS.";
+    obs.hidden = false;
+    jConf.querySelector("[data-j-os]").hidden = true;
+    $("j-confirmar-os").value = "";
+    jConf.querySelectorAll("[data-confirma=\"abrir\"], [data-confirma=\"ligar\"]").forEach(function (b) { b.disabled = !etms.length; });
+    dizer(msgDe(jConf), "");
+    abrirJanela(jConf);
+    (varias ? etm : jConf.querySelector("[data-confirma=\"abrir\"]")).focus();
+  }
+  jConf.addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("[data-confirma]") : null;
+    if (!b || !confG) return;
+    var modo = b.getAttribute("data-confirma"), msg = msgDe(jConf), etms = confG.etms || [];
+    var dados = { acao: "confirmar", modo: modo }, etm = $("j-confirmar-etm").value.trim();
+    if (etms.length >= 2) {
+      if (!etm) { dizer(msg, "A usina tem " + etms.length + " ETMs no Fracttal: escolha qual."); $("j-confirmar-etm").focus(); return; }
+      dados.etm = etm;
+    }
+    if (modo === "ligar") {
+      var campoOs = jConf.querySelector("[data-j-os]"), folio = $("j-confirmar-os").value.trim();
+      if (campoOs.hidden) { campoOs.hidden = false; dizer(msg, ""); $("j-confirmar-os").focus(); return; }
+      if (!folio) { dizer(msg, "Digite o número da OS (só os algarismos, como 18431)."); $("j-confirmar-os").focus(); return; }
+      dados.os_folio = folio;
+    }
+    postar(dados, { caso: confG.caso_id, usina: confG.usina, msg: msg, botao: b, semCaso: confG.doArrasto });
+  });
+
+  // ── o Resolver (o botão desligado até ter o texto) ─────────────────────────────────────────────────────────────────
+  var jRes = $("j-resolver"), resG = null, resTxt = $("j-resolver-txt"), resOk = $("j-resolver-ok");
+  function abrirResolver(g) {
+    resG = g;
+    jRes.querySelector("[data-j-desc]").textContent = g.usina + (g.cliente ? " · " + g.cliente : "") + " · " + g.estado_nome;
+    resTxt.value = "";
+    resOk.disabled = true;
+    dizer(msgDe(jRes), "");
+    abrirJanela(jRes);
+    resTxt.focus();
+  }
+  resTxt.addEventListener("input", function () { resOk.disabled = !resTxt.value.trim(); });
+  resOk.addEventListener("click", function () {
+    var texto = resTxt.value.trim();
+    if (!resG || !texto) return;
+    postar({ acao: "resolver", texto: texto }, { caso: resG.caso_id, usina: resG.usina, msg: msgDe(jRes), botao: resOk,
+      semCaso: resG.doArrasto });
+  });
+
+  // a janela que o arrastar pede (o sugerido solto no Aberto, o caso solto no Resolvido): o caso lido sem a linha do tempo
+  function abrirJanelaDoArrasto(janela, caso) {
+    pedir(urlCaso(caso, "?linha=0")).then(function (x) {
+      if (!x.r.ok) { avisar(erroDe(x)); return; }
+      var g = x.j;
+      g.doArrasto = !det.open;
+      if (janela === "confirmar") abrirConfirmar(g);
+      else if (janela === "resolver") abrirResolver(g);
+    }, function () { avisar(FALHOU_REDE); });
+  }
+
+  // ── o arrastar (o do Quadro da semana do PCM): só o cartão de quem age é arrastável ─────────────────────────────────
+  var arrastando = null;
+  function limparArrasto() {
+    arrastando = null;
+    document.querySelectorAll(".e-arrastando").forEach(function (x) { x.classList.remove("e-arrastando"); });
+    document.querySelectorAll(".q-col--alvo").forEach(function (x) { x.classList.remove("q-col--alvo"); });
+  }
+  function colunaDe(ev) { return ev.target && ev.target.closest ? ev.target.closest(".q-col[data-estado]") : null; }
+  document.addEventListener("dragstart", function (ev) {
+    var c = ev.target && ev.target.closest ? ev.target.closest(".q-cartao[draggable=\"true\"]") : null;
+    if (!c) return;
+    var col = c.closest(".q-col[data-estado]");
+    arrastando = { id: c.getAttribute("data-caso"), de: col ? col.getAttribute("data-estado") : "" };
+    c.classList.add("e-arrastando");
+    try { ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", arrastando.id); } catch (e) { /* sem dataTransfer */ }
+  });
+  document.addEventListener("dragend", limparArrasto);
+  document.addEventListener("dragover", function (ev) {
+    if (!arrastando) return;
+    var col = colunaDe(ev);
+    if (!col) return;
+    ev.preventDefault();
+    try { ev.dataTransfer.dropEffect = "move"; } catch (e) { /* sem dataTransfer */ }
+    document.querySelectorAll(".q-col--alvo").forEach(function (x) { if (x !== col) x.classList.remove("q-col--alvo"); });
+    col.classList.add("q-col--alvo");
+  });
+  document.addEventListener("dragleave", function (ev) {
+    var col = colunaDe(ev);
+    if (col && !(ev.relatedTarget && col.contains(ev.relatedTarget))) col.classList.remove("q-col--alvo");
+  });
+  document.addEventListener("drop", function (ev) {
+    if (!arrastando) return;
+    var col = colunaDe(ev), c = arrastando;
+    limparArrasto();
+    if (!col) return;
+    ev.preventDefault();
+    var s = soltar(c.de, col.getAttribute("data-estado"));
+    if (s.tipo === "aviso") avisar(s.aviso);
+    else if (s.tipo === "janela") abrirJanelaDoArrasto(s.janela, c.id);
+    else if (s.tipo === "post") postar(s.dados, { caso: c.id, usina: (D.casos[c.id] || {}).usina || "", semCaso: true });
+  });
+
+  // ── o comentário: no caso (o livro dos casos) ou na OS (o da Engenharia, que vai também para a nota no Fracttal) ─────
+  var comOk = $("e-com-ok");
+  comOk.addEventListener("click", function () {
+    if (!G) return;
+    var g = G, txt = $("e-com-txt").value.trim(), em = $("e-com-em").value.trim(), msg = $("e-com-msg");
+    if (!txt) { dizer(msg, "Escreva o comentário antes de salvar."); $("e-com-txt").focus(); return; }
+    var alvo = (g.comentar_em || []).filter(function (c) { return semAcento(c.rotulo) === semAcento(em); })[0];
+    if (!alvo) { dizer(msg, "Escolha onde comentar: o caso ou uma OS da lista."); $("e-com-em").focus(); return; }
+    var noCaso = alvo.valor === "caso";
+    // a volta do login do Fracttal: a página de onde veio, sem o prefixo (a rota da OS confere o caminho)
+    var url = noCaso ? urlCaso(g.caso_id) : rota("/os/_nexus/engenharia/os/") + encodeURIComponent(alvo.valor) + "/comentar";
+    var corpo = noCaso ? { acao: "comentar", texto: txt }
+      : { texto: txt, folio: alvo.folio, de: location.pathname.slice((window.NEXUS_RAIZ || "").length) };
+    comOk.disabled = true;
+    dizer(msg, "Salvando…", null, true);
+    pedir(url, corpo).then(function (x) {
+      comOk.disabled = false;
+      if (!x.r.ok) { dizer(msg, erroDe(x), x.j.login); return; }
+      $("e-com-txt").value = "";
+      dizer(msg, "");
+      avisar(x.j.mensagem || "Comentário salvo.");
+      if (G && G.caso_id === g.caso_id) lerCaso(g.caso_id, false);     // a linha do tempo com o comentário novo
+    }, function () { comOk.disabled = false; dizer(msg, FALHOU_REDE); });
+  });
+
+  // ── o Concluir no Fracttal da OS pai aberta: as tarefas lidas na sessão da pessoa, a data fim de cada uma ────────────
+  var jConc = $("j-concluir"), tarefasEl = jConc.querySelector("[data-j-tarefas]"), concOk = $("j-concluir-ok"), conc = null;
+  function urlConcluir(o) { return rota("/os/_nexus/etm/os/") + encodeURIComponent(o.wid) + "/concluir"; }
+  function agoraCampo() {
+    var d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+  }
+  function campoData(rotulo, valor, chave) {
+    var l = el("label", "e-campo"), i = el("input", "gc-campo");
+    l.appendChild(el("span", null, rotulo));
+    i.type = "datetime-local";
+    i.value = valor || "";
+    i.setAttribute("data-k", chave);
+    l.appendChild(i);
+    return { rotulo: l, input: i };
+  }
+  function desenharTarefas(j) {
+    var itens = [el("p", "e-jan-d", "A data fim de cada tarefa é obrigatória. Sem início no Fracttal, o sugerido vem de " +
+      (j.origem_inicio || "a criação da OS") + " (pode mudar).")];
+    var trava = false;
+    (j.tarefas || []).forEach(function (t) {
+      var row = el("div", "e-conc-t");
+      row.setAttribute("data-id", t.id);
+      row.appendChild(el("span", "e-conc-nome", t.rotulo));
+      if (t.feita) { row.appendChild(el("span", "e-conc-ok", "já tem fim no Fracttal (" + t.fim + ")")); itens.push(row); return; }
+      var ini = campoData("Início", t.inicio || t.sugerido, "inicio"), fim = campoData("Fim (obrigatório)", "", "fim");
+      if (t.inicio) { ini.input.readOnly = true; ini.input.title = "O início que a tarefa já tem no Fracttal"; }
+      fim.input.required = true;
+      fim.input.max = agoraCampo();
+      row.appendChild(ini.rotulo);
+      row.appendChild(fim.rotulo);
+      if (t.faltam && t.faltam.length) {
+        trava = true;
+        row.appendChild(el("span", "e-conc-falta", "Checklist obrigatório sem resposta: " + t.faltam.slice(0, 3).join(", ") +
+          ". Responda na página da OS antes."));
+      }
+      itens.push(row);
+    });
+    tarefasEl.replaceChildren.apply(tarefasEl, itens);
+    concOk.disabled = trava;
+  }
+  function abrirConcluir(folio) {
+    var g = G, o = ((g && g.oss) || []).filter(function (x) { return x.folio === folio; })[0];
+    if (!o || !o.wid) return;
+    var minha = conc = { os: o, caso: g.caso_id, usina: g.usina };
+    jConc.querySelector("[data-j-desc]").textContent = "OS " + o.folio + (o.titulo ? " · " + o.titulo : "") +
+      ": cada tarefa fecha com a data fim que você puser, e a OS fica concluída no Fracttal.";
+    jConc.querySelector("[data-j-abrir-os]").href = o.url;
+    tarefasEl.replaceChildren(el("p", "e-jan-d", "Lendo as tarefas no Fracttal…"));
+    concOk.disabled = true;
+    $("j-concluir-txt").value = "";
+    dizer(msgDe(jConc), "");
+    abrirJanela(jConc);
+    pedir(urlConcluir(o) + "?folio=" + encodeURIComponent(o.folio)).then(function (x) {
+      if (conc !== minha) return;
+      if (!x.r.ok) { tarefasEl.replaceChildren(); dizer(msgDe(jConc), erroDe(x), x.j.login); return; }
+      desenharTarefas(x.j);
+    }, function () { if (conc === minha) dizer(msgDe(jConc), FALHOU_REDE); });
+  }
+  concOk.addEventListener("click", function () {
+    var c = conc, msg = msgDe(jConc);
+    if (!c) return;
+    var tarefas = [], falta = "";
+    tarefasEl.querySelectorAll(".e-conc-t").forEach(function (row) {
+      var i = row.querySelector("[data-k=\"inicio\"]"), f = row.querySelector("[data-k=\"fim\"]");
+      if (!f) return;
+      if (!f.value && !falta) falta = row.querySelector(".e-conc-nome").textContent;
+      tarefas.push({ id: row.getAttribute("data-id"), inicio: i ? i.value : "", fim: f.value });
+    });
+    if (falta) { dizer(msg, "Falta a data fim da tarefa \"" + falta + "\"."); return; }
+    if (!confirm("Concluir a OS " + c.os.folio + " no Fracttal? Cada tarefa fecha com a data fim que você pôs e a OS fica " +
+      "concluída lá. Não dá para desfazer pelo Nexus.")) return;
+    concOk.disabled = true;
+    dizer(msg, "Concluindo no Fracttal…", null, true);
+    pedir(urlConcluir(c.os), { folio: String(c.os.folio), comentario: $("j-concluir-txt").value.trim(), tarefas: tarefas })
+      .then(function (x) {
+        if (!x.r.ok) { concOk.disabled = false; dizer(msg, erroDe(x), x.j.login); return; }
+        recarregar(c.usina + ": " + (x.j.mensagem || "OS " + c.os.folio + " concluída no Fracttal."), c.caso);
+      }, function () {
+        concOk.disabled = false;
+        dizer(msg, "Não consegui falar com o Nexus: confira a OS no Fracttal antes de tentar de novo.");
+      });
+  });
+
+  // ── a Nova demanda da usina (a da Caixa de entrada; o formulário vai pelo navegador e a Caixa volta para cá) ──────────
+  var jDm = $("j-demanda"), dmF = $("j-demanda-form"), DM = null;
+  function campoDm(k) { return dmF.querySelector("[data-dm=\"" + k + "\"]"); }
+  function rotOs(x) { return "OS " + x.os + " · " + (x.titulo || "(sem título)"); }
+  function abrirDemanda() {
+    var g = G;
+    if (!g || !g.demanda_usina) return;
+    dmF.reset();
+    DM = null;
+    $("j-demanda-t").textContent = "Nova demanda · " + g.usina;
+    jDm.querySelector("[data-dm-usina]").textContent = "";
+    dizer(msgDe(jDm), "Lendo…", null, true);
+    abrirJanela(jDm);
+    pedir(BASE + "/usina/demanda?usina=" + encodeURIComponent(g.demanda_usina)).then(function (x) {
+      if (!jDm.open || G !== g) return;
+      if (!x.r.ok) { dizer(msgDe(jDm), erroDe(x)); return; }
+      DM = x.j;
+      dizer(msgDe(jDm), "");
+      dmF.action = DM.acao;
+      dmF.elements.codigo.value = DM.codigo;
+      dmF.elements.novo_id.value = DM.novo_id;
+      dmF.elements.para_setor_id.value = DM.setor_id;
+      dmF.elements.usinas.disabled = !DM.usina;
+      dmF.elements.usinas.value = DM.usina ? DM.usina[0] : "";
+      jDm.querySelector("[data-dm-usina]").textContent = DM.usina ? DM.usina[1]
+        : "sem usina (nenhuma OS aberta dela no retrato do Fracttal)";
+      usarLista(campoDm("pessoa"), DM.pessoas.map(function (p) { return p.nome; }));
+      usarLista(campoDm("tema"), DM.temas.map(function (t) { return t.nome; }));
+      usarLista(campoDm("os"), DM.oss.map(rotOs));
+      var tp = DM.temas.filter(function (t) { return t.tema_id === DM.tema_padrao; })[0];
+      campoDm("tema").value = tp ? tp.nome : "";
+      campoDm("os").value = DM.oss.length === 1 ? rotOs(DM.oss[0]) : "";
+      campoDm("os").placeholder = DM.oss.length ? "Sem OS" : "Nenhuma OS aberta dela no retrato";
+      dmF.elements.titulo.maxLength = DM.limites.titulo;
+      dmF.elements.descricao.maxLength = DM.limites.texto;
+      dmF.elements.titulo.value = "ETM " + g.usina;
+      campoDm("pessoa").focus();
+    }, function () { dizer(msgDe(jDm), FALHOU_REDE); });
+  }
+  dmF.addEventListener("submit", function (ev) {
+    var msg = msgDe(jDm);
+    if (!DM) { ev.preventDefault(); dizer(msg, "Espere a janela terminar de ler."); return; }
+    var igual = function (a, b) { return semAcento(a) === semAcento(b); };
+    var p = DM.pessoas.filter(function (x) { return igual(x.nome, campoDm("pessoa").value); })[0];
+    var tm = DM.temas.filter(function (x) { return igual(x.nome, campoDm("tema").value); })[0];
+    var osTxt = campoDm("os").value.trim();
+    var oo = osTxt ? DM.oss.filter(function (x) { return igual(rotOs(x), osTxt) || x.os === osTxt.replace(/\D/g, ""); })[0] : null;
+    if (!p) { ev.preventDefault(); dizer(msg, "Escolha a pessoa da lista (só quem é da Performance)."); campoDm("pessoa").focus(); return; }
+    if (!tm) { ev.preventDefault(); dizer(msg, "Escolha um tema da lista."); campoDm("tema").focus(); return; }
+    if (osTxt && !oo) { ev.preventDefault(); dizer(msg, "Escolha a OS da lista, ou deixe em branco."); campoDm("os").focus(); return; }
+    dmF.elements.para_hmac.value = p.hmac;
+    dmF.elements.tema_id.value = tm.tema_id;
+    dmF.elements.os.value = oo ? oo.os : "";
+  });
+
+  // ── o Apontar problema (todos com a tela; pede a pessoa do login) ──────────────────────────────────────────────────
+  var USINAS = [];
+  try { USINAS = JSON.parse(($("etm-usinas") || {}).textContent || "[]") || []; } catch (e) { USINAS = []; }
+  var listaUs = $("etm-l-usinas");
+  if (listaUs) listaUs.textContent = JSON.stringify(USINAS.map(function (u) { return u.rotulo; }));
+  // a usina digitada: o rótulo inteiro; senão a única que começa com o que foi digitado ("Usina Beta" acha "Usina Beta ·
+  // Cliente X")
+  function acharUsina(texto) {
+    var t = semAcento(texto);
+    if (!t) return null;
+    var igual = USINAS.filter(function (u) { return semAcento(u.rotulo) === t; });
+    if (igual.length) return igual[0];
+    var comeca = USINAS.filter(function (u) { return semAcento(u.rotulo).indexOf(t) === 0; });
+    return comeca.length === 1 ? comeca[0] : null;
+  }
+  var jAp = $("j-apontar"), btAp = $("bt-apontar"), apOk = $("j-apontar-ok");
+  if (btAp) {
+    btAp.addEventListener("click", function () {
+      if (!D.pessoa) {
+        avisar("Entre com o seu login (Microsoft ou Fracttal) para apontar: a senha de administrador não diz quem é a pessoa.");
+        return;
+      }
+      $("j-apontar-usina").value = "";
+      $("j-apontar-txt").value = "";
+      dizer(msgDe(jAp), "");
+      abrirJanela(jAp);
+      $("j-apontar-usina").focus();
+    });
+  }
+  apOk.addEventListener("click", function () {
+    var msg = msgDe(jAp), u = acharUsina($("j-apontar-usina").value), txt = $("j-apontar-txt").value.trim();
+    if (!u) { dizer(msg, "Escolha a usina na lista."); $("j-apontar-usina").focus(); return; }
+    if (!txt) { dizer(msg, "Escreva o que você viu na ETM."); $("j-apontar-txt").focus(); return; }
+    apOk.disabled = true;
+    pedir(BASE + "/apontar", { usina_id: u.id, texto: txt }).then(function (x) {
+      apOk.disabled = false;
+      if (!x.r.ok) { dizer(msg, erroDe(x)); return; }
+      recarregar(x.j.mensagem, x.j.caso_id);
+    }, function () { apOk.disabled = false; dizer(msg, FALHOU_REDE); });
+  });
+
+  // o caso pedido no endereço (`?caso=`, a volta de uma ação) abre ao carregar
+  if (D.caso) abrirCaso(D.caso);
 })(typeof globalThis !== "undefined" ? globalThis : this);

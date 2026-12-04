@@ -9,8 +9,12 @@ performance").
   `regra`, `resp`, `mes`, e a busca `q`); `?caso=<id>` diz à página qual caso abrir ao carregar. `?releia=<nº>` (a volta
   da OS depois de trocar o responsável) relê só aquela OS; `?atualizar=1` relê tudo por trás.
 - `GET /t/performance/etm/os/<nº>` e `POST .../marcar`: a página da OS de ETM (a mesma da Engenharia, `_pagina_da_os`).
-- `GET /t/performance/etm/usina/comentarios`, `POST /t/performance/etm/usina/comentar` e `GET .../usina/demanda`: o chat
-  da usina, o comentário avulso e a Nova demanda, que a página da OS e a gaveta do caso (próxima tarefa) ainda usam.
+- `GET /t/performance/etm/caso/<id>`: a gaveta do caso (o JSON: os fatos, as OS com as filhas, as ações que a pessoa pode
+  e a linha do tempo por ciclo, `performance/etm/linha_do_tempo.py`); `POST` no mesmo endereço: as ações do caso
+  (`acoes.executar`); `POST /t/performance/etm/apontar`: o Apontar problema (`acoes.apontar`).
+- `GET .../usina/demanda`: o que a janela da Nova demanda precisa (a gaveta do caso a abre).
+- O "Chat da usina" (`GET .../usina/comentarios`) e o comentário avulso (`POST .../usina/comentar`) saíram em 03/12/2026
+  (R6 do plano): a linha do tempo da gaveta lê os mesmos livros, e o comentário novo vai para o caso (ou para a OS).
 
 A conta dos casos é do `performance/etm/retrato.py` (o livro, as cópias do Fracttal e o cadastro), e o que a tela mostra
 sai do `performance/etm/vista.py` (puro): aqui só a leitura, a URL e o render. Quem age (arrastar o cartão, as ações do
@@ -20,7 +24,7 @@ das Estações em Aberto saiu com elas (03/12/2026): o caso se resolve pelo flux
 "engenharia/etm" vale para "performance/etm" (`setor_telas.RENOMEADAS`).
 """
 import logging
-from datetime import datetime, timezone
+from datetime import datetime
 from urllib.parse import urlencode
 
 from flask import abort, jsonify, redirect, render_template, request, session, url_for
@@ -66,9 +70,6 @@ def comentar_fim(oss: list[dict], texto: str, pode: bool) -> list[str]:
             logging.exception("ETMs: o comentário do Finalizar da OS %s não gravou", o.get("folio"))
             falhas.append(str(o.get("folio")))
     return falhas
-
-
-LENDO_ETM = "Lendo as OS de ETM no Fracttal agora; tente de novo em instantes"
 
 
 # ── a tela dos casos (03/12/2026) ────────────────────────────────────────────────────────────────────────────────
@@ -262,103 +263,131 @@ def etm():
         # a volta da Nova demanda (`demandas_tela.demanda_nova`, ?etm=1): o aviso dela na tela
         aviso_ok=(request.args.get("ok") or "")[:300], aviso_erro=(request.args.get("erro") or "")[:300],
         dados={"pode": pode, "pessoa": pessoa, "caso": caso if any(k["caso_id"] == caso for k in cartoes) else "",
-               "casos": {k["caso_id"]: {"usina": k["usina"], "estado": k["estado"]} for k in cartoes}})
+               "casos": {k["caso_id"]: {"usina": k["usina"], "estado": k["estado"]} for k in cartoes}},
+        usinas_apontar=[] if especial else _usinas_do_apontar(r))
 
 
-@bp.route("/etm/usina/comentarios")
-def etm_usina_comentarios():
-    """O "Chat da usina" do Histórico (como no app): os comentários em todas as OS de ETM da usina, o mais
-    novo primeiro, com o número e o título da OS. A cifra abre aqui, no clique, só para as OS da usina."""
-    from ...performance.etm import leitura as ETM
-    from ...engenharia import os_acompanhamento as O
-    usina = request.args.get("usina") or ""
-    d = ETM.dados()
-    if not d["lido"]:               # a cópia vazia depois de subir: "nenhum comentário" seria mentira
-        ETM.pedir_releitura()
-        return jsonify({"erro": LENDO_ETM}), 503
-    oss = {O.chave_da_os(o.get("wid")): o for o in d["os"] if o.get("usina") == usina and o.get("wid")}
-    lido = O.ler()
-    if not lido.get("lido_em"):
-        motivo = (lido.get("erro") or "sem leitura").split(":")[0]
-        return jsonify({"erro": f"Não consegui ler os comentários ({motivo}); tente de novo em instantes"}), 503
-    est = O.estado([l for l in lido["eventos"] if O.chave_da_os(l.get("os_id")) in oss])
-    out, ilegiveis = [], 0
-    for wid, e in est.items():
-        o = oss[wid]
-        for ev in e["eventos"]:
-            if ev["evento"] != "comentario":
-                continue
-            if not ev["texto"]:     # a cifra de outra chave (ou sem a chave): conta, para a gaveta dizer
-                ilegiveis += 1
-                continue
-            out.append((ev["quando"] or datetime.min.replace(tzinfo=timezone.utc),
-                        {"os": str(o["os"]), "titulo": o.get("titulo") or "", "nome": ev["nome"] or "alguém",
-                         "quando": ev["quando_txt"], "texto": ev["texto"],
-                         "iso": ev["quando"].isoformat() if ev["quando"] else ""}))
-    # o comentário avulso da usina, sem OS (26/11/2026, `etm_comentarios`): na mesma linha do tempo, sem o nº da OS; o
-    # livro dele fora não tira os das OS da gaveta, só avisa
-    from ...performance.etm import comentarios as EC
-    lu, erro_avulsos = EC.ler(), ""
-    if lu.get("lido_em"):
-        avulsos, il = EC.da_usina(lu["eventos"], usina)
-        ilegiveis += il
-        for c in avulsos:
-            q = datetime.fromisoformat(c["iso"]) if c["iso"] else datetime.min.replace(tzinfo=timezone.utc)
-            out.append((q, dict(c, os="", titulo="", usina=True)))
-    else:
-        erro_avulsos = (lu.get("erro") or "sem leitura").split(":")[0]
-    out.sort(key=lambda x: x[0], reverse=True)
-    # as demandas da usina (25/11/2026): as que citam uma OS de ETM dela ou a usina do Nexus (pelo retrato das OS)
-    dem, erro_dem = [], ""
+def _usinas_do_apontar(r) -> list[dict]:
+    """As usinas do cadastro para o Apontar problema (o campo digitável, spec 8.1: "a usina digitável"): `{"id",
+    "rotulo"}`, o rótulo único (a usina com o mesmo nome de outra leva o cliente e, se ainda repete, o número)."""
+    from ...performance.etm import vista
+    itens = []
+    for uid in r.cadastro:
+        u = r.usina(uid)
+        itens.append((uid, " · ".join(x for x in (u.get("usina"), u.get("cliente")) if x) or f"Usina {uid}"))
+    vistos: dict[str, int] = {}
+    for _uid, rot in itens:
+        vistos[rot] = vistos.get(rot, 0) + 1
+    out = [{"id": uid, "rotulo": rot if vistos[rot] == 1 else f"{rot} ({uid})"} for uid, rot in itens]
+    return sorted(out, key=lambda x: vista._norm(x["rotulo"]))
+
+
+# ── a gaveta do caso, as ações e o Apontar (03/12/2026) ─────────────────────────────────────────────────────────────
+# Levi, 03/12/2026: "conseguir mover de uma para outra [...] A ideia mesmo é ficar bem direto". A gaveta lê no clique (o
+# retrato, os textos do caso e as quatro fontes da linha do tempo, cada uma com o seu prazo); nada dela lê o Fracttal (a
+# cota de 200 por minuto é da empresa inteira): a OS do "Ligar" é conferida pelas `acoes`, no clique de quem liga.
+LIVRO_FORA = "O livro dos casos não respondeu agora ({}); tente de novo em instantes."
+OUTRO_SITE = "Pedido de outro site: nada foi gravado."
+
+
+def _corpo_json() -> dict | None:
+    """O corpo do POST, só JSON e só objeto (o formulário de outro lugar não chega às ações)."""
+    c = request.get_json(silent=True)
+    return c if isinstance(c, dict) else None
+
+
+@bp.route("/etm/caso/<caso_id>")
+def etm_caso(caso_id: str):
+    """O JSON da gaveta do caso (`vista.gaveta` + a linha do tempo). `?linha=0`: sem a linha do tempo (o arrastar que abre
+    a janela do Confirmar ou do Resolver só precisa do caso, e não paga a leitura das quatro fontes)."""
+    from ...engenharia import acompanhamento as AC
+    from ...performance.etm import leitura, livro, vista
+    from ...performance.etm import linha_do_tempo as LT
+    from ...performance.etm import retrato as RT
+    r = RT.retrato()
+    especial, _falhou = _sem_quadro(r)
+    if especial:
+        if not r.lido:                  # a cópia vazia depois de subir: "nenhum caso" seria mentira; a leitura vai por trás
+            leitura.pedir_releitura(esperar=False)
+        return jsonify({"erro": especial}), 503
+    caso = RT.caso_por_id(r, caso_id)
+    if caso is None:
+        return jsonify({"erro": "Caso não encontrado: recarregue a página."}), 404
+    pode, _meu = _quem_pode_etm()
+    comenta_os, _meu = _quem_pode_na_os()
+    pessoa = bool(str((session.get("usuario") or {}).get("email") or "").strip())
+    hoje = datetime.now(BRT).date()
+    # o quem e o texto de cada passo do caso vão cifrados no livro (leitura aberta): abre só os deste caso, aqui
+    eventos = [e for e in r.eventos if AC._int(e.get("usina_id")) == caso.usina_id]
+    cofre = AC._cofre_ou_nada() if any(e.get("dados_cifrados") for e in eventos) else None
+    textos = {str(e.get("id") or "").strip(): livro.abrir(cofre, e) for e in eventos if str(e.get("id") or "").strip()}
+    g = vista.gaveta(caso, r, textos, hoje, pode=pode, pessoa=pessoa, comenta_os=comenta_os)
+    nomes = LT.nomes_da_usina(r, caso.usina_id, leitura.dados().get("etms") or {})
+    g["demanda_usina"] = nomes[0] if nomes else ""
+    if request.args.get("linha") == "0":
+        return jsonify(dict(g, linha_do_tempo=[], erros={}, ilegiveis=0))
+    folios, wids = LT.folios_do_caso(caso, r)
+    f = LT.fontes({"id": caso.usina_id, "nomes": nomes}, folios, wids)
+    sem_abrir = sum(1 for e in eventos if e.get("dados_cifrados") and not textos.get(str(e.get("id") or "").strip()))
+    return jsonify(dict(g, linha_do_tempo=LT.montar(caso, f, textos, hoje), erros=LT.erros(f),
+                        ilegiveis=f["ilegiveis"] + sem_abrir))
+
+
+@bp.route("/etm/caso/<caso_id>", methods=["POST"])
+def etm_caso_agir(caso_id: str):
+    """Uma ação no caso: JSON `{"acao", ...os dados dela}` (spec 4.2). 200 `{"ok", "mensagem", "ir"}` (`ir`: o Criar OS
+    do Confirmar que abre a OS pai); 400 a recusa; 403 de outro site ou de fora do setor (menos o comentário); 409 a
+    página velha (`janela`: o arrastar que pede o Confirmar ou o Resolver); 503 o livro que não gravou."""
+    from ...auth.origem import de_outro_site
+    from ...engenharia import acompanhamento as AC
+    from ...performance.etm import acoes, vista
+    if de_outro_site():
+        return jsonify({"erro": OUTRO_SITE}), 403
+    corpo = _corpo_json()
+    if corpo is None or not isinstance(corpo.get("acao"), str):
+        return jsonify({"erro": "Pedido sem a ação."}), 400
+    acao = corpo["acao"]
+    pode, _meu = _quem_pode_etm()
+    # spec 8.1: quem tem a tela e é de fora do setor só comenta; o resto é 403 antes de qualquer leitura (nem a OS do
+    # "Ligar" vai ao Fracttal)
+    if acao != "comentar" and not pode:
+        return jsonify({"erro": acoes.SO_O_SETOR}), 403
+    dados = {k: v for k, v in corpo.items() if k != "acao"}
     try:
-        folios = {int(o["os"]) for o in oss.values() if str(o.get("os")).isdigit()}
-        uid, _ = _usina_no_retrato(folios)
-        dem = demandas_das(folios, uid)
-    except Exception as e:      # noqa: BLE001 — o banco das demandas fora: a gaveta diz, os comentários seguem
-        import logging
-        logging.exception("ETMs: as demandas da usina %s não vieram", usina)
-        erro_dem = type(e).__name__
-    return jsonify({"usina": usina, "comentarios": [c for _, c in out], "ilegiveis": ilegiveis, "demandas": dem,
-                    "erro_demandas": erro_dem, "erro_avulsos": erro_avulsos})
+        out = acoes.executar(caso_id, acao, dados, session.get("usuario"), pode)
+    except acoes.Conflito as e:
+        return jsonify(dict({"erro": str(e)}, **({"janela": e.janela} if e.janela else {}))), 409
+    except AC.Recusada as e:
+        return jsonify({"erro": str(e)}), 400
+    except Exception as e:      # noqa: BLE001 — a recusa do livro (`GravacaoRecusada`) ou a rede: nada gravado, e a pessoa lê
+        logging.exception("Casos de ETM: a ação %s do caso %s não gravou", acao, caso_id)
+        return jsonify({"erro": LIVRO_FORA.format(type(e).__name__)}), 503
+    ir = out.get("ir")
+    return jsonify({"ok": True, "mensagem": out["mensagem"],
+                    "ir": vista.criar_os_url(ir["etm"], ir["observacao"]) if ir else None})
 
 
-@bp.route("/etm/usina/comentar", methods=["POST"])
-def etm_usina_comentar():
-    """O comentário avulso na ETM da usina, sem OS (Levi, 26/11/2026: "Não precisa ser OS alguma, mas é bom ter esse
-    comentário avulso [...] Para a gente ter um acompanhamento"): {"usina" (o nome da tela), "texto"}. Fica no Nexus (livro
-    `nexus_performance_etm`), com o nome de quem escreveu e a hora; não vai a nota nenhuma do Fracttal. Comenta quem
-    comenta nas OS da tela (`_quem_pode_na_os`)."""
-    from ...auth.origem import de_outro_site as _de_outro_site
-    from ...performance.etm import leitura as ETM
-    from ...performance.etm import comentarios as EC
-    if _de_outro_site():
-        abort(403)
-    corpo = request.get_json(silent=True)
-    if not (isinstance(corpo, dict) and isinstance(corpo.get("usina"), str) and corpo["usina"].strip()):
-        return jsonify({"erro": "Pedido sem a usina"}), 400
-    d = ETM.dados()
-    if not d["lido"]:               # a cópia vazia depois de subir: não dá para conferir a usina
-        ETM.pedir_releitura()
-        return jsonify({"erro": LENDO_ETM}), 503
-    usina = corpo["usina"]
-    oss = [o for o in d["os"] if o.get("usina") == usina]
-    if usina not in (d.get("usinas") or {}) and not oss:
-        return jsonify({"erro": "Esta usina não está nas ETMs da tela; recarregue a página"}), 400
-    pode, _meu = _quem_pode_na_os()
-    uid = None
+@bp.route("/etm/apontar", methods=["POST"])
+def etm_apontar():
+    """Apontar problema numa ETM (todos com a tela; pede a pessoa do login): JSON `{"usina_id", "texto"}`. Sem caso em
+    andamento abre o Sugerido; com caso, o apontamento vai à linha do tempo dele. `caso_id` volta para a página abrir a
+    gaveta."""
+    from ...auth.origem import de_outro_site
+    from ...engenharia import acompanhamento as AC
+    from ...performance.etm import acoes
+    if de_outro_site():
+        return jsonify({"erro": OUTRO_SITE}), 403
+    corpo = _corpo_json()
+    if corpo is None:
+        return jsonify({"erro": "Pedido sem a usina e o texto."}), 400
     try:
-        uid, _ = _usina_no_retrato({int(o["os"]) for o in oss if str(o.get("os")).isdigit()})
-    except Exception:           # noqa: BLE001 — o retrato fora: o comentário vai só pela chave do nome (usina_id vazio)
-        logging.exception("ETMs: a usina %s não ligou ao cadastro para o comentário avulso", usina)
-    try:
-        EC.comentar({"nome": usina, "usina_id": uid, "usina_ligada_por": "OS de ETM da usina" if uid else None},
-                    corpo.get("texto"), session.get("usuario"), pode)
-    except EC.Recusada as e:
-        return jsonify({"erro": str(e)}), 403 if not pode else 400
-    except Exception as e:      # noqa: BLE001 — banco fora: nada gravou (a trava recusa antes de trocar o livro)
-        logging.exception("ETMs: o comentário avulso da usina não gravou")
-        return jsonify({"erro": FALHOU_BANCO.format(type(e).__name__)}), 502
-    return jsonify({"ok": True, "mensagem": "Comentário salvo na linha do tempo da usina."})
+        out = acoes.apontar(corpo.get("usina_id"), corpo.get("texto"), session.get("usuario"))
+    except AC.Recusada as e:
+        return jsonify({"erro": str(e)}), 400
+    except Exception as e:      # noqa: BLE001 — o livro fora: nada gravado
+        logging.exception("Casos de ETM: o apontamento não gravou")
+        return jsonify({"erro": LIVRO_FORA.format(type(e).__name__)}), 503
+    return jsonify({"ok": True, "mensagem": out["mensagem"], "caso_id": out["caso_id"]})
 
 
 @bp.route("/etm/os/<int:folio>")

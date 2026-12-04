@@ -229,3 +229,113 @@ def criar_os_url(etm_codigo: str, observacao: str, pai: dict | None = None) -> s
     if pai:
         q.update({"os_pai": pai["wid"], "os_pai_folio": pai["os"]})
     return na_raiz("/os/_nexus/ir") + "?" + urlencode({"url": "/os/tradicional?" + urlencode(q)})
+
+
+# ── a gaveta do caso (03/12/2026) ─────────────────────────────────────────────────────────────────────────────────────
+# O que a gaveta mostra além do cartão: os fatos, as OS do ciclo com as filhas embaixo da pai, as ações que ESTA pessoa
+# pode NESTE estado (spec 4.2 e 8.1) e o Criar OS já preenchido. A rota junta a linha do tempo (`linha_do_tempo`).
+COMENTAR_NO_CASO = {"valor": "caso", "rotulo": "O caso (sem OS)"}
+_FECHADAS = ("Concluída", "Cancelada")           # o `casos.CONCLUIDA`/`CANCELADA` (o `os_equipe.STATUS_OS` da cópia)
+
+
+def _aberta(o: dict) -> bool:
+    """A OS lida na cópia e ainda aberta no Fracttal: a que o Concluir no Fracttal fecha."""
+    st = str((o or {}).get("status") or "").strip()
+    return bool(st) and st not in _FECHADAS
+
+
+def _etm_do_caso(cic, etms: list[str], r) -> str:
+    """O código para o Criar OS: o escolhido no ciclo, senão o de uma OS pai que é ETM da usina, senão a única ETM dela;
+    a usina com 2+ ETMs e nenhuma escolhida fica sem (a gaveta pede a escolha antes)."""
+    if cic.etms:
+        return cic.etms[-1]
+    for f in cic.pais:
+        cod = str((r.oss.get(f) or {}).get("codigo") or "").strip()
+        if cod in etms:
+            return cod
+    return etms[0] if len(etms) == 1 else ""
+
+
+def acoes_da_pessoa(estado: str, pais: list, etms: list[str], etms_do_ciclo: list[str], *, pode: bool,
+                    pessoa: bool) -> list[str]:
+    """As ações que a gaveta oferece (spec 8.1): o setor Performance e o administrador fazem o que o estado deixa; quem
+    tem a tela e é de fora só comenta, e comentar pede a pessoa do login (o administrador da senha não tem a quem atribuir).
+    O POST confere de novo: a lista só tira da tela o botão que seria recusado."""
+    out = []
+    if pode:
+        if estado == "sug":
+            out.append("confirmar")
+        elif estado in ("abe", "tra", "con"):
+            out.append("ligar_os")
+            if pais:
+                out.append("desligar_os")
+            if len(etms) >= 2 and any(e not in etms_do_ciclo for e in etms):
+                out.append("etm")
+            out += ["diagnostico", "resolver", "mover"]
+        elif estado == "res":
+            out.append("reabrir")
+    if pessoa:
+        out.append("comentar")
+    return out
+
+
+def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool, comenta_os: bool) -> dict:
+    """O JSON da gaveta sem a linha do tempo. `comenta_os`: a pessoa comenta nas OS (`_quem_pode_na_os`), e o "Comentar em"
+    lista as OS do ciclo. `fatos` é um dict (a ordem de mostrar é da página: o `jsonify` ordena as chaves)."""
+    from ...prefixo import na_raiz
+    from .linha_do_tempo import wid_da_os
+    from .marcas import DIAGNOSTICOS
+    k = cartao(caso, r, textos, hoje)
+    cic = caso.atual
+    est = cic.estado
+    etms = list(r.etms_da_usina.get(caso.usina_id) or [])
+    etiquetas = [{"texto": k["sinal_palavra"], "tom": k["sinal"]}]
+    if caso.voltou:
+        etiquetas.append({"texto": f"Voltou {caso.voltou}×", "tom": "volta"})
+    if cic.diagnostico_id:
+        etiquetas.append({"texto": "Diagnóstico: " + (dict(DIAGNOSTICOS).get(cic.diagnostico_id) or "sem nome"), "tom": ""})
+    n_filhas = sum(len(fs) for fs in cic.filhas.values())
+    n_pais = len(cic.pais)
+    os_txt = "Nenhuma" if not n_pais else f"{n_pais} {'pai' if n_pais == 1 else 'pais'}" + (
+        f" · {n_filhas} {'filha' if n_filhas == 1 else 'filhas'}" if n_filhas else "")
+    fatos = {"Estado": fluxo.NOME.get(est, est), "ETM": k["etm"], "OS": os_txt,
+             "Responsável": k["responsavel"] or SEM_RESPONSAVEL}
+    mal = []
+    if est == "res":
+        fatos["Resolvido em"] = _dd_mm(cic.resolvido_em or cic.mudou_em)
+    else:
+        dias = _dias(cic.aberto_em, hoje)
+        fatos["Aberto há"] = "menos de 1 dia" if dias == 0 else _em_dias(dias)
+        if est != "des" and dias >= DIAS_VERMELHO:
+            mal.append("Aberto há")
+
+    def os_(f: str, pai: bool) -> dict:
+        o = r.oss.get(f) or {}
+        wid = wid_da_os(r, f)
+        d = {"folio": f, "wid": wid, "status": str(o.get("status") or "").strip(),
+             "titulo": str(o.get("titulo") or "").strip(), "url": na_raiz(f"/t/performance/etm/os/{f}"),
+             "concluir": bool(pai and pode and wid and _aberta(o))}
+        if pai:
+            d["filhas"] = [os_(x, False) for x in cic.filhas.get(f) or []]
+        return d
+    oss = [os_(f, True) for f in cic.pais]
+    comentar_em = [dict(COMENTAR_NO_CASO)]
+    if comenta_os:
+        for o in oss:
+            for x in [o, *o["filhas"]]:
+                if x["wid"]:
+                    comentar_em.append({"valor": str(x["wid"]), "rotulo": f"OS {x['folio']}", "folio": x["folio"]})
+    criar = None
+    etm = _etm_do_caso(cic, etms, r)
+    if pode and est in ("abe", "tra", "con") and etm:
+        usina = k["usina"]
+        apontado = str((textos.get(cic.apontado_id) or {}).get("texto") or "").strip() if cic.apontado_id else ""
+        criar = {"pai": criar_os_url(etm, f"Caso de ETM · {usina}" + (f": {apontado}" if apontado else "")),
+                 "filha": {o["folio"]: criar_os_url(etm, f"Caso de ETM · {usina} · filha da OS {o['folio']}",
+                                                    pai={"wid": o["wid"], "os": o["folio"]})
+                           for o in oss if o["wid"] and _aberta(r.oss.get(o["folio"]) or {})}}
+    return {"caso_id": caso.caso_id, "usina": k["usina"], "cliente": k["cliente"], "estado": est,
+            "estado_nome": fluxo.NOME.get(est, est), "frase": k["frase"], "origem": k["origem"], "voltou": caso.voltou,
+            "etiquetas": etiquetas, "fatos": fatos, "mal": mal, "etms": etms, "etms_do_ciclo": list(cic.etms),
+            "acoes": acoes_da_pessoa(est, cic.pais, etms, cic.etms, pode=pode, pessoa=pessoa),
+            "oss": oss, "comentar_em": comentar_em, "diagnosticos": [[i, n] for i, n in DIAGNOSTICOS], "criar_os": criar}

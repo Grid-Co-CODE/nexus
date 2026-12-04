@@ -568,16 +568,16 @@ def test_quem_pode_agir_vai_no_json(tela, cliente, monkeypatch):
     assert _dados_da_tela(_como(cliente, BETO).get(URL_TELA).get_data(as_text=True))["pode"] is False
 
 
-URL_CHAT = "/t/performance/etm/usina/comentarios"
-
-
-def test_o_chat_da_usina_junta_os_comentarios_das_os_dela(tela, cliente):
-    # o "Chat da usina" do Histórico do app: os comentários da Engenharia em todas as OS da usina, o mais novo primeiro
+# o "Chat da usina" (`GET /t/performance/etm/usina/comentarios`) saiu em 03/12/2026 com a gaveta do caso de ETM (R6 do
+# plano): os comentários das OS entram na linha do tempo do caso pela fonte `comentarios_os` (`linha_do_tempo.fontes`)
+def test_a_fonte_das_os_junta_os_comentarios_das_os_do_caso(banco):
+    # os comentários da Engenharia em todas as OS do caso (pelo id da OS ou pelo nº), o mais novo primeiro
     from datetime import datetime, timezone
 
-    from test_engenharia_acompanhamento import ANA, _como
+    from test_engenharia_acompanhamento import ANA
 
     from nexus.engenharia import os_acompanhamento as O
+    from nexus.performance.etm import linha_do_tempo as LT
 
     def item(wid, folio, texto, dia, autor="Pessoa Um"):
         return {"os_": {"wid": wid, "folio": folio, "codigo": "ALF100-ESTM1"}, "autor": autor, "texto": texto,
@@ -586,22 +586,20 @@ def test_o_chat_da_usina_junta_os_comentarios_das_os_dela(tela, cliente):
                             item(50003, "3", "Piranômetro trocado", 22, autor="Pessoa Dois"),
                             item(99999, "9", "De outra usina", 23)], "teste")
     O.classificar({"wid": 50001, "folio": "1", "codigo": "ALF100-ESTM1"}, 2, None, ANA, True)   # não é comentário
-    c = _como(cliente, ANA)
-    j = c.get(URL_CHAT, query_string={"usina": U}).get_json()
-    assert [x["os"] for x in j["comentarios"]] == ["3", "1"]
-    x = j["comentarios"][0]
-    assert (x["texto"], x["nome"], x["titulo"], x["quando"]) == ("Piranômetro trocado", "Pessoa Dois",
-                                                                  "Estação sem comunicação", "22/10/2026 09:00")
-    assert c.get(URL_CHAT, query_string={"usina": "Cliente Y - Usina Beta - CE"}).get_json()["comentarios"] == []
+    f = LT.fontes({"id": None, "nomes": [U]}, {"1", "3"}, {"50001": "1", "50003": "3"})
+    assert f["erro_comentarios_os"] == "" and [x["os"] for x in f["comentarios_os"]] == ["3", "1"]
+    x = f["comentarios_os"][0]
+    assert (x["texto"], x["nome"], x["quando"]) == ("Piranômetro trocado", "Pessoa Dois",
+                                                    datetime(2026, 10, 22, 12, 0, tzinfo=timezone.utc))
+    assert LT.fontes({"id": None, "nomes": [U]}, {"7"}, {})["comentarios_os"] == []       # OS de fora do caso
 
 
-def test_o_chat_da_usina_sem_o_livro_diz(tela, cliente, monkeypatch):
-    from test_engenharia_acompanhamento import ANA, _como
-
+def test_a_fonte_das_os_sem_o_livro_diz(banco, monkeypatch):
     from nexus.engenharia import os_acompanhamento as O
+    from nexus.performance.etm import linha_do_tempo as LT
     monkeypatch.setattr(O, "ler", lambda forcar=False: {"eventos": [], "lido_em": None, "erro": "Timeout: banco"})
-    r = _como(cliente, ANA).get(URL_CHAT, query_string={"usina": U})
-    assert r.status_code == 503 and "Timeout" in r.get_json()["erro"]
+    f = LT.fontes({"id": None, "nomes": [U]}, {"1"}, {"50001": "1"})
+    assert f["erro_comentarios_os"] == "Timeout" and f["comentarios_os"] == []
 
 
 # ── a revisão da 4ª rodada (26/10/2026) ──────────────────────────────────────────────────────────────────────────────
@@ -616,28 +614,20 @@ def test_a_usina_da_os_segue_a_da_etm():
     assert E.cliente_de(E.SEM_USINA) == "Não identificado"
 
 
-def test_sem_leitura_do_fracttal_o_chat_diz_que_esta_lendo(tela, cliente, monkeypatch):
-    # depois de subir, a cópia vazia não vira "nenhum comentário": o chat diz que lê
-    from test_engenharia_acompanhamento import ANA, _como
-
-    from nexus.performance.etm import marcas as M
-    monkeypatch.setattr(E, "dados", lambda: {"os": [], "usinas": {}, "lido": 0.0, "lendo": True, "erro": ""})
-    r = _como(cliente, ANA).get(URL_CHAT, query_string={"usina": U})
-    assert r.status_code == 503 and "Lendo" in r.get_json()["erro"]
-    assert len(tela) == 1 and M._reler()["eventos"] == []                  # pediu a leitura e não gravou nada
-
-
-def test_o_chat_diz_quantos_comentarios_nao_abriram(tela, cliente, app):
+# a gaveta sem a leitura do Fracttal diz que lê (503, "Lendo") e pede a leitura: test_a_gaveta_sem_caso_ou_sem_retrato,
+# em test_performance_etm_casos_gaveta.py
+def test_a_fonte_das_os_conta_os_comentarios_que_nao_abriram(banco, app):
     # com a chave do cofre trocada (ou sem ela), o comentário não abre: o botão contava 1 e a gaveta dizia "nenhum"
-    from test_engenharia_acompanhamento import ANA, _como
+    from test_engenharia_acompanhamento import ANA
 
     from nexus.cadastro.cifra import gerar_chave
     from nexus.engenharia import os_acompanhamento as O
+    from nexus.performance.etm import linha_do_tempo as LT
     O.registrar_comentario({"wid": 50001, "folio": "1", "codigo": "ALF100-ESTM1"}, "Antes da troca", ANA, True, "sim")
     app.config["NEXUS_CHAVE_CADASTRO"] = gerar_chave()
     O.limpar()
-    j = _como(cliente, ANA).get(URL_CHAT, query_string={"usina": U}).get_json()
-    assert j["comentarios"] == [] and j["ilegiveis"] == 1
+    f = LT.fontes({"id": None, "nomes": [U]}, {"1"}, {"50001": "1"})
+    assert f["comentarios_os"] == [] and f["ilegiveis"] == 1
 
 
 # ── os Fechamentos por semana (26/10/2026, Levi: "Pode fazer a aba Fechamentos por semana, como no app.") ────────────

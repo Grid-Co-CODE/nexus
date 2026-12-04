@@ -1,85 +1,77 @@
 """Performance › ETMs: o comentário avulso da usina, sem OS (Levi, 26/11/2026: "Na parte de ETMs, deve ser possível uma
 pessoa adicionar um comentário. Daí tem daquela usina, ele já vai para o usuário e o comentário. Não precisa ser OS alguma,
-mas é bom ter esse comentário avulso, certo? Para a gente ter um acompanhamento"). Banco e Fracttal falsos; nomes de
-mentira."""
+mas é bom ter esse comentário avulso, certo? Para a gente ter um acompanhamento").
+
+Desde 03/12/2026 (a gaveta do caso de ETM, R6 do plano) a rota do comentário avulso e o "Chat da usina" saíram: o comentário
+novo vai para o caso, e os avulsos que já existem entram na linha do tempo do caso pela fonte `avulsos`
+(`linha_do_tempo.fontes`). Aqui fica o livro: gravar (`comentarios.comentar`), ler pela chave do nome ou pelo id da usina, e
+a fonte com o banco fora. Banco falso; nomes de mentira."""
 import hashlib
-import time
 
 import pytest
 
-from nexus.cadastro import setor_ids as SID
-from nexus.performance.etm import leitura as E
-from test_engenharia_acompanhamento import ANA, _como
-from test_engenharia_etm import SET, U, banco, w  # noqa: F401 (a fixture do banco falso)
+from nexus.performance.etm import comentarios as EC
+from nexus.performance.etm import linha_do_tempo as LT
+from test_engenharia_acompanhamento import ANA
+from test_engenharia_etm import U, banco  # noqa: F401 (a fixture do banco falso)
+
+USINA = {"nome": U, "usina_id": 42, "usina_ligada_por": "OS de ETM da usina"}
 
 
 @pytest.fixture
-def tela(app, monkeypatch):
-    from nexus.auth import setor_telas as ST
-    from nexus.performance.etm import comentarios as EC
-    from nexus.torres.performance import etm_tela
-    oss = E.montar([w(1, "Corretiva"), w(3, "Corretiva", status=3, task="DONE")], {"ALF100-ESTM1"}, SET,
-                   __import__("datetime").date.today())
-    monkeypatch.setattr(E, "dados", lambda: {"os": oss, "lido": time.time() - 60, "lendo": False, "erro": "", "erro_em": None})
-    monkeypatch.setattr(E, "pedir_releitura", lambda app=None, esperar=False, forcar=False: None)
-    monkeypatch.setattr(ST, "acesso", lambda: {"tudo": False, "telas": {"performance/etm"},
-                                               "setor": {"id": SID.PERFORMANCE, "nome": "Performance"}, "erro": ""})
-    monkeypatch.setattr(etm_tela, "_usina_no_retrato", lambda folios: (42, set(folios)))
+def livro(banco):
     EC.limpar()
-    yield
+    yield banco
     EC.limpar()
 
 
-def _comentar(cli, texto, usina=U):
-    return _como(cli, ANA).post("/t/performance/etm/usina/comentar", json={"usina": usina, "texto": texto})
-
-
-def test_o_comentario_avulso_grava_com_quem_e_aparece_na_linha_do_tempo_sem_os(banco, tela, cliente):
-    from nexus.performance.etm import comentarios as EC
-    r = _comentar(cliente, "Estação sem sinal desde ontem; cliente avisado")
-    assert r.status_code == 200 and r.get_json()["ok"] is True
-    j = _como(cliente, ANA).get("/t/performance/etm/usina/comentarios", query_string={"usina": U}).get_json()
-    av = [c for c in j["comentarios"] if c.get("usina")]
-    assert len(av) == 1 and av[0]["os"] == "" and av[0]["nome"] == "Ana Lima"
-    assert av[0]["texto"] == "Estação sem sinal desde ontem; cliente avisado" and av[0]["quando"] and j["erro_avulsos"] == ""
+def test_o_comentario_avulso_grava_com_quem_e_entra_na_fonte_da_linha_do_tempo(livro):
+    EC.comentar(USINA, "Estação sem sinal desde ontem; cliente avisado", ANA, True)
+    f = LT.fontes({"id": 42, "nomes": [U]}, set())
+    assert f["erro_avulsos"] == "" and len(f["avulsos"]) == 1
+    a = f["avulsos"][0]
+    assert (a["nome"], a["texto"]) == ("Ana Lima", "Estação sem sinal desde ontem; cliente avisado") and a["quando"]
     # no banco (leitura aberta): a usina pela chave e pelo id, quem e o texto só cifrados
-    (l,) = banco.linhas(EC.LIVRO, EC.ABA)
+    (l,) = livro.linhas(EC.LIVRO, EC.ABA)
     assert l["usina_chave"] == hashlib.sha1(" ".join(U.split()).casefold().encode()).hexdigest()
     assert int(float(l["usina_id"])) == 42 and l["usina_ligada_por"] == "OS de ETM da usina" and l["pessoa_hmac"]
     assert "Ana" not in str(l) and "sem sinal" not in str(l) and "ana.lima" not in str(l)
 
 
-def test_o_comentario_de_outra_usina_nao_aparece(banco, tela, cliente):
-    from nexus.performance.etm import comentarios as EC
-    assert _comentar(cliente, "da Alfa").status_code == 200
+def test_o_comentario_de_outra_usina_nao_aparece_e_o_id_tambem_liga(livro):
+    EC.comentar(USINA, "da Alfa", ANA, True)
     lu = EC.ler(forcar=True)
     assert EC.da_usina(lu["eventos"], "Outra usina")[0] == []
     assert [c["texto"] for c in EC.da_usina(lu["eventos"], "  " + U.upper() + " ")[0]] == ["da Alfa"]   # caixa e espaço não mudam a chave
+    # a gaveta do caso procura por todos os nomes da usina no Fracttal e pelo id do cadastro
+    assert [c["texto"] for c in EC.da_usina(lu["eventos"], ["Outro nome"], 42)[0]] == ["da Alfa"]
+    assert EC.da_usina(lu["eventos"], [], None) == ([], 0)
 
 
-def test_recusas(banco, tela, cliente, monkeypatch):
-    assert _comentar(cliente, "   ").status_code == 400                                   # sem texto
-    assert _comentar(cliente, "x" * 2001).status_code == 400                              # passou do teto
-    assert _comentar(cliente, "oi", usina="Usina que não é das ETMs").status_code == 400
-    assert _como(cliente, ANA).post("/t/performance/etm/usina/comentar", json=["x"]).status_code == 400
-    from nexus.auth import setor_telas as ST
-    monkeypatch.setattr(ST, "acesso", lambda: {"tudo": False, "telas": set(), "setor": {"id": 999, "nome": "Outro"}, "erro": ""})
-    r = _comentar(cliente, "oi")
-    assert r.status_code == 403 and "Performance" in r.get_json()["erro"]
+def test_recusas(livro):
+    with pytest.raises(EC.Recusada):
+        EC.comentar(USINA, "   ", ANA, True)                                   # sem texto
+    with pytest.raises(EC.Recusada):
+        EC.comentar(USINA, "x" * (EC.TEXTO_MAX + 1), ANA, True)               # passou do teto
+    with pytest.raises(EC.Recusada):
+        EC.comentar(dict(USINA, nome=""), "oi", ANA, True)                     # sem a usina
+    with pytest.raises(EC.Recusada, match="Performance"):
+        EC.comentar(USINA, "oi", ANA, False)                                   # de fora do setor
+    assert livro.linhas(EC.LIVRO, EC.ABA) == []
 
 
-def test_o_banco_fora_nao_tira_os_comentarios_das_os_da_gaveta(banco, tela, cliente, monkeypatch):
+def test_o_banco_fora_tira_so_os_avulsos_da_linha_do_tempo(livro, monkeypatch):
     from nexus.engenharia import os_acompanhamento as O
-    from nexus.performance.etm import comentarios as EC
-    monkeypatch.setattr(O, "ler", lambda: {"lido_em": "agora", "eventos": []})
+    monkeypatch.setattr(O, "ler", lambda forcar=False: {"lido_em": "agora", "eventos": []})
     monkeypatch.setattr(EC, "ler", lambda forcar=False: {"eventos": [], "lido_em": None, "erro": "ConnectionError: fora"})
-    j = _como(cliente, ANA).get("/t/performance/etm/usina/comentarios", query_string={"usina": U}).get_json()
-    assert j["erro_avulsos"] == "ConnectionError" and j["comentarios"] == []
+    f = LT.fontes({"id": 42, "nomes": [U]}, {"1"})
+    assert f["erro_avulsos"] == "ConnectionError" and f["avulsos"] == []
+    assert f["erro_comentarios_os"] == ""                          # os comentários das OS seguem
+    assert LT.erros(f)["avulsos"] == "Os comentários avulsos da usina não vieram agora (ConnectionError)."
 
 
 def test_catalogo_registra_o_livro():
     from nexus.dados import catalogo, explica
-    from nexus.performance.etm import comentarios as EC
     l = catalogo.LIVRO_POR_NOME[EC.LIVRO]
     assert set(l.abas) == {EC.ABA} and set(l.so_cresce) == {EC.ABA} and catalogo.aba_segue_a_regra(EC.ABA)
     f = next(x for x in catalogo.FATOS if x.id == "comentario_etm_usina")
