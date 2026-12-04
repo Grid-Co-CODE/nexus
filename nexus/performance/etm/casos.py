@@ -282,7 +282,13 @@ class _Dobra:
 
     def _livro(self, uid: int, p: dict) -> None:
         """O passo de pessoa (ou da virada). O que não vale no estado soma `ignorados` e só vai à linha do tempo: é isso
-        que torna inofensivo o evento repetido (o 2º reaberto, o confirmado num Aberto, o movido de uma página velha)."""
+        que torna inofensivo o evento repetido (o 2º reaberto, o confirmado sem OS num Aberto, o movido de um caso já
+        resolvido).
+
+        A página velha é barrada na ESCRITA (a ação decide sobre o livro relido dentro da trava: o 409), não aqui: a
+        dobra é refeita a cada leitura, e um fato do Fracttal que chega à cópia depois do clique (a filha das 10:00 que
+        só aparece na volta das 10:25) com hora de antes dele não pode desfazer o que a pessoa fez e o servidor aceitou
+        (I2/R27 da revisão final, 04/12/2026; spec 4.2: "À mão vale sempre")."""
         t, f, q, e = p["tipo"], p["os"], p["quando"], p["linha"]
         c = self.casos.get(uid)
         cic, est = (c.atual, c.estado) if c else (None, None)
@@ -299,11 +305,20 @@ class _Dobra:
             if vale:
                 self._ciclo_novo(uid, q, "pessoa", "sug").apontado_id = _txt(e.get("id"))
         elif t == "confirmado":
-            vale = est == "sug"
-            if vale:
+            ligar = _txt(e.get("modo")) == "ligar"
+            if est == "sug":
                 self._muda(cic, "abe", q)
-                if _txt(e.get("modo")) == "ligar" and self._poe_pai(cic, f):
+                if ligar and self._poe_pai(cic, f):
                     self._conclusao(cic, q)        # ligar uma OS já concluída torna "todas as pai concluídas" verdade
+            elif ligar and est in MAO:
+                # o Confirmar foi aceito em Sugerido, mas a OS de ETM nova de antes dele chegou à cópia depois e a dobra
+                # refeita já acha o caso em Aberto (I2/R27): a OS ligada entra como pai, como um `os_ligada`; se já era
+                # pai, nada muda e soma `ignorados`
+                vale = self._poe_pai(cic, f)
+                if vale:
+                    self._conclusao(cic, q)
+            else:
+                vale = False
         elif t == "os_ligada":
             # a OS que já é pai (o 2º clique, ou a que o `confirmado` com modo "ligar" já pôs, que o Confirmar grava
             # sozinho, sem `os_ligada` junto: R11) não muda nada: soma `ignorados`
@@ -346,12 +361,15 @@ class _Dobra:
             if vale:
                 self._ciclo_novo(uid, q, "pessoa", "abe")
         elif t == "movido":
-            de, para = _txt(e.get("estado_de")), _txt(e.get("estado_para"))
-            vale = de in MAO and de == est and para in MAO
+            # à mão vale sempre entre os três do meio (I2/R27): o `estado_de` gravado é o que a página viu, e a escrita já
+            # conferiu que era o do livro naquele instante; se a dobra de agora diz outro, foi um fato do Fracttal que
+            # chegou atrasado à cópia, e o arrastar aceito segue valendo
+            para = _txt(e.get("estado_para"))
+            vale = est in MAO and para in MAO
             if vale:
-                self._muda(cic, para, q)
-                if para == "con" and de != "con":
+                if para == "con" and est != "con":
                     cic.posto_em_conferencia_em = q
+                self._muda(cic, para, q)
         # comentario e os passos das entregas futuras (sugerido, descartado, sinal, conferencia_reprovou): só a linha do
         # tempo, e não contam como ignorados
         if not vale:

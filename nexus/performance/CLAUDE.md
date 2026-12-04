@@ -332,8 +332,15 @@ comentário avulso (que grava só a dele) passaria a ser recusado.
 - **O `os_ligada` com `origem` `migracao` não roda a regra da conclusão**: no instante da virada quem diz o estado é o
   `estado_para` do `migracao` (o Aberto da virada leva também as concluídas que esperam a Performance, e a regra rodada
   a cada `os_ligada` dependeria da ordem da gravação). O teste fixa as duas ordens.
-- **O que não vale no estado** (o 2º reaberto, o confirmado num Aberto, o movido de uma página velha) soma `ignorados`
-  e só vai à linha do tempo.
+- **À mão vale sempre** (spec 4.2; I2/R27 da revisão final, 04/12/2026): o `movido` vale sempre que o estado da dobra e
+  o `para` estão os dois entre Aberto, Em tratamento e Em conferência, mesmo com o `estado_de` gravado diferente. Quem
+  barra a página velha é a ESCRITA (a ação relê o livro dentro da trava: o 409); na dobra, o `estado_de` diferente só
+  pode ser um fato do Fracttal que chegou à cópia depois do clique (a filha das 10:00 que só aparece na volta das
+  10:25), e ele não desfaz o arrastar aceito. Pelo mesmo motivo, o `confirmado` com modo `ligar` que a dobra refeita
+  acha em Aberto, Em tratamento ou Em conferência (a OS de ETM nova de antes dele chegou depois) acrescenta a OS como
+  pai, como um `os_ligada`.
+- **O que não vale no estado** (o 2º reaberto, o confirmado sem OS num Aberto, o movido de um caso resolvido, ligar a
+  OS que já é pai) soma `ignorados` e só vai à linha do tempo.
 
 ### As cópias do Fracttal
 

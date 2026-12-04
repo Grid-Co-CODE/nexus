@@ -120,12 +120,64 @@ def test_movido_a_mao_nao_e_desfeito_pelo_automatico():
     assert casos[1].estado == "con" and casos[1].atual.mudou_em == _brt(5, 12)
 
 
-def test_movido_com_estado_de_velho_e_ignorado():
+def test_movido_com_estado_de_velho_vale_porque_a_mao_vale_sempre():
+    """I2/R27 (revisão final, 04/12/2026; spec 4.2: "À mão vale sempre"): o `movido` vale sempre que o estado da dobra e
+    o `para` estão os dois entre Aberto, Em tratamento e Em conferência. Quem barra a página velha é a ação, na escrita
+    (o 409 sobre o livro relido dentro da trava); na dobra, o `estado_de` diferente só pode ser um fato do Fracttal que
+    chegou à cópia depois do clique, e ele não desfaz o que a pessoa fez."""
     casos, contas = _montar([ev("diagnostico", "2026-12-05T10:00", diagnostico_id=3),
                              ev("movido", "2026-12-05T11:00", estado_de="abe", estado_para="con")], [os_("18480")])
     c = casos[1]
-    assert c.estado == "tra" and contas["ignorados"] == 1 and c.atual.posto_em_conferencia_em is None
-    assert [p["tipo"] for p in c.atual.passos] == ["os_criada", "diagnostico", "movido"]   # vai à linha do tempo
+    assert c.estado == "con" and contas["ignorados"] == 0 and c.atual.posto_em_conferencia_em == _brt(5, 11)
+    assert [p["tipo"] for p in c.atual.passos] == ["os_criada", "diagnostico", "movido"]   # e vai à linha do tempo
+
+
+def test_filha_que_chega_tarde_nao_desfaz_o_movido():
+    """O caso da revisão (I2): o arrastar Aberto → Em conferência das 10:10 foi aceito; a filha criada às 10:00 só
+    chega na cópia das filhas na volta das 10:25. A dobra refeita leva o caso a Em tratamento às 10:00 e o `movido` das
+    10:10 (de Aberto) ainda vale: o caso segue Em conferência, sem nada ignorado."""
+    movido = ev("movido", "2026-12-05T10:10", estado_de="abe", estado_para="con")
+    pai = os_("18480", wid=901, criada="2026-12-05T09:00")
+    c, contas = _montar([movido], [pai])
+    assert c[1].estado == "con" and contas["ignorados"] == 0
+    c, contas = _montar([movido], [pai], {"901": [os_("18490", criada="2026-12-05T10:00")]})
+    assert c[1].estado == "con" and c[1].atual.mudou_em == _brt(5, 10, 10) and contas["ignorados"] == 0
+    assert c[1].atual.filhas == {"18480": ["18490"]}
+
+
+def test_movido_fora_dos_tres_do_meio_segue_ignorado():
+    """O caso resolvido não volta pelo `movido` de uma página velha: fora de Aberto, Em tratamento e Em conferência ele
+    não vale (o resolvido volta pelo Reabrir), soma `ignorados` e só vai à linha do tempo."""
+    casos, contas = _montar([ev("resolvido", "2026-12-05T10:00"),
+                             ev("movido", "2026-12-05T11:00", estado_de="abe", estado_para="tra")], [os_("18480")])
+    assert casos[1].estado == "res" and contas["ignorados"] == 1
+    casos, contas = _montar([ev("movido", "2026-12-05T11:00", estado_de="abe", estado_para="res")], [os_("18480")])
+    assert casos[1].estado == "abe" and contas["ignorados"] == 1
+
+
+def test_confirmado_ligando_que_chega_depois_da_os_nova_poe_a_os_no_caso():
+    """I2/R27: o Confirmar ligando a 18700 (09:30) foi aceito com o caso em Sugerido; a OS de ETM nova das 09:00 só chega
+    na cópia depois, e a dobra refeita já acha o caso em Aberto. O `confirmado` com o modo "ligar" acrescenta a OS como
+    pai, como um `os_ligada` (antes ela sumia do ciclo); sem o modo "ligar", segue ignorado."""
+    ligada = {"18700": os_("18700", criada="2026-12-03T10:00", titulo="Corretiva · inversor")}
+    eventos = [ev("apontado", "2026-12-05T08:00"),
+               ev("confirmado", "2026-12-05T09:30", modo="ligar", os_folio=18700)]
+    c, contas = _montar(eventos, [os_("18480", criada="2026-12-05T09:00")], ligadas=ligada)
+    assert c[1].estado == "abe" and c[1].atual.pais == ["18480", "18700"] and contas["ignorados"] == 0
+    # a OS nova cancelada às 09:10 e a ligada já concluída: a entrada da ligada torna "todas as pai concluídas" verdade
+    # (a regra do `os_ligada`), Em conferência na hora do Confirmar
+    ligada_fim = {"18700": os_("18700", criada="2026-12-03T10:00", status="Concluída", fim="2026-12-04T10:00")}
+    nova_cancelada = os_("18480", criada="2026-12-05T09:00", status="Cancelada", fim="2026-12-05",
+                         atividade="2026-12-05T09:10")
+    c, _ = _montar(eventos, [nova_cancelada], ligadas=ligada_fim)
+    assert c[1].estado == "con" and c[1].atual.mudou_em == _brt(5, 9, 30)
+    # ligar a OS que já é pai do ciclo não acrescenta nada: ignorado
+    mesma = [ev("apontado", "2026-12-05T08:00"), ev("confirmado", "2026-12-05T09:30", modo="ligar", os_folio=18480)]
+    c, contas = _montar(mesma, [os_("18480", criada="2026-12-05T09:00")])
+    assert c[1].atual.pais == ["18480"] and contas["ignorados"] == 1
+    sem = [ev("apontado", "2026-12-05T08:00"), ev("confirmado", "2026-12-05T09:30", modo="sem")]
+    c, contas = _montar(sem, [os_("18480", criada="2026-12-05T09:00")])
+    assert c[1].estado == "abe" and contas["ignorados"] == 1
 
 
 def test_movido_para_conferencia_marca_a_hora_e_tirar_limpa():
