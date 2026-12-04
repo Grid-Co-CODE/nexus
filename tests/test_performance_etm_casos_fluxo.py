@@ -2,7 +2,10 @@
 `nexus_etm_casos` e das cópias do Fracttal na ordem do relógio (`casos.montar`). Os passos automáticos (a OS nova, a 1ª
 filha, a conclusão da última pai) não são gravados: saem das cópias a cada leitura, e por isso o mesmo livro e as mesmas
 cópias têm de dar sempre os mesmos casos."""
+import subprocess
+import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
 from etm_casos_apoio import BRT, VIRADA, ev, liga, os_
 from nexus.performance.etm import casos as C
@@ -150,7 +153,20 @@ def test_evento_repetido_nao_muda_nada():
 
     uma, duas = retrato(False), retrato(True)
     assert uma[:2] == duas[:2] == ([(1, "res", ["18700"], "pessoa"), (2, "abe", [], "pessoa")], 1)
-    assert uma[2] == 0 and duas[2] == 3      # o 2º apontado, o 2º confirmado e o 2º reaberto; o 2º os_ligada não faz nada
+    assert uma[2] == 0 and duas[2] == 4      # o 2º apontado, o 2º confirmado, o 2º os_ligada e o 2º reaberto
+
+
+def test_os_ligada_repetida_nao_desfaz_o_movido():
+    """O 2º `os_ligada` da mesma OS não acrescenta nada e por isso não é evento: não pode rodar de novo a regra da
+    conclusão e tirar de Aberto o caso que alguém moveu à mão (spec 4.2: fica lá até o próximo evento)."""
+    ligada = {"18700": os_("18700", criada="2026-12-05T07:00", status="Concluída", fim="2026-12-05T11:00")}
+    eventos = [ev("apontado", "2026-12-05T08:00"), ev("confirmado", "2026-12-05T09:00"),
+               ev("os_ligada", "2026-12-05T09:10", os_folio=18700),
+               ev("movido", "2026-12-05T12:00", estado_de="con", estado_para="abe")]
+    c, contas = _montar(eventos, ligadas=ligada)
+    assert c[1].estado == "abe" and c[1].atual.mudou_em == _brt(5, 12) and contas["ignorados"] == 0
+    c, contas = _montar([*eventos, ev("os_ligada", "2026-12-05T12:05", os_folio=18700)], ligadas=ligada)
+    assert c[1].estado == "abe" and c[1].atual.mudou_em == _brt(5, 12) and contas["ignorados"] == 1
 
 
 def test_os_desligada_sai_e_pode_concluir():
@@ -274,3 +290,14 @@ def test_passos_na_ordem_do_relogio_com_fuso():
     assert [x["tipo"] for x in p] == ["comentario", "os_criada"]
     assert {"quando", "ordem", "tipo", "os", "linha"} <= set(p[0])
     assert p[1]["quando"] == _brt(5, 9) and p[1]["os"] == "18480"
+
+
+def test_casos_nao_carrega_o_livro():
+    """O `casos` é puro (só `datetime`, `dataclasses` e o `fluxo`): importá-lo não traz o livro, o banco nem o Cofre. O
+    pacote `nexus` já traz o Flask, então a prova é pelos módulos que só o `livro` carregaria."""
+    pesados = ("nexus.performance.etm.livro", "nexus.dados.livros", "nexus.engenharia.acompanhamento")
+    r = subprocess.run([sys.executable, "-c", f"import sys, nexus.performance.etm.casos; "
+                        f"print([m for m in {pesados!r} if m in sys.modules])"],
+                       capture_output=True, text=True, cwd=Path(__file__).resolve().parents[1], timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == "[]"

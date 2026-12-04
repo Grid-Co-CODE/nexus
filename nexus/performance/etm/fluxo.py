@@ -7,6 +7,8 @@ servidor refaz a conta com esta ao gravar, porque o que vale é o que o servidor
 no mesmo trabalho; o teste compara os dois nas 25 combinações.
 """
 
+import uuid
+
 from ...dados.dominios import ESTADOS_CASO_ETM
 
 # Os estados vêm do domínio (uma fonte só, a mesma do livro). "des" (descartado) é estado, mas não é coluna: sai do quadro.
@@ -19,6 +21,14 @@ NOME = {"sug": "Sugerido", "abe": "Aberto", "tra": "Em tratamento", "con": "Em c
 # Subtítulo de cada coluna: quem age nela.
 QUEM_AGE = {"sug": "o analista confirma ou descarta", "abe": "o analista de ETM assume",
             "tra": "OS filhas e diagnóstico", "con": "OS concluídas, a conferir", "res": "nos últimos 30 dias"}
+
+
+
+def caso_id_da_usina(usina_id: int) -> str:
+    """Um caso por usina, para sempre: o id sai da usina, igual em qualquer máquina e em qualquer carga. Mora aqui (e o
+    `livro` o reexporta) para o `casos`, que é puro, não carregar o livro, o banco e o Cofre só por causa dele."""
+    return uuid.uuid5(uuid.NAMESPACE_URL, f"nexus/etm-caso/{int(usina_id)}").hex
+
 
 AVISO_CONFIRME = "Primeiro confirme o problema: solte o cartão no Aberto."
 AVISO_SUGERIDO = "O Sugerido é a entrada do robô e de quem aponta: o caso confirmado não volta para lá."

@@ -10,8 +10,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from typing import Callable
 
-from .fluxo import ESTADOS
-from .livro import caso_id_da_usina
+from .fluxo import ESTADOS, caso_id_da_usina
 
 BRT = timezone(timedelta(hours=-3))        # o mesmo do `leitura.BRT`: a hora do Fracttal sem fuso é de Brasília
 ANDAMENTO = ("sug", "abe", "tra", "con")
@@ -243,13 +242,17 @@ class _Dobra:
         if para != "con":
             cic.posto_em_conferencia_em = None      # tirado de Em conferência, a conferência para (spec 4.2)
 
-    def _poe_pai(self, cic: Ciclo, folio: str) -> None:
-        if folio and folio not in cic.pais:
-            cic.pais.append(folio)
-            # as filhas que a pai já tem são do ciclo sem ninguém ligar (spec 4.3): a virada em Em tratamento chega com
-            # elas. Não mudam o estado: a filha só move o caso no passo dela
-            if self.filhas_de.get(folio):
-                cic.filhas[folio] = list(self.filhas_de[folio])
+    def _poe_pai(self, cic: Ciclo, folio: str) -> bool:
+        """True se a OS entrou agora. Só a entrada é evento: a OS que já estava não roda de novo a regra da conclusão
+        (senão o 2º `os_ligada` tiraria de Aberto o caso que alguém moveu à mão)."""
+        if not folio or folio in cic.pais:
+            return False
+        cic.pais.append(folio)
+        # as filhas que a pai já tem são do ciclo sem ninguém ligar (spec 4.3): a virada em Em tratamento chega com
+        # elas. Não mudam o estado: a filha só move o caso no passo dela
+        if self.filhas_de.get(folio):
+            cic.filhas[folio] = list(self.filhas_de[folio])
+        return True
 
     def _conclusao(self, cic: Ciclo, quando: datetime) -> None:
         """Ao menos uma pai Concluída e nenhuma aberta (a Cancelada não conta para nenhum lado): Em conferência."""
@@ -299,13 +302,13 @@ class _Dobra:
             vale = est == "sug"
             if vale:
                 self._muda(cic, "abe", q)
-                if _txt(e.get("modo")) == "ligar":
-                    self._poe_pai(cic, f)
+                if _txt(e.get("modo")) == "ligar" and self._poe_pai(cic, f):
                     self._conclusao(cic, q)        # ligar uma OS já concluída torna "todas as pai concluídas" verdade
         elif t == "os_ligada":
-            vale = est in ANDAMENTO and bool(f)
+            # a OS que já é pai (o 2º clique, ou o `os_ligada` que o Confirmar grava junto com o `confirmado`) não muda
+            # nada: soma `ignorados`
+            vale = est in ANDAMENTO and self._poe_pai(cic, f)
             if vale:
-                self._poe_pai(cic, f)
                 criada = _hora((self.cartao.get(f) or {}).get("criada_iso"), BRT)
                 if _txt(e.get("origem")) == "migracao" and cic.origem == "migracao" and criada:
                     cic.aberto_em = min(cic.aberto_em, criada)     # o ciclo da virada começa na OS mais antiga dele

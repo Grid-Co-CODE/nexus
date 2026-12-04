@@ -22,6 +22,7 @@ from ...dados import dominios as D
 from ...dados import livros
 from ...dados.equipamento import equipamento_id
 from ...engenharia import acompanhamento as AC
+from .fluxo import caso_id_da_usina           # mora no `fluxo` (puro), para o `casos` não carregar o livro
 
 LIVRO, NOME_LIVRO = "nexus_etm_casos", "ETMs em casos (Performance)"
 ABA = "fato_caso_etm_evento"
@@ -38,11 +39,6 @@ _txt = AC._txt
 
 def limpar() -> None:
     _CACHE.clear()
-
-
-def caso_id_da_usina(usina_id: int) -> str:
-    """Um caso por usina, para sempre: o id sai da usina, igual em qualquer máquina e em qualquer carga."""
-    return uuid.uuid5(uuid.NAMESPACE_URL, f"nexus/etm-caso/{int(usina_id)}").hex
 
 
 def _ctx(eid) -> str:
