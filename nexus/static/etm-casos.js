@@ -299,6 +299,9 @@
     return fetch(url, op).then(function (r) {
       return r.text().then(function (t) { return lerResposta(r, t); }, function () { return { r: r, j: {} }; });
     }).then(function (x) {
+      // o login que a resposta trouxe volta ao endereço do PEDIDO (o JSON do caso): o link recarrega esta página, e o
+      // portão manda ao Entrar com a volta para ela
+      if (x.j.erro === SESSAO_ACABOU) x.j.login = location.href;
       if (x.r.status === 401 && x.j.sessao_encerrada) location.href = x.j.entrar || location.href;
       return x;
     });
