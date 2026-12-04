@@ -171,10 +171,17 @@ def tela_perf(app, monkeypatch):
     return pedidos
 
 
-def test_a_copia_com_a_releitura_recusada_e_dita_sem_esconder_a_tela(tela_perf, cliente):
+def test_a_releitura_recusada_e_dita_numa_linha_mesmo_com_o_livro_fora(tela_perf, cliente, monkeypatch):
     # a cópia de 2 h atrás com a releitura recusada (24/11/2026, a cópia em disco): a tela diz numa linha, sem o aviso
-    # grande de "sem leitura". Sem o banco aqui, os casos não saem (o livro não responde), e a linha sai assim mesmo
+    # grande de "sem leitura". O livro dos casos aqui NUNCA respondeu, então o quadro não sai, e a linha sai assim mesmo.
+    # O livro fora é posto pelo teste: contar com "sem banco o livro não responde" quebrava na suíte, quando um teste
+    # anterior deixava o cache do `livro` cheio (revisão final, 04/12/2026; o nome antigo dizia "sem esconder a tela",
+    # o contrário do que o teste confere)
     from test_engenharia_acompanhamento import ANA, _como
+
+    from nexus.performance.etm import livro
+    livro.limpar()
+    monkeypatch.setattr(livro, "ler", lambda forcar=False: {"eventos": [], "lido_em": None, "erro": "banco fora"})
     html = _como(cliente, ANA).get("/t/performance/etm").get_data(as_text=True)
     assert "recusada pelo Fracttal; mostrando a cópia guardada (HTTP 429)" in html
     assert "Ainda sem nenhuma leitura" not in html

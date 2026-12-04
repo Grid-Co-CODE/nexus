@@ -8,6 +8,13 @@ das OS pai) saem dela, e montar sem ela devolveria cada caso ao estado da virada
 sem `etm.json.gz`, ou o Fracttal fora). Pelo mesmo motivo o cadastro fora também dá `casos={}`: sem ele nenhuma OS liga à
 usina. Nos dois, o retrato NÃO levanta: `erro` diz o que faltou e quem lê decide o que mostrar (a tela, "lendo"; as ações,
 a recusa). A `virada` sai do livro sozinho e vale mesmo assim.
+
+Os campos (`Retrato`, em dia em 04/12/2026, M4 da revisão final): `casos` e `contas` (o `casos.montar`: `sem_ligacao`,
+`ignorados`, `virada_em`, `sem_hora`); `oss` (folio → a OS, das três cópias); `etms_da_usina` e `usina` (o cadastro);
+`lido` (a cópia de ETM existe), `filhas_lidas` e `filhas_erro` (a cópia das filhas leu uma vez; a última releitura dela
+que não veio inteira), `livro_lido` (o livro respondeu alguma vez) e `virada`; `erro` (o que faltou, em texto para a
+tela). E o que as ações precisam para refazer a conta dentro da trava com o livro relido: `eventos`, `copia`,
+`usina_da_os` (None = sem cadastro) e `cadastro` (os `usina_id`, para o Apontar).
 """
 from dataclasses import dataclass, field
 from typing import Callable
@@ -54,7 +61,9 @@ def _sem_cadastro(uid) -> dict:
 
 
 def _todas_as_os(oss_etm: list[dict], fil: dict, lig: dict) -> dict[str, dict]:
-    """A cópia de ETM primeiro (relida de 5 em 5 min, contra 30 das outras duas): a mesma OS nas três vale a mais nova."""
+    """A mesma OS em mais de uma cópia vale a PRIMEIRA que a tem, nesta ordem: a de ETM (relida de 5 em 5 min, contra 30
+    das outras duas), as ligadas à mão e as filhas. Não é "a mais nova": as cópias não guardam a hora de cada OS, e a de
+    ETM é a que se relê mais vezes (M4 da revisão final, 04/12/2026: a docstring dizia outra coisa que o código)."""
     out: dict[str, dict] = {}
     for o in oss_etm:
         if _folio(o.get("os")):
