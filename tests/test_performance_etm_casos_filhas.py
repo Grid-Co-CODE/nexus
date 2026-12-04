@@ -90,6 +90,14 @@ def test_ligadas_vem_por_ler_os(app, fracttal):
     assert list(d["ligadas"]) == ["77"] and d["ligadas"]["77"]["os"] == "77"
 
 
+def test_o_que_saiu_da_lista_continua_na_copia(app, fracttal):
+    # o caso resolvido tira as pais da lista, mas a dobra refaz a história: as filhas de antes não somem
+    with app.app_context():
+        F.reler([_pai(901)], ["77"])
+        d = F.reler([_pai(902)], [])
+    assert [o["os"] for o in d["filhas"]["901"]] == ["11", "12"] and list(d["ligadas"]) == ["77"]
+
+
 def test_subida_le_o_disco(app, fracttal):
     with app.app_context():
         F.reler([_pai(901)], ["77"])

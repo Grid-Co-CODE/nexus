@@ -106,12 +106,13 @@ def dados() -> dict:
 
 
 def reler(pais: list[dict], ligadas: list[str]) -> dict:
-    """Relê (síncrona) as filhas das `pais` e as `ligadas`; devolve o novo `dados()`. A cópia passa a ter só as pais e as
-    ligadas pedidas agora (o caso que saiu da lista sai da cópia), e o que falhou ou não precisou de releitura fica como
-    estava."""
+    """Relê (síncrona) as filhas das `pais` e as `ligadas`; devolve o novo `dados()`. Nada que a cópia já leu sai dela: o
+    caso que se resolve tira as pais da lista, mas a dobra (`casos.montar`) refaz a história inteira a cada vez e as filhas
+    de ciclos passados não podem sumir da linha do tempo (spec: "História perdida. Nada do que já existe [...] some"). O que
+    falhou ou não precisou de releitura fica como estava."""
     _carregar()
     velhas, velhas_lig = _EST["filhas"], _EST["ligadas"]
-    filhas, lig, falhas = {}, {}, 0
+    filhas, lig, falhas = dict(velhas), dict(velhas_lig), 0
     for p in pais:
         wid = p.get("wid")
         if not wid:
