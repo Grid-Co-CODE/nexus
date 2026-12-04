@@ -109,18 +109,32 @@ def test_etm_segue_a_cadeia_da_spec():
 
 def test_quando_conta_no_dia_de_brasilia():
     # 01:30 UTC de 04/12 = 22:30 de 03/12 em Brasília: é de hoje (03/12), não de amanhã
-    cic = _ciclo("abe", mudou="2026-12-03")
-    cic.mudou_em = datetime(2026, 12, 4, 1, 30, tzinfo=timezone.utc)
+    cic = _ciclo("abe", aberto="2026-12-03")
+    cic.aberto_em = cic.mudou_em = datetime(2026, 12, 4, 1, 30, tzinfo=timezone.utc)
     k = _cartao(_caso(ciclos=[cic]))
     assert (k["novo_hoje"], k["quando"], k["quando_mal"]) == (True, "hoje", False)
-    assert _cartao(_caso(ciclos=[_ciclo(mudou="2026-12-02")]))["quando"] == "1 dia"
-    k = _cartao(_caso(ciclos=[_ciclo(mudou="2026-11-21")]))
+    assert _cartao(_caso(ciclos=[_ciclo(aberto="2026-12-02")]))["quando"] == "1 dia"
+    k = _cartao(_caso(ciclos=[_ciclo(aberto="2026-11-21")]))
     assert (k["quando"], k["novo_hoje"]) == ("12 dias", False)
 
 
+def test_quando_conta_desde_que_o_caso_abriu_e_nao_desde_a_coluna():
+    """I3/R28 (revisão final, 04/12/2026; spec 8.6: "há quanto tempo o caso está aberto"): o `quando`, o `dias` e o
+    vermelho contam do `aberto_em` do ciclo. Contados da coluna, todo caso migrado dizia "hoje" no dia da virada (com OS
+    aberta havia meses), nada ficava vermelho e o cartão e a gaveta ("Aberto há") discordavam do mesmo número. O "entrou
+    hoje" da coluna segue no `mudou_em`: é o que ENTROU na coluna hoje."""
+    movido_hoje = _ciclo("tra", aberto="2026-11-01", mudou="2026-12-03")
+    k = _cartao(_caso(ciclos=[movido_hoje]))
+    assert (k["quando"], k["dias"], k["quando_mal"], k["novo_hoje"]) == ("32 dias", 32, True, True)
+    # o caso migrado na virada (ontem): o ciclo começa na OS mais antiga dele (o `casos` já põe o `aberto_em` nela)
+    migrado = _ciclo("abe", origem="migracao", aberto="2026-09-10", mudou="2026-12-02")
+    k = _cartao(_caso(ciclos=[migrado]))
+    assert (k["quando"], k["quando_mal"], k["novo_hoje"]) == ("84 dias", True, False)
+
+
 def test_vermelho_a_partir_de_30_dias():
-    assert _cartao(_caso(ciclos=[_ciclo(mudou="2026-11-04")]))["quando_mal"] is False     # 29 dias
-    assert _cartao(_caso(ciclos=[_ciclo(mudou="2026-11-03")]))["quando_mal"] is True      # 30 dias
+    assert _cartao(_caso(ciclos=[_ciclo(aberto="2026-11-04")]))["quando_mal"] is False     # 29 dias
+    assert _cartao(_caso(ciclos=[_ciclo(aberto="2026-11-03")]))["quando_mal"] is True      # 30 dias
     res = _ciclo("res", resolvido_em=_h("2026-10-01"), resolvido_por="pessoa", mudou="2026-10-01")
     assert _cartao(_caso(ciclos=[res]))["quando_mal"] is False       # resolvido nunca é vermelho
 
@@ -153,9 +167,9 @@ def test_resolvido_migrado_conta_pela_conclusao_e_nao_pela_virada():
 
 
 def test_colunas_nome_contagem_ordem_e_descartado_fora():
-    a = _cartao(_caso(1, [_ciclo("abe", mudou="2026-11-21")]))
-    b = _cartao(_caso(2, [_ciclo("abe", mudou="2026-12-03")]))
-    s = _cartao(_caso(3, [_ciclo("sug", origem="pessoa", mudou="2026-12-03")]))
+    a = _cartao(_caso(1, [_ciclo("abe", aberto="2026-11-21")]))
+    b = _cartao(_caso(2, [_ciclo("abe", aberto="2026-12-03")]))
+    s = _cartao(_caso(3, [_ciclo("sug", origem="pessoa", aberto="2026-12-03")]))
     d = _cartao(_caso(4, [_ciclo("des", origem="pessoa")]))
     cols = vista.colunas([b, a, s, d], HOJE)
     assert [x["id"] for x in cols] == list(fluxo.COLUNAS)
@@ -172,7 +186,7 @@ def test_colunas_nome_contagem_ordem_e_descartado_fora():
 def test_parecer_singular_plural_e_zero():
     def ab(uid, estado, dia, voltou=False):
         ciclos = [_ciclo("res", resolvido_em=_h("2026-10-01"), resolvido_por="pessoa")] if voltou else []
-        return _cartao(_caso(uid, ciclos + [_ciclo(estado, origem="pessoa", mudou=dia)]),
+        return _cartao(_caso(uid, ciclos + [_ciclo(estado, origem="pessoa", aberto=dia)]),
                        _retrato(usinas={uid: (f"Usina {uid}", "")}))
     assert vista.parecer([]) == "<b>Nenhuma usina com a ETM em caso aberto.</b>"
     um = vista.parecer([ab(1, "sug", "2026-11-23")])
@@ -188,6 +202,15 @@ def test_parecer_singular_plural_e_zero():
     assert vista.parecer([_cartao(_caso(1, [_ciclo("des", origem="pessoa")]))]).startswith("<b>Nenhuma usina")
     mau = _cartao(_caso(1, [_ciclo("abe")]), _retrato(usinas={1: ("<i>x</i>", "")}))
     assert "&lt;i&gt;x&lt;/i&gt;" in vista.parecer([mau])
+
+
+def test_parecer_o_mais_antigo_e_o_que_abriu_primeiro():
+    """I3/R28: o "o mais antigo" do parecer é o caso aberto há mais tempo, não o que está há mais tempo na coluna (a 1ª
+    frase do dia da virada dizia "há 0 dias")."""
+    r = _retrato(usinas={1: ("Usina Velha", ""), 2: ("Usina Parada", "")})
+    velha = _cartao(_caso(1, [_ciclo("tra", aberto="2026-11-01", mudou="2026-12-03")]), r)
+    parada = _cartao(_caso(2, [_ciclo("abe", aberto="2026-11-20", mudou="2026-11-20")]), r)
+    assert vista.parecer([parada, velha]).endswith("O mais antigo é Usina Velha, há 32 dias.")
 
 
 def test_conta_em_html_e_escapada():

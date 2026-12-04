@@ -26,7 +26,8 @@
     do tempo guarda quem moveu.</p>
   <p><b>O cartão.</b> No canto, a OS pai mais recente e o sinal em palavra; a cor do sinal vai na faixa lateral. Depois a
     origem do caso, a usina e o cliente, o problema numa frase, a ETM, quantas OS, o responsável no Fracttal e há quanto
-    tempo o caso está na coluna (em vermelho a partir de {{ dias_vermelho }} dias). O clique abre o caso.</p>
+    tempo o caso está aberto (em vermelho a partir de {{ dias_vermelho }} dias); no Resolvido, o dia em que resolveu. O
+    clique abre o caso.</p>
   <p><b>Sem ligação.</b> {% if sem_ligacao %}{{ sem_ligacao }} {{ 'OS de ETM do Fracttal não ligou' if sem_ligacao == 1 else 'OS de ETM do Fracttal não ligaram' }}
     a nenhuma usina do cadastro e não {{ 'virou caso' if sem_ligacao == 1 else 'viraram caso' }}: confira em
     <a class="pcm-link" href="{{ '/t/base/ligacoes'|na_raiz }}">Base › Ligações</a>.{% else %}Toda OS de ETM do Fracttal

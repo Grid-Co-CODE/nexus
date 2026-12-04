@@ -161,6 +161,22 @@ def test_cinco_colunas_com_a_conta(tela, cliente):
     assert "Nenhum caso." in _secao(html, "con")
 
 
+def test_o_cartao_diz_ha_quanto_tempo_o_caso_esta_aberto(tela, cliente):
+    """I3/R28 (revisão final, 04/12/2026; spec 8.6): a Alfa abriu há 40 dias e foi movida para Em tratamento agora. O
+    cartão diz "40 dias" em vermelho (não "hoje"), a coluna conta que ela entrou hoje, o parecer a chama de a mais antiga e
+    o "!" explica que o número é o do caso aberto."""
+    _semear()
+    livro.gravar_com(lambda antes: [ev("movido", _quando(0), usina_id=11, estado_de="abe", estado_para="tra")])
+    livro.limpar()
+    html = _html(cliente)
+    tra = _secao(html, "tra")
+    alfa = tra.split(f'data-caso="{_cid(11)}"', 1)[1].split('<div class="q-cartao', 1)[0]
+    assert 'q-c-n q-mal">40 dias' in alfa and _casos(tra)[0] == _cid(11)
+    assert "1 entrou hoje" in _texto(tra.split("</header>", 1)[0])
+    assert "O mais antigo é Usina Alfa, há 40 dias." in html
+    assert "há quanto tempo o caso está aberto" in _texto(html) and "está na coluna" not in _texto(html)
+
+
 def test_quem_e_do_setor_arrasta_e_quem_e_de_fora_nao(tela, cliente):
     _semear()
     html = _html(cliente)

@@ -16,7 +16,7 @@ from .casos import _hora           # a mesma leitura de hora do `casos` (puro): 
 
 BRT = timezone(timedelta(hours=-3))
 DIAS_RESOLVIDO = 30       # o Resolvido do quadro mostra só o que fechou nos últimos 30 dias (spec, seção 5)
-DIAS_VERMELHO = 30        # o "quando" fica vermelho a partir de 30 dias no estado (spec, seção 5)
+DIAS_VERMELHO = 30        # o "quando" fica vermelho a partir de 30 dias de caso aberto (spec 8.6)
 SEM_RESPONSAVEL = "Sem responsável"
 SEM_ETM = "ETM sem cadastro no Fracttal"
 MESES = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
@@ -106,15 +106,23 @@ def _frase(cic, pai: dict, textos: dict) -> str:
 
 
 def cartao(caso, r, textos: dict, hoje: date) -> dict:
-    """O cartão de um caso (o ciclo atual). `dias` fica para a ordem das colunas e o parecer."""
+    """O cartão de um caso (o ciclo atual). `dias` (desde que o caso abriu; no Resolvido, desde o resolvido) fica para a
+    ordem das colunas e o parecer."""
     cic = caso.atual
     res = cic.estado == "res"
     topo = _pai_corrente(cic, r)
     pai = (r.oss.get(topo) or {}) if topo else {}
     sinal, palavra = _sinal(cic)
     nome = r.usina(caso.usina_id)
-    # Resolvido migrado tem aberto_em = mudou_em = a virada, DEPOIS da conclusão: o dia do resolvido sai do `resolvido_em`
-    desde = (cic.resolvido_em or cic.mudou_em) if res else cic.mudou_em
+    # o dia em que o caso ENTROU na coluna (o "N entraram hoje"); o Resolvido migrado tem aberto_em = mudou_em = a
+    # virada, DEPOIS da conclusão: o dia do resolvido sai do `resolvido_em`
+    entrou = (cic.resolvido_em or cic.mudou_em) if res else cic.mudou_em
+    # a idade do cartão é a do CASO ABERTO, não a do tempo na coluna (I3/R28 da revisão final, 04/12/2026; spec 8.6:
+    # "há quanto tempo o caso está aberto"): contada da coluna, todo caso migrado dizia "hoje" no dia da virada, nada
+    # ficava vermelho e o cartão e a gaveta ("Aberto há") discordavam. O ciclo migrado começa na OS mais antiga dele
+    # (`casos`). O Resolvido conta do resolvido (os 30 dias da coluna) e o Descartado, do descarte (os "N descartados
+    # em 30 dias" do pé do Sugerido)
+    desde = entrou if res or cic.estado == "des" else cic.aberto_em
     dias = _dias(desde, hoje)
     return {"caso_id": caso.caso_id, "estado": cic.estado, "os_topo": f"OS {topo}" if topo else "Sem OS",
             "sinal": sinal, "sinal_palavra": palavra, "regra": _REGRA.get(cic.origem, ""), "voltou": caso.voltou,
@@ -122,7 +130,7 @@ def cartao(caso, r, textos: dict, hoje: date) -> dict:
             "etm": _etm(cic, caso, r), "n_os": len(cic.pais), "responsavel": str(pai.get("responsavel") or "").strip(),
             "quando": f"em {_dd_mm(desde)}" if res else _em_dias(dias),
             "quando_mal": not res and cic.estado != "des" and dias >= DIAS_VERMELHO,
-            "novo_hoje": _dia(desde) == hoje, "origem": _ORIGEM.get(cic.origem, ""),
+            "novo_hoje": _dia(entrou) == hoje, "origem": _ORIGEM.get(cic.origem, ""),
             "mes": f"{MESES[_dia(cic.aberto_em).month - 1]}/{_dia(cic.aberto_em).year}", "dias": dias}
 
 
@@ -135,7 +143,7 @@ def colunas(cartoes: list[dict], hoje: date) -> list[dict]:
     maior = max((len(v) for v in por.values()), default=0)
     out = []
     for e in fluxo.COLUNAS:
-        lista = sorted(por[e], key=lambda k: k["dias"], reverse=e != "res")   # o mais parado em cima; o Resolvido, o mais novo
+        lista = sorted(por[e], key=lambda k: k["dias"], reverse=e != "res")   # o aberto há mais tempo em cima; o Resolvido, o mais novo
         n = len(lista)
         out.append({"id": e, "nome": fluxo.NOME[e], "h": fluxo.QUEM_AGE[e], "n": n, "unidade": "caso" if n == 1 else "casos",
                     "novas": sum(1 for k in lista if k["novo_hoje"]), "pico": n > 0 and n == maior,

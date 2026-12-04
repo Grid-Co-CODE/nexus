@@ -252,12 +252,15 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   pode mostrar: no Quadro, só o que está nas colunas (a 1ª versão contava todos e o painel dizia 6 com 5 cartões).
 - **O Quadro**: as cinco colunas (`fluxo.COLUNAS`), cada uma com o nome, "N casos", quem age (`fluxo.QUEM_AGE`), "N
   entraram hoje" e a barra de carga (a mais cheia em amarelo). O Resolvido mostra os últimos 30 dias
-  (`vista.DIAS_RESOLVIDO`); no pé do Sugerido, "N descartados em 30 dias · ver na lista". O mais parado em cima (no
+  (`vista.DIAS_RESOLVIDO`); no pé do Sugerido, "N descartados em 30 dias · ver na lista". O aberto há mais tempo em cima (no
   Resolvido, o mais novo); 4 cartões por vez e a coluna rola.
 - **O cartão** (o do Quadro, 112 px, sem botão): a OS pai mais recente ("Sem OS"), o sinal em palavra (sem robô: Apontado,
   Em OS, Sem OS, Normal), a regra e "Voltou N×", a usina e o cliente, a frase (o texto de quem apontou, senão o título da
-  OS pai), a ETM, "N OS", o responsável e há quanto tempo no estado (vermelho a partir de 30 dias,
-  `vista.DIAS_VERMELHO`; no Resolvido, "em dd/mm"). **Só o setor Performance arrasta** (para os outros o cartão não é
+  OS pai), a ETM, "N OS", o responsável e há quanto tempo o caso está aberto (`aberto_em` do ciclo; no migrado, a OS
+  mais antiga dele), vermelho a partir de 30 dias (`vista.DIAS_VERMELHO`); no Resolvido, "em dd/mm" do resolvido, e no
+  Descartado, a idade do descarte. Não é o tempo na coluna (I3/R28 da revisão final, 04/12/2026): contado da coluna,
+  todo caso migrado dizia "hoje" no dia da virada e nada ficava vermelho. O "N entraram hoje" segue o dia em que o caso
+  entrou na coluna (`mudou_em`), e o parecer ("o mais antigo") conta da abertura, como o cartão. **Só o setor Performance arrasta** (para os outros o cartão não é
   arrastável); o clique abre a gaveta.
 - **A Lista** (`?visao=lista`): todos os casos numa tabela, os resolvidos antigos inclusive, na ordem do fluxo; o
   descartado só com o filtro Estado (a chave `padrao`, acima).
