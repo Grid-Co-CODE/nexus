@@ -1,0 +1,116 @@
+"""A virada dos casos de ETM pela linha de comando (o molde é o `carregar_dados.py`: abre o app com o `.env` do
+servidor). Imprime só contagens. A regra: seção 9 de docs/superpowers/specs/2026-12-03-performance-etm-casos-design.md.
+
+    python ferramentas/etm_virada.py --ensaio <saida.xlsx>   relê o Fracttal (as OS de ETM e as filhas das abertas),
+                                                             planeja e grava a planilha do ensaio; NADA vai ao banco
+    python ferramentas/etm_virada.py --gravar                planeja de novo, com o Fracttal relido agora, e grava a
+                                                             virada no livro `nexus_etm_casos` (uma vez só)
+
+PARADA OBRIGATÓRIA: o ensaio vai ao Levi, com a planilha anexada, e o `--gravar` só roda com o OK dele (é dado novo no
+banco, e o livro é para sempre: regra 10 do `nexus/dados/CLAUDE.md`). A 2ª virada é recusada pelo próprio `gravar`.
+
+O `--gravar` não grava com aviso: a filha que não veio (o Fracttal recusou) faria um Em tratamento virar Aberto, e os
+setores que não vieram mudam quais OS a cópia de ETM tem. O plano errado ficaria para sempre no livro; o ensaio mostra o
+aviso, e roda-se de novo.
+
+O Fracttal (cota de 200 pedidos por minuto para a empresa toda): ~15 páginas das OS de ETM e um pedido por OS aberta que
+liga a uma usina (as filhas). O porteiro é ligado neste processo e a leitura vai declarada de fundo
+(`fundo:nexus-etm-virada`): no máximo 90 por minuto daqui, como os laços do servidor.
+"""
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+from typing import Callable
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+FUNDO = "fundo:nexus-etm-virada"
+
+
+def preparar(app) -> tuple[dict, Callable[[int], str], list[str]]:
+    """`(plano, nome_da_usina, avisos)` com o Fracttal relido agora. Levanta `RuntimeError` quando falta uma fonte inteira
+    (as OS de ETM, o livro das marcações, o cadastro): sem ela o plano mentiria."""
+    from nexus.casca import fracttal_conta
+    from nexus.performance.etm import filhas, leitura, marcas, retrato, virada
+    from nexus.performance.etm.casos import CANCELADA, CONCLUIDA, _inteiro
+
+    t0 = time.time()
+    # direto no `_reler`, e não no `pedir_releitura`: com a cópia do disco, ele leria por trás e o plano sairia da velha
+    fracttal_conta.de_fundo(FUNDO, leitura._reler)(app)
+    d = leitura.dados()
+    if d["erro"] or not d["lido"] or d["lido"] < t0:
+        raise RuntimeError(f"a leitura das OS de ETM no Fracttal falhou: {d['erro'] or 'sem leitura nova'}")
+    lm = marcas.ler(forcar=True)
+    if not lm.get("lido_em"):
+        raise RuntimeError(f"o livro das marcações não respondeu: {lm.get('erro')}")
+    try:
+        b = retrato._base()
+    except Exception as e:      # noqa: BLE001 — sem o cadastro nenhuma OS liga: não há plano
+        raise RuntimeError(f"o cadastro do Nexus não respondeu: {type(e).__name__}: {str(e)[:160]}") from e
+    ligacao: dict = {}
+
+    def usina_da_os(o: dict) -> tuple:
+        # a mesma regra e o mesmo ligador do retrato (`retrato.retrato`), uma vez por par usina × código
+        chave = (str(o.get("usina") or ""), str(o.get("codigo") or ""))
+        if chave not in ligacao:
+            ligacao[chave] = b.lig.usina(chave[0], chave[1])
+        return ligacao[chave]
+
+    def nome_da_usina(uid) -> str:
+        try:
+            return b.onde(uid).get("usina") or f"Usina {uid}"
+        except Exception:       # noqa: BLE001 — a usina que o cadastro não descreve sai pelo número
+            return f"Usina {uid}"
+
+    avisos = []
+    if d.get("erro_setores"):
+        avisos.append(f"os setores não vieram ({d['erro_setores']}): a cópia de ETM pode ter OS a menos")
+    abertas = [o for o in d["os"] if str(o.get("status") or "") not in (CONCLUIDA, CANCELADA)
+               and _inteiro(usina_da_os(o)[0]) is not None]
+    sem_wid = [str(o.get("os")) for o in abertas if not _inteiro(o.get("wid"))]
+    if sem_wid:
+        avisos.append(f"OS aberta sem o id do Fracttal (as filhas não se leem): {', '.join(sem_wid)}")
+    pais = [{"wid": _inteiro(o.get("wid")), "os": str(o.get("os")), "status": o.get("status") or ""}
+            for o in abertas if _inteiro(o.get("wid"))]
+    fd = fracttal_conta.de_fundo(FUNDO, filhas.reler)(pais, [], True)
+    if fd.get("erro"):
+        avisos.append(f"filhas: {fd['erro']}")
+    plano = virada.planejar(d["os"], marcas.estado(lm["eventos"]), fd["filhas"], usina_da_os)
+    return plano, nome_da_usina, avisos
+
+
+def rodar(app, *, ensaio: str | None = None, gravar: bool = False) -> dict:
+    """O ensaio (a planilha em `ensaio`) e/ou a gravação. Devolve as contas."""
+    from nexus.performance.etm import virada
+    with app.app_context():
+        plano, nome, avisos = preparar(app)
+        rel = {"contas": plano["contas"], "casos": len(plano["casos"]), "sem_ligacao": len(plano["sem_ligacao"]),
+               "avisos": avisos}
+        if ensaio:
+            Path(ensaio).write_bytes(virada.planilha(plano, nome))
+            rel.update(planilha=str(Path(ensaio).resolve()), ensaio="planejado com o dado real; nada gravado no banco")
+        if gravar:
+            if avisos:
+                raise RuntimeError(f"não gravo a virada com aviso ({'; '.join(avisos)}): rode o --ensaio de novo")
+            rel["gravados"] = virada.gravar(plano)
+    return rel
+
+
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    modo = ap.add_mutually_exclusive_group(required=True)
+    modo.add_argument("--ensaio", metavar="SAIDA.xlsx", help="planeja com o dado real e grava só a planilha")
+    modo.add_argument("--gravar", action="store_true", help="grava a virada no banco (só com o OK do Levi no ensaio)")
+    args = ap.parse_args(argv)
+
+    from nexus import create_app
+    from nexus.casca import fracttal_conta
+    fracttal_conta.ligar()          # o porteiro neste processo (o servidor liga no `servir.py`; aqui, à mão)
+    rel = rodar(create_app(), ensaio=args.ensaio, gravar=args.gravar)
+    print(json.dumps(rel, ensure_ascii=False, indent=1, default=str))
+
+
+if __name__ == "__main__":
+    main()
