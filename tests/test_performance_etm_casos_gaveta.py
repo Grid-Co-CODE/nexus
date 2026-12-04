@@ -9,6 +9,7 @@ pessoa real."""
 import json
 import shutil
 import subprocess
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -225,10 +226,16 @@ def test_fonte_que_falha_vira_erro_e_o_resto_vem(mesa, cliente, monkeypatch):
     # a fonte pendurada: cada uma tem o seu prazo, a que não responde vem vazia com o erro, e a gaveta não espera por ela
     monkeypatch.setattr(O, "ler", lambda forcar=False: {"eventos": [], "lido_em": 1.0, "erro": ""})
     monkeypatch.setattr(LT, "PRAZO_S", 0.3)
-    monkeypatch.setattr(EC, "ler", lambda forcar=False: time.sleep(2) or {"eventos": [], "lido_em": 1.0, "erro": ""})
+    # a fonte fica pendurada até o teste soltar (no máximo 30 s): a gaveta tem que voltar ANTES, e com folga larga para
+    # máquina lenta (R31 da revisão final, 04/12/2026: o "< 1,8 s contra um sleep de 2 s" quebrava por um triz)
+    solta = threading.Event()
+    monkeypatch.setattr(EC, "ler", lambda forcar=False: solta.wait(30) and {"eventos": [], "lido_em": 1.0, "erro": ""})
     t = time.monotonic()
-    g = _gaveta(cliente, 1).get_json()
-    assert time.monotonic() - t < 1.8
+    try:
+        g = _gaveta(cliente, 1).get_json()
+        assert time.monotonic() - t < 15 and not solta.is_set()
+    finally:
+        solta.set()
     assert set(g["erros"]) == {"avulsos"} and "sem resposta" in g["erros"]["avulsos"]
     assert [p["tipo"] for b in g["linha_do_tempo"] for p in b["passos"]] == ["os_criada"]
 

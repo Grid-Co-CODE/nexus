@@ -244,7 +244,8 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   coluna.
 - **A barra** (o modelo A do Histórico de OS, como no Quadro): a busca (usina, cliente, OS, responsável, texto; sem
   acento nem caixa), o Filtros com a contagem, o segmentado **Quadro | Lista** e **Apontar problema**. Embaixo, as
-  etiquetas do aplicado (o × tira só aquele; "Limpar tudo") e a conta ("N de M casos · N sugeridos"). Os campos
+  etiquetas do aplicado (o × tira só aquele e mantém a busca; "Limpar tudo" tira os filtros E a busca, como no Quadro
+  da semana do PCM) e a conta ("N de M casos · N sugeridos"). Os campos
   (`vista.CAMPOS_PAINEL`): Cliente (`cli`), Usina, Estado, Origem (Pessoa, Fracttal, Virada), Regra do robô (sem robô
   nesta entrega, o único valor é "Sem regra do robô"; a linha de regra do cartão é outra coisa, `vista._REGRA`: Apontado,
   OS do Fracttal ou Antes dos casos, pela origem do ciclo), Responsável (`resp`: o do Fracttal na OS pai mais recente do
@@ -318,7 +319,12 @@ aponta. A gaveta só tira da tela o botão que seria recusado; o servidor confer
   falha. A gaveta (`GET /etm/caso/<id>`) responde 503 com o mesmo aviso.
 - **O quadro sai com uma linha discreta em cima** (`_linhas`): a releitura recusada pelo Fracttal ("mostrando a cópia
   guardada"), os setores que não vieram, o `erro` do retrato e, sem a cópia das filhas, "As OS filhas ainda estão sendo
-  lidas: um caso pode aparecer em Aberto em vez de Em tratamento.".
+  lidas: um caso pode aparecer em Aberto em vez de Em tratamento."; com a cópia, a última releitura dela que não veio
+  inteira (`Retrato.filhas_erro`, o `filhas.dados()["erro"]`: "A releitura das OS filhas e das ligadas à mão não veio
+  inteira (...)", R31 da revisão final de 04/12/2026; antes ficava só no dado). O ícone da linha vai na cor do alerta.
+- **O "!" (Entenda esta tela)** conta as OS de ETM que não ligaram ao cadastro ("Sem ligação", `contas["sem_ligacao"]`)
+  e, quando há, os passos sem hora legível que ficaram fora da dobra ("Sem hora", `contas["sem_hora"]`; M3 da revisão
+  final: sem hora não há ordem, e a tela não dizia).
 - **Antes da virada** todas as ações e o Apontar recusam com "Os casos começam na virada, que ainda não rodou." (sem
   `migracao` não há caso); com a cópia do Fracttal ainda vazia, "A leitura do Fracttal ainda não terminou: tente em 1
   minuto.".

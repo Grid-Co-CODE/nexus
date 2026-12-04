@@ -32,6 +32,8 @@
     a nenhuma usina do cadastro e não {{ 'virou caso' if sem_ligacao == 1 else 'viraram caso' }}: confira em
     <a class="pcm-link" href="{{ '/t/base/ligacoes'|na_raiz }}">Base › Ligações</a>.{% else %}Toda OS de ETM do Fracttal
     ligou a uma usina do cadastro.{% endif %}</p>
+  {% if sem_hora %}<p><b>Sem hora.</b> {{ sem_hora }} {{ 'passo (do Fracttal ou do livro) não tem hora legível e ficou' if sem_hora == 1 else 'passos (do Fracttal ou do livro) não têm hora legível e ficaram' }}
+    fora da conta dos casos: sem hora não há como pôr na ordem, e o Nexus não inventa uma.</p>{% endif %}
   {% endcall %}</div>
 <p class="lead">Onde as ETMs estão com problema, quem está cuidando e o que já foi feito.</p>
 <nav class="gc-subabas" aria-label="Visões das ETMs"><a href="{{ url_for('torre_performance.etm') }}" aria-current="page">Casos</a><a href="{{ url_for('torre_performance.etm_satelite') }}">Satélite</a></nav>

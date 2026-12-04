@@ -74,6 +74,17 @@ def test_pai_concluida_com_filha_aberta_se_rele(app, fracttal):
     assert len(fracttal["pedidos"]) == 1
 
 
+def test_pai_encerrada_sem_filha_lida_nao_se_rele(app, fracttal):
+    # M2 da revisão final (04/12/2026): a lista vazia é dado lido ("essa pai não tem filhas"), não falta de cópia; o
+    # teste de verdade (`and antes`) relia toda pai concluída sem filha a cada volta do `manter_quente`
+    fracttal["filhas"][903] = []
+    with app.app_context():
+        F.reler([_pai(903, "Concluída")], [])          # 1ª: sem cópia, lê (e a cópia fica com a lista vazia)
+        assert len(fracttal["pedidos"]) == 1 and F.dados()["filhas"]["903"] == []
+        F.reler([_pai(903, "Concluída")], [])
+    assert len(fracttal["pedidos"]) == 1                # a 2ª não pede nada
+
+
 def test_falha_de_uma_pai_mantem_a_copia(app, fracttal):
     fracttal["filhas"][902] = [_filha(21, 902)]
     with app.app_context():

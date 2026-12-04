@@ -125,8 +125,10 @@ def reler(pais: list[dict], ligadas: list[str], carimbar: bool = True) -> dict:
         antes = velhas.get(k)
         if antes is not None:
             filhas[k] = antes
-        if _encerrada(p) and antes and all(_encerrada(f) for f in antes):
-            continue                    # a filha concluída não se relê (spec 4.3)
+        # a filha concluída não se relê (spec 4.3). A lista vazia é dado lido ("sem filhas"), não falta de cópia: com o
+        # `and antes` a pai concluída sem filha se relia a cada volta (M2 da revisão final, 04/12/2026)
+        if _encerrada(p) and antes is not None and all(_encerrada(f) for f in antes):
+            continue
         try:
             filhas[k] = os_equipe.filhas(wid)
         except Exception:               # noqa: BLE001 — 429 ou rede: fica o que a cópia tinha dessa pai

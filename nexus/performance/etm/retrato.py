@@ -34,6 +34,9 @@ class Retrato:
     usina_da_os: Callable | None = field(default=None, repr=False)   # None = sem o cadastro
     cadastro: frozenset = field(default_factory=frozenset, repr=False)   # os `usina_id` do cadastro (o Apontar)
     livro_lido: bool = field(default=True, repr=False)   # False: o livro nunca respondeu (nem a leitura de antes)
+    # a última releitura da cópia das filhas que não veio inteira (`filhas.dados()["erro"]`): a tela diz numa linha e
+    # segue com a cópia guardada (R31 da revisão final, 04/12/2026: até então ficava só no dado)
+    filhas_erro: str = field(default="", repr=False)
 
 
 def _base():
@@ -78,7 +81,7 @@ def retrato() -> Retrato:
     oss_etm, fil, lig = list(ld.get("os") or []), dict(fd.get("filhas") or {}), dict(fd.get("ligadas") or {})
     r = Retrato(casos={}, contas={}, oss=_todas_as_os(oss_etm, fil, lig), etms_da_usina={}, usina=_sem_cadastro,
                 lido=bool(ld.get("lido")), filhas_lidas=bool(fd.get("lido")), virada=False, erro="", eventos=eventos,
-                livro_lido=bool(lv.get("lido_em")),
+                livro_lido=bool(lv.get("lido_em")), filhas_erro=str(fd.get("erro") or "").strip(),
                 copia={"oss": oss_etm, "filhas": fil, "ligadas": lig})
 
     def sem_casos(motivo: str) -> Retrato:

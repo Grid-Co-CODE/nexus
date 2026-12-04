@@ -111,6 +111,10 @@ def _linhas(ld: dict, r, especial: str, falhou: bool) -> list[str]:
         out.append(r.erro)
     if not especial and not r.filhas_lidas:
         out.append(FILHAS_LENDO)
+    elif not especial and r.filhas_erro:
+        # R31 da revisão final (04/12/2026): a cópia das filhas que não releu tudo (429, rede) seguia em silêncio, e um
+        # caso podia ficar em Aberto sem a filha nova; a tela segue com a cópia guardada e diz
+        out.append(f"A releitura das OS filhas e das ligadas à mão não veio inteira ({r.filhas_erro}).")
     return out
 
 
@@ -223,11 +227,14 @@ def etm():
         linhas_erro=_linhas(ld, r, especial, falhou), especial_falhou=falhou,
         visao=visao, colunas=colunas, linhas=linhas, conta=conta, parecer=vista.parecer(cartoes), painel=painel,
         contas=_contas(painel, filtros), filtros=filtros, q=q, campos_painel=vista.CAMPOS_PAINEL,
-        etiquetas=_etiquetas(filtros, q, visao), url_limpar=_url({}, q, visao),
+        # o Limpar tudo limpa também a busca, como no Quadro da semana do PCM (R31 da revisão final); o × de cada
+        # etiqueta tira só o filtro dela e mantém a busca
+        etiquetas=_etiquetas(filtros, q, visao), url_limpar=_url({}, "", visao),
         url_quadro=_url(filtros, q, "quadro"), url_lista=_url(filtros, q, "lista"),
         descartados=sum(1 for k in vis if k["estado"] == "des" and k["dias"] <= DIAS_DESCARTADOS),
         url_descartados=_url(dict(filtros, estado={"Descartado"}), q, "lista"), dias_descartados=DIAS_DESCARTADOS,
         filtrado=bool(filtros or q), pode=pode, sem_ligacao=(r.contas or {}).get("sem_ligacao") or 0,
+        sem_hora=(r.contas or {}).get("sem_hora") or 0,     # o passo sem hora legível, fora da dobra (M3 da revisão final)
         nome_estado=fluxo.NOME, dias_resolvido=vista.DIAS_RESOLVIDO, dias_vermelho=vista.DIAS_VERMELHO,
         admin=bool(session.get("admin")),           # o painel do histórico do app de ETM (uma vez, só o administrador)
         # a 1ª leitura em curso recarrega; com o Fracttal recusando (`erro`) a aba esquecida recarregava a página

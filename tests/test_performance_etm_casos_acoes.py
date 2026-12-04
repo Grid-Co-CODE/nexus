@@ -51,12 +51,12 @@ class _BaseFalsa:
 
 
 def _dublar(monkeypatch) -> dict:
-    est = {"os": [], "etms": dict(ETMS), "lido": 1.0, "filhas": {}, "ligadas": {}, "filhas_lido": 1.0,
+    est = {"os": [], "etms": dict(ETMS), "lido": 1.0, "filhas": {}, "ligadas": {}, "filhas_lido": 1.0, "filhas_erro": "",
            "fracttal": {"18500": OS_ZETA}, "base": _BaseFalsa, "pedidos": [], "releituras": []}
     monkeypatch.setattr(leitura, "dados", lambda: {"os": list(est["os"]), "etms": dict(est["etms"]), "usinas": {},
                                                    "lido": est["lido"], "lendo": False, "erro": ""})
     monkeypatch.setattr(filhas, "dados", lambda: {"filhas": dict(est["filhas"]), "ligadas": dict(est["ligadas"]),
-                                                  "lido": est["filhas_lido"], "erro": ""})
+                                                  "lido": est["filhas_lido"], "erro": est["filhas_erro"]})
     monkeypatch.setattr(retrato, "_base", lambda: est["base"]())
 
     def ler_os(folio):

@@ -434,6 +434,45 @@ def test_sem_as_filhas_o_quadro_sai_com_a_linha(tela, cliente):
     assert 'class="q-quadro"' in html and len(_casos(html)) == 9
 
 
+def test_a_releitura_das_filhas_que_falhou_fica_dita_numa_linha(tela, cliente):
+    # R31 da revisão final (04/12/2026): o erro da cópia das filhas ficava só no dado (T5); a tela segue, com a linha
+    # discreta e o ícone na cor do alerta, como a recusa da releitura das OS de ETM
+    _semear()
+    tela["filhas_erro"] = "2 OS não puderam ser relidas; ficou a cópia anterior"
+    html = _html(cliente)
+    linhas = [_texto(x.split("</p>", 1)[0]) for x in html.split('<p class="pcm-conta e-nota" role="status">')[1:]]
+    assert ("A releitura das OS filhas e das ligadas à mão não veio inteira (2 OS não puderam ser relidas; ficou a "
+            "cópia anterior).") in linhas
+    assert 'class="q-quadro"' in html and len(_casos(html)) == 9
+
+
+def test_sem_erro_nas_filhas_nao_ha_linha(tela, cliente):
+    _semear()
+    assert "A releitura das OS filhas" not in _html(cliente)
+
+
+def test_o_passo_sem_hora_e_dito_ao_lado_do_sem_ligacao(tela, cliente):
+    # M3 da revisão final: o passo sem hora legível fica fora da dobra (`casos._passos`, sem hora não há ordem) e a tela
+    # não dizia; agora a explicação do "Sem ligação" conta os dois
+    _semear()
+    tela["os"] = [{"os": "18999", "wid": 999, "status": "Em Processo", "titulo": "Corretiva · ETM", "tipo": "Corretiva",
+                   "usina": "Cliente X - Usina Alfa - MG", "codigo": "ETM 01", "responsavel": "Pessoa A",
+                   "criada_iso": "", "fim_iso": "", "atividade_iso": ""}]
+    texto = _texto(_html(cliente))
+    assert "Sem hora. 1 passo (do Fracttal ou do livro) não tem hora legível e ficou fora da conta" in texto
+    tela["os"] = []
+    assert "Sem hora." not in _texto(_html(cliente))
+
+
+def test_limpar_tudo_tambem_limpa_a_busca(tela, cliente):
+    # paridade com o Quadro da semana do PCM (o `url_limpar` de lá não leva o `q`); o × de cada etiqueta segue com a busca
+    _semear()
+    html = _html(cliente, query_string=[("q", "Alfa"), ("estado", "Aberto")])
+    assert 'id="qf_limpar_tudo" href="/t/performance/etm"' in html
+    chip = html.split('<span class="qf-chip" data-filtro="estado">', 1)[1].split("</span></span>", 1)[0]
+    assert 'href="/t/performance/etm?q=Alfa"' in chip
+
+
 def test_rotas_antigas_sairam(tela, cliente):
     c = _como(cliente, PESSOA_A)
     r = c.post(URL + "/finalizar", json={"usina": "x", "os": ["1"], "comentario": "ok"}, headers=SAME)
