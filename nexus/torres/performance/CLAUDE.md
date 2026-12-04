@@ -357,7 +357,11 @@ data fim de cada uma (o início: o da tarefa; sem ele, o 1º comentário da OS n
 editável); confere tudo antes de escrever (quem pode, o checklist obrigatório respondido, fim depois do início, não no
 futuro, início não antes da criação), fecha as tarefas uma a uma, relê e só conclui sem nenhuma tarefa sem fim; a
 recusa no meio para tudo e diz qual. **Desde 03/12/2026 ele só conclui**: não marca mais o finalizado; concluída a OS, o
-caso anda pela regra (Em conferência quando todas as OS pai do ciclo estão concluídas). O **comentário é opcional e fica
+caso anda pela regra (Em conferência quando todas as OS pai do ciclo estão concluídas). Concluída, a cópia é relida na
+hora: a de ETM pelo `leitura.reler_os`; a pai ligada à mão (que não está na cópia de ETM) pela releitura parcial das
+filhas, só ela e sem carimbar a hora da cópia (`filhas.pedir_releitura(app, [], [nº], carimbar=False)`; M1 da revisão
+final, 04/12/2026: sem isso o caso seguia Em tratamento até a volta dos 30 min). A nota do registro de execução no
+Fracttal é "Concluída pela Performance no Nexus (caso de ETM)". O **comentário é opcional e fica
 só no `nexus_engenharia_os`** (a resposta diz "a OS foi concluída no Fracttal: o comentário fica no Nexus"; escrever a
 nota antes de concluir custaria mais 2 pedidos por clique e deixaria nota numa OS cuja conclusão pode falhar): o campo
 não vê esse comentário no Fracttal (pergunta em aberto para o Levi). Aparece na linha do tempo do caso.
@@ -383,9 +387,12 @@ não vê esse comentário no Fracttal (pergunta em aberto para o Levi). Aparece 
   13/11/2026. Sem o banco dos setores, a Engenharia vem da lista do Quadro da equipe (pelo nome) e a tela diz.
 - **A OS de ETM:** `/t/performance/etm/os/<nº>`, a mesma página da OS do Quadro (`torres/engenharia._pagina_da_os`) com o
   painel **"Caso desta OS"** no lugar de Status e prioridade (03/12/2026, Levi: o diagnóstico e o estado são do caso da
-  usina): o estado do caso, o diagnóstico do ciclo e o link "Abrir o caso" (`/t/performance/etm?caso=<id>`). Sem caso
-  diz "Esta OS ainda não está num caso"; com o retrato fora (a cópia do Fracttal, o livro dos casos ou o cadastro) diz
-  "O caso não respondeu agora", na cor do crítico, e a página segue (`_caso_da_os`, nunca levanta). As marcações de antes
+  usina): o estado do caso, o diagnóstico do ciclo e o link "Abrir o caso" (`/t/performance/etm?caso=<id>`). A OS de
+  antes da virada (só no ciclo 0) diz "Esta OS é de antes dos casos e não entra em nenhum. O caso da usina está em <estado>."
+  e o link do caso da usina, sem o diagnóstico (M5 da revisão final, 04/12/2026: antes caía no caso da usina como se
+  fosse dele). Sem caso diz "Esta OS ainda não está num caso"; com o retrato fora (a cópia do Fracttal, o livro dos
+  casos ou o cadastro) diz "O caso não respondeu agora (...). Recarregue em instantes para ver o caso; o restante da
+  página não depende dele.", na cor do crítico, e a página segue (`_caso_da_os`, nunca levanta). As marcações de antes
   dos casos seguem na linha do tempo da página e contam na Última atualização; também o "Checklist da OS" e os números
   Em aberto e Última atualização. A volta e a troca de responsável voltam para ETMs; a OS que não é de ETM abre a página
   comum.

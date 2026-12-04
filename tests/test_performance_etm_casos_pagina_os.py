@@ -53,12 +53,25 @@ def test_pagina_da_os_sem_caso(casos, cliente):
     assert 'href="/t/performance/etm"' in p and "caso=" not in p
 
 
+def test_a_os_de_antes_da_virada_diz_que_e_de_antes_e_o_estado_do_caso_da_usina(casos, cliente):
+    # M5 da revisão final (04/12/2026): a OS que só está no ciclo 0 (aberta e concluída antes da virada) caía no caso da
+    # usina e a página dizia "Estado do caso: Aberto" como se ela fosse desse caso
+    casos["os"] = [os_("17003", criada="2026-11-15T09:00", status="Concluída", fim="2026-11-18", wid=60003)]
+    livro.gravar_com(lambda antes: [VIRADA, ev("migracao", "2026-11-20T03:00:00Z", usina_id=1, estado_para="abe")])
+    p = _painel(_como(cliente, ANA).get(URL_OS).get_data(as_text=True))
+    texto = " ".join(re.sub(r"<[^>]+>", " ", p).split())
+    assert "Esta OS é de antes dos casos e não entra em nenhum. O caso da usina está em Aberto." in texto
+    assert f'href="/t/performance/etm?caso={livro.caso_id_da_usina(1)}"' in p and "Estado do caso" not in p
+
+
 def test_pagina_da_os_com_o_retrato_fora(casos, cliente):
     casos["lido"] = 0.0
     casos["os"] = []
     r = _como(cliente, ANA).get(URL_OS)
     html = r.get_data(as_text=True)
     assert r.status_code == 200 and "O caso não respondeu agora" in _painel(html)
+    # o texto é para quem usa a página, não para quem a programou (R31 da revisão final: era "A página segue")
+    assert "A página segue" not in html and "o restante da página não depende dele" in _painel(html)
     assert "eg-acomp-aviso" in _painel(html)                    # falha, na cor do crítico: não é espera
     assert "<h2>Checklist da OS</h2>" in html                   # a página segue
 

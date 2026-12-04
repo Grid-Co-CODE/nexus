@@ -1094,8 +1094,9 @@ def _faixa_da_etm(o: dict, est: dict, marcas: dict, agora) -> list[dict]:
 
 def _caso_da_os(folio) -> dict:
     """O caso a que a OS pertence, para o painel "Caso desta OS" da página (spec 6.2). `{"estado": "ok", ...}` com o caso,
-    `{"estado": "sem"}` sem caso e `{"estado": "fora"}` quando o retrato não respondeu (a cópia do Fracttal, o livro ou o
-    cadastro): sem ele não se sabe se há caso, e dizer "sem caso" seria inventar. Nunca levanta: a página da OS segue."""
+    `{"estado": "antes", ...}` para a OS de antes da virada (só no ciclo 0) com o caso da usina, `{"estado": "sem"}` sem
+    caso e `{"estado": "fora"}` quando o retrato não respondeu (a cópia do Fracttal, o livro ou o cadastro): sem ele não
+    se sabe se há caso, e dizer "sem caso" seria inventar. Nunca levanta: a página da OS segue."""
     import logging
     from ...performance.etm import fluxo, marcas as M, retrato as RT
     try:
@@ -1105,7 +1106,13 @@ def _caso_da_os(folio) -> dict:
         c = RT.caso_da_os(r, folio)
         if c is None:
             return {"estado": "sem"}
-        return {"estado": "ok", "situacao": fluxo.NOME.get(c.estado, c.estado),
+        # a OS que só está no ciclo 0 (aberta e encerrada antes da virada) cai no caso da usina pelo `caso_da_os`, mas não
+        # é dele: a página diz que é de antes e o estado do caso da usina, sem o diagnóstico do ciclo (M5 da revisão
+        # final, 04/12/2026: dizia "Estado do caso: Aberto" como se ela fosse desse caso)
+        f = str(folio or "").strip()
+        no_caso = any(f in cic.pais or any(f in fs for fs in cic.filhas.values()) for cic in c.ciclos)
+        antes = not no_caso and any(str(p.get("os") or "") == f for p in c.antes)
+        return {"estado": "antes" if antes else "ok", "situacao": fluxo.NOME.get(c.estado, c.estado),
                 "diagnostico": M.nome(M.DIAGNOSTICOS, c.atual.diagnostico_id) or "",
                 "usina": (r.usina(c.usina_id) or {}).get("usina") or "",
                 "caso_id": c.caso_id}

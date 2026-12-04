@@ -14,7 +14,9 @@ as MESMAS funções do card da OS do OS Creator:
   comentário, o checklist obrigatório respondido, a data fim de cada tarefa sem fim, fim depois do início e não no
   futuro); lança o registro de execução de cada tarefa sem fim (`registrar_execucao`, o "fazer a tarefa" do card), relê a OS
   e só conclui (`concluir_os_checado`, com a reconferência da data fim) se nenhuma tarefa ficou sem fim. Concluída no
-  Fracttal, a OS é finalizada pela Performance no Nexus, com o comentário na linha do tempo.
+  Fracttal, a cópia é relida (a de ETM pelo `reler_os`; a pai ligada à mão, que não é de ETM, pela releitura parcial das
+  filhas) e o comentário, quando veio, vai à linha do tempo. Desde os casos (03/12/2026) o Concluir NÃO finaliza: o caso
+  anda pela regra (todas as OS pai concluídas -> Em conferência).
 A tarefa que já tem fim não é mexida. Parou no meio (o Fracttal recusou uma tarefa): as de antes ficam com o fim, a OS NÃO é
 concluída, e a resposta diz qual parou.
 """
@@ -28,7 +30,8 @@ from ...prefixo import na_raiz
 from .ponte import bp_raiz, clone, sessao_do_os, _trava_da_os
 
 BRT = timezone(timedelta(hours=-3))
-NOTA_EXECUCAO = "Concluída pela Performance no Nexus (Finalizar da ETM)"
+# a nota do registro de execução no Fracttal (o "Finalizar da ETM" saiu com os casos, 03/12/2026)
+NOTA_EXECUCAO = "Concluída pela Performance no Nexus (caso de ETM)"
 FOLGA_FUTURO = timedelta(minutes=5)          # o relógio da máquina de quem preenche pode estar uns minutos à frente
 VOLTA = "/t/performance/etm"
 NOTA_COMENTARIO = "a OS foi concluída no Fracttal: o comentário fica no Nexus"
@@ -202,6 +205,13 @@ def etm_concluir(wid: int):
     avisos = []
     try:
         ETM.reler_os(folio)
+        # a pai ligada à mão (a que não é de ETM) só a cópia das filhas lê, de 30 em 30 min: sem a releitura parcial dela
+        # o caso seguia Em tratamento meia hora depois do Concluir (M1 da revisão final, 04/12/2026). Só ela, sem
+        # carimbar a hora da cópia inteira (`filhas.reler`). A OS que não é de ETM só chega aqui pelo Concluir da gaveta,
+        # que só existe para as pai do caso
+        if folio not in {str(x.get("os") or "") for x in ETM.dados().get("os") or []}:
+            from ...performance.etm import filhas
+            filhas.pedir_releitura(app, [], [folio], carimbar=False)
     except Exception:            # noqa: BLE001 — a cópia se acerta na próxima leitura
         avisos.append("a tela se atualiza na próxima leitura")
     if texto:

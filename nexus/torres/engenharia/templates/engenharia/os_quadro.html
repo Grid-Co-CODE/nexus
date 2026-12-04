@@ -109,11 +109,16 @@
           <dt>Estado do caso</dt><dd>{{ cs.situacao }}</dd>
           <dt>Diagnóstico</dt><dd>{{ cs.diagnostico or '—' }}</dd></dl>
         <p class="eg-dica"><a href="{{ url_for('torre_performance.etm', caso=cs.caso_id) }}">Abrir o caso</a> no quadro das ETMs.</p>
+        {% elif cs.estado == 'antes' %}
+        {# a OS de antes da virada (só no ciclo 0): não é do caso, que a página diria dela (M5 da revisão final) #}
+        <p class="eg-vazio-l">Esta OS é de antes dos casos e não entra em nenhum. O caso da usina está em
+          {{ cs.situacao }}.</p>
+        <p class="eg-dica"><a href="{{ url_for('torre_performance.etm', caso=cs.caso_id) }}">Abrir o caso</a> da usina no quadro das ETMs.</p>
         {% elif cs.estado == 'sem' %}
         <p class="eg-vazio-l">Esta OS ainda não está num caso.</p>
         <p class="eg-dica"><a href="{{ url_for('torre_performance.etm') }}">Abrir as ETMs</a></p>
         {% else %}
-        <p class="eg-acomp-aviso" role="status">O caso não respondeu agora (a leitura do Fracttal, o livro dos casos ou o cadastro). A página segue; recarregue em instantes.</p>
+        <p class="eg-acomp-aviso" role="status">O caso não respondeu agora (a leitura do Fracttal, o livro dos casos ou o cadastro). Recarregue em instantes para ver o caso; o restante da página não depende dele.</p>
         {% endif %}
       </section>
       {% elif ch_ok %}

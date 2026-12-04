@@ -344,6 +344,10 @@ def concluir(app, monkeypatch):
     monkeypatch.setattr(EC, "clone", lambda app: None)
     monkeypatch.setattr(EC, "_primeiro_comentario", lambda wid: None)
     monkeypatch.setattr(E, "reler_os", lambda f: True)
+    from nexus.performance.etm import filhas
+    estado["releituras"] = []
+    monkeypatch.setattr(filhas, "pedir_releitura", lambda app, pais, ligadas, carimbar=True:
+                        estado["releituras"].append((pais, ligadas, carimbar)))
     monkeypatch.setattr(M, "marcar", lambda *a, **k: estado["marcas"].append(a[1]) or {"aviso": "ok"})
     monkeypatch.setattr(O, "registrar_comentario", lambda os_, texto, *a, **k: estado["comentarios"].append(texto))
     monkeypatch.setattr(ST, "acesso", lambda: {"tudo": False, "telas": {"performance/etm"},
@@ -402,6 +406,22 @@ def test_concluir_nao_marca_finalizado(concluir, cliente):
     corpo = {"folio": "7", "comentario": "ok", "tarefas": [{"id": 1, "inicio": "2026-11-21T08:00", "fim": "2026-11-21T09:30"}]}
     r = _como(cliente, ANA).post(URL_CONC, json=corpo, headers=SAME)
     assert r.status_code == 200 and api.concluida is True and concluir["marcas"] == []
+
+
+def test_concluir_a_pai_ligada_a_mao_rele_so_ela_na_copia_das_filhas(concluir, cliente, monkeypatch):
+    # M1 da revisão final (04/12/2026): a pai ligada à mão (não é de ETM) só a cópia das filhas lê, de 30 em 30 min; sem
+    # a releitura parcial dela, o caso seguia Em tratamento meia hora depois do Concluir. A de ETM vem pelo `reler_os`
+    from test_engenharia_acompanhamento import ANA, SAME, _como
+    corpo = {"folio": "7", "tarefas": [{"id": 1, "inicio": "2026-11-21T08:00", "fim": "2026-11-21T09:30"}]}
+    monkeypatch.setattr(E, "dados", lambda: {"os": [{"os": "8"}], "lido": 1.0})       # a 7 não está na cópia de ETM
+    concluir["instalar"](_ApiFalsa([{"id": 1, "titulo": "Limpar", "inicio": "", "fim": ""}]))
+    assert _como(cliente, ANA).post(URL_CONC, json=corpo, headers=SAME).status_code == 200
+    assert concluir["releituras"] == [([], ["7"], False)]          # só ela, sem carimbar a hora da cópia inteira
+    concluir["releituras"].clear()
+    monkeypatch.setattr(E, "dados", lambda: {"os": [{"os": "7"}], "lido": 1.0})       # a 7 é de ETM
+    concluir["instalar"](_ApiFalsa([{"id": 1, "titulo": "Limpar", "inicio": "", "fim": ""}]))
+    assert _como(cliente, ANA).post(URL_CONC, json=corpo, headers=SAME).status_code == 200
+    assert concluir["releituras"] == []
 
 
 def test_concluir_sem_comentario_vale(concluir, cliente):
