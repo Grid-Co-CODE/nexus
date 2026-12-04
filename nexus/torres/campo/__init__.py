@@ -967,6 +967,11 @@ def responsaveis_pt(numero):
     ativo = request.args.get("ativo")
     volta = request.args.get("volta") or ""
     volta = volta if volta.startswith("/t/campo/") and not volta.startswith("//") else ""
+    if request.headers.get("Sec-Fetch-Dest") == "document":
+        # aberto como página (o Voltar de um card antigo, o histórico, um link copiado), o pedaço sai cru, sem a moldura
+        # nem o estilo (04/12/2026, o print de dois supervisores): a página inteira da PT é o card de assinar
+        args = {"ativo": ativo} if ativo is not None else {}
+        return redirect(url_for("torre_campo.pt_assinar", numero=numero, de=volta or None, **args))
     leitura = visao.pts()
     p = visao.pt(numero, ativo) if not leitura.erro else None
     nexus, erro_nexus, recusa_app = None, "", ""

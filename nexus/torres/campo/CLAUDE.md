@@ -939,7 +939,10 @@ Campo. Conta em `nexus/campo/responsaveis.py`.
     Fracttal; o `volta` (só /t/campo/) traz de volta à Visão com os filtros. A página do Nexus não abre em iframe
     (`base.html` sai do iframe): por isso o pedaço de página, e o script da tela busca a assinatura e quem assina. É o
     mesmo card que o Levi pediu de novo em 18/10/2026 ("Em PT, quando tiver, quero a mesma solução do card com blur para
-    a pessoa conseguir assinar a PT alí mesmo!"): De acordo e Não autorizo, com o login do Fracttal.
+    a pessoa conseguir assinar a PT alí mesmo!"): De acordo e Não autorizo, com o login do Fracttal. Desde 26/11/2026 o
+    De acordo é o card de assinar (`pt_assinar`, com o desenho) e o `de` dele é o `volta`, nunca o endereço do pedaço; e
+    o pedaço pedido como página (`Sec-Fetch-Dest: document`) vira esse card. O caso (04/12/2026): o Voltar do card
+    depois de assinar abria o pedaço cru, sem moldura nem estilo, e dois supervisores mandaram o print.
   - **Ronda e Limpeza** (Levi, 18/10/2026: "Deixe a informação da última ronda apenas em limpeza pois está redundante";
     "ao clicar na última ronda aparece um card sobreposto sobre a tela com um blur de fundo mostrando como foi a última
     ronda, fotos, data, quem fez"): a data da ronda aparece uma vez só. Se a leitura da Limpeza é da última ronda, a

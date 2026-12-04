@@ -53,3 +53,24 @@ def test_a_lista_do_celular_mostra_o_salvo_ao_voltar(app, com_responsavel):
     c.post("/os/_nexus/pt/PT-1/decidir", data={"decisao": "de_acordo", "assinatura_png": ASSINATURA_PNG,
                                                "codigo": "THPN-ALT100-INVR1", "volta": "/t/campo/pt/assinar"})
     assert "De acordo da PT-1 salvo." in c.get("/t/campo/pt/assinar").get_data(as_text=True)
+
+
+# a janela da PT na Visão do responsável (04/12/2026, o print de dois supervisores): o Voltar do card, depois de assinar,
+# abria o pedaço da janela cru, sem a moldura nem o estilo, porque o `de` era o endereço do pedaço
+JANELA = "/t/campo/responsaveis/pt/PT-1?ativo=THPN-ALT100-INVR1&volta=" + quote("/t/campo/responsaveis?u=1", safe="")
+
+
+def test_o_assinar_da_janela_volta_para_a_visao_do_responsavel(app, com_responsavel):
+    html = _sessao(app, RESP, "Responsável Exemplo").get(JANELA).get_data(as_text=True)
+    assert f"{CARD}&amp;de=/t/campo/responsaveis?u%3D1" in html
+    assert "de=/t/campo/responsaveis/pt" not in html and "de=%2Ft%2Fcampo%2Fresponsaveis%2Fpt" not in html
+
+
+def test_a_janela_aberta_como_pagina_vira_o_card(app, com_responsavel):
+    c = _sessao(app, RESP, "Responsável Exemplo")
+    r = c.get(JANELA, headers={"Sec-Fetch-Dest": "document"})
+    assert r.status_code == 302
+    assert r.headers["Location"].startswith("/t/campo/pt/PT-1/assinar?")
+    assert "ativo=THPN-ALT100-INVR1" in r.headers["Location"] and "de=/t/campo/responsaveis?u%3D1" in r.headers["Location"]
+    # pelo fetch da janela, o pedaço segue
+    assert c.get(JANELA, headers={"Sec-Fetch-Dest": "empty"}).status_code == 200

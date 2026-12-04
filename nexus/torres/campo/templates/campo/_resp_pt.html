@@ -63,8 +63,11 @@
       <label class="gc-rotulo" for="cr-motivo">Motivo <span class="mudo">(obrigatório para Não autorizo; o técnico lê)</span></label>
       <textarea class="gc-campo" id="cr-motivo" name="motivo" rows="3" maxlength="400"></textarea>
       <div class="cn-botoes">
-        {# o De acordo pede a assinatura desenhada desde 26/11/2026: ele mora no card de assinar, com o quadro (campo/pt_desenho.py); aqui fica o Não autorizo, que pede o motivo #}
-        <a class="gc-btn gc-btn--primario" href="{{ url_for('torre_campo.pt_assinar', numero=p.numero, ativo=p.codigo or '', de=request.full_path.rstrip('?')) }}">Assinar o De acordo</a>
+        {# o De acordo pede a assinatura desenhada desde 26/11/2026: ele mora no card de assinar, com o quadro (campo/pt_desenho.py); aqui fica o Não autorizo, que pede o motivo.
+           O `de` é a Visão do responsável (o `volta`), nunca o endereço deste pedaço: o `request.full_path` daqui é o da
+           janela, e o Voltar do card abria o pedaço cru, sem a moldura nem o estilo (04/12/2026, o print de dois
+           supervisores depois de assinar) #}
+        <a class="gc-btn gc-btn--primario" href="{{ url_for('torre_campo.pt_assinar', numero=p.numero, ativo=p.codigo or '', de=volta or none) }}">Assinar o De acordo</a>
         <button class="gc-btn gc-btn--contorno cn-btn-negar" type="submit" name="decisao" value="negada">Não autorizo</button>
       </div>
     </form>
