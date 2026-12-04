@@ -93,14 +93,18 @@ def sugestao(assets: list, args) -> dict:
     o da OS original, a pessoa pode até mudar o ativo mas sai como aquela OS como OS pai") e o Criar OS do zero pelo
     "Criar OS" dela (25/10/2026: "Fará os mesmos preenchimentos automáticos que já faz na solicitação"). O ativo que o
     catálogo não tem e a OS pai torta ficam de fora (o criar recusa a torta de qualquer jeito); sem nada no endereço, a
-    tela abre como sempre."""
+    tela abre como sempre.
+
+    `observacao` (Levi, 03/12/2026: o caso de ETM abre a OS com o problema já escrito): o texto do endereço em uma linha,
+    até 1000 caracteres; a Nova solicitação, que usa esta mesma função, não manda e segue como sempre."""
     onde = onde_do_ativo(assets, args.get("ativo"))
     pai = str(args.get("os_pai") or "").strip()
     folio = str(args.get("os_pai_folio") or "").strip()
     ok_pai = pai.isdigit() and folio.isdigit()
     return {"cliente": onde["cliente"] if onde else "", "usina": onde["usina"] if onde else "",
             "ativo": onde["code"] if onde else "", "os_pai": pai if ok_pai else "", "os_pai_folio": folio if ok_pai else "",
-            "data": data_sugerida(args.get("data"))}
+            "data": data_sugerida(args.get("data")),
+            "observacao": " ".join(str(args.get("observacao") or "").split())[:1000]}
 
 
 def data_sugerida(texto) -> str:

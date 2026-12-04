@@ -566,6 +566,8 @@
     const s = $('sug') ? $('sug').dataset : {};
     // a OS do Quadro da equipe já vem escolhida como OS pai no Passo 1 (a pessoa troca ou apaga)
     if (s.sugOsPai && s.sugOsPaiFolio) { ospaiSel = {id: Number(s.sugOsPai), folio: s.sugOsPaiFolio}; ospaiIn.value = s.sugOsPaiFolio; }
+    // o caso de ETM chega com o problema escrito (03/12/2026); só entra no campo vazio, a pessoa pode já ter digitado
+    if (s.sugObservacao && !$('obs').value.trim()) $('obs').value = s.sugObservacao;
     if (!s.sugCliente || !s.sugUsina) return;
     cbCli.value = s.sugCliente;
     if (cbCli.value !== s.sugCliente) return;

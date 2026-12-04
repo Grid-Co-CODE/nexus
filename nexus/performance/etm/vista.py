@@ -6,6 +6,7 @@ Os dias são sempre os de Brasília (regra 7): um `mudou_em` de 01:30 UTC de 04/
 chamador passa. Sem robô nesta entrega, o sinal sai da origem e do estado; a entrega 2 troca pela régua.
 """
 import unicodedata
+from urllib.parse import urlencode
 from datetime import date, datetime, timedelta, timezone
 
 from markupsafe import escape
@@ -216,3 +217,15 @@ def painel(cartoes: list[dict], filtros: dict[str, set[str]], q: str) -> dict:
     indice = {c: {v: i for i, v in enumerate(lst)} for c, lst in valores.items()}
     return {"campos": campos, "valores": valores,
             "linhas": [[indice[c].get(valor(k, c), -1) for c in campos] for k in linhas], "fora": []}
+
+
+def criar_os_url(etm_codigo: str, observacao: str, pai: dict | None = None) -> str:
+    """O endereço do Criar OS aberto com o ETM, o problema escrito e, se há, a OS pai (Levi, 03/12/2026: o caso de ETM
+    abre a OS com o sinal já escrito). Passa pelo `/os/_nexus/ir`, que leva a consulta inteira para a tela; o
+    `/os/_nexus/criar` corta tudo menos o `ativo` e perderia a observação."""
+    # importado aqui: o `na_raiz` pede o Flask, e este módulo é puro e testável sem ele
+    from ...prefixo import na_raiz
+    q = {"ativo": etm_codigo, "observacao": observacao}
+    if pai:
+        q.update({"os_pai": pai["wid"], "os_pai_folio": pai["os"]})
+    return na_raiz("/os/_nexus/ir") + "?" + urlencode({"url": "/os/tradicional?" + urlencode(q)})

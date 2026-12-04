@@ -13,7 +13,7 @@
      ativo dela marcado, a data do incidente dela e ela como OS pai no Passo 1, ao lado das datas desde 26/10/2026
      (`tradicional_web.sugestao`, a mesma da Nova solicitação); a pessoa pode trocar tudo #}
   {% set sug = sugestao or {} %}
-  <div id="sug" hidden data-sug-cliente="{{ sug.cliente or '' }}" data-sug-usina="{{ sug.usina or '' }}" data-sug-ativo="{{ sug.ativo or '' }}" data-sug-os-pai="{{ sug.os_pai or '' }}" data-sug-os-pai-folio="{{ sug.os_pai_folio or '' }}"></div>
+  <div id="sug" hidden data-sug-cliente="{{ sug.cliente or '' }}" data-sug-usina="{{ sug.usina or '' }}" data-sug-ativo="{{ sug.ativo or '' }}" data-sug-os-pai="{{ sug.os_pai or '' }}" data-sug-os-pai-folio="{{ sug.os_pai_folio or '' }}"{% if sug.observacao %} data-sug-observacao="{{ sug.observacao }}"{% endif %}></div>
   <div class="os-topo-linha">
     <a class="os-btn secondary os-voltar" href="/os/">← Voltar</a>
     <span class="trad-clonar-lbl">Clonar OS nº</span>
