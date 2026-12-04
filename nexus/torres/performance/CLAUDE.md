@@ -279,7 +279,9 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   (a lista `dim_diagnostico_etm`, agora do ciclo), `comentar`, `resolver`, `reabrir` e `mover`. Cada ação decide sobre o
   estado FRESCO (o livro relido dentro da trava): a que não vale mais recusa sem gravar (o 2º Reabrir de um duplo clique
   acha o caso já em Aberto). O arrastar que partiu de uma coluna que o caso já deixou é 409 ("a página vai recarregar");
-  o 409 com `janela` abre o Confirmar ou o Resolver. A OS do Ligar é conferida no Fracttal antes da trava (um pedido do
+  o 409 com `janela` abre o Confirmar ou o Resolver. O 409 na escrita é a ÚNICA defesa contra a página velha: aceito, o
+  mover (e o Confirmar ligando a OS) vale na dobra mesmo que um fato do Fracttal chegue depois (à mão vale sempre, spec
+  4.2; I2/R27 da revisão final, regra em `nexus/performance/CLAUDE.md`, "A dobra"). A OS do Ligar é conferida no Fracttal antes da trava (um pedido do
   clique; a que já está numa cópia não gasta pedido).
 - **As janelas** (`etm.html`, uma `<dialog>` cada): Confirmar, Resolver, Apontar problema, o campo único (Ligar outra OS,
   a ETM, Diagnóstico, Reabrir), Concluir no Fracttal e Nova demanda. O Mover para fica na gaveta, para quem não arrasta
