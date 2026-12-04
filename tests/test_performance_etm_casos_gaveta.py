@@ -12,8 +12,10 @@ import subprocess
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
+import requests
 
 from etm_casos_apoio import ev, os_
 from test_engenharia_acompanhamento import _como
@@ -77,6 +79,15 @@ def _tipos(uid):
     return [e["evento"] for e in livro._reler()["eventos"] if AC._int(e.get("usina_id")) == uid]
 
 
+def _criar_os(url: str) -> dict:
+    """Os campos do Criar OS dentro do `/os/_nexus/ir` (o `url` dele leva a tela tradicional com a consulta inteira)."""
+    fora = urlsplit(url)
+    assert fora.path.endswith("/os/_nexus/ir")
+    dentro = urlsplit(parse_qs(fora.query)["url"][0])
+    assert dentro.path == "/os/tradicional"
+    return {k: v[0] for k, v in parse_qs(dentro.query).items()}
+
+
 # ── o JSON da gaveta ──────────────────────────────────────────────────────────────────────────────────────────────────
 def test_o_json_da_gaveta_traz_o_caso_as_os_e_o_que_a_pessoa_pode(mesa, cliente):
     _em_tratamento(mesa)
@@ -101,8 +112,13 @@ def test_o_json_da_gaveta_traz_o_caso_as_os_e_o_que_a_pessoa_pode(mesa, cliente)
     assert [(c["valor"], c["rotulo"]) for c in g["comentar_em"]] == [
         ("caso", "O caso (sem OS)"), ("501", "OS 18431"), ("601", "OS 18450"), ("777", "OS 18500")]
     assert g["diagnosticos"] == [[1, "Falha de Equipamento"], [2, "Falha de Comunicação"], [3, "Sujidade"], [4, "Outro"]]
-    assert "ativo=ALF100-ESTM1" in json.dumps(g["criar_os"]["pai"]) or "ALF100-ESTM1" in g["criar_os"]["pai"]
-    assert set(g["criar_os"]["filha"]) == {"18431"} and "os_pai" in g["criar_os"]["filha"]["18431"]
+    # o Criar OS já preenchido (plano: "Caso de ETM · {usina}: {frase}" e "Caso de ETM · {usina} · filha da OS {nº}"); a
+    # Alfa não tem apontado no ciclo, então a da pai vai sem a frase
+    assert _criar_os(g["criar_os"]["pai"]) == {"ativo": "ALF100-ESTM1", "observacao": "Caso de ETM · Usina Alfa"}
+    assert set(g["criar_os"]["filha"]) == {"18431"}
+    assert _criar_os(g["criar_os"]["filha"]["18431"]) == {
+        "ativo": "ALF100-ESTM1", "observacao": "Caso de ETM · Usina Alfa · filha da OS 18431", "os_pai": "501",
+        "os_pai_folio": "18431"}
     assert g["erros"] == {} and g["demanda_usina"] == ALFA
 
 
@@ -244,8 +260,16 @@ def test_o_confirmar_abrindo_a_os_devolve_o_criar_os(mesa, cliente):
     r = _post(cliente, 2, {"acao": "confirmar", "modo": "abrir", "etm": "bet200-estm2"})
     assert r.status_code == 200
     j = r.get_json()
-    assert "/os/_nexus/ir?" in j["ir"] and "BET200-ESTM2" in j["ir"] and j["mensagem"].startswith("Caso confirmado")
+    assert j["mensagem"].startswith("Caso confirmado")
+    assert _criar_os(j["ir"]) == {"ativo": "BET200-ESTM2", "observacao": "Caso de ETM · Usina Beta: Sem leitura desde segunda"}
     assert _tipos(2) == ["apontado", "confirmado", "etm_escolhida"]
+    # a gaveta do caso confirmado (sem OS ainda) oferece a mesma OS pai, com a mesma observação, e a filha só com a pai
+    livro.limpar()
+    g = _gaveta(cliente, 2).get_json()
+    assert g["estado"] == "abe" and g["oss"] == []
+    assert _criar_os(g["criar_os"]["pai"]) == {"ativo": "BET200-ESTM2",
+                                               "observacao": "Caso de ETM · Usina Beta: Sem leitura desde segunda"}
+    assert g["criar_os"]["filha"] == {}
 
 
 def test_post_de_fora_do_setor_e_403_menos_comentar(mesa, cliente):
@@ -290,6 +314,32 @@ def test_o_livro_que_nao_grava_e_503_com_a_frase(mesa, cliente, monkeypatch):
     assert r.get_json()["erro"].startswith("O livro dos casos não respondeu agora") and "tente de novo" in r.get_json()["erro"]
     r = _como(cliente, PESSOA_A).post(f"{URL}/apontar", json={"usina_id": 2, "texto": "Sem sinal"}, headers=SAME)
     assert r.status_code == 503 and r.get_json()["erro"].startswith("O livro dos casos não respondeu agora")
+
+    def rede(faz):
+        raise requests.ConnectionError("o banco não atendeu")
+    monkeypatch.setattr(livro, "gravar_com", rede)
+    r = _post(cliente, 1, {"acao": "comentar", "texto": "oi"})
+    assert r.status_code == 503 and r.get_json()["erro"] == (
+        "O livro dos casos não respondeu agora (ConnectionError); tente de novo em instantes.")
+
+
+def test_o_erro_do_nexus_nao_culpa_o_livro(mesa, cliente, monkeypatch, caplog):
+    # R22 (revisão da Task 11): um bug nosso (o KeyError dentro de uma regra) não vira "o livro não respondeu, tente de
+    # novo": a pessoa lê um texto neutro em JSON (500, nunca o traceback) e o registro guarda o traceback
+    mesa["os"] = [OS_ALFA]
+
+    def bug(faz):
+        raise KeyError("estado_para")
+    monkeypatch.setattr(livro, "gravar_com", bug)
+    caplog.set_level("ERROR")
+    for r in (_post(cliente, 1, {"acao": "comentar", "texto": "oi"}),
+              _como(cliente, PESSOA_A).post(f"{URL}/apontar", json={"usina_id": 2, "texto": "Sem sinal"}, headers=SAME)):
+        assert r.status_code == 500 and r.is_json
+        assert r.get_json() == {"erro": "Não deu para fazer isso agora por um erro do Nexus; a equipe foi avisada pelo "
+                                        "registro."}
+        assert "Traceback" not in r.get_data(as_text=True) and "KeyError" not in r.get_data(as_text=True)
+    falhas = [x for x in caplog.records if x.exc_info and x.exc_info[0] is KeyError]
+    assert len(falhas) == 2
 
 
 def test_apontar_pela_rota(mesa, cliente):

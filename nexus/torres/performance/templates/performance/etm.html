@@ -60,7 +60,7 @@
              aria-label="Buscar" enterkeyhint="search"></label>
     <button type="button" class="qf-btn" id="qf_botao" aria-haspopup="dialog" aria-expanded="false" aria-controls="qf_painel"><i class="ph ph-funnel-simple" aria-hidden="true"></i>Filtros<span class="qf-badge" id="qf_n"{% if not etiquetas %} hidden{% endif %}>{{ etiquetas|length }}</span></button>
     <span class="e-dir">
-      <span class="e-seg" role="group" aria-label="Ver como"><a href="{{ url_quadro }}"{% if visao == 'quadro' %} aria-current="page"{% endif %}><i class="ph ph-kanban" aria-hidden="true"></i>Quadro</a><a href="{{ url_lista }}"{% if visao == 'lista' %} aria-current="page"{% endif %}><i class="ph ph-list" aria-hidden="true"></i>Lista</a></span>
+      <span class="e-seg" role="group" aria-label="Ver como"><a href="{{ url_quadro|na_raiz }}"{% if visao == 'quadro' %} aria-current="page"{% endif %}><i class="ph ph-kanban" aria-hidden="true"></i>Quadro</a><a href="{{ url_lista|na_raiz }}"{% if visao == 'lista' %} aria-current="page"{% endif %}><i class="ph ph-list" aria-hidden="true"></i>Lista</a></span>
       <button class="gc-btn gc-btn--contorno" type="button" id="bt-apontar"><i class="ph ph-flag" aria-hidden="true"></i>Apontar problema</button>
     </span>
     <div class="qf-veu" id="qf_veu" hidden></div>
@@ -97,8 +97,8 @@
     </div>
   </div>
   <div class="qf-etiquetas" id="qf_etiquetas" role="group" aria-label="Filtros aplicados"{% if not etiquetas %} hidden{% endif %}>
-    {% for e in etiquetas %}<span class="qf-chip" data-filtro="{{ e.campo }}"><i>{{ e.rot }}</i> <span class="qf-chip-v" title="{{ e.todos }}">{{ e.texto }}</span><a class="qf-chip-x" href="{{ e.href }}" aria-label="Tirar o filtro {{ e.rot }}: {{ e.texto }}"><i class="ph ph-x" aria-hidden="true"></i></a></span>
-    {% endfor %}<a class="qf-link" id="qf_limpar_tudo" href="{{ url_limpar }}">Limpar tudo</a>
+    {% for e in etiquetas %}<span class="qf-chip" data-filtro="{{ e.campo }}"><i>{{ e.rot }}</i> <span class="qf-chip-v" title="{{ e.todos }}">{{ e.texto }}</span><a class="qf-chip-x" href="{{ e.href|na_raiz }}" aria-label="Tirar o filtro {{ e.rot }}: {{ e.texto }}"><i class="ph ph-x" aria-hidden="true"></i></a></span>
+    {% endfor %}<a class="qf-link" id="qf_limpar_tudo" href="{{ url_limpar|na_raiz }}">Limpar tudo</a>
   </div>
   <p class="pcm-conta q-conta" id="conta">{{ conta|safe }}</p>
 </form>
@@ -140,7 +140,7 @@
       {% for k in c.cartoes %}{{ cartao(k) }}{% else %}
         <p class="q-vazio">{{ 'Nenhum caso com esses filtros.' if filtrado else 'Nenhum caso.' }}</p>
       {% endfor %}
-      {% if c.id == 'sug' and descartados %}<a class="q-mais" href="{{ url_descartados }}">{{ descartados }} {{ 'descartado' if descartados == 1 else 'descartados' }} em {{ dias_descartados }} dias · ver na lista</a>{% endif %}
+      {% if c.id == 'sug' and descartados %}<a class="q-mais" href="{{ url_descartados|na_raiz }}">{{ descartados }} {{ 'descartado' if descartados == 1 else 'descartados' }} em {{ dias_descartados }} dias · ver na lista</a>{% endif %}
       </div>
     </section>
   {% endfor %}

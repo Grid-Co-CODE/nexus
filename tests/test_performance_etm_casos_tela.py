@@ -205,6 +205,21 @@ def test_filtro_pela_url(tela, cliente):
     assert "descartado em 30 dias" not in html
 
 
+def test_os_links_dos_filtros_seguem_o_prefixo_uma_vez_so(tela, cliente):
+    # R21 (revisão da Task 11): os links da tela (Quadro/Lista, o × da etiqueta, Limpar tudo, os descartados) saem do
+    # `_url` sem o prefixo e passam pelo `|na_raiz` no template; debaixo do /nexus, ele entra uma vez só
+    _semear()
+    for raiz in ("", "/nexus"):
+        html = _html(cliente, query_string=[("estado", "Aberto")], base_url="http://localhost" + raiz)
+        assert f'href="{raiz}/t/performance/etm?estado=Aberto"' in html                        # Quadro
+        assert f'href="{raiz}/t/performance/etm?estado=Aberto&amp;visao=lista"' in html        # Lista
+        chip = html.split('<span class="qf-chip" data-filtro="estado">', 1)[1].split("</span></span>", 1)[0]
+        assert f'href="{raiz}/t/performance/etm"' in chip                                      # o × da etiqueta
+        assert f'id="qf_limpar_tudo" href="{raiz}/t/performance/etm"' in html
+        assert "/nexus/nexus" not in html
+    pe = re.search(r'<a class="q-mais" href="([^"]+)">', _html(cliente, base_url="http://localhost/nexus"))
+    assert pe and pe[1].startswith("/nexus/t/performance/etm?estado=Descartado")
+
 def test_lista_tem_descartados_e_resolvidos_antigos(tela, cliente):
     _semear()
     quadro = _html(cliente)

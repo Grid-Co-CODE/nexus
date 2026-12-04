@@ -145,14 +145,18 @@ def _linhas(ld: dict, r, especial: str, falhou: bool) -> list[str]:
 
 
 def _url(filtros: dict, q: str = "", visao: str = "quadro") -> str:
-    """O endereço da tela com estes filtros, repetidos como no Quadro do PCM (`estado=Aberto&estado=Em tratamento`)."""
+    """O endereço da tela com estes filtros, repetidos como no Quadro do PCM (`estado=Aberto&estado=Em tratamento`). SEM
+    o prefixo: o template o põe pelo `|na_raiz`, como no Quadro do PCM (revisão da Task 11, R21: o `href="{{ url }}"` cru
+    não mostra ao varredor do `test_prefixo` de onde o prefixo vem, e um `|na_raiz` sobre o `url_for` dependeria de ele
+    reconhecer o prefixo já posto)."""
     from ...performance.etm import vista
+    from ...prefixo import sem_raiz
     pares = [("q", q)] if q else []
     for campo, *_ in vista.CAMPOS_PAINEL:
         pares += [(campo, v) for v in sorted(filtros.get(campo) or (), key=vista._norm)]
     if visao == "lista":
         pares.append(("visao", "lista"))
-    base = url_for("torre_performance.etm")
+    base = sem_raiz(url_for("torre_performance.etm"))
     return base + ("?" + urlencode(pares) if pares else "")
 
 
@@ -287,7 +291,28 @@ def _usinas_do_apontar(r) -> list[dict]:
 # retrato, os textos do caso e as quatro fontes da linha do tempo, cada uma com o seu prazo); nada dela lê o Fracttal (a
 # cota de 200 por minuto é da empresa inteira): a OS do "Ligar" é conferida pelas `acoes`, no clique de quem liga.
 LIVRO_FORA = "O livro dos casos não respondeu agora ({}); tente de novo em instantes."
+ERRO_DO_NEXUS = "Não deu para fazer isso agora por um erro do Nexus; a equipe foi avisada pelo registro."
 OUTRO_SITE = "Pedido de outro site: nada foi gravado."
+
+
+def _livro_fora(e: Exception) -> bool:
+    """O banco recusou a gravação (`GravacaoRecusada`, a releitura incompleta) ou não respondeu (a rede): nada foi gravado e
+    tentar de novo resolve. O resto é bug nosso (revisão da Task 11: um KeyError numa regra chegava à pessoa como "o livro
+    não respondeu, tente de novo", e ela tentaria para sempre)."""
+    import requests
+
+    from ...dados import livros
+    return isinstance(e, (livros.GravacaoErro, livros.LeituraIncompleta, ConnectionError, TimeoutError,
+                          requests.RequestException))
+
+
+def _nao_gravou(e: Exception, o_que: str, *args):
+    """A resposta do POST que não gravou, com o traceback no registro (chamada de dentro do `except`): 503 com a frase do
+    livro quando é o banco; 500 com um texto neutro, em JSON, quando é erro do Nexus (nunca o traceback na tela)."""
+    logging.exception("Casos de ETM: " + o_que, *args)
+    if _livro_fora(e):
+        return jsonify({"erro": LIVRO_FORA.format(type(e).__name__)}), 503
+    return jsonify({"erro": ERRO_DO_NEXUS}), 500
 
 
 def _corpo_json() -> dict | None:
@@ -337,7 +362,8 @@ def etm_caso(caso_id: str):
 def etm_caso_agir(caso_id: str):
     """Uma ação no caso: JSON `{"acao", ...os dados dela}` (spec 4.2). 200 `{"ok", "mensagem", "ir"}` (`ir`: o Criar OS
     do Confirmar que abre a OS pai); 400 a recusa; 403 de outro site ou de fora do setor (menos o comentário); 409 a
-    página velha (`janela`: o arrastar que pede o Confirmar ou o Resolver); 503 o livro que não gravou."""
+    página velha (`janela`: o arrastar que pede o Confirmar ou o Resolver); 503 o livro que não gravou; 500 o erro do
+    Nexus (`_nao_gravou`)."""
     from ...auth.origem import de_outro_site
     from ...engenharia import acompanhamento as AC
     from ...performance.etm import acoes, vista
@@ -359,9 +385,8 @@ def etm_caso_agir(caso_id: str):
         return jsonify(dict({"erro": str(e)}, **({"janela": e.janela} if e.janela else {}))), 409
     except AC.Recusada as e:
         return jsonify({"erro": str(e)}), 400
-    except Exception as e:      # noqa: BLE001 — a recusa do livro (`GravacaoRecusada`) ou a rede: nada gravado, e a pessoa lê
-        logging.exception("Casos de ETM: a ação %s do caso %s não gravou", acao, caso_id)
-        return jsonify({"erro": LIVRO_FORA.format(type(e).__name__)}), 503
+    except Exception as e:      # noqa: BLE001 — o livro fora (503) ou um erro do Nexus (500): a pessoa lê, o registro guarda
+        return _nao_gravou(e, "a ação %s do caso %s não gravou", acao, caso_id)
     ir = out.get("ir")
     return jsonify({"ok": True, "mensagem": out["mensagem"],
                     "ir": vista.criar_os_url(ir["etm"], ir["observacao"]) if ir else None})
@@ -384,9 +409,8 @@ def etm_apontar():
         out = acoes.apontar(corpo.get("usina_id"), corpo.get("texto"), session.get("usuario"))
     except AC.Recusada as e:
         return jsonify({"erro": str(e)}), 400
-    except Exception as e:      # noqa: BLE001 — o livro fora: nada gravado
-        logging.exception("Casos de ETM: o apontamento não gravou")
-        return jsonify({"erro": LIVRO_FORA.format(type(e).__name__)}), 503
+    except Exception as e:      # noqa: BLE001 — o livro fora (503) ou um erro do Nexus (500)
+        return _nao_gravou(e, "o apontamento não gravou")
     return jsonify({"ok": True, "mensagem": out["mensagem"], "caso_id": out["caso_id"]})
 
 
