@@ -146,3 +146,86 @@ def test_a_rodada_finaliza_so_a_ok_e_guarda_o_resto_para_a_tela(banco, app, monk
     C.carregar(app.config)                                             # a subida lê a guardada em disco
     assert C.resultado(50002)["estado"] == "falha"
     C._ESTADO.update(os={}, em=0)
+
+
+# a conferência antiga, por OS, fica DESLIGADA por padrão (I4/R29 da revisão final dos casos, 04/12/2026; spec 6.1): com os
+# casos no ar, ela seguia gravando "finalizado" no livro antigo (`nexus_engenharia_etm`) sem dizer nada ao caso, que é quem
+# manda agora. Liga só onde a variável explícita vale "1"; a conferência por caso (a `NEXUS_ETM_CONFERENCIA` da spec) é a
+# entrega 3
+class _Fio:
+    """O `threading.Thread` síncrono: o que a rodada por trás faria acontece na hora, e a conta diz se alguém tentou."""
+    criados: list = []
+
+    def __init__(self, target=None, **_k):
+        self.alvo = target
+
+    def start(self):
+        _Fio.criados.append(self.alvo)
+        if getattr(self.alvo, "__name__", "") == "ir":       # a rodada do `pedir`; o laço da subida não roda aqui
+            self.alvo()
+
+
+@pytest.fixture
+def conferencia_dublada(app, monkeypatch):
+    import types
+    feito = []
+    _Fio.criados = []
+    monkeypatch.delenv(C.VAR, raising=False)
+    app.config.pop(C.VAR, None)
+    monkeypatch.setattr(C, "threading", types.SimpleNamespace(Thread=_Fio))
+    monkeypatch.setattr(C, "rodar", lambda a, **_k: feito.append("rodar") or {})
+    monkeypatch.setattr(C, "carregar", lambda cfg: feito.append("carregar"))
+    monkeypatch.setattr(C, "_guardar", lambda cfg: feito.append("guardar"))
+    monkeypatch.setattr(C, "finalizar", lambda itens: feito.append("finalizar") or [])
+    monkeypatch.setitem(C._ESTADO, "em", 0)
+    monkeypatch.setitem(C._ESTADO, "rodando", False)
+    return feito
+
+
+def test_sem_a_variavel_a_conferencia_por_os_nao_roda_nem_grava(app, conferencia_dublada):
+    assert C.VAR == "NEXUS_ETM_CONFERENCIA_POR_OS" and not C.ligada(app)
+    C.pedir(app)                       # a visita à tela
+    C.ligar(app)                       # a subida
+    assert conferencia_dublada == [] and _Fio.criados == []
+
+
+@pytest.mark.parametrize("valor", ["0", "", "sim", "true"])
+def test_so_o_1_liga_a_conferencia_por_os(app, conferencia_dublada, monkeypatch, valor):
+    monkeypatch.setenv(C.VAR, valor)
+    C.pedir(app)
+    assert not C.ligada(app) and conferencia_dublada == []
+
+
+def test_com_a_variavel_em_1_a_conferencia_por_os_volta(app, conferencia_dublada, monkeypatch):
+    monkeypatch.setenv(C.VAR, "1")
+    assert C.ligada(app)
+    C.pedir(app)
+    assert conferencia_dublada == ["rodar"]
+    app.config[C.VAR] = "1"            # pelo .env (nexus/config.py, OPCIONAIS) também vale
+    monkeypatch.delenv(C.VAR)
+    assert C.ligada(app)
+    C.ligar(app)                       # a subida carrega a guardada; o laço fica fora dos testes
+    assert conferencia_dublada == ["rodar", "carregar"]
+
+
+def test_a_visita_a_tela_dos_casos_nao_roda_a_conferencia_por_os(banco, cliente, conferencia_dublada,  # noqa: F811
+                                                                    monkeypatch):
+    from test_engenharia_acompanhamento import _como
+    from test_performance_etm_casos_acoes import PESSOA_A, _dublar
+    from test_performance_etm_casos_tela import PERFORMANCE, _Base
+    from nexus.auth import setor_telas as ST
+    from nexus.performance.etm import leitura, livro
+    est = _dublar(monkeypatch)
+    est.update(base=_Base, acesso=PERFORMANCE)
+    monkeypatch.setattr(leitura, "pedir_releitura", lambda app=None, esperar=False, forcar=False: None)
+    monkeypatch.setattr(ST, "acesso", lambda: est["acesso"])
+    try:
+        assert _como(cliente, PESSOA_A).get("/t/performance/etm").status_code == 200
+    finally:
+        livro.limpar()
+    assert conferencia_dublada == [] and _Fio.criados == []
+
+
+def test_a_variavel_da_conferencia_por_os_chega_do_env():
+    from nexus import config
+    assert "NEXUS_ETM_CONFERENCIA_POR_OS" in config.OPCIONAIS

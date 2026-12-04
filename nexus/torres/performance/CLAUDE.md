@@ -339,7 +339,7 @@ passos do caso (o livro e os do Fracttal, já dobrados pelo `casos.montar`) e qu
 avulsos da usina de 26/11, `nexus_performance_etm`) e `demandas` (as da Caixa que citam a usina ou uma OS do caso,
 `etm_tela.demandas_das`). A fonte que falha ou passa do prazo não derruba as outras: a gaveta diz qual faltou
 (`erros`), e conta o texto cuja cifra não abriu (`ilegiveis`). O "Finalizado pela Performance: " de um comentário (o
-`COMENTARIO_FIM`, que a conferência automática ainda grava) vira "Finalizada pela Performance" na linha. Até 03/12/2026
+`COMENTARIO_FIM`, que a conferência automática antiga gravava e grava onde ligada) vira "Finalizada pela Performance" na linha. Até 03/12/2026
 isso era o "Chat da usina".
 
 ### O Concluir no Fracttal
@@ -385,17 +385,21 @@ não vê esse comentário no Fracttal (pergunta em aberto para o Levi). Aparece 
   comum.
 - **A conferência automática pelos dados diários do PG** (25/11/2026, `nexus/performance/etm/conferencia.py`; Levi:
   "Bata com os dados que a gente tem, os dados diários, no PG [...] E aí a gente vai ter a visão só das ETMs com problema
-  mesmo"). **Segue por OS até a entrega 3** (a conferência por caso, com o teto de 150% do IPOA): a OS concluída no
+  mesmo"). **DESLIGADA por padrão desde 04/12/2026** (I4/R29 da revisão final; spec 6.1): ela grava "finalizado" por OS
+  no livro antigo, que o caso não lê, então rodava sem o caso saber. Liga só onde `NEXUS_ETM_CONFERENCIA_POR_OS=1` (o
+  .env da máquina; outro nome que a `NEXUS_ETM_CONFERENCIA` da spec, que fica para a conferência por caso da entrega 3,
+  com o teto de 150% do IPOA); sem ela, nem a visita à tela (`pedir`) nem a subida (`ligar`) rodam ou gravam. Ligada,
+  a regra é a de antes, por OS: a OS concluída no
   Fracttal e ainda aberta para a Performance (sem o finalizado nem o diagnóstico no `nexus_engenharia_etm`); os 5 dias
   mais recentes com PR publicado (`nexus_performance · fato_desempenho_usina_dia`), IPOA do sensor e GHI acima de zero
   depois da conclusão; passa com o PR médio entre 50% e 100% e o IPOA somado de pelo menos 92% do GHI. Passou: grava o
   finalizado (`origem` "conferencia") e o comentário dos números, que aparecem na linha do tempo do caso; **não move o
-  caso**, e o selo de reprovou ou sem dado não aparece mais em tela nesta entrega. De meia em meia hora, por trás
-  (`NEXUS_ETM_CONFERENCIA`; fora dos testes); o resultado em `<pasta de dados>/performance/etm_conferencia.json`.
+  caso**, e o selo de reprovou ou sem dado não aparece mais em tela nesta entrega. De meia em meia hora, por trás (fora
+  dos testes); o resultado em `<pasta de dados>/performance/etm_conferencia.json`.
   Achado do ensaio de 25/11: a Canarana 2 passa com o IPOA a 656% do GHI (é o motivo do teto da entrega 3).
 - **O livro das marcações:** `nexus_engenharia_etm` (`nexus/performance/etm/marcas.py`; regra no `nexus/dados/CLAUDE.md`),
   um evento por marcação. Desde 03/12/2026 a tela não marca mais nada (o painel da página da OS, o Finalizar em lote e
-  as rotas saíram); quem ainda grava nele é a conferência automática e o histórico do app. Lido pela virada (o estado de
+  as rotas saíram); quem ainda grava nele é o histórico do app e, onde ligada, a conferência automática antiga. Lido pela virada (o estado de
   cada OS no dia 1) e pela linha do tempo.
 - **O histórico do app, uma vez:** o painel "Trazer o histórico do app de ETM" (só o administrador, no pé da tela) lê o
   repositório privado do app no GitHub (`NEXUS_ETM_GITHUB_TOKEN` e `NEXUS_ETM_GITHUB_REPO` no .env: o nome do repositório

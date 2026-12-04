@@ -277,7 +277,7 @@ dos livros antigos não mudaram (`nexus_engenharia_etm` fica). Nenhum `.py` impo
 | `leitura.py` | a cópia das OS de ETM do Fracttal (15 pedidos, cópia de 5 min, `etm.json.gz` em disco; quais OS entram e os grupos Engenharia, Chamados e Campo) |
 | `marcas.py` | o livro das marcações por OS (`nexus_engenharia_etm`) e as listas fixas (`DIAGNOSTICOS`, a `dim_diagnostico_etm` que o diagnóstico do ciclo usa) |
 | `historico.py` | o histórico do app de ETM trazido uma vez (GitHub) |
-| `conferencia.py` | a conferência automática pelo PG, ainda por OS (a por caso é da entrega 3) |
+| `conferencia.py` | a conferência automática antiga pelo PG, por OS: desligada por padrão (só `NEXUS_ETM_CONFERENCIA_POR_OS=1` liga; I4/R29, 04/12/2026), porque grava no livro antigo sem o caso saber; a por caso é da entrega 3 |
 | `comentarios.py` | o comentário avulso da usina (`nexus_performance_etm`, 26/11/2026); desde 03/12 só lido, na linha do tempo |
 | `fluxo.py` | PURO: os estados, as colunas, os nomes, quem age, o `caso_id_da_usina` e o `mover_para` (o gêmeo do `EtmCasos.moverPara` do `nexus/static/etm-casos.js`) |
 | `livro.py` | o livro `nexus_etm_casos`: `novo_evento`, `ler` (cópia de 60 s, prazo de 8 s), `gravar_com` e `abrir` (decifra) |

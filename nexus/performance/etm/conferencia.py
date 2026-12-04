@@ -23,9 +23,14 @@ De onde vem cada número (`ler_dias`, só leitura):
   o IPOA do SENSOR ("IPOA (kWh/m²) ETM"; sem ela, "IPOA (kWh/m²)"): o "DEF" do bd_performance é o escolhido para a conta e
   pode não ser o da ETM, então não confere a ETM.
 
-O que é ok vira "Finalizado pela Performance" sozinho (`finalizar`), com o comentário que diz os números, pelo mesmo livro
-do botão (`nexus_engenharia_etm`) e dos comentários (`nexus_engenharia_os`); no Fracttal nada muda. Quem fica nas
-Estações em Aberto é o que tem problema: a OS ainda aberta no Fracttal, a que reprovou, a sem dado e a que espera os dias.
+O que é ok vira "Finalizado pela Performance" sozinho (`finalizar`), com o comentário que diz os números, pelo livro
+antigo das marcações (`nexus_engenharia_etm`) e dos comentários (`nexus_engenharia_os`); no Fracttal nada muda.
+
+DESLIGADA por padrão desde os casos de ETM (I4/R29 da revisão final, 04/12/2026; spec 6.1): a tela agora é a dos casos
+(`casos.py`), que não lê esse livro, e a rodada seguia gravando "finalizado" por OS sem o caso saber. Liga só onde
+`NEXUS_ETM_CONFERENCIA_POR_OS=1` (o .env da máquina, `nexus/config.py`); sem ela, nem a visita à tela (`pedir`) nem a
+subida (`ligar`) rodam ou gravam nada. A conferência por CASO (a `NEXUS_ETM_CONFERENCIA` da spec) é a entrega 3 e
+reaproveita `conferir`, `ler_dias` e as contas daqui, que seguem puras e testadas.
 """
 import json
 import logging
@@ -44,6 +49,9 @@ FOLGA_GHI = 0.08           # o IPOA "até 8%" abaixo do GHI
 ATRASO_DADO = 2            # a coleta grava o dia de ontem às 22:30: dois dias de folga antes de dizer "sem dado"
 BUSCA_DIAS = 30            # até onde olhar para trás atrás dos 5 dias
 A_CADA_S = 30 * 60         # a conferência roda por trás de meia em meia hora
+# a chave da conferência antiga, por OS: só "1" liga (I4/R29, acima). Outro nome que a `NEXUS_ETM_CONFERENCIA` da
+# spec 6.1, que fica para a conferência por caso: ligar uma não pode ressuscitar a outra
+VAR = "NEXUS_ETM_CONFERENCIA_POR_OS"
 QUEM = {"email": "", "nome": "Nexus (conferência automática)", "hmac": None}
 SISTEMAS_ABA = {"BD_Thopen · aba": "bd_thopen", "BD_Performance · aba": "bd_performance"}
 COL_IPOA = ("IPOA (kWh/m²) ETM", "IPOA (kWh/m²)")
@@ -347,8 +355,16 @@ def rodar(app, *, gravar: bool = True) -> dict:
         return {"conferidas": len(res), "finalizadas": len(feitas), "por_estado": dict(por)}
 
 
+def ligada(app) -> bool:
+    """A conferência por OS só roda onde a máquina pediu (`VAR` = "1", no .env ou no ambiente)."""
+    return str(app.config.get(VAR) or os.environ.get(VAR) or "").strip() == "1"
+
+
 def pedir(app) -> None:
-    """A rodada por trás, se a última tem mais de meia hora (a tela chama a cada visita; a subida, uma vez)."""
+    """A rodada por trás, se a última tem mais de meia hora (a tela chama a cada visita; a subida, uma vez). Desligada
+    (`ligada`), não faz nada."""
+    if not ligada(app):
+        return
     with _TRAVA:
         if _ESTADO["rodando"] or time.time() - _ESTADO["em"] < A_CADA_S:
             return
@@ -368,13 +384,16 @@ def pedir(app) -> None:
 
 
 def ligar(app) -> None:
-    """Na subida: carrega a conferência guardada e põe a rodada para andar de meia em meia hora (fora dos testes)."""
+    """Na subida: carrega a conferência guardada e põe a rodada para andar de meia em meia hora (fora dos testes). Só
+    onde está ligada (`ligada`): desligada, nem lê o arquivo."""
+    if not ligada(app):
+        return
     try:
         with app.app_context():
             carregar(app.config)
     except Exception:            # noqa: BLE001
         log.warning("ETMs: a conferência guardada não carregou")
-    if os.environ.get("PYTEST_CURRENT_TEST") or not app.config.get("NEXUS_ETM_CONFERENCIA", not app.config.get("TESTING")):
+    if os.environ.get("PYTEST_CURRENT_TEST") or app.config.get("TESTING"):
         return
 
     def laco():

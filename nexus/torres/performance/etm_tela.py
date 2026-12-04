@@ -180,7 +180,7 @@ def etm():
     from ...performance.etm import fluxo, leitura, livro, vista
     from ...performance.etm import retrato as RT
     leitura.marcar_uso()            # relida por trás nas próximas 2 h (`etm.manter_quente`), e as filhas junto
-    C.pedir(current_app._get_current_object())       # a conferência pelos dados do PG, por trás (meia em meia hora)
+    C.pedir(current_app._get_current_object())       # a conferência antiga por OS: só onde NEXUS_ETM_CONFERENCIA_POR_OS=1
     aviso_releia = _reler_a_os(str(request.args.get("releia") or ""))
     leitura.pedir_releitura(esperar=False, forcar=request.args.get("atualizar") == "1")
     ld = leitura.dados()
@@ -496,7 +496,8 @@ def demandas_das(folios, usina_id=None) -> list[dict]:
 
 
 # a conferência automática das OS de ETM pelos dados diários do PG (25/11/2026): a guardada em disco na subida e a rodada
-# de meia em meia hora (fora dos testes), `performance/etm/conferencia.py`
+# de meia em meia hora (fora dos testes), `performance/etm/conferencia.py`. Desde os casos (04/12/2026, I4/R29) só onde
+# NEXUS_ETM_CONFERENCIA_POR_OS=1: ela grava no livro antigo, que o caso não lê
 def _ligar_conferencia(estado):
     from ...performance.etm import conferencia as C
     C.ligar(estado.app)

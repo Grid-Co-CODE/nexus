@@ -119,6 +119,10 @@ OPCIONAIS = ("NEXUS_CHAVE_CADASTRO", "NEXUS_ARMAZEM_LOCAL",
              # vez — um token que leia as Issues do repositório privado do app e o repositório (dono/nome; o nome traz
              # o de uma pessoa, por isso não fica no código)
              "NEXUS_ETM_GITHUB_TOKEN", "NEXUS_ETM_GITHUB_REPO",
+             # Performance → ETMs em casos (04/12/2026, nexus/performance/etm/conferencia.py): a conferência ANTIGA, por OS,
+             # pelos dados do PG, desligada por padrão desde os casos (gravava "finalizado" no livro antigo sem o caso
+             # saber); só "1" liga numa máquina
+             "NEXUS_ETM_CONFERENCIA_POR_OS",
              # Campo · App → Aprovação de OS em quadro por fatos (05/11/2026, nexus/campo/prefiltro.py e prefiltro_fundo.py):
              # NEXUS_PREFILTRO=0 desliga a leitura das fotos por trás numa máquina; os limites das regras (horas depois do
              # fechamento, diferença da foto repetida e da captura de tela) e o ritmo da leitura (OS por volta, pausa)
