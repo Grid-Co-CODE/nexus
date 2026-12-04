@@ -386,7 +386,10 @@ com a mesma hora, sem pessoa e sem texto.
   banco. **O `--gravar` só roda com o OK do Levi**, com o ensaio e a planilha mostrados a ele (dado novo no banco e
   livro para sempre).
 - **O `--gravar` recusa com aviso** (a filha que não veio faria um Em tratamento virar Aberto; os setores que não vieram
-  mudam quais OS a cópia tem): roda-se de novo. **Confere depois de gravar**: relê o livro, dobra pelo `montar` com as
+  mudam quais OS a cópia tem): roda-se de novo. Antes de desistir, a ferramenta relê as filhas até 3 vezes, com 1 min
+  entre elas (`FILHAS_TENTATIVAS`, `FILHAS_ESPERA_S`): na 1ª virada de verdade, 04/12/2026 às 08:23 e às 08:26, uma pai
+  em 79 voltou 429 logo depois da leitura das OS de ETM (a cota de 200/min é da empresa e o App de Campo usa a mesma de
+  manhã) e, relida um minuto depois, veio inteira. **Confere depois de gravar**: relê o livro, dobra pelo `montar` com as
   mesmas cópias e compara usina a usina com o plano (`virada.conferir`); cada divergência sai numa linha e a ferramenta
   termina com código 1.
 - **O instante da virada é a hora da foto do Fracttal** (I1/R26 da revisão final, 04/12/2026): o `preparar` da

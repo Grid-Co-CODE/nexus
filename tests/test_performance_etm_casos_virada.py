@@ -335,14 +335,41 @@ def test_linha_de_comando_grava_com_a_hora_de_antes_da_releitura(app, linha, mon
         "%Y-%m-%dT%H:%M:%SZ")}
 
 
-def test_linha_de_comando_nao_grava_com_aviso(app, linha, tmp_path):
+def test_linha_de_comando_nao_grava_com_aviso(app, linha, tmp_path, monkeypatch):
     cli, est = linha
+    esperas = []
+    monkeypatch.setattr(cli, "_esperar", esperas.append)
     est["cai"] = {721}                         # a filha da Gama não veio: o plano diria Aberto no lugar de Em tratamento
     rel = cli.rodar(app, ensaio=str(tmp_path / "ensaio.xlsx"))
     assert rel["avisos"] and (tmp_path / "ensaio.xlsx").exists()
+    # tentou as vezes todas, com a espera entre elas, antes de desistir
+    assert est["pedidos"].count(721) == cli.FILHAS_TENTATIVAS
+    assert esperas == [cli.FILHAS_ESPERA_S] * (cli.FILHAS_TENTATIVAS - 1)
     with pytest.raises(RuntimeError, match="aviso"):
         cli.rodar(app, gravar=True)
     assert livro._reler()["eventos"] == []
+
+
+def test_linha_de_comando_rele_as_filhas_que_o_fracttal_recusou(app, linha, tmp_path, monkeypatch):
+    """04/12/2026, a 1ª virada de verdade: uma pai em 79 voltou 429 ao pedir as filhas, logo depois da leitura das OS de
+    ETM (a cota do Fracttal é da empresa inteira); relida um minuto depois, veio inteira. A ferramenta espera e relê antes
+    de desistir, e o plano sai sem aviso, com a filha que veio na 2ª vez."""
+    cli, est = linha
+    esperas = []
+    monkeypatch.setattr(cli, "_esperar", esperas.append)
+    est["cai"] = {721}
+    filhas_de = os_equipe.filhas
+
+    def cai_uma_vez(wid):
+        try:
+            return filhas_de(wid)
+        finally:
+            est["cai"].discard(wid)            # o 429 passou: o próximo pedido dessa pai responde
+    monkeypatch.setattr(os_equipe, "filhas", cai_uma_vez)
+    rel = cli.rodar(app, ensaio=str(tmp_path / "ensaio.xlsx"))
+    assert rel["avisos"] == []
+    assert rel["contas"]["tra"] == 1                     # a Gama, com a filha que veio na releitura
+    assert est["pedidos"].count(721) == 2 and esperas == [cli.FILHAS_ESPERA_S]
 
 
 def _main(monkeypatch, app, argv):

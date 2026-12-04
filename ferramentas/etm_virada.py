@@ -36,6 +36,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 FUNDO = "fundo:nexus-etm-virada"
 
+# 04/12/2026, a 1ª virada de verdade (08:23 e 08:26): nas duas, uma OS pai em 79 voltou 429 do Fracttal ao pedir as
+# filhas, logo depois da leitura das OS de ETM (a cota de 200 pedidos/min é da empresa inteira e, de manhã, o App de
+# Campo usa a mesma); relida um minuto depois, veio inteira. A ferramenta espera e relê antes de desistir; se ainda
+# faltar alguma, o aviso fica e o --gravar recusa, como antes (a filha que não veio faria um Em tratamento virar Aberto).
+FILHAS_TENTATIVAS = 3
+FILHAS_ESPERA_S = 60
+_esperar = time.sleep           # trocado nos testes, para a suíte não esperar de verdade
+
 
 def preparar(app) -> dict:
     """`{"plano", "nome_da_usina", "usina_da_os", "avisos", "ja_rodou", "t0"}` com o Fracttal relido agora. Levanta
@@ -91,6 +99,11 @@ def preparar(app) -> dict:
     pais = [{"wid": _inteiro(o.get("wid")), "os": str(o.get("os")), "status": o.get("status") or ""}
             for o in abertas if _inteiro(o.get("wid"))]
     fd = fracttal_conta.de_fundo(FUNDO, filhas.reler)(pais, [], True)
+    for _ in range(FILHAS_TENTATIVAS - 1):
+        if not fd.get("erro"):
+            break
+        _esperar(FILHAS_ESPERA_S)
+        fd = fracttal_conta.de_fundo(FUNDO, filhas.reler)(pais, [], True)
     if fd.get("erro"):
         avisos.append(f"filhas: {fd['erro']}")
     plano = virada.planejar(d["os"], marcas.estado(lm["eventos"]), fd["filhas"], usina_da_os)
