@@ -93,8 +93,12 @@ def test_a_matriz_do_ano_contratual():
     assert pr["2026-10"]["tom"] == "critico" and pr["2026-11"]["tom"] == "ok"
     assert pr["2027-01"]["txt"] == ""                                    # o que ainda não chegou fica em branco
     # a disponibilidade em duas linhas (27/11/2026): sem o expurgo e com ele, cada uma contra a garantia
-    # só a expurgada na tabela (27/11/2026: "Mostra só expurgada"); o original na dica e na gaveta
-    assert [l["id"] for l in z1["linhas"] if l["grupo"] == "kpi"] == ["pr_exp", "disp_exp"]
+    # a disponibilidade só a expurgada na tabela (27/11/2026: "Mostra só expurgada"); o original na dica e na gaveta. O PR
+    # simples, sem expurgo nenhum, voltou como linha em 04/12/2026 ("mostrar também o PR simples, só o cálculo"): sem cor
+    assert [l["id"] for l in z1["linhas"] if l["grupo"] == "kpi"] == ["pr_exp", "pr", "disp_exp"]
+    simples = _linha(z1, "pr")
+    assert (simples["nome"], simples["cels"]["2026-10"]["txt"], simples["cels"]["2026-10"]["tom"]) == ("PR simples", "75,0", "")
+    assert "sem expurgo nenhum" in simples["cels"]["2026-10"]["dica"] and simples["acum"]["tom"] == ""
     dexp = _linha(z1, "disp_exp")["cels"]
     assert (dexp["2026-10"]["txt"], dexp["2026-10"]["tom"]) == ("97,5", "alerta") and "o original (sem o expurgo) 96,0%" in dexp["2026-10"]["dica"]
     assert dexp["2026-11"]["txt"] == "99,0" and dexp["2026-11"]["tom"] == "ok" and "não mudou" in dexp["2026-11"]["dica"]
@@ -105,7 +109,9 @@ def test_a_matriz_do_ano_contratual():
     tot = {l["id"]: l for l in d["total"]}
     assert tot["MPM"]["cels"]["2026-10"]["txt"] == "1/2"
     assert tot["pr_exp"]["cels"]["2026-10"]["txt"] == "76,8"             # (75 × 3 + 82 × 1) / 4
-    assert tot["pr_exp"]["nome"] == "PR expurgado" and "pr" not in tot and "disp" not in tot
+    assert tot["pr_exp"]["nome"] == "PR expurgado" and "disp" not in tot
+    assert tot["pr"]["nome"] == "PR simples" and tot["pr"]["cels"]["2026-10"]["tom"] == "" and tot["pr"]["acum"]["tom"] == ""
+    assert "sem expurgo nenhum" in tot["pr"]["cels"]["2026-10"]["dica"]
     assert d["resumo"]["prev"]["MPM"] == [2, 4] and d["resumo"]["fora_pr"] == 1
 
 
@@ -134,7 +140,7 @@ def test_a_rota_dos_indicadores(carga, cliente, relogio, monkeypatch):  # noqa: 
     monkeypatch.setattr(GT, "dados_gerencial_sem_esperar", lambda: g)
     monkeypatch.setattr(CT, "_fontes_da_ligacao", lambda cli, uids, ano: (
         {7: {"MPM": {"2026-10": [1, 1]}}}, {}, {7: {}}, {"pcm": {"ligadas": 1, "total": 2}}, []))
-    monkeypatch.setattr(CT, "_metas_pr_bd", lambda uids, nomes: {7: {"2026-10": 82.0}})
+    monkeypatch.setattr(CT, "_metas_pr_bd", lambda uids, nomes, cliente="": {7: {"2026-10": 82.0}})
     from nexus.campo import visao as _v
     monkeypatch.setattr(_v, "_Base", lambda: None)
     cliente.application.extensions.pop("nexus_contratos_indicadores", None)
@@ -238,10 +244,10 @@ def test_a_meta_de_pr_da_bd_e_as_linhas_da_tabela():
     pr = _linha(z1, "pr_exp")["cels"]
     assert pr["2026-10"]["tom"] == "critico" and "meta 78,0%" in pr["2026-10"]["dica"] and pr["2026-11"]["tom"] == "ok"
     assert d["metas"]["pr"]["origem"].startswith("da BD Performance") and d["metas"]["disp"]["pct"] == 99.0
-    ordem = ["MPM", "MPS", "MPA", "rocada", "lavagem", "pr_exp", "disp_exp"]
+    ordem = ["MPM", "MPS", "MPA", "rocada", "lavagem", "pr_exp", "pr", "disp_exp"]
     assert [l["id"] for l in z1["linhas"]] == ordem and [l["id"] for l in d["total"]] == ordem
     tot = {l["id"]: l for l in d["total"]}
-    assert [tot[k]["nome"] for k in ("pr_exp", "disp_exp")] == ["PR expurgado", "Disponibilidade expurgada"]
+    assert [tot[k]["nome"] for k in ("pr_exp", "pr", "disp_exp")] == ["PR expurgado", "PR simples", "Disponibilidade expurgada"]
     # o PR do contrato no mês contra a meta do mês pela potência: (78 × 3 + 80 × 1) / 4 = 78,5; o PR 76,8 fica amarelo
     assert tot["pr_exp"]["cels"]["2026-10"]["tom"] == "alerta" and "78,5" in tot["pr_exp"]["cels"]["2026-10"]["dica"]
 

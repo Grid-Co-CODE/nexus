@@ -826,7 +826,7 @@
   // PR expurgado"; "Sobre sujidade e vegetação na ronda, não importa isso daí não")
   // na usina, a supressão e a lavagem mostram o DIA em que foram feitas (dia/mês); no contrato, quantas usinas (Levi,
   // 27/11/2026: "se esse número aí for o dia [...] tem que ter um disclaimer falando que é dia")
-  var SUB_IND = {MPM: "mensal", MPS: "semestral", MPA: "anual", rocada: "dia feita (dia/mês)", lavagem: "dia feita (dia/mês)", pr_exp: "% · clique: o original", disp_exp: "% · clique: o original"};
+  var SUB_IND = {MPM: "mensal", MPS: "semestral", MPA: "anual", rocada: "dia feita (dia/mês)", lavagem: "dia feita (dia/mês)", pr_exp: "% · clique: o original", pr: "% · sem expurgo", disp_exp: "% · clique: o original"};
   function pedirInd(c, n) {
     var ch = c.cliente + "|" + (n || "");
     if (IND[ch] && !IND[ch].montando) return IND[ch];

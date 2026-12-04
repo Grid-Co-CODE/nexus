@@ -290,6 +290,57 @@ def linhas_kpi(dados: dict, calculado_em: str) -> list[dict]:
 
 
 # ── o banco ────────────────────────────────────────────────────────────────────────────────────────────────────────
+# ── a usina da planilha e a do cadastro (o pacote e as metas da BD Thopen, 03/12/2026) ──
+DIVIDIDA = "dividida pela potência"      # um nome na planilha, várias usinas no cadastro (o de-para diz que são as duas)
+PARTE = "parte da usina do cadastro"     # várias partes na planilha ("X 1" a "X 5", "X I" a "X V"), uma usina "X" no cadastro
+
+
+def usina_do_nome(nome: str, usinas: dict, de_para: list, nomes) -> tuple:
+    """A usina do cadastro para o nome que uma planilha escreve, só entre `usinas` ({uid: linha do cadastro}, as do
+    cliente): (uid, como); (tupla de uids, DIVIDIDA), quando o de-para dá o nome exato a várias usinas e o nome não
+    escolhe uma (a "Primavera" da Thopen = a Primavera 1 e a 2; a "Nova Londrina" = a 1 e a 2); (uid, PARTE), quando o
+    nome é "X n" e o cliente tem uma usina "X" e nenhuma "X n" (Ouro Branco 1 a 5 = a Ouro Branco); (None, None).
+    Quem chama confere a potência (`potencia_bate`) antes de dividir ou somar: sem isso o id seria chute (regra 4).
+    Ordem: a régua do Nexus (`responsaveis.Nomes`), o nome do cadastro com ou sem o "1" e as chaves do de-para. Caso que
+    criou a régua dentro do cliente (03/12/2026): a "Linhares" da Axis caía na Linhares 1 da Thopen."""
+    import re
+
+    from ..campo.responsaveis import norm_nome as nm
+    from ..dados import fatos as D
+    for n in (nome, nome.replace(" ", "")):
+        u = nomes.usina(n)
+        if u[0] in usinas:
+            return u
+    vivas = {uid for uid, u in usinas.items() if str(u.get("excluido") or "").strip().lower() != "sim"}
+    alvo = {nm(nome), nm(nome.replace(" ", "")), nm(nome + " 1")}
+    cand = {uid for uid in vivas if nm(usinas[uid].get("nome")) in alvo}
+    cand |= {D._id(d.get("usina_id")) for d in de_para if nm(d.get("chave_externa")) in alvo} & set(usinas)
+    if len(cand) == 1:
+        return next(iter(cand)), "nome no cliente"
+    exato = {D._id(d.get("usina_id")) for d in de_para if nm(d.get("chave_externa")) == nm(nome)} & set(usinas)
+    if len(cand) > 1 and len(exato) > 1 and cand <= exato:
+        return tuple(sorted(cand)), DIVIDIDA
+    raiz = re.sub(r" \d+$", "", nm(nome))
+    if raiz != nm(nome):
+        parte = {uid for uid in vivas if nm(usinas[uid].get("nome")) == raiz}
+        if len(parte) == 1:
+            return next(iter(parte)), PARTE
+    return None, None
+
+
+def potencia_cadastro(u: dict) -> list:
+    """A potência do cadastro em kWp, a real e a contratual (a que houver)."""
+    return [p * 1000 for p in (_f(u.get("potencia_real")), _f(u.get("potencia_contratual"))) if p]
+
+
+def potencia_bate(kwp, uids, usinas: dict) -> bool:
+    """A potência da planilha bate com a do cadastro (a soma das usinas, pela real ou pela contratual) em até 3%?"""
+    pots = [potencia_cadastro(usinas.get(u) or {}) for u in uids]
+    if not kwp or not all(pots):
+        return False
+    return any(abs(kwp - s) <= 0.03 * s for s in (sum(p[0] for p in pots), sum(p[-1] for p in pots)))
+
+
 def ler_livro(base: str, sessao) -> dict:
     """{base, ajustes, carteira} do livro (listas vazias quando o livro não existe)."""
     from ..dados import livros

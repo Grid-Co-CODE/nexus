@@ -102,8 +102,8 @@ def referencia(md: str) -> dict:
     return out
 
 
-DIVIDIDA = "dividida pela potência"      # um nome no pacote, várias usinas no cadastro (o de-para diz que são as duas)
-PARTE = "parte da usina do cadastro"     # várias partes no pacote ("X 1" a "X 5"), uma usina "X" no cadastro
+# a régua do nome da usina mora em relatorios_emitidos: as metas da BD Thopen nos Indicadores também a usam
+from nexus.comando.relatorios_emitidos import PARTE
 
 
 def _dividir(linha, uid, mes, fracao) -> list:
@@ -180,50 +180,20 @@ def main() -> int:
         x, y = _sem_acento(a_), _sem_acento(b_)
         return bool(x and y) and (x == y or x.split()[0] == y.split()[0])
 
+    do_cliente: dict = {}
+
     def uid_de(nome, cliente):
-        """A usina do cadastro DO MESMO CLIENTE: o de-para e o nome (`Nomes`, a régua do Nexus), e, quando o nome serve a
-        duas usinas ou cai na de outro cliente, só entre as usinas do cliente (o nome do cadastro, com ou sem o "1", e as
-        chaves do de-para). Caso que criou a regra (03/12/2026): a "Linhares" da Axis caía na Linhares 1 da Thopen."""
-        for n in (nome, nome.replace(" ", "")):
-            u, como = N.usina(n)
-            if u and mesmo_cliente(cliente_cad(u), cliente):
-                return u, como
-        alvo = {R.norm_nome(nome), R.norm_nome(nome.replace(" ", "")), R.norm_nome(nome + " 1")}
-        cand = {uid for uid, u in cad.por_id.items() if mesmo_cliente(cliente_cad(uid), cliente)
-                and str(u.get("excluido") or "").strip().lower() != "sim" and R.norm_nome(u.get("nome")) in alvo}
-        cand |= {visao.D._id(d.get("usina_id")) for d in cad.de_para if R.norm_nome(d.get("chave_externa")) in alvo
-                 and mesmo_cliente(cliente_cad(visao.D._id(d.get("usina_id"))), cliente)}
-        cand.discard(None)
-        if len(cand) == 1:
-            return next(iter(cand)), "nome no cliente"
-        # um nome no pacote, duas usinas no cadastro, e o de-para já diz que o nome é das duas (a "Primavera" da Thopen é a
-        # Primavera 1 e a 2, 03/12/2026): a linha se divide pela potência; a potência confere abaixo
-        do_de_para = {visao.D._id(d.get("usina_id")) for d in cad.de_para if R.norm_nome(d.get("chave_externa")) == R.norm_nome(nome)
-                      and mesmo_cliente(cliente_cad(visao.D._id(d.get("usina_id"))), cliente)} - {None}
-        if len(cand) > 1 and len(do_de_para) > 1 and cand <= do_de_para:
-            return tuple(sorted(cand)), DIVIDIDA
-        # o pacote escreve em partes a usina que o cadastro tem como uma (Ouro Branco 1 a 5 da Thopen = a Ouro Branco,
-        # 03/12/2026): as partes somam como as outras juntas; a soma da potência confere abaixo
-        raiz = re.sub(r" \d+$", "", R.norm_nome(nome))
-        if raiz != R.norm_nome(nome):
-            parte = {uid for uid, u in cad.por_id.items() if mesmo_cliente(cliente_cad(uid), cliente)
-                     and str(u.get("excluido") or "").strip().lower() != "sim" and R.norm_nome(u.get("nome")) == raiz}
-            if len(parte) == 1:
-                return next(iter(parte)), PARTE
-        return None, None
+        """A usina do cadastro DO MESMO CLIENTE (`RE.usina_do_nome`, a régua que as metas da BD Thopen também usam)."""
+        if cliente not in do_cliente:
+            do_cliente[cliente] = {uid: u for uid, u in cad.por_id.items() if mesmo_cliente(cliente_cad(uid), cliente)}
+        return RE.usina_do_nome(nome, do_cliente[cliente], cad.de_para, N)
 
     def pot_cad(uid) -> list:
-        """A potência do cadastro em kWp, a real e a contratual (a que houver): a conferência aceita qualquer das duas."""
-        u = cad.por_id.get(uid) or {}
-        return [p * 1000 for p in (_f(u.get("potencia_real")), _f(u.get("potencia_contratual"))) if p]
+        return RE.potencia_cadastro(cad.por_id.get(uid) or {})
 
     def confere_pot(kwp, uids) -> bool:
         """A potência do pacote bate com a do cadastro (a soma das usinas) em até 3%? Sem isso o id seria chute."""
-        pots = [pot_cad(u) for u in uids]
-        if not kwp or not all(pots):
-            return False
-        somas = (sum(p[0] for p in pots), sum(p[-1] for p in pots))     # a real (ou a contratual) e a contratual (ou a real)
-        return any(abs(kwp - s) <= 0.03 * s for s in somas)
+        return RE.potencia_bate(kwp, uids, cad.por_id)
     # o que a gestão tirou da conta, pelo nome (a usina não mobilizada nem está no cadastro)
     excluidas = {(x["cliente"], u.strip()) for x in aj_csv if x["campo"] == "excluir" for u in x["usinas"].split(",")}
     renomeia = [x for x in aj_csv if x["campo"] == "renomear"]

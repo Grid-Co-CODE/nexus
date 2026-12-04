@@ -150,7 +150,12 @@ visão gerencial para o CEO, para os heads darem uma olhada, vai ser muito impor
     ele pode ver a original e entender por que aquilo ali está expurgado"; no mesmo dia, antes, as quatro linhas, sem e
     com o expurgo): na usina e no contrato (pela potência), contra a meta. O original (sem o expurgo) fica na dica da
     célula e na gaveta, com o porquê do mês (o texto do item da nota do contrato, "Disponibilidade" ou "Geração e PR");
-    o cartão do alto mostra o original só quando o expurgo mudou o número. O expurgo é o `com_expurgo` da Visão gerencial
+    o cartão do alto mostra o original só quando o expurgo mudou o número. **O PR simples voltou como linha, entre as
+    duas** (Levi, 04/12/2026: "seria interessante mostrar também o PR simples, só o cálculo"): o `pr_pct` do livro, sem
+    expurgo nenhum, na usina e no contrato (pela potência), **sem cor** (a cor e o fora da meta são do expurgado, o
+    número do contrato); a dica e a gaveta dizem a conta (`indicadores.CONTA_PR_SIMPLES`). No mês do relatório da
+    Performance com o coeficiente do módulo, ele leva a correção de temperatura da conta do relatório; no mês do pacote
+    emitido, é a Performance real. A disponibilidade segue só a expurgada. O expurgo é o `com_expurgo` da Visão gerencial
     (`comando/expurgos.py`: a queda da rede e a limitação imposta saem da conta, `pr × (prod + E) ÷ prod`); a sujidade e a
     vegetação não entram (o chat da Performance, 26/11/2026);
   - **de onde vem o PR e a disponibilidade: o livro `nexus_kpi_usina_mes`** (`comando/kpi_mes.py`; Levi: "Pode até
@@ -193,10 +198,18 @@ visão gerencial para o CEO, para os heads darem uma olhada, vai ser muito impor
     feita (dia/mês)"; no contrato, "nº de usinas feitas"; e a legenda tem os dois. Até 27/11 o "não" vinha do PR
     expurgado abaixo da meta com a ronda em 4 ou 5: saiu com a ronda;
   - a meta de PR (26/11/2026, Levi: "As metas de PR, você vai entrar na BD Performance"): por usina e mês, o "PR Previsto
-    1° Ano" da aba Info Mensal da BD Performance e o "PR (2026)" da aba Dados Mensais 2026 da BD Thopen
-    (`contratos_tela._metas_pr_bd`, ligados pelo nome); o PR do contrato no mês compara com a meta do mês pela potência. O
-    número dos Dados do contrato (`meta_pr`, editável com prova) vence. O PR lido do PDF saiu (numa ficha, outra regra virou
-    um PR de 98%). Medido em 26/11: na Thopen, 72 das 84 usinas com meta; na Athon, 10 de 10;
+    1° Ano" da aba Info Mensal da BD Performance e, **na Thopen, o da aba Dados Mensais da BD Thopen** (04/12/2026, Levi:
+    "Thopen a meta tem uma aba própria de metas no BD_Thopen", "Dados Mensais"; a Dados Mensais 2026, a fonte até ali, só
+    preenche o mês que faltou, e o PR de 2026 é o mesmo nas duas) (`contratos_tela._metas_pr_bd`). Cada BD vale para o
+    cliente dela: na BD Thopen a usina liga pela régua do pacote (`relatorios_emitidos.usina_do_nome`, só entre as usinas
+    da Thopen): as partes "Ouro Branco I" a "V" somam na Ouro Branco (PR = soma das metas ÷ soma de meta ÷ PR, só no mês
+    com as cinco) e a "Primavera" e a "Nova Londrina" dão o mesmo PR à 1 e à 2, as duas com a potência da Dados Gerais
+    Usinas conferida contra o cadastro em até 3%; a BD Performance, que é de vários clientes, liga só pelo nome de uma
+    usina (com a régua, a "Linhares" da Axis caía na Linhares 1 da Thopen). O PR do contrato no mês compara com a meta do
+    mês pela potência. O número dos Dados do contrato (`meta_pr`, editável com prova) vence. O PR lido do PDF saiu (numa
+    ficha, outra regra virou um PR de 98%). Medido em 04/12: na Thopen, 91 das 100 usinas com meta em 2026 (as 9 sem
+    meta estão AGUARDANDO LIBERAÇÃO e não estão na BD; Alvares Machado, Santo Anastácio e Taguaí têm meta de 09/2026 e
+    Cambé de 11/2026, quando entraram); na Athon, 10 de 10. Prova: `tests/test_contratos_metas_thopen_04_12.py`;
   - a garantia de disponibilidade: a dos Dados do contrato (`meta_disp`), ou a lida do PDF, ou **99%** (Levi: "As que
     faltam, bota 99%"; `indicadores.DISP_PADRAO`);
   - **a vegetação e a sujidade da ronda saíram em 27/11/2026** (Levi: "Sobre sujidade e vegetação na ronda, não importa
@@ -336,7 +349,8 @@ clientes bateram).
   Performance GRID. A **Thopen entra como bloco**: o mês do contrato é a série da carteira do relatório consolidado
   (`fato_carteira_mes`), não a média das usinas (medido na carga: a média das usinas dava 3,6 pontos acima); a
   disponibilidade conforme o contrato é 100% por decisão da gestão, e a do relatório fica na dica.
-- **A usina do pacote e a do cadastro** (a ferramenta liga pelo nome, só dentro do cliente, e confere a potência):
+- **A usina do pacote e a do cadastro** (a ferramenta liga pelo nome, só dentro do cliente, e confere a potência; a
+  régua é a `relatorios_emitidos.usina_do_nome`, a mesma das metas da BD Thopen):
   duas linhas do pacote para uma usina do cadastro somam (Santarém 1 e 2); as partes "X 1" a "X 5" de uma usina "X" do
   cadastro somam se a potência delas bate com a do cadastro em até 3% (Ouro Branco 1 a 5 = a Ouro Branco, 4,034 MWp); um
   nome do pacote que o de-para dá a duas usinas se divide (a "Primavera" = a Primavera 1 e a 2): os percentuais iguais

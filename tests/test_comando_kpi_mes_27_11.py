@@ -99,7 +99,7 @@ def test_a_aba_abre_pelo_livro_sem_esperar_a_conta(carga, cliente, monkeypatch):
                                                                 "cliente": "SOLAR ALFA"}}})
     monkeypatch.setattr(visao, "_Base", lambda: SimpleNamespace(por_id={7: {"nome": "Zeta 1"}}))
     monkeypatch.setattr(CT, "_fontes_da_ligacao", lambda cli, uids, ano: ({}, {}, {}, {}, []))
-    monkeypatch.setattr(CT, "_metas_pr_bd", lambda uids, nomes: {})
+    monkeypatch.setattr(CT, "_metas_pr_bd", lambda uids, nomes, cliente="": {})
     from nexus.campo import responsaveis as R
     monkeypatch.setattr(R, "Nomes", lambda b: None)
     cliente.application.extensions.pop("nexus_contratos_indicadores", None)
@@ -107,7 +107,8 @@ def test_a_aba_abre_pelo_livro_sem_esperar_a_conta(carga, cliente, monkeypatch):
     d = adm.get("/t/comando/contratos/indicadores.json", query_string={"cliente": "Solar Alfa"}).get_json()
     assert not d.get("montando") and d["usinas"][0]["usina"] == "Zeta 1" and d["usinas"][0]["mwp"] == 2.5
     linhas = {l["id"]: l for l in d["usinas"][0]["linhas"]}
-    assert "pr" not in linhas and linhas["pr_exp"]["cels"]["2026-10"]["txt"] == "81,2"
+    assert linhas["pr_exp"]["cels"]["2026-10"]["txt"] == "81,2"
+    assert (linhas["pr"]["cels"]["2026-10"]["txt"], linhas["pr"]["cels"]["2026-10"]["tom"]) == ("80,0", "")   # o PR simples
     assert "o original (sem o expurgo) 80,0%" in linhas["pr_exp"]["cels"]["2026-10"]["dica"]
     assert linhas["disp_exp"]["cels"]["2026-10"]["txt"] == "98,5"
 

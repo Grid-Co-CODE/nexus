@@ -273,28 +273,112 @@ def _fontes_da_ligacao(cliente: str, uids: set, ano: dict) -> tuple[dict, dict, 
     return pcm, zel, zel_min, ligacao, avisos
 
 
-def _metas_pr_bd(uids: set, nomes) -> dict:
+# As metas de PR das BDs: (livro, aba, coluna do PR, coluna da meta em kWh, régua). A de cima vence; a de baixo só
+# preenche o mês que faltou. Cada BD vale para o cliente dela: a régua do pacote ("cliente", que acha a usina só entre as
+# do cliente e soma ou divide pela potência) só na BD Thopen, que é só da Thopen; a BD Performance, que é de vários
+# clientes, liga só pelo nome que é de uma usina (`Nomes`), como sempre (a régua nela punha a "Linhares" da Axis na
+# Linhares 1 da Thopen, visto em 04/12/2026). A Thopen tem a aba própria de metas, a Dados Mensais (04/12/2026, Levi:
+# "Thopen a meta tem uma aba própria de metas no BD_Thopen", "Dados Mensais"); a Dados Mensais 2026, a fonte até ali,
+# fica de reserva (o PR de 2026 é o mesmo nas duas, medido no mesmo dia).
+METAS_PR_THOPEN = (
+    ("bd_thopen", "Dados Mensais", "PR Previsto 1° Ano (%)", "Meta (kWh)", "cliente"),
+    ("bd_thopen", "Dados Mensais 2026", "PR (2026)", "Meta (2026)", "cliente"),
+    ("bd_performance", "Info Mensal", "PR Previsto 1° Ano (%)", None, "nome"),
+)
+METAS_PR_OUTROS = (
+    ("bd_thopen", "Dados Mensais 2026", "PR (2026)", None, "nome"),
+    ("bd_performance", "Info Mensal", "PR Previsto 1° Ano (%)", None, "nome"),
+)
+
+
+def _pr_bd(v):
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    return v if 0 < v <= 1.5 else None
+
+
+def _metas_pr_bd(uids: set, nomes, cliente: str = "") -> dict:
     """{uid: {"AAAA-MM": PR previsto em %}} (26/11/2026, Levi: "As metas de PR, você vai entrar na BD Performance"): o "PR
-    Previsto 1° Ano" da aba Info Mensal da BD Performance e o "PR (2026)" da aba Dados Mensais 2026 da BD Thopen, por
-    usina e mês, ligados pelo nome (`responsaveis.Nomes`, que já conhece as abas das duas BDs). Fonte que não abre fica
-    de fora (o log diz), e a meta daquele cliente some da célula."""
+    Previsto 1° Ano" da Info Mensal da BD Performance e o da Dados Mensais da BD Thopen (`METAS_PR_THOPEN`), por usina
+    e mês. Na BD Thopen a usina liga pela régua do pacote dos relatórios emitidos (`relatorios_emitidos.usina_do_nome`),
+    só entre as usinas da Thopen; o nome que é de duas usinas do cadastro dá o mesmo PR às duas, e as partes "X I" a
+    "X V" de uma usina "X" somam (PR = soma das metas / soma de meta ÷ PR, a conta do PR de uma usina inteira), as duas
+    só com a potência da Dados Gerais Usinas conferida contra o cadastro em até 3%. Caso (04/12/2026): a Ouro Branco
+    (5 partes na BD), a Primavera e a Nova Londrina (uma linha na BD, duas usinas no cadastro) ficavam sem meta. Fonte
+    que não abre fica de fora (o log diz), e a meta daquele cliente some da célula."""
     from ...campo import visao
+    from ...campo.responsaveis import norm_nome
+    from ...comando import relatorios_emitidos as RE
+    cad = getattr(nomes, "b", None)
+    usinas = {u: cad.por_id[u] for u in uids if u in cad.por_id} if cad else {}
+    kwp_bd: dict | None = None
     out: dict = {}
-    for livro, aba, col in (("bd_performance", "Info Mensal", "PR Previsto 1° Ano (%)"), ("bd_thopen", "Dados Mensais 2026", "PR (2026)")):
+    fontes = METAS_PR_THOPEN if norm_nome(cliente).startswith("THOPEN") else METAS_PR_OUTROS
+    for livro, aba, col, col_meta, regua in fontes:
         try:
             linhas = visao._livro(livro, aba)
         except Exception:                # noqa: BLE001
             _log.exception("Contratos · Indicadores: a meta de PR (%s · %s) não abriu", livro, aba)
             continue
-        for r in linhas:
-            uid = nomes.usina(r.get("Usina"))[0]
-            mes = str(r.get("Mês") or "")[:7]
+        if regua == "cliente" and kwp_bd is None:
             try:
-                v = float(r.get(col))
-            except (TypeError, ValueError):
+                kwp_bd = {}
+                for g in visao._livro("bd_thopen", "Dados Gerais Usinas"):
+                    try:
+                        kwp_bd[str(g.get("Usina") or "").strip()] = float(g.get("Potência (MWp)")) * 1000
+                    except (TypeError, ValueError):
+                        continue
+            except Exception:            # noqa: BLE001 — sem a potência, só liga o nome de uma usina só
+                _log.exception("Contratos · Indicadores: a potência da BD Thopen (Dados Gerais Usinas) não abriu")
+                kwp_bd = {}
+        ligado: dict = {}
+        desta: dict = {}
+        partes: dict = {}                # {uid: {mes: {nome: (meta, pr)}}}
+        nomes_da_parte: dict = {}        # {uid: {nome}}
+        for r in linhas:
+            nome = str(r.get("Usina") or "").strip()
+            mes, pr = str(r.get("Mês") or "")[:7], _pr_bd(r.get(col))
+            if not nome or len(mes) != 7:
                 continue
-            if uid in uids and len(mes) == 7 and 0 < v <= 1.5:
-                out.setdefault(uid, {})[mes] = round(v * 100 if v <= 1.5 else v, 1)
+            if nome not in ligado:
+                if regua == "cliente" and usinas:
+                    ligado[nome] = RE.usina_do_nome(nome, usinas, cad.de_para, nomes)
+                else:
+                    u = nomes.usina(nome)[0]
+                    ligado[nome] = (u, "nome") if u in uids else (None, None)
+            uid, como = ligado[nome]
+            if not uid:
+                continue
+            if como == RE.PARTE:
+                nomes_da_parte.setdefault(uid, set()).add(nome)
+                try:
+                    meta = float(r.get(col_meta)) if col_meta else None
+                except (TypeError, ValueError):
+                    meta = None
+                if pr and meta and meta > 0:
+                    partes.setdefault(uid, {}).setdefault(mes, {})[nome] = (meta, pr)
+                continue
+            if pr is None:
+                continue
+            if isinstance(uid, tuple):
+                if not RE.potencia_bate((kwp_bd or {}).get(nome), uid, usinas):
+                    continue
+                for u in uid:
+                    desta.setdefault(u, {})[mes] = round(pr * 100, 1)
+            else:
+                desta.setdefault(uid, {})[mes] = round(pr * 100, 1)
+        for uid, ns in nomes_da_parte.items():
+            if not RE.potencia_bate(sum((kwp_bd or {}).get(n) or 0 for n in ns), (uid,), usinas):
+                _log.info("Contratos · Indicadores: as partes %s não somam a potência da usina %s; sem meta", sorted(ns), uid)
+                continue
+            for mes, p in (partes.get(uid) or {}).items():
+                if set(p) == ns:         # o mês só com todas as partes: sem uma, o PR seria o das outras
+                    desta.setdefault(uid, {})[mes] = round(sum(m for m, _ in p.values()) / sum(m / v for m, v in p.values()) * 100, 1)
+        for uid, meses in desta.items():
+            for mes, v in meses.items():
+                out.setdefault(uid, {}).setdefault(mes, v)
     return out
 
 
@@ -404,7 +488,7 @@ def contratos_indicadores():
             pcm, zel, zel_min, ligacao, avisos = _fontes_da_ligacao(cliente, uids, ano)
             from ...campo import responsaveis as R
             try:
-                metas_pr = _metas_pr_bd(uids, R.Nomes(visao._Base()))
+                metas_pr = _metas_pr_bd(uids, R.Nomes(visao._Base()), cliente)
             except Exception:            # noqa: BLE001 — sem o cadastro, a meta de PR da BD fica de fora e a aba diz
                 _log.exception("Contratos · Indicadores: a meta de PR da BD Performance não abriu")
                 metas_pr = {}
@@ -434,7 +518,7 @@ def contratos_indicadores():
 # são as mesmas da aba, nas cópias que já estão na memória.
 KM_RELATORIO = "relatorio de performance"     # a fonte das linhas da conta do relatório (`relatorio_kpi.FONTE_KPI`)
 _ROT_LINHA = {"MPM": "MPM", "MPS": "MPS", "MPA": "MPA", "rocada": "Supressão vegetal", "lavagem": "Lavagem de módulos",
-              "pr": "PR", "pr_exp": "PR expurgado", "disp": "Disponibilidade", "disp_exp": "Disponibilidade expurgada"}
+              "pr": "PR simples", "pr_exp": "PR expurgado", "disp": "Disponibilidade", "disp_exp": "Disponibilidade expurgada"}
 
 
 def _br(v, casas=1):
@@ -577,9 +661,11 @@ def contratos_indicadores_celula():
                         "atrasada. A UFV sem prazo no contrato só mostra as datas.")
     else:
         e_pr, expurgado = linha.startswith("pr"), linha.endswith("_exp")
+        simples = linha == "pr"        # o PR simples: só o cálculo, sem cor (04/12/2026)
         mt = I.metas(c, (vis.get("fichas") or {}).get(cliente))
         meta = (mt["pr"] if e_pr else mt["disp"]) or {}
-        metas_bd = _metas_pr_bd(alvo, nomes) if e_pr and not meta else {}
+        metas_bd = _metas_pr_bd(alvo, nomes, cliente) if e_pr and not meta else {}
+        nome_bd = "BD Thopen" if R.norm_nome(cliente).startswith("THOPEN") else "BD Performance"
         clausulas: set = set()
         relatorio_na_gaveta = False
         media_na_gaveta = False        # o PR expurgado pelo SLA na geração média (a Thopen e o histórico, 02/12/2026)
@@ -615,7 +701,7 @@ def contratos_indicadores_celula():
                     if mm.get("sinal") and e_pr:
                         partes.append("sinalizado: " + I.SINAIS.get(mm["sinal"], mm["sinal"]) + " (fica na conta)")
                     out["usinas"].append({"usina": u.get("usina"), "mes": rot_m, "val": _br(v) + "%" if v is not None else "s/d",
-                                          "tom": I.tom_kpi(v, mu if e_pr else (meta.get("pct") if meta else None)),
+                                          "tom": "" if simples else I.tom_kpi(v, mu if e_pr else (meta.get("pct") if meta else None)),
                                           "extra": " · ".join(partes)})
                     continue
                 if e_pr:
@@ -664,11 +750,12 @@ def contratos_indicadores_celula():
                     continue
                 mu = meta.get("pct") if meta else (metas_bd.get(u.get("uid")) or {}).get(mid)
                 if e_pr and not meta:
-                    extra = (f"meta {_br(mu)}% (BD Performance)" if mu is not None else "sem meta na BD") + (" · " + extra if extra else "")
+                    extra = (f"meta {_br(mu)}% ({nome_bd})" if mu is not None else "sem meta na BD") + (" · " + extra if extra else "")
                 out["usinas"].append({"usina": u.get("usina"), "mes": next(m["rot"] for m in meses if m["id"] == mid),
-                                      "val": _br(v) + "%" if v is not None else "s/d", "tom": I.tom_kpi(v, mu), "extra": extra})
+                                      "val": _br(v) + "%" if v is not None else "s/d", "tom": "" if simples else I.tom_kpi(v, mu),
+                                      "extra": extra})
         out["numeros"] = [{"rot": "Meta do contrato" if meta else "Meta", "val": (_br(meta["pct"]) + "%") if meta.get("pct") is not None
-                           else (("por usina: a Performance prevista" if emitido_na_gaveta else "por usina, da BD Performance")
+                           else (("por usina: a Performance prevista" if emitido_na_gaveta else f"por usina, da {nome_bd}")
                                  if e_pr else "sem meta")}]
         # o que aconteceu, desenhado (28/11/2026, Levi: "além de um texto e um valor [...] bem mais visuais do que
         # aconteceu"): na usina e no mês, a linha do tempo das paradas, o dia a dia e, no PR, a cascata
@@ -694,6 +781,10 @@ def contratos_indicadores_celula():
             out["textos"].insert(0, "De jan a out/2026 vale o relatório emitido ao cliente, com os ajustes validados pela "
                                     "gestão do contrato: a Performance GRID é conforme as regras do contrato, o mês "
                                     "sinalizado fica na conta e a usina·mês que a gestão tirou diz \"fora\".")
+        if simples:
+            out["textos"].insert(0, f"O PR simples é só o cálculo: {I.CONTA_PR_SIMPLES}. Fica sem cor: a cor e o fora da "
+                                    "meta são do PR expurgado, o número do contrato. No mês do relatório emitido, é a "
+                                    "Performance real do relatório.")
         if emitido_na_gaveta and not (relatorio_na_gaveta or media_na_gaveta):
             out["fonte"] = ("Os relatórios emitidos aos clientes em 2026 (o pacote dos indicadores da Gestão O&M, jan a "
                             "out), com os ajustes validados pela gestão do contrato, no livro do PR e da disponibilidade de "
@@ -715,7 +806,7 @@ def contratos_indicadores_celula():
                             "hora; o mês fechado congela no dia 11 do seguinte): o PR que a Performance publica (desde 10/2026) e a "
                             "disponibilidade do Fracttal e do COS. " + ("Com o expurgo do contrato: a queda da rede e a limitação "
                             "imposta saem da conta. " if expurgado else "Sem o expurgo do contrato. ") + "O contrato pondera pela potência. "
-                            "Meta: " + (meta.get("origem") or ("a da BD Performance (Info Mensal) e da BD Thopen (Dados Mensais 2026), por usina e mês" if e_pr else "o contrato não traz")) + ".")
+                            "Meta: " + (meta.get("origem") or ("a da BD Performance (Info Mensal) e, na Thopen, a da BD Thopen (Dados Mensais), por usina e mês" if e_pr else "o contrato não traz")) + ".")
         if any(i < "2026-10" for i in ids) and not relatorio_na_gaveta and not emitido_na_gaveta:
             out["textos"].append("Antes de 10/2026 o banco não tem o PR nem a disponibilidade por mês: esses meses ficam sem dado.")
     resp = jsonify(out)

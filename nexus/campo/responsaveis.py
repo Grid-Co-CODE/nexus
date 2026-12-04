@@ -126,6 +126,7 @@ class Nomes:
     usinas fora do Full O&M (Ouro Branco, Delmiro Gouveia), que não estão mobilizadas no cadastro."""
 
     def __init__(self, b):
+        self.b = b                       # o cadastro, para quem liga só entre as usinas de um cliente (as metas da BD Thopen)
         por = collections.defaultdict(set)
         for d in b.de_para:
             uid = visao.D._id(d.get("usina_id"))

@@ -44,10 +44,14 @@ _PCT = re.compile(r"(\d{2,3}(?:[.,]\d+)?)\s*%")
 # a vegetação e a sujidade da ronda saíram em 27/11/2026 (Levi: "Sobre sujidade e vegetação na ronda, não importa isso
 # daí não"); do PR e da disponibilidade, só o EXPURGADO ("ponderado expurgado é a mesma coisa [...] Tem dado que está se
 # repetindo sem necessidade [...] Mostra só expurgada [...] quando a pessoa clicar na expurgada, ele pode ver a original
-# e entender por que aquilo ali está expurgado"): o original fica na dica e na gaveta
+# e entender por que aquilo ali está expurgado"): o original fica na dica e na gaveta. O PR sem expurgo nenhum voltou como
+# linha própria em 04/12/2026 (Levi: "PR SIMPLES SEM EXPURGOS [...] seria interessante mostrar também o PR simples, só o
+# cálculo"): logo abaixo do expurgado, sem cor (a cor e o fora da meta são do expurgado, o número do contrato)
+PR_SIMPLES = "PR simples"
 LINHAS = (("MPM", "MPM", "manut"), ("MPS", "MPS", "manut"), ("MPA", "MPA", "manut"),
           ("rocada", "Supressão vegetal", "manut"), ("lavagem", "Lavagem de módulos", "manut"),
-          ("pr_exp", "PR expurgado", "kpi"), ("disp_exp", "Disponibilidade expurgada", "kpi"))
+          ("pr_exp", "PR expurgado", "kpi"), ("pr", PR_SIMPLES, "kpi"), ("disp_exp", "Disponibilidade expurgada", "kpi"))
+CONTA_PR_SIMPLES = "a geração do mês ÷ (a irradiação × a potência), sem expurgo nenhum: toda parada conta"
 # a garantia de disponibilidade onde o contrato não traz o número (Levi, 26/11/2026: "Garantia de disponibilidade. Bota
 # 99% para tudo [...] As que faltam, bota 99%")
 DISP_PADRAO = 99.0
@@ -454,7 +458,12 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
                     extra += "; do relatório emitido ao cliente, com os ajustes validados pela gestão"
                     if mm.get("sinal") and k.startswith("pr"):
                         extra += f"; sinalizado: {SINAIS.get(mm['sinal'], mm['sinal'])} (fica na conta, como no documento)"
-                cels_k[k][mid] = {"txt": _br(v), "tom": tom_kpi(v, meta), "dica": f"{rot}: {_br(v)}%{extra}{parcial}"}
+                if k == "pr":                  # o PR simples: só o cálculo, sem cor
+                    cels_k[k][mid] = {"txt": _br(v), "tom": "",
+                                      "dica": f"{PR_SIMPLES}: {_br(v)}% ({'a ' + rot + ' do relatório; ' if emitido else ''}"
+                                              f"{CONTA_PR_SIMPLES}){extra}{parcial}"}
+                else:
+                    cels_k[k][mid] = {"txt": _br(v), "tom": tom_kpi(v, meta), "dica": f"{rot}: {_br(v)}%{extra}{parcial}"}
                 vals_k[k].append((v, peso))
                 kpi_mes[k][mid].append((v, peso))
             # a meta nos mesmos usina·meses do PR com o expurgo (a Performance prevista ao lado da GRID, como o documento)
@@ -475,7 +484,8 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
             vs = vals_k[k]
             ac = _media_pesada(vs)                        # pela potência de cada mês (a usina que mudou de tamanho)
             mm_ac = meta_ac if k.startswith("pr") else meta_disp
-            linhas[k] = {"cels": cels_k[k], "acum": {"txt": _br(ac) if ac is not None else "s/d", "tom": tom_kpi(ac, mm_ac),
+            linhas[k] = {"cels": cels_k[k], "acum": {"txt": _br(ac) if ac is not None else "s/d",
+                                                     "tom": "" if k == "pr" else tom_kpi(ac, mm_ac),
                                                      "dica": f"a média dos {len(vs)} meses com dado"
                                                              + (f"; meta {_br(mm_ac)}%" if mm_ac is not None else "")}}
         out_us.append({"uid": uid, "usina": u.get("usina"), "mwp": mwp, "fora": fora_u, "fora_kpi": fora_kpi_u,
@@ -522,7 +532,8 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
     meta_pr_ac = meta_pr if meta_pr is not None else _media_pesada([p for v in meta_mes_contrato.values() for p in v])
     pond = {k: {mid: _media_pesada(v) for mid, v in kpi_mes[k].items()} for k in kpis}
     ac_kpi = {}
-    for k, nome in (("pr", "PR ponderado"), ("pr_exp", "PR expurgado"), ("disp", "Disponibilidade"),
+    linhas_kpi = {}
+    for k, nome in (("pr", PR_SIMPLES), ("pr_exp", "PR expurgado"), ("disp", "Disponibilidade"),
                     ("disp_exp", "Disponibilidade expurgada")):
         cels = {}
         for m in ms:
@@ -542,8 +553,11 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
                         "ponderado pela potência de cada usina no mês; dos relatórios emitidos aos clientes, com os ajustes "
                         "validados pela gestão")
                 else:
-                    como = "com o expurgo do contrato, ponderado pela potência das usinas"
-                cels[m["id"]] = {"txt": _br(v) if v is not None else "s/d", "tom": tom_kpi(v, mm),
+                    como = ("com o expurgo do contrato" if k.endswith("_exp") else "sem expurgo nenhum") + (
+                        ", ponderado pela potência das usinas")
+                if k == "pr":
+                    como = f"{CONTA_PR_SIMPLES}; {como}"
+                cels[m["id"]] = {"txt": _br(v) if v is not None else "s/d", "tom": "" if k == "pr" else tom_kpi(v, mm),
                                  "dica": como + (f"; meta {_br(mm)}%" if mm is not None else "")
                                          + (f"; sem o expurgo {_br(orig)}%" if orig is not None and v is not None
                                             and round(orig, 1) != round(v, 1) else "")}
@@ -551,8 +565,11 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
         ma = meta_pr_ac if k.startswith("pr") else meta_disp
         ac_kpi[k] = {"txt": _br(a) if a is not None else "s/d", "tom": tom_kpi(a, ma),
                      "dica": "todos os usina·meses com dado, pela potência de cada um"}
-        if k.endswith("_exp"):                       # na tabela, só o expurgado; o original fica na dica e na gaveta
-            total.append({"id": k, "nome": nome, "grupo": "kpi", "sub": "% ponderado", "cels": cels, "acum": ac_kpi[k]})
+        linhas_kpi[k] = {"id": k, "nome": nome, "grupo": "kpi", "sub": "% ponderado", "cels": cels, "acum": ac_kpi[k]}
+    # na tabela, o PR expurgado, o PR simples (sem cor) e a disponibilidade expurgada; a disponibilidade original fica na
+    # dica e na gaveta
+    linhas_kpi["pr"] = {**linhas_kpi["pr"], "sub": "% ponderado · sem expurgo", "acum": {**ac_kpi["pr"], "tom": ""}}
+    total += [linhas_kpi[k] for k in ("pr_exp", "pr", "disp_exp")]
     tp = {s: [sum(v[0] for v in tot_prev[s].values()), sum(v[1] for v in tot_prev[s].values())] for s in SIGLAS}
     ac = {**{k: next(l["acum"] for l in total if l["id"] == k) for k in ("rocada", "lavagem")}, **ac_kpi}
 
@@ -572,7 +589,10 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
     abaixo = {"pr": [m["rot"] for m in ms if (v := pond["pr_exp"].get(m["id"])) is not None and meta_c.get(m["id"]) is not None and v < meta_c[m["id"]]],
               "disp": [m["rot"] for m in ms if (v := pond["disp_exp"].get(m["id"])) is not None and meta_disp is not None and v < meta_disp]}
     if mt["pr"] is None and meta_pr_ac is not None:
-        mt = {**mt, "pr": {"pct": meta_pr_ac, "origem": "da BD Performance, por usina e mês (a média da janela)"}}
+        # a Thopen tem a aba própria de metas na BD Thopen (04/12/2026; `contratos_tela.METAS_PR_THOPEN`)
+        bd = ("da Dados Mensais da BD Thopen" if str(contrato.get("cliente") or "").strip().lower().startswith("thopen")
+              else "da BD Performance")
+        mt = {**mt, "pr": {"pct": meta_pr_ac, "origem": bd + ", por usina e mês (a média da janela)"}}
 
     def tom_feitas(f, t):
         return "" if not t else ("ok" if f >= t else ("critico" if ano_fechado else "alerta"))
