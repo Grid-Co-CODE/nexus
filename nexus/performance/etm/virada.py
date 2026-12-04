@@ -217,15 +217,23 @@ def conferir(plano: dict, casos: dict, nome_da_usina: Callable[[int], str] | Non
     return out
 
 
-def gravar(plano: dict) -> int:
+def gravar(plano: dict, quando: datetime | None = None) -> int:
     """Grava o plano num `livro.gravar_com` só e devolve quantos casos nasceram. Recusa (`AC.Recusada`, nada gravado) se o
     livro relido dentro da trava já tem um `migracao`: a 2ª virada não abriria caso nenhum (a dobra ignora o `migracao`
     da usina que já tem caso), só deixaria ruído para sempre no livro.
 
     A virada é do sistema: sem pessoa (`quem=None`) e sem texto, logo nada a cifrar (o Cofre não é pedido). Todos os
-    eventos levam a mesma hora (com fuso: a hora sem fuso seria lida como local) e saem na ordem do plano: o `migracao` de
-    cada usina antes das OS dela, a ordem que a dobra usa no empate."""
-    agora = datetime.now(timezone.utc)
+    eventos levam a mesma hora e saem na ordem do plano: o `migracao` de cada usina antes das OS dela, a ordem que a dobra
+    usa no empate.
+
+    `quando` é a hora da FOTO do Fracttal de que o plano saiu (o `t0` do `preparar` da ferramenta, tomado antes de reler),
+    e não a da escrita (I1/R26 da revisão final, 04/12/2026): com a hora da escrita, a OS criada entre a foto e a escrita
+    caía antes da virada (ciclo 0) e nunca virava caso, e a que concluiu no intervalo deixava o caso preso em Aberto; com
+    a hora da foto, esses passos dobram depois da migração. Sem `quando`, agora (os testes). Precisa do fuso: sem ele a
+    hora seria lida como a local da máquina."""
+    if quando is not None and quando.tzinfo is None:
+        raise ValueError("a hora da virada precisa do fuso (a do Fracttal sem fuso é de Brasília, a do livro é UTC)")
+    agora = (quando or datetime.now(timezone.utc)).astimezone(timezone.utc)
 
     def faz(eventos: list[dict]) -> list[dict]:
         ja = ja_rodou(eventos)

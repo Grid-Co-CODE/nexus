@@ -237,6 +237,25 @@ def test_virada_nao_roda_duas_vezes(banco):  # noqa: F811
     assert len(livro._reler()["eventos"]) == len(antes)
 
 
+def test_a_virada_vale_na_hora_da_foto_do_fracttal(banco):  # noqa: F811
+    """I1/R26 (revisão final, 04/12/2026): a virada leva a hora da FOTO do Fracttal (`t0`, tomada antes da releitura), e
+    não a da escrita. Com a hora da escrita, a OS criada no intervalo caía antes da virada (ciclo 0) e nunca virava caso,
+    e a OS que concluiu no intervalo deixava o caso preso em Aberto; o livro só cresce e a virada roda uma vez."""
+    t0 = datetime(2026, 12, 4, 3, 0, tzinfo=timezone.utc)            # 04/12 00:00 em Brasília
+    plano = _plano([_aberta("18428", "Alfa", 501)])
+    assert virada.gravar(plano, quando=t0) == 1
+    eventos = livro._reler()["eventos"]
+    assert {e["registrado_em"] for e in eventos} == {"2026-12-04T03:00:00Z"}
+    # depois da foto e antes da escrita: a 18428 concluiu (00:30) e a Beta ganhou a 1ª OS de ETM (00:05)
+    concluiu = os_("18428", usina="Cliente X - Usina Alfa - MG", wid=501, status="Concluída", fim="2026-12-04",
+                   atividade="2026-12-04T00:30", criada="2026-11-01T08:00")
+    nova = os_("18490", usina="Cliente X - Usina Beta - MG", wid=502, criada="2026-12-04T00:05")
+    casos, contas = C.montar(eventos, [concluiu, nova], {}, {}, _liga)
+    assert casos[1].estado == "con" and casos[1].atual.pais == ["18428"]
+    assert casos[2].estado == "abe" and casos[2].atual.pais == ["18490"] and casos[2].atual.origem == "fracttal"
+    assert contas["ignorados"] == 0
+
+
 # ── a linha de comando (R13: provada aqui, sem Fracttal nem banco de verdade) ──────────────────────────────────────────
 class _Ligador:
     def usina(self, texto, codigo):
@@ -291,6 +310,31 @@ def test_linha_de_comando_ensaio_nao_grava_e_gravar_grava(app, linha, tmp_path):
     assert sum(e["evento"] == "migracao" for e in livro._reler()["eventos"]) == 5
 
 
+def test_linha_de_comando_grava_com_a_hora_de_antes_da_releitura(app, linha, monkeypatch):
+    """I1/R26: o `--gravar` passa ao `virada.gravar` o `t0` que o `preparar` tomou ANTES de reler o Fracttal; os passos
+    com data depois dele dobram depois da migração (a OS criada no meio da releitura e da escrita não se perde)."""
+    cli, _est = linha
+    vistos = {}
+    reler_de_verdade = leitura._reler
+
+    def reler(app_):
+        vistos["releitura"] = datetime.now(timezone.utc)
+        reler_de_verdade(app_)
+    monkeypatch.setattr(leitura, "_reler", reler)
+    de_verdade = virada.gravar
+
+    def gravar(plano, quando=None):
+        vistos["quando"] = quando
+        return de_verdade(plano, quando=quando)
+    monkeypatch.setattr(virada, "gravar", gravar)
+    rel = cli.rodar(app, gravar=True)
+    assert rel["gravados"] == 5 and rel["divergencias"] == []
+    q = vistos["quando"]
+    assert q is not None and q.tzinfo is not None and q <= vistos["releitura"]
+    assert {e["registrado_em"] for e in livro._reler()["eventos"]} == {q.astimezone(timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")}
+
+
 def test_linha_de_comando_nao_grava_com_aviso(app, linha, tmp_path):
     cli, est = linha
     est["cai"] = {721}                         # a filha da Gama não veio: o plano diria Aberto no lugar de Em tratamento
@@ -317,10 +361,10 @@ def test_linha_de_comando_confere_depois_de_gravar(app, linha, monkeypatch, caps
     # como Resolvido) e a ferramenta diz cada divergência e sai com erro
     de_verdade = virada.gravar
 
-    def gravar_torto(plano):
+    def gravar_torto(plano, quando=None):
         torto = {**plano, "casos": [dict(c, estado="res", oss=[], data_id_conclusao=20261120) if c["usina_id"] == 1
                                     else c for c in plano["casos"]]}
-        return de_verdade(torto)
+        return de_verdade(torto, quando=quando)
     monkeypatch.setattr(virada, "gravar", gravar_torto)
     with pytest.raises(SystemExit) as saida:
         _main(monkeypatch, app, ["--gravar"])

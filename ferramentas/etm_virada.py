@@ -14,6 +14,9 @@ Conferir antes e depois de gravar (regra do projeto): depois de gravar, o `--gra
 `casos.montar` com as mesmas cópias e compara usina a usina com o plano; cada divergência sai numa linha, e a ferramenta
 termina com erro (código 1).
 
+A virada leva a hora da FOTO do Fracttal (tomada antes de reler), não a da escrita: a OS criada ou concluída entre a
+foto e a escrita dobra depois da migração, em vez de cair no ciclo 0 para sempre (I1/R26 da revisão final, 04/12/2026).
+
 O `--gravar` não grava com aviso: a filha que não veio (o Fracttal recusou) faria um Em tratamento virar Aberto, e os
 setores que não vieram mudam quais OS a cópia de ETM tem. O plano errado ficaria para sempre no livro; o ensaio mostra o
 aviso, e roda-se de novo.
@@ -35,9 +38,12 @@ FUNDO = "fundo:nexus-etm-virada"
 
 
 def preparar(app) -> dict:
-    """`{"plano", "nome_da_usina", "usina_da_os", "avisos", "ja_rodou"}` com o Fracttal relido agora. Levanta
+    """`{"plano", "nome_da_usina", "usina_da_os", "avisos", "ja_rodou", "t0"}` com o Fracttal relido agora. Levanta
     `RuntimeError` quando falta uma fonte inteira (as OS de ETM, o livro das marcações, o cadastro): sem ela o plano
-    mentiria."""
+    mentiria. `t0` (com fuso, UTC) é a hora da foto do Fracttal, tomada ANTES de reler: é ela que a virada grava
+    (I1/R26 da revisão final, 04/12/2026; ver `virada.gravar`)."""
+    from datetime import datetime, timezone
+
     from nexus.casca import fracttal_conta
     from nexus.performance.etm import filhas, leitura, livro, marcas, retrato, virada
     from nexus.performance.etm.casos import CANCELADA, CONCLUIDA, _inteiro
@@ -89,7 +95,7 @@ def preparar(app) -> dict:
         avisos.append(f"filhas: {fd['erro']}")
     plano = virada.planejar(d["os"], marcas.estado(lm["eventos"]), fd["filhas"], usina_da_os)
     return {"plano": plano, "nome_da_usina": nome_da_usina, "usina_da_os": usina_da_os, "avisos": avisos,
-            "ja_rodou": f"{ja}; o --gravar vai recusar" if ja else ""}
+            "ja_rodou": f"{ja}; o --gravar vai recusar" if ja else "", "t0": datetime.fromtimestamp(t0, timezone.utc)}
 
 
 def conferir_depois(plano: dict, usina_da_os: Callable, nome_da_usina: Callable[[int], str]) -> list[str]:
@@ -117,7 +123,8 @@ def rodar(app, *, ensaio: str | None = None, gravar: bool = False) -> dict:
         if gravar:
             if avisos:
                 raise RuntimeError(f"não gravo a virada com aviso ({'; '.join(avisos)}): rode o --ensaio de novo")
-            rel["gravados"] = virada.gravar(plano)
+            # a hora da foto do Fracttal, não a da escrita: o que mudou no meio dobra depois da migração (I1/R26)
+            rel["gravados"] = virada.gravar(plano, quando=p["t0"])
             rel["divergencias"] = conferir_depois(plano, p["usina_da_os"], p["nome_da_usina"])
     return rel
 
