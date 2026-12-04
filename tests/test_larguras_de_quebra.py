@@ -19,7 +19,7 @@ LEGADO = {
     "nexus/static/clima.css": {700: 1},
     "nexus/static/dados.css": {600: 1},
     "nexus/static/engenharia-folha.css": {600: 2},
-    "nexus/static/engenharia.css": {600: 1, 980: 1, 1000: 1},
+    "nexus/static/engenharia.css": {980: 1, 1000: 1},
     "nexus/static/hseq.css": {1000: 1},
     "nexus/static/nexus.css": {760: 1},
     "nexus/static/pcm-acomp.css": {700: 1, 1000: 1, 1200: 1},

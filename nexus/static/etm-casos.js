@@ -1,5 +1,6 @@
-/* Performance > ETMs em casos: o quadro de cartões (03/12/2026). Aqui só o começo; a página ganha o resto nas próximas
-   tarefas. Carrega no node sem `document` (o teste chama `EtmCasos.moverPara`). */
+/* Performance > ETMs em casos: o quadro de cartões (03/12/2026). Aqui a regra de soltar o cartão e a limpeza do endereço;
+   a gaveta, o arrastar e o Apontar entram na próxima tarefa. Carrega no node sem `document` (os testes chamam
+   `EtmCasos.moverPara`, `EtmCasos.hashVelho` e `EtmCasos.limparBusca`). */
 (function (raiz) {
   "use strict";
 
@@ -26,5 +27,35 @@
     return { acao: "mover", aviso: "" };
   }
 
-  raiz.EtmCasos = { moverPara: moverPara };
+  /* Os endereços das abas antigas (Planner, Histórico, Estações em Aberto e Fechamentos saíram em 03/12/2026, spec 8): o
+     favorito antigo abre em Casos, e o hash sai do endereço. */
+  var HASH_VELHO = ["#planner", "#historico", "#abertas", "#fechamentos"];
+  function hashVelho(h) {
+    return HASH_VELHO.indexOf(String(h || "")) >= 0;
+  }
+
+  /* O que vale uma vez só: a volta da OS (`releia`), o histórico do app trazido (`atualizar`) e o aviso da Nova demanda
+     (`ok`, `erro`). Saem do endereço para o F5 não reler o Fracttal de novo nem repetir o aviso; os filtros, a visão e o
+     caso ficam. */
+  var SO_UMA_VEZ = ["releia", "atualizar", "ok", "erro"];
+  function limparBusca(busca) {
+    var s = String(busca || "").replace(/^\?/, "");
+    if (!s) return "";
+    var fica = s.split("&").filter(function (par) {
+      if (!par) return false;
+      var chave = par.split("=")[0].replace(/\+/g, " ");
+      try { chave = decodeURIComponent(chave); } catch (e) { /* chave torta: fica como veio */ }
+      return SO_UMA_VEZ.indexOf(chave) < 0;
+    });
+    return fica.length ? "?" + fica.join("&") : "";
+  }
+
+  raiz.EtmCasos = { moverPara: moverPara, hashVelho: hashVelho, limparBusca: limparBusca };
+
+  // na página: o endereço limpo, sem recarregar
+  if (typeof document === "undefined" || typeof location === "undefined" || typeof history === "undefined") return;
+  var busca = limparBusca(location.search), hash = hashVelho(location.hash) ? "" : location.hash;
+  if (busca !== location.search || hash !== location.hash) {
+    try { history.replaceState(null, "", location.pathname + busca + hash); } catch (e) { /* sem history */ }
+  }
 })(typeof globalThis !== "undefined" ? globalThis : this);

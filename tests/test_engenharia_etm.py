@@ -291,100 +291,14 @@ def _dados_da_tela(html):
 def test_a_tela_etms_na_torre_da_engenharia(tela, cliente):
     from test_engenharia_acompanhamento import ANA, _como
 
-    # a tela foi da Engenharia para a Performance em 24/11/2026 (Levi: "a parte de ETM agora vem para performance")
+    # a tela foi da Engenharia para a Performance em 24/11/2026 (Levi: "a parte de ETM agora vem para performance"); desde
+    # 03/12/2026 é a dos casos (o Planner, os filtros do app e a faixa de números saíram com ela)
     from nexus.torres import engenharia as eng
     from nexus.torres import performance as torre
     t = torre.TORRE.tela("etm")
     assert t.nome == "ETMs" and t.do_setor == SID.PERFORMANCE and eng.TORRE.tela("etm") is None
-    html = _como(cliente, ANA).get(URL_TELA).get_data(as_text=True)
-    d = _dados_da_tela(html)
-    assert sorted(o["os"] for o in d["oss"]) == ["1", "2", "3", "4"]
-    assert [c[1] for c in d["colunas"]] == ["Não iniciadas", "Em andamento", "Finalizadas", "Canceladas"]
-    o = {x["os"]: x for x in d["oss"]}
-    assert (o["1"]["coluna"], o["2"]["coluna"], o["3"]["coluna"], o["4"]["coluna"]) == \
-           ("nao_iniciada", "em_andamento", "finalizada", "cancelada")
-    assert o["2"]["trabalho"] == "engenharia" and o["1"]["trabalho"] == "campo" and o["1"]["cliente"] == "Cliente X"
-    assert o["1"]["solicitante"] == "Pessoa Dois" and o["1"]["criado_por"] == "Pessoa Três"
-    assert "nexusRota('/t/performance/etm/os/')" in html          # o clique abre a OS da ETM
-
-
-def test_os_filtros_do_planner_no_padrao_do_nexus(tela, cliente):
-    # Levi, 26/10/2026: "o estilo de lista dos filtros está todo bugado e torto, deixe no nível do nexus!" — a lista do
-    # navegador (datalist) saiu; os filtros são o seletor do Acompanhamento PCM (a busca, as caixas de marcar com a conta
-    # de cada opção, Selecionar todos e Limpar), montados no navegador. Depois: "não precisa desse botão "aplicar"
-    # clicou já filtrou!" e "tire o filtro do solicitante!"
-    from test_engenharia_acompanhamento import ANA, _como
-    html = _como(cliente, ANA).get(URL_TELA).get_data(as_text=True)
-    assert "<datalist" not in html and 'id="etm-f-canceladas"' not in html
-    for campo in ('id="etm-filtros"', 'id="etm-f-busca"', 'id="etm-f-ini"', 'id="etm-f-fim"', 'id="etm-f-limpar"'):
-        assert campo in html, campo
-    defs = html.split("var FILTROS = [", 1)[1].split("];", 1)[0]
-    chaves = [x.split("'")[1] for x in defs.split("k: ")[1:]]
-    assert chaves == ["cliente", "usina", "trabalho", "status", "criado_por", "responsavel"]
-    # desde 25/11/2026 os filtros ficam numa barra em cima, com o painel suspenso do Histórico de OS do OS Creator (Levi:
-    # "padronizar ali com os filtros do histórico de OS do OS Creator [...] o filtro que você expande"), e a coluna saiu
-    assert 'class="etm-lado"' not in html and html.index('id="etm-barra"') < html.index('class="kb-quadro"')
-    assert 'id="etm-fl-painel"' in html and 'id="etm-fl-ok"' in html and 'id="etm-fl-chips"' in html
-    assert "l: 'Status da OS'" in defs and "l: 'Tipo de trabalho'" in defs
-    assert "etm-ms-painel" in html and "'Selecionar todos'" in html
-    # a caixa marcada filtra na hora; o Aplicar do painel fecha com o que está marcado e o × desfaz
-    assert "addEventListener('change'" in html and "fecharFiltros(true)" in html
-    # a coluna Em andamento filtra o que está em andamento e o que está em verificação (Levi, 09/11/2026: "ao invés de
-    # 'OS em campo', 'Stand By' e 'Validação Final' quero filtros do que está em andamento e o que está em verificação")
-    assert 'data-fase="andamento"' in html and 'data-fase="verificacao"' in html and "data-etiqueta=" not in html
-
-
-def test_o_status_da_os_vai_no_json_e_as_canceladas_so_pelo_filtro(tela, cliente):
-    # Levi, 26/10/2026: "Quero um filtro também para status da OS, se está em processo, concluída, em verificação etc"
-    from test_engenharia_acompanhamento import ANA, _como
-    html = _como(cliente, ANA).get(URL_TELA).get_data(as_text=True)
-    o = {x["os"]: x for x in _dados_da_tela(html)["oss"]}
-    assert (o["1"]["status"], o["3"]["status"], o["4"]["status"]) == ("Em Processo", "Concluída", "Cancelada")
-    assert _dados_da_tela(html)["status"] == ["Em Processo", "Em Verificação", "Concluída", "Cancelada"]
-    # sem nada marcado, todas menos as canceladas (o "mostrar canceladas" do app virou marcar Cancelada no filtro)
-    assert "padrao: 'Sem as canceladas'" in html
-
-
-def test_cada_os_leva_as_marcacoes_da_engenharia(tela, cliente):
-    from test_engenharia_acompanhamento import ANA, _como
-
-    from nexus.performance.etm import marcas as M
-    os2 = {"wid": 50002, "folio": "2", "codigo": "GAM300-ESTM1"}
-    M.marcar(os2, "diagnostico", 2, ANA, True)
-    M.marcar(os2, "status_pos", 1, ANA, True)
-    M.marcar(os2, "etiqueta", (3, True), ANA, True)
-    M.marcar(os2, "acompanhamento", True, ANA, True)
-    d = _dados_da_tela(_como(cliente, ANA).get(URL_TELA).get_data(as_text=True))
-    o = {x["os"]: x for x in d["oss"]}
-    assert (o["2"]["diagnostico"], o["2"]["status_pos"], o["2"]["etiquetas_eng"]) == \
-           ("Falha de Comunicação", "Chamado de Garantia", ["Validação Final"])
-    assert o["2"]["acompanhamento"] is True and o["2"]["finalizado"] is False
-    assert o["1"]["diagnostico"] is None and o["1"]["etiquetas_eng"] == []
-
-
-def test_a_faixa_de_numeros(tela, cliente):
-    from test_engenharia_acompanhamento import ANA, _como
-
-    from nexus.performance.etm import marcas as M
-    M.marcar({"wid": 50001, "folio": "1", "codigo": "ALF100-ESTM1"}, "acompanhamento", True, ANA, True)
-    html = _como(cliente, ANA).get(URL_TELA).get_data(as_text=True)
-    kpis = html.split('aria-label="As ETMs agora"', 1)[1].split("</section>", 1)[0]
-    import re
-    pares = re.findall(r'kb-kpi-rot">([^<]+)</span>\s*<span class="kb-kpi-linha"><b class="kb-kpi-v[^"]*">([^<]+)</b>', kpis)
-    assert pares == [("Abertas no Fracttal", "2"), ("Abertas para a Performance", "3"), ("Em acompanhamento", "1"),
-                     ("Finalizadas em 30 dias", "1")]
-
-
-def test_sem_o_livro_a_tela_diz_e_nao_chuta_marcacao(tela, cliente, monkeypatch):
-    from test_engenharia_acompanhamento import ANA, _como
-
-    from nexus.performance.etm import marcas as M
-    monkeypatch.setattr(M, "ler", lambda forcar=False: {"eventos": [], "lido_em": None, "erro": "Timeout: banco"})
-    html = _como(cliente, ANA).get(URL_TELA).get_data(as_text=True)
-    assert "Não consegui ler as marcações da Performance (Timeout)" in html
-    assert _dados_da_tela(html)["sem_marcas"] is True
-    kpis = html.split('aria-label="As ETMs agora"', 1)[1].split("</section>", 1)[0]
-    assert kpis.count('">—</b>') == 2                                # as duas contas que dependem das marcações
+    r = _como(cliente, ANA).get(URL_TELA)
+    assert r.status_code == 200 and _dados_da_tela(r.get_data(as_text=True))["pode"] is True
 
 
 def test_atualizar_rele_o_fracttal_e_a_leitura_que_falhou_diz(tela, cliente, monkeypatch):
@@ -395,7 +309,7 @@ def test_atualizar_rele_o_fracttal_e_a_leitura_que_falhou_diz(tela, cliente, mon
     monkeypatch.setattr(E, "dados", lambda: {"os": [], "lido": time.time(), "lendo": False,
                                              "erro": "o Fracttal recusou por excesso de pedidos (HTTP 429)"})
     html = _como(cliente, ANA).get(URL_TELA).get_data(as_text=True)
-    # com cópia, a recusa não esconde a tela: fica dita no canto da hora (24/11/2026, a cópia em disco)
+    # com cópia, a recusa não esconde a tela: fica dita numa linha (24/11/2026, a cópia em disco)
     assert "recusada pelo Fracttal; mostrando a cópia guardada" in html and "HTTP 429" in html
 
 
@@ -406,7 +320,7 @@ def test_leitura_que_o_fracttal_recusou_nao_recarrega_a_tela_de_8_em_8_segundos(
     monkeypatch.setattr(E, "dados", lambda: {"os": [], "lido": 0, "lendo": False,
                                              "erro": "o Fracttal recusou por excesso de pedidos (HTTP 429)"})
     html = _como(cliente, ANA).get(URL_TELA).get_data(as_text=True)
-    assert _dados_da_tela(html)["nunca_lido"] is True and "HTTP 429" in html
+    assert "Lendo as OS de ETM no Fracttal" in html and "HTTP 429" in html
     assert "location.reload()" not in html
     monkeypatch.setattr(E, "dados", lambda: {"os": [], "lido": 0, "lendo": True, "erro": ""})
     assert "location.reload()" in _como(cliente, ANA).get(URL_TELA).get_data(as_text=True)
@@ -615,9 +529,7 @@ def test_primeira_leitura_em_andamento_nao_mostra_zeros(tela, cliente, monkeypat
     from test_engenharia_acompanhamento import ANA, _como
     monkeypatch.setattr(E, "dados", lambda: {"os": [], "lido": 0.0, "lendo": True, "erro": ""})
     html = _como(cliente, ANA).get(URL_TELA).get_data(as_text=True)
-    assert "Lendo as OS de ETM no Fracttal" in html and _dados_da_tela(html)["nunca_lido"] is True
-    kpis = html.split('aria-label="As ETMs agora"', 1)[1].split("</section>", 1)[0]
-    assert '">0</b>' not in kpis and kpis.count('">—</b>') == 4
+    assert "Lendo as OS de ETM no Fracttal" in html and 'class="q-quadro"' not in html and "data-caso=" not in html
 
 
 def test_a_tela_diz_quando_esta_sem_os_setores(tela, cliente, monkeypatch):
@@ -646,44 +558,7 @@ def test_a_leitura_guarda_a_usina_de_cada_etm(fracttal, app):
     assert E.dados()["usinas"] == {U: 1}
 
 
-def test_a_tela_leva_o_nome_curto_e_as_usinas_das_etms(tela, cliente, monkeypatch):
-    from test_engenharia_acompanhamento import ANA, _como
-    d = E.dados()
-    monkeypatch.setattr(E, "dados", lambda: dict(d, usinas={U: 2, "Cliente Y - Usina Beta - CE": 1}))
-    dt = _dados_da_tela(_como(cliente, ANA).get(URL_TELA).get_data(as_text=True))
-    o = {x["os"]: x for x in dt["oss"]}
-    assert o["1"]["usina"] == U and o["1"]["usina_nome"] == "Usina Alfa"
-    assert dt["usinas"] == [{"nome": U, "curta": "Usina Alfa", "cliente": "Cliente X", "etms": 2},
-                            {"nome": "Cliente Y - Usina Beta - CE", "curta": "Usina Beta", "cliente": "Cliente Y",
-                             "etms": 1}]
-
-
-def test_as_abas_do_app_planner_historico_estacoes_em_aberto_e_fechamentos(tela, cliente):
-    # Levi, 26/10/2026: "sinto falta daquelas outras seções também. A de histórico, e a de ETMs em aberto. Elas são bem
-    # interessantes para visualização histórica e atual. o deploy que te mandei tinham abas só disso!" e, depois, "Pode
-    # fazer a aba Fechamentos por semana, como no app."
-    import re
-
-    from test_engenharia_acompanhamento import ANA, _como
-    html = _como(cliente, ANA).get(URL_TELA).get_data(as_text=True)
-    nav = html.split('class="cn-abas etm-abas"', 1)[1].split("</nav>", 1)[0]
-    # as Estações em Aberto primeiro, e a tela abre nelas (Levi, 24/11/2026: "Eu queria que sempre começasse com estações
-    # em aberto")
-    assert re.findall(r'data-aba="(\w+)"', nav) == ["abertas", "planner", "historico", "fechamentos"]
-    assert re.search(r'data-aba="abertas" aria-current="page"', nav) and "vistaNova() { return {aba: 'abertas'," in html
-    assert [t.strip() for t in re.findall(r">([^<>]+)<", nav) if t.strip()][:4] == \
-           ["Estações em Aberto", "Planner", "Histórico", "Fechamentos"]
-    for painel in ("planner", "historico", "abertas", "fechamentos"):
-        assert f'id="etm-p-{painel}"' in html
-    # a gaveta da usina (25/11/2026): a linha do tempo, o Finalizar pela Performance, a Nova demanda e o Chat do Histórico
-    assert 'id="etm-us"' in html and "Linha do tempo" in html and "Finalizar pela Performance" in html
-    assert "Nova demanda" in html and "Chat da usina" in html
-    # os Fechamentos do app: por semana, pela data de fechamento no Fracttal ou pela Engenharia
-    assert 'data-visao="fracttal"' in html and 'data-visao="engenharia"' in html
-    assert "Fechamento no Fracttal" in html and "Fechamento pela Performance" in html
-
-
-def test_quem_pode_finalizar_vai_no_json(tela, cliente, monkeypatch):
+def test_quem_pode_agir_vai_no_json(tela, cliente, monkeypatch):
     from test_engenharia_acompanhamento import ANA, BETO, _como
 
     from nexus.auth import setor_telas as ST
@@ -691,66 +566,6 @@ def test_quem_pode_finalizar_vai_no_json(tela, cliente, monkeypatch):
     monkeypatch.setattr(ST, "acesso", lambda: {"tudo": False, "telas": {"performance/etm"},
                                                "setor": {"id": SID.ENGENHARIA, "nome": "Engenharia"}, "erro": ""})
     assert _dados_da_tela(_como(cliente, BETO).get(URL_TELA).get_data(as_text=True))["pode"] is False
-
-
-URL_FIN = "/t/performance/etm/finalizar"
-
-
-@pytest.fixture
-def lote(tela, monkeypatch):
-    """O `tela` com mais uma OS finalizada no Fracttal (a 5) e a usina ligada ao cadastro."""
-    from nexus.torres import engenharia as torre
-    d = E.dados()
-    mais = E.montar([w(5, "Corretiva", status=3, task="DONE")], ETMS, SET, date.today())
-    monkeypatch.setattr(E, "dados", lambda: dict(d, os=d["os"] + mais))
-    monkeypatch.setattr(torre, "_onde_do_cadastro",
-                        lambda: (lambda texto, cod: {"usina_id": 7, "ligada_por": "de-para do Fracttal"}))
-
-
-def test_finalizar_pela_engenharia_em_lote(lote, cliente, monkeypatch):
-    # o botão do quadro da usina nas Estações em Aberto: as finalizadas no Fracttal que a pessoa vê, sem diagnóstico nem
-    # o finalizado, numa gravação só; a que não está finalizada no Fracttal (a 1) e a que não é da tela (a 99) ficam
-    from test_engenharia_acompanhamento import ANA, SAME, _como
-
-    from nexus.performance.etm import marcas as M
-    gravacoes = []
-    real = M._publicar
-    monkeypatch.setattr(M, "_publicar", lambda eventos: (gravacoes.append(len(eventos)), real(eventos)))
-    c = _como(cliente, ANA)
-    r = c.post(URL_FIN, json={"usina": U, "os": ["3", "5", "1", "99"], "comentario": "Sensores limpos"}, headers=SAME)
-    j = r.get_json()
-    assert r.status_code == 200 and sorted(j["feitas"]) == ["3", "5"] and sorted(j["fora"]) == ["1", "99"]
-    assert len(gravacoes) == 1
-    e = M.estado(M.ler(forcar=True)["eventos"])
-    assert e["50003"]["finalizado"] is True and e["50005"]["finalizado"] is True and "50001" not in e
-    assert {x["usina_id"] for x in M._reler()["eventos"]} == {7}
-    # de novo: já estão finalizadas, nada a gravar
-    j = c.post(URL_FIN, json={"usina": U, "os": ["3"], "comentario": "ok"}, headers=SAME).get_json()
-    assert j["feitas"] == [] and j["ja"] == ["3"] and len(gravacoes) == 1
-
-
-def test_finalizar_em_lote_pula_a_que_tem_diagnostico(lote, cliente):
-    from test_engenharia_acompanhamento import ANA, SAME, _como
-
-    from nexus.performance.etm import marcas as M
-    M.marcar({"wid": 50003, "folio": "3", "codigo": "ALF100-ESTM1"}, "diagnostico", 1, ANA, True)
-    j = _como(cliente, ANA).post(URL_FIN, json={"usina": U, "os": ["3", "5"], "comentario": "ok"}, headers=SAME).get_json()
-    assert j["feitas"] == ["5"] and j["ja"] == ["3"]
-
-
-def test_finalizar_em_lote_so_quem_e_da_engenharia_e_do_proprio_site(lote, cliente, monkeypatch):
-    from test_engenharia_acompanhamento import ANA, BETO, SAME, _como
-
-    from nexus.auth import setor_telas as ST
-    from nexus.performance.etm import marcas as M
-    r = _como(cliente, ANA).post(URL_FIN, json={"usina": U, "os": ["3"]}, headers={"Sec-Fetch-Site": "cross-site"})
-    assert r.status_code == 403
-    # desde 24/11/2026 quem finaliza é a Performance: a Engenharia, com a tela marcada, lê e não grava
-    monkeypatch.setattr(ST, "acesso", lambda: {"tudo": False, "telas": {"performance/etm"},
-                                               "setor": {"id": SID.ENGENHARIA, "nome": "Engenharia"}, "erro": ""})
-    r = _como(cliente, BETO).post(URL_FIN, json={"usina": U, "os": ["3"], "comentario": "ok"}, headers=SAME)
-    assert r.status_code == 403 and "Performance" in r.get_json()["erro"]
-    assert M._reler()["eventos"] == []
 
 
 URL_CHAT = "/t/performance/etm/usina/comentarios"
@@ -789,18 +604,6 @@ def test_o_chat_da_usina_sem_o_livro_diz(tela, cliente, monkeypatch):
     assert r.status_code == 503 and "Timeout" in r.get_json()["erro"]
 
 
-def test_cada_os_leva_quantos_comentarios_tem(tela, cliente):
-    # a lista do Histórico diz quantos comentários cada OS tem (a conta sai das linhas, sem abrir a cifra)
-    from test_engenharia_acompanhamento import ANA, _como
-
-    from nexus.engenharia import os_acompanhamento as O
-    os1 = {"wid": 50001, "folio": "1", "codigo": "ALF100-ESTM1"}
-    O.registrar_comentario(os1, "Primeiro", ANA, True, "sim")
-    O.registrar_comentario(os1, "Segundo", ANA, True, "sim")
-    o = {x["os"]: x for x in _dados_da_tela(_como(cliente, ANA).get(URL_TELA).get_data(as_text=True))["oss"]}
-    assert o["1"]["n_coment"] == 2 and o["3"]["n_coment"] == 0
-
-
 # ── a revisão da 4ª rodada (26/10/2026) ──────────────────────────────────────────────────────────────────────────────
 def test_a_usina_da_os_segue_a_da_etm():
     # a OS sem grupo virava a usina "" (o cartão dela não abria) e o espaço dobrado separava uma usina em duas (as ETMs
@@ -813,29 +616,15 @@ def test_a_usina_da_os_segue_a_da_etm():
     assert E.cliente_de(E.SEM_USINA) == "Não identificado"
 
 
-def test_sem_leitura_do_fracttal_finalizar_e_chat_dizem_que_estao_lendo(tela, cliente, monkeypatch):
-    # depois de subir, a cópia vazia não vira "nenhum comentário" nem "não está mais finalizada": a tela diz que lê
-    from test_engenharia_acompanhamento import ANA, SAME, _como
+def test_sem_leitura_do_fracttal_o_chat_diz_que_esta_lendo(tela, cliente, monkeypatch):
+    # depois de subir, a cópia vazia não vira "nenhum comentário": o chat diz que lê
+    from test_engenharia_acompanhamento import ANA, _como
 
     from nexus.performance.etm import marcas as M
     monkeypatch.setattr(E, "dados", lambda: {"os": [], "usinas": {}, "lido": 0.0, "lendo": True, "erro": ""})
-    c = _como(cliente, ANA)
-    r = c.post(URL_FIN, json={"usina": U, "os": ["3"], "comentario": "ok"}, headers=SAME)
+    r = _como(cliente, ANA).get(URL_CHAT, query_string={"usina": U})
     assert r.status_code == 503 and "Lendo" in r.get_json()["erro"]
-    r = c.get(URL_CHAT, query_string={"usina": U})
-    assert r.status_code == 503 and "Lendo" in r.get_json()["erro"]
-    assert len(tela) == 2 and M._reler()["eventos"] == []                  # pediu a leitura e não gravou nada
-
-
-def test_finalizar_em_lote_recusa_o_pedido_torto(lote, cliente):
-    from test_engenharia_acompanhamento import ANA, SAME, _como
-
-    from nexus.performance.etm import marcas as M
-    c = _como(cliente, ANA)
-    for corpo in ([U], {"usina": U, "os": "35"}, {"usina": U, "os": 5}, {"os": ["3"]},
-                  {"usina": U, "os": [str(n) for n in range(501)]}):
-        assert c.post(URL_FIN, json=corpo, headers=SAME).status_code == 400, corpo
-    assert M._reler()["eventos"] == []
+    assert len(tela) == 1 and M._reler()["eventos"] == []                  # pediu a leitura e não gravou nada
 
 
 def test_o_chat_diz_quantos_comentarios_nao_abriram(tela, cliente, app):
@@ -874,33 +663,6 @@ def test_a_data_em_que_a_engenharia_encerrou_a_os(banco):
     assert e["diagnostico_em"] is None and M.encerrada_em(e) is None
 
 
-def test_a_tela_leva_o_dia_do_fechamento_pela_engenharia(tela, cliente):
-    from datetime import datetime, timedelta, timezone
-
-    from test_engenharia_acompanhamento import ANA, _como
-
-    from nexus.performance.etm import marcas as M
-    M.marcar({"wid": 50001, "folio": "1", "codigo": "ALF100-ESTM1"}, "diagnostico", 1, ANA, True)
-    o = {x["os"]: x for x in _dados_da_tela(_como(cliente, ANA).get(URL_TELA).get_data(as_text=True))["oss"]}
-    hoje = datetime.now(timezone(timedelta(hours=-3))).date().isoformat()
-    assert o["1"]["eng_fim_dia"] == hoje                          # aberta no Fracttal, encerrada pela Engenharia hoje
-    assert o["3"]["eng_fim_dia"] == "" and o["3"]["fim_dia"]       # fechada no Fracttal, a Engenharia ainda não
-
-
-def test_cada_os_em_andamento_diz_se_esta_em_verificacao(tela, cliente):
-    """09/11/2026: o filtro da coluna Em andamento é pela fase da OS: "verificacao" a que espera a verificação (a coluna
-    Em verificação do Quadro da equipe), "andamento" a outra; as das outras colunas, sem fase."""
-    from test_engenharia_acompanhamento import ANA, _como
-    d = _dados_da_tela(_como(cliente, ANA).get(URL_TELA).get_data(as_text=True))
-    for o in d["oss"]:
-        if o["coluna"] == "em_andamento":
-            assert o["fase"] == ("verificacao" if o["status"] == "Em Verificação" else "andamento"), o["os"]
-        else:
-            assert o["fase"] == "", o["os"]
-    assert any(o["fase"] for o in d["oss"])
-
-
-
 def test_a_demanda_que_cita_a_os_entra_na_linha_do_tempo_da_os(pagina_etm, cliente, monkeypatch):
     # Levi, 25/11/2026: "Quando eu criar uma nova demanda, vai aparecer também na linha do tempo? [...] Na linha do tempo da OS"
     from test_engenharia_acompanhamento import ANA, _como
@@ -913,23 +675,3 @@ def test_a_demanda_que_cita_a_os_entra_na_linha_do_tempo_da_os(pagina_etm, clien
     html = _como(cliente, ANA).get(URL_OS).get_data(as_text=True)
     assert pedidas == [{"17003"}]
     assert "Demanda para Caio Reis: Conferir o piranômetro (Aberta) · Caio Reis respondeu" in html and "Ana Lima · 25/11 07:00" in html
-
-
-def test_o_finalizar_em_lote_pede_o_comentario_e_ele_fica_na_linha_do_tempo(lote, cliente):
-    # Levi, 25/11/2026: "deve ser obrigatório, eu coloco um comentário [...] na linha do tempo [...] vai ter lá, finalizado
-    # por tal pessoa, e aí o comentário [...] Não é para se perder essa linha do tempo"
-    from test_engenharia_acompanhamento import ANA, SAME, _como
-
-    from nexus.performance.etm import marcas as M
-    from nexus.torres.performance import etm_tela
-    c = _como(cliente, ANA)
-    r = c.post(URL_FIN, json={"usina": U, "os": ["3"], "comentario": "   "}, headers=SAME)
-    assert r.status_code == 400 and "obrigatório" in r.get_json()["erro"] and M._reler()["eventos"] == []
-    j = c.post(URL_FIN, json={"usina": U, "os": ["3", "5"], "comentario": "Sensores limpos e cabo trocado"}, headers=SAME).get_json()
-    assert sorted(j["feitas"]) == ["3", "5"] and j["sem_comentario"] == []
-    chat = c.get(URL_CHAT, query_string={"usina": U}).get_json()
-    fins = [x for x in chat["comentarios"] if x["texto"].startswith(etm_tela.COMENTARIO_FIM)]
-    assert sorted(x["os"] for x in fins) == ["3", "5"] and all(x["nome"] == "Ana Lima" for x in fins)
-    assert fins[0]["texto"] == etm_tela.COMENTARIO_FIM + "Sensores limpos e cabo trocado"
-    html = c.get(URL_TELA).get_data(as_text=True)
-    assert '"Finalizado pela Performance: "' in html and "'Finalizada pela Performance por '" in html

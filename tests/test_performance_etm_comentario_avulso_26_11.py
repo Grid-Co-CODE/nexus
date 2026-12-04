@@ -85,10 +85,3 @@ def test_catalogo_registra_o_livro():
     f = next(x for x in catalogo.FATOS if x.id == "comentario_etm_usina")
     assert "1 linha = 1 comentário avulso" in f.grao and {"data", "usina", "pessoa"} <= set(f.dims)
     assert 15 <= len(explica.RESUMO["comentario_etm_usina"]) <= 70 and explica.PARA_QUE["comentario_etm_usina"].endswith(".")
-
-
-def test_a_gaveta_tem_a_opcao_da_usina_e_a_etiqueta(tela, cliente):
-    html = _como(cliente, ANA).get("/t/performance/etm").get_data(as_text=True)
-    assert "'A usina (sem OS)'" in html and "nexusRota('/t/performance/etm/usina/comentar')" in html
-    assert "'Comentário da usina'" in html and 'id="etm-chat-dica"' in html and ">Comentar em<" in html
-    assert "novo.hidden = false;" in html                       # a usina sem OS também comenta

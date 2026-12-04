@@ -1,0 +1,319 @@
+"""A tela dos casos de ETM (Levi, 03/12/2026: um caso por usina, para sempre, com ciclos; "É interessante também que o Kanban
+seja no estilo da programação semanal do PCM [...] bora sair do padrão não"): o Quadro e a Lista em `GET /t/performance/etm`,
+com a barra e o painel de filtros do Quadro da semana (o `pcm-quadro-filtros.js` roda como está) e os estados especiais
+(sem o livro, sem a cópia do Fracttal, sem a virada, sem as filhas).
+
+Banco de mentira (`pg_falso`), as cópias do Fracttal dubladas (o `_dublar` das ações) e um cadastro de mentira com onze
+usinas. As horas são relativas a agora: o "há N dias" do cartão e os 30 dias do Resolvido valem em qualquer dia que o teste
+rodar. Nenhuma usina, cliente ou pessoa real."""
+import json
+import re
+import shutil
+import subprocess
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+from etm_casos_apoio import ev
+from test_engenharia_acompanhamento import _como
+from test_engenharia_etm import banco  # noqa: F401
+from test_performance_etm_casos_acoes import PESSOA_A, _BaseFalsa, _dublar
+from nexus.auth import setor_telas as ST
+from nexus.cadastro import setor_ids as SID
+from nexus.performance.etm import acoes, conferencia, leitura, livro
+
+URL = "/t/performance/etm"
+RAIZ = Path(__file__).resolve().parents[1]
+JS = RAIZ / "nexus" / "static" / "etm-casos.js"
+BRT = timezone(timedelta(hours=-3))
+SAME = {"Sec-Fetch-Site": "same-origin"}
+PESSOA_B = {"email": "pessoa.b@exemplo.com", "nome": "Pessoa B"}
+PERFORMANCE = {"tudo": False, "telas": {"performance/etm"}, "setor": {"id": SID.PERFORMANCE, "nome": "Performance"},
+               "erro": ""}
+# quem é de outro setor e tem a tela marcada: lê tudo, não mexe (spec 8.1)
+DE_FORA = {"tudo": False, "telas": {"performance/etm"}, "setor": {"id": SID.COS, "nome": "COS"}, "erro": ""}
+
+# o cadastro de mentira: usina_id → (nome, cliente)
+USINAS = {11: ("Usina Alfa", "Cliente X"), 12: ("Usina Beta", "Cliente X"), 13: ("Usina Gama", "Cliente X"),
+          14: ("Usina Delta", "Cliente Y"), 15: ("Usina Epsilon", "Cliente Y"), 16: ("Usina Zeta", "Cliente Y"),
+          21: ("Usina Eta", "Cliente X"), 31: ("Usina Teta", "Cliente Y"), 41: ("Usina Iota", "Cliente X"),
+          42: ("Usina Capa", "Cliente X"), 51: ("Usina Lambda", "Cliente Y")}
+TEXTO_PERIGOSO = "<script>alert(1)</script> sem leitura"
+
+
+class _Base(_BaseFalsa):
+    por_id = {uid: {"nome": nome} for uid, (nome, _cli) in USINAS.items()}
+
+    def onde(self, uid, nome_da_fonte=""):
+        nome, cliente = USINAS.get(uid, ("", ""))
+        return {"usina": nome or nome_da_fonte, "cliente": cliente}
+
+
+def _quando(dias: int) -> str:
+    """Agora menos `dias`, no formato do livro (UTC com o Z)."""
+    return (datetime.now(timezone.utc) - timedelta(days=dias)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _dia_id(dias: int) -> int:
+    return int((datetime.now(BRT) - timedelta(days=dias)).strftime("%Y%m%d"))
+
+
+def _cid(uid: int) -> str:
+    return livro.caso_id_da_usina(uid)
+
+
+@pytest.fixture
+def tela(banco, monkeypatch):  # noqa: F811
+    est = _dublar(monkeypatch)
+    est.update(base=_Base, acesso=PERFORMANCE, fracttal_pedidos=[])
+    monkeypatch.setattr(leitura, "pedir_releitura", lambda app=None, esperar=False, forcar=False:
+                        est["fracttal_pedidos"].append((esperar, forcar)))
+    monkeypatch.setattr(conferencia, "pedir", lambda app: None)       # a rodada por trás abre uma thread
+    monkeypatch.setattr(ST, "acesso", lambda: est["acesso"])
+    yield est
+    livro.limpar()
+
+
+def _semear():
+    """Seis em Aberto (a Alfa há 40 dias), um Sugerido apontado com o texto perigoso, um Em tratamento, um Resolvido há 2
+    dias, um Resolvido há 60 (só na Lista) e um Descartado (só na Lista, com o filtro)."""
+    linhas = [ev("migracao", _quando(40), usina_id=11, estado_para="abe")]
+    linhas += [ev("migracao", _quando(20), usina_id=u, estado_para="abe") for u in (12, 13, 14, 15, 16)]
+    linhas += [ev("migracao", _quando(20), usina_id=31, estado_para="tra"),
+               ev("migracao", _quando(20), usina_id=41, estado_para="res", data_id_conclusao=_dia_id(2)),
+               ev("migracao", _quando(20), usina_id=42, estado_para="res", data_id_conclusao=_dia_id(60)),
+               ev("migracao", _quando(20), usina_id=51, estado_para="des")]
+    livro.gravar_com(lambda antes: linhas)
+    acoes.apontar(21, TEXTO_PERIGOSO, PESSOA_A)
+    livro.limpar()
+
+
+def _html(cliente, url=URL, quem=PESSOA_A, admin=False, **kw) -> str:
+    r = _como(cliente, quem, admin=admin).get(url, **kw)
+    assert r.status_code == 200
+    return r.get_data(as_text=True)
+
+
+def _secao(html: str, estado: str) -> str:
+    return html.split(f'data-estado="{estado}"', 1)[1].split("</section>", 1)[0]
+
+
+def _texto(trecho: str) -> str:
+    return " ".join(re.sub(r"<[^>]+>", " ", trecho).split())
+
+
+def _casos(trecho: str) -> list[str]:
+    return re.findall(r'data-caso="([0-9a-f]+)"', trecho)
+
+
+def _json(html: str, eid: str) -> dict:
+    return json.loads(html.split(f'<script type="application/json" id="{eid}">', 1)[1].split("</script>", 1)[0])
+
+
+# ── a barra e o painel do Quadro ──────────────────────────────────────────────────────────────────────────────────────
+def test_tela_tem_os_ids_que_o_script_dos_filtros_espera(tela, cliente):
+    _semear()
+    html = _html(cliente)
+    js = (RAIZ / "nexus" / "static" / "pcm-quadro-filtros.js").read_text(encoding="utf-8")
+    ids = set(re.findall(r'getElementById\("([^"]+)"\)', js))
+    assert {"qf_painel", "qf_dados", "qf_botao", "qf_aplicar", "q"} <= ids
+    for i in ids:
+        assert f'id="{i}"' in html, i
+    assert "data-q-barra" in html and 'id="qf_n"' in html and 'id="qf_etiquetas"' in html
+    dados = _json(html, "qf_dados")
+    assert set(dados) == {"campos", "valores", "linhas", "fora"}
+    assert dados["campos"] == ["cli", "usina", "estado", "origem", "regra", "resp", "mes"]
+    for campo in dados["campos"]:
+        assert f'class="qf-cel" data-filtro="{campo}"' in html and f'data-nome="{campo}"' in html, campo
+    # filtro sempre digitável (Levi, 25/11/2026): nenhum <select> na tela
+    assert "<select" not in html
+    for arq in ("pcm.css", "etm.css", "pcm-quadro-filtros.js", "lista-sugestoes.js", "etm-casos.js"):
+        assert arq in html, arq
+    # as abas Casos e Satélite, o segmentado e o Apontar
+    assert re.search(r'<nav class="gc-subabas"[^>]*><a href="[^"]*/t/performance/etm" aria-current="page">Casos</a>', html)
+    assert '/t/performance/etm/satelite">Satélite</a>' in html
+    assert 'id="bt-apontar"' in html and "Apontar problema" in html
+
+
+def test_cinco_colunas_com_a_conta(tela, cliente):
+    _semear()
+    html = _html(cliente)
+    assert re.findall(r'<section class="q-col"[^>]*data-estado="(\w+)"', html) == ["sug", "abe", "tra", "con", "res"]
+    assert 'style="--cols:5"' in html
+    cab = {e: _texto(_secao(html, e).split("</header>", 1)[0]) for e in ("sug", "abe", "tra", "con", "res")}
+    assert "Aberto 6 casos o analista de ETM assume" in cab["abe"]
+    assert "Sugerido 1 caso o analista confirma ou descarta" in cab["sug"]
+    assert "0 casos" in cab["con"] and "1 entrou hoje" in cab["sug"] and "0 entraram hoje" in cab["abe"]
+    assert [len(_casos(_secao(html, e))) for e in ("sug", "abe", "tra", "con", "res")] == [1, 6, 1, 0, 1]
+    # o Resolvido do quadro só tem os últimos 30 dias, e o descartado não é coluna
+    quadro = html.split('class="q-rolo"', 1)[1].split('id="etm-dados"', 1)[0]
+    assert _cid(42) not in quadro and _cid(51) not in quadro
+    assert _casos(_secao(html, "res")) == [_cid(41)]
+    # o mais parado em cima, em vermelho a partir de 30 dias
+    alfa = _secao(html, "abe").split(f'data-caso="{_cid(11)}"', 1)[1].split('<div class="q-cartao', 1)[0]
+    assert _casos(_secao(html, "abe"))[0] == _cid(11) and 'q-c-n q-mal">40 dias' in alfa
+    assert "Usina Alfa · Cliente X" in alfa and "ETM sem cadastro no Fracttal" in alfa and "Sem OS" in alfa
+    # a carga: a coluna mais cheia leva o pico
+    assert 'class="q-pico" style="width:100%"' in _secao(html, "abe")
+    assert '<b class="gc-num">9</b> casos · <b class="gc-num">1</b> sugerido' in html
+    assert "<b>8 usinas com a ETM em caso aberto.</b>" in html
+    assert "Nenhum caso." in _secao(html, "con")
+
+
+def test_quem_e_do_setor_arrasta_e_quem_e_de_fora_nao(tela, cliente):
+    _semear()
+    html = _html(cliente)
+    cartoes = re.findall(r'<div class="q-cartao[^"]*" data-caso="[0-9a-f]+" draggable="(\w+)" role="button" tabindex="0"',
+                         html)
+    assert len(cartoes) == 9 and set(cartoes) == {"true"}
+    assert _json(html, "etm-dados")["pode"] is True and _json(html, "etm-dados")["pessoa"] is True
+    tela["acesso"] = DE_FORA
+    html = _html(cliente, quem=PESSOA_B)
+    assert set(re.findall(r'data-caso="[0-9a-f]+" draggable="(\w+)"', html)) == {"false"}
+    assert _json(html, "etm-dados")["pode"] is False and _json(html, "etm-dados")["pessoa"] is True
+    # o administrador da senha age, mas não há pessoa a quem atribuir (o Apontar pede o login)
+    d = _json(_html(cliente, quem={}, admin=True), "etm-dados")
+    assert d["pode"] is True and d["pessoa"] is False
+
+
+def test_os_dados_da_pagina_e_o_caso_pela_url(tela, cliente):
+    _semear()
+    d = _json(_html(cliente), "etm-dados")
+    assert set(d) == {"pode", "pessoa", "caso", "casos"} and d["caso"] == ""
+    assert d["casos"][_cid(21)] == {"usina": "Usina Eta", "estado": "sug"}
+    assert d["casos"][_cid(51)] == {"usina": "Usina Lambda", "estado": "des"} and len(d["casos"]) == 11
+    assert _json(_html(cliente, query_string={"caso": _cid(21)}), "etm-dados")["caso"] == _cid(21)
+    assert _json(_html(cliente, query_string={"caso": "nao-existe"}), "etm-dados")["caso"] == ""
+
+
+def test_filtro_pela_url(tela, cliente):
+    _semear()
+    html = _html(cliente, query_string=[("estado", "Aberto"), ("estado", "Em tratamento")])
+    assert len(_casos(_secao(html, "abe"))) == 6 and len(_casos(_secao(html, "tra"))) == 1
+    assert not _casos(_secao(html, "sug")) and not _casos(_secao(html, "res"))
+    assert "Nenhum caso com esses filtros." in _secao(html, "sug")
+    assert re.search(r'name="estado" value="Aberto" checked', html)
+    assert re.search(r'name="estado" value="Em tratamento" checked', html)
+    assert not re.search(r'name="estado" value="Sugerido" checked', html)
+    # a etiqueta do filtro, com o × que tira só ele, e a conta "N de M"
+    chip = html.split('<span class="qf-chip" data-filtro="estado">', 1)[1].split("</span></span>", 1)[0]
+    assert "2 estados" in chip and 'href="/t/performance/etm"' in chip
+    assert '<b class="gc-num">7</b> de 9 casos · <b class="gc-num">0</b> sugeridos' in html
+    assert 'id="qf_n">1</span>' in html
+    # o pé do Sugerido não aparece com o filtro de estado que tira o Descartado
+    assert "descartado em 30 dias" not in html
+
+
+def test_lista_tem_descartados_e_resolvidos_antigos(tela, cliente):
+    _semear()
+    quadro = _html(cliente)
+    pe = re.search(r'<a class="q-mais" href="([^"]+)">1 descartado em 30 dias · ver na lista</a>', quadro)
+    assert pe and "estado=Descartado" in pe[1] and "visao=lista" in pe[1]
+    html = _html(cliente, query_string={"visao": "lista"})
+    assert 'class="q-quadro"' not in html and 'class="pcm-tabela"' in html
+    linhas = re.findall(r'<tr data-caso="([0-9a-f]+)"', html)
+    assert len(linhas) == 10 and _cid(42) in linhas and _cid(51) not in linhas
+    assert 'aria-current="page"><i class="ph ph-list" aria-hidden="true"></i>Lista</a>' in html
+    assert '<input type="hidden" name="visao" value="lista">' in html
+    so_des = _html(cliente, query_string=[("visao", "lista"), ("estado", "Descartado")])
+    assert re.findall(r'<tr data-caso="([0-9a-f]+)"', so_des) == [_cid(51)]
+    assert "Descartado" in so_des.split(f'<tr data-caso="{_cid(51)}"', 1)[1].split("</tr>", 1)[0]
+    assert '<b class="gc-num">1</b> descartados na lista' in so_des
+
+
+def test_texto_escapado(tela, cliente):
+    _semear()
+    html = _html(cliente)
+    sug = _secao(html, "sug")
+    assert "&lt;script&gt;alert(1)&lt;/script&gt; sem leitura" in sug and "Apontado" in sug
+    assert "<script>alert(1)" not in html
+
+
+# ── os estados especiais (R17 do plano, nesta ordem) ──────────────────────────────────────────────────────────────────
+def test_sem_o_livro_nao_desenha_o_quadro(tela, cliente, monkeypatch):
+    _semear()
+    monkeypatch.setattr(livro, "ler", lambda forcar=False: {"eventos": [], "lido_em": None,
+                                                            "erro": "Timeout: banco fora"})
+    html = _html(cliente)
+    assert ("Os casos não puderam ser lidos agora: o livro dos casos não respondeu agora (Timeout: banco fora). A tela "
+            "tenta de novo na próxima visita.") in html
+    assert 'class="q-quadro"' not in html and not _casos(html) and "data-q-barra" not in html
+
+
+def test_sem_copia_do_fracttal_nao_desenha_o_quadro(tela, cliente):
+    # Review Focus: sem a cópia do Fracttal (a subida a frio) os casos voltariam ao estado da virada; a tela diz e espera
+    _semear()
+    tela["lido"] = 0
+    html = _html(cliente)
+    assert "Lendo as OS de ETM no Fracttal: os casos aparecem quando a 1ª leitura terminar." in html
+    assert 'class="q-quadro"' not in html and not _casos(html) and "data-q-barra" not in html
+    assert "location.reload()" in html                       # a 1ª leitura em curso, sem erro: a tela volta sozinha
+    assert tela["fracttal_pedidos"][-1] == (False, False)     # a releitura vai sempre por trás
+
+
+def test_sem_virada_avisa(tela, cliente):
+    html = _html(cliente)                                    # o livro existe e está vazio: a virada não rodou
+    assert "Os casos começam na virada, que ainda não rodou." in html
+    assert 'class="q-quadro"' not in html and not _casos(html)
+
+
+def test_sem_as_filhas_o_quadro_sai_com_a_linha(tela, cliente):
+    _semear()
+    tela["filhas_lido"] = 0
+    html = _html(cliente)
+    assert "As OS filhas ainda estão sendo lidas: um caso pode aparecer em Aberto em vez de Em tratamento." in html
+    assert 'class="q-quadro"' in html and len(_casos(html)) == 9
+
+
+def test_rotas_antigas_sairam(tela, cliente):
+    c = _como(cliente, PESSOA_A)
+    r = c.post(URL + "/finalizar", json={"usina": "x", "os": ["1"], "comentario": "ok"}, headers=SAME)
+    assert r.status_code in (404, 405)
+
+
+# ── os scripts ────────────────────────────────────────────────────────────────────────────────────────────────────────
+def _node():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("sem o node nesta máquina")
+    return node
+
+
+def test_os_scripts_da_tela_compilam_no_node(tela, cliente, tmp_path):
+    node = _node()
+    _semear()
+    html = _html(cliente, quem={}, admin=True)               # o administrador também leva o painel do histórico do app
+    tela["lido"] = 0
+    lendo = _html(cliente, quem={}, admin=True)
+    scripts = [s for h in (html, lendo) for s in re.findall(r"<script>(.*?)</script>", h, flags=re.S)
+               if "etm/historico" in s or "location.reload()" in s]
+    assert len(scripts) >= 2, "os scripts da tela não vieram"
+    arqs = [JS]
+    for i, s in enumerate(scripts):
+        arq = tmp_path / f"etm{i}.js"
+        arq.write_text(s, encoding="utf-8")
+        arqs.append(arq)
+    for arq in arqs:
+        r = subprocess.run([node, "--check", str(arq)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        assert r.returncode == 0, (arq, r.stderr)
+
+
+def test_o_endereco_velho_cai_em_casos(tmp_path):
+    # Planner, Histórico, Estações em Aberto e Fechamentos saíram (spec 8): o favorito antigo abre em Casos e o hash some;
+    # o ?atualizar=1 (e a volta da OS e da Nova demanda) sai do endereço para o F5 não reler de novo
+    node = _node()
+    script = """
+    require(process.argv[1]);
+    const E = globalThis.EtmCasos;
+    process.stdout.write(JSON.stringify({
+      velhos: ["#planner", "#historico", "#abertas", "#fechamentos"].map(E.hashVelho),
+      outros: ["", "#", "#caso"].map(E.hashVelho),
+      busca: ["?atualizar=1", "?estado=Aberto&atualizar=1&ok=Salvo", "?releia=3&erro=x&visao=lista", "", "?q=alfa"]
+        .map(E.limparBusca)
+    }));
+    """
+    r = subprocess.run([node, "-e", script, str(JS)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == {"velhos": [True] * 4, "outros": [False] * 3,
+                                    "busca": ["", "?estado=Aberto", "?visao=lista", "", "?q=alfa"]}

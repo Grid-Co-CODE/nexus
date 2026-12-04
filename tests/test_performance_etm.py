@@ -171,31 +171,14 @@ def tela_perf(app, monkeypatch):
     return pedidos
 
 
-def test_a_tela_abre_nas_estacoes_em_aberto_com_o_chat_e_a_caixa_de_comentar(tela_perf, cliente):
+def test_a_copia_com_a_releitura_recusada_e_dita_sem_esconder_a_tela(tela_perf, cliente):
+    # a cópia de 2 h atrás com a releitura recusada (24/11/2026, a cópia em disco): a tela diz numa linha, sem o aviso
+    # grande de "sem leitura". Sem o banco aqui, os casos não saem (o livro não responde), e a linha sai assim mesmo
     from test_engenharia_acompanhamento import ANA, _como
     html = _como(cliente, ANA).get("/t/performance/etm").get_data(as_text=True)
-    d = json.loads(html.split('<script type="application/json" id="etm-dados">', 1)[1].split("</script>", 1)[0])
-    assert all(o["wid"] for o in d["oss"]) and d["pode"] is True
-    # as duas visões (ETMs e OS) e a gaveta da usina com a linha do tempo, a caixa de comentar e a Nova demanda
-    assert 'data-modo="etms"' in html and 'data-modo="os"' in html and 'id="etm-ab-os"' in html
-    assert 'id="etm-us"' in html and 'id="etm-tl"' in html and 'id="etm-chat-novo"' in html and 'id="etm-chat-os"' in html
-    assert 'id="etm-us-dem"' in html and 'id="etm-dm-form"' in html and "lista-sugestoes.js" in html
-    # os textos de ajuda saíram (Levi: "ninguém vai ler essa porcaria")
-    assert "etm-lado-nota" not in html and "O tempo em aberto é o da OS mais antiga" not in html and "kb-rodape" not in html
-    assert "nexusRota('/os/_nexus/engenharia/os/' + encodeURIComponent(o.wid) + '/comentar')" in html
-    assert "Finalizar pela Performance" in html and "Finalizar pela Engenharia" not in html
-    # a cópia de 2 h atrás com a releitura recusada: a tela mostra a cópia e diz, sem o aviso grande de "sem leitura"
-    assert "recusada pelo Fracttal; mostrando a cópia guardada" in html and "Ainda sem nenhuma leitura" not in html
-
-
-def test_quem_nao_comenta_na_os_nao_ve_a_caixa(tela_perf, cliente, monkeypatch):
-    from test_engenharia_acompanhamento import BETO, _como
-
-    from nexus.auth import setor_telas as ST
-    monkeypatch.setattr(ST, "acesso", lambda: {"tudo": False, "telas": {"campo/usinas"},
-                                               "setor": {"id": SID.COS, "nome": "COS"}, "erro": ""})
-    html = _como(cliente, BETO).get("/t/performance/etm").get_data(as_text=True)
-    assert 'id="etm-chat-novo"' not in html and 'id="etm-tl"' in html            # a linha do tempo se lê; comentar, não
+    assert "recusada pelo Fracttal; mostrando a cópia guardada (HTTP 429)" in html
+    assert "Ainda sem nenhuma leitura" not in html
+    assert "Os casos não puderam ser lidos agora" in html and 'class="q-quadro"' not in html
 
 
 def test_a_volta_da_os_rele_so_ela(tela_perf, cliente, monkeypatch):
@@ -210,26 +193,6 @@ def test_a_volta_da_os_rele_so_ela(tela_perf, cliente, monkeypatch):
     monkeypatch.setattr(E, "reler_os", cai)
     html = _como(cliente, ANA).get("/t/performance/etm?releia=3").get_data(as_text=True)
     assert "Não consegui reler a OS 3 no Fracttal agora (RuntimeError)" in html
-
-
-def test_os_scripts_da_tela_compilam_no_node(tela_perf, cliente, tmp_path):
-    """O JS da tela (as abas, o chat com a caixa de comentar) passa pelo node sem erro de sintaxe; sem o node, pula."""
-    import re
-    import shutil
-    import subprocess
-
-    from test_engenharia_acompanhamento import ANA, _como
-    node = shutil.which("node")
-    if not node:
-        pytest.skip("sem o node nesta máquina")
-    html = _como(cliente, ANA, admin=True).get("/t/performance/etm").get_data(as_text=True)
-    scripts = [s for s in re.findall(r"<script>(.*?)</script>", html, flags=re.S) if "etm-dados" in s or "abrirChat" in s]
-    assert scripts, "o script da tela não veio"
-    for i, s in enumerate(scripts):
-        arq = tmp_path / f"etm{i}.js"
-        arq.write_text(s, encoding="utf-8")
-        r = subprocess.run([node, "--check", str(arq)], capture_output=True, text=True)
-        assert r.returncode == 0, r.stderr
 
 
 # ── a Nova demanda da usina (25/11/2026) ─────────────────────────────────────────────────────────────────────────────
@@ -307,18 +270,6 @@ def test_o_chat_da_usina_traz_as_demandas(tela_perf, cliente, monkeypatch):
     monkeypatch.setattr(etm_tela, "demandas_das", lambda folios, uid: [{"id": "d1", "titulo": "x", "iso": ""}] if uid == 42 else [])
     j = _como(cliente, ANA).get("/t/performance/etm/usina/comentarios", query_string={"usina": U}).get_json()
     assert j["demandas"] == [{"id": "d1", "titulo": "x", "iso": ""}] and j["erro_demandas"] == ""
-    html = _como(cliente, ANA).get("/t/performance/etm").get_data(as_text=True)
-    assert "demandas = x.j.demandas || []" in html and "'Demanda · '" in html
-
-
-
-def test_a_linha_do_tempo_diz_o_status_de_cada_os_e_o_finalizar_diz_que_nada_muda_no_fracttal(tela_perf, cliente):
-    # Levi, 25/11/2026: "do lado do número da OS, poderia ter um traço e o status daquela OS" e "quando eu venho finalizar
-    # pela performance, finalizar 2 OS, eu estou concluindo 2 OS?"
-    from test_engenharia_acompanhamento import ANA, _como
-    html = _como(cliente, ANA).get("/t/performance/etm").get_data(as_text=True)
-    assert "'— ' + o.status" in html and "'Criada no Fracttal: '" in html and "'Concluída no Fracttal: '" in html
-    assert "nada muda no Fracttal (nem o status, nem a data fim)" in html and 'id="etm-us-fim-lista"' in html and 'id="etm-us-conc"' in html
 
 
 # ── concluir no Fracttal, tarefa por tarefa, antes de finalizar (25/11/2026) ─────────────────────────────────────────

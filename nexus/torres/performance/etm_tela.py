@@ -1,102 +1,41 @@
-"""Performance › ETMs (24/11/2026): as OS das Estações Meteorológicas, a tela que veio da Engenharia (Levi, 24/11/2026: "a
-parte de ETM agora vem para performance. Então, toda a parte de engenharia ETMs, eu quero que você traga para dentro da
-performance"). Só o HTTP; fica num módulo à parte, importado no fim do `__init__` da torre, porque precisa do `bp` (como o
-`limitacoes_tela` e o `sala_tela`).
+"""Performance › ETMs: os casos das Estações Meteorológicas (Levi, 03/12/2026: um caso por usina, para sempre, com
+ciclos; "É interessante também que o Kanban seja no estilo da programação semanal do PCM [...] bora sair do padrão
+não"). Só o HTTP; fica num módulo à parte, importado no fim do `__init__` da torre, porque precisa do `bp` (como o
+`limitacoes_tela` e o `sala_tela`). A tela veio da Engenharia em 24/11/2026 (Levi: "a parte de ETM agora vem para
+performance").
 
-- `GET /t/performance/etm`: as quatro abas, abrindo nas Estações em Aberto. `?releia=<nº>` (a volta da OS depois de trocar
-  o responsável) relê só aquela OS; `?atualizar=1` (o histórico do app trazido) relê tudo por trás.
-- `GET /t/performance/etm/os/<nº>`: a página da OS de ETM (a mesma da Engenharia, `_pagina_da_os`, com as marcações).
-- `POST /t/performance/etm/os/<nº>/marcar`, `POST /t/performance/etm/finalizar`, `GET /t/performance/etm/usina/comentarios`.
+- `GET /t/performance/etm`: o Quadro (as cinco colunas do fluxo no `q-col` do PCM) ou a Lista (`?visao=lista`), com a
+  barra e o painel de filtros do Quadro da semana (os filtros repetidos na URL: `cli`, `usina`, `estado`, `origem`,
+  `regra`, `resp`, `mes`, e a busca `q`); `?caso=<id>` diz à página qual caso abrir ao carregar. `?releia=<nº>` (a volta
+  da OS depois de trocar o responsável) relê só aquela OS; `?atualizar=1` relê tudo por trás.
+- `GET /t/performance/etm/os/<nº>` e `POST .../marcar`: a página da OS de ETM (a mesma da Engenharia, `_pagina_da_os`).
+- `GET /t/performance/etm/usina/comentarios`, `POST /t/performance/etm/usina/comentar` e `GET .../usina/demanda`: o chat
+  da usina, o comentário avulso e a Nova demanda, que a página da OS e a gaveta do caso (próxima tarefa) ainda usam.
 
-Quem age (as marcações, o Finalizar em lote): o setor Performance e o administrador (`_quem_pode_etm`). A regra (a leitura do
-Fracttal com a cópia em disco, as marcações, o histórico do app) segue em `nexus/engenharia/etm*.py`, e a página da OS em
-`nexus/torres/engenharia` (é uma só para o Quadro da equipe, o Garantias e as ETMs). O endereço antigo /t/engenharia/etm/...
-responde 308 para cá (`torre_engenharia.etm_mudou`), e a marca que o setor tinha em "engenharia/etm" vale para
-"performance/etm" (`setor_telas.RENOMEADAS`).
+A conta dos casos é do `performance/etm/retrato.py` (o livro, as cópias do Fracttal e o cadastro), e o que a tela mostra
+sai do `performance/etm/vista.py` (puro): aqui só a leitura, a URL e o render. Quem age (arrastar o cartão, as ações do
+caso): o setor Performance e o administrador (`_quem_pode_etm`); todos os outros com a tela leem. O Finalizar em lote
+das Estações em Aberto saiu com elas (03/12/2026): o caso se resolve pelo fluxo. O endereço antigo
+/t/engenharia/etm/... responde 308 para cá (`torre_engenharia.etm_mudou`), e a marca que o setor tinha em
+"engenharia/etm" vale para "performance/etm" (`setor_telas.RENOMEADAS`).
 """
-import collections
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
+from urllib.parse import urlencode
 
 from flask import abort, jsonify, redirect, render_template, request, session, url_for
 
-from ..engenharia import (BRT, FALHOU_BANCO, JANELA_CONCLUIDAS, _na_etm, _os_para_gravar, _pagina_da_os,
-                          _quem_pode_etm, _quem_pode_na_os)
+from ..engenharia import BRT, FALHOU_BANCO, _na_etm, _os_para_gravar, _pagina_da_os, _quem_pode_etm, _quem_pode_na_os
 from . import TORRE, bp
 
 
-def _os_do_planner(o: dict, m: dict | None, n_coment: int | None = None) -> dict:
-    """A OS de ETM como as abas a desenham: o cartão do Fracttal enxuto, as marcações da Performance e quantos comentários
-    ela tem (None sem ler o livro). A usina vai inteira (a chave do filtro: duas usinas de clientes diferentes podem ter
-    o mesmo nome curto) e curta (o que a tela mostra)."""
-    from ...performance.etm import leitura as ETM
-    from ...performance.etm import marcas as M
-    m = m or {}
-    criada = o.get("criada") or ""
-    enc = M.encerrada_em(m)         # o dia da semana dos Fechamentos pela Performance (Brasília)
-    return {"os": o["os"], "wid": o.get("wid"), "titulo": o["titulo"], "cliente": o["cliente"], "usina": o["usina"],
-            "eng_fim_dia": enc.astimezone(BRT).date().isoformat() if enc else "",
-            "usina_nome": ETM.usina_curta(o["usina"]), "codigo": o["codigo"], "n_coment": n_coment,
-            "ativo": o["ativo"], "responsavel": o["responsavel"], "solicitante": o["solicitante"],
-            "criado_por": o["criado_por"], "trabalho": o["trabalho"], "coluna": o["coluna_etm"], "tipo": o["tipo"],
-            "status": o["status"], "criada": criada[:10],
-            # a fase da OS em andamento (09/11/2026): o filtro da coluna separa a que espera a verificação da outra
-            "fase": ("verificacao" if o.get("coluna") == "verificacao" else "andamento")
-                    if o["coluna_etm"] == "em_andamento" else "",
-            # o dia de Brasília da criação e o do fim: o "OS ativa entre" do app compara dias
-            "criada_dia": "-".join(reversed(criada[:10].split("/"))) if criada else "", "fim_dia": o.get("fim_iso") or "",
-            # a hora da criação, para a linha do tempo da usina (25/11/2026)
-            "criada_iso": o.get("criada_iso") or "",
-            # quem encerrou pela Performance (o finalizado ou o diagnóstico mais novo), para a linha do tempo
-            "eng_por": next((e.get("nome") or "" for e in (m.get("eventos") or [])
-                             if e.get("evento") in ("finalizado", "diagnostico")), ""),
-            "etiquetas": o["etiquetas"], "n_tarefas": len(o.get("tarefas") or []),
-            "diagnostico": M.nome(M.DIAGNOSTICOS, m.get("diagnostico_id")) or None,
-            "status_pos": M.nome(M.STATUS_POS, m.get("status_pos_id")) or None,
-            "etiquetas_eng": [M.nome(M.ETIQUETAS, i) for i in sorted(m.get("etiquetas") or ())],
-            "acompanhamento": bool(m.get("acompanhamento")), "finalizado": bool(m.get("finalizado")),
-            # a conferência automática pelos dados diários do PG (25/11/2026, `performance/etm/conferencia.py`): o que
-            # reprovou, o sem dado e o que espera os 5 dias (a ok vira finalizada sozinha e sai das abertas)
-            "conf": _conf(o, m)}
-
-
+# o selo da conferência automática na OS aberta para a Performance (25/11/2026); o teste da conferência o confere
 def _conf(o: dict, m: dict) -> dict | None:
     from ...performance.etm import conferencia as C
     r = C.resultado(o.get("wid"))
     if not r or m.get("finalizado") or m.get("diagnostico_id") or o.get("coluna_etm") != "finalizada":
         return None
     return {"estado": r.get("estado"), "curto": r.get("curto") or "", "texto": r.get("texto") or ""}
-
-
-def faixa_etm(oss: list[dict], hoje, sem_marcas: bool = False, sem_leitura: bool = False) -> list[dict]:
-    """Os quatro números da tela ETMs. "Abertas para a Performance" é a regra das Estações em Aberto do app: a OS só sai
-    quando a Engenharia encerra (o diagnóstico ou o finalizado), não quando o Fracttal fecha a tarefa. Sem leitura
-    nenhuma do Fracttal ainda, os quatro são "—" (número pela metade não vai para a tela)."""
-    if sem_leitura:
-        nota = [("lendo o Fracttal", False)]
-        return [{"rotulo": r, "valor": "—", "grav": "", "nota": nota} for r in
-                ("Abertas no Fracttal", "Abertas para a Performance", "Em acompanhamento",
-                 f"Finalizadas em {JANELA_CONCLUIDAS} dias")]
-    abertas = [o for o in oss if o["coluna"] in ("nao_iniciada", "em_andamento")]
-    por = collections.Counter(o["trabalho"] for o in abertas)
-    para_eng = [o for o in oss if o["coluna"] != "cancelada" and not o["diagnostico"] and not o["finalizado"]]
-    usinas = len({o["usina"] for o in para_eng})
-    piso = (hoje - timedelta(days=JANELA_CONCLUIDAS)).isoformat()
-    fechadas = sum(1 for o in oss if o["coluna"] == "finalizada" and (o["fim_dia"] or "") >= piso)
-    return [
-        {"rotulo": "Abertas no Fracttal", "valor": len(abertas), "grav": "",
-         "nota": [(str(por["engenharia"]), True), (" com a engenharia, ", False), (str(por["chamados"]), True),
-                  (" com chamados, ", False), (str(por["campo"]), True), (" em campo", False)]},
-        {"rotulo": "Abertas para a Performance", "valor": "—" if sem_marcas else len(para_eng),
-         "grav": "" if sem_marcas or not para_eng else "alerta",
-         "nota": [("sem as marcações agora", False)] if sem_marcas else
-                 [("em ", False), (str(usinas), True), (" usina" + ("s" if usinas != 1 else ""), False),
-                  (", sem diagnóstico nem o finalizado", False)]},
-        {"rotulo": "Em acompanhamento", "valor": "—" if sem_marcas else sum(1 for o in oss if o["acompanhamento"]),
-         "grav": "", "nota": [("seguidas mesmo depois de fechadas no Fracttal", False)]},
-        {"rotulo": f"Finalizadas em {JANELA_CONCLUIDAS} dias", "valor": fechadas, "grav": "",
-         "nota": [("no Fracttal", False)]},
-    ]
 
 
 # o comentário obrigatório do Finalizar pela Performance (25/11/2026, Levi: "deve ser obrigatório, eu coloco um comentário
@@ -129,125 +68,194 @@ def comentar_fim(oss: list[dict], texto: str, pode: bool) -> list[str]:
     return falhas
 
 
-LOTE_MAX = 500          # OS num Finalizar em lote (a usina com mais OS de ETM tinha dezenas em 26/10/2026)
 LENDO_ETM = "Lendo as OS de ETM no Fracttal agora; tente de novo em instantes"
 
 
-def _usinas_da_etm(d: dict, oss: list[dict]) -> list[dict]:
-    """As usinas do Histórico: as das ETMs (com quantas ETMs cada uma tem; a usina sem OS também entra, como no app) e
-    as das OS, por cliente e nome curto."""
-    from ...performance.etm import leitura as ETM
-    from ...engenharia import os_equipe
-    etms = d.get("usinas") or {}
-    nomes = set(etms) | {o["usina"] for o in oss if o.get("usina")}
-    us = [{"nome": n, "curta": ETM.usina_curta(n), "cliente": ETM.cliente_de(n), "etms": etms.get(n, 0)} for n in nomes]
-    return sorted(us, key=lambda u: (os_equipe._norm(u["cliente"]), os_equipe._norm(u["curta"]), u["nome"]))
+# ── a tela dos casos (03/12/2026) ────────────────────────────────────────────────────────────────────────────────
+# Os estados em que o quadro NÃO sai (R17 do plano, nesta ordem). Sem o livro e sem a cópia do Fracttal, montar os
+# casos devolveria cada usina ao estado da virada (os passos automáticos saem da cópia): quadro vazio ou errado é pior
+# que dizer.
+SEM_LIVRO = "Os casos não puderam ser lidos agora: {}. A tela tenta de novo na próxima visita."
+LENDO_CASOS = "Lendo as OS de ETM no Fracttal: os casos aparecem quando a 1ª leitura terminar."
+# a mesma frase das ações (`acoes.SEM_VIRADA`), escrita aqui para a tela não carregar o módulo das gravações
+SEM_VIRADA = "Os casos começam na virada, que ainda não rodou."
+# o quadro sai, com esta linha: sem a cópia das filhas, o caso com filha no Fracttal fica em Aberto até ela chegar
+FILHAS_LENDO = "As OS filhas ainda estão sendo lidas: um caso pode aparecer em Aberto em vez de Em tratamento."
+# o pé do Sugerido: os descartados dos últimos 30 dias (spec, seção 4.2: "N descartados em 30 dias · ver na lista")
+DIAS_DESCARTADOS = 30
+
+
+def _sem_quadro(r) -> tuple[str, bool]:
+    """(o aviso que sai no lugar do quadro, ou "" quando ele sai; se o aviso já leva o `r.erro`). O cadastro fora
+    (`usina_da_os` None com a cópia lida) cai no aviso do livro: sem ele nenhuma OS liga à usina, e o quadro vazio diria
+    "nenhum caso" (sem dado não se inventa)."""
+    def motivo() -> str:
+        t = (r.erro or "o livro dos casos não respondeu").strip().rstrip(".")
+        return t[:1].lower() + t[1:]
+    if not r.livro_lido:
+        return SEM_LIVRO.format(motivo()), True
+    if not r.lido:
+        return LENDO_CASOS, False
+    if not r.virada:
+        return SEM_VIRADA, False
+    if r.usina_da_os is None:
+        return SEM_LIVRO.format(motivo()), True
+    return "", False
+
+
+def _reler_a_os(releia: str) -> str:
+    """A volta da OS depois de trocar o responsável relê só aquela OS, num pedido (24/11/2026: a tela inteira são 15, e
+    a volta de cada OS relia tudo na hora e esbarrava na cota); o Fracttal que recusa deixa a cópia como estava, e a
+    tela diz."""
+    from ...performance.etm import leitura
+    if not releia.isdigit():
+        return ""
+    try:
+        leitura.reler_os(releia)
+    except Exception as e:      # noqa: BLE001 — 429 ou rede: a cópia fica como estava
+        logging.warning("ETMs: a OS %s não foi relida (%s: %s)", releia, type(e).__name__, str(e)[:160])
+        return (f"Não consegui reler a OS {releia} no Fracttal agora ({type(e).__name__}): ela aparece como estava na "
+                "cópia; recarregue em instantes.")
+    return ""
+
+
+def _hora(ts) -> str:
+    q = datetime.fromtimestamp(ts, BRT)
+    return q.strftime("das %H:%M") if q.date() == datetime.now(BRT).date() else q.strftime("de %d/%m às %H:%M")
+
+
+def _linhas(ld: dict, r, especial: str, ja_diz_o_erro: bool) -> list[str]:
+    """As linhas discretas em cima do quadro: o que falhou e não esconde a tela."""
+    out = []
+    if ld.get("lido") and ld.get("erro"):
+        # com cópia (a da memória ou a do disco, 24/11/2026), a recusa não esconde a tela: fica dita
+        das = f" {_hora(ld['erro_em'])}" if ld.get("erro_em") else ""
+        out.append(f"Releitura{das} recusada pelo Fracttal; mostrando a cópia guardada ({ld['erro']}).")
+    if ld.get("erro_setores"):
+        motivo = str(ld["erro_setores"]).split(":")[0]
+        out.append(f"Sem os setores agora ({motivo}): a leitura do Fracttal separa as OS de ETM pela lista do Quadro "
+                   "da equipe e pode deixar alguma de fora; recarregue em instantes.")
+    if r.erro and not ja_diz_o_erro:
+        out.append(r.erro)
+    if not especial and not r.filhas_lidas:
+        out.append(FILHAS_LENDO)
+    return out
+
+
+def _url(filtros: dict, q: str = "", visao: str = "quadro") -> str:
+    """O endereço da tela com estes filtros, repetidos como no Quadro do PCM (`estado=Aberto&estado=Em tratamento`)."""
+    from ...performance.etm import vista
+    pares = [("q", q)] if q else []
+    for campo, *_ in vista.CAMPOS_PAINEL:
+        pares += [(campo, v) for v in sorted(filtros.get(campo) or (), key=vista._norm)]
+    if visao == "lista":
+        pares.append(("visao", "lista"))
+    base = url_for("torre_performance.etm")
+    return base + ("?" + urlencode(pares) if pares else "")
+
+
+def _contas(painel: dict, filtros: dict) -> dict:
+    """A contagem de cada opção do painel, na conta do `pcm-quadro-filtros.js` (a página reconta ao marcar): o caso que
+    passa por todos os campos conta em todos; o que falha num só conta só nele (o campo não filtra a si mesmo)."""
+    campos, valores = painel["campos"], painel["valores"]
+    quer = []
+    for c in campos:
+        idx = {i for i, v in enumerate(valores[c]) if v in (filtros.get(c) or ())}
+        quer.append(idx or None)
+    contas = [{} for _ in campos]
+    for linha in painel["linhas"]:
+        falhas = [k for k, q in enumerate(quer) if q is not None and linha[k] not in q]
+        for k in (range(len(campos)) if not falhas else falhas if len(falhas) == 1 else ()):
+            if linha[k] >= 0:
+                v = valores[campos[k]][linha[k]]
+                contas[k][v] = contas[k].get(v, 0) + 1
+    return dict(zip(campos, contas))
+
+
+def _etiquetas(filtros: dict, q: str, visao: str) -> list[dict]:
+    """As etiquetas do que está aplicado, cada uma com o × que tira só aquele filtro."""
+    from ...performance.etm import vista
+    out = []
+    for campo, rot, _todos, plural in vista.CAMPOS_PAINEL:
+        sel = sorted(filtros.get(campo) or (), key=vista._norm)
+        if sel:
+            sem = {c: v for c, v in filtros.items() if c != campo}
+            out.append({"campo": campo, "rot": rot, "texto": sel[0] if len(sel) == 1 else f"{len(sel)} {plural}",
+                        "todos": ", ".join(sel), "href": _url(sem, q, visao)})
+    return out
+
+
+def _ordem_da_lista(k: dict) -> tuple:
+    """A Lista na ordem do fluxo; em cada estado o mais parado primeiro (o Resolvido e o Descartado, o mais novo)."""
+    from ...performance.etm import fluxo
+    ordem = list(fluxo.ESTADOS).index(k["estado"]) if k["estado"] in fluxo.ESTADOS else 99
+    return ordem, k["dias"] if k["estado"] in ("res", "des") else -k["dias"]
 
 
 @bp.route("/etm")
 def etm():
-    """As OS das Estações Meteorológicas (o app de ETM da Engenharia) nas três abas do app: o Planner (as colunas e os
-    filtros dele no navegador), o Histórico (cliente → usina → OS, com o chat da usina) e as Estações em Aberto (as
-    usinas com OS aberta para a Performance e as em acompanhamento). Quem volta com ?atualizar=1 relê o Fracttal na hora."""
-    from ...performance.etm import leitura as ETM
-    from ...performance.etm import marcas as M
-    from ...engenharia import os_acompanhamento as O
-    import logging
-    ETM.marcar_uso()                # relida por trás nas próximas 2 h (`etm.manter_quente`)
+    """Os casos de ETM no Quadro ou na Lista. A leitura do Fracttal vai sempre por trás (a tela mostra a cópia); sem
+    nenhuma cópia, a tela diz que está lendo e volta sozinha em 8 s."""
     from flask import current_app
+
+    from ...engenharia import acompanhamento as AC
     from ...performance.etm import conferencia as C
+    from ...performance.etm import fluxo, leitura, livro, vista
+    from ...performance.etm import retrato as RT
+    leitura.marcar_uso()            # relida por trás nas próximas 2 h (`etm.manter_quente`), e as filhas junto
     C.pedir(current_app._get_current_object())       # a conferência pelos dados do PG, por trás (meia em meia hora)
-    # a volta da OS depois de trocar o responsável relê só aquela OS, num pedido (24/11/2026: a tela inteira são 15, e a
-    # volta de cada OS relia tudo na hora e esbarrava na cota); o Fracttal que recusa deixa a cópia como estava, e a tela diz
-    releia, aviso_releia = str(request.args.get("releia") or ""), ""
-    if releia.isdigit():
-        try:
-            ETM.reler_os(releia)
-        except Exception as e:      # noqa: BLE001 — 429 ou rede: a cópia fica como estava
-            logging.warning("ETMs: a OS %s não foi relida (%s: %s)", releia, type(e).__name__, str(e)[:160])
-            aviso_releia = (f"Não consegui reler a OS {releia} no Fracttal agora ({type(e).__name__}): ela aparece como "
-                            "estava na cópia; recarregue em instantes.")
-    # com cópia (a da memória ou a do disco), a leitura vai sempre por trás; sem nenhuma, a 1ª pessoa espera a leitura
-    ETM.pedir_releitura(esperar=not ETM.dados()["lido"], forcar=request.args.get("atualizar") == "1")
-    d = ETM.dados()
-    lido = M.ler()
-    erro_marcas = "" if lido.get("lido_em") else (lido.get("erro") or "").split(":")[0]
-    est = M.estado(lido["eventos"]) if not erro_marcas else {}
-    # quantos comentários cada OS tem (a lista do Histórico); sem o livro, a lista não diz
-    lc = O.ler()
-    n_coment = O.comentarios_por_os(lc["eventos"]) if lc.get("lido_em") else None
-    oss = [_os_do_planner(o, est.get(str(o.get("wid"))),
-                          None if n_coment is None else n_coment.get(O.chave_da_os(o.get("wid")), 0))
-           for o in d["os"]]
+    aviso_releia = _reler_a_os(str(request.args.get("releia") or ""))
+    leitura.pedir_releitura(esperar=False, forcar=request.args.get("atualizar") == "1")
+    ld = leitura.dados()
+    r = RT.retrato()
+    pode, _meu = _quem_pode_etm()
+    # a pessoa do login: o administrador da senha age, mas o Apontar e o comentário pedem quem é (spec 8.1)
+    pessoa = bool(str((session.get("usuario") or {}).get("email") or "").strip())
+    visao = "lista" if request.args.get("visao") == "lista" else "quadro"
     hoje = datetime.now(BRT).date()
-    pode, _meu = _quem_pode_etm()
-    from ...engenharia import os_equipe
-    agora = datetime.now(BRT)
-
-    def hora(ts):
-        if not ts:
-            return "—"
-        q = datetime.fromtimestamp(ts, BRT)
-        return q.strftime("às %H:%M") if q.date() == agora.date() else q.strftime("em %d/%m às %H:%M")
+    especial, ja_diz_o_erro = _sem_quadro(r)
+    cartoes = []
+    if not especial:
+        # a frase do Sugerido apontado é o texto de quem apontou, cifrado no livro: abre só a dos ciclos da tela
+        apontados = {c.atual.apontado_id for c in r.casos.values() if c.atual.apontado_id}
+        cofre = AC._cofre_ou_nada() if apontados else None
+        textos = {str(e.get("id") or "").strip(): livro.abrir(cofre, e) for e in r.eventos
+                  if str(e.get("id") or "").strip() in apontados}
+        cartoes = [vista.cartao(c, r, textos, hoje) for c in r.casos.values()]
+    filtros, q = vista.filtros_da_url(request.args)
+    vis = vista.filtrar(cartoes, filtros, q)
+    colunas = vista.colunas(vis, hoje)
+    if visao == "lista":
+        # todos os casos, os resolvidos antigos inclusive; o descartado só com o filtro de estado (spec 8, item 7)
+        ver_des = "Descartado" in (filtros.get("estado") or ())
+        linhas = sorted((k for k in vis if k["estado"] != "des" or ver_des), key=_ordem_da_lista)
+        conta = vista.conta(linhas, sum(1 for k in cartoes if k["estado"] != "des"))
+    else:
+        linhas = []
+        conta = vista.conta([k for c in colunas for k in c["cartoes"]],
+                            sum(c["n"] for c in vista.colunas(cartoes, hoje)))
+    painel = vista.painel(cartoes, filtros, q)
+    caso = str(request.args.get("caso") or "")
     return render_template(
-        "performance/etm.html", torre=TORRE, tela=TORRE.tela("etm"), oss=oss, colunas=ETM.COLUNAS,
-        usinas=_usinas_da_etm(d, oss), pode=pode,
-        kpis=faixa_etm(oss, hoje, sem_marcas=bool(erro_marcas), sem_leitura=not d["lido"]), erro=d["erro"],
-        erro_marcas=erro_marcas, nunca_lido=not d["lido"], lendo=d["lendo"], erro_setores=d.get("erro_setores") or "",
-        # os status da OS no Fracttal, na ordem dele (o filtro "Status da OS", 26/10/2026)
-        status=list(os_equipe.STATUS_OS.values()), hoje=hoje.isoformat(),
+        "performance/etm.html", torre=TORRE, tela=TORRE.tela("etm"), especial=especial,
+        linhas_erro=_linhas(ld, r, especial, ja_diz_o_erro),
+        visao=visao, colunas=colunas, linhas=linhas, conta=conta, parecer=vista.parecer(cartoes), painel=painel,
+        contas=_contas(painel, filtros), filtros=filtros, q=q, campos_painel=vista.CAMPOS_PAINEL,
+        etiquetas=_etiquetas(filtros, q, visao), url_limpar=_url({}, q, visao),
+        url_quadro=_url(filtros, q, "quadro"), url_lista=_url(filtros, q, "lista"),
+        descartados=sum(1 for k in vis if k["estado"] == "des" and k["dias"] <= DIAS_DESCARTADOS),
+        url_descartados=_url(dict(filtros, estado={"Descartado"}), q, "lista"), dias_descartados=DIAS_DESCARTADOS,
+        filtrado=bool(filtros or q), pode=pode, sem_ligacao=(r.contas or {}).get("sem_ligacao") or 0,
+        nome_estado=fluxo.NOME, dias_resolvido=vista.DIAS_RESOLVIDO, dias_vermelho=vista.DIAS_VERMELHO,
         admin=bool(session.get("admin")),           # o painel do histórico do app de ETM (uma vez, só o administrador)
-        lido=hora(d["lido"]), erro_hora=hora(d.get("erro_em")).replace("às ", "").replace("em ", ""),
-        aviso_releia=aviso_releia, pode_comentar=_quem_pode_na_os()[0], comentario_fim=COMENTARIO_FIM,
+        # a 1ª leitura em curso recarrega; com o Fracttal recusando (`erro`) a aba esquecida recarregava a página
+        # inteira de 8 em 8 s, cada recarga com uma leitura (auditoria de 08/11/2026)
+        recarregar=not ld.get("lido") and not ld.get("erro"),
+        aviso_releia=aviso_releia,
         # a volta da Nova demanda (`demandas_tela.demanda_nova`, ?etm=1): o aviso dela na tela
-        aviso_ok=(request.args.get("ok") or "")[:300], aviso_erro=(request.args.get("erro") or "")[:300])
-
-
-@bp.route("/etm/finalizar", methods=["POST"])
-def etm_finalizar():
-    """O "Finalizar pela Performance" em lote do quadro da usina nas Estações em Aberto (como no app): as OS que a pessoa
-    viu na coluna Finalizadas, conferidas aqui na última leitura do Fracttal (da usina pedida e finalizadas nele) e no
-    livro (sem diagnóstico nem o finalizado), numa gravação só. As outras voltam em "fora" (não são da usina, não estão
-    finalizadas no Fracttal) ou em "ja" (a Engenharia já encerrou)."""
-    import logging
-
-    from ...performance.etm import leitura as ETM
-    from ...performance.etm import marcas as M
-    from ...auth.origem import de_outro_site as _de_outro_site
-    if _de_outro_site():
-        abort(403)
-    pode, _meu = _quem_pode_etm()
-    corpo = request.get_json(silent=True)
-    # o pedido torto não vira OS chutada: "35" era lido letra a letra (as OS 3 e 5) e a lista no lugar do objeto dava 500
-    if not (isinstance(corpo, dict) and isinstance(corpo.get("usina"), str) and corpo["usina"]
-            and isinstance(corpo.get("os"), list) and len(corpo["os"]) <= LOTE_MAX):
-        return jsonify({"erro": "Pedido sem a usina ou a lista das OS"}), 400
-    d = ETM.dados()
-    if not d["lido"]:               # a cópia vazia depois de subir: "fora" diria que nenhuma está mais finalizada
-        ETM.pedir_releitura()
-        return jsonify({"erro": LENDO_ETM}), 503
-    from ...engenharia import os_acompanhamento as O
-    if not pode:                    # quem não finaliza ouve isso antes do "falta o comentário"
-        return jsonify({"erro": "Só quem é da Performance ou administrador finaliza as OS de ETM"}), 403
-    try:
-        texto = texto_do_fim(corpo.get("comentario"))
-    except O.Recusada as e:
-        return jsonify({"erro": str(e)}), 400
-    usina = corpo["usina"]
-    pedidas = list(dict.fromkeys(str(x).strip() for x in corpo["os"] if str(x).strip()))
-    alvo = {str(o["os"]): o for o in d["os"]
-            if o.get("usina") == usina and o.get("coluna_etm") == "finalizada" and o.get("wid")}
-    fora = [f for f in pedidas if f not in alvo]
-    gravar = [_os_para_gravar(_na_etm(alvo[f])) for f in pedidas if f in alvo]
-    try:
-        r = M.finalizar_lote(gravar, session.get("usuario"), pode)
-    except M.Recusada as e:
-        return jsonify({"erro": str(e)}), 403
-    except Exception as e:      # noqa: BLE001 — banco fora: nada mudou (a trava recusa antes de gravar)
-        logging.exception("ETMs: o finalizar em lote da usina não gravou")
-        return jsonify({"erro": FALHOU_BANCO.format(type(e).__name__)}), 502
-    sem = comentar_fim([g for g in gravar if str(g.get("folio")) in set(r["feitas"])], texto, pode) if r["feitas"] else []
-    return jsonify({"feitas": r["feitas"], "ja": r["ja"], "fora": fora, "sem_comentario": sem})
+        aviso_ok=(request.args.get("ok") or "")[:300], aviso_erro=(request.args.get("erro") or "")[:300],
+        dados={"pode": pode, "pessoa": pessoa, "caso": caso if any(k["caso_id"] == caso for k in cartoes) else "",
+               "casos": {k["caso_id"]: {"usina": k["usina"], "estado": k["estado"]} for k in cartoes}})
 
 
 @bp.route("/etm/usina/comentarios")

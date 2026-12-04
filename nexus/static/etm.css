@@ -1,0 +1,53 @@
+/* Performance › ETMs em casos (03/12/2026). O quadro, o cartão, a barra e o painel são os do Quadro da semana do PCM
+   (Levi, 03/12/2026: "É interessante também que o Kanban seja no estilo da programação semanal do PCM [...] bora sair do
+   padrão não"): a tela carrega o pcm.css de verdade, e aqui fica SÓ o que é da ETM. Mudou o Quadro do PCM, muda aqui junto,
+   sem cópia que se desencontra. Cores sempre pelas variáveis do Nexus (os dois temas). */
+
+/* ── o cartão do caso: a cor do SINAL (o semáforo do Nexus) faz o papel da cor do tipo do PCM, na faixa lateral e no
+   ponto; a etiqueta do canto diz o sinal em palavra ── */
+.q-e--crit{--q-cor:var(--critico)}
+.q-e--sev{--q-cor:var(--severo)}
+.q-e--ale{--q-cor:var(--alerta)}
+.q-e--info{--q-cor:var(--info)}
+.q-e--ok{--q-cor:var(--ok)}
+.q-e--des{--q-cor:var(--fraco)}
+.q-st--crit{color:var(--critico);background:var(--critico-suave)}
+.q-st--sev{color:var(--severo);background:var(--severo-suave)}
+.q-st--ale{color:var(--alerta);background:var(--alerta-a10)}
+.q-st--info{color:var(--info);background:var(--info-suave)}
+.q-st--ok{color:var(--ok);background:var(--ok-suave)}
+/* o caso sem OS pai (o Sugerido, o Aberto sem OS): o lugar do número fica apagado, não some (a altura do cartão é fixa) */
+.q-c-os.e-sem{color:var(--mudo)}
+
+/* ── a linha do parecer, entre as abas e a barra ── */
+.e-parecer{margin:16px 0 14px;font-size:14px;line-height:1.5;color:var(--tinta-2)}
+.e-parecer b{color:var(--tinta)}
+/* os avisos e as linhas do que falhou e não esconde a tela */
+.e-aviso{margin:14px 0 0}
+.e-nota{display:flex;align-items:baseline;gap:6px;margin:10px 0 0}
+.e-nota .ph{flex:none;color:var(--alerta)}
+
+/* ── à direita da barra, no lugar das Reprogramações do PCM e no mesmo tamanho: o Quadro | Lista e o Apontar ── */
+.e-dir{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.e-dir .gc-btn{height:34px;padding:0 12px;box-sizing:border-box;font-weight:500}
+/* o segmentado (o do Por ETM | Por OS da tela antiga): cada visão é um link, a atual com o aria-current */
+.e-seg{display:inline-flex;border:1px solid var(--linha-forte);border-radius:var(--raio-tag);overflow:hidden}
+.e-seg a{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font:500 13px/1 var(--font-sans);
+  color:var(--mudo);text-decoration:none}
+.e-seg a+a{border-left:1px solid var(--linha-forte)}
+.e-seg a:hover{color:var(--tinta)}
+.e-seg a[aria-current="page"]{background:var(--verde-suave);color:var(--tinta)}
+.e-seg a:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+@media (max-width:639px){.e-dir{margin-left:0;flex:1 1 100%}.e-dir>*{flex:1 1 auto}.e-dir .gc-btn,.e-seg a{justify-content:center}
+  .e-seg a{flex:1}}
+
+/* ── a Lista: a pcm-tabela, com a linha que abre o caso ── */
+.pcm-tabela tr[data-caso]{cursor:pointer}
+.pcm-tabela tr[data-caso]:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+.pcm-tabela td.e-usina{color:var(--tinta);font-weight:600}
+
+/* ── o histórico do app de ETM (só o administrador), no pé da tela ── */
+.e-hist{margin-top:24px;padding:12px 14px;border:1px solid var(--linha);border-radius:var(--raio-md);background:var(--superficie)}
+.e-hist summary{cursor:pointer;font:600 13px/20px var(--font-sans);color:var(--tinta)}
+.e-hist .pcm-conta{margin-top:8px}
+.e-hist-bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
