@@ -2180,6 +2180,10 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
     uma folha de baixo para cima. **A cascata é recontada na página enquanto se marca** (`quadro.painel_filtros`: as
     linhas da semana com a busca aplicada, em números, no `#qf_dados`; o `static/pcm-quadro-filtros.js` conta cada opção
     pelos OUTROS campos, a FAMA à parte); a página traz todas as opções da busca e esconde as que a cascata tira. O
+    script é usado também pela tela Performance › ETMs (03/12/2026, o Quadro e a Lista dos casos rodam o mesmo arquivo),
+    que manda no `#qf_dados` a chave opcional `padrao` (`{campo: [valores]}`: o que vale na cascata num campo sem
+    marca; a Lista das ETMs esconde o Descartado assim). O PCM não a manda; **quem mexer no script preserva a chave**
+    (`tests/test_performance_etm_casos_tela.py` e os `test_pcm_quadro*`). O
     `os_busca.js` do OS Creator não é carregado: viraria campo de busca todo `<select>` da página (a janela da OS).
     Cores do Nexus, como a Gestão PCM (o verde é a ação e o escolhido), não o preto, azul e lima do OS Creator;
   - o **cartão** tem altura fixa (112 px): a OS e a situação; o tipo com o "Reprog." e o motivo (cortado em "…", inteiro

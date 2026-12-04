@@ -261,12 +261,143 @@ numa página dela poderia usar a sessão do Nexus por fora do guarda (`#nexus-le
 aceitou o risco em 04/10/2026. Desde 03/12/2026 nenhum HTML da plataforma passa pelo Nexus: a moldura da porta única abre
 a plataforma com a sessão dela, e a ponte só lê JSON pelo servidor. Como provar a ponte: `tests/test_performance_ponte.py`.
 
-## ETMs › Análise (04/12/2026): `etm_analise.py`
+## ETMs em casos (03/12/2026): o pacote `etm/`
 
-PURO (sem Flask, sem rede, sem livro): a aba Análise das ETMs, a planilha de análise de ETM da Engenharia. `ler` o
-arquivo que a pessoa traz (o gzip que o navegador manda é aberto por `descomprimir`, com teto), `analisar` (as regras da
-planilha, a faixa física, o parecer, o quadro dos números e o CSV); nada é gravado. As regras e os casos:
-`nexus/torres/performance/CLAUDE.md`, seção "ETMs › Análise".
+A tela Performance › ETMs (rotas, quem vê e quem age, os estados especiais, a gaveta: `nexus/torres/performance/CLAUDE.md`,
+seção "ETMs › Casos") lê a regra daqui. Levi, 03/12/2026: um caso por usina, para sempre, com ciclos; desenho em
+`docs/superpowers/specs/2026-12-03-performance-etm-casos-design.md`. Os cinco primeiros módulos moravam em
+`nexus/engenharia/` (e dois em `nexus/performance/etm_*.py`) e vieram para cá sem mudar comportamento, porque a trava de
+pasta da Engenharia (`.github/workflows/pasta-da-area.yml`) barrava toda mudança da ETM, que é da Performance. Os nomes
+dos livros antigos não mudaram (`nexus_engenharia_etm` fica). Nenhum `.py` importa mais o caminho velho
+(`tests/test_performance_etm_pasta_03_12.py`).
+
+| Módulo | O que é dele |
+|---|---|
+| `__init__.py` | `instalar(app)`, chamado pelo `instalar` da Engenharia: liga o quente da leitura, o quente das filhas (com a fonte `retrato.pais_e_ligadas(retrato.retrato())`) e a 1ª leitura 270 s depois de subir (fora com `NEXUS_CAMPO_AQUECER=0`) |
+| `leitura.py` | a cópia das OS de ETM do Fracttal (15 pedidos, cópia de 5 min, `etm.json.gz` em disco; quais OS entram e os grupos Engenharia, Chamados e Campo) |
+| `marcas.py` | o livro das marcações por OS (`nexus_engenharia_etm`) e as listas fixas (`DIAGNOSTICOS`, a `dim_diagnostico_etm` que o diagnóstico do ciclo usa) |
+| `historico.py` | o histórico do app de ETM trazido uma vez (GitHub) |
+| `conferencia.py` | a conferência automática pelo PG, ainda por OS (a por caso é da entrega 3) |
+| `comentarios.py` | o comentário avulso da usina (`nexus_performance_etm`, 26/11/2026); desde 03/12 só lido, na linha do tempo |
+| `fluxo.py` | PURO: os estados, as colunas, os nomes, quem age, o `caso_id_da_usina` e o `mover_para` (o gêmeo do `EtmCasos.moverPara` do `nexus/static/etm-casos.js`) |
+| `livro.py` | o livro `nexus_etm_casos`: `novo_evento`, `ler` (cópia de 60 s, prazo de 8 s), `gravar_com` e `abrir` (decifra) |
+| `casos.py` | PURO: `montar` dobra o livro e as cópias do Fracttal na ordem do relógio e devolve `{usina_id: Caso}` |
+| `filhas.py` | a cópia das filhas das OS pai dos casos e das OS ligadas à mão |
+| `retrato.py` | o retrato da hora: o livro, as duas cópias e o cadastro, juntados pelo `montar`; o que a tela, a gaveta, as ações e a página da OS leem (uma conta só, as quatro nunca discordam) |
+| `acoes.py` | as ações das pessoas (`executar`, `apontar`): decidem sobre o livro relido dentro da trava |
+| `vista.py` | PURO: o cartão, as colunas, o parecer, a conta, os filtros, a gaveta e as ações de cada pessoa |
+| `linha_do_tempo.py` | a linha do tempo da gaveta: os passos do caso e quatro fontes lidas no clique |
+| `virada.py` | a virada (dia 1): `planejar` (puro), `planilha` (o ensaio), `ja_rodou`, `gravar` e `conferir`; a linha de comando é `ferramentas/etm_virada.py` |
+
+### O livro `nexus_etm_casos · fato_caso_etm_evento`
+
+1 linha = 1 evento de 1 caso de ETM; transação sem medida, **só acrescenta** (`so_cresce` no `catalogo.LIVROS`, o fato
+`caso_etm_evento` no catálogo e o "para que serve" no `explica.py`, registrados antes da 1ª gravação). Livro próprio, e
+não uma aba do `nexus_performance_etm`: o `livros.publicar` troca o livro inteiro, e com duas abas o gravador do
+comentário avulso (que grava só a dele) passaria a ser recusado.
+- **Colunas** (`livro.CAB`): `id`, `registrado_em` (UTC), `data_id` (o **dia de Brasília** do evento, regra 7),
+  `caso_id`, `usina_id`, `usina_ligada_por`, `ciclo`, `evento`, `estado_de`, `estado_para`, `modo`, `equipamento_id`,
+  `etm_codigo`, `regra`, `valor_pct`, `dias_qtd`, `os_id`, `os_folio`, `diagnostico_id`, `silencio_dias_qtd`,
+  `data_id_conclusao` (a última conclusão do caso que a virada pôs em Resolvido: segunda data com papel próprio),
+  `origem` (`pessoa`, `migracao`; `robo` e `conferencia` nas próximas entregas), `pessoa_hmac` e `dados_cifrados`.
+- **Texto só cifrado**: o comentário, o motivo, o que a pessoa viu e o nome e o e-mail de quem fez vão SÓ em
+  `dados_cifrados` (o Cofre, contexto por `id`); quem fez liga pelo `pessoa_hmac`. A API do banco tem leitura aberta.
+- **Listas fechadas** em `nexus/dados/dominios.py` (`EVENTOS_CASO_ETM`, `ESTADOS_CASO_ETM`, `MODOS_CONFIRMAR_ETM`,
+  `REGRAS_ETM`, `ORIGENS_CASO_ETM`): o `novo_evento` recusa o valor fora.
+- **Gravar**: `gravar_com(faz)` relê o livro DENTRO da trava (`_TRAVA`), chama `faz(eventos)` sobre o relido e publica o
+  que havia mais as linhas novas, num `publicar` só. O livro existente cuja aba não veio é leitura incompleta
+  (`GravacaoRecusada`): gravar por cima apagaria tudo.
+- **Ler**: `ler()` guarda 60 s; a falha devolve a última boa com o `erro` (a tela diz e segue); cada pedido ao banco tem
+  no máximo 8 s (`PRAZO_S`).
+- **Os passos automáticos não são gravados**: a OS nova, a 1ª filha e a conclusão das OS pai saem a cada leitura das
+  cópias do Fracttal, com a hora delas. Gravá-los faria duas máquinas do Nexus duplicarem ou sobrescreverem o mesmo
+  passo; por isso o `casos.montar` é puro (o mesmo livro e as mesmas cópias dão sempre os mesmos casos).
+- **A 1ª gravação é a virada** (abaixo), que espera o OK do Levi.
+
+### A dobra (`casos.montar`)
+
+- A **virada** é o menor `registrado_em` de um `migracao`; sem ela não há caso. Os passos de antes dela vão ao ciclo 0
+  (`Caso.antes`, só a linha do tempo). Os passos do Fracttal (`os_criada`, `os_concluida`, `os_cancelada`,
+  `filha_criada`) e os do livro entram na ordem do relógio.
+- **O automático vale no evento**: uma OS conta como concluída ou cancelada só a partir do próprio passo, nunca pelo
+  status de agora (o caso movido à mão para Aberto às 10:00 não volta a Em conferência por uma OS que só concluiu às
+  12:00).
+- **A regra da conclusão** (`_conclusao`): no Aberto ou Em tratamento, ao menos uma OS pai Concluída e nenhuma aberta (a
+  Cancelada não conta para nenhum lado) → Em conferência. Roda no passo da conclusão e também depois do `os_ligada`, do
+  `os_desligada` e do `confirmado` com modo `ligar` (ligar uma OS já concluída torna "todas as pai concluídas"
+  verdade). O 2º `os_ligada` da mesma OS não roda de novo (senão tiraria de Aberto o caso movido à mão).
+- **A OS ligada à mão** que não está na cópia de ETM só gera a conclusão ou o cancelamento (nunca `os_criada`: não abre
+  caso). **A OS que está na cópia das filhas** (filha de alguma pai) não gera `os_criada`: é filha, não problema novo, e
+  contaria duas vezes (e seguraria a conclusão); vai ao caso pela pai.
+- **O `os_ligada` com `origem` `migracao` não roda a regra da conclusão**: no instante da virada quem diz o estado é o
+  `estado_para` do `migracao` (o Aberto da virada leva também as concluídas que esperam a Performance, e a regra rodada
+  a cada `os_ligada` dependeria da ordem da gravação). O teste fixa as duas ordens.
+- **O que não vale no estado** (o 2º reaberto, o confirmado num Aberto, o movido de uma página velha) soma `ignorados`
+  e só vai à linha do tempo.
+
+### As cópias do Fracttal
+
+- **As OS de ETM**: `leitura.py` (seção "ETMs › Casos" da torre).
+- **As filhas** (`filhas.py`, spec 4.3): as filhas das OS pai dos casos em andamento e as OS ligadas à mão, lidas por
+  trás de **30 em 30 min** (`VALIDADE_S`), só enquanto a tela é usada (as 2 h do `leitura`), declaradas de fundo
+  (`fundo:nexus-etm-filhas`, o teto do porteiro para a cota de 200 por minuto da empresa). Disco em
+  `<pasta de dados>/performance/etm_filhas.json.gz` (troca de uma vez; outro formato ou ilegível é ignorado); é cache
+  do Fracttal, não vai ao banco. A pai encerrada com as filhas todas encerradas e a ligada encerrada não se releem.
+  - **Nunca solta o que leu**: o caso que se resolve tira as pais da lista, mas a dobra refaz a história inteira a cada
+    vez, e as filhas de ciclos passados não podem sumir da linha do tempo; a OS que falhou fica como estava (o `erro`
+    diz quantas). A cópia cresce devagar, de propósito.
+  - **A releitura parcial**: depois de gravar um Ligar outra OS ou um Confirmar com modo `ligar`, a ação pede a
+    releitura só daquela OS com `carimbar=False`: a hora (`ts`) e o `erro` da cópia ficam como estavam. Carimbada por
+    uma OS só, a cópia pareceria nova e o quente adiaria por 30 min todas as outras. É um pedido por clique; se a
+    rodada inteira estiver no ar, a parcial cai e a rodada seguinte cobre.
+  - **A fonte levanta sem o retrato pronto**: `retrato.pais_e_ligadas` levanta sem a cópia de ETM, sem o cadastro ou sem
+    nenhuma leitura do livro, em vez de devolver listas vazias (o `reler([], [])` carimbaria a cópia sem ler nada e a
+    tela diria as filhas lidas por 30 min). O laço engole e tenta no minuto seguinte.
+- **O retrato** (`retrato.retrato()`): sem a cópia de ETM não há casos (`lido=False`), e com o cadastro fora também não
+  (`usina_da_os=None`): montar sem eles devolveria cada caso ao estado da virada. Nunca levanta: `erro` diz o que faltou
+  e quem lê decide (a tela, as ações e a página da OS).
+
+### A virada (spec 9)
+
+Toda usina com OS de ETM na história ganha o seu caso, com um `migracao` (`estado_para` = o estado da virada,
+`data_id_conclusao` no Resolvido) e um `os_ligada` por OS do ciclo (com o `wid` em `os_id`), num `gravar_com` só, todos
+com a mesma hora, sem pessoa e sem texto.
+- **A regra** (`virada._caso`): com OS aberta no Fracttal → **Aberto** (Em tratamento se alguma aberta tem filha na
+  cópia); o ciclo leva as abertas primeiro e, depois, as concluídas ainda pendentes para a Performance (sem diagnóstico
+  nem finalizado, ou em acompanhamento sem o finalizado): fora do ciclo elas nunca seriam encerradas. Tudo concluído e
+  alguma pendente → **Em conferência**, só com as pendentes. O resto → **Resolvido**, sem OS no ciclo, com a data da
+  última conclusão; **a usina só com canceladas vai a Resolvido** com a data do último cancelamento (para sair da coluna
+  dos 30 dias como as outras). A finalizada e a cancelada ficam no ciclo 0. A OS que não liga vai à aba "Sem ligação"
+  do ensaio; a sem número entra na conta.
+- **As marcações por `wid`**: o `os_id` que o `marcas._evento` grava é o id do Fracttal, não o nº; o `planejar` lê o
+  `marcas.estado(...)` pela chave do `wid`.
+- **Uma vez só**: o `gravar` relê dentro da trava e recusa se já há um `migracao` ("A virada já rodou em DD/MM"); o
+  ensaio avisa na 1ª linha.
+- **O ensaio vem antes**: `python ferramentas/etm_virada.py --ensaio <saida.xlsx>` relê o Fracttal (as OS de ETM e as
+  filhas das abertas, no máximo 90 pedidos por minuto, `fundo:nexus-etm-virada`), planeja e grava a planilha; nada vai ao
+  banco. **O `--gravar` só roda com o OK do Levi**, com o ensaio e a planilha mostrados a ele (dado novo no banco e
+  livro para sempre).
+- **O `--gravar` recusa com aviso** (a filha que não veio faria um Em tratamento virar Aberto; os setores que não vieram
+  mudam quais OS a cópia tem): roda-se de novo. **Confere depois de gravar**: relê o livro, dobra pelo `montar` com as
+  mesmas cópias e compara usina a usina com o plano (`virada.conferir`); cada divergência sai numa linha e a ferramenta
+  termina com código 1.
+
+### Bordas conhecidas
+
+- Um `reaberto` ou um `apontado` repetido que caia depois de um `resolvido` (duas máquinas, a mesma pessoa em duas abas)
+  abre um ciclo novo: a dobra não sabe de qual clique veio. Quem evita o duplicado é a ação, que decide sobre o livro
+  relido dentro da trava.
+- A conclusão cujo `fim_iso` é só o dia (o `os_equipe._cartao` não traz a hora) e cai antes da hora da virada, no mesmo
+  dia, vai ao ciclo 0: o caso fica em Aberto até o próximo evento. (A `atividade_iso` do mesmo dia dá a hora quando
+  existe, `casos._quando_fim`.)
+- O "Finalizado pela Performance" nas OS do ciclo ao resolver (spec 6.1) não está nesta entrega: o Resolver grava só o
+  `resolvido` do caso.
+
+Prova: `python -m pytest -q tests/test_performance_etm_casos_livro.py tests/test_performance_etm_casos_fluxo.py
+tests/test_performance_etm_casos_mover.py tests/test_performance_etm_casos_filhas.py
+tests/test_performance_etm_casos_acoes.py tests/test_performance_etm_casos_virada.py
+tests/test_performance_etm_casos_vista.py` (banco falso; o apoio em `tests/etm_casos_apoio.py`) e, para a tela, os da
+seção da torre.
 
 ## Clima e risco (06/10/2026): alertas públicos por usina, só leitura
 

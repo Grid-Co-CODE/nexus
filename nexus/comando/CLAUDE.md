@@ -469,9 +469,10 @@ do chamado:
 OS) e as regras que valem em todas estão numa página só: `nexus/comando/NOVA_DEMANDA.md` (Levi: "vários setores terão esse
 botão e a depender dos setores a demanda e setores selecionados são diferentes"). Botão novo numa tela entra lá.
 
-**A demanda da ETM (25/11/2026).** A gaveta da usina das ETMs (Performance) tem a Nova demanda, para a Performance passar
-a outra pessoa da Performance (Levi). Mesmo caminho da do chamado: o formulário vai a `demandas/nova?etm=1` e
-`_no_chamado("etm", ...)` volta à tela ETMs com o aviso. O que a janela traz pronto mora em
+**A demanda da ETM (25/11/2026).** A gaveta do caso de ETM (Performance › ETMs; até 03/12/2026, a gaveta da usina)
+tem a Nova demanda, para a Performance passar a outra pessoa da Performance (Levi). Mesmo caminho da do chamado: o
+formulário vai a `demandas/nova?etm=1` e `_no_chamado("etm", ...)` volta à tela ETMs com o aviso. A demanda que cita a
+usina ou uma OS do caso aparece na linha do tempo do caso (`etm_tela.demandas_das`). O que a janela traz pronto mora em
 `nexus/torres/performance/etm_tela.py` (`etm_usina_demanda`); ver o CLAUDE.md da torre Performance, seção "ETMs".
 
 **As regras (todas do Levi):**

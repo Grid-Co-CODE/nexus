@@ -64,8 +64,6 @@ escolhida (a senha de administrador) os dois números dela são "—". A rota é
   pessoa da mesa (o `fid` da lista do setor, o id do Fracttal; sem ele, o nome), os cinco números do quadro só com as dela
   e as abertas (a atrasada primeiro), cada uma abrindo a página da OS. A leitura é a do Quadro, relida por trás; sem
   leitura ainda, a Mesa não espera: diz que está lendo.
-- **As ETMs de <pessoa>** ("Se a pessoa tiver ETM atrelada, tem que ter uma visão de ETM"): as OS de ETM com ela, os
-  quatro números da tela ETMs e as abertas, abrindo a OS da ETM. Quem não tem ETM não vê o bloco.
 - **A faixa:** Encaminhados para você (âmbar quando há), Com você e Críticos sem dono (vermelho quando há), no modelo do
   Acompanhamento de chamados (`kb-kpis`). Cada número é o da lista de mesmo nome (o encaminhado conta só na caixa: o
   número diferente da lista é antiobjetivo do desenho). Sem ler o livro, os números dizem "—" e as listas dizem que não
@@ -528,15 +526,32 @@ resposta de "Descreva a atividade realizada" da OS filha. Desenho em
   quadro or sugestao or raio"` e
   a página na cópia de prova.
 
-## ETMs: foram para a Performance (24/11/2026)
+## ETMs: foram para a Performance (24/11/2026); a página da OS mostra o caso (03/12/2026)
 
 Levi, 24/11/2026: "a parte de ETM agora vem para performance. Então, toda a parte de engenharia ETMs, eu quero que você
 traga para dentro da performance". A tela, as rotas e o template saíram daqui: `nexus/torres/performance/etm_tela.py` e
-`performance/etm.html`, em `/t/performance/etm` (o `/t/engenharia/etm/...` responde 308, `etm_mudou`). Quem marca e finaliza
-é a Performance (`_quem_pode_etm`). Ficaram aqui, porque a página da OS é uma só para o Quadro, o Garantias e as ETMs: o
-`_pagina_da_os` (com o painel das marcações quando `tela_id == "etm"`), o `_codigo_da_etm`, o `_rotulo_da_marca` e o
-`_faixa_da_etm`; e a regra em `nexus/engenharia/etm*.py` (a leitura, as marcações, o histórico do app). O que vale para as
-ETMs está no CLAUDE.md da torre Performance, seção "ETMs".
+`performance/etm.html`, em `/t/performance/etm` (o `/t/engenharia/etm/...` responde 308, `etm_mudou`). Quem age nos casos
+é a Performance (`_quem_pode_etm`: o setor Performance e o administrador). **A regra também saiu desta pasta** (03/12/2026):
+mora em `nexus/performance/etm/` (a leitura, as marcações, o histórico do app, a conferência, os comentários avulsos e os
+casos), porque a trava de pasta da Engenharia barrava toda mudança da ETM.
+
+Ficou aqui, porque a página da OS é uma só para o Quadro, o Garantias e as ETMs: o `_pagina_da_os` com `tela_id == "etm"`.
+Desde 03/12/2026 (os casos de ETM; Levi: o diagnóstico e o estado são do caso da usina) ela mostra o painel **"Caso desta
+OS"** no lugar das marcações por OS, em três estados (`_caso_da_os`, que nunca levanta): **com caso**, o estado do caso, o
+diagnóstico do ciclo e o link "Abrir o caso" (`/t/performance/etm?caso=<id>`, que abre a gaveta); **sem caso**, "Esta OS
+ainda não está num caso"; **fora** (a cópia do Fracttal, o livro dos casos ou o cadastro sem responder), "O caso não
+respondeu agora", na cor do crítico, e a página segue. O que mudou com isso (tarefa 13 do plano dos casos):
+- saíram o `POST /t/performance/etm/os/<nº>/marcar` (o `etm_os_marcar`), o `texto_do_fim`, o `comentar_fim` e o selo
+  `_conf` da conferência; as marcações de antes dos casos seguem na linha do tempo da página (`_rotulo_da_marca`) e
+  contam na Última atualização;
+- o `_faixa_da_etm` ficou com dois números, Em aberto e Última atualização (o Diagnóstico e o Status pós-OS saíram);
+- o `_ROTAS_DA_OS` da cadeia de OS aponta para `torre_performance.etm_os` (era `torre_engenharia.etm_os`, que não existe
+  desde 24/11: a cadeia incluída na página da ETM voltava para um endpoint que não monta);
+- o `login_fracttal` da página (a seta do PDF de cada OS da cadeia) volta para `/t/performance/etm/os/<nº>` na OS de ETM
+  (voltava para o endereço velho da Engenharia).
+Também ficaram o `_codigo_da_etm` e o `_rotulo_da_marca`. O que vale para as ETMs está no CLAUDE.md da torre Performance,
+seção "ETMs › Casos", e no de `nexus/performance/`, seção "ETMs em casos". Prova da página:
+`tests/test_performance_etm_casos_pagina_os.py` e `tests/test_engenharia_etm.py`.
 
 ## Confiabilidade (06/10/2026)
 
