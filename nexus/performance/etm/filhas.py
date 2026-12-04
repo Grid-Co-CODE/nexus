@@ -105,11 +105,15 @@ def dados() -> dict:
             "lido": _EST["ts"], "erro": _EST["erro"]}
 
 
-def reler(pais: list[dict], ligadas: list[str]) -> dict:
+def reler(pais: list[dict], ligadas: list[str], carimbar: bool = True) -> dict:
     """Relê (síncrona) as filhas das `pais` e as `ligadas`; devolve o novo `dados()`. Nada que a cópia já leu sai dela: o
     caso que se resolve tira as pais da lista, mas a dobra (`casos.montar`) refaz a história inteira a cada vez e as filhas
     de ciclos passados não podem sumir da linha do tempo (spec: "História perdida. Nada do que já existe [...] some"). O que
-    falhou ou não precisou de releitura fica como estava."""
+    falhou ou não precisou de releitura fica como estava.
+
+    `carimbar=False` é a releitura parcial da OS que alguém acabou de ligar ao caso (03/12/2026): só as pedidas mudam, e a
+    hora (`ts`) e o `erro` da cópia ficam como estavam. A hora é da rodada INTEIRA: carimbada por uma OS só, a cópia
+    pareceria nova e o `manter_quente` adiaria por 30 min a volta de todas as outras pai."""
     _carregar()
     velhas, velhas_lig = _EST["filhas"], _EST["ligadas"]
     filhas, lig, falhas = dict(velhas), dict(velhas_lig), 0
@@ -141,34 +145,40 @@ def reler(pais: list[dict], ligadas: list[str]) -> dict:
             continue
         if o is not None:
             lig[k] = o
-    _EST.update(filhas=filhas, ligadas=lig, ts=time.time(),
-                erro=f"{falhas} OS não puderam ser relidas; ficou a cópia anterior" if falhas else "")
+    _EST.update(filhas=filhas, ligadas=lig)
+    if carimbar:
+        _EST.update(ts=time.time(), erro=f"{falhas} OS não puderam ser relidas; ficou a cópia anterior" if falhas else "")
+    elif falhas:
+        logging.warning("Filhas dos casos de ETM: %s OS da releitura parcial não puderam ser relidas", falhas)
     _gravar()
     return dados()
 
 
-def _reler(app, pais, ligadas):
+def _reler(app, pais, ligadas, carimbar=True):
     try:
         with app.app_context():
-            reler(pais, ligadas)
+            reler(pais, ligadas, carimbar)
     except Exception as e:              # noqa: BLE001 — a rodada seguinte tenta de novo
-        _EST["erro"] = str(e)[:200]
+        if carimbar:
+            _EST["erro"] = str(e)[:200]
+        else:                           # a parcial não fala pela cópia inteira
+            logging.warning("Filhas dos casos de ETM: a releitura parcial falhou (%s)", str(e)[:200])
     finally:
         _EST["lendo"] = False
 
 
-def pedir_releitura(app, pais: list[dict], ligadas: list[str]) -> None:
-    """A releitura por trás (síncrona com TESTING); uma só por vez."""
+def pedir_releitura(app, pais: list[dict], ligadas: list[str], carimbar: bool = True) -> None:
+    """A releitura por trás (síncrona com TESTING); uma só por vez. `carimbar`: o do `reler`."""
     with _TRAVA:
         if _EST["lendo"]:
             return
         _EST["lendo"] = True
     if app.config.get("TESTING"):
-        _reler(app, pais, ligadas)
+        _reler(app, pais, ligadas, carimbar)
         return
     from ...casca import fracttal_conta          # a leitura por trás declara o fundo (o teto do porteiro)
-    threading.Thread(target=fracttal_conta.de_fundo("fundo:nexus-etm-filhas", _reler), args=(app, pais, ligadas),
-                     daemon=True, name="nexus-etm-filhas").start()
+    threading.Thread(target=fracttal_conta.de_fundo("fundo:nexus-etm-filhas", _reler),
+                     args=(app, pais, ligadas, carimbar), daemon=True, name="nexus-etm-filhas").start()
 
 
 def _tique(app, fonte: Callable[[], tuple[list[dict], list[str]]], agora: float | None = None) -> bool:

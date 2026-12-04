@@ -9,20 +9,23 @@ arrastar que partiu de uma coluna que o caso já deixou é o `Conflito` (o 409 d
 
 A OS a ligar é conferida no Fracttal ANTES da trava (`os_equipe.ler_os`, um pedido do clique): o pedido pode levar
 segundos, e dentro da trava seguraria a gravação de todo mundo. A OS que já está numa das cópias não gasta pedido (ela
-existe no Fracttal, e a cota de 200 por minuto é da empresa inteira). A ligada não entra na cópia das filhas aqui: a
-releitura dela ficaria com a hora da cópia inteira (o `ts`) e adiaria por 30 min a volta das outras OS pai; ela entra na
-volta seguinte do `filhas.manter_quente`, com o `wid` que o clique grava (`os_id`).
+existe no Fracttal, e a cota de 200 por minuto é da empresa inteira). Depois de gravar, a OS ligada (no "Ligar outra OS"
+e no Confirmar ligando) é relida por trás SÓ ela na cópia das filhas (`filhas.pedir_releitura(..., carimbar=False)`: o
+status dela, se não é de ETM, e as filhas dela): a corretiva já concluída que alguém liga leva o caso a Em conferência e
+mostra as filhas na hora, sem esperar a volta de 30 min. Sem carimbar a hora da cópia: carimbada por uma OS, a cópia
+pareceria nova e a volta das outras OS pai ficaria 30 min mais longe. A rodada inteira segue com o `manter_quente`.
 
 Sem Flask request aqui: a rota passa `usuario` (o da sessão) e `pode_agir` (`_quem_pode_etm`: o setor Performance e o
 administrador). O administrador sem pessoa (a senha) age nos casos, mas não comenta nem aponta: não há a quem atribuir.
 """
+import logging
 import re
 
 from flask import current_app
 
 from ...engenharia import acompanhamento as AC
 from ...engenharia import os_equipe
-from . import livro, retrato
+from . import filhas, livro, retrato
 from .casos import ANDAMENTO, MAO, _folio, _inteiro, montar
 from .fluxo import ESTADOS, NOME, mover_para
 from .marcas import DIAGNOSTICOS
@@ -129,6 +132,7 @@ class _Vez:
 
     def __init__(self, r, caso, eventos, cofre, quem):
         self.r, self.caso, self.eventos, self.cofre, self.quem = r, caso, eventos, cofre, quem
+        self.depois = None              # o que roda depois de gravar (fora da trava): a releitura da OS ligada
 
     def linha(self, evento: str, ciclo: int | None = None, texto: str = "", **campos) -> dict:
         # `ciclo`: o do caso agora; o evento que abre um ciclo (o reaberto) leva o número do novo. A usina vem do caso
@@ -145,6 +149,20 @@ class _Vez:
         aid = self.caso.atual.apontado_id
         e = next((x for x in self.eventos if str(x.get("id")) == aid), None) if aid else None
         return (livro.abrir(self.cofre, e).get("texto") or "") if e else ""
+
+
+def _reler_a_ligada(r, folio: str, os_: dict) -> None:
+    """A OS que acabou de ser ligada, relida por trás só ela, sem carimbar a hora da cópia das filhas (ver o topo): as
+    filhas dela (pelo `wid`) e, se não está na cópia de ETM, ela mesma (o status, a conclusão)."""
+    wid = _inteiro(os_.get("wid"))
+    pais = [{"wid": wid, "os": folio, "status": os_.get("status") or ""}] if wid else []
+    ligadas = [] if folio in {_folio(o.get("os")) for o in r.copia["oss"]} else [folio]
+    if not pais and not ligadas:
+        return
+    try:
+        filhas.pedir_releitura(current_app._get_current_object(), pais, ligadas, carimbar=False)
+    except Exception as e:              # noqa: BLE001 — a ligação já foi gravada; a volta de 30 min relê
+        logging.warning("Casos de ETM: a releitura da OS %s ligada não saiu (%s)", folio, str(e)[:160])
 
 
 # ── cada ação: prepara fora da trava (o texto, o modo, a OS no Fracttal) e devolve a regra, que roda dentro dela ──────
@@ -172,6 +190,8 @@ def _confirmar(r, dados):
         if modo == "ligar":
             campos.update(os_folio=int(folio), os_id=_inteiro(os_.get("wid")))
         novas = [v.linha("confirmado", **campos)]
+        if modo == "ligar":
+            v.depois = lambda: _reler_a_ligada(r, folio, os_)
         if etm:
             novas.append(v.linha("etm_escolhida", etm_codigo=etm))
         if modo == "abrir":
@@ -194,6 +214,7 @@ def _ligar_os(r, dados):
         _so_em(v.caso, ANDAMENTO, NAO_ANDAMENTO)
         if _no_ciclo(v.caso.atual, folio):
             raise AC.Recusada(f"A OS {folio} já está no caso.")
+        v.depois = lambda: _reler_a_ligada(r, folio, os_)
         return ([v.linha("os_ligada", os_folio=int(folio), os_id=_inteiro(os_.get("wid")))],
                 f"OS {folio} ligada ao caso.", None)
     return regra
@@ -322,9 +343,12 @@ def executar(caso_id: str, acao: str, dados: dict, usuario, pode_agir: bool) -> 
         caso = next((c for c in _dobra(r, eventos).values() if c.caso_id == caso_id), None)
         if caso is None:
             raise AC.Recusada("Caso não encontrado: recarregue a página.")
-        novas, saida["mensagem"], saida["ir"] = regra(_Vez(r, caso, eventos, cofre, quem))
+        vez = _Vez(r, caso, eventos, cofre, quem)
+        novas, saida["mensagem"], saida["ir"] = regra(vez)
+        saida["depois"] = vez.depois
         return novas
-    livro.gravar_com(faz)
+    if livro.gravar_com(faz) and saida.get("depois"):
+        saida["depois"]()
     return {"ok": True, "mensagem": saida["mensagem"], "ir": saida["ir"]}
 
 

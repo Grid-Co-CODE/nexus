@@ -14,6 +14,9 @@ from nexus.engenharia import acompanhamento as AC
 from nexus.engenharia import os_equipe
 from nexus.performance.etm import acoes, filhas, fluxo, leitura, livro, retrato
 
+# as de verdade, para os testes que rodam a cópia das filhas inteira (o `_dublar` troca as duas)
+_DADOS_DAS_FILHAS, _PEDIR_RELEITURA = filhas.dados, filhas.pedir_releitura
+
 PESSOA_A = {"email": "pessoa.a@exemplo.com", "nome": "Pessoa A"}
 SEM_PESSOA = {}                 # o administrador que entrou pela senha: age, mas não há pessoa a quem atribuir
 ETMS = {"ALF100-ESTM1": "Cliente X - Usina Alfa - MG", "BET200-ESTM1": "Cliente X - Usina Beta - MG",
@@ -49,7 +52,7 @@ class _BaseFalsa:
 
 def _dublar(monkeypatch) -> dict:
     est = {"os": [], "etms": dict(ETMS), "lido": 1.0, "filhas": {}, "ligadas": {}, "filhas_lido": 1.0,
-           "fracttal": {"18500": OS_ZETA}, "base": _BaseFalsa, "pedidos": []}
+           "fracttal": {"18500": OS_ZETA}, "base": _BaseFalsa, "pedidos": [], "releituras": []}
     monkeypatch.setattr(leitura, "dados", lambda: {"os": list(est["os"]), "etms": dict(est["etms"]), "usinas": {},
                                                    "lido": est["lido"], "lendo": False, "erro": ""})
     monkeypatch.setattr(filhas, "dados", lambda: {"filhas": dict(est["filhas"]), "ligadas": dict(est["ligadas"]),
@@ -60,6 +63,8 @@ def _dublar(monkeypatch) -> dict:
         est["pedidos"].append(str(folio))
         return est["fracttal"].get(str(int(folio)))
     monkeypatch.setattr(os_equipe, "ler_os", ler_os)
+    monkeypatch.setattr(filhas, "pedir_releitura",
+                        lambda app, pais, ligadas, carimbar=True: est["releituras"].append((pais, ligadas, carimbar)))
     livro.limpar()
     return est
 
@@ -179,6 +184,42 @@ def test_pais_e_ligadas_sao_as_os_dos_casos_em_andamento(mesa):
                                           {"wid": 777, "os": "18500", "status": ""}], ["18500"])
 
 
+def test_sem_o_retrato_pronto_a_copia_das_filhas_nao_fica_lida(mesa, app, monkeypatch, tmp_path):
+    # a lista vazia carimbaria a hora da cópia das filhas sem ler nada (e a volta seguinte só 30 min depois): sem a cópia
+    # do Fracttal (a subida a frio), sem o cadastro ou sem leitura nenhuma do livro, a `fonte` levanta e o laço tenta de
+    # novo no minuto seguinte
+    from nexus.performance import etm
+    fontes = []
+    monkeypatch.setattr(leitura, "manter_quente", lambda a: None)
+    monkeypatch.setattr(filhas, "manter_quente", lambda a, fonte: fontes.append(fonte))
+    monkeypatch.setattr(leitura, "usada_ha", lambda s, agora=None: True)
+    monkeypatch.setattr(filhas, "pedir_releitura", _PEDIR_RELEITURA)
+    monkeypatch.setattr(os_equipe, "filhas", lambda wid: [])
+    app.config.update(NEXUS_CAMPO_AQUECER="0", NEXUS_DADOS=str(tmp_path))
+    etm.instalar(app)
+    filhas.limpar()
+    mesa["os"] = [OS_ALFA]
+
+    def cai():
+        raise RuntimeError("banco fora")
+    try:
+        mesa["lido"] = 0
+        with pytest.raises(RuntimeError):
+            filhas._tique(app, fontes[0])
+        mesa["lido"], mesa["base"] = 1.0, cai
+        with pytest.raises(RuntimeError, match="cadastro"):
+            filhas._tique(app, fontes[0])
+        mesa["base"] = _BaseFalsa
+        with monkeypatch.context() as m:
+            m.setattr(livro, "ler", lambda forcar=False: {"eventos": [], "lido_em": None, "erro": "ConnectionError: x"})
+            with pytest.raises(RuntimeError, match="livro"):
+                filhas._tique(app, fontes[0])
+        assert filhas._EST["ts"] == 0
+        assert filhas._tique(app, fontes[0]) is True and filhas._EST["ts"] > 0     # com o retrato pronto, lê
+    finally:
+        filhas.limpar()
+
+
 def test_instalar_liga_a_copia_das_filhas_pelo_retrato(mesa, app, monkeypatch):
     from nexus.performance import etm
     fontes = []
@@ -226,6 +267,30 @@ def test_confirmar_ligando_os_grava_so_o_confirmado(mesa):
     c = _caso(1)
     assert c.estado == "abe" and c.atual.pais == ["18500"]
     assert retrato.retrato().contas["ignorados"] == 0
+    # R14: a OS ligada relida por trás só ela, sem carimbar a hora da cópia das filhas (as tentativas recusadas, nada)
+    assert mesa["releituras"] == [([{"wid": 777, "os": "18500", "status": "Em Processo"}], ["18500"], False)]
+
+
+def test_ligar_uma_os_ja_concluida_leva_o_caso_a_conferencia_na_hora(mesa, app, monkeypatch, tmp_path):
+    # a corretiva do inversor, já concluída, ligada no Confirmar: a releitura parcial traz a conclusão e as filhas dela
+    # no mesmo clique, e a hora da cópia das filhas (a da rodada inteira) não se mexe
+    app.config["NEXUS_DADOS"] = str(tmp_path)
+    monkeypatch.setattr(filhas, "dados", _DADOS_DAS_FILHAS)
+    monkeypatch.setattr(filhas, "pedir_releitura", _PEDIR_RELEITURA)
+    mesa["fracttal"]["18500"] = os_("18500", usina="Cliente Z - Usina Zeta - SP", wid=777, status="Concluída",
+                                    fim="2026-11-26", atividade="2026-11-26T15:00")
+    monkeypatch.setattr(os_equipe, "filhas", lambda wid: [os_("18510", criada="2026-11-26T10:00", wid=888)]
+                        if int(wid) == 777 else [])
+    filhas.limpar()
+    filhas._EST.update(ts=1000.0, erro="1 OS não pôde ser relida", carregado=True)
+    try:
+        acoes.apontar(1, "lê zero", PESSOA_A)
+        _faz(1, "confirmar", modo="ligar", os_folio="18500")
+        c = _caso(1)
+        assert c.estado == "con" and c.atual.pais == ["18500"] and c.atual.filhas == {"18500": ["18510"]}
+        assert (filhas._EST["ts"], filhas._EST["erro"]) == (1000.0, "1 OS não pôde ser relida")
+    finally:
+        filhas.limpar()
 
 
 def test_confirmar_com_duas_etms_exige_escolha(mesa):
@@ -270,6 +335,8 @@ def test_ligar_e_desligar_os(mesa):
     with pytest.raises(AC.Recusada, match="não está no caso"):
         _faz(1, "desligar_os", os_folio="18500")
     assert mesa["pedidos"] == ["99999", "18500"]               # a OS da cópia não gasta pedido ao Fracttal
+    # só a ligação bem-sucedida pede a releitura parcial (R14); o desligar, não
+    assert mesa["releituras"] == [([{"wid": 777, "os": "18500", "status": "Em Processo"}], ["18500"], False)]
 
 
 def test_ligar_os_nao_vale_no_resolvido(mesa):

@@ -305,8 +305,8 @@ class _Dobra:
                 if _txt(e.get("modo")) == "ligar" and self._poe_pai(cic, f):
                     self._conclusao(cic, q)        # ligar uma OS já concluída torna "todas as pai concluídas" verdade
         elif t == "os_ligada":
-            # a OS que já é pai (o 2º clique, ou o `os_ligada` que o Confirmar grava junto com o `confirmado`) não muda
-            # nada: soma `ignorados`
+            # a OS que já é pai (o 2º clique, ou a que o `confirmado` com modo "ligar" já pôs, que o Confirmar grava
+            # sozinho, sem `os_ligada` junto: R11) não muda nada: soma `ignorados`
             vale = est in ANDAMENTO and self._poe_pai(cic, f)
             if vale:
                 criada = _hora((self.cartao.get(f) or {}).get("criada_iso"), BRT)

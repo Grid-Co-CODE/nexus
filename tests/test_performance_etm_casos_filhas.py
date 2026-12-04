@@ -125,6 +125,22 @@ def test_pedir_releitura_no_teste_e_sincrona(app, fracttal):
         assert "901" in F.dados()["filhas"]
 
 
+def test_releitura_parcial_nao_carimba_a_hora_nem_o_erro(app, fracttal):
+    # a OS que alguém acabou de ligar ao caso (03/12/2026) é relida só ela: a hora da cópia é da rodada inteira, e
+    # carimbada por uma OS adiaria por 30 min a volta das outras pai
+    fracttal["filhas"][902] = [_filha(21, 902)]
+    fracttal["cai"].add(903)
+    with app.app_context():
+        F.reler([_pai(901)], [])
+        ts = F.dados()["lido"]
+        F._EST["erro"] = "2 OS não puderam ser relidas; ficou a cópia anterior"
+        F.pedir_releitura(app, [_pai(902), _pai(903)], ["77"], carimbar=False)     # a 903 falha: o erro não muda
+        d = F.dados()
+    assert d["lido"] == ts and d["erro"] == "2 OS não puderam ser relidas; ficou a cópia anterior"
+    assert [o["os"] for o in d["filhas"]["902"]] == ["21"] and list(d["ligadas"]) == ["77"]
+    assert [o["os"] for o in d["filhas"]["901"]] == ["11", "12"] and not F._EST["lendo"]
+
+
 def test_manter_quente_so_com_a_tela_usada_e_a_copia_velha(app, fracttal):
     fonte = lambda: ([_pai(901)], [])                  # noqa: E731
     agora = time.time()

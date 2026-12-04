@@ -33,6 +33,7 @@ class Retrato:
     copia: dict = field(default_factory=lambda: {"oss": [], "filhas": {}, "ligadas": {}}, repr=False)
     usina_da_os: Callable | None = field(default=None, repr=False)   # None = sem o cadastro
     cadastro: frozenset = field(default_factory=frozenset, repr=False)   # os `usina_id` do cadastro (o Apontar)
+    livro_lido: bool = field(default=True, repr=False)   # False: o livro nunca respondeu (nem a leitura de antes)
 
 
 def _base():
@@ -77,6 +78,7 @@ def retrato() -> Retrato:
     oss_etm, fil, lig = list(ld.get("os") or []), dict(fd.get("filhas") or {}), dict(fd.get("ligadas") or {})
     r = Retrato(casos={}, contas={}, oss=_todas_as_os(oss_etm, fil, lig), etms_da_usina={}, usina=_sem_cadastro,
                 lido=bool(ld.get("lido")), filhas_lidas=bool(fd.get("lido")), virada=False, erro="", eventos=eventos,
+                livro_lido=bool(lv.get("lido_em")),
                 copia={"oss": oss_etm, "filhas": fil, "ligadas": lig})
 
     def sem_casos(motivo: str) -> Retrato:
@@ -156,7 +158,14 @@ def pais_e_ligadas(r: Retrato) -> tuple[list[dict], list[str]]:
     """O que a cópia das filhas relê (`filhas.manter_quente`): as OS pai dos casos em andamento (`{"wid", "os",
     "status"}`) e, delas, as que não estão na cópia de ETM (as ligadas à mão, que só a cópia das filhas lê). O `wid` da
     ligada que a cópia ainda não leu vem do `os_id` que o clique gravou no livro: a 1ª volta já lê as filhas dela, em vez
-    de esperar a volta seguinte (30 min) para saber o `wid`."""
+    de esperar a volta seguinte (30 min) para saber o `wid`.
+
+    Sem o retrato pronto (sem a cópia do Fracttal, sem o cadastro, ou sem nenhuma leitura do livro) LEVANTA, em vez de
+    devolver listas vazias: o `reler([], [])` carimbaria a hora da cópia das filhas sem ler nada, o `manter_quente` só
+    voltaria 30 min depois (mesmo com a cópia do Fracttal chegando no minuto seguinte, a subida a frio) e a tela diria as
+    filhas lidas. O laço do `manter_quente` engole o erro e tenta no minuto seguinte."""
+    if not r.lido or r.usina_da_os is None or not r.livro_lido:
+        raise RuntimeError(r.erro or "o retrato dos casos ainda não tem a cópia do Fracttal")
     da_copia_etm = {_folio(o.get("os")) for o in r.copia.get("oss") or []}
     wid_do_livro = {}
     for e in r.eventos:
