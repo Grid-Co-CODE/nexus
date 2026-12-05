@@ -102,3 +102,21 @@ def test_o_raio_x_marca_o_chamado_em_verificacao(fila):
     aberto = acomp_raiox.blocos("9104", dict(base, coluna="fazer", status="A fazer"), ticket="", obs=[])
     assert (ver["aberto"], ver["em_verificacao"]) == (False, True)
     assert (aberto["aberto"], aberto["em_verificacao"]) == (True, False)
+
+
+def test_o_cartao_da_os_concluida_mostra_concluido():
+    """05/12/2026: no quadro e no Raio X o chamado com a OS concluída mostra "Concluído" (status geral "Concluído"), e
+    não a etapa que ficou na tela; o em verificação segue com a etapa."""
+    import datetime as _dt
+
+    from os_web import acomp_web as aw
+    hoje = _dt.datetime(2026, 12, 5, 10, 0, tzinfo=aw.BRT)
+    base = {"id": 2, "folio": 9104, "descricao": "[Inversor 1.2] - Acompanhamento de chamado", "code": "TST-1",
+            "data": "2026-10-01T10:00:00-03:00", "note": "", "status": ""}
+    fechado = aw.cartao(dict(base, status_id=3, data_fim="2026-11-27T12:00:00-03:00"), "", "", hoje,
+                        status="Aguardando retorno do Fabricante")
+    verif = aw.cartao(dict(base, status_id=2, data_fim="2026-11-27T12:00:00-03:00"), "", "", hoje,
+                      status="Testes em campo")
+    assert (fechado["status_ch"], fechado["geral"]) == ("Concluído", "Concluído")
+    assert (verif["status_ch"], verif["geral"]) == ("Testes em campo", "Grid")
+    assert "Concluído" not in aw.STATUS_CHAMADO                    # não vira opção do seletor

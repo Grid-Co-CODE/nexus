@@ -13,6 +13,8 @@
       <select class="eg-ac-campo" data-ch-status{% if not ch.aberto %} disabled{% endif %}>
         <option value=""{% if not c.status_ch %} selected{% endif %}>Sem status</option>
         {%- for s in ch.opcoes_status %}<option value="{{ s }}"{% if s == c.status_ch %} selected{% endif %}>{{ s }}</option>{% endfor %}
+        {#- o "Concluído" da OS concluída (05/12/2026) e o status antigo de fora da lista: aparecem, sem virar opção #}
+        {%- if c.status_ch and c.status_ch not in ch.opcoes_status %}<option value="{{ c.status_ch }}" selected>{{ c.status_ch }}</option>{% endif %}
       </select></label>
     <button type="button" class="eg-ac-btn eg-ac-btn--g" data-ch-acao="status"{% if not ch.aberto %} disabled{% endif %}>Salvar</button>
   </div>

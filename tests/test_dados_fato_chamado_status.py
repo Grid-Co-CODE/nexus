@@ -100,3 +100,29 @@ def test_a_publicacao_le_a_troca_feita_na_tela(app, banco):
     assert (linha["status"], linha["status_por"]) == ("Standby", "tela")
     # da aba das observações só o status sai: nem o texto, nem a pessoa, nem o e-mail
     assert set(linha) == set(F.CAB_CHAMADO)
+
+
+def test_a_os_concluida_leva_o_chamado_a_concluido():
+    """05/12/2026 (a sugestão de 17/11 da equipe de chamados): a OS fechada com o status parado numa etapa ("Aguardando
+    retorno do Fabricante", "Testes em campo") seguia aberta nos relatórios, e a tela não deixa trocar o status de chamado
+    fechado. A OS concluída vale por cima da tela e da nota: "Concluído", pela OS. A em verificação segue com a etapa."""
+    rows = [_w(17320, 3, "2026-10-10T13:00:00+00:00", fim="2026-11-27T15:16:49+00:00", nota=NOTA_RETRO),
+            _w(17321, 3, "2026-10-10T13:00:00+00:00", fim="2026-11-27T15:16:49+00:00"),
+            _w(17322, 2, "2026-10-10T13:00:00+00:00", fim="2026-11-27T15:16:49+00:00"),
+            _w(17323, 1, "2026-10-10T13:00:00+00:00")]
+    tela = {"17320": "Aguardando retorno do Fabricante", "17322": "Testes em campo", "17323": "Standby"}
+    d = {r[0]: dict(zip(F.CAB_CHAMADO, r)) for r in F.linhas(rows, _lig(), {}, None, tela)}
+    assert (d[17320]["status"], d[17320]["status_por"]) == ("Concluído", "os")     # a etapa da tela não vale mais
+    assert (d[17321]["status"], d[17321]["status_por"]) == ("Concluído", "os")     # sem status nenhum, também
+    assert (d[17322]["status"], d[17322]["status_por"]) == ("Testes em campo", "tela")
+    assert (d[17323]["status"], d[17323]["status_por"]) == ("Standby", "tela")
+    assert DOM.status_chamado("Concluído") == "Concluído" and "os" in DOM.STATUS_CHAMADO_POR
+    assert "Concluído" not in DOM.STATUS_CHAMADO                                    # não é escolha da analista
+
+
+def test_o_concluido_e_o_mesmo_da_tela_de_garantias():
+    arq = RAIZ / "nexus" / "torres" / "oscreator" / "os_creator" / "os_web" / "acomp_web.py"
+    arvore = ast.parse(arq.read_text(encoding="utf-8"))
+    tela = next(ast.literal_eval(n.value) for n in arvore.body
+                if isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "STATUS_CONCLUIDO" for t in n.targets))
+    assert tela == DOM.STATUS_CONCLUIDO

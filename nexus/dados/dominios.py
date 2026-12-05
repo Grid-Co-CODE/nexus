@@ -264,9 +264,15 @@ SITUACAO_ALMOX_USINA = ("sem_almoxarifado", "compartilha", "proprio")
 STATUS_CHAMADO = ("Testes em campo", "Aguardando retorno do Cliente", "Aguardando retorno do Supervisor",
                   "Aguardando retorno do Fabricante", "Aguardando retorno Pré - Operação", "Aguardando Abertura de OS",
                   "Standby", "Aguardando coleta do equipamento defeituoso", "Aguardando transportadora")
-# de onde veio o status (regra 5, linhagem): a última troca pela tela de Garantias ou, sem troca, a nota da OS
-STATUS_CHAMADO_POR = ("tela", "nota")
-_STATUS_CHAMADO = sorted(((norm(s), s) for s in STATUS_CHAMADO), key=lambda x: -len(x[0]))
+# O chamado com a OS concluída no Fracttal é "Concluído", sozinho (05/12/2026, a sugestão de 17/11 da equipe de chamados:
+# "o status ficou numa etapa antiga, como 'Aguardando retorno do Fabricante' ou 'Testes em campo'" com a OS já fechada, e
+# esses chamados seguiam abertos nos relatórios; medido em 05/12: 65 assim). Não é escolha da analista: não entra na lista
+# dela (`STATUS_CHAMADO`), e vem da OS (`acomp_web.STATUS_CONCLUIDO`, a mesma grafia).
+STATUS_CONCLUIDO = "Concluído"
+# de onde veio o status (regra 5, linhagem): a última troca pela tela de Garantias, sem troca a nota da OS, e a OS
+# concluída (`os`, que vale por cima das duas)
+STATUS_CHAMADO_POR = ("tela", "nota", "os")
+_STATUS_CHAMADO = sorted(((norm(s), s) for s in STATUS_CHAMADO + (STATUS_CONCLUIDO,)), key=lambda x: -len(x[0]))
 
 
 def _minusculo_sem_acento(v) -> str:

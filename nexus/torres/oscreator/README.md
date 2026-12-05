@@ -3196,7 +3196,9 @@ fundo que nem quando vamos criar OS." O menu e a janela são da plataforma (Moni
   retroativa (`acomp_web.status_atual`). Não vai ao Fracttal. A tela do chamado tem o bloco "Status do chamado" (só no
   aberto; `POST /os/api/acomp/<nº>/status`, que recusa o que não é da lista e não regrava o mesmo), a troca entra na
   linha do tempo como evento, e conta como atualização para o pulso das paradas. No quadro, o status é o 1º chip do
-  cartão.
+  cartão. A OS concluída no Fracttal mostra "Concluído" (status geral "Concluído"), por cima da última troca
+  (05/12/2026, `acomp_web.STATUS_CONCLUIDO`; a etapa que ficava parada no chamado fechado o fazia parecer aberto nos
+  relatórios): não é opção do seletor, e o fato do banco leva o mesmo, `status_por` = `os`.
 - **A vista em tabela** (Levi: "Em garantias quero uma visão de tabela o mais enxuta e direta possível"): a troca
   Quadro | Tabela ao lado dos filtros, guardada neste navegador (`localStorage`, `acomp.vista`, posta antes da 1ª
   pintura). Uma linha por chamado, na ordem das colunas do quadro: OS, Ativo, Usina, Fornecedor, Status, Ticket,

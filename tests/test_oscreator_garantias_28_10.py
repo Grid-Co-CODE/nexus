@@ -42,7 +42,8 @@ def test_o_status_geral_sai_do_status(status, geral):
 
 def test_as_listas():
     assert aw.STATUS_GERAL == ("Grid", "Cliente", "Fabricante", "Standby")
-    assert set(aw.GERAL_DO_STATUS) == set(aw.STATUS_CHAMADO)              # todo status tem o geral dele
+    # todo status tem o geral dele; o "Concluído" da OS concluída (05/12/2026) também, sem ser opção da analista
+    assert set(aw.GERAL_DO_STATUS) == set(aw.STATUS_CHAMADO) | {aw.STATUS_CONCLUIDO}
 
 
 # ── a tela ─────────────────────────────────────────────────────────────────────────────────────────────────────

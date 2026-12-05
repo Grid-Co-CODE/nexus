@@ -50,7 +50,13 @@ GERAL_DO_STATUS = {"Testes em campo": "Grid", "Aguardando Abertura de OS": "Grid
                    "Aguardando coleta do equipamento defeituoso": "Fabricante",
                    "Aguardando retorno do Fabricante": "Fabricante", "Standby": "Standby",
                    # o transporte do equipamento da garantia, entre a coleta e o fabricante (13/11/2026)
-                   "Aguardando transportadora": "Fabricante"}
+                   "Aguardando transportadora": "Fabricante",
+                   "Concluído": "Concluído"}
+# O chamado com a OS concluída no Fracttal é "Concluído", sozinho, por cima da etapa que ficou na tela (05/12/2026, a
+# sugestão de 17/11 da equipe de chamados: a OS fechada com o status em "Aguardando retorno do Fabricante" seguia aberta
+# nos relatórios, e a tela não deixa trocar o status de chamado fechado). Não é escolha da analista (fora da
+# `STATUS_CHAMADO`); a mesma grafia de `dominios.STATUS_CONCLUIDO`, que o fato do banco usa.
+STATUS_CONCLUIDO = "Concluído"
 
 # o nome técnico do campo (o que a nota traz) → como a tela chama. É esse nome que liga a resposta do técnico ao campo
 # do formulário do fornecedor — por isso ele continua visível, pequeno, embaixo do rótulo.
@@ -420,7 +426,7 @@ def cartao(l: dict, ticket, ultima_obs: str, hoje: dt.datetime, finalizado: str 
          "fim": fim.strftime("%d/%m") if fim else "", "dias_fim": dias(fim or chegou, hoje),
          "responsavel": " ".join(str(l.get("atribuido_a") or "").split()), "da_equipe": da_equipe(l),
          "parada": parada(col, max(comentarios) if comentarios else chegou, hoje, obs_lidas),
-         "status_ch": status_atual(status, n), "criado_por": " ".join(str(l.get("criado_por") or "").split()),
+         "status_ch": STATUS_CONCLUIDO if str(l.get("status_id") or "") == "3" else status_atual(status, n), "criado_por": " ".join(str(l.get("criado_por") or "").split()),
          # o Responsável UFV (o supervisor da usina) quem diz é o Nexus, pelo cadastro dele (rotas_acomp.RESPONSAVEL_UFV)
          "resp_ufv": ""}
     c["geral"] = status_geral(c["status_ch"])

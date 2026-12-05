@@ -171,8 +171,9 @@ def test_no_banco_o_chamado_retroativo_abre_na_data_da_nota_e_diz_de_onde_veio()
     # nada da nota vai ao banco além das categorias (a API tem leitura aberta). Desde 28/10/2026 o status do chamado é
     # uma delas: o valor da lista da analista (`dominios.STATUS_CHAMADO`), nunca outro texto da nota
     assert "Pessoa Exemplo" not in str(out)
-    assert (d[16858]["status"], d[16858]["status_por"]) == ("Testes em campo", "nota")
-    assert d[16858]["status"] in DOM.STATUS_CHAMADO and d[16762]["status"] is None
+    # a 16858 está concluída: desde 05/12/2026 o status vem da OS ("Concluído"), por cima do "Testes em campo" da nota
+    assert (d[16858]["status"], d[16858]["status_por"]) == ("Concluído", "os")
+    assert DOM.status_chamado(d[16858]["status"]) == d[16858]["status"] and d[16762]["status"] is None   # no domínio
 
 
 def test_data_da_nota_depois_da_criacao_nao_vale():

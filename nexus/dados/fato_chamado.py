@@ -35,7 +35,9 @@ clone do OS Creator, que a ponte carrega à parte, na 1ª visita a /os).
 O STATUS DO CHAMADO (28/10/2026): Levi, no Painel do responsável: "Seria bom mostrar o status do chamado". É o da tela de
 Garantias (`acomp_web.status_atual`): a última troca pela tela (`os_creator · chamados_obs`, tipo "status") ou, sem
 troca, o "Status atual" da nota da retroativa. Só os valores da lista da analista (`dominios.STATUS_CHAMADO`; fora dela =
-vazio e conta); `status_por` diz de onde veio (`tela` ou `nota`).
+vazio e conta); `status_por` diz de onde veio (`tela` ou `nota`). A OS concluída (05/12/2026) vale por cima das duas:
+"Concluído", `status_por` = `os` (a sugestão de 17/11 da equipe de chamados: 65 chamados com a OS fechada e o status parado
+numa etapa, contados em 05/12, apareciam abertos nos relatórios).
 """
 import json
 import re
@@ -198,7 +200,9 @@ def linhas(rows, lig, equip=None, hoje=None, tela=None, conta=None) -> list[list
         aberta = abertura_da_nota(nota, cri)
         ini = aberta or cri
         dur = round((fim - ini).total_seconds() / 60) if fim and ini and fim >= ini else None
-        status, status_por, fora = status_do_chamado(os_, nota, tela)
+        # a OS concluída leva o chamado junto (05/12/2026; `dominios.STATUS_CONCLUIDO`): a etapa que ficou na tela não vale
+        status, status_por, fora = ((dominios.STATUS_CONCLUIDO, "os", False) if st == 3
+                                    else status_do_chamado(os_, nota, tela))
         if conta is not None and fora:
             conta["status_fora_da_lista"] += 1
         out.append([os_, _dia(ini), _dia(fim), uid, como, site or None, eid, ecomo, codigo or None, SITUACAO[st],

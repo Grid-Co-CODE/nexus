@@ -292,6 +292,9 @@ o status da tela de Garantias do OS Creator (`acomp_web.status_atual`), a últim
 `dominios.STATUS_CHAMADO`, a lista da analista (cópia conferida por teste contra a da tela); o texto que começa por um
 status da lista seguido de travessão, hífen ou dois-pontos vale como ele (decisão do Levi sobre os 2 "STANDBY – chamado
 fechado pelo fabricante…": "Standby nos 2"); o resto = vazio e conta no relatório da volta (`status_fora_da_lista`).
+A OS concluída no Fracttal vale por cima da tela e da nota (05/12/2026, a sugestão de 17/11 da equipe de chamados):
+`status` = "Concluído" (`dominios.STATUS_CONCLUIDO`, fora da lista da analista), `status_por` = `os`. Contados em 05/12:
+65 chamados com a OS fechada e o status parado numa etapa, que os relatórios liam como abertos.
 Medido em 28/10/2026 nas 256 OS: 205 pela nota, 2 pela tela, 1 fora da lista, 48 sem status (as do App, até a analista
 escolher). A Visão do responsável lê daqui e põe por cima a troca feita na tela depois da última publicação.
 
