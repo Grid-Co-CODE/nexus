@@ -190,7 +190,28 @@ planilha de 33 MB com fórmulas. Terceira aba das ETMs (Casos | Satélite | Aná
 
 - **Onde:** a leitura e as contas em `nexus/performance/etm/analise.py` (puro: sem Flask, sem rede, sem livro); as duas
   rotas em `etm_analise_tela.py`; o template `templates/performance/etm_analise.html`; o JS `nexus/static/etm-analise.js`
-  (só desenha e reenvia); o CSS próprio `nexus/static/etm_analise.css` (o resto é o da Satélite, as classes `sat-*`).
+  (só desenha e reenvia); o CSS próprio `nexus/static/etm_analise.css` (o resto é o da Satélite, as classes `sat-*`, e a
+  barra `gc-subabas` do `nexus.css` nas abas do detalhe).
+- **A organização da tela (Levi, 05/12/2026; a 1ª versão era uma coluna de onze seções do mesmo peso, tudo aberto: "só
+  cuspiu um monte de informação e a pessoa que se vire para entender. Esse não é o objetivo"; a referência é o mockup
+  aprovado da aba Casos, `docs/mockups/etm-casos.html`).** De cima para baixo, uma superfície só:
+  1. **A entrada** (usina, arquivo ou colar). Depois de analisar ela **se recolhe numa linha** (`#ea-arq`: o arquivo ou
+     "Texto colado", a usina, "N leituras de DD/MM a DD/MM", com o ano só quando a série vira o ano, e embaixo, discreto,
+     como foi lido: o separador e o decimal em palavras, sem o nome da codificação) com **Trocar o arquivo**, que abre a
+     entrada de novo (e o "Voltar ao resultado"). Arquivo novo apaga o resultado anterior.
+  2. **Uma faixa de ajustes** (`#ea-barra`, entre dois fios): as Colunas (GHI, POA, POARI) com o passo da série só para
+     ler, o Filtro (de/até, horas, Aplicar, Tirar o filtro) e o **Baixar o resultado**. Enter em qualquer campo aplica.
+     Logo embaixo, a contagem do filtro e **os avisos curtos** juntos: a data ambígua (com a troca Dia/mês | Mês/dia na
+     mesma linha), as colunas que faltam, a linha que não deu para ler (a lista abre no "Ver quais"), a ordem e os
+     horários repetidos; o que pede atenção primeiro.
+  3. **Na frente:** o parecer (frases curtas com a palavra e a cor da severidade) e a faixa baixa de números, na ordem:
+     leituras no filtro, passo, buracos (e o maior), congeladas, POA abaixo do GHI, fora da faixa física e o **kWh/m²
+     médio por dia** do GHI e do POA (`quadro.somado[s].media`, a média dos dias com valor, feita no servidor).
+  4. **O detalhe em abas** (`role="tablist"`, setas, Home e End; uma aberta por vez, a 1ª é **Por dia**): Por dia (o
+     gráfico de barras e a tabela dos acumulados), Curva do dia, Buracos (com a nota da noite) e Resumo (as contas de
+     cada coluna e "Quem é maior" lado a lado, e o que ficou fora das contas). O gráfico de aba escondida não tem
+     largura: ele é desenhado quando a aba abre e de novo quando a janela muda. A troca de coluna, filtro ou dia deixa
+     a aba onde a pessoa estava; o arquivo novo volta à 1ª. Sem rolagem lateral da página: tabela larga rola dentro dela.
 - **De onde vem o dado: o arquivo que a pessoa traz.** NADA é gravado (nem banco, nem livro, nem Fracttal, nem fonte
   paga). O navegador lê o arquivo (ou o texto colado) **uma vez**, guarda **comprimido em gzip** (`CompressionStream`)
   e reenvia esse comprimido com as escolhas (colunas, filtro, dia da curva, dia/mês) a cada mudança; o servidor abre,
@@ -258,7 +279,10 @@ planilha de 33 MB com fórmulas. Terceira aba das ETMs (Casos | Satélite | Aná
   DD/MM com vírgula, MM/DD com AM/PM e sem POA instantâneo, RECORD com milissegundos e MED/MAX/MIN, data ambígua, SCADA
   longo em latin-1, colado do Excel com tabulação; e os da revisão: gzip igual ao puro, a bomba recusada, o gzip
   cortado, o SCADA com segundos diferentes e o aviso de um sensor só, a coluna que começa tarde, UTF-16, ISO com fuso,
-  o quadro pronto; nada vai à rede; o JS da curva, o do arquivo que mudou e o quadro sem conta no node). **Bancada local:**
+  o quadro pronto; nada vai à rede; o JS da curva, o do arquivo que mudou e o quadro sem conta no node; e os da
+  organização de 05/12/2026: a média por dia no quadro, a ordem da página (entrada, faixa, avisos, parecer, números,
+  abas) com as quatro abas e o que mora em cada uma, e no node as abas pelo teclado, a linha da entrada recolhida, os
+  avisos curtos e os números da frente). **Bancada local:**
   `bancada_etm_analise.py` no scratchpad da conversa (fora do repositório; `/__bancada` entra como administrador e
   `/__amostra.csv` dá 2 dias inventados de 1 min com buraco de 2 h 15 min, POA congelado, `-654059,3` e POA abaixo do
   GHI no fim da tarde).

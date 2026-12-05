@@ -6,11 +6,17 @@
    de coluna, de filtro, de ordem da data ou de dia: uma conta só, em Python, e nada fica no servidor entre um pedido e
    outro. Desde a revisão de 04/12/2026 ele é lido do disco UMA vez e guardado comprimido (gzip, CompressionStream): o
    logger de 12 MB subia 12 MB a cada clique; sem o CompressionStream, vai o arquivo como é, lido para a memória do mesmo
-   jeito (a troca seguinte não relê o disco). Nenhuma conta que vire número na tela é feita aqui: as porcentagens e os
-   somados vêm prontos (`quadro`). Todo texto que vem do arquivo (o nome das colunas, a usina, o motivo da linha
-   ilegível) entra pelo textContent.
+   jeito (a troca seguinte não relê o disco). Nenhuma conta que vire número na tela é feita aqui: as porcentagens, os
+   somados e a média por dia vêm prontos (`quadro`). Todo texto que vem do arquivo (o nome das colunas, a usina, o motivo
+   da linha ilegível) entra pelo textContent.
 
-   As funções PURAS (o número em pt-BR, a data, os trechos da curva) carregam no node sem `document`, para o teste. */
+   A organização (Levi, 05/12/2026: "tão organizado quanto no mockup [...] com tudo no mesmo canto"): a entrada se
+   recolhe numa linha depois de analisar; os ajustes ficam numa faixa só; o parecer e os números na frente; o detalhe em
+   abas (Por dia, Curva do dia, Buracos, Resumo), uma aberta por vez. O gráfico de uma aba escondida não tem largura: ele
+   é desenhado quando a aba abre (e de novo quando a janela muda de tamanho).
+
+   As funções PURAS (o número em pt-BR, a data, os trechos da curva, a linha da entrada, os avisos, os números da frente,
+   a aba do teclado) carregam no node sem `document`, para o teste. */
 (function (raiz) {
   "use strict";
 
@@ -19,7 +25,7 @@
   // severidade é cor e palavra juntas (DESIGN.md): a palavra do parecer em cada nível
   var NIVEL = {critico: "Crítico", alerta: "Atenção", info: "Para saber", ok: "Bom"};
   var LIMITE_MB = 24;          // o Nexus aceita 25 MB por pedido (MAX_CONTENT_LENGTH) e abre o comprimido até 25 MB
-  var CODIFICACAO = {"utf-8": "UTF-8", "latin-1": "latin-1", "utf-16": "UTF-16"};
+  var ABAS = ["dias", "curva", "gaps", "resumo"];
 
   function num(v, casas, max) {
     if (v == null || isNaN(v)) return "—";
@@ -65,7 +71,75 @@
     if (n === "NotReadableError" || n === "NotFoundError") return "O arquivo mudou no disco: escolha de novo.";
     return "Não deu para ler o arquivo: escolha de novo.";
   }
-  raiz.EtmAnalise = {num: num, diaBR: diaBR, hhmm: hhmm, trechos: trechos, eixo: eixo, motivoDoArquivo: motivoDoArquivo};
+
+  /* A entrada recolhida numa linha (Levi, 05/12/2026: o arquivo, quantas leituras e de que dia a que dia, e a troca).
+     O dia vai curto (DD/MM) e ganha o ano quando a série vira o ano; o "como foi lido" diz o separador e o decimal em
+     palavras: o nome da codificação (UTF-8, latin-1) é jargão e não ajuda quem confere. */
+  function curtoBR(iso, ano) { return iso.slice(8, 10) + "/" + iso.slice(5, 7) + (ano ? "/" + iso.slice(0, 4) : ""); }
+  function linhaDaEntrada(j) {
+    var L = j.leitura, a = L.primeira, b = L.ultima, ano = a.slice(0, 4) !== b.slice(0, 4);
+    var n = L.linhas === 1 ? "1 leitura" : num(L.linhas, 0) + " leituras";
+    var quando = a.slice(0, 10) === b.slice(0, 10) ? " em " + curtoBR(a, false)
+      : " de " + curtoBR(a, ano) + " a " + curtoBR(b, ano);
+    var como = [L.formato === "longo" ? "formato do SCADA (um sensor por linha)" : "",
+                L.separador ? "colunas separadas por " + L.separador : "",
+                L.decimal ? "decimal com " + L.decimal : ""].filter(Boolean).join("; ");
+    return {nome: j.arquivo || "Texto colado", usina: j.usina || "", texto: n + quando,
+            como: como ? como.charAt(0).toUpperCase() + como.slice(1) + "." : ""};
+  }
+
+  /* Os avisos curtos que ficam junto da faixa dos ajustes (a data ambígua tem o seu, com a troca): o que pede atenção
+     primeiro (a coluna que falta, a linha que não deu para ler, com a lista) e depois o que é só para saber. */
+  function avisosDaLeitura(j) {
+    var L = j.leitura, out = [];
+    j.avisos_colunas.forEach(function (t) { out.push({nivel: "alerta", texto: t}); });
+    if (L.ignoradas_total)
+      out.push({nivel: "alerta", linhas: L.ignoradas, mais: L.ignoradas_total - L.ignoradas.length,
+                texto: L.ignoradas_total > 1 ? num(L.ignoradas_total, 0) + " linhas não deram para ler e ficaram fora."
+                                             : "1 linha não deu para ler e ficou fora."});
+    if (L.fora_de_ordem)
+      out.push({nivel: "info", texto: "O arquivo não estava em ordem de horário: as leituras foram postas em ordem."});
+    if (L.repetidas)
+      out.push({nivel: "info", texto: L.repetidas > 1
+        ? num(L.repetidas, 0) + " leituras com horário repetido saíram (fica a primeira)."
+        : "1 leitura com horário repetido saiu (fica a primeira)."});
+    return out;
+  }
+
+  /* Os números da frente, na ordem pedida (Levi, 05/12/2026): leituras no filtro, passo, buracos e o maior, congeladas,
+     POA abaixo do GHI, fora da faixa física e o kWh/m² médio por dia. Os valores vêm prontos do servidor (j.quadro):
+     aqui só se escreve (o teste confere que esta função não faz conta). Logo depois dela, a aba que a tecla escolhe: as
+     setas andam em volta, Home e End vão às pontas, outra tecla não muda nada (null). */
+  function kpisDe(j) {
+    var R = j.resumo, F = j.filtro, Q = j.quadro, out = [];
+    function k(rot, v, nota) { out.push({rot: rot, v: v, nota: nota}); }
+    k("Leituras no filtro", num(F.visiveis, 0), "de " + num(F.total, 0) + " no arquivo");
+    k("Passo", j.passo.texto || "—", "o intervalo mais comum");
+    k("Buracos", num(R.gaps, 0), j.maior_gap && R.gaps ? "o maior de " + j.maior_gap.texto : "nenhum no filtro");
+    var C = Q.congeladas;
+    if (C) k("Congeladas", num(C.n, 0), C.n ? "no " + C.nome + (C.texto ? " (" + C.texto + " das leituras)" : "") : "nenhuma");
+    if (Q.poa_abaixo) k("POA abaixo do GHI", Q.poa_abaixo.texto, "das " + num(Q.poa_abaixo.total, 0) + " leituras com os dois");
+    var FF = Q.fora_faixa;
+    k("Fora da faixa física", num(FF.n, 0), FF.n_arquivo !== FF.n
+      ? "no filtro; " + num(FF.n_arquivo, 0) + " no arquivo inteiro" : "leituras fora das contas");
+    ["ghi", "poa"].forEach(function (s) {
+      var x = Q.somado[s];
+      if (!x) return;
+      k((s === "ghi" ? "GHI" : "POA") + " por dia", x.dias ? num(x.media, 2) : "—",
+        x.dias ? "kWh/m², média de " + x.dias + (x.dias > 1 ? " dias" : " dia") : "sem valor no filtro");
+    });
+    return out;
+  }
+  function proximaAba(i, tecla, n) {
+    if (tecla === "ArrowRight") return (i + 1) % n;
+    if (tecla === "ArrowLeft") return (i + n - 1) % n;
+    if (tecla === "Home") return 0;
+    if (tecla === "End") return n - 1;
+    return null;
+  }
+  raiz.EtmAnalise = {num: num, diaBR: diaBR, hhmm: hhmm, trechos: trechos, eixo: eixo, motivoDoArquivo: motivoDoArquivo,
+                     linhaDaEntrada: linhaDaEntrada, avisosDaLeitura: avisosDaLeitura, kpisDe: kpisDe,
+                     proximaAba: proximaAba};
   if (typeof document === "undefined" || !document.getElementById("ea-config")) return;
 
   var cfg = JSON.parse(document.getElementById("ea-config").textContent);
@@ -74,9 +148,13 @@
   var NS = "http://www.w3.org/2000/svg";
   function sv(tag, at) { var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); return e; }
 
-  var entrada = null, res = null, pedido = 0, preparo = 0, seq = 0, ultimoEnvio = "";
+  var entrada = null, res = null, pedido = 0, preparo = 0, seq = 0, ultimoEnvio = "", aba = "dias";
 
-  function estado(t) { $("ea-estado").textContent = t || ""; }
+  function estado(t) {
+    $("ea-estado").textContent = t || "";
+    // os números que estão na tela são do pedido anterior enquanto a conta nova não volta: a tela diz que está ocupada
+    if (t && res) $("ea-res").setAttribute("aria-busy", "true"); else $("ea-res").removeAttribute("aria-busy");
+  }
   function erro(t) { $("ea-erro-txt").textContent = t || ""; $("ea-erro").hidden = !t; }
 
   function lerEntrada() {
@@ -120,7 +198,9 @@
     return o;
   }
 
-  function enviar(o) {
+  /* `novo` = a 1ª conta de um arquivo: a entrada se recolhe e o detalhe abre na 1ª aba. As trocas seguintes (coluna,
+     filtro, dia) deixam a aba onde a pessoa estava. */
+  function enviar(o, novo) {
     var chave = JSON.stringify(o);
     if (res && chave === ultimoEnvio) return;
     ultimoEnvio = chave;
@@ -138,7 +218,9 @@
       $("ea-analisar").disabled = false;
       estado(""); erro("");
       res = j;
+      if (novo) { aba = "dias"; marcarAbas(); }
       desenhar(j);
+      if (novo) entradaRecolhida(true);
     }).catch(function (e) {
       if (meu !== pedido) return;
       $("ea-analisar").disabled = false;
@@ -149,7 +231,12 @@
     });
   }
 
-  // ── a entrada ──
+  // ── a entrada, e ela recolhida numa linha depois de analisar ──
+  function entradaRecolhida(sim) {
+    $("ea-form").hidden = sim && !!res;
+    $("ea-arq").hidden = !(sim && res);
+    $("ea-voltar").hidden = !res;
+  }
   $("ea-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var bruta;
@@ -158,10 +245,12 @@
     erro(""); estado("Preparando o arquivo…"); $("ea-analisar").disabled = true;
     preparar(bruta).then(function (e) {
       if (meu !== preparo) return;
+      // o arquivo novo apaga o resultado do anterior: os ajustes e os números de lá não valem para ele
       entrada = e; res = null; ultimoEnvio = "";
+      $("ea-res").hidden = true; entradaRecolhida(false);
       ["ea-de", "ea-ate", "ea-hora-de", "ea-hora-ate", "ea-dia"].forEach(function (id) { $(id).value = ""; });
       document.querySelectorAll("input[name=ea-ordem]").forEach(function (r) { r.checked = false; });
-      enviar(escolhas());
+      enviar(escolhas(), true);
     }).catch(function (e) {
       if (meu !== preparo) return;
       $("ea-analisar").disabled = false; estado("");
@@ -170,10 +259,13 @@
   });
   $("ea-arquivo").addEventListener("change", function () { if ($("ea-arquivo").files[0]) $("ea-texto").value = ""; });
   $("ea-texto").addEventListener("input", function () { if ($("ea-texto").value) $("ea-arquivo").value = ""; });
+  $("ea-trocar").addEventListener("click", function () { entradaRecolhida(false); $("ea-arquivo").focus(); });
+  $("ea-voltar").addEventListener("click", function () { entradaRecolhida(true); $("ea-trocar").focus(); });
   $("ea-limpar").addEventListener("click", function () {
     $("ea-form").reset(); entrada = null; res = null; ultimoEnvio = ""; pedido++; preparo++;
     $("ea-analisar").disabled = false;
     $("ea-res").hidden = true; erro(""); estado("");
+    entradaRecolhida(false);
   });
 
   // ── as trocas que refazem a conta (sem subir de novo) ──
@@ -190,20 +282,46 @@
   SENS.forEach(function (s) { ligarCampoDeLista($("ea-c-" + s.k)); });
   ligarCampoDeLista($("ea-dia"));
   document.querySelectorAll("input[name=ea-ordem]").forEach(function (r) { r.addEventListener("change", recalcular); });
-  $("ea-filtro").addEventListener("submit", function (ev) { ev.preventDefault(); recalcular(); });
+  $("ea-barra").addEventListener("submit", function (ev) { ev.preventDefault(); recalcular(); });
   $("ea-filtro-limpar").addEventListener("click", function () {
     ["ea-de", "ea-ate", "ea-hora-de", "ea-hora-ate"].forEach(function (id) { $(id).value = ""; });
     recalcular();
   });
   $("ea-baixar").addEventListener("click", function () {
     if (!res) return;
-    var nome = "analise-etm" + (res.usina ? "-" + res.usina.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() : "")
+    var nome = "analise-etm" + (res.usina ? "-" + res.usina.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() : "")
       + (res.filtro.primeira ? "-" + res.filtro.primeira.slice(0, 10) : "") + ".csv";
     var a = el("a");
     a.href = URL.createObjectURL(new Blob(["﻿" + res.csv], {type: "text/csv;charset=utf-8"}));
     a.download = nome;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  // ── as abas do detalhe (o padrão acessível: tablist, roving tabindex, setas, Home e End) ──
+  function marcarAbas() {
+    ABAS.forEach(function (k) {
+      var t = $("ea-aba-" + k), on = k === aba;
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      t.tabIndex = on ? 0 : -1;
+      $("ea-p-" + k).hidden = !on;
+    });
+  }
+  function mostrarAba(k, foco) {
+    aba = k;
+    marcarAbas();
+    if (foco) $("ea-aba-" + k).focus();
+    if (res) graficos(res);
+  }
+  ABAS.forEach(function (k, i) {
+    var t = $("ea-aba-" + k);
+    t.addEventListener("click", function () { mostrarAba(k); });
+    t.addEventListener("keydown", function (ev) {
+      var n = proximaAba(i, ev.key, ABAS.length);
+      if (n == null) return;
+      ev.preventDefault();
+      mostrarAba(ABAS[n], true);
+    });
   });
 
   /* A lista de um campo digitável que muda a cada arquivo: um <script> novo com outro id, porque o lista-sugestoes guarda
@@ -224,26 +342,21 @@
   // ── o desenho ──
   function desenhar(j) {
     $("ea-res").hidden = false;
-    var L = j.leitura, F = j.filtro;
-    var lido = (L.linhas === 1 ? "Lida 1 leitura" : "Lidas " + num(L.linhas, 0) + " leituras") + ", de " + dataHora(L.primeira) + " a " + dataHora(L.ultima) + ". "
-      + (L.formato === "longo" ? "Formato do SCADA (um sensor por linha). " : "")
-      + "Separador " + L.separador + (L.decimal ? ", decimal com " + L.decimal : "")
-      + (L.codificacao ? ", " + (CODIFICACAO[L.codificacao] || L.codificacao) : "") + ".";
-    if (L.fora_de_ordem) lido += " O arquivo não estava em ordem de horário: as leituras foram postas em ordem.";
-    if (L.repetidas) lido += " " + L.repetidas + (L.repetidas > 1 ? " leituras com horário repetido saíram" : " leitura com horário repetido saiu") + " (fica a primeira).";
-    if (L.ignoradas_total) lido += " " + L.ignoradas_total + (L.ignoradas_total > 1 ? " linhas não deram para ler (lista no fim)." : " linha não deu para ler (no fim).");
-    $("ea-lido").textContent = lido;
+    var L = j.leitura, F = j.filtro, E = linhaDaEntrada(j);
+    $("ea-arq-nome").textContent = E.nome;
+    $("ea-arq-usina").textContent = E.usina ? " · " + E.usina : "";
+    $("ea-arq-leituras").textContent = E.texto;
+    $("ea-arq-como").textContent = E.como;
 
     $("ea-data").hidden = !L.data.ambigua;
     if (L.data.ambigua) {
       $("ea-data-lida").textContent = L.data.ordem === "md" ? "mês/dia" : "dia/mês";
       document.querySelectorAll("input[name=ea-ordem]").forEach(function (r) { r.checked = r.value === L.data.ordem; });
     }
+    avisos(j);
 
     novaLista("ea-cols-", ["sem"].concat(j.colunas), SENS.map(function (s) { return $("ea-c-" + s.k); }));
     SENS.forEach(function (s) { $("ea-c-" + s.k).value = j.escolha[s.k] || "sem"; });
-    var av = $("ea-avisos-col"); av.innerHTML = "";
-    j.avisos_colunas.forEach(function (t) { av.appendChild(el("li", null, t)); });
     $("ea-passo").textContent = j.passo.texto || "sem passo (uma leitura só)";
 
     $("ea-de").min = $("ea-ate").min = L.primeira.slice(0, 10);
@@ -260,40 +373,46 @@
       li.appendChild(el("span", null, p.texto));
       P.appendChild(li);
     });
-    ultimoEnvio = JSON.stringify(escolhas());
-
     kpis(j);
-    resumo(j);
-    frequencia(j);
+
     dias(j);
     curva(j);
-    detalhes(j);
+    buracos(j);
+    resumo(j);
+    frequencia(j);
+    fora(j);
+    graficos(j);
+    // depois de tudo escrito: os campos já têm o que o servidor usou (a coluna proposta, o dia da curva), e uma troca
+    // que não muda nada não pede a conta de novo
+    ultimoEnvio = JSON.stringify(escolhas());
   }
 
-  function kpi(K, rot, v, nota) {
-    var d = el("div", "sat-kpi");
-    d.appendChild(el("span", "sat-kpi-rot", rot));
-    d.appendChild(el("b", "sat-kpi-v", v));
-    d.appendChild(el("span", "sat-kpi-nota mudo", nota));
-    K.appendChild(d);
+  function avisos(j) {
+    var ul = $("ea-avisos"); ul.innerHTML = "";
+    avisosDaLeitura(j).forEach(function (a) {
+      var li = el("li", "ea-aviso ea-aviso--" + a.nivel), ic = el("i", "ph " + (a.nivel === "info" ? "ph-info" : "ph-warning"));
+      ic.setAttribute("aria-hidden", "true");
+      li.appendChild(ic);
+      if (a.linhas && a.linhas.length) {
+        // as linhas que não deram para ler: o aviso diz quantas; a lista (com o número e o motivo) abre no clique
+        var d = el("details", "ea-aviso-det"), s = el("summary", null, a.texto + " "), lista = el("ul", "ea-ign");
+        s.appendChild(el("span", "ea-ver", "Ver quais"));
+        a.linhas.forEach(function (x) { lista.appendChild(el("li", null, "Linha " + x.linha + ": " + x.motivo + ".")); });
+        if (a.mais > 0) lista.appendChild(el("li", "mudo", "e mais " + num(a.mais, 0) + "."));
+        d.appendChild(s); d.appendChild(lista); li.appendChild(d);
+      } else li.appendChild(el("p", null, a.texto));
+      ul.appendChild(li);
+    });
   }
-  /* Os números do quadro vêm prontos do servidor (j.quadro): aqui só se escreve. */
+
   function kpis(j) {
-    var K = $("ea-kpis"), R = j.resumo, F = j.filtro, Q = j.quadro; K.innerHTML = "";
-    kpi(K, "Leituras no filtro", num(F.visiveis, 0), "de " + num(F.total, 0) + " no arquivo");
-    kpi(K, "Passo", j.passo.texto || "—", "o intervalo mais comum");
-    kpi(K, "Buracos", num(R.gaps, 0), j.maior_gap && R.gaps ? "o maior de " + j.maior_gap.texto : "nenhum no filtro");
-    var C = Q.congeladas;
-    if (C) kpi(K, "Congeladas", num(C.n, 0), C.n ? "no " + C.nome + (C.texto ? " (" + C.texto + " das leituras)" : "") : "nenhuma");
-    var FF = Q.fora_faixa;
-    kpi(K, "Fora da faixa física", num(FF.n, 0), FF.n_arquivo !== FF.n
-      ? "no filtro; " + num(FF.n_arquivo, 0) + " no arquivo inteiro" : "leituras fora das contas");
-    if (Q.poa_abaixo) kpi(K, "POA abaixo do GHI", Q.poa_abaixo.texto, "das " + num(Q.poa_abaixo.total, 0) + " leituras com os dois");
-    ["ghi", "poa"].forEach(function (k) {
-      var x = Q.somado[k];
-      if (!x) return;
-      kpi(K, (k === "ghi" ? "GHI" : "POA") + " somado", x.dias ? num(x.kwh, 2) : "—",
-          x.dias ? "kWh/m² em " + x.dias + (x.dias > 1 ? " dias" : " dia") : "sem valor no filtro");
+    var K = $("ea-kpis"); K.innerHTML = "";
+    kpisDe(j).forEach(function (k) {
+      var d = el("div", "sat-kpi");
+      d.appendChild(el("span", "sat-kpi-rot", k.rot));
+      d.appendChild(el("b", "sat-kpi-v", k.v));
+      d.appendChild(el("span", "sat-kpi-nota mudo", k.nota));
+      K.appendChild(d);
     });
   }
 
@@ -316,6 +435,7 @@
     T.appendChild(tb);
   }
 
+  // ── aba Resumo: as contas de cada coluna, quem é maior e o que ficou fora das contas ──
   function resumo(j) {
     var R = j.resumo, S = SERIES.filter(function (s) { return R[s.k]; });
     function v(s, k) {
@@ -331,7 +451,8 @@
                   ["Mínimo", "minimo"], ["Contagem da moda", "contagem_moda"], ["Congelamentos", "congelamentos"]]
       .map(function (l) { return [l[0]].concat(S.map(function (s) { return v(s, l[1]); })); });
     tabela($("ea-resumo"), [""].concat(S.map(function (s) { return s.nome + (s.k === "razao" ? "" : " (W/m²)"); })), linhas);
-    $("ea-gaps-n").textContent = "Nº de gaps (buracos) no filtro: " + num(R.gaps, 0) + ". Congelamentos da Diferença = os do POA menos os do GHI; da Razão = os do POA ÷ os do GHI.";
+    $("ea-resumo-nota").textContent = R.diferenca
+      ? "Congelamentos da Diferença = os do POA menos os do GHI; da Razão = os do POA ÷ os do GHI." : "";
   }
 
   var SENTIDO = {POA: "POA maior que o GHI (o esperado)", GHI: "POA menor que o GHI", IGUAL: "os dois iguais",
@@ -343,6 +464,40 @@
     tabela($("ea-freq"), ["Maior", "Leituras", "Relativa"], ["POA", "GHI", "IGUAL", "NEGATIVO"].map(function (k) {
       return [k + " · " + SENTIDO[k], num(F[k].n, 0), F[k].texto || "—"];
     }).concat([["Total com os dois", num(F.total, 0), F.total ? "100%" : "—"]]));
+  }
+
+  function fora(j) {
+    tabela($("ea-fora"), ["Coluna", "Fora da faixa", "Primeiro", "Último", "Não é número"],
+           sensDe(j).map(function (s) {
+             var f = j.fora_faixa[s.k];
+             return [s.nome, num(f.n, 0), f.primeiro ? dataHora(f.primeiro) : "—", f.ultimo ? dataHora(f.ultimo) : "—", num(j.nao_numericos[s.k], 0)];
+           }));
+  }
+
+  // ── aba Buracos ──
+  function buracos(j) {
+    var n = j.gaps_total, T = $("ea-gaps");
+    $("ea-gaps-total").textContent = num(n, 0);
+    if (!j.passo.segundos) {
+      $("ea-gaps-nota").textContent = "Só uma leitura: sem passo para conferir os buracos.";
+      T.innerHTML = "";
+      return;
+    }
+    if (!n) {
+      $("ea-gaps-nota").textContent = "Nenhum buraco no filtro: cada leitura a " + j.passo.texto + " da seguinte.";
+      T.innerHTML = "";
+      return;
+    }
+    // a noite: o arquivo sem as leituras da noite conta o salto como buraco (a regra fiel da planilha); quem lê a lista
+    // precisa saber que o filtro de horas tira
+    $("ea-gaps-nota").textContent = (n > 1 ? num(n, 0) + " buracos no filtro, o maior de " : "1 buraco no filtro, de ")
+      + j.maior_gap.texto + ". Buraco é a leitura seguinte a mais de um passo (" + j.passo.texto + "). Arquivo sem as "
+      + "leituras da noite conta o salto da noite como buraco: o filtro de horas (por exemplo, 06:00 a 18:00) tira.";
+    tabela(T, ["De", "Até", "Tamanho"], j.gaps.map(function (g) { return [dataHora(g.de) + g.de.slice(16, 19), dataHora(g.ate) + g.ate.slice(16, 19), g.texto]; }));
+    if (n > j.gaps.length) {
+      var tr = el("tr"), td = el("td", "mudo", "Mostrando os " + num(j.gaps.length, 0) + " primeiros de " + num(n, 0) + "; o arquivo baixado traz todos.");
+      td.colSpan = 3; tr.appendChild(td); T.querySelector("tbody").appendChild(tr);
+    }
   }
 
   function legenda(ul, sens, tipo) {
@@ -365,12 +520,22 @@
     }
   }
 
+  /* o gráfico só da aba aberta: o da escondida não tem largura e sairia com 320 px */
+  function graficos(j) {
+    if (aba === "dias") diasGraf(j);
+    else if (aba === "curva") curvaGraf(j);
+  }
+
+  // ── aba Por dia: o gráfico de barras e a tabela dos acumulados ──
   function dias(j) {
-    var D = j.dias, S = sensDe(j), area = $("ea-dias-graf");
-    $("ea-dias-n").textContent = D.length;
+    var D = j.dias, S = sensDe(j);
+    $("ea-dias-n").textContent = num(D.length, 0);
     tabela($("ea-dias"), ["Dia"].concat(S.map(function (s) { return s.nome + " (kWh/m²)"; })).concat(["Leituras"]),
            D.map(function (d) { return [diaBR(d.dia)].concat(S.map(function (s) { return num(d[s.k], 3); })).concat([num(d.leituras, 0)]); }));
     legenda($("ea-dias-legenda"), S, "barra");
+  }
+  function diasGraf(j) {
+    var D = j.dias, S = sensDe(j), area = $("ea-dias-graf");
     area.innerHTML = "";
     if (!D.length || !S.length) { area.appendChild(el("p", "mudo", "Sem dia no filtro.")); return; }
     var W = Math.max(320, area.clientWidth), H = 240, m = {e: 44, d: 12, t: 12, b: 28};
@@ -380,7 +545,7 @@
     var py = function (v) { return m.t + (topo - v) / (topo - fundo) * (H - m.t - m.b); };
     var larg = W - m.e - m.d, grupo = larg / D.length, barra = Math.max(1, Math.min(18, grupo * 0.8 / S.length));
     var g = sv("svg", {width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img",
-                       "aria-label": "Irradiação somada por dia, em kWh/m². A tabela Dia a dia tem os valores."});
+                       "aria-label": "Irradiação somada por dia, em kWh/m². A tabela abaixo tem os valores."});
     grade(g, E, py, m, W, 2);
     var cada = Math.max(1, Math.ceil(D.length / Math.max(2, Math.floor(larg / 52))));
     D.forEach(function (d, i) {
@@ -401,13 +566,17 @@
     area.appendChild(g);
   }
 
+  // ── aba Curva do dia ──
   function curva(j) {
-    var C = j.curva, S = sensDe(j), area = $("ea-curva-graf"), dica = $("ea-curva-dica");
+    var C = j.curva;
     novaLista("ea-dias-", C.dias.map(diaBR), [$("ea-dia")]);
     $("ea-dia").value = diaBR(C.dia);
     $("ea-curva-tit").textContent = C.dia ? "Irradiação em " + diaBR(C.dia) : "Irradiação";
     $("ea-curva-nota").textContent = C.a_cada > 1 ? "O dia tem muitas leituras: o gráfico mostra 1 a cada " + C.a_cada + "." : "";
-    legenda($("ea-curva-legenda"), S, "linha");
+    legenda($("ea-curva-legenda"), sensDe(j), "linha");
+  }
+  function curvaGraf(j) {
+    var C = j.curva, S = sensDe(j), area = $("ea-curva-graf"), dica = $("ea-curva-dica");
     area.innerHTML = ""; dica.hidden = true;
     var P = C.pontos;
     if (!P.length || !S.length) { area.appendChild(el("p", "mudo", "Sem leitura neste dia.")); return; }
@@ -454,29 +623,9 @@
     area.appendChild(g);
   }
 
-  function detalhes(j) {
-    $("ea-gaps-total").textContent = j.gaps_total;
-    tabela($("ea-gaps"), ["De", "Até", "Tamanho"], j.gaps.map(function (g) { return [dataHora(g.de) + g.de.slice(16, 19), dataHora(g.ate) + g.ate.slice(16, 19), g.texto]; }));
-    if (j.gaps_total > j.gaps.length) {
-      var tr = el("tr"), td = el("td", "mudo", "Mostrando os " + j.gaps.length + " primeiros de " + j.gaps_total + "; o arquivo baixado traz todos.");
-      td.colSpan = 3; tr.appendChild(td); $("ea-gaps").querySelector("tbody").appendChild(tr);
-    }
-    tabela($("ea-fora"), ["Sensor", "Fora da faixa", "Primeiro", "Último", "Não é número"],
-           sensDe(j).map(function (s) {
-             var f = j.fora_faixa[s.k];
-             return [s.nome, num(f.n, 0), f.primeiro ? dataHora(f.primeiro) : "—", f.ultimo ? dataHora(f.ultimo) : "—", num(j.nao_numericos[s.k], 0)];
-           }));
-    var L = j.leitura, ul = $("ea-ign");
-    $("ea-ign-det").hidden = !L.ignoradas_total;
-    $("ea-ign-n").textContent = L.ignoradas_total;
-    ul.innerHTML = "";
-    L.ignoradas.forEach(function (x) { ul.appendChild(el("li", null, "Linha " + x.linha + ": " + x.motivo + ".")); });
-    if (L.ignoradas_total > L.ignoradas.length) ul.appendChild(el("li", "mudo", "e mais " + (L.ignoradas_total - L.ignoradas.length) + "."));
-  }
-
   var tam = null;
   window.addEventListener("resize", function () {
     clearTimeout(tam);
-    tam = setTimeout(function () { if (res) { dias(res); curva(res); } }, 200);
+    tam = setTimeout(function () { if (res) graficos(res); }, 200);
   });
 })(typeof window !== "undefined" ? window : globalThis);

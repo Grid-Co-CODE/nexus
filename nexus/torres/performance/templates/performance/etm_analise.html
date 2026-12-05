@@ -6,8 +6,15 @@
 {# Performance › ETMs › Análise (04/12/2026): a planilha de análise de ETM da Engenharia dentro do Nexus. Sugestão de um
    engenheiro da Engenharia (16/11/2026), e o Levi: "Inclua essa sugestão [...] identifica o objetivo [...], desenha, sobe".
    A leitura e as contas são do servidor (nexus/performance/etm/analise.py, puro); o static/etm-analise.js só manda o
-   arquivo com as escolhas e desenha a resposta. Uma superfície só: o fio separa, a cor é severidade; a tabela, o gráfico
-   e os quadros reaproveitam o etm_satelite.css (as classes sat-*), e o etm_analise.css tem só o que é desta tela. #}
+   arquivo com as escolhas e desenha a resposta.
+
+   A organização (Levi, 05/12/2026: "eu quero tão organizado quanto no mockup [...] com tudo no mesmo canto [...] só
+   cuspiu um monte de informação e a pessoa que se vire para entender. Esse não é o objetivo"; o mockup é o da aba Casos,
+   docs/mockups/etm-casos.html): a entrada, que depois de analisar se recolhe numa linha; UMA faixa de ajustes (colunas,
+   passo, filtro e o Baixar) com os avisos curtos junto; na frente, o parecer e os números; o detalhe em quatro abas,
+   uma aberta por vez. Antes era uma coluna de onze seções do mesmo peso, uma embaixo da outra. Uma superfície só: o fio
+   separa, a cor é severidade; a tabela, o gráfico e os números reaproveitam o etm_satelite.css (as classes sat-*), e o
+   etm_analise.css tem só o que é desta tela. #}
 {% from "_explica.html" import explica %}
 <div class="ea">
 <p class="gc-eyebrow">{{ torre.nome }} · ETMs</p>
@@ -17,6 +24,11 @@
     meteorológica e a tela diz se ela mede direito (buracos, valores congelados, negativos, POA abaixo do GHI) e quanto
     ela somou por dia. Nada é gravado: o servidor faz a conta e esquece o arquivo. O navegador lê o arquivo uma vez,
     guarda comprimido e o manda de novo a cada troca de coluna, de filtro ou de dia.</p>
+  <p><b>Como ler.</b> Depois de analisar, o arquivo fica numa linha no alto (Trocar o arquivo abre a entrada de novo).
+    Logo abaixo, numa faixa só, o que ajusta a análise: as colunas, o passo da série, o filtro e o Baixar o resultado; os
+    avisos da leitura ficam junto dela. Na frente, o parecer e os números do filtro. O detalhe fica nas abas: Por dia (o
+    somado de cada dia), Curva do dia, Buracos e Resumo (as contas de cada coluna, quem é maior, POA ou GHI, e o que
+    ficou fora das contas).</p>
   <p><b>De onde vem.</b> Do arquivo que você traz: o .csv ou .txt do datalogger ou do SCADA, ou o texto colado do Excel,
     com o cabeçalho. A tela acha sozinha o separador, o decimal, a data (dia/mês, mês/dia ou ano primeiro) e a hora; no
     SCADA, que traz um sensor por linha, monta uma coluna por ponto e junta os pontos do mesmo instante mesmo com os
@@ -27,8 +39,8 @@
     os dois. Maior: POA quando a Razão passa de 1 (o esperado), GHI entre 0 e 1, IGUAL em 1, NEGATIVO em 0 ou menos.
     Congelado: o valor igual ao da leitura seguinte (vazio não conta). Buraco: a leitura seguinte não está a um passo; o
     passo é o intervalo mais comum da série (1 min nos loggers, 5 min em outras fontes), com folga de 2%. Acumulado do
-    dia: soma dos W/m² × passo em minutos ÷ 60.000, em kWh/m². O filtro só esconde linhas: o congelado e o buraco olham a
-    leitura seguinte do arquivo, como as fórmulas da planilha.</p>
+    dia: soma dos W/m² × passo em minutos ÷ 60.000, em kWh/m²; o número da frente é a média dos dias com valor. O filtro
+    só esconde linhas: o congelado e o buraco olham a leitura seguinte do arquivo, como as fórmulas da planilha.</p>
   <p><b>A faixa física.</b> Leitura fora de {{ '{:,.0f}'.format(faixa[0]).replace(',', '.') }} a {{ '{:,.0f}'.format(faixa[1]).replace(',', '.') }} W/m² (o
     datalogger grava −654.059,3 quando o sensor cai) sai das contas e aparece à parte, com o primeiro e o último horário.
     Os negativos dentro da faixa contam normalmente.</p>
@@ -44,7 +56,7 @@
 
 {# a entrada: o arquivo OU o texto colado (colar do Excel dá as colunas separadas por tabulação); a usina só dá nome à
    análise, como o "Nome da Usina" da planilha, e é digitável (lista-sugestoes.js, Levi 25/11/2026: "filtro SEMPRE
-   digitável") #}
+   digitável"). Depois de analisar ela se recolhe na linha #ea-arq; o Voltar ao resultado só aparece quando há um. #}
 <form class="ea-entrada" id="ea-form" autocomplete="off">
   <div class="ea-grade">
     <label class="sat-campo"><span>Usina (opcional, só dá nome à análise)</span>
@@ -52,87 +64,97 @@
     <label class="sat-campo"><span>Arquivo .csv ou .txt</span>
       <input class="gc-campo ea-arquivo" type="file" id="ea-arquivo" accept=".csv,.txt,text/csv,text/plain"></label>
   </div>
+  {# a nota é do campo da usina: recolhe com a entrada #}
+  {% if erro_cadastro %}<p class="mudo ea-nota-leve">Sem a lista das usinas agora ({{ erro_cadastro }}): o nome digitado vale do mesmo jeito.</p>{% endif %}
   <label class="sat-campo ea-colar"><span>Ou cole aqui, com o cabeçalho</span>
     <textarea class="gc-campo ea-texto" id="ea-texto" rows="5" spellcheck="false"
               placeholder="Data;Hora;GHI;POA;POARI&#10;15/11/2026;10:00;812,4;905,1;96,3"></textarea></label>
   <div class="ea-acoes">
     <button type="submit" class="gc-btn gc-btn--primario" id="ea-analisar"><i class="ph ph-chart-line" aria-hidden="true"></i>Analisar</button>
+    <button type="button" class="gc-btn gc-btn--contorno" id="ea-voltar" hidden>Voltar ao resultado</button>
     <button type="button" class="gc-btn gc-btn--fantasma" id="ea-limpar">Começar de novo</button>
-    <span class="mudo ea-estado" id="ea-estado" role="status" aria-live="polite"></span>
   </div>
 </form>
 <script type="application/json" id="ea-usinas">{{ usinas|tojson }}</script>
-{% if erro_cadastro %}<p class="mudo ea-nota-leve">Sem a lista das usinas agora ({{ erro_cadastro }}): o nome digitado vale do mesmo jeito.</p>{% endif %}
+
+{# a entrada recolhida: "arquivo X · N leituras de DD/MM a DD/MM · Trocar o arquivo" #}
+<div class="ea-arq" id="ea-arq" hidden>
+  <i class="ph ph-file-text" aria-hidden="true"></i>
+  <p class="ea-arq-txt"><b id="ea-arq-nome"></b><span id="ea-arq-usina"></span> · <span id="ea-arq-leituras"></span>
+    <span class="mudo ea-arq-como" id="ea-arq-como"></span></p>
+  <button type="button" class="gc-btn gc-btn--contorno ea-trocar" id="ea-trocar"><i class="ph ph-arrows-clockwise" aria-hidden="true"></i>Trocar o arquivo</button>
+</div>
+<p class="mudo ea-estado" id="ea-estado" role="status" aria-live="polite"></p>
 <div class="sug-aviso sug-aviso--erro ea-erro" id="ea-erro" role="alert" hidden><i class="ph ph-warning-octagon" aria-hidden="true"></i><div id="ea-erro-txt"></div></div>
 
 <div class="ea-res" id="ea-res" hidden>
-  <p class="ea-lido mudo" id="ea-lido"></p>
-  {# a data que serve nos dois sentidos: lida como dia/mês, com a troca à mão #}
-  <div class="ea-nota" id="ea-data" role="status" hidden>
-    <p>Toda data deste arquivo serve como dia/mês e como mês/dia (nenhum dia passa de 12). Li como <b id="ea-data-lida"></b>.</p>
-    <div class="sat-seg" role="radiogroup" aria-label="A ordem da data">
-      <label class="sat-seg-op"><input type="radio" name="ea-ordem" value="dm"><span>Dia/mês (DD/MM)</span></label>
-      <label class="sat-seg-op"><input type="radio" name="ea-ordem" value="md"><span>Mês/dia (MM/DD)</span></label>
+  {# a faixa dos ajustes: tudo o que muda a análise num lugar só (a âncora da planilha HTML era #filtro-dados). Trocar
+     refaz a conta sem a pessoa subir de novo (o navegador reenvia o arquivo guardado). O Enter em qualquer campo aplica. #}
+  <form class="ea-barra" id="ea-barra" autocomplete="off" aria-label="Ajustes da análise">
+    <div class="ea-grupo" role="group" aria-labelledby="ea-g-col">
+      <span class="gc-rotulo ea-grupo-rot" id="ea-g-col">Colunas</span>
+      <div class="ea-grupo-campos">
+        <label class="sat-campo ea-col"><span>GHI</span><input class="gc-campo" id="ea-c-ghi" data-col="ghi" data-lista="ea-cols-0" placeholder="sem"></label>
+        <label class="sat-campo ea-col"><span>POA</span><input class="gc-campo" id="ea-c-poa" data-col="poa" data-lista="ea-cols-0" placeholder="sem"></label>
+        <label class="sat-campo ea-col"><span>POARI</span><input class="gc-campo" id="ea-c-poari" data-col="poari" data-lista="ea-cols-0" placeholder="sem"></label>
+        <p class="sat-campo ea-passo"><span>Passo da série</span><b id="ea-passo">—</b></p>
+      </div>
+    </div>
+    <div class="ea-grupo" role="group" aria-labelledby="filtro-dados">
+      <span class="gc-rotulo ea-grupo-rot" id="filtro-dados">Filtro</span>
+      <div class="ea-grupo-campos">
+        <label class="sat-campo ea-data-c"><span>De</span><input class="gc-campo" type="date" id="ea-de"></label>
+        <label class="sat-campo ea-data-c"><span>Até</span><input class="gc-campo" type="date" id="ea-ate"></label>
+        <label class="sat-campo ea-hora-c"><span>Hora de</span><input class="gc-campo" type="time" id="ea-hora-de"></label>
+        <label class="sat-campo ea-hora-c"><span>Hora até</span><input class="gc-campo" type="time" id="ea-hora-ate"></label>
+        <div class="ea-filtro-bt"><button type="submit" class="gc-btn gc-btn--contorno">Aplicar</button>
+          <button type="button" class="gc-btn gc-btn--fantasma" id="ea-filtro-limpar">Tirar o filtro</button></div>
+      </div>
+    </div>
+    <div class="ea-barra-fim">
+      <button type="button" class="gc-btn gc-btn--contorno" id="ea-baixar"><i class="ph ph-download-simple" aria-hidden="true"></i>Baixar o resultado</button>
+    </div>
+  </form>
+  <script type="application/json" id="ea-cols-0">[]</script>
+  <p class="mudo ea-conta" id="ea-conta"></p>
+
+  {# os avisos curtos, juntos e perto da faixa: a data que serve nos dois sentidos (lida como dia/mês, com a troca à
+     mão), as colunas que faltam e o que a leitura acertou sozinha #}
+  <div class="ea-aviso ea-aviso--alerta" id="ea-data" role="status" hidden>
+    <i class="ph ph-warning" aria-hidden="true"></i>
+    <p>Toda data serve como dia/mês e como mês/dia (nenhum dia passa de 12): li como <b id="ea-data-lida"></b>.</p>
+    <div class="sat-seg ea-seg" role="radiogroup" aria-label="A ordem da data">
+      <label class="sat-seg-op"><input type="radio" name="ea-ordem" value="dm"><span>Dia/mês</span></label>
+      <label class="sat-seg-op"><input type="radio" name="ea-ordem" value="md"><span>Mês/dia</span></label>
     </div>
   </div>
+  <ul class="ea-avisos" id="ea-avisos"></ul>
 
-  {# as colunas e o filtro (a âncora da planilha HTML era #filtro-dados): trocar refaz tudo sem a pessoa subir de novo
-     (o navegador reenvia o arquivo guardado) #}
-  <section class="ea-ajustes" aria-labelledby="ea-h-col">
-    <h2 class="ui-kicker" id="ea-h-col">Colunas</h2>
-    <div class="ea-linha">
-      <label class="sat-campo ea-col"><span>GHI</span><input class="gc-campo" id="ea-c-ghi" data-col="ghi" data-lista="ea-cols-0" placeholder="sem"></label>
-      <label class="sat-campo ea-col"><span>POA</span><input class="gc-campo" id="ea-c-poa" data-col="poa" data-lista="ea-cols-0" placeholder="sem"></label>
-      <label class="sat-campo ea-col"><span>POARI</span><input class="gc-campo" id="ea-c-poari" data-col="poari" data-lista="ea-cols-0" placeholder="sem"></label>
-      <p class="ea-passo"><span class="mudo">Passo da série</span> <b id="ea-passo">—</b></p>
-    </div>
-    <ul class="ea-avisos-col mudo" id="ea-avisos-col"></ul>
-    <h2 class="ui-kicker" id="filtro-dados">Filtro dos dados</h2>
-    <form class="ea-linha" id="ea-filtro" autocomplete="off">
-      <label class="sat-campo"><span>De</span><input class="gc-campo" type="date" id="ea-de"></label>
-      <label class="sat-campo"><span>Até</span><input class="gc-campo" type="date" id="ea-ate"></label>
-      <label class="sat-campo"><span>Hora de</span><input class="gc-campo" type="time" id="ea-hora-de"></label>
-      <label class="sat-campo"><span>Hora até</span><input class="gc-campo" type="time" id="ea-hora-ate"></label>
-      <div class="ea-filtro-bt"><button type="submit" class="gc-btn gc-btn--contorno">Aplicar</button>
-        <button type="button" class="gc-btn gc-btn--fantasma" id="ea-filtro-limpar">Tirar o filtro</button></div>
-    </form>
-    <p class="mudo ea-conta" id="ea-conta"></p>
-  </section>
-  <script type="application/json" id="ea-cols-0">[]</script>
-
-  <section aria-labelledby="ea-h-parecer">
-    <div class="ea-cab"><h2 class="ui-kicker" id="ea-h-parecer">Parecer</h2>
-      <button type="button" class="gc-btn gc-btn--contorno ea-baixar" id="ea-baixar"><i class="ph ph-download-simple" aria-hidden="true"></i>Baixar o resultado</button></div>
+  {# na frente: o parecer (frases curtas na cor da severidade) e os números do filtro, o que se lê sem rolar #}
+  <section class="ea-frente" aria-labelledby="ea-h-parecer">
+    <h2 class="ui-kicker" id="ea-h-parecer">Parecer</h2>
     <ul class="ea-parecer" id="ea-parecer"></ul>
-    <div class="sat-kpis" id="ea-kpis"></div>
+    <div class="sat-kpis ea-kpis" id="ea-kpis"></div>
   </section>
 
-  <section aria-labelledby="ea-h-resumo">
-    <h2 class="ui-kicker" id="ea-h-resumo">Resumo das leituras no filtro</h2>
-    <div class="sat-tabela-rola"><table class="sat-tabela ea-resumo" id="ea-resumo"></table></div>
-    <p class="mudo ea-nota-leve" id="ea-gaps-n"></p>
-  </section>
+  {# o detalhe em abas, uma aberta por vez (o padrão acessível: setas, Home e End); a 1ª é Por dia #}
+  <div class="gc-subabas ea-abas" role="tablist" aria-label="O detalhe da análise">
+    <button type="button" class="ea-aba" role="tab" id="ea-aba-dias" aria-controls="ea-p-dias" aria-selected="true">Por dia <i class="ea-aba-n" id="ea-dias-n"></i></button>
+    <button type="button" class="ea-aba" role="tab" id="ea-aba-curva" aria-controls="ea-p-curva" aria-selected="false" tabindex="-1">Curva do dia</button>
+    <button type="button" class="ea-aba" role="tab" id="ea-aba-gaps" aria-controls="ea-p-gaps" aria-selected="false" tabindex="-1">Buracos <i class="ea-aba-n" id="ea-gaps-total"></i></button>
+    <button type="button" class="ea-aba" role="tab" id="ea-aba-resumo" aria-controls="ea-p-resumo" aria-selected="false" tabindex="-1">Resumo</button>
+  </div>
 
-  <section aria-labelledby="ea-h-freq" id="ea-freq-sec">
-    <h2 class="ui-kicker" id="ea-h-freq">Quem é maior, POA ou GHI</h2>
-    <div class="sat-tabela-rola"><table class="sat-tabela ea-freq" id="ea-freq"></table></div>
-  </section>
-
-  <section aria-labelledby="ea-h-dias">
-    <h2 class="ui-kicker" id="ea-h-dias">Valores acumulados por dia</h2>
+  <section class="ea-painel" role="tabpanel" id="ea-p-dias" aria-labelledby="ea-aba-dias" tabindex="0">
     <figure class="sat-graf">
       <figcaption class="sat-graf-tit"><b>Irradiação somada no dia</b> <span class="mudo">kWh/m²</span></figcaption>
       <ul class="sat-legenda" id="ea-dias-legenda"></ul>
       <div class="sat-graf-area" id="ea-dias-graf"></div>
     </figure>
-    <details class="sat-dias">
-      <summary>Dia a dia <span class="sat-n" id="ea-dias-n"></span></summary>
-      <div class="sat-tabela-rola"><table class="sat-tabela sat-tabela--dias" id="ea-dias"></table></div>
-    </details>
+    <div class="sat-tabela-rola"><table class="sat-tabela sat-tabela--dias" id="ea-dias"></table></div>
   </section>
 
-  <section aria-labelledby="ea-h-curva">
-    <h2 class="ui-kicker" id="ea-h-curva">A curva de um dia</h2>
+  <section class="ea-painel" role="tabpanel" id="ea-p-curva" aria-labelledby="ea-aba-curva" tabindex="0" hidden>
     <label class="sat-campo ea-dia"><span>Dia</span><input class="gc-campo" id="ea-dia" data-lista="ea-dias-0" placeholder="dd/mm/aaaa"></label>
     <script type="application/json" id="ea-dias-0">[]</script>
     <figure class="sat-graf">
@@ -144,18 +166,28 @@
     <p class="mudo ea-nota-leve" id="ea-curva-nota"></p>
   </section>
 
-  <details class="sat-dias" id="ea-gaps-det">
-    <summary>Buracos <span class="sat-n" id="ea-gaps-total"></span></summary>
-    <div class="sat-tabela-rola"><table class="sat-tabela" id="ea-gaps"></table></div>
-  </details>
-  <details class="sat-dias" id="ea-fora-det">
-    <summary>Fora da faixa física e valores que não são número</summary>
-    <div class="sat-tabela-rola"><table class="sat-tabela" id="ea-fora"></table></div>
-  </details>
-  <details class="sat-dias" id="ea-ign-det" hidden>
-    <summary>Linhas que não deu para ler <span class="sat-n" id="ea-ign-n"></span></summary>
-    <ul class="ea-ign" id="ea-ign"></ul>
-  </details>
+  <section class="ea-painel" role="tabpanel" id="ea-p-gaps" aria-labelledby="ea-aba-gaps" tabindex="0" hidden>
+    <p class="mudo ea-painel-nota" id="ea-gaps-nota"></p>
+    <div class="sat-tabela-rola"><table class="sat-tabela ea-tabela-curta ea-gaps" id="ea-gaps"></table></div>
+  </section>
+
+  <section class="ea-painel" role="tabpanel" id="ea-p-resumo" aria-labelledby="ea-aba-resumo" tabindex="0" hidden>
+    <div class="ea-resumo-grade">
+      <div class="ea-bloco">
+        <h3 class="ea-h3">As leituras no filtro, por coluna</h3>
+        <div class="sat-tabela-rola"><table class="sat-tabela ea-resumo" id="ea-resumo"></table></div>
+        <p class="mudo ea-nota-leve" id="ea-resumo-nota"></p>
+      </div>
+      <div class="ea-bloco" id="ea-freq-sec">
+        <h3 class="ea-h3">Quem é maior, POA ou GHI</h3>
+        <div class="sat-tabela-rola"><table class="sat-tabela ea-freq" id="ea-freq"></table></div>
+      </div>
+    </div>
+    <div class="ea-bloco">
+      <h3 class="ea-h3">Fora das contas: fora da faixa física e o que não é número</h3>
+      <div class="sat-tabela-rola"><table class="sat-tabela ea-tabela-curta" id="ea-fora"></table></div>
+    </div>
+  </section>
 </div>
 </div>
 

@@ -832,7 +832,9 @@ def analisar(entrada, *, ghi=None, poa=None, poari=None, ordem=None, de="", ate=
     for s in ("ghi", "poa"):
         if s in S:
             xs = [d[s] for d in dias if d[s] is not None]
-            somado[s] = {"kwh": math.fsum(xs) if xs else None, "dias": len(xs)}
+            # a média por dia é o número da frente da tela (Levi, 05/12/2026, a tela organizada): só os dias com valor
+            somado[s] = {"kwh": math.fsum(xs) if xs else None, "dias": len(xs),
+                         "media": math.fsum(xs) / len(xs) if xs else None}
     quadro = {"congeladas": cong_q,
               "fora_faixa": {"n": sum(x["n"] for x in fora_faixa.values()),
                              "n_arquivo": sum(x["n_arquivo"] for x in fora_faixa.values())},

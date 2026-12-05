@@ -478,6 +478,19 @@ def test_o_quadro_dos_numeros_vem_pronto_do_servidor():
     assert A.analisar(F6, poa="sem")["quadro"]["poa_abaixo"] is None
 
 
+def test_o_quadro_traz_a_media_por_dia_pronta():
+    """Levi, 05/12/2026 (a tela organizada): o número da frente é o kWh/m² médio por dia, não o total do período; a média
+    sai daqui (soma dos dias com valor ÷ os dias com valor), e o dia sem valor do sensor não entra nela nem vira zero."""
+    t = _linhas("Data;Hora;GHI;POA", "15/11/2026;12:00;600;0", "15/11/2026;12:01;600;0",
+                "16/11/2026;12:00;300;700", "16/11/2026;12:01;300;700")
+    s = A.analisar(t)["quadro"]["somado"]
+    assert s["ghi"]["dias"] == 2 and s["ghi"]["media"] == pytest.approx((1200 + 600) / 60000 / 2)
+    # o POA só tem valor no dia 16 (o zero é vazio): a média é a desse dia, não metade dela
+    assert s["poa"]["dias"] == 1 and s["poa"]["media"] == pytest.approx(1400 / 60000)
+    vazio = A.analisar(t, de="2026-11-17", ate="2026-11-17")["quadro"]["somado"]
+    assert vazio["ghi"] == {"kwh": None, "dias": 0, "media": None}
+
+
 def test_fora_da_faixa_no_filtro_e_no_arquivo_inteiro():
     r = A.analisar(F1, hora_de="17:46")
     assert r["fora_faixa"]["ghi"]["n"] == 0 and r["fora_faixa"]["ghi"]["n_arquivo"] == 2
@@ -511,6 +524,47 @@ def test_a_tela_abre_para_quem_tem_a_tela_das_etms(logado):
     assert "lista-sugestoes.js" in html and "etm-analise.js" in html
     assert 'id="ea-arquivo"' in html and 'id="ea-texto"' in html and 'data-lista="ea-usinas"' in html
     # filtro sempre digitável (Levi, 25/11/2026): nenhum <select> na página (o do topo é da casca, no modo cliente)
+    assert "<select" not in (TEMPLATES / "etm_analise.html").read_text(encoding="utf-8")
+
+
+def test_a_tela_organizada_ajustes_parecer_numeros_e_abas(logado):
+    """Levi, 05/12/2026: "eu quero tão organizado quanto no mockup [...] com tudo no mesmo canto [...] só cuspiu um monte
+    de informação e a pessoa que se vire para entender". A entrada (que se recolhe numa linha), UMA faixa de ajustes
+    (colunas, passo, filtro e o Baixar), os avisos curtos junto dela, o parecer e os números na frente, e o detalhe em
+    quatro abas (uma aberta por vez, a 1ª é Por dia)."""
+    html = logado.get(URL).get_data(as_text=True)
+    ordem = ['id="ea-form"', 'id="ea-arq"', 'id="ea-barra"', 'id="ea-data"', 'id="ea-avisos"', 'id="ea-parecer"',
+             'id="ea-kpis"', 'role="tablist"']
+    pos = [html.index(x) for x in ordem]
+    assert pos == sorted(pos), ordem
+    # a faixa junta tudo o que ajusta a análise: nenhum desses campos fica numa seção solta
+    ini = html.index('id="ea-barra"')
+    barra = html[ini:html.index("</form>", ini)]
+    for i in ("ea-c-ghi", "ea-c-poa", "ea-c-poari", "ea-passo", "ea-de", "ea-ate", "ea-hora-de", "ea-hora-ate",
+              "ea-baixar"):
+        assert f'id="{i}"' in barra, i
+    # a entrada recolhida diz o arquivo e oferece a troca
+    arq = html[html.index('id="ea-arq"'):html.index('id="ea-barra"')]
+    assert 'id="ea-trocar"' in arq and "Trocar o arquivo" in arq
+    # as quatro abas, nesta ordem, no padrão acessível (tablist, tab, tabpanel); só a 1ª aberta
+    abas = re.findall(r'<button[^>]*role="tab"[^>]*>', html)
+    assert [re.search(r'id="ea-aba-(\w+)"', a).group(1) for a in abas] == ["dias", "curva", "gaps", "resumo"]
+    assert [t.strip() for t in re.findall(r'role="tab"[^>]*>([^<]+)', html)] == ["Por dia", "Curva do dia", "Buracos",
+                                                                                 "Resumo"]
+    assert 'aria-selected="true"' in abas[0]
+    assert all('aria-selected="false"' in a and 'tabindex="-1"' in a for a in abas[1:])
+
+    def painel(k):
+        m = re.search(rf'<section[^>]*id="ea-p-{k}"[^>]*>', html)
+        assert m and 'role="tabpanel"' in m.group(0) and f'aria-labelledby="ea-aba-{k}"' in m.group(0), k
+        assert (" hidden" in m.group(0)) == (k != "dias"), k
+        return html[m.start():html.index("</section>", m.start())]
+    assert 'id="ea-dias-graf"' in painel("dias") and 'id="ea-dias"' in painel("dias")
+    assert 'id="ea-curva-graf"' in painel("curva") and 'id="ea-dia"' in painel("curva")
+    assert 'id="ea-gaps"' in painel("gaps")
+    resumo = painel("resumo")
+    assert 'id="ea-resumo"' in resumo and 'id="ea-freq"' in resumo and 'id="ea-fora"' in resumo
+    # filtro sempre digitável (Levi, 25/11/2026)
     assert "<select" not in (TEMPLATES / "etm_analise.html").read_text(encoding="utf-8")
 
 
@@ -606,11 +660,95 @@ def test_o_arquivo_que_mudou_no_disco_e_dito_no_node():
     assert outro == "Não deu para ler o arquivo: escolha de novo."
 
 
+def _no_node(chamadas: str, dados) -> list:
+    """Roda as funções puras do etm-analise.js no node com `dados` (o JSON do servidor) em `D`; devolve o que `chamadas`
+    (uma lista em JS) dá. O JSON vai pela entrada padrão: no Windows a linha de comando tem teto."""
+    script = ("require(process.argv[1]); const E = globalThis.EtmAnalise; let t = '';"
+              "process.stdin.on('data', c => t += c).on('end', () => { const D = JSON.parse(t);"
+              f"process.stdout.write(JSON.stringify({chamadas})); }});")
+    out = subprocess.run(["node", "-e", script, str(JS)], input=json.dumps(dados), capture_output=True, text=True,
+                         encoding="utf-8", timeout=60)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sem node nesta máquina")
+def test_as_abas_andam_pelo_teclado_no_node():
+    """O padrão das abas acessíveis: setas andam em volta, Home e End vão às pontas, outra tecla não muda nada."""
+    r = _no_node("[[0,'ArrowRight'],[3,'ArrowRight'],[0,'ArrowLeft'],[2,'Home'],[1,'End'],[1,'Enter'],[1,'a']]"
+                 ".map(x => E.proximaAba(x[0], x[1], 4))", None)
+    assert r == [1, 0, 3, 0, 3, None, None]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sem node nesta máquina")
+def test_a_entrada_recolhida_numa_linha_no_node():
+    """Depois de analisar, a entrada vira uma linha: o arquivo, a usina, quantas leituras e de que dia a que dia, e como
+    o arquivo foi lido (sem o nome técnico da codificação)."""
+    dois = A.analisar(DOIS_DIAS, usina="Usina Teste", arquivo="medicao.csv")
+    colado = A.analisar(F6)
+    um = A.analisar(_linhas("Data;Hora;GHI", "15/11/2026;10:00;500"))
+    anos = A.analisar(_linhas("Data;Hora;GHI", "31/12/2026;23:59;5", "01/01/2027;00:00;6"))
+    scada = A.analisar(F5, arquivo="scada.csv")
+    r = _no_node("D.map(E.linhaDaEntrada)", [dois, colado, um, anos, scada])
+    assert r[0] == {"nome": "medicao.csv", "usina": "Usina Teste", "texto": "6 leituras de 15/11 a 16/11",
+                    "como": "Colunas separadas por ponto e vírgula."}
+    assert r[1]["nome"] == "Texto colado" and r[1]["usina"] == "" and r[1]["texto"] == "5 leituras em 15/11"
+    assert r[1]["como"] == "Colunas separadas por tabulação."          # números inteiros: sem decimal a dizer
+    assert r[2]["texto"] == "1 leitura em 15/11"
+    assert r[3]["texto"] == "2 leituras de 31/12/2026 a 01/01/2027"
+    assert r[4]["como"].startswith("Formato do SCADA (um sensor por linha); colunas separadas por vírgula")
+    assert not any("UTF" in x["como"] or "latin" in x["como"] for x in r)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sem node nesta máquina")
+def test_os_avisos_curtos_da_leitura_no_node():
+    """Os avisos das colunas e da leitura ficam juntos, perto da faixa dos ajustes, curtos: o que pede atenção primeiro
+    (a coluna que falta, a linha que não deu para ler, com a lista) e depois o que é só para saber."""
+    sem_poa = A.analisar(F2)
+    ordem = A.analisar(_linhas("Data;Hora;GHI;POA;POARI", "15/11/2026;10:01;510;5;5", "15/11/2026;10:00;500;5;5",
+                               "15/11/2026;10:00;500;5;5", "15/11/2026;10:02;520;5;5", "32/11/2026;10:03;1;5;5"))
+    limpo = A.analisar(F6)
+    r = _no_node("D.map(E.avisosDaLeitura)", [sem_poa, ordem, limpo])
+    assert r[0][0]["nivel"] == "alerta" and r[0][0]["texto"].startswith("O arquivo não tem POA instantâneo")
+    assert [a["nivel"] for a in r[1]] == ["alerta", "info", "info"]
+    ign, fora, rep = r[1]
+    assert ign["texto"] == "1 linha não deu para ler e ficou fora." and ign["linhas"][0]["linha"] == 6
+    assert "32/11/2026" in ign["linhas"][0]["motivo"] and ign["mais"] == 0
+    assert fora["texto"] == "O arquivo não estava em ordem de horário: as leituras foram postas em ordem."
+    assert rep["texto"] == "1 leitura com horário repetido saiu (fica a primeira)."
+    assert r[2] == []
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sem node nesta máquina")
+def test_os_numeros_da_frente_no_node():
+    """A faixa dos números na ordem pedida (leituras, passo, buracos, congeladas, POA abaixo do GHI, fora da faixa e o
+    kWh/m² médio por dia), escritos em pt-BR com os valores que o servidor mandou."""
+    ls = ["Data;Hora;GHI;POA"]
+    for dia, g, p in (("15/11/2026", 500, 560), ("16/11/2026", 700, 800)):
+        ls += [f"{dia};{10 + k // 60:02d}:{k % 60:02d};{g + k % 2};{p + k % 2}" for k in range(60)]
+    j = A.analisar(_linhas(*ls))
+    vazio = A.analisar(_linhas(*ls), hora_de="20:00")
+    r, v = _no_node("D.map(E.kpisDe)", [j, vazio])
+    assert [k["rot"] for k in r] == ["Leituras no filtro", "Passo", "Buracos", "Congeladas", "POA abaixo do GHI",
+                                     "Fora da faixa física", "GHI por dia", "POA por dia"]
+    k = {x["rot"]: x for x in r}
+    assert k["Leituras no filtro"] == {"rot": "Leituras no filtro", "v": "120", "nota": "de 120 no arquivo"}
+    assert k["Passo"]["v"] == j["passo"]["texto"]
+    # o salto da noite entre os dois dias é o buraco (a regra fiel da planilha)
+    assert k["Buracos"]["v"] == "1" and k["Buracos"]["nota"] == "o maior de " + j["maior_gap"]["texto"]
+    assert k["POA abaixo do GHI"]["v"] == j["quadro"]["poa_abaixo"]["texto"]
+    assert k["GHI por dia"] == {"rot": "GHI por dia", "v": "0,60", "nota": "kWh/m², média de 2 dias"}
+    assert k["POA por dia"]["v"] == "0,68"
+    kv = {x["rot"]: x for x in v}
+    assert kv["Leituras no filtro"]["v"] == "0" and kv["GHI por dia"]["v"] == "—"
+    assert kv["GHI por dia"]["nota"] == "sem valor no filtro" and kv["Buracos"]["nota"] == "nenhum no filtro"
+
+
 def test_o_js_dos_quadros_nao_faz_conta():
     """As porcentagens e o somado vêm do servidor (`quadro`): no navegador, a conta e o arredondamento podiam sair
     diferentes do parecer."""
     js = JS.read_text(encoding="utf-8")
-    corpo = js[js.index("function kpis(j)"):js.index("function tabela(")]
+    corpo = js[js.index("function kpisDe(j)"):js.index("function proximaAba(")]
     sem_textos = re.sub(r'"[^"]*"', '""', corpo)              # "kWh/m²" é texto, não divisão
     assert "j.quadro" in corpo and not re.search(r"\+=|/|\*", sem_textos)
     freq = js[js.index("function frequencia(j)"):js.index("function legenda(")]

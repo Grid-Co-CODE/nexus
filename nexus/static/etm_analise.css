@@ -1,6 +1,9 @@
 /* Performance › ETMs › Análise (04/12/2026): a planilha de análise de ETM da Engenharia. A tabela, os quadros dos números,
-   o gráfico e o segmentado são os da aba Satélite (etm_satelite.css, as classes sat-*); aqui fica só o que é desta tela.
-   Uma superfície só: o fio separa, a cor é severidade ou a série. Toda cor vem dos tokens do tema (tests/test_tema.py).
+   o gráfico e o segmentado são os da aba Satélite (etm_satelite.css, as classes sat-*); as abas do detalhe usam a barra
+   gc-subabas do nexus.css; aqui fica só o que é desta tela. Uma superfície só: o fio separa, a cor é severidade ou a
+   série. Toda cor vem dos tokens do tema (tests/test_tema.py).
+   A organização de 05/12/2026 (Levi: "tão organizado quanto no mockup [...] com tudo no mesmo canto"): a entrada que se
+   recolhe numa linha, os ajustes numa faixa só entre dois fios, o parecer e os números na frente, o detalhe em abas.
    As séries: o GHI com a cor da ETM (--serie-etm, a mesma da Satélite e do Clima e risco: a cor segue a fonte), o POA
    verde e o POARI bronze tracejado (a traseira do módulo, a mesma estação noutro plano). */
 .ea{max-width:1360px}
@@ -10,32 +13,83 @@
 .ea-colar{margin-top:12px}
 .ea-texto{width:100%;box-sizing:border-box;min-height:110px;resize:vertical;font:400 12.5px/1.5 var(--font-mono)}
 .ea-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
-.ea-estado{font-size:13px}
 .ea-erro{max-width:none}
 .ea-nota-leve{margin:8px 0 0;font-size:13px}
-.ea-res{margin-top:6px}
-.ea-lido{margin:18px 0 0;font-size:13px;line-height:1.5}
-/* a data que serve nos dois sentidos: atenção, com a troca à mão */
-.ea-nota{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:12px 0 0;padding:10px 14px;
-  border-left:3px solid var(--alerta);background:var(--alerta-suave);font-size:13.5px}
-.ea-nota p{margin:0;color:var(--tinta)}
-.ea-linha{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
-.ea-col{flex:1 1 220px;max-width:360px}
-.ea-passo{margin:0 0 9px;font-size:13.5px}
-.ea-avisos-col{margin:8px 0 0;padding-left:18px;font-size:13px}
-.ea-avisos-col:empty{display:none}
-.ea-filtro-bt{display:flex;gap:8px}
+
+/* a entrada recolhida: o arquivo, a usina, as leituras e a troca numa linha; como foi lido, embaixo, discreto */
+.ea-arq{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:18px 0 0}
+.ea-arq>.ph{flex:none;font-size:20px;color:var(--mudo)}
+.ea-arq-txt{flex:1 1 320px;min-width:0;margin:0;font-size:14px;line-height:1.45;color:var(--tinta);overflow-wrap:anywhere}
+.ea-arq-como{display:block;font-size:12.5px}
+.ea-trocar{flex:none}
+.ea-estado{margin:8px 0 0;font-size:13px}
+.ea-estado:empty{display:none}
+
+/* a faixa dos ajustes: as colunas (com o passo, só leitura), o filtro e o Baixar, entre dois fios; quebra em linhas,
+   nunca em seções soltas */
+.ea-barra{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 28px;margin:14px 0 0;padding:12px 0 14px;
+  border-top:1px solid var(--linha);border-bottom:1px solid var(--linha)}
+.ea-grupo{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ea-grupo-rot{margin:0}
+.ea-grupo-campos{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.ea-barra .sat-campo{gap:4px;font-size:12.5px}
+.ea-barra .sat-campo>span{color:var(--tinta-2)}
+.ea-barra .gc-campo{padding:7px 10px}
+.ea-col{width:180px}
+.ea-data-c{width:150px}
+.ea-hora-c{width:112px}
+.ea-passo{min-width:96px}
+.ea-passo b{padding:8px 0;font-size:13.5px;font-weight:600;line-height:18px;color:var(--tinta)}
+.ea-filtro-bt{display:flex;gap:6px}
+.ea-barra-fim{margin-left:auto}
 .ea-conta{margin:8px 0 0;font-size:13px}
-.ea-cab{display:flex;align-items:center;gap:12px}
-.ea-cab .ui-kicker{flex:1}
-.ea-baixar{margin:16px 0 0}
-/* o parecer: a palavra da severidade na cor dela, e a frase */
+
+/* os avisos curtos, junto da faixa: o ícone na cor do nível e a frase; a data ambígua leva a troca na mesma linha */
+.ea-avisos{margin:0;padding:0;list-style:none}
+.ea-aviso{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0 0;font-size:13px;line-height:1.45;color:var(--tinta-2)}
+.ea-aviso>.ph{flex:none;font-size:16px}
+.ea-aviso p{margin:0;min-width:0}
+.ea-aviso--alerta>.ph{color:var(--alerta)}
+.ea-aviso--info>.ph{color:var(--info)}
+.ea-seg .sat-seg-op span{padding:4px 10px;font-size:12.5px}
+.ea-aviso-det{min-width:0}
+.ea-aviso-det>summary{cursor:pointer}
+.ea-ver{color:var(--verde-texto);font-weight:600}
+.ea-ign{margin:6px 0 0;padding:0 0 0 18px;line-height:1.7}
+
+/* na frente: o parecer (a palavra da severidade na cor dela, e a frase) e a faixa baixa dos números */
+.ea-frente .ui-kicker{margin:22px 0 10px}
 .ea-parecer{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
 .ea-p{display:flex;align-items:baseline;gap:10px;font-size:14px;line-height:1.45;color:var(--tinta)}
 .ea-p .gc-status{flex:none;min-width:74px;justify-content:center}
+.ea-kpis{grid-template-columns:repeat(auto-fit,minmax(128px,1fr));margin:16px 0 0}
+.ea-kpis .sat-kpi{padding:10px 12px}
+.ea-kpis .sat-kpi-v{font-size:20px}
+/* enquanto a conta nova não volta, o que está na tela é do pedido anterior */
+.ea-res[aria-busy="true"] .ea-frente,.ea-res[aria-busy="true"] .ea-painel{opacity:.55}
+
+/* o detalhe em abas (a barra gc-subabas, com botões no lugar dos links: a aba muda o painel, não a página) */
+.ea-abas{margin:26px 0 0}
+.ea-aba{display:inline-flex;align-items:center;gap:6px;margin-bottom:-1px;padding:8px 12px;border:0;border-bottom:2px solid transparent;
+  background:none;color:var(--mudo);font:600 13px/18px var(--font-sans);cursor:pointer}
+.ea-aba:hover{color:var(--tinta)}
+.ea-aba[aria-selected="true"]{color:var(--tinta);border-bottom-color:var(--verde)}
+.ea-aba-n{padding:1px 7px;border-radius:999px;background:var(--superficie-3);color:var(--tinta-2);font:600 11px/16px var(--font-sans);font-style:normal}
+.ea-aba-n:empty{display:none}
+.ea-painel{padding:16px 0 0}
+.ea-painel:focus-visible{outline:2px solid var(--foco);outline-offset:4px}
+.ea-painel-nota{max-width:120ch;margin:0 0 12px;font-size:13px;line-height:1.5}
+.ea-resumo-grade{display:flex;flex-wrap:wrap;gap:22px 32px}
+.ea-resumo-grade>.ea-bloco{flex:1 1 300px;min-width:0}
+.ea-resumo-grade>.ea-bloco:first-child{flex:2 1 520px}
+.ea-resumo-grade+.ea-bloco{margin-top:26px}
+.ea-h3{margin:0 0 8px;font:700 15px/1.3 var(--font-display);color:var(--tinta)}
 .ea-resumo th[scope="row"],.ea-freq th[scope="row"]{color:var(--tinta-2);font-weight:600;white-space:nowrap}
+.ea-gaps td{white-space:nowrap}
+/* a tabela de poucas colunas não estica até a borda: em 1.300 px, "De" e "Até" ficavam a meio metro um do outro */
+.sat-tabela.ea-tabela-curta{width:auto;min-width:min(100%,640px)}
 .ea-dia{max-width:220px;margin:0 0 10px}
-.ea-ign{margin:0;padding:0 0 10px 18px;font-size:13px;line-height:1.7}
+
 .ea-s-ghi{stroke:var(--serie-etm)}
 .ea-s-poa{stroke:var(--serie-vegetacao)}
 .ea-s-poari{stroke:var(--bronze);stroke-dasharray:6 4}
@@ -44,6 +98,13 @@
 .ea-b-poari,.ea-pt-poari{fill:var(--bronze)}
 @media (max-width:639px){
   .ea-grade{grid-template-columns:minmax(0,1fr)}
-  .ea-col{max-width:none}
   .ea-p{flex-direction:column;gap:4px}
+  .ea-grupo,.ea-grupo-campos{width:100%}
+  .ea-col,.ea-data-c,.ea-hora-c{flex:1 1 140px;width:auto}
+  .ea-barra-fim{margin-left:0}
+  .ea-arq-txt{flex-basis:100%}
+  /* a 375 px o Resumo caía sozinho numa 2ª linha: as quatro abas cabem com menos folga e, se não couberem, rolam
+     dentro da barra (como a cn-abas), nunca a página */
+  .ea-abas{flex-wrap:nowrap;gap:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  .ea-aba{flex:none;padding:8px 6px;font-size:12.5px}
 }
