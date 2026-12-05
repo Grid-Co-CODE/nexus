@@ -20,9 +20,15 @@
     <div class="dm-campo"><label class="gc-rotulo" for="{{ pre }}-tema">Tema</label>
       <select class="gc-campo" id="{{ pre }}-tema" name="tema_id" required data-dm-f-tema aria-describedby="{{ pre }}-prazo">
         <option value="">Escolha o setor primeiro</option>
-        {% for t in dem.temas %}<option value="{{ t.tema_id }}" data-setor="{{ t.setor_id }}" data-area="{{ t.area or '' }}" data-ate="{{ t.ate }}">{{ t.nome }} ({{ t.prazo_dias_uteis }} {{ 'dia útil' if t.prazo_dias_uteis == 1 else 'dias úteis' }})</option>{% endfor %}
+        {% for t in dem.temas %}<option value="{{ t.tema_id }}" data-setor="{{ t.setor_id }}" data-area="{{ t.area or '' }}" data-ate="{{ t.ate }}"{% if t.desligamento %} data-desligamento="1"{% endif %}>{{ t.nome }} ({{ t.prazo_dias_uteis }} {{ 'dia útil' if t.prazo_dias_uteis == 1 else 'dias úteis' }})</option>{% endfor %}
       </select>
       <span class="dm-nota" id="{{ pre }}-prazo" data-dm-f-prazo>O prazo é o do tema, em dias úteis. O setor sem tema ainda não recebe demanda: peça a ele que cadastre na aba <a href="{{ '/t/comando/caixa-de-entrada?dem=temas#demandas'|na_raiz }}">Temas do setor</a> da Caixa de entrada.</span></div>
+    {# o desligamento programado (05/12/2026, sugestão se43a2e7f3b1): a data e a hora desejadas, obrigatórias nesse tema;
+       o script esconde o campo nos outros temas (sem script, fica à vista e só vale no desligamento) #}
+    <div class="dm-campo" data-dm-f-deslig>
+      <label class="gc-rotulo" for="{{ pre }}-deslig">Data e hora desejadas para o desligamento</label>
+      <input class="gc-campo" id="{{ pre }}-deslig" type="datetime-local" name="desligamento_em" aria-describedby="{{ pre }}-deslig-dica">
+      <span class="dm-nota" id="{{ pre }}-deslig-dica">Só no tema Desligamento programado. Escolha a usina e, na descrição, o motivo. O COS pede à concessionária e responde com a data confirmada e o protocolo.</span></div>
     <div class="dm-campo"><label class="gc-rotulo" for="{{ pre }}-titulo">Título</label>
       <input class="gc-campo" id="{{ pre }}-titulo" name="titulo" maxlength="{{ dem.limites.titulo }}" required placeholder="Em poucas palavras"{% if valores and valores.titulo %} value="{{ valores.titulo }}"{% endif %}></div>
     <div class="dm-campo"><label class="gc-rotulo" for="{{ pre }}-desc">Descrição</label>

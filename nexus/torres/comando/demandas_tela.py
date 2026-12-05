@@ -93,7 +93,8 @@ def contexto() -> dict:
            "sozinha_dias": R.CONCLUI_SOZINHA_DIAS,
            "anexo": {"aceitos": SUG.aceitos(), "max_mb": SUG.MAX_MB_ARQUIVO, "max_arquivos": SUG.MAX_ARQUIVOS,
                      "max_total": SUG.MAX_MB_TOTAL},
-           "limites": {"titulo": D.TITULO_MAX, "texto": D.TEXTO_MAX, "passo": D.PASSO_MAX}}
+           "limites": {"titulo": D.TITULO_MAX, "texto": D.TEXTO_MAX, "passo": D.PASSO_MAX,
+                       "protocolo": D.PROTOCOLO_MAX}}
     # a aba dos Temas do setor (13/11/2026): os temas do setor de quem abre (o administrador escolhe o setor, `?setor=`)
     out["ts"] = temas_contexto()
     if out["aba"] not in dict(ABAS) and out["aba"] != "temas":
@@ -152,7 +153,8 @@ def contexto_nova(lido: dict | None) -> dict:
     out = {"falta": falta, "tem_login": bool(_meu_hmac()), "novo_id": D.novo_id("d"), "temas": [],
            "anexo": {"aceitos": SUG.aceitos(), "max_mb": SUG.MAX_MB_ARQUIVO, "max_arquivos": SUG.MAX_ARQUIVOS,
                      "max_total": SUG.MAX_MB_TOTAL},
-           "limites": {"titulo": D.TITULO_MAX, "texto": D.TEXTO_MAX, "passo": D.PASSO_MAX}}
+           "limites": {"titulo": D.TITULO_MAX, "texto": D.TEXTO_MAX, "passo": D.PASSO_MAX,
+                       "protocolo": D.PROTOCOLO_MAX}}
     if falta or not lido:
         return out
     hoje = _hoje()
@@ -214,6 +216,9 @@ def demanda_nova():
         form = {k: request.form.get(k, "") for k in ("para_hmac", "para_setor_id", "tema_id", "titulo", "descricao",
                                                      "os", "novo_id")}
         form["usinas"] = request.form.getlist("usinas")
+        # a data e a hora desejadas do desligamento programado (05/12/2026): só o formulário que tem o campo a manda; sem
+        # ele (None), o tema é recusado com o caminho certo
+        form["desligamento_em"] = request.form.get("desligamento_em")
         arquivos = [(f.filename, f.stream) for f in request.files.getlist("anexos")]
     except RequestEntityTooLarge:
         session[_AVISO] = grande
@@ -383,7 +388,8 @@ def demanda_passo(demanda_id):
     acao = request.form.get("acao") or ""
     try:
         os_n = request.form.get("os", type=int)
-        D.registrar(demanda_id, acao, request.form.get("texto") or "", _usuario(), request.form.get("novo_id"), os=os_n)
+        D.registrar(demanda_id, acao, request.form.get("texto") or "", _usuario(), request.form.get("novo_id"), os=os_n,
+                    extra={"confirmado": request.form.get("confirmado"), "protocolo": request.form.get("protocolo")})
         feito = f"Feito: {D.ROTULO_PASSO.get(acao, acao)}" + (f", com a OS {os_n} atrelada." if os_n else ".")
         if ch:
             return redirect(_no_chamado(ch, "ok", feito, did), code=303)

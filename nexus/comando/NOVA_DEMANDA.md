@@ -23,6 +23,33 @@ enviar.
 - **O 2º clique não duplica** (`novo_id`), e o formulário de outro site é recusado (o `codigo` da sessão).
 - O texto, o título, os nomes e os anexos vão só cifrados para o banco; em claro, só códigos, setores, prazos, OS e datas.
 
+## Tema com campos próprios: o Desligamento programado (05/12/2026)
+
+A sugestão se43a2e7f3b1 (10/11/2026, área COS): "Fluxo de solicitação de abertura de chamados para desligamentos
+programados, vindo do PCM para o COS, e a devolutiva do COS com a confirmação de data e numero da solicitação junto a
+concessionaria". Em vez de uma tela nova, é a demanda de sempre com um tema que pede dois campos a mais:
+
+- **O tema** é o "Desligamento programado" do COS (`temas_padrao`, 2 dias úteis; o COS muda o prazo em Temas do setor). O
+  formulário próprio sai do **nome** (`demandas.eh_desligamento`, sem acento nem caixa): um tema criado à mão com esse
+  nome, em qualquer setor, vale igual.
+- **Quem pede** (o PCM) escolhe o tema e o campo **"Data e hora desejadas para o desligamento"** aparece, obrigatório
+  (`_demanda_nova.html`, o script esconde nos outros temas). A **usina** é obrigatória, a data tem de ser futura, o
+  **motivo** vai na descrição e a OS segue opcional.
+- **Quem recebe** (o COS) vê, no "Responder e finalizar", a **data e a hora confirmadas** e o **protocolo da
+  concessionária**, obrigatórios nesse passo; o texto ali fica opcional. Sem a confirmação ainda, ele coloca em análise
+  ou pede informação (por exemplo, outra data), como em qualquer demanda.
+- **A devolutiva**: o detalhe da demanda na Caixa mostra o bloco "Desligamento programado" (pedido para, confirmado para
+  e o protocolo; "aguarda o COS" até a resposta), e o andamento diz "Confirmado para ..., protocolo ...". Quem pediu é
+  avisado no sino ("respondida"), como em toda demanda.
+- **Onde fica gravado**: a data desejada no cifrado da demanda (`desligamento.desejado`) e a confirmada e o protocolo no
+  cifrado do passo `respondeu` (`confirmado`, `protocolo`), sem coluna nova: a API do banco infere o tipo da coluna, e o
+  protocolo só de algarismos viraria número e perderia o zero da frente.
+- **Os formulários sem o campo** (a gaveta dos Contratos, a resposta da IA, o chamado de Garantias e as ETMs, que montam
+  a janela pelo JSON) recusam esse tema com o caminho: "O desligamento programado se pede pela Nova demanda da Caixa de
+  entrada". A Caixa, a janela da usina (aba Pedir) e a Minha equipe usam o `_demanda_nova.html` e têm o campo.
+
+Prova: `tests/test_comando_desligamento_programado_05_12.py`.
+
 ## Onde o botão aparece e o que vem pronto
 
 | Onde | Quem vê | Setor | Para quem | Tema | Usina | OS | Volta para |
@@ -68,6 +95,7 @@ começo. Tema sugerido que o setor não tem fica em branco para escolher.
 
 Nada de demanda paralela nem de regra de OS própria: a gravação é sempre o `demandas.abrir`.
 
-Prova: `tests/test_comando_demandas.py` (as regras), `tests/test_garantias_demanda_chamado_24_11.py` (o chamado),
+Prova: `tests/test_comando_demandas.py` (as regras), `tests/test_comando_desligamento_programado_05_12.py` (o
+desligamento programado), `tests/test_garantias_demanda_chamado_24_11.py` (o chamado),
 `tests/test_contratos_gaveta_28_11.py` (a gaveta dos Contratos) e `tests/test_campo_minha_equipe_30_11.py` (a Minha
 equipe: o pedaço, o botão apagado sem login de pessoa e a volta com `?equipe=`).

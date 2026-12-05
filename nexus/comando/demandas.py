@@ -29,6 +29,7 @@ from flask import current_app
 from ..dados import livros
 from ..dados.conexao import banco as _banco
 from . import demandas_regras as R
+from . import temas_padrao as TP
 
 LIVRO, NOME_LIVRO = "nexus_demandas", "Nexus · demandas entre setores"
 ABA_TEMA, ABA_DEMANDA, ABA_USINA, ABA_EVENTO = "dim_tema", "fato_demanda", "fato_demanda_usina", "fato_evento_demanda"
@@ -67,6 +68,14 @@ COM_TEXTO = ("pediu_informacao", "respondeu", "informou", "devolveu")
 ROTULO_PASSO = {"em_analise": "colocou em análise", "pediu_informacao": "pediu uma informação",
                 "informou": "respondeu ao pedido de informação", "respondeu": "respondeu e finalizou",
                 "devolveu": "devolveu", "concluiu": "concluiu"}
+# O desligamento programado (05/12/2026, a sugestão se43a2e7f3b1 de 10/11: "Fluxo de solicitação de abertura de chamados
+# para desligamentos programados, vindo do PCM para o COS, e a devolutiva do COS com a confirmação de data e numero da
+# solicitação junto a concessionaria"): o tema com este nome (o padrão do COS, `temas_padrao`, ou um que o setor criou com
+# o mesmo nome) pede, na abertura, a usina e a data e a hora desejadas e, no "Responder e finalizar", a data e a hora
+# confirmadas e o protocolo da concessionária. Os três vão no cifrado (o da demanda e o do passo), sem coluna nova: a API
+# do banco infere o tipo da coluna, e o protocolo só de algarismos viraria número e perderia o zero da frente
+TEMA_DESLIGAMENTO = "desligamento programado"
+PROTOCOLO_MAX = 40
 
 
 def passos_validos(demanda: dict, eventos: list[dict]) -> list[dict]:
@@ -299,6 +308,7 @@ def _temas_de(linhas: list[dict], cofre) -> dict[str, dict]:
         dd = _decifrar(cofre, ABA_TEMA, l)
         # a área do setor (14/11/2026: "Chamados", dentro da Performance), no cifrado junto do nome: sem coluna nova
         out[tid].update(nome=_txt(dd.get("nome")), area=_txt(dd.get("area")))
+        out[tid]["desligamento"] = eh_desligamento(out[tid]["nome"])
     return out
 
 
@@ -472,6 +482,71 @@ def arquivo(did: str, n) -> tuple[Path, dict] | None:
 
 
 # ── abrir e cada passo ───────────────────────────────────────────────────────────────────────────────────────────────
+def eh_desligamento(nome) -> bool:
+    """O tema é o do desligamento programado (pelo nome, sem acento nem caixa: o padrão do COS ou o criado à mão)."""
+    return TP.chave(nome) == TEMA_DESLIGAMENTO
+
+
+def _data_hora(v, falta: str) -> datetime:
+    """A data e a hora de um campo `datetime-local` ("2026-12-10T08:00"), no horário de Brasília."""
+    t = _txt(v)
+    if not t:
+        raise Recusada(falta)
+    try:
+        d = datetime.fromisoformat(t)
+    except ValueError:
+        raise Recusada(f"{falta}: a data veio num formato que não conheço") from None
+    return (d.replace(tzinfo=_BRT) if d.tzinfo is None else d.astimezone(_BRT)).replace(second=0, microsecond=0)
+
+
+def _desligamento_pedido(tema: dict, form: dict, usinas: list) -> dict | None:
+    """O que a abertura do desligamento programado guarda ({"desejado": "AAAA-MM-DDTHH:MM"}); None em outro tema. Recusa
+    sem a usina, sem a data ou com a data que já passou. O formulário que não tem o campo (a gaveta dos Contratos, a
+    resposta da IA) é mandado à Nova demanda, que tem."""
+    if not eh_desligamento(tema.get("nome")):
+        return None
+    if form.get("desligamento_em") is None:
+        raise Recusada("O desligamento programado se pede pela Nova demanda da Caixa de entrada, que tem a data e a hora "
+                       "desejadas")
+    if not usinas:
+        raise Recusada("Escolha a usina do desligamento")
+    quando = _data_hora(form.get("desligamento_em"), "Informe a data e a hora desejadas para o desligamento")
+    if quando <= datetime.now(_BRT):
+        raise Recusada("A data e a hora desejadas já passaram: escolha uma data futura")
+    return {"desejado": quando.strftime("%Y-%m-%dT%H:%M")}
+
+
+def _desligamento_confirmado(extra: dict) -> dict:
+    """O que o "Responder e finalizar" do desligamento programado guarda: a data e a hora confirmadas pela concessionária e
+    o protocolo dela. Os dois são obrigatórios: sem a confirmação ainda, o COS pede informação ou põe em análise."""
+    conf = _data_hora(extra.get("confirmado"), "Informe a data e a hora confirmadas pela concessionária")
+    prot = " ".join(str(extra.get("protocolo") or "").split())
+    if not prot:
+        raise Recusada("Informe o número do protocolo da concessionária")
+    if len(prot) > PROTOCOLO_MAX:
+        raise Recusada(f"O protocolo passou de {PROTOCOLO_MAX} caracteres")
+    return {"confirmado": conf.strftime("%Y-%m-%dT%H:%M"), "protocolo": prot}
+
+
+def _dh_txt(v) -> str:
+    """ "2026-12-10T08:00" -> "10/12/2026 08:00"; vazio sem data."""
+    try:
+        return datetime.fromisoformat(_txt(v)).strftime("%d/%m/%Y %H:%M")
+    except ValueError:
+        return ""
+
+
+def _deslig_da(tema: dict, dados: dict, passos: list[dict]) -> dict | None:
+    """O bloco do desligamento programado na lista: a data pedida e, da última resposta com protocolo, a confirmada e o
+    protocolo (a devolutiva do COS). None em outro tema."""
+    pedido = dados.get("desligamento") or {}
+    if not (tema.get("desligamento") or pedido):
+        return None
+    resp = next((p for p in reversed(passos) if p["evento"] == "respondeu" and p.get("protocolo")), None)
+    return {"desejado": _txt(pedido.get("desejado")), "desejado_txt": _dh_txt(pedido.get("desejado")),
+            "confirmado_txt": resp["confirmado_txt"] if resp else "", "protocolo": resp["protocolo"] if resp else ""}
+
+
 def _texto(v, maximo: int, falta: str, nome: str) -> str:
     t = str(v or "").replace("\r\n", "\n").strip()
     if not t:
@@ -517,6 +592,7 @@ def abrir(form: dict, arquivos, usuario: dict) -> dict:
     os_n = _int(form.get("os"))
     if os_n and os_n not in {o["os"] for o in os_das_usinas(usinas)}:
         raise Recusada(f"A OS {os_n} não é de nenhuma das usinas escolhidas: escolha uma OS da lista")
+    deslig = _desligamento_pedido(tema, form, usinas)
     try:
         lista_anexos = SUG.anexos(arquivos or [])
     except SUG.Recusada as ex:
@@ -537,6 +613,8 @@ def abrir(form: dict, arquivos, usuario: dict) -> dict:
         feitos = _gravar_anexos(did, lista_anexos)
         dados = {"titulo": titulo, "descricao": descricao, "de_nome": quem["nome"], "para_nome": para["nome"],
                  "anexos": feitos}
+        if deslig:
+            dados["desligamento"] = deslig
         linha["dados_cifrados"] = cofre.cifrar(json.dumps(dados, ensure_ascii=False), _ctx(ABA_DEMANDA, linha))
         t[ABA_DEMANDA] = t[ABA_DEMANDA] + [linha]
         t[ABA_USINA] = t[ABA_USINA] + [{"id": f"{did}-{u}", "demanda_id": did, "usina_id": u} for u in usinas]
@@ -558,11 +636,14 @@ def abrir(form: dict, arquivos, usuario: dict) -> dict:
     return linha
 
 
-def registrar(demanda_id: str, evento: str, texto: str, usuario: dict, novo_id_: str | None = None, os=None) -> dict:
+def registrar(demanda_id: str, evento: str, texto: str, usuario: dict, novo_id_: str | None = None, os=None,
+              extra: dict | None = None) -> dict:
     """Um passo da demanda, no papel e na vez certos (`PASSOS`); o texto é obrigatório no pedir informação, no informar,
     no responder e no devolver (a justificativa). O `novo_id` do formulário torna o 2º envio inofensivo.
     `os`: a OS atrelada junto com a mensagem (13/11/2026), pela regra da abertura: uma OS do retrato (as abertas e em
-    verificação) das usinas da demanda; a demanda sem usina não atrela."""
+    verificação) das usinas da demanda; a demanda sem usina não atrela.
+    `extra`: no "respondeu" do desligamento programado (05/12/2026), {"confirmado", "protocolo"}, obrigatórios; ali o texto
+    é opcional."""
     did, evento = _txt(demanda_id), _txt(evento)
     os_n = _int(os)
     if os_n and evento not in COM_TEXTO:
@@ -574,8 +655,9 @@ def registrar(demanda_id: str, evento: str, texto: str, usuario: dict, novo_id_:
     quem = _quem(usuario)
     cofre = _cofre()
     papel, vale_em = PASSOS[evento]
-    texto = _texto(texto, PASSO_MAX, "Escreva a justificativa" if evento == "devolveu" else "Escreva o texto",
-                   "O texto") if evento in COM_TEXTO else ""
+    # o texto é conferido dentro da trava, depois do papel e da vez: o "Responder e finalizar" do desligamento
+    # programado (05/12/2026) leva a data e o protocolo, e ali o texto é opcional
+    bruto, texto = texto, ""
     eid = _txt(novo_id_)
     eid = eid if ID_EVENTO.fullmatch(eid) else novo_id("e")
     with _TRAVA:
@@ -607,11 +689,18 @@ def registrar(demanda_id: str, evento: str, texto: str, usuario: dict, novo_id_:
         sit = R.estado(d, evs, _int(d.get("prazo_dias_uteis")) or 0, datetime.now(_BRT).date())["situacao"]
         if sit not in vale_em:
             raise Recusada(f"A demanda está {R.SITUACOES[sit][0].lower()}: esse passo não vale agora")
+        deslig = {}
+        if evento == "respondeu" and eh_desligamento((_temas_de(t[ABA_TEMA], cofre).get(_txt(d.get("tema_id"))) or {})
+                                                     .get("nome")):
+            deslig = _desligamento_confirmado(extra or {})
+        if evento in COM_TEXTO and not (deslig and not str(bruto or "").strip()):
+            texto = _texto(bruto, PASSO_MAX, "Escreva a justificativa" if evento == "devolveu" else "Escreva o texto",
+                           "O texto")
         registrado, data_id = _agora_iso()
         linha = {"id": eid, "demanda_id": did, "evento": evento, "registrado_em": registrado, "data_id": data_id,
                  "pessoa_id": quem["pessoa_id"], "pessoa_hmac": quem["hmac"], "os": os_n}
-        linha["dados_cifrados"] = cofre.cifrar(json.dumps({"texto": texto, "nome": quem["nome"]}, ensure_ascii=False),
-                                               _ctx(ABA_EVENTO, linha))
+        linha["dados_cifrados"] = cofre.cifrar(json.dumps({"texto": texto, "nome": quem["nome"], **deslig},
+                                                          ensure_ascii=False), _ctx(ABA_EVENTO, linha))
         t[ABA_EVENTO] = t[ABA_EVENTO] + [linha]
         _publicar(t)
     return linha
@@ -675,7 +764,8 @@ def lista(hoje: date | None = None, lido: dict | None = None) -> list[dict]:
             q = _quando(ev.get("registrado_em"))
             passos.append({"evento": _txt(ev.get("evento")), "rotulo": ROTULO_PASSO.get(_txt(ev.get("evento")), ""),
                            "quando_txt": q.strftime("%d/%m %H:%M") if q else "", "nome": _txt(dd.get("nome")),
-                           "texto": _txt(dd.get("texto")), "os": _int(ev.get("os"))})
+                           "texto": _txt(dd.get("texto")), "os": _int(ev.get("os")),
+                           "confirmado_txt": _dh_txt(dd.get("confirmado")), "protocolo": _txt(dd.get("protocolo"))})
         q = _quando(l.get("registrado_em"))
         descricao = _txt(dados.get("descricao"))
         out.append({
@@ -692,6 +782,7 @@ def lista(hoje: date | None = None, lido: dict | None = None) -> list[dict]:
             "oss": list(dict.fromkeys(n for n in [_int(l.get("os"))] + [p["os"] for p in passos] if n)),
             # as OS atreladas: a da abertura e as das mensagens, sem repetir, na ordem em que entraram
             "oss": list(dict.fromkeys(n for n in [_int(l.get("os"))] + [p["os"] for p in passos] if n)),
+            "desligamento": _deslig_da(tema, dados, passos),
             "aberta_txt": q.strftime("%d/%m %H:%M") if q else "", "registrado_em": _txt(l.get("registrado_em")),
             "passos": passos, "estado": e, "selo": R.selo_do_prazo(e)})
     abertas = sorted((d for d in out if d["estado"]["aberta"]),

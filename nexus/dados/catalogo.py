@@ -314,7 +314,8 @@ FATOS = (
                     "(vale a última versão); prazo_dias_uteis = o do tema na hora em que foi aberta; os = o número da OS "
                     "vinculada (dimensão degenerada), só uma OS do retrato das usinas da demanda. As usinas vão na "
                     "fato_demanda_usina. O título, a descrição, os nomes e os anexos só cifrados (Cofre, a chave do "
-                    "cadastro); os anexos no disco do servidor (demandas/<id>/). A situação de agora é o último passo "
+                    "cadastro); no tema Desligamento programado (05/12/2026), a data e a hora desejadas também "
+                    "(desligamento.desejado); os anexos no disco do servidor (demandas/<id>/). A situação de agora é o último passo "
                     "(fato_evento_demanda). Só acrescenta: nada se edita nem se apaga"),
     Fato("demanda_usina", "Usina de uma demanda", "base", "nexus_demandas · fato_demanda_usina",
          "1 linha = 1 usina citada em 1 demanda",
@@ -334,7 +335,9 @@ FATOS = (
                     "pediu_informacao e informou. A conclusão sozinha (3 dias úteis depois do respondeu) é só da leitura. "
                     "O texto (a resposta, a pergunta, a justificativa) e o nome só cifrados (Cofre). os = o número da "
                     "OS atrelada naquela mensagem (dimensão degenerada; coluna no fim desde 13/11/2026, vazia nos passos "
-                    "de antes e no passo sem OS), só uma OS do retrato das usinas da demanda. Só acrescenta"),
+                    "de antes e no passo sem OS), só uma OS do retrato das usinas da demanda. No respondeu do tema "
+                    "Desligamento programado (05/12/2026), a data e a hora confirmadas e o protocolo da concessionária "
+                    "vão no cifrado (confirmado, protocolo). Só acrescenta"),
     # 03/11/2026 (Fase 3 dos setores conversando): o pedido a uma área, com o prazo que quem pede escolhe, e o retorno
     # dela; o tempo de resposta de cada área sai daqui. Registrado antes da 1ª gravação
     Fato("pedido_area", "Pedido a uma área, com prazo", "base", "nexus_pedidos · fato_pedido_area",

@@ -121,8 +121,19 @@
               <form method="post" action="{{ ('/t/comando/caixa-de-entrada/demandas/' ~ d.demanda_id ~ '/passo')|na_raiz }}" class="dm-form" data-dm-form>
                 <input type="hidden" name="codigo" value="{{ codigo }}"><input type="hidden" name="aba" value="para">
                 <input type="hidden" name="novo_id" value="{{ dem.novo_evento() }}">
+                {# o desligamento programado (05/12/2026, sugestão se43a2e7f3b1): o "Responder e finalizar" leva a data e a
+                   hora confirmadas e o protocolo da concessionária (o servidor confere; o Pedir informação não pede) #}
+                {% if d.desligamento %}
+                <div class="dm-dupla dm-deslig-resp">
+                  <div class="dm-campo"><label class="gc-rotulo" for="dm-dc-{{ d.demanda_id }}">Data e hora confirmadas</label>
+                    <input class="gc-campo" type="datetime-local" id="dm-dc-{{ d.demanda_id }}" name="confirmado" aria-describedby="dm-dd-{{ d.demanda_id }}"></div>
+                  <div class="dm-campo"><label class="gc-rotulo" for="dm-dp-{{ d.demanda_id }}">Protocolo da concessionária</label>
+                    <input class="gc-campo" id="dm-dp-{{ d.demanda_id }}" name="protocolo" maxlength="{{ dem.limites.protocolo or 40 }}" autocomplete="off" aria-describedby="dm-dd-{{ d.demanda_id }}"></div>
+                </div>
+                <p class="dm-nota" id="dm-dd-{{ d.demanda_id }}">Pedido para {{ d.desligamento.desejado_txt or 'a data da descrição' }}. Para responder e finalizar, a data confirmada e o protocolo; sem a confirmação ainda, coloque em análise ou peça informação.</p>
+                {% endif %}
                 <label class="dm-sr" for="dm-r-{{ d.demanda_id }}">Sua resposta, ou a sua pergunta para quem pediu</label>
-                <textarea class="gc-campo" id="dm-r-{{ d.demanda_id }}" name="texto" rows="2" maxlength="{{ dem.limites.passo }}" required placeholder="Escreva a resposta, ou a pergunta para quem pediu"></textarea>
+                <textarea class="gc-campo" id="dm-r-{{ d.demanda_id }}" name="texto" rows="2" maxlength="{{ dem.limites.passo }}"{% if not d.desligamento %} required{% endif %} placeholder="{{ 'Observação para quem pediu (opcional ao responder), ou a pergunta' if d.desligamento else 'Escreva a resposta, ou a pergunta para quem pediu' }}"></textarea>
                 {% if d.usinas %}<div class="dm-atrelar"><label class="dm-fato-r" for="dm-or-{{ d.demanda_id }}">Atrelar OS</label>
                   <select class="gc-campo" id="dm-or-{{ d.demanda_id }}" name="os" data-dm-os-sel data-usinas="{% for uid, nome in d.usinas %}{{ uid }}{{ ',' if not loop.last }}{% endfor %}" data-ja="{{ d.oss|join(',') }}"><option value="">Nenhuma</option></select></div>{% endif %}
                 <div class="dm-botoes">
@@ -183,6 +194,17 @@
               <h4 class="dm-det-h">Responsável</h4>
               <p class="dm-dir-v"><b>{{ d.para_nome or '—' }}</b>{% if d.para_setor_nome %} <span class="dm-mudo">{{ d.para_setor_nome }}</span>{% endif %}</p>
             </div>
+            {# a devolutiva do desligamento programado (05/12/2026): a data pedida e, respondida, a confirmada e o protocolo #}
+            {% if d.desligamento %}
+            <div class="dm-dir-b dm-deslig">
+              <h4 class="dm-det-h">Desligamento programado</h4>
+              <dl class="dm-deslig-l">
+                <dt>Pedido para</dt><dd>{{ d.desligamento.desejado_txt or '—' }}</dd>
+                <dt>Confirmado para</dt><dd>{% if d.desligamento.confirmado_txt %}<b>{{ d.desligamento.confirmado_txt }}</b>{% else %}<span class="dm-mudo">aguarda o COS</span>{% endif %}</dd>
+                <dt>Protocolo</dt><dd>{% if d.desligamento.protocolo %}<b>{{ d.desligamento.protocolo }}</b>{% else %}<span class="dm-mudo">aguarda o COS</span>{% endif %}</dd>
+              </dl>
+            </div>
+            {% endif %}
             {% if d.oss %}
             <div class="dm-dir-b">
               <h4 class="dm-det-h">OS(s) atrelada(s)</h4>
@@ -194,7 +216,7 @@
               <ol class="dm-tempo">
                 <li class="dm-feito">Aberta <small>{{ d.aberta_txt }}</small></li>
                 {% for p in d.passos %}
-                <li class="dm-feito{% if p.evento == 'devolveu' %} dm-tempo--devolveu{% endif %}">{{ p.nome or 'Alguém' }} {{ p.rotulo }} <small>{{ p.quando_txt }}</small>{% if p.texto %}<q>{{ p.texto }}</q>{% endif %}{% if p.os %}<span class="dm-tempo-os">Atrelou a <button class="dm-os" type="button" data-os-folio="{{ p.os }}" title="Abrir o card da OS {{ p.os }}">OS {{ p.os }}</button></span>{% endif %}</li>
+                <li class="dm-feito{% if p.evento == 'devolveu' %} dm-tempo--devolveu{% endif %}">{{ p.nome or 'Alguém' }} {{ p.rotulo }} <small>{{ p.quando_txt }}</small>{% if p.protocolo %}<span class="dm-tempo-os">Confirmado para {{ p.confirmado_txt }}, protocolo {{ p.protocolo }}</span>{% endif %}{% if p.texto %}<q>{{ p.texto }}</q>{% endif %}{% if p.os %}<span class="dm-tempo-os">Atrelou a <button class="dm-os" type="button" data-os-folio="{{ p.os }}" title="Abrir o card da OS {{ p.os }}">OS {{ p.os }}</button></span>{% endif %}</li>
                 {% endfor %}
                 {% if d.pendente %}<li>{{ d.pendente }}</li>{% endif %}
               </ol>

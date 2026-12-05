@@ -35,9 +35,11 @@ PADRAO = {
                     # tema e aí a gente coloca como padrão"): Céu Azul e Santa Maria do Pará pediam juntar a corretiva
                     # ao chamado de garantia do mesmo equipamento
                     ("Chamados", "Vincular OS ao chamado de garantia", 2)),
-    # ao COS: a concessionária, o religamento, o alarme
+    # ao COS: a concessionária, o religamento, o alarme; e o desligamento programado que o PCM pede (05/12/2026, a
+    # sugestão se43a2e7f3b1: o COS pede à concessionária e responde com a data confirmada e o protocolo; o formulário
+    # próprio sai do nome, `demandas.eh_desligamento`)
     "cos": (("", "Chamado com a concessionária", 1), ("", "Religamento remoto", 1), ("", "Verificação de alarme", 1),
-            ("", "Acompanhamento de parada", 1)),
+            ("", "Acompanhamento de parada", 1), ("", "Desligamento programado", 2)),
     "pcm": (("", "Programação de ronda", 2), ("", "Reprogramação de OS", 2), ("", "Programação de manutenção", 3)),
     # a comunicação da usina (Céu Azul: "restaurar comunicação da usina, offline há 195 dias", da mesma pré-análise)
     "manutencao": (("", "Execução de corretiva", 3), ("", "Verificação em campo", 2), ("", "Peça ou material", 5),

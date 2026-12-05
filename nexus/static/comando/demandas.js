@@ -88,7 +88,20 @@ window.NexusDemandaNova = function (dlg) {
     lista.forEach(function (o) { sel.appendChild(o.cloneNode(true)); });
     sel.value = lista.some(function (o) { return o.value === antes; }) ? antes : '';
   }
+  // o desligamento programado (05/12/2026): a data e a hora desejadas aparecem, obrigatórias, só nesse tema; e a descrição
+  // pede o motivo
+  var fDeslig = dlg.querySelector('[data-dm-f-deslig]'), fDesligIn = fDeslig && fDeslig.querySelector('input');
+  var fDesc = dlg.querySelector('textarea[name="descricao"]'), descPh = fDesc ? fDesc.placeholder : '';
+  function desligamento() {
+    if (!fDeslig) return;
+    var o = fTema.selectedOptions && fTema.selectedOptions[0];
+    var sim = !!(o && o.getAttribute('data-desligamento'));
+    fDeslig.hidden = !sim;
+    fDesligIn.required = sim;
+    if (fDesc) fDesc.placeholder = sim ? 'O motivo do desligamento e o que será feito na usina' : descPh;
+  }
   function prazo() {
+    desligamento();
     var o = fTema.selectedOptions && fTema.selectedOptions[0];
     var ate = o && o.getAttribute('data-ate');
     if (ate) { fPrazo.innerHTML = ''; fPrazo.appendChild(document.createTextNode('Resposta até ')); var b = document.createElement('b'); b.textContent = ate; fPrazo.appendChild(b); }
@@ -107,6 +120,7 @@ window.NexusDemandaNova = function (dlg) {
   });
   fTema.addEventListener('change', prazo);
   refazer(fTema, temas, fSetor.value, 'Escolha o tema');
+  desligamento();
 
   // as usinas: a busca filtra a lista; marcar traz as OS delas
   var busca = dlg.querySelector('[data-dm-f-busca]'), caixa = dlg.querySelector('[data-dm-f-usinas]');

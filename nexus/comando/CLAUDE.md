@@ -572,6 +572,13 @@ catálogo; o texto só cifrado; o duplo envio; a OS da usina; o papel e a vez; o
 recebe, quem pediu, o colega e quem não tem nada a ver; a Nova demanda pela tela; os passos pela tela; os Temas do setor;
 o sininho).
 
+**O Desligamento programado (05/12/2026; sugestão se43a2e7f3b1).** O pedido do PCM ao COS e a devolutiva com a data
+confirmada e o protocolo da concessionária são a demanda de sempre, com o tema "Desligamento programado" (padrão do COS,
+reconhecido pelo nome em `demandas.eh_desligamento`): na abertura, a usina e a data e a hora desejadas (futuras,
+obrigatórias); no "Responder e finalizar", a data confirmada e o protocolo (obrigatórios; o texto fica opcional). Tudo no
+cifrado, sem coluna nova (o protocolo guarda o zero da frente). Regras e telas em `NOVA_DEMANDA.md`, seção "Tema com
+campos próprios"; prova em `tests/test_comando_desligamento_programado_05_12.py`.
+
 ## O dossiê da usina para a IA (12/11/2026)
 
 Levi, 12/11/2026: "Monte o dossiê da usina inteira, para a gente usar com a IA futuramente, do jeito que uma IA possa ver
