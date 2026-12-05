@@ -186,3 +186,29 @@ def test_a_rota_do_problema(mesa, cliente):
     r = c.post(f"{URL}/caso/{livro.caso_id_da_usina(1)}", json={"acao": "problema", "texto": "outro"}, headers=SAME)
     assert r.status_code == 403
     assert [e["evento"] for e in _eventos(1)] == ["problema"]
+
+
+def test_cancelar_e_salvar_do_problema_ficam_juntos_a_direita_no_node():
+    """Acabamento (05/12/2026): com o lápis aberto, a ajuda dividia a linha com o Cancelar e o Salvar caía sozinho para a
+    linha de baixo. Os dois botões vão num grupo que não se parte (Cancelar e Salvar, a ordem das outras janelas da
+    gaveta), à direita; a ajuda fica à esquerda e encolhe; sem caber (375 px), a ajuda fica em cima e o grupo inteiro
+    desce, à direita."""
+    from pathlib import Path
+    script = """
+    require(process.argv[1]);
+    const E = globalThis.EtmCasos;
+    process.stdout.write(JSON.stringify(E.htmlGaveta({usina: "Usina Alfa", fatos: {}, acoes: ["problema"], frase: "x",
+      problema: "x", problema_escrito: true}, {pessoa: true})));
+    """
+    h = _no_node(script)
+    bt = h.split('<div class="e-problema-bt">', 1)[1].split("</div>", 1)[0]
+    assert bt.startswith('<span class="e-ajuda" id="e-problema-ajuda">')
+    grupo = bt.split('<span class="e-problema-acoes">', 1)[1]
+    assert grupo.index("data-problema-cancelar") < grupo.index("data-problema-salvar")
+    css = (Path(__file__).resolve().parents[1] / "nexus" / "static" / "etm.css").read_text(encoding="utf-8")
+    css = css.replace("\r\n", "\n")
+    regra = lambda sel: css.split("\n" + sel + "{", 1)[1].split("}", 1)[0]
+    assert "flex-wrap:wrap" in regra(".e-problema-bt")
+    assert "flex:0 0 auto" in regra(".e-problema-acoes") and "margin-left:auto" in regra(".e-problema-acoes")
+    assert "white-space:nowrap" in regra(".e-problema-acoes")
+    assert "flex:1 1 200px" in regra(".e-problema-bt .e-ajuda")

@@ -383,7 +383,9 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
 - **O problema editável** (decisão do Levi, 05/12/2026: "O problema" mostrava o título da OS, "Teste dos sensores...",
   que não é o problema): quem age no caso em andamento (Sugerido, Aberto, Em tratamento, Em conferência; a ação
   `problema`) tem o lápis (`ph-pencil-simple`) ao lado do título; ele abre um campo de uma linha (até 120 caracteres,
-  `acoes.PROBLEMA_MAX`) com Cancelar e Salvar, Enter salva e Esc cancela sem fechar a gaveta. Grava o evento `problema`
+  `acoes.PROBLEMA_MAX`) com Cancelar e Salvar, Enter salva e Esc cancela sem fechar a gaveta. Os dois botões vão num
+  grupo que não se parte (`.e-problema-acoes`), à direita, com a ajuda à esquerda; sem caber (375 px), a ajuda fica em
+  cima e o grupo desce inteiro (o Salvar caía sozinho para a linha de baixo, 05/12/2026). Grava o evento `problema`
   (o texto só cifrado). O escrito vale no lugar do derivado na gaveta, no cartão do Quadro, na Lista e na observação do
   Criar OS (`vista.problema`: o escrito, senão o texto de quem apontou; o título da OS só entra na frase quando não há
   nenhum dos dois). O campo começa no problema escrito ou apontado, nunca no título da OS. O título é "O que foi

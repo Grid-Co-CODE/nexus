@@ -75,8 +75,12 @@
   border-radius:8px;background:transparent;color:var(--mudo);cursor:pointer;font-size:15px}
 .e-lapis:hover,.e-lapis:focus-visible{color:var(--tinta);background:var(--superficie-2);border-color:var(--linha);outline:none}
 .e-problema-ed{display:grid;gap:8px}
-.e-problema-bt{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
-.e-problema-bt .e-ajuda{margin-right:auto}
+/* a ajuda à esquerda, encolhendo, e o Cancelar e o Salvar juntos à direita (05/12/2026: a ajuda dividia a linha com o
+   Cancelar e o Salvar caía sozinho para baixo). Sem caber (375 px), a ajuda fica em cima e o grupo inteiro desce, à
+   direita: o grupo não se parte */
+.e-problema-bt{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.e-problema-bt .e-ajuda{flex:1 1 200px;min-width:0}
+.e-problema-acoes{flex:0 0 auto;margin-left:auto;display:flex;gap:8px;white-space:nowrap}
 /* o Mover para: o mesmo que arrastar o cartão, para quem não arrasta (teclado, celular) */
 .e-mover{position:relative}
 .e-mover>summary{list-style:none;cursor:pointer}

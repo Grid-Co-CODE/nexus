@@ -215,8 +215,9 @@
       PROBLEMA_MAX + "\" autocomplete=\"off\" value=\"" + esc(g.problema || "") + "\">" +
       "<p class=\"e-msg\" role=\"status\" data-problema-msg hidden></p><div class=\"e-problema-bt\"><span class=\"e-ajuda\" " +
       "id=\"e-problema-ajuda\">Uma linha, até " + PROBLEMA_MAX + " caracteres. Vale no cartão, na lista e aqui.</span>" +
-      botao("Cancelar", "data-problema-cancelar", "gc-btn--fantasma e-mini") +
-      botao("Salvar", "data-problema-salvar", "gc-btn--primario e-mini") + "</div></div>" : "";
+      // os dois botões num grupo que não se parte (o Salvar caía sozinho para a linha de baixo, 05/12/2026)
+      "<span class=\"e-problema-acoes\">" + botao("Cancelar", "data-problema-cancelar", "gc-btn--fantasma e-mini") +
+      botao("Salvar", "data-problema-salvar", "gc-btn--primario e-mini") + "</span></div></div>" : "";
     return "<div class=\"e-g-problema\"><h3>" + titulo + "</h3>" + lapis + "</div><p class=\"e-g-sinal\" data-problema-txt>" +
       esc(g.frase) + "</p>" + ed;
   }
