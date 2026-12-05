@@ -389,8 +389,13 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   nenhum dos dois). O campo começa no problema escrito ou apontado, nunca no título da OS. O título é "O que foi
   apontado" só quando o que aparece é o texto de quem apontou; senão, "O problema". O mesmo texto de agora é recusado
   ("O problema do caso já é esse.").
-- **A lista de OS** (Levi, 05/12/2026): o "OS N" no meio da sua coluna, na horizontal e na vertical; ao lado do "OS
-  pai"/"OS filha", à direita e em pouco contraste, "de <quem pediu> para <responsável>" (`vista._de_para`: quem pediu é
+- **A lista de OS** (Levi, 05/12/2026): três linhas por OS (o título e o status; o rótulo; as ações), com o "OS N" no
+  meio da sua coluna, na horizontal e na vertical, numa linha só (`white-space:nowrap`). Na MESMA linha do "OS pai"/"OS
+  filha", encostado à direita e em pouco contraste, "de <quem pediu> para <responsável>" (Levi: "em paralelo com esse
+  campo de OS pai, do outro lado"): o rótulo (`.e-os-sub`) é irmão do título, não fica dentro dele, e vai da coluna do
+  título até o fim, por baixo do status e dos três pontos (o `margin-right:-32px` na pai com menu: o de/para da pai e o
+  da filha acabam no mesmo ponto). Dentro do título ele parava no meio, e na filha caía para baixo e quebrava em duas.
+  Sem caber, o de/para quebra para baixo alinhado à direita, sem reticências (`vista._de_para`: quem pediu é
   o `solicitante`, o `requested_by`, e sem ele o `criado_por`; o responsável é o `responsavel` da cópia de ETM e, nas
   filhas e ligadas, o `pessoa` do `_cartao`; o lado que falta não aparece, sem os dois nada). O **Desligar do caso** saiu
   da linha para o menu de três pontos (`ph-dots-three-vertical`) no canto de cima da OS pai: aparece ao passar o mouse
@@ -399,9 +404,11 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   para quem pode desligar.
 - **Nada passa da largura** (Levi, 05/12/2026: o Mover para fazia rolagem para os lados): o menu do Mover abre para o
   lado em que cabe (`EtmCasos.ladoDoMenu`: à direita do botão quando cabe, senão à esquerda, e sem lugar nos dois lados
-  preso à esquerda com a largura que sobra); a barra de ações quebra linha; na tela estreita (até 480 px) o status da OS
-  desce para baixo do título. Conferido no Edge sem janela a 1366 e a 375 px: 0 px de rolagem lateral na gaveta, com o
-  Mover aberto. `?caso=<id>` na tela abre a gaveta ao carregar (é o
+  preso à esquerda com a largura que sobra); a barra de ações quebra linha; na tela estreita (até 480 px) o "OS N" sobe
+  para cima do título, com o status ao lado, e o título, o rótulo e as ações ganham a largura toda (a coluna do número
+  partia "└ OS 18402" em duas linhas). Conferido no Edge sem janela a 1366 e a 375 px: 0 px de rolagem lateral na
+  gaveta, com o Mover aberto; e a 1440 e a 375 px (acabamento): o de/para da pai e da filha com o mesmo topo do rótulo
+  no desktop (0 px), acabando a 12 px da borda nos dois, e "OS 18402" numa linha só. `?caso=<id>` na tela abre a gaveta ao carregar (é o
   link "Abrir o caso" da página da OS). `?linha=0` devolve sem a linha do tempo: o arrastar que abre a janela do
   Confirmar ou do Resolver só precisa do caso e não paga as quatro fontes. A gaveta não lê o Fracttal.
 - **As ações** (`POST` no mesmo endereço, JSON `{"acao", ...}`, `acoes.executar`): `confirmar` (modo `abrir`, `ligar`

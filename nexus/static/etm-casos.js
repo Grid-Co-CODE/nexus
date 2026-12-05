@@ -185,10 +185,13 @@
     }
     var dp = dePara(o);
     var classes = (filha ? ["e-filha"] : []).concat(menu ? ["e-os--menu"] : []);
+    // o rótulo ("OS pai" e o de/para) é a 2ª linha da OS, irmão do título e não dentro dele: assim vai da coluna do título
+    // até o fim, por baixo do status e dos três pontos, com o de/para encostado à direita (Levi, 05/12/2026: "em paralelo
+    // com esse campo de OS pai, do outro lado"; dentro do título ele parava no meio e, na filha, caía para baixo)
     return "<li" + (classes.length ? " class=\"" + classes.join(" ") + "\"" : "") + "><span class=\"e-os-num\">OS " +
       esc(o.folio) + "</span><span class=\"e-os-desc\">" + esc(o.titulo || "Sem o título na cópia do Fracttal") +
-      "<small class=\"e-os-sub\"><span>" + (filha ? "OS filha" : "OS pai") + "</span>" +
-      (dp ? "<span class=\"e-os-de\">" + esc(dp) + "</span>" : "") + "</small></span><span class=\"q-st q-st--" + tom + "\">" +
+      "</span><small class=\"e-os-sub\"><span>" + (filha ? "OS filha" : "OS pai") + "</span>" +
+      (dp ? "<span class=\"e-os-de\">" + esc(dp) + "</span>" : "") + "</small><span class=\"q-st q-st--" + tom + "\">" +
       esc(st) + "</span>" + menu + "<span class=\"e-os-acoes\">" + acoes.join("") + "</span></li>";
   }
 

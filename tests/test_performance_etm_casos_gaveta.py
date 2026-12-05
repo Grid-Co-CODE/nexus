@@ -654,6 +654,35 @@ def test_a_os_no_node_tem_o_de_para_e_o_desligar_no_menu_de_tres_pontos():
     assert "data-os-menu" not in d["fora"] and "desligar_os" not in d["fora"]
 
 
+def test_o_de_para_fica_na_linha_do_rotulo_encostado_a_direita():
+    """Acabamento da rodada 2 (Levi, 05/12/2026: o de/para "em paralelo com esse campo de OS pai, do outro lado"): na pai o
+    de/para parava no meio (a coluna do título termina antes do status) e na filha caía para baixo do "OS filha". O rótulo
+    sai de dentro do título e vira a linha 2 da OS, da coluna do título até o fim (por baixo do status e dos três pontos),
+    com o de/para encostado à direita; sem caber, quebra para baixo alinhado à direita, sem reticências. A 375 px o nº da
+    OS sobe para cima do título, numa linha só ("└ OS 18402" quebrava o número)."""
+    css = (JS.parent / "etm.css").read_text(encoding="utf-8")
+    script = """
+    require(process.argv[1]);
+    const E = globalThis.EtmCasos;
+    process.stdout.write(JSON.stringify(E.htmlGaveta({usina: "Usina Alfa", estado: "tra", fatos: {}, acoes: [],
+      criar_os: {filha: {}}, oss: [{folio: "18431", status: "Em Processo", titulo: "Corretiva", url: "/os/18431",
+        de: "Pessoa B", para: "Pessoa A", filhas: [{folio: "18450", status: "Em Processo", titulo: "Troca",
+        url: "/os/18450", de: "Pessoa A", para: "Pessoa A"}]}]}, {})));
+    """
+    h = _no_node(script)
+    assert '<span class="e-os-desc">Corretiva</span><small class="e-os-sub"><span>OS pai</span>' in h
+    assert '<span class="e-os-desc">Troca</span><small class="e-os-sub"><span>OS filha</span>' in h
+    css = css.replace("\r\n", "\n")
+    regra = lambda sel: css.split("\n" + sel + "{", 1)[1].split("}", 1)[0]
+    assert "grid-row:2" in regra(".e-os-sub") and "grid-column:2 / -1" in regra(".e-os-sub")
+    assert "margin-left:auto" in regra(".e-os-de") and "text-align:right" in regra(".e-os-de")
+    assert "ellipsis" not in regra(".e-os-sub") + regra(".e-os-de")
+    assert ".e-os--menu .e-os-sub{margin-right:-32px}" in css          # por baixo dos três pontos (o padding de 44 px)
+    assert "white-space:nowrap" in regra(".e-os-num")
+    estreita = css.split("@media (max-width:480px){", 1)[1].split("\n}", 1)[0]
+    assert ".e-os-num{grid-row:1;grid-column:1;" in estreita and ".e-os-desc{grid-row:2;grid-column:1 / -1}" in estreita
+
+
 def test_o_comentar_em_so_aparece_com_os_para_escolher_no_node():
     script = """
     require(process.argv[1]);
@@ -703,7 +732,8 @@ def test_os_fatos_do_topo_e_o_numero_da_os_centralizados():
     """
     assert '<div class="q-fatos e-fatos">' in _no_node(script)
     assert ".e-fatos>div{" in css and "justify-items:center" in css and "align-content:center" in css
-    assert ".e-os-num{" in css and "grid-row:1 / span 2" in css
+    # as três linhas da OS (o título, o rótulo com o de/para e as ações): o nº no meio delas (acabamento, 05/12/2026)
+    assert ".e-os-num{" in css and "grid-row:1 / span 3" in css
     # o menu de três pontos aparece ao passar o mouse e no foco; na tela de toque, sempre
     assert "@media (hover:none){.e-os-mais{opacity:1}}" in css
     assert ".e-os-arvore li:hover .e-os-mais" in css and ".e-os-arvore li:focus-within .e-os-mais" in css
