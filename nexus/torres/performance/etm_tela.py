@@ -199,8 +199,9 @@ def etm():
     especial, falhou = _sem_quadro(r)
     cartoes = []
     if not especial:
-        # a frase do Sugerido apontado é o texto de quem apontou, cifrado no livro: abre só a dos ciclos da tela
-        apontados = {c.atual.apontado_id for c in r.casos.values() if c.atual.apontado_id}
+        # a frase do cartão é o problema escrito (05/12/2026) ou o texto de quem apontou, cifrados no livro: abre só os
+        # dos ciclos da tela
+        apontados = {x for c in r.casos.values() for x in (c.atual.apontado_id, c.atual.problema_id) if x}
         cofre = AC._cofre_ou_nada() if apontados else None
         textos = {str(e.get("id") or "").strip(): livro.abrir(cofre, e) for e in r.eventos
                   if str(e.get("id") or "").strip() in apontados}

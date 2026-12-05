@@ -56,6 +56,10 @@
    as etiquetas, as ações, o Mover para, as OS com as filhas e a linha do tempo por ciclo. Desenho aprovado em
    docs/mockups/etm-casos.html ── */
 .e-g-linha{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+/* os fatos do topo (Estado, ETM, OS, Responsável, Aberto há) no meio da célula, na horizontal e na vertical (Levi,
+   05/12/2026); a grade e as linhas são as do q-fatos do PCM */
+.e-fatos>div{justify-items:center;align-content:center;text-align:center}
+.e-fatos b{justify-content:center}
 .e-tag{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:var(--raio-tag);
   font:600 11px/16px var(--font-sans);background:var(--superficie-2);color:var(--tinta-2)}
 .e-tag i{font-size:12px}
@@ -64,26 +68,70 @@
 .e-g-acoes .gc-btn{padding:7px 12px;font-size:12.5px;text-decoration:none}
 .e-g-sinal{margin:0;padding:10px 12px;border-radius:var(--raio-md);background:var(--superficie-2);font-size:13px;
   color:var(--tinta);overflow-wrap:anywhere}
+/* o problema editável (05/12/2026): o lápis ao lado do título, o campo de uma linha com Cancelar e Salvar embaixo */
+.e-g-problema{display:flex;align-items:center;gap:4px;margin:22px 0 8px}
+.q-det .e-g-problema h3{margin:0}
+.e-lapis{display:inline-grid;place-items:center;width:26px;height:26px;padding:0;border:1px solid transparent;
+  border-radius:8px;background:transparent;color:var(--mudo);cursor:pointer;font-size:15px}
+.e-lapis:hover,.e-lapis:focus-visible{color:var(--tinta);background:var(--superficie-2);border-color:var(--linha);outline:none}
+.e-problema-ed{display:grid;gap:8px}
+.e-problema-bt{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.e-problema-bt .e-ajuda{margin-right:auto}
 /* o Mover para: o mesmo que arrastar o cartão, para quem não arrasta (teclado, celular) */
 .e-mover{position:relative}
 .e-mover>summary{list-style:none;cursor:pointer}
 .e-mover>summary::-webkit-details-marker{display:none}
-.e-mover-menu{position:absolute;z-index:5;top:calc(100% + 4px);left:0;min-width:220px;display:grid;padding:6px;
+/* o menu abre para o lado em que cabe (`EtmCasos.ladoDoMenu`, 05/12/2026: passava da largura e fazia rolagem para os
+   lados); `--dir` = preso à direita do botão */
+.e-mover-menu{position:absolute;z-index:5;top:calc(100% + 4px);left:0;min-width:min(220px,calc(100vw - 32px));display:grid;
+  padding:6px;max-width:calc(100vw - 32px);box-sizing:border-box;
   border:1px solid var(--linha-forte);border-radius:var(--raio-md);background:var(--superficie);box-shadow:0 8px 24px var(--sombra)}
 .e-mover-menu button{display:grid;gap:2px;text-align:left;padding:8px 10px;border:0;border-radius:8px;background:transparent;
   color:var(--tinta);font:inherit;font-size:13px;cursor:pointer}
 .e-mover-menu button:hover,.e-mover-menu button:focus-visible{background:var(--superficie-2);outline:none}
 .e-mover-menu small{color:var(--mudo);font-size:11.5px}
+.e-mover-menu--dir{left:auto;right:0}
 /* as OS do caso: a pai e, embaixo dela, as filhas */
 .e-os-arvore{list-style:none;margin:0;padding:0;border:1px solid var(--linha);border-radius:var(--raio-md)}
-.e-os-arvore li{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:8px 12px;
-  border-top:1px solid var(--linha);font-size:13px}
+.e-os-arvore li{position:relative;display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:6px 10px;align-items:center;
+  padding:8px 12px;border-top:1px solid var(--linha);font-size:13px}
+.e-os-arvore li.e-os--menu{padding-right:44px}
 .e-os-arvore li:first-child{border-top:0}
 .e-os-arvore li.e-filha{padding-left:30px}
-.e-os-num{font:600 12.5px var(--font-mono);color:var(--tinta)}
+/* o nº da OS no meio da coluna dele, na horizontal e na vertical (as duas linhas: a OS e as ações; 05/12/2026) */
+.e-os-num{grid-row:1 / span 2;align-self:center;justify-self:center;text-align:center;font:600 12.5px var(--font-mono);
+  color:var(--tinta)}
 .e-filha .e-os-num::before{content:"└ ";color:var(--mudo)}
 .e-os-desc{color:var(--tinta-2);min-width:0;overflow-wrap:anywhere}
 .e-os-desc small{display:block;color:var(--mudo);font-size:11.5px}
+/* "OS pai" à esquerda e "de quem pediu para o responsável" à direita, em pouco contraste (05/12/2026) */
+.e-os-desc .e-os-sub{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px}
+.e-os-sub>span:first-child{font-weight:600}
+.e-os-de{color:var(--mudo);font-weight:400;min-width:0;overflow-wrap:anywhere}
+/* o menu de três pontos da OS pai (o Desligar do caso, 05/12/2026): no canto de cima, aparece ao passar o mouse e no
+   foco do teclado; na tela de toque (sem hover), sempre */
+.e-os-menu{position:absolute;top:6px;right:8px}
+.e-os-mais{display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid transparent;border-radius:8px;
+  background:transparent;color:var(--mudo);font-size:16px;cursor:pointer;opacity:0}
+.e-os-arvore li:hover .e-os-mais,.e-os-arvore li:focus-within .e-os-mais,.e-os-mais[aria-expanded="true"]{opacity:1}
+.e-os-mais:hover,.e-os-mais:focus-visible,.e-os-mais[aria-expanded="true"]{color:var(--tinta);background:var(--superficie-2);
+  border-color:var(--linha);outline:none}
+@media (hover:none){.e-os-mais{opacity:1}}
+.e-os-lista{position:absolute;z-index:6;top:calc(100% + 4px);right:0;display:grid;min-width:180px;padding:6px;
+  border:1px solid var(--linha-forte);border-radius:var(--raio-md);background:var(--superficie);box-shadow:0 8px 24px var(--sombra)}
+.e-os-lista[hidden]{display:none}
+.e-os-lista button{display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;border-radius:8px;background:transparent;
+  color:var(--tinta);font:inherit;font-size:13px;text-align:left;white-space:nowrap;cursor:pointer}
+.e-os-lista button:hover,.e-os-lista button:focus-visible{background:var(--superficie-2);outline:none}
+/* na tela estreita (a 375 px a coluna do título ficava com ~95 px e partia "comunicação" no meio): o status desce para
+   baixo do título, e o título ganha a largura */
+@media (max-width:480px){
+  .e-os-arvore li{grid-template-columns:72px minmax(0,1fr)}
+  .e-os-arvore li.e-filha{padding-left:18px}
+  .e-os-num{grid-row:1 / span 3}
+  .e-os-arvore li>.q-st{grid-column:2;justify-self:start}
+  .e-os-acoes{grid-column:2}
+}
 .e-os-acoes{grid-column:2 / -1;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .gc-btn.e-mini{padding:4px 10px;font-size:12px;text-decoration:none}
 /* a linha do tempo por ciclo: o ciclo de agora em cima; os passados mais apagados; o "Voltou em" na cor da volta */
@@ -94,19 +142,30 @@
 .e-voltou{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:12px;font-weight:600;color:var(--severo)}
 .e-tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--linha-forte)}
 .e-tl li{position:relative;padding:0 0 12px 12px}
-.e-tl li::before{content:"";position:absolute;left:-19px;top:5px;width:8px;height:8px;border-radius:50%;
+/* a bolinha é um <span> com nome (05/12/2026: title e aria-label dizem o que ela é), no lugar do ::before */
+.e-tl-p{position:absolute;left:-19px;top:5px;width:8px;height:8px;border-radius:50%;
   background:var(--superficie);border:2px solid var(--mudo)}
-.e-tl li.e-tl--robo::before{border-color:var(--info)}
-.e-tl li.e-tl--os::before{border-color:var(--verde)}
-.e-tl li.e-tl--fim::before{border-color:var(--ok);background:var(--ok)}
-.e-tl li.e-tl--volta::before{border-color:var(--severo);background:var(--severo)}
-.e-tl li.e-tl--dem::before{border-color:var(--alerta)}
-.e-tl-q{font-size:11.5px;color:var(--mudo)}
-.e-tl-q b{color:var(--tinta-2);font-weight:600}
+.e-tl li.e-tl--robo .e-tl-p{border-color:var(--info)}
+.e-tl li.e-tl--os .e-tl-p{border-color:var(--verde)}
+.e-tl li.e-tl--fim .e-tl-p{border-color:var(--ok);background:var(--ok)}
+.e-tl li.e-tl--volta .e-tl-p{border-color:var(--severo);background:var(--severo)}
+.e-tl li.e-tl--dem .e-tl-p{border-color:var(--alerta)}
+/* a data na frente (05/12/2026): "DD/MM HH:MM · quem · o que fez"; na OS do Fracttal, "· OS N · título" e o status à
+   direita em pouco contraste, que desce para baixo quando não cabe (e sempre na tela estreita) */
+.e-tl-q{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;font-size:11.5px;
+  color:var(--mudo)}
+.e-tl-o{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;color:var(--tinta-2)}
+.e-tl-q b{color:var(--tinta);font-weight:600}
+.e-tl-st{flex:0 0 auto;color:var(--mudo);font-size:11px}
 .e-tl-x{font-size:13px;color:var(--tinta);margin-top:1px;overflow-wrap:anywhere;white-space:pre-wrap}
+@media (max-width:480px){.e-tl-st{flex-basis:100%}}
 /* o comentário e os campos (os da gaveta e os das janelas) */
-.e-comentar{display:grid;gap:8px;margin:6px 0 10px}
-.e-comentar .gc-btn{justify-self:end}
+.e-comentar{display:grid;gap:8px;margin:6px 0 10px;padding-bottom:12px;border-bottom:1px solid var(--linha)}
+.e-comentar .e-campo[hidden]{display:none}
+/* a ajuda à esquerda e o Comentar à direita (05/12/2026: "o comentário entra no topo da linha do tempo") */
+.e-comentar-pe{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+.e-ajuda{margin:0;font-size:12px;color:var(--mudo)}
+.e-comentar-pe .gc-btn{margin-left:auto}
 .e-campo{display:flex;flex-direction:column;gap:4px;min-width:0}
 .e-campo>span{font:700 10.5px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo)}
 .e-campo .gc-campo{width:100%;box-sizing:border-box}

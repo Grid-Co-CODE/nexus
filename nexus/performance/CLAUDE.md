@@ -286,8 +286,8 @@ dos livros antigos não mudaram (`nexus_engenharia_etm` fica). Nenhum `.py` impo
 | `filhas.py` | a cópia das filhas das OS pai dos casos e das OS ligadas à mão |
 | `retrato.py` | o retrato da hora: o livro, as duas cópias e o cadastro, juntados pelo `montar`; o que a tela, a gaveta, as ações e a página da OS leem (uma conta só, as quatro nunca discordam) |
 | `acoes.py` | as ações das pessoas (`executar`, `apontar`): decidem sobre o livro relido dentro da trava |
-| `vista.py` | PURO: o cartão, as colunas, o parecer, a conta, os filtros, a gaveta e as ações de cada pessoa |
-| `linha_do_tempo.py` | a linha do tempo da gaveta: os passos do caso e quatro fontes lidas no clique |
+| `vista.py` | PURO: o cartão, as colunas, o parecer, a conta, os filtros, a gaveta (com o de/para de cada OS e o problema escrito) e as ações de cada pessoa |
+| `linha_do_tempo.py` | a linha do tempo da gaveta: os passos do caso (menos os da virada, que não se desenham) e quatro fontes lidas no clique |
 | `virada.py` | a virada (dia 1): `planejar` (puro), `planilha` (o ensaio), `ja_rodou`, `gravar` e `conferir`; a linha de comando é `ferramentas/etm_virada.py` |
 | `analise.py` | PURO e fora dos casos (04/12/2026): a aba Análise, a planilha de análise de ETM da Engenharia. `ler` o arquivo que a pessoa traz, `analisar` (as regras da planilha, a faixa física, o parecer e o CSV); não grava nada nem vai à rede. As regras e os casos: `nexus/torres/performance/CLAUDE.md`, seção "ETMs › Análise" |
 
@@ -327,6 +327,10 @@ novo vale para todos, em todas as gavetas. 1 linha = 1 diagnóstico (`id`, `nome
   recusado, para o erro de digitação não virar diagnóstico para sempre. Até 60 caracteres (`NOME_MAX`).
 - **Ler**: `ler()` guarda 60 s; a falha devolve a última boa com o `erro` (a tela diz e segue); cada pedido ao banco tem
   no máximo 8 s (`PRAZO_S`).
+- **O problema escrito** (05/12/2026): o evento `problema` leva o texto (só cifrado) que quem age escreveu no lugar do
+  título da OS; na dobra vale no caso em andamento (Sugerido a Em conferência) e o último do ciclo é o `problema_id`
+  dele (não muda o estado; o que cai depois do resolvido soma `ignorados`). A `vista.problema` dá o escrito, senão o
+  texto do apontado; a frase do cartão e da gaveta e a observação do Criar OS usam essa ordem.
 - **Os passos automáticos não são gravados**: a OS nova, a 1ª filha e a conclusão das OS pai saem a cada leitura das
   cópias do Fracttal, com a hora delas. Gravá-los faria duas máquinas do Nexus duplicarem ou sobrescreverem o mesmo
   passo; por isso o `casos.montar` é puro (o mesmo livro e as mesmas cópias dão sempre os mesmos casos).

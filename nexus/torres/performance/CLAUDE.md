@@ -363,8 +363,8 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   (`vista.DIAS_RESOLVIDO`); no pé do Sugerido, "N descartados em 30 dias · ver na lista". O aberto há mais tempo em cima (no
   Resolvido, o mais novo); 4 cartões por vez e a coluna rola.
 - **O cartão** (o do Quadro, 112 px, sem botão): a OS pai mais recente ("Sem OS"), o sinal em palavra (sem robô: Apontado,
-  Em OS, Sem OS, Normal), a regra e "Voltou N×", a usina e o cliente, a frase (o texto de quem apontou, senão o título da
-  OS pai), a ETM, "N OS", o responsável e há quanto tempo o caso está aberto (`aberto_em` do ciclo; no migrado, a OS
+  Em OS, Sem OS, Normal), a regra e "Voltou N×", a usina e o cliente, a frase (o problema escrito, senão o texto de quem
+  apontou, senão o título da OS pai: `vista._frase`), a ETM, "N OS", o responsável e há quanto tempo o caso está aberto (`aberto_em` do ciclo; no migrado, a OS
   mais antiga dele), vermelho a partir de 30 dias (`vista.DIAS_VERMELHO`); no Resolvido, "em dd/mm" do resolvido, e no
   Descartado, a idade do descarte. Não é o tempo na coluna (I3/R28 da revisão final, 04/12/2026): contado da coluna,
   todo caso migrado dizia "hoje" no dia da virada e nada ficava vermelho. O "N entraram hoje" segue o dia em que o caso
@@ -376,14 +376,38 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
 ### A gaveta e as janelas
 
 - **A gaveta** é a `q-det` do Quadro: `GET /t/performance/etm/caso/<id>` devolve o JSON (`vista.gaveta`): as etiquetas,
-  os `q-fatos` (Estado, ETM, OS, Responsável, Aberto há / Resolvido em), as ações que ESTA pessoa pode NESTE estado,
-  "OS do caso" (as pai com as filhas embaixo, o status do Fracttal, o link para a página da OS e o Concluir no Fracttal
-  da pai aberta), a caixa Comentar em e a linha do tempo por ciclo. `?caso=<id>` na tela abre a gaveta ao carregar (é o
+  os `q-fatos` (Estado, ETM, OS, Responsável, Aberto há / Resolvido em; o conteúdo no meio da célula, na horizontal e
+  na vertical, `e-fatos`, Levi 05/12/2026), as ações que ESTA pessoa pode NESTE estado, o problema, "OS do caso" (as pai
+  com as filhas embaixo, o status do Fracttal, o link para a página da OS e o Concluir no Fracttal da pai aberta), a
+  caixa do comentário e a linha do tempo por ciclo.
+- **O problema editável** (decisão do Levi, 05/12/2026: "O problema" mostrava o título da OS, "Teste dos sensores...",
+  que não é o problema): quem age no caso em andamento (Sugerido, Aberto, Em tratamento, Em conferência; a ação
+  `problema`) tem o lápis (`ph-pencil-simple`) ao lado do título; ele abre um campo de uma linha (até 120 caracteres,
+  `acoes.PROBLEMA_MAX`) com Cancelar e Salvar, Enter salva e Esc cancela sem fechar a gaveta. Grava o evento `problema`
+  (o texto só cifrado). O escrito vale no lugar do derivado na gaveta, no cartão do Quadro, na Lista e na observação do
+  Criar OS (`vista.problema`: o escrito, senão o texto de quem apontou; o título da OS só entra na frase quando não há
+  nenhum dos dois). O campo começa no problema escrito ou apontado, nunca no título da OS. O título é "O que foi
+  apontado" só quando o que aparece é o texto de quem apontou; senão, "O problema". O mesmo texto de agora é recusado
+  ("O problema do caso já é esse.").
+- **A lista de OS** (Levi, 05/12/2026): o "OS N" no meio da sua coluna, na horizontal e na vertical; ao lado do "OS
+  pai"/"OS filha", à direita e em pouco contraste, "de <quem pediu> para <responsável>" (`vista._de_para`: quem pediu é
+  o `solicitante`, o `requested_by`, e sem ele o `criado_por`; o responsável é o `responsavel` da cópia de ETM e, nas
+  filhas e ligadas, o `pessoa` do `_cartao`; o lado que falta não aparece, sem os dois nada). O **Desligar do caso** saiu
+  da linha para o menu de três pontos (`ph-dots-three-vertical`) no canto de cima da OS pai: aparece ao passar o mouse
+  e no foco do teclado, e sempre na tela de toque (`@media (hover:none)`); é o padrão disclosure (botão com
+  `aria-label` e `aria-expanded`), fecha com Esc (o foco volta ao botão e a gaveta fica aberta) e com o clique fora; só
+  para quem pode desligar.
+- **Nada passa da largura** (Levi, 05/12/2026: o Mover para fazia rolagem para os lados): o menu do Mover abre para o
+  lado em que cabe (`EtmCasos.ladoDoMenu`: à direita do botão quando cabe, senão à esquerda, e sem lugar nos dois lados
+  preso à esquerda com a largura que sobra); a barra de ações quebra linha; na tela estreita (até 480 px) o status da OS
+  desce para baixo do título. Conferido no Edge sem janela a 1366 e a 375 px: 0 px de rolagem lateral na gaveta, com o
+  Mover aberto. `?caso=<id>` na tela abre a gaveta ao carregar (é o
   link "Abrir o caso" da página da OS). `?linha=0` devolve sem a linha do tempo: o arrastar que abre a janela do
   Confirmar ou do Resolver só precisa do caso e não paga as quatro fontes. A gaveta não lê o Fracttal.
 - **As ações** (`POST` no mesmo endereço, JSON `{"acao", ...}`, `acoes.executar`): `confirmar` (modo `abrir`, `ligar`
   ou `sem`), `ligar_os` (Ligar outra OS, pelo nº), `desligar_os` (desfaz um engano), `etm` (a ETM do ciclo), `diagnostico`
-  (do ciclo: `diagnostico_id` da lista ou `{"nome", "novo": true}` para criar), `comentar`, `resolver`, `reabrir` e `mover`. Cada ação decide sobre o
+  (do ciclo: `diagnostico_id` da lista ou `{"nome", "novo": true}` para criar), `comentar`, `resolver`, `reabrir`, `mover`
+  e `problema` (o texto do problema, 05/12/2026). Cada ação decide sobre o
   estado FRESCO (o livro relido dentro da trava): a que não vale mais recusa sem gravar (o 2º Reabrir de um duplo clique
   acha o caso já em Aberto). O arrastar que partiu de uma coluna que o caso já deixou é 409 ("a página vai recarregar");
   o 409 com `janela` abre o Confirmar ou o Resolver. O 409 na escrita é a ÚNICA defesa contra a página velha: aceito, o
@@ -405,6 +429,10 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   pede um diagnóstico e um comentário." (`acoes.DIAG_RESOLVER`, a mesma frase no `EtmCasos.dadosDoResolver`). O
   diagnóstico novo ou trocado na janela grava o `diagnostico` e o `resolvido` no MESMO `gravar_com_catalogo`. Soltar o
   cartão no Resolvido abre a mesma janela, e o POST direto sem diagnóstico (caso sem um) é recusado pelo servidor.
+- **O comentário** fica entre o título "Linha do tempo" e os blocos (Ciclo N, Antes dos casos), com a linha de ajuda "O
+  comentário entra no topo da linha do tempo." (Levi, 05/12/2026). O campo **Comentar em** só aparece com OS para
+  escolher (`EtmCasos.pedeOndeComentar`); com a única opção "O caso (sem OS)", fica só a caixa, e o comentário vai ao
+  caso (`EtmCasos.alvoDoComentario`).
 - **Comentar em**: "O caso (sem OS)" primeiro (vai ao livro dos casos) e cada OS do ciclo para quem comenta na página da
   OS (`_quem_pode_na_os`: nota da OS no Fracttal + `nexus_engenharia_os`, o caminho de sempre).
 - **A Nova demanda** (25/11/2026, Levi: "alguém da performance poder passar para outra pessoa da performance"): a da
@@ -420,7 +448,8 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
 
 O analista e o analista de ETM são **todo o setor Performance** (Levi, 03/12/2026: "Todo o setor Performance"): os mesmos
 botões. Quem age é o `_quem_pode_etm` (o setor Performance e o administrador): Confirmar, Ligar e Desligar OS, a ETM,
-Diagnóstico, Resolver, Reabrir, mover (arrastar ou Mover para), Abrir a OS pai, Criar OS filha e Concluir no Fracttal.
+Diagnóstico (e adicionar um diagnóstico novo), Resolver, Reabrir, mover (arrastar ou Mover para), escrever o problema,
+Abrir a OS pai, Criar OS filha e Concluir no Fracttal.
 Todos os outros com a tela (Performance › ETMs marcada em Base › Acessos) **leem, comentam no caso, apontam e pedem**; o
 cartão não arrasta e o POST das outras ações responde 403 ("Só o setor Performance mexe no caso.") antes de qualquer
 leitura. Comentar, apontar e pedir exigem a pessoa do login: o administrador da senha age nos casos, mas não comenta nem
@@ -466,8 +495,20 @@ avulsos da usina de 26/11, `nexus_performance_etm`) e `demandas` (as da Caixa qu
 (`erros`), e conta o texto cuja cifra não abriu (`ilegiveis`). O "Finalizado pela Performance: " de um comentário (o
 `COMENTARIO_FIM`, que a conferência automática antiga gravava e grava onde ligada) vira "Finalizada pela Performance" na linha. Até 03/12/2026
 isso era o "Chat da usina".
-No ciclo 0 ("Antes dos casos"), a OS **criada e cancelada** vira uma linha só, "OS N criada às HH:MM (ou em DD/MM) e
-cancelada no Fracttal", na hora da cancelada (`_antes_enxuto`). Levi, 04/12/2026, na gaveta da Marialva: três OS de teste
+**A data na frente** (decisão do Levi, 05/12/2026): o passo da OS do Fracttal é "DD/MM HH:MM · OS N · <título da OS>",
+com o status (`status`: "criada", "concluída", "cancelada", "criada às HH:MM e cancelada", "filha criada") à direita em
+pouco contraste, que desce para baixo quando não cabe (sempre a até 480 px); o "Fracttal" saiu do "quem" (o status já diz
+de onde veio), e a filha leva "Filha da OS N" embaixo. Os outros passos: "DD/MM HH:MM · <quem> · <o que fez>" e o texto
+embaixo. O `problema` é "mudou o problema para: <texto>", sem texto embaixo. **A virada não aparece** (Levi, 05/12/2026:
+"Que porra é essa virada aí? [...] não tem porque tá aí."): os passos com origem "migracao" (o `migracao` e os
+`os_ligada` dela) não são desenhados (`_da_virada`); seguem no livro e na dobra, e o ciclo que só tinha a virada diz "Nada
+neste ciclo.". **Cada bolinha diz o que é**: é um `<span class="e-tl-p">` com `title` e `aria-label`
+(`EtmCasos.nomeDoPonto`, pelo `tipo`: "OS criada", "OS concluída", "OS cancelada", "OS criada e cancelada", "OS filha
+criada", "Comentário", "Comentário na OS", "Mudança de estado", "Diagnóstico", "Caso resolvido", "Problema editado"...;
+o tipo desconhecido é "Passo do caso"). As cores seguem o `PONTO`: verde vazado = OS, verde cheio = fim (OS concluída
+ou cancelada, caso resolvido), laranja = voltou, amarelo = demanda, azul = robô, cinza = o resto.
+No ciclo 0 ("Antes dos casos"), a OS **criada e cancelada** vira uma linha só, com o status "criada às HH:MM (ou em
+DD/MM) e cancelada", na hora da cancelada (`_antes_enxuto`). Levi, 04/12/2026, na gaveta da Marialva: três OS de teste
 abertas e canceladas no Fracttal em 24/06 ("ACONTECE ISSO ISSO ISSO" no título) ocupavam seis linhas; ele escolheu juntar,
 não esconder. Dentro de um ciclo não se junta: ali a cancelada é passo do caso.
 
@@ -561,7 +602,8 @@ novo vai ao caso; os de antes seguem na linha do tempo) e `POST /etm/os/<nº>/ma
 tests/test_performance_etm_casos_mover.py tests/test_performance_etm_casos_filhas.py
 tests/test_performance_etm_casos_acoes.py tests/test_performance_etm_casos_virada.py
 tests/test_performance_etm_casos_vista.py tests/test_performance_etm_casos_tela.py
-tests/test_performance_etm_casos_gaveta.py tests/test_performance_etm_casos_pagina_os.py tests/test_performance_etm.py
+tests/test_performance_etm_casos_gaveta.py tests/test_performance_etm_casos_pagina_os.py
+tests/test_performance_etm_casos_diagnosticos.py tests/test_performance_etm_casos_problema.py tests/test_performance_etm.py
 tests/test_performance_etm_comentario_avulso_26_11.py tests/test_performance_etm_conferencia_25_11.py
 tests/test_performance_etm_pasta_03_12.py tests/test_oscreator_tradicional_observacao_etm.py
 tests/test_engenharia_etm.py tests/test_engenharia_etm_historico.py tests/test_engenharia_etm_chamados_13_11.py`

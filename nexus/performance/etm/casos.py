@@ -35,6 +35,7 @@ class Ciclo:
     resolvido_por: str = ""                # "pessoa" / "migracao"
     posto_em_conferencia_em: datetime | None = None
     apontado_id: str = ""                  # o `id` do 1º `apontado` do ciclo (a frase do cartão)
+    problema_id: str = ""                  # o `id` do último `problema` do ciclo (o escrito vence o apontado e a OS)
     passos: list[dict] = field(default_factory=list)
 
 
@@ -360,6 +361,12 @@ class _Dobra:
             vale = est == "res"
             if vale:
                 self._ciclo_novo(uid, q, "pessoa", "abe")
+        elif t == "problema":
+            # o problema escrito à mão (Levi, 05/12/2026: "O problema" mostrava o título da OS, que não é o problema):
+            # o último do ciclo vale; não muda o estado
+            vale = est in ANDAMENTO
+            if vale:
+                cic.problema_id = _txt(e.get("id"))
         elif t == "movido":
             # à mão vale sempre entre os três do meio (I2/R27): o `estado_de` gravado é o que a página viu, e a escrita já
             # conferiu que era o do livro naquele instante; se a dobra de agora diz outro, foi um fato do Fracttal que

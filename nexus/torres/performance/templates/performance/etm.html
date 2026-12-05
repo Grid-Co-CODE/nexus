@@ -244,15 +244,20 @@
   <div class="q-det-corpo">
     <div class="q-det-acoes"><button type="button" data-det-fechar aria-label="Fechar o caso"><i class="ph ph-x" aria-hidden="true"></i></button></div>
     <div data-det-corpo></div>
+    {# Levi, 05/12/2026: onde a linha do tempo está fica claro (o título, a caixa do comentário e, logo abaixo, os blocos);
+       o "Comentar em" só aparece com OS para escolher (o etm-casos.js esconde o [data-com-em]) #}
     <section class="e-g-linha-tempo" data-det-linha hidden>
       <h3>Linha do tempo</h3>
       <div class="e-comentar" data-det-comentar hidden>
-        <label class="e-campo"><span>Comentar em</span>
+        <label class="e-campo" data-com-em><span>Comentar em</span>
           <input class="gc-campo" id="e-com-em" data-lista="etm-l-vazia" placeholder="Digite ou escolha" autocomplete="off"></label>
         <label class="e-campo"><span>Comentário</span>
-          <textarea class="gc-campo" id="e-com-txt" rows="3" maxlength="2000" placeholder="O comentário na OS vai também para a nota dela no Fracttal"></textarea></label>
+          <textarea class="gc-campo" id="e-com-txt" rows="3" maxlength="2000" aria-describedby="e-com-ajuda" placeholder="O comentário na OS vai também para a nota dela no Fracttal"></textarea></label>
         <p class="e-msg" id="e-com-msg" role="status" hidden></p>
-        <button class="gc-btn gc-btn--primario" type="button" id="e-com-ok">Comentar</button>
+        <div class="e-comentar-pe">
+          <p class="e-ajuda" id="e-com-ajuda">O comentário entra no topo da linha do tempo.</p>
+          <button class="gc-btn gc-btn--primario" type="button" id="e-com-ok">Comentar</button>
+        </div>
       </div>
       <p class="pcm-conta e-nota" data-det-erros role="status" hidden></p>
       <div data-det-tl></div>

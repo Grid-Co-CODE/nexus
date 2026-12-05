@@ -32,7 +32,8 @@ from .casos import ANDAMENTO, MAO, _folio, _inteiro, montar
 from .fluxo import ESTADOS, NOME, mover_para
 from .retrato import _no_ciclo
 
-ACOES = ("confirmar", "ligar_os", "desligar_os", "etm", "diagnostico", "comentar", "resolver", "reabrir", "mover")
+ACOES = ("confirmar", "ligar_os", "desligar_os", "etm", "diagnostico", "comentar", "resolver", "reabrir", "mover",
+         "problema")
 MODOS = ("abrir", "ligar", "sem")
 SO_O_SETOR = "Só o setor Performance mexe no caso."
 LENDO = "A leitura do Fracttal ainda não terminou: tente em 1 minuto."
@@ -46,6 +47,8 @@ NAO_RES = "O caso não está resolvido"
 # vem preenchida com o diagnóstico do caso; sem nenhum, recusa com esta frase)
 DIAG_RESOLVER = "Escolha o diagnóstico: o Resolver pede um diagnóstico e um comentário."
 SEM_TEXTO_RESOLVER = "Escreva o que resolveu o caso: o Resolver pede um diagnóstico e um comentário."
+# o problema escrito (Levi, 05/12/2026): uma linha, o tamanho de um título (cabe no cartão e na lista)
+PROBLEMA_MAX = 120
 
 
 class Conflito(AC.Recusada):
@@ -175,11 +178,14 @@ class _Vez:
     def usina(self) -> str:
         return self.r.usina(self.caso.usina_id)["usina"]
 
-    def frase(self) -> str:
-        """O texto do apontado do ciclo (a observação do Criar OS)."""
-        aid = self.caso.atual.apontado_id
-        e = next((x for x in self.eventos if str(x.get("id")) == aid), None) if aid else None
+    def _texto_do(self, eid: str) -> str:
+        e = next((x for x in self.eventos if str(x.get("id")) == eid), None) if eid else None
         return (livro.abrir(self.cofre, e).get("texto") or "") if e else ""
+
+    def frase(self) -> str:
+        """O problema do ciclo (a observação do Criar OS): o escrito (`problema`, 05/12/2026), senão o texto do
+        apontado."""
+        return self._texto_do(self.caso.atual.problema_id) or self._texto_do(self.caso.atual.apontado_id)
 
 
 def _reler_a_ligada(r, folio: str, os_: dict) -> None:
@@ -340,6 +346,23 @@ def _resolver(r, dados):
     return regra
 
 
+def _problema(r, dados):
+    """O problema do caso escrito por quem age (Levi, 05/12/2026: "O problema" mostrava o título da OS, "Teste dos
+    sensores...", que não é o problema). Uma linha, até `PROBLEMA_MAX`; o mesmo texto de agora não grava de novo."""
+    t = " ".join(str(dados.get("texto") or "").split())
+    if not t:
+        raise AC.Recusada("Escreva o problema antes de salvar.")
+    if len(t) > PROBLEMA_MAX:
+        raise AC.Recusada(f"Até {PROBLEMA_MAX} caracteres no problema: o texto tem {len(t)}.")
+
+    def regra(v):
+        _so_em(v.caso, ANDAMENTO, NAO_ANDAMENTO)
+        if t == v.frase():
+            raise AC.Recusada("O problema do caso já é esse.")
+        return [v.linha("problema", texto=t)], "Problema salvo.", None
+    return regra
+
+
 def _reabrir(r, dados):
     texto = _texto(dados.get("texto"), False, "")
 
@@ -380,7 +403,7 @@ def _mover(r, dados):
 
 _PREPARA = {"confirmar": _confirmar, "ligar_os": _ligar_os, "desligar_os": _desligar_os, "etm": _etm,
             "diagnostico": _diagnostico, "comentar": _comentar, "resolver": _resolver, "reabrir": _reabrir,
-            "mover": _mover}
+            "mover": _mover, "problema": _problema}
 
 
 def executar(caso_id: str, acao: str, dados: dict, usuario, pode_agir: bool) -> dict:

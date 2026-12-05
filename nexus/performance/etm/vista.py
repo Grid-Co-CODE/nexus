@@ -96,13 +96,23 @@ def _sinal(cic) -> tuple[str, str]:
     return ("ale", "Em OS") if cic.pais else ("info", "Sem OS")
 
 
+def _texto_do(textos: dict, eid: str) -> str:
+    return str((textos.get(eid) or {}).get("texto") or "").strip() if eid else ""
+
+
+def problema(cic, textos: dict) -> str:
+    """O problema que uma pessoa escreveu no ciclo: o `problema` (05/12/2026), senão o texto de quem apontou; "" sem
+    nenhum (o título da OS não é o problema: é o derivado, que só a `_frase` usa)."""
+    return _texto_do(textos, cic.problema_id) or _texto_do(textos, cic.apontado_id)
+
+
 def _frase(cic, pai: dict, textos: dict) -> str:
     if cic.estado == "res":
         quando = _dd_mm(cic.resolvido_em or cic.mudou_em)
         return (f"Resolvido em {quando} (antes dos casos)" if cic.resolvido_por == "migracao"
                 else f"Resolvido em {quando} pelo analista")
-    texto = str((textos.get(cic.apontado_id) or {}).get("texto") or "").strip() if cic.apontado_id else ""
-    return texto or str(pai.get("titulo") or "").strip() or "Sem OS no ciclo"
+    # o problema escrito vale no lugar do derivado, no cartão, na lista e na gaveta (Levi, 05/12/2026)
+    return problema(cic, textos) or str(pai.get("titulo") or "").strip() or "Sem OS no ciclo"
 
 
 def cartao(caso, r, textos: dict, hoje: date) -> dict:
@@ -294,9 +304,21 @@ def acoes_da_pessoa(estado: str, pais: list, etms: list[str], etms_do_ciclo: lis
             out += ["diagnostico", "resolver", "mover"]
         elif estado == "res":
             out.append("reabrir")
+        if estado in ("sug", "abe", "tra", "con"):
+            out.append("problema")          # o lápis do "O problema" (05/12/2026), no caso em andamento
     if pessoa:
         out.append("comentar")
     return out
+
+
+def _de_para(o: dict) -> tuple[str, str]:
+    """(quem pediu, o responsável) da OS, para o "de X para Y" da lista de OS da gaveta (Levi, 05/12/2026). Quem pediu é
+    o `solicitante` (o `requested_by` do Fracttal) e, sem ele, o `criado_por` (`created_by`); o responsável é o
+    `responsavel` da cópia de ETM e, nas filhas e nas ligadas (o `os_equipe._cartao`), o `pessoa` (os dois são o
+    `personnel_description`). O que falta fica "" e a gaveta não mostra: sem dado não se inventa."""
+    def uma(v):
+        return " ".join(str(v or "").split())
+    return uma(o.get("solicitante")) or uma(o.get("criado_por")), uma(o.get("responsavel")) or uma(o.get("pessoa"))
 
 
 def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool, comenta_os: bool) -> dict:
@@ -334,9 +356,10 @@ def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool, comen
     def os_(f: str, pai: bool) -> dict:
         o = r.oss.get(f) or {}
         wid = wid_da_os(r, f)
+        de, para = _de_para(o)
         d = {"folio": f, "wid": wid, "status": str(o.get("status") or "").strip(),
              "titulo": str(o.get("titulo") or "").strip(), "url": na_raiz(f"/t/performance/etm/os/{f}"),
-             "concluir": bool(pai and pode and wid and _aberta(o))}
+             "concluir": bool(pai and pode and wid and _aberta(o)), "de": de, "para": para}
         if pai:
             d["filhas"] = [os_(x, False) for x in cic.filhas.get(f) or []]
         return d
@@ -351,8 +374,8 @@ def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool, comen
     etm = _etm_do_caso(cic, etms, r)
     if pode and est in ("abe", "tra", "con") and etm:
         usina = k["usina"]
-        apontado = str((textos.get(cic.apontado_id) or {}).get("texto") or "").strip() if cic.apontado_id else ""
-        criar = {"pai": criar_os_url(etm, f"Caso de ETM · {usina}" + (f": {apontado}" if apontado else "")),
+        escrito = problema(cic, textos)
+        criar = {"pai": criar_os_url(etm, f"Caso de ETM · {usina}" + (f": {escrito}" if escrito else "")),
                  "filha": {o["folio"]: criar_os_url(etm, f"Caso de ETM · {usina} · filha da OS {o['folio']}",
                                                     pai={"wid": o["wid"], "os": o["folio"]})
                            for o in oss if o["wid"] and _aberta(r.oss.get(o["folio"]) or {})}}
@@ -361,4 +384,7 @@ def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool, comen
             "etiquetas": etiquetas, "fatos": fatos, "mal": mal, "etms": etms, "etms_do_ciclo": list(cic.etms),
             "acoes": acoes_da_pessoa(est, cic.pais, etms, cic.etms, pode=pode, pessoa=pessoa),
             "oss": oss, "comentar_em": comentar_em, "diagnosticos": [[i, n] for i, n in r.diagnosticos.items()],
-            "diagnostico": diagnostico, "criar_os": criar}
+            "diagnostico": diagnostico, "criar_os": criar,
+            # o problema que uma pessoa escreveu (o campo do lápis começa nele) e se foi escrito à mão (o título "O
+            # problema" no lugar de "O que foi apontado")
+            "problema": problema(cic, textos), "problema_escrito": bool(_texto_do(textos, cic.problema_id))}

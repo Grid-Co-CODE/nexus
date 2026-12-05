@@ -109,7 +109,8 @@ def test_o_json_da_gaveta_traz_o_caso_as_os_e_o_que_a_pessoa_pode(mesa, cliente)
     assert (ligada["folio"], ligada["status"], ligada["concluir"], ligada["filhas"]) == ("18500", "Concluída", False, [])
     assert pai["url"].endswith("/t/performance/etm/os/18431")
     # quem é do setor (com a pessoa) faz tudo o que o Em tratamento deixa; a Alfa tem uma ETM só: não há "etm"
-    assert g["acoes"] == ["ligar_os", "desligar_os", "diagnostico", "resolver", "mover", "comentar"]
+    # "problema": o lápis do "O problema" (05/12/2026), no caso em andamento
+    assert g["acoes"] == ["ligar_os", "desligar_os", "diagnostico", "resolver", "mover", "problema", "comentar"]
     assert [(c["valor"], c["rotulo"]) for c in g["comentar_em"]] == [
         ("caso", "O caso (sem OS)"), ("501", "OS 18431"), ("601", "OS 18450"), ("777", "OS 18500")]
     assert g["diagnosticos"] == [[1, "Falha de Equipamento"], [2, "Falha de Comunicação"], [3, "Sujidade"], [4, "Outro"]]
@@ -141,7 +142,7 @@ def test_a_gaveta_do_sugerido_e_do_resolvido(mesa, cliente):
     acoes.apontar(2, "Piranômetro coberto de poeira", PESSOA_A)
     livro.limpar()
     g = _gaveta(cliente, 2).get_json()
-    assert g["estado"] == "sug" and g["acoes"] == ["confirmar", "comentar"] and g["etms"] == ["BET200-ESTM1", "BET200-ESTM2"]
+    assert g["estado"] == "sug" and g["acoes"] == ["confirmar", "problema", "comentar"] and g["etms"] == ["BET200-ESTM1", "BET200-ESTM2"]
     assert g["frase"] == "Piranômetro coberto de poeira" and g["oss"] == [] and g["fatos"]["OS"] == "Nenhuma"
     g = _gaveta(cliente, 9).get_json()                  # a usina da virada, resolvida antes dos casos
     assert g["estado"] == "res" and g["acoes"] == ["reabrir", "comentar"]
@@ -202,13 +203,15 @@ def test_linha_do_tempo_por_ciclo_com_o_ciclo_0(mesa, cliente, monkeypatch, app)
     assert [(b["ciclo"], b["rotulo"], b["voltou_em"]) for b in blocos] == [
         (2, "Ciclo 2 · aberto em 28/11", "28/11"), (1, "Ciclo 1 · 25/11 a 26/11", None), (0, "Antes dos casos", None)]
     # o mais novo primeiro, em cada ciclo
-    c2, c1, c0 = ([(p["tipo"], p["titulo"], p["quem"]) for p in b["passos"]] for b in blocos)
-    assert c2 == [("comentario", "comentou no caso", "Pessoa A"), ("reaberto", "reabriu o caso", "alguém")]
-    assert c1 == [("comentario_os", "comentou na OS 18431", "Pessoa B"), ("resolvido", "resolveu o caso", "alguém"),
-                  ("os_criada", "OS 18431 criada no Fracttal", "Fracttal")]
-    assert c0 == [("avulso", "comentou na usina (sem OS)", "Pessoa A"),
-                  ("os_concluida", "OS 18300 concluída no Fracttal", "Fracttal"),
-                  ("os_criada", "OS 18300 criada no Fracttal", "Fracttal")]
+    # Levi, 05/12/2026 (rodada 2): o passo da OS do Fracttal é "data · OS N · título" com o status à direita; o
+    # "Fracttal" saiu do "quem" (o status já diz de onde veio)
+    c2, c1, c0 = ([(p["tipo"], p["titulo"], p["quem"], p["status"]) for p in b["passos"]] for b in blocos)
+    assert c2 == [("comentario", "comentou no caso", "Pessoa A", ""), ("reaberto", "reabriu o caso", "alguém", "")]
+    assert c1 == [("comentario_os", "comentou na OS 18431", "Pessoa B", ""),
+                  ("resolvido", "resolveu o caso", "alguém", ""), ("os_criada", "Corretiva · ETM", "", "criada")]
+    assert c0 == [("avulso", "comentou na usina (sem OS)", "Pessoa A", ""),
+                  ("os_concluida", "ETM sem sinal", "", "concluída"), ("os_criada", "ETM sem sinal", "", "criada")]
+    assert [p["os"] for p in blocos[2]["passos"]] == ["", "18300", "18300"]
     p = blocos[0]["passos"][0]
     assert p["texto"] == "O datalogger reiniciou de novo" and p["quando"] == "29/11 10:00" and p["iso"]
     assert blocos[1]["passos"][0]["texto"] == "Fonte do datalogger trocada" and blocos[1]["passos"][0]["os"] == "18431"
@@ -233,15 +236,75 @@ def test_antes_dos_casos_junta_a_os_criada_e_cancelada_numa_linha():
              passo("os_cancelada", "9000", q(24, 11, 0), 7, "Sem a criada na cópia")]
     blocos = LT.montar(SimpleNamespace(antes=antes, ciclos=[]), {}, {}, hoje=date(2026, 12, 4))
     passos = blocos[0]["passos"]
-    linhas = [(x["tipo"], x["os"], x["titulo"], x["quando"], x["texto"]) for x in passos]
-    assert ("os_cancelada", "8327", "OS 8327 criada às 13:30 e cancelada no Fracttal", "24/06 13:46",
-            "Teste no Fracttal") in linhas
-    assert ("os_cancelada", "8400", "OS 8400 criada em 20/06 e cancelada no Fracttal", "25/06 10:00", "Outra") in linhas
+    linhas = [(x["tipo"], x["os"], x["titulo"], x["quando"], x["status"]) for x in passos]
+    assert ("os_cancelada", "8327", "Teste no Fracttal", "24/06 13:46", "criada às 13:30 e cancelada") in linhas
+    assert ("os_cancelada", "8400", "Outra", "25/06 10:00", "criada em 20/06 e cancelada") in linhas
     assert not [x for x in passos if x["tipo"] == "os_criada" and x["os"] in ("8327", "8400")]
     # a concluída segue com as duas linhas; a cancelada sem a criada (de antes da cópia) segue como era
     assert [x["tipo"] for x in passos if x["os"] == "2181"] == ["os_concluida", "os_criada"]
-    assert [x["titulo"] for x in passos if x["os"] == "9000"] == ["OS 9000 cancelada no Fracttal"]
+    assert [(x["titulo"], x["status"]) for x in passos if x["os"] == "9000"] == [("Sem a criada na cópia", "cancelada")]
     assert len(passos) == 5
+
+
+def test_a_virada_nao_aparece_na_linha_do_tempo_mas_segue_no_livro_e_na_dobra(mesa, cliente):
+    """Levi, 05/12/2026: "Que porra é essa virada aí? [...] não tem porque tá aí." Os passos com origem "migracao" (o "a
+    virada: o caso entrou em X" e os "a virada ligou a OS N", todos na mesma hora) não são desenhados; continuam no livro
+    e na dobra."""
+    mesa["os"] = [OS_ALFA]
+    livro.gravar_com(lambda antes: [ev("migracao", "2026-11-20T03:00:00Z", usina_id=1, estado_para="tra"),
+                                    ev("os_ligada", "2026-11-20T03:00:00Z", usina_id=1, os_folio=18431, os_id=501,
+                                       origem="migracao"),
+                                    ev("comentario", "2026-11-27T10:00", usina_id=1)])
+    livro.limpar()
+    g = _gaveta(cliente, 1).get_json()
+    passos = [p for b in g["linha_do_tempo"] for p in b["passos"]]
+    assert [p["tipo"] for p in passos] == ["comentario", "os_criada"]
+    assert not [p for p in passos if "virada" in p["titulo"].lower() or p["quem"] == "Virada"]
+    # o livro e a dobra seguem com ela: o caso veio da virada em Em tratamento, com a OS ligada
+    assert _tipos(1) == ["migracao", "os_ligada", "comentario"]
+    c = retrato.retrato().casos[1]
+    assert c.estado == "tra" and c.atual.pais == ["18431"] and c.atual.origem == "migracao"
+
+
+def test_a_linha_do_tempo_com_a_data_na_frente_e_a_bolinha_com_nome_no_node():
+    """Levi, 05/12/2026 (rodada 2): cada passo começa pela data; o da OS do Fracttal é "DD/MM HH:MM · OS N · título" com o
+    status à direita, em pouco contraste; os outros, "DD/MM HH:MM · quem · o que fez" e o texto embaixo. Cada bolinha diz
+    o que é (`title` e `aria-label`), pelo tipo do passo."""
+    g = {"linha_do_tempo": [{"ciclo": 1, "rotulo": "Ciclo 1 · aberto em 25/11", "voltou_em": None, "passos": [
+        {"tipo": "comentario", "quando": "27/11 10:00", "quem": "Pessoa A", "titulo": "comentou no caso",
+         "texto": "O datalogger reiniciou", "status": "", "os": "", "url": ""},
+        {"tipo": "os_cancelada", "quando": "26/11 09:16", "quem": "", "titulo": "Teste <b>dos</b> sensores",
+         "texto": "", "status": "criada às 09:00 e cancelada", "os": "18431", "url": ""},
+        {"tipo": "filha_criada", "quando": "26/11 09:00", "quem": "", "titulo": "Troca do piranômetro",
+         "texto": "Filha da OS 18431", "status": "filha criada", "os": "18450", "url": ""},
+        {"tipo": "movido", "quando": "25/11 11:00", "quem": "Pessoa B", "titulo": "moveu de Aberto para Em tratamento",
+         "texto": "", "status": "", "os": "", "url": ""}]}]}
+    script = """
+    require(process.argv[1]);
+    const E = globalThis.EtmCasos, g = JSON.parse(process.argv[2]);
+    const tipos = ["os_criada", "os_concluida", "os_cancelada", "filha_criada", "comentario", "comentario_os", "movido",
+                   "diagnostico", "resolvido", "reaberto", "problema", "demanda", "marca", "avulso", "apontado",
+                   "confirmado", "os_ligada", "os_desligada", "etm_escolhida", "tipo_que_nao_existe"];
+    process.stdout.write(JSON.stringify({linha: E.htmlLinha(g),
+      nomes: tipos.map(t => E.nomeDoPonto({tipo: t, status: ""})),
+      criadaECancelada: E.nomeDoPonto({tipo: "os_cancelada", status: "criada às 09:00 e cancelada"})}));
+    """
+    d = _no_node(script, json.dumps(g))
+    linha = d["linha"]
+    assert d["nomes"][:10] == ["OS criada", "OS concluída", "OS cancelada", "OS filha criada", "Comentário",
+                               "Comentário na OS", "Mudança de estado", "Diagnóstico", "Caso resolvido", "Caso reaberto"]
+    assert all(d["nomes"]) and d["nomes"][-1] == "Passo do caso" and d["criadaECancelada"] == "OS criada e cancelada"
+    # a bolinha é um elemento com nome (o ::before não leva title)
+    assert '<span class="e-tl-p" role="img" title="Comentário" aria-label="Comentário"></span>' in linha
+    assert 'title="OS criada e cancelada" aria-label="OS criada e cancelada"' in linha
+    assert 'title="OS filha criada"' in linha and 'title="Mudança de estado"' in linha
+    # a data na frente; a OS sem o "Fracttal" e com o status à direita; o título da OS escapado
+    assert "27/11 10:00 · <b>Pessoa A</b> · comentou no caso" in linha
+    assert ("26/11 09:16 · <b>OS 18431</b> · Teste &lt;b&gt;dos&lt;/b&gt; sensores</span>"
+            '<span class="e-tl-st">criada às 09:00 e cancelada</span>') in linha
+    assert '<span class="e-tl-st">filha criada</span>' in linha and "Filha da OS 18431" in linha
+    assert "Fracttal" not in linha
+    assert '<div class="e-tl-x">O datalogger reiniciou</div>' in linha
 
 
 def test_fonte_que_falha_vira_erro_e_o_resto_vem(mesa, cliente, monkeypatch):
@@ -537,6 +600,113 @@ def test_a_janela_do_resolver_tem_o_diagnostico_digitavel(mesa, cliente):
     assert 'id="j-resolver-diag"' in jan and 'data-lista="etm-l-vazia"' in jan
     assert 'data-novo="Adicionar «{}» como diagnóstico"' in jan
     assert html.index('id="j-resolver-diag"') < html.index("lista-sugestoes.js")
+
+
+# ── a rodada 2 da gaveta (Levi, 05/12/2026, com prints da tela no ar) ─────────────────────────────────────────────────
+def test_cada_os_diz_de_quem_pediu_para_o_responsavel(mesa, cliente):
+    """"de <quem pediu> para <responsável>": quem pediu é o `solicitante` (o `requested_by`) e, sem ele, o `criado_por`;
+    o responsável é o `responsavel` (o `personnel_description` da cópia de ETM) e, nas filhas e ligadas, o `pessoa` do
+    `_cartao`. Falta um lado, só o outro; faltam os dois, nada (sem dado não se inventa)."""
+    pai = dict(OS_ALFA, solicitante="Pessoa B", criado_por="Pessoa C", responsavel="Pessoa A")
+    filha = dict(FILHA, responsavel="", pessoa="Pessoa B", solicitante="", criado_por="Pessoa A")
+    ligada = dict(OS_ZETA_CONCLUIDA, responsavel="", solicitante="", criado_por="")
+    mesa["os"] = [pai]
+    mesa["filhas"] = {"501": [filha]}
+    mesa["ligadas"] = {"18500": ligada}
+    livro.gravar_com(lambda antes: [ev("os_ligada", "2026-11-25T10:00", usina_id=1, os_folio=18500, os_id=777)])
+    livro.limpar()
+    g = _gaveta(cliente, 1).get_json()
+    p, z = g["oss"]
+    assert (p["de"], p["para"]) == ("Pessoa B", "Pessoa A")
+    assert (p["filhas"][0]["de"], p["filhas"][0]["para"]) == ("Pessoa A", "Pessoa B")
+    assert (z["de"], z["para"]) == ("", "")
+
+
+def test_a_os_no_node_tem_o_de_para_e_o_desligar_no_menu_de_tres_pontos():
+    g = {"usina": "Usina Alfa", "estado": "tra", "fatos": {}, "acoes": ["desligar_os", "comentar"],
+         "criar_os": {"filha": {}}, "oss": [
+             {"folio": "18431", "wid": 501, "status": "Em Processo", "titulo": "Corretiva", "url": "/os/18431",
+              "concluir": False, "de": "Pessoa B", "para": "Pessoa A", "filhas": [
+                  {"folio": "18450", "wid": 601, "status": "Em Processo", "titulo": "Troca", "url": "/os/18450",
+                   "concluir": False, "de": "", "para": "Pessoa B"}]},
+             {"folio": "18500", "wid": 777, "status": "Concluída", "titulo": "Inversor", "url": "/os/18500",
+              "concluir": False, "de": "", "para": "", "filhas": []}]}
+    script = """
+    require(process.argv[1]);
+    const E = globalThis.EtmCasos, g = JSON.parse(process.argv[2]);
+    const fora = Object.assign({}, g, {acoes: ["comentar"]});
+    process.stdout.write(JSON.stringify({dentro: E.htmlGaveta(g, {pessoa: true}), fora: E.htmlGaveta(fora, {pessoa: true})}));
+    """
+    d = _no_node(script, json.dumps(g))
+    h = d["dentro"]
+    assert '<small class="e-os-sub"><span>OS pai</span><span class="e-os-de">de Pessoa B para Pessoa A</span></small>' in h
+    assert '<small class="e-os-sub"><span>OS filha</span><span class="e-os-de">para Pessoa B</span></small>' in h
+    assert '<small class="e-os-sub"><span>OS pai</span></small>' in h            # a 18500, sem dado: nada
+    # o Desligar saiu da linha: no menu de três pontos, acessível (disclosure), só nas pai e só para quem desliga
+    assert h.count('data-os-menu') == 2 and "ph-dots-three-vertical" in h
+    assert ('<button class="e-os-mais" type="button" data-os-menu aria-label="Mais ações da OS 18431" '
+            'aria-expanded="false" aria-controls="e-os-menu-18431">') in h
+    menu = h.split('id="e-os-menu-18431"', 1)[1].split("</span>", 1)[0]
+    assert menu.startswith(" hidden>") and 'data-acao="desligar_os" data-os="18431"' in menu
+    assert "Desligar do caso" in menu
+    acoes = [x.split("</span>", 1)[0] for x in h.split('class="e-os-acoes">')[1:]]
+    assert acoes and not [a for a in acoes if "desligar" in a.lower()]
+    assert "data-os-menu" not in d["fora"] and "desligar_os" not in d["fora"]
+
+
+def test_o_comentar_em_so_aparece_com_os_para_escolher_no_node():
+    script = """
+    require(process.argv[1]);
+    const E = globalThis.EtmCasos;
+    const caso = [{valor: "caso", rotulo: "O caso (sem OS)"}];
+    const comOs = caso.concat([{valor: "501", rotulo: "OS 18431", folio: "18431"}]);
+    process.stdout.write(JSON.stringify({
+      pede: [E.pedeOndeComentar(caso), E.pedeOndeComentar(comOs), E.pedeOndeComentar([])],
+      alvo: [E.alvoDoComentario(caso, ""), E.alvoDoComentario(comOs, " os 18431"), E.alvoDoComentario(comOs, "nada"),
+             E.alvoDoComentario(comOs, "o caso (sem os)")]}));
+    """
+    d = _no_node(script)
+    assert d["pede"] == [False, True, False]
+    assert d["alvo"] == [{"valor": "caso", "rotulo": "O caso (sem OS)"},
+                         {"valor": "501", "rotulo": "OS 18431", "folio": "18431"}, None,
+                         {"valor": "caso", "rotulo": "O caso (sem OS)"}]
+
+
+def test_a_caixa_do_comentario_fica_entre_o_titulo_e_os_blocos_com_a_ajuda(mesa, cliente):
+    html = _como(cliente, PESSOA_A).get(URL).get_data(as_text=True)
+    sec = html.split('class="e-g-linha-tempo"', 1)[1].split("</section>", 1)[0]
+    assert sec.index("<h3>Linha do tempo</h3>") < sec.index('id="e-com-txt"') < sec.index("data-det-tl")
+    assert "O comentário entra no topo da linha do tempo." in sec
+    assert sec.index('id="e-com-txt"') < sec.index("O comentário entra no topo da linha do tempo.") < sec.index("data-det-tl")
+    assert 'data-com-em' in sec and 'aria-describedby="e-com-ajuda"' in sec
+
+
+def test_o_menu_do_mover_cabe_na_gaveta_no_node():
+    """O Mover para passava da largura e fazia rolagem para os lados: o menu abre para a direita do botão quando cabe, para
+    a esquerda quando não cabe, e, sem lugar nos dois lados (375 px), fica preso à esquerda com a largura que sobra."""
+    script = """
+    require(process.argv[1]);
+    const E = globalThis.EtmCasos;
+    process.stdout.write(JSON.stringify([E.ladoDoMenu(300, 420, 220, 0, 560), E.ladoDoMenu(400, 520, 220, 0, 560),
+      E.ladoDoMenu(10, 130, 220, 0, 200), E.ladoDoMenu(100, 200, 220, 20, 360)]));
+    """
+    assert _no_node(script) == [{"lado": "esq", "max": 0}, {"lado": "dir", "max": 0}, {"lado": "esq", "max": 190},
+                                {"lado": "esq", "max": 0}]
+
+
+def test_os_fatos_do_topo_e_o_numero_da_os_centralizados():
+    css = (JS.parent / "etm.css").read_text(encoding="utf-8")
+    script = """
+    require(process.argv[1]);
+    const E = globalThis.EtmCasos;
+    process.stdout.write(JSON.stringify(E.htmlGaveta({usina: "Usina Alfa", fatos: {"Estado": "Aberto"}, acoes: []}, {})));
+    """
+    assert '<div class="q-fatos e-fatos">' in _no_node(script)
+    assert ".e-fatos>div{" in css and "justify-items:center" in css and "align-content:center" in css
+    assert ".e-os-num{" in css and "grid-row:1 / span 2" in css
+    # o menu de três pontos aparece ao passar o mouse e no foco; na tela de toque, sempre
+    assert "@media (hover:none){.e-os-mais{opacity:1}}" in css
+    assert ".e-os-arvore li:hover .e-os-mais" in css and ".e-os-arvore li:focus-within .e-os-mais" in css
 
 
 # browser check, 04/12/2026: a sessão encerrada desenhava a gaveta vazia. A página falsa abaixo roda o etm-casos.js de

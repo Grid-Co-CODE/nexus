@@ -98,9 +98,24 @@
   // ── o desenho da gaveta (texto HTML, puro) ─────────────────────────────────────────────────────────────────────────
   var ORDEM_FATOS = ["Estado", "ETM", "OS", "Responsável", "Aberto há", "Resolvido em"];
   var TOM_DO_SINAL = { crit: 1, sev: 1, ale: 1, info: 1, ok: 1, des: 1 };
-  // o ponto de cada passo na linha do tempo (as cores do mockup): a OS, o fim, a volta, a demanda e o robô
+  // o ponto de cada passo na linha do tempo (as cores do mockup): a OS (verde, vazado), o fim (verde cheio), a volta
+  // (laranja), a demanda (amarelo) e o robô (azul); o resto, o ponto neutro
   var PONTO = { os_criada: "os", filha_criada: "os", os_ligada: "os", os_concluida: "fim", os_cancelada: "fim",
     resolvido: "fim", reaberto: "volta", demanda: "dem", sugerido: "robo", sinal: "robo", migracao: "robo" };
+  /* O nome de cada bolinha (Levi, 05/12/2026: as bolinhas coloridas não diziam o que eram): o `title` e o `aria-label`
+     do ponto, pelo tipo do passo, o mesmo que dá a cor. */
+  var NOME_DO_PONTO = { os_criada: "OS criada", os_concluida: "OS concluída", os_cancelada: "OS cancelada",
+    filha_criada: "OS filha criada", comentario: "Comentário", comentario_os: "Comentário na OS", movido: "Mudança de estado",
+    diagnostico: "Diagnóstico", resolvido: "Caso resolvido", reaberto: "Caso reaberto", problema: "Problema editado",
+    demanda: "Demanda da Caixa de entrada", marca: "Marcação da OS", avulso: "Comentário na usina",
+    apontado: "Problema apontado", confirmado: "Problema confirmado", os_ligada: "OS ligada ao caso",
+    os_desligada: "OS desligada do caso", etm_escolhida: "ETM escolhida", sugerido: "Sugestão do robô",
+    sinal: "Sinal do robô", descartado: "Caso descartado", conferencia_reprovou: "Conferência reprovada" };
+  function nomeDoPonto(p) {
+    // a OS criada e cancelada (o "Antes dos casos" junta as duas numa linha) tem o seu nome
+    if (p.tipo === "os_cancelada" && /^criada/.test(p.status || "")) return "OS criada e cancelada";
+    return NOME_DO_PONTO[p.tipo] || "Passo do caso";
+  }
 
   function tem(g, acao) { return (g.acoes || []).indexOf(acao) >= 0; }
 
@@ -139,21 +154,76 @@
     return b.length ? "<div class=\"e-g-acoes\">" + b.join("") + "</div>" : "";
   }
 
+  /* "de <quem pediu> para <responsável>" (Levi, 05/12/2026): o lado que falta não aparece; sem os dois, nada */
+  function dePara(o) {
+    var partes = [];
+    if (o.de) partes.push("de " + o.de);
+    if (o.para) partes.push("para " + o.para);
+    return partes.join(" ");
+  }
+
+  /* Uma OS do caso: o nº (centralizado na coluna dele), o título com "OS pai"/"OS filha" e o de/para, o status e as
+     ações. O "Desligar do caso" saiu da linha (Levi, 05/12/2026, rodada 2 da gaveta) para o menu de três pontos
+     no canto de cima, que aparece ao passar o mouse e no foco (na tela de toque, sempre): um botão com aria-expanded que
+     mostra a lista (o padrão disclosure; fecha com Esc e com o clique fora). Só nas pai e só para quem pode desligar. */
   function htmlOs(o, g, filha) {
     var st = o.status || "sem leitura";
     var tom = o.status === "Concluída" ? "ok" : (o.status === "Cancelada" || !o.status) ? "des" : "info";
-    var acoes = [link("Abrir a OS", o.url, "pcm-link")];
+    var acoes = [link("Abrir a OS", o.url, "pcm-link")], menu = "";
     if (!filha) {
       var criar = (g.criar_os && g.criar_os.filha) || {};
       if (o.concluir) acoes.push(botao("Concluir no Fracttal", "data-concluir=\"" + esc(o.folio) + "\"", "gc-btn--contorno e-mini"));
       if (criar[o.folio]) acoes.push(link("Criar OS filha", criar[o.folio], "gc-btn gc-btn--contorno e-mini"));
-      if (tem(g, "desligar_os")) acoes.push(botao("Desligar do caso", "data-acao=\"desligar_os\" data-os=\"" + esc(o.folio) + "\"",
-        "gc-btn--fantasma e-mini"));
+      if (tem(g, "desligar_os")) {
+        var id = "e-os-menu-" + esc(o.folio);
+        menu = "<span class=\"e-os-menu\"><button class=\"e-os-mais\" type=\"button\" data-os-menu aria-label=\"Mais ações da OS " +
+          esc(o.folio) + "\" aria-expanded=\"false\" aria-controls=\"" + id + "\"><i class=\"ph ph-dots-three-vertical\" " +
+          "aria-hidden=\"true\"></i></button><span class=\"e-os-lista\" id=\"" + id + "\" hidden><button type=\"button\" " +
+          "data-acao=\"desligar_os\" data-os=\"" + esc(o.folio) + "\"><i class=\"ph ph-link-break\" aria-hidden=\"true\"></i>" +
+          "Desligar do caso</button></span></span>";
+      }
     }
-    return "<li" + (filha ? " class=\"e-filha\"" : "") + "><span class=\"e-os-num\">OS " + esc(o.folio) + "</span>" +
-      "<span class=\"e-os-desc\">" + esc(o.titulo || "Sem o título na cópia do Fracttal") + "<small>" +
-      (filha ? "OS filha" : "OS pai") + "</small></span><span class=\"q-st q-st--" + tom + "\">" + esc(st) + "</span>" +
-      "<span class=\"e-os-acoes\">" + acoes.join("") + "</span></li>";
+    var dp = dePara(o);
+    var classes = (filha ? ["e-filha"] : []).concat(menu ? ["e-os--menu"] : []);
+    return "<li" + (classes.length ? " class=\"" + classes.join(" ") + "\"" : "") + "><span class=\"e-os-num\">OS " +
+      esc(o.folio) + "</span><span class=\"e-os-desc\">" + esc(o.titulo || "Sem o título na cópia do Fracttal") +
+      "<small class=\"e-os-sub\"><span>" + (filha ? "OS filha" : "OS pai") + "</span>" +
+      (dp ? "<span class=\"e-os-de\">" + esc(dp) + "</span>" : "") + "</small></span><span class=\"q-st q-st--" + tom + "\">" +
+      esc(st) + "</span>" + menu + "<span class=\"e-os-acoes\">" + acoes.join("") + "</span></li>";
+  }
+
+  /* O problema (Levi, 05/12/2026: mostrava o título da OS, "Teste dos sensores...", que não é o problema). Quem age no
+     caso edita no lugar: o lápis abre o campo de uma linha (até 120 caracteres, `acoes.PROBLEMA_MAX`) com Salvar e
+     Cancelar; o escrito vale no lugar do derivado. O campo começa no problema que uma pessoa escreveu (`g.problema`: o
+     escrito ou o de quem apontou), nunca no título da OS. */
+  var PROBLEMA_MAX = 120;
+  function htmlProblema(g) {
+    var pode = tem(g, "problema");
+    // "O que foi apontado" só quando o que aparece é o texto de quem apontou (o reaberto sem apontado mostrava o título
+    // da OS com esse nome); o escrito e o derivado são "O problema"
+    var titulo = g.problema && !g.problema_escrito ? "O que foi apontado" : "O problema";
+    var lapis = pode ? "<button class=\"e-lapis\" type=\"button\" data-problema-editar aria-label=\"Editar o problema\" " +
+      "title=\"Editar o problema\" aria-expanded=\"false\" aria-controls=\"e-problema-ed\"><i class=\"ph ph-pencil-simple\" " +
+      "aria-hidden=\"true\"></i></button>" : "";
+    // o título "O problema" já está em cima: o campo leva o nome no aria-label e a regra (uma linha, até 120) embaixo
+    var ed = pode ? "<div class=\"e-problema-ed\" id=\"e-problema-ed\" data-problema-ed hidden><input class=\"gc-campo\" " +
+      "id=\"e-problema-txt\" aria-label=\"O problema do caso\" aria-describedby=\"e-problema-ajuda\" " +
+      "placeholder=\"O que está errado com a ETM\" maxlength=\"" +
+      PROBLEMA_MAX + "\" autocomplete=\"off\" value=\"" + esc(g.problema || "") + "\">" +
+      "<p class=\"e-msg\" role=\"status\" data-problema-msg hidden></p><div class=\"e-problema-bt\"><span class=\"e-ajuda\" " +
+      "id=\"e-problema-ajuda\">Uma linha, até " + PROBLEMA_MAX + " caracteres. Vale no cartão, na lista e aqui.</span>" +
+      botao("Cancelar", "data-problema-cancelar", "gc-btn--fantasma e-mini") +
+      botao("Salvar", "data-problema-salvar", "gc-btn--primario e-mini") + "</div></div>" : "";
+    return "<div class=\"e-g-problema\"><h3>" + titulo + "</h3>" + lapis + "</div><p class=\"e-g-sinal\" data-problema-txt>" +
+      esc(g.frase) + "</p>" + ed;
+  }
+  // o corpo do POST do problema, ou o texto da recusa (as frases do servidor, que confere de novo)
+  function dadosDoProblema(texto, atual) {
+    var t = umaLinha(texto);
+    if (!t) return "Escreva o problema antes de salvar.";
+    if (t.length > PROBLEMA_MAX) return "Até " + PROBLEMA_MAX + " caracteres no problema: o texto tem " + t.length + ".";
+    if (t === umaLinha(atual)) return "O problema do caso já é esse.";
+    return { acao: "problema", texto: t };
   }
 
   /* O corpo da gaveta: o eyebrow, o título, as etiquetas, os fatos, as ações (só as que a pessoa pode, `g.acoes`), o
@@ -177,22 +247,26 @@
       (tem(g, "confirmar") ? " Quem confirma o problema abre a OS pai ou liga uma que já existe." : "") + "</p>";
     return "<p class=\"gc-eyebrow\">Caso de ETM" + (g.cliente ? " · " + esc(g.cliente) : "") + "</p>" +
       "<h2 class=\"q-det-titulo\" id=\"q-det-titulo\">" + esc(g.usina) + "</h2>" +
-      "<div class=\"e-g-linha\">" + tags + "</div><div class=\"q-fatos\">" + fatos + "</div>" + htmlAcoes(g, ctx) +
-      "<h3>" + (g.origem === "Pessoa" ? "O que foi apontado" : "O problema") + "</h3><p class=\"e-g-sinal\">" +
-      esc(g.frase) + "</p><h3>OS do caso · " + n + "</h3>" + lista;
+      "<div class=\"e-g-linha\">" + tags + "</div><div class=\"q-fatos e-fatos\">" + fatos + "</div>" + htmlAcoes(g, ctx) +
+      htmlProblema(g) + "<h3>OS do caso · " + n + "</h3>" + lista;
   }
 
   /* A linha do tempo por ciclo, o mais novo em cima; o ciclo que voltou diz "Voltou em DD/MM"; o ciclo 0 é o de antes
-     dos casos. */
+     dos casos. Cada passo começa pela data (Levi, 05/12/2026): o da OS do Fracttal é "DD/MM HH:MM · OS N · título", com
+     o status à direita em pouco contraste (embaixo, na tela estreita); os outros, "DD/MM HH:MM · quem · o que fez" e o
+     texto embaixo. A bolinha é um elemento com nome (o `::before` não leva `title`). */
   function htmlLinha(g) {
     var blocos = g.linha_do_tempo || [];
     if (!blocos.length) return "<p class=\"q-nota\">Nada na linha do tempo ainda.</p>";
     var atual = blocos[0].ciclo;
     return blocos.map(function (b) {
       var itens = (b.passos || []).map(function (p) {
-        var titulo = p.url ? link(p.titulo, p.url, "pcm-link") : esc(p.titulo);
-        return "<li" + (PONTO[p.tipo] ? " class=\"e-tl--" + PONTO[p.tipo] + "\"" : "") + "><div class=\"e-tl-q\">" +
-          esc(p.quando) + " · <b>" + esc(p.quem) + "</b> · " + titulo + "</div>" +
+        var titulo = p.url ? link(p.titulo, p.url, "pcm-link") : esc(p.titulo), nome = esc(nomeDoPonto(p));
+        var quem = p.status ? "OS " + p.os : p.quem;
+        return "<li" + (PONTO[p.tipo] ? " class=\"e-tl--" + PONTO[p.tipo] + "\"" : "") + "><span class=\"e-tl-p\" " +
+          "role=\"img\" title=\"" + nome + "\" aria-label=\"" + nome + "\"></span><div class=\"e-tl-q\"><span class=\"e-tl-o\">" +
+          esc(p.quando) + (quem ? " · <b>" + esc(quem) + "</b>" : "") + " · " + titulo + "</span>" +
+          (p.status ? "<span class=\"e-tl-st\">" + esc(p.status) + "</span>" : "") + "</div>" +
           (p.texto ? "<div class=\"e-tl-x\">" + esc(p.texto) + "</div>" : "") + "</li>";
       }).join("");
       return "<div class=\"e-ciclo" + (b.ciclo !== atual ? " e-ciclo--antigo" : "") + "\">" + esc(b.rotulo) + "</div>" +
@@ -236,6 +310,28 @@
     return out;
   }
 
+  /* ── o Comentar (Levi, 05/12/2026) ──────────────────────────────────────────────────────────────────────────────────
+     Com a única opção "O caso (sem OS)", o campo "Comentar em" não aparece: o comentário vai ao caso. Com OS para
+     escolher, o campo continua digitável. A comparação é a do campo (sem acento nem caixa). */
+  function pedeOndeComentar(lista) { return (lista || []).length > 1; }
+  function alvoDoComentario(lista, digitado) {
+    lista = lista || [];
+    if (lista.length === 1) return lista[0];
+    var k = semAcento(digitado);
+    return lista.filter(function (c) { return semAcento(c.rotulo) === k; })[0] || null;
+  }
+
+  /* ── o Mover para cabe na gaveta (Levi, 05/12/2026: passava da largura e fazia rolagem para os lados) ───────────────
+     O menu abre para a direita do botão (`esq`: preso à esquerda dele) quando cabe; senão para a esquerda (`dir`: preso
+     à direita do botão) quando cabe; sem lugar dos dois lados (a 375 px), preso à esquerda com a largura que sobra
+     (`max`, em px; 0 = sem limite). As medidas são as da tela: o botão (`esq`, `dir`), a largura do menu e as bordas da
+     gaveta. */
+  function ladoDoMenu(botaoEsq, botaoDir, largura, limiteEsq, limiteDir) {
+    if (botaoEsq + largura <= limiteDir) return { lado: "esq", max: 0 };
+    if (botaoDir - largura >= limiteEsq) return { lado: "dir", max: 0 };
+    return { lado: "esq", max: Math.max(0, Math.floor(limiteDir - botaoEsq)) };
+  }
+
   // browser check, 04/12/2026: a sessão encerrada desenhava a gaveta vazia. Com a sessão do Nexus acabada, o portão responde
   // 302 para /entrar, o navegador segue e devolve 200 com o HTML do login: o corpo não é JSON, mas o `r.ok` ficava
   // verdadeiro e a gaveta mostrava "Nenhuma OS no ciclo" (dado inventado) e uma ação parecia "Salva" sem ter gravado.
@@ -253,7 +349,9 @@
 
   raiz.EtmCasos = { moverPara: moverPara, hashVelho: hashVelho, limparBusca: limparBusca, buscaComCaso: buscaComCaso,
     soltar: soltar, destinos: destinos, avisoMovido: avisoMovido, esc: esc, htmlGaveta: htmlGaveta, htmlLinha: htmlLinha,
-    NOME: NOME, lerResposta: lerResposta, pedidoDoDiagnostico: pedidoDoDiagnostico, dadosDoResolver: dadosDoResolver };
+    NOME: NOME, lerResposta: lerResposta, pedidoDoDiagnostico: pedidoDoDiagnostico, dadosDoResolver: dadosDoResolver,
+    dadosDoProblema: dadosDoProblema, nomeDoPonto: nomeDoPonto, pedeOndeComentar: pedeOndeComentar,
+    alvoDoComentario: alvoDoComentario, ladoDoMenu: ladoDoMenu };
 
   // ── na página ──────────────────────────────────────────────────────────────────────────────────────────────────────
   if (typeof document === "undefined" || typeof location === "undefined" || typeof history === "undefined") return;
@@ -416,6 +514,9 @@
     boxCom.hidden = !comenta;
     if (comenta) {
       var em = $("e-com-em"), rots = (g.comentar_em || []).map(function (c) { return c.rotulo; });
+      var pede = pedeOndeComentar(g.comentar_em);
+      boxCom.querySelector("[data-com-em]").hidden = !pede;
+      $("e-com-txt").placeholder = pede ? "O comentário na OS vai também para a nota dela no Fracttal" : "O que você viu ou fez no caso";
       usarLista(em, rots);
       if (rots.indexOf(em.value) < 0) em.value = rots[0] || "";
     }
@@ -508,7 +609,12 @@
     if (!t || !det.contains(t)) return;
     if (t.hasAttribute("data-det-fechar")) { det.close(); return; }
     if (!G) return;
-    if (t.getAttribute("data-acao")) { acaoDaGaveta(t.getAttribute("data-acao"), t.getAttribute("data-os"), t); return; }
+    if (t.hasAttribute("data-os-menu")) { menuDaOs(t, t.getAttribute("aria-expanded") !== "true"); return; }
+    if (t.getAttribute("data-acao")) {
+      fecharMenusDaOs(false);
+      acaoDaGaveta(t.getAttribute("data-acao"), t.getAttribute("data-os"), t);
+      return;
+    }
     if (t.getAttribute("data-mover")) {
       var d = t.closest("details");
       if (d) d.open = false;
@@ -516,7 +622,93 @@
       return;
     }
     if (t.getAttribute("data-concluir")) { abrirConcluir(t.getAttribute("data-concluir")); return; }
+    if (t.hasAttribute("data-problema-editar")) { editarProblema(true); return; }
+    if (t.hasAttribute("data-problema-cancelar")) { editarProblema(false); return; }
+    if (t.hasAttribute("data-problema-salvar")) { salvarProblema(t); return; }
     if (t.hasAttribute("data-demanda")) abrirDemanda();
+  });
+
+  // ── o menu de três pontos da OS (o Desligar do caso, 05/12/2026): o padrão disclosure. Abre e fecha no botão; fecha
+  //    com Esc (o foco volta ao botão, e a gaveta fica aberta) e com o clique fora; um aberto por vez ──────────────────
+  function menuDaOs(bt, abrir) {
+    fecharMenusDaOs(false);
+    var lista = $(bt.getAttribute("aria-controls"));
+    if (!lista || !abrir) return;
+    lista.hidden = false;
+    bt.setAttribute("aria-expanded", "true");
+    var primeiro = lista.querySelector("button");
+    if (primeiro) primeiro.focus();
+  }
+  function fecharMenusDaOs(voltarFoco) {
+    var aberto = null;
+    corpoDet.querySelectorAll("[data-os-menu][aria-expanded=\"true\"]").forEach(function (b) {
+      b.setAttribute("aria-expanded", "false");
+      var l = $(b.getAttribute("aria-controls"));
+      if (l) l.hidden = true;
+      aberto = b;
+    });
+    if (aberto && voltarFoco) aberto.focus();
+    return !!aberto;
+  }
+  // o Esc que fechou o menu (ou o campo do problema) não fecha a gaveta: a <dialog> pede o "cancel" logo depois do
+  // keydown (no mesmo passo; o navegador que já não pede com o keydown cancelado não deixa a trava presa: ela solta já)
+  var escSegura = false;
+  function segurarEsc() {
+    escSegura = true;
+    setTimeout(function () { escSegura = false; }, 0);
+  }
+  det.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape") return;
+    if (fecharMenusDaOs(true)) { ev.preventDefault(); ev.stopPropagation(); segurarEsc(); }
+  }, true);
+  det.addEventListener("cancel", function (ev) { if (escSegura) ev.preventDefault(); });
+  document.addEventListener("click", function (ev) {
+    if (!ev.target || !ev.target.closest || !ev.target.closest(".e-os-menu")) fecharMenusDaOs(false);
+  });
+
+  // o Mover para abre para o lado em que cabe (`ladoDoMenu`): sem rolagem para os lados, no desktop e a 375 px
+  det.addEventListener("toggle", function (ev) {
+    var d = ev.target;
+    if (!d || !d.classList || !d.classList.contains("e-mover") || !d.open) return;
+    var menu = d.querySelector(".e-mover-menu"), caixa = corpoDet.getBoundingClientRect();
+    if (!menu) return;
+    menu.classList.remove("e-mover-menu--dir");
+    menu.style.maxWidth = "";
+    var b = d.querySelector("summary").getBoundingClientRect();
+    var l = ladoDoMenu(b.left, b.right, menu.getBoundingClientRect().width, caixa.left, caixa.right);
+    menu.classList.toggle("e-mover-menu--dir", l.lado === "dir");
+    if (l.max) menu.style.maxWidth = l.max + "px";
+  }, true);
+
+  // ── o problema editável (Levi, 05/12/2026): o lápis troca o texto pelo campo; Enter salva, Esc cancela (sem fechar a
+  //    gaveta: a <dialog> fecha no Esc, e o Esc aqui é do campo) ─────────────────────────────────────────────────────
+  function editarProblema(abrir) {
+    var ed = corpoDet.querySelector("[data-problema-ed]"), txt = corpoDet.querySelector("[data-problema-txt]");
+    var lapis = corpoDet.querySelector("[data-problema-editar]");
+    if (!ed || !txt || !G) return;
+    ed.hidden = !abrir;
+    txt.hidden = abrir;
+    if (lapis) lapis.setAttribute("aria-expanded", abrir ? "true" : "false");
+    var inp = $("e-problema-txt");
+    if (abrir) {
+      inp.value = G.problema || "";
+      dizer(ed.querySelector("[data-problema-msg]"), "");
+      inp.focus();
+      inp.select();
+    } else if (lapis) lapis.focus();
+  }
+  function salvarProblema(botaoEl) {
+    var ed = corpoDet.querySelector("[data-problema-ed]");
+    if (!ed || !G) return;
+    var msg = ed.querySelector("[data-problema-msg]"), inp = $("e-problema-txt");
+    var dados = dadosDoProblema(inp.value, G.problema);
+    if (typeof dados === "string") { dizer(msg, dados); inp.focus(); return; }
+    postar(dados, { msg: msg, botao: botaoEl || ed.querySelector("[data-problema-salvar]") });
+  }
+  corpoDet.addEventListener("keydown", function (ev) {
+    if (!ev.target || ev.target.id !== "e-problema-txt") return;
+    if (ev.key === "Enter") { ev.preventDefault(); salvarProblema(); }
+    else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); segurarEsc(); editarProblema(false); }
   });
 
   function acaoDaGaveta(acao, folio, botaoEl) {
@@ -605,7 +797,8 @@
     etm.value = "";
     if (varias) usarLista(etm, etms);
     var obs = jConf.querySelector("[data-j-obs]");
-    obs.textContent = etms.length ? "Vai para a OS: Caso de ETM · " + g.usina + (g.origem === "Pessoa" && g.frase ? ": " + g.frase : "")
+    // o problema escrito (ou o texto de quem apontou), o mesmo que o servidor põe na observação do Criar OS
+    obs.textContent = etms.length ? "Vai para a OS: Caso de ETM · " + g.usina + (g.problema ? ": " + g.problema : "")
       : "ETM sem cadastro no Fracttal: não há ETM para abrir ou ligar a OS; confirme sem OS.";
     obs.hidden = false;
     jConf.querySelector("[data-j-os]").hidden = true;
@@ -720,7 +913,7 @@
     if (!G) return;
     var g = G, txt = $("e-com-txt").value.trim(), em = $("e-com-em").value.trim(), msg = $("e-com-msg");
     if (!txt) { dizer(msg, "Escreva o comentário antes de salvar."); $("e-com-txt").focus(); return; }
-    var alvo = (g.comentar_em || []).filter(function (c) { return semAcento(c.rotulo) === semAcento(em); })[0];
+    var alvo = alvoDoComentario(g.comentar_em, em);
     if (!alvo) { dizer(msg, "Escolha onde comentar: o caso ou uma OS da lista."); $("e-com-em").focus(); return; }
     var noCaso = alvo.valor === "caso";
     // a volta do login do Fracttal: a página de onde veio, sem o prefixo (a rota da OS confere o caminho)
