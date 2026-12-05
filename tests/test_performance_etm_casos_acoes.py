@@ -394,14 +394,15 @@ def test_comentar_vale_em_qualquer_estado_e_vai_cifrado(mesa):
 
 
 def test_resolver_pede_o_texto_e_vale_de_aberto_a_conferencia(mesa):
+    # o diagnóstico que o Resolver também pede (05/12/2026) tem os testes dele em test_performance_etm_casos_diagnosticos
     mesa["os"] = [OS_ALFA]
     with pytest.raises(AC.Recusada, match="comentário"):
-        _faz(1, "resolver", texto="   ")
-    _faz(1, "resolver", texto="limpeza do piranômetro")
-    assert _tipos(1) == ["resolvido"] and _caso(1).estado == "res"
+        _faz(1, "resolver", texto="   ", diagnostico_id=3)
+    _faz(1, "resolver", texto="limpeza do piranômetro", diagnostico_id=3)
+    assert _tipos(1) == ["diagnostico", "resolvido"] and _caso(1).estado == "res"
     with pytest.raises(AC.Recusada, match="não está em Aberto, Em tratamento ou Em conferência"):
         _faz(1, "resolver", texto="de novo")
-    assert _tipos(1) == ["resolvido"]
+    assert _tipos(1) == ["diagnostico", "resolvido"]
 
 
 def test_reabrir_abre_um_ciclo_novo(mesa):

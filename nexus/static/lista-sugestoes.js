@@ -7,7 +7,13 @@
    COMEÇAM com o texto primeiro, anda com as setas, escolhe com Enter ou clique, fecha com Esc ou clicando fora.
    É position:fixed e se reposiciona pelo campo ao abrir, ao rolar (qualquer rolagem, a da tabela .cad-rolagem inclusive:
    o overflow da tabela cortaria uma lista absoluta) e ao redimensionar. Vale qualquer texto digitado.
-   `filtrar` é pura, para o teste no node. */
+   `filtrar` é pura, para o teste no node.
+
+   Opcional (05/12/2026, o diagnóstico dos casos de ETM; Levi: digitar um nome que não existe oferece "Adicionar «nome»
+   como diagnóstico"): o campo com data-novo="<modelo com {} no lugar do texto>" ganha, no fim da lista, a opção de criar o
+   que foi digitado quando nenhuma opção é igual (sem acento, sem caixa e sem espaço, a régua do servidor). Escolhê-la põe o
+   texto no campo e marca data-novo-escolhido com ele: a página só cria o novo quando o valor ainda é esse (o erro de
+   digitação não vira item novo sem a pessoa escolher). Sem data-novo, nada muda. `novoDe` é pura, para o teste. */
 (function (raiz) {
   "use strict";
 
@@ -24,7 +30,15 @@
     });
     return comeca.concat(contem);
   }
-  raiz.ListaSugestoes = { filtrar: filtrar, sem: sem };
+  function semEspaco(s) { return sem(s).replace(/\s+/g, ""); }
+  // o rótulo da opção de criar (o modelo com o texto digitado), ou "" quando não há o que criar
+  function novoDe(lista, q, modelo) {
+    var t = String(q || "").replace(/\s+/g, " ").trim();
+    if (!modelo || !t) return "";
+    var k = semEspaco(t);
+    return (lista || []).some(function (e) { return semEspaco(e) === k; }) ? "" : String(modelo).replace("{}", t);
+  }
+  raiz.ListaSugestoes = { filtrar: filtrar, sem: sem, novoDe: novoDe };
   if (typeof document === "undefined") return;
 
   var MENU_ID = "ls-menu";
@@ -66,10 +80,11 @@
     }
     if (itens[i]) itens[i].scrollIntoView({ block: "nearest" });
   }
-  function escolher(valor) {
+  function escolher(valor, novo) {
     if (!campo) return;
     var c = campo;
     c.value = valor;
+    if (novo) c.setAttribute("data-novo-escolhido", valor); else c.removeAttribute("data-novo-escolhido");
     fechar();
     c.dispatchEvent(new Event("input", { bubbles: true }));
     c.focus();
@@ -89,7 +104,19 @@
       menu.appendChild(b);
       itens.push(b);
     });
-    if (!achadas.length) {
+    var rotNovo = novoDe(todas, campo.value, campo.getAttribute("data-novo"));
+    if (rotNovo) {
+      var t = campo.value.replace(/\s+/g, " ").trim(), bn = document.createElement("button");
+      bn.type = "button";
+      bn.id = MENU_ID + "-" + achadas.length;
+      bn.className = "ls-op ls-novo";
+      bn.setAttribute("role", "option");
+      bn.textContent = rotNovo;
+      bn.addEventListener("mousedown", function (ev) { ev.preventDefault(); escolher(t, true); });
+      menu.appendChild(bn);
+      itens.push(bn);
+    }
+    if (!achadas.length && !rotNovo) {
       var p = document.createElement("p");
       p.className = "ls-vazio";
       p.textContent = todas.length ? "Nada com esse nome na lista: vale o que você digitou." : "Digite o que procura.";

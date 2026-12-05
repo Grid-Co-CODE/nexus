@@ -227,8 +227,8 @@ def _rotulo(cic) -> str:
 _QUEM_DA_ORIGEM = {"migracao": "Virada", "robo": "Robô", "conferencia": "Conferência"}
 
 
-def _do_livro(p: dict, textos: dict) -> tuple[str, str, str]:
-    """(o título, quem, o texto) de um passo do livro dos casos."""
+def _do_livro(p: dict, textos: dict, diagnosticos: dict) -> tuple[str, str, str]:
+    """(o título, quem, o texto) de um passo do livro dos casos. `diagnosticos`: o catálogo ({id: nome})."""
     e, t, f = p["linha"], p["tipo"], p["os"]
     aberto = textos.get(str(e.get("id") or "").strip()) or {}
     quem = str((aberto.get("quem") or {}).get("nome") or "").strip() or \
@@ -244,8 +244,7 @@ def _do_livro(p: dict, textos: dict) -> tuple[str, str, str]:
     elif t == "movido":
         titulo = f"moveu de {NOME.get(de, de)} para {NOME.get(para, para)}"
     elif t == "diagnostico":
-        from .marcas import DIAGNOSTICOS
-        titulo = "diagnóstico: " + (dict(DIAGNOSTICOS).get(_inteiro(e.get("diagnostico_id"))) or "sem nome")
+        titulo = "diagnóstico: " + (diagnosticos.get(_inteiro(e.get("diagnostico_id"))) or "sem nome")
     elif t == "etm_escolhida":
         titulo = f"escolheu a ETM {str(e.get('etm_codigo') or '').strip()}"
     else:
@@ -285,11 +284,11 @@ def _antes_enxuto(antes: list[dict]) -> list[dict]:
     return out
 
 
-def _passo(p: dict, textos: dict, hoje: date) -> dict:
+def _passo(p: dict, textos: dict, hoje: date, diagnosticos: dict) -> dict:
     if p["tipo"] in ("os_criada", "os_concluida", "os_cancelada", "filha_criada"):
         (titulo, texto), quem = _do_fracttal(p), "Fracttal"
     else:
-        titulo, quem, texto = _do_livro(p, textos)
+        titulo, quem, texto = _do_livro(p, textos, diagnosticos)
     return {"iso": p["quando"].isoformat(), "quando": _quando_txt(p["quando"], hoje), "tipo": p["tipo"],
             "titulo": titulo, "quem": quem, "texto": texto, "os": p["os"] or "", "url": ""}
 
@@ -316,17 +315,20 @@ def _de_fora(f: dict, hoje: date) -> list[dict]:
     return out
 
 
-def montar(caso, fontes: dict, textos: dict, hoje: date | None = None) -> list[dict]:
+def montar(caso, fontes: dict, textos: dict, hoje: date | None = None, diagnosticos: dict | None = None) -> list[dict]:
     """Os blocos da linha do tempo, o ciclo mais novo primeiro e o ciclo 0 ("Antes dos casos") no fim, só se tem passo:
     `{"ciclo", "rotulo", "voltou_em" (o dia em que o caso voltou, do ciclo 2 em diante), "passos"}`; em cada bloco o passo
     mais novo primeiro: `{"iso", "quando", "tipo", "titulo", "quem", "texto", "os", "url"}` (`url`: o link da demanda na
     Caixa de entrada). Os passos do caso ficam no ciclo em que a dobra os pôs; os de fora entram no ciclo cujo 1º passo
-    veio antes deles (o que é de antes do 1º ciclo vai ao ciclo 0)."""
+    veio antes deles (o que é de antes do 1º ciclo vai ao ciclo 0). `diagnosticos`: o catálogo do retrato ({id: nome});
+    sem ele, os 4 do app de ETM."""
+    from .diagnosticos import catalogo
     hoje = hoje or datetime.now(BRT).date()
+    diagnosticos = diagnosticos if diagnosticos is not None else catalogo([])
     inicios = [c.passos[0]["quando"] if c.passos else c.aberto_em for c in caso.ciclos]
-    blocos = {0: [(p["quando"], p["ordem"], _passo(p, textos, hoje)) for p in _antes_enxuto(caso.antes)]}
+    blocos = {0: [(p["quando"], p["ordem"], _passo(p, textos, hoje, diagnosticos)) for p in _antes_enxuto(caso.antes)]}
     for c in caso.ciclos:
-        blocos[c.n] = [(p["quando"], p["ordem"], _passo(p, textos, hoje)) for p in c.passos]
+        blocos[c.n] = [(p["quando"], p["ordem"], _passo(p, textos, hoje, diagnosticos)) for p in c.passos]
     for i, x in enumerate(_de_fora(fontes or {}, hoje)):
         q = x.pop("_q")
         n = next((c.n for c, ini in zip(reversed(caso.ciclos), reversed(inicios)) if ini <= q), 0)

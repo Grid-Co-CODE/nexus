@@ -961,6 +961,8 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
   font:500 13px/18px var(--font-sans);padding:8px 10px;text-align:left;cursor:pointer;overflow-wrap:anywhere}
 .ls-op:hover,.ls-op[aria-selected="true"]{background:var(--superficie-2)}
 .ls-vazio{margin:0;padding:8px 10px;font-size:12.5px;color:var(--mudo)}
+/* a opção de criar o que foi digitado (o campo com data-novo; 05/12/2026, o diagnóstico dos casos de ETM) */
+.ls-novo{color:var(--verde-texto);font-weight:600}
 
 /* ── Os filtros do Nexus no padrão do Histórico de OS do OS Creator Web (12/11/2026; static/filtros-os.js) ───────────────
    Levi: "em todas as partes do nexo, eu quero que os filtros sejam no padrão de nexos, OS Creator, histórico de OS [...]

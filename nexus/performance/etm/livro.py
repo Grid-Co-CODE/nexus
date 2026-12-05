@@ -23,6 +23,7 @@ from ...dados import livros
 from ...dados.equipamento import equipamento_id
 from ...engenharia import acompanhamento as AC
 from .fluxo import caso_id_da_usina           # mora no `fluxo` (puro), para o `casos` não carregar o livro
+from . import diagnosticos as DG
 
 LIVRO, NOME_LIVRO = "nexus_etm_casos", "ETMs em casos (Performance)"
 ABA = "fato_caso_etm_evento"
@@ -102,8 +103,11 @@ def novo_evento(cofre, *, usina_id: int, usina_ligada_por: str, ciclo: int, even
 
 
 def _ler_banco(base: str, sessao) -> dict:
+    """Os eventos e o catálogo dos diagnósticos (`diagnosticos.ABA`, 05/12/2026); a aba do catálogo nasce na 1ª gravação
+    depois da rodada 2 (antes dela, vazia: valem os 4 do código)."""
     a = livros.abas(base, sessao, LIVRO)
-    return {"eventos": livros._linhas(base, sessao, a[ABA]) if ABA in a else []}
+    return {"eventos": livros._linhas(base, sessao, a[ABA]) if ABA in a else [],
+            "diagnosticos": livros._linhas(base, sessao, a[DG.ABA]) if DG.ABA in a else []}
 
 
 class _Curta:
@@ -125,7 +129,8 @@ def ler(forcar: bool = False) -> dict:
         return g
     f = _CACHE.get("falha")
     if f and not forcar and time.time() - f["em"] < TTL_S:
-        return dict(g, erro=f["erro"], velha=True) if g else {"eventos": [], "lido_em": None, "erro": f["erro"]}
+        return dict(g, erro=f["erro"], velha=True) if g else {"eventos": [], "diagnosticos": [], "lido_em": None,
+                                                              "erro": f["erro"]}
     try:
         base, sessao = AC._banco()
         curta = _Curta(sessao)
@@ -138,7 +143,7 @@ def ler(forcar: bool = False) -> dict:
         _CACHE["falha"] = {"em": time.time(), "erro": erro}
         if g:
             return dict(g, erro=erro, velha=True)
-        return {"eventos": [], "lido_em": None, "erro": erro}
+        return {"eventos": [], "diagnosticos": [], "lido_em": None, "erro": erro}
     _CACHE.pop("falha", None)
     g = dict(d, lido_em=time.time(), erro="")
     _CACHE["livro"] = g
@@ -160,14 +165,25 @@ def _reler() -> dict:
 def gravar_com(faz: Callable[[list[dict]], list[dict]]) -> list[dict]:
     """Relê o livro DENTRO da trava, chama `faz(eventos)` (devolve as linhas novas) e grava antes + novas num `publicar`
     só. Devolve as linhas gravadas. O `faz` decide sobre o estado relido, não sobre a cópia de 60 s."""
+    return gravar_com_catalogo(lambda eventos, _diagnosticos: (faz(eventos), []))[0]
+
+
+def gravar_com_catalogo(faz: Callable[[list[dict], list[dict]], tuple]) -> tuple[list[dict], list[dict]]:
+    """O `gravar_com` que também acrescenta ao catálogo dos diagnósticos (05/12/2026): `faz(eventos, diagnosticos)`, os
+    dois relidos dentro da trava, devolve `(eventos novos, diagnósticos novos)`, e os dois vão no MESMO `publicar` (o
+    Resolver com um diagnóstico novo grava o diagnóstico, o evento `diagnostico` e o `resolvido` juntos). Toda gravação
+    leva a aba do catálogo inteira: a troca do livro é integral, e sem ela a aba sumiria (o `publicar` recusa)."""
     with _TRAVA:
         lido = _reler()
-        novos = list(faz(lido["eventos"]) or [])
-        if not novos:
-            return []
+        novos, diags = faz(lido["eventos"], lido["diagnosticos"])
+        novos, diags = list(novos or []), list(diags or [])
+        if not novos and not diags:
+            return [], []
         base, sessao = AC._banco()
+        catalogo = DG.para_gravar(lido["diagnosticos"], diags)
         livros.publicar(LIVRO, NOME_LIVRO,
-                        {ABA: (list(CAB), [[e.get(c) for c in CAB] for e in lido["eventos"] + novos])},
+                        {ABA: (list(CAB), [[e.get(c) for c in CAB] for e in lido["eventos"] + novos]),
+                         DG.ABA: (list(DG.CAB), [[d.get(c) for c in DG.CAB] for d in catalogo])},
                         base=base, token=current_app.config["GRIDCO_SQL_TOKEN"], sessao=sessao)
         limpar()
-    return novos
+    return novos, diags

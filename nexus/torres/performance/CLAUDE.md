@@ -326,7 +326,7 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
     evento, não fica empurrando**: o caso posto à mão numa coluna fica lá até o próximo evento;
   - **das pessoas**: Apontar problema (abre o Sugerido, ou vai à linha do tempo do caso em andamento); Confirmar
     (Sugerido → Aberto: abrindo a OS pai, ligando uma que existe ou sem OS agora); Resolver (de Aberto, Em tratamento ou
-    Em conferência, com o comentário obrigatório); Reabrir (Resolvido → Aberto, ciclo novo, comentário opcional); e
+    Em conferência, com o diagnóstico e o comentário obrigatórios, 05/12/2026); Reabrir (Resolvido → Aberto, ciclo novo, comentário opcional); e
     **mover à mão** entre Aberto, Em tratamento e Em conferência, direto, sem janela;
   - o caso sem OS (Confirmar sem OS) fica em Aberto até ganhar OS, diagnóstico ou ser resolvido à mão.
 - **Soltar o cartão numa coluna** é sempre uma linha da tabela, nunca uma transição nova (`fluxo.mover_para(de, para)`,
@@ -383,7 +383,7 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   Confirmar ou do Resolver só precisa do caso e não paga as quatro fontes. A gaveta não lê o Fracttal.
 - **As ações** (`POST` no mesmo endereço, JSON `{"acao", ...}`, `acoes.executar`): `confirmar` (modo `abrir`, `ligar`
   ou `sem`), `ligar_os` (Ligar outra OS, pelo nº), `desligar_os` (desfaz um engano), `etm` (a ETM do ciclo), `diagnostico`
-  (a lista `dim_diagnostico_etm`, agora do ciclo), `comentar`, `resolver`, `reabrir` e `mover`. Cada ação decide sobre o
+  (do ciclo: `diagnostico_id` da lista ou `{"nome", "novo": true}` para criar), `comentar`, `resolver`, `reabrir` e `mover`. Cada ação decide sobre o
   estado FRESCO (o livro relido dentro da trava): a que não vale mais recusa sem gravar (o 2º Reabrir de um duplo clique
   acha o caso já em Aberto). O arrastar que partiu de uma coluna que o caso já deixou é 409 ("a página vai recarregar");
   o 409 com `janela` abre o Confirmar ou o Resolver. O 409 na escrita é a ÚNICA defesa contra a página velha: aceito, o
@@ -395,6 +395,16 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   (teclado, celular). **Abrir a OS pai** e **Criar OS filha** levam ao Criar OS do OS Creator pelo `/os/_nexus/ir`
   (`vista.criar_os_url`: a ETM marcada, o `observacao` com o caso e o texto de quem apontou, e a OS pai na filha); a OS
   nova cai no caso na próxima leitura do Fracttal.
+- **O diagnóstico** (Levi, 05/12/2026): o catálogo `nexus_etm_casos · dim_diagnostico_caso_etm` (os 4 do app de ETM e
+  os que as pessoas adicionam; regra em `nexus/performance/CLAUDE.md`). O campo é digitável e, com o `data-novo` do
+  `lista-sugestoes.js`, oferece "Adicionar «nome» como diagnóstico" para o nome que não está na lista; quem pode é quem
+  age no caso. O nome igual sem acento, caixa ou espaço usa o existente (no JS, `EtmCasos.pedidoDoDiagnostico`; o
+  servidor confere de novo).
+- **O Resolver pede um diagnóstico e um comentário** (decisão do Levi, 05/12/2026): a janela tem o campo de diagnóstico
+  (preenchido com o do caso) e o comentário, os dois obrigatórios; sem diagnóstico, "Escolha o diagnóstico: o Resolver
+  pede um diagnóstico e um comentário." (`acoes.DIAG_RESOLVER`, a mesma frase no `EtmCasos.dadosDoResolver`). O
+  diagnóstico novo ou trocado na janela grava o `diagnostico` e o `resolvido` no MESMO `gravar_com_catalogo`. Soltar o
+  cartão no Resolvido abre a mesma janela, e o POST direto sem diagnóstico (caso sem um) é recusado pelo servidor.
 - **Comentar em**: "O caso (sem OS)" primeiro (vai ao livro dos casos) e cada OS do ciclo para quem comenta na página da
   OS (`_quem_pode_na_os`: nota da OS no Fracttal + `nexus_engenharia_os`, o caminho de sempre).
 - **A Nova demanda** (25/11/2026, Levi: "alguém da performance poder passar para outra pessoa da performance"): a da

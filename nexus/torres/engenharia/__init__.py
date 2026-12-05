@@ -1100,7 +1100,7 @@ def _caso_da_os(folio) -> dict:
     caso e `{"estado": "fora"}` quando o retrato não respondeu (a cópia do Fracttal, o livro ou o cadastro): sem ele não
     se sabe se há caso, e dizer "sem caso" seria inventar. Nunca levanta: a página da OS segue."""
     import logging
-    from ...performance.etm import fluxo, marcas as M, retrato as RT
+    from ...performance.etm import fluxo, retrato as RT
     try:
         r = RT.retrato()
         if not (r.lido and r.livro_lido and r.usina_da_os is not None):
@@ -1115,7 +1115,8 @@ def _caso_da_os(folio) -> dict:
         no_caso = any(f in cic.pais or any(f in fs for fs in cic.filhas.values()) for cic in c.ciclos)
         antes = not no_caso and any(str(p.get("os") or "") == f for p in c.antes)
         return {"estado": "antes" if antes else "ok", "situacao": fluxo.NOME.get(c.estado, c.estado),
-                "diagnostico": M.nome(M.DIAGNOSTICOS, c.atual.diagnostico_id) or "",
+                # o nome pelo catálogo do livro dos casos (05/12/2026: os 4 do app e os acrescentados na gaveta)
+                "diagnostico": r.diagnosticos.get(c.atual.diagnostico_id) or "",
                 "usina": (r.usina(c.usina_id) or {}).get("usina") or "",
                 "caso_id": c.caso_id}
     except Exception:       # noqa: BLE001 — o caso não derruba a página da OS: o painel diz que não respondeu

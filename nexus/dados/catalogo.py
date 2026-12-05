@@ -526,9 +526,11 @@ FATOS = (
          janela_origem="o Nexus é a fonte",
          observacao="ciclo 1, 2, 3...: o caso volta e ganha ciclo novo. evento, regra, origem, modo e estado_de/"
                     "estado_para vêm das listas fechadas de dominios.py. valor_pct é o número do sinal (razão ou PR em "
-                    "%) e dias_qtd os dias seguidos. Os passos do Fracttal (OS aberta, conferência) não são gravados: "
-                    "são lidos da cópia do Fracttal. Quem e o texto só cifrados (Cofre, a chave do cadastro). Só "
-                    "acrescenta: nada se edita nem se apaga"),
+                    "%) e dias_qtd os dias seguidos. diagnostico_id aponta a dim_diagnostico_caso_etm do mesmo livro "
+                    "(os ids 1 a 4 são os da dim_diagnostico_etm do nexus_engenharia_etm). Os passos do Fracttal (OS "
+                    "aberta, conferência) não são gravados: são lidos da cópia do Fracttal. Quem e o texto (o "
+                    "comentário, o problema escrito) só cifrados (Cofre, a chave do cadastro). Só acrescenta: nada se "
+                    "edita nem se apaga"),
     # a diferença com a aba antiga confirmada como certa no Nexus (30/11/2026, Levi, no "Conferir no Nexus" de Base ›
     # Metas e equipamentos: "tem que ter um check [...] aparece já o cardzinho ali só para eu salvar")
     Fato("diferenca_confirmada", "A diferença com a aba antiga confirmada como certa no Nexus", "base",
@@ -2024,11 +2026,14 @@ LIVROS = (
           "nexus/performance/etm/comentarios.py (a rota que gravava saiu com a gaveta da usina em 03/12/2026)", False,
           "registrado em 26/11/2026 antes da 1ª gravação (regra 10): nasce no 1º comentário avulso",
           so_cresce=True),
-    Livro("nexus_etm_casos", ("fato_caso_etm_evento",),
+    Livro("nexus_etm_casos", ("fato_caso_etm_evento", "dim_diagnostico_caso_etm"),
           "a cada evento do caso de ETM de uma usina (robô, gaveta e arrastar da tela Performance › ETMs)",
-          "nexus/performance/etm/livro.py", False,
+          "nexus/performance/etm/livro.py (o catálogo dos diagnósticos: nexus/performance/etm/diagnosticos.py)", False,
           "registrado em 03/12/2026 antes da 1ª gravação (regra 10): nasce no 1º evento. Livro próprio, não aba do "
-          "nexus_performance_etm: o publicar troca o livro inteiro e o gravador do comentário avulso seria recusado",
+          "nexus_performance_etm: o publicar troca o livro inteiro e o gravador do comentário avulso seria recusado. "
+          "A dim_diagnostico_caso_etm (05/12/2026, registrada antes da 1ª gravação dela) é o catálogo dos diagnósticos "
+          "do caso: os 4 do app de ETM com os ids 1 a 4 e os que as pessoas acrescentam na gaveta, 1 linha = 1 "
+          "diagnóstico, com quem criou (pessoa_hmac) e quando; vai em toda gravação do livro, junto dos eventos",
           so_cresce=True),
     Livro("nexus_conferencia_cadastro", ("fato_diferenca_confirmada",),
           "a cada Confirmar no \"Conferir no Nexus\" de Base › Metas e equipamentos",

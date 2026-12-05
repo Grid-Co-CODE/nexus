@@ -333,7 +333,7 @@ def etm_caso(caso_id: str):
     folios, wids = LT.folios_do_caso(caso, r)
     f = LT.fontes({"id": caso.usina_id, "nomes": nomes}, folios, wids)
     sem_abrir = sum(1 for e in eventos if e.get("dados_cifrados") and not textos.get(str(e.get("id") or "").strip()))
-    return jsonify(dict(g, linha_do_tempo=LT.montar(caso, f, textos, hoje), erros=LT.erros(f),
+    return jsonify(dict(g, linha_do_tempo=LT.montar(caso, f, textos, hoje, r.diagnosticos), erros=LT.erros(f),
                         ilegiveis=f["ilegiveis"] + sem_abrir))
 
 

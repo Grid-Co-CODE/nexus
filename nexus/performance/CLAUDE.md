@@ -275,12 +275,13 @@ dos livros antigos não mudaram (`nexus_engenharia_etm` fica). Nenhum `.py` impo
 |---|---|
 | `__init__.py` | `instalar(app)`, chamado pelo `instalar` da Engenharia: liga o quente da leitura, o quente das filhas (com a fonte `retrato.pais_e_ligadas(retrato.retrato())`) e a 1ª leitura 270 s depois de subir (fora com `NEXUS_CAMPO_AQUECER=0`) |
 | `leitura.py` | a cópia das OS de ETM do Fracttal (15 pedidos, cópia de 5 min, `etm.json.gz` em disco; quais OS entram e os grupos Engenharia, Chamados e Campo) |
-| `marcas.py` | o livro das marcações por OS (`nexus_engenharia_etm`) e as listas fixas (`DIAGNOSTICOS`, a `dim_diagnostico_etm` que o diagnóstico do ciclo usa) |
+| `marcas.py` | o livro das marcações por OS (`nexus_engenharia_etm`) e as listas fixas (`DIAGNOSTICOS`: os 4 da `dim_diagnostico_etm`, ids 1 a 4, que o catálogo dos casos mantém) |
+| `diagnosticos.py` | PURO: o catálogo dos diagnósticos do caso (`dim_diagnostico_caso_etm`): os 4 fixos mais os que as pessoas adicionam; `chave` (sem acento, caixa nem espaço), `achar`, `nova` e `para_gravar` |
 | `historico.py` | o histórico do app de ETM trazido uma vez (GitHub) |
 | `conferencia.py` | a conferência automática antiga pelo PG, por OS: desligada por padrão (só `NEXUS_ETM_CONFERENCIA_POR_OS=1` liga; I4/R29, 04/12/2026), porque grava no livro antigo sem o caso saber; a por caso é da entrega 3 |
 | `comentarios.py` | o comentário avulso da usina (`nexus_performance_etm`, 26/11/2026); desde 03/12 só lido, na linha do tempo |
 | `fluxo.py` | PURO: os estados, as colunas, os nomes, quem age, o `caso_id_da_usina` e o `mover_para` (o gêmeo do `EtmCasos.moverPara` do `nexus/static/etm-casos.js`) |
-| `livro.py` | o livro `nexus_etm_casos`: `novo_evento`, `ler` (cópia de 60 s, prazo de 8 s), `gravar_com` e `abrir` (decifra) |
+| `livro.py` | o livro `nexus_etm_casos`: `novo_evento`, `ler` (cópia de 60 s, prazo de 8 s; os eventos e o catálogo dos diagnósticos), `gravar_com`, `gravar_com_catalogo` e `abrir` (decifra) |
 | `casos.py` | PURO: `montar` dobra o livro e as cópias do Fracttal na ordem do relógio e devolve `{usina_id: Caso}` |
 | `filhas.py` | a cópia das filhas das OS pai dos casos e das OS ligadas à mão |
 | `retrato.py` | o retrato da hora: o livro, as duas cópias e o cadastro, juntados pelo `montar`; o que a tela, a gaveta, as ações e a página da OS leem (uma conta só, as quatro nunca discordam) |
@@ -307,7 +308,23 @@ comentário avulso (que grava só a dele) passaria a ser recusado.
   `REGRAS_ETM`, `ORIGENS_CASO_ETM`): o `novo_evento` recusa o valor fora.
 - **Gravar**: `gravar_com(faz)` relê o livro DENTRO da trava (`_TRAVA`), chama `faz(eventos)` sobre o relido e publica o
   que havia mais as linhas novas, num `publicar` só. O livro existente cuja aba não veio é leitura incompleta
-  (`GravacaoRecusada`): gravar por cima apagaria tudo.
+  (`GravacaoRecusada`): gravar por cima apagaria tudo. As ações usam o `gravar_com_catalogo(faz)`, o mesmo com
+  `faz(eventos, diagnosticos)` devolvendo também os diagnósticos novos: o evento e o diagnóstico que ele aponta vão no
+  MESMO `publicar` (o Resolver com diagnóstico novo grava o diagnóstico, o evento `diagnostico` e o `resolvido` juntos).
+
+### O catálogo dos diagnósticos `nexus_etm_casos · dim_diagnostico_caso_etm` (05/12/2026)
+
+O Levi, na rodada 2 da gaveta: digitar um diagnóstico que não existe oferece "Adicionar «nome» como diagnóstico", e o
+novo vale para todos, em todas as gavetas. 1 linha = 1 diagnóstico (`id`, `nome`, `registrado_em`, `data_id`, `origem`,
+`pessoa_hmac`), **só cresce**: nada se renomeia nem se apaga, porque o id é o que o evento `diagnostico` guarda.
+- **Os 4 do app de ETM** (`marcas.DIAGNOSTICOS`, ids 1 a 4) ficam com os mesmos ids (o `nexus_engenharia_etm` e os
+  eventos desde 03/12 usam esses números); são reescritos do código a cada gravação (`origem` "app_etm"), e a linha com
+  um id fixo nunca troca o nome do código. Os novos ganham o maior id + 1, com `origem` "pessoa", quem criou pelo
+  `pessoa_hmac` (regra 8) e quando. O nome vai em claro: é o rótulo da categoria, como na `dim_diagnostico_etm`.
+- **Aba no livro dos casos, não livro à parte**: com dois livros, o evento poderia apontar um id que não chegou ao banco.
+- **Nome repetido** (sem diferença de maiúscula, acento ou espaço: `diagnosticos.chave`) usa o existente. Criar pede o
+  `novo: true` explícito no pedido (a pessoa escolheu o "Adicionar"): o nome que não está na lista e veio sem ele é
+  recusado, para o erro de digitação não virar diagnóstico para sempre. Até 60 caracteres (`NOME_MAX`).
 - **Ler**: `ler()` guarda 60 s; a falha devolve a última boa com o `erro` (a tela diz e segue); cada pedido ao banco tem
   no máximo 8 s (`PRAZO_S`).
 - **Os passos automáticos não são gravados**: a OS nova, a 1ª filha e a conclusão das OS pai saem a cada leitura das

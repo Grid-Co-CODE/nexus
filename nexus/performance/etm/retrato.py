@@ -14,12 +14,14 @@ Os campos (`Retrato`, em dia em 04/12/2026, M4 da revisão final): `casos` e `co
 `lido` (a cópia de ETM existe), `filhas_lidas` e `filhas_erro` (a cópia das filhas leu uma vez; a última releitura dela
 que não veio inteira), `livro_lido` (o livro respondeu alguma vez) e `virada`; `erro` (o que faltou, em texto para a
 tela). E o que as ações precisam para refazer a conta dentro da trava com o livro relido: `eventos`, `copia`,
-`usina_da_os` (None = sem cadastro) e `cadastro` (os `usina_id`, para o Apontar).
+`usina_da_os` (None = sem cadastro) e `cadastro` (os `usina_id`, para o Apontar). E `diagnosticos` (05/12/2026), o
+catálogo dos diagnósticos do caso ({id: nome}).
 """
 from dataclasses import dataclass, field
 from typing import Callable
 
 from . import casos as _casos
+from . import diagnosticos as _diag
 from . import filhas, leitura, livro
 from .casos import Caso, _folio, _inteiro
 
@@ -44,6 +46,9 @@ class Retrato:
     # a última releitura da cópia das filhas que não veio inteira (`filhas.dados()["erro"]`): a tela diz numa linha e
     # segue com a cópia guardada (R31 da revisão final, 04/12/2026: até então ficava só no dado)
     filhas_erro: str = field(default="", repr=False)
+    # o catálogo dos diagnósticos (05/12/2026): {id: nome}, os 4 do app de ETM e os que as pessoas acrescentaram na gaveta
+    # (`diagnosticos.catalogo`, lido do livro); a gaveta, a linha do tempo e a página da OS dizem o nome por ele
+    diagnosticos: dict = field(default_factory=lambda: _diag.catalogo([]), repr=False)
 
 
 def _base():
@@ -91,7 +96,8 @@ def retrato() -> Retrato:
     r = Retrato(casos={}, contas={}, oss=_todas_as_os(oss_etm, fil, lig), etms_da_usina={}, usina=_sem_cadastro,
                 lido=bool(ld.get("lido")), filhas_lidas=bool(fd.get("lido")), virada=False, erro="", eventos=eventos,
                 livro_lido=bool(lv.get("lido_em")), filhas_erro=str(fd.get("erro") or "").strip(),
-                copia={"oss": oss_etm, "filhas": fil, "ligadas": lig})
+                copia={"oss": oss_etm, "filhas": fil, "ligadas": lig},
+                diagnosticos=_diag.catalogo(lv.get("diagnosticos") or []))
 
     def sem_casos(motivo: str) -> Retrato:
         # a virada é do livro sozinho: sai mesmo sem a cópia do Fracttal e sem o cadastro

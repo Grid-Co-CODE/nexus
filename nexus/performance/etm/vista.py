@@ -304,7 +304,6 @@ def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool, comen
     lista as OS do ciclo. `fatos` é um dict (a ordem de mostrar é da página: o `jsonify` ordena as chaves)."""
     from ...prefixo import na_raiz
     from .linha_do_tempo import wid_da_os
-    from .marcas import DIAGNOSTICOS
     k = cartao(caso, r, textos, hoje)
     cic = caso.atual
     est = cic.estado
@@ -312,8 +311,11 @@ def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool, comen
     etiquetas = [{"texto": k["sinal_palavra"], "tom": k["sinal"]}]
     if caso.voltou:
         etiquetas.append({"texto": f"Voltou {caso.voltou}×", "tom": "volta"})
-    if cic.diagnostico_id:
-        etiquetas.append({"texto": "Diagnóstico: " + (dict(DIAGNOSTICOS).get(cic.diagnostico_id) or "sem nome"), "tom": ""})
+    # o nome pelo catálogo do livro (05/12/2026: os 4 do app de ETM e os que as pessoas acrescentam na gaveta)
+    diagnostico = ({"id": cic.diagnostico_id, "nome": r.diagnosticos.get(cic.diagnostico_id) or "sem nome"}
+                   if cic.diagnostico_id else None)
+    if diagnostico:
+        etiquetas.append({"texto": "Diagnóstico: " + diagnostico["nome"], "tom": ""})
     n_filhas = sum(len(fs) for fs in cic.filhas.values())
     n_pais = len(cic.pais)
     os_txt = "Nenhuma" if not n_pais else f"{n_pais} {'pai' if n_pais == 1 else 'pais'}" + (
@@ -358,4 +360,5 @@ def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool, comen
             "estado_nome": fluxo.NOME.get(est, est), "frase": k["frase"], "origem": k["origem"], "voltou": caso.voltou,
             "etiquetas": etiquetas, "fatos": fatos, "mal": mal, "etms": etms, "etms_do_ciclo": list(cic.etms),
             "acoes": acoes_da_pessoa(est, cic.pais, etms, cic.etms, pode=pode, pessoa=pessoa),
-            "oss": oss, "comentar_em": comentar_em, "diagnosticos": [[i, n] for i, n in DIAGNOSTICOS], "criar_os": criar}
+            "oss": oss, "comentar_em": comentar_em, "diagnosticos": [[i, n] for i, n in r.diagnosticos.items()],
+            "diagnostico": diagnostico, "criar_os": criar}

@@ -202,6 +202,40 @@
     }).join("");
   }
 
+  /* ── o diagnóstico (Levi, 05/12/2026, rodada 2 da gaveta) ──────────────────────────────────────────────────────────
+     O campo é digitável (lista-sugestoes.js) e, com o `data-novo`, oferece "Adicionar «nome» como diagnóstico" para o
+     nome que não está na lista. O da lista vai pelo id; o novo só vai quando a pessoa escolheu o Adicionar (o campo
+     guarda o `data-novo-escolhido`): o erro de digitação não vira diagnóstico para sempre. A comparação é sem acento,
+     sem caixa e sem espaço, a mesma do servidor (`diagnosticos.chave`), que confere tudo de novo. O Resolver pede um
+     diagnóstico e um comentário, com as frases do servidor (`acoes.DIAG_RESOLVER`). */
+  var NOVO_DIAG = "Adicionar «{}» como diagnóstico";
+  var DIAG_RESOLVER = "Escolha o diagnóstico: o Resolver pede um diagnóstico e um comentário.";
+  var SEM_TEXTO_RESOLVER = "Escreva o que resolveu o caso: o Resolver pede um diagnóstico e um comentário.";
+  function umaLinha(s) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim(); }
+  function chave(s) {
+    return String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, "");
+  }
+  // {diagnostico_id} | {nome, novo} | o texto da recusa | null (nada digitado). `lista` = os [id, nome] da gaveta
+  function pedidoDoDiagnostico(lista, digitado, escolhido) {
+    var v = umaLinha(digitado);
+    if (!v) return null;
+    var d = (lista || []).filter(function (x) { return chave(x[1]) === chave(v); })[0];
+    if (d) return { diagnostico_id: d[0] };
+    if (umaLinha(escolhido) === v) return { nome: v, novo: true };
+    return "O diagnóstico «" + v + "» não está na lista: escolha um dela ou use \"" + NOVO_DIAG.replace("{}", v) + "\".";
+  }
+  // o corpo do POST do Resolver, ou o texto da recusa (o diagnóstico primeiro: é o 1º campo da janela)
+  function dadosDoResolver(lista, digitado, escolhido, texto) {
+    var d = pedidoDoDiagnostico(lista, digitado, escolhido);
+    if (d === null) return DIAG_RESOLVER;
+    if (typeof d === "string") return d;
+    var t = String(texto == null ? "" : texto).trim();
+    if (!t) return SEM_TEXTO_RESOLVER;
+    var out = { acao: "resolver", texto: t };
+    Object.keys(d).forEach(function (k) { out[k] = d[k]; });
+    return out;
+  }
+
   // browser check, 04/12/2026: a sessão encerrada desenhava a gaveta vazia. Com a sessão do Nexus acabada, o portão responde
   // 302 para /entrar, o navegador segue e devolve 200 com o HTML do login: o corpo não é JSON, mas o `r.ok` ficava
   // verdadeiro e a gaveta mostrava "Nenhuma OS no ciclo" (dado inventado) e uma ação parecia "Salva" sem ter gravado.
@@ -219,7 +253,7 @@
 
   raiz.EtmCasos = { moverPara: moverPara, hashVelho: hashVelho, limparBusca: limparBusca, buscaComCaso: buscaComCaso,
     soltar: soltar, destinos: destinos, avisoMovido: avisoMovido, esc: esc, htmlGaveta: htmlGaveta, htmlLinha: htmlLinha,
-    NOME: NOME, lerResposta: lerResposta };
+    NOME: NOME, lerResposta: lerResposta, pedidoDoDiagnostico: pedidoDoDiagnostico, dadosDoResolver: dadosDoResolver };
 
   // ── na página ──────────────────────────────────────────────────────────────────────────────────────────────────────
   if (typeof document === "undefined" || typeof location === "undefined" || typeof history === "undefined") return;
@@ -504,11 +538,14 @@
         enviar: function (v) { return { acao: "etm", etm: v }; } });
     } else if (acao === "diagnostico") {
       abrirCampo(g, { titulo: "Diagnóstico", rotulo: "Diagnóstico", ok: "Salvar", obrigatorio: "Escolha o diagnóstico.",
-        lista: (g.diagnosticos || []).map(function (d) { return d[1]; }),
-        desc: g.usina + (g.estado === "abe" ? ": com o diagnóstico, o caso vai para Em tratamento." : "."),
-        enviar: function (v) {
-          var d = (g.diagnosticos || []).filter(function (x) { return semAcento(x[1]) === semAcento(v); })[0];
-          return d ? { acao: "diagnostico", diagnostico_id: d[0] } : "Escolha o diagnóstico da lista.";
+        lista: (g.diagnosticos || []).map(function (d) { return d[1]; }), novo: NOVO_DIAG,
+        desc: g.usina + (g.estado === "abe" ? ": com o diagnóstico, o caso vai para Em tratamento." : ".") +
+          " Não está na lista? Digite o nome e escolha \"Adicionar\".",
+        enviar: function (v, inp) {
+          var d = pedidoDoDiagnostico(g.diagnosticos, v, inp.getAttribute("data-novo-escolhido"));
+          if (d === null || typeof d === "string") return d || "Escolha o diagnóstico.";
+          d.acao = "diagnostico";
+          return d;
         } });
     } else if (acao === "reabrir") {
       abrirCampo(g, { titulo: "Reabrir o caso", rotulo: "Por que reabre (opcional)", ok: "Reabrir",
@@ -530,6 +567,9 @@
     jCampo.querySelector("[data-j-sem-lista]").hidden = !!cfg.lista;
     var inp = campoDaVez();
     inp.value = "";
+    // o "Adicionar «nome»" só no campo que cria (o diagnóstico); a ETM escolhe só entre as do Fracttal
+    if (cfg.lista && cfg.novo) inp.setAttribute("data-novo", cfg.novo); else inp.removeAttribute("data-novo");
+    inp.removeAttribute("data-novo-escolhido");
     if (cfg.lista) usarLista(inp, cfg.lista);
     else {
       inp.placeholder = cfg.placeholder || "";
@@ -544,7 +584,7 @@
     if (!cfgCampo) return;
     var inp = campoDaVez(), v = inp.value.trim(), msg = msgDe(jCampo);
     if (!v && cfgCampo.obrigatorio) { dizer(msg, cfgCampo.obrigatorio); inp.focus(); return; }
-    var dados = cfgCampo.enviar(v);
+    var dados = cfgCampo.enviar(v, inp);
     if (typeof dados === "string") { dizer(msg, dados); inp.focus(); return; }
     postar(dados, { caso: cfgCampo.g.caso_id, usina: cfgCampo.g.usina, msg: msg, botao: $("j-campo-ok") });
   }
@@ -593,23 +633,32 @@
     postar(dados, { caso: confG.caso_id, usina: confG.usina, msg: msg, botao: b, semCaso: confG.doArrasto });
   });
 
-  // ── o Resolver (o botão desligado até ter o texto) ─────────────────────────────────────────────────────────────────
+  // ── o Resolver: o diagnóstico (preenchido com o do caso) e o comentário, os dois obrigatórios (Levi, 05/12/2026); o
+  //    botão fica desligado até ter o texto, e o diagnóstico que falta é dito ao clicar, com a frase do servidor ────────
   var jRes = $("j-resolver"), resG = null, resTxt = $("j-resolver-txt"), resOk = $("j-resolver-ok");
+  var resDiag = $("j-resolver-diag");
   function abrirResolver(g) {
     resG = g;
     jRes.querySelector("[data-j-desc]").textContent = g.usina + (g.cliente ? " · " + g.cliente : "") + " · " + g.estado_nome;
+    usarLista(resDiag, (g.diagnosticos || []).map(function (d) { return d[1]; }));
+    resDiag.removeAttribute("data-novo-escolhido");
+    resDiag.value = g.diagnostico ? g.diagnostico.nome : "";
     resTxt.value = "";
     resOk.disabled = true;
     dizer(msgDe(jRes), "");
     abrirJanela(jRes);
-    resTxt.focus();
+    (resDiag.value ? resTxt : resDiag).focus();
   }
   resTxt.addEventListener("input", function () { resOk.disabled = !resTxt.value.trim(); });
   resOk.addEventListener("click", function () {
-    var texto = resTxt.value.trim();
-    if (!resG || !texto) return;
-    postar({ acao: "resolver", texto: texto }, { caso: resG.caso_id, usina: resG.usina, msg: msgDe(jRes), botao: resOk,
-      semCaso: resG.doArrasto });
+    if (!resG) return;
+    var dados = dadosDoResolver(resG.diagnosticos, resDiag.value, resDiag.getAttribute("data-novo-escolhido"), resTxt.value);
+    if (typeof dados === "string") {
+      dizer(msgDe(jRes), dados);
+      (dados === SEM_TEXTO_RESOLVER ? resTxt : resDiag).focus();
+      return;
+    }
+    postar(dados, { caso: resG.caso_id, usina: resG.usina, msg: msgDe(jRes), botao: resOk, semCaso: resG.doArrasto });
   });
 
   // a janela que o arrastar pede (o sugerido solto no Aberto, o caso solto no Resolvido): o caso lido sem a linha do tempo

@@ -12,7 +12,8 @@ QUEM = {"nome": "Pessoa A", "email": "pessoa.a@exemplo.com", "hmac": "h-a"}
 
 def test_livro_e_fato_registrados_antes_da_gravacao():
     lv = catalogo.LIVRO_POR_NOME["nexus_etm_casos"]
-    assert lv.abas == ("fato_caso_etm_evento",) and lv.so_cresce
+    # a dim_diagnostico_caso_etm (05/12/2026): o catálogo dos diagnósticos do caso, no mesmo livro (test_..._diagnosticos)
+    assert lv.abas == ("fato_caso_etm_evento", "dim_diagnostico_caso_etm") and lv.so_cresce
     f = next(f for f in catalogo.FATOS if f.livro == "nexus_etm_casos · fato_caso_etm_evento")
     assert f.tipo == "sem_medida" and f.chave == ("id",) and f.grao.startswith("1 linha = 1 evento")
     assert f.id in explica.RESUMO and f.id in explica.PARA_QUE

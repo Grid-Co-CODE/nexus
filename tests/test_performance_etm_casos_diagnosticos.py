@@ -1,0 +1,224 @@
+"""O catálogo dos diagnósticos do caso de ETM (Levi, 05/12/2026, na rodada 2 da gaveta: o campo de diagnóstico oferece
+"Adicionar «nome» como diagnóstico", e o Resolver passa a pedir um diagnóstico e um comentário).
+
+Os 4 da lista do app de ETM (`marcas.DIAGNOSTICOS`, ids 1 a 4) ficam com os mesmos ids (o livro antigo da Engenharia usa
+esses ids); os novos ganham id próprio, numa dimensão que só cresce no livro dos casos (`dim_diagnostico_caso_etm`), com
+quem criou e quando. Nome repetido (sem diferença de maiúscula, acento ou espaço) não cria outro: usa o existente.
+
+Banco de mentira (`pg_falso`), as cópias do Fracttal dubladas (o `_dublar` das ações). Nenhuma usina, cliente ou pessoa
+real."""
+from datetime import datetime, timezone
+
+import pytest
+
+from etm_casos_apoio import ev
+from test_engenharia_acompanhamento import _como
+from test_engenharia_etm import banco  # noqa: F401
+from test_performance_etm_casos_acoes import OS_ALFA, PESSOA_A, VIRADA, _dublar
+from test_performance_etm_casos_tela import DE_FORA, PERFORMANCE, SAME
+from nexus.auth import setor_telas as ST
+from nexus.dados import catalogo, livros
+from nexus.engenharia import acompanhamento as AC
+from nexus.performance.etm import acoes, conferencia, diagnosticos as D, leitura, livro, retrato
+
+URL = "/t/performance/etm"
+QUEM = {"nome": "Pessoa A", "email": "pessoa.a@exemplo.com", "hmac": "h-a"}
+QUANDO = datetime(2026, 12, 5, 13, 30, tzinfo=timezone.utc)       # 10:30 de Brasília
+DIAG_RESOLVER = "Escolha o diagnóstico: o Resolver pede um diagnóstico e um comentário."
+
+
+# ── o catálogo, puro ──────────────────────────────────────────────────────────────────────────────────────────────────
+def test_os_quatro_da_lista_do_app_ficam_com_os_mesmos_ids():
+    assert D.catalogo([]) == {1: "Falha de Equipamento", 2: "Falha de Comunicação", 3: "Sujidade", 4: "Outro"}
+
+
+def test_a_chave_ignora_maiuscula_acento_e_espaco():
+    assert D.chave("  Falha de   Comunicação ") == D.chave("falha de comunicacao") == D.chave("FALHADECOMUNICAÇÃO")
+    assert D.chave("Cabo rompido") != D.chave("Cabo solto")
+
+
+def test_o_novo_ganha_o_id_seguinte_e_o_catalogo_os_traz_depois_dos_quatro():
+    a = D.nova([], "Cabo rompido", QUEM, QUANDO)
+    assert (a["id"], a["nome"], a["origem"], a["pessoa_hmac"]) == (5, "Cabo rompido", "pessoa", "h-a")
+    assert (a["registrado_em"], a["data_id"]) == ("2026-12-05T13:30:00Z", 20261205)
+    assert set(a) == set(D.CAB)
+    b = D.nova([a], "Sensor descalibrado", None, QUANDO)        # o administrador da senha: sem pessoa
+    assert b["id"] == 6 and b["pessoa_hmac"] == ""
+    # a API do banco devolve número como texto ("5", "5.0"); a ordem é a do id, os quatro primeiro
+    lidas = [dict(b, id="6.0"), dict(a, id="5")]
+    assert list(D.catalogo(lidas).items())[4:] == [(5, "Cabo rompido"), (6, "Sensor descalibrado")]
+    assert D.achar(D.catalogo(lidas), " cabo  ROMPIDO") == 5 and D.achar(D.catalogo(lidas), "sujidade") == 3
+    assert D.achar(D.catalogo(lidas), "Cabo solto") is None
+
+
+def test_o_nome_do_novo_e_uma_linha_e_tem_teto():
+    a = D.nova([], "  Cabo\n rompido  ", QUEM, QUANDO)
+    assert a["nome"] == "Cabo rompido"
+    with pytest.raises(ValueError):
+        D.nova([], "x" * (D.NOME_MAX + 1), QUEM, QUANDO)
+    with pytest.raises(ValueError):
+        D.nova([], "   ", QUEM, QUANDO)
+
+
+def test_para_gravar_leva_os_quatro_os_lidos_e_os_novos_sem_repetir():
+    a = D.nova([], "Cabo rompido", QUEM, QUANDO)
+    b = D.nova([a], "Sensor descalibrado", QUEM, QUANDO)
+    # o banco já tem os quatro (gravados pela 1ª vez) e o novo `a`; o `b` é o desta gravação
+    lidas = [{"id": "1", "nome": "Falha de Equipamento"}, dict(a, id="5")]
+    linhas = D.para_gravar(lidas, [b])
+    assert [D._id(x) for x in linhas] == [1, 2, 3, 4, 5, 6]
+    assert {x["origem"] for x in linhas[:4]} == {"app_etm"} and linhas[4]["nome"] == "Cabo rompido"
+
+
+# ── o livro: a dimensão vai junto dos eventos, num publicar só ──────────────────────────────────────────────────────
+def test_a_dimensao_esta_no_catalogo_do_livro_antes_da_gravacao():
+    lv = catalogo.LIVRO_POR_NOME["nexus_etm_casos"]
+    assert lv.abas == ("fato_caso_etm_evento", D.ABA) and lv.so_cresce
+
+
+def test_a_gravacao_leva_a_dimensao_e_nunca_a_apaga(banco):  # noqa: F811
+    livro.gravar_com(lambda antes: [ev("comentario", "2026-12-05T10:00", usina_id=7)])
+    lido = livro.ler(forcar=True)
+    assert len(lido["eventos"]) == 1 and [D._id(x) for x in lido["diagnosticos"]] == [1, 2, 3, 4]
+    novos, diags = livro.gravar_com_catalogo(lambda eventos, dg: ([], [D.nova(dg, "Cabo rompido", QUEM, QUANDO)]))
+    assert novos == [] and [d["nome"] for d in diags] == ["Cabo rompido"]
+    # a gravação seguinte que só traz evento leva a dimensão inteira junto (a troca do livro é integral)
+    livro.gravar_com(lambda antes: [ev("comentario", "2026-12-05T11:00", usina_id=7)])
+    lido = livro.ler(forcar=True)
+    assert len(lido["eventos"]) == 2 and D.catalogo(lido["diagnosticos"])[5] == "Cabo rompido"
+
+
+# ── as ações: o diagnóstico novo e o Resolver ─────────────────────────────────────────────────────────────────────────
+@pytest.fixture
+def mesa(banco, monkeypatch):  # noqa: F811
+    est = _dublar(monkeypatch)
+    est.update(acesso=PERFORMANCE)
+    monkeypatch.setattr(leitura, "pedir_releitura", lambda app=None, esperar=False, forcar=False: None)
+    monkeypatch.setattr(conferencia, "pedir", lambda app: None)
+    monkeypatch.setattr(ST, "acesso", lambda: est["acesso"])
+    livro.gravar_com(lambda antes: [VIRADA])
+    est["os"] = [OS_ALFA]
+    yield est
+    livro.limpar()
+
+
+def _faz(uid, acao, quem=PESSOA_A, pode=True, **dados):
+    return acoes.executar(livro.caso_id_da_usina(uid), acao, dados, quem, pode)
+
+
+def _eventos(uid):
+    return [e for e in livro._reler()["eventos"] if AC._int(e.get("usina_id")) == uid]
+
+
+def _catalogo():
+    return D.catalogo(livro._reler()["diagnosticos"])
+
+
+def test_diagnostico_novo_entra_no_catalogo_e_no_caso(mesa):
+    r = _faz(1, "diagnostico", nome="Cabo rompido", novo=True)
+    assert r["mensagem"].startswith("Diagnóstico: Cabo rompido.")
+    assert _catalogo()[5] == "Cabo rompido"
+    (e,) = _eventos(1)
+    assert e["evento"] == "diagnostico" and AC._int(e["diagnostico_id"]) == 5
+    c = retrato.retrato()
+    assert c.casos[1].atual.diagnostico_id == 5 and c.diagnosticos[5] == "Cabo rompido"
+    # quem criou e quando, sem nome em claro (a API do banco tem leitura aberta)
+    linha = next(x for x in livro._reler()["diagnosticos"] if D._id(x) == 5)
+    assert linha["pessoa_hmac"] == AC.codigo(PESSOA_A) and linha["registrado_em"] and "Pessoa A" not in str(linha)
+
+
+def test_nome_repetido_usa_o_existente(mesa):
+    _faz(1, "diagnostico", nome="Cabo rompido", novo=True)
+    _faz(1, "diagnostico", diagnostico_id=3)
+    # sem diferença de maiúscula, acento ou espaço: o mesmo, não um novo (o fixo inclusive)
+    r = _faz(1, "diagnostico", nome="  CABO   rompido ", novo=True)
+    assert r["mensagem"].startswith("Diagnóstico: Cabo rompido.")
+    _faz(1, "diagnostico", nome="falha de comunicacao", novo=True)
+    assert list(_catalogo()) == [1, 2, 3, 4, 5]
+    assert [AC._int(e["diagnostico_id"]) for e in _eventos(1)] == [5, 3, 5, 2]
+
+
+def test_nome_que_nao_existe_so_entra_com_o_adicionar(mesa):
+    # o digitado sem o "Adicionar «nome» como diagnóstico" não cria nada: o erro de digitação não vira diagnóstico
+    # para sempre (a dimensão só cresce)
+    with pytest.raises(AC.Recusada, match="não está na lista"):
+        _faz(1, "diagnostico", nome="Cabo rompdo")
+    with pytest.raises(AC.Recusada, match="Escolha o diagnóstico"):
+        _faz(1, "diagnostico", diagnostico_id=9)
+    with pytest.raises(AC.Recusada, match="Até 60 caracteres"):
+        _faz(1, "diagnostico", nome="x" * 61, novo=True)
+    assert _eventos(1) == [] and list(_catalogo()) == [1, 2, 3, 4]
+
+
+def test_quem_e_de_fora_nao_cria_diagnostico(mesa):
+    with pytest.raises(AC.Recusada, match="Só o setor Performance"):
+        _faz(1, "diagnostico", pode=False, nome="Cabo rompido", novo=True)
+    assert list(_catalogo()) == [1, 2, 3, 4]
+
+
+def test_o_resolver_pede_o_diagnostico(mesa):
+    with pytest.raises(AC.Recusada) as erro:
+        _faz(1, "resolver", texto="o cabo foi trocado")
+    assert str(erro.value) == DIAG_RESOLVER
+    with pytest.raises(AC.Recusada, match="comentário"):
+        _faz(1, "resolver", texto="  ", diagnostico_id=3)
+    assert _eventos(1) == []
+    # com o diagnóstico que o caso já tem, basta o comentário
+    _faz(1, "diagnostico", diagnostico_id=3)
+    assert _faz(1, "resolver", texto="limpeza do piranômetro")["mensagem"] == "Caso resolvido."
+    assert [e["evento"] for e in _eventos(1)] == ["diagnostico", "resolvido"]
+
+
+def test_o_resolver_com_diagnostico_novo_grava_os_dois_num_publicar(mesa, monkeypatch):
+    publicados = []
+    original = livros.publicar
+
+    def conta(*a, **k):
+        publicados.append(a[0])
+        return original(*a, **k)
+    monkeypatch.setattr(livros, "publicar", conta)
+    r = _faz(1, "resolver", texto="o cabo foi trocado", nome="Cabo rompido", novo=True)
+    assert r["mensagem"] == "Caso resolvido." and publicados == ["nexus_etm_casos"]
+    d, res = _eventos(1)
+    assert (d["evento"], AC._int(d["diagnostico_id"]), res["evento"]) == ("diagnostico", 5, "resolvido")
+    assert d["registrado_em"] == res["registrado_em"]
+    c = retrato.retrato().casos[1]
+    assert (c.estado, c.atual.diagnostico_id) == ("res", 5)
+    assert livro.abrir(AC._cofre(), res)["texto"] == "o cabo foi trocado"
+
+
+def test_o_resolver_com_o_mesmo_diagnostico_grava_so_o_resolvido(mesa):
+    _faz(1, "diagnostico", diagnostico_id=1)
+    _faz(1, "resolver", texto="trocado", diagnostico_id=1)
+    assert [e["evento"] for e in _eventos(1)] == ["diagnostico", "resolvido"]
+
+
+def test_soltar_no_resolvido_pede_a_janela_com_diagnostico_e_comentario(mesa):
+    with pytest.raises(acoes.Conflito) as erro:
+        _faz(1, "mover", de="abe", para="res")
+    assert erro.value.janela == "resolver" and "diagnóstico e um comentário" in str(erro.value)
+
+
+def test_a_rota_do_resolver_sem_diagnostico_e_400_com_a_frase(mesa, cliente):
+    c = _como(cliente, PESSOA_A)
+    r = c.post(f"{URL}/caso/{livro.caso_id_da_usina(1)}", json={"acao": "resolver", "texto": "trocado"}, headers=SAME)
+    assert r.status_code == 400 and r.get_json()["erro"] == DIAG_RESOLVER
+    mesa["acesso"] = DE_FORA
+    r = c.post(f"{URL}/caso/{livro.caso_id_da_usina(1)}",
+               json={"acao": "diagnostico", "nome": "Cabo rompido", "novo": True}, headers=SAME)
+    assert r.status_code == 403 and list(_catalogo()) == [1, 2, 3, 4]
+
+
+def test_o_novo_aparece_em_todas_as_gavetas_e_na_linha_do_tempo(mesa, cliente):
+    _faz(1, "diagnostico", nome="Cabo rompido", novo=True)
+    livro.limpar()
+    acoes.apontar(2, "lê zero", PESSOA_A)
+    livro.limpar()
+    c = _como(cliente, PESSOA_A)
+    g2 = c.get(f"{URL}/caso/{livro.caso_id_da_usina(2)}").get_json()
+    assert [5, "Cabo rompido"] in g2["diagnosticos"] and g2["diagnostico"] is None
+    g1 = c.get(f"{URL}/caso/{livro.caso_id_da_usina(1)}").get_json()
+    assert g1["diagnostico"] == {"id": 5, "nome": "Cabo rompido"}
+    assert {"texto": "Diagnóstico: Cabo rompido", "tom": ""} in g1["etiquetas"]
+    titulos = [p["titulo"] for b in g1["linha_do_tempo"] for p in b["passos"]]
+    assert "diagnóstico: Cabo rompido" in titulos

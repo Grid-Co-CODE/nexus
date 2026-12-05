@@ -272,9 +272,13 @@
   <div class="e-jan-pe"><button class="gc-btn gc-btn--fantasma" type="button" data-j-fechar>Cancelar</button><button class="gc-btn gc-btn--contorno" type="button" data-confirma="sem">Sem OS agora</button><button class="gc-btn gc-btn--contorno" type="button" data-confirma="ligar">Ligar OS que já existe</button><button class="gc-btn gc-btn--primario" type="button" data-confirma="abrir">Abrir a OS pai</button></div>
 </dialog>
 
+{# o Resolver pede um diagnóstico e um comentário (Levi, 05/12/2026): o diagnóstico vem preenchido com o do caso, e o
+   campo oferece "Adicionar «nome» como diagnóstico" para o que não está na lista (lista-sugestoes.js, data-novo) #}
 <dialog class="e-jan" id="j-resolver" aria-labelledby="j-resolver-t">
   <h2 id="j-resolver-t">Resolver o caso</h2>
   <p class="e-jan-d" data-j-desc></p>
+  <label class="e-campo"><span>Diagnóstico (obrigatório)</span>
+    <input class="gc-campo" id="j-resolver-diag" data-lista="etm-l-vazia" data-novo="Adicionar «{}» como diagnóstico" placeholder="Digite ou escolha" autocomplete="off"></label>
   <label class="e-campo"><span>O que resolveu (obrigatório, vai para a linha do tempo)</span>
     <textarea class="gc-campo" id="j-resolver-txt" rows="4" maxlength="2000" placeholder="Ex.: a fonte do datalogger foi trocada e a leitura voltou"></textarea></label>
   <p class="e-msg e-msg--ruim" data-j-msg role="alert" hidden></p>

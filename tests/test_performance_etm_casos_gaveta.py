@@ -362,7 +362,9 @@ def test_o_livro_que_nao_grava_e_503_com_a_frase(mesa, cliente, monkeypatch):
 
     def recusa(faz):
         raise livros.GravacaoRecusada("nexus_etm_casos: os eventos não vieram na leitura do banco")
+    # as ações gravam pelo `gravar_com_catalogo` (05/12/2026: o diagnóstico novo vai junto); o Apontar, pelo `gravar_com`
     monkeypatch.setattr(livro, "gravar_com", recusa)
+    monkeypatch.setattr(livro, "gravar_com_catalogo", recusa)
     r = _post(cliente, 1, {"acao": "comentar", "texto": "oi"})
     assert r.status_code == 503
     assert r.get_json()["erro"].startswith("O livro dos casos não respondeu agora") and "tente de novo" in r.get_json()["erro"]
@@ -372,6 +374,7 @@ def test_o_livro_que_nao_grava_e_503_com_a_frase(mesa, cliente, monkeypatch):
     def rede(faz):
         raise requests.ConnectionError("o banco não atendeu")
     monkeypatch.setattr(livro, "gravar_com", rede)
+    monkeypatch.setattr(livro, "gravar_com_catalogo", rede)
     r = _post(cliente, 1, {"acao": "comentar", "texto": "oi"})
     assert r.status_code == 503 and r.get_json()["erro"] == (
         "O livro dos casos não respondeu agora (ConnectionError); tente de novo em instantes.")
@@ -385,6 +388,7 @@ def test_o_erro_do_nexus_nao_culpa_o_livro(mesa, cliente, monkeypatch, caplog):
     def bug(faz):
         raise KeyError("estado_para")
     monkeypatch.setattr(livro, "gravar_com", bug)
+    monkeypatch.setattr(livro, "gravar_com_catalogo", bug)
     caplog.set_level("ERROR")
     for r in (_post(cliente, 1, {"acao": "comentar", "texto": "oi"}),
               _como(cliente, PESSOA_A).post(f"{URL}/apontar", json={"usina_id": 2, "texto": "Sem sinal"}, headers=SAME)):
@@ -499,6 +503,40 @@ def test_a_gaveta_desenhada_no_node_escapa_o_texto_e_mostra_so_o_que_a_pessoa_po
     assert 'data-mover="tra"' not in d["corpo"] and 'data-mover="con"' in d["corpo"]
     assert "data-acao=" not in f["corpo"] and "data-concluir" not in f["corpo"] and "data-mover" not in f["corpo"]
     assert "Ciclo 1 · aberto em 25/11" in d["linha"]
+
+
+def test_o_diagnostico_digitado_vira_o_pedido_certo_no_node():
+    """Levi, 05/12/2026: o diagnóstico da lista vai pelo id; o nome que não existe só vai como novo quando a pessoa
+    escolheu "Adicionar «nome» como diagnóstico" (o `data-novo-escolhido` do campo); o Resolver pede um diagnóstico e um
+    comentário, com a frase do servidor."""
+    script = """
+    require(process.argv[1]);
+    const E = globalThis.EtmCasos, l = [[1, "Falha de Equipamento"], [3, "Sujidade"], [5, "Cabo rompido"]];
+    process.stdout.write(JSON.stringify({
+      diag: [E.pedidoDoDiagnostico(l, "sujidade", ""), E.pedidoDoDiagnostico(l, " CABO  rompido", ""),
+             E.pedidoDoDiagnostico(l, "Sensor solto", "Sensor solto"), E.pedidoDoDiagnostico(l, "Sensor solto", ""),
+             E.pedidoDoDiagnostico(l, "Sensor solto", "Sensor"), E.pedidoDoDiagnostico(l, "  ", "")],
+      res: [E.dadosDoResolver(l, "", "", "trocado"), E.dadosDoResolver(l, "Sujidade", "", "  "),
+            E.dadosDoResolver(l, "Sujidade", "", " trocado "), E.dadosDoResolver(l, "Sensor solto", "Sensor solto", "x"),
+            E.dadosDoResolver(l, "Sensor solto", "", "x")]
+    }));
+    """
+    d = _no_node(script)
+    nao_esta = 'O diagnóstico «Sensor solto» não está na lista: escolha um dela ou use "Adicionar «Sensor solto» como '                'diagnóstico".'
+    assert d["diag"] == [{"diagnostico_id": 3}, {"diagnostico_id": 5}, {"nome": "Sensor solto", "novo": True}, nao_esta,
+                         nao_esta, None]
+    assert d["res"] == ["Escolha o diagnóstico: o Resolver pede um diagnóstico e um comentário.",
+                        "Escreva o que resolveu o caso: o Resolver pede um diagnóstico e um comentário.",
+                        {"acao": "resolver", "texto": "trocado", "diagnostico_id": 3},
+                        {"acao": "resolver", "texto": "x", "nome": "Sensor solto", "novo": True}, nao_esta]
+
+
+def test_a_janela_do_resolver_tem_o_diagnostico_digitavel(mesa, cliente):
+    html = _como(cliente, PESSOA_A).get(URL).get_data(as_text=True)
+    jan = html.split('id="j-resolver"', 1)[1].split("</dialog>", 1)[0]
+    assert 'id="j-resolver-diag"' in jan and 'data-lista="etm-l-vazia"' in jan
+    assert 'data-novo="Adicionar «{}» como diagnóstico"' in jan
+    assert html.index('id="j-resolver-diag"') < html.index("lista-sugestoes.js")
 
 
 # browser check, 04/12/2026: a sessão encerrada desenhava a gaveta vazia. A página falsa abaixo roda o etm-casos.js de

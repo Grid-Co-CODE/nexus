@@ -38,3 +38,19 @@ def test_as_que_comecam_com_o_texto_vem_antes():
               "JSON.parse(process.argv[2]), 'sol')));")
     r = subprocess.run(["node", "-e", script, str(JS), json.dumps(lista)], capture_output=True, text=True, timeout=60)
     assert json.loads(r.stdout) == ["Sol Nascente", "Solar Norte", "Casa do Sol"]
+
+
+def test_o_campo_com_data_novo_oferece_criar_o_que_nao_esta_na_lista():
+    """Levi, 05/12/2026 (os casos de ETM): no campo de diagnóstico, digitar um nome que não existe oferece "Adicionar
+    «nome» como diagnóstico". Só no campo que traz `data-novo` (o modelo, com {} no lugar do texto); a comparação é sem
+    acento, sem caixa e sem espaço, a mesma do servidor."""
+    lista = ["Sujidade", "Falha de Comunicação"]
+    modelo = "Adicionar «{}» como diagnóstico"
+    script = ("require(process.argv[1]); const E = globalThis.ListaSugestoes, a = JSON.parse(process.argv[2]);"
+              "process.stdout.write(JSON.stringify(a.map(x => E.novoDe(x[0], x[1], x[2]))));")
+    casos = [[lista, "Cabo  rompido ", modelo], [lista, "falha de  comunicacao", modelo], [lista, "FALHADECOMUNICAÇÃO", modelo],
+             [lista, "   ", modelo], [lista, "Cabo rompido", ""], [lista, "Cabo rompido", None]]
+    r = subprocess.run(["node", "-e", script, str(JS), json.dumps(casos)], capture_output=True, text=True,
+                       encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == ["Adicionar «Cabo rompido» como diagnóstico", "", "", "", "", ""]

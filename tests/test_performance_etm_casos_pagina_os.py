@@ -44,6 +44,18 @@ def test_pagina_da_os_mostra_o_caso(casos, cliente):
     assert rot == ["Em aberto", "Última atualização"]
 
 
+def test_pagina_da_os_diz_o_nome_do_diagnostico_acrescentado_na_gaveta(casos, cliente):
+    """Levi, 05/12/2026: o diagnóstico novo da gaveta (id 5 em diante, no catálogo do livro dos casos) aparece com o nome
+    em todo lugar, a página da OS inclusive."""
+    from nexus.performance.etm import diagnosticos as D
+    livro.gravar_com_catalogo(lambda eventos, dg: (
+        [VIRADA, ev("migracao", "2026-11-20T03:00:00Z", usina_id=1, estado_para="tra"),
+         ev("diagnostico", "2026-11-26T12:00:00Z", usina_id=1, diagnostico_id=5)],
+        [D.nova(dg, "Cabo rompido", None, datetime(2026, 11, 26, 12, 0, tzinfo=timezone.utc))]))
+    livro.limpar()
+    assert "Cabo rompido" in _painel(_como(cliente, ANA).get(URL_OS).get_data(as_text=True))
+
+
 def test_pagina_da_os_sem_caso(casos, cliente):
     casos["os"] = [os_("17003", usina="Cliente Z - Usina Zeta - SP", wid=60003)]       # a ligação não acha a usina
     livro.gravar_com(lambda antes: [VIRADA])

@@ -20,15 +20,16 @@ administrador). O administrador sem pessoa (a senha) age nos casos, mas não com
 """
 import logging
 import re
+from datetime import datetime, timezone
 
 from flask import current_app
 
 from ...engenharia import acompanhamento as AC
 from ...engenharia import os_equipe
+from . import diagnosticos as DG
 from . import filhas, livro, retrato
 from .casos import ANDAMENTO, MAO, _folio, _inteiro, montar
 from .fluxo import ESTADOS, NOME, mover_para
-from .marcas import DIAGNOSTICOS
 from .retrato import _no_ciclo
 
 ACOES = ("confirmar", "ligar_os", "desligar_os", "etm", "diagnostico", "comentar", "resolver", "reabrir", "mover")
@@ -41,6 +42,10 @@ NAO_SUG = "O caso não está em Sugerido"
 NAO_ANDAMENTO = "O caso não está em andamento"
 NAO_MAO = "O caso não está em Aberto, Em tratamento ou Em conferência"
 NAO_RES = "O caso não está resolvido"
+# Levi, 05/12/2026 (rodada 2 da gaveta): o Resolver pede um diagnóstico E um comentário, e o servidor confere (a janela
+# vem preenchida com o diagnóstico do caso; sem nenhum, recusa com esta frase)
+DIAG_RESOLVER = "Escolha o diagnóstico: o Resolver pede um diagnóstico e um comentário."
+SEM_TEXTO_RESOLVER = "Escreva o que resolveu o caso: o Resolver pede um diagnóstico e um comentário."
 
 
 class Conflito(AC.Recusada):
@@ -128,18 +133,44 @@ def _so_em(caso, estados, texto: str) -> None:
 
 
 class _Vez:
-    """O que a regra de cada ação recebe dentro da trava: o caso fresco, os eventos relidos e a linha nova."""
+    """O que a regra de cada ação recebe dentro da trava: o caso fresco, os eventos e o catálogo dos diagnósticos relidos
+    e as linhas novas (os eventos e, no diagnóstico novo, a linha do catálogo)."""
 
-    def __init__(self, r, caso, eventos, cofre, quem):
+    def __init__(self, r, caso, eventos, cofre, quem, diags=None):
         self.r, self.caso, self.eventos, self.cofre, self.quem = r, caso, eventos, cofre, quem
+        self.diags, self.novos_diag = list(diags or []), []
         self.depois = None              # o que roda depois de gravar (fora da trava): a releitura da OS ligada
+        # uma hora só para as linhas desta vez: o `diagnostico` e o `resolvido` do Resolver ficam no mesmo segundo, na
+        # ordem da gravação
+        self.agora = datetime.now(timezone.utc)
 
     def linha(self, evento: str, ciclo: int | None = None, texto: str = "", **campos) -> dict:
         # `ciclo`: o do caso agora; o evento que abre um ciclo (o reaberto) leva o número do novo. A usina vem do caso
         # (`usina_ligada_por` = "caso", como os eventos seguintes das Ocorrências levam "ocorrencia")
         return livro.novo_evento(self.cofre, usina_id=self.caso.usina_id, usina_ligada_por="caso",
                                  ciclo=self.caso.atual.n if ciclo is None else ciclo, evento=evento, origem="pessoa",
-                                 quem=self.quem, texto=texto, **campos)
+                                 quem=self.quem, texto=texto, quando=self.agora, **campos)
+
+    def diagnostico(self, escolha: tuple) -> tuple[int, str]:
+        """(id, nome) do diagnóstico escolhido, pelo catálogo RELIDO (o criado por outra pessoa há segundos conta). O
+        nome que não existe só entra com o "Adicionar «nome» como diagnóstico" (`novo`): o erro de digitação não vira
+        diagnóstico para sempre (a dimensão só cresce). O nome repetido, sem diferença de maiúscula, acento ou espaço,
+        é o existente."""
+        did, nome, novo = escolha
+        cat = DG.catalogo(self.diags + self.novos_diag)
+        if did is not None:
+            if did not in cat:
+                raise AC.Recusada("Escolha o diagnóstico da lista: " + ", ".join(cat.values()) + ".")
+            return did, cat[did]
+        achado = DG.achar(cat, nome)
+        if achado is not None:
+            return achado, cat[achado]
+        if not novo:
+            raise AC.Recusada(f"O diagnóstico «{nome}» não está na lista: escolha um dela ou use \"Adicionar «{nome}» "
+                              "como diagnóstico\".")
+        nova = DG.nova(self.diags + self.novos_diag, nome, self.quem, self.agora)
+        self.novos_diag.append(nova)
+        return nova["id"], nova["nome"]
 
     def usina(self) -> str:
         return self.r.usina(self.caso.usina_id)["usina"]
@@ -251,14 +282,27 @@ def _etm(r, dados):
     return regra
 
 
-def _diagnostico(r, dados):
+def _escolha_do_diagnostico(dados) -> tuple | None:
+    """(id, nome, novo) do diagnóstico que veio no pedido, ou None sem nenhum. Pelo id (escolhido da lista) ou pelo nome
+    digitado; `novo` = a pessoa escolheu "Adicionar «nome» como diagnóstico" (05/12/2026)."""
     did = AC._int(dados.get("diagnostico_id"))
-    nome = dict(DIAGNOSTICOS).get(did)
-    if not nome:
-        raise AC.Recusada("Escolha o diagnóstico da lista: " + ", ".join(n for _, n in DIAGNOSTICOS) + ".")
+    nome = " ".join(str(dados.get("nome") or "").split())
+    novo = dados.get("novo") is True or str(dados.get("novo") or "").strip().lower() in ("1", "true", "sim")
+    if did is None and not nome:
+        return None
+    if did is None and len(nome) > DG.NOME_MAX:
+        raise AC.Recusada(f"Até {DG.NOME_MAX} caracteres no nome do diagnóstico: o nome tem {len(nome)}.")
+    return did, nome, novo
+
+
+def _diagnostico(r, dados):
+    escolha = _escolha_do_diagnostico(dados)
+    if escolha is None:
+        raise AC.Recusada("Escolha o diagnóstico da lista: " + ", ".join(r.diagnosticos.values()) + ".")
 
     def regra(v):
         _so_em(v.caso, MAO, NAO_MAO)
+        did, nome = v.diagnostico(escolha)
         if v.caso.atual.diagnostico_id == did:
             raise AC.Recusada(f"O diagnóstico do caso já é {nome}.")
         extra = " O caso foi para Em tratamento." if v.caso.estado == "abe" else ""
@@ -275,11 +319,24 @@ def _comentar(r, dados):
 
 
 def _resolver(r, dados):
-    texto = _texto(dados.get("texto"), True, "Escreva o que resolveu o caso: o Resolver pede um comentário.")
+    """Levi, 05/12/2026: o Resolver exige diagnóstico E comentário. O diagnóstico vem da janela (preenchida com o do caso)
+    ou, sem ele no pedido, é o que o caso já tem; nenhum dos dois recusa (`DIAG_RESOLVER`). O diagnóstico novo ou
+    trocado na janela vai como evento `diagnostico` junto do `resolvido`, na mesma gravação (e, se novo, a linha do
+    catálogo também)."""
+    texto = _texto(dados.get("texto"), True, SEM_TEXTO_RESOLVER)
+    escolha = _escolha_do_diagnostico(dados)
 
     def regra(v):
         _so_em(v.caso, MAO, NAO_MAO)
-        return [v.linha("resolvido", texto=texto)], "Caso resolvido.", None
+        atual, novas = v.caso.atual.diagnostico_id, []
+        if escolha is not None:
+            did, _nome = v.diagnostico(escolha)
+            if did != atual:
+                novas.append(v.linha("diagnostico", diagnostico_id=did))
+        elif atual is None:
+            raise AC.Recusada(DIAG_RESOLVER)
+        novas.append(v.linha("resolvido", texto=texto))
+        return novas, "Caso resolvido.", None
     return regra
 
 
@@ -308,7 +365,7 @@ def _mover(r, dados):
             raise Conflito("Confirme na janela: abrir a OS pai, ligar uma que existe ou sem OS agora.",
                            janela="confirmar")
         if m["acao"] == "resolver":
-            raise Conflito("O Resolver pede um comentário: escreva na janela.", janela="resolver")
+            raise Conflito("O Resolver pede um diagnóstico e um comentário: escreva na janela.", janela="resolver")
         if m["acao"] == "reabrir":
             n = v.caso.atual.n + 1
             return [v.linha("reaberto", ciclo=n)], f"{v.usina()}: {NOME[de]} → {NOME[para]} (ciclo {n})", None
@@ -339,15 +396,16 @@ def executar(caso_id: str, acao: str, dados: dict, usuario, pode_agir: bool) -> 
     cofre = AC._cofre()
     saida: dict = {}
 
-    def faz(eventos):
+    def faz(eventos, diags):
         caso = next((c for c in _dobra(r, eventos).values() if c.caso_id == caso_id), None)
         if caso is None:
             raise AC.Recusada("Caso não encontrado: recarregue a página.")
-        vez = _Vez(r, caso, eventos, cofre, quem)
+        vez = _Vez(r, caso, eventos, cofre, quem, diags)
         novas, saida["mensagem"], saida["ir"] = regra(vez)
         saida["depois"] = vez.depois
-        return novas
-    if livro.gravar_com(faz) and saida.get("depois"):
+        return novas, vez.novos_diag
+    novos, diags = livro.gravar_com_catalogo(faz)
+    if (novos or diags) and saida.get("depois"):
         saida["depois"]()
     return {"ok": True, "mensagem": saida["mensagem"], "ir": saida["ir"]}
 
