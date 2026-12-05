@@ -25,6 +25,7 @@ import time
 from datetime import date, datetime, timedelta, timezone
 
 from .casos import _folio, _inteiro
+from .diagnosticos import SEM_NOME
 from .fluxo import NOME
 
 BRT = timezone(timedelta(hours=-3))
@@ -250,7 +251,7 @@ def _do_livro(p: dict, textos: dict, diagnosticos: dict) -> tuple[str, str, str]
     elif t == "movido":
         titulo = f"moveu de {NOME.get(de, de)} para {NOME.get(para, para)}"
     elif t == "diagnostico":
-        titulo = "diagnóstico: " + (diagnosticos.get(_inteiro(e.get("diagnostico_id"))) or "sem nome")
+        titulo = "diagnóstico: " + (diagnosticos.get(_inteiro(e.get("diagnostico_id"))) or SEM_NOME)
     elif t == "etm_escolhida":
         titulo = f"escolheu a ETM {str(e.get('etm_codigo') or '').strip()}"
     elif t == "problema":

@@ -54,3 +54,18 @@ def test_o_campo_com_data_novo_oferece_criar_o_que_nao_esta_na_lista():
                        encoding="utf-8", timeout=60)
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == ["Adicionar «Cabo rompido» como diagnóstico", "", "", "", "", ""]
+
+
+def test_o_criar_usa_a_chave_do_servidor():
+    """Revisão da rodada 2 (05/12/2026): a comparação do "Adicionar" é a `diagnosticos.chave` do servidor (NFKD sem as
+    marcas de acento, sem caixa, sem espaço): o "sensor 1o" é o "Sensor 1º" que já existe (não oferece criar), e o texto
+    de chave vazia (só marcas de acento) não tem o que criar."""
+    modelo = "Adicionar «{}» como diagnóstico"
+    script = ("require(process.argv[1]); const E = globalThis.ListaSugestoes, a = JSON.parse(process.argv[2]);"
+              "process.stdout.write(JSON.stringify(a.map(x => E.novoDe(x[0], x[1], x[2]))));")
+    casos = [[["Sensor 1º"], "sensor 1o", modelo], [["Ｃａｂｏ rompido"], "cabo rompido", modelo],
+             [[], "́́", modelo], [["Falha"], "Falha ±", modelo]]
+    r = subprocess.run(["node", "-e", script, str(JS), json.dumps(casos)], capture_output=True, text=True,
+                       encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == ["", "", "", "Adicionar «Falha ±» como diagnóstico"]

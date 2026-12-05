@@ -30,13 +30,18 @@
     });
     return comeca.concat(contem);
   }
-  function semEspaco(s) { return sem(s).replace(/\s+/g, ""); }
-  // o rótulo da opção de criar (o modelo com o texto digitado), ou "" quando não há o que criar
+  // a régua do criar é a do servidor (`diagnosticos.chave`, revisão de 05/12/2026): NFKD, sem as marcas de acento (Mn),
+  // sem caixa, sem espaço. O `sem` (o filtro de todas as telas) fica como está
+  function chaveDoNovo(s) {
+    return String(s || "").normalize("NFKD").replace(/\p{Mn}/gu, "").toLowerCase().replace(/\s+/g, "");
+  }
+  // o rótulo da opção de criar (o modelo com o texto digitado), ou "" quando não há o que criar (igual a um da lista, ou
+  // de chave vazia: só marcas de acento, que o servidor recusa)
   function novoDe(lista, q, modelo) {
     var t = String(q || "").replace(/\s+/g, " ").trim();
-    if (!modelo || !t) return "";
-    var k = semEspaco(t);
-    return (lista || []).some(function (e) { return semEspaco(e) === k; }) ? "" : String(modelo).replace("{}", t);
+    var k = chaveDoNovo(t);
+    if (!modelo || !k) return "";
+    return (lista || []).some(function (e) { return chaveDoNovo(e) === k; }) ? "" : String(modelo).replace("{}", t);
   }
   raiz.ListaSugestoes = { filtrar: filtrar, sem: sem, novoDe: novoDe };
   if (typeof document === "undefined") return;

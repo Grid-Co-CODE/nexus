@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 from markupsafe import escape
 
 from . import fluxo
+from .diagnosticos import SEM_NOME
 from .casos import _hora           # a mesma leitura de hora do `casos` (puro): a do Fracttal sem fuso é de Brasília
 
 BRT = timezone(timedelta(hours=-3))
@@ -333,11 +334,13 @@ def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool, comen
     etiquetas = [{"texto": k["sinal_palavra"], "tom": k["sinal"]}]
     if caso.voltou:
         etiquetas.append({"texto": f"Voltou {caso.voltou}×", "tom": "volta"})
-    # o nome pelo catálogo do livro (05/12/2026: os 4 do app de ETM e os que as pessoas acrescentam na gaveta)
-    diagnostico = ({"id": cic.diagnostico_id, "nome": r.diagnosticos.get(cic.diagnostico_id) or "sem nome"}
+    # o nome pelo catálogo do livro (05/12/2026: os 4 do app de ETM e os que as pessoas acrescentam na gaveta). O id que o
+    # catálogo não conhece leva o nome VAZIO no JSON (a etiqueta diz "sem nome"): com o "sem nome" no JSON, a janela do
+    # Resolver vinha preenchida com ele e oferecia "Adicionar «sem nome»" (revisão da rodada 2, 05/12/2026)
+    diagnostico = ({"id": cic.diagnostico_id, "nome": r.diagnosticos.get(cic.diagnostico_id) or ""}
                    if cic.diagnostico_id else None)
     if diagnostico:
-        etiquetas.append({"texto": "Diagnóstico: " + diagnostico["nome"], "tom": ""})
+        etiquetas.append({"texto": "Diagnóstico: " + (diagnostico["nome"] or SEM_NOME), "tom": ""})
     n_filhas = sum(len(fs) for fs in cic.filhas.values())
     n_pais = len(cic.pais)
     os_txt = "Nenhuma" if not n_pais else f"{n_pais} {'pai' if n_pais == 1 else 'pais'}" + (

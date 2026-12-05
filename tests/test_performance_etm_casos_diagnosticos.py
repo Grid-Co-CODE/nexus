@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 import pytest
 
 from etm_casos_apoio import ev
+from pg_falso import Resposta
 from test_engenharia_acompanhamento import _como
 from test_engenharia_etm import banco  # noqa: F401
 from test_performance_etm_casos_acoes import OS_ALFA, PESSOA_A, VIRADA, _dublar
@@ -112,17 +113,49 @@ def test_a_releitura_sem_a_aba_do_catalogo_nao_grava_por_cima(banco, monkeypatch
     releitura que trouxe menos é leitura incompleta, e nada se grava."""
     livro.gravar_com_catalogo(lambda ev_, dg: ([ev("comentario", "2026-12-05T10:00", usina_id=7)],
                                                [D.nova(dg, "Cabo rompido", QUEM, QUANDO)]))
-    original = livros.abas
+    original, syncs = banco.get, banco.syncs
 
-    def sem_o_catalogo(*a, **k):
-        return {n: i for n, i in original(*a, **k).items() if n != D.ABA}
-    monkeypatch.setattr(livros, "abas", sem_o_catalogo)
-    with pytest.raises((livros.LeituraIncompleta, livros.GravacaoRecusada)):
+    def sem_o_catalogo(url, **k):              # o /api/sheets (a listagem de abas) sem a do catálogo
+        r = original(url, **k)
+        if url.endswith("/api/sheets"):
+            return Resposta(200, [x for x in r.json() if x["sheet_name"] != D.ABA])
+        return r
+    monkeypatch.setattr(banco, "get", sem_o_catalogo)
+    with pytest.raises(livros.LeituraIncompleta):
         livro.gravar_com_catalogo(lambda ev_, dg: ([ev("comentario", "2026-12-05T11:00", usina_id=7)],
                                                    [D.nova(dg, "Sensor solto", QUEM, QUANDO)]))
-    monkeypatch.setattr(livros, "abas", original)
+    monkeypatch.setattr(banco, "get", original)
     lido = livro._reler()
     assert D.catalogo(lido["diagnosticos"])[5] == "Cabo rompido" and len(lido["eventos"]) == 1
+    assert banco.syncs == syncs
+
+
+@pytest.mark.parametrize("aba", [livro.ABA, D.ABA])
+def test_a_pagina_curta_em_qualquer_aba_nao_grava_por_cima(banco, monkeypatch, aba):  # noqa: F811
+    """Revisão da rodada 2 (05/12/2026): a listagem traz as duas abas, mas a página de linhas de uma delas volta com uma
+    linha a menos do que o `row_count` diz. No catálogo (1 a 6), o diagnóstico novo pegaria o 6 e a troca (6 linhas por
+    6) passaria pela trava do crescer-só, trocando o nome do 6 que os eventos apontam; nos eventos (2), a troca levaria
+    2 linhas por 2 e o evento que não veio sumiria. A releitura de quem grava compara as linhas lidas com o `row_count`
+    das DUAS abas, numa listagem só: a curta é leitura incompleta (a rota responde 503) e nada se grava."""
+    for quando, nome in (("2026-12-05T10:00", "Cabo rompido"), ("2026-12-05T10:30", "Sensor solto")):
+        livro.gravar_com_catalogo(lambda ev_, dg, q=quando, n=nome: ([ev("comentario", q, usina_id=7)],
+                                                                     [D.nova(dg, n, QUEM, QUANDO)]))
+    sid, original, syncs = banco.abas[(livro.LIVRO, aba)]["id"], banco.get, banco.syncs
+
+    def curta(url, **k):
+        r = original(url, **k)
+        if url.endswith(f"/api/sheets/{sid}/rows"):
+            return Resposta(200, r.json()[:-1])
+        return r
+    monkeypatch.setattr(banco, "get", curta)
+    with pytest.raises(livros.LeituraIncompleta, match="linhas e o banco diz"):
+        livro.gravar_com_catalogo(lambda ev_, dg: ([ev("comentario", "2026-12-05T11:00", usina_id=7)],
+                                                   [D.nova(dg, "Fio partido", QUEM, QUANDO)]))
+    monkeypatch.setattr(banco, "get", original)
+    assert banco.syncs == syncs
+    lido = livro._reler()
+    assert list(D.catalogo(lido["diagnosticos"]).items())[4:] == [(5, "Cabo rompido"), (6, "Sensor solto")]
+    assert len(lido["eventos"]) == 2
 
 
 # ── as ações: o diagnóstico novo e o Resolver ─────────────────────────────────────────────────────────────────────────
@@ -259,3 +292,74 @@ def test_o_novo_aparece_em_todas_as_gavetas_e_na_linha_do_tempo(mesa, cliente):
     assert {"texto": "Diagnóstico: Cabo rompido", "tom": ""} in g1["etiquetas"]
     titulos = [p["titulo"] for b in g1["linha_do_tempo"] for p in b["passos"]]
     assert "diagnóstico: Cabo rompido" in titulos
+
+
+# ── a revisão da rodada 2 (05/12/2026): o "sem nome", a chave igual à da tela e a ordem do Resolver ──────────────────
+# os nomes em que a chave antiga do Python (que jogava fora todo caractere fora do ASCII) e a da tela (que só tirava o
+# acento do NFD) discordavam: "Falha ±" era a "Falha" no servidor, e o "Sensor 1º" era outro na tela
+NOMES_DIFICEIS = ["Falha de Comunicação", "  FALHA de  comunicacao ", "Sensor 1º", "Falha ±", "Falha", "Ｃａｂｏ rompido",
+                  "Ação ß", "İnversor", "Cabo\u00a0rompido", "Ψ sensor", "ﬁo partido", "Cabo ½", "\u0301\u0301"]
+
+
+def test_a_chave_tira_so_o_acento_e_e_a_mesma_da_tela_no_node():
+    from test_performance_etm_casos_gaveta import _no_node
+    assert D.chave("Falha ±") != D.chave("Falha") and D.chave("Ψ sensor") == "ψsensor"
+    assert D.chave("Ｃａｂｏ  Rompido") == D.chave("cabo rompido") == "caborompido" and D.chave("Sensor 1º") == "sensor1o"
+    assert D.chave("\u0301\u0301") == ""
+    script = """
+    require(process.argv[1]);
+    process.stdout.write(JSON.stringify(JSON.parse(process.argv[2]).map(globalThis.EtmCasos.chaveDoDiagnostico)));
+    """
+    import json
+    assert _no_node(script, json.dumps(NOMES_DIFICEIS)) == [D.chave(n) for n in NOMES_DIFICEIS]
+
+
+def test_o_nome_de_chave_vazia_e_o_sem_nome_nao_viram_diagnostico(mesa):
+    with pytest.raises(AC.Recusada, match="letras ou números"):
+        _faz(1, "diagnostico", nome="\u0301\u0301", novo=True)
+    for nome in ("sem nome", "  SEM  Nome "):
+        with pytest.raises(AC.Recusada, match="«sem nome» não serve"):
+            _faz(1, "diagnostico", nome=nome, novo=True)
+        with pytest.raises(AC.Recusada, match="«sem nome» não serve"):
+            _faz(1, "resolver", texto="trocado", nome=nome, novo=True)
+    for nome in ("\u0301", "sem nome"):
+        with pytest.raises(ValueError):
+            D.nova([], nome, QUEM, QUANDO)
+    assert _eventos(1) == [] and list(_catalogo()) == [1, 2, 3, 4]
+
+
+def test_o_diagnostico_de_nome_desconhecido_vem_vazio_para_a_janela(mesa, cliente):
+    """O id do caso que não está no catálogo: a etiqueta diz "sem nome", mas o JSON leva o nome vazio, e a janela do
+    Resolver não vem preenchida com "sem nome" (o que ofereceria "Adicionar «sem nome»")."""
+    _faz(1, "diagnostico", diagnostico_id=3)
+    (e,) = _eventos(1)
+    livro.gravar_com(lambda antes: [dict(e, id="d9d9d9d9d9d9", diagnostico_id=9)])
+    livro.limpar()
+    g = _como(cliente, PESSOA_A).get(f"{URL}/caso/{livro.caso_id_da_usina(1)}").get_json()
+    assert g["diagnostico"] == {"id": 9, "nome": ""}
+    assert {"texto": "Diagnóstico: sem nome", "tom": ""} in g["etiquetas"]
+    from test_performance_etm_casos_gaveta import _no_node
+    import json
+    script = """
+    require(process.argv[1]);
+    const E = globalThis.EtmCasos, g = JSON.parse(process.argv[2]);
+    process.stdout.write(JSON.stringify([E.diagnosticoDaJanela(g), E.diagnosticoDaJanela(Object.assign({}, g,
+      {diagnostico: {id: 9, nome: "sem nome"}})), E.diagnosticoDaJanela(Object.assign({}, g,
+      {diagnostico: {id: 3, nome: "Sujidade"}})), E.diagnosticoDaJanela(Object.assign({}, g, {diagnostico: null}))]));
+    """
+    assert _no_node(script, json.dumps(g)) == ["", "", "Sujidade", ""]
+
+
+def test_sem_diagnostico_o_resolver_diz_o_diagnostico_antes_do_texto(mesa, cliente):
+    # a mesma ordem da janela: o diagnóstico é o 1º campo, e a recusa dele vem mesmo sem o texto
+    for dados in ({}, {"texto": "   "}, {"texto": "x" * 5000}):
+        with pytest.raises(AC.Recusada) as erro:
+            _faz(1, "resolver", **dados)
+        assert str(erro.value) == DIAG_RESOLVER
+    with pytest.raises(AC.Recusada) as erro:
+        _faz(1, "resolver", texto="  ", diagnostico_id=3)
+    assert str(erro.value) == acoes.SEM_TEXTO_RESOLVER
+    r = _como(cliente, PESSOA_A).post(f"{URL}/caso/{livro.caso_id_da_usina(1)}", json={"acao": "resolver"},
+                                      headers=SAME)
+    assert r.status_code == 400 and r.get_json()["erro"] == DIAG_RESOLVER
+    assert _eventos(1) == []

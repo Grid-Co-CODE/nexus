@@ -423,10 +423,13 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   os que as pessoas adicionam; regra em `nexus/performance/CLAUDE.md`). O campo é digitável e, com o `data-novo` do
   `lista-sugestoes.js`, oferece "Adicionar «nome» como diagnóstico" para o nome que não está na lista; quem pode é quem
   age no caso. O nome igual sem acento, caixa ou espaço usa o existente (no JS, `EtmCasos.pedidoDoDiagnostico`; o
-  servidor confere de novo).
+  servidor confere de novo, com a MESMA régua: `EtmCasos.chaveDoDiagnostico` = `diagnosticos.chave`, NFKD sem as marcas
+  de acento; o `novoDe` do `lista-sugestoes.js` também, e não oferece criar o texto de chave vazia).
 - **O Resolver pede um diagnóstico e um comentário** (decisão do Levi, 05/12/2026): a janela tem o campo de diagnóstico
-  (preenchido com o do caso) e o comentário, os dois obrigatórios; sem diagnóstico, "Escolha o diagnóstico: o Resolver
-  pede um diagnóstico e um comentário." (`acoes.DIAG_RESOLVER`, a mesma frase no `EtmCasos.dadosDoResolver`). O
+  (preenchido com o do caso, `EtmCasos.diagnosticoDaJanela`: só se o catálogo da gaveta conhece o id; o desconhecido
+  vem vazio, e não "sem nome", que ofereceria "Adicionar «sem nome»", revisão de 05/12/2026) e o comentário, os dois
+  obrigatórios; sem diagnóstico, "Escolha o diagnóstico: o Resolver pede um diagnóstico e um comentário."
+  (`acoes.DIAG_RESOLVER`, a mesma frase no `EtmCasos.dadosDoResolver`; o servidor também a diz antes da do texto). O
   diagnóstico novo ou trocado na janela grava o `diagnostico` e o `resolvido` no MESMO `gravar_com_catalogo`. Soltar o
   cartão no Resolvido abre a mesma janela, e o POST direto sem diagnóstico (caso sem um) é recusado pelo servidor.
 - **O comentário** fica entre o título "Linha do tempo" e os blocos (Ciclo N, Antes dos casos), com a linha de ajuda "O

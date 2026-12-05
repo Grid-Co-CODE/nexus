@@ -199,18 +199,21 @@ def abas_conferidas(base: str, sessao, livro: str, declaradas) -> dict:
     return a
 
 
-def ler_conferido(base: str, sessao, livro: str, declaradas) -> dict:
+def ler_conferido(base: str, sessao, livro: str, declaradas, opcionais=()) -> dict:
     """{aba: [linhas]} das `declaradas`, para quem lê e grava por cima, com UMA listagem de abas (12/11/2026, a revisão das
     Usinas e almoxarifados, M5: cada livro do Nexus repetia esta leitura, e chamava o /api/sheets duas vezes): a conferência
     da listagem (`_conferir`) e a de cada aba, que não pode voltar com menos linhas do que o `row_count` dela diz (a página
-    curta: sem isto, a gravação seguinte apagaria as linhas que não vieram). A aba que não existe é vazia."""
+    curta: sem isto, a gravação seguinte apagaria as linhas que não vieram). A aba que não existe é vazia.
+    `opcionais` (05/12/2026, o catálogo dos diagnósticos do caso de ETM, aba nascida depois do livro): lidas e conferidas
+    pela página curta do mesmo jeito, mas o livro que existe sem ela não é leitura incompleta (ela nasce na 1ª gravação);
+    a listagem que a omite no livro que já a tem segue pega pelo `sheet_count`."""
     r = sessao.get(f"{base}/api/workbooks", timeout=60)
     r.raise_for_status()
     w = next((x for x in r.json() if x.get("key") == livro), None)
     listadas = {x["sheet_name"]: x for x in listagem(base, sessao, fresca=True) if x.get("workbook_key") == livro}
     _conferir(livro, w, {n: x["id"] for n, x in listadas.items()}, declaradas)
     out = {}
-    for aba in declaradas:
+    for aba in (*declaradas, *opcionais):
         meta = listadas.get(aba)
         if meta is None:
             out[aba] = []

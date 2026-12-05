@@ -286,17 +286,28 @@
   var DIAG_RESOLVER = "Escolha o diagnóstico: o Resolver pede um diagnóstico e um comentário.";
   var SEM_TEXTO_RESOLVER = "Escreva o que resolveu o caso: o Resolver pede um diagnóstico e um comentário.";
   function umaLinha(s) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim(); }
+  // a régua do servidor (`diagnosticos.chave`, revisão da rodada 2, 05/12/2026): NFKD, sem as marcas de acento (Mn), sem
+  // caixa, sem espaço. Com o NFD daqui e o ASCII de lá, o "Sensor 1º" era outro aqui e o "Falha ±" era a "Falha" lá
   function chave(s) {
-    return String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, "");
+    return String(s == null ? "" : s).normalize("NFKD").replace(/\p{Mn}/gu, "").toLowerCase().replace(/\s+/g, "");
   }
-  // {diagnostico_id} | {nome, novo} | o texto da recusa | null (nada digitado). `lista` = os [id, nome] da gaveta
+  // {diagnostico_id} | {nome, novo} | o texto da recusa | null (nada digitado, ou só marcas de acento: chave vazia).
+  // `lista` = os [id, nome] da gaveta
   function pedidoDoDiagnostico(lista, digitado, escolhido) {
     var v = umaLinha(digitado);
-    if (!v) return null;
+    if (!chave(v)) return null;
     var d = (lista || []).filter(function (x) { return chave(x[1]) === chave(v); })[0];
     if (d) return { diagnostico_id: d[0] };
     if (umaLinha(escolhido) === v) return { nome: v, novo: true };
     return "O diagnóstico «" + v + "» não está na lista: escolha um dela ou use \"" + NOVO_DIAG.replace("{}", v) + "\".";
+  }
+  // o nome com que a janela do Resolver vem preenchida: o do caso, só se o catálogo da gaveta o conhece (pelo id). O id
+  // desconhecido vem vazio: preenchido com "sem nome", a janela oferecia "Adicionar «sem nome»" (revisão, 05/12/2026)
+  function diagnosticoDaJanela(g) {
+    var d = g && g.diagnostico;
+    if (!d) return "";
+    var x = ((g && g.diagnosticos) || []).filter(function (p) { return p[0] === d.id; })[0];
+    return x ? String(x[1] || "") : "";
   }
   // o corpo do POST do Resolver, ou o texto da recusa (o diagnóstico primeiro: é o 1º campo da janela)
   function dadosDoResolver(lista, digitado, escolhido, texto) {
@@ -350,6 +361,7 @@
   raiz.EtmCasos = { moverPara: moverPara, hashVelho: hashVelho, limparBusca: limparBusca, buscaComCaso: buscaComCaso,
     soltar: soltar, destinos: destinos, avisoMovido: avisoMovido, esc: esc, htmlGaveta: htmlGaveta, htmlLinha: htmlLinha,
     NOME: NOME, lerResposta: lerResposta, pedidoDoDiagnostico: pedidoDoDiagnostico, dadosDoResolver: dadosDoResolver,
+    chaveDoDiagnostico: chave, diagnosticoDaJanela: diagnosticoDaJanela,
     dadosDoProblema: dadosDoProblema, nomeDoPonto: nomeDoPonto, pedeOndeComentar: pedeOndeComentar,
     alvoDoComentario: alvoDoComentario, ladoDoMenu: ladoDoMenu };
 
@@ -835,7 +847,7 @@
     jRes.querySelector("[data-j-desc]").textContent = g.usina + (g.cliente ? " · " + g.cliente : "") + " · " + g.estado_nome;
     usarLista(resDiag, (g.diagnosticos || []).map(function (d) { return d[1]; }));
     resDiag.removeAttribute("data-novo-escolhido");
-    resDiag.value = g.diagnostico ? g.diagnostico.nome : "";
+    resDiag.value = diagnosticoDaJanela(g);
     resTxt.value = "";
     resOk.disabled = true;
     dizer(msgDe(jRes), "");

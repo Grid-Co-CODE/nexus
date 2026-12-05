@@ -322,13 +322,25 @@ novo vale para todos, em todas as gavetas. 1 linha = 1 diagnóstico (`id`, `nome
   um id fixo nunca troca o nome do código. Os novos ganham o maior id + 1, com `origem` "pessoa", quem criou pelo
   `pessoa_hmac` (regra 8) e quando. O nome vai em claro: é o rótulo da categoria, como na `dim_diagnostico_etm`.
 - **Aba no livro dos casos, não livro à parte**: com dois livros, o evento poderia apontar um id que não chegou ao banco.
-- **A releitura de quem grava é conferida** (`livro._ler_banco(conferir=True)`, `livros.abas_conferidas`): a listagem
-  que traz menos abas do que o /api/workbooks diz é `LeituraIncompleta` (a rota responde 503 e nada se grava). Sem isso,
-  o catálogo omitido por um instante pareceria vazio, o diagnóstico novo pegaria o id 5 de um que existe e a troca (5
-  linhas por 5) passaria pela trava do crescer-só, trocando o nome que os eventos apontam.
-- **Nome repetido** (sem diferença de maiúscula, acento ou espaço: `diagnosticos.chave`) usa o existente. Criar pede o
-  `novo: true` explícito no pedido (a pessoa escolheu o "Adicionar"): o nome que não está na lista e veio sem ele é
-  recusado, para o erro de digitação não virar diagnóstico para sempre. Até 60 caracteres (`NOME_MAX`).
+- **A releitura de quem grava é conferida** (`livro._reler`, `livros.ler_conferido` com o catálogo em `opcionais`, uma
+  listagem só para as duas abas): é `LeituraIncompleta` (a rota responde 503 e nada se grava) a listagem que traz menos
+  abas do que o /api/workbooks diz E a aba (eventos ou catálogo) que volta com menos linhas do que o `row_count` dela (a
+  página curta; revisão da rodada 2, 05/12/2026). Sem isso, com o catálogo de 1 a 6 lido só até o 5, o diagnóstico novo
+  pegaria o 6 e a troca (6 linhas por 6) passaria pela trava do crescer-só, trocando o nome que os eventos do 6 apontam;
+  nos eventos, a troca com a mesma conta apagaria o que não veio. O catálogo ausente da listagem no livro de antes da
+  rodada 2 (só a aba dos eventos) não é erro: é o catálogo vazio, e a aba nasce na 1ª gravação. A tela (`ler`) segue com
+  a leitura simples.
+- **Nome repetido** (sem diferença de maiúscula, acento ou espaço: `diagnosticos.chave`) usa o existente. A régua é a
+  MESMA no servidor e na tela (`chave` do `etm-casos.js`, `novoDe` do `lista-sugestoes.js`): NFKD, sem as marcas de
+  acento (categoria Mn), minúscula, sem espaço. Até a revisão da rodada 2 (05/12/2026) o Python jogava fora todo
+  caractere fora do ASCII ("Falha ±" era a "Falha" no servidor) e a tela usava o NFD ("Sensor 1º" era outro na tela).
+  Criar pede o `novo: true` explícito no pedido (a pessoa escolheu o "Adicionar"): o nome que não está na lista e veio
+  sem ele é recusado, para o erro de digitação não virar diagnóstico para sempre. Até 60 caracteres (`NOME_MAX`).
+  `diagnosticos.recusa` também recusa criar o nome de chave vazia (só marcas de acento: nunca seria achado de novo e
+  cada "Adicionar" gravaria outro igual) e o `SEM_NOME` ("sem nome", o que a gaveta e a linha do tempo mostram para o
+  id que o catálogo não conhece; o JSON da gaveta leva o nome vazio nesse caso).
+- **O Resolver confere o diagnóstico antes do texto** (revisão da rodada 2, 05/12/2026), na ordem da janela: sem nenhum
+  diagnóstico, a recusa é a `DIAG_RESOLVER` mesmo sem o comentário; a `SEM_TEXTO_RESOLVER` só com o diagnóstico resolvido.
 - **Ler**: `ler()` guarda 60 s; a falha devolve a última boa com o `erro` (a tela diz e segue); cada pedido ao banco tem
   no máximo 8 s (`PRAZO_S`).
 - **O problema escrito** (05/12/2026): o evento `problema` leva o texto (só cifrado) que quem age escreveu no lugar do

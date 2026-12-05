@@ -168,6 +168,9 @@ class _Vez:
         achado = DG.achar(cat, nome)
         if achado is not None:
             return achado, cat[achado]
+        motivo = DG.recusa(nome)        # o de chave vazia e o "sem nome" (revisão da rodada 2, 05/12/2026)
+        if motivo:
+            raise AC.Recusada(motivo)
         if not novo:
             raise AC.Recusada(f"O diagnóstico «{nome}» não está na lista: escolha um dela ou use \"Adicionar «{nome}» "
                               "como diagnóstico\".")
@@ -328,8 +331,8 @@ def _resolver(r, dados):
     """Levi, 05/12/2026: o Resolver exige diagnóstico E comentário. O diagnóstico vem da janela (preenchida com o do caso)
     ou, sem ele no pedido, é o que o caso já tem; nenhum dos dois recusa (`DIAG_RESOLVER`). O diagnóstico novo ou
     trocado na janela vai como evento `diagnostico` junto do `resolvido`, na mesma gravação (e, se novo, a linha do
-    catálogo também)."""
-    texto = _texto(dados.get("texto"), True, SEM_TEXTO_RESOLVER)
+    catálogo também). O diagnóstico é conferido ANTES do texto, na ordem da janela (revisão da rodada 2, 05/12/2026):
+    sem nenhum, a recusa é a `DIAG_RESOLVER` mesmo sem o texto; o texto só depois, já dentro da trava."""
     escolha = _escolha_do_diagnostico(dados)
 
     def regra(v):
@@ -341,6 +344,7 @@ def _resolver(r, dados):
                 novas.append(v.linha("diagnostico", diagnostico_id=did))
         elif atual is None:
             raise AC.Recusada(DIAG_RESOLVER)
+        texto = _texto(dados.get("texto"), True, SEM_TEXTO_RESOLVER)
         novas.append(v.linha("resolvido", texto=texto))
         return novas, "Caso resolvido.", None
     return regra

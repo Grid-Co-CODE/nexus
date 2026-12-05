@@ -20,6 +20,9 @@ from datetime import datetime, timedelta, timezone
 ABA = "dim_diagnostico_caso_etm"
 CAB = ("id", "nome", "registrado_em", "data_id", "origem", "pessoa_hmac")
 NOME_MAX = 60                 # é o nome de uma categoria ("Falha de Comunicação"), não um relato
+# o que a tela mostra quando o id do caso não está no catálogo (a gaveta e a linha do tempo); não serve de nome: a janela
+# do Resolver chegou a vir preenchida com ele e a oferecer "Adicionar «sem nome»" (revisão da rodada 2, 05/12/2026)
+SEM_NOME = "sem nome"
 _BRT = timezone(timedelta(hours=-3))
 
 
@@ -45,9 +48,28 @@ def _uma_linha(nome) -> str:
 
 def chave(nome) -> str:
     """Sem diferença de maiúscula, acento nem espaço (pedido do Levi): "Falha de  Comunicação" é a "falha de comunicacao"
-    e a "FALHADECOMUNICAÇÃO"; o espaço sai de todo, para o "Falha de Comunicação" digitado sem um espaço não virar outro."""
-    s = unicodedata.normalize("NFKD", str(nome or "")).encode("ascii", "ignore").decode().lower()
-    return "".join(s.split())
+    e a "FALHADECOMUNICAÇÃO"; o espaço sai de todo, para o "Falha de Comunicação" digitado sem um espaço não virar outro.
+    A MESMA régua da tela (`chave` do etm-casos.js e o `novoDe` do lista-sugestoes.js): NFKD, sem as marcas de acento
+    (categoria Mn), minúscula, sem espaço. Até a revisão da rodada 2 (05/12/2026) o Python jogava fora todo caractere fora
+    do ASCII: "Falha ±" era a "Falha" aqui e outra na tela."""
+    s = "".join(c for c in unicodedata.normalize("NFKD", str(nome or "")) if unicodedata.category(c) != "Mn")
+    return "".join(s.lower().split())
+
+
+def recusa(nome) -> str:
+    """A frase que recusa CRIAR um diagnóstico com esse nome, ou "" quando ele serve. O nome de chave vazia (só marcas de
+    acento) nunca seria achado de novo e cada "Adicionar" gravaria outro igual; o `SEM_NOME` é o que a tela mostra."""
+    n = _uma_linha(nome)
+    if not n:
+        return "Escreva o nome do diagnóstico."
+    if len(n) > NOME_MAX:
+        return f"Até {NOME_MAX} caracteres no nome do diagnóstico: o nome tem {len(n)}."
+    if not chave(n):
+        return "Escreva o nome do diagnóstico com letras ou números."
+    if chave(n) == chave(SEM_NOME):
+        return (f"«{SEM_NOME}» não serve de diagnóstico: é o que a tela mostra quando não conhece o nome. Escolha um da "
+                "lista ou escreva outro.")
+    return ""
 
 
 def catalogo(linhas: list[dict]) -> dict[int, str]:
@@ -71,10 +93,10 @@ def achar(cat: dict[int, str], nome) -> int | None:
 
 def nova(linhas: list[dict], nome, quem: dict | None, quando: datetime | None = None) -> dict:
     """A linha do diagnóstico novo, com o id seguinte ao maior do catálogo (os fixos inclusive). `quem` = o `AC._quem`
-    (None: o administrador da senha, que age sem pessoa). Nome vazio ou maior que `NOME_MAX` é ValueError (quem chama
+    (None: o administrador da senha, que age sem pessoa). O nome que a `recusa` não aceita é ValueError (quem chama
     confere antes e diz à pessoa)."""
     n = _uma_linha(nome)
-    if not n or len(n) > NOME_MAX:
+    if recusa(n):
         raise ValueError(f"nome de diagnóstico inválido: {n[:20]!r}")
     agora = (quando or datetime.now(timezone.utc)).astimezone(timezone.utc)
     maior = max([i for i, _ in fixos()] + [i for i in (_id(l) for l in linhas or []) if i is not None])
