@@ -322,6 +322,10 @@ novo vale para todos, em todas as gavetas. 1 linha = 1 diagnóstico (`id`, `nome
   um id fixo nunca troca o nome do código. Os novos ganham o maior id + 1, com `origem` "pessoa", quem criou pelo
   `pessoa_hmac` (regra 8) e quando. O nome vai em claro: é o rótulo da categoria, como na `dim_diagnostico_etm`.
 - **Aba no livro dos casos, não livro à parte**: com dois livros, o evento poderia apontar um id que não chegou ao banco.
+- **A releitura de quem grava é conferida** (`livro._ler_banco(conferir=True)`, `livros.abas_conferidas`): a listagem
+  que traz menos abas do que o /api/workbooks diz é `LeituraIncompleta` (a rota responde 503 e nada se grava). Sem isso,
+  o catálogo omitido por um instante pareceria vazio, o diagnóstico novo pegaria o id 5 de um que existe e a troca (5
+  linhas por 5) passaria pela trava do crescer-só, trocando o nome que os eventos apontam.
 - **Nome repetido** (sem diferença de maiúscula, acento ou espaço: `diagnosticos.chave`) usa o existente. Criar pede o
   `novo: true` explícito no pedido (a pessoa escolheu o "Adicionar"): o nome que não está na lista e veio sem ele é
   recusado, para o erro de digitação não virar diagnóstico para sempre. Até 60 caracteres (`NOME_MAX`).

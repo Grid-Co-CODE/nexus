@@ -88,6 +88,43 @@ def test_a_gravacao_leva_a_dimensao_e_nunca_a_apaga(banco):  # noqa: F811
     assert len(lido["eventos"]) == 2 and D.catalogo(lido["diagnosticos"])[5] == "Cabo rompido"
 
 
+def test_o_livro_de_antes_da_rodada_2_ganha_a_aba_do_catalogo_na_1a_gravacao(banco):  # noqa: F811
+    """Em produção o livro já existe só com a aba dos eventos (03/12/2026): a 1ª gravação depois do deploy acrescenta a
+    do catálogo; a trava do crescer-só aceita a aba nova (só recusa a que sumiria ou encolheria)."""
+    from flask import current_app
+    base, sessao = AC._banco()
+    velho = ev("comentario", "2026-12-04T10:00", usina_id=7)
+    livros.publicar(livro.LIVRO, livro.NOME_LIVRO, {livro.ABA: (list(livro.CAB), [[velho.get(c) for c in livro.CAB]])},
+                    base=base, token=current_app.config["GRIDCO_SQL_TOKEN"], sessao=sessao)
+    assert set(livros.abas(base, sessao, livro.LIVRO, fresca=True)) == {livro.ABA}
+    livro.limpar()
+    novos, diags = livro.gravar_com_catalogo(lambda ev_, dg: ([ev("comentario", "2026-12-05T10:00", usina_id=7)],
+                                                              [D.nova(dg, "Cabo rompido", QUEM, QUANDO)]))
+    lido = livro._reler()
+    assert len(lido["eventos"]) == 2 and D.catalogo(lido["diagnosticos"])[5] == "Cabo rompido"
+    assert set(livros.abas(base, sessao, livro.LIVRO, fresca=True)) == {livro.ABA, D.ABA}
+
+
+def test_a_releitura_sem_a_aba_do_catalogo_nao_grava_por_cima(banco, monkeypatch):  # noqa: F811
+    """O catálogo existe no banco (o "Cabo rompido" é o 5) e a listagem de abas deixa a dele de fora por um instante: a
+    releitura acharia o catálogo vazio, o diagnóstico novo pegaria o id 5 e a troca (5 linhas por 5) passaria pela trava
+    do crescer-só, trocando o nome do 5 que os eventos já apontam. O /api/workbooks diz quantas abas o livro tem: a
+    releitura que trouxe menos é leitura incompleta, e nada se grava."""
+    livro.gravar_com_catalogo(lambda ev_, dg: ([ev("comentario", "2026-12-05T10:00", usina_id=7)],
+                                               [D.nova(dg, "Cabo rompido", QUEM, QUANDO)]))
+    original = livros.abas
+
+    def sem_o_catalogo(*a, **k):
+        return {n: i for n, i in original(*a, **k).items() if n != D.ABA}
+    monkeypatch.setattr(livros, "abas", sem_o_catalogo)
+    with pytest.raises((livros.LeituraIncompleta, livros.GravacaoRecusada)):
+        livro.gravar_com_catalogo(lambda ev_, dg: ([ev("comentario", "2026-12-05T11:00", usina_id=7)],
+                                                   [D.nova(dg, "Sensor solto", QUEM, QUANDO)]))
+    monkeypatch.setattr(livros, "abas", original)
+    lido = livro._reler()
+    assert D.catalogo(lido["diagnosticos"])[5] == "Cabo rompido" and len(lido["eventos"]) == 1
+
+
 # ── as ações: o diagnóstico novo e o Resolver ─────────────────────────────────────────────────────────────────────────
 @pytest.fixture
 def mesa(banco, monkeypatch):  # noqa: F811

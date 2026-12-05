@@ -102,10 +102,13 @@ def novo_evento(cofre, *, usina_id: int, usina_ligada_por: str, ciclo: int, even
     }
 
 
-def _ler_banco(base: str, sessao) -> dict:
+def _ler_banco(base: str, sessao, conferir: bool = False) -> dict:
     """Os eventos e o catálogo dos diagnósticos (`diagnosticos.ABA`, 05/12/2026); a aba do catálogo nasce na 1ª gravação
-    depois da rodada 2 (antes dela, vazia: valem os 4 do código)."""
-    a = livros.abas(base, sessao, LIVRO)
+    depois da rodada 2 (antes dela, vazia: valem os 4 do código). `conferir` (a releitura de quem grava): a listagem que
+    traz menos abas do que o livro tem é `LeituraIncompleta` (`livros.abas_conferidas`). Sem isso, o catálogo que sumiu
+    da listagem por um instante pareceria vazio, o diagnóstico novo pegaria o id de um que existe e a troca (as mesmas
+    N linhas) passaria pela trava do crescer-só, trocando o nome que os eventos já apontam."""
+    a = livros.abas_conferidas(base, sessao, LIVRO, (ABA,)) if conferir else livros.abas(base, sessao, LIVRO)
     return {"eventos": livros._linhas(base, sessao, a[ABA]) if ABA in a else [],
             "diagnosticos": livros._linhas(base, sessao, a[DG.ABA]) if DG.ABA in a else []}
 
@@ -154,7 +157,7 @@ def _reler() -> dict:
     """O livro relido do banco agora, sem a cópia. Com o livro no banco, a aba que não veio é leitura incompleta: gravar
     sobre ela apagaria o que há (a troca do livro é integral)."""
     base, sessao = AC._banco()
-    lido = _ler_banco(base, sessao)
+    lido = _ler_banco(base, sessao, conferir=True)
     if not lido["eventos"] and livros.existe(LIVRO, base=base, token=current_app.config["GRIDCO_SQL_TOKEN"],
                                              sessao=sessao):
         raise livros.GravacaoRecusada(f"{LIVRO}: os eventos não vieram na leitura do banco; não gravo por cima (tente "
