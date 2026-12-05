@@ -621,10 +621,32 @@ def test_nada_e_gravado_nem_vai_a_rede():
 
 
 def test_os_ids_que_o_js_le_estao_na_pagina():
+    """Todo id que o etm-analise.js pede existe no template (a reorganização de 05/12/2026 trocou e mudou muitos de
+    lugar; o JS que pede um id que sumiu quebra a tela inteira no 1º `$(...)` nulo). Vale o id escrito inteiro, com
+    qualquer prefixo, e o montado por prefixo: `$("ea-c-" + s.k)` (as colunas), `$("ea-aba-" + k)` e `$("ea-p-" + k)`
+    (as abas e os painéis). Prefixo novo montado no JS tem de entrar aqui, com a lista dele."""
     js = JS.read_text(encoding="utf-8")
     html = (TEMPLATES / "etm_analise.html").read_text(encoding="utf-8")
-    ids = set(re.findall(r'\$\("(ea-[\w-]+)"\)', js)) | set(re.findall(r'getElementById\("(ea-[\w-]+)"\)', js))
-    assert len(ids) > 20 and [i for i in sorted(ids) if f'id="{i}"' not in html] == []
+    ids = set(re.findall(r'\$\("([\w-]+)"\)', js)) | set(re.findall(r'getElementById\("([\w-]+)"\)', js))
+    assert len(ids) > 40 and [i for i in sorted(ids) if f'id="{i}"' not in html] == []
+    abas = re.findall(r'"(\w+)"', re.search(r"var ABAS = \[([^\]]*)\]", js).group(1))
+    sens = re.findall(r'k: "(\w+)"', re.search(r"var SENS = \[(.*?)\];", js).group(1))
+    assert abas == ["dias", "curva", "gaps", "resumo"] and sens == ["ghi", "poa", "poari"]
+    listas = {"ea-c-": sens, "ea-aba-": abas, "ea-p-": abas}
+    assert set(re.findall(r'\$\("([\w-]+)" \+', js)) == set(listas)
+    montados = [p + k for p, ks in listas.items() for k in ks]
+    assert [i for i in montados if f'id="{i}"' not in html] == []
+
+
+def test_o_foco_vai_ao_parecer_quando_a_entrada_se_recolhe():
+    """O Analisar some com a entrada recolhida e o foco cairia no <body>: o título do parecer o recebe (revisão de
+    05/12/2026), e por isso aceita foco sem entrar na ordem do Tab."""
+    html = (TEMPLATES / "etm_analise.html").read_text(encoding="utf-8")
+    js = JS.read_text(encoding="utf-8")
+    assert re.search(r'<h2[^>]*id="ea-h-parecer"[^>]*tabindex="-1"', html)
+    # o bloco do arquivo novo, depois do desenho: recolhe a entrada e, só então, põe o foco no parecer
+    bloco = js[js.index("desenhar(j);\n      if (novo) {"):]
+    assert bloco.index("entradaRecolhida(true)") < bloco.index('$("ea-h-parecer").focus()') < bloco.index("\n      }")
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="sem node nesta máquina")

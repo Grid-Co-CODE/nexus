@@ -130,9 +130,11 @@
   </div>
   <ul class="ea-avisos" id="ea-avisos"></ul>
 
-  {# na frente: o parecer (frases curtas na cor da severidade) e os números do filtro, o que se lê sem rolar #}
+  {# na frente: o parecer (frases curtas na cor da severidade) e os números do filtro, o que se lê sem rolar. O título
+     recebe o foco quando a entrada se recolhe (o Analisar some e o foco cairia no <body>): quem usa teclado ou leitor de
+     tela continua do resultado #}
   <section class="ea-frente" aria-labelledby="ea-h-parecer">
-    <h2 class="ui-kicker" id="ea-h-parecer">Parecer</h2>
+    <h2 class="ui-kicker" id="ea-h-parecer" tabindex="-1">Parecer</h2>
     <ul class="ea-parecer" id="ea-parecer"></ul>
     <div class="sat-kpis ea-kpis" id="ea-kpis"></div>
   </section>

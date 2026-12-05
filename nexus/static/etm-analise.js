@@ -220,7 +220,12 @@
       res = j;
       if (novo) { aba = "dias"; marcarAbas(); }
       desenhar(j);
-      if (novo) entradaRecolhida(true);
+      if (novo) {
+        entradaRecolhida(true);
+        // o Analisar (onde o foco estava) acabou de sumir com a entrada e o foco cairia no <body>: quem usa teclado ou
+        // leitor de tela continua do parecer, o começo do resultado (revisão de 05/12/2026)
+        $("ea-h-parecer").focus();
+      }
     }).catch(function (e) {
       if (meu !== pedido) return;
       $("ea-analisar").disabled = false;
@@ -289,7 +294,7 @@
   });
   $("ea-baixar").addEventListener("click", function () {
     if (!res) return;
-    var nome = "analise-etm" + (res.usina ? "-" + res.usina.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() : "")
+    var nome = "analise-etm" + (res.usina ? "-" + res.usina.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() : "")
       + (res.filtro.primeira ? "-" + res.filtro.primeira.slice(0, 10) : "") + ".csv";
     var a = el("a");
     a.href = URL.createObjectURL(new Blob(["﻿" + res.csv], {type: "text/csv;charset=utf-8"}));

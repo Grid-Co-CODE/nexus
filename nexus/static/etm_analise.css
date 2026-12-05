@@ -59,6 +59,9 @@
 
 /* na frente: o parecer (a palavra da severidade na cor dela, e a frase) e a faixa baixa dos números */
 .ea-frente .ui-kicker{margin:22px 0 10px}
+/* o título recebe o foco quando a entrada se recolhe: o anel da casa, não o do navegador */
+.ea-frente .ui-kicker:focus{outline:none}
+.ea-frente .ui-kicker:focus-visible{outline:2px solid var(--foco);outline-offset:4px}
 .ea-parecer{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
 .ea-p{display:flex;align-items:baseline;gap:10px;font-size:14px;line-height:1.45;color:var(--tinta)}
 .ea-p .gc-status{flex:none;min-width:74px;justify-content:center}
