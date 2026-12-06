@@ -346,40 +346,57 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   vale na cascata para um campo sem marca. A Lista manda `{"estado": todos menos o Descartado}`: o Estado sem marca
   esconde o descartado, que só aparece marcando a opção dele. Opcional e compatível (as páginas do PCM não a mandam);
   **quem mexer no `pcm-quadro-filtros.js` preserva a chave**. O servidor conta igual (`etm_tela._contas`).
-- **O topo**: o parecer numa frase ("N usinas com a ETM em caso aberto. N sugestões esperam o analista; N caso voltou
-  depois de resolvido. O mais antigo é X, há N dias."). Sem faixa de números: o número de cada passo vai no topo da
-  coluna.
+- **O topo: só o que pede ação, na linha do título** (Levi, 06/12/2026: "Essa página inicial quase metade é de mera
+  formalidade [...] Ali tem 57 casos abertos e logo abaixo tem 64 casos. [...] alguém perguntou isso? [...] bota em
+  paralelo com o título 'ETMs' só as informações diretas"). À direita do "ETMs" e do "!", selos curtos na cor da
+  severidade (`vista.avisos`, `.e-selos`; quebram para baixo do título na tela estreita): "N sugestões esperam o
+  analista" (azul, só com N > 0; o clique filtra pelo Sugerido, `?estado=Sugerido`, na visão atual), "N voltaram
+  depois de resolvidos" (âmbar, só com N > 0; só texto: a URL não tem filtro para isso) e "Mais antigo: <usina>, N
+  dias" (vermelho a partir de 30 dias, a regra do cartão, `quando_mal`; o clique abre o caso, `data-abrir-caso`).
+  As contas são as do parecer de antes, sobre os casos em andamento de toda a tela (não o filtrado). **Nenhuma
+  contagem total de casos ou de usinas**: a frase do parecer e a conta embaixo da barra ("N de M casos · N
+  sugeridos") saíram; nenhum script lia o `#conta`. Sem faixa de números: o número de cada passo vai no topo da coluna.
 - **A barra** (o modelo A do Histórico de OS, como no Quadro): a busca (usina, cliente, OS, responsável, texto; sem
   acento nem caixa), o Filtros com a contagem, o segmentado **Quadro | Lista** e **Apontar problema**. Embaixo, as
   etiquetas do aplicado (o × tira só aquele e mantém a busca; "Limpar tudo" tira os filtros E a busca, como no Quadro
-  da semana do PCM) e a conta ("N de M casos · N sugeridos"). Os campos
+  da semana do PCM). Os campos
   (`vista.CAMPOS_PAINEL`): Cliente (`cli`), Usina, Estado, Origem (Pessoa, Fracttal, Virada), Regra do robô (sem robô
   nesta entrega, o único valor é "Sem regra do robô"; a linha de regra do cartão é outra coisa, `vista._REGRA`: Apontado,
   OS do Fracttal ou Antes dos casos, pela origem do ciclo), Responsável (`resp`: o do Fracttal na OS pai mais recente do
   ciclo) e Aberto em (`mes`). Na URL, repetidos (`cli=X&cli=Y`), mais `q` e `visao=lista`. O painel conta o que a visão
   pode mostrar: no Quadro, só o que está nas colunas (a 1ª versão contava todos e o painel dizia 6 com 5 cartões).
-- **O Quadro**: as cinco colunas (`fluxo.COLUNAS`), cada uma com o nome, "N casos", quem age (`fluxo.QUEM_AGE`), "N
-  entraram hoje" e a barra de carga (a mais cheia em amarelo). O Resolvido mostra os últimos 30 dias
+- **O Quadro**: as cinco colunas (`fluxo.COLUNAS`), cada uma com o nome, "N casos", "N entraram hoje" e a barra de
+  carga (a mais cheia em amarelo). O subtítulo de quem age ("o analista confirma ou descarta", "OS filhas e
+  diagnóstico"...) saiu de TODAS (Levi, 06/12/2026: "Pode tirar a informação das OSs filhas"; tirar só a do Em
+  tratamento desalinharia as colunas, e o "!" explica cada uma); o `fluxo.QUEM_AGE` segue só no menu do Mover para. O
+  Resolvido mostra os últimos 30 dias
   (`vista.DIAS_RESOLVIDO`); no pé do Sugerido, "N descartados em 30 dias · ver na lista". O aberto há mais tempo em cima (no
   Resolvido, o mais novo); 4 cartões por vez e a coluna rola.
-- **O cartão** (o do Quadro, 112 px, sem botão): a OS pai mais recente ("Sem OS"), o sinal em palavra (sem robô: Apontado,
-  Em OS, Sem OS, Normal), a regra e "Voltou N×", a usina e o cliente, a frase (o problema escrito, senão o texto de quem
+- **O cartão** (o do Quadro, 112 px, sem botão): na 1ª linha, **"<usina> · OS N"** (ou "<usina> · Sem OS"; Levi,
+  06/12/2026: "Gostaria que desse mais ênfase na UFV. Onde tem OS X bota assim 'UFV - OS X'"), a usina em destaque
+  (700, 11 px) e o "· OS N" no tom do número (a OS pai mais recente); o nome longo corta com reticências na usina, o
+  "OS N" e o selo do sinal nunca encolhem, e o `title` leva o texto inteiro. No celular (até 480 px) a coluna do quadro
+  da ETM tem 272 px, não os 196 do PCM: com 196, a 375 px a usina virava "Usin…" (bancada, 06/12/2026). O sinal em palavra à direita (sem robô:
+  Apontado, Em OS, Sem OS, Normal), a regra e "Voltou N×", o cliente sozinho na 3ª linha (sem cliente a linha some, e
+  o cartão leva `e-sem-cli`: o `pcm.css` fixa a altura de cada linha, e sem isso a frase cairia na linha de 13 px; sobra
+  um vão embaixo, aceito), a frase (o problema escrito, senão o texto de quem
   apontou, senão o título da OS pai: `vista._frase`), a ETM, "N OS", o responsável e há quanto tempo o caso está aberto (`aberto_em` do ciclo; no migrado, a OS
   mais antiga dele), vermelho a partir de 30 dias (`vista.DIAS_VERMELHO`); no Resolvido, "em dd/mm" do resolvido, e no
   Descartado, a idade do descarte. Não é o tempo na coluna (I3/R28 da revisão final, 04/12/2026): contado da coluna,
   todo caso migrado dizia "hoje" no dia da virada e nada ficava vermelho. O "N entraram hoje" segue o dia em que o caso
-  entrou na coluna (`mudou_em`), e o parecer ("o mais antigo") conta da abertura, como o cartão. **Só o setor Performance arrasta** (para os outros o cartão não é
+  entrou na coluna (`mudou_em`), e o selo "Mais antigo" do topo conta da abertura, como o cartão. **Só o setor Performance arrasta** (para os outros o cartão não é
   arrastável); o clique abre a gaveta.
 - **A Lista** (`?visao=lista`): todos os casos numa tabela, os resolvidos antigos inclusive, na ordem do fluxo; o
-  descartado só com o filtro Estado (a chave `padrao`, acima).
+  descartado só com o filtro Estado (a chave `padrao`, acima). A OS fica sozinha na coluna dela (a usina tem coluna
+  própria: o "<usina> · OS N" é só do cartão).
 
 ### A gaveta e as janelas
 
 - **A gaveta** é a `q-det` do Quadro: `GET /t/performance/etm/caso/<id>` devolve o JSON (`vista.gaveta`): as etiquetas,
   os `q-fatos` (Estado, ETM, OS, Responsável, Aberto há / Resolvido em; o conteúdo no meio da célula, na horizontal e
   na vertical, `e-fatos`, Levi 05/12/2026), as ações que ESTA pessoa pode NESTE estado, o problema, "OS do caso" (as pai
-  com as filhas embaixo, o status do Fracttal, o link para a página da OS e o Concluir no Fracttal da pai aberta), a
-  caixa do comentário e a linha do tempo por ciclo.
+  com as filhas embaixo, o status do Fracttal, o menu de três pontos com o "Abrir a OS" e, na pai aberta, o Concluir
+  no Fracttal), a caixa do comentário e a linha do tempo por ciclo.
 - **O problema editável** (decisão do Levi, 05/12/2026: "O problema" mostrava o título da OS, "Teste dos sensores...",
   que não é o problema): quem age no caso em andamento (Sugerido, Aberto, Em tratamento, Em conferência; a ação
   `problema`) tem o lápis (`ph-pencil-simple`) ao lado do título; ele abre um campo de uma linha (até 120 caracteres,
@@ -399,11 +416,15 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   da filha acabam no mesmo ponto). Dentro do título ele parava no meio, e na filha caía para baixo e quebrava em duas.
   Sem caber, o de/para quebra para baixo alinhado à direita, sem reticências (`vista._de_para`: quem pediu é
   o `solicitante`, o `requested_by`, e sem ele o `criado_por`; o responsável é o `responsavel` da cópia de ETM e, nas
-  filhas e ligadas, o `pessoa` do `_cartao`; o lado que falta não aparece, sem os dois nada). O **Desligar do caso** saiu
-  da linha para o menu de três pontos (`ph-dots-three-vertical`) no canto de cima da OS pai: aparece ao passar o mouse
-  e no foco do teclado, e sempre na tela de toque (`@media (hover:none)`); é o padrão disclosure (botão com
-  `aria-label` e `aria-expanded`), fecha com Esc (o foco volta ao botão e a gaveta fica aberta) e com o clique fora; só
-  para quem pode desligar.
+  filhas e ligadas, o `pessoa` do `_cartao`; o lado que falta não aparece, sem os dois nada). **O menu de três pontos**
+  (`ph-dots-three-vertical`) fica no canto de cima de TODA OS, pai e filha (Levi, 06/12/2026: "Bote 'Abrir OS' [...]
+  nos três pontos"): **"Abrir a OS"** para todos que veem a gaveta (o mesmo destino e a mesma aba do link que saiu da
+  linha, a página da OS de ETM) e, só na pai e para quem pode desligar, **"Desligar do caso"** (que saiu da linha em
+  05/12/2026). Aparece ao passar o mouse e no foco do teclado, e sempre na tela de toque (`@media (hover:none)`); é o
+  padrão disclosure (botão com `aria-label` e `aria-expanded`; abrir põe o foco no 1º item), fecha com Esc (o foco
+  volta ao botão e a gaveta fica aberta) e com o clique fora. Na linha da OS ficam só o **Concluir no Fracttal** e o
+  **Criar OS filha** (da pai aberta, para quem age); a OS sem nenhum dos dois não leva a linha das ações
+  (`e-os--sem-acoes`: duas linhas, o nº no meio delas, sem o vão da 3ª vazia).
 - **Nada passa da largura** (Levi, 05/12/2026: o Mover para fazia rolagem para os lados): o menu do Mover abre para o
   lado em que cabe (`EtmCasos.ladoDoMenu`: à direita do botão quando cabe, senão à esquerda, e sem lugar nos dois lados
   preso à esquerda com a largura que sobra); a barra de ações quebra linha; na tela estreita (até 480 px) o "OS N" sobe
@@ -442,11 +463,12 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   diagnóstico novo ou trocado na janela grava o `diagnostico` e o `resolvido` no MESMO `gravar_com_catalogo`. Soltar o
   cartão no Resolvido abre a mesma janela, e o POST direto sem diagnóstico (caso sem um) é recusado pelo servidor.
 - **O comentário** fica entre o título "Linha do tempo" e os blocos (Ciclo N, Antes dos casos), com a linha de ajuda "O
-  comentário entra no topo da linha do tempo." (Levi, 05/12/2026). O campo **Comentar em** só aparece com OS para
-  escolher (`EtmCasos.pedeOndeComentar`); com a única opção "O caso (sem OS)", fica só a caixa, e o comentário vai ao
-  caso (`EtmCasos.alvoDoComentario`).
-- **Comentar em**: "O caso (sem OS)" primeiro (vai ao livro dos casos) e cada OS do ciclo para quem comenta na página da
-  OS (`_quem_pode_na_os`: nota da OS no Fracttal + `nexus_engenharia_os`, o caminho de sempre).
+  comentário entra no topo da linha do tempo." (Levi, 05/12/2026). **Só o comentário, sempre no caso** (a ação
+  `comentar`, o livro dos casos), com o placeholder "O que você viu ou fez no caso" (Levi, 06/12/2026: "o 'Comentar em'
+  não importa [...] Deixe só comentário mesmo"; o campo mostrava "O caso (sem OS)" preenchido e parecia a opção
+  única). O "Comentar em" e o `comentar_em` do JSON saíram. A rota que comenta numa OS
+  (`/os/_nexus/engenharia/os/<id>/comentar`: nota no Fracttal + `nexus_engenharia_os`) segue no servidor para a página
+  da OS; a gaveta não a oferece. Os comentários de OS de antes seguem na linha do tempo ("comentou na OS N").
 - **A Nova demanda** (25/11/2026, Levi: "alguém da performance poder passar para outra pessoa da performance"): a da
   Caixa de entrada, aberta da gaveta; `GET /etm/usina/demanda` dá a chave do formulário, as pessoas do setor Performance
   (menos quem pede), os temas da Performance sem os da área Chamados ("Verificação de ativo" já escolhido,
@@ -507,6 +529,11 @@ avulsos da usina de 26/11, `nexus_performance_etm`) e `demandas` (as da Caixa qu
 (`erros`), e conta o texto cuja cifra não abriu (`ilegiveis`). O "Finalizado pela Performance: " de um comentário (o
 `COMENTARIO_FIM`, que a conferência automática antiga gravava e grava onde ligada) vira "Finalizada pela Performance" na linha. Até 03/12/2026
 isso era o "Chat da usina".
+**O ano só quando é outro** (`_dia_txt`, a régua ÚNICA das datas da linha do tempo): o passo ("DD/MM HH:MM") e o
+cabeçalho do ciclo ("Ciclo N · aberto em DD/MM", "DD/MM a DD/MM", "resolvido em DD/MM, antes dos casos", "Voltou em
+DD/MM") levam "/AAAA" quando a data é de outro ano que o de hoje. Levi, 06/12/2026: a Timon 100 abriu em 19/12/2025 e
+o cabeçalho dizia "CICLO 1 · ABERTO EM 19/12", que parecia uma data no futuro (o passo do mesmo dia já dizia
+"19/12/2025").
 **A data na frente** (decisão do Levi, 05/12/2026): o passo da OS do Fracttal é "DD/MM HH:MM · OS N · <título da OS>",
 com o status (`status`: "criada", "concluída", "cancelada", "criada às HH:MM e cancelada", "filha criada") à direita em
 pouco contraste, que desce para baixo quando não cabe (sempre a até 480 px); o "Fracttal" saiu do "quem" (o status já diz

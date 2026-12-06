@@ -30,7 +30,7 @@ from urllib.parse import urlencode
 
 from flask import jsonify, render_template, request, session, url_for
 
-from ..engenharia import BRT, _pagina_da_os, _quem_pode_etm, _quem_pode_na_os
+from ..engenharia import BRT, _pagina_da_os, _quem_pode_etm
 from . import TORRE, bp
 
 
@@ -209,26 +209,29 @@ def etm():
     filtros, q = vista.filtros_da_url(request.args)
     vis = vista.filtrar(cartoes, filtros, q)
     colunas = vista.colunas(vis, hoje)
-    # o painel e o "N de M" contam o que a visão pode mostrar (spec 8.4): a 1ª versão contava todos os casos, e o Quadro
-    # dizia "Cliente X (6)" com 5 cartões (o Resolvido de 60 dias e o Descartado não são coluna; revisão da tarefa 10)
+    # o painel conta o que a visão pode mostrar (spec 8.4): a 1ª versão contava todos os casos, e o Quadro dizia
+    # "Cliente X (6)" com 5 cartões (o Resolvido de 60 dias e o Descartado não são coluna; revisão da tarefa 10). A conta
+    # "N de M casos" embaixo da barra saiu (Levi, 06/12/2026: "Ali tem 57 casos abertos e logo abaixo tem 64 casos.
+    # [...] alguém perguntou isso?"; nenhum script lia o #conta)
     if visao == "lista":
         # todos os casos, os resolvidos antigos inclusive; o descartado só com o filtro de estado (spec 8, item 7)
         ver_des = fluxo.NOME["des"] in (filtros.get("estado") or ())
         linhas = sorted((k for k in vis if k["estado"] != "des" or ver_des), key=_ordem_da_lista)
-        conta = vista.conta(linhas, sum(1 for k in cartoes if k["estado"] != "des"))
         painel = vista.painel(cartoes, filtros, q)
         # o Estado sem marca vale "todos menos o Descartado": o descartado conta só na opção dele até ela ser marcada
         painel["padrao"] = {"estado": [v for v in painel["valores"]["estado"] if v != fluxo.NOME["des"]]}
     else:
         linhas = []
         no_quadro = [k for c in vista.colunas(cartoes, hoje) for k in c["cartoes"]]
-        conta = vista.conta([k for c in colunas for k in c["cartoes"]], len(no_quadro))
         painel = vista.painel(no_quadro, filtros, q)
     caso = str(request.args.get("caso") or "")
     return render_template(
         "performance/etm.html", torre=TORRE, tela=TORRE.tela("etm"), especial=especial,
         linhas_erro=_linhas(ld, r, especial, falhou), especial_falhou=falhou,
-        visao=visao, colunas=colunas, linhas=linhas, conta=conta, parecer=vista.parecer(cartoes), painel=painel,
+        visao=visao, colunas=colunas, linhas=linhas, painel=painel,
+        # os selos ao lado do título (Levi, 06/12/2026: "só as informações diretas"), com as contas do parecer de antes,
+        # sobre todos os casos (não o filtrado); o das sugestões filtra pelo Sugerido, o filtro que a URL já tem
+        avisos=vista.avisos(cartoes), url_sugeridos=_url({"estado": {fluxo.NOME["sug"]}}, "", visao),
         contas=_contas(painel, filtros), filtros=filtros, q=q, campos_painel=vista.CAMPOS_PAINEL,
         # o Limpar tudo limpa também a busca, como no Quadro da semana do PCM (R31 da revisão final); o × de cada
         # etiqueta tira só o filtro dela e mantém a busca
@@ -319,14 +322,13 @@ def etm_caso(caso_id: str):
     if caso is None:
         return jsonify({"erro": "Caso não encontrado: recarregue a página."}), 404
     pode, _meu = _quem_pode_etm()
-    comenta_os, _meu = _quem_pode_na_os()
     pessoa = bool(str((session.get("usuario") or {}).get("email") or "").strip())
     hoje = datetime.now(BRT).date()
     # o quem e o texto de cada passo do caso vão cifrados no livro (leitura aberta): abre só os deste caso, aqui
     eventos = [e for e in r.eventos if AC._int(e.get("usina_id")) == caso.usina_id]
     cofre = AC._cofre_ou_nada() if any(e.get("dados_cifrados") for e in eventos) else None
     textos = {str(e.get("id") or "").strip(): livro.abrir(cofre, e) for e in eventos if str(e.get("id") or "").strip()}
-    g = vista.gaveta(caso, r, textos, hoje, pode=pode, pessoa=pessoa, comenta_os=comenta_os)
+    g = vista.gaveta(caso, r, textos, hoje, pode=pode, pessoa=pessoa)
     nomes = LT.nomes_da_usina(r, caso.usina_id, leitura.dados().get("etms") or {})
     g["demanda_usina"] = nomes[0] if nomes else ""
     if request.args.get("linha") == "0":

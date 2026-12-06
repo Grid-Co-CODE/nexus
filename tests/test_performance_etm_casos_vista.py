@@ -1,5 +1,6 @@
-"""O que a tela dos casos de ETM mostra (Levi, 03/12/2026): o cartão, as colunas, o parecer, a conta e os filtros.
+"""O que a tela dos casos de ETM mostra (Levi, 03/12/2026): o cartão, as colunas, os avisos do topo e os filtros.
 A vista é pura: os testes montam o Retrato e os casos à mão, sem livro, sem Flask e sem rede. Dados de exemplo."""
+import re
 from datetime import date, datetime, timedelta, timezone
 
 from nexus.performance.etm import casos as c, fluxo, vista
@@ -174,8 +175,9 @@ def test_colunas_nome_contagem_ordem_e_descartado_fora():
     cols = vista.colunas([b, a, s, d], HOJE)
     assert [x["id"] for x in cols] == list(fluxo.COLUNAS)
     abe = cols[1]
-    assert (abe["nome"], abe["h"], abe["n"], abe["unidade"], abe["novas"]) == (
-        "Aberto", fluxo.QUEM_AGE["abe"], 2, "casos", 1)
+    assert (abe["nome"], abe["n"], abe["unidade"], abe["novas"]) == ("Aberto", 2, "casos", 1)
+    # o subtítulo de quem age saiu do cabeçalho das colunas (Levi, 06/12/2026): o "Entenda esta tela" explica cada uma
+    assert "h" not in abe
     assert [k["caso_id"] for k in abe["cartoes"]] == ["caso1", "caso2"]       # o mais antigo em cima
     assert (abe["pico"], abe["largura"]) == (True, 100)
     sug = cols[0]
@@ -183,44 +185,59 @@ def test_colunas_nome_contagem_ordem_e_descartado_fora():
     assert all("caso4" not in [k["caso_id"] for k in x["cartoes"]] for x in cols)
 
 
-def test_parecer_singular_plural_e_zero():
-    def ab(uid, estado, dia, voltou=False):
-        ciclos = [_ciclo("res", resolvido_em=_h("2026-10-01"), resolvido_por="pessoa")] if voltou else []
-        return _cartao(_caso(uid, ciclos + [_ciclo(estado, origem="pessoa", aberto=dia)]),
-                       _retrato(usinas={uid: (f"Usina {uid}", "")}))
-    assert vista.parecer([]) == "<b>Nenhuma usina com a ETM em caso aberto.</b>"
-    um = vista.parecer([ab(1, "sug", "2026-11-23")])
-    assert um == ("<b>1 usina com a ETM em caso aberto.</b> 1 sugestão espera o analista. "
-                  "O mais antigo é Usina 1, há 10 dias.")
-    varios = vista.parecer([ab(1, "sug", "2026-11-23", voltou=True), ab(2, "sug", "2026-12-01"), ab(3, "abe", "2026-12-02",
-                                                                                                    voltou=True)])
-    assert varios == ("<b>3 usinas com a ETM em caso aberto.</b> 2 sugestões esperam o analista; "
-                      "2 casos voltaram depois de resolvidos. O mais antigo é Usina 1, há 10 dias.")
-    assert "1 caso voltou depois de resolvido" in vista.parecer([ab(1, "abe", "2026-12-02", voltou=True)])
-    assert "nenhuma sugestão espera o analista" in vista.parecer([ab(1, "abe", "2026-12-02")])
-    # resolvido e descartado não são caso aberto; o nome da usina vem escapado
-    assert vista.parecer([_cartao(_caso(1, [_ciclo("des", origem="pessoa")]))]).startswith("<b>Nenhuma usina")
-    mau = _cartao(_caso(1, [_ciclo("abe")]), _retrato(usinas={1: ("<i>x</i>", "")}))
-    assert "&lt;i&gt;x&lt;/i&gt;" in vista.parecer([mau])
+def _aberto(uid, estado, dia, voltou=False, nome=None):
+    ciclos = [_ciclo("res", resolvido_em=_h("2026-10-01"), resolvido_por="pessoa")] if voltou else []
+    return _cartao(_caso(uid, ciclos + [_ciclo(estado, origem="pessoa", aberto=dia)]),
+                   _retrato(usinas={uid: (nome or f"Usina {uid}", "")}))
 
 
-def test_parecer_o_mais_antigo_e_o_que_abriu_primeiro():
-    """I3/R28: o "o mais antigo" do parecer é o caso aberto há mais tempo, não o que está há mais tempo na coluna (a 1ª
-    frase do dia da virada dizia "há 0 dias")."""
+def test_os_avisos_do_topo_so_o_que_pede_acao():
+    """Levi, 06/12/2026: "Essa página inicial quase metade é de mera formalidade [...] bota em paralelo com o título
+    'ETMs' só as informações diretas". O parecer numa frase virou selos curtos ao lado do título: as sugestões que esperam
+    o analista e os casos que voltaram (só com N > 0) e o mais antigo, com as MESMAS contas do parecer de antes (os casos
+    em andamento: nem o resolvido nem o descartado); nenhuma contagem total de casos ou de usinas."""
+    assert vista.avisos([]) == []
+    um = vista.avisos([_aberto(1, "sug", "2026-11-23")])
+    assert um == [{"tipo": "sug", "texto": "1 sugestão espera o analista", "tom": "info"},
+                  {"tipo": "antigo", "texto": "Mais antigo: Usina 1, 10 dias", "tom": "", "caso_id": "caso1",
+                   "usina": "Usina 1"}]
+    varios = vista.avisos([_aberto(1, "sug", "2026-11-23", voltou=True), _aberto(2, "sug", "2026-12-01"),
+                           _aberto(3, "abe", "2026-12-02", voltou=True)])
+    assert [(a["tipo"], a["texto"], a["tom"]) for a in varios] == [
+        ("sug", "2 sugestões esperam o analista", "info"), ("volta", "2 voltaram depois de resolvidos", "ale"),
+        ("antigo", "Mais antigo: Usina 1, 10 dias", "")]
+    assert [a["texto"] for a in vista.avisos([_aberto(1, "abe", "2026-12-02", voltou=True)])] == [
+        "1 voltou depois de resolvido", "Mais antigo: Usina 1, 1 dia"]
+    # sem sugestão e sem volta, só o mais antigo; o de hoje diz "hoje", como o cartão
+    assert vista.avisos([_aberto(1, "abe", "2026-12-03")]) == [
+        {"tipo": "antigo", "texto": "Mais antigo: Usina 1, hoje", "tom": "", "caso_id": "caso1", "usina": "Usina 1"}]
+    # o resolvido e o descartado não são caso em andamento
+    assert vista.avisos([_cartao(_caso(1, [_ciclo("des", origem="pessoa")])),
+                         _cartao(_caso(2, [_ciclo("res", resolvido_em=_h("2026-12-01"), resolvido_por="pessoa")]))]) == []
+    # nenhuma contagem total: o texto não diz quantos casos nem quantas usinas
+    assert not [a for a in varios if re.search(r"\d+ (casos?|usinas?)\b", a["texto"])]
+
+
+def test_o_mais_antigo_e_o_que_abriu_primeiro_e_fica_vermelho_como_o_cartao():
+    """I3/R28: o mais antigo é o caso aberto há mais tempo, não o que está há mais tempo na coluna (a 1ª frase do dia da
+    virada dizia "há 0 dias"). Vermelho a partir de 30 dias (`DIAS_VERMELHO`), a mesma regra do "quando" do cartão."""
     r = _retrato(usinas={1: ("Usina Velha", ""), 2: ("Usina Parada", "")})
     velha = _cartao(_caso(1, [_ciclo("tra", aberto="2026-11-01", mudou="2026-12-03")]), r)
     parada = _cartao(_caso(2, [_ciclo("abe", aberto="2026-11-20", mudou="2026-11-20")]), r)
-    assert vista.parecer([parada, velha]).endswith("O mais antigo é Usina Velha, há 32 dias.")
+    antigo = vista.avisos([parada, velha])[-1]
+    assert antigo == {"tipo": "antigo", "texto": "Mais antigo: Usina Velha, 32 dias", "tom": "crit", "caso_id": "caso1",
+                      "usina": "Usina Velha"}
+    assert velha["quando_mal"] is True
+    # 29 dias ainda não é vermelho (o cartão também não)
+    quase = _aberto(1, "abe", "2026-11-04")
+    assert quase["dias"] == 29 and quase["quando_mal"] is False and vista.avisos([quase])[-1]["tom"] == ""
+    assert vista.avisos([_aberto(1, "abe", "2026-11-03")])[-1]["tom"] == "crit"
 
 
-def test_conta_em_html_e_escapada():
-    cs = [_cartao(_caso(1, [_ciclo("sug", origem="pessoa")])), _cartao(_caso(2, [_ciclo("abe")]))]
-    assert vista.conta(cs, 2) == '<b class="gc-num">2</b> casos · <b class="gc-num">1</b> sugerido'
-    assert vista.conta(cs, 5) == '<b class="gc-num">2</b> de 5 casos · <b class="gc-num">1</b> sugerido'
-    des = _cartao(_caso(3, [_ciclo("des", origem="pessoa")]))
-    assert vista.conta(cs + [des], 3).endswith(' · <b class="gc-num">1</b> descartados na lista')
-    assert vista.conta(cs + [des], 3).startswith('<b class="gc-num">2</b> de 3 casos')
-    assert "sugeridos" in vista.conta(cs + [_cartao(_caso(4, [_ciclo("sug", origem="pessoa")]))], 3)
+def test_o_parecer_e_a_conta_sairam():
+    """Levi, 06/12/2026: "Ali tem 57 casos abertos e logo abaixo tem 64 casos. [...] alguém perguntou isso?" A frase do
+    parecer e a conta embaixo da barra saíram (nenhum script lia o #conta)."""
+    assert not hasattr(vista, "parecer") and not hasattr(vista, "conta")
 
 
 def _varios_cartoes():

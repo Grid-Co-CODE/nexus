@@ -1,4 +1,4 @@
-"""O que a tela dos casos de ETM mostra (Levi, 03/12/2026): o cartão, as colunas do quadro, o parecer, a conta e os
+"""O que a tela dos casos de ETM mostra (Levi, 03/12/2026): o cartão, as colunas do quadro, os avisos do topo e os
 filtros. PURA de propósito (sem Flask e sem ler o livro): quem chama passa o Retrato e os textos já abertos
 (`livro.abrir`, `id` do evento -> dict), e o teste monta tudo com objetos simples.
 
@@ -8,8 +8,6 @@ chamador passa. Sem robô nesta entrega, o sinal sai da origem e do estado; a en
 import unicodedata
 from urllib.parse import urlencode
 from datetime import date, datetime, timedelta, timezone
-
-from markupsafe import escape
 
 from . import fluxo
 from .diagnosticos import SEM_NOME
@@ -118,7 +116,7 @@ def _frase(cic, pai: dict, textos: dict) -> str:
 
 def cartao(caso, r, textos: dict, hoje: date) -> dict:
     """O cartão de um caso (o ciclo atual). `dias` (desde que o caso abriu; no Resolvido, desde o resolvido) fica para a
-    ordem das colunas e o parecer."""
+    ordem das colunas e o "Mais antigo" do topo (`avisos`)."""
     cic = caso.atual
     res = cic.estado == "res"
     topo = _pai_corrente(cic, r)
@@ -146,7 +144,9 @@ def cartao(caso, r, textos: dict, hoje: date) -> dict:
 
 
 def colunas(cartoes: list[dict], hoje: date) -> list[dict]:
-    """As cinco colunas do quadro. O descartado não é coluna; o Resolvido só tem o que fechou nos últimos 30 dias."""
+    """As cinco colunas do quadro. O descartado não é coluna; o Resolvido só tem o que fechou nos últimos 30 dias. Sem o
+    subtítulo de quem age (Levi, 06/12/2026: "Pode tirar a informação das OSs filhas"; tirar só a do Em tratamento
+    desalinharia as colunas, e o "Entenda esta tela" já explica cada uma)."""
     por = {e: [] for e in fluxo.COLUNAS}
     for k in cartoes:
         if k["estado"] in por and (k["estado"] != "res" or k["dias"] <= DIAS_RESOLVIDO):
@@ -156,41 +156,36 @@ def colunas(cartoes: list[dict], hoje: date) -> list[dict]:
     for e in fluxo.COLUNAS:
         lista = sorted(por[e], key=lambda k: k["dias"], reverse=e != "res")   # o aberto há mais tempo em cima; o Resolvido, o mais novo
         n = len(lista)
-        out.append({"id": e, "nome": fluxo.NOME[e], "h": fluxo.QUEM_AGE[e], "n": n, "unidade": "caso" if n == 1 else "casos",
+        out.append({"id": e, "nome": fluxo.NOME[e], "n": n, "unidade": "caso" if n == 1 else "casos",
                     "novas": sum(1 for k in lista if k["novo_hoje"]), "pico": n > 0 and n == maior,
                     "largura": round(n / maior * 100) if maior else 0, "cartoes": lista})
     return out
 
 
-def parecer(cartoes: list[dict]) -> str:
+def avisos(cartoes: list[dict]) -> list[dict]:
+    """Os selos ao lado do título, só o que pede ação (Levi, 06/12/2026: "Essa página inicial quase metade é de mera
+    formalidade [...] Ali tem 57 casos abertos e logo abaixo tem 64 casos. [...] alguém perguntou isso? [...] bota em
+    paralelo com o título 'ETMs' só as informações diretas"). Saíram a frase do parecer e a conta embaixo da barra; as
+    contas são as MESMAS do parecer de antes, sobre os casos em andamento (nem o resolvido nem o descartado): as sugestões
+    que esperam o analista e os casos que voltaram, só com N > 0, e o mais antigo pela abertura (I3/R28), vermelho como o
+    "quando" do cartão (`quando_mal`). Nenhuma contagem total de casos ou de usinas. Texto puro: o template escapa.
+    `{"tipo": "sug" | "volta" | "antigo", "texto", "tom"}`; o do mais antigo leva o `caso_id` (o selo abre o caso)."""
     abertos = [k for k in cartoes if k["estado"] not in ("res", "des")]
     if not abertos:
-        return "<b>Nenhuma usina com a ETM em caso aberto.</b>"
+        return []
+    out = []
     sug = sum(1 for k in abertos if k["estado"] == "sug")
+    if sug:
+        out.append({"tipo": "sug", "tom": "info",
+                    "texto": f"{sug} {'sugestão espera' if sug == 1 else 'sugestões esperam'} o analista"})
     volt = sum(1 for k in abertos if k["voltou"])
-    velho = max(abertos, key=lambda k: k["dias"])
-    n = len(abertos)
-    partes = [f"<b>{n} {'usina' if n == 1 else 'usinas'} com a ETM em caso aberto.</b>",
-              (f"{sug} {'sugestão espera' if sug == 1 else 'sugestões esperam'} o analista;" if sug
-               else "nenhuma sugestão espera o analista;")]
     if volt:
-        partes.append(f"{volt} {'caso voltou depois de resolvido' if volt == 1 else 'casos voltaram depois de resolvidos'}.")
-    else:
-        partes[-1] = partes[-1][:-1] + "."
-    partes.append(f"O mais antigo é {escape(velho['usina'])}, há {velho['dias']} {'dia' if velho['dias'] == 1 else 'dias'}.")
-    return " ".join(partes)
-
-
-def conta(visiveis: list[dict], total: int) -> str:
-    """"N[ de M] casos · S sugerido(s)[ · D descartados na lista]": o descartado só entra na lista quando o filtro o mostra."""
-    n = sum(1 for k in visiveis if k["estado"] != "des")
-    sug = sum(1 for k in visiveis if k["estado"] == "sug")
-    des = sum(1 for k in visiveis if k["estado"] == "des")
-    texto = (f'<b class="gc-num">{n}</b>{f" de {int(total)}" if n != total else ""} casos · '
-             f'<b class="gc-num">{sug}</b> {"sugerido" if sug == 1 else "sugeridos"}')
-    if des:
-        texto += f' · <b class="gc-num">{des}</b> descartados na lista'
-    return texto
+        out.append({"tipo": "volta", "tom": "ale",
+                    "texto": "1 voltou depois de resolvido" if volt == 1 else f"{volt} voltaram depois de resolvidos"})
+    velho = max(abertos, key=lambda k: k["dias"])
+    out.append({"tipo": "antigo", "texto": f"Mais antigo: {velho['usina']}, {_em_dias(velho['dias'])}",
+                "tom": "crit" if velho["quando_mal"] else "", "caso_id": velho["caso_id"], "usina": velho["usina"]})
+    return out
 
 
 def valor(cartao: dict, campo: str) -> str:
@@ -264,8 +259,9 @@ def criar_os_url(etm_codigo: str, observacao: str, pai: dict | None = None) -> s
 
 # ── a gaveta do caso (03/12/2026) ─────────────────────────────────────────────────────────────────────────────────────
 # O que a gaveta mostra além do cartão: os fatos, as OS do ciclo com as filhas embaixo da pai, as ações que ESTA pessoa
-# pode NESTE estado (spec 4.2 e 8.1) e o Criar OS já preenchido. A rota junta a linha do tempo (`linha_do_tempo`).
-COMENTAR_NO_CASO = {"valor": "caso", "rotulo": "O caso (sem OS)"}
+# pode NESTE estado (spec 4.2 e 8.1) e o Criar OS já preenchido. A rota junta a linha do tempo (`linha_do_tempo`). O
+# comentário vai sempre ao caso (Levi, 06/12/2026: "o 'Comentar em' não importa [...] Deixe só comentário mesmo"): a
+# gaveta não lista mais as OS para comentar nelas.
 _FECHADAS = ("Concluída", "Cancelada")           # o `casos.CONCLUIDA`/`CANCELADA` (o `os_equipe.STATUS_OS` da cópia)
 
 
@@ -322,9 +318,9 @@ def _de_para(o: dict) -> tuple[str, str]:
     return uma(o.get("solicitante")) or uma(o.get("criado_por")), uma(o.get("responsavel")) or uma(o.get("pessoa"))
 
 
-def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool, comenta_os: bool) -> dict:
-    """O JSON da gaveta sem a linha do tempo. `comenta_os`: a pessoa comenta nas OS (`_quem_pode_na_os`), e o "Comentar em"
-    lista as OS do ciclo. `fatos` é um dict (a ordem de mostrar é da página: o `jsonify` ordena as chaves)."""
+def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool) -> dict:
+    """O JSON da gaveta sem a linha do tempo. `fatos` é um dict (a ordem de mostrar é da página: o `jsonify` ordena as
+    chaves)."""
     from ...prefixo import na_raiz
     from .linha_do_tempo import wid_da_os
     k = cartao(caso, r, textos, hoje)
@@ -367,12 +363,6 @@ def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool, comen
             d["filhas"] = [os_(x, False) for x in cic.filhas.get(f) or []]
         return d
     oss = [os_(f, True) for f in cic.pais]
-    comentar_em = [dict(COMENTAR_NO_CASO)]
-    if comenta_os:
-        for o in oss:
-            for x in [o, *o["filhas"]]:
-                if x["wid"]:
-                    comentar_em.append({"valor": str(x["wid"]), "rotulo": f"OS {x['folio']}", "folio": x["folio"]})
     criar = None
     etm = _etm_do_caso(cic, etms, r)
     if pode and est in ("abe", "tra", "con") and etm:
@@ -386,7 +376,7 @@ def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool, comen
             "estado_nome": fluxo.NOME.get(est, est), "frase": k["frase"], "origem": k["origem"], "voltou": caso.voltou,
             "etiquetas": etiquetas, "fatos": fatos, "mal": mal, "etms": etms, "etms_do_ciclo": list(cic.etms),
             "acoes": acoes_da_pessoa(est, cic.pais, etms, cic.etms, pode=pode, pessoa=pessoa),
-            "oss": oss, "comentar_em": comentar_em, "diagnosticos": [[i, n] for i, n in r.diagnosticos.items()],
+            "oss": oss, "diagnosticos": [[i, n] for i, n in r.diagnosticos.items()],
             "diagnostico": diagnostico, "criar_os": criar,
             # o problema que uma pessoa escreveu (o campo do lápis começa nele) e se foi escrito à mão (o título "O
             # problema" no lugar de "O que foi apontado")

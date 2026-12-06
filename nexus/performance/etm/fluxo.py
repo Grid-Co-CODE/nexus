@@ -18,7 +18,8 @@ COLUNAS = ("sug", "abe", "tra", "con", "res")
 NOME = {"sug": "Sugerido", "abe": "Aberto", "tra": "Em tratamento", "con": "Em conferência", "res": "Resolvido",
         "des": "Descartado"}
 
-# Subtítulo de cada coluna: quem age nela.
+# Quem age em cada coluna: o subtítulo de cada destino no menu Mover para da gaveta (a cópia da página é o `QUEM_AGE` do
+# etm-casos.js). Saiu do cabeçalho das colunas do quadro (Levi, 06/12/2026: "Pode tirar a informação das OSs filhas").
 QUEM_AGE = {"sug": "o analista confirma ou descarta", "abe": "o analista de ETM assume",
             "tra": "OS filhas e diagnóstico", "con": "OS concluídas, a conferir", "res": "nos últimos 30 dias"}
 

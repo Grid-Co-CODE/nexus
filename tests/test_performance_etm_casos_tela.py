@@ -18,10 +18,10 @@ import pytest
 from etm_casos_apoio import ev
 from test_engenharia_acompanhamento import _como
 from test_engenharia_etm import banco  # noqa: F401
-from test_performance_etm_casos_acoes import PESSOA_A, _BaseFalsa, _dublar
+from test_performance_etm_casos_acoes import OS_ALFA, PESSOA_A, VIRADA, _BaseFalsa, _dublar
 from nexus.auth import setor_telas as ST
 from nexus.cadastro import setor_ids as SID
-from nexus.performance.etm import acoes, conferencia, leitura, livro
+from nexus.performance.etm import acoes, conferencia, fluxo, leitura, livro
 
 URL = "/t/performance/etm"
 RAIZ = Path(__file__).resolve().parents[1]
@@ -141,10 +141,15 @@ def test_cinco_colunas_com_a_conta(tela, cliente):
     html = _html(cliente)
     assert re.findall(r'<section class="q-col"[^>]*data-estado="(\w+)"', html) == ["sug", "abe", "tra", "con", "res"]
     assert 'style="--cols:5"' in html
-    cab = {e: _texto(_secao(html, e).split("</header>", 1)[0]) for e in ("sug", "abe", "tra", "con", "res")}
-    assert "Aberto 6 casos o analista de ETM assume" in cab["abe"]
-    assert "Sugerido 1 caso o analista confirma ou descarta" in cab["sug"]
-    assert "0 casos" in cab["con"] and "1 entrou hoje" in cab["sug"] and "0 entraram hoje" in cab["abe"]
+    cab = {e: _texto(_secao(html, e).split(">", 1)[1].split("</header>", 1)[0]) for e in ("sug", "abe", "tra", "con", "res")}
+    # o nome, o número, o "N entraram hoje" e a barra; o subtítulo de quem age saiu de TODAS as colunas (Levi,
+    # 06/12/2026: "Pode tirar a informação das OSs filhas"; tirar só a do Em tratamento desalinharia as colunas, e o
+    # "Entenda esta tela" já explica cada uma)
+    assert cab["abe"] == "Aberto 6 casos 0 entraram hoje" and cab["sug"] == "Sugerido 1 caso 1 entrou hoje"
+    assert cab["tra"] == "Em tratamento 1 caso 0 entraram hoje" and "0 casos" in cab["con"]
+    assert "q-col-h" not in html
+    for quem in fluxo.QUEM_AGE.values():
+        assert quem not in " ".join(cab.values()), quem
     assert [len(_casos(_secao(html, e))) for e in ("sug", "abe", "tra", "con", "res")] == [1, 6, 1, 0, 1]
     # o Resolvido do quadro só tem os últimos 30 dias, e o descartado não é coluna
     quadro = html.split('class="q-rolo"', 1)[1].split('id="etm-dados"', 1)[0]
@@ -153,11 +158,9 @@ def test_cinco_colunas_com_a_conta(tela, cliente):
     # o mais parado em cima, em vermelho a partir de 30 dias
     alfa = _secao(html, "abe").split(f'data-caso="{_cid(11)}"', 1)[1].split('<div class="q-cartao', 1)[0]
     assert _casos(_secao(html, "abe"))[0] == _cid(11) and 'q-c-n q-mal">40 dias' in alfa
-    assert "Usina Alfa · Cliente X" in alfa and "ETM sem cadastro no Fracttal" in alfa and "Sem OS" in alfa
+    assert "ETM sem cadastro no Fracttal" in alfa and '<span class="e-c-usina">Usina Alfa</span>' in alfa
     # a carga: a coluna mais cheia leva o pico
     assert 'class="q-pico" style="width:100%"' in _secao(html, "abe")
-    assert '<b class="gc-num">9</b> casos · <b class="gc-num">1</b> sugerido' in html
-    assert "<b>8 usinas com a ETM em caso aberto.</b>" in html
     assert "Nenhum caso." in _secao(html, "con")
 
 
@@ -173,7 +176,7 @@ def test_o_cartao_diz_ha_quanto_tempo_o_caso_esta_aberto(tela, cliente):
     alfa = tra.split(f'data-caso="{_cid(11)}"', 1)[1].split('<div class="q-cartao', 1)[0]
     assert 'q-c-n q-mal">40 dias' in alfa and _casos(tra)[0] == _cid(11)
     assert "1 entrou hoje" in _texto(tra.split("</header>", 1)[0])
-    assert "O mais antigo é Usina Alfa, há 40 dias." in html
+    assert ">Mais antigo: Usina Alfa, 40 dias</button>" in html
     assert "há quanto tempo o caso está aberto" in _texto(html) and "está na coluna" not in _texto(html)
 
 
@@ -215,7 +218,6 @@ def test_filtro_pela_url(tela, cliente):
     # a etiqueta do filtro, com o × que tira só ele, e a conta "N de M"
     chip = html.split('<span class="qf-chip" data-filtro="estado">', 1)[1].split("</span></span>", 1)[0]
     assert "2 estados" in chip and 'href="/t/performance/etm"' in chip
-    assert '<b class="gc-num">7</b> de 9 casos · <b class="gc-num">0</b> sugeridos' in html
     assert 'id="qf_n">1</span>' in html
     # o pé do Sugerido não aparece com o filtro de estado que tira o Descartado
     assert "descartado em 30 dias" not in html
@@ -250,7 +252,6 @@ def test_lista_tem_descartados_e_resolvidos_antigos(tela, cliente):
     so_des = _html(cliente, query_string=[("visao", "lista"), ("estado", "Descartado")])
     assert re.findall(r'<tr data-caso="([0-9a-f]+)"', so_des) == [_cid(51)]
     assert "Descartado" in so_des.split(f'<tr data-caso="{_cid(51)}"', 1)[1].split("</tr>", 1)[0]
-    assert '<b class="gc-num">1</b> descartados na lista' in so_des
 
 
 def test_texto_escapado(tela, cliente):
@@ -259,6 +260,109 @@ def test_texto_escapado(tela, cliente):
     sug = _secao(html, "sug")
     assert "&lt;script&gt;alert(1)&lt;/script&gt; sem leitura" in sug and "Apontado" in sug
     assert "<script>alert(1)" not in html
+
+
+# ── a rodada 3 (Levi, 06/12/2026, com a tela no ar e os 64 casos de verdade) ──────────────────────────────────────────
+def _cartao_de(html: str, cid: str) -> str:
+    """O cartão inteiro (a abertura com as classes inclusive) do caso `cid` no Quadro."""
+    i = html.index(f'data-caso="{cid}"')
+    ini = html.rindex('<div class="q-cartao', 0, i)
+    fim = min(x for x in (html.find('<div class="q-cartao', i), html.find("</section>", i)) if x > 0)
+    return html[ini:fim]
+
+
+class _BaseComGama(_BaseFalsa):
+    """O cadastro das ações (Alfa e Beta do Cliente X, Teta da virada) com a Gama, que não tem cliente."""
+    por_id = {**_BaseFalsa.por_id, 3: {"nome": "Usina Gama"}}
+
+    def onde(self, uid, nome_da_fonte=""):
+        u = super().onde(uid, nome_da_fonte)
+        return dict(u, cliente="") if uid == 3 else u
+
+
+def test_a_usina_em_destaque_na_primeira_linha_do_cartao(tela, cliente):
+    """Levi, 06/12/2026: "Gostaria que desse mais ênfase na UFV. Onde tem OS X bota assim 'UFV - OS X'". A 1ª linha do
+    cartão é "<usina> · OS N" (ou "· Sem OS"), com a usina em destaque e o selo do sinal à direita; o `title` leva o texto
+    inteiro (o nome longo corta com reticências na usina, e o "OS N" nunca some). A linha de baixo fica só com o cliente;
+    sem cliente, ela some e o cartão diz isso na classe (as linhas do cartão têm altura fixa)."""
+    tela["base"] = _BaseComGama
+    tela["os"] = [OS_ALFA]
+    livro.gravar_com(lambda antes: [VIRADA, ev("migracao", _quando(5), usina_id=3, estado_para="abe")])
+    livro.limpar()
+    html = _html(cliente)
+    alfa = _cartao_de(html, _cid(1))
+    topo = alfa.split('<div class="q-c-topo">', 1)[1].split('<div class="q-c-tipo">', 1)[0]
+    assert ('<span class="e-c-id" title="Usina Alfa · OS 18431"><span class="e-c-usina">Usina Alfa</span>'
+            '<span class="q-c-os e-c-os gc-num">· OS 18431</span></span>') in topo
+    assert topo.index('class="e-c-id"') < topo.index('class="q-st q-st--ale"') and "Em OS" in topo
+    assert '<div class="q-c-usina e-c-cli" title="Cliente X">Cliente X</div>' in alfa
+    assert "e-sem-cli" not in alfa.split(">", 1)[0]
+    gama = _cartao_de(html, _cid(3))
+    assert ('<span class="e-c-id" title="Usina Gama · Sem OS"><span class="e-c-usina">Usina Gama</span>'
+            '<span class="q-c-os e-c-os gc-num e-sem">· Sem OS</span></span>') in gama
+    assert "q-c-usina" not in gama and "e-sem-cli" in gama.split(">", 1)[0]
+    # a Lista não muda: a OS sozinha na coluna dela (a usina já tem coluna própria)
+    lista = _html(cliente, query_string={"visao": "lista"})
+    linha = lista.split(f'<tr data-caso="{_cid(1)}"', 1)[1].split("</tr>", 1)[0]
+    assert '<td class="e-usina">Usina Alfa</td>' in linha and '<td class="num">OS 18431</td>' in linha
+
+
+def test_o_topo_so_com_o_que_pede_acao_ao_lado_do_titulo(tela, cliente):
+    """Levi, 06/12/2026: "Essa página inicial quase metade é de mera formalidade [...] Ali tem 57 casos abertos e logo
+    abaixo tem 64 casos. [...] alguém perguntou isso? [...] bota em paralelo com o título 'ETMs' só as informações
+    diretas". Saem o parecer e a conta embaixo da barra; na linha do título, os selos do que pede ação: as sugestões
+    (filtram o quadro pelo Sugerido, o filtro que a URL já tem), os que voltaram (só texto: não há filtro para isso) e o
+    mais antigo (abre o caso, vermelho a partir de 30 dias). Nenhuma contagem total de casos ou de usinas."""
+    _semear()
+    html = _html(cliente)
+    assert 'class="e-parecer"' not in html and 'id="conta"' not in html and "q-conta" not in html
+    assert "com a ETM em caso aberto" not in html
+    cab = html.split('<div class="gc-titulo-explica">', 1)[1].split('<p class="lead">', 1)[0]
+    assert cab.index('class="titulo-pagina"') < cab.index('class="gc-explica"') < cab.index('class="e-selos"')
+    selos = cab.split('class="e-selos"', 1)[1]
+    assert re.search(r'<a class="q-st q-st--info e-selo" href="/t/performance/etm\?estado=Sugerido"[^>]*>'
+                     r'1 sugestão espera o analista</a>', selos)
+    assert re.search(rf'<button type="button" class="q-st q-st--crit e-selo" data-abrir-caso="{_cid(11)}"[^>]*>'
+                     r'Mais antigo: Usina Alfa, 40 dias</button>', selos)
+    assert "voltou" not in selos and "voltaram" not in selos              # N = 0: o selo não aparece
+    assert not re.search(r"\d+ (casos?|usinas?)\b", _texto(selos))
+    # o caso que voltou aparece no selo dele, só texto (na cor da volta)
+    livro.gravar_com(lambda antes: [ev("reaberto", _quando(1), usina_id=41, ciclo=2)])
+    livro.limpar()
+    html = _html(cliente, query_string={"visao": "lista"})
+    selos = html.split('class="e-selos"', 1)[1].split("</div>", 1)[0]
+    assert '<span class="q-st q-st--ale e-selo">1 voltou depois de resolvido</span>' in selos
+    # na Lista, o selo das sugestões filtra a Lista
+    assert 'href="/t/performance/etm?estado=Sugerido&amp;visao=lista"' in selos
+
+
+def test_o_css_da_rodada_3():
+    """O que o HTML não prova: a usina corta com reticências e o "· OS N" nunca some; o cartão sem cliente mantém a
+    altura das outras linhas (as linhas do cartão do Quadro têm altura fixa, `pcm.css`); os selos quebram para baixo do
+    título na tela estreita; o "Abrir a OS" do menu tem o desenho dos itens do menu; o parecer saiu do CSS."""
+    css = (RAIZ / "nexus" / "static" / "etm.css").read_text(encoding="utf-8").replace("\r\n", "\n")
+
+    def regra(sel):
+        return css.split("\n" + sel + "{", 1)[1].split("}", 1)[0]
+    assert "text-overflow:ellipsis" in regra(".e-c-usina") and "min-width:0" in regra(".e-c-usina")
+    assert "flex:none" in regra(".e-c-os")
+    assert "min-width:0" in regra(".e-c-id") and "overflow:hidden" in regra(".e-c-id")
+    assert "flex:none" in regra(".q-cartao .e-c-id~.q-st")          # o selo do sinal não encolhe: a usina corta antes
+    assert "grid-template-rows:16px 14px 28px 15px" in regra(".q-cartao.e-sem-cli")
+    assert "flex-wrap:wrap" in regra(".e-selos")
+    assert ".e-os-lista a," in css and "grid-row:1 / span 2" in regra(".e-os--sem-acoes .e-os-num")
+    assert ".e-parecer" not in css
+    # no celular a coluna do PCM (196 px) deixava "Usin…" no cartão: a do quadro da ETM fica mais larga ali
+    cel = css.split("@media (max-width:480px){.q-quadro{", 1)[1].split("}", 1)[0]
+    assert "minmax(272px,1fr)" in cel and "min-width:calc(var(--cols) * 282px)" in cel
+
+
+def test_sem_caso_em_andamento_nao_ha_selo(tela, cliente):
+    livro.gravar_com(lambda antes: [ev("migracao", _quando(20), usina_id=41, estado_para="res",
+                                       data_id_conclusao=_dia_id(2))])
+    livro.limpar()
+    html = _html(cliente)
+    assert 'class="q-quadro"' in html and 'class="e-selos"' not in html
 
 
 # ── as contas do painel: cada opção conta o que a visão mostra (spec 8.4) ─────────────────────────────────────────────
@@ -290,14 +394,14 @@ def test_as_contas_do_painel_no_quadro_sao_as_dos_cartoes_do_quadro(tela, client
     assert len(usinas) == 9 and "Usina Capa" not in usinas and "Usina Lambda" not in usinas
     dados = _json(html, "qf_dados")
     assert len(dados["linhas"]) == 9 and "padrao" not in dados
-    assert len(_no_quadro(html)) == 9 and '<b class="gc-num">9</b> casos' in html
+    assert len(_no_quadro(html)) == 9
     # escolher uma opção dá exatamente a conta dela; o campo não filtra a si mesmo
     x = _html(cliente, query_string={"cli": "Cliente X"})
-    assert len(_no_quadro(x)) == 5 and '<b class="gc-num">5</b> de 9 casos' in x
+    assert len(_no_quadro(x)) == 5
     assert _opcoes(x, "cli") == [("Cliente X", 5), ("Cliente Y", 4)]
     assert _opcoes(x, "estado") == [("Sugerido", 1), ("Aberto", 3), ("Resolvido", 1)]
     res = _html(cliente, query_string={"estado": "Resolvido"})
-    assert _no_quadro(res) == [_cid(41)] and '<b class="gc-num">1</b> de 9 casos' in res
+    assert _no_quadro(res) == [_cid(41)]
 
 
 def test_as_contas_do_painel_na_lista_sao_as_das_linhas_da_lista(tela, cliente):
@@ -309,13 +413,13 @@ def test_as_contas_do_painel_na_lista_sao_as_das_linhas_da_lista(tela, cliente):
                                        ("Descartado", 1)]
     assert "Usina Lambda" not in [v for v, _n in _opcoes(html, "usina")]
     assert _json(html, "qf_dados")["padrao"] == {"estado": ["Sugerido", "Aberto", "Em tratamento", "Resolvido"]}
-    assert len(_na_lista(html)) == 10 and '<b class="gc-num">10</b> casos' in html
+    assert len(_na_lista(html)) == 10
     y = _html(cliente, query_string=[("visao", "lista"), ("cli", "Cliente Y")])
-    assert len(_na_lista(y)) == 4 and '<b class="gc-num">4</b> de 10 casos' in y
+    assert len(_na_lista(y)) == 4
     assert _opcoes(y, "cli") == [("Cliente X", 6), ("Cliente Y", 4)]
     # o "Descartado (1)" escolhido mostra 1, e aí o Descartado conta nos outros campos
     des = _html(cliente, query_string=[("visao", "lista"), ("estado", "Descartado")])
-    assert _na_lista(des) == [_cid(51)] and '<b class="gc-num">1</b> descartados na lista' in des
+    assert _na_lista(des) == [_cid(51)]
     assert _opcoes(des, "cli") == [("Cliente Y", 1)]
     assert ("Descartado", 1) in _opcoes(des, "estado")
 
@@ -423,7 +527,7 @@ def test_sem_copia_do_fracttal_nao_desenha_o_quadro(tela, cliente):
 def test_sem_virada_avisa(tela, cliente):
     html = _html(cliente)                                    # o livro existe e está vazio: a virada não rodou
     assert "Os casos começam na virada, que ainda não rodou." in html
-    assert 'class="q-quadro"' not in html and not _casos(html)
+    assert 'class="q-quadro"' not in html and not _casos(html) and 'class="e-selos"' not in html
 
 
 def test_sem_as_filhas_o_quadro_sai_com_a_linha(tela, cliente):

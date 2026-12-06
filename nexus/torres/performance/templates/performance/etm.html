@@ -12,6 +12,11 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='etm.css') }}">
 {% from "_explica.html" import explica %}
 <p class="gc-eyebrow">{{ torre.nome }}</p>
+{# na linha do título, só o que pede ação (Levi, 06/12/2026: "Essa página inicial quase metade é de mera formalidade [...]
+   bota em paralelo com o título 'ETMs' só as informações diretas"): selos curtos na cor da severidade (vista.avisos, as
+   contas do parecer de antes). O das sugestões filtra pelo Sugerido (o filtro que a URL já tem); o dos que voltaram é só
+   texto (não há filtro para isso); o do mais antigo abre o caso, como o clique no cartão. Quebram para baixo do título
+   na tela estreita (o gc-titulo-explica quebra linha) #}
 <div class="gc-titulo-explica"><h1 class="titulo-pagina">{{ tela.nome }}</h1>
   {% call explica('Entenda esta tela') %}
   <p><b>O caso.</b> Cada usina com a ETM com problema tem um caso. Ele nasce de uma OS de ETM nova no Fracttal ou de
@@ -24,17 +29,26 @@
     Lista.</p>
   <p><b>Mover.</b> Quem é do setor Performance arrasta o cartão para outra coluna (ou usa o Mover para, no caso). A linha
     do tempo guarda quem moveu.</p>
-  <p><b>O cartão.</b> No canto, a OS pai mais recente e o sinal em palavra; a cor do sinal vai na faixa lateral. Depois a
-    origem do caso, a usina e o cliente, o problema numa frase, a ETM, quantas OS, o responsável no Fracttal e há quanto
-    tempo o caso está aberto (em vermelho a partir de {{ dias_vermelho }} dias); no Resolvido, o dia em que resolveu. O
-    clique abre o caso.</p>
+  <p><b>O cartão.</b> Em cima, a usina e a OS pai mais recente (ou "Sem OS"), com o sinal em palavra no canto; a cor do
+    sinal vai na faixa lateral. Depois a origem do caso, o cliente, o problema numa frase, a ETM, quantas OS, o
+    responsável no Fracttal e há quanto tempo o caso está aberto (em vermelho a partir de {{ dias_vermelho }} dias); no
+    Resolvido, o dia em que resolveu. O clique abre o caso.</p>
+  <p><b>Ao lado do título.</b> Só o que pede ação: as sugestões que esperam o analista (o clique mostra só elas), os casos
+    que voltaram depois de resolvidos e o caso aberto há mais tempo (o clique abre o caso; em vermelho a partir de
+    {{ dias_vermelho }} dias).</p>
   <p><b>Sem ligação.</b> {% if sem_ligacao %}{{ sem_ligacao }} {{ 'OS de ETM do Fracttal não ligou' if sem_ligacao == 1 else 'OS de ETM do Fracttal não ligaram' }}
     a nenhuma usina do cadastro e não {{ 'virou caso' if sem_ligacao == 1 else 'viraram caso' }}: confira em
     <a class="pcm-link" href="{{ '/t/base/ligacoes'|na_raiz }}">Base › Ligações</a>.{% else %}Toda OS de ETM do Fracttal
     ligou a uma usina do cadastro.{% endif %}</p>
   {% if sem_hora %}<p><b>Sem hora.</b> {{ sem_hora }} {{ 'passo (do Fracttal ou do livro) não tem hora legível e ficou' if sem_hora == 1 else 'passos (do Fracttal ou do livro) não têm hora legível e ficaram' }}
     fora da conta dos casos: sem hora não há como pôr na ordem, e o Nexus não inventa uma.</p>{% endif %}
-  {% endcall %}</div>
+  {% endcall %}
+  {% if avisos and not especial %}<div class="e-selos" role="group" aria-label="O que pede ação">
+    {%- for a in avisos %}
+    {%- if a.tipo == 'sug' %}<a class="q-st q-st--info e-selo" href="{{ url_sugeridos|na_raiz }}" title="Ver só os casos sugeridos">{{ a.texto }}</a>
+    {%- elif a.tipo == 'antigo' %}<button type="button" class="q-st{% if a.tom %} q-st--{{ a.tom }}{% endif %} e-selo" data-abrir-caso="{{ a.caso_id }}" title="Abrir o caso {{ a.usina }}">{{ a.texto }}</button>
+    {%- else %}<span class="q-st q-st--{{ a.tom }} e-selo">{{ a.texto }}</span>{% endif %}
+    {%- endfor %}</div>{% endif %}</div>
 <p class="lead">Onde as ETMs estão com problema, quem está cuidando e o que já foi feito.</p>
 <nav class="gc-subabas" aria-label="Visões das ETMs"><a href="{{ url_for('torre_performance.etm') }}" aria-current="page">Casos</a><a href="{{ url_for('torre_performance.etm_satelite') }}">Satélite</a><a href="{{ url_for('torre_performance.etm_analise') }}">Análise</a></nav>
 
@@ -51,7 +65,6 @@
 {% endfor %}
 
 {% if not especial %}
-<p class="e-parecer">{{ parecer|safe }}</p>
 {# a barra no modelo A do Histórico de OS, a mesma do Quadro da semana (nexus/templates/pcm/quadro.html): a busca, o
    Filtros com o painel e, à direita, no lugar das Reprogramações e no mesmo tamanho, o Quadro | Lista e o Apontar (o
    Exportar entra na entrega 4). Nada filtra antes do Aplicar; vários valores vão repetidos na URL. #}
@@ -103,30 +116,36 @@
     {% for e in etiquetas %}<span class="qf-chip" data-filtro="{{ e.campo }}"><i>{{ e.rot }}</i> <span class="qf-chip-v" title="{{ e.todos }}">{{ e.texto }}</span><a class="qf-chip-x" href="{{ e.href|na_raiz }}" aria-label="Tirar o filtro {{ e.rot }}: {{ e.texto }}"><i class="ph ph-x" aria-hidden="true"></i></a></span>
     {% endfor %}<a class="qf-link" id="qf_limpar_tudo" href="{{ url_limpar|na_raiz }}">Limpar tudo</a>
   </div>
-  <p class="pcm-conta q-conta" id="conta">{{ conta|safe }}</p>
+  {# a conta "N de M casos" saiu daqui (Levi, 06/12/2026: "Ali tem 57 casos abertos e logo abaixo tem 64 casos. [...]
+     alguém perguntou isso?"); nenhum script lia o #conta, nem o pcm-quadro-filtros.js #}
 </form>
 <script type="application/json" id="qf_dados">{{ painel|tojson }}</script>
 <script src="{{ url_for('static', filename='pcm-quadro-filtros.js') }}"></script>
 
 {# o cartão do Quadro (112 px, as cinco linhas): a cor do SINAL faz o papel da cor do tipo do PCM (a faixa e o ponto);
-   sem botão no cartão, o clique abre o caso. Só quem age arrasta (spec 8.1) #}
+   sem botão no cartão, o clique abre o caso. Só quem age arrasta (spec 8.1). A 1ª linha é "<usina> · OS N" (Levi,
+   06/12/2026: "Gostaria que desse mais ênfase na UFV. Onde tem OS X bota assim 'UFV - OS X'"): a usina em destaque, que
+   corta com reticências, e o "· OS N" que nunca some; o title leva o texto inteiro. A 3ª linha fica só com o cliente e,
+   sem ele, some (`e-sem-cli`: as linhas do cartão têm altura fixa no pcm.css, e o resto subiria para a linha errada) #}
 {% macro cartao(k) %}
-        {% set uc = [k.usina, k.cliente]|select|join(' · ') %}
-        <div class="q-cartao q-e--{{ k.sinal }}" data-caso="{{ k.caso_id }}" draggable="{{ 'true' if pode else 'false' }}" role="button" tabindex="0"
+        {% set id_txt = [k.usina, k.os_topo]|select|join(' · ') %}
+        <div class="q-cartao q-e--{{ k.sinal }}{% if not k.cliente %} e-sem-cli{% endif %}" data-caso="{{ k.caso_id }}" draggable="{{ 'true' if pode else 'false' }}" role="button" tabindex="0"
              aria-label="Abrir o caso {{ k.usina }}: {{ k.sinal_palavra }}">
-          <div class="q-c-topo">{% if k.n_os %}<span class="q-c-os gc-num">{{ k.os_topo }}</span>{% else %}<span class="q-c-os e-sem">Sem OS</span>{% endif %}
+          <div class="q-c-topo"><span class="e-c-id" title="{{ id_txt }}">{% if k.usina %}<span class="e-c-usina">{{ k.usina }}</span>{% endif %}<span class="q-c-os e-c-os gc-num{% if not k.n_os %} e-sem{% endif %}">{% if k.usina %}· {% endif %}{{ k.os_topo }}</span></span>
             <span class="q-st q-st--{{ k.sinal }}" title="{{ k.sinal_palavra }}">{{ k.sinal_palavra }}</span></div>
           <div class="q-c-tipo"><i class="q-ponto"></i><span class="q-c-tp" title="{{ k.regra }}">{{ k.regra or 'Sem regra' }}</span>
             {% if k.voltou %}<span class="q-c-rep"><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i> Voltou {{ k.voltou }}×</span>{% endif %}</div>
-          <div class="q-c-usina" title="{{ uc }}">{{ uc }}</div>
+          {% if k.cliente %}<div class="q-c-usina e-c-cli" title="{{ k.cliente }}">{{ k.cliente }}</div>{% endif %}
           <div class="q-c-tarefa" title="{{ k.frase }}">{{ k.frase }}</div>
           <div class="q-c-pe"><span class="gc-dado">{{ k.etm }}</span>{% if k.n_os > 1 %}<span>{{ k.n_os }} OS</span>{% endif %}{% if k.responsavel %}<span>{{ k.responsavel }}</span>{% endif %}<span class="q-c-n{% if k.quando_mal %} q-mal{% endif %}">{{ k.quando }}</span></div>
         </div>
 {% endmacro %}
 
 {% if visao == 'quadro' %}
-{# as cinco colunas do fluxo no q-col do PCM: o número com a unidade ao lado (a regra de 01/12/2026 do Quadro), quem age,
-   o "N entraram hoje" (cinza quando zero, como o "criadas após o plano") e a barra de carga (a mais cheia em amarelo) #}
+{# as cinco colunas do fluxo no q-col do PCM: o número com a unidade ao lado (a regra de 01/12/2026 do Quadro), o "N
+   entraram hoje" (cinza quando zero, como o "criadas após o plano") e a barra de carga (a mais cheia em amarelo). O
+   subtítulo de quem age saiu de todas (Levi, 06/12/2026: "Pode tirar a informação das OSs filhas"; tirar só a do Em
+   tratamento desalinharia as colunas, e o "Entenda esta tela" explica cada uma) #}
 <div class="q-rolo" tabindex="0" aria-label="Quadro dos casos, rolagem horizontal">
   <div class="q-quadro" style="--cols:{{ colunas|length }}">
   {% for c in colunas %}
@@ -134,7 +153,6 @@
       <header class="q-col-cab">
         <div class="q-col-dia">{{ c.nome }}</div>
         <div class="q-col-n"><b class="gc-num">{{ c.n }}</b> <span class="q-col-un">{{ c.unidade }}</span></div>
-        <div class="q-col-h">{{ c.h }}</div>
         <div class="q-col-novas{% if not c.novas %} q-zero{% endif %}" title="Casos que entraram nesta coluna hoje"><b class="gc-num">{{ c.novas }}</b>
           {{ 'entrou' if c.novas == 1 else 'entraram' }} hoje</div>
         <div class="q-carga" title="{{ c.n }} {{ c.unidade }}{% if c.pico %}: a coluna mais cheia{% endif %}"><i class="{% if c.pico %}q-pico{% endif %}" style="width:{{ c.largura }}%"></i></div>
@@ -244,15 +262,14 @@
   <div class="q-det-corpo">
     <div class="q-det-acoes"><button type="button" data-det-fechar aria-label="Fechar o caso"><i class="ph ph-x" aria-hidden="true"></i></button></div>
     <div data-det-corpo></div>
-    {# Levi, 05/12/2026: onde a linha do tempo está fica claro (o título, a caixa do comentário e, logo abaixo, os blocos);
-       o "Comentar em" só aparece com OS para escolher (o etm-casos.js esconde o [data-com-em]) #}
+    {# Levi, 05/12/2026: onde a linha do tempo está fica claro (o título, a caixa do comentário e, logo abaixo, os blocos).
+       Só o comentário, sempre no caso (Levi, 06/12/2026: "o 'Comentar em' não importa [...] Deixe só comentário mesmo"):
+       o campo mostrava "O caso (sem OS)" preenchido e parecia a opção única #}
     <section class="e-g-linha-tempo" data-det-linha hidden>
       <h3>Linha do tempo</h3>
       <div class="e-comentar" data-det-comentar hidden>
-        <label class="e-campo" data-com-em><span>Comentar em</span>
-          <input class="gc-campo" id="e-com-em" data-lista="etm-l-vazia" placeholder="Digite ou escolha" autocomplete="off"></label>
         <label class="e-campo"><span>Comentário</span>
-          <textarea class="gc-campo" id="e-com-txt" rows="3" maxlength="2000" aria-describedby="e-com-ajuda" placeholder="O comentário na OS vai também para a nota dela no Fracttal"></textarea></label>
+          <textarea class="gc-campo" id="e-com-txt" rows="3" maxlength="2000" aria-describedby="e-com-ajuda" placeholder="O que você viu ou fez no caso"></textarea></label>
         <p class="e-msg" id="e-com-msg" role="status" hidden></p>
         <div class="e-comentar-pe">
           <p class="e-ajuda" id="e-com-ajuda">O comentário entra no topo da linha do tempo.</p>

@@ -162,37 +162,42 @@
     return partes.join(" ");
   }
 
-  /* Uma OS do caso: o nº (centralizado na coluna dele), o título com "OS pai"/"OS filha" e o de/para, o status e as
-     ações. O "Desligar do caso" saiu da linha (Levi, 05/12/2026, rodada 2 da gaveta) para o menu de três pontos
-     no canto de cima, que aparece ao passar o mouse e no foco (na tela de toque, sempre): um botão com aria-expanded que
-     mostra a lista (o padrão disclosure; fecha com Esc e com o clique fora). Só nas pai e só para quem pode desligar. */
+  /* Uma OS do caso: o nº (centralizado na coluna dele), o título com "OS pai"/"OS filha" e o de/para, o status, o menu
+     de três pontos e as ações. O menu (no canto de cima; aparece ao passar o mouse e no foco, e na tela de toque sempre)
+     é um botão com aria-expanded que mostra a lista (o padrão disclosure; fecha com Esc e com o clique fora). Ele existe
+     em TODA linha de OS, pai e filha, com o "Abrir a OS" para todos que veem a gaveta (Levi, 06/12/2026: "Bote 'Abrir
+     OS' [...] nos três pontos"; o mesmo destino e a mesma aba do link que saiu da linha) e, só na pai e para quem pode,
+     o "Desligar do caso" (rodada 2, 05/12/2026). Na linha ficam o Concluir no Fracttal e o Criar OS filha; a OS sem
+     nenhum dos dois não leva a linha das ações (a linha vazia deixava um vão embaixo). */
   function htmlOs(o, g, filha) {
     var st = o.status || "sem leitura";
     var tom = o.status === "Concluída" ? "ok" : (o.status === "Cancelada" || !o.status) ? "des" : "info";
-    var acoes = [link("Abrir a OS", o.url, "pcm-link")], menu = "";
+    var acoes = [];
+    var itens = ["<a href=\"" + esc(o.url) + "\"><i class=\"ph ph-arrow-square-out\" aria-hidden=\"true\"></i>Abrir a OS</a>"];
     if (!filha) {
       var criar = (g.criar_os && g.criar_os.filha) || {};
       if (o.concluir) acoes.push(botao("Concluir no Fracttal", "data-concluir=\"" + esc(o.folio) + "\"", "gc-btn--contorno e-mini"));
       if (criar[o.folio]) acoes.push(link("Criar OS filha", criar[o.folio], "gc-btn gc-btn--contorno e-mini"));
       if (tem(g, "desligar_os")) {
-        var id = "e-os-menu-" + esc(o.folio);
-        menu = "<span class=\"e-os-menu\"><button class=\"e-os-mais\" type=\"button\" data-os-menu aria-label=\"Mais ações da OS " +
-          esc(o.folio) + "\" aria-expanded=\"false\" aria-controls=\"" + id + "\"><i class=\"ph ph-dots-three-vertical\" " +
-          "aria-hidden=\"true\"></i></button><span class=\"e-os-lista\" id=\"" + id + "\" hidden><button type=\"button\" " +
-          "data-acao=\"desligar_os\" data-os=\"" + esc(o.folio) + "\"><i class=\"ph ph-link-break\" aria-hidden=\"true\"></i>" +
-          "Desligar do caso</button></span></span>";
+        itens.push("<button type=\"button\" data-acao=\"desligar_os\" data-os=\"" + esc(o.folio) + "\"><i class=\"ph " +
+          "ph-link-break\" aria-hidden=\"true\"></i>Desligar do caso</button>");
       }
     }
+    var id = "e-os-menu-" + esc(o.folio);
+    var menu = "<span class=\"e-os-menu\"><button class=\"e-os-mais\" type=\"button\" data-os-menu aria-label=\"Mais ações " +
+      "da OS " + esc(o.folio) + "\" aria-expanded=\"false\" aria-controls=\"" + id + "\"><i class=\"ph " +
+      "ph-dots-three-vertical\" aria-hidden=\"true\"></i></button><span class=\"e-os-lista\" id=\"" + id + "\" hidden>" +
+      itens.join("") + "</span></span>";
     var dp = dePara(o);
-    var classes = (filha ? ["e-filha"] : []).concat(menu ? ["e-os--menu"] : []);
+    var classes = (filha ? ["e-filha"] : []).concat(["e-os--menu"], acoes.length ? [] : ["e-os--sem-acoes"]);
     // o rótulo ("OS pai" e o de/para) é a 2ª linha da OS, irmão do título e não dentro dele: assim vai da coluna do título
     // até o fim, por baixo do status e dos três pontos, com o de/para encostado à direita (Levi, 05/12/2026: "em paralelo
     // com esse campo de OS pai, do outro lado"; dentro do título ele parava no meio e, na filha, caía para baixo)
-    return "<li" + (classes.length ? " class=\"" + classes.join(" ") + "\"" : "") + "><span class=\"e-os-num\">OS " +
+    return "<li class=\"" + classes.join(" ") + "\"><span class=\"e-os-num\">OS " +
       esc(o.folio) + "</span><span class=\"e-os-desc\">" + esc(o.titulo || "Sem o título na cópia do Fracttal") +
       "</span><small class=\"e-os-sub\"><span>" + (filha ? "OS filha" : "OS pai") + "</span>" +
       (dp ? "<span class=\"e-os-de\">" + esc(dp) + "</span>" : "") + "</small><span class=\"q-st q-st--" + tom + "\">" +
-      esc(st) + "</span>" + menu + "<span class=\"e-os-acoes\">" + acoes.join("") + "</span></li>";
+      esc(st) + "</span>" + menu + (acoes.length ? "<span class=\"e-os-acoes\">" + acoes.join("") + "</span>" : "") + "</li>";
   }
 
   /* O problema (Levi, 05/12/2026: mostrava o título da OS, "Teste dos sensores...", que não é o problema). Quem age no
@@ -325,17 +330,6 @@
     return out;
   }
 
-  /* ── o Comentar (Levi, 05/12/2026) ──────────────────────────────────────────────────────────────────────────────────
-     Com a única opção "O caso (sem OS)", o campo "Comentar em" não aparece: o comentário vai ao caso. Com OS para
-     escolher, o campo continua digitável. A comparação é a do campo (sem acento nem caixa). */
-  function pedeOndeComentar(lista) { return (lista || []).length > 1; }
-  function alvoDoComentario(lista, digitado) {
-    lista = lista || [];
-    if (lista.length === 1) return lista[0];
-    var k = semAcento(digitado);
-    return lista.filter(function (c) { return semAcento(c.rotulo) === k; })[0] || null;
-  }
-
   /* ── o Mover para cabe na gaveta (Levi, 05/12/2026: passava da largura e fazia rolagem para os lados) ───────────────
      O menu abre para a direita do botão (`esq`: preso à esquerda dele) quando cabe; senão para a esquerda (`dir`: preso
      à direita do botão) quando cabe; sem lugar dos dois lados (a 375 px), preso à esquerda com a largura que sobra
@@ -366,8 +360,7 @@
     soltar: soltar, destinos: destinos, avisoMovido: avisoMovido, esc: esc, htmlGaveta: htmlGaveta, htmlLinha: htmlLinha,
     NOME: NOME, lerResposta: lerResposta, pedidoDoDiagnostico: pedidoDoDiagnostico, dadosDoResolver: dadosDoResolver,
     chaveDoDiagnostico: chave, diagnosticoDaJanela: diagnosticoDaJanela,
-    dadosDoProblema: dadosDoProblema, nomeDoPonto: nomeDoPonto, pedeOndeComentar: pedeOndeComentar,
-    alvoDoComentario: alvoDoComentario, ladoDoMenu: ladoDoMenu };
+    dadosDoProblema: dadosDoProblema, nomeDoPonto: nomeDoPonto, ladoDoMenu: ladoDoMenu };
 
   // ── na página ──────────────────────────────────────────────────────────────────────────────────────────────────────
   if (typeof document === "undefined" || typeof location === "undefined" || typeof history === "undefined") return;
@@ -526,16 +519,7 @@
     errosDet.textContent = erros.join(" ");
     errosDet.hidden = !erros.length;
     tlDet.innerHTML = htmlLinha(g);
-    var comenta = tem(g, "comentar");
-    boxCom.hidden = !comenta;
-    if (comenta) {
-      var em = $("e-com-em"), rots = (g.comentar_em || []).map(function (c) { return c.rotulo; });
-      var pede = pedeOndeComentar(g.comentar_em);
-      boxCom.querySelector("[data-com-em]").hidden = !pede;
-      $("e-com-txt").placeholder = pede ? "O comentário na OS vai também para a nota dela no Fracttal" : "O que você viu ou fez no caso";
-      usarLista(em, rots);
-      if (rots.indexOf(em.value) < 0) em.value = rots[0] || "";
-    }
+    boxCom.hidden = !tem(g, "comentar");
     dizer($("e-com-msg"), "");
     linhaDet.hidden = false;
   }
@@ -585,7 +569,11 @@
   }
   document.addEventListener("click", function (ev) {
     var a = alvoDoCaso(ev);
-    if (a) abrirCaso(a.getAttribute("data-caso"), a);
+    if (a) { abrirCaso(a.getAttribute("data-caso"), a); return; }
+    // o selo "Mais antigo" ao lado do título abre o caso dele, como o clique no cartão (Levi, 06/12/2026); é um
+    // <button>, e o teclado já chega aqui pelo clique
+    var s = ev.target && ev.target.closest ? ev.target.closest("[data-abrir-caso]") : null;
+    if (s) abrirCaso(s.getAttribute("data-abrir-caso"), s);
   });
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Enter" && ev.key !== " ") return;
@@ -644,15 +632,16 @@
     if (t.hasAttribute("data-demanda")) abrirDemanda();
   });
 
-  // ── o menu de três pontos da OS (o Desligar do caso, 05/12/2026): o padrão disclosure. Abre e fecha no botão; fecha
-  //    com Esc (o foco volta ao botão, e a gaveta fica aberta) e com o clique fora; um aberto por vez ──────────────────
+  // ── o menu de três pontos da OS (o Desligar do caso, 05/12/2026; o Abrir a OS, 06/12/2026): o padrão disclosure. Abre
+  //    e fecha no botão; fecha com Esc (o foco volta ao botão, e a gaveta fica aberta) e com o clique fora; um aberto
+  //    por vez ──────────────────────────────────────────────────────────────────────────────────────────────────────
   function menuDaOs(bt, abrir) {
     fecharMenusDaOs(false);
     var lista = $(bt.getAttribute("aria-controls"));
     if (!lista || !abrir) return;
     lista.hidden = false;
     bt.setAttribute("aria-expanded", "true");
-    var primeiro = lista.querySelector("button");
+    var primeiro = lista.querySelector("a, button");
     if (primeiro) primeiro.focus();
   }
   function fecharMenusDaOs(voltarFoco) {
@@ -923,22 +912,16 @@
     else if (s.tipo === "post") postar(s.dados, { caso: c.id, usina: (D.casos[c.id] || {}).usina || "", semCaso: true });
   });
 
-  // ── o comentário: no caso (o livro dos casos) ou na OS (o da Engenharia, que vai também para a nota no Fracttal) ─────
+  // ── o comentário: sempre no caso, o livro dos casos (Levi, 06/12/2026: "o 'Comentar em' não importa [...] Deixe só
+  //    comentário mesmo"). A rota que comenta numa OS segue no servidor para quem já a usa; a gaveta não a oferece ──────
   var comOk = $("e-com-ok");
   comOk.addEventListener("click", function () {
     if (!G) return;
-    var g = G, txt = $("e-com-txt").value.trim(), em = $("e-com-em").value.trim(), msg = $("e-com-msg");
+    var g = G, txt = $("e-com-txt").value.trim(), msg = $("e-com-msg");
     if (!txt) { dizer(msg, "Escreva o comentário antes de salvar."); $("e-com-txt").focus(); return; }
-    var alvo = alvoDoComentario(g.comentar_em, em);
-    if (!alvo) { dizer(msg, "Escolha onde comentar: o caso ou uma OS da lista."); $("e-com-em").focus(); return; }
-    var noCaso = alvo.valor === "caso";
-    // a volta do login do Fracttal: a página de onde veio, sem o prefixo (a rota da OS confere o caminho)
-    var url = noCaso ? urlCaso(g.caso_id) : rota("/os/_nexus/engenharia/os/") + encodeURIComponent(alvo.valor) + "/comentar";
-    var corpo = noCaso ? { acao: "comentar", texto: txt }
-      : { texto: txt, folio: alvo.folio, de: location.pathname.slice((window.NEXUS_RAIZ || "").length) };
     comOk.disabled = true;
     dizer(msg, "Salvando…", null, true);
-    pedir(url, corpo).then(function (x) {
+    pedir(urlCaso(g.caso_id), { acao: "comentar", texto: txt }).then(function (x) {
       comOk.disabled = false;
       if (!x.r.ok) { dizer(msg, erroDe(x), x.j.login); return; }
       $("e-com-txt").value = "";

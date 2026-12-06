@@ -205,24 +205,28 @@ def erros(f: dict) -> dict[str, str]:
 
 
 # ── a montagem por ciclo ──────────────────────────────────────────────────────────────────────────────────────────────
-def _dd_mm(d: datetime) -> str:
-    return (d.astimezone(BRT) if d.tzinfo else d).strftime("%d/%m")
+def _dia_txt(d: datetime, hoje: date) -> str:
+    """O dia de Brasília, com o ano só quando é de outro ano que o de hoje: a régua ÚNICA das datas da linha do tempo (o
+    passo e o cabeçalho do ciclo). Levi, 06/12/2026: a Timon 100 abriu em 19/12/2025 e o cabeçalho dizia "Ciclo 1 ·
+    aberto em 19/12", que parece uma data no futuro; o passo do mesmo dia já dizia "19/12/2025"."""
+    b = d.astimezone(BRT) if d.tzinfo else d
+    return b.strftime("%d/%m") if b.year == hoje.year else b.strftime("%d/%m/%Y")
 
 
 def _quando_txt(d: datetime, hoje: date) -> str:
     b = d.astimezone(BRT) if d.tzinfo else d
-    return b.strftime("%d/%m %H:%M") if b.year == hoje.year else b.strftime("%d/%m/%Y %H:%M")
+    return f"{_dia_txt(b, hoje)} {b:%H:%M}"
 
 
-def _rotulo(cic) -> str:
+def _rotulo(cic, hoje: date) -> str:
     if cic.estado == "res":
-        fim = _dd_mm(cic.resolvido_em or cic.mudou_em)
+        fim = _dia_txt(cic.resolvido_em or cic.mudou_em, hoje)
         if cic.resolvido_por == "migracao":
             return f"Ciclo {cic.n} · resolvido em {fim}, antes dos casos"
-        return f"Ciclo {cic.n} · {_dd_mm(cic.aberto_em)} a {fim}"
+        return f"Ciclo {cic.n} · {_dia_txt(cic.aberto_em, hoje)} a {fim}"
     if cic.estado == "des":
-        return f"Ciclo {cic.n} · {_dd_mm(cic.aberto_em)} a {_dd_mm(cic.mudou_em)}"
-    return f"Ciclo {cic.n} · aberto em {_dd_mm(cic.aberto_em)}"
+        return f"Ciclo {cic.n} · {_dia_txt(cic.aberto_em, hoje)} a {_dia_txt(cic.mudou_em, hoje)}"
+    return f"Ciclo {cic.n} · aberto em {_dia_txt(cic.aberto_em, hoje)}"
 
 
 _QUEM_DA_ORIGEM = {"robo": "Robô", "conferencia": "Conferência"}
@@ -354,7 +358,8 @@ def montar(caso, fontes: dict, textos: dict, hoje: date | None = None, diagnosti
         blocos[n].append((q, 10 ** 9 + i, x))         # o de fora, no mesmo minuto, depois do passo do caso
     out = []
     for c in reversed(caso.ciclos):
-        out.append({"ciclo": c.n, "rotulo": _rotulo(c), "voltou_em": _dd_mm(c.aberto_em) if c.n >= 2 else None,
+        out.append({"ciclo": c.n, "rotulo": _rotulo(c, hoje),
+                    "voltou_em": _dia_txt(c.aberto_em, hoje) if c.n >= 2 else None,
                     "passos": [x for _q, _o, x in sorted(blocos[c.n], key=lambda t: (t[0], t[1]), reverse=True)]})
     if blocos[0]:
         out.append({"ciclo": 0, "rotulo": ANTES, "voltou_em": None,

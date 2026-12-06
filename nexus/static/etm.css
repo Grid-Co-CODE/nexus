@@ -18,10 +18,31 @@
 .q-st--ok{color:var(--ok);background:var(--ok-suave)}
 /* o caso sem OS pai (o Sugerido, o Aberto sem OS): o lugar do número fica apagado, não some (a altura do cartão é fixa) */
 .q-c-os.e-sem{color:var(--mudo)}
+/* a 1ª linha do cartão: "<usina> · OS N" (Levi, 06/12/2026: "Gostaria que desse mais ênfase na UFV. Onde tem OS X bota
+   assim 'UFV - OS X'"). A usina em destaque corta com reticências; o "· OS N" (no tom do número) e o selo do sinal
+   nunca encolhem */
+.e-c-id{display:flex;align-items:baseline;gap:4px;min-width:0;overflow:hidden;flex:0 1 auto}
+.e-c-usina{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 11px/16px var(--font-sans);
+  color:var(--tinta)}
+.e-c-os{flex:none}
+.q-cartao .e-c-id~.q-st{flex:none}
+/* a 3ª linha só com o cliente, mais apagada que a usina de cima; sem cliente ela some, e as linhas de baixo ficam com a
+   altura delas (o pcm.css fixa a altura de cada linha do cartão: sem isto a frase cairia na linha de 13 px) */
+.q-cartao .e-c-cli{color:var(--tinta-2);font-weight:500}
+.q-cartao.e-sem-cli{grid-template-rows:16px 14px 28px 15px}
+/* no celular a coluna do PCM (196 px, pcm.css) deixava a usina em "Usin…" ao lado do "· OS N" e do selo do sinal
+   (bancada, 375 px, 06/12/2026): a coluna do quadro da ETM fica mais larga ali, uma por vez, com a próxima aparecendo na
+   borda para chamar a rolagem. Só aqui: o etm.css não carrega no Quadro do PCM */
+@media (max-width:480px){.q-quadro{grid-template-columns:repeat(var(--cols),minmax(272px,1fr));
+  min-width:calc(var(--cols) * 282px)}}
 
-/* ── a linha do parecer, entre as abas e a barra ── */
-.e-parecer{margin:16px 0 14px;font-size:14px;line-height:1.5;color:var(--tinta-2)}
-.e-parecer b{color:var(--tinta)}
+/* ── ao lado do título, só o que pede ação (Levi, 06/12/2026: "bota em paralelo com o título 'ETMs' só as informações
+   diretas"): o selo das sugestões filtra, o do mais antigo abre o caso, o dos que voltaram é só texto ── */
+.e-selos{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.e-selo{font-size:12px;line-height:18px;padding:3px 10px;border:0;text-decoration:none}
+a.e-selo,button.e-selo{cursor:pointer}
+a.e-selo:hover,button.e-selo:hover{box-shadow:inset 0 0 0 1px currentColor}
+.e-selo:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
 /* os avisos e as linhas do que falhou e não esconde a tela */
 .e-aviso{margin:14px 0 0}
 .e-nota{display:flex;align-items:baseline;gap:6px;margin:10px 0 0}
@@ -107,6 +128,9 @@
 /* o nº da OS no meio da coluna dele, na horizontal e na vertical, nas três linhas, numa linha só (05/12/2026) */
 .e-os-num{grid-row:1 / span 3;grid-column:1;align-self:center;justify-self:center;text-align:center;white-space:nowrap;
   font:600 12.5px var(--font-mono);color:var(--tinta)}
+/* a OS sem ação na linha (a filha, a pai concluída, quem é de fora: o Abrir a OS foi para o menu, 06/12/2026) tem duas
+   linhas: o nº no meio delas, sem o vão da 3ª vazia */
+.e-os--sem-acoes .e-os-num{grid-row:1 / span 2}
 .e-filha .e-os-num::before{content:"└ ";color:var(--mudo)}
 .e-os-desc{grid-row:1;grid-column:2;color:var(--tinta-2);min-width:0;overflow-wrap:anywhere}
 .e-os-arvore li>.q-st{grid-row:1;grid-column:3}
@@ -119,8 +143,8 @@
 .e-os--menu .e-os-sub{margin-right:-32px}
 .e-os-sub>span:first-child{font-weight:600}
 .e-os-de{margin-left:auto;text-align:right;color:var(--mudo);font-weight:400;min-width:0;overflow-wrap:anywhere}
-/* o menu de três pontos da OS pai (o Desligar do caso, 05/12/2026): no canto de cima, aparece ao passar o mouse e no
-   foco do teclado; na tela de toque (sem hover), sempre */
+/* o menu de três pontos de toda OS (o Desligar do caso na pai, 05/12/2026; o Abrir a OS em todas, 06/12/2026): no canto
+   de cima, aparece ao passar o mouse e no foco do teclado; na tela de toque (sem hover), sempre */
 .e-os-menu{position:absolute;top:6px;right:8px}
 .e-os-mais{display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid transparent;border-radius:8px;
   background:transparent;color:var(--mudo);font-size:16px;cursor:pointer;opacity:0}
@@ -131,9 +155,11 @@
 .e-os-lista{position:absolute;z-index:6;top:calc(100% + 4px);right:0;display:grid;min-width:180px;padding:6px;
   border:1px solid var(--linha-forte);border-radius:var(--raio-md);background:var(--superficie);box-shadow:0 8px 24px var(--sombra)}
 .e-os-lista[hidden]{display:none}
-.e-os-lista button{display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;border-radius:8px;background:transparent;
-  color:var(--tinta);font:inherit;font-size:13px;text-align:left;white-space:nowrap;cursor:pointer}
-.e-os-lista button:hover,.e-os-lista button:focus-visible{background:var(--superficie-2);outline:none}
+.e-os-lista a,.e-os-lista button{display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;border-radius:8px;
+  background:transparent;color:var(--tinta);font:inherit;font-size:13px;text-align:left;white-space:nowrap;cursor:pointer;
+  text-decoration:none}
+.e-os-lista a:hover,.e-os-lista a:focus-visible,.e-os-lista button:hover,.e-os-lista button:focus-visible{
+  background:var(--superficie-2);outline:none}
 .e-os-acoes{grid-row:3;grid-column:2 / -1;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 /* na tela estreita (a 375 px a coluna do título ficava com ~95 px e partia "comunicação" no meio; depois, a coluna do nº
    partia "└ OS 18402" em duas linhas): o nº sobe para cima do título, numa linha só, com o status ao lado; o título, o
@@ -142,6 +168,7 @@
   .e-os-arvore li{grid-template-columns:minmax(0,1fr) auto}
   .e-os-arvore li.e-filha{padding-left:18px}
   .e-os-num{grid-row:1;grid-column:1;justify-self:start;text-align:left}
+  .e-os--sem-acoes .e-os-num{grid-row:1}
   .e-os-arvore li>.q-st{grid-row:1;grid-column:2}
   .e-os-desc{grid-row:2;grid-column:1 / -1}
   .e-os-sub{grid-row:3;grid-column:1 / -1}
