@@ -26,6 +26,15 @@
   color:var(--tinta)}
 .e-c-os{flex:none}
 .q-cartao .e-c-id~.q-st{flex:none}
+/* o pé do cartão (ETM · N OS · responsável · idade): com o nome do responsável comprido, a idade em vermelho saía
+   cortada ("53 di…" na Usina Beta, "55 di" na Gama, bancada a 1440 px, 06/12/2026) e o aviso "ETM sem cadastro no
+   Fracttal" cortava o "25 dias" da Eta. A idade (e o "em dd/mm" do Resolvido) fica fora do grupo e nunca encolhe; o
+   grupo encolhe e corta POR DENTRO; ali o código da ETM e o "N OS" ficam inteiros e só o nome (e o aviso, que não é um
+   código) encolhe com reticências, o texto inteiro no title */
+.q-cartao .q-c-pe>.q-c-n{flex:none}
+.q-cartao .e-c-dados{display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;overflow:hidden}
+.q-cartao .e-c-dados>*{flex:none}
+.q-cartao .e-c-dados>.e-c-resp,.q-cartao .e-c-dados>.e-c-etm--sem{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* a 3ª linha só com o cliente, mais apagada que a usina de cima; sem cliente ela some, e as linhas de baixo ficam com a
    altura delas (o pcm.css fixa a altura de cada linha do cartão: sem isto a frase cairia na linha de 13 px) */
 .q-cartao .e-c-cli{color:var(--tinta-2);font-weight:500}

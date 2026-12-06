@@ -383,7 +383,11 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   apontou, senão o título da OS pai: `vista._frase`), a ETM, "N OS", o responsável e há quanto tempo o caso está aberto (`aberto_em` do ciclo; no migrado, a OS
   mais antiga dele), vermelho a partir de 30 dias (`vista.DIAS_VERMELHO`); no Resolvido, "em dd/mm" do resolvido (de outro ano, "dd/mm/aaaa", como o "Resolvido em" da
   frase e da gaveta: a régua `_dia_txt` da linha do tempo; Levi, 06/12/2026), e no
-  Descartado, a idade do descarte. Não é o tempo na coluna (I3/R28 da revisão final, 04/12/2026): contado da coluna,
+  Descartado, a idade do descarte. **A idade nunca corta**: no pé, ela (e o "em dd/mm") fica fora do `e-c-dados`, o
+  grupo que encolhe e corta por dentro; ali o código da ETM e o "N OS" ficam inteiros e só o nome do responsável (e o
+  aviso "ETM sem cadastro no Fracttal", `etm_sem` do `vista.cartao`, que não é código) encolhe com reticências, com o
+  texto inteiro no `title` (bancada a 1440 px, 06/12/2026: com "Técnico de campo 1" a idade saía "53 di…"; prova no
+  `etm.css` e em `test_o_pe_do_cartao_nunca_corta_a_idade`). Não é o tempo na coluna (I3/R28 da revisão final, 04/12/2026): contado da coluna,
   todo caso migrado dizia "hoje" no dia da virada e nada ficava vermelho. O "N entraram hoje" segue o dia em que o caso
   entrou na coluna (`mudou_em`), e o selo "Mais antigo" do topo conta da abertura, como o cartão. **Só o setor Performance arrasta** (para os outros o cartão não é
   arrastável); o clique abre a gaveta.

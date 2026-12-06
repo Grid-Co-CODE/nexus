@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from etm_casos_apoio import ev
+from etm_casos_apoio import ev, os_
 from test_engenharia_acompanhamento import _como
 from test_engenharia_etm import banco  # noqa: F401
 from test_performance_etm_casos_acoes import OS_ALFA, PESSOA_A, VIRADA, _BaseFalsa, _dublar
@@ -355,6 +355,46 @@ def test_o_css_da_rodada_3():
     # no celular a coluna do PCM (196 px) deixava "Usin…" no cartão: a do quadro da ETM fica mais larga ali
     cel = css.split("@media (max-width:480px){.q-quadro{", 1)[1].split("}", 1)[0]
     assert "minmax(272px,1fr)" in cel and "min-width:calc(var(--cols) * 282px)" in cel
+
+
+def test_o_pe_do_cartao_nunca_corta_a_idade(tela, cliente):
+    """Bancada da rodada 3, 1440 px (06/12/2026): com o nome do responsável comprido, a idade em vermelho saía cortada
+    ("53 di…" na Usina Beta, "55 di" na Gama), e o aviso "ETM sem cadastro no Fracttal" cortava o "25 dias" da Eta. A
+    idade (e o "em dd/mm" do Resolvido) fica FORA do grupo que encolhe, inteira à direita; dentro dele, o código da ETM e
+    o "N OS" ficam inteiros e o nome do responsável é o que encolhe, com reticências e o nome inteiro no `title`. O aviso
+    da ETM sem cadastro (não é um código) encolhe como o nome, também com o `title`."""
+    longo = "Pessoa Com Um Nome Bem Comprido de Exemplo"
+    tela["os"] = [os_("18431", criada="2026-11-25T09:00", wid=501, responsavel=longo)]
+    livro.gravar_com(lambda antes: [VIRADA])
+    livro.limpar()
+    pe = _cartao_de(_html(cliente), _cid(1)).split('<div class="q-c-pe">', 1)[1].split("</div>", 1)[0]
+    assert re.fullmatch(r'<span class="e-c-dados"><span class="gc-dado e-c-etm" title="ALF100-ESTM1">ALF100-ESTM1</span>'
+                        rf'<span class="e-c-resp" title="{longo}">{longo}</span></span>'
+                        r'<span class="q-c-n">[^<]+</span>', pe), pe
+    # o aviso no lugar do código encolhe (a Alfa do _semear não tem ETM no cadastro), e a idade segue fora do grupo
+    livro.limpar()
+    tela["os"] = []
+    _semear()
+    pe = _cartao_de(_html(cliente), _cid(11)).split('<div class="q-c-pe">', 1)[1].split("</div>", 1)[0]
+    assert pe.startswith('<span class="e-c-dados"><span class="gc-dado e-c-etm e-c-etm--sem" '
+                         'title="ETM sem cadastro no Fracttal">ETM sem cadastro no Fracttal</span>')
+    assert pe.endswith('</span></span><span class="q-c-n q-mal">40 dias</span>'), pe
+
+
+def test_o_css_do_pe_do_cartao():
+    """O que o HTML não prova: a idade não encolhe e fica à direita (o `margin-left:auto` do pcm.css); o grupo da ETM,
+    do "N OS" e do responsável encolhe e corta por dentro (nunca a idade); ali dentro só o nome e o aviso da ETM sem
+    cadastro encolhem, com reticências."""
+    css = (RAIZ / "nexus" / "static" / "etm.css").read_text(encoding="utf-8").replace("\r\n", "\n")
+
+    def regra(sel):
+        return css.split("\n" + sel + "{", 1)[1].split("}", 1)[0]
+    assert "flex:none" in regra(".q-cartao .q-c-pe>.q-c-n")
+    grupo = regra(".q-cartao .e-c-dados")
+    assert all(x in grupo for x in ("display:flex", "flex:0 1 auto", "min-width:0", "overflow:hidden", "gap:6px")), grupo
+    assert "flex:none" in regra(".q-cartao .e-c-dados>*")
+    encolhe = regra(".q-cartao .e-c-dados>.e-c-resp,.q-cartao .e-c-dados>.e-c-etm--sem")
+    assert all(x in encolhe for x in ("flex:0 1 auto", "min-width:0", "overflow:hidden", "text-overflow:ellipsis"))
 
 
 def test_sem_caso_em_andamento_nao_ha_selo(tela, cliente):

@@ -137,10 +137,11 @@ def cartao(caso, r, textos: dict, hoje: date) -> dict:
     # em 30 dias" do pé do Sugerido)
     desde = entrou if res or cic.estado == "des" else cic.aberto_em
     dias = _dias(desde, hoje)
+    etm = _etm(cic, caso, r)
     return {"caso_id": caso.caso_id, "estado": cic.estado, "os_topo": f"OS {topo}" if topo else "Sem OS",
             "sinal": sinal, "sinal_palavra": palavra, "regra": _REGRA.get(cic.origem, ""), "voltou": caso.voltou,
             "usina": nome.get("usina") or "", "cliente": nome.get("cliente") or "", "frase": _frase(cic, pai, textos, hoje),
-            "etm": _etm(cic, caso, r), "n_os": len(cic.pais), "responsavel": str(pai.get("responsavel") or "").strip(),
+            "etm": etm, "etm_sem": etm == SEM_ETM, "n_os": len(cic.pais), "responsavel": str(pai.get("responsavel") or "").strip(),
             "quando": f"em {_dd_mm(desde, hoje)}" if res else _em_dias(dias),
             "quando_mal": not res and cic.estado != "des" and dias >= DIAS_VERMELHO,
             "novo_hoje": _dia(entrou) == hoje, "origem": _ORIGEM.get(cic.origem, ""),

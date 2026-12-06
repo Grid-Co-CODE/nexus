@@ -126,7 +126,9 @@
    sem botão no cartão, o clique abre o caso. Só quem age arrasta (spec 8.1). A 1ª linha é "<usina> · OS N" (Levi,
    06/12/2026: "Gostaria que desse mais ênfase na UFV. Onde tem OS X bota assim 'UFV - OS X'"): a usina em destaque, que
    corta com reticências, e o "· OS N" que nunca some; o title leva o texto inteiro. A 3ª linha fica só com o cliente e,
-   sem ele, some (`e-sem-cli`: as linhas do cartão têm altura fixa no pcm.css, e o resto subiria para a linha errada) #}
+   sem ele, some (`e-sem-cli`: as linhas do cartão têm altura fixa no pcm.css, e o resto subiria para a linha errada).
+   No pé, a idade (ou o "em dd/mm" do Resolvido) fica fora do `e-c-dados`, o grupo que encolhe: com o responsável de
+   nome comprido ela saía cortada ("53 di…", bancada de 06/12/2026); quem encolhe é o nome, com o inteiro no title #}
 {% macro cartao(k) %}
         {% set id_txt = [k.usina, k.os_topo]|select|join(' · ') %}
         <div class="q-cartao q-e--{{ k.sinal }}{% if not k.cliente %} e-sem-cli{% endif %}" data-caso="{{ k.caso_id }}" draggable="{{ 'true' if pode else 'false' }}" role="button" tabindex="0"
@@ -137,7 +139,7 @@
             {% if k.voltou %}<span class="q-c-rep"><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i> Voltou {{ k.voltou }}×</span>{% endif %}</div>
           {% if k.cliente %}<div class="q-c-usina e-c-cli" title="{{ k.cliente }}">{{ k.cliente }}</div>{% endif %}
           <div class="q-c-tarefa" title="{{ k.frase }}">{{ k.frase }}</div>
-          <div class="q-c-pe"><span class="gc-dado">{{ k.etm }}</span>{% if k.n_os > 1 %}<span>{{ k.n_os }} OS</span>{% endif %}{% if k.responsavel %}<span>{{ k.responsavel }}</span>{% endif %}<span class="q-c-n{% if k.quando_mal %} q-mal{% endif %}">{{ k.quando }}</span></div>
+          <div class="q-c-pe"><span class="e-c-dados"><span class="gc-dado e-c-etm{% if k.etm_sem %} e-c-etm--sem{% endif %}" title="{{ k.etm }}">{{ k.etm }}</span>{% if k.n_os > 1 %}<span>{{ k.n_os }} OS</span>{% endif %}{% if k.responsavel %}<span class="e-c-resp" title="{{ k.responsavel }}">{{ k.responsavel }}</span>{% endif %}</span><span class="q-c-n{% if k.quando_mal %} q-mal{% endif %}">{{ k.quando }}</span></div>
         </div>
 {% endmacro %}
 
