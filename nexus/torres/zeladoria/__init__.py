@@ -67,6 +67,9 @@ TORRE = Torre(
         Tela("os-campo", "OS em campo", "Que OS de zeladoria estão em campo, qual o link de cada uma para o "
              "terceiro (APR, EPI, RDO) e o prazo previsto?", "Radar (ordens de serviço) e o livro da OS pelo link",
              do_setor=SID.ZELADORIA),
+        Tela("seguranca-os", "Segurança das OS", "Cada OS de zeladoria em campo teve APR e RDO em cada dia, ou a "
+             "justificativa? O mural da Segurança, com a liberação de CPF e da APR de dia anterior",
+             "O livro da OS pelo link e os livros do SSO (APR, EPI, diário)", do_setor=SID.ZELADORIA),
     ],
 )
 
@@ -523,4 +526,4 @@ def cronograma_api():
     return resp(corpo, status)
 
 
-from . import os_campo  # noqa: E402,F401 — a OS pelo link do terceiro: as rotas no mesmo bp
+from . import os_campo, seguranca_os  # noqa: E402,F401 — a OS pelo link do terceiro: as rotas no mesmo bp

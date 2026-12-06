@@ -156,14 +156,26 @@ def os_campo_prazo():
         ja = [e for e in osg.registros(g.estado["abas"], numero)["eventos"] if e.get("evento") == "prazo"]
         if ja and not motivo:
             return _pagina("A OS já tem prazo: diga o motivo da remarcação.", 400, form)
-        linha = {"id": str(uuid.uuid4()), "os_link": numero, "data": inicio.isoformat(), "evento": "prazo",
-                 "texto": motivo or None, "prazo_fim": fim.isoformat(), "por": _quem()}
-        try:
-            g.aplicar([{"op": "insert", "aba": ST.ABA_OSG, "linhas": [linha], "filtros": []}],
-                      {"email": _quem(), "status": "aprovado"}, g.estado["versao"])
-        except Recusa as e:
-            return _pagina(f"O prazo não foi gravado: {e}.", 400, form)
-        except OSError:
-            log.exception("OS em campo: o diário do SSO não gravou o prazo")
-            return _pagina("O Nexus não conseguiu guardar o prazo agora. Tente de novo em instantes.", 503, form)
+        erro = gravar_evento({"id": str(uuid.uuid4()), "os_link": numero, "data": inicio.isoformat(),
+                              "evento": "prazo", "texto": motivo or None, "prazo_fim": fim.isoformat(),
+                              "por": _quem()}, g)
+    if erro:
+        return _pagina(*erro, form)
     return redirect(url_for(".os_campo", ok=numero), 303)
+
+
+def gravar_evento(linha: dict, g=None) -> tuple[str, int] | None:
+    """Grava um evento no livro da OS pelo link em nome de quem está logado. None = gravou; senão (frase, status)."""
+    try:
+        g = g or SG.do_app(current_app.config)
+    except SG.ForaDoAr as e:
+        return f"Não foi gravado: {e}. Tente de novo em instantes.", 503
+    try:
+        g.aplicar([{"op": "insert", "aba": ST.ABA_OSG, "linhas": [linha], "filtros": []}],
+                  {"email": _quem(), "status": "aprovado"}, g.estado["versao"])
+    except Recusa as e:
+        return f"Não foi gravado: {e}.", 400
+    except OSError:
+        log.exception("Zeladoria: o diário do SSO não gravou o evento %s", linha.get("evento"))
+        return "O Nexus não conseguiu guardar agora. Tente de novo em instantes.", 503
+    return None

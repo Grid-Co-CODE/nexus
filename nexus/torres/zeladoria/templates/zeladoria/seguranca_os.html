@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "_explica.html" import explica %}
+{% block titulo %}Segurança das OS · Zeladoria{% endblock %}
+{% block conteudo %}
+{# O mural Segurança das OS (06/12/2026, nexus/torres/zeladoria/seguranca_os.py): os últimos 14 dias de cada OS em campo,
+   no lugar do SharePoint (reunião "Zeladoria - Nexus" de 25/11/2026). #}
+<link rel="stylesheet" href="{{ url_for('static', filename='zeladoria/osg.css') }}">
+<p class="gc-eyebrow">Zeladoria</p>
+<div class="gc-titulo-explica">
+  <h1 class="titulo-pagina">Segurança das OS</h1>
+  {% call explica("Entenda esta tela") %}
+    <p><b>De onde vem.</b> O que o terceiro mandou pelo link de cada OS (a APR, o EPI, o RDO e a justificativa do dia) e
+      o que chegou pelo site do SSO com o número da OS digitado, marcado "pelo site". Uma linha por OS aberta no Radar.</p>
+    <p><b>Como ler.</b> Os últimos 14 dias, o de hoje à direita.
+      <span class="gc-ponto gc-ponto--ok">APR e RDO</span> o dia completo;
+      <span class="gc-ponto gc-ponto--alerta">Falta completar</span> só a APR (o RDO pode chegar até 7 dias depois) ou
+      o RDO sem APR;
+      <span class="gc-ponto gc-ponto--info">Justificado</span> o terceiro disse por que não houve trabalho (o motivo no
+      toque); <span class="gc-ponto gc-ponto--critico">Nada enviado</span> dia útil sem APR, sem RDO e sem justificativa;
+      <span class="gc-ponto gc-ponto--neutro">Fim de semana ou feriado</span> sem cobrança. A célula vazia é antes do
+      início da OS.</p>
+    <p><b>Como se conta.</b> A OS começa no mais cedo entre a data do Radar, a data marcada no Fracttal e o 1º envio, e
+      vai até hoje. "Sem nada" não conta o dia de hoje, que ainda está aberto. A APR conta no dia em que foi aberta no
+      celular, mesmo enviada depois (a usina sem sinal), e fica marcada "enviada depois".</p>
+    <p><b>As liberações.</b> Liberar um CPF deixa entrar, nesta OS e por até 7 dias, quem ainda não tem a integração
+      aprovada (o CPF é guardado só como código, nunca em claro). A APR de um dia anterior (celular sem bateria) se
+      libera no toque do dia: o link aceita aquele dia uma vez, e o dia fica marcado "APR liberada pela Grid".</p>
+  {% endcall %}
+</div>
+<p class="lead">Cada OS de zeladoria em campo teve APR e RDO em cada dia, ou a justificativa.</p>
+
+{% if erro %}<p class="aviso zo-aviso--erro" role="alert">{{ erro }}</p>{% endif %}
+{% if ok and not erro %}<p class="aviso" role="status">{{ ok }}</p>{% endif %}
+
+{% if erro_radar %}
+<p class="aviso zo-aviso--erro" role="alert">O Radar não abriu agora: {{ erro_radar }}. Recarregue em instantes.</p>
+{% elif aviso_sso %}
+<p class="aviso zo-aviso--erro" role="alert">O mural não abre agora: {{ aviso_sso }}. Recarregue em instantes.</p>
+{% else %}
+<form class="zm-filtros" method="get" action="{{ url_for('.seguranca_os') }}">
+  {% for k, rot in (("fornecedor", "Fornecedor"), ("usina", "Usina"), ("servico", "Serviço")) %}
+  <label class="zo-rot">{{ rot }}
+    <select class="gc-campo" name="{{ k }}">
+      <option value="">Todos</option>
+      {% for v in opcoes[k] %}<option{% if filtros[k] == v %} selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select></label>
+  {% endfor %}
+  <label class="zm-check"><input type="checkbox" name="vermelho" value="1"{% if filtros.vermelho %} checked{% endif %}>
+    Só com dia sem nada</label>
+  <span class="zo-bts"><button class="gc-btn gc-btn--primario" type="submit">Filtrar</button>
+    <a class="gc-btn gc-btn--fantasma" href="{{ url_for('.seguranca_os') }}">Limpar</a></span>
+</form>
+
+<div class="gc-numeros" role="group" aria-label="As OS em campo">
+  <div><div class="r">OS em campo</div><div class="v gc-num">{{ itens|length }}</div><div class="d">abertas no Radar{% if filtros.values()|select|list %}, com os filtros{% endif %}</div></div>
+  <div><div class="r">Com dia sem nada</div><div class="v gc-num">{{ itens|selectattr("vermelhos")|list|length }}</div><div class="d">nos 14 dias, fora o de hoje</div></div>
+  <div><div class="r">CPFs liberados</div><div class="v gc-num">{{ itens|sum(attribute="liberados") }}</div><div class="d">valendo hoje</div></div>
+</div>
+
+<h2 class="ui-kicker">Os últimos 14 dias</h2>
+{% if not itens %}
+<p class="mudo">Nenhuma OS em campo{% if filtros.values()|select|list %} com esses filtros{% endif %}.</p>
+{% else %}
+<div class="zo-rola">
+<table class="zm-t">
+  <thead><tr>
+    <th class="zm-os">OS</th>
+    {% for c in colunas %}<th class="zm-cab{% if c == hoje %} zm-cab--hoje{% endif %}"><span>{{ "STQQSSD"[c.weekday()] }}</span>{{ c.strftime("%d/%m") }}</th>{% endfor %}
+    <th>Números</th><th>Ações</th>
+  </tr></thead>
+  <tbody>
+  {% for o in itens %}
+  {% set c = o.contagens %}
+  <tr data-os="{{ o.numero }}">
+    <td class="zm-os"><b>{{ o.numero }}</b><span class="zo-sub">{{ o.usina or "-" }}</span>
+      <span class="zo-sub">{{ o.servico or "-" }} · {{ o.empresa or "-" }}</span></td>
+    {% for d in o.celulas %}
+    <td class="zm-cel">{% if d.abre %}<a data-dia="{{ d.data.isoformat() }}" class="zm-dia zm-dia--{{ d.estado }}{% if d.hoje %} zm-dia--hoje{% endif %}"
+        href="{{ url_for('.seguranca_os_dia', numero=o.numero, data=d.data.isoformat()) }}" title="{{ d.data.strftime('%d/%m') }}: {{ d.texto }}"
+        aria-label="{{ d.data.strftime('%d/%m') }}: {{ d.texto }}">{{ {"verde": "OK", "amarelo": ("APR" if d.apr else "RDO"), "azul": "Just.", "vermelho": "Falta", "cinza": ""}[d.estado] }}</a>
+      {% else %}<span data-dia="{{ d.data.isoformat() }}" class="zm-dia zm-dia--fora" title="{{ d.texto }}"></span>{% endif %}</td>
+    {% endfor %}
+    <td class="zm-nums">
+      <span><b>{{ c.completos }}</b> completos de {{ c.desde_inicio }}</span>
+      <span><b>{{ c.justificados }}</b> justificados · <b class="{{ 'zm-crit' if c.vazios }}">{{ c.vazios }}</b> sem nada</span>
+      {% if c.prazo_atual %}<span>prazo {{ c.prazo_atual.strftime("%d/%m") }}{% if c.remarcacoes %} ({{ c.remarcacoes }} remarcaç{{ "ão" if c.remarcacoes == 1 else "ões" }}){% endif %}</span>
+      {% else %}<span class="mudo">sem prazo</span>{% endif %}
+      {% if o.liberados %}<span class="gc-status gc-status--info">{{ o.liberados }} CPF liberado{{ "s" if o.liberados > 1 }}</span>{% endif %}
+    </td>
+    <td class="zm-acoes">
+      <a class="gc-btn gc-btn--fantasma" href="{{ url_for('.os_campo') }}#os-{{ o.numero }}">{{ "Remarcar prazo" if c.prazo_atual else "Pôr o prazo" }}</a>
+      <details class="zo-form">
+        <summary class="gc-btn gc-btn--fantasma">Liberar CPF</summary>
+        <form method="post" action="{{ url_for('.seguranca_os_liberar_cpf') }}">
+          <input type="hidden" name="numero" value="{{ o.numero }}">
+          <label class="zo-rot">CPF<input class="gc-campo" name="cpf" inputmode="numeric" autocomplete="off" maxlength="14" required></label>
+          <label class="zo-rot">Por quantos dias
+            <select class="gc-campo" name="dias">{% for n in range(1, libera_max + 1) %}<option{% if n == libera_max %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+          <label class="zo-rot">Motivo<input class="gc-campo" name="motivo" maxlength="300" required
+            placeholder="Integração feita, esperando a aprovação"></label>
+          <button class="gc-btn gc-btn--primario" type="submit">Liberar</button>
+        </form>
+      </details>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endif %}
+
+<dialog class="zm-gaveta" id="zm-gaveta" aria-label="O dia da OS">
+  <div class="zm-gaveta-topo"><button class="gc-btn gc-btn--fantasma" type="button" data-fechar>Fechar</button></div>
+  <div id="zm-gaveta-corpo"></div>
+</dialog>
+<script src="{{ url_for('static', filename='zeladoria/seguranca_os.js') }}"></script>
+{% endblock %}

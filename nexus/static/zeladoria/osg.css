@@ -19,3 +19,51 @@
 .zo-form form{display:grid;gap:8px;margin-top:8px;padding:10px;border:1px solid var(--linha);border-radius:var(--raio-md);
   background:var(--superficie-2)}
 .zo-rot{display:grid;gap:4px;font-size:12px;color:var(--tinta-2)}
+
+/* ── Segurança das OS (o mural) ─────────────────────────────────────────────────────────────────────────────────── */
+.zm-filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:18px 0 0}
+.zm-filtros select.gc-campo{min-width:150px;max-width:220px}
+.zm-check{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--tinta-2);min-height:38px}
+.zm-check input{accent-color:var(--verde)}
+.zm-t{border-collapse:collapse;font-size:12px}
+.zm-t th{background:var(--superficie-2);color:var(--mudo);font:600 11px/14px var(--font-sans);padding:8px 6px;text-align:center;
+  white-space:nowrap}
+.zm-t td{padding:6px;border-top:1px solid var(--linha);vertical-align:middle}
+.zm-os{position:sticky;left:0;z-index:1;background:var(--superficie);text-align:left;min-width:170px;max-width:220px}
+.zm-t th.zm-os{background:var(--superficie-2)}
+.zm-cab span{display:block;font-weight:700}
+.zm-cab--hoje{color:var(--verde-texto)}
+.zm-cel{padding:4px 2px;text-align:center}
+.zm-dia{display:flex;align-items:center;justify-content:center;width:42px;height:32px;margin:0 auto;border-radius:6px;
+  font:700 10px/1 var(--font-sans);text-decoration:none;border:1px solid transparent}
+.zm-dia--verde{background:var(--ok-suave);color:var(--ok);border-color:var(--ok)}
+.zm-dia--amarelo{background:var(--alerta-suave);color:var(--alerta);border-color:var(--alerta)}
+.zm-dia--azul{background:var(--info-suave);color:var(--info);border-color:var(--info)}
+.zm-dia--vermelho{background:var(--critico-suave);color:var(--critico);border-color:var(--critico)}
+.zm-dia--cinza{background:var(--superficie-3);color:var(--mudo)}
+.zm-dia--fora{background:transparent;border:1px dashed var(--linha)}
+.zm-dia--hoje{outline:2px solid var(--verde);outline-offset:1px}
+a.zm-dia:hover,a.zm-dia:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+.zm-nums{min-width:190px;font-size:12px;color:var(--tinta-2)}
+.zm-nums span{display:block;margin:2px 0}
+.zm-crit{color:var(--critico)}
+.zm-acoes{min-width:180px}
+.zm-acoes .gc-btn{margin-bottom:6px}
+.zm-gaveta{width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 32px);margin:16px 16px 16px auto;padding:16px;
+  border:1px solid var(--linha-forte);border-radius:var(--raio-md);background:var(--superficie);color:var(--tinta)}
+.zm-gaveta::backdrop{background:var(--fundo);opacity:.6}
+.zm-gaveta-topo{display:flex;justify-content:flex-end;margin-bottom:6px}
+.zm-h2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0;font-size:18px}
+.zm-h3{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--tinta-2);text-transform:uppercase;letter-spacing:.04em}
+.zm-marcas{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.zm-bloco{border-top:1px solid var(--linha);padding:12px 0}
+.zm-bloco p{margin:0 0 6px}
+.zm-dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:6px 0;font-size:13px}
+.zm-dl dt{color:var(--mudo)}
+.zm-dl dd{margin:0}
+.zm-fotos{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.zm-fotos img{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--linha);background:var(--superficie-3)}
+.zm-lista{margin:4px 0;padding-left:18px;font-size:13px}
+.zm-link{color:var(--verde-texto)}
+.zm-form-linha{display:grid;gap:8px;max-width:420px}
+@media (max-width:640px){.zm-gaveta{margin:16px;width:calc(100vw - 32px)}}
