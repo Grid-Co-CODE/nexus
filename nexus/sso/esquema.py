@@ -66,6 +66,7 @@ PADROES = {
     "cronograma_periodos": {"servicos": [], "status": "planejado", "status_manual": False, "ordem": 0,
                             "criado_em": AGORA, "atualizado_em": AGORA, "vinculos_manuais": {}},
     "cronograma_historico": {"id": UUID, "alterado_em": AGORA},
+    T.ABA_OSG: {"id": UUID, "criado_em": AGORA},
 }
 
 # NOT NULL sem padrão: a linha nova sem elas é recusada, como no Postgres
@@ -83,6 +84,7 @@ OBRIGATORIAS = {
     "cronograma_periodos": ("id", "usina", "fornecedor", "data_inicio", "data_fim"),
     "cronograma_historico": ("acao",),
     "cronograma_fornecedores": ("nome",),
+    T.ABA_OSG: ("os_link", "data", "evento"),
 }
 
 # os CHECK do esquema (lista fechada)
@@ -92,6 +94,8 @@ LISTAS = {
     ("iv_perfis", "status"): {"pendente", "aprovado", "rejeitado"},
     ("iv_presencas", "origem"): {"app", "planilha"},
     ("iv_presencas", "status_aprovacao"): {"pendente", "aprovado", "rejeitado"},
+    (T.ABA_OSG, "evento"): set(T.EVENTOS),
+    (T.ABA_OSG, "motivo"): set(T.MOTIVOS),
 }
 
 # ── quem pode o quê (a matriz de RLS da seção 7.2) ──────────────────────────────────────────────────────────────────
@@ -122,6 +126,8 @@ DA_GESTAO = {
     "cronograma_periodos": TUDO,
     "cronograma_historico": {"select", "insert"},
     "cronograma_fornecedores": TUDO,
+    # os eventos da OS pelo link: o link e as telas da Zeladoria gravam pelo servidor; a Gestão do site só lê e acrescenta
+    T.ABA_OSG: {"select", "insert"},
 }
 # o que o servidor decide na linha que o fornecedor manda (o resto vem do padrão): a presença nasce pendente, sem
 # aprovação nem certificado, e ninguém de fora escreve a data de criação nem a marca de edição da vistoria

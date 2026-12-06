@@ -2256,6 +2256,17 @@ LIVROS = (
            "fornecedores"),
           (sso_tabelas.LIVRO_ARQUIVOS, "o inventário dos arquivos do Storage (fotos, PDFs, vídeo): o arquivo em si ficou "
            "travado no Supabase; a lista guarda o caminho, o tamanho e o tipo de cada um"))),
+    # a OS da zeladoria pelo link do terceiro (reunião de 25/11/2026; desenho em docs/superpowers/specs/2026-12-06-osg-
+    # zeladoria-design.md): grão = 1 evento de 1 OS num dia; liga pela OS do Fracttal (`os_link`, o nº que o link põe,
+    # conferido contra o Radar) e pela data; o CPF só como HMAC, o texto livre cifrado
+    Livro(sso_tabelas.LIVRO_OSG, (sso_tabelas.ABA_OSG, "atualizacao"),
+          "a cada justificativa do terceiro pelo link da OS e a cada liberação, prazo ou ida à nota pelas telas da "
+          "Zeladoria, em lote (o gravador do SSO)",
+          "nexus/sso/gravacao.py, pelo link da OS (nexus/sso/osg_rotas.py) e pelas telas OS em campo e Segurança das "
+          "OS da torre Zeladoria", False,
+          "registrado em 06/12/2026 antes de existir: nasce na 1ª mudança; até lá a leitura cria a aba vazia. "
+          "1 linha = 1 evento (justificativa, excecao_cpf, excecao_apr, prazo, nota) de 1 OS num dia",
+          so_cresce=(sso_tabelas.ABA_OSG,)),
     Livro("nexus_setores", ("dim_setor", "fato_decisao_setor"), "a cada mudança na aba Pessoas e setores de Base → Acessos",
           "nexus/cadastro/setores.py, pela tela Base > Acessos > Pessoas e setores", False,
           "registrado em 12/10/2026 antes de existir: nasce com o 1º setor criado na tela; a tela lê com cache de "

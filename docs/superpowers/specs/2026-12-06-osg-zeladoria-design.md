@@ -127,7 +127,7 @@ Dias anteriores
   site); a ligação vai numa coluna nova em claro, **`os_link`**, que só o link preenche, com o número conferido contra
   o Radar (decisão minha). A APR e o diário que ainda chegarem pelo site, com o número digitado, **contam no mural**,
   casados depois de decifrar (só os dígitos) e marcados "pelo site".
-- Livro novo **`nexus_sso_osg`**, aba **`osg_eventos`**, só cresce. Grão: **um evento de uma OS num dia**. Eventos:
+- Livro novo **`nexus_sso_osg`**, aba **`fato_evento_osg`**, só cresce. Grão: **um evento de uma OS num dia**. Eventos:
   `justificativa`, `excecao` (liberação do HEAD), `prazo` (prazo previsto e remarcações), `nota` (linhas levadas à nota
   do Fracttal). Colunas que ligam em claro (`numero_os`, `data`, `evento`, `motivo` da lista fechada, quando); o texto
   livre e quem fez, cifrados. Entra no catálogo (`nexus/dados/catalogo.py`) com o grão e as dimensões antes de ir ao
@@ -152,7 +152,7 @@ Segurança · HSEQ não muda: tem programador próprio entrando por PR). Uma lin
 ### 6. As exceções (na 1ª entrega)
 
 - **Liberar um CPF:** o HEAD (ou a Segurança) libera, no mural, um CPF sem integração aprovada por até 7 dias, com o
-  motivo (integração feita e esperando a aprovação, por exemplo). O evento vai a `osg_eventos` (`excecao`, o CPF como
+  motivo (integração feita e esperando a aprovação, por exemplo). O evento vai a `fato_evento_osg` (`excecao`, o CPF como
   HMAC, nunca em claro) e o mural mostra quem entrou liberado.
 - **APR de um dia anterior:** libera para uma OS e uma data, com o motivo (celular sem bateria). O link passa a aceitar
   a APR daquele dia, uma vez. O dia fica marcado "APR liberada pela Grid" no mural, para sempre.

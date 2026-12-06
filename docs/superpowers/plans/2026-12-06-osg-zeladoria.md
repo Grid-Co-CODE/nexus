@@ -51,7 +51,7 @@ pela ponte do OS Creator (`/os/_nexus/...`), o único lugar onde chega a sessão
 - Test: `tests/test_sso_osg_esquema.py`
 
 **Interfaces:**
-- Produces: `T.LIVRO_OSG = "nexus_sso_osg"`, `T.ABA_OSG = "osg_eventos"`, `T.COLUNAS_OSG`, `T.COLUNAS_NOVAS`,
+- Produces: `T.LIVRO_OSG = "nexus_sso_osg"`, `T.ABA_OSG = "fato_evento_osg"`, `T.COLUNAS_OSG`, `T.COLUNAS_NOVAS`,
   `T.EVENTOS = ("justificativa", "excecao_cpf", "excecao_apr", "prazo", "nota")`,
   `T.MOTIVOS = {"chuva": "Chuva", "folga": "Folga", "imprevisto": "Acidente ou imprevisto no trajeto",
   "aguardando_grid": "Aguardando liberação da Grid Co.", "outro": "Outro"}`.
@@ -64,23 +64,23 @@ pela ponte do OS Creator (`/os/_nexus/...`), o único lugar onde chega a sessão
 
 - [ ] **Step 1: Write the failing tests** (`tests/test_sso_osg_esquema.py`, banco falso como em `test_sso_copia.py`):
   - `test_banco_sem_o_livro_osg_carrega_com_a_aba_vazia`: grava a cópia de `_partes()` (reaproveitar o molde de
-    `test_sso_copia`), lê com `leitura.ler_banco` → `est["abas"]["osg_eventos"] == []` e
-    `est["tipos"]["osg_eventos"]["evento"] == "text"`; nada de `CopiaAusente`.
+    `test_sso_copia`), lê com `leitura.ler_banco` → `est["abas"]["fato_evento_osg"] == []` e
+    `est["tipos"]["fato_evento_osg"]["evento"] == "text"`; nada de `CopiaAusente`.
   - `test_colunas_novas_entram_nos_tipos`: depois da leitura, `"os_link" in est["tipos"]["apr_submissoes"]`,
     `est["tipos"]["diario_registros"]["avanco_pct"] == "integer"`.
   - `test_evento_grava_e_volta_com_a_cifra_certa`: com um `GravadorSSO` carregado (como em `test_sso_api.py`), aplica
-    `insert` em `osg_eventos` `{"os_link": "15872", "data": "2026-12-07", "evento": "justificativa", "motivo": "chuva",
+    `insert` em `fato_evento_osg` `{"os_link": "15872", "data": "2026-12-07", "evento": "justificativa", "motivo": "chuva",
     "texto": "Chuva forte", "por": "hmac"}`, `persistir()`; no banco falso `os_link`, `evento`, `motivo` em claro;
     `texto` e `por` com `Cofre.eh_cifrado`; relido igual.
   - `test_evento_fora_da_lista_e_recusado`: `evento="outra"` e `motivo="sol"` → `Recusa`.
   - `test_os_link_em_claro_e_numero_os_cifrado`: APR com `numero_os` e `os_link` → só `os_link` em claro.
-  - Catálogo: `T.LIVRO_OSG` em `catalogo.LIVROS`, `"osg_eventos"` só cresce.
+  - Catálogo: `T.LIVRO_OSG` em `catalogo.LIVROS`, `"fato_evento_osg"` só cresce.
 - [ ] **Step 2:** `python -m pytest tests/test_sso_osg_esquema.py -q` → falham (nomes não existem).
-- [ ] **Step 3:** `tabelas.py`: as constantes acima; `osg_eventos` em `TABELAS`, `LIVROS`, `NOMES_LIVROS`
-  ("SSO · OS da zeladoria pelo link"), `HISTORICO` e `SO_CRESCE`; `"os_link"` em `_CLARO`; `("osg_eventos", "evento")`
-  e `("osg_eventos", "motivo")` em `_CLARO_POR_ABA`. `esquema.py`: `PADROES["osg_eventos"] = {"id": UUID,
-  "criado_em": AGORA}`; `OBRIGATORIAS["osg_eventos"] = ("os_link", "data", "evento")`; `LISTAS` para `evento`
-  (`T.EVENTOS`) e `motivo` (`set(T.MOTIVOS)`); `DA_GESTAO["osg_eventos"] = {"select", "insert"}`; fornecedor sem
+- [ ] **Step 3:** `tabelas.py`: as constantes acima; `fato_evento_osg` em `TABELAS`, `LIVROS`, `NOMES_LIVROS`
+  ("SSO · OS da zeladoria pelo link"), `HISTORICO` e `SO_CRESCE`; `"os_link"` em `_CLARO`; `("fato_evento_osg", "evento")`
+  e `("fato_evento_osg", "motivo")` em `_CLARO_POR_ABA`. `esquema.py`: `PADROES["fato_evento_osg"] = {"id": UUID,
+  "criado_em": AGORA}`; `OBRIGATORIAS["fato_evento_osg"] = ("os_link", "data", "evento")`; `LISTAS` para `evento`
+  (`T.EVENTOS`) e `motivo` (`set(T.MOTIVOS)`); `DA_GESTAO["fato_evento_osg"] = {"select", "insert"}`; fornecedor sem
   permissão (o link grava pelo servidor). `leitura.ler_banco`: o livro `T.LIVRO_OSG` ausente vira aba vazia com os tipos
   de `COLUNAS_OSG` e chave `"id"`; para cada aba de `COLUNAS_NOVAS`, a coluna que falta nos tipos entra.
 - [ ] **Step 4:** a suíte do SSO passa: `python -m pytest tests/test_sso_osg_esquema.py tests/test_sso_copia.py

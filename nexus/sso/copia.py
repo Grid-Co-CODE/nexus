@@ -49,8 +49,8 @@ def montar(partes: list[dict], *, cofre, agora) -> tuple[dict, dict]:
     """({livro: {aba: (cabeçalho, linhas)}}, relatório). Nada sai da máquina."""
     exp = juntar(partes)
     copiado_em = agora.isoformat(timespec="seconds")
-    prontos = {lv: {} for lv in T.LIVROS}
-    atualizacao = {lv: [] for lv in T.LIVROS}
+    prontos = {lv: {} for lv in T.LIVROS_DA_COPIA}
+    atualizacao = {lv: [] for lv in T.LIVROS_DA_COPIA}
     rel = {"exportado_em": exp["exportado_em"], "abas": {}}
 
     def por(aba, livro, colunas, linhas, chave):
@@ -66,7 +66,7 @@ def montar(partes: list[dict], *, cofre, agora) -> tuple[dict, dict]:
     arquivos = [{"chave": f"{a.get('bucket')}/{a.get('caminho')}", **{c: a.get(c) for c, _t in T.COLUNAS_ARQUIVOS[1:]}}
                 for a in exp["arquivos"]]
     por(T.ABA_ARQUIVOS, T.LIVRO_ARQUIVOS, T.COLUNAS_ARQUIVOS, arquivos, "chave")
-    for livro in T.LIVROS:
+    for livro in T.LIVROS_DA_COPIA:
         prontos[livro]["atualizacao"] = (list(CAB_ATUALIZACAO), atualizacao[livro])
     rel["linhas"] = sum(a["origem"] for a in rel["abas"].values())
     return prontos, rel
@@ -93,7 +93,7 @@ def copiar(partes: list[dict], *, cofre, base: str, token: str, sessao, gravar: 
         return rel
     if not forcar and versao_no_banco(base, sessao) > 0:
         raise CopiaRecusada("o Nexus já gravou mudanças do SSO no banco: a cópia do Supabase passaria por cima delas")
-    for livro in T.LIVROS:
+    for livro in T.LIVROS_DA_COPIA:
         conferido = livros.publicar(livro, T.NOMES_LIVROS[livro], prontos[livro], base=base, token=token, sessao=sessao)
         for aba, n in conferido.items():
             if aba in rel["abas"]:
