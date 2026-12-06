@@ -313,7 +313,9 @@ def _duracao(a: datetime, b: datetime, so_o_dia: bool = False) -> str:
     if s < 3600:
         return f"{int(s // 60)} min"
     if s < 86400:
-        return f"{max(1, int(s / 3600 + 0.5))} h"
+        h = int(s / 3600 + 0.5)
+        # de 23h30 a 23h59 o arredondamento dava "24 h" (revisão da rodada 3): ali já é "1 dia"
+        return _dias_txt(1) if h >= 24 else f"{max(1, h)} h"
     return _dias_txt((_br(b).date() - _br(a).date()).days)
 
 
@@ -432,6 +434,8 @@ def montar(caso, fontes: dict, textos: dict, hoje: date | None = None, diagnosti
     retrato (folio → a OS); `agora`: a hora da idade da OS aberta."""
     from .diagnosticos import catalogo
     agora = agora or datetime.now(BRT)
+    if agora.tzinfo is None:          # sem fuso é Brasília, a régua das horas sem fuso do Fracttal (revisão da rodada 3)
+        agora = agora.replace(tzinfo=BRT)
     hoje = hoje or _br(agora).date()
     diagnosticos = diagnosticos if diagnosticos is not None else catalogo([])
     inicios = [c.passos[0]["quando"] if c.passos else c.aberto_em for c in caso.ciclos]

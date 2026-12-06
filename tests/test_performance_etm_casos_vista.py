@@ -130,6 +130,19 @@ def test_etm_segue_a_cadeia_da_spec():
         assert _cartao(_caso(ciclos=[_ciclo()]), _retrato(oss, etms))["etm"] == "ETM sem cadastro no Fracttal"
 
 
+def test_o_texto_da_etm_que_encolhe_no_pe():
+    """Revisão da rodada 3: com duas ETMs ("X-ESTM1, X-ESTM2") o texto era tratado como um código que não encolhe, e a
+    1440 px o "N OS" saía cortado no meio. Encolhe (com reticências, a lista inteira no title) o que não é UM código: a
+    lista de ETMs e o aviso da ETM sem cadastro."""
+    oss = {"1": os_(1) | {"codigo": "ETM 01"}, "2": os_(2) | {"codigo": "ETM 02"}}
+    r = _retrato(oss, {1: ["ETM 01", "ETM 02"]})
+    duas = _cartao(_caso(ciclos=[_ciclo(pais=["1", "2"])]), r)
+    assert (duas["etm"], duas["etm_encolhe"]) == ("ETM 01, ETM 02", True)
+    assert _cartao(_caso(ciclos=[_ciclo(etms=["ETM 01", "ETM 02"])]), r)["etm_encolhe"] is True
+    assert _cartao(_caso(ciclos=[_ciclo(etms=["ETM 01"])]), r)["etm_encolhe"] is False
+    assert _cartao(_caso(ciclos=[_ciclo()]), r)["etm_encolhe"] is True            # o aviso
+
+
 def test_quando_conta_no_dia_de_brasilia():
     # 01:30 UTC de 04/12 = 22:30 de 03/12 em Brasília: é de hoje (03/12), não de amanhã
     cic = _ciclo("abe", aberto="2026-12-03")

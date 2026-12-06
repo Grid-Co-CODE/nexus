@@ -29,12 +29,13 @@
 /* o pé do cartão (ETM · N OS · responsável · idade): com o nome do responsável comprido, a idade em vermelho saía
    cortada ("53 di…" na Usina Beta, "55 di" na Gama, bancada a 1440 px, 06/12/2026) e o aviso "ETM sem cadastro no
    Fracttal" cortava o "25 dias" da Eta. A idade (e o "em dd/mm" do Resolvido) fica fora do grupo e nunca encolhe; o
-   grupo encolhe e corta POR DENTRO; ali o código da ETM e o "N OS" ficam inteiros e só o nome (e o aviso, que não é um
-   código) encolhe com reticências, o texto inteiro no title */
+   grupo encolhe e corta POR DENTRO; ali o código da ETM e o "N OS" ficam inteiros e só o nome encolhe com reticências,
+   o texto inteiro no title. O que não é UM código também encolhe (`etm_encolhe` do `vista.cartao`): o aviso e a lista
+   de duas ETMs ("X-ESTM1, X-ESTM2" cortava o "N OS" no meio a 1440 px, revisão da rodada 3) */
 .q-cartao .q-c-pe>.q-c-n{flex:none}
 .q-cartao .e-c-dados{display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;overflow:hidden}
 .q-cartao .e-c-dados>*{flex:none}
-.q-cartao .e-c-dados>.e-c-resp,.q-cartao .e-c-dados>.e-c-etm--sem{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.q-cartao .e-c-dados>.e-c-resp,.q-cartao .e-c-dados>.e-c-etm--encolhe{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* a 3ª linha só com o cliente, mais apagada que a usina de cima; sem cliente ela some, e as linhas de baixo ficam com a
    altura delas (o pcm.css fixa a altura de cada linha do cartão: sem isto a frase cairia na linha de 13 px) */
 .q-cartao .e-c-cli{color:var(--tinta-2);font-weight:500}
@@ -47,8 +48,15 @@
 
 /* ── ao lado do título, só o que pede ação (Levi, 06/12/2026: "bota em paralelo com o título 'ETMs' só as informações
    diretas"): o selo das sugestões filtra, o do mais antigo abre o caso, o dos que voltaram é só texto ── */
-.e-selos{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
-.e-selo{font-size:12px;line-height:18px;padding:3px 10px;border:0;text-decoration:none}
+.e-selos{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;max-width:100%}
+/* o selo não passa da largura: o `.q-st` não quebra linha (pcm.css), e a 375 px "Mais antigo: UFV Aparecida do Taboado
+   II, 120 dias" passava dos ~343 px úteis e a página rolava para o lado (revisão da rodada 3). O texto vai num span que
+   corta com reticências (no `inline-flex` o texto solto não ganha reticências), o inteiro no title. A fila dos selos
+   (acima) também tem limite: sem ele ela crescia até o selo inteiro e a página rolava 85 px (bancada, nome maior) */
+.e-selo{font-size:12px;line-height:18px;padding:3px 10px;border:0;text-decoration:none;max-width:100%;min-width:0;
+  overflow:hidden;box-sizing:border-box}
+.e-selo::before{flex:none}
+.e-selo-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
 a.e-selo,button.e-selo{cursor:pointer}
 a.e-selo:hover,button.e-selo:hover{box-shadow:inset 0 0 0 1px currentColor}
 .e-selo:focus-visible{outline:2px solid var(--foco);outline-offset:2px}

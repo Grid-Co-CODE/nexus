@@ -87,6 +87,10 @@ def test_a_os_aberta_vai_ate_hoje_com_a_idade_no_meio():
     assert antiga["fio"] == "Criada em 16/10/2026 09:42; aberta há 51 dias"
     # aberta hoje: a idade em horas (de agora, 15:00)
     assert _fio(hoje_) == ("06/12 11:40", "3 h", "", "aberta")
+    # revisão da rodada 3: um `agora` sem fuso é a hora de Brasília (a régua das horas sem fuso do Fracttal), não um
+    # TypeError na conta da duração
+    b2, = montar(antes=[p("os_criada", q(12, 6, 11, 40), 2, de_hoje)], agora=AGORA.replace(tzinfo=None))
+    assert _fio(_os_de(b2)[0]) == ("06/12 11:40", "3 h", "", "aberta")
 
 
 def test_a_cancelada_vai_ate_a_hora_do_cancelamento():
@@ -190,7 +194,8 @@ def test_os_passos_das_pessoas_dizem_quem_e_o_verbo_como_no_painel_a():
 
 
 @pytest.mark.parametrize("min_, txt", [(0.5, "menos de 1 min"), (2, "2 min"), (59, "59 min"), (60, "1 h"),
-                                       (124, "2 h"), (150, "3 h"), (23 * 60, "23 h"), (25 * 60, "1 dia"),
+                                       (124, "2 h"), (150, "3 h"), (23 * 60, "23 h"), (23 * 60 + 29, "23 h"), (23 * 60 + 30, "1 dia"),
+                                       (23 * 60 + 59, "1 dia"), (25 * 60, "1 dia"),
                                        (7 * 24 * 60 + 90, "7 dias")])
 def test_a_duracao_em_minutos_horas_e_dias(min_, txt):
     from datetime import timedelta
@@ -204,6 +209,23 @@ def _no_node(script: str, *args: str):
                        timeout=60)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
+
+
+def test_o_realce_procura_do_fim():
+    """Revisão da rodada 3: o diagnóstico criado pelo usuário com o nome de um pedaço de "definiu o diagnóstico" ficava
+    em negrito no lugar errado (o 1º "diagnóstico" da frase). O realce procura cada trecho do fim para o começo, e os
+    trechos seguem a ordem da frase (o "de" antes do "para")."""
+    r = _no_node("""require(process.argv[1]); const E = globalThis.EtmCasos; console.log(JSON.stringify([
+      E.realce("definiu o diagnóstico diagnóstico", ["diagnóstico"]),
+      E.realce("definiu o diagnóstico o diagnóstico", ["o diagnóstico"]),
+      E.realce("moveu o caso de Aberto para Aberto", ["Aberto", "Aberto"]),
+      E.realce("moveu o caso de Aberto para Em tratamento", ["Aberto", "Em tratamento"]),
+      E.realce("a <b> c", ["<b>"])]));""")
+    assert r == ["definiu o diagnóstico <b>diagnóstico</b>",
+                 "definiu o diagnóstico <b>o diagnóstico</b>",
+                 "moveu o caso de <b>Aberto</b> para <b>Aberto</b>",
+                 "moveu o caso de <b>Aberto</b> para <b>Em tratamento</b>",
+                 "a <b>&lt;b&gt;</b> c"]
 
 
 LINHA = {"linha_do_tempo": [

@@ -176,7 +176,7 @@ def test_o_cartao_diz_ha_quanto_tempo_o_caso_esta_aberto(tela, cliente):
     alfa = tra.split(f'data-caso="{_cid(11)}"', 1)[1].split('<div class="q-cartao', 1)[0]
     assert 'q-c-n q-mal">40 dias' in alfa and _casos(tra)[0] == _cid(11)
     assert "1 entrou hoje" in _texto(tra.split("</header>", 1)[0])
-    assert ">Mais antigo: Usina Alfa, 40 dias</button>" in html
+    assert '<span class="e-selo-t">Mais antigo: Usina Alfa, 40 dias</span></button>' in html
     assert "há quanto tempo o caso está aberto" in _texto(html) and "está na coluna" not in _texto(html)
 
 
@@ -321,9 +321,9 @@ def test_o_topo_so_com_o_que_pede_acao_ao_lado_do_titulo(tela, cliente):
     assert cab.index('class="titulo-pagina"') < cab.index('class="gc-explica"') < cab.index('class="e-selos"')
     selos = cab.split('class="e-selos"', 1)[1]
     assert re.search(r'<a class="q-st q-st--info e-selo" href="/t/performance/etm\?estado=Sugerido"[^>]*>'
-                     r'1 sugestão espera o analista</a>', selos)
+                     r'<span class="e-selo-t">1 sugestão espera o analista</span></a>', selos)
     assert re.search(rf'<button type="button" class="q-st q-st--crit e-selo" data-abrir-caso="{_cid(11)}"[^>]*>'
-                     r'Mais antigo: Usina Alfa, 40 dias</button>', selos)
+                     r'<span class="e-selo-t">Mais antigo: Usina Alfa, 40 dias</span></button>', selos)
     assert "voltou" not in selos and "voltaram" not in selos              # N = 0: o selo não aparece
     assert not re.search(r"\d+ (casos?|usinas?)\b", _texto(selos))
     # o caso que voltou aparece no selo dele, só texto (na cor da volta)
@@ -331,7 +331,8 @@ def test_o_topo_so_com_o_que_pede_acao_ao_lado_do_titulo(tela, cliente):
     livro.limpar()
     html = _html(cliente, query_string={"visao": "lista"})
     selos = html.split('class="e-selos"', 1)[1].split("</div>", 1)[0]
-    assert '<span class="q-st q-st--ale e-selo">1 voltou depois de resolvido</span>' in selos
+    assert ('<span class="q-st q-st--ale e-selo" title="1 voltou depois de resolvido"><span class="e-selo-t">1 voltou '
+            'depois de resolvido</span></span>') in selos
     # na Lista, o selo das sugestões filtra a Lista
     assert 'href="/t/performance/etm?estado=Sugerido&amp;visao=lista"' in selos
 
@@ -376,9 +377,36 @@ def test_o_pe_do_cartao_nunca_corta_a_idade(tela, cliente):
     tela["os"] = []
     _semear()
     pe = _cartao_de(_html(cliente), _cid(11)).split('<div class="q-c-pe">', 1)[1].split("</div>", 1)[0]
-    assert pe.startswith('<span class="e-c-dados"><span class="gc-dado e-c-etm e-c-etm--sem" '
+    assert pe.startswith('<span class="e-c-dados"><span class="gc-dado e-c-etm e-c-etm--encolhe" '
                          'title="ETM sem cadastro no Fracttal">ETM sem cadastro no Fracttal</span>')
     assert pe.endswith('</span></span><span class="q-c-n q-mal">40 dias</span>'), pe
+
+
+def test_o_selo_do_topo_corta_e_leva_o_texto_no_title(tela, cliente):
+    """Revisão da rodada 3: o `.q-st` não quebra linha (`white-space:nowrap`, pcm.css) e o selo não tinha limite; a
+    375 px, "Mais antigo: UFV Aparecida do Taboado II, 120 dias" passa dos ~343 px úteis e a página rolava para o lado.
+    O texto vai num span que corta com reticências (no `inline-flex` do `.q-st` o texto solto não ganha reticências), e
+    o `title` de cada selo leva o texto inteiro."""
+    _semear()
+    livro.gravar_com(lambda antes: [ev("reaberto", _quando(1), usina_id=41, ciclo=2)])
+    livro.limpar()
+    selos = _html(cliente).split('class="e-selos"', 1)[1].split("</div>", 1)[0]
+    assert re.search(r'<a class="q-st q-st--info e-selo" href="[^"]+" title="1 sugestão espera o analista: ver só os '
+                     r'casos sugeridos"><span class="e-selo-t">1 sugestão espera o analista</span></a>', selos), selos
+    assert re.search(r'<button type="button" class="q-st q-st--crit e-selo" data-abrir-caso="[0-9a-f]+" '
+                     r'title="Mais antigo: Usina Alfa, 40 dias: abrir o caso"><span class="e-selo-t">Mais antigo: '
+                     r'Usina Alfa, 40 dias</span></button>', selos), selos
+    assert ('<span class="q-st q-st--ale e-selo" title="1 voltou depois de resolvido"><span class="e-selo-t">1 voltou '
+            'depois de resolvido</span></span>') in selos
+    css = (RAIZ / "nexus" / "static" / "etm.css").read_text(encoding="utf-8").replace("\r\n", "\n")
+    selo = css.split("\n.e-selo{", 1)[1].split("}", 1)[0]
+    assert all(x in selo for x in ("max-width:100%", "min-width:0", "overflow:hidden")), selo
+    texto = css.split("\n.e-selo-t{", 1)[1].split("}", 1)[0]
+    assert all(x in texto for x in ("min-width:0", "overflow:hidden", "text-overflow:ellipsis")), texto
+    # a fila dos selos também não passa da linha do título: sem isso ela crescia até o selo inteiro (bancada a 375 px
+    # com um nome ainda mais comprido: a página rolava 85 px)
+    fila = css.split("\n.e-selos{", 1)[1].split("}", 1)[0]
+    assert "min-width:0" in fila and "max-width:100%" in fila, fila
 
 
 def test_o_css_do_pe_do_cartao():
@@ -393,7 +421,7 @@ def test_o_css_do_pe_do_cartao():
     grupo = regra(".q-cartao .e-c-dados")
     assert all(x in grupo for x in ("display:flex", "flex:0 1 auto", "min-width:0", "overflow:hidden", "gap:6px")), grupo
     assert "flex:none" in regra(".q-cartao .e-c-dados>*")
-    encolhe = regra(".q-cartao .e-c-dados>.e-c-resp,.q-cartao .e-c-dados>.e-c-etm--sem")
+    encolhe = regra(".q-cartao .e-c-dados>.e-c-resp,.q-cartao .e-c-dados>.e-c-etm--encolhe")
     assert all(x in encolhe for x in ("flex:0 1 auto", "min-width:0", "overflow:hidden", "text-overflow:ellipsis"))
 
 

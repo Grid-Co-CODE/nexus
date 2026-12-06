@@ -256,13 +256,15 @@
      caso") e, embaixo, o fio da abertura ao fim com a duração no meio. A página só desenha: a conta é do servidor
      (`linha_do_tempo._linha_da_os`). */
   function realce(texto, destaques) {
-    // os trechos do servidor em negrito, na ordem, cada um depois do anterior (o texto já escapado)
-    var h = esc(texto), desde = 0;
-    (destaques || []).forEach(function (d) {
-      var e = esc(d), i = d ? h.indexOf(e, desde) : -1;
+    // os trechos do servidor em negrito (o texto já escapado), procurados do FIM para o começo, cada um antes do
+    // seguinte: o nome vem no fim da frase, e um diagnóstico criado com o nome "diagnóstico" ficava em negrito no 1º
+    // "diagnóstico" de "definiu o diagnóstico" (revisão da rodada 3). Inserir depois de `ate` não mexe no que vem antes
+    var h = esc(texto), ate = h.length;
+    (destaques || []).slice().reverse().forEach(function (d) {
+      var e = esc(d), i = d && ate >= e.length ? h.lastIndexOf(e, ate - e.length) : -1;
       if (i < 0) return;
       h = h.slice(0, i) + "<b>" + e + "</b>" + h.slice(i + e.length);
-      desde = i + e.length + 7;
+      ate = i;
     });
     return h;
   }
@@ -379,7 +381,7 @@
     soltar: soltar, destinos: destinos, avisoMovido: avisoMovido, esc: esc, htmlGaveta: htmlGaveta, htmlLinha: htmlLinha,
     NOME: NOME, lerResposta: lerResposta, pedidoDoDiagnostico: pedidoDoDiagnostico, dadosDoResolver: dadosDoResolver,
     chaveDoDiagnostico: chave, diagnosticoDaJanela: diagnosticoDaJanela,
-    dadosDoProblema: dadosDoProblema, tomDaOs: tomDaOs, ladoDoMenu: ladoDoMenu };
+    dadosDoProblema: dadosDoProblema, tomDaOs: tomDaOs, ladoDoMenu: ladoDoMenu, realce: realce };
 
   // ── na página ──────────────────────────────────────────────────────────────────────────────────────────────────────
   if (typeof document === "undefined" || typeof location === "undefined" || typeof history === "undefined") return;

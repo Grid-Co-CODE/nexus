@@ -353,6 +353,9 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   analista" (azul, só com N > 0; o clique filtra pelo Sugerido, `?estado=Sugerido`, na visão atual), "N voltaram
   depois de resolvidos" (âmbar, só com N > 0; só texto: a URL não tem filtro para isso) e "Mais antigo: <usina>, N
   dias" (vermelho a partir de 30 dias, a regra do cartão, `quando_mal`; o clique abre o caso, `data-abrir-caso`).
+  O selo e a fila dos selos não passam da largura: o texto vai num `e-selo-t` que corta com reticências e o `title` do
+  selo leva o texto inteiro (revisão da rodada 3: o `.q-st` não quebra linha, e a 375 px um nome como "UFV Aparecida do
+  Taboado II" fazia a página rolar para o lado; no `inline-flex` o texto solto não ganha reticências, daí o span).
   As contas são as do parecer de antes, sobre os casos em andamento de toda a tela (não o filtrado). **Nenhuma
   contagem total de casos ou de usinas**: a frase do parecer e a conta embaixo da barra ("N de M casos · N
   sugeridos") saíram; nenhum script lia o `#conta`. Sem faixa de números: o número de cada passo vai no topo da coluna.
@@ -384,9 +387,10 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   mais antiga dele), vermelho a partir de 30 dias (`vista.DIAS_VERMELHO`); no Resolvido, "em dd/mm" do resolvido (de outro ano, "dd/mm/aaaa", como o "Resolvido em" da
   frase e da gaveta: a régua `_dia_txt` da linha do tempo; Levi, 06/12/2026), e no
   Descartado, a idade do descarte. **A idade nunca corta**: no pé, ela (e o "em dd/mm") fica fora do `e-c-dados`, o
-  grupo que encolhe e corta por dentro; ali o código da ETM e o "N OS" ficam inteiros e só o nome do responsável (e o
-  aviso "ETM sem cadastro no Fracttal", `etm_sem` do `vista.cartao`, que não é código) encolhe com reticências, com o
-  texto inteiro no `title` (bancada a 1440 px, 06/12/2026: com "Técnico de campo 1" a idade saía "53 di…"; prova no
+  grupo que encolhe e corta por dentro; ali UM código de ETM e o "N OS" ficam inteiros e só o nome do responsável (e
+  o que não é um código: o aviso "ETM sem cadastro no Fracttal" e a lista de duas ETMs, `etm_encolhe` do
+  `vista.cartao`) encolhe com reticências, com o texto inteiro no `title` (bancada a 1440 px, 06/12/2026: com "Técnico
+  de campo 1" a idade saía "53 di…"; na revisão da rodada 3, "X-ESTM1, X-ESTM2" cortava o "N OS" no meio; prova no
   `etm.css` e em `test_o_pe_do_cartao_nunca_corta_a_idade`). Não é o tempo na coluna (I3/R28 da revisão final, 04/12/2026): contado da coluna,
   todo caso migrado dizia "hoje" no dia da virada e nada ficava vermelho. O "N entraram hoje" segue o dia em que o caso
   entrou na coluna (`mudou_em`), e o selo "Mais antigo" do topo conta da abertura, como o cartão. **Só o setor Performance arrasta** (para os outros o cartão não é
@@ -551,7 +555,8 @@ class="e-tl">`), um nível de superfície, uma linha fina entre os passos.
   no caso", "moveu o caso de **Aberto** para **Em tratamento**", "definiu o diagnóstico **<nome>**", "mudou o problema
   para" (o texto embaixo; sem texto aberto, "mudou o problema"), "marcou a OS N: <marca>", "mandou uma demanda para
   <quem>: <título>", "sugeriu o caso" (o Robô), "reprovou o caso" (a Conferência). Os nomes em negrito vêm do servidor
-  (`destaques`); a página só os acha no texto já escapado.
+  (`destaques`); a página só os acha no texto já escapado, do FIM para o começo (`EtmCasos.realce`; revisão da rodada
+  3: um diagnóstico criado com o nome "diagnóstico" ficava em negrito no "definiu o diagnóstico").
 - **A OS do Fracttal é UMA linha por bloco** (`tipo` "os", `linha_do_tempo._linha_da_os`): os passos do Fracttal dela no
   bloco (criada, concluída, cancelada, filha criada) viram um, na hora do PRIMEIRO deles ali. À esquerda o nº ("OS
   11169", mono, como na lista "OS do caso"), o título, e no canto o **selo do status ATUAL** (o `status` da cópia, pelo
@@ -559,8 +564,9 @@ class="e-tl">`), um nível de superfície, uma linha fina entre os passos.
   o resto azul). A filha leva "OS filha da N" embaixo. Embaixo do título, **o fio**: a abertura numa ponta, o fim na
   outra e a duração no meio ("13/08 14:17 ├─ 2 h ─┤ 16:21"; o fim de outro dia leva o dia, o de outro ano o ano). A OS
   aberta vai tracejada na cor do status até "hoje", com a idade no meio ("51 dias"); a cancelada vai até o cancelamento,
-  em cinza. A duração: minutos abaixo de 1 h ("2 min"; "menos de 1 min"), horas arredondadas abaixo de 1 dia ("3 h") e
-  dias de calendário a partir daí ("7 dias", a conta do "Aberto há"). O `title` do fio é a frase inteira, com o ano.
+  em cinza. A duração: minutos abaixo de 1 h ("2 min"; "menos de 1 min"), horas arredondadas abaixo de 1 dia ("3 h";
+  de 23h30 em diante já é "1 dia", nunca "24 h") e dias de calendário a partir daí ("7 dias", a conta do "Aberto há").
+  O `title` do fio é a frase inteira, com o ano. O `agora` sem fuso é a hora de Brasília (revisão da rodada 3).
 - **De onde vêm as pontas**: a abertura é a `criada_iso` da cópia (o bloco que só tem a conclusão, porque a OS abriu no
   ciclo anterior, mostra o fio inteiro), senão o passo de criada do bloco; o fim é o do `casos._quando_fim` SEM o último
   recurso dele (`_fim_da_os`): o `fim_iso` é só o DIA, e a `atividade_iso` do mesmo dia dá a hora; o `fim_iso` com a
