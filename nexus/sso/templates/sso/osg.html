@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="{{ tema }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="{{ '#ffffff' if tema == 'claro' else '#090d18' }}">
+  <title>OS {{ numero }} · Zeladoria · Grid Co.</title>
+  {% include "_icone.html" %}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Raleway:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='nexus.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='sso/osg.css') }}">
+  <script>
+    {% include "_tema_cabeca.html" %}
+    {% include "_raiz_js.html" %}
+  </script>
+</head>
+{# A OS da zeladoria no celular do terceiro (06/12/2026; `nexus/sso/osg_rotas.py`). Sem conta: o link traz o número e o
+   selo, e o CPF da integração abre a OS. O HTML não leva dado de ninguém: o que a OS tem chega pelo /dia, depois do CPF. #}
+<body class="osg">
+  <main class="osg-pag" id="osg" data-numero="{{ numero }}" data-selo="{{ selo }}" data-integracao="{{ integracao }}">
+    <header class="osg-cab">
+      <p class="osg-marca">Grid Co. · Zeladoria</p>
+      <h1 class="osg-titulo">OS {{ numero }}</h1>
+      <p class="osg-sub" id="osg-sub"></p>
+    </header>
+    <div class="osg-aviso" id="osg-aviso" role="alert" hidden></div>
+
+    <section class="osg-cartao" id="osg-entrar" hidden aria-labelledby="osg-entrar-tit">
+      <h2 class="osg-h2" id="osg-entrar-tit">Entrar na OS</h2>
+      <p class="osg-texto">Digite o seu CPF. Ele precisa estar na integração de segurança aprovada pela Grid Co.</p>
+      <form id="osg-entrar-form" novalidate>
+        <label class="osg-rot" for="osg-cpf">CPF</label>
+        <input class="osg-campo" id="osg-cpf" name="cpf" inputmode="numeric" autocomplete="off" maxlength="14"
+               placeholder="Só os números" required>
+        <div id="osg-nome-bloco" hidden>
+          <label class="osg-rot" for="osg-nome">Nome completo</label>
+          <input class="osg-campo" id="osg-nome" name="nome" autocomplete="name" maxlength="120">
+        </div>
+        <button class="osg-bt osg-bt-pri" type="submit">Entrar</button>
+      </form>
+      <p class="osg-texto osg-mudo" id="osg-integracao" hidden>A integração (vídeo e questionário) é feita uma vez, no
+        <a class="osg-link" id="osg-integracao-link" href="{{ integracao }}" rel="noopener">site do SSO</a>.</p>
+    </section>
+
+    <section id="osg-dia" hidden></section>
+    <section id="osg-form" hidden></section>
+  </main>
+  <script>window.OSG_MOTIVOS = {{ motivos|tojson }};</script>
+  <script src="{{ url_for('static', filename='sso/osg.js') }}"></script>
+</body>
+</html>

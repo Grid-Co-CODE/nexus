@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 
 from nexus.sso import osg
+from nexus.sso.tabelas import ABA_OSG as T_ABA
 
 BRT = timezone(timedelta(hours=-3))
 AGORA = datetime(2026, 12, 8, 9, 0, tzinfo=BRT)          # terça
@@ -232,3 +233,21 @@ def test_data_da_foto():
     sem = io.BytesIO()
     img.save(sem, "JPEG")
     assert osg.data_da_foto(sem.getvalue()) is None
+
+
+def test_registros_da_os_e_liberadas():
+    abas = {"apr_submissoes": [_apr("2026-12-07"), _apr("2026-12-07", id="z", os_link="15999")],
+            "diario_registros": [_rdo("2026-12-07")], "epi_submissoes": [{"os_link": "15872", "data": "2026-12-07"}],
+            T_ABA: [_just("2026-12-05"), {"os_link": "15872", "data": "2026-12-04", "evento": "excecao_apr"},
+                    {"os_link": "15872", "data": "2026-12-07", "evento": "excecao_apr"},
+                    {"os_link": "15999", "data": "2026-12-03", "evento": "excecao_apr"}]}
+    r = osg.registros(abas, "15872")
+    assert (len(r["apr"]), len(r["rdo"]), len(r["epi"]), len(r["eventos"])) == (1, 1, 1, 3)
+    assert r["dias_apr"] == {date(2026, 12, 7)} and r["dias_rdo"] == {date(2026, 12, 7)}
+    assert r["dias_justificados"] == {date(2026, 12, 5)}
+    assert r["liberadas"] == {date(2026, 12, 4)}                       # a de 07/12 já foi usada
+
+
+def test_epi_usa_a_regra_do_dia_sem_falar_de_apr():
+    m = osg.apr_recusa(date(2026, 12, 5), datetime(2026, 12, 8, 8, 0, tzinfo=BRT), AGORA, set(), o_que="O EPI")
+    assert m.startswith("O EPI") and "APR" not in m

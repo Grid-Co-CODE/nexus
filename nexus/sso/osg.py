@@ -149,24 +149,31 @@ def cpf_liberado(eventos: list, numero: str, hmac_cpf: str, hoje: date) -> dict 
 
 
 # ── o que se aceita ─────────────────────────────────────────────────────────────────────────────────────────────────
-def apr_recusa(data_apr: date, aberta_em: datetime | None, agora: datetime, liberadas: set) -> str | None:
+def apr_recusa(data_apr: date, aberta_em: datetime | None, agora: datetime, liberadas: set, *,
+               o_que: str = "A APR") -> str | None:
     """None aceita. A APR é do dia do aparelho em que foi aberta; o servidor aceita até 36 h depois (a usina sem sinal) e
-    nunca data futura. O dia anterior só com a liberação da Grid (uma vez; quem chama tira a já usada)."""
+    nunca data futura. O dia anterior só com a liberação da Grid (uma vez; quem chama tira a já usada). O EPI usa a mesma
+    regra do dia (`o_que`), sem a liberação."""
+    e_apr = o_que == "A APR"
     agora = _instante(agora)
     aberta = _instante(aberta_em)
     if aberta is None:
-        return "A APR veio sem a hora em que foi aberta. Abra a APR de novo pelo link."
+        return f"{o_que} veio sem a hora em que foi aberto. Abra o formulário de novo pelo link."
     if aberta > agora + FOLGA_RELOGIO:
         return "A hora do celular está adiante da hora certa. Acerte a hora do celular e envie de novo."
     if data_apr > agora.astimezone(BRT).date():
-        return "A APR não pode ter data futura."
+        return f"{o_que} não pode ter data futura."
     if data_apr in (liberadas or set()):
         return None
     if aberta.astimezone(BRT).date() != data_apr:
+        if not e_apr:
+            return f"{o_que} é do dia em que é feito: abra o formulário de novo, no dia."
         return ("A APR é do dia em que é feita: não dá para fazer a APR de outro dia. Se o celular ficou sem bateria, "
                 "peça à Grid Co. a liberação deste dia.")
     if agora - aberta > TETO_APR:
-        return ("Esta APR foi aberta há mais de 36 horas e não foi enviada. Peça à Grid Co. a liberação deste dia.")
+        if not e_apr:
+            return f"{o_que} foi aberto há mais de 36 horas e não foi enviado: abra o formulário de novo."
+        return "Esta APR foi aberta há mais de 36 horas e não foi enviada. Peça à Grid Co. a liberação deste dia."
     return None
 
 
@@ -198,6 +205,26 @@ def justificativa_recusa(data: date, hoje: date, dias_apr: set, dias_justificado
     if data in (dias_apr or set()):
         return "Este dia tem APR: houve trabalho. Preencha o RDO do dia."
     return None
+
+
+def registros(abas_sso: dict, numero: str) -> dict:
+    """As linhas de uma OS nas abas do SSO (pelo `os_link` e, sem ele, pelo número digitado no site) e os dias que as
+    regras pedem. `liberadas`: as liberações de APR de dia anterior ainda não usadas (vale uma vez)."""
+    from .tabelas import ABA_OSG
+    n = so_digitos(numero)
+    abas = abas_sso or {}
+
+    def da(aba):
+        return [l for l in abas.get(aba) or [] if _da_os(l, n)[0]]
+    apr, rdo, epi = da("apr_submissoes"), da("diario_registros"), da("epi_submissoes")
+    eventos = [e for e in abas.get(ABA_OSG) or [] if n and so_digitos(e.get("os_link")) == n]
+    dias_apr = {d for d in (_data(l.get("data_liberacao")) for l in apr) if d}
+    return {"apr": apr, "rdo": rdo, "epi": epi, "eventos": eventos, "dias_apr": dias_apr,
+            "dias_rdo": {d for d in (_data(l.get("data")) for l in rdo) if d},
+            "dias_justificados": {d for d in (_data(e.get("data")) for e in eventos if e.get("evento") == "justificativa")
+                                  if d},
+            "liberadas": {d for d in (_data(e.get("data")) for e in eventos if e.get("evento") == "excecao_apr")
+                          if d} - dias_apr}
 
 
 # ── os dias da OS ───────────────────────────────────────────────────────────────────────────────────────────────────

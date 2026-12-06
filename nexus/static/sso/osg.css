@@ -1,0 +1,79 @@
+/* A OS da zeladoria no celular do terceiro (06/12/2026; nexus/sso/osg_rotas.py). Celular de 375 px primeiro: é o
+   terceiro no campo, com luva e sol. Cor só por token do nexus.css, nos dois temas. */
+.osg{margin:0;background:var(--fundo);color:var(--tinta);font-family:Poppins,system-ui,sans-serif;font-size:15px;
+  line-height:1.45;-webkit-text-size-adjust:100%}
+.osg [hidden]{display:none !important}
+.osg-pag{max-width:640px;margin:0 auto;padding:16px 14px 48px}
+.osg-cab{margin-bottom:14px}
+.osg-marca{margin:0;color:var(--verde-texto);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.osg-titulo{margin:2px 0 0;font-family:Raleway,Poppins,sans-serif;font-size:26px;font-weight:800}
+.osg-sub{margin:2px 0 0;color:var(--tinta-2);font-size:14px}
+.osg-h2{margin:0 0 8px;font-size:17px;font-weight:600}
+.osg-h3{margin:18px 0 8px;font-size:14px;font-weight:600;color:var(--tinta-2);text-transform:uppercase;letter-spacing:.04em}
+.osg-texto{margin:0 0 12px}
+.osg-mudo{color:var(--mudo);font-size:13px}
+.osg-link{color:var(--verde-texto)}
+.osg-cartao{background:var(--superficie);border:1px solid var(--linha);border-radius:14px;padding:16px;margin-bottom:12px}
+.osg-aviso{border-radius:12px;padding:12px 14px;margin-bottom:12px;background:var(--critico-suave);color:var(--tinta);
+  border:1px solid var(--critico-a35)}
+.osg-aviso.ok{background:var(--ok-suave);border-color:var(--ok-a12)}
+.osg-aviso.info{background:var(--info-suave);border-color:var(--info-a42)}
+.osg-rot{display:block;margin:12px 0 4px;font-size:13px;font-weight:600;color:var(--tinta-2)}
+.osg-campo{box-sizing:border-box;width:100%;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid var(--linha-forte);
+  background:var(--superficie-2);color:var(--tinta);font:inherit}
+textarea.osg-campo{min-height:84px;resize:vertical}
+.osg-campo:focus{outline:2px solid var(--foco);outline-offset:1px}
+.osg-bt{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:10px 16px;border-radius:10px;
+  border:1px solid var(--linha-forte);background:var(--superficie-2);color:var(--tinta);font:inherit;font-weight:600;cursor:pointer}
+.osg-bt:disabled{opacity:.55;cursor:default}
+.osg-bt-pri{background:var(--verde);border-color:var(--verde);color:var(--sobre-verde)}
+.osg-bt-largo{width:100%;margin-top:14px}
+.osg-bt-peq{min-height:38px;padding:6px 12px;font-size:13px}
+.osg-passos{list-style:none;margin:0;padding:0}
+.osg-passo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-top:1px solid var(--linha)}
+.osg-passo:first-child{border-top:0}
+.osg-passo-nome{font-weight:600}
+.osg-st{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.osg-st-verde{background:var(--ok-suave);color:var(--ok)}
+.osg-st-amarelo{background:var(--alerta-suave);color:var(--alerta)}
+.osg-st-azul{background:var(--info-suave);color:var(--info)}
+.osg-st-vermelho{background:var(--critico-suave);color:var(--critico)}
+.osg-st-cinza{background:var(--superficie-3);color:var(--mudo)}
+:root[data-tema="claro"] .osg-st-verde{color:var(--papel-ok)}
+:root[data-tema="claro"] .osg-st-amarelo{color:var(--papel-alerta)}
+:root[data-tema="claro"] .osg-st-vermelho{color:var(--papel-crit)}
+.osg-dias{list-style:none;margin:0;padding:0}
+.osg-diaitem{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--linha)}
+.osg-diaitem:first-child{border-top:0}
+.osg-data{min-width:52px;font-weight:600}
+.osg-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.osg-nums{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.osg-num{background:var(--superficie-2);border-radius:10px;padding:10px}
+.osg-num b{display:block;font-size:20px}
+.osg-num span{color:var(--mudo);font-size:12px}
+.osg-opcoes{display:grid;gap:6px}
+.osg-opcao{display:flex;align-items:flex-start;gap:10px;padding:10px;border-radius:10px;background:var(--superficie-2);cursor:pointer}
+.osg-opcao input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--verde)}
+.osg-risco{padding:10px;border-radius:10px;background:var(--superficie-2);margin-bottom:6px}
+.osg-risco p{margin:0 0 8px}
+.osg-tres{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.osg-tres label{display:flex;align-items:center;justify-content:center;min-height:40px;padding:4px;border-radius:8px;
+  border:1px solid var(--linha-forte);font-size:12px;text-align:center;cursor:pointer}
+.osg-tres input{position:absolute;opacity:0;pointer-events:none}
+.osg-tres input:checked+span{font-weight:700}
+.osg-tres label:has(input:checked){background:var(--verde-suave);border-color:var(--verde)}
+.osg-assina{padding:10px;border-radius:10px;background:var(--superficie-2);margin-bottom:8px}
+.osg-quadro{display:block;width:100%;height:auto;aspect-ratio:3/1;background:var(--papel);border-radius:8px;touch-action:none;margin-top:6px}
+.osg-linha-bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.osg-fotos{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.osg-foto{position:relative;width:76px;height:76px;border-radius:8px;overflow:hidden;background:var(--superficie-3);font-size:11px;
+  display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mudo)}
+.osg-foto img{width:100%;height:100%;object-fit:cover}
+.osg-foto.erro{outline:2px solid var(--critico)}
+.osg-col{padding:12px;border-radius:10px;background:var(--superficie-2);margin-bottom:10px}
+.osg-item{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--linha)}
+.osg-item:first-of-type{border-top:0}
+.osg-item-nome{flex:1 1 160px}
+.osg-rodape{margin-top:22px;color:var(--mudo);font-size:13px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.osg-voltar{margin-bottom:10px}
+@media (min-width:560px){.osg-nums{grid-template-columns:repeat(4,1fr)}}

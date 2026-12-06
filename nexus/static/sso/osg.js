@@ -1,0 +1,600 @@
+/* A OS da zeladoria no celular do terceiro (06/12/2026; nexus/sso/osg_rotas.py; reunião "Zeladoria - Nexus" de 25/11).
+   APR no dia, antes de tudo; EPI no 1º dia; RDO ao fechar o dia (até 7 dias para trás); o dia sem atividade justificado.
+   Nada some calado: cada formulário fica guardado neste celular (localStorage, por OS e por dia) até o servidor dizer
+   "ok", e o erro aparece na tela com o motivo. As listas da APR e do EPI são as do site do SSO (shared/apr-opcoes.js e
+   shared/epi-opcoes.js do pacote de 12/11/2026), sem dado de ninguém. */
+(function () {
+  "use strict";
+  var raiz = document.getElementById("osg");
+  var NUMERO = raiz.dataset.numero, SELO = raiz.dataset.selo, INTEGRACAO = raiz.dataset.integracao;
+  var BASE = "/t/sso/os/" + NUMERO + "/" + SELO;
+  var CH = "osg:" + NUMERO + ":";
+  var MOTIVOS = window.OSG_MOTIVOS || {};
+  var GUARDADO = "O que foi digitado fica guardado neste celular.";
+
+  var APR_ATIVIDADES = ["Sistemas Elétricos Energizados", "Sistemas Elétricos Desenergizados",
+    "Roçagem e limpeza de vegetação", "Limpeza / Lavagem de Módulos", "Poda Química / Aplicação de Herbicida",
+    "Limpeza de canaletas", "Trabalho em altura superior a 2m",
+    "Isolamento com correntes plásticas ou corda zebrada e sinalização com cones", "Inspeção visual",
+    "Manuseio de Produtos Químicos", "Montagem e Desmontagem de Andaime",
+    "Utilização de PEMT - Plataforma Elevatória Móvel de Trabalho"];
+  var APR_INSTALACOES = ["Seccionamento", "Impedimento de reenergização (LOTO)", "Constatação da ausência de tensão",
+    "Instalação da sinalização de impedimento de reenergização (LOTO)"];
+  var APR_EPIS = ["Capacete com jugular", "Balaclava / Capuz", "Óculos de segurança (escuro e/ou incolor)",
+    "Uniforme com ATPV em tecido FR (padrão NR 10)", "Luva de proteção multitato e/ou vaqueta (riscos mecânicos)",
+    "Luva isolante em conjunto com luva de cobertura (riscos elétricos)", "Luva em nitrílica (riscos químicos)",
+    "Bota de segurança em vaqueta ou nobuck", "Bota de segurança em PVC", "Perneiras contra picada de animais peçonhentos",
+    "Kit Protetor Facial Contra Arco Elétrico (padrão NR 10)",
+    'Cinturão de segurança Tipo paraquedista com talabarte em "Y"', "Vara de manobra isolante",
+    "Detector de Tensão (teste de ausência de tensão)", "Cone de sinalização e corrente plástica zebrada",
+    "Banqueta isolante até 40Kv", "Tapete isolante até 40Kv", "Escada/cavalete em fibra de vidro",
+    "Cadeado / dispositivo de bloqueio / cartão para o LOTO", "Aterramento temporário",
+    "Instalação auxiliar de iluminação", "Rádios para comunicação"];
+  var APR_RISCOS = ["Atividades em proximidade com sistemas elétricos", "Intervenção em sistemas elétricos",
+    "Superfície quente", "Máquinas e Equipamentos - Componentes energizados",
+    "Máquinas e Equipamentos - Produtos químicos em geral", "Produtos químicos em geral",
+    "Equipamentos - Diferença de nível acima de 2 metros", "Atividades a céu aberto",
+    "Piso ou estrutura escorregadia (água, produtos químicos)"];
+  var RISCO_OPCOES = [["conforme", "Conforme"], ["nao_conforme", "Não conforme"], ["nao_se_aplica", "Não se aplica"]];
+  var EPI_ITENS = {
+    poda_quimica: ["Capacete de segurança com jugular", "Óculos de segurança", "Protetor facial", "Respirador",
+      "Luva química (Nitrílica)", "Calça e Camisa manga longa", "Vestimenta de proteção química",
+      "Perneira de segurança", "Calçado de segurança", "Protetor auricular", "Protetor solar"],
+    rocagem: ["Capacete", "Luva vaqueta", "Bota", "Perneira", "Protetor auricular", "Óculos", "Avental",
+      "Balaclava/Capuz", "Protetor facial acrílico ou tela", "Calça e camisa manga longa"],
+    limpeza_modulos: ["Capacete", "Luva vaqueta", "Bota", "Perneira", "Protetor auricular", "Óculos", "Avental",
+      "Balaclava/Capuz", "Protetor facial acrílico ou tela", "Calça e camisa manga longa"]
+  };
+
+  var estado = {dia: null};
+
+  // ── utilidades ────────────────────────────────────────────────────────────────────────────────────────────────────
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c];
+    });
+  }
+  function ler(k) { try { return JSON.parse(localStorage.getItem(CH + k) || "null"); } catch (e) { return null; } }
+  function gravar(k, v) { try { localStorage.setItem(CH + k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  function apagar(k) { try { localStorage.removeItem(CH + k); } catch (e) {} }
+  function hojeAparelho() {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function ddmm(iso) { return iso.slice(8, 10) + "/" + iso.slice(5, 7); }
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, function (c) {
+      return (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16);
+    });
+  }
+  function aviso(msg, tipo) {
+    var a = $("osg-aviso");
+    if (!msg) { a.hidden = true; return; }
+    a.className = "osg-aviso" + (tipo ? " " + tipo : "");
+    a.textContent = msg;
+    a.hidden = false;
+    a.scrollIntoView({block: "nearest"});
+  }
+  function mostrar(qual) {
+    ["osg-entrar", "osg-dia", "osg-form"].forEach(function (id) { $(id).hidden = id !== qual; });
+    window.scrollTo(0, 0);
+  }
+
+  async function pedir(caminho, corpo) {
+    var cab = {"X-OSG-Passe": ler("passe") || ""};
+    var op = {method: corpo ? "POST" : "GET", headers: cab, credentials: "same-origin"};
+    if (corpo) { cab["Content-Type"] = "application/json"; op.body = JSON.stringify(corpo); }
+    var r;
+    try { r = await fetch(window.nexusRota(BASE + caminho), op); }
+    catch (e) { return {ok: false, status: 0, json: {erro: "Sem internet agora. " + GUARDADO + " Envie de novo quando tiver sinal."}}; }
+    var j = null;
+    try { j = await r.json(); } catch (e) { j = {erro: "O Nexus respondeu de um jeito inesperado (" + r.status + "). " + GUARDADO}; }
+    if (r.status === 401) { apagar("passe"); }
+    return {ok: r.ok, status: r.status, json: j || {}};
+  }
+
+  async function enviarArquivo(bucket, caminho, blob, nome) {
+    var fd = new FormData();
+    fd.append("bucket", bucket);
+    fd.append("caminho", caminho);
+    fd.append("arquivo", blob, nome || "arquivo");
+    var r = await fetch(window.nexusRota("/t/sso/api/arquivo"), {method: "POST", body: fd, credentials: "same-origin"});
+    var j = {};
+    try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error(j.error || j.message || ("o envio do arquivo falhou (" + r.status + ")"));
+    return {name: nome || "arquivo", url: j.url, path: caminho};
+  }
+
+  function slug(n) {
+    return String(n || "arquivo").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9.]+/g, "-")
+      .replace(/^-+|-+$/g, "").slice(-60) || "arquivo";
+  }
+
+  // ── entrar ────────────────────────────────────────────────────────────────────────────────────────────────────────
+  function telaEntrar() {
+    $("osg-sub").textContent = "";
+    mostrar("osg-entrar");
+    $("osg-cpf").focus();
+  }
+  $("osg-cpf").addEventListener("input", function (e) {
+    var d = e.target.value.replace(/\D/g, "").slice(0, 11);
+    e.target.value = d.replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+  });
+  $("osg-entrar-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var bt = e.target.querySelector("button");
+    bt.disabled = true;
+    aviso("");
+    var r = await pedir("/entrar", {cpf: $("osg-cpf").value, nome: $("osg-nome").value});
+    bt.disabled = false;
+    if (r.ok) {
+      gravar("passe", r.json.passe);
+      gravar("nome", r.json.nome);
+      if (r.json.liberado_ate) gravar("liberado_ate", r.json.liberado_ate);
+      $("osg-cpf").value = "";
+      carregarDia();
+      return;
+    }
+    if (r.json.integracao) { $("osg-integracao-link").href = r.json.integracao; $("osg-integracao").hidden = false; }
+    if (r.status === 400 && /nome/i.test(r.json.erro || "")) { $("osg-nome-bloco").hidden = false; $("osg-nome").focus(); }
+    aviso(r.json.erro || "Não deu para entrar agora.");
+  });
+
+  // ── o dia ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+  var ESTADO_TEXTO = {verde: "APR e RDO ok", amarelo: "Falta completar", azul: "Justificado", vermelho: "Nada enviado",
+                      cinza: "Fim de semana ou feriado"};
+
+  function textoDoDia(d) {
+    if (d.estado === "azul") return "Justificado: " + (d.motivo_rotulo || "");
+    if (d.estado === "amarelo") return d.apr ? "APR ok · falta o RDO" : "RDO sem APR";
+    if (d.estado === "cinza" && d.hoje) return "Hoje não é dia útil";
+    return ESTADO_TEXTO[d.estado] || "";
+  }
+
+  async function carregarDia() {
+    if (!ler("passe")) { telaEntrar(); return; }
+    var r = await pedir("/dia");
+    if (!r.ok) {
+      if (r.status === 401 || r.status === 403) { aviso(r.json.erro); apagar("passe"); telaEntrar(); return; }
+      aviso(r.json.erro || "Não deu para abrir a OS agora.");
+      if (estado.dia) desenharDia(estado.dia);
+      return;
+    }
+    estado.dia = r.json;
+    desenharDia(r.json);
+  }
+
+  function rascunhos() {
+    var out = [];
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k && k.indexOf(CH + "rascunho:") === 0) out.push(k.slice((CH + "rascunho:").length));
+    }
+    return out;
+  }
+
+  function desenharDia(j) {
+    var o = j.os, hoje = j.hoje;
+    $("osg-sub").textContent = [o.usina, o.servico, o.empresa].filter(Boolean).join(" · ");
+    var h = [];
+    if (!o.aberta) h.push('<div class="osg-aviso info">Esta OS fechou no Radar e não recebe mais envios. Dúvida? Fale com a Grid Co.</div>');
+    var guardados = rascunhos();
+    if (guardados.length) {
+      h.push('<div class="osg-aviso info">Há ' + guardados.length + ' formulário(s) guardado(s) neste celular, ainda não enviado(s). Abra e toque em Enviar.</div>');
+    }
+    var aprHoje = j.apr_hoje, rdoHoje = j.rdo_hoje, just = j.justificado_hoje;
+    var hojeItem = j.dias.filter(function (d) { return d.data === hoje; })[0] || {};
+    h.push('<section class="osg-cartao"><h2 class="osg-h2">Hoje, ' + ddmm(hoje) + '</h2><ol class="osg-passos">');
+    if (just) {
+      h.push('<li class="osg-passo"><span class="osg-passo-nome">Dia justificado</span><span class="osg-st osg-st-azul">' +
+             esc(hojeItem.motivo_rotulo || "") + '</span></li>');
+    } else {
+      h.push(passo("1. APR do dia", aprHoje ? ["verde", "feita"] : ["vermelho", "falta"],
+        o.aberta ? '<button class="osg-bt osg-bt-peq ' + (aprHoje ? "" : "osg-bt-pri") + '" data-acao="apr" data-data="' + hoje + '">' +
+          (aprHoje ? "Mandar outra APR (troca de equipe)" : (temRascunho("apr", hoje) ? "Continuar a APR" : "Preencher a APR")) + '</button>' : ""));
+      if (j.epi_servico) {
+        h.push(passo("2. EPI", j.epi_pendente ? ["amarelo", "falta (1º dia)"] : ["verde", "feito"],
+          o.aberta ? '<button class="osg-bt osg-bt-peq ' + (j.epi_pendente ? "osg-bt-pri" : "") + '" data-acao="epi">' +
+            (j.epi_pendente ? "Fazer o checklist" : "Fazer de novo") + '</button>' : ""));
+      } else {
+        h.push(passo("2. EPI", ["cinza", "serviço sem checklist de EPI"], ""));
+      }
+      var rdoSt = rdoHoje ? ["verde", "feito"] : (aprHoje ? ["amarelo", "falta"] : ["cinza", "depois da APR"]);
+      h.push(passo("3. RDO do dia", rdoSt, o.aberta && aprHoje && !rdoHoje ?
+        '<button class="osg-bt osg-bt-peq osg-bt-pri" data-acao="rdo" data-data="' + hoje + '">' +
+        (temRascunho("rdo", hoje) ? "Continuar o RDO" : "Preencher o RDO") + '</button>' : ""));
+    }
+    h.push('</ol>');
+    if (o.aberta && !aprHoje && !just) {
+      h.push('<p class="osg-texto osg-mudo" style="margin-top:10px">Não houve trabalho hoje? ' +
+             '<button class="osg-bt osg-bt-peq" data-acao="justificar" data-data="' + hoje + '">Justificar o dia</button></p>');
+    }
+    h.push('</section>');
+
+    var anteriores = j.dias.filter(function (d) { return d.data < hoje; }).reverse();
+    if (anteriores.length) {
+      h.push('<section class="osg-cartao"><h2 class="osg-h2">Dias anteriores</h2><ul class="osg-dias">');
+      anteriores.forEach(function (d) {
+        var acoes = [];
+        var dentro = diasAtras(d.data, hoje) <= 7;
+        if (o.aberta && dentro) {
+          if (j.liberadas.indexOf(d.data) >= 0) acoes.push('<button class="osg-bt osg-bt-peq osg-bt-pri" data-acao="apr" data-data="' + d.data + '">APR liberada pela Grid</button>');
+          if (j.rdo_abertos.indexOf(d.data) >= 0) acoes.push('<button class="osg-bt osg-bt-peq osg-bt-pri" data-acao="rdo" data-data="' + d.data + '">RDO de ' + ddmm(d.data) + '</button>');
+          if (!d.apr && !d.motivo && d.util) acoes.push('<button class="osg-bt osg-bt-peq" data-acao="justificar" data-data="' + d.data + '">Justificar</button>');
+        }
+        h.push('<li class="osg-diaitem"><span class="osg-data">' + ddmm(d.data) + '</span><span class="osg-st osg-st-' + d.estado + '">' +
+               esc(textoDoDia(d)) + '</span>' + (acoes.length ? '<span class="osg-acoes">' + acoes.join("") + '</span>' : "") + '</li>');
+      });
+      h.push('</ul></section>');
+    }
+    var c = j.contagens || {};
+    h.push('<section class="osg-cartao"><h2 class="osg-h2">A OS até aqui</h2><div class="osg-nums">' +
+      num(c.desde_inicio, "dias desde o início") + num(c.completos, "dias com APR e RDO") +
+      num(c.justificados, "dias justificados") + num(c.vazios, "dias sem nada") + '</div>' +
+      (c.prazo_atual ? '<p class="osg-texto osg-mudo" style="margin-top:10px">Prazo: ' + ddmm(c.prazo_atual) + '</p>' : "") + '</section>');
+    h.push('<div class="osg-rodape"><span>Entrou como ' + esc(ler("nome") || "") + '</span>' +
+           '<button class="osg-bt osg-bt-peq" data-acao="sair">Sair deste celular</button></div>');
+    $("osg-dia").innerHTML = h.join("");
+    mostrar("osg-dia");
+  }
+  function passo(nome, st, bt) {
+    return '<li class="osg-passo"><span><span class="osg-passo-nome">' + esc(nome) + '</span> <span class="osg-st osg-st-' + st[0] + '">' +
+           esc(st[1]) + '</span></span>' + (bt || "") + '</li>';
+  }
+  function num(v, rot) { return '<div class="osg-num"><b>' + (v == null ? "-" : v) + '</b><span>' + esc(rot) + '</span></div>'; }
+  function diasAtras(iso, hoje) { return Math.round((Date.parse(hoje) - Date.parse(iso)) / 86400000); }
+  function temRascunho(tipo, data) { return !!ler("rascunho:" + tipo + ":" + data); }
+
+  $("osg-dia").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-acao]");
+    if (!b) return;
+    var a = b.dataset.acao;
+    aviso("");
+    if (a === "apr") formApr(b.dataset.data);
+    else if (a === "epi") formEpi();
+    else if (a === "rdo") formRdo(b.dataset.data);
+    else if (a === "justificar") formJustificar(b.dataset.data);
+    else if (a === "sair") { apagar("passe"); apagar("nome"); telaEntrar(); }
+  });
+
+  // ── o quadro de assinatura (o molde da PT: 600 x 200, papel branco) ─────────────────────────────────────────────────
+  function quadro(canvas, aoMudar, inicial) {
+    var ctx = canvas.getContext("2d"), desenhando = false, tem = false;
+    function limpar() { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height); tem = false; }
+    limpar();
+    if (inicial) {
+      var img = new Image();
+      img.onload = function () { ctx.drawImage(img, 0, 0, canvas.width, canvas.height); tem = true; };
+      img.src = inicial;
+    }
+    function ponto(e) {
+      var r = canvas.getBoundingClientRect();
+      return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
+    }
+    canvas.addEventListener("pointerdown", function (e) {
+      desenhando = true; canvas.setPointerCapture(e.pointerId);
+      var p = ponto(e); ctx.beginPath(); ctx.moveTo(p[0], p[1]);
+    });
+    canvas.addEventListener("pointermove", function (e) {
+      if (!desenhando) return;
+      var p = ponto(e);
+      ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.strokeStyle = "#111"; ctx.lineTo(p[0], p[1]); ctx.stroke();
+      tem = true;
+    });
+    function fim() { if (desenhando) { desenhando = false; aoMudar && aoMudar(); } }
+    canvas.addEventListener("pointerup", fim);
+    canvas.addEventListener("pointercancel", fim);
+    return {limpar: function () { limpar(); aoMudar && aoMudar(); }, tem: function () { return tem; },
+            png: function () { return tem ? canvas.toDataURL("image/png") : null; }};
+  }
+
+  function topoForm(titulo, sub) {
+    return '<button class="osg-bt osg-bt-peq osg-voltar" type="button" data-voltar>Voltar ao dia</button>' +
+           '<section class="osg-cartao"><h2 class="osg-h2">' + esc(titulo) + '</h2>' + (sub ? '<p class="osg-texto osg-mudo">' + esc(sub) + '</p>' : "");
+  }
+  function ligarVoltar() {
+    $("osg-form").querySelector("[data-voltar]").addEventListener("click", function () { aviso(""); carregarDia(); });
+  }
+  function checks(nome, lista, marcados) {
+    return '<div class="osg-opcoes">' + lista.map(function (t, i) {
+      return '<label class="osg-opcao"><input type="checkbox" name="' + nome + '" value="' + i + '"' +
+             (marcados.indexOf(t) >= 0 ? " checked" : "") + '><span>' + esc(t) + '</span></label>';
+    }).join("") + '</div>';
+  }
+  function marcados(form, nome, lista) {
+    return Array.prototype.map.call(form.querySelectorAll('input[name="' + nome + '"]:checked'), function (i) { return lista[+i.value]; });
+  }
+
+  // ── APR ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+  function formApr(data) {
+    var chave = "rascunho:apr:" + data;
+    // o dia da APR é o do aparelho quando ela foi aberta (guardado no rascunho): sem sinal na usina, ela sai depois e
+    // conta no dia certo
+    var r = ler(chave) || {id: uuid(), data: data, aberta_em: new Date().toISOString(), descricao_tarefa: "",
+                            atividades: [], instalacoes: [], epis: [], riscos: {}, observacoes: "", desvios: [],
+                            assinaturas: [{nome: ler("nome") || "", png: null}]};
+    if (data === estado.dia.hoje && r.data !== data) { r.data = data; }
+    var h = [topoForm("APR do dia " + ddmm(r.data), "Análise preliminar de riscos, antes de começar o trabalho.")];
+    h.push('<form id="osg-f" novalidate>');
+    h.push('<label class="osg-rot" for="f-desc">Descrição da tarefa</label><textarea class="osg-campo" id="f-desc" maxlength="2000">' + esc(r.descricao_tarefa) + '</textarea>');
+    h.push('<h3 class="osg-h3">Atividades envolvidas</h3>' + checks("ativ", APR_ATIVIDADES, r.atividades));
+    h.push('<h3 class="osg-h3">Instalações desenergizadas</h3>' + checks("inst", APR_INSTALACOES, r.instalacoes));
+    h.push('<h3 class="osg-h3">EPIs e EPCs</h3>' + checks("epi", APR_EPIS, r.epis));
+    h.push('<h3 class="osg-h3">Análise de riscos</h3>');
+    APR_RISCOS.forEach(function (t, i) {
+      h.push('<div class="osg-risco"><p>' + esc(t) + '</p><div class="osg-tres">' + RISCO_OPCOES.map(function (o) {
+        return '<label><input type="radio" name="risco' + i + '" value="' + o[0] + '"' + (r.riscos[t] === o[0] ? " checked" : "") +
+               '><span>' + o[1] + '</span></label>';
+      }).join("") + '</div></div>');
+    });
+    h.push('<h3 class="osg-h3">Fotos de desvio (se houver)</h3><input type="file" id="f-desvio" accept="image/*" multiple class="osg-campo"><div class="osg-fotos" id="f-desvios"></div>');
+    h.push('<label class="osg-rot" for="f-obs">Observações</label><textarea class="osg-campo" id="f-obs" maxlength="2000">' + esc(r.observacoes) + '</textarea>');
+    h.push('<h3 class="osg-h3">Assinaturas da equipe</h3><div id="f-assinaturas"></div>' +
+           '<button class="osg-bt osg-bt-peq" type="button" id="f-mais">Adicionar assinatura</button>');
+    h.push('<button class="osg-bt osg-bt-pri osg-bt-largo" type="submit">Enviar a APR</button></form></section>');
+    $("osg-form").innerHTML = h.join("");
+    mostrar("osg-form");
+    ligarVoltar();
+    var form = $("osg-f"), pads = [];
+
+    function salvar() {
+      r.descricao_tarefa = $("f-desc").value;
+      r.atividades = marcados(form, "ativ", APR_ATIVIDADES);
+      r.instalacoes = marcados(form, "inst", APR_INSTALACOES);
+      r.epis = marcados(form, "epi", APR_EPIS);
+      APR_RISCOS.forEach(function (t, i) {
+        var s = form.querySelector('input[name="risco' + i + '"]:checked');
+        if (s) r.riscos[t] = s.value;
+      });
+      r.observacoes = $("f-obs").value;
+      r.assinaturas = pads.map(function (p) { return {nome: p.nome.value, png: p.q.png()}; });
+      gravar(chave, r);
+    }
+    function desenharAssinaturas() {
+      var wrap = $("f-assinaturas");
+      wrap.innerHTML = "";
+      pads = [];
+      r.assinaturas.forEach(function (a, i) {
+        var div = document.createElement("div");
+        div.className = "osg-assina";
+        div.innerHTML = '<label class="osg-rot">Nome de quem assina</label><input class="osg-campo" maxlength="120" value="' + esc(a.nome) + '">' +
+          '<canvas class="osg-quadro" width="600" height="200" aria-label="Quadro para assinar com o dedo"></canvas>' +
+          '<div class="osg-linha-bts"><button class="osg-bt osg-bt-peq" type="button" data-limpar>Limpar</button>' +
+          (r.assinaturas.length > 1 ? '<button class="osg-bt osg-bt-peq" type="button" data-tirar>Tirar</button>' : "") + '</div>';
+        wrap.appendChild(div);
+        var p = {nome: div.querySelector("input"), q: quadro(div.querySelector("canvas"), salvar, a.png)};
+        p.nome.addEventListener("input", salvar);
+        div.querySelector("[data-limpar]").addEventListener("click", function () { p.q.limpar(); });
+        var t = div.querySelector("[data-tirar]");
+        if (t) t.addEventListener("click", function () { salvar(); r.assinaturas.splice(i, 1); gravar(chave, r); desenharAssinaturas(); });
+        pads.push(p);
+      });
+    }
+    function desenharDesvios() {
+      $("f-desvios").innerHTML = r.desvios.map(function (f) { return '<div class="osg-foto">' + esc(f.name || "foto") + '</div>'; }).join("");
+    }
+    desenharAssinaturas();
+    desenharDesvios();
+    form.addEventListener("input", salvar);
+    form.addEventListener("change", salvar);
+    $("f-mais").addEventListener("click", function () { salvar(); r.assinaturas.push({nome: "", png: null}); gravar(chave, r); desenharAssinaturas(); });
+    $("f-desvio").addEventListener("change", async function (e) {
+      var arqs = Array.prototype.slice.call(e.target.files || []);
+      for (var i = 0; i < arqs.length; i++) {
+        try {
+          var f = await enviarArquivo("apr-arquivos", "osg/" + NUMERO + "/" + r.id + "/desvio-" + (r.desvios.length + 1) + "-" + slug(arqs[i].name), arqs[i], arqs[i].name);
+          r.desvios.push(f);
+          gravar(chave, r);
+          desenharDesvios();
+        } catch (err) { aviso("A foto " + arqs[i].name + " não subiu: " + err.message + ". Tente de novo."); }
+      }
+      e.target.value = "";
+    });
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      salvar();
+      var erros = [];
+      if (!r.descricao_tarefa.trim()) erros.push("Descreva a tarefa.");
+      if (!r.atividades.length) erros.push("Marque ao menos uma atividade.");
+      if (!r.epis.length) erros.push("Marque ao menos um EPI ou EPC.");
+      if (APR_RISCOS.some(function (t) { return !r.riscos[t]; })) erros.push("Responda a análise de riscos em todas as linhas.");
+      var ass = r.assinaturas.filter(function (a) { return a.nome.trim() && a.png; });
+      if (!ass.length) erros.push("Cada assinatura precisa de nome e do traço. Adicione ao menos uma.");
+      if (erros.length) { aviso(erros.join(" ")); return; }
+      var bt = form.querySelector('button[type="submit"]');
+      bt.disabled = true; bt.textContent = "Enviando…";
+      var resp = await pedir("/apr", {data: r.data, aberta_em: r.aberta_em, linha: {
+        id: r.id, descricao_tarefa: r.descricao_tarefa, atividades: r.atividades, instalacoes_desenergizadas: r.instalacoes,
+        epis: r.epis, riscos: r.riscos, observacoes: r.observacoes || null, desvios_urls: r.desvios.map(function (f) { return f.url; }),
+        assinaturas: ass.map(function (a) { return {nome: a.nome.trim(), assinatura_base64: a.png}; })}});
+      bt.disabled = false; bt.textContent = "Enviar a APR";
+      if (resp.ok) { apagar(chave); aviso("APR enviada.", "ok"); carregarDia(); return; }
+      aviso("A APR não foi enviada: " + (resp.json.erro || "erro " + resp.status));
+    });
+  }
+
+  // ── EPI ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+  function formEpi() {
+    var servico = estado.dia.epi_servico, itens = EPI_ITENS[servico] || [];
+    var hoje = hojeAparelho(), chave = "rascunho:epi:" + hoje;
+    var r = ler(chave) || {data: hoje, aberta_em: new Date().toISOString(), cols: [{id: uuid(), nome: "", itens: {}, png: null}]};
+    var h = [topoForm("Checklist de EPI", "Um por colaborador da equipe. Marque Tem ou Não tem em cada item.")];
+    h.push('<form id="osg-f" novalidate><div id="f-cols"></div><button class="osg-bt osg-bt-peq" type="button" id="f-mais">Adicionar colaborador</button>' +
+           '<button class="osg-bt osg-bt-pri osg-bt-largo" type="submit">Enviar o checklist</button></form></section>');
+    $("osg-form").innerHTML = h.join("");
+    mostrar("osg-form");
+    ligarVoltar();
+    var form = $("osg-f"), pads = [];
+    function salvar() {
+      pads.forEach(function (p, i) {
+        var c = r.cols[i];
+        c.nome = p.nome.value;
+        c.png = p.q.png();
+        itens.forEach(function (t, k) {
+          var s = p.div.querySelector('input[name="it' + i + "_" + k + '"]:checked');
+          var obs = p.div.querySelector('[data-obs="' + k + '"]');
+          c.itens[k] = {status: s ? s.value : null, obs: obs ? obs.value : ""};
+        });
+      });
+      gravar(chave, r);
+    }
+    function desenhar() {
+      var wrap = $("f-cols");
+      wrap.innerHTML = "";
+      pads = [];
+      r.cols.forEach(function (c, i) {
+        var div = document.createElement("div");
+        div.className = "osg-col";
+        div.innerHTML = '<label class="osg-rot">Colaborador</label><input class="osg-campo" maxlength="120" value="' + esc(c.nome) + '">' +
+          itens.map(function (t, k) {
+            var it = c.itens[k] || {};
+            return '<div class="osg-item"><span class="osg-item-nome">' + esc(t) + '</span><span class="osg-tres" style="grid-template-columns:repeat(2,1fr);flex:1 1 180px">' +
+              '<label><input type="radio" name="it' + i + "_" + k + '" value="ok"' + (it.status === "ok" ? " checked" : "") + '><span>Tem</span></label>' +
+              '<label><input type="radio" name="it' + i + "_" + k + '" value="nao_possui"' + (it.status === "nao_possui" ? " checked" : "") + '><span>Não tem</span></label></span>' +
+              '<input class="osg-campo" data-obs="' + k + '" placeholder="Motivo, se não tem" maxlength="300" value="' + esc(it.obs || "") + '"' + (it.status === "nao_possui" ? "" : " hidden") + '></div>';
+          }).join("") +
+          '<label class="osg-rot">Assinatura do colaborador</label><canvas class="osg-quadro" width="600" height="200" aria-label="Quadro para assinar com o dedo"></canvas>' +
+          '<div class="osg-linha-bts"><button class="osg-bt osg-bt-peq" type="button" data-limpar>Limpar</button>' +
+          (r.cols.length > 1 ? '<button class="osg-bt osg-bt-peq" type="button" data-tirar>Tirar</button>' : "") + '</div>';
+        wrap.appendChild(div);
+        var p = {div: div, nome: div.querySelector("input"), q: quadro(div.querySelector("canvas"), salvar, c.png)};
+        div.querySelector("[data-limpar]").addEventListener("click", function () { p.q.limpar(); });
+        var t = div.querySelector("[data-tirar]");
+        if (t) t.addEventListener("click", function () { salvar(); r.cols.splice(i, 1); gravar(chave, r); desenhar(); });
+        div.addEventListener("change", function (e) {
+          if (e.target.type === "radio") {
+            var k = e.target.name.split("_")[1];
+            div.querySelector('[data-obs="' + k + '"]').hidden = e.target.value !== "nao_possui";
+          }
+        });
+        pads.push(p);
+      });
+    }
+    desenhar();
+    form.addEventListener("input", salvar);
+    form.addEventListener("change", salvar);
+    $("f-mais").addEventListener("click", function () { salvar(); r.cols.push({id: uuid(), nome: "", itens: {}, png: null}); gravar(chave, r); desenhar(); });
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      salvar();
+      var erros = [];
+      r.cols.forEach(function (c) {
+        var n = c.nome.trim() || "colaborador sem nome";
+        if (!c.nome.trim()) erros.push("Informe o nome de cada colaborador.");
+        if (itens.some(function (t, k) { return !(c.itens[k] || {}).status; })) erros.push("Marque todos os itens de " + n + ".");
+        if (itens.some(function (t, k) { var it = c.itens[k] || {}; return it.status === "nao_possui" && !(it.obs || "").trim(); })) erros.push("Diga o motivo dos itens que " + n + " não tem.");
+        if (!c.png) erros.push("Falta a assinatura de " + n + ".");
+      });
+      if (erros.length) { aviso(erros.join(" ")); return; }
+      var bt = form.querySelector('button[type="submit"]');
+      bt.disabled = true; bt.textContent = "Enviando…";
+      var resp = await pedir("/epi", {data: r.data, aberta_em: r.aberta_em, linhas: r.cols.map(function (c) {
+        return {id: c.id, colaborador: c.nome.trim(), assinatura: c.png, itens: itens.map(function (t, k) {
+          var it = c.itens[k] || {};
+          return {item: t, status: it.status, obs: (it.obs || "").trim() || null, foto_url: null};
+        })};
+      })});
+      bt.disabled = false; bt.textContent = "Enviar o checklist";
+      if (resp.ok) { apagar(chave); aviso("Checklist de EPI enviado.", "ok"); carregarDia(); return; }
+      aviso("O checklist não foi enviado: " + (resp.json.erro || "erro " + resp.status));
+    });
+  }
+
+  // ── RDO ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+  function formRdo(data) {
+    var chave = "rascunho:rdo:" + data;
+    var r = ler(chave) || {id: uuid(), avanco: "", avanco_pct: "", pendencias: "", observacao: "", fotos: [], videos: []};
+    var h = [topoForm("RDO de " + ddmm(data), "Diário do dia: o que avançou, o que ficou pendente e as fotos do andamento. As fotos sobem na hora; se o sinal cair, escolha de novo a que não subiu.")];
+    h.push('<form id="osg-f" novalidate>' +
+      '<label class="osg-rot" for="f-av">O que avançou</label><input class="osg-campo" id="f-av" maxlength="500" value="' + esc(r.avanco) + '">' +
+      '<label class="osg-rot" for="f-pct">Avanço do serviço (%), se souber</label><input class="osg-campo" id="f-pct" inputmode="numeric" maxlength="3" value="' + esc(r.avanco_pct) + '">' +
+      '<label class="osg-rot" for="f-pend">Pendências</label><textarea class="osg-campo" id="f-pend" maxlength="2000">' + esc(r.pendencias) + '</textarea>' +
+      '<h3 class="osg-h3">Fotos do andamento</h3><input type="file" id="f-fotos" accept="image/*" multiple class="osg-campo"><div class="osg-fotos" id="f-lista-fotos"></div>' +
+      '<h3 class="osg-h3">Vídeos (se quiser)</h3><input type="file" id="f-videos" accept="video/*" multiple class="osg-campo"><div class="osg-fotos" id="f-lista-videos"></div>' +
+      '<label class="osg-rot" for="f-obs">Observação</label><textarea class="osg-campo" id="f-obs" maxlength="2000">' + esc(r.observacao) + '</textarea>' +
+      '<button class="osg-bt osg-bt-pri osg-bt-largo" type="submit">Enviar o RDO</button></form></section>');
+    $("osg-form").innerHTML = h.join("");
+    mostrar("osg-form");
+    ligarVoltar();
+    var form = $("osg-f"), subindo = 0;
+    function salvar() {
+      r.avanco = $("f-av").value; r.avanco_pct = $("f-pct").value.replace(/\D/g, "");
+      r.pendencias = $("f-pend").value; r.observacao = $("f-obs").value;
+      gravar(chave, r);
+    }
+    function lista() {
+      $("f-lista-fotos").innerHTML = r.fotos.map(function (f) { return '<div class="osg-foto">' + (f.url ? '<img alt="" src="' + esc(f.url) + '">' : esc(f.name)) + '</div>'; }).join("");
+      $("f-lista-videos").innerHTML = r.videos.map(function (f) { return '<div class="osg-foto">' + esc(f.name || "vídeo") + '</div>'; }).join("");
+    }
+    lista();
+    form.addEventListener("input", salvar);
+    async function subir(e, campo, prefixo) {
+      var arqs = Array.prototype.slice.call(e.target.files || []);
+      for (var i = 0; i < arqs.length; i++) {
+        subindo++;
+        try {
+          // a foto vai inteira: a data em que foi tirada (EXIF) fica no arquivo e o Nexus a lê para o mural
+          var f = await enviarArquivo("diario-midia", "osg/" + NUMERO + "/" + data + "/" + r.id + "/" + prefixo + "-" + Date.now() + "-" + slug(arqs[i].name), arqs[i], arqs[i].name);
+          r[campo].push(f);
+          gravar(chave, r);
+          lista();
+        } catch (err) { aviso("O arquivo " + arqs[i].name + " não subiu: " + err.message + ". Escolha de novo."); }
+        subindo--;
+      }
+      e.target.value = "";
+    }
+    $("f-fotos").addEventListener("change", function (e) { subir(e, "fotos", "foto"); });
+    $("f-videos").addEventListener("change", function (e) { subir(e, "videos", "video"); });
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      salvar();
+      if (subindo) { aviso("Espere as fotos terminarem de subir."); return; }
+      if (!r.fotos.length) { aviso("Anexe ao menos uma foto do andamento do dia."); return; }
+      var bt = form.querySelector('button[type="submit"]');
+      bt.disabled = true; bt.textContent = "Enviando…";
+      var resp = await pedir("/rdo", {data: data, linha: {id: r.id, avanco: r.avanco, avanco_pct: r.avanco_pct === "" ? null : +r.avanco_pct,
+        pendencias: r.pendencias, observacao: r.observacao, fotos: r.fotos, videos: r.videos}});
+      bt.disabled = false; bt.textContent = "Enviar o RDO";
+      if (resp.ok) { apagar(chave); aviso("RDO enviado.", "ok"); carregarDia(); return; }
+      aviso("O RDO não foi enviado: " + (resp.json.erro || "erro " + resp.status));
+    });
+  }
+
+  // ── justificar o dia ──────────────────────────────────────────────────────────────────────────────────────────────
+  function formJustificar(data) {
+    var chave = "rascunho:just:" + data;
+    var r = ler(chave) || {motivo: "", texto: ""};
+    var h = [topoForm("Dia sem atividade: " + ddmm(data), "Diga por que não houve trabalho neste dia. Dia justificado não pede APR nem RDO.")];
+    h.push('<form id="osg-f" novalidate><div class="osg-opcoes">' + Object.keys(MOTIVOS).map(function (k) {
+      return '<label class="osg-opcao"><input type="radio" name="motivo" value="' + k + '"' + (r.motivo === k ? " checked" : "") + '><span>' + esc(MOTIVOS[k]) + '</span></label>';
+    }).join("") + '</div><label class="osg-rot" for="f-txt">Conte o que houve</label><textarea class="osg-campo" id="f-txt" maxlength="500">' + esc(r.texto) + '</textarea>' +
+      '<button class="osg-bt osg-bt-pri osg-bt-largo" type="submit">Enviar a justificativa</button></form></section>');
+    $("osg-form").innerHTML = h.join("");
+    mostrar("osg-form");
+    ligarVoltar();
+    var form = $("osg-f");
+    function salvar() {
+      var s = form.querySelector('input[name="motivo"]:checked');
+      r.motivo = s ? s.value : ""; r.texto = $("f-txt").value;
+      gravar(chave, r);
+    }
+    form.addEventListener("input", salvar);
+    form.addEventListener("change", salvar);
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      salvar();
+      if (!r.motivo) { aviso("Escolha o motivo."); return; }
+      if (r.motivo === "outro" && !r.texto.trim()) { aviso("Conte o motivo no texto."); return; }
+      var bt = form.querySelector('button[type="submit"]');
+      bt.disabled = true;
+      var resp = await pedir("/justificar", {data: data, motivo: r.motivo, texto: r.texto});
+      bt.disabled = false;
+      if (resp.ok) { apagar(chave); aviso("Justificativa enviada.", "ok"); carregarDia(); return; }
+      aviso("A justificativa não foi enviada: " + (resp.json.erro || "erro " + resp.status));
+    });
+  }
+
+  carregarDia();
+})();

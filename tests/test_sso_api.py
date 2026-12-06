@@ -156,6 +156,23 @@ def test_fornecedor_envia_apr_e_nao_le_nada(sso):
         assert cli.get(f"/t/sso/api/v/{view}", headers=_cab(sso)).get_json() == [], view
 
 
+def test_o_site_nao_diz_de_qual_os_link_veio(sso):
+    """O os_link, a hora de abertura da APR e as datas das fotos são do servidor (o link da OS, 06/12/2026): o site
+    anônimo que os mandasse faria a APR de outro dia contar como do dia, ou uma OS ganhar o que não foi feito nela."""
+    cli = sso.test_client()
+    r = _gravar(cli, _cab(sso), "apr_submissoes",
+                linhas=[_apr(os_link="456", aberta_em="2026-11-12T07:00:00-03:00")])
+    assert r.status_code == 200, r.get_json()
+    r = _gravar(cli, _cab(sso), "diario_registros", linhas=[{"id": A1, "usina": "Usina Teste", "data": "2026-11-12",
+                                                             "servico": "rocagem", "empresa": "Empresa Y", "responsavel": "Fulano", "os_link": "456",
+                                                             "fotos_datas": ["2026-11-12"]}])
+    assert r.status_code == 200, r.get_json()
+    g = G.do_app(sso.config)
+    apr, diario = g.linha("apr_submissoes", NOVO), g.linha("diario_registros", A1)
+    assert apr["os_link"] is None and apr["aberta_em"] is None
+    assert diario["os_link"] is None and diario["fotos_datas"] is None
+
+
 def test_fornecedor_nao_atualiza_nem_apaga(sso):
     cli = sso.test_client()
     r = _gravar(cli, _cab(sso), "iv_presencas", op="update", patch={"status_aprovacao": "aprovado"},

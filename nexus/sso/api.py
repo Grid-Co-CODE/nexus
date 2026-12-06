@@ -33,7 +33,10 @@ MAX_JSON = 10 * E.MB                # o lote da Gestão (a planilha de presença
 MAX_JSON_FORNECEDOR = 2 * E.MB      # o formulário do fornecedor (a maior linha real, 130 KB; o teto por linha, 1 MB)
 # as rotas públicas (sem login do Nexus): o passe ou a regra do anônimo decide
 PUBLICAS = frozenset({"sso.preflight", "sso.eu", "sso.ler", "sso.gravar", "sso.progresso", "sso.arquivo_enviar",
-                      "sso.funcao_upload", "sso.funcao_assinatura", "sso.arquivo_abrir", "sso.video"})
+                      "sso.funcao_upload", "sso.funcao_assinatura", "sso.arquivo_abrir", "sso.video",
+                      # o link da OS para o terceiro (06/12/2026, `osg_rotas.py`): o selo do link e o passe do CPF
+                      "sso.osg_pagina", "sso.osg_entrar", "sso.osg_dia", "sso.osg_apr", "sso.osg_epi", "sso.osg_rdo",
+                      "sso.osg_justificar"})
 
 
 def aquecer_ao_subir(app) -> None:
@@ -599,3 +602,7 @@ def admin_arquivo():
     except A.Recusado as e:
         return jsonify(erro=str(e)), 400
     return jsonify(bucket=bucket, caminho=caminho, mb=round(r["bytes"] / E.MB, 1))
+
+
+# o link da OS para o terceiro registra as rotas dele no mesmo `bp` (06/12/2026)
+from . import osg_rotas  # noqa: E402,F401

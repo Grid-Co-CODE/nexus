@@ -136,9 +136,11 @@ DO_SERVIDOR = {
                      "pdf_gerado_em", "origem", "criado_em", "atualizado_em", "concluido_em"),
     "iv_visualizacoes": ("progresso_max_segundos", "concluido", "iniciado_em", "atualizado_em"),
     "vistoria_checklists": ("created_at", "editado_em", "editado_por", "excluido_em", "excluido_por"),
-    "apr_submissoes": ("criado_em",),
-    "epi_submissoes": ("criado_em",),
-    "diario_registros": ("criado_em",),
+    # a ligação com a OS (`os_link`), a hora em que a APR foi aberta e as datas das fotos: só o link da OS escreve
+    # (06/12/2026, `osg_rotas.py`); o site manda o número digitado, que segue cifrado em `numero_os`
+    "apr_submissoes": ("criado_em", "os_link", "aberta_em"),
+    "epi_submissoes": ("criado_em", "os_link"),
+    "diario_registros": ("criado_em", "os_link", "fotos_datas"),
 }
 
 
