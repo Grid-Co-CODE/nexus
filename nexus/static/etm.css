@@ -175,31 +175,57 @@ a.e-selo:hover,button.e-selo:hover{box-shadow:inset 0 0 0 1px currentColor}
   .e-os-acoes{grid-row:4;grid-column:1 / -1}
 }
 .gc-btn.e-mini{padding:4px 10px;font-size:12px;text-decoration:none}
-/* a linha do tempo por ciclo: o ciclo de agora em cima; os passados mais apagados; o "Voltou em" na cor da volta */
-.e-ciclo{margin:14px 0 6px;display:flex;align-items:center;gap:10px;font:700 11px/14px var(--font-sans);letter-spacing:.05em;
-  text-transform:uppercase;color:var(--tinta-2)}
-.e-ciclo::after{content:"";flex:1;border-top:1px solid var(--linha-forte)}
-.e-ciclo--antigo{color:var(--mudo)}
-.e-voltou{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:12px;font-weight:600;color:var(--severo)}
-.e-tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--linha-forte)}
-.e-tl li{position:relative;padding:0 0 12px 12px}
-/* a bolinha é um <span> com nome (05/12/2026: title e aria-label dizem o que ela é), no lugar do ::before */
-.e-tl-p{position:absolute;left:-19px;top:5px;width:8px;height:8px;border-radius:50%;
-  background:var(--superficie);border:2px solid var(--mudo)}
-.e-tl li.e-tl--robo .e-tl-p{border-color:var(--info)}
-.e-tl li.e-tl--os .e-tl-p{border-color:var(--verde)}
-.e-tl li.e-tl--fim .e-tl-p{border-color:var(--ok);background:var(--ok)}
-.e-tl li.e-tl--volta .e-tl-p{border-color:var(--severo);background:var(--severo)}
-.e-tl li.e-tl--dem .e-tl-p{border-color:var(--alerta)}
-/* a data na frente (05/12/2026): "DD/MM HH:MM · quem · o que fez"; na OS do Fracttal, "· OS N · título" e o status à
-   direita em pouco contraste, que desce para baixo quando não cabe (e sempre na tela estreita) */
-.e-tl-q{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;font-size:11.5px;
-  color:var(--mudo)}
-.e-tl-o{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;color:var(--tinta-2)}
-.e-tl-q b{color:var(--tinta);font-weight:600}
-.e-tl-st{flex:0 0 auto;color:var(--mudo);font-size:11px}
-.e-tl-x{font-size:13px;color:var(--tinta);margin-top:1px;overflow-wrap:anywhere;white-space:pre-wrap}
-@media (max-width:480px){.e-tl-st{flex-basis:100%}}
+/* a linha do tempo no estilo A, "Uma linha por OS" (Levi, 06/12/2026: "faz do jeito A"; na Timon 100 eram 10 linhas
+   para 5 OS e bolinhas coloridas que não diziam nada): sem trilho e sem bolinhas, um nível de superfície. O cabeçalho é
+   "Ciclo N" com a data em tom baixo (o ciclo 0, "Histórico no Fracttal"); o ciclo passado com o nome mais apagado; o
+   "Voltou em" na cor da volta */
+.e-ciclo{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:18px 0 2px}
+.e-ciclo b{font:600 13.5px/20px var(--font-sans);color:var(--tinta)}
+.e-ciclo span{font-size:12px;color:var(--mudo)}
+.e-ciclo--antigo b{color:var(--tinta-2)}
+.e-voltou{display:flex;align-items:center;gap:6px;margin:2px 0 6px;font-size:12px;font-weight:600;color:var(--severo)}
+/* cada passo numa grade de três colunas: a data (ou o nº da OS) em mono na 1ª, o que aconteceu na 2ª e o selo do status
+   da OS na 3ª. A data de outro ano quebra a hora para baixo dentro da coluna ("19/12/2025" cabe nos 84 px) */
+.e-tl{list-style:none;margin:0;padding:0}
+.e-tl>li{display:grid;grid-template-columns:84px minmax(0,1fr) auto;column-gap:12px;padding:10px 0;
+  border-top:1px solid var(--linha)}
+.e-tl-q{grid-column:1;grid-row:1 / span 2;align-self:start;font:500 11.5px/20px var(--font-mono);color:var(--mudo)}
+.e-tl-o{grid-column:2 / -1;margin:0;font-size:13px;line-height:20px;color:var(--tinta-2);overflow-wrap:anywhere}
+.e-tl-o b{color:var(--tinta);font-weight:600}
+.e-tl-x{grid-column:2 / -1;margin:2px 0 0;font-size:13px;line-height:20px;color:var(--tinta);overflow-wrap:anywhere;
+  white-space:pre-wrap}
+/* a linha da OS: o nº como na lista "OS do caso"; o título quebra sozinho, sem empurrar o selo do canto */
+.e-tl-num{grid-column:1;grid-row:1;font:600 12.5px/20px var(--font-mono);color:var(--tinta);white-space:nowrap}
+.e-tl-t{grid-column:2;grid-row:1;margin:0;font-size:13px;line-height:20px;color:var(--tinta);overflow-wrap:anywhere;
+  text-wrap:pretty}
+.e-tl-os>.q-st{grid-column:3;grid-row:1;align-self:start;margin-top:2px}
+.e-tl-sub{grid-column:2 / -1;margin:1px 0 0;font-size:12px;color:var(--mudo)}
+/* o fio: a abertura numa ponta, o fim na outra e a duração no meio, como a cota de um desenho técnico, na cor do status
+   (o traço a meia força); a aberta tracejada até "hoje"; com uma ponta só, a frase, sem traço */
+.e-fio{grid-column:2 / -1;display:flex;align-items:center;gap:8px;margin:6px 0 0;font:500 11.5px/16px var(--font-mono);
+  color:var(--tinta-2);--fio-cor:var(--mudo)}
+.e-fio>span,.e-fio b{white-space:nowrap}
+.e-fio i{position:relative;flex:1 1 0;min-width:14px;height:0;border-top:1px solid var(--fio-cor);opacity:.6}
+.e-fio i:first-of-type::before,.e-fio i:last-of-type::after{content:"";position:absolute;top:-4px;height:7px;
+  border-left:1px solid var(--fio-cor)}
+.e-fio i:first-of-type::before{left:0}
+.e-fio i:last-of-type::after{right:0}
+.e-fio b{font:600 11.5px/16px var(--font-sans);color:var(--tinta)}
+.e-fio--ok{--fio-cor:var(--ok)}
+.e-fio--info{--fio-cor:var(--info)}
+.e-fio--aberta i{border-top-style:dashed}
+.e-fio--aberta i:last-of-type::after{display:none}
+.e-fio-hoje{font-family:var(--font-sans);color:var(--info)}
+.e-fio--so{color:var(--mudo)}
+/* na tela estreita (a gaveta a 375 px): a coluna da data um pouco menor; na OS, o nº e o selo na mesma linha e o
+   título, a filha e o fio com a largura toda (como o painel A a 375 px) */
+@media (max-width:480px){
+  .e-tl>li{grid-template-columns:80px minmax(0,1fr) auto}
+  .e-tl>li.e-tl-os{grid-template-columns:minmax(0,1fr) auto}
+  .e-tl-os>.q-st{grid-column:2}
+  .e-tl-os .e-tl-t{grid-column:1 / -1;grid-row:2;margin-top:2px}
+  .e-tl-os .e-tl-sub,.e-tl-os .e-fio{grid-column:1 / -1}
+}
 /* o comentário e os campos (os da gaveta e os das janelas) */
 .e-comentar{display:grid;gap:8px;margin:6px 0 10px;padding-bottom:12px;border-bottom:1px solid var(--linha)}
 .e-comentar .e-campo[hidden]{display:none}

@@ -24,7 +24,7 @@ import threading
 import time
 from datetime import date, datetime, timedelta, timezone
 
-from .casos import _folio, _inteiro
+from .casos import _folio, _hora as _hora_br, _inteiro, _so_o_dia
 from .diagnosticos import SEM_NOME
 from .fluxo import NOME
 
@@ -33,7 +33,9 @@ PRAZO_S = 8
 FONTES = ("comentarios_os", "marcas", "avulsos", "demandas")
 NOME_DA_FONTE = {"comentarios_os": "os comentários das OS", "marcas": "as marcações das OS",
                  "avulsos": "os comentários avulsos da usina", "demandas": "as demandas da Caixa de entrada"}
-ANTES = "Antes dos casos"
+# o bloco do que veio antes do 1º ciclo (Levi, 06/12/2026, estilo A: era "Antes dos casos"; é o histórico da usina no
+# Fracttal, com "antes do caso · N OS" ao lado)
+HISTORICO = "Histórico no Fracttal"
 _MIN = datetime.min.replace(tzinfo=timezone.utc)
 
 
@@ -205,28 +207,34 @@ def erros(f: dict) -> dict[str, str]:
 
 
 # ── a montagem por ciclo ──────────────────────────────────────────────────────────────────────────────────────────────
+def _br(d: datetime) -> datetime:
+    return d.astimezone(BRT) if d.tzinfo else d
+
+
 def _dia_txt(d: datetime, hoje: date) -> str:
     """O dia de Brasília, com o ano só quando é de outro ano que o de hoje: a régua ÚNICA das datas da linha do tempo (o
-    passo e o cabeçalho do ciclo). Levi, 06/12/2026: a Timon 100 abriu em 19/12/2025 e o cabeçalho dizia "Ciclo 1 ·
-    aberto em 19/12", que parece uma data no futuro; o passo do mesmo dia já dizia "19/12/2025"."""
-    b = d.astimezone(BRT) if d.tzinfo else d
+    passo, o cabeçalho do ciclo e o fio da OS) e do "Resolvido em" do cartão e da gaveta (`vista._dd_mm`). Levi,
+    06/12/2026: a Timon 100 abriu em 19/12/2025 e o cabeçalho dizia "Ciclo 1 · aberto em 19/12", que parece uma data no
+    futuro; o passo do mesmo dia já dizia "19/12/2025"."""
+    b = _br(d)
     return b.strftime("%d/%m") if b.year == hoje.year else b.strftime("%d/%m/%Y")
 
 
 def _quando_txt(d: datetime, hoje: date) -> str:
-    b = d.astimezone(BRT) if d.tzinfo else d
+    b = _br(d)
     return f"{_dia_txt(b, hoje)} {b:%H:%M}"
 
 
-def _rotulo(cic, hoje: date) -> str:
+def _cabecalho(cic, hoje: date) -> tuple[str, str]:
+    """("Ciclo N", a data em tom baixo ao lado). Estilo A (Levi, 06/12/2026): o nome em destaque e a data apagada."""
     if cic.estado == "res":
         fim = _dia_txt(cic.resolvido_em or cic.mudou_em, hoje)
         if cic.resolvido_por == "migracao":
-            return f"Ciclo {cic.n} · resolvido em {fim}, antes dos casos"
-        return f"Ciclo {cic.n} · {_dia_txt(cic.aberto_em, hoje)} a {fim}"
+            return f"Ciclo {cic.n}", f"resolvido em {fim}, antes dos casos"
+        return f"Ciclo {cic.n}", f"{_dia_txt(cic.aberto_em, hoje)} a {fim}"
     if cic.estado == "des":
-        return f"Ciclo {cic.n} · {_dia_txt(cic.aberto_em, hoje)} a {_dia_txt(cic.mudou_em, hoje)}"
-    return f"Ciclo {cic.n} · aberto em {_dia_txt(cic.aberto_em, hoje)}"
+        return f"Ciclo {cic.n}", f"{_dia_txt(cic.aberto_em, hoje)} a {_dia_txt(cic.mudou_em, hoje)}"
+    return f"Ciclo {cic.n}", f"aberto em {_dia_txt(cic.aberto_em, hoje)}"
 
 
 _QUEM_DA_ORIGEM = {"robo": "Robô", "conferencia": "Conferência"}
@@ -240,76 +248,150 @@ def _da_virada(p: dict) -> bool:
     return p["tipo"] not in _DO_FRACTTAL and str((p.get("linha") or {}).get("origem") or "") == "migracao"
 
 
-def _do_livro(p: dict, textos: dict, diagnosticos: dict) -> tuple[str, str, str]:
-    """(o título, quem, o texto) de um passo do livro dos casos. `diagnosticos`: o catálogo ({id: nome})."""
+def _do_livro(p: dict, textos: dict, diagnosticos: dict) -> tuple[str, str, str, list[str]]:
+    """(o que fez, quem, o texto, os destaques) de um passo do livro dos casos. `diagnosticos`: o catálogo ({id: nome}).
+    Estilo A (Levi, 06/12/2026, "faz do jeito A"): a linha é "<quem> <verbo> ..." e o texto embaixo; os `destaques` são
+    os trechos do "o que fez" que a página põe em negrito (os estados do moveu, o nome do diagnóstico)."""
     e, t, f = p["linha"], p["tipo"], p["os"]
     aberto = textos.get(str(e.get("id") or "").strip()) or {}
     quem = str((aberto.get("quem") or {}).get("nome") or "").strip() or \
         _QUEM_DA_ORIGEM.get(str(e.get("origem") or ""), "alguém")
     modo, de, para = str(e.get("modo") or ""), str(e.get("estado_de") or ""), str(e.get("estado_para") or "")
+    texto, destaques = str(aberto.get("texto") or "").strip(), []
     if t == "confirmado":
         titulo = {"abrir": "confirmou o problema (a OS pai abre no Criar OS)",
                   "ligar": f"confirmou o problema com a OS {f}"}.get(modo, "confirmou o problema, sem OS")
     elif t == "os_ligada":
         titulo = f"ligou a OS {f} ao caso"
     elif t == "movido":
-        titulo = f"moveu de {NOME.get(de, de)} para {NOME.get(para, para)}"
+        destaques = [NOME.get(de, de), NOME.get(para, para)]
+        titulo = f"moveu o caso de {destaques[0]} para {destaques[1]}"
     elif t == "diagnostico":
-        titulo = "diagnóstico: " + (diagnosticos.get(_inteiro(e.get("diagnostico_id"))) or SEM_NOME)
+        destaques = [diagnosticos.get(_inteiro(e.get("diagnostico_id"))) or SEM_NOME]
+        titulo = f"definiu o diagnóstico {destaques[0]}"
     elif t == "etm_escolhida":
         titulo = f"escolheu a ETM {str(e.get('etm_codigo') or '').strip()}"
     elif t == "problema":
-        # o texto vai no título, uma linha só (até 120 caracteres): embaixo ficaria repetido; a cifra que não abriu
-        # não inventa texto
-        texto = str(aberto.get("texto") or "").strip()
-        return (f"mudou o problema para: {texto}" if texto else "mudou o problema"), quem, ""
+        # o texto embaixo, como no painel A ("mudou o problema para" / o texto); a cifra que não abriu não inventa texto
+        titulo = "mudou o problema para" if texto else "mudou o problema"
     else:
         titulo = {"apontado": "apontou o problema", "os_desligada": f"desligou a OS {f} do caso",
                   "comentario": "comentou no caso", "resolvido": "resolveu o caso", "reaberto": "reabriu o caso",
-                  "sugerido": "o robô sugeriu o caso", "sinal": "sinal do robô", "descartado": "descartou o caso",
-                  "conferencia_reprovou": "a conferência reprovou"}.get(t, t)
-    return titulo, quem, str(aberto.get("texto") or "").strip()
-
-
-def _do_fracttal(p: dict) -> tuple[str, str, str]:
-    """(o título da OS, o status, o texto) do passo do Fracttal. Levi, 05/12/2026 (rodada 2): a linha é "DD/MM HH:MM ·
-    OS N · <título da OS>" com o status ("criada", "concluída", "cancelada", "criada às HH:MM e cancelada", "filha
-    criada") à direita, e o "Fracttal" saiu do "quem": o status já diz de onde veio."""
-    o, t = p["linha"], p["tipo"]
-    titulo_os = str(o.get("titulo") or "").strip() or "Sem o título na cópia do Fracttal"
-    if t == "filha_criada":
-        return titulo_os, "filha criada", f"Filha da OS {p['pai']}" if p.get("pai") else ""
-    if t == "os_cancelada" and p.get("criada_em"):
-        c, x = (d.astimezone(BRT) if d.tzinfo else d for d in (p["criada_em"], p["quando"]))
-        quando = f"às {c:%H:%M}" if c.date() == x.date() else f"em {c:%d/%m}"
-        return titulo_os, f"criada {quando} e cancelada", ""
-    return titulo_os, {"os_criada": "criada", "os_concluida": "concluída", "os_cancelada": "cancelada"}[t], ""
-
-
-def _antes_enxuto(antes: list[dict]) -> list[dict]:
-    """O ciclo 0 com a OS criada e cancelada numa linha só: o passo da cancelada leva a hora da criada (`criada_em`) e o da
-    criada sai. Levi, 04/12/2026, na gaveta da Marialva: três OS de teste abertas e canceladas no Fracttal em 24/06
-    ("ACONTECE ISSO ISSO ISSO" no título) ocupavam seis linhas; ele escolheu juntar, não esconder (a história fica
-    inteira). Só no "Antes dos casos": dentro de um ciclo, a OS cancelada é passo do caso."""
-    canceladas = {p["os"] for p in antes if p["tipo"] == "os_cancelada" and p.get("os")}
-    criadas = {p["os"]: p["quando"] for p in antes if p["tipo"] == "os_criada" and p.get("os") in canceladas}
-    out = []
-    for p in antes:
-        if p["tipo"] == "os_criada" and p.get("os") in criadas:
-            continue
-        out.append({**p, "criada_em": criadas[p["os"]]} if p["tipo"] == "os_cancelada" and p.get("os") in criadas
-                   else p)
-    return out
+                  "sugerido": "sugeriu o caso", "sinal": "sinalizou o caso", "descartado": "descartou o caso",
+                  "conferencia_reprovou": "reprovou o caso"}.get(t, t)
+    return titulo, quem, texto, destaques
 
 
 def _passo(p: dict, textos: dict, hoje: date, diagnosticos: dict) -> dict:
-    status = ""
-    if p["tipo"] in _DO_FRACTTAL:
-        (titulo, status, texto), quem = _do_fracttal(p), ""
-    else:
-        titulo, quem, texto = _do_livro(p, textos, diagnosticos)
+    titulo, quem, texto, destaques = _do_livro(p, textos, diagnosticos)
     return {"iso": p["quando"].isoformat(), "quando": _quando_txt(p["quando"], hoje), "tipo": p["tipo"],
-            "titulo": titulo, "quem": quem, "texto": texto, "status": status, "os": p["os"] or "", "url": ""}
+            "titulo": titulo, "quem": quem, "texto": texto, "status": "", "os": p["os"] or "", "url": "",
+            "destaques": destaques}
+
+
+# ── a OS do Fracttal: uma linha por OS em cada bloco (estilo A, Levi, 06/12/2026) ────────────────────────────────────
+_FIM_DO_STATUS = {"Concluída": "concluida", "Cancelada": "cancelada"}     # o `casos.CONCLUIDA`/`CANCELADA`
+_FIM_DO_PASSO = {"os_concluida": "concluida", "os_cancelada": "cancelada"}
+
+
+def _dias_txt(n: int) -> str:
+    return "1 dia" if n == 1 else f"{n} dias"
+
+
+def _duracao(a: datetime, b: datetime, so_o_dia: bool = False) -> str:
+    """O tempo do meio do fio: minutos abaixo de 1 h ("2 min"), horas abaixo de 1 dia, arredondadas ("3 h"), e dias de
+    calendário de Brasília a partir de 1 dia ("7 dias", a mesma conta do "Aberto há" do cartão). O fim só com o dia (o
+    `fim_iso` sem a hora) só sabe dias; o fim antes do começo é dado torto, e não se inventa um tempo."""
+    if so_o_dia:
+        n = (_br(b).date() - _br(a).date()).days
+        return _dias_txt(n) if n >= 1 else ""
+    s = (b - a).total_seconds()
+    if s < 0:
+        return ""
+    if s < 60:
+        return "menos de 1 min"
+    if s < 3600:
+        return f"{int(s // 60)} min"
+    if s < 86400:
+        return f"{max(1, int(s / 3600 + 0.5))} h"
+    return _dias_txt((_br(b).date() - _br(a).date()).days)
+
+
+def _fim_da_os(o: dict) -> tuple[datetime | None, bool]:
+    """(o fim da OS, se é só o dia). A regra do `casos._quando_fim` SEM o último recurso dele: o `fim_iso` da cópia é só o
+    DIA, e a `atividade_iso` do mesmo dia dá a hora; sem `fim_iso`, a `atividade_iso`. Sem nenhum dos dois o fim fica sem
+    hora: a dobra põe a conclusão na hora da criada (precisa de uma ordem), mas no fio isso seria um "0 min" inventado."""
+    fim, ativ = _hora_br(o.get("fim_iso"), BRT), _hora_br(o.get("atividade_iso"), BRT)
+    if fim and _so_o_dia(o.get("fim_iso")):
+        if ativ and _br(ativ).date() == fim.date():
+            return ativ, False
+        return fim, True
+    return (fim or ativ), False
+
+
+def _linha_da_os(folio: str, ps: list[dict], oss: dict, hoje: date, agora: datetime) -> dict:
+    """A linha de UMA OS num bloco: os passos do Fracttal dela ali (criada, concluída, cancelada, filha criada) viram um.
+    Levi, 06/12/2026 ("faz do jeito A"): na gaveta da Timon 100 eram 10 linhas para 5 OS, a criada e a concluída de cada
+    uma longe uma da outra. A linha fica na hora do 1º passo dela no bloco; o título e o status ATUAL vêm da cópia da OS
+    (o `oss` do retrato, o mesmo da lista "OS do caso"; sem ela, a linha que o passo carregou); o fio vai da abertura ao
+    fim, com a duração no meio: a aberta até "hoje" com a idade, a cancelada até o cancelamento. A abertura vem da cópia
+    (o bloco que só tem a conclusão mostra o fio inteiro), senão do passo de criada do bloco. Sem hora de um lado, só o
+    outro: sem dado não se inventa."""
+    primeiro = ps[0]
+    o = (oss or {}).get(folio) or primeiro.get("linha") or {}
+    status = str(o.get("status") or "").strip()
+    abriu = _hora_br(o.get("criada_iso"), BRT) or next(
+        (x["quando"] for x in ps if x["tipo"] in ("os_criada", "filha_criada")), None)
+    fim_tipo = _FIM_DO_STATUS.get(status) or ("aberta" if status else next(
+        (_FIM_DO_PASSO[x["tipo"]] for x in ps if x["tipo"] in _FIM_DO_PASSO), ""))
+    fim, so_o_dia = _fim_da_os(o) if fim_tipo in ("concluida", "cancelada") else (None, False)
+    if fim is None:
+        fim_em = ""
+    elif so_o_dia:
+        fim_em = _dia_txt(fim, hoje)
+    elif abriu and _br(fim).date() == _br(abriu).date():
+        fim_em = f"{_br(fim):%H:%M}"
+    else:
+        fim_em = _quando_txt(fim, hoje)
+    if abriu and fim:
+        duracao = _duracao(abriu, fim, so_o_dia)
+    elif abriu and fim_tipo == "aberta":
+        duracao = _duracao(abriu, agora)
+    else:
+        duracao = ""
+    # a frase inteira do fio, com as datas com o ano: o `title` (e o que o leitor de tela lê junto com as pontas)
+    partes = [f"criada em {_br(abriu):%d/%m/%Y %H:%M}"] if abriu else []
+    if fim:
+        verbo = "concluída" if fim_tipo == "concluida" else "cancelada"
+        partes.append(f"{verbo} em {_br(fim):%d/%m/%Y}" + ("" if so_o_dia else f" {_br(fim):%H:%M}") +
+                      (f" ({duracao})" if abriu and duracao else ""))
+    elif abriu and fim_tipo == "aberta":
+        partes.append(f"aberta há {duracao}" if duracao else "aberta")
+    fio = "; ".join(partes)
+    titulo = str(o.get("titulo") or "").strip() or str((primeiro.get("linha") or {}).get("titulo") or "").strip()
+    return {"iso": primeiro["quando"].isoformat(), "quando": _quando_txt(primeiro["quando"], hoje), "tipo": "os",
+            "titulo": titulo or "Sem o título na cópia do Fracttal", "quem": "", "texto": "", "status": status,
+            "os": folio, "url": "", "destaques": [],
+            "filha_de": next((x["pai"] for x in ps if x["tipo"] == "filha_criada" and x.get("pai")), ""),
+            "abriu_em": _quando_txt(abriu, hoje) if abriu else "", "fim_em": fim_em, "fim_tipo": fim_tipo,
+            "duracao": duracao, "fio": fio[:1].upper() + fio[1:]}
+
+
+def _bloco(passos: list[dict], textos: dict, hoje: date, agora: datetime, diagnosticos: dict,
+           oss: dict) -> list[tuple]:
+    """(hora, ordem, passo) de um bloco: os passos das pessoas um a um (menos os da virada) e uma linha por OS do
+    Fracttal, na hora do 1º passo dela no bloco."""
+    out, por_os = [], {}
+    for p in passos:
+        if p["tipo"] in _DO_FRACTTAL:
+            por_os.setdefault(p.get("os") or f"#{p['ordem']}", []).append(p)
+        elif not _da_virada(p):
+            out.append((p["quando"], p["ordem"], _passo(p, textos, hoje, diagnosticos)))
+    for f, ps in por_os.items():
+        ps.sort(key=lambda x: (x["quando"], x["ordem"]))
+        out.append((ps[0]["quando"], ps[0]["ordem"],
+                    _linha_da_os("" if f.startswith("#") else f, ps, oss, hoje, agora)))
+    return out
 
 
 def _de_fora(f: dict, hoje: date) -> list[dict]:
@@ -319,49 +401,59 @@ def _de_fora(f: dict, hoje: date) -> list[dict]:
     def poe(q, tipo, titulo, quem, texto, os_="", url=""):
         if q is not None:
             out.append({"_q": q, "iso": q.isoformat(), "quando": _quando_txt(q, hoje), "tipo": tipo, "titulo": titulo,
-                        "quem": quem, "texto": texto, "status": "", "os": os_, "url": url})
+                        "quem": quem, "texto": texto, "status": "", "os": os_, "url": url, "destaques": []})
     for c in f.get("comentarios_os") or []:
         titulo = f"finalizou a OS {c['os']} pela Performance" if c.get("fim") else f"comentou na OS {c['os']}"
         poe(c.get("quando"), "comentario_os", titulo, c["nome"], c["texto"], c["os"])
     for m in f.get("marcas") or []:
-        poe(m.get("quando"), "marca", f"OS {m['os']}: {m['rotulo']}", m["nome"], "", m["os"])
+        poe(m.get("quando"), "marca", f"marcou a OS {m['os']}: {m['rotulo']}", m["nome"], "", m["os"])
     for a in f.get("avulsos") or []:
         poe(a.get("quando"), "avulso", "comentou na usina (sem OS)", a["nome"], a["texto"])
     for d in f.get("demandas") or []:
         texto = " · ".join(x for x in (d.get("tema"), d.get("situacao"), d.get("ultimo")) if x)
-        poe(d.get("quando"), "demanda", f"demanda para {d.get('para') or 'alguém'}: {d.get('titulo') or ''}",
+        poe(d.get("quando"), "demanda", f"mandou uma demanda para {d.get('para') or 'alguém'}: {d.get('titulo') or ''}",
             d.get("de") or "alguém", texto, d.get("os") or "", d.get("caixa") or "")
     return out
 
 
-def montar(caso, fontes: dict, textos: dict, hoje: date | None = None, diagnosticos: dict | None = None) -> list[dict]:
-    """Os blocos da linha do tempo, o ciclo mais novo primeiro e o ciclo 0 ("Antes dos casos") no fim, só se tem passo:
-    `{"ciclo", "rotulo", "voltou_em" (o dia em que o caso voltou, do ciclo 2 em diante), "passos"}`; em cada bloco o passo
-    mais novo primeiro: `{"iso", "quando", "tipo", "titulo", "quem", "texto", "status", "os", "url"}` (`url`: o link da
-    demanda na Caixa de entrada; `status`: só no passo da OS do Fracttal, que leva o título da OS em `titulo` e nenhum
-    `quem`). Os passos da virada (origem "migracao") não entram (Levi, 05/12/2026). Os passos do caso ficam no ciclo em
-    que a dobra os pôs; os de fora entram no ciclo cujo 1º passo veio antes deles (o que é de antes do 1º ciclo vai ao
-    ciclo 0). `diagnosticos`: o catálogo do retrato ({id: nome}); sem ele, os 4 do app de ETM."""
+def montar(caso, fontes: dict, textos: dict, hoje: date | None = None, diagnosticos: dict | None = None, *,
+           oss: dict | None = None, agora: datetime | None = None) -> list[dict]:
+    """Os blocos da linha do tempo, o ciclo mais novo primeiro e o ciclo 0 ("Histórico no Fracttal") no fim, só se tem
+    passo: `{"ciclo", "nome" ("Ciclo N"), "sub" (a data, em tom baixo), "voltou_em" (o dia em que o caso voltou, do ciclo
+    2 em diante), "passos"}`; em cada bloco o passo mais novo primeiro.
+
+    O passo de uma pessoa (ou de uma fonte): `{"iso", "quando", "tipo", "titulo" (o que fez), "quem", "texto",
+    "destaques", "status": "", "os", "url"}` (`url`: o link da demanda na Caixa de entrada). A OS do Fracttal é UMA linha
+    por bloco (`tipo` "os", `_linha_da_os`): `{"os", "titulo", "status" (o atual, da cópia), "filha_de", "abriu_em",
+    "fim_em", "fim_tipo" ("concluida", "cancelada", "aberta" ou ""), "duracao", "fio" (a frase inteira)}` além dos
+    campos de sempre. Os passos da virada (origem "migracao") não entram (Levi, 05/12/2026). Os passos do caso ficam no
+    ciclo em que a dobra os pôs; os de fora entram no ciclo cujo 1º passo veio antes deles (o que é de antes do 1º ciclo
+    vai ao ciclo 0). `diagnosticos`: o catálogo do retrato ({id: nome}); sem ele, os 4 do app de ETM. `oss`: as OS do
+    retrato (folio → a OS); `agora`: a hora da idade da OS aberta."""
     from .diagnosticos import catalogo
-    hoje = hoje or datetime.now(BRT).date()
+    agora = agora or datetime.now(BRT)
+    hoje = hoje or _br(agora).date()
     diagnosticos = diagnosticos if diagnosticos is not None else catalogo([])
     inicios = [c.passos[0]["quando"] if c.passos else c.aberto_em for c in caso.ciclos]
     # o 1º passo de cada ciclo (a virada inclusive) diz onde entra o que vem de fora; desenhar, a virada não se desenha
-    blocos = {0: [(p["quando"], p["ordem"], _passo(p, textos, hoje, diagnosticos)) for p in _antes_enxuto(caso.antes)
-                  if not _da_virada(p)]}
+    blocos = {0: _bloco(caso.antes, textos, hoje, agora, diagnosticos, oss)}
     for c in caso.ciclos:
-        blocos[c.n] = [(p["quando"], p["ordem"], _passo(p, textos, hoje, diagnosticos)) for p in c.passos
-                       if not _da_virada(p)]
+        blocos[c.n] = _bloco(c.passos, textos, hoje, agora, diagnosticos, oss)
     for i, x in enumerate(_de_fora(fontes or {}, hoje)):
         q = x.pop("_q")
         n = next((c.n for c, ini in zip(reversed(caso.ciclos), reversed(inicios)) if ini <= q), 0)
         blocos[n].append((q, 10 ** 9 + i, x))         # o de fora, no mesmo minuto, depois do passo do caso
+
+    def em_ordem(n):
+        return [x for _q, _o, x in sorted(blocos[n], key=lambda t: (t[0], t[1]), reverse=True)]
     out = []
     for c in reversed(caso.ciclos):
-        out.append({"ciclo": c.n, "rotulo": _rotulo(c, hoje),
-                    "voltou_em": _dia_txt(c.aberto_em, hoje) if c.n >= 2 else None,
-                    "passos": [x for _q, _o, x in sorted(blocos[c.n], key=lambda t: (t[0], t[1]), reverse=True)]})
+        nome, sub = _cabecalho(c, hoje)
+        out.append({"ciclo": c.n, "nome": nome, "sub": sub,
+                    "voltou_em": _dia_txt(c.aberto_em, hoje) if c.n >= 2 else None, "passos": em_ordem(c.n)})
     if blocos[0]:
-        out.append({"ciclo": 0, "rotulo": ANTES, "voltou_em": None,
-                    "passos": [x for _q, _o, x in sorted(blocos[0], key=lambda t: (t[0], t[1]), reverse=True)]})
+        passos = em_ordem(0)
+        n_os = sum(1 for x in passos if x["tipo"] == "os")
+        out.append({"ciclo": 0, "nome": HISTORICO, "sub": "antes do caso" + (f" · {n_os} OS" if n_os else ""),
+                    "voltou_em": None, "passos": passos})
     return out

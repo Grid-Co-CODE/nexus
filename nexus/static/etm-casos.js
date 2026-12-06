@@ -98,23 +98,11 @@
   // ── o desenho da gaveta (texto HTML, puro) ─────────────────────────────────────────────────────────────────────────
   var ORDEM_FATOS = ["Estado", "ETM", "OS", "Responsável", "Aberto há", "Resolvido em"];
   var TOM_DO_SINAL = { crit: 1, sev: 1, ale: 1, info: 1, ok: 1, des: 1 };
-  // o ponto de cada passo na linha do tempo (as cores do mockup): a OS (verde, vazado), o fim (verde cheio), a volta
-  // (laranja), a demanda (amarelo) e o robô (azul); o resto, o ponto neutro
-  var PONTO = { os_criada: "os", filha_criada: "os", os_ligada: "os", os_concluida: "fim", os_cancelada: "fim",
-    resolvido: "fim", reaberto: "volta", demanda: "dem", sugerido: "robo", sinal: "robo", migracao: "robo" };
-  /* O nome de cada bolinha (Levi, 05/12/2026: as bolinhas coloridas não diziam o que eram): o `title` e o `aria-label`
-     do ponto, pelo tipo do passo, o mesmo que dá a cor. */
-  var NOME_DO_PONTO = { os_criada: "OS criada", os_concluida: "OS concluída", os_cancelada: "OS cancelada",
-    filha_criada: "OS filha criada", comentario: "Comentário", comentario_os: "Comentário na OS", movido: "Mudança de estado",
-    diagnostico: "Diagnóstico", resolvido: "Caso resolvido", reaberto: "Caso reaberto", problema: "Problema editado",
-    demanda: "Demanda da Caixa de entrada", marca: "Marcação da OS", avulso: "Comentário na usina",
-    apontado: "Problema apontado", confirmado: "Problema confirmado", os_ligada: "OS ligada ao caso",
-    os_desligada: "OS desligada do caso", etm_escolhida: "ETM escolhida", sugerido: "Sugestão do robô",
-    sinal: "Sinal do robô", descartado: "Caso descartado", conferencia_reprovou: "Conferência reprovada" };
-  function nomeDoPonto(p) {
-    // a OS criada e cancelada (o "Antes dos casos" junta as duas numa linha) tem o seu nome
-    if (p.tipo === "os_cancelada" && /^criada/.test(p.status || "")) return "OS criada e cancelada";
-    return NOME_DO_PONTO[p.tipo] || "Passo do caso";
+  /* O tom do selo do status da OS: Concluída verde, Cancelada (ou sem leitura) cinza, o resto (Em Processo, Em
+     Verificação...) azul. Um só para a lista "OS do caso" e a linha da OS na linha do tempo (estilo A, Levi, 06/12/2026:
+     o mesmo selo e a mesma cor nos dois lugares). */
+  function tomDaOs(status) {
+    return status === "Concluída" ? "ok" : (status === "Cancelada" || !status) ? "des" : "info";
   }
 
   function tem(g, acao) { return (g.acoes || []).indexOf(acao) >= 0; }
@@ -170,8 +158,7 @@
      o "Desligar do caso" (rodada 2, 05/12/2026). Na linha ficam o Concluir no Fracttal e o Criar OS filha; a OS sem
      nenhum dos dois não leva a linha das ações (a linha vazia deixava um vão embaixo). */
   function htmlOs(o, g, filha) {
-    var st = o.status || "sem leitura";
-    var tom = o.status === "Concluída" ? "ok" : (o.status === "Cancelada" || !o.status) ? "des" : "info";
+    var st = o.status || "sem leitura", tom = tomDaOs(o.status);
     var acoes = [];
     var itens = ["<a href=\"" + esc(o.url) + "\"><i class=\"ph ph-arrow-square-out\" aria-hidden=\"true\"></i>Abrir a OS</a>"];
     if (!filha) {
@@ -260,28 +247,60 @@
       htmlProblema(g) + "<h3>OS do caso · " + n + "</h3>" + lista;
   }
 
-  /* A linha do tempo por ciclo, o mais novo em cima; o ciclo que voltou diz "Voltou em DD/MM"; o ciclo 0 é o de antes
-     dos casos. Cada passo começa pela data (Levi, 05/12/2026): o da OS do Fracttal é "DD/MM HH:MM · OS N · título", com
-     o status à direita em pouco contraste (embaixo, na tela estreita); os outros, "DD/MM HH:MM · quem · o que fez" e o
-     texto embaixo. A bolinha é um elemento com nome (o `::before` não leva `title`). */
+  /* A linha do tempo no estilo A, "Uma linha por OS" (Levi, 06/12/2026: "faz do jeito A"; na Timon 100 eram 10 linhas
+     para 5 OS, com bolinhas coloridas que não diziam nada). Sem trilho e sem bolinhas: cada bloco é uma lista simples. O
+     cabeçalho é "Ciclo N" com a data em tom baixo (o ciclo 0 é o "Histórico no Fracttal", "antes do caso · N OS"); o
+     ciclo que voltou diz "Voltou em DD/MM". O passo de uma pessoa tem a data na frente, numa coluna mono, e "<quem> <o
+     que fez>" com o texto embaixo; a OS do Fracttal é UMA linha (o servidor junta a criada, a concluída, a cancelada e
+     a filha criada dela no bloco): o nº na coluna da data, o título, o selo do status atual (as cores da lista "OS do
+     caso") e, embaixo, o fio da abertura ao fim com a duração no meio. A página só desenha: a conta é do servidor
+     (`linha_do_tempo._linha_da_os`). */
+  function realce(texto, destaques) {
+    // os trechos do servidor em negrito, na ordem, cada um depois do anterior (o texto já escapado)
+    var h = esc(texto), desde = 0;
+    (destaques || []).forEach(function (d) {
+      var e = esc(d), i = d ? h.indexOf(e, desde) : -1;
+      if (i < 0) return;
+      h = h.slice(0, i) + "<b>" + e + "</b>" + h.slice(i + e.length);
+      desde = i + e.length + 7;
+    });
+    return h;
+  }
+  function htmlFio(p, tom) {
+    var titulo = p.fio ? " title=\"" + esc(p.fio) + "\"" : "", aberta = p.fim_tipo === "aberta";
+    var traco = "<i aria-hidden=\"true\"></i>";
+    if (p.abriu_em && (p.fim_em || aberta)) {
+      return "<p class=\"e-fio e-fio--" + tom + (aberta ? " e-fio--aberta" : "") + "\"" + titulo + "><span>" +
+        esc(p.abriu_em) + "</span>" + traco + (p.duracao ? "<b>" + esc(p.duracao) + "</b>" + traco : "") +
+        (aberta ? "<span class=\"e-fio-hoje\">hoje</span>" : "<span>" + esc(p.fim_em) + "</span>") + "</p>";
+    }
+    // só uma ponta (a outra sem hora na cópia): a frase, sem fio; sem nenhuma, nada (sem dado não se inventa)
+    var so = p.abriu_em ? "criada em " + p.abriu_em : p.fim_em ?
+      (p.fim_tipo === "cancelada" ? "cancelada em " : "concluída em ") + p.fim_em : "";
+    return so ? "<p class=\"e-fio e-fio--so\"" + titulo + ">" + esc(so) + "</p>" : "";
+  }
   function htmlLinha(g) {
     var blocos = g.linha_do_tempo || [];
     if (!blocos.length) return "<p class=\"q-nota\">Nada na linha do tempo ainda.</p>";
     var atual = blocos[0].ciclo;
     return blocos.map(function (b) {
       var itens = (b.passos || []).map(function (p) {
-        var titulo = p.url ? link(p.titulo, p.url, "pcm-link") : esc(p.titulo), nome = esc(nomeDoPonto(p));
-        var quem = p.status ? "OS " + p.os : p.quem;
-        return "<li" + (PONTO[p.tipo] ? " class=\"e-tl--" + PONTO[p.tipo] + "\"" : "") + "><span class=\"e-tl-p\" " +
-          "role=\"img\" title=\"" + nome + "\" aria-label=\"" + nome + "\"></span><div class=\"e-tl-q\"><span class=\"e-tl-o\">" +
-          esc(p.quando) + (quem ? " · <b>" + esc(quem) + "</b>" : "") + " · " + titulo + "</span>" +
-          (p.status ? "<span class=\"e-tl-st\">" + esc(p.status) + "</span>" : "") + "</div>" +
-          (p.texto ? "<div class=\"e-tl-x\">" + esc(p.texto) + "</div>" : "") + "</li>";
+        if (p.tipo === "os") {
+          var tom = tomDaOs(p.status);
+          return "<li class=\"e-tl-os\"><span class=\"e-tl-num\">OS " + esc(p.os) + "</span><p class=\"e-tl-t\">" +
+            esc(p.titulo) + "</p><span class=\"q-st q-st--" + tom + "\">" + esc(p.status || "sem leitura") + "</span>" +
+            (p.filha_de ? "<p class=\"e-tl-sub\">OS filha da " + esc(p.filha_de) + "</p>" : "") + htmlFio(p, tom) + "</li>";
+        }
+        var titulo = p.url ? link(p.titulo, p.url, "pcm-link") : realce(p.titulo, p.destaques);
+        return "<li><time class=\"e-tl-q\" datetime=\"" + esc(p.iso) + "\">" + esc(p.quando) + "</time><p class=\"e-tl-o\">" +
+          (p.quem ? "<b>" + esc(p.quem) + "</b> " : "") + titulo + "</p>" +
+          (p.texto ? "<p class=\"e-tl-x\">" + esc(p.texto) + "</p>" : "") + "</li>";
       }).join("");
-      return "<div class=\"e-ciclo" + (b.ciclo !== atual ? " e-ciclo--antigo" : "") + "\">" + esc(b.rotulo) + "</div>" +
+      return "<div class=\"e-ciclo" + (b.ciclo !== atual ? " e-ciclo--antigo" : "") + "\"><b>" + esc(b.nome) + "</b>" +
+        (b.sub ? "<span>" + esc(b.sub) + "</span>" : "") + "</div>" +
         (b.voltou_em ? "<p class=\"e-voltou\"><i class=\"ph ph-arrow-counter-clockwise\" aria-hidden=\"true\"></i>Voltou em " +
           esc(b.voltou_em) + "</p>" : "") +
-        (itens ? "<ul class=\"e-tl\">" + itens + "</ul>" : "<p class=\"q-nota\">Nada neste ciclo.</p>");
+        (itens ? "<ol class=\"e-tl\">" + itens + "</ol>" : "<p class=\"q-nota\">Nada neste ciclo.</p>");
     }).join("");
   }
 
@@ -360,7 +379,7 @@
     soltar: soltar, destinos: destinos, avisoMovido: avisoMovido, esc: esc, htmlGaveta: htmlGaveta, htmlLinha: htmlLinha,
     NOME: NOME, lerResposta: lerResposta, pedidoDoDiagnostico: pedidoDoDiagnostico, dadosDoResolver: dadosDoResolver,
     chaveDoDiagnostico: chave, diagnosticoDaJanela: diagnosticoDaJanela,
-    dadosDoProblema: dadosDoProblema, nomeDoPonto: nomeDoPonto, ladoDoMenu: ladoDoMenu };
+    dadosDoProblema: dadosDoProblema, tomDaOs: tomDaOs, ladoDoMenu: ladoDoMenu };
 
   // ── na página ──────────────────────────────────────────────────────────────────────────────────────────────────────
   if (typeof document === "undefined" || typeof location === "undefined" || typeof history === "undefined") return;

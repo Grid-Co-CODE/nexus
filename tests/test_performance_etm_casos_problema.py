@@ -1,7 +1,8 @@
 """O problema escrito do caso de ETM (Levi, 05/12/2026, rodada 2 da gaveta: "O problema" mostrava o título da OS, "Teste
 dos sensores...", que não é o problema). Quem age no caso escreve o problema (lápis, campo de uma linha, Salvar/Cancelar);
 o evento novo `problema` vai ao livro dos casos com o texto só cifrado, e o texto escrito vale no lugar do derivado na
-gaveta, no cartão do Quadro e na Lista. Na linha do tempo: "mudou o problema para: <texto>".
+gaveta, no cartão do Quadro e na Lista. Na linha do tempo: "<quem> mudou o problema para" com o texto embaixo (o
+estilo A, Levi, 06/12/2026).
 
 Banco de mentira (`pg_falso`), as cópias do Fracttal dubladas (o `_dublar` das ações) e o cadastro de mentira da tela.
 Nenhuma usina, cliente ou pessoa real."""
@@ -112,7 +113,7 @@ def test_a_gaveta_mostra_o_problema_escrito_no_lugar_do_titulo_da_os(mesa, clien
     assert (g["frase"], g["problema"], g["problema_escrito"]) == ("A ETM lê zero desde 01/12",) * 2 + (True,)
     passos = [p for b in g["linha_do_tempo"] for p in b["passos"] if p["tipo"] == "problema"]
     assert [(p["titulo"], p["quem"], p["texto"]) for p in passos] == [
-        ("mudou o problema para: A ETM lê zero desde 01/12", "Pessoa A", "")]
+        ("mudou o problema para", "Pessoa A", "A ETM lê zero desde 01/12")]
     # quem é de fora lê o problema, mas não ganha o lápis
     mesa["acesso"] = DE_FORA
     g = _gaveta(cliente, 1, quem=PESSOA_B)
@@ -147,7 +148,7 @@ def test_o_texto_perigoso_sai_escapado_na_gaveta_e_na_linha_do_tempo_no_node(mes
     assert 'data-problema-editar' in d["corpo"] and 'aria-label="Editar o problema"' in d["corpo"]
     assert "ph-pencil-simple" in d["corpo"] and 'maxlength="120"' in d["corpo"]
     assert 'value="' + ESCAPADO + '"' in d["corpo"]
-    assert "mudou o problema para: " + ESCAPADO in d["linha"]
+    assert "mudou o problema para</p><p class=\"e-tl-x\">" + ESCAPADO in d["linha"]
     g["acoes"] = ["comentar"]
     d = _no_node(script, json.dumps(g))
     assert "data-problema-editar" not in d["corpo"] and "maxlength" not in d["corpo"]

@@ -200,50 +200,23 @@ def test_linha_do_tempo_por_ciclo_com_o_ciclo_0(mesa, cliente, monkeypatch, app)
     g = _gaveta(cliente, 1).get_json()
     assert g["erros"] == {}
     blocos = g["linha_do_tempo"]
-    assert [(b["ciclo"], b["rotulo"], b["voltou_em"]) for b in blocos] == [
-        (2, "Ciclo 2 · aberto em 28/11", "28/11"), (1, "Ciclo 1 · 25/11 a 26/11", None), (0, "Antes dos casos", None)]
-    # o mais novo primeiro, em cada ciclo
-    # Levi, 05/12/2026 (rodada 2): o passo da OS do Fracttal é "data · OS N · título" com o status à direita; o
-    # "Fracttal" saiu do "quem" (o status já diz de onde veio)
+    assert [(b["ciclo"], b["nome"], b["sub"], b["voltou_em"]) for b in blocos] == [
+        (2, "Ciclo 2", "aberto em 28/11", "28/11"), (1, "Ciclo 1", "25/11 a 26/11", None),
+        (0, "Histórico no Fracttal", "antes do caso · 1 OS", None)]
+    # o mais novo primeiro, em cada ciclo. Estilo A (Levi, 06/12/2026: "faz do jeito A"): a OS do Fracttal é UMA linha
+    # por bloco (`tipo` "os"), com o título e o status atual da cópia; a criada e a concluída da 18300 viram uma
     c2, c1, c0 = ([(p["tipo"], p["titulo"], p["quem"], p["status"]) for p in b["passos"]] for b in blocos)
     assert c2 == [("comentario", "comentou no caso", "Pessoa A", ""), ("reaberto", "reabriu o caso", "alguém", "")]
     assert c1 == [("comentario_os", "comentou na OS 18431", "Pessoa B", ""),
-                  ("resolvido", "resolveu o caso", "alguém", ""), ("os_criada", "Corretiva · ETM", "", "criada")]
-    assert c0 == [("avulso", "comentou na usina (sem OS)", "Pessoa A", ""),
-                  ("os_concluida", "ETM sem sinal", "", "concluída"), ("os_criada", "ETM sem sinal", "", "criada")]
-    assert [p["os"] for p in blocos[2]["passos"]] == ["", "18300", "18300"]
+                  ("resolvido", "resolveu o caso", "alguém", ""), ("os", "Corretiva · ETM", "", "Em Processo")]
+    assert c0 == [("avulso", "comentou na usina (sem OS)", "Pessoa A", ""), ("os", "ETM sem sinal", "", "Concluída")]
+    assert [p["os"] for p in blocos[2]["passos"]] == ["", "18300"]
+    o = blocos[2]["passos"][1]
+    assert (o["abriu_em"], o["duracao"], o["fim_em"], o["fim_tipo"]) == ("10/11 09:00", "2 dias", "12/11 10:00",
+                                                                         "concluida")
     p = blocos[0]["passos"][0]
     assert p["texto"] == "O datalogger reiniciou de novo" and p["quando"] == "29/11 10:00" and p["iso"]
     assert blocos[1]["passos"][0]["texto"] == "Fonte do datalogger trocada" and blocos[1]["passos"][0]["os"] == "18431"
-
-
-def test_antes_dos_casos_junta_a_os_criada_e_cancelada_numa_linha():
-    """Levi, 04/12/2026 (a gaveta da Marialva): três OS de teste abertas e canceladas no Fracttal em
-    24/06, com "ACONTECE ISSO ISSO ISSO" no título, ocupavam seis linhas do "Antes dos casos". A criada e a cancelada da
-    mesma OS viram uma linha só (escolha dele: juntar, não esconder; a história fica inteira)."""
-    from datetime import date
-    from types import SimpleNamespace
-
-    def q(dia, h, m):
-        return datetime(2026, 6, dia, h, m, tzinfo=LT.BRT)
-
-    def passo(tipo, folio, quando, ordem, titulo):
-        return {"tipo": tipo, "os": folio, "quando": quando, "ordem": ordem, "linha": {"titulo": titulo}}
-    antes = [passo("os_criada", "8327", q(24, 13, 30), 1, "Teste no Fracttal"),
-             passo("os_cancelada", "8327", q(24, 13, 46), 2, "Teste no Fracttal"),
-             passo("os_criada", "8400", q(20, 9, 0), 3, "Outra"), passo("os_cancelada", "8400", q(25, 10, 0), 4, "Outra"),
-             passo("os_criada", "2181", q(23, 8, 0), 5, "Coleta"), passo("os_concluida", "2181", q(24, 9, 17), 6, "Coleta"),
-             passo("os_cancelada", "9000", q(24, 11, 0), 7, "Sem a criada na cópia")]
-    blocos = LT.montar(SimpleNamespace(antes=antes, ciclos=[]), {}, {}, hoje=date(2026, 12, 4))
-    passos = blocos[0]["passos"]
-    linhas = [(x["tipo"], x["os"], x["titulo"], x["quando"], x["status"]) for x in passos]
-    assert ("os_cancelada", "8327", "Teste no Fracttal", "24/06 13:46", "criada às 13:30 e cancelada") in linhas
-    assert ("os_cancelada", "8400", "Outra", "25/06 10:00", "criada em 20/06 e cancelada") in linhas
-    assert not [x for x in passos if x["tipo"] == "os_criada" and x["os"] in ("8327", "8400")]
-    # a concluída segue com as duas linhas; a cancelada sem a criada (de antes da cópia) segue como era
-    assert [x["tipo"] for x in passos if x["os"] == "2181"] == ["os_concluida", "os_criada"]
-    assert [(x["titulo"], x["status"]) for x in passos if x["os"] == "9000"] == [("Sem a criada na cópia", "cancelada")]
-    assert len(passos) == 5
 
 
 def test_a_data_do_ciclo_de_outro_ano_leva_o_ano():
@@ -262,7 +235,7 @@ def test_a_data_do_ciclo_de_outro_ano_leva_o_ano():
         return Ciclo(n=n, aberto_em=aberto, origem="fracttal", estado=estado, mudou_em=k.pop("mudou", aberto), **k)
 
     def rotulos(*ciclos):
-        return [(b["rotulo"], b["voltou_em"])
+        return [(f"{b['nome']} · {b['sub']}", b["voltou_em"])
                 for b in LT.montar(SimpleNamespace(antes=[], ciclos=list(ciclos)), {}, {}, hoje=date(2026, 12, 6))]
     assert rotulos(ciclo(1, "abe", q(2025, 12, 19))) == [("Ciclo 1 · aberto em 19/12/2025", None)]
     assert rotulos(ciclo(1, "abe", q(2026, 10, 1))) == [("Ciclo 1 · aberto em 01/10", None)]
@@ -290,53 +263,12 @@ def test_a_virada_nao_aparece_na_linha_do_tempo_mas_segue_no_livro_e_na_dobra(me
     livro.limpar()
     g = _gaveta(cliente, 1).get_json()
     passos = [p for b in g["linha_do_tempo"] for p in b["passos"]]
-    assert [p["tipo"] for p in passos] == ["comentario", "os_criada"]
+    assert [p["tipo"] for p in passos] == ["comentario", "os"]
     assert not [p for p in passos if "virada" in p["titulo"].lower() or p["quem"] == "Virada"]
     # o livro e a dobra seguem com ela: o caso veio da virada em Em tratamento, com a OS ligada
     assert _tipos(1) == ["migracao", "os_ligada", "comentario"]
     c = retrato.retrato().casos[1]
     assert c.estado == "tra" and c.atual.pais == ["18431"] and c.atual.origem == "migracao"
-
-
-def test_a_linha_do_tempo_com_a_data_na_frente_e_a_bolinha_com_nome_no_node():
-    """Levi, 05/12/2026 (rodada 2): cada passo começa pela data; o da OS do Fracttal é "DD/MM HH:MM · OS N · título" com o
-    status à direita, em pouco contraste; os outros, "DD/MM HH:MM · quem · o que fez" e o texto embaixo. Cada bolinha diz
-    o que é (`title` e `aria-label`), pelo tipo do passo."""
-    g = {"linha_do_tempo": [{"ciclo": 1, "rotulo": "Ciclo 1 · aberto em 25/11", "voltou_em": None, "passos": [
-        {"tipo": "comentario", "quando": "27/11 10:00", "quem": "Pessoa A", "titulo": "comentou no caso",
-         "texto": "O datalogger reiniciou", "status": "", "os": "", "url": ""},
-        {"tipo": "os_cancelada", "quando": "26/11 09:16", "quem": "", "titulo": "Teste <b>dos</b> sensores",
-         "texto": "", "status": "criada às 09:00 e cancelada", "os": "18431", "url": ""},
-        {"tipo": "filha_criada", "quando": "26/11 09:00", "quem": "", "titulo": "Troca do piranômetro",
-         "texto": "Filha da OS 18431", "status": "filha criada", "os": "18450", "url": ""},
-        {"tipo": "movido", "quando": "25/11 11:00", "quem": "Pessoa B", "titulo": "moveu de Aberto para Em tratamento",
-         "texto": "", "status": "", "os": "", "url": ""}]}]}
-    script = """
-    require(process.argv[1]);
-    const E = globalThis.EtmCasos, g = JSON.parse(process.argv[2]);
-    const tipos = ["os_criada", "os_concluida", "os_cancelada", "filha_criada", "comentario", "comentario_os", "movido",
-                   "diagnostico", "resolvido", "reaberto", "problema", "demanda", "marca", "avulso", "apontado",
-                   "confirmado", "os_ligada", "os_desligada", "etm_escolhida", "tipo_que_nao_existe"];
-    process.stdout.write(JSON.stringify({linha: E.htmlLinha(g),
-      nomes: tipos.map(t => E.nomeDoPonto({tipo: t, status: ""})),
-      criadaECancelada: E.nomeDoPonto({tipo: "os_cancelada", status: "criada às 09:00 e cancelada"})}));
-    """
-    d = _no_node(script, json.dumps(g))
-    linha = d["linha"]
-    assert d["nomes"][:10] == ["OS criada", "OS concluída", "OS cancelada", "OS filha criada", "Comentário",
-                               "Comentário na OS", "Mudança de estado", "Diagnóstico", "Caso resolvido", "Caso reaberto"]
-    assert all(d["nomes"]) and d["nomes"][-1] == "Passo do caso" and d["criadaECancelada"] == "OS criada e cancelada"
-    # a bolinha é um elemento com nome (o ::before não leva title)
-    assert '<span class="e-tl-p" role="img" title="Comentário" aria-label="Comentário"></span>' in linha
-    assert 'title="OS criada e cancelada" aria-label="OS criada e cancelada"' in linha
-    assert 'title="OS filha criada"' in linha and 'title="Mudança de estado"' in linha
-    # a data na frente; a OS sem o "Fracttal" e com o status à direita; o título da OS escapado
-    assert "27/11 10:00 · <b>Pessoa A</b> · comentou no caso" in linha
-    assert ("26/11 09:16 · <b>OS 18431</b> · Teste &lt;b&gt;dos&lt;/b&gt; sensores</span>"
-            '<span class="e-tl-st">criada às 09:00 e cancelada</span>') in linha
-    assert '<span class="e-tl-st">filha criada</span>' in linha and "Filha da OS 18431" in linha
-    assert "Fracttal" not in linha
-    assert '<div class="e-tl-x">O datalogger reiniciou</div>' in linha
 
 
 def test_fonte_que_falha_vira_erro_e_o_resto_vem(mesa, cliente, monkeypatch):
@@ -347,7 +279,7 @@ def test_fonte_que_falha_vira_erro_e_o_resto_vem(mesa, cliente, monkeypatch):
     monkeypatch.setattr(O, "ler", cai)
     g = _gaveta(cliente, 1).get_json()
     assert set(g["erros"]) == {"comentarios_os"} and "RuntimeError" in g["erros"]["comentarios_os"]
-    assert [p["tipo"] for b in g["linha_do_tempo"] for p in b["passos"]] == ["os_criada"]
+    assert [p["tipo"] for b in g["linha_do_tempo"] for p in b["passos"]] == ["os"]
     # a fonte pendurada: cada uma tem o seu prazo, a que não responde vem vazia com o erro, e a gaveta não espera por ela
     monkeypatch.setattr(O, "ler", lambda forcar=False: {"eventos": [], "lido_em": 1.0, "erro": ""})
     monkeypatch.setattr(LT, "PRAZO_S", 0.3)
@@ -362,7 +294,7 @@ def test_fonte_que_falha_vira_erro_e_o_resto_vem(mesa, cliente, monkeypatch):
     finally:
         solta.set()
     assert set(g["erros"]) == {"avulsos"} and "sem resposta" in g["erros"]["avulsos"]
-    assert [p["tipo"] for b in g["linha_do_tempo"] for p in b["passos"]] == ["os_criada"]
+    assert [p["tipo"] for b in g["linha_do_tempo"] for p in b["passos"]] == ["os"]
 
 
 def test_as_fontes_leem_so_as_os_do_caso(mesa, app):
@@ -596,7 +528,7 @@ def test_a_gaveta_desenhada_no_node_escapa_o_texto_e_mostra_so_o_que_a_pessoa_po
     assert 'data-concluir="18431"' in d["corpo"] and 'data-concluir="18500"' not in d["corpo"]
     assert 'data-mover="tra"' not in d["corpo"] and 'data-mover="con"' in d["corpo"]
     assert "data-acao=" not in f["corpo"] and "data-concluir" not in f["corpo"] and "data-mover" not in f["corpo"]
-    assert "Ciclo 1 · aberto em 25/11" in d["linha"]
+    assert "<b>Ciclo 1</b><span>aberto em 25/11</span>" in d["linha"]
 
 
 def test_o_diagnostico_digitado_vira_o_pedido_certo_no_node():

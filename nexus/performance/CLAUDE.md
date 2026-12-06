@@ -287,7 +287,7 @@ dos livros antigos não mudaram (`nexus_engenharia_etm` fica). Nenhum `.py` impo
 | `retrato.py` | o retrato da hora: o livro, as duas cópias e o cadastro, juntados pelo `montar`; o que a tela, a gaveta, as ações e a página da OS leem (uma conta só, as quatro nunca discordam) |
 | `acoes.py` | as ações das pessoas (`executar`, `apontar`): decidem sobre o livro relido dentro da trava |
 | `vista.py` | PURO: o cartão, as colunas, os avisos do topo (`avisos`: os selos do que pede ação; o parecer e a conta saíram em 06/12/2026), os filtros, a gaveta (com o de/para de cada OS e o problema escrito) e as ações de cada pessoa |
-| `linha_do_tempo.py` | a linha do tempo da gaveta: os passos do caso (menos os da virada, que não se desenham) e quatro fontes lidas no clique; data de outro ano leva o ano (`_dia_txt`, nos passos e no rótulo do ciclo, desde 06/12/2026) |
+| `linha_do_tempo.py` | a linha do tempo da gaveta no estilo A (06/12/2026): os passos do caso (menos os da virada, que não se desenham), quatro fontes lidas no clique e UMA linha por OS do Fracttal em cada bloco (`_linha_da_os`: o status atual da cópia e o fio da abertura ao fim com a duração); data de outro ano leva o ano (`_dia_txt`, a régua também do "Resolvido em" do `vista`) |
 | `virada.py` | a virada (dia 1): `planejar` (puro), `planilha` (o ensaio), `ja_rodou`, `gravar` e `conferir`; a linha de comando é `ferramentas/etm_virada.py` |
 | `analise.py` | PURO e fora dos casos (04/12/2026): a aba Análise, a planilha de análise de ETM da Engenharia. `ler` o arquivo que a pessoa traz, `analisar` (as regras da planilha, a faixa física, o parecer e o CSV); não grava nada nem vai à rede. As regras e os casos: `nexus/torres/performance/CLAUDE.md`, seção "ETMs › Análise" |
 

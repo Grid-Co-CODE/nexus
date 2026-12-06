@@ -291,7 +291,7 @@ def test_o_novo_aparece_em_todas_as_gavetas_e_na_linha_do_tempo(mesa, cliente):
     assert g1["diagnostico"] == {"id": 5, "nome": "Cabo rompido"}
     assert {"texto": "Diagnóstico: Cabo rompido", "tom": ""} in g1["etiquetas"]
     titulos = [p["titulo"] for b in g1["linha_do_tempo"] for p in b["passos"]]
-    assert "diagnóstico: Cabo rompido" in titulos
+    assert "definiu o diagnóstico Cabo rompido" in titulos
 
 
 # ── a revisão da rodada 2 (05/12/2026): o "sem nome", a chave igual à da tela e a ordem do Resolver ──────────────────

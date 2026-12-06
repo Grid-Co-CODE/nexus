@@ -312,7 +312,7 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
 - **Um caso por usina, para sempre** (`usina_id` do cadastro): `caso_id = uuid5(NAMESPACE_URL, "nexus/etm-caso/<usina_id>")`
   (`fluxo.caso_id_da_usina`), o mesmo em toda máquina. Quando a ETM volta a falhar, o mesmo caso abre um **ciclo** novo;
   o anterior fica embaixo na linha do tempo ("Voltou em DD/MM"), e o cartão diz "Voltou N×". O que veio antes da virada
-  é o **ciclo 0** ("Antes dos casos"), só lido das fontes.
+  é o **ciclo 0** (o bloco "Histórico no Fracttal" da linha do tempo), só lido das fontes.
 - **A ETM do ciclo**: na usina com uma ETM no Fracttal, ela entra sozinha; com duas ou mais, a gaveta pede a escolha
   (a ação `etm`, campo digitável); sem ETM no Fracttal, o caso segue com "ETM sem cadastro no Fracttal" e sem abrir OS.
 - **A OS liga à usina** pelo ligador geral dos fatos (`fatos.Ligador.usina`, o mesmo das OS da Engenharia). A OS que não
@@ -463,7 +463,7 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   (`acoes.DIAG_RESOLVER`, a mesma frase no `EtmCasos.dadosDoResolver`; o servidor também a diz antes da do texto). O
   diagnóstico novo ou trocado na janela grava o `diagnostico` e o `resolvido` no MESMO `gravar_com_catalogo`. Soltar o
   cartão no Resolvido abre a mesma janela, e o POST direto sem diagnóstico (caso sem um) é recusado pelo servidor.
-- **O comentário** fica entre o título "Linha do tempo" e os blocos (Ciclo N, Antes dos casos), com a linha de ajuda "O
+- **O comentário** fica entre o título "Linha do tempo" e os blocos (Ciclo N, Histórico no Fracttal), com a linha de ajuda "O
   comentário entra no topo da linha do tempo." (Levi, 05/12/2026). **Só o comentário, sempre no caso** (a ação
   `comentar`, o livro dos casos), com o placeholder "O que você viu ou fez no caso" (Levi, 06/12/2026: "o 'Comentar em'
   não importa [...] Deixe só comentário mesmo"; o campo mostrava "O caso (sem OS)" preenchido e parecia a opção
@@ -530,27 +530,47 @@ avulsos da usina de 26/11, `nexus_performance_etm`) e `demandas` (as da Caixa qu
 (`erros`), e conta o texto cuja cifra não abriu (`ilegiveis`). O "Finalizado pela Performance: " de um comentário (o
 `COMENTARIO_FIM`, que a conferência automática antiga gravava e grava onde ligada) vira "Finalizada pela Performance" na linha. Até 03/12/2026
 isso era o "Chat da usina".
-**O ano só quando é outro** (`_dia_txt`, a régua ÚNICA das datas da linha do tempo): o passo ("DD/MM HH:MM") e o
-cabeçalho do ciclo ("Ciclo N · aberto em DD/MM", "DD/MM a DD/MM", "resolvido em DD/MM, antes dos casos", "Voltou em
-DD/MM") levam "/AAAA" quando a data é de outro ano que o de hoje. Levi, 06/12/2026: a Timon 100 abriu em 19/12/2025 e
-o cabeçalho dizia "CICLO 1 · ABERTO EM 19/12", que parecia uma data no futuro (o passo do mesmo dia já dizia
-"19/12/2025").
-**A data na frente** (decisão do Levi, 05/12/2026): o passo da OS do Fracttal é "DD/MM HH:MM · OS N · <título da OS>",
-com o status (`status`: "criada", "concluída", "cancelada", "criada às HH:MM e cancelada", "filha criada") à direita em
-pouco contraste, que desce para baixo quando não cabe (sempre a até 480 px); o "Fracttal" saiu do "quem" (o status já diz
-de onde veio), e a filha leva "Filha da OS N" embaixo. Os outros passos: "DD/MM HH:MM · <quem> · <o que fez>" e o texto
-embaixo. O `problema` é "mudou o problema para: <texto>", sem texto embaixo. **A virada não aparece** (Levi, 05/12/2026:
-"Que porra é essa virada aí? [...] não tem porque tá aí."): os passos com origem "migracao" (o `migracao` e os
-`os_ligada` dela) não são desenhados (`_da_virada`); seguem no livro e na dobra, e o ciclo que só tinha a virada diz "Nada
-neste ciclo.". **Cada bolinha diz o que é**: é um `<span class="e-tl-p">` com `title` e `aria-label`
-(`EtmCasos.nomeDoPonto`, pelo `tipo`: "OS criada", "OS concluída", "OS cancelada", "OS criada e cancelada", "OS filha
-criada", "Comentário", "Comentário na OS", "Mudança de estado", "Diagnóstico", "Caso resolvido", "Problema editado"...;
-o tipo desconhecido é "Passo do caso"). As cores seguem o `PONTO`: verde vazado = OS, verde cheio = fim (OS concluída
-ou cancelada, caso resolvido), laranja = voltou, amarelo = demanda, azul = robô, cinza = o resto.
-No ciclo 0 ("Antes dos casos"), a OS **criada e cancelada** vira uma linha só, com o status "criada às HH:MM (ou em
-DD/MM) e cancelada", na hora da cancelada (`_antes_enxuto`). Levi, 04/12/2026, na gaveta da Marialva: três OS de teste
-abertas e canceladas no Fracttal em 24/06 ("ACONTECE ISSO ISSO ISSO" no título) ocupavam seis linhas; ele escolheu juntar,
-não esconder. Dentro de um ciclo não se junta: ali a cancelada é passo do caso.
+**O ano só quando é outro** (`_dia_txt`, a régua ÚNICA das datas da linha do tempo): o passo ("DD/MM HH:MM"), o
+cabeçalho do ciclo ("aberto em DD/MM", "DD/MM a DD/MM", "resolvido em DD/MM, antes dos casos"), as pontas do fio da OS e
+o "Voltou em DD/MM" levam "/AAAA" quando a data é de outro ano que o de hoje; a mesma régua vale para o "Resolvido em"
+do cartão, da Lista e da gaveta (`vista._dd_mm`). Levi, 06/12/2026: a Timon 100 abriu em 19/12/2025 e o cabeçalho dizia
+"CICLO 1 · ABERTO EM 19/12", que parecia uma data no futuro (o passo do mesmo dia já dizia "19/12/2025").
+**O estilo A, "Uma linha por OS"** (Levi, 06/12/2026: "faz do jeito A", entre quatro estilos de um mockup; o caso real
+foi a gaveta da Timon 100, com 10 linhas para 5 OS, a criada e a concluída de cada uma longe uma da outra, e bolinhas
+coloridas que não diziam nada sem o mouse). **Sem trilho e sem bolinhas**: cada bloco é uma lista simples (`<ol
+class="e-tl">`), um nível de superfície, uma linha fina entre os passos.
+- **O cabeçalho** é "**Ciclo N**" com a data em tom baixo ao lado (`nome` e `sub` do bloco: "aberto em DD/MM", "DD/MM a
+  DD/MM", "resolvido em DD/MM, antes dos casos"); o ciclo 0 é o **"Histórico no Fracttal"**, com "antes do caso · N OS"
+  (as linhas de OS do bloco). Era "Antes dos casos". O ciclo passado tem o nome mais apagado.
+- **O passo de uma pessoa** (e o das fontes): a data na frente, numa coluna mono de 84 px (80 a 480 px; a de outro ano
+  quebra a hora para baixo), e "**<quem>** <o que fez>" com o texto embaixo. O "o que fez" começa pelo verbo: "comentou
+  no caso", "moveu o caso de **Aberto** para **Em tratamento**", "definiu o diagnóstico **<nome>**", "mudou o problema
+  para" (o texto embaixo; sem texto aberto, "mudou o problema"), "marcou a OS N: <marca>", "mandou uma demanda para
+  <quem>: <título>", "sugeriu o caso" (o Robô), "reprovou o caso" (a Conferência). Os nomes em negrito vêm do servidor
+  (`destaques`); a página só os acha no texto já escapado.
+- **A OS do Fracttal é UMA linha por bloco** (`tipo` "os", `linha_do_tempo._linha_da_os`): os passos do Fracttal dela no
+  bloco (criada, concluída, cancelada, filha criada) viram um, na hora do PRIMEIRO deles ali. À esquerda o nº ("OS
+  11169", mono, como na lista "OS do caso"), o título, e no canto o **selo do status ATUAL** (o `status` da cópia, pelo
+  `oss` do retrato, o mesmo da lista "OS do caso": `EtmCasos.tomDaOs`, Concluída verde, Cancelada e sem leitura cinza,
+  o resto azul). A filha leva "OS filha da N" embaixo. Embaixo do título, **o fio**: a abertura numa ponta, o fim na
+  outra e a duração no meio ("13/08 14:17 ├─ 2 h ─┤ 16:21"; o fim de outro dia leva o dia, o de outro ano o ano). A OS
+  aberta vai tracejada na cor do status até "hoje", com a idade no meio ("51 dias"); a cancelada vai até o cancelamento,
+  em cinza. A duração: minutos abaixo de 1 h ("2 min"; "menos de 1 min"), horas arredondadas abaixo de 1 dia ("3 h") e
+  dias de calendário a partir daí ("7 dias", a conta do "Aberto há"). O `title` do fio é a frase inteira, com o ano.
+- **De onde vêm as pontas**: a abertura é a `criada_iso` da cópia (o bloco que só tem a conclusão, porque a OS abriu no
+  ciclo anterior, mostra o fio inteiro), senão o passo de criada do bloco; o fim é o do `casos._quando_fim` SEM o último
+  recurso dele (`_fim_da_os`): o `fim_iso` é só o DIA, e a `atividade_iso` do mesmo dia dá a hora; o `fim_iso` com a
+  atividade de outro dia é só o dia ("11/08", a duração em dias); sem `fim_iso` nem `atividade_iso` o fim fica sem hora
+  (a dobra põe a conclusão na hora da criada para ter ordem, mas no fio seria um "0 min" inventado). **Sem hora de um
+  lado, só o outro**: "criada em DD/MM HH:MM" ou "concluída em DD/MM HH:MM", sem traço; sem status na cópia, nada de
+  "hoje". Sem dado não se inventa.
+- A 480 px, na OS, o nº e o selo ficam na mesma linha e o título, a filha e o fio com a largura toda; nenhuma rolagem
+  lateral (conferido a 375 px).
+- **A virada não aparece** (Levi, 05/12/2026: "Que porra é essa virada aí? [...] não tem porque tá aí."): os passos com
+  origem "migracao" (o `migracao` e os `os_ligada` dela) não são desenhados (`_da_virada`); seguem no livro e na dobra,
+  e o ciclo que só tinha a virada diz "Nada neste ciclo.".
+- O `_antes_enxuto` (04/12/2026, a gaveta da Marialva: três OS de teste criadas e canceladas ocupavam seis linhas, e o
+  Levi escolheu juntar, não esconder) saiu: o agrupamento por OS cobre isso em todo bloco, não só no ciclo 0.
 
 ### O Concluir no Fracttal
 
