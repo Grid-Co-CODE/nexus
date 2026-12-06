@@ -102,6 +102,10 @@ nesta pasta.
   quebrava duas coisas: as abas dele não ligavam, e o login dele tomava a janela. A ponte troca, na resposta,
   `window.top` por `window.__osTopo()`, que é a janela mais alta que ainda é do OS Creator. Fora do Nexus, essa
   janela é o próprio `window.top`, então nada muda no supervisório.
+  O link de uma aba para fora do `/os/` (o cartão do quadro de Garantias, que abre o Raio X da OS) vai, pelo aviso
+  `topo`, à **janela inteira** quando ela é do mesmo domínio; o login e o logout do OS Creator seguem na casca. Até
+  02/12/2026 a casca navegava só a moldura dela: a tela carregava escondida atrás do quadro e depois de novo na janela
+  (Levi: "eu clico e não acontece nada, clico nos cards"; `test_o_link_para_fora_do_os_creator_leva_a_janela_inteira`).
 - **Topo do OS Creator no Nexus** (Levi, 04/10): sem o "← Plataforma" (o menu lateral já leva a qualquer lugar) e sem
   o símbolo e o "Grid Co." (o topo do Nexus já tem); fica só o "Sistema de Ordens de Serviço", centralizado. As
   páginas do Nexus também saem de qualquer moldura. A troca é feita na resposta, pela ponte, e o arquivo do clone não

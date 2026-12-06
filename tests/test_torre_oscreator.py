@@ -50,6 +50,23 @@ def test_os_creator_trata_a_moldura_do_nexus_como_a_janela(logado):
     assert "if (window.parent === window) casca();" not in abas
 
 
+def test_o_link_para_fora_do_os_creator_leva_a_janela_inteira(logado, tmp_path):
+    """02/12/2026 (Levi, no quadro de Garantias: "eu clico e não acontece nada, clico nos cards"): o cartão leva ao Raio X
+    da OS, uma tela do Nexus. A aba manda o "topo" à casca, e a casca navegava só a si mesma, na moldura do Nexus: o Raio X
+    carregava escondido atrás do quadro e só depois subia para a janela, lido duas vezes no Fracttal. Agora a casca leva a
+    janela inteira (a de cima, do mesmo domínio); o login e o logout do OS Creator seguem na casca."""
+    import shutil
+    import subprocess
+    abas = logado.get("/os/static/abas.js").get_data(as_text=True)
+    ramo = abas.split("else if (d.tipo === 'topo') {", 1)[1].split("\n      }", 1)[0]
+    assert "window.top.location.origin === location.origin" in ramo and "janela = window.top" in ramo
+    assert r"if (!/^\/os(\/|$)/.test(u.pathname))" in ramo         # o OS Creator (login, logout) fica na casca
+    if shutil.which("node"):
+        arq = tmp_path / "abas.js"
+        arq.write_text(abas, encoding="utf-8")
+        assert subprocess.run(["node", "--check", str(arq)], capture_output=True).returncode == 0
+
+
 def test_abas_js_ajustado_nao_fica_preso_no_cache_do_original(logado):
     """30/09: o abas.js ajustado saía com a ETag do original. O navegador que já tinha o original perguntava "mudou?",
     levava 304 e seguia com o antigo: a casca não ligava as abas e todo botão voltava ao Início do OS Creator."""

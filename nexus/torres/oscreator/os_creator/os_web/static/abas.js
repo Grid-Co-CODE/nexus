@@ -417,7 +417,21 @@
       else if (d.tipo === 'abrir') abrir(d.url, d.rotulo);
       else if (d.tipo === 'fechar') fechar(id);
       else if (d.tipo === 'topo') {
-        try { const u = new URL(d.url, location.href); if (u.origin === location.origin) location.href = u.pathname + u.search + u.hash; } catch (err) { /* nada */ }
+        // Tela fora do OS Creator (a Plataforma, as telas do Nexus): a janela inteira. Dentro do Nexus a casca mora numa
+        // moldura, e navegar só ela carregava a tela ali, escondida atrás do quadro, até a página dela subir para a janela
+        // e carregar de novo (02/12/2026, Levi, no quadro de Garantias: "eu clico e não acontece nada, clico nos cards";
+        // o Raio X da OS era lido duas vezes no Fracttal). O login e o logout do OS Creator seguem na casca: dentro do
+        // Nexus eles ficam na moldura (o `__osTopo` da ponte). Janela de outro domínio em cima: a casca, como antes.
+        try {
+          const u = new URL(d.url, location.href);
+          if (u.origin === location.origin) {
+            let janela = window;
+            if (!/^\/os(\/|$)/.test(u.pathname)) {
+              try { if (window.top !== window && window.top.location.origin === location.origin) janela = window.top; } catch (err2) { janela = window; }
+            }
+            janela.location.href = u.pathname + u.search + u.hash;
+          }
+        } catch (err) { /* nada */ }
       }
     });
 
