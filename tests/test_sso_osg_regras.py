@@ -1,0 +1,234 @@
+"""As regras da OS pelo link do terceiro (06/12/2026, reunião de 25/11): o selo do link, o CPF, a APR do dia, o RDO, a
+justificativa e os dias da OS. Módulo puro: sem banco, relógio parado. Pessoas, empresas e usinas fictícias."""
+import io
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
+
+from nexus.sso import osg
+
+BRT = timezone(timedelta(hours=-3))
+AGORA = datetime(2026, 12, 8, 9, 0, tzinfo=BRT)          # terça
+HOJE = AGORA.date()
+K = "chave-de-teste"
+
+
+def _os(**mais):
+    base = {"numero": "15872", "usina": "Usina Teste", "servico": "Roçagem", "empresa": "Empresa Y",
+            "data": date(2026, 12, 7), "data_fracttal": None, "concluida_em": None, "aberta": True}
+    return {**base, **mais}
+
+
+def _apr(dia, recebida=None, **mais):
+    recebida = recebida or f"{dia}T08:00:00-03:00"
+    return {"id": f"apr-{dia}", "os_link": "15872", "numero_os": "15872", "data_liberacao": dia,
+            "responsavel": "Fulano Responsável", "assinaturas": [{"nome": "A"}, {"nome": "B"}, {"nome": "C"}],
+            "aberta_em": f"{dia}T07:30:00-03:00", "criado_em": recebida, **mais}
+
+
+def _rdo(dia, **mais):
+    return {"id": f"rdo-{dia}", "os_link": "15872", "data": dia, "avanco": "trecho norte", "avanco_pct": 40,
+            "pendencias": "faltou a cerca", "fotos": ["a.jpg", "b.jpg"], "videos": [], "fotos_datas": [dia, dia], **mais}
+
+
+def _just(dia, motivo="chuva", texto="Chuva forte desde cedo"):
+    return {"os_link": "15872", "data": dia, "evento": "justificativa", "motivo": motivo, "texto": texto}
+
+
+def _dia(lista, d):
+    return next(x for x in lista if x["data"] == d)
+
+
+# ── o link e o CPF ──────────────────────────────────────────────────────────────────────────────────────────────────
+def test_selo_confere_so_o_proprio_numero():
+    s = osg.selo(K, "15872")
+    assert len(s) == 10 and s == s.lower()
+    assert osg.selo_confere(K, "15872", s)
+    assert not osg.selo_confere(K, "15873", s)
+    assert not osg.selo_confere("outra-chave", "15872", s)
+    assert not osg.selo_confere(K, "", osg.selo(K, ""))
+
+
+def test_cpf_com_mascara_casa_com_a_presenca():
+    abas = {"iv_presencas": [{"id": "p1", "cpf": "000.000.000-00", "status_aprovacao": "aprovado",
+                              "nome_completo": "Fulano"},
+                             {"id": "p2", "cpf": "111.111.111-11", "status_aprovacao": "pendente"}]}
+    assert osg.presenca_aprovada(abas, " 00000000000 ")["id"] == "p1"
+    assert osg.presenca_aprovada(abas, "111.111.111-11") is None
+    assert osg.presenca_aprovada(abas, "") is None
+    assert osg.cpf_hmac(K, "000.000.000-00") == osg.cpf_hmac(K, "00000000000")
+    assert "00000000000" not in osg.cpf_hmac(K, "000.000.000-00")
+
+
+def test_cpf_liberado_vale_ate_o_dia():
+    h = osg.cpf_hmac(K, "22222222222")
+    ev = [{"evento": "excecao_cpf", "os_link": "15872", "cpf_hmac": h, "ate": "2026-12-10"}]
+    assert osg.cpf_liberado(ev, "15872", h, HOJE)
+    assert osg.cpf_liberado(ev, "15872", h, date(2026, 12, 11)) is None
+    assert osg.cpf_liberado(ev, "15873", h, HOJE) is None
+
+
+def test_os_do_radar():
+    abas = {"ordens_servico": [
+        {"id": 1, "numero": "OS 15872", "usina_texto": "Usina Teste", "servico": "Roçagem", "fornecedor_texto": "Empresa Y",
+         "data": "2026-12-07", "status": "aberta", "fracttal": {"data_marcada": "2026-12-05"}, "excluido": False},
+        {"id": 2, "numero": "15999", "status": "concluida", "concluida_em": "2026-12-01", "excluido": False},
+        {"id": 3, "numero": "16000", "status": "aberta", "excluido": True}]}
+    o = osg.os_do_radar(abas, "15872")
+    assert (o["numero"], o["usina"], o["empresa"], o["data"], o["data_fracttal"], o["aberta"]) == (
+        "15872", "Usina Teste", "Empresa Y", date(2026, 12, 7), date(2026, 12, 5), True)
+    assert osg.os_do_radar(abas, "15999")["aberta"] is False
+    assert osg.os_do_radar(abas, "16000") is None                       # excluída
+    assert osg.os_do_radar(abas, "1") is None
+
+
+def test_servico_epi():
+    assert osg.servico_epi("Supressão Vegetal") == "rocagem"
+    assert osg.servico_epi("ROÇAGEM") == "rocagem"
+    assert osg.servico_epi("Poda química") == "poda_quimica"
+    assert osg.servico_epi("Lavagem") == "limpeza_modulos"
+    assert osg.servico_epi("Limpeza de módulos") == "limpeza_modulos"
+    assert osg.servico_epi("Drenagem") is None
+    assert osg.servico_epi(None) is None
+
+
+# ── a APR do dia ────────────────────────────────────────────────────────────────────────────────────────────────────
+def test_apr_sem_sinal_conta_no_dia_que_abriu():
+    """Revisão: a usina sem sinal. Aberta às 23:50 de 07/12 e enviada às 09:00 de 08/12: vale, no dia 07, "depois"."""
+    aberta = datetime(2026, 12, 7, 23, 50, tzinfo=BRT)
+    assert osg.apr_recusa(date(2026, 12, 7), aberta, AGORA, set()) is None
+    lista = osg.dias(_os(), [_apr("2026-12-07", recebida="2026-12-08T09:00:00-03:00")], [], [], [], HOJE)
+    d7 = _dia(lista, date(2026, 12, 7))
+    assert (d7["apr"], d7["depois"], d7["estado"]) == (1, True, "amarelo")
+
+
+def test_apr_retroativa_recusada_e_liberada_aceita():
+    aberta = datetime(2026, 12, 8, 8, 0, tzinfo=BRT)
+    assert osg.apr_recusa(date(2026, 12, 5), aberta, AGORA, set())
+    assert osg.apr_recusa(date(2026, 12, 5), aberta, AGORA, {date(2026, 12, 5)}) is None
+
+
+def test_apr_de_mais_de_36h_recusada():
+    aberta = datetime(2026, 12, 6, 20, 0, tzinfo=BRT)                    # 37 h antes de AGORA
+    assert osg.apr_recusa(date(2026, 12, 6), aberta, AGORA, set())
+
+
+def test_apr_futura_recusada():
+    assert osg.apr_recusa(date(2026, 12, 9), datetime(2026, 12, 9, 7, 0, tzinfo=BRT), AGORA, set())
+    assert osg.apr_recusa(date(2026, 12, 8), datetime(2026, 12, 8, 9, 30, tzinfo=BRT), AGORA, set())   # relógio adiante
+    assert osg.apr_recusa(date(2026, 12, 8), datetime(2026, 12, 8, 9, 3, tzinfo=BRT), AGORA, set()) is None  # 5 min
+
+
+def test_duas_aprs_no_mesmo_dia_sao_um_dia():
+    """Revisão: a troca de equipe manda uma 2ª APR no mesmo dia; é o mesmo dia, com as duas contadas."""
+    aprs = [_apr("2026-12-07"), _apr("2026-12-07", id="apr-2")]
+    lista = osg.dias(_os(), aprs, [_rdo("2026-12-07")], [], [], HOJE)
+    assert [x["data"] for x in lista].count(date(2026, 12, 7)) == 1
+    d7 = _dia(lista, date(2026, 12, 7))
+    assert (d7["apr"], d7["assinaturas"], d7["estado"]) == (2, 6, "verde")
+
+
+# ── o RDO e a justificativa ─────────────────────────────────────────────────────────────────────────────────────────
+def test_rdo_sem_apr_do_dia_recusado():
+    assert osg.rdo_recusa(date(2026, 12, 7), HOJE, set(), set())
+    assert osg.rdo_recusa(date(2026, 12, 7), HOJE, {date(2026, 12, 7)}, set()) is None
+
+
+def test_rdo_de_8_dias_atras_recusado():
+    d = HOJE - timedelta(days=8)
+    assert osg.rdo_recusa(d, HOJE, {d}, set())
+    d7 = HOJE - timedelta(days=7)
+    assert osg.rdo_recusa(d7, HOJE, {d7}, set()) is None
+    assert osg.rdo_recusa(HOJE + timedelta(days=1), HOJE, {HOJE + timedelta(days=1)}, set())
+
+
+def test_segundo_rdo_do_dia_recusado():
+    d = date(2026, 12, 7)
+    assert osg.rdo_recusa(d, HOJE, {d}, {d})
+
+
+def test_justificativa():
+    d = date(2026, 12, 7)
+    assert osg.justificativa_recusa(d, HOJE, set(), set()) is None
+    assert osg.justificativa_recusa(d, HOJE, set(), {d})                 # já justificado
+    assert osg.justificativa_recusa(d, HOJE, {d}, set())                 # teve APR: houve trabalho
+    assert osg.justificativa_recusa(HOJE - timedelta(days=8), HOJE, set(), set())
+    assert osg.justificativa_recusa(HOJE + timedelta(days=1), HOJE, set(), set())
+
+
+# ── os dias ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+def test_estados_do_dia():
+    o = _os(data=date(2026, 12, 1), concluida_em=date(2026, 12, 28), aberta=False)
+    aprs = [_apr("2026-12-01"), _apr("2026-12-02")]
+    rdos = [_rdo("2026-12-01")]
+    ev = [_just("2026-12-03")]
+    lista = osg.dias(o, aprs, rdos, [], ev, date(2026, 12, 28))
+    e = {x["data"]: x["estado"] for x in lista}
+    assert e[date(2026, 12, 1)] == "verde"
+    assert e[date(2026, 12, 2)] == "amarelo"
+    assert e[date(2026, 12, 3)] == "azul"
+    assert e[date(2026, 12, 4)] == "vermelho"                            # sexta útil sem nada
+    assert e[date(2026, 12, 5)] == "cinza"                               # sábado
+    assert e[date(2026, 12, 25)] == "cinza"                              # Natal
+    assert _dia(lista, date(2026, 12, 3))["motivo"] == "chuva"
+    assert not _dia(lista, date(2026, 12, 5))["util"]
+
+
+def test_periodo_comeca_no_mais_cedo_e_vai_ate_hoje():
+    lista = osg.dias(_os(data=date(2026, 12, 7), data_fracttal=date(2026, 12, 4)), [], [], [], [], HOJE)
+    assert (lista[0]["data"], lista[-1]["data"]) == (date(2026, 12, 4), HOJE)
+    lista = osg.dias(_os(data=None), [_apr("2026-12-07")], [], [], [], HOJE)
+    assert lista[0]["data"] == date(2026, 12, 7)
+
+
+def test_linha_pelo_site_conta():
+    apr = _apr("2026-12-07", numero_os="OS 15872")
+    apr.pop("os_link")
+    lista = osg.dias(_os(), [apr, _apr("2026-12-07", id="x", os_link="", numero_os="99999")], [], [], [], HOJE)
+    d7 = _dia(lista, date(2026, 12, 7))
+    assert (d7["apr"], d7["pelo_site"]) == (1, True)
+
+
+def test_apr_liberada_e_foto_de_outro_dia_marcadas():
+    ev = [{"os_link": "15872", "data": "2026-12-04", "evento": "excecao_apr"}]
+    rdo = _rdo("2026-12-04", fotos_datas=["2026-12-04", "2026-12-01"])
+    lista = osg.dias(_os(data=date(2026, 12, 4)), [_apr("2026-12-04", recebida="2026-12-08T08:00:00-03:00")], [rdo],
+                     [], ev, HOJE)
+    d4 = _dia(lista, date(2026, 12, 4))
+    assert (d4["liberada"], d4["foto_outro_dia"], d4["estado"]) == (True, True, "verde")
+
+
+def test_contagens_e_prazo():
+    o = _os(data=date(2026, 12, 1))
+    ev = [_just("2026-12-03"),
+          {"os_link": "15872", "evento": "prazo", "prazo_fim": "2026-12-10", "criado_em": "2026-12-01T08:00:00-03:00"},
+          {"os_link": "15872", "evento": "prazo", "prazo_fim": "2026-12-15", "criado_em": "2026-12-05T08:00:00-03:00"}]
+    lista = osg.dias(o, [_apr("2026-12-01"), _apr("2026-12-02")], [_rdo("2026-12-01")], [], ev, HOJE)
+    c = osg.contagens(lista, ev)
+    assert c["desde_inicio"] == 8 and c["completos"] == 1 and c["justificados"] == 1
+    assert c["vazios"] == 2                                              # 04/12 e 07/12; o 08/12 é hoje
+    assert (c["prazo_previsto"], c["prazo_atual"]) == (date(2026, 12, 10), date(2026, 12, 15))
+
+
+def test_linha_da_nota_sem_nome():
+    lista = osg.dias(_os(), [_apr("2026-12-07")], [_rdo("2026-12-07")], [], [_just("2026-12-08")], HOJE)
+    n7 = osg.linha_da_nota(_dia(lista, date(2026, 12, 7)))
+    assert n7.startswith("[07/12/2026] APR ok (3 assinaturas)")
+    assert "avanço 40%" in n7 and "pendências: faltou a cerca" in n7 and "Fotos: 2" in n7
+    assert "Fulano" not in n7
+    assert osg.linha_da_nota(_dia(lista, HOJE)) == "[08/12/2026] Sem atividade: Chuva (Chuva forte desde cedo)"
+
+
+# ── a data da foto ──────────────────────────────────────────────────────────────────────────────────────────────────
+def test_data_da_foto():
+    from PIL import Image
+    img = Image.new("RGB", (8, 8))
+    exif = Image.Exif()
+    exif.get_ifd(0x8769)[36867] = "2026:12:06 10:15:00"
+    b = io.BytesIO()
+    img.save(b, "JPEG", exif=exif)
+    assert osg.data_da_foto(b.getvalue()) == date(2026, 12, 6)
+    assert osg.data_da_foto(b"nao e foto") is None
+    sem = io.BytesIO()
+    img.save(sem, "JPEG")
+    assert osg.data_da_foto(sem.getvalue()) is None
