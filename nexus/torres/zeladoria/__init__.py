@@ -19,6 +19,7 @@ from pathlib import Path
 from flask import (Response, abort, current_app, jsonify, redirect, render_template, request, send_file, session,
                    url_for)
 
+from ...cadastro import setor_ids as SID
 from ...casca import tema_do_pedido
 from ...dados import textos_reservados as TR
 from ...prefixo import na_raiz
@@ -62,6 +63,10 @@ TORRE = Torre(
         Tela("danos", "Controle de Danos", "Que módulos foram danificados, por quem, e com que pendência?", FONTE),
         Tela("lixeira", "Lixeira", "O que foi excluído e pode voltar?", FONTE),
         Tela("usuarios", "Usuários", "Quem usa o Radar, com que papel, e quem espera aprovação?", FONTE),
+        # a OS pelo link do terceiro (06/12/2026; os_campo.py): telas do Nexus, fora do clone do Radar
+        Tela("os-campo", "OS em campo", "Que OS de zeladoria estão em campo, qual o link de cada uma para o "
+             "terceiro (APR, EPI, RDO) e o prazo previsto?", "Radar (ordens de serviço) e o livro da OS pelo link",
+             do_setor=SID.ZELADORIA),
     ],
 )
 
@@ -119,6 +124,8 @@ def _tela(tela_id: str):
 
 
 for _t in TORRE.telas:
+    if _t.id not in ABAS:          # as telas do Nexus (OS em campo) têm a view própria
+        continue
     bp.add_url_rule(f"/{_t.id}", f"tela_{_t.id.replace('-', '_')}", _tela(_t.id))
 
 
@@ -514,3 +521,6 @@ def cronograma_api():
         return resp({"erro": "Cronograma ainda não publicado. Abra a Zeladoria no Nexus uma vez para publicar."}, 503)
     status, corpo = CA.responder(est, request.args)
     return resp(corpo, status)
+
+
+from . import os_campo  # noqa: E402,F401 — a OS pelo link do terceiro: as rotas no mesmo bp

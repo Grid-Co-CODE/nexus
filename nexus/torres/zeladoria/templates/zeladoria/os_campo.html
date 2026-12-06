@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% from "_explica.html" import explica %}
+{% block titulo %}OS em campo · Zeladoria{% endblock %}
+{% block conteudo %}
+{# OS em campo (06/12/2026, nexus/torres/zeladoria/os_campo.py): o link de cada OS aberta do Radar para o terceiro (a APR do
+   dia, o EPI e o RDO pelo celular, sem conta) e o prazo previsto. #}
+<link rel="stylesheet" href="{{ url_for('static', filename='zeladoria/osg.css') }}">
+<p class="gc-eyebrow">Zeladoria</p>
+<div class="gc-titulo-explica">
+  <h1 class="titulo-pagina">OS em campo</h1>
+  {% call explica("Entenda esta tela") %}
+    <p><b>De onde vem.</b> As OS abertas do Radar que têm o número do Fracttal. A OS concluída, cancelada ou excluída no
+      Radar sai daqui, e o link dela passa a dizer que a OS fechou.</p>
+    <p><b>O link.</b> Um por OS, sempre o mesmo: o terceiro abre no celular, entra com o CPF da integração de segurança
+      aprovada e faz a APR do dia antes de começar, o checklist de EPI no 1º dia e o RDO no fim de cada dia (até 7 dias
+      depois). Dia sem trabalho, ele justifica. Quem não tem a integração aprovada não entra, a não ser liberado pela Grid
+      no mural Segurança das OS.</p>
+    <p><b>Mandar no WhatsApp.</b> Abre a conversa com o telefone do fornecedor cadastrado no Radar, com a mensagem e o link
+      prontos. O fornecedor é casado pelo nome da empresa; sem telefone no Radar, copie o link e mande por onde preferir.</p>
+    <p><b>O prazo.</b> O início vem da data marcada no Fracttal (ou da data da OS no Radar). O 1º prazo é o previsto; cada
+      remarcação pede o motivo e fica no histórico da OS, que o mural mostra ao lado dos dias justificados.</p>
+  {% endcall %}
+</div>
+<p class="lead">Que OS de zeladoria estão em campo, qual o link de cada uma para o terceiro e o prazo previsto.</p>
+
+{% if erro %}<p class="aviso zo-aviso--erro" role="alert">{{ erro }}</p>{% endif %}
+{% if ok and not erro %}<p class="aviso" role="status">Prazo da OS {{ ok }} gravado.</p>{% endif %}
+
+{% if erro_radar %}
+<p class="aviso zo-aviso--erro" role="alert">O Radar não abriu agora: {{ erro_radar }}. Recarregue em instantes.</p>
+{% else %}
+{% if aviso_sso %}<p class="aviso zo-aviso--erro" role="alert">Os prazos não aparecem agora: {{ aviso_sso }}. Os links
+  valem do mesmo jeito.</p>{% endif %}
+{% set sem_tel = itens|rejectattr("whatsapp")|list|length %}
+{% set sem_prazo = itens|selectattr("prazo")|rejectattr("prazo.atual")|list|length %}
+<div class="gc-numeros" role="group" aria-label="As OS em campo">
+  <div><div class="r">OS abertas</div><div class="v gc-num">{{ itens|length }}</div><div class="d">com número do Fracttal</div></div>
+  <div><div class="r">Sem prazo</div><div class="v gc-num">{{ sem_prazo if not aviso_sso else "-" }}</div><div class="d">o prazo previsto ainda não foi posto</div></div>
+  <div><div class="r">Sem telefone</div><div class="v gc-num">{{ sem_tel }}</div><div class="d">fornecedor sem telefone no Radar</div></div>
+</div>
+
+<h2 class="ui-kicker">As OS abertas</h2>
+{% if not itens %}
+<p class="mudo">Nenhuma OS aberta com número no Radar.</p>
+{% else %}
+<div class="zo-rola">
+<table class="zo-t">
+  <thead><tr><th>OS</th><th>Usina e serviço</th><th>Fornecedor</th><th>Link para o terceiro</th><th>Prazo</th></tr></thead>
+  <tbody>
+  {% for o in itens %}
+  {% set p = o.prazo %}
+  {% set meu = form if form.numero == o.numero else {} %}
+  <tr id="os-{{ o.numero }}">
+    <td class="zo-num">{{ o.numero }}</td>
+    <td><b>{{ o.usina or "-" }}</b><span class="zo-sub">{{ o.servico or "-" }}</span></td>
+    <td>{{ o.empresa or "-" }}</td>
+    <td class="zo-link-cel">
+      <input class="gc-campo zo-link" value="{{ o.link }}" readonly aria-label="Link da OS {{ o.numero }}">
+      <span class="zo-bts">
+        <button class="gc-btn gc-btn--contorno" type="button" data-copiar="{{ o.link }}">Copiar link</button>
+        {% if o.whatsapp %}<a class="gc-btn gc-btn--contorno" href="https://wa.me/{{ o.whatsapp }}" target="_blank" rel="noopener noreferrer">Mandar no WhatsApp</a>
+        {% else %}<span class="gc-status gc-status--neutro">Sem telefone no Radar</span>{% endif %}
+      </span>
+    </td>
+    <td class="zo-prazo">
+      {% if aviso_sso %}<span class="mudo">indisponível agora</span>
+      {% else %}
+        {% if p and p.atual %}
+          <b>até {{ p.atual.strftime("%d/%m") }}</b>
+          {% if p.remarcacoes %}<span class="zo-sub">previsto {{ p.previsto.strftime("%d/%m") }} · {{ p.remarcacoes }} remarcaç{{ "ão" if p.remarcacoes == 1 else "ões" }}</span>
+          {% else %}<span class="zo-sub">início {{ p.inicio.strftime("%d/%m") if p.inicio else "-" }}</span>{% endif %}
+          {% if p.atual < hoje %}<span class="gc-status gc-status--critico">Passou do prazo</span>{% endif %}
+        {% else %}<span class="gc-status gc-status--alerta">Sem prazo</span>{% endif %}
+        <details class="zo-form"{% if meu %} open{% endif %}>
+          <summary class="gc-btn gc-btn--fantasma">{{ "Remarcar" if p and p.atual else "Pôr o prazo" }}</summary>
+          <form method="post" action="{{ url_for('.os_campo_prazo') }}">
+            <input type="hidden" name="numero" value="{{ o.numero }}">
+            <label class="zo-rot">Início<input class="gc-campo" type="date" name="inicio" required
+              value="{{ meu.inicio or (o.inicio_sugerido.isoformat() if o.inicio_sugerido else '') }}"></label>
+            <label class="zo-rot">Fim<input class="gc-campo" type="date" name="fim" required
+              value="{{ meu.fim or (p.atual.isoformat() if p and p.atual else '') }}"></label>
+            <label class="zo-rot">{{ "Motivo da remarcação" if p and p.atual else "Observação (se quiser)" }}<input class="gc-campo"
+              name="motivo" maxlength="300" value="{{ meu.motivo or '' }}"{% if p and p.atual %} required{% endif %}></label>
+            <button class="gc-btn gc-btn--primario" type="submit">Gravar o prazo</button>
+          </form>
+        </details>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endif %}
+<script>
+  /* Copiar link: a área de transferência pede página segura (https ou localhost); fora disso, seleciona o campo. */
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-copiar]");
+    if (!b) return;
+    var campo = b.closest("td").querySelector(".zo-link");
+    function feito() { var t = b.textContent; b.textContent = "Copiado"; setTimeout(function () { b.textContent = t; }, 1600); }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(b.dataset.copiar).then(feito, function () { campo.select(); });
+    } else { campo.select(); try { document.execCommand("copy"); feito(); } catch (err) {} }
+  });
+</script>
+{% endblock %}

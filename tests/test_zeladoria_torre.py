@@ -59,8 +59,10 @@ def _entrar_como(cliente, email):
 
 def test_cada_tela_abre_o_clone(logado, copiado):
     from nexus.torres.zeladoria import ABAS, TORRE
-    assert len(TORRE.telas) == 18 and set(ABAS) == {t.id for t in TORRE.telas}
-    for tela in TORRE.telas:
+    # as 18 abas do Radar; as telas do Nexus da OS pelo link (06/12/2026) têm a view própria e não abrem o clone
+    do_clone = [t for t in TORRE.telas if t.id not in ("os-campo", "seguranca-os")]
+    assert len(do_clone) == 18 and set(ABAS) == {t.id for t in do_clone}
+    for tela in do_clone:
         html = logado.get(f"/t/zeladoria/{tela.id}").get_data(as_text=True)
         assert f'/t/zeladoria/app?aba={ABAS[tela.id]}"' in html and "<iframe" in html, tela.id
     assert ABAS["visao-geral"] == "overview" and ABAS["farol-contratual"] == "analiseServicos"

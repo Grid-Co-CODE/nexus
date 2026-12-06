@@ -1,0 +1,21 @@
+/* As telas da OS pelo link do terceiro na torre Zeladoria (06/12/2026): OS em campo (zo-*) e Segurança das OS (zm-*).
+   Cor só por token do nexus.css, nos dois temas. A 375 px a página não rola de lado: a tabela rola dentro da caixa. */
+.zo-aviso--erro{background:var(--critico-suave);border-color:var(--critico-a35);color:var(--tinta)}
+.zo-rola{overflow-x:auto;border:1px solid var(--linha);border-radius:var(--raio-md);background:var(--superficie)}
+.zo-t{width:100%;border-collapse:collapse;font-size:13px}
+.zo-t th{position:sticky;top:0;background:var(--superficie-2);color:var(--mudo);font:700 11px/14px var(--font-sans);
+  letter-spacing:.05em;text-transform:uppercase;text-align:left;padding:10px 12px;white-space:nowrap}
+.zo-t td{padding:12px;border-top:1px solid var(--linha);vertical-align:top}
+.zo-num{font-family:var(--font-mono);white-space:nowrap}
+.zo-sub{display:block;color:var(--mudo);font-size:12px;margin-top:2px}
+.zo-link-cel{min-width:280px}
+.zo-link{width:100%;font-size:12px;margin-bottom:8px}
+.zo-bts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.zo-prazo{min-width:200px}
+.zo-prazo .gc-status{margin-top:6px}
+.zo-form{margin-top:8px}
+.zo-form summary{list-style:none;cursor:pointer;display:inline-flex}
+.zo-form summary::-webkit-details-marker{display:none}
+.zo-form form{display:grid;gap:8px;margin-top:8px;padding:10px;border:1px solid var(--linha);border-radius:var(--raio-md);
+  background:var(--superficie-2)}
+.zo-rot{display:grid;gap:4px;font-size:12px;color:var(--tinta-2)}

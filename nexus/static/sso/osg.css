@@ -76,4 +76,4 @@ textarea.osg-campo{min-height:84px;resize:vertical}
 .osg-item-nome{flex:1 1 160px}
 .osg-rodape{margin-top:22px;color:var(--mudo);font-size:13px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .osg-voltar{margin-bottom:10px}
-@media (min-width:560px){.osg-nums{grid-template-columns:repeat(4,1fr)}}
+@media (min-width:640px){.osg-nums{grid-template-columns:repeat(4,1fr)}}

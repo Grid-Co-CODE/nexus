@@ -99,17 +99,25 @@ def os_do_radar(abas_radar: dict, numero: str) -> dict | None:
     n = so_digitos(numero)
     if not n:
         return None
+    return next((o for o in oss_do_radar(abas_radar) if o["numero"] == n), None)
+
+
+def oss_do_radar(abas_radar: dict) -> list[dict]:
+    """Todas as OS do Radar com número do Fracttal, menos as excluídas (a tela OS em campo e o mural)."""
+    out = []
     for r in (abas_radar or {}).get("ordens_servico") or []:
-        if r.get("excluido") or so_digitos(r.get("numero")) != n:
+        n = so_digitos(r.get("numero"))
+        if r.get("excluido") or not n:
             continue
         f = _json(r.get("fracttal")) or {}
         status = str(r.get("status") or "aberta")
-        return {"numero": n, "id": r.get("id"), "usina": str(r.get("usina_texto") or ""), "usina_id": r.get("usina_id"),
-                "servico": str(r.get("servico") or ""), "empresa": str(r.get("fornecedor_texto") or ""),
-                "data": _data(r.get("data")), "data_fracttal": _data(f.get("data_marcada") if isinstance(f, dict) else None),
-                "concluida_em": _data(r.get("concluida_em")), "status": status,
-                "aberta": status not in ("concluida", "cancelada")}
-    return None
+        out.append({"numero": n, "id": r.get("id"), "usina": str(r.get("usina_texto") or ""),
+                    "usina_id": r.get("usina_id"), "servico": str(r.get("servico") or ""),
+                    "empresa": str(r.get("fornecedor_texto") or ""), "data": _data(r.get("data")),
+                    "data_fracttal": _data(f.get("data_marcada") if isinstance(f, dict) else None),
+                    "concluida_em": _data(r.get("concluida_em")), "status": status,
+                    "aberta": status not in ("concluida", "cancelada")})
+    return out
 
 
 def _sem_acento(t: str) -> str:

@@ -1,0 +1,169 @@
+"""OS em campo (06/12/2026; reunião "Zeladoria - Nexus" de 25/11/2026; desenho em
+`docs/superpowers/specs/2026-12-06-osg-zeladoria-design.md`, seção 3).
+
+Onde o HEAD da zeladoria pega o link de cada OS para o terceiro (`nexus/sso/osg_rotas.py`): as OS abertas do Radar com
+número do Fracttal, cada uma com Copiar link e Mandar no WhatsApp (o telefone do fornecedor no Radar, casado pelo nome da
+empresa, como o Radar já faz no link do WhatsApp) e o prazo previsto. O prazo vai ao livro da OS pelo link (`fato_evento_osg`,
+evento `prazo`): o 1º é o previsto, o último o atual, e cada remarcação pede o motivo (o mural mostra as justificativas dos
+dias ao lado). Tela do setor Zeladoria (e de quem está aprovado no Radar); o administrador vê tudo.
+"""
+from __future__ import annotations
+
+import logging
+import unicodedata
+import uuid
+from datetime import date
+from urllib.parse import quote
+
+from flask import abort, current_app, redirect, render_template, request, session, url_for
+
+from ...auth.origem import de_outro_site
+from ...sso import gravacao as SG
+from ...sso import osg, osg_rotas
+from ...sso import tabelas as ST
+from ...sso.esquema import Recusa
+from ...zeladoria import leitura
+from . import TORRE, bp
+
+log = logging.getLogger(__name__)
+
+PRAZO_MAX_DIAS = 366          # prazo de mais de um ano é erro de digitação (o ano trocado), não serviço de zeladoria
+MOTIVO_MAX = 300
+
+
+def _sem_acento(t) -> str:
+    t = unicodedata.normalize("NFD", str(t or ""))
+    return " ".join("".join(c for c in t if unicodedata.category(c) != "Mn").lower().split())
+
+
+def _dia(texto) -> date | None:
+    try:
+        return date.fromisoformat(str(texto or "").strip()[:10])
+    except ValueError:
+        return None
+
+
+def whatsapp(telefone, texto: str) -> str | None:
+    """O destino do link do WhatsApp (o que vem depois de `https://wa.me/`, que o template escreve), com a mensagem
+    pronta. O telefone do Radar é digitado livre: só os dígitos, e o Brasil (+55) quando vier sem o código do país (a
+    mesma regra do `linkWhatsAppHtml` do Radar, 24/11/2026)."""
+    d = "".join(c for c in str(telefone or "") if c.isdigit())
+    if len(d) < 10:
+        return None
+    if len(d) <= 11:
+        d = "55" + d
+    return f"{d}?text={quote(texto)}"
+
+
+def _telefones(abas_radar: dict) -> dict:
+    """{empresa sem acento: telefone} dos fornecedores do Radar (o excluído não conta)."""
+    out = {}
+    for f in (abas_radar or {}).get("fornecedores") or []:
+        if f.get("excluido") or not f.get("telefone"):
+            continue
+        out.setdefault(_sem_acento(f.get("empresa")), str(f["telefone"]))
+    return out
+
+
+def _mensagem(o: dict, link: str) -> str:
+    alvo = ", ".join(x for x in (o["usina"], o["servico"]) if x)
+    return (f"Grid Co. · OS {o['numero']}{f' ({alvo})' if alvo else ''}. Abra este link no celular e entre com o CPF da "
+            f"integração de segurança: a APR antes de começar o trabalho, o checklist de EPI no 1º dia e o RDO no fim de "
+            f"cada dia. {link}")
+
+
+def linhas(abas_radar: dict, abas_sso: dict | None) -> list[dict]:
+    """As OS abertas do Radar com o link, o WhatsApp e o prazo (sem o SSO legível, o prazo fica de fora)."""
+    tel = _telefones(abas_radar)
+    out = []
+    for o in osg.oss_do_radar(abas_radar):
+        if not o["aberta"]:
+            continue
+        link = osg_rotas.link_de(o["numero"])
+        prazo = None
+        if abas_sso is not None:
+            reg = osg.registros(abas_sso, o["numero"])
+            c = osg.contagens([], reg["eventos"])
+            prazos = sorted((e for e in reg["eventos"] if e.get("evento") == "prazo"),
+                            key=lambda e: str(e.get("criado_em") or ""))
+            prazo = {"previsto": c["prazo_previsto"], "atual": c["prazo_atual"], "remarcacoes": c["remarcacoes"],
+                     "inicio": _dia(prazos[-1].get("data")) if prazos else None}
+        sugerido = (prazo or {}).get("inicio") or o["data_fracttal"] or o["data"]
+        out.append({**o, "link": link, "whatsapp": whatsapp(tel.get(_sem_acento(o["empresa"])), _mensagem(o, link)),
+                    "prazo": prazo, "inicio_sugerido": sugerido})
+    return sorted(out, key=lambda x: (_sem_acento(x["usina"]), x["numero"]))
+
+
+def _quem() -> str:
+    return str((session.get("usuario") or {}).get("email") or "administrador")
+
+
+def _ler():
+    """(abas do Radar, abas do SSO, erro do Radar, aviso do SSO)."""
+    try:
+        radar = leitura.estado(current_app.config)["abas"]
+    except leitura.CopiaAusente as e:
+        return None, None, str(e), None
+    try:
+        g = SG.do_app(current_app.config)
+    except SG.ForaDoAr as e:
+        return radar, None, None, str(e)
+    with g._trava:
+        return radar, g.estado["abas"], None, None
+
+
+def _pagina(erro: str | None = None, status: int = 200, form: dict | None = None):
+    radar, sso, erro_radar, aviso_sso = _ler()
+    itens = linhas(radar, sso) if radar is not None else []
+    return render_template("zeladoria/os_campo.html", torre=TORRE, tela=TORRE.tela("os-campo"), itens=itens,
+                           erro=erro, erro_radar=erro_radar, aviso_sso=aviso_sso, ok=request.args.get("ok"),
+                           form=form or {}, hoje=osg_rotas._agora().date()), status
+
+
+@bp.route("/os-campo")
+def os_campo():
+    return _pagina()
+
+
+@bp.route("/os-campo/prazo", methods=["POST"])
+def os_campo_prazo():
+    """O prazo previsto (ou a remarcação) de uma OS aberta: o evento `prazo` no livro da OS pelo link."""
+    if de_outro_site():
+        abort(403)
+    f = request.form
+    numero = osg.so_digitos(f.get("numero"))
+    inicio, fim = _dia(f.get("inicio")), _dia(f.get("fim"))
+    motivo = " ".join(str(f.get("motivo") or "").split())[:MOTIVO_MAX]
+    form = {"numero": numero, "inicio": f.get("inicio"), "fim": f.get("fim"), "motivo": motivo}
+    if not inicio or not fim:
+        return _pagina("Informe a data de início e a data de fim do prazo.", 400, form)
+    if fim < inicio:
+        return _pagina("A data de fim vem antes do início.", 400, form)
+    if (fim - inicio).days > PRAZO_MAX_DIAS:
+        return _pagina("Prazo de mais de um ano: confira o ano das datas.", 400, form)
+    try:
+        radar = leitura.estado(current_app.config)["abas"]
+    except leitura.CopiaAusente as e:
+        return _pagina(f"O Radar não abriu agora ({e}). Tente de novo.", 503, form)
+    o = osg.os_do_radar(radar, numero)
+    if not o or not o["aberta"]:
+        return _pagina(f"A OS {numero or '?'} não está aberta no Radar.", 400, form)
+    try:
+        g = SG.do_app(current_app.config)
+    except SG.ForaDoAr as e:
+        return _pagina(f"O prazo não foi gravado: {e}. Tente de novo em instantes.", 503, form)
+    with g._trava:
+        ja = [e for e in osg.registros(g.estado["abas"], numero)["eventos"] if e.get("evento") == "prazo"]
+        if ja and not motivo:
+            return _pagina("A OS já tem prazo: diga o motivo da remarcação.", 400, form)
+        linha = {"id": str(uuid.uuid4()), "os_link": numero, "data": inicio.isoformat(), "evento": "prazo",
+                 "texto": motivo or None, "prazo_fim": fim.isoformat(), "por": _quem()}
+        try:
+            g.aplicar([{"op": "insert", "aba": ST.ABA_OSG, "linhas": [linha], "filtros": []}],
+                      {"email": _quem(), "status": "aprovado"}, g.estado["versao"])
+        except Recusa as e:
+            return _pagina(f"O prazo não foi gravado: {e}.", 400, form)
+        except OSError:
+            log.exception("OS em campo: o diário do SSO não gravou o prazo")
+            return _pagina("O Nexus não conseguiu guardar o prazo agora. Tente de novo em instantes.", 503, form)
+    return redirect(url_for(".os_campo", ok=numero), 303)

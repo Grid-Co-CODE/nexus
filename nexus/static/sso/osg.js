@@ -7,8 +7,9 @@
   "use strict";
   var raiz = document.getElementById("osg");
   var NUMERO = raiz.dataset.numero, SELO = raiz.dataset.selo, INTEGRACAO = raiz.dataset.integracao;
-  var BASE = "/t/sso/os/" + NUMERO + "/" + SELO;
+  var BASE = window.nexusRota("/t/sso/os/" + NUMERO + "/" + SELO);
   var CH = "osg:" + NUMERO + ":";
+  if (INTEGRACAO) document.getElementById("osg-integracao-link").href = INTEGRACAO;
   var MOTIVOS = window.OSG_MOTIVOS || {};
   var GUARDADO = "O que foi digitado fica guardado neste celular.";
 
@@ -87,7 +88,7 @@
     var op = {method: corpo ? "POST" : "GET", headers: cab, credentials: "same-origin"};
     if (corpo) { cab["Content-Type"] = "application/json"; op.body = JSON.stringify(corpo); }
     var r;
-    try { r = await fetch(window.nexusRota(BASE + caminho), op); }
+    try { r = await fetch(BASE + "/" + caminho, op); }
     catch (e) { return {ok: false, status: 0, json: {erro: "Sem internet agora. " + GUARDADO + " Envie de novo quando tiver sinal."}}; }
     var j = null;
     try { j = await r.json(); } catch (e) { j = {erro: "O Nexus respondeu de um jeito inesperado (" + r.status + "). " + GUARDADO}; }
@@ -127,7 +128,7 @@
     var bt = e.target.querySelector("button");
     bt.disabled = true;
     aviso("");
-    var r = await pedir("/entrar", {cpf: $("osg-cpf").value, nome: $("osg-nome").value});
+    var r = await pedir("entrar", {cpf: $("osg-cpf").value, nome: $("osg-nome").value});
     bt.disabled = false;
     if (r.ok) {
       gravar("passe", r.json.passe);
@@ -155,7 +156,7 @@
 
   async function carregarDia() {
     if (!ler("passe")) { telaEntrar(); return; }
-    var r = await pedir("/dia");
+    var r = await pedir("dia");
     if (!r.ok) {
       if (r.status === 401 || r.status === 403) { aviso(r.json.erro); apagar("passe"); telaEntrar(); return; }
       aviso(r.json.erro || "Não deu para abrir a OS agora.");
@@ -405,7 +406,7 @@
       if (erros.length) { aviso(erros.join(" ")); return; }
       var bt = form.querySelector('button[type="submit"]');
       bt.disabled = true; bt.textContent = "Enviando…";
-      var resp = await pedir("/apr", {data: r.data, aberta_em: r.aberta_em, linha: {
+      var resp = await pedir("apr", {data: r.data, aberta_em: r.aberta_em, linha: {
         id: r.id, descricao_tarefa: r.descricao_tarefa, atividades: r.atividades, instalacoes_desenergizadas: r.instalacoes,
         epis: r.epis, riscos: r.riscos, observacoes: r.observacoes || null, desvios_urls: r.desvios.map(function (f) { return f.url; }),
         assinaturas: ass.map(function (a) { return {nome: a.nome.trim(), assinatura_base64: a.png}; })}});
@@ -490,7 +491,7 @@
       if (erros.length) { aviso(erros.join(" ")); return; }
       var bt = form.querySelector('button[type="submit"]');
       bt.disabled = true; bt.textContent = "Enviando…";
-      var resp = await pedir("/epi", {data: r.data, aberta_em: r.aberta_em, linhas: r.cols.map(function (c) {
+      var resp = await pedir("epi", {data: r.data, aberta_em: r.aberta_em, linhas: r.cols.map(function (c) {
         return {id: c.id, colaborador: c.nome.trim(), assinatura: c.png, itens: itens.map(function (t, k) {
           var it = c.itens[k] || {};
           return {item: t, status: it.status, obs: (it.obs || "").trim() || null, foto_url: null};
@@ -554,7 +555,7 @@
       if (!r.fotos.length) { aviso("Anexe ao menos uma foto do andamento do dia."); return; }
       var bt = form.querySelector('button[type="submit"]');
       bt.disabled = true; bt.textContent = "Enviando…";
-      var resp = await pedir("/rdo", {data: data, linha: {id: r.id, avanco: r.avanco, avanco_pct: r.avanco_pct === "" ? null : +r.avanco_pct,
+      var resp = await pedir("rdo", {data: data, linha: {id: r.id, avanco: r.avanco, avanco_pct: r.avanco_pct === "" ? null : +r.avanco_pct,
         pendencias: r.pendencias, observacao: r.observacao, fotos: r.fotos, videos: r.videos}});
       bt.disabled = false; bt.textContent = "Enviar o RDO";
       if (resp.ok) { apagar(chave); aviso("RDO enviado.", "ok"); carregarDia(); return; }
@@ -589,7 +590,7 @@
       if (r.motivo === "outro" && !r.texto.trim()) { aviso("Conte o motivo no texto."); return; }
       var bt = form.querySelector('button[type="submit"]');
       bt.disabled = true;
-      var resp = await pedir("/justificar", {data: data, motivo: r.motivo, texto: r.texto});
+      var resp = await pedir("justificar", {data: data, motivo: r.motivo, texto: r.texto});
       bt.disabled = false;
       if (resp.ok) { apagar(chave); aviso("Justificativa enviada.", "ok"); carregarDia(); return; }
       aviso("A justificativa não foi enviada: " + (resp.json.erro || "erro " + resp.status));
