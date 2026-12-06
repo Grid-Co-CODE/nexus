@@ -93,12 +93,19 @@
         {# a assinatura desenhada (26/11/2026, Levi: "o certo é ter a assinatura do técnico e a assinatura dele"; "todas as
            PTs têm que pedir assinatura"): o De acordo só sai com o quadro assinado; o PNG vai no `assinatura_png`
            (campo/pt_desenho.py). O Não autorizo não pede: pede o motivo #}
+        {# ou por imagem (05/12/2026, sugestão de 27/11: "aceitar o anexo de uma assinatura em tipo de imagem, em tamanho
+           pre-definido"): o Enviar imagem põe a foto ou o PNG da assinatura no mesmo quadro (campo/pt_desenho.py) #}
         <div class="pa-assina" data-pa-assina>
           <div class="pa-assina-cab"><span class="gc-rotulo" id="pa-assina-rot">Sua assinatura <span class="mudo">(vai no PDF da PT, ao lado da do técnico)</span></span>
-            <button type="button" class="cn-link pa-limpar" data-pa-limpar>Limpar</button></div>
+            <span class="pa-assina-acoes">
+              <button type="button" class="cn-link pa-limpar" data-pa-enviar>Enviar imagem</button>
+              <button type="button" class="cn-link pa-limpar" data-pa-limpar>Limpar</button></span></div>
           <canvas class="pa-quadro" width="600" height="200" role="img" aria-labelledby="pa-assina-rot" data-pa-quadro></canvas>
+          <p class="pa-assina-dica mudo">Desenhe no quadro ou envie a foto da sua assinatura (PNG ou JPG), de perto e em papel branco.</p>
           <p class="pa-assina-erro cn-t-critico" data-pa-assina-erro hidden>Assine no quadro antes de dar o De acordo.</p>
+          <input type="file" accept="image/png,image/jpeg" hidden data-pa-arquivo>
           <input type="hidden" name="assinatura_png" value="" data-pa-png>
+          <input type="hidden" name="assinatura_como" value="desenho" data-pa-como>
         </div>
         <div class="pa-motivo" hidden>
           <label class="gc-rotulo" for="pa-motivo">Motivo do Não autorizo <span class="mudo">(o técnico lê)</span></label>
@@ -145,8 +152,80 @@
             ctx.beginPath(); ctx.moveTo(ultimo.x, ultimo.y); ctx.lineTo(p.x, p.y); ctx.stroke(); ultimo = p;
           });
           ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { quadro.addEventListener(t, function () { ultimo = null; }); });
+          var como = f.querySelector('[data-pa-como]'), arquivo = f.querySelector('[data-pa-arquivo]');
+          var erroTexto = erroAss.textContent;
+          function avisa(t) { erroAss.textContent = t; erroAss.hidden = false; }
           f.querySelector('[data-pa-limpar]').addEventListener('click', function () {
-            ctx.clearRect(0, 0, quadro.width, quadro.height); riscou = false; png.value = '';
+            ctx.clearRect(0, 0, quadro.width, quadro.height); riscou = false; png.value = ''; como.value = 'desenho';
+            erroAss.hidden = true; erroAss.textContent = erroTexto;
+          });
+          // a assinatura por imagem: a foto ou o PNG vira tinta no quadro de 600 x 200 (o tamanho do campo no PDF). O
+          // papel sai transparente pelo limiar de Otsu (a foto de celular não tem o branco puro), a assinatura é recortada
+          // e centralizada com margem, na cor da tinta do quadro. Daí o De acordo manda o PNG do quadro, como o desenho
+          function corDaTinta() {
+            var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(ctx.strokeStyle));
+            return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [20, 24, 32];
+          }
+          function otsu(hist, total) {
+            var soma = 0, i;
+            for (i = 0; i < 256; i++) { soma += i * hist[i]; }
+            // o meio do patamar: a imagem de dois tons (o PNG limpo, preto no transparente) empata em todo o vão entre eles
+            var sB = 0, wB = 0, melhor = -1, ini = 128, fim = 128;
+            for (i = 0; i < 256; i++) {
+              wB += hist[i]; if (!wB) { continue; }
+              var wF = total - wB; if (!wF) { break; }
+              sB += i * hist[i];
+              var mB = sB / wB, mF = (soma - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF);
+              if (v > melhor) { melhor = v; ini = fim = i; } else if (v === melhor) { fim = i; }
+            }
+            return Math.round((ini + fim) / 2);
+          }
+          function daImagem(img) {
+            var k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+            var w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+            var c = document.createElement('canvas'); c.width = w; c.height = h;
+            var g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+            var d = g.getImageData(0, 0, w, h), px = d.data, n = w * h, lum = new Uint8ClampedArray(n);
+            var hist = new Array(256).fill(0), i;
+            for (i = 0; i < n; i++) {
+              // a luminância sobre papel branco: o transparente do PNG conta como papel
+              var a = px[i * 4 + 3] / 255, L = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+              lum[i] = Math.round(255 - (255 - L) * a); hist[lum[i]]++;
+            }
+            var limiar = Math.min(otsu(hist, n), 225), tinta = corDaTinta(), x0 = w, y0 = h, x1 = -1, y1 = -1, nt = 0;
+            for (i = 0; i < n; i++) {
+              var o = lum[i] <= limiar ? Math.min(1, (limiar - lum[i]) / Math.max(1, limiar * 0.5) + 0.25) : 0;
+              px[i * 4] = tinta[0]; px[i * 4 + 1] = tinta[1]; px[i * 4 + 2] = tinta[2]; px[i * 4 + 3] = Math.round(o * 255);
+              if (o) {
+                nt++; var x = i % w, y = (i - x) / w;
+                if (x < x0) { x0 = x; } if (x > x1) { x1 = x; } if (y < y0) { y0 = y; } if (y > y1) { y1 = y; }
+              }
+            }
+            if (!nt) { return 'Não achei a assinatura nesta imagem. Envie a foto da assinatura em papel branco.'; }
+            if (nt > n * 0.35) { return 'A imagem tem fundo escuro demais. Fotografe a assinatura de perto, em papel branco e com boa luz.'; }
+            g.putImageData(d, 0, 0);
+            var bw = x1 - x0 + 1, bh = y1 - y0 + 1, mg = 12;
+            var e = Math.min((quadro.width - 2 * mg) / bw, (quadro.height - 2 * mg) / bh);
+            var dw = bw * e, dh = bh * e;
+            ctx.clearRect(0, 0, quadro.width, quadro.height);
+            ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(c, x0, y0, bw, bh, (quadro.width - dw) / 2, (quadro.height - dh) / 2, dw, dh);
+            return '';
+          }
+          f.querySelector('[data-pa-enviar]').addEventListener('click', function () { arquivo.value = ''; arquivo.click(); });
+          arquivo.addEventListener('change', function () {
+            var a = arquivo.files && arquivo.files[0];
+            if (!a) { return; }
+            if (!/^image\/(png|jpeg)$/.test(a.type) && !/\.(png|jpe?g)$/i.test(a.name)) { avisa('Envie a assinatura em PNG ou JPG.'); return; }
+            if (a.size > 15 * 1024 * 1024) { avisa('A imagem passa de 15 MB. Envie uma foto menor.'); return; }
+            var url = URL.createObjectURL(a), img = new Image();
+            img.onload = function () {
+              var erro = daImagem(img); URL.revokeObjectURL(url);
+              if (erro) { avisa(erro); return; }
+              riscou = true; como.value = 'imagem'; erroAss.hidden = true; erroAss.textContent = erroTexto;
+            };
+            img.onerror = function () { URL.revokeObjectURL(url); avisa('Não consegui abrir esta imagem. Envie a assinatura em PNG ou JPG.'); };
+            img.src = url;
           });
           acordo.addEventListener('click', function (ev) {
             motivo.required = false;

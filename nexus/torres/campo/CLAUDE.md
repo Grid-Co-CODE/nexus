@@ -3229,6 +3229,15 @@ supervisor pode assinar, ao assinar ele vê também se tem mais alguma aberta pa
   quadro "Aprovação" do PDF. As outras telas que decidiam (o detalhe da APR e PT, a tela da PT e a Visão do
   responsável) levam ao card pelo "Assinar o De acordo"; o Não autorizo segue nelas. Prova:
   `tests/test_campo_pt_desenho.py`.
+- **Ou por imagem** (05/12/2026, sugestão de 27/11 nas Sugestões do Início: "aceitar o anexo de uma assinatura em tipo
+  de imagem, em tamanho pre-definido"): o "Enviar imagem" do quadro (PNG ou JPG, até 15 MB) põe a assinatura no MESMO
+  quadro de 600 x 200, no navegador: o papel sai transparente pelo limiar de Otsu (no meio do patamar, para o PNG de
+  dois tons), a assinatura é recortada, centralizada com margem e pintada na tinta do quadro; foto sem traço ou de fundo
+  escuro (mais de 35% de tinta) é recusada com o que fazer. Daí é o caminho do desenho (o mesmo `assinatura_png`, a
+  mesma cifra, o mesmo contrato com o App, que não muda, e o mesmo PDF); o Nexus guarda só, dentro da cifra, `como` ela
+  veio (`assinatura_como`: desenho ou imagem). A imagem não fica guardada para as próximas PTs. Prova: os testes da
+  imagem em `tests/test_campo_pt_desenho.py`; o recorte, no navegador (foto bege com ruído, PNG transparente, foto
+  escura recusada).
 - **A volta depois de assinar** (30/11/2026, um supervisor: "toda PT que eu assino ele volta pro Início, aí preciso
   voltar lá, botar o filtro de novo"): todo link que abre o card leva a tela de onde se veio no `de` (a APR e PT com o
   filtro, a Central, a lista do celular, a tela da PT, a Visão do responsável e o sino). Vindo da APR e PT ou da lista

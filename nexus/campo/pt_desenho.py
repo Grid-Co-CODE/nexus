@@ -14,7 +14,14 @@ assinar, e o Nexus:
   De acordo ao App", `NEXUS_PT_ASSINATURA_APP`; o .env vale sem ela), quando a rota do App existir: desligado, o desenho
   é exigido e guardado, e a decisão segue como antes.
 
-O "Não autorizo" não pede desenho: pede o motivo, que o técnico lê."""
+O "Não autorizo" não pede desenho: pede o motivo, que o técnico lê.
+
+A assinatura também por imagem (05/12/2026, sugestão de 27/11 nas Sugestões do Início: "aceitar o anexo de uma
+assinatura em tipo de imagem, em tamanho pre-definido para implemento da PT"): o "Enviar imagem" do card leva a foto ou o
+PNG da assinatura ao MESMO quadro de 600 x 200 no navegador (o papel da foto sai transparente, a assinatura é recortada e
+centralizada) e daí o caminho é o do desenho: o mesmo `assinatura_png`, a mesma cifra, a mesma ida ao App e o mesmo PDF.
+O Nexus só guarda, dentro da cifra, `como` a assinatura veio (`desenho` ou `imagem`). A imagem não fica guardada para as
+próximas PTs: cada De acordo envia a sua."""
 from __future__ import annotations
 
 import base64
@@ -27,6 +34,7 @@ PNG = b"\x89PNG\r\n\x1a\n"
 MAX_BYTES = 200 * 1024
 MIN_BYTES = 200            # um PNG em branco do quadro tem bem menos de desenho que isto não é assinatura
 _DATA_URL = re.compile(r"data:image/png;base64,([A-Za-z0-9+/=\s]+)")
+COMO = ("desenho", "imagem")       # como a assinatura chegou ao quadro do card; o que não for um destes vale "desenho"
 
 
 class Recusada(ValueError):
@@ -80,25 +88,27 @@ def _cofre(cfg):
     return Cofre(chave)
 
 
-def guardar(cfg, numero, codigo, png: bytes, quem_hmac: str, quando: str) -> None:
-    """A assinatura cifrada no disco (a última de cada linha vale: o De acordo é um só)."""
+def guardar(cfg, numero, codigo, png: bytes, quem_hmac: str, quando: str, como: str = "desenho") -> None:
+    """A assinatura cifrada no disco (a última de cada linha vale: o De acordo é um só), com `como` ela chegou."""
     pasta = _pasta(cfg)
     if pasta is None:
         return
     pasta.mkdir(parents=True, exist_ok=True)
-    corpo = json.dumps({"png": base64.b64encode(png).decode("ascii"), "por_hmac": quem_hmac, "em": quando})
+    corpo = json.dumps({"png": base64.b64encode(png).decode("ascii"), "por_hmac": quem_hmac, "em": quando,
+                        "como": como if como in COMO else "desenho"})
     (pasta / _nome(numero, codigo)).write_text(_cofre(cfg).cifrar(corpo, _contexto(numero, codigo)), encoding="utf-8")
 
 
 def ler(cfg, numero, codigo) -> dict | None:
-    """{"png": bytes, "por_hmac", "em"} da assinatura guardada desta linha, ou None."""
+    """{"png": bytes, "por_hmac", "em", "como"} da assinatura guardada desta linha, ou None."""
     pasta = _pasta(cfg)
     arq = pasta / _nome(numero, codigo) if pasta is not None else None
     if arq is None or not arq.exists():
         return None
     try:
         d = json.loads(_cofre(cfg).decifrar(arq.read_text(encoding="utf-8"), _contexto(numero, codigo)))
-        return {"png": base64.b64decode(d["png"]), "por_hmac": d.get("por_hmac") or "", "em": d.get("em") or ""}
+        return {"png": base64.b64decode(d["png"]), "por_hmac": d.get("por_hmac") or "", "em": d.get("em") or "",
+                "como": d.get("como") or "desenho"}
     except Exception:            # noqa: BLE001 — arquivo de outra chave ou estragado: como se não houvesse
         return None
 

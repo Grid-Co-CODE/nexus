@@ -298,7 +298,7 @@ def _linha(numero, codigo) -> tuple[dict, int]:
 
 
 def decidir(numero, decisao: str, motivo: str, email: str, nome: str = "", admin: bool = False,
-            codigo=None, login: str = "Nexus", desenho=None) -> dict:
+            codigo=None, login: str = "Nexus", desenho=None, como: str = "desenho") -> dict:
     """Grava a decisão sobre UMA linha da PT (`codigo`: o código do ativo dela; ver `_linha`) e confere no banco.
     Recusa: decisão inválida, negar sem motivo, quem não pode decidir esta PT (`pode_decidir`, quem a pediu inclusive),
     PT ou linha que não existe, que já não está aguardando no livro do App ou que já tem decisão do Nexus (o primeiro que
@@ -307,7 +307,8 @@ def decidir(numero, decisao: str, motivo: str, email: str, nome: str = "", admin
 
     O De acordo pede a assinatura desenhada (`desenho`, o PNG do quadro do card; 26/11/2026, Levi: "todas as PTs têm
     que pedir assinatura"): guardada cifrada no disco e, com o envio ligado, mandada ao App antes de gravar a decisão
-    (`pt_desenho`). O Não autorizo pede o motivo."""
+    (`pt_desenho`). Desde 05/12/2026 a assinatura pode vir de uma imagem enviada no card (`como` = "imagem"): o
+    PNG é o mesmo quadro, e o caminho também. O Não autorizo pede o motivo."""
     from . import pt_desenho as PDz
     cfg = current_app.config
     if decisao not in DECISOES:
@@ -350,7 +351,7 @@ def decidir(numero, decisao: str, motivo: str, email: str, nome: str = "", admin
             try:
                 if PDz.envio_ligado(cfg):
                     PDz.enviar_ao_app(p["numero"], cod, png, quem)
-                PDz.guardar(cfg, p["numero"], cod, png, quem, agora.strftime("%Y-%m-%dT%H:%M:%SZ"))
+                PDz.guardar(cfg, p["numero"], cod, png, quem, agora.strftime("%Y-%m-%dT%H:%M:%SZ"), como=como)
             except PDz.Recusada as e:
                 raise Recusada(str(e)) from None
         nova = {"decidida_em": agora.strftime("%Y-%m-%dT%H:%M:%SZ"),

@@ -138,3 +138,30 @@ def test_o_interruptor_do_envio_esta_nas_chaves_do_nexus_e_no_env():
     assert item["conferir"]("1").startswith("1:") and item["conferir"]("0").startswith("0:")
     with pytest.raises(chaves.Recusada):
         item["conferir"]("sim")
+
+
+# a assinatura por imagem (05/12/2026, sugestão de 27/11: "aceitar o anexo de uma assinatura em tipo de imagem, em tamanho
+# pre-definido para implemento da PT"): o card põe a imagem no mesmo quadro e o caminho é o do desenho; o Nexus guarda,
+# dentro da cifra, como ela chegou
+
+def test_o_card_tem_o_enviar_imagem_no_quadro(app, com_responsavel):
+    card = _cliente(app).get(CARD_PT1).get_data(as_text=True)
+    assert "data-pa-enviar" in card and ">Enviar imagem</button>" in card
+    assert 'type="file" accept="image/png,image/jpeg"' in card and 'name="assinatura_como" value="desenho"' in card
+
+
+def test_a_assinatura_por_imagem_segue_o_caminho_do_desenho(app, com_responsavel, pasta, envio):
+    _cliente(app).post("/os/_nexus/pt/PT-1/decidir", data=dict(FORM, decisao="de_acordo", assinatura_png=ASSINATURA_PNG,
+                                                                 assinatura_como="imagem"))
+    assert _decisoes(com_responsavel) == [("PT-1", "de_acordo")]
+    assert base64.b64decode(envio.pedidos[0]["corpo"]["png_base64"]) == base64.b64decode(ASSINATURA_PNG.split(",", 1)[1])
+    assert "como" not in envio.pedidos[0]["corpo"]           # o contrato com o App é o mesmo da desenhada
+    with app.app_context():
+        assert PDz.ler(app.config, "PT-1", "THPN-ALT100-INVR1")["como"] == "imagem"
+
+
+def test_o_como_desconhecido_vale_desenho(app, com_responsavel, pasta):
+    _cliente(app).post("/os/_nexus/pt/PT-1/decidir", data=dict(FORM, decisao="de_acordo", assinatura_png=ASSINATURA_PNG,
+                                                                 assinatura_como="<script>"))
+    with app.app_context():
+        assert PDz.ler(app.config, "PT-1", "THPN-ALT100-INVR1")["como"] == "desenho"
