@@ -381,7 +381,8 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   o cartão leva `e-sem-cli`: o `pcm.css` fixa a altura de cada linha, e sem isso a frase cairia na linha de 13 px; sobra
   um vão embaixo, aceito), a frase (o problema escrito, senão o texto de quem
   apontou, senão o título da OS pai: `vista._frase`), a ETM, "N OS", o responsável e há quanto tempo o caso está aberto (`aberto_em` do ciclo; no migrado, a OS
-  mais antiga dele), vermelho a partir de 30 dias (`vista.DIAS_VERMELHO`); no Resolvido, "em dd/mm" do resolvido, e no
+  mais antiga dele), vermelho a partir de 30 dias (`vista.DIAS_VERMELHO`); no Resolvido, "em dd/mm" do resolvido (de outro ano, "dd/mm/aaaa", como o "Resolvido em" da
+  frase e da gaveta: a régua `_dia_txt` da linha do tempo; Levi, 06/12/2026), e no
   Descartado, a idade do descarte. Não é o tempo na coluna (I3/R28 da revisão final, 04/12/2026): contado da coluna,
   todo caso migrado dizia "hoje" no dia da virada e nada ficava vermelho. O "N entraram hoje" segue o dia em que o caso
   entrou na coluna (`mudou_em`), e o selo "Mais antigo" do topo conta da abertura, como o cartão. **Só o setor Performance arrasta** (para os outros o cartão não é

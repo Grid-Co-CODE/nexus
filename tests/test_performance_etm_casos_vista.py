@@ -94,6 +94,28 @@ def test_cartao_resolvido_e_descartado():
     assert (d["sinal"], d["sinal_palavra"]) == ("des", "Descartado")
 
 
+def test_o_resolvido_de_outro_ano_leva_o_ano():
+    """Levi, 06/12/2026: a data sem ano de outro ano parece do futuro (o "aberto em 19/12" da Timon 100, a 06/12/2026).
+    O "Resolvido em" do cartão, da Lista (a frase e o "em" do cartão) e da gaveta segue a régua da linha do tempo
+    (`linha_do_tempo._dia_txt`): no ano corrente, DD/MM; em outro ano, DD/MM/AAAA."""
+    hoje = date(2026, 1, 5)
+    velho = _ciclo("res", origem="pessoa", pais=["1"], mudou="2025-12-20", resolvido_em=_h("2025-12-20"),
+                   resolvido_por="pessoa")
+    k = _cartao(_caso(ciclos=[velho]), hoje=hoje)
+    assert (k["quando"], k["frase"]) == ("em 20/12/2025", "Resolvido em 20/12/2025 pelo analista")
+    migrado = _ciclo("res", origem="migracao", pais=["1"], resolvido_em=_h("2025-11-05"), resolvido_por="migracao")
+    assert _cartao(_caso(ciclos=[migrado]), hoje=hoje)["frase"] == "Resolvido em 05/11/2025 (antes dos casos)"
+    g = vista.gaveta(_caso(ciclos=[velho]), _retrato(), {}, hoje, pode=False, pessoa=False)
+    assert g["fatos"]["Resolvido em"] == "20/12/2025"
+    # no ano corrente, como era
+    novo = _ciclo("res", origem="pessoa", pais=["1"], mudou="2026-01-02", resolvido_em=_h("2026-01-02"),
+                  resolvido_por="pessoa")
+    k = _cartao(_caso(ciclos=[novo]), hoje=hoje)
+    assert (k["quando"], k["frase"]) == ("em 02/01", "Resolvido em 02/01 pelo analista")
+    assert vista.gaveta(_caso(ciclos=[novo]), _retrato(), {}, hoje, pode=False, pessoa=False)["fatos"][
+        "Resolvido em"] == "02/01"
+
+
 def test_etm_segue_a_cadeia_da_spec():
     oss = {"1": os_(1) | {"codigo": "ETM 02"}, "2": os_(2) | {"codigo": "ETM 99"}}
     # 1) as etms do ciclo

@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 from . import fluxo
 from .diagnosticos import SEM_NOME
 from .casos import _hora           # a mesma leitura de hora do `casos` (puro): a do Fracttal sem fuso é de Brasília
+from .linha_do_tempo import _dia_txt
 
 BRT = timezone(timedelta(hours=-3))
 DIAS_RESOLVIDO = 30       # o Resolvido do quadro mostra só o que fechou nos últimos 30 dias (spec, seção 5)
@@ -42,8 +43,11 @@ def _dia(d: datetime) -> date:
     return (d.astimezone(BRT) if d.tzinfo else d).date()
 
 
-def _dd_mm(d: datetime) -> str:
-    return _dia(d).strftime("%d/%m")
+def _dd_mm(d: datetime, hoje: date) -> str:
+    """O dia do "Resolvido em" (cartão, Lista e gaveta), com o ano só quando é de outro ano: a régua da linha do tempo
+    (`linha_do_tempo._dia_txt`). Levi, 06/12/2026: a data de outro ano sem o ano parece do futuro (o "aberto em 19/12"
+    da Timon 100, lido a 06/12/2026)."""
+    return _dia_txt(d, hoje)
 
 
 def _dias(d: datetime, hoje: date) -> int:
@@ -105,9 +109,9 @@ def problema(cic, textos: dict) -> str:
     return _texto_do(textos, cic.problema_id) or _texto_do(textos, cic.apontado_id)
 
 
-def _frase(cic, pai: dict, textos: dict) -> str:
+def _frase(cic, pai: dict, textos: dict, hoje: date) -> str:
     if cic.estado == "res":
-        quando = _dd_mm(cic.resolvido_em or cic.mudou_em)
+        quando = _dd_mm(cic.resolvido_em or cic.mudou_em, hoje)
         return (f"Resolvido em {quando} (antes dos casos)" if cic.resolvido_por == "migracao"
                 else f"Resolvido em {quando} pelo analista")
     # o problema escrito vale no lugar do derivado, no cartão, na lista e na gaveta (Levi, 05/12/2026)
@@ -135,9 +139,9 @@ def cartao(caso, r, textos: dict, hoje: date) -> dict:
     dias = _dias(desde, hoje)
     return {"caso_id": caso.caso_id, "estado": cic.estado, "os_topo": f"OS {topo}" if topo else "Sem OS",
             "sinal": sinal, "sinal_palavra": palavra, "regra": _REGRA.get(cic.origem, ""), "voltou": caso.voltou,
-            "usina": nome.get("usina") or "", "cliente": nome.get("cliente") or "", "frase": _frase(cic, pai, textos),
+            "usina": nome.get("usina") or "", "cliente": nome.get("cliente") or "", "frase": _frase(cic, pai, textos, hoje),
             "etm": _etm(cic, caso, r), "n_os": len(cic.pais), "responsavel": str(pai.get("responsavel") or "").strip(),
-            "quando": f"em {_dd_mm(desde)}" if res else _em_dias(dias),
+            "quando": f"em {_dd_mm(desde, hoje)}" if res else _em_dias(dias),
             "quando_mal": not res and cic.estado != "des" and dias >= DIAS_VERMELHO,
             "novo_hoje": _dia(entrou) == hoje, "origem": _ORIGEM.get(cic.origem, ""),
             "mes": f"{MESES[_dia(cic.aberto_em).month - 1]}/{_dia(cic.aberto_em).year}", "dias": dias}
@@ -345,7 +349,7 @@ def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool) -> di
              "Responsável": k["responsavel"] or SEM_RESPONSAVEL}
     mal = []
     if est == "res":
-        fatos["Resolvido em"] = _dd_mm(cic.resolvido_em or cic.mudou_em)
+        fatos["Resolvido em"] = _dd_mm(cic.resolvido_em or cic.mudou_em, hoje)
     else:
         dias = _dias(cic.aberto_em, hoje)
         fatos["Aberto há"] = "menos de 1 dia" if dias == 0 else _em_dias(dias)
