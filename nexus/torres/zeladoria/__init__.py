@@ -527,3 +527,5 @@ def cronograma_api():
 
 
 from . import os_campo, seguranca_os  # noqa: E402,F401 — a OS pelo link do terceiro: as rotas no mesmo bp
+from . import osg_nota  # noqa: E402 — o Levar à nota, em /os/_nexus/osg (o cookie do Fracttal só chega em /os)
+osg_nota.registrar(bp)

@@ -75,7 +75,7 @@ def linhas(radar: dict, sso: dict, hoje: date, filtros: dict | None = None) -> l
         liberados = [e for e in reg["eventos"] if e.get("evento") == "excecao_cpf"
                      and (_dia(e.get("ate")) or date.min) >= hoje]
         out.append({**o, "celulas": celulas, "contagens": osg.contagens(ds, reg["eventos"]), "vermelhos": vermelhos,
-                    "liberados": len(liberados)})
+                    "liberados": len(liberados), "a_levar": len(osg.dias_para_a_nota(ds, reg["eventos"]))})
     return sorted(out, key=lambda x: (-x["vermelhos"], _sem_acento(x["usina"]), x["numero"]))
 
 

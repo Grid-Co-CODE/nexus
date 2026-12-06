@@ -25,12 +25,16 @@
     <p><b>As liberações.</b> Liberar um CPF deixa entrar, nesta OS e por até 7 dias, quem ainda não tem a integração
       aprovada (o CPF é guardado só como código, nunca em claro). A APR de um dia anterior (celular sem bateria) se
       libera no toque do dia: o link aceita aquele dia uma vez, e o dia fica marcado "APR liberada pela Grid".</p>
+    <p><b>Levar à nota.</b> Cada dia fechado (APR e RDO, ou justificado) vira uma linha, sem nome de pessoa, e o botão
+      escreve as que esperam no fim da nota da OS no Fracttal, com o seu login do Fracttal. O dia levado não vai de
+      novo; o dia só com a APR espera o RDO.</p>
   {% endcall %}
 </div>
 <p class="lead">Cada OS de zeladoria em campo teve APR e RDO em cada dia, ou a justificativa.</p>
 
 {% if erro %}<p class="aviso zo-aviso--erro" role="alert">{{ erro }}</p>{% endif %}
 {% if ok and not erro %}<p class="aviso" role="status">{{ ok }}</p>{% endif %}
+<p class="aviso" id="zm-aviso" role="status" hidden></p>
 
 {% if erro_radar %}
 <p class="aviso zo-aviso--erro" role="alert">O Radar não abriu agora: {{ erro_radar }}. Recarregue em instantes.</p>
@@ -88,6 +92,7 @@
       {% if o.liberados %}<span class="gc-status gc-status--info">{{ o.liberados }} CPF liberado{{ "s" if o.liberados > 1 }}</span>{% endif %}
     </td>
     <td class="zm-acoes">
+      {% if o.a_levar %}<button class="gc-btn gc-btn--contorno" type="button" data-levar="{{ o.numero }}">Levar à nota ({{ o.a_levar }})</button>{% endif %}
       <a class="gc-btn gc-btn--fantasma" href="{{ url_for('.os_campo') }}#os-{{ o.numero }}">{{ "Remarcar prazo" if c.prazo_atual else "Pôr o prazo" }}</a>
       <details class="zo-form">
         <summary class="gc-btn gc-btn--fantasma">Liberar CPF</summary>

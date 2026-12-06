@@ -339,6 +339,14 @@ def _curto(t) -> str:
     return t if len(t) <= TEXTO_MAX else t[:TEXTO_MAX - 1] + "…"
 
 
+def dias_para_a_nota(dias_: list, eventos: list) -> list[dict]:
+    """Os dias fechados (APR e RDO, ou justificado) que ainda não foram à nota da OS, em ordem de data. O dia só com a
+    APR espera o RDO (até 7 dias); o dia sem nada não vai (a nota é do que aconteceu)."""
+    levados = {_data(e.get("data")) for e in eventos or [] if e.get("evento") == "nota"}
+    return [d for d in sorted(dias_, key=lambda x: x["data"])
+            if d["estado"] in ("verde", "azul") and d["data"] not in levados]
+
+
 def linha_da_nota(dia: dict) -> str:
     """A linha do dia para a nota da OS no Fracttal. Sem nome de pessoa (o `responsavel` da APR não entra)."""
     cab = f"[{dia['data']:%d/%m/%Y}] "
