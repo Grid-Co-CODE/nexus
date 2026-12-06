@@ -32,7 +32,7 @@
       <dt>Assinaturas</dt><dd>{{ a._assinaturas|join(", ") if a._assinaturas else "-" }}</dd>
       <dt>Riscos não conformes</dt><dd>{{ a._nao_conformes|join("; ") if a._nao_conformes else "nenhum" }}</dd>
       {% if a.observacoes %}<dt>Observações</dt><dd>{{ a.observacoes }}</dd>{% endif %}
-      {% if a.criado_em %}<dt>Recebida</dt><dd>{{ a.criado_em[8:10] }}/{{ a.criado_em[5:7] }} às {{ a.criado_em[11:16] }} (UTC)</dd>{% endif %}
+      {% if a._recebida %}<dt>Recebida</dt><dd>{{ a._recebida }}</dd>{% endif %}
     </dl>
     {% if a._desvios %}<div class="zm-fotos">{% for u in a._desvios %}<a href="{{ u|na_raiz }}" target="_blank" rel="noopener"><img src="{{ u|na_raiz }}" alt="Foto de desvio {{ loop.index }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
   </section>

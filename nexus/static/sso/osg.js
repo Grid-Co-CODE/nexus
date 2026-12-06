@@ -145,7 +145,7 @@
 
   // ── o dia ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   var ESTADO_TEXTO = {verde: "APR e RDO ok", amarelo: "Falta completar", azul: "Justificado", vermelho: "Nada enviado",
-                      cinza: "Fim de semana ou feriado"};
+                      cinza: "Fim de semana ou feriado", antes: "Antes do link da OS"};
 
   function textoDoDia(d) {
     if (d.estado === "azul") return "Justificado: " + (d.motivo_rotulo || "");
@@ -223,7 +223,7 @@
         if (o.aberta && dentro) {
           if (j.liberadas.indexOf(d.data) >= 0) acoes.push('<button class="osg-bt osg-bt-peq osg-bt-pri" data-acao="apr" data-data="' + d.data + '">APR liberada pela Grid</button>');
           if (j.rdo_abertos.indexOf(d.data) >= 0) acoes.push('<button class="osg-bt osg-bt-peq osg-bt-pri" data-acao="rdo" data-data="' + d.data + '">RDO de ' + ddmm(d.data) + '</button>');
-          if (!d.apr && !d.motivo && d.util) acoes.push('<button class="osg-bt osg-bt-peq" data-acao="justificar" data-data="' + d.data + '">Justificar</button>');
+          if (!d.apr && !d.motivo && d.util && d.estado !== "antes") acoes.push('<button class="osg-bt osg-bt-peq" data-acao="justificar" data-data="' + d.data + '">Justificar</button>');
         }
         h.push('<li class="osg-diaitem"><span class="osg-data">' + ddmm(d.data) + '</span><span class="osg-st osg-st-' + d.estado + '">' +
                esc(textoDoDia(d)) + '</span>' + (acoes.length ? '<span class="osg-acoes">' + acoes.join("") + '</span>' : "") + '</li>');
@@ -340,7 +340,10 @@
     ligarVoltar();
     var form = $("osg-f"), pads = [];
 
+    // o formulário enviado não guarda mais rascunho: o aviso de "enviado" tira o foco do campo ainda digitado (no
+    // iPhone o toque em Enviar não tira) e o "change" atrasado regravava o rascunho do que já foi (prova de 06/12/2026)
     function salvar() {
+      if (form.dataset.enviado) return;
       r.descricao_tarefa = $("f-desc").value;
       r.atividades = marcados(form, "ativ", APR_ATIVIDADES);
       r.instalacoes = marcados(form, "inst", APR_INSTALACOES);
@@ -411,7 +414,7 @@
         epis: r.epis, riscos: r.riscos, observacoes: r.observacoes || null, desvios_urls: r.desvios.map(function (f) { return f.url; }),
         assinaturas: ass.map(function (a) { return {nome: a.nome.trim(), assinatura_base64: a.png}; })}});
       bt.disabled = false; bt.textContent = "Enviar a APR";
-      if (resp.ok) { apagar(chave); aviso("APR enviada.", "ok"); carregarDia(); return; }
+      if (resp.ok) { form.dataset.enviado = "1"; apagar(chave); aviso("APR enviada.", "ok"); carregarDia(); return; }
       aviso("A APR não foi enviada: " + (resp.json.erro || "erro " + resp.status));
     });
   }
@@ -429,6 +432,7 @@
     ligarVoltar();
     var form = $("osg-f"), pads = [];
     function salvar() {
+      if (form.dataset.enviado) return;
       pads.forEach(function (p, i) {
         var c = r.cols[i];
         c.nome = p.nome.value;
@@ -498,7 +502,7 @@
         })};
       })});
       bt.disabled = false; bt.textContent = "Enviar o checklist";
-      if (resp.ok) { apagar(chave); aviso("Checklist de EPI enviado.", "ok"); carregarDia(); return; }
+      if (resp.ok) { form.dataset.enviado = "1"; apagar(chave); aviso("Checklist de EPI enviado.", "ok"); carregarDia(); return; }
       aviso("O checklist não foi enviado: " + (resp.json.erro || "erro " + resp.status));
     });
   }
@@ -521,6 +525,7 @@
     ligarVoltar();
     var form = $("osg-f"), subindo = 0;
     function salvar() {
+      if (form.dataset.enviado) return;
       r.avanco = $("f-av").value; r.avanco_pct = $("f-pct").value.replace(/\D/g, "");
       r.pendencias = $("f-pend").value; r.observacao = $("f-obs").value;
       gravar(chave, r);
@@ -536,8 +541,9 @@
       for (var i = 0; i < arqs.length; i++) {
         subindo++;
         try {
-          // a foto vai inteira: a data em que foi tirada (EXIF) fica no arquivo e o Nexus a lê para o mural
-          var f = await enviarArquivo("diario-midia", "osg/" + NUMERO + "/" + data + "/" + r.id + "/" + prefixo + "-" + Date.now() + "-" + slug(arqs[i].name), arqs[i], arqs[i].name);
+          // a foto vai inteira: a data em que foi tirada (EXIF) fica no arquivo e o Nexus a lê para o mural. Quatro partes
+          // no caminho, o teto da regra do arquivo (arquivos.CAMINHO): o id do RDO vai no nome, não numa pasta
+          var f = await enviarArquivo("diario-midia", "osg/" + NUMERO + "/" + data + "/" + r.id + "-" + prefixo + "-" + Date.now() + "-" + slug(arqs[i].name), arqs[i], arqs[i].name);
           r[campo].push(f);
           gravar(chave, r);
           lista();
@@ -558,7 +564,7 @@
       var resp = await pedir("rdo", {data: data, linha: {id: r.id, avanco: r.avanco, avanco_pct: r.avanco_pct === "" ? null : +r.avanco_pct,
         pendencias: r.pendencias, observacao: r.observacao, fotos: r.fotos, videos: r.videos}});
       bt.disabled = false; bt.textContent = "Enviar o RDO";
-      if (resp.ok) { apagar(chave); aviso("RDO enviado.", "ok"); carregarDia(); return; }
+      if (resp.ok) { form.dataset.enviado = "1"; apagar(chave); aviso("RDO enviado.", "ok"); carregarDia(); return; }
       aviso("O RDO não foi enviado: " + (resp.json.erro || "erro " + resp.status));
     });
   }
@@ -577,6 +583,7 @@
     ligarVoltar();
     var form = $("osg-f");
     function salvar() {
+      if (form.dataset.enviado) return;
       var s = form.querySelector('input[name="motivo"]:checked');
       r.motivo = s ? s.value : ""; r.texto = $("f-txt").value;
       gravar(chave, r);
@@ -592,7 +599,7 @@
       bt.disabled = true;
       var resp = await pedir("justificar", {data: data, motivo: r.motivo, texto: r.texto});
       bt.disabled = false;
-      if (resp.ok) { apagar(chave); aviso("Justificativa enviada.", "ok"); carregarDia(); return; }
+      if (resp.ok) { form.dataset.enviado = "1"; apagar(chave); aviso("Justificativa enviada.", "ok"); carregarDia(); return; }
       aviso("A justificativa não foi enviada: " + (resp.json.erro || "erro " + resp.status));
     });
   }

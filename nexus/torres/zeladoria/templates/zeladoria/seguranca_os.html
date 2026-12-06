@@ -18,7 +18,8 @@
       <span class="gc-ponto gc-ponto--info">Justificado</span> o terceiro disse por que não houve trabalho (o motivo no
       toque); <span class="gc-ponto gc-ponto--critico">Nada enviado</span> dia útil sem APR, sem RDO e sem justificativa;
       <span class="gc-ponto gc-ponto--neutro">Fim de semana ou feriado</span> sem cobrança. A célula vazia é antes do
-      início da OS.</p>
+      início da OS, ou dia sem nada antes de {{ cobra_desde.strftime("%d/%m/%Y") }}, quando o link da OS começou: aí
+      não se cobra ninguém (o que chegou antes aparece com a cor dele).</p>
     <p><b>Como se conta.</b> A OS começa no mais cedo entre a data do Radar, a data marcada no Fracttal e o 1º envio, e
       vai até hoje. "Sem nada" não conta o dia de hoje, que ainda está aberto. A APR conta no dia em que foi aberta no
       celular, mesmo enviada depois (a usina sem sinal), e fica marcada "enviada depois".</p>

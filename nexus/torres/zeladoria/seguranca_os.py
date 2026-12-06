@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import unicodedata
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from flask import abort, current_app, redirect, render_template, request, url_for
 
@@ -30,12 +30,27 @@ JANELA = 14
 LIBERA_DIAS_MAX = 7           # a liberação do CPF é ponte até a aprovação da integração, não acesso permanente
 APR_ATRAS_MAX = 7             # a mesma janela do RDO: o link só oferece o dia liberado até 7 dias para trás
 ROTULO = {"verde": "APR e RDO", "amarelo": "Falta completar", "azul": "Justificado", "vermelho": "Nada enviado",
-          "cinza": "Fim de semana ou feriado", "fora": "Antes do início da OS"}
+          "cinza": "Fim de semana ou feriado", "fora": "Antes do início da OS", "antes": "Antes do link da OS"}
 
 
 def _sem_acento(t) -> str:
     t = unicodedata.normalize("NFD", str(t or ""))
     return " ".join("".join(c for c in t if unicodedata.category(c) != "Mn").lower().split())
+
+
+def _chave(t) -> str:
+    """O mesmo fornecedor ou usina escrito de jeitos diferentes no Radar ("Empresa X", "EMPRESA X", "EMPRESAX")."""
+    return _sem_acento(t).replace(" ", "")
+
+
+def _hora_br(v) -> str | None:
+    """"05/12 às 22:30" em Brasília. O banco guarda a hora com fuso (UTC); a gaveta mostrava a hora UTC crua (a prova de
+    06/12/2026: "20:26 (UTC)" para uma APR das 17:26). Sem fuso, vale como UTC."""
+    try:
+        t = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return (t if t.tzinfo else t.replace(tzinfo=timezone.utc)).astimezone(osg.BRT).strftime("%d/%m às %H:%M")
 
 
 def _hoje() -> date:
@@ -52,13 +67,13 @@ def _texto_do_dia(d: dict) -> str:
 
 def linhas(radar: dict, sso: dict, hoje: date, filtros: dict | None = None) -> list[dict]:
     """As OS abertas, cada uma com os 14 dias da janela, as contagens e os CPFs liberados agora."""
-    f = {k: _sem_acento(v) for k, v in (filtros or {}).items() if v}
+    f = {k: _chave(v) for k, v in (filtros or {}).items() if v}
     colunas = [hoje - timedelta(days=JANELA - 1 - i) for i in range(JANELA)]
     out = []
     for o in osg.oss_do_radar(radar):
         if not o["aberta"]:
             continue
-        if any(f.get(k) and _sem_acento(o[c]) != f[k] for k, c in (("fornecedor", "empresa"), ("usina", "usina"),
+        if any(f.get(k) and _chave(o[c]) != f[k] for k, c in (("fornecedor", "empresa"), ("usina", "usina"),
                                                                       ("servico", "servico"))):
             continue
         reg = osg.registros(sso, o["numero"])
@@ -67,6 +82,10 @@ def linhas(radar: dict, sso: dict, hoje: date, filtros: dict | None = None) -> l
         celulas = []
         for c in colunas:
             d = por.get(c) or {"data": c, "estado": "fora", "hoje": c == hoje}
+            if d["estado"] == "antes":            # sem nada para abrir: o tracejado de fora, com o porquê
+                d = {**d, "estado": "fora"}
+                celulas.append({**d, "texto": ROTULO["antes"], "abre": False})
+                continue
             celulas.append({**d, "texto": _texto_do_dia(d) if d["estado"] != "fora" else ROTULO["fora"],
                             "abre": c in por})
         vermelhos = sum(1 for x in celulas if x["estado"] == "vermelho" and not x.get("hoje"))
@@ -81,8 +100,16 @@ def linhas(radar: dict, sso: dict, hoje: date, filtros: dict | None = None) -> l
 
 def _opcoes(radar: dict) -> dict:
     abertas = [o for o in osg.oss_do_radar(radar) if o["aberta"]]
-    return {k: sorted({o[c] for o in abertas if o[c]}, key=_sem_acento)
-            for k, c in (("fornecedor", "empresa"), ("usina", "usina"), ("servico", "servico"))}
+    out = {}
+    for k, c in (("fornecedor", "empresa"), ("usina", "usina"), ("servico", "servico")):
+        grafias: dict = {}
+        for o in abertas:
+            if o[c]:
+                g = grafias.setdefault(_chave(o[c]), {})
+                g[o[c]] = g.get(o[c], 0) + 1
+        # uma opção por chave, com a grafia mais usada (no empate, a que não é toda maiúscula)
+        out[k] = sorted((min(g, key=lambda v: (-g[v], v.isupper(), v)) for g in grafias.values()), key=_sem_acento)
+    return out
 
 
 def _pagina(erro: str | None = None, status: int = 200):
@@ -94,7 +121,7 @@ def _pagina(erro: str | None = None, status: int = 200):
                            opcoes=_opcoes(radar) if radar is not None else {}, filtros=filtros, erro=erro,
                            erro_radar=erro_radar, aviso_sso=aviso_sso, ok=request.args.get("ok"), hoje=hoje,
                            colunas=[hoje - timedelta(days=JANELA - 1 - i) for i in range(JANELA)],
-                           rotulo=ROTULO, libera_max=LIBERA_DIAS_MAX), status
+                           rotulo=ROTULO, libera_max=LIBERA_DIAS_MAX, cobra_desde=osg.COBRA_DESDE), status
 
 
 @bp.route("/seguranca-os")
@@ -118,6 +145,7 @@ def _do_dia(sso: dict, o: dict, d: date, hoje: date) -> dict:
         a["_assinaturas"] = [s.get("nome") for s in osg._json(a.get("assinaturas")) or [] if isinstance(s, dict)]
         a["_desvios"] = [u for u in osg._json(a.get("desvios_urls")) or [] if isinstance(u, str)]
         a["_nao_conformes"] = [k for k, v in (osg._json(a.get("riscos")) or {}).items() if v == "nao_conforme"]
+        a["_recebida"] = _hora_br(a.get("criado_em")) if a.get("criado_em") else None
     for r in no_dia["rdo"]:
         r["_fotos"] = [x for x in osg._json(r.get("fotos")) or [] if isinstance(x, dict) and x.get("url")]
         r["_videos"] = [x for x in osg._json(r.get("videos")) or [] if isinstance(x, dict) and x.get("url")]

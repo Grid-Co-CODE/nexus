@@ -3,12 +3,13 @@
 o detalhe do dia com as fotos pelo link assinado, e as duas exceções da Grid (liberar um CPF por até 7 dias, liberar a
 APR de um dia anterior). Banco falso, Radar falso, relógio parado; pessoas, empresas e usinas fictícias."""
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from test_setor_telas import ANA, _como, _sem_copias, setores  # noqa: F401 — o portão por setor
 
 from nexus.sso import gravacao as G
+from nexus.sso import osg
 from nexus.sso import osg_rotas as O
 from nexus.sso import tabelas as T
 from nexus.zeladoria import leitura as ZL
@@ -47,6 +48,7 @@ def mural(sso, monkeypatch):
     monkeypatch.setattr(ZL, "estado", lambda cfg: {"abas": radar})
     monkeypatch.setattr(O, "_radar", lambda: radar)
     monkeypatch.setattr(O, "_agora", lambda: AGORA)
+    monkeypatch.setattr(osg, "COBRA_DESDE", date(2026, 1, 1))      # as cores sem o corte do lançamento
     sso.config["NEXUS_PESSOA_HMAC"] = "chave-de-teste-das-pessoas"   # o portão por setor acha a pessoa (setores)
     with sso.app_context():
         sso.g = G.do_app(sso.config)
@@ -89,6 +91,31 @@ def test_os_filtros(mural, logado):
     assert 'data-os="15872"' in html and 'data-os="15999"' not in html      # a 15999 começou hoje: nada atrasado
 
 
+def test_antes_do_link_o_dia_nao_cobra(mural, logado, monkeypatch):
+    monkeypatch.setattr(osg, "COBRA_DESDE", date(2026, 12, 7))
+    linha = _linha_da_os(logado.get("/t/zeladoria/seguranca-os").get_data(as_text=True), "15872")
+    assert 'data-dia="2026-12-04" class="zm-dia zm-dia--fora" title="Antes do link da OS"' in linha
+    assert 'data-dia="2026-12-07" class="zm-dia zm-dia--vermelho' in linha
+    assert 'data-dia="2026-12-01" class="zm-dia zm-dia--verde' in linha    # o que chegou antes aparece
+
+
+def test_o_filtro_junta_a_mesma_grafia(mural, logado):
+    """O Radar real tem "Empresa X", "EMPRESA X" e "EMPRESAX" (06/12/2026): uma opção só, e ela acha as três."""
+    radar = O._radar()
+    for i, (forn, usina) in enumerate((("EMPRESA Y", "USINA TESTE"), ("EmpresaY", "Usina  Teste"))):
+        radar["ordens_servico"].append({"id": 10 + i, "numero": f"1600{i}", "usina_texto": usina, "servico": "Roçagem",
+                                        "fornecedor_texto": forn, "data": "2026-12-01", "status": "aberta",
+                                        "excluido": False})
+    html = logado.get("/t/zeladoria/seguranca-os?fornecedor=EMPRESA Y").get_data(as_text=True)
+    for n in ("15872", "16000", "16001"):
+        assert f'data-os="{n}"' in html, n
+    assert 'data-os="15999"' not in html
+    seletor = html[html.index('name="fornecedor"'):html.index("</select>", html.index('name="fornecedor"'))]
+    assert seletor.count("<option") == 3                                    # Todos, Empresa Y e Empresa Z
+    seletor = html[html.index('name="usina"'):html.index("</select>", html.index('name="usina"'))]
+    assert seletor.count("<option") == 3                                    # Todos, Usina Teste e Usina Dois
+
+
 def test_o_detalhe_do_dia_traz_a_foto_assinada(mural, logado):
     r = logado.get("/t/zeladoria/seguranca-os/15872/2026-12-01")
     html = r.get_data(as_text=True)
@@ -97,6 +124,13 @@ def test_o_detalhe_do_dia_traz_a_foto_assinada(mural, logado):
     assert "outro dia" in html                                              # a foto tirada em 29/11
     assert logado.get("/t/zeladoria/seguranca-os/15872/2026-13-01").status_code == 404
     assert logado.get("/t/zeladoria/seguranca-os/99999/2026-12-01").status_code == 404
+
+
+def test_a_hora_de_recebida_sai_em_brasilia(mural, logado):
+    """A prova de 06/12/2026: a gaveta dizia "06/12 às 20:26 (UTC)" para uma APR das 17:26 de Brasília."""
+    _inserir(mural, "apr_submissoes", _apr_linha("2026-12-05", criado_em="2026-12-06T01:30:00+00:00"))
+    html = logado.get("/t/zeladoria/seguranca-os/15872/2026-12-05").get_data(as_text=True)
+    assert "05/12 às 22:30" in html and "UTC" not in html
 
 
 def test_liberar_cpf_grava_o_hmac_e_o_link_passa_a_aceitar(mural, logado):

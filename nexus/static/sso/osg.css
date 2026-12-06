@@ -38,7 +38,7 @@ textarea.osg-campo{min-height:84px;resize:vertical}
 .osg-st-amarelo{background:var(--alerta-suave);color:var(--alerta)}
 .osg-st-azul{background:var(--info-suave);color:var(--info)}
 .osg-st-vermelho{background:var(--critico-suave);color:var(--critico)}
-.osg-st-cinza{background:var(--superficie-3);color:var(--mudo)}
+.osg-st-cinza,.osg-st-antes{background:var(--superficie-3);color:var(--mudo)}
 :root[data-tema="claro"] .osg-st-verde{color:var(--papel-ok)}
 :root[data-tema="claro"] .osg-st-amarelo{color:var(--papel-alerta)}
 :root[data-tema="claro"] .osg-st-vermelho{color:var(--papel-crit)}

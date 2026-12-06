@@ -14,6 +14,12 @@ HOJE = AGORA.date()
 K = "chave-de-teste"
 
 
+@pytest.fixture(autouse=True)
+def _sem_corte(monkeypatch):
+    """As regras dos dias se provam sem o corte do lançamento (o teste do corte o põe de volta)."""
+    monkeypatch.setattr(osg, "COBRA_DESDE", date(2026, 1, 1))
+
+
 def _os(**mais):
     base = {"numero": "15872", "usina": "Usina Teste", "servico": "Roçagem", "empresa": "Empresa Y",
             "data": date(2026, 12, 7), "data_fracttal": None, "concluida_em": None, "aberta": True}
@@ -173,6 +179,19 @@ def test_estados_do_dia():
     assert e[date(2026, 12, 25)] == "cinza"                              # Natal
     assert _dia(lista, date(2026, 12, 3))["motivo"] == "chuva"
     assert not _dia(lista, date(2026, 12, 5))["util"]
+
+
+def test_dia_vazio_antes_do_link_nao_cobra(monkeypatch):
+    """A prova de 06/12/2026 no Radar real: 96 das 131 OS abertas vermelhas por dias em que o link ainda não existia."""
+    monkeypatch.setattr(osg, "COBRA_DESDE", date(2026, 12, 7))
+    lista = osg.dias(_os(data=date(2026, 12, 1)), [_apr("2026-12-02")], [], [], [], HOJE)
+    e = {x["data"]: x["estado"] for x in lista}
+    assert e[date(2026, 12, 1)] == "antes"                               # terça útil, antes do link
+    assert e[date(2026, 12, 2)] == "amarelo"                             # o que chegou antes do link aparece
+    assert e[date(2026, 12, 5)] == "antes"                               # sábado antes do link
+    assert e[date(2026, 12, 7)] == "vermelho"                            # do lançamento em diante, cobra
+    c = osg.contagens(lista, [])
+    assert (c["desde_inicio"], c["vazios"]) == (3, 1)                    # 02, 07 e 08/12; o 07/12 sem nada
 
 
 def test_periodo_comeca_no_mais_cedo_e_vai_ate_hoje():

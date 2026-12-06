@@ -26,6 +26,9 @@ JANELA_DIAS = 7                   # o RDO e a justificativa: até 7 dias para tr
 TETO_APR = timedelta(hours=36)    # a APR aberta sem sinal na usina e enviada depois (decisão do desenho)
 FOLGA_RELOGIO = timedelta(minutes=5)
 TEXTO_MAX = 300                   # o que vai à nota da OS, por trecho
+# O 1º dia útil do link da OS (o lançamento). Dia vazio antes dele não cobra ninguém: a prova de 06/12/2026 no Radar real
+# deu 96 das 131 OS abertas vermelhas por dias em que o link ainda não existia. Se a subida atrasar, mude a data.
+COBRA_DESDE = date(2026, 12, 7)
 
 MOTIVOS = {"chuva": "Chuva", "folga": "Folga", "imprevisto": "Acidente ou imprevisto no trajeto",
            "aguardando_grid": "Aguardando liberação da Grid Co.", "outro": "Outro"}
@@ -312,6 +315,8 @@ def dias(os_: dict, aprs: list, rdos: list, epis: list, eventos: list, hoje: dat
             estado = "amarelo"                    # incompleto: só a APR, ou o RDO do site sem APR
         elif x["motivo"]:
             estado = "azul"
+        elif d < COBRA_DESDE:
+            estado = "antes"                      # vazio antes do link existir: não é falta de ninguém
         elif util:
             estado = "vermelho"
         else:
@@ -325,7 +330,7 @@ def contagens(dias_: list, eventos: list) -> dict:
     """Os números da OS. `eventos` são os da OS; o prazo previsto é o 1º evento de prazo, o atual o último."""
     prazos = sorted((e for e in eventos or [] if e.get("evento") == "prazo" and _data(e.get("prazo_fim"))),
                     key=lambda e: str(e.get("criado_em") or ""))
-    return {"desde_inicio": len(dias_),
+    return {"desde_inicio": sum(1 for x in dias_ if x["estado"] != "antes"),
             "completos": sum(1 for x in dias_ if x["estado"] == "verde"),
             "justificados": sum(1 for x in dias_ if x["estado"] == "azul"),
             "vazios": sum(1 for x in dias_ if x["estado"] == "vermelho" and not x.get("hoje")),
