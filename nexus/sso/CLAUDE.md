@@ -84,6 +84,42 @@ fechada (já escreveu o nome de uma pessoa), e o administrador tira o que não �
 - **O link de assinatura** (`/campo/assinar.html?id=`): o GET dá só o nome e se já assinou; o POST grava só se ainda não
   há assinatura, com as mesmas mensagens da função do Supabase.
 
+## A OS pelo link do terceiro (06/12/2026)
+
+Reunião "Zeladoria - Nexus" de 25/11/2026: a OS de zeladoria vira o lugar de trabalho diário do terceiro (APR no dia,
+antes de tudo; EPI no 1º dia; RDO no fim do dia; dia sem trabalho justificado). Desenho:
+`docs/superpowers/specs/2026-12-06-osg-zeladoria-design.md`; plano: `docs/superpowers/plans/2026-12-06-osg-zeladoria.md`.
+Levi, 06/12/2026: **"Terceiro, pelo link"** (sem conta) e **"Bloqueia com liberação"** (sem integração aprovada, não
+entra; a Grid libera um CPF por até 7 dias).
+- **O link** (`osg_rotas.py`): `/t/sso/os/<número do Fracttal>/<selo>`, o selo um HMAC curto do número com a chave do
+  Nexus (nada guardado; outro número com o mesmo selo dá 404). O HEAD pega o link na tela OS em campo da Zeladoria.
+  Rotas públicas conscientes (`api.PUBLICAS` e `auth.ROTAS_PUBLICAS`). A página (`templates/sso/osg.html`,
+  `static/sso/osg.js` e `.css`) não leva dado de ninguém: a OS chega pelo `/dia`, depois do CPF.
+- **Entrar:** o CPF (11 dígitos, com ou sem máscara) casa com a presença aprovada (`iv_presencas`) ou com a liberação
+  (`excecao_cpf` em `fato_evento_osg`, pelo HMAC); o liberado sem presença diz o nome. O passe (30 dias, no aparelho,
+  cabeçalho `X-OSG-Passe`) diz a OS e o CPF como código; a cada pedido o Nexus reconfere que a presença segue aprovada
+  ou a liberação vale.
+- **As regras** (`osg.py`, puras): a APR é do dia do aparelho em que foi aberta (`aberta_em`), aceita até 36 h depois (a
+  usina sem sinal; marcada "enviada depois"), nunca no futuro, o dia anterior só liberado pela Grid e uma vez; o EPI segue
+  o dia da APR (no 1º dia, pelas três listas do serviço); o RDO só depois da APR, até 7 dias para trás, um por dia, com
+  foto, e a data da foto (EXIF) gravada em `fotos_datas` (a foto de outro dia aparece no mural); a justificativa, até 7
+  dias, pela lista `tabelas.MOTIVOS` ("Outro" pede texto). OS concluída, cancelada ou excluída no Radar: 409 "a OS
+  fechou". O SSO carregando ou desligado: 503, e a página guarda o que foi digitado.
+- **O servidor decide** `os_link`, `aberta_em` e `fotos_datas` (`esquema.DO_SERVIDOR`): o site anônimo que os mandasse
+  faria a APR de outro dia contar como do dia (o teste `test_o_site_nao_diz_de_qual_os_link_veio`). Também a usina, o
+  número, a empresa e o responsável da APR, pelo Radar e pelo passe. Cada envio é idempotente pelo id do aparelho.
+- **No celular:** cada formulário fica no `localStorage` (por OS e por dia) até o servidor dizer "ok", e o formulário
+  enviado não guarda mais rascunho (a prova de 06/12/2026: o aviso de "enviado" tirava o foco do campo digitado e o
+  "change" atrasado regravava o rascunho, e a página dizia "1 formulário guardado, ainda não enviado"); as fotos sobem
+  inteiras (o EXIF precisa chegar), para `diario-midia` e `apr-arquivos` em `osg/<número>/...`, **no máximo quatro
+  partes no caminho** (`arquivos.CAMINHO`: a foto do RDO com cinco era recusada, "caminho de arquivo inválido";
+  `tests/test_sso_osg_caminhos.py` monta os caminhos com o próprio osg.js no node); a assinatura é o quadro de 600 x 200
+  da PT, em papel branco.
+- **Antes do link** (`osg.COBRA_DESDE`, 07/12/2026): o dia sem nada antes do lançamento fica "Antes do link da OS", não
+  vermelho, e não pede justificativa; o que chegou antes aparece com a cor dele.
+- **O que a APR e o diário do site trazem com o número digitado** contam no mural, casados pelos dígitos e marcados "pelo
+  site". O diário do site não tem número de OS: fica de fora.
+
 ## A cifra
 
 O molde da Zeladoria (`nexus/zeladoria/guardar.py`, com a regra de `tabelas.coluna_cifrada` e o contexto
@@ -115,6 +151,7 @@ de cada coluna, a chave, quantas linhas, a versão):
 | `nexus_sso_diario` | `diario_registros`, `diario_usinas` |
 | `nexus_sso_cronograma` | `cronograma_periodos`, `cronograma_historico` (só cresce), `cronograma_fornecedores` |
 | `nexus_sso_arquivos` | `arquivos`: o inventário dos 5.079 arquivos do Storage (bucket, caminho, tamanho, tipo) |
+| `nexus_sso_osg` | `fato_evento_osg` (06/12/2026, a OS pelo link): justificativa, liberação de CPF e de APR, prazo e nota, um evento de uma OS num dia; nasce na 1ª mudança, fora da cópia do Supabase (`tabelas.LIVROS_DA_COPIA`) |
 
 ## Os arquivos (fotos, vídeos, PDFs dos certificados)
 
@@ -151,7 +188,7 @@ Contagens da exportação de 12/11/2026: sessões 1, visualizações 52, presen�
 
 ## Como provar
 
-- `python -m pytest tests/test_sso_api.py tests/test_sso_copia.py tests/test_sso_ponte.py -q` (com o `.env`): o
+- `python -m pytest tests/test_sso_api.py tests/test_sso_copia.py tests/test_sso_ponte.py tests/test_sso_osg_*.py -q` (com o `.env`): o
   fornecedor envia e não lê, o pendente só vê o perfil dele, o aprovado vê com os links assinados e aprova, a linha do
   fornecedor nasce pendente, as obrigatórias e as listas fechadas, o link de outro site recusado, o limite por IP, o
   arquivo só com a assinatura, o certificado que sobrescreve, o vídeo ativo sem login, o progresso em degraus, o link de

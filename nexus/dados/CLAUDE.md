@@ -397,6 +397,15 @@ catálogo antes de existir.
   do SSO grava pela API do Nexus (`nexus/sso/api.py`), pelo gravador em lote da Zeladoria (`nexus/sso/gravacao.py`), na
   mesma máquina que grava a Zeladoria; as abas que nunca encolhem têm `so_cresce` (`tabelas.SO_CRESCE`). Regra e passo
   a passo em `nexus/sso/CLAUDE.md`.
+- **O oitavo livro, `nexus_sso_osg · fato_evento_osg` (06/12/2026, a OS da zeladoria pelo link do terceiro):** um fato de
+  verdade, não cópia (regra 10 vale). **1 linha = 1 evento de 1 OS num dia**: `justificativa` (o dia sem trabalho, com o
+  `motivo` da lista fechada `tabelas.MOTIVOS`), `excecao_cpf` (o CPF liberado por até 7 dias, só como `cpf_hmac`, com o
+  `ate`), `excecao_apr` (a APR de um dia anterior liberada), `prazo` (o previsto e cada remarcação, com o `prazo_fim`) e
+  `nota` (o dia levado à nota da OS no Fracttal, com a linha). Em claro só o que liga: `os_link` (o número da OS do
+  Fracttal), `data`, `evento`, `motivo`, `ate`, `prazo_fim`; o texto livre e quem fez (`por`) vão cifrados. Só cresce.
+  Grava pelo mesmo gravador do SSO (o link `/t/sso/os/...`, a tela OS em campo e o mural Segurança das OS da Zeladoria).
+  Registrado no catálogo antes de existir: nasce na 1ª mudança. As linhas da APR, do EPI e do diário que vieram pelo
+  link ganharam o `os_link` (e a APR o `aberta_em`, o diário o `fotos_datas`), que só o servidor escreve.
 
 **Mapa de equipe (08/11/2026).** Cinco livros, todos registrados no catálogo ANTES de existir (regra 10). **Ainda não estão
 no banco: aparecem com a primeira gravação depois do deploy** (a primeira posição, a primeira chave emitida, a primeira

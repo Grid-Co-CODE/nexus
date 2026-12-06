@@ -275,6 +275,40 @@ uma rota que exige login".
 - **Ficou de fora, de propósito:** os nomes das usinas (estão em todo o Nexus) e os exemplos que não são dado (o diesel
   de R$ 2.000, a tolerância de R$ 1, os formatos de digitar valor).
 
+## A OS pelo link do terceiro: OS em campo e Segurança das OS (06/12/2026)
+
+Reunião "Zeladoria - Nexus" de 25/11/2026: a OS é o lugar de trabalho diário do terceiro, e um mural no Nexus troca o
+SharePoint da Segurança. O link e as regras do dia moram no SSO (`nexus/sso/CLAUDE.md`, "A OS pelo link do terceiro");
+aqui ficam as duas telas da Grid, do Nexus e não do clone (fora do `ABAS`; o laço das telas do `__init__` não as manda
+ao clone), as duas do setor Zeladoria (`Tela.do_setor`); a Segurança ganha o mural pela marca em Base → Acessos (a torre
+Segurança · HSEQ tem programador próprio e não muda).
+- **OS em campo** (`os_campo.py`): as OS abertas do Radar com número do Fracttal, cada uma com Copiar link e Mandar no
+  WhatsApp (o telefone do `fornecedores` do Radar, casado pelo nome da empresa sem acento e sem caixa, a mesma regra do
+  link do WhatsApp do Radar) e o prazo: início e fim, o início preenchido pela data marcada no Fracttal ou pela data do
+  Radar; o 1º prazo é o previsto, cada remarcação pede o motivo (evento `prazo`).
+- **Segurança das OS** (`seguranca_os.py`): uma linha por OS aberta, os últimos 14 dias (verde APR e RDO, amarelo
+  incompleto, azul justificado, vermelho dia útil sem nada, cinza fim de semana ou feriado, tracejado antes do início
+  ou antes do link existir: o `osg.COBRA_DESDE`, 07/12/2026, porque a prova no Radar real deu 96 das 131 OS vermelhas
+  por dias sem link; se a subida atrasar, mude a data), os números da OS, os filtros (fornecedor, usina, serviço, só com
+  dia sem nada; o Radar escreve a mesma empresa de vários jeitos, "Empresa X", "EMPRESA X", "EMPRESAX", e o filtro junta
+  sem acento, caixa nem espaço) e o detalhe do dia numa gaveta (`?parcial=1`; sem JavaScript, a página do dia) com as
+  fotos pelo link assinado do SSO e a hora de recebida em Brasília. As exceções: **Liberar CPF**
+  (1 a 7 dias, o 1 é só hoje; o CPF como HMAC) e **Liberar a APR** de um dia anterior (até 7 dias, no detalhe do dia;
+  o link aceita aquele dia uma vez, e o dia fica marcado "APR liberada pela Grid").
+- **Levar à nota** (`osg_nota.py`, `POST /os/_nexus/osg/nota`, debaixo de `/os` porque o cookie do Fracttal só chega
+  ali): os dias fechados (verde ou azul) que ainda não foram, em ordem, no fim da nota da OS, com o login do Fracttal de
+  quem clica (o `_acrescentar_na_nota` do comentário da Engenharia); um evento `nota` por dia, e o 2º clique não repete.
+  Fora de `/t/` o portão por setor deixa passar: a rota confere sozinha quem tem o mural. Nota que não pode mudar (OS
+  concluída no Fracttal): 409 com o motivo, nada marcado.
+- **Tudo grava pelo gravador do SSO** (livro `nexus_sso_osg`): onde o SSO não grava ou está carregando, as telas mostram
+  as OS e dizem por que o prazo, o mural ou a liberação esperam.
+- **Prova:** `python -m pytest tests/test_zeladoria_os_campo.py tests/test_zeladoria_seguranca_os.py tests/test_osg_nota.py -q`.
+  De ponta a ponta (06/12/2026), na cópia de prova com o Radar real só lido, `NEXUS_SSO_GRAVA=1` e `NEXUS_DADOS` de
+  rascunho: CPF fictício liberado pelo mural, o link a 375 px (APR com assinatura, EPI, RDO com foto), o mural e a
+  gaveta no computador e nos dois temas, o prazo, e o Levar à nota sem sessão do Fracttal (401 com o caminho do login).
+  **Falta a prova do Levar à nota no Fracttal de verdade**: precisa de uma OS de zeladoria de teste no Radar ligada a
+  uma OS do TESTE - PA, lendo a nota de volta.
+
 ## Como entregar (quem programa a Zeladoria)
 
 O HEAD da zeladoria (quem criou o Radar) programa a Zeladoria no Nexus desde 11/11/2026, com o papel **admin** no
