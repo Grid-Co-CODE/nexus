@@ -380,8 +380,12 @@ Segurança · HSEQ tem programador próprio e não muda).
   as OS e dizem por que o prazo, o mural ou a liberação esperam.
 - **Prova:** `python -m pytest tests/test_zeladoria_os_campo.py tests/test_zeladoria_seguranca_os.py tests/test_osg_nota.py tests/test_zeladoria_contas_terceiros.py tests/test_zeladoria_servicos.py tests/test_sso_servicos.py -q`
   (o `test_zeladoria_servicos.py` cria a OS num Fracttal falso: uma vez só, o ativo fora do catálogo e a nova tentativa,
-  sem sessão 401, de outro site 403). **Falta a prova da OS concluída no TESTE - PA**, lendo de volta: precisa do login
-  do Fracttal do Levi, e a OS concluída não se desfaz.
+  sem sessão 401, de outro site 403). **Provado no Fracttal de verdade em 07/12/2026** (OS 21561 do TESTE - PA, ativo
+  `TESTE100-CHSC1`; cópia local com cofre e Radar falsos, login do Fracttal do Levi), lendo de volta: nasceu Concluída,
+  tipo Zeladoria, evento 01/12 07:00 e fim 05/12 17:00, 2 de 2 subtarefas feitas, o responsável escolhido e a nota com
+  o histórico (o dia justificado, o fim pelo terceiro, quem aprovou); o 2º Aprovar deu 409. O código do LOCAL (o
+  `THPN-TESTE100` da usina) não está no catálogo de ativos: o Aprovar recusa com a frase "não está no catálogo", nada vai
+  ao Fracttal e a nova tentativa com um ativo criou a OS (o padrão traz o ativo da OS de zeladoria da usina).
   De ponta a ponta (06/12/2026), na cópia de prova com o Radar real só lido, `NEXUS_SSO_GRAVA=1` e `NEXUS_DADOS` de
   rascunho (antes da conta da empresa): CPF fictício liberado pelo mural, o link a 375 px (APR com assinatura, EPI, RDO com foto), o mural e a
   gaveta no computador e nos dois temas, o prazo, e o Levar à nota sem sessão do Fracttal (401 com o caminho do login).
