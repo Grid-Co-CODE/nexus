@@ -190,12 +190,12 @@ def test_registro_com_data_absurda_nao_estica_o_periodo():
 
 def test_nome_com_integracao():
     aprovados = osg.nomes_aprovados({"iv_presencas": [
-        {"nome_completo": "José da Silva Souza", "status_aprovacao": "aprovado"},
+        {"nome_completo": "Fúlano de Ciclano Beltrano", "status_aprovacao": "aprovado"},
         {"nome_completo": "Maria Pendente", "status_aprovacao": "pendente"}]})
-    assert osg.tem_integracao("JOSE SILVA", aprovados)                   # partes a menos, sem acento nem caixa
-    assert osg.tem_integracao("josé da silva souza", aprovados)
-    assert not osg.tem_integracao("José", aprovados)                     # uma parte só não basta
-    assert not osg.tem_integracao("José Pereira", aprovados)
+    assert osg.tem_integracao("FULANO CICLANO", aprovados)                   # partes a menos, sem acento nem caixa
+    assert osg.tem_integracao("fúlano de ciclano beltrano", aprovados)
+    assert not osg.tem_integracao("Fúlano", aprovados)                     # uma parte só não basta
+    assert not osg.tem_integracao("Fúlano Tal", aprovados)
     assert not osg.tem_integracao("Maria Pendente", aprovados)           # pendente não vale
 
 

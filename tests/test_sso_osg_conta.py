@@ -289,9 +289,10 @@ def test_o_rdo_leva_o_responsavel_da_apr_do_dia(conta):
     cab = _cab_os(conta, cli)
     _aprovar(conta)
     assert cli.post(_url_os(conta, resto="/apr"), headers=cab, json=_apr("Fulano de Tal")).status_code == 200
-    foto = "http://localhost/t/sso/storage/v1/object/public/diario-midia/osg/15872/2026-12-08/f.jpg"
+    foto = "http://localhost/t/sso/storage/v1/object/public/diario-midia/osg/15872/2026-12-08/f{}.jpg"
     r = cli.post(_url_os(conta, resto="/rdo"), headers=cab, json={"data": "2026-12-08", "linha": {
-        "id": str(uuid.uuid4()), "fotos": [{"name": "f.jpg", "url": foto, "path": "osg/15872/2026-12-08/f.jpg"}],
+        "id": str(uuid.uuid4()), "fotos": [{"name": f"f{i}.jpg", "url": foto.format(i),
+                                            "path": f"osg/15872/2026-12-08/f{i}.jpg"} for i in range(5)],
         "avanco": "trecho", "avanco_pct": 10}})
     assert r.status_code == 200, r.get_json()
     rdo = [x for x in conta.g.estado["abas"]["diario_registros"] if x.get("os_link") == "15872"][0]

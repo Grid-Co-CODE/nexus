@@ -322,8 +322,13 @@ Segurança · HSEQ tem programador próprio e não muda).
   - **Novo serviço** (`servicos_tela.py`, o botão de OS em campo): usina do Radar, atividade (Roçagem, Limpeza de
     módulos, Poda química, Outro com descrição), empresa e o período combinado com o terceiro (até 180 dias, início até 7
     dias para trás). Um link fixo por serviço (`S<n>`): um só por usina, atividade e período que se cruza.
+  - **O checklist** (07/12/2026, Levi: "O terceiro, pelo link"; `checklist_temas.py`): o Novo serviço escolhe o tema da
+    Nova solicitação (os temas do OS Creator com checklist escrito), Automático pela atividade (o de "inspeção inicial"
+    da atividade primeiro) ou Sem checklist; o "Outro" não tem. Os temas que não abrem recusam 503 com a frase, nunca
+    criam calados. O terceiro responde pelo link (`nexus/sso/CLAUDE.md`, "O checklist da atividade").
   - **Revisar** (`/t/zeladoria/os-campo/servico/S<n>`): o terceiro finalizou (Aguardando revisão), e a página mostra os
-    dias, o texto final dele e a aprovação; Devolver (com motivo, volta a Em campo) e Cancelar (com motivo).
+    dias, o texto final dele, o checklist (inspeção inicial e fechamento, com as fotos pelo link assinado; no celular a
+    linha vira bloco) e a aprovação; Devolver (com motivo, volta a Em campo) e Cancelar (com motivo).
   - **Aprovar = a OS no Fracttal** (`servico_os.py`, `/os/_nexus/servico/<S n>/padrao` e `/aprovar`, debaixo de `/os`
     porque o cookie do Fracttal só chega ali; Levi: "ela cria e já finaliza, com a data de início e fim"): criada já
     concluída, com o login do Fracttal de quem clica, o início e o fim reais (o 1º dia de APR e o último de RDO,
@@ -333,6 +338,14 @@ Segurança · HSEQ tem programador próprio e não muda).
     preenchido leva em consideração as OSs com o tipo de tarefa 'Zeladoria'"). A reserva de 10 min impede a 2ª OS no
     clique duplo; o erro registra `os_erro` e libera a nova tentativa; o Fracttal que criou e o Nexus que não gravou
     respondem "não repita".
+    Com checklist, as subtarefas da OS são os itens do tema já respondidos (o valor do Fracttal: Sim/Não/N/A e
+    Aprovado/Alerta/Falhou pelo número da lista; `checklist.para_o_fracttal`), no lugar das do padrão; e as fotos vão
+    depois aos ANEXOS DA OS, com o número e a pergunta do item no nome (`checklist.nome_na_os`; `POST
+    /os/_nexus/servico/<S n>/fotos`, 3 por pedido, que a página repete até acabar). Não na subtarefa: o Fracttal recusa
+    ligar a foto à subtarefa da OS concluída ("ERROR WO FINISHED BY OTHER USER"). A que foi fica marcada `na_os`, e a
+    que já está na OS com o mesmo nome só é marcada (o 2º clique não repete); a que não está no disco fica `perdida`,
+    com o motivo na Revisão; o Fracttal que cai no meio guarda as que foram, e a Revisão oferece "Levar
+    as fotos que faltam (N)".
 - **Segurança das OS** (`seguranca_os.py`): uma linha por OS aberta, os dias do período (verde APR e RDO, amarelo
   incompleto, azul justificado, vermelho dia útil sem nada, cinza fim de semana ou feriado, tracejado antes do início
   ou antes do link existir: o `osg.COBRA_DESDE`, 07/12/2026, porque a prova no Radar real deu 96 das 131 OS vermelhas
@@ -378,7 +391,8 @@ Segurança · HSEQ tem programador próprio e não muda).
   Fracttal via o cookie velho, voltava ao mural e o clique pedia o login de novo (o laço).
 - **Tudo grava pelo gravador do SSO** (livro `nexus_sso_osg`): onde o SSO não grava ou está carregando, as telas mostram
   as OS e dizem por que o prazo, o mural ou a liberação esperam.
-- **Prova:** `python -m pytest tests/test_zeladoria_os_campo.py tests/test_zeladoria_seguranca_os.py tests/test_osg_nota.py tests/test_zeladoria_contas_terceiros.py tests/test_zeladoria_servicos.py tests/test_sso_servicos.py -q`
+- **Prova:** `python -m pytest tests/test_zeladoria_os_campo.py tests/test_zeladoria_seguranca_os.py tests/test_osg_nota.py tests/test_zeladoria_contas_terceiros.py tests/test_zeladoria_servicos.py tests/test_sso_servicos.py
+  tests/test_zeladoria_servico_checklist.py tests/test_sso_servico_checklist.py tests/test_sso_checklist.py -q`
   (o `test_zeladoria_servicos.py` cria a OS num Fracttal falso: uma vez só, o ativo fora do catálogo e a nova tentativa,
   sem sessão 401, de outro site 403). **Provado no Fracttal de verdade em 07/12/2026** (OS 21561 do TESTE - PA, ativo
   `TESTE100-CHSC1`; cópia local com cofre e Radar falsos, login do Fracttal do Levi), lendo de volta: nasceu Concluída,
@@ -386,6 +400,10 @@ Segurança · HSEQ tem programador próprio e não muda).
   o histórico (o dia justificado, o fim pelo terceiro, quem aprovou); o 2º Aprovar deu 409. O código do LOCAL (o
   `THPN-TESTE100` da usina) não está no catálogo de ativos: o Aprovar recusa com a frase "não está no catálogo", nada vai
   ao Fracttal e a nova tentativa com um ativo criou a OS (o padrão traz o ativo da OS de zeladoria da usina).
+  **O checklist provado no Fracttal de verdade em 07/12/2026** (OS 21643 do TESTE - PA, concluída, fica lá), lendo de
+  volta: as 9 subtarefas do tema com o tipo e a resposta (Sim/Não "1", número "0", verificação "3", lista "Rompida" pelo
+  texto, a pendência vazia aceita) e as 4 fotos nos anexos da OS com o item no nome, abrindo como JPEG; o 2º envio levou
+  0. A 1ª tentativa, na subtarefa, foi recusada pela OS concluída e deixou um anexo solto (`prova-a.jpg`) na OS.
   De ponta a ponta (06/12/2026), na cópia de prova com o Radar real só lido, `NEXUS_SSO_GRAVA=1` e `NEXUS_DADOS` de
   rascunho (antes da conta da empresa): CPF fictício liberado pelo mural, o link a 375 px (APR com assinatura, EPI, RDO com foto), o mural e a
   gaveta no computador e nos dois temas, o prazo, e o Levar à nota sem sessão do Fracttal (401 com o caminho do login).

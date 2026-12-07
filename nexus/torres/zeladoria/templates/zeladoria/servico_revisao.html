@@ -18,6 +18,10 @@
     <p><b>O início e o fim.</b> Vêm do 1º dia com APR e do último com RDO; mude se precisar. A OS sai com o responsável
       escolhido e com o seu login do Fracttal.</p>
     <p><b>Devolver.</b> Faltou algo: o serviço volta ao terceiro, que vê o motivo no link e finaliza de novo.</p>
+    <p><b>O checklist.</b> O tema da Nova solicitação escolhido no Novo serviço: o terceiro responde a inspeção inicial
+      antes do 1º RDO, com a foto de cada avaria, e o fechamento ao finalizar. O Aprovar cria a OS com essas subtarefas
+      respondidas e depois leva as fotos aos anexos da OS, cada uma com o número e a pergunta do item no nome (o Fracttal
+      não liga foto à subtarefa de OS concluída); a foto que não foi fica aqui, com o botão para levar de novo.</p>
   {% endcall %}
 </div>
 
@@ -38,6 +42,10 @@
 <p class="aviso" role="status">OS {{ o.os_fracttal }} criada no Fracttal{% if o.inicio_real %}, de {{ o.inicio_real.strftime("%d/%m") }} a {{ o.fim_real.strftime("%d/%m") }}{% endif %}.</p>
 {% endif %}
 {% if o.os_erro %}<p class="aviso zo-aviso--erro" role="alert">{{ o.os_erro }}</p>{% endif %}
+{% if o.status == "concluido" and fotos_faltam %}
+<p class="aviso zo-aviso--erro" id="zs-fotos-estado" role="status">{{ fotos_faltam }} foto(s) do checklist ainda não estão na OS {{ o.os_fracttal }}.
+  <button class="gc-btn gc-btn--contorno" type="button" data-fotos="{{ raiz }}/os/_nexus/servico/{{ o.numero }}/fotos" title="Leva aos anexos da OS as fotos que não foram, cada uma com o item no nome">Levar as fotos que faltam ({{ fotos_faltam }})</button></p>
+{% endif %}
 {% if o.final_texto %}<p><b>O terceiro escreveu:</b> {{ o.final_texto }}</p>{% endif %}
 
 {% if o.status == "finalizado" %}
@@ -73,6 +81,27 @@
       <label class="zo-rot zo-largo">Motivo<input class="gc-campo" name="motivo" required maxlength="300"></label>
       <button class="gc-btn gc-btn--contorno" type="submit">Cancelar o serviço</button></form></details>
 </div>
+{% endif %}
+
+{% if checklist %}
+<h2 class="ui-kicker">Checklist{% if ck_nome %} · {{ ck_nome }}{% endif %}</h2>
+{% for b in checklist %}
+<h3 class="zs-ck-t">{{ b.nome }}{% if b.quando %} <span class="mudo">{{ "enviado" if b.nome == "Fechamento" else "enviada" }} em {{ b.quando.strftime("%d/%m %H:%M") }}</span>{% endif %}</h3>
+<div class="zo-rola">
+<table class="zo-t zc-t zs-ck">
+  <thead><tr><th>Item</th><th>Resposta</th><th>Fotos</th></tr></thead>
+  <tbody>
+  {% for it in b.itens %}
+  <tr>
+    <td>{{ it.desc }}</td>
+    <td data-rotulo="Resposta">{% if it.valor %}{% if it.alerta %}<span class="gc-status gc-status--alerta">{{ it.valor }}</span>{% else %}{{ it.valor }}{% endif %}{% else %}<span class="mudo">-</span>{% endif %}</td>
+    <td data-rotulo="Fotos">{% for f in it.fotos %}<a class="zs-ck-foto" href="{{ f.url|na_raiz }}" target="_blank" rel="noopener" title="{{ f.perdida or ('Na OS do Fracttal' if f.na_os else 'Ainda não está na OS do Fracttal') }}"><img alt="Foto {{ loop.index }}" src="{{ f.url|na_raiz }}" loading="lazy"></a>{% if f.perdida %}<span class="gc-status gc-status--critico">{{ f.perdida }}</span>{% endif %}{% else %}<span class="mudo">-</span>{% endfor %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endfor %}
 {% endif %}
 
 <h2 class="ui-kicker">Os dias</h2>

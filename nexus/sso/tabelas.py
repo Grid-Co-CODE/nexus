@@ -75,7 +75,7 @@ COLUNAS_SERVICOS = [("id", "uuid"), ("numero", "integer"), ("os_link", "text"), 
                     ("data_inicio_real", "date"), ("data_fim_real", "date"),
                     ("aprovado_em", "timestamp with time zone"), ("aprovado_por", "text"),
                     ("os_fracttal", "text"), ("os_fracttal_id", "text"), ("os_pedido_em", "timestamp with time zone"),
-                    ("os_erro", "text"), ("atualizado_em", "timestamp with time zone")]
+                    ("os_erro", "text"), ("atualizado_em", "timestamp with time zone"), ("checklist", "jsonb")]
 # a lista do Radar (`SERVICOS` do clone), com o nome para a tela
 SERVICOS = {"rocagem": "Roçagem", "limpeza_modulos": "Limpeza de módulos", "poda_quimica": "Poda química",
             "outro": "Outro"}
@@ -89,7 +89,9 @@ MOTIVOS = {"chuva": "Chuva", "folga": "Folga", "imprevisto": "Acidente ou imprev
 COLUNAS_NOVAS = {"apr_submissoes": [("os_link", "text"), ("aberta_em", "timestamp with time zone")],
                  "epi_submissoes": [("os_link", "text")],
                  "diario_registros": [("os_link", "text"), ("avanco", "text"), ("avanco_pct", "integer"),
-                                      ("pendencias", "text"), ("fotos_datas", "jsonb")]}
+                                      ("pendencias", "text"), ("fotos_datas", "jsonb")],
+                 # o checklist da atividade (07/12/2026, `checklist.py`): a cópia do tema e as respostas do terceiro
+                 ABA_SERVICOS: [("checklist", "jsonb")]}
 
 TABELAS = {aba: livro for aba, livro in ORIGEM.values()} | {ABA_ARQUIVOS: LIVRO_ARQUIVOS, ABA_OSG: LIVRO_OSG,
                                                               ABA_CONTAS: LIVRO_TERCEIROS,

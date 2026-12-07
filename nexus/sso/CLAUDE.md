@@ -117,9 +117,18 @@ Levi, 06/12/2026: **"Terceiro, pelo link"**; em 07/12/2026 a entrada pelo CPF sa
 - **As regras** (`osg.py`, puras): a APR é do dia do aparelho em que foi aberta (`aberta_em`), aceita até 36 h depois (a
   usina sem sinal; marcada "enviada depois"), nunca no futuro, o dia anterior só liberado pela Grid e uma vez; o EPI segue
   o dia da APR (no 1º dia, pelas três listas do serviço); o RDO só depois da APR, até 7 dias para trás, um por dia, com
-  foto, e a data da foto (EXIF) gravada em `fotos_datas` (a foto de outro dia aparece no mural); a justificativa, até 7
-  dias, pela lista `tabelas.MOTIVOS` ("Outro" pede texto). OS concluída, cancelada ou excluída no Radar: 409 "a OS
+  5 a 10 fotos (07/12/2026, como no SSO; `osg_rotas.RDO_FOTOS`), e a data da foto (EXIF) gravada em `fotos_datas` (a
+  foto de outro dia aparece no mural); a justificativa, até 7 dias, pela lista `tabelas.MOTIVOS` ("Outro" pede texto). OS concluída, cancelada ou excluída no Radar: 409 "a OS
   fechou". O SSO carregando ou desligado: 503, e a página guarda o que foi digitado.
+- **O checklist da atividade** (`checklist.py`, regras puras; 07/12/2026, Levi: "O terceiro, pelo link"; desenho:
+  `docs/superpowers/specs/2026-12-07-checklist-servico-zeladoria-design.md`): o serviço guarda uma CÓPIA do tema da Nova
+  solicitação na coluna `checklist` (cifrada; o tema mudado depois não muda o serviço em campo). Os itens do tema são a
+  **inspeção inicial**, antes do 1º RDO (`POST .../checklist`, uma vez; o RDO e o Finalizar recusam 409 sem ela); os três
+  da base do OS Creator são o **fechamento**, no Finalizar (o "Descreva a atividade" vira o texto final). A foto só com
+  avaria (`foto_obrigatoria`, a mesma regra no `osg.js`, provada no node): número acima de 0, Alerta ou Falhou, texto que
+  não diz "sem dano"; Sim/Não e lista, opcional; o fechamento, sempre; até 10 por item, só do próprio link
+  (`osg/<número>/checklist/...`, sem a assinatura de 12 h). Sem tema (o "Outro" ou "Sem checklist"), o link segue como
+  antes.
 - **O servidor decide** `os_link`, `aberta_em` e `fotos_datas` (`esquema.DO_SERVIDOR`): o site anônimo que os mandasse
   faria a APR de outro dia contar como do dia (o teste `test_o_site_nao_diz_de_qual_os_link_veio`). Também a usina, o
   número, a empresa e o responsável da APR, pelo Radar e pelo passe. Cada envio é idempotente pelo id do aparelho.

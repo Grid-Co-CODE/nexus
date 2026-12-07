@@ -25,6 +25,7 @@ from itsdangerous import URLSafeTimedSerializer
 
 from ..prefixo import na_raiz
 from . import api, limite, osg
+from . import checklist as K
 from . import contas as C
 from . import servicos as S
 from . import arquivos as A
@@ -42,6 +43,8 @@ FOTO_MAX = 20 * 1024 * 1024
 # o serviço do diário do site tem três chaves (`diario-opcoes.js`); fora delas, o texto do Radar
 SERVICO_DIARIO = {"rocagem": "rocagem", "limpeza_modulos": "lavagem", "poda_quimica": "poda"}
 GUARDADO = " O que foi digitado fica guardado neste celular."
+# o RDO pede de 5 a 10 fotos, como o Diário de Obra do SSO (Levi, 07/12/2026: "Diário com 5 a 10 fotos, igual ao SSO")
+RDO_FOTOS = (5, 10)
 
 
 # ── o que as outras partes usam ─────────────────────────────────────────────────────────────────────────────────────
@@ -293,7 +296,8 @@ def osg_dia(numero, selo):
         extra = {"status": o["status"], "status_nome": o["status_nome"], "descricao": o["descricao"],
                  "inicio": o["inicio"].isoformat() if o["inicio"] else None,
                  "fim": o["fim"].isoformat() if o["fim"] else None, "devolvido_motivo": o["devolvido_motivo"],
-                 "pendencias": S.pendencias(ds), "tem_dia_completo": any(x["estado"] == "verde" for x in ds)}
+                 "pendencias": S.pendencias(ds), "tem_dia_completo": any(x["estado"] == "verde" for x in ds),
+                 "checklist": _checklist_do_link(o.get("checklist"))}
     return jsonify(
         os={"numero": o["numero"], "rotulo": o["rotulo"], "tipo": o["tipo"], "usina": o["usina"],
             "servico": o["servico"], "empresa": o["empresa"], "aberta": o["aberta"], **extra},
@@ -303,6 +307,55 @@ def osg_dia(numero, selo):
         liberadas=sorted(d.isoformat() for d in reg["liberadas"]), rdo_abertos=[d.isoformat() for d in abertos],
         contagens={k: (v.isoformat() if isinstance(v, date) else v) for k, v in c.items()},
         equipe=C.equipe(g.estado["abas"], o["empresa"]))
+
+
+def _checklist_do_link(ck: dict | None) -> dict | None:
+    """O checklist para a página do terceiro: os itens e, das respostas já enviadas, o valor e quantas fotos (a foto
+    guardada só abre com o link assinado da Gestão)."""
+    if not ck:
+        return None
+    resp = {i: {"valor": r.get("valor") or "", "fotos": len(r.get("fotos") or [])}
+            for i, r in (ck.get("respostas") or {}).items()}
+    return {"nome": ck.get("nome") or "", "itens": ck.get("itens") or [], "respostas": resp,
+            "inicial_em": ck.get("inicial_em"), "final_em": ck.get("final_em"), "precisa_inicial": K.precisa_inicial(ck),
+            "fotos_max": K.FOTOS_MAX}
+
+
+def _foto_do_link(numero: str):
+    """A foto do checklist só vale se foi enviada por este link: arquivo deste Nexus, no `diario-midia`, na pasta da OS
+    (`osg/<número>/...`), com o caminho igual ao do endereço."""
+    hosts = api.hosts_do_nexus()
+
+    def aceita(f: dict) -> bool:
+        url = str(f.get("url") or "").strip()
+        m = A.URL.match(url)
+        return bool(m) and not A.estranhas(url, hosts) and m.group("bucket") == "diario-midia"             and m.group("caminho").startswith(f"osg/{numero}/") and str(f.get("path") or "") == m.group("caminho")
+    return aceita
+
+
+@_rota("/os/<numero>/<selo>/checklist", methods=["POST"])
+@_respostas
+def osg_checklist(numero, selo):
+    """A inspeção inicial do checklist do serviço (07/12/2026; Levi: "O terceiro, pelo link"): uma vez, antes do 1º RDO.
+    O fechamento vai junto com o Finalizar."""
+    g, o, c, _reg = _contexto(numero, selo, envio=True)
+    if o.get("tipo") != "servico":
+        return _erro("Esta OS não tem checklist pelo link.")
+    _aberta(o)
+    corpo = _corpo()
+    if corpo.get("momento") != "inicial":
+        return _erro("Pedido inválido." + GUARDADO)
+    try:
+        # o endereço da foto vai ao banco sem a assinatura de 12 h que o envio devolveu para a miniatura
+        S.checklist_inicial(g, numero, c, A.sem_assinatura(corpo.get("respostas")), aceita=_foto_do_link(numero))
+    except S.Invalido as e:
+        return _erro(e.frase + (GUARDADO if e.status >= 500 else ""), e.status)
+    except Recusa as e:
+        return _erro(str(e))
+    except OSError:
+        log.exception("osg: o diário da gravação não gravou a inspeção inicial")
+        return _erro("O Nexus não conseguiu guardar agora. Tente de novo em instantes." + GUARDADO, 503)
+    return jsonify(ok=True)
 
 
 @_rota("/os/<numero>/<selo>/apr", methods=["POST"])
@@ -406,15 +459,18 @@ def osg_rdo(numero, selo):
         lid = _uuid(linha.get("id"))
         if _ja_existe(g, "diario_registros", lid, numero):
             return jsonify(ok=True)
+        if o.get("tipo") == "servico" and K.precisa_inicial(o.get("checklist")):
+            return _erro("Antes do 1º RDO, faça a inspeção inicial do checklist." + GUARDADO, 409)
         reg = osg.registros(g.estado["abas"], numero)
         data = _dia(corpo.get("data"))
         recusa = osg.rdo_recusa(data, _agora().date(), reg["dias_apr"], reg["dias_rdo"])
         if recusa:
             return _erro(recusa)
-        fotos = [f for f in linha.get("fotos") or [] if isinstance(f, dict) and f.get("url")][:30]
+        fotos = [f for f in linha.get("fotos") or [] if isinstance(f, dict) and f.get("url")]
         videos = [v for v in linha.get("videos") or [] if isinstance(v, dict) and v.get("url")][:10]
-        if not fotos:
-            return _erro("Anexe ao menos uma foto do andamento do dia.")
+        if not RDO_FOTOS[0] <= len(fotos) <= RDO_FOTOS[1]:
+            return _erro(f"O RDO pede de {RDO_FOTOS[0]} a {RDO_FOTOS[1]} fotos do andamento do dia "
+                         f"(veio {len(fotos)}).")
         pct = linha.get("avanco_pct")
         if pct in (None, ""):
             pct = None
@@ -477,7 +533,8 @@ def osg_finalizar(numero, selo):
         return _erro("A OS do Radar se finaliza no Fracttal, não por aqui.")
     corpo = _corpo()
     try:
-        S.finalizar(g, numero, c, corpo.get("texto"), hoje=_agora().date())
+        S.finalizar(g, numero, c, corpo.get("texto"), hoje=_agora().date(), respostas=A.sem_assinatura(corpo.get("respostas")),
+                    aceita=_foto_do_link(numero))
     except S.Invalido as e:
         return _erro(e.frase, e.status)
     except Recusa as e:

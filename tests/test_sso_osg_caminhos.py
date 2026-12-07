@@ -24,7 +24,7 @@ def _caminhos() -> list[str]:
     fonte = JS.read_text(encoding="utf-8")
     slug = re.search(r"function slug\(n\) \{.*?\n  \}", fonte, re.S).group(0)
     exprs = re.findall(r'enviarArquivo\("[a-z-]+", (.+?), arqs\[i\], arqs\[i\]\.name\)', fonte)
-    assert len(exprs) == 2, "a foto de desvio da APR e a do RDO"
+    assert len(exprs) == 3, "a foto de desvio da APR, a do RDO e a do checklist"
     prog = (slug + "\nvar NUMERO = '19803', data = '2026-12-06', prefixo = 'foto', i = 0,"
             " arqs = [{name: 'IMG 20261206 Usina Ação (1).jpeg'}],"
             " r = {id: '0f8e2c1a-1b2c-4d5e-8f90-123456789abc', desvios: []};\n"
@@ -34,7 +34,7 @@ def _caminhos() -> list[str]:
 
 def test_os_caminhos_do_link_cabem_na_regra_do_arquivo():
     caminhos = _caminhos()
-    assert len(caminhos) == 2
+    assert len(caminhos) == 3
     for c in caminhos:
         assert arquivos.caminho_ok(c), c
         assert c.startswith("osg/19803/"), c
@@ -48,11 +48,11 @@ def test_rascunho_nao_volta_depois_do_envio():
     navegador, com um espião no localStorage.)"""
     fonte = JS.read_text(encoding="utf-8")
     salvares = re.findall(r"function salvar\(\) \{\n\s*(.+)", fonte)
-    assert len(salvares) == 4, "a APR, o EPI, o RDO e a justificativa"
+    assert len(salvares) == 5, "a APR, o EPI, o RDO, a justificativa e o checklist"
     for primeira in salvares:
         assert primeira.startswith("if (form.dataset.enviado) return;"), primeira
     sucessos = re.findall(r"if \(resp\.ok\) \{ (.+?);", fonte)
-    assert len(sucessos) == 5 and all(x == 'form.dataset.enviado = "1"' for x in sucessos), sucessos   # e o Finalizar
+    assert len(sucessos) == 6 and all(x == 'form.dataset.enviado = "1"' for x in sucessos), sucessos   # e o Finalizar
 
 
 def _vivo(casos: list) -> list:
@@ -113,3 +113,37 @@ def test_o_link_continua_o_rascunho_e_nao_fica_velho():
     assert "visibilitychange" in fonte and "VELHA_MS" in fonte
     sair = fonte[fonte.index('a === "sair"'):][:300]
     assert "rascunhos().forEach" in sair
+
+
+def test_rascunho_vivo_do_checklist():
+    """O checklist do serviço (07/12/2026): o rascunho da inspeção inicial vive até ela ser enviada; o do fechamento,
+    até o serviço ser finalizado; o serviço sem checklist não guarda nenhum."""
+    def dia(ck):
+        return {"hoje": "2026-12-08", "os": {"aberta": True, "checklist": ck}, "dias": []}
+    agora = "2026-12-08T12:00:00Z"
+    falta = {"precisa_inicial": True, "final_em": None}
+    feita = {"precisa_inicial": False, "final_em": None}
+    assert _vivo([["ck", "inicial", {}, dia(falta), "2026-12-08", agora],
+                  ["ck", "inicial", {}, dia(feita), "2026-12-08", agora],
+                  ["ck", "final", {}, dia(feita), "2026-12-08", agora],
+                  ["ck", "final", {}, dia(None), "2026-12-08", agora]]) == [True, False, True, False]
+
+
+def test_a_foto_obrigatoria_do_link_e_a_do_servidor():
+    """O aviso do celular antes de enviar segue a mesma regra do servidor (`checklist.foto_obrigatoria`)."""
+    from nexus.sso import checklist as K
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("sem node nesta máquina")
+    fonte = JS.read_text(encoding="utf-8")
+    partes = [re.search(r"  var SEM_AVARIA = .*?\];\n  var SEM_AVARIA_INICIO = .*?\];", fonte, re.S).group(0),
+              re.search(r"function semAvaria\(v\) \{.*?\n  \}", fonte, re.S).group(0),
+              re.search(r"function fotoObrigatoria\(it, v\) \{.*?\n  \}", fonte, re.S).group(0)]
+    casos = [({"tipo": t, "foto": f, "momento": m}, v)
+             for t in ("texto", "num", "verif", "simnao", "lista") for f in (True, False) for m in ("inicial", "final")
+             for v in ("", "0", "2", "3", "Sem danos", "sem avaria nenhuma", "Nenhum.", "Não há", "1 módulo trincado",
+                       "N/A", "1,5")]
+    prog = ("\n".join(partes) + "\nvar casos = " + json.dumps(casos) + ";\nconsole.log(JSON.stringify(casos.map("
+            "function (c) { return fotoObrigatoria(c[0], c[1]); })));")
+    js = json.loads(subprocess.run([node, "-e", prog], capture_output=True, text=True, check=True).stdout)
+    assert js == [K.foto_obrigatoria(it, v) for it, v in casos]

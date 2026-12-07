@@ -40,6 +40,11 @@
         <option value="">Escolha</option>
         {% for k, v in servicos.items() %}<option value="{{ k }}"{% if n.servico == k %} selected{% endif %}>{{ v }}</option>{% endfor %}
       </select></label>
+      <label class="zo-rot" title="O que o terceiro responde no link: a inspeção inicial antes do 1º RDO, com foto de cada avaria, e o fechamento no Finalizar. O automático usa o tema da Nova solicitação da atividade">Checklist<select class="gc-campo" name="checklist">
+        <option value="">Automático pela atividade</option>
+        <option value="-"{% if n.checklist == '-' %} selected{% endif %}>Sem checklist</option>
+        {% for t in temas %}<option value="{{ t.chave }}"{% if n.checklist == t.chave %} selected{% endif %}>{{ t.nome }}</option>{% endfor %}
+      </select></label>
       <label class="zo-rot">Empresa terceira<select class="gc-campo" name="fornecedor_id" required>
         <option value="">Escolha</option>
         {% for f in fornecedores %}<option value="{{ f.id }}"{% if n.fornecedor_id == f.id|string %} selected{% endif %}>{{ f.empresa }}</option>{% endfor %}

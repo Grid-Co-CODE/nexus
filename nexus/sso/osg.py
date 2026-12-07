@@ -194,7 +194,7 @@ def nomes_aprovados(abas_sso: dict) -> list[frozenset]:
 
 def tem_integracao(nome, aprovados: list) -> bool:
     """O nome escrito na APR ou no EPI casa com uma presença aprovada: todas as partes dele (pelo menos duas) estão no
-    nome aprovado, sem acento, caixa nem "da/de/do" ("José Silva" casa com "José da Silva Souza"). Na APR pelo link,
+    nome aprovado, sem acento, caixa nem "da/de/do" ("Fúlano Ciclano" casa com "Fúlano de Ciclano Beltrano"). Na APR pelo link,
     desde 07/12/2026, quem não casa não assina ("Pro cara fazer a APR ele tem que fazer a integração"); no EPI e no
     que vem pelo site, não trava, e o nome aparece em vermelho no mural."""
     partes = _partes_do_nome(nome)

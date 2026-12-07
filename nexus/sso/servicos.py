@@ -13,9 +13,11 @@ pelo gravador do SSO; as regras do dia são as do `osg.py`, as mesmas da OS.
 """
 from __future__ import annotations
 
+import copy
 import uuid
 from datetime import date, datetime, timedelta
 
+from . import checklist as K
 from . import osg
 from . import tabelas as T
 from .esquema import Recusa
@@ -26,10 +28,7 @@ TEXTO_MAX = 600
 ESPERA_FRACTTAL = timedelta(minutes=10)   # um pedido de OS no Fracttal em andamento segura o 2º clique por 10 min
 
 
-class Invalido(Exception):
-    def __init__(self, frase: str, status: int = 400):
-        super().__init__(frase)
-        self.frase, self.status = frase, status
+Invalido = K.Invalido          # a mesma recusa das regras do checklist: a rota responde a frase e o status
 
 
 def _txt(v, teto: int = TEXTO_MAX) -> str:
@@ -77,8 +76,10 @@ def como_os(s: dict, abas: dict | None = None) -> dict:
             "status_nome": T.STATUS_SERVICO.get(status, status),
             "aberta": status == "em_campo", "na_tela": status in ("em_campo", "finalizado"),
             "final_texto": s.get("final_texto") or "", "devolvido_motivo": s.get("devolvido_motivo") or "",
-            "os_fracttal": s.get("os_fracttal") or "", "os_erro": s.get("os_erro") or "",
-            "inicio_real": osg._data(s.get("data_inicio_real")), "fim_real": osg._data(s.get("data_fim_real"))}
+            "os_fracttal": s.get("os_fracttal") or "", "os_fracttal_id": s.get("os_fracttal_id") or "",
+            "os_erro": s.get("os_erro") or "",
+            "inicio_real": osg._data(s.get("data_inicio_real")), "fim_real": osg._data(s.get("data_fim_real")),
+            "checklist": K.ler(s.get("checklist"))}
 
 
 def do_codigo(abas: dict | None, codigo: str) -> dict | None:
@@ -111,8 +112,9 @@ def _sobrepoe(a_ini: date, a_fim: date, b_ini: date | None, b_fim: date | None) 
     return bool(b_ini and b_fim) and a_ini <= b_fim and b_ini <= a_fim
 
 
-def criar(g, radar: dict, dados: dict, por: str, *, hoje: date) -> dict:
-    """Cria o serviço e o 1º prazo (o período combinado com o terceiro). Devolve a linha gravada."""
+def criar(g, radar: dict, dados: dict, por: str, *, hoje: date, checklist: dict | None = None) -> dict:
+    """Cria o serviço e o 1º prazo (o período combinado com o terceiro). Devolve a linha gravada. `checklist` é a cópia
+    do tema (`checklist.do_tema`): o tema mudado depois não muda o serviço que já está em campo."""
     from . import contas as C
     usina = next((u for u in usinas_do_radar(radar) if u["id"] == str(dados.get("usina_id") or "")), None)
     if not usina:
@@ -153,6 +155,8 @@ def criar(g, radar: dict, dados: dict, por: str, *, hoje: date) -> dict:
                 "fornecedor_id": str(f["id"]), "empresa": str(f.get("empresa") or "").strip(),
                 "data_inicio": ini.isoformat(), "data_fim": fim.isoformat(), "status": "em_campo",
                 "criado_em": agora, "criado_por": por, "atualizado_em": agora}
+        if checklist:
+            nova["checklist"] = checklist
         prazo = {"id": str(uuid.uuid4()), "os_link": codigo, "data": ini.isoformat(), "evento": "prazo",
                  "prazo_fim": fim.isoformat(), "texto": None, "por": por}
         _aplicar(g, [{"op": "insert", "aba": T.ABA_SERVICOS, "linhas": [nova], "filtros": []},
@@ -171,17 +175,40 @@ def pendencias(dias_: list) -> list[str]:
     return out
 
 
-def finalizar(g, codigo: str, conta: dict, texto, *, hoje: date) -> dict:
-    """O terceiro diz que acabou: só com os dias fechados (o histórico vai inteiro para a OS do Fracttal)."""
+def _do_terceiro(abas: dict, codigo: str, conta: dict) -> dict:
+    s = linha(abas, codigo)
+    if not s:
+        raise Invalido("Este serviço não existe mais. Fale com a zeladoria da Grid Co.", 404)
+    if str(s.get("fornecedor_id")) != str(conta.get("fornecedor_id")):
+        raise Invalido("Este serviço é de outra empresa.", 403)
+    if s.get("status") != "em_campo":
+        raise Invalido("Este serviço já foi finalizado.", 409)
+    return s
+
+
+def checklist_inicial(g, codigo: str, conta: dict, respostas, *, aceita=None) -> dict:
+    """A inspeção inicial do checklist, pelo terceiro, uma vez, antes do 1º RDO (a OS 11624 de exemplo: o dano que já
+    estava na usina antes do serviço, com foto, para não virar culpa de quem lavou ou roçou)."""
+    with g._trava:
+        s = _do_terceiro(g.estado["abas"], codigo, conta)
+        ck = K.ler(s.get("checklist"))
+        if not K.itens(ck, "inicial"):
+            raise Invalido("Este serviço não tem inspeção inicial.", 409)
+        if ck.get("inicial_em"):
+            raise Invalido("A inspeção inicial já foi enviada.", 409)
+        ok = K.validar(ck, "inicial", respostas, aceita)
+        ck = {**ck, "respostas": {**(ck.get("respostas") or {}), **ok}, "inicial_em": _agora().isoformat()}
+        nova = {**s, "checklist": ck}
+        _aplicar(g, [_upsert(nova)], f"conta:{conta['id']}")
+    return nova
+
+
+def finalizar(g, codigo: str, conta: dict, texto, *, hoje: date, respostas=None, aceita=None) -> dict:
+    """O terceiro diz que acabou: só com os dias fechados (o histórico vai inteiro para a OS do Fracttal). Com checklist,
+    leva o fechamento (`respostas`), e o "Descreva a atividade realizada" vira o texto final."""
     with g._trava:
         abas = g.estado["abas"]
-        s = linha(abas, codigo)
-        if not s:
-            raise Invalido("Este serviço não existe mais. Fale com a zeladoria da Grid Co.", 404)
-        if str(s.get("fornecedor_id")) != str(conta.get("fornecedor_id")):
-            raise Invalido("Este serviço é de outra empresa.", 403)
-        if s.get("status") != "em_campo":
-            raise Invalido("Este serviço já foi finalizado.", 409)
+        s = _do_terceiro(abas, codigo, conta)
         o = como_os(s, abas)
         reg = osg.registros(abas, codigo)
         dias_ = osg.dias(o, reg["apr"], reg["rdo"], reg["epi"], reg["eventos"], hoje)
@@ -190,10 +217,31 @@ def finalizar(g, codigo: str, conta: dict, texto, *, hoje: date) -> dict:
         falta = pendencias(dias_)
         if falta:
             raise Invalido("Antes de finalizar, feche estes dias: " + "; ".join(falta) + ".", 409)
-        nova = {**s, "status": "finalizado", "finalizado_em": _agora().isoformat(),
+        ck = K.ler(s.get("checklist"))
+        if K.precisa_inicial(ck):
+            raise Invalido("Antes de finalizar, faça a inspeção inicial do checklist.", 409)
+        mais = {}
+        if K.itens(ck, "final"):
+            ok = K.validar(ck, "final", respostas, aceita)
+            ck = {**ck, "respostas": {**(ck.get("respostas") or {}), **ok}, "final_em": _agora().isoformat()}
+            texto, mais = K.texto_final(ck) or texto, {"checklist": ck}
+        nova = {**s, **mais, "status": "finalizado", "finalizado_em": _agora().isoformat(),
                 "finalizado_por": f"conta:{conta['id']}", "final_texto": _txt(texto) or None}
         _aplicar(g, [_upsert(nova)], f"conta:{conta['id']}")
     return nova
+
+
+def foto_na_os(g, codigo: str, i: int, j: int, por: str, *, perdida: str | None = None) -> None:
+    """Marca a foto j do item i do checklist como levada à OS do Fracttal (ou perdida, com o motivo), uma a uma: o
+    Fracttal que cai no meio do lote não faz a foto já levada subir de novo."""
+    with g._trava:
+        s = linha(g.estado["abas"], codigo)
+        ck = copy.deepcopy(K.ler((s or {}).get("checklist")))
+        fotos = (((ck or {}).get("respostas") or {}).get(str(i)) or {}).get("fotos") or []
+        if not 0 <= j < len(fotos):
+            return
+        fotos[j].update({"perdida": perdida} if perdida else {"na_os": True})
+        _aplicar(g, [_upsert({**s, "checklist": ck})], por)
 
 
 def _da_zeladoria(g, codigo: str, aceita: tuple, frase: str) -> dict:

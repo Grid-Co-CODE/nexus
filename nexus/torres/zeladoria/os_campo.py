@@ -27,6 +27,7 @@ from ...sso import tabelas as ST
 from ...sso.esquema import Recusa
 from ...zeladoria import leitura
 from . import TORRE, bp
+from . import checklist_temas as CT
 
 log = logging.getLogger(__name__)
 
@@ -138,7 +139,8 @@ def _pagina(erro: str | None = None, status: int = 200, form: dict | None = None
                            erro=erro, erro_radar=erro_radar, aviso_sso=aviso_sso, ok=request.args.get("ok"),
                            criado=request.args.get("novo"), form=form or {}, novo=novo,
                            hoje=osg_rotas._agora().date(), usinas=S.usinas_do_radar(radar) if radar else [],
-                           fornecedores=SC.fornecedores(radar) if radar else [], servicos=ST.SERVICOS), status
+                           fornecedores=SC.fornecedores(radar) if radar else [], servicos=ST.SERVICOS,
+                           temas=CT.temas_da_tela(current_app)), status
 
 
 @bp.route("/os-campo")

@@ -12,6 +12,9 @@ import logging
 from flask import abort, current_app, redirect, render_template, request, url_for
 
 from ...auth.origem import de_outro_site
+from ...sso import api as SAPI
+from ...sso import arquivos as SA
+from ...sso import checklist as K
 from ...sso import gravacao as SG
 from ...sso import osg, osg_rotas
 from ...sso import servicos as S
@@ -19,6 +22,7 @@ from ...sso import tabelas as ST
 from ...sso.esquema import Recusa
 from ...zeladoria import leitura
 from . import TORRE, bp
+from . import checklist_temas as CT
 from . import os_campo as OC
 
 log = logging.getLogger(__name__)
@@ -36,7 +40,8 @@ def os_campo_servico_novo():
     if de_outro_site():
         abort(403)
     f = request.form
-    form = {k: f.get(k) or "" for k in ("usina_id", "servico", "descricao", "fornecedor_id", "data_inicio", "data_fim")}
+    form = {k: f.get(k) or "" for k in ("usina_id", "servico", "descricao", "fornecedor_id", "data_inicio", "data_fim",
+                                         "checklist")}
     try:
         radar = leitura.estado(current_app.config)["abas"]
     except leitura.CopiaAusente as e:
@@ -45,13 +50,35 @@ def os_campo_servico_novo():
     if erro:
         return OC._pagina(*erro, novo=form)
     try:
-        s = S.criar(g, radar, form, OC._quem(), hoje=osg_rotas._agora().date())
+        # o checklist da atividade (07/12/2026): o tema da Nova solicitação, no automático pela atividade
+        ck = CT.escolher(current_app, form["checklist"], form["servico"]) if form["servico"] != "outro" else None
+        s = S.criar(g, radar, form, OC._quem(), hoje=osg_rotas._agora().date(), checklist=ck)
     except S.Invalido as e:
         return OC._pagina(e.frase, e.status, novo=form)
     except (Recusa, OSError):
         log.exception("Zeladoria: o serviço não foi gravado")
         return OC._pagina("O Nexus não conseguiu guardar agora. Tente de novo em instantes.", 503, novo=form)
     return redirect(url_for(".os_campo", novo=s["os_link"]) + f"#os-{s['os_link']}", 303)
+
+
+def _checklist_da_revisao(ck: dict | None) -> list:
+    """O checklist para a revisão: por momento, cada item com a resposta pelo rótulo (Sim, Falhou) e as fotos pelo link
+    assinado do SSO (o mesmo da gaveta do dia no mural)."""
+    if not ck:
+        return []
+    ck = SA.assinadas(current_app._get_current_object(), ck, SAPI._base_absoluta())
+    blocos = []
+    for momento, nome, quando in (("inicial", "Inspeção inicial", ck.get("inicial_em")),
+                                  ("final", "Fechamento", ck.get("final_em"))):
+        itens = []
+        for it in K.itens(ck, momento):
+            r = (ck.get("respostas") or {}).get(str(it["i"])) or {}
+            itens.append({"desc": it["desc"], "valor": K.rotulo(it, r.get("valor")), "fotos": r.get("fotos") or [],
+                          "alerta": K.foto_obrigatoria(it, r.get("valor")) and momento == "inicial"})
+        if itens:
+            q = osg._instante(quando) if quando else None
+            blocos.append({"nome": nome, "itens": itens, "quando": q.astimezone(osg.BRT) if q else None})
+    return blocos
 
 
 def _revisao(codigo: str, erro: str | None = None, status: int = 200):
@@ -70,7 +97,10 @@ def _revisao(codigo: str, erro: str | None = None, status: int = 200):
                            fim_real=o["fim_real"] or fim_real if o else None, erro=erro, erro_radar=erro_radar,
                            aviso_sso=OC.tente_de_novo(aviso_sso) if aviso_sso else None, ok=request.args.get("ok"),
                            pendencias=S.pendencias(dias_) if o and o["status"] == "finalizado" else [],
-                           link=osg_rotas.link_de(codigo) if o else None, motivos=ST.MOTIVOS), status
+                           link=osg_rotas.link_de(codigo) if o else None, motivos=ST.MOTIVOS,
+                           checklist=_checklist_da_revisao(o.get("checklist")) if o else [],
+                           ck_nome=(o.get("checklist") or {}).get("nome") if o else None,
+                           fotos_faltam=len(K.fotos_pendentes(o.get("checklist"))) if o else 0), status
 
 
 @bp.route("/os-campo/servico/<codigo>")

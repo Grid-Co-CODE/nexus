@@ -65,7 +65,7 @@ ROTAS_PUBLICAS = {"auth.entrar", "casca.saude", "static", "torre_hseq.extintores
                   "sso.funcao_upload", "sso.funcao_assinatura", "sso.arquivo_abrir", "sso.video",
                   # o link da OS da zeladoria para o terceiro (06/12/2026): o selo do link e o passe da conta conferem
                   "sso.osg_pagina", "sso.osg_entrar", "sso.osg_dia", "sso.osg_apr", "sso.osg_epi", "sso.osg_rdo",
-                  "sso.osg_justificar", "sso.osg_finalizar",
+                  "sso.osg_justificar", "sso.osg_finalizar", "sso.osg_checklist",
                   # a conta da empresa terceira (07/12/2026): o link de senha assinado e o passe da conta conferem
                   "sso.conta_pagina", "sso.conta_criar", "sso.terceiro_pagina", "sso.terceiro_entrar",
                   "sso.terceiro_oss"}

@@ -14,6 +14,7 @@
   var CONTA = "osg-conta:";
   var MOTIVOS = window.OSG_MOTIVOS || {};
   var GUARDADO = "O que foi digitado fica guardado neste celular.";
+  var RDO_FOTOS = [5, 10];        // o RDO pede de 5 a 10 fotos, como o Diário de Obra do SSO (osg_rotas.RDO_FOTOS)
 
   var APR_ATIVIDADES = ["Sistemas Elétricos Energizados", "Sistemas Elétricos Desenergizados",
     "Roçagem e limpeza de vegetação", "Limpeza / Lavagem de Módulos", "Poda Química / Aplicação de Herbicida",
@@ -201,6 +202,11 @@
     // a página ficou no dia de ontem (sem sinal depois da meia-noite): não dá para julgar o rascunho de hoje, ele fica
     if (atras < 0) return true;
     if (tipo === "epi") return data === hojeAp;
+    if (tipo === "ck") {                                                  // o checklist: "ck:inicial" e "ck:final"
+      var ck = dia.os.checklist;
+      if (!ck) return false;
+      return data === "inicial" ? !!ck.precisa_inicial : !ck.final_em;
+    }
     if (tipo === "rdo") return (dia.rdo_abertos || []).indexOf(data) >= 0;
     if (tipo === "just") {
       if (data === hoje) return !dia.apr_hoje && !dia.justificado_hoje;
@@ -270,8 +276,16 @@
       } else {
         h.push(passo("2. EPI", ["cinza", "serviço sem checklist de EPI"], ""));
       }
-      var rdoSt = rdoHoje ? ["verde", "feito"] : (aprHoje ? ["amarelo", "falta"] : ["cinza", "depois da APR"]);
-      h.push(passo("3. RDO do dia", rdoSt, o.aberta && aprHoje && !rdoHoje ?
+      // a inspeção inicial do checklist (07/12/2026): uma vez, antes do 1º RDO, com foto de cada avaria que já estava lá
+      var ck = servico ? o.checklist : null, temInicial = !!ck && ck.itens.some(function (i) { return i.momento === "inicial"; });
+      var espera = temInicial && ck.precisa_inicial;
+      if (temInicial) {
+        h.push(passo("3. Inspeção inicial", espera ? (aprHoje ? ["amarelo", "falta (antes do 1º RDO)"] : ["cinza", "depois da APR"]) : ["verde", "feita"],
+          o.aberta && espera ? '<button class="osg-bt osg-bt-peq ' + (aprHoje ? "osg-bt-pri" : "") + '" data-acao="checklist">' +
+            (temRascunho("ck", "inicial") ? "Continuar a inspeção" : "Fazer a inspeção") + '</button>' : ""));
+      }
+      var rdoSt = rdoHoje ? ["verde", "feito"] : (espera ? ["cinza", "depois da inspeção"] : (aprHoje ? ["amarelo", "falta"] : ["cinza", "depois da APR"]));
+      h.push(passo((temInicial ? "4" : "3") + ". RDO do dia", rdoSt, o.aberta && aprHoje && !rdoHoje && !espera ?
         '<button class="osg-bt osg-bt-peq osg-bt-pri" data-acao="rdo" data-data="' + hoje + '">' +
         (temRascunho("rdo", hoje) ? "Continuar o RDO" : "Preencher o RDO") + '</button>' : ""));
     }
@@ -357,6 +371,7 @@
     else if (a === "epi") formEpi();
     else if (a === "rdo") formRdo(data);
     else if (a === "justificar") formJustificar(data);
+    else if (a === "checklist") formChecklist("inicial");
     else if (a === "finalizar") formFinalizar();
   });
 
@@ -617,7 +632,7 @@
   function formRdo(data) {
     var chave = "rascunho:rdo:" + data;
     var r = ler(chave) || {id: uuid(), avanco: "", avanco_pct: "", pendencias: "", observacao: "", fotos: [], videos: []};
-    var h = [topoForm("RDO de " + ddmm(data), "Diário do dia: o que avançou, o que ficou pendente e as fotos do andamento. As fotos sobem na hora; se o sinal cair, escolha de novo a que não subiu.")];
+    var h = [topoForm("RDO de " + ddmm(data), "Diário do dia: o que avançou, o que ficou pendente e de 5 a 10 fotos do andamento. As fotos sobem na hora; se o sinal cair, escolha de novo a que não subiu.")];
     h.push('<form id="osg-f" novalidate>' +
       '<label class="osg-rot" for="f-av">O que avançou</label><input class="osg-campo" id="f-av" maxlength="500" value="' + esc(r.avanco) + '">' +
       '<label class="osg-rot" for="f-pct">Avanço do serviço (%), se souber</label><input class="osg-campo" id="f-pct" inputmode="numeric" maxlength="3" value="' + esc(r.avanco_pct) + '">' +
@@ -664,7 +679,9 @@
       e.preventDefault();
       salvar();
       if (subindo) { aviso("Espere as fotos terminarem de subir."); return; }
-      if (!r.fotos.length) { aviso("Anexe ao menos uma foto do andamento do dia."); return; }
+      if (r.fotos.length < RDO_FOTOS[0] || r.fotos.length > RDO_FOTOS[1]) {
+        aviso("O RDO pede de " + RDO_FOTOS[0] + " a " + RDO_FOTOS[1] + " fotos do andamento do dia (tem " + r.fotos.length + ")."); return;
+      }
       var bt = form.querySelector('button[type="submit"]');
       bt.disabled = true; bt.textContent = "Enviando…";
       var resp = await pedir("rdo", {data: data, linha: {id: r.id, avanco: r.avanco, avanco_pct: r.avanco_pct === "" ? null : +r.avanco_pct,
@@ -712,6 +729,7 @@
 
   function formFinalizar() {
     var o = estado.dia.os;
+    if (o.checklist && o.checklist.itens.some(function (i) { return i.momento === "final"; })) { formChecklist("final"); return; }
     var h = [topoForm("Finalizar o " + (o.rotulo || "serviço"), "Depois de finalizar, o link não recebe mais APR nem RDO. A zeladoria revisa e, se faltar algo, devolve o serviço com o motivo.")];
     h.push('<form id="osg-f" novalidate><label class="osg-rot" for="f-txt">Como ficou o serviço (opcional)</label>' +
       '<textarea class="osg-campo" id="f-txt" maxlength="600" placeholder="Ex.: roçagem concluída em toda a área, restos recolhidos"></textarea>' +
@@ -728,6 +746,132 @@
       bt.disabled = false;
       if (resp.ok) { form.dataset.enviado = "1"; aviso("Serviço finalizado. A zeladoria da Grid Co. vai revisar.", "ok"); carregarDia(); return; }
       aviso("O serviço não foi finalizado: " + (resp.json.erro || "erro " + resp.status));
+    });
+  }
+
+  // ── o checklist da atividade (07/12/2026) ─────────────────────────────────────────────────────────────────────────
+  // o espelho do `checklist.foto_obrigatoria` (o servidor decide; aqui só avisa antes de enviar)
+  var SEM_AVARIA = ["0", "nao", "n/a", "na", "nenhum", "nenhuma", "sem", "nada"];
+  var SEM_AVARIA_INICIO = ["sem dano", "sem avaria", "sem ocorrencia", "nao ha", "nao houve", "nao foi", "nao foram",
+                           "nao possui", "nao tem", "nao apresenta", "nenhum ", "nenhuma "];
+  function semAvaria(v) {
+    var t = String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim().replace(/^[ .!]+|[ .!]+$/g, "");
+    return SEM_AVARIA.indexOf(t) >= 0 || SEM_AVARIA_INICIO.some(function (p) { return t.indexOf(p) === 0; });
+  }
+  function fotoObrigatoria(it, v) {
+    v = String(v == null ? "" : v).trim();
+    if (!it.foto || !v) return false;
+    if (it.momento === "final") return true;
+    if (it.tipo === "num") return Number(v.replace(",", ".")) > 0;
+    if (it.tipo === "verif") return v === "2" || v === "3";
+    if (it.tipo === "texto") return !semAvaria(v);
+    return false;
+  }
+  var CK_OPCOES = {simnao: [["1", "Sim"], ["2", "Não"], ["3", "N/A"]], verif: [["1", "Aprovado"], ["2", "Alerta"], ["3", "Falhou"]]};
+
+  // a dica de cada item diz quando a foto é obrigatória, pela mesma regra da fotoObrigatoria (Sim/Não e lista: opcional)
+  function dicaDaFoto(it, final) {
+    if (final) return "Foto obrigatória.";
+    if (it.tipo === "num") return "Acima de 0, a foto do local é obrigatória.";
+    if (it.tipo === "verif") return "Com Alerta ou Falhou, a foto do local é obrigatória.";
+    if (it.tipo === "texto") return "Com avaria, a foto do local é obrigatória.";
+    return "Foto opcional.";
+  }
+
+  function campoDoItem(it, v) {
+    var id = "ck-" + it.i;
+    if (it.tipo === "simnao" || it.tipo === "verif") {
+      return '<div class="osg-tres">' + CK_OPCOES[it.tipo].map(function (o) {
+        return '<label><input type="radio" name="' + id + '" value="' + o[0] + '"' + (v === o[0] ? " checked" : "") + '><span>' + o[1] + '</span></label>';
+      }).join("") + '</div>';
+    }
+    if (it.tipo === "lista") {
+      return '<select class="osg-campo" id="' + id + '"><option value="">Escolha</option>' + (it.opcoes || []).map(function (o) {
+        return '<option' + (v === o ? " selected" : "") + '>' + esc(o) + '</option>';
+      }).join("") + '</select>';
+    }
+    if (it.tipo === "num") return '<input class="osg-campo" id="' + id + '" inputmode="decimal" maxlength="12" value="' + esc(v) + '">';
+    return '<textarea class="osg-campo" id="' + id + '" maxlength="600">' + esc(v) + '</textarea>';
+  }
+
+  function formChecklist(momento) {
+    var o = estado.dia.os, ck = o.checklist, final = momento === "final";
+    var itens = ck.itens.filter(function (i) { return i.momento === momento; });
+    var chave = "rascunho:ck:" + momento;
+    var r = ler(chave) || {respostas: {}};
+    var h = [topoForm(final ? "Finalizar o " + (o.rotulo || "serviço") : "Inspeção inicial",
+      final ? "Responda o fechamento do serviço. Depois de finalizar, o link não recebe mais APR nem RDO; a zeladoria revisa e, se faltar algo, devolve com o motivo."
+            : "Antes do 1º RDO, registre como a usina estava antes do serviço. Onde houver avaria, tire a foto do local da avaria.")];
+    h.push('<p class="osg-texto osg-mudo">' + esc(ck.nome) + '</p><form id="osg-f" novalidate>');
+    itens.forEach(function (it) {
+      var resp = r.respostas[it.i] || {};
+      h.push('<div class="osg-col"><p class="osg-rot" style="margin-top:0">' + esc(it.desc) + (it.obrig ? "" : ' <span class="osg-mudo">(opcional)</span>') + '</p>' +
+        campoDoItem(it, resp.valor || "") +
+        (it.foto ? '<p class="osg-texto osg-mudo" style="margin:8px 0 4px">' + dicaDaFoto(it, final) +
+          '</p><input type="file" accept="image/*" multiple class="osg-campo" data-foto="' + it.i + '"><div class="osg-fotos" id="ck-fotos-' + it.i + '"></div>' : "") +
+        '</div>');
+    });
+    h.push('<button class="osg-bt osg-bt-pri osg-bt-largo" type="submit">' + (final ? "Finalizar o serviço" : "Enviar a inspeção inicial") + '</button></form></section>');
+    $("osg-form").innerHTML = h.join("");
+    mostrar("osg-form");
+    ligarVoltar();
+    var form = $("osg-f"), subindo = 0;
+    function valorDe(it) {
+      if (it.tipo === "simnao" || it.tipo === "verif") {
+        var m = form.querySelector('input[name="ck-' + it.i + '"]:checked');
+        return m ? m.value : "";
+      }
+      return $("ck-" + it.i).value;
+    }
+    function salvar() {
+      if (form.dataset.enviado) return;
+      itens.forEach(function (it) {
+        var resp = r.respostas[it.i] || (r.respostas[it.i] = {fotos: []});
+        resp.valor = valorDe(it);
+      });
+      gravar(chave, r);
+    }
+    function lista(i) {
+      var el = $("ck-fotos-" + i);
+      if (el) el.innerHTML = ((r.respostas[i] || {}).fotos || []).map(function (f) { return '<div class="osg-foto">' + (f.url ? '<img alt="" src="' + esc(f.url) + '">' : esc(f.name)) + '</div>'; }).join("");
+    }
+    itens.forEach(function (it) { if (it.foto) lista(it.i); });
+    form.addEventListener("input", salvar);
+    form.addEventListener("change", async function (e) {
+      if (!e.target.dataset.foto) { salvar(); return; }
+      var ii = +e.target.dataset.foto, prefixo = momento + "-" + ii;
+      var resp = r.respostas[ii] || (r.respostas[ii] = {valor: "", fotos: []});
+      resp.fotos = resp.fotos || [];
+      var arqs = Array.prototype.slice.call(e.target.files || []);
+      for (var i = 0; i < arqs.length; i++) {
+        if (resp.fotos.length >= (ck.fotos_max || 10)) { aviso("No máximo " + (ck.fotos_max || 10) + " fotos por item."); break; }
+        subindo++;
+        try {
+          // quatro partes no caminho, o teto da regra do arquivo (arquivos.CAMINHO): o item vai no nome, não numa pasta
+          var f = await enviarArquivo("diario-midia", "osg/" + NUMERO + "/checklist/" + prefixo + "-" + Date.now() + "-" + slug(arqs[i].name), arqs[i], arqs[i].name);
+          resp.fotos.push(f);
+          gravar(chave, r);
+          lista(ii);
+        } catch (err) { aviso("A foto " + arqs[i].name + " não subiu: " + err.message + ". Escolha de novo."); }
+        subindo--;
+      }
+      e.target.value = "";
+    });
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      salvar();
+      if (subindo) { aviso("Espere as fotos terminarem de subir."); return; }
+      var falta = itens.filter(function (it) {
+        var resp = r.respostas[it.i] || {}, n = (resp.fotos || []).length;
+        return (it.obrig && !String(resp.valor || "").trim() && !(it.foto && it.tipo === "texto" && n)) || (fotoObrigatoria(it, resp.valor) && !n);
+      });
+      if (falta.length) { aviso("Falta responder ou anexar a foto: " + falta.map(function (it) { return it.desc; }).join("; ") + "."); return; }
+      var bt = form.querySelector('button[type="submit"]');
+      bt.disabled = true; bt.textContent = "Enviando…";
+      var resp = await pedir(final ? "finalizar" : "checklist", final ? {respostas: r.respostas} : {momento: "inicial", respostas: r.respostas});
+      bt.disabled = false; bt.textContent = final ? "Finalizar o serviço" : "Enviar a inspeção inicial";
+      if (resp.ok) { form.dataset.enviado = "1"; apagar(chave); aviso(final ? "Serviço finalizado. A zeladoria da Grid Co. vai revisar." : "Inspeção inicial enviada. Agora o RDO do dia.", "ok"); carregarDia(); return; }
+      aviso((final ? "O serviço não foi finalizado: " : "A inspeção não foi enviada: ") + (resp.json.erro || "erro " + resp.status));
     });
   }
 

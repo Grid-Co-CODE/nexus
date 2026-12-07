@@ -175,19 +175,19 @@ def test_rdo_grava_avanco_e_a_data_da_foto(link):
     cli = link.test_client()
     cab = _entrar(link, cli)
     cli.post(_url(link, resto="/apr"), headers=cab, json=_apr())
-    foto = _foto_com_data(link, "osg/15872/foto-1.jpg")
+    fotos = [_foto_com_data(link, f"osg/15872/foto-{i}.jpg") for i in range(5)]      # de 5 a 10, como o SSO
     rid = str(uuid.uuid4())
     r = cli.post(_url(link, resto="/rdo"), headers=cab, json={"data": "2026-12-08", "linha": {
-        "id": rid, "avanco": "trecho norte", "avanco_pct": 40, "pendencias": "cerca", "fotos": [foto], "videos": []}})
+        "id": rid, "avanco": "trecho norte", "avanco_pct": 40, "pendencias": "cerca", "fotos": fotos, "videos": []}})
     assert r.status_code == 200, r.get_json()
     l = link.g.linha("diario_registros", rid)
     assert (l["os_link"], l["usina"], l["servico"], l["avanco_pct"], l["responsavel"]) == (
         "15872", "Usina Teste", "rocagem", 40, "Fulano de Tal")
-    assert l["fotos_datas"] == ["2026-12-06"]                       # a foto é de outro dia: grava e o mural marca
-    r = cli.post(_url(link, resto="/rdo"), headers=cab, json={"data": "2026-12-08", "linha": {"fotos": [foto]}})
+    assert l["fotos_datas"] == ["2026-12-06"] * 5                   # a foto é de outro dia: grava e o mural marca
+    r = cli.post(_url(link, resto="/rdo"), headers=cab, json={"data": "2026-12-08", "linha": {"fotos": fotos}})
     assert r.status_code == 400                                     # um RDO por dia
     r = cli.post(_url(link, resto="/rdo"), headers=cab,
-                 json={"data": "2026-12-08", "linha": {"id": rid, "avanco_pct": 140, "fotos": [foto]}})
+                 json={"data": "2026-12-08", "linha": {"id": rid, "avanco_pct": 140, "fotos": fotos}})
     assert r.status_code in (200, 400)
 
 

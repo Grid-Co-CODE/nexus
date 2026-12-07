@@ -11,6 +11,29 @@
     else { campo.select(); try { document.execCommand("copy"); feito(); } catch (err) {} }
   });
 
+  // as fotos do checklist vão à OS já criada em lotes curtos (servico_os.fotos), até acabar ou parar
+  async function levarFotos(url, aviso, total) {
+    var foram = 0;
+    for (var volta = 0; volta < 100; volta++) {
+      aviso("Levando as fotos do checklist ao Fracttal: " + foram + (total ? " de " + total : "") + "…");
+      var r = await pedir(url, {});
+      if (!r.ok) { aviso(r.j.erro || "As fotos pararam no meio.", true, r.j.login); return false; }
+      foram += r.j.levadas || 0;
+      if (!r.j.faltam) return true;
+      if (!r.j.levadas) { aviso(r.j.faltam + " foto(s) não foram. Tente de novo.", true); return false; }
+    }
+    return false;
+  }
+  document.addEventListener("click", async function (e) {
+    var b = e.target.closest("[data-fotos]");
+    if (!b) return;
+    var caixaF = document.getElementById("zs-fotos-estado");
+    b.disabled = true;
+    function aviso(t, erro) { caixaF.firstChild.textContent = t + " "; caixaF.className = erro ? "aviso zo-aviso--erro" : "aviso"; }
+    if (await levarFotos(b.dataset.fotos, aviso)) { aviso("Todas as fotos estão na OS."); setTimeout(function () { window.location.reload(); }, 1200); }
+    else b.disabled = false;
+  });
+
   var caixa = document.getElementById("zs-aprovar");
   if (!caixa) return;
   var form = document.getElementById("zs-form"), estado = document.getElementById("zs-estado");
@@ -45,7 +68,7 @@
     if (p.ativo && p.ativo.code) form.elements.ativo.value = p.ativo.code;
     form.elements.descricao.value = p.descricao || "";
     subs = p.subtarefas || []; classif = {c1: p.classif_1 || "", c2: p.classif_2 || ""};
-    document.getElementById("zs-subs").textContent = "Subtarefas: " + subs.join(" · ");
+    document.getElementById("zs-subs").textContent = (p.checklist ? "Subtarefas do checklist " + p.checklist + ", com as respostas do terceiro: " : "Subtarefas: ") + subs.join(" · ");
     dizer(p.base ? "Padrão da OS " + p.base + (p.ativo && p.ativo.nome ? " (" + p.ativo.nome + ")" : "") + ", a última de Zeladoria desta usina."
                  : "Nenhuma OS de Zeladoria desta usina no Radar: digite o código do ativo.");
   })();
@@ -63,7 +86,9 @@
       descricao: f.descricao.value.trim(), responsavel: f.responsavel.value, subtarefas: subs,
       classif_1: classif.c1, classif_2: classif.c2});
     if (!r.ok) { bt.disabled = false; dizer(r.j.erro || "A OS não foi criada.", true, r.j.login); return; }
-    dizer("OS " + r.j.folio + " criada no Fracttal." + (r.j.aviso ? " " + r.j.aviso : ""));
+    var criada = "OS " + r.j.folio + " criada no Fracttal." + (r.j.aviso ? " " + r.j.aviso : "");
+    dizer(criada);
+    if (r.j.fotos) await levarFotos(caixa.dataset.aprovar.replace(/\/aprovar$/, "/fotos"), function (t, erro, login) { dizer(criada + " " + t, erro, login); }, r.j.fotos);
     setTimeout(function () { window.location.reload(); }, 1500);
   });
 })();
