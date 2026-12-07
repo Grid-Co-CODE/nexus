@@ -11,11 +11,12 @@
     else { campo.select(); try { document.execCommand("copy"); feito(); } catch (err) {} }
   });
 
-  // as fotos do checklist vão à OS já criada em lotes curtos (servico_os.fotos), até acabar ou parar
+  // as fotos do checklist vão às subtarefas da OS já criada em lotes curtos (servico_os.fotos), até acabar ou parar; o
+  // último lote conclui a OS que nasceu Em Verificação
   async function levarFotos(url, aviso, total) {
     var foram = 0;
     for (var volta = 0; volta < 100; volta++) {
-      aviso("Levando as fotos do checklist ao Fracttal: " + foram + (total ? " de " + total : "") + "…");
+      aviso("Levando as fotos do checklist às subtarefas: " + foram + (total ? " de " + total : "") + "…");
       var r = await pedir(url, {});
       if (!r.ok) { aviso(r.j.erro || "As fotos pararam no meio.", true, r.j.login); return false; }
       foram += r.j.levadas || 0;
@@ -30,7 +31,7 @@
     var caixaF = document.getElementById("zs-fotos-estado");
     b.disabled = true;
     function aviso(t, erro) { caixaF.firstChild.textContent = t + " "; caixaF.className = erro ? "aviso zo-aviso--erro" : "aviso"; }
-    if (await levarFotos(b.dataset.fotos, aviso)) { aviso("Todas as fotos estão na OS."); setTimeout(function () { window.location.reload(); }, 1200); }
+    if (await levarFotos(b.dataset.fotos, aviso)) { aviso("As fotos estão na OS, concluída no Fracttal."); setTimeout(function () { window.location.reload(); }, 1200); }
     else b.disabled = false;
   });
 
@@ -78,7 +79,7 @@
     if (!f.inicio.value || !f.fim.value || !f.ativo.value.trim() || !f.descricao.value.trim() || !f.responsavel.value) {
       dizer("Preencha o início, o fim, o ativo, a tarefa e o responsável.", true); return;
     }
-    if (!window.confirm("Criar a OS já concluída no Fracttal? Não se desfaz.")) return;
+    if (!window.confirm("Criar e concluir a OS no Fracttal? Não se desfaz.")) return;
     var bt = form.querySelector("button[type=submit]");
     bt.disabled = true;
     dizer("Criando a OS no Fracttal…");
@@ -88,7 +89,8 @@
     if (!r.ok) { bt.disabled = false; dizer(r.j.erro || "A OS não foi criada.", true, r.j.login); return; }
     var criada = "OS " + r.j.folio + " criada no Fracttal." + (r.j.aviso ? " " + r.j.aviso : "");
     dizer(criada);
-    if (r.j.fotos) await levarFotos(caixa.dataset.aprovar.replace(/\/aprovar$/, "/fotos"), function (t, erro, login) { dizer(criada + " " + t, erro, login); }, r.j.fotos);
+    if (r.j.fotos && await levarFotos(caixa.dataset.aprovar.replace(/\/aprovar$/, "/fotos"), function (t, erro, login) { dizer(criada + " " + t, erro, login); }, r.j.fotos))
+      dizer(criada + " As fotos estão nas subtarefas, e a OS foi concluída.");
     setTimeout(function () { window.location.reload(); }, 1500);
   });
 })();

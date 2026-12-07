@@ -339,13 +339,18 @@ Segurança · HSEQ tem programador próprio e não muda).
     clique duplo; o erro registra `os_erro` e libera a nova tentativa; o Fracttal que criou e o Nexus que não gravou
     respondem "não repita".
     Com checklist, as subtarefas da OS são os itens do tema já respondidos (o valor do Fracttal: Sim/Não/N/A e
-    Aprovado/Alerta/Falhou pelo número da lista; `checklist.para_o_fracttal`), no lugar das do padrão; e as fotos vão
-    depois aos ANEXOS DA OS, com o número e a pergunta do item no nome (`checklist.nome_na_os`; `POST
-    /os/_nexus/servico/<S n>/fotos`, 3 por pedido, que a página repete até acabar). Não na subtarefa: o Fracttal recusa
-    ligar a foto à subtarefa da OS concluída ("ERROR WO FINISHED BY OTHER USER"). A que foi fica marcada `na_os`, e a
-    que já está na OS com o mesmo nome só é marcada (o 2º clique não repete); a que não está no disco fica `perdida`,
-    com o motivo na Revisão; o Fracttal que cai no meio guarda as que foram, e a Revisão oferece "Levar
-    as fotos que faltam (N)".
+    Aprovado/Alerta/Falhou pelo número da lista; `checklist.para_o_fracttal`), no lugar das do padrão. **Com foto, a OS
+    nasce Em Verificação** (as datas e as respostas já vão), cada foto vai à SUBTAREFA da pergunta dela (Levi,
+    07/12/2026: "se o anexo representar alguma pergunta específica, a gente deixa na subtarefa"), com o item no nome
+    (`checklist.nome_na_os`; `POST /os/_nexus/servico/<S n>/fotos`, 3 por pedido, que a página repete), e depois da
+    última a OS é concluída e o status relido. Por quê: a OS concluída recusa foto na subtarefa ("ERROR WO FINISHED BY
+    OTHER USER", a OS 21643), e a Em Verificação aceita e conclui com as respostas, o anexo e as datas do trabalho (a
+    sonda da OS 21651). A OS já concluída (o serviço aprovado antes, ou concluída à mão) leva a foto aos anexos da OS.
+    **A foto conferida sai do disco do Nexus** (Levi: "para a gente não ter o mesmo arquivo duas vezes"): só depois de
+    lida de volta no Fracttal (`apagada`; a Revisão mostra "Na subtarefa da OS" no lugar da miniatura); a que não
+    apareceu fica no disco, e a tela diz. A que já está lá com o mesmo nome só é marcada (o 2º clique não repete); a que
+    não está no disco fica `perdida`, com o motivo na Revisão. O Fracttal que cai no meio guarda as que foram, e a
+    Revisão diz que a OS está Em Verificação e oferece "Levar as fotos e concluir a OS (N)".
 - **Segurança das OS** (`seguranca_os.py`): uma linha por OS aberta, os dias do período (verde APR e RDO, amarelo
   incompleto, azul justificado, vermelho dia útil sem nada, cinza fim de semana ou feriado, tracejado antes do início
   ou antes do link existir: o `osg.COBRA_DESDE`, 07/12/2026, porque a prova no Radar real deu 96 das 131 OS vermelhas
@@ -400,10 +405,12 @@ Segurança · HSEQ tem programador próprio e não muda).
   o histórico (o dia justificado, o fim pelo terceiro, quem aprovou); o 2º Aprovar deu 409. O código do LOCAL (o
   `THPN-TESTE100` da usina) não está no catálogo de ativos: o Aprovar recusa com a frase "não está no catálogo", nada vai
   ao Fracttal e a nova tentativa com um ativo criou a OS (o padrão traz o ativo da OS de zeladoria da usina).
-  **O checklist provado no Fracttal de verdade em 07/12/2026** (OS 21643 do TESTE - PA, concluída, fica lá), lendo de
-  volta: as 9 subtarefas do tema com o tipo e a resposta (Sim/Não "1", número "0", verificação "3", lista "Rompida" pelo
-  texto, a pendência vazia aceita) e as 4 fotos nos anexos da OS com o item no nome, abrindo como JPEG; o 2º envio levou
-  0. A 1ª tentativa, na subtarefa, foi recusada pela OS concluída e deixou um anexo solto (`prova-a.jpg`) na OS.
+  **O checklist provado no Fracttal de verdade em 07/12/2026** (TESTE - PA; as OS ficam lá, concluídas), lendo de
+  volta. OS 21653, o caminho de hoje: nasceu Em Verificação, as 9 subtarefas com o tipo e a resposta (Sim/Não "1",
+  número "0", verificação "3", lista "Rompida" pelo texto, a pendência vazia aceita), as 4 fotos nas subtarefas (2, 1 e
+  1, abrindo como JPEG), concluída depois da última, 9 de 9 feitas, o trabalho de 01/12 07:00 por 106 h, e as 4 fora do
+  disco do Nexus. A data de conclusão da OS é a do Aprovar. Antes: a 21643, concluída na criação, recusou a foto na
+  subtarefa (as fotos foram aos anexos da OS, mais um `prova-a.jpg` solto), e a sonda 21651 mostrou o caminho.
   De ponta a ponta (06/12/2026), na cópia de prova com o Radar real só lido, `NEXUS_SSO_GRAVA=1` e `NEXUS_DADOS` de
   rascunho (antes da conta da empresa): CPF fictício liberado pelo mural, o link a 375 px (APR com assinatura, EPI, RDO com foto), o mural e a
   gaveta no computador e nos dois temas, o prazo, e o Levar à nota sem sessão do Fracttal (401 com o caminho do login).

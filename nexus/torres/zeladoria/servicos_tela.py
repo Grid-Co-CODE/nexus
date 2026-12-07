@@ -100,7 +100,8 @@ def _revisao(codigo: str, erro: str | None = None, status: int = 200):
                            link=osg_rotas.link_de(codigo) if o else None, motivos=ST.MOTIVOS,
                            checklist=_checklist_da_revisao(o.get("checklist")) if o else [],
                            ck_nome=(o.get("checklist") or {}).get("nome") if o else None,
-                           fotos_faltam=len(K.fotos_pendentes(o.get("checklist"))) if o else 0), status
+                           fotos_faltam=len(K.fotos_pendentes(o.get("checklist"))) if o else 0,
+                           em_verificacao=bool(o and (o.get("checklist") or {}).get("os_fracttal") == "verificacao")), status
 
 
 @bp.route("/os-campo/servico/<codigo>")

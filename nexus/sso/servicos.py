@@ -231,16 +231,30 @@ def finalizar(g, codigo: str, conta: dict, texto, *, hoje: date, respostas=None,
     return nova
 
 
-def foto_na_os(g, codigo: str, i: int, j: int, por: str, *, perdida: str | None = None) -> None:
-    """Marca a foto j do item i do checklist como levada à OS do Fracttal (ou perdida, com o motivo), uma a uma: o
-    Fracttal que cai no meio do lote não faz a foto já levada subir de novo."""
+def foto_na_os(g, codigo: str, i: int, j: int, por: str, *, perdida: str | None = None, onde: str | None = None,
+               apagada: bool = False) -> None:
+    """Marca a foto j do item i do checklist como conferida na OS do Fracttal (`onde`: "subtarefa" ou "os"; `apagada`:
+    o arquivo saiu do disco do Nexus, porque já está no Fracttal) ou perdida, com o motivo. Uma a uma: o Fracttal que
+    cai no meio do lote não faz a foto já levada subir de novo."""
     with g._trava:
         s = linha(g.estado["abas"], codigo)
         ck = copy.deepcopy(K.ler((s or {}).get("checklist")))
         fotos = (((ck or {}).get("respostas") or {}).get(str(i)) or {}).get("fotos") or []
         if not 0 <= j < len(fotos):
             return
-        fotos[j].update({"perdida": perdida} if perdida else {"na_os": True})
+        fotos[j].update({"perdida": perdida} if perdida else {"na_os": True, "onde": onde, "apagada": bool(apagada)})
+        _aplicar(g, [_upsert({**s, "checklist": ck})], por)
+
+
+def checklist_os(g, codigo: str, por: str, estado: str) -> None:
+    """Onde a OS do checklist está no Fracttal: "verificacao" (criada Em Verificação, esperando as fotos nas subtarefas)
+    ou "concluida"."""
+    with g._trava:
+        s = linha(g.estado["abas"], codigo)
+        ck = copy.deepcopy(K.ler((s or {}).get("checklist")))
+        if not ck or ck.get("os_fracttal") == estado:
+            return
+        ck["os_fracttal"] = estado
         _aplicar(g, [_upsert({**s, "checklist": ck})], por)
 
 

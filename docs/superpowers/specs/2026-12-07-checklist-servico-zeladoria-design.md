@@ -23,9 +23,10 @@ Levi, 07/12/2026: quem responde a inspeção inicial é **o terceiro, pelo link*
    verificação é Alerta ou Falhou, ou o texto não diz que não há dano ("Sem danos", "Nenhum", "Não", "0"); no Sim/Não e
    na Lista, opcional. Até 10 por item.
 5. **A revisão mostra as respostas e as fotos.** O Aprovar cria a OS com as subtarefas do checklist e as respostas do
-   terceiro (no lugar do padrão copiado), e depois leva as fotos aos anexos da OS, com o número e a pergunta do item no
-   nome (na prova, OS 21643 do TESTE - PA, o Fracttal recusou ligar a foto à subtarefa da OS concluída: "ERROR WO
-   FINISHED BY OTHER USER"; o anexo da OS ele aceita), poucas por pedido, com o andamento na tela; a que falhar fica no Nexus e o botão "Levar as fotos que faltam" tenta de novo. A subtarefa vai sem o anexo
+   terceiro (no lugar do padrão copiado). Com foto, a OS nasce Em Verificação, cada foto vai à subtarefa da pergunta
+   dela (Levi, 07/12/2026), é conferida no Fracttal e sai do disco do Nexus, e a OS conclui depois da última (a OS
+   concluída recusa foto na subtarefa: "ERROR WO FINISHED BY OTHER USER", OS 21643 do TESTE - PA), poucas por pedido,
+   com o andamento na tela; a que falhar fica no Nexus e o botão "Levar as fotos que faltam" tenta de novo. A subtarefa vai sem o anexo
    obrigatório no Fracttal (a obrigação foi cobrada no link).
 6. **O RDO pede de 5 a 10 fotos**, como o Diário de Obra do SSO.
 

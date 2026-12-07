@@ -128,7 +128,8 @@ Levi, 06/12/2026: **"Terceiro, pelo link"**; em 07/12/2026 a entrada pelo CPF sa
   avaria (`foto_obrigatoria`, a mesma regra no `osg.js`, provada no node): número acima de 0, Alerta ou Falhou, texto que
   não diz "sem dano"; Sim/Não e lista, opcional; o fechamento, sempre; até 10 por item, só do próprio link
   (`osg/<número>/checklist/...`, sem a assinatura de 12 h). Sem tema (o "Outro" ou "Sem checklist"), o link segue como
-  antes.
+  antes. A foto do checklist que foi à subtarefa da OS do Fracttal, conferida, sai do disco do Nexus
+  (`nexus/torres/zeladoria/CLAUDE.md`, o Aprovar); as do RDO, da APR e do EPI ficam.
 - **O servidor decide** `os_link`, `aberta_em` e `fotos_datas` (`esquema.DO_SERVIDOR`): o site anônimo que os mandasse
   faria a APR de outro dia contar como do dia (o teste `test_o_site_nao_diz_de_qual_os_link_veio`). Também a usina, o
   número, a empresa e o responsável da APR, pelo Radar e pelo passe. Cada envio é idempotente pelo id do aparelho.

@@ -113,75 +113,148 @@ def test_aprovar_leva_as_subtarefas_e_as_respostas_do_checklist(zs, logado, monk
     assert [s["id_task_form_item_type"] for s in subs] == [1, 2, 1, 3, 4, 7, 1, 1, 1]
     assert kw["finalizar"]["respostas"] == ["08/12/2026 07:30", "1", "2 módulos trincados na fileira 3", "0", "3",
                                             "Rompida", "Roçagem de toda a área", "1 foto(s) anexada(s)", ""]
-    assert r.get_json()["fotos"] == 4                                                       # as fotos vão depois
+    assert r.get_json()["fotos"] == 4 and kw["finalizar"]["to_in_review"] is True         # as fotos vão depois
 
 
 class FracttalComFotos(FracttalFalso):
-    """O Fracttal da OS concluída: aceita o anexo da OS (a tarefa) e recusa ligar a foto à subtarefa, como o de verdade
-    (a OS 21643 do TESTE - PA, 07/12/2026: "ERROR WO FINISHED BY OTHER USER")."""
-    def __init__(self, ja=()):
+    """O Fracttal como o de verdade (a sonda da OS 21651 do TESTE - PA, 07/12/2026): a OS criada Em Verificação aceita a
+    foto na subtarefa e conclui depois com as respostas e o anexo; a OS concluída recusa a foto na subtarefa ("ERROR WO
+    FINISHED BY OTHER USER") e aceita o anexo da OS."""
+    def __init__(self, concluida=False):
         super().__init__()
-        self.anexos, self.ja = [], list(ja)
+        self.status = 3 if concluida else None
+        self.no_item, self.na_os, self.concluiu = {}, [], 0
+
+    def create_work_orders_bulk(self, ativos, desc, task_type, subs, **kw):
+        self.status = 2 if kw["finalizar"]["to_in_review"] else 3
+        return super().create_work_orders_bulk(ativos, desc, task_type, subs, **kw)
 
     def _ids_tarefas_da_os(self, wid):
         return [77] if wid == 999 else []
+
+    def subtarefas_da_tarefa(self, tid):
+        return [{"id_form_item": 100 + i, "descricao": t["description"], "tipo": t["id_task_form_item_type"],
+                 "valor": None, "n_anexos": len(self.no_item.get(100 + i, []))} for i, t in enumerate(TEMA)]
+
+    def anexos_do_item(self, tid, fid):
+        return [{"id": n, "value": f".ot/999/{n}"} for n in self.no_item.get(fid, [])]
+
+    def anexar_no_item(self, wid, tid, fid, tipo, valor, dados, nome):
+        if self.status == 3:
+            raise RuntimeError("O Fracttal recusou o checklist: ERROR WO FINISHED BY OTHER USER")
+        self.no_item.setdefault(fid, []).append(nome)
+        self.ultimo = dados
+        return {"ok": True}
 
     @contextmanager
     def enxuta(self, *cortes):
         yield
 
     def get_os_anexos(self, wid):
-        return [{"value": f".ot/{wid}/{n}", "nome": n} for n in self.ja + [a[3] for a in self.anexos]]
+        return [{"value": f".ot/{wid}/{n}"} for n in self.na_os]
 
     def attach_imagem_os(self, wid, tid, dados, nome):
-        self.anexos.append((wid, tid, dados, nome))
-        return {"ok": True, "value": f".ot/{wid}/{nome}"}
+        self.na_os.append(nome)
+        return {"ok": True}
 
-    def anexar_no_item(self, *a):
-        raise AssertionError("a OS concluída não aceita foto na subtarefa")
+    def status_da_os(self, wid):
+        return self.status
+
+    def concluir_os(self, wid):
+        self.concluiu += 1
+        self.status = 3
+        return {"ok": True}
 
 
 NOMES = ["item-03-quantos-modulos-ja-apresentavam-danos-foto-1.jpg",
          "item-03-quantos-modulos-ja-apresentavam-danos-foto-2.jpg",
          "item-05-verifique-o-estado-dos-modulos-foto-1.jpg", "item-08-registro-fotografico-da-atividade-foto-1.jpg"]
+APROVAR = {"inicio": "2026-12-08", "fim": "2026-12-08", "ativo": "A-1", "descricao": "x", "responsavel": "5"}
 
 
-def test_as_fotos_vao_para_a_os_com_o_nome_do_item_em_lotes(zs, logado, monkeypatch):
+def _no_disco(app):
+    return sorted(n for n in "abcd" if A.arquivo(app.config, "diario-midia", _foto(n)["path"]).is_file())
+
+
+def test_com_foto_a_os_nasce_em_verificacao_as_fotos_vao_a_subtarefa_e_ela_conclui(zs, logado, monkeypatch):
     _finalizado(zs)
     f = FracttalComFotos()
     _fracttal(monkeypatch, f)
     url = "/os/_nexus/servico/S1/fotos"
     assert logado.post(url, headers=MESMO).status_code == 409                              # a OS ainda não existe
-    logado.post("/os/_nexus/servico/S1/aprovar", headers=MESMO, json={
-        "inicio": "2026-12-08", "fim": "2026-12-08", "ativo": "A-1", "descricao": "x", "responsavel": "5"})
+    r = logado.post("/os/_nexus/servico/S1/aprovar", headers=MESMO, json=APROVAR)
+    assert r.get_json()["fotos"] == 4 and f.status == 2                                    # Em Verificação
     r = logado.post(url, headers=MESMO)
-    assert r.status_code == 200 and r.get_json() == {"ok": True, "levadas": 3, "faltam": 1}
+    assert r.status_code == 200 and r.get_json() == {"ok": True, "levadas": 3, "faltam": 1, "concluida": False}
+    assert f.concluiu == 0 and _no_disco(zs) == ["d"]                                     # conferidas e apagadas
     r = logado.post(url, headers=MESMO)
-    assert r.get_json() == {"ok": True, "levadas": 1, "faltam": 0}
-    assert [a[3] for a in f.anexos] == NOMES
-    assert f.anexos[0][2].endswith(b" foto a") and all(a[:2] == (999, 77) for a in f.anexos)
-    assert logado.post(url, headers=MESMO).get_json() == {"ok": True, "levadas": 0, "faltam": 0}
-    assert K.fotos_pendentes(K.ler(S.linha(zs.g.estado["abas"], "S1")["checklist"])) == []
+    assert r.get_json() == {"ok": True, "levadas": 1, "faltam": 0, "concluida": True}
+    assert f.no_item == {102: NOMES[:2], 104: NOMES[2:3], 107: NOMES[3:]} and f.na_os == []
+    assert f.status == 3 and f.concluiu == 1 and _no_disco(zs) == []
+    ck = K.ler(S.linha(zs.g.estado["abas"], "S1")["checklist"])
+    assert ck["os_fracttal"] == "concluida" and K.fotos_pendentes(ck) == []
+    assert all(ft["apagada"] and ft["onde"] == "subtarefa" for r_ in ck["respostas"].values() for ft in r_["fotos"])
+    assert logado.post(url, headers=MESMO).get_json() == {"ok": True, "levadas": 0, "faltam": 0, "concluida": True}
+    assert f.concluiu == 1
+    html = logado.get("/t/zeladoria/os-campo/servico/S1").get_data(as_text=True)
+    assert "Na subtarefa da OS" in html and "checklist/a.jpg" not in html               # a miniatura saiu com o arquivo
 
 
-def test_a_foto_que_ja_esta_na_os_nao_sobe_de_novo(zs, logado, monkeypatch):
-    _finalizado(zs)
-    f = FracttalComFotos(ja=[NOMES[0]])                    # subiu, e o Nexus caiu antes de marcar
+def test_sem_foto_a_os_nasce_concluida(zs, logado, monkeypatch):
+    ck = K.do_tema("veg_pre", "Vegetação — inspeção inicial (pré-roçagem)", TEMA, BASE)
+    S.criar(zs.g, O._radar(), NOVO, "z", hoje=date(2026, 12, 8), checklist=ck)
+    s = S.linha(zs.g.estado["abas"], "S1")
+    zs.g.aplicar([S._upsert({**s, "status": "finalizado", "final_texto": "ok", "checklist": ck})],
+                 {"email": "t", "status": "aprovado"}, zs.g.estado["versao"], interno=True)
+    f = FracttalComFotos()
     _fracttal(monkeypatch, f)
-    logado.post("/os/_nexus/servico/S1/aprovar", headers=MESMO, json={
-        "inicio": "2026-12-08", "fim": "2026-12-08", "ativo": "A-1", "descricao": "x", "responsavel": "5"})
+    r = logado.post("/os/_nexus/servico/S1/aprovar", headers=MESMO, json=APROVAR)
+    assert r.get_json()["fotos"] == 0 and f.status == 3 and f.concluiu == 0
+
+
+def test_a_foto_que_ja_esta_na_subtarefa_nao_sobe_de_novo(zs, logado, monkeypatch):
+    _finalizado(zs)
+    f = FracttalComFotos()
+    _fracttal(monkeypatch, f)
+    logado.post("/os/_nexus/servico/S1/aprovar", headers=MESMO, json=APROVAR)
+    f.no_item[102] = [NOMES[0]]                            # subiu, e o Nexus caiu antes de marcar
     assert logado.post("/os/_nexus/servico/S1/fotos", headers=MESMO).get_json()["levadas"] == 3
-    assert [a[3] for a in f.anexos] == NOMES[1:3]
+    assert f.no_item[102] == NOMES[:2] and _no_disco(zs) == ["d"]
+
+
+def test_os_ja_concluida_leva_as_fotos_aos_anexos_da_os(zs, logado, monkeypatch):
+    """O serviço aprovado antes (a OS nasceu concluída) ou a OS concluída à mão no Fracttal: a subtarefa recusa, e a foto
+    vai aos anexos da OS, com o item no nome."""
+    _finalizado(zs)
+    f = FracttalComFotos()
+    _fracttal(monkeypatch, f)
+    logado.post("/os/_nexus/servico/S1/aprovar", headers=MESMO, json=APROVAR)
+    f.status = 3
+    r = logado.post("/os/_nexus/servico/S1/fotos", headers=MESMO)
+    assert r.get_json() == {"ok": True, "levadas": 3, "faltam": 1, "concluida": True}
+    assert f.na_os == NOMES[:3] and f.no_item == {} and f.concluiu == 0 and _no_disco(zs) == ["d"]
+    ck = K.ler(S.linha(zs.g.estado["abas"], "S1")["checklist"])
+    assert ck["respostas"]["2"]["fotos"][0]["onde"] == "os"
+
+
+def test_a_foto_que_nao_aparece_no_fracttal_fica_no_disco(zs, logado, monkeypatch):
+    _finalizado(zs)
+    f = FracttalComFotos()
+    _fracttal(monkeypatch, f)
+    logado.post("/os/_nexus/servico/S1/aprovar", headers=MESMO, json=APROVAR)
+    f.anexar_no_item = lambda *a: {"ok": True}                                             # aceita calado e não grava
+    r = logado.post("/os/_nexus/servico/S1/fotos", headers=MESMO)
+    assert r.status_code == 502 and "não apareceu" in r.get_json()["erro"]
+    assert _no_disco(zs) == ["a", "b", "c", "d"] and f.concluiu == 0
 
 
 def test_foto_que_nao_esta_no_disco_nao_trava_as_outras(zs, logado, monkeypatch):
     _finalizado(zs, fotos_no_disco=False)
     f = FracttalComFotos()
     _fracttal(monkeypatch, f)
-    logado.post("/os/_nexus/servico/S1/aprovar", headers=MESMO, json={
-        "inicio": "2026-12-08", "fim": "2026-12-08", "ativo": "A-1", "descricao": "x", "responsavel": "5"})
+    logado.post("/os/_nexus/servico/S1/aprovar", headers=MESMO, json=APROVAR)
     r = logado.post("/os/_nexus/servico/S1/fotos", headers=MESMO)
-    assert r.get_json()["faltam"] == 1 and f.anexos == []                                   # 3 sem arquivo, marcadas
+    assert r.get_json()["faltam"] == 1 and f.no_item == {}                                 # 3 sem arquivo, marcadas
     html = logado.get("/t/zeladoria/os-campo/servico/S1").get_data(as_text=True)
     assert "não está no disco" in html
 
@@ -190,17 +263,16 @@ def test_o_fracttal_que_cai_no_meio_guarda_as_que_foram(zs, logado, monkeypatch)
     _finalizado(zs)
     f = FracttalComFotos()
     _fracttal(monkeypatch, f)
-    logado.post("/os/_nexus/servico/S1/aprovar", headers=MESMO, json={
-        "inicio": "2026-12-08", "fim": "2026-12-08", "ativo": "A-1", "descricao": "x", "responsavel": "5"})
-    original = f.attach_imagem_os
+    logado.post("/os/_nexus/servico/S1/aprovar", headers=MESMO, json=APROVAR)
+    original = f.anexar_no_item
 
     def cai_na_segunda(*a):
-        if f.anexos:
+        if f.no_item:
             raise ConnectionError("o Fracttal não respondeu")
         return original(*a)
-    f.attach_imagem_os = cai_na_segunda
+    f.anexar_no_item = cai_na_segunda
     r = logado.post("/os/_nexus/servico/S1/fotos", headers=MESMO)
     assert r.status_code == 502 and "Tente de novo" in r.get_json()["erro"]
     assert len(K.fotos_pendentes(K.ler(S.linha(zs.g.estado["abas"], "S1")["checklist"]))) == 3   # a 1ª ficou marcada
     html = logado.get("/t/zeladoria/os-campo/servico/S1").get_data(as_text=True)
-    assert "Levar as fotos que faltam (3)" in html
+    assert "Levar as fotos e concluir a OS (3)" in html and "Em Verificação" in html

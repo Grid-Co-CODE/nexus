@@ -20,8 +20,9 @@
     <p><b>Devolver.</b> Faltou algo: o serviço volta ao terceiro, que vê o motivo no link e finaliza de novo.</p>
     <p><b>O checklist.</b> O tema da Nova solicitação escolhido no Novo serviço: o terceiro responde a inspeção inicial
       antes do 1º RDO, com a foto de cada avaria, e o fechamento ao finalizar. O Aprovar cria a OS com essas subtarefas
-      respondidas e depois leva as fotos aos anexos da OS, cada uma com o número e a pergunta do item no nome (o Fracttal
-      não liga foto à subtarefa de OS concluída); a foto que não foi fica aqui, com o botão para levar de novo.</p>
+      respondidas. Com foto, a OS nasce Em Verificação: cada foto vai à subtarefa da pergunta dela, é conferida no
+      Fracttal e sai do disco do Nexus, e a OS conclui depois da última. A foto que não foi fica aqui, com o botão para
+      levar de novo.</p>
   {% endcall %}
 </div>
 
@@ -42,9 +43,9 @@
 <p class="aviso" role="status">OS {{ o.os_fracttal }} criada no Fracttal{% if o.inicio_real %}, de {{ o.inicio_real.strftime("%d/%m") }} a {{ o.fim_real.strftime("%d/%m") }}{% endif %}.</p>
 {% endif %}
 {% if o.os_erro %}<p class="aviso zo-aviso--erro" role="alert">{{ o.os_erro }}</p>{% endif %}
-{% if o.status == "concluido" and fotos_faltam %}
-<p class="aviso zo-aviso--erro" id="zs-fotos-estado" role="status">{{ fotos_faltam }} foto(s) do checklist ainda não estão na OS {{ o.os_fracttal }}.
-  <button class="gc-btn gc-btn--contorno" type="button" data-fotos="{{ raiz }}/os/_nexus/servico/{{ o.numero }}/fotos" title="Leva aos anexos da OS as fotos que não foram, cada uma com o item no nome">Levar as fotos que faltam ({{ fotos_faltam }})</button></p>
+{% if o.status == "concluido" and (fotos_faltam or em_verificacao) %}
+<p class="aviso zo-aviso--erro" id="zs-fotos-estado" role="status">{% if em_verificacao %}A OS {{ o.os_fracttal }} está Em Verificação no Fracttal: {% if fotos_faltam %}{{ fotos_faltam }} foto(s) do checklist ainda não foram às subtarefas, e ela conclui quando a última for.{% else %}as fotos estão nas subtarefas, falta concluir.{% endif %}{% else %}{{ fotos_faltam }} foto(s) do checklist ainda não estão na OS {{ o.os_fracttal }}.{% endif %}
+  <button class="gc-btn gc-btn--contorno" type="button" data-fotos="{{ raiz }}/os/_nexus/servico/{{ o.numero }}/fotos" title="Leva cada foto à subtarefa da pergunta dela, confere no Fracttal, tira do disco do Nexus e conclui a OS">{% if em_verificacao %}{% if fotos_faltam %}Levar as fotos e concluir a OS ({{ fotos_faltam }}){% else %}Concluir a OS no Fracttal{% endif %}{% else %}Levar as fotos que faltam ({{ fotos_faltam }}){% endif %}</button></p>
 {% endif %}
 {% if o.final_texto %}<p><b>O terceiro escreveu:</b> {{ o.final_texto }}</p>{% endif %}
 
@@ -95,7 +96,7 @@
   <tr>
     <td>{{ it.desc }}</td>
     <td data-rotulo="Resposta">{% if it.valor %}{% if it.alerta %}<span class="gc-status gc-status--alerta">{{ it.valor }}</span>{% else %}{{ it.valor }}{% endif %}{% else %}<span class="mudo">-</span>{% endif %}</td>
-    <td data-rotulo="Fotos">{% for f in it.fotos %}<a class="zs-ck-foto" href="{{ f.url|na_raiz }}" target="_blank" rel="noopener" title="{{ f.perdida or ('Na OS do Fracttal' if f.na_os else 'Ainda não está na OS do Fracttal') }}"><img alt="Foto {{ loop.index }}" src="{{ f.url|na_raiz }}" loading="lazy"></a>{% if f.perdida %}<span class="gc-status gc-status--critico">{{ f.perdida }}</span>{% endif %}{% else %}<span class="mudo">-</span>{% endfor %}</td>
+    <td data-rotulo="Fotos">{% for f in it.fotos %}{% if f.apagada %}<span class="gc-status gc-status--ok" title="A foto está no Fracttal e saiu do disco do Nexus">{{ "Na subtarefa da OS" if f.onde == "subtarefa" else "Nos anexos da OS" }}</span>{% else %}<a class="zs-ck-foto" href="{{ f.url|na_raiz }}" target="_blank" rel="noopener" title="{{ f.perdida or ('Na OS do Fracttal' if f.na_os else 'Ainda não está na OS do Fracttal') }}"><img alt="Foto {{ loop.index }}" src="{{ f.url|na_raiz }}" loading="lazy"></a>{% if f.perdida %}<span class="gc-status gc-status--critico">{{ f.perdida }}</span>{% endif %}{% endif %}{% else %}<span class="mudo">-</span>{% endfor %}</td>
   </tr>
   {% endfor %}
   </tbody>

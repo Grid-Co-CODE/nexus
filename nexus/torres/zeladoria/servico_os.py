@@ -237,6 +237,10 @@ def aprovar(codigo):
     except (Recusa, OSError):
         log.exception("servico %s: o pedido da OS não foi marcado", codigo)
         return jsonify({"erro": "O Nexus não conseguiu guardar agora. Nada foi ao Fracttal; tente de novo."}), 503
+    # com foto no checklist, a OS nasce Em Verificação (as datas e as respostas já vão) e só conclui depois que as fotos
+    # estão nas subtarefas: a OS concluída recusa foto na subtarefa (a OS 21643 do TESTE - PA, 07/12/2026), e a Em
+    # Verificação aceita e conclui com as respostas e o anexo (a sonda da OS 21651)
+    com_fotos = bool(K.fotos_pendentes(ck))
     agora = osg_rotas._agora()
     ini_dt = datetime.combine(ini, HORA_INICIO, osg.BRT)
     fim_dt = min(datetime.combine(fim, HORA_FIM, osg.BRT), agora)
@@ -253,7 +257,7 @@ def aprovar(codigo):
             tipo.update(id_c1=c["id_task_type"], desc_c1=c.get("tasks_types_description") or "")
         if c.get("id_task_type_2") is not None:
             tipo.update(id_c2=c["id_task_type_2"], desc_c2=c.get("tasks_types_2_description") or "")
-        fin = {"to_in_review": False, "final_date": max(fim_dt, ini_dt), "id_assigned_user": id_resp,
+        fin = {"to_in_review": com_fotos, "final_date": max(fim_dt, ini_dt), "id_assigned_user": id_resp,
                "name": resp.get("name") or "", "respostas": respostas}
         res = os_api.create_work_orders_bulk([code], descricao, TIPO, subs, id_responsible=id_resp,
                                              responsible_name=resp.get("name") or "", note=texto, tipo=tipo or None,
@@ -274,6 +278,8 @@ def aprovar(codigo):
     folio, aviso = str(os_["wo_folio"]), os_.get("aviso")
     try:
         S.os_criada(g, o["numero"], _quem(), folio, str(os_.get("id_work_order") or "") or None)
+        if com_fotos:
+            S.checklist_os(g, o["numero"], _quem(), "verificacao")
         if aviso:
             S.os_falhou(g, o["numero"], _quem(), f"A OS {folio} foi criada, mas o Fracttal disse: {aviso}",
                         folio, str(os_.get("id_work_order") or "") or None)
@@ -284,12 +290,46 @@ def aprovar(codigo):
     return jsonify({"ok": True, "folio": folio, "aviso": aviso, "fotos": len(K.fotos_pendentes(ck))})
 
 
+class _NaoFoi(Exception):
+    """O Fracttal disse que sim e a conferência não achou (a foto, a conclusão): a frase vai à tela."""
+
+
+def _campo_do_item(campos: list, item: dict) -> dict | None:
+    """A subtarefa da OS criada que é o item do checklist: a mesma posição com a mesma descrição, ou a 1ª com ela."""
+    def igual(c):
+        return K._norm(c.get("descricao")) == K._norm(item["desc"])
+    i = item["i"]
+    if i < len(campos) and igual(campos[i]):
+        return campos[i]
+    return next((c for c in campos if igual(c)), None)
+
+
+def _nomes(anexos) -> set:
+    return {str(a.get("value") or "").rsplit("/", 1)[-1].lower() for a in anexos or [] if isinstance(a, dict)} - {""}
+
+
+def _apagar_do_disco(app, numero: str, f: dict) -> bool:
+    """A foto conferida no Fracttal sai do disco do Nexus (Levi, 07/12/2026: "já foi para o banco de dados do Fracttal,
+    para a gente não ter o mesmo arquivo duas vezes"). Só a do checklist deste serviço."""
+    caminho = str(f.get("path") or "")
+    if not caminho.startswith(f"osg/{numero}/checklist/"):
+        return False
+    try:
+        SA.arquivo(app.config, "diario-midia", caminho).unlink(missing_ok=True)
+        return True
+    except (OSError, ValueError):
+        log.warning("servico %s: a foto %s foi ao Fracttal e não saiu do disco", numero, caminho)
+        return False
+
+
 @bp.route("/<codigo>/fotos", methods=["POST"])
 def fotos(codigo):
-    """As fotos do checklist nos anexos da OS já criada, cada uma com o item no nome (`checklist.nome_na_os`): a OS nasce
-    concluída e o Fracttal recusa ligar a foto à subtarefa depois disso (a OS 21643 do TESTE - PA, 07/12/2026), mas
-    aceita o anexo da OS. Poucas por pedido; a tela repete até acabar, e o botão "Levar as fotos que faltam" retoma o que
-    parou. A que já está na OS com o mesmo nome (subiu e o Nexus não marcou) só é marcada, sem subir de novo."""
+    """As fotos do checklist na OS já criada, poucas por pedido (a tela repete até acabar; o botão da Revisão retoma).
+    Cada foto vai à SUBTAREFA da pergunta dela (Levi, 07/12/2026: "se o anexo representar alguma pergunta específica, a
+    gente deixa na subtarefa"), com o item no nome (`checklist.nome_na_os`), enquanto a OS está Em Verificação; a OS
+    concluída (o serviço aprovado antes, ou concluída à mão) recusa a subtarefa, e a foto vai aos anexos da OS. Cada uma
+    é conferida lendo de volta e só então sai do disco do Nexus; a que já está lá com o mesmo nome só é marcada. Sem
+    foto por levar, a OS Em Verificação é concluída e o status, relido."""
     if de_outro_site():
         return jsonify({"erro": "Pedido de outro site: nada foi gravado."}), 403
     r = _comecar(codigo)
@@ -299,35 +339,77 @@ def fotos(codigo):
     ck, wid = o.get("checklist"), str(o.get("os_fracttal_id") or "")
     if o["status"] != "concluido" or not wid.isdigit():
         return jsonify({"erro": "A OS ainda não foi criada no Fracttal: aprove primeiro."}), 409
-    lote = K.fotos_pendentes(ck)[:FOTOS_POR_PEDIDO]
-    levadas = []
+    numero, pendentes = o["numero"], K.fotos_pendentes(ck)
+    lote = pendentes[:FOTOS_POR_PEDIDO]
+    if not lote and (ck or {}).get("os_fracttal") in (None, "concluida"):
+        return jsonify({"ok": True, "levadas": 0, "faltam": 0, "concluida": True})
+    levadas, fim = [], {"status": None}
 
     def levar(os_api):
-        tid = next(iter(os_api._ids_tarefas_da_os(int(wid)) or []), None)
+        w = int(wid)
+        tid = next(iter(os_api._ids_tarefas_da_os(w) or []), None)
         if not tid:
             raise LookupError("a OS não tem tarefa no Fracttal")
-        with os_api.enxuta("url"):                # só o nome importa: sem a URL de cada foto (um pedido a mais cada)
-            na_os = {str(a.get("value") or "").rsplit("/", 1)[-1].lower() for a in os_api.get_os_anexos(int(wid)) or []
-                     if isinstance(a, dict)}
+        st = os_api.status_da_os(w)
+        na_subtarefa = st in (1, 2)
+        campos = os_api.subtarefas_da_tarefa(tid) or [] if lote else []
+        da_os = None
         for i, j, f in lote:
-            nome = K.nome_na_os(ck["itens"][i], j, f)
-            if nome.lower() not in na_os:
+            item, nome = ck["itens"][i], K.nome_na_os(ck["itens"][i], j, f)
+            campo = _campo_do_item(campos, item) if na_subtarefa else None
+
+            def la():                                 # os nomes que o Fracttal mostra onde a foto vai
+                if campo is not None:
+                    return _nomes(os_api.anexos_do_item(tid, campo["id_form_item"]))
+                with os_api.enxuta("url"):            # só o nome importa: sem a URL de cada foto
+                    return _nomes(os_api.get_os_anexos(w))
+            if campo is None and da_os is None:
+                da_os = la()
+            if nome.lower() not in (la() if campo is not None else da_os):
                 try:
                     dados = SA.arquivo(app.config, "diario-midia", str(f.get("path") or "")).read_bytes()
                 except (OSError, ValueError):
-                    S.foto_na_os(g, o["numero"], i, j, _quem(), perdida="a foto não está no disco do Nexus")
+                    S.foto_na_os(g, numero, i, j, _quem(), perdida="a foto não está no disco do Nexus")
                     continue
-                os_api.attach_imagem_os(int(wid), tid, dados, nome)
-            S.foto_na_os(g, o["numero"], i, j, _quem())
+                if campo is not None:
+                    valor = ((ck.get("respostas") or {}).get(str(i)) or {}).get("valor")
+                    try:
+                        os_api.anexar_no_item(w, tid, campo["id_form_item"], campo.get("tipo") or item["tipo_id"],
+                                              valor, dados, nome)
+                    except Exception as e:  # noqa: BLE001 — a OS concluída no meio: o resto vai aos anexos da OS
+                        if "FINISHED" not in str(e).upper():
+                            raise
+                        na_subtarefa, campo = False, None
+                        with os_api.enxuta("url"):
+                            da_os = _nomes(os_api.get_os_anexos(w))
+                if campo is None and nome.lower() not in da_os:
+                    os_api.attach_imagem_os(w, tid, dados, nome)
+                vistos = la()
+                if campo is None:
+                    da_os = vistos
+                if nome.lower() not in vistos:
+                    raise _NaoFoi(f"O Fracttal aceitou a foto \"{nome}\", mas ela não apareceu na OS. "
+                                  f"{len(levadas)} foto(s) foram; a que falta fica no Nexus. Tente de novo.")
+            apagada = _apagar_do_disco(app, numero, f)
+            S.foto_na_os(g, numero, i, j, _quem(), onde="subtarefa" if campo is not None else "os", apagada=apagada)
             levadas.append((i, j))
-    if lote:
-        try:
-            _no_fracttal(app, s, levar)
-        except Exception as e:  # noqa: BLE001 — sessão vencida, Fracttal fora: o que foi fica marcado
-            if type(e).__name__ == "SessionExpired":
-                return _sessao_caiu(o["numero"])
-            log.warning("servico %s: as fotos pararam no Fracttal (%s)", codigo, e)
-            return jsonify({"erro": f"O Fracttal parou no meio ({type(e).__name__}); {len(levadas)} foto(s) foram. "
-                                    "Tente de novo para levar as que faltam."}), 502
-    resto = K.fotos_pendentes(S.do_codigo(g.estado["abas"], o["numero"]).get("checklist"))
-    return jsonify({"ok": True, "levadas": len(levadas), "faltam": len(resto)})
+        fim["status"] = st
+        if st in (1, 2) and not K.fotos_pendentes(S.do_codigo(g.estado["abas"], numero).get("checklist")):
+            os_api.concluir_os(w)
+            fim["status"] = os_api.status_da_os(w)
+            if fim["status"] != 3:
+                raise _NaoFoi(f"As fotos estão na OS {o['os_fracttal']}, mas o Fracttal não a concluiu. Tente de novo.")
+        if fim["status"] == 3:
+            S.checklist_os(g, numero, _quem(), "concluida")
+    try:
+        _no_fracttal(app, s, levar)
+    except _NaoFoi as e:
+        return jsonify({"erro": str(e)}), 502
+    except Exception as e:  # noqa: BLE001 — sessão vencida, Fracttal fora: o que foi fica marcado
+        if type(e).__name__ == "SessionExpired":
+            return _sessao_caiu(numero)
+        log.warning("servico %s: as fotos pararam no Fracttal (%s)", codigo, e)
+        return jsonify({"erro": f"O Fracttal parou no meio ({type(e).__name__}); {len(levadas)} foto(s) foram. "
+                                "Tente de novo para levar as que faltam."}), 502
+    resto = K.fotos_pendentes(S.do_codigo(g.estado["abas"], numero).get("checklist"))
+    return jsonify({"ok": True, "levadas": len(levadas), "faltam": len(resto), "concluida": fim["status"] == 3})
