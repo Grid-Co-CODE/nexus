@@ -394,7 +394,10 @@
     for (var i = 0; i < molduras.length; i++) {
       try {
         var w = molduras[i].contentWindow, d = w && w.document;
-        if (!d || !d.documentElement || w.location.pathname.indexOf(raizOs) !== 0) continue;
+        // e a página da OS embutida no painel do Raio X das ETMs (o `embutido` do <html> dela, base_embutido.html;
+        // revisão da rodada 4, 07/12/2026)
+        if (!d || !d.documentElement || (w.location.pathname.indexOf(raizOs) !== 0 &&
+            d.documentElement.dataset.embutido === undefined)) continue;
         d.documentElement.setAttribute("data-tema", t);
         temaNasMolduras(d, t);
       } catch (e) { /* moldura de outra origem */ }

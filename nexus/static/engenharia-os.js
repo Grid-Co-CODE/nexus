@@ -9,6 +9,19 @@
    O card (30/10/2026, Levi: "Ao clicar na OS deve aparecer o card da OS que aparece quando clicamos em uma OS no OS
    Creator!"): [data-os-card] com data-wid e data-folio abre o NexusOsCard (oscreator/card_os_abrir.html, que a tela
    inclui) por cima da tela. */
+
+/* O login é página inteira (revisão da rodada 4 das ETMs, 07/12/2026). Na página da OS embutida no painel do Raio X, ao
+   lado da gaveta do caso de ETM, o Entrar (o do Nexus, quando a sessão acabou, e o "Entrar pelo Fracttal") vai para a
+   janela de cima DE PROPÓSITO, sem passar pelo anti-moldura da página do login: a gaveta se perde, e a volta do login é
+   a página da OS de sempre. Fora do modo embutido, a própria janela (e o `target="_top"` não muda nada). A página da OS
+   (os_quadro.html) usa o mesmo. */
+window.egJanelaDoLogin = function () {
+  try {
+    if (document.documentElement.hasAttribute('data-embutido') && window.top !== window.self &&
+        window.top.location.origin === location.origin) return window.top;
+  } catch (e) { /* moldura de outra origem: a página embutida já fugiu dela */ }
+  return window;
+};
 (function () {
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-os-pdf]'); if (!b) return;
@@ -19,7 +32,7 @@
     function dizer(texto, ruim, link) {
       if (!msg) return;
       msg.replaceChildren(document.createTextNode(texto || ''));
-      if (link) { var a = document.createElement('a'); a.href = link; a.textContent = 'Entrar pelo Fracttal'; msg.appendChild(document.createTextNode(' ')); msg.appendChild(a); }
+      if (link) { var a = document.createElement('a'); a.href = link; a.textContent = 'Entrar pelo Fracttal'; a.target = '_top'; msg.appendChild(document.createTextNode(' ')); msg.appendChild(a); }
       msg.hidden = !texto; msg.classList.toggle('eg-os-msg--ruim', !!ruim);
     }
     b.setAttribute('aria-busy', 'true'); dizer('Montando o PDF da OS ' + folio + '…');
@@ -33,7 +46,7 @@
           a.href = nexusRota(x.j.url); a.download = x.j.nome || '';
           document.body.appendChild(a); a.click(); a.remove();
           dizer(x.j.falhas ? ('PDF da OS ' + folio + ' baixado; ' + x.j.falhas + ' foto(s) não vieram do Fracttal.') : '', !!x.j.falhas);
-        } else if (x.j.sessao_encerrada) { location.href = x.j.entrar || location.href; }
+        } else if (x.j.sessao_encerrada) { window.egJanelaDoLogin().location.href = x.j.entrar || location.href; }
         else if (x.j.login) { dizer('Para baixar o PDF, entre pelo Fracttal.', true, caixa.getAttribute('data-login-fracttal')); }
         else { dizer('Não consegui montar o PDF da OS ' + folio + ': ' + (x.j.erro || ('HTTP ' + x.r.status)), true); }
       })
@@ -77,7 +90,7 @@
   var btn = caixa.querySelector('[data-incluir-anexo]');
   function dizer(texto, ruim, link) {
     msg.replaceChildren(document.createTextNode(texto || ''));
-    if (link) { var a = document.createElement('a'); a.href = link; a.textContent = 'Entrar pelo Fracttal'; msg.appendChild(document.createTextNode(' ')); msg.appendChild(a); }
+    if (link) { var a = document.createElement('a'); a.href = link; a.textContent = 'Entrar pelo Fracttal'; a.target = '_top'; msg.appendChild(document.createTextNode(' ')); msg.appendChild(a); }
     msg.hidden = !texto; msg.classList.toggle('eg-os-msg--ruim', !!ruim);
   }
   function contar() {
@@ -173,7 +186,7 @@
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
   function dizer(texto, ruim, link) {
     msg.replaceChildren(document.createTextNode(texto || ''));
-    if (link) { var a = document.createElement('a'); a.href = link; a.textContent = 'Entrar pelo Fracttal'; msg.appendChild(document.createTextNode(' ')); msg.appendChild(a); }
+    if (link) { var a = document.createElement('a'); a.href = link; a.textContent = 'Entrar pelo Fracttal'; a.target = '_top'; msg.appendChild(document.createTextNode(' ')); msg.appendChild(a); }
     msg.hidden = !texto; msg.classList.toggle('eg-os-msg--ruim', !!ruim);
   }
   function pedir(url, corpo) {
@@ -398,7 +411,7 @@
   var btn = caixa.querySelector('button'), msg = caixa.querySelector('.eg-os-msg');
   function diz(texto, ruim, link) {
     msg.replaceChildren(document.createTextNode(texto || ''));
-    if (link) { var a = document.createElement('a'); a.href = link; a.textContent = 'Entrar pelo Fracttal'; msg.appendChild(document.createTextNode(' ')); msg.appendChild(a); }
+    if (link) { var a = document.createElement('a'); a.href = link; a.textContent = 'Entrar pelo Fracttal'; a.target = '_top'; msg.appendChild(document.createTextNode(' ')); msg.appendChild(a); }
     msg.hidden = !texto; msg.classList.toggle('eg-os-msg--ruim', !!ruim);
   }
   btn.addEventListener('click', function () {
@@ -447,7 +460,7 @@
     var ocupado = false;
     function dizer(texto, ruim, link) {
       msg.replaceChildren(document.createTextNode(texto || ''));
-      if (link) { var a = document.createElement('a'); a.href = link; a.textContent = 'Entrar pelo Fracttal'; msg.appendChild(document.createTextNode(' ')); msg.appendChild(a); }
+      if (link) { var a = document.createElement('a'); a.href = link; a.textContent = 'Entrar pelo Fracttal'; a.target = '_top'; msg.appendChild(document.createTextNode(' ')); msg.appendChild(a); }
       msg.hidden = !texto; msg.classList.toggle('eg-anx-msg--ruim', !!ruim);
     }
     function mandar(fs) {

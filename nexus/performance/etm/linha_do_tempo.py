@@ -335,7 +335,7 @@ def _linha_da_os(folio: str, ps: list[dict], oss: dict, hoje: date, agora: datet
     """A linha de UMA OS num bloco: os passos do Fracttal dela ali (criada, concluída, cancelada, filha criada) viram um.
     Levi, 06/12/2026 ("faz do jeito A"): na gaveta da Timon 100 eram 10 linhas para 5 OS, a criada e a concluída de cada
     uma longe uma da outra. A linha fica na hora do 1º passo dela no bloco; o título e o status ATUAL vêm da cópia da OS
-    (o `oss` do retrato, o mesmo da lista "OS do caso"; sem ela, a linha que o passo carregou); o fio vai da abertura ao
+    (o `oss` do retrato, o mesmo do Fluxo da OS; sem ela, a linha que o passo carregou); o fio vai da abertura ao
     fim, com a duração no meio: a aberta até "hoje" com a idade, a cancelada até o cancelamento. A abertura vem da cópia
     (o bloco que só tem a conclusão mostra o fio inteiro), senão do passo de criada do bloco. Sem hora de um lado, só o
     outro: sem dado não se inventa."""

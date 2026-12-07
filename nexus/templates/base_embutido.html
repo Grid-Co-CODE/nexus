@@ -39,7 +39,9 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='nexus.css') }}">
   <script>
-    {# o tema é o da sessão (o cookie nexus_tema, o mesmo da página de cima): o botão do tema dela troca este junto #}
+    {# o tema é o da sessão (o cookie nexus_tema, o mesmo da página de cima). O botão do tema da página de cima troca este
+       junto, na hora: o `temaNasMolduras` do base.html também passa pela moldura com `data-embutido` (até a revisão de
+       07/12/2026 ele só olhava as do /os/, e o comentário daqui dizia que trocava) #}
     {% include "_tema_cabeca.html" %}
     {% include "_raiz_js.html" %}
     {% include "_pedir_js.html" %}

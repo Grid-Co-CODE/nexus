@@ -2,7 +2,10 @@
    chamado ... o raio x da OS é uma evolução dessa visão de dentro"; no quiz, "Uma página só"). Os blocos que só o chamado
    tem, montados pelo Raio X (`os_web/acomp_raiox.py` do OS Creator): à esquerda o status do chamado (no lugar do status
    da Engenharia), o ticket e o Como abrir; à direita os campos para abrir o ticket, as observações e os outros chamados.
-   As escritas vão às rotas do chamado do OS Creator (`engenharia-chamado.js`), com as regras delas. #}
+   As escritas vão às rotas do chamado do OS Creator (`engenharia-chamado.js`), com as regras delas.
+   `embutido` (revisão da rodada 4 das ETMs, 07/12/2026): a página da OS no painel do Raio X ao lado da gaveta. A outra OS
+   (os outros chamados) fica no painel, com o `embutido`; o que sai da página da OS (a Caixa de entrada) abre na janela
+   de cima (`target="_top"`), senão o anti-moldura da página de destino a levava para lá e a OS era lida duas vezes. #}
 
 {% macro esquerda(ch, o) %}
 {% set c = ch.c %}
@@ -40,7 +43,7 @@
 {# As demandas do chamado (24/11/2026; o mockup aprovado: "Boa, gostei"): a Nova demanda da Caixa de entrada dentro do
    chamado, com a usina e a OS do chamado vinculadas sozinhas, o supervisor de campo da usina e o tema "Acompanhamento de
    chamado" já escolhidos; a lista mostra as demandas que citam esta OS e leva cada uma à Caixa, onde os passos moram. #}
-{% macro demandas(ch, o) %}{% set dm = ch.demandas %}
+{% macro demandas(ch, o, embutido=false) %}{% set dm = ch.demandas %}
 <section class="eg-bloco" id="demandas" aria-labelledby="dm-ch-t">
   <div class="eg-bloco-h"><h2 id="dm-ch-t">Demandas do chamado</h2>{% if dm.demandas %}<span class="n">{{ dm.demandas|length }}</span>{% endif %}
     {% if not dm.falta and not dm.erro %}<button type="button" class="eg-ac-btn eg-ac-btn--g eg-ac-btn--p eg-dm-nova-bt" data-dm-ch-abrir{% if not dm.tem_login %} disabled title="Para pedir, entre com a sua conta da Grid"{% endif %}>Nova demanda</button>{% endif %}</div>
@@ -101,7 +104,7 @@
           {% elif sit != 'concluida' %}
           <p class="eg-dica">Quem responde é {{ d.para_nome or 'quem recebeu' }}; quem conclui é {{ d.de_nome or 'quem pediu' }}.</p>
           {% endif %}
-          <a class="eg-dm-caixa" href="{{ d.caixa|na_raiz }}">Ver na Caixa de entrada</a>
+          <a class="eg-dm-caixa" href="{{ d.caixa|na_raiz }}"{% if embutido %} target="_top"{% endif %}>Ver na Caixa de entrada</a>
         </div>
       </div>
     </details>
@@ -152,9 +155,9 @@
 {% endif %}
 {% endmacro %}
 
-{% macro direita(ch, o) %}
+{% macro direita(ch, o, embutido=false) %}
 {% set c, n = ch.c, ch.n %}
-{% if ch.demandas %}{{ demandas(ch, o) }}{% endif %}
+{% if ch.demandas %}{{ demandas(ch, o, embutido) }}{% endif %}
 <section class="eg-bloco">
   <div class="eg-bloco-h"><h2>Para abrir o ticket</h2><span class="n">{{ n.campos|length }} campos</span>
     {% if n.campos %}<button type="button" class="eg-ac-btn eg-ac-btn--o eg-ac-btn--p" data-ch-copiar="{{ ch.copiar }}">Copiar tudo</button>{% endif %}</div>
@@ -188,9 +191,9 @@
   {% set outros = ch.outros.ativo + ch.outros.campo %}
   <div class="eg-bloco-h"><h2>Outros chamados</h2><span class="n">{{ outros|length }}</span></div>
   {% if outros %}<table class="eg-t"><tbody>
-    {% for x in ch.outros.ativo %}<tr><td class="k"><a href="{{ url_for('torre_engenharia.equipe_os', folio=x.folio, de='garantias') }}">{{ x.folio }}</a></td>
+    {% for x in ch.outros.ativo %}<tr><td class="k"><a href="{{ url_for('torre_engenharia.equipe_os', folio=x.folio, de='garantias', embutido=1 if embutido else none) }}">{{ x.folio }}</a></td>
       <td class="v">deste ativo · {{ x.marca or '—' }} · chegou {{ x.chegou }}</td></tr>{% endfor %}
-    {% for x in ch.outros.campo %}<tr><td class="k"><a href="{{ url_for('torre_engenharia.equipe_os', folio=x.folio, de='garantias') }}">{{ x.folio }}</a></td>
+    {% for x in ch.outros.campo %}<tr><td class="k"><a href="{{ url_for('torre_engenharia.equipe_os', folio=x.folio, de='garantias', embutido=1 if embutido else none) }}">{{ x.folio }}</a></td>
       <td class="v">da mesma OS de campo {{ ch.c.os_campo }} · {{ x.ativo_nome }}</td></tr>{% endfor %}
   </tbody></table>
   {% else %}<p class="eg-vazio-l">Nenhum outro chamado deste ativo.</p>{% endif %}

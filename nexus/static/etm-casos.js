@@ -455,9 +455,16 @@
     return { r: r, j: j || {} };
   }
 
+  // o nº da OS no caminho da página da OS (a das ETMs ou a da Engenharia, com o prefixo em que o Nexus roda); "" se o
+  // caminho não é de uma OS (a moldura ainda em about:blank, a página do login). Revisão da rodada 4, 07/12/2026
+  function osDoCaminho(caminho) {
+    var m = /\/os\/(\d{1,7})\/?$/.exec(String(caminho || ""));
+    return m ? m[1] : "";
+  }
+
   raiz.EtmCasos = { moverPara: moverPara, hashVelho: hashVelho, limparBusca: limparBusca, buscaComCaso: buscaComCaso,
     soltar: soltar, destinos: destinos, avisoMovido: avisoMovido, esc: esc, htmlGaveta: htmlGaveta, htmlLinha: htmlLinha,
-    htmlFluxo: htmlFluxo, htmlResumo: htmlResumo,
+    htmlFluxo: htmlFluxo, htmlResumo: htmlResumo, osDoCaminho: osDoCaminho,
     NOME: NOME, lerResposta: lerResposta, pedidoDoDiagnostico: pedidoDoDiagnostico, dadosDoResolver: dadosDoResolver,
     chaveDoDiagnostico: chave, diagnosticoDaJanela: diagnosticoDaJanela,
     dadosDoProblema: dadosDoProblema, tomDaOs: tomDaOs, ladoDoMenu: ladoDoMenu, realce: realce };
@@ -532,8 +539,12 @@
   // senão o mesmo endereço com "#" não recarregaria
   function recarregar(aviso, caso) {
     try { if (aviso) sessionStorage.setItem(CHAVE_AVISO, aviso); } catch (e) { /* sem sessionStorage */ }
-    // o Raio X aberto volta aberto, na mesma OS, com a gaveta (a ação na gaveta recarrega a página)
-    try { if (caso && rxOs) sessionStorage.setItem(VOLTA_RAIOX, rxOs); } catch (e) { /* sem sessionStorage */ }
+    // o Raio X aberto volta aberto, na mesma OS, com a gaveta (a ação na gaveta recarrega a página). Vai com o caso: a
+    // volta só vale se a página reabrir ESTE caso (revisão da rodada 4, 07/12/2026: a OS guardada podia abrir no caso
+    // errado, porque só era lida e apagada quando a página voltava com um caso)
+    try {
+      if (caso && rxOs) sessionStorage.setItem(VOLTA_RAIOX, JSON.stringify({ caso: String(caso), os: rxOs }));
+    } catch (e) { /* sem sessionStorage */ }
     location.replace(location.pathname + buscaComCaso(location.search, caso || ""));
   }
   try {
@@ -613,7 +624,7 @@
   var tlDet = det.querySelector("[data-det-tl]"), errosDet = det.querySelector("[data-det-erros]");
   var boxCom = det.querySelector("[data-det-comentar]");
   var G = null, vez = 0, voltaFoco = null;
-  var rxOs = "", rxUltima = "";        // a OS que o Raio X mostra agora; a última que ele mostrou nesta gaveta
+  var rxOs = "", rxUltima = "", rxUltimaUrl = "";   // a OS que o Raio X mostra agora; a última (e o endereço dela)
 
   function urlCaso(id, extra) { return BASE + "/caso/" + encodeURIComponent(id) + (extra || ""); }
   function marcarEndereco(caso) {
@@ -725,29 +736,75 @@
        navegador lembra (PREF_RAIOX) e o botão "Raio X da OS" do Fluxo reabre e volta a abrir sozinho;
      - clicar numa OS do Fluxo ou no "Abrir a OS" dos três pontos troca o painel para ela (abrindo, se fechado);
      - fechar o painel deixa a gaveta; fechar a gaveta (o x, o Esc, o clique fora) fecha os dois;
-     - só em tela larga (RAIOX_MIN): a gaveta tem 580 px e, a 1024 px, sobram 444 px para a página da OS, que ali já usa
-       o desenho de uma coluna dela (medido na bancada da rodada 4); abaixo disso não há painel e o link abre a página;
+     - só em tela larga (RAIOX_MIN): a gaveta tem 580 px e, a 1024 px, o painel fica com 444 px e a página da OS dentro
+       dele com 433 px (a borda da moldura e a barra de rolagem), já no desenho de uma coluna dela, sem rolagem lateral
+       (medido na bancada da revisão da rodada 4, 07/12/2026); abaixo disso não há painel e o link abre a página;
      - a moldura nasce no clique e é TROCADA a cada OS: cada abertura lê a OS no Fracttal (200 pedidos por minuto para a
        empresa inteira), nada é lido antes, e a OS de antes não fica carregando por trás (a moldura velha sai da página). */
   var RAIOX_MIN = 1024;
   var raioxEl = $("e-raiox"), rxCorpo = raioxEl ? raioxEl.querySelector("[data-raiox-corpo]") : null, rxMoldura = null;
   function telaLarga() { return !!W && W.innerWidth >= RAIOX_MIN; }
   function urlDaOs(folio) { return rota("/t/performance/etm/os/") + encodeURIComponent(folio); }
-  function abrirRaiox(folio) {
-    if (!folio || !raioxEl || !rxCorpo || !telaLarga()) return false;
-    if (rxOs === String(folio) && rxMoldura) { marcarRaiox(); return true; }
+  function semEmbutido(busca) {
+    var q = String(busca || "").replace(/^\?/, "").split("&").filter(function (x) {
+      return x && x.split("=")[0] !== "embutido";
+    });
+    return q.length ? "?" + q.join("&") : "";
+  }
+  function comEmbutido(url) { return url + (String(url).indexOf("?") >= 0 ? "&" : "?") + "embutido=1"; }
+  // a página que a moldura mostra DE VERDADE (revisão da rodada 4, 07/12/2026): a pessoa navega dentro do painel (a
+  // cadeia, as filhas, o Incluir OS) e a página troca lá dentro; a barra, o "Abrir em tela cheia" e a marca do Fluxo
+  // ficavam na OS antiga, e o clique de volta nela não fazia nada. A mesma origem deixa ler o caminho; null se não dá
+  function naMoldura(m) {
+    try {
+      var l = m && m.contentWindow && m.contentWindow.location;
+      var os = l ? osDoCaminho(l.pathname) : "";
+      return os ? { os: os, url: l.pathname + semEmbutido(l.search) } : null;
+    } catch (e) { return null; }
+  }
+  function nomearRaiox(folio, url) {
     rxOs = rxUltima = String(folio);
+    rxUltimaUrl = url || "";
     raioxEl.querySelector("[data-raiox-titulo]").textContent = "Raio X da OS · OS " + rxOs;
-    raioxEl.querySelector("[data-raiox-cheio]").href = urlDaOs(rxOs);
+    raioxEl.querySelector("[data-raiox-cheio]").href = rxUltimaUrl || urlDaOs(rxOs);
+    if (rxMoldura) rxMoldura.title = "Raio X da OS " + rxOs;
+  }
+  // `url`: o endereço que o servidor deu à OS (o href do cartão do Fluxo ou do "Abrir a OS": o da Engenharia para a OS
+  // que a cópia diz não ser de ETM, sem a 2ª leitura do redirecionamento); sem ele, a página das ETMs
+  function abrirRaiox(folio, url) {
+    if (!folio || !raioxEl || !rxCorpo || !telaLarga()) return false;
+    folio = String(folio);
+    // a OS que o painel mostra agora: a da moldura (se a pessoa navegou lá dentro), senão a que foi pedida
+    var aqui = rxMoldura ? ((naMoldura(rxMoldura) || {}).os || rxOs) : "";
+    if (aqui === folio) { marcarRaiox(); return true; }
+    var ende = url || urlDaOs(folio);
     var m = document.createElement("iframe");
-    m.title = "Raio X da OS " + rxOs;
-    m.src = urlDaOs(rxOs) + "?embutido=1";
+    m.src = comEmbutido(ende);
     if (rxMoldura) rxMoldura.remove();
     rxCorpo.appendChild(m);
     rxMoldura = m;
+    nomearRaiox(folio, ende);
+    m.addEventListener("load", function () {
+      if (m !== rxMoldura) return;
+      var v = naMoldura(m);
+      if (!v) return;
+      if (v.os !== rxOs) { nomearRaiox(v.os, v.url); marcarRaiox(); }
+      else raioxEl.querySelector("[data-raiox-cheio]").href = rxUltimaUrl = v.url;   // o redirecionamento à Engenharia
+    });
     raioxEl.hidden = false;
     marcarRaiox();
     return true;
+  }
+  // o foco que estava num elemento que some (revisão da rodada 4, 07/12/2026): o X do painel some com ele, e o foco vai
+  // ao botão "Raio X da OS" que reaparece no Fluxo; o "Abrir a OS" some com o menu, e o foco vai à barra do painel
+  function focarReabrir() {
+    var bt = corpoDet.querySelector("[data-raiox-abrir]");
+    var alvo = bt && !bt.hidden ? bt : det.querySelector("[data-det-fechar]");
+    if (alvo) alvo.focus();
+  }
+  function focarRaiox() {
+    var t = raioxEl && raioxEl.querySelector("[data-raiox-titulo]");
+    if (t) t.focus();
   }
   function fecharRaiox(lembrar) {
     if (rxMoldura) { rxMoldura.remove(); rxMoldura = null; }
@@ -755,6 +812,12 @@
     if (raioxEl) raioxEl.hidden = true;
     if (lembrar) gravarPref(PREF_RAIOX, "fechado");
     marcarRaiox();
+  }
+  // o endereço da OS para o painel: o da última que ele mostrou, senão o do cartão dela no Fluxo; "" sem nenhum
+  function urlDoRaiox(folio) {
+    if (folio && folio === rxUltima && rxUltimaUrl) return rxUltimaUrl;
+    var a = folio ? corpoDet.querySelector("[data-fluxo-os=\"" + folio + "\"]") : null;
+    return a ? a.getAttribute("href") || "" : "";
   }
   // a OS do botão "Raio X da OS": a última que o painel mostrou nesta gaveta; senão a do cartão; senão a pai mais nova
   function osDoRaiox() {
@@ -775,7 +838,7 @@
   function abrirCaso(id, de, osDaVolta) {
     if (!id) return;
     voltaFoco = de || null;
-    rxUltima = "";
+    rxUltima = rxUltimaUrl = "";
     abrirJanela(det);
     marcarEndereco(id);
     var os = osDaVolta || (lerPref(PREF_RAIOX) === "fechado" ? "" : (D.casos[id] || {}).os);
@@ -784,6 +847,7 @@
   }
   // as portas da página para o teste no node (a página falsa dele chama o que o clique chamaria)
   raiz.EtmCasos.abrirCaso = abrirCaso;
+  raiz.EtmCasos.abrirRaiox = abrirRaiox;
   raiz.EtmCasos.pedir = pedir;
   raiz.EtmCasos.postar = postar;
   det.addEventListener("close", function () {
@@ -848,15 +912,24 @@
     // estreita, o link segue para a página
     var a = ev.target && ev.target.closest ? ev.target.closest("a[data-fluxo-os], a[data-abrir-os]") : null;
     if (a && det.contains(a)) {
+      var doMenu = !!(a.closest && a.closest(".e-os-lista"));
       fecharMenusDaOs(false);
-      if (abrirRaiox(a.getAttribute("data-fluxo-os") || a.getAttribute("data-abrir-os"))) ev.preventDefault();
+      if (abrirRaiox(a.getAttribute("data-fluxo-os") || a.getAttribute("data-abrir-os"), a.getAttribute("href"))) {
+        ev.preventDefault();
+        if (doMenu) focarRaiox();
+      }
       return;
     }
     var t = ev.target && ev.target.closest ? ev.target.closest("button") : null;
     if (!t || !det.contains(t)) return;
     if (t.hasAttribute("data-det-fechar")) { det.close(); return; }
-    if (t.hasAttribute("data-raiox-fechar")) { fecharRaiox(true); return; }
-    if (t.hasAttribute("data-raiox-abrir")) { gravarPref(PREF_RAIOX, ""); abrirRaiox(osDoRaiox()); return; }
+    if (t.hasAttribute("data-raiox-fechar")) { fecharRaiox(true); focarReabrir(); return; }
+    if (t.hasAttribute("data-raiox-abrir")) {
+      gravarPref(PREF_RAIOX, "");
+      var f = osDoRaiox();
+      abrirRaiox(f, urlDoRaiox(f));
+      return;
+    }
     if (t.hasAttribute("data-fluxo-recolher")) { recolherFluxo(t); return; }
     if (t.hasAttribute("data-conc-cancelar")) { guardarConcluir(true); return; }
     if (!G) return;
@@ -1457,10 +1530,14 @@
     W.visualViewport.addEventListener("scroll", ajustarAoTeclado);
   }
 
-  // o caso pedido no endereço (`?caso=`, a volta de uma ação) abre ao carregar; o Raio X que estava aberto volta junto
+  // o caso pedido no endereço (`?caso=`, a volta de uma ação) abre ao carregar; o Raio X que estava aberto volta junto,
+  // só se a volta for deste caso. A guardada sai SEMPRE ao carregar: a de uma volta que não reabriu caso nenhum não fica
+  // esperando para abrir noutro (revisão da rodada 4, 07/12/2026)
+  var volta = null;
+  try { volta = JSON.parse(sessionStorage.getItem(VOLTA_RAIOX) || "null"); } catch (e) { volta = null; }
+  try { sessionStorage.removeItem(VOLTA_RAIOX); } catch (e) { /* sem sessionStorage */ }
   if (D.caso) {
-    var osDaVolta = "";
-    try { osDaVolta = sessionStorage.getItem(VOLTA_RAIOX) || ""; sessionStorage.removeItem(VOLTA_RAIOX); } catch (e) { /* sem sessionStorage */ }
-    abrirCaso(D.caso, null, osDaVolta);
+    abrirCaso(D.caso, null, volta && typeof volta === "object" && String(volta.caso || "") === String(D.caso) ?
+      String(volta.os || "") : "");
   }
 })(typeof globalThis !== "undefined" ? globalThis : this);

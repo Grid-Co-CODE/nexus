@@ -529,12 +529,21 @@ resposta de "Descreva a atividade realizada" da OS filha. Desenho em
   `Content-Security-Policy: frame-ancestors 'self'` e `X-Frame-Options: SAMEORIGIN` (`_resposta_da_os`, também no 502 e
   no 404). O script do `base_embutido.html` é a exceção do anti-moldura (`nexus/casca/CLAUDE.md`): aberta sozinha, vira a
   página de sempre (a URL sem o `embutido`); numa moldura de outra origem, foge para a janela de cima. O tema é o da
-  sessão (o mesmo cookie). Dentro dela, o que **fica na página** segue embutido (o Tentar novamente, a cadeia e as filhas,
-  os formulários do classificar e da cadeia, com o campo `embutido`, e os redirecionamentos deles e o da OS que não é de
-  ETM); o que **sai da página** vai para a janela de cima (`target="_top"`: o nº da OS sem o card, Solicitar OS, Criar OS,
-  Abrir o caso, Abrir as ETMs). O Esc dentro dela, sem nada aberto ali, avisa a página de cima por `postMessage`
-  (`{nexus: "embutido-esc"}`, só para a mesma origem), que fecha a gaveta e o painel. A sessão que caiu abre o pop-up de
-  login da página de cima. Prova: `tests/test_performance_etm_casos_rodada4.py`.
+  sessão (o mesmo cookie), e o botão do tema da página de cima troca o do painel na hora (o `temaNasMolduras` do
+  base.html também passa pela moldura da página embutida, desde 07/12/2026). Dentro dela, o que **fica na página** segue
+  embutido (o Tentar novamente, a cadeia e as filhas, os outros chamados do bloco da Garantia, os formulários do
+  classificar e da cadeia, com o campo `embutido`, e os redirecionamentos deles e o da OS que não é de ETM); o que **sai
+  da página** vai para a janela de cima (`target="_top"`: o nº da OS sem o card, Solicitar OS, Criar OS, Abrir o caso,
+  Abrir as ETMs, o "Ver na Caixa de entrada" das demandas do chamado). As macros do `_chamado.html` recebem o
+  `embutido` (`ch_dir(chamado, o, embutido)`): sem ele, a outra OS abria sem o modo e o anti-moldura a levava à janela
+  de cima, com a OS lida duas vezes no Fracttal. O Esc dentro dela, sem nada aberto ali, avisa a página de cima por
+  `postMessage` (`{nexus: "embutido-esc"}`, só para a mesma origem), que fecha a gaveta e o painel. A sessão que caiu
+  abre o pop-up de login da página de cima.
+  - **O login é página inteira** (revisão de 07/12/2026): o "Entrar pelo Fracttal" das mensagens da página (o PDF, o
+    responsável, o comentário) vai com `target="_top"`, e o Entrar do Nexus da sessão encerrada pela janela de cima
+    (`egJanelaDoLogin` do `engenharia-os.js`, a própria janela fora do modo embutido), de propósito, sem passar pelo
+    anti-moldura da página do login. **A gaveta do caso se perde no login**: a volta é a página da OS de sempre.
+  - Prova: `tests/test_performance_etm_casos_rodada4.py`.
 - **Quem mexe:** o setor Engenharia e o administrador, com login de pessoa; os demais leem, sem formulários.
 - **Como provar:** `python -m pytest -q tests/test_engenharia_os_quadro.py tests/test_engenharia_equipe.py
   tests/test_engenharia_raio_x_11_11.py tests/test_raio_x_garantias_11_11.py tests/test_oscreator_solic_pcm.py -k "os_quadro or

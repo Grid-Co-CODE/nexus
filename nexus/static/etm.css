@@ -228,7 +228,7 @@ a.e-selo:hover,button.e-selo:hover{box-shadow:inset 0 0 0 1px currentColor}
 .e-tl-o b{color:var(--tinta);font-weight:600}
 .e-tl-x{grid-column:2 / -1;margin:2px 0 0;font-size:13px;line-height:20px;color:var(--tinta);overflow-wrap:anywhere;
   white-space:pre-wrap}
-/* a linha da OS: o nº como na lista "OS do caso"; o título quebra sozinho, sem empurrar o selo do canto */
+/* a linha da OS: o nº como no cartão do Fluxo da OS; o título quebra sozinho, sem empurrar o selo do canto */
 .e-tl-num{grid-column:1;grid-row:1;font:600 12.5px/20px var(--font-mono);color:var(--tinta);white-space:nowrap}
 .e-tl-t{grid-column:2;grid-row:1;margin:0;font-size:13px;line-height:20px;color:var(--tinta);overflow-wrap:anywhere;
   text-wrap:pretty}
@@ -291,7 +291,8 @@ a.e-selo:hover,button.e-selo:hover{box-shadow:inset 0 0 0 1px currentColor}
 .e-msg--ruim{color:var(--critico)}
 .e-msg a{margin-left:4px}
 
-/* ── as janelas (Confirmar, Resolver, Apontar, um campo, Concluir, Nova demanda): por cima da gaveta, que também é modal ── */
+/* ── as janelas (Confirmar, Resolver, Apontar, um campo, Nova demanda): por cima da gaveta, que também é modal; o Concluir
+   no Fracttal saiu delas na rodada 4 e abre embaixo da linha da OS (abaixo) ── */
 .e-jan{width:min(520px,calc(100vw - 32px));box-sizing:border-box;padding:20px 22px;border:1px solid var(--linha-forte);
   border-radius:var(--raio-md);background:var(--superficie);color:var(--tinta);box-shadow:0 16px 40px var(--sombra)}
 .e-jan--larga{width:min(640px,calc(100vw - 32px))}

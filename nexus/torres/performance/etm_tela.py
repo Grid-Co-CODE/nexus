@@ -321,7 +321,9 @@ def _gaveta_do_caso(r, caso, *, com_linha: bool = True) -> tuple[dict, list, dic
     eventos = [e for e in r.eventos if AC._int(e.get("usina_id")) == caso.usina_id]
     cofre = AC._cofre_ou_nada() if any(e.get("dados_cifrados") for e in eventos) else None
     textos = {str(e.get("id") or "").strip(): livro.abrir(cofre, e) for e in eventos if str(e.get("id") or "").strip()}
-    g = vista.gaveta(caso, r, textos, hoje, pode=pode, pessoa=pessoa)
+    # o `leitura.eh_etm` decide o endereço de cada OS: a que a cópia diz não ser de ETM vai direto à página da Engenharia
+    # (sem a 2ª leitura no Fracttal do redirecionamento; revisão da rodada 4, 07/12/2026)
+    g = vista.gaveta(caso, r, textos, hoje, pode=pode, pessoa=pessoa, eh_etm=leitura.eh_etm)
     nomes = LT.nomes_da_usina(r, caso.usina_id, leitura.dados().get("etms") or {})
     g["demanda_usina"] = nomes[0] if nomes else ""
     if not com_linha:
@@ -332,7 +334,8 @@ def _gaveta_do_caso(r, caso, *, com_linha: bool = True) -> tuple[dict, list, dic
     # o `oss` do retrato: o selo da linha da OS na linha do tempo é o status ATUAL, o mesmo do Fluxo da OS (estilo A,
     # Levi, 06/12/2026). Cada linha de OS leva os itens do menu de três pontos dela (rodada 4: as ações da OS saíram do
     # Fluxo e foram para lá)
-    linha = vista.pendurar_menus(g, LT.montar(caso, f, textos, hoje, r.diagnosticos, oss=r.oss), caso.atual.n)
+    linha = vista.pendurar_menus(g, LT.montar(caso, f, textos, hoje, r.diagnosticos, oss=r.oss), caso.atual.n,
+                                 r=r, eh_etm=leitura.eh_etm)
     return g, linha, LT.erros(f), f["ilegiveis"] + sem_abrir
 
 

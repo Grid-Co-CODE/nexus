@@ -418,7 +418,7 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   apontado" só quando o que aparece é o texto de quem apontou; senão, "O problema". O mesmo texto de agora é recusado
   ("O problema do caso já é esse.").
 - **O Fluxo da OS** (rodada 4, Levi, 06/12/2026; era a lista "OS do caso", com rótulo pai/filha, de/para, botões e
-  menu em cada OS): o título "Fluxo da OS · N" (N = as pai do ciclo) é um botão que recolhe e abre a lista
+  menu em cada OS): o título "Fluxo da OS · N" (N = as OS do Fluxo: as pai do ciclo e as filhas delas) é um botão que recolhe e abre a lista
   (`aria-expanded`, aberto por padrão; recolhido fica lembrado no `localStorage` `etm-casos-fluxo`). Os cartões ficam
   na vertical, um nível de superfície (só a borda), da pai mais antiga para a mais nova (`vista.gaveta` → `fluxo`: pela
   `criada`, a sem data no fim, e o nº no empate), ligados por um traço com seta; as filhas de cada pai embaixo dela,
@@ -437,6 +437,10 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   `vista._da_filha`) e **"Desligar do caso"** (quem pode desligar). A OS de um ciclo anterior e a de fora (que não é
   pai do ciclo) levam só o "Abrir a OS". **Decisão desta rodada**: a regra olha a OS, não só o bloco, porque o caso
   da virada tem a pai do ciclo SÓ no Histórico (na bancada, o Alfa com a 18401): só pelo bloco ela perderia as ações.
+  **Uma linha só por OS leva as ações** (revisão de 07/12/2026): a pai com linha no ciclo corrente E no Histórico
+  ganhava o menu completo nas duas, com dois lugares do Concluir de mesmo nº (o Concluir aberto no Histórico pulava para
+  a linha do ciclo na releitura). As ações vão na 1ª linha do ciclo corrente; a do Histórico só as leva se a OS não
+  tiver linha no ciclo (o caso migrado); toda outra linha da mesma OS fica com o "Abrir a OS".
   A pai do ciclo sem linha nenhuma (a ligada à mão ainda aberta, a concluída antes do 1º passo) ganha uma no ciclo
   (`linha_do_tempo._linhas_que_faltam`), na hora em que foi ligada. O botão aparece ao passar o mouse e no foco do
   teclado, e sempre na tela de toque (`@media (hover:none)`); é o padrão disclosure (botão com `aria-label` e
@@ -453,11 +457,26 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   Esc, clique fora, e o Esc dentro do painel, por mensagem) fecha os dois. Quem fechou o painel não o vê abrir sozinho
   de novo (`localStorage` `etm-casos-raiox` = "fechado"); o botão "Raio X da OS" do Fluxo reabre e devolve o abrir
   sozinho. O clique numa OS do Fluxo ou no "Abrir a OS" do menu troca o painel (e o abre se estava fechado). **Só na
-  tela larga** (`innerWidth` ≥ 1024, `RAIOX_MIN`; abaixo cada link navega como link): a 1024 a página da OS fica com
-  444 px sem rolagem lateral (medido na bancada). A moldura nasce só ao abrir (nada pré-carregado) e trocar de OS tira
-  a anterior (o navegador para de baixar; o servidor termina a leitura que já começou). A ação da gaveta que recarrega
-  a página reabre o painel na mesma OS (`sessionStorage` `etm-casos-raiox-volta`). O modo embutido da página da OS está
-  em `nexus/torres/engenharia/CLAUDE.md`.
+  tela larga** (`innerWidth` ≥ 1024, `RAIOX_MIN`; abaixo cada link navega como link): a 1024 o painel fica com 444 px
+  e a página da OS dentro dele com 433 px (a borda da moldura e a barra de rolagem), sem rolagem lateral (medido na
+  bancada em 07/12/2026). A moldura nasce só ao abrir (nada pré-carregado) e trocar de OS tira a anterior (o navegador
+  para de baixar; o servidor termina a leitura que já começou). A ação da gaveta que recarrega a página reabre o painel
+  na mesma OS (`sessionStorage` `etm-casos-raiox-volta`, `{caso, os}`): a volta só vale se a página reabrir o MESMO
+  caso, e sai sempre ao carregar (revisão de 07/12/2026: gravada só com o nº, a de uma volta sem caso ficava esperando
+  e abria noutro). O modo embutido da página da OS está em `nexus/torres/engenharia/CLAUDE.md`.
+  - **O painel acompanha a navegação dentro dele** (revisão de 07/12/2026): os links da cadeia e das filhas da página
+    embutida trocam a página lá dentro, e a barra ("Raio X da OS · OS N"), o "Abrir em tela cheia" e a marca do Fluxo
+    ficavam na OS antiga; o clique de volta nela não fazia nada. No `load` da moldura (mesma origem) a página lê o
+    caminho dela (`EtmCasos.osDoCaminho`) e acerta tudo; a OS que "já está no painel" é a da moldura de verdade.
+  - **O endereço de cada OS** (`vista.url_da_os`, revisão de 07/12/2026): a OS que a cópia já diz não ser de ETM (fora
+    da cópia de ETM, numa das outras, com todo ativo conferido fora da lista das ETMs: `vista.fora_da_etm`) vai direto à
+    página da Engenharia (`/t/engenharia/equipe/os/N`) no cartão do Fluxo, no "Abrir a OS" e no painel (com
+    `embutido=1`). Antes, a página das ETMs lia a OS no Fracttal e redirecionava, e a Engenharia lia de novo. A que a
+    cópia não sabe (sem a lista das ETMs, sem a OS) segue pelo caminho de sempre. A OS do cartão do Quadro (a pai
+    corrente, que abre o painel) segue pela página das ETMs.
+  - **O foco** (revisão de 07/12/2026): fechar o painel pelo X manda o foco ao botão "Raio X da OS" do Fluxo (senão ao
+    X da gaveta); o "Abrir a OS" dos três pontos some com o menu, e o foco vai à barra do painel (o título,
+    `tabindex="-1"`).
 - **Nada passa da largura** (Levi, 05/12/2026: o Mover para fazia rolagem para os lados): o menu do Mover abre para o
   lado em que cabe (`EtmCasos.ladoDoMenu`: à direita do botão quando cabe, senão à esquerda, e sem lugar nos dois lados
   preso à esquerda com a largura que sobra); a barra de ações quebra linha. Conferido no Edge sem janela a 1440 e a 375

@@ -269,7 +269,8 @@
      por minuto para a empresa inteira). Só em tela larga (`RAIOX_MIN` no JS); na estreita, o "Abrir a OS" vai à página #}
   <div class="e-raiox" id="e-raiox" data-raiox hidden role="region" aria-labelledby="e-raiox-t">
     <div class="e-raiox-barra">
-      <b class="e-raiox-t" id="e-raiox-t" data-raiox-titulo>Raio X da OS</b>
+      {# tabindex -1: o "Abrir a OS" dos três pontos some com o menu, e o foco vem para cá (revisão da rodada 4) #}
+      <b class="e-raiox-t" id="e-raiox-t" data-raiox-titulo tabindex="-1">Raio X da OS</b>
       <a class="pcm-link e-raiox-cheio" data-raiox-cheio href="#">Abrir em tela cheia</a>
       <button type="button" class="e-raiox-x" data-raiox-fechar aria-label="Fechar o Raio X da OS" title="Fechar o Raio X da OS"><i class="ph ph-x" aria-hidden="true"></i></button>
     </div>

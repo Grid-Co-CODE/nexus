@@ -125,7 +125,8 @@ calma para que não ocorra bugs!". O escuro navy segue o padrão e **não mudou 
 - **O OS Creator embutido segue o tema** (Levi, 09/10/2026: "faltou o tema claro do OS Creator Web, não está
   sincronizando com o botão do Nexus"): a ponte desenha o `data-tema="claro"` no `<html>` das páginas do clone pelo mesmo
   `tema_do_pedido` (no escuro, sem o atributo), o card da OS (`card_os.html`) idem, e o botão troca ao vivo as molduras
-  abertas do `/os/` (`temaNasMolduras`, no `base.html`; moldura dentro de moldura). As cores do claro moram no próprio
+  abertas do `/os/` (`temaNasMolduras`, no `base.html`; moldura dentro de moldura) e, desde 07/12/2026, a da página da OS
+  embutida no painel do Raio X das ETMs (o `data-embutido` do `<html>` dela). As cores do claro moram no próprio
   clone, no par `:where(html[data-tema="claro"])` de cada `.css` dele, com a paleta `--osc-*` igual à do claro daqui (o
   oem sozinho nunca recebe o atributo). Como e por quê: `nexus/torres/oscreator/README.md`, seção "Tema claro".
 - **Fica no escuro, de propósito:** a página da Plataforma no Tempo real (é outro sistema). A foto ampliada é sempre

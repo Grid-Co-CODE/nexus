@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from . import fluxo
 from .diagnosticos import SEM_NOME
-from .casos import _hora           # a mesma leitura de hora do `casos` (puro): a do Fracttal sem fuso é de Brasília
+from .casos import _folio, _hora   # a mesma leitura de hora do `casos` (puro): a do Fracttal sem fuso é de Brasília
 from .linha_do_tempo import _dia_txt
 
 BRT = timezone(timedelta(hours=-3))
@@ -353,10 +353,41 @@ def _de_para(o: dict) -> tuple[str, str]:
     return uma(o.get("solicitante")) or uma(o.get("criado_por")), uma(o.get("responsavel")) or uma(o.get("pessoa"))
 
 
-def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool) -> dict:
-    """O JSON da gaveta sem a linha do tempo. `fatos` é um dict (a ordem de mostrar é da página: o `jsonify` ordena as
-    chaves)."""
+# ── o endereço de cada OS na gaveta (revisão da rodada 4, 07/12/2026) ─────────────────────────────────────────────────
+# A página da OS das ETMs (`/t/performance/etm/os/N`) lê a OS no Fracttal e, se ela não é de ETM, manda para a da
+# Engenharia, que lê de novo: duas leituras na cota de 200 por minuto da empresa. Desde a rodada 4 esse é o caminho de
+# todo cartão de filha do Fluxo, do "Abrir a OS" dos três pontos e do Raio X ao lado da gaveta. Quando a cópia já diz
+# que a OS NÃO é de ETM, o link vai direto à página da Engenharia; quando não sabe, fica o caminho de sempre.
+def fora_da_etm(r, f: str, eh_etm=None) -> bool:
+    """A cópia diz que a OS `f` não é de ETM: ela não está na cópia de ETM, está numa das outras (a das filhas ou a das
+    ligadas) e TODO ativo dela tem o código conferido fora da lista das ETMs (`eh_etm(codigo) is False`, a mesma regra
+    do `_codigo_da_etm` da página com a lista lida). Sem a lista (`eh_etm` None ou devolvendo None), sem a OS ou sem
+    ativo: False (não se chuta, fica o caminho de sempre)."""
+    if not f or eh_etm is None:
+        return False
+    if any(_folio(o.get("os")) == f for o in (getattr(r, "copia", None) or {}).get("oss") or []):
+        return False
+    o = (getattr(r, "oss", None) or {}).get(f)
+    if not o:
+        return False
+    ativos = o.get("ativos") or [{"codigo": o.get("codigo")}]
+    vistos = [eh_etm(a.get("codigo")) for a in ativos if a.get("codigo")]
+    return bool(vistos) and all(v is False for v in vistos)
+
+
+def url_da_os(r, f: str, eh_etm=None) -> str:
+    """O endereço da página da OS na gaveta: o da Engenharia para a OS que a cópia diz não ser de ETM (`fora_da_etm`),
+    senão o das ETMs (que confere e, se for o caso, redireciona)."""
     from ...prefixo import na_raiz
+    if fora_da_etm(r, f, eh_etm):
+        return na_raiz(f"/t/engenharia/equipe/os/{f}")
+    return na_raiz(f"/t/performance/etm/os/{f}")
+
+
+def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool, eh_etm=None) -> dict:
+    """O JSON da gaveta sem a linha do tempo. `fatos` é um dict (a ordem de mostrar é da página: o `jsonify` ordena as
+    chaves). `eh_etm`: o `leitura.eh_etm` (o código é de ETM?), para o endereço de cada OS (`url_da_os`); sem ele, todas
+    vão pela página das ETMs."""
     from .linha_do_tempo import wid_da_os
     k = cartao(caso, r, textos, hoje)
     cic = caso.atual
@@ -392,7 +423,7 @@ def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool) -> di
         wid = wid_da_os(r, f)
         de, para = _de_para(o)
         d = {"folio": f, "wid": wid, "status": str(o.get("status") or "").strip(),
-             "titulo": str(o.get("titulo") or "").strip(), "url": na_raiz(f"/t/performance/etm/os/{f}"),
+             "titulo": str(o.get("titulo") or "").strip(), "url": url_da_os(r, f, eh_etm),
              "concluir": bool(pai and pode and wid and _aberta(o)), "de": de, "para": para}
         if pai:
             d["filhas"] = [os_(x, False) for x in cic.filhas.get(f) or []]
@@ -431,6 +462,10 @@ def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool) -> di
 # de cada linha de OS. A regra é da OS, não do bloco em que a linha caiu: a OS pai do caso migrado nasceu antes da virada
 # e a linha dela está no "Histórico no Fracttal" (ciclo 0), mas ela é pai do ciclo corrente (`g.oss`) e as ações dela
 # precisam estar em algum lugar. O que é de outro ciclo, ou de antes do caso sem ser pai dele, só abre.
+# Uma linha só por OS leva as ações (revisão da rodada 4, 07/12/2026): a pai com linha no Histórico E no ciclo corrente
+# ganhava o menu completo nas duas, e dois lugares do Concluir com o mesmo nº (o Concluir aberto no Histórico pulava para
+# a linha do ciclo na releitura). As ações vão na linha do ciclo corrente; a do Histórico só as leva se a OS não tiver
+# linha no ciclo (o caso migrado). Toda outra linha da mesma OS fica com o "Abrir a OS".
 def menu_da_os(g: dict, folio: str, *, do_caso: bool) -> list[str]:
     """Os itens do menu de uma linha de OS, na ordem de mostrar: "abrir" (toda linha, todos que veem a gaveta),
     "concluir" (a pai do ciclo aberta no Fracttal, para quem pode: o `concluir` da gaveta), "filha" (a pai do ciclo com
@@ -452,14 +487,21 @@ def menu_da_os(g: dict, folio: str, *, do_caso: bool) -> list[str]:
     return itens
 
 
-def pendurar_menus(g: dict, blocos: list[dict], ciclo_atual: int) -> list[dict]:
+def pendurar_menus(g: dict, blocos: list[dict], ciclo_atual: int, *, r=None, eh_etm=None) -> list[dict]:
     """Cada linha de OS da linha do tempo (`tipo` "os") ganha o `menu` (`menu_da_os`) e o `url_os` (a página da OS, a do
-    Raio X ao lado da gaveta e do "Abrir a OS"). Muda os blocos no lugar e os devolve."""
-    from ...prefixo import na_raiz
-    for b in blocos:
-        do_caso = b.get("ciclo") in (ciclo_atual, 0)
-        for p in b.get("passos") or []:
-            if p.get("tipo") == "os":
-                p["menu"] = menu_da_os(g, p.get("os") or "", do_caso=do_caso)
-                p["url_os"] = na_raiz(f"/t/performance/etm/os/{p['os']}") if p.get("os") else ""
+    Raio X ao lado da gaveta e do "Abrir a OS", por `url_da_os`). As ações de uma OS vão numa linha só: a 1ª do ciclo
+    corrente; sem nenhuma lá, a 1ª do Histórico no Fracttal (ciclo 0); as outras dela só abrem. Muda os blocos no lugar e
+    os devolve."""
+    linhas = [(b.get("ciclo"), p) for b in blocos for p in b.get("passos") or [] if p.get("tipo") == "os"]
+    # a ordem de quem leva as ações: o ciclo corrente antes do Histórico; dentro de cada um, a ordem da tela
+    vez = sorted(range(len(linhas)), key=lambda i: (0 if linhas[i][0] == ciclo_atual else 1, i))
+    com_acoes: set[str] = set()
+    for i in vez:
+        ciclo, p = linhas[i]
+        f = p.get("os") or ""
+        menu = menu_da_os(g, f, do_caso=ciclo in (ciclo_atual, 0) and f not in com_acoes)
+        if len(menu) > 1:
+            com_acoes.add(f)
+        p["menu"] = menu
+        p["url_os"] = url_da_os(r, f, eh_etm) if f else ""
     return blocos

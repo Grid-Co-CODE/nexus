@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from etm_casos_apoio import ev, os_
-from test_engenharia_acompanhamento import ANA, _como
+from test_engenharia_acompanhamento import _como
 from test_engenharia_etm import URL_OS, banco, pagina_etm  # noqa: F401
 from test_performance_etm_casos_acoes import OS_ALFA, OS_ALFA_CONCLUIDA, PESSOA_A
 from test_performance_etm_casos_gaveta import (FILHA, JS, URL, _cid, _criar_os, _em_tratamento, _gaveta,  # noqa: F401
@@ -175,7 +175,7 @@ def test_a_tela_leva_a_os_do_cartao_para_o_raio_x(mesa, cliente):
 
 # ── o modo embutido da página da OS (o Raio X ao lado da gaveta) ──────────────────────────────────────────────────────
 def _embutida(cliente, url=URL_OS):
-    return _como(cliente, ANA).get(url + ("&" if "?" in url else "?") + "embutido=1")
+    return _como(cliente, PESSOA_A).get(url + ("&" if "?" in url else "?") + "embutido=1")
 
 
 def test_o_modo_embutido_leva_os_cabecalhos_e_fica_sem_a_casca(pagina_etm, cliente):
@@ -196,13 +196,13 @@ def test_o_modo_embutido_leva_os_cabecalhos_e_fica_sem_a_casca(pagina_etm, clien
 
 
 def test_sem_o_parametro_a_pagina_e_a_de_sempre(pagina_etm, cliente):
-    r = _como(cliente, ANA).get(URL_OS)
+    r = _como(cliente, PESSOA_A).get(URL_OS)
     html = r.get_data(as_text=True)
     assert "Content-Security-Policy" not in r.headers and "X-Frame-Options" not in r.headers
     assert 'class="menu"' in html and 'class="eg-ac-volta"' in html and "data-embutido" not in html
     assert "window.top.location.href = location.href" in html
     # só o "1" liga o modo: qualquer outro valor é a página de sempre
-    assert "data-embutido" not in _como(cliente, ANA).get(URL_OS + "?embutido=0").get_data(as_text=True)
+    assert "data-embutido" not in _como(cliente, PESSOA_A).get(URL_OS + "?embutido=0").get_data(as_text=True)
 
 
 def test_no_modo_embutido_o_que_sai_da_pagina_vai_para_a_janela_de_cima(pagina_etm, cliente):
@@ -231,13 +231,15 @@ def test_no_modo_embutido_os_links_e_formularios_da_os_seguem_embutidos(pagina_e
 
 def test_a_volta_da_cadeia_e_do_status_fica_embutida(pagina_etm, cliente, monkeypatch):
     from test_engenharia_acompanhamento import SAME
-    r = _como(cliente, ANA).post("/t/engenharia/equipe/os/17003/cadeia",
-                                 data={"acao": "nada", "rota": "torre_performance.etm_os", "embutido": "1"}, headers=SAME)
+    r = _como(cliente, PESSOA_A).post("/t/engenharia/equipe/os/17003/cadeia",
+                                      data={"acao": "nada", "rota": "torre_performance.etm_os", "embutido": "1"},
+                                      headers=SAME)
     assert r.status_code == 303 and "embutido=1" in r.headers["Location"]
     assert r.headers["Location"].split("?", 1)[0].endswith("/t/performance/etm/os/17003")
-    r = _como(cliente, ANA).post("/t/engenharia/equipe/os/17003/cadeia", data={"acao": "nada"}, headers=SAME)
+    r = _como(cliente, PESSOA_A).post("/t/engenharia/equipe/os/17003/cadeia", data={"acao": "nada"}, headers=SAME)
     assert "embutido" not in r.headers["Location"]
-    r = _como(cliente, ANA).post("/t/engenharia/equipe/os/17003/classificar", data={"embutido": "1"}, headers=SAME)
+    r = _como(cliente, PESSOA_A).post("/t/engenharia/equipe/os/17003/classificar", data={"embutido": "1"},
+                                      headers=SAME)
     assert r.status_code == 303 and "embutido=1" in r.headers["Location"]
 
 
@@ -398,3 +400,285 @@ def test_o_css_da_rodada_4():
     assert ".e-os-lista--cima{top:auto;bottom:" in CSS
     js = JS.read_text(encoding="utf-8")
     assert "function ladoDaListaDaOs(" in js and "ladoDaListaDaOs(bt, lista);" in js
+
+
+# ── a revisão da parte A (07/12/2026) ───────────────────────────────────────────────────────────────────────────────────
+def test_as_acoes_da_os_vao_numa_linha_so_a_do_ciclo_corrente(cliente):
+    """A pai com linha no Histórico e no ciclo corrente ganhava o menu completo nas duas (e dois lugares do Concluir com
+    o mesmo nº). Agora as ações vão na 1ª linha do ciclo corrente; as outras da mesma OS só abrem. Sem linha no ciclo (o
+    caso migrado), a do Histórico leva as ações."""
+    g = {"oss": [{"folio": "18431", "concluir": True}], "criar_os": {"filha": {"18431": "/criar"}},
+         "acoes": ["desligar_os"]}
+    completo = ["abrir", "concluir", "filha", "desligar"]
+    with cliente.application.test_request_context():
+        blocos = [{"ciclo": 2, "passos": [{"tipo": "os", "os": "18431"}, {"tipo": "comentario"},
+                                           {"tipo": "os", "os": "18431"}]},
+                  {"ciclo": 1, "passos": [{"tipo": "os", "os": "18431"}]},
+                  {"ciclo": 0, "passos": [{"tipo": "os", "os": "18431"}, {"tipo": "os", "os": "18300"}]}]
+        vista.pendurar_menus(g, blocos, 2)
+        menus = [p.get("menu") for b in blocos for p in b["passos"] if p["tipo"] == "os"]
+        assert menus == [completo, ["abrir"], ["abrir"], ["abrir"], ["abrir"]]
+        # o caso migrado: só o Histórico tem a linha da pai
+        migrado = [{"ciclo": 1, "passos": [{"tipo": "os", "os": "18300"}]},
+                   {"ciclo": 0, "passos": [{"tipo": "os", "os": "18431"}, {"tipo": "os", "os": "18431"}]}]
+        vista.pendurar_menus(g, migrado, 1)
+        assert [p["menu"] for b in migrado for p in b["passos"]] == [["abrir"], completo, ["abrir"]]
+
+
+def test_o_endereco_da_os_que_a_copia_diz_nao_ser_de_etm_vai_direto_a_engenharia(cliente):
+    """A página das ETMs lia a OS e, se não era de ETM, mandava à da Engenharia, que lia de novo. A OS que a cópia já diz
+    não ser de ETM (fora da cópia de ETM, numa das outras, e todo ativo conferido fora da lista) vai direto; a que a cópia
+    não sabe fica no caminho de sempre."""
+    from types import SimpleNamespace
+    r = SimpleNamespace(copia={"oss": [{"os": "18401"}]},
+                        oss={"18401": {"os": "18401", "codigo": "ALF100-ESTM1"},
+                             "18402": {"os": "18402", "ativos": [{"codigo": "ALF100-DL01"}]},
+                             "18403": {"os": "18403", "codigo": "ALF100-ESTM1"},
+                             "18404": {"os": "18404", "ativos": [{"codigo": "ALF100-INV1"}, {"codigo": "ALF100-ESTM1"}]},
+                             "18405": {"os": "18405", "codigo": ""}})
+    eh = lambda c: str(c).endswith("ESTM1")          # noqa: E731
+    with cliente.application.test_request_context():
+        urls = {f: vista.url_da_os(r, f, eh) for f in ("18401", "18402", "18403", "18404", "18405", "18499")}
+        assert urls == {"18401": "/t/performance/etm/os/18401", "18402": "/t/engenharia/equipe/os/18402",
+                        "18403": "/t/performance/etm/os/18403", "18404": "/t/performance/etm/os/18404",
+                        "18405": "/t/performance/etm/os/18405", "18499": "/t/performance/etm/os/18499"}
+        # sem a lista das ETMs (a leitura não veio): não se chuta
+        assert vista.url_da_os(r, "18402", lambda c: None) == "/t/performance/etm/os/18402"
+        assert vista.url_da_os(r, "18402") == "/t/performance/etm/os/18402"
+
+
+def test_a_filha_que_nao_e_de_etm_abre_direto_na_engenharia_na_gaveta(mesa, cliente, monkeypatch):
+    from nexus.performance.etm import leitura
+    _em_tratamento(mesa)
+    # a filha 18450 (só na cópia das filhas) com o código fora da lista das ETMs; a pai 18431 está na cópia de ETM
+    monkeypatch.setattr(leitura, "eh_etm", lambda codigo: False)
+    g = _gaveta(cliente, 1).get_json()
+    pai = g["oss"][0]
+    assert pai["url"].endswith("/t/performance/etm/os/18431")
+    assert pai["filhas"][0]["url"].endswith("/t/engenharia/equipe/os/18450")
+    urls = {p["os"]: p["url_os"] for b in g["linha_do_tempo"] for p in b["passos"] if p["tipo"] == "os"}
+    assert urls["18431"].endswith("/t/performance/etm/os/18431")
+    if "18450" in urls:
+        assert urls["18450"].endswith("/t/engenharia/equipe/os/18450")
+
+
+# a página falsa com janela (o painel do Raio X só existe em tela larga): a moldura criada guarda o "load"; o clique
+# do det fica guardado para o teste chamar
+def _pagina_com_painel(dados='{"casos": {"x": {"os": "18401"}}}', antes=""):
+    from test_performance_etm_casos_gaveta import _PAGINA_FALSA
+    s = _PAGINA_FALSA.replace("var nos = {\"etm-dados\": falso({__t: '{\"casos\": {}}'})};",
+                              "var nos = {\"etm-dados\": falso({__t: " + repr(dados) + "})};")
+    assert repr(dados) in s
+    s = s.replace("addEventListener() {}, matches()",
+                  "addEventListener(t, f) { if (t === 'click') this.__clique = f; }, matches()")
+    s = s.replace("createElement: () => falso()",
+                  "createElement: (tag) => { const e = falso({addEventListener(t, f) { this['__on' + t] = f; }});"
+                  " criados.push({tag, e}); return e; }")
+    s = s.replace("removeItem() {}", "removeItem(k) { delete guardado[k]; }")
+    s = s.replace("require(process.argv[1]);", antes + "\nrequire(process.argv[1]);")
+    return ("global.window = {innerWidth: 1440, addEventListener() {}, visualViewport: null};\n"
+            "const criados = [], focos = [];\n" + s +
+            "\nconst molduras = () => criados.filter(c => c.tag === 'iframe').map(c => c.e);"
+            "\nconst titulo = () => nos['[data-raiox-titulo]'].textContent;"
+            "\nconst cheio = () => nos['[data-raiox-cheio]'].href;\n")
+
+
+def test_o_painel_acompanha_a_navegacao_dentro_dele_no_node():
+    """Alfa, painel na 18401, clique em "18402" na cadeia DENTRO do painel: a barra, o "Abrir em tela cheia" e a OS do
+    painel passam a ser a 18402; o clique de volta na 18401 (o cartão do Fluxo, o "Abrir a OS") troca a página, em vez de
+    não fazer nada. A OS que já está no painel não recarrega."""
+    script = _pagina_com_painel() + """
+    E.abrirCaso("x");
+    const r = {inicio: [titulo(), molduras().length, molduras()[0].src, cheio()]};
+    r.mesma = [E.abrirRaiox("18401", "/t/performance/etm/os/18401"), molduras().length];
+    // a pessoa clica na 18402 da cadeia, dentro do painel: a página troca lá dentro (a da Engenharia, que não é de ETM)
+    const m = molduras()[0];
+    m.contentWindow = {location: {pathname: "/t/engenharia/equipe/os/18402", search: "?embutido=1&de=x"}};
+    m.__onload();
+    r.navegou = [titulo(), cheio(), m.title];
+    r.volta = [E.abrirRaiox("18401", "/t/performance/etm/os/18401"), molduras().length, molduras()[1].src, titulo()];
+    // a moldura velha que ainda dispara o load não mexe na barra
+    m.__onload();
+    r.velha = titulo();
+    // o redirecionamento das ETMs à Engenharia: a mesma OS, o "Abrir em tela cheia" fica com o endereço final
+    E.abrirRaiox("18402");
+    const m3 = molduras()[2];
+    m3.contentWindow = {location: {pathname: "/t/engenharia/equipe/os/18402", search: "?embutido=1"}};
+    m3.__onload();
+    r.redirecionou = [molduras()[2].src, titulo(), cheio()];
+    process.stdout.write(JSON.stringify(r));
+    """
+    d = _no_node(script)
+    assert d["inicio"] == ["Raio X da OS · OS 18401", 1, "/t/performance/etm/os/18401?embutido=1",
+                           "/t/performance/etm/os/18401"]
+    assert d["mesma"] == [True, 1]
+    assert d["navegou"] == ["Raio X da OS · OS 18402", "/t/engenharia/equipe/os/18402?de=x", "Raio X da OS 18402"]
+    assert d["volta"] == [True, 2, "/t/performance/etm/os/18401?embutido=1", "Raio X da OS · OS 18401"]
+    assert d["velha"] == "Raio X da OS · OS 18401"
+    assert d["redirecionou"] == ["/t/performance/etm/os/18402?embutido=1", "Raio X da OS · OS 18402",
+                                 "/t/engenharia/equipe/os/18402"]
+
+
+def test_o_painel_abre_no_endereco_que_veio_do_servidor_no_node():
+    """O href do cartão do Fluxo e do "Abrir a OS" (o da Engenharia para a OS que não é de ETM) vai à moldura e à barra."""
+    script = _pagina_com_painel() + """
+    E.abrirCaso("x");
+    E.abrirRaiox("18450", "/t/engenharia/equipe/os/18450");
+    process.stdout.write(JSON.stringify([molduras()[1].src, cheio(), titulo()]));
+    """
+    assert _no_node(script) == ["/t/engenharia/equipe/os/18450?embutido=1", "/t/engenharia/equipe/os/18450",
+                                "Raio X da OS · OS 18450"]
+
+
+def test_a_volta_do_raio_x_so_vale_no_mesmo_caso_e_sempre_sai_no_node():
+    def roda(dados, volta):
+        antes = f"guardado['etm-casos-raiox-volta'] = {volta!r};" if volta is not None else ""
+        script = _pagina_com_painel(dados, antes) + """
+        process.stdout.write(JSON.stringify({titulo: molduras().length ? titulo() : null,
+          guardada: guardado['etm-casos-raiox-volta'] === undefined ? null : guardado['etm-casos-raiox-volta']}));
+        """
+        return _no_node(script)
+    com_caso = '{"casos": {"x": {"os": "18401"}}, "caso": "x"}'
+    # a volta de OUTRO caso não abre a OS dela: abre a do cartão; e sai
+    assert roda(com_caso, '{"caso": "outro", "os": "18402"}') == {"titulo": "Raio X da OS · OS 18401", "guardada": None}
+    # a volta deste caso abre a OS que estava no painel
+    assert roda(com_caso, '{"caso": "x", "os": "18402"}') == {"titulo": "Raio X da OS · OS 18402", "guardada": None}
+    # o formato antigo (só o nº) não vale
+    assert roda(com_caso, "18402") == {"titulo": "Raio X da OS · OS 18401", "guardada": None}
+    # a página que volta sem caso apaga a guardada mesmo assim
+    assert roda('{"casos": {"x": {"os": "18401"}}}', '{"caso": "x", "os": "18402"}') == {"titulo": None,
+                                                                                         "guardada": None}
+
+
+def test_a_acao_guarda_a_volta_com_o_caso_no_node():
+    script = _pagina_com_painel() + """
+    E.abrirCaso("x");
+    E.postar({acao: "comentar", texto: "oi"}, {caso: "x", usina: "Usina Alfa"});
+    global.fetch = () => Promise.resolve({ok: true, status: 200, redirected: false, url: "http://n/t/x",
+      text: () => Promise.resolve(JSON.stringify({ok: true, caso_id: "x", mensagem: "Salvo."}))});
+    E.postar({acao: "comentar", texto: "oi"}, {caso: "x", usina: "Usina Alfa"});
+    setTimeout(() => process.stdout.write(JSON.stringify(guardado['etm-casos-raiox-volta'] || null)), 50);
+    """
+    assert _no_node(script) == '{"caso":"x","os":"18401"}'
+
+
+def test_o_foco_nao_some_com_o_elemento_escondido_no_node():
+    """Fechar o painel pelo X esconde o X: o foco vai ao botão "Raio X da OS". O "Abrir a OS" dos três pontos some com
+    o menu: o foco vai à barra do painel. O cartão do Fluxo, que fica à vista, segura o foco."""
+    script = _pagina_com_painel() + """
+    E.abrirCaso("x");
+    const det = nos["q-det"];
+    nos["[data-raiox-abrir]"].focus = () => focos.push("reabrir");
+    nos["[data-raiox-titulo]"].focus = () => focos.push("barra");
+    const x = {hasAttribute: k => k === "data-raiox-fechar", getAttribute: () => null};
+    det.__clique({target: {closest: s => s.indexOf("a[") === 0 ? null : x}});
+    const r = {fechou: [nos["e-raiox"].hidden, focos.slice()]};
+    const item = {getAttribute: k => ({"data-abrir-os": "18402", href: "/t/engenharia/equipe/os/18402"})[k] || null,
+      closest: s => s === ".e-os-lista" ? {} : null};
+    det.__clique({target: {closest: s => s.indexOf("a[") === 0 ? item : null}, preventDefault() { r.impediu = true; }});
+    r.menu = [titulo(), focos.slice()];
+    const cartao = {getAttribute: k => ({"data-fluxo-os": "18401", href: "/t/performance/etm/os/18401"})[k] || null,
+      closest: () => null};
+    det.__clique({target: {closest: s => s.indexOf("a[") === 0 ? cartao : null}, preventDefault() {}});
+    r.fluxo = [titulo(), focos.slice()];
+    process.stdout.write(JSON.stringify(r));
+    """
+    d = _no_node(script)
+    assert d["fechou"] == [True, ["reabrir"]]
+    assert d["impediu"] is True and d["menu"] == ["Raio X da OS · OS 18402", ["reabrir", "barra"]]
+    assert d["fluxo"] == ["Raio X da OS · OS 18401", ["reabrir", "barra"]]
+    assert 'data-raiox-titulo tabindex="-1"' in HTML_ETM
+
+
+def _macro(cliente, nome, *args):
+    with cliente.application.test_request_context():
+        tpl = cliente.application.jinja_env.get_template("engenharia/_chamado.html")
+        return str(getattr(tpl.module, nome)(*args))
+
+
+def test_o_chamado_embutido_mantem_a_outra_os_no_painel_e_manda_a_caixa_para_cima(cliente):
+    """Os outros chamados (outra OS) ficam no painel, com o `embutido`; o "Ver na Caixa de entrada" sai da página da OS e
+    abre na janela de cima. Sem o modo embutido, os links de sempre."""
+    ch = {"c": {"os_campo": "17010"}, "n": {"campos": []}, "menos7": {"sim": None}, "tl": [],
+          "outros": {"ativo": [{"folio": "17020", "marca": "Marca X", "chegou": "01/12"}],
+                     "campo": [{"folio": "17021", "ativo_nome": "Inversor 1"}]},
+          "demandas": {"demandas": [{"demanda_id": "7", "titulo": "Pedido", "caixa": "/t/comando/caixa-de-entrada?d=7",
+                                     "estado": {"situacao": "concluida", "tom": "ok", "rotulo": "Concluída"},
+                                     "passos": []}]}}
+    dentro = _macro(cliente, "direita", ch, {}, True)
+    caixa = re.search(r'<a class="eg-dm-caixa"[^>]*>', dentro).group(0)
+    assert 'target="_top"' in caixa
+    outros = re.findall(r'<td class="k"><a href="([^"]+)"', dentro)
+    assert len(outros) == 2 and all("embutido=1" in h and "de=garantias" in h for h in outros), outros
+    fora = _macro(cliente, "direita", ch, {})
+    assert 'target="_top"' not in re.search(r'<a class="eg-dm-caixa"[^>]*>', fora).group(0)
+    assert all("embutido" not in h for h in re.findall(r'<td class="k"><a href="([^"]+)"', fora))
+
+
+def test_o_login_na_pagina_embutida_vai_para_a_janela_de_cima(pagina_etm, cliente):
+    """O "Entrar pelo Fracttal" e o Entrar do Nexus: login é página inteira, na janela de cima de propósito (a gaveta se
+    perde; está no CLAUDE.md da Engenharia)."""
+    html = _embutida(cliente).get_data(as_text=True)
+    assert html.count("a.textContent = 'Entrar pelo Fracttal';") == html.count("a.target = '_top';") >= 1
+    assert "{ location.href = x.j.entrar" not in html and "window.egJanelaDoLogin().location.href = x.j.entrar" in html
+    js = (JS.parent / "engenharia-os.js").read_text(encoding="utf-8")
+    assert js.count("a.textContent = 'Entrar pelo Fracttal';") == js.count("a.target = '_top';") == 5
+    assert "{ location.href = x.j.entrar" not in js and "window.egJanelaDoLogin = function" in js
+    script = r"""
+    function roda(embutido, mesmaOrigem) {
+      const topo = {location: {get origin() { if (!mesmaOrigem) throw new Error('SecurityError'); return 'http://n'; }}};
+      global.location = {origin: 'http://n'};
+      global.window = {}; window.self = window; window.top = embutido === null ? window : topo;
+      global.document = {documentElement: {hasAttribute: k => k === 'data-embutido' && !!embutido},
+        addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; }};
+      delete require.cache[require.resolve(process.argv[1])];
+      require(process.argv[1]);
+      return window.egJanelaDoLogin() === topo ? 'cima' : 'esta';
+    }
+    process.stdout.write(JSON.stringify([roda(true, true), roda(false, true), roda(true, false), roda(null, true)]));
+    """
+    r = subprocess_node(script, JS.parent / "engenharia-os.js")
+    assert r == ["cima", "esta", "esta", "esta"]
+
+
+def subprocess_node(script, arq):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("sem o node nesta máquina")
+    r = subprocess.run([node, "-e", script, str(arq)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def test_o_botao_do_tema_troca_tambem_o_painel_embutido():
+    """O comentário do base_embutido.html dizia que o botão do tema da página de cima trocava o do painel, e não trocava
+    (o `temaNasMolduras` só olhava as molduras do /os/). Agora a moldura da página embutida também troca."""
+    base = (JS.parents[1] / "templates" / "base.html").read_text(encoding="utf-8")
+    ini = base.index("function temaNasMolduras(doc, t) {")
+    fim = base.index("\n  }\n", ini) + 4
+    fn = base[ini:fim]
+    script = r"""
+    const vm = require('vm');
+    function doc(molduras, embutido) { const at = {}; return {documentElement: {setAttribute: (k, v) => { at[k] = v; },
+      dataset: embutido ? {embutido: ''} : {}, at}, getElementsByTagName: t => t === 'iframe' ? molduras : []}; }
+    function moldura(caminho, d) { return {contentWindow: {location: {pathname: caminho}, document: d}}; }
+    const painel = doc([], true), outra = doc([], false), os = doc([], false);
+    const topo = doc([moldura('/t/performance/etm/os/18401', painel), moldura('/plataforma/x', outra),
+                      moldura('/os/historico', os)]);
+    const ctx = {}; vm.createContext(ctx); vm.runInContext(process.argv[1] + '; this.f = temaNasMolduras;', ctx);
+    ctx.f(topo, 'claro');
+    console.log(JSON.stringify([painel, outra, os].map(d => d.documentElement.at['data-tema'] || null)));
+    """
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        pytest.skip("sem o node nesta máquina")
+    r = subprocess.run(["node", "-e", script, fn], capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert r.returncode == 0, r.stderr
+    import json
+    assert json.loads(r.stdout) == ["claro", None, "claro"]
+    emb = (JS.parents[1] / "templates" / "base_embutido.html").read_text(encoding="utf-8")
+    assert "temaNasMolduras" in emb and "dataset.embutido" in fn
