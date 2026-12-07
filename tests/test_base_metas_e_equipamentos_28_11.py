@@ -80,7 +80,8 @@ def test_a_tabela_dos_temas_e_o_botao_do_cadastro():
     html = _tela()
     assert "<th>Nome</th><th>Usinas</th><th>O que falta</th>" in html and "Usina que segue com a aba" not in html
     assert "_anchor='usina-aberta'" in html and 'id="usina-aberta"' in html           # o link abre a usina no editor
-    assert "{% if virada.temas or virada.fora_do_nexus %} open" in html                # aberto também com a usina aberta (30/11)
+    # desde 07/12/2026 nasce recolhido e o navegador lembra se a pessoa o deixou aberto (Levi: "seja recolhível")
+    assert "{% if virada.temas or virada.fora_do_nexus %} open" not in html and 'localStorage.getItem(CHAVE)' in (RAIZ / "static" / "cadastro-equipamentos-resolver.js").read_text(encoding="utf-8")
     css = (RAIZ / "static" / "cadastro.css").read_text(encoding="utf-8")
     assert ".eq-tema-usinas a{color:var(--verde-texto);text-decoration:none" in css
     assert "Ver cadastro da UFV" in html and "abrir a ficha no Registro mestre" not in html

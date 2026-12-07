@@ -11,6 +11,13 @@
   "use strict";
   var bloco = document.getElementById("eq-virada");
   if (!bloco) return;
+  // nasce recolhido (07/12/2026, Levi: "Eu quero que essa planilha aí de o que falta, ela seja recolhível"); quem o deixou
+  // aberto o reencontra aberto, neste navegador (o formulário que grava recarrega a página)
+  var CHAVE = "nexus.eq.conferir.aberto";
+  try { if (localStorage.getItem(CHAVE) === "1") bloco.open = true; } catch (e) { /* sem o armazenamento, nasce recolhido */ }
+  bloco.addEventListener("toggle", function () {
+    try { localStorage.setItem(CHAVE, bloco.open ? "1" : "0"); } catch (e) { /* idem */ }
+  });
   var URL_ = bloco.getAttribute("data-resolver-url");
 
   // "6.629,56" / "6629,56" / "6629.56" → 6629.56; "1.200" → 1200 (o ponto de milhar do pt-BR), como o servidor lê

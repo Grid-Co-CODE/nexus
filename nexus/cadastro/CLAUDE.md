@@ -618,6 +618,21 @@ Essa é a regra."
   - **o aviso do Salvar** deixou de dizer "ainda vale pela aba Equipamentos na Sala" (falso desde 29/11/2026: a plataforma
     lê só o Nexus): diz "Vale na Sala de controle..." e, com diferença da aba antiga, "Difere da aba antiga em: ...".
   Prova: `tests/test_base_metas_equipamentos_07_12.py` (com a conta da redistribuição rodando no node).
+- **A segunda rodada de 07/12/2026** (Levi, com o print da Aruanã):
+  - **Fontes de dados enxuta** ("comicamente grande [...] olha quanto espaço vazio tem"): o Ligar uma fonte e o "lido ·
+    Ler de novo · De-para completo" numa linha (`.eq-fontes-corpo` em grade; o `#dpx` com `display:contents` entra nela e
+    o `cadastro-depara.js` segue achando tudo dentro dele), os cartões sem recuo e o Fracttal num cartão de UMA linha, no
+    desenho do cartão da fonte; o campo para ligar outro nome fica atrás do **Trocar** (sem ativo ligado, aparece direto);
+  - **o "Conferir no Nexus" nasce recolhido** ("Ninguém lê isso [...] essa planilha aí de o que falta, ela seja
+    recolhível"): sem o texto de abertura e a legenda; o que é cada lugar virou a dica (`title`) do nome dele (`LUGAR` no
+    template); o título diz "Ver o que falta"/"Recolher" (o `display:flex` do summary apagava o triângulo do navegador), e
+    o `localStorage` (`nexus.eq.conferir.aberto`) lembra quem o deixou aberto;
+  - **"não leu hoje" no Equipamento Supervisório** ("Inversor 08. Hoje no 1.8. Não leu hoje. Como assim não leu hoje?"):
+    "hoje no 1.8" virou "ligado ao 1.8" (o inversor da fonte já está ligado a outro desta usina) e "não leu hoje" virou
+    "não mandou dado hoje" (a fonte não trouxe aquele inversor na leitura de hoje, o `na_fonte_hoje` da plataforma). E só
+    aparece com a leitura de hoje na mão: com `fonte_hoje_erro` (o Nexus não abre a API PV quando a usina não está na
+    tabela do ciclo) TODO inversor vinha "não leu hoje", e isso não se sabe (`leuHoje` em `eq-ligacao.js`).
+  Prova: os quatro testes do fim de `tests/test_base_metas_equipamentos_07_12.py`.
 - **A usina abre embaixo SEM recarregar (30/11/2026**, Levi: "quando eu clico na usina [...] as pendências somem e
   recarrega a página inteira"): `static/cadastro-equipamentos-abrir.js` pega o clique nos links `data-eq-abrir` (a tabela
   por tema e a lista), pede a mesma página com a usina, troca só o `#usina-aberta` e os botões do alto (`#eq-acoes`), marca

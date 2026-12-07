@@ -113,11 +113,12 @@ def _tela():
 
 def test_a_tela_explica_os_quatro_lugares_e_quem_corrige():
     html = _tela()
-    for termo in ("<dt>Registro mestre</dt>", "<dt>Equipamentos do Nexus</dt>", "<dt>Fracttal</dt>", "<dt>Aba antiga</dt>"):
+    # desde 07/12/2026 sem a legenda ("Ninguém lê isso"): o que é cada lugar vem na dica do nome dele
+    for termo in ("'Registro mestre': ", "'Equipamentos do Nexus': ", "'Fracttal': ", "'Aba antiga': "):
         assert termo in html, termo
-    assert "a aba Equipamentos do BD_Performance" in html and "Desde 29/11/2026 a Sala de controle lê o cadastro" in html
+    assert "a aba Equipamentos do BD_Performance" in html and "<dt>Registro mestre</dt>" not in html
     assert '<span class="eq-tema-quem-rot">Quem corrige</span> <b>{{ t.quem }}</b>' in html
-    assert '<span class="eq-tema-fonte">{{ p.fonte }}</span>' in html
+    assert 'title="{{ LUGAR[p.fonte] }}"' in html and ">{{ p.fonte }}</span>" in html
     assert "ainda pela aba Equipamentos" not in html and "Vale na Sala.</strong>" not in html
     css = (RAIZ / "static" / "cadastro.css").read_text(encoding="utf-8")
     regra = css[css.index(".eq-temas tbody th{"):]

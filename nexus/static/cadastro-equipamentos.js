@@ -65,6 +65,19 @@
       oculto.value = ch;
     }, true);
   }
+  // o Trocar do Fracttal (07/12/2026): o campo para ligar outro nome fica escondido até a pessoa pedir
+  var frTrocar = document.querySelector('[data-fr-trocar]');
+  if (frTrocar && !frTrocar.hasAttribute('data-ligado')) {
+    frTrocar.setAttribute('data-ligado', '1');
+    frTrocar.addEventListener('click', function () {
+      var f = document.getElementById(frTrocar.getAttribute('aria-controls'));
+      if (!f) return;
+      var abre = f.hidden;
+      f.hidden = !abre;
+      frTrocar.setAttribute('aria-expanded', String(abre));
+      if (abre) { var c = f.querySelector('input[type="text"]'); if (c) c.focus(); }
+    });
+  }
   var novaChave = document.querySelector('.eq-chave-nova'), selChave = document.getElementById('eq-chave');
   if (novaChave && selChave) {
     novaChave.addEventListener('input', function () { if (novaChave.value.trim()) selChave.value = ''; });
@@ -432,12 +445,18 @@
     var exib = function (nome) { var b = f.alvos.filter(function (y) { return y.nome === nome; })[0]; return (b && (b.exibicao || b.nome)) || nome; };
     var op = '<option value="">' + (meus.length ? 'sem ligação' : 'ligar a…') + '</option>' + f.linhas.map(function (l) {
       var outro = ef.porId[l.id] && ef.porId[l.id] !== a.nome ? ef.porId[l.id] : null;
-      var rot = (l.rotulo && l.rotulo !== l.id ? l.rotulo : 'id ' + l.id + ' (sem nome na fonte)') + (l.repetido ? ' · id ' + l.id : '') + (outro ? ' · hoje no ' + exib(outro) : '') +
-                (l.hoje ? '' : ' · não leu hoje');
+      // 07/12/2026, Levi: "Inversor 08. Hoje no 1.8. Não leu hoje. Como assim não leu hoje?". "hoje no 1.8" era "está
+      // ligado ao 1.8"; "não leu hoje" era "a fonte não mandou dado deste inversor hoje", e aparecia em TODOS quando a
+      // plataforma nem tinha a leitura de hoje (o Nexus não abre a API PV: `fonte_hoje_erro`). Agora diz o que é, e só
+      // com a leitura de hoje na mão
+      var rot = (l.rotulo && l.rotulo !== l.id ? l.rotulo : 'id ' + l.id + ' (sem nome na fonte)') + (l.repetido ? ' · id ' + l.id : '') + (outro ? ' · ligado ao ' + exib(outro) : '') +
+                (l.hoje || !f.leuHoje ? '' : ' · não mandou dado hoje');
       return '<option value="' + esc(l.id) + '"' + (l.id === sel ? ' selected' : '') + '>' + esc(rot) + '</option>';
     }).join('');
     var tom = mudou ? 'alerta' : (meus.length ? 'ok' : ''), dica = mudou ? 'Escolhido agora: grava com o Salvar' :
       (meus.length ? 'Ligado na plataforma (' + f.fonte_nome + ')' : 'Sem ligação: o tempo real não sabe as esperadas deste inversor');
+    var linhaSel = f.linhas.filter(function (l) { return l.id === sel; })[0];
+    if (!mudou && linhaSel && !linhaSel.hoje && f.leuHoje) dica += ': o inversor da fonte não mandou dado hoje';
     return '<span class="eq-liga">' + pre + '<i class="eqx-luz' + (tom ? ' eqx-luz--' + tom : '') + '" role="img" aria-label="' + esc(dica) + '" title="' + esc(dica) + '"></i>' +
       '<select class="gc-campo eq-liga-esc" data-liga="' + esc(f.chave) + '" data-alvo="' + esc(a.nome) + '" aria-label="O inversor de ' + esc(f.fonte_nome) + ' ligado a ' + esc(x.nome) + '"' + (podeGravar ? '' : ' disabled') + '>' + op + '</select>' +
       (meus.length > 1 ? '<span class="gc-status gc-status--alerta" title="A fonte manda ' + meus.length + ' inversores ligados a este: escolha um">' + meus.length + ' da fonte</span>' : '') + '</span>';

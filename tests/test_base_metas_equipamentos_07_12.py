@@ -111,3 +111,65 @@ def test_os_scripts_tem_sintaxe_valida():
               "cadastro-equipamentos-resolver.js", "cadastro-depara.js"):
         r = subprocess.run(["node", "--check", str(RAIZ / "static" / f)], capture_output=True, text=True)
         assert r.returncode == 0, (f, r.stderr)
+
+
+# --- a segunda rodada do mesmo dia (07/12/2026, Levi, com os prints da Aruanã) ---
+
+def test_fontes_de_dados_enxuta_e_o_fracttal_numa_linha():
+    """"Essa parte onde tem fonte de dados de Fractal é comicamente grande [...] olha quanto espaço vazio tem"."""
+    h = _tela()
+    sec = h.split('id="fontes"')[1].split("</section>")[0]
+    assert 'class="eq-corpo eq-fontes-corpo"' in sec
+    assert '<label class="dpx-sr" for="eq-fonte">' in sec and "Ligar uma fonte: digite o nome ou a chave" in sec
+    assert "Já vem a mais parecida com esta usina.</p>" not in sec             # virou a dica do campo
+    fr = sec.split('id="passo-fracttal"')[1]
+    assert fr.count('class="eq-fr-linha"') == 2 and "<h3" not in fr            # um cartão de uma linha, sem título à parte
+    assert 'data-fr-trocar aria-controls="eq-fr-ligar"' in fr and 'id="eq-fr-ligar"' in fr and "{% if u.fracttal %} hidden{% endif %}" in fr
+    css = (RAIZ / "static" / "cadastro.css").read_text(encoding="utf-8")
+    assert ".eq-fontes-corpo>.dpx--embutido{display:contents}" in css and ".eq-fontes-corpo .dpx-cartoes{padding:0" in css
+    assert ".eq-fracttal{margin-top:16px" not in css
+    js = _js("cadastro-equipamentos.js")
+    assert "document.querySelector('[data-fr-trocar]')" in js and "f.hidden = !abre" in js
+    # o cadastro-depara.js acha o lido, o Ler de novo e os cartões DENTRO do #dpx: o display:contents não tira do DOM
+    assert "document.getElementById('dpx')" in _js("cadastro-depara.js")
+
+
+def test_o_que_falta_nasce_recolhido_sem_o_texto_de_abertura():
+    """"Essas informações que ficam no início não servem pra porra nenhuma. Ninguém lê isso [...] Eu quero que essa
+    planilha aí de o que falta, ela seja recolhível"."""
+    h = _tela()
+    abre = h.split('id="eq-virada"')[1].split(">")[0]
+    assert " open" not in abre                                                # nasce recolhido
+    assert "eq-virada-intro" not in h and "eq-virada-legenda" not in h and "De onde vem cada valor" not in h
+    assert "Ver o que falta" in h and "Recolher" in h
+    js = _js("cadastro-equipamentos-resolver.js")
+    assert 'localStorage.getItem(CHAVE) === "1"' in js and '"toggle"' in js
+    css = (RAIZ / "static" / "cadastro.css").read_text(encoding="utf-8")
+    assert ".eq-virada[open] .eq-va-recolher{display:inline}" in css and "eq-virada-legenda" not in css
+
+
+def test_o_nao_leu_hoje_diz_o_que_e_e_so_com_a_leitura_de_hoje():
+    """Levi: "Inversor 08. Hoje no 1.8. Não leu hoje. Como assim não leu hoje?"."""
+    js = _js("cadastro-equipamentos.js")
+    assert "não leu hoje'" not in js and "' · hoje no '" not in js
+    assert "' · ligado ao ' + exib(outro)" in js and "(l.hoje || !f.leuHoje ? '' : ' · não mandou dado hoje')" in js
+    assert "leuHoje: !c.fonte_hoje_erro" in _js("eq-ligacao.js")
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sem o node")
+def test_sem_a_leitura_de_hoje_nenhum_inversor_diz_que_nao_mandou(tmp_path):
+    """O Nexus não abre a API PV: a plataforma devolve `fonte_hoje_erro` e todo `na_fonte_hoje` falso. Antes, TODOS os
+    inversores diziam "não leu hoje"; agora nenhum (não se sabe). Com a leitura, só o que faltou."""
+    import json
+    prog = (_js("eq-ligacao.js") + "\nvar L = globalThis.EqLigacao;\n"
+            "function cart(err){return [{supervisorio_id: 7, fonte: 'pv', plant_id: 1, fonte_nome: 'API PV', edita_inversor: true,"
+            " fonte_hoje_erro: err, alvos: [{nome: 'INVERSOR08'}], linhas: [{id: '8', fonte: 'Inversor 08', na_fonte_hoje: false,"
+            " alvo: {nome: 'INVERSOR08'}}]}];}\n"
+            "var a = L.fontesPorChave(cart('pedido só de leitura do Nexus: sem abrir a API PV'))[7][0];\n"
+            "var b = L.fontesPorChave(cart(''))[7][0];\n"
+            "console.log(JSON.stringify({a: a.leuHoje, b: b.leuHoje, hoje: b.linhas[0].hoje}));")
+    f = tmp_path / "hoje.js"
+    f.write_text(prog, encoding="utf-8")
+    r = subprocess.run(["node", str(f)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == {"a": False, "b": True, "hoje": False}

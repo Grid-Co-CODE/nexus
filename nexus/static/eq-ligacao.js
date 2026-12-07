@@ -30,6 +30,7 @@
       if (!linhas.length || !(c.alvos || []).length) return;
       (out[c.supervisorio_id] = out[c.supervisorio_id] || []).push({
         chave: c.fonte + '|' + c.plant_id, fonte: c.fonte, plant_id: c.plant_id, fonte_nome: c.fonte_nome || c.fonte,
+        leuHoje: !c.fonte_hoje_erro,                // sem a leitura de hoje (o Nexus não abre a API PV), "não mandou hoje" não se sabe
         linhas: linhas.map(function (l) {
           return {id: String(l.id), rotulo: l.fonte || '', repetido: !!l.repetido, modo: l.modo,
                   alvo: l.alvo && l.alvo.nome ? String(l.alvo.nome) : null, hoje: l.na_fonte_hoje !== false};

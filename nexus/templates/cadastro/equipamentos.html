@@ -38,11 +38,11 @@
 <p><strong>O que é.</strong> O que cada usina do Registro mestre tem: as chaves do supervisório (a "Usina Supervisório"), as cabines e os inversores, com strings e kWp, nas colunas da aba Equipamentos. É o cadastro que a plataforma, o gêmeo e o coletor leem na chave marcada "no lugar da aba". Nada grava até o Salvar (livro nexus_estrutura_usina).</p>
 <p><strong>A lista.</strong> As três luzes de cada usina: chave do supervisório, equipamentos (o kWp dos inversores fecha com o Registro mestre) e fonte de dados (a pior fonte da usina). Apagada: sem leitura. Os filtros valem no Aplicar.</p>
 <p><strong>Fontes de dados.</strong> Cada fonte (API PV, Athon, scadaGridco…) chega numa usina pela chave que ela usa. A fonte cuja chave não está ligada a usina nenhuma aparece para ligar: a mais parecida com o nome da usina já vem escolhida, e o Ligar faz da chave dela uma chave desta usina. As que já chegam mostram, inversor a inversor, o que a fonte manda e com quem casou; o "Ligar a…" decide o par na tela da plataforma.</p>
-<p><strong>Equipamento Supervisório.</strong> O inversor como a fonte o manda. Na chave com uma fonte que a plataforma liga inversor a inversor (API PV, scadaGridco), ele vem da própria fonte: a lista mostra o inversor dela ligado a este (luz verde) e os outros que ela manda. Trocar e Salvar grava a ligação na plataforma, a mesma do De-para de equipamentos, e o tempo real passa a usá-la na próxima leitura da fonte: as strings esperadas deste inversor valem para o da fonte. Sem essa fonte (a Athon e a Axis ligam pelo nome que mandam), digite o nome como o supervisório o escreve.</p>
+<p><strong>Equipamento Supervisório.</strong> O inversor como a fonte o manda. Na chave com uma fonte que a plataforma liga inversor a inversor (API PV, scadaGridco), ele vem da própria fonte: a lista mostra o inversor dela ligado a este (luz verde) e os outros que ela manda. Trocar e Salvar grava a ligação na plataforma, a mesma do De-para de equipamentos, e o tempo real passa a usá-la na próxima leitura da fonte: as strings esperadas deste inversor valem para o da fonte. Na lista, "ligado ao 1.8" diz que aquele inversor da fonte já está ligado a outro inversor desta usina (escolhê-lo aqui o tira de lá), e "não mandou dado hoje" que a fonte não trouxe aquele inversor na leitura de hoje. Sem essa fonte (a Athon e a Axis ligam pelo nome que mandam), digite o nome como o supervisório o escreve.</p>
 <p><strong>Usina Supervisório dos inversores.</strong> Com uma chave só na usina, o inversor sem chave entra nela sozinho; com mais de uma, escolha.</p>
 <p><strong>Chaves do supervisório.</strong> O nome que o supervisório dá à usina. Uma usina pode ter mais de uma: a Altair tem seis na aba, uma com as cabines e uma por cabine com os inversores. Cada chave serve a uma usina só.</p>
 <p><strong>Cabines e inversores.</strong> O "N de Inversores" da cabine cria os inversores com o nome da cabine ("Inversor 1.1", "1.2"…); depois é só preencher as strings. Sem a potência do inversor, conta a da cabine dividida pelos inversores dela (calculado).</p>
-<p><strong>Conferir no Nexus.</strong> Desde 29/11/2026 a Sala de controle, o tempo real e o gêmeo leem o cadastro das usinas só do Nexus; a aba Equipamentos do BD_Performance (a aba antiga) ficou de reserva, se a leitura do Nexus falhar. O bloco do alto mostra, por tema, as usinas em que o Nexus difere dessa aba, com o valor de cada lugar (Registro mestre, Equipamentos do Nexus, Fracttal, aba antiga) e quem corrige. Clicar na usina abre ela embaixo, sem recarregar a página.</p>
+<p><strong>Conferir no Nexus.</strong> Desde 29/11/2026 a Sala de controle, o tempo real e o gêmeo leem o cadastro das usinas só do Nexus; a aba Equipamentos do BD_Performance (a aba antiga) ficou de reserva, se a leitura do Nexus falhar. O bloco do alto (recolhido; o resumo fica no título, e o navegador lembra se você o deixou aberto) mostra, por tema, as usinas em que o Nexus difere dessa aba, com o valor de cada lugar (Registro mestre, Equipamentos do Nexus, Fracttal, aba antiga: pare o mouse no nome para ver o que é) e quem corrige. Clicar na usina abre ela embaixo, sem recarregar a página.</p>
 <p><strong>Ligar pela aba.</strong> Liga cada chave da aba à usina pela Usina Fractall dela e traz a estrutura das usinas que ainda não têm. A usina que já tem algo gravado à mão fica como está.</p>
 <p><strong>Refazer a visão.</strong> A visão no formato da aba é refeita a cada gravação desta tela; o botão refaz quando o nome, o cliente ou a potência mudaram no Registro mestre.</p>
     {% endcall %}</div>
@@ -74,27 +74,29 @@
    30/11/2026, Levi: "Aba o quê? Que caralho de aba? [...] Que caralho é Nexus? Nexus é registro mestre? [...] eu tenho
    que saber quem é que eu vou cobrar": cada lado leva o nome do lugar onde o dado mora (a legenda diz o que é cada um), e
    cada tema diz quem corrige; o nome do tema no centro da célula, maior ("ela precisa estar centralizada e o nome um
-   pouco maior"). A usina abre embaixo SEM recarregar e o bloco fica aberto (cadastro-equipamentos-abrir.js) #}
-{% if virada.com_chave %}<details class="eq-ref eq-ref--alto eq-virada" id="eq-virada" data-resolver-url="{{ url_for('torre_base.equipamentos_resolver') }}"{% if virada.temas or virada.fora_do_nexus %} open{% endif %}>
+   pouco maior"). A usina abre embaixo SEM recarregar e o bloco fica aberto (cadastro-equipamentos-abrir.js).
+   07/12/2026, Levi: "Essas informações que ficam no início não servem pra porra nenhuma. Ninguém lê isso [...] Eu quero
+   que essa planilha aí de o que falta, ela seja recolhível": sem o texto de abertura e a legenda (o que é cada lugar
+   virou a dica do nome dele, `LUGAR`), o bloco nasce recolhido com o resumo no título, e o navegador lembra se a pessoa
+   o deixou aberto (cadastro-equipamentos-resolver.js) #}
+{% set LUGAR = {'Registro mestre': 'A ficha da usina (Base › Registro mestre): kWp, cliente, cidade e UF',
+                'Equipamentos do Nexus': 'As chaves, cabines e inversores desta tela (Base › Equipamentos)',
+                'Fracttal': 'O ativo da usina no Fracttal, o nome que as OS usam',
+                'Aba antiga': 'A aba Equipamentos do BD_Performance, a planilha que a Sala lia até 29/11/2026'} %}
+{% if virada.com_chave %}<details class="eq-ref eq-ref--alto eq-virada" id="eq-virada" data-resolver-url="{{ url_for('torre_base.equipamentos_resolver') }}">
   <summary>{% if virada.temas %}<span class="gc-status gc-status--alerta">Conferir no Nexus</span>
     <b>{{ virada.n_com_diferenca }}</b> usina{{ 's' if virada.n_com_diferenca != 1 }} diferente{{ 's' if virada.n_com_diferenca != 1 }} da aba antiga, em {{ virada.temas|length }} tema{{ 's' if virada.temas|length != 1 }}
     {%- else %}<span class="gc-status gc-status--ok">Nada a conferir</span> nenhuma usina diferente da aba antiga{% endif %}
-    <span class="mudo">{% if virada.rodando %}· conferindo agora{% elif virada.conferida_em %}· conferido {{ virada.conferida_em }}{% endif %}</span></summary>
+    <span class="mudo">{% if virada.rodando %}· conferindo agora{% elif virada.conferida_em %}· conferido {{ virada.conferida_em }}{% endif %}</span>
+    <span class="eq-virada-alterna" aria-hidden="true"><span class="eq-va-ver">{{ 'Ver o que falta' if virada.temas else 'Ver detalhes' }}</span><span class="eq-va-recolher">Recolher</span></span></summary>
   {% if virada.erro %}<p class="eq-virada-erro">A última conferência falhou ({{ virada.erro }}); a próxima abertura tenta de novo.</p>{% endif %}
-  <p class="eq-virada-intro">Desde 29/11/2026 a Sala de controle lê o cadastro das usinas só do Nexus. A aba antiga ficou de reserva: só volta a valer se a leitura do Nexus falhar. As usinas abaixo têm alguma diferença entre o Nexus e essa aba; cada tema diz quem corrige e o que fazer.</p>
-  <dl class="eq-virada-legenda" aria-label="De onde vem cada valor">
-    <div><dt>Registro mestre</dt><dd>a ficha da usina (Base › Registro mestre): kWp, cliente, cidade e UF</dd></div>
-    <div><dt>Equipamentos do Nexus</dt><dd>as chaves, cabines e inversores desta tela (Base › Equipamentos)</dd></div>
-    <div><dt>Fracttal</dt><dd>o ativo da usina no Fracttal, o nome que as OS usam</dd></div>
-    <div><dt>Aba antiga</dt><dd>a aba Equipamentos do BD_Performance, a planilha que a Sala lia até 29/11</dd></div>
-  </dl>
   {% if virada.temas %}<div class="cad-rolagem"><table class="cad-tabela eq-temas">
     <thead><tr><th>Nome</th><th>Usinas</th><th>O que falta</th></tr></thead>
     <tbody>{% for t in virada.temas %}<tr>
       <th scope="row"><span class="eq-tema-nome">{{ t.nome }}</span><span class="eq-tema-conta">{{ t.usinas|length }} usina{{ 's' if t.usinas|length != 1 }}</span></th>
       <td><ul class="eq-tema-usinas">{% for u in t.usinas %}<li>
         <a href="{{ url_for('torre_base.equipamentos', usina=u.id, _anchor='usina-aberta', **volta) }}" data-eq-abrir="{{ u.id }}">{{ u.titulo }}</a>{% if u.lembrete %}<span class="eq-tema-lembrete" title="Lembrete">{{ u.lembrete }}</span>{% endif %}{% if u.resolver and u.resolver.tipo %}<button type="button" class="eq-res-abrir" aria-expanded="false" aria-controls="eq-res-{{ u.diferenca_chave[:12] }}">Resolver</button>{% endif %}
-        {% for l in u.linhas %}<div class="eq-tema-linha">{% if l.rotulo %}<span class="eq-tema-rotulo">{{ l.rotulo }}</span>{% endif %}{% for p in l.pares %}<span class="eq-tema-par"><span class="eq-tema-fonte">{{ p.fonte }}</span> {{ p.valor }}</span>{% endfor %}{% if l.nota %}<span class="eq-tema-nota{% if 'corrigir' in l.nota or 'trocado' in l.nota %} eq-tema-nota--alerta{% endif %}">{{ l.nota }}</span>{% endif %}</div>{% endfor %}
+        {% for l in u.linhas %}<div class="eq-tema-linha">{% if l.rotulo %}<span class="eq-tema-rotulo">{{ l.rotulo }}</span>{% endif %}{% for p in l.pares %}<span class="eq-tema-par"><span class="eq-tema-fonte"{% if LUGAR.get(p.fonte) %} title="{{ LUGAR[p.fonte] }}"{% endif %}>{{ p.fonte }}</span> {{ p.valor }}</span>{% endfor %}{% if l.nota %}<span class="eq-tema-nota{% if 'corrigir' in l.nota or 'trocado' in l.nota %} eq-tema-nota--alerta{% endif %}">{{ l.nota }}</span>{% endif %}</div>{% endfor %}
         {# o Resolver (30/11/2026, Levi: "ter um check de que se eu estou escrevendo certo [...] aparece já o cardzinho ali só
            para eu salvar [...] explique o motivo e mostre exatamente o que eu tô alterando"): o motivo, o check e o card;
            o kWp grava no Registro mestre (só administrador), o resto confirma (nada muda no cadastro nem na Sala).
@@ -202,11 +204,15 @@
       {% if session.get('admin') %}<a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ url_for('torre_base.cad_usina', id_=u.id) }}"><i class="ph ph-identification-card" aria-hidden="true"></i> Ver cadastro da UFV</a>{% endif %}
     </div>
 
-    {# Fontes de dados (17/11/2026): ligar a fonte que ainda não chega em usina nenhuma e os cartões das que chegam #}
+    {# Fontes de dados (17/11/2026): ligar a fonte que ainda não chega em usina nenhuma e os cartões das que chegam.
+       07/12/2026, Levi, com o print da Aruanã: "Essa parte onde tem fonte de dados de Fractal é comicamente grande [...]
+       olha quanto espaço vazio tem": o Ligar uma fonte e o "lido · Ler de novo · De-para completo" numa linha só (o rótulo
+       vai para o texto do campo), os cartões sem o recuo, e o Fracttal num cartão de uma linha como o da fonte, com o
+       campo para ligar outro nome escondido atrás do Trocar #}
     <section class="cad-secao eq-fontes" id="fontes">
       <h2>Fontes de dados {% if painel.fontes %}<span class="cad-chip cad-chip--operacao">{{ painel.fontes|length }} chega{{ 'm' if painel.fontes|length > 1 }}</span>{% elif not dp.erro %}<span class="cad-chip cad-chip--alerta">nenhuma chega</span>{% endif %}</h2>
-      <div class="eq-corpo">
-        {% if dp.erro %}<p class="eq-vazio">Sem leitura do de-para da plataforma: {{ dp.erro }}.</p>
+      <div class="eq-corpo eq-fontes-corpo">
+        {% if dp.erro %}<p class="eq-vazio eq-fontes-toda">Sem leitura do de-para da plataforma: {{ dp.erro }}.</p>
         {% elif painel.fontes_livres %}
         {# a fonte digitável (07/12/2026, Levi: "Em escolha a fonte, quero que seja digitável para filtrar, TUDO O QUE TEM
            LISTA COMO FILTRO TEM QUE SER DIGITÁVEL"): o campo filtra a lista (lista-sugestoes.js) e o Ligar manda a chave
@@ -215,13 +221,13 @@
         <form method="post" action="{{ url_for('torre_base.equipamentos_chave') }}" class="eq-form eq-guarda eq-fonte-ligar" data-carregando="Ligando a fonte à usina…">
           <input type="hidden" name="usina" value="{{ u.id }}"><input type="hidden" name="acao" value="ligar">{{ mantem() }}
           <input type="hidden" name="chave_nova" value="{{ sug.chave if sug else '' }}">
-          <label class="gc-rotulo" for="eq-fonte">Ligar uma fonte a esta usina</label>
+          <label class="dpx-sr" for="eq-fonte">Ligar uma fonte a esta usina</label>
           <div class="eq-form-linha">
             <input id="eq-fonte" type="text" class="gc-campo eq-campo-largo" data-lista="eq-fontes-livres" autocomplete="off"
-                   placeholder="Digite a fonte ou a chave" value="{{ (sug.fonte ~ ' · ' ~ sug.chave) if sug else '' }}"{% if not pode_gravar %} disabled{% endif %}>
+                   placeholder="Ligar uma fonte: digite o nome ou a chave" value="{{ (sug.fonte ~ ' · ' ~ sug.chave) if sug else '' }}"
+                   {% if sug %}title="Já vem a fonte mais parecida com esta usina"{% endif %}{% if not pode_gravar %} disabled{% endif %}>
             <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit"{% if not pode_gravar %} disabled{% endif %}><i class="ph ph-link"></i> Ligar</button>
           </div>
-          {% if sug %}<p class="gc-ajuda">Já vem a mais parecida com esta usina.</p>{% endif %}
           {# as fontes [{fonte, chave, ...}]: o cadastro-equipamentos.js troca pelos textos "fonte · chave" da lista #}
           <script type="application/json" id="eq-fontes-livres">{{ painel.fontes_livres|tojson }}</script>
         </form>
@@ -232,23 +238,33 @@
            algo"): o ativo do Fracttal ligado (o nome que as OS usam), desligar e ligar outro. A mesma decisão das Ligações
            entre bases (rota /equipamentos/fracttal) #}
         <div class="eq-fracttal" id="passo-fracttal">
-          <h3 class="eq-sub">Fracttal {% if u.fracttal %}<span class="cad-chip cad-chip--operacao">ligado</span>{% else %}<span class="cad-chip cad-chip--alerta">falta</span>{% endif %}</h3>
           {% for f in u.fracttal %}
-          <div class="eq-ligado">
-            <span class="gc-dado">{{ f.chave }}</span>{% if f.como %}<span class="mudo">ligado por {{ f.como }}</span>{% endif %}
-            <form method="post" action="{{ url_for('torre_base.equipamentos_fracttal') }}" class="eq-form-inline eq-guarda" data-carregando="Desligando o Fracttal…"
-                  data-confirmar="Desligar “{{ f.chave }}” desta usina? As OS desse ativo deixam de chegar aqui.">
-              <input type="hidden" name="usina" value="{{ u.id }}"><input type="hidden" name="acao" value="desligar"><input type="hidden" name="chave" value="{{ f.chave }}">{{ mantem() }}
-              <button class="gc-btn gc-btn--ui gc-btn--fantasma" type="submit"{% if not fr_lido or not pode_gravar %} disabled{% endif %}><i class="ph ph-link-break"></i> Desligar</button>
-            </form>
+          <div class="eq-fr-linha">
+            <span class="dpx-ico" aria-hidden="true"><i class="ph ph-wrench"></i></span>
+            <span class="dpx-fonte-nome"><b>Fracttal</b><span class="gc-dado" title="O ativo da usina no Fracttal, o nome que as OS usam">{{ f.chave }}</span></span>
+            <span class="dpx-cad">{% if f.como %}ligado por {{ f.como }}{% endif %}</span>
+            <span class="eq-fr-acoes">
+              {% if loop.first %}<button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-fr-trocar aria-controls="eq-fr-ligar" aria-expanded="false"{% if not fr_lido or not pode_gravar %} disabled{% endif %}><i class="ph ph-swap"></i> Trocar</button>{% endif %}
+              <form method="post" action="{{ url_for('torre_base.equipamentos_fracttal') }}" class="eq-form-inline eq-guarda" data-carregando="Desligando o Fracttal…"
+                    data-confirmar="Desligar “{{ f.chave }}” desta usina? As OS desse ativo deixam de chegar aqui.">
+                <input type="hidden" name="usina" value="{{ u.id }}"><input type="hidden" name="acao" value="desligar"><input type="hidden" name="chave" value="{{ f.chave }}">{{ mantem() }}
+                <button class="gc-btn gc-btn--ui gc-btn--fantasma" type="submit"{% if not fr_lido or not pode_gravar %} disabled{% endif %}><i class="ph ph-link-break"></i> Desligar</button>
+              </form>
+            </span>
           </div>
-          {% else %}<p class="eq-vazio">Nenhum ativo do Fracttal ligado: as OS do Fracttal não chegam a esta usina.</p>{% endfor %}
-          <form method="post" action="{{ url_for('torre_base.equipamentos_fracttal') }}" class="eq-form eq-guarda" data-carregando="Ligando o Fracttal…">
+          {% else %}
+          <div class="eq-fr-linha">
+            <span class="dpx-ico" aria-hidden="true"><i class="ph ph-wrench"></i></span>
+            <span class="dpx-fonte-nome"><b>Fracttal</b><span class="gc-dado">nenhum ativo ligado: as OS do Fracttal não chegam a esta usina</span></span>
+            <span class="cad-chip cad-chip--alerta">falta</span>
+          </div>
+          {% endfor %}
+          <form method="post" action="{{ url_for('torre_base.equipamentos_fracttal') }}" class="eq-form eq-guarda eq-fr-ligar" id="eq-fr-ligar" data-carregando="Ligando o Fracttal…"{% if u.fracttal %} hidden{% endif %}>
             <input type="hidden" name="usina" value="{{ u.id }}"><input type="hidden" name="acao" value="ligar">{{ mantem() }}
-            <label class="gc-rotulo" for="eq-fr">{{ 'Ligar outro nome do Fracttal' if u.fracttal else 'Ligar o nome do Fracttal' }}</label>
+            <label class="dpx-sr" for="eq-fr">{{ 'Ligar outro nome do Fracttal' if u.fracttal else 'Ligar o nome do Fracttal' }}</label>
             <div class="eq-form-linha">
               <input id="eq-fr" name="chave" type="text" class="gc-campo eq-campo-largo" data-lista="eq-fr-nomes" autocomplete="off" required
-                     placeholder="Digite o nome do ativo no Fracttal"{% if not fr_lido or not pode_gravar %} disabled{% endif %}>
+                     placeholder="{{ 'Digite o outro nome do ativo no Fracttal' if u.fracttal else 'Ligar o Fracttal: digite o nome do ativo' }}"{% if not fr_lido or not pode_gravar %} disabled{% endif %}>
               <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit"{% if not fr_lido or not pode_gravar %} disabled{% endif %}><i class="ph ph-link"></i> Ligar</button>
             </div>
             {% if not fr_lido %}<p class="gc-ajuda">As bases ainda não foram lidas: em Governança de dados › Ligações, use "Ler as bases de novo".</p>{% endif %}
