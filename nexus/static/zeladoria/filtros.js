@@ -12,7 +12,11 @@
    Radar ganhar com id `flt-*` entra no painel sozinho.
 
    Fica fora do painel: o texto (a busca, que filtra enquanto se digita, como no Histórico) e os campos que ESCOLHEM o que a
-   tela mostra em vez de filtrar (`FORA`). */
+   tela mostra em vez de filtrar (`FORA`).
+
+   Também serve uma tela do próprio Nexus (o mural Segurança das OS, 06/12/2026): o formulário marcado `data-zf-app` faz o
+   papel do #app (uma barra só), a caixa da busca marcada `data-zf-busca` recebe o botão Filtros depois dela, e a marca
+   que já vem ligada pelo endereço diz o padrão em `data-zf-padrao` (no Radar, o 1º valor visto é o padrão). */
 (function (w, d) {
   "use strict";
   if (w.__zeladoriaFiltros) return;
@@ -27,7 +31,7 @@
     ordem: "Ordem", semana: "Semana", semanas: "Janela", forma: "Forma", tipo: "Tipo", equipe: "Equipe", servico: "Serviço",
     serv: "Serviço", regiao: "Região", farol: "Farol", supervisor: "Supervisor", tecnico: "Técnico", status: "Status",
     crit: "Criticidade", nivel: "Criticidade", situacao: "Situação", cluster: "Cluster", minimo: "Situação",
-    cobertura: "Cobertura", fin: "Finalização"
+    cobertura: "Cobertura", fin: "Finalização", ate: "Até"
   };
   var SVG = {
     filtro: '<svg class="zf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M6 12h12M10 19h4"/></svg>',
@@ -35,6 +39,7 @@
     x: '<svg class="zf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>'
   };
 
+  var APP = "#app, [data-zf-app]";   // o #app do clone do Radar ou o formulário de uma tela do Nexus
   var vistos = {};          // o 1º valor de cada campo sem "todos" (ordenar, período): é o padrão dele nesta página
   var aberto = null;        // {chave do grupo, pend: {campo: valor}} do painel aberto, que sobrevive a um render do Radar
   var aplicando = false;
@@ -68,19 +73,23 @@
     return t.replace(/\s+/g, " ").trim() || rotuloDe(c.id);
   }
 
+  // o padrão declarado pela tela do Nexus (data-zf-padrao); sem ele, o valor que a página trouxe (o modo do Radar)
+  function padraoDe(c, atual) { return c.hasAttribute("data-zf-padrao") ? c.getAttribute("data-zf-padrao") : atual; }
+
   function lerCampo(c) {
     if (c.tagName === "SELECT") {
       var ops = [].map.call(c.options, function (o) { return { v: o.value, t: o.textContent.trim() }; });
       var primeira = c.options[0];
-      if (!(c.id in vistos)) vistos[c.id] = c.value;
+      if (!(c.id in vistos)) vistos[c.id] = padraoDe(c, c.value);
       return { chave: c.id, tipo: "lista", rotulo: rotuloDe(c.id, primeira), opcoes: ops, atual: c.value,
-               padrao: ehTodos(primeira) ? primeira.value : vistos[c.id] };
+               padrao: c.hasAttribute("data-zf-padrao") || !ehTodos(primeira) ? vistos[c.id] : primeira.value };
     }
     if (c.type === "checkbox") {
-      if (!(c.id in vistos)) vistos[c.id] = c.checked;
+      if (!(c.id in vistos)) vistos[c.id] = padraoDe(c, c.checked);
+      if (typeof vistos[c.id] === "string") vistos[c.id] = vistos[c.id] === "1";
       return { chave: c.id, tipo: "marca", rotulo: textoDaMarca(c), atual: c.checked, padrao: vistos[c.id] };
     }
-    if (!(c.id in vistos)) vistos[c.id] = c.value;
+    if (!(c.id in vistos)) vistos[c.id] = padraoDe(c, c.value);
     return { chave: c.id, tipo: "campo", tipoInput: c.type, rotulo: rotuloDe(c.id), atual: c.value, padrao: vistos[c.id] };
   }
 
@@ -102,20 +111,20 @@
   // a marca (e às vezes a lista) vem dentro de um <label> com o texto dela: some o rótulo inteiro, não só a caixinha
   function embrulho(x) {
     var l = x.closest("label");
-    return l && l !== x && l.closest("#app") ? l : x;
+    return l && l !== x && l.closest(APP) ? l : x;
   }
 
   // os grupos: os campos de filtro de cada barra do Radar (a `.chiprow`, a barra da tabela, ou o pai do campo)
   function grupos() {
     var porBarra = [];
-    function barraDe(x) { return x.closest(".chiprow, .table-toolbar") || embrulho(x).parentNode; }
+    function barraDe(x) { return x.closest(".chiprow, .table-toolbar, [data-zf-app]") || embrulho(x).parentNode; }
     function grupo(b) {
       for (var i = 0; i < porBarra.length; i++) if (porBarra[i].barra === b) return porBarra[i];
       var g = { barra: b, campos: [], busca: null, limpar: null };
       porBarra.push(g);
       return g;
     }
-    var app = d.getElementById("app");
+    var app = d.querySelector(APP);
     if (!app) return [];
     [].forEach.call(app.querySelectorAll('[id^="flt-"]'), function (c) {
       if (FORA[c.id] || c.closest(".zf-painel")) return;
@@ -154,6 +163,8 @@
       return v.length + " selecionados";
     }
     if (c.tipo === "lista") return (c.opcoes.filter(function (o) { return o.v === v; })[0] || { t: v }).t;
+    // a data do campo vem como 2026-11-20; a etiqueta mostra como se lê
+    if (c.tipoInput === "date" && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v.split("-").reverse().join("/");
     return v;
   }
 
@@ -167,7 +178,7 @@
     var ancora = el('<span class="zf-ancora"><button type="button" class="zf-btn" aria-expanded="false" aria-haspopup="dialog">' +
       SVG.filtro + "Filtros" + (lista.length ? ' <span class="zf-badge">' + lista.length + "</span>" : "") + "</button></span>");
     // depois da busca; sem busca, no lugar do 1º filtro (no Financeiro, Cidade e Estado ficam no fim da linha da meta)
-    if (g.busca) g.busca.insertAdjacentElement("afterend", ancora);
+    if (g.busca) (g.busca.closest("[data-zf-busca]") || g.busca).insertAdjacentElement("afterend", ancora);
     else embrulho(g.campos[0].dom).insertAdjacentElement("beforebegin", ancora);
     ancora.firstChild.addEventListener("click", function () {
       if (aberto && aberto.chave === g.chave) fechar(); else abrir(g, ancora, null);
@@ -266,6 +277,7 @@
     } else if (c.tipo === "campo") {
       var i = el('<input class="zf-entrada">');
       i.type = c.tipoInput || "text";
+      i.setAttribute("aria-label", c.rotulo);     // o leitor de tela lia o valor ("2026-11-20") no lugar do nome
       i.addEventListener("input", function () { aberto.pend[c.chave] = i.value; atualizar(cel, true); });
       cel.appendChild(i);
     } else {

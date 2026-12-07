@@ -33,10 +33,11 @@
   valem do mesmo jeito.</p>{% endif %}
 {% set sem_tel = itens|rejectattr("whatsapp")|list|length %}
 {% set sem_prazo = itens|selectattr("prazo")|rejectattr("prazo.atual")|list|length %}
-<div class="gc-numeros" role="group" aria-label="As OS em campo">
-  <div><div class="r">OS abertas</div><div class="v gc-num">{{ itens|length }}</div><div class="d">com número do Fracttal</div></div>
-  <div><div class="r">Sem prazo</div><div class="v gc-num">{{ sem_prazo if not aviso_sso else "-" }}</div><div class="d">o prazo previsto ainda não foi posto</div></div>
-  <div><div class="r">Sem telefone</div><div class="v gc-num">{{ sem_tel }}</div><div class="d">fornecedor sem telefone no Radar</div></div>
+{# a faixa curta do mural (Levi, 06/12/2026: os números grandes demais) #}
+<div class="zo-numeros" role="group" aria-label="As OS em campo">
+  <div class="zo-num" title="As OS abertas no Radar com número do Fracttal"><b class="gc-num">{{ itens|length }}</b><span>OS abertas</span></div>
+  <div class="zo-num{{ ' zo-num--alerta' if sem_prazo and not aviso_sso }}" title="O prazo previsto ainda não foi posto"><b class="gc-num">{{ sem_prazo if not aviso_sso else "-" }}</b><span>Sem prazo</span></div>
+  <div class="zo-num{{ ' zo-num--alerta' if sem_tel }}" title="Fornecedor sem telefone no Radar: o link vai por Copiar link"><b class="gc-num">{{ sem_tel }}</b><span>Sem telefone</span></div>
 </div>
 
 <h2 class="ui-kicker">As OS abertas</h2>

@@ -163,6 +163,10 @@ máquina grava; dois Nexus com estados diferentes apagariam um ao outro. Levi es
     o estado do Radar mora dentro de uma função, então a peça esconde os `<select id="flt-*">` e as listas de vários
     valores (`.msf`), monta o painel com cópias, e no Aplicar escreve nos campos escondidos e dispara o `change`, um por
     vez (o Radar refaz o `#app` a cada um; um MutationObserver remonta a barra). Filtro novo com id `flt-*` entra sozinho.
+  - **Também numa tela do Nexus** (06/12/2026, o mural Segurança das OS): o formulário marcado `data-zf-app` faz o papel
+    do `#app`, a caixa `data-zf-busca` recebe o botão Filtros ao lado, e `data-zf-padrao` diz o padrão de qualquer
+    campo (marca, lista ou data) que já vem escolhido pelo endereço (no Radar, o 1º valor visto é o padrão). A data
+    (`type="date"`) aparece na etiqueta como 20/11/2026.
   - **Ficam fora:** a busca de texto, e os campos que escolhem o que a tela mostra (`FORA`: o usuário em Permissões, o
     "Previsto adotado" e o mês da simulação de repasse).
   - **O desenho é o do Histórico com as cores do Nexus** (`zf-*` espelha o `fl-*` do `os.css`): mudou o modelo de lá,
@@ -286,18 +290,39 @@ Segurança · HSEQ tem programador próprio e não muda).
   WhatsApp (o telefone do `fornecedores` do Radar, casado pelo nome da empresa sem acento e sem caixa, a mesma regra do
   link do WhatsApp do Radar) e o prazo: início e fim, o início preenchido pela data marcada no Fracttal ou pela data do
   Radar; o 1º prazo é o previsto, cada remarcação pede o motivo (evento `prazo`).
-- **Segurança das OS** (`seguranca_os.py`): uma linha por OS aberta, os últimos 14 dias (verde APR e RDO, amarelo
+- **Segurança das OS** (`seguranca_os.py`): uma linha por OS aberta, os dias do período (verde APR e RDO, amarelo
   incompleto, azul justificado, vermelho dia útil sem nada, cinza fim de semana ou feriado, tracejado antes do início
   ou antes do link existir: o `osg.COBRA_DESDE`, 07/12/2026, porque a prova no Radar real deu 96 das 131 OS vermelhas
-  por dias sem link; se a subida atrasar, mude a data), os números da OS, os filtros (fornecedor, usina, serviço, só com
-  dia sem nada; o Radar escreve a mesma empresa de vários jeitos, "Empresa X", "EMPRESA X", "EMPRESAX", e o filtro junta
-  sem acento, caixa nem espaço) e o detalhe do dia numa gaveta (`?parcial=1`; sem JavaScript, a página do dia) com as
-  fotos pelo link assinado do SSO e a hora de recebida em Brasília. As exceções: **Liberar CPF**
-  (1 a 7 dias, o 1 é só hoje; o CPF como HMAC) e **Liberar a APR** de um dia anterior (até 7 dias, no detalhe do dia;
+  por dias sem link; se a subida atrasar, mude a data; hoje sem nada é "Hoje", neutro, porque a conta não cobra o dia
+  aberto), o resumo em três colunas centradas (Completos, Sem nada, Prazo; a frase no passar do mouse), os filtros no
+  painel do Histórico (seção "O visual": `filtros.js` acha o formulário `data-zf-app`, e a busca filtra as linhas na
+  hora; fornecedor, usina, serviço, só com dia sem nada; o Radar escreve a mesma empresa de vários jeitos, "Empresa X",
+  "EMPRESA X", "EMPRESAX", e o filtro junta sem acento, caixa nem espaço) e o detalhe do dia numa gaveta (`?parcial=1`;
+  sem JavaScript, a página do dia) com as fotos pelo link assinado do SSO e a hora de recebida em Brasília. As exceções:
+  **Liberar CPF** (1 a 7 dias, o 1 é só hoje; o CPF como HMAC) e **Liberar a APR** de um dia anterior (até 7 dias, no detalhe do dia;
   o link aceita aquele dia uma vez, e o dia fica marcado "APR liberada pela Grid").
+- **O período do mural** (Levi, 07/12/2026: "tem que ser filtrável esses dias"; `seguranca_os.periodo`): um filtro do
+  painel, Últimos 7, 14 (o padrão, sem dizer) ou 30 dias, Este mês, Mês passado ou Datas escolhidas (De e Até). O "até"
+  não passa de hoje, de e até trocados se desviram, e as datas cabem em 92 dias contados do "até"; o que não se entende
+  vira os 14 dias. O "Com dia sem nada" do alto, o "Só com dia sem nada" e a marca "sem integração" olham o período; o
+  resumo da linha (Completos, Sem nada) conta a OS inteira. No navegador (`seguranca_os.js`), escolher um período pronto
+  limpa as datas e pôr uma data vira "Datas escolhidas" (o painel escreve campo a campo no mesmo instante: decide-se com
+  tudo o que mudou junto).
+- **O visual das duas telas** (Levi, 06/12/2026: "direto, porém explicativo", "colunas centralizadas", "deixa
+  responsivo"; a revisão de design mediu cada largura):
+  - As ações da linha do mural (Levar à nota, o prazo, Liberar CPF) ficam nos três pontos que aparecem ao passar o mouse
+    (o modelo dos Extintores); o menu é fixo na janela porque a tabela pode rolar, e o Liberar CPF abre um diálogo só.
+  - Os números do alto são uma faixa curta (`zo-numeros`): o número e o nome numa pastilha, o detalhe no passar do mouse
+    ("Esses KPIs ... são ridiculamente grandes"). Não é o `gc-numeros` das outras telas.
+  - Tabela ou cartões pelo espaço da tabela, não pela janela (`@container zm-mural`, o menu lateral recolhe): de 900 px
+    para cima a tabela cabe sem rolar (medido a 1198, 1280, 1440 e 1920 px de janela); abaixo, a linha vira cartão, dois
+    por linha no tablet e um no celular. As larguras mínimas (OS 166, dia 36, resumo e três pontos) somam 900: coluna nova
+    na tabela pede rever a conta. Com mais de 14 dias a tabela é `zm-t--longo`: o cabeçalho só com o dia, o dia com 30 px,
+    e a conta de 31 dias dá 1326, então o cartão vem abaixo de 1330 px (o bloco do cartão é copiado com `.zm-t--longo`:
+    mudou um, mude o outro); acima de 31 dias a tabela rola de lado, com a coluna da OS presa.
 - **Sem integração** (a revisão final de 06/12/2026): quem mandou ou assinou a APR, ou fez o EPI, sem a integração de
   segurança aprovada no SSO não trava o envio (o passe é do CPF de quem entrou; os outros nomes são digitados), mas
-  aparece em vermelho no detalhe do dia, e a OS conta "N sem integração" nos 14 dias. O nome casa com o da integração
+  aparece em vermelho no detalhe do dia, e a OS ganha a marca "N sem integração" ao lado do número (no período). O nome casa com o da integração
   sem acento nem caixa, com partes a menos e sem as ligações (de, da, dos), nunca por um nome só (`osg.tem_integracao`).
 - **Levar à nota** (`osg_nota.py`, `POST /os/_nexus/osg/nota`, debaixo de `/os` porque o cookie do Fracttal só chega
   ali): os dias fechados (verde ou azul) que ainda não foram, em ordem, no fim da nota da OS, com o login do Fracttal de

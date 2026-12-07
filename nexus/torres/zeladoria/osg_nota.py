@@ -26,6 +26,7 @@ from ...sso import osg, osg_rotas
 from ...sso import tabelas as STAB
 from ...sso.esquema import Recusa
 from ...zeladoria import leitura
+from .os_campo import tente_de_novo
 
 bp = Blueprint("zeladoria_osg_nota", __name__, url_prefix="/os/_nexus/osg")
 log = logging.getLogger(__name__)
@@ -79,7 +80,7 @@ def nota():
     try:
         g = SG.do_app(app.config)
     except SG.ForaDoAr as e:
-        return jsonify({"erro": f"{e}. Tente de novo em instantes."}), 503
+        return jsonify({"erro": tente_de_novo(e)}), 503
     hoje = osg_rotas._agora().date()
     with g._trava:
         reg = osg.registros(g.estado["abas"], numero)

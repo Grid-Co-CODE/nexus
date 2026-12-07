@@ -94,6 +94,14 @@ def linhas(abas_radar: dict, abas_sso: dict | None) -> list[dict]:
     return sorted(out, key=lambda x: (_sem_acento(x["usina"]), x["numero"]))
 
 
+def tente_de_novo(texto) -> str:
+    """A frase de erro com o "tente de novo em instantes" no fim, uma vez só. A espera do SSO já traz o dela ("o Nexus
+    está lendo os dados do SSO agora (cerca de 1 minuto): tente de novo em instantes"), e o mural dizia "... tente de novo
+    em instantes. Recarregue em instantes." (o print do Levi, 06/12/2026)."""
+    t = str(texto).rstrip(" .")
+    return t + "." if "em instantes" in t.lower() else t + ". Tente de novo em instantes."
+
+
 def _quem() -> str:
     return str((session.get("usuario") or {}).get("email") or "administrador")
 
@@ -151,7 +159,7 @@ def os_campo_prazo():
     try:
         g = SG.do_app(current_app.config)
     except SG.ForaDoAr as e:
-        return _pagina(f"O prazo não foi gravado: {e}. Tente de novo em instantes.", 503, form)
+        return _pagina(tente_de_novo(f"O prazo não foi gravado: {e}"), 503, form)
     with g._trava:
         ja = [e for e in osg.registros(g.estado["abas"], numero)["eventos"] if e.get("evento") == "prazo"]
         if ja and not motivo:
@@ -169,7 +177,7 @@ def gravar_evento(linha: dict, g=None) -> tuple[str, int] | None:
     try:
         g = g or SG.do_app(current_app.config)
     except SG.ForaDoAr as e:
-        return f"Não foi gravado: {e}. Tente de novo em instantes.", 503
+        return tente_de_novo(f"Não foi gravado: {e}"), 503
     try:
         g.aplicar([{"op": "insert", "aba": ST.ABA_OSG, "linhas": [linha], "filtros": []}],
                   {"email": _quem(), "status": "aprovado"}, g.estado["versao"])

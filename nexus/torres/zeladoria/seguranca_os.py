@@ -24,9 +24,16 @@ from ...sso import osg, osg_rotas
 from ...sso import tabelas as ST
 from ...zeladoria import leitura
 from . import TORRE, bp
-from .os_campo import MOTIVO_MAX, _dia, _ler, _quem, gravar_evento
+from .os_campo import MOTIVO_MAX, _dia, _ler, _quem, gravar_evento, tente_de_novo
 
-JANELA = 14
+JANELA = 14                   # o período padrão do mural, em dias
+PERIODO_MAX = 92              # as datas escolhidas: no máximo três meses, contados do "até" (mais que isso não se lê)
+# o filtro Período (Levi, 07/12/2026: "tem que ser filtrável esses dias... essa opção de escolher o período")
+PERIODOS = (("7", "Últimos 7 dias"), ("14", "Últimos 14 dias"), ("30", "Últimos 30 dias"), ("mes", "Este mês"),
+            ("mes-passado", "Mês passado"), ("datas", "Datas escolhidas"))
+MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+         "novembro", "dezembro")
+SEMANA = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")   # o título do dia no cabeçalho
 LIBERA_DIAS_MAX = 7           # a liberação do CPF é ponte até a aprovação da integração, não acesso permanente
 APR_ATRAS_MAX = 7             # a mesma janela do RDO: o link só oferece o dia liberado até 7 dias para trás
 ROTULO = {"verde": "APR e RDO", "amarelo": "Falta completar", "azul": "Justificado", "vermelho": "Nada enviado",
@@ -75,10 +82,41 @@ def _nomes_do_envio(aprs: list, epis: list) -> list[str]:
     return [str(n).strip() for n in nomes if n and str(n).strip()]
 
 
-def linhas(radar: dict, sso: dict, hoje: date, filtros: dict | None = None) -> list[dict]:
-    """As OS abertas, cada uma com os 14 dias da janela, as contagens e os CPFs liberados agora."""
+def _data(v) -> date | None:
+    try:
+        return date.fromisoformat(str(v or "").strip())
+    except ValueError:
+        return None
+
+
+def periodo(args, hoje: date) -> dict:
+    """O período do mural pelo endereço: um dos prontos (`periodo=7|14|30|mes|mes-passado`) ou as datas escolhidas
+    (`periodo=datas&de=&ate=`). O "até" não passa de hoje (o futuro não tem o que mostrar), "de" e "até" trocados se
+    desvirem, e as datas cabem em PERIODO_MAX dias contados do "até". O que não se entende vira o padrão, 14 dias."""
+    chave = str(args.get("periodo") or "14")
+    de_txt = ate_txt = ""
+    if chave == "mes":
+        de, ate, titulo = hoje.replace(day=1), hoje, f"Este mês ({MESES[hoje.month - 1]})"
+    elif chave == "mes-passado":
+        ate = hoje.replace(day=1) - timedelta(days=1)
+        de, titulo = ate.replace(day=1), f"Mês passado ({MESES[ate.month - 1]})"
+    elif chave == "datas" and (_data(args.get("de")) or _data(args.get("ate"))):
+        ate = min(_data(args.get("ate")) or hoje, hoje)
+        de = min(_data(args.get("de")) or ate - timedelta(days=JANELA - 1), hoje)
+        de, ate = min(de, ate), max(de, ate)
+        de = max(de, ate - timedelta(days=PERIODO_MAX - 1))
+        titulo, de_txt, ate_txt = f"De {de:%d/%m} a {ate:%d/%m}", de.isoformat(), ate.isoformat()
+    else:
+        chave = chave if chave in ("7", "30") else "14"
+        de, ate, titulo = hoje - timedelta(days=int(chave) - 1), hoje, f"Últimos {chave} dias"
+    return {"chave": chave, "de": de, "ate": ate, "titulo": titulo, "de_txt": de_txt, "ate_txt": ate_txt,
+            "colunas": [de + timedelta(days=i) for i in range((ate - de).days + 1)]}
+
+
+def linhas(radar: dict, sso: dict, hoje: date, filtros: dict | None = None, colunas: list | None = None) -> list[dict]:
+    """As OS abertas, cada uma com os dias do período (14 até hoje, sem dizer), as contagens e os CPFs liberados."""
     f = {k: _chave(v) for k, v in (filtros or {}).items() if v}
-    colunas = [hoje - timedelta(days=JANELA - 1 - i) for i in range(JANELA)]
+    colunas = colunas or [hoje - timedelta(days=JANELA - 1 - i) for i in range(JANELA)]
     aprovados = osg.nomes_aprovados(sso)
     out = []
     for o in osg.oss_do_radar(radar):
@@ -109,7 +147,9 @@ def linhas(radar: dict, sso: dict, hoje: date, filtros: dict | None = None) -> l
         sem = {osg._sem_acento(n) for n in na_janela if not osg.tem_integracao(n, aprovados)}
         out.append({**o, "celulas": celulas, "contagens": osg.contagens(ds, reg["eventos"]), "vermelhos": vermelhos,
                     "sem_integracao": len(sem),
-                    "liberados": len(liberados), "a_levar": len(osg.dias_para_a_nota(ds, reg["eventos"]))})
+                    "liberados": len(liberados), "a_levar": len(osg.dias_para_a_nota(ds, reg["eventos"])),
+                    # a busca da barra filtra enquanto se digita, no navegador (o modelo do Histórico de OS)
+                    "busca": " ".join(_sem_acento(o[c]) for c in ("numero", "usina", "servico", "empresa") if o[c])})
     return sorted(out, key=lambda x: (-x["vermelhos"], _sem_acento(x["usina"]), x["numero"]))
 
 
@@ -131,12 +171,14 @@ def _pagina(erro: str | None = None, status: int = 200):
     radar, sso, erro_radar, aviso_sso = _ler()
     filtros = {k: request.args.get(k, "") for k in ("fornecedor", "usina", "servico", "vermelho")}
     hoje = _hoje()
-    itens = linhas(radar, sso, hoje, filtros) if radar is not None and sso is not None else []
+    per = periodo(request.args, hoje)
+    itens = linhas(radar, sso, hoje, filtros, per["colunas"]) if radar is not None and sso is not None else []
     return render_template("zeladoria/seguranca_os.html", torre=TORRE, tela=TORRE.tela("seguranca-os"), itens=itens,
                            opcoes=_opcoes(radar) if radar is not None else {}, filtros=filtros, erro=erro,
-                           erro_radar=erro_radar, aviso_sso=aviso_sso, ok=request.args.get("ok"), hoje=hoje,
-                           colunas=[hoje - timedelta(days=JANELA - 1 - i) for i in range(JANELA)],
-                           rotulo=ROTULO, libera_max=LIBERA_DIAS_MAX, cobra_desde=osg.COBRA_DESDE), status
+                           erro_radar=erro_radar, aviso_sso=tente_de_novo(aviso_sso) if aviso_sso else None,
+                           ok=request.args.get("ok"), hoje=hoje, busca=request.args.get("q", ""),
+                           colunas=per["colunas"], periodo=per, periodos=PERIODOS, padrao=str(JANELA),
+                           rotulo=ROTULO, libera_max=LIBERA_DIAS_MAX, cobra_desde=osg.COBRA_DESDE, semana=SEMANA), status
 
 
 @bp.route("/seguranca-os")
@@ -184,7 +226,7 @@ def seguranca_os_dia(numero: str, data: str):
     modelo = "zeladoria/_seguranca_os_dia.html" if request.args.get("parcial") else "zeladoria/seguranca_os_dia.html"
     radar, sso, erro_radar, aviso_sso = _ler()
     if radar is None or sso is None:
-        return render_template(modelo, torre=TORRE, o=None, d=d, erro=erro_radar or aviso_sso), 503
+        return render_template(modelo, torre=TORRE, o=None, d=d, erro=tente_de_novo(erro_radar or aviso_sso)), 503
     o = osg.os_do_radar(radar, numero)
     if not o:
         abort(404)
@@ -259,7 +301,7 @@ def seguranca_os_liberar_apr():
     try:
         g = SG.do_app(current_app.config)
     except SG.ForaDoAr as e:
-        return _pagina(f"A liberação não foi gravada: {e}. Tente de novo em instantes.", 503)
+        return _pagina(tente_de_novo(f"A liberação não foi gravada: {e}"), 503)
     with g._trava:
         reg = osg.registros(g.estado["abas"], numero)
         if d in reg["dias_apr"]:

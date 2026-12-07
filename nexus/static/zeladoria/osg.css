@@ -19,36 +19,92 @@
 .zo-form form{display:grid;gap:8px;margin-top:8px;padding:10px;border:1px solid var(--linha);border-radius:var(--raio-md);
   background:var(--superficie-2)}
 .zo-rot{display:grid;gap:4px;font-size:12px;color:var(--tinta-2)}
+/* os números do alto numa faixa curta, nas duas telas (Levi, 06/12/2026: "Esses KPIs precisam ocupar tanto espaço
+   assim, eles são ridiculamente grandes"): o número e o nome numa pastilha, o detalhe no passar do mouse */
+.zo-numeros{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.zo-num{display:inline-flex;align-items:baseline;gap:8px;padding:6px 12px;border:1px solid var(--linha);
+  border-radius:var(--raio-controle);background:var(--superficie-2);cursor:help}
+.zo-num b{font:700 17px/22px var(--font-sans);color:var(--tinta);font-variant-numeric:tabular-nums}
+.zo-num span{font:600 10.5px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mudo)}
+.zo-num--crit{border-color:var(--critico-suave)}
+.zo-num--crit b{color:var(--critico)}
+.zo-num--alerta b{color:var(--alerta)}
 
 /* ── Segurança das OS (o mural) ─────────────────────────────────────────────────────────────────────────────────── */
-.zm-filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:18px 0 0}
+.zm-filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:18px 0 14px}
+/* com o painel do Histórico montado (filtros.js), a barra é a busca e o botão Filtros; o Filtrar é só para sem JavaScript */
+.zm-filtros.zf-barra{align-items:center}
+.zm-filtros.zf-barra .zm-sem-js{display:none}
+/* a caixa da busca, a mesma da barra dos Furos de coleta (cf-busca) e do Histórico de OS */
+.zm-busca{display:flex;align-items:center;gap:8px;flex:1 1 280px;max-width:420px;height:36px;padding:0 12px;border-radius:10px;
+  border:1px solid var(--linha-forte);background:var(--fundo);color:var(--mudo)}
+.zm-busca:focus-within{border-color:var(--info-a42)}
+.zm-busca input{flex:1;min-width:0;height:100%;border:0;background:transparent;color:var(--tinta);font:inherit;font-size:13px;outline:none}
+.zm-busca input::placeholder{color:var(--mudo)}
 .zm-filtros select.gc-campo{min-width:150px;max-width:220px}
 .zm-check{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--tinta-2);min-height:38px}
 .zm-check input{accent-color:var(--verde)}
-.zm-t{border-collapse:collapse;font-size:12px}
+/* o espaço da tabela decide tabela ou cartões (não a janela: o menu lateral recolhe); a revisão de design de 06/12/2026
+   mediu a tabela rolando de lado a 1024 e a 1280 px, com o resumo e os três pontos fora da vista */
+.zm-mural{container:zm-mural / inline-size}
+.zm-t{width:100%;border-collapse:collapse;font-size:12px}
 .zm-t th{background:var(--superficie-2);color:var(--mudo);font:600 11px/14px var(--font-sans);padding:8px 6px;text-align:center;
   white-space:nowrap}
 .zm-t td{padding:6px;border-top:1px solid var(--linha);vertical-align:middle}
-.zm-os{position:sticky;left:0;z-index:1;background:var(--superficie);text-align:left;min-width:170px;max-width:220px}
-.zm-t th.zm-os{background:var(--superficie-2)}
+.zm-os{position:sticky;left:0;z-index:1;background:var(--superficie);text-align:left;min-width:166px;max-width:220px}
+.zm-t th.zm-os{background:var(--superficie-2);text-align:left}
+.zm-t .zm-os{padding-left:12px}
+.zm-t td.zm-os .zo-sub{text-wrap:pretty}
+.zm-os-topo{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}
+.zm-tag{display:inline-block;padding:1px 7px;border-radius:999px;font:600 10px/16px var(--font-sans);white-space:nowrap;cursor:help}
+.zm-tag--crit{color:var(--critico);background:var(--critico-suave)}
+.zm-tag--info{color:var(--info);background:var(--info-suave)}
+.zm-t th.zm-cab{padding:8px 2px}
 .zm-cab span{display:block;font-weight:700}
 .zm-cab--hoje{color:var(--verde-texto)}
-.zm-cel{padding:4px 2px;text-align:center}
-.zm-dia{display:flex;align-items:center;justify-content:center;width:42px;height:32px;margin:0 auto;border-radius:6px;
+.zm-t td.zm-cel{padding:4px 2px;text-align:center}   /* o .zm-t td (6px) vencia e cada dia ganhava 12 px */
+.zm-dia{display:flex;align-items:center;justify-content:center;width:100%;min-width:32px;max-width:48px;height:30px;margin:0 auto;border-radius:6px;
   font:700 10px/1 var(--font-sans);text-decoration:none;border:1px solid transparent}
 .zm-dia--verde{background:var(--ok-suave);color:var(--ok);border-color:var(--ok)}
 .zm-dia--amarelo{background:var(--alerta-suave);color:var(--alerta);border-color:var(--alerta)}
 .zm-dia--azul{background:var(--info-suave);color:var(--info);border-color:var(--info)}
 .zm-dia--vermelho{background:var(--critico-suave);color:var(--critico);border-color:var(--critico)}
 .zm-dia--cinza{background:var(--superficie-3);color:var(--mudo)}
+.zm-dia--aberto{background:var(--superficie-3);color:var(--tinta-2);border-color:var(--linha-forte)}
 .zm-dia--fora{background:transparent;border:1px dashed var(--linha)}
 .zm-dia--hoje{outline:2px solid var(--verde);outline-offset:1px}
 a.zm-dia:hover,a.zm-dia:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
-.zm-nums{min-width:190px;font-size:12px;color:var(--tinta-2)}
-.zm-nums span{display:block;margin:2px 0}
+.zm-cel-data{display:none}
+/* o resumo: três colunas curtas e centradas, a frase no passar do mouse */
+.zm-t th.zm-res-cab{width:64px;padding:8px 4px}
+.zm-t td.zm-res{padding:6px 4px}
+.zm-res{text-align:center;white-space:nowrap;font-size:13px;color:var(--tinta-2);cursor:help}
+.zm-res b{color:var(--tinta);font-weight:700}
+.zm-res--crit b{color:var(--critico)}
+.zm-de{color:var(--mudo)}
+.zm-res small.zm-de{display:block;font-size:10px;line-height:12px}
 .zm-crit{color:var(--critico)}
-.zm-acoes{min-width:180px}
-.zm-acoes .gc-btn{margin-bottom:6px}
+/* os três pontos no fim da linha: aparecem ao passar o mouse (o modelo hs-tres dos Extintores); sem mouse, sempre à vista */
+.zm-mais{width:36px;padding:3px !important;text-align:center}
+.zm-tres{display:inline-grid;place-items:center;width:30px;height:28px;padding:0;border:1px solid transparent;
+  border-radius:var(--raio-controle);background:none;color:var(--mudo);font:700 18px/1 var(--font-sans);cursor:pointer;opacity:0}
+.zm-t tr:hover .zm-tres,.zm-t tr:focus-within .zm-tres,.zm-tres[aria-expanded="true"]{opacity:1}
+.zm-tres:hover,.zm-tres[aria-expanded="true"],.zm-tres:focus-visible{background:var(--superficie-2);border-color:var(--linha);color:var(--tinta)}
+@media (hover:none){.zm-tres{opacity:1}}
+.zm-menu{position:fixed;z-index:40;min-width:210px;padding:6px;background:var(--superficie);border:1px solid var(--linha-forte);
+  border-radius:var(--raio-md);box-shadow:0 12px 32px var(--sombra);text-align:left;white-space:nowrap}
+.zm-menu[hidden]{display:none}
+.zm-menu a,.zm-menu button{display:block;width:100%;padding:8px 10px;border:0;border-radius:var(--raio-controle);background:none;
+  font:500 13px/18px var(--font-sans);color:var(--tinta);text-decoration:none;text-align:left;cursor:pointer}
+.zm-menu a:hover,.zm-menu button:hover,.zm-menu a:focus-visible,.zm-menu button:focus-visible{background:var(--superficie-2);outline:none}
+.zm-menu button:disabled{color:var(--mudo);cursor:wait}
+/* o Liberar CPF num diálogo só (o modelo hs-dialogo da Segurança) */
+.zm-dialogo{width:min(440px,calc(100vw - 32px));padding:18px 20px;border:1px solid var(--linha-forte);border-radius:14px;
+  background:var(--superficie);color:var(--tinta)}
+.zm-dialogo::backdrop{background:var(--veu)}
+.zm-dialogo h2{margin:0 0 12px;font:700 16px/1.3 var(--font-sans)}
+.zm-dialogo form{display:grid;gap:10px}
+.zm-dlg-botoes{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
 .zm-gaveta{width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 32px);margin:16px 16px 16px auto;padding:16px;
   border:1px solid var(--linha-forte);border-radius:var(--raio-md);background:var(--superficie);color:var(--tinta)}
 .zm-gaveta::backdrop{background:var(--fundo);opacity:.6}
@@ -67,3 +123,54 @@ a.zm-dia:hover,a.zm-dia:focus-visible{outline:2px solid var(--foco);outline-offs
 .zm-link{color:var(--verde-texto)}
 .zm-form-linha{display:grid;gap:8px;max-width:420px}
 @media (max-width:640px){.zm-gaveta{margin:16px;width:calc(100vw - 32px)}}
+
+/* sem espaço para a tabela (abaixo de 900 px de largura dela) a linha da OS vira um cartão: o nome em cima, os 14 dias
+   numa grade de 7 com a data em cada um, o resumo embaixo e os três pontos no canto; dois cartões por linha no tablet,
+   um no celular (Levi, 06/12/2026: "deixa responsivo") */
+@container zm-mural (max-width:899px){
+  .zm-rola{overflow:visible;border:0;background:none}
+  .zm-t{display:block;width:100%}
+  .zm-t tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+  .zm-t thead{display:none}
+  .zm-t tr{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px 4px;align-content:start;
+    padding:12px;border:1px solid var(--linha);border-radius:var(--raio-md);background:var(--superficie)}
+  .zm-t tr[hidden]{display:none}
+  .zm-t td{display:block;padding:0;border:0}
+  .zm-t td.zm-os{grid-column:1/-1;position:static;min-width:0;max-width:none;padding:0 40px 6px 0;background:none}
+  .zm-t td.zm-res{margin-top:6px;padding-top:8px;border-top:1px solid var(--linha)}
+  .zm-t td.zm-res::before{content:attr(data-rot);display:block;margin-bottom:2px;font:700 10px/12px var(--font-sans);
+    letter-spacing:.05em;text-transform:uppercase;color:var(--mudo)}
+  .zm-t td[data-rot="Completos"]{grid-column:1/4}
+  .zm-t td[data-rot="Sem nada"]{grid-column:4/6}
+  .zm-t td[data-rot="Prazo"]{grid-column:6/8}
+  .zm-t td.zm-mais{position:absolute;top:8px;right:8px;width:auto;padding:0 !important}
+  .zm-cel-data{display:block;margin-bottom:3px;font-size:10px;line-height:12px;color:var(--mudo);text-align:center;white-space:nowrap}
+  .zm-dia{min-width:0;max-width:none;height:28px}
+}
+/* mais de 14 dias (o filtro Período, Levi, 07/12/2026: "tem que ser filtrável esses dias"): o cabeçalho só com o dia (o
+   mês no passar do mouse) e os dias mais estreitos. 31 dias pedem 166 + 31 x 30 + 194 + 36 = 1326 px; abaixo disso a
+   linha vira o mesmo cartão de cima (o bloco é cópia do de 899 px, com .zm-t--longo: mudou um, mude o outro). Acima de
+   31 dias (as datas escolhidas, até 92) a tabela rola de lado com a coluna da OS presa. */
+.zm-t--longo th.zm-cab,.zm-t--longo td.zm-cel{padding-left:1px;padding-right:1px}
+.zm-t--longo .zm-dia{min-width:28px;max-width:40px;font-size:9px}
+@container zm-mural (max-width:1329px){
+  .zm-mural:has(.zm-t--longo) .zm-rola{overflow:visible;border:0;background:none}
+  .zm-t--longo{display:block;width:100%}
+  .zm-t--longo tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+  .zm-t--longo thead{display:none}
+  .zm-t--longo tr{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px 4px;align-content:start;
+    padding:12px;border:1px solid var(--linha);border-radius:var(--raio-md);background:var(--superficie)}
+  .zm-t--longo tr[hidden]{display:none}
+  .zm-t--longo td{display:block;padding:0;border:0}
+  .zm-t--longo td.zm-os{grid-column:1/-1;position:static;min-width:0;max-width:none;padding:0 40px 6px 0;background:none}
+  .zm-t--longo td.zm-res{margin-top:6px;padding-top:8px;border-top:1px solid var(--linha)}
+  .zm-t--longo td.zm-res::before{content:attr(data-rot);display:block;margin-bottom:2px;font:700 10px/12px var(--font-sans);
+    letter-spacing:.05em;text-transform:uppercase;color:var(--mudo)}
+  .zm-t--longo td[data-rot="Completos"]{grid-column:1/4}
+  .zm-t--longo td[data-rot="Sem nada"]{grid-column:4/6}
+  .zm-t--longo td[data-rot="Prazo"]{grid-column:6/8}
+  .zm-t--longo td.zm-mais{position:absolute;top:8px;right:8px;width:auto;padding:0 !important}
+  .zm-t--longo .zm-cel-data{display:block;margin-bottom:3px;font-size:10px;line-height:12px;color:var(--mudo);text-align:center;white-space:nowrap}
+  .zm-t--longo .zm-dia{min-width:0;max-width:none;height:28px;font-size:10px}
+}
+

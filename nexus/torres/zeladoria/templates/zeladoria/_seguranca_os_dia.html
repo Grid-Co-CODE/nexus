@@ -4,7 +4,7 @@
 {# quem mandou ou assinou sem a integração aprovada (o desenho, seção 2): em vermelho, sem travar o envio #}
 {% macro sem_integ(n) %}{{ n }}{% if n and (n|trim) in dia.sem_integracao %} <span class="zm-crit">(sem integração aprovada)</span>{% endif %}{% endmacro %}
 {% if not o %}
-  <p class="aviso zo-aviso--erro" role="alert">O dia não abre agora: {{ erro }}. Tente de novo em instantes.</p>
+  <p class="aviso zo-aviso--erro" role="alert">O dia não abre agora: {{ erro }}</p>
 {% else %}
   {% set it = dia.item %}
   <p class="gc-eyebrow">OS {{ o.numero }} · {{ o.usina or "-" }}</p>
