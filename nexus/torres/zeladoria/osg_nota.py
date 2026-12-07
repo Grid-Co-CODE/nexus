@@ -93,7 +93,13 @@ def nota():
     s = P.sessao_do_os(app)
     if not str(s.get("jwt") or ""):
         return jsonify({"erro": "Para escrever na nota da OS, entre pelo Fracttal.", "login": _login()}), 401
-    fo = os_equipe.ler_os(numero)
+    try:
+        fo = os_equipe.ler_os(numero)
+    except Exception as e:                        # noqa: BLE001 — a leitura REST recusada (a cota da empresa) ou fora
+        # a prova de 07/12/2026 (OS 21613): a recusa saía como erro 500 em HTML, e o mural não tinha o que mostrar
+        log.warning("osg nota: a OS %s não leu no Fracttal (%s)", numero, e)
+        return jsonify({"erro": f"O Fracttal não respondeu agora ({type(e).__name__}). Nada foi gravado. "
+                                "Tente de novo."}), 502
     if not fo:
         return jsonify({"erro": f"O Fracttal não achou a OS {numero}: confira o número no Radar."}), 404
     linhas = [osg.linha_da_nota(d) for d in pendentes]

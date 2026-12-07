@@ -389,8 +389,11 @@ Segurança · HSEQ tem programador próprio e não muda).
   De ponta a ponta (06/12/2026), na cópia de prova com o Radar real só lido, `NEXUS_SSO_GRAVA=1` e `NEXUS_DADOS` de
   rascunho (antes da conta da empresa): CPF fictício liberado pelo mural, o link a 375 px (APR com assinatura, EPI, RDO com foto), o mural e a
   gaveta no computador e nos dois temas, o prazo, e o Levar à nota sem sessão do Fracttal (401 com o caminho do login).
-  **Falta a prova do Levar à nota no Fracttal de verdade**: precisa de uma OS de zeladoria de teste no Radar ligada a
-  uma OS do TESTE - PA, lendo a nota de volta.
+  **Levar à nota provado no Fracttal de verdade em 07/12/2026** (OS 21613 do TESTE - PA, aberta para a prova e cancelada
+  depois; a OS do Radar falso ligada a ela): foram o 01/12 (APR e RDO) e o 03/12 (justificado), o 02/12 (só APR) ficou,
+  a nota de abertura se manteve e o 2º clique levou 0. A leitura da OS pelo nº é REST, sem credencial no PC: na cópia
+  ela foi trocada pela leitura com a sessão de quem entrou. Essa leitura recusada (a cota da empresa) dava erro 500; hoje
+  é 502 com a frase "Tente de novo" e nada gravado.
 
 ## Como entregar (quem programa a Zeladoria)
 

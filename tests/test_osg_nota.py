@@ -73,6 +73,19 @@ def test_os_que_o_fracttal_nao_acha(fracttal, logado, monkeypatch):
     assert r.status_code == 404 and fracttal.levadas == []
 
 
+def test_leitura_da_os_que_falha_vira_frase_e_nao_500(fracttal, logado, monkeypatch):
+    """Prova no Fracttal de verdade de 07/12/2026 (OS 21613 do TESTE - PA): a leitura da OS pelo nº (REST) recusada,
+    "sem a credencial" na cópia e "Recusado" pela cota da empresa no servidor, saía como erro 500 em HTML."""
+    from nexus.campo.fracttal import Recusado
+
+    def recusa(folio):
+        raise Recusado("a cota do Fracttal")
+    monkeypatch.setattr(os_equipe, "ler_os", recusa)
+    r = logado.post(URL, headers=MESMO, json={"numero": "15872"})
+    assert r.status_code == 502 and "Tente de novo" in r.get_json()["erro"]
+    assert fracttal.levadas == [] and _notas(fracttal) == []
+
+
 def test_pedido_de_outro_site_e_quem_nao_tem_o_mural(fracttal, logado, setores):
     r = logado.post(URL, headers={"Origin": "https://malicioso.test"}, json={"numero": "15872"})
     assert r.status_code == 403
