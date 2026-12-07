@@ -1483,7 +1483,7 @@ def test_o_salvar_da_base_passa_a_usina_pronta_a_valer_pelo_nexus_sozinho(cli, c
     _monta_itaja(cfg, banco)
     assert _marca(banco) == {CH_USINA: 0, CH1: 0, CH2: 0}
     j = _salvar_base(cli, cfg, banco, ITAJA)
-    assert j["ok"] and "Vale pelo Nexus na Sala de controle" in j["aviso"] and j["pendentes"] == [], j
+    assert j["ok"] and "Vale na Sala de controle" in j["aviso"] and j["pendentes"] == [], j
     assert _marca(banco) == {CH_USINA: 1, CH1: 1, CH2: 1}
     assert {E.chave_efetiva(x) for x in _livro(banco)["visao"]} == {CH_USINA, CH1, CH2}
     assert all(c["substitui_aba"] for c in j["editor"]["chaves"])           # a tela recebe o estado novo
@@ -1498,7 +1498,7 @@ def test_a_usina_com_diferenca_fora_da_regra_segue_com_a_aba_e_o_aviso_diz_por_q
     _poe_aba(banco, _aba_itaja_1_segura())
     _monta_itaja(cfg, banco)
     j = _salvar_base(cli, cfg, banco, ITAJA)
-    assert j["ok"] and "ainda vale pela aba Equipamentos na Sala de controle" in j["aviso"], j
+    assert j["ok"] and "Difere da aba antiga em:" in j["aviso"], j           # 07/12/2026: a Sala lê só o Nexus
     assert any("INVERSOR05 (Inversor 1.5) está na aba e não no Nexus" in m for m in j["pendentes"])
     assert _marca(banco) == {CH_USINA: 0, CH1: 0, CH2: 0}
 

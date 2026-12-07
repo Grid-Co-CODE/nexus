@@ -5,7 +5,7 @@
    cadastro está logo abaixo, na tabela dos inversores, que ganha a coluna "Na fonte" com o que estes cartões dizem, e
    dois rascunhos da mesma usina na mesma página brigariam pelo selo. O "Ligar a…" decide o par na tela da plataforma,
    numa janela por cima. #}
-<div class="dpx dpx--embutido" id="dpx" data-cartoes-url="{{ url_for('torre_base.equipamentos_fontes', usina=u.id) }}">
+<div class="dpx dpx--embutido" id="dpx" data-cartoes-url="{{ url_for('torre_base.equipamentos_fontes', usina=u.id) }}" data-usina="{{ u.nome }}">
   <div class="dpx-topo">
     <span class="dpx-lido mudo" data-dpx-lido></span>
     <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-dpx-reler><i class="ph ph-arrows-clockwise" aria-hidden="true"></i> Ler de novo</button>

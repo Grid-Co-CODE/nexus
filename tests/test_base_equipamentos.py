@@ -301,7 +301,9 @@ def test_a_tela_mostra_a_lista_e_os_dois_passos_sem_fracttal_e_sem_ligar_nada_so
     html = cli.get("/t/base/equipamentos?usina=1").get_data(as_text=True)
     for passo in ('id="passo-chave"', 'id="passo-estrutura"', 'id="eq-dados"'):
         assert passo in html
-    assert 'id="passo-fracttal"' not in html and "ativos_url" not in html.split('id="eq-dados"')[0]
+    # o Fracttal voltou em 07/12/2026 dentro de Fontes de dados (o ativo ligado, desligar e ligar outro, pelos nomes das
+    # Ligações já lidos, sem a leitura dos 22 mil ativos que tirou o passo em 10/2026)
+    assert 'id="passo-fracttal"' in html.split('id="fontes"')[1] and "ativos_url" not in html.split('id="eq-dados"')[0]
     # a tabela nas colunas da aba Equipamentos, e o editor não pede os ativos do Fracttal. O editor mora em
     # static/cadastro-equipamentos.js desde 08/11/2026 (saiu de dentro do HTML, sem mudar): a página o carrega
     from pathlib import Path
@@ -539,7 +541,7 @@ def test_a_tela_mostra_a_comparacao_e_o_salvar_devolve_a_nova(cli, banco):
                              "equipamento_supervisorio": f"INVERSOR0{n}", "potencia_kwp": 250, "strings_esperadas_qtd": 20}
                             for n in (1, 2)]}
     j = cli.post("/t/base/equipamentos/salvar", json=corpo, headers=JSON_).get_json()
-    assert j["ok"] and "Vale pelo Nexus na Sala de controle" in j["aviso"]
+    assert j["ok"] and "Vale na Sala de controle" in j["aviso"]          # 07/12/2026: a Sala lê só o Nexus
     c = j["comparacao"][str(ch["supervisorio_id"])]
     assert any("linha da usina" in t for t in c["dif"])           # a UFV fica na "Brodowski" na aba
     assert not any("INVERSOR0" in t for t in c["dif"])              # os dois inversores agora batem
@@ -571,7 +573,7 @@ def test_o_salvar_avisa_quando_a_chave_salva_segue_com_a_aba(cli, banco):
     assert j["aviso"].startswith("Salvo: ")
     # desde 24/11/2026 o Salvar confere sozinho se a usina pode valer pelo Nexus: aqui não pode (a "Brodowski 2 (91)" tem
     # inversores na aba e nenhum no Nexus), e o aviso diz o porquê
-    assert ("ainda vale pela aba Equipamentos na Sala de controle" in j["aviso"] and "porque:" in j["aviso"]
+    assert ("Vale na Sala de controle" in j["aviso"] and "Difere da aba antiga em:" in j["aviso"]
             and j["pendentes"])
     # marcada, o mesmo Salvar não avisa mais
     ed = j["editor"]

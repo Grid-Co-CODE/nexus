@@ -62,6 +62,9 @@
     marcar(id);
     if (empurrar) history.pushState({eqUsina: id}, "", href);
     rodarScripts(doc);
+    // os campos digitáveis do painel novo (a fonte e o Fracttal, lista-sugestoes.js): depois que o editor rodar, que é
+    // quem troca a lista das fontes pelos textos
+    setTimeout(function () { if (window.listaSugestoesReligar) window.listaSugestoesReligar(painel); }, 0);
     // o filtro da lista põe a busca e os filtros de agora nos formulários novos do painel
     var q = document.getElementById("eq-q");
     if (q) q.dispatchEvent(new Event("input", {bubbles: true}));
@@ -74,7 +77,7 @@
     return true;
   }
   function abrir(href, empurrar, rolar) {
-    var meu = ++pedido;
+    var meu = ++pedido, fim = window.eqCarregando ? window.eqCarregando("Abrindo a usina…") : function () {};
     painel.setAttribute("aria-busy", "true");
     painel.classList.add("eq-painel--abrindo");
     return fetch(href, {credentials: "same-origin", headers: {"X-Requested-With": "fetch"}})
@@ -90,6 +93,7 @@
       })
       .catch(function () { if (meu === pedido) location.href = href; })
       .then(function () {
+        fim();
         if (meu !== pedido) return;
         painel.removeAttribute("aria-busy");
         painel.classList.remove("eq-painel--abrindo");

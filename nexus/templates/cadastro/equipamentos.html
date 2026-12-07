@@ -28,6 +28,8 @@
 {% macro mantem() %}{% for k, v in volta.items() %}{% if v is string %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% else %}{% for x in v %}<input type="hidden" name="{{ k }}" value="{{ x }}">{% endfor %}{% endif %}{% endfor %}{% endmacro %}
 <link rel="stylesheet" href="{{ url_for('static', filename='cadastro.css') }}">
 <div class="eq-pagina">
+{# a faixa de carregamento (07/12/2026, Levi: "Sinto falta de uma barra de carregamento justificando a demora"): eq-carregando.js #}
+<div class="eq-carregando" id="eq-carregando" role="status" aria-live="polite" hidden><i aria-hidden="true"></i><span class="eq-carregando-texto"></span></div>
 <p class="gc-eyebrow">Base · Metas e equipamentos</p>
 <div class="cad-topo">
   <div>
@@ -55,7 +57,7 @@
       {{ mantem() }}
       <button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit"{% if not pode_gravar or not auto.n_chaves %} disabled{% endif %} title="{{ auto.ja_ligadas }} chave(s) da aba já ligada(s)"><i class="ph ph-link"></i> {% if auto.n_chaves %}Ligar pela aba ({{ auto.n_chaves }}){% else %}Ligar pela aba{% endif %}</button>
     </form>
-    <a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ url_for('torre_base.equipamentos', reler=1, usina=painel.usina.id if painel else None, **volta) }}"><i class="ph ph-arrows-clockwise"></i> Ler de novo</a>
+    <a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ url_for('torre_base.equipamentos', reler=1, usina=painel.usina.id if painel else None, **volta) }}" data-carregando="Lendo de novo a estrutura, a aba e as fontes (leva alguns segundos)…"><i class="ph ph-arrows-clockwise"></i> Ler de novo</a>
   </div>
 </div>
 
@@ -206,20 +208,53 @@
       <div class="eq-corpo">
         {% if dp.erro %}<p class="eq-vazio">Sem leitura do de-para da plataforma: {{ dp.erro }}.</p>
         {% elif painel.fontes_livres %}
-        <form method="post" action="{{ url_for('torre_base.equipamentos_chave') }}" class="eq-form eq-guarda eq-fonte-ligar">
+        {# a fonte digitável (07/12/2026, Levi: "Em escolha a fonte, quero que seja digitável para filtrar, TUDO O QUE TEM
+           LISTA COMO FILTRO TEM QUE SER DIGITÁVEL"): o campo filtra a lista (lista-sugestoes.js) e o Ligar manda a chave
+           da fonte escolhida (`data-fonte-mapa`, texto → chave); texto fora da lista não grava #}
+        {% set sug = painel.fontes_livres[0] if painel.fontes_livres[0].sugerida else none %}
+        <form method="post" action="{{ url_for('torre_base.equipamentos_chave') }}" class="eq-form eq-guarda eq-fonte-ligar" data-carregando="Ligando a fonte à usina…">
           <input type="hidden" name="usina" value="{{ u.id }}"><input type="hidden" name="acao" value="ligar">{{ mantem() }}
+          <input type="hidden" name="chave_nova" value="{{ sug.chave if sug else '' }}">
           <label class="gc-rotulo" for="eq-fonte">Ligar uma fonte a esta usina</label>
           <div class="eq-form-linha">
-            <select id="eq-fonte" name="chave_nova" class="gc-campo"{% if not pode_gravar %} disabled{% endif %}>
-              {% set sug = painel.fontes_livres[0] if painel.fontes_livres[0].sugerida else none %}
-              {% if not sug %}<option value="">Escolha a fonte…</option>{% endif %}
-              {% for f in painel.fontes_livres %}<option value="{{ f.chave }}"{% if f.sugerida %} selected{% endif %}>{{ f.fonte }} · {{ f.chave }}{% if f.sugerida %} (parecida com esta usina){% endif %}</option>{% endfor %}
-            </select>
+            <input id="eq-fonte" type="text" class="gc-campo eq-campo-largo" data-lista="eq-fontes-livres" autocomplete="off"
+                   placeholder="Digite a fonte ou a chave" value="{{ (sug.fonte ~ ' · ' ~ sug.chave) if sug else '' }}"{% if not pode_gravar %} disabled{% endif %}>
             <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit"{% if not pode_gravar %} disabled{% endif %}><i class="ph ph-link"></i> Ligar</button>
           </div>
+          {% if sug %}<p class="gc-ajuda">Já vem a mais parecida com esta usina.</p>{% endif %}
+          {# as fontes [{fonte, chave, ...}]: o cadastro-equipamentos.js troca pelos textos "fonte · chave" da lista #}
+          <script type="application/json" id="eq-fontes-livres">{{ painel.fontes_livres|tojson }}</script>
         </form>
         {% endif %}
         {% if painel.fontes %}{% include "cadastro/_depara_painel.html" %}{% endif %}
+        {# o Fracttal da usina (07/12/2026, Levi: "esses problemas de nome no fractal não tem o que fazer, só façamos as
+           ligações e aceitemos, tem que ter na parte da fonte de dados a ligação com o fractal para se caso eu vá editar
+           algo"): o ativo do Fracttal ligado (o nome que as OS usam), desligar e ligar outro. A mesma decisão das Ligações
+           entre bases (rota /equipamentos/fracttal) #}
+        <div class="eq-fracttal" id="passo-fracttal">
+          <h3 class="eq-sub">Fracttal {% if u.fracttal %}<span class="cad-chip cad-chip--operacao">ligado</span>{% else %}<span class="cad-chip cad-chip--alerta">falta</span>{% endif %}</h3>
+          {% for f in u.fracttal %}
+          <div class="eq-ligado">
+            <span class="gc-dado">{{ f.chave }}</span>{% if f.como %}<span class="mudo">ligado por {{ f.como }}</span>{% endif %}
+            <form method="post" action="{{ url_for('torre_base.equipamentos_fracttal') }}" class="eq-form-inline eq-guarda" data-carregando="Desligando o Fracttal…"
+                  data-confirmar="Desligar “{{ f.chave }}” desta usina? As OS desse ativo deixam de chegar aqui.">
+              <input type="hidden" name="usina" value="{{ u.id }}"><input type="hidden" name="acao" value="desligar"><input type="hidden" name="chave" value="{{ f.chave }}">{{ mantem() }}
+              <button class="gc-btn gc-btn--ui gc-btn--fantasma" type="submit"{% if not fr_lido or not pode_gravar %} disabled{% endif %}><i class="ph ph-link-break"></i> Desligar</button>
+            </form>
+          </div>
+          {% else %}<p class="eq-vazio">Nenhum ativo do Fracttal ligado: as OS do Fracttal não chegam a esta usina.</p>{% endfor %}
+          <form method="post" action="{{ url_for('torre_base.equipamentos_fracttal') }}" class="eq-form eq-guarda" data-carregando="Ligando o Fracttal…">
+            <input type="hidden" name="usina" value="{{ u.id }}"><input type="hidden" name="acao" value="ligar">{{ mantem() }}
+            <label class="gc-rotulo" for="eq-fr">{{ 'Ligar outro nome do Fracttal' if u.fracttal else 'Ligar o nome do Fracttal' }}</label>
+            <div class="eq-form-linha">
+              <input id="eq-fr" name="chave" type="text" class="gc-campo eq-campo-largo" data-lista="eq-fr-nomes" autocomplete="off" required
+                     placeholder="Digite o nome do ativo no Fracttal"{% if not fr_lido or not pode_gravar %} disabled{% endif %}>
+              <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit"{% if not fr_lido or not pode_gravar %} disabled{% endif %}><i class="ph ph-link"></i> Ligar</button>
+            </div>
+            {% if not fr_lido %}<p class="gc-ajuda">As bases ainda não foram lidas: em Governança de dados › Ligações, use "Ler as bases de novo".</p>{% endif %}
+          </form>
+          <script type="application/json" id="eq-fr-nomes">{{ fr_nomes|tojson }}</script>
+        </div>
       </div>
     </section>
 
@@ -314,6 +349,8 @@
 <script src="{{ url_for('static', filename='cadastro-equipamentos.js') }}"></script>
 {% if painel and painel.fontes %}<script src="{{ url_for('static', filename='cadastro-depara.js') }}"></script>{% endif %}
 {# a usina abre embaixo sem recarregar (30/11/2026): troca o painel e roda de novo os dois scripts dele #}
+<script src="{{ url_for('static', filename='eq-carregando.js') }}"></script>
+<script src="{{ url_for('static', filename='lista-sugestoes.js') }}"></script>
 <script src="{{ url_for('static', filename='cadastro-equipamentos-abrir.js') }}"></script>
 <script src="{{ url_for('static', filename='cadastro-equipamentos-resolver.js') }}"></script>
 {% endblock %}

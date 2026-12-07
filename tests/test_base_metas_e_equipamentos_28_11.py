@@ -53,7 +53,7 @@ def test_os_motivos_viram_temas_com_uma_acao_e_o_numero_de_cada_usina():
     assert "trocado" not in kw["Diamantino"]
     assert [(u["id"], u["titulo"], u["detalhe"]) for u in temas["chave"]["usinas"]] == [
         (128, "Segredo", "Aba antiga: “Segredo 1.2 (643)”, “Segredo 1.3 (643)”")]
-    assert temas["Nome no Fracttal"]["usinas"][0]["detalhe"] == "Fracttal: “RenoGrid - Nobres 1 - CE” · Aba antiga: “RenoGrid - Nobres 1 - MT”"
+    assert "Nome no Fracttal" not in temas                        # 07/12/2026: o nome do Fracttal é aceito
     # a Taguaí: as duas chaves numa linha só, e o "vale por inteiro ou nada" (a consequência) sai
     (tg,) = temas["Nome de exibição"]["usinas"]
     assert tg["detalhe"] == ("Equipamentos do Nexus: “Taguaí” · Aba antiga: “Taguaí 1 (173)”; "

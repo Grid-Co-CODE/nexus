@@ -134,7 +134,9 @@
   }
   function abrir(c) { campo = c; desenhar(); }
 
-  document.querySelectorAll("input[data-lista]").forEach(function (c) {
+  function ligar(c) {
+    if (c.__listaLigada) return;
+    c.__listaLigada = true;
     c.setAttribute("role", "combobox");
     c.setAttribute("aria-autocomplete", "list");
     c.setAttribute("aria-controls", MENU_ID);
@@ -151,7 +153,15 @@
       else if (ev.key === "Enter" && ativo >= 0) { ev.preventDefault(); itens[ativo].dispatchEvent(new MouseEvent("mousedown")); }
       else if (ev.key === "Escape") { ev.preventDefault(); fechar(); }
     });
-  });
+  }
+  document.querySelectorAll("input[data-lista]").forEach(ligar);
+  // a parte da página que troca sem recarregar (07/12/2026, o painel da usina em Base › Metas e equipamentos): liga os
+  // campos novos e esquece as listas guardadas (a lista de outra usina não vale para esta)
+  raiz.listaSugestoesReligar = function (de) {
+    cache = {};
+    fechar();
+    (de || document).querySelectorAll("input[data-lista]").forEach(ligar);
+  };
   window.addEventListener("resize", posicionar);
   document.addEventListener("scroll", function () { if (campo) posicionar(); }, true);
 })(typeof window !== "undefined" ? window : globalThis);

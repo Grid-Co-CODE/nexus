@@ -50,6 +50,21 @@
       if (pergunta && !window.confirm(pergunta)) { e.preventDefault(); }
     });
   });
+  // a fonte digitável de Fontes de dados (07/12/2026): o texto "fonte · chave" escolhido na lista vira a chave que o Ligar
+  // manda; texto que não é da lista não grava (uma chave digitada errada viraria uma chave nova da usina)
+  var fonteCampo = document.getElementById('eq-fonte'), fontesEl = document.getElementById('eq-fontes-livres');
+  if (fonteCampo && fontesEl && !fonteCampo.hasAttribute('data-ligado')) {
+    fonteCampo.setAttribute('data-ligado', '1');
+    var fontes = JSON.parse(fontesEl.textContent || '[]'), mapa = {};
+    fontes.forEach(function (f) { mapa[f.fonte + ' · ' + f.chave] = f.chave; });
+    fontesEl.textContent = JSON.stringify(Object.keys(mapa));
+    var formF = fonteCampo.form, oculto = formF.querySelector('input[name="chave_nova"]');
+    formF.addEventListener('submit', function (e) {
+      var ch = mapa[fonteCampo.value.trim()];
+      if (!ch) { e.preventDefault(); e.stopImmediatePropagation(); avisar('Escolha a fonte na lista (digite para filtrar): nada foi gravado.', false); return; }
+      oculto.value = ch;
+    }, true);
+  }
   var novaChave = document.querySelector('.eq-chave-nova'), selChave = document.getElementById('eq-chave');
   if (novaChave && selChave) {
     novaChave.addEventListener('input', function () { if (novaChave.value.trim()) selChave.value = ''; });
@@ -547,11 +562,34 @@
       var resto = c.potencia_kwp - dela.reduce(function (t, i) { return t + (i.potencia_kwp || 0); }, 0);
       if (vaz.length && resto > 0) vaz.forEach(function (i) { i.potencia_kwp = Math.round(resto / vaz.length * 1000) / 1000; ni++; });
     });
+    if (nc || ni) {
+      desenhar();
+      avisar('kWp preenchido em ' + nc + ' cabine(s) e ' + ni + ' inversor(es). Confira e salve.', true);
+      return;
+    }
+    // sem kWp vazio, redistribui pelas STRINGS (07/12/2026, Levi, na Boa Esperança do Sul: "mudei as strings botei para
+    // redistribuir e não desitriubuiu poha nenhuma"): em cada cabine (e nos inversores sem cabine), o total de hoje dos
+    // inversores dela fica o mesmo e se reparte na proporção das strings de cada um. Só o grupo em que todo inversor tem
+    // strings; o que não muda não conta. É rascunho: o Salvar grava
+    var grupos = {}, rd = 0;
+    st.inversores.forEach(function (x) { (grupos[x.cabine || '_'] = grupos[x.cabine || '_'] || []).push(x); });
+    Object.keys(grupos).forEach(function (k) {
+      var g = grupos[k];
+      if (g.some(function (x) { return !(x.strings_esperadas_qtd > 0) || x.potencia_kwp == null; })) return;
+      var tot = g.reduce(function (t, x) { return t + (+x.potencia_kwp || 0); }, 0);
+      var ns = g.reduce(function (t, x) { return t + (+x.strings_esperadas_qtd); }, 0);
+      if (!(tot > 0) || !ns) return;
+      g.forEach(function (x) {
+        var v = Math.round(tot * x.strings_esperadas_qtd / ns * 1000) / 1000;
+        if (Math.abs((+x.potencia_kwp || 0) - v) >= 0.001) { x.potencia_kwp = v; rd++; }
+      });
+    });
     desenhar();
-    avisar(nc || ni ? 'kWp preenchido em ' + nc + ' cabine(s) e ' + ni + ' inversor(es). Confira e salve.' : 'Nada para distribuir: não há kWp vazio com base para calcular.', !!(nc || ni));
+    avisar(rd ? 'kWp redistribuído pelas strings em ' + rd + ' inversor(es), com o mesmo total em cada cabine. Confira e salve.'
+              : 'Nada para redistribuir: o kWp de cada inversor já está na proporção das strings (e não há kWp vazio).', !!rd);
   }
   function salvar(botao) {
-    var alerta = false;
+    var alerta = false, fim = window.eqCarregando ? window.eqCarregando('Salvando a estrutura no banco…') : function () {};
     var corpo = {usina_id: D.usina_id, selo: D.selo, chaves: st.chaves, cabines: st.cabines, inversores: st.inversores};
     var estrutura = JSON.stringify(st) !== base, ligacoes = pedidosLiga();
     botao.disabled = true;
@@ -586,7 +624,8 @@
           avisar((aviso ? aviso + ' ' : '') + 'A ligação não foi gravada na plataforma: ' + ex.message + '. O que você escolheu continua aqui: tente o Salvar de novo.', false);
         });
       })
-      .catch(function () { botao.disabled = false; avisar('Sem conexão: nada foi gravado.', false); });
+      .catch(function () { botao.disabled = false; avisar('Sem conexão: nada foi gravado.', false); })
+      .then(fim);
   }
   raiz.addEventListener('click', function (e) {
     var b = e.target.closest('[data-acao]'); if (!b || b.disabled) return;

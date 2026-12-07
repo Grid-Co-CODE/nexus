@@ -58,7 +58,7 @@ def test_o_setor_performance_abre_e_o_salvar_dele_vale_na_sala(app_dp, cfg, banc
     _monta_itaja(cfg, banco)
     assert _marca(banco) == {CH_USINA: 0, CH1: 0, CH2: 0}
     j = _salvar_base(c, cfg, banco, ITAJA)
-    assert j["ok"] and "Vale pelo Nexus na Sala de controle" in j["aviso"], j
+    assert j["ok"] and "Vale na Sala de controle" in j["aviso"], j
     assert _marca(banco) == {CH_USINA: 1, CH1: 1, CH2: 1}
 
 

@@ -593,6 +593,31 @@ Essa é a regra."
     ("API PV › “Aruanã”"); sem a leitura das fontes, cinza (confirma pelo que sabe). O do **Fracttal**: a UF do fim do
     nome contra a do Registro mestre;
   - **fora** (a UF trocada no Fracttal: o conserto é lá, sem botão) e **abrir** (outras diferenças: abre a usina embaixo).
+- **A rodada de 07/12/2026** (Levi, com os prints da Boa Esperança do Sul e da Aruanã):
+  - **Distribuir potência pelas strings**: sem kWp vazio, o botão redistribui em cada cabine (e nos inversores sem
+    cabine) o total de HOJE dos inversores dela na proporção das strings ("mudei as strings botei para redistribuir e não
+    distribuiu"). Só o grupo em que todo inversor tem strings e kWp; é rascunho (o Salvar grava). Com kWp vazio, segue o
+    de antes (preenche o vazio pela cabine/usina);
+  - **a faixa de carregamento** (`static/eq-carregando.js`, "Sinto falta de uma barra de carregamento justificando a
+    demora"): no alto, o que acontece e os segundos a partir de 2 s; acende no abrir a usina, no Salvar, no Resolver, em
+    todo formulário POST (`data-carregando` diz o texto) e no "Ler de novo"; com o movimento reduzido do Windows, não anda;
+  - **a fonte digitável** ("TUDO O QUE TEM LISTA COMO FILTRO TEM QUE SER DIGITÁVEL"): "Ligar uma fonte a esta usina" é um
+    campo com o `lista-sugestoes.js`; o texto "fonte · chave" escolhido vira a chave no oculto `chave_nova`; texto fora da
+    lista não grava (viraria uma chave nova). O `lista-sugestoes.js` ganhou `listaSugestoesReligar(raiz)`, que o
+    `cadastro-equipamentos-abrir.js` chama quando o painel troca sem recarregar;
+  - **o nome do Fracttal ACEITO** ("esses problemas de nome no fractal não tem o que fazer, só façamos as ligações e
+    aceitemos"): o tema saiu do "Conferir no Nexus"; e o **bloco Fracttal** voltou dentro de Fontes de dados (o ativo
+    ligado, Desligar e o campo digitável para ligar outro, pelos nomes das Ligações já lidos; rota `/equipamentos/fracttal`).
+    O passo antigo (até 10/2026) lia os 22 mil ativos ao abrir: este não lê nada além do `de_para_atual.json`;
+  - **as diferenças juntas numa frase** ("Nome no Fracttal: ... no Nexus; Potência da usina (kWp): ... no Nexus")
+    viram uma por vez: juntas, o Fracttal engolia a potência (a Lyon I, a Monte Aprazível, a Nova Iguaçu, a Pacaembu e a
+    Rondonópolis, as usinas novas do Registro);
+  - **a janela "Ligar a..."** leva a usina aberta (`data-usina` do `#dpx` → `?usina=` na rota da janela → `usina=` no
+    `/admin/de-para` da plataforma, que põe o nome na busca da lista e escolhe a usina quando o nome é de UMA usina do
+    cadastro; a lista ocupa a altura da janela) — "aparece uma janela pequena onde não tem nem o nome da UFV filtrado";
+  - **o aviso do Salvar** deixou de dizer "ainda vale pela aba Equipamentos na Sala" (falso desde 29/11/2026: a plataforma
+    lê só o Nexus): diz "Vale na Sala de controle..." e, com diferença da aba antiga, "Difere da aba antiga em: ...".
+  Prova: `tests/test_base_metas_equipamentos_07_12.py` (com a conta da redistribuição rodando no node).
 - **A usina abre embaixo SEM recarregar (30/11/2026**, Levi: "quando eu clico na usina [...] as pendências somem e
   recarrega a página inteira"): `static/cadastro-equipamentos-abrir.js` pega o clique nos links `data-eq-abrir` (a tabela
   por tema e a lista), pede a mesma página com a usina, troca só o `#usina-aberta` e os botões do alto (`#eq-acoes`), marca

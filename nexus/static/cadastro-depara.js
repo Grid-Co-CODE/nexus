@@ -276,7 +276,9 @@
   function abrirJanela(editar, nome) {
     if (!jan) return;
     $('#dpx-jn-t').textContent = 'Ligar na plataforma' + (nome ? ': ' + nome : '');
-    $('.dpx-janela-moldura', jan).src = jan.getAttribute('data-url') + '?editar=' + encodeURIComponent(editar);
+    // a usina aberta vai junto (07/12/2026): a lista da plataforma já vem filtrada nela, e escolhida quando o nome bate
+    var us = raiz && raiz.getAttribute('data-usina');
+    $('.dpx-janela-moldura', jan).src = jan.getAttribute('data-url') + '?editar=' + encodeURIComponent(editar) + (us ? '&usina=' + encodeURIComponent(us) : '');
     jan.showModal();
   }
   function fecharJanela() {

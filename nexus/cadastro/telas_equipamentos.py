@@ -382,6 +382,7 @@ def contexto(srv, cfg, args) -> dict:
             "painel": painel, "aviso": aviso, "erro_livro": est.get("erro") or "", "livro_velho": est.get("velha", False),
             "erro_aba": aba.get("erro") or "", "aba_lida_em": _hora(aba.get("lido_em")), "fr_lido": fr_lido,
             "sem_token": not cfg.get("GRIDCO_SQL_TOKEN"), "pode_gravar": pode_gravar,
+            "fr_nomes": sorted(fr_nomes, key=E.norm) if aberta else [],
             "n_chave": sum(1 for x in lista if x["resumo"]["chaves"]),
             "n_inversores": sum(1 for x in lista if x["resumo"]["inversores"]),
             "n_strings": sum(x["resumo"]["strings"] for x in lista),
@@ -513,6 +514,14 @@ def temas_da_virada(pendentes: list[dict], est: dict | None = None, ficha: dict 
         motivos = [m for m in u.get("motivos") or [] if m]
         if any(_INTEIRA not in m for m in motivos):
             motivos = [m for m in motivos if _INTEIRA not in m]
+        # duas diferenças da mesma chave numa frase só ("Nome no Fracttal: ... no Nexus; Potência da usina (kWp): ...
+        # no Nexus"): uma por vez. Juntas, o nome do Fracttal engolia a potência (07/12/2026, a Lyon I, a Monte Aprazível e
+        # as outras usinas novas do Registro saíram com "...TO” no Nexus; Potência da usina (kWp): 7205.0 na aba, —”)
+        partes = []
+        for m in motivos:
+            pp = [x.strip() for x in m.split("; ")]
+            partes += pp if len(pp) > 1 and all(_RX_CAMPO.match(x) or _RX_SO.match(x) for x in pp) else [m]
+        motivos = partes
         for m in motivos:
             if (r := _RX_KWP.search(m)):
                 soma, n = _soma_inversores(est, uid)
@@ -547,6 +556,11 @@ def temas_da_virada(pendentes: list[dict], est: dict | None = None, ficha: dict 
                     [(F_EQ, ", ".join(f"“{k}”" for k in nx))] * bool(nx) + [(F_ABA, r.group(1))])})
             elif (r := _RX_CAMPO.match(m)):
                 rotulo = r.group(1).strip()
+                # o nome do Fracttal fica ACEITO (07/12/2026, Levi: "esses problemas de nome no fractal não tem o que fazer,
+                # só façamos as ligações e aceitemos"): a Sala e as OS já usam o do Fracttal; quem quiser trocar o ativo
+                # ligado à usina troca em Fontes de dados (o bloco Fracttal)
+                if rotulo == "Nome no Fracttal":
+                    continue
                 campo = re.sub(r"\s+", " ", re.sub(r"\s*\d+(?:[.,]\d+)*", "", rotulo)).strip() or rotulo
                 if campo not in grupos:
                     grupos[campo], campos_extra[campo] = [], campo
@@ -967,12 +981,13 @@ def _salvar(srv):
                   uid, type(ex).__name__, ex)
     est = E.ler(base, sessao)
     usina = E.da_usina(est, uid)
-    if E.vale_pelo_nexus(est, chaves_aba).get(uid):
-        aviso += (" Vale pelo Nexus na Sala de controle, no tempo real, no gêmeo e nas Ligações: a plataforma pega no "
-                  "próximo minuto.")
-    elif usina["supervisorios"]:
-        aviso += (" Atenção: esta usina ainda vale pela aba Equipamentos na Sala de controle, e não pelo que está salvo "
-                  "aqui" + (", porque: " + "; ".join(pendentes[:3]) if pendentes else "") + ".")
+    # desde 29/11/2026 a plataforma e o gêmeo leem o cadastro só do Nexus (a visão total, de toda usina com chave): o que
+    # se salva aqui vale na Sala de qualquer jeito. O "ainda vale pela aba" deixou de ser verdade (07/12/2026, o Levi o
+    # viu na Boa Esperança do Sul); a diferença com a aba antiga é só para conferir, no "Conferir no Nexus"
+    if usina["supervisorios"]:
+        aviso += " Vale na Sala de controle, no tempo real e no gêmeo: a plataforma pega no próximo minuto."
+        if pendentes:
+            aviso += " Difere da aba antiga em: " + "; ".join(pendentes[:3]) + " (confira em Conferir no Nexus)."
     cmp = E.comparar_usina(usina, info.get(uid), chaves_aba) if chaves_aba is not None else {}
     fora = E.fora_da_aba(usina, cmp)
     return jsonify(ok=True, aviso=aviso, resumo=E.resumo(usina), editor=editor_dados(usina), comparacao=cmp,
@@ -1142,6 +1157,9 @@ def _janela_depara():
     from ..performance import porta
     from ..torres.moldura import _passe, estado_da_porta
     editar = str(request.args.get("editar") or "")
+    # a usina aberta no Nexus (07/12/2026, Levi: "Você clica em ligar a e aparece uma janela pequena onde não tem nem o
+    # nome da UFV filtrado"): a plataforma põe o nome na busca da lista e escolhe a usina quando o nome bate
+    usina = " ".join(str(request.args.get("usina") or "").split())[:120]
     fonte, _, id_ = editar.partition("|")
     estado = estado_da_porta()
     ctx = {"recusa": "", "passe": None, "plataforma": estado["plataforma"]}
@@ -1150,7 +1168,10 @@ def _janela_depara():
     elif not fonte or not id_ or len(editar) > 200:
         ctx["recusa"] = "Diga a fonte e a usina da fonte."
     else:
-        destino = porta.destino_permitido("/admin/de-para?" + urlencode({"janela": "1", "editar": editar}))
+        q = {"janela": "1", "editar": editar}
+        if usina:
+            q["usina"] = usina
+        destino = porta.destino_permitido("/admin/de-para?" + urlencode(q))
         if not destino:
             ctx["recusa"] = "Esse endereço não é uma tela da plataforma."
         else:

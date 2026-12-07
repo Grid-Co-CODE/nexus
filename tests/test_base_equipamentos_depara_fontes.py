@@ -248,8 +248,10 @@ def test_a_fonte_que_nao_chega_em_usina_nenhuma_se_liga_na_usina(app_eq, cli, pl
     html = cli.get("/t/base/equipamentos").get_data(as_text=True)
     assert "Fontes que não chegam em usina nenhuma" in html and "Usina Fantasma (9)" in html
     html = cli.get("/t/base/equipamentos?usina=1").get_data(as_text=True)
-    sel = html.split('id="eq-fonte"')[1].split("</select>")[0]
-    assert 'value="Usina Fantasma (9)"' in sel and 'name="chave_nova"' in html.split('class="eq-form eq-guarda eq-fonte-ligar"')[1]
+    # 07/12/2026: a fonte é digitável (lista-sugestoes.js) e a chave escolhida vai no oculto chave_nova
+    form = html.split('class="eq-form eq-guarda eq-fonte-ligar"')[1].split("</form>")[0]
+    assert 'data-lista="eq-fontes-livres"' in form and 'name="chave_nova"' in form
+    assert '"chave": "Usina Fantasma (9)"' in form
 
 
 def test_a_fonte_mais_parecida_com_a_usina_vem_escolhida():

@@ -72,7 +72,7 @@
       corpo.kwp = campo ? campo.value : "";
     }
     botao.disabled = true;
-    var texto = botao.textContent;
+    var texto = botao.textContent, fim = window.eqCarregando ? window.eqCarregando(acao === "kwp" ? "Salvando o kWp no Registro mestre…" : "Confirmando…") : function () {};
     botao.textContent = acao === "kwp" ? "Salvando…" : "Confirmando…";
     fetch(URL_, {method: "POST", credentials: "same-origin",
                  headers: {"Content-Type": "application/json", "Accept": "application/json"},
@@ -94,7 +94,8 @@
         avisar(painel, e.message, "erro");
         botao.disabled = false;
         botao.textContent = texto;
-      });
+      })
+      .then(fim);
   }
 
   bloco.addEventListener("click", function (ev) {

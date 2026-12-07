@@ -1089,6 +1089,22 @@ details.ace-mais>summary:focus-visible{outline:2px solid var(--foco);outline-off
 .eq-res-card-mot{font-size:12px;line-height:18px;color:var(--tinta-2)}
 .eq-res-acoes{display:flex;gap:8px;flex-wrap:wrap}
 .eq-tema-resolvida>a,.eq-tema-resolvida>.eq-tema-linha{opacity:.55}
+/* a faixa de carregamento (07/12/2026, eq-carregando.js): fixa no alto, o texto e os segundos; a barra só anda sem o
+   "movimento reduzido" do Windows */
+.eq-carregando{position:fixed;left:0;right:0;top:var(--topo, 60px);z-index:80;display:flex;align-items:center;gap:10px;
+  padding:6px max(16px, env(safe-area-inset-right, 0px)) 6px max(16px, env(safe-area-inset-left, 0px));
+  background:var(--superficie);border-bottom:1px solid var(--linha);box-shadow:0 2px 8px rgba(0,0,0,.25);font-size:12.5px;color:var(--tinta)}
+.eq-carregando[hidden]{display:none}
+.eq-carregando>i{flex:none;width:120px;height:4px;border-radius:2px;background:var(--verde);opacity:.85}
+@media (prefers-reduced-motion:no-preference){
+  .eq-carregando>i{background:linear-gradient(90deg,var(--linha) 0,var(--verde) 50%,var(--linha) 100%);background-size:200% 100%;
+    animation:eq-carrega 1.2s linear infinite}
+  @keyframes eq-carrega{from{background-position:100% 0}to{background-position:-100% 0}}
+}
+.eq-campo-largo{min-width:0;flex:1 1 320px;max-width:560px}
+.eq-fracttal{margin-top:16px;padding-top:12px;border-top:1px solid var(--linha);display:flex;flex-direction:column;gap:8px}
+.eq-fracttal .eq-sub{margin:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+.eq-fracttal .eq-ligado{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 /* a usina abrindo embaixo, sem recarregar (cadastro-equipamentos-abrir.js) */
 .eq-painel--abrindo{opacity:.55;pointer-events:none}
 @media (max-width:820px){.eq-temas{table-layout:auto;min-width:640px}}

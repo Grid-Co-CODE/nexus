@@ -85,18 +85,9 @@ def test_a_chave_antiga_mostra_a_chave_do_nexus_ao_lado():
 
 
 def test_o_fracttal_com_a_uf_do_registro_mestre_e_quem_corrige():
-    t = _temas()["Nome no Fracttal"]
-    assert t["quem"] == "Fracttal"
-    pb, rp = sorted(t["usinas"], key=lambda u: u["id"])
-    (l,) = pb["linhas"]
-    assert [(p["fonte"], p["valor"]) for p in l["pares"]] == [
-        ("Fracttal", "“Axis - Ponto Belo 1 - BA”"), ("Aba antiga", "“Axis - Ponto Belo 1 - PE”"), ("Registro mestre", "Ponto Belo/ES")]
-    assert l["nota"] == "a UF do Fracttal (BA) não é a do Registro mestre (ES): corrigir no Fracttal"
-    assert rp["linhas"][0]["nota"] == ""                                # a Rio do Peixe: só o nome novo do Fracttal
-    # sem nenhuma UF trocada, ninguém corrige
-    (s,) = [x for x in T.temas_da_virada([PEND[4]], EST, FICHA) if x["id"] == "Nome no Fracttal"]
-    assert s["quem"] == T.NINGUEM
-
+    """07/12/2026, Levi: "esses problemas de nome no fractal não tem o que fazer, só façamos as ligações e aceitemos": o
+    tema do nome do Fracttal saiu (a troca do ativo fica no bloco Fracttal de Fontes de dados)."""
+    assert not [t for t in T.temas_da_virada(PEND, EST, FICHA) if t["id"] == "Nome no Fracttal"]
 
 def test_o_bloco_nao_repete_a_chave_antiga_e_conta_as_usinas_da_tabela(monkeypatch):
     monkeypatch.setitem(T._VIRADA, "pendentes", {28: ["A chave “ARU100” não vale no lugar da aba porque: a aba "
@@ -194,10 +185,9 @@ def test_o_check_da_chave_antiga_olha_a_fonte():
 
 
 def test_o_fracttal_com_a_uf_trocada_nao_confirma_daqui():
-    pb, rp = sorted(_usina_do("Nome no Fracttal"), key=lambda x: x["id"])
-    assert pb["resolver"]["tipo"] == "fora" and "corrigir no Fracttal" in pb["resolver"]["check"]["texto"]
-    assert rp["resolver"]["tipo"] == "confirmar" and rp["resolver"]["check"]["estado"] == "ok"
-
+    """07/12/2026, Levi: "esses problemas de nome no fractal não tem o que fazer, só façamos as ligações e aceitemos": o
+    tema do nome do Fracttal saiu (a troca do ativo fica no bloco Fracttal de Fontes de dados)."""
+    assert not [t for t in T.temas_da_virada(PEND, EST, FICHA) if t["id"] == "Nome no Fracttal"]
 
 def test_a_confirmacao_tira_a_usina_e_volta_se_a_diferenca_mudar():
     (x,) = _usina_do("chave")
