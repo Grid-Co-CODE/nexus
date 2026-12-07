@@ -76,6 +76,13 @@ TORRE = Torre(
         Tela("conferencia-os", "Conferência de OS",
              "As OS do COS estão com a hora certa no Fracttal, e o que falta para finalizar?",
              "Ronda COS (a Conferência de OS, dentro do Nexus)", do_setor=SID.COS),
+        # 07/12/2026 (sugestão do supervisor, decisão do dono: "uma aba exclusiva somente pra gestão"): a Validação das
+        # normalizações da Ronda COS, na mesma moldura. O card de volta espera até 15 min pela gestão e sai sozinho depois.
+        # SEM do_setor, de propósito: só quem a gestão marca em Base → Acessos a vê (a Ronda COS recusa quem não é GESTAO).
+        # O menu não tem contador: o número que espera fica no topo da própria página.
+        Tela("validacao", "Validação",
+             "Que normalizações esperam a gestão antes de o card de volta ir ao cliente?",
+             "Ronda COS (a Validação das normalizações, dentro do Nexus)"),
         Tela("monitoramento", "Monitoramento",
              "Quanto cada usina com logger ou do SunOP está gerando agora, e como foi a curva do dia?",
              "Andamento da Ronda COS (o kW ao vivo do SCADA Grid e do SunOP, e a curva do dia)", do_setor=SID.COS),
@@ -132,8 +139,8 @@ TORRE = Torre(
 # A ordem do menu (12/11/2026, a reorganização do COS pelo dono): o que se usa no turno (Monitoramento, Passagem de turno,
 # Ronda, Parede), a consulta (Ocorrências) e os indicadores (Mesa, Desempenho, Prazos da R04, Religamentos, Acionamentos).
 # O Acompanhamento segue o 1º: o cartão do COS no Início leva à 1ª tela pronta, e é ele (`test_casca_inicio`).
-_ORDEM_DO_MENU = ("acompanhamento", "console", "monitoramento", "conferencia-os", "turno", "ronda", "eventos", "normalizacoes", "mesa", "desempenho",
-                  "ocorrencias", "religamentos", "acionamentos", "os-abertas")
+_ORDEM_DO_MENU = ("acompanhamento", "console", "monitoramento", "conferencia-os", "validacao", "turno", "ronda", "eventos",
+                  "normalizacoes", "mesa", "desempenho", "ocorrencias", "religamentos", "acionamentos", "os-abertas")
 TORRE.telas.sort(key=lambda t: _ORDEM_DO_MENU.index(t.id) if t.id in _ORDEM_DO_MENU else len(_ORDEM_DO_MENU))
 
 bp = TORRE.criar_blueprint(__name__)
@@ -670,7 +677,7 @@ def usina(codigo: str = ""):
 # ── Console e Conferência de OS: a Ronda COS dentro do Nexus (12/11/2026) ───────────────────────────────────────────
 # O caminho de cada tela no site da Ronda COS. O Console aceita `?registro=` (abre com a ocorrência), como o link
 # "abrir na Ronda COS" das outras telas.
-CAMINHO_NA_RONDA = {"console": "/console", "conferencia-os": "/conferencia-os"}
+CAMINHO_NA_RONDA = {"console": "/console", "conferencia-os": "/conferencia-os", "validacao": "/validacao"}
 
 
 def _moldura_da_ronda(tela_id: str):
@@ -697,6 +704,12 @@ def console():
 def conferencia_os():
     """Conferência de OS: a da Ronda COS, dentro do Nexus (12/11/2026)."""
     return _moldura_da_ronda("conferencia-os")
+
+
+@bp.route("/validacao")
+def validacao():
+    """Validação das normalizações: a da Ronda COS, dentro do Nexus (07/12/2026). Só da gestão, lá e aqui."""
+    return _moldura_da_ronda("validacao")
 
 
 # ── Monitoramento (09/11/2026) ───────────────────────────────────────────────────────────────────────────────────────
