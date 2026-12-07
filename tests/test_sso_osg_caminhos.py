@@ -53,3 +53,63 @@ def test_rascunho_nao_volta_depois_do_envio():
         assert primeira.startswith("if (form.dataset.enviado) return;"), primeira
     sucessos = re.findall(r"if \(resp\.ok\) \{ (.+?);", fonte)
     assert len(sucessos) == 4 and all(x == 'form.dataset.enviado = "1"' for x in sucessos), sucessos
+
+
+def _vivo(casos: list) -> list:
+    """Roda a `rascunhoVivo` do osg.js no node para cada (tipo, data, rascunho, dia, hoje do aparelho, agora ISO)."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("sem node nesta máquina")
+    fonte = JS.read_text(encoding="utf-8")
+    m = re.search(r"function rascunhoVivo\(.*?\n  \}", fonte, re.S)
+    assert m, "a regra do rascunho vivo é uma função só"
+    prog = (m.group(0) + "\nvar casos = " + json.dumps(casos) + ";\nconsole.log(JSON.stringify(casos.map(function (c) {"
+            " return rascunhoVivo(c[0], c[1], c[2], c[3], c[4], Date.parse(c[5])); })));")
+    return json.loads(subprocess.run([node, "-e", prog], capture_output=True, text=True, check=True).stdout)
+
+
+def test_rascunho_vivo_so_o_que_ainda_se_manda():
+    """A revisão final de 06/12/2026: a APR aberta 07/12 às 23:50 sem sinal ficava guardada, mas depois de recarregar a
+    página não havia onde tocar para continuar (a janela de 36 h inútil), e o rascunho de dia já feito ou fora da janela
+    deixava a faixa "formulário guardado" para sempre. O rascunho vivo ganha um Continuar; o morto sai."""
+    dia = {"hoje": "2026-12-08", "os": {"aberta": True}, "liberadas": ["2026-12-03"], "rdo_abertos": ["2026-12-05"],
+           "apr_hoje": False, "rdo_hoje": False, "justificado_hoje": False,
+           "dias": [{"data": "2026-12-07", "apr": 0, "motivo": None, "util": True},
+                    {"data": "2026-12-05", "apr": 1, "motivo": None, "util": True},
+                    {"data": "2026-12-04", "apr": 0, "motivo": "chuva", "util": True},
+                    {"data": "2026-12-03", "apr": 0, "motivo": None, "util": True},
+                    {"data": "2026-12-02", "apr": 0, "motivo": None, "util": True}]}
+    aberta = {"aberta_em": "2026-12-08T02:50:00Z"}                       # 07/12 às 23:50 em Brasília
+    agora = "2026-12-08T12:00:00Z"                                       # 08/12 às 09:00
+    casos = [
+        ["apr", "2026-12-07", aberta, dia, "2026-12-08", agora],         # dentro das 36 h: vivo
+        ["apr", "2026-12-07", aberta, dia, "2026-12-08", "2026-12-09T15:00:00Z"],   # passou das 36 h: morto
+        ["apr", "2026-12-03", {"aberta_em": "2026-12-08T11:00:00Z"}, dia, "2026-12-08", agora],  # liberada: vivo
+        ["apr", "2026-12-05", aberta, dia, "2026-12-08", agora],         # o dia já tem APR (o colega mandou): morto
+        ["apr", "2026-12-08", aberta, dia, "2026-12-08", agora],         # hoje: vivo
+        ["epi", "2026-12-07", {}, dia, "2026-12-08", agora],             # EPI de ontem: morto
+        ["epi", "2026-12-08", {}, dia, "2026-12-08", agora],             # EPI de hoje: vivo
+        ["rdo", "2026-12-05", {}, dia, "2026-12-08", agora],             # RDO que o servidor ainda aceita: vivo
+        ["rdo", "2026-12-02", {}, dia, "2026-12-08", agora],             # sem APR no dia: morto
+        ["just", "2026-12-02", {}, dia, "2026-12-08", agora],            # dia útil vazio dentro de 7 dias: vivo
+        ["just", "2026-12-04", {}, dia, "2026-12-08", agora],            # já justificado: morto
+        ["just", "2026-11-28", {}, dia, "2026-12-08", agora],            # fora dos 7 dias: morto
+    ]
+    assert _vivo(casos) == [True, False, True, False, True, False, True, True, False, True, False, False]
+    fechada = dict(dia, os={"aberta": False})
+    assert _vivo([["apr", "2026-12-08", aberta, fechada, "2026-12-08", agora]]) == [False]   # OS fechada: morto
+
+
+def test_o_link_continua_o_rascunho_e_nao_fica_velho():
+    """O resto da revisão final, no fonte (sem DOM nos testes do osg.js; o efeito se prova no navegador): o rascunho
+    vivo ganha um Continuar e o morto é apagado; o dia justificado ainda oferece a APR (a chuva parou e a equipe
+    trabalhou: o servidor aceita); a página parada há mais de 10 min relê o dia antes de abrir um formulário (a aba
+    aberta que virou a meia-noite mandava a APR com a data de ontem); e o Sair deste celular apaga os rascunhos (nomes
+    e assinaturas num celular dividido)."""
+    fonte = JS.read_text(encoding="utf-8")
+    assert "rascunhoVivo(" in fonte.split("function desenharDia")[1].split("function passo")[0]
+    assert 'data-acao="continuar"' in fonte
+    assert "Houve trabalho afinal?" in fonte
+    assert "visibilitychange" in fonte and "VELHA_MS" in fonte
+    sair = fonte[fonte.index('a === "sair"'):][:300]
+    assert "rascunhos().forEach" in sair

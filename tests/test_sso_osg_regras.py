@@ -194,6 +194,30 @@ def test_dia_vazio_antes_do_link_nao_cobra(monkeypatch):
     assert (c["desde_inicio"], c["vazios"]) == (3, 1)                    # 02, 07 e 08/12; o 07/12 sem nada
 
 
+def test_registro_com_data_absurda_nao_estica_o_periodo():
+    """Revisão final de 06/12/2026: uma APR do site (POST anônimo, ou 2027 digitado no lugar de 2026) com data 1900 ou
+    9999 alargava o período sem limite: 46 mil dias por OS a cada abertura do mural, e 9999 dava OverflowError. Nem
+    depois de hoje, nem mais de PERIODO_MAX_DIAS para trás; o registro de fora não estica a grade."""
+    for absurda in ("1900-01-01", "2027-12-08", "0001-01-01", "9999-12-30"):
+        lista = osg.dias(_os(data=date(2026, 12, 1)), [_apr(absurda)], [_rdo(absurda)], [], [], HOJE)
+        assert lista[-1]["data"] == HOJE, absurda
+        assert len(lista) <= osg.PERIODO_MAX_DIAS + 1, absurda
+        assert osg.contagens(lista, [])["vazios"] <= 6, absurda
+    lista = osg.dias(_os(data=date(1900, 1, 1)), [], [], [], [], HOJE)       # o Radar com a data errada também
+    assert len(lista) == osg.PERIODO_MAX_DIAS + 1
+
+
+def test_nome_com_integracao():
+    aprovados = osg.nomes_aprovados({"iv_presencas": [
+        {"nome_completo": "José da Silva Souza", "status_aprovacao": "aprovado"},
+        {"nome_completo": "Maria Pendente", "status_aprovacao": "pendente"}]})
+    assert osg.tem_integracao("JOSE SILVA", aprovados)                   # partes a menos, sem acento nem caixa
+    assert osg.tem_integracao("josé da silva souza", aprovados)
+    assert not osg.tem_integracao("José", aprovados)                     # uma parte só não basta
+    assert not osg.tem_integracao("José Pereira", aprovados)
+    assert not osg.tem_integracao("Maria Pendente", aprovados)           # pendente não vale
+
+
 def test_periodo_comeca_no_mais_cedo_e_vai_ate_hoje():
     lista = osg.dias(_os(data=date(2026, 12, 7), data_fracttal=date(2026, 12, 4)), [], [], [], [], HOJE)
     assert (lista[0]["data"], lista[-1]["data"]) == (date(2026, 12, 4), HOJE)

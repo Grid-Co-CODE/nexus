@@ -29,6 +29,10 @@ TEXTO_MAX = 300                   # o que vai à nota da OS, por trecho
 # O 1º dia útil do link da OS (o lançamento). Dia vazio antes dele não cobra ninguém: a prova de 06/12/2026 no Radar real
 # deu 96 das 131 OS abertas vermelhas por dias em que o link ainda não existia. Se a subida atrasar, mude a data.
 COBRA_DESDE = date(2026, 12, 7)
+# O período da OS vai no máximo até hoje e no máximo PERIODO_MAX_DIAS para trás (revisão final de 06/12/2026): uma APR do
+# site com data 1900 ou 9999 (POST anônimo, ou 2027 digitado no lugar de 2026) montava dezenas de milhares de dias por OS
+# a cada abertura do mural, e 9999 dava OverflowError. A APR não se apaga (só cresce): o limite fica na conta.
+PERIODO_MAX_DIAS = 400
 
 MOTIVOS = {"chuva": "Chuva", "folga": "Folga", "imprevisto": "Acidente ou imprevisto no trajeto",
            "aguardando_grid": "Aguardando liberação da Grid Co.", "outro": "Outro"}
@@ -149,6 +153,27 @@ def presenca_aprovada(abas_sso: dict, cpf: str) -> dict | None:
     return None
 
 
+_LIGACOES = frozenset({"da", "de", "do", "das", "dos", "e"})
+
+
+def _partes_do_nome(t) -> frozenset:
+    return frozenset(x for x in _sem_acento(t).split() if x not in _LIGACOES)
+
+
+def nomes_aprovados(abas_sso: dict) -> list[frozenset]:
+    """As partes do nome de cada presença aprovada (a integração de segurança feita e aprovada)."""
+    return [_partes_do_nome(p.get("nome_completo")) for p in (abas_sso or {}).get("iv_presencas") or []
+            if p.get("status_aprovacao") == "aprovado" and p.get("nome_completo")]
+
+
+def tem_integracao(nome, aprovados: list) -> bool:
+    """O nome escrito na APR ou no EPI casa com uma presença aprovada: todas as partes dele (pelo menos duas) estão no
+    nome aprovado, sem acento, caixa nem "da/de/do" ("José Silva" casa com "José da Silva Souza"). O desenho, seção 2:
+    quem assina sem integração não trava o envio, mas aparece em vermelho no mural."""
+    partes = _partes_do_nome(nome)
+    return len(partes) >= 2 and any(partes <= a for a in aprovados)
+
+
 def cpf_liberado(eventos: list, numero: str, hmac_cpf: str, hoje: date) -> dict | None:
     n = so_digitos(numero)
     for e in eventos or []:
@@ -252,7 +277,8 @@ def _util(d: date) -> bool:
 
 def dias(os_: dict, aprs: list, rdos: list, epis: list, eventos: list, hoje: date) -> list[dict]:
     """Um item por dia do período da OS: do mais cedo entre a data do Radar, a do Fracttal e o 1º registro, até a
-    conclusão (ou hoje). Nada fica de fora: o registro fora do período o alarga."""
+    conclusão (ou hoje). O registro fora do período o alarga, mas nunca depois de hoje nem mais de PERIODO_MAX_DIAS
+    para trás (a data absurda não estica a grade)."""
     n = so_digitos(os_.get("numero"))
     por_dia: dict = {}
 
@@ -302,8 +328,10 @@ def dias(os_: dict, aprs: list, rdos: list, epis: list, eventos: list, hoje: dat
             item(d)["liberada"] = True
 
     cands = [d for d in (os_.get("data"), os_.get("data_fracttal")) if d] + list(por_dia)
-    inicio = min(cands) if cands else hoje
-    fim = max([os_.get("concluida_em") or hoje] + list(por_dia))
+    fim = min(max([os_.get("concluida_em") or hoje] + list(por_dia)), hoje)          # nunca depois de hoje
+    limite = fim - timedelta(days=PERIODO_MAX_DIAS)
+    na_janela = [d for d in cands if d >= limite]        # a data de antes da janela não serve nem de início
+    inicio = min(na_janela) if na_janela else max(min(cands) if cands else hoje, limite)
     out = []
     d = inicio
     while d <= fim:

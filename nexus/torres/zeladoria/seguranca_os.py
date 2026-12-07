@@ -65,10 +65,21 @@ def _texto_do_dia(d: dict) -> str:
     return ROTULO[d["estado"]]
 
 
+def _nomes_do_envio(aprs: list, epis: list) -> list[str]:
+    """Quem mandou e quem assinou a APR, e o colaborador de cada EPI."""
+    nomes = []
+    for a in aprs:
+        nomes.append(a.get("responsavel"))
+        nomes += [x.get("nome") for x in osg._json(a.get("assinaturas")) or [] if isinstance(x, dict)]
+    nomes += [e.get("colaborador") for e in epis]
+    return [str(n).strip() for n in nomes if n and str(n).strip()]
+
+
 def linhas(radar: dict, sso: dict, hoje: date, filtros: dict | None = None) -> list[dict]:
     """As OS abertas, cada uma com os 14 dias da janela, as contagens e os CPFs liberados agora."""
     f = {k: _chave(v) for k, v in (filtros or {}).items() if v}
     colunas = [hoje - timedelta(days=JANELA - 1 - i) for i in range(JANELA)]
+    aprovados = osg.nomes_aprovados(sso)
     out = []
     for o in osg.oss_do_radar(radar):
         if not o["aberta"]:
@@ -93,7 +104,11 @@ def linhas(radar: dict, sso: dict, hoje: date, filtros: dict | None = None) -> l
             continue
         liberados = [e for e in reg["eventos"] if e.get("evento") == "excecao_cpf"
                      and (_dia(e.get("ate")) or date.min) >= hoje]
+        na_janela = _nomes_do_envio([a for a in reg["apr"] if _dia(a.get("data_liberacao")) in colunas],
+                                    [e for e in reg["epi"] if _dia(e.get("data")) in colunas])
+        sem = {osg._sem_acento(n) for n in na_janela if not osg.tem_integracao(n, aprovados)}
         out.append({**o, "celulas": celulas, "contagens": osg.contagens(ds, reg["eventos"]), "vermelhos": vermelhos,
+                    "sem_integracao": len(sem),
                     "liberados": len(liberados), "a_levar": len(osg.dias_para_a_nota(ds, reg["eventos"]))})
     return sorted(out, key=lambda x: (-x["vermelhos"], _sem_acento(x["usina"]), x["numero"]))
 
@@ -146,6 +161,8 @@ def _do_dia(sso: dict, o: dict, d: date, hoje: date) -> dict:
         a["_desvios"] = [u for u in osg._json(a.get("desvios_urls")) or [] if isinstance(u, str)]
         a["_nao_conformes"] = [k for k, v in (osg._json(a.get("riscos")) or {}).items() if v == "nao_conforme"]
         a["_recebida"] = _hora_br(a.get("criado_em")) if a.get("criado_em") else None
+    aprovados = osg.nomes_aprovados(sso)
+    sem = {n for n in _nomes_do_envio(no_dia["apr"], no_dia["epi"]) if not osg.tem_integracao(n, aprovados)}
     for r in no_dia["rdo"]:
         r["_fotos"] = [x for x in osg._json(r.get("fotos")) or [] if isinstance(x, dict) and x.get("url")]
         r["_videos"] = [x for x in osg._json(r.get("videos")) or [] if isinstance(x, dict) and x.get("url")]
@@ -154,7 +171,8 @@ def _do_dia(sso: dict, o: dict, d: date, hoje: date) -> dict:
         e["_faltam"] = [i for i in osg._json(e.get("itens")) or [] if isinstance(i, dict) and i.get("status") == "nao_possui"]
     pode_liberar = (not no_dia["apr"] and d < hoje and (hoje - d).days <= APR_ATRAS_MAX
                     and d not in reg["liberadas"])
-    return {"item": item, **no_dia, "pode_liberar": pode_liberar, "liberada": bool(item and item.get("liberada"))}
+    return {"item": item, **no_dia, "pode_liberar": pode_liberar, "liberada": bool(item and item.get("liberada")),
+            "sem_integracao": sem}
 
 
 @bp.route("/seguranca-os/<numero>/<data>")

@@ -101,7 +101,15 @@ def nota():
     except Exception as e:                        # noqa: BLE001 — Fracttal fora, sessão vencida, nota que não gravou
         nome = type(e).__name__
         if nome == "SessionExpired":
-            return jsonify({"erro": "A sessão do Fracttal venceu: entre de novo.", "login": _login()}), 401
+            # o token cassado antes do exp: a mesma saída do comentário da Engenharia (ponte.py, revisão de 24/10/2026).
+            # Só devolver o login fazia um laço: o /os/login, com o JWT morto no cookie, voltava direto ao mural
+            from ...auth import encerrar, os_cookie_path, via_fracttal
+            if via_fracttal():
+                return encerrar("caiu", json=True)
+            resp = jsonify({"erro": "A sessão do Fracttal venceu: entre de novo.", "login": _login()})
+            resp.status_code = 401
+            resp.delete_cookie("os_sessao", path=os_cookie_path())
+            return resp
         if nome == "_NotaIncompleta":
             return jsonify({"erro": "O Fracttal não devolveu a OS inteira agora. Nada foi gravado; tente de novo."}), 502
         log.warning("nota da OS %s pelo mural: o Fracttal falhou (%s: %s)", numero, nome, str(e)[:160])

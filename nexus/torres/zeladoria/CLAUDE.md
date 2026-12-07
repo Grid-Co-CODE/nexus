@@ -295,11 +295,17 @@ Segurança · HSEQ tem programador próprio e não muda).
   fotos pelo link assinado do SSO e a hora de recebida em Brasília. As exceções: **Liberar CPF**
   (1 a 7 dias, o 1 é só hoje; o CPF como HMAC) e **Liberar a APR** de um dia anterior (até 7 dias, no detalhe do dia;
   o link aceita aquele dia uma vez, e o dia fica marcado "APR liberada pela Grid").
+- **Sem integração** (a revisão final de 06/12/2026): quem mandou ou assinou a APR, ou fez o EPI, sem a integração de
+  segurança aprovada no SSO não trava o envio (o passe é do CPF de quem entrou; os outros nomes são digitados), mas
+  aparece em vermelho no detalhe do dia, e a OS conta "N sem integração" nos 14 dias. O nome casa com o da integração
+  sem acento nem caixa, com partes a menos e sem as ligações (de, da, dos), nunca por um nome só (`osg.tem_integracao`).
 - **Levar à nota** (`osg_nota.py`, `POST /os/_nexus/osg/nota`, debaixo de `/os` porque o cookie do Fracttal só chega
   ali): os dias fechados (verde ou azul) que ainda não foram, em ordem, no fim da nota da OS, com o login do Fracttal de
   quem clica (o `_acrescentar_na_nota` do comentário da Engenharia); um evento `nota` por dia, e o 2º clique não repete.
   Fora de `/t/` o portão por setor deixa passar: a rota confere sozinha quem tem o mural. Nota que não pode mudar (OS
-  concluída no Fracttal): 409 com o motivo, nada marcado.
+  concluída no Fracttal): 409 com o motivo, nada marcado. A sessão do Fracttal cassada segue a ponte (`ponte.py`): apaga
+  o cookie `os_sessao` e, quando o login do Nexus veio do Fracttal, encerra a sessão junto; sem isso, o login do
+  Fracttal via o cookie velho, voltava ao mural e o clique pedia o login de novo (o laço).
 - **Tudo grava pelo gravador do SSO** (livro `nexus_sso_osg`): onde o SSO não grava ou está carregando, as telas mostram
   as OS e dizem por que o prazo, o mural ou a liberação esperam.
 - **Prova:** `python -m pytest tests/test_zeladoria_os_campo.py tests/test_zeladoria_seguranca_os.py tests/test_osg_nota.py -q`.

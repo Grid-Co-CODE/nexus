@@ -116,6 +116,20 @@ def test_o_filtro_junta_a_mesma_grafia(mural, logado):
     assert seletor.count("<option") == 3                                    # Todos, Usina Teste e Usina Dois
 
 
+def test_quem_mandou_ou_assinou_sem_integracao_aparece_em_vermelho(mural, logado):
+    """O desenho (seção 2): quem assina a APR ou faz o EPI sem integração não trava o envio, mas aparece em vermelho no
+    mural (a revisão final de 06/12/2026 achou que faltava). O nome casa com a presença aprovada sem acento, caixa nem
+    "da/de/do", e o aprovado pode ter partes a mais ("Assinante Um" casa com "ASSINANTE UM DA COSTA")."""
+    mural.g.estado["abas"].setdefault("iv_presencas", []).append(
+        {"id": "p-assinante", "cpf": "11111111111", "nome_completo": "ASSINANTE UM DA COSTA",
+         "status_aprovacao": "aprovado"})
+    linha = _linha_da_os(logado.get("/t/zeladoria/seguranca-os").get_data(as_text=True), "15872")
+    assert "<b>1</b> sem integração" in linha              # o Responsável Teste mandou as APRs sem integração
+    dia = logado.get("/t/zeladoria/seguranca-os/15872/2026-12-01?parcial=1").get_data(as_text=True)
+    assert 'Responsável Teste <span class="zm-crit">(sem integração aprovada)</span>' in dia
+    assert "Assinante Um" in dia and 'Assinante Um <span class="zm-crit">' not in dia
+
+
 def test_o_detalhe_do_dia_traz_a_foto_assinada(mural, logado):
     r = logado.get("/t/zeladoria/seguranca-os/15872/2026-12-01")
     html = r.get_data(as_text=True)

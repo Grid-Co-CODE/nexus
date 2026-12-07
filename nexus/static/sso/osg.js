@@ -83,10 +83,17 @@
     window.scrollTo(0, 0);
   }
 
-  async function pedir(caminho, corpo) {
+  // `prazoMs`: desiste depois desse tempo (o sinal fraco da usina segura o pedido por um minuto; a releitura antes de
+  // abrir um formulário não pode prender o toque)
+  async function pedir(caminho, corpo, prazoMs) {
     var cab = {"X-OSG-Passe": ler("passe") || ""};
     var op = {method: corpo ? "POST" : "GET", headers: cab, credentials: "same-origin"};
     if (corpo) { cab["Content-Type"] = "application/json"; op.body = JSON.stringify(corpo); }
+    if (prazoMs && window.AbortController) {
+      var ctl = new AbortController();
+      op.signal = ctl.signal;
+      setTimeout(function () { ctl.abort(); }, prazoMs);
+    }
     var r;
     try { r = await fetch(BASE + "/" + caminho, op); }
     catch (e) { return {ok: false, status: 0, json: {erro: "Sem internet agora. " + GUARDADO + " Envie de novo quando tiver sinal."}}; }
@@ -154,17 +161,59 @@
     return ESTADO_TEXTO[d.estado] || "";
   }
 
-  async function carregarDia() {
-    if (!ler("passe")) { telaEntrar(); return; }
-    var r = await pedir("dia");
+  // true quando leu o dia do servidor; guarda quando leu e o dia do aparelho naquela hora (ver `velha`)
+  async function carregarDia(prazoMs) {
+    if (!ler("passe")) { telaEntrar(); return false; }
+    var r = await pedir("dia", null, prazoMs);
     if (!r.ok) {
-      if (r.status === 401 || r.status === 403) { aviso(r.json.erro); apagar("passe"); telaEntrar(); return; }
+      if (r.status === 401 || r.status === 403) { aviso(r.json.erro); apagar("passe"); telaEntrar(); return false; }
       aviso(r.json.erro || "Não deu para abrir a OS agora.");
       if (estado.dia) desenharDia(estado.dia);
-      return;
+      return false;
     }
     estado.dia = r.json;
+    estado.lido = Date.now();
+    estado.diaAparelho = hojeAparelho();
     desenharDia(r.json);
+    return true;
+  }
+
+  // A página aberta que ficou parada (a revisão final de 06/12/2026): a aba que virou a meia-noite mandava a APR com a
+  // data de ontem, e o dia que o colega já fechou noutro celular continuava pedindo. O dia do aparelho se compara com o
+  // dele mesmo na leitura, nunca com o do servidor (o celular noutro fuso pediria a releitura a cada toque).
+  var VELHA_MS = 10 * 60 * 1000;
+  function velha() {
+    return Date.now() - (estado.lido || 0) > VELHA_MS || estado.diaAparelho !== hojeAparelho();
+  }
+  document.addEventListener("visibilitychange", function () {
+    // só na tela do dia: no meio de um formulário, a releitura trocaria a tela
+    if (document.visibilityState === "visible" && estado.dia && !$("osg-dia").hidden && velha()) carregarDia(8000);
+  });
+
+  // O rascunho que o servidor ainda aceita (a revisão final de 06/12/2026: a APR aberta às 23:50 sem sinal ficava
+  // guardada sem botão para continuar depois de recarregar a página, e o rascunho de dia já feito ou fora da janela
+  // deixava a faixa "formulário guardado" para sempre). As mesmas regras de nexus/sso/osg.py (apr_recusa, rdo_recusa,
+  // justificativa_recusa, JANELA_DIAS = 7, TETO_APR = 36 h). Pura, sem localStorage nem DOM: o teste roda no node.
+  function rascunhoVivo(tipo, data, r, dia, hojeAp, agora) {
+    if (!dia || !dia.os || !dia.os.aberta) return false;
+    var hoje = dia.hoje, item = null;
+    (dia.dias || []).forEach(function (d) { if (d.data === data) item = d; });
+    var atras = Math.round((Date.parse(hoje) - Date.parse(data)) / 86400000);
+    // a página ficou no dia de ontem (sem sinal depois da meia-noite): não dá para julgar o rascunho de hoje, ele fica
+    if (atras < 0) return true;
+    if (tipo === "epi") return data === hojeAp;
+    if (tipo === "rdo") return (dia.rdo_abertos || []).indexOf(data) >= 0;
+    if (tipo === "just") {
+      if (data === hoje) return !dia.apr_hoje && !dia.justificado_hoje;
+      return atras <= 7 && !!item && !item.apr && !item.motivo && !!item.util && item.estado !== "antes";
+    }
+    if (tipo === "apr") {
+      if (data === hoje) return true;                                     // hoje outra APR vale (a troca de equipe)
+      if ((dia.liberadas || []).indexOf(data) >= 0) return true;          // o dia liberado pela Grid: sem o teto de horas
+      var aberta = Date.parse((r && r.aberta_em) || "");
+      return !!item && !item.apr && agora - aberta <= 36 * 3600000;
+    }
+    return false;
   }
 
   function rascunhos() {
@@ -181,16 +230,28 @@
     $("osg-sub").textContent = [o.usina, o.servico, o.empresa].filter(Boolean).join(" · ");
     var h = [];
     if (!o.aberta) h.push('<div class="osg-aviso info">Esta OS fechou no Radar e não recebe mais envios. Dúvida? Fale com a Grid Co.</div>');
-    var guardados = rascunhos();
-    if (guardados.length) {
-      h.push('<div class="osg-aviso info">Há ' + guardados.length + ' formulário(s) guardado(s) neste celular, ainda não enviado(s). Abra e toque em Enviar.</div>');
+    // o rascunho que não se manda mais sai; o que se manda ganha um Continuar (ver rascunhoVivo)
+    var agora = Date.now(), hojeAp = hojeAparelho(), vivos = {};
+    rascunhos().forEach(function (k) {
+      var p = k.split(":");
+      if (rascunhoVivo(p[0], p[1], ler("rascunho:" + k), j, hojeAp, agora)) vivos[k] = true;
+      else apagar("rascunho:" + k);
+    });
+    var nVivos = Object.keys(vivos).length;
+    if (nVivos) {
+      h.push('<div class="osg-aviso info">Há ' + nVivos + ' formulário(s) guardado(s) neste celular, ainda não enviado(s). Toque em Continuar para terminar e enviar.</div>');
     }
     var aprHoje = j.apr_hoje, rdoHoje = j.rdo_hoje, just = j.justificado_hoje;
     var hojeItem = j.dias.filter(function (d) { return d.data === hoje; })[0] || {};
     h.push('<section class="osg-cartao"><h2 class="osg-h2">Hoje, ' + ddmm(hoje) + '</h2><ol class="osg-passos">');
-    if (just) {
+    if (just && !aprHoje) {
       h.push('<li class="osg-passo"><span class="osg-passo-nome">Dia justificado</span><span class="osg-st osg-st-azul">' +
              esc(hojeItem.motivo_rotulo || "") + '</span></li>');
+      // a chuva parou e a equipe trabalhou: a APR ainda entra (o servidor aceita), e aí o dia segue os passos
+      if (o.aberta) {
+        h.push(passo("Houve trabalho afinal?", ["cinza", "preencha a APR"], '<button class="osg-bt osg-bt-peq" data-acao="apr" data-data="' +
+               hoje + '">' + (temRascunho("apr", hoje) ? "Continuar a APR" : "Preencher a APR") + '</button>'));
+      }
     } else {
       h.push(passo("1. APR do dia", aprHoje ? ["verde", "feita"] : ["vermelho", "falta"],
         o.aberta ? '<button class="osg-bt osg-bt-peq ' + (aprHoje ? "" : "osg-bt-pri") + '" data-acao="apr" data-data="' + hoje + '">' +
@@ -198,7 +259,7 @@
       if (j.epi_servico) {
         h.push(passo("2. EPI", j.epi_pendente ? ["amarelo", "falta (1º dia)"] : ["verde", "feito"],
           o.aberta ? '<button class="osg-bt osg-bt-peq ' + (j.epi_pendente ? "osg-bt-pri" : "") + '" data-acao="epi">' +
-            (j.epi_pendente ? "Fazer o checklist" : "Fazer de novo") + '</button>' : ""));
+            (temRascunho("epi", hojeAp) ? "Continuar o checklist" : (j.epi_pendente ? "Fazer o checklist" : "Fazer de novo")) + '</button>' : ""));
       } else {
         h.push(passo("2. EPI", ["cinza", "serviço sem checklist de EPI"], ""));
       }
@@ -210,7 +271,8 @@
     h.push('</ol>');
     if (o.aberta && !aprHoje && !just) {
       h.push('<p class="osg-texto osg-mudo" style="margin-top:10px">Não houve trabalho hoje? ' +
-             '<button class="osg-bt osg-bt-peq" data-acao="justificar" data-data="' + hoje + '">Justificar o dia</button></p>');
+             '<button class="osg-bt osg-bt-peq" data-acao="justificar" data-data="' + hoje + '">' +
+             (temRascunho("just", hoje) ? "Continuar a justificativa" : "Justificar o dia") + '</button></p>');
     }
     h.push('</section>');
 
@@ -221,9 +283,12 @@
         var acoes = [];
         var dentro = diasAtras(d.data, hoje) <= 7;
         if (o.aberta && dentro) {
-          if (j.liberadas.indexOf(d.data) >= 0) acoes.push('<button class="osg-bt osg-bt-peq osg-bt-pri" data-acao="apr" data-data="' + d.data + '">APR liberada pela Grid</button>');
-          if (j.rdo_abertos.indexOf(d.data) >= 0) acoes.push('<button class="osg-bt osg-bt-peq osg-bt-pri" data-acao="rdo" data-data="' + d.data + '">RDO de ' + ddmm(d.data) + '</button>');
-          if (!d.apr && !d.motivo && d.util && d.estado !== "antes") acoes.push('<button class="osg-bt osg-bt-peq" data-acao="justificar" data-data="' + d.data + '">Justificar</button>');
+          var segue = temRascunho("apr", d.data);
+          if (j.liberadas.indexOf(d.data) >= 0) acoes.push('<button class="osg-bt osg-bt-peq osg-bt-pri" data-acao="apr" data-data="' + d.data + '">' + (segue ? "Continuar a APR liberada" : "APR liberada pela Grid") + '</button>');
+          // a APR aberta antes da meia-noite, ainda dentro das 36 h (sem rascunho vivo, o dia passado não abre APR)
+          else if (vivos["apr:" + d.data]) acoes.push('<button class="osg-bt osg-bt-peq osg-bt-pri" data-acao="continuar" data-tipo="apr" data-data="' + d.data + '">Continuar a APR de ' + ddmm(d.data) + '</button>');
+          if (j.rdo_abertos.indexOf(d.data) >= 0) acoes.push('<button class="osg-bt osg-bt-peq osg-bt-pri" data-acao="rdo" data-data="' + d.data + '">' + (temRascunho("rdo", d.data) ? "Continuar o RDO de " : "RDO de ") + ddmm(d.data) + '</button>');
+          if (!d.apr && !d.motivo && d.util && d.estado !== "antes") acoes.push('<button class="osg-bt osg-bt-peq" data-acao="justificar" data-data="' + d.data + '">' + (temRascunho("just", d.data) ? "Continuar a justificativa" : "Justificar") + '</button>');
         }
         h.push('<li class="osg-diaitem"><span class="osg-data">' + ddmm(d.data) + '</span><span class="osg-st osg-st-' + d.estado + '">' +
                esc(textoDoDia(d)) + '</span>' + (acoes.length ? '<span class="osg-acoes">' + acoes.join("") + '</span>' : "") + '</li>');
@@ -248,16 +313,31 @@
   function diasAtras(iso, hoje) { return Math.round((Date.parse(hoje) - Date.parse(iso)) / 86400000); }
   function temRascunho(tipo, data) { return !!ler("rascunho:" + tipo + ":" + data); }
 
-  $("osg-dia").addEventListener("click", function (e) {
+  $("osg-dia").addEventListener("click", async function (e) {
     var b = e.target.closest("[data-acao]");
     if (!b) return;
-    var a = b.dataset.acao;
+    var a = b.dataset.acao === "continuar" ? b.dataset.tipo : b.dataset.acao, data = b.dataset.data;
     aviso("");
-    if (a === "apr") formApr(b.dataset.data);
+    if (a === "sair") {
+      // o celular dividido: o próximo não vê os nomes nem as assinaturas de quem saiu
+      if (rascunhos().length && !window.confirm("Sair apaga deste celular o que não foi enviado. Sair mesmo assim?")) return;
+      rascunhos().forEach(function (k) { apagar("rascunho:" + k); });
+      apagar("passe"); apagar("nome"); apagar("liberado_ate");
+      telaEntrar();
+      return;
+    }
+    if (velha()) {
+      b.disabled = true;
+      var leu = await carregarDia(8000);
+      b.disabled = false;
+      if (leu) { aviso("A página estava parada e foi atualizada. Confira o dia e toque de novo.", "info"); return; }
+      // sem sinal: segue com o dia guardado; se o aparelho já virou o dia, a APR de "hoje" é a do dia novo
+      if (a === "apr" && data === estado.dia.hoje && estado.diaAparelho !== hojeAparelho()) data = hojeAparelho();
+    }
+    if (a === "apr") formApr(data);
     else if (a === "epi") formEpi();
-    else if (a === "rdo") formRdo(b.dataset.data);
-    else if (a === "justificar") formJustificar(b.dataset.data);
-    else if (a === "sair") { apagar("passe"); apagar("nome"); telaEntrar(); }
+    else if (a === "rdo") formRdo(data);
+    else if (a === "justificar") formJustificar(data);
   });
 
   // ── o quadro de assinatura (o molde da PT: 600 x 200, papel branco) ─────────────────────────────────────────────────

@@ -95,3 +95,25 @@ def test_dias_para_a_nota_regra_pura():
           {"data": date(2026, 12, 6), "estado": "cinza"}]
     eventos = [{"evento": "nota", "data": "2026-12-01", "os_link": "1"}]
     assert [d["data"].day for d in osg.dias_para_a_nota(ds, eventos)] == [3]
+
+
+def test_sessao_cassada_no_fracttal_nao_vira_laco_de_login(fracttal, logado, monkeypatch):
+    """Revisão final de 06/12/2026: com o token cassado antes do exp, o /os/login com o JWT morto no cookie voltava
+    direto ao mural, e o clique seguinte ia ao login de novo. A mesma saída do comentário da Engenharia (ponte.py):
+    quem entrou pela Microsoft perde o cookie do OS Creator; quem entrou pelo Fracttal sai do Nexus junto."""
+    import nexus.auth as A
+
+    class SessionExpired(Exception):
+        pass
+
+    def cassada(app, s, o, linhas):
+        raise SessionExpired()
+    monkeypatch.setattr(N, "_na_nota", cassada)
+    monkeypatch.setattr(A, "via_fracttal", lambda: False)
+    r = logado.post(URL, headers=MESMO, json={"numero": "15872"})
+    assert r.status_code == 401 and r.get_json()["login"]
+    assert any(c.startswith("os_sessao=;") for c in r.headers.getlist("Set-Cookie"))     # o cookie morto sai
+    monkeypatch.setattr(A, "via_fracttal", lambda: True)
+    r = logado.post(URL, headers=MESMO, json={"numero": "15872"})
+    j = r.get_json()
+    assert r.status_code == 401 and j["sessao_encerrada"] and "/entrar" in j["entrar"] and _notas(fracttal) == []

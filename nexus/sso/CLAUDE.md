@@ -115,6 +115,17 @@ entra; a Grid libera um CPF por até 7 dias).
   partes no caminho** (`arquivos.CAMINHO`: a foto do RDO com cinco era recusada, "caminho de arquivo inválido";
   `tests/test_sso_osg_caminhos.py` monta os caminhos com o próprio osg.js no node); a assinatura é o quadro de 600 x 200
   da PT, em papel branco.
+- **O rascunho que ainda se manda** (`rascunhoVivo` no osg.js, as mesmas regras do `osg.py`; a revisão final de
+  06/12/2026): o vivo ganha um Continuar (a APR aberta às 23:50 sem sinal, dentro das 36 h, aparece em "Dias
+  anteriores"), o morto sai do celular (dia já feito, EPI de outro dia, fora dos 7 dias, OS fechada), e a faixa
+  "formulário guardado" conta só os vivos. O dia justificado ainda oferece a APR ("Houve trabalho afinal?"). A página
+  parada há mais de 10 min, ou que virou o dia no aparelho, relê o dia ao voltar à aba e antes de abrir um formulário
+  (a aba aberta desde ontem mandava a APR com a data de ontem); sem sinal, segue com o dia guardado. O "Sair deste
+  celular" apaga os rascunhos (o celular dividido), perguntando antes se há algum. Prova:
+  `tests/test_sso_osg_caminhos.py` roda a `rascunhoVivo` no node.
+- **O período da OS tem teto** (`osg.PERIODO_MAX_DIAS`, 400 dias para trás do fim): a data absurda que o site anônimo
+  manda (0001, 1900) não estica a OS nem vira 14 mil dias de conta a cada pedido; a data de fora da janela não serve nem
+  de início.
 - **Antes do link** (`osg.COBRA_DESDE`, 07/12/2026): o dia sem nada antes do lançamento fica "Antes do link da OS", não
   vermelho, e não pede justificativa; o que chegou antes aparece com a cor dele.
 - **O que a APR e o diário do site trazem com o número digitado** contam no mural, casados pelos dígitos e marcados "pelo

@@ -26,6 +26,9 @@
     <p><b>As liberações.</b> Liberar um CPF deixa entrar, nesta OS e por até 7 dias, quem ainda não tem a integração
       aprovada (o CPF é guardado só como código, nunca em claro). A APR de um dia anterior (celular sem bateria) se
       libera no toque do dia: o link aceita aquele dia uma vez, e o dia fica marcado "APR liberada pela Grid".</p>
+    <p><b>Sem integração.</b> Quem mandou ou assinou a APR, ou fez o EPI, nos 14 dias sem a integração de segurança
+      aprovada: o envio não trava, e o nome aparece em vermelho no dia. O nome casa com o da integração sem acento nem
+      maiúscula, e pode ter partes a menos ("José Silva" casa com "José da Silva Souza"), mas não um nome só.</p>
     <p><b>Levar à nota.</b> Cada dia fechado (APR e RDO, ou justificado) vira uma linha, sem nome de pessoa, e o botão
       escreve as que esperam no fim da nota da OS no Fracttal, com o seu login do Fracttal. O dia levado não vai de
       novo; o dia só com a APR espera o RDO.</p>
@@ -91,6 +94,7 @@
       {% if c.prazo_atual %}<span>prazo {{ c.prazo_atual.strftime("%d/%m") }}{% if c.remarcacoes %} ({{ c.remarcacoes }} remarcaç{{ "ão" if c.remarcacoes == 1 else "ões" }}){% endif %}</span>
       {% else %}<span class="mudo">sem prazo</span>{% endif %}
       {% if o.liberados %}<span class="gc-status gc-status--info">{{ o.liberados }} CPF liberado{{ "s" if o.liberados > 1 }}</span>{% endif %}
+      {% if o.sem_integracao %}<span class="zm-crit"><b>{{ o.sem_integracao }}</b> sem integração</span>{% endif %}
     </td>
     <td class="zm-acoes">
       {% if o.a_levar %}<button class="gc-btn gc-btn--contorno" type="button" data-levar="{{ o.numero }}">Levar à nota ({{ o.a_levar }})</button>{% endif %}

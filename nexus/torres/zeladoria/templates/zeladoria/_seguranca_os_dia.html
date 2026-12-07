@@ -1,6 +1,8 @@
 {# O que foi enviado num dia de uma OS (o miolo: a gaveta do mural e a página do dia; seguranca_os.py, `_do_dia`). As
    fotos abrem pelo link assinado do SSO (12 h). #}
 <div class="zm-det">
+{# quem mandou ou assinou sem a integração aprovada (o desenho, seção 2): em vermelho, sem travar o envio #}
+{% macro sem_integ(n) %}{{ n }}{% if n and (n|trim) in dia.sem_integracao %} <span class="zm-crit">(sem integração aprovada)</span>{% endif %}{% endmacro %}
 {% if not o %}
   <p class="aviso zo-aviso--erro" role="alert">O dia não abre agora: {{ erro }}. Tente de novo em instantes.</p>
 {% else %}
@@ -29,7 +31,8 @@
   <section class="zm-bloco"><h3 class="zm-h3">APR{% if dia.apr|length > 1 %} {{ loop.index }}{% endif %}</h3>
     <p>{{ a.descricao_tarefa or "-" }}</p>
     <dl class="zm-dl">
-      <dt>Assinaturas</dt><dd>{{ a._assinaturas|join(", ") if a._assinaturas else "-" }}</dd>
+      {% if a.responsavel %}<dt>Enviada por</dt><dd>{{ sem_integ(a.responsavel) }}</dd>{% endif %}
+      <dt>Assinaturas</dt><dd>{% for n in a._assinaturas %}{{ sem_integ(n) }}{{ ", " if not loop.last }}{% else %}-{% endfor %}</dd>
       <dt>Riscos não conformes</dt><dd>{{ a._nao_conformes|join("; ") if a._nao_conformes else "nenhum" }}</dd>
       {% if a.observacoes %}<dt>Observações</dt><dd>{{ a.observacoes }}</dd>{% endif %}
       {% if a._recebida %}<dt>Recebida</dt><dd>{{ a._recebida }}</dd>{% endif %}
@@ -39,7 +42,7 @@
   {% endfor %}
 
   {% for e in dia.epi %}
-  <section class="zm-bloco"><h3 class="zm-h3">EPI · {{ e.colaborador or "colaborador" }}</h3>
+  <section class="zm-bloco"><h3 class="zm-h3">EPI · {{ sem_integ(e.colaborador) if e.colaborador else "colaborador" }}</h3>
     {% if e._faltam %}<ul class="zm-lista">{% for i in e._faltam %}<li>Não tem: {{ i.item }}{% if i.obs %} ({{ i.obs }}){% endif %}</li>{% endfor %}</ul>
     {% else %}<p>Todos os itens conferidos.</p>{% endif %}</section>
   {% endfor %}

@@ -44,7 +44,9 @@
       headers: {"Content-Type": "application/json"}, body: JSON.stringify({numero: b.dataset.levar})})
       .then(function (r) { return r.json().then(function (j) { return {status: r.status, j: j}; }); })
       .then(function (x) {
-        if (x.status === 401 && x.j.login) { window.location.href = x.j.login; return; }
+        // o login do Fracttal ("login": endereço) ou, com a sessão encerrada junto, o Entrar do Nexus ("entrar")
+        var destino = typeof x.j.login === "string" ? x.j.login : x.j.entrar;
+        if (x.status === 401 && destino) { window.location.href = destino; return; }
         if (x.j.ok) {
           dizer(x.j.aviso || (x.j.levadas ? x.j.levadas + " dia(s) levado(s) à nota da OS " + b.dataset.levar + "." :
                                              "Nada esperava a nota."), !!x.j.aviso);
