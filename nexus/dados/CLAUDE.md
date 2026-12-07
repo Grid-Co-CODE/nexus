@@ -734,7 +734,8 @@ cadastro, recusar carga encolhida. **Nada disto está feito**; onde cada peça h
    texto em seis fatos e inteiro em quatro: inteiro em todo fato do Nexus desde 12/11 (regra 3), menos os dois do COS.
 9. **Fatos ainda de origem:** decisão do painel (dividir os 3 eventos), zeladoria, tickets, falhas de string e de
    tracker (episódios, tracker × dia, cobertura, OS de string), parada de tracker, perda por equipamento (o gêmeo ainda
-   tem usina própria), meta mensal.
+   tem usina própria; e PAROU em 07/12/2026: o gêmeo deixou de publicar a `perda_dia` no workbook, que de hora em hora
+   ia a ~1,6 milhão de versões por dia no banco da API; Levi: "eu nem uso"), meta mensal.
 10. **De-para do `plant_id` (08/10; o sistema entrou em 12/11/2026):** a seção Ligações ganhou o sistema
    `Plataforma · plant_id` (`cadastro/ligacoes.itens_plant`): 1 chave por `plant_id` das abas de falhas, ligada pela
    chave do supervisório da estrutura das usinas (o nome que a fonte dá à usina). Medido: 151 dos 181 `plant_id` ligam

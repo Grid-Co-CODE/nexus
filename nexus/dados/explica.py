@@ -480,7 +480,8 @@ PARA_QUE = {
     "parada_tracker": "Guarda cada parada de tracker que a plataforma de performance registrou, com a duração. Serve "
                       "para acompanhar a disponibilidade dos trackers de cada usina.",
     "perda_equipamento": "O gêmeo digital calcula, para cada dia, quanto cada equipamento deixou de gerar em cada "
-                         "parcela da cascata de perdas. Serve para saber onde está a energia perdida em cada usina.",
+                         "parcela da cascata de perdas. Serve para saber onde está a energia perdida em cada usina. "
+                         "Parou em 07/12/2026: os dias seguintes ficam só no gêmeo.",
     "ticket": "Guarda os tickets de performance: cada problema aberto para acompanhamento, com o início, o tempo de "
               "indisponibilidade e a energia perdida. Serve para acompanhar o problema até fechar e medir o impacto "
               "de cada falha.",

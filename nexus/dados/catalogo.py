@@ -1389,7 +1389,12 @@ FATOS = (
             equipamento=("prop", "equipamento (9.918 + apelidos)")),
          tipo="snapshot_periodico", chave=("usina", "dia", "equipamento", "parcela"),
          medidas=_m((("perda_kwh", "kWh", "aditiva"),)), fontes=("gemeo_digital · perda_dia",),
-         observacao="o tracker e o inversor do gêmeo já têm apelido na dimensão de equipamento (Gêmeo · equipamento)"),
+         # 07/12/2026: o gêmeo deixou de publicar a perda_dia, a cascata_dia e o evento no workbook (a perda_dia inteira de
+         # hora em hora ia a ~1,6 milhão de versões por dia no banco da API, o que encheu o disco em 05/12; Levi: "eu nem
+         # uso"). A aba fica como estava em 07/12: o dado daqui para a frente está só no gêmeo
+         observacao="o tracker e o inversor do gêmeo já têm apelido na dimensão de equipamento (Gêmeo · equipamento). "
+                    "PARADO em 07/12/2026: o gêmeo deixou de publicar a perda_dia no workbook (gemeo/config.toml, "
+                    "[publicar] abas); os dias depois disso estão só no gêmeo"),
     # ── Meta do mês por usina (Gerencial da plataforma) ────────────────────────────────────────────────────────────
     # Visão do responsável (12/10/2026, Levi: "construa a visão dos responsáveis da usina!"): a meta do mês de cada usina
     # sai do Gerencial da plataforma, a MESMA conta da Visão gerencial (`_gerencial_payload`), publicada pelo worker do
