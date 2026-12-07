@@ -474,6 +474,11 @@ def etm_caso_agir(caso_id: str):
         return jsonify({"erro": str(e)}), 400
     except Exception as e:      # noqa: BLE001 — o livro fora (503) ou um erro do Nexus (500): a pessoa lê, o registro guarda
         return _nao_gravou(e, "a ação %s do caso %s não gravou", acao, caso_id)
+    # o que os casos explicam nos Furos de coleta (rodada 5) fica 1 minuto em memória: a gravação aceita (o Onde está, o
+    # Resolver, o Reabrir, a OS ligada ou tirada, o mover) muda a janela, e quem salva e vai aos Furos tem de ver na
+    # hora (revisão de 07/12/2026). Outra máquina do Nexus só vê no tempo dela (até ~2 min: o livro e as janelas)
+    from .furos_tela import limpar_etm
+    limpar_etm()
     ir = out.get("ir")
     return jsonify({"ok": True, "mensagem": out["mensagem"],
                     "ir": vista.criar_os_url(ir["etm"], ir["observacao"]) if ir else None})

@@ -316,7 +316,8 @@
     var inop = p.eqs.filter(function (e) { return /[vxzp]/.test(e.st) && hasReason(getEntry(p, e.nome), "fora_op"); }).map(function (e) { return e.nome; });
     var cp = items.reduce(function (a, t) { return a + t.pi.length * (t.w || 1); }, 0);
     var empty = p.eqs.every(function (e) { return e.st.split("").every(function (c) { return "vxdwe".indexOf(c) >= 0; }); });
-    var ex = p.eqs.reduce(function (a, e) { return a + (e.st.split("e").length - 1); }, 0);
+    // as células explicadas por queda (o filtro "Com dia justificado por queda"); a que só o caso de ETM explica não conta
+    var ex = p.eqs.reduce(function (a, e) { return a + e.st.split("").filter(function (c, k) { return c === "e" && !soEtm(e, k); }).length; }, 0);
     var comp = cellT ? 1 - cp / cellT : 1;
     var sit = pend.length ? "falha" : (items.length ? "conf" : "ok"), sev = "ok";
     if (pend.length) sev = (empty && pend.length === items.length) || comp < 0.5 ? "cr" : "at";
@@ -366,13 +367,8 @@
       }
       else if (tem) { x.s = "c"; dV++; }
       else if (p.eqs.some(function (e) { return e.st[k] === "e"; })) {
-        // a queda que pegou só parte da usina (Levi, 24/11/2026: "a queda foi parcial"; na Nova Xavantina 1, de 01 a 05/11,
-        // 10 dos 25 inversores com dado e o "Desligamento de usina" justificando os outros 15 saía da cor da queda, como se a usina
-        // toda tivesse caído): com algum equipamento de geração com dado no dia, é completo; quem caiu fica no `title` e
-        // no mapa do mês. O branco (era azul até 30/11/2026) fica para a queda da usina toda
-        if (p.eqs.some(function (e) { return isGen(e) && "oa".indexOf(e.st[k]) >= 0; })) {
-          x.jp = p.eqs.filter(function (e) { return e.st[k] === "e"; }).map(function (e) { return e.nome; }); dJp++;
-        } else { x.s = "e"; dJ++; }
+        var qual = diaExplicado(p, k, nGen, x);
+        if (qual === "jp") dJp++; else if (qual === "e") dJ++;
       }
       else if (p.eqs.length && p.eqs.filter(isGen).every(function (e) { return e.st[k] === "p"; })) x.s = "n";
       dia.push(x); ocd.push(js); com.push(cm); comI.push(ci);
@@ -401,11 +397,45 @@
           e.ec = x && x.eqs ? x.eqs[e.nome] || null : null;
           if ((!e.cv && !e.ec) || !on) { e.st = e.st0; return; }
           var a = e.st0.split("");
-          [e.cv, e.ec].forEach(function (c) { if (c) Object.keys(c).forEach(function (k) { if ("vxzpd".indexOf(a[k]) >= 0) a[k] = "e"; }); });
+          // a parada do COS explica "vxzpd"; o caso de ETM também o anômalo (Levi, 07/12/2026: "Explica também": o sensor
+          // com defeito dá buraco e valor absurdo, e o caso já diz que o problema está ali). O servidor já manda só esses dias
+          [[e.cv, "vxzpd"], [e.ec, "vxzpda"]].forEach(function (c) { if (c[0]) Object.keys(c[0]).forEach(function (k) { if (c[1].indexOf(a[k]) >= 0) a[k] = "e"; }); });
           e.st = a.join("");
         });
       });
     });
+  }
+  // o dia sem furo pendente com alguma célula explicada ("e"), para a tira: muda o `x` do dia e diz o que contar ("e" = a
+  // queda da usina toda, "jp" = a queda parcial, "" = nenhuma das duas).
+  // A queda que pegou só parte da usina (Levi, 24/11/2026: "a queda foi parcial"; na Nova Xavantina 1, de 01 a 05/11, 10
+  // dos 25 inversores com dado e o "Desligamento de usina" justificando os outros 15 saía da cor da queda, como se a usina
+  // toda tivesse caído): com algum equipamento de geração com dado no dia, é completo; quem caiu fica no `title` e no mapa
+  // do mês. O branco (era azul até 30/11/2026) fica para a queda da usina toda.
+  // O "e" que veio SÓ do caso de ETM (rodada 5, revisão de 07/12/2026) não é queda: não pinta o dia de "queda da usina
+  // toda" nem entra no parcial; vai no `title` com o texto dele (`x.je`: "GHI (OS 18401)"), e o dia segue a regra de
+  // sempre (completo, ou a usina sem geração)
+  function diaExplicado(p, k, nGen, x) {
+    var eQueda = p.eqs.filter(function (e) { return e.st[k] === "e" && !soEtm(e, k); });
+    var eEtm = p.eqs.filter(function (e) { return e.st[k] === "e" && soEtm(e, k); });
+    if (eEtm.length) x.je = eEtm.map(function (e) { return e.nome + osDoCaso(p, e, k); });
+    if (!eQueda.length) {
+      if (nGen && p.eqs.filter(isGen).every(function (e) { return e.st[k] === "p"; })) x.s = "n";
+      return "";
+    }
+    if (p.eqs.some(function (e) { return isGen(e) && "oa".indexOf(e.st[k]) >= 0; })) {
+      x.jp = eQueda.map(function (e) { return e.nome; });
+      return "jp";
+    }
+    x.s = "e";
+    return "e";
+  }
+  // a célula que SÓ o caso de ETM explica (nem a parada do COS nem a conta a deram como "e"): não é queda (revisão de
+  // 07/12/2026: o dia dela não pode herdar o "queda da usina toda")
+  function soEtm(e, k) { return !!(e.ec && e.ec[k]) && !(e.cv && e.cv[k]) && (e.st0 || "").charAt(k) !== "e"; }
+  // " (OS 18401)" dos casos que explicam a célula; sem OS, nada
+  function osDoCaso(p, e, k) {
+    var fs = (e.ec && e.ec[k] || []).map(function (j) { return (p.ec[j] || {}).os; }).filter(Boolean);
+    return fs.length ? " (OS " + fs.join(", ") + ")" : "";
   }
   var curto = function (n) { return n.replace(/^Inversor\s*/i, ""); };
   function paradaTxt(p, e, i) {
@@ -578,6 +608,7 @@
       "Em Validações, escolha Importar e aponte o Furos_Coleta_Performance_GridCo_R01.html.");
     if (DB.erro_conta) av.push("A última tentativa de refazer a conta falhou (" + DB.erro_conta + "). O que está na tela é a conta de " + (DB.gen || "antes") + ".");
     if (DB.etm_aviso) av.push(DB.etm_aviso + " O furo que um caso de ETM explicaria aparece como furo.");
+    if (f.cadastro && f.cadastro.aviso) av.push(f.cadastro.aviso);
     $("fr-avisos").innerHTML = av.map(function (t) { return '<p class="aviso">' + esc(t) + "</p>"; }).join("");
   }
   // o tamanho do furo por cliente (Levi, 19/11/2026: "mais visual também, por cliente, sabe, por tamanho do furo"): a barra
@@ -634,8 +665,11 @@
   function tira(p, m) {
     return '<span class="fr-tira">' + m.dia.map(function (x, k) {
       var js = m.ocd[k], d = p.days[k];
-      return '<i class="' + classeDia(x) + '" title="' + fmtD(d) + ": " + (x.t ? (x.s === "m" ? "furo com falha de comunicação da usina no COS: falta só o IPOA ou o GHI" : "furo sem justificativa no COS: falta só o IPOA ou o GHI") : DIA_T[x.s]) +
-        (x.ki ? ": " + esc(listaEq(x.ki)) : "") + (x.jp ? "; justificado (queda ou caso de ETM): " + esc(listaEq(x.jp)) : "") +
+      // o dia completo cujo único explicado é o do caso de ETM diz só isso: "justificado por caso de ETM: GHI (OS 18401)"
+      var soCaso = x.je && x.s === "o" && !x.jp;
+      return '<i class="' + classeDia(x) + '" title="' + fmtD(d) + ": " + (x.t ? (x.s === "m" ? "furo com falha de comunicação da usina no COS: falta só o IPOA ou o GHI" : "furo sem justificativa no COS: falta só o IPOA ou o GHI") : soCaso ? "" : DIA_T[x.s]) +
+        (x.ki ? ": " + esc(listaEq(x.ki)) : "") + (x.jp ? "; justificado por queda: " + esc(listaEq(x.jp)) : "") +
+        (x.je ? (soCaso ? "" : "; ") + "justificado por caso de ETM: " + esc(x.je.join("; ")) : "") +
         (x.q ? " (o COS tem uma queda curta, que não justifica o dia)" : "") +
         (js.length ? " · COS: " + esc(js.map(function (j) { return ocCurto(p, j, d); }).join("; ")) : "") + '"></i>';
     }).join("") + "</span>";
@@ -803,7 +837,7 @@
         l.cel.map(function (c, i) {
           var d = days[i], clic = !!furo[i] && l.itens.length;
           return '<td class="fr-c fr-c-' + c + (clic ? " fr-clic" : "") + (sel[d] ? " fr-on" : "") + '"' + (clic ? ' data-a="cel" data-id="' + esc(id) + '" data-r="' + r + '" data-day="' + d + '"' : "") +
-            ' title="' + esc(l.nome) + " · " + fmtD(d) + " · " + (c === "e" && l.eqs ? "ausência esperada: " + esc(paradaTxt(p, l.eqs[0], i)) : c === "c" ? "validado" : c === "i" ? "inoperante" : (ESTADO[c] || "")) +
+            ' title="' + esc(l.nome) + " · " + fmtD(d) + " · " + (c === "e" && l.eqs ? ((l.eqs[0].st0 || "").charAt(i) === "a" ? "valor anômalo explicado: " : "ausência esperada: ") + esc(paradaTxt(p, l.eqs[0], i)) : c === "c" ? "validado" : c === "i" ? "inoperante" : (ESTADO[c] || "")) +
             (m.ocd[i].length ? " · COS: " + esc(m.ocd[i].map(function (j) { return ocCurto(p, j, d); }).join("; ")) : "") + (clic ? (sel[d] ? " · marcado" : " · clique para marcar") : "") + '"></td>';
         }).join("") + "</tr>";
     });

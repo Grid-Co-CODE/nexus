@@ -320,11 +320,15 @@ Temperatura, Chuva (`performance/etm/onde.py`, o evento `problema_onde` do livro
 explica o furo do MESMO canal na MESMA usina:
 - **A janela** (`onde.janelas`): do incidente da OS pai do ciclo (o `evento_local` da cópia do Fracttal; sem ele, a
   abertura da OS; sem OS, a abertura do ciclo) até o "Resolvido em", os dois dias inclusive, no dia de Brasília; o ciclo
-  em andamento (do Sugerido ao Em conferência) vai até hoje. O reaberto é outro ciclo, com o apontado dele; o
-  descartado não explica nada (o problema não era da ETM).
-- **A regra** (`furos_etm.cruzar`, puro): o estado que vira explicado é o mesmo que a parada do COS explica, "vxzpd" (o
-  vazio, a linha ausente, o zerado, a usina parada e o IPOA só estimado); o coletado (o) e o anômalo (a) não mudam, como
-  na regra do COS. O `tipo` do equipamento casa com o canal: hoje a conta só tem `ipoa` e `ghi`; a Temperatura e a Chuva
+  em andamento (do Sugerido ao Em conferência) vai até hoje. O reaberto é outro ciclo, com o apontado dele, e começa
+  no maior entre o incidente da OS dele e o dia SEGUINTE ao "Resolvido em" do ciclo anterior (revisão de 07/12/2026: a
+  mesma OS religada no ciclo 2 tem o incidente lá do ciclo 1, e os dias em que o caso estava resolvido não são
+  explicados pelo ciclo novo). O descartado não explica nada (o problema não era da ETM).
+- **A regra** (`furos_etm.cruzar`, puro): vira explicado o que a parada do COS explica, "vxzpd" (o vazio, a linha
+  ausente, o zerado, a usina parada e o IPOA só estimado), e TAMBÉM o anômalo (a) do mesmo canal na mesma janela (Levi,
+  07/12/2026, na revisão: "Explica também"; o sensor com defeito dá buraco e valor absurdo, e o caso já diz que o
+  problema está ali): `furos_etm.EXPLICA = "vxzpda"`. A parada do COS segue sem explicar o anômalo, e o coletado (o)
+  nunca muda. O `tipo` do equipamento casa com o canal: hoje a conta só tem `ipoa` e `ghi`; a Temperatura e a Chuva
   ficam prontas para o dia em que a tela tiver furo desses canais (não se cria furo novo).
 - **A usina casa pelo `usina_id` do cadastro, nunca pelo nome**: o caso o tem pela ligação da OS de ETM com a usina, e a
   aba do banco pelo de-para publicado (`cad.uid`, de `furos_fonte.ler_cadastro`). "Alfa" e "Alfa 2" são duas usinas; a
@@ -333,14 +337,30 @@ explica o furo do MESMO canal na MESMA usina:
   `/coletas/furos/r01` devolve, à parte, `etm` (mês → `fonte|aba` → `eqs` no formato da cobertura `cv` + `casos` com o
   link, a OS, o período e o motivo) e `etm_aviso`. As janelas saem do retrato dos casos e ficam 60 s em memória
   (`furos_tela.ETM_TTL_S`, `app.extensions["nexus_furos_etm"]`); o link do caso (`/t/performance/etm?caso=<id>`) passa
-  pelo `na_raiz` a cada pedido. Os casos fora do ar não derrubam os furos: a tela segue sem eles e avisa no lugar das fontes.
-- **Na tela** (`coletas-furos.js`): o `applyOS` junta a cobertura do caso à do COS e a célula vai para o grupo e a cor do
-  justificado; o balão do dia diz "Caso de ETM: problema no GHI (OS 18401)"; a gaveta da usina ganha, acima do "ETM com
-  problema", o bloco do caso (o resumo, "desde dd/mm, em aberto" ou "até dd/mm" e "Abrir o caso"). A chave do alto virou
-  "Parada do COS, OS, ticket ou caso de ETM"; a legenda e o título da tira, "justificado (queda ou caso de ETM)".
+  pelo `na_raiz` a cada pedido. **Quanto demora**: a gravação aceita de uma ação do caso (`POST /t/performance/etm/caso/
+  <id>`: o Onde está, o Resolver, o Reabrir, a OS ligada ou tirada, o mover) limpa essas janelas na mesma máquina, e o
+  Furos mostra na hora; outra máquina do Nexus vê em até ~2 min (o livro dos casos guardado 60 s + as janelas 60 s).
+  **Os avisos** (no lugar das fontes; os furos nunca caem por causa dos casos): os casos fora do ar; a cópia do Fracttal
+  ainda não lida (o servidor recém-subido: o retrato vem sem casos e sem erro) diz "A leitura do Fracttal ainda não
+  terminou; os casos de ETM ainda não explicam furos." e esse vazio NÃO é guardado (a próxima pergunta, 4 s depois, já
+  pega a cópia); e o cadastro que falha na conta (`furos_fonte`: sem ele nenhuma aba liga à usina, o detalhe não lista
+  as OS de coleta e nenhum caso explica furo) sai em `fontes.cadastro.aviso` (revisão de 07/12/2026: as duas faltas
+  eram caladas, e o furo que o caso explicaria parecia furo de verdade).
+- **Na tela** (`coletas-furos.js`): o `applyOS` junta a cobertura do caso (`e.ec`, com o anômalo) à do COS (`e.cv`,
+  sem o anômalo) e a célula do mapa vai para o branco do justificado; o title da célula diz "ausência esperada: Caso de
+  ETM: problema no GHI (OS 18401)" (o anômalo explicado diz "valor anômalo explicado: ..."). A legenda do MAPA é
+  "Justificado (queda ou caso de ETM)". **A tira do mês é outra coisa** (revisão de 07/12/2026): o dia cujo único
+  explicado veio do caso NÃO é queda (`diaExplicado`, `soEtm`): não pinta o dia de "justificado por queda da usina toda
+  (parada do COS ...)" nem entra no parcial da queda; o dia segue a regra de sempre (completo, ou "usina sem geração no
+  dia") e o title diz "justificado por caso de ETM: GHI (OS 18401)". A queda parcial voltou a dizer "justificado por
+  queda: ..."; o `x.s = "e"` da tira e o filtro "Com dia justificado por queda" ficam só para a parada do COS. A gaveta
+  da usina ganha, acima do "ETM com problema", o bloco do caso (o resumo, "desde dd/mm, em aberto" ou "até dd/mm" e
+  "Abrir o caso"). A chave do alto virou "Parada do COS, OS, ticket ou caso de ETM".
 - Prova: `tests/test_coletas_furos_etm.py` (antes, dentro e depois da janela, o ciclo aberto até hoje, nada apontado, a
-  Temperatura não toca o furo do GHI, a usina de nome parecido, o reaberto e o descartado, a rota com e sem prefixo, os
-  avisos de falha) e a bancada da rodada 5.
+  Temperatura não toca o furo do GHI, a usina de nome parecido, o anômalo explicado, o reaberto com a mesma OS religada
+  e o descartado, a rota com e sem prefixo, os avisos de falha, a cópia do Fracttal ainda não lida, o cadastro que
+  falha, e no node o dia da tira que só o caso explica), `tests/test_performance_etm_casos_onde.py::test_a_rota_do_onde`
+  (a gravação limpa as janelas) e a bancada da rodada 5.
 
 **O COS na tela** (`furos_r01.ocorrencias_cos`, a chave `oc` de cada usina). Toda ocorrência do COS da usina que toca o
 mês verificado, normalizada ou em aberto (a aberta vai até a hora da conta), com início, fim, falha, equipamentos, OS, se

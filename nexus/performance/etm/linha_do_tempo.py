@@ -282,6 +282,10 @@ def _do_livro(p: dict, textos: dict, diagnosticos: dict) -> tuple[str, str, str,
         canais = ON.da_linha(e)
         destaques = [ON.NOME[c] for c in canais]
         titulo = f"apontou o problema em {ON.frase(canais)}" if canais else "tirou a marcação de onde está o problema"
+        if ON.sem_colunas(e):
+            # sem as quatro colunas e sem o espelho que abre (sem o Cofre aqui): ilegível, não "tirou" (revisão de
+            # 07/12/2026; a dobra também não mexe no apontado)
+            titulo = "apontou onde está o problema (canais ilegíveis aqui)"
         texto = ""
     else:
         titulo = {"apontado": "apontou o problema", "os_desligada": f"desligou a OS {f} do caso",

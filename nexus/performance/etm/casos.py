@@ -12,6 +12,7 @@ from typing import Callable
 
 from .fluxo import ESTADOS, caso_id_da_usina
 from .onde import da_linha as _canais_da_linha
+from .onde import sem_colunas as _sem_colunas
 
 BRT = timezone(timedelta(hours=-3))        # o mesmo do `leitura.BRT`: a hora do Fracttal sem fuso é de Brasília
 ANDAMENTO = ("sug", "abe", "tra", "con")
@@ -373,9 +374,12 @@ class _Dobra:
                 cic.problema_id = _txt(e.get("id"))
         elif t == "problema_onde":
             # onde está o problema (Levi, 07/12/2026): o último do ciclo vale, o limpar (os quatro em 0) inclusive; não
-            # muda o estado. Fora do andamento (a aba que ficou aberta depois do Resolvido) não vale
+            # muda o estado. Fora do andamento (a aba que ficou aberta depois do Resolvido) não vale.
+            # A linha sem as quatro colunas é ILEGÍVEL aqui (a instância antiga as derrubou e o espelho cifrado não abriu:
+            # sem o Cofre): não mexe no apontado nem conta como limpar (revisão de 07/12/2026). O limpar de verdade tem
+            # as quatro em 0, e 0 não é vazio
             vale = est in ANDAMENTO
-            if vale:
+            if vale and not _sem_colunas(e):
                 cic.onde = _canais_da_linha(e)
         elif t == "movido":
             # à mão vale sempre entre os três do meio (I2/R27): o `estado_de` gravado é o que a página viu, e a escrita já

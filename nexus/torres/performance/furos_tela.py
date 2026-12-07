@@ -86,6 +86,13 @@ def _janelas_etm(app) -> tuple[list, str]:
     from ...performance.etm import retrato as RT
     try:
         r = RT.retrato()
+        if not r.lido:
+            # a cópia do Fracttal ainda não foi lida (o servidor acabou de subir) ou a leitura falhou: o retrato vem sem
+            # casos e, no 1º caso, sem erro nenhum. A explicação sumia calada, e por 1 minuto (revisão de 07/12/2026):
+            # aqui diz por quê e NÃO guarda o vazio, para a próxima pergunta da tela (de 4 em 4 s) já pegar a cópia lida
+            if r.erro:
+                return [], f"Os casos de ETM ainda não explicam furos: {r.erro}"
+            return [], "A leitura do Fracttal ainda não terminou; os casos de ETM ainda não explicam furos."
         janelas = ON.janelas(r.casos, r.oss, _hoje(app))
         aviso = f"Os casos de ETM não entraram por inteiro agora: {r.erro}" if r.erro else ""
     except Exception as e:      # noqa: BLE001 — o livro dos casos fora: os furos seguem sem a explicação

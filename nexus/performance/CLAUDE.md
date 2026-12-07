@@ -319,8 +319,11 @@ comentário avulso (que grava só a dele) passaria a ser recusado.
   integral (a linha do `problema_onde` fica; a dobra antiga só a põe na linha do tempo, com o nome do evento). Por isso
   o `problema_onde` leva os canais também no `dados_cifrados` (`"canais": [...]`, a única coluna que o código antigo
   carrega sem saber o que é), e o `ler` e o `_reler` devolvem as colunas da linha sem nenhuma delas (`_devolver_onde`,
-  só na memória): a 1ª gravação do Nexus novo as põe de volta no banco. Sem o Cofre, a linha fica sem canal (sem dado
-  não se inventa). Prova: `tests/test_performance_etm_casos_onde.py` (a instância antiga regrava, a releitura devolve).
+  só na memória): a 1ª gravação do Nexus novo as põe de volta no banco. Sem o Cofre (o espelho não abre), a linha
+  fica sem as colunas e é ILEGÍVEL (`onde.sem_colunas`; revisão de 07/12/2026): a dobra não mexe no apontado do ciclo
+  nem a conta como limpar (o limpar de verdade tem as quatro em 0, e 0 não é vazio), e a linha do tempo diz "apontou
+  onde está o problema (canais ilegíveis aqui)". Sem dado não se inventa. Prova: `tests/test_performance_etm_casos_onde.py`
+  (a instância antiga regrava, a releitura devolve; a linha ilegível).
 - **Gravar**: `gravar_com(faz)` relê o livro DENTRO da trava (`_TRAVA`), chama `faz(eventos)` sobre o relido e publica o
   que havia mais as linhas novas, num `publicar` só. O livro existente cuja aba não veio é leitura incompleta
   (`GravacaoRecusada`): gravar por cima apagaria tudo. As ações usam o `gravar_com_catalogo(faz)`, o mesmo com
@@ -364,12 +367,15 @@ novo vale para todos, em todas as gavetas. 1 linha = 1 diagnóstico (`id`, `nome
   texto do apontado; a frase do cartão e da gaveta e a observação do Criar OS usam essa ordem.
 - **O onde na dobra** (07/12/2026): o `problema_onde` vale no caso em andamento (Sugerido a Em conferência); o último do
   ciclo é o `Ciclo.onde` (a tupla dos canais na ordem dos botões; `()` = não apontado). Não muda o estado; o que cai
-  depois do resolvido soma `ignorados`; o reaberto começa sem onde e vale o apontado dele. Os passos antigos não mudam.
+  depois do resolvido soma `ignorados`; o reaberto começa sem onde e vale o apontado dele. A linha ilegível (sem as
+  quatro colunas e sem o espelho que abre) não mexe no `Ciclo.onde` e não é limpar. Os passos antigos não mudam.
 - **O caso explica o furo de coleta** (`onde.janelas`, rodada 5): uma janela por ciclo com canal apontado, do 1º dia
   (o incidente da OS pai do ciclo, o `evento_local` da cópia do Fracttal; sem ele, a abertura da OS; com duas pai, a
   data mais antiga; sem OS, a abertura do ciclo) até o "Resolvido em" (o ciclo em andamento, até hoje), os dois dias
-  inclusive, no dia de Brasília. O ciclo descartado não explica nada. O lado dos furos está em
-  `nexus/performance/coletas/CLAUDE.md`.
+  inclusive, no dia de Brasília. O ciclo n>1 (o reaberto) começa no maior entre esse dia e o dia seguinte ao "Resolvido
+  em" do ciclo anterior (revisão de 07/12/2026: a mesma OS religada traria o incidente do ciclo 1, e os dias resolvidos
+  não são do ciclo novo). O ciclo descartado não explica nada. O lado dos furos (o que vira explicado, o anômalo
+  inclusive) está em `nexus/performance/coletas/CLAUDE.md`.
 - **Os passos automáticos não são gravados**: a OS nova, a 1ª filha e a conclusão das OS pai saem a cada leitura das
   cópias do Fracttal, com a hora delas. Gravá-los faria duas máquinas do Nexus duplicarem ou sobrescreverem o mesmo
   passo; por isso o `casos.montar` é puro (o mesmo livro e as mesmas cópias dão sempre os mesmos casos).

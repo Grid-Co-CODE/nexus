@@ -272,10 +272,17 @@ class Servico:
             cos, aviso = lido["cos"]
             cong = Congeladas(self.pasta)
             res = R.gerar_de(self._bd["planilhas"], self._bd["cad"], cos, cong.meses(), agora.date(), agora)
+            cad_aviso = ""
             try:
                 anotar_cadastro(res, ler_cadastro(banco))
-            except Exception:                                # noqa: BLE001 — sem o cadastro, o detalhe só não lista as OS
+            except Exception as e:                           # noqa: BLE001 — a conta sai sem o cadastro, e diz
+                # sem o cadastro nenhuma aba liga à usina: o detalhe não lista as OS de coleta, o Criar OS não acha a
+                # usina e, desde a rodada 5 dos casos de ETM (07/12/2026), nenhum caso explica furo (o caso casa pelo
+                # `cad.uid`). Calado, o furo que o caso explicaria parecia furo de verdade: a tela avisa
                 logging.getLogger(__name__).warning("furos: o cadastro das usinas não veio", exc_info=True)
+                cad_aviso = (f"O cadastro das usinas do Nexus não respondeu na conta de agora ({type(e).__name__}): "
+                             "as OS de coleta não aparecem no detalhe e os casos de ETM não explicam furos até a "
+                             "próxima conta.")
             info_cong = {m: {k: x.get(k) for k in ("gen", "origem", "importado_em", "quem")} | {"usinas": len(x["usinas"])}
                          for m, x in (cong.ler().get("meses") or {}).items()}
             d1 = R.d1_de(agora.date())
@@ -283,7 +290,7 @@ class Servico:
             atrasado = [s for s, d in self._bd["subidas"].items() if subida_atrasada(d, d1)]
             res["fontes"] = dict(bd=subidas, bd_atrasado=atrasado, velhas=self._bd["velhas"],
                                  cos=dict(ligado=cos is not None, linhas=len(cos or []), aviso=aviso),
-                                 congelado=info_cong)
+                                 congelado=info_cong, cadastro=dict(aviso=cad_aviso))
             res["_dia"], res["_feito"] = agora.date().isoformat(), time.time()
             tmp = os.path.join(self.pasta, ARQ_CALCULO + ".tmp")
             with open(tmp, "w", encoding="utf-8") as f:

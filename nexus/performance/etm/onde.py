@@ -129,15 +129,22 @@ def janelas(casos: dict, oss: dict, hoje: date) -> list[dict]:
     "os"}` (`de` e `ate` são `date`, os dois inclusive; `os` é o nº da OS que deu o começo, "" sem OS).
 
     O ciclo descartado não explica nada (o problema não era da ETM). O reaberto é outro ciclo, com o apontado dele: o
-    de antes acaba no "Resolvido em" dele. A janela vazia (o incidente depois do resolvido, ou depois de hoje) não
-    entra."""
+    de antes acaba no "Resolvido em" dele, e o novo começa no maior entre o incidente da OS dele e o dia SEGUINTE ao
+    "Resolvido em" do anterior (revisão de 07/12/2026: a mesma OS religada no ciclo 2 tem o incidente lá do ciclo 1, e
+    os dias em que o caso estava resolvido não são explicados pelo ciclo novo). A janela vazia (o incidente depois do
+    resolvido, ou depois de hoje) não entra."""
     out = []
     for uid in sorted(casos):
         caso = casos[uid]
-        for cic in caso.ciclos:
+        fim_anterior = None
+        for cic in sorted(caso.ciclos, key=lambda c: c.n):
+            fim_aqui = _dia(cic.resolvido_em or cic.mudou_em) if cic.estado in ("res", "des") else None
+            depois_do_anterior, fim_anterior = fim_anterior, fim_aqui
             if not cic.onde or cic.estado == "des":
                 continue
             de, folio = inicio(cic, oss)
+            if de is not None and depois_do_anterior is not None and de <= depois_do_anterior:
+                de = depois_do_anterior + timedelta(days=1)
             aberto = cic.estado != "res"
             ate = hoje if aberto else _dia(cic.resolvido_em or cic.mudou_em)
             if de is None or ate is None or de > ate:

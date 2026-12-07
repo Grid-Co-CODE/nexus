@@ -123,6 +123,31 @@ def test_a_dobra_o_ultimo_do_ciclo_vale_e_o_ciclo_novo_comeca_sem():
     assert casos[1].atual.onde == ()
 
 
+def test_a_linha_ilegivel_nao_mexe_no_apontado_nem_vira_limpar():
+    """Revisão de 07/12/2026: a linha `problema_onde` sem as quatro colunas (a instância antiga as derrubou) e sem o
+    espelho que abre (sem o Cofre aqui) é ILEGÍVEL: a dobra não mexe no apontado e não conta como limpar; a linha do
+    tempo diz isso, em vez de "tirou a marcação"."""
+    from nexus.performance.etm import linha_do_tempo as LT
+    linhas = [ev("migracao", "2026-11-20T03:00:00Z", usina_id=9, estado_para="res", data_id_conclusao=20261101),
+              ev("apontado", "2026-11-21T10:00", usina_id=1),
+              ev("problema_onde", "2026-11-21T11:00", usina_id=1, onde_ghi=1, onde_ipoa=0, onde_temperatura=0,
+                 onde_chuva=0),
+              ev("problema_onde", "2026-11-21T12:00", usina_id=1, onde_ghi=None, onde_ipoa="", onde_temperatura=None,
+                 onde_chuva=None)]
+    casos, contas = montar(linhas, [], {}, {}, liga)
+    assert casos[1].atual.onde == ("ghi",) and contas["ignorados"] == 0
+    p_ok, p_ilegivel = [p for p in casos[1].atual.passos if p["tipo"] == "problema_onde"]
+    assert LT._do_livro(p_ilegivel, {}, {})[0] == "apontou onde está o problema (canais ilegíveis aqui)"
+    assert LT._do_livro(p_ilegivel, {}, {})[3] == []
+    assert LT._do_livro(p_ok, {}, {})[0] == "apontou o problema em GHI"
+    # o limpar de verdade (os quatro em 0) segue limpando, e diz que tirou
+    linhas.append(ev("problema_onde", "2026-11-21T13:00", usina_id=1, onde_ghi=0, onde_ipoa=0, onde_temperatura=0,
+                     onde_chuva=0))
+    casos, _ = montar(linhas, [], {}, {}, liga)
+    assert casos[1].atual.onde == ()
+    assert LT._do_livro(casos[1].atual.passos[-1], {}, {})[0] == "tirou a marcação de onde está o problema"
+
+
 # ── a ação ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 def test_quem_age_aponta_onde_e_limpa(mesa):  # noqa: F811
     r = _faz(1, "onde", canais=["ghi", "ipoa"])
@@ -154,8 +179,16 @@ def test_a_rota_do_onde(mesa, cliente):  # noqa: F811
     from test_performance_etm_casos_tela import SAME
     c = _como(cliente, PESSOA_A)
     url = f"/t/performance/etm/caso/{livro.caso_id_da_usina(1)}"
+    # o que os casos explicam nos Furos fica 1 minuto em memória: a gravação aceita o limpa, para quem salva e vai aos
+    # Furos ver na hora; a recusada não (revisão de 07/12/2026)
+    ext = cliente.application.extensions
+    ext["nexus_furos_etm"] = {"em": 0, "janelas": [], "aviso": ""}
     r = c.post(url, json={"acao": "onde", "canais": ["ghi"]}, headers=SAME)
     assert r.status_code == 200 and r.get_json()["mensagem"] == "Onde está o problema: GHI."
+    assert "nexus_furos_etm" not in ext
+    ext["nexus_furos_etm"] = {"em": 0, "janelas": [], "aviso": ""}
+    assert c.post(url, json={"acao": "onde", "canais": ["ghi"]}, headers=SAME).status_code == 400
+    assert "nexus_furos_etm" in ext
     mesa["acesso"] = DE_FORA
     assert c.post(url, json={"acao": "onde", "canais": ["ipoa"]}, headers=SAME).status_code == 403
     assert [e["evento"] for e in _eventos(1)] == ["problema_onde"]

@@ -11,7 +11,10 @@ e os furos pelo de-para da aba: nunca pelo nome), e só o estado que a parada do
 e o anômalo nunca mudam). Não grava nada nos furos: é leitura cruzada na hora, como o COS.
 
 Nenhuma usina, cliente ou pessoa real."""
+import json
 import os
+import shutil
+import subprocess
 from datetime import date
 from types import SimpleNamespace
 
@@ -153,12 +156,17 @@ def test_a_usina_casa_pelo_id_do_cadastro_nunca_pelo_nome():
     assert _dias(res, "UFV Alfa (aba antiga)", "GHI", src="BD_Thopen") == [3, 4, 5, 6, 7, 8, 9]
 
 
-def test_so_o_que_a_parada_do_cos_tambem_explica():
-    # o coletado (o) e o anômalo (a) nunca mudam; o vazio, a linha ausente, o zerado, a usina parada e o IPOA só
-    # estimado sim
+def test_explica_o_que_a_parada_do_cos_explica_e_tambem_o_anomalo():
+    # o vazio, a linha ausente, o zerado, a usina parada e o IPOA só estimado, como a parada do COS; e o anômalo também
+    # (Levi, 07/12/2026: "Explica também": o sensor com defeito dá buraco e valor absurdo). O coletado (o) nunca muda
     oss = [_os("18401", "2026-10-31T09:00", "2026-10-31T08:00")]
     res, _ = _cruzar([_onde("2026-11-01T10:00", ghi=1)], oss, [_planta("Alfa", 1, ghi="ovxzpdawoo")])
-    assert _dias(res, "Alfa", "GHI") == [2, 3, 4, 5, 6]
+    assert _dias(res, "Alfa", "GHI") == [2, 3, 4, 5, 6, 7]
+    assert res["2026-11"]["BD_Performance|Alfa"]["eqs"]["GHI"]["6"] == [0]          # o dia 7, o anômalo
+    # só no mesmo canal e na janela: o anômalo do IPOA (não apontado) e o de antes do incidente (03/11) ficam furo
+    res, _ = _cruzar([_onde("2026-11-05T10:00", ghi=1)], [_os("18401", "2026-11-03T09:00", "2026-11-03T08:00")],
+                     [_planta("Alfa", 1, ghi="aaaaoooooo", ipoa="aaaaoooooo")])
+    assert _dias(res, "Alfa", "GHI") == [3, 4] and "IPOA" not in res["2026-11"]["BD_Performance|Alfa"]["eqs"]
 
 
 def test_o_reaberto_vale_com_o_apontado_dele_e_o_descartado_nao_explica():
@@ -174,6 +182,30 @@ def test_o_reaberto_vale_com_o_apontado_dele_e_o_descartado_nao_explica():
                       {}, {}, _liga)
     casos[1].atual.estado = "des"
     assert onde.janelas(casos, {}, HOJE) == []
+
+
+def test_o_ciclo_reaberto_com_a_mesma_os_comeca_depois_do_resolvido_do_anterior():
+    """Revisão de 07/12/2026: a mesma OS religada no ciclo 2 tem o incidente lá do ciclo 1 (01/11). Os dias em que o
+    caso estava resolvido (04 e 05/11) não são explicados pelo ciclo novo: ele começa no maior entre o incidente e o dia
+    seguinte ao "Resolvido em" do anterior (03/11 → 04/11)."""
+    oss = [_os("18401", "2026-11-01T09:00", "2026-11-01T08:00")]
+    eventos = [_onde("2026-11-01T10:00", ghi=1), ev("resolvido", "2026-11-03T10:00", usina_id=1),
+               ev("reaberto", "2026-11-06T10:00", usina_id=1, ciclo=2),
+               ev("os_ligada", "2026-11-06T10:30", usina_id=1, ciclo=2, os_folio=18401, os_id=50001),
+               _onde("2026-11-06T11:00", ciclo=2, ghi=1)]
+    res, janelas = _cruzar(eventos, oss, [_planta("Alfa", 1)])
+    assert [(j["ciclo"], j["de"], j["ate"], j["os"]) for j in janelas] == [
+        (1, date(2026, 11, 1), date(2026, 11, 3), "18401"), (2, date(2026, 11, 4), HOJE, "18401")]
+    # o GHI vazio do mês inteiro: os dias 01 a 03 pelo ciclo 1 e 04 a 09 pelo 2; nenhum dia pelos dois
+    x = res["2026-11"]["BD_Performance|Alfa"]
+    assert _dias(res, "Alfa", "GHI") == list(range(1, 10))
+    assert all(len(v) == 1 for v in x["eqs"]["GHI"].values()) and len(x["casos"]) == 2
+    # o incidente DEPOIS do resolvido do anterior vale como sempre (a OS nova do ciclo 2)
+    oss2 = oss + [_os("18445", "2026-11-07T09:00", "2026-11-07T08:00")]
+    eventos2 = eventos[:3] + [ev("os_ligada", "2026-11-07T10:30", usina_id=1, ciclo=2, os_folio=18445, os_id=50002),
+                              _onde("2026-11-07T11:00", ciclo=2, ghi=1)]
+    _, janelas = _cruzar(eventos2, oss2, [_planta("Alfa", 1)])
+    assert [(j["ciclo"], j["de"], j["os"]) for j in janelas][1] == (2, date(2026, 11, 7), "18445")
 
 
 def test_a_janela_que_comeca_no_mes_anterior_e_o_mes_seguinte():
@@ -278,15 +310,108 @@ def test_os_casos_fora_nao_derrubam_os_furos(furos, furos_etm, app):  # noqa: F8
     assert d["etm"] == {} and "Fracttal" in d["etm_aviso"]
 
 
+def test_a_copia_do_fracttal_ainda_nao_lida_avisa_e_nao_fica_guardada(furos, furos_etm, app):  # noqa: F811
+    """Revisão de 07/12/2026: com o servidor recém-subido, o retrato vem sem casos e SEM erro (a cópia ainda não foi
+    lida). Antes a explicação sumia calada por 1 minuto; agora a tela diz por quê, e a próxima pergunta já pega a cópia."""
+    from nexus.torres.performance import furos_tela as FT
+    lido = furos_etm["r"]
+    furos_etm["r"] = SimpleNamespace(casos={}, oss={}, erro="", lido=False)
+    FT.limpar_etm(app)
+    d = _dados(furos)
+    assert d["etm"] == {}
+    assert d["etm_aviso"] == "A leitura do Fracttal ainda não terminou; os casos de ETM ainda não explicam furos."
+    # a cópia chega: a próxima pergunta (sem limpar nada) já explica, porque o vazio não foi guardado
+    furos_etm["r"] = lido
+    d = furos.get("/t/performance/coletas/furos/r01").get_json()
+    assert d["etm"]["2026-11"]["BD_Performance|U"]["eqs"] == {"GHI": {"1": [0], "2": [0], "3": [0]}}
+    assert d["etm_aviso"] == ""
+
+
+class BancoSemCadastro(BancoComCadastro):
+    """O livro do cadastro existe, mas a leitura dele falha (a API do banco no meio de uma subida)."""
+
+    def linhas(self, sid):
+        if sid == "c:dp":
+            raise RuntimeError("cadastro fora")
+        return super().linhas(sid)
+
+
+def test_o_cadastro_que_falha_na_conta_avisa(furos, furos_etm, app):  # noqa: F811
+    """Sem o cadastro nenhuma aba liga à usina, e o caso não explica nada: o furo parecia de verdade, calado. A conta
+    sai, com o aviso no lugar das fontes (revisão de 07/12/2026)."""
+    app.config["NEXUS_COLETAS_BANCO"] = BancoSemCadastro
+    d = _dados(furos)
+    assert d["pronto"] and d["etm"] == {}
+    av = d["fontes"]["cadastro"]["aviso"]
+    assert av.startswith("O cadastro das usinas do Nexus não respondeu na conta de agora (RuntimeError)") and \
+        "os casos de ETM não explicam furos" in av
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    js = open(os.path.join(raiz, "nexus", "static", "coletas-furos.js"), encoding="utf-8").read()
+    assert "if (f.cadastro && f.cadastro.aviso) av.push(f.cadastro.aviso);" in js
+
+
 def test_a_tela_dos_furos_aplica_o_caso_como_a_parada_do_cos():
     raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     js = open(os.path.join(raiz, "nexus", "static", "coletas-furos.js"), encoding="utf-8").read()
     # o caso entra no mesmo lugar da parada do COS (o "e", ausência esperada), pela mesma chave "Parada ... Explica"
     assert "e.ec = x && x.eqs ? x.eqs[e.nome] || null : null;" in js
-    assert '[e.cv, e.ec].forEach(function (c) { if (c) Object.keys(c).forEach(function (k) { if ("vxzpd".indexOf(a[k]) ' \
-           '>= 0) a[k] = "e"; }); });' in js
-    # o motivo no title da célula e o link do caso na gaveta da usina
+    # a parada do COS explica "vxzpd"; o caso, também o anômalo (Levi, 07/12/2026: "Explica também")
+    assert '[[e.cv, "vxzpd"], [e.ec, "vxzpda"]].forEach(function (c) { if (c[0]) Object.keys(c[0]).forEach(function ' \
+           '(k) { if (c[1].indexOf(a[k]) >= 0) a[k] = "e"; }); });' in js
+    # o motivo no title da célula (o anômalo explicado não é "ausência") e o link do caso na gaveta da usina
     assert "p.ec[j].motivos[e.nome]" in js and 'data-etm-caso="' in js and "Abrir o caso" in js
+    assert '(l.eqs[0].st0 || "").charAt(i) === "a" ? "valor anômalo explicado: " : "ausência esperada: "' in js
     assert "Parada do COS, OS, ticket ou caso de ETM" in js
+    # a tira: o dia do caso tem texto próprio; a queda parcial voltou a ser só da queda
+    assert '"justificado por caso de ETM: "' in js and '"; justificado por queda: "' in js
+    assert "justificado (queda ou caso de ETM)" not in js
     # a explicação muda sem a conta mudar: a releitura aplica de novo
     assert "if (novo || etmMudou) applyOS();" in js
+
+
+def _funcao_js(js: str, nome: str) -> str:
+    """O texto de `function <nome>(...) {...}` do coletas-furos.js (pelas chaves; as funções daqui não têm chave em
+    texto)."""
+    i = js.index(f"function {nome}(")
+    j, n = js.index("{", i), 0
+    for k in range(j, len(js)):
+        n += {"{": 1, "}": -1}.get(js[k], 0)
+        if n == 0:
+            return js[i:k + 1]
+    raise AssertionError(nome)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sem node nesta máquina")
+def test_o_dia_que_so_o_caso_explica_nao_vira_queda_da_usina_toda_no_node():
+    """Revisão de 07/12/2026: o dia da tira cujo único "e" veio do caso de ETM não herda o "justificado por queda da
+    usina toda (parada do COS ...)": fica completo (ou a usina sem geração) e o title diz "justificado por caso de ETM:
+    GHI (OS 18401)". A queda do COS segue como antes, com o caso junto no title."""
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    js = open(os.path.join(raiz, "nexus", "static", "coletas-furos.js"), encoding="utf-8").read()
+    fontes = "\n".join(_funcao_js(js, n) for n in ("diaExplicado", "soEtm", "osDoCaso"))
+    script = 'var isGen = function (e) { return e.nome !== "IPOA" && e.nome !== "GHI"; };\n' + fontes + """
+    function eq(nome, st0, st, cv, ec) { return {nome: nome, st0: st0, st: st, cv: cv || null, ec: ec || null}; }
+    function rodar(eqs) { const p = {ec: [{os: "18401"}], eqs: eqs}, x = {s: "o"};
+      const qual = diaExplicado(p, 0, eqs.filter(isGen).length, x); return {qual, x}; }
+    const caso = {"0": [0]}, cos = {"0": [3]};
+    process.stdout.write(JSON.stringify([
+      rodar([eq("GHI", "v", "e", null, caso), eq("Inversor 1", "o", "o")]),
+      rodar([eq("GHI", "a", "e", null, caso), eq("Inversor 1", "p", "p")]),
+      rodar([eq("GHI", "v", "e", null, caso), eq("Inversor 1", "v", "e", cos)]),
+      rodar([eq("GHI", "v", "e", null, caso), eq("Inversor 1", "v", "e", cos), eq("Inversor 2", "o", "o")]),
+      rodar([eq("GHI", "v", "e", cos, caso), eq("Inversor 1", "v", "e", cos)]),
+    ]));
+    """
+    r = subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    so_caso, sem_geracao, queda_toda, queda_parcial, os_dois = json.loads(r.stdout)
+    # só o caso, com a geração com dado: o dia segue completo, com o caso no title
+    assert so_caso == {"qual": "", "x": {"s": "o", "je": ["GHI (OS 18401)"]}}
+    # só o caso (o anômalo explicado), com a usina sem geração: "n", nunca "queda da usina toda"
+    assert sem_geracao == {"qual": "", "x": {"s": "n", "je": ["GHI (OS 18401)"]}}
+    # a queda do COS na usina toda segue "e", e o caso vai junto no title
+    assert queda_toda == {"qual": "e", "x": {"s": "e", "je": ["GHI (OS 18401)"]}}
+    # a queda parcial lista só quem caiu pela queda; o GHI do caso vai à parte
+    assert queda_parcial == {"qual": "jp", "x": {"s": "o", "je": ["GHI (OS 18401)"], "jp": ["Inversor 1"]}}
+    # a célula que o COS também explica é da queda (não "só do caso")
+    assert os_dois == {"qual": "e", "x": {"s": "e"}}

@@ -21,9 +21,11 @@ from datetime import date
 
 from ..etm import onde as ON
 
-# o estado da célula que a parada do COS também explica (§6.4 do R01: o vazio, a linha ausente, o zerado, a usina parada
-# e o IPOA só estimado); o coletado (o) e o anômalo (a) nunca mudam
-EXPLICA = "vxzpd"
+# o estado da célula que o caso explica: o que a parada do COS explica (§6.4 do R01: o vazio, a linha ausente, o zerado,
+# a usina parada e o IPOA só estimado) e também o anômalo (Levi, 07/12/2026, na revisão da rodada 5: "Explica também";
+# o sensor com defeito dá buraco e dá valor absurdo, e o caso já diz que o problema está ali). A parada do COS segue sem
+# explicar o anômalo (a usina parada não faz o sensor medir errado). O coletado (o) nunca muda
+EXPLICA = "vxzpda"
 # o `tipo` do equipamento na conta dos furos → o canal da ETM. Hoje a conta tem só "ipoa" e "ghi"; a Temperatura e a
 # Chuva ficam prontas para o dia em que a tela tiver furo desses canais (não se cria furo novo aqui)
 CANAL_DO_TIPO = {c: c for c in ON.CANAIS}

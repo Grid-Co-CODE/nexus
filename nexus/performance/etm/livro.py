@@ -120,8 +120,9 @@ def novo_evento(cofre, *, usina_id: int, usina_ligada_por: str, ciclo: int, even
 def _devolver_onde(eventos: list[dict], cofre) -> int:
     """Devolve as colunas `onde_*` ao `problema_onde` que as perdeu (a instância antiga regravou o livro com o cabeçalho
     de antes da rodada 5), pelo espelho cifrado. Mexe só na memória: quem grava regrava com elas, e o banco volta a ter
-    as colunas na 1ª gravação do Nexus novo. Sem o Cofre (ou com a cifra que não abre) a linha fica sem canal: sem dado
-    não se inventa. -> quantas linhas voltaram."""
+    as colunas na 1ª gravação do Nexus novo. Sem o Cofre (ou com a cifra que não abre) a linha fica sem as colunas, e
+    a dobra e a linha do tempo a tratam como ILEGÍVEL (não mexe no apontado, não é limpar): sem dado não se inventa.
+    -> quantas linhas voltaram."""
     n = 0
     for e in eventos:
         if _txt(e.get("evento")) != "problema_onde" or not ON.sem_colunas(e):
@@ -132,7 +133,7 @@ def _devolver_onde(eventos: list[dict], cofre) -> int:
                 e.update(ON.colunas(ON.canais(aberto["canais"])))
                 n += 1
             except ValueError:
-                pass            # espelho torto: a linha fica sem canal (e a dobra a lê como "nenhum")
+                pass            # espelho torto: a linha fica sem as colunas (ilegível para a dobra)
     return n
 
 

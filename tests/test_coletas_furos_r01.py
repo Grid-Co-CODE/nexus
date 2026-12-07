@@ -535,7 +535,10 @@ def test_a_tela_separa_o_bd_pesa_o_cliente_e_da_o_alcance_da_comunicacao(furos):
     assert ".fr-q--k{background:var(--anomalo)}" in css and ".fr-cli-comi{background:var(--anomalo)}" in css
     # a queda parcial: com algum equipamento de geração com dado no dia, é completo; o azul é a usina toda
     assert 'if (p.eqs.some(function (e) { return isGen(e) && "oa".indexOf(e.st[k]) >= 0; })) {' in js
-    assert "} else { x.s = \"e\"; dJ++; }" in js
+    # desde a revisão da rodada 5 dos casos de ETM (07/12/2026) a regra do dia explicado mora no `diaExplicado`: a usina
+    # toda pela queda do COS é "e" e conta no `dJ`; a célula que só o caso de ETM explica não é queda (o teste do node em
+    # test_coletas_furos_etm.py)
+    assert 'x.s = "e";\n    return "e";' in js and 'if (qual === "jp") dJp++; else if (qual === "e") dJ++;' in js
     # o peso: dias com furo ÷ (usinas × dias verificados); no BD_Thopen, por carteira
     assert "var peso = function (c) { return c.cap ? c.dd / c.cap : 0; }" in js
     assert 'var campoCli = function () { return BD === "BD_Thopen" ? "carteira" : "cliente"; };' in js

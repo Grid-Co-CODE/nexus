@@ -430,7 +430,8 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   cifrado (regras do dado em `nexus/performance/CLAUDE.md` e na linha 78 do `nexus/dados/CLAUDE.md`). A mesma escolha
   de agora é recusada ("O apontado do caso já é esse."). O texto sai sempre na ordem dos botões, "IPOA · GHI" (o livro
   guarda 1/0 por canal, não a ordem do clique). Aparece na linha do tempo ("<quem> apontou o problema em IPOA e GHI",
-  os canais em negrito; o limpar é "tirou a marcação de onde está o problema"), na coluna **Onde** da Lista (o
+  os canais em negrito; o limpar é "tirou a marcação de onde está o problema"; a linha sem as colunas e sem o espelho
+  que abre, sem o Cofre, é "apontou onde está o problema (canais ilegíveis aqui)"), na coluna **Onde** da Lista (o
   travessão em tom baixo quando não há), no dossiê do Resumo (a linha "- Onde está o problema: ...", só quando há:
   sem ela o dossiê fica o de antes e o resumo guardado não "muda" à toa) e nos Furos de coleta (abaixo). **No cartão do
   Quadro não entrou**: o cartão tem altura fixa (112 px, as cinco linhas cheias) e não há linha livre. A única com
@@ -439,8 +440,11 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   cabem sem cortar a regra. A exportação da Lista ainda não existe (entrega 4): quando vier, leva o `onde` do
   `vista.cartao` (o texto curto já está lá).
 - **O caso explica o furo de coleta** (rodada 5): o caso com canal apontado faz o furo do MESMO canal na MESMA usina
-  contar como explicado em Coletas › Furos de coleta, da data do incidente da OS pai do ciclo até o "Resolvido em" (o
-  ciclo aberto, até hoje). A regra e o desenho do lado dos furos estão em `nexus/performance/coletas/CLAUDE.md`.
+  contar como explicado em Coletas › Furos de coleta (o anômalo inclusive: Levi, 07/12/2026, "Explica também"), da
+  data do incidente da OS pai do ciclo até o "Resolvido em" (o ciclo aberto, até hoje; o reaberto, só depois do
+  "Resolvido em" do anterior). Toda gravação aceita de uma ação do caso limpa o que os Furos guardam (`furos_tela.
+  limpar_etm`, chamado no `POST /t/performance/etm/caso/<id>`): na mesma máquina os Furos mostram na hora; em outra, em
+  até ~2 min. A regra e o desenho do lado dos furos estão em `nexus/performance/coletas/CLAUDE.md`.
 - **O Fluxo da OS** (rodada 4, Levi, 06/12/2026; era a lista "OS do caso", com rótulo pai/filha, de/para, botões e
   menu em cada OS): o título "Fluxo da OS · N" (N = as OS do Fluxo: as pai do ciclo e as filhas delas) é um botão que recolhe e abre a lista
   (`aria-expanded`, aberto por padrão; recolhido fica lembrado no `localStorage` `etm-casos-fluxo`). Os cartões ficam
