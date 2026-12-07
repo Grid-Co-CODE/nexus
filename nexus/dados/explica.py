@@ -263,7 +263,8 @@ PARA_QUE = {
     "caso_etm_evento": "Guarda cada passo do caso de ETM de uma usina na Performance (o robô sugeriu, alguém apontou, "
                        "confirmou, moveu, comentou, resolveu, reabriu): é a linha do tempo do caso, com o ciclo, a regra "
                        "e o número do sinal, e o texto e quem fez só cifrados. Pedido do Levi em 03/12/2026: um caso "
-                       "por usina, para sempre.",
+                       "por usina, para sempre. Desde 07/12/2026 guarda também onde está o problema (IPOA, GHI, "
+                       "Temperatura, Chuva), que os Furos de coleta usam para dar o furo do canal como explicado.",
     "diferenca_confirmada": "Guarda cada vez que alguém da Performance confirma, no Conferir no Nexus de Base › Metas e "
                             "equipamentos, que a diferença de uma usina com a aba antiga está certa no Nexus (o nome "
                             "antigo da chave, o nome novo do Fracttal): a usina sai da lista enquanto a diferença for a "

@@ -529,8 +529,13 @@ FATOS = (
                     "%) e dias_qtd os dias seguidos. diagnostico_id aponta a dim_diagnostico_caso_etm do mesmo livro "
                     "(os ids 1 a 4 são os da dim_diagnostico_etm do nexus_engenharia_etm). Os passos do Fracttal (OS "
                     "aberta, conferência) não são gravados: são lidos da cópia do Fracttal. Quem e o texto (o "
-                    "comentário, o problema escrito) só cifrados (Cofre, a chave do cadastro). Só acrescenta: nada se "
-                    "edita nem se apaga"),
+                    "comentário, o problema escrito) só cifrados (Cofre, a chave do cadastro). onde_ipoa, onde_ghi, "
+                    "onde_temperatura e onde_chuva (07/12/2026, no fim da linha): onde está o problema, indicadores 1/0 "
+                    "só no evento problema_onde (vazios nos outros; os quatro em 0 = limpou), os canais de "
+                    "dominios.CANAIS_ETM; o último problema_onde do ciclo vale, e os Furos de coleta dão o furo do "
+                    "mesmo canal como explicado na janela do ciclo. O problema_onde leva os canais também no "
+                    "dados_cifrados: a instância antiga que regrava o livro com o cabeçalho de antes derruba as quatro "
+                    "colunas, e a leitura as devolve por ele. Só acrescenta: nada se edita nem se apaga"),
     # a diferença com a aba antiga confirmada como certa no Nexus (30/11/2026, Levi, no "Conferir no Nexus" de Base ›
     # Metas e equipamentos: "tem que ter um check [...] aparece já o cardzinho ali só para eu salvar")
     Fato("diferenca_confirmada", "A diferença com a aba antiga confirmada como certa no Nexus", "base",

@@ -384,16 +384,24 @@
       dia: dia, ocd: ocd, com: com, comI: comI, dd: dd, du: du, dCom: dCom, dComI: dComI, dJp: dJp, dSem: dSem, dSemT: dSemT, dSemP: dSemP, dEtm: dEtm, dQ: dQ, dJ: dJ, dV: dV, cosF: cosF, ocF: ocF,
       ocN: (p.oc || []).length, ocFN: Object.keys(ocF).length };
   }
-  // a parada que cobre o dia troca o estado por "e" (ausência esperada); "o" e "a" nunca mudam (§6.4)
+  // a parada que cobre o dia troca o estado por "e" (ausência esperada); "o" e "a" nunca mudam (§6.4). O caso de ETM com o
+  // canal apontado explica do mesmo jeito (Levi, 07/12/2026, rodada 5: "caso a pessoa aponte que o problema está no GHI,
+  // a partir da data do evento, da OS aberta naquele período, a parte do furo da coleta no GHI vai ser desconsiderado"):
+  // `DB.etm` vem do servidor à parte da conta (`furos_etm.cruzar`, no formato do `cv`), entra em `e.ec` e na mesma chave
+  // "Parada do COS, OS, ticket ou caso de ETM"; o furo continua no mapa, na cor do explicado, com o motivo no title
   function applyOS() {
     var on = opt("paradas") !== "0";
     Object.keys(DB.months).forEach(function (m) {
+      var em = (DB.etm || {})[m] || {};
       DB.months[m].plants.forEach(function (p) {
+        var x = em[p.src + "|" + p.usina] || null;
+        p.ec = x ? x.casos || [] : [];
         p.eqs.forEach(function (e) {
           if (e.st0 === undefined) e.st0 = e.st;
-          if (!e.cv || !on) { e.st = e.st0; return; }
+          e.ec = x && x.eqs ? x.eqs[e.nome] || null : null;
+          if ((!e.cv && !e.ec) || !on) { e.st = e.st0; return; }
           var a = e.st0.split("");
-          Object.keys(e.cv).forEach(function (k) { if ("vxzpd".indexOf(a[k]) >= 0) a[k] = "e"; });
+          [e.cv, e.ec].forEach(function (c) { if (c) Object.keys(c).forEach(function (k) { if ("vxzpd".indexOf(a[k]) >= 0) a[k] = "e"; }); });
           e.st = a.join("");
         });
       });
@@ -401,8 +409,21 @@
   }
   var curto = function (n) { return n.replace(/^Inversor\s*/i, ""); };
   function paradaTxt(p, e, i) {
-    var r = e.cv && e.cv[i];
-    return r ? r.map(function (j) { var o = p.os[j]; return (o[6] === "A" ? "parada do COS sem OS" : (o[0] === "T" ? "ticket " : "OS ") + o[1]) + " (" + o[2] + ")"; }).join("; ") : "";
+    var r = e.cv && e.cv[i], c = e.ec && e.ec[i], partes = [];
+    if (r) partes = r.map(function (j) { var o = p.os[j]; return (o[6] === "A" ? "parada do COS sem OS" : (o[0] === "T" ? "ticket " : "OS ") + o[1]) + " (" + o[2] + ")"; });
+    // o caso de ETM (rodada 5): "Caso de ETM: problema no GHI (OS 18401)", a frase do servidor
+    if (c) c.forEach(function (j) { if (p.ec[j] && p.ec[j].motivos[e.nome]) partes.push(p.ec[j].motivos[e.nome]); });
+    return partes.join("; ");
+  }
+  // os casos de ETM que explicam furos da usina no mês (rodada 5), na gaveta: o motivo, de quando a quando e o link do
+  // caso (`/t/performance/etm?caso=`, com o prefixo pelo servidor). No tom do "ETM com problema" marcado à mão
+  function casosEtm(p) {
+    if (!(p.ec || []).length || opt("paradas") === "0") return "";
+    return p.ec.map(function (c) {
+      return '<div class="fr-acao-etm fr-acao-etm--on fr-etm-caso"><i class="ph ph-binoculars" aria-hidden="true"></i><span><b>' + esc(c.resumo) + "</b>" +
+        ' <span class="mudo">· desde ' + esc(c.de) + (c.aberto ? ", em aberto" : " até " + esc(c.ate)) + ": os furos desse canal nesses dias contam como explicados.</span></span>" +
+        '<a class="gc-btn gc-btn--fantasma fr-mini" href="' + esc(c.url) + '" data-etm-caso="' + esc(c.caso) + '"><i class="ph ph-arrow-square-out" aria-hidden="true"></i>Abrir o caso</a></div>';
+    }).join("");
   }
   // o que falta, curto, para a lista (os dias de cada um ficam no mapa da usina)
   function oQueFalta(m) {
@@ -468,7 +489,7 @@
       lista("carteira", "Carteira (Thopen)", unicos(function (p) { return p.cliente === "Thopen" ? p.carteira : null; }), antes.carteira) +
       lista("status", "Status da usina", unicos(function (p) { return p.status || "Sem status"; }), antes.status) +
       chave("zero", "Zerado com os outros gerando", "Conta como furo", "Não conta como furo", antes.zero) +
-      chave("paradas", "Parada do COS, OS ou ticket", "Explica a ausência", "Não considerar", antes.paradas) +
+      chave("paradas", "Parada do COS, OS, ticket ou caso de ETM", "Explica a ausência", "Não considerar", antes.paradas) +
       chave("validados", "Itens validados", "Contam como resolvidos", "Mostrar como pendentes", antes.validados);
     var caixa = $("fr-filtros").parentNode;
     [].slice.call(caixa.querySelectorAll(".fo-etiquetas")).forEach(function (x) { x.remove(); });
@@ -556,6 +577,7 @@
     if (MONTH < "2026-11" && !(f.congelado || {})[MONTH]) av.push("As paradas de " + mlabel(MONTH) + " ainda não foram importadas do relatório R01: o que a OS ou o ticket explicava aparece como furo. " +
       "Em Validações, escolha Importar e aponte o Furos_Coleta_Performance_GridCo_R01.html.");
     if (DB.erro_conta) av.push("A última tentativa de refazer a conta falhou (" + DB.erro_conta + "). O que está na tela é a conta de " + (DB.gen || "antes") + ".");
+    if (DB.etm_aviso) av.push(DB.etm_aviso + " O furo que um caso de ETM explicaria aparece como furo.");
     $("fr-avisos").innerHTML = av.map(function (t) { return '<p class="aviso">' + esc(t) + "</p>"; }).join("");
   }
   // o tamanho do furo por cliente (Levi, 19/11/2026: "mais visual também, por cliente, sabe, por tamanho do furo"): a barra
@@ -613,7 +635,7 @@
     return '<span class="fr-tira">' + m.dia.map(function (x, k) {
       var js = m.ocd[k], d = p.days[k];
       return '<i class="' + classeDia(x) + '" title="' + fmtD(d) + ": " + (x.t ? (x.s === "m" ? "furo com falha de comunicação da usina no COS: falta só o IPOA ou o GHI" : "furo sem justificativa no COS: falta só o IPOA ou o GHI") : DIA_T[x.s]) +
-        (x.ki ? ": " + esc(listaEq(x.ki)) : "") + (x.jp ? "; justificado por queda: " + esc(listaEq(x.jp)) : "") +
+        (x.ki ? ": " + esc(listaEq(x.ki)) : "") + (x.jp ? "; justificado (queda ou caso de ETM): " + esc(listaEq(x.jp)) : "") +
         (x.q ? " (o COS tem uma queda curta, que não justifica o dia)" : "") +
         (js.length ? " · COS: " + esc(js.map(function (j) { return ocCurto(p, j, d); }).join("; ")) : "") + '"></i>';
     }).join("") + "</span>";
@@ -752,7 +774,7 @@
     var sugN = m.pend.filter(function (t) { return suggest(p, t); }).length;
     var h = '<section class="fr-mapa"><div class="fr-mapa-topo"><h3 class="fr-h3">Mapa do mês</h3><div class="fr-chave">' +
       [["m", "Sem dado, com falha de comunicação no COS (da usina ou do próprio equipamento)"], ["v", "Sem dado"], ["z", "Zerado"], ["d", "IPOA só estimado"], ["a", "Valor anômalo"],
-        ["e", "Justificado por queda"], ["o", "Coletado ou validado"], ["i", "Inoperante"]]
+        ["e", "Justificado (queda ou caso de ETM)"], ["o", "Coletado ou validado"], ["i", "Inoperante"]]
         .map(function (x) { return '<span><i class="fr-c fr-c-' + x[0] + '"></i>' + x[1] + "</span>"; }).join("") +
       '<span><i class="fr-c fr-c-qc"></i>Queda curta no COS (não justifica)</span><span><i class="fr-c fr-c-cos"></i>Outra ocorrência no COS</span></div>' +
       (sugN ? '<button type="button" class="gc-btn gc-btn--contorno fr-mini" data-a="sug" data-id="' + esc(id) + '" title="Aplica a sugestão do Nexus a cada item pendente que tem uma">Aceitar as sugestões (' + sugN + ")</button>" : "") +
@@ -996,7 +1018,7 @@
       numero("Completude", pct1(m.comp), (m.cellT - m.cp) + " de " + m.cellT + " células com dado ou explicadas", m.comp >= 0.95 ? "ok" : m.comp >= 0.5 ? "at" : "cr", m.comp) +
       numero("COS no mês", String(m.ocN), m.ocN ? m.ocFN + " nos dias com furo" + (nc ? " · " + nc + (nc === 1 ? " dia" : " dias") + " de comunicação" : "") : "nenhuma ocorrência registrada", "", null) + "</div>";
     h += '<div class="fr-gv-tira" style="--n:' + dias + '">' + tira(p, m) + '<span class="fr-gv-dias gc-num" aria-hidden="true">' + p.days.map(function (d) { return "<span>" + d + "</span>"; }).join("") + "</span></div>";
-    h += '<div class="fr-gv-bloco fr-gv-bloco--mapa">' + acaoEtm(p, m, id) + mapa(p, m, id) + "</div>";
+    h += '<div class="fr-gv-bloco fr-gv-bloco--mapa">' + casosEtm(p) + acaoEtm(p, m, id) + mapa(p, m, id) + "</div>";
     h += '<div class="fr-gv-par"><div class="fr-gv-bloco">' + ocorrencias(p, m, id) + '</div><div class="fr-gv-bloco">' + osColeta(p, m, id) + "</div></div>";
     return h + "</div>";
   }
@@ -1228,12 +1250,15 @@
       });
     }
     var meses = Object.keys(d.months).sort(), mudouMeses = meses.join() !== MKEYS.join();
+    // o que os casos de ETM explicam muda sem a conta mudar (alguém apontou o canal no caso): vem a cada leitura
+    var etmMudou = !novo && JSON.stringify(d.etm || {}) !== JSON.stringify(DB.etm || {});
     if (novo) { DB = d; MKEYS = meses; } else { DB.fontes = d.fontes; DB.erro_conta = d.erro_conta; }
+    DB.etm = d.etm || {}; DB.etm_aviso = d.etm_aviso || "";
     if (!MONTH || MKEYS.indexOf(MONTH) < 0) MONTH = MKEYS[MKEYS.length - 1];
     if (!enviando && !diferencas(SERVIDOR, CONF).length) { SERVIDOR = d.conf; REV = d.conf_rev; CONF = JSON.parse(JSON.stringify(d.conf)); }
     $("fr-carregando").hidden = true; $("fr-corpo").hidden = false;
     if (novo && (mudouMeses || !$("fr-filtros").elements.cliente)) montarFiltros();
-    if (novo) applyOS();
+    if (novo || etmMudou) applyOS();
     render();
   }
   function carregar() {

@@ -304,10 +304,16 @@ def status_chamado(v):
 # do livro: são lidos da cópia do Fracttal (duas máquinas do Nexus gravariam o automático em dobro). `movido` é o mover à
 # mão entre colunas, com o de-onde-para-onde em estado_de/estado_para.
 ESTADOS_CASO_ETM = ("sug", "abe", "tra", "con", "res", "des")
-# `problema` (05/12/2026, Levi, rodada 2 da gaveta): o problema do caso escrito por quem age, no lugar do título da OS
+# `problema` (05/12/2026, Levi, rodada 2 da gaveta): o problema do caso escrito por quem age, no lugar do título da OS.
+# `problema_onde` (07/12/2026, Levi, rodada 5): onde está o problema (os canais da ETM), para ligar aos Furos de coleta
 EVENTOS_CASO_ETM = ("sugerido", "apontado", "confirmado", "descartado", "etm_escolhida", "os_ligada", "os_desligada",
                     "diagnostico", "comentario", "movido", "conferencia_reprovou", "resolvido", "reaberto", "sinal",
-                    "migracao", "problema")
+                    "migracao", "problema", "problema_onde")
+# Os canais da ETM que a coleta grava (Levi, 07/12/2026: "no ETM a gente tem [IPOA], GHI e [Temperatura]. E chuva, a
+# gente vai setar esses 4"), na ordem dos botões da gaveta. Cada um é a coluna 1/0 `onde_<canal>` do evento
+# `problema_onde` (regra 3: indicador sim/não como 1/0, como as falhas da ronda); o nome é o que a tela mostra
+CANAIS_ETM = ("ipoa", "ghi", "temperatura", "chuva")
+CANAIS_ETM_NOME = {"ipoa": "IPOA", "ghi": "GHI", "temperatura": "Temperatura", "chuva": "Chuva"}
 REGRAS_ETM = ("1_ipoa", "1_ghi", "2_travado", "3_ipoa_baixo", "4_ipoa_alto", "6_pr", "satelite")
 ORIGENS_CASO_ETM = ("robo", "pessoa", "conferencia", "migracao")
 MODOS_CONFIRMAR_ETM = ("abrir", "ligar", "sem")

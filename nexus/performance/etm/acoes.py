@@ -28,12 +28,13 @@ from ...engenharia import acompanhamento as AC
 from ...engenharia import os_equipe
 from . import diagnosticos as DG
 from . import filhas, livro, retrato
+from . import onde as ON
 from .casos import ANDAMENTO, MAO, _folio, _inteiro, montar
 from .fluxo import ESTADOS, NOME, mover_para
 from .retrato import _no_ciclo
 
 ACOES = ("confirmar", "ligar_os", "desligar_os", "etm", "diagnostico", "comentar", "resolver", "reabrir", "mover",
-         "problema")
+         "problema", "onde")
 MODOS = ("abrir", "ligar", "sem")
 SO_O_SETOR = "Só o setor Performance mexe no caso."
 LENDO = "A leitura do Fracttal ainda não terminou: tente em 1 minuto."
@@ -367,6 +368,28 @@ def _problema(r, dados):
     return regra
 
 
+def _onde(r, dados):
+    """Onde está o problema (Levi, 07/12/2026, rodada 5: "na parte de problema, vai ter o título do problema e onde está
+    o problema [...] Justamente para linkar com a parte de coleta de dados"): os canais marcados nos botões da gaveta
+    (IPOA, GHI, Temperatura, Chuva; mais de um pode, nenhum = limpar). Pode quem escreve o problema, no caso em
+    andamento; a mesma escolha de agora não grava de novo (o livro só cresce, e cada Salvar é um evento)."""
+    lista = dados.get("canais")
+    if not isinstance(lista, list):
+        raise AC.Recusada("Escolha os canais de onde está o problema: IPOA, GHI, Temperatura ou Chuva.")
+    for c in lista:
+        if str(c or "").strip() not in ON.CANAIS:
+            raise AC.Recusada(f"Canal desconhecido: {str(c or '').strip() or '(vazio)'}.")
+    escolhidos = ON.canais(lista)
+
+    def regra(v):
+        _so_em(v.caso, ANDAMENTO, NAO_ANDAMENTO)
+        if escolhidos == tuple(v.caso.atual.onde):
+            raise AC.Recusada("O apontado do caso já é esse.")
+        texto = ON.curto(escolhidos) or "não apontado"
+        return [v.linha("problema_onde", canais=escolhidos)], f"Onde está o problema: {texto}.", None
+    return regra
+
+
 def _reabrir(r, dados):
     texto = _texto(dados.get("texto"), False, "")
 
@@ -407,7 +430,7 @@ def _mover(r, dados):
 
 _PREPARA = {"confirmar": _confirmar, "ligar_os": _ligar_os, "desligar_os": _desligar_os, "etm": _etm,
             "diagnostico": _diagnostico, "comentar": _comentar, "resolver": _resolver, "reabrir": _reabrir,
-            "mover": _mover, "problema": _problema}
+            "mover": _mover, "problema": _problema, "onde": _onde}
 
 
 def executar(caso_id: str, acao: str, dados: dict, usuario, pode_agir: bool) -> dict:

@@ -417,6 +417,30 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   nenhum dos dois). O campo começa no problema escrito ou apontado, nunca no título da OS. O título é "O que foi
   apontado" só quando o que aparece é o texto de quem apontou; senão, "O problema". O mesmo texto de agora é recusado
   ("O problema do caso já é esse.").
+- **Onde está o problema** (rodada 5, Levi, 07/12/2026: "na parte de problema, vai ter o título do problema e onde está
+  o problema [...] Justamente para linkar com a parte de coleta de dados"; os 4 canais confirmados por ele: IPOA, GHI,
+  Temperatura e Chuva). Logo embaixo do texto do problema (`EtmCasos.htmlOnde`, dentro do `htmlProblema`), "Onde está"
+  e quatro botões-chip (`.gc-chip.e-chip`, `aria-pressed`, nada de `<select>`), na ordem do `dominios.CANAIS_ETM`; mais
+  de um pode (a estação toda fora marca os quatro). O marcado no verde Grid e com o visto do Phosphor (`ph-check`; a cor
+  sozinha não basta). O clique só troca o botão; o Cancelar e o Salvar aparecem quando a escolha fica diferente da salva
+  (cada Salvar é um evento no livro, que só cresce: marcar dois canais não pode virar dois passos na linha do tempo).
+  Sem nada marcado: "não apontado" em tom baixo. Pode quem edita o problema (a ação `onde`, que o `vista.acoes_da_pessoa`
+  dá junto com a `problema`; o `POST` confere de novo); os demais leem "Onde está: IPOA · GHI" (ou "Onde está: não
+  apontado", em tom baixo). Grava o evento `problema_onde` com os canais em quatro colunas 1/0 (`onde_*`) e um espelho
+  cifrado (regras do dado em `nexus/performance/CLAUDE.md` e na linha 78 do `nexus/dados/CLAUDE.md`). A mesma escolha
+  de agora é recusada ("O apontado do caso já é esse."). O texto sai sempre na ordem dos botões, "IPOA · GHI" (o livro
+  guarda 1/0 por canal, não a ordem do clique). Aparece na linha do tempo ("<quem> apontou o problema em IPOA e GHI",
+  os canais em negrito; o limpar é "tirou a marcação de onde está o problema"), na coluna **Onde** da Lista (o
+  travessão em tom baixo quando não há), no dossiê do Resumo (a linha "- Onde está o problema: ...", só quando há:
+  sem ela o dossiê fica o de antes e o resumo guardado não "muda" à toa) e nos Furos de coleta (abaixo). **No cartão do
+  Quadro não entrou**: o cartão tem altura fixa (112 px, as cinco linhas cheias) e não há linha livre. A única com
+  sobra seria a 2ª (a regra): na bancada de 07/12/2026, a 1440 px, ela tem 189 px úteis e já leva a regra (até 83 px,
+  "Antes dos casos") e o "Voltou N×" (52 px); os quatro canais medem 140 px ("IPOA · GHI · Temperatura · Chuva") e não
+  cabem sem cortar a regra. A exportação da Lista ainda não existe (entrega 4): quando vier, leva o `onde` do
+  `vista.cartao` (o texto curto já está lá).
+- **O caso explica o furo de coleta** (rodada 5): o caso com canal apontado faz o furo do MESMO canal na MESMA usina
+  contar como explicado em Coletas › Furos de coleta, da data do incidente da OS pai do ciclo até o "Resolvido em" (o
+  ciclo aberto, até hoje). A regra e o desenho do lado dos furos estão em `nexus/performance/coletas/CLAUDE.md`.
 - **O Fluxo da OS** (rodada 4, Levi, 06/12/2026; era a lista "OS do caso", com rótulo pai/filha, de/para, botões e
   menu em cada OS): o título "Fluxo da OS · N" (N = as OS do Fluxo: as pai do ciclo e as filhas delas) é um botão que recolhe e abre a lista
   (`aria-expanded`, aberto por padrão; recolhido fica lembrado no `localStorage` `etm-casos-fluxo`). Os cartões ficam

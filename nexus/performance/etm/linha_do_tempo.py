@@ -27,6 +27,7 @@ from datetime import date, datetime, timedelta, timezone
 from .casos import _folio, _hora as _hora_br, _inteiro, _so_o_dia
 from .diagnosticos import SEM_NOME
 from .fluxo import NOME
+from . import onde as ON
 
 BRT = timezone(timedelta(hours=-3))
 PRAZO_S = 8
@@ -274,6 +275,14 @@ def _do_livro(p: dict, textos: dict, diagnosticos: dict) -> tuple[str, str, str,
     elif t == "problema":
         # o texto embaixo, como no painel A ("mudou o problema para" / o texto); a cifra que não abriu não inventa texto
         titulo = "mudou o problema para" if texto else "mudou o problema"
+    elif t == "problema_onde":
+        # onde está o problema (Levi, 07/12/2026, rodada 5: "Pessoa A apontou o problema em GHI e IPOA"): os canais vêm
+        # das colunas 1/0 em claro, e os nomes em negrito; o limpar diz que tirou. Sem texto embaixo (o espelho cifrado
+        # dos canais não é texto de ninguém)
+        canais = ON.da_linha(e)
+        destaques = [ON.NOME[c] for c in canais]
+        titulo = f"apontou o problema em {ON.frase(canais)}" if canais else "tirou a marcação de onde está o problema"
+        texto = ""
     else:
         titulo = {"apontado": "apontou o problema", "os_desligada": f"desligou a OS {f} do caso",
                   "comentario": "comentou no caso", "resolvido": "resolveu o caso", "reaberto": "reabriu o caso",

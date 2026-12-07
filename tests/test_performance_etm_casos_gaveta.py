@@ -111,8 +111,9 @@ def test_o_json_da_gaveta_traz_o_caso_as_os_e_o_que_a_pessoa_pode(mesa, cliente)
     assert (ligada["folio"], ligada["status"], ligada["concluir"], ligada["filhas"]) == ("18500", "Concluída", False, [])
     assert pai["url"].endswith("/t/performance/etm/os/18431")
     # quem é do setor (com a pessoa) faz tudo o que o Em tratamento deixa; a Alfa tem uma ETM só: não há "etm"
-    # "problema": o lápis do "O problema" (05/12/2026), no caso em andamento
-    assert g["acoes"] == ["ligar_os", "desligar_os", "diagnostico", "resolver", "mover", "problema", "comentar"]
+    # "problema": o lápis do "O problema" (05/12/2026), no caso em andamento; "onde": os botões do "Onde está"
+    # (07/12/2026, rodada 5), para quem edita o problema
+    assert g["acoes"] == ["ligar_os", "desligar_os", "diagnostico", "resolver", "mover", "problema", "onde", "comentar"]
     assert g["diagnosticos"] == [[1, "Falha de Equipamento"], [2, "Falha de Comunicação"], [3, "Sujidade"], [4, "Outro"]]
     # o Criar OS já preenchido (plano: "Caso de ETM · {usina}: {frase}" e "Caso de ETM · {usina} · filha da OS {nº}"); a
     # Alfa não tem apontado no ciclo, então a da pai vai sem a frase
@@ -144,7 +145,7 @@ def test_a_gaveta_do_sugerido_e_do_resolvido(mesa, cliente):
     acoes.apontar(2, "Piranômetro coberto de poeira", PESSOA_A)
     livro.limpar()
     g = _gaveta(cliente, 2).get_json()
-    assert g["estado"] == "sug" and g["acoes"] == ["confirmar", "problema", "comentar"] and g["etms"] == ["BET200-ESTM1", "BET200-ESTM2"]
+    assert g["estado"] == "sug" and g["acoes"] == ["confirmar", "problema", "onde", "comentar"] and g["etms"] == ["BET200-ESTM1", "BET200-ESTM2"]
     assert g["frase"] == "Piranômetro coberto de poeira" and g["oss"] == [] and g["fatos"]["OS"] == "Nenhuma"
     g = _gaveta(cliente, 9).get_json()                  # a usina da virada, resolvida antes dos casos
     assert g["estado"] == "res" and g["acoes"] == ["reabrir", "comentar"]

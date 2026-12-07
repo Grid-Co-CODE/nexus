@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Callable
 
 from .fluxo import ESTADOS, caso_id_da_usina
+from .onde import da_linha as _canais_da_linha
 
 BRT = timezone(timedelta(hours=-3))        # o mesmo do `leitura.BRT`: a hora do Fracttal sem fuso é de Brasília
 ANDAMENTO = ("sug", "abe", "tra", "con")
@@ -36,6 +37,9 @@ class Ciclo:
     posto_em_conferencia_em: datetime | None = None
     apontado_id: str = ""                  # o `id` do 1º `apontado` do ciclo (a frase do cartão)
     problema_id: str = ""                  # o `id` do último `problema` do ciclo (o escrito vence o apontado e a OS)
+    # onde está o problema (Levi, 07/12/2026, rodada 5): os canais do último `problema_onde` do ciclo, na ordem dos
+    # botões (`onde.CANAIS`); () = não apontado. É o que liga o caso aos Furos de coleta (`onde.janelas`)
+    onde: tuple = ()
     passos: list[dict] = field(default_factory=list)
 
 
@@ -367,6 +371,12 @@ class _Dobra:
             vale = est in ANDAMENTO
             if vale:
                 cic.problema_id = _txt(e.get("id"))
+        elif t == "problema_onde":
+            # onde está o problema (Levi, 07/12/2026): o último do ciclo vale, o limpar (os quatro em 0) inclusive; não
+            # muda o estado. Fora do andamento (a aba que ficou aberta depois do Resolvido) não vale
+            vale = est in ANDAMENTO
+            if vale:
+                cic.onde = _canais_da_linha(e)
         elif t == "movido":
             # à mão vale sempre entre os três do meio (I2/R27): o `estado_de` gravado é o que a página viu, e a escrita já
             # conferiu que era o do livro naquele instante; se a dobra de agora diz outro, foi um fato do Fracttal que

@@ -175,13 +175,15 @@
 {% if linhas %}
 <div class="pcm-rolagem">
   <table class="pcm-tabela">
-    <thead><tr><th>Usina</th><th>Cliente</th><th>Estado</th><th>Sinal</th><th>OS</th><th>Responsável</th><th>Há</th></tr></thead>
+    {# o "Onde" (Levi, 07/12/2026, rodada 5): onde está o problema, no texto curto ("IPOA · GHI"), ao lado do problema #}
+    <thead><tr><th>Usina</th><th>Cliente</th><th>Estado</th><th>Sinal</th><th>Onde</th><th>OS</th><th>Responsável</th><th>Há</th></tr></thead>
     <tbody>
     {% for k in linhas %}
       <tr data-caso="{{ k.caso_id }}" tabindex="0" aria-label="Abrir o caso {{ k.usina }}">
         <td class="e-usina">{{ k.usina }}</td><td>{{ k.cliente or '—' }}</td>
         <td><span class="q-st q-st--{{ 'des' if k.estado == 'des' else k.sinal }}">{{ nome_estado[k.estado] }}</span></td>
         <td>{{ k.frase }}</td>
+        <td class="e-onde-col{% if not k.onde %} e-sem{% endif %}">{{ k.onde or '—' }}</td>
         <td class="num">{{ k.os_topo }}{% if k.n_os > 1 %} · {{ k.n_os }} OS{% endif %}</td>
         <td>{{ k.responsavel or '—' }}</td>
         <td class="num{% if k.quando_mal %} q-mal{% endif %}">{{ k.quando }}</td>

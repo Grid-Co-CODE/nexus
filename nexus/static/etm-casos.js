@@ -206,7 +206,51 @@
       "<span class=\"e-problema-acoes\">" + botao("Cancelar", "data-problema-cancelar", "gc-btn--fantasma e-mini") +
       botao("Salvar", "data-problema-salvar", "gc-btn--primario e-mini") + "</span></div></div>" : "";
     return "<div class=\"e-g-problema\"><h3>" + titulo + "</h3>" + lapis + "</div><p class=\"e-g-sinal\" data-problema-txt>" +
-      esc(g.frase) + "</p>" + ed;
+      esc(g.frase) + "</p>" + ed + htmlOnde(g);
+  }
+
+  /* Onde está o problema (Levi, 07/12/2026, rodada 5: "na parte de problema, vai ter o título do problema e onde está o
+     problema [...] Justamente para linkar com a parte de coleta de dados"), logo embaixo do título. Quatro botões-chip
+     na ordem do `dominios.CANAIS_ETM` (IPOA, GHI, Temperatura, Chuva), com `aria-pressed` e nada de <select>: mais de um
+     pode (a estação toda fora marca os quatro). O clique só troca o botão; o Cancelar e o Salvar aparecem quando a
+     escolha fica diferente da salva: cada Salvar é um evento no livro, que só cresce, e marcar dois canais não pode
+     virar dois passos na linha do tempo. O marcado leva o visto (além da cor), para quem não distingue o verde. Quem
+     edita o problema edita o onde (`g.acoes` com "onde"); os demais leem o texto. Sem nada: "não apontado", em tom
+     baixo. O texto sai sempre na ordem dos botões ("IPOA · GHI"), a mesma do servidor (`onde.curto`). */
+  var CANAIS = [["ipoa", "IPOA"], ["ghi", "GHI"], ["temperatura", "Temperatura"], ["chuva", "Chuva"]];
+  function ordemDosCanais(lista) {
+    var marcado = {};
+    (lista || []).forEach(function (c) { marcado[c] = 1; });
+    return CANAIS.map(function (c) { return c[0]; }).filter(function (c) { return marcado[c]; });
+  }
+  function textoOnde(lista) {
+    var nome = {};
+    CANAIS.forEach(function (c) { nome[c[0]] = c[1]; });
+    return ordemDosCanais(lista).map(function (c) { return nome[c]; }).join(" · ");
+  }
+  function htmlOnde(g) {
+    var marcados = ordemDosCanais(g.onde);
+    if (!tem(g, "onde")) {
+      return "<p class=\"e-onde e-onde--ler" + (marcados.length ? "" : " e-onde-nada") + "\"><span class=\"e-onde-r\">" +
+        "Onde está:</span> " + (marcados.length ? "<b>" + esc(textoOnde(marcados)) + "</b>" : "não apontado") + "</p>";
+    }
+    var chips = CANAIS.map(function (c) {
+      return "<button class=\"gc-chip e-chip\" type=\"button\" data-onde=\"" + c[0] + "\" aria-pressed=\"" +
+        (marcados.indexOf(c[0]) >= 0 ? "true" : "false") + "\"><i class=\"ph ph-check e-chip-ok\" aria-hidden=\"true\">" +
+        "</i>" + esc(c[1]) + "</button>";
+    }).join("");
+    return "<div class=\"e-onde\" data-onde-bloco><span class=\"e-onde-r\" id=\"e-onde-r\">Onde está</span>" +
+      "<span class=\"e-onde-chips\" role=\"group\" aria-labelledby=\"e-onde-r\">" + chips + "</span>" +
+      "<span class=\"e-onde-nada\" data-onde-nada" + (marcados.length ? " hidden" : "") + ">não apontado</span>" +
+      "<span class=\"e-onde-acoes\" data-onde-acoes hidden>" + botao("Cancelar", "data-onde-cancelar", "gc-btn--fantasma e-mini") +
+      botao("Salvar", "data-onde-salvar", "gc-btn--primario e-mini") + "</span>" +
+      "<p class=\"e-msg\" role=\"status\" data-onde-msg hidden></p></div>";
+  }
+  // o corpo do POST do onde, ou o texto da recusa (a frase do servidor, que confere de novo); nenhum = limpar
+  function dadosDoOnde(marcados, salvos) {
+    var m = ordemDosCanais(marcados);
+    if (m.join() === ordemDosCanais(salvos).join()) return "O apontado do caso já é esse.";
+    return { acao: "onde", canais: m };
   }
   // o corpo do POST do problema, ou o texto da recusa (as frases do servidor, que confere de novo)
   function dadosDoProblema(texto, atual) {
@@ -477,7 +521,8 @@
     htmlFluxo: htmlFluxo, htmlResumo: htmlResumo, osDoCaminho: osDoCaminho,
     NOME: NOME, lerResposta: lerResposta, pedidoDoDiagnostico: pedidoDoDiagnostico, dadosDoResolver: dadosDoResolver,
     chaveDoDiagnostico: chave, diagnosticoDaJanela: diagnosticoDaJanela,
-    dadosDoProblema: dadosDoProblema, tomDaOs: tomDaOs, ladoDoMenu: ladoDoMenu, realce: realce };
+    dadosDoProblema: dadosDoProblema, tomDaOs: tomDaOs, ladoDoMenu: ladoDoMenu, realce: realce,
+    dadosDoOnde: dadosDoOnde, textoOnde: textoOnde };
 
   // ── na página ──────────────────────────────────────────────────────────────────────────────────────────────────────
   if (typeof document === "undefined" || typeof location === "undefined" || typeof history === "undefined") return;
@@ -991,6 +1036,9 @@
     if (t.hasAttribute("data-problema-editar")) { editarProblema(true); return; }
     if (t.hasAttribute("data-problema-cancelar")) { editarProblema(false); return; }
     if (t.hasAttribute("data-problema-salvar")) { salvarProblema(t); return; }
+    if (t.hasAttribute("data-onde")) { marcarOnde(t); return; }
+    if (t.hasAttribute("data-onde-cancelar")) { voltarOnde(); return; }
+    if (t.hasAttribute("data-onde-salvar")) { salvarOnde(t); return; }
     if (t.hasAttribute("data-demanda")) abrirDemanda();
   });
 
@@ -1103,6 +1151,42 @@
     if (ev.key === "Enter") { ev.preventDefault(); salvarProblema(); }
     else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); segurarEsc(); editarProblema(false); }
   });
+
+  // ── onde está o problema (rodada 5): o chip troca na hora; o Salvar e o Cancelar só com a escolha diferente da salva ──
+  function blocoOnde() { return corpoDet.querySelector("[data-onde-bloco]"); }
+  function ondeMarcados() {
+    var b = blocoOnde();
+    return b ? [].slice.call(b.querySelectorAll("[data-onde][aria-pressed=\"true\"]")).map(function (x) {
+      return x.getAttribute("data-onde");
+    }) : [];
+  }
+  function ondeMudou() {
+    var b = blocoOnde();
+    if (!b || !G) return;
+    var m = ondeMarcados(), acoesEl = b.querySelector("[data-onde-acoes]"), nada = b.querySelector("[data-onde-nada]");
+    if (acoesEl) acoesEl.hidden = ordemDosCanais(m).join() === ordemDosCanais(G.onde).join();
+    if (nada) nada.hidden = m.length > 0;
+    dizer(b.querySelector("[data-onde-msg]"), "");
+  }
+  function marcarOnde(bt) {
+    bt.setAttribute("aria-pressed", bt.getAttribute("aria-pressed") === "true" ? "false" : "true");
+    ondeMudou();
+  }
+  function voltarOnde() {
+    var b = blocoOnde(), salvos = ordemDosCanais(G && G.onde);
+    if (!b) return;
+    [].forEach.call(b.querySelectorAll("[data-onde]"), function (x) {
+      x.setAttribute("aria-pressed", salvos.indexOf(x.getAttribute("data-onde")) >= 0 ? "true" : "false");
+    });
+    ondeMudou();
+  }
+  function salvarOnde(bt) {
+    var b = blocoOnde();
+    if (!b || !G) return;
+    var msg = b.querySelector("[data-onde-msg]"), dados = dadosDoOnde(ondeMarcados(), G.onde);
+    if (typeof dados === "string") { dizer(msg, dados); return; }
+    postar(dados, { msg: msg, botao: bt });
+  }
 
   function acaoDaGaveta(acao, folio, botaoEl) {
     var g = G;

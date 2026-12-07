@@ -260,6 +260,11 @@ def dossie(g: dict, linha: list[dict], oss: dict, hoje: date, *, aberto_em=None,
                "- O caso ainda não voltou depois de resolvido")
     problema = _txt(g.get("problema") or ("" if g.get("estado") == "res" else g.get("frase")))
     out.append(f"- Problema: {problema}" if problema else "- Problema: não foi escrito")
+    # onde está o problema (Levi, 07/12/2026, rodada 5: "O resumo da IA leva o onde no dossiê"). Só quando há: sem ele, o
+    # dossiê fica o de antes, e o resumo guardado de cada caso não passa a dizer que o caso mudou sem ter mudado
+    onde = _txt(g.get("onde_texto"))
+    if onde:
+        out.append(f"- Onde está o problema: {onde}")
     diag = _txt((g.get("diagnostico") or {}).get("nome"))
     out.append(f"- Diagnóstico do ciclo: {diag}" if diag else "- Diagnóstico do ciclo: não definido")
     out += ["", "## OS do ciclo atual (as pai, com as filhas embaixo)"]

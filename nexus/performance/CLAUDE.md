@@ -281,8 +281,9 @@ dos livros antigos não mudaram (`nexus_engenharia_etm` fica). Nenhum `.py` impo
 | `conferencia.py` | a conferência automática antiga pelo PG, por OS: desligada por padrão (só `NEXUS_ETM_CONFERENCIA_POR_OS=1` liga; I4/R29, 04/12/2026), porque grava no livro antigo sem o caso saber; a por caso é da entrega 3 |
 | `comentarios.py` | o comentário avulso da usina (`nexus_performance_etm`, 26/11/2026); desde 03/12 só lido, na linha do tempo |
 | `fluxo.py` | PURO: os estados, as colunas, os nomes, quem age, o `caso_id_da_usina` e o `mover_para` (o gêmeo do `EtmCasos.moverPara` do `nexus/static/etm-casos.js`) |
-| `livro.py` | o livro `nexus_etm_casos`: `novo_evento`, `ler` (cópia de 60 s, prazo de 8 s; os eventos e o catálogo dos diagnósticos), `gravar_com`, `gravar_com_catalogo` e `abrir` (decifra) |
+| `livro.py` | o livro `nexus_etm_casos`: `novo_evento`, `ler` (cópia de 60 s, prazo de 8 s; os eventos e o catálogo dos diagnósticos), `gravar_com`, `gravar_com_catalogo`, `abrir` (decifra) e `_devolver_onde` (as colunas `onde_*` que uma instância antiga derrubou, de volta pelo espelho cifrado) |
 | `casos.py` | PURO: `montar` dobra o livro e as cópias do Fracttal na ordem do relógio e devolve `{usina_id: Caso}` |
+| `onde.py` | PURO (rodada 5, 07/12/2026): onde está o problema. Os canais (`CANAIS`, do `dominios.CANAIS_ETM`), as colunas 1/0 (`COLUNAS`, `colunas`, `da_linha`, `sem_colunas`), os textos ("IPOA · GHI" no `curto`, "IPOA e GHI" na `frase`, o `motivo` e o `resumo` dos furos) e as `janelas` de cada ciclo com canal apontado, que os Furos de coleta usam (`nexus/performance/coletas/furos_etm.py`) |
 | `filhas.py` | a cópia das filhas das OS pai dos casos e das OS ligadas à mão |
 | `retrato.py` | o retrato da hora: o livro, as duas cópias e o cadastro, juntados pelo `montar`; o que a tela, a gaveta, as ações e a página da OS leem (uma conta só, as quatro nunca discordam) |
 | `acoes.py` | as ações das pessoas (`executar`, `apontar`): decidem sobre o livro relido dentro da trava |
@@ -302,11 +303,24 @@ comentário avulso (que grava só a dele) passaria a ser recusado.
   `caso_id`, `usina_id`, `usina_ligada_por`, `ciclo`, `evento`, `estado_de`, `estado_para`, `modo`, `equipamento_id`,
   `etm_codigo`, `regra`, `valor_pct`, `dias_qtd`, `os_id`, `os_folio`, `diagnostico_id`, `silencio_dias_qtd`,
   `data_id_conclusao` (a última conclusão do caso que a virada pôs em Resolvido: segunda data com papel próprio),
-  `origem` (`pessoa`, `migracao`; `robo` e `conferencia` nas próximas entregas), `pessoa_hmac` e `dados_cifrados`.
+  `origem` (`pessoa`, `migracao`; `robo` e `conferencia` nas próximas entregas), `pessoa_hmac` e `dados_cifrados`; e,
+  no FIM desde 07/12/2026 (rodada 5), `onde_ipoa`, `onde_ghi`, `onde_temperatura` e `onde_chuva` (abaixo).
 - **Texto só cifrado**: o comentário, o motivo, o que a pessoa viu e o nome e o e-mail de quem fez vão SÓ em
   `dados_cifrados` (o Cofre, contexto por `id`); quem fez liga pelo `pessoa_hmac`. A API do banco tem leitura aberta.
 - **Listas fechadas** em `nexus/dados/dominios.py` (`EVENTOS_CASO_ETM`, `ESTADOS_CASO_ETM`, `MODOS_CONFIRMAR_ETM`,
-  `REGRAS_ETM`, `ORIGENS_CASO_ETM`): o `novo_evento` recusa o valor fora.
+  `REGRAS_ETM`, `ORIGENS_CASO_ETM`, `CANAIS_ETM`): o `novo_evento` recusa o valor fora.
+- **Onde está o problema** (rodada 5, Levi, 07/12/2026: "o analista ali da performance, ele conseguir selecionar onde
+  é que está o problema [...] no ETM a gente tem [IPOA], GHI e [Temperatura]. E chuva, a gente vai setar esses 4"): o
+  evento `problema_onde` (`novo_evento(..., canais=...)`, obrigatório nele e recusado nos outros) põe os canais em
+  quatro colunas 1/0 em claro (regra 3: indicador sim/não como 1/0, o precedente das falhas da ronda; os canais não são
+  segredo) e vazias nos outros eventos; os quatro em 0 = limpou. A ordem do clique não fica: o texto sai sempre na
+  ordem dos botões (`onde.curto`, "IPOA · GHI"). **O CUIDADO das colunas novas**: o `gravar_com` de uma instância do
+  Nexus de antes da rodada 5 escreve `[e.get(c) for c in CAB]` com o CAB dela e derruba as quatro colunas na troca
+  integral (a linha do `problema_onde` fica; a dobra antiga só a põe na linha do tempo, com o nome do evento). Por isso
+  o `problema_onde` leva os canais também no `dados_cifrados` (`"canais": [...]`, a única coluna que o código antigo
+  carrega sem saber o que é), e o `ler` e o `_reler` devolvem as colunas da linha sem nenhuma delas (`_devolver_onde`,
+  só na memória): a 1ª gravação do Nexus novo as põe de volta no banco. Sem o Cofre, a linha fica sem canal (sem dado
+  não se inventa). Prova: `tests/test_performance_etm_casos_onde.py` (a instância antiga regrava, a releitura devolve).
 - **Gravar**: `gravar_com(faz)` relê o livro DENTRO da trava (`_TRAVA`), chama `faz(eventos)` sobre o relido e publica o
   que havia mais as linhas novas, num `publicar` só. O livro existente cuja aba não veio é leitura incompleta
   (`GravacaoRecusada`): gravar por cima apagaria tudo. As ações usam o `gravar_com_catalogo(faz)`, o mesmo com
@@ -348,6 +362,14 @@ novo vale para todos, em todas as gavetas. 1 linha = 1 diagnóstico (`id`, `nome
   título da OS; na dobra vale no caso em andamento (Sugerido a Em conferência) e o último do ciclo é o `problema_id`
   dele (não muda o estado; o que cai depois do resolvido soma `ignorados`). A `vista.problema` dá o escrito, senão o
   texto do apontado; a frase do cartão e da gaveta e a observação do Criar OS usam essa ordem.
+- **O onde na dobra** (07/12/2026): o `problema_onde` vale no caso em andamento (Sugerido a Em conferência); o último do
+  ciclo é o `Ciclo.onde` (a tupla dos canais na ordem dos botões; `()` = não apontado). Não muda o estado; o que cai
+  depois do resolvido soma `ignorados`; o reaberto começa sem onde e vale o apontado dele. Os passos antigos não mudam.
+- **O caso explica o furo de coleta** (`onde.janelas`, rodada 5): uma janela por ciclo com canal apontado, do 1º dia
+  (o incidente da OS pai do ciclo, o `evento_local` da cópia do Fracttal; sem ele, a abertura da OS; com duas pai, a
+  data mais antiga; sem OS, a abertura do ciclo) até o "Resolvido em" (o ciclo em andamento, até hoje), os dois dias
+  inclusive, no dia de Brasília. O ciclo descartado não explica nada. O lado dos furos está em
+  `nexus/performance/coletas/CLAUDE.md`.
 - **Os passos automáticos não são gravados**: a OS nova, a 1ª filha e a conclusão das OS pai saem a cada leitura das
   cópias do Fracttal, com a hora delas. Gravá-los faria duas máquinas do Nexus duplicarem ou sobrescreverem o mesmo
   passo; por isso o `casos.montar` é puro (o mesmo livro e as mesmas cópias dão sempre os mesmos casos).
@@ -465,8 +487,8 @@ com a mesma hora, sem pessoa e sem texto.
 Prova: `python -m pytest -q tests/test_performance_etm_casos_livro.py tests/test_performance_etm_casos_fluxo.py
 tests/test_performance_etm_casos_mover.py tests/test_performance_etm_casos_filhas.py
 tests/test_performance_etm_casos_acoes.py tests/test_performance_etm_casos_virada.py
-tests/test_performance_etm_casos_vista.py` (banco falso; o apoio em `tests/etm_casos_apoio.py`) e, para a tela, os da
-seção da torre.
+tests/test_performance_etm_casos_vista.py tests/test_performance_etm_casos_onde.py tests/test_coletas_furos_etm.py`
+(banco falso; o apoio em `tests/etm_casos_apoio.py`) e, para a tela, os da seção da torre.
 
 ## Clima e risco (06/10/2026): alertas públicos por usina, só leitura
 

@@ -11,6 +11,7 @@ from urllib.parse import urlencode
 from datetime import date, datetime, timedelta, timezone
 
 from . import fluxo
+from . import onde as ON
 from .diagnosticos import SEM_NOME
 from .casos import _folio, _hora   # a mesma leitura de hora do `casos` (puro): a do Fracttal sem fuso é de Brasília
 from .linha_do_tempo import _dia_txt
@@ -149,7 +150,9 @@ def cartao(caso, r, textos: dict, hoje: date) -> dict:
             "quando": f"em {_dd_mm(desde, hoje)}" if res else _em_dias(dias),
             "quando_mal": not res and cic.estado != "des" and dias >= DIAS_VERMELHO,
             "novo_hoje": _dia(entrou) == hoje, "origem": _ORIGEM.get(cic.origem, ""),
-            "mes": f"{MESES[_dia(cic.aberto_em).month - 1]}/{_dia(cic.aberto_em).year}", "dias": dias}
+            "mes": f"{MESES[_dia(cic.aberto_em).month - 1]}/{_dia(cic.aberto_em).year}", "dias": dias,
+            # onde está o problema (Levi, 07/12/2026, rodada 5), no texto curto da lista: "IPOA · GHI"; "" = não apontado
+            "onde": ON.curto(cic.onde)}
 
 
 def colunas(cartoes: list[dict], hoje: date) -> list[dict]:
@@ -338,6 +341,7 @@ def acoes_da_pessoa(estado: str, pais: list, etms: list[str], etms_do_ciclo: lis
             out.append("reabrir")
         if estado in ("sug", "abe", "tra", "con"):
             out.append("problema")          # o lápis do "O problema" (05/12/2026), no caso em andamento
+            out.append("onde")              # os botões do "Onde está" (07/12/2026): quem edita o problema edita o onde
     if pessoa:
         out.append("comentar")
     return out
@@ -453,7 +457,10 @@ def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool, eh_et
             "diagnostico": diagnostico, "criar_os": criar,
             # o problema que uma pessoa escreveu (o campo do lápis começa nele) e se foi escrito à mão (o título "O
             # problema" no lugar de "O que foi apontado")
-            "problema": problema(cic, textos), "problema_escrito": bool(_texto_do(textos, cic.problema_id))}
+            "problema": problema(cic, textos), "problema_escrito": bool(_texto_do(textos, cic.problema_id)),
+            # onde está o problema (Levi, 07/12/2026, rodada 5): os códigos dos canais, na ordem dos botões, e o texto
+            # curto (o mesmo da lista; o dossiê do resumo também o leva)
+            "onde": list(cic.onde), "onde_texto": ON.curto(cic.onde)}
 
 
 # ── os três pontos das linhas de OS da linha do tempo (rodada 4, Levi, 06/12/2026) ──────────────────────────────────────

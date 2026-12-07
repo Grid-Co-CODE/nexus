@@ -8,11 +8,13 @@ Tudo debaixo de `/coletas/`: vê e valida quem tem a tela Coletas em Base > Aces
 import json
 import os
 import threading
+import time
 
 from flask import current_app, render_template, request, session
 
 from ...cos import andamento as AND
 from ...performance.coletas import furos_conf as FC
+from ...performance.coletas import furos_etm as FE
 from ...performance.coletas import furos_fonte as FF
 from ...performance.coletas import furos_r01 as R
 from . import TORRE, bp
@@ -20,6 +22,7 @@ from .coletas_tela import _fabrica_do_banco, _json, _pasta
 
 _TRAVA = threading.Lock()
 ENVIO_MAX = 8 * 1024 * 1024          # o HTML R01 tem ~0,5 MB; o teto é folga, não convite
+ETM_TTL_S = 60                       # o retrato dos casos de ETM que explicam furos (rodada 5), guardado por 1 minuto
 
 
 def _quem():
@@ -57,6 +60,58 @@ def publico(res):
     return {k: v for k, v in (res or {}).items() if not k.startswith("_")}
 
 
+# ── o caso de ETM que explica o furo (Levi, 07/12/2026, rodada 5: "caso a pessoa aponte que o problema está no GHI, a
+# partir da data do evento, da OS aberta naquele período, a parte do furo da coleta no GHI vai ser desconsiderado") ──
+# A regra é pura (`performance/etm/onde.janelas` e `performance/coletas/furos_etm.cruzar`); aqui só se lê o retrato dos
+# casos e se junta à resposta, à parte da conta guardada (que não muda). Os casos fora não derrubam os furos: a tela
+# segue sem a explicação e diz por quê.
+def limpar_etm(app=None) -> None:
+    app = app or current_app._get_current_object()
+    app.extensions.pop("nexus_furos_etm", None)
+
+
+def _hoje(app):
+    """O dia de hoje da conta dos furos (o relógio dela: a bancada e o teste trocam), para o fim do ciclo aberto."""
+    relogio = app.config.get("NEXUS_FUROS_RELOGIO") or (lambda: AND.agora().replace(tzinfo=None))
+    return relogio().date()
+
+
+def _janelas_etm(app) -> tuple[list, str]:
+    """As janelas dos casos com canal apontado, guardadas por 1 minuto: a tela pergunta de 4 em 4 s enquanto a conta
+    roda, e o retrato lê o livro dos casos, as cópias do Fracttal e o cadastro. -> (janelas, aviso)."""
+    g = app.extensions.get("nexus_furos_etm")
+    if g and time.time() - g["em"] < ETM_TTL_S:
+        return g["janelas"], g["aviso"]
+    from ...performance.etm import onde as ON
+    from ...performance.etm import retrato as RT
+    try:
+        r = RT.retrato()
+        janelas = ON.janelas(r.casos, r.oss, _hoje(app))
+        aviso = f"Os casos de ETM não entraram por inteiro agora: {r.erro}" if r.erro else ""
+    except Exception as e:      # noqa: BLE001 — o livro dos casos fora: os furos seguem sem a explicação
+        app.logger.info("furos: os casos de ETM não responderam", exc_info=True)
+        janelas, aviso = [], f"Os casos de ETM não responderam agora ({type(e).__name__}): os furos seguem sem eles."
+    app.extensions["nexus_furos_etm"] = {"em": time.time(), "janelas": janelas, "aviso": aviso}
+    return janelas, aviso
+
+
+def etm_dos_furos(res) -> tuple[dict, str]:
+    """O que os casos de ETM explicam nos furos da conta `res` (o formato do `furos_etm.cruzar`, com o link do caso pelo
+    prefixo deste pedido) e o aviso (""= tudo certo). Nada vai à conta guardada."""
+    if not res or not res.get("months"):
+        return {}, ""
+    from ...prefixo import na_raiz
+    app = current_app._get_current_object()
+    janelas, aviso = _janelas_etm(app)
+    if not janelas:
+        return {}, aviso
+    try:
+        return FE.cruzar(res["months"], janelas, lambda cid: na_raiz(f"/t/performance/etm?caso={cid}")), aviso
+    except Exception as e:      # noqa: BLE001 — dado torto num caso não derruba a tela dos furos
+        app.logger.warning("furos: a explicação pelos casos de ETM falhou", exc_info=True)
+        return {}, f"A explicação pelos casos de ETM falhou agora ({type(e).__name__})."
+
+
 @bp.route("/coletas/furos-de-coleta")
 def coletas_furos_tela():
     return render_template("performance/coletas_furos.html", torre=TORRE, tela=TORRE.tela("coletas"),
@@ -73,7 +128,9 @@ def coletas_furos_r01():
     except FC.Ilegivel as e:
         return _json({"erro": str(e)}, 500)
     d = publico(res)
-    d.update(pronto=bool(res), calculando=rodando, erro_conta=s.erro, conf=conf, conf_rev=rev, quem=_quem())
+    etm, etm_aviso = etm_dos_furos(res)
+    d.update(pronto=bool(res), calculando=rodando, erro_conta=s.erro, conf=conf, conf_rev=rev, quem=_quem(), etm=etm,
+             etm_aviso=etm_aviso)
     return _json(d)
 
 

@@ -24,12 +24,17 @@ from ...dados.equipamento import equipamento_id
 from ...engenharia import acompanhamento as AC
 from .fluxo import caso_id_da_usina           # mora no `fluxo` (puro), para o `casos` não carregar o livro
 from . import diagnosticos as DG
+from . import onde as ON
 
 LIVRO, NOME_LIVRO = "nexus_etm_casos", "ETMs em casos (Performance)"
 ABA = "fato_caso_etm_evento"
+# As quatro colunas `onde_*` (Levi, 07/12/2026, rodada 5: onde está o problema, para ligar aos Furos de coleta) vão no
+# FIM: as de antes não mudam de lugar. São 1/0 só no evento `problema_onde` e vazias nos outros. CUIDADO: a instância do
+# Nexus de antes da rodada 5 regrava o livro inteiro com o cabeçalho dela e as derruba; por isso o `problema_onde` leva
+# os canais também no `dados_cifrados`, e a leitura os devolve (`_devolver_onde`)
 CAB = ("id", "registrado_em", "data_id", "caso_id", "usina_id", "usina_ligada_por", "ciclo", "evento", "estado_de",
        "estado_para", "modo", "equipamento_id", "etm_codigo", "regra", "valor_pct", "dias_qtd", "os_id", "os_folio",
-       "diagnostico_id", "silencio_dias_qtd", "data_id_conclusao", "origem", "pessoa_hmac", "dados_cifrados")
+       "diagnostico_id", "silencio_dias_qtd", "data_id_conclusao", "origem", "pessoa_hmac", "dados_cifrados") + ON.COLUNAS
 TTL_S = 60
 PRAZO_S = 8                  # a tela lê o livro no clique: com a API do banco pendurada, no máximo isto
 _BRT = timezone(timedelta(hours=-3))
@@ -67,13 +72,17 @@ def _dominio(nome: str, valor, lista, obrigatorio: bool = False) -> str:
 
 
 def novo_evento(cofre, *, usina_id: int, usina_ligada_por: str, ciclo: int, evento: str, origem: str,
-                quem: dict | None, texto: str = "", quando: datetime | None = None, **campos) -> dict:
+                quem: dict | None, texto: str = "", quando: datetime | None = None, canais=None, **campos) -> dict:
     """A linha do evento, com todas as colunas de CAB. `campos`: estado_de, estado_para, modo, etm_codigo, regra,
-    valor_pct, dias_qtd, os_id, os_folio, diagnostico_id, silencio_dias_qtd, data_id_conclusao."""
+    valor_pct, dias_qtd, os_id, os_folio, diagnostico_id, silencio_dias_qtd, data_id_conclusao. `canais`: só no
+    `problema_onde` (e obrigatório nele; vazio = limpar), os códigos do `dominios.CANAIS_ETM`."""
     extras = set(campos) - {"estado_de", "estado_para", "modo", "etm_codigo", "regra", "valor_pct", "dias_qtd", "os_id",
                             "os_folio", "diagnostico_id", "silencio_dias_qtd", "data_id_conclusao"}
     if extras:
         raise ValueError(f"campo desconhecido no evento do caso: {sorted(extras)}")
+    if (evento == "problema_onde") != (canais is not None):
+        raise ValueError("os canais vão só no evento problema_onde, e nele são obrigatórios")
+    escolhidos = ON.canais(canais) if canais is not None else None
     eid = uuid.uuid4().hex[:12]
     agora = (quando or datetime.now(timezone.utc)).astimezone(timezone.utc)
     etm = _txt(campos.get("etm_codigo"))
@@ -82,6 +91,11 @@ def novo_evento(cofre, *, usina_id: int, usina_ligada_por: str, ciclo: int, even
         dados["quem"] = {"nome": quem["nome"], "email": quem["email"]}
     if texto:
         dados["texto"] = texto
+    if escolhidos is not None:
+        # o espelho dos canais (07/12/2026): a instância antiga que regrava o livro derruba as colunas novas, e é daqui
+        # que a leitura as devolve. Os canais não são segredo; vão juntos porque o `dados_cifrados` é a única coluna que
+        # o código antigo carrega sem saber o que é
+        dados["canais"] = list(escolhidos)
     return {
         "id": eid, "registrado_em": agora.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "data_id": int(agora.astimezone(_BRT).strftime("%Y%m%d")),
@@ -99,7 +113,27 @@ def novo_evento(cofre, *, usina_id: int, usina_ligada_por: str, ciclo: int, even
         "origem": _dominio("origem", origem, D.ORIGENS_CASO_ETM, True),
         "pessoa_hmac": quem["hmac"] if quem else "",
         "dados_cifrados": cofre.cifrar(json.dumps(dados, ensure_ascii=False), _ctx(eid)) if dados else "",
+        **(ON.colunas(escolhidos) if escolhidos is not None else {c: None for c in ON.COLUNAS}),
     }
+
+
+def _devolver_onde(eventos: list[dict], cofre) -> int:
+    """Devolve as colunas `onde_*` ao `problema_onde` que as perdeu (a instância antiga regravou o livro com o cabeçalho
+    de antes da rodada 5), pelo espelho cifrado. Mexe só na memória: quem grava regrava com elas, e o banco volta a ter
+    as colunas na 1ª gravação do Nexus novo. Sem o Cofre (ou com a cifra que não abre) a linha fica sem canal: sem dado
+    não se inventa. -> quantas linhas voltaram."""
+    n = 0
+    for e in eventos:
+        if _txt(e.get("evento")) != "problema_onde" or not ON.sem_colunas(e):
+            continue
+        aberto = abrir(cofre, e)
+        if isinstance(aberto.get("canais"), list):
+            try:
+                e.update(ON.colunas(ON.canais(aberto["canais"])))
+                n += 1
+            except ValueError:
+                pass            # espelho torto: a linha fica sem canal (e a dobra a lê como "nenhum")
+    return n
 
 
 def _ler_banco(base: str, sessao) -> dict:
@@ -135,6 +169,7 @@ def ler(forcar: bool = False) -> dict:
         base, sessao = AC._banco()
         curta = _Curta(sessao)
         d = _ler_banco(base, curta)
+        _devolver_onde(d["eventos"], AC._cofre_ou_nada())
         token = current_app.config.get("GRIDCO_SQL_TOKEN")
         if not d["eventos"] and token and livros.existe(LIVRO, base=base, token=token, sessao=curta):
             raise livros.GravacaoRecusada(f"{LIVRO}: o livro existe e a aba dos eventos não veio na leitura")
@@ -163,6 +198,8 @@ def _reler() -> dict:
     base, sessao = AC._banco()
     cru = livros.ler_conferido(base, sessao, LIVRO, (ABA,), opcionais=(DG.ABA,))
     lido = {"eventos": cru[ABA], "diagnosticos": cru[DG.ABA]}
+    # as colunas `onde_*` que uma instância antiga derrubou voltam aqui, antes da troca integral (rodada 5)
+    _devolver_onde(lido["eventos"], AC._cofre_ou_nada())
     if not lido["eventos"] and livros.existe(LIVRO, base=base, token=current_app.config["GRIDCO_SQL_TOKEN"],
                                              sessao=sessao):
         raise livros.GravacaoRecusada(f"{LIVRO}: os eventos não vieram na leitura do banco; não gravo por cima (tente "
