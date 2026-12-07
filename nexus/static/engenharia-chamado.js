@@ -15,7 +15,9 @@
     if (!msg) { if (texto) window.alert(texto); return; }
     msg.replaceChildren(document.createTextNode(texto || ''));
     if (comLogin && login) {
-      var a = document.createElement('a'); a.href = login; a.textContent = 'Entrar pelo Fracttal';
+      // na página embutida (o Raio X ao lado da gaveta do caso de ETM), o login vai à janela de cima, como os outros
+      // "Entrar pelo Fracttal" (revisão da rodada 4, 07/12/2026); fora da moldura, o _top é a própria janela
+      var a = document.createElement('a'); a.href = login; a.textContent = 'Entrar pelo Fracttal'; a.target = '_top';
       msg.appendChild(document.createTextNode(' ')); msg.appendChild(a);
     }
     msg.hidden = !texto; msg.classList.toggle('eg-os-msg--ruim', !!ruim);

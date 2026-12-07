@@ -14,9 +14,11 @@ O molde é o diagnóstico do dia (`nexus/comando/diagnostico.py`), com três dif
   outras grátis (`IA.TROCA_GRATIS`) e o rótulo diz quem respondeu.
 
 O dossiê (`dossie`) é Python puro, a partir do que a gaveta já tem: sem nome de pessoa (o autor de cada passo vira "uma
-pessoa"; o Robô e a Conferência ficam) e com todo texto escrito por alguém pela blindagem (`IA.neutro`). A resposta é
-conferida (`conferir`): a OS ou a data que o dossiê não tem tira o tópico; na 1ª frase, recusa o resumo inteiro.
-O resumo NÃO entra no livro dos casos (o livro só cresce com o que as pessoas fazem no caso)."""
+pessoa"; o Robô e a Conferência ficam; os nomes conhecidos do caso escritos num texto também, `apagador`) e com todo
+texto escrito por alguém pela blindagem (`IA.neutro`). Cada dossiê que vai à IA fica em `<caso_id>.md`, ao lado do
+guardado (Levi, 07/12/2026). A resposta é conferida (`conferir`): a OS, o número de 4 algarismos ou mais ou a data que
+o dossiê não tem tira o tópico; na 1ª frase, recusa o resumo inteiro. O resumo NÃO entra no livro dos casos (o livro só
+cresce com o que as pessoas fazem no caso)."""
 from __future__ import annotations
 
 import hashlib
@@ -26,6 +28,7 @@ import os
 import re
 import threading
 import time
+import unicodedata
 from datetime import date, datetime
 from pathlib import Path
 
@@ -107,26 +110,135 @@ def _linha_de_os(p: dict) -> str:
     return f"OS {p.get('os') or 'sem nº'} · {_txt(p.get('titulo'))} · {st}{filha}" + (f" · {fio}" if fio else "")
 
 
+def _linha_de_demanda(p: dict, quando: str, autor: str) -> str:
+    """A demanda pelos campos separados (`linha_do_tempo._de_fora`): o título, o tema, a situação e o último passo, SEM
+    nome. O `texto` do passo nunca vai: ele é o "<nome> respondeu: ..." da tela (revisão da parte B da rodada 4,
+    07/12/2026: o nome de quem deu o último passo ia ao provedor grátis por ele)."""
+    dm = p.get("demanda") if isinstance(p.get("demanda"), dict) else None
+    if dm is None:
+        # o passo sem os campos (não deveria haver): o título sem o "para <nome>", e nada do texto
+        titulo = str(p.get("titulo") or "").strip()
+        titulo = titulo.split(": ", 1)[1] if ": " in titulo else ""
+        return f"- {quando} · {autor} mandou uma demanda a outra pessoa" + (f": {_txt(titulo)}" if titulo else "")
+    out = f"- {quando} · {autor} mandou uma demanda a outra pessoa" + (f": {_txt(dm.get('titulo'))}" if _txt(
+        dm.get("titulo")) else "")
+    if _txt(dm.get("tema")):
+        out += f" · tema: {_txt(dm.get('tema'))}"
+    if _txt(dm.get("situacao")):
+        out += f" · situação: {_txt(dm.get('situacao'))}"
+    rotulo, texto, q = _txt(dm.get("ultimo_rotulo")), _txt(dm.get("ultimo_texto")), _txt(dm.get("ultimo_quando"))
+    if rotulo or texto:
+        out += (" · último passo" + (f" em {q}" if q else "") + ": uma pessoa " + (rotulo or "escreveu") +
+                (f': "{texto}"' if texto else ""))
+    return out
+
+
 def _linha_de_passo(p: dict) -> str:
     quando = _quando(p.get("iso")) or "sem hora"
     if p.get("tipo") == "os":
         return f"- {quando} · {_linha_de_os(p)}"
     autor = _AUTOR_QUE_FICA.get(str(p.get("quem") or "").strip(), "uma pessoa")
-    titulo = str(p.get("titulo") or "").strip()
     if p.get("tipo") == "demanda":
-        # "mandou uma demanda para <nome>: <título>": o nome de quem recebeu não vai
-        titulo = "mandou uma demanda a outra pessoa: " + titulo.split(": ", 1)[1] if ": " in titulo else \
-            "mandou uma demanda a outra pessoa"
+        return _linha_de_demanda(p, quando, autor)
     texto = _txt(p.get("texto"))
-    return f"- {quando} · {autor} {_txt(titulo)}" + (f': "{texto}"' if texto else "")
+    return f"- {quando} · {autor} {_txt(p.get('titulo'))}" + (f': "{texto}"' if texto else "")
 
 
-def dossie(g: dict, linha: list[dict], oss: dict, hoje: date, *, aberto_em=None, resolvido_em=None) -> str:
+# ── os nomes do caso, apagados de todo texto do dossiê ─────────────────────────────────────────────────────────────
+# Revisão da parte B da rodada 4 (07/12/2026): o autor de cada passo já virava "uma pessoa", mas o nome escrito DENTRO
+# de um texto ("Falei com <o responsável> ontem") ia ao provedor grátis. Antes de mandar, os nomes conhecidos do próprio
+# caso (o `quem` dos passos, quem pediu e quem recebeu cada demanda e quem deu o último passo dela, o Responsável, quem
+# pediu e o responsável de cada OS, e quem escreveu no livro da usina, o autor do problema inclusive) viram "uma pessoa"
+# em todo texto do dossiê: o nome inteiro, o 1º nome seguido de outro nome da pessoa e o 1º nome sozinho com 3 letras ou
+# mais, sem acento e sem caixa. Fica de fora só a linha da usina e a da ETM (o nome da usina não é de pessoa). O 1º nome
+# que também é palavra comum ("Rosa") some junto: aqui a regra é sem nome, e o resumo perde a palavra, não o sentido.
+_NAO_E_PESSOA = {"robo", "conferencia", "alguem", "uma pessoa", "sem responsavel", ""}
+# a 1ª palavra do "nome" que é um papel, não um nome: a conta genérica do Fracttal ("Técnico de campo 1", "Equipe
+# Sul") sai inteira, mas a palavra sozinha fica (na bancada da revisão, o "O técnico vai à usina" virava "O uma pessoa
+# vai à usina" por causa do responsável "Técnico de campo 1")
+_PAPEL = {"tecnico", "tecnica", "tecnicos", "supervisor", "supervisora", "equipe", "sistema", "administrador",
+          "administradora", "admin", "usuario", "operador", "operadora", "operacao", "engenharia", "performance",
+          "campo", "suporte", "manutencao", "analista", "gestor", "gestora", "coordenador", "coordenadora",
+          "eletricista", "auxiliar", "encarregado", "encarregada", "responsavel", "servico", "central", "cos", "pcm",
+          "integracao", "fracttal", "nexus", "grid"}
+_PARTICULAS = {"de", "da", "do", "das", "dos", "e", "di", "du", "del", "van", "von"}
+_RX_PALAVRA = re.compile(r"\w+")
+
+
+def _sem_acento(t: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", str(t or "")) if not unicodedata.combining(c)).lower()
+
+
+def _nomes_do_caso(g: dict, linha: list[dict], extra=()) -> list[str]:
+    from .vista import SEM_RESPONSAVEL
+    nomes = [(g.get("fatos") or {}).get("Responsável")]
+    for o in g.get("oss") or []:
+        nomes += [o.get("de"), o.get("para")] + [x for f in o.get("filhas") or [] for x in (f.get("de"), f.get("para"))]
+    for b in linha or []:
+        for p in b.get("passos") or []:
+            nomes.append(p.get("quem"))
+            if isinstance(p.get("demanda"), dict):
+                nomes += list(p["demanda"].get("nomes") or [])
+    nomes += list(extra or [])
+    return [n for n in dict.fromkeys(" ".join(str(x or "").split()) for x in nomes)
+            if _sem_acento(n) not in _NAO_E_PESSOA and n != SEM_RESPONSAVEL]
+
+
+def apagador(nomes):
+    """A função que troca os `nomes` por "uma pessoa" num texto (a regra está no comentário acima)."""
+    pessoas = []
+    for n in nomes or []:
+        t = [_sem_acento(x) for x in _RX_PALAVRA.findall(str(n or ""))]
+        if t:
+            pessoas.append((t[0], {x for x in t[1:] if x not in _PARTICULAS}))
+    if not pessoas:
+        return lambda texto: texto
+
+    def apaga(texto: str) -> str:
+        ms = list(_RX_PALAVRA.finditer(texto or ""))
+        if not ms:
+            return texto
+        norm = [_sem_acento(m.group(0)) for m in ms]
+
+        def colado(a: int, b: int) -> bool:          # entre as duas palavras só espaço (o nome é uma coisa só)
+            return not texto[ms[a].end():ms[b].start()].strip()
+        out, ultimo, i = [], 0, 0
+        while i < len(ms):
+            # o "uma pessoa" (e o "outra pessoa") que o próprio dossiê escreveu no lugar de um nome fica como está
+            if norm[i] in ("uma", "outra") and i + 1 < len(ms) and norm[i + 1] == "pessoa" and colado(i, i + 1):
+                i += 2
+                continue
+            fim = i
+            for primeiro, resto in pessoas:
+                if norm[i] != primeiro:
+                    continue
+                j = i + 1
+                while j < len(ms) and colado(j - 1, j):
+                    if norm[j] in resto:
+                        j += 1
+                    elif norm[j] in _PARTICULAS and j + 1 < len(ms) and colado(j, j + 1) and norm[j + 1] in resto:
+                        j += 2
+                    else:
+                        break
+                if j - i >= 2 or (len(primeiro) >= 3 and primeiro not in _PAPEL):
+                    fim = max(fim, j)
+            if fim > i:
+                out += [texto[ultimo:ms[i].start()], "uma pessoa"]
+                ultimo, i = ms[fim - 1].end(), fim
+            else:
+                i += 1
+        return "".join(out) + texto[ultimo:]
+    return apaga
+
+
+def dossie(g: dict, linha: list[dict], oss: dict, hoje: date, *, aberto_em=None, resolvido_em=None, nomes=()) -> str:
     """O texto do caso que vai à IA. `g`: o JSON da gaveta (`vista.gaveta`); `linha`: os blocos da linha do tempo
     (`linha_do_tempo.montar`); `oss`: a cópia das OS do retrato (folio → OS), para as datas; `aberto_em`/`resolvido_em`:
-    as do ciclo atual. Só datas absolutas (com o ano); o que muda sozinho com o passar dos dias (o "Hoje", o "há N dias")
-    fica numa linha própria ou entre "(há ...)", que a `assinatura` ignora. Nenhum nome de pessoa: o responsável não
-    entra, e o autor de cada passo vira "uma pessoa"."""
+    as do ciclo atual; `nomes`: os nomes de quem escreveu no livro da usina (o autor do problema inclusive), além dos
+    que a gaveta e a linha do tempo já têm. Só datas absolutas (com o ano); o que muda sozinho com o passar dos dias (o
+    "Hoje", o "há N dias") fica numa linha própria ou entre "(há ...)", que a `assinatura` ignora. Nenhum nome de pessoa:
+    o responsável não entra, o autor de cada passo vira "uma pessoa", e o nome conhecido do caso escrito num texto
+    também (`apagador`)."""
     fatos = g.get("fatos") or {}
     out = ["# Caso de ETM", f"Hoje: {hoje:%d/%m/%Y}", ""]
     usina, cliente = _txt(g.get("usina")), _txt(g.get("cliente"))
@@ -173,7 +285,8 @@ def dossie(g: dict, linha: list[dict], oss: dict, hoje: date, *, aberto_em=None,
         out += [_linha_de_passo(p) for p in b.get("passos") or []] or ["- Nada neste ciclo"]
     if historico:
         out += ["", "## Histórico no Fracttal (antes do caso)"] + [_linha_de_passo(p) for p in historico]
-    return "\n".join(out) + "\n"
+    apaga = apagador(_nomes_do_caso(g, linha, nomes))
+    return "\n".join(x if x.startswith(("- Usina: ", "- ETM: ")) else apaga(x) for x in out) + "\n"
 
 
 _RX_VOLATIL = re.compile(r"^Hoje: [^\n]*\n?|\s*\(há [^)]*\)", re.M)
@@ -216,43 +329,100 @@ def ler(texto: str) -> dict | None:
     return {"frase": f, "topicos": topicos[:MAX_TOPICOS]} if f else None
 
 
-_RX_OS_CITADA = re.compile(r"\bOS\b\s*(?:n[º°o.]*\s*)?(\d{3,7}(?:\s*(?:,|e|/)\s*\d{3,7})*)", re.I)
-_RX_NUMERO_DE_OS = re.compile(r"(?<![\d/.,])\d{5,6}(?![\d/.,]?\d)")
-_RX_DATA = re.compile(r"(?<!\d)(\d{2})/(\d{2})(?:/(\d{4}))?(?!\d)")
+# A conferência das OS, dos números e das datas (revisão da parte B da rodada 4, 07/12/2026: "3/12", "2026-12-03", "OS
+# 19.999" e "25 de novembro" passavam, e "os 120 W/m²" caía como OS inventada). O que é conferido, exatamente:
+# - a OS citada: "OS" em MAIÚSCULA (o artigo "os"/"Os" não conta) seguido do nº, com ou sem "nº"/"n°"/"no"/"n."/
+#   "número"/"#", com 3 a 7 algarismos ou com o ponto de milhar ("OS 19.999" = 19999), e a lista ("OS 18431, 18432 e
+#   18433", "OS 18431/18432");
+# - o número solto com 4 algarismos ou mais (com ou sem o ponto de milhar): a OS sem o "OS" ("a filha 18450"), o ano, o
+#   "1999"; o solto de 1 a 3 algarismos não é conferido ("120 W/m²");
+# - a data: dia/mês com 1 ou 2 algarismos e o ano opcional ("3/12", "03/12/2026"), a ISO ("2026-12-03"), com hífen e o
+#   ano ("03-12-2026") e por extenso ("25 de novembro", "1º de dezembro de 2026"); dia de 1 a 31 e mês de 1 a 12.
+# Vale o que o dossiê tem: a OS e o número contra todos os números do dossiê; a data sem o ano contra o dia e o mês das
+# datas do dossiê, e a com o ano contra a data inteira. A hora ("10:00") não é data.
+_NUM = r"(?:\d{1,3}(?:\.\d{3})+|\d{3,7})"
+_RX_OS_CITADA = re.compile(r"\bOS\b\s*(?:(?:n[º°o.]|número)\s*|#\s*)?(" + _NUM + r"(?:\s*(?:,|\be\b|/)\s*#?\s*" + _NUM +
+                           r")*)(?![\d.,]?\d)")
+_RX_NUMERO_SOLTO = re.compile(r"(?<![\d/.,:-])(\d{1,3}(?:\.\d{3})+|\d{4,})(?![\d/.,:-]?\d)")
+_MESES = {"janeiro": 1, "fevereiro": 2, "março": 3, "marco": 3, "abril": 4, "maio": 5, "junho": 6, "julho": 7,
+          "agosto": 8, "setembro": 9, "outubro": 10, "novembro": 11, "dezembro": 12}
+_RX_DATAS = (       # (a expressão, os grupos do dia, do mês e do ano)
+    (re.compile(r"(?<![\d/])(\d{4})-(\d{1,2})-(\d{1,2})(?![\d-])"), (3, 2, 1)),
+    (re.compile(r"(?<![\d-])(\d{1,2})-(\d{1,2})-(\d{4})(?![\d-])"), (1, 2, 3)),
+    (re.compile(r"(?<![\d/.,])(\d{1,2})/(\d{1,2})(?:/(\d{4}))?(?![\d/]|[.,]\d)"), (1, 2, 3)),
+    (re.compile(r"(?<!\d)(\d{1,2})\s*[º°]?\s+de\s+(" + "|".join(_MESES) + r")(?:\s+de\s+(\d{4}))?\b", re.I), (1, 2, 3)),
+)
 
 
-def _inventado(texto: str, os_do: set[str], datas_do: set[str], numeros_do: set[str]) -> list[str]:
-    """O que o texto cita e o dossiê não tem: OS (o nº depois de "OS", e o número de 5 ou 6 algarismos solto) e datas."""
-    fora = []
-    for m in _RX_OS_CITADA.finditer(texto):
-        fora += [f"OS {n}" for n in re.findall(r"\d{3,7}", m.group(1)) if n not in os_do]
-    fora += [f"OS {n}" for n in _RX_NUMERO_DE_OS.findall(texto) if n not in numeros_do and f"OS {n}" not in fora]
-    for m in _RX_DATA.finditer(texto):
-        d = f"{m.group(1)}/{m.group(2)}" + (f"/{m.group(3)}" if m.group(3) else "")
-        if d not in datas_do:
-            fora.append(d)
-    return fora
+def _datas(texto: str) -> list[tuple[tuple, str, tuple[int, int]]]:
+    """As datas do texto: ((dia, mês, ano ou None), o texto como estava, o lugar). O que não é data (dia 32, mês 13)
+    fica de fora."""
+    out, tomado = [], []
+    for rx, (gd, gm, ga) in _RX_DATAS:
+        for m in rx.finditer(texto or ""):
+            if any(a < m.end() and m.start() < b for a, b in tomado):
+                continue
+            mes = m.group(gm)
+            mes = int(mes) if mes.isdigit() else _MESES.get(mes.lower())
+            dia, ano = int(m.group(gd)), (int(m.group(ga)) if m.group(ga) else None)
+            if mes and 1 <= mes <= 12 and 1 <= dia <= 31:
+                out.append(((dia, mes, ano), m.group(0), m.span()))
+                tomado.append(m.span())
+    return out
+
+
+def _numero(t: str) -> str:
+    return t.replace(".", "").lstrip("0") or "0"
+
+
+def _do_dossie(dz: str) -> tuple[set[str], set[tuple]]:
+    """(os números do dossiê, as datas do dossiê: (dia, mês) e (dia, mês, ano))."""
+    datas = set()
+    for (d, m, a), _t, _l in _datas(dz):
+        datas.add((d, m))
+        if a:
+            datas.add((d, m, a))
+    return {_numero(n) for n in re.findall(r"\d{1,3}(?:\.\d{3})+|\d+", dz)}, datas
+
+
+def _apagar(texto: str, a: int, b: int) -> str:
+    return texto[:a] + " " * (b - a) + texto[b:]
+
+
+def _inventado(texto: str, numeros_do: set[str], datas_do: set[tuple]) -> list[str]:
+    """O que o texto cita e o dossiê não tem: a data, a OS e o número solto de 4 algarismos ou mais (a regra está no
+    comentário acima), na ordem em que aparece. O que já foi lido como data, ou como OS, não é lido de novo como
+    número."""
+    fora, texto = [], str(texto or "")          # (o lugar, o que saiu)
+    for (d, m, a), bruto, (ini, fim) in _datas(texto):
+        if ((d, m, a) if a else (d, m)) not in datas_do:
+            fora.append((ini, bruto))
+        texto = _apagar(texto, ini, fim)
+    for m in list(_RX_OS_CITADA.finditer(texto)):
+        citadas = (_numero(x) for x in re.findall(_NUM, m.group(1)))
+        fora += [(m.start(), f"OS {n}") for n in citadas if n not in numeros_do]
+        texto = _apagar(texto, *m.span())
+    for m in _RX_NUMERO_SOLTO.finditer(texto):
+        n = _numero(m.group(1))
+        if n not in numeros_do:
+            fora.append((m.start(), n))
+    return list(dict.fromkeys(x for _l, x in sorted(fora, key=lambda t: t[0])))
 
 
 def conferir(res: dict | None, dz: str) -> tuple[dict | None, list[str]]:
-    """(o resumo que fica, o que saiu). O tópico que cita uma OS ou uma data que o dossiê não tem sai; a 1ª frase com uma
-    delas recusa o resumo inteiro (None): ela é o que a pessoa lê primeiro, e sem ela o resumo não diz onde o caso está.
-    Escolha desta rodada: tirar o tópico é mais simples que reescrever o texto, e não deixa a OS inventada à vista."""
+    """(o resumo que fica, o que saiu). O tópico que cita uma OS, um número ou uma data que o dossiê não tem sai; a 1ª
+    frase com um deles recusa o resumo inteiro (None): ela é o que a pessoa lê primeiro, e sem ela o resumo não diz onde
+    o caso está. Escolha desta rodada: tirar o tópico é mais simples que reescrever o texto, e não deixa a OS inventada
+    à vista."""
     if not res:
         return None, []
-    os_do = set(re.findall(r"\bOS (\d{3,7})", dz)) | set(re.findall(r"filha da OS (\d{3,7})", dz))
-    datas_do = set()
-    for m in _RX_DATA.finditer(dz):
-        datas_do.add(f"{m.group(1)}/{m.group(2)}")
-        if m.group(3):
-            datas_do.add(f"{m.group(1)}/{m.group(2)}/{m.group(3)}")
-    numeros_do = set(re.findall(r"(?<!\d)\d{5,6}(?!\d)", dz))
-    fora_frase = _inventado(res["frase"], os_do, datas_do, numeros_do)
+    numeros_do, datas_do = _do_dossie(dz)
+    fora_frase = _inventado(res["frase"], numeros_do, datas_do)
     if fora_frase:
         return None, fora_frase
     ficam, saiu = [], []
     for t in res.get("topicos") or []:
-        f = _inventado(t, os_do, datas_do, numeros_do)
+        f = _inventado(t, numeros_do, datas_do)
         if f:
             saiu += f
         else:
@@ -260,11 +430,22 @@ def conferir(res: dict | None, dz: str) -> tuple[dict | None, list[str]]:
     return {"frase": res["frase"], "topicos": ficam}, saiu
 
 
-def frase_do_erro(erro: str) -> str:
-    """A frase para a pessoa (o erro cru do provedor fica no registro, não na tela)."""
+# A frase do limite não promete hora que o botão não cumpre (revisão da parte B da rodada 4, 07/12/2026: todo 402/429
+# virava "a cota do dia volta às 21h", inclusive o limite do minuto, e o botão voltava em 10 minutos). Só o limite do
+# DIA (o `IA.tipo_do_limite`, pelo texto do provedor: "free-models-per-day") fala das 21h, e aí o erro segura o botão
+# até a meia-noite UTC (21h de Brasília), quando a cota volta; o resto do limite tem a frase neutra e os 10 minutos.
+FRASE_COTA_DO_DIA = "A IA grátis bateu a cota do dia. O botão volta às 21h, quando a cota renova."
+FRASE_LIMITE = "A IA grátis está no limite agora; tente de novo em alguns minutos."
+
+
+def frase_do_erro(erro: str, limite: str = "") -> str:
+    """A frase para a pessoa (o erro cru do provedor fica no registro, não na tela). `limite`: o `IA.tipo_do_limite`
+    da resposta ("dia", "minuto", "credito" ou "")."""
     e = str(erro or "").lower()
-    if "limite de uso" in e or "429" in e or "402" in e or "teto" in e:
-        return "A IA grátis bateu o limite de uso. Tente de novo mais tarde: a cota do dia volta às 21h."
+    if limite == "dia":
+        return FRASE_COTA_DO_DIA
+    if limite or "limite de uso" in e or "429" in e or "402" in e or "teto" in e:
+        return FRASE_LIMITE
     if "resposta vazia" in e or "demorou" in e:
         return "A IA grátis não devolveu o resumo a tempo. Tente de novo em alguns minutos."
     if "recusada" in e or "falta a" in e or "falta a chave" in e:
@@ -289,7 +470,9 @@ def modelo(cfg) -> str:
 
 
 def pasta(cfg) -> Path | None:
-    """`<NEXUS_DADOS>/ia/resumos_etm` (a pasta da Nexus IA: no teste sem `NEXUS_DADOS`, None, e nada se grava)."""
+    """`<NEXUS_DADOS>/ia/resumos_etm`, a pasta da Nexus IA (`IA._pasta`). Sem `NEXUS_DADOS`, a pasta padrão dos dados,
+    igual ao diagnóstico do dia (decisão da revisão da parte B, 07/12/2026: o servidor sempre tem `NEXUS_DADOS`); só o
+    teste sem pasta própria dá None, e aí nada se grava e o resumo não fica disponível."""
     p = IA._pasta(cfg)
     return p / "resumos_etm" if p else None
 
@@ -323,10 +506,18 @@ def guardado(cfg, caso_id: str) -> dict | None:
     return d
 
 
+def _espera(d: dict) -> float:
+    """Quanto o erro segura o botão: o `espera_s` dele (a cota do dia: até a meia-noite UTC) ou `ESPERA_ERRO_S`."""
+    try:
+        return float(d.get("espera_s") or ESPERA_ERRO_S)
+    except (TypeError, ValueError):
+        return float(ESPERA_ERRO_S)
+
+
 def erro_guardado(cfg, caso_id: str) -> dict | None:
-    """O erro dos últimos `ESPERA_ERRO_S` (até lá o botão não chama a IA de novo), ou None."""
+    """O erro que ainda segura o botão (até lá ele não chama a IA de novo), ou None."""
     d = _ler_json(_arq(cfg, caso_id, ".erro.json"))
-    if not d or time.time() - float(d.get("ts") or 0) > ESPERA_ERRO_S:
+    if not d or time.time() - float(d.get("ts") or 0) > _espera(d):
         return None
     return d
 
@@ -369,12 +560,12 @@ def em_andamento(cfg, caso_id: str) -> bool:
         return False
 
 
-def _gravar(arq: Path | None, d: dict) -> None:
+def _gravar(arq: Path | None, d: dict | str) -> None:
     if not arq:
         return
     arq.parent.mkdir(parents=True, exist_ok=True)
     tmp = arq.with_name(arq.name + ".tmp")
-    tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    tmp.write_text(d if isinstance(d, str) else json.dumps(d, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, arq)                  # quem lê no meio nunca pega o arquivo pela metade
 
 
@@ -382,12 +573,18 @@ def _gravar(arq: Path | None, d: dict) -> None:
 _FIOS: dict[str, threading.Thread] = {}    # o fio de cada caso (o teste espera por ele; a página só pergunta)
 
 
-def gerar(cfg, caso_id: str, usina_id: int, dz: str, sha: str) -> dict:
-    """Pede o resumo, confere, guarda e solta a trava. O erro vai a `<caso>.erro.json` (o resumo anterior fica)."""
+def gerar(cfg, caso_id: str, usina_id: int, dz: str, sha: str, quem: str = "") -> dict:
+    """Pede o resumo, confere, guarda e solta a trava. O erro vai a `<caso>.erro.json` (o resumo anterior fica).
+    `quem`: o código de quem clicou (o HMAC do e-mail, como o chat grava), para o registro do mês."""
     try:
         mid = modelo(cfg)
+        if mid:
+            # o dossiê que vai à IA, como saiu (já sem nomes), em `<caso>.md` ao lado do guardado, a cada resumo pedido:
+            # dá para ver o que a IA leu (Levi, 07/12/2026: "é só fazer os dados gerarem um arquivo .MD que a IA vai ler
+            # por caso")
+            _gravar(_arq(cfg, caso_id, ".md"), dz)
         rs = IA.perguntar(cfg, [mid], dz, PEDIDO, instrucoes=INSTRUCOES, pensar=False) if mid else []
-        IA.registrar(cfg, usina_id, ORIGEM, rs, "resumo-etm", len(dz) // 4)
+        IA.registrar(cfg, usina_id, ORIGEM, rs, quem or "sem login de pessoa", len(dz) // 4)
         r = rs[0] if rs else {"ok": False, "erro": "Nenhuma IA grátis ligada para o resumo."}
         por_id = {m.id: m for m in IA.modelos(cfg)}
         quem = por_id.get(str(r.get("id") or ""))
@@ -399,8 +596,12 @@ def gerar(cfg, caso_id: str, usina_id: int, dz: str, sha: str) -> dict:
                     "Tente de novo em alguns minutos.") if saiu else "A IA devolveu um resumo vazio. Tente de novo em alguns minutos."
             r = {"ok": False, "erro": erro, "frase": erro}
         if not r.get("ok"):
+            limite = str(r.get("limite") or "")
             d = {"caso_id": caso_id, "ok": False, "ts": time.time(), "versao": VERSAO,
-                 "erro": r.get("frase") or frase_do_erro(r.get("erro") or ""), "detalhe": str(r.get("erro") or "")[:300]}
+                 "erro": r.get("frase") or frase_do_erro(r.get("erro") or "", limite),
+                 "detalhe": str(r.get("erro") or "")[:300], "limite": limite,
+                 # a cota do dia segura o botão até ela voltar (a frase diz 21h); o resto, os 10 minutos
+                 "espera_s": IA.ate_a_meia_noite_utc() if limite == "dia" else ESPERA_ERRO_S}
             _gravar(_arq(cfg, caso_id, ".erro.json"), d)
             return d
         agora = datetime.now(BRT)
@@ -429,28 +630,40 @@ def gerar(cfg, caso_id: str, usina_id: int, dz: str, sha: str) -> dict:
         soltar(cfg, caso_id)
 
 
-def comecar(cfg, caso_id: str, usina_id: int, dz: str, sha: str) -> None:
-    """O resumo num fio de fundo (a rota não espera a IA; a gaveta pergunta de novo a cada poucos segundos)."""
-    fio = threading.Thread(target=gerar, args=(dict(cfg), caso_id, usina_id, dz, sha), daemon=True,
+def comecar(cfg, caso_id: str, usina_id: int, dz: str, sha: str, quem: str = "") -> None:
+    """O resumo num fio de fundo (a rota não espera a IA; a gaveta pergunta de novo a cada poucos segundos). `quem` é
+    lido na rota (o fio não tem a sessão)."""
+    fio = threading.Thread(target=gerar, args=(dict(cfg), caso_id, usina_id, dz, sha, quem), daemon=True,
                            name=f"resumo-etm-{caso_id[:8]}")
     _FIOS[caso_id] = fio
     fio.start()
 
 
-def para_tela(cfg, caso_id: str, sha: str = "", *, pode: bool, conferivel: bool = True) -> dict:
+FRASE_INCOMPLETO = "Parte do caso não abriu agora; o resumo espera tudo abrir."
+
+
+def para_tela(cfg, caso_id: str, sha: str = "", *, pode: bool, completo: bool = True) -> dict:
     """O bloco "Resumo" da gaveta: `disponivel` (há a pasta e uma IA grátis com chave), `pode` (pedir), `sha` (a
     assinatura do caso agora: a página manda de volta ao perguntar), `andamento`, e, com resumo guardado, `resumo`
-    ({frase, topicos}), `em` ("DD/MM HH:MM"), `rotulo` (quem respondeu) e `mudou` (a assinatura de agora é outra; só com
-    `conferivel`: a linha do tempo inteira lida, sem fonte faltando); com erro recente, `erro` e `espera_s`."""
-    out = {"disponivel": disponivel(cfg), "pode": bool(pode), "sha": sha or "", "andamento": em_andamento(cfg, caso_id)}
+    ({frase, topicos}), `em` ("DD/MM HH:MM"), `rotulo` (quem respondeu) e `mudou` (a assinatura de agora é outra); com
+    erro recente, `erro`, `espera_s` e `volta_as` ("HH:MM" de Brasília, quando o botão volta).
+
+    `completo=False` (uma fonte da linha do tempo fora ou um texto que não abriu; revisão da parte B da rodada 4,
+    07/12/2026): `incompleto` com a frase `FRASE_INCOMPLETO` no lugar do botão, o guardado continua na tela, e nem o
+    `mudou` nem o `sha` vão (a linha do tempo pela metade diria "mudou" sem ter mudado)."""
+    out = {"disponivel": disponivel(cfg), "pode": bool(pode), "sha": (sha or "") if completo else "",
+           "andamento": em_andamento(cfg, caso_id)}
+    if not completo:
+        out.update(incompleto=True, aviso=FRASE_INCOMPLETO)
     d = guardado(cfg, caso_id)
     if d:
         em = str(d.get("gerado_em") or "")
         out.update(resumo=d.get("resumo"), rotulo=d.get("rotulo") or d.get("modelo") or "",
                    em=f"{em[8:10]}/{em[5:7]} {em[11:16]}" if len(em) >= 16 else "",
-                   mudou=bool(sha and conferivel and d.get("sha") and d.get("sha") != sha))
+                   mudou=bool(sha and completo and d.get("sha") and d.get("sha") != sha))
     e = erro_guardado(cfg, caso_id)
     if e and not out["andamento"]:
-        out.update(erro=e.get("erro") or frase_do_erro(""),
-                   espera_s=max(0, int(ESPERA_ERRO_S - (time.time() - float(e.get("ts") or 0)))))
+        volta = float(e.get("ts") or 0) + _espera(e)
+        out.update(erro=e.get("erro") or frase_do_erro(""), espera_s=max(0, int(volta - time.time())),
+                   volta_as=f"{datetime.fromtimestamp(volta, BRT):%H:%M}")
     return out

@@ -887,8 +887,12 @@ troca entre as grátis; o Criar OS e as sugestões na janela).
   critério do diagnóstico (`diagnostico.modelo`), mas o pago (o Haiku, que o `padrao` marca com a chave da Anthropic) e o
   sem chave dão lugar ao 1º da `TROCA_GRATIS` com chave; a resposta que viesse de um pago é descartada. Divide com o chat
   os 20 pedidos por minuto e os 50 por dia do Nemotron grátis no OpenRouter; o registro do mês o conta à parte
-  (`_ORIGENS`: "Resumo do caso de ETM", a pergunta `[resumo do caso de ETM]`). Mudou o `perguntar`, a troca ou o
-  `neutro`: o resumo é mais um que depende deles (prova: `tests/test_performance_etm_casos_resumo.py`).
+  (`_ORIGENS`: "Resumo do caso de ETM", a pergunta `[resumo do caso de ETM]`), com o código (HMAC) de quem clicou, o
+  mesmo do chat. O erro de limite (402/429) da resposta leva o `limite` (`ia.tipo_do_limite`, pelo `detalhe` que o
+  `_erro_http` guarda: "dia" para o "free-models-per-day", "minuto", "credito" ou ""), e o resumo só promete as 21h
+  no do dia (revisão da parte B da rodada 4, 07/12/2026: o `_acabar` jogava o `detalhe` fora). Mudou o `perguntar`, a
+  troca, o `_erro_http` ou o `neutro`: o resumo é mais um que depende deles (prova:
+  `tests/test_performance_etm_casos_resumo.py`).
 
 ## A Nexus IA da carteira, no alto do Comando › Usinas (16/11/2026; `nexus/comando/carteira_ia.py`)
 

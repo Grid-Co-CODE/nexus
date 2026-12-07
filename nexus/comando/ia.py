@@ -661,9 +661,25 @@ def _base(m: Modelo) -> dict:
             "preco_oficial": m.preco_oficial}
 
 
+def tipo_do_limite(status, detalhe) -> str:
+    """O limite que barrou a chamada (402/429), pelo texto do provedor: "dia" (a cota do dia do grátis do OpenRouter,
+    "free-models-per-day", que volta à meia-noite UTC), "minuto" ("per-min"), "credito" (o 402 sem um dos dois) ou ""
+    (o 429 que não diz qual). O resumo do caso de ETM usa para não prometer hora que o botão não cumpre (revisão da
+    parte B da rodada 4, 07/12/2026)."""
+    if status not in (402, 429):
+        return ""
+    d = str(detalhe or "").lower()
+    if "per-day" in d or "per day" in d or "daily" in d:
+        return "dia"
+    if "per-min" in d or "per min" in d or "per-minute" in d:
+        return "minuto"
+    return "credito" if status == 402 else ""
+
+
 def _acabar(cfg, m: Modelo, r: dict, ms: int, dossie: str, setores) -> dict:
     """O que a chamada devolveu (`r`) vira a resposta da tela: o erro em português, ou o texto sem o bloco das ações e
-    com as citações limpas, as ações, as OS do dossiê, os números conferidos e o custo. Igual com e sem fluxo."""
+    com as citações limpas, as ações, as OS do dossiê, os números conferidos e o custo. Igual com e sem fluxo. O erro
+    de limite (402/429) leva o `limite` (`tipo_do_limite`)."""
     base = _base(m)
     if r.get("erro"):
         erro = r["erro"]
@@ -671,7 +687,8 @@ def _acabar(cfg, m: Modelo, r: dict, ms: int, dossie: str, setores) -> dict:
             existentes = listar_modelos(cfg, m.provedor)
             if existentes:
                 erro += " Os que existem para esta chave: " + ", ".join(existentes[:12]) + (" …" if len(existentes) > 12 else "")
-        return dict(base, ok=False, erro=erro, ms=ms)
+        limite = tipo_do_limite(r.get("status"), r.get("detalhe"))
+        return dict(base, ok=False, erro=erro, ms=ms, **({"limite": limite} if r.get("status") in (402, 429) else {}))
     if not r.get("texto"):
         return dict(base, ok=False, erro="O modelo devolveu uma resposta vazia.", ms=ms)
     e, s, cl, cg = (int(r.get(x) or 0) for x in ("entrada", "saida", "cache_lido", "cache_gravado"))

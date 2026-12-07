@@ -308,9 +308,10 @@ def _corpo_json() -> dict | None:
     return c if isinstance(c, dict) else None
 
 
-def _gaveta_do_caso(r, caso, *, com_linha: bool = True) -> tuple[dict, list, dict, int]:
-    """(o JSON da gaveta, a linha do tempo, os erros das fontes, os textos que não abriram) de um caso. É a mesma conta
-    para a gaveta e para o resumo do caso (rodada 4, parte B): o dossiê do resumo sai do que a gaveta mostra."""
+def _gaveta_do_caso(r, caso, *, com_linha: bool = True) -> tuple[dict, list, dict, int, list]:
+    """(o JSON da gaveta, a linha do tempo, os erros das fontes, os textos que não abriram, os nomes de quem escreveu no
+    livro da usina) de um caso. É a mesma conta para a gaveta e para o resumo do caso (rodada 4, parte B): o dossiê do
+    resumo sai do que a gaveta mostra, e os nomes são apagados dele (revisão da parte B, 07/12/2026)."""
     from ...engenharia import acompanhamento as AC
     from ...performance.etm import leitura, livro, vista
     from ...performance.etm import linha_do_tempo as LT
@@ -327,7 +328,7 @@ def _gaveta_do_caso(r, caso, *, com_linha: bool = True) -> tuple[dict, list, dic
     nomes = LT.nomes_da_usina(r, caso.usina_id, leitura.dados().get("etms") or {})
     g["demanda_usina"] = nomes[0] if nomes else ""
     if not com_linha:
-        return g, [], {}, 0
+        return g, [], {}, 0, []
     folios, wids = LT.folios_do_caso(caso, r)
     f = LT.fontes({"id": caso.usina_id, "nomes": nomes}, folios, wids)
     sem_abrir = sum(1 for e in eventos if e.get("dados_cifrados") and not textos.get(str(e.get("id") or "").strip()))
@@ -336,20 +337,33 @@ def _gaveta_do_caso(r, caso, *, com_linha: bool = True) -> tuple[dict, list, dic
     # Fluxo e foram para lá)
     linha = vista.pendurar_menus(g, LT.montar(caso, f, textos, hoje, r.diagnosticos, oss=r.oss), caso.atual.n,
                                  r=r, eh_etm=leitura.eh_etm)
-    return g, linha, LT.erros(f), f["ilegiveis"] + sem_abrir
+    nomes = [str((t.get("quem") or {}).get("nome") or "") for t in textos.values() if isinstance(t.get("quem"), dict)]
+    return g, linha, LT.erros(f), f["ilegiveis"] + sem_abrir, nomes
 
 
-def _dossie_do_caso(r, caso, g: dict, linha: list) -> str:
+def _dossie_do_caso(r, caso, g: dict, linha: list, nomes=()) -> str:
     from ...performance.etm import resumo as RS
     cic = caso.atual
     return RS.dossie(g, linha, r.oss, datetime.now(BRT).date(), aberto_em=cic.aberto_em,
-                     resolvido_em=cic.resolvido_em or cic.mudou_em)
+                     resolvido_em=cic.resolvido_em or cic.mudou_em, nomes=nomes)
 
 
 def _pode_pedir_resumo() -> bool:
     """Pede o resumo quem entrou com o login dele, ou o administrador (rodada 4, parte B); quem não pode pedir lê o
     guardado."""
     return bool(str((session.get("usuario") or {}).get("email") or "").strip()) or bool(session.get("admin"))
+
+
+def _quem_pediu_resumo() -> str:
+    """Quem gastou a cota, para o registro do mês da Nexus IA: o mesmo código (HMAC do e-mail) que o chat grava, e o
+    "administrador" para quem entrou pela senha sem pessoa (o `contratos_ia` faz igual); nunca o nome nem o e-mail
+    (revisão da parte B da rodada 4, 07/12/2026: gravava "resumo-etm", e o painel de uso não dizia quem pediu)."""
+    from .. import comando as TC
+    try:
+        meu = TC._meu_hmac()
+    except Exception:                # noqa: BLE001 — sem a chave do HMAC, o registro diz só que não houve código
+        meu = ""
+    return meu or ("administrador" if session.get("admin") else "sem login de pessoa")
 
 
 @bp.route("/etm/caso/<caso_id>")
@@ -371,14 +385,15 @@ def etm_caso(caso_id: str):
     if caso is None:
         return jsonify({"erro": "Caso não encontrado: recarregue a página."}), 404
     if request.args.get("linha") == "0":
-        g, _l, _e, _i = _gaveta_do_caso(r, caso, com_linha=False)
+        g, _l, _e, _i, _n = _gaveta_do_caso(r, caso, com_linha=False)
         return jsonify(dict(g, linha_do_tempo=[], erros={}, ilegiveis=0))
-    g, linha, erros, ilegiveis = _gaveta_do_caso(r, caso)
+    g, linha, erros, ilegiveis, nomes = _gaveta_do_caso(r, caso)
     cfg = current_app.config
-    # a assinatura do caso agora (o "O caso mudou depois deste resumo"): com uma fonte faltando, a linha do tempo veio
-    # menor e a conta diria "mudou" sem ter mudado; aí ela não é feita
-    sha = RS.assinatura(_dossie_do_caso(r, caso, g, linha))
-    resumo = RS.para_tela(cfg, caso.caso_id, sha, pode=_pode_pedir_resumo(), conferivel=not erros)
+    # a assinatura do caso agora (o "O caso mudou depois deste resumo"): com uma fonte faltando ou um texto que não
+    # abriu, a linha do tempo veio menor e a conta diria "mudou" sem ter mudado; aí ela não é feita, e o botão espera
+    # tudo abrir (revisão da parte B da rodada 4, 07/12/2026: os ilegíveis ficavam de fora)
+    sha = RS.assinatura(_dossie_do_caso(r, caso, g, linha, nomes))
+    resumo = RS.para_tela(cfg, caso.caso_id, sha, pode=_pode_pedir_resumo(), completo=not erros and not ilegiveis)
     return jsonify(dict(g, linha_do_tempo=linha, erros=erros, ilegiveis=ilegiveis, resumo=resumo))
 
 
@@ -387,7 +402,9 @@ def etm_caso_resumo(caso_id: str):
     """O resumo do caso pela Nexus IA grátis (rodada 4, parte B). `GET ?sha=<assinatura>`: só lê (a gaveta pergunta a cada
     poucos segundos enquanto o resumo é feito; nunca chama a IA). `POST`: o clique em "Resumir o caso"; o mesmo caso sem
     mudança devolve o guardado, o erro recente segura o botão, e o resto começa o resumo num fio de fundo e responde na
-    hora com `andamento`. Pede quem entrou com o login (ou o administrador)."""
+    hora com `andamento`. Com uma fonte da linha do tempo fora ou um texto que não abriu, o resumo NÃO começa
+    (`incompleto`): sem dado não se inventa, e o dossiê pela metade daria um resumo errado. Pede quem entrou com o login
+    (ou o administrador)."""
     from ...auth.origem import de_outro_site
     from ...performance.etm import resumo as RS
     from ...performance.etm import retrato as RT
@@ -410,20 +427,22 @@ def etm_caso_resumo(caso_id: str):
         return jsonify({"erro": "Para pedir o resumo, entre com o seu login."}), 403
     if not RS.disponivel(cfg):
         return jsonify(RS.para_tela(cfg, caso.caso_id, pode=pode))
-    g, linha, erros, _i = _gaveta_do_caso(r, caso)
-    dz = _dossie_do_caso(r, caso, g, linha)
+    g, linha, erros, ilegiveis, nomes = _gaveta_do_caso(r, caso)
+    dz = _dossie_do_caso(r, caso, g, linha, nomes)
     sha = RS.assinatura(dz)
+    if erros or ilegiveis:                 # o dossiê pela metade: o guardado continua na tela, e nada vai à IA
+        return jsonify(RS.para_tela(cfg, caso.caso_id, sha, pode=pode, completo=False))
     d = RS.guardado(cfg, caso.caso_id)
     if d and d.get("sha") == sha:          # o mesmo caso sem mudança: o guardado, sem chamar a IA
-        return jsonify(RS.para_tela(cfg, caso.caso_id, sha, pode=pode, conferivel=not erros))
+        return jsonify(RS.para_tela(cfg, caso.caso_id, sha, pode=pode))
     if RS.erro_guardado(cfg, caso.caso_id) or RS.em_andamento(cfg, caso.caso_id) or not RS.travar(cfg, caso.caso_id):
-        return jsonify(RS.para_tela(cfg, caso.caso_id, sha, pode=pode, conferivel=not erros))
+        return jsonify(RS.para_tela(cfg, caso.caso_id, sha, pode=pode))
     try:
-        RS.comecar(cfg, caso.caso_id, caso.usina_id, dz, sha)
+        RS.comecar(cfg, caso.caso_id, caso.usina_id, dz, sha, quem=_quem_pediu_resumo())
     except BaseException:
         RS.soltar(cfg, caso.caso_id)
         raise
-    return jsonify(RS.para_tela(cfg, caso.caso_id, sha, pode=pode, conferivel=not erros))
+    return jsonify(RS.para_tela(cfg, caso.caso_id, sha, pode=pode))
 
 
 @bp.route("/etm/caso/<caso_id>", methods=["POST"])
@@ -590,6 +609,11 @@ def demandas_das(folios, usina_id=None) -> list[dict]:
                     "quando": d.get("aberta_txt") or "", "os": next((str(n) for n in d.get("oss") or [] if n in alvo), ""),
                     "ultimo": (f"{u['nome'] or 'Alguém'} {u['rotulo']}" + (f": {u['texto']}" if u.get("texto") else "")
                                + (f" · {u['quando_txt']}" if u.get("quando_txt") else "")) if u else "",
+                    # o último passo em campos separados, para o resumo do caso montar a linha SEM o nome de quem deu o
+                    # passo (revisão da parte B da rodada 4, 07/12/2026: o `ultimo` acima ia inteiro ao provedor grátis,
+                    # com o nome); o `ultimo_nome` só serve para o resumo apagar esse nome de todo texto do dossiê
+                    "ultimo_rotulo": (u or {}).get("rotulo") or "", "ultimo_texto": (u or {}).get("texto") or "",
+                    "ultimo_quando": (u or {}).get("quando_txt") or "", "ultimo_nome": (u or {}).get("nome") or "",
                     "caixa": na_raiz("/t/comando/caixa-de-entrada") + f"?d={d['demanda_id']}#demandas"})
     return sorted(out, key=lambda x: x["iso"], reverse=True)
 

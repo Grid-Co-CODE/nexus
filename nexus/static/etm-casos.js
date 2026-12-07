@@ -246,7 +246,11 @@
      página pergunta de novo a cada poucos segundos); com resumo, o texto e, em tom baixo, a data e quem respondeu; o caso
      que mudou ganha a linha e o "Refazer o resumo"; o erro recente diz por quê e segura o botão. Abrir a gaveta nunca
      chama a IA: só o clique (a cota grátis é de 50 pedidos por dia na conta inteira). `extra.demorou`: o prazo da
-     página para perguntar acabou. Um nível de superfície, no tom dos passos da linha do tempo. */
+     página para perguntar acabou; vem ANTES do `andamento` (o servidor ainda diz que está resumindo: era isso que
+     prendia a tela para sempre em "Resumindo...", revisão da parte B da rodada 4, 07/12/2026), diz que está demorando
+     e oferece o "Ver de novo", que pergunta UMA vez. `s.incompleto`: uma fonte da linha do tempo não abriu; a frase do
+     servidor fica no lugar do botão, e o guardado continua. Um nível de superfície, no tom dos passos da linha do
+     tempo. */
   function htmlResumo(s, extra) {
     if (!s) return "";
     var r = s.resumo && s.resumo.frase ? s.resumo : null;
@@ -266,15 +270,21 @@
     var rotulo = r ? "Refazer o resumo" : "Resumir o caso";
     if (!s.disponivel) {
       h += "<p class=\"e-resumo-nota\">O resumo por IA não está disponível neste servidor.</p>";
+    } else if (extra && extra.demorou) {
+      h += "<div class=\"e-resumo-pedir\"><p class=\"e-resumo-nota\" role=\"status\">O resumo está demorando " +
+        "mais que o normal.</p>" + botao("Ver de novo", "data-resumo-ver", "gc-btn--contorno e-mini",
+        "ph-arrow-clockwise") + "</div>";
     } else if (s.andamento) {
       h += "<p class=\"e-resumo-nota\" role=\"status\">Resumindo o caso (leva até 1 minuto)…</p>";
-    } else if (extra && extra.demorou) {
-      h += "<p class=\"e-resumo-nota\" role=\"status\">O resumo está demorando mais que o normal: feche e abra o caso de " +
-        "novo daqui a pouco.</p>";
     } else if (s.erro) {
+      // o botão parado diz quando volta (o servidor manda a hora: a cota do dia volta às 21h, o resto em minutos)
       h += "<p class=\"e-resumo-erro\" role=\"status\">" + esc(s.erro) + "</p>" +
-        (s.pode ? botao(rotulo, "data-resumo-pedir disabled title=\"Espere alguns minutos para pedir de novo\"",
-          "gc-btn--contorno e-mini", "ph-sparkle") : "");
+        (s.pode ? botao(rotulo, "data-resumo-pedir disabled title=\"" + esc(s.volta_as ? "Dá para pedir de novo às " +
+          s.volta_as : "Espere alguns minutos para pedir de novo") + "\"", "gc-btn--contorno e-mini",
+          "ph-sparkle") : "");
+    } else if (s.incompleto) {
+      h += "<p class=\"e-resumo-nota\" role=\"status\">" + esc(s.aviso || "Parte do caso não abriu agora; o resumo " +
+        "espera tudo abrir.") + "</p>";
     } else if (!r) {
       h += s.pode ? "<div class=\"e-resumo-pedir\">" + botao(rotulo, "data-resumo-pedir", "gc-btn--contorno e-mini",
         "ph-sparkle") + "<span class=\"e-ajuda\">A IA lê o caso (o problema, as OS e a linha do tempo) e escreve um " +
@@ -542,8 +552,13 @@
     // o Raio X aberto volta aberto, na mesma OS, com a gaveta (a ação na gaveta recarrega a página). Vai com o caso: a
     // volta só vale se a página reabrir ESTE caso (revisão da rodada 4, 07/12/2026: a OS guardada podia abrir no caso
     // errado, porque só era lida e apagada quando a página voltava com um caso)
+    // O endereço vai junto (2ª revisão da rodada 4, 07/12/2026): a OS fora da ETM abre direto na página da Engenharia,
+    // e a volta sem ele caía na página das ETMs (a 2ª leitura do redirecionamento)
     try {
-      if (caso && rxOs) sessionStorage.setItem(VOLTA_RAIOX, JSON.stringify({ caso: String(caso), os: rxOs }));
+      if (caso && rxOs) {
+        sessionStorage.setItem(VOLTA_RAIOX, JSON.stringify({ caso: String(caso), os: rxOs,
+          url: rxUltima === rxOs ? rxUltimaUrl : "" }));
+      }
     } catch (e) { /* sem sessionStorage */ }
     location.replace(location.pathname + buscaComCaso(location.search, caso || ""));
   }
@@ -666,7 +681,7 @@
     if (!focado) return;
     // o botão que sumiu não leva o foco ao fim da página: vai ao botão novo ou ao próprio bloco
     var novo = corpoDet.querySelector("[data-det-resumo]");
-    var bt = novo && novo.querySelector("[data-resumo-pedir]:not([disabled])");
+    var bt = novo && novo.querySelector("[data-resumo-pedir]:not([disabled]), [data-resumo-ver]");
     if (bt) bt.focus();
     else if (novo) { novo.tabIndex = -1; novo.focus(); }
   }
@@ -685,12 +700,36 @@
             pintarResumo();
             return;
           }
-          G.resumo = x.j;
+          G.resumo = guardarIncompleto(x.j);
           if (x.j.andamento && Date.now() < ate) { pintarResumo(); perguntar(); return; }
           pintarResumo(x.j.andamento ? { demorou: true } : null);
-        }, function () { if (vale() && Date.now() < ate) perguntar(); });
+        }, function () {
+          if (!vale()) return;
+          if (Date.now() < ate) perguntar();
+          else pintarResumo({ demorou: true });      // a rede caiu no fim do prazo: a tela não fica em "Resumindo..."
+        });
       }, RESUMO_PASSO_MS);
     })();
+  }
+  /* A pergunta só lê o guardado: o `incompleto` que a gaveta trouxe (uma fonte que não abriu) continua valendo. */
+  function guardarIncompleto(j) {
+    return G && G.resumo && G.resumo.incompleto && !j.incompleto ? Object.assign({}, j, { incompleto: true,
+      aviso: G.resumo.aviso }) : j;
+  }
+  /* "Ver de novo" (depois do prazo): pergunta UMA vez. Pronto ou com erro, a tela mostra; ainda resumindo, volta a
+     dizer que está demorando (e o botão continua). */
+  function verResumoDeNovo(bt) {
+    var caso = G.caso_id, minha = ++vezResumo;
+    bt.disabled = true;
+    pedir(urlCaso(caso, "/resumo?sha=" + encodeURIComponent(G.resumo.sha || ""))).then(function (x) {
+      if (minha !== vezResumo || !G || G.caso_id !== caso) return;
+      if (!x.r.ok) G.resumo = Object.assign({}, G.resumo, { andamento: false, erro: erroDe(x) });
+      else G.resumo = guardarIncompleto(x.j);
+      pintarResumo(x.r.ok && x.j.andamento ? { demorou: true } : null);
+    }, function () {
+      if (minha !== vezResumo || !G || G.caso_id !== caso) return;
+      pintarResumo({ demorou: true });
+    });
   }
   function pedirResumo(bt) {
     var caso = G.caso_id;
@@ -835,14 +874,15 @@
     });
   }
 
-  function abrirCaso(id, de, osDaVolta) {
+  // `osDaVolta`/`urlDaVolta`: o Raio X que estava aberto antes da ação que recarregou a página, com o endereço dele
+  function abrirCaso(id, de, osDaVolta, urlDaVolta) {
     if (!id) return;
     voltaFoco = de || null;
     rxUltima = rxUltimaUrl = "";
     abrirJanela(det);
     marcarEndereco(id);
     var os = osDaVolta || (lerPref(PREF_RAIOX) === "fechado" ? "" : (D.casos[id] || {}).os);
-    if (!os || !abrirRaiox(os)) fecharRaiox(false);
+    if (!os || !abrirRaiox(os, osDaVolta ? urlDaVolta : "")) fecharRaiox(false);
     lerCaso(id, true);
   }
   // as portas da página para o teste no node (a página falsa dele chama o que o clique chamaria)
@@ -934,6 +974,7 @@
     if (t.hasAttribute("data-conc-cancelar")) { guardarConcluir(true); return; }
     if (!G) return;
     if (t.hasAttribute("data-resumo-pedir")) { if (!t.disabled) pedirResumo(t); return; }
+    if (t.hasAttribute("data-resumo-ver")) { if (!t.disabled) verResumoDeNovo(t); return; }
     if (t.hasAttribute("data-os-menu")) { menuDaOs(t, t.getAttribute("aria-expanded") !== "true"); return; }
     if (t.getAttribute("data-acao")) {
       fecharMenusDaOs(false);
@@ -1537,7 +1578,9 @@
   try { volta = JSON.parse(sessionStorage.getItem(VOLTA_RAIOX) || "null"); } catch (e) { volta = null; }
   try { sessionStorage.removeItem(VOLTA_RAIOX); } catch (e) { /* sem sessionStorage */ }
   if (D.caso) {
-    abrirCaso(D.caso, null, volta && typeof volta === "object" && String(volta.caso || "") === String(D.caso) ?
-      String(volta.os || "") : "");
+    var daqui = volta && typeof volta === "object" && String(volta.caso || "") === String(D.caso);
+    // o endereço guardado só vale se for um caminho deste site ("/..."; nunca "//outro" nem "javascript:")
+    var urlVolta = daqui && /^\/(?!\/)/.test(String(volta.url || "")) ? String(volta.url) : "";
+    abrirCaso(D.caso, null, daqui ? String(volta.os || "") : "", urlVolta);
   }
 })(typeof globalThis !== "undefined" ? globalThis : this);

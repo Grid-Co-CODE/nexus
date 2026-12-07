@@ -461,9 +461,10 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   e a página da OS dentro dele com 433 px (a borda da moldura e a barra de rolagem), sem rolagem lateral (medido na
   bancada em 07/12/2026). A moldura nasce só ao abrir (nada pré-carregado) e trocar de OS tira a anterior (o navegador
   para de baixar; o servidor termina a leitura que já começou). A ação da gaveta que recarrega a página reabre o painel
-  na mesma OS (`sessionStorage` `etm-casos-raiox-volta`, `{caso, os}`): a volta só vale se a página reabrir o MESMO
+  na mesma OS (`sessionStorage` `etm-casos-raiox-volta`, `{caso, os, url}`): a volta só vale se a página reabrir o MESMO
   caso, e sai sempre ao carregar (revisão de 07/12/2026: gravada só com o nº, a de uma volta sem caso ficava esperando
-  e abria noutro). O modo embutido da página da OS está em `nexus/torres/engenharia/CLAUDE.md`.
+  e abria noutro). O `url` é o endereço que o painel mostrava (a OS fora da ETM volta direto na página da Engenharia,
+  sem a 2ª leitura; 2ª revisão de 07/12/2026), e só vale se for um caminho deste site ("/...", nunca "//outro"). O modo embutido da página da OS está em `nexus/torres/engenharia/CLAUDE.md`.
   - **O painel acompanha a navegação dentro dele** (revisão de 07/12/2026): os links da cadeia e das filhas da página
     embutida trocam a página lá dentro, e a barra ("Raio X da OS · OS N"), o "Abrir em tela cheia" e a marca do Fluxo
     ficavam na OS antiga; o clique de volta nela não fazia nada. No `load` da moldura (mesma origem) a página lê o
@@ -537,24 +538,63 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
     a 1ª frase, os tópicos e, em tom baixo, "Resumo de DD/MM HH:MM · <quem respondeu>". O caso que mudou depois do resumo
     (a assinatura do dossiê é outra) ganha "O caso mudou depois deste resumo" e o botão "Refazer o resumo". Um nível de
     superfície, no tom dos passos da linha do tempo, os tópicos com o recuo da casa.
+  - **O caso pela metade** (revisão da parte B, 07/12/2026): com uma fonte da linha do tempo fora (`erros`) ou um texto
+    que não abriu (`ilegiveis`), o `POST` NÃO começa o resumo (sem dado não se inventa) e a gaveta mostra "Parte do caso
+    não abriu agora; o resumo espera tudo abrir." no lugar do botão (`incompleto`, `resumo.FRASE_INCOMPLETO`). O guardado
+    continua na tela, sem o "O caso mudou" (a linha menor mudaria a assinatura sem o caso ter mudado), e o `sha` não vai
+    à página. Antes, os ilegíveis ficavam fora da conta e o caso "mudava" quando um comentário não abria.
   - **Só no clique.** Abrir a gaveta nunca chama a IA (a cota grátis é de 50 pedidos por dia na conta inteira): o `GET`
     da gaveta só calcula a assinatura de agora e lê o guardado. O `POST /etm/caso/<id>/resumo` começa o resumo num fio de
     fundo e responde na hora; a gaveta mostra "Resumindo o caso (leva até 1 minuto)…" e pergunta de novo
     (`GET /etm/caso/<id>/resumo?sha=`, que só lê) a cada 4 s, por até 150 s (a troca entre as grátis pode passar por mais
-    de um modelo); fechar a gaveta para a pergunta, e reabrir volta a perguntar.
+    de um modelo); fechar a gaveta para a pergunta, e reabrir volta a perguntar. Passado o prazo com o servidor ainda
+    resumindo (ou com a rede fora), a gaveta diz "O resumo está demorando mais que o normal." e oferece o "Ver de novo"
+    (`data-resumo-ver`), que pergunta UMA vez (revisão da parte B: o `andamento` era testado antes do `demorou`, e a
+    tela ficava para sempre em "Resumindo...").
   - **Um por caso e por versão do caso:** o mesmo caso sem mudança devolve o guardado sem chamar a IA, para qualquer
     pessoa. Dois cliques ou duas pessoas fazem um pedido só (a trava exclusiva por caso; a de um pedido morto vence em
-    6 min). O erro (limite, provedor fora, resposta vazia, a OS inventada na 1ª frase) fica 10 min com a frase para a
-    pessoa ("A IA grátis bateu o limite de uso. Tente de novo mais tarde: a cota do dia volta às 21h.") e, até lá, o
-    botão fica parado; o resumo de antes continua na tela. Sem a pasta de dados ou sem chave de IA grátis nenhuma: "O
-    resumo por IA não está disponível neste servidor.", sem botão. Com uma fonte da linha do tempo faltando, a gaveta não
-    diz "mudou" (a linha menor mudaria a assinatura sem o caso ter mudado).
+    6 min). O erro (limite, provedor fora, resposta vazia, a OS inventada na 1ª frase) segura o botão com a frase para a
+    pessoa, e o botão parado diz a hora em que volta ("Dá para pedir de novo às HH:MM", o `volta_as`); o resumo de antes
+    continua na tela. **A frase do limite não promete hora que o botão não cumpre** (revisão da parte B: todo 402/429
+    dizia "a cota do dia volta às 21h", inclusive o limite do minuto, e o botão voltava em 10 min): só o limite do DIA
+    (`IA.tipo_do_limite`, pelo texto do provedor, "free-models-per-day") diz "A IA grátis bateu a cota do dia. O botão
+    volta às 21h, quando a cota renova." e segura o botão até a meia-noite UTC (21h de Brasília); o do minuto, o 402 e o
+    429 que não diz qual dizem "A IA grátis está no limite agora; tente de novo em alguns minutos." e seguram 10 min, como
+    o resto dos erros. Sem chave de IA grátis nenhuma: "O resumo por IA não está disponível neste servidor.", sem botão.
+  - **Onde fica o guardado:** `<NEXUS_DADOS>/ia/resumos_etm/<caso_id>.json` (e o `.erro.json`, a trava `.andamento` e o
+    `.md`). Sem `NEXUS_DADOS`, cai na pasta padrão dos dados (`cadastro.ligacoes.DADOS_PADRAO`), igual ao diagnóstico do
+    dia (decisão da revisão da parte B, 07/12/2026: o servidor sempre tem `NEXUS_DADOS`); só o teste sem pasta própria
+    (`TESTING` sem `NEXUS_DADOS`) não grava, e aí o resumo não fica disponível.
+  - **O que a IA leu, por caso** (Levi, 07/12/2026: "é só fazer os dados gerarem um arquivo .MD que a IA vai ler por
+    caso"): a cada resumo pedido, o dossiê que vai à IA, como saiu (já sem nomes), é gravado em
+    `<NEXUS_DADOS>/ia/resumos_etm/<caso_id>.md`, ao lado do `.json` (o último pedido fica; o resumo que não chamou a IA,
+    o mesmo caso sem mudança, não regrava).
   - **Quem:** pede quem entrou com o login dele, ou o administrador (`_pode_pedir_resumo`); quem não pode pedir lê o
-    guardado. O `POST` confere o caso e a pessoa, e recusa o pedido de outro site.
+    guardado. O `POST` confere o caso e a pessoa, e recusa o pedido de outro site. O registro do mês da Nexus IA grava
+    quem clicou pelo mesmo código que o chat (`_quem_pediu_resumo`: o HMAC do e-mail, `comando._meu_hmac`;
+    "administrador" para quem entrou pela senha sem pessoa), nunca o nome nem o e-mail (antes gravava "resumo-etm", e o
+    painel de uso não dizia quem pediu).
   - **O dossiê** é o que a gaveta mostra, sem nome de pessoa (o responsável não vai; o autor de cada passo vira "uma
-    pessoa", o Robô e a Conferência ficam; quem recebeu a demanda sai) e com todo texto escrito por alguém pela
-    blindagem (`IA.neutro`). A resposta é conferida: o tópico que cita OS ou data que o dossiê não tem sai; na 1ª frase,
-    o resumo inteiro é recusado e guardado como erro. O resumo NÃO entra no livro dos casos.
+    pessoa", o Robô e a Conferência ficam) e com todo texto escrito por alguém pela blindagem (`IA.neutro`). A demanda
+    vai pelos campos separados (`demandas_das` → `linha_do_tempo._de_fora`, o `demanda` do passo): "uma pessoa mandou uma
+    demanda a outra pessoa: <título> · tema: X · situação: Y · último passo em DD/MM HH:MM: uma pessoa <rótulo>:
+    "<texto>"" (revisão da parte B, 07/12/2026: o `ultimo` da tela, "<nome> respondeu: ...", ia inteiro ao provedor
+    grátis). **E os nomes conhecidos do caso somem de todo texto** (`resumo.apagador`): o `quem` dos passos, quem pediu,
+    quem recebeu e quem deu o último passo de cada demanda, o Responsável, quem pediu e o responsável de cada OS e quem
+    escreveu no livro da usina (o autor do problema inclusive; o 5º item do `_gaveta_do_caso`) viram "uma pessoa": o nome
+    inteiro, o 1º nome seguido de outro nome da pessoa e o 1º nome sozinho com 3 letras ou mais, sem acento e sem caixa.
+    Fica de fora só a linha da usina e a da ETM. O 1º nome que também é palavra comum some junto (a regra é sem nome);
+    o papel na 1ª palavra de uma conta genérica do Fracttal ("Técnico de campo 1", "Equipe Sul": `resumo._PAPEL`) só
+    sai com o nome inteiro, e a palavra sozinha fica (na bancada, "O técnico vai à usina" virava "O uma pessoa vai").
+  - **A conferência da resposta** (`resumo.conferir`): o tópico que cita o que o dossiê não tem sai; na 1ª frase, o
+    resumo inteiro é recusado e guardado como erro. O que é conferido, exatamente (revisão da parte B): a OS citada
+    ("OS" em MAIÚSCULA, com ou sem "nº"/"n°"/"no"/"n."/"número"/"#", com 3 a 7 algarismos ou com o ponto de milhar, "OS
+    19.999" = 19999, e as listas com vírgula, "e" ou "/"); o número solto com 4 algarismos ou mais (a OS sem o "OS", o
+    ano); e a data, em "3/12", "03/12/2026", "2026-12-03", "03-12-2026" e por extenso ("25 de novembro", "1º de dezembro
+    de 2026"), com dia de 1 a 31 e mês de 1 a 12. A escolha contra o falso positivo "os 120 W/m²": o "OS" só em
+    maiúscula, e o número solto só com 4 algarismos ou mais (o de até 3 não é conferido). A OS e o número valem se o
+    dossiê tem o número; a data sem o ano vale se o dossiê tem o dia e o mês, e a com o ano, a data inteira. A hora
+    ("10:00") não é data. O resumo NÃO entra no livro dos casos.
 - **A Nova demanda** (25/11/2026, Levi: "alguém da performance poder passar para outra pessoa da performance"): a da
   Caixa de entrada, aberta da gaveta; `GET /etm/usina/demanda` dá a chave do formulário, as pessoas do setor Performance
   (menos quem pede), os temas da Performance sem os da área Chamados ("Verificação de ativo" já escolhido,
@@ -736,7 +776,8 @@ não vê esse comentário no Fracttal (pergunta em aberto para o Levi). Aparece 
 
 ### As rotas
 
-Existem: `GET /t/performance/etm` (o Quadro ou a Lista), `GET` e `POST /t/performance/etm/caso/<id>`, `POST
+Existem: `GET /t/performance/etm` (o Quadro ou a Lista), `GET` e `POST /t/performance/etm/caso/<id>`, `GET` e `POST
+/t/performance/etm/caso/<id>/resumo` (o Resumo do caso: o `GET` só lê, o `POST` é o clique), `POST
 /t/performance/etm/apontar`, `GET /t/performance/etm/os/<nº>`, `GET /t/performance/etm/usina/demanda`, as da Satélite
 e as da Análise (`GET /t/performance/etm/analise` e `POST .../analise/processar`; seções de cima) e, na ponte, `/os/_nexus/etm/os/<wid>/concluir` e `/os/_nexus/engenharia/etm/historico`. **Saíram em
 03/12/2026**: `POST /etm/finalizar` (o Finalizar em lote, e com ele o `marcas.finalizar_lote` ficou sem quem chame),

@@ -416,10 +416,10 @@ def _de_fora(f: dict, hoje: date) -> list[dict]:
     """Os itens das fontes como passos (sem hora não há lugar no ciclo: não se inventa)."""
     out = []
 
-    def poe(q, tipo, titulo, quem, texto, os_="", url=""):
+    def poe(q, tipo, titulo, quem, texto, os_="", url="", **extra):
         if q is not None:
             out.append({"_q": q, "iso": q.isoformat(), "quando": _quando_txt(q, hoje), "tipo": tipo, "titulo": titulo,
-                        "quem": quem, "texto": texto, "status": "", "os": os_, "url": url, "destaques": []})
+                        "quem": quem, "texto": texto, "status": "", "os": os_, "url": url, "destaques": [], **extra})
     for c in f.get("comentarios_os") or []:
         titulo = f"finalizou a OS {c['os']} pela Performance" if c.get("fim") else f"comentou na OS {c['os']}"
         poe(c.get("quando"), "comentario_os", titulo, c["nome"], c["texto"], c["os"])
@@ -429,8 +429,16 @@ def _de_fora(f: dict, hoje: date) -> list[dict]:
         poe(a.get("quando"), "avulso", "comentou na usina (sem OS)", a["nome"], a["texto"])
     for d in f.get("demandas") or []:
         texto = " · ".join(x for x in (d.get("tema"), d.get("situacao"), d.get("ultimo")) if x)
+        # a `demanda` leva o título, o tema, a situação e o último passo em campos separados: o resumo do caso monta a
+        # linha dela sem nome de pessoa (o `texto` acima tem o nome de quem deu o último passo; revisão da parte B da
+        # rodada 4, 07/12/2026), e os `nomes` (quem pediu, quem recebeu, quem deu o último passo) são apagados de todo
+        # texto do dossiê
         poe(d.get("quando"), "demanda", f"mandou uma demanda para {d.get('para') or 'alguém'}: {d.get('titulo') or ''}",
-            d.get("de") or "alguém", texto, d.get("os") or "", d.get("caixa") or "")
+            d.get("de") or "alguém", texto, d.get("os") or "", d.get("caixa") or "",
+            demanda={"titulo": d.get("titulo") or "", "tema": d.get("tema") or "", "situacao": d.get("situacao") or "",
+                     "ultimo_rotulo": d.get("ultimo_rotulo") or "", "ultimo_texto": d.get("ultimo_texto") or "",
+                     "ultimo_quando": d.get("ultimo_quando") or "",
+                     "nomes": [n for n in (d.get("de"), d.get("para"), d.get("ultimo_nome")) if n]})
     return out
 
 
@@ -441,8 +449,9 @@ def montar(caso, fontes: dict, textos: dict, hoje: date | None = None, diagnosti
     2 em diante), "passos"}`; em cada bloco o passo mais novo primeiro.
 
     O passo de uma pessoa (ou de uma fonte): `{"iso", "quando", "tipo", "titulo" (o que fez), "quem", "texto",
-    "destaques", "status": "", "os", "url"}` (`url`: o link da demanda na Caixa de entrada). A OS do Fracttal é UMA linha
-    por bloco (`tipo` "os", `_linha_da_os`): `{"os", "titulo", "status" (o atual, da cópia), "filha_de", "abriu_em",
+    "destaques", "status": "", "os", "url"}` (`url`: o link da demanda na Caixa de entrada; a demanda leva também a
+    `demanda`: {titulo, tema, situacao, ultimo_rotulo, ultimo_texto, ultimo_quando, nomes}). A OS do Fracttal é UMA
+    linha por bloco (`tipo` "os", `_linha_da_os`): `{"os", "titulo", "status" (o atual, da cópia), "filha_de", "abriu_em",
     "fim_em", "fim_tipo" ("concluida", "cancelada", "aberta" ou ""), "duracao", "fio" (a frase inteira)}` além dos
     campos de sempre. Os passos da virada (origem "migracao") não entram (Levi, 05/12/2026). Os passos do caso ficam no
     ciclo em que a dobra os pôs; os de fora entram no ciclo cujo 1º passo veio antes deles (o que é de antes do 1º ciclo

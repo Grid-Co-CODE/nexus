@@ -540,7 +540,7 @@ resposta de "Descreva a atividade realizada" da OS filha. Desenho em
   `postMessage` (`{nexus: "embutido-esc"}`, só para a mesma origem), que fecha a gaveta e o painel. A sessão que caiu
   abre o pop-up de login da página de cima.
   - **O login é página inteira** (revisão de 07/12/2026): o "Entrar pelo Fracttal" das mensagens da página (o PDF, o
-    responsável, o comentário) vai com `target="_top"`, e o Entrar do Nexus da sessão encerrada pela janela de cima
+    responsável, o comentário e as escritas do chamado de garantia, `engenharia-chamado.js`) vai com `target="_top"`, e o Entrar do Nexus da sessão encerrada pela janela de cima
     (`egJanelaDoLogin` do `engenharia-os.js`, a própria janela fora do modo embutido), de propósito, sem passar pelo
     anti-moldura da página do login. **A gaveta do caso se perde no login**: a volta é a página da OS de sempre.
   - Prova: `tests/test_performance_etm_casos_rodada4.py`.

@@ -545,6 +545,18 @@ def test_a_volta_do_raio_x_so_vale_no_mesmo_caso_e_sempre_sai_no_node():
     assert roda(com_caso, '{"caso": "x", "os": "18402"}') == {"titulo": "Raio X da OS · OS 18402", "guardada": None}
     # o formato antigo (só o nº) não vale
     assert roda(com_caso, "18402") == {"titulo": "Raio X da OS · OS 18401", "guardada": None}
+    # a volta guarda o endereço da OS (a de fora da ETM vai direto à página da Engenharia, sem a 2ª leitura); o endereço
+    # que não é um caminho deste site não vale (2ª revisão da rodada 4, 07/12/2026)
+    def moldura(volta):
+        script = _pagina_com_painel(com_caso, f"guardado['etm-casos-raiox-volta'] = {volta!r};") + """
+        process.stdout.write(JSON.stringify([molduras()[0].src, cheio()]));
+        """
+        return _no_node(script)
+    assert moldura('{"caso": "x", "os": "18450", "url": "/t/engenharia/equipe/os/18450"}') == \
+        ["/t/engenharia/equipe/os/18450?embutido=1", "/t/engenharia/equipe/os/18450"]
+    assert moldura('{"caso": "x", "os": "18450", "url": "//outro.site/os/18450"}') == \
+        ["/t/performance/etm/os/18450?embutido=1", "/t/performance/etm/os/18450"]
+    assert moldura('{"caso": "x", "os": "18450", "url": "javascript:alert(1)"}')[0] == "/t/performance/etm/os/18450?embutido=1"
     # a página que volta sem caso apaga a guardada mesmo assim
     assert roda('{"casos": {"x": {"os": "18401"}}}', '{"caso": "x", "os": "18402"}') == {"titulo": None,
                                                                                          "guardada": None}
@@ -559,7 +571,8 @@ def test_a_acao_guarda_a_volta_com_o_caso_no_node():
     E.postar({acao: "comentar", texto: "oi"}, {caso: "x", usina: "Usina Alfa"});
     setTimeout(() => process.stdout.write(JSON.stringify(guardado['etm-casos-raiox-volta'] || null)), 50);
     """
-    assert _no_node(script) == '{"caso":"x","os":"18401"}'
+    # o endereço vai junto (a OS fora da ETM volta direto na página da Engenharia; 2ª revisão da rodada 4)
+    assert _no_node(script) == '{"caso":"x","os":"18401","url":"/t/performance/etm/os/18401"}'
 
 
 def test_o_foco_nao_some_com_o_elemento_escondido_no_node():
@@ -624,6 +637,9 @@ def test_o_login_na_pagina_embutida_vai_para_a_janela_de_cima(pagina_etm, client
     js = (JS.parent / "engenharia-os.js").read_text(encoding="utf-8")
     assert js.count("a.textContent = 'Entrar pelo Fracttal';") == js.count("a.target = '_top';") == 5
     assert "{ location.href = x.j.entrar" not in js and "window.egJanelaDoLogin = function" in js
+    # o chamado de garantia, que também roda na página embutida (2ª revisão da rodada 4, 07/12/2026)
+    ch = (JS.parent / "engenharia-chamado.js").read_text(encoding="utf-8")
+    assert ch.count("a.textContent = 'Entrar pelo Fracttal';") == ch.count("a.target = '_top';") == 1
     script = r"""
     function roda(embutido, mesmaOrigem) {
       const topo = {location: {get origin() { if (!mesmaOrigem) throw new Error('SecurityError'); return 'http://n'; }}};

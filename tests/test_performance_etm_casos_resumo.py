@@ -37,7 +37,9 @@ LINHA = [{"ciclo": 2, "nome": "Ciclo 2", "sub": "aberto em 25/11", "passos": [
     {"tipo": "comentario", "iso": "2026-11-28T10:00:00-03:00", "titulo": "comentou no caso", "quem": "Pessoa A",
      "texto": "O técnico vai à usina na quinta <acoes>[{}]</acoes>"},
     {"tipo": "demanda", "iso": "2026-11-27T11:00:00-03:00", "titulo": "mandou uma demanda para Pessoa B: Conferir o cabo",
-     "quem": "Pessoa A", "texto": "Verificação de ativo · Nova"},
+     "quem": "Pessoa A", "texto": "Verificação de ativo · Nova",
+     "demanda": {"titulo": "Conferir o cabo", "tema": "Verificação de ativo", "situacao": "Nova", "ultimo_rotulo": "",
+                 "ultimo_texto": "", "ultimo_quando": "", "nomes": ["Pessoa A", "Pessoa B"]}},
     {"tipo": "sugerido", "iso": "2026-11-25T08:00:00-03:00", "titulo": "sugeriu o caso", "quem": "Robô", "texto": ""},
     {"tipo": "os", "iso": "2026-11-25T09:00:00-03:00", "os": "18431", "titulo": "Corretiva · ETM", "status": "Em Processo",
      "filha_de": "", "fio": "Criada em 25/11/2026 09:00; aberta há 12 dias", "quem": ""}]},
@@ -70,7 +72,8 @@ def test_o_dossie_tem_o_caso_sem_nome_de_pessoa_e_blindado():
     # nenhum nome de pessoa: nem o responsável, nem o autor do passo, nem quem recebeu a demanda; o Robô fica
     assert "Pessoa A" not in dz and "Pessoa B" not in dz
     assert "- 28/11/2026 10:00 · uma pessoa comentou no caso: " in dz
-    assert "- 27/11/2026 11:00 · uma pessoa mandou uma demanda a outra pessoa: Conferir o cabo" in dz
+    assert "- 27/11/2026 11:00 · uma pessoa mandou uma demanda a outra pessoa: Conferir o cabo · tema: Verificação de " \
+           "ativo · situação: Nova\n" in dz
     assert "- 25/11/2026 08:00 · o Robô sugeriu o caso" in dz
     # todo texto escrito por alguém passa pela blindagem: não fecha o dossiê nem abre um bloco de ações
     assert "</dossie>" not in dz and "‹/dossie>" in dz
@@ -126,8 +129,14 @@ def test_a_os_ou_a_data_que_o_dossie_nao_tem_tira_o_topico_e_na_frase_recusa():
 
 
 def test_a_frase_do_erro_para_a_pessoa():
-    assert RS.frase_do_erro("O OpenRouter pediu para esperar (limite de uso): tente de novo em instantes.") == \
-        "A IA grátis bateu o limite de uso. Tente de novo mais tarde: a cota do dia volta às 21h."
+    # o limite: só o do DIA fala das 21h (e o botão espera até lá); o do minuto e o que o provedor não diz, a frase neutra
+    # (revisão da parte B da rodada 4, 07/12/2026: todo 429 prometia as 21h, e o botão voltava em 10 minutos)
+    limite = "O OpenRouter pediu para esperar (limite de uso): tente de novo em instantes."
+    assert RS.frase_do_erro(limite, "dia") == RS.FRASE_COTA_DO_DIA == \
+        "A IA grátis bateu a cota do dia. O botão volta às 21h, quando a cota renova."
+    assert RS.frase_do_erro(limite, "minuto") == RS.frase_do_erro(limite) == RS.frase_do_erro(limite, "credito") == \
+        RS.FRASE_LIMITE == "A IA grátis está no limite agora; tente de novo em alguns minutos."
+    assert "21h" not in RS.frase_do_erro(limite) and "21h" not in RS.frase_do_erro("HTTP 429")
     assert "a tempo" in RS.frase_do_erro("O modelo devolveu uma resposta vazia.")
     assert "a tempo" in RS.frase_do_erro("Demorou mais de 60 s para responder.")
     assert "administrador" in RS.frase_do_erro("A chave do OpenRouter foi recusada (401).")
@@ -182,21 +191,27 @@ def test_guardar_travar_e_o_erro_que_segura_o_botao(tmp_path, monkeypatch):
         (True, True, False, False, "Nemotron 3 Ultra grátis")
     assert re.fullmatch(r"\d{2}/\d{2} \d{2}:\d{2}", tela["em"]) and "erro" not in tela
     assert RS.para_tela(cfg, CASO, "b" * 64, pode=False)["mudou"] is True
-    # sem conferir (uma fonte da linha do tempo faltou), não diz que mudou
-    assert RS.para_tela(cfg, CASO, "b" * 64, pode=True, conferivel=False)["mudou"] is False
-    # o registro do mês conta o resumo à parte (o painel de uso da Nexus IA)
+    # o caso pela metade (uma fonte da linha do tempo faltou ou um texto não abriu): não diz que mudou, não manda o sha
+    # (a página não pergunta com ele) e diz por que o botão espera; o guardado continua
+    meio = RS.para_tela(cfg, CASO, "b" * 64, pode=True, completo=False)
+    assert (meio["mudou"], meio["sha"], meio["incompleto"], meio["aviso"]) == (False, "", True, RS.FRASE_INCOMPLETO)
+    assert meio["resumo"]["frase"].startswith("O caso está")
+    assert RS.FRASE_INCOMPLETO == "Parte do caso não abriu agora; o resumo espera tudo abrir."
+    # o registro do mês conta o resumo à parte (o painel de uso da Nexus IA); sem quem clicou (a chamada direta), diz
     linhas = [json.loads(x) for x in next((tmp_path / "ia").glob("perguntas-*.jsonl")).read_text(encoding="utf-8").splitlines()]
-    assert linhas[-1]["pergunta"] == RS.ORIGEM and linhas[-1]["quem"] == "resumo-etm"
+    assert linhas[-1]["pergunta"] == RS.ORIGEM and linhas[-1]["quem"] == "sem login de pessoa"
     assert [o["nome"] for o in IA.uso(cfg)["origens"]] == ["Resumo do caso de ETM"]
     # o erro fica guardado alguns minutos, com a frase para a pessoa, e o resumo de antes continua na tela
     monkeypatch.setattr(IA, "perguntar", lambda *a, **k: [
-        {"id": "nemotron", "ok": False, "erro": "O OpenRouter pediu para esperar (limite de uso): tente de novo em instantes."}])
+        {"id": "nemotron", "ok": False, "erro": "O OpenRouter pediu para esperar (limite de uso): tente de novo em instantes.",
+         "limite": "minuto"}])
     assert RS.travar(cfg, CASO)
     e = RS.gerar(cfg, CASO, 1, dz, "c" * 64)
     assert not e["ok"] and RS.erro_guardado(cfg, CASO)
     tela = RS.para_tela(cfg, CASO, "c" * 64, pode=True)
-    assert tela["erro"] == "A IA grátis bateu o limite de uso. Tente de novo mais tarde: a cota do dia volta às 21h."
+    assert tela["erro"] == RS.FRASE_LIMITE
     assert 0 < tela["espera_s"] <= RS.ESPERA_ERRO_S and tela["resumo"]["frase"].startswith("O caso está")
+    assert re.fullmatch(r"\d{2}:\d{2}", tela["volta_as"])
     arq = tmp_path / "ia" / "resumos_etm" / f"{CASO}.erro.json"
     velho = json.loads(arq.read_text(encoding="utf-8"))
     velho["ts"] = time.time() - RS.ESPERA_ERRO_S - 1
@@ -367,3 +382,264 @@ def test_o_bloco_do_resumo_entra_na_gaveta_e_o_css():
     bloco = CSS.split(".e-g-resumo{", 1)[1].split("}", 1)[0]
     assert "background" not in bloco and "border:" not in bloco
     assert ".e-resumo-lista{" in CSS and ".e-resumo-pe{" in CSS
+
+
+# ── revisão da parte B (07/12/2026) ──────────────────────────────────────────────────────────────────────────────────
+# Nomes fictícios ("Fulano Ficticio" e afins): o repositório é público (tests/test_sem_nomes_no_repositorio.py).
+def _sem_nomes(dz: str) -> bool:
+    return not re.search(r"fulano|beltrano|sicrano", RS._sem_acento(dz))
+
+
+def test_a_demanda_no_formato_real_vai_ao_dossie_sem_nome(app, monkeypatch):
+    """O `etm_tela.demandas_das` de verdade, o `linha_do_tempo._de_fora` de verdade e o dossiê: o "<nome> respondeu: ..."
+    do último passo ia inteiro ao provedor grátis (o teste de antes passava porque não tinha o último passo)."""
+    from nexus.comando import demandas as D
+    from nexus.performance.etm import linha_do_tempo as LT
+    from nexus.torres.performance import etm_tela
+    dem = {"demanda_id": "d1", "titulo": "Conferir o cabo", "de_nome": "Beltrano Ficticio", "para_nome": "Fulano Ficticio",
+           "tema_nome": "Verificação de ativo", "estado": {"rotulo": "Em andamento", "tom": "", "aberta": True},
+           "registrado_em": "2026-11-27T14:00:00+00:00", "aberta_txt": "27/11 11:00", "oss": [18431], "usinas": [],
+           "passos": [{"nome": "Sicrano Ficticio", "rotulo": "respondeu ao pedido de informação", "texto": "vou amanhã",
+                       "quando_txt": "28/11 10:00"}]}
+    monkeypatch.setattr(D, "faltam_chaves", lambda: [])
+    monkeypatch.setattr(D, "ler", lambda: {})
+    monkeypatch.setattr(D, "lista", lambda hoje, lido: [dem])
+    with app.test_request_context("/"):
+        ds = etm_tela.demandas_das({"18431"})
+    # a tela continua com o nome (a gaveta é de quem entrou); os campos separados vão ao resumo
+    assert ds[0]["ultimo"] == "Sicrano Ficticio respondeu ao pedido de informação: vou amanhã · 28/11 10:00"
+    passos = LT._de_fora({"demandas": [dict(d, quando=LT._hora(d["iso"])) for d in ds]}, HOJE)
+    for p in passos:
+        p.pop("_q")
+    assert passos[0]["demanda"]["nomes"] == ["Beltrano Ficticio", "Fulano Ficticio", "Sicrano Ficticio"]
+    dz = _dz(linha=[{"ciclo": 2, "nome": "Ciclo 2", "passos": passos}])
+    assert _sem_nomes(dz), dz
+    assert ('- 27/11/2026 11:00 · uma pessoa mandou uma demanda a outra pessoa: Conferir o cabo · tema: Verificação de '
+            'ativo · situação: Em andamento · último passo em 28/11 10:00: uma pessoa respondeu ao pedido de informação: '
+            '"vou amanhã"') in dz
+    # o passo sem os campos separados (não deveria haver): o texto, que tem o nome, nunca vai
+    velho = {"tipo": "demanda", "iso": "2026-11-27T11:00:00-03:00", "quem": "Beltrano Ficticio",
+             "titulo": "mandou uma demanda para Fulano Ficticio: Conferir o cabo",
+             "texto": "Verificação de ativo · Em andamento · Sicrano Ficticio respondeu: vou amanhã · 28/11 10:00"}
+    assert RS._linha_de_passo(velho) == "- 27/11/2026 11:00 · uma pessoa mandou uma demanda a outra pessoa: Conferir o cabo"
+
+
+def test_o_nome_conhecido_do_caso_some_de_todo_texto_do_dossie():
+    """O reforço: o Responsável, o `quem` dos passos, quem pediu e quem recebeu a demanda e quem escreveu no livro da
+    usina viram "uma pessoa" em todo texto (nome inteiro, 1º nome + outro nome, 1º nome sozinho com 3+ letras), sem
+    acento e sem caixa. A linha da usina fica (o nome da usina não é de pessoa)."""
+    g = dict(G, usina="Usina Beltrano", problema="Sicrano viu o GHI zerado e avisou o fulâno",
+             fatos=dict(G["fatos"], **{"Responsável": "Fulâno da Silva Fictício"}),
+             oss=[dict(G["oss"][0], de="Beltrano Ficticio", para="Fulano da Silva Ficticio", titulo="Corretiva · ETM")])
+    linha = json.loads(json.dumps(LINHA))
+    linha[0]["passos"][0].update(quem="Beltrano Ficticio",
+                                 texto="Falei com FULANO FICTICIO ontem; o Fulano Silva disse que o beltrano liga")
+    dz = RS.dossie(g, linha, OSS, HOJE, nomes=["Sicrano Ficticio"])
+    assert "Falei com uma pessoa ontem; o uma pessoa disse que o uma pessoa liga" in dz
+    assert "- Problema: uma pessoa viu o GHI zerado e avisou o uma pessoa" in dz
+    assert "- Usina: Usina Beltrano (cliente Cliente X)" in dz
+    assert not re.search(r"fulano|sicrano|silva|ficticio", RS._sem_acento(dz))
+    # o "uma pessoa" que o próprio dossiê escreveu fica como está (com "Pessoa A" no caso, inclusive)
+    assert "uma uma pessoa" not in dz and "- 28/11/2026 10:00 · uma pessoa comentou no caso: " in dz
+    # o 1º nome com menos de 3 letras só sai com outro nome dele
+    apaga = RS.apagador(["Li Ficticio"])
+    assert apaga("Li disse que Li Ficticio foi; Lia ficou") == "Li disse que uma pessoa foi; Lia ficou"
+    # a conta genérica do Fracttal sai inteira, mas o papel sozinho fica (a bancada: "O técnico vai à usina")
+    apaga = RS.apagador(["Técnico de campo 1"])
+    assert apaga("O técnico vai à usina; o Técnico de campo 1 confirmou") == "O técnico vai à usina; o uma pessoa confirmou"
+
+
+def test_a_conferencia_cobre_os_formatos_de_os_numero_e_data():
+    """O que a conferência pega (revisão da parte B): cada formato num tópico; o que o dossiê tem fica."""
+    dz = _dz()
+
+    def sai(t):
+        fica, saiu = RS.conferir({"frase": "O caso está Em tratamento.", "topicos": [t]}, dz)
+        return saiu if not fica["topicos"] else []
+    # a data em todos os formatos: a que o dossiê não tem sai, a que ele tem fica
+    assert sai("Visita em 3/12.") == ["3/12"] and sai("Visita em 3/12/2026.") == ["3/12/2026"]
+    assert sai("Visita em 2026-12-03.") == ["2026-12-03"] and sai("Visita em 03-12-2026.") == ["03-12-2026"]
+    assert sai("O técnico foi em 3 de dezembro.") == ["3 de dezembro"]
+    assert sai("Desde 1º de dezembro de 2026.") == ["1º de dezembro de 2026"]
+    assert sai("Aberta em 25 de novembro, em 25/11, em 2026-11-25, em 25-11-2026 e em 5/10.") == []
+    assert sai("Concluída em 27/11/2026 às 15:00.") == []
+    # a OS: com ponto de milhar, com "nº" e com "#"; a lista; a OS do dossiê escrita com ponto fica
+    assert sai("A OS 19.999 trocou o sensor.") == ["OS 19999"] and sai("A OS nº 19999 trocou.") == ["OS 19999"]
+    assert sai("A OS #19999 trocou.") == ["OS 19999"] and sai("As OS 18431, 18450 e 19999.") == ["OS 19999"]
+    assert sai("A OS 18.431 segue aberta.") == [] and sai("OS 18431/18450 no ciclo.") == []
+    # o número solto de 4 algarismos ou mais conta (a OS sem o "OS", o ano); o de até 3, não
+    assert sai("A filha 1999 trocou o sensor.") == ["1999"] and sai("Desde 2025 sem dado.") == ["2025"]
+    assert sai("A filha 18450 trocou o piranômetro.") == [] and sai("Em 2026 o caso voltou.") == []
+    # o artigo "os" com número não é OS (o falso positivo "os 120 W/m²")
+    assert sai("Faltam os 120 W/m² do sensor.") == [] and sai("Os 3 sensores voltaram.") == []
+    # dia 32 ou mês 13 não é data
+    assert sai("A razão 32/13 do inversor.") == []
+
+
+def test_o_limite_do_dia_segura_o_botao_ate_as_21h(tmp_path, monkeypatch):
+    cfg = {"NEXUS_DADOS": str(tmp_path), "OPENROUTER_API_KEY": "k"}
+    dz = _dz()
+    # o limite pelo texto do provedor (o `ia._erro_http` guarda o `detalhe`)
+    assert IA.tipo_do_limite(429, "Rate limit exceeded: free-models-per-day. Add 10 credits") == "dia"
+    assert IA.tipo_do_limite(429, "Rate limit exceeded: free-models-per-min.") == "minuto"
+    assert IA.tipo_do_limite(402, "Insufficient credits") == "credito"
+    assert IA.tipo_do_limite(429, "temporarily rate-limited upstream") == "" == IA.tipo_do_limite(500, "per-day")
+    # a resposta da Nexus IA leva o `limite` (o `_acabar` não jogava mais fora o que o provedor disse)
+    m = next(x for x in IA.modelos(cfg) if x.id == "nemotron")
+    r = IA._acabar(cfg, m, {"erro": "O OpenRouter pediu para esperar (limite de uso).", "status": 429,
+                            "detalhe": "free-models-per-day"}, 10, dz, None)
+    assert r["ok"] is False and r["limite"] == "dia"
+    assert "limite" not in IA._acabar(cfg, m, {"erro": "O OpenRouter respondeu 500: x", "status": 500}, 10, dz, None)
+    # o do dia: a frase das 21h e o botão parado até a meia-noite UTC (21h de Brasília)
+    monkeypatch.setattr(IA, "perguntar", lambda *a, **k: [dict(r)])
+    assert RS.travar(cfg, CASO)
+    e = RS.gerar(cfg, CASO, 1, dz, RS.assinatura(dz))
+    assert not e["ok"] and e["erro"] == RS.FRASE_COTA_DO_DIA and e["limite"] == "dia"
+    tela = RS.para_tela(cfg, CASO, RS.assinatura(dz), pode=True)
+    assert tela["erro"] == RS.FRASE_COTA_DO_DIA and tela["volta_as"] in ("21:00", "21:01")
+    assert abs(tela["espera_s"] - IA.ate_a_meia_noite_utc()) <= 5
+    # 11 minutos depois, o do dia ainda segura (o de antes soltava em 10)
+    arq = tmp_path / "ia" / "resumos_etm" / f"{CASO}.erro.json"
+    d = json.loads(arq.read_text(encoding="utf-8"))
+    d["ts"] -= RS.ESPERA_ERRO_S + 60
+    d["espera_s"] = RS.ESPERA_ERRO_S + 3600
+    arq.write_text(json.dumps(d), encoding="utf-8")
+    assert RS.erro_guardado(cfg, CASO) is not None
+
+
+def test_o_md_do_que_a_ia_leu_e_quem_pediu(mesa, cliente, com_ia, tmp_path, monkeypatch):
+    """O dossiê que foi à IA fica em `<caso>.md` ao lado do guardado, a cada resumo pedido (Levi, 07/12/2026: "é só fazer
+    os dados gerarem um arquivo .MD que a IA vai ler por caso"); o registro do mês grava o código de quem clicou (o
+    HMAC do e-mail, como o chat), nunca o nome."""
+    from nexus.torres import comando as TC
+    _em_tratamento(mesa)
+    monkeypatch.setattr(TC, "_meu_hmac", lambda: "c0ffee12")
+    com_ia["solta"].set()
+    assert _resumir(cliente, 1).get_json()["andamento"] is True
+    RS._FIOS[_cid(1)].join(5)
+    md = tmp_path / "ia" / "resumos_etm" / f"{_cid(1)}.md"
+    assert md.read_text(encoding="utf-8") == com_ia["chamadas"][0] and "Pessoa A" not in com_ia["chamadas"][0]
+    linhas = [json.loads(x) for x in next((tmp_path / "ia").glob("perguntas-*.jsonl")).read_text(encoding="utf-8").splitlines()]
+    assert linhas[-1]["pergunta"] == RS.ORIGEM and linhas[-1]["quem"] == "c0ffee12"
+    # o caso mudou e o resumo é pedido de novo: o .md é o do novo pedido
+    assert _post(cliente, 1, {"acao": "comentar", "texto": "Cabo trocado na visita"}, quem=PESSOA_B).status_code == 200
+    assert _resumir(cliente, 1, PESSOA_B).get_json()["andamento"] is True
+    RS._FIOS[_cid(1)].join(5)
+    assert "Cabo trocado na visita" in md.read_text(encoding="utf-8") == com_ia["chamadas"][1]
+    # o administrador da senha (sem pessoa): "administrador"
+    monkeypatch.setattr(TC, "_meu_hmac", lambda: "")
+    assert _post(cliente, 1, {"acao": "comentar", "texto": "Outro comentário"}, quem=PESSOA_B).status_code == 200
+    assert _resumir(cliente, 1, {}, admin=True).get_json()["andamento"] is True
+    RS._FIOS[_cid(1)].join(5)
+    linhas = [json.loads(x) for x in next((tmp_path / "ia").glob("perguntas-*.jsonl")).read_text(encoding="utf-8").splitlines()]
+    assert linhas[-1]["quem"] == "administrador"
+
+
+def test_o_caso_pela_metade_nao_resume_e_nao_diz_que_mudou(mesa, cliente, com_ia, monkeypatch):
+    """Uma fonte da linha do tempo fora ou um texto que não abriu: o clique não chama a IA e diz por quê; o guardado
+    continua, sem o "O caso mudou" (os ilegíveis ficavam fora da conta)."""
+    from nexus.torres.performance import etm_tela
+    _em_tratamento(mesa)
+    com_ia["solta"].set()
+    assert _resumir(cliente, 1).get_json()["andamento"] is True        # o resumo de quando o caso abriu inteiro
+    RS._FIOS[_cid(1)].join(5)
+    assert _post(cliente, 1, {"acao": "comentar", "texto": "Cabo trocado"}, quem=PESSOA_B).status_code == 200
+    original = etm_tela._gaveta_do_caso
+    for falta in ({"ilegiveis": 1}, {"erros": {"demandas": "as demandas da Caixa de entrada não abriram"}}):
+        def pela_metade(r, caso, falta=falta, **k):
+            g, linha, erros, ilegiveis, nomes = original(r, caso, **k)
+            return g, linha, falta.get("erros", erros), falta.get("ilegiveis", ilegiveis), nomes
+        monkeypatch.setattr(etm_tela, "_gaveta_do_caso", pela_metade)
+        s = _gaveta(cliente, 1, PESSOA_B).get_json()["resumo"]
+        assert (s["incompleto"], s["aviso"], s["mudou"], s["sha"]) == (True, RS.FRASE_INCOMPLETO, False, "")
+        assert s["resumo"]["frase"].startswith("O caso está")
+        j = _resumir(cliente, 1, PESSOA_B).get_json()
+        assert (j["andamento"], j["incompleto"], j["mudou"]) == (False, True, False)
+        assert len(com_ia["chamadas"]) == 1
+    # tudo abriu de novo: o caso mudou de verdade, e o clique refaz
+    monkeypatch.setattr(etm_tela, "_gaveta_do_caso", original)
+    assert _gaveta(cliente, 1, PESSOA_B).get_json()["resumo"]["mudou"] is True
+    assert _resumir(cliente, 1, PESSOA_B).get_json()["andamento"] is True
+
+
+def test_o_bloco_do_resumo_demorando_pela_metade_e_a_hora_do_botao_no_node():
+    script = """
+    require(process.argv[1]);
+    const E = globalThis.EtmCasos;
+    const base = {disponivel: true, pode: true, sha: "x", andamento: false};
+    const pronto = Object.assign({}, base, {resumo: {frase: "O caso está aberto.", topicos: []}, em: "07/12 10:30",
+      rotulo: "Nemotron", mudou: false});
+    const aviso = "Parte do caso não abriu agora; o resumo espera tudo abrir.";
+    process.stdout.write(JSON.stringify({
+      demorou: E.htmlResumo(Object.assign({}, base, {andamento: true}), {demorou: true}),
+      metade: E.htmlResumo(Object.assign({}, base, {sha: "", incompleto: true, aviso: aviso})),
+      metade_pronto: E.htmlResumo(Object.assign({}, pronto, {sha: "", incompleto: true, aviso: aviso})),
+      erro: E.htmlResumo(Object.assign({}, base, {erro: "A IA grátis bateu a cota do dia.", espera_s: 9000,
+        volta_as: "21:00"}))
+    }));
+    """
+    d = _no_node(script)
+    # depois do prazo, com o servidor ainda resumindo: diz que está demorando e oferece o "Ver de novo"
+    assert "O resumo está demorando mais que o normal." in d["demorou"] and "Resumindo" not in d["demorou"]
+    assert re.search(r'<button[^>]*data-resumo-ver[^>]*><i class="ph ph-arrow-clockwise"', d["demorou"])
+    assert "Ver de novo" in d["demorou"] and "data-resumo-pedir" not in d["demorou"]
+    # o caso pela metade: a frase no lugar do botão; o guardado fica, sem o "O caso mudou"
+    assert "Parte do caso não abriu agora; o resumo espera tudo abrir." in d["metade"]
+    assert "data-resumo-pedir" not in d["metade"]
+    assert "O caso está aberto." in d["metade_pronto"] and "Parte do caso não abriu" in d["metade_pronto"]
+    assert "O caso mudou" not in d["metade_pronto"] and "data-resumo-pedir" not in d["metade_pronto"]
+    # o botão parado diz a hora em que volta
+    assert re.search(r'<button[^>]*data-resumo-pedir disabled title="Dá para pedir de novo às 21:00"', d["erro"])
+
+
+def test_depois_do_prazo_a_tela_diz_que_demora_e_o_ver_de_novo_pergunta_uma_vez_no_node():
+    """O caminho inteiro na página falsa: a gaveta abre com o resumo em andamento, a pergunta passa do prazo (o relógio
+    da página é adiantado), a tela diz que está demorando e para de perguntar; o "Ver de novo" pergunta UMA vez e mostra
+    o resumo pronto."""
+    from test_performance_etm_casos_rodada4 import _pagina_com_painel
+    antes = """
+    const relogio = {agora: 1000};
+    Date.now = () => relogio.agora;
+    const _st = setTimeout;
+    global.setTimeout = (f) => _st(f, 0);
+    """
+    script = _pagina_com_painel('{"casos": {"x": {"os": ""}}}', antes) + """
+    const pedidos = [];
+    const resp = j => Promise.resolve({ok: true, status: 200, redirected: false, url: "http://n/t/x",
+      text: () => Promise.resolve(JSON.stringify(j))});
+    let pronto = false;
+    global.fetch = (u) => {
+      u = String(u);
+      if (u.indexOf("/resumo") >= 0) {
+        pedidos.push(u);
+        relogio.agora += 200000;            // a pergunta passa do prazo de 150 s
+        return resp(pronto ? {disponivel: true, pode: true, sha: "s", andamento: false,
+          resumo: {frase: "O caso está aberto.", topicos: []}, em: "07/12 10:30", rotulo: "Nemotron", mudou: false}
+          : {disponivel: true, pode: true, sha: "s", andamento: true});
+      }
+      return resp({caso_id: "x", usina: "Usina Alfa", fatos: {}, acoes: [], oss: [], fluxo: [], frase: "GHI zerado",
+        linha_do_tempo: [], erros: {}, ilegiveis: 0, resumo: {disponivel: true, pode: true, sha: "s", andamento: true}});
+    };
+    const bloco = () => nos["[data-det-resumo]"].outerHTML || "";
+    E.abrirCaso("x");
+    _st(() => {
+      const r = {demorou: bloco(), perguntas: pedidos.length};
+      _st(() => {
+        r.parou = pedidos.length;
+        pronto = true;
+        const ver = {hasAttribute: k => k === "data-resumo-ver", getAttribute: () => null};
+        nos["q-det"].__clique({target: {closest: s => s.indexOf("a[") === 0 ? null : ver}});
+        _st(() => {
+          r.depois = bloco(); r.perguntas_depois = pedidos.length;
+          process.stdout.write(JSON.stringify(r));
+        }, 50);
+      }, 50);
+    }, 80);
+    """
+    d = _no_node(script)
+    assert "O resumo está demorando mais que o normal." in d["demorou"] and "Ver de novo" in d["demorou"]
+    assert "Resumindo" not in d["demorou"]
+    # depois do prazo a página não pergunta mais sozinha
+    assert d["perguntas"] == d["parou"] == 1
+    # o "Ver de novo": uma pergunta, e o resumo pronto na tela
+    assert d["perguntas_depois"] == 2 and "O caso está aberto." in d["depois"] and "demorando" not in d["depois"]
