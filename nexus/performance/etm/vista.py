@@ -5,6 +5,7 @@ filtros. PURA de propósito (sem Flask e sem ler o livro): quem chama passa o Re
 Os dias são sempre os de Brasília (regra 7): um `mudou_em` de 01:30 UTC de 04/12 é de 03/12, e "hoje" é a `date` que o
 chamador passa. Sem robô nesta entrega, o sinal sai da origem e do estado; a entrega 2 troca pela régua.
 """
+import re
 import unicodedata
 from urllib.parse import urlencode
 from datetime import date, datetime, timedelta, timezone
@@ -253,15 +254,33 @@ def painel(cartoes: list[dict], filtros: dict[str, set[str]], q: str) -> dict:
             "linhas": [[indice[c].get(valor(k, c), -1) for c in campos] for k in linhas], "fora": []}
 
 
+_DATA_DO_CAMPO = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
+
+
+def data_do_incidente(o: dict) -> str:
+    """A data do incidente da OS no formato do campo do Tradicional (`AAAA-MM-DDTHH:MM`, Brasília): o `evento_local` da
+    cópia (`os_equipe._cartao`). Fora desse formato (a cópia sem a data do incidente), "": sem dado não se inventa, e o
+    campo começa em agora."""
+    s = str((o or {}).get("evento_local") or "").strip()
+    return s if _DATA_DO_CAMPO.fullmatch(s) else ""
+
+
 def criar_os_url(etm_codigo: str, observacao: str, pai: dict | None = None) -> str:
     """O endereço do Criar OS aberto com o ETM, o problema escrito e, se há, a OS pai (Levi, 03/12/2026: o caso de ETM
     abre a OS com o sinal já escrito). Passa pelo `/os/_nexus/ir`, que leva a consulta inteira para a tela; o
-    `/os/_nexus/criar` corta tudo menos o `ativo` e perderia a observação."""
+    `/os/_nexus/criar` corta tudo menos o `ativo` e perderia a observação.
+
+    A filha leva a data do incidente da pai (`pai["data"]`, Levi, 06/12/2026: "no que está em OS-filha tem que puxar a
+    data do incidente certinho"), a mesma régua do "Criar OS" da página da OS (24/10/2026); o Tradicional a põe no campo
+    (`tradicional_web.data_sugerida`). Sem ela, ou torta, nada vai."""
     # importado aqui: o `na_raiz` pede o Flask, e este módulo é puro e testável sem ele
     from ...prefixo import na_raiz
     q = {"ativo": etm_codigo, "observacao": observacao}
     if pai:
         q.update({"os_pai": pai["wid"], "os_pai_folio": pai["os"]})
+        data = str(pai.get("data") or "").strip()
+        if _DATA_DO_CAMPO.fullmatch(data):
+            q["data"] = data
     return na_raiz("/os/_nexus/ir") + "?" + urlencode({"url": "/os/tradicional?" + urlencode(q)})
 
 
@@ -277,6 +296,14 @@ def _aberta(o: dict) -> bool:
     """A OS lida na cópia e ainda aberta no Fracttal: a que o Concluir no Fracttal fecha."""
     st = str((o or {}).get("status") or "").strip()
     return bool(st) and st not in _FECHADAS
+
+
+def _da_filha(o: dict) -> bool:
+    """A OS pai que pode ganhar uma OS filha: a aberta OU a Concluída, nunca a Cancelada (Levi, 06/12/2026: "ou até no
+    que está concluído também dá para criar o OS-filha, certo?"; antes, só a aberta). A sem status na cópia fica sem: sem
+    dado não se inventa."""
+    st = str((o or {}).get("status") or "").strip()
+    return bool(st) and st != "Cancelada"
 
 
 def _etm_do_caso(cic, etms: list[str], r) -> str:
@@ -378,14 +405,61 @@ def gaveta(caso, r, textos: dict, hoje: date, *, pode: bool, pessoa: bool) -> di
         escrito = problema(cic, textos)
         criar = {"pai": criar_os_url(etm, f"Caso de ETM · {usina}" + (f": {escrito}" if escrito else "")),
                  "filha": {o["folio"]: criar_os_url(etm, f"Caso de ETM · {usina} · filha da OS {o['folio']}",
-                                                    pai={"wid": o["wid"], "os": o["folio"]})
-                           for o in oss if o["wid"] and _aberta(r.oss.get(o["folio"]) or {})}}
+                                                    pai={"wid": o["wid"], "os": o["folio"],
+                                                         "data": data_do_incidente(r.oss.get(o["folio"]))})
+                           for o in oss if o["wid"] and _da_filha(r.oss.get(o["folio"]) or {})}}
+
+    # o Fluxo da OS (Levi, 06/12/2026: "estilo de card, seta, linha"): as pais da mais antiga para a mais nova, pela
+    # `criada_iso` da cópia (a seta desce nessa ordem); a sem data fica no fim, o nº desempata (o Fracttal numera em ordem)
+    def antiga(f: str) -> tuple:
+        criada = _hora((r.oss.get(f) or {}).get("criada_iso"), BRT)
+        return criada is None, criada or datetime.min.replace(tzinfo=BRT), int(f) if f.isdigit() else 0
     return {"caso_id": caso.caso_id, "usina": k["usina"], "cliente": k["cliente"], "estado": est,
             "estado_nome": fluxo.NOME.get(est, est), "frase": k["frase"], "origem": k["origem"], "voltou": caso.voltou,
             "etiquetas": etiquetas, "fatos": fatos, "mal": mal, "etms": etms, "etms_do_ciclo": list(cic.etms),
             "acoes": acoes_da_pessoa(est, cic.pais, etms, cic.etms, pode=pode, pessoa=pessoa),
-            "oss": oss, "diagnosticos": [[i, n] for i, n in r.diagnosticos.items()],
+            "oss": oss, "fluxo": sorted(cic.pais, key=antiga), "diagnosticos": [[i, n] for i, n in r.diagnosticos.items()],
             "diagnostico": diagnostico, "criar_os": criar,
             # o problema que uma pessoa escreveu (o campo do lápis começa nele) e se foi escrito à mão (o título "O
             # problema" no lugar de "O que foi apontado")
             "problema": problema(cic, textos), "problema_escrito": bool(_texto_do(textos, cic.problema_id))}
+
+
+# ── os três pontos das linhas de OS da linha do tempo (rodada 4, Levi, 06/12/2026) ──────────────────────────────────────
+# "no histórico do Fractal, ao passar o mouse em cima da OS, mostrasse os 3 pontos [...] E aí a parte de concluir, e
+# criar o S-filha": as ações saíram da lista "OS do caso" (que virou o Fluxo da OS, só de leitura) e foram para o menu
+# de cada linha de OS. A regra é da OS, não do bloco em que a linha caiu: a OS pai do caso migrado nasceu antes da virada
+# e a linha dela está no "Histórico no Fracttal" (ciclo 0), mas ela é pai do ciclo corrente (`g.oss`) e as ações dela
+# precisam estar em algum lugar. O que é de outro ciclo, ou de antes do caso sem ser pai dele, só abre.
+def menu_da_os(g: dict, folio: str, *, do_caso: bool) -> list[str]:
+    """Os itens do menu de uma linha de OS, na ordem de mostrar: "abrir" (toda linha, todos que veem a gaveta),
+    "concluir" (a pai do ciclo aberta no Fracttal, para quem pode: o `concluir` da gaveta), "filha" (a pai do ciclo com
+    o Criar OS filha montado: quem pode, no Aberto, Em tratamento ou Em conferência, com a OS aberta ou Concluída) e
+    "desligar" (a pai, para quem pode: o `desligar_os` das ações). `do_caso`: a linha está no ciclo corrente ou no
+    Histórico no Fracttal (a linha de um ciclo anterior só abre). Sem o nº, nada."""
+    if not folio:
+        return []
+    itens = ["abrir"]
+    o = next((x for x in g.get("oss") or [] if x.get("folio") == folio), None) if do_caso else None
+    if o is None:
+        return itens
+    if o.get("concluir"):
+        itens.append("concluir")
+    if ((g.get("criar_os") or {}).get("filha") or {}).get(folio):
+        itens.append("filha")
+    if "desligar_os" in (g.get("acoes") or []):
+        itens.append("desligar")
+    return itens
+
+
+def pendurar_menus(g: dict, blocos: list[dict], ciclo_atual: int) -> list[dict]:
+    """Cada linha de OS da linha do tempo (`tipo` "os") ganha o `menu` (`menu_da_os`) e o `url_os` (a página da OS, a do
+    Raio X ao lado da gaveta e do "Abrir a OS"). Muda os blocos no lugar e os devolve."""
+    from ...prefixo import na_raiz
+    for b in blocos:
+        do_caso = b.get("ciclo") in (ciclo_atual, 0)
+        for p in b.get("passos") or []:
+            if p.get("tipo") == "os":
+                p["menu"] = menu_da_os(g, p.get("os") or "", do_caso=do_caso)
+                p["url_os"] = na_raiz(f"/t/performance/etm/os/{p['os']}") if p.get("os") else ""
+    return blocos

@@ -474,6 +474,9 @@ a{color:inherit}
 .conteudo{padding:32px;min-width:0}
 /* Tela que embute outro sistema (OS Creator): sem margem, a moldura ocupa todo o espaço ao lado do menu. */
 .conteudo--moldura{padding:0;display:flex}
+/* A página da OS no painel do Raio X, ao lado da gaveta do caso de ETM (base_embutido.html, rodada 4, 06/12/2026): sem a
+   casca, a margem é a de um painel estreito */
+.conteudo--embutido{padding:16px 20px 32px}
 .os-moldura{flex:1;width:100%;height:calc(100vh - var(--topo));border:0;display:block;background:var(--fundo)}
 /* Coletas (11/11/2026): o título com o "!" e, embaixo, a página do Conversor numa moldura que ocupa o resto da altura */
 .coletas-casca{flex:1;min-width:0;display:flex;flex-direction:column;height:calc(100vh - var(--topo))}

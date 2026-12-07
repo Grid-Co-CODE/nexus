@@ -117,7 +117,9 @@ def test_o_json_da_gaveta_traz_o_caso_as_os_e_o_que_a_pessoa_pode(mesa, cliente)
     # o Criar OS já preenchido (plano: "Caso de ETM · {usina}: {frase}" e "Caso de ETM · {usina} · filha da OS {nº}"); a
     # Alfa não tem apontado no ciclo, então a da pai vai sem a frase
     assert _criar_os(g["criar_os"]["pai"]) == {"ativo": "ALF100-ESTM1", "observacao": "Caso de ETM · Usina Alfa"}
-    assert set(g["criar_os"]["filha"]) == {"18431"}
+    # a filha também na pai Concluída (rodada 4, Levi, 06/12/2026: "no que está concluído também dá para criar o
+    # OS-filha"): a corretiva ligada, concluída, ganha a dela
+    assert set(g["criar_os"]["filha"]) == {"18431", "18500"}
     assert _criar_os(g["criar_os"]["filha"]["18431"]) == {
         "ativo": "ALF100-ESTM1", "observacao": "Caso de ETM · Usina Alfa · filha da OS 18431", "os_pai": "501",
         "os_pai_folio": "18431"}
@@ -525,9 +527,12 @@ def test_a_gaveta_desenhada_no_node_escapa_o_texto_e_mostra_so_o_que_a_pessoa_po
     (d, f) = _no_node(script, json.dumps([dentro, fora]))
     assert "<script>alert" not in d["linha"] and "&lt;script&gt;alert(1)&lt;/script&gt;" in d["linha"]
     assert "Usina Alfa" in d["corpo"] and "OS 18450" in d["corpo"] and 'data-acao="resolver"' in d["corpo"]
-    assert 'data-concluir="18431"' in d["corpo"] and 'data-concluir="18500"' not in d["corpo"]
+    # o Concluir no Fracttal mora nos três pontos da linha da OS pai aberta (rodada 4), não mais no corpo
+    assert 'data-concluir="18431"' in d["linha"] and 'data-concluir="18500"' not in d["linha"]
+    assert "data-concluir" not in d["corpo"]
     assert 'data-mover="tra"' not in d["corpo"] and 'data-mover="con"' in d["corpo"]
     assert "data-acao=" not in f["corpo"] and "data-concluir" not in f["corpo"] and "data-mover" not in f["corpo"]
+    assert "data-acao=" not in f["linha"] and "data-concluir" not in f["linha"]
     assert "<b>Ciclo 1</b><span>aberto em 25/11</span>" in d["linha"]
 
 
@@ -585,96 +590,6 @@ def test_cada_os_diz_de_quem_pediu_para_o_responsavel(mesa, cliente):
     assert (z["de"], z["para"]) == ("", "")
 
 
-def test_a_os_no_node_tem_o_de_para_e_o_menu_de_tres_pontos_em_toda_linha():
-    """Rodada 2 (05/12/2026): o Desligar do caso saiu da linha para o menu de três pontos. Rodada 3 (Levi, 06/12/2026:
-    "Bote 'Abrir OS' [...] nos três pontos"): o menu existe em TODA linha de OS (pai e filha) com "Abrir a OS" para
-    quem vê a gaveta (o mesmo destino e o mesmo alvo do link de antes) e, só na pai e para quem pode, o Desligar do caso.
-    O link "Abrir a OS" saiu da linha; o Concluir no Fracttal e o Criar OS filha continuam nela."""
-    g = {"usina": "Usina Alfa", "estado": "tra", "fatos": {}, "acoes": ["desligar_os", "comentar"],
-         "criar_os": {"filha": {"18431": "/criar?pai=18431"}}, "oss": [
-             {"folio": "18431", "wid": 501, "status": "Em Processo", "titulo": "Corretiva", "url": "/os/18431",
-              "concluir": True, "de": "Pessoa B", "para": "Pessoa A", "filhas": [
-                  {"folio": "18450", "wid": 601, "status": "Em Processo", "titulo": "Troca", "url": "/os/18450",
-                   "concluir": False, "de": "", "para": "Pessoa B"}]},
-             {"folio": "18500", "wid": 777, "status": "Concluída", "titulo": "Inversor", "url": "/os/18500",
-              "concluir": False, "de": "", "para": "", "filhas": []}]}
-    script = """
-    require(process.argv[1]);
-    const E = globalThis.EtmCasos, g = JSON.parse(process.argv[2]);
-    // quem é de fora: sem ação e sem o Concluir (o servidor só manda o `concluir` para quem pode, `vista.gaveta`)
-    const fora = Object.assign({}, g, {acoes: ["comentar"], criar_os: null,
-                                       oss: g.oss.map(o => Object.assign({}, o, {concluir: false}))});
-    process.stdout.write(JSON.stringify({dentro: E.htmlGaveta(g, {pessoa: true}), fora: E.htmlGaveta(fora, {pessoa: true})}));
-    """
-    d = _no_node(script, json.dumps(g))
-    h = d["dentro"]
-    assert '<small class="e-os-sub"><span>OS pai</span><span class="e-os-de">de Pessoa B para Pessoa A</span></small>' in h
-    assert '<small class="e-os-sub"><span>OS filha</span><span class="e-os-de">para Pessoa B</span></small>' in h
-    assert '<small class="e-os-sub"><span>OS pai</span></small>' in h            # a 18500, sem dado: nada
-
-    def menu(html, folio):
-        return html.split(f'id="e-os-menu-{folio}"', 1)[1].split("</span></span>", 1)[0]
-
-    def linha(html, folio):
-        return html.split(f'<span class="e-os-num">OS {folio}</span>', 1)[1].split("</li>", 1)[0]
-    # o menu de três pontos em toda linha (as duas pai e a filha), acessível (disclosure)
-    for html in (h, d["fora"]):
-        assert html.count("data-os-menu") == 3 and "ph-dots-three-vertical" in html
-        for folio in ("18431", "18450", "18500"):
-            assert (f'<button class="e-os-mais" type="button" data-os-menu aria-label="Mais ações da OS {folio}" '
-                    f'aria-expanded="false" aria-controls="e-os-menu-{folio}">') in html
-            m = menu(html, folio)
-            assert m.startswith(" hidden>") and m.count("<a ") == 1
-            # o "Abrir a OS" no menu: o mesmo destino e o mesmo alvo (a mesma aba) do link de antes
-            assert (f'<a href="/os/{folio}"><i class="ph ph-arrow-square-out" aria-hidden="true"></i>Abrir a OS</a>'
-                    in m), folio
-            assert "target=" not in m
-            # o "Abrir a OS" saiu da linha
-            assert "Abrir a OS" not in linha(html, folio).replace(m, "")
-    # o Desligar do caso: só nas pai e só para quem desliga
-    assert 'data-acao="desligar_os" data-os="18431"' in menu(h, "18431") and "Desligar do caso" in menu(h, "18431")
-    assert 'data-acao="desligar_os" data-os="18500"' in menu(h, "18500")
-    assert "desligar" not in menu(h, "18450").lower()
-    assert "desligar_os" not in d["fora"] and "Desligar" not in d["fora"]
-    # o Concluir no Fracttal e o Criar OS filha continuam na linha da pai
-    acoes = [x.split("</span>", 1)[0] for x in h.split('class="e-os-acoes">')[1:]]
-    assert len(acoes) == 1 and 'data-concluir="18431"' in acoes[0] and "Criar OS filha" in acoes[0]
-    assert "desligar" not in acoes[0].lower()
-    # a linha sem nenhuma ação na linha (a filha; a pai concluída; tudo para quem é de fora) não leva a linha vazia
-    assert 'class="e-os-acoes"' not in linha(h, "18450") and 'class="e-os-acoes"' not in linha(h, "18500")
-    assert 'class="e-os-acoes"' not in d["fora"]
-    assert h.count("e-os--sem-acoes") == 2 and d["fora"].count("e-os--sem-acoes") == 3
-
-
-def test_o_de_para_fica_na_linha_do_rotulo_encostado_a_direita():
-    """Acabamento da rodada 2 (Levi, 05/12/2026: o de/para "em paralelo com esse campo de OS pai, do outro lado"): na pai o
-    de/para parava no meio (a coluna do título termina antes do status) e na filha caía para baixo do "OS filha". O rótulo
-    sai de dentro do título e vira a linha 2 da OS, da coluna do título até o fim (por baixo do status e dos três pontos),
-    com o de/para encostado à direita; sem caber, quebra para baixo alinhado à direita, sem reticências. A 375 px o nº da
-    OS sobe para cima do título, numa linha só ("└ OS 18402" quebrava o número)."""
-    css = (JS.parent / "etm.css").read_text(encoding="utf-8")
-    script = """
-    require(process.argv[1]);
-    const E = globalThis.EtmCasos;
-    process.stdout.write(JSON.stringify(E.htmlGaveta({usina: "Usina Alfa", estado: "tra", fatos: {}, acoes: [],
-      criar_os: {filha: {}}, oss: [{folio: "18431", status: "Em Processo", titulo: "Corretiva", url: "/os/18431",
-        de: "Pessoa B", para: "Pessoa A", filhas: [{folio: "18450", status: "Em Processo", titulo: "Troca",
-        url: "/os/18450", de: "Pessoa A", para: "Pessoa A"}]}]}, {})));
-    """
-    h = _no_node(script)
-    assert '<span class="e-os-desc">Corretiva</span><small class="e-os-sub"><span>OS pai</span>' in h
-    assert '<span class="e-os-desc">Troca</span><small class="e-os-sub"><span>OS filha</span>' in h
-    css = css.replace("\r\n", "\n")
-    regra = lambda sel: css.split("\n" + sel + "{", 1)[1].split("}", 1)[0]
-    assert "grid-row:2" in regra(".e-os-sub") and "grid-column:2 / -1" in regra(".e-os-sub")
-    assert "margin-left:auto" in regra(".e-os-de") and "text-align:right" in regra(".e-os-de")
-    assert "ellipsis" not in regra(".e-os-sub") + regra(".e-os-de")
-    assert ".e-os--menu .e-os-sub{margin-right:-32px}" in css          # por baixo dos três pontos (o padding de 44 px)
-    assert "white-space:nowrap" in regra(".e-os-num")
-    estreita = css.split("@media (max-width:480px){", 1)[1].split("\n}", 1)[0]
-    assert ".e-os-num{grid-row:1;grid-column:1;" in estreita and ".e-os-desc{grid-row:2;grid-column:1 / -1}" in estreita
-
-
 def test_o_comentario_vai_sempre_ao_caso():
     """Levi, 06/12/2026: "o 'Comentar em' não importa [...] Deixe só comentário mesmo". O campo mostrava "O caso (sem
     OS)" preenchido e parecia a opção única. Ele saiu: o comentário vai sempre ao caso (a ação `comentar`), com o
@@ -712,16 +627,18 @@ def test_o_comentario_na_pagina_vai_ao_caso_no_node():
     assert pedidos[-1] == {"url": "/t/performance/etm/caso/x", "corpo": None}
 
 
-def test_a_caixa_do_comentario_fica_entre_o_titulo_e_os_blocos_com_a_ajuda(mesa, cliente):
+def test_a_caixa_do_comentario_fica_no_pe_da_gaveta_com_a_ajuda(mesa, cliente):
+    """Rodada 4 (Levi, 06/12/2026: "Quero que o comentário fique fixo na parte de baixo"): a caixa saiu de dentro da linha
+    do tempo e foi para o pé da gaveta, fora do que rola; a ajuda segue para o leitor de tela (`aria-describedby`)."""
     html = _como(cliente, PESSOA_A).get(URL).get_data(as_text=True)
     sec = html.split('class="e-g-linha-tempo"', 1)[1].split("</section>", 1)[0]
-    assert sec.index("<h3>Linha do tempo</h3>") < sec.index('id="e-com-txt"') < sec.index("data-det-tl")
-    assert "O comentário entra no topo da linha do tempo." in sec
-    assert sec.index('id="e-com-txt"') < sec.index("O comentário entra no topo da linha do tempo.") < sec.index("data-det-tl")
-    assert 'aria-describedby="e-com-ajuda"' in sec
+    assert 'id="e-com-txt"' not in sec and "<h3>Linha do tempo</h3>" in sec
+    pe = html.split('data-det-comentar hidden>', 1)[1].split("</dialog>", 1)[0]
+    assert 'id="e-com-txt"' in pe and 'id="e-com-ok"' in pe
+    assert 'aria-describedby="e-com-ajuda"' in pe and "O comentário entra no topo da linha do tempo." in pe
     # só a caixa do comentário, com o placeholder do caso (o "Comentar em" saiu, Levi 06/12/2026)
-    assert "data-com-em" not in sec and "e-com-em" not in html and "Comentar em" not in html
-    assert 'placeholder="O que você viu ou fez no caso"' in sec
+    assert "data-com-em" not in pe and "e-com-em" not in html and "Comentar em" not in html
+    assert 'placeholder="O que você viu ou fez no caso"' in pe
 
 
 def test_o_menu_do_mover_cabe_na_gaveta_no_node():
@@ -737,7 +654,7 @@ def test_o_menu_do_mover_cabe_na_gaveta_no_node():
                                 {"lado": "esq", "max": 0}]
 
 
-def test_os_fatos_do_topo_e_o_numero_da_os_centralizados():
+def test_os_fatos_do_topo_centralizados_e_o_menu_da_os_no_hover():
     css = (JS.parent / "etm.css").read_text(encoding="utf-8")
     script = """
     require(process.argv[1]);
@@ -746,11 +663,10 @@ def test_os_fatos_do_topo_e_o_numero_da_os_centralizados():
     """
     assert '<div class="q-fatos e-fatos">' in _no_node(script)
     assert ".e-fatos>div{" in css and "justify-items:center" in css and "align-content:center" in css
-    # as três linhas da OS (o título, o rótulo com o de/para e as ações): o nº no meio delas (acabamento, 05/12/2026)
-    assert ".e-os-num{" in css and "grid-row:1 / span 3" in css
-    # o menu de três pontos aparece ao passar o mouse e no foco; na tela de toque, sempre
+    # o menu de três pontos (nas linhas de OS da linha do tempo desde a rodada 4) aparece ao passar o mouse e no foco; na
+    # tela de toque, sempre
     assert "@media (hover:none){.e-os-mais{opacity:1}}" in css
-    assert ".e-os-arvore li:hover .e-os-mais" in css and ".e-os-arvore li:focus-within .e-os-mais" in css
+    assert ".e-tl-os:hover .e-os-mais" in css and ".e-tl-os:focus-within .e-os-mais" in css
 
 
 # browser check, 04/12/2026: a sessão encerrada desenhava a gaveta vazia. A página falsa abaixo roda o etm-casos.js de

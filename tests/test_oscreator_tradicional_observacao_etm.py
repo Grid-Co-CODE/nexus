@@ -53,3 +53,18 @@ def test_sem_observacao_nada_muda(cli):
     assert _sug({"os_pai": "555", "os_pai_folio": "16784"}) == {
         "cliente": "", "usina": "", "ativo": "", "os_pai": "555", "os_pai_folio": "16784", "data": "", "observacao": ""}
     assert "data-sug-observacao" not in cli.get("/os/tradicional").get_data(as_text=True)
+
+
+def test_o_criar_os_filha_do_caso_abre_com_a_data_do_incidente_da_pai(cli):
+    """De ponta a ponta (Levi, 06/12/2026: "no que está em OS-filha tem que puxar a data do incidente certinho"): o link do
+    Criar OS filha da gaveta do caso (`vista.criar_os_url` com a `data` da pai, o `evento_local` da cópia) abre o
+    Tradicional com a data no campo do incidente; sem a data na cópia, o campo começa em agora, como sempre."""
+    def tela(pai):
+        u = urlparse(vista.criar_os_url("TST-INV11", "Caso de ETM · Usina · filha da OS 16784", pai))
+        return cli.get(parse_qs(u.query)["url"][0]).get_data(as_text=True)
+    campo = re.compile(r'<input id="dt_prog" type="datetime-local" value="([^"]*)"')
+    h = tela({"wid": 555, "os": 16784, "data": "2026-11-25T08:30"})
+    assert campo.search(h).group(1) == "2026-11-25T08:30"
+    assert 'data-sug-os-pai="555"' in h and 'data-sug-os-pai-folio="16784"' in h
+    sem = campo.search(tela({"wid": 555, "os": 16784, "data": ""})).group(1)
+    assert sem != "2026-11-25T08:30" and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", sem)

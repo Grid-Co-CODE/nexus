@@ -1,6 +1,12 @@
-{% extends "base.html" %}
+{# o modo embutido (rodada 4, Levi, 06/12/2026): no painel do Raio X ao lado da gaveta do caso de ETM, sem a casca
+   (`base_embutido.html`). Ali o "← volta" some; o que sai da página da OS (o OS Creator, o quadro das ETMs) abre na
+   janela de cima (`alvo`); o que fica nela (outra OS da cadeia, tentar de novo, as voltas dos formulários) leva o
+   `embutido` junto (`emb`) #}
+{% extends "base_embutido.html" if embutido else "base.html" %}
 {% block titulo %}OS {{ o.os if o else folio }} · {{ tela.nome }}{% endblock %}
 {% block conteudo %}
+{% set emb = 1 if embutido else none %}
+{% set alvo = ' target="_top"'|safe if embutido else '' %}
 <link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='engenharia.css') }}">
 {# a fonte da tela do chamado da Garantia (o chamados.css do OS Creator usa a Inter): o topo fica na mesma letra #}
@@ -21,14 +27,14 @@
 {% set ROT = {'fazer': 'A fazer', 'execucao': 'Em execução', 'verificacao': 'Em verificação', 'concluida': 'Concluída', 'cancelada': 'Cancelada'} %}
 <div class="campo-nativa eg-os eg-ac">
   {% if not o %}
-  <a class="eg-ac-volta" href="{{ volta_href|na_raiz }}">← {{ volta_texto }}</a>
+  {% if not embutido %}<a class="eg-ac-volta" href="{{ volta_href|na_raiz }}">← {{ volta_texto }}</a>{% endif %}
   <h1 class="cn-titulo">OS {{ folio }}</h1>
   {% if nao_achou %}<p class="cn-erro" role="status"><b>Não achei a OS {{ folio }} no Fracttal.</b> Confira o número.</p>
   {% else %}<p class="cn-erro" role="status"><b>O Fracttal não respondeu ({{ erro_fracttal }}).</b> <span data-tentar-msg>Tente de novo em instantes.</span></p>
   {# o botão de tentar de novo (Levi, 05/11/2026: "Deixa um botão para a pessoa tentar novamente"): a recusa costuma ser a
      cota de 200 pedidos por minuto da empresa toda (às 23h30 de 04/11/2026 o App de Campo e esta página levaram 429 juntos),
      e dentro de um clique o Nexus não espera o minuto. Um link para a própria página: vale sem JavaScript #}
-  <p class="eg-ac-tentar"><a class="eg-ac-btn eg-ac-btn--g" href="{{ url_for(rota_os, folio=folio, de=de or None) }}" data-tentar-link>Tentar novamente</a></p>
+  <p class="eg-ac-tentar"><a class="eg-ac-btn eg-ac-btn--g" href="{{ url_for(rota_os, folio=folio, de=de or None, embutido=emb) }}" data-tentar-link>Tentar novamente</a></p>
   <script>
   /* A página tenta de novo sozinha até abrir (02/12/2026, Levi, na OS 19106: "QUANDO DÁ ESSE ERRO TEM QUE SE ATUALIZAR ATÉ
      ENTRAR"). A espera cresce de 5 em 5 s até 30 s, com uns segundos de sorteio: a recusa é a cota do Fracttal da empresa
@@ -64,18 +70,19 @@
     <div class="eg-ac-esq">
       {# o Raio X da OS (Levi, 11/11/2026: "vamos chamar de 'Raio X da OS' e pode até botar a nomeação nessas páginas"): a
          mesma página para a Engenharia, a Performance e, a seguir, Garantias #}
-      <p class="eg-ac-raiox">Raio X da OS</p>
-      <div class="eg-ac-tit"><a class="eg-ac-volta" href="{{ volta_href|na_raiz }}">← {{ volta_texto }}</a>
+      {# no painel, a barra dele já diz "Raio X da OS · OS N" #}
+      {% if not embutido %}<p class="eg-ac-raiox">Raio X da OS</p>{% endif %}
+      <div class="eg-ac-tit">{% if not embutido %}<a class="eg-ac-volta" href="{{ volta_href|na_raiz }}">← {{ volta_texto }}</a>{% endif %}
         <span class="eg-ac-tag eg-ac-tag--{{ topo.cor }}">{{ topo.texto }}</span>
         <h1>{{ o.titulo or ('OS ' ~ o.os) }}</h1></div>
       {# Levi, 24/10/2026: "No título invés de OS e ativo bote o título da OS, no lugar do título da OS bote OS e ativo";
          com mais de um ativo, a conta (a lista fica no bloco Ativos) #}
       {# o nº abre o card da OS do Histórico do OS Creator por cima da página (11/11/2026, Levi: "O n° da OS lá no topo
          do raio-x deve ser clicável e já abre o card da OS"); sem JavaScript, a página da OS no OS Creator #}
-      <p class="eg-ac-titulo"><a class="eg-ac-num" href="{{ ('/os/os/' ~ o.wid)|na_raiz }}" data-os-card data-wid="{{ o.wid }}" data-folio="{{ o.os }}" data-status="{{ o.status or '' }}" title="Abrir o card da OS {{ o.os }}">OS {{ o.os }}</a> <span>{{ (o.ativos|length ~ ' ativos') if o.ativos|length > 1 else (o.ativo or o.codigo) }}</span></p>
+      <p class="eg-ac-titulo"><a class="eg-ac-num" href="{{ ('/os/os/' ~ o.wid)|na_raiz }}"{{ alvo }} data-os-card data-wid="{{ o.wid }}" data-folio="{{ o.os }}" data-status="{{ o.status or '' }}" title="Abrir o card da OS {{ o.os }}">OS {{ o.os }}</a> <span>{{ (o.ativos|length ~ ' ativos') if o.ativos|length > 1 else (o.ativo or o.codigo) }}</span></p>
       <p class="eg-ac-sub">{{ topo.local }}{% if o.tipo %} · <b>{{ o.tipo }}</b>{% endif %}{% if o.status %} · {{ o.status }} no Fracttal{% endif %}</p>
     </div>
-    <div class="eg-ac-acoes">{% if ch_ok and chamado.demandas and not chamado.demandas.falta and not chamado.demandas.erro %}<button type="button" class="eg-ac-btn eg-ac-btn--o" data-dm-ch-abrir{% if not chamado.demandas.tem_login %} disabled title="Para pedir, entre com a sua conta da Grid"{% endif %}>Nova demanda</button>{% endif %}{% if ch_ok and (chamado.aberto or chamado.em_verificacao) %}<button type="button" class="eg-ac-btn eg-ac-btn--o eg-ac-btn--perigo" data-ch-finalizar title="{% if chamado.em_verificacao %}A OS {{ o.os }} está em verificação no Fracttal: aprova e conclui{% else %}Encerra a atividade e conclui a OS {{ o.os }} no Fracttal{% endif %}">Finalizar chamado</button>{% endif %}<a class="eg-ac-btn eg-ac-btn--o" href="{{ solicitar_url|na_raiz }}" title="A Nova solicitação com o ativo desta OS e ela como OS pai">Solicitar OS</a><a class="eg-ac-btn eg-ac-btn--o" href="{{ criar_url|na_raiz }}" title="O Criar OS do zero com o ativo desta OS, ela como OS pai e as subtarefas Descreva a atividade realizada e Ficou alguma pendência">Criar OS</a></div>
+    <div class="eg-ac-acoes">{% if ch_ok and chamado.demandas and not chamado.demandas.falta and not chamado.demandas.erro %}<button type="button" class="eg-ac-btn eg-ac-btn--o" data-dm-ch-abrir{% if not chamado.demandas.tem_login %} disabled title="Para pedir, entre com a sua conta da Grid"{% endif %}>Nova demanda</button>{% endif %}{% if ch_ok and (chamado.aberto or chamado.em_verificacao) %}<button type="button" class="eg-ac-btn eg-ac-btn--o eg-ac-btn--perigo" data-ch-finalizar title="{% if chamado.em_verificacao %}A OS {{ o.os }} está em verificação no Fracttal: aprova e conclui{% else %}Encerra a atividade e conclui a OS {{ o.os }} no Fracttal{% endif %}">Finalizar chamado</button>{% endif %}<a class="eg-ac-btn eg-ac-btn--o" href="{{ solicitar_url|na_raiz }}"{{ alvo }} title="A Nova solicitação com o ativo desta OS e ela como OS pai">Solicitar OS</a><a class="eg-ac-btn eg-ac-btn--o" href="{{ criar_url|na_raiz }}"{{ alvo }} title="O Criar OS do zero com o ativo desta OS, ela como OS pai e as subtarefas Descreva a atividade realizada e Ficou alguma pendência">Criar OS</a></div>
   </div>
   {% if ch_ok %}<p class="eg-os-msg" data-ch-msg-topo role="status" hidden></p>{% endif %}
   {% if msg_ok %}<p class="eg-os-aviso eg-os-aviso--ok" role="status">{{ msg_ok }}</p>{% endif %}
@@ -108,15 +115,15 @@
         <dl class="eg-ac-dados"><dt>Usina</dt><dd>{{ cs.usina }}</dd>
           <dt>Estado do caso</dt><dd>{{ cs.situacao }}</dd>
           <dt>Diagnóstico</dt><dd>{{ cs.diagnostico or '—' }}</dd></dl>
-        <p class="eg-dica"><a href="{{ url_for('torre_performance.etm', caso=cs.caso_id) }}">Abrir o caso</a> no quadro das ETMs.</p>
+        <p class="eg-dica"><a href="{{ url_for('torre_performance.etm', caso=cs.caso_id) }}"{{ alvo }}>Abrir o caso</a> no quadro das ETMs.</p>
         {% elif cs.estado == 'antes' %}
         {# a OS de antes da virada (só no ciclo 0): não é do caso, que a página diria dela (M5 da revisão final) #}
         <p class="eg-vazio-l">Esta OS é de antes dos casos e não entra em nenhum. O caso da usina está em
           {{ cs.situacao }}.</p>
-        <p class="eg-dica"><a href="{{ url_for('torre_performance.etm', caso=cs.caso_id) }}">Abrir o caso</a> da usina no quadro das ETMs.</p>
+        <p class="eg-dica"><a href="{{ url_for('torre_performance.etm', caso=cs.caso_id) }}"{{ alvo }}>Abrir o caso</a> da usina no quadro das ETMs.</p>
         {% elif cs.estado == 'sem' %}
         <p class="eg-vazio-l">Esta OS ainda não está num caso.</p>
-        <p class="eg-dica"><a href="{{ url_for('torre_performance.etm') }}">Abrir as ETMs</a></p>
+        <p class="eg-dica"><a href="{{ url_for('torre_performance.etm') }}"{{ alvo }}>Abrir as ETMs</a></p>
         {% else %}
         <p class="eg-acomp-aviso" role="status">O caso não respondeu agora (a leitura do Fracttal, o livro dos casos ou o cadastro). Recarregue em instantes para ver o caso; o restante da página não depende dele.</p>
         {% endif %}
@@ -128,7 +135,7 @@
         <div class="eg-bloco-h"><h2>Status e prioridade</h2></div>
         {% if pode %}
         <form class="eg-ac-form" method="post" action="{{ url_for('torre_engenharia.equipe_os_classificar', folio=o.os) }}">
-          {% if de %}<input type="hidden" name="de" value="{{ de }}">{% endif %}
+          {% if de %}<input type="hidden" name="de" value="{{ de }}">{% endif %}{% if embutido %}<input type="hidden" name="embutido" value="1">{% endif %}
           <label><span class="eg-ac-lbl">Status</span>
             <select class="eg-ac-campo" name="status_id">{% if not est.status_id %}<option value="">Escolha o status</option>{% endif %}
               {% for i, n in status %}<option value="{{ i }}"{% if i == est.status_id %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
@@ -150,7 +157,7 @@
              dígitos, dentro dele terá um subtexto de 'Incluir OS'"): a OS digitada entra na cadeia desta OS, com o nome
              "OS incluída", que se troca no Renomear (engenharia/cadeia_os.py) #}
           {% if pode and not erro_cadeia %}<form class="eg-cadeia-incluir" method="post" action="{{ url_for('torre_engenharia.equipe_os_cadeia', folio=o.os) }}">
-            <input type="hidden" name="acao" value="incluir"><input type="hidden" name="rota" value="{{ rota_os }}"><input type="hidden" name="de" value="{{ de }}">
+            <input type="hidden" name="acao" value="incluir"><input type="hidden" name="rota" value="{{ rota_os }}"><input type="hidden" name="de" value="{{ de }}">{% if embutido %}<input type="hidden" name="embutido" value="1">{% endif %}
             <input class="eg-cadeia-num" name="os" inputmode="numeric" pattern="[0-9]{1,6}" maxlength="6" placeholder="Incluir OS" aria-label="Incluir OS na cadeia: o nº, até 6 dígitos" required autocomplete="off">
             <button type="submit" class="eg-ac-btn eg-ac-btn--o">Incluir</button>
           </form>{% endif %}</div>
@@ -162,14 +169,14 @@
         {% if ch_ok %}{% if chamado.c.os_campo %}{% set _ = antes.append(('OS de campo', chamado.c.os_campo)) %}{% endif %}
         {% if chamado.c.inspecao %}{% set _ = antes.append(('Inspeção · fotos e vídeos', chamado.c.inspecao)) %}{% endif %}{% endif %}
         <ol class="eg-cadeia">
-          {% for rot, f in antes %}<li><span class="i">{{ loop.index }}</span><span class="t">{{ rot }}</span><a href="{{ url_for(rota_os, folio=f, de=de or None) }}">{{ f }}</a>{{ seta_pdf(f) }}</li>{% endfor %}
-          <li class="aqui"><span class="i">{{ antes|length + 1 }}</span><span class="t">{{ 'Acompanhamento' if ch_ok else 'OS da engenharia' }}</span><a href="{{ url_for(rota_os, folio=o.os, de=de or None) }}">{{ o.os }}</a>{{ seta_pdf(o.os, o.wid) }}</li>
-          {% for f in filhas %}<li><span class="i">{{ antes|length + loop.index + 1 }}</span><span class="t">OS de campo{% if f.coluna in ('concluida', 'cancelada') %} · {{ ROT.get(f.coluna) }}{% endif %}</span><a href="{{ url_for('torre_engenharia.equipe_os', folio=f.os) }}">{{ f.os }}</a>{{ seta_pdf(f.os, f.wid) }}</li>{% endfor %}
-          {% for x in incluidas %}<li class="incluida"><span class="i">{{ antes|length + filhas|length + loop.index + 1 }}</span><span class="t">{{ x.rotulo }}</span><a href="{{ url_for(rota_os, folio=x.folio, de=de or None) }}">{{ x.folio }}</a>{{ seta_pdf(x.folio, x.incluida_id or '') }}
+          {% for rot, f in antes %}<li><span class="i">{{ loop.index }}</span><span class="t">{{ rot }}</span><a href="{{ url_for(rota_os, folio=f, de=de or None, embutido=emb) }}">{{ f }}</a>{{ seta_pdf(f) }}</li>{% endfor %}
+          <li class="aqui"><span class="i">{{ antes|length + 1 }}</span><span class="t">{{ 'Acompanhamento' if ch_ok else 'OS da engenharia' }}</span><a href="{{ url_for(rota_os, folio=o.os, de=de or None, embutido=emb) }}">{{ o.os }}</a>{{ seta_pdf(o.os, o.wid) }}</li>
+          {% for f in filhas %}<li><span class="i">{{ antes|length + loop.index + 1 }}</span><span class="t">OS de campo{% if f.coluna in ('concluida', 'cancelada') %} · {{ ROT.get(f.coluna) }}{% endif %}</span><a href="{{ url_for('torre_engenharia.equipe_os', folio=f.os, embutido=emb) }}">{{ f.os }}</a>{{ seta_pdf(f.os, f.wid) }}</li>{% endfor %}
+          {% for x in incluidas %}<li class="incluida"><span class="i">{{ antes|length + filhas|length + loop.index + 1 }}</span><span class="t">{{ x.rotulo }}</span><a href="{{ url_for(rota_os, folio=x.folio, de=de or None, embutido=emb) }}">{{ x.folio }}</a>{{ seta_pdf(x.folio, x.incluida_id or '') }}
             {% if pode and not erro_cadeia %}<details class="eg-cadeia-mudar"><summary>Renomear</summary>
-              <form method="post" action="{{ url_for('torre_engenharia.equipe_os_cadeia', folio=o.os) }}"><input type="hidden" name="acao" value="renomear"><input type="hidden" name="id" value="{{ x.id }}"><input type="hidden" name="rota" value="{{ rota_os }}"><input type="hidden" name="de" value="{{ de }}">
+              <form method="post" action="{{ url_for('torre_engenharia.equipe_os_cadeia', folio=o.os) }}"><input type="hidden" name="acao" value="renomear"><input type="hidden" name="id" value="{{ x.id }}"><input type="hidden" name="rota" value="{{ rota_os }}"><input type="hidden" name="de" value="{{ de }}">{% if embutido %}<input type="hidden" name="embutido" value="1">{% endif %}
                 <input name="rotulo" value="{{ x.rotulo }}" maxlength="60" required aria-label="Nome da OS {{ x.folio }} na cadeia"><button type="submit" class="eg-ac-btn eg-ac-btn--o">Salvar</button></form>
-              <form method="post" action="{{ url_for('torre_engenharia.equipe_os_cadeia', folio=o.os) }}"><input type="hidden" name="acao" value="tirar"><input type="hidden" name="id" value="{{ x.id }}"><input type="hidden" name="rota" value="{{ rota_os }}"><input type="hidden" name="de" value="{{ de }}">
+              <form method="post" action="{{ url_for('torre_engenharia.equipe_os_cadeia', folio=o.os) }}"><input type="hidden" name="acao" value="tirar"><input type="hidden" name="id" value="{{ x.id }}"><input type="hidden" name="rota" value="{{ rota_os }}"><input type="hidden" name="de" value="{{ de }}">{% if embutido %}<input type="hidden" name="embutido" value="1">{% endif %}
                 <button type="submit" class="eg-cadeia-tirar">Tirar da cadeia</button></form>
             </details>{% endif %}</li>{% endfor %}
         </ol>

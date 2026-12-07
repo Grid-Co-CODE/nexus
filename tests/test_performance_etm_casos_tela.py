@@ -200,8 +200,9 @@ def test_os_dados_da_pagina_e_o_caso_pela_url(tela, cliente):
     _semear()
     d = _json(_html(cliente), "etm-dados")
     assert set(d) == {"pode", "pessoa", "caso", "casos"} and d["caso"] == ""
-    assert d["casos"][_cid(21)] == {"usina": "Usina Eta", "estado": "sug"}
-    assert d["casos"][_cid(51)] == {"usina": "Usina Lambda", "estado": "des"} and len(d["casos"]) == 11
+    # `os`: a OS do cartão, a do Raio X que abre ao lado da gaveta no clique (rodada 4); "" = Sem OS
+    assert d["casos"][_cid(21)] == {"usina": "Usina Eta", "estado": "sug", "os": ""}
+    assert d["casos"][_cid(51)] == {"usina": "Usina Lambda", "estado": "des", "os": ""} and len(d["casos"]) == 11
     assert _json(_html(cliente, query_string={"caso": _cid(21)}), "etm-dados")["caso"] == _cid(21)
     assert _json(_html(cliente, query_string={"caso": "nao-existe"}), "etm-dados")["caso"] == ""
 
@@ -340,7 +341,8 @@ def test_o_topo_so_com_o_que_pede_acao_ao_lado_do_titulo(tela, cliente):
 def test_o_css_da_rodada_3():
     """O que o HTML não prova: a usina corta com reticências e o "· OS N" nunca some; o cartão sem cliente mantém a
     altura das outras linhas (as linhas do cartão do Quadro têm altura fixa, `pcm.css`); os selos quebram para baixo do
-    título na tela estreita; o "Abrir a OS" do menu tem o desenho dos itens do menu; o parecer saiu do CSS."""
+    título na tela estreita; o "Abrir a OS" do menu tem o desenho dos itens do menu (o menu foi para as linhas de OS da
+    linha do tempo na rodada 4); o parecer saiu do CSS."""
     css = (RAIZ / "nexus" / "static" / "etm.css").read_text(encoding="utf-8").replace("\r\n", "\n")
 
     def regra(sel):
@@ -351,7 +353,7 @@ def test_o_css_da_rodada_3():
     assert "flex:none" in regra(".q-cartao .e-c-id~.q-st")          # o selo do sinal não encolhe: a usina corta antes
     assert "grid-template-rows:16px 14px 28px 15px" in regra(".q-cartao.e-sem-cli")
     assert "flex-wrap:wrap" in regra(".e-selos")
-    assert ".e-os-lista a," in css and "grid-row:1 / span 2" in regra(".e-os--sem-acoes .e-os-num")
+    assert ".e-os-lista a," in css
     assert ".e-parecer" not in css
     # no celular a coluna do PCM (196 px) deixava "Usin…" no cartão: a do quadro da ETM fica mais larga ali
     cel = css.split("@media (max-width:480px){.q-quadro{", 1)[1].split("}", 1)[0]

@@ -396,6 +396,22 @@ def _bloco(passos: list[dict], textos: dict, hoje: date, agora: datetime, diagno
     return out
 
 
+def _linhas_que_faltam(c, inicio: datetime, blocos: dict, oss: dict, hoje: date, agora: datetime) -> None:
+    """A OS pai do ciclo corrente sem NENHUMA linha no ciclo nem no Histórico no Fracttal ganha uma no ciclo (rodada 4,
+    Levi, 06/12/2026): as ações da OS (Concluir, Criar OS filha, Desligar) moram nos três pontos da linha dela, e a lista
+    "OS do caso", que as tinha, virou o Fluxo da OS. É a OS ligada à mão ainda aberta (a dobra só traz a conclusão da
+    ligada) ou a que concluiu antes do 1º passo do caso (a corretiva do inversor ligada depois). A linha fica na hora em
+    que ela foi ligada ao ciclo; sem esse passo, no começo do ciclo. O resto (título, status, fio) é o da cópia, como em
+    toda linha de OS."""
+    tem = {x["os"] for n in (0, c.n) for _q, _o, x in blocos.get(n) or [] if x.get("tipo") == "os"}
+    for f in c.pais:
+        if not f or f in tem:
+            continue
+        q = next((p["quando"] for p in c.passos if p["tipo"] == "os_ligada" and str(p.get("os") or "") == f), None) or inicio
+        passo = {"quando": q, "ordem": -1, "tipo": "no_ciclo", "os": f, "pai": "", "linha": {}}
+        blocos[c.n].append((q, -1, _linha_da_os(f, [passo], oss, hoje, agora)))
+
+
 def _de_fora(f: dict, hoje: date) -> list[dict]:
     """Os itens das fontes como passos (sem hora não há lugar no ciclo: não se inventa)."""
     out = []
@@ -430,8 +446,9 @@ def montar(caso, fontes: dict, textos: dict, hoje: date | None = None, diagnosti
     "fim_em", "fim_tipo" ("concluida", "cancelada", "aberta" ou ""), "duracao", "fio" (a frase inteira)}` além dos
     campos de sempre. Os passos da virada (origem "migracao") não entram (Levi, 05/12/2026). Os passos do caso ficam no
     ciclo em que a dobra os pôs; os de fora entram no ciclo cujo 1º passo veio antes deles (o que é de antes do 1º ciclo
-    vai ao ciclo 0). `diagnosticos`: o catálogo do retrato ({id: nome}); sem ele, os 4 do app de ETM. `oss`: as OS do
-    retrato (folio → a OS); `agora`: a hora da idade da OS aberta."""
+    vai ao ciclo 0). A OS pai do ciclo corrente sem linha nenhuma ganha uma no ciclo (`_linhas_que_faltam`): é onde
+    moram as ações dela. `diagnosticos`: o catálogo do retrato ({id: nome}); sem ele, os 4 do app de ETM. `oss`: as OS
+    do retrato (folio → a OS); `agora`: a hora da idade da OS aberta."""
     from .diagnosticos import catalogo
     agora = agora or datetime.now(BRT)
     if agora.tzinfo is None:          # sem fuso é Brasília, a régua das horas sem fuso do Fracttal (revisão da rodada 3)
@@ -447,6 +464,8 @@ def montar(caso, fontes: dict, textos: dict, hoje: date | None = None, diagnosti
         q = x.pop("_q")
         n = next((c.n for c, ini in zip(reversed(caso.ciclos), reversed(inicios)) if ini <= q), 0)
         blocos[n].append((q, 10 ** 9 + i, x))         # o de fora, no mesmo minuto, depois do passo do caso
+    if caso.ciclos:
+        _linhas_que_faltam(caso.ciclos[-1], inicios[-1], blocos, oss, hoje, agora)
 
     def em_ordem(n):
         return [x for _q, _o, x in sorted(blocos[n], key=lambda t: (t[0], t[1]), reverse=True)]

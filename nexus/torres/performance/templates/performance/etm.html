@@ -260,27 +260,56 @@
    lista-sugestoes guarda a lista pelo id). #}
 <script type="application/json" id="etm-l-vazia">[]</script>
 <script type="application/json" id="etm-usinas">{{ usinas_apontar|tojson }}</script>
-<dialog class="q-det" id="q-det" aria-labelledby="q-det-titulo">
+<dialog class="q-det e-det" id="q-det" aria-labelledby="q-det-titulo">
+  {# O Raio X da OS à esquerda da gaveta (rodada 4, Levi, 06/12/2026: "Além de abrir essa barra lateral, abrisse no lado
+     esquerdo o raio-x da OS. E aí eu posso fechar ou não [...] Vai preencher o restante da tela inteira mesmo, sobrepondo
+     tudo!"). Mora DENTRO da gaveta: a gaveta abre com showModal, e o que fica fora dela fica inerte embaixo do fundo. Preso
+     à janela (position:fixed), ocupa do canto esquerdo até a borda da gaveta. A moldura (a página da OS com
+     `?embutido=1`) nasce no clique, pelo etm-casos.js: nada de ler a OS no Fracttal antes de o painel abrir (200 pedidos
+     por minuto para a empresa inteira). Só em tela larga (`RAIOX_MIN` no JS); na estreita, o "Abrir a OS" vai à página #}
+  <div class="e-raiox" id="e-raiox" data-raiox hidden role="region" aria-labelledby="e-raiox-t">
+    <div class="e-raiox-barra">
+      <b class="e-raiox-t" id="e-raiox-t" data-raiox-titulo>Raio X da OS</b>
+      <a class="pcm-link e-raiox-cheio" data-raiox-cheio href="#">Abrir em tela cheia</a>
+      <button type="button" class="e-raiox-x" data-raiox-fechar aria-label="Fechar o Raio X da OS" title="Fechar o Raio X da OS"><i class="ph ph-x" aria-hidden="true"></i></button>
+    </div>
+    <div class="e-raiox-corpo" data-raiox-corpo><p class="e-raiox-lendo">Lendo a OS no Fracttal…</p></div>
+  </div><!-- /raiox -->
+  {# a coluna da gaveta: o conteúdo rola e a caixa do comentário fica presa no pé (rodada 4, Levi, 06/12/2026: "Quero que
+     o comentário fique fixo na parte de baixo [...] ao rolar, só rola as informações, mas o comentário ainda fica fixo") #}
+  <div class="e-det-coluna">
   <div class="q-det-corpo">
     <div class="q-det-acoes"><button type="button" data-det-fechar aria-label="Fechar o caso"><i class="ph ph-x" aria-hidden="true"></i></button></div>
     <div data-det-corpo></div>
-    {# Levi, 05/12/2026: onde a linha do tempo está fica claro (o título, a caixa do comentário e, logo abaixo, os blocos).
-       Só o comentário, sempre no caso (Levi, 06/12/2026: "o 'Comentar em' não importa [...] Deixe só comentário mesmo"):
-       o campo mostrava "O caso (sem OS)" preenchido e parecia a opção única #}
     <section class="e-g-linha-tempo" data-det-linha hidden>
       <h3>Linha do tempo</h3>
-      <div class="e-comentar" data-det-comentar hidden>
-        <label class="e-campo"><span>Comentário</span>
-          <textarea class="gc-campo" id="e-com-txt" rows="3" maxlength="2000" aria-describedby="e-com-ajuda" placeholder="O que você viu ou fez no caso"></textarea></label>
-        <p class="e-msg" id="e-com-msg" role="status" hidden></p>
-        <div class="e-comentar-pe">
-          <p class="e-ajuda" id="e-com-ajuda">O comentário entra no topo da linha do tempo.</p>
-          <button class="gc-btn gc-btn--primario" type="button" id="e-com-ok">Comentar</button>
-        </div>
-      </div>
       <p class="pcm-conta e-nota" data-det-erros role="status" hidden></p>
       <div data-det-tl></div>
     </section>
+    {# o Concluir no Fracttal da OS pai aberta (as tarefas lidas na sessão da pessoa, /os/_nexus/etm/os/<wid>/concluir; a
+       data fim de cada uma e o comentário). Desde a rodada 4 não é janela por cima: o etm-casos.js o leva para logo
+       abaixo da linha de OS que o chamou (o "Concluir no Fracttal" dos três pontos dela) e o traz de volta para cá #}
+    <div class="e-conc" id="j-concluir" role="group" aria-labelledby="j-concluir-t" hidden>
+      <h4 class="e-conc-titulo" id="j-concluir-t">Concluir no Fracttal</h4>
+      <p class="e-jan-d" data-j-desc></p>
+      <div data-j-tarefas></div>
+      <label class="e-campo"><span>Comentário (vai para a linha do tempo)</span>
+        <textarea class="gc-campo" id="j-concluir-txt" rows="3" maxlength="2000" placeholder="O que foi feito na ETM"></textarea></label>
+      <p class="e-msg e-msg--ruim" data-j-msg role="alert" hidden></p>
+      <div class="e-jan-pe"><a class="pcm-link" data-j-abrir-os href="#">Abrir a OS</a><button class="gc-btn gc-btn--fantasma" type="button" data-conc-cancelar>Cancelar</button><button class="gc-btn gc-btn--primario" type="button" id="j-concluir-ok" disabled>Concluir no Fracttal</button></div>
+    </div>
+  </div><!-- /rola -->
+  {# só o campo e o botão (rodada 3: só o comentário, sempre no caso; Levi, 06/12/2026: "Deixe só comentário mesmo"). O
+     campo cresce até umas 4 linhas e depois rola por dentro; quem não pode comentar não vê a caixa #}
+  <div class="e-comentar e-com-pe" data-det-comentar hidden>
+    <p class="e-msg" id="e-com-msg" role="status" hidden></p>
+    <div class="e-com-linha">
+      <label class="e-so-leitor" for="e-com-txt">Comentário</label>
+      <textarea class="gc-campo" id="e-com-txt" rows="1" maxlength="2000" aria-describedby="e-com-ajuda" placeholder="O que você viu ou fez no caso"></textarea>
+      <button class="gc-btn gc-btn--primario" type="button" id="e-com-ok">Comentar</button>
+    </div>
+    <p class="e-so-leitor" id="e-com-ajuda">O comentário entra no topo da linha do tempo.</p>
+  </div>
   </div>
 </dialog>
 
@@ -333,18 +362,6 @@
     <input class="gc-campo" id="j-campo-texto" autocomplete="off"></label>
   <p class="e-msg e-msg--ruim" data-j-msg role="alert" hidden></p>
   <div class="e-jan-pe"><button class="gc-btn gc-btn--fantasma" type="button" data-j-fechar>Cancelar</button><button class="gc-btn gc-btn--primario" type="button" id="j-campo-ok">Salvar</button></div>
-</dialog>
-
-{# o Concluir no Fracttal da OS pai aberta: as tarefas lidas na sessão da pessoa (/os/_nexus/etm/os/<wid>/concluir), a data
-   fim de cada uma e o comentário #}
-<dialog class="e-jan e-jan--larga" id="j-concluir" aria-labelledby="j-concluir-t">
-  <h2 id="j-concluir-t">Concluir no Fracttal</h2>
-  <p class="e-jan-d" data-j-desc></p>
-  <div data-j-tarefas></div>
-  <label class="e-campo"><span>Comentário (vai para a linha do tempo)</span>
-    <textarea class="gc-campo" id="j-concluir-txt" rows="3" maxlength="2000" placeholder="O que foi feito na ETM"></textarea></label>
-  <p class="e-msg e-msg--ruim" data-j-msg role="alert" hidden></p>
-  <div class="e-jan-pe"><a class="pcm-link" data-j-abrir-os href="#">Abrir a OS</a><button class="gc-btn gc-btn--fantasma" type="button" data-j-fechar>Cancelar</button><button class="gc-btn gc-btn--primario" type="button" id="j-concluir-ok" disabled>Concluir no Fracttal</button></div>
 </dialog>
 
 {# a Nova demanda da usina (25/11/2026, Levi: "poder criar demanda [...] alguém da performance poder passar para outra

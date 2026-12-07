@@ -403,9 +403,9 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
 
 - **A gaveta** é a `q-det` do Quadro: `GET /t/performance/etm/caso/<id>` devolve o JSON (`vista.gaveta`): as etiquetas,
   os `q-fatos` (Estado, ETM, OS, Responsável, Aberto há / Resolvido em; o conteúdo no meio da célula, na horizontal e
-  na vertical, `e-fatos`, Levi 05/12/2026), as ações que ESTA pessoa pode NESTE estado, o problema, "OS do caso" (as pai
-  com as filhas embaixo, o status do Fracttal, o menu de três pontos com o "Abrir a OS" e, na pai aberta, o Concluir
-  no Fracttal), a caixa do comentário e a linha do tempo por ciclo.
+  na vertical, `e-fatos`, Levi 05/12/2026), as ações que ESTA pessoa pode NESTE estado, o problema, o lugar do
+  "Resumo" (`data-det-resumo`, vazio e escondido: a parte B da rodada 4, o resumo por IA, ainda não feita), o "Fluxo da
+  OS" e a linha do tempo por ciclo; a caixa do comentário fica presa no pé (rodada 4, abaixo).
 - **O problema editável** (decisão do Levi, 05/12/2026: "O problema" mostrava o título da OS, "Teste dos sensores...",
   que não é o problema): quem age no caso em andamento (Sugerido, Aberto, Em tratamento, Em conferência; a ação
   `problema`) tem o lápis (`ph-pencil-simple`) ao lado do título; ele abre um campo de uma linha (até 120 caracteres,
@@ -417,30 +417,52 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   nenhum dos dois). O campo começa no problema escrito ou apontado, nunca no título da OS. O título é "O que foi
   apontado" só quando o que aparece é o texto de quem apontou; senão, "O problema". O mesmo texto de agora é recusado
   ("O problema do caso já é esse.").
-- **A lista de OS** (Levi, 05/12/2026): três linhas por OS (o título e o status; o rótulo; as ações), com o "OS N" no
-  meio da sua coluna, na horizontal e na vertical, numa linha só (`white-space:nowrap`). Na MESMA linha do "OS pai"/"OS
-  filha", encostado à direita e em pouco contraste, "de <quem pediu> para <responsável>" (Levi: "em paralelo com esse
-  campo de OS pai, do outro lado"): o rótulo (`.e-os-sub`) é irmão do título, não fica dentro dele, e vai da coluna do
-  título até o fim, por baixo do status e dos três pontos (o `margin-right:-32px` na pai com menu: o de/para da pai e o
-  da filha acabam no mesmo ponto). Dentro do título ele parava no meio, e na filha caía para baixo e quebrava em duas.
-  Sem caber, o de/para quebra para baixo alinhado à direita, sem reticências (`vista._de_para`: quem pediu é
-  o `solicitante`, o `requested_by`, e sem ele o `criado_por`; o responsável é o `responsavel` da cópia de ETM e, nas
-  filhas e ligadas, o `pessoa` do `_cartao`; o lado que falta não aparece, sem os dois nada). **O menu de três pontos**
-  (`ph-dots-three-vertical`) fica no canto de cima de TODA OS, pai e filha (Levi, 06/12/2026: "Bote 'Abrir OS' [...]
-  nos três pontos"): **"Abrir a OS"** para todos que veem a gaveta (o mesmo destino e a mesma aba do link que saiu da
-  linha, a página da OS de ETM) e, só na pai e para quem pode desligar, **"Desligar do caso"** (que saiu da linha em
-  05/12/2026). Aparece ao passar o mouse e no foco do teclado, e sempre na tela de toque (`@media (hover:none)`); é o
-  padrão disclosure (botão com `aria-label` e `aria-expanded`; abrir põe o foco no 1º item), fecha com Esc (o foco
-  volta ao botão e a gaveta fica aberta) e com o clique fora. Na linha da OS ficam só o **Concluir no Fracttal** e o
-  **Criar OS filha** (da pai aberta, para quem age); a OS sem nenhum dos dois não leva a linha das ações
-  (`e-os--sem-acoes`: duas linhas, o nº no meio delas, sem o vão da 3ª vazia).
+- **O Fluxo da OS** (rodada 4, Levi, 06/12/2026; era a lista "OS do caso", com rótulo pai/filha, de/para, botões e
+  menu em cada OS): o título "Fluxo da OS · N" (N = as pai do ciclo) é um botão que recolhe e abre a lista
+  (`aria-expanded`, aberto por padrão; recolhido fica lembrado no `localStorage` `etm-casos-fluxo`). Os cartões ficam
+  na vertical, um nível de superfície (só a borda), da pai mais antiga para a mais nova (`vista.gaveta` → `fluxo`: pela
+  `criada`, a sem data no fim, e o nº no empate), ligados por um traço com seta; as filhas de cada pai embaixo dela,
+  presas por uma linha. O cartão tem só o "OS N" (mono), o selo do status (`EtmCasos.tomDaOs`) e o título numa linha
+  com reticências (o `title` tem "OS N · título · status" inteiros). Sem rótulo, sem de/para, sem botão e sem menu: o
+  cartão inteiro é o link da página da OS (e abre o Raio X ao lado, abaixo). O de/para (`vista._de_para`) segue no
+  JSON, mas a gaveta não o mostra mais. Sem OS no ciclo: "Nenhuma OS no ciclo.". O botão "Raio X da OS" do cabeçalho
+  do Fluxo só aparece com o painel fechado, numa tela larga e com uma OS para mostrar.
+- **O menu de três pontos mora na linha da OS da linha do tempo** (rodada 4; antes ficava em cada OS da lista):
+  `vista.pendurar_menus` põe em cada linha `tipo` "os" o `menu` e o `url_os`, pela regra do `vista.menu_da_os`:
+  **"Abrir a OS"** em TODA linha, para todos que veem a gaveta (a página da OS de ETM, na mesma aba; na tela larga
+  abre o Raio X ao lado). As outras, SÓ na linha de uma OS pai do ciclo corrente (as `g.oss`) que esteja no bloco do
+  ciclo corrente ou no "Histórico no Fracttal": **"Concluir no Fracttal"** (a pai aberta com `wid`, quem age; o
+  formulário abre logo abaixo da linha que chamou, `data-conc-lugar`), **"Criar OS filha"** (quem age, nos estados
+  Aberto, Em tratamento e Em conferência, com a OS aberta OU Concluída, nunca a Cancelada nem a sem status lido:
+  `vista._da_filha`) e **"Desligar do caso"** (quem pode desligar). A OS de um ciclo anterior e a de fora (que não é
+  pai do ciclo) levam só o "Abrir a OS". **Decisão desta rodada**: a regra olha a OS, não só o bloco, porque o caso
+  da virada tem a pai do ciclo SÓ no Histórico (na bancada, o Alfa com a 18401): só pelo bloco ela perderia as ações.
+  A pai do ciclo sem linha nenhuma (a ligada à mão ainda aberta, a concluída antes do 1º passo) ganha uma no ciclo
+  (`linha_do_tempo._linhas_que_faltam`), na hora em que foi ligada. O botão aparece ao passar o mouse e no foco do
+  teclado, e sempre na tela de toque (`@media (hover:none)`); é o padrão disclosure (botão com `aria-label` e
+  `aria-expanded`; abrir põe o foco no 1º item), fecha com Esc (o foco volta ao botão e a gaveta fica aberta) e com o
+  clique fora. Sem lugar embaixo, abre para cima (`ladoDaListaDaOs`, `.e-os-lista--cima`): a última linha
+  fica rente ao pé do comentário, e na bancada a lista da 18401 da Alfa sumia atrás dele com só o "Abrir a OS" à vista.
+- **O Raio X da OS ao lado da gaveta** (rodada 4, Levi, 06/12/2026: "No kanban de ETM quando clico em uma OS. Além de
+  abrir essa barra lateral, abrisse no lado esquerdo o raio-x da OS. E aí eu posso fechar ou não"): o clique no cartão
+  de um caso com OS abre a gaveta e, à esquerda dela, o painel com a página da OS (`/t/performance/etm/os/<nº>?embutido=1`,
+  a pai corrente do cartão, `dados.casos[id].os`, o `os_topo` sem o "OS "); o caso "Sem OS" abre só a gaveta. O painel
+  (`#e-raiox`) é filho da `<dialog>` da gaveta, `position:fixed` da borda esquerda até a gaveta (`right:min(580px,100vw)`):
+  fora da dialog modal ele ficaria inerte. A barra fina diz "Raio X da OS · OS N", com "Abrir em tela cheia" (a página
+  da OS na mesma aba) e o X (`aria-label` "Fechar o Raio X da OS"). Fechar o painel deixa a gaveta; fechar a gaveta (X,
+  Esc, clique fora, e o Esc dentro do painel, por mensagem) fecha os dois. Quem fechou o painel não o vê abrir sozinho
+  de novo (`localStorage` `etm-casos-raiox` = "fechado"); o botão "Raio X da OS" do Fluxo reabre e devolve o abrir
+  sozinho. O clique numa OS do Fluxo ou no "Abrir a OS" do menu troca o painel (e o abre se estava fechado). **Só na
+  tela larga** (`innerWidth` ≥ 1024, `RAIOX_MIN`; abaixo cada link navega como link): a 1024 a página da OS fica com
+  444 px sem rolagem lateral (medido na bancada). A moldura nasce só ao abrir (nada pré-carregado) e trocar de OS tira
+  a anterior (o navegador para de baixar; o servidor termina a leitura que já começou). A ação da gaveta que recarrega
+  a página reabre o painel na mesma OS (`sessionStorage` `etm-casos-raiox-volta`). O modo embutido da página da OS está
+  em `nexus/torres/engenharia/CLAUDE.md`.
 - **Nada passa da largura** (Levi, 05/12/2026: o Mover para fazia rolagem para os lados): o menu do Mover abre para o
   lado em que cabe (`EtmCasos.ladoDoMenu`: à direita do botão quando cabe, senão à esquerda, e sem lugar nos dois lados
-  preso à esquerda com a largura que sobra); a barra de ações quebra linha; na tela estreita (até 480 px) o "OS N" sobe
-  para cima do título, com o status ao lado, e o título, o rótulo e as ações ganham a largura toda (a coluna do número
-  partia "└ OS 18402" em duas linhas). Conferido no Edge sem janela a 1366 e a 375 px: 0 px de rolagem lateral na
-  gaveta, com o Mover aberto; e a 1440 e a 375 px (acabamento): o de/para da pai e da filha com o mesmo topo do rótulo
-  no desktop (0 px), acabando a 12 px da borda nos dois, e "OS 18402" numa linha só. `?caso=<id>` na tela abre a gaveta ao carregar (é o
+  preso à esquerda com a largura que sobra); a barra de ações quebra linha. Conferido no Edge sem janela a 1440 e a 375
+  px (rodada 4): 0 px de rolagem lateral na gaveta e na página, com o Fluxo, o menu aberto e o Concluir na linha.
+  `?caso=<id>` na tela abre a gaveta ao carregar (é o
   link "Abrir o caso" da página da OS). `?linha=0` devolve sem a linha do tempo: o arrastar que abre a janela do
   Confirmar ou do Resolver só precisa do caso e não paga as quatro fontes. A gaveta não lê o Fracttal.
 - **As ações** (`POST` no mesmo endereço, JSON `{"acao", ...}`, `acoes.executar`): `confirmar` (modo `abrir`, `ligar`
@@ -454,10 +476,15 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   4.2; I2/R27 da revisão final, regra em `nexus/performance/CLAUDE.md`, "A dobra"). A OS do Ligar é conferida no Fracttal antes da trava (um pedido do
   clique; a que já está numa cópia não gasta pedido).
 - **As janelas** (`etm.html`, uma `<dialog>` cada): Confirmar, Resolver, Apontar problema, o campo único (Ligar outra OS,
-  a ETM, Diagnóstico, Reabrir), Concluir no Fracttal e Nova demanda. O Mover para fica na gaveta, para quem não arrasta
+  a ETM, Diagnóstico, Reabrir) e Nova demanda. O Concluir no Fracttal deixou de ser janela na rodada 4: é um bloco
+  (`#j-concluir`, `role="group"`) que se muda para baixo da linha que o chamou, com Cancelar (e o Esc) para fechar; a
+  linha do tempo redesenhada com ele aberto o devolve ao mesmo lugar. O Mover para fica na gaveta, para quem não arrasta
   (teclado, celular). **Abrir a OS pai** e **Criar OS filha** levam ao Criar OS do OS Creator pelo `/os/_nexus/ir`
   (`vista.criar_os_url`: a ETM marcada, o `observacao` com o caso e o texto de quem apontou, e a OS pai na filha); a OS
-  nova cai no caso na próxima leitura do Fracttal.
+  nova cai no caso na próxima leitura do Fracttal. **A filha leva a data do incidente da pai** (rodada 4): o `data`
+  (`AAAA-MM-DDTHH:MM`) sai do `evento_local` da pai na cópia (`vista.data_do_incidente`); sem ele (ou fora do formato)
+  o link não leva `data` e o Tradicional abre com a hora de agora, como antes. Prova ponta a ponta:
+  `test_o_criar_os_filha_do_caso_abre_com_a_data_do_incidente_da_pai`.
 - **O diagnóstico** (Levi, 05/12/2026): o catálogo `nexus_etm_casos · dim_diagnostico_caso_etm` (os 4 do app de ETM e
   os que as pessoas adicionam; regra em `nexus/performance/CLAUDE.md`). O campo é digitável e, com o `data-novo` do
   `lista-sugestoes.js`, oferece "Adicionar «nome» como diagnóstico" para o nome que não está na lista; quem pode é quem
@@ -471,8 +498,11 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   (`acoes.DIAG_RESOLVER`, a mesma frase no `EtmCasos.dadosDoResolver`; o servidor também a diz antes da do texto). O
   diagnóstico novo ou trocado na janela grava o `diagnostico` e o `resolvido` no MESMO `gravar_com_catalogo`. Soltar o
   cartão no Resolvido abre a mesma janela, e o POST direto sem diagnóstico (caso sem um) é recusado pelo servidor.
-- **O comentário** fica entre o título "Linha do tempo" e os blocos (Ciclo N, Histórico no Fracttal), com a linha de ajuda "O
-  comentário entra no topo da linha do tempo." (Levi, 05/12/2026). **Só o comentário, sempre no caso** (a ação
+- **O comentário fica preso no pé da gaveta** (rodada 4, Levi, 06/12/2026): só o campo e o botão Comentar; só o conteúdo
+  de cima rola (`.q-det-corpo` com `flex:1; min-height:0`, o pé `.e-com-pe` fora dele). O campo começa com uma linha e
+  cresce até umas 4 (104 px) e daí rola. A ajuda "O comentário entra no topo da linha do tempo." ficou só para o leitor
+  de tela (`aria-describedby`). Quem não comenta (o administrador da senha) não vê o pé. No celular, com o teclado
+  aberto, a gaveta encolhe ao `visualViewport` (o pé fica em cima do teclado). **Só o comentário, sempre no caso** (a ação
   `comentar`, o livro dos casos), com o placeholder "O que você viu ou fez no caso" (Levi, 06/12/2026: "o 'Comentar em'
   não importa [...] Deixe só comentário mesmo"; o campo mostrava "O caso (sem OS)" preenchido e parecia a opção
   única). O "Comentar em" e o `comentar_em` do JSON saíram. A rota que comenta numa OS
@@ -559,9 +589,9 @@ class="e-tl">`), um nível de superfície, uma linha fina entre os passos.
   3: um diagnóstico criado com o nome "diagnóstico" ficava em negrito no "definiu o diagnóstico").
 - **A OS do Fracttal é UMA linha por bloco** (`tipo` "os", `linha_do_tempo._linha_da_os`): os passos do Fracttal dela no
   bloco (criada, concluída, cancelada, filha criada) viram um, na hora do PRIMEIRO deles ali. À esquerda o nº ("OS
-  11169", mono, como na lista "OS do caso"), o título, e no canto o **selo do status ATUAL** (o `status` da cópia, pelo
-  `oss` do retrato, o mesmo da lista "OS do caso": `EtmCasos.tomDaOs`, Concluída verde, Cancelada e sem leitura cinza,
-  o resto azul). A filha leva "OS filha da N" embaixo. Embaixo do título, **o fio**: a abertura numa ponta, o fim na
+  11169", mono, como no Fluxo da OS), o título, e no canto o **selo do status ATUAL** (o `status` da cópia, pelo
+  `oss` do retrato, o mesmo do Fluxo da OS: `EtmCasos.tomDaOs`, Concluída verde, Cancelada e sem leitura cinza,
+  o resto azul) e, à direita dele, os três pontos (acima). A filha leva "OS filha da N" embaixo. Embaixo do título, **o fio**: a abertura numa ponta, o fim na
   outra e a duração no meio ("13/08 14:17 ├─ 2 h ─┤ 16:21"; o fim de outro dia leva o dia, o de outro ano o ano). A OS
   aberta vai tracejada na cor do status até "hoje", com a idade no meio ("51 dias"); a cancelada vai até o cancelamento,
   em cinza. A duração: minutos abaixo de 1 h ("2 min"; "menos de 1 min"), horas arredondadas abaixo de 1 dia ("3 h";
@@ -584,7 +614,8 @@ class="e-tl">`), um nível de superfície, uma linha fina entre os passos.
 
 ### O Concluir no Fracttal
 
-Na gaveta, ao lado de cada OS pai aberta no Fracttal (com `wid`, só para quem age). A rota é
+Nos três pontos da linha da OS pai aberta no Fracttal do ciclo corrente (com `wid`, só para quem age); o formulário
+abre logo abaixo dessa linha (rodada 4). A rota é
 `nexus/torres/oscreator/etm_concluir.py` (`/os/_nexus/etm/os/<wid>/concluir`, no blueprint da ponte), com as funções do
 card do OS Creator (`registrar_execucao`, `concluir_os_checado`): lê as tarefas na sessão do Fracttal da pessoa e pede a
 data fim de cada uma (o início: o da tarefa; sem ele, o 1º comentário da OS no Nexus; sem comentário, a criação da OS;
@@ -673,6 +704,7 @@ tests/test_performance_etm_casos_mover.py tests/test_performance_etm_casos_filha
 tests/test_performance_etm_casos_acoes.py tests/test_performance_etm_casos_virada.py
 tests/test_performance_etm_casos_vista.py tests/test_performance_etm_casos_tela.py
 tests/test_performance_etm_casos_gaveta.py tests/test_performance_etm_casos_pagina_os.py
+tests/test_performance_etm_casos_rodada4.py
 tests/test_performance_etm_casos_diagnosticos.py tests/test_performance_etm_casos_problema.py tests/test_performance_etm.py
 tests/test_performance_etm_comentario_avulso_26_11.py tests/test_performance_etm_conferencia_25_11.py
 tests/test_performance_etm_pasta_03_12.py tests/test_oscreator_tradicional_observacao_etm.py

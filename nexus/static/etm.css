@@ -133,64 +133,66 @@ a.e-selo:hover,button.e-selo:hover{box-shadow:inset 0 0 0 1px currentColor}
 .e-mover-menu button:hover,.e-mover-menu button:focus-visible{background:var(--superficie-2);outline:none}
 .e-mover-menu small{color:var(--mudo);font-size:11.5px}
 .e-mover-menu--dir{left:auto;right:0}
-/* as OS do caso: a pai e, embaixo dela, as filhas */
-.e-os-arvore{list-style:none;margin:0;padding:0;border:1px solid var(--linha);border-radius:var(--raio-md)}
-.e-os-arvore li{position:relative;display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:6px 10px;align-items:center;
-  padding:8px 12px;border-top:1px solid var(--linha);font-size:13px}
-.e-os-arvore li.e-os--menu{padding-right:44px}
-.e-os-arvore li:first-child{border-top:0}
-.e-os-arvore li.e-filha{padding-left:30px}
-/* as três linhas da OS, cada peça no seu lugar: o título e o status em cima; o rótulo ("OS pai" e o de/para) na linha 2,
-   da coluna do título até o fim; as ações na 3 (acabamento da rodada 2, 05/12/2026) */
-/* o nº da OS no meio da coluna dele, na horizontal e na vertical, nas três linhas, numa linha só (05/12/2026) */
-.e-os-num{grid-row:1 / span 3;grid-column:1;align-self:center;justify-self:center;text-align:center;white-space:nowrap;
-  font:600 12.5px var(--font-mono);color:var(--tinta)}
-/* a OS sem ação na linha (a filha, a pai concluída, quem é de fora: o Abrir a OS foi para o menu, 06/12/2026) tem duas
-   linhas: o nº no meio delas, sem o vão da 3ª vazia */
-.e-os--sem-acoes .e-os-num{grid-row:1 / span 2}
-.e-filha .e-os-num::before{content:"└ ";color:var(--mudo)}
-.e-os-desc{grid-row:1;grid-column:2;color:var(--tinta-2);min-width:0;overflow-wrap:anywhere}
-.e-os-arvore li>.q-st{grid-row:1;grid-column:3}
-/* "OS pai" à esquerda e "de quem pediu para o responsável" à direita, em pouco contraste, na MESMA linha (Levi,
-   05/12/2026: "em paralelo com esse campo de OS pai, do outro lado"): a linha vai por baixo do status e, na pai com menu,
-   dos três pontos (o -32 px desfaz o padding de 44 px do menu, e o de/para da pai e o da filha acabam no mesmo ponto).
-   Sem caber, o de/para quebra para baixo alinhado à direita, sem reticências: o nome não some */
-.e-os-sub{grid-row:2;grid-column:2 / -1;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;min-width:0;
-  color:var(--mudo);font-size:11.5px}
-.e-os--menu .e-os-sub{margin-right:-32px}
-.e-os-sub>span:first-child{font-weight:600}
-.e-os-de{margin-left:auto;text-align:right;color:var(--mudo);font-weight:400;min-width:0;overflow-wrap:anywhere}
-/* o menu de três pontos de toda OS (o Desligar do caso na pai, 05/12/2026; o Abrir a OS em todas, 06/12/2026): no canto
-   de cima, aparece ao passar o mouse e no foco do teclado; na tela de toque (sem hover), sempre */
-.e-os-menu{position:absolute;top:6px;right:8px}
+/* o Fluxo da OS (rodada 4, Levi, 06/12/2026: "quero que seja recolhível, e que se chame de fluxo da OS [...] estilo de
+   card, seta, linha, e aí as informações ficariam mais simplificadas"): cada OS pai é um cartão (o nº, o selo do status e
+   o título numa linha, cortado com reticências); as filhas saem dela por uma linha; com mais de uma pai, a seta desce da
+   mais antiga para a mais nova. Só a borda, sem fundo próprio: um nível de superfície. O cartão é um link (o Raio X ao
+   lado, em tela larga; a página da OS, na estreita) */
+.e-fluxo{margin:22px 0 0}
+.e-fluxo-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;min-height:30px}
+.q-det .e-fluxo-h h3{margin:0}
+.e-fluxo-bt{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 0;border:0;border-radius:6px;background:transparent;
+  color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
+.e-fluxo-bt:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.e-fluxo-bt i{font-size:13px;color:var(--mudo);transition:transform .15s}
+.e-fluxo-bt[aria-expanded="false"] i{transform:rotate(-90deg)}
+@media (prefers-reduced-motion:reduce){.e-fluxo-bt i{transition:none}}
+.e-fluxo-lista{list-style:none;margin:0;padding:0;display:grid;gap:22px}
+.e-fluxo-pai{position:relative}
+/* a seta entre uma pai e a seguinte (a mais nova embaixo): a haste e a ponta, na cor da linha */
+.e-fluxo-pai+.e-fluxo-pai::before{content:"";position:absolute;left:30px;top:-21px;height:14px;border-left:1px solid var(--linha-forte)}
+.e-fluxo-pai+.e-fluxo-pai::after{content:"";position:absolute;left:26px;top:-8px;border:4px solid transparent;border-bottom:0;
+  border-top:6px solid var(--linha-forte)}
+.e-fluxo-os{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:4px 10px;padding:8px 12px;
+  border:1px solid var(--linha);border-radius:var(--raio-md);color:var(--tinta);text-decoration:none;font-size:13px}
+.e-fluxo-os:hover,.e-fluxo-os:focus-visible{border-color:var(--linha-forte);background:var(--superficie-2);outline:none}
+.e-fluxo-os:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+/* a OS que o Raio X ao lado mostra agora */
+.e-fluxo-os--aqui{border-color:var(--verde);box-shadow:inset 3px 0 0 var(--verde)}
+.e-fluxo-num{font:600 12.5px/20px var(--font-mono);white-space:nowrap}
+.e-fluxo-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tinta-2)}
+/* as filhas: a linha desce da pai e entra em cada uma pelo lado */
+.e-fluxo-filhas{list-style:none;margin:6px 0 0 30px;padding:0 0 0 16px;border-left:1px solid var(--linha-forte);display:grid;gap:6px}
+.e-fluxo-filhas li{position:relative}
+.e-fluxo-filhas li::before{content:"";position:absolute;left:-16px;top:50%;width:12px;border-top:1px solid var(--linha-forte)}
+/* a 375 px o título desce para baixo do nº e do selo, ainda numa linha só */
+@media (max-width:480px){
+  .e-fluxo-os{grid-template-columns:auto minmax(0,1fr)}
+  .e-fluxo-os .q-st{justify-self:end}
+  .e-fluxo-t{grid-column:1 / -1}
+  .e-fluxo-filhas{margin-left:18px;padding-left:12px}
+  .e-fluxo-filhas li::before{left:-12px;width:9px}
+}
+/* o menu de três pontos das linhas de OS da linha do tempo (rodada 4: saiu da lista "OS do caso"; o Desligar do caso,
+   05/12/2026; o Abrir a OS, 06/12/2026): aparece ao passar o mouse e no foco do teclado; na tela de toque (sem hover),
+   sempre. O padrão disclosure: aria-expanded, Esc e o clique fora fecham */
+.e-os-menu{position:relative}
 .e-os-mais{display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid transparent;border-radius:8px;
   background:transparent;color:var(--mudo);font-size:16px;cursor:pointer;opacity:0}
-.e-os-arvore li:hover .e-os-mais,.e-os-arvore li:focus-within .e-os-mais,.e-os-mais[aria-expanded="true"]{opacity:1}
+.e-tl-os:hover .e-os-mais,.e-tl-os:focus-within .e-os-mais,.e-os-mais[aria-expanded="true"]{opacity:1}
 .e-os-mais:hover,.e-os-mais:focus-visible,.e-os-mais[aria-expanded="true"]{color:var(--tinta);background:var(--superficie-2);
   border-color:var(--linha);outline:none}
 @media (hover:none){.e-os-mais{opacity:1}}
 .e-os-lista{position:absolute;z-index:6;top:calc(100% + 4px);right:0;display:grid;min-width:180px;padding:6px;
   border:1px solid var(--linha-forte);border-radius:var(--raio-md);background:var(--superficie);box-shadow:0 8px 24px var(--sombra)}
 .e-os-lista[hidden]{display:none}
+/* sem lugar embaixo (a última linha, rente ao pé do comentário), abre para cima: `ladoDaListaDaOs` */
+.e-os-lista--cima{top:auto;bottom:calc(100% + 4px)}
 .e-os-lista a,.e-os-lista button{display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;border-radius:8px;
   background:transparent;color:var(--tinta);font:inherit;font-size:13px;text-align:left;white-space:nowrap;cursor:pointer;
   text-decoration:none}
 .e-os-lista a:hover,.e-os-lista a:focus-visible,.e-os-lista button:hover,.e-os-lista button:focus-visible{
   background:var(--superficie-2);outline:none}
-.e-os-acoes{grid-row:3;grid-column:2 / -1;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-/* na tela estreita (a 375 px a coluna do título ficava com ~95 px e partia "comunicação" no meio; depois, a coluna do nº
-   partia "└ OS 18402" em duas linhas): o nº sobe para cima do título, numa linha só, com o status ao lado; o título, o
-   rótulo e as ações ganham a largura toda */
-@media (max-width:480px){
-  .e-os-arvore li{grid-template-columns:minmax(0,1fr) auto}
-  .e-os-arvore li.e-filha{padding-left:18px}
-  .e-os-num{grid-row:1;grid-column:1;justify-self:start;text-align:left}
-  .e-os--sem-acoes .e-os-num{grid-row:1}
-  .e-os-arvore li>.q-st{grid-row:1;grid-column:2}
-  .e-os-desc{grid-row:2;grid-column:1 / -1}
-  .e-os-sub{grid-row:3;grid-column:1 / -1}
-  .e-os-acoes{grid-row:4;grid-column:1 / -1}
-}
 .gc-btn.e-mini{padding:4px 10px;font-size:12px;text-decoration:none}
 /* a linha do tempo no estilo A, "Uma linha por OS" (Levi, 06/12/2026: "faz do jeito A"; na Timon 100 eram 10 linhas
    para 5 OS e bolinhas coloridas que não diziam nada): sem trilho e sem bolinhas, um nível de superfície. O cabeçalho é
@@ -216,6 +218,12 @@ a.e-selo:hover,button.e-selo:hover{box-shadow:inset 0 0 0 1px currentColor}
 .e-tl-t{grid-column:2;grid-row:1;margin:0;font-size:13px;line-height:20px;color:var(--tinta);overflow-wrap:anywhere;
   text-wrap:pretty}
 .e-tl-os>.q-st{grid-column:3;grid-row:1;align-self:start;margin-top:2px}
+/* a linha da OS com os três pontos: uma 4ª coluna, do tamanho do botão, ao lado do selo */
+.e-tl>li.e-tl-os--menu{grid-template-columns:84px minmax(0,1fr) auto 28px}
+.e-tl-os>.e-os-menu{grid-column:4;grid-row:1;align-self:start;margin-top:-4px}
+/* o Concluir no Fracttal abre logo abaixo da linha que o chamou, com a largura da linha toda */
+.e-conc-lugar{grid-column:1 / -1}
+.e-conc-lugar:empty{display:none}
 .e-tl-sub{grid-column:2 / -1;margin:1px 0 0;font-size:12px;color:var(--mudo)}
 /* o fio: a abertura numa ponta, o fim na outra e a duração no meio, como a cota de um desenho técnico, na cor do status
    (o traço a meia força); a aberta tracejada até "hoje"; com uma ponta só, a frase, sem traço */
@@ -239,17 +247,27 @@ a.e-selo:hover,button.e-selo:hover{box-shadow:inset 0 0 0 1px currentColor}
 @media (max-width:480px){
   .e-tl>li{grid-template-columns:80px minmax(0,1fr) auto}
   .e-tl>li.e-tl-os{grid-template-columns:minmax(0,1fr) auto}
+  .e-tl>li.e-tl-os--menu{grid-template-columns:minmax(0,1fr) auto 28px}
   .e-tl-os>.q-st{grid-column:2}
+  .e-tl-os>.e-os-menu{grid-column:3}
   .e-tl-os .e-tl-t{grid-column:1 / -1;grid-row:2;margin-top:2px}
   .e-tl-os .e-tl-sub,.e-tl-os .e-fio{grid-column:1 / -1}
 }
-/* o comentário e os campos (os da gaveta e os das janelas) */
-.e-comentar{display:grid;gap:8px;margin:6px 0 10px;padding-bottom:12px;border-bottom:1px solid var(--linha)}
-.e-comentar .e-campo[hidden]{display:none}
-/* a ajuda à esquerda e o Comentar à direita (05/12/2026: "o comentário entra no topo da linha do tempo") */
-.e-comentar-pe{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+/* a gaveta em coluna (rodada 4, Levi, 06/12/2026: "o comentário fique fixo na parte de baixo [...] ao rolar, só rola as
+   informações"): o corpo rola (a q-det-corpo do PCM, aqui sem a altura cheia) e a caixa do comentário fica no pé */
+.e-det-coluna{display:flex;flex-direction:column;height:100%;min-height:0}
+.e-det .q-det-corpo{height:auto;flex:1 1 auto;min-height:0}
+.e-com-pe{flex:0 0 auto;display:grid;gap:6px;padding:10px 24px 12px;border-top:1px solid var(--linha);background:var(--superficie)}
+.e-com-pe[hidden]{display:none}
+.e-com-linha{display:flex;align-items:flex-end;gap:8px}
+/* o campo cresce com o texto (o etm-casos.js mede) até umas 4 linhas e depois rola por dentro */
+#e-com-txt{flex:1 1 auto;min-width:0;min-height:38px;max-height:104px;line-height:20px;resize:none;overflow-y:auto;
+  box-sizing:border-box;font-family:var(--font-sans)}
+.e-com-linha .gc-btn{flex:0 0 auto}
 .e-ajuda{margin:0;font-size:12px;color:var(--mudo)}
-.e-comentar-pe .gc-btn{margin-left:auto}
+/* o que só o leitor de tela lê (o rótulo e a ajuda do comentário, que o campo já diz pelo placeholder) */
+.e-so-leitor{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (max-width:480px){.e-com-pe{padding:8px 16px 10px}}
 .e-campo{display:flex;flex-direction:column;gap:4px;min-width:0}
 .e-campo>span{font:700 10.5px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo)}
 .e-campo .gc-campo{width:100%;box-sizing:border-box}
@@ -273,6 +291,10 @@ a.e-selo:hover,button.e-selo:hover{box-shadow:inset 0 0 0 1px currentColor}
 .e-jan-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
 .e-jan-largo{grid-column:1 / -1}
 .e-jan-fixo{font:600 13px/34px var(--font-sans);color:var(--tinta)}
+/* o Concluir no Fracttal embaixo da linha da OS (rodada 4): um bloco da própria linha do tempo, sem caixa por cima */
+.e-conc{margin:10px 0 2px;padding:12px 0 2px;border-top:1px dashed var(--linha-forte)}
+.e-conc-titulo{margin:0 0 4px;font:600 13.5px/20px var(--font-sans);color:var(--tinta)}
+.e-conc .e-campo{margin:10px 0 0}
 /* as tarefas do Concluir no Fracttal */
 .e-conc-t{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(150px,auto));gap:6px 10px;align-items:end;
   padding:8px 0;border-top:1px solid var(--linha)}
@@ -287,3 +309,21 @@ a.e-selo:hover,button.e-selo:hover{box-shadow:inset 0 0 0 1px currentColor}
 /* o aviso de baixo é o .q-aviso do PCM, no popover (fica por cima da gaveta e das janelas, que são modais): o navegador
    põe inset:0 e margin:auto em todo [popover], e o aviso iria para o meio da tela */
 .e-aviso-baixo{top:auto;right:auto;margin:0}
+
+/* ── o Raio X da OS à esquerda da gaveta (rodada 4, Levi, 06/12/2026: "Vai preencher o restante da tela inteira mesmo,
+   sobrepondo tudo!"): preso à janela, do canto esquerdo até a borda da gaveta (a mesma largura da q-det do PCM), por cima
+   do quadro e do véu. Mora dentro da gaveta (o showModal deixaria inerte o que ficasse fora dela). A barra fina no alto: o
+   nome, o "Abrir em tela cheia" e o fechar ── */
+.e-raiox{position:fixed;left:0;top:0;bottom:0;right:min(580px,100vw);display:flex;flex-direction:column;
+  border-right:1px solid var(--linha-forte);background:var(--fundo);color:var(--tinta)}
+.e-raiox[hidden]{display:none}
+.e-raiox-barra{flex:0 0 auto;display:flex;align-items:center;gap:12px;min-height:44px;padding:0 8px 0 16px;
+  border-bottom:1px solid var(--linha);background:var(--superficie)}
+.e-raiox-t{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px/20px var(--font-sans)}
+.e-raiox-cheio{flex:0 0 auto;font-size:12.5px;white-space:nowrap}
+.e-raiox-x{display:inline-grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:8px;
+  background:transparent;color:var(--tinta-2);font-size:17px;cursor:pointer}
+.e-raiox-x:hover,.e-raiox-x:focus-visible{color:var(--tinta);border-color:var(--verde);outline:none}
+.e-raiox-corpo{position:relative;flex:1 1 auto;min-height:0}
+.e-raiox-lendo{position:absolute;top:24px;left:20px;margin:0;font-size:13px;color:var(--mudo)}
+.e-raiox-corpo iframe{position:relative;display:block;width:100%;height:100%;border:0;background:transparent}

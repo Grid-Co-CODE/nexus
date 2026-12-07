@@ -1641,6 +1641,11 @@ conferências moram em `nexus/auth/microsoft.py`; a ida, a volta e a sessão, no
 - **`[hidden]{display:none!important}`** no CSS: um `display:flex` vencia o `hidden` e o filtro "não filtrava" (01/10).
   Visível se confere pela geometria (`getBoundingClientRect`), não pelo atributo.
 - **`<html data-nexus>`** + script anti-moldura: o OS Creator embutido não pode abrir o Nexus dentro do iframe dele.
+  **A única exceção é o `templates/base_embutido.html`** (rodada 4 das ETMs, 06/12/2026): a página da OS com
+  `?embutido=1`, no painel do Raio X ao lado da gaveta do caso. O script dele fica numa moldura da MESMA origem, vira a
+  página de sempre quando aberto sozinho e foge para a janela de cima numa moldura de outra origem; a resposta leva
+  `frame-ancestors 'self'` e `X-Frame-Options: SAMEORIGIN`. Nenhuma outra página usa esse molde (regra em
+  `nexus/torres/engenharia/CLAUDE.md`, "O modo embutido"); tela nova que queira moldura passa pela mesma conversa.
 - **Nada de `<svg>` no topo:** as telas com gráfico procuram o primeiro `<svg>` da página; o ícone do tema em SVG
   derrubou 24 testes do Mapa de risco (08/10/2026). Ícone do topo é da fonte de ícones ou desenhado no CSS.
 - **Servidor local some com a sessão do Claude que o subiu.** Para ficar no ar: `Iniciar Nexus.bat` (pythonw

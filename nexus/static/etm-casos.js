@@ -99,8 +99,8 @@
   var ORDEM_FATOS = ["Estado", "ETM", "OS", "Responsável", "Aberto há", "Resolvido em"];
   var TOM_DO_SINAL = { crit: 1, sev: 1, ale: 1, info: 1, ok: 1, des: 1 };
   /* O tom do selo do status da OS: Concluída verde, Cancelada (ou sem leitura) cinza, o resto (Em Processo, Em
-     Verificação...) azul. Um só para a lista "OS do caso" e a linha da OS na linha do tempo (estilo A, Levi, 06/12/2026:
-     o mesmo selo e a mesma cor nos dois lugares). */
+     Verificação...) azul. Um só para o Fluxo da OS e a linha da OS na linha do tempo (estilo A, Levi, 06/12/2026: o mesmo
+     selo e a mesma cor nos dois lugares). */
   function tomDaOs(status) {
     return status === "Concluída" ? "ok" : (status === "Cancelada" || !status) ? "des" : "info";
   }
@@ -142,49 +142,44 @@
     return b.length ? "<div class=\"e-g-acoes\">" + b.join("") + "</div>" : "";
   }
 
-  /* "de <quem pediu> para <responsável>" (Levi, 05/12/2026): o lado que falta não aparece; sem os dois, nada */
-  function dePara(o) {
-    var partes = [];
-    if (o.de) partes.push("de " + o.de);
-    if (o.para) partes.push("para " + o.para);
-    return partes.join(" ");
+  /* ── o Fluxo da OS (rodada 4, Levi, 06/12/2026: "quero que seja recolhível, e que se chame de fluxo da OS. Todas essas
+     informações aí que está mostrando são informações que já tem na parte de histórico do Fractal. Então seria mais um
+     fluxo mesmo, estilo de card, seta, linha") ───────────────────────────────────────────────────────────────────────
+     Cada OS pai do ciclo é um cartão, na ordem do servidor (`g.fluxo`: da mais antiga para a mais nova, a seta desce
+     nessa ordem); as filhas saem da pai por uma linha. O cartão mostra só o nº, o selo do status (o da linha do tempo) e o
+     título numa linha (o `title` com o inteiro): o "OS pai"/"OS filha", o de/para, os botões e o menu saíram (as ações
+     foram para os três pontos das linhas de OS da linha do tempo). O cartão é um link para a página da OS: em tela larga,
+     a página troca o Raio X ao lado para ela; na estreita, o link abre a página. Recolhível: o botão do título, com
+     `aria-expanded` (a escolha fica no navegador; `ctx.fluxoRecolhido`). */
+  function cartaoDoFluxo(o) {
+    var st = o.status || "sem leitura", titulo = o.titulo || "Sem o título na cópia do Fracttal";
+    return "<a class=\"e-fluxo-os\" href=\"" + esc(o.url) + "\" data-fluxo-os=\"" + esc(o.folio) + "\" title=\"" +
+      esc("OS " + o.folio + " · " + titulo + " · " + st) + "\"><span class=\"e-fluxo-num\">OS " + esc(o.folio) +
+      "</span><span class=\"q-st q-st--" + tomDaOs(o.status) + "\">" + esc(st) + "</span><span class=\"e-fluxo-t\">" +
+      esc(titulo) + "</span></a>";
   }
-
-  /* Uma OS do caso: o nº (centralizado na coluna dele), o título com "OS pai"/"OS filha" e o de/para, o status, o menu
-     de três pontos e as ações. O menu (no canto de cima; aparece ao passar o mouse e no foco, e na tela de toque sempre)
-     é um botão com aria-expanded que mostra a lista (o padrão disclosure; fecha com Esc e com o clique fora). Ele existe
-     em TODA linha de OS, pai e filha, com o "Abrir a OS" para todos que veem a gaveta (Levi, 06/12/2026: "Bote 'Abrir
-     OS' [...] nos três pontos"; o mesmo destino e a mesma aba do link que saiu da linha) e, só na pai e para quem pode,
-     o "Desligar do caso" (rodada 2, 05/12/2026). Na linha ficam o Concluir no Fracttal e o Criar OS filha; a OS sem
-     nenhum dos dois não leva a linha das ações (a linha vazia deixava um vão embaixo). */
-  function htmlOs(o, g, filha) {
-    var st = o.status || "sem leitura", tom = tomDaOs(o.status);
-    var acoes = [];
-    var itens = ["<a href=\"" + esc(o.url) + "\"><i class=\"ph ph-arrow-square-out\" aria-hidden=\"true\"></i>Abrir a OS</a>"];
-    if (!filha) {
-      var criar = (g.criar_os && g.criar_os.filha) || {};
-      if (o.concluir) acoes.push(botao("Concluir no Fracttal", "data-concluir=\"" + esc(o.folio) + "\"", "gc-btn--contorno e-mini"));
-      if (criar[o.folio]) acoes.push(link("Criar OS filha", criar[o.folio], "gc-btn gc-btn--contorno e-mini"));
-      if (tem(g, "desligar_os")) {
-        itens.push("<button type=\"button\" data-acao=\"desligar_os\" data-os=\"" + esc(o.folio) + "\"><i class=\"ph " +
-          "ph-link-break\" aria-hidden=\"true\"></i>Desligar do caso</button>");
-      }
-    }
-    var id = "e-os-menu-" + esc(o.folio);
-    var menu = "<span class=\"e-os-menu\"><button class=\"e-os-mais\" type=\"button\" data-os-menu aria-label=\"Mais ações " +
-      "da OS " + esc(o.folio) + "\" aria-expanded=\"false\" aria-controls=\"" + id + "\"><i class=\"ph " +
-      "ph-dots-three-vertical\" aria-hidden=\"true\"></i></button><span class=\"e-os-lista\" id=\"" + id + "\" hidden>" +
-      itens.join("") + "</span></span>";
-    var dp = dePara(o);
-    var classes = (filha ? ["e-filha"] : []).concat(["e-os--menu"], acoes.length ? [] : ["e-os--sem-acoes"]);
-    // o rótulo ("OS pai" e o de/para) é a 2ª linha da OS, irmão do título e não dentro dele: assim vai da coluna do título
-    // até o fim, por baixo do status e dos três pontos, com o de/para encostado à direita (Levi, 05/12/2026: "em paralelo
-    // com esse campo de OS pai, do outro lado"; dentro do título ele parava no meio e, na filha, caía para baixo)
-    return "<li class=\"" + classes.join(" ") + "\"><span class=\"e-os-num\">OS " +
-      esc(o.folio) + "</span><span class=\"e-os-desc\">" + esc(o.titulo || "Sem o título na cópia do Fracttal") +
-      "</span><small class=\"e-os-sub\"><span>" + (filha ? "OS filha" : "OS pai") + "</span>" +
-      (dp ? "<span class=\"e-os-de\">" + esc(dp) + "</span>" : "") + "</small><span class=\"q-st q-st--" + tom + "\">" +
-      esc(st) + "</span>" + menu + (acoes.length ? "<span class=\"e-os-acoes\">" + acoes.join("") + "</span>" : "") + "</li>";
+  function htmlFluxo(g, ctx) {
+    var oss = g.oss || [], porFolio = {};
+    oss.forEach(function (o) { porFolio[o.folio] = o; });
+    var ordem = (g.fluxo || []).filter(function (f) { return porFolio[f]; });
+    oss.forEach(function (o) { if (ordem.indexOf(o.folio) < 0) ordem.push(o.folio); });
+    var n = oss.reduce(function (s, o) { return s + 1 + (o.filhas || []).length; }, 0);
+    var recolhido = !!(ctx && ctx.fluxoRecolhido);
+    var corpo = n ? "<ol class=\"e-fluxo-lista\">" + ordem.map(function (f) {
+      var o = porFolio[f], fs = o.filhas || [];
+      return "<li class=\"e-fluxo-pai\">" + cartaoDoFluxo(o) + (fs.length ? "<ul class=\"e-fluxo-filhas\">" +
+        fs.map(function (x) { return "<li>" + cartaoDoFluxo(x) + "</li>"; }).join("") + "</ul>" : "") + "</li>";
+    }).join("") + "</ol>" : "<p class=\"q-nota\">Nenhuma OS no ciclo." +
+      (tem(g, "confirmar") ? " Quem confirma o problema abre a OS pai ou liga uma que já existe." : "") + "</p>";
+    // o botão que reabre o Raio X (quem o fechou não o vê abrir sozinho): a página mostra só em tela larga, com o painel
+    // fechado e o caso com OS
+    var reabrir = n ? "<button class=\"gc-btn gc-btn--contorno e-mini\" type=\"button\" data-raiox-abrir hidden>" +
+      "<i class=\"ph ph-sidebar-simple\" aria-hidden=\"true\"></i>Raio X da OS</button>" : "";
+    return "<section class=\"e-fluxo\"><div class=\"e-fluxo-h\"><h3><button class=\"e-fluxo-bt\" type=\"button\" " +
+      "data-fluxo-recolher aria-expanded=\"" + (recolhido ? "false" : "true") + "\" aria-controls=\"e-fluxo-corpo\">" +
+      "<i class=\"ph ph-caret-down\" aria-hidden=\"true\"></i>Fluxo da OS · " + n + "</button></h3>" + reabrir +
+      "</div><div class=\"e-fluxo-corpo\" id=\"e-fluxo-corpo\"" + (recolhido ? " hidden" : "") + ">" + corpo +
+      "</div></section>";
   }
 
   /* O problema (Levi, 05/12/2026: mostrava o título da OS, "Teste dos sensores...", que não é o problema). Quem age no
@@ -223,7 +218,9 @@
   }
 
   /* O corpo da gaveta: o eyebrow, o título, as etiquetas, os fatos, as ações (só as que a pessoa pode, `g.acoes`), o
-     problema e as OS do caso (as filhas embaixo da pai). A linha do tempo e o comentário ficam fora (`htmlLinha`). */
+     problema, o lugar do resumo do caso e o Fluxo da OS. A linha do tempo e o comentário ficam fora (`htmlLinha`). O
+     resumo do caso com IA é a parte B da rodada 4 (um pedido à parte): o lugar dele fica pronto, vazio e escondido, logo
+     abaixo do problema. */
   function htmlGaveta(g, ctx) {
     var tags = (g.etiquetas || []).map(function (t) {
       if (TOM_DO_SINAL[t.tom]) return "<span class=\"q-st q-st--" + t.tom + "\">" + esc(t.texto) + "</span>";
@@ -236,15 +233,10 @@
         return "<div><span>" + esc(k) + "</span><b" + ((g.mal || []).indexOf(k) >= 0 ? " class=\"q-mal\"" : "") + ">" +
           esc(g.fatos[k]) + "</b></div>";
       }).join("");
-    var oss = g.oss || [], n = oss.reduce(function (s, o) { return s + 1 + (o.filhas || []).length; }, 0);
-    var lista = n ? "<ul class=\"e-os-arvore\">" + oss.map(function (o) {
-      return htmlOs(o, g, false) + (o.filhas || []).map(function (f) { return htmlOs(f, g, true); }).join("");
-    }).join("") + "</ul>" : "<p class=\"q-nota\">Nenhuma OS no ciclo." +
-      (tem(g, "confirmar") ? " Quem confirma o problema abre a OS pai ou liga uma que já existe." : "") + "</p>";
     return "<p class=\"gc-eyebrow\">Caso de ETM" + (g.cliente ? " · " + esc(g.cliente) : "") + "</p>" +
       "<h2 class=\"q-det-titulo\" id=\"q-det-titulo\">" + esc(g.usina) + "</h2>" +
       "<div class=\"e-g-linha\">" + tags + "</div><div class=\"q-fatos e-fatos\">" + fatos + "</div>" + htmlAcoes(g, ctx) +
-      htmlProblema(g) + "<h3>OS do caso · " + n + "</h3>" + lista;
+      htmlProblema(g) + "<div class=\"e-g-resumo\" data-det-resumo hidden></div>" + htmlFluxo(g, ctx);
   }
 
   /* A linha do tempo no estilo A, "Uma linha por OS" (Levi, 06/12/2026: "faz do jeito A"; na Timon 100 eram 10 linhas
@@ -252,9 +244,9 @@
      cabeçalho é "Ciclo N" com a data em tom baixo (o ciclo 0 é o "Histórico no Fracttal", "antes do caso · N OS"); o
      ciclo que voltou diz "Voltou em DD/MM". O passo de uma pessoa tem a data na frente, numa coluna mono, e "<quem> <o
      que fez>" com o texto embaixo; a OS do Fracttal é UMA linha (o servidor junta a criada, a concluída, a cancelada e
-     a filha criada dela no bloco): o nº na coluna da data, o título, o selo do status atual (as cores da lista "OS do
-     caso") e, embaixo, o fio da abertura ao fim com a duração no meio. A página só desenha: a conta é do servidor
-     (`linha_do_tempo._linha_da_os`). */
+     a filha criada dela no bloco): o nº na coluna da data, o título, o selo do status atual (as cores do Fluxo da OS),
+     os três pontos e, embaixo, o fio da abertura ao fim com a duração no meio. A página só desenha: a conta é do servidor
+     (`linha_do_tempo._linha_da_os`), e os itens do menu também (`vista.menu_da_os`). */
   function realce(texto, destaques) {
     // os trechos do servidor em negrito (o texto já escapado), procurados do FIM para o começo, cada um antes do
     // seguinte: o nome vem no fim da frase, e um diagnóstico criado com o nome "diagnóstico" ficava em negrito no 1º
@@ -281,17 +273,56 @@
       (p.fim_tipo === "cancelada" ? "cancelada em " : "concluída em ") + p.fim_em : "";
     return so ? "<p class=\"e-fio e-fio--so\"" + titulo + ">" + esc(so) + "</p>" : "";
   }
+  /* Os três pontos da linha de OS (rodada 4, Levi, 06/12/2026: "no histórico do Fractal, ao passar o mouse em cima da
+     OS, mostrasse os 3 pontos [...] E aí a parte de concluir, e criar o S-filha"). Os itens vêm do servidor (`p.menu`,
+     a regra do `vista.menu_da_os`): o "Abrir a OS" em toda linha; o Concluir no Fracttal, o Criar OS filha e o Desligar
+     do caso só nas pais do ciclo, para quem pode. O "Abrir a OS" é um link para a página: em tela larga, a página troca o
+     Raio X ao lado para a OS; na estreita, o link abre a página. O id leva o nº do bloco: a mesma OS pode ter uma linha
+     no ciclo e outra no Histórico no Fracttal. */
+  function htmlMenuDaOs(p, g, bloco) {
+    var criar = (g.criar_os && g.criar_os.filha) || {};
+    var itens = (p.menu || []).map(function (k) {
+      if (k === "abrir") {
+        return "<a href=\"" + esc(p.url_os) + "\" data-abrir-os=\"" + esc(p.os) + "\"><i class=\"ph ph-arrow-square-out\" " +
+          "aria-hidden=\"true\"></i>Abrir a OS</a>";
+      }
+      if (k === "concluir") {
+        return "<button type=\"button\" data-concluir=\"" + esc(p.os) + "\"><i class=\"ph ph-check-square\" " +
+          "aria-hidden=\"true\"></i>Concluir no Fracttal</button>";
+      }
+      if (k === "filha") {
+        return criar[p.os] ? "<a href=\"" + esc(criar[p.os]) + "\"><i class=\"ph ph-git-branch\" aria-hidden=\"true\"></i>" +
+          "Criar OS filha</a>" : "";
+      }
+      if (k === "desligar") {
+        return "<button type=\"button\" data-acao=\"desligar_os\" data-os=\"" + esc(p.os) + "\"><i class=\"ph " +
+          "ph-link-break\" aria-hidden=\"true\"></i>Desligar do caso</button>";
+      }
+      return "";
+    }).filter(Boolean);
+    if (!itens.length) return "";
+    var id = "e-tl-menu-" + bloco + "-" + esc(p.os);
+    return "<span class=\"e-os-menu\"><button class=\"e-os-mais\" type=\"button\" data-os-menu aria-label=\"Mais ações " +
+      "da OS " + esc(p.os) + "\" aria-expanded=\"false\" aria-controls=\"" + id + "\"><i class=\"ph " +
+      "ph-dots-three-vertical\" aria-hidden=\"true\"></i></button><span class=\"e-os-lista\" id=\"" + id + "\" hidden>" +
+      itens.join("") + "</span></span>";
+  }
   function htmlLinha(g) {
     var blocos = g.linha_do_tempo || [];
     if (!blocos.length) return "<p class=\"q-nota\">Nada na linha do tempo ainda.</p>";
     var atual = blocos[0].ciclo;
-    return blocos.map(function (b) {
+    return blocos.map(function (b, bi) {
       var itens = (b.passos || []).map(function (p) {
         if (p.tipo === "os") {
-          var tom = tomDaOs(p.status);
-          return "<li class=\"e-tl-os\"><span class=\"e-tl-num\">OS " + esc(p.os) + "</span><p class=\"e-tl-t\">" +
-            esc(p.titulo) + "</p><span class=\"q-st q-st--" + tom + "\">" + esc(p.status || "sem leitura") + "</span>" +
-            (p.filha_de ? "<p class=\"e-tl-sub\">OS filha da " + esc(p.filha_de) + "</p>" : "") + htmlFio(p, tom) + "</li>";
+          var tom = tomDaOs(p.status), menu = htmlMenuDaOs(p, g, bi);
+          // o Concluir no Fracttal abre aqui, logo abaixo da linha que o chamou
+          var lugar = (p.menu || []).indexOf("concluir") >= 0 ?
+            "<div class=\"e-conc-lugar\" data-conc-lugar=\"" + esc(p.os) + "\"></div>" : "";
+          return "<li class=\"e-tl-os" + (menu ? " e-tl-os--menu" : "") + "\"><span class=\"e-tl-num\">OS " + esc(p.os) +
+            "</span><p class=\"e-tl-t\">" + esc(p.titulo) + "</p><span class=\"q-st q-st--" + tom + "\">" +
+            esc(p.status || "sem leitura") + "</span>" + menu +
+            (p.filha_de ? "<p class=\"e-tl-sub\">OS filha da " + esc(p.filha_de) + "</p>" : "") + htmlFio(p, tom) + lugar +
+            "</li>";
         }
         var titulo = p.url ? link(p.titulo, p.url, "pcm-link") : realce(p.titulo, p.destaques);
         return "<li><time class=\"e-tl-q\" datetime=\"" + esc(p.iso) + "\">" + esc(p.quando) + "</time><p class=\"e-tl-o\">" +
@@ -379,6 +410,7 @@
 
   raiz.EtmCasos = { moverPara: moverPara, hashVelho: hashVelho, limparBusca: limparBusca, buscaComCaso: buscaComCaso,
     soltar: soltar, destinos: destinos, avisoMovido: avisoMovido, esc: esc, htmlGaveta: htmlGaveta, htmlLinha: htmlLinha,
+    htmlFluxo: htmlFluxo,
     NOME: NOME, lerResposta: lerResposta, pedidoDoDiagnostico: pedidoDoDiagnostico, dadosDoResolver: dadosDoResolver,
     chaveDoDiagnostico: chave, diagnosticoDaJanela: diagnosticoDaJanela,
     dadosDoProblema: dadosDoProblema, tomDaOs: tomDaOs, ladoDoMenu: ladoDoMenu, realce: realce };
@@ -400,6 +432,15 @@
   var BASE = rota("/t/performance/etm");
   var CHAVE_AVISO = "etm-casos-aviso";
   var FALHOU_REDE = "Não consegui falar com o Nexus. Tente de novo.";
+  // a janela (no teste do node, a página falsa não tem: o painel do Raio X e as medidas da tela ficam desligados)
+  var W = typeof window !== "undefined" ? window : null;
+  // as escolhas que o navegador lembra (rodada 4, Levi, 06/12/2026): o Raio X fechado por quem o fechou, o Fluxo da OS
+  // recolhido. Sem o localStorage (janela privada, dado bloqueado), vale o padrão: o Raio X abre e o Fluxo fica aberto
+  var PREF_RAIOX = "etm-casos-raiox", PREF_FLUXO = "etm-casos-fluxo", VOLTA_RAIOX = "etm-casos-raiox-volta";
+  function lerPref(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function gravarPref(k, v) {
+    try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* sem localStorage */ }
+  }
 
   function $(id) { return document.getElementById(id); }
   function semAcento(s) {
@@ -444,6 +485,8 @@
   // senão o mesmo endereço com "#" não recarregaria
   function recarregar(aviso, caso) {
     try { if (aviso) sessionStorage.setItem(CHAVE_AVISO, aviso); } catch (e) { /* sem sessionStorage */ }
+    // o Raio X aberto volta aberto, na mesma OS, com a gaveta (a ação na gaveta recarrega a página)
+    try { if (caso && rxOs) sessionStorage.setItem(VOLTA_RAIOX, rxOs); } catch (e) { /* sem sessionStorage */ }
     location.replace(location.pathname + buscaComCaso(location.search, caso || ""));
   }
   try {
@@ -501,7 +544,7 @@
     var r = dlg.getBoundingClientRect();
     return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
   }
-  ["q-det", "j-confirmar", "j-resolver", "j-apontar", "j-campo", "j-concluir", "j-demanda"].forEach(function (id) {
+  ["q-det", "j-confirmar", "j-resolver", "j-apontar", "j-campo", "j-demanda"].forEach(function (id) {
     var dlg = $(id), noVeu = false;
     if (!dlg) return;
     dlg.addEventListener("mousedown", function (ev) { noVeu = ev.target === dlg && foraDaCaixa(dlg, ev); });
@@ -523,6 +566,7 @@
   var tlDet = det.querySelector("[data-det-tl]"), errosDet = det.querySelector("[data-det-erros]");
   var boxCom = det.querySelector("[data-det-comentar]");
   var G = null, vez = 0, voltaFoco = null;
+  var rxOs = "", rxUltima = "";        // a OS que o Raio X mostra agora; a última que ele mostrou nesta gaveta
 
   function urlCaso(id, extra) { return BASE + "/caso/" + encodeURIComponent(id) + (extra || ""); }
   function marcarEndereco(caso) {
@@ -531,7 +575,10 @@
 
   function desenhar(g) {
     G = g;
-    corpoDet.innerHTML = htmlGaveta(g, { pessoa: !!D.pessoa });
+    // o Concluir aberto numa linha sai antes de a linha ser redesenhada (o comentário relê a gaveta) e volta para a
+    // linha nova da mesma OS, com o que já estava preenchido
+    var concAberto = tirarConcluir();
+    corpoDet.innerHTML = htmlGaveta(g, { pessoa: !!D.pessoa, fluxoRecolhido: lerPref(PREF_FLUXO) === "recolhido" });
     var erros = Object.keys(g.erros || {}).map(function (k) { return g.erros[k]; });
     if (g.ilegiveis) {
       erros.push(g.ilegiveis + (g.ilegiveis === 1 ? " comentário não abriu" : " comentários não abriram") +
@@ -540,17 +587,21 @@
     errosDet.textContent = erros.join(" ");
     errosDet.hidden = !erros.length;
     tlDet.innerHTML = htmlLinha(g);
+    voltarConcluir(concAberto);
     boxCom.hidden = !tem(g, "comentar");
     dizer($("e-com-msg"), "");
     linhaDet.hidden = false;
+    marcarRaiox();
   }
 
   function lerCaso(id, inteiro) {
     var minha = ++vez;
     if (inteiro) {
       G = null;
+      guardarConcluir();
       corpoDet.replaceChildren(el("p", "q-nota", "Lendo o caso…"));
       linhaDet.hidden = true;
+      boxCom.hidden = true;
     }
     pedir(urlCaso(id)).then(function (x) {
       if (minha !== vez) return;
@@ -565,11 +616,68 @@
     });
   }
 
-  function abrirCaso(id, de) {
+  /* O Raio X da OS à esquerda da gaveta (rodada 4, Levi, 06/12/2026: "Além de abrir essa barra lateral, abrisse no
+     lado esquerdo o raio-x da OS. E aí eu posso fechar ou não"). A página da OS (`/t/performance/etm/os/<nº>`, a do
+     "Abrir a OS") numa moldura, no modo embutido (`?embutido=1`: sem a casca; base_embutido.html). Regras:
+     - abre com a gaveta, no clique do cartão com OS (a OS do cartão, a pai corrente), menos para quem o fechou: o
+       navegador lembra (PREF_RAIOX) e o botão "Raio X da OS" do Fluxo reabre e volta a abrir sozinho;
+     - clicar numa OS do Fluxo ou no "Abrir a OS" dos três pontos troca o painel para ela (abrindo, se fechado);
+     - fechar o painel deixa a gaveta; fechar a gaveta (o x, o Esc, o clique fora) fecha os dois;
+     - só em tela larga (RAIOX_MIN): a gaveta tem 580 px e, a 1024 px, sobram 444 px para a página da OS, que ali já usa
+       o desenho de uma coluna dela (medido na bancada da rodada 4); abaixo disso não há painel e o link abre a página;
+     - a moldura nasce no clique e é TROCADA a cada OS: cada abertura lê a OS no Fracttal (200 pedidos por minuto para a
+       empresa inteira), nada é lido antes, e a OS de antes não fica carregando por trás (a moldura velha sai da página). */
+  var RAIOX_MIN = 1024;
+  var raioxEl = $("e-raiox"), rxCorpo = raioxEl ? raioxEl.querySelector("[data-raiox-corpo]") : null, rxMoldura = null;
+  function telaLarga() { return !!W && W.innerWidth >= RAIOX_MIN; }
+  function urlDaOs(folio) { return rota("/t/performance/etm/os/") + encodeURIComponent(folio); }
+  function abrirRaiox(folio) {
+    if (!folio || !raioxEl || !rxCorpo || !telaLarga()) return false;
+    if (rxOs === String(folio) && rxMoldura) { marcarRaiox(); return true; }
+    rxOs = rxUltima = String(folio);
+    raioxEl.querySelector("[data-raiox-titulo]").textContent = "Raio X da OS · OS " + rxOs;
+    raioxEl.querySelector("[data-raiox-cheio]").href = urlDaOs(rxOs);
+    var m = document.createElement("iframe");
+    m.title = "Raio X da OS " + rxOs;
+    m.src = urlDaOs(rxOs) + "?embutido=1";
+    if (rxMoldura) rxMoldura.remove();
+    rxCorpo.appendChild(m);
+    rxMoldura = m;
+    raioxEl.hidden = false;
+    marcarRaiox();
+    return true;
+  }
+  function fecharRaiox(lembrar) {
+    if (rxMoldura) { rxMoldura.remove(); rxMoldura = null; }
+    rxOs = "";
+    if (raioxEl) raioxEl.hidden = true;
+    if (lembrar) gravarPref(PREF_RAIOX, "fechado");
+    marcarRaiox();
+  }
+  // a OS do botão "Raio X da OS": a última que o painel mostrou nesta gaveta; senão a do cartão; senão a pai mais nova
+  function osDoRaiox() {
+    var fluxo = (G && G.fluxo) || [];
+    return rxUltima || (G && (D.casos[G.caso_id] || {}).os) || (fluxo.length ? fluxo[fluxo.length - 1] : "");
+  }
+  // o botão de reabrir só com o painel fechado, em tela larga; o cartão do Fluxo que o painel mostra fica marcado
+  function marcarRaiox() {
+    var bt = corpoDet.querySelector("[data-raiox-abrir]");
+    if (bt) bt.hidden = !(telaLarga() && !rxOs && osDoRaiox());
+    corpoDet.querySelectorAll("[data-fluxo-os]").forEach(function (a) {
+      var aqui = !!rxOs && a.getAttribute("data-fluxo-os") === rxOs;
+      a.classList.toggle("e-fluxo-os--aqui", aqui);
+      if (aqui) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+    });
+  }
+
+  function abrirCaso(id, de, osDaVolta) {
     if (!id) return;
     voltaFoco = de || null;
+    rxUltima = "";
     abrirJanela(det);
     marcarEndereco(id);
+    var os = osDaVolta || (lerPref(PREF_RAIOX) === "fechado" ? "" : (D.casos[id] || {}).os);
+    if (!os || !abrirRaiox(os)) fecharRaiox(false);
     lerCaso(id, true);
   }
   // as portas da página para o teste no node (a página falsa dele chama o que o clique chamaria)
@@ -579,6 +687,9 @@
   det.addEventListener("close", function () {
     G = null;
     vez++;
+    fecharRaiox(false);                 // fechar a gaveta fecha os dois (sem mudar a escolha de quem fechou o painel)
+    guardarConcluir();
+    ajustarAoTeclado();
     marcarEndereco("");
     if (voltaFoco && document.contains(voltaFoco)) voltaFoco.focus();
   });
@@ -630,9 +741,21 @@
 
   // os botões da gaveta
   det.addEventListener("click", function (ev) {
+    // a OS do Fluxo, o "Abrir a OS" dos três pontos e o do Concluir: em tela larga, o Raio X ao lado troca para ela; na
+    // estreita, o link segue para a página
+    var a = ev.target && ev.target.closest ? ev.target.closest("a[data-fluxo-os], a[data-abrir-os]") : null;
+    if (a && det.contains(a)) {
+      fecharMenusDaOs(false);
+      if (abrirRaiox(a.getAttribute("data-fluxo-os") || a.getAttribute("data-abrir-os"))) ev.preventDefault();
+      return;
+    }
     var t = ev.target && ev.target.closest ? ev.target.closest("button") : null;
     if (!t || !det.contains(t)) return;
     if (t.hasAttribute("data-det-fechar")) { det.close(); return; }
+    if (t.hasAttribute("data-raiox-fechar")) { fecharRaiox(true); return; }
+    if (t.hasAttribute("data-raiox-abrir")) { gravarPref(PREF_RAIOX, ""); abrirRaiox(osDoRaiox()); return; }
+    if (t.hasAttribute("data-fluxo-recolher")) { recolherFluxo(t); return; }
+    if (t.hasAttribute("data-conc-cancelar")) { guardarConcluir(true); return; }
     if (!G) return;
     if (t.hasAttribute("data-os-menu")) { menuDaOs(t, t.getAttribute("aria-expanded") !== "true"); return; }
     if (t.getAttribute("data-acao")) {
@@ -646,28 +769,50 @@
       postar({ acao: "mover", de: G.estado, para: t.getAttribute("data-mover") }, { botao: t });
       return;
     }
-    if (t.getAttribute("data-concluir")) { abrirConcluir(t.getAttribute("data-concluir")); return; }
+    if (t.getAttribute("data-concluir")) { fecharMenusDaOs(false); abrirConcluir(t.getAttribute("data-concluir"), t); return; }
     if (t.hasAttribute("data-problema-editar")) { editarProblema(true); return; }
     if (t.hasAttribute("data-problema-cancelar")) { editarProblema(false); return; }
     if (t.hasAttribute("data-problema-salvar")) { salvarProblema(t); return; }
     if (t.hasAttribute("data-demanda")) abrirDemanda();
   });
 
-  // ── o menu de três pontos da OS (o Desligar do caso, 05/12/2026; o Abrir a OS, 06/12/2026): o padrão disclosure. Abre
-  //    e fecha no botão; fecha com Esc (o foco volta ao botão, e a gaveta fica aberta) e com o clique fora; um aberto
-  //    por vez ──────────────────────────────────────────────────────────────────────────────────────────────────────
+  // o Fluxo da OS recolhe e abre no título; o navegador lembra (rodada 4)
+  function recolherFluxo(bt) {
+    var abrir = bt.getAttribute("aria-expanded") !== "true", corpo = $(bt.getAttribute("aria-controls"));
+    bt.setAttribute("aria-expanded", abrir ? "true" : "false");
+    if (corpo) corpo.hidden = !abrir;
+    gravarPref(PREF_FLUXO, abrir ? "" : "recolhido");
+  }
+
+  // ── o menu de três pontos das linhas de OS da linha do tempo (o Desligar do caso, 05/12/2026; o Abrir a OS,
+  //    06/12/2026; na linha do tempo desde a rodada 4): o padrão disclosure. Abre e fecha no botão; fecha com Esc (o foco
+  //    volta ao botão, e a gaveta fica aberta) e com o clique fora; um aberto por vez ─────────────────────────────────
   function menuDaOs(bt, abrir) {
     fecharMenusDaOs(false);
     var lista = $(bt.getAttribute("aria-controls"));
     if (!lista || !abrir) return;
     lista.hidden = false;
     bt.setAttribute("aria-expanded", "true");
+    ladoDaListaDaOs(bt, lista);
     var primeiro = lista.querySelector("a, button");
     if (primeiro) primeiro.focus();
   }
+  /* Os três pontos moram na linha do tempo (rodada 4): a última linha fica rente ao pé do comentário, e o menu aberto
+     para baixo saía da parte que rola (na bancada, a OS 18401 da Alfa, no fim do Histórico no Fracttal: só o "Abrir a
+     OS" aparecia, o resto atrás do pé). Sem lugar embaixo e com lugar em cima, abre para cima; sem lugar nos dois, a
+     gaveta rola até ele. */
+  function ladoDaListaDaOs(bt, lista) {
+    lista.classList.remove("e-os-lista--cima");
+    var rola = bt.closest ? bt.closest(".q-det-corpo") : null;
+    if (!rola || typeof lista.getBoundingClientRect !== "function") return;
+    var r = rola.getBoundingClientRect(), l = lista.getBoundingClientRect(), b = bt.getBoundingClientRect();
+    if (l.bottom <= r.bottom) return;
+    if (b.top - r.top >= l.height + 8) lista.classList.add("e-os-lista--cima");
+    else if (lista.scrollIntoView) lista.scrollIntoView({ block: "nearest" });
+  }
   function fecharMenusDaOs(voltarFoco) {
     var aberto = null;
-    corpoDet.querySelectorAll("[data-os-menu][aria-expanded=\"true\"]").forEach(function (b) {
+    det.querySelectorAll("[data-os-menu][aria-expanded=\"true\"]").forEach(function (b) {
       b.setAttribute("aria-expanded", "false");
       var l = $(b.getAttribute("aria-controls"));
       if (l) l.hidden = true;
@@ -685,7 +830,11 @@
   }
   det.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape") return;
-    if (fecharMenusDaOs(true)) { ev.preventDefault(); ev.stopPropagation(); segurarEsc(); }
+    if (fecharMenusDaOs(true)) { ev.preventDefault(); ev.stopPropagation(); segurarEsc(); return; }
+    // o Esc dentro do Concluir aberto numa linha fecha só o Concluir
+    if (concNaLinha && jConc.contains(ev.target)) {
+      ev.preventDefault(); ev.stopPropagation(); segurarEsc(); guardarConcluir(true);
+    }
   }, true);
   det.addEventListener("cancel", function (ev) { if (escSegura) ev.preventDefault(); });
   document.addEventListener("click", function (ev) {
@@ -935,7 +1084,14 @@
 
   // ── o comentário: sempre no caso, o livro dos casos (Levi, 06/12/2026: "o 'Comentar em' não importa [...] Deixe só
   //    comentário mesmo"). A rota que comenta numa OS segue no servidor para quem já a usa; a gaveta não a oferece ──────
-  var comOk = $("e-com-ok");
+  var comOk = $("e-com-ok"), comTxt = $("e-com-txt");
+  // o campo cresce com o texto até umas 4 linhas (o max-height do etm.css) e depois rola por dentro (rodada 4)
+  function crescerComentario() {
+    if (!comTxt || !comTxt.style) return;
+    comTxt.style.height = "auto";
+    if (comTxt.scrollHeight) comTxt.style.height = (comTxt.scrollHeight + 2) + "px";
+  }
+  comTxt.addEventListener("input", crescerComentario);
   comOk.addEventListener("click", function () {
     if (!G) return;
     var g = G, txt = $("e-com-txt").value.trim(), msg = $("e-com-msg");
@@ -946,14 +1102,38 @@
       comOk.disabled = false;
       if (!x.r.ok) { dizer(msg, erroDe(x), x.j.login); return; }
       $("e-com-txt").value = "";
+      crescerComentario();
       dizer(msg, "");
       avisar(x.j.mensagem || "Comentário salvo.");
       if (G && G.caso_id === g.caso_id) lerCaso(g.caso_id, false);     // a linha do tempo com o comentário novo
     }, function () { comOk.disabled = false; dizer(msg, FALHOU_REDE); });
   });
 
-  // ── o Concluir no Fracttal da OS pai aberta: as tarefas lidas na sessão da pessoa, a data fim de cada uma ────────────
+  // ── o Concluir no Fracttal da OS pai aberta: as tarefas lidas na sessão da pessoa, a data fim de cada uma. Desde a
+  //    rodada 4 (Levi, 06/12/2026) abre logo abaixo da linha de OS que o chamou, e não numa janela por cima ─────────────
   var jConc = $("j-concluir"), tarefasEl = jConc.querySelector("[data-j-tarefas]"), concOk = $("j-concluir-ok"), conc = null;
+  var casaConc = jConc.parentNode, concNaLinha = false;
+  // o Concluir volta para a casa dele (escondido): antes de a linha do tempo ser redesenhada, no Cancelar e no Esc
+  function guardarConcluir(focar) {
+    if (!concNaLinha) return;
+    concNaLinha = false;
+    var linha = jConc.closest ? jConc.closest(".e-tl-os") : null;
+    jConc.hidden = true;
+    conc = null;
+    if (casaConc && jConc.parentNode !== casaConc) casaConc.appendChild(jConc);
+    var bt = focar && linha ? linha.querySelector("[data-os-menu]") : null;
+    if (bt) bt.focus();
+  }
+  function tirarConcluir() {
+    if (!concNaLinha || !conc) return "";
+    if (casaConc && jConc.parentNode !== casaConc) casaConc.appendChild(jConc);
+    return conc.os.folio;
+  }
+  function voltarConcluir(folio) {
+    if (!folio) return;
+    var lugar = tlDet.querySelector("[data-conc-lugar=\"" + folio + "\"]");
+    if (lugar) lugar.appendChild(jConc); else guardarConcluir();
+  }
   function urlConcluir(o) { return rota("/os/_nexus/etm/os/") + encodeURIComponent(o.wid) + "/concluir"; }
   function agoraCampo() {
     var d = new Date();
@@ -994,18 +1174,28 @@
     tarefasEl.replaceChildren.apply(tarefasEl, itens);
     concOk.disabled = trava;
   }
-  function abrirConcluir(folio) {
+  function abrirConcluir(folio, origem) {
     var g = G, o = ((g && g.oss) || []).filter(function (x) { return x.folio === folio; })[0];
     if (!o || !o.wid) return;
+    guardarConcluir();
+    var linha = origem && origem.closest ? origem.closest(".e-tl-os") : null;
+    var lugar = linha ? linha.querySelector("[data-conc-lugar]") : null;
     var minha = conc = { os: o, caso: g.caso_id, usina: g.usina };
     jConc.querySelector("[data-j-desc]").textContent = "OS " + o.folio + (o.titulo ? " · " + o.titulo : "") +
       ": cada tarefa fecha com a data fim que você puser, e a OS fica concluída no Fracttal.";
-    jConc.querySelector("[data-j-abrir-os]").href = o.url;
+    var abrirOs = jConc.querySelector("[data-j-abrir-os]");
+    abrirOs.href = o.url;
+    abrirOs.setAttribute("data-abrir-os", o.folio);
     tarefasEl.replaceChildren(el("p", "e-jan-d", "Lendo as tarefas no Fracttal…"));
     concOk.disabled = true;
     $("j-concluir-txt").value = "";
     dizer(msgDe(jConc), "");
-    abrirJanela(jConc);
+    if (lugar) lugar.appendChild(jConc);
+    jConc.hidden = false;
+    concNaLinha = true;
+    try { jConc.scrollIntoView({ block: "nearest" }); } catch (e) { /* sem rolagem */ }
+    var titulo = $("j-concluir-t");
+    if (titulo) { titulo.setAttribute("tabindex", "-1"); titulo.focus(); }
     pedir(urlConcluir(o) + "?folio=" + encodeURIComponent(o.folio)).then(function (x) {
       if (conc !== minha) return;
       if (!x.r.ok) { tarefasEl.replaceChildren(); dizer(msgDe(jConc), erroDe(x), x.j.login); return; }
@@ -1133,6 +1323,40 @@
     }, function () { apOk.disabled = false; dizer(msg, FALHOU_REDE); });
   });
 
-  // o caso pedido no endereço (`?caso=`, a volta de uma ação) abre ao carregar
-  if (D.caso) abrirCaso(D.caso);
+  /* O Esc dentro do painel (o teclado na moldura não chega aqui): a página da OS embutida avisa por mensagem
+     (base_embutido.html), e o Esc fecha a gaveta e o painel, como o Esc na gaveta. Só a mensagem da moldura do painel, da
+     mesma origem. */
+  if (W) {
+    W.addEventListener("message", function (ev) {
+      if (ev.origin !== location.origin || !rxMoldura || ev.source !== rxMoldura.contentWindow) return;
+      if (ev.data && ev.data.nexus === "embutido-esc" && det.open) det.close();
+    });
+    // a tela que fica estreita (a janela encolhida) tira o painel; a que alarga não o reabre sozinha (seria outra
+    // leitura no Fracttal): o botão "Raio X da OS" aparece
+    W.addEventListener("resize", function () {
+      if (rxOs && !telaLarga()) fecharRaiox(false);
+      else marcarRaiox();
+    });
+  }
+  /* O teclado do celular (rodada 4: "Também a 375 px [...] com o teclado do celular aberto, o campo não pode sumir"): o
+     teclado encolhe só a área visível (visualViewport), e a gaveta, presa à janela inteira, deixaria o pé com o comentário
+     atrás dele. Com a área visível menor, a gaveta fica do tamanho dela. */
+  function ajustarAoTeclado() {
+    var vv = W && W.visualViewport;
+    if (!det.style) return;
+    var menor = !!vv && det.open && vv.height < W.innerHeight - 1;
+    det.style.height = menor ? vv.height + "px" : "";
+    det.style.top = menor ? vv.offsetTop + "px" : "";
+  }
+  if (W && W.visualViewport) {
+    W.visualViewport.addEventListener("resize", ajustarAoTeclado);
+    W.visualViewport.addEventListener("scroll", ajustarAoTeclado);
+  }
+
+  // o caso pedido no endereço (`?caso=`, a volta de uma ação) abre ao carregar; o Raio X que estava aberto volta junto
+  if (D.caso) {
+    var osDaVolta = "";
+    try { osDaVolta = sessionStorage.getItem(VOLTA_RAIOX) || ""; sessionStorage.removeItem(VOLTA_RAIOX); } catch (e) { /* sem sessionStorage */ }
+    abrirCaso(D.caso, null, osDaVolta);
+  }
 })(typeof globalThis !== "undefined" ? globalThis : this);

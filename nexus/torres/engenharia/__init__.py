@@ -1194,6 +1194,23 @@ def _kpi_do_chamado(ch: dict) -> dict:
             "nota": [("status geral: ", False), (ch.get("status_geral") or "—", True)]}
 
 
+def _resposta_da_os(html: str, status: int, embutido: bool):
+    """A resposta da página da OS. No modo embutido (o Raio X ao lado da gaveta do caso de ETM, rodada 4, Levi,
+    06/12/2026), só a moldura da MESMA origem pode desenhá-la: `frame-ancestors 'self'` (e o `X-Frame-Options` para o
+    navegador que não lê o CSP). A página de sempre não leva cabeçalho nenhum: segue fugindo da moldura pelo base.html."""
+    from flask import make_response
+    r = make_response(html, status)
+    if embutido:
+        r.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
+        r.headers["X-Frame-Options"] = "SAMEORIGIN"
+    return r
+
+
+def _embutido_do_pedido() -> bool:
+    """O modo embutido só com o pedido explícito (`?embutido=1`; nos formulários da página, o campo `embutido`)."""
+    return (request.values.get("embutido") or "") == "1"
+
+
 def _pagina_da_os(folio: int, tela_id: str):
     import logging
     from urllib.parse import quote, urlencode
@@ -1202,6 +1219,9 @@ def _pagina_da_os(folio: int, tela_id: str):
     from ...engenharia import os_acompanhamento as O
     from ...engenharia import os_equipe
     eh_etm = tela_id == "etm"
+    # o modo embutido (rodada 4, 06/12/2026): a página sem a casca, numa moldura da tela ETMs › Casos, ao lado da gaveta
+    # (`base_embutido.html`); os links e as voltas que ficam na página da OS levam o `embutido` junto
+    embutido = _embutido_do_pedido()
     # quem chega do Quadro da Performance ou de Garantias age na página como a Engenharia (09/11/2026); na OS de ETM,
     # quem age é a Performance, dona da tela desde 24/11/2026 (`_quem_pode_etm`)
     pode, _meu = _quem_pode_etm() if eh_etm else _quem_pode_na_os()
@@ -1217,16 +1237,18 @@ def _pagina_da_os(folio: int, tela_id: str):
             "volta_atualizar": fora[0] if fora else (url_for(rota + tela_id, releia=folio) if eh_etm else
                                                      url_for(rota + tela_id, atualizar=1)),
             "de": str(request.args.get("de") or "").strip() if fora else "",
-            "rota_os": "torre_performance.etm_os" if eh_etm else "torre_engenharia.equipe_os"}
+            "rota_os": "torre_performance.etm_os" if eh_etm else "torre_engenharia.equipe_os", "embutido": embutido}
     try:
         o = os_equipe.ler_os(folio)
     except Exception as e:      # noqa: BLE001 — Fracttal fora ou cota: a página diz, sem número chutado
         logging.warning("quadro da equipe: a OS %s não veio do Fracttal (%s: %s)", folio, type(e).__name__, str(e)[:160])
-        return render_template("engenharia/os_quadro.html", o=None, erro_fracttal=type(e).__name__, **base), 502
+        return _resposta_da_os(render_template("engenharia/os_quadro.html", o=None, erro_fracttal=type(e).__name__,
+                                               **base), 502, embutido)
     if not o:
-        return render_template("engenharia/os_quadro.html", o=None, nao_achou=True, **base), 404
+        return _resposta_da_os(render_template("engenharia/os_quadro.html", o=None, nao_achou=True, **base), 404,
+                               embutido)
     if eh_etm and not _eh_da_etm(o):
-        return redirect(url_for("torre_engenharia.equipe_os", folio=folio))
+        return redirect(url_for("torre_engenharia.equipe_os", folio=folio, embutido=1 if embutido else None))
     lido = O.ler()
     erro_livro = "" if lido.get("lido_em") else (lido.get("erro") or "").split(":")[0]
     est = O.estado(lido["eventos"]).get(str(o["wid"])) or {}
@@ -1300,7 +1322,7 @@ def _pagina_da_os(folio: int, tela_id: str):
     # OS do zero, que abre com as subtarefas padrão (`tradicional_web.SUBS_PADRAO`)
     sugestao = urlencode({"ativo": o.get("codigo") or "", "os_pai": o.get("wid") or "", "os_pai_folio": o["os"],
                           "data": o.get("evento_local") or ""})
-    return render_template(
+    return _resposta_da_os(render_template(
         "engenharia/os_quadro.html", o=o, est=est, filhas=fs, erro_filhas=erro_filhas, erro_livro=erro_livro,
         incluidas=incluidas, erro_cadeia=erro_cadeia, solicitacao=solicitacao, chamado=chamado,
         solicitante_url=na_raiz(f"/os/api/os/{o['wid']}/solicitacao"),
@@ -1328,7 +1350,7 @@ def _pagina_da_os(folio: int, tela_id: str):
         acoes_tarefa=bool(pode and (session.get("admin") or TAREFAS_PARA_A_EQUIPE)),
         admin=bool(session.get("admin")),
         # a página de onde o comentário sai, sem o prefixo: o login do Fracttal volta para ela (a ponte confere)
-        de_pagina=f"/t/{'performance' if eh_etm else 'engenharia'}/{tela_id}/os/{o['os']}", **base)
+        de_pagina=f"/t/{'performance' if eh_etm else 'engenharia'}/{tela_id}/os/{o['os']}", **base), 200, embutido)
 
 
 # O cronômetro e as respostas por tarefa na página da OS (06/11/2026): os botões ficaram só com o administrador até a
@@ -1367,6 +1389,8 @@ def equipe_os_classificar(folio: int):
     # o `de` (de onde a página veio) segue no aviso da volta, se for um dos conhecidos (09/11/2026)
     de = str(request.form.get("de") or "").strip()
     de = {"de": de} if _volta_de(de) else {}
+    if _embutido_do_pedido():           # a página no painel do Raio X volta no painel (rodada 4, 06/12/2026)
+        de["embutido"] = "1"
     try:
         o = os_equipe.ler_os(folio)                     # a OS conferida agora no Fracttal, não o que o formulário diz
         if not o:
@@ -1407,6 +1431,8 @@ def equipe_os_cadeia(folio: int):
     volta = url_for(rota, folio=folio)
     de = str(request.form.get("de") or "").strip()
     de = {"de": de} if _volta_de(de) else {}
+    if _embutido_do_pedido():           # a página no painel do Raio X volta no painel (rodada 4, 06/12/2026)
+        de["embutido"] = "1"
     acao = request.form.get("acao")
     try:
         o = os_equipe.ler_os(folio)

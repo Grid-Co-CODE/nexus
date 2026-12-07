@@ -250,7 +250,11 @@ def etm():
         # a volta da Nova demanda (`demandas_tela.demanda_nova`, ?etm=1): o aviso dela na tela
         aviso_ok=(request.args.get("ok") or "")[:300], aviso_erro=(request.args.get("erro") or "")[:300],
         dados={"pode": pode, "pessoa": pessoa, "caso": caso if any(k["caso_id"] == caso for k in cartoes) else "",
-               "casos": {k["caso_id"]: {"usina": k["usina"], "estado": k["estado"]} for k in cartoes}},
+               # a OS do cartão ("<usina> · OS N", a pai corrente): o Raio X que abre ao lado da gaveta no clique do
+               # cartão (rodada 4, Levi, 06/12/2026), sem esperar o JSON da gaveta; "" = Sem OS, só a gaveta
+               "casos": {k["caso_id"]: {"usina": k["usina"], "estado": k["estado"],
+                                        "os": k["os_topo"][3:] if k["os_topo"].startswith("OS ") else ""}
+                         for k in cartoes}},
         usinas_apontar=[] if especial else _usinas_do_apontar(r))
 
 
@@ -336,11 +340,11 @@ def etm_caso(caso_id: str):
     folios, wids = LT.folios_do_caso(caso, r)
     f = LT.fontes({"id": caso.usina_id, "nomes": nomes}, folios, wids)
     sem_abrir = sum(1 for e in eventos if e.get("dados_cifrados") and not textos.get(str(e.get("id") or "").strip()))
-    # o `oss` do retrato: o selo da linha da OS na linha do tempo é o status ATUAL, o mesmo da lista "OS do caso"
-    # (estilo A, Levi, 06/12/2026)
-    return jsonify(dict(g, linha_do_tempo=LT.montar(caso, f, textos, hoje, r.diagnosticos, oss=r.oss),
-                        erros=LT.erros(f),
-                        ilegiveis=f["ilegiveis"] + sem_abrir))
+    # o `oss` do retrato: o selo da linha da OS na linha do tempo é o status ATUAL, o mesmo do Fluxo da OS (estilo A,
+    # Levi, 06/12/2026). Cada linha de OS leva os itens do menu de três pontos dela (rodada 4: as ações da OS saíram do
+    # Fluxo e foram para lá)
+    linha = vista.pendurar_menus(g, LT.montar(caso, f, textos, hoje, r.diagnosticos, oss=r.oss), caso.atual.n)
+    return jsonify(dict(g, linha_do_tempo=linha, erros=LT.erros(f), ilegiveis=f["ilegiveis"] + sem_abrir))
 
 
 @bp.route("/etm/caso/<caso_id>", methods=["POST"])

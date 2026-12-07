@@ -520,6 +520,21 @@ resposta de "Descreva a atividade realizada" da OS filha. Desenho em
     voltam ao chamado com ela aberta (Levi, 24/11: "E quando clica, acontece o quê?"). Ver o CLAUDE.md do Comando;
   - o chamado que não monta (o clone fora) diz o motivo no alto e a página abre com o Status e prioridade de sempre; o banco
     dos chamados fora não derruba a página (vale só o `de`).
+- **O modo embutido** (rodada 4 das ETMs, Levi, 06/12/2026: "No kanban de ETM quando clico em uma OS. Além de abrir essa
+  barra lateral, abrisse no lado esquerdo o raio-x da OS"): a página da OS com `?embutido=1` sai sem a casca (sem menu,
+  sem barra do topo, sem o "← volta" e sem o "Raio X da OS" do alto, que já está na barra do painel), em
+  `templates/base_embutido.html`, para a moldura da tela ETMs › Casos ao lado da gaveta. **Estreito de propósito**: só a
+  página da OS o tem (`_pagina_da_os`, para o Quadro, o Garantias e as ETMs; nenhuma outra tela olha o `embutido`), só com
+  o pedido explícito (`_embutido_do_pedido`: o `embutido=1` na URL ou no formulário), e a resposta leva
+  `Content-Security-Policy: frame-ancestors 'self'` e `X-Frame-Options: SAMEORIGIN` (`_resposta_da_os`, também no 502 e
+  no 404). O script do `base_embutido.html` é a exceção do anti-moldura (`nexus/casca/CLAUDE.md`): aberta sozinha, vira a
+  página de sempre (a URL sem o `embutido`); numa moldura de outra origem, foge para a janela de cima. O tema é o da
+  sessão (o mesmo cookie). Dentro dela, o que **fica na página** segue embutido (o Tentar novamente, a cadeia e as filhas,
+  os formulários do classificar e da cadeia, com o campo `embutido`, e os redirecionamentos deles e o da OS que não é de
+  ETM); o que **sai da página** vai para a janela de cima (`target="_top"`: o nº da OS sem o card, Solicitar OS, Criar OS,
+  Abrir o caso, Abrir as ETMs). O Esc dentro dela, sem nada aberto ali, avisa a página de cima por `postMessage`
+  (`{nexus: "embutido-esc"}`, só para a mesma origem), que fecha a gaveta e o painel. A sessão que caiu abre o pop-up de
+  login da página de cima. Prova: `tests/test_performance_etm_casos_rodada4.py`.
 - **Quem mexe:** o setor Engenharia e o administrador, com login de pessoa; os demais leem, sem formulários.
 - **Como provar:** `python -m pytest -q tests/test_engenharia_os_quadro.py tests/test_engenharia_equipe.py
   tests/test_engenharia_raio_x_11_11.py tests/test_raio_x_garantias_11_11.py tests/test_oscreator_solic_pcm.py -k "os_quadro or

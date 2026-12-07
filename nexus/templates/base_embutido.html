@@ -1,0 +1,68 @@
+<!doctype html>
+{# O modo embutido (rodada 4, Levi, 06/12/2026: "No kanban de ETM quando clico em uma OS. Além de abrir essa barra
+   lateral, abrisse no lado esquerdo o raio-x da OS"). É a casca da página da OS (o Raio X, `engenharia/os_quadro.html`)
+   quando ela abre numa moldura da tela ETMs › Casos, ao lado da gaveta: sem o menu, sem a barra do topo, sem o "← volta".
+   Estreito de propósito: só a página da OS o usa, só com `?embutido=1` (o `_pagina_da_os` decide e manda os cabeçalhos
+   `frame-ancestors 'self'` e `X-Frame-Options: SAMEORIGIN`), e o script abaixo é a exceção do anti-moldura do base.html:
+   - dentro de uma moldura da MESMA origem, fica;
+   - aberta sozinha (fora de moldura), vira a página de sempre, com a casca (o endereço sem o `embutido`);
+   - numa moldura de outra origem (ler o endereço de cima dá exceção), foge para a janela de cima como toda página do
+     Nexus. O cabeçalho já não deixa o navegador desenhar ali; o script é a segunda trava.
+   O `data-nexus` fica: o OS Creator aberto por cima da página (o card da OS) sobe as molduras até ele, como na casca. #}
+<html lang="pt-BR" data-nexus data-embutido data-tema="{{ tema }}">
+<head>
+  <meta charset="utf-8">
+  <script>
+    (function () {
+      var u = new URL(location.href);
+      u.searchParams.delete("embutido");
+      try {
+        if (window.top === window.self) { location.replace(u.pathname + u.search + u.hash); return; }
+        if (window.top.location.origin === location.origin) return;
+      } catch (e) { /* moldura de outra origem */ }
+      try { window.top.location.href = u.href; } catch (e) {}
+    })();
+    {% include "_entrar_de_novo_js.html" %}
+    // a sessão que caiu dentro do painel abre o pop-up de login da página de cima (a gaveta e o que estava escrito nela
+    // ficam); sem ele, a janela de cima vai ao Entrar e volta para a tela das ETMs
+    try {
+      if (window.top !== window.self && typeof window.top.nexusEntrarDeNovo === "function") {
+        window.nexusEntrarDeNovo = function (url) { return window.top.nexusEntrarDeNovo(url); };
+      }
+    } catch (e) {}
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Nexus{% endblock %} · Grid Co.</title>
+  {% include "_icone.html" %}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Raleway:wght@700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='nexus.css') }}">
+  <script>
+    {# o tema é o da sessão (o cookie nexus_tema, o mesmo da página de cima): o botão do tema dela troca este junto #}
+    {% include "_tema_cabeca.html" %}
+    {% include "_raiz_js.html" %}
+    {% include "_pedir_js.html" %}
+  </script>
+</head>
+<body class="corpo-embutido">
+  <main class="conteudo conteudo--embutido {% block classe_conteudo %}{% endblock %}">
+    {% block conteudo %}{% endblock %}
+  </main>
+  <script>
+  /* O Esc dentro do painel fecha a gaveta e o painel, como o Esc na gaveta (Levi, 06/12/2026: fechar a gaveta fecha os
+     dois). O teclado dentro da moldura não chega à página de cima: o aviso vai por mensagem, só para a mesma origem. Não
+     vai quando o Esc é de algo aberto aqui dentro (o card da OS, a troca do responsável, um "!" aberto): esse fecha
+     primeiro, no próprio script dele. */
+  (function () {
+    function algoAberto() {
+      return !!document.querySelector("dialog[open], .eg-dlg-veu:not([hidden]), iframe.nexus-card-os, details.gc-explica[open]");
+    }
+    window.addEventListener("keydown", function (ev) {
+      if (ev.key !== "Escape" || ev.defaultPrevented || algoAberto() || window.parent === window) return;
+      try { window.parent.postMessage({ nexus: "embutido-esc" }, location.origin); } catch (e) {}
+    }, true);
+  })();
+  </script>
+</body>
+</html>
