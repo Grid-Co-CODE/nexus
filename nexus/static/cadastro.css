@@ -1093,7 +1093,7 @@ details.ace-mais>summary:focus-visible{outline:2px solid var(--foco);outline-off
    "movimento reduzido" do Windows */
 .eq-carregando{position:fixed;left:0;right:0;top:var(--topo, 60px);z-index:80;display:flex;align-items:center;gap:10px;
   padding:6px max(16px, env(safe-area-inset-right, 0px)) 6px max(16px, env(safe-area-inset-left, 0px));
-  background:var(--superficie);border-bottom:1px solid var(--linha);box-shadow:0 2px 8px rgba(0,0,0,.25);font-size:12.5px;color:var(--tinta)}
+  background:var(--superficie);border-bottom:1px solid var(--linha);font-size:12.5px;color:var(--tinta)}
 .eq-carregando[hidden]{display:none}
 .eq-carregando>i{flex:none;width:120px;height:4px;border-radius:2px;background:var(--verde);opacity:.85}
 @media (prefers-reduced-motion:no-preference){
