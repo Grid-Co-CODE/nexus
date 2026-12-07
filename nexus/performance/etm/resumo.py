@@ -434,8 +434,11 @@ def conferir(res: dict | None, dz: str) -> tuple[dict | None, list[str]]:
 # virava "a cota do dia volta às 21h", inclusive o limite do minuto, e o botão voltava em 10 minutos). Só o limite do
 # DIA (o `IA.tipo_do_limite`, pelo texto do provedor: "free-models-per-day") fala das 21h, e aí o erro segura o botão
 # até a meia-noite UTC (21h de Brasília), quando a cota volta; o resto do limite tem a frase neutra e os 10 minutos.
+# O 402 de crédito (sem dia nem minuto) não volta sozinho em minutos: a frase dele não promete hora nenhuma, e o botão
+# segura os mesmos 10 minutos (re-revisão da rodada 4, 07/12/2026).
 FRASE_COTA_DO_DIA = "A IA grátis bateu a cota do dia. O botão volta às 21h, quando a cota renova."
 FRASE_LIMITE = "A IA grátis está no limite agora; tente de novo em alguns minutos."
+FRASE_CREDITO = "A IA grátis recusou por falta de crédito na conta; tente mais tarde."
 
 
 def frase_do_erro(erro: str, limite: str = "") -> str:
@@ -444,6 +447,8 @@ def frase_do_erro(erro: str, limite: str = "") -> str:
     e = str(erro or "").lower()
     if limite == "dia":
         return FRASE_COTA_DO_DIA
+    if limite == "credito":
+        return FRASE_CREDITO
     if limite or "limite de uso" in e or "429" in e or "402" in e or "teto" in e:
         return FRASE_LIMITE
     if "resposta vazia" in e or "demorou" in e:
@@ -581,8 +586,12 @@ def gerar(cfg, caso_id: str, usina_id: int, dz: str, sha: str, quem: str = "") -
         if mid:
             # o dossiê que vai à IA, como saiu (já sem nomes), em `<caso>.md` ao lado do guardado, a cada resumo pedido:
             # dá para ver o que a IA leu (Levi, 07/12/2026: "é só fazer os dados gerarem um arquivo .MD que a IA vai ler
-            # por caso")
-            _gravar(_arq(cfg, caso_id, ".md"), dz)
+            # por caso"). O .md é para conferir; o disco que falha nele não tira o resumo (re-revisão da rodada 4)
+            try:
+                _gravar(_arq(cfg, caso_id, ".md"), dz)
+            except OSError as ex:
+                log.warning("Resumo do caso de ETM %s: o .md do dossiê não foi gravado (%s); o resumo segue.",
+                            caso_id, ex)
         rs = IA.perguntar(cfg, [mid], dz, PEDIDO, instrucoes=INSTRUCOES, pensar=False) if mid else []
         IA.registrar(cfg, usina_id, ORIGEM, rs, quem or "sem login de pessoa", len(dz) // 4)
         r = rs[0] if rs else {"ok": False, "erro": "Nenhuma IA grátis ligada para o resumo."}

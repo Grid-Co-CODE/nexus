@@ -464,7 +464,10 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   na mesma OS (`sessionStorage` `etm-casos-raiox-volta`, `{caso, os, url}`): a volta só vale se a página reabrir o MESMO
   caso, e sai sempre ao carregar (revisão de 07/12/2026: gravada só com o nº, a de uma volta sem caso ficava esperando
   e abria noutro). O `url` é o endereço que o painel mostrava (a OS fora da ETM volta direto na página da Engenharia,
-  sem a 2ª leitura; 2ª revisão de 07/12/2026), e só vale se for um caminho deste site ("/...", nunca "//outro"). O modo embutido da página da OS está em `nexus/torres/engenharia/CLAUDE.md`.
+  sem a 2ª leitura; 2ª revisão de 07/12/2026), e só vale se for um caminho deste site (`caminhoDaqui`: começa com "/",
+  sem barra invertida, espaço nem caractere de controle, e o `new URL` dele tem a origem da página; o "/\outro.site" e o
+  "/<tab>/outro.site" o navegador leria como outro site); senão a volta abre o caminho padrão da OS. O modo
+  embutido da página da OS está em `nexus/torres/engenharia/CLAUDE.md`.
   - **O painel acompanha a navegação dentro dele** (revisão de 07/12/2026): os links da cadeia e das filhas da página
     embutida trocam a página lá dentro, e a barra ("Raio X da OS · OS N"), o "Abrir em tela cheia" e a marca do Fluxo
     ficavam na OS antiga; o clique de volta nela não fazia nada. No `load` da moldura (mesma origem) a página lê o
@@ -558,9 +561,10 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
     continua na tela. **A frase do limite não promete hora que o botão não cumpre** (revisão da parte B: todo 402/429
     dizia "a cota do dia volta às 21h", inclusive o limite do minuto, e o botão voltava em 10 min): só o limite do DIA
     (`IA.tipo_do_limite`, pelo texto do provedor, "free-models-per-day") diz "A IA grátis bateu a cota do dia. O botão
-    volta às 21h, quando a cota renova." e segura o botão até a meia-noite UTC (21h de Brasília); o do minuto, o 402 e o
-    429 que não diz qual dizem "A IA grátis está no limite agora; tente de novo em alguns minutos." e seguram 10 min, como
-    o resto dos erros. Sem chave de IA grátis nenhuma: "O resumo por IA não está disponível neste servidor.", sem botão.
+    volta às 21h, quando a cota renova." e segura o botão até a meia-noite UTC (21h de Brasília); o do minuto e o
+    429 que não diz qual dizem "A IA grátis está no limite agora; tente de novo em alguns minutos."; o 402 de crédito
+    (sem dia nem minuto) diz "A IA grátis recusou por falta de crédito na conta; tente mais tarde." (não volta sozinho em
+    minutos: a frase não promete hora); todos seguram 10 min, como o resto dos erros. Sem chave de IA grátis nenhuma: "O resumo por IA não está disponível neste servidor.", sem botão.
   - **Onde fica o guardado:** `<NEXUS_DADOS>/ia/resumos_etm/<caso_id>.json` (e o `.erro.json`, a trava `.andamento` e o
     `.md`). Sem `NEXUS_DADOS`, cai na pasta padrão dos dados (`cadastro.ligacoes.DADOS_PADRAO`), igual ao diagnóstico do
     dia (decisão da revisão da parte B, 07/12/2026: o servidor sempre tem `NEXUS_DADOS`); só o teste sem pasta própria
@@ -568,7 +572,7 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   - **O que a IA leu, por caso** (Levi, 07/12/2026: "é só fazer os dados gerarem um arquivo .MD que a IA vai ler por
     caso"): a cada resumo pedido, o dossiê que vai à IA, como saiu (já sem nomes), é gravado em
     `<NEXUS_DADOS>/ia/resumos_etm/<caso_id>.md`, ao lado do `.json` (o último pedido fica; o resumo que não chamou a IA,
-    o mesmo caso sem mudança, não regrava).
+    o mesmo caso sem mudança, não regrava). O disco que falha no `.md` vai ao log, e o resumo segue.
   - **Quem:** pede quem entrou com o login dele, ou o administrador (`_pode_pedir_resumo`); quem não pode pedir lê o
     guardado. O `POST` confere o caso e a pessoa, e recusa o pedido de outro site. O registro do mês da Nexus IA grava
     quem clicou pelo mesmo código que o chat (`_quem_pediu_resumo`: o HMAC do e-mail, `comando._meu_hmac`;

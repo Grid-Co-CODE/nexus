@@ -15,6 +15,7 @@ O que se prova aqui:
   tempo, o lugar do Concluir abaixo da linha e a caixa do comentário no pé.
 
 Banco de mentira (`pg_falso`), cópias do Fracttal dubladas; nenhuma usina, cliente ou pessoa real."""
+import json
 import re
 from urllib.parse import parse_qs, urlsplit
 
@@ -547,16 +548,22 @@ def test_a_volta_do_raio_x_so_vale_no_mesmo_caso_e_sempre_sai_no_node():
     assert roda(com_caso, "18402") == {"titulo": "Raio X da OS · OS 18401", "guardada": None}
     # a volta guarda o endereço da OS (a de fora da ETM vai direto à página da Engenharia, sem a 2ª leitura); o endereço
     # que não é um caminho deste site não vale (2ª revisão da rodada 4, 07/12/2026)
-    def moldura(volta):
-        script = _pagina_com_painel(com_caso, f"guardado['etm-casos-raiox-volta'] = {volta!r};") + """
+    def moldura(url):
+        volta = json.dumps({"caso": "x", "os": "18450", "url": url})
+        antes = f"location.origin = 'http://nexus.teste'; guardado['etm-casos-raiox-volta'] = {volta!r};"
+        script = _pagina_com_painel(com_caso, antes) + """
         process.stdout.write(JSON.stringify([molduras()[0].src, cheio()]));
         """
         return _no_node(script)
-    assert moldura('{"caso": "x", "os": "18450", "url": "/t/engenharia/equipe/os/18450"}') == \
-        ["/t/engenharia/equipe/os/18450?embutido=1", "/t/engenharia/equipe/os/18450"]
-    assert moldura('{"caso": "x", "os": "18450", "url": "//outro.site/os/18450"}') == \
-        ["/t/performance/etm/os/18450?embutido=1", "/t/performance/etm/os/18450"]
-    assert moldura('{"caso": "x", "os": "18450", "url": "javascript:alert(1)"}')[0] == "/t/performance/etm/os/18450?embutido=1"
+    padrao = ["/t/performance/etm/os/18450?embutido=1", "/t/performance/etm/os/18450"]
+    assert moldura("/t/engenharia/equipe/os/18450") == ["/t/engenharia/equipe/os/18450?embutido=1",
+                                                        "/t/engenharia/equipe/os/18450"]
+    # o que não é caminho deste site cai no caminho padrão (re-revisão da rodada 4): a barra dupla, a barra invertida
+    # que o navegador lê como barra ("/\host"), o tab e a quebra de linha que o leitor de endereço tira, o espaço, o
+    # endereço de outro site e o javascript:
+    for ruim in ("//outro.site/os/18450", "/\\outro.site/os/18450", "/\t/outro.site/os/18450", "/\n/outro.site/x",
+                 "/t/x y", "javascript:alert(1)", "http://outro.site/os/18450", ""):
+        assert moldura(ruim) == padrao, repr(ruim)
     # a página que volta sem caso apaga a guardada mesmo assim
     assert roda('{"casos": {"x": {"os": "18401"}}}', '{"caso": "x", "os": "18402"}') == {"titulo": None,
                                                                                          "guardada": None}

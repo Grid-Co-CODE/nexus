@@ -1577,10 +1577,20 @@
   var volta = null;
   try { volta = JSON.parse(sessionStorage.getItem(VOLTA_RAIOX) || "null"); } catch (e) { volta = null; }
   try { sessionStorage.removeItem(VOLTA_RAIOX); } catch (e) { /* sem sessionStorage */ }
+  // o endereço guardado da volta só vale se for um caminho DESTE site; senão a volta abre o caminho padrão da OS.
+  // Re-revisão da rodada 4 (07/12/2026): o teste "começa com uma barra só" deixava passar "/\outro.site/x" (o navegador
+  // lê "/\" como "//") e "/<tab>/outro.site" (o leitor de endereço tira o tab e a quebra de linha). Agora: sem barra
+  // invertida, sem espaço nem caractere de controle, e a origem do endereço resolvido tem de ser a desta página
+  function caminhoDaqui(u) {
+    u = String(u || "");
+    if (u.charAt(0) !== "/" || /[\\\s\u0000-\u001f\u007f]/.test(u)) return "";
+    try {
+      var x = new URL(u, location.origin);
+      return x.origin === location.origin && x.pathname.charAt(0) === "/" ? u : "";
+    } catch (e) { return ""; }
+  }
   if (D.caso) {
     var daqui = volta && typeof volta === "object" && String(volta.caso || "") === String(D.caso);
-    // o endereço guardado só vale se for um caminho deste site ("/..."; nunca "//outro" nem "javascript:")
-    var urlVolta = daqui && /^\/(?!\/)/.test(String(volta.url || "")) ? String(volta.url) : "";
-    abrirCaso(D.caso, null, daqui ? String(volta.os || "") : "", urlVolta);
+    abrirCaso(D.caso, null, daqui ? String(volta.os || "") : "", daqui ? caminhoDaqui(volta.url) : "");
   }
 })(typeof globalThis !== "undefined" ? globalThis : this);

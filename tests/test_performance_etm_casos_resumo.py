@@ -134,9 +134,12 @@ def test_a_frase_do_erro_para_a_pessoa():
     limite = "O OpenRouter pediu para esperar (limite de uso): tente de novo em instantes."
     assert RS.frase_do_erro(limite, "dia") == RS.FRASE_COTA_DO_DIA == \
         "A IA grátis bateu a cota do dia. O botão volta às 21h, quando a cota renova."
-    assert RS.frase_do_erro(limite, "minuto") == RS.frase_do_erro(limite) == RS.frase_do_erro(limite, "credito") == \
+    assert RS.frase_do_erro(limite, "minuto") == RS.frase_do_erro(limite) == \
         RS.FRASE_LIMITE == "A IA grátis está no limite agora; tente de novo em alguns minutos."
     assert "21h" not in RS.frase_do_erro(limite) and "21h" not in RS.frase_do_erro("HTTP 429")
+    # o 402 de crédito não volta sozinho em minutos: a frase não promete hora (re-revisão da rodada 4)
+    assert RS.frase_do_erro(limite, "credito") == RS.FRASE_CREDITO == \
+        "A IA grátis recusou por falta de crédito na conta; tente mais tarde."
     assert "a tempo" in RS.frase_do_erro("O modelo devolveu uma resposta vazia.")
     assert "a tempo" in RS.frase_do_erro("Demorou mais de 60 s para responder.")
     assert "administrador" in RS.frase_do_erro("A chave do OpenRouter foi recusada (401).")
@@ -643,3 +646,37 @@ def test_depois_do_prazo_a_tela_diz_que_demora_e_o_ver_de_novo_pergunta_uma_vez_
     assert d["perguntas"] == d["parou"] == 1
     # o "Ver de novo": uma pergunta, e o resumo pronto na tela
     assert d["perguntas_depois"] == 2 and "O caso está aberto." in d["depois"] and "demorando" not in d["depois"]
+
+
+# ── re-revisão da rodada 4 (07/12/2026) ──────────────────────────────────────────────────────────────────────────────
+def test_o_credito_nao_promete_hora_e_segura_10_minutos(tmp_path, monkeypatch):
+    cfg = {"NEXUS_DADOS": str(tmp_path), "OPENROUTER_API_KEY": "k"}
+    dz = _dz()
+    monkeypatch.setattr(IA, "perguntar", lambda *a, **k: [
+        {"id": "nemotron", "ok": False, "erro": "O OpenRouter pediu para esperar (limite de uso).", "limite": "credito"}])
+    assert RS.travar(cfg, CASO)
+    e = RS.gerar(cfg, CASO, 1, dz, RS.assinatura(dz))
+    assert not e["ok"] and e["erro"] == RS.FRASE_CREDITO and e["espera_s"] == RS.ESPERA_ERRO_S
+    tela = RS.para_tela(cfg, CASO, RS.assinatura(dz), pode=True)
+    assert tela["erro"] == RS.FRASE_CREDITO and 0 < tela["espera_s"] <= RS.ESPERA_ERRO_S
+
+
+def test_o_md_que_nao_grava_nao_tira_o_resumo(tmp_path, monkeypatch, caplog):
+    cfg = {"NEXUS_DADOS": str(tmp_path), "OPENROUTER_API_KEY": "k"}
+    dz = _dz()
+    monkeypatch.setattr(IA, "perguntar", lambda *a, **k: [
+        {"id": "nemotron", "rotulo": "Nemotron 3 Ultra grátis", "ok": True, "texto": RESPOSTA}])
+    original = RS._gravar
+
+    def gravar(arq, d):
+        if arq is not None and arq.suffix == ".md":
+            raise OSError("disco cheio")
+        return original(arq, d)
+    monkeypatch.setattr(RS, "_gravar", gravar)
+    assert RS.travar(cfg, CASO)
+    with caplog.at_level("WARNING", logger=RS.log.name):
+        d = RS.gerar(cfg, CASO, 1, dz, RS.assinatura(dz))
+    assert d["ok"] and RS.guardado(cfg, CASO)["resumo"]["frase"].startswith("O caso está")
+    assert not RS.em_andamento(cfg, CASO) and RS.erro_guardado(cfg, CASO) is None
+    assert not (tmp_path / "ia" / "resumos_etm" / f"{CASO}.md").exists()
+    assert any("o .md do dossiê não foi gravado" in r.getMessage() for r in caplog.records)
