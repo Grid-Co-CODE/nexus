@@ -382,9 +382,6 @@ def _secao_ligacoes() -> dict:
 
 
 def registrar_governanca(bp):
-    from . import medir_banco          # TEMPORÁRIO (06/12/2026): sai com o conserto do nexus_equipamentos
-    medir_banco.registrar(bp)
-
     @bp.route("/governanca")
     def governanca():
         v = _ultima_qualidade()
