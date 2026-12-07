@@ -1,4 +1,5 @@
-"""O Console e a Conferência de OS da Ronda COS dentro do Nexus (12/11/2026; o dono, no protótipo do COS).
+"""O Console e a Conferência de OS da Ronda COS dentro do Nexus (12/11/2026; o dono, no protótipo do COS), e a
+Validação das normalizações (07/12/2026).
 
 Só a moldura: o site da Ronda COS em HTTPS (o Nexus é HTTPS, e o navegador barra página HTTP dentro dele), pelo endereço
 da variável ou, sem ela, o do Andamento por IP no sslip.io. Os endereços são de documentação (192.0.2.x, RFC 5737)."""
@@ -54,4 +55,26 @@ def test_a_moldura_do_console_e_da_conferencia(ligada, logado):
 
 def test_sem_o_endereco_a_tela_diz_e_nao_abre_moldura(app, logado):
     html = logado.get("/t/cos/console").get_data(as_text=True)
+    assert "ainda não ligado neste servidor" in html and "cos-ronda-moldura" not in html
+
+# 07/12/2026 (sugestão do supervisor, decisão do dono: "uma aba exclusiva somente pra gestão"): a Validação das
+# normalizações da Ronda COS, na mesma moldura, logo depois da Conferência de OS.
+def test_a_validacao_depois_da_conferencia_e_so_com_a_marca():
+    ids = [t.id for t in TORRE.telas]
+    assert ids[:5] == ["acompanhamento", "console", "monitoramento", "conferencia-os", "validacao"]
+    v = TORRE.tela("validacao")
+    assert v.nome == "Validação" and not v.dentro_de
+    # sem do_setor: o setor COS inteiro não a vê de graça, só quem a gestão marca em Base → Acessos
+    assert v.do_setor == ()
+
+
+def test_a_moldura_da_validacao(ligada, logado):
+    html = logado.get("/t/cos/validacao?registro=abc").get_data(as_text=True)
+    # o `registro` é só do Console: a Validação abre a página dela, sem parâmetro
+    assert 'src="https://console.192-0-2-10.sslip.io/validacao"' in html and "Validação" in html
+    assert 'var origem = "https://console.192-0-2-10.sslip.io";' in html
+
+
+def test_sem_o_endereco_a_validacao_diz_e_nao_abre_moldura(app, logado):
+    html = logado.get("/t/cos/validacao").get_data(as_text=True)
     assert "ainda não ligado neste servidor" in html and "cos-ronda-moldura" not in html
