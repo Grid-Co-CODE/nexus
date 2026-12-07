@@ -286,10 +286,15 @@ def test_dimensao_montada_so_do_banco_e_o_id_sobrevive_ao_xlsx():
     assert not eq.mudou(tab, ler(eq.LIVRO, "atualizacao"))
 
 
+def _atu(tab):
+    """A `atualizacao` como a carga lê do banco (uma linha, em dicionário)."""
+    return [dict(zip(eq.CAB_ATUALIZACAO, tab["atualizacao"][1][0]))]
+
+
 def test_so_publica_quando_o_conteudo_muda():
     args = (_foto(), FONTES, USINAS, TRACKERS, GEMEO, COLUNAS)
     tab, rel = eq.montar(*args, agora="2026-10-08T10:40:00-03:00", maquina="pc")
-    assert eq.mudou(tab, []) and not eq.mudou(tab, [{"sha_linhas": rel["sha_linhas"]}])
+    assert eq.mudou(tab, []) and not eq.mudou(tab, _atu(tab))
     # outra máquina, outra hora, tudo em outra ordem: o mesmo conteúdo
     emb = [list(x) if not isinstance(x, dict) else {k: list(v) for k, v in x.items()} for x in args]
     random.Random(3).shuffle(emb[0])
@@ -298,15 +303,35 @@ def test_so_publica_quando_o_conteudo_muda():
     for x in emb[2:]:
         random.Random(5).shuffle(x)
     tab2, rel2 = eq.montar(*emb, agora="2026-10-08T11:40:00-03:00", maquina="servidor")
-    assert rel2["sha_linhas"] == rel["sha_linhas"] and not eq.mudou(tab2, [{"sha_linhas": rel["sha_linhas"]}])
+    assert rel2["sha_linhas"] == rel["sha_linhas"] and not eq.mudou(tab2, _atu(tab))
     # linha nova de um fato com código já conhecido: a dimensão é a mesma, não regrava
     mais = dict(FONTES, fechamentos=FONTES["fechamentos"] + ["ABC100-INVR2.4"])
-    assert eq.montar(_foto(), mais, USINAS, TRACKERS, GEMEO, COLUNAS, agora="x", maquina="pc")[1]["sha_linhas"] == \
-        rel["sha_linhas"]
+    tab_mais, rel_mais = eq.montar(_foto(), mais, USINAS, TRACKERS, GEMEO, COLUNAS, agora="x", maquina="pc")
+    assert rel_mais["sha_linhas"] == rel["sha_linhas"] and eq.abas_a_publicar(tab_mais, _atu(tab)) == ()
     # código novo: muda
     novo = dict(FONTES, pt=FONTES["pt"] + ["ABC100-INVR4.4"])
     tab3, _ = eq.montar(_foto(), novo, USINAS, TRACKERS, GEMEO, COLUNAS, agora="x", maquina="pc")
-    assert eq.mudou(tab3, [{"sha_linhas": rel["sha_linhas"]}])
+    assert eq.mudou(tab3, _atu(tab)) and eq.abas_a_publicar(tab3, _atu(tab)) == tuple(tab3)
+    # a atualização de antes de 06/12/2026 (sem o sha_dimensao): as quatro, uma vez
+    assert eq.abas_a_publicar(tab, [{"sha_linhas": rel["sha_linhas"]}]) == tuple(tab)
+
+
+def test_codigo_conhecido_numa_fonte_nova_regrava_so_a_qualidade():
+    """06/12/2026: o banco da API encheu pelo histórico de linhas. O `fontes_qtd` segue o plano do PCM e os apontamentos
+    do App e mudava a cada hora, regravando as 33 mil linhas da dimensão e as 7 mil dos apelidos sem nada novo no
+    equipamento. O código da foto que aparece numa fonte (aqui o skid, que nenhuma fonte citava) muda o `fontes_qtd` dele
+    e a contagem da fonte na qualidade: vão só a `qualidade` e a `atualizacao`."""
+    tab, _ = eq.montar(_foto(), FONTES, USINAS, TRACKERS, GEMEO, COLUNAS, agora="t1", maquina="servidor")
+    mais = dict(FONTES, pt=FONTES["pt"] + ["ABC100-SKID2"])
+    tab2, _ = eq.montar(_foto(), mais, USINAS, TRACKERS, GEMEO, COLUNAS, agora="t2", maquina="servidor")
+    i = {c: k for k, c in enumerate(eq.CAB_DIM)}
+    antes = {d[i["codigo"]]: d for d in tab["dim_equipamento"][1]}
+    depois = {d[i["codigo"]]: d for d in tab2["dim_equipamento"][1]}
+    assert antes.keys() == depois.keys() and antes["ABC100-SKID2"][i["fontes_qtd"]] == 0
+    assert depois["ABC100-SKID2"][i["fontes_qtd"]] == 1
+    assert eq.sha_dimensao(tab2) == eq.sha_dimensao(tab) and eq.sha_qualidade(tab2) != eq.sha_qualidade(tab)
+    assert eq.abas_a_publicar(tab2, _atu(tab)) == ("qualidade", "atualizacao")
+    assert eq.abas_a_publicar(tab2, _atu(tab2)) == ()                  # gravada a qualidade, a hora seguinte não regrava
 
 
 def test_qualidade_da_dimensao():

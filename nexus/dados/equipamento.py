@@ -64,7 +64,14 @@ CAB_APELIDO = ["equipamento_id", "sistema", "chave_externa", "casou_por"]
 # Formato longo de propósito: a dimensão mede coisas de natureza diferente (membros, usina, cada fonte, cada sistema de
 # apelido) e uma medida nova não muda o cabeçalho de um livro que é para sempre.
 CAB_QUALIDADE = ["grupo", "item", "valor", "pct", "detalhe", "gerado_em"]
-CAB_ATUALIZACAO = ["gerado_em", "maquina", "duracao_s", "linhas", "sha_linhas", "como_ler"]
+# `sha_dimensao` e `sha_qualidade` entraram em 06/12/2026, no fim: decidem o que regravar (`abas_a_publicar`).
+CAB_ATUALIZACAO = ["gerado_em", "maquina", "duracao_s", "linhas", "sha_linhas", "como_ler", "sha_dimensao",
+                   "sha_qualidade"]
+# A coluna da dimensão que segue o movimento das fontes, não o equipamento. Fica fora do `sha_dimensao` (06/12/2026): o
+# banco da API encheu o disco em 05/12 (cada troca grava uma versão de cada linha, para sempre), e o `fontes_qtd` mudava
+# a cada hora com o plano do PCM e os apontamentos do App, regravando as 33 mil linhas da dimensão e as 7 mil dos apelidos
+# a cada hora sem nada novo no equipamento. Ele vale do dia em que a dimensão foi gravada pela última vez.
+VOLATEIS_DIM = ("fontes_qtd",)
 
 SISTEMA_TRACKER = "Supervisório · tracker"
 SISTEMA_GEMEO = "Gêmeo · equipamento"
@@ -476,7 +483,24 @@ def sha_linhas(tabelas: dict) -> str:
     i_ger = CAB_QUALIDADE.index("gerado_em")
     corpo = {"dim": tabelas["dim_equipamento"][1], "apelido": tabelas["equipamento_apelido"][1],
              "qualidade": [[v for k, v in enumerate(l) if k != i_ger] for l in tabelas["qualidade"][1]]}
+    return _sha(corpo)
+
+
+def _sha(corpo) -> str:
     return hashlib.sha1(json.dumps(corpo, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+
+
+def sha_dimensao(tabelas: dict) -> str:
+    """O sha do que é do equipamento: a dimensão sem as colunas voláteis (`VOLATEIS_DIM`) e os apelidos."""
+    fora = {CAB_DIM.index(c) for c in VOLATEIS_DIM}
+    return _sha({"dim": [[v for k, v in enumerate(l) if k not in fora] for l in tabelas["dim_equipamento"][1]],
+                 "apelido": tabelas["equipamento_apelido"][1]})
+
+
+def sha_qualidade(tabelas: dict) -> str:
+    """O sha da aba `qualidade`, sem a hora."""
+    i_ger = CAB_QUALIDADE.index("gerado_em")
+    return _sha([[v for k, v in enumerate(l) if k != i_ger] for l in tabelas["qualidade"][1]])
 
 
 def montar(foto, codigos_por_fonte: dict, usinas, de_para_trackers, gemeo_alias, colunas_geracao, *,
@@ -493,7 +517,8 @@ def montar(foto, codigos_por_fonte: dict, usinas, de_para_trackers, gemeo_alias,
     sha = sha_linhas(tabelas)
     tabelas["atualizacao"] = (CAB_ATUALIZACAO, [[agora, maquina, None, len(dim), sha,
                                                  "equipamento_id = sha1('fracttal:' + código)[:13 hex] >> 3 (49 bits); o fato liga "
-                                                 "pelo código; vazio = não ligou (ver qualidade)"]])
+                                                 "pelo código; vazio = não ligou (ver qualidade)",
+                                                 sha_dimensao(tabelas), sha_qualidade(tabelas)]])
     i = {c: k for k, c in enumerate(CAB_DIM)}
     ix = indice(dim)
     por_linha = {}                    # a ligação por LINHA de cada fonte (o número que o fato vai ter); fora do sha
@@ -510,10 +535,24 @@ def montar(foto, codigos_por_fonte: dict, usinas, de_para_trackers, gemeo_alias,
     return tabelas, rel
 
 
-def mudou(tabelas: dict, atualizacao_anterior) -> bool:
-    """True se o sha das linhas difere do gravado na `atualizacao` anterior (ou se não há anterior). A dimensão muda
-    por semana e tem ~1 MB: regravar a cada hora seria 24 trocas integrais por dia sem nada novo."""
-    novo = tabelas["atualizacao"][1][0][CAB_ATUALIZACAO.index("sha_linhas")]
+def abas_a_publicar(tabelas: dict, atualizacao_anterior) -> tuple:
+    """As abas a regravar, pela `atualizacao` anterior (06/12/2026: o banco encheu pelo histórico de linhas):
+    - o equipamento mudou (`sha_dimensao`: a dimensão sem as colunas voláteis, ou os apelidos): as quatro;
+    - só a qualidade mudou (a contagem de códigos de cada fonte, que segue o plano do PCM): `qualidade` e `atualizacao`,
+      23 linhas no lugar de 41 mil;
+    - nada: nenhuma.
+    Sem anterior, ou anterior de antes de 06/12 (sem o `sha_dimensao`), as quatro."""
+    atu = dict(zip(CAB_ATUALIZACAO, tabelas["atualizacao"][1][0]))
     for a in atualizacao_anterior or ():
-        return _txt(a.get("sha_linhas")) != novo
-    return True
+        if _txt(a.get("sha_dimensao")) != atu["sha_dimensao"]:
+            return tuple(tabelas)
+        if _txt(a.get("sha_qualidade")) != atu["sha_qualidade"]:
+            return ("qualidade", "atualizacao")
+        return ()
+    return tuple(tabelas)
+
+
+def mudou(tabelas: dict, atualizacao_anterior) -> bool:
+    """True se há o que regravar (`abas_a_publicar`). A dimensão muda por semana e tem ~1 MB: regravar a cada hora
+    seria 24 trocas integrais por dia sem nada novo."""
+    return bool(abas_a_publicar(tabelas, atualizacao_anterior))

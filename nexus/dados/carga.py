@@ -275,7 +275,8 @@ def _equipamentos(le: "_Leitor", cad: dict, dados_pcm, iso: str, maquina: str) -
         eqt, rel_eq = equipamento.montar(le.ler(equipamento.LIVRO_FOTO, equipamento.ABA_FOTO), cod, cad["usinas"],
                                          le.ler(*DE_PARA_TRACKERS), le.ler(*GEMEO_ALIAS), colunas, agora=iso,
                                          maquina=maquina)
-        mudou = equipamento.mudou(eqt, le.ler(equipamento.LIVRO, "atualizacao"))
+        abas_eq = equipamento.abas_a_publicar(eqt, le.ler(equipamento.LIVRO, "atualizacao"))
+        mudou = bool(abas_eq)
     except equipamento.ColisaoDeId as e:
         return None, False, {"erro": f"ColisaoDeId: {e}"[:300], "publicar": False}, None
     except Exception as e:      # noqa: BLE001 — a fonte da dimensão falhou: os fatos seguem
@@ -288,10 +289,12 @@ def _equipamentos(le: "_Leitor", cad: dict, dados_pcm, iso: str, maquina: str) -
             ix, rel_eq["indice"] = {}, "nenhum"
         return None, False, rel_eq, (lambda c: equipamento.ligar(c, ix))
     publicar_eq = mudou and dados_pcm is not None
-    rel_eq.update(mudou=mudou, publicar=publicar_eq, colunas_de_geracao=colunas_como,
+    rel_eq.update(mudou=mudou, publicar=publicar_eq, abas=list(abas_eq), colunas_de_geracao=colunas_como,
                   **({} if dados_pcm is not None else {"nao_publica": "PCM não lido nesta carga"}))
     ix = equipamento.indice(eqt["dim_equipamento"][1])
-    return eqt, publicar_eq, rel_eq, (lambda c: equipamento.ligar(c, ix))
+    # só as abas que mudaram vão ao banco (06/12/2026): a que fica fora do arquivo do sync-xlsx fica como está
+    vai = {a: eqt[a] for a in abas_eq} if publicar_eq else eqt
+    return vai, publicar_eq, rel_eq, (lambda c: equipamento.ligar(c, ix))
 
 
 def _fato_ou_anterior(le: "_Leitor", fato: str, aba: str, cab: list, montar_fato, q_antes: list, iso: str,
