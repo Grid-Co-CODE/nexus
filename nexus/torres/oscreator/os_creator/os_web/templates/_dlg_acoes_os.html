@@ -6,6 +6,7 @@
 {% set n_feitas = d.subtarefas|selectattr('feito')|list|length %}
 {% set pct_dlg = ((100 * n_feitas / n_sub)|round|int) if n_sub else 100 %}
 {% set sem_fim = acoes_sem_fim(d) %}
+{% set sem_registro = acoes_sem_registro(d) if acoes_sem_registro is defined else [] %}
 {% set _grupos = acoes_grupos_tarefas(d) if acoes_grupos_tarefas is defined else [] %}
 {% set rotulo = acoes_rotulos_tarefas(d) if _grupos and acoes_rotulos_tarefas is defined else {} %}
   {# _ConcluirDialog: % pelas subtarefas da OS INTEIRA, aviso âmbar (pendentes/irreversível) e, só quando falta, o vermelho da
@@ -43,11 +44,22 @@
       {% endif %}
     </div>
     {% endif %}
-    {% if sem_fim %}
+    {# a TRAVA de 07/12/2026 (Levi: "só deixa se tiver um início e fim da tarefa"): tarefa sem o registro de execução não
+       fecha; o diálogo diz qual e leva ao "Fazer a tarefa", que lança o início e o fim. O servidor confere de novo. #}
+    {% if sem_registro %}
+    <div class="acoes-dt acoes-trava" data-trava-concluir>{{ icone('alert', '#e05454', 19) }}<p><b>Não dá para concluir ainda:</b>
+      {% if sem_registro|length == 1 %}a tarefa está{% else %}{{ sem_registro|length }} tarefas estão{% endif %} sem o registro de
+      execução. Registre o início e o fim da tarefa e conclua depois.<br>{% for t in sem_registro[:3] %}{{ t.nome }}: sem {{ t.falta }}{% if not loop.last %}; {% endif %}{% endfor %}{% if sem_registro|length > 3 %} e mais {{ sem_registro|length - 3 }}{% endif %}</p></div>
+    <div class="acoes-pend-fazer">
+      {% for t in sem_registro[:3] %}{% if t.id is not none %}
+      <button type="button" class="det-b" data-fazer="{{ t.id }}" data-fazer-titulo="{{ t.nome }}">Registrar execução{% if sem_registro|length > 1 %} · {{ t.nome }}{% endif %}</button>
+      {% endif %}{% endfor %}
+    </div>
+    {% elif sem_fim %}
     <div class="acoes-dt">{{ icone('alert', '#e05454', 19) }}<p>{% if sem_fim|length == 1 %}Esta OS vai fechar <b>sem data de fim da tarefa</b>. O campo fica vazio para sempre — a conclusão não preenche depois.{% else %}<b>{{ sem_fim|length }} tarefas</b> desta OS vão fechar <b>sem data de fim</b>. O campo fica vazio para sempre — a conclusão não preenche depois.<br>{{ sem_fim[:3]|join('; ') }}{% if sem_fim|length > 3 %} e mais {{ sem_fim|length - 3 }}{% endif %}{% endif %}</p></div>
     {% endif %}
     <div class="acoes-hint" data-hint></div>
-    <div class="acoes-bts"><button type="button" class="det-b ghost" data-fechar>Cancelar</button><button type="button" class="det-b ok" data-conf="concluir">Concluir OS</button></div>
+    <div class="acoes-bts"><button type="button" class="det-b ghost" data-fechar>Cancelar</button><button type="button" class="det-b ok" data-conf="concluir"{% if sem_registro %} disabled title="Registre o início e o fim de cada tarefa antes de concluir"{% endif %}>Concluir OS</button></div>
   </template>
 
   {# Fazer a tarefa: o checklist da tarefa + o Registro (inicio/fim). Os campos sao desenhados pelo

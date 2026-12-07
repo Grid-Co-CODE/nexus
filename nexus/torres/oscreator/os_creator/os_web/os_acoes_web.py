@@ -65,6 +65,22 @@ def tarefas_sem_fim(tarefas) -> list:
             for t in (tarefas or []) if isinstance(t, dict) and not str(t.get("fim") or "").strip()]
 
 
+def tarefas_sem_registro(tarefas) -> list:
+    """[{id, nome, falta}] das tarefas sem o início ou sem o fim do registro de execução, pelo que o card já carregou: o lado
+    da tela da trava de 07/12/2026 (o servidor confere de novo no Fracttal, `os_estado.checar_inicio_e_fim`)."""
+    rot = rotulos_tarefas(tarefas)
+    out = []
+    for t in (tarefas or []):
+        if not isinstance(t, dict):
+            continue
+        sem_ini, sem_fim = not str(t.get("inicio") or "").strip(), not str(t.get("fim") or "").strip()
+        if sem_ini or sem_fim:
+            out.append({"id": t.get("id"), "nome": rot.get(t.get("id")) or str(t.get("titulo") or t.get("ativo") or
+                                                                             "(tarefa sem título)"),
+                        "falta": "início e fim" if sem_ini and sem_fim else ("início" if sem_ini else "fim")})
+    return out
+
+
 def mensagem_concluida(folio, chk) -> tuple:
     """(texto, aviso) depois do `concluir_os_checado` — `_concluiu`. `aviso=True` quando fechou sem data de fim: é o 2º
     lado do double check, o que ninguém percebeu na 10509."""

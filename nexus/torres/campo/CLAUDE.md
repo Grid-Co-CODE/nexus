@@ -1137,7 +1137,9 @@ no responsável)"): `/t/campo/responsaveis?r=<número da pessoa>&modo=painel`. O
   - **As colunas** (as do pedido): OS (abre o card do OS Creator), Criação, Título, Ativos, Técnico, Cliente, Usina,
     Sem conclusão, o Concluir e o PDF, este ao passar o mouse na linha.
   - **Concluir e PDF:** são os do OS Creator, com a sessão do Fracttal da pessoa.
-    - O Concluir é `POST /os/api/os/<id>/concluir`, irreversível, com a confirmação antes. O PDF é `POST /os/api/os/pdf`
+    - O Concluir é `POST /os/api/os/<id>/concluir`, irreversível, com a confirmação antes. Desde 07/12/2026 ele recusa a OS
+      com tarefa sem o início ou sem o fim do registro de execução (vale também para o Aprovar da Aprovação de OS; o recado
+      vem do servidor, a regra no README do OS Creator, "A OS só fecha com o registro de execução"). O PDF é `POST /os/api/os/pdf`
       e depois o download.
     - Sem a sessão do Fracttal (401), a janela manda entrar no Fracttal pelo OS Creator.
     - **"Concluída" só com o ok do OS Creator** (revisão de 05/11/2026, achado na Aprovação por fatos, que usa a mesma

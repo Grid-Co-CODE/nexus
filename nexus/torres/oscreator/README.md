@@ -623,9 +623,9 @@ as subtarefas e não aparecendo as tarefas, tem que dividir por tarefa quando cl
   - a situação sai das datas de execução que o card já lê (`os_acoes_web.situacao_tarefa`): com fim, Finalizada (verde);
     só com início, Iniciada (âmbar); sem as duas, Não iniciada (cinza). O `task_status` do REST não foi usado porque
     não se sabe se o RPC do card o traz;
-  - no Concluir, cada pendência diz de qual tarefa é. Os botões "Fazer a tarefa" e o aviso das tarefas sem data de fim
-    levam o ativo quando o título se repete (`os_acoes_web.rotulos_tarefas`): eram 8 "Coleta de Dados de Geração"
-    iguais;
+  - no Concluir, cada pendência diz de qual tarefa é. Os botões "Fazer a tarefa" e a trava das tarefas sem o registro de
+    execução levam o ativo quando o título se repete (`os_acoes_web.rotulos_tarefas`): eram 8 "Coleta de Dados de
+    Geração" iguais (a trava: seção "A OS só fecha com o registro de execução");
   - o CSS é o bloco `.det-tarefa` do `os.css`. No celular, a subtarefa dentro da tarefa fica com a largura: a descrição
     ocupa a 1ª linha, e o tipo e a seta descem para a 2ª. Sem isso, a 375 px a descrição virava uma coluna de uma
     palavra por linha.
@@ -3661,6 +3661,25 @@ quatro fabricantes (três com cara de pessoa).
 `etm_concluir.py` (rota `/os/_nexus/etm/os/<id>/concluir`, no `bp_raiz` da ponte): a Performance conclui no Fracttal a OS
 de ETM ainda aberta lá, na sessão do Fracttal da pessoa, fechando cada tarefa com a data fim que ela põe
 (`registrar_execucao`) e só então `concluir_os_checado`. Regras no CLAUDE.md da torre Performance, seção "ETMs".
+
+## A OS só fecha com o registro de execução (07/12/2026)
+- **O caso** (Levi: "Aconteceram vários casos de OSs que foram finalizadas sem nenhum início e isso fudeu muito o KPI do time
+  de PCM. Gostaria que não fosse possível concluir OSs nesse estado, só deixa se tiver um início e fim da tarefa"): em
+  07/12/2026, entre 10:06 e 10:15, mais de 20 OS da Thopen abertas de 29/10 a 20/11 foram concluídas sem o início da
+  tarefa. O início e o fim (`initial_date`/`final_date`) só nascem pelo registro de execução (o cronômetro do App, o "Fazer a
+  tarefa" do card) e a conclusão não os preenche depois (a 10509, 03/08). Até aqui o card só avisava da falta do fim.
+- **A trava, no servidor:** `os_estado.concluir_os_checado` lê as tarefas no Fracttal (`checar_inicio_e_fim`) e não conclui
+  se alguma está sem o início ou sem o fim; sem conseguir ler, também não conclui (é portão, não aviso). Passam por ela o
+  Concluir do card (o card do OS Creator, a página da OS da Engenharia e o Raio X), o Aprovar da Aprovação de OS e o
+  Concluir da Verificação do responsável na Usinas 360° (as duas chamam o mesmo `/os/api/os/<id>/concluir`), o Finalizar do Acompanhamento de
+  chamados (que lança a atividade antes) e o das ETMs (que já lançava as datas). O recado diz quais tarefas faltam e
+  termina em "Nada foi feito".
+- **Na tela:** o diálogo do Concluir mostra "Não dá para concluir ainda", a tarefa e o que falta (início, fim ou os dois),
+  o botão "Registrar execução" de cada uma (o "Fazer a tarefa", com o Início e o Fim) e o Concluir desligado.
+- **O que não passa por ela:** a OS que o Nexus cria já concluída (a OS já realizada do Criar do zero, o serviço da zeladoria,
+  as retroativas) leva as datas na criação ou é administrativa; e o que se conclui fora do Nexus (o site do Fracttal) o
+  Nexus não alcança.
+- **Como provar:** `tests/test_oscreator_concluir_so_com_registro_07_12.py`.
 
 ## A OS pai do chamado é a de origem, e o ativo com chamado aberto não ganha outro (25/11/2026)
 - **O caso** (Levi: "Está tendo casos de OS de inspeção gerando outras OS de inspeção na parte de chamados"): o "Abrir

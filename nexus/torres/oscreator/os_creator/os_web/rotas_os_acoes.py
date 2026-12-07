@@ -45,6 +45,12 @@ def _tg_sem_fim(d):
     return regra.tarefas_sem_fim((d or {}).get("tarefas"))
 
 
+@bp.app_template_global("acoes_sem_registro")
+def _tg_sem_registro(d):
+    """As tarefas sem início ou sem fim: com elas o Concluir fica travado (07/12/2026)."""
+    return regra.tarefas_sem_registro((d or {}).get("tarefas"))
+
+
 @bp.app_template_global("acoes_tarefas_pendentes")
 def _tg_tarefas_pendentes(d):
     """As tarefas da OS com subtarefa em branco — é por elas que o "fazer a tarefa" é oferecido."""

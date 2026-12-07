@@ -416,13 +416,72 @@ def checar_data_fim(id_work_order) -> dict:
     return {"ok": not sem, "total": len(tasks), "sem_fim": sem}
 
 
+# A OS SÓ FECHA COM O REGISTRO DE EXECUÇÃO (07/12/2026, Levi: "Aconteceram vários casos de OSs que foram finalizadas sem
+# nenhum início e isso fudeu muito o KPI do time de PCM. Gostaria que não fosse possível concluir OSs nesse estado, só deixa
+# se tiver um início e fim da tarefa"). Em 07/12/2026, entre 10:06 e 10:15, mais de 20 OS da Thopen abertas de 29/10 a 20/11
+# foram concluídas sem o início da tarefa. O início e o fim (`initial_date`/`final_date`) só nascem pelo registro de
+# execução (o cronômetro do App, o "Fazer a tarefa" do card); a conclusão não os preenche depois (a 10509, 03/08). Até aqui
+# o card só avisava da falta do fim e fechava; agora a conclusão pelo Nexus recusa a OS com tarefa sem início ou sem fim.
+SEM_REGISTRO = ("A OS não pode ser concluída: %s sem o registro de execução (%s). Registre o início e o fim da tarefa em "
+                "\"Fazer a tarefa\" e conclua depois. Nada foi feito.")
+SEM_CONFERIR = ("Não consegui conferir no Fracttal o início e o fim das tarefas desta OS, e sem essa conferência ela não é "
+                "concluída. Tente de novo em instantes. Nada foi feito.")
+
+
+def checar_inicio_e_fim(id_work_order) -> dict:
+    """As tarefas da OS sem o início ou sem o fim do registro de execução, lidas agora no Fracttal.
+    → {'ok': bool, 'total': n, 'faltam': [(título, 'início' | 'fim' | 'início e fim'), …], 'lido': bool}.
+    `lido=False` quando o Fracttal não respondeu: aqui é um PORTÃO (ao contrário do `checar_data_fim`, que é aviso), e
+    quem chama não conclui sem a conferência."""
+    if not id_work_order:
+        return {"ok": False, "total": 0, "faltam": [], "lido": False}
+    try:
+        rt = api._rpc_call(api.RPC_WO_TASKS, {"id_work_order": id_work_order, "sort": []})
+    except FracttalError:
+        return {"ok": False, "total": 0, "faltam": [], "lido": False}
+    tasks = rt.get("data") if isinstance(rt, dict) else rt
+    if not isinstance(tasks, list) or not tasks:
+        return {"ok": False, "total": 0, "faltam": [], "lido": False}
+
+    def vazio(v):
+        return v in (None, "") or str(v).strip().lower() in ("none", "null")
+    faltam = []
+    for t in tasks:
+        sem_ini, sem_fim = vazio(t.get("initial_date")), vazio(t.get("final_date"))
+        if sem_ini or sem_fim:
+            falta = "início e fim" if sem_ini and sem_fim else ("início" if sem_ini else "fim")
+            faltam.append((str(t.get("tasks_description") or "").strip() or "(tarefa sem título)", falta))
+    return {"ok": not faltam, "total": len(tasks), "faltam": faltam, "lido": True}
+
+
+def recusa_sem_registro(chk: dict) -> str:
+    """O recado da conclusão recusada (a falta do registro, ou a conferência que não veio)."""
+    chk = chk if isinstance(chk, dict) else {}
+    if not chk.get("lido"):
+        return SEM_CONFERIR
+    faltam = chk.get("faltam") or []
+    n, total = len(faltam), chk.get("total") or len(faltam)
+    if total == 1:
+        quem = "a tarefa está"
+    else:
+        quem = "%d das %d tarefas %s" % (n, total, "está" if n == 1 else "estão")
+    detalhe = "; ".join("%s: sem %s" % (nome, falta) for nome, falta in faltam[:3])
+    if len(faltam) > 3:
+        detalhe += "; e mais %d" % (len(faltam) - 3)
+    return SEM_REGISTRO % (quem, detalhe)
+
+
 def concluir_os_checado(id_work_order) -> dict:
-    """`concluir_os` + a RECONFERÊNCIA da data de fim, na mesma thread de trabalho.
+    """`concluir_os` com a TRAVA do registro de execução antes (07/12/2026: tarefa sem início ou sem fim não fecha) e a
+    RECONFERÊNCIA da data de fim depois, na mesma thread de trabalho.
 
     O segundo lado do double check: o primeiro avisa ANTES (a tela lê o que já carregou), este
     confere DEPOIS, contra o servidor. Sem ele o app anunciaria "OS concluída" para uma OS que
     fechou sem data de fim — que é exatamente o que ninguém percebeu na 10509.
-    → {'ok': True, 'data_fim': {…}} — ver `checar_data_fim`."""
+    → {'ok': True, 'data_fim': {…}} — ver `checar_data_fim`; recusada: {'ok': False, 'msg', 'sem_registro': True}."""
+    chk = api.checar_inicio_e_fim(id_work_order)
+    if not chk.get("ok"):
+        return {"ok": False, "msg": recusa_sem_registro(chk), "sem_registro": True}
     r = api.concluir_os(id_work_order)
     return {**r, "data_fim": api.checar_data_fim(id_work_order)}
 
