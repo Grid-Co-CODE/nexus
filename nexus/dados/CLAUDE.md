@@ -669,6 +669,7 @@ cadastro, recusar carga encolhida. **Nada disto está feito**; onde cada peça h
 
 ## Pendências, em ordem
 
+- **TEMPORÁRIO, sai com o conserto do `nexus_equipamentos` (06/12/2026):** `/t/base/governanca/_medir` (`medir_banco.py`), só administrador e só leitura. Lê pelo servidor o `updated_at` dos livros, o histórico da linha 2 das abas do `gemeo_digital` e do `nexus_equipamentos` e o conteúdo do `nexus_equipamentos` em blocos. O banco encheu pelo histórico de linhas, e a API passou a atender só a rede interna.
 0. **Passo 0** (carga incremental, nunca encolhe) — **adiado pelo Levi em 08/10**.
 1. **Passo 1** (um dono só do cadastro, desligar a carga do PC, reler o cadastro, recusar carga encolhida) —
    **adiado pelo Levi em 08/10**.
