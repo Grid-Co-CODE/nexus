@@ -879,6 +879,17 @@ troca entre as grátis; o Criar OS e as sugestões na janela).
     - O mês é o que a pergunta cita; sem isso, o mês corrente (`mes_da_conversa`).
     - Ainda não há um tema de Engenharia no PDF.
 
+- **Outro consumidor da cota grátis: o resumo do caso de ETM** (06/12/2026, Levi: "Tem como usar o Nometron [Nemotron],
+  de forma gratuita, para rodar esses resumos de ETM?"; `nexus/performance/etm/resumo.py`, regra em
+  `nexus/torres/performance/CLAUDE.md`, "O Resumo do caso"). Ele chama o `ia.perguntar` com as instruções e o pedido
+  dele (`instrucoes=`, `pensar=False`), só no clique do botão da gaveta (abrir a gaveta nunca chama a IA), um por caso e
+  por versão do caso (guardado em `<NEXUS_DADOS>/ia/resumos_etm/`). **Só grátis**: o `NEXUS_IA_RESUMO_ETM_MODELO` ou o
+  critério do diagnóstico (`diagnostico.modelo`), mas o pago (o Haiku, que o `padrao` marca com a chave da Anthropic) e o
+  sem chave dão lugar ao 1º da `TROCA_GRATIS` com chave; a resposta que viesse de um pago é descartada. Divide com o chat
+  os 20 pedidos por minuto e os 50 por dia do Nemotron grátis no OpenRouter; o registro do mês o conta à parte
+  (`_ORIGENS`: "Resumo do caso de ETM", a pergunta `[resumo do caso de ETM]`). Mudou o `perguntar`, a troca ou o
+  `neutro`: o resumo é mais um que depende deles (prova: `tests/test_performance_etm_casos_resumo.py`).
+
 ## A Nexus IA da carteira, no alto do Comando › Usinas (16/11/2026; `nexus/comando/carteira_ia.py`)
 
 Retorno do time: "Eu queria a IA fora do ambiente da usina. Por exemplo... Agora eu quero ver todos os chamados em aberto

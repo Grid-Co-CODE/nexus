@@ -1158,8 +1158,9 @@ def gasto_do_mes(cfg, agora: datetime | None = None) -> float:
 # O gasto e o tempo só apareciam no rodapé de cada cartão: não dava para saber quanto do teto o diagnóstico diário
 # consome, nem comparar Busca com Pensamento. O painel lê o registro do mês e mostra SÓ contas: nem o texto das
 # perguntas, nem quem perguntou.
+# o resumo do caso de ETM (06/12/2026, `performance/etm/resumo.py`) gasta a mesma cota grátis: conta à parte
 _ORIGENS = (("[diagnóstico do dia]", "Diagnóstico do dia"), ("[diagnóstico do mês", "Diagnóstico do mês"),
-            ("[carteira]", "Pergunta na carteira"))
+            ("[carteira]", "Pergunta na carteira"), ("[resumo do caso de ETM]", "Resumo do caso de ETM"))
 _MODOS = {"busca": "Busca", "pensamento": "Pensamento"}
 _MESES_NOME = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
                "novembro", "dezembro")

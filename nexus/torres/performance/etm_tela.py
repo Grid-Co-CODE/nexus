@@ -28,7 +28,7 @@ import logging
 from datetime import datetime
 from urllib.parse import urlencode
 
-from flask import jsonify, render_template, request, session, url_for
+from flask import current_app, jsonify, render_template, request, session, url_for
 
 from ..engenharia import BRT, _pagina_da_os, _quem_pode_etm
 from . import TORRE, bp
@@ -308,23 +308,12 @@ def _corpo_json() -> dict | None:
     return c if isinstance(c, dict) else None
 
 
-@bp.route("/etm/caso/<caso_id>")
-def etm_caso(caso_id: str):
-    """O JSON da gaveta do caso (`vista.gaveta` + a linha do tempo). `?linha=0`: sem a linha do tempo (o arrastar que abre
-    a janela do Confirmar ou do Resolver só precisa do caso, e não paga a leitura das quatro fontes)."""
+def _gaveta_do_caso(r, caso, *, com_linha: bool = True) -> tuple[dict, list, dict, int]:
+    """(o JSON da gaveta, a linha do tempo, os erros das fontes, os textos que não abriram) de um caso. É a mesma conta
+    para a gaveta e para o resumo do caso (rodada 4, parte B): o dossiê do resumo sai do que a gaveta mostra."""
     from ...engenharia import acompanhamento as AC
     from ...performance.etm import leitura, livro, vista
     from ...performance.etm import linha_do_tempo as LT
-    from ...performance.etm import retrato as RT
-    r = RT.retrato()
-    especial, _falhou = _sem_quadro(r)
-    if especial:
-        if not r.lido:                  # a cópia vazia depois de subir: "nenhum caso" seria mentira; a leitura vai por trás
-            leitura.pedir_releitura(esperar=False)
-        return jsonify({"erro": especial}), 503
-    caso = RT.caso_por_id(r, caso_id)
-    if caso is None:
-        return jsonify({"erro": "Caso não encontrado: recarregue a página."}), 404
     pode, _meu = _quem_pode_etm()
     pessoa = bool(str((session.get("usuario") or {}).get("email") or "").strip())
     hoje = datetime.now(BRT).date()
@@ -335,8 +324,8 @@ def etm_caso(caso_id: str):
     g = vista.gaveta(caso, r, textos, hoje, pode=pode, pessoa=pessoa)
     nomes = LT.nomes_da_usina(r, caso.usina_id, leitura.dados().get("etms") or {})
     g["demanda_usina"] = nomes[0] if nomes else ""
-    if request.args.get("linha") == "0":
-        return jsonify(dict(g, linha_do_tempo=[], erros={}, ilegiveis=0))
+    if not com_linha:
+        return g, [], {}, 0
     folios, wids = LT.folios_do_caso(caso, r)
     f = LT.fontes({"id": caso.usina_id, "nomes": nomes}, folios, wids)
     sem_abrir = sum(1 for e in eventos if e.get("dados_cifrados") and not textos.get(str(e.get("id") or "").strip()))
@@ -344,7 +333,94 @@ def etm_caso(caso_id: str):
     # Levi, 06/12/2026). Cada linha de OS leva os itens do menu de três pontos dela (rodada 4: as ações da OS saíram do
     # Fluxo e foram para lá)
     linha = vista.pendurar_menus(g, LT.montar(caso, f, textos, hoje, r.diagnosticos, oss=r.oss), caso.atual.n)
-    return jsonify(dict(g, linha_do_tempo=linha, erros=LT.erros(f), ilegiveis=f["ilegiveis"] + sem_abrir))
+    return g, linha, LT.erros(f), f["ilegiveis"] + sem_abrir
+
+
+def _dossie_do_caso(r, caso, g: dict, linha: list) -> str:
+    from ...performance.etm import resumo as RS
+    cic = caso.atual
+    return RS.dossie(g, linha, r.oss, datetime.now(BRT).date(), aberto_em=cic.aberto_em,
+                     resolvido_em=cic.resolvido_em or cic.mudou_em)
+
+
+def _pode_pedir_resumo() -> bool:
+    """Pede o resumo quem entrou com o login dele, ou o administrador (rodada 4, parte B); quem não pode pedir lê o
+    guardado."""
+    return bool(str((session.get("usuario") or {}).get("email") or "").strip()) or bool(session.get("admin"))
+
+
+@bp.route("/etm/caso/<caso_id>")
+def etm_caso(caso_id: str):
+    """O JSON da gaveta do caso (`vista.gaveta` + a linha do tempo + o bloco do resumo). `?linha=0`: sem a linha do
+    tempo (o arrastar que abre a janela do Confirmar ou do Resolver só precisa do caso, e não paga a leitura das quatro
+    fontes). Abrir a gaveta NUNCA chama a IA: o resumo guardado vem pronto, e o novo só no clique (a cota grátis é de 50
+    pedidos por dia na conta inteira)."""
+    from ...performance.etm import leitura
+    from ...performance.etm import resumo as RS
+    from ...performance.etm import retrato as RT
+    r = RT.retrato()
+    especial, _falhou = _sem_quadro(r)
+    if especial:
+        if not r.lido:                  # a cópia vazia depois de subir: "nenhum caso" seria mentira; a leitura vai por trás
+            leitura.pedir_releitura(esperar=False)
+        return jsonify({"erro": especial}), 503
+    caso = RT.caso_por_id(r, caso_id)
+    if caso is None:
+        return jsonify({"erro": "Caso não encontrado: recarregue a página."}), 404
+    if request.args.get("linha") == "0":
+        g, _l, _e, _i = _gaveta_do_caso(r, caso, com_linha=False)
+        return jsonify(dict(g, linha_do_tempo=[], erros={}, ilegiveis=0))
+    g, linha, erros, ilegiveis = _gaveta_do_caso(r, caso)
+    cfg = current_app.config
+    # a assinatura do caso agora (o "O caso mudou depois deste resumo"): com uma fonte faltando, a linha do tempo veio
+    # menor e a conta diria "mudou" sem ter mudado; aí ela não é feita
+    sha = RS.assinatura(_dossie_do_caso(r, caso, g, linha))
+    resumo = RS.para_tela(cfg, caso.caso_id, sha, pode=_pode_pedir_resumo(), conferivel=not erros)
+    return jsonify(dict(g, linha_do_tempo=linha, erros=erros, ilegiveis=ilegiveis, resumo=resumo))
+
+
+@bp.route("/etm/caso/<caso_id>/resumo", methods=["GET", "POST"])
+def etm_caso_resumo(caso_id: str):
+    """O resumo do caso pela Nexus IA grátis (rodada 4, parte B). `GET ?sha=<assinatura>`: só lê (a gaveta pergunta a cada
+    poucos segundos enquanto o resumo é feito; nunca chama a IA). `POST`: o clique em "Resumir o caso"; o mesmo caso sem
+    mudança devolve o guardado, o erro recente segura o botão, e o resto começa o resumo num fio de fundo e responde na
+    hora com `andamento`. Pede quem entrou com o login (ou o administrador)."""
+    from ...auth.origem import de_outro_site
+    from ...performance.etm import resumo as RS
+    from ...performance.etm import retrato as RT
+    cfg = current_app.config
+    if request.method == "POST" and de_outro_site():
+        return jsonify({"erro": OUTRO_SITE}), 403
+    r = RT.retrato()
+    especial, _falhou = _sem_quadro(r)
+    if especial:
+        return jsonify({"erro": especial}), 503
+    caso = RT.caso_por_id(r, caso_id)
+    if caso is None:
+        return jsonify({"erro": "Caso não encontrado: recarregue a página."}), 404
+    pode = _pode_pedir_resumo()
+    if request.method == "GET":
+        sha = str(request.args.get("sha") or "")
+        sha = sha if len(sha) == 64 and all(c in "0123456789abcdef" for c in sha) else ""
+        return jsonify(RS.para_tela(cfg, caso.caso_id, sha, pode=pode))
+    if not pode:
+        return jsonify({"erro": "Para pedir o resumo, entre com o seu login."}), 403
+    if not RS.disponivel(cfg):
+        return jsonify(RS.para_tela(cfg, caso.caso_id, pode=pode))
+    g, linha, erros, _i = _gaveta_do_caso(r, caso)
+    dz = _dossie_do_caso(r, caso, g, linha)
+    sha = RS.assinatura(dz)
+    d = RS.guardado(cfg, caso.caso_id)
+    if d and d.get("sha") == sha:          # o mesmo caso sem mudança: o guardado, sem chamar a IA
+        return jsonify(RS.para_tela(cfg, caso.caso_id, sha, pode=pode, conferivel=not erros))
+    if RS.erro_guardado(cfg, caso.caso_id) or RS.em_andamento(cfg, caso.caso_id) or not RS.travar(cfg, caso.caso_id):
+        return jsonify(RS.para_tela(cfg, caso.caso_id, sha, pode=pode, conferivel=not erros))
+    try:
+        RS.comecar(cfg, caso.caso_id, caso.usina_id, dz, sha)
+    except BaseException:
+        RS.soltar(cfg, caso.caso_id)
+        raise
+    return jsonify(RS.para_tela(cfg, caso.caso_id, sha, pode=pode, conferivel=not erros))
 
 
 @bp.route("/etm/caso/<caso_id>", methods=["POST"])

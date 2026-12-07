@@ -403,9 +403,9 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
 
 - **A gaveta** é a `q-det` do Quadro: `GET /t/performance/etm/caso/<id>` devolve o JSON (`vista.gaveta`): as etiquetas,
   os `q-fatos` (Estado, ETM, OS, Responsável, Aberto há / Resolvido em; o conteúdo no meio da célula, na horizontal e
-  na vertical, `e-fatos`, Levi 05/12/2026), as ações que ESTA pessoa pode NESTE estado, o problema, o lugar do
-  "Resumo" (`data-det-resumo`, vazio e escondido: a parte B da rodada 4, o resumo por IA, ainda não feita), o "Fluxo da
-  OS" e a linha do tempo por ciclo; a caixa do comentário fica presa no pé (rodada 4, abaixo).
+  na vertical, `e-fatos`, Levi 05/12/2026), as ações que ESTA pessoa pode NESTE estado, o problema, o "Resumo" (o
+  resumo do caso pela IA grátis, abaixo), o "Fluxo da OS" e a linha do tempo por ciclo; a caixa do comentário fica presa
+  no pé (rodada 4, abaixo).
 - **O problema editável** (decisão do Levi, 05/12/2026: "O problema" mostrava o título da OS, "Teste dos sensores...",
   que não é o problema): quem age no caso em andamento (Sugerido, Aberto, Em tratamento, Em conferência; a ação
   `problema`) tem o lápis (`ph-pencil-simple`) ao lado do título; ele abre um campo de uma linha (até 120 caracteres,
@@ -508,6 +508,34 @@ de cada usina mora no caso, e o que está fechado aparece na Lista. O favorito a
   única). O "Comentar em" e o `comentar_em` do JSON saíram. A rota que comenta numa OS
   (`/os/_nexus/engenharia/os/<id>/comentar`: nota no Fracttal + `nexus_engenharia_os`) segue no servidor para a página
   da OS; a gaveta não a oferece. Os comentários de OS de antes seguem na linha do tempo ("comentou na OS N").
+- **O Resumo do caso** (rodada 4, parte B; Levi, 06/12/2026: "eu quero também que tenha como rodar um resumo [...] Tem
+  como usar o Nometron [Nemotron], de forma gratuita, para rodar esses resumos de ETM?"; com o plano, "Pode começar"). A
+  regra e o dossiê estão em `nexus/performance/etm/resumo.py` (tabela em `nexus/performance/CLAUDE.md`); a Nexus IA e a
+  cota em `nexus/comando/CLAUDE.md`.
+  - **Onde:** o bloco "Resumo" logo abaixo do problema (`EtmCasos.htmlResumo`, o `resumo` do JSON da gaveta, de
+    `resumo.para_tela`). Sem resumo: o botão "Resumir o caso" (`ph-sparkle`) e a linha "A IA lê o caso (o problema, as OS
+    e a linha do tempo) e escreve um resumo curto."; quem não pode pedir lê "Ainda não há resumo deste caso.". Com resumo:
+    a 1ª frase, os tópicos e, em tom baixo, "Resumo de DD/MM HH:MM · <quem respondeu>". O caso que mudou depois do resumo
+    (a assinatura do dossiê é outra) ganha "O caso mudou depois deste resumo" e o botão "Refazer o resumo". Um nível de
+    superfície, no tom dos passos da linha do tempo, os tópicos com o recuo da casa.
+  - **Só no clique.** Abrir a gaveta nunca chama a IA (a cota grátis é de 50 pedidos por dia na conta inteira): o `GET`
+    da gaveta só calcula a assinatura de agora e lê o guardado. O `POST /etm/caso/<id>/resumo` começa o resumo num fio de
+    fundo e responde na hora; a gaveta mostra "Resumindo o caso (leva até 1 minuto)…" e pergunta de novo
+    (`GET /etm/caso/<id>/resumo?sha=`, que só lê) a cada 4 s, por até 150 s (a troca entre as grátis pode passar por mais
+    de um modelo); fechar a gaveta para a pergunta, e reabrir volta a perguntar.
+  - **Um por caso e por versão do caso:** o mesmo caso sem mudança devolve o guardado sem chamar a IA, para qualquer
+    pessoa. Dois cliques ou duas pessoas fazem um pedido só (a trava exclusiva por caso; a de um pedido morto vence em
+    6 min). O erro (limite, provedor fora, resposta vazia, a OS inventada na 1ª frase) fica 10 min com a frase para a
+    pessoa ("A IA grátis bateu o limite de uso. Tente de novo mais tarde: a cota do dia volta às 21h.") e, até lá, o
+    botão fica parado; o resumo de antes continua na tela. Sem a pasta de dados ou sem chave de IA grátis nenhuma: "O
+    resumo por IA não está disponível neste servidor.", sem botão. Com uma fonte da linha do tempo faltando, a gaveta não
+    diz "mudou" (a linha menor mudaria a assinatura sem o caso ter mudado).
+  - **Quem:** pede quem entrou com o login dele, ou o administrador (`_pode_pedir_resumo`); quem não pode pedir lê o
+    guardado. O `POST` confere o caso e a pessoa, e recusa o pedido de outro site.
+  - **O dossiê** é o que a gaveta mostra, sem nome de pessoa (o responsável não vai; o autor de cada passo vira "uma
+    pessoa", o Robô e a Conferência ficam; quem recebeu a demanda sai) e com todo texto escrito por alguém pela
+    blindagem (`IA.neutro`). A resposta é conferida: o tópico que cita OS ou data que o dossiê não tem sai; na 1ª frase,
+    o resumo inteiro é recusado e guardado como erro. O resumo NÃO entra no livro dos casos.
 - **A Nova demanda** (25/11/2026, Levi: "alguém da performance poder passar para outra pessoa da performance"): a da
   Caixa de entrada, aberta da gaveta; `GET /etm/usina/demanda` dá a chave do formulário, as pessoas do setor Performance
   (menos quem pede), os temas da Performance sem os da área Chamados ("Verificação de ativo" já escolhido,
@@ -704,7 +732,7 @@ tests/test_performance_etm_casos_mover.py tests/test_performance_etm_casos_filha
 tests/test_performance_etm_casos_acoes.py tests/test_performance_etm_casos_virada.py
 tests/test_performance_etm_casos_vista.py tests/test_performance_etm_casos_tela.py
 tests/test_performance_etm_casos_gaveta.py tests/test_performance_etm_casos_pagina_os.py
-tests/test_performance_etm_casos_rodada4.py
+tests/test_performance_etm_casos_rodada4.py tests/test_performance_etm_casos_resumo.py
 tests/test_performance_etm_casos_diagnosticos.py tests/test_performance_etm_casos_problema.py tests/test_performance_etm.py
 tests/test_performance_etm_comentario_avulso_26_11.py tests/test_performance_etm_conferencia_25_11.py
 tests/test_performance_etm_pasta_03_12.py tests/test_oscreator_tradicional_observacao_etm.py

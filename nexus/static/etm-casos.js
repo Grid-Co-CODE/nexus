@@ -236,7 +236,54 @@
     return "<p class=\"gc-eyebrow\">Caso de ETM" + (g.cliente ? " · " + esc(g.cliente) : "") + "</p>" +
       "<h2 class=\"q-det-titulo\" id=\"q-det-titulo\">" + esc(g.usina) + "</h2>" +
       "<div class=\"e-g-linha\">" + tags + "</div><div class=\"q-fatos e-fatos\">" + fatos + "</div>" + htmlAcoes(g, ctx) +
-      htmlProblema(g) + "<div class=\"e-g-resumo\" data-det-resumo hidden></div>" + htmlFluxo(g, ctx);
+      htmlProblema(g) + (g.resumo ? htmlResumo(g.resumo) : "<div class=\"e-g-resumo\" data-det-resumo hidden></div>") +
+      htmlFluxo(g, ctx);
+  }
+
+  /* O bloco "Resumo" logo abaixo do problema (rodada 4, parte B; Levi, 06/12/2026: "eu quero também que tenha como rodar
+     um resumo [...] usar o Nometron [Nemotron], de forma gratuita"). A página só desenha o que o servidor diz
+     (`resumo.para_tela`): sem resumo, o botão "Resumir o caso" para quem pode pedir; resumindo, a frase de espera (a
+     página pergunta de novo a cada poucos segundos); com resumo, o texto e, em tom baixo, a data e quem respondeu; o caso
+     que mudou ganha a linha e o "Refazer o resumo"; o erro recente diz por quê e segura o botão. Abrir a gaveta nunca
+     chama a IA: só o clique (a cota grátis é de 50 pedidos por dia na conta inteira). `extra.demorou`: o prazo da
+     página para perguntar acabou. Um nível de superfície, no tom dos passos da linha do tempo. */
+  function htmlResumo(s, extra) {
+    if (!s) return "";
+    var r = s.resumo && s.resumo.frase ? s.resumo : null;
+    var h = "";
+    if (r) {
+      h += "<p class=\"e-resumo-frase\">" + esc(r.frase) + "</p>";
+      if ((r.topicos || []).length) {
+        h += "<ul class=\"e-resumo-lista\">" + r.topicos.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") +
+          "</ul>";
+      }
+      h += "<p class=\"e-resumo-pe\">Resumo de " + esc(s.em || "") + (s.rotulo ? " · " + esc(s.rotulo) : "") + "</p>";
+      if (s.mudou) {
+        h += "<p class=\"e-resumo-mudou\"><i class=\"ph ph-info\" aria-hidden=\"true\"></i>O caso mudou depois deste " +
+          "resumo.</p>";
+      }
+    }
+    var rotulo = r ? "Refazer o resumo" : "Resumir o caso";
+    if (!s.disponivel) {
+      h += "<p class=\"e-resumo-nota\">O resumo por IA não está disponível neste servidor.</p>";
+    } else if (s.andamento) {
+      h += "<p class=\"e-resumo-nota\" role=\"status\">Resumindo o caso (leva até 1 minuto)…</p>";
+    } else if (extra && extra.demorou) {
+      h += "<p class=\"e-resumo-nota\" role=\"status\">O resumo está demorando mais que o normal: feche e abra o caso de " +
+        "novo daqui a pouco.</p>";
+    } else if (s.erro) {
+      h += "<p class=\"e-resumo-erro\" role=\"status\">" + esc(s.erro) + "</p>" +
+        (s.pode ? botao(rotulo, "data-resumo-pedir disabled title=\"Espere alguns minutos para pedir de novo\"",
+          "gc-btn--contorno e-mini", "ph-sparkle") : "");
+    } else if (!r) {
+      h += s.pode ? "<div class=\"e-resumo-pedir\">" + botao(rotulo, "data-resumo-pedir", "gc-btn--contorno e-mini",
+        "ph-sparkle") + "<span class=\"e-ajuda\">A IA lê o caso (o problema, as OS e a linha do tempo) e escreve um " +
+        "resumo curto.</span></div>" : "<p class=\"e-resumo-nota\">Ainda não há resumo deste caso.</p>";
+    } else if (s.mudou && s.pode) {
+      h += botao(rotulo, "data-resumo-pedir", "gc-btn--contorno e-mini", "ph-sparkle");
+    }
+    return "<section class=\"e-g-resumo\" data-det-resumo aria-labelledby=\"e-resumo-t\"><h3 id=\"e-resumo-t\">Resumo</h3>" +
+      h + "</section>";
   }
 
   /* A linha do tempo no estilo A, "Uma linha por OS" (Levi, 06/12/2026: "faz do jeito A"; na Timon 100 eram 10 linhas
@@ -410,7 +457,7 @@
 
   raiz.EtmCasos = { moverPara: moverPara, hashVelho: hashVelho, limparBusca: limparBusca, buscaComCaso: buscaComCaso,
     soltar: soltar, destinos: destinos, avisoMovido: avisoMovido, esc: esc, htmlGaveta: htmlGaveta, htmlLinha: htmlLinha,
-    htmlFluxo: htmlFluxo,
+    htmlFluxo: htmlFluxo, htmlResumo: htmlResumo,
     NOME: NOME, lerResposta: lerResposta, pedidoDoDiagnostico: pedidoDoDiagnostico, dadosDoResolver: dadosDoResolver,
     chaveDoDiagnostico: chave, diagnosticoDaJanela: diagnosticoDaJanela,
     dadosDoProblema: dadosDoProblema, tomDaOs: tomDaOs, ladoDoMenu: ladoDoMenu, realce: realce };
@@ -592,6 +639,61 @@
     dizer($("e-com-msg"), "");
     linhaDet.hidden = false;
     marcarRaiox();
+    acompanharResumo();
+  }
+
+  /* O resumo do caso (rodada 4, parte B). O clique pede (POST) e o servidor responde na hora; enquanto ele diz
+     `andamento`, a página pergunta de novo a cada RESUMO_PASSO_MS, até RESUMO_PRAZO_MS (a troca entre as IAs grátis
+     pode passar por mais de um modelo, cada um com até 60 s). A pergunta só lê: nunca chama a IA. A gaveta fechada ou
+     outro caso param a pergunta; reabrir o caso volta a perguntar (o servidor ainda diz `andamento`). */
+  var RESUMO_PASSO_MS = 4000, RESUMO_PRAZO_MS = 150000, vezResumo = 0;
+  function pintarResumo(extra) {
+    var bloco = corpoDet.querySelector("[data-det-resumo]");
+    if (!bloco || !G || !G.resumo) return;
+    var focado = bloco.contains(document.activeElement);
+    bloco.outerHTML = htmlResumo(G.resumo, extra);
+    if (!focado) return;
+    // o botão que sumiu não leva o foco ao fim da página: vai ao botão novo ou ao próprio bloco
+    var novo = corpoDet.querySelector("[data-det-resumo]");
+    var bt = novo && novo.querySelector("[data-resumo-pedir]:not([disabled])");
+    if (bt) bt.focus();
+    else if (novo) { novo.tabIndex = -1; novo.focus(); }
+  }
+  function acompanharResumo() {
+    var minha = ++vezResumo;
+    if (!G || !G.resumo || !G.resumo.andamento) return;
+    var caso = G.caso_id, ate = Date.now() + RESUMO_PRAZO_MS;
+    function vale() { return minha === vezResumo && !!G && G.caso_id === caso; }
+    (function perguntar() {
+      setTimeout(function () {
+        if (!vale()) return;
+        pedir(urlCaso(caso, "/resumo?sha=" + encodeURIComponent(G.resumo.sha || ""))).then(function (x) {
+          if (!vale()) return;
+          if (!x.r.ok) {
+            G.resumo = Object.assign({}, G.resumo, { andamento: false, erro: erroDe(x) });
+            pintarResumo();
+            return;
+          }
+          G.resumo = x.j;
+          if (x.j.andamento && Date.now() < ate) { pintarResumo(); perguntar(); return; }
+          pintarResumo(x.j.andamento ? { demorou: true } : null);
+        }, function () { if (vale() && Date.now() < ate) perguntar(); });
+      }, RESUMO_PASSO_MS);
+    })();
+  }
+  function pedirResumo(bt) {
+    var caso = G.caso_id;
+    bt.disabled = true;
+    pedir(urlCaso(caso, "/resumo"), {}).then(function (x) {
+      if (!G || G.caso_id !== caso) return;
+      G.resumo = x.r.ok ? x.j : Object.assign({}, G.resumo, { erro: erroDe(x) });
+      pintarResumo();
+      acompanharResumo();
+    }, function () {
+      if (!G || G.caso_id !== caso) return;
+      G.resumo = Object.assign({}, G.resumo, { erro: FALHOU_REDE });
+      pintarResumo();
+    });
   }
 
   function lerCaso(id, inteiro) {
@@ -687,6 +789,7 @@
   det.addEventListener("close", function () {
     G = null;
     vez++;
+    vezResumo++;                        // a pergunta do resumo para (reabrir o caso volta a perguntar)
     fecharRaiox(false);                 // fechar a gaveta fecha os dois (sem mudar a escolha de quem fechou o painel)
     guardarConcluir();
     ajustarAoTeclado();
@@ -757,6 +860,7 @@
     if (t.hasAttribute("data-fluxo-recolher")) { recolherFluxo(t); return; }
     if (t.hasAttribute("data-conc-cancelar")) { guardarConcluir(true); return; }
     if (!G) return;
+    if (t.hasAttribute("data-resumo-pedir")) { if (!t.disabled) pedirResumo(t); return; }
     if (t.hasAttribute("data-os-menu")) { menuDaOs(t, t.getAttribute("aria-expanded") !== "true"); return; }
     if (t.getAttribute("data-acao")) {
       fecharMenusDaOs(false);
