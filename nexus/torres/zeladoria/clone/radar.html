@@ -346,6 +346,7 @@
   .rj-card.rj-dragging { opacity: 0.5; }
 
   select.status-select { padding: 5px 8px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 700; }
+  select.status-select:disabled { cursor: not-allowed; opacity: 0.7; }
 
   /* fornecedor cards */
   .forn-grid { grid-template-columns: repeat(auto-fill, minmax(272px, 1fr)); }
@@ -1615,9 +1616,9 @@ function kpis(){
     if (vals.length >= 2) { economia += (Math.max.apply(null, vals) - Math.min.apply(null, vals)); gruposComEconomia++; }
   });
   var rodadasAbertas = periodosAtivos().filter(function(p){ return periodoStatusEfetivo(p) === 'Aberto'; }).length;
-  var lixeiraCount = state.fornecedores.filter(function(f){return f.excluido;}).length + state.cotacoes.filter(function(c){return c.excluido;}).length +
-    (state.periodos||[]).filter(function(p){return p.excluido;}).length + (state.danos||[]).filter(function(d){return d.excluido;}).length + (state.contratos||[]).filter(function(c){return c.excluido;}).length + (state.contratoOS||[]).filter(function(o){return o.excluido;}).length +
-    state.fornecedores.reduce(function(acc,f){ return acc + (f.documentos||[]).filter(function(d){return d.excluido;}).length; }, 0);
+  /* A contagem é a própria lista da Lixeira: até 07/12/2026 era uma soma à parte, que deixava de fora usinas,
+     financeiro, criticidade e OS do PCM, e o número não batia com a tela */
+  var lixeiraCount = lixeiraItens().length;
   return { totalForn: forn.length, liberados: liberados, naoLiberados: naoLiberados, aguardandoAnalista: aguardandoAnalista,
     aguardandoHead: aguardandoHead, fechadas: fechadas, usinasFechadas: usinasFechadas, totalCot: cot.length, economia: economia, gruposComEconomia: gruposComEconomia,
     rodadasAbertas: rodadasAbertas, lixeiraCount: lixeiraCount };
@@ -2286,7 +2287,9 @@ function cotObsDetalheHtml(c){
   return html;
 }
 function statusSelect(kind, cotId, current, options, cls){
-  var html = '<select class="status-select ' + cls + '" data-kind="' + kind + '" data-cotid="' + cotId + '">';
+  /* A decisão do Head é só do papel HEAD (a mesma regra do "Escolher este fornecedor" da Fila de Aprovação) */
+  var soHead = kind === 'head' && currentUserPapel !== 'HEAD';
+  var html = '<select class="status-select ' + cls + '" data-kind="' + kind + '" data-cotid="' + cotId + '"' + (soHead ? ' disabled title="Só o Head da Zeladoria decide o fornecedor final"' : '') + '>';
   options.forEach(function(o){ html += '<option value="' + esc(o) + '"' + (o === current ? ' selected' : '') + '>' + esc(o) + '</option>'; });
   html += '</select>';
   return html;
@@ -2511,6 +2514,13 @@ function queueCardAnalista(c){
    pelo Head — Terceirizado nunca foi travado (farol sempre foi só informativo pra ele, e
    continua assim). */
 var FAROL_BLOQUEIA_APROVACAO = ['Aguardando Conferência', 'Liberado com Pendência', 'Não Liberado'];
+/* O farol que trava a escolha do Head (null = livre). A Fila de Aprovação e o seletor do Histórico de Cotações fazem a
+   mesma conta: até 07/12/2026 o seletor escolhia por fora da trava (e de quem fosse, Analista inclusive). */
+function farolQueTravaEscolha(c){
+  var fornecedor = fornecedorById(c.fornecedorId);
+  var farol = farolFornecedor(c.fornecedorId);
+  return (fornecedor && tipoFornecedor(fornecedor) === 'Primarizado' && !fornecedor.excecaoLiberada && FAROL_BLOQUEIA_APROVACAO.indexOf(farol) !== -1) ? farol : null;
+}
 function queueGroupHead(g){
   var max = Math.max.apply(null, g.itens.map(function(c){ return c.ticket || 0; }));
   var html = '<div class="card group-card">';
@@ -2522,7 +2532,7 @@ function queueGroupHead(g){
     var cheapest = i === 0;
     var fornecedor = fornecedorById(c.fornecedorId);
     var farol = farolFornecedor(c.fornecedorId);
-    var travado = !!(fornecedor && tipoFornecedor(fornecedor) === 'Primarizado' && !fornecedor.excecaoLiberada && FAROL_BLOQUEIA_APROVACAO.indexOf(farol) !== -1);
+    var travado = !!farolQueTravaEscolha(c);
     /* Envolve o bar-row (que é flex-nowrap, então não dá pra empurrar algo pra linha de baixo
        nele mesmo) num <div> comum, pra o bloco de observação (quando aberto) cair numa linha
        própria abaixo, sem mexer no layout do bar-row em si. */
@@ -7220,15 +7230,28 @@ function lixeiraItens(){
   (state.usinas||[]).filter(function(u){return u.excluido;}).forEach(function(u){ out.push({tipo:'usina', id:u.id, label:rotuloUsina(u) + (u.codigo ? ' · ' + u.codigo : '') + ' · ' + u.id, excluidoEm:u.excluidoEm, excluidoPor:u.excluidoPor}); });
   (state.danos||[]).filter(function(d){return d.excluido;}).forEach(function(d){ out.push({tipo:'danomodulo', id:d.id, label:d.id + ' · ' + (d.usinaNome||'—') + ' · ' + (d.fornecedorNome||'—') + ' · ' + (d.quantidade||0) + ' módulo(s)', excluidoEm:d.excluidoEm, excluidoPor:d.excluidoPor}); });
   state.fornecedores.forEach(function(f){ (f.documentos||[]).filter(function(d){return d.excluido;}).forEach(function(d){ out.push({tipo:'documento', id:d.id, fornId:f.id, label:esc(f.empresa) + ' · ' + d.tipo, excluidoEm:d.excluidoEm, excluidoPor:d.excluidoPor}); }); });
+  /* Os seis tipos que a tela já mandava "para a lixeira" e que não apareciam aqui, sem como restaurar (07/12/2026): o
+     colaborador e o gasto da Equipe, a semana do planejamento da Equipe, a simulação da Aprovação, a parada da rota e o
+     serviço lançado à mão no Farol Contratual. O excluirItem, o restaurarItem e o purgarItem já sabiam lidar com eles. */
+  var usinaDe = function(id){ var u = usinaById(id); return u ? rotuloUsina(u) : '—'; };
+  var junta = function(partes){ return partes.filter(function(p){ return p; }).join(' · '); };
+  var empurra = function(tipo, lista, rotulo){ (lista||[]).filter(function(x){ return x.excluido; }).forEach(function(x){ out.push({tipo:tipo, id:x.id, label:rotulo(x), excluidoEm:x.excluidoEm, excluidoPor:x.excluidoPor}); }); };
+  empurra('colaborador', state.colaboradores, function(c){ return junta([c.nome || '—', (c.fornecedorIds||[])[0] ? nomeFornecedor(c.fornecedorIds[0]) : '']); });
+  empurra('gastoequipe', state.gastosEquipe, function(g){ return junta([fmtDate(g.data), g.tipoGasto || 'Gasto', fmtMoney(g.valor), g.fornecedorId ? nomeFornecedor(g.fornecedorId) : '', g.descricao]); });
+  empurra('orcamentoequipesemanal', state.orcamentoEquipeSemanal, function(o){ return junta(['Semana ' + fmtDate(o.dataInicio) + ' a ' + fmtDate(o.dataFim), o.totalPrevisto == null ? '' : 'previsto ' + fmtMoney(o.totalPrevisto)]); });
+  empurra('simulacaoaprovacao', state.simulacoesAprovacao, function(s){ return junta([s.id, s.nome, (s.itens||[]).length + ' item(ns)']); });
+  empurra('rotaequipe', state.rotaEquipe, function(r){ return junta([r.id, usinaDe(r.usinaId), r.dataInicio ? fmtDate(r.dataInicio) : '']); });
+  empurra('servicozeladoria', state.servicosZeladoria, function(s){ return junta([s.tipo, usinaDe(s.usinaId), s.dataTermino ? fmtDate(s.dataTermino) : '', s.empresa]); });
   out.sort(function(a,b){ return (b.excluidoEm||'').localeCompare(a.excluidoEm||''); });
   return out;
 }
 function renderLixeira(){
   var all = lixeiraItens();
   var list = ui.lixTipo === 'todos' ? all : all.filter(function(x){ return x.tipo === ui.lixTipo; });
-  var tipos = [['todos','Todos'],['fornecedor','Fornecedores'],['cotacao','Cotações'],['periodo','Rodadas'],['documento','Documentos'],['financeiro','Financeiro'],['criticidade','Criticidade'],['danomodulo','Danos'],['contrato','Contratos'],['contratoos','OS de contrato'],['ordemservico','OS do PCM'],['usina','Usinas']];
+  var tipos = [['todos','Todos'],['fornecedor','Fornecedores'],['cotacao','Cotações'],['periodo','Rodadas'],['documento','Documentos'],['financeiro','Financeiro'],['criticidade','Criticidade'],['danomodulo','Danos'],['contrato','Contratos'],['contratoos','OS de contrato'],['ordemservico','OS do PCM'],['usina','Usinas'],
+    ['colaborador','Colaboradores'],['gastoequipe','Gastos da Equipe'],['orcamentoequipesemanal','Semanas da Equipe'],['simulacaoaprovacao','Simulações'],['rotaequipe','Paradas da rota'],['servicozeladoria','Serviços lançados']];
   var html = '<div class="chiprow">';
-  tipos.forEach(function(t){ var n = t[0]==='todos'?all.length:all.filter(function(x){return x.tipo===t[0];}).length; html += '<button class="chip ' + (ui.lixTipo===t[0]?'active':'') + '" data-lix-tipo="' + t[0] + '">' + t[1] + ' <span class="mono">' + n + '</span></button>'; });
+  tipos.forEach(function(t){ var n = t[0]==='todos'?all.length:all.filter(function(x){return x.tipo===t[0];}).length; if (!n && t[0] !== 'todos' && ui.lixTipo !== t[0]) return; html += '<button class="chip ' + (ui.lixTipo===t[0]?'active':'') + '" data-lix-tipo="' + t[0] + '">' + t[1] + ' <span class="mono">' + n + '</span></button>'; });
   html += '</div>';
   if (list.length === 0) { html += '<div class="empty-note">A lixeira está vazia.</div>'; return html; }
   html += '<div class="table-wrap"><table><thead><tr><th>Tipo</th><th>Item</th><th>Excluído em</th><th>Por</th><th></th></tr></thead><tbody>';
@@ -16856,18 +16879,7 @@ function bindEvents(){
   app.querySelectorAll('[data-analise-desmarcar-cliente]').forEach(function(b){ b.addEventListener('click', function(e){ e.stopPropagation(); onDesmarcarResponsabilidadeCliente(b.getAttribute('data-analise-desmarcar-cliente')); }); });
   app.querySelectorAll('[id^="analise-motivo-cliente-"]').forEach(function(el){ el.addEventListener('click', function(e){ e.stopPropagation(); }); el.addEventListener('keydown', function(e){ e.stopPropagation(); }); });
 
-  app.querySelectorAll('select[data-kind]').forEach(function(sel){
-    sel.addEventListener('change', function(){
-      var cotId = sel.getAttribute('data-cotid'); var kind = sel.getAttribute('data-kind');
-      var c = state.cotacoes.find(function(x){ return x.id === cotId; });
-      if (!c) return;
-      var today = hoje();
-      if (kind === 'analista') { c.statusAnalista = sel.value; c.dataAnalista = today; }
-      if (kind === 'head') { c.statusHead = sel.value; c.dataHead = today; }
-      state.log.push({em: today, quem: whoami(), acao: kind + ' -> ' + sel.value, cotacao: cotId});
-      persist();
-    });
-  });
+  app.querySelectorAll('select[data-kind]').forEach(function(sel){ sel.addEventListener('change', function(){ onMudarStatusCotacao(sel); }); });
 
   bindMultiSelectFiltro();
 
@@ -18660,6 +18672,33 @@ function onRevogarExcecao(fornId){
   f.excecaoLiberada = false; f.excecaoMotivo = null; f.excecaoLiberadaEm = null; f.excecaoLiberadaPor = null;
   state.log.push({em: hoje(), quem: whoami(), acao: 'revogar-excecao', alvo: fornId});
   showToast('Exceção revogada — o farol da equipe volta a valer normalmente.');
+  persist();
+}
+function onMudarStatusCotacao(sel){
+  var cotId = sel.getAttribute('data-cotid'); var kind = sel.getAttribute('data-kind');
+  var c = state.cotacoes.find(function(x){ return x.id === cotId; });
+  if (!c) return;
+  var today = hoje();
+  /* A decisão do Head pelo seletor segue a Fila de Aprovação (07/12/2026): só o HEAD; "Fornecedor Escolhido" só na
+     cotação aprovada pelo Analista, com o farol livre e sem outro escolhido na rodada, e passa pelo
+     onEscolherFornecedor, que marca os outros concorrentes como "Não Escolhido". Antes, o Analista escolhia por
+     aqui e os concorrentes ficavam aguardando o Head para sempre. */
+  if (kind === 'head') {
+    var recusa = null;
+    if (currentUserPapel !== 'HEAD') recusa = 'Só o Head da Zeladoria decide o fornecedor final.';
+    else if (sel.value === 'Fornecedor Escolhido') {
+      var outro = state.cotacoes.find(function(x){ return x.id !== c.id && !x.excluido && x.statusHead === 'Fornecedor Escolhido' && groupKeyOf(x) === groupKeyOf(c); });
+      var farolTrava = farolQueTravaEscolha(c);
+      if (c.statusAnalista !== 'Aprovado p/ Head Zeladoria') recusa = 'Esta cotação ainda não foi aprovada pelo Analista da Zeladoria. Aprove antes de escolher o fornecedor.';
+      else if (outro) recusa = nomeFornecedor(outro.fornecedorId) + ' já é o escolhido desta rodada. Para trocar, desfaça a decisão em Serviços em Andamento.';
+      else if (farolTrava) recusa = 'O farol da equipe está ' + farolTrava + '. Escolha pela Fila de Aprovação, registrando a exceção.';
+      else { onEscolherFornecedor(cotId); return; }
+    }
+    if (recusa) { sel.value = c.statusHead || 'Aguardando Decisão'; showToast(recusa); return; }
+  }
+  if (kind === 'analista') { c.statusAnalista = sel.value; c.dataAnalista = today; }
+  if (kind === 'head') { c.statusHead = sel.value; c.dataHead = today; }
+  state.log.push({em: today, quem: whoami(), acao: kind + ' -> ' + sel.value, cotacao: cotId});
   persist();
 }
 function onEscolherFornecedor(cotId){

@@ -255,6 +255,27 @@ exporta: o botão e a janela estão no `FIN_NAV_SO_LEITURA`. Veio do Radar (o ú
   por fornecedor somam o mesmo com diferença de centavos (arredondamento linha a linha); o .xlsx baixou, o PDF abriu, e a
   janela cabe em 375 px. O texto das provisões migradas tem um emoji que é DADO (o item gravado), não da interface.
 
+## A decisão do Head e a Lixeira (07/12/2026)
+
+Dois defeitos achados no raio X das telas (Levi: "Sim, conserta"):
+- **Só o HEAD escolhe o fornecedor, em qualquer tela.** O seletor "Head da Zeladoria" do Histórico de Cotações deixava
+  o Analista marcar "Fornecedor Escolhido", e os concorrentes da rodada ficavam aguardando o Head para sempre (desde
+  12/11 eram 41 cotações aguardando o Head e uma escolha dele). Agora o seletor vem desligado para quem não é HEAD, e a
+  escolha por ele (`onMudarStatusCotacao`) segue a Fila de Aprovação: cotação aprovada pelo Analista, farol da equipe
+  livre (`farolQueTravaEscolha`, a mesma conta da fila; travado, a escolha é pela exceção da fila), nenhum outro
+  escolhido na rodada (trocar é pelo "Desfazer decisão" de Serviços em Andamento), e passa pelo `onEscolherFornecedor`,
+  que marca os outros concorrentes como "Não Escolhido". "Aguardando Decisão" e "Não Escolhido" o HEAD põe direto.
+- **Tudo o que diz "movido para a lixeira" aparece na Lixeira.** O colaborador, o gasto e a semana do planejamento da
+  Equipe, a simulação da Aprovação, a parada da rota e o serviço lançado à mão no Farol Contratual iam para a lixeira e
+  não apareciam nela, sem como restaurar. Entraram no `lixeiraItens`, com filtro próprio (o filtro sem item some), e a
+  contagem do menu passou a ser a própria lista (somava à parte e deixava de fora usinas, financeiro, criticidade e OS
+  do PCM; com as usinas excluídas, o número sobe).
+- **Prova:** `tests/test_zeladoria_clone.py` roda as funções do clone no node com dado fictício (os dois testes de
+  07/12/2026; tipo novo no `excluirItem` sem filtro na Lixeira reprova). Na tela, uma cópia com banco falso em memória e
+  dado fictício (o banco não responde ao PC desde 06/12/2026): o Analista vê o seletor desligado; o HEAD escolhe e o
+  concorrente vira "Não Escolhido", e as três recusas aparecem; a Lixeira lista os seis e o Restaurar devolve; a 375 px
+  a página não rola de lado.
+
 ## Os textos reservados do clone (19/11/2026)
 
 O `clone/radar.html` não traz mais valor de contrato nem nome de cliente e de fornecedor: no lugar de cada um há uma

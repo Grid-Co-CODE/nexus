@@ -153,3 +153,113 @@ def test_o_card_do_fornecedor_e_a_visao_de_75(html):
     texto, _v = _paleta(html)
     assert "minmax(320px, 1fr)" in texto and ".forn-card .top { flex-wrap: wrap; }" in texto
     assert re.search(r"@media \(min-width: 1000px\) \{ html \{ zoom: 0\.75; \} \}", texto)
+
+
+# ── a decisão do Head e a Lixeira (07/12/2026): o código do clone rodado no node, com dado fictício ──
+def _funcao(html, nome):
+    """O texto da função de topo `nome`: de uma linha só, ou até o `}` na coluna 0."""
+    ini = html.index(f"\nfunction {nome}(") + 1
+    linha = html[ini:html.index("\n", ini)]
+    if linha.rstrip().endswith("}"):
+        return linha
+    return html[ini:html.index("\n}\n", ini) + 2]
+
+
+def _rodar_no_node(html, tmp_path, cenario):
+    if not shutil.which("node"):
+        pytest.skip("sem node nesta máquina")
+    farol = re.search(r"\nvar FAROL_BLOQUEIA_APROVACAO = [^\n]*", html).group(0)
+    funcoes = ("esc", "fmtMoney", "fmtDate", "fornecedorById", "nomeFornecedor", "tipoFornecedor", "groupKeyOf",
+               "usinaById", "rotuloUsina", "farolQueTravaEscolha", "onEscolherFornecedor", "onMudarStatusCotacao",
+               "lixeiraItens")
+    js = "\n".join([
+        "var state, currentUserPapel, toasts = [], salvou = 0;",
+        "function hoje(){ return '2026-12-07'; } function whoami(){ return 'teste'; }",
+        "function persist(){ salvou++; } function showToast(m){ toasts.push(m); }",
+        "function farolFornecedor(id){ var f = fornecedorById(id); return (f && f.farol) || 'Liberado'; }",
+        "function usinaNomeDaOS(){ return ''; } function fornecedorDaOS(){ return ''; }",
+        farol, *(_funcao(html, n) for n in funcoes), cenario])
+    arq = tmp_path / "cenario.js"
+    arq.write_text(js, encoding="utf-8")
+    r = subprocess.run(["node", str(arq)], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr[-1500:]
+    return r.stdout
+
+
+_COTACOES = """
+function cot(id, forn, analista, head, extra){ return Object.assign({id: id, fornecedorId: forn, usina: 'Usina A', servico: 'Roçagem',
+  periodoId: 'P1', statusAnalista: analista, statusHead: head, excluido: false}, extra || {}); }
+var APR = 'Aprovado p/ Head Zeladoria', AGU = 'Aguardando Decisão';
+function novoEstado(){ return { log: [], fornecedores: [
+    {id: 'F1', empresa: 'Empresa Um'}, {id: 'F2', empresa: 'Empresa Dois'}, {id: 'F3', empresa: 'Empresa Tres'},
+    {id: 'F4', empresa: 'Empresa Quatro', tipo: 'Primarizado', farol: 'Não Liberado'}],
+  cotacoes: [cot('C1', 'F1', APR, AGU), cot('C2', 'F2', APR, AGU), cot('C3', 'F3', 'Aguardando Análise', AGU),
+    cot('C4', 'F4', APR, AGU, {periodoId: 'P2'}), cot('C5', 'F1', APR, AGU, {periodoId: 'P2'})] }; }
+function seletor(kind, id, valor){ var a = {'data-kind': kind, 'data-cotid': id}; return {value: valor, getAttribute: function(k){ return a[k]; }}; }
+function status(id){ return state.cotacoes.find(function(c){ return c.id === id; }).statusHead; }
+"""
+
+
+def test_so_o_head_escolhe_o_fornecedor_no_historico(html, tmp_path):
+    """O seletor "Head da Zeladoria" do Histórico de Cotações deixava o Analista marcar "Fornecedor Escolhido", e os
+    concorrentes ficavam aguardando o Head para sempre (a revisão de 07/12/2026). Agora segue a Fila de Aprovação."""
+    saida = _rodar_no_node(html, tmp_path, _COTACOES + r"""
+var r = {};
+state = novoEstado(); currentUserPapel = 'ANALISTA';
+var s = seletor('head', 'C1', 'Fornecedor Escolhido'); onMudarStatusCotacao(s);
+r.analista = [status('C1'), s.value, salvou, toasts.pop()];
+var a = seletor('analista', 'C3', APR); onMudarStatusCotacao(a);
+r.analista_aprova = [state.cotacoes[2].statusAnalista, salvou];
+state = novoEstado(); currentUserPapel = 'HEAD'; salvou = 0;
+onMudarStatusCotacao(seletor('head', 'C1', 'Fornecedor Escolhido'));
+r.head = [status('C1'), status('C2'), status('C3'), salvou];
+var s2 = seletor('head', 'C2', 'Fornecedor Escolhido'); onMudarStatusCotacao(s2);
+r.segundo = [status('C2'), s2.value, toasts.pop()];
+onMudarStatusCotacao(seletor('head', 'C3', 'Fornecedor Escolhido'));
+r.sem_aprovacao = [status('C3'), toasts.pop()];
+onMudarStatusCotacao(seletor('head', 'C4', 'Fornecedor Escolhido'));
+r.farol = [status('C4'), toasts.pop()];
+onMudarStatusCotacao(seletor('head', 'C4', 'Não Escolhido'));
+r.nao_escolhido = status('C4');
+console.log(JSON.stringify(r));
+""")
+    import json
+    r = json.loads(saida)
+    assert r["analista"][:3] == ["Aguardando Decisão", "Aguardando Decisão", 0] and "Só o Head" in r["analista"][3]
+    assert r["analista_aprova"] == ["Aprovado p/ Head Zeladoria", 1]      # o lado do Analista segue livre
+    assert r["head"] == ["Fornecedor Escolhido", "Não Escolhido", "Aguardando Decisão", 1]
+    assert r["segundo"][:2] == ["Não Escolhido", "Não Escolhido"] and "já é o escolhido" in r["segundo"][2]
+    assert r["sem_aprovacao"][0] == "Aguardando Decisão" and "ainda não foi aprovada" in r["sem_aprovacao"][1]
+    assert r["farol"][0] == "Aguardando Decisão" and "Não Liberado" in r["farol"][1]
+    assert r["nao_escolhido"] == "Não Escolhido"
+
+
+def test_a_lixeira_mostra_tudo_que_diz_mandar_para_ela(html, tmp_path):
+    """Seis tipos diziam "movido para a lixeira" e não apareciam nela (a revisão de 07/12/2026); a contagem do menu
+    também somava à parte. Todo tipo que o excluirItem aceita aparece na lista, e a contagem é a lista."""
+    tipos_do_excluir = set(re.findall(r"excluirItem\('([a-z]+)'", html))
+    saida = _rodar_no_node(html, tmp_path, r"""
+var X = {excluido: true, excluidoEm: '2026-12-07', excluidoPor: 'teste'};
+function ex(o){ return Object.assign({}, X, o); }
+state = { fornecedores: [{id: 'F1', empresa: 'Empresa Um', documentos: []}], cotacoes: [], usinas: [{id: 'U1', usina: 'Usina A', cliente: ''}],
+  colaboradores: [ex({id: 1, nome: 'Pessoa Ficticia', fornecedorIds: ['F1']})],
+  gastosEquipe: [ex({id: 'GJ-0001', data: '2026-12-01', tipoGasto: 'Diesel', valor: 10, fornecedorId: 'F1'})],
+  orcamentoEquipeSemanal: [ex({id: 'S1', dataInicio: '2026-12-01', dataFim: '2026-12-07', totalPrevisto: 100})],
+  simulacoesAprovacao: [ex({id: 'SIM-0001', nome: 'Cenario', itens: [1, 2]})],
+  rotaEquipe: [ex({id: 'RJ-001', usinaId: 'U1', dataInicio: '2026-12-02'})],
+  servicosZeladoria: [ex({id: 'SZ1', usinaId: 'U1', tipo: 'Lavagem', dataTermino: '2026-12-03', empresa: 'Empresa Um'}),
+    {id: 'SZ2', usinaId: 'U1', tipo: 'Lavagem', excluido: false}] };
+console.log(JSON.stringify(lixeiraItens()));
+""")
+    import json
+    itens = json.loads(saida)
+    tipos = {i["tipo"] for i in itens}
+    seis = {"colaborador", "gastoequipe", "orcamentoequipesemanal", "simulacaoaprovacao", "rotaequipe", "servicozeladoria"}
+    assert tipos == seis and len(itens) == 6
+    assert seis <= tipos_do_excluir
+    assert all(i["label"] and i["excluidoPor"] == "teste" for i in itens)
+    assert "var lixeiraCount = lixeiraItens().length;" in html
+    chips = html[html.index("function renderLixeira(){"):]
+    chips = chips[:chips.index("var html")]
+    for t in tipos_do_excluir - {"documento"}:
+        assert f"['{t}'," in chips, f"o tipo {t} vai para a lixeira mas não tem filtro nela"
