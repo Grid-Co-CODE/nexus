@@ -1,6 +1,6 @@
-"""O link da OS para o terceiro (06/12/2026, reunião "Zeladoria - Nexus" de 25/11): o selo, o CPF da integração, a APR
-do dia, o EPI, o RDO e o dia justificado, gravados nos livros do SSO. Banco falso, Radar falso, relógio parado; pessoas,
-empresas e usinas fictícias."""
+"""O link da OS para o terceiro (06/12/2026, reunião "Zeladoria - Nexus" de 25/11): o selo, a APR do dia, o EPI, o RDO
+e o dia justificado, gravados nos livros do SSO. Desde 07/12/2026 a OS abre com a conta da empresa (as regras da conta em
+`test_sso_osg_conta.py`). Banco falso, Radar falso, relógio parado; pessoas, empresas e usinas fictícias."""
 import io
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from nexus.sso import arquivos as A
+from nexus.sso import contas as C
 from nexus.sso import gravacao as G
 from nexus.sso import osg
 from nexus.sso import osg_rotas as O
@@ -21,12 +22,14 @@ RADAR = {"ordens_servico": [
     {"id": 1, "numero": "15872", "usina_texto": "Usina Teste", "servico": "Roçagem", "fornecedor_texto": "Empresa Y",
      "data": "2026-12-07", "status": "aberta", "excluido": False},
     {"id": 2, "numero": "15999", "usina_texto": "Usina Dois", "servico": "Lavagem", "fornecedor_texto": "Empresa Z",
-     "data": "2026-12-07", "status": "aberta", "excluido": False}]}
+     "data": "2026-12-07", "status": "aberta", "excluido": False}],
+    "fornecedores": [{"id": "f-y", "empresa": "Empresa Y", "excluido": False},
+                     {"id": "f-z", "empresa": "Empresa Z", "excluido": False}]}
 
 
 @pytest.fixture
 def link(sso, monkeypatch):
-    radar = {"ordens_servico": [dict(o) for o in RADAR["ordens_servico"]]}
+    radar = {k: [dict(x) for x in v] for k, v in RADAR.items()}
     monkeypatch.setattr(O, "_radar", lambda: radar)
     monkeypatch.setattr(O, "_agora", lambda: AGORA)
     with sso.app_context():
@@ -45,8 +48,15 @@ def _aprovar(app, cpf="000.000.000-00"):
     p["status_aprovacao"] = "aprovado"
 
 
-def _entrar(app, cli, numero="15872", **corpo):
-    r = cli.post(_url(app, numero, "/entrar"), headers=ORIGEM, json={"cpf": "000.000.000-00", **corpo})
+def _entrar(app, cli, numero="15872", fornecedor="f-y", usuario="empresa.y"):
+    """A conta da empresa criada pelo link de senha e o login no link da OS."""
+    if C.conta_por_usuario(app.g.estado["abas"], usuario) is None:
+        with app.test_request_context():
+            url = C.gerar_link(app.g, fornecedor, "zeladoria@exemplo.test")
+        r = cli.post(url[url.index("/t/sso/"):], headers=ORIGEM,
+                     json={"usuario": usuario, "senha": "senha-de-teste", "senha2": "senha-de-teste"})
+        assert r.status_code == 200, r.get_json()
+    r = cli.post(_url(app, numero, "/entrar"), headers=ORIGEM, json={"usuario": usuario, "senha": "senha-de-teste"})
     assert r.status_code == 200, r.get_json()
     return {**ORIGEM, "X-OSG-Passe": r.get_json()["passe"]}
 
@@ -56,7 +66,7 @@ def _apr(**mais):
             "linha": {"id": str(uuid.uuid4()), "descricao_tarefa": "Roçagem da área norte",
                       "atividades": ["Roçagem e limpeza de vegetação"], "instalacoes_desenergizadas": [],
                       "epis": ["Capacete com jugular"], "riscos": {"Superfície quente": "conforme"},
-                      "assinaturas": [{"nome": "Assinante Um", "assinatura_base64": "data:image/png;base64,AAAA"}],
+                      "assinaturas": [{"nome": "Fulano de Tal", "assinatura_base64": "data:image/png;base64,AAAA"}],
                       "observacoes": None, "desvios_urls": [], "usina": "Outra usina", "responsavel": "Outro nome"},
             **mais}
 
@@ -83,50 +93,18 @@ def test_rotas_do_link_sao_publicas_e_estao_na_lista():
     assert novas <= api.PUBLICAS and novas <= ROTAS_PUBLICAS
 
 
-# ── quem entra ──────────────────────────────────────────────────────────────────────────────────────────────────────
-def test_entrar_sem_integracao_bloqueia(link):
-    r = link.test_client().post(_url(link, resto="/entrar"), headers=ORIGEM, json={"cpf": "000.000.000-00"})
-    assert r.status_code == 403
-    j = r.get_json()
-    assert j["erro"] and j["integracao"].startswith("https://")
-
-
-def test_entrar_aprovado_devolve_passe(link):
-    _aprovar(link)
-    r = link.test_client().post(_url(link, resto="/entrar"), headers=ORIGEM, json={"cpf": " 00000000000 "})
-    j = r.get_json()
-    assert r.status_code == 200 and j["passe"] and j["nome"] == "Fulano de Tal" and j["liberado_ate"] is None
-    assert "00000000000" not in j["passe"]
-
-
-def test_entrar_liberado_passa(link):
-    with link.app_context():
-        h = O.cpf_hmac_de("222.222.222-22")
-    link.g.aplicar([{"op": "insert", "aba": T.ABA_OSG, "linhas": [
-        {"os_link": "15872", "data": "2026-12-08", "evento": "excecao_cpf", "cpf_hmac": h, "ate": "2026-12-10",
-         "texto": "integração feita, esperando a aprovação", "por": "x"}], "filtros": []}],
-        {"email": "teste", "status": "aprovado"}, link.g.estado["versao"])
+# ── quem entra (a conta da empresa: `test_sso_osg_conta.py`) ────────────────────────────────────────────────────────
+def test_passe_mexido_recusado(link):
     cli = link.test_client()
-    r = cli.post(_url(link, resto="/entrar"), headers=ORIGEM, json={"cpf": "222.222.222-22"})
-    assert r.status_code == 400 and "nome" in r.get_json()["erro"]                 # liberado sem presença: diga o nome
-    r = cli.post(_url(link, resto="/entrar"), headers=ORIGEM, json={"cpf": "222.222.222-22", "nome": "Pessoa Liberada"})
-    assert r.status_code == 200 and r.get_json()["liberado_ate"] == "2026-12-10"
-    r = cli.post(_url(link, "15999", "/entrar"), headers=ORIGEM, json={"cpf": "222.222.222-22", "nome": "Pessoa"})
-    assert r.status_code == 403                                                     # a liberação é desta OS
-
-
-def test_passe_de_outra_os_recusado(link):
-    _aprovar(link)
-    cli = link.test_client()
-    cab = _entrar(link, cli)
-    assert cli.get(_url(link, "15999", "/dia"), headers=cab).status_code == 403
+    _entrar(link, cli)
     assert cli.get(_url(link, resto="/dia"), headers={**ORIGEM, "X-OSG-Passe": "mexido"}).status_code == 401
+    assert cli.get(_url(link, "15999", "/dia"), headers=_entrar(link, cli)).status_code == 403    # a OS da Empresa Z
 
 
 def test_pedido_de_outro_site_recusado(link):
     _aprovar(link)
     r = link.test_client().post(_url(link, resto="/entrar"), headers={"Origin": "https://outro.test"},
-                                json={"cpf": "000.000.000-00"})
+                                json={"usuario": "empresa.y", "senha": "senha-de-teste"})
     assert r.status_code == 403
 
 
@@ -167,7 +145,7 @@ def test_dia_diz_o_que_falta_sem_nomes(link):
     assert j["epi_servico"] == "rocagem" and j["epi_pendente"] is True
     assert j["dias"][-1]["data"] == "2026-12-08" and j["dias"][-1]["estado"] == "amarelo"
     texto = r.get_data(as_text=True)
-    assert "Assinante" not in texto and "Fulano" not in texto and "data:image" not in texto
+    assert "Fulano" not in texto and "data:image" not in texto            # a equipe da Empresa Y está vazia aqui
 
 
 def test_rdo_antes_da_apr_recusado(link):
@@ -246,7 +224,7 @@ def test_justificar_grava_evento(link):
     assert r.status_code == 200, r.get_json()
     ev = [e for e in link.g.estado["abas"][T.ABA_OSG] if e.get("evento") == "justificativa"]
     assert len(ev) == 1 and ev[0]["motivo"] == "chuva" and ev[0]["os_link"] == "15872"
-    assert "000" not in str(ev[0]["por"]) and ev[0]["por"]
+    assert str(ev[0]["por"]).startswith("conta:")
     assert cli.post(_url(link, resto="/justificar"), headers=cab,
                     json={"data": "2026-12-07", "motivo": "sol"}).status_code == 400
     dias = cli.get(_url(link, resto="/dia"), headers=cab).get_json()["dias"]
@@ -268,7 +246,7 @@ def test_sso_carregando_responde_503_com_mensagem(link, monkeypatch):
     def lendo(config, **_kw):
         raise G.ForaDoAr("o Nexus está lendo os dados do SSO agora (cerca de 1 minuto): tente de novo em instantes")
     monkeypatch.setattr(G, "do_app", lendo)
-    r = link.test_client().post(_url(link, resto="/entrar"), headers=ORIGEM, json={"cpf": "000.000.000-00"})
+    r = link.test_client().post(_url(link, resto="/entrar"), headers=ORIGEM, json={"usuario": "empresa.y", "senha": "x"})
     assert r.status_code == 503 and "lendo" in r.get_json()["erro"]
 
 
@@ -279,5 +257,5 @@ def test_radar_fora_responde_503(link, monkeypatch):
         raise ZL.CopiaAusente("banco fora")
     monkeypatch.setattr(O, "_radar", fora)
     _aprovar(link)
-    r = link.test_client().post(_url(link, resto="/entrar"), headers=ORIGEM, json={"cpf": "000.000.000-00"})
+    r = link.test_client().post(_url(link, resto="/entrar"), headers=ORIGEM, json={"usuario": "empresa.y", "senha": "x"})
     assert r.status_code == 503 and r.get_json()["erro"]

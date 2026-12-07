@@ -36,7 +36,10 @@ PUBLICAS = frozenset({"sso.preflight", "sso.eu", "sso.ler", "sso.gravar", "sso.p
                       "sso.funcao_upload", "sso.funcao_assinatura", "sso.arquivo_abrir", "sso.video",
                       # o link da OS para o terceiro (06/12/2026, `osg_rotas.py`): o selo do link e o passe do CPF
                       "sso.osg_pagina", "sso.osg_entrar", "sso.osg_dia", "sso.osg_apr", "sso.osg_epi", "sso.osg_rdo",
-                      "sso.osg_justificar"})
+                      "sso.osg_justificar", "sso.osg_finalizar",
+                      # a conta da empresa terceira (07/12/2026, `conta_rotas.py`): o link de senha e a lista das OS
+                      "sso.conta_pagina", "sso.conta_criar", "sso.terceiro_pagina", "sso.terceiro_entrar",
+                      "sso.terceiro_oss"})
 
 
 def aquecer_ao_subir(app) -> None:
@@ -605,4 +608,4 @@ def admin_arquivo():
 
 
 # o link da OS para o terceiro registra as rotas dele no mesmo `bp` (06/12/2026)
-from . import osg_rotas  # noqa: E402,F401
+from . import osg_rotas  # noqa: E402,F401 — e ele, no fim, a conta da empresa (`conta_rotas.py`, 07/12/2026)

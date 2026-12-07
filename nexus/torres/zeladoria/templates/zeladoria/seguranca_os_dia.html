@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_explica.html" import explica %}
-{% block titulo %}{% if o %}OS {{ o.numero }} em {{ d.strftime("%d/%m") }}{% else %}O dia da OS{% endif %} · Segurança das OS{% endblock %}
+{% block titulo %}{% if o %}{{ o.rotulo }} em {{ d.strftime("%d/%m") }}{% else %}O dia da OS{% endif %} · Segurança das OS{% endblock %}
 {% block conteudo %}
 {# A página do dia (sem JavaScript, ou o link aberto direto); com JavaScript, o mural abre o mesmo miolo numa gaveta. #}
 <link rel="stylesheet" href="{{ url_for('static', filename='zeladoria/osg.css') }}">

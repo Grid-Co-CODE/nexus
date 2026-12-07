@@ -7,7 +7,7 @@
   <p class="aviso zo-aviso--erro" role="alert">O dia não abre agora: {{ erro }}</p>
 {% else %}
   {% set it = dia.item %}
-  <p class="gc-eyebrow">OS {{ o.numero }} · {{ o.usina or "-" }}</p>
+  <p class="gc-eyebrow">{{ o.rotulo }} · {{ o.usina or "-" }}</p>
   <h2 class="zm-h2">{{ d.strftime("%d/%m/%Y") }}
     {% if it %}{% set tom = {"verde": "ok", "amarelo": "alerta", "azul": "info", "vermelho": "critico", "cinza": "neutro"}[it.estado] %}
     <span class="gc-status gc-status--{{ tom }}">{{ texto(it) }}</span>{% endif %}</h2>

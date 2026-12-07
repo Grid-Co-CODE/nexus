@@ -1,7 +1,8 @@
 """O mural Segurança das OS (06/12/2026, reunião "Zeladoria - Nexus" de 25/11): os últimos 14 dias de cada OS em campo
 (verde APR e RDO, amarelo incompleto, azul justificado, vermelho nada, cinza fim de semana ou feriado, fora do período),
-o detalhe do dia com as fotos pelo link assinado, e as duas exceções da Grid (liberar um CPF por até 7 dias, liberar a
-APR de um dia anterior). Banco falso, Radar falso, relógio parado; pessoas, empresas e usinas fictícias."""
+o detalhe do dia com as fotos pelo link assinado, a exceção da Grid (liberar a APR de um dia anterior) e a OS de empresa
+sem conta (o Liberar CPF saiu em 07/12/2026 com a conta da empresa). Banco falso, Radar falso, relógio parado; pessoas,
+empresas e usinas fictícias."""
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 import pytest
 from test_setor_telas import ANA, _como, _sem_copias, setores  # noqa: F401 — o portão por setor
 
+from nexus.sso import contas as C
 from nexus.sso import gravacao as G
 from nexus.sso import osg
 from nexus.sso import osg_rotas as O
@@ -27,7 +29,8 @@ RADAR = {
         {"id": 2, "numero": "15999", "usina_texto": "Usina Dois", "servico": "Lavagem", "fornecedor_texto": "Empresa Z",
          "data": "2026-12-08", "status": "aberta", "excluido": False},
     ],
-    "fornecedores": [],
+    "fornecedores": [{"id": "f-y", "empresa": "Empresa Y", "excluido": False},
+                     {"id": "f-z", "empresa": "Empresa Z", "excluido": False}],
 }
 
 
@@ -149,32 +152,14 @@ def test_a_hora_de_recebida_sai_em_brasilia(mural, logado):
     assert "05/12 às 22:30" in html and "UTC" not in html
 
 
-def test_liberar_cpf_grava_o_hmac_e_o_link_passa_a_aceitar(mural, logado):
-    r = logado.post("/t/zeladoria/seguranca-os/liberar-cpf", headers=MESMO,
-                    data={"numero": "15872", "cpf": "333.333.333-33", "dias": "3",
-                          "motivo": "integração feita, esperando a aprovação"})
-    assert r.status_code == 303, r.get_data(as_text=True)
-    [e] = _eventos(mural, "excecao_cpf")
-    with mural.app_context():
-        assert e["cpf_hmac"] == O.cpf_hmac_de("33333333333")
-    assert e["ate"] == "2026-12-10" and e["os_link"] == "15872" and e["data"] == "2026-12-08"
-    assert not any("33333333333" in str(v) or "333.333" in str(v) for v in e.values())    # o CPF nunca em claro
-    with mural.app_context():
-        url = f"/t/sso/os/15872/{O.selo_de('15872')}/entrar"
-    r = mural.test_client().post(url, headers=MESMO, json={"cpf": "33333333333", "nome": "Pessoa Liberada"})
-    assert r.status_code == 200 and r.get_json()["liberado_ate"] == "2026-12-10"
-
-
-@pytest.mark.parametrize("dados, frase", [
-    ({"numero": "15872", "cpf": "123", "dias": "3", "motivo": "x"}, "cpf"),
-    ({"numero": "15872", "cpf": "33333333333", "dias": "8", "motivo": "x"}, "7 dias"),
-    ({"numero": "15872", "cpf": "33333333333", "dias": "3", "motivo": " "}, "motivo"),
-    ({"numero": "16000", "cpf": "33333333333", "dias": "3", "motivo": "x"}, "aberta"),
-])
-def test_liberar_cpf_recusado(mural, logado, dados, frase):
-    r = logado.post("/t/zeladoria/seguranca-os/liberar-cpf", headers=MESMO, data=dados)
-    assert r.status_code == 400 and frase in r.get_data(as_text=True).lower()
-    assert _eventos(mural, "excecao_cpf") == []
+def _conta_y(app, cli) -> str:
+    """A conta da Empresa Y criada pelo link de senha; devolve o passe."""
+    with app.test_request_context():
+        url = C.gerar_link(app.g, "f-y", "zeladoria@exemplo.test")
+    r = cli.post(url[url.index("/t/sso/"):], headers=MESMO,
+                 json={"usuario": "empresa.y", "senha": "senha-de-teste", "senha2": "senha-de-teste"})
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()["passe"]
 
 
 def test_liberar_apr_deixa_o_link_mandar_aquele_dia_uma_vez(mural, logado):
@@ -184,15 +169,15 @@ def test_liberar_apr_deixa_o_link_mandar_aquele_dia_uma_vez(mural, logado):
     [e] = _eventos(mural, "excecao_apr")
     assert e["data"] == "2026-12-04" and e["texto"] == "celular sem bateria"
     p = next(x for x in mural.g.estado["abas"]["iv_presencas"] if x["cpf"] and "000" in x["cpf"])
-    p["status_aprovacao"] = "aprovado"
+    p["status_aprovacao"] = "aprovado"                                       # quem assina tem a integração
     cli = mural.test_client()
     with mural.app_context():
         base = f"/t/sso/os/15872/{O.selo_de('15872')}"
-    passe = cli.post(base + "/entrar", headers=MESMO, json={"cpf": "000.000.000-00"}).get_json()["passe"]
-    cab = {**MESMO, "X-OSG-Passe": passe}
+    cab = {**MESMO, "X-OSG-Passe": _conta_y(mural, cli)}
     corpo = {"data": "2026-12-04", "aberta_em": "2026-12-08T08:30:00-03:00", "linha": {
         "id": str(uuid.uuid4()), "descricao_tarefa": "Roçagem", "atividades": [], "instalacoes_desenergizadas": [],
-        "epis": [], "riscos": {}, "assinaturas": [{"nome": "Assinante", "assinatura_base64": "data:image/png;base64,AA"}]}}
+        "epis": [], "riscos": {}, "assinaturas": [{"nome": p["nome_completo"],
+                                                   "assinatura_base64": "data:image/png;base64,AA"}]}}
     assert cli.post(base + "/apr", headers=cab, json=corpo).status_code == 200
     corpo["linha"]["id"] = str(uuid.uuid4())
     assert cli.post(base + "/apr", headers=cab, json=corpo).status_code == 400          # uma vez
@@ -210,22 +195,22 @@ def test_liberar_apr_recusado(mural, logado, dia, frase):
 
 
 def test_pedido_de_outro_site_e_recusado(mural, logado):
-    r = logado.post("/t/zeladoria/seguranca-os/liberar-cpf", headers={"Origin": "https://malicioso.test"},
-                    data={"numero": "15872", "cpf": "33333333333", "dias": "3", "motivo": "x"})
-    assert r.status_code == 403 and _eventos(mural, "excecao_cpf") == []
+    r = logado.post("/t/zeladoria/seguranca-os/liberar-apr", headers={"Origin": "https://malicioso.test"},
+                    data={"numero": "15872", "data": "2026-12-04", "motivo": "x"})
+    assert r.status_code == 403 and _eventos(mural, "excecao_apr") == []
 
 
 def test_quem_nao_tem_a_tela_recebe_403(mural, setores):
     c = _como(mural, ANA)                       # setor Performance, sem a tela
     assert c.get("/t/zeladoria/seguranca-os").status_code == 403
-    assert c.post("/t/zeladoria/seguranca-os/liberar-cpf", headers=MESMO,
-                  data={"numero": "15872", "cpf": "33333333333", "dias": "3", "motivo": "x"}).status_code == 403
+    assert c.post("/t/zeladoria/seguranca-os/liberar-apr", headers=MESMO,
+                  data={"numero": "15872", "data": "2026-12-04", "motivo": "x"}).status_code == 403
 
 
 def test_as_acoes_da_linha_ficam_nos_tres_pontos(mural, logado):
     """Levi, 06/12/2026: "pôr prazo, liberar o CPF, pode muito bem ser uma coisa que aparece em uns 3 pontos quando a
     pessoa passa o mouse em cima da linha", e a tabela fica com o espaço. A coluna Ações sai; os três pontos (o modelo
-    dos Extintores da Segurança) abrem o menu com o Levar à nota, o prazo e o Liberar CPF, que abre um diálogo só."""
+    dos Extintores da Segurança) abrem o menu com o Levar à nota e o prazo (o Liberar CPF saiu em 07/12/2026)."""
     html = logado.get("/t/zeladoria/seguranca-os").get_data(as_text=True)
     assert "<th>Ações</th>" not in html and "zm-acoes" not in html
     linha = _linha_da_os(html, "15872")
@@ -233,10 +218,18 @@ def test_as_acoes_da_linha_ficam_nos_tres_pontos(mural, logado):
     menu = linha[linha.index('role="menu"'):]
     assert 'data-levar="15872"' in menu and "Levar à nota (2)" in menu          # 01/12 verde e 03/12 justificado
     assert "/t/zeladoria/os-campo#os-15872" in menu and "Pôr o prazo" in menu
-    assert 'data-liberar="15872"' in menu and "Liberar CPF" in menu
-    assert html.count('<dialog class="zm-dialogo" id="zm-liberar"') == 1      # o formulário é um só, fora da tabela
-    dialogo = html[html.index('id="zm-liberar"'):]
-    assert 'name="numero"' in dialogo and 'name="cpf"' in dialogo and 'name="motivo"' in dialogo
+    assert "Liberar CPF" not in html and 'id="zm-liberar"' not in html and "/liberar-cpf" not in html
+
+
+def test_a_os_de_empresa_sem_conta_aparece_marcada(mural, logado):
+    """Com a conta da empresa (07/12/2026), o terceiro sem conta ativa não entra no link: o mural marca a OS e conta no
+    alto. A conta criada pela Empresa Y tira a marca da 15872; a 15999 (Empresa Z) segue marcada."""
+    html = logado.get("/t/zeladoria/seguranca-os").get_data(as_text=True)
+    assert "Sem conta</span></div>" in html and 'class="zm-tag zm-tag--alerta"' in _linha_da_os(html, "15872")
+    _conta_y(mural, mural.test_client())
+    html = logado.get("/t/zeladoria/seguranca-os").get_data(as_text=True)
+    assert "zm-tag--alerta" not in _linha_da_os(html, "15872")
+    assert 'class="zm-tag zm-tag--alerta"' in _linha_da_os(html, "15999")
 
 
 def test_os_filtros_no_painel_do_historico(mural, logado):
@@ -310,13 +303,13 @@ def test_os_numeros_do_alto_numa_faixa_curta(mural, logado):
     """Levi, 06/12/2026: "Esses KPIs precisam ocupar tanto espaço assim, eles são ridiculamente grandes". As duas telas da
     zeladoria trocam as três caixas largas (gc-numeros) por uma faixa curta: o número e o nome numa pastilha, o
     detalhe no passar do mouse. O número com dia sem nada vem em vermelho (a gravidade pela cor e pela palavra)."""
-    for url in ("/t/zeladoria/seguranca-os", "/t/zeladoria/os-campo"):
+    for url, n in (("/t/zeladoria/seguranca-os", 3), ("/t/zeladoria/os-campo", 4)):   # a OS em campo: + Sem conta
         html = logado.get(url).get_data(as_text=True)
         assert 'class="gc-numeros"' not in html, url
         faixa = html[html.index('class="zo-numeros"'):]
         faixa = faixa[:faixa.index("</div>\n</div>")]                        # a faixa inteira, as três pastilhas
-        assert faixa.count('<div class="zo-num') == 3 and 'class="d"' not in faixa, url
-        assert faixa.count("title=") == 3, url
+        assert faixa.count('<div class="zo-num') == n and 'class="d"' not in faixa, url
+        assert faixa.count("title=") == n, url
         assert html.count("<div") == html.count("</div>"), url                 # a troca não deixou div sobrando
     html = logado.get("/t/zeladoria/seguranca-os").get_data(as_text=True)
     faixa = html[html.index('class="zo-numeros"'):]

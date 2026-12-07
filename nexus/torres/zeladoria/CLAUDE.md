@@ -286,20 +286,43 @@ SharePoint da Segurança. O link e as regras do dia moram no SSO (`nexus/sso/CLA
 aqui ficam as duas telas da Grid, do Nexus e não do clone (fora do `ABAS`; o laço das telas do `__init__` não as manda
 ao clone), as duas do setor Zeladoria (`Tela.do_setor`); a Segurança ganha o mural pela marca em Base → Acessos (a torre
 Segurança · HSEQ tem programador próprio e não muda).
-- **OS em campo** (`os_campo.py`): as OS abertas do Radar com número do Fracttal, cada uma com Copiar link e Mandar no
-  WhatsApp (o telefone do `fornecedores` do Radar, casado pelo nome da empresa sem acento e sem caixa, a mesma regra do
-  link do WhatsApp do Radar) e o prazo: início e fim, o início preenchido pela data marcada no Fracttal ou pela data do
-  Radar; o 1º prazo é o previsto, cada remarcação pede o motivo (evento `prazo`).
+- **OS em campo** (`os_campo.py`): os serviços de zeladoria (abaixo) e as OS abertas do Radar com número do Fracttal,
+  cada um com Copiar link e Mandar no WhatsApp (o telefone do `fornecedores` do Radar; a OS antiga casa a empresa pelo
+  nome sem acento e sem caixa, a mesma regra do link do WhatsApp do Radar; o serviço, pelo `fornecedor_id`) e o prazo:
+  início e fim, o da OS antiga preenchido pela data marcada no Fracttal ou pela data do Radar, o do serviço pelo que a
+  zeladoria escolheu ao criar; o 1º prazo é o previsto, cada remarcação pede o motivo (evento `prazo`). Os números do
+  alto: Em campo, Para revisar, Sem telefone e Sem conta (a empresa sem conta ativa não entra no link).
+- **Contas das empresas** (`contas_terceiros.py`, `/t/zeladoria/os-campo/contas`, 07/12/2026): uma linha por fornecedor
+  do Radar, com OS aberta primeiro, a situação (Ativa, Link enviado, Sem conta, Desativada) e, nos três pontos, o link de
+  senha (aparece uma vez, com Copiar e WhatsApp; não vai para o endereço nem fica guardado), Desativar e Reativar. A
+  conta mora no SSO (`nexus/sso/CLAUDE.md`, "A conta da empresa").
+- **O serviço de zeladoria** (07/12/2026; Levi: "a zeladoria criaria um OS fora do fractal… ao ele finalizar, que
+  viraria um OS… Com todo o histórico"):
+  - **Novo serviço** (`servicos_tela.py`, o botão de OS em campo): usina do Radar, atividade (Roçagem, Limpeza de
+    módulos, Poda química, Outro com descrição), empresa e o período combinado com o terceiro (até 180 dias, início até 7
+    dias para trás). Um link fixo por serviço (`S<n>`): um só por usina, atividade e período que se cruza.
+  - **Revisar** (`/t/zeladoria/os-campo/servico/S<n>`): o terceiro finalizou (Aguardando revisão), e a página mostra os
+    dias, o texto final dele e a aprovação; Devolver (com motivo, volta a Em campo) e Cancelar (com motivo).
+  - **Aprovar = a OS no Fracttal** (`servico_os.py`, `/os/_nexus/servico/<S n>/padrao` e `/aprovar`, debaixo de `/os`
+    porque o cookie do Fracttal só chega ali; Levi: "ela cria e já finaliza, com a data de início e fim"): criada já
+    concluída, com o login do Fracttal de quem clica, o início e o fim reais (o 1º dia de APR e o último de RDO,
+    editáveis), o responsável escolhido e a nota com o histórico (`servico_os.nota`; a nota só se escreve na criação, a
+    OS concluída não se edita nem se cancela). O padrão (ativo, tarefa, classificações, subtarefas) vem da OS do Radar da
+    mesma usina, a mesma atividade primeiro e a mais nova, cujo tipo de tarefa no Fracttal é "Zeladoria" ("O padrão
+    preenchido leva em consideração as OSs com o tipo de tarefa 'Zeladoria'"). A reserva de 10 min impede a 2ª OS no
+    clique duplo; o erro registra `os_erro` e libera a nova tentativa; o Fracttal que criou e o Nexus que não gravou
+    respondem "não repita".
 - **Segurança das OS** (`seguranca_os.py`): uma linha por OS aberta, os dias do período (verde APR e RDO, amarelo
   incompleto, azul justificado, vermelho dia útil sem nada, cinza fim de semana ou feriado, tracejado antes do início
   ou antes do link existir: o `osg.COBRA_DESDE`, 07/12/2026, porque a prova no Radar real deu 96 das 131 OS vermelhas
   por dias sem link; se a subida atrasar, mude a data; hoje sem nada é "Hoje", neutro, porque a conta não cobra o dia
   aberto), o resumo em três colunas centradas (Completos, Sem nada, Prazo; a frase no passar do mouse), os filtros no
   painel do Histórico (seção "O visual": `filtros.js` acha o formulário `data-zf-app`, e a busca filtra as linhas na
-  hora; fornecedor, usina, serviço, só com dia sem nada; o Radar escreve a mesma empresa de vários jeitos, "Empresa X",
+  hora; fornecedor, usina, serviço, só com dia sem nada; o serviço de zeladoria aparece como "Serviço N", sem o Levar à
+  nota, que é da OS antiga; o Radar escreve a mesma empresa de vários jeitos, "Empresa X",
   "EMPRESA X", "EMPRESAX", e o filtro junta sem acento, caixa nem espaço) e o detalhe do dia numa gaveta (`?parcial=1`;
   sem JavaScript, a página do dia) com as fotos pelo link assinado do SSO e a hora de recebida em Brasília. As exceções:
-  **Liberar CPF** (1 a 7 dias, o 1 é só hoje; o CPF como HMAC) e **Liberar a APR** de um dia anterior (até 7 dias, no detalhe do dia;
+  **Liberar a APR** de um dia anterior (até 7 dias, no detalhe do dia;
   o link aceita aquele dia uma vez, e o dia fica marcado "APR liberada pela Grid").
 - **O período do mural** (Levi, 07/12/2026: "tem que ser filtrável esses dias"; `seguranca_os.periodo`): um filtro do
   painel, Últimos 7, 14 (o padrão, sem dizer) ou 30 dias, Este mês, Mês passado ou Datas escolhidas (De e Até). O "até"
@@ -310,8 +333,9 @@ Segurança · HSEQ tem programador próprio e não muda).
   tudo o que mudou junto).
 - **O visual das duas telas** (Levi, 06/12/2026: "direto, porém explicativo", "colunas centralizadas", "deixa
   responsivo"; a revisão de design mediu cada largura):
-  - As ações da linha do mural (Levar à nota, o prazo, Liberar CPF) ficam nos três pontos que aparecem ao passar o mouse
-    (o modelo dos Extintores); o menu é fixo na janela porque a tabela pode rolar, e o Liberar CPF abre um diálogo só.
+  - As ações da linha do mural (Levar à nota, o prazo) ficam nos três pontos que aparecem ao passar o mouse (o modelo
+    dos Extintores); o menu é fixo na janela porque a tabela pode rolar. O Liberar CPF saiu em 07/12/2026 com a conta da
+    empresa.
   - Os números do alto são uma faixa curta (`zo-numeros`): o número e o nome numa pastilha, o detalhe no passar do mouse
     ("Esses KPIs ... são ridiculamente grandes"). Não é o `gc-numeros` das outras telas.
   - Tabela ou cartões pelo espaço da tabela, não pela janela (`@container zm-mural`, o menu lateral recolhe): de 900 px
@@ -333,9 +357,12 @@ Segurança · HSEQ tem programador próprio e não muda).
   Fracttal via o cookie velho, voltava ao mural e o clique pedia o login de novo (o laço).
 - **Tudo grava pelo gravador do SSO** (livro `nexus_sso_osg`): onde o SSO não grava ou está carregando, as telas mostram
   as OS e dizem por que o prazo, o mural ou a liberação esperam.
-- **Prova:** `python -m pytest tests/test_zeladoria_os_campo.py tests/test_zeladoria_seguranca_os.py tests/test_osg_nota.py -q`.
+- **Prova:** `python -m pytest tests/test_zeladoria_os_campo.py tests/test_zeladoria_seguranca_os.py tests/test_osg_nota.py tests/test_zeladoria_contas_terceiros.py tests/test_zeladoria_servicos.py tests/test_sso_servicos.py -q`
+  (o `test_zeladoria_servicos.py` cria a OS num Fracttal falso: uma vez só, o ativo fora do catálogo e a nova tentativa,
+  sem sessão 401, de outro site 403). **Falta a prova da OS concluída no TESTE - PA**, lendo de volta: precisa do login
+  do Fracttal do Levi, e a OS concluída não se desfaz.
   De ponta a ponta (06/12/2026), na cópia de prova com o Radar real só lido, `NEXUS_SSO_GRAVA=1` e `NEXUS_DADOS` de
-  rascunho: CPF fictício liberado pelo mural, o link a 375 px (APR com assinatura, EPI, RDO com foto), o mural e a
+  rascunho (antes da conta da empresa): CPF fictício liberado pelo mural, o link a 375 px (APR com assinatura, EPI, RDO com foto), o mural e a
   gaveta no computador e nos dois temas, o prazo, e o Levar à nota sem sessão do Fracttal (401 com o caminho do login).
   **Falta a prova do Levar à nota no Fracttal de verdade**: precisa de uma OS de zeladoria de teste no Radar ligada a
   uma OS do TESTE - PA, lendo a nota de volta.

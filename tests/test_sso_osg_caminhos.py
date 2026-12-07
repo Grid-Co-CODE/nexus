@@ -52,7 +52,7 @@ def test_rascunho_nao_volta_depois_do_envio():
     for primeira in salvares:
         assert primeira.startswith("if (form.dataset.enviado) return;"), primeira
     sucessos = re.findall(r"if \(resp\.ok\) \{ (.+?);", fonte)
-    assert len(sucessos) == 4 and all(x == 'form.dataset.enviado = "1"' for x in sucessos), sucessos
+    assert len(sucessos) == 5 and all(x == 'form.dataset.enviado = "1"' for x in sucessos), sucessos   # e o Finalizar
 
 
 def _vivo(casos: list) -> list:

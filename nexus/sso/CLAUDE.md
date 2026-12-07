@@ -89,16 +89,31 @@ fechada (já escreveu o nome de uma pessoa), e o administrador tira o que não �
 Reunião "Zeladoria - Nexus" de 25/11/2026: a OS de zeladoria vira o lugar de trabalho diário do terceiro (APR no dia,
 antes de tudo; EPI no 1º dia; RDO no fim do dia; dia sem trabalho justificado). Desenho:
 `docs/superpowers/specs/2026-12-06-osg-zeladoria-design.md`; plano: `docs/superpowers/plans/2026-12-06-osg-zeladoria.md`.
-Levi, 06/12/2026: **"Terceiro, pelo link"** (sem conta) e **"Bloqueia com liberação"** (sem integração aprovada, não
-entra; a Grid libera um CPF por até 7 dias).
-- **O link** (`osg_rotas.py`): `/t/sso/os/<número do Fracttal>/<selo>`, o selo um HMAC curto do número com a chave do
-  Nexus (nada guardado; outro número com o mesmo selo dá 404). O HEAD pega o link na tela OS em campo da Zeladoria.
-  Rotas públicas conscientes (`api.PUBLICAS` e `auth.ROTAS_PUBLICAS`). A página (`templates/sso/osg.html`,
-  `static/sso/osg.js` e `.css`) não leva dado de ninguém: a OS chega pelo `/dia`, depois do CPF.
-- **Entrar:** o CPF (11 dígitos, com ou sem máscara) casa com a presença aprovada (`iv_presencas`) ou com a liberação
-  (`excecao_cpf` em `fato_evento_osg`, pelo HMAC); o liberado sem presença diz o nome. O passe (30 dias, no aparelho,
-  cabeçalho `X-OSG-Passe`) diz a OS e o CPF como código; a cada pedido o Nexus reconfere que a presença segue aprovada
-  ou a liberação vale.
+Levi, 06/12/2026: **"Terceiro, pelo link"**; em 07/12/2026 a entrada pelo CPF saiu e veio a conta da empresa (desenho:
+`docs/superpowers/specs/2026-12-07-conta-empresa-terceira-design.md`).
+- **O link** (`osg_rotas.py`): `/t/sso/os/<chave>/<selo>`, a chave o número do Fracttal (as OS antigas do Radar) ou
+  `S<n>` (o serviço de zeladoria, abaixo), o selo um HMAC curto da chave com a chave do Nexus (nada guardado; outra
+  chave com o mesmo selo dá 404). Rotas públicas conscientes (`api.PUBLICAS` e `auth.ROTAS_PUBLICAS`). A página
+  (`templates/sso/osg.html`, `static/sso/osg.js` e `.css`) não leva dado de ninguém: a OS chega pelo `/dia`, depois
+  de entrar.
+- **A conta da empresa** (`contas.py`, `conta_rotas.py`; Levi: "Uma conta por empresa (nome de usuário…)"): uma por
+  fornecedor do Radar, na aba `dim_conta_terceiro` do livro `nexus_sso_terceiros` (fora das `VIEWS`: a Gestão não lê),
+  ligada pelo `fornecedor_id`; usuário e hash da senha cifrados. A zeladoria gera o link de senha (`/t/sso/conta/<código>`,
+  7 dias, uma vez; o novo mata o velho: "Quando esquece a senha a zeladoria pode criar um link novo"), a empresa escolhe
+  usuário e senha. Entrar pede usuário e senha (teto de tentativas por IP); o passe (30 dias, no aparelho, `X-OSG-Passe`)
+  diz a conta e a sessão, vale para todas as OS da empresa e é reconferido a cada pedido (conta ativa, mesma sessão, OS
+  da empresa: o serviço pelo `fornecedor_id`, a OS antiga pelo nome casado sem acento, caixa nem espaço). Senha nova ou
+  conta desativada tiram todos os celulares. "Meus serviços" (`/t/sso/terceiro`) lista os serviços e OS da empresa.
+- **A APR pede a integração** (Levi: "Pro cara fazer a APR ele tem que fazer a integração"): quem assina sem a
+  integração aprovada no SSO recusa a APR com os nomes (`osg.tem_integracao`); o formulário sugere a equipe da empresa
+  com integração. O EPI segue com o nome digitado, marcado em vermelho no mural se não tiver integração.
+- **O serviço de zeladoria** (`servicos.py`, aba `fato_servico_zeladoria`; Levi: "O link é fixo por atividade e
+  período… Por aquele serviço"): a zeladoria cria fora do Fracttal (usina, atividade, empresa, início e fim, até 180
+  dias), o terceiro faz o dia a dia pelo link e clica **Finalizar** (precisa de um dia completo e de nenhum pendente), a
+  zeladoria revisa, devolve com motivo ou aprova, e aí o Nexus cria a OS do Fracttal já concluída
+  (`nexus/torres/zeladoria/CLAUDE.md`). `osg.trabalhos` junta serviços e OS antigas no mesmo formato (`tipo`, `rotulo`,
+  `aberta`, `na_tela`), e toda regra do dia vale igual para os dois pela chave (`osg.chave_os`). O serviço nunca casa com
+  o número digitado no site antigo.
 - **As regras** (`osg.py`, puras): a APR é do dia do aparelho em que foi aberta (`aberta_em`), aceita até 36 h depois (a
   usina sem sinal; marcada "enviada depois"), nunca no futuro, o dia anterior só liberado pela Grid e uma vez; o EPI segue
   o dia da APR (no 1º dia, pelas três listas do serviço); o RDO só depois da APR, até 7 dias para trás, um por dia, com
@@ -162,7 +177,8 @@ de cada coluna, a chave, quantas linhas, a versão):
 | `nexus_sso_diario` | `diario_registros`, `diario_usinas` |
 | `nexus_sso_cronograma` | `cronograma_periodos`, `cronograma_historico` (só cresce), `cronograma_fornecedores` |
 | `nexus_sso_arquivos` | `arquivos`: o inventário dos 5.079 arquivos do Storage (bucket, caminho, tamanho, tipo) |
-| `nexus_sso_osg` | `fato_evento_osg` (06/12/2026, a OS pelo link): justificativa, liberação de CPF e de APR, prazo e nota, um evento de uma OS num dia; nasce na 1ª mudança, fora da cópia do Supabase (`tabelas.LIVROS_DA_COPIA`) |
+| `nexus_sso_osg` | `fato_evento_osg` (06/12/2026, a OS pelo link): justificativa, liberação de APR, prazo e nota, um evento de uma OS ou serviço num dia (os `excecao_cpf` antigos ficam, sem valer desde 07/12); nasce na 1ª mudança, fora da cópia do Supabase (`tabelas.LIVROS_DA_COPIA`) |
+| `nexus_sso_terceiros` | `dim_conta_terceiro` (07/12/2026, 1 linha = 1 empresa terceira do Radar: usuário, senha, link e sessão) e `fato_servico_zeladoria` (1 linha = 1 serviço: usina, atividade, empresa, período, estado e a OS do Fracttal criada); também fora da cópia |
 
 ## Os arquivos (fotos, vídeos, PDFs dos certificados)
 

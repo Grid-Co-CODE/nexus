@@ -38,9 +38,25 @@ MOTIVOS = {"chuva": "Chuva", "folga": "Folga", "imprevisto": "Acidente ou imprev
            "aguardando_grid": "Aguardando liberação da Grid Co.", "outro": "Outro"}
 
 
-# ── o link e o CPF ──────────────────────────────────────────────────────────────────────────────────────────────────
+# ── o link ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 def so_digitos(v) -> str:
     return re.sub(r"\D", "", str(v or ""))
+
+
+_SERVICO = re.compile(r"^[Ss](\d{1,9})$")
+
+
+def chave_os(v) -> str:
+    """A chave de um trabalho no link e nos registros: o nº da OS do Fracttal só com dígitos, ou "S<n>" do serviço da
+    zeladoria (07/12/2026, Levi: "a zeladoria criaria um OS fora do fractal ... ao ele finalizar, que viraria um OS"). O
+    serviço tem a letra para nunca casar com uma OS de mesmo número nem com o número que o site digita."""
+    t = str(v or "").strip()
+    m = _SERVICO.match(t)
+    return f"S{int(m.group(1))}" if m else so_digitos(t)
+
+
+def eh_servico(v) -> bool:
+    return chave_os(v).startswith("S")
 
 
 def selo(chave: str, numero: str) -> str:
@@ -50,14 +66,9 @@ def selo(chave: str, numero: str) -> str:
 
 
 def selo_confere(chave: str, numero: str, s: str) -> bool:
-    if not so_digitos(numero) or so_digitos(numero) != str(numero):
+    if not chave_os(numero) or chave_os(numero) != str(numero):
         return False
     return hmac.compare_digest(selo(chave, numero), str(s or "").strip().lower())
-
-
-def cpf_hmac(chave: str, cpf: str) -> str:
-    """O CPF como código (a liberação guarda isto, nunca o CPF)."""
-    return hmac.new(str(chave).encode(), ("osg:cpf:" + so_digitos(cpf)).encode(), hashlib.sha256).hexdigest()[:32]
 
 
 def _data(v) -> date | None:
@@ -123,12 +134,37 @@ def oss_do_radar(abas_radar: dict) -> list[dict]:
                     "empresa": str(r.get("fornecedor_texto") or ""), "data": _data(r.get("data")),
                     "data_fracttal": _data(f.get("data_marcada") if isinstance(f, dict) else None),
                     "concluida_em": _data(r.get("concluida_em")), "status": status,
-                    "aberta": status not in ("concluida", "cancelada")})
+                    "aberta": status not in ("concluida", "cancelada"), "tipo": "os", "rotulo": f"OS {n}",
+                    "fornecedor_id": None})
+    for o in out:
+        o["na_tela"] = o["aberta"]
     return out
+
+
+def trabalho(abas_radar: dict, abas_sso: dict | None, numero) -> dict | None:
+    """A OS do Radar ou o serviço da zeladoria (`servicos.py`) pela chave do link, no mesmo formato. `aberta`: recebe
+    envios do terceiro; `na_tela`: aparece nas telas da zeladoria (o serviço finalizado espera a revisão)."""
+    if eh_servico(numero):
+        from . import servicos
+        return servicos.do_codigo(abas_sso, chave_os(numero))
+    return os_do_radar(abas_radar, numero)
+
+
+def trabalhos(abas_radar: dict, abas_sso: dict | None) -> list[dict]:
+    """Os serviços da zeladoria (os novos, sem OS antes) e as OS do Radar (as antigas, com número do Fracttal)."""
+    from . import servicos
+    return servicos.todos(abas_sso) + oss_do_radar(abas_radar)
 
 
 def _sem_acento(t: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", str(t or "")) if unicodedata.category(c) != "Mn").lower()
+
+
+def chave_empresa(t) -> str:
+    """O nome da empresa para casar o Radar com o Radar e com o que o terceiro digitou: sem acento, caixa, espaço nem
+    pontuação ("EMPRESA Y" é "Empresa Y", "Empresa-Y" também). A OS do Radar guarda o fornecedor como texto
+    (`fornecedor_texto`), não pelo id: é por aqui que a conta da empresa acha as OS dela."""
+    return "".join(c for c in _sem_acento(t) if c.isalnum())
 
 
 def servico_epi(texto: str) -> str | None:
@@ -140,16 +176,6 @@ def servico_epi(texto: str) -> str | None:
         return "poda_quimica"
     if "limpeza" in t or "lavagem" in t:
         return "limpeza_modulos"
-    return None
-
-
-def presenca_aprovada(abas_sso: dict, cpf: str) -> dict | None:
-    d = so_digitos(cpf)
-    if not d:
-        return None
-    for p in (abas_sso or {}).get("iv_presencas") or []:
-        if p.get("status_aprovacao") == "aprovado" and so_digitos(p.get("cpf")) == d:
-            return p
     return None
 
 
@@ -168,20 +194,11 @@ def nomes_aprovados(abas_sso: dict) -> list[frozenset]:
 
 def tem_integracao(nome, aprovados: list) -> bool:
     """O nome escrito na APR ou no EPI casa com uma presença aprovada: todas as partes dele (pelo menos duas) estão no
-    nome aprovado, sem acento, caixa nem "da/de/do" ("José Silva" casa com "José da Silva Souza"). O desenho, seção 2:
-    quem assina sem integração não trava o envio, mas aparece em vermelho no mural."""
+    nome aprovado, sem acento, caixa nem "da/de/do" ("José Silva" casa com "José da Silva Souza"). Na APR pelo link,
+    desde 07/12/2026, quem não casa não assina ("Pro cara fazer a APR ele tem que fazer a integração"); no EPI e no
+    que vem pelo site, não trava, e o nome aparece em vermelho no mural."""
     partes = _partes_do_nome(nome)
     return len(partes) >= 2 and any(partes <= a for a in aprovados)
-
-
-def cpf_liberado(eventos: list, numero: str, hmac_cpf: str, hoje: date) -> dict | None:
-    n = so_digitos(numero)
-    for e in eventos or []:
-        ate = _data(e.get("ate"))
-        if (e.get("evento") == "excecao_cpf" and so_digitos(e.get("os_link")) == n and e.get("cpf_hmac") == hmac_cpf
-                and ate and ate >= hoje):
-            return e
-    return None
 
 
 # ── o que se aceita ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -247,13 +264,13 @@ def registros(abas_sso: dict, numero: str) -> dict:
     """As linhas de uma OS nas abas do SSO (pelo `os_link` e, sem ele, pelo número digitado no site) e os dias que as
     regras pedem. `liberadas`: as liberações de APR de dia anterior ainda não usadas (vale uma vez)."""
     from .tabelas import ABA_OSG
-    n = so_digitos(numero)
+    n = chave_os(numero)
     abas = abas_sso or {}
 
     def da(aba):
         return [l for l in abas.get(aba) or [] if _da_os(l, n)[0]]
     apr, rdo, epi = da("apr_submissoes"), da("diario_registros"), da("epi_submissoes")
-    eventos = [e for e in abas.get(ABA_OSG) or [] if n and so_digitos(e.get("os_link")) == n]
+    eventos = [e for e in abas.get(ABA_OSG) or [] if n and chave_os(e.get("os_link")) == n]
     dias_apr = {d for d in (_data(l.get("data_liberacao")) for l in apr) if d}
     return {"apr": apr, "rdo": rdo, "epi": epi, "eventos": eventos, "dias_apr": dias_apr,
             "dias_rdo": {d for d in (_data(l.get("data")) for l in rdo) if d},
@@ -265,10 +282,11 @@ def registros(abas_sso: dict, numero: str) -> dict:
 
 # ── os dias da OS ───────────────────────────────────────────────────────────────────────────────────────────────────
 def _da_os(linha: dict, n: str) -> tuple[bool, bool]:
-    """(é desta OS, veio pelo site). O link grava `os_link`; o site, só o número digitado (casado pelos dígitos)."""
-    if so_digitos(linha.get("os_link")):
-        return so_digitos(linha.get("os_link")) == n, False
-    return bool(n) and so_digitos(linha.get("numero_os")) == n, True
+    """(é desta OS, veio pelo site). O link grava `os_link`; o site, só o número digitado (casado pelos dígitos), que é
+    sempre de OS: o serviço não casa com ele."""
+    if chave_os(linha.get("os_link")):
+        return chave_os(linha.get("os_link")) == n, False
+    return bool(n) and not n.startswith("S") and so_digitos(linha.get("numero_os")) == n, True
 
 
 def _util(d: date) -> bool:
@@ -279,7 +297,7 @@ def dias(os_: dict, aprs: list, rdos: list, epis: list, eventos: list, hoje: dat
     """Um item por dia do período da OS: do mais cedo entre a data do Radar, a do Fracttal e o 1º registro, até a
     conclusão (ou hoje). O registro fora do período o alarga, mas nunca depois de hoje nem mais de PERIODO_MAX_DIAS
     para trás (a data absurda não estica a grade)."""
-    n = so_digitos(os_.get("numero"))
+    n = chave_os(os_.get("numero"))
     por_dia: dict = {}
 
     def item(d):
@@ -319,7 +337,7 @@ def dias(os_: dict, aprs: list, rdos: list, epis: list, eventos: list, hoje: dat
             item(d)["epi"] += 1
     for e in eventos or []:
         d = _data(e.get("data"))
-        if not d or so_digitos(e.get("os_link")) != n:
+        if not d or chave_os(e.get("os_link")) != n:
             continue
         if e.get("evento") == "justificativa":
             x = item(d)

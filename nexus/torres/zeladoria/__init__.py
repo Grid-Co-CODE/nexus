@@ -527,5 +527,9 @@ def cronograma_api():
 
 
 from . import os_campo, seguranca_os  # noqa: E402,F401 — a OS pelo link do terceiro: as rotas no mesmo bp
+from . import contas_terceiros  # noqa: E402,F401 — as contas das empresas terceiras (07/12/2026)
 from . import osg_nota  # noqa: E402 — o Levar à nota, em /os/_nexus/osg (o cookie do Fracttal só chega em /os)
 osg_nota.registrar(bp)
+from . import servicos_tela  # noqa: E402,F401 — o serviço de zeladoria: criar, revisar, devolver, cancelar (07/12/2026)
+from . import servico_os  # noqa: E402 — a OS do Fracttal do serviço, em /os/_nexus/servico (o cookie do Fracttal)
+servico_os.registrar(bp)

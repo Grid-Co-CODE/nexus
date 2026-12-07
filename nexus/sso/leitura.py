@@ -7,7 +7,7 @@ from . import tabelas as T
 from .copia import PREFIXO
 
 
-_COLUNAS_DO_CODIGO = {T.ABA_OSG: T.COLUNAS_OSG}
+_COLUNAS_DO_CODIGO = {T.ABA_OSG: T.COLUNAS_OSG, T.ABA_CONTAS: T.COLUNAS_CONTAS, T.ABA_SERVICOS: T.COLUNAS_SERVICOS}
 
 
 class CopiaAusente(RuntimeError):

@@ -6,10 +6,12 @@
 (function () {
   "use strict";
   var raiz = document.getElementById("osg");
-  var NUMERO = raiz.dataset.numero, SELO = raiz.dataset.selo, INTEGRACAO = raiz.dataset.integracao;
+  var NUMERO = raiz.dataset.numero, SELO = raiz.dataset.selo;
   var BASE = window.nexusRota("/t/sso/os/" + NUMERO + "/" + SELO);
   var CH = "osg:" + NUMERO + ":";
-  if (INTEGRACAO) document.getElementById("osg-integracao-link").href = INTEGRACAO;
+  // a conta da empresa (07/12/2026): um passe para todas as OS da empresa, guardado fora da chave da OS; a lista das OS
+  // (/t/sso/terceiro) e a página do link de senha usam a mesma chave
+  var CONTA = "osg-conta:";
   var MOTIVOS = window.OSG_MOTIVOS || {};
   var GUARDADO = "O que foi digitado fica guardado neste celular.";
 
@@ -59,6 +61,9 @@
   function ler(k) { try { return JSON.parse(localStorage.getItem(CH + k) || "null"); } catch (e) { return null; } }
   function gravar(k, v) { try { localStorage.setItem(CH + k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   function apagar(k) { try { localStorage.removeItem(CH + k); } catch (e) {} }
+  function lerConta(k) { try { return JSON.parse(localStorage.getItem(CONTA + k) || "null"); } catch (e) { return null; } }
+  function gravarConta(k, v) { try { localStorage.setItem(CONTA + k, JSON.stringify(v)); } catch (e) {} }
+  function apagarConta(k) { try { localStorage.removeItem(CONTA + k); } catch (e) {} }
   function hojeAparelho() {
     var d = new Date();
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -86,7 +91,7 @@
   // `prazoMs`: desiste depois desse tempo (o sinal fraco da usina segura o pedido por um minuto; a releitura antes de
   // abrir um formulário não pode prender o toque)
   async function pedir(caminho, corpo, prazoMs) {
-    var cab = {"X-OSG-Passe": ler("passe") || ""};
+    var cab = {"X-OSG-Passe": lerConta("passe") || ""};
     var op = {method: corpo ? "POST" : "GET", headers: cab, credentials: "same-origin"};
     if (corpo) { cab["Content-Type"] = "application/json"; op.body = JSON.stringify(corpo); }
     if (prazoMs && window.AbortController) {
@@ -99,7 +104,7 @@
     catch (e) { return {ok: false, status: 0, json: {erro: "Sem internet agora. " + GUARDADO + " Envie de novo quando tiver sinal."}}; }
     var j = null;
     try { j = await r.json(); } catch (e) { j = {erro: "O Nexus respondeu de um jeito inesperado (" + r.status + "). " + GUARDADO}; }
-    if (r.status === 401) { apagar("passe"); }
+    if (r.status === 401) { apagarConta("passe"); }
     return {ok: r.ok, status: r.status, json: j || {}};
   }
 
@@ -124,29 +129,22 @@
   function telaEntrar() {
     $("osg-sub").textContent = "";
     mostrar("osg-entrar");
-    $("osg-cpf").focus();
+    $("osg-usuario").focus();
   }
-  $("osg-cpf").addEventListener("input", function (e) {
-    var d = e.target.value.replace(/\D/g, "").slice(0, 11);
-    e.target.value = d.replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
-  });
   $("osg-entrar-form").addEventListener("submit", async function (e) {
     e.preventDefault();
     var bt = e.target.querySelector("button");
     bt.disabled = true;
     aviso("");
-    var r = await pedir("entrar", {cpf: $("osg-cpf").value, nome: $("osg-nome").value});
+    var r = await pedir("entrar", {usuario: $("osg-usuario").value, senha: $("osg-senha").value});
     bt.disabled = false;
     if (r.ok) {
-      gravar("passe", r.json.passe);
-      gravar("nome", r.json.nome);
-      if (r.json.liberado_ate) gravar("liberado_ate", r.json.liberado_ate);
-      $("osg-cpf").value = "";
+      gravarConta("passe", r.json.passe);
+      gravarConta("empresa", r.json.empresa || "");
+      $("osg-senha").value = "";
       carregarDia();
       return;
     }
-    if (r.json.integracao) { $("osg-integracao-link").href = r.json.integracao; $("osg-integracao").hidden = false; }
-    if (r.status === 400 && /nome/i.test(r.json.erro || "")) { $("osg-nome-bloco").hidden = false; $("osg-nome").focus(); }
     aviso(r.json.erro || "Não deu para entrar agora.");
   });
 
@@ -163,10 +161,11 @@
 
   // true quando leu o dia do servidor; guarda quando leu e o dia do aparelho naquela hora (ver `velha`)
   async function carregarDia(prazoMs) {
-    if (!ler("passe")) { telaEntrar(); return false; }
+    if (!lerConta("passe")) { telaEntrar(); return false; }
     var r = await pedir("dia", null, prazoMs);
     if (!r.ok) {
-      if (r.status === 401 || r.status === 403) { aviso(r.json.erro); apagar("passe"); telaEntrar(); return false; }
+      // 403: a OS é de outra empresa; o passe segue valendo para as OS da empresa dele
+      if (r.status === 401 || r.status === 403) { aviso(r.json.erro); telaEntrar(); return false; }
       aviso(r.json.erro || "Não deu para abrir a OS agora.");
       if (estado.dia) desenharDia(estado.dia);
       return false;
@@ -228,8 +227,16 @@
   function desenharDia(j) {
     var o = j.os, hoje = j.hoje;
     $("osg-sub").textContent = [o.usina, o.servico, o.empresa].filter(Boolean).join(" · ");
-    var h = [];
-    if (!o.aberta) h.push('<div class="osg-aviso info">Esta OS fechou no Radar e não recebe mais envios. Dúvida? Fale com a Grid Co.</div>');
+    var h = [], servico = o.tipo === "servico";
+    if (servico && o.inicio) $("osg-sub").textContent += " · " + ddmm(o.inicio) + (o.fim ? " a " + ddmm(o.fim) : "");
+    if (!o.aberta) {
+      h.push('<div class="osg-aviso info">' + (servico
+        ? (o.status === "finalizado" ? "Serviço finalizado: a zeladoria da Grid Co. está revisando." : "Este serviço está " + esc((o.status_nome || "").toLowerCase()) + " e não recebe mais envios.")
+        : "Esta OS fechou no Radar e não recebe mais envios.") + ' Dúvida? Fale com a Grid Co.</div>');
+    }
+    if (servico && o.aberta && o.devolvido_motivo) {
+      h.push('<div class="osg-aviso">A zeladoria devolveu o serviço: ' + esc(o.devolvido_motivo) + '</div>');
+    }
     // o rascunho que não se manda mais sai; o que se manda ganha um Continuar (ver rascunhoVivo)
     var agora = Date.now(), hojeAp = hojeAparelho(), vivos = {};
     rascunhos().forEach(function (k) {
@@ -295,12 +302,24 @@
       });
       h.push('</ul></section>');
     }
+    if (servico && o.aberta) {
+      // o fim do serviço: só com os dias fechados (a zeladoria revisa e a OS do Fracttal leva o histórico inteiro)
+      var falta = o.pendencias || [];
+      h.push('<section class="osg-cartao"><h2 class="osg-h2">Acabou o serviço?</h2>' + (falta.length
+        ? '<p class="osg-texto">Antes de finalizar, feche estes dias:</p><ul class="osg-lista-simples">' +
+          falta.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul>'
+        : (o.tem_dia_completo
+          ? '<p class="osg-texto">Com o último RDO enviado, finalize. A zeladoria da Grid Co. revisa e fecha a OS.</p>' +
+            '<button class="osg-bt osg-bt-pri" data-acao="finalizar">Finalizar o serviço</button>'
+          : '<p class="osg-texto osg-mudo">Finaliza depois do 1º dia com APR e RDO.</p>')) + '</section>');
+    }
     var c = j.contagens || {};
-    h.push('<section class="osg-cartao"><h2 class="osg-h2">A OS até aqui</h2><div class="osg-nums">' +
+    h.push('<section class="osg-cartao"><h2 class="osg-h2">' + (servico ? "O serviço até aqui" : "A OS até aqui") + '</h2><div class="osg-nums">' +
       num(c.desde_inicio, "dias desde o início") + num(c.completos, "dias com APR e RDO") +
       num(c.justificados, "dias justificados") + num(c.vazios, "dias sem nada") + '</div>' +
       (c.prazo_atual ? '<p class="osg-texto osg-mudo" style="margin-top:10px">Prazo: ' + ddmm(c.prazo_atual) + '</p>' : "") + '</section>');
-    h.push('<div class="osg-rodape"><span>Entrou como ' + esc(ler("nome") || "") + '</span>' +
+    h.push('<div class="osg-rodape"><span>Entrou como ' + esc(lerConta("empresa") || j.os.empresa || "") + '</span>' +
+           '<a class="osg-bt osg-bt-peq" href="' + esc(window.nexusRota("/t/sso/terceiro")) + '">Meus serviços</a>' +
            '<button class="osg-bt osg-bt-peq" data-acao="sair">Sair deste celular</button></div>');
     $("osg-dia").innerHTML = h.join("");
     mostrar("osg-dia");
@@ -322,7 +341,7 @@
       // o celular dividido: o próximo não vê os nomes nem as assinaturas de quem saiu
       if (rascunhos().length && !window.confirm("Sair apaga deste celular o que não foi enviado. Sair mesmo assim?")) return;
       rascunhos().forEach(function (k) { apagar("rascunho:" + k); });
-      apagar("passe"); apagar("nome"); apagar("liberado_ate");
+      apagarConta("passe"); apagarConta("empresa");
       telaEntrar();
       return;
     }
@@ -338,6 +357,7 @@
     else if (a === "epi") formEpi();
     else if (a === "rdo") formRdo(data);
     else if (a === "justificar") formJustificar(data);
+    else if (a === "finalizar") formFinalizar();
   });
 
   // ── o quadro de assinatura (o molde da PT: 600 x 200, papel branco) ─────────────────────────────────────────────────
@@ -395,7 +415,7 @@
     // conta no dia certo
     var r = ler(chave) || {id: uuid(), data: data, aberta_em: new Date().toISOString(), descricao_tarefa: "",
                             atividades: [], instalacoes: [], epis: [], riscos: {}, observacoes: "", desvios: [],
-                            assinaturas: [{nome: ler("nome") || "", png: null}]};
+                            assinaturas: [{nome: "", png: null}]};
     if (data === estado.dia.hoje && r.data !== data) { r.data = data; }
     var h = [topoForm("APR do dia " + ddmm(r.data), "Análise preliminar de riscos, antes de começar o trabalho.")];
     h.push('<form id="osg-f" novalidate>');
@@ -412,7 +432,12 @@
     });
     h.push('<h3 class="osg-h3">Fotos de desvio (se houver)</h3><input type="file" id="f-desvio" accept="image/*" multiple class="osg-campo"><div class="osg-fotos" id="f-desvios"></div>');
     h.push('<label class="osg-rot" for="f-obs">Observações</label><textarea class="osg-campo" id="f-obs" maxlength="2000">' + esc(r.observacoes) + '</textarea>');
-    h.push('<h3 class="osg-h3">Assinaturas da equipe</h3><div id="f-assinaturas"></div>' +
+    // só assina quem tem a integração aprovada (o servidor recusa o resto): a lista sugere a equipe da empresa
+    var equipe = estado.dia.equipe || [];
+    h.push('<h3 class="osg-h3">Assinaturas da equipe</h3>' +
+           '<p class="osg-texto osg-mudo">Só assina quem fez a integração de segurança e foi aprovado. O primeiro a assinar é o responsável do dia.</p>' +
+           '<datalist id="f-equipe">' + equipe.map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") + '</datalist>' +
+           '<div id="f-assinaturas"></div>' +
            '<button class="osg-bt osg-bt-peq" type="button" id="f-mais">Adicionar assinatura</button>');
     h.push('<button class="osg-bt osg-bt-pri osg-bt-largo" type="submit">Enviar a APR</button></form></section>');
     $("osg-form").innerHTML = h.join("");
@@ -443,7 +468,8 @@
       r.assinaturas.forEach(function (a, i) {
         var div = document.createElement("div");
         div.className = "osg-assina";
-        div.innerHTML = '<label class="osg-rot">Nome de quem assina</label><input class="osg-campo" maxlength="120" value="' + esc(a.nome) + '">' +
+        div.innerHTML = '<label class="osg-rot">' + (i ? "Nome de quem assina" : "Responsável do dia") + '</label>' +
+          '<input class="osg-campo" maxlength="120" list="f-equipe" autocomplete="off" value="' + esc(a.nome) + '">' +
           '<canvas class="osg-quadro" width="600" height="200" aria-label="Quadro para assinar com o dedo"></canvas>' +
           '<div class="osg-linha-bts"><button class="osg-bt osg-bt-peq" type="button" data-limpar>Limpar</button>' +
           (r.assinaturas.length > 1 ? '<button class="osg-bt osg-bt-peq" type="button" data-tirar>Tirar</button>' : "") + '</div>';
@@ -681,6 +707,27 @@
       bt.disabled = false;
       if (resp.ok) { form.dataset.enviado = "1"; apagar(chave); aviso("Justificativa enviada.", "ok"); carregarDia(); return; }
       aviso("A justificativa não foi enviada: " + (resp.json.erro || "erro " + resp.status));
+    });
+  }
+
+  function formFinalizar() {
+    var o = estado.dia.os;
+    var h = [topoForm("Finalizar o " + (o.rotulo || "serviço"), "Depois de finalizar, o link não recebe mais APR nem RDO. A zeladoria revisa e, se faltar algo, devolve o serviço com o motivo.")];
+    h.push('<form id="osg-f" novalidate><label class="osg-rot" for="f-txt">Como ficou o serviço (opcional)</label>' +
+      '<textarea class="osg-campo" id="f-txt" maxlength="600" placeholder="Ex.: roçagem concluída em toda a área, restos recolhidos"></textarea>' +
+      '<button class="osg-bt osg-bt-pri osg-bt-largo" type="submit">Finalizar o serviço</button></form></section>');
+    $("osg-form").innerHTML = h.join("");
+    mostrar("osg-form");
+    ligarVoltar();
+    var form = $("osg-f");
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var bt = form.querySelector('button[type="submit"]');
+      bt.disabled = true;
+      var resp = await pedir("finalizar", {texto: $("f-txt").value});
+      bt.disabled = false;
+      if (resp.ok) { form.dataset.enviado = "1"; aviso("Serviço finalizado. A zeladoria da Grid Co. vai revisar.", "ok"); carregarDia(); return; }
+      aviso("O serviço não foi finalizado: " + (resp.json.erro || "erro " + resp.status));
     });
   }
 

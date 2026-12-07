@@ -29,9 +29,11 @@
       vai até hoje. "Sem nada" não conta o dia de hoje, que ainda está aberto. O número "Com dia sem nada" do alto e o
       filtro "Só com dia sem nada" olham só o período escolhido; o resumo da linha conta a OS inteira. A APR conta no dia em que foi aberta no
       celular, mesmo enviada depois (a usina sem sinal), e fica marcada "enviada depois".</p>
-    <p><b>As liberações.</b> Liberar um CPF deixa entrar, nesta OS e por até 7 dias, quem ainda não tem a integração
-      aprovada (o CPF é guardado só como código, nunca em claro). A APR de um dia anterior (celular sem bateria) se
-      libera no toque do dia: o link aceita aquele dia uma vez, e o dia fica marcado "APR liberada pela Grid".</p>
+    <p><b>A conta da empresa.</b> O terceiro entra no link da OS com o usuário e a senha da empresa, e só assina a APR
+      quem tem a integração de segurança aprovada. <b>Sem conta</b>: a empresa da OS ainda não tem conta ativa (gere o
+      link de senha em OS em campo → Contas das empresas).</p>
+    <p><b>A liberação.</b> A APR de um dia anterior (celular sem bateria) se libera no toque do dia: o link aceita aquele
+      dia uma vez, e o dia fica marcado "APR liberada pela Grid".</p>
     <p><b>Sem integração.</b> Quem mandou ou assinou a APR, ou fez o EPI, no período sem a integração de segurança
       aprovada: o envio não trava, e o nome aparece em vermelho no dia. O nome casa com o da integração sem acento nem
       maiúscula, e pode ter partes a menos ("José Silva" casa com "José da Silva Souza"), mas não um nome só.</p>
@@ -85,7 +87,8 @@
 <div class="zo-numeros" role="group" aria-label="As OS em campo">
   <div class="zo-num" title="Abertas no Radar{% if filtros.values()|select|list %}, com os filtros{% endif %}"><b class="gc-num">{{ itens|length }}</b><span>OS em campo</span></div>
   <div class="zo-num{{ ' zo-num--crit' if com_vermelho }}" title="OS com algum dia útil sem APR, sem RDO e sem justificativa no período ({{ periodo.titulo|lower }}), fora o de hoje"><b class="gc-num">{{ com_vermelho }}</b><span>Com dia sem nada</span></div>
-  <div class="zo-num" title="CPFs liberados pela Grid, valendo hoje"><b class="gc-num">{{ itens|sum(attribute="liberados") }}</b><span>CPFs liberados</span></div>
+  {% set sem_conta = itens|selectattr("sem_conta")|list|length %}
+  <div class="zo-num{{ ' zo-num--alerta' if sem_conta }}" title="OS de empresa sem conta ativa: o terceiro não entra no link até a zeladoria gerar o link de senha"><b class="gc-num">{{ sem_conta }}</b><span>Sem conta</span></div>
 </div>
 
 <h2 class="ui-kicker">{{ periodo.titulo }}</h2>
@@ -97,7 +100,7 @@
 {% set longo = colunas|length > 14 %}
 <table class="zm-t{{ ' zm-t--longo' if longo }}">
   <thead><tr>
-    <th class="zm-os">OS</th>
+    <th class="zm-os" title="O serviço da zeladoria ou a OS antiga do Radar">Serviço/OS</th>
     {% for c in colunas %}<th class="zm-cab{% if c == hoje %} zm-cab--hoje{% endif %}" title="{{ semana[c.weekday()] }}, {{ c.strftime('%d/%m') }}{% if c == hoje %} (hoje){% endif %}"><span>{{ "STQQSSD"[c.weekday()] }}</span>{{ c.strftime("%d" if longo else "%d/%m") }}</th>{% endfor %}
     {# o resumo em três colunas curtas e centradas, a frase no passar do mouse (Levi, 06/12/2026: "colunas centralizadas
        bonitinho, não ter tanto texto espalhado na tela") #}
@@ -110,9 +113,9 @@
   {% for o in itens %}
   {% set c = o.contagens %}
   <tr data-os="{{ o.numero }}" data-busca="{{ o.busca }}">
-    <td class="zm-os"><span class="zm-os-topo"><b>{{ o.numero }}</b>
+    <td class="zm-os"><span class="zm-os-topo"><b>{{ o.rotulo if o.tipo == "servico" else o.numero }}</b>
         {% if o.sem_integracao %}<span class="zm-tag zm-tag--crit" title="Quem mandou ou assinou a APR, ou fez o EPI, no período sem a integração de segurança aprovada: toque no dia para ver o nome">{{ o.sem_integracao }} sem integração</span>{% endif %}
-        {% if o.liberados %}<span class="zm-tag zm-tag--info" title="CPF liberado pela Grid nesta OS, valendo hoje">{{ o.liberados }} CPF liberado{{ "s" if o.liberados > 1 }}</span>{% endif %}</span>
+        {% if o.sem_conta %}<span class="zm-tag zm-tag--alerta" title="A empresa desta OS ainda não tem conta ativa: gere o link de senha em OS em campo → Contas das empresas">Sem conta</span>{% endif %}</span>
       <span class="zo-sub">{{ o.usina or "-" }}</span>
       <span class="zo-sub">{{ o.servico or "-" }} · {{ o.empresa or "-" }}</span></td>
     {% for d in o.celulas %}
@@ -129,15 +132,13 @@
     <td class="zm-res" data-rot="Prazo" {% if c.prazo_atual %}title="O prazo previsto da OS{% if c.remarcacoes %}, remarcado {{ c.remarcacoes }} vez{{ 'es' if c.remarcacoes > 1 }}{% endif %}"><b>{{ c.prazo_atual.strftime("%d/%m") }}</b>{% if c.remarcacoes %}<small class="zm-de">{{ c.remarcacoes }} remarc.</small>{% endif %}
       {%- else %}title="Sem prazo: ponha pelos três pontos da linha"><span class="mudo">-</span>{% endif %}</td>
     <td class="zm-mais">
-      <button class="zm-tres" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Ações da OS {{ o.numero }}"
-        title="Ações da OS {{ o.numero }}">&#8942;</button>
-      <div class="zm-menu" role="menu" aria-label="Ações da OS {{ o.numero }}" hidden>
-        {% if o.a_levar %}<button type="button" role="menuitem" data-levar="{{ o.numero }}"
+      <button class="zm-tres" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Ações de {{ o.rotulo }}"
+        title="Ações de {{ o.rotulo }}">&#8942;</button>
+      <div class="zm-menu" role="menu" aria-label="Ações de {{ o.rotulo }}" hidden>
+        {% if o.a_levar and o.tipo != "servico" %}<button type="button" role="menuitem" data-levar="{{ o.numero }}"
           title="Escreve no fim da nota da OS no Fracttal os dias fechados que ainda não foram, com o seu login do Fracttal">Levar à nota ({{ o.a_levar }})</button>{% endif %}
         <a role="menuitem" href="{{ url_for('.os_campo') }}#os-{{ o.numero }}"
           title="Abre a OS em campo, onde fica o link do terceiro e o prazo">{{ "Remarcar prazo" if c.prazo_atual else "Pôr o prazo" }}</a>
-        <button type="button" role="menuitem" data-liberar="{{ o.numero }}"
-          title="Deixa entrar no link desta OS, por até {{ libera_max }} dias, quem ainda não tem a integração aprovada">Liberar CPF</button>
       </div>
     </td>
   </tr>
@@ -148,19 +149,6 @@
 {% endif %}
 {% endif %}
 
-<dialog class="zm-dialogo" id="zm-liberar" aria-labelledby="zm-liberar-t">
-  <form method="post" action="{{ url_for('.seguranca_os_liberar_cpf') }}">
-    <h2 id="zm-liberar-t">Liberar CPF na OS <span data-liberar-os></span></h2>
-    <input type="hidden" name="numero" value="">
-    <label class="zo-rot">CPF<input class="gc-campo" name="cpf" inputmode="numeric" autocomplete="off" maxlength="14" required></label>
-    <label class="zo-rot">Por quantos dias
-      <select class="gc-campo" name="dias">{% for n in range(1, libera_max + 1) %}<option{% if n == libera_max %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
-    <label class="zo-rot">Motivo<input class="gc-campo" name="motivo" maxlength="300" required
-      placeholder="Integração feita, esperando a aprovação"></label>
-    <div class="zm-dlg-botoes"><button class="gc-btn gc-btn--fantasma" type="button" data-fechar>Cancelar</button>
-      <button class="gc-btn gc-btn--primario" type="submit">Liberar</button></div>
-  </form>
-</dialog>
 <dialog class="zm-gaveta" id="zm-gaveta" aria-label="O dia da OS">
   <div class="zm-gaveta-topo"><button class="gc-btn gc-btn--fantasma" type="button" data-fechar>Fechar</button></div>
   <div id="zm-gaveta-corpo"></div>

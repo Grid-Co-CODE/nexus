@@ -12,7 +12,8 @@ from . import tabelas as T
 
 # a view que o app pede -> a aba do livro do Nexus (a aba tem o nome da view; a vistoria era a tabela solta
 # `public.checklists`, que o app pede como "checklists")
-VIEWS = {aba: aba for aba in T.TABELAS if aba != T.ABA_ARQUIVOS} | {"checklists": "vistoria_checklists"}
+# as contas dos terceiros (07/12/2026) ficam fora: o hash da senha não sai pela API do site, nem para a Gestão
+VIEWS = {aba: aba for aba in T.TABELAS if aba not in (T.ABA_ARQUIVOS, T.ABA_CONTAS, T.ABA_SERVICOS)} | {"checklists": "vistoria_checklists"}
 VIEWS.pop("vistoria_checklists")
 
 
@@ -67,6 +68,8 @@ PADROES = {
                             "criado_em": AGORA, "atualizado_em": AGORA, "vinculos_manuais": {}},
     "cronograma_historico": {"id": UUID, "alterado_em": AGORA},
     T.ABA_OSG: {"id": UUID, "criado_em": AGORA},
+    T.ABA_CONTAS: {"id": UUID, "criado_em": AGORA, "geracao": 0, "sessao": 0, "ativa": True},
+    T.ABA_SERVICOS: {"id": UUID, "criado_em": AGORA, "status": "em_campo"},
 }
 
 # NOT NULL sem padrão: a linha nova sem elas é recusada, como no Postgres
@@ -85,6 +88,8 @@ OBRIGATORIAS = {
     "cronograma_historico": ("acao",),
     "cronograma_fornecedores": ("nome",),
     T.ABA_OSG: ("os_link", "data", "evento"),
+    T.ABA_CONTAS: ("fornecedor_id",),
+    T.ABA_SERVICOS: ("numero", "os_link", "usina_id", "servico", "fornecedor_id", "data_inicio", "data_fim"),
 }
 
 # os CHECK do esquema (lista fechada)
@@ -96,6 +101,8 @@ LISTAS = {
     ("iv_presencas", "status_aprovacao"): {"pendente", "aprovado", "rejeitado"},
     (T.ABA_OSG, "evento"): set(T.EVENTOS),
     (T.ABA_OSG, "motivo"): set(T.MOTIVOS),
+    (T.ABA_SERVICOS, "servico"): set(T.SERVICOS),
+    (T.ABA_SERVICOS, "status"): set(T.STATUS_SERVICO),
 }
 
 # ── quem pode o quê (a matriz de RLS da seção 7.2) ──────────────────────────────────────────────────────────────────

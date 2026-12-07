@@ -63,7 +63,7 @@
 
 /* Os três pontos da linha (Levi, 06/12/2026: "pôr prazo, liberar o CPF... em uns 3 pontos quando a pessoa passa o mouse em
    cima da linha"; o modelo dos Extintores da Segurança, hs-tres). O menu é fixo na janela: a tabela rola de lado e
-   cortaria um menu preso a ela. O Liberar CPF abre um diálogo só, fora da tabela. */
+   cortaria um menu preso a ela. (O Liberar CPF saiu em 07/12/2026 com a conta da empresa.) */
 (function () {
   "use strict";
   var aberto = null;
@@ -100,18 +100,6 @@
   window.addEventListener("resize", fechar);
   window.addEventListener("scroll", fechar, true);
 
-  var dlg = document.getElementById("zm-liberar");
-  document.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-liberar]");
-    if (!b || !dlg || typeof dlg.showModal !== "function") return;
-    dlg.querySelector('input[name="numero"]').value = b.dataset.liberar;
-    dlg.querySelector("[data-liberar-os]").textContent = b.dataset.liberar;
-    dlg.showModal();
-    dlg.querySelector('input[name="cpf"]').focus();
-  });
-  if (dlg) dlg.addEventListener("click", function (e) {
-    if (e.target.closest("[data-fechar]") || e.target === dlg) dlg.close();
-  });
 })();
 
 /* Os filtros: o painel do Histórico (filtros.js) escreve nos campos do formulário e dispara o change, campo a campo; aqui

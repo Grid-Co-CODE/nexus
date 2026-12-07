@@ -59,6 +59,7 @@
 .zm-tag{display:inline-block;padding:1px 7px;border-radius:999px;font:600 10px/16px var(--font-sans);white-space:nowrap;cursor:help}
 .zm-tag--crit{color:var(--critico);background:var(--critico-suave)}
 .zm-tag--info{color:var(--info);background:var(--info-suave)}
+.zm-tag--alerta{color:var(--alerta);background:var(--alerta-suave)}
 .zm-t th.zm-cab{padding:8px 2px}
 .zm-cab span{display:block;font-weight:700}
 .zm-cab--hoje{color:var(--verde-texto)}
@@ -174,3 +175,21 @@ a.zm-dia:hover,a.zm-dia:focus-visible{outline:2px solid var(--foco);outline-offs
   .zm-t--longo .zm-dia{min-width:0;max-width:none;height:28px;font-size:10px}
 }
 
+/* Contas das empresas (07/12/2026, contas_terceiros.py): o link gerado aparece uma vez, em cima; a tabela no molde do mural */
+.zo-voltar{color:inherit}
+.zo-gerado{margin:0 0 18px;padding:14px 16px;border:1px solid var(--linha-forte);border-left:3px solid var(--verde);
+  border-radius:var(--raio-md);background:var(--superficie)}
+.zo-gerado-t{margin:0 0 4px;font:600 15px/1.3 var(--font-sans)}
+.zo-gerado .zo-link-cel{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.zo-gerado .zo-link{flex:1 1 280px;min-width:0}
+.zc-t th,.zc-t td{text-align:center}
+.zc-t th.zc-emp,.zc-t td.zc-emp{text-align:left}
+.zm-menu form{margin:0}
+/* o Novo serviço e a linha recém-criada (07/12/2026) */
+.zo-acoes{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin:0 0 14px}
+.zo-novo>summary{list-style:none;cursor:pointer}
+.zo-novo>summary::-webkit-details-marker{display:none}
+.zo-novo[open]{flex-basis:100%}
+.zo-novo-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;align-items:end;margin-top:10px;padding:14px;border:1px solid var(--linha);border-radius:var(--raio-md);background:var(--superficie)}
+.zo-novo-form .zo-largo{grid-column:1/-1}
+.zo-destaque td{background:var(--verde-suave)}

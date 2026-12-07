@@ -4,9 +4,10 @@
 Uma linha por OS em campo, os últimos 14 dias (o de hoje à direita), cada dia com a cor das regras do `nexus/sso/osg.py`
 (`dias`): verde APR e RDO, amarelo só um dos dois (o RDO pode chegar até 7 dias depois), azul justificado, vermelho dia
 útil sem nada, cinza fim de semana ou feriado, e "fora" antes do início da OS. O toque no dia abre o que foi enviado,
-com as fotos pelo link assinado do SSO. As duas exceções da Grid gravam no livro da OS pelo link (`fato_evento_osg`):
-liberar um CPF sem integração aprovada por até 7 dias (o CPF vai como HMAC, nunca em claro) e liberar a APR de um dia
-anterior (o link aceita aquele dia uma vez). Tela do setor Zeladoria; a Segurança ganha pela marca em Base → Acessos.
+com as fotos pelo link assinado do SSO. A exceção da Grid grava no livro da OS pelo link (`fato_evento_osg`): liberar a
+APR de um dia anterior (o link aceita aquele dia uma vez). O Liberar CPF saiu em 07/12/2026 com a conta da empresa (o
+link abre com usuário e senha, e só assina a APR quem tem a integração aprovada); "Sem conta" marca a OS de empresa
+sem conta ativa. Tela do setor Zeladoria; a Segurança ganha pela marca em Base → Acessos.
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from ...auth.origem import de_outro_site
 from ...sso import api as SAPI
 from ...sso import arquivos as SA
 from ...sso import gravacao as SG
+from ...sso import contas as SC
 from ...sso import osg, osg_rotas
 from ...sso import tabelas as ST
 from ...zeladoria import leitura
@@ -34,7 +36,6 @@ PERIODOS = (("7", "Últimos 7 dias"), ("14", "Últimos 14 dias"), ("30", "Últim
 MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
          "novembro", "dezembro")
 SEMANA = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")   # o título do dia no cabeçalho
-LIBERA_DIAS_MAX = 7           # a liberação do CPF é ponte até a aprovação da integração, não acesso permanente
 APR_ATRAS_MAX = 7             # a mesma janela do RDO: o link só oferece o dia liberado até 7 dias para trás
 ROTULO = {"verde": "APR e RDO", "amarelo": "Falta completar", "azul": "Justificado", "vermelho": "Nada enviado",
           "cinza": "Fim de semana ou feriado", "fora": "Antes do início da OS", "antes": "Antes do link da OS"}
@@ -114,13 +115,13 @@ def periodo(args, hoje: date) -> dict:
 
 
 def linhas(radar: dict, sso: dict, hoje: date, filtros: dict | None = None, colunas: list | None = None) -> list[dict]:
-    """As OS abertas, cada uma com os dias do período (14 até hoje, sem dizer), as contagens e os CPFs liberados."""
+    """As OS abertas, cada uma com os dias do período (14 até hoje, sem dizer), as contagens e se a empresa tem conta."""
     f = {k: _chave(v) for k, v in (filtros or {}).items() if v}
     colunas = colunas or [hoje - timedelta(days=JANELA - 1 - i) for i in range(JANELA)]
     aprovados = osg.nomes_aprovados(sso)
     out = []
-    for o in osg.oss_do_radar(radar):
-        if not o["aberta"]:
+    for o in osg.trabalhos(radar, sso):          # os serviços (07/12/2026) e as OS antigas do Radar
+        if not o["na_tela"]:
             continue
         if any(f.get(k) and _chave(o[c]) != f[k] for k, c in (("fornecedor", "empresa"), ("usina", "usina"),
                                                                       ("servico", "servico"))):
@@ -140,21 +141,20 @@ def linhas(radar: dict, sso: dict, hoje: date, filtros: dict | None = None, colu
         vermelhos = sum(1 for x in celulas if x["estado"] == "vermelho" and not x.get("hoje"))
         if f.get("vermelho") and not vermelhos:
             continue
-        liberados = [e for e in reg["eventos"] if e.get("evento") == "excecao_cpf"
-                     and (_dia(e.get("ate")) or date.min) >= hoje]
         na_janela = _nomes_do_envio([a for a in reg["apr"] if _dia(a.get("data_liberacao")) in colunas],
                                     [e for e in reg["epi"] if _dia(e.get("data")) in colunas])
         sem = {osg._sem_acento(n) for n in na_janela if not osg.tem_integracao(n, aprovados)}
         out.append({**o, "celulas": celulas, "contagens": osg.contagens(ds, reg["eventos"]), "vermelhos": vermelhos,
                     "sem_integracao": len(sem),
-                    "liberados": len(liberados), "a_levar": len(osg.dias_para_a_nota(ds, reg["eventos"])),
+                    "sem_conta": SC.situacao(SC.conta_da_empresa(sso, radar, o["empresa"])) != "ativa",
+                    "a_levar": len(osg.dias_para_a_nota(ds, reg["eventos"])),
                     # a busca da barra filtra enquanto se digita, no navegador (o modelo do Histórico de OS)
                     "busca": " ".join(_sem_acento(o[c]) for c in ("numero", "usina", "servico", "empresa") if o[c])})
     return sorted(out, key=lambda x: (-x["vermelhos"], _sem_acento(x["usina"]), x["numero"]))
 
 
-def _opcoes(radar: dict) -> dict:
-    abertas = [o for o in osg.oss_do_radar(radar) if o["aberta"]]
+def _opcoes(radar: dict, sso: dict | None = None) -> dict:
+    abertas = [o for o in osg.trabalhos(radar, sso) if o["na_tela"]]
     out = {}
     for k, c in (("fornecedor", "empresa"), ("usina", "usina"), ("servico", "servico")):
         grafias: dict = {}
@@ -174,11 +174,11 @@ def _pagina(erro: str | None = None, status: int = 200):
     per = periodo(request.args, hoje)
     itens = linhas(radar, sso, hoje, filtros, per["colunas"]) if radar is not None and sso is not None else []
     return render_template("zeladoria/seguranca_os.html", torre=TORRE, tela=TORRE.tela("seguranca-os"), itens=itens,
-                           opcoes=_opcoes(radar) if radar is not None else {}, filtros=filtros, erro=erro,
+                           opcoes=_opcoes(radar, sso) if radar is not None else {}, filtros=filtros, erro=erro,
                            erro_radar=erro_radar, aviso_sso=tente_de_novo(aviso_sso) if aviso_sso else None,
                            ok=request.args.get("ok"), hoje=hoje, busca=request.args.get("q", ""),
                            colunas=per["colunas"], periodo=per, periodos=PERIODOS, padrao=str(JANELA),
-                           rotulo=ROTULO, libera_max=LIBERA_DIAS_MAX, cobra_desde=osg.COBRA_DESDE, semana=SEMANA), status
+                           rotulo=ROTULO, cobra_desde=osg.COBRA_DESDE, semana=SEMANA), status
 
 
 @bp.route("/seguranca-os")
@@ -227,7 +227,7 @@ def seguranca_os_dia(numero: str, data: str):
     radar, sso, erro_radar, aviso_sso = _ler()
     if radar is None or sso is None:
         return render_template(modelo, torre=TORRE, o=None, d=d, erro=tente_de_novo(erro_radar or aviso_sso)), 503
-    o = osg.os_do_radar(radar, numero)
+    o = osg.trabalho(radar, sso, numero)
     if not o:
         abort(404)
     hoje = _hoje()
@@ -236,46 +236,14 @@ def seguranca_os_dia(numero: str, data: str):
 
 
 def _os_aberta(numero: str):
-    """(os, erro, status) da OS aberta no Radar."""
-    try:
-        radar = leitura.estado(current_app.config)["abas"]
-    except leitura.CopiaAusente as e:
-        return None, f"O Radar não abriu agora ({e}). Tente de novo.", 503
-    o = osg.os_do_radar(radar, numero)
+    """(os ou serviço, erro, status) do que está em campo."""
+    radar, sso, erro_radar, aviso_sso = _ler()
+    if radar is None or (sso is None and osg.eh_servico(numero)):
+        return None, tente_de_novo(erro_radar or aviso_sso), 503
+    o = osg.trabalho(radar, sso, numero)
     if not o or not o["aberta"]:
-        return None, f"A OS {numero or '?'} não está aberta no Radar.", 400
+        return None, f"{o['rotulo'] if o else 'A OS ' + (numero or '?')} não está em campo.", 400
     return o, None, 200
-
-
-@bp.route("/seguranca-os/liberar-cpf", methods=["POST"])
-def seguranca_os_liberar_cpf():
-    """Libera um CPF sem integração aprovada para uma OS, por 1 a 7 dias (o HMAC do CPF, nunca o CPF)."""
-    if de_outro_site():
-        abort(403)
-    f = request.form
-    numero, cpf = osg.so_digitos(f.get("numero")), osg.so_digitos(f.get("cpf"))
-    motivo = " ".join(str(f.get("motivo") or "").split())[:MOTIVO_MAX]
-    try:
-        dias = int(str(f.get("dias") or "").strip())
-    except ValueError:
-        dias = 0
-    if len(cpf) != 11:
-        return _pagina("O CPF precisa dos 11 números.", 400)
-    if not 1 <= dias <= LIBERA_DIAS_MAX:
-        return _pagina(f"A liberação vale de 1 a {LIBERA_DIAS_MAX} dias.", 400)
-    if not motivo:
-        return _pagina("Diga o motivo da liberação (por exemplo, integração feita e esperando a aprovação).", 400)
-    o, erro, status = _os_aberta(numero)
-    if erro:
-        return _pagina(erro, status)
-    hoje = _hoje()
-    ate = hoje + timedelta(days=dias - 1)
-    erro = gravar_evento({"id": str(uuid.uuid4()), "os_link": numero, "data": hoje.isoformat(), "evento": "excecao_cpf",
-                          "cpf_hmac": osg_rotas.cpf_hmac_de(cpf), "ate": ate.isoformat(), "texto": motivo,
-                          "por": _quem()})
-    if erro:
-        return _pagina(*erro)
-    return redirect(url_for(".seguranca_os", ok=f"CPF liberado na OS {numero} até {ate:%d/%m}."), 303)
 
 
 @bp.route("/seguranca-os/liberar-apr", methods=["POST"])
@@ -284,7 +252,7 @@ def seguranca_os_liberar_apr():
     if de_outro_site():
         abort(403)
     f = request.form
-    numero, d = osg.so_digitos(f.get("numero")), _dia(f.get("data"))
+    numero, d = osg.chave_os(f.get("numero")), _dia(f.get("data"))
     motivo = " ".join(str(f.get("motivo") or "").split())[:MOTIVO_MAX]
     hoje = _hoje()
     if not d:

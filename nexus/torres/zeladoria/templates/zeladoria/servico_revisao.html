@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_explica.html" import explica %}
+{% block titulo %}{{ o.rotulo if o else "Serviço" }} · Zeladoria{% endblock %}
+{% block conteudo %}
+{# A revisão do serviço de zeladoria (07/12/2026, nexus/torres/zeladoria/servicos_tela.py): os dias, o fim pelo terceiro e o
+   Aprovar, que cria a OS no Fracttal já finalizada (servico_os.py, pela sessão do Fracttal de quem clica). #}
+<link rel="stylesheet" href="{{ url_for('static', filename='zeladoria/osg.css') }}">
+<p class="gc-eyebrow">Zeladoria · <a class="zo-voltar" href="{{ url_for('.os_campo') }}">OS em campo</a></p>
+<div class="gc-titulo-explica">
+  <h1 class="titulo-pagina">{{ o.rotulo if o else "Serviço" }}{% if o %} · {{ o.usina }}{% endif %}</h1>
+  {% call explica("Entenda esta tela") %}
+    <p><b>Para que serve.</b> Revisar o serviço que o terceiro finalizou e, se estiver tudo certo, aprovar: o Nexus cria a
+      OS no Fracttal já concluída, com o início e o fim da atividade e todo o histórico (APR, RDO e dias justificados) na
+      nota.</p>
+    <p><b>O padrão da OS.</b> O ativo, a tarefa, as classificações e as subtarefas vêm da última OS do tipo Zeladoria
+      desta usina no Fracttal (entre as OS do Radar da usina, a de mesma atividade primeiro). Sem nenhuma, digite o código
+      do ativo.</p>
+    <p><b>O início e o fim.</b> Vêm do 1º dia com APR e do último com RDO; mude se precisar. A OS sai com o responsável
+      escolhido e com o seu login do Fracttal.</p>
+    <p><b>Devolver.</b> Faltou algo: o serviço volta ao terceiro, que vê o motivo no link e finaliza de novo.</p>
+  {% endcall %}
+</div>
+
+{% if erro %}<p class="aviso zo-aviso--erro" role="alert">{{ erro }}</p>{% endif %}
+{% if ok and not erro %}<p class="aviso" role="status">Serviço {{ "devolvido ao terceiro" if ok == "devolvido" else "cancelado" }}.</p>{% endif %}
+{% if aviso_sso %}<p class="aviso zo-aviso--erro" role="alert">O serviço não aparece agora: {{ aviso_sso }}</p>{% endif %}
+
+{% if o %}
+<div class="zo-numeros" role="group" aria-label="O serviço">
+  <div class="zo-num" title="A situação do serviço"><b class="gc-num">{{ o.status_nome }}</b></div>
+  <div class="zo-num" title="O período combinado com o terceiro (a última remarcação)"><b class="gc-num">{{ o.inicio.strftime("%d/%m") if o.inicio else "-" }} a {{ o.fim.strftime("%d/%m") if o.fim else "-" }}</b><span>{{ o.servico }}</span></div>
+  <div class="zo-num" title="Dias com APR e RDO"><b class="gc-num">{{ c.completos or 0 }}</b><span>Completos</span></div>
+  <div class="zo-num" title="Dias sem trabalho, com o motivo"><b class="gc-num">{{ c.justificados or 0 }}</b><span>Justificados</span></div>
+</div>
+<p class="mudo">{{ o.empresa }}{% if o.descricao %} · {{ o.descricao }}{% endif %}</p>
+
+{% if o.status == "concluido" %}
+<p class="aviso" role="status">OS {{ o.os_fracttal }} criada no Fracttal{% if o.inicio_real %}, de {{ o.inicio_real.strftime("%d/%m") }} a {{ o.fim_real.strftime("%d/%m") }}{% endif %}.</p>
+{% endif %}
+{% if o.os_erro %}<p class="aviso zo-aviso--erro" role="alert">{{ o.os_erro }}</p>{% endif %}
+{% if o.final_texto %}<p><b>O terceiro escreveu:</b> {{ o.final_texto }}</p>{% endif %}
+
+{% if o.status == "finalizado" %}
+<section class="zo-gerado" aria-labelledby="zs-aprovar-t" id="zs-aprovar" data-padrao="{{ raiz }}/os/_nexus/servico/{{ o.numero }}/padrao" data-aprovar="{{ raiz }}/os/_nexus/servico/{{ o.numero }}/aprovar">
+  <h2 class="zo-gerado-t" id="zs-aprovar-t">Aprovar e criar a OS no Fracttal</h2>
+  {% if pendencias %}<p class="aviso zo-aviso--erro">Dias em aberto: {{ pendencias|join("; ") }}.</p>{% endif %}
+  <p class="mudo" id="zs-estado" role="status">Lendo a última OS de Zeladoria desta usina no Fracttal…</p>
+  <form id="zs-form" class="zo-novo-form" novalidate>
+    <label class="zo-rot">Início<input class="gc-campo" type="date" name="inicio" required value="{{ inicio_real.isoformat() if inicio_real else '' }}"></label>
+    <label class="zo-rot">Fim<input class="gc-campo" type="date" name="fim" required value="{{ fim_real.isoformat() if fim_real else '' }}"></label>
+    <label class="zo-rot">Ativo (código do Fracttal)<input class="gc-campo" name="ativo" required maxlength="80"></label>
+    <label class="zo-rot">Responsável<select class="gc-campo" name="responsavel" required><option value="">Escolha</option></select></label>
+    <label class="zo-rot zo-largo">Tarefa<input class="gc-campo" name="descricao" required maxlength="250"></label>
+    <p class="mudo zo-largo" id="zs-subs"></p>
+    <button class="gc-btn gc-btn--primario" type="submit" title="Cria a OS já concluída no Fracttal, com a nota do histórico; não se desfaz">Aprovar e criar a OS</button>
+  </form>
+</section>
+{% endif %}
+
+{% if o.status in ("em_campo", "finalizado") %}
+<div class="zo-acoes">
+  {% if o.status == "finalizado" %}
+  <details class="zo-novo"><summary class="gc-btn gc-btn--contorno" title="O serviço volta ao terceiro, com o motivo no link">Devolver ao terceiro</summary>
+    <form method="post" action="{{ url_for('.os_campo_servico_acao', codigo=o.numero, acao='devolver') }}" class="zo-novo-form">
+      <label class="zo-rot zo-largo">O que falta<input class="gc-campo" name="motivo" required maxlength="300"></label>
+      <button class="gc-btn gc-btn--primario" type="submit">Devolver</button></form></details>
+  {% else %}
+  <span class="zo-link-cel"><input class="gc-campo zo-link" value="{{ link }}" readonly aria-label="Link de {{ o.rotulo }}">
+    <button class="gc-btn gc-btn--contorno" type="button" data-copiar="{{ link }}">Copiar link</button></span>
+  {% endif %}
+  <details class="zo-novo"><summary class="gc-btn gc-btn--fantasma" title="O link para de receber envios; o histórico fica">Cancelar o serviço</summary>
+    <form method="post" action="{{ url_for('.os_campo_servico_acao', codigo=o.numero, acao='cancelar') }}" class="zo-novo-form">
+      <label class="zo-rot zo-largo">Motivo<input class="gc-campo" name="motivo" required maxlength="300"></label>
+      <button class="gc-btn gc-btn--contorno" type="submit">Cancelar o serviço</button></form></details>
+</div>
+{% endif %}
+
+<h2 class="ui-kicker">Os dias</h2>
+<div class="zo-rola">
+<table class="zo-t zc-t">
+  <thead><tr><th>Dia</th><th>Situação</th><th title="APR, RDO e EPI recebidos">APR · RDO · EPI</th><th>Observação</th></tr></thead>
+  <tbody>
+  {% for d in dias|reverse %}
+  <tr>
+    <td><a href="{{ url_for('.seguranca_os_dia', numero=o.numero, data=d.data.isoformat()) }}" title="O detalhe do dia, com as fotos">{{ d.data.strftime("%d/%m") }}</a></td>
+    {% set e = {"verde": ("ok", "Completo"), "amarelo": ("alerta", "Incompleto"), "azul": ("info", "Justificado"), "vermelho": ("critico", "Sem nada"), "cinza": ("neutro", "Fim de semana"), "antes": ("neutro", "Antes do link")}.get(d.estado, ("neutro", d.estado)) %}
+    <td><span class="gc-status gc-status--{{ e[0] }}">{{ e[1] }}</span></td>
+    <td>{{ d.apr }} · {{ d.rdo }} · {{ d.epi }}</td>
+    <td>{% if d.motivo %}{{ motivos.get(d.motivo, d.motivo) }}{% if d.texto %}: {{ d.texto }}{% endif %}{% elif d.avanco %}{{ d.avanco }}{% if d.avanco_pct is not none %} ({{ d.avanco_pct }}%){% endif %}{% else %}<span class="mudo">-</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+<script src="{{ url_for('static', filename='zeladoria/servico.js') }}"></script>
+{% endblock %}

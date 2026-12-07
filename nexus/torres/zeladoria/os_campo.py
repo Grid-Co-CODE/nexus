@@ -1,7 +1,8 @@
 """OS em campo (06/12/2026; reunião "Zeladoria - Nexus" de 25/11/2026; desenho em
 `docs/superpowers/specs/2026-12-06-osg-zeladoria-design.md`, seção 3).
 
-Onde o HEAD da zeladoria pega o link de cada OS para o terceiro (`nexus/sso/osg_rotas.py`): as OS abertas do Radar com
+Onde o HEAD da zeladoria pega o link de cada OS para o terceiro (`nexus/sso/osg_rotas.py`; desde 07/12/2026 o link abre
+com a conta da empresa, gerada em Contas das empresas, `contas_terceiros.py`): as OS abertas do Radar com
 número do Fracttal, cada uma com Copiar link e Mandar no WhatsApp (o telefone do fornecedor no Radar, casado pelo nome da
 empresa, como o Radar já faz no link do WhatsApp) e o prazo previsto. O prazo vai ao livro da OS pelo link (`fato_evento_osg`,
 evento `prazo`): o 1º é o previsto, o último o atual, e cada remarcação pede o motivo (o mural mostra as justificativas dos
@@ -18,6 +19,8 @@ from urllib.parse import quote
 from flask import abort, current_app, redirect, render_template, request, session, url_for
 
 from ...auth.origem import de_outro_site
+from ...sso import contas as SC
+from ...sso import servicos as S
 from ...sso import gravacao as SG
 from ...sso import osg, osg_rotas
 from ...sso import tabelas as ST
@@ -67,17 +70,20 @@ def _telefones(abas_radar: dict) -> dict:
 
 def _mensagem(o: dict, link: str) -> str:
     alvo = ", ".join(x for x in (o["usina"], o["servico"]) if x)
-    return (f"Grid Co. · OS {o['numero']}{f' ({alvo})' if alvo else ''}. Abra este link no celular e entre com o CPF da "
-            f"integração de segurança: a APR antes de começar o trabalho, o checklist de EPI no 1º dia e o RDO no fim de "
-            f"cada dia. {link}")
+    if o.get("tipo") == "servico" and o.get("inicio") and o.get("fim"):
+        alvo += f", de {o['inicio']:%d/%m} a {o['fim']:%d/%m}"
+    return (f"Grid Co. · {o['rotulo']}{f' ({alvo})' if alvo else ''}. Abra este link no celular e entre com o usuário "
+            f"e a senha da empresa: a APR antes de começar o trabalho (assina quem tem a integração de segurança), o "
+            f"checklist de EPI no 1º dia e o RDO no fim de cada dia. {link}")
 
 
 def linhas(abas_radar: dict, abas_sso: dict | None) -> list[dict]:
-    """As OS abertas do Radar com o link, o WhatsApp e o prazo (sem o SSO legível, o prazo fica de fora)."""
+    """Os serviços em campo ou à espera da revisão e as OS abertas do Radar (as antigas), com o link, o WhatsApp, o prazo
+    e se a empresa tem conta ativa (sem o SSO legível, os serviços, o prazo e a conta ficam de fora)."""
     tel = _telefones(abas_radar)
     out = []
-    for o in osg.oss_do_radar(abas_radar):
-        if not o["aberta"]:
+    for o in osg.trabalhos(abas_radar, abas_sso):
+        if not o["na_tela"]:
             continue
         link = osg_rotas.link_de(o["numero"])
         prazo = None
@@ -89,9 +95,14 @@ def linhas(abas_radar: dict, abas_sso: dict | None) -> list[dict]:
             prazo = {"previsto": c["prazo_previsto"], "atual": c["prazo_atual"], "remarcacoes": c["remarcacoes"],
                      "inicio": _dia(prazos[-1].get("data")) if prazos else None}
         sugerido = (prazo or {}).get("inicio") or o["data_fracttal"] or o["data"]
+        conta = (SC.conta_do_fornecedor(abas_sso, o["fornecedor_id"]) if o.get("fornecedor_id")
+                 else SC.conta_da_empresa(abas_sso, abas_radar, o["empresa"])) if abas_sso is not None else None
+        sem_conta = abas_sso is not None and SC.situacao(conta) != "ativa"
         out.append({**o, "link": link, "whatsapp": whatsapp(tel.get(_sem_acento(o["empresa"])), _mensagem(o, link)),
-                    "prazo": prazo, "inicio_sugerido": sugerido})
-    return sorted(out, key=lambda x: (_sem_acento(x["usina"]), x["numero"]))
+                    "prazo": prazo, "inicio_sugerido": sugerido, "sem_conta": sem_conta})
+    # o que espera a revisão primeiro, depois os serviços, depois as OS antigas; dentro, por usina
+    return sorted(out, key=lambda x: (x["status"] != "finalizado", x["tipo"] != "servico", _sem_acento(x["usina"]),
+                                      x["numero"]))
 
 
 def tente_de_novo(texto) -> str:
@@ -120,12 +131,14 @@ def _ler():
         return radar, g.estado["abas"], None, None
 
 
-def _pagina(erro: str | None = None, status: int = 200, form: dict | None = None):
+def _pagina(erro: str | None = None, status: int = 200, form: dict | None = None, novo: dict | None = None):
     radar, sso, erro_radar, aviso_sso = _ler()
     itens = linhas(radar, sso) if radar is not None else []
     return render_template("zeladoria/os_campo.html", torre=TORRE, tela=TORRE.tela("os-campo"), itens=itens,
                            erro=erro, erro_radar=erro_radar, aviso_sso=aviso_sso, ok=request.args.get("ok"),
-                           form=form or {}, hoje=osg_rotas._agora().date()), status
+                           criado=request.args.get("novo"), form=form or {}, novo=novo,
+                           hoje=osg_rotas._agora().date(), usinas=S.usinas_do_radar(radar) if radar else [],
+                           fornecedores=SC.fornecedores(radar) if radar else [], servicos=ST.SERVICOS), status
 
 
 @bp.route("/os-campo")
@@ -139,7 +152,7 @@ def os_campo_prazo():
     if de_outro_site():
         abort(403)
     f = request.form
-    numero = osg.so_digitos(f.get("numero"))
+    numero = osg.chave_os(f.get("numero"))
     inicio, fim = _dia(f.get("inicio")), _dia(f.get("fim"))
     motivo = " ".join(str(f.get("motivo") or "").split())[:MOTIVO_MAX]
     form = {"numero": numero, "inicio": f.get("inicio"), "fim": f.get("fim"), "motivo": motivo}
@@ -153,13 +166,13 @@ def os_campo_prazo():
         radar = leitura.estado(current_app.config)["abas"]
     except leitura.CopiaAusente as e:
         return _pagina(f"O Radar não abriu agora ({e}). Tente de novo.", 503, form)
-    o = osg.os_do_radar(radar, numero)
-    if not o or not o["aberta"]:
-        return _pagina(f"A OS {numero or '?'} não está aberta no Radar.", 400, form)
     try:
         g = SG.do_app(current_app.config)
     except SG.ForaDoAr as e:
         return _pagina(tente_de_novo(f"O prazo não foi gravado: {e}"), 503, form)
+    o = osg.trabalho(radar, g.estado["abas"], numero)
+    if not o or not o["aberta"]:
+        return _pagina(f"{o['rotulo'] if o else 'A OS ' + (numero or '?')} não está em campo.", 400, form)
     with g._trava:
         ja = [e for e in osg.registros(g.estado["abas"], numero)["eventos"] if e.get("evento") == "prazo"]
         if ja and not motivo:

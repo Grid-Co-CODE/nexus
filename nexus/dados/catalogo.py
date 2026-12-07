@@ -2267,6 +2267,19 @@ LIVROS = (
           "registrado em 06/12/2026 antes de existir: nasce na 1ª mudança; até lá a leitura cria a aba vazia. "
           "1 linha = 1 evento (justificativa, excecao_cpf, excecao_apr, prazo, nota) de 1 OS num dia",
           so_cresce=(sso_tabelas.ABA_OSG,)),
+    # as contas das empresas terceiras da zeladoria (07/12/2026; desenho em docs/superpowers/specs/2026-12-07-conta-
+    # empresa-terceira-design.md): grão = 1 empresa do Radar; liga pelo fornecedor_id do Radar; usuário e hash da senha
+    # cifrados, fora da API do site
+    Livro(sso_tabelas.LIVRO_TERCEIROS, (sso_tabelas.ABA_CONTAS, sso_tabelas.ABA_SERVICOS, "atualizacao"),
+          "a cada link de senha gerado pela zeladoria, senha criada pela empresa e conta desativada ou reativada, e a "
+          "cada serviço criado, finalizado pelo terceiro, devolvido, cancelado ou aprovado (com a OS do Fracttal), em "
+          "lote (o gravador do SSO)",
+          "nexus/sso/gravacao.py, pela conta da empresa (nexus/sso/contas.py), pelo serviço (nexus/sso/servicos.py) e "
+          "pelas telas OS em campo e Contas das empresas da torre Zeladoria", False,
+          "registrado em 07/12/2026 antes de existir: nasce na 1ª mudança; até lá a leitura cria as abas vazias. "
+          "dim_conta_terceiro: 1 linha = 1 empresa terceira (a conta dela, o estado de agora); fato_servico_zeladoria: "
+          "1 linha = 1 serviço de uma empresa numa usina, do pedido à OS do Fracttal (retrato acumulado, uma data por "
+          "marco)"),
     Livro("nexus_setores", ("dim_setor", "fato_decisao_setor"), "a cada mudança na aba Pessoas e setores de Base → Acessos",
           "nexus/cadastro/setores.py, pela tela Base > Acessos > Pessoas e setores", False,
           "registrado em 12/10/2026 antes de existir: nasce com o 1º setor criado na tela; a tela lê com cache de "

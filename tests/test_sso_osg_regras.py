@@ -56,25 +56,6 @@ def test_selo_confere_so_o_proprio_numero():
     assert not osg.selo_confere(K, "", osg.selo(K, ""))
 
 
-def test_cpf_com_mascara_casa_com_a_presenca():
-    abas = {"iv_presencas": [{"id": "p1", "cpf": "000.000.000-00", "status_aprovacao": "aprovado",
-                              "nome_completo": "Fulano"},
-                             {"id": "p2", "cpf": "111.111.111-11", "status_aprovacao": "pendente"}]}
-    assert osg.presenca_aprovada(abas, " 00000000000 ")["id"] == "p1"
-    assert osg.presenca_aprovada(abas, "111.111.111-11") is None
-    assert osg.presenca_aprovada(abas, "") is None
-    assert osg.cpf_hmac(K, "000.000.000-00") == osg.cpf_hmac(K, "00000000000")
-    assert "00000000000" not in osg.cpf_hmac(K, "000.000.000-00")
-
-
-def test_cpf_liberado_vale_ate_o_dia():
-    h = osg.cpf_hmac(K, "22222222222")
-    ev = [{"evento": "excecao_cpf", "os_link": "15872", "cpf_hmac": h, "ate": "2026-12-10"}]
-    assert osg.cpf_liberado(ev, "15872", h, HOJE)
-    assert osg.cpf_liberado(ev, "15872", h, date(2026, 12, 11)) is None
-    assert osg.cpf_liberado(ev, "15873", h, HOJE) is None
-
-
 def test_os_do_radar():
     abas = {"ordens_servico": [
         {"id": 1, "numero": "OS 15872", "usina_texto": "Usina Teste", "servico": "Roçagem", "fornecedor_texto": "Empresa Y",
