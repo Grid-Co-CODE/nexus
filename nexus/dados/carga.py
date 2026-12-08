@@ -686,10 +686,13 @@ def gerar_geracao(config, sessao=None, *, gravar=True, forcar=False, agora=None)
                                  "'encolhidas' e grave com forcar depois de conferir")
     por_mes = geracao.inversor_por_mes(inversor)
     gravados = livros.ler(base, s, geracao.LIVRO, geracao.ABA_MESES)
-    mudaram = geracao.meses_que_mudaram(por_mes, gravados)
+    hoje = (agora or _agora()).date()
+    mudaram = geracao.meses_que_mudaram(por_mes, gravados, hoje)
     agora_txt = (agora or _agora()).isoformat(timespec="seconds")
-    tab[geracao.ABA_MESES] = (list(geracao.CAB_MESES), geracao.linhas_meses(por_mes, gravados, mudaram, agora_txt))
-    rel["meses"] = {"total": len(por_mes), "a_gravar": mudaram}
+    tab[geracao.ABA_MESES] = (list(geracao.CAB_MESES), geracao.linhas_meses(por_mes, gravados, mudaram, agora_txt,
+                                                                            hoje))
+    rel["meses"] = {"total": len(por_mes), "a_gravar": mudaram,
+                    "travados": sorted(m for m in por_mes if geracao.mes_travado(m, hoje) and m not in mudaram)}
     if not gravar:
         return dict(rel, ensaio="montado com o dado real; nada gravado")
     if not config.get("GRIDCO_SQL_TOKEN"):

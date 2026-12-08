@@ -140,3 +140,25 @@ def test_o_mes_do_inversor_nao_depende_da_ordem_das_abas():
     ma, mb = geracao.inversor_por_mes(a), geracao.inversor_por_mes(b)
     assert ma == mb
     assert geracao.sha_linhas(next(iter(ma.values()))) == geracao.sha_linhas(next(iter(mb.values())))
+
+
+def test_o_mes_do_inversor_trava_no_dia_10_do_seguinte():
+    """Levi, 08/12/2026: "Trava no dia 10". Novembro corrigido no BD em dezembro: até o dia 9 regrava, do 10 em diante
+    fica como está no banco; o mês nunca gravado vai uma vez; a linha do `meses` do travado é a gravada."""
+    from datetime import date
+    nov, dez = "nexus_geracao_inversor_2026_11", "nexus_geracao_inversor_2026_12"
+    assert not geracao.mes_travado(nov, date(2026, 12, 9)) and geracao.mes_travado(nov, date(2026, 12, 10))
+    assert geracao.mes_travado(dez, date(2027, 1, 10)) and not geracao.mes_travado(dez, date(2027, 1, 9))
+    por_mes = {nov: [["a", 1]], dez: [["b", 2]]}
+    gravados = [dict(zip(geracao.CAB_MESES, l)) for l in geracao.linhas_meses(por_mes, [], sorted(por_mes), "t0")]
+    gravados = [{k: (str(v) if k in ("mes", "linhas") else v) for k, v in g.items()} for g in gravados]  # o banco
+    corrigido = {nov: [["a", 9]], dez: [["b", 3]]}
+    assert geracao.meses_que_mudaram(corrigido, gravados, date(2026, 12, 9)) == [nov, dez]
+    assert geracao.meses_que_mudaram(corrigido, gravados, date(2026, 12, 10)) == [dez]
+    linhas = geracao.linhas_meses(corrigido, gravados, [dez], "t1", date(2026, 12, 10))
+    assert linhas[0] == [nov, 202611, 1, geracao.sha_linhas([["a", 1]]), "t0"]      # a gravada, não a corrigida
+    assert linhas[1][4] == "t1"
+    # o BD que não traz mais novembro não tira a linha dele do `meses`
+    assert [l[0] for l in geracao.linhas_meses({dez: [["b", 3]]}, gravados, [dez], "t1", date(2026, 12, 10))] == [nov, dez]
+    # nunca gravado e já travado: vai uma vez
+    assert geracao.meses_que_mudaram({nov: [["a", 1]]}, [], date(2027, 3, 1)) == [nov]

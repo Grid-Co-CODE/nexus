@@ -629,21 +629,52 @@ def sha_linhas(linhas: list) -> str:
     return h.hexdigest()
 
 
-def meses_que_mudaram(por_mes: dict, gravados: list) -> list:
-    """Os livros do mês cujo sha difere do gravado no `meses` (ou que nunca foram gravados), em ordem."""
+# O mês do inversor TRAVA no dia 10 do mês seguinte (Levi, 08/12/2026: "Trava no dia 10"; é o dia em que o Thopen fecha o
+# mês). A T.I. viu o `nexus_geracao_inversor_2026_11` indo ao banco em dezembro: cada correção do BD num dia de novembro
+# regravava o mês inteiro, e a API guarda uma versão de cada linha que muda. Depois do dia 10 o livro do mês fica como
+# está no banco; o mês nunca gravado é gravado uma vez.
+DIA_TRAVA = 10
+
+
+def mes_travado(livro: str, hoje: date) -> bool:
+    """O livro do mês (`..._AAAA_MM`) já passou do dia 10 do mês seguinte."""
+    a, m = int(livro[-7:-3]), int(livro[-2:])
+    a, m = (a + 1, 1) if m == 12 else (a, m + 1)
+    return hoje >= date(a, m, DIA_TRAVA)
+
+
+def meses_que_mudaram(por_mes: dict, gravados: list, hoje: date | None = None) -> list:
+    """Os livros do mês cujo sha difere do gravado no `meses` (ou que nunca foram gravados), em ordem; com `hoje`, o mês
+    travado que já está no `meses` fica fora."""
     antes = {_txt(g.get("livro")): _txt(g.get("sha_linhas")) for g in gravados or ()}
-    return sorted(m for m, ls in por_mes.items() if antes.get(m) != sha_linhas(ls))
+    return sorted(m for m, ls in por_mes.items() if antes.get(m) != sha_linhas(ls)
+                  and not (hoje and m in antes and mes_travado(m, hoje)))
 
 
-def linhas_meses(por_mes: dict, gravados: list, mudaram: list, agora: str) -> list:
-    """A aba `meses`: um livro do mês por linha; o que não mudou guarda a hora em que foi gravado."""
+def linhas_meses(por_mes: dict, gravados: list, mudaram: list, agora: str, hoje: date | None = None) -> list:
+    """A aba `meses`: um livro do mês por linha; o que não mudou guarda a hora em que foi gravado. O mês travado (com
+    `hoje`) guarda a linha gravada inteira, mesmo que o BD tenha mudado ou não o traga mais: ela diz o que está no
+    banco."""
     antes = {_txt(g.get("livro")): g for g in gravados or ()}
     out = []
-    for m in sorted(por_mes):
+    for m in sorted(set(por_mes) | {k for k in antes if hoje and k.startswith(PREFIXO_LIVRO_INVERSOR)}):
+        g = antes.get(m)
+        if hoje and g and m not in mudaram and mes_travado(m, hoje):
+            out.append([m, _int(g.get("mes")), _int(g.get("linhas")), _txt(g.get("sha_linhas")), g.get("gravado_em")])
+            continue
+        if m not in por_mes:
+            continue
         ls = por_mes[m]
-        quando = agora if m in mudaram else (antes.get(m) or {}).get("gravado_em") or agora
+        quando = agora if m in mudaram else (g or {}).get("gravado_em") or agora
         out.append([m, int(m[-7:-3]) * 100 + int(m[-2:]), len(ls), sha_linhas(ls), quando])
     return out
+
+
+def _int(v):
+    try:
+        return int(float(v))
+    except (TypeError, ValueError):
+        return v
 
 
 def linha_qualidade(q: dict, cab: list) -> list:

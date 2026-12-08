@@ -382,6 +382,9 @@ def _secao_ligacoes() -> dict:
 
 
 def registrar_governanca(bp):
+    from . import medir_banco          # TEMPORÁRIO (08/12/2026): sai depois da medição de antes e depois
+    medir_banco.registrar(bp)
+
     @bp.route("/governanca")
     def governanca():
         v = _ultima_qualidade()

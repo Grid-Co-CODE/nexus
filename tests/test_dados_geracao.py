@@ -540,6 +540,9 @@ def test_gerar_geracao_pula_sem_subida_recusa_encolhida_e_grava_so_o_mes_que_mud
         return t, [list(l) for l in estado["inv"]], rel
     monkeypatch.setattr(carga, "origem_da_geracao", lambda config, sessao: estado["origem"])
     monkeypatch.setattr(carga, "montar_geracao", montar)
+    # o relógio parado em outubro: com o de verdade, outubro trava no dia 10 de novembro (geracao.mes_travado)
+    from datetime import datetime as _dt
+    monkeypatch.setattr(carga, "_agora", lambda: _dt(2026, 10, 15, 12, 0, tzinfo=carga._BRT))
     r = carga.gerar_geracao(cfg, api)
     assert set(r["gravado"]) == {"nexus_geracao", "nexus_geracao_inversor_2026_09", "nexus_geracao_inversor_2026_10"}
     assert len(livros.ler("http://pg.falso", api, G.LIVRO, G.ABA_MESES)) == 2
