@@ -481,7 +481,7 @@ html[data-tema="claro"]{--bg:var(--osc-pagina);--sf:var(--osc-cartao);--sf2:var(
 .ac-nova-campos{border:0;padding:0;margin:0;min-width:0}
 .ac-nova-campos .os-campo{margin:12px 0 0}
 .ac-nova-par{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
-@media (max-width:560px){.ac-nova-par{grid-template-columns:1fr}.ac-nova{padding:16px}}
+@media (max-width:640px){.ac-nova-par{grid-template-columns:1fr}.ac-nova{padding:16px}}
 
 /* editar e excluir a observação escrita na linha do tempo (29/10/2026) */
 .tl-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}

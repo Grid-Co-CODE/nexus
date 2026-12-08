@@ -418,14 +418,19 @@ def checar_data_fim(id_work_order) -> dict:
 
 # A OS SÓ FECHA COM O REGISTRO DE EXECUÇÃO (07/12/2026, Levi: "Aconteceram vários casos de OSs que foram finalizadas sem
 # nenhum início e isso fudeu muito o KPI do time de PCM. Gostaria que não fosse possível concluir OSs nesse estado, só deixa
-# se tiver um início e fim da tarefa"). Em 07/12/2026, entre 10:06 e 10:15, mais de 20 OS da Thopen abertas de 29/10 a 20/11
-# foram concluídas sem o início da tarefa. O início e o fim (`initial_date`/`final_date`) só nascem pelo registro de
+# se tiver um início e fim da tarefa"). Em 07/12/2026, entre 09:22 e 10:27, 38 OS da Thopen abertas de 29/10 a 20/11 foram
+# concluídas com a tarefa não iniciada, pelo Concluir do card (o Raio-X de 02 a 08/12; o aprovar do App de Campo não teve
+# chamada em 30 dias). O início e o fim (`initial_date`/`final_date`) só nascem pelo registro de
 # execução (o cronômetro do App, o "Fazer a tarefa" do card); a conclusão não os preenche depois (a 10509, 03/08). Até aqui
 # o card só avisava da falta do fim e fechava; agora a conclusão pelo Nexus recusa a OS com tarefa sem início ou sem fim.
 SEM_REGISTRO = ("A OS não pode ser concluída: %s sem o registro de execução (%s). Registre o início e o fim da tarefa em "
                 "\"Fazer a tarefa\" e conclua depois. Nada foi feito.")
 SEM_CONFERIR = ("Não consegui conferir no Fracttal o início e o fim das tarefas desta OS, e sem essa conferência ela não é "
                 "concluída. Tente de novo em instantes. Nada foi feito.")
+# a OS que o Fracttal devolve sem tarefa nenhuma (08/12/2026, o mesmo texto do App de Campo v408): antes caía no
+# SEM_CONFERIR, e o "não consegui conferir" mandava tentar de novo uma OS que nunca vai passar
+SEM_TAREFA = ("A OS não pode ser concluída: ela não tem tarefa no Fracttal, e sem tarefa não há o registro de execução. "
+              "Nada foi feito.")
 
 
 def checar_inicio_e_fim(id_work_order) -> dict:
@@ -440,8 +445,10 @@ def checar_inicio_e_fim(id_work_order) -> dict:
     except FracttalError:
         return {"ok": False, "total": 0, "faltam": [], "lido": False}
     tasks = rt.get("data") if isinstance(rt, dict) else rt
-    if not isinstance(tasks, list) or not tasks:
+    if not isinstance(tasks, list):
         return {"ok": False, "total": 0, "faltam": [], "lido": False}
+    if not tasks:                      # leu, e a OS não tem tarefa: recusa com o motivo certo, não com o "tente de novo"
+        return {"ok": False, "total": 0, "faltam": [], "lido": True, "sem_tarefa": True}
 
     def vazio(v):
         return v in (None, "") or str(v).strip().lower() in ("none", "null")
@@ -459,6 +466,8 @@ def recusa_sem_registro(chk: dict) -> str:
     chk = chk if isinstance(chk, dict) else {}
     if not chk.get("lido"):
         return SEM_CONFERIR
+    if chk.get("sem_tarefa"):
+        return SEM_TAREFA
     faltam = chk.get("faltam") or []
     n, total = len(faltam), chk.get("total") or len(faltam)
     if total == 1:

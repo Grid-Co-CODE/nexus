@@ -48,6 +48,18 @@ def test_sem_conseguir_conferir_tambem_nao_fecha(monkeypatch):
     assert r["ok"] is False and fechou == [] and "Não consegui conferir" in r["msg"]
 
 
+def test_a_os_sem_tarefa_nao_fecha_e_diz_por_que(monkeypatch):
+    """08/12/2026: a OS sem tarefa no Fracttal não fecha, com o recado próprio (o do App v408), não com o "tente de novo"."""
+    monkeypatch.setattr(api, "_rpc_call", Fracttal([], []).rpc)
+    fechou = []
+    monkeypatch.setattr(api, "concluir_os", lambda wid: fechou.append(wid) or {"ok": True})
+    chk = api.checar_inicio_e_fim(WID)
+    assert chk["ok"] is False and chk["lido"] is True and chk["sem_tarefa"] is True
+    r = api.concluir_os_checado(WID)
+    assert r["ok"] is False and fechou == [] and "não tem tarefa no Fracttal" in r["msg"]
+    assert "Não consegui conferir" not in r["msg"] and "Nada foi feito" in r["msg"]
+
+
 def test_com_inicio_e_fim_em_todas_fecha(monkeypatch):
     monkeypatch.setattr(api, "_rpc_call", Fracttal([_tarefa(1, INI, FIM), _tarefa(2, INI, FIM)], []).rpc)
     fechou = []

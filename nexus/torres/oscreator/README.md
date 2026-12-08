@@ -3665,15 +3665,19 @@ de ETM ainda aberta lá, na sessão do Fracttal da pessoa, fechando cada tarefa 
 ## A OS só fecha com o registro de execução (07/12/2026)
 - **O caso** (Levi: "Aconteceram vários casos de OSs que foram finalizadas sem nenhum início e isso fudeu muito o KPI do time
   de PCM. Gostaria que não fosse possível concluir OSs nesse estado, só deixa se tiver um início e fim da tarefa"): em
-  07/12/2026, entre 10:06 e 10:15, mais de 20 OS da Thopen abertas de 29/10 a 20/11 foram concluídas sem o início da
-  tarefa. O início e o fim (`initial_date`/`final_date`) só nascem pelo registro de execução (o cronômetro do App, o "Fazer a
+  07/12/2026, entre 09:22 e 10:27, 38 OS da Thopen abertas de 29/10 a 20/11 foram concluídas com a tarefa não iniciada.
+  O caminho foi o Concluir do card, pelo que o Raio-X mostra (738 Concluir do card de 02 a 08/12, quase todos do setor de
+  quem as fechou); o aprovar do App de Campo não teve chamada em 30 dias e já exigia a tarefa concluída. O Nexus não guarda
+  quem concluiu cada OS, e no Fracttal a conclusão pelo Nexus sai com a conta da pessoa, igual à da web. O início e o fim (`initial_date`/`final_date`) só nascem pelo registro de execução (o cronômetro do App, o "Fazer a
   tarefa" do card) e a conclusão não os preenche depois (a 10509, 03/08). Até aqui o card só avisava da falta do fim.
 - **A trava, no servidor:** `os_estado.concluir_os_checado` lê as tarefas no Fracttal (`checar_inicio_e_fim`) e não conclui
   se alguma está sem o início ou sem o fim; sem conseguir ler, também não conclui (é portão, não aviso). Passam por ela o
   Concluir do card (o card do OS Creator, a página da OS da Engenharia e o Raio X), o Aprovar da Aprovação de OS e o
   Concluir da Verificação do responsável na Usinas 360° (as duas chamam o mesmo `/os/api/os/<id>/concluir`), o Finalizar do Acompanhamento de
   chamados (que lança a atividade antes) e o das ETMs (que já lançava as datas). O recado diz quais tarefas faltam e
-  termina em "Nada foi feito".
+  termina em "Nada foi feito". A OS que o Fracttal devolve sem tarefa nenhuma também não fecha, com o recado próprio
+  ("não tem tarefa no Fracttal", `SEM_TAREFA`, 08/12/2026, o mesmo texto do App); o "não consegui conferir"
+  (`SEM_CONFERIR`) fica só para a leitura que falhou.
 - **Na tela:** o diálogo do Concluir mostra "Não dá para concluir ainda", a tarefa e o que falta (início, fim ou os dois),
   o botão "Registrar execução" de cada uma (o "Fazer a tarefa", com o Início e o Fim) e o Concluir desligado.
 - **A ronda de todas as conclusões** (no mesmo dia, Levi: "faça uma ronda geral em todas as formas que a gente tem de
@@ -3683,8 +3687,10 @@ de ETM ainda aberta lá, na sessão do Fracttal da pessoa, fechando cada tarefa 
   e o serviço da zeladoria (`servico_os`, que já nasce com as datas do terceiro). O `concluir_os` cru só é chamado depois
   da trava (o próprio `concluir_os_checado`, a OS de análise e a aprovação da verificação de Garantias, logo depois da
   conferência); o teste `test_nenhum_caminho_do_nexus_conclui_sem_a_trava` pega o caminho novo que pular a trava.
+- **O App de Campo tem a mesma trava** desde a v408 (08/12/2026): a aprovação de uma OS, a do lote e o destravar do
+  site de gestão, com o mesmo recado; o balde "Evidência completa" deixa de fora a OS sem o registro.
 - **O que fica de fora:** a OS já realizada (Criar do zero) nasce com o início e o fim declarados pela pessoa; e o que se
-  conclui fora do Nexus (o site do Fracttal e o aprovar em lote do site de gestão do App de Campo) o Nexus não alcança.
+  conclui direto no site do Fracttal, que o Nexus não alcança (só a permissão de finalizar, no próprio Fracttal).
 - **Como provar:** `tests/test_oscreator_concluir_so_com_registro_07_12.py`.
 
 ## A OS pai do chamado é a de origem, e o ativo com chamado aberto não ganha outro (25/11/2026)
