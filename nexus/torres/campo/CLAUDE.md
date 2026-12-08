@@ -3199,8 +3199,18 @@ o formulário mandava o código dela, por fora da recusa do `decidir`).
   decidir o App NÃO confere** (não tem os papéis da estrutura de O&M): a única trava é o `pode_decidir` do Nexus. Por
   isso o Nexus recusa, antes de gravar, o que o App descartaria e já se sabe na hora (a linha, quem pediu, a 1ª
   decisão): decisão gravada que o App descarta trava a linha aqui e deixa o técnico esperando. Até a v257 entrar no ar, a
-  tela diz: "O App ainda não lê esta decisão". Falta no App: mandar a PT ao banco na hora em que nasce, não só no timer
-  de hora em hora (hoje a PT chega ao Nexus com até 1 h de atraso).
+  tela diz: "O App ainda não lê esta decisão".
+- **O Nexus entrega a decisão ao App** (08/12/2026, `campo/pt_entrega.py`): desde 04/12 o banco só responde aos IPs
+  liberados, e o App (plano Linux de consumo do Azure) sai por IPs fora até da lista que o Azure publica: o timer acima
+  levava 403 em toda passada, com token ou sem, e a PT assinada aqui ficava "aguardando" no App, com o técnico esperando
+  e a PT na lista do responsável (um Responsável UFV mandou o print em 07/12: "as PT estão assinadas e não saem da
+  lista"). Liberar IP não resolve; o Nexus chamar o App funciona. Contrato v1 (a porta da assinatura, `X-Nexus-Chave`):
+  `POST <base>/app/nexus/pt/decisoes` com `{"versao": 1, "linhas": [...]}`, todas as decisões do livro dos últimos 8
+  dias, nas colunas do livro e na ordem dele (o App aplica com o mesmo `_nexus_pt_aplicar` do timer, e a 1ª decisão de
+  cada linha é a mesma que ele leria); 200 `{"ok": true, "resumo"}`. Vai logo depois de gravar no banco (por trás, sem
+  segurar o clique; a entrega que falha não desfaz a decisão) e, de 10 em 10 min, enquanto alguma decisão da janela tem
+  a linha da PT ainda "aguardando" no livro do App e não foi recusada por ele. Ausente, a chave `NEXUS_PT_DECISAO_APP`
+  (Base → Chaves do Nexus) vale ligada; 0 desliga numa máquina. Prova: `tests/test_campo_pt_entrega.py`.
 
 ### O card de assinar a PT (30/10/2026)
 

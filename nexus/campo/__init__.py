@@ -44,6 +44,10 @@ def instalar(app):
     # mandar e assinar a PT pelo responsável do Nexus (NEXUS_RESPONSAVEIS=0 desliga numa máquina)
     from ..pcm import responsaveis
     responsaveis.ligar(app)
+    # a decisão de PT entregue ao App de 10 em 10 min enquanto a PT espera lá (08/12/2026, `pt_entrega`): desde 04/12 o
+    # App não lê o banco (403 por IP), e o De acordo daqui não chegava ao técnico. NEXUS_PT_DECISAO_APP=0 desliga
+    from . import pt_entrega
+    pt_entrega.ligar(app)
     # a última fila boa da Aprovação, do disco, já no boot e em toda máquina: não vai ao Fracttal (13/10/2026); e os
     # fatos das fotos que o pré-filtro já conferiu (05/11/2026), também do disco
     from . import prefiltro_fundo

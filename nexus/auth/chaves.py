@@ -207,6 +207,14 @@ def _conferir_email_enviar(valor: str) -> str:
     return "1: esta máquina envia os e-mails do Nexus" if valor == "1" else "0: esta máquina não envia"
 
 
+def _conferir_pt_decisao(valor: str) -> str:
+    """A entrega da decisão de PT ao App (08/12/2026, `nexus/campo/pt_entrega.py`): "1" liga, "0" desliga nesta máquina."""
+    if valor not in ("1", "0"):
+        raise Recusada("PT, entregar a decisão ao App: use 1 (liga) ou 0 (desliga): nada foi gravado.")
+    return ("1: o Nexus entrega a decisão da PT ao App" if valor == "1"
+            else "0: a decisão fica no banco, e o App só a aplica se conseguir ler")
+
+
 def _conferir_pt_assinatura(valor: str) -> str:
     """O envio da assinatura desenhada do De acordo da PT ao App (26/11/2026, `nexus/campo/pt_desenho.py`): "1" quando a
     rota do App estiver no ar, "0" para desligar."""
@@ -497,6 +505,18 @@ CHAVES = {
         "dica": "1 para ligar, 0 para desligar; Apagar volta ao .env (sem ele, desligado)",
         "conferir": _conferir_pt_assinatura,
         "escolha": (("1", "1 · manda a assinatura ao App"), ("0", "0 · fica só no Nexus")),
+    },
+    # a decisão de PT entregue ao App pelo Nexus (08/12/2026, nexus/campo/pt_entrega.py): desde 04/12 o App não lê o banco
+    # (403 por IP) e o De acordo daqui não chegava ao técnico. Ausente vale ligada; o 0 desliga nesta máquina
+    "NEXUS_PT_DECISAO_APP": {
+        "nome": "PT: entregar a decisão ao App",
+        "para": "o Nexus mandar ao App de Campo a decisão da PT (De acordo e Não autorizo) logo depois de gravá-la e, de "
+                "10 em 10 min, enquanto a PT ainda espera lá. Sem a entrega, o App só aplica o que conseguir ler no banco. "
+                "Ausente vale ligada; 0 desliga nesta máquina",
+        "arquivo": "",
+        "dica": "1 para ligar, 0 para desligar; Apagar volta ao .env (sem ele, ligada)",
+        "conferir": _conferir_pt_decisao,
+        "escolha": (("1", "1 · entrega a decisão ao App"), ("0", "0 · não entrega")),
     },
     # o OpenRouter (14/11/2026): 3 vagas, na ordem do rodízio; a da tela vence a do .env (nexus/comando/ia.py, `vagas`)
     "OPENROUTER_API_KEY": dict(_VAGA_OPENROUTER, nome="OpenRouter: chave 1 (a primeira a ser usada)",

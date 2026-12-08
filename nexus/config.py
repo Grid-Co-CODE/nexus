@@ -67,6 +67,8 @@ OPCIONAIS = ("NEXUS_CHAVE_CADASTRO", "NEXUS_ARMAZEM_LOCAL",
              # a assinatura desenhada do De acordo da PT vai ao App antes da decisão (26/11/2026, campo/pt_desenho.py):
              # "1" liga, quando a rota do App estiver no ar; sem ela, o desenho é exigido e guardado só no Nexus
              "NEXUS_PT_ASSINATURA_APP",
+             # a decisão de PT entregue ao App pelo Nexus (08/12/2026, campo/pt_entrega.py): ausente = ligada; "0" desliga
+             "NEXUS_PT_DECISAO_APP",
              # login pelo Fracttal (06/10/2026): e-mails (separados por vírgula) que entram como admin (o Cadastro)
              "NEXUS_ADMINS",
              # Entrar com a Microsoft da Grid Co. (14/10/2026, nexus/auth/microsoft.py): as QUATRO primeiras ligam a porta

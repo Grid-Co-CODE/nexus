@@ -362,4 +362,9 @@ def decidir(numero, decisao: str, motivo: str, email: str, nome: str = "", admin
         linhas = [[d.get(c) for c in CAB] for d in linhas] + [[nova[c] for c in CAB]]
         livros.publicar(LIVRO, NOME_LIVRO, {ABA: (list(CAB), linhas)}, base=visao._base(),
                         token=cfg["GRIDCO_SQL_TOKEN"], sessao=visao._sessao())
+    # gravada no banco, a decisão vai ao App na hora (08/12/2026): desde 04/12 o App não consegue ler o banco, e a PT
+    # assinada aqui ficava "aguardando" lá, com o técnico esperando (`pt_entrega`)
+    from . import pt_entrega
+    pt_entrega.entregar_por_tras(current_app._get_current_object(), [dict(zip(CAB, x)) for x in linhas],
+                                 f"decisão de {qual}")
     return nova
