@@ -165,8 +165,10 @@ def test_concluir_diz_de_qual_tarefa_e_cada_pendencia(fracttal):
     fazer = re.findall(r'data-fazer-titulo="([^"]+)"', dlg)
     assert len(fazer) == 3 and len(set(fazer)) == 3
     assert all(t.startswith("Coleta de dados de geração · Inversor 1.") for t in fazer)
-    assert ("<b>7 tarefas</b> desta OS vão fechar <b>sem data de fim</b>" in dlg
-            and "geração · Inversor 1.1; Coleta de dados de geração · Inversor 1.3; " in dlg)
+    # desde 07/12/2026 a tarefa sem o registro de execução trava o Concluir (no lugar do aviso da data de fim): o diálogo
+    # diz quais, com o ativo, e os botões são os do "Registrar execução"
+    assert "7 tarefas estão sem o registro de" in dlg and "Registrar execução" in dlg
+    assert ("geração · Inversor 1.1: sem fim; Coleta de dados de geração · Inversor 1.3: sem início e fim" in dlg)
 
 
 def test_subtarefa_sem_tarefa_conhecida_aparece_num_grupo_proprio(fracttal):

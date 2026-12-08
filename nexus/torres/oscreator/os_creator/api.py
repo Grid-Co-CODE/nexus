@@ -1252,7 +1252,7 @@ from os_estado import (  # noqa: E402,F401
     RPC_WO_CANCEL, RPC_WO_CHANGE_STATUS, RPC_WO_DETAILS, RPC_WO_LIST, RPC_WO_RECALCULATE, RPC_WO_STATUS_CUSTOM,
     RPC_WO_UPDATE, STATUS_FECHADOS, WO_STATUS, _ERRO_WO_FECHADA, _filhos_da_os, _ordem_os, _os_por_folio_leve,
     _wo_id_por_folio, _wo_resumo, cancel_os, cancelamento_da_os, checar_data_fim, checar_inicio_e_fim, concluir_os,
-    concluir_os_checado,
+    concluir_os_checado, recusa_sem_registro,
     editar_nota_os, fluxo_da_os, get_cancel_motivos, mudar_responsavel, mudar_status_os, os_por_folio, status_da_os)
 from os_detalhe import (  # noqa: E402,F401
     RPC_WO_PARENTS, _ATRIB_NOME_KEYS, _FORM_RESP_KEYS, _VERIF_MAP, _cabecalho_os, _campo_de_nota, _folio_da_os_pai,

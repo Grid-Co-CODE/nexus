@@ -481,7 +481,7 @@ def concluir_os_checado(id_work_order) -> dict:
     → {'ok': True, 'data_fim': {…}} — ver `checar_data_fim`; recusada: {'ok': False, 'msg', 'sem_registro': True}."""
     chk = api.checar_inicio_e_fim(id_work_order)
     if not chk.get("ok"):
-        return {"ok": False, "msg": recusa_sem_registro(chk), "sem_registro": True}
+        return {"ok": False, "msg": api.recusa_sem_registro(chk), "sem_registro": True}
     r = api.concluir_os(id_work_order)
     return {**r, "data_fim": api.checar_data_fim(id_work_order)}
 

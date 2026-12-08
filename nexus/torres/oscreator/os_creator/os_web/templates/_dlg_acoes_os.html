@@ -34,8 +34,9 @@
       {# FAZER A TAREFA, em vez de so avisar (Levi, 21/09). Ate aqui o dialogo dizia o que ficaria
          pendente e o unico caminho era sair para o Fracttal — e na saida o que mais se perdia era
          o REGISTRO de inicio e fim, o campo que a conclusao nao preenche depois. #}
+      {# com a trava do registro (abaixo), os botões de lá já abrem o "Fazer a tarefa": aqui não se repetem #}
       {% set tp = acoes_tarefas_pendentes(d) %}
-      {% if tp %}
+      {% if tp and not sem_registro %}
       <div class="acoes-pend-fazer">
         {% for t in tp[:3] %}
         <button type="button" class="det-b" data-fazer="{{ t.id_tarefa }}" data-fazer-titulo="{{ t.titulo }}">Fazer a tarefa{% if tp|length > 1 %} · {{ t.titulo }}{% endif %} ({{ t.n_pendentes }})</button>
