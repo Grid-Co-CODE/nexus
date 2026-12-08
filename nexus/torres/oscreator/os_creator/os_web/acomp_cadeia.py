@@ -276,12 +276,20 @@ def _vivas_ao_vivo(id_insp) -> list | None:
     except Exception:                           # noqa: BLE001 — sem saber, não se cria
         log.warning("Acompanhamento: as filhas da Inspeção %s não foram lidas", id_insp)
         return None
-    if not isinstance(res, dict) or not isinstance(res.get("data"), list):
+    if not isinstance(res, dict) or res.get("success") is False:
+        return None
+    data = res.get("data")
+    # sem filha nenhuma, o Fracttal responde `data` None e `total` 0 (medido em 07/12/2026, OS 21672 do TESTE - PA, na
+    # prova da Nova OS de acompanhamento). Lido como "não li", isso segurou desde 16/11 a administrativa de toda Inspeção
+    # realizada sem filha: o falso dos testes dava `data: []`
+    if data is None and not res.get("total"):
+        data = []
+    if not isinstance(data, list):
         return None
     lid = api.label_id_por_nome(cg_regras.ETIQUETA_ACOMPANHAMENTO)
     alvo = aw._norm(cg_regras.ETIQUETA_ACOMPANHAMENTO)
     out = []
-    for w in res["data"]:
+    for w in data:
         if not isinstance(w, dict) or str(w.get("id_status_work_order") or "") == "4":
             continue
         etq = [l for l in (w.get("labels") or []) if isinstance(l, dict)]
@@ -322,18 +330,30 @@ def criar(r_insp) -> dict:
                                    "tipo": asset.get("tipo"), "os_pai": str(det.get("os_pai") or ""),
                                    "event_date": det.get("event_date") or r_insp.get("event_date")},
                                   marca, _respostas(det))
-        plano = {"id_task": None, "subtasks": api._rpc_subtasks(d["subtarefas"]), "description": d["titulo"],
-                 "tasks_types_main_description": d["tipo_tarefa"],
-                 "id_task_type_main": api.TASK_TYPE_MAIN.get(d["tipo_tarefa"]), "duration": DURACAO_S,
-                 "id_priorities": 2}
-        agora = dt.datetime.now(dt.timezone.utc)
-        r = api.create_planned_os(asset, plano, id_responsible=rid, responsible_name=nome, event_date=agora,
-                                  prog_date=agora, id_parent=idwo, descricao=d["titulo"], note=d["nota"],
-                                  linkar_plano=False)
+        r, avisos = gravar(asset, d, idwo, rid, nome)
     except Exception as e:                      # noqa: BLE001 — anotada; a volta seguinte tenta de novo
         log.exception("Acompanhamento: a administrativa da Inspeção %s não foi criada", folio)
         _anotar(folio, "%s: %s" % (type(e).__name__, str(e)[:200]))
         return {"ok": False, "erro": str(e)[:200]}
+    _registrar_criada(folio, r.get("wo_folio"), r.get("id_work_order"))
+    _resolver(folio)
+    na_lista(r)
+    return {"ok": True, "folio": r.get("wo_folio"), "id_work_order": r.get("id_work_order"), "aviso": "; ".join(avisos)}
+
+
+def gravar(asset: dict, d: dict, id_parent, rid, nome) -> tuple:
+    """Cria no Fracttal a administrativa `d` (a do `montar_acompanhamento` ou a da Nova OS de acompanhamento,
+    `acomp_nova`) no `asset`, filha de `id_parent`, no nome da equipe de chamados (`rid`, `nome`), e põe a etiqueta
+    CHAMADOS. A falha da criação levanta; a da etiqueta vira aviso, porque a OS já existe. A OS pai é conferida pelo
+    `create_planned_os` (o aviso dele vem junto). → (o resultado do Fracttal, [avisos])"""
+    plano = {"id_task": None, "subtasks": api._rpc_subtasks(d["subtarefas"]), "description": d["titulo"],
+             "tasks_types_main_description": d["tipo_tarefa"],
+             "id_task_type_main": api.TASK_TYPE_MAIN.get(d["tipo_tarefa"]), "duration": DURACAO_S,
+             "id_priorities": 2}
+    agora = dt.datetime.now(dt.timezone.utc)
+    r = api.create_planned_os(asset, plano, id_responsible=rid, responsible_name=nome, event_date=agora,
+                              prog_date=agora, id_parent=id_parent, descricao=d["titulo"], note=d["nota"],
+                              linkar_plano=False)
     avisos = [str(r["aviso"])] if r.get("aviso") else []
     lid = api.label_id_por_nome(cg_regras.ETIQUETA_ACOMPANHAMENTO)
     if r.get("id_work_order") and lid:
@@ -343,14 +363,16 @@ def criar(r_insp) -> dict:
             avisos.append("a etiqueta %s não foi aplicada: %s" % (cg_regras.ETIQUETA_ACOMPANHAMENTO, str(e)[:120]))
     elif r.get("id_work_order"):
         avisos.append("a etiqueta %s não existe no Fracttal" % cg_regras.ETIQUETA_ACOMPANHAMENTO)
-    _registrar_criada(folio, r.get("wo_folio"), r.get("id_work_order"))
-    _resolver(folio)
+    return r, avisos
+
+
+def na_lista(r) -> None:
+    """A administrativa recém-criada entra na lista central na hora (o quadro de Garantias lê dela)."""
     try:
         from . import lista_central
         lista_central.criadas(r)
     except Exception:                           # noqa: BLE001 — a próxima faixa traz
         log.exception("Acompanhamento: a administrativa não entrou na lista central na hora")
-    return {"ok": True, "folio": r.get("wo_folio"), "id_work_order": r.get("id_work_order"), "aviso": "; ".join(avisos)}
 
 
 def criar_as_que_faltam(agora: dt.datetime | None = None, limite: int = POR_VEZ) -> dict:

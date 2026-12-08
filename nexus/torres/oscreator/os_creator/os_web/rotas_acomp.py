@@ -34,6 +34,7 @@ import gridco_abas as ga
 
 from . import acomp_cadeia
 from . import acomp_equipe
+from . import acomp_nova
 from . import acomp_web as aw
 from . import historico_store as HS
 from . import lista_central, rotas, sessao
@@ -1050,6 +1051,27 @@ def _demandas() -> dict:
 
 def _admin_nexus() -> bool:
     return request.environ.get(ADMIN_NEXUS) is True
+
+
+# a Nova OS de acompanhamento (07/12/2026): o chamado que chegou por Teams ou WhatsApp, só com a OS de origem conferida no
+# Fracttal (a regra e os motivos de recusa em `acomp_nova`)
+@bp.route("/api/acomp/nova/conferir")
+@exige_sessao
+def api_nova_conferir():
+    r = acomp_nova.conferir(request.args.get("os"))
+    if r.get("erro"):
+        return _erro(r["erro"], 422)
+    return jsonify({k: v for k, v in r.items() if not k.startswith("_")})
+
+
+@bp.route("/api/acomp/nova", methods=["POST"])
+@exige_sessao
+def api_nova():
+    r = acomp_nova.criar(_corpo())
+    if r.get("erro"):
+        return _erro(r["erro"], 422)
+    _esquecer()                                 # a próxima abertura do quadro relê e mostra a nova em Chegaram
+    return jsonify(dict(r, mensagem="OS %s de acompanhamento criada, ligada à OS %s." % (r["folio"], r["origem"])))
 
 
 @bp.route("/api/acomp/equipe")

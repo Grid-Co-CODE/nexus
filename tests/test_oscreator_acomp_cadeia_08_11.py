@@ -303,3 +303,18 @@ def test_vivas_ao_vivo_le_as_filhas_da_inspecao(monkeypatch):
     monkeypatch.setattr(api, "_rpc_call", expirou)
     with pytest.raises(api.SessionExpired):
         AC._vivas_ao_vivo(1000)
+
+
+def test_vivas_ao_vivo_sem_filha_nenhuma_e_lista_vazia(monkeypatch):
+    """A resposta de verdade do Fracttal à OS sem filha (medida em 07/12/2026 na OS 21672 do TESTE - PA): `data` None e
+    `total` 0. Lida como "não consegui ler", ela segurava para sempre a administrativa da Inspeção realizada (desde 16/11)
+    e recusava toda OS de origem da Nova OS de acompanhamento."""
+    monkeypatch.setattr(api, "label_id_por_nome", lambda n: 9001)
+    monkeypatch.setattr(api, "_rpc_call", lambda m, p: {"success": True, "message": "ACTION_DONE", "data": None,
+                                                         "total": 0, "metrics": {}})
+    assert AC._vivas_ao_vivo(1000) == []
+    # o que não se explica segue "não li": a recusa, o total sem as linhas, a resposta sem forma
+    for res in ({"success": False, "message": "ERRO", "data": None, "total": 0}, {"success": True, "data": None, "total": 3},
+                None, []):
+        monkeypatch.setattr(api, "_rpc_call", lambda m, p, res=res: res)
+        assert AC._vivas_ao_vivo(1000) is None, res

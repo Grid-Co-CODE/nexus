@@ -3704,3 +3704,32 @@ de ETM ainda aberta lá, na sessão do Fracttal da pessoa, fechando cada tarefa 
 - **O que não muda:** a criação pelo App, a administrativa da Inspeção realizada e a inspeção sem OS pai.
 - **Como provar:** `tests/test_oscreator_chamado_pai_origem_25_11.py` (e o `test_oscreator_card_abrir_chamado_10_11.py`, com a
   OS de origem).
+
+## A Nova OS de acompanhamento em Garantias (07/12/2026)
+- **O caso** (sugestão de 30/11, decidida pelo Levi em 07/12: "só com OS"): o pedido de garantia chega por fora do
+  sistema (Teams, WhatsApp, e-mail), e o processo com o fabricante só anda depois que existe a OS de acompanhamento. O
+  botão "+ Nova OS de acompanhamento", no topo de Chamados → Garantias, cria essa OS na hora, e ela entra na triagem do
+  quadro (Chegaram). Sem a OS de origem nada nasce: nada de chamado avulso.
+- **A regra** (`os_web/acomp_nova.py`, rotas `/os/api/acomp/nova/conferir` e `/os/api/acomp/nova`): a OS de origem é lida
+  no Fracttal pelo número; a recusa diz o motivo: a OS que não existe, a cancelada, a da cadeia do chamado (Inspeção e
+  Administrativa, a mesma `insp_web.pai_de_origem` do Abrir chamado), o ativo fora do catálogo, a OS que já tem OS de
+  acompanhamento viva (`acomp_cadeia._vivas_ao_vivo`; a leitura que falha também recusa) e o ativo com chamado em aberto
+  (`chamado_aberto`). A preventiva de vários ativos deixa escolher o ativo (o `code` de cada tarefa, `os_detalhe`). O
+  criar confere tudo de novo, porque o corpo chega de fora.
+- **A OS que nasce** é a da cadeia (`acomp_cadeia.gravar`, o mesmo caminho da administrativa da Inspeção): Administrativa,
+  OS pai = a de origem, no nome da equipe de chamados (`acomp_equipe`), com a etiqueta CHAMADOS e a subtarefa do ticket. A
+  nota traz a cadeia ("OS de campo: <origem> · Inspeção: - · Ativo: <code>"), a data da falha (o "Menos de 7 dias" sai
+  dela), "Solicitação recebida por: <canal> · Aberta pelo Nexus em: <data>" e o pedido, se houver (uma linha, até 500
+  letras). O fornecedor "A confirmar" vira "marca a confirmar" no título da nota. A linha do tempo do chamado conta a
+  chegada pelo canal (`acomp_web.linha_do_tempo`).
+- **A OS sem filha não é "não li"** (achado na prova): o Fracttal responde às filhas de uma OS que não tem nenhuma com `data`
+  None e `total` 0, e o `acomp_cadeia._vivas_ao_vivo` lia isso como leitura que falhou. A Nova OS recusava toda origem
+  ("Não consegui conferir..."), e a administrativa automática da Inspeção realizada sem filha (a rede de 16/11, "sem
+  choro") pulava para sempre. Agora é lista vazia; a recusa do Fracttal, o total sem as linhas e a resposta sem forma
+  seguem "não li" (`test_vivas_ao_vivo_sem_filha_nenhuma_e_lista_vazia`).
+- **Como provar:** `tests/test_oscreator_garantias_nova_os_07_12.py`. Provado no Fracttal de verdade em 07/12/2026, numa
+  bancada local com a sessão do Levi: a origem corretiva 21672 (Inversor 1.1 do TESTE - PA), conferida pela tela; a OS
+  21674 criada pelo botão, lida de volta (Administrativa, OS pai 21672, etiqueta CHAMADOS, no nome da equipe, a nota com a
+  cadeia, o canal e o pedido, a subtarefa do ticket), no quadro em Chegaram e com a chegada pelo canal na linha do tempo; a
+  segunda conferência da 21672 recusada pela 21674 viva, e, depois de cancelada, pela origem cancelada. As duas OS foram
+  canceladas (motivo Teste).

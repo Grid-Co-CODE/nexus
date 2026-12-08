@@ -309,6 +309,10 @@ def get_os_detalhes(id_work_order) -> dict:
     tarefas = [{"id": t.get("id"),
                 "titulo": str(t.get("tasks_description") or "").strip(),
                 "ativo": (str(t.get("items_description") or "").split("{")[0]).strip()[:60],
+                # o código do ativo da tarefa: a Nova OS de acompanhamento (07/12/2026) escolhe entre os ativos da OS de
+                # origem, e a preventiva traz um por sistema
+                "code": (str(t.get("code_item") or "").strip()
+                         or api._extrai_code(str(t.get("items_description") or ""))),
                 "tipo": str(t.get("tasks_types_main_description") or "").strip(),
                 "classif": " / ".join([x for x in (str(t.get("tasks_types_description") or "").strip(),
                                                    str(t.get("tasks_types_2_description") or "").strip()) if x]),

@@ -401,6 +401,138 @@
         }
       });
     }
+    // a Nova OS de acompanhamento (07/12/2026): o Conferir lê a OS de origem no Fracttal e libera os campos; o Criar manda
+    // tudo e o servidor confere de novo (acomp_nova.py). Criada, a janela mostra o "Abrir o chamado", e fechar recarrega o
+    // quadro, com a nova em Chegaram
+    const dNova = quadro.querySelector("[data-dlg-nova]"), bNova = quadro.querySelector("[data-nova]");
+    if (dNova && bNova) {
+      const q = function (s) { return dNova.querySelector(s); };
+      const fOs = q("[data-nova-os]"), bConf = q("[data-nova-conferir]"), caixa = q("[data-nova-origem]");
+      const campos = q("[data-nova-campos]"), sAtivo = q("[data-nova-ativo]"), sMarca = q("[data-nova-marca]");
+      const fData = q("[data-nova-data]"), sCanal = q("[data-nova-canal]"), fPedido = q("[data-nova-pedido]");
+      const mNova = q("[data-msg-nova]"), bCriar = q("[data-nova-criar]"), celAtivo = q("[data-nova-ativo-cel]");
+      const bFechaNova = q("[data-fechar]"), acoesNova = q(".ac-dlg-acoes");
+      let conferida = null, criada = false;
+      const soNumero = function (v) { return String(v || "").replace(/\D/g, ""); };
+      function opcoes(sel, lista, escolhida, vazio) {
+        sel.textContent = "";
+        if (vazio) sel.add(new Option(vazio, ""));
+        lista.forEach(function (x) {
+          const o = typeof x === "string" ? new Option(x, x) : new Option(x.txt, x.v);
+          if (x.off) o.disabled = true;
+          sel.add(o);
+        });
+        sel.value = escolhida || "";
+      }
+      function limpar() {
+        conferida = null;
+        caixa.hidden = true; caixa.textContent = "";
+        campos.disabled = true; campos.hidden = true; bCriar.disabled = true;
+      }
+      function linha(partes) {
+        const d = document.createElement("div");
+        partes.forEach(function (p) {
+          if (!p) return;
+          if (p.b) { const b = document.createElement("b"); b.textContent = p.b; d.appendChild(b); }
+          else d.appendChild(document.createTextNode(p));
+        });
+        return d;
+      }
+      function marcas() {
+        const a = conferida.ativos.filter(function (x) { return x.code === sAtivo.value; })[0] || conferida.ativos[0];
+        opcoes(sMarca, a.marcas.concat(["A confirmar"]), a.sugerida || "", a.sugerida ? "" : "Escolha o fornecedor");
+      }
+      function mostrar(j) {
+        const o = j.origem;
+        caixa.textContent = "";
+        caixa.appendChild(linha([{b: "OS " + o.folio}, [o.tipo, o.status].filter(Boolean).map(function (x) { return " · " + x; }).join("")]));
+        const onde = [o.titulo, o.usina].filter(Boolean).join(" · ");
+        if (onde) caixa.appendChild(linha([onde]));
+        if (o.incidente) caixa.appendChild(linha(["Incidente em " + o.incidente]));
+        caixa.hidden = false;
+        const livre = j.ativos.filter(function (a) { return !a.aberto; })[0];
+        opcoes(sAtivo, j.ativos.map(function (a) {
+          return {v: a.code, txt: a.nome + (a.nome !== a.code ? " · " + a.code : "") + (a.aberto ? " (já tem chamado em aberto)" : ""),
+                  off: !!a.aberto};
+        }), livre ? livre.code : "");
+        celAtivo.hidden = j.ativos.length < 2;
+        marcas();
+        fData.value = j.data_falha || "";
+        fData.max = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        opcoes(sCanal, j.canais || [], "", "Escolha");
+        campos.hidden = false; campos.disabled = false; bCriar.disabled = false;
+        (sMarca.value ? sCanal : sMarca).focus();
+      }
+      async function conferir() {
+        const n = soNumero(fOs.value);
+        limpar();
+        if (!n) { msg(mNova, "Digite o nº da OS de origem.", "er"); fOs.focus(); return; }
+        bConf.disabled = true;
+        msg(mNova, "Conferindo a OS " + n + " no Fracttal…");
+        try {
+          const r = await OsCarga.buscar("/os/api/acomp/nova/conferir?os=" + encodeURIComponent(n),
+                                         {headers: {"X-Requested-With": "fetch"}}, "Conferindo…");
+          let j = {};
+          try { j = await r.json(); } catch (e) { j = {}; }
+          if (r.status === 401 && j.login) {
+            location.href = "/os/login?next=" + encodeURIComponent(location.pathname + location.search);
+            return;
+          }
+          if (!r.ok || j.erro) { msg(mNova, j.erro || ("HTTP " + r.status), "er"); fOs.focus(); return; }
+          if (soNumero(fOs.value) !== n) return;               // a pessoa trocou o número enquanto a leitura voltava
+          conferida = j;
+          msg(mNova, "");
+          mostrar(j);
+        } catch (e) {
+          msg(mNova, "Não consegui conferir a OS: " + e.message, "er");
+        } finally {
+          bConf.disabled = false;
+        }
+      }
+      bNova.addEventListener("click", function () {
+        if (criada) { location.reload(); return; }
+        limpar();
+        fOs.value = ""; fPedido.value = "";
+        msg(mNova, "");
+        if (dNova.showModal) dNova.showModal(); else dNova.setAttribute("open", "");
+        fOs.focus();
+      });
+      fOs.addEventListener("input", function () { if (conferida && soNumero(fOs.value) !== conferida.origem.folio) limpar(); });
+      fOs.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); conferir(); } });
+      bConf.addEventListener("click", conferir);
+      sAtivo.addEventListener("change", marcas);
+      bFechaNova.addEventListener("click", function () { if (dNova.close) dNova.close(); else dNova.removeAttribute("open"); });
+      dNova.addEventListener("close", function () { if (criada) location.reload(); });
+      q("[data-nova-form]").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        if (criada) return;
+        if (!conferida) { conferir(); return; }
+        if (!sMarca.value) { msg(mNova, "Escolha o fornecedor (ou A confirmar).", "er"); sMarca.focus(); return; }
+        if (!fData.value) { msg(mNova, "Diga quando a falha aconteceu.", "er"); fData.focus(); return; }
+        if (!sCanal.value) { msg(mNova, "Diga por onde a solicitação chegou.", "er"); sCanal.focus(); return; }
+        bCriar.disabled = true;
+        try {
+          const j = await postar("/os/api/acomp/nova", {os: conferida.origem.folio, ativo: sAtivo.value, marca: sMarca.value,
+                                                       data_falha: fData.value, canal: sCanal.value, pedido: fPedido.value});
+          criada = true;
+          campos.disabled = true; fOs.disabled = true; bConf.disabled = true;
+          msg(mNova, j.mensagem + (j.aviso ? " Atenção: " + j.aviso + "." : ""), j.aviso ? "av" : "ok");
+          bCriar.hidden = true;
+          bFechaNova.textContent = "Fechar";
+          const base = dNova.getAttribute("data-abrir") || "/os/chamados/acompanhamento/", topo = dNova.hasAttribute("data-topo");
+          const abrir = document.createElement("a");
+          abrir.className = "btn btn-g";
+          abrir.textContent = "Abrir o chamado";
+          abrir.href = base + encodeURIComponent(j.folio) + (topo ? "?de=garantias" : "");
+          if (topo) abrir.target = "_top";
+          acoesNova.appendChild(abrir);
+          abrir.focus();
+        } catch (err) {
+          bCriar.disabled = false;
+          if (err.message !== "sessão") msg(mNova, err.message, "er");
+        }
+      });
+    }
     // o filtro guardado volta (o de antes de 05/11/2026 guardava um valor só por campo: vira lista de um)
     const salvo = lerGuardado(CHAVE_FILTRO) || {};
     let comFiltro = false;

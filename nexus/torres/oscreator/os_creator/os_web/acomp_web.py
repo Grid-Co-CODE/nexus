@@ -134,6 +134,8 @@ _RX_ABERTURA = re.compile(r"^(?:Data da ocorrência(?:\s*/\s*abertura do chamado
                           re.IGNORECASE)
 _RX_HISTORICO = re.compile(r"^(\d{2}/\d{2}(?:/\d{4})?)\s*[-–—:]\s*(.+)$")
 _CHAVES_DA_CADEIA = {"os de campo", "os de abertura", "inspecao", "ativo"}
+# o rótulo da nota da OS criada pela Nova OS de acompanhamento (`acomp_nova`, 07/12/2026): de onde a solicitação veio
+ROTULO_CANAL = "Solicitação recebida por"
 
 
 def _num(rx: str, s: str) -> str:
@@ -420,6 +422,8 @@ def cartao(l: dict, ticket, ultima_obs: str, hoje: dt.datetime, finalizado: str 
          "ticket": str(ticket or "").strip(), "ticket_nao_lido": ticket is None,
          "chegou": (aberto.strftime("%d/%m/%Y") if aberto else criada.strftime("%d/%m/%Y %H:%M") if criada else ""),
          "criada": criada.strftime("%d/%m/%Y %H:%M") if criada else "", "retroativa": aberto is not None,
+         # a criada no Nexus pela Nova OS de acompanhamento (07/12/2026): o canal da solicitação, escrito na nota
+         "canal": next((x["valor"] for x in n["info"] if _norm(x.get("rotulo")) == _norm(ROTULO_CANAL)), ""),
          "dias": d_chegou, "dias_sem": d_sem,
          # sem data nenhuma de fim (concluída direto no Fracttal, sem execução), a idade vem da chegada — senão a OS
          # nunca sairia da coluna dos 90 dias
@@ -562,6 +566,12 @@ def linha_do_tempo(c: dict, obs, historico=None, ajustes=None) -> list:
                    "texto": "Criada à mão no Fracttal em %s: o chamado é de %s, e o histórico abaixo veio na nota."
                             % (c["criada"][:10], c["chegou"]),
                    "autor": "Fracttal · %s" % c["criada"], "ev": False, "quando": ""}
+    elif c.get("canal"):
+        chegada = {"d": (c["chegou"] or "")[:5], "a": (c["chegou"] or "")[6:10],
+                   "texto": "Criada no Nexus a partir da OS %s: a solicitação chegou por %s." % (c.get("os_campo") or "—",
+                                                                                              c["canal"]),
+                   "autor": "Nova OS de acompanhamento · %s" % c["chegou"] if c["chegou"] else "Nova OS de acompanhamento",
+                   "ev": False, "quando": ""}
     else:
         chegada = {"d": (c["chegou"] or "")[:5], "a": (c["chegou"] or "")[6:10],
                    "texto": "Chegou: a OS %s nasceu sozinha no fechamento da inspeção %s." % (c["folio"],

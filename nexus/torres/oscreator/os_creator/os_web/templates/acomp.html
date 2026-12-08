@@ -80,9 +80,12 @@
       {% if quando %}<span class="ac-fonte"{% if renovando %} data-renovando data-quando="{{ quando }}" title="A tela abriu com a leitura anterior e já está relendo o Fracttal: a nova entra sozinha quando chegar, ou agora no Atualizar."{% endif %}>lido do Fracttal às {{ quando[11:] }} de {{ quando[:5] }}{% if renovando %} · atualizando{% endif %}</span>{% endif %}
       {# o relatório para o cliente (28/10/2026): um checkbox por cliente, um PDF por cliente marcado #}
       {# a equipe de chamados pela tela (16/11/2026): só o administrador do Nexus vê o botão #}
+      {# a Nova OS de acompanhamento (07/12/2026): o chamado que chegou por Teams ou WhatsApp, só com a OS de origem
+         conferida no Fracttal (acomp_nova.py) #}
+      <button type="button" class="btn btn-g" data-nova title="Cria a OS de acompanhamento de um chamado que chegou por fora do sistema (Teams, WhatsApp, e-mail), ligada à OS de origem no Fracttal">+ Nova OS de acompanhamento</button>
       {% if admin %}<button type="button" class="btn btn-o" data-equipe>Equipe: {{ equipe or 'escolher' }}</button>{% endif %}
       <button type="button" class="btn btn-o" data-relatorio>Exportar relatório</button>
-      <a class="btn btn-g" href="/os/chamados/acompanhamento?atualizar=1">Atualizar</a>
+      <a class="btn btn-o" href="/os/chamados/acompanhamento?atualizar=1" title="Lê o quadro de novo no Fracttal">Atualizar</a>
     </div>
   </div>
   {% if erro %}<p class="aviso err" style="margin-top:14px">Não consegui ler as OS no Fracttal: {{ erro }}</p>{% endif %}
@@ -163,6 +166,27 @@
     {% else %}<p class="vazio-l">Nenhum chamado em andamento.</p>{% endif %}
     <div class="msg" data-msg-relatorio></div>
     <div class="ac-dlg-acoes"><button type="button" class="btn btn-o" data-fechar>Cancelar</button><button type="button" class="btn btn-g" data-exportar-relatorio>Exportar</button></div>
+  </dialog>
+  {# a Nova OS de acompanhamento: conferir a OS de origem libera os campos; o servidor confere tudo de novo ao criar #}
+  <dialog class="ac-dlg ac-nova" data-dlg-nova aria-labelledby="dlg_nova_t" data-abrir="{{ pagina_os.os if pagina_os else '/os/chamados/acompanhamento/' }}"{% if pagina_os %} data-topo{% endif %}>
+    <form method="dialog" data-nova-form novalidate>
+    <h2 id="dlg_nova_t">Nova OS de acompanhamento</h2>
+    <p class="dica">Para o chamado que chegou por fora do sistema. A OS de origem é a OS do Fracttal em que a falha apareceu: sem ela, o chamado não nasce.</p>
+    <label class="os-campo"><span class="os-lbl">OS de origem</span>
+      <span class="ac-nova-os"><input data-nova-os inputmode="numeric" autocomplete="off" placeholder="Nº da OS no Fracttal" aria-describedby="nova_msg"><button type="button" class="btn btn-o" data-nova-conferir title="Lê a OS no Fracttal e diz se ela pode ser a origem do chamado">Conferir</button></span></label>
+    <div class="ac-nova-origem" data-nova-origem hidden></div>
+    <fieldset class="ac-nova-campos" data-nova-campos disabled hidden>
+      <label class="os-campo" data-nova-ativo-cel><span class="os-lbl">Ativo</span><select data-nova-ativo></select></label>
+      <label class="os-campo"><span class="os-lbl">Fornecedor</span><select data-nova-marca></select></label>
+      <div class="ac-nova-par">
+        <label class="os-campo"><span class="os-lbl">Data da falha</span><input type="datetime-local" data-nova-data></label>
+        <label class="os-campo"><span class="os-lbl">Chegou por</span><select data-nova-canal></select></label>
+      </div>
+      <label class="os-campo"><span class="os-lbl">O que foi pedido <small>opcional</small></span><textarea data-nova-pedido maxlength="500" rows="3" placeholder="Resumo da solicitação"></textarea></label>
+    </fieldset>
+    <div class="msg" id="nova_msg" data-msg-nova role="status" aria-live="polite"></div>
+    <div class="ac-dlg-acoes"><button type="button" class="btn btn-o" data-fechar>Cancelar</button><button type="submit" class="btn btn-g" data-nova-criar disabled>Criar OS</button></div>
+    </form>
   </dialog>
   {% if admin %}<dialog class="ac-dlg" data-dlg-equipe aria-labelledby="dlg_eq_t">
     <h2 id="dlg_eq_t">Equipe de chamados</h2>

@@ -466,6 +466,22 @@ html[data-tema="claro"]{--bg:var(--osc-pagina);--sf:var(--osc-cartao);--sf2:var(
 .ac-dlg .os-campo{display:grid;gap:6px;margin:14px 0 10px}
 .ac-dlg select{width:100%;padding:8px 10px;border:1px solid var(--ln2);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
 .ac-dlg-chk{display:flex;gap:9px;align-items:flex-start;font-size:13px;color:var(--tx);cursor:pointer}
+/* a Nova OS de acompanhamento (07/12/2026): a OS de origem com o Conferir, o resumo dela e os campos do chamado */
+.ac-nova{width:min(540px,calc(100vw - 32px))}
+.ac-nova [hidden]{display:none !important}       /* o .btn (inline-flex) venceria o hidden do "Criar OS" */
+.ac-nova input,.ac-nova textarea{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--ln2);border-radius:8px;
+  background:var(--bg);color:var(--tx);font:inherit}
+.ac-nova textarea{resize:vertical;min-height:64px}
+.ac-nova-os{display:flex;gap:8px}
+.ac-nova-os input{flex:1;min-width:0}
+.ac-nova-os .btn{flex:none}
+.ac-nova-origem{border:1px solid var(--ln2);border-left:3px solid var(--gr);border-radius:8px;padding:9px 12px;margin:2px 0 4px;
+  font-size:13px;line-height:1.5;color:var(--mu)}
+.ac-nova-origem b{color:var(--tx);font-weight:600}
+.ac-nova-campos{border:0;padding:0;margin:0;min-width:0}
+.ac-nova-campos .os-campo{margin:12px 0 0}
+.ac-nova-par{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media (max-width:560px){.ac-nova-par{grid-template-columns:1fr}.ac-nova{padding:16px}}
 
 /* editar e excluir a observação escrita na linha do tempo (29/10/2026) */
 .tl-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
