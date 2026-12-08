@@ -3676,9 +3676,15 @@ de ETM ainda aberta lá, na sessão do Fracttal da pessoa, fechando cada tarefa 
   termina em "Nada foi feito".
 - **Na tela:** o diálogo do Concluir mostra "Não dá para concluir ainda", a tarefa e o que falta (início, fim ou os dois),
   o botão "Registrar execução" de cada uma (o "Fazer a tarefa", com o Início e o Fim) e o Concluir desligado.
-- **O que não passa por ela:** a OS que o Nexus cria já concluída (a OS já realizada do Criar do zero, o serviço da zeladoria,
-  as retroativas) leva as datas na criação ou é administrativa; e o que se conclui fora do Nexus (o site do Fracttal) o
-  Nexus não alcança.
+- **A ronda de todas as conclusões** (no mesmo dia, Levi: "faça uma ronda geral em todas as formas que a gente tem de
+  conclusão de OS atualmente, no Nexus e no OS Creator, para que não seja possível concluir um OS sem nenhuma tarefa estar
+  feita"): também passam pela trava o Encerrar da OS de análise da Engenharia (`concluir_os_analise`, depois de lançar a
+  execução), a OS de chamado criada já concluída (`create_os_chamado`: sem o registro, fica aberta e o aviso diz por quê)
+  e o serviço da zeladoria (`servico_os`, que já nasce com as datas do terceiro). O `concluir_os` cru só é chamado depois
+  da trava (o próprio `concluir_os_checado`, a OS de análise e a aprovação da verificação de Garantias, logo depois da
+  conferência); o teste `test_nenhum_caminho_do_nexus_conclui_sem_a_trava` pega o caminho novo que pular a trava.
+- **O que fica de fora:** a OS já realizada (Criar do zero) nasce com o início e o fim declarados pela pessoa; e o que se
+  conclui fora do Nexus (o site do Fracttal e o aprovar em lote do site de gestão do App de Campo) o Nexus não alcança.
 - **Como provar:** `tests/test_oscreator_concluir_so_com_registro_07_12.py`.
 
 ## A OS pai do chamado é a de origem, e o ativo com chamado aberto não ganha outro (25/11/2026)

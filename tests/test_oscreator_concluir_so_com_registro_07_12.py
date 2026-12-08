@@ -86,3 +86,43 @@ def test_com_o_registro_completo_o_dialogo_e_o_de_sempre(monkeypatch):
     monkeypatch.setattr(api, "_rpc_call", Fracttal(tarefas, [_item(1, n, feito=True) for n in (1, 2)]).rpc)
     dlg = _dialogo(_card())
     assert "Não dá para concluir ainda" not in dlg and not re.search(r'data-conf="concluir" disabled', dlg)
+
+
+# ── a ronda de todas as conclusões (07/12/2026, Levi: "faça uma ronda geral em todas as formas que a gente tem de conclusão
+# de OS atualmente, no Nexus e no OS Creator, para que não seja possível concluir um OS sem nenhuma tarefa estar feita") ──
+def test_a_os_de_analise_da_engenharia_sem_registro_nao_fecha(monkeypatch):
+    monkeypatch.setattr(api, "_rpc_call", Fracttal([_tarefa(1)], []).rpc)
+    monkeypatch.setattr(api, "fechar_execucoes_abertas", lambda tid: {"ok": True})
+    monkeypatch.setattr(api, "marcar_em_execucao", lambda *a, **k: None)
+    fechou = []
+    monkeypatch.setattr(api, "concluir_os", lambda wid: fechou.append(wid) or {"ok": True})
+    r = api.concluir_os_analise(WID, 70001)
+    assert r["ok"] is False and "sem o registro de execução" in r["erro"] and fechou == []
+
+
+def test_a_os_de_chamado_criada_ja_concluida_passa_pela_trava(monkeypatch):
+    chamadas = []
+    monkeypatch.setattr(api, "concluir_os_checado",
+                        lambda wid: chamadas.append(wid) or {"ok": False, "msg": "A OS não pode ser concluída: x"})
+    import os_criar
+    fonte = open(os_criar.__file__, encoding="utf-8").read()
+    corpo = fonte.split("def create_os_chamado", 1)[1].split("\ndef ", 1)[0]
+    assert "api.concluir_os_checado(novo_wo)" in corpo and "api.concluir_os(novo_wo)" not in corpo
+
+
+def test_nenhum_caminho_do_nexus_conclui_sem_a_trava():
+    """O mapa da ronda: quem chama o `concluir_os` cru (sem a trava) é só a própria trava e os caminhos que conferem antes."""
+    import pathlib
+    import re as _re
+    raiz = pathlib.Path(__file__).resolve().parents[1] / "nexus"
+    crus = []
+    for p in raiz.rglob("*.py"):
+        txt = p.read_text(encoding="utf-8", errors="ignore")
+        for m in _re.finditer(r"(?<![\w.])(?:api|os_api)\.concluir_os\(", txt):
+            linha = txt.count("\n", 0, m.start()) + 1
+            crus.append(f"{p.relative_to(raiz).as_posix()}:{linha}")
+    # os_estado.concluir_os_checado (depois da trava), a OS de análise (depois da trava, no os_criar) e a aprovação da
+    # verificação de Garantias (logo depois do concluir_os_checado, que já conferiu)
+    permitidos = ("torres/oscreator/os_creator/os_estado.py", "torres/oscreator/os_creator/os_criar.py",
+                  "torres/oscreator/os_creator/os_web/rotas_acomp.py")
+    assert all(c.startswith(permitidos) for c in crus), crus

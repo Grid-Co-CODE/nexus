@@ -148,7 +148,7 @@ de engenharia para aplicar nos demais setores"). Desenho, decisões e o rascunho
   recusa), a data do evento na 2ª falha dos 30 dias (a que acendeu o sinal), a nota com o dia, a hora, quem assumiu (ou
   quem encaminhou para quem) e as falhas até ali, e a subtarefa "Diagnóstico". Encerrar (o fim com o diagnóstico) responde
   a subtarefa com o nome do diagnóstico, lança a execução das 8h do início às 18h do fim (nunca depois de agora) e CONCLUI
-  a OS, o que não volta: as regras do salvar são conferidas antes (`acompanhamento.conferir_encerrar`), e a OS que outra
+  a OS (pela trava de 07/12/2026: sem o início e o fim da tarefa no Fracttal, `concluir_os_analise` não fecha), o que não volta: as regras do salvar são conferidas antes (`acompanhamento.conferir_encerrar`), e a OS que outra
   tentativa já concluiu (`ERROR_WO_FINISHED`) segue para o Nexus; a sessão do Fracttal que cai no meio dá "a sessão
   venceu" (o `id_tarefa_da_os` do clone engole o erro, e o `encerrar` confere o `is_logged_in` antes de dizer que a OS não
   tem tarefa). **Conferido no Fracttal** (05/11/2026, OS 18591 de TESTE - PA, cancelada no fim): o Pegar cria a OS como

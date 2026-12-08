@@ -165,6 +165,11 @@ class FracttalComFotos(FracttalFalso):
         self.status = 3
         return {"ok": True}
 
+    def concluir_os_checado(self, wid):
+        # a conclusão com a trava do registro de execução (07/12/2026): a OS do serviço nasce com o início e o fim do
+        # terceiro, então passa
+        return self.concluir_os(wid)
+
 
 NOMES = ["item-03-quantos-modulos-ja-apresentavam-danos-foto-1.jpg",
          "item-03-quantos-modulos-ja-apresentavam-danos-foto-2.jpg",

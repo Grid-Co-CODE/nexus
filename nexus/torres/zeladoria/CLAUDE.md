@@ -343,7 +343,8 @@ Segurança · HSEQ tem programador próprio e não muda).
     nasce Em Verificação** (as datas e as respostas já vão), cada foto vai à SUBTAREFA da pergunta dela (Levi,
     07/12/2026: "se o anexo representar alguma pergunta específica, a gente deixa na subtarefa"), com o item no nome
     (`checklist.nome_na_os`; `POST /os/_nexus/servico/<S n>/fotos`, 3 por pedido, que a página repete), e depois da
-    última a OS é concluída e o status relido. Por quê: a OS concluída recusa foto na subtarefa ("ERROR WO FINISHED BY
+    última a OS é concluída (pela trava do OS Creator, `concluir_os_checado`, desde 07/12/2026: a OS do serviço já nasce
+    com o início e o fim do terceiro e passa; a que perdesse o registro não fecharia) e o status relido. Por quê: a OS concluída recusa foto na subtarefa ("ERROR WO FINISHED BY
     OTHER USER", a OS 21643), e a Em Verificação aceita e conclui com as respostas, o anexo e as datas do trabalho (a
     sonda da OS 21651). A OS já concluída (o serviço aprovado antes, ou concluída à mão) leva a foto aos anexos da OS.
     **A foto conferida sai do disco do Nexus** (Levi: "para a gente não ter o mesmo arquivo duas vezes"): só depois de

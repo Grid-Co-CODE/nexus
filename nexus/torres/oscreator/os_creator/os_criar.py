@@ -250,10 +250,11 @@ def create_os_chamado(parent_folio, id_responsible, resp_code="", resp_name="",
     concluida = False
     if concluir and novo_wo:
         try:
-            cr = api.concluir_os(novo_wo)
+            cr = api.concluir_os_checado(novo_wo)      # a trava do registro de execução (07/12/2026)
             concluida = not (isinstance(cr, dict) and cr.get("ok") is False)
             if not concluida:
-                aviso = ((aviso or "") + " OS criada, mas não consegui concluir.").strip()
+                motivo = (cr or {}).get("msg") if isinstance(cr, dict) else ""
+                aviso = ((aviso or "") + " OS criada, mas não concluída. " + (motivo or "")).strip()
         except FracttalError as e:
             aviso = ((aviso or "") + f" OS criada, mas não concluiu: {e}").strip()
     return {"ok": True, "folio": o.get("wo_folio"), "id_work_order": novo_wo,
@@ -962,6 +963,11 @@ def concluir_os_analise(id_work_order, id_work_order_task=None, observacao: str 
         api.marcar_em_execucao(id_work_order, False)
     except Exception:
         pass                               # a etiqueta é cosmética; o que importa é fechar a OS
+    # a trava do registro de execução (07/12/2026, a ronda de todas as conclusões: "para que não seja possível concluir um
+    # OS sem nenhuma tarefa estar feita"): a OS de análise que nunca teve o início e o fim não fecha
+    chk = api.checar_inicio_e_fim(id_work_order)
+    if not chk.get("ok"):
+        return {"ok": False, "erro": api.recusa_sem_registro(chk)}
     try:
         api.concluir_os(id_work_order)
     except Exception as exc:

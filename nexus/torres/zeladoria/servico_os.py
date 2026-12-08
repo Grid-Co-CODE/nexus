@@ -395,7 +395,11 @@ def fotos(codigo):
             levadas.append((i, j))
         fim["status"] = st
         if st in (1, 2) and not K.fotos_pendentes(S.do_codigo(g.estado["abas"], numero).get("checklist")):
-            os_api.concluir_os(w)
+            # a mesma trava do Concluir do OS Creator (07/12/2026: OS só fecha com o início e o fim da tarefa); a OS do
+            # serviço nasce com as datas do terceiro, então passa, e a que perdeu o registro não fecha calada
+            r = os_api.concluir_os_checado(w)
+            if isinstance(r, dict) and r.get("ok") is False:
+                raise _NaoFoi(f"As fotos estão na OS {o['os_fracttal']}, mas ela não foi concluída: {r.get('msg')}")
             fim["status"] = os_api.status_da_os(w)
             if fim["status"] != 3:
                 raise _NaoFoi(f"As fotos estão na OS {o['os_fracttal']}, mas o Fracttal não a concluiu. Tente de novo.")
