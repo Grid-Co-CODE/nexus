@@ -312,10 +312,14 @@ def test_a_tela_mostra_a_lista_e_os_dois_passos_sem_fracttal_e_sem_ligar_nada_so
     for col in ("Usina Supervisório", "Equipamento Supervisório", "Equipamento Parente", "Strings Ativas"):
         assert col in pagina
     assert "pedirAtivos" not in pagina and "Ativo no Fracttal" not in pagina
-    # as chaves da aba com motivo vêm primeiro, com o porquê, e nenhuma vem escolhida
-    sugeridas = html.split('label="Com motivo para esta usina"')[1].split("</optgroup>")[0]
-    assert "Brodowski 1 (90) — nome parecido" in sugeridas and " selected" not in sugeridas
-    assert "Fracttal" not in sugeridas
+    # as chaves da aba com motivo vêm primeiro, com o porquê, e nenhuma vem escolhida. Desde 08/12/2026 é o campo
+    # digitável (as opções no JSON da lista-sugestoes.js), não mais o <select> com o optgroup "Com motivo"
+    opcoes = [o["rotulo"] for o in json.loads(html.split('id="eq-chaves-aba">')[1].split("</script>")[0])]
+    sug = [o for o in opcoes if " · nome parecido (" in o]
+    assert opcoes[:len(sug)] == sug and any(o.startswith("Brodowski 1 (90) · nome parecido (") for o in sug)
+    assert 'value="' not in html.split('id="eq-chave"')[1].split(">")[0]
+    assert "<select" not in html.split('id="passo-chave"')[1].split("</details>")[0]
+    assert not any("Fracttal" in o for o in opcoes)
     assert "Nenhuma chave do supervisório ligada" in html
     dados = json.loads(html.split('id="eq-dados">')[1].split("</script>")[0])
     assert dados["usina_id"] == 1 and dados["kwp_usina"] == 1000.0 and dados["chaves"] == [] and dados["selo"]

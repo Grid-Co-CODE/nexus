@@ -296,6 +296,60 @@ def _painel(u: dict, est: dict, aba: dict, fr_nomes, fr_dono, nome_usina: dict, 
                            passe_url=url_for("torre_base.equipamentos_fontes_passe"))}
 
 
+def opcoes_chave(sugeridas: list, todas: list) -> list[dict]:
+    """As opções do campo "Ligar uma chave" (08/12/2026, Levi, com o print do <select> nativo: "falei que tudo o que
+    tivesse lista fosse digitável [...] aparece todo bugado e nem dá para digitar"): [{rotulo, chave, dono}], as com motivo
+    primeiro e depois todas as da aba (A–Z). O rótulo começa pela chave (é por ela que se digita); a já ligada a outra
+    usina vem com o dono escrito e o Ligar recusa na página (cadastro-equipamentos.js), como o <select> a desabilitava."""
+    out, vistas = [], set()
+    for x in sugeridas:
+        out.append({"rotulo": f"{x['chave']} · {x['porque']} ({x['inversores']} inv.)", "chave": x["chave"], "dono": ""})
+        vistas.add(x["chave"])
+    for x in todas:
+        if x["chave"] in vistas:
+            continue
+        aba = f" · {x['usina_aba']}" if x.get("usina_aba") and x["usina_aba"] != x["chave"] else ""
+        dono = f" · já ligada a {x['dono']}" if x.get("dono") else ""
+        out.append({"rotulo": f"{x['chave']}{aba} ({x['inversores']} inv.){dono}", "chave": x["chave"],
+                    "dono": x.get("dono") or ""})
+    return out
+
+
+def faltas_da_usina(x: dict, painel: dict, virada: dict, dp_erro: str = "") -> list[dict]:
+    """O que falta na usina aberta, em frases (08/12/2026, Levi: "gostaria que destacasse o que falta na tela, além dessas
+    barras do lado do nome"): [{texto, onde, tom}], `onde` = a âncora da seção que resolve (a faixa do alto leva até ela e
+    a seção ganha a cor). As três luzes da lista viram frase, mais o Fracttal e os temas do "Conferir no Nexus" desta
+    usina que pedem alguém (o "Nome antigo da chave" não pede ninguém: fica fora)."""
+    r, uid, out = x["resumo"], x["id"], []
+    fontes = painel.get("fontes") or []
+    if not dp_erro and not fontes:
+        out.append({"texto": "Nenhuma fonte de dados chega a esta usina", "onde": "fontes", "tom": "critico"})
+    for f in fontes:
+        if f.get("luz") in ("alerta", "critico"):
+            al = (f.get("alertas") or [{}])[0]
+            al = al.get("texto") if isinstance(al, dict) else str(al or "")
+            out.append({"texto": f"{f.get('fonte_nome') or f.get('fonte') or 'Fonte'}: {al or 'de-para incompleto'}",
+                        "onde": "fontes", "tom": f["luz"]})
+    if not x.get("fracttal"):
+        out.append({"texto": "Nenhum ativo do Fracttal ligado: as OS não chegam a esta usina", "onde": "passo-fracttal",
+                    "tom": "critico"})
+    if not r["chaves"]:
+        out.append({"texto": "Sem chave do supervisório", "onde": "passo-chave", "tom": "critico"})
+    if not r["inversores"]:
+        out.append({"texto": "Nenhum inversor na estrutura", "onde": "passo-estrutura",
+                    "tom": "critico" if r["chaves"] else "alerta"})
+    elif x.get("pot") in ("perto", "nao_fecha"):
+        reg, soma = x.get("kwp"), r.get("kwp_inversores")
+        conta = f" ({E._kw(soma)} nos inversores, {E._kw(reg)} no Registro mestre)" if reg and soma else ""
+        out.append({"texto": f"O kWp dos inversores não fecha com o Registro mestre{conta}", "onde": "passo-estrutura",
+                    "tom": "critico" if x["pot"] == "nao_fecha" else "alerta"})
+    for t in (virada or {}).get("temas") or []:
+        if t.get("quem") != NINGUEM and any(u.get("id") == uid for u in t.get("usinas") or []):
+            out.append({"texto": f"Conferir no Nexus: {t['nome']} (quem corrige: {t['quem']})", "onde": "eq-virada",
+                        "tom": "alerta"})
+    return out
+
+
 def _luz_equip(x: dict) -> str:
     """A luz do meio da lista: os equipamentos (o kWp dos inversores fecha com o Registro mestre?)."""
     r = x["resumo"]
@@ -371,6 +425,13 @@ def contexto(srv, cfg, args) -> dict:
         base, sessao = _banco()
         _virar_em_fundo(cfg, base, sessao, info, aba["chaves"], _meu_email())
     virada = _virada(est, aba, nome_usina, {u["id"]: u for u in usinas}, dp, CR.confirmadas())
+    if painel:
+        painel["opcoes_chave"] = opcoes_chave(painel["sugeridas"], painel["todas"])
+        painel["faltas"] = faltas_da_usina(aberta, painel, virada, dp.get("erro") or "")
+        painel["falta_em"] = {}
+        for f in painel["faltas"]:                        # a seção leva a pior cor do que falta nela
+            if painel["falta_em"].get(f["onde"]) != "critico":
+                painel["falta_em"][f["onde"]] = f["tom"]
     # o que a "Ligar pela aba Equipamentos" ligaria agora, e o que fica de fora com o motivo (13/10/2026)
     auto = E.proposta_pela_aba(aba["chaves"], L.ler(cfg), est, {u["id"] for u in usinas}) if not aba.get("erro") else \
         {"ligar": {}, "fora": [], "ja_ligadas": 0}

@@ -78,11 +78,34 @@
       if (abre) { var c = f.querySelector('input[type="text"]'); if (c) c.focus(); }
     });
   }
-  var novaChave = document.querySelector('.eq-chave-nova'), selChave = document.getElementById('eq-chave');
-  if (novaChave && selChave) {
-    novaChave.addEventListener('input', function () { if (novaChave.value.trim()) selChave.value = ''; });
-    selChave.addEventListener('change', function () { if (selChave.value) novaChave.value = ''; });
+  // a chave digitável de Chaves do supervisório (08/12/2026, Levi: "falei que tudo o que tivesse lista fosse digitável"):
+  // o texto escolhido na lista vira a chave no oculto; digitar a chave exata também vale; a nova só pela opção "Ligar a
+  // chave nova" (um erro de digitação não vira chave da usina); a ligada a outra usina, recusa aqui (o <select> a desabilitava)
+  var chaveCampo = document.getElementById('eq-chave'), chavesEl = document.getElementById('eq-chaves-aba');
+  if (chaveCampo && chavesEl && !chaveCampo.hasAttribute('data-ligado')) {
+    chaveCampo.setAttribute('data-ligado', '1');
+    var semC = function (t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+    var opsC = JSON.parse(chavesEl.textContent || '[]'), porRot = {}, porChave = {};
+    opsC.forEach(function (o) { porRot[o.rotulo] = o; porChave[semC(o.chave)] = o; });
+    chavesEl.textContent = JSON.stringify(opsC.map(function (o) { return o.rotulo; }));
+    var formC = chaveCampo.form, ocultoC = formC.querySelector('input[name="chave"]');
+    formC.addEventListener('submit', function (e) {
+      var v = chaveCampo.value.replace(/\s+/g, ' ').trim(), o = porRot[v] || porChave[semC(v)] || null;
+      var nova = !o && !!v && chaveCampo.getAttribute('data-novo-escolhido') === v;
+      var msg = !v ? 'Digite a chave do supervisório.'
+        : (o && o.dono) ? 'A chave “' + o.chave + '” já está ligada a ' + o.dono + ': desligue lá antes. Nada foi gravado.'
+        : (!o && !nova) ? 'Escolha uma chave da lista, ou a opção “Ligar a chave nova” para uma que não está na aba. Nada foi gravado.' : '';
+      if (msg) { e.preventDefault(); e.stopImmediatePropagation(); avisar(msg, false); return; }
+      ocultoC.value = o ? o.chave : v;
+    }, true);
   }
+  // o que falta (08/12/2026): o item do alto abre a seção recolhida (as Chaves, o Conferir no Nexus) antes de rolar até ela
+  document.addEventListener('click', function (e) {
+    if (!viva()) return;
+    var a = e.target.closest && e.target.closest('[data-eq-falta]');
+    var alvo = a && document.getElementById(a.getAttribute('data-eq-falta'));
+    for (var n = alvo; n; n = n.parentElement) { if (n.tagName === 'DETAILS') n.open = true; }
+  });
   if (!raiz || !dados) return;
 
   var D = JSON.parse(dados.textContent);

@@ -633,6 +633,29 @@ Essa é a regra."
     aparece com a leitura de hoje na mão: com `fonte_hoje_erro` (o Nexus não abre a API PV quando a usina não está na
     tabela do ciclo) TODO inversor vinha "não leu hoje", e isso não se sabe (`leuHoje` em `eq-ligacao.js`).
   Prova: os quatro testes do fim de `tests/test_base_metas_equipamentos_07_12.py`.
+- **A rodada de 08/12/2026** (Levi, com o print das Chaves do supervisório):
+  - **a chave digitável** ("falei que tudo o que tivesse lista fosse digitável / a poha do ligar a chave [...] aparece todo
+    bugado e nem dá para digitar"): o `<select>` nativo + "ou" + o campo da chave nova viraram UM campo
+    (`#eq-chave`, `lista-sugestoes.js`). As opções vêm de `telas_equipamentos.opcoes_chave` como `{rotulo, chave, dono}`
+    no JSON `#eq-chaves-aba`: as com motivo primeiro ("chave · nome parecido (N inv.)"), depois todas as da aba; o rótulo
+    COMEÇA pela chave (é por ela que se digita) e a já ligada a outra usina diz "· já ligada a X". O
+    `cadastro-equipamentos.js` troca o JSON pelos rótulos antes do `lista-sugestoes.js` rodar (o mesmo jeito do `#eq-fonte`)
+    e, no envio, põe a chave no oculto `chave`: rótulo escolhido ou a chave digitada inteira (sem acento/caixa) vale; a
+    já ligada recusa ("desligue lá antes", como o `<select>` a desabilitava); texto fora da lista só vale pela opção
+    "Ligar a chave nova “…” (não está na aba)" (`data-novo`), que é o antigo campo da chave nova. A rota `_chave` não mudou
+    (lê `chave_nova` ou `chave`);
+  - **o que falta, destacado** ("gostaria que destacasse o que falta na tela, além dessas barras do lado do nome"): a faixa
+    `.eq-faltas` logo abaixo do alto da usina aberta, "Faltam N coisas nesta usina", uma pílula por item
+    (`telas_equipamentos.faltas_da_usina` → `[{texto, onde, tom}]`): nenhuma fonte chegando (só com a leitura do De-para:
+    sem ela não se afirma), fonte com luz amarela/vermelha (o 1º alerta dela), sem ativo do Fracttal, sem chave, sem
+    inversor, kWp dos inversores que não fecha com o Registro mestre (com os dois números) e os temas do "Conferir no
+    Nexus" desta usina que pedem alguém (o `NINGUEM` fica fora). A pílula leva à seção (`#fontes`, `#passo-fracttal`,
+    `#passo-chave`, `#passo-estrutura`, `#eq-virada`) e abre o `<details>` recolhido no caminho; a seção com falta ganha a
+    borda da cor (`eq-secao-falta--critico|alerta`, por `painel.falta_em`) e as Chaves nascem abertas quando faltam. Sem
+    nada, "Nada falta nesta usina" em verde. Só vermelho/amarelo, sem emoji.
+  Prova: `tests/test_base_metas_equipamentos_08_12.py` (as duas funções, o template sem `<select>`, a faixa renderizada
+  na usina 2 da bancada). Os autouse `_sem_copias`/`_limpo` vão importados no teste que renderiza: sem eles, o livro
+  guardado por 1 min vazava para o `test_equipamentos_ligar_pela_aba.py` ("Ligar pela aba (3)" sumia).
 - **A usina abre embaixo SEM recarregar (30/11/2026**, Levi: "quando eu clico na usina [...] as pendências somem e
   recarrega a página inteira"): `static/cadastro-equipamentos-abrir.js` pega o clique nos links `data-eq-abrir` (a tabela
   por tema e a lista), pede a mesma página com a usina, troca só o `#usina-aberta` e os botões do alto (`#eq-acoes`), marca
