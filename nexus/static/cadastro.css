@@ -1126,7 +1126,7 @@ details.ace-mais>summary:focus-visible{outline:2px solid var(--foco);outline-off
 .eq-fr-linha+.eq-fr-linha{border-top:1px solid var(--linha)}
 .eq-fr-acoes{display:flex;align-items:center;gap:6px}
 .eq-fr-ligar{padding:0 16px 12px}
-@media (max-width:720px){
+@media (max-width:640px){
   .eq-fontes-corpo{grid-template-columns:minmax(0,1fr)}
   .eq-fontes-corpo .dpx-topo{grid-column:1;justify-content:flex-start}
   .eq-fr-linha{grid-template-columns:auto minmax(0,1fr);row-gap:6px}
