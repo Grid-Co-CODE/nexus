@@ -510,6 +510,9 @@ def publicar(config, portfolio: dict | None = None, *, sessao=None, agora=None, 
             rel["paradas"] = {"erro": type(e).__name__}
     if h == antes and not forcar:
         return dict(rel, pulou="as linhas não mudaram")
+    # a linha igual à do banco guarda o `calculado_em` dela (T.I., 07/12/2026: a hora nova em toda linha fazia o livro
+    # inteiro mudar a cada gravação, e a API guarda uma versão de cada linha que muda)
+    todas = livros.manter_hora(todas, banco, CAB, "kpi_id", "calculado_em")
     atu = [agora.isoformat(timespec="seconds"), len(todas), h, congeladas, COMO_LER]
     rel["gravado"] = livros.publicar(LIVRO, NOME_LIVRO, {ABA: (CAB, todas), "atualizacao": (CAB_ATUALIZACAO, [atu])},
                                      base=base, token=config["GRIDCO_SQL_TOKEN"], sessao=s)

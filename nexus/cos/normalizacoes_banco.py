@@ -290,6 +290,17 @@ def repartir(linhas, cab, idx) -> list:
     return out
 
 
+def ordem(registro) -> tuple:
+    """A ordem das linhas pelo NÚMERO do registro (o repartido, "123:CODIGO", fica junto do 123). Pelo texto, o registro
+    novo "1000" entrava entre o "100" e o "101" e empurrava todas as linhas de baixo uma posição: a API guarda a versão
+    de cada linha que muda, e mudava quase o livro inteiro a cada gravação (T.I., 07/12/2026)."""
+    t = str(registro or "")
+    try:
+        return (0, int(float(t.split(":")[0])), t)
+    except ValueError:
+        return (1, 0, t)
+
+
 def fato(itens, usinas) -> tuple[list, dict]:
     """(linhas, relatório). `usinas`: a aba `usinas` do cadastro. Ordenado pelo registro: o mesmo conteúdo dá a mesma
     gravação em qualquer máquina (regra 11)."""
@@ -297,7 +308,7 @@ def fato(itens, usinas) -> tuple[list, dict]:
     # a aberta (`abertas=sim`, 12/11/2026) não é normalização: vai para a aba das abertas, nunca para este grão
     linhas = sorted(repartir([linha(n, idx) for n in itens or ()
                               if isinstance(n, dict) and n.get("registro") and n.get("aberta") is not True], CAB, idx),
-                    key=lambda l: l[0])
+                    key=lambda l: ordem(l[0]))
     ligadas = sum(1 for l in linhas if l[5])
     sem = sorted({l[4] or "(sem código)" for l in linhas if not l[5]})
     return linhas, {"linhas": len(linhas), "ligadas": ligadas, "sem_usina": sem[:30]}
@@ -411,7 +422,7 @@ def abertas(fotografia: dict | None, ocorrencias, normalizacoes, usinas, abertas
             continue
         so_api += 1
         linhas.append(linha_aberta({}, {}, extra.get(reg, {}), idx, tipos, n))
-    linhas = sorted(repartir(linhas, CAB_ABERTA, idx), key=lambda l: l[0])
+    linhas = sorted(repartir(linhas, CAB_ABERTA, idx), key=lambda l: ordem(l[0]))
     de = Counter(l[8] or "sem" for l in linhas)
     return linhas, {"abertas": len(linhas), "abertas_ligadas": sum(1 for l in linhas if l[4]),
                     "abertas_ja_normalizadas": ja, "abertas_equipamentos_de": dict(de),
@@ -687,7 +698,7 @@ def publicar(config, sessao=None, *, agora=None, forcar=False, leitura=None, abe
         return dict(rel, recusou="a memória saiu vazia e o banco tem linhas: o livro fica como está")
     if pulou := gravou_ha_pouco():          # outra volta gravou enquanto esta fazia a conta
         return dict(rel, pulou=pulou)
-    todas = sorted(antes + linhas, key=lambda l: str(l[0]))
+    todas = sorted(antes + linhas, key=lambda l: ordem(l[0]))
     rel["antes_mantidas"] = len(antes)
     ab, ab_em, rel_ab = abertas_lidas or ler_abertas(config, leitura.dados.get("itens"), usinas, agora,
                                                      leitura.dados.get("abertas"))

@@ -36,6 +36,10 @@ from nexus.campo.equipe.deslocamentos import deslocamentos
 log = logging.getLogger(__name__)
 
 A_CADA_S = 300
+# os pontos do dia vão ao banco no máximo a cada PONTOS_A_CADA (07/12/2026, a T.I.: o livro do dia era regravado a cada
+# 6 a 9 min). Nada se perde entre uma ida e outra: o ponto já está no diário cifrado em disco quando chega, e é de lá que
+# o mapa mostra; o banco é a guarda. A virada do dia leva o de ontem na rodada seguinte, como antes.
+PONTOS_A_CADA = timedelta(minutes=30)
 _BRT = timezone(timedelta(hours=-3))
 
 
@@ -67,6 +71,7 @@ class Gravador:
         self._trava = threading.Lock()                  # uma rodada por vez
         self._pontos_gravados: dict[int, str] = {}      # data_id -> assinatura do conjunto da última gravação boa
         self._desloc_gravados: dict[int, str] = {}      # AAAAMM -> idem
+        self._pontos_em: datetime | None = None         # a última rodada que levou os pontos ao banco
 
     # ── o banco ──────────────────────────────────────────────────────────────────────────────────────────────────
     def _ler(self, livro: str, aba: str) -> list[dict]:
@@ -94,7 +99,7 @@ class Gravador:
     def rodada(self, agora: datetime) -> None:
         with self._trava, self._app.app_context():
             hoje = agora.astimezone(_BRT).date()
-            passos = (("pontos", lambda: self._pontos(hoje)),
+            passos = (("pontos", lambda: self._pontos_na_hora(hoje, agora)),
                       ("deslocamentos", lambda: self._deslocamentos(agora)),
                       ("aparelhos", self._aparelhos),
                       ("acessos", self._acessos),
@@ -108,6 +113,12 @@ class Gravador:
     def _poda(self, hoje: date, agora: datetime) -> None:
         self._srv.diario.apagar_velhos(hoje)
         self._srv.podar(agora)                  # o último ponto em memória também (a poda do diário já ficou marcada)
+
+    def _pontos_na_hora(self, hoje: date, agora: datetime) -> None:
+        if self._pontos_em is not None and timedelta(0) <= agora - self._pontos_em < PONTOS_A_CADA:
+            return
+        self._pontos(hoje)
+        self._pontos_em = agora
 
     def _pontos(self, hoje: date) -> None:
         for dia in (hoje, hoje - timedelta(days=1)):

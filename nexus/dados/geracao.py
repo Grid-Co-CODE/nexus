@@ -609,12 +609,16 @@ def livro_do_mes(data_id) -> str:
 
 
 def inversor_por_mes(fato_i: list) -> dict:
-    """{livro do mês: linhas do inversor × dia daquele mês}, na ordem das linhas."""
-    i_dia = CAB_INVERSOR_DIA.index("data_id")
+    """{livro do mês: linhas do inversor × dia daquele mês}, pelo dia, pela fonte, pela aba e pelo inversor. A ordem
+    das linhas seguia a das abas na listagem do banco, que muda quando o BD sobe (a aba trocada ganha id novo): o sha do
+    mês mudava sem nada novo, o mês fechado era regravado e a API via toda linha mudar (T.I., 07/12/2026, o
+    `nexus_geracao_inversor_2026_11` ainda ia ao banco em dezembro). O `geracao_id` desempata (ele já é estável)."""
+    i_dia, i_f, i_a, i_inv = (CAB_INVERSOR_DIA.index(c) for c in ("data_id", "fonte", "aba", "inversor"))
     out = defaultdict(list)
     for l in fato_i:
         out[livro_do_mes(l[i_dia])].append(l)
-    return dict(out)
+    return {m: sorted(ls, key=lambda l: (l[i_dia], str(l[i_f]), str(l[i_a]), str(l[i_inv]), str(l[0])))
+            for m, ls in out.items()}
 
 
 def sha_linhas(linhas: list) -> str:

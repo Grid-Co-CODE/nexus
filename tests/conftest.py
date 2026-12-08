@@ -30,6 +30,16 @@ def _sem_a_rede_do_fracttal(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _gravadas_esquecidas():
+    """A memória do `livros.publicar` (a aba igual à última gravação não vai de novo, 07/12/2026) é do processo: cada teste
+    começa sem ela, e a gravação de um teste não faz o seguinte pular uma aba."""
+    from nexus.dados import livros
+    livros.esquecer_gravadas()
+    yield
+    livros.esquecer_gravadas()
+
+
+@pytest.fixture(autouse=True)
 def _lacos_dos_chamados_desligados(monkeypatch):
     """Os dois laços dos chamados de garantia ligados no servidor em 08/11/2026 (a administrativa da Inspeção realizada, que
     o quadro do Acompanhamento dispara por trás, e a foto dos chamados em aberto) ficam desligados nos testes: o quadro aberto

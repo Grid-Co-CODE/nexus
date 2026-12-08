@@ -297,6 +297,25 @@ def _equipamentos(le: "_Leitor", cad: dict, dados_pcm, iso: str, maquina: str) -
     return vai, publicar_eq, rel_eq, (lambda c: equipamento.ligar(c, ix))
 
 
+def _em_ordem(cab, linhas: list, data: str, chave: str) -> list:
+    """As linhas do fato pelo dia e pela chave: a linha nova vai para o lugar dela e as outras não mudam de posição.
+    Na ordem do livro do App, que muda de uma leitura para outra, a API via quase toda linha mudar a cada gravação (ela
+    guarda uma versão de cada linha que muda; T.I., 07/12/2026). A aba sem as colunas (a de antes, lida do banco com
+    outro cabeçalho) fica como veio."""
+    cab = list(cab)
+    if data not in cab or chave not in cab:
+        return linhas
+    i_d, i_k = cab.index(data), cab.index(chave)
+
+    def k(l):
+        try:
+            d = int(float(l[i_d]))
+        except (TypeError, ValueError, IndexError):
+            d = 0
+        return d, str(l[i_k] if len(l) > i_k else "")
+    return sorted(linhas, key=k)
+
+
 def _fato_ou_anterior(le: "_Leitor", fato: str, aba: str, cab: list, montar_fato, q_antes: list, iso: str,
                       falhou: dict):
     """((cab, linhas), linha de qualidade) do fato desta hora; se ele falhar, a aba COMO ESTÁ no banco e a linha de
@@ -406,11 +425,13 @@ def montar(config, sessao, agora: datetime | None = None, *, ensaio: bool = Fals
     q_f = dict(zip(fatos.CAB_QUALIDADE, fatos.qualidade(
         "fechamento", ORIGEM_FECHAMENTOS[0], fato_f, fatos.CAB_FECHAMENTO, fech,
         le.atualizado.get(ORIGEM_FECHAMENTOS[0]), iso, hist=hist_q, extra={"equipamento_fora_da_dimensao": orfaos})))
-    fat = {"fato_fechamento": (fatos.CAB_FECHAMENTO, fato_f)}
+    fat = {"fato_fechamento": (fatos.CAB_FECHAMENTO, _em_ordem(fatos.CAB_FECHAMENTO, fato_f, "data_id", "fechamento_id"))}
     qs = [q_f]
-    for aba, t in (("fato_ronda", t_ronda), ("fato_pt", t_pt)):
+    for aba, t, d, k in (("fato_ronda", t_ronda, "data_id", "ronda_id"),
+                         ("fato_pt", t_pt, "data_id_criacao", "pt_linha_id")):
         if t is not None:                   # None = falhou e nunca foi gravado: a aba não existe, nada a apagar
-            fat[aba], q = t
+            (cab_t, lin_t), q = t
+            fat[aba] = (cab_t, _em_ordem(cab_t, lin_t, d, k))
             qs.append(q)
     encolheram = {}
     for q in qs:

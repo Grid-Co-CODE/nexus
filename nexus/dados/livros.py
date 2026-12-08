@@ -15,6 +15,8 @@ A trava não fica cega quando a listagem de livros falha (revisão final, 18/10/
 /api/workbooks, mas tem abas listadas, é recusado (antes ele era "criado" e trocado sem conferência); e, sem o
 `sheet_count` e sem nenhuma aba listada, também (só o 0 dito pelo banco, o livro criado e nunca gravado, segue).
 """
+import hashlib
+import json
 import threading
 import time
 
@@ -289,9 +291,91 @@ def existe(livro: str, *, base: str, token: str, sessao) -> bool:
     return any(w.get("key") == livro for w in r.json())
 
 
+# ── A aba que não mudou não vai de novo (07/12/2026) ────────────────────────────────────────────────────────────────
+# A API guarda uma versão de cada linha que muda, para sempre, e a T.I. (07/12/2026) mediu que o Nexus regravava abas
+# inteiras sem nada novo: o `nexus_fatos` e o `nexus_dimensoes` iam de hora em hora com as mesmas linhas. O `sync-xlsx`
+# com `replace` troca só as abas que estão no arquivo (provado em 07/12 com o `nexus_equipamentos`, eaf60f91), então a
+# aba igual à última que ESTE processo gravou fica fora do arquivo. "Igual" é provado, não suposto: o mesmo conteúdo
+# (sha do cabeçalho e das linhas, na ordem) E a aba do banco ainda é a que a nossa gravação criou (o mesmo id: outra
+# troca do livro cria aba nova) com o mesmo número de linhas. A aba pequena (até ABA_PEQUENA linhas: a `atualizacao`, a
+# `qualidade`) vai sempre: é ela que leva a hora da gravação e mantém o `updated_at` do livro andando, que vários laços
+# usam para saber quando foi a última volta.
+ABA_PEQUENA = 200
+_gravadas: dict = {}                   # (base, livro, aba) -> (sha, id da aba criada pela nossa gravação, linhas)
+_trava_gravadas = threading.Lock()
+
+
+def _sha_aba(cab, linhas) -> str:
+    h = hashlib.sha1()
+    h.update(json.dumps(list(cab), ensure_ascii=False, default=str).encode("utf-8"))
+    for l in linhas:
+        h.update(b"\x1e")
+        h.update(json.dumps(list(l), ensure_ascii=False, default=str, separators=(",", ":")).encode("utf-8"))
+    return h.hexdigest()
+
+
+def _iguais_ao_banco(livro: str, tabelas: dict, shas: dict, base: str, sessao) -> set:
+    """As abas grandes com o mesmo conteúdo da última gravação deste processo e que o banco ainda tem como ela criou."""
+    with _trava_gravadas:
+        candidatas = {a for a, s in shas.items() if len(tabelas[a][1]) > ABA_PEQUENA
+                      and (_gravadas.get((base, livro, a)) or (None,))[0] == s}
+        memo = {a: _gravadas[(base, livro, a)] for a in candidatas}
+    if not candidatas:
+        return set()
+    agora = {x["sheet_name"]: x for x in listagem(base, sessao, fresca=True) if x.get("workbook_key") == livro}
+    return {a for a in candidatas if a in agora and agora[a].get("id") == memo[a][1]
+            and _int(agora[a].get("row_count")) == memo[a][2]}
+
+
+def esquecer_gravadas() -> None:
+    """A próxima gravação manda todas as abas (os testes)."""
+    with _trava_gravadas:
+        _gravadas.clear()
+
+
+def manter_hora(novas: list, antigas, cab, chave: str, hora: str) -> list:
+    """As `novas` linhas com a `hora` (a coluna da hora do cálculo) de antes na linha que não mudou, pela `chave`. A hora
+    do cálculo numa linha igual à de antes não é mudança, e a API guardaria uma versão nova dela (T.I., 07/12/2026: o
+    `calculado_em` fazia toda linha do `nexus_kpi_usina_mes` e do `nexus_paradas` mudar a cada gravação). `antigas` vêm
+    do banco (dict, com o número às vezes como texto): a comparação é pelo valor (`_valor`)."""
+    cab = list(cab)
+    ic, ih = cab.index(chave), cab.index(hora)
+    antes = {}
+    for r in antigas or ():
+        lin = [r.get(c) for c in cab] if isinstance(r, dict) else list(r)
+        if len(lin) == len(cab) and _valor(lin[ic]) != "":
+            antes[_valor(lin[ic])] = lin
+    out = []
+    for l in novas:
+        a = antes.get(_valor(l[ic]))
+        if a is not None and _valor(a[ih]) != "" and all(
+                _valor(x) == _valor(y) for n, (x, y) in enumerate(zip(l, a)) if n != ih):
+            l = list(l)
+            l[ih] = a[ih]
+        out.append(l)
+    return out
+
+
+def _valor(v) -> str:
+    """O valor de uma célula para comparar a linha montada com a lida do banco: vazio é "", número é o float dele (5,
+    5.0 e "5" são iguais), o resto é o texto."""
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return str(int(v))
+    if isinstance(v, (int, float)):
+        return repr(float(v))
+    t = str(v).strip()
+    try:
+        return repr(float(t)) if t and t.lower() not in ("nan", "inf", "-inf", "infinity") else t
+    except ValueError:
+        return t
+
+
 def publicar(livro: str, nome: str, tabelas: dict, *, base: str, token: str, sessao) -> dict:
-    """Grava o livro inteiro e confere aba a aba. {aba: linhas}. Erro de gravação ou contagem diferente sobe; o livro
-    que só cresce é conferido antes (`GravacaoRecusada`, nada gravado)."""
+    """Grava o livro e confere aba a aba. {aba: linhas}. Erro de gravação ou contagem diferente sobe; o livro que só
+    cresce é conferido antes (`GravacaoRecusada`, nada gravado). A aba grande que não mudou desde a última gravação deste
+    processo fica fora do arquivo (ver ABA_PEQUENA) e volta conferida pela contagem que o banco tem."""
     h = {"Authorization": f"Bearer {token}"}
     r = sessao.get(f"{base}/api/workbooks", headers=h, timeout=60)
     r.raise_for_status()
@@ -304,15 +388,24 @@ def publicar(livro: str, nome: str, tabelas: dict, *, base: str, token: str, ses
                     timeout=60).raise_for_status()
     elif so:
         _conferir_antes(livro, w, tabelas, base, sessao, so)
+    shas = {a: _sha_aba(cab, linhas) for a, (cab, linhas) in tabelas.items()}
+    iguais = _iguais_ao_banco(livro, tabelas, shas, base, sessao) if w is not None else set()
+    vai = {a: t for a, t in tabelas.items() if a not in iguais}
+    conferido = {a: len(tabelas[a][1]) for a in iguais}
+    if not vai:
+        return conferido
     r = sessao.post(f"{base}/api/workbooks/{livro}/sync-xlsx", headers=h, params={"replace": "true"},
-                    files={"file": (f"{livro}.xlsx", xlsx_bytes(tabelas), MIME_XLSX)}, timeout=300)
+                    files={"file": (f"{livro}.xlsx", xlsx_bytes(vai), MIME_XLSX)}, timeout=300)
     r.raise_for_status()
     esquecer_listagem()                         # o sync-xlsx com replace cria as abas de novo, com id novo
     gravado = abas(base, sessao, livro, fresca=True)
-    conferido = {}
-    for aba, (_cab, linhas) in tabelas.items():
+    for aba, (_cab, linhas) in vai.items():
         n = len(_linhas(base, sessao, gravado[aba])) if aba in gravado else 0
         if n != len(linhas):
+            with _trava_gravadas:
+                _gravadas.pop((base, livro, aba), None)
             raise GravacaoErro(f"{livro}.{aba}: enviei {len(linhas)} linhas e o banco tem {n}")
         conferido[aba] = n
-    return conferido
+        with _trava_gravadas:
+            _gravadas[(base, livro, aba)] = (shas[aba], gravado[aba], n)
+    return {a: conferido[a] for a in tabelas}

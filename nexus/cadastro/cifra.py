@@ -80,6 +80,7 @@ class Cofre:
             raise CifraErro("NEXUS_CHAVE_CADASTRO precisa ter 32 bytes (gere com gerar_chave())")
         self._aead = AESGCM(_derivar(mestra, b"cifra/v1"))
         self._selo = _derivar(mestra, b"selo/v1")
+        self._nonce = _derivar(mestra, b"nonce-estavel/v1")
 
     @staticmethod
     def eh_cifrado(valor) -> bool:
@@ -87,6 +88,18 @@ class Cofre:
 
     def cifrar(self, texto: str, contexto: str) -> str:
         return cifrar_com(self._aead, texto, contexto)
+
+    def cifrar_estavel(self, texto: str, contexto: str) -> str:
+        """A mesma cifra para o mesmo texto no mesmo contexto: o nonce é o HMAC (chave própria) do contexto e do texto,
+        12 bytes. Para o livro trocado inteiro a cada gravação a partir do texto em claro (a Zeladoria e o SSO): com o
+        nonce sorteado, cada gravação recifrava toda célula, toda linha saía diferente e a API guardava uma versão nova
+        de cada uma (T.I., 07/12/2026: o `nexus_zeladoria_fracttal` mudava quase inteiro a cada envio). O nonce só se
+        repete com o mesmo texto e o mesmo contexto, e aí a cifra sai igual (nada de nonce repetido com outro texto, o
+        que quebraria o GCM). O que se revela: que a célula não mudou, o que o histórico da linha já mostra. Abre com o
+        `decifrar` de sempre (o formato é o mesmo)."""
+        nonce = hmac.new(self._nonce, contexto.encode("utf-8") + b"\x00" + texto.encode("utf-8"),
+                         hashlib.sha256).digest()[:12]
+        return PREFIXO + _b64e(nonce + self._aead.encrypt(nonce, texto.encode("utf-8"), contexto.encode("utf-8")))
 
     def decifrar(self, valor: str, contexto: str) -> str:
         return decifrar_com(self._aead, valor, contexto)

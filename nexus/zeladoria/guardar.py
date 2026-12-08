@@ -101,7 +101,7 @@ def para_aba(aba: str, colunas: list, linhas: list, cofre: Cofre, chave: str, *,
             if v is not None and coluna_cifrada(aba, c, tipos[c]):
                 texto = v if isinstance(v, str) else json.dumps(v)
                 ctx = f"{prefixo}/{aba}/-/{c}" if (c == chave and chave_cifrada) else _contexto(aba, k, c, prefixo)
-                v = cofre.cifrar(texto, ctx)
+                v = cofre.cifrar_estavel(texto, ctx)       # a célula igual sai igual (07/12/2026)
             saida[c] = _partes(v)
         prontas.append(saida)
     n_partes = {c: max([len(p[c]) for p in prontas] or [1]) for c in nomes}

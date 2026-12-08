@@ -23,12 +23,15 @@ análise. A coluna "Responsabilidade da Grid Co.?" da planilha (Não, Sim, Parci
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import unicodedata
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 
 from . import relatorio_conta as C
+
+log = logging.getLogger(__name__)
 
 FONTE_KPI = "relatorio de performance"
 LIGADA_POR = "relatorio de performance"
@@ -543,6 +546,13 @@ def publicar_paradas(base: str, token: str, sessao, linhas: list[list], agora: d
     antes = next((str(r.get("sha_linhas") or "") for r in livros.ler(base, sessao, LIVRO_PARADAS, "atualizacao")), "")
     if h == antes:
         return {"pulou": "as paradas não mudaram", "linhas": len(linhas)}
+    # a parada que não mudou guarda o `calculado_em` dela (T.I., 07/12/2026: a hora nova em toda linha fazia o retrato
+    # inteiro mudar a cada gravação; só a parada aberta, que anda com o relógio, muda de hora em hora)
+    try:
+        linhas = livros.manter_hora(linhas, livros.ler(base, sessao, LIVRO_PARADAS, ABA_PARADAS), CAB_PARADA,
+                                    "parada_id", "calculado_em")
+    except Exception as e:      # noqa: BLE001 — sem a leitura, a hora de agora em todas (como antes): o retrato não para
+        log.warning("paradas: o retrato do banco não foi lido para guardar a hora (%s)", type(e).__name__)
     atu = [agora.isoformat(timespec="seconds"), len(linhas), h, sum(1 for l in linhas if l[CAB_PARADA.index("em_analise")])]
     livros.publicar(LIVRO_PARADAS, NOME_LIVRO_PARADAS, {ABA_PARADAS: (CAB_PARADA, linhas), "atualizacao": (CAB_ATU, [atu])},
                     base=base, token=token, sessao=sessao)

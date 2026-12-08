@@ -48,7 +48,9 @@ def test_o_gravador_publica_so_o_dia_que_mudou(ambiente):
     g.rodada(AGORA + timedelta(minutes=5))              # nada novo: nenhuma gravação
     assert api.syncs == antes
     _ponto(srv, 7, 30, -23.001, -46.0)
-    g.rodada(AGORA + timedelta(minutes=10))
+    g.rodada(AGORA + timedelta(minutes=10))             # o ponto novo espera no diário: no máximo uma ida a cada 30 min
+    assert api.syncs == antes                           # (T.I., 07/12/2026: o livro do dia ia a cada 6 a 9 min)
+    g.rodada(AGORA + timedelta(minutes=30))
     assert api.syncs > antes
     assert len(api.linhas(livro_pontos(AGORA.date()), ABA_PONTOS)) == 2
 
