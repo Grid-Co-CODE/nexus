@@ -94,6 +94,7 @@
     h += "</tbody><tfoot><tr><th>Ano</th><td>" + tot("p50_mwh") + "</td><td>" + tot("p90_mwh") + "</td><td>" + tot("p75_mwh") + "</td><td></td><td></td><td></td></tr></tfoot>";
     $("mt-tabela").innerHTML = h;
     $("mt-tabela").classList.toggle("mt-editando", EDITAR);
+    $("mt-voltar").hidden = !U;
     $("mt-editar").hidden = EDITAR || !U;
     $("mt-cancelar").hidden = !EDITAR;
     $("mt-salvar").hidden = !EDITAR;
@@ -133,6 +134,19 @@
     if (nada) nada.hidden = !!lista.querySelector("[data-filtro-grupo]:not([hidden])");
   }
   $("mt-usina").addEventListener("input", filtrar);
+
+  // a volta à visão inicial (08/12/2026, Levi: "não consigo voltar à visão inicial com todos os clientes e UFVs"): abrir
+  // a usina escreve o nome dela no campo, e o campo filtra as listas de baixo; o Todas as usinas fecha a usina, limpa o
+  // campo (as listas voltam inteiras) e tira a usina do endereço (o recarregar não a reabre)
+  function voltar() {
+    if (EDITAR && META && mudados() && !window.confirm("Descartar o que mudou nesta meta?")) return;
+    U = null; PV = null; META = null; BASE = null; EDITAR = false;
+    $("mt-usina").value = ""; filtrar(); estado("");
+    $("mt-leitura").hidden = true; $("mt-voltar").hidden = true;
+    if (location.search && window.history && history.replaceState) history.replaceState(null, "", location.pathname);
+    $("mt-usina").focus();
+  }
+  $("mt-voltar").addEventListener("click", voltar);
 
   // ── editar, colar do Excel, cancelar ─────────────────────────────────────────────────────────────────────────────
   $("mt-editar").addEventListener("click", function () {

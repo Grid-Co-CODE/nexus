@@ -70,7 +70,9 @@ def test_meses_em_portugues_tambem():
 
 @pytest.mark.parametrize("texto, motivo", [
     ("um PDF qualquer, sem relatório", "não parece um relatório do PVsyst"),
-    (relatorio().replace("Balances and main results", "Outra tabela"), "Balances and main results"),
+    # sem o título E sem o cabeçalho das colunas (só sem o título, o cabeçalho acha a tabela: 08/12/2026)
+    (relatorio().replace("Balances and main results", "Outra tabela").replace("GlobHor DiffHor", "Outra coisa"),
+     "Balances and main results"),
     ("\n".join(l for l in relatorio().splitlines() if not l.startswith("December")), "11 mês(es)"),
 ])
 def test_recusa_o_que_nao_e_relatorio_ou_vem_pela_metade(texto, motivo):

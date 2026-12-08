@@ -43,6 +43,9 @@
   <div class="mt-topo">
     <div class="mt-quem"><p class="mt-sub" id="mt-sub"></p><ul class="mt-confere" id="mt-confere"></ul></div>
     <div class="mt-acoes">
+      {# a volta à visão inicial (08/12/2026, Levi: depois de clicar numa usina "não consigo voltar à visão inicial com
+         todos os clientes e UFVs"): fecha a usina e limpa o filtro que o nome dela pôs nas listas de baixo #}
+      <button type="button" class="gc-btn gc-btn--fantasma" id="mt-voltar" hidden><i class="ph ph-arrow-left" aria-hidden="true"></i> Todas as usinas</button>
       <button type="button" class="gc-btn gc-btn--contorno" id="mt-editar"><i class="ph ph-pencil-simple" aria-hidden="true"></i> Editar</button>
       <button type="button" class="gc-btn gc-btn--fantasma" id="mt-cancelar" hidden>Cancelar</button>
       <button type="button" class="gc-btn gc-btn--primario" id="mt-salvar" hidden><i class="ph ph-floppy-disk" aria-hidden="true"></i> Salvar</button>

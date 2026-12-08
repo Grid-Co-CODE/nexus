@@ -718,6 +718,14 @@ Levi, com as fotos da Rio do Peixe I e II, pediu sete coisas, e cada uma virou u
    ignorado), e a usina aberta tem:
    - **Fontes de dados.** O "Ligar uma fonte a esta usina" lista as linhas do de-para que não chegam em usina nenhuma
      (`fontes_livres`). A mais parecida com o nome da usina vem primeiro e, com nota de 0,6 ou mais, já escolhida.
+   - **A usina fora do tempo real** (08/12/2026, Levi, na Sapopema: "Nenhuma fonte de dados chega a esta usina [...] Não
+     achei nada intuitivo, porquê está aparecendo só três opções de fonte?"). A chave "Sapopema (39)" estava ligada e a API
+     PV tem a usina, mas a plataforma a deixava FORA do tempo real (a foto da migração de 11/10), e o de-para só lista o
+     tempo real. A plataforma manda `fora_do_tempo_real` no `/api/admin/de-para`; `telas_equipamentos.fora_do_tempo_real`
+     casa pelo nome igual a uma chave da usina (ou à exibição) ou parecido com a usina (0,75), e, sem fonte chegando, a
+     falta diz "“Sapopema (39)” está na Thopen · API PV, mas fora do tempo real da plataforma" e a seção leva a Base ›
+     Fontes do tempo real. Embaixo do Ligar, uma linha diz que a lista traz só as fontes que não chegam a usina nenhuma.
+     Plataforma sem a lista (versão velha): nada muda. Teste: `tests/test_base_equipamentos_fora_tempo_real_08_12.py`.
    - Ligar = a chave que a fonte usa vira chave desta usina (o mesmo POST `/equipamentos/chave`, com `chave_nova`).
    - Embaixo ficam os cartões das fontes que chegam (`_depara_painel.html`, por fetch), **sem o lápis e sem o "No
      cadastro"**: o cadastro está logo abaixo, e dois rascunhos da mesma usina na mesma página brigariam pelo selo.
@@ -1262,7 +1270,21 @@ mesmo dia ("metas das usinas tem que estar na parte de base"); `/t/performance/m
 - **Onde fica**: `<pasta de dados>/metas_pvsyst/metas.json` (`{"versao": 2, "metas": {"<usina_id>|<ano>": ...}}`) +
   `pdf/<sha>.pdf`. O 1º formato (por nome, das 01:40 à ida para a Base) é lido sem o Abrir e não se perde. NÃO é livro
   do banco (livro é para sempre: o formato espera a validação); a Sala de controle e o Gerencial seguem com a Info Mensal.
-- Prova: `tests/test_performance_metas_pvsyst_25_11.py` (Registro mestre e Info Mensal de mentira; o texto do PDF dublado).
+- **O PVsyst em outra língua** (08/12/2026, Levi, com o da Nova Ipixuna 1: "a seção chama Balanços e resultados
+  principais [...] tem que ser flexível para esses casos"). Os nomes das colunas (GlobHor … E_Grid) o PVsyst não traduz;
+  os títulos e rótulos, sim: o leitor aceita inglês, português, espanhol e francês (o título da tabela, "Projeto:",
+  "Potência sistema:", "Data da simulação:", "Índice de perf. PR", "Energia produzida (P50)", "Localização geográfica") e,
+  sem o título, acha a tabela pelo cabeçalho das colunas. O relatório em português escreve a energia do resumo em GWh com 2
+  casas e a simulada sem nenhuma ("7 GWh/ano"): vale o mais preciso entre a energia escrita e a produção específica × kWp
+  (`_meia_casa`). Ele traz também a "(Sim.)": a conferência diz se a soma dos meses bate com ela, e o P50 que não bate vem
+  com quanto (a Nova Ipixuna 1, lida nesta data: soma 6.524 MWh = simulada 6.521,6; P50 6.848,2, 5% acima; a meta usa a
+  simulação mês a mês como P50, a regra de 25/11). O projeto que cabe igual em duas usinas ("A0258 - NOVA IPIXUNA" na
+  Nova Ipixuna 1 e na 2) não escolhe: vale a usina aberta; o código do integrador ("A0258") sai do nome.
+- **Todas as usinas** (08/12/2026, Levi: depois de clicar numa usina "não consigo voltar à visão inicial com todos os
+  clientes e UFVs"): abrir a usina escreve o nome dela no campo, e o campo filtra as listas de baixo. O botão fecha a usina,
+  limpa o campo (as listas voltam inteiras) e tira a usina do endereço.
+- Prova: `tests/test_performance_metas_pvsyst_25_11.py` (Registro mestre e Info Mensal de mentira; o texto do PDF dublado) e
+  `tests/test_base_metas_pvsyst_pt_e_voltar_08_12.py` (o relatório em português e o metas.js num DOM de mentira no node).
 
 ## As listas montadas uma vez por versão (`telas._lista`, `cadastro/_lista_linhas.html`; 19/10/2026)
 

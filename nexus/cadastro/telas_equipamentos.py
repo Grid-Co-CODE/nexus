@@ -323,7 +323,10 @@ def faltas_da_usina(x: dict, painel: dict, virada: dict, dp_erro: str = "") -> l
     r, uid, out = x["resumo"], x["id"], []
     fontes = painel.get("fontes") or []
     if not dp_erro and not fontes:
-        out.append({"texto": "Nenhuma fonte de dados chega a esta usina", "onde": "fontes", "tom": "critico"})
+        fora = painel.get("fora_tr") or []
+        out.append({"texto": "Nenhuma fonte de dados chega a esta usina" + (
+            f": “{fora[0]['nome']}” está na {fora[0]['fonte']}, mas fora do tempo real da plataforma" if fora else ""),
+            "onde": "fontes", "tom": "critico"})
     for f in fontes:
         if f.get("luz") in ("alerta", "critico"):
             al = (f.get("alertas") or [{}])[0]
@@ -417,6 +420,7 @@ def contexto(srv, cfg, args) -> dict:
     if painel:
         painel["fontes"] = dp["por_usina"].get(aberta["id"], [])
         painel["fontes_livres"] = fontes_livres(dp["sem_usina"], aberta["nome"])
+        painel["fora_tr"] = fora_do_tempo_real(dp.get("fora"), painel["chaves"], aberta["nome"])
     aviso = session.pop(_CHAVE_AVISO, None)
     pode_gravar = bool(cfg.get("GRIDCO_SQL_TOKEN")) and not est.get("erro")
     # a virada (24/11/2026): abrir a tela confere em fundo as usinas que já podem valer pelo Nexus (nos testes, só com
@@ -837,6 +841,26 @@ def fontes_livres(sem_usina: list, nome_usina: str) -> list:
     out.sort(key=lambda f: (-f["nota"], E.norm(f["fonte"]), E.norm(f["chave"])))
     if out and out[0]["nota"] >= 0.6:
         out[0]["sugerida"] = True
+    return out
+
+
+def fora_do_tempo_real(fora: list, chaves: list, nome_usina: str) -> list:
+    """As usinas que uma fonte tem e a plataforma deixa FORA do tempo real, quando são esta (08/12/2026, Levi, na Sapopema:
+    "apareceu 'Nenhuma fonte de dados chega a esta usina' [...] porquê está aparecendo só três opções de fonte?"). A chave
+    "Sapopema (39)" estava ligada e a API PV tem a usina, mas a foto da migração de 11/10 a excluiu do tempo real: o de-para
+    só lista o que está no tempo real, e o "Ligar uma fonte" só as linhas dele sem usina no Nexus. Casa pelo nome igual a
+    uma chave ou ao nome de exibição dela; sem isso, pelo nome parecido com a usina (nota de 0,75 ou mais)."""
+    nomes = {E.norm(c.get(k)) for c in chaves or [] for k in ("usina_supervisorio", "usina_exibicao") if c.get(k)}
+    out = []
+    for f in fora or []:
+        nome = E.texto(f.get("nome")) or E.texto(f.get("chave"))
+        if not nome:
+            continue
+        if E.norm(nome) in nomes or _parecido(nome, nome_usina) >= 0.75:
+            quando = str(f.get("decidida_em") or "")[:10]
+            out.append({"fonte": f.get("fonte_nome") or f.get("fonte") or "", "nome": nome,
+                        "situacao": "nova" if f.get("situacao") == "nova" else "excluida",
+                        "desde": f"{quando[8:10]}/{quando[5:7]}/{quando[:4]}" if len(quando) == 10 else ""})
     return out
 
 

@@ -85,38 +85,80 @@ def texto_do_pdf(dados: bytes) -> str:
     return "\n".join((p.extract_text() or "") for p in r.pages)
 
 
-def _energia_anual(linhas: list[str]) -> dict:
-    """{"P50": kWh, "P90": kWh, ...} do bloco "System Production": os rótulos "Produced Energy (Pnn)", depois os números,
-    depois as unidades (o PVsyst escreve em colunas, e o texto sai assim). Só o 1º bloco: o 2º repete os rótulos com o
-    "Specific production"."""
-    out = {}
+# O relatório sai na língua de quem simulou (08/12/2026, Levi, com o PVsyst da Nova Ipixuna 1 em português: "a seção
+# chama Balanços e resultados principais [...] tem que ser flexível para esses casos"). Os nomes das colunas da tabela
+# (GlobHor … E_Grid) o PVsyst não traduz; os títulos e os rótulos, sim. Inglês, português, espanhol e francês:
+_TITULOS_TABELA = ("balances and main results", "balancos e resultados principais", "balances y resultados principales",
+                   "bilans et resultats principaux")
+_RX_ENERGIA = re.compile(r"\s*(?:Produced Energy|Energia produzida|Energ[ií]a producida|[EÉ]nergie produite)\s*"
+                         r"\((P\d\d|Sim\.?)\)", re.I)
+_RX_ESPECIFICA = re.compile(r"\s*(?:Specific production|Produ[cç][aã]o espec[ií]fica|Producci[oó]n espec[ií]fica|"
+                            r"Production sp[eé]cifique)\s*\((P\d\d|Sim\.?)\)", re.I)
+_ANO_UN = r"\s*/\s*(?:year|ano|a[nñ]o|an)\b"
+_RX_UN_ENERGIA = re.compile(r"\s*([kMG]?Wh)" + _ANO_UN, re.I)
+_RX_UN_ESPECIFICA = re.compile(r"\s*kWh\s*/\s*kWp" + _ANO_UN, re.I)
+
+
+def _bloco(linhas: list[str], rx, rx_un) -> list[tuple]:
+    """[(rótulo, número em texto, unidade)] do 1º bloco em coluna: os rótulos, depois os números, depois as unidades (o
+    PVsyst escreve em colunas, e o texto sai assim). Bloco torto (faltou número ou unidade): vazio."""
     for i, l in enumerate(linhas):
-        if not re.match(r"\s*Produced Energy \(P\d\d\)", l):
+        if not rx.match(l):
             continue
-        rot = []
-        j = i
-        while j < len(linhas) and re.match(r"\s*Produced Energy \(P\d\d\)", linhas[j]):
-            rot.append(re.search(r"\((P\d\d)\)", linhas[j]).group(1))
+        rot, j = [], i
+        while j < len(linhas) and rx.match(linhas[j]):
+            r = rx.match(linhas[j]).group(1)
+            rot.append("Sim" if r.lower().startswith("sim") else r.upper())
             j += 1
         nums = []
         while j < len(linhas) and len(nums) < len(rot) and _num(linhas[j]) is not None:
-            nums.append(_num(linhas[j]))
+            nums.append(linhas[j].strip())
             j += 1
         unis = []
-        while j < len(linhas) and len(unis) < len(rot) and re.match(r"\s*[kMG]?Wh/year", linhas[j]):
-            unis.append(linhas[j].strip().split("/")[0].lower())
+        while j < len(linhas) and len(unis) < len(rot) and rx_un.match(linhas[j]):
+            m = rx_un.match(linhas[j])
+            unis.append(m.group(1).lower() if m.groups() else "")
             j += 1
-        if len(nums) == len(rot) == len(unis):
-            out = {p: v * _FATOR_ENERGIA.get(u, 1.0) for p, v, u in zip(rot, nums, unis)}
-        break
-    return out
+        return list(zip(rot, nums, unis)) if len(nums) == len(rot) == len(unis) else []
+    return []
+
+
+def _meia_casa(texto: str) -> float:
+    """O arredondamento do número escrito: meia unidade da última casa ("6.85" ± 0,005; "6368454" ± 0,5)."""
+    s = str(texto).strip().replace(" ", "")
+    if "," in s and "." in s:                      # o mesmo critério do _num: o separador decimal é o último
+        sep = "," if s.rfind(",") > s.rfind(".") else "."
+    else:
+        sep = "," if "," in s else ("." if "." in s else "")
+    casas = len(s) - s.rfind(sep) - 1 if sep else 0
+    return 0.5 * 10 ** -casas
+
+
+def _energia_anual(linhas: list[str], kwp: float | None = None) -> dict:
+    """{"P50": kWh, "P90": kWh, "Sim": kWh, ...} do bloco "System Production". Dos dois jeitos que o relatório escreve, o
+    mais preciso: a energia ("Produced Energy (P50)") ou a produção específica × kWp ("Specific production (P50)"). O
+    relatório em português escreve a energia em GWh com 2 casas (a Nova Ipixuna 1: "6.85 GWh/ano", ± 5 MWh) e a
+    simulação com nenhuma ("7 GWh/ano"); a específica (2013 kWh/kWp × 3402 kWp) erra no máximo 1,7 MWh."""
+    out = {}
+    for rot, txt, un in _bloco(linhas, _RX_ENERGIA, _RX_UN_ENERGIA):
+        f = _FATOR_ENERGIA.get(un, 1.0)
+        out[rot] = (_num(txt) * f, _meia_casa(txt) * f)
+    if kwp:
+        for rot, txt, _un in _bloco(linhas, _RX_ESPECIFICA, _RX_UN_ESPECIFICA):
+            v, e = _num(txt) * kwp, _meia_casa(txt) * kwp
+            if rot not in out or e < out[rot][1]:
+                out[rot] = (v, e)
+    return {k: v for k, (v, _e) in out.items()}
 
 
 def _tabela(linhas: list[str]) -> tuple[list[dict], dict | None, dict]:
     """A "Balances and main results": ([12 meses], linha do ano, {coluna: unidade})."""
-    i = next((n for n, l in enumerate(linhas) if "Balances and main results" in l), None)
+    i = next((n for n, l in enumerate(linhas) if any(t in norm(l) for t in _TITULOS_TABELA)), None)
+    if i is None:           # o título noutra língua: o cabeçalho das colunas (GlobHor … E_Grid) não se traduz
+        i = next((n - 1 for n, l in enumerate(linhas) if {"E_Grid", "GlobHor"} <= set(l.split())), None)
     if i is None:
-        raise NaoEhPvsyst("não achei a tabela “Balances and main results” no relatório")
+        raise NaoEhPvsyst("não achei a tabela “Balances and main results” (“Balanços e resultados principais”) no "
+                          "relatório")
     cab = None
     for n in range(i + 1, min(i + 6, len(linhas))):
         partes = linhas[n].split()
@@ -159,28 +201,43 @@ def ler_texto(texto: str) -> dict:
     linhas = [l.rstrip() for l in texto.splitlines()]
 
     def acha(rx, grupo=1):
-        m = re.search(rx, texto)
+        m = re.search(rx, texto, re.I)
         return m.group(grupo).strip() if m else ""
     meses, ano, unidades = _tabela(linhas)
-    p = _energia_anual(linhas)
-    pr_ano = _num(acha(r"Perf(?:ormance|\.)\s*Ratio PR\s*([\d.,]+)\s*%")) if acha(r"Perf(?:ormance|\.)\s*Ratio PR\s*([\d.,]+)\s*%") else None
-    kwp = _num(acha(r"System power:\s*([\d.,]+)\s*kWp")) if acha(r"System power:\s*([\d.,]+)\s*kWp") else None
+    pr_txt = acha(r"(?:Perf(?:ormance|\.)\s*Ratio\s*\(?PR\)?|[ÍIí]ndice de perf(?:ormance|\.)\s*\(?PR\)?|"
+                  r"Coeficiente de rendimiento\s*\(?PR\)?|Indice de performance\s*\(?PR\)?)\s*([\d.,]+)\s*%")
+    pr_ano = _num(pr_txt) if pr_txt else None
+    kwp_txt = acha(r"(?:System power|Pot[eê]ncia (?:do )?sistema|Potencia (?:del )?sistema|Puissance (?:du )?syst[eè]me)"
+                   r"\s*:\s*([\d.,]+)\s*kWp")
+    kwp = _num(kwp_txt) if kwp_txt else None
+    p = _energia_anual(linhas, kwp)
     soma = sum(m["E_Grid"] for m in meses)
     conferencias = []
 
     def mwh(v):
         return f"{v / 1000:,.1f}".replace(",", "X").replace(".", ",").replace("X", ".") + " MWh"
+
+    def pct(v):
+        return f"{abs(v - soma) / soma * 100:.1f}".replace(".", ",") + ("% acima" if v > soma else "% abaixo")
     if ano and ano.get("E_Grid"):
         ok = abs(soma - ano["E_Grid"]) / ano["E_Grid"] <= TOLERANCIA_SOMA
         conferencias.append({"ok": ok, "texto": f"A soma dos 12 meses ({mwh(soma)}) "
                              f"{'bate' if ok else 'NÃO bate'} com a linha do ano ({mwh(ano['E_Grid'])})."})
+    if p.get("Sim"):
+        ok = abs(soma - p["Sim"]) / p["Sim"] <= TOLERANCIA_SOMA
+        conferencias.append({"ok": ok, "texto": f"A energia do ano {'bate' if ok else 'NÃO bate'} com a simulada do "
+                             f"resumo ({mwh(p['Sim'])})."})
     if p.get("P50"):
         ok = abs(soma - p["P50"]) / p["P50"] <= TOLERANCIA_SOMA
         conferencias.append({"ok": ok, "texto": f"A energia do ano {'bate' if ok else 'NÃO bate'} com o P50 do resumo "
-                             f"({mwh(p['P50'])})."})
-    return {"projeto": acha(r"Project:\s*(.+)"), "versao": acha(r"PVsyst V(\d+\.\d+(?:\.\d+)?)") or acha(r"Version (\d+\.\d+(?:\.\d+)?)"),
-            "simulado_em": acha(r"Simulation date:\s*(\d{2}/\d{2}/\d{2,4})"),
-            "local": acha(r"Geographical Site\s*\n(.+)"), "kwp": kwp, "pr_ano": pr_ano / 100 if pr_ano and pr_ano > 1.5 else pr_ano,
+                             f"({mwh(p['P50'])}{'' if ok else ', ' + pct(p['P50'])})."})
+    return {"projeto": acha(r"(?:Project|Projeto|Proyecto|Projet)\s*:\s*(.+)"),
+            "versao": acha(r"PVsyst V(\d+\.\d+(?:\.\d+)?)") or acha(r"(?:Version|Versão|Versión) (\d+\.\d+(?:\.\d+)?)"),
+            "simulado_em": acha(r"(?:Simulation date|Data da simula[cç][aã]o|Fecha de simulaci[oó]n|Date de simulation)"
+                                r"\s*:\s*(\d{2}/\d{2}/\d{2,4})"),
+            "local": acha(r"(?:Geographical Site|Localiza[cç][aã]o geogr[aá]fica|Sitio geogr[aá]fico|Site g[eé]ographique)"
+                          r"\s*\n(.+)"),
+            "kwp": kwp, "pr_ano": pr_ano / 100 if pr_ano and pr_ano > 1.5 else pr_ano,
             "energia_ano_kwh": p, "meses": meses, "ano": ano, "unidades": unidades, "conferencias": conferencias}
 
 
@@ -206,9 +263,10 @@ def sugerir_usina(lido: dict, nome_arquivo: str, usinas: list[str]) -> tuple[str
     """A usina da meta (os nomes do Registro mestre) mais parecida com o projeto e o nome do arquivo, e a nota (0 a 1).
     Abaixo de 0,6 a tela não escolhe: a pessoa escolhe."""
     def limpo(s):
-        return re.sub(r"\b(ufv|usina|anexo|vi|pvsyst|pdf)\b", " ", norm(s)).strip()
+        # sem o código do projeto do integrador ("A0258 - NOVA IPIXUNA", 08/12/2026)
+        return re.sub(r"\b(ufv|usina|anexo|vi|pvsyst|pdf|[a-z]\d{3,5})\b", " ", norm(s)).strip()
     alvos = [limpo(lido.get("projeto")), limpo(re.sub(r"\b[A-Z]{2}\d{3,4}\b", " ", nome_arquivo or ""))]
-    melhor, nota = "", 0.0
+    notas = {}
     for u in usinas:
         lu = limpo(u)
         for a in alvos:
@@ -217,8 +275,12 @@ def sugerir_usina(lido: dict, nome_arquivo: str, usinas: list[str]) -> tuple[str
             n = difflib.SequenceMatcher(None, a, lu).ratio()
             if lu == a or (lu and (lu in a or a in lu)):
                 n = max(n, 0.9 if lu == a else 0.8)
-            if n > nota:
-                melhor, nota = u, n
+            notas[u] = max(notas.get(u, 0.0), n)
+    ordem = sorted(notas.items(), key=lambda x: -x[1])
+    melhor, nota = ordem[0] if ordem else ("", 0.0)
+    # empate não escolhe (08/12/2026: o projeto "NOVA IPIXUNA" cabe igual na Nova Ipixuna 1 e na 2): vale a usina aberta
+    if len(ordem) > 1 and ordem[1][1] >= nota - 0.01:
+        return "", round(nota, 2)
     return (melhor, round(nota, 2)) if nota >= 0.6 else ("", round(nota, 2))
 
 

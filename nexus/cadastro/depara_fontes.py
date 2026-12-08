@@ -84,6 +84,7 @@ def ler_lista(cfg, forcar: bool = False) -> dict:
         if erro or not isinstance(j, dict):
             return {"fontes": [], "contagem": {}, "erro": erro or "resposta vazia", "lido_em": time.time()}
         return {"fontes": [f for f in j.get("fontes") or [] if isinstance(f, dict)], "contagem": j.get("contagem") or {},
+                "fora_do_tempo_real": [f for f in j.get("fora_do_tempo_real") or [] if isinstance(f, dict)],
                 "erro": "", "lido_em": time.time()}
     return _guardado("lista", ler, forcar)
 
@@ -246,4 +247,6 @@ def resumo(lista: dict, est: dict) -> dict:
             "pendentes": sum(1 for v in luzes.values() if v in ("alerta", "critico")),
             "linhas": len(linhas), "linhas_ok": sum(1 for x in linhas if x["luz"] == "ok"),
             "sem_par": sum(1 for x in linhas if x.get("sem_depara")),
-            "erro": lista.get("erro") or "", "lido_em": lista.get("lido_em")}
+            "erro": lista.get("erro") or "", "lido_em": lista.get("lido_em"),
+            # o que a fonte tem e a plataforma deixa fora do tempo real (08/12/2026, a Sapopema): não vem nas linhas
+            "fora": [f for f in lista.get("fora_do_tempo_real") or [] if isinstance(f, dict)]}

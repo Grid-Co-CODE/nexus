@@ -1115,6 +1115,10 @@ details.ace-mais>summary:focus-visible{outline:2px solid var(--foco);outline-off
 .eq-fontes-corpo .dpx-topo{grid-column:2;padding:0;justify-content:flex-end}
 .eq-fontes-corpo .dpx-cartoes,.eq-fontes-corpo>.eq-fracttal,.eq-fontes-corpo>.eq-fontes-toda{grid-column:1/-1}
 .eq-fontes-corpo .dpx-cartoes{padding:0;gap:8px}
+/* a usina fora do tempo real da plataforma (08/12/2026, a Sapopema): a faixa de alerta, um nível só de superfície */
+.eq-fora-tr{display:flex;gap:8px;align-items:flex-start;margin:0;padding:8px 12px;border-left:3px solid var(--alerta);background:var(--alerta-suave);font-size:12.5px;line-height:18px;color:var(--tinta)}
+.eq-fora-tr .ph{color:var(--alerta);font-size:16px;margin-top:1px}
+.eq-fontes-corpo>.eq-fonte-ligar .gc-ajuda{margin:6px 0 0}
 .eq-fontes-corpo .dpx-cartoes>.eq-vazio{padding:0}
 .eq-fontes-corpo .eq-form-linha{flex-wrap:nowrap}
 .eq-fontes-corpo .eq-campo-largo{flex:1 1 auto;width:auto;max-width:520px}

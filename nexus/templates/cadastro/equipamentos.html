@@ -225,6 +225,12 @@
     <section class="cad-secao eq-fontes{% if fe.fontes %} eq-secao-falta eq-secao-falta--{{ fe.fontes }}{% endif %}" id="fontes">
       <h2>Fontes de dados {% if painel.fontes %}<span class="cad-chip cad-chip--operacao">{{ painel.fontes|length }} chega{{ 'm' if painel.fontes|length > 1 }}</span>{% elif not dp.erro %}<span class="cad-chip cad-chip--alerta">nenhuma chega</span>{% endif %}</h2>
       <div class="eq-corpo eq-fontes-corpo">
+        {# a usina que a fonte tem e a plataforma deixa fora do tempo real (08/12/2026, Levi, na Sapopema: "porquê está
+           aparecendo só três opções de fonte?"): o Ligar daqui não resolve, o que resolve é incluir em Fontes do tempo real #}
+        {% if not dp.erro and not painel.fontes %}{% for f in painel.fora_tr or [] %}
+        <p class="eq-fora-tr eq-fontes-toda"><i class="ph ph-plug" aria-hidden="true"></i>
+          <span><b>{{ f.fonte }}</b> tem “{{ f.nome }}”, mas a plataforma {{ 'ainda não decidiu se ela entra no' if f.situacao == 'nova' else 'deixou essa usina fora do' }} tempo real{% if f.desde and f.situacao != 'nova' %} (desde {{ f.desde }}){% endif %}. Por isso ela não aparece em “Ligar uma fonte”: inclua a usina em <a href="{{ '/t/base/fontes-tempo-real'|na_raiz }}">Base › Fontes do tempo real</a> e ela chega aqui no próximo ciclo.</span></p>
+        {% endfor %}{% endif %}
         {% if dp.erro %}<p class="eq-vazio eq-fontes-toda">Sem leitura do de-para da plataforma: {{ dp.erro }}.</p>
         {% elif painel.fontes_livres %}
         {# a fonte digitável (07/12/2026, Levi: "Em escolha a fonte, quero que seja digitável para filtrar, TUDO O QUE TEM
@@ -243,6 +249,8 @@
           </div>
           {# as fontes [{fonte, chave, ...}]: o cadastro-equipamentos.js troca pelos textos "fonte · chave" da lista #}
           <script type="application/json" id="eq-fontes-livres">{{ painel.fontes_livres|tojson }}</script>
+          {# por que a lista é curta (08/12/2026, Levi: "Não achei nada intuitivo") #}
+          <p class="gc-ajuda">A lista traz só as {{ painel.fontes_livres|length }} usina{{ 's' if painel.fontes_livres|length != 1 }} das fontes do tempo real que ainda não chega{{ 'm' if painel.fontes_livres|length != 1 }} a usina nenhuma do Nexus. A que já chega a outra usina, ou que está fora do tempo real da plataforma, não aparece aqui.</p>
         </form>
         {% endif %}
         {% if painel.fontes %}{% include "cadastro/_depara_painel.html" %}{% endif %}
