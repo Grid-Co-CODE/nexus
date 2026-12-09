@@ -6,9 +6,9 @@
 | Clima e risco | foi para a Usinas 360° em 24/11/2026 (`/t/campo/clima`, `torres/campo/clima_tela.py`; Levi: "clima e risco vai para usinas 360"); `/t/performance/clima/...` responde 308 (`mapa_tela.py`) | `nexus/performance/clima/` (a regra fica aqui) |
 | Quadro da equipe (04/11/2026) | o Quadro da equipe da Engenharia clonado para a Performance (Levi: "clone o quadro de equipe da engenharia para o time de performance com as pessoas da performance"; "tira do BASE > ACESSOS > PESSOAS E SETORES"): supercards por pessoa, a faixa de números e o kanban das OS do Fracttal, o mesmo template. A mesma leitura que não some do quadro da Engenharia (10/11/2026: cada pessoa à parte, a última leitura no disco em `quadro_equipe_performance.json.gz`). **A equipe é o setor Performance** de Base → Acessos → Pessoas e setores (a última decisão de cada pessoa, livro `nexus_setores`), pelo id do Fracttal guardado na decisão (sem casar nome; homônimo fora); pessoa do setor que o Fracttal não tem sai em "Não achei no Fracttal: id N". **O clique abre a página da OS da Engenharia** (09/11/2026, Levi: "quando clico na parte de performance não abre a tela personalizada"; até então era o card do OS Creator), `/t/engenharia/equipe/os/<nº>?de=performance`: a página é do chat da Engenharia e não é copiada, para herdar o que ela ganhar (o editar o início e o fim da atividade, o anexo). O `?de=performance` diz de onde a pessoa veio; a volta para este quadro e a passagem do setor Performance pelo portão da página são da Engenharia. **Os Parâmetros** (09/11/2026, Levi: "no estilo de filtros do OS Creator, suspenso porém ao salvar o parâmetro deixa filtrado fixo mesmo que carregue ou reinicie"): depois da busca, o painel suspenso do modelo A do Histórico com Responsável e Etiqueta (listas com busca) e o Salvar; o salvo fica no localStorage do navegador (`kb_parametros_<area>`, um por quadro), some o supercard de quem ficou fora e aparece como etiqueta com × embaixo da barra. A faixa de números do topo segue sendo a da equipe toda. Vale nos dois quadros (o template é um só). **O pulso** da OS aberta parada há mais de 7 dias conta só o Fracttal (a mexida nas tarefas e a criação): a Performance não tem livro de OS. Do setor Performance (`do_setor`): quem é dele vê sem marcar em Acessos. Estado próprio (a cópia de 5 min, o "pronto antes de abrir" de 2 h e a leitura 330 s depois de subir, no `instalar` da Engenharia), separado do quadro da Engenharia | `nexus/performance/quadro_equipe.py` (a leitura, reusa `nexus/engenharia/os_equipe.py`), a rota `equipe()` no `__init__.py` daqui (os supercards e a faixa são os da torre Engenharia), o template `engenharia/equipe.html` com `area="performance"`. Prova: `python -m pytest -q tests/test_performance_quadro_equipe.py` (a rota calcula o pulso com `datetime.now`; o teste para esse relógio em AGORA, senão quebra quando as OS do teste passam dos 7 dias, como em 09/11/2026) |
 | Mapa de risco | saiu em 24/11/2026 (Levi: "Mapa de risco pode tirar. Já está tudo lá na parte de mapa de equipe"): `/t/performance/clima/mapa` leva ao Mapa de equipe com as usinas e o clima (`/t/campo/equipe?ver=usinas&clima=1`); a tela, o modo TV, os `_mapa_*.html` e o `clima-mapa.js/.css` foram apagados | o modelo `nexus/performance/clima/mapa.py` segue (o Mapa de equipe o usa) |
-| ETMs (24/11/2026; em casos desde 03/12/2026) | os casos das estações meteorológicas: um por usina, para sempre, com ciclos, no Quadro do PCM (Sugerido, Aberto, Em tratamento, Em conferência, Resolvido) e na Lista, com a gaveta do caso; a aba Satélite; e a aba Análise, a planilha de análise de ETM da Engenharia (seções "ETMs › Satélite", "ETMs › Análise" e "ETMs › Casos", abaixo) | o livro `nexus_etm_casos`, a cópia do Fracttal (as OS de ETM e as filhas, em disco) e, na linha do tempo, o `nexus_engenharia_etm` (as marcações de antes), o `nexus_engenharia_os` e o `nexus_performance_etm` (os comentários) |
+| ETMs (24/11/2026; em casos desde 03/12/2026; aba da Validação de dados desde 09/12/2026) | os casos das estações meteorológicas: um por usina, para sempre, com ciclos, no Quadro do PCM (Sugerido, Aberto, Em tratamento, Em conferência, Resolvido) e na Lista, com a gaveta do caso; a aba Satélite; e a aba Análise, a planilha de análise de ETM da Engenharia (seções "ETMs › Satélite", "ETMs › Análise" e "ETMs › Casos", abaixo) | o livro `nexus_etm_casos`, a cópia do Fracttal (as OS de ETM e as filhas, em disco) e, na linha do tempo, o `nexus_engenharia_etm` (as marcações de antes), o `nexus_engenharia_os` e o `nexus_performance_etm` (os comentários) |
 
-| Coletas | desde 11/11/2026: o Conversor Grid Co. do backoffice (o .exe) dentro do Nexus: Arquivos, Resultado e Furos de coleta. O BD vem do banco com o mapa de fórmulas que a coleta sobe (livro `bd_formulas`); sem ele, o BD em Excel solto junto. A saída é a planilha para colar, nada vai ao BD. Desde 16/11/2026 tem a sub-aba **Furos de coleta** (`/coletas/furos-de-coleta`): o relatório R01 da analista calculado pelo Nexus (banco + COS), com a validação de todos no servidor | `coletas_tela.py` e `furos_tela.py` (rotas), `performance/coletas_furos.html` com `static/coletas-furos.js` (a aba dos furos), `performance/coletas.html` (a casca com o "!") e `performance/coletas_app.html` (GERADO da tela do .exe por `ferramentas/portar_tela_conversor.py`), `nexus/static/coletas/furos.js` (gerado): leia `nexus/performance/coletas/CLAUDE.md` |
+| Coletas (aba da Validação de dados desde 09/12/2026) | desde 11/11/2026: o Conversor Grid Co. do backoffice (o .exe) dentro do Nexus: Arquivos, Resultado e Furos de coleta. O BD vem do banco com o mapa de fórmulas que a coleta sobe (livro `bd_formulas`); sem ele, o BD em Excel solto junto. A saída é a planilha para colar, nada vai ao BD. Desde 16/11/2026 tem a sub-aba **Furos de coleta** (`/coletas/furos-de-coleta`): o relatório R01 da analista calculado pelo Nexus (banco + COS), com a validação de todos no servidor | `coletas_tela.py` e `furos_tela.py` (rotas), `performance/coletas_furos.html` com `static/coletas-furos.js` (a aba dos furos), `performance/coletas.html` (a casca com o "!") e `performance/coletas_app.html` (GERADO da tela do .exe por `ferramentas/portar_tela_conversor.py`), `nexus/static/coletas/furos.js` (gerado): leia `nexus/performance/coletas/CLAUDE.md` |
 
 A regra mora em `nexus/performance/`; aqui ficam as rotas e os templates. As molduras seguem o padrão do OS Creator (`.conteudo--moldura`), com as classes `.porta-*` no `nexus.css` (as `.ponte-*` saíram com a reserva do Tempo real em 03/12/2026). Os ids das telas que já existiam não mudaram (viraram endereço e favorito); Acompanhamento COS (torre COS) e Chaves das fontes (torre Base, só admin) usam a mesma moldura. A moldura em si (o passe, o iframe e o `porta.js`) fica em `_porta.html` desde 14/10/2026, porque também entra na coluna da direita da Central de emissão (`relatorios/moldura.html`); e `registrar_molduras(..., abas=...)` põe abas acima dela, a da plataforma e páginas do Nexus ao lado (Chaves das fontes → Fontes da Performance | Nexus).
 
@@ -159,6 +159,26 @@ Nasceu aqui às 01:40 de 25/11/2026 e foi para a Base no mesmo dia (Levi: "metas
 base [...] Na performance a gente vai focar na performance em si"). `/t/performance/metas...` responde 308 para
 `/t/base/metas...` (`metas_mudou`, no fim do `__init__`). A seção mora em `nexus/cadastro/CLAUDE.md`.
 
+## Validação de dados (09/12/2026): a Coletas e as ETMs num item só
+
+Levi, 09/12/2026: "eu quero unir ETMs e coletas e montar um chamado validação de dados". Um item no menu da Performance
+(`Tela("validacao")`, no lugar das ETMs), com uma barra de cinco abas: **Conversor · Furos de coleta | Casos de ETM ·
+Satélite · Análise de ETM** (`templates/performance/_validacao_abas.html`, a lista em `validacao_tela.ABAS`). As páginas
+têm o mesmo título ("Validação de dados", com o "!" da aba aberta).
+
+- **As marcas não mudaram.** "coletas" e "etm" seguem telas de Base → Acessos, com os mesmos endereços (`/t/performance/
+  coletas...`, `/t/performance/etm...`) e as mesmas marcas; viraram `dentro_de="validacao"` (sem item próprio). Quem tem
+  uma vê o item e SÓ as abas dela (`abas_validacao()`); o item leva à 1ª aba que a pessoa abre (`/t/performance/validacao`).
+  Ninguém ganhou nem perdeu aba.
+- **De dentro da de dentro:** o Recoleta é `dentro_de="coletas"`, que é de dentro da Validação. Por isso o
+  `setor_telas.com_as_de_fora`, o `moldura.url_no_menu` e o `montar_menu` (`filhas` e `prefixos`) sobem até a de fora de
+  todas; o item acende também nas sub-rotas (`/t/performance/etm/satelite`).
+- **As tabelas se copiam e se baixam** (Levi, no mesmo pedido: "quero que essas tabelas sejam exportáveis para Excel [...]
+  Ou que dê para selecionar e já copiar para colar logo, que nem é na parte de coletas"): `static/tabela-copiavel.js` (o
+  componente está no DESIGN.md) nas tabelas da Satélite, da Análise e da Lista dos Casos; o Excel é montado no servidor
+  (`POST /t/performance/validacao/planilha`, `nexus/performance/tabela_xlsx.py`, openpyxl; nada fica no servidor).
+- Prova: `tests/test_validacao_de_dados_09_12.py`.
+
 ## ETMs › Satélite (02/12/2026): quais usinas recebem irradiação de satélite no BD
 
 Levi, 02/12/2026: "na parte de performance ETM, quero conseguir ter o controle das usinas que vão receber esses dados de
@@ -179,6 +199,12 @@ preenche o GHI do SARAH-3 e do INPE; a tela só decide quem recebe e como.
   limiares fixos, tirar não apaga o gravado, quem mexe = Performance + administrador (`_quem_pode_etm`).
 - **Sem o livro vale a SEMENTE** (as 10 usinas de 02/12, a mesma lista fixa do coletor); a 1ª decisão grava a semente junto
   (origem `semente`), para o histórico começar nela. A tela diz "Lista inicial de 02/12/2026, ainda não gravada".
+- **A página (rodada de 09/12/2026, com três prints do Levi):** em cima a consulta (Ver o satélite de uma usina); embaixo,
+  recolhida, a lista "Usinas que recebem satélite" com o Pôr uma usina; os textos de explicação (para que serve, a regra,
+  os modos, a lista inicial) foram todos para o "!" ao lado do título; as tabelas centralizadas, cabeçalho e células; o
+  Pôr e o Mudar com as listas do Nexus (o menu da lista abre DENTRO da janela modal: `lista-sugestoes.js`). O **Histórico
+  das decisões saiu da tela** ("fodase esse histórico sinceramente. eu pedi pra guardar?"); o livro segue guardando cada
+  decisão, que é como o coletor sabe o que vale em cada dia.
 - **Último dia no BD**: `estado.json`, por trás, lê a aba de cada usina no banco (cópia de 10 min): no modo `colunas`, o
   último dia com a coluna de satélite; no `ipoa`, o último com IPOA DEF (o banco não guarda o amarelo).
 - Prova: `tests/test_performance_etm_satelite_02_12.py`.
@@ -191,8 +217,9 @@ hora** (a chave em Base › Chaves) e o histórico começa em **01/10/2026**. Se
 leitura); a conta em `nexus/performance/satelite_consulta.py`, a rota `consulta.json` no `etm_satelite_tela.py`.
 
 - **Quais usinas**: as em operação com coordenada no Brasil, a mesma lista do Clima e risco (`clima.usinas.do_app`). A
-  página recebe só id, nome e cliente; a coordenada fica no servidor (teste `_sem_coordenada`). Filtro digitável (datalist),
-  De e Até sem valor inicial; busca sozinha quando os três estão preenchidos.
+  página recebe só id, nome e cliente; a coordenada fica no servidor (teste `_sem_coordenada`). Filtro digitável (a lista
+  do Nexus, `lista-sugestoes.js`; o datalist do navegador saiu em 09/12/2026), De e Até sem valor inicial. Desde 09/12/2026
+  busca **no Pesquisar** (ou Enter), com a barra de carregamento e os segundos; antes buscava sozinha com os três campos.
 - **As três fontes, em paralelo, cada uma falha por si** (a tela diz qual e mostra as outras): SARAH-3 (Open-Meteo, horário
   → dia, só o dia publicado inteiro, ~2 dias de atraso), INPE (o binário diário GOES-19, 2 bytes do pixel por dia, cópia em
   disco em `NEXUS_DADOS/satelite/inpe_pixels.json`, só do que não muda mais) e a ETM (IPOA e GHI CRUS das abas que o de-para
@@ -200,7 +227,9 @@ leitura); a conta em `nexus/performance/satelite_consulta.py`, a rota `consulta.
 - **Dia preenchido pelo satélite**: na usina da lista no modo `ipoa`, o IPOA igual ao SARAH-3 ou ao INPE a partir do
   "desde" sai como "satélite", nunca como ETM.
 - **Na frente**: a média por dia de cada fonte (com quantos dias ela tem) e o SARAH-3 contra o GHI da ETM nos dias com os
-  dois; o gráfico (um eixo, kWh/m²/dia; a ETM com a cor do Clima e risco, `--serie-etm`); o dia a dia fechado.
+  dois; o gráfico (um eixo, kWh/m²/dia); o dia a dia fechado. As cores (Levi, 09/12/2026): POA (o IPOA da ETM) linha
+  sólida laranja (`--severo-cheio`), GHI da ETM linha sólida azul (`--info-cheio`), SARAH-3 e INPE tracejados vermelhos
+  (`--critico`), o do INPE com o traço mais curto para as duas não se confundirem.
 - **Saída do servidor**: `satellite-api.open-meteo.com` (ou o `customer-` com a chave) e `ftp.cptec.inpe.br` (DEPLOY.md,
   seção 0) já estavam abertas: no ar em 02/12/2026, a Marialva 1 em nov/2026 veio com 30 de 30 dias nas duas fontes, iguais
   valor a valor às colunas de satélite gravadas no BD (diferença 0,000). Servidor novo sem elas: as duas saem "fora: sem
@@ -215,6 +244,16 @@ que serve:** a pessoa sobe ou cola a série de uma ETM e a tela diz sozinha se a
 congelados, negativos, fora da faixa, POA abaixo do GHI) e quanto ela somou por dia. Antes isso era colar colunas numa
 planilha de 33 MB com fórmulas. Terceira aba das ETMs (Casos | Satélite | Análise), quem tem a tela "etm" vê e usa.
 
+- **Os formatos (09/12/2026, Levi: "Na parte de análise pega todos os formatos de UFV? até os que estão na parte de
+  coletas de performance? [...] inclua no portifólio"):** lê todo arquivo de ETM que o Conversor (aba Conversor) lê: o
+  datalogger e o supervisório da Apolo, o datalogger e o supervisório da Polaris, o logging SR05, o 8057 da PE II (o POA é
+  o `GHI_2.Inclinado`; as colunas `.Total` são acumulado e não entram), o EMI da Huawei (`#Time` com o `#` no cabeçalho,
+  da mais nova para a mais velha; o POA é o "Total irradi."), em .csv, .txt, **.xlsx, .xls, .zip e .tar.gz** (as partes
+  do mesmo cabeçalho viram um arquivo só; cabeçalhos diferentes pedem um por vez). O sensor que vem **só acumulado e zera
+  à meia-noite** (o supervisório da Apolo, cujo "Wh/m²" é J/m²) ganha a coluna "<sensor> calculado" (a diferença entre
+  leituras do mesmo dia, a unidade pelo total do dia), com o aviso. O **relatório de um valor por dia** (a "Irradiação
+  diária" da Sal, o Relatório da instalação do portal) não é série: a tela diz que ele vai ao BD pelo Conversor. Prova:
+  `tests/test_performance_etm_analise_formatos_09_12.py`.
 - **Onde:** a leitura e as contas em `nexus/performance/etm/analise.py` (puro: sem Flask, sem rede, sem livro); as duas
   rotas em `etm_analise_tela.py`; o template `templates/performance/etm_analise.html`; o JS `nexus/static/etm-analise.js`
   (só desenha e reenvia); o CSS próprio `nexus/static/etm_analise.css` (o resto é o da Satélite, as classes `sat-*`, e a

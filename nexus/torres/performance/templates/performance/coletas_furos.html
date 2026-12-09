@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_explica.html" import explica, termo %}
-{% block titulo %}Furos de coleta{% endblock %}
+{% block titulo %}Furos de coleta · Validação de dados{% endblock %}
 {# Furos de coleta (16/11/2026): o relatório R01 da analista calculado pelo Nexus, do banco e do COS, com a validação de todos
    no mesmo lugar (Levi: "upgradae para a parte de coleta da performance no nexus"; e, sobre o desenho: "Pega o estilo do
    Nexus [...] deixar fácil para novos usuários entenderem melhor [...] melhor espaçamento, título, leitura em F").
@@ -9,8 +9,8 @@
    static/coletas-furos.js; a regra mora em nexus/performance/coletas/ (CLAUDE.md de lá). #}
 {% block conteudo %}
 <link rel="stylesheet" href="{{ url_for('static', filename='coletas-furos.css') }}">
-<p class="gc-eyebrow">{{ torre.nome }} · {{ tela.nome }}</p>
-<div class="gc-titulo-explica"><h1 class="titulo-pagina">Furos de coleta</h1>
+<p class="gc-eyebrow">{{ torre.nome }}</p>
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">Validação de dados</h1>
 {% call explica('Entenda esta tela', termos=True) %}
   {{ termo('Para que serve') }}<dd>Mostra, usina por usina, os dias sem dado de geração, de IPOA ou de GHI no BD_Performance
     ou no BD_Thopen (a troca no alto escolhe qual), para a equipe coletar o que falta ou dizer por que falta.</dd>
@@ -47,10 +47,7 @@
     ou GHI.</dd>
 {% endcall %}</div>
 <p class="lead">Onde falta dado nos BDs até ontem, o que uma parada do COS já explica e o que a equipe já validou.</p>
-<nav class="gc-subabas" aria-label="{{ tela.nome }}">
-  <a href="{{ url_for('torre_performance.coletas') }}">Conversor</a>
-  <a href="{{ url_for('torre_performance.coletas_furos_tela') }}" aria-current="page">Furos de coleta</a>
-</nav>
+{% include "performance/_validacao_abas.html" %}
 
 <div id="fr-avisos" class="fr-avisos"></div>
 <p class="fr-carregando mudo" id="fr-carregando">Lendo os furos…</p>

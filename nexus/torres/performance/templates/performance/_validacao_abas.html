@@ -1,0 +1,11 @@
+{# A barra das abas da Validação de dados (09/12/2026, Levi: "eu quero unir ETMs e coletas e montar um chamado validação de
+   dados"): as da Coletas e as das ETMs numa barra só, um fio entre os dois grupos. Só as que a pessoa abre (a marca de
+   cada tela em Base → Acessos, como antes): `abas_validacao()` em validacao_tela.py. #}
+<nav class="gc-subabas val-abas" aria-label="Validação de dados">
+{%- set ns = namespace(grupo=None) %}
+{%- for a in abas_validacao() %}
+  {%- if ns.grupo and a.grupo != ns.grupo %}<span class="val-abas-fio" aria-hidden="true"></span>{% endif %}
+  {%- set ns.grupo = a.grupo %}
+  <a href="{{ a.url|na_raiz }}"{% if a.atual %} aria-current="page"{% endif %}>{{ a.nome }}</a>
+{%- endfor %}
+</nav>

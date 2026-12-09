@@ -1,5 +1,9 @@
 # CLAUDE.md — Coletas (Performance > Coletas)
 
+**Desde 09/12/2026 a tela é aba da Validação de dados** (Performance › Validação de dados › Conversor e Furos de coleta,
+ao lado das abas das ETMs; Levi: "eu quero unir ETMs e coletas e montar um chamado validação de dados"). Endereços, rotas e
+a marca "coletas" de Base → Acessos não mudaram: ver a seção "Validação de dados" de `nexus/torres/performance/CLAUDE.md`.
+
 O Conversor Grid Co. (o .exe do backoffice) dentro do Nexus (Levi, 11/11/2026: "Quero uma aba na performance do nexus de
 controle de coleta! monte com base no .exe"; antes: "faz a mesma coisa que faz nas coletas só que lá no nexus, ficaria mais
 fácil para todo mundo, e leria direto do PG!"). A pessoa solta os relatórios de portal, SCADA ou datalogger; a tela

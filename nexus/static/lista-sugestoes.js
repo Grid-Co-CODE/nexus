@@ -132,7 +132,14 @@
     marcar(-1);
     posicionar();
   }
-  function abrir(c) { campo = c; desenhar(); }
+  // o campo dentro de um <dialog> aberto (o Pôr uma usina das ETMs › Satélite, 09/12/2026): a janela fica numa camada por
+  // cima da página, e a lista presa ao <body> abria por trás dela. A lista vai para dentro da janela enquanto ela usa
+  function abrir(c) {
+    campo = c;
+    var dono = (c.closest && c.closest("dialog")) || document.body;
+    if (menu.parentNode !== dono) dono.appendChild(menu);
+    desenhar();
+  }
 
   function ligar(c) {
     if (c.__listaLigada) return;

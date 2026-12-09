@@ -411,7 +411,7 @@ CHAVES = {
     # grátis, só para uso não comercial. O INPE não tem chave (o binário é público)
     "NEXUS_SATELITE_OPENMETEO_CHAVE": {
         "nome": "ETMs: satélite SARAH-3 (chave da API comercial do Open-Meteo)",
-        "para": "a consulta de satélite por usina e período em Performance › ETMs › Satélite pelo plano comercial do "
+        "para": "a consulta de satélite por usina e período em Performance › Validação de dados › Satélite pelo plano comercial do "
                 "Open-Meteo; sem ela, a consulta vai pelo endereço grátis (uso não comercial). O INPE não precisa de chave",
         "arquivo": "",
         "dica": "a chave (API key) do plano comercial em open-meteo.com; o servidor precisa de saída para "

@@ -81,7 +81,8 @@
     var n = L.linhas === 1 ? "1 leitura" : num(L.linhas, 0) + " leituras";
     var quando = a.slice(0, 10) === b.slice(0, 10) ? " em " + curtoBR(a, false)
       : " de " + curtoBR(a, ano) + " a " + curtoBR(b, ano);
-    var como = [L.formato === "longo" ? "formato do SCADA (um sensor por linha)" : "",
+    var como = [L.origem || "",
+                L.formato === "longo" ? "formato do SCADA (um sensor por linha)" : "",
                 L.separador ? "colunas separadas por " + L.separador : "",
                 L.decimal ? "decimal com " + L.decimal : ""].filter(Boolean).join("; ");
     return {nome: j.arquivo || "Texto colado", usina: j.usina || "", texto: n + quando,
@@ -97,6 +98,8 @@
       out.push({nivel: "alerta", linhas: L.ignoradas, mais: L.ignoradas_total - L.ignoradas.length,
                 texto: L.ignoradas_total > 1 ? num(L.ignoradas_total, 0) + " linhas não deram para ler e ficaram fora."
                                              : "1 linha não deu para ler e ficou fora."});
+    // o que a leitura fez e a pessoa precisa saber (09/12/2026: a coluna calculada do acumulado do supervisório)
+    (L.notas || []).forEach(function (t) { out.push({nivel: "info", texto: t}); });
     if (L.fora_de_ordem)
       out.push({nivel: "info", texto: "O arquivo não estava em ordem de horário: as leituras foram postas em ordem."});
     if (L.repetidas)
@@ -165,7 +168,7 @@
       return {arquivo: f};
     }
     var t = $("ea-texto").value;
-    if (!t.trim()) throw new Error("Cole o texto da ETM ou escolha um arquivo .csv ou .txt.");
+    if (!t.trim()) throw new Error("Cole o texto da ETM ou escolha o arquivo da estação.");
     return {texto: t};
   }
 

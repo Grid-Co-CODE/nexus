@@ -37,12 +37,21 @@ TORRE = Torre(
         Tela("sala-de-controle", "Sala de controle",
              "O que está em falha agora, o que ninguém está acompanhando e o que apareceu de novo?",
              "Plataforma de Performance: o tempo real por fonte e as falhas do mês"),
+        # Validação de dados (09/12/2026, Levi: "eu quero unir ETMs e coletas e montar um chamado validação de dados"): o
+        # item do menu, no lugar das ETMs, com as abas da Coletas e das ETMs (validacao_tela.py). As duas seguem telas de
+        # Base → Acessos (`dentro_de`), com os endereços e as marcas de antes; quem tem uma vê o item
+        Tela("validacao", "Validação de dados",
+             "O dado que vai para os BDs está completo e confere: o que falta coletar, o que converter e se as estações "
+             "meteorológicas medem direito?",
+             "as telas Coletas e ETMs (as abas delas)",
+             do_setor=SID.PERFORMANCE),
         # as ETMs (24/11/2026, Levi: "a parte de ETM agora vem para performance"): a tela que era da Engenharia, com as
-        # OS das estações meteorológicas; do setor Performance (quem age nelas). As rotas em etm_tela.py
+        # OS das estações meteorológicas; do setor Performance (quem age nelas). As rotas em etm_tela.py. Desde 09/12/2026,
+        # abas da Validação de dados (sem item próprio no menu)
         Tela("etm", "ETMs",
              "Quais estações meteorológicas têm OS aberta, com quem e há quanto tempo?",
              "OS de ETM do Fracttal (cópia em disco, relida por trás) e as marcações da Performance (banco)",
-             do_setor=SID.PERFORMANCE),
+             dentro_de="validacao", do_setor=SID.PERFORMANCE),
         Tela("gerencial", "Visão gerencial",
              "O mês fecha dentro da meta de PR e geração?",
              "Plataforma de Performance (BD_Performance e BD_Thopen)"),
@@ -76,10 +85,12 @@ TORRE = Torre(
         # Coletas (11/11/2026, Levi: "Quero uma aba na performance do nexus de controle de coleta! monte com base no .exe"):
         # o Conversor Grid Co. do backoffice dentro do Nexus, com o BD lido do banco e o mapa de fórmulas que a coleta sobe
         # (nexus/performance/coletas/CLAUDE.md); a saída segue sendo a planilha para colar, nada vai ao BD por aqui
+        # Desde 09/12/2026, abas da Validação de dados (sem item próprio no menu)
         Tela("coletas", "Coletas",
              "O que este relatório de portal, SCADA ou datalogger traz que ainda falta no BD, e onde colar?",
              "os arquivos que a pessoa solta; BD_Performance e BD_Thopen do banco (com o mapa de fórmulas da coleta) ou "
-             "o Excel solto junto; os furos de coleta calculados do banco e das paradas do COS"),
+             "o Excel solto junto; os furos de coleta calculados do banco e das paradas do COS",
+             dentro_de="validacao"),
         # A recoleta pela fonte (17/11/2026, Levi no chat da Coleta: "quero formas de coletar os dados novamente pelas
         # nossas fontes de dados e gerar uma planilha para colar nos BDs"; aqui: "pode!"): mora dentro da Coletas, mas é
         # uma permissão à parte porque busca na fonte e gasta cota paga (a da API PV é dividida com a coleta da noite).
@@ -141,6 +152,7 @@ from . import limitacoes_tela  # noqa: E402,F401
 from . import etm_tela  # noqa: E402,F401
 from . import etm_satelite_tela  # noqa: E402,F401  (a aba Satélite das ETMs, 02/12/2026)
 from . import etm_analise_tela  # noqa: E402,F401  (a aba Análise das ETMs, a planilha da Engenharia, 04/12/2026)
+from . import validacao_tela  # noqa: E402,F401  (a Validação de dados: Coletas e ETMs num item só, 09/12/2026)
 
 
 # ── Quadro da equipe (04/11/2026) ───────────────────────────────────────────────────────────────────────────────────

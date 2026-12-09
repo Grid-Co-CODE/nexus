@@ -95,6 +95,9 @@ def test_a_performance_ve_os_tres_relatorios_sem_marcar_nada(app, setores):
                                                           "performance/equipe", "campo/equipe",
                                                           "performance/coletas/recoleta", "performance/limitacoes",
                                                           "performance/etm",
+                                                          # a Validação de dados (09/12/2026): o item das abas da
+                                                          # Coletas e das ETMs
+                                                          "performance/validacao",
                                                           # Metas e equipamentos (e a aba Metas) da Base, do setor
                                                           # Performance desde 25/11/2026 (as Metas vieram da Performance)
                                                           "base/equipamentos", "base/metas"}

@@ -56,7 +56,10 @@ def test_cada_cartao_leva_a_primeira_tela_pronta_ou_diz_em_construcao(extra):
         primeira = next((f"/t/{t.id}/{s.id}" for s in t.telas if f"/t/{t.id}/{s.id}" in prontas), None)
         if primeira:
             assert (tag, href) == ("a", primeira), t.id
-            assert cli.get(href).status_code == 200 and "Em construção" not in cli.get(href).get_data(as_text=True)
+            # seguindo o redirecionamento: o item que leva à 1ª aba da pessoa (a Validação de dados da Performance,
+            # 09/12/2026, vai ao Conversor) termina numa tela pronta
+            r = cli.get(href, follow_redirects=True)
+            assert r.status_code == 200 and "Em construção" not in r.get_data(as_text=True)
         else:
             # sem link enganoso: o cartão não é link e diz por quê
             assert tag == "div" and href is None and "Em construção" in texto, t.id

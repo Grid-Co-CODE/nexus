@@ -131,7 +131,9 @@ def test_tela_tem_os_ids_que_o_script_dos_filtros_espera(tela, cliente):
     for arq in ("pcm.css", "etm.css", "pcm-quadro-filtros.js", "lista-sugestoes.js", "etm-casos.js"):
         assert arq in html, arq
     # as abas Casos e Satélite, o segmentado e o Apontar
-    assert re.search(r'<nav class="gc-subabas"[^>]*><a href="[^"]*/t/performance/etm" aria-current="page">Casos</a>', html)
+    # desde 09/12/2026 as abas são as da Validação de dados (a Coletas e as ETMs numa barra só, com o mesmo título)
+    assert re.search(r'<nav class="gc-subabas val-abas"[^>]*>.*?<a href="[^"]*/t/performance/etm" aria-current="page">Casos de ETM</a>',
+                     html, re.S)
     assert '/t/performance/etm/satelite">Satélite</a>' in html
     assert 'id="bt-apontar"' in html and "Apontar problema" in html
 

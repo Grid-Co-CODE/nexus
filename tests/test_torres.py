@@ -31,6 +31,13 @@ def test_toda_tela_responde_logado(logado):
                 # (a aba de outra tela leva a ela com o ?aba=: o Mapa base nas Chaves das fontes, 28/11/2026)
                 assert resp.headers["Location"].split("?")[0].endswith(f"/t/{torre.id}/{tela.dentro_de}"), (torre.id, tela.id)
                 continue
+            if resp.status_code == 302 and any(f.dentro_de == tela.id for f in torre.telas):
+                # o item que é só a porta das abas (a Validação de dados, 09/12/2026): leva a uma tela de dentro dele, e
+                # ela responde
+                destino = resp.headers["Location"].split("?")[0]
+                assert any(destino.endswith(f"/t/{torre.id}/{f.id}") for f in torre.telas if f.dentro_de == tela.id), tela.id
+                assert logado.get(destino).status_code == 200, (torre.id, tela.id)
+                continue
             assert resp.status_code == 200, (torre.id, tela.id)
             assert tela.nome in resp.get_data(as_text=True)
 
@@ -57,7 +64,8 @@ def test_menu_so_com_as_telas_do_setor():
     torres = descobrir_torres()
     menu = montar_menu(torres, None, liberadas={"pcm/quadro", "cos/mesa", "performance/etm"})
     assert [m["id"] for m in menu] == ["cos", "pcm", "performance"]
-    assert [[s["id"] for s in m["telas"]] for m in menu] == [["mesa"], ["quadro"], ["etm"]]
+    # as ETMs são aba da Validação de dados desde 09/12/2026: quem tem só elas vê o item da Validação
+    assert [[s["id"] for s in m["telas"]] for m in menu] == [["mesa"], ["quadro"], ["validacao"]]
     assert montar_menu(torres, None, liberadas=set()) == []
     assert len(montar_menu(torres, None, liberadas=None)) == len(torres)
 

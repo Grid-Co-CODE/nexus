@@ -59,6 +59,13 @@ def telas_com_conteudo(app) -> frozenset[str]:
     return frozenset(prontas)
 
 
+def descendentes_de(t: Torre, pai: str) -> list:
+    """As telas de dentro de `pai`, e as de dentro delas (09/12/2026, a Validação de dados: o Recoleta é de dentro da
+    Coletas, que é de dentro da Validação)."""
+    filhas = [f for f in t.telas if f.dentro_de == pai]
+    return filhas + [n for f in filhas for n in descendentes_de(t, f.id)]
+
+
 def montar_menu(torres: list[Torre], torre_atual: str | None, prontas: frozenset[str] = frozenset(),
                 liberadas: set[str] | None = None, cliente: bool = False) -> list[dict]:
     """As torres na ordem do catálogo, só com as telas que o setor da pessoa vê (`liberadas`, chaves `torre/tela`; None =
@@ -74,19 +81,32 @@ def montar_menu(torres: list[Torre], torre_atual: str | None, prontas: frozenset
     def ve(t, s):
         return (cliente or not s.so_do_cliente) and (liberadas is None or f"{t.id}/{s.id}" in liberadas)
 
+    def ve_o_item(t, s):
+        # o item com telas por dentro aparece para quem tem uma delas (09/12/2026, a Validação de dados: quem tem só as
+        # ETMs vê o item), a mesma regra do setor_telas.com_as_de_fora, sem depender de quem chama ter aplicado ela
+        return ve(t, s) or (liberadas is not None and (cliente or not s.so_do_cliente)
+                            and any(f"{t.id}/{f.id}" in liberadas for f in descendentes_de(t, s.id)))
+
     for t in sorted(torres, key=lambda t: t.ordem):
         # a tela que abre por dentro de outra (`Tela.dentro_de`, os relatórios da Central de emissão, 13/10/2026) não é
         # item: entra nas `filhas` da outra, que acende quando ela está aberta. A `pergunta` e as de `dentro` (só as que a
         # pessoa abre, a mesma regra do `setor_telas.pode`) são da busca do menu (14/11/2026, Levi: "um campo de busca
         # para a pessoa digitar palavras-chave e aí já aparece tudo"): o "Relatório semanal" se acha pelo nome, debaixo
         # da Central de emissão, sem virar item do menu
+        def descendentes(pai):
+            return descendentes_de(t, pai)
+
         telas = [{"id": s.id, "nome": s.nome, "url": f"/t/{t.id}/{s.id}", "pronta": f"/t/{t.id}/{s.id}" in prontas,
                   "pergunta": s.pergunta,
-                  "filhas": [f"/t/{t.id}/{f.id}" for f in t.telas if f.dentro_de == s.id],
+                  "filhas": [f"/t/{t.id}/{f.id}" for f in descendentes(s.id)],
+                  # o item com telas por dentro acende também nas sub-rotas delas (09/12/2026: o Satélite, em
+                  # /t/performance/etm/satelite, acende a Validação de dados)
+                  "prefixos": tuple(f"/t/{t.id}/{x}/" for x in [s.id] + [f.id for f in descendentes(s.id)])
+                  if descendentes(s.id) else (),
                   "dentro": [{"nome": f.nome, "url": f"/t/{t.id}/{f.id}", "pergunta": f.pergunta,
                               "pronta": f"/t/{t.id}/{f.id}" in prontas}
-                             for f in t.telas if f.dentro_de == s.id and ve(t, f)]}
-                 for s in t.telas if not s.dentro_de and ve(t, s)]
+                             for f in descendentes(s.id) if ve(t, f)]}
+                 for s in t.telas if not s.dentro_de and ve_o_item(t, s)]
         if not telas:
             continue
         menu.append({

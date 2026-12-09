@@ -250,8 +250,11 @@ def _sem_coordenada(txt: str):
 
 def test_a_pagina_tem_a_consulta_com_a_lista_digitavel_e_sem_coordenada(app, logado, cadastro):
     html = logado.get(URL).get_data(as_text=True)
-    assert "Ver o satélite de uma usina" in html and 'list="sat-c-usinas"' in html
-    assert 'data-id="42"' in html and "Usina Teste Norte · Cliente Teste" in html
+    # a lista do Nexus (lista-sugestoes.js), não o datalist do navegador (09/12/2026): o texto na lista e o id ao lado
+    assert "Ver o satélite de uma usina" in html and 'data-lista="sat-c-usinas"' in html and "<datalist" not in html
+    import json
+    ids = json.loads(html.split('id="sat-c-usinas-id">')[1].split("</script>")[0])
+    assert ids == {"Usina Teste Norte · Cliente Teste": 42}
     assert 'min="2026-10-01"' in html and 'id="sat-c-ini" type="date" min' in html
     assert "<select" not in html.split('id="sat-h-cons"')[1].split("</section>")[0]      # filtro sempre digitável
     _sem_coordenada(html)

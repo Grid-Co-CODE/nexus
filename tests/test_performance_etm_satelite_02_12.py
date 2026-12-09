@@ -127,10 +127,12 @@ def test_a_tela_mostra_a_lista_a_regra_e_o_por_para_quem_pode(app, livro, logado
 
 
 def test_a_aba_satelite_aparece_na_tela_das_etms():
+    # desde 09/12/2026 a barra é a da Validação de dados (validacao_tela.ABAS), a mesma nas cinco abas
     from pathlib import Path
+    from nexus.torres.performance import validacao_tela as V
     t = Path(__file__).resolve().parents[1] / "nexus/torres/performance/templates/performance/etm.html"
-    s = t.read_text(encoding="utf-8")
-    assert "url_for('torre_performance.etm_satelite')" in s and ">Satélite</a>" in s
+    assert '{% include "performance/_validacao_abas.html" %}' in t.read_text(encoding="utf-8")
+    assert ("etm", "Satélite", "torre_performance.etm_satelite") in V.ABAS
 
 
 def test_por_pela_tela_usa_o_kwp_do_cadastro_e_nao_o_da_pagina(app, livro, logado, monkeypatch):

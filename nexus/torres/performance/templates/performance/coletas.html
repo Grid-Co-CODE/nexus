@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% from "_explica.html" import explica %}
-{% block titulo %}{{ tela.nome }}{% endblock %}
+{% block titulo %}Conversor · Validação de dados{% endblock %}
 {% block classe_conteudo %}conteudo--moldura{% endblock %}
 {# Coletas (11/11/2026, Levi: "Quero uma aba na performance do nexus de controle de coleta! monte com base no .exe"): o
    Conversor Grid Co. do backoffice dentro do Nexus. A página do Conversor (coletas_app.html, GERADA a partir da tela do
    .exe) roda na moldura, com o CSS dela; aqui, só o título com o "!" e a moldura. Regra: nexus/performance/coletas/. #}
 {% block conteudo %}
 <div class="coletas-casca">
-  <div class="gc-titulo-explica coletas-titulo"><h1 class="titulo-pagina">{{ tela.nome }}</h1>
+  <div class="gc-titulo-explica coletas-titulo"><h1 class="titulo-pagina">Validação de dados</h1>
   {% call explica('Entenda esta tela') %}
     <p><b>Para que serve.</b> Você solta os relatórios de portal, SCADA ou datalogger que hoje se digitam à mão; a tela
       reconhece a fonte e a usina pelo conteúdo e devolve a planilha pronta para colar no BD_Performance ou no BD_Thopen.
@@ -21,11 +21,8 @@
     <p><b>O que não faz.</b> Não grava no BD nem no banco: a saída é a planilha para colar. Os arquivos que você solta ficam
       só durante a sua conversão; o formato que a tela não conhece fica guardado para o Levi ensinar o leitor.</p>
   {% endcall %}</div>
-  {# as abas da tela (16/11/2026): o Conversor e os Furos de coleta, a tela do Nexus que valida o que falta nos BDs #}
-  <nav class="gc-subabas coletas-abas" aria-label="{{ tela.nome }}">
-    <a href="{{ url_for('torre_performance.coletas') }}" aria-current="page">Conversor</a>
-    <a href="{{ url_for('torre_performance.coletas_furos_tela') }}">Furos de coleta</a>
-  </nav>
+  {# as abas da Validação de dados (09/12/2026): as da Coletas (o Conversor e os Furos de coleta) e as das ETMs #}
+  <div class="coletas-abas">{% include "performance/_validacao_abas.html" %}</div>
   <iframe class="os-moldura coletas-moldura" title="{{ tela.nome }}" src="{{ url_for('torre_performance.coletas_app') }}"></iframe>
 </div>
 {% endblock %}

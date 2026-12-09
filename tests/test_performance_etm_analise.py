@@ -519,7 +519,8 @@ def test_a_tela_abre_para_quem_tem_a_tela_das_etms(logado):
     r = logado.get(URL)
     assert r.status_code == 200
     html = r.get_data(as_text=True)
-    assert 'aria-current="page">Análise</a>' in html and '/t/performance/etm">Casos</a>' in html
+    # desde 09/12/2026 as abas são as da Validação de dados (a Coletas e as ETMs numa barra só, com o mesmo título)
+    assert 'aria-current="page">Análise de ETM</a>' in html and '/t/performance/etm">Casos de ETM</a>' in html
     assert '/t/performance/etm/satelite">Satélite</a>' in html
     assert "lista-sugestoes.js" in html and "etm-analise.js" in html
     assert 'id="ea-arquivo"' in html and 'id="ea-texto"' in html and 'data-lista="ea-usinas"' in html
@@ -570,16 +571,17 @@ def test_a_tela_organizada_ajustes_parecer_numeros_e_abas(logado):
 
 def test_a_aba_analise_nas_tres_paginas(app, logado, tmp_path):
     from nexus.performance import satelite_controle as SC
+    # desde 09/12/2026 as abas são as da Validação de dados (a Coletas e as ETMs numa barra só, com o mesmo título)
     s = (TEMPLATES / "etm.html").read_text(encoding="utf-8")
-    assert "url_for('torre_performance.etm_analise')" in s and ">Análise</a>" in s
+    assert '{% include "performance/_validacao_abas.html" %}' in s
     app.config["NEXUS_ETM_SATELITE_ARQUIVO"] = str(tmp_path / "satelite.json")
     SC.limpar()
     try:
         html = logado.get("/t/performance/etm/satelite").get_data(as_text=True)
     finally:
         SC.limpar()
-    assert '/t/performance/etm/analise">Análise</a>' in html
-    assert re.search(r'/t/performance/etm/analise" aria-current="page">Análise</a>',
+    assert '/t/performance/etm/analise">Análise de ETM</a>' in html
+    assert re.search(r'/t/performance/etm/analise" aria-current="page">Análise de ETM</a>',
                      logado.get(URL).get_data(as_text=True))
 
 

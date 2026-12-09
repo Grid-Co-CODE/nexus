@@ -140,6 +140,15 @@ tela"). Como criar a tela de uma torre (a rota, o template, o menu): `nexus/torr
   `{% call explica('Entenda esta tela') %}<p><b>De onde vem.</b> ...</p>{% endcall %}`. Legenda de termos coloridos:
   `explica(titulo, pe, termos=True)` com `termo('Atrasado', 'critico')` e `<dd>`. O que NÃO vai para o "!": erro,
   dado faltando, aviso que muda com o dado e a instrução de uma ação (esses ficam onde a pessoa age).
+- **Tabela que se copia e se baixa** (`nexus/static/tabela-copiavel.js`, 09/12/2026; o jeito do Conversor da Coletas): na
+  `<table data-copiavel="celulas">`, segurar e arrastar marca o retângulo e, ao soltar, ele vai para a área de
+  transferência (TAB entre colunas, o número como a tela mostra, com vírgula: o Excel pt-BR cola número); o clique copia a
+  célula; Esc tira a marca. Em cima à direita, a barra `.tc-barra` com **Copiar tabela** (a tabela inteira com o cabeçalho)
+  e **Excel** (o .xlsx montado no servidor, número como número e data como data, tudo centralizado): macro `barra(id)`
+  de `performance/_tc_barra.html`. `data-copiavel="barra"` = só os botões (a linha que abre algo no clique); a coluna com
+  `data-tc-fora` (as ações) não entra; o nome do arquivo vem do `data-tc-nome` da tabela.
+- **Janela modal com lista:** o menu do `lista-sugestoes.js` vai para dentro do `<dialog>` aberto (a janela fica numa
+  camada por cima da página e a lista presa ao `<body>` abria atrás dela; 09/12/2026).
 - **Chip** `.gc-chip`: filtro ou escolha que liga e desliga (redondo, com borda).
 - **Campo** `.gc-campo`, com `.gc-rotulo` acima e `.gc-ajuda` abaixo (`.gc-ajuda--erro` quando errado).
 - **Cartão de torre** `.card-torre`: o ícone em verde-texto, o nome e a contagem à direita. Sem tela pronta, ele não é

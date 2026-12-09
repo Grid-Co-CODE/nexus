@@ -179,7 +179,7 @@ PARA_QUE = {
                         "responsabilidade é da Grid Co. Serve para o cálculo dos expurgos do contrato e para tirar a "
                         "aba de limitações da planilha de tickets.",
     "decisao_satelite": "Guarda cada vez que a Performance põe, muda ou tira uma usina da lista que recebe irradiação de "
-                        "satélite no BD (em Performance › ETMs › Satélite): a aba do BD, o modo, desde quando e o kWp. "
+                        "satélite no BD (em Performance › Validação de dados › Satélite): a aba do BD, o modo, desde quando e o kWp. "
                         "Serve para o coletor saber, toda noite, em quais usinas sem estação (ou com a estação parada) "
                         "preencher o GHI do SARAH-3 e do INPE, e para saber quem decidiu e quando.",
     "versao_subtarefas": "Guarda cada versão das subtarefas padrão de uma atividade da Performance (a inspeção do inversor, "

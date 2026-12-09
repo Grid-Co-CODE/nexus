@@ -390,8 +390,9 @@ def _dados(c):
 def test_a_aba_abre_no_padrao_do_nexus(furos):
     r = furos.get("/t/performance/coletas/furos-de-coleta")
     html = r.get_data(as_text=True)
-    assert r.status_code == 200 and 'class="titulo-pagina">Furos de coleta</h1>' in html
-    assert "gc-explica" in html and 'class="gc-subabas"' in html and 'aria-current="page">Furos de coleta</a>' in html
+    # desde 09/12/2026 as abas são as da Validação de dados (a Coletas e as ETMs numa barra só, com o mesmo título)
+    assert r.status_code == 200 and 'class="titulo-pagina">Validação de dados</h1>' in html
+    assert "gc-explica" in html and 'class="gc-subabas val-abas"' in html and 'aria-current="page">Furos de coleta</a>' in html
     assert "/static/coletas-furos.js" in html and "/static/filtros-os.js" in html and "/static/coletas-furos.css" in html
     casca = furos.get("/t/performance/coletas").get_data(as_text=True)
     assert "/t/performance/coletas/furos-de-coleta" in casca and 'aria-current="page">Conversor</a>' in casca

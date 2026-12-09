@@ -64,7 +64,12 @@ def url_no_menu(t) -> str:
     os relatórios acendem a Central de emissão, 13/10/2026)."""
     torre = next((x for x in current_app.extensions.get("nexus_torres", []) if x.id == t.torre), None)
     decl = torre.tela(t.tela) if torre else None
-    return na_raiz(f"/t/{t.torre}/{decl.dentro_de}") if decl and decl.dentro_de else url_da_tela(t)
+    fora = None
+    # até a de fora de todas (09/12/2026, a Validação de dados: Recoleta → Coletas → Validação)
+    while decl and decl.dentro_de and torre.tela(decl.dentro_de):
+        fora = decl.dentro_de
+        decl = torre.tela(fora)
+    return na_raiz(f"/t/{t.torre}/{fora}") if fora else url_da_tela(t)
 
 
 def _quem() -> tuple[str, str, bool]:

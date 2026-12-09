@@ -454,11 +454,14 @@ def com_as_de_fora(telas: set[str]) -> set[str]:
     Central de emissão, que é por onde ele se abre, sem precisar marcá-la."""
     torres = {t.id: t for t in current_app.extensions.get("nexus_torres", [])}
     out = set(telas)
-    for k in telas:
-        torre_id, _, tela_id = k.partition("/")
+    # até a de fora de todas (09/12/2026): o Recoleta é de dentro da Coletas, que é de dentro da Validação de dados
+    falta = list(telas)
+    while falta:
+        torre_id, _, tela_id = falta.pop().partition("/")
         decl = torres[torre_id].tela(tela_id) if torre_id in torres else None
-        if decl and decl.dentro_de:
+        if decl and decl.dentro_de and chave(torre_id, decl.dentro_de) not in out:
             out.add(chave(torre_id, decl.dentro_de))
+            falta.append(chave(torre_id, decl.dentro_de))
     return out
 
 

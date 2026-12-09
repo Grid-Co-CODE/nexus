@@ -252,6 +252,8 @@ class Leitura:
     ignoradas_total: int = 0
     fora_de_ordem: bool = False
     repetidas: int = 0
+    origem: str | None = None                   # "planilha do Excel (aba X)", "pacote .tar.gz (arquivo.csv)"
+    notas: list = field(default_factory=list)   # o que a leitura fez e a pessoa precisa saber (a coluna calculada)
 
     def bruto(self, coluna: str) -> list:
         i = self.indice[coluna]
@@ -274,6 +276,177 @@ def descomprimir(dados: bytes) -> bytes:
     if not d.eof:
         raise Ilegivel("O arquivo comprimido veio quebrado: escolha de novo.")
     return aberto
+
+
+# ── os formatos do Conversor (09/12/2026) ────────────────────────────────────────────────────────────────────────────
+# Levi, 09/12/2026: "Na parte de análise pega todos os formatos de UFV? até os que estão na parte de coletas de
+# performance? [...] inclua no portifólio". A Análise lia o texto (CSV do datalogger, o SCADA longo, o colado do Excel);
+# o Conversor de Performance › Coletas lê também o EMI da Huawei (o .tar.gz do SmartLogger, cabeçalho com "#"), a
+# planilha do Excel e o pacote .zip. Aqui eles viram o mesmo texto que a Análise já sabe ler.
+_PLANILHA_LINHAS_MAX = 600_000
+
+
+def desempacotar(dados: bytes):
+    """(o conteúdo, de onde veio): a planilha do Excel (.xlsx/.xls) vira texto (tabulação, a data em AAAA-MM-DD HH:MM:SS,
+    o decimal com ponto); o pacote (.zip, .tar, .tar.gz depois do `descomprimir`) vira o texto dos arquivos dele, juntos
+    quando têm o mesmo cabeçalho (o datalogger em partes _1, _2). O resto volta como veio, com `None`."""
+    if dados[:4] == b"PK\x03\x04":
+        import zipfile
+        try:
+            z = zipfile.ZipFile(io.BytesIO(dados))
+        except zipfile.BadZipFile:
+            raise Ilegivel("O arquivo .zip veio quebrado: escolha de novo.") from None
+        nomes = z.namelist()
+        if "xl/workbook.xml" in nomes:
+            return _planilha_xlsx(dados)
+        membros = [(i.filename, i.file_size) for i in z.infolist() if not i.is_dir()]
+        return _juntar(membros, lambda n: z.read(n), ".zip")
+    if dados[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
+        return _planilha_xls(dados)
+    if len(dados) > 262 and dados[257:262] == b"ustar":
+        import tarfile
+        try:
+            t = tarfile.open(fileobj=io.BytesIO(dados))
+            membros = [(m.name, m.size) for m in t.getmembers() if m.isfile()]
+        except tarfile.TarError:
+            raise Ilegivel("O pacote .tar veio quebrado: escolha de novo.") from None
+        return _juntar(membros, lambda n: t.extractfile(n).read(), ".tar.gz")
+    return dados, None
+
+
+def _juntar(membros, ler_membro, tipo):
+    """Os arquivos de texto do pacote, em ordem de nome, num texto só. Arquivo com outro cabeçalho não entra no meio de
+    outro: a tela pede um por vez, dizendo os nomes."""
+    textos = [(n, size) for n, size in sorted(membros) if n.rsplit("/", 1)[-1].lower().endswith((".csv", ".txt"))]
+    if not textos:
+        raise Ilegivel(f"O pacote {tipo} não tem arquivo .csv nem .txt dentro.")
+    if sum(sz for _, sz in textos) > ABERTO_MAX:
+        raise Ilegivel(f"O pacote passa de {ABERTO_MAX // (1024 * 1024)} MB aberto: exporte um período menor.")
+    cab, partes, nomes = None, [], []
+    for n, _ in textos:
+        texto = decodificar(ler_membro(n))[0]
+        linhas = [x for x in texto.splitlines() if x.strip()]
+        if not linhas:
+            continue
+        primeira = linhas[0].strip()
+        if cab is None:
+            cab = primeira
+            partes.append("\n".join(linhas))
+        elif primeira == cab:
+            partes.append("\n".join(linhas[1:]))
+        else:
+            raise Ilegivel(f"O pacote {tipo} traz arquivos com colunas diferentes ({nomes[0]} e "
+                           f"{n.rsplit('/', 1)[-1]}): suba um de cada vez.")
+        nomes.append(n.rsplit("/", 1)[-1])
+    if not partes:
+        raise Ilegivel(f"Os arquivos do pacote {tipo} estão vazios.")
+    origem = f"pacote {tipo} ({nomes[0]})" if len(nomes) == 1 else f"pacote {tipo} ({len(nomes)} arquivos juntos)"
+    return "\n".join(partes), origem
+
+
+def _celula(v) -> str:
+    """O texto de uma célula da planilha: a data e a hora sem ambiguidade (ano primeiro), o número com ponto."""
+    if v is None:
+        return ""
+    if isinstance(v, datetime):
+        return v.strftime("%Y-%m-%d %H:%M:%S")
+    if isinstance(v, date):
+        return v.isoformat()
+    if hasattr(v, "hour") and hasattr(v, "minute"):                     # datetime.time
+        return f"{v.hour:02d}:{v.minute:02d}:{getattr(v, 'second', 0):02d}"
+    if isinstance(v, bool):
+        return "1" if v else "0"
+    if isinstance(v, float):
+        return repr(int(v)) if v.is_integer() and abs(v) < 1e15 else repr(v)
+    return " ".join(str(v).split())
+
+
+def _texto_da_planilha(linhas, aba, tipo):
+    """As linhas da aba em texto com tabulação. As linhas do alto com menos de duas células (o título do relatório, "Relatório
+    da instalação_...") saem; o cabeçalho é a primeira com duas ou mais."""
+    b = io.StringIO()
+    w = csv.writer(b, delimiter="\t", lineterminator="\n")
+    achou, n = False, 0
+    for cel in linhas:
+        cel = [_celula(v) for v in cel]
+        while cel and not cel[-1]:
+            cel.pop()
+        if not achou:
+            if sum(1 for c in cel if c) < 2:
+                continue
+            achou = True
+        if not any(cel):
+            continue
+        n += 1
+        if n > _PLANILHA_LINHAS_MAX:
+            raise Ilegivel(f"A planilha passa de {_PLANILHA_LINHAS_MAX:,} linhas: exporte um período menor.".replace(",", "."))
+        w.writerow(cel)
+    if not n:
+        raise Ilegivel(f"A planilha {tipo} está vazia.")
+    return b.getvalue(), f"planilha do Excel {tipo} (aba “{aba}”)"
+
+
+def _planilha_xlsx(dados):
+    """A aba com mais linhas (o relatório que traz a capa numa aba e a série na outra fica com a série)."""
+    import openpyxl
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(dados), read_only=True, data_only=True)
+    except Exception as e:                                          # noqa: BLE001 — o .xlsx quebrado diz que veio quebrado
+        raise Ilegivel(f"A planilha .xlsx não abriu ({type(e).__name__}): salve de novo no Excel e suba.") from None
+    try:
+        melhor = max(wb.worksheets, key=lambda ws: ws.max_row or 0)
+        return _texto_da_planilha(melhor.iter_rows(values_only=True), melhor.title, ".xlsx")
+    finally:
+        wb.close()
+
+
+def _planilha_xls(dados):
+    import xlrd
+    try:
+        book = xlrd.open_workbook(file_contents=dados)
+    except Exception as e:                                          # noqa: BLE001
+        raise Ilegivel(f"A planilha .xls não abriu ({type(e).__name__}): salve de novo no Excel e suba.") from None
+    sh = max(book.sheets(), key=lambda x: x.nrows)
+
+    def linhas():
+        for i in range(sh.nrows):
+            out = []
+            for c in sh.row(i):
+                if c.ctype == xlrd.XL_CELL_DATE:
+                    try:
+                        out.append(xlrd.xldate_as_datetime(c.value, book.datemode))
+                    except Exception:                                 # noqa: BLE001 — data fora do calendário: o número
+                        out.append(c.value)
+                elif c.ctype in (xlrd.XL_CELL_EMPTY, xlrd.XL_CELL_BLANK):
+                    out.append(None)
+                else:
+                    out.append(c.value)
+            yield out
+    return _texto_da_planilha(linhas(), sh.name, ".xls")
+
+
+def _sem_titulo(texto):
+    """O texto a partir do cabeçalho: as linhas do alto que não são tabela saem (o "#SmartLogger SN:..." e o "#Sensor
+    SN:..." do EMI da Huawei), e o "#" do começo do cabeçalho ("#Time,DST,...") cai. O cabeçalho é a 1ª linha com duas ou
+    mais colunas que a seguinte repete. Arquivo comum (o cabeçalho na 1ª linha) passa como veio."""
+    linhas = texto.splitlines()
+    cheias = [i for i, x in enumerate(linhas) if x.strip()][:15]
+
+    def n_col(x):
+        x = x.lstrip("#").strip()
+        return max(len(next(csv.reader([x], delimiter=sep))) for sep, _ in _SEPS) if x else 0
+    for k, i in enumerate(cheias):
+        n = n_col(linhas[i])
+        if n < 2:
+            continue
+        seg = cheias[k + 1] if k + 1 < len(cheias) else None
+        if seg is not None and n_col(linhas[seg]) != n:
+            continue
+        if k == 0 and not linhas[i].lstrip().startswith("#"):
+            return texto
+        linhas[i] = linhas[i].lstrip().lstrip("#")
+        return "\n".join(linhas[i:])
+    return texto
 
 
 def decodificar(entrada):
@@ -346,11 +519,13 @@ def _escolhe(tipos, chaves, tipo, dicas):
 def ler(entrada, ordem: str | None = None) -> Leitura:
     """Lê o arquivo ou o texto colado: o separador (`;`, `,` ou tabulação), as aspas, o decimal, a data e a hora (numa
     coluna ou em duas) e o formato longo do SCADA (um sensor por linha), que vira largo pelo nome do ponto."""
+    origem = None
     if isinstance(entrada, (bytes, bytearray)):
-        entrada = descomprimir(bytes(entrada))
+        entrada, origem = desempacotar(descomprimir(bytes(entrada)))
     texto, cod = decodificar(entrada)
     if not texto.strip():
         raise Ilegivel("O arquivo está vazio.")
+    texto = _sem_titulo(texto)
     amostra = [x for x in texto.splitlines() if x.strip()][:40]
     sep, nome_sep = _separador(amostra)
     if sep is None:
@@ -380,8 +555,21 @@ def ler(entrada, ordem: str | None = None) -> Leitura:
         L = _ler_longo(dados, i_ponto, i_tempo, i_valor, nomes, ordem)
     else:
         L = _ler_largo(dados, nomes, chaves, sep, ordem)
-    L.codificacao, L.separador = cod, nome_sep
+    passo = _passo(L.ts)
+    if passo and passo >= DIARIO_S:
+        raise Ilegivel(DIARIO)
+    L.codificacao, L.separador = (None if origem and origem.startswith("planilha") else cod), nome_sep
+    L.origem = origem
+    _do_acumulado(L, passo)
     return L
+
+
+# o relatório diário do portal (a "Irradiação diária" da Sal, o "Relatório da instalação" do FusionSolar): um valor por
+# dia não é a série que esta análise confere; o total do dia vai para o BD pelo Conversor
+DIARIO_S = 20 * 3600
+DIARIO = ("Este arquivo traz um valor por dia (o relatório diário do portal), não as leituras ao longo do dia. A análise "
+          "precisa da série em W/m² do datalogger, do supervisório ou do EMI (de 1 a 15 min); o total do dia vai para o "
+          "BD pelo Conversor, em Performance › Validação de dados › Conversor.")
 
 
 def _ignora(ign, linha, motivo):
@@ -400,6 +588,10 @@ def _ler_largo(dados, nomes, chaves, sep, ordem) -> Leitura:
     i_d = _escolhe(tipos, chaves, "data", _DICA_DATA)
     i_h = _escolhe(tipos, chaves, "hora", _DICA_HORA)
     if i_dh is None and (i_d is None or i_h is None):
+        if i_d is not None and i_h is None:
+            datas = [c[i_d].strip() for c in linhas if i_d < len(c) and c[i_d].strip()]
+            if datas and len(set(datas)) >= 0.9 * len(datas):
+                raise Ilegivel(DIARIO, dados[0][0])
         falta = "a hora" if i_d is not None else "a data"
         raise Ilegivel(f"Não achei a coluna com {falta} (data DD/MM/AAAA, MM/DD/AAAA, AAAA/MM/DD ou AAAA-MM-DD; hora "
                        f"HH:MM:SS). A linha traz “{_mostra(dados[0][1], sep)}”.", dados[0][0])
@@ -567,6 +759,8 @@ _MAX = re.compile(r"(?<![A-Z0-9])MAX(?![A-Z])")
 _MIN = re.compile(r"(?<![A-Z0-9])MIN(?![A-Z])")
 _MED = re.compile(r"(?<![A-Z0-9])MED(?![A-Z])")
 _POARI = re.compile(r"POA[\s_\-.]*RI(?![A-Z])|(?<![A-Z0-9])REAR(?![A-Z])")
+_TOTAL_FIM = re.compile(r"[._\s]TOTAL$")                      # "GHI_1.Horizontal.Total": o acumulado do dia (o 8057)
+_EMI_POA = re.compile(r"^TOTAL IRRADI\.?\s*\(")              # "Total irradi.(W/m^2)" do EMI; o "Total irradi. 2" fica de fora
 
 
 def _familia(k: str):
@@ -574,15 +768,23 @@ def _familia(k: str):
     e "Inclinada" o POA."""
     if _POARI.search(k):
         return "poari"
-    if "GHI" in k or "HORIZONTAL" in k:
+    # o plano vale antes do nome do sensor: o datalogger 8057 da PE II chama o inclinado de "GHI_2.Inclinado" (Conversor,
+    # 01/12/2026: POA = GHI_2.Inclinado, GHI = GHI_1.Horizontal)
+    if "INCLINAD" in k:
+        return "poa"
+    if "HORIZONTAL" in k or "GHI" in k:
         return "ghi"
-    if "POA" in k or "INCLINADA" in k:
+    if "POA" in k:
+        return "poa"
+    # o EMI da Huawei: o "Total irradi." é o sensor do plano dos módulos (o "Daily irradiat" dele bate com o IPOA do BD
+    # da Macaíba 1, mediana 1,003 em 88 dias; leitor huawei_emi do Conversor)
+    if _EMI_POA.match(k):
         return "poa"
     return None
 
 
 def _so_acumulado(k: str) -> bool:
-    return bool(_ACU.search(k) or _MAX.search(k) or _MIN.search(k))
+    return bool(_ACU.search(k) or _MAX.search(k) or _MIN.search(k) or _TOTAL_FIM.search(k))
 
 
 def propor(colunas) -> dict:
@@ -595,6 +797,67 @@ def propor(colunas) -> dict:
         com_med = [c for c in cands if _MED.search(_chave(c))]
         out[s] = (com_med or cands or [None])[0]
     return out
+
+
+def _do_acumulado(L: Leitura, passo):
+    """O sensor que o arquivo traz só acumulado, e acumulado que zera todo dia (o export do supervisório da Apolo:
+    "Irradiação Acumulada - POA/GHI", sem a irradiância), ganha a coluna "<sensor> calculado": a irradiância média entre uma leitura e a seguinte do mesmo dia, a
+    diferença do acumulado pelos segundos entre as duas. Sem ela a análise não tinha o que conferir nesse formato.
+
+    A unidade sai do total de um dia (a mediana dos maiores de cada dia), não do nome: o ponto da Apolo diz Wh/m² e grava
+    J/m² (Conversor, leitor apolo: o maior do dia ÷ 3.600.000 bate com o datalogger de 1 min em ±1,1%). Um dia de sol soma
+    de 2 a 9 kWh/m²: em J/m² passa de 100 mil, em Wh/m² fica entre 100 e 100 mil, em kWh/m² abaixo de 100. A primeira
+    leitura do dia, a que vem depois de um buraco (mais de 1,5 passo) e a que desce (a zeragem) ficam vazias."""
+    if not passo:
+        return
+    for s in SENSORES:
+        fam = [c for c in L.colunas if _familia(_chave(c)) == s]
+        if not fam or any(not _so_acumulado(_chave(c)) for c in fam):
+            continue
+        acu = [c for c in fam if _ACU.search(_chave(c))]
+        if not acu:
+            continue
+        c = acu[0]
+        vals = [_num(x) for x in L.bruto(c)]
+        maiores, menores = {}, {}
+        for t, v in zip(L.ts, vals):
+            if v is not None:
+                d = int(t // 86400)
+                maiores[d] = max(maiores.get(d, v), v)
+                menores[d] = min(menores.get(d, v), v)
+        if not maiores:
+            continue
+        # só o acumulado que zera todo dia (o do supervisório): o contador que só cresce (o "Irrad..POA Acum." de um
+        # datalogger, 1705,3 às 4h da manhã) não diz a unidade pelo total do dia, e ali a tela segue dizendo que falta o
+        # instantâneo
+        razoes = sorted(menores[d] / maiores[d] for d in maiores if maiores[d] > 0)
+        if not razoes or razoes[len(razoes) // 2] > 0.05:
+            continue
+        tipico = sorted(maiores.values())[len(maiores) // 2]
+        if tipico >= 1e5:
+            fator, un = 1.0, "J/m²"
+        elif tipico >= 100:
+            fator, un = 3600.0, "Wh/m²"
+        elif tipico > 0:
+            fator, un = 3.6e6, "kWh/m²"
+        else:
+            continue
+        novo = f"{NOME[s]} calculado"
+        out = [None]
+        for k in range(1, len(L.ts)):
+            a, b, dt = vals[k - 1], vals[k], L.ts[k] - L.ts[k - 1]
+            mesmo_dia = int(L.ts[k] // 86400) == int(L.ts[k - 1] // 86400)
+            ok = a is not None and b is not None and mesmo_dia and 0 < dt <= 1.5 * passo and b >= a
+            out.append(f"{(b - a) * fator / dt:.3f}" if ok else None)
+        idx = max(max(L.indice.values(), default=-1) + 1, max((len(r) for r in L.linhas), default=0))
+        for r, x in zip(L.linhas, out):
+            if len(r) < idx:
+                r.extend([None] * (idx - len(r)))
+            r.append(x)
+        L.indice[novo] = idx
+        L.colunas.append(novo)
+        L.notas.append(f"O arquivo traz o {NOME[s]} só acumulado (“{c}”, lido em {un}): a coluna “{novo}” é a "
+                       f"irradiância média entre uma leitura e a seguinte, tirada dele.")
 
 
 def _avisos_colunas(colunas, proposta, escolha) -> list:
@@ -852,7 +1115,7 @@ def analisar(entrada, *, ghi=None, poa=None, poari=None, ordem=None, de="", ate=
                     "linhas": n, "ignoradas": L.ignoradas, "ignoradas_total": L.ignoradas_total,
                     "data": {"ordem": L.data_ordem, "ambigua": L.data_ambigua, "colunas": L.colunas_tempo},
                     "primeira": _iso(ts[0]), "ultima": _iso(ts[-1]), "fora_de_ordem": L.fora_de_ordem,
-                    "repetidas": L.repetidas},
+                    "repetidas": L.repetidas, "origem": L.origem, "notas": L.notas},
         "colunas": L.colunas, "proposta": proposta, "escolha": escolha,
         "avisos_colunas": _avisos_colunas(L.colunas, proposta, escolha),
         "passo": {"segundos": passo, "texto": duracao(passo) if passo else None},

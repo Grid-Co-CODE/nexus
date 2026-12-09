@@ -1,0 +1,8 @@
+{# A barra da tabela que se copia e se baixa (09/12/2026; static/tabela-copiavel.js): "Copiar tabela" leva a tabela inteira,
+   com o cabeçalho, para colar no Excel; "Excel" baixa o .xlsx (validacao_tela.validacao_planilha). `id` = o da <table>. #}
+{% macro barra(id, extra='') -%}
+<div class="tc-barra">{{ extra }}
+  <button type="button" class="gc-btn gc-btn--fantasma" data-tc-copiar="{{ id }}"><i class="ph ph-copy" aria-hidden="true"></i>Copiar tabela</button>
+  <button type="button" class="gc-btn gc-btn--fantasma" data-tc-excel="{{ id }}" data-tc-url="{{ url_for('torre_performance.validacao_planilha') }}"><i class="ph ph-file-xls" aria-hidden="true"></i>Excel</button>
+</div>
+{%- endmacro %}

@@ -51,7 +51,7 @@ def etm_analise_processar():
     else:
         entrada = p.get("texto") or ""
     if not entrada or (isinstance(entrada, str) and not entrada.strip()):
-        return jsonify({"ok": False, "erro": "Cole o texto da ETM ou suba um arquivo .csv ou .txt."}), 400
+        return jsonify({"ok": False, "erro": "Cole o texto da ETM ou suba o arquivo da estação."}), 400
     try:
         if colado and isinstance(entrada, bytes):
             # o colado comprimido volta a ser o texto colado (sem codificação a dizer, como o do campo `texto`)

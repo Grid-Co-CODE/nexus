@@ -5,7 +5,7 @@ estação". Só o HTTP; a regra e o livro em `nexus/performance/satelite_control
 fim do `__init__` da torre (como o `etm_tela`), e é uma página própria com a mesma barra de abas das ETMs: a tela das ETMs
 monta as outras quatro abas no navegador, e esta não precisa do Fracttal.
 
-- `GET /t/performance/etm/satelite`: a lista vigente, o Pôr uma usina e o histórico das decisões.
+- `GET /t/performance/etm/satelite`: a consulta de uma usina, a lista vigente (recolhida) e o Pôr uma usina.
 - `GET /t/performance/etm/satelite/estado.json`: o último dia que já chegou ao BD de cada usina (pelo banco, por trás).
 - `GET /t/performance/etm/satelite/consulta.json?usina_id=&ini=&fim=`: uma usina com coordenada num período (de
   01/10/2026 até ontem): SARAH-3, INPE e a ETM dia a dia, buscados na hora pelo servidor (`performance/satelite_consulta.py`).
@@ -126,14 +126,23 @@ def etm_satelite():
     est = SC.ler(cfg)
     pode, _meu = _quem_pode_etm()
     usinas, erro_cad = _usinas_do_cadastro() if pode else ([], "")
+    consulta = _usinas_com_coordenada()[0]
+    # o histórico das decisões saiu da tela (09/12/2026, Levi: "fodase esse histórico sinceramente. eu pedi pra guardar?");
+    # o livro segue guardando cada decisão, que é como o coletor sabe o que vale em cada dia
     return render_template(
         "performance/etm_satelite.html", torre=TORRE, tela=TORRE.tela("etm"), pode=pode,
-        vigentes=SC.vigentes(est["decisoes"]), historico=SC.historico(est["decisoes"]), existe=est.get("existe"),
+        vigentes=SC.vigentes(est["decisoes"]), existe=est.get("existe"),
         erro=(est.get("erro") or "").split(":")[0], modos=SC.MODOS, bds=SC.BDS, regra=SC.REGRA,
-        usinas=usinas, erro_cadastro=erro_cad, abas_bd=_abas_do_bd() if pode else {},
+        usinas=usinas, rotulos_usinas={_rotulo(u): {"id": u["id"], "kwp": u["kwp"]} for u in usinas},
+        erro_cadastro=erro_cad, abas_bd=_abas_do_bd() if pode else {},
         hoje=SC.hoje().isoformat(), admin=bool(session.get("admin")),
-        usinas_consulta=_usinas_com_coordenada()[0], inicio_consulta=SQ.INICIO.isoformat(),
-        ontem=(SC.hoje() - timedelta(days=1)).isoformat())
+        usinas_consulta=consulta, rotulos_consulta={_rotulo(u): u["id"] for u in consulta},
+        inicio_consulta=SQ.INICIO.isoformat(), ontem=(SC.hoje() - timedelta(days=1)).isoformat())
+
+
+def _rotulo(u: dict) -> str:
+    """O texto da usina nas listas da tela (lista-sugestoes.js): "nome · cliente"; a página manda o id que vem com ele."""
+    return u["nome"] + (f" · {u['cliente']}" if u.get("cliente") else "")
 
 
 @bp.route("/etm/satelite/estado.json")

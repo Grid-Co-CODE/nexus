@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block titulo %}{{ tela.nome }} · Análise{% endblock %}
+{% block titulo %}Análise de ETM · Validação de dados{% endblock %}
 {% block conteudo %}
 <link rel="stylesheet" href="{{ url_for('static', filename='etm_satelite.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='etm_analise.css') }}">
@@ -16,9 +16,10 @@
    separa, a cor é severidade; a tabela, o gráfico e os números reaproveitam o etm_satelite.css (as classes sat-*), e o
    etm_analise.css tem só o que é desta tela. #}
 {% from "_explica.html" import explica %}
+{% from "performance/_tc_barra.html" import barra %}
 <div class="ea">
-<p class="gc-eyebrow">{{ torre.nome }} · ETMs</p>
-<div class="gc-titulo-explica"><h1 class="titulo-pagina">{{ tela.nome }}</h1>
+<p class="gc-eyebrow">{{ torre.nome }}</p>
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">Validação de dados</h1>
   {% call explica('Entenda esta tela') %}
   <p><b>Para que serve.</b> É a planilha de análise de ETM da Engenharia: cole ou suba a série de uma estação
     meteorológica e a tela diz se ela mede direito (buracos, valores congelados, negativos, POA abaixo do GHI) e quanto
@@ -29,12 +30,19 @@
     avisos da leitura ficam junto dela. Na frente, o parecer e os números do filtro. O detalhe fica nas abas: Por dia (o
     somado de cada dia), Curva do dia, Buracos e Resumo (as contas de cada coluna, quem é maior, POA ou GHI, e o que
     ficou fora das contas).</p>
-  <p><b>De onde vem.</b> Do arquivo que você traz: o .csv ou .txt do datalogger ou do SCADA, ou o texto colado do Excel,
-    com o cabeçalho. A tela acha sozinha o separador, o decimal, a data (dia/mês, mês/dia ou ano primeiro) e a hora; no
-    SCADA, que traz um sensor por linha, monta uma coluna por ponto e junta os pontos do mesmo instante mesmo com os
-    segundos diferentes (o horizontal às :40 e o inclinado às :43 caem na mesma linha). Data que serve nos dois sentidos
-    (todo dia até 12) é lida como dia/mês, e a tela deixa trocar. Horário com fuso (o Z ou o −03:00 do fim) vale como
-    escrito, sem converter.</p>
+  <p><b>De onde vem.</b> Do arquivo que você traz, ou do texto colado do Excel com o cabeçalho. A tela acha sozinha o
+    separador, o decimal, a data (dia/mês, mês/dia ou ano primeiro) e a hora; no SCADA, que traz um sensor por linha, monta
+    uma coluna por ponto e junta os pontos do mesmo instante mesmo com os segundos diferentes (o horizontal às :40 e o
+    inclinado às :43 caem na mesma linha). Data que serve nos dois sentidos (todo dia até 12) é lida como dia/mês, e a tela
+    deixa trocar. Horário com fuso (o Z ou o −03:00 do fim) vale como escrito, sem converter.</p>
+  <p><b>Os formatos.</b> Os mesmos de estação que o Conversor lê em Performance › Coletas: o datalogger da Apolo
+    (“ETM UFV &lt;usina&gt;”) e o dos Polaris (RECORD;DATE;TIME, com os _MED e o REAR), o logging_ com os SR05, o 8057 da
+    PE II (o “GHI_2.Inclinado” é o POA; os “.Total” são o acumulado do dia e não entram), o supervisório (Polaris e Apolo;
+    o da Apolo só traz a irradiação acumulada, e a tela calcula a irradiância entre uma leitura e a seguinte, dizendo
+    isso nos avisos), o EMI da Huawei do SmartLogger (o .csv ou o .tar.gz como sai; o “Total irradi.” é o POA), a planilha
+    do Excel (.xlsx ou .xls, a aba com mais linhas) e o pacote .zip ou .tar.gz com as partes do mesmo datalogger. O
+    relatório de um valor por dia do portal (a Irradiação diária, o Relatório da instalação) não é série: vai para o BD
+    pelo Conversor.</p>
   <p><b>Como se conta.</b> As regras da planilha. Zero conta como vazio. Diferença = POA − GHI e Razão = POA ÷ GHI, só com
     os dois. Maior: POA quando a Razão passa de 1 (o esperado), GHI entre 0 e 1, IGUAL em 1, NEGATIVO em 0 ou menos.
     Congelado: o valor igual ao da leitura seguinte (vazio não conta). Buraco: a leitura seguinte não está a um passo; o
@@ -52,7 +60,7 @@
     etapa.</p>
   {% endcall %}</div>
 <p class="lead">A série de uma estação meteorológica, conferida leitura a leitura: o que está errado e quanto ela somou por dia.</p>
-<nav class="gc-subabas" aria-label="Visões das ETMs"><a href="{{ url_for('torre_performance.etm') }}">Casos</a><a href="{{ url_for('torre_performance.etm_satelite') }}">Satélite</a><a href="{{ url_for('torre_performance.etm_analise') }}" aria-current="page">Análise</a></nav>
+{% include "performance/_validacao_abas.html" %}
 
 {# a entrada: o arquivo OU o texto colado (colar do Excel dá as colunas separadas por tabulação); a usina só dá nome à
    análise, como o "Nome da Usina" da planilha, e é digitável (lista-sugestoes.js, Levi 25/11/2026: "filtro SEMPRE
@@ -61,8 +69,9 @@
   <div class="ea-grade">
     <label class="sat-campo"><span>Usina (opcional, só dá nome à análise)</span>
       <input class="gc-campo" id="ea-usina" data-lista="ea-usinas" placeholder="Digite o nome da usina"></label>
-    <label class="sat-campo"><span>Arquivo .csv ou .txt</span>
-      <input class="gc-campo ea-arquivo" type="file" id="ea-arquivo" accept=".csv,.txt,text/csv,text/plain"></label>
+    <label class="sat-campo"><span>Arquivo da estação (.csv, .txt, .xlsx, .xls, .zip ou .tar.gz)</span>
+      <input class="gc-campo ea-arquivo" type="file" id="ea-arquivo"
+             accept=".csv,.txt,.xlsx,.xls,.zip,.gz,.tgz,text/csv,text/plain"></label>
   </div>
   {# a nota é do campo da usina: recolhe com a entrada #}
   {% if erro_cadastro %}<p class="mudo ea-nota-leve">Sem a lista das usinas agora ({{ erro_cadastro }}): o nome digitado vale do mesmo jeito.</p>{% endif %}
@@ -153,7 +162,8 @@
       <ul class="sat-legenda" id="ea-dias-legenda"></ul>
       <div class="sat-graf-area" id="ea-dias-graf"></div>
     </figure>
-    <div class="sat-tabela-rola"><table class="sat-tabela sat-tabela--dias" id="ea-dias"></table></div>
+    {{ barra('ea-dias') }}
+    <div class="sat-tabela-rola"><table class="sat-tabela sat-tabela--dias" id="ea-dias" data-copiavel="celulas" data-tc-nome="Análise de ETM - por dia"></table></div>
   </section>
 
   <section class="ea-painel" role="tabpanel" id="ea-p-curva" aria-labelledby="ea-aba-curva" tabindex="0" hidden>
@@ -170,24 +180,28 @@
 
   <section class="ea-painel" role="tabpanel" id="ea-p-gaps" aria-labelledby="ea-aba-gaps" tabindex="0" hidden>
     <p class="mudo ea-painel-nota" id="ea-gaps-nota"></p>
-    <div class="sat-tabela-rola"><table class="sat-tabela ea-tabela-curta ea-gaps" id="ea-gaps"></table></div>
+    {{ barra('ea-gaps') }}
+    <div class="sat-tabela-rola"><table class="sat-tabela ea-tabela-curta ea-gaps" id="ea-gaps" data-copiavel="celulas" data-tc-nome="Análise de ETM - buracos"></table></div>
   </section>
 
   <section class="ea-painel" role="tabpanel" id="ea-p-resumo" aria-labelledby="ea-aba-resumo" tabindex="0" hidden>
     <div class="ea-resumo-grade">
       <div class="ea-bloco">
         <h3 class="ea-h3">As leituras no filtro, por coluna</h3>
-        <div class="sat-tabela-rola"><table class="sat-tabela ea-resumo" id="ea-resumo"></table></div>
+        {{ barra('ea-resumo') }}
+        <div class="sat-tabela-rola"><table class="sat-tabela ea-resumo" id="ea-resumo" data-copiavel="celulas" data-tc-nome="Análise de ETM - resumo por coluna"></table></div>
         <p class="mudo ea-nota-leve" id="ea-resumo-nota"></p>
       </div>
       <div class="ea-bloco" id="ea-freq-sec">
         <h3 class="ea-h3">Quem é maior, POA ou GHI</h3>
-        <div class="sat-tabela-rola"><table class="sat-tabela ea-freq" id="ea-freq"></table></div>
+        {{ barra('ea-freq') }}
+        <div class="sat-tabela-rola"><table class="sat-tabela ea-freq" id="ea-freq" data-copiavel="celulas" data-tc-nome="Análise de ETM - POA ou GHI maior"></table></div>
       </div>
     </div>
     <div class="ea-bloco">
       <h3 class="ea-h3">Fora das contas: fora da faixa física e o que não é número</h3>
-      <div class="sat-tabela-rola"><table class="sat-tabela ea-tabela-curta" id="ea-fora"></table></div>
+      {{ barra('ea-fora') }}
+      <div class="sat-tabela-rola"><table class="sat-tabela ea-tabela-curta" id="ea-fora" data-copiavel="celulas" data-tc-nome="Análise de ETM - fora das contas"></table></div>
     </div>
   </section>
 </div>
@@ -195,5 +209,6 @@
 
 <script type="application/json" id="ea-config">{{ {"processar": url_for('torre_performance.etm_analise_processar')}|tojson }}</script>
 <script src="{{ url_for('static', filename='lista-sugestoes.js') }}"></script>
+<script src="{{ url_for('static', filename='tabela-copiavel.js') }}"></script>
 <script src="{{ url_for('static', filename='etm-analise.js') }}"></script>
 {% endblock %}
