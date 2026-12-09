@@ -170,7 +170,7 @@ def colher(cfg, dia: str, setores, cliente) -> dict:
         IA.registrar(cfg, int(uid), PERGUNTA, [r], QUEM, round(len(dossie) / 4))
         diag = DG.ler(r.get("texto") or "", dossie, setores) if r.get("ok") else None
         DG.tirar_sem_dado(diag, dossie)
-        DG.garantir_falha_de_dado(diag, dossie)          # a falha provável de dado sempre chega ao Insights (29/11/2026)
+        DG.tirar_da_performance(diag)                    # conferir o dado é da Performance (Levi, 09/12/2026)
         if not r.get("ok") or not (diag or r.get("texto")):
             e["usinas"][uid] = "pronto" if pensar else "falhou"
             continue

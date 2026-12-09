@@ -57,23 +57,27 @@ def test_o_dossie_escreve_a_falha_e_as_pistas():
     assert "  - Pista: A irradiação medida está baixa" in texto
 
 
-def test_o_insights_sempre_traz_a_conferencia_do_dado():
-    dossie = "## 3. Performance\n- Possível falha de dado: PR de 255,0% é impossível (acima de 100% a usina teria gerado mais que o sol entregou).\n"
-    assert "Possível falha de dado" in DG.PEDIDO
-    # a IA esqueceu: o Nexus põe o item no alto do "Tem que fazer", com o Visualizar da Performance
-    diag = {"situacao": "Usina em dia.", "tem_que_fazer": [{"texto": "Programar a ronda", "os": "", "os_tipo": "",
-                                                            "destino": None, "ver": "", "pedido": ""}],
-            "pode_fazer": [], "pendente": []}
-    assert DG.garantir_falha_de_dado(diag, dossie) is True
-    t = diag["tem_que_fazer"][0]
-    assert t["texto"].startswith("Conferir o dado: PR de 255,0% é impossível") and t["ver"] == "performance"
-    # a IA já disse: nada muda
-    diag2 = {"situacao": "x", "tem_que_fazer": [{"texto": "Conferir o dado da irradiação com a Performance", "os": "",
-                                                 "os_tipo": "", "destino": None, "ver": "", "pedido": ""}],
-             "pode_fazer": [], "pendente": []}
-    assert DG.garantir_falha_de_dado(diag2, dossie) is False and len(diag2["tem_que_fazer"]) == 1
-    # sem falha no dossiê, nada
-    assert DG.garantir_falha_de_dado(diag2, "## 3. Performance\n- PR: 80%\n") is False
+def test_conferir_o_dado_e_da_performance_nao_do_supervisor():
+    """09/12/2026, o Insights da Nobres 1 (Levi): "Pode tirar essas observações de 'Conferir geração', 'conferir PR' e
+    'Conferir irradiação'. Isso é um problema da performance e não do supervisor". Até então (29/11/2026) a falha
+    provável de dado ia no alto do "Tem que fazer" do supervisor; agora o pedido manda NÃO pôr, e o Nexus tira o que vier
+    (o da IA e o "Conferir o dado:" que o Nexus punha), nas três listas. O que é do supervisor fica."""
+    assert "NÃO ponha item de conferir" in DG.PEDIDO and "o PRIMEIRO item de tem_que_fazer é conferir o dado" not in DG.PEDIDO
+    assert not hasattr(DG, "garantir_falha_de_dado")
+
+    def it(t):
+        return {"texto": t, "os": "", "os_tipo": "", "destino": None, "ver": "", "pedido": ""}
+    sai = ["Conferir a geração e o PR com a Performance: PR de 63,8% contra 87,0% previsto está inconsistente",
+           "Conferir o PR de 255,0% e a irradiação medida com a Performance",
+           "Conferir o dado: PR de 255,0% é impossível",
+           "Verificar a irradiação da estação com a Performance"]
+    fica = ["Programar a ronda da usina, sem ronda há 9 dias", "Conferir os extintores vencidos da usina",
+            "Cobrar a OS 12811 atrasada há 91 dias"]
+    diag = {"situacao": "x", "tem_que_fazer": [it(t) for t in sai[:2] + fica[:2]],
+            "pode_fazer": [it(sai[3]), it(fica[2])], "pendente": [it(sai[2])]}
+    assert DG.tirar_da_performance(diag) == 4
+    assert [x["texto"] for x in diag["tem_que_fazer"]] == fica[:2]
+    assert [x["texto"] for x in diag["pode_fazer"]] == [fica[2]] and diag["pendente"] == []
 
 
 def test_a_meta_do_mes_leva_a_irradiacao(monkeypatch):
@@ -91,21 +95,18 @@ def test_a_meta_do_mes_leva_a_irradiacao(monkeypatch):
     assert out[1]["ipoa"] == 90.5 and out[1]["ipoa_meta"] == 95.0
 
 
-def test_a_conferencia_do_dado_nao_se_repete():
-    """29/11/2026, o 1º Insights da Guaratinguetá 5 com a falha: a IA pôs "Conferir o PR de 255,0% e a irradiação medida
-    com a Performance" e o Nexus pôs também "Conferir o dado: PR de 255,0% é impossível", porque o item da IA não tinha a
-    palavra "dado". O item da IA que fala do mesmo número (255) já cobre a falha; e na tela o item do Nexus que ficou
-    repetido no guardado sai."""
-    dossie = "- Possível falha de dado: PR de 255,0% é impossível (acima de 100% a usina teria gerado mais que o sol entregou).\n"
-    ia = {"texto": "Conferir o PR de 255,0% e a irradiação medida com a Performance: a irradiação está em 22% da prevista.",
-          "os": "", "os_tipo": "", "destino": None, "ver": "", "pedido": ""}
-    diag = {"situacao": "x", "tem_que_fazer": [dict(ia)], "pode_fazer": [], "pendente": []}
-    assert DG.garantir_falha_de_dado(diag, dossie) is False and len(diag["tem_que_fazer"]) == 1
-    # o guardado de antes da correção, com os dois: a tela mostra só o da IA
+def test_o_guardado_de_antes_sai_da_tela_sem_a_conferencia_do_dado():
+    """O Insights já guardado (de hoje ou de antes de 09/12/2026, com o "Conferir o dado" do Nexus e o da IA) chega à tela
+    sem esses itens: a correção vale na hora, sem esperar o diagnóstico da madrugada."""
     nexus = {"texto": "Conferir o dado: PR de 255,0% é impossível (acima de 100% a usina teria gerado mais que o sol "
                       "entregou)", "os": "", "os_tipo": "", "destino": {"tipo": "ver", "onde": "performance"},
              "ver": "performance", "pedido": ""}
-    d = {"ok": True, "gerado_em": "2026-11-29T01:00:00-03:00", "dia": "2026-11-29",
-         "diag": {"situacao": "x", "tem_que_fazer": [nexus, dict(ia)], "pode_fazer": [], "pendente": []}}
+    ia = {"texto": "Conferir a geração e o PR com a Performance: PR de 63,8% contra 87,0% previsto", "os": "",
+          "os_tipo": "", "destino": None, "ver": "", "pedido": ""}
+    ronda = {"texto": "Programar a ronda da usina, sem ronda há 9 dias", "os": "", "os_tipo": "", "destino": None,
+             "ver": "rondas", "pedido": ""}
+    d = {"ok": True, "gerado_em": "2026-12-09T00:19:00-03:00", "dia": "2026-12-09",
+         "diag": {"situacao": "x", "tem_que_fazer": [nexus, dict(ia), dict(ronda)], "pode_fazer": [], "pendente": []}}
     t = DG.para_tela(d)["diag"]["tem_que_fazer"]
-    assert [x["texto"][:15] for x in t] == ["Conferir o PR d"]
+    assert [x["texto"] for x in t] == [ronda["texto"]]
+    assert len(d["diag"]["tem_que_fazer"]) == 3          # o guardado não muda: só o que vai à tela

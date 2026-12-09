@@ -1020,11 +1020,14 @@ Prova: `tests/test_comando_dossie_cliente.py`.
 > mês entre si (a produção, a meta, o PR e a irradiação do Gerencial, que a meta do mês passou a levar, `ipoa` e
 > `ipoa_meta`; a potência do cadastro): PR acima de 100%, meta acima de 130% e PR baixo com a irradiação alta demais, com
 > as pistas (a geração por kWp normal, alta ou baixa; a irradiação medida baixa ou alta, e contra a prevista; a meta
-> pequena para o tamanho da usina). O dossiê escreve "Possível falha de dado" e as pistas na Performance; o `PEDIDO`
-> manda o 1º item do "Tem que fazer" ser conferir o dado (pedindo à Performance); se a IA não puser, o Nexus põe
-> (`garantir_falha_de_dado`, no diagnóstico do dia e no lote da madrugada); o item da IA que já cita o número da falha
-> (o "255") conta como dela, e a tela tira o "Conferir o dado" do Nexus que ficou repetido (`_sem_repetir_o_dado`; o 1º
-> Insights refeito da Guaratinguetá 5, em 29/11/2026, saiu com os dois). O caso: a Guaratinguetá 5 em novembro, PR em
+> pequena para o tamanho da usina). O dossiê escreve "Possível falha de dado" e as pistas na Performance. **Desde
+> 09/12/2026 a conferência do dado NÃO vai ao supervisor** (Levi, no Insights da Nobres 1: "Pode tirar essas observações
+> de 'Conferir geração', 'conferir PR' e 'Conferir irradiação'. Isso é um problema da performance e não do supervisor"):
+> o `PEDIDO` manda dizer na situação que o número está em conferência pela Performance e NÃO pôr item de conferir
+> geração, PR, irradiação ou dado; o Nexus tira o que vier (`tirar_da_performance`: o verbo de conferir com geração, PR,
+> irradiação ou dado, nas três listas), no diagnóstico do dia, no lote da madrugada e na tela (o guardado de antes sai
+> na hora; a `VERSAO` não subiu, para não refazer o de hoje a preço cheio). Até 08/12 o 1º item do "Tem que fazer" era
+> conferir o dado e o Nexus o punha (`garantir_falha_de_dado`, que saiu). O caso de 29/11: a Guaratinguetá 5 em novembro, PR em
 > 255,0% com a meta em 80% (a geração por kWp normal: a irradiação medida está errada, a estação meteorológica). **A
 > versão do pedido NÃO subiu**: o dossiê novo já faz o lote da madrugada refazer a usina com falha, a preço de lote.
 

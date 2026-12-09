@@ -11,8 +11,10 @@ O caso que motivou: a Guaratinguetá 5 em novembro de 2026 (parcial, 16 de 30 di
 
 A conta é PURA e só confere os números do mês entre si (o Gerencial publica a produção, a meta, o PR e a irradiação; a
 potência é a do cadastro): PR = geração por kWp ÷ irradiação. Nada é recalculado para a tela: o que sai daqui vai ao
-dossiê ("Possível falha de dado", com as pistas), a IA o leva ao Nexus IA Insights e, se não levar, o Nexus põe o item
-(`diagnostico.garantir_falha_de_dado`). As réguas abaixo são largas de propósito: só o que não tem explicação física.
+dossiê ("Possível falha de dado", com as pistas), e a IA diz na situação do Nexus IA Insights que o número está em
+conferência pela Performance; o item de conferir o dado NÃO vai ao supervisor desde 09/12/2026 (Levi: "Isso é um problema
+da performance e não do supervisor"; `diagnostico.tirar_da_performance`). As réguas abaixo são largas de propósito: só o
+que não tem explicação física.
 """
 from __future__ import annotations
 
