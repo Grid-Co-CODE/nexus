@@ -76,13 +76,15 @@ TORRE = Torre(
         Tela("conferencia-os", "Conferência de OS",
              "As OS do COS estão com a hora certa no Fracttal, e o que falta para finalizar?",
              "Ronda COS (a Conferência de OS, dentro do Nexus)", do_setor=SID.COS),
-        # 07/12/2026 (sugestão do supervisor, decisão do dono: "uma aba exclusiva somente pra gestão"): a Validação das
-        # normalizações da Ronda COS, na mesma moldura. O card de volta espera até 15 min pela gestão e sai sozinho depois.
-        # SEM do_setor, de propósito: só quem a gestão marca em Base → Acessos a vê (a Ronda COS recusa quem não é GESTAO).
-        # O menu não tem contador: o número que espera fica no topo da própria página.
+        # 07/12/2026 (sugestão do supervisor): a Validação das normalizações da Ronda COS, na mesma moldura. O card de
+        # volta espera até 15 min pela validação e sai sozinho depois. O menu não tem contador: o número que espera fica
+        # no topo da própria página.
+        # 09/12/2026, o dono: "Liberar para o COS". Nasceu SEM do_setor (só da gestão, marcada à mão em Base → Acessos) e
+        # não aparecia para o supervisor nem para os operadores; agora é do setor COS, como o Console e a Conferência. A
+        # Ronda COS passou a aceitar gestão, operador e supervisor, o operador só com a carteira dele.
         Tela("validacao", "Validação",
-             "Que normalizações esperam a gestão antes de o card de volta ir ao cliente?",
-             "Ronda COS (a Validação das normalizações, dentro do Nexus)"),
+             "Que normalizações esperam a validação do COS antes de o card de volta ir ao cliente?",
+             "Ronda COS (a Validação das normalizações, dentro do Nexus)", do_setor=SID.COS),
         Tela("monitoramento", "Monitoramento",
              "Quanto cada usina com logger ou do SunOP está gerando agora, e como foi a curva do dia?",
              "Andamento da Ronda COS (o kW ao vivo do SCADA Grid e do SunOP, e a curva do dia)", do_setor=SID.COS),
