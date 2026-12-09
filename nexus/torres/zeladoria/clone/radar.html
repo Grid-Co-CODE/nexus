@@ -615,6 +615,13 @@ body { font-family: var(--font-sans); }
 .forn-card .top { flex-wrap: wrap; }
 .forn-card .who { min-width: 0; flex: 1 1 170px; }
 .forn-card .top > div:last-child { flex-wrap: wrap; justify-content: flex-end; }
+/* o nome e os botões centrados (Levi, 09/12/2026: "em Fornecedores quero o nome do fornecedor e botões todos
+   centralizados"): o avatar sobre o nome, os botões, as etiquetas e os atalhos do pé no meio; o texto do card segue à
+   esquerda */
+.forn-card .top { flex-direction: column; align-items: center; text-align: center; }
+.forn-card .who { flex: 0 1 auto; flex-direction: column; justify-content: center; gap: 6px; }
+.forn-card .top > div.forn-acoes, .forn-card .forn-tags, .forn-card .forn-links { justify-content: center; }
+.forn-card .forn-conta { display: inline-flex; margin: 0; }
 /* o carregamento discreto, no lugar da tela inteira com o G (Levi, 05/11/2026: "tire esse carregamento feio") */
 .zel-carregando { padding: 24px 28px; color: var(--mudo); font-size: 13px; }
 /* a visão de 75% no desktop (Levi, 05/11/2026: "a mesma visão que tenho quando o zoom está em 75%, fica tudo bem mais
@@ -2071,6 +2078,24 @@ function renderFornecedoresLista(){
   html += '</div>';
   return html;
 }
+/* A conta do App de zeladoria no card (09/12/2026, Levi: "mostrar os que tem conta e os que não tem, como uma tag sendo
+   possível criar a conta"): a situação vem do Nexus (window.ZELADORIA.contas, pelo id do fornecedor; só para quem abre
+   os Serviços do App). Sem conta, o "Criar conta" gera o link de senha e abre a aba Contas do App com ele, na janela do
+   Nexus (target _top). */
+function contaAppHtml(f){
+  var z = window.ZELADORIA || {};
+  if (!z.contas || !z.contaLink) return '';
+  var sit = z.contas[String(f.id)] || 'sem_conta';
+  var tag = {ativa: ['Com conta', 'pill-good', 'A empresa já criou o usuário e a senha do App de zeladoria'],
+    link: ['Link enviado', 'pill-info', 'O link de senha saiu e a senha ainda não foi criada'],
+    desativada: ['Conta desativada', 'pill-neutral', 'Ninguém da empresa entra até reativar, na aba Contas do App']}[sit] ||
+    ['Sem conta', 'pill-warn', 'A empresa ainda não tem usuário e senha no App de zeladoria'];
+  var html = '<span class="pill ' + tag[1] + '" title="' + esc(tag[2]) + '">' + tag[0] + '</span>';
+  if (sit === 'sem_conta') html += '<form class="forn-conta" method="post" action="' + esc(z.contaLink) + '" target="_top">' +
+    '<input type="hidden" name="fornecedor" value="' + esc(f.id) + '">' +
+    '<button class="btn btn-ghost btn-sm" type="submit" title="Gera o link de senha da empresa e abre a aba Contas do App, com Copiar e WhatsApp">Criar conta</button></form>';
+  return html;
+}
 function fornCard(f){
   var primarizado = tipoFornecedor(f) === 'Primarizado';
   var docs = documentosDe(f);
@@ -2080,9 +2105,9 @@ function fornCard(f){
   var farol = farolCalculado(f);
   var html = '<div class="card forn-card">';
   html += '<div class="top"><div class="who">' + avatar(f.empresa) + '<div><div class="name">' + esc(f.empresa) + '</div><div class="id">' + esc(f.id) + '</div></div></div>' +
-    '<div style="display:flex;gap:6px;">' + (primarizado ? '' : '<button class="btn btn-ghost btn-sm" data-novo-doc="' + f.id + '" title="Adicionar documento">Doc+</button>') + '<button class="btn btn-ghost btn-sm" data-editar-forn="' + f.id + '" title="Editar">Editar</button><button class="btn btn-ghost btn-sm" data-excluir-forn="' + f.id + '" title="Excluir">Excluir</button></div></div>';
-  html += '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' + farolPill(farol) +
-    '<span class="pill pill-neutral">' + esc(tipoFornecedor(f)) + '</span>' +
+    '<div class="forn-acoes" style="display:flex;gap:6px;">' + (primarizado ? '' : '<button class="btn btn-ghost btn-sm" data-novo-doc="' + f.id + '" title="Adicionar documento">Doc+</button>') + '<button class="btn btn-ghost btn-sm" data-editar-forn="' + f.id + '" title="Editar">Editar</button><button class="btn btn-ghost btn-sm" data-excluir-forn="' + f.id + '" title="Excluir">Excluir</button></div></div>';
+  html += '<div class="forn-tags" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' + farolPill(farol) +
+    '<span class="pill pill-neutral">' + esc(tipoFornecedor(f)) + '</span>' + contaAppHtml(f) +
     (notaMedia !== null ? '<span class="pill ' + notaClasse(notaMedia) + '">' + notaMedia.toFixed(1) + '</span>' : '') +
     (!primarizado && docs.length ? '<span class="cell-muted" style="font-size:11.5px;">' + docs.length + ' documento(s)' + (vencendo ? ' · ' + vencendo + ' vencendo em 30 dias' : '') + '</span>' : '') + '</div>';
   html += '<div class="meta"><b>Contato:</b> ' + esc(f.contato || '—') + (f.telefone ? ' · ' + linkWhatsAppHtml(f.telefone) : '') + '</div>';
@@ -2099,7 +2124,7 @@ function fornCard(f){
       (resto.length ? ' · ' + esc(resto.map(function(c){ return c.nome; }).join(', ')) : '')) + '</div>';
     if (f.excecaoLiberada) html += '<div class="obs" style="border-color:var(--warn);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><div><b>Liberado por exceção</b> — ' + esc(f.excecaoMotivo || 'sem motivo registrado') + (f.excecaoLiberadaPor ? ' <span class="cell-muted">(' + esc(f.excecaoLiberadaPor) + (f.excecaoLiberadaEm ? ', ' + fmtDate(f.excecaoLiberadaEm) : '') + ')</span>' : '') + '</div><button class="btn btn-ghost btn-sm" data-revogar-excecao="' + f.id + '">Revogar</button></div>';
   }
-  html += '<div style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap;">' +
+  html += '<div class="forn-links" style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap;">' +
     (primarizado ? '<button class="btn btn-ghost btn-sm" data-ver-colaboradores="' + f.id + '">Ver colaboradores →</button>' : '<button class="btn btn-ghost btn-sm" data-ver-docs="' + f.id + '">Ver documentação →</button>') +
     '<button class="btn btn-ghost btn-sm" data-ver-avaliacoes="' + f.id + '">' + (nAvals ? 'nota ' + nAvals + ' avaliação(ões) →' : 'Sem avaliações ainda') + '</button>' +
   '</div>';

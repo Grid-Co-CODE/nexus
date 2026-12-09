@@ -200,3 +200,37 @@ a.zm-dia:hover,a.zm-dia:focus-visible{outline:2px solid var(--foco);outline-offs
 .zs-ck-foto img{width:100%;height:100%;object-fit:cover}
 /* no celular a linha vira bloco: o item em cima, a resposta e as fotos embaixo (a 375 px a coluna Fotos sumia à direita) */
 @media (max-width:640px){.zs-ck thead{display:none}.zs-ck,.zs-ck tbody,.zs-ck tr,.zs-ck td{display:block;width:auto}.zs-ck tr{padding:10px 12px;border-bottom:1px solid var(--linha)}.zs-ck td{border:0;padding:2px 0}.zs-ck td:first-child{min-width:0;font-weight:600}.zs-ck td[data-rotulo="Fotos"]:has(> .mudo:only-child){display:none}}
+/* As abas de Fornecedores (09/12/2026, Levi): Serviços do App e Contas do App. A tabela dos serviços com tudo centrado
+   ("centralize todas as colunas e cabeçalhos horizontal e verticalmente"), o número da OS em verde, sem borda, abrindo o
+   cartão da OS na gaveta, e a usina e a atividade cada uma na sua coluna. */
+.zo-t--centro th,.zo-t--centro td{text-align:center;vertical-align:middle}
+.zo-t--centro td{padding:10px 12px}
+.zo-t--centro .zo-sub{margin-top:5px}
+.zo-bts--centro{justify-content:center;flex-wrap:nowrap}
+.zo-os{border:0;background:none;padding:2px 0;color:var(--verde-texto);font:700 13px/1.3 var(--font-mono);white-space:nowrap;
+  cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}
+.zo-os:hover,.zo-os:focus-visible{text-decoration-color:currentColor}
+.zo-sem-prazo{border:0;font:inherit;cursor:pointer}
+.zo-card-t{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 4px;font:700 19px/1.25 var(--font-sans)}
+.zo-card-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0 6px;font-size:13px}
+.zo-card-dl dt{color:var(--mudo)}
+.zo-card-dl dd{margin:0}
+.zo-card .ui-kicker{margin:18px 0 8px}
+.zo-card .zo-link-cel{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+.zo-card .zo-link{flex:1 1 260px;min-width:0;margin:0}
+.zo-card-prazo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0;font-size:13px}
+.zo-card-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin-top:12px;padding:12px;
+  border:1px solid var(--linha);border-radius:var(--raio-md);background:var(--superficie-2)}
+.zo-card-form .zo-largo{grid-column:1/-1}
+.zo-card-form .gc-btn{grid-column:1/-1;justify-self:start}
+.zo-card-bts{margin-top:18px}
+.zm-menu .zm-menu-perigo{color:var(--critico)}
+/* Contas do App no cartão (a tabela das contas herda o cartão do mural, cuja grade é de 7 dias): uma linha por campo, o
+   nome à esquerda e o valor à direita, a empresa no alto e os três pontos no canto */
+@container zm-mural (max-width:899px){
+  .zm-t.zc-t tr{grid-template-columns:1fr;gap:6px}
+  .zm-t.zc-t td[data-rot]{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right}
+  .zm-t.zc-t td[data-rot]::before{content:attr(data-rot);font:700 10px/12px var(--font-sans);letter-spacing:.05em;
+    text-transform:uppercase;color:var(--mudo);text-align:left}
+  .zm-t.zc-t td:first-child{text-align:left;padding-right:40px;font-size:14px}
+}

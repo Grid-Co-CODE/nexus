@@ -3,9 +3,11 @@
 
 Onde a zeladoria gera o link de senha de cada empresa terceira do Radar (a 1ª senha ou a senha esquecida: "Quando esquece
 a senha a zeladoria pode criar um link novo") e o manda pelo WhatsApp, com o telefone do fornecedor no Radar; e onde
-desativa e reativa a conta. As empresas com OS aberta vêm primeiro. O link aparece uma vez, na resposta do clique: não
-vai para o endereço da página nem fica guardado (quem o tiver cria a senha da empresa). Sub-tela de OS em campo, do setor
-Zeladoria; o administrador vê tudo.
+desativa, reativa e exclui a conta. As empresas com OS aberta vêm primeiro. O link aparece uma vez, na resposta do clique:
+não vai para o endereço da página nem fica guardado (quem o tiver cria a senha da empresa). Desde 09/12/2026 é a aba
+"Contas do App" de Zeladoria → Fornecedores (Levi: os fornecedores em lista, com a coluna de terceirizados e
+primarizados, a empresa e a pessoa, sem os números do alto e com os filtros do Histórico de OS), do setor Zeladoria; o
+administrador vê tudo.
 """
 from __future__ import annotations
 
@@ -26,6 +28,14 @@ log = logging.getLogger(__name__)
 
 SITUACAO = {"ativa": ("Ativa", "ok"), "link": ("Link enviado", "info"), "sem_conta": ("Sem conta", "alerta"),
             "desativada": ("Desativada", "neutro")}
+# os filtros do painel do Histórico de OS (o tipo do Radar: `tipoFornecedor` do clone, o vazio é Terceirizado)
+TIPOS = ("Terceirizado", "Primarizado")
+CONTA_FILTRO = {"com": "Com conta ativa", "sem": "Sem conta ativa"}
+
+
+def tipo(f: dict) -> str:
+    """O tipo do fornecedor como o Radar mostra (`tipoFornecedor`): sem tipo é Terceirizado."""
+    return "Primarizado" if str(f.get("tipo") or "").strip() == "Primarizado" else "Terceirizado"
 
 
 def linhas(radar: dict, sso: dict | None) -> list[dict]:
@@ -38,7 +48,7 @@ def linhas(radar: dict, sso: dict | None) -> list[dict]:
         oss = sorted(o["numero"] for o in abertas if k and osg.chave_empresa(o["empresa"]) == k)
         c = SC.conta_do_fornecedor(sso, f["id"]) if sso is not None else None
         sit = SC.situacao(c) if sso is not None else None
-        out.append({"id": str(f["id"]), "empresa": str(f.get("empresa") or "").strip() or "(sem nome)",
+        out.append({"id": str(f["id"]), "empresa": str(f.get("empresa") or "").strip() or "(sem nome)", "tipo": tipo(f),
                     "contato": str(f.get("contato") or "").strip(), "tem_telefone": bool(whatsapp(f.get("telefone"), "")),
                     "oss": oss, "conta": c, "situacao": sit, "usuario": (c or {}).get("usuario"),
                     "link_em": osg._instante(c.get("link_em")) if c and c.get("link_em") else None,
@@ -52,10 +62,22 @@ def _mensagem(empresa: str, link: str) -> str:
             f"(APR, EPI e RDO pelo celular). Vale 7 dias e uma vez só: {link}")
 
 
+def filtrar(itens: list[dict], tipo_: str, conta: str) -> list[dict]:
+    """O Tipo e a Conta do painel (a busca filtra as linhas no navegador, enquanto se digita)."""
+    if tipo_ in TIPOS:
+        itens = [f for f in itens if f["tipo"] == tipo_]
+    if conta in CONTA_FILTRO:
+        itens = [f for f in itens if (f["situacao"] == "ativa") == (conta == "com")]
+    return itens
+
+
 def _pagina(erro: str | None = None, status: int = 200, gerado: dict | None = None):
     radar, sso, erro_radar, aviso_sso = _ler()
-    itens = linhas(radar, sso) if radar is not None else []
-    return render_template("zeladoria/os_campo_contas.html", torre=TORRE, tela=TORRE.tela("os-campo"), itens=itens,
+    todos = linhas(radar, sso) if radar is not None else []
+    filtros = {"tipo": request.args.get("tipo") or "", "conta": request.args.get("conta") or ""}
+    return render_template("zeladoria/os_campo_contas.html", torre=TORRE, tela=TORRE.tela("os-campo"),
+                           itens=filtrar(todos, filtros["tipo"], filtros["conta"]), total=len(todos), filtros=filtros,
+                           tipos=TIPOS, conta_filtro=CONTA_FILTRO, busca=request.args.get("q") or "",
                            erro=erro, erro_radar=erro_radar, aviso_sso=tente_de_novo(aviso_sso) if aviso_sso else None,
                            ok=request.args.get("ok"), gerado=gerado, situacao=SITUACAO), status
 
@@ -117,3 +139,21 @@ def os_campo_contas_ativa():
         return _pagina("O Nexus não conseguiu guardar agora. Tente de novo em instantes.", 503)
     # só a palavra no endereço: o nome da empresa (o MEI é pessoa) não vai para a URL
     return redirect(url_for(".os_campo_contas", ok="reativada" if ativa else "desativada"), 303)
+
+
+@bp.route("/os-campo/contas/excluir", methods=["POST"])
+def os_campo_contas_excluir():
+    """Apaga a conta da empresa (a conta de teste; a empresa volta a "Sem conta" e todos os celulares saem)."""
+    if de_outro_site():
+        abort(403)
+    g, erro = _gravador()
+    if erro:
+        return _pagina(*erro)
+    try:
+        SC.excluir(g, request.form.get("conta"), _quem())
+    except SC.Invalido as e:
+        return _pagina(e.frase, 400 if e.status == 404 else e.status)
+    except (Recusa, OSError):
+        log.exception("Zeladoria: a conta da empresa não foi excluída")
+        return _pagina("O Nexus não conseguiu guardar agora. Tente de novo em instantes.", 503)
+    return redirect(url_for(".os_campo_contas", ok="excluida"), 303)

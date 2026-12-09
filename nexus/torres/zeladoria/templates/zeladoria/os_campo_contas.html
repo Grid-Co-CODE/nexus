@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 {% from "_explica.html" import explica %}
-{% block titulo %}Contas das empresas · Zeladoria{% endblock %}
+{% block titulo %}Contas do App · Fornecedores · Zeladoria{% endblock %}
 {% block conteudo %}
-{# Contas das empresas (07/12/2026, nexus/torres/zeladoria/contas_terceiros.py): o link de senha de cada empresa terceira
-   do Radar, a situação da conta, o desativar e o reativar. #}
+{# Contas do App (07/12/2026, nexus/torres/zeladoria/contas_terceiros.py; desde 09/12/2026 uma aba de Fornecedores): o
+   link de senha de cada fornecedor do Radar, a situação da conta, o desativar, o reativar e o excluir. #}
 <link rel="stylesheet" href="{{ url_for('static', filename='zeladoria/osg.css') }}">
-<p class="gc-eyebrow">Zeladoria · <a class="zo-voltar" href="{{ url_for('.os_campo') }}">OS em campo</a></p>
+<link rel="stylesheet" href="{{ url_for('static', filename='zeladoria/filtros.css') }}">
+<p class="gc-eyebrow">Zeladoria</p>
 <div class="gc-titulo-explica">
-  <h1 class="titulo-pagina">Contas das empresas</h1>
+  <h1 class="titulo-pagina">Fornecedores</h1>
   {% call explica("Entenda esta tela") %}
     <p><b>Para que serve.</b> Cada empresa terceira tem uma conta só, com usuário e senha, para a equipe abrir as OS da
       zeladoria no celular (APR, EPI e RDO). Quem faz a APR assina com o próprio nome e precisa da integração de segurança
@@ -19,12 +20,15 @@
       valer, e quem estava dentro sai).</p>
     <p><b>As situações.</b> <b>Ativa</b>: já criou a senha. <b>Link enviado</b>: o link saiu e a senha ainda não foi
       criada. <b>Sem conta</b>: nenhum link ainda. <b>Desativada</b>: ninguém da empresa entra até reativar (com a mesma
-      senha).</p>
+      senha). <b>Excluir</b> apaga a conta (a de teste, por exemplo): a empresa volta a Sem conta.</p>
+    <p><b>As colunas.</b> A empresa e a pessoa de contato do cadastro do Radar; o tipo, Terceirizado ou Primarizado, como
+      no Cadastro.</p>
   {% endcall %}
 </div>
+{% set aba_forn = "contas" %}{% include "zeladoria/_abas_fornecedores.html" %}
 
 {% if erro %}<p class="aviso zo-aviso--erro" role="alert">{{ erro }}</p>{% endif %}
-{% if ok and not erro %}<p class="aviso" role="status">Conta {{ "reativada" if ok == "reativada" else "desativada" }}.</p>{% endif %}
+{% if ok and not erro %}<p class="aviso" role="status">Conta {{ {"reativada": "reativada", "excluida": "excluída"}.get(ok, "desativada") }}.</p>{% endif %}
 
 {% if gerado %}
 <section class="zo-gerado" aria-labelledby="zo-gerado-t">
@@ -45,21 +49,36 @@
 <p class="aviso zo-aviso--erro" role="alert">O Radar não abriu agora: {{ erro_radar }}. Recarregue em instantes.</p>
 {% else %}
 {% if aviso_sso %}<p class="aviso zo-aviso--erro" role="alert">As contas não aparecem agora: {{ aviso_sso }}</p>{% endif %}
-{% set com_os = itens|selectattr("oss")|list %}
-{% set sem = com_os|rejectattr("situacao", "equalto", "ativa")|list|length %}
-<div class="zo-numeros" role="group" aria-label="As contas das empresas">
-  <div class="zo-num" title="Fornecedores do Radar com OS aberta"><b class="gc-num">{{ com_os|length }}</b><span>Com OS aberta</span></div>
-  <div class="zo-num{{ ' zo-num--alerta' if sem and not aviso_sso }}" title="Empresas com OS aberta e sem conta ativa: o terceiro não entra no link da OS"><b class="gc-num">{{ sem if not aviso_sso else "-" }}</b><span>Sem conta ativa</span></div>
-  <div class="zo-num" title="Contas com a senha criada"><b class="gc-num">{{ itens|selectattr("situacao", "equalto", "ativa")|list|length }}</b><span>Ativas</span></div>
-</div>
+{# os filtros no painel do Histórico de OS (Levi, 09/12/2026: no lugar dos números do alto); a busca filtra na hora #}
+<form class="zm-filtros" method="get" action="{{ url_for('.os_campo_contas') }}" data-zf-app>
+  <span class="zm-busca" data-zf-busca title="Filtra as linhas enquanto você digita: empresa, pessoa ou usuário">
+    <svg class="zf-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="flt-busca" name="q" type="search" value="{{ busca }}" placeholder="Buscar empresa, pessoa ou usuário…"
+      aria-label="Buscar empresa, pessoa ou usuário" autocomplete="off"></span>
+  <label class="zo-rot">Tipo
+    <select class="gc-campo" id="flt-tipo" name="tipo">
+      <option value="">Todos</option>
+      {% for v in tipos %}<option{% if filtros.tipo == v %} selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select></label>
+  <label class="zo-rot">Conta
+    <select class="gc-campo" id="flt-conta" name="conta">
+      <option value="">Todas</option>
+      {% for v, rot in conta_filtro.items() %}<option value="{{ v }}"{% if filtros.conta == v %} selected{% endif %}>{{ rot }}</option>{% endfor %}
+    </select></label>
+  <span class="zo-bts zm-sem-js"><button class="gc-btn gc-btn--primario" type="submit">Filtrar</button>
+    <button class="gc-btn gc-btn--fantasma" type="button" id="zm-limpar" data-ir="{{ url_for('.os_campo_contas') }}">Limpar filtros</button></span>
+</form>
 
 {% if not itens %}
-<p class="mudo">Nenhum fornecedor no Radar.</p>
+<p class="mudo">{{ "Nenhum fornecedor com esses filtros." if total else "Nenhum fornecedor no Radar." }}</p>
 {% else %}
+<p class="mudo" id="zm-nada-busca" hidden>Nenhum fornecedor com essa busca.</p>
 <div class="zm-mural"><div class="zo-rola">
 <table class="zm-t zc-t">
   <thead><tr>
-    <th class="zc-emp">Empresa</th>
+    <th>Empresa</th>
+    <th title="A pessoa de contato do fornecedor no Radar">Pessoa</th>
+    <th title="Como o Radar classifica o fornecedor: Terceirizado (empresa contratada) ou Primarizado (equipe própria)">Tipo</th>
     <th title="As OS abertas da empresa no Radar">OS abertas</th>
     <th title="A situação da conta da empresa">Conta</th>
     <th title="O usuário que a empresa escolheu">Usuário</th>
@@ -68,11 +87,13 @@
   <tbody>
   {% for f in itens %}
   {% set s = situacao.get(f.situacao) %}
-  <tr>
-    <td class="zc-emp"><b>{{ f.empresa }}</b>{% if f.contato %}<span class="zo-sub">{{ f.contato }}</span>{% endif %}</td>
-    <td class="zc-c">{% if f.oss %}<span title="OS {{ f.oss|join(', ') }}">{{ f.oss|length }}</span>{% else %}<span class="mudo">-</span>{% endif %}</td>
-    <td class="zc-c">{% if s %}<span class="gc-status gc-status--{{ s[1] }}"{% if f.situacao == "link" and f.link_em %} title="Link gerado em {{ f.link_em.strftime('%d/%m às %H:%M') }}"{% endif %}>{{ s[0] }}</span>{% else %}<span class="mudo">-</span>{% endif %}</td>
-    <td class="zc-c">{{ f.usuario or "-" }}</td>
+  <tr data-os="{{ f.id }}" data-busca="{{ f.busca }}">
+    <td><b>{{ f.empresa }}</b></td>
+    <td data-rot="Pessoa">{{ f.contato or "-" }}</td>
+    <td data-rot="Tipo"><span class="gc-status gc-status--{{ 'info' if f.tipo == 'Primarizado' else 'neutro' }}">{{ f.tipo }}</span></td>
+    <td class="zc-c" data-rot="OS abertas">{% if f.oss %}<span title="OS {{ f.oss|join(', ') }}">{{ f.oss|length }}</span>{% else %}<span class="mudo">-</span>{% endif %}</td>
+    <td class="zc-c" data-rot="Conta">{% if s %}<span class="gc-status gc-status--{{ s[1] }}"{% if f.situacao == "link" and f.link_em %} title="Link gerado em {{ f.link_em.strftime('%d/%m às %H:%M') }}"{% endif %}>{{ s[0] }}</span>{% else %}<span class="mudo">-</span>{% endif %}</td>
+    <td class="zc-c" data-rot="Usuário">{{ f.usuario or "-" }}</td>
     <td class="zm-mais">
       {% if f.situacao %}
       <button class="zm-tres" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Ações de {{ f.empresa }}"
@@ -86,6 +107,9 @@
         <form method="post" action="{{ url_for('.os_campo_contas_ativa') }}"><input type="hidden" name="conta" value="{{ f.conta.id }}">
           <input type="hidden" name="ativa" value="{{ '1' if f.situacao == 'desativada' else '0' }}">
           <button type="submit" role="menuitem" title="{{ 'Devolve o acesso com a mesma senha' if f.situacao == 'desativada' else 'Ninguém da empresa entra até reativar (sai de todos os celulares na hora)' }}">{{ "Reativar" if f.situacao == "desativada" else "Desativar" }}</button></form>
+        <form method="post" action="{{ url_for('.os_campo_contas_excluir') }}" data-confirmar="Excluir a conta de {{ f.empresa }}? O usuário e a senha somem, todos os celulares saem, e a empresa volta a Sem conta. Não dá para desfazer.">
+          <input type="hidden" name="conta" value="{{ f.conta.id }}">
+          <button type="submit" role="menuitem" class="zm-menu-perigo" title="Apaga a conta (a de teste, por exemplo): a empresa volta a Sem conta e pode receber um link novo">Excluir a conta</button></form>
         {% endif %}
       </div>
       {% endif %}
@@ -98,7 +122,13 @@
 {% endif %}
 {% endif %}
 <script src="{{ url_for('static', filename='zeladoria/seguranca_os.js') }}"></script>
+<script src="{{ url_for('static', filename='zeladoria/filtros.js') }}"></script>
 <script>
+  /* o Excluir pergunta antes (a conta some de vez) */
+  document.addEventListener("submit", function (e) {
+    var f = e.target.closest("form[data-confirmar]");
+    if (f && !window.confirm(f.dataset.confirmar)) e.preventDefault();
+  });
   /* Copiar link: a área de transferência pede página segura (https ou localhost); fora disso, seleciona o campo. */
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-copiar]");

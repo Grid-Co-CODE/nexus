@@ -23,15 +23,15 @@
       início da OS, ou dia sem nada antes de {{ cobra_desde.strftime("%d/%m/%Y") }}, quando o link da OS começou: aí
       não se cobra ninguém (o que chegou antes aparece com a cor dele).</p>
     <p><b>O resumo.</b> <b>Completos</b>: os dias com APR e RDO, dos dias desde o início da OS (os justificados no
-      passar do mouse). <b>Sem nada</b>: os dias úteis sem APR, sem RDO e sem justificativa. <b>Prazo</b>: o previsto, posto
-      em OS em campo (pelos três pontos da linha).</p>
+      passar do mouse). <b>Sem nada</b>: os dias úteis sem APR, sem RDO e sem justificativa. <b>Prazo</b>: o prazo para terminar,
+      posto em Fornecedores → Serviços do App (pelos três pontos da linha).</p>
     <p><b>Como se conta.</b> A OS começa no mais cedo entre a data do Radar, a data marcada no Fracttal e o 1º envio, e
       vai até hoje. "Sem nada" não conta o dia de hoje, que ainda está aberto. O número "Com dia sem nada" do alto e o
       filtro "Só com dia sem nada" olham só o período escolhido; o resumo da linha conta a OS inteira. A APR conta no dia em que foi aberta no
       celular, mesmo enviada depois (a usina sem sinal), e fica marcada "enviada depois".</p>
     <p><b>A conta da empresa.</b> O terceiro entra no link da OS com o usuário e a senha da empresa, e só assina a APR
       quem tem a integração de segurança aprovada. <b>Sem conta</b>: a empresa da OS ainda não tem conta ativa (gere o
-      link de senha em OS em campo → Contas das empresas).</p>
+      link de senha em Fornecedores → Contas do App).</p>
     <p><b>A liberação.</b> A APR de um dia anterior (celular sem bateria) se libera no toque do dia: o link aceita aquele
       dia uma vez, e o dia fica marcado "APR liberada pela Grid".</p>
     <p><b>Sem integração.</b> Quem mandou ou assinou a APR, ou fez o EPI, no período sem a integração de segurança
@@ -106,7 +106,7 @@
        bonitinho, não ter tanto texto espalhado na tela") #}
     <th class="zm-res-cab" title="Dias com APR e RDO, dos dias desde o início da OS">Completos</th>
     <th class="zm-res-cab" title="Dias úteis sem APR, sem RDO e sem justificativa, fora o de hoje">Sem nada</th>
-    <th class="zm-res-cab" title="O prazo previsto da OS, posto em OS em campo">Prazo</th>
+    <th class="zm-res-cab" title="Até quando o terceiro tem para terminar, posto em Fornecedores → Serviços do App">Prazo</th>
     <th class="zm-mais" aria-label="Ações"></th>
   </tr></thead>
   <tbody>
@@ -115,7 +115,7 @@
   <tr data-os="{{ o.numero }}" data-busca="{{ o.busca }}">
     <td class="zm-os"><span class="zm-os-topo"><b>{{ o.rotulo if o.tipo == "servico" else o.numero }}</b>
         {% if o.sem_integracao %}<span class="zm-tag zm-tag--crit" title="Quem mandou ou assinou a APR, ou fez o EPI, no período sem a integração de segurança aprovada: toque no dia para ver o nome">{{ o.sem_integracao }} sem integração</span>{% endif %}
-        {% if o.sem_conta %}<span class="zm-tag zm-tag--alerta" title="A empresa desta OS ainda não tem conta ativa: gere o link de senha em OS em campo → Contas das empresas">Sem conta</span>{% endif %}</span>
+        {% if o.sem_conta %}<span class="zm-tag zm-tag--alerta" title="A empresa desta OS ainda não tem conta ativa: gere o link de senha em Fornecedores → Contas do App">Sem conta</span>{% endif %}</span>
       <span class="zo-sub">{{ o.usina or "-" }}</span>
       <span class="zo-sub">{{ o.servico or "-" }} · {{ o.empresa or "-" }}</span></td>
     {% for d in o.celulas %}
@@ -137,8 +137,8 @@
       <div class="zm-menu" role="menu" aria-label="Ações de {{ o.rotulo }}" hidden>
         {% if o.a_levar and o.tipo != "servico" %}<button type="button" role="menuitem" data-levar="{{ o.numero }}"
           title="Escreve no fim da nota da OS no Fracttal os dias fechados que ainda não foram, com o seu login do Fracttal">Levar à nota ({{ o.a_levar }})</button>{% endif %}
-        <a role="menuitem" href="{{ url_for('.os_campo') }}#os-{{ o.numero }}"
-          title="Abre a OS em campo, onde fica o link do terceiro e o prazo">{{ "Remarcar prazo" if c.prazo_atual else "Pôr o prazo" }}</a>
+        <a role="menuitem" href="{{ url_for('.os_campo', card=o.numero) }}#os-{{ o.numero }}"
+          title="Abre o cartão da OS em Fornecedores → Serviços do App, com o link do terceiro e o prazo">{{ "Remarcar prazo" if c.prazo_atual else "Pôr o prazo" }}</a>
       </div>
     </td>
   </tr>

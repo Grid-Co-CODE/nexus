@@ -7,6 +7,11 @@ número do Fracttal, cada uma com Copiar link e Mandar no WhatsApp (o telefone d
 empresa, como o Radar já faz no link do WhatsApp) e o prazo previsto. O prazo vai ao livro da OS pelo link (`fato_evento_osg`,
 evento `prazo`): o 1º é o previsto, o último o atual, e cada remarcação pede o motivo (o mural mostra as justificativas dos
 dias ao lado). Tela do setor Zeladoria (e de quem está aprovado no Radar); o administrador vê tudo.
+
+Desde 09/12/2026 é a aba "Serviços do App" de Zeladoria → Fornecedores (Levi: "mova a tabela à parte de Zeladoria >
+Fornecedores"; `Tela.dentro_de`): as colunas centradas, a usina e a atividade cada uma na sua, o número da OS em verde
+abrindo o cartão dela (o link, o prazo e a remarcação), e os números do alto trocados pelos filtros do Histórico de OS
+(UFV, atividade, com ou sem conta, com ou sem telefone).
 """
 from __future__ import annotations
 
@@ -100,10 +105,29 @@ def linhas(abas_radar: dict, abas_sso: dict | None) -> list[dict]:
                  else SC.conta_da_empresa(abas_sso, abas_radar, o["empresa"])) if abas_sso is not None else None
         sem_conta = abas_sso is not None and SC.situacao(conta) != "ativa"
         out.append({**o, "link": link, "whatsapp": whatsapp(tel.get(_sem_acento(o["empresa"])), _mensagem(o, link)),
-                    "prazo": prazo, "inicio_sugerido": sugerido, "sem_conta": sem_conta})
+                    "prazo": prazo, "inicio_sugerido": sugerido, "sem_conta": sem_conta,
+                    "busca": " ".join(_sem_acento(x) for x in (o["rotulo"], o["numero"], o["usina"], o["servico"],
+                                                                o["empresa"]) if x)})
     # o que espera a revisão primeiro, depois os serviços, depois as OS antigas; dentro, por usina
     return sorted(out, key=lambda x: (x["status"] != "finalizado", x["tipo"] != "servico", _sem_acento(x["usina"]),
                                       x["numero"]))
+
+
+# os filtros do painel (o Histórico de OS); a busca filtra as linhas no navegador, enquanto se digita
+SIM_NAO = {"com": "Com", "sem": "Sem"}
+
+
+def filtrar(itens: list[dict], f: dict) -> list[dict]:
+    """A UFV e a atividade pelo texto exato da lista; a conta e o telefone, "com" ou "sem" (o resto não filtra)."""
+    if f.get("usina"):
+        itens = [o for o in itens if (o["usina"] or "") == f["usina"]]
+    if f.get("atividade"):
+        itens = [o for o in itens if (o["servico"] or "") == f["atividade"]]
+    if f.get("conta") in SIM_NAO:
+        itens = [o for o in itens if o["sem_conta"] == (f["conta"] == "sem")]
+    if f.get("telefone") in SIM_NAO:
+        itens = [o for o in itens if bool(o["whatsapp"]) == (f["telefone"] == "com")]
+    return itens
 
 
 def tente_de_novo(texto) -> str:
@@ -134,8 +158,13 @@ def _ler():
 
 def _pagina(erro: str | None = None, status: int = 200, form: dict | None = None, novo: dict | None = None):
     radar, sso, erro_radar, aviso_sso = _ler()
-    itens = linhas(radar, sso) if radar is not None else []
-    return render_template("zeladoria/os_campo.html", torre=TORRE, tela=TORRE.tela("os-campo"), itens=itens,
+    todos = linhas(radar, sso) if radar is not None else []
+    filtros = {k: request.args.get(k) or "" for k in ("usina", "atividade", "conta", "telefone")}
+    opcoes = {"usina": sorted({o["usina"] for o in todos if o["usina"]}, key=_sem_acento),
+              "atividade": sorted({o["servico"] for o in todos if o["servico"]}, key=_sem_acento)}
+    return render_template("zeladoria/os_campo.html", torre=TORRE, tela=TORRE.tela("os-campo"),
+                           itens=filtrar(todos, filtros), total=len(todos), filtros=filtros, opcoes=opcoes,
+                           sim_nao=SIM_NAO, busca=request.args.get("q") or "",
                            erro=erro, erro_radar=erro_radar, aviso_sso=aviso_sso, ok=request.args.get("ok"),
                            criado=request.args.get("novo"), form=form or {}, novo=novo,
                            hoje=osg_rotas._agora().date(), usinas=S.usinas_do_radar(radar) if radar else [],

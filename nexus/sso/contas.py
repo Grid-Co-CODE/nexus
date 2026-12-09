@@ -253,3 +253,16 @@ def desativar(g, cid, por: str) -> dict:
 def reativar(g, cid, por: str) -> dict:
     """Devolve o acesso com a mesma senha (quem estava dentro volta sem digitar)."""
     return _ligar(g, cid, True, por)
+
+
+def excluir(g, cid, por: str) -> dict:
+    """Apaga a conta (09/12/2026, Levi: a conta criada de teste num fornecedor; "exclua a conta"): a linha sai do livro, o
+    passe dos celulares deixa de valer no pedido seguinte (a conta não é achada) e a empresa volta a "Sem conta", pronta
+    para um link novo. O histórico de versões da API guarda a linha antiga (só a T.I. apaga). Devolve a conta apagada."""
+    with g._trava:
+        c = conta_por_id(g.estado["abas"], cid)
+        if c is None:
+            raise Invalido("Conta não encontrada.", 404)
+        g.aplicar([{"op": "delete", "aba": T.ABA_CONTAS, "linhas": [], "filtros": [["eq", "id", c["id"]]]}],
+                  {"email": por or QUEM, "status": "aprovado"}, g.estado["versao"], interno=True)
+        return c

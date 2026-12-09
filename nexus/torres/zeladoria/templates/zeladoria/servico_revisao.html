@@ -5,7 +5,7 @@
 {# A revisão do serviço de zeladoria (07/12/2026, nexus/torres/zeladoria/servicos_tela.py): os dias, o fim pelo terceiro e o
    Aprovar, que cria a OS no Fracttal já finalizada (servico_os.py, pela sessão do Fracttal de quem clica). #}
 <link rel="stylesheet" href="{{ url_for('static', filename='zeladoria/osg.css') }}">
-<p class="gc-eyebrow">Zeladoria · <a class="zo-voltar" href="{{ url_for('.os_campo') }}">OS em campo</a></p>
+<p class="gc-eyebrow">Zeladoria · <a class="zo-voltar" href="{{ url_for('.os_campo') }}">Fornecedores · Serviços do App</a></p>
 <div class="gc-titulo-explica">
   <h1 class="titulo-pagina">{{ o.rotulo if o else "Serviço" }}{% if o %} · {{ o.usina }}{% endif %}</h1>
   {% call explica("Entenda esta tela") %}

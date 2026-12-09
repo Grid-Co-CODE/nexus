@@ -1,32 +1,39 @@
 {% extends "base.html" %}
 {% from "_explica.html" import explica %}
-{% block titulo %}OS em campo · Zeladoria{% endblock %}
+{% block titulo %}Serviços do App · Fornecedores · Zeladoria{% endblock %}
 {% block conteudo %}
-{# OS em campo (06/12/2026, nexus/torres/zeladoria/os_campo.py): o link de cada serviço (07/12/2026, servicos_tela.py) e de
-   cada OS antiga aberta no Radar para o terceiro (a APR do dia, o EPI e o RDO pelo celular, com a conta da empresa), o
-   prazo, o Novo serviço e a revisão do serviço finalizado. #}
+{# Serviços do App (06/12/2026, nexus/torres/zeladoria/os_campo.py; desde 09/12/2026 uma aba de Fornecedores): o link de
+   cada serviço (07/12/2026, servicos_tela.py) e de cada OS antiga aberta no Radar para o terceiro (a APR do dia, o EPI e
+   o RDO pelo celular, com a conta da empresa), o prazo para terminar, o Novo serviço e a revisão do serviço finalizado.
+   O número da OS abre o cartão dela (o link inteiro, o prazo e a remarcação), numa gaveta. #}
 <link rel="stylesheet" href="{{ url_for('static', filename='zeladoria/osg.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='zeladoria/filtros.css') }}">
 <p class="gc-eyebrow">Zeladoria</p>
 <div class="gc-titulo-explica">
-  <h1 class="titulo-pagina">OS em campo</h1>
+  <h1 class="titulo-pagina">Fornecedores</h1>
   {% call explica("Entenda esta tela") %}
     <p><b>O serviço.</b> O que entra de novo é um serviço: a zeladoria cria (usina, atividade, empresa e o período
       combinado com o terceiro), o terceiro faz os passos do dia pelo link e finaliza, e a zeladoria revisa. Ao aprovar, o
       Nexus cria a OS no Fracttal já finalizada, com o início, o fim e todo o histórico na nota. Um serviço por usina,
       atividade e período.</p>
     <p><b>As OS antigas.</b> As OS abertas do Radar que já têm número do Fracttal seguem aqui até fechar no Radar.</p>
-    <p><b>O link.</b> Um por serviço (ou OS), sempre o mesmo: o terceiro abre no celular, entra com o usuário e a senha da empresa e
-      faz a APR do dia antes de começar, o checklist de EPI no 1º dia e o RDO no fim de cada dia (até 7 dias depois). Dia
-      sem trabalho, ele justifica. Só assina a APR quem tem a integração de segurança aprovada.</p>
-    <p><b>A conta da empresa.</b> <b>Sem conta</b>: a empresa da OS ainda não criou a senha; gere o link de acesso em
-      Contas das empresas e mande pelo WhatsApp.</p>
+    <p><b>O cartão da OS.</b> Toque no número (em verde): abre o link inteiro, o prazo e a remarcação, e leva ao serviço
+      ou ao mural de Segurança.</p>
+    <p><b>O link.</b> Um por serviço (ou OS), sempre o mesmo: o terceiro abre no celular, entra com o
+      usuário e a senha da empresa e faz a APR do dia antes de começar, o checklist de EPI no 1º dia e o RDO no fim de cada dia (até 7 dias
+      depois). Dia sem trabalho, ele justifica. Só assina a APR quem tem a integração de segurança aprovada.</p>
+    <p><b>A conta.</b> <b>Sem conta</b>: a empresa ainda não criou a senha e não entra no link; gere o link de acesso na
+      aba Contas do App e mande pelo WhatsApp.</p>
     <p><b>Mandar no WhatsApp.</b> Abre a conversa com o telefone do fornecedor cadastrado no Radar, com a mensagem e o link
-      prontos. O fornecedor é casado pelo nome da empresa; sem telefone no Radar, copie o link e mande por onde preferir.</p>
-    <p><b>O prazo.</b> O do serviço é o período combinado na criação; o da OS antiga começa pela data marcada no Fracttal
-      (ou a do Radar). O 1º prazo é o previsto; cada remarcação pede o motivo e fica no histórico, que o mural mostra.</p>
+      prontos. Sem telefone no Radar, copie o link e mande por onde preferir.</p>
+    <p><b>O prazo para terminar.</b> A data até quando o terceiro tem para acabar o serviço: a do serviço é o fim do
+      período combinado na criação; a da OS antiga começa pela data marcada no Fracttal (ou a do Radar), e a zeladoria põe
+      o fim. O 1º prazo é o previsto; cada remarcação pede o motivo e fica no histórico. Passou da data sem finalizar, a
+      linha diz "Passou do prazo", e o mural de Segurança mostra o mesmo prazo ao lado dos dias.</p>
   {% endcall %}
 </div>
 <p class="lead">Os serviços de zeladoria em campo, o link de cada um para o terceiro, o prazo e a revisão.</p>
+{% set aba_forn = "servicos" %}{% include "zeladoria/_abas_fornecedores.html" %}
 <div class="zo-acoes">
   <details class="zo-novo"{% if novo %} open{% endif %}>
     <summary class="gc-btn gc-btn--primario" title="Usina, atividade, empresa e o período combinado com o terceiro: o link sai na hora">Novo serviço</summary>
@@ -55,7 +62,6 @@
       <button class="gc-btn gc-btn--primario" type="submit">Criar o serviço</button>
     </form>
   </details>
-  <a class="gc-btn gc-btn--contorno" href="{{ url_for('.os_campo_contas') }}" title="O usuário e a senha de cada empresa terceira: gerar o link de acesso, desativar e reativar">Contas das empresas</a>
 </div>
 
 {% if erro %}<p class="aviso zo-aviso--erro" role="alert">{{ erro }}</p>{% endif %}
@@ -65,87 +71,180 @@
 {% if erro_radar %}
 <p class="aviso zo-aviso--erro" role="alert">O Radar não abriu agora: {{ erro_radar }}. Recarregue em instantes.</p>
 {% else %}
-{% if aviso_sso %}<p class="aviso zo-aviso--erro" role="alert">Os prazos não aparecem agora: {{ aviso_sso }}. Os links
-  valem do mesmo jeito.</p>{% endif %}
-{% set sem_tel = itens|rejectattr("whatsapp")|list|length %}
-{% set sem_conta = itens|selectattr("sem_conta")|list|length %}
-{% set revisar = itens|selectattr("status", "equalto", "finalizado")|list|length %}
-{# a faixa curta do mural (Levi, 06/12/2026: os números grandes demais) #}
-<div class="zo-numeros" role="group" aria-label="Os serviços em campo">
-  <div class="zo-num" title="Serviços em campo e OS antigas abertas no Radar"><b class="gc-num">{{ itens|length - revisar }}</b><span>Em campo</span></div>
-  <div class="zo-num{{ ' zo-num--alerta' if revisar }}" title="O terceiro finalizou: revise e aprove para criar a OS no Fracttal"><b class="gc-num">{{ revisar if not aviso_sso else "-" }}</b><span>Para revisar</span></div>
-  <div class="zo-num{{ ' zo-num--alerta' if sem_tel }}" title="Fornecedor sem telefone no Radar: o link vai por Copiar link"><b class="gc-num">{{ sem_tel }}</b><span>Sem telefone</span></div>
-  <div class="zo-num{{ ' zo-num--alerta' if sem_conta and not aviso_sso }}" title="OS de empresa sem conta ativa: o terceiro não entra no link até criar a senha"><b class="gc-num">{{ sem_conta if not aviso_sso else "-" }}</b><span>Sem conta</span></div>
-</div>
+{% if aviso_sso %}<p class="aviso zo-aviso--erro" role="alert">Os prazos e as contas não aparecem agora: {{ aviso_sso }}.
+  Os links valem do mesmo jeito.</p>{% endif %}
 
-<h2 class="ui-kicker">Em campo</h2>
+{# os filtros no painel do Histórico de OS (Levi, 09/12/2026: "tira esses KPIs e substitua por filtros"); a busca filtra
+   as linhas enquanto se digita; o resto vai ao servidor (static/zeladoria/seguranca_os.js) #}
+<form class="zm-filtros" method="get" action="{{ url_for('.os_campo') }}" data-zf-app>
+  <span class="zm-busca" data-zf-busca title="Filtra as linhas enquanto você digita: número, usina, atividade ou fornecedor">
+    <svg class="zf-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="flt-busca" name="q" type="search" value="{{ busca }}" placeholder="Buscar OS, usina ou fornecedor…"
+      aria-label="Buscar OS, usina ou fornecedor" autocomplete="off"></span>
+  {% for k, rot in (("usina", "UFV"), ("atividade", "Atividade")) %}
+  <label class="zo-rot">{{ rot }}
+    <select class="gc-campo" id="flt-{{ k }}" name="{{ k }}">
+      <option value="">Todas</option>
+      {% for v in opcoes[k] %}<option{% if filtros[k] == v %} selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select></label>
+  {% endfor %}
+  {% for k, rot in (("conta", "Conta"), ("telefone", "Telefone")) %}
+  <label class="zo-rot">{{ rot }}
+    <select class="gc-campo" id="flt-{{ k }}" name="{{ k }}">
+      <option value="">Com ou sem</option>
+      {% for v, t in sim_nao.items() %}<option value="{{ v }}"{% if filtros[k] == v %} selected{% endif %}>{{ t }} {{ rot|lower }}</option>{% endfor %}
+    </select></label>
+  {% endfor %}
+  <span class="zo-bts zm-sem-js"><button class="gc-btn gc-btn--primario" type="submit">Filtrar</button>
+    <button class="gc-btn gc-btn--fantasma" type="button" id="zm-limpar" data-ir="{{ url_for('.os_campo') }}">Limpar filtros</button></span>
+</form>
+
 {% if not itens %}
-<p class="mudo">Nenhum serviço em campo. Crie um em Novo serviço.</p>
+<p class="mudo">{{ "Nenhum serviço com esses filtros." if total else "Nenhum serviço em campo. Crie um em Novo serviço." }}</p>
 {% else %}
+<p class="mudo" id="zm-nada-busca" hidden>Nenhum serviço com essa busca.</p>
 <div class="zo-rola">
-<table class="zo-t">
-  <thead><tr><th>Serviço ou OS</th><th>Usina e atividade</th><th>Fornecedor</th><th>Link para o terceiro</th><th>Prazo</th></tr></thead>
+<table class="zo-t zo-t--centro">
+  <thead><tr>
+    <th>Serviço ou OS</th>
+    <th>Usina</th>
+    <th>Atividade</th>
+    <th>Fornecedor</th>
+    <th title="A empresa precisa da conta ativa (usuário e senha) para o terceiro entrar no link">Conta</th>
+    <th title="Até quando o terceiro tem para terminar o serviço: o fim do período combinado (ou o que a zeladoria pôs na OS antiga)">Prazo para terminar</th>
+    <th title="O link é o mesmo do começo ao fim do serviço; o link inteiro está no cartão da OS">Link do terceiro</th>
+  </tr></thead>
   <tbody>
   {% for o in itens %}
   {% set p = o.prazo %}
-  {% set meu = form if form.numero == o.numero else {} %}
-  <tr id="os-{{ o.numero }}"{% if criado == o.numero %} class="zo-destaque"{% endif %}>
-    <td class="zo-num">{{ o.rotulo }}
+  <tr id="os-{{ o.numero }}" data-os="{{ o.numero }}" data-busca="{{ o.busca }}"{% if criado == o.numero %} class="zo-destaque"{% endif %}>
+    <td><button class="zo-os" type="button" data-card="zo-card-{{ o.numero }}" title="Abre o cartão: o link inteiro, o prazo e a remarcação">{{ o.rotulo }}</button>
       {% if o.tipo == "servico" %}<span class="zo-sub"><span class="gc-status gc-status--{{ 'alerta' if o.status == 'finalizado' else 'info' }}">{{ o.status_nome }}</span></span>{% endif %}</td>
-    <td><b>{{ o.usina or "-" }}</b><span class="zo-sub">{{ o.servico or "-" }}</span></td>
-    <td>{{ o.empresa or "-" }}{% if o.sem_conta %} <a class="gc-status gc-status--alerta" href="{{ url_for('.os_campo_contas') }}" title="A empresa ainda não tem conta ativa: gere o link de acesso">Sem conta</a>{% endif %}</td>
-    <td class="zo-link-cel">
+    <td><b>{{ o.usina or "-" }}</b></td>
+    <td>{{ o.servico or "-" }}</td>
+    <td>{{ o.empresa or "-" }}</td>
+    <td>{% if aviso_sso %}<span class="mudo">-</span>
+      {% elif o.sem_conta %}<a class="gc-status gc-status--alerta" href="{{ url_for('.os_campo_contas') }}" title="A empresa ainda não tem conta ativa: gere o link de acesso em Contas do App">Sem conta</a>
+      {% else %}<span class="gc-status gc-status--ok" title="A empresa já criou o usuário e a senha">Com conta</span>{% endif %}</td>
+    <td>
+      {% if o.status == "finalizado" %}
+        <a class="gc-btn gc-btn--primario" href="{{ url_for('.os_campo_servico', codigo=o.numero) }}" title="O terceiro finalizou: os dias, o que ele escreveu e o ativo do Fracttal; aprove, devolva ou cancele">Revisar</a>
+      {% elif aviso_sso %}<span class="mudo">indisponível agora</span>
+      {% elif p and p.atual %}
+        <b>até {{ p.atual.strftime("%d/%m") }}</b>
+        {% if p.atual < hoje %}<span class="zo-sub"><span class="gc-status gc-status--critico">Passou do prazo</span></span>
+        {% elif p.remarcacoes %}<span class="zo-sub">{{ p.remarcacoes }} remarcaç{{ "ão" if p.remarcacoes == 1 else "ões" }}</span>{% endif %}
+      {% else %}<button class="gc-status gc-status--alerta zo-sem-prazo" type="button" data-card="zo-card-{{ o.numero }}" title="Abre o cartão para pôr o prazo">Sem prazo</button>{% endif %}
+    </td>
+    <td><span class="zo-bts zo-bts--centro">
+      <button class="gc-btn gc-btn--contorno" type="button" data-copiar="{{ o.link }}" title="Copia o link para mandar ao terceiro">Copiar link</button>
+      {% if o.whatsapp %}<a class="gc-btn gc-btn--contorno" href="https://wa.me/{{ o.whatsapp }}" target="_blank" rel="noopener noreferrer" title="Abre a conversa com o fornecedor, com a mensagem e o link prontos">WhatsApp</a>
+      {% else %}<span class="gc-status gc-status--neutro" title="O fornecedor não tem telefone no Radar: copie o link e mande por onde preferir">Sem telefone</span>{% endif %}
+    </span></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{# o cartão de cada OS, que o número abre na gaveta: o link inteiro, o prazo e a remarcação (o formulário que morava na
+   coluna do prazo) #}
+{% for o in itens %}
+{% set p = o.prazo %}
+{% set meu = form if form.numero == o.numero else {} %}
+<template id="zo-card-{{ o.numero }}">
+  <div class="zo-card">
+    <p class="gc-eyebrow">{{ "Serviço de zeladoria" if o.tipo == "servico" else "OS do Radar" }}</p>
+    <h2 class="zo-card-t">{{ o.rotulo }}{% if o.tipo == "servico" %} <span class="gc-status gc-status--{{ 'alerta' if o.status == 'finalizado' else 'info' }}">{{ o.status_nome }}</span>{% endif %}</h2>
+    <dl class="zo-card-dl">
+      <dt>Usina</dt><dd>{{ o.usina or "-" }}</dd>
+      <dt>Atividade</dt><dd>{{ o.servico or "-" }}</dd>
+      <dt>Fornecedor</dt><dd>{{ o.empresa or "-" }}{% if not aviso_sso %} <span class="gc-status gc-status--{{ 'alerta' if o.sem_conta else 'ok' }}">{{ "Sem conta" if o.sem_conta else "Com conta" }}</span>{% endif %}</dd>
+    </dl>
+    <h3 class="ui-kicker">Link para o terceiro</h3>
+    <div class="zo-link-cel">
       <input class="gc-campo zo-link" value="{{ o.link }}" readonly aria-label="Link de {{ o.rotulo }}">
       <span class="zo-bts">
         <button class="gc-btn gc-btn--contorno" type="button" data-copiar="{{ o.link }}">Copiar link</button>
         {% if o.whatsapp %}<a class="gc-btn gc-btn--contorno" href="https://wa.me/{{ o.whatsapp }}" target="_blank" rel="noopener noreferrer">Mandar no WhatsApp</a>
         {% else %}<span class="gc-status gc-status--neutro">Sem telefone no Radar</span>{% endif %}
       </span>
-    </td>
-    <td class="zo-prazo">
-      {% if o.status == "finalizado" %}
-        <a class="gc-btn gc-btn--primario" href="{{ url_for('.os_campo_servico', codigo=o.numero) }}" title="Os dias, o que o terceiro escreveu e o ativo do Fracttal: aprove, devolva ou cancele">Revisar</a>
-      {% elif aviso_sso %}<span class="mudo">indisponível agora</span>
-      {% else %}
-        {% if p and p.atual %}
-          <b>até {{ p.atual.strftime("%d/%m") }}</b>
-          {% if p.remarcacoes %}<span class="zo-sub">previsto {{ p.previsto.strftime("%d/%m") }} · {{ p.remarcacoes }} remarcaç{{ "ão" if p.remarcacoes == 1 else "ões" }}</span>
-          {% else %}<span class="zo-sub">início {{ p.inicio.strftime("%d/%m") if p.inicio else "-" }}</span>{% endif %}
-          {% if p.atual < hoje %}<span class="gc-status gc-status--critico">Passou do prazo</span>{% endif %}
-          {% if o.tipo == "servico" %}<a class="zo-sub" href="{{ url_for('.os_campo_servico', codigo=o.numero) }}">Ver o serviço</a>{% endif %}
-        {% else %}<span class="gc-status gc-status--alerta">Sem prazo</span>{% endif %}
-        <details class="zo-form"{% if meu %} open{% endif %}>
-          <summary class="gc-btn gc-btn--fantasma">{{ "Remarcar" if p and p.atual else "Pôr o prazo" }}</summary>
-          <form method="post" action="{{ url_for('.os_campo_prazo') }}">
-            <input type="hidden" name="numero" value="{{ o.numero }}">
-            <label class="zo-rot">Início<input class="gc-campo" type="date" name="inicio" required
-              value="{{ meu.inicio or (o.inicio_sugerido.isoformat() if o.inicio_sugerido else '') }}"></label>
-            <label class="zo-rot">Fim<input class="gc-campo" type="date" name="fim" required
-              value="{{ meu.fim or (p.atual.isoformat() if p and p.atual else '') }}"></label>
-            <label class="zo-rot">{{ "Motivo da remarcação" if p and p.atual else "Observação (se quiser)" }}<input class="gc-campo"
-              name="motivo" maxlength="300" value="{{ meu.motivo or '' }}"{% if p and p.atual %} required{% endif %}></label>
-            <button class="gc-btn gc-btn--primario" type="submit">Gravar o prazo</button>
-          </form>
-        </details>
+    </div>
+    <h3 class="ui-kicker">Prazo para terminar</h3>
+    {% if aviso_sso %}<p class="mudo">O prazo não aparece agora: {{ aviso_sso }}.</p>
+    {% else %}
+      {% if p and p.atual %}
+      <p class="zo-card-prazo"><b>até {{ p.atual.strftime("%d/%m/%Y") }}</b>
+        {% if p.remarcacoes %}· previsto {{ p.previsto.strftime("%d/%m") }} · {{ p.remarcacoes }} remarcaç{{ "ão" if p.remarcacoes == 1 else "ões" }}
+        {% else %}· início {{ p.inicio.strftime("%d/%m") if p.inicio else "-" }}{% endif %}
+        {% if p.atual < hoje and o.status != "finalizado" %}<span class="gc-status gc-status--critico">Passou do prazo</span>{% endif %}</p>
+      {% else %}<p class="zo-card-prazo"><span class="gc-status gc-status--alerta">Sem prazo</span></p>{% endif %}
+      {% if o.status != "finalizado" %}
+      <form class="zo-card-form" method="post" action="{{ url_for('.os_campo_prazo') }}">
+        <input type="hidden" name="numero" value="{{ o.numero }}">
+        <label class="zo-rot">Início<input class="gc-campo" type="date" name="inicio" required
+          value="{{ meu.inicio or (o.inicio_sugerido.isoformat() if o.inicio_sugerido else '') }}"></label>
+        <label class="zo-rot">Fim<input class="gc-campo" type="date" name="fim" required
+          value="{{ meu.fim or (p.atual.isoformat() if p and p.atual else '') }}"></label>
+        <label class="zo-rot zo-largo">{{ "Motivo da remarcação" if p and p.atual else "Observação (se quiser)" }}<input class="gc-campo"
+          name="motivo" maxlength="300" value="{{ meu.motivo or '' }}"{% if p and p.atual %} required{% endif %}></label>
+        <button class="gc-btn gc-btn--primario" type="submit">{{ "Remarcar o prazo" if p and p.atual else "Gravar o prazo" }}</button>
+      </form>
       {% endif %}
-    </td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-</div>
+    {% endif %}
+    <div class="zo-bts zo-card-bts">
+      {% if o.tipo == "servico" %}<a class="gc-btn gc-btn--{{ 'primario' if o.status == 'finalizado' else 'contorno' }}" href="{{ url_for('.os_campo_servico', codigo=o.numero) }}" title="Os dias, o que o terceiro escreveu e o checklist">{{ "Revisar o serviço" if o.status == "finalizado" else "Ver o serviço" }}</a>{% endif %}
+      <a class="gc-btn gc-btn--contorno" href="{{ url_for('.seguranca_os', q=o.numero) }}" title="Os dias desta OS no mural: APR, RDO e justificativas">Ver no mural de Segurança</a>
+    </div>
+  </div>
+</template>
+{% endfor %}
 {% endif %}
 {% endif %}
+
+<dialog class="zm-gaveta" id="zm-gaveta" aria-label="O cartão da OS"{% set abrir = form.numero or request.args.get("card") or criado %}{% if abrir %} data-abrir="zo-card-{{ abrir }}"{% endif %}>
+  <div class="zm-gaveta-topo"><button class="gc-btn gc-btn--fantasma" type="button" data-fechar>Fechar</button></div>
+  <div id="zm-gaveta-corpo"></div>
+</dialog>
+<script src="{{ url_for('static', filename='zeladoria/seguranca_os.js') }}"></script>
+<script src="{{ url_for('static', filename='zeladoria/filtros.js') }}"></script>
 <script>
-  /* Copiar link: a área de transferência pede página segura (https ou localhost); fora disso, seleciona o campo. */
-  document.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-copiar]");
-    if (!b) return;
-    var campo = b.closest("td").querySelector(".zo-link");
-    function feito() { var t = b.textContent; b.textContent = "Copiado"; setTimeout(function () { b.textContent = t; }, 1600); }
-    if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(b.dataset.copiar).then(feito, function () { campo.select(); });
-    } else { campo.select(); try { document.execCommand("copy"); feito(); } catch (err) {} }
-  });
+  (function () {
+    "use strict";
+    var gaveta = document.getElementById("zm-gaveta"), corpo = document.getElementById("zm-gaveta-corpo");
+    /* o cartão da OS: o número (ou o "Sem prazo") abre a cópia do <template> da linha na gaveta */
+    function abrir(id) {
+      var t = document.getElementById(id);
+      if (!t || !gaveta || typeof gaveta.showModal !== "function") return;
+      corpo.innerHTML = "";
+      corpo.appendChild(t.content.cloneNode(true));
+      gaveta.showModal();
+    }
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-card]");
+      if (b) abrir(b.dataset.card);
+    });
+    // o prazo recusado volta com o cartão aberto, com o que foi digitado e a frase do erro no alto
+    if (gaveta && gaveta.dataset.abrir) abrir(gaveta.dataset.abrir);
+    /* Copiar link: a área de transferência pede página segura (https ou localhost); fora disso, um campo de apoio. */
+    function copiarSemApi(texto) {
+      var c = document.createElement("textarea");
+      c.value = texto; c.setAttribute("readonly", ""); c.style.position = "fixed"; c.style.opacity = "0";
+      (gaveta && gaveta.open ? gaveta : document.body).appendChild(c);
+      c.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (err) {}
+      c.remove();
+      return ok;
+    }
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-copiar]");
+      if (!b) return;
+      function feito() { var t = b.textContent; b.textContent = "Copiado"; setTimeout(function () { b.textContent = t; }, 1600); }
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(b.dataset.copiar).then(feito, function () { if (copiarSemApi(b.dataset.copiar)) feito(); });
+      } else if (copiarSemApi(b.dataset.copiar)) feito();
+    });
+  })();
 </script>
 {% endblock %}

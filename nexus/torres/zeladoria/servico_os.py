@@ -132,7 +132,7 @@ def _comecar(codigo: str):
     """(app, g, radar, serviço como OS, sessão do Fracttal) ou a resposta de erro pronta."""
     a = ST.acesso()
     if not a["tudo"] and not ST.pode(TELA, a["telas"]):
-        return jsonify({"erro": "A tela OS em campo não está liberada para o seu setor."}), 403
+        return jsonify({"erro": "A tela Serviços do App (Zeladoria → Fornecedores) não está liberada para o seu setor."}), 403
     app = current_app._get_current_object()
     try:
         radar = leitura.estado(app.config)["abas"]

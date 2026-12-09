@@ -37,7 +37,7 @@ def test_novo_servico_pela_tela(zs, logado):
     r = logado.post("/t/zeladoria/os-campo/servico/novo", headers=MESMO, data=NOVO)
     assert r.status_code == 303 and "novo=S1" in r.headers["Location"]
     html = logado.get("/t/zeladoria/os-campo?novo=S1").get_data(as_text=True)
-    assert 'id="os-S1" class="zo-destaque"' in html and "Serviço 1 criado" in html and "/t/sso/os/S1/" in html
+    assert 'id="os-S1" data-os="S1"' in html and 'class="zo-destaque"' in html and 'data-abrir="zo-card-S1"' in html and "Serviço 1 criado" in html and "/t/sso/os/S1/" in html
 
 
 def test_novo_servico_recusado_mantem_o_formulario(zs, logado):
@@ -55,7 +55,7 @@ def test_novo_servico_de_outro_site_e_sem_a_tela(zs, logado, setores):
 def test_revisar_e_devolver(zs, logado):
     _finalizado(zs)
     html = logado.get("/t/zeladoria/os-campo").get_data(as_text=True)
-    assert "Para revisar" in html and "/t/zeladoria/os-campo/servico/S1" in html
+    assert "Aguardando revisão" in html and ">Revisar</a>" in html and "/t/zeladoria/os-campo/servico/S1" in html
     html = logado.get("/t/zeladoria/os-campo/servico/S1").get_data(as_text=True)
     assert "Aprovar e criar a OS" in html and "tudo roçado" in html and "/os/_nexus/servico/S1/padrao" in html
     r = logado.post("/t/zeladoria/os-campo/servico/S1/devolver", headers=MESMO, data={"motivo": "falta foto"})

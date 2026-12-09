@@ -129,3 +129,44 @@ def test_radar_fora_diz_o_motivo(tela, logado, monkeypatch):
     monkeypatch.setattr(ZL, "estado", fora)
     r = logado.get("/t/zeladoria/os-campo")
     assert r.status_code == 200 and "o banco não respondeu" in r.get_data(as_text=True)
+
+
+def _linhas(html):
+    """Os números das OS nas linhas da tabela (o botão verde que abre o cartão)."""
+    import re
+    return re.findall(r'class="zo-os" type="button" data-card="zo-card-([^"]+)"', html)
+
+
+def test_e_uma_aba_de_fornecedores_com_os_filtros_no_lugar_dos_numeros(tela, logado):
+    """09/12/2026 (Levi): a tabela mora em Zeladoria → Fornecedores, com as abas, e os números do alto viraram filtros."""
+    t = Z.TORRE.tela("os-campo")
+    assert t.dentro_de == "fornecedores" and t.nome == "Serviços do App"
+    html = logado.get("/t/zeladoria/os-campo").get_data(as_text=True)
+    assert 'aria-current="page"' in html and "Contas do App" in html and "Cadastro" in html
+    assert "zo-numeros" not in html and 'data-zf-app' in html
+    assert "Prazo para terminar" in html
+    assert sorted(_linhas(html)) == ["15872", "16003"]
+    assert '<td>Roçagem</td>' in html and '<td><b>Usina Teste</b></td>' in html     # a usina e a atividade separadas
+
+
+@pytest.mark.parametrize("filtro, ficam", [
+    ("usina=Usina Teste", ["15872"]),
+    ("atividade=Lavagem", ["16003"]),
+    ("telefone=com", ["15872"]),
+    ("telefone=sem", ["16003"]),
+    ("conta=sem", ["15872", "16003"]),          # nenhuma das duas empresas tem conta ativa
+    ("conta=com", []),
+])
+def test_os_filtros_do_painel(tela, logado, filtro, ficam):
+    html = logado.get("/t/zeladoria/os-campo?" + filtro).get_data(as_text=True)
+    assert sorted(_linhas(html)) == ficam
+    if not ficam:
+        assert "Nenhum serviço com esses filtros." in html
+
+
+def test_o_numero_abre_o_cartao_com_o_link_e_o_prazo(tela, logado):
+    html = logado.get("/t/zeladoria/os-campo?card=15872").get_data(as_text=True)
+    assert 'data-abrir="zo-card-15872"' in html
+    cartao = html[html.index('<template id="zo-card-15872">'):]
+    cartao = cartao[:cartao.index("</template>")]
+    assert "Link para o terceiro" in cartao and "Gravar o prazo" in cartao and "Ver no mural de Segurança" in cartao

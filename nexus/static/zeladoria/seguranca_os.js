@@ -131,7 +131,8 @@
   function sem(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
   function buscar() {
     var t = sem(q.value), n = 0;
-    var linhas = document.querySelectorAll(".zm-t tbody tr[data-os]");
+    // as linhas que a busca filtra: o mural, a aba Serviços do App e a aba Contas do App (09/12/2026)
+    var linhas = document.querySelectorAll("table tbody tr[data-os]");
     [].forEach.call(linhas, function (tr) {
       var ve = !t || tr.dataset.busca.indexOf(t) >= 0;
       tr.hidden = !ve;

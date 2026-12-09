@@ -76,8 +76,33 @@ def test_quem_nao_tem_a_tela_recebe_403(contas, setores):
 
 def test_os_em_campo_marca_a_empresa_sem_conta_e_leva_as_contas(contas, logado):
     html = logado.get("/t/zeladoria/os-campo").get_data(as_text=True)
-    assert "Contas das empresas" in html and html.count(">Sem conta</a>") == 2
+    assert "Contas do App" in html and html.count(">Sem conta</a>") == 2
     _conta_y(contas, contas.test_client())
     html = logado.get("/t/zeladoria/os-campo").get_data(as_text=True)
     assert html.count(">Sem conta</a>") == 1
     assert "usuário e a senha da empresa" in html and "CPF" not in html
+
+
+def test_excluir_a_conta_volta_a_empresa_a_sem_conta(contas, logado):
+    """09/12/2026 (Levi): a conta de teste se exclui pela tela; a empresa volta a Sem conta e pode ganhar link novo."""
+    _conta_y(contas, contas.test_client())
+    cid = C.conta_do_fornecedor(contas.g.estado["abas"], "f-y")["id"]
+    assert logado.post(URL + "/excluir", headers={"Origin": "https://malicioso.test"}, data={"conta": cid}).status_code == 403
+    r = logado.post(URL + "/excluir", headers=MESMO, data={"conta": cid})
+    assert r.status_code == 303 and r.headers["Location"].endswith("ok=excluida")
+    assert C.conta_do_fornecedor(contas.g.estado["abas"], "f-y") is None
+    html = logado.get(URL + "?ok=excluida").get_data(as_text=True)
+    assert "Conta excluída." in html and "empresa.y" not in html
+    assert logado.post(URL + "/excluir", headers=MESMO, data={"conta": cid}).status_code == 400   # já não existe
+
+
+def test_a_empresa_a_pessoa_e_o_tipo_em_colunas_com_filtros(contas, logado):
+    r = O._radar()
+    r["fornecedores"][-2].update({"tipo": "Primarizado", "contato": "Pessoa Ficticia W"})      # a Empresa W
+    html = logado.get(URL).get_data(as_text=True)
+    assert "zo-numeros" not in html and '<td data-rot="Pessoa">Pessoa Ficticia W</td>' in html and ">Primarizado</span>" in html
+    html = logado.get(URL + "?tipo=Primarizado").get_data(as_text=True)
+    assert "Empresa W" in html and "Empresa Y" not in html
+    _conta_y(contas, contas.test_client())
+    html = logado.get(URL + "?conta=com").get_data(as_text=True)
+    assert "Empresa Y" in html and "Empresa W" not in html and "Empresa Z" not in html

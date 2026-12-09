@@ -217,7 +217,7 @@ def test_as_acoes_da_linha_ficam_nos_tres_pontos(mural, logado):
     assert 'class="zm-tres"' in linha and 'aria-haspopup="menu"' in linha
     menu = linha[linha.index('role="menu"'):]
     assert 'data-levar="15872"' in menu and "Levar à nota (2)" in menu          # 01/12 verde e 03/12 justificado
-    assert "/t/zeladoria/os-campo#os-15872" in menu and "Pôr o prazo" in menu
+    assert "/t/zeladoria/os-campo?card=15872#os-15872" in menu and "Pôr o prazo" in menu   # abre o cartão da OS
     assert "Liberar CPF" not in html and 'id="zm-liberar"' not in html and "/liberar-cpf" not in html
 
 
@@ -302,8 +302,10 @@ def test_hoje_ainda_aberto_nao_e_falta(mural, logado):
 def test_os_numeros_do_alto_numa_faixa_curta(mural, logado):
     """Levi, 06/12/2026: "Esses KPIs precisam ocupar tanto espaço assim, eles são ridiculamente grandes". As duas telas da
     zeladoria trocam as três caixas largas (gc-numeros) por uma faixa curta: o número e o nome numa pastilha, o
-    detalhe no passar do mouse. O número com dia sem nada vem em vermelho (a gravidade pela cor e pela palavra)."""
-    for url, n in (("/t/zeladoria/seguranca-os", 3), ("/t/zeladoria/os-campo", 4)):   # a OS em campo: + Sem conta
+    detalhe no passar do mouse. O número com dia sem nada vem em vermelho (a gravidade pela cor e pela palavra). Desde
+    09/12/2026 os Serviços do App não têm números, só os filtros (Levi: "tira esses KPIs e substitua por filtros")."""
+    assert "zo-numeros" not in logado.get("/t/zeladoria/os-campo").get_data(as_text=True)
+    for url, n in (("/t/zeladoria/seguranca-os", 3),):
         html = logado.get(url).get_data(as_text=True)
         assert 'class="gc-numeros"' not in html, url
         faixa = html[html.index('class="zo-numeros"'):]

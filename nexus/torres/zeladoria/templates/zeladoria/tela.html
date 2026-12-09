@@ -8,6 +8,8 @@
    diz que ela não foi feita, nunca um Radar vazio (nexus/zeladoria/leitura.py). A moldura é a da porta única da
    Performance (.porta), para coisa parecida ter o mesmo desenho. #}
 <div class="porta">
+  {# Fornecedores tem as abas do App de zeladoria ao lado do cadastro (09/12/2026) #}
+  {% if tela.id == "fornecedores" %}{% set aba_forn = "cadastro" %}{% include "zeladoria/_abas_fornecedores.html" %}{% endif %}
   {% if estado and not grava %}
   <p class="porta-alerta" role="status">Cópia do Radar, só para leitura até o Nexus passar a gravar.
     {% if estado.exportado_em %}Dado do Radar de {{ estado.exportado_em[8:10] }}/{{ estado.exportado_em[5:7] }}/{{ estado.exportado_em[0:4] }}

@@ -27,6 +27,7 @@ from ...zeladoria import gravacao, leitura
 from ...zeladoria.tabelas import TabelaDesconhecida
 from ..modelo import Tela, Torre
 from ...auth.origem import de_outro_site as _de_outro_site
+from ...auth import setor_telas
 
 FONTE = "Radar de Fornecedores (cópia do Supabase até a troca)"
 # id da tela no Nexus -> id da aba no app do Radar (o `TABS` do clone)
@@ -63,10 +64,12 @@ TORRE = Torre(
         Tela("danos", "Controle de Danos", "Que módulos foram danificados, por quem, e com que pendência?", FONTE),
         Tela("lixeira", "Lixeira", "O que foi excluído e pode voltar?", FONTE),
         Tela("usuarios", "Usuários", "Quem usa o Radar, com que papel, e quem espera aprovação?", FONTE),
-        # a OS pelo link do terceiro (06/12/2026; os_campo.py): telas do Nexus, fora do clone do Radar
-        Tela("os-campo", "OS em campo", "Que OS de zeladoria estão em campo, qual o link de cada uma para o "
-             "terceiro (APR, EPI, RDO) e o prazo previsto?", "Radar (ordens de serviço) e o livro da OS pelo link",
-             do_setor=SID.ZELADORIA),
+        # a OS pelo link do terceiro (06/12/2026; os_campo.py): telas do Nexus, fora do clone do Radar. Desde 09/12/2026
+        # os serviços (e as contas, em /os-campo/contas) são abas de Fornecedores (Levi: "mova a tabela à parte de
+        # Zeladoria > Fornecedores"): sem item no menu, o Fornecedores acende, e o endereço /t/zeladoria/os-campo ficou
+        Tela("os-campo", "Serviços do App", "Que serviços e OS de zeladoria estão em campo, qual o link de cada um "
+             "para o terceiro (APR, EPI, RDO), o prazo para terminar e a conta da empresa?",
+             "Radar (ordens de serviço) e o livro da OS pelo link", do_setor=SID.ZELADORIA, dentro_de="fornecedores"),
         Tela("seguranca-os", "Segurança das OS", "Cada OS de zeladoria em campo teve APR e RDO em cada dia, ou a "
              "justificativa? O mural da Segurança, com a liberação de CPF e da APR de dia anterior",
              "O livro da OS pelo link e os livros do SSO (APR, EPI, diário)", do_setor=SID.ZELADORIA),
@@ -75,6 +78,14 @@ TORRE = Torre(
 
 bp = TORRE.criar_blueprint(__name__)
 log = logging.getLogger(__name__)
+
+
+@bp.context_processor
+def _abas_fornecedores():
+    """As abas de Fornecedores (09/12/2026): Serviços do App e Contas do App só para quem abre a tela dos serviços (o setor
+    Zeladoria e quem tem a marca); sem ela, a tela Fornecedores fica só com o cadastro, sem abas."""
+    a = setor_telas.acesso()
+    return {"ve_servicos_app": a["tudo"] or setor_telas.chave(TORRE.id, "os-campo") in a["telas"]}
 
 CLONE = Path(__file__).resolve().parent / "clone" / "radar.html"
 _CLONE = {"texto": None, "tokens": None, "fichas": [], "marca": None, "restaurado": None, "faltam": []}
@@ -152,6 +163,22 @@ def _clone_restaurado() -> tuple:
     return _CLONE["restaurado"], _CLONE["faltam"]
 
 
+def _contas_do_app() -> dict | None:
+    """{id do fornecedor: situação da conta do App de zeladoria}, para a etiqueta do card no Cadastro de Fornecedores
+    (09/12/2026, Levi: "mostrar os que tem conta e os que não tem, como uma tag sendo possível criar a conta"). None
+    quando a pessoa não abre os Serviços do App ou o SSO não está legível agora: a etiqueta some, nada quebra."""
+    a = setor_telas.acesso()
+    if not (a["tudo"] or setor_telas.chave(TORRE.id, "os-campo") in a["telas"]):
+        return None
+    from ...sso import contas as SC, gravacao as SG
+    try:
+        g = SG.do_app(current_app.config)
+    except SG.ForaDoAr:
+        return None
+    with g._trava:
+        return {str(c.get("fornecedor_id")): SC.situacao(c) for c in SC.contas(g.estado["abas"])}
+
+
 @bp.route("/app")
 def app_radar():
     """O clone, com os textos reservados de volta, a configuração e a ponte nos dois marcadores (ver clone/ORIGEM.md)."""
@@ -164,6 +191,10 @@ def app_radar():
         # a coluna-chave das tabelas que não usam `id`: a ponte compara o que leu com o que o app manda, linha a linha
         est, _erro = _estado()
         cfg["chaves"] = {f"rf_{aba}": ch for aba, ch in ((est or {}).get("chaves") or {}).items() if ch != "id"}
+    if aba == ABAS["fornecedores"]:
+        contas = _contas_do_app()
+        if contas is not None:
+            cfg["contas"], cfg["contaLink"] = contas, url_for(".os_campo_contas_link")
     # o tema do Nexus (o escuro é o padrão; o claro, o cookie do botão do topo) vira o data-theme do clone, que a paleta
     # da Zeladoria usa; o botão do topo grava `nexus.tema` no navegador, e o clone muda junto, sem recarregar
     claro = tema_do_pedido() == "claro"

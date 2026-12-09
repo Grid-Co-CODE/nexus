@@ -1,0 +1,14 @@
+{# As abas de Zeladoria → Fornecedores (09/12/2026, Levi: "mova a tabela à parte de Zeladoria > Fornecedores, adicione a
+   aba serviços e contas do App de zeladoria"): o cadastro do Radar (o clone, com Terceirizados e Primarizados), os
+   serviços em campo pelo link do terceiro (os_campo.py) e as contas das empresas (contas_terceiros.py). `aba_forn`: qual
+   está aberta. #}
+{% if ve_servicos_app %}
+<nav class="gc-subabas zo-abas{{ ' porta-abas' if aba_forn == 'cadastro' }}" aria-label="Fornecedores">
+  <a href="{{ url_for('.tela_fornecedores') }}"{% if aba_forn == 'cadastro' %} aria-current="page"{% endif %}
+     title="Os fornecedores do Radar em cartões: documentação, avaliações, terceirizados e primarizados">Cadastro</a>
+  <a href="{{ url_for('.os_campo') }}"{% if aba_forn == 'servicos' %} aria-current="page"{% endif %}
+     title="Os serviços e as OS em campo: o link de cada um para o terceiro, o prazo e a revisão">Serviços do App</a>
+  <a href="{{ url_for('.os_campo_contas') }}"{% if aba_forn == 'contas' %} aria-current="page"{% endif %}
+     title="O usuário e a senha de cada empresa no App de zeladoria: gerar o link, desativar e excluir">Contas do App</a>
+</nav>
+{% endif %}

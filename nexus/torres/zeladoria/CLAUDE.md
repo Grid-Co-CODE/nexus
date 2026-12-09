@@ -307,16 +307,38 @@ SharePoint da Segurança. O link e as regras do dia moram no SSO (`nexus/sso/CLA
 aqui ficam as duas telas da Grid, do Nexus e não do clone (fora do `ABAS`; o laço das telas do `__init__` não as manda
 ao clone), as duas do setor Zeladoria (`Tela.do_setor`); a Segurança ganha o mural pela marca em Base → Acessos (a torre
 Segurança · HSEQ tem programador próprio e não muda).
-- **OS em campo** (`os_campo.py`): os serviços de zeladoria (abaixo) e as OS abertas do Radar com número do Fracttal,
-  cada um com Copiar link e Mandar no WhatsApp (o telefone do `fornecedores` do Radar; a OS antiga casa a empresa pelo
+- **Fornecedores → Serviços do App** (`os_campo.py`, `/t/zeladoria/os-campo`; até 09/12/2026 a tela "OS em campo" no
+  menu; Levi: "mova a tabela à parte de Zeladoria > Fornecedores, adicione a aba serviços e contas do App de
+  zeladoria"): a `Tela` tem `dentro_de="fornecedores"` (sem item no menu, Fornecedores acende), e as três abas
+  (`_abas_fornecedores.html`: Cadastro, o clone; Serviços do App; Contas do App) aparecem só para quem abre os serviços
+  (`ve_servicos_app`, o context processor do `__init__`); quem só tem o Fornecedores vê o cadastro sem abas. Os
+  serviços de zeladoria (abaixo) e as OS abertas do Radar com número do Fracttal, numa tabela toda centrada: Serviço ou
+  OS (o número em verde, sem borda, abre o cartão da OS numa gaveta: o link inteiro, o prazo e a remarcação, o Ver o
+  serviço e o mural; `?card=<número>` abre direto, e o prazo recusado volta com o cartão aberto), Usina, Atividade,
+  Fornecedor, Conta, Prazo para terminar e o link. No lugar dos números do alto, os filtros no painel do Histórico de OS
+  (UFV, atividade, com ou sem conta, com ou sem telefone; a busca filtra as linhas na hora). Cada um com Copiar link e
+  Mandar no WhatsApp (o telefone do `fornecedores` do Radar; a OS antiga casa a empresa pelo
   nome sem acento e sem caixa, a mesma regra do link do WhatsApp do Radar; o serviço, pelo `fornecedor_id`) e o prazo:
   início e fim, o da OS antiga preenchido pela data marcada no Fracttal ou pela data do Radar, o do serviço pelo que a
-  zeladoria escolheu ao criar; o 1º prazo é o previsto, cada remarcação pede o motivo (evento `prazo`). Os números do
-  alto: Em campo, Para revisar, Sem telefone e Sem conta (a empresa sem conta ativa não entra no link).
-- **Contas das empresas** (`contas_terceiros.py`, `/t/zeladoria/os-campo/contas`, 07/12/2026): uma linha por fornecedor
-  do Radar, com OS aberta primeiro, a situação (Ativa, Link enviado, Sem conta, Desativada) e, nos três pontos, o link de
-  senha (aparece uma vez, com Copiar e WhatsApp; não vai para o endereço nem fica guardado), Desativar e Reativar. A
-  conta mora no SSO (`nexus/sso/CLAUDE.md`, "A conta da empresa").
+  zeladoria escolheu ao criar; o 1º prazo é o previsto, cada remarcação pede o motivo (evento `prazo`). **O prazo
+  é a data até quando o terceiro tem para terminar** (o fim do período combinado), por isso a coluna se chama "Prazo para
+  terminar" (Levi, 09/12/2026: "para que serve a coluna prazo? prazo de quê?"). A empresa sem conta ativa não entra no
+  link.
+- **Fornecedores → Contas do App** (`contas_terceiros.py`, `/t/zeladoria/os-campo/contas`, 07/12/2026; uma aba de
+  Fornecedores desde 09/12/2026): uma linha por fornecedor do Radar, com OS aberta primeiro, nas colunas Empresa, Pessoa
+  (o contato do Radar), Tipo (Terceirizado ou Primarizado, o `tipoFornecedor` do clone: sem tipo é Terceirizado), OS
+  abertas, a situação (Ativa, Link enviado, Sem conta, Desativada) e o usuário; os filtros no painel (Tipo, Conta) no
+  lugar dos números. Nos três pontos: o link de senha (aparece uma vez, com Copiar e WhatsApp; não vai para o endereço
+  nem fica guardado), Desativar, Reativar e **Excluir a conta** (09/12/2026, para a conta de teste: pergunta antes,
+  apaga a linha no SSO e a empresa volta a Sem conta; `contas.excluir`). A conta mora no SSO (`nexus/sso/CLAUDE.md`, "A
+  conta da empresa").
+- **A conta no card do Cadastro** (09/12/2026, Levi: "mostrar os que tem conta e os que não tem, como uma tag sendo
+  possível criar a conta"): a rota `/app`, na aba de fornecedores e só para quem abre os Serviços do App, põe em
+  `window.ZELADORIA.contas` a situação de cada fornecedor (`_contas_do_app`; o SSO fora do ar tira a etiqueta, nada
+  quebra), e o `fornCard` do clone mostra a etiqueta (Com conta, Link enviado, Sem conta, Conta desativada) e, sem conta,
+  o Criar conta, que gera o link de senha e abre a aba Contas do App com ele (formulário com `target="_top"`). No mesmo
+  pedido, o nome do fornecedor, os botões, as etiquetas e os atalhos do pé do card ficaram centrados ("quero o nome do
+  fornecedor e botões todos centralizados"; o texto do card segue à esquerda).
 - **O serviço de zeladoria** (07/12/2026; Levi: "a zeladoria criaria um OS fora do fractal… ao ele finalizar, que
   viraria um OS… Com todo o histórico"):
   - **Novo serviço** (`servicos_tela.py`, o botão de OS em campo): usina do Radar, atividade (Roçagem, Limpeza de
