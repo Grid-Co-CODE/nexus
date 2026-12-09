@@ -11,8 +11,11 @@ nexus, ficaria mais fácil para todo mundo, e leria direto do PG!". O que o banc
   células são fórmula, o Conversor escreveria por cima do IPOA da Vitesse (= Hortina) e partiria o bloco no lugar errado
   (a Nova Iguaçu tem a Energia digitada até 08/11 e fórmula de tabela a partir de 09/11: a marca é POR CÉLULA). A escolha
   do Levi (11/11/2026, "Aceito também sua recomendação"): a coleta sobe, na MESMA subida, o livro `bd_formulas` com as
-  células que são fórmula e a lista de abas do Excel. Sem esse mapa (ou com ele mais velho que o BD), o BD do banco NÃO é
-  usado: a tela diz o motivo e aceita o BD em Excel solto junto com os arquivos, como o .exe.
+  células que são fórmula e a lista de abas do Excel. **A tela lê SEMPRE o BD do banco, nunca uma cópia em Excel** (Levi,
+  09/12/2026: "eu quero que ele leia o BD Performance e o BD Thopen que a gente sobe no PG, não uma cópia do Excel"). O
+  mapa de outra subida (nem toda subida leva o mapa: a de 09/12 01:09 subiu o BD e o mapa ficou no de 08/12 16:48, e a
+  tela mandou soltar o Excel) vale assim mesmo: a coluna que era fórmula até o fim da aba segue fórmula nas linhas que
+  entraram depois dele (`_estende_o_fim`). Só sem mapa nenhum, ou com um ilegível, o BD do banco não é usado.
 - as abas renomeadas no Excel ficam velhas no banco (o replace=true só troca as abas que sobem: "Vitesse", "Carosa",
   "Salvales", "Hortina" e "SunPower" pararam em 30/09/2026 e hoje são "Quixadá 2 (Vitesse)" etc.). Vale só a aba que
   está na lista de abas da última subida (`abas_<bd>` do `bd_formulas`).
@@ -35,8 +38,10 @@ CHAVE = {BD_PERFORMANCE: "bd_performance", BD_THOPEN: "bd_thopen"}
 LIVRO_FORMULAS = "bd_formulas"
 CAB_FORMULAS = ("aba", "coluna", "linha_de", "linha_ate", "cabecalho", "formula", "subida_em")
 CAB_ABAS = ("aba", "linhas", "colunas", "subida_em")
-# o mapa sobe na mesma rodada do BD, minutos depois dele (o BD primeiro): mais velho que isto = é de outra subida
+# o mapa sobe na mesma rodada do BD, minutos depois dele (o BD primeiro): mais velho que isto = é de outra subida, e as
+# linhas novas desde ele herdam a fórmula do fim da coluna (`_estende_o_fim`)
 FOLGA_MAPA_S = 30 * 60
+ATE_O_FIM = 10 ** 7                             # "até a última linha": a coluna de fórmula de tabela que desce sozinha
 PAGINA = 1000
 VALE_S = 600                    # a leitura do banco vale 10 min se o updated_at não mudou
 
@@ -120,6 +125,20 @@ def _dicts(rows):
     return [dict(zip(x.get("headers") or [], x.get("values") or [])) for x in rows]
 
 
+def _estende_o_fim(trechos, linhas_no_mapa):
+    """O mapa de outra subida: o trecho que chega ao fim da aba (o último das fórmulas dela, e no fim das linhas que a aba
+    tinha quando o mapa foi lido) vale até a última linha. É a fórmula de tabela que desce sozinha a cada dia novo (a
+    Energia Produzida `=SUM(T_...[[#This Row],...])`): sem isto, o dia que entrou depois do mapa sairia como valor e o
+    bloco colaria por cima da soma. A coluna cuja fórmula parou antes do fim (o IPOA da Salvales = Carosa de 21 a 25/10)
+    não se estende: a linha nova dela é valor."""
+    if not trechos:
+        return trechos
+    fundo = max(ate for _, _, ate, _ in trechos)
+    if fundo < linhas_no_mapa - 1:               # as fórmulas param antes do fim da aba: nada desce sozinho
+        return trechos
+    return [(j, de, ATE_O_FIM if ate == fundo else ate, f) for j, de, ate, f in trechos]
+
+
 class BDdoBanco:
     """Um BD (BD_Performance ou BD_Thopen) lido do banco, com as fórmulas do `bd_formulas` por cima dos valores."""
 
@@ -141,6 +160,7 @@ class BDdoBanco:
             # importa e o valor que subiu é o que vale. Sem o mapa não há a lista de abas do Excel: entram todas (a aba
             # velha, renomeada, parou em 30/09 e não tem dia no mês pedido)
             self.mapa_em, self._lista, self._formulas, self._abas, self.velhas = None, list(self._sheets), {}, {}, []
+            self.mapa_velho = False
             return
         mapa = abas.get(LIVRO_FORMULAS) or {}
         sf, sa = mapa.get(aba_formulas(destino)), mapa.get(aba_abas(destino))
@@ -151,11 +171,9 @@ class BDdoBanco:
                           f"arquivos (ou clique no botão do {destino}).")
         lista = _dicts(banco.linhas(sa["id"]))
         quando = max((_quando(x.get("subida_em")) for x in lista if _quando(x.get("subida_em"))), default=None)
-        if quando is None or (self.lido_em - quando).total_seconds() > FOLGA_MAPA_S:
-            raise SemMapa(f"o mapa de fórmulas do {destino} no banco é de outra subida (mapa: "
-                          f"{quando.strftime('%d/%m %H:%M') if quando else 'sem hora'}; BD: "
-                          f"{self.lido_em.strftime('%d/%m %H:%M')}). Solte o {destino} em Excel junto com os arquivos.")
         self.mapa_em = quando
+        # mapa de outra subida (ou sem hora): vale, com o fim de cada coluna estendido às linhas que entraram depois
+        self.mapa_velho = quando is None or (self.lido_em - quando).total_seconds() > FOLGA_MAPA_S
         self._lista = [str(x.get("aba") or "").strip() for x in lista if str(x.get("aba") or "").strip()]
         self._formulas = {}                     # aba -> [(coluna 0-based, linha_de, linha_ate, "=texto")]
         linhas_mapa = _dicts(banco.linhas(sf["id"]))
@@ -171,6 +189,9 @@ class BDdoBanco:
             # o pior caso (o valor parado colado por cima da soma dos inversores). Os dois BDs têm milhares de fórmulas
             raise SemMapa(f"o mapa de fórmulas do {destino} no banco veio sem nenhum trecho legível "
                           f"({len(linhas_mapa)} linha(s)). Solte o {destino} em Excel junto com os arquivos.")
+        if self.mapa_velho:
+            linhas_no_mapa = {str(x.get("aba") or "").strip(): _int(x.get("linhas")) or 0 for x in lista}
+            self._formulas = {a: _estende_o_fim(ts, linhas_no_mapa.get(a, 0)) for a, ts in self._formulas.items()}
         self._abas = {}
         self.velhas = sorted(a for a in self._sheets if a not in set(self._lista))
 
@@ -201,9 +222,13 @@ class BDdoBanco:
             return None
         idata = [c.lower() for c in cab].index("data")
         for j, de, ate, f in self._formulas.get(nome) or ():
-            for ln in range(de, ate + 1):
+            # pelas linhas que o banco tem (a linha 100% vazia não sobe, limpeza B do sync): o trecho estendido vai até
+            # ATE_O_FIM, e um range até lá seriam 10 milhões de voltas por trecho
+            for ln in (range(de, ate + 1) if ate - de < len(linhas) else sorted(linhas)):
+                if not de <= ln <= ate:
+                    continue
                 v = linhas.get(ln)
-                if v is None:                       # a linha 100% vazia não sobe (limpeza B do sync): nada a marcar
+                if v is None:
                     continue
                 if j >= len(v):
                     v += [None] * (j + 1 - len(v))

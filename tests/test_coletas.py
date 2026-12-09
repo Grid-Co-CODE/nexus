@@ -228,9 +228,36 @@ def test_mapa_em_outro_formato_nao_vira_bd_sem_formula(tmp_path):
         pg.BDdoBanco("BD_Performance", b)
 
 
-def test_mapa_de_outra_subida_nao_vale(tmp_path):
-    with pytest.raises(pg.SemMapa, match="outra subida"):
-        pg.BDdoBanco("BD_Performance", BancoDeMentira(_bd_excel(tmp_path), mapa_em="2026-10-19T08:00:00-03:00"))
+def test_mapa_de_outra_subida_vale_e_o_fim_da_coluna_desce(tmp_path):
+    """Levi, 09/12/2026: "eu quero que ele leia o BD Performance e o BD Thopen que a gente sobe no PG, não uma cópia do
+    Excel". O BD subiu às 01:09 sem o mapa (que ficou no de 08/12 16:48) e a tela mandava soltar o Excel. Agora o mapa
+    velho vale: a coluna de fórmula que chega ao fim da aba (o Multimedidor, a soma dos inversores) segue fórmula no dia
+    que entrou depois do mapa; a que parou antes (o IPOA de outra aba, 11-13/10) não desce."""
+    b = BancoDeMentira(_bd_excel(tmp_path), mapa_em="2026-10-19T08:00:00-03:00")
+    sid = b.sheets["bd_performance"]["Teste"]["id"]
+    cab = b.rows[sid][0]["headers"]
+    novo = D0 + dt.timedelta(days=25)                    # o dia que entrou no BD depois do mapa (linha 27)
+    b.rows[sid].append({"row_number": 27, "headers": cab,
+                        "values": ["Teste", novo.strftime("%Y-%m-%d"), None, None, None, None, None, None, "ok"]})
+    bd = pg.BDdoBanco("BD_Performance", b)
+    assert bd.mapa_velho and bd.mapa_em.day == 19
+    a = bd.aba("Teste")
+    assert formula(a.valor(novo, a.col("Multimedidor")))                     # a soma desceu para o dia novo
+    assert not formula(a.valor(novo, a.col("IPOA (kWh/m²)")))                # a fórmula de outra aba não
+    assert formula(a.valor(dt.date(2026, 10, 12), a.col("IPOA (kWh/m²)")))   # e o trecho do meio segue como estava
+
+
+def test_o_fim_so_desce_se_as_formulas_chegam_ao_fim_da_aba():
+    t = [(2, 2, 26, "=SUM()"), (5, 12, 14, "=X")]
+    assert pg._estende_o_fim(t, 26) == [(2, 2, pg.ATE_O_FIM, "=SUM()"), (5, 12, 14, "=X")]
+    assert pg._estende_o_fim(t, 400) == t                 # dias já lançados no Excel sem a fórmula: nada desce
+    assert pg._estende_o_fim([], 10) == []
+
+
+def test_mapa_da_mesma_subida_nao_estende(tmp_path):
+    bd = pg.BDdoBanco("BD_Performance", BancoDeMentira(_bd_excel(tmp_path)))
+    assert not bd.mapa_velho
+    assert all(ate < pg.ATE_O_FIM for ts in bd._formulas.values() for _, _, ate, _ in ts)
 
 
 def test_a_leitura_do_banco_e_uma_por_subida(tmp_path):

@@ -120,7 +120,9 @@ class SessaoNexus(Sessao):
             out.append({"destino": destino, "lido": bool(b), "origem": origem,
                         "lido_em": b.lido_em.strftime("%d/%m %H:%M") if b else None,
                         "caminho": (f"banco (subida de {b.lido_em:%d/%m %H:%M}; mapa de fórmulas de "
-                                    f"{b.mapa_em:%d/%m %H:%M})" if origem == "banco" and b else
+                                    + (f"{b.mapa_em:%d/%m %H:%M}" if b.mapa_em else "hora desconhecida")
+                                    + ("; as linhas novas seguem a fórmula do fim da coluna" if getattr(b, "mapa_velho", False) else "")
+                                    + ")" if origem == "banco" and b else
                                     os.path.basename(self.caminhos_bd.get(destino) or "")),
                         "velhas": len(getattr(b, "velhas", []) or []),
                         "erro": self.erros_bd.get(destino)})

@@ -55,11 +55,16 @@ marcam como fórmula as mesmas 61.700 células do BD_Performance e 77.308 do BD_
 "a mais" era uma fórmula de matriz da Sete Lagoas, que o openpyxl devolve como objeto). Ensaio no `zz_teste_claude_apagar`:
 o importador devolve o mapa igual (o texto com quebra de linha volta com outra quebra, sem importância).
 
-Sem o mapa, com o mapa de outra subida (mais de 30 min antes do `updated_at` do BD) ou com um mapa sem nenhum trecho
-legível (o formato mudou), **o BD do banco não é usado**: o botão do BD fica vermelho, a faixa diz o motivo, e a pessoa
-solta o BD em Excel junto com os arquivos (ou clica no botão do BD) — o mesmo caminho do .exe. Mudou o formato do mapa:
-**publique este leitor ANTES** de a coleta subir o formato novo (o leitor velho leria o novo sem marcar fórmula nenhuma;
-por isso o "nenhum trecho legível" recusa).
+**A tela lê SEMPRE o BD do banco, nunca uma cópia em Excel** (Levi, 09/12/2026: "eu quero que ele leia o BD Performance
+e o BD Thopen que a gente sobe no PG, não uma cópia do Excel, entendeu? Que fique bem claro isso"). Nem toda subida leva
+o mapa: em 09/12 o BD_Performance subiu às 01:09 com o mapa ainda no de 08/12 16:48 (o BD_Thopen, 08/12 00:38 com o de
+07/12 15:15), e a regra de antes (mapa de até 30 min antes do BD) recusava o banco e mandava soltar o Excel. Agora o
+**mapa de outra subida vale**: a coluna cuja fórmula chega ao fim da aba (a soma dos inversores, que desce sozinha a cada
+dia novo da tabela) segue fórmula nas linhas que entraram depois dele (`pg._estende_o_fim`); a que parou antes do fim
+(o IPOA de outra aba) não desce. A faixa do BD diz "as linhas novas seguem a fórmula do fim da coluna". Só **sem mapa
+nenhum**, ou com um sem nenhum trecho legível (o formato mudou), o banco não é usado e o botão do BD fica vermelho: ler
+sem proteção nenhuma colaria valor por cima da soma. Mudou o formato do mapa: **publique este leitor ANTES** de a coleta
+subir o formato novo. O BD em Excel solto à mão segue aceito como escolha da pessoa, não como caminho da tela.
 
 - **Abas velhas:** a aba renomeada no Excel fica velha no banco (o `replace=true` só troca as abas que sobem: "Vitesse",
   "Carosa", "Salvales", "Hortina" e "SunPower" pararam em 30/09/2026; hoje são "Quixadá 2 (Vitesse)", "Aquiraz 2
