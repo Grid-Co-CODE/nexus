@@ -35,6 +35,11 @@ MAX_BYTES = 200 * 1024
 MIN_BYTES = 200            # um PNG em branco do quadro tem bem menos de desenho que isto não é assinatura
 _DATA_URL = re.compile(r"data:image/png;base64,([A-Za-z0-9+/=\s]+)")
 COMO = ("desenho", "imagem")       # como a assinatura chegou ao quadro do card; o que não for um destes vale "desenho"
+# a espera pela resposta do App (09/12/2026): no pico da manhã a rota da assinatura levou 20 s (três vezes das 10:42 às
+# 10:47, todas gravadas lá, 200), e com os 6 s da lista de relatos o Nexus desistia antes: "O App não recebeu a assinatura
+# (o App não respondeu (TimeoutError)). Nada foi salvo", e o Responsável UFV mandou o print. O card trava os botões e diz
+# "Enviando" enquanto espera
+ASSINATURA_TIMEOUT_S = 45
 
 
 class Recusada(ValueError):
@@ -137,7 +142,7 @@ def enviar_ao_app(numero, codigo, png: bytes, quem_hmac: str) -> None:
                                           "Content-Type": "application/json; charset=utf-8",
                                           "User-Agent": "Nexus-GridCo/1 (pt-assinatura)"})
     try:
-        d = R._chamar(req)
+        d = R._chamar(req, timeout=ASSINATURA_TIMEOUT_S)
     except R.FonteErro as ex:
         raise Recusada(f"O App não recebeu a assinatura ({ex}). Nada foi salvo; tente de novo.") from None
     if not isinstance(d, dict) or d.get("ok") is not True:

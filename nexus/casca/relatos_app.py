@@ -108,10 +108,11 @@ def _pedido(caminho: str = "", corpo: dict | None = None) -> urllib.request.Requ
     return urllib.request.Request(_url() + caminho, data=dados, headers=cab, method="POST" if dados is not None else "GET")
 
 
-def _chamar(req) -> dict:
-    """O JSON da resposta do App. O erro diz o que aconteceu em palavras, nunca a chave."""
+def _chamar(req, timeout: float = TIMEOUT_S) -> dict:
+    """O JSON da resposta do App. O erro diz o que aconteceu em palavras, nunca a chave. `timeout`: os 6 s servem à
+    lista de relatos (a tela não pode esperar); quem grava no App e precisa da resposta pede mais (a PT, `pt_desenho`)."""
     try:
-        with _abrir(req, timeout=TIMEOUT_S) as r:
+        with _abrir(req, timeout=timeout) as r:
             return json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as ex:
         motivo = ""

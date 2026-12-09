@@ -31,7 +31,7 @@ class _App:
             self.assinaturas.append(corpo)
             return io.BytesIO(b'{"ok": true}')
         self.decisoes.append({"url": req.full_url, "chave": req.get_header("X-nexus-chave"), "corpo": corpo,
-                              "no_banco": _decisoes(self.banco)})
+                              "no_banco": _decisoes(self.banco), "timeout": timeout})
         if self.status != 200:
             raise urllib.error.HTTPError(req.full_url, self.status, "erro", {}, io.BytesIO(b'{"erro": "sem a rota"}'))
         return io.BytesIO(json.dumps({"ok": True, "resumo": {"aplicadas": 1}}).encode("utf-8"))
@@ -58,6 +58,7 @@ def test_a_decisao_vai_ao_app_logo_depois_de_gravada(app, com_responsavel, pasta
     assert (linha["pt"], linha["codigo_ativo"], linha["decisao"]) == ("PT-1", "THPN-ALT100-INVR1", "de_acordo")
     assert linha["assinatura"] == DP.assinatura(linha, CHAVE)        # o App confere a mesma conta (regra 0)
     assert PE.ULTIMA["ok"] is True and PE.ULTIMA["resumo"] == {"aplicadas": 1}
+    assert e["timeout"] == PE.ENTREGA_TIMEOUT_S >= 30                 # por trás: espera o App lento, não manda de novo
 
 
 def test_o_nao_autorizo_tambem_vai_ao_app(app, com_responsavel, pasta, app_campo):

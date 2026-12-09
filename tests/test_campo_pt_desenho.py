@@ -76,7 +76,7 @@ class _AppFalso:
 
     def __call__(self, req, timeout=None):
         self.pedidos.append({"url": req.full_url, "chave": req.get_header("X-nexus-chave"),
-                             "corpo": json.loads(req.data.decode("utf-8"))})
+                             "corpo": json.loads(req.data.decode("utf-8")), "timeout": timeout})
         if self.status != 200:
             raise urllib.error.HTTPError(req.full_url, self.status, "erro", {}, io.BytesIO(b'{"erro": "fora"}'))
         return io.BytesIO(json.dumps(self.corpo).encode("utf-8"))
@@ -100,6 +100,20 @@ def test_com_o_envio_ligado_o_app_recebe_a_assinatura_antes_da_decisao(app, com_
     assert base64.b64decode(p["corpo"]["png_base64"]).startswith(PDz.PNG)
     assert p["corpo"]["assinatura_id"].startswith("a") and len(p["corpo"]["assinatura_id"]) == 12
     assert _decisoes(com_responsavel) == [("PT-1", "de_acordo")]
+
+
+def test_a_assinatura_espera_o_app_lento_do_pico_da_manha(app, com_responsavel, pasta, envio):
+    """09/12/2026: a rota do App levou 20 s três vezes no pico da manhã (gravou lá, 200) e o Nexus desistia aos 6 s
+    ("O App não recebeu a assinatura (o App não respondeu (TimeoutError))"): a assinatura espera mais que isso."""
+    _cliente(app).post("/os/_nexus/pt/PT-1/decidir", data=dict(FORM, decisao="de_acordo", assinatura_png=ASSINATURA_PNG))
+    p = envio.pedidos[0]
+    assert p["url"].endswith("/assinatura-aprovador") and p["timeout"] == PDz.ASSINATURA_TIMEOUT_S >= 30
+    assert _decisoes(com_responsavel) == [("PT-1", "de_acordo")]
+
+
+def test_o_card_diz_enviando_enquanto_espera_o_app(app, com_responsavel):
+    card = _cliente(app).get(CARD_PT1).get_data(as_text=True)
+    assert "ev.submitter" in card and "Enviando..." in card
 
 
 def test_o_app_que_recusa_a_assinatura_faz_a_decisao_nao_gravar(app, com_responsavel, pasta, envio):

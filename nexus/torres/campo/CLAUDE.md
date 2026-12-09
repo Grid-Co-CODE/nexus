@@ -3218,7 +3218,7 @@ o formulário mandava o código dela, por fora da recusa do `decidir`).
   `POST <base>/app/nexus/pt/decisoes` com `{"versao": 1, "linhas": [...]}`, todas as decisões do livro dos últimos 8
   dias, nas colunas do livro e na ordem dele (o App aplica com o mesmo `_nexus_pt_aplicar` do timer, e a 1ª decisão de
   cada linha é a mesma que ele leria); 200 `{"ok": true, "resumo"}`. Vai logo depois de gravar no banco (por trás, sem
-  segurar o clique; a entrega que falha não desfaz a decisão) e, de 10 em 10 min, enquanto alguma decisão da janela tem
+  segurar o clique, esperando o App até 60 s; a entrega que falha não desfaz a decisão) e, de 10 em 10 min, enquanto alguma decisão da janela tem
   a linha da PT ainda "aguardando" no livro do App e não foi recusada por ele. Ausente, a chave `NEXUS_PT_DECISAO_APP`
   (Base → Chaves do Nexus) vale ligada; 0 desliga numa máquina. Prova: `tests/test_campo_pt_entrega.py`.
 
@@ -3247,7 +3247,7 @@ supervisor pode assinar, ao assinar ele vê também se tem mais alguma aberta pa
   (`assinatura_png`, `campo/pt_desenho.py`): o Nexus guarda a imagem cifrada no disco (`<dados>/pt_assinaturas/`, a
   chave do cadastro, o número e o código do ativo de contexto; nunca no banco, que tem leitura aberta) e, com
   o 1 em Base → Chaves do Nexus ("PT: mandar a assinatura do De acordo ao App", `NEXUS_PT_ASSINATURA_APP`; o .env vale sem ela), a manda ao App antes de gravar a decisão (`POST <base>/app/nexus/pt/<n>/assinatura-
-  aprovador`, contrato v1 proposto ao App em 26/11; o App recusou ou não respondeu = nada grava). O App a desenha no
+  aprovador`, contrato v1 proposto ao App em 26/11; o App recusou ou não respondeu = nada grava). A espera é de até 45 s (`ASSINATURA_TIMEOUT_S`) e o botão diz "Enviando...": em 09/12/2026, no pico da manhã, a rota levou 20 s três vezes (gravou lá) e o Nexus, com os 6 s da lista de relatos, desistia antes ("o App não respondeu (TimeoutError)"; um Responsável UFV mandou o print). O App a desenha no
   quadro "Aprovação" do PDF. As outras telas que decidiam (o detalhe da APR e PT, a tela da PT e a Visão do
   responsável) levam ao card pelo "Assinar o De acordo"; o Não autorizo segue nelas. Prova:
   `tests/test_campo_pt_desenho.py`.

@@ -35,6 +35,9 @@ VERSAO = 1
 JANELA_DIAS = 8
 INTERVALO_S = 600
 PRIMEIRA_S = 120
+# a entrega vai por trás: espera o App lento (09/12/2026, no pico da manhã a rota levou até 12 s) em vez de desistir e
+# mandar tudo de novo na volta seguinte, o que só aumentaria a fila de lá
+ENTREGA_TIMEOUT_S = 60
 _BRT = timezone(timedelta(hours=-3))
 _LACO = {"thread": None, "parar": threading.Event(), "ultimo": None, "quando": None}
 ULTIMA: dict = {}        # a última entrega deste processo (só números e o motivo do erro)
@@ -114,7 +117,7 @@ def entregar(cfg, linhas=None, motivo: str = "") -> dict:
             headers={"X-Nexus-Chave": R._conf(R.NOME_CHAVE), "Accept": "application/json",
                      "Content-Type": "application/json; charset=utf-8", "User-Agent": "Nexus-GridCo/1 (pt-decisoes)"})
         try:
-            d = R._chamar(req)
+            d = R._chamar(req, timeout=ENTREGA_TIMEOUT_S)
         except R.FonteErro as ex:
             r.update(ok=False, erro=str(ex)[:200])
         else:

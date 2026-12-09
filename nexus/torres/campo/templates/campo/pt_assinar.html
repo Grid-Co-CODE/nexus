@@ -240,8 +240,13 @@
             }
           });
           // um clique só: os botões travam DEPOIS de o formulário levar o botão clicado (travar antes tira a decisão)
-          f.addEventListener('submit', function () {
-            setTimeout(function () { acordo.disabled = true; negar.disabled = true; }, 0);
+          // e o botão clicado diz que está enviando: no pico da manhã o App leva até meio minuto para responder (09/12/2026)
+          f.addEventListener('submit', function (ev) {
+            var b = ev.submitter;
+            setTimeout(function () {
+              acordo.disabled = true; negar.disabled = true;
+              if (b) { b.textContent = 'Enviando...'; }
+            }, 0);
           });
         })();
       </script>
