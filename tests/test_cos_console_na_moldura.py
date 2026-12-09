@@ -57,15 +57,15 @@ def test_sem_o_endereco_a_tela_diz_e_nao_abre_moldura(app, logado):
     html = logado.get("/t/cos/console").get_data(as_text=True)
     assert "ainda não ligado neste servidor" in html and "cos-ronda-moldura" not in html
 
-# 07/12/2026 (sugestão do supervisor, decisão do dono: "uma aba exclusiva somente pra gestão"): a Validação das
-# normalizações da Ronda COS, na mesma moldura, logo depois da Conferência de OS.
-def test_a_validacao_depois_da_conferencia_e_so_com_a_marca():
+# 07/12/2026 (sugestão do supervisor): a Validação das normalizações da Ronda COS, na mesma moldura, logo depois da
+# Conferência de OS. 09/12/2026, o dono: "Liberar para o COS" (era só da gestão, marcada à mão em Base → Acessos).
+def test_a_validacao_depois_da_conferencia_e_do_setor_cos():
     ids = [t.id for t in TORRE.telas]
     assert ids[:5] == ["acompanhamento", "console", "monitoramento", "conferencia-os", "validacao"]
     v = TORRE.tela("validacao")
     assert v.nome == "Validação" and not v.dentro_de
-    # sem do_setor: o setor COS inteiro não a vê de graça, só quem a gestão marca em Base → Acessos
-    assert v.do_setor == ()
+    # do setor COS: aparece para o setor inteiro sem marcar nada em Base → Acessos, como o Console e a Conferência
+    assert v.do_setor == SID.COS
 
 
 def test_a_moldura_da_validacao(ligada, logado):
