@@ -877,6 +877,28 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
 .nt-caixa .nt-acao--ic{padding:4px 6px;font-size:14px}
 .nt-caixa .nt-mais a{display:block;padding:7px 14px 9px 54px;font-size:12px;color:var(--mudo);text-decoration:none}
 .nt-caixa .nt-mais a:hover{color:var(--tinta)}
+/* o pop-up do canto: os avisos do tempo real da Sala de controle (08/12/2026, sala-avisos.js). Um nível de superfície, a cor
+   só na faixa (tracker em amarelo, string sem corrente em vermelho, as cores da Sala); some em 10 s. No movimento
+   reduzido do Windows o esmaecer encurta, não some (o aviso aparecer "do nada" não explica o que mudou) */
+.tr-pilha{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:900;
+  display:grid;gap:8px;width:min(360px,calc(100vw - 32px));pointer-events:none}
+.tr-pop{pointer-events:auto;display:flex;gap:10px;align-items:flex-start;padding:11px 8px 11px 12px;background:var(--superficie);
+  border:1px solid var(--linha-forte);border-left:3px solid var(--tr-cor);border-radius:8px;box-shadow:0 10px 28px var(--sombra);
+  opacity:1;transition:opacity .2s ease}
+.tr-pop.entra,.tr-pop.sai{opacity:0}
+.tr-pop--alerta{--tr-cor:var(--alerta)}
+.tr-pop--critico{--tr-cor:var(--critico)}
+.tr-pop-txt{flex:1;min-width:0;display:grid;gap:2px}
+.tr-pop-t{font:600 13.5px/18px var(--font-sans);color:var(--tinta)}
+.tr-pop-m{font-size:12.5px;line-height:17px;color:var(--tinta-2);overflow-wrap:anywhere}
+.tr-pop-acoes{margin-top:4px;font-size:12.5px}
+.tr-pop-acoes a{color:var(--verde-texto);font-weight:600;text-decoration:none}
+.tr-pop-acoes a:hover,.tr-pop-acoes a:focus-visible{text-decoration:underline}
+.tr-pop-x{flex:none;border:0;background:none;color:var(--mudo);width:24px;height:24px;border-radius:4px;cursor:pointer;font-size:16px;line-height:1}
+.tr-pop-x:hover,.tr-pop-x:focus-visible{background:var(--superficie-2);color:var(--tinta)}
+.tr-mais{pointer-events:auto;justify-self:end;font-size:12px;color:var(--tinta-2);background:var(--superficie-2);border:1px solid var(--linha);
+  border-radius:999px;padding:3px 10px}
+@media (prefers-reduced-motion:reduce){.tr-pop{transition-duration:.12s}}
 .nt-caixa .nt-vazio{margin:0;padding:24px 14px;text-align:center;color:var(--mudo);font-size:13px}
 .nt-caixa .nt-pe{display:block;padding:10px 14px;border-top:1px solid var(--linha);text-align:center;font:600 12.5px/16px var(--font-sans);
   color:var(--verde-texto);text-decoration:none}

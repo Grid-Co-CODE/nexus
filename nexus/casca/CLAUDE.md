@@ -1334,8 +1334,9 @@ que é uma tela dentro de uma tela!".
   texto explicando ao passar o mouse"):
   1. o **sino** (`ph-bell`, `<details class="sino-topo sino-dem">`, aria-label "Notificações: N"): as demandas e as
      contestações (`_sino_demandas`), o Fora da programação (`_sino_fora`) e, desde a 2ª rodada do mesmo dia ("a caixa
-     de entrada tem que ser no sino"), os pedidos ao setor, as menções nas conversas e as usinas novas da Sala de controle
-     (de `_sino`). Desde 01/12/2026, também o aviso SÓ do administrador (`_sino_admin`, contexto `sino_adm`; Levi, sobre
+     de entrada tem que ser no sino"), os pedidos ao setor, as menções nas conversas e os avisos do tempo real da Sala de controle
+     (de `_sino`; desde 08/12/2026 o tracker que parou e a string sem corrente, `performance/sala_avisos.py`, com o pop-up do
+     canto: ver `nexus/torres/performance/CLAUDE.md`). Desde 01/12/2026, também o aviso SÓ do administrador (`_sino_admin`, contexto `sino_adm`; Levi, sobre
      a linha "N tarefas da semana sem usina do cadastro… Base → Ligações" da Minha equipe: "Isso aí tem que chegar de
      notificação para mim. Não tem que estar na parte de equipe"): uma linha que leva a `/t/base/ligacoes`, contada no
      número do sino (`n_adm_sino` entra no `n_cx`). Só com `session["admin"]` (nem o cliente, nem o Modo cliente). Sem

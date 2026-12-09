@@ -99,21 +99,19 @@ def test_em_fundo_a_primeira_pagina_nao_espera(monkeypatch):
     assert sala_novas.do_sino(CFG, "pessoa@exemplo.test", leitor=leitor) == DADO
 
 
-def test_o_sino_do_topo_mostra_por_usina_para_quem_tem_a_tela(app, monkeypatch):
+def test_o_sino_do_topo_nao_mostra_mais_o_novo_por_usina(app, monkeypatch):
+    """Desde 08/12/2026 o sino traz os avisos do tempo real (`sala_avisos`, tests/test_sala_avisos_tempo_real_08_12.py): o
+    novo por usina acumulava até a pessoa abrir cada usina (Levi: "Ficou muita notificação"; 84 usinas e 724 ocorrências
+    para uma pessoa em 08/12). O `sala_novas` segue para o link da Sala."""
+    from nexus.performance import sala_avisos
     c = app.test_client()
     with c.session_transaction() as s:
         s.update(logado=True, admin=True, usuario={"email": "pessoa@exemplo.test", "nome": "Pessoa"}, casca_codigo="x")
-    monkeypatch.setattr(sala_novas, "do_sino", lambda cfg, email, **k: DADO if email == "pessoa@exemplo.test" else None)
+    chamado = []
+    monkeypatch.setattr(sala_novas, "do_sino", lambda cfg, email, **k: chamado.append(email) or DADO)
+    monkeypatch.setattr(sala_avisos, "do_sino", lambda cfg, email, **k: None)
     html = c.get("/").get_data(as_text=True)
-    assert html.count("Nova na Sala de controle") == 2
-    assert "Usina Teste 1" in html and "3 strings em 2 inversores" in html and "2 trackers" in html
-    assert "/t/performance/sala-de-controle" in html
-    # cada aviso leva à usina e aos equipamentos dele (22/11/2026), não à Sala em geral
-    assert html.count('href="/t/performance/sala-de-controle?p=') >= 4                  # o aviso e o "Ver na Sala" de cada usina
-    assert "Usina+Teste+1" in html.replace("%2B", "+") or "Usina%2BTeste%2B1" in html
-    # sem novidade, o bloco não aparece
-    monkeypatch.setattr(sala_novas, "do_sino", lambda cfg, email, **k: None)
-    assert "Nova na Sala de controle" not in c.get("/").get_data(as_text=True)
+    assert "Nova na Sala de controle" not in html and "3 strings em 2 inversores" not in html and chamado == []
 
 
 # ── 22/11/2026, Levi, com o print do sino: "quando eu abrir uma notificação da sala de controle tem que abrir exatamente

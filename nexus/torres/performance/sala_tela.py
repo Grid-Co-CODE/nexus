@@ -10,8 +10,9 @@ import datetime as dt
 import re
 from urllib.parse import urlencode
 
-from flask import current_app, request
+from flask import current_app, request, session
 
+from ...performance import sala_avisos
 from ...performance.coletas import servico
 from . import bp
 from .coletas_tela import _fabrica_do_banco, _json
@@ -32,6 +33,39 @@ def sala_abaixo():
         current_app.logger.exception("sala de controle: abaixo dos demais")
         return _json({"erro": "%s: %s" % (type(e).__name__, e)}, 502)
     return _json(out, 400 if out.get("erro") == "mês inválido" else 200)
+
+
+# ── Os avisos do tempo real no pop-up do canto e o "visto" do sino (08/12/2026, `performance/sala_avisos.py`) ──────
+# Levi: "conforme fosse vendo [...] só ia aparecendo as novas [...] no canto inferior direito um pop-up dizendo qual foi
+# a ocorrência de tempo real que deu". As duas rotas são de quem tem a Sala (o caminho fica debaixo dela) e só mexem no
+# estado da própria pessoa (até onde ela viu), pelo e-mail do login; sem pessoa (a senha de administrador), nada.
+def _email():
+    return (session.get("usuario") or {}).get("email")
+
+
+@bp.route("/sala-de-controle/avisos")
+def sala_avisos_popup():
+    """?desde=<id> (o último aviso que este navegador já mostrou) → {"seq", "n_sino", "avisos"}: os de "parou" que a pessoa
+    ainda não viu no sino. Sem pessoa ou sem a cópia da plataforma: lista vazia."""
+    desde = (request.args.get("desde") or "").strip()
+    if desde and not desde.isdigit():
+        return _json({"erro": "desde: o número do último aviso"}, 400)
+    d = sala_avisos.do_popup(current_app.config, _email(), int(desde) if desde else None)
+    return _json(d or {"seq": None, "n_sino": 0, "avisos": []})
+
+
+@bp.route("/sala-de-controle/avisos/visto", methods=["POST"])
+def sala_avisos_visto():
+    """O sino abriu: a pessoa viu até `ate` (formulário ou JSON). → {"ok", "ate"}."""
+    ate = str(request.form.get("ate") or (request.get_json(silent=True) or {}).get("ate") or "").strip()
+    if not ate.isdigit():
+        return _json({"ok": False, "erro": "ate: o número do último aviso"}, 400)
+    try:
+        n = sala_avisos.marcar(current_app.config, _email(), int(ate))
+    except OSError:
+        current_app.logger.exception("sala de controle: o visto dos avisos")
+        return _json({"ok": False, "erro": "não gravei o visto"}, 500)
+    return _json({"ok": n is not None, "ate": n})
 
 
 # ── O que o Monitoramento do COS lê (16/11/2026) ────────────────────────────────────────────────────────────────────

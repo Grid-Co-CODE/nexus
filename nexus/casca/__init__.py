@@ -656,14 +656,16 @@ def _sino():
                             "titulo": _titulo(x["objeto"])})
         # desde 21/11/2026 o botão do OS Creator mostra só os `avisos` (com o capacete); as menções, os pedidos e o `perf`
         # vão para o sino das notificações do setor (base.html)
-        # o novo da Sala de controle da Performance conta por USINA (16/11/2026): contar cada string encheria o número
+        # os avisos do tempo real da Sala (08/12/2026): um por usina a cada publicação, o que a pessoa ainda não viu
         n_perf = perf["n_usinas"] if perf else 0
         pts = pts or []
         return {"n": len(mencoes) + len(pedidos) + len(avisos) + n_perf + len(pts),
                 "criticos": sum(1 for p in pedidos if p["atrasado"]) + sum(1 for p in pts if p["parada"]),
                 "mencoes": mencoes[:6], "n_mencoes": len(mencoes), "pedidos": pedidos[:6], "n_pedidos": len(pedidos),
                 "avisos": avisos[:8], "n_avisos": len(avisos),
-                "perf": (perf or {}).get("usinas", [])[:6], "n_perf": n_perf,
+                "perf": (perf or {}).get("usinas", [])[:8], "n_perf": n_perf,
+                # o pop-up do canto e o "visto" ao abrir o sino (08/12/2026, `sala-avisos.js`)
+                "perf_on": bool(perf), "perf_seq": (perf or {}).get("seq"),
                 "pts": pts[:6], "n_pts": len(pts)}
     except Exception:            # noqa: BLE001 — o sino nunca derruba uma página
         current_app.logger.exception("sino dos insights")
@@ -822,29 +824,24 @@ def _contestacoes_do_sino() -> list | None:
 
 
 def _perf_do_sino() -> dict | None:
-    """O novo da Sala de controle da Performance, por usina (16/11/2026, `performance/sala_novas.py`): o que parou desde
-    a 1ª vez que a pessoa abriu a Sala, segue parado e ela ainda não abriu. Só para quem tem a tela, e só da cópia (a
-    leitura da plataforma corre por trás). O administrador pela senha (sem pessoa) não tem. A falha aqui não tira o
-    resto do sino."""
+    """Os avisos do TEMPO REAL da Sala de controle (08/12/2026, `performance/sala_avisos.py`): o tracker que parou e a
+    string sem corrente que começaram hoje, um aviso por usina a cada publicação do pacote de falhas, que a pessoa ainda não
+    viu; abrir o sino marca como visto (`sala-avisos.js`). Substitui o novo por usina de 16/11/2026, que acumulava até a
+    pessoa abrir cada usina (Levi, 08/12: "Ficou muita notificação"; eram 84 usinas e 724 ocorrências para uma pessoa).
+    Só para quem tem a tela, e só da cópia (a leitura da plataforma corre por trás). O administrador pela senha (sem
+    pessoa) não tem. Com zero aviso ainda volta (com `n_usinas` 0): o pop-up do canto precisa saber que a pessoa recebe.
+    A falha aqui não tira o resto do sino."""
     try:
         a = setor_telas.acesso()
         if not (a["tudo"] or "performance/sala-de-controle" in a["telas"]):
             return None
-        from ..performance import sala_novas
-        d = sala_novas.do_sino(current_app.config, (session.get("usuario") or {}).get("email"))
-        if not d or not d.get("n_usinas"):
+        from ..performance import sala_avisos
+        d = sala_avisos.do_sino(current_app.config, (session.get("usuario") or {}).get("email"))
+        if not d:
             return None
-
-        def frase(u):
-            pl = lambda n, um, mais: f"{n} {um if n == 1 else mais}"           # noqa: E731
-            return " · ".join(x for x in (
-                (pl(u["strings"], "string", "strings") + " em " + pl(u["inversores"], "inversor", "inversores")) if u["strings"] else "",
-                pl(u["trackers"], "tracker", "trackers") if u["trackers"] else "") if x)
-        # o link de cada aviso abre a Sala NA usina e nos equipamentos citados (22/11/2026, `sala_novas.link`)
-        return {"n_usinas": d["n_usinas"], "usinas": [{"usina": u["usina"], "detalhe": frase(u), "link": sala_novas.link(u)}
-                                                      for u in d["usinas"]]}
+        return {"n_usinas": d["n"], "usinas": d["itens"], "seq": d["seq"]}
     except Exception:            # noqa: BLE001
-        current_app.logger.exception("sino: o novo da Sala de controle")
+        current_app.logger.exception("sino: os avisos do tempo real")
         return None
 
 

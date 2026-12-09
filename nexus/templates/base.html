@@ -122,10 +122,11 @@
   {% set n_dem = sino_dem.n if sino_dem else 0 %}{% set n_fora_sino = sino_fora.n if sino_fora else 0 %}
   {% set n_cx = (sino.n_mencoes + sino.n_pedidos + sino.n_perf + sino.n_pts) if sino else 0 %}
   {% set n_adm_sino = sino_adm.n if sino_adm else 0 %}{% set n_cx = n_cx + n_adm_sino %}
-  {% if sino_dem is not none or sino_fora is not none or n_cx %}
-  <details class="sino-topo sino-dem">
+  {# quem tem a Sala de controle sempre tem o sino (08/12/2026): o aviso do tempo real que chega pelo pop-up sobe o número #}
+  {% if sino_dem is not none or sino_fora is not none or n_cx or (sino and sino.perf_on) %}
+  <details class="sino-topo sino-dem"{% if sino and sino.perf_on %} data-tr-seq="{{ sino.perf_seq }}" data-tr-n="{{ sino.n_perf }}"{% endif %}>
     <summary class="gc-btn gc-btn--ui gc-btn--fantasma sino-bt" aria-label="Notificações: {{ n_dem + n_fora_sino + n_cx }}" data-rotulo="Notificações">
-      <i class="ph ph-bell" aria-hidden="true"></i>{% if n_dem + n_fora_sino + n_cx %}<b class="sino-n sino-n--dem{% if (sino_dem and sino_dem.criticos) or (sino and sino.criticos) %} sino-n--critico{% endif %}">{{ n_dem + n_fora_sino + n_cx }}</b>{% endif %}<span class="sino-dica" aria-hidden="true"><span class="sino-dica-t">O que chega aqui</span><span class="sino-dica-i">As PTs esperando o seu De acordo</span><span class="sino-dica-i">As demandas entre setores que pedem você, com o prazo, e a resposta das que você pediu</span><span class="sino-dica-i">Os pedidos para o seu setor</span><span class="sino-dica-i">As menções a você nas conversas da Caixa de entrada</span><span class="sino-dica-i">As contestações de clientes que o seu setor ainda não respondeu</span><span class="sino-dica-i">As tarefas fora da programação do PCM com um motivo que cita o seu setor</span><span class="sino-dica-i">As usinas com ocorrência nova na Sala de controle da Performance</span>{% if sino_adm %}<span class="sino-dica-i">Para o administrador: as tarefas da semana do PCM sem usina do cadastro</span>{% endif %}</span></summary>
+      <i class="ph ph-bell" aria-hidden="true"></i>{% if n_dem + n_fora_sino + n_cx %}<b class="sino-n sino-n--dem{% if (sino_dem and sino_dem.criticos) or (sino and sino.criticos) %} sino-n--critico{% endif %}">{{ n_dem + n_fora_sino + n_cx }}</b>{% endif %}<span class="sino-dica" aria-hidden="true"><span class="sino-dica-t">O que chega aqui</span><span class="sino-dica-i">As PTs esperando o seu De acordo</span><span class="sino-dica-i">As demandas entre setores que pedem você, com o prazo, e a resposta das que você pediu</span><span class="sino-dica-i">Os pedidos para o seu setor</span><span class="sino-dica-i">As menções a você nas conversas da Caixa de entrada</span><span class="sino-dica-i">As contestações de clientes que o seu setor ainda não respondeu</span><span class="sino-dica-i">As tarefas fora da programação do PCM com um motivo que cita o seu setor</span><span class="sino-dica-i">Do tempo real: o tracker que parou e a string sem corrente que você ainda não viu</span>{% if sino_adm %}<span class="sino-dica-i">Para o administrador: as tarefas da semana do PCM sem usina do cadastro</span>{% endif %}</span></summary>
     <div class="sino-caixa nt-caixa" role="region" aria-label="Notificações" data-vazio="Nada novo para você.">
       <div class="nt-cab"><b>Notificações</b>{% if n_fora_sino %}<form method="post" action="{{ raiz }}/t/comando/aviso/lida" class="sino-lidas" data-n="{{ n_fora_sino }}"><input type="hidden" name="todos" value="fora"><input type="hidden" name="voltar" value="{{ caminho_completo }}"><button type="submit" class="nt-todas">Marcar todas como lidas</button></form>{% endif %}</div>
       {% if n_dem + n_fora_sino + n_cx %}
@@ -145,9 +146,10 @@
         {% if sino_dem.n_contestacoes > sino_dem.contestacoes|length %}<li class="nt-mais"><a href="{{ raiz }}/t/comando/contestacoes">E mais {{ sino_dem.n_contestacoes - sino_dem.contestacoes|length }} {{ 'contestação sem resposta' if sino_dem.n_contestacoes - sino_dem.contestacoes|length == 1 else 'contestações sem resposta' }}</a></li>{% endif %}{% endif %}
         {# o Fora da programação que cita o setor (casca._sino_fora): o clique abre o card da OS e já marca como lido #}
         {% if sino_fora %}{% for a in sino_fora.itens %}{{ aviso_nt('/os/_nexus/card/folio/' ~ a.os, 'calendar-x', 'OS ' ~ a.os ~ ' · ' ~ a.tarefa, 'Fora da programação · ' ~ a.motivo ~ (' · ' ~ a.detalhe if a.detalhe else ''), os={'wid': '', 'folio': a.os, 'status': ''}, lida=a.id, acao=('Ver no Fora da programação' if sino_fora.pode_abrir else ''), acao_href='/t/pcm/fora-da-programacao') }}{% endfor %}{% endif %}
-        {# o novo da Sala de controle da Performance, por usina (casca._perf_do_sino): some quando a pessoa abre lá #}
-        {% if sino %}{% for u in sino.perf %}{{ aviso_nt(u.link or '/t/performance/sala-de-controle', 'solar-panel', u.usina, 'Nova na Sala de controle' ~ (' · ' ~ u.detalhe if u.detalhe else ''), acao='Ver na Sala') }}{% endfor %}
-        {% if sino.n_perf > sino.perf|length %}<li class="nt-mais"><a href="{{ raiz }}/t/performance/sala-de-controle">E mais {{ sino.n_perf - sino.perf|length }} {{ 'usina' if sino.n_perf - sino.perf|length == 1 else 'usinas' }} na Sala de controle</a></li>{% endif %}{% endif %}
+        {# os avisos do tempo real da Sala de controle (casca._perf_do_sino, 08/12/2026): o tracker que parou e a string sem
+           corrente que a pessoa ainda não viu, um por usina a cada publicação; abrir o sino marca como visto (sala-avisos.js) #}
+        {% if sino %}{% for u in sino.perf %}{{ aviso_nt(u.link, 'check-circle' if u.tipo == 'voltou' else 'solar-panel', u.usina, '', tres={'os_txt': '', 'acao': u.usina, 'quando_txt': u.hora, 'l2': u.partes, 'ativo': '', 'atividade': u.quais}) }}{% endfor %}
+        {% if sino.n_perf > sino.perf|length %}<li class="nt-mais"><a href="{{ raiz }}/t/performance/sala-de-controle">E mais {{ sino.n_perf - sino.perf|length }} {{ 'aviso' if sino.n_perf - sino.perf|length == 1 else 'avisos' }} do tempo real: veja na Sala de controle</a></li>{% endif %}{% endif %}
         {# o aviso só do administrador (casca._sino_admin): as tarefas da semana sem usina do cadastro, que se ligam em
            Base → Ligações; sai sozinho quando a contagem zera #}
         {% if sino_adm %}{% for a in sino_adm.itens %}{{ aviso_nt(a.link, 'link-break', a.titulo, a.detalhe, acao='Abrir Ligações') }}{% endfor %}{% endif %}
@@ -355,6 +357,11 @@
   </main>
 
   {% if not vista_cliente %}<script src="{{ url_for('static', filename='menu-busca.js') }}" defer></script>{% endif %}
+  {# o pop-up do canto com os avisos do tempo real da Sala (08/12/2026, casca._perf_do_sino): para quem tem a Sala #}
+  {% if sino and sino.perf_on %}<div class="tr-pilha" id="tr-pilha" aria-live="polite" hidden data-seq="{{ sino.perf_seq }}"
+       data-url="{{ raiz }}/t/performance/sala-de-controle/avisos" data-visto="{{ raiz }}/t/performance/sala-de-controle/avisos/visto"
+       data-raiz="{{ raiz }}"></div>
+  <script src="{{ url_for('static', filename='sala-avisos.js') }}" defer></script>{% endif %}
   {% if session.admin and not cliente_modo %}
   {# o card do Modo cliente (07/11/2026): na frente, com o fundo desfocado; a lista vem do cadastro quando ele abre #}
   {# montado pelo JavaScript ao abrir: um formulário em toda página de administrador entrava nas telas que conferem os

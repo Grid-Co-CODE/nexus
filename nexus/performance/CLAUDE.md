@@ -201,7 +201,7 @@ A ponte nasceu para mostrar o Tempo real dentro do Nexus (Levi: "tudo da platafo
 `performance/tempo_real.html` e o `performance/ponte_erro.html` foram apagados. **O módulo `ponte.py` fica**: é por ele que o
 SERVIDOR do Nexus lê a plataforma com a chave de leitura (`montar_pedido` + `enviar`): o de-para das fontes
 (`cadastro/depara_fontes.py`), a Visão do cliente (`/api/entrada/tempo-real`), a Visão do gestor (`/api/cascata`) e o sino
-da Sala de controle (`/api/sala/novas`). O que só a rota usava (`pode_passar`, `fora_por_api_pv`, `vai_para_login`,
+da Sala de controle (`/api/sala/avisos`, desde 08/12/2026; antes `/api/sala/novas`). O que só a rota usava (`pode_passar`, `fora_por_api_pv`, `vai_para_login`,
 `ajustar_resposta` e `injetar`, com o visual e o guarda de leitura) segue no módulo, coberto por
 `tests/test_performance_ponte.py`, e pode sair numa faxina quando ninguém mais precisar.
 
@@ -249,7 +249,7 @@ da Sala de controle (`/api/sala/novas`). O que só a rota usava (`pode_passar`, 
 - **Falha fechada se a plataforma não cumpre a chave:** resposta 2xx sem `X-Nexus-Leitura-Ok: 1` (cabeçalho que o
   `_auth_gate` da plataforma só põe quando aceitou a chave) não vale. Plataforma sem `NEXUS_LEITURA_TOKEN` ignora a
   chave e deixa passar até gravação. Quem confere é quem lê (o `enviar` não confere): o de-para, a Visão do cliente e o
-  `sala_novas`, cada um; quem passar a ler pela ponte confere também.
+  `sala_avisos`, cada um; quem passar a ler pela ponte confere também.
 - Controle de gravação que aparecer na tela (seletor novo na plataforma): acrescentar em `_VISUAL`, com o atributo REAL
   da página (`onclick`, `onchange` ou `oninput`; confira no HTML da plataforma) e só o controle, nunca um contêiner de
   dado. Mesmo sem isso, o guarda não deixa gravar.

@@ -34,7 +34,34 @@ tela da plataforma mostrar sem refazer a conta. Abre para quem tem a tela "Sala 
 dela), sem depender de ter a Coletas; o resultado fica no mesmo cofre do mural. Prova: `tests/test_coletas.py`
 (`test_a_sala_de_controle_le_o_abaixo_dos_demais_daqui`).
 
-**O novo da Sala de controle no sino do topo** (16/11/2026): `nexus/performance/sala_novas.py` pergunta à plataforma, pela
+**Os avisos do TEMPO REAL no sino do topo e no pop-up do canto** (08/12/2026; Levi: "Ficou muita notificação [...] a minha
+ideia é mais ter ali o tempo real [...] conforme fosse vendo [...] só ia aparecendo as novas" e "no canto inferior direito um
+pop-up dizendo qual foi a ocorrência de tempo real que deu, tal tracker parou"; escolhas: só **tracker parou** e **string sem
+corrente**, o pop-up some em 10 s, a volta só no sino). Substitui o "novo por usina" abaixo, que acumulava tudo desde o 1º
+acesso à Sala (84 usinas e 724 ocorrências para uma pessoa só em 08/12). Quem decide o que é aviso é a plataforma
+(`/api/sala/avisos`, regra no `plataforma/CLAUDE.md`, seção da Sala: o que COMEÇOU hoje, um aviso por usina a cada
+publicação de 30 min). Aqui, `nexus/performance/sala_avisos.py`:
+- **A cópia** é uma só para o servidor (não por pessoa): lida por trás a cada 60 s pela ponte de leitura (confere o
+  `X-Nexus-Leitura-Ok`), com o `?desde=` do último; o `seq` que volta para trás (o arquivo de lá recomeçou) troca a cópia
+  inteira. Guarda 600. Falha: tenta de novo em 5 min; o sino nunca espera a plataforma.
+- **O visto de cada pessoa** é um número (até qual `seq` ela viu), em `<dados>/performance/sala_avisos_lidos.json`
+  (arquivo, não o banco: sem versão de linha a cada clique; o Nexus é um processo só, a cópia em memória mais a gravação
+  atômica bastam). A 1ª vez da pessoa começa no mais novo (subir não despeja o dia). Só anda para frente.
+- **O sino** (`casca._perf_do_sino` → `do_sino`): os 8 mais novos não vistos, o tracker em amarelo, a string em vermelho, a
+  volta em verde (`check-circle`); "E mais N" leva à Sala. Abrir o sino marca visto até o `data-tr-seq` da página
+  (`POST /t/performance/sala-de-controle/avisos/visto`, `sala-avisos.js`) e o número desce na hora. Quem tem a tela da Sala
+  sempre tem o sino, mesmo vazio, para o pop-up poder subir o número.
+- **O pop-up** (`GET /t/performance/sala-de-controle/avisos?desde=`, `do_popup`, e `static/sala-avisos.js`): a cada 60 s, só
+  na aba à vista, os "parou" depois do último que este navegador mostrou (o último fica no `localStorage`: a outra aba não
+  repete). No máximo 3 cartões, o resto vira "+N no sino"; some em 10 s, o mouse ou o foco em cima seguram; "Abrir na Sala"
+  abre na usina e nos equipamentos (`sala_novas.link`). O que chegou depois da página aberta não está na lista do sino: o
+  número sobe e, ao abrir, a 1ª linha diz quantos são e recarrega (achado na bancada de 09/12: o sino aberto seguia com 5
+  sem nada que explicasse). Cartão montado com `textContent` (nada de HTML vindo de fora).
+Prova: `tests/test_sala_avisos_tempo_real_08_12.py` e a bancada no Edge sem janela (cartões, "+2 no sino", o visto e a linha
+dos que chegaram depois).
+
+**O novo da Sala de controle no sino do topo (16/11/2026 a 08/12/2026; substituído pelos avisos acima, o `sala_novas.link`
+segue em uso):** `nexus/performance/sala_novas.py` pergunta à plataforma, pela
 ponte de leitura, o novo de quem está na sessão (`/api/sala/novas?pessoa=<e-mail>`; a regra é de lá) e o `casca._perf_do_sino`
 o põe no sino, por USINA ("3 strings em 2 inversores · 5 trackers"), só para quem tem a tela. O sino nunca espera a
 plataforma: vale a cópia de 2 min por pessoa, lida por trás; a falha é tentada de novo depois de 5 min. O número do sino
