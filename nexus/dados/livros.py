@@ -314,7 +314,11 @@ def _sha_aba(cab, linhas) -> str:
     return h.hexdigest()
 
 
-def _iguais_ao_banco(livro: str, tabelas: dict, shas: dict, base: str, sessao) -> set:
+def _listadas(livro: str, base: str, sessao) -> dict:
+    return {x["sheet_name"]: x for x in listagem(base, sessao, fresca=True) if x.get("workbook_key") == livro}
+
+
+def _iguais_ao_banco(livro: str, tabelas: dict, shas: dict, base: str, sessao, agora: dict | None = None) -> set:
     """As abas grandes com o mesmo conteúdo da última gravação deste processo e que o banco ainda tem como ela criou."""
     with _trava_gravadas:
         candidatas = {a for a, s in shas.items() if len(tabelas[a][1]) > ABA_PEQUENA
@@ -322,7 +326,7 @@ def _iguais_ao_banco(livro: str, tabelas: dict, shas: dict, base: str, sessao) -
         memo = {a: _gravadas[(base, livro, a)] for a in candidatas}
     if not candidatas:
         return set()
-    agora = {x["sheet_name"]: x for x in listagem(base, sessao, fresca=True) if x.get("workbook_key") == livro}
+    agora = agora if agora is not None else _listadas(livro, base, sessao)
     return {a for a in candidatas if a in agora and agora[a].get("id") == memo[a][1]
             and _int(agora[a].get("row_count")) == memo[a][2]}
 
@@ -331,6 +335,91 @@ def esquecer_gravadas() -> None:
     """A próxima gravação manda todas as abas (os testes)."""
     with _trava_gravadas:
         _gravadas.clear()
+        _ordens.clear()
+
+
+# ── A ordem das linhas que já estão no banco (09/12/2026) ────────────────────────────────────────────────────────────
+# A API compara cada linha pela POSIÇÃO, não pela chave: provado em 09/12/2026 pela medição temporária
+# (`medir_banco.py`), em que a 1ª coluna (a chave) mudou em 36 de 36 versões no `fato_fechamento`, 13 de 13 no
+# `fato_tarefa_os` e 24 de 24 no `fato_normalizacao`. Uma linha que entra no meio empurra as de baixo, e cada uma vira
+# uma versão nova, para sempre; a ordem fixa pelo dia e pela chave (`bcd3259b`) não segura isso. Então a aba grande de
+# um fato com chave no catálogo vai na ORDEM QUE O BANCO JÁ TEM: a linha que continua fica na posição dela, a nova
+# ocupa o lugar de uma que saiu ou vai para o fim, e o buraco que sobra é tapado pela última linha (duas posições mudam,
+# não todas as de baixo). A ordem vem da memória da última gravação deste processo, se o banco ainda tem a aba que ela
+# criou com a mesma contagem, ou é lida do banco; leitura que falha = a ordem que veio (como antes).
+_ordens: dict = {}                     # (base, livro, aba) -> (id da aba, [chaves na ordem gravada])
+
+
+def _chaves_do_catalogo(livro: str) -> dict:
+    """{aba: (colunas da chave)} dos fatos do catálogo gravados neste livro (o da família pelo molde)."""
+    from . import catalogo
+    l = _do_catalogo(livro)
+    if l is None:
+        return {}
+    out = {}
+    for f in catalogo.FATOS:
+        destino = getattr(f, "conformado_em", "") or ""
+        if " · " in destino and getattr(f, "chave", None):
+            lv, aba = destino.split(" · ", 1)
+            if lv == l.nome:
+                out[aba] = tuple(f.chave)
+    return out
+
+
+def _chave_de(cab, chave):
+    idx = [list(cab).index(c) for c in chave]
+    return lambda l: tuple(_valor(l[i] if i < len(l) else None) for i in idx)
+
+
+def na_ordem_do_banco(linhas: list, ordem: list, chave_de) -> list:
+    """As `linhas` com a que já está no banco na mesma posição (`ordem`: as chaves na ordem do banco). A nova entra no
+    buraco de uma que saiu, na ordem em que veio, e a que sobra vai para o fim; o buraco que sobra recebe a última."""
+    pos: dict = {}
+    for n, l in enumerate(linhas):
+        pos.setdefault(chave_de(l), []).append(n)
+    usadas, out = set(), []
+    for k in ordem:
+        fila = pos.get(k)
+        if fila:
+            n = fila.pop(0)
+            usadas.add(n)
+            out.append(linhas[n])
+        else:
+            out.append(None)
+    novas = iter([l for n, l in enumerate(linhas) if n not in usadas])
+    for i, x in enumerate(out):
+        if x is None:
+            out[i] = next(novas, None)
+    out.extend(novas)
+    while out and out[-1] is None:
+        out.pop()
+    i = 0
+    while i < len(out):
+        if out[i] is None:
+            out[i] = out.pop()
+            while out and out[-1] is None:
+                out.pop()
+        i += 1
+    return out
+
+
+def _ordenar_como_o_banco(livro: str, tabelas: dict, chaves: dict, agora: dict, base: str, sessao) -> dict:
+    out = dict(tabelas)
+    for aba, (cab, linhas) in tabelas.items():
+        chave, x = chaves.get(aba), agora.get(aba)
+        if not chave or not x or len(linhas) <= ABA_PEQUENA or not all(c in list(cab) for c in chave):
+            continue
+        with _trava_gravadas:
+            memo = _ordens.get((base, livro, aba))
+        if memo and memo[0] == x.get("id") and len(memo[1]) == _int(x.get("row_count")):
+            ordem = memo[1]
+        else:
+            try:
+                ordem = [tuple(_valor(r.get(c)) for c in chave) for r in _linhas(base, sessao, x["id"])]
+            except Exception:                   # noqa: BLE001 - sem a ordem do banco, vai a que veio (como antes)
+                continue
+        out[aba] = (cab, na_ordem_do_banco(linhas, ordem, _chave_de(cab, chave)))
+    return out
 
 
 def manter_hora(novas: list, antigas, cab, chave: str, hora: str) -> list:
@@ -388,8 +477,13 @@ def publicar(livro: str, nome: str, tabelas: dict, *, base: str, token: str, ses
                     timeout=60).raise_for_status()
     elif so:
         _conferir_antes(livro, w, tabelas, base, sessao, so)
+    chaves = _chaves_do_catalogo(livro)
+    agora = None
+    if w is not None and any(a in chaves and len(t[1]) > ABA_PEQUENA for a, t in tabelas.items()):
+        agora = _listadas(livro, base, sessao)
+        tabelas = _ordenar_como_o_banco(livro, tabelas, chaves, agora, base, sessao)
     shas = {a: _sha_aba(cab, linhas) for a, (cab, linhas) in tabelas.items()}
-    iguais = _iguais_ao_banco(livro, tabelas, shas, base, sessao) if w is not None else set()
+    iguais = _iguais_ao_banco(livro, tabelas, shas, base, sessao, agora) if w is not None else set()
     vai = {a: t for a, t in tabelas.items() if a not in iguais}
     conferido = {a: len(tabelas[a][1]) for a in iguais}
     if not vai:
@@ -408,4 +502,6 @@ def publicar(livro: str, nome: str, tabelas: dict, *, base: str, token: str, ses
         conferido[aba] = n
         with _trava_gravadas:
             _gravadas[(base, livro, aba)] = (shas[aba], gravado[aba], n)
+            if aba in chaves and all(c in list(_cab) for c in chaves[aba]):
+                _ordens[(base, livro, aba)] = (gravado[aba], [_chave_de(_cab, chaves[aba])(l) for l in linhas])
     return {a: conferido[a] for a in tabelas}
