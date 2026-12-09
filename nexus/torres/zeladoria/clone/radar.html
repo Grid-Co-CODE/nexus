@@ -8108,13 +8108,26 @@ function renderContratos(){
     '<div><div class="cell-muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.03em;">Regras</div><div style="font-size:12.5px;margin-top:4px;">Vegetação até <b>' + (c.limiteVegetacaoCm || 30) + ' cm</b><br>Lavagem extra: <b>' + (c.precoLavagemExtraModulo != null ? fmtMoney(c.precoLavagemExtraModulo) + '/módulo' : '—') + '</b></div></div>' +
     '</div></div>';
 
-  /* KPIs do escopo — filtro de Cliente (2026-10-07) vale pra tudo abaixo: KPIs, indicadores e tabela */
+  /* KPIs do escopo — filtros de Cliente, Estado e Criticidade (Cliente de 2026-10-07; Estado/Criticidade
+     acrescentados em 2026-12-09, pedido do Victor) valem pra tudo abaixo: KPIs, indicadores e tabela */
   var cliDoItem = function(i){ var u = escopoUsina(i); return (u && u.cliente) || '(sem cadastro)'; };
-  var clientesEscopo = {}; (c.escopo || []).forEach(function(i){ clientesEscopo[cliDoItem(i)] = true; });
+  var ufDoItem = function(i){ var u = escopoUsina(i); return (u && u.uf) || i.uf || '(sem UF)'; };
+  var critDoItem = function(i){
+    var crit = i.usinaId ? critPorUsina[i.usinaId] : null; if (!crit) return 'sem registro';
+    var vals = [crit.vegetacao, crit.sujidade].filter(function(v){ return v != null; });
+    return vals.length ? String(Math.max.apply(null, vals)) : 'sem registro';
+  };
+  var clientesEscopo = {}, ufsEscopo = {};
+  (c.escopo || []).forEach(function(i){ clientesEscopo[cliDoItem(i)] = true; ufsEscopo[ufDoItem(i)] = true; });
   var listaCli = Object.keys(clientesEscopo).sort(function(a, b){ return a.localeCompare(b, 'pt-BR'); });
+  var listaUf = Object.keys(ufsEscopo).sort(function(a, b){ return a.localeCompare(b, 'pt-BR'); });
+  var listaCrit = ['5','4','3','2','1','sem registro'].filter(function(v){ return (c.escopo || []).some(function(i){ return critDoItem(i) === v; }); });
   var fCliCtr = ui.ctrCliente && clientesEscopo[ui.ctrCliente] ? ui.ctrCliente : 'todos';
-  html += '<div class="chiprow ctr-filtro-cliente" style="align-items:center;gap:8px;margin:0 0 10px;"><span class="cell-muted" style="font-size:12px;font-weight:700;">Cliente:</span>' + selectFiltro('flt-ctr-cliente', ['todos'].concat(listaCli), fCliCtr, { todos: 'Todos os clientes (' + listaCli.length + ')' }) + (fCliCtr !== 'todos' ? '<span class="cell-muted" style="font-size:11.5px;">números abaixo só de ' + esc(fCliCtr) + '</span>' : '') + '</div>';
-  var escopo = (c.escopo || []).filter(function(i){ return fCliCtr === 'todos' || cliDoItem(i) === fCliCtr; });
+  html += '<div class="chiprow ctr-filtro-cliente" style="align-items:center;gap:8px;margin:0 0 10px;flex-wrap:wrap;"><span class="cell-muted" style="font-size:12px;font-weight:700;">Cliente:</span>' + selectFiltro('flt-ctr-cliente', ['todos'].concat(listaCli), fCliCtr, { todos: 'Todos os clientes (' + listaCli.length + ')' }) + (fCliCtr !== 'todos' ? '<span class="cell-muted" style="font-size:11.5px;">números abaixo só de ' + esc(fCliCtr) + '</span>' : '') +
+    multiSelectFiltro('ctrUf', listaUf, ui.ctrUf, null, 'Estado') + multiSelectFiltro('ctrCrit', listaCrit, ui.ctrCrit, null, 'Criticidade') + '</div>';
+  var escopo = (c.escopo || []).filter(function(i){
+    return (fCliCtr === 'todos' || cliDoItem(i) === fCliCtr) && msfMatches(ui.ctrUf, ufDoItem(i)) && msfMatches(ui.ctrCrit, critDoItem(i));
+  });
   var sits = escopo.map(function(i){ return { item: i, s: situacaoEscopo(c, i, timeline, critPorUsina) }; });
   var comR = sits.filter(function(x){ return x.item.rocagem; }), comL = sits.filter(function(x){ return (x.item.lavagens || 0) > 0; });
   var lavPrev = comL.reduce(function(a,x){ return a + x.s.lavagensPrevistas; }, 0), lavFeitas = comL.reduce(function(a,x){ return a + x.s.lavagensFeitas; }, 0);
