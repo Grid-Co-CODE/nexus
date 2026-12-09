@@ -33,10 +33,10 @@ class _Sessao:
                           {"id": 3, "workbook_key": "outro", "sheet_name": "x", "row_count": 5}])
         if "/history" in url:
             # 4 versões: uma de 2 dias atrás (fora) e três nas últimas horas, a última igual à anterior
-            return _Resp([{"changed_at": "2026-12-01T00:00:00", "values": ["a"]},
-                          {"changed_at": "2099-01-01T01:00:00", "values": ["b"]},
-                          {"changed_at": "2099-01-01T02:00:00", "values": ["c"]},
-                          {"changed_at": "2099-01-01T03:00:00", "values": ["c"]}])
+            return _Resp([{"changed_at": "2026-12-01T00:00:00", "values": {"id": "a", "v": 1}},
+                          {"changed_at": "2099-01-01T01:00:00", "values": {"id": "b", "v": 1}},
+                          {"changed_at": "2099-01-01T02:00:00", "values": {"id": "b", "v": 2}},
+                          {"changed_at": "2099-01-01T03:00:00", "values": {"id": "b", "v": 2}}])
         return _Resp({}, 404)
 
 
@@ -62,5 +62,13 @@ def test_so_administrador_e_mede_os_livros_do_pedido(app):
     assert a["linhas"] == 100 and a["versoes_por_linha"] == 3 and a["estimativa_versoes"] == 300
     assert a["iguais_a_anterior"] == 5 and len(a["amostra"]) == 5
     assert j["estimativa_total"] == 300
+    # por linha: a->b trocou a chave (outra linha na posição), b1->b2 só o v; só os nomes, nunca o valor
+    assert a["chave_mudou"] == 5 and a["colunas_que_mudaram"] == {"id": 5, "v": 5}
     j = c.get("/t/base/governanca/_medir?livros=outro").get_json()
     assert list(j["abas"]) == ["outro · x"]
+
+
+def test_mudancas_em_lista_com_cabecalho():
+    assert M.mudancas(["1", 5, "x"], ["1", 6, "x"], ["id", "v", "t"]) == (["v"], False)
+    assert M.mudancas(["1", 5], ["2", 5]) == (["coluna_1"], True)
+    assert M.mudancas(None, ["1"]) == (["coluna_1"], False)
