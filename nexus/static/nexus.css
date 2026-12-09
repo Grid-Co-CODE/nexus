@@ -275,6 +275,11 @@ a{color:inherit}
 .atu-area{font:600 11px/16px var(--font-sans);color:var(--tinta-2);background:var(--superficie-2);padding:2px 8px;
   border-radius:var(--raio-tag)}
 .atu-commit{font:500 11.5px/16px var(--font-mono);color:var(--mudo);margin-left:auto}
+/* o sistema do commit (09/12/2026): o Nexus e a plataforma de Performance na mesma lista; contorno, sem fundo, para não
+   competir com o tipo (Novidade, Correção, Desempenho), que é a cor da linha */
+.atu-sistema{font:600 11px/16px var(--font-sans);color:var(--tinta-2);border:1px solid var(--linha-forte);padding:1px 7px;
+  border-radius:var(--raio-tag)}
+.atu-sistema--plataforma{color:var(--tinta);border-color:var(--tinta-2)}
 .atu-manchete{margin:8px 0 0;font-weight:600;color:var(--tinta);line-height:1.45}
 .atu-resto{margin:4px 0 0;color:var(--tinta-2);font-size:13.5px;line-height:1.5}
 .atu-corpo{margin-top:8px}

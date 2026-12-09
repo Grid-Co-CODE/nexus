@@ -405,8 +405,9 @@ def _atualizacoes():
     sempre filtrado no mês atual, que dê para filtrar em outros meses também"): um mês por vez (`?mes=AAAA-MM`, o atual no
     padrão), os cartões por pessoa ao lado (`versao.pessoas`) e o filtro por pessoa (`?autor=`, um ou mais). Desde
     01/12/2026 o mês anterior e o seguinte ficam à vista (`versao.vizinhos`; Levi, no dia 1: "cadê meus commits
-    antigos???")."""
-    historico = versao.historico()
+    antigos???"). Desde 09/12/2026 com os commits da plataforma de Performance na mesma lista
+    (`versao.historico_com_a_plataforma`; Levi: "eu fiz várias coisas de performance e não está aparecendo")."""
+    historico, erro_plataforma = versao.historico_com_a_plataforma(current_app.config)
     mes = versao.mes_pedido(request.args.get("mes"), historico)
     pessoas = versao.pessoas(historico, mes)
     conhecidas = {p["chave"] for p in pessoas}
@@ -415,7 +416,7 @@ def _atualizacoes():
     return render_template("atualizacoes.html", dias=versao.dias(itens), total=len(itens), tem_git=bool(historico),
                            mes=mes, mes_nome=versao.nome_do_mes(mes), meses=versao.meses(historico),
                            mes_atual=versao.mes_pedido(None, historico), pessoas=pessoas, autores=autores,
-                           vizinhos=versao.vizinhos(historico, mes),
+                           vizinhos=versao.vizinhos(historico, mes), erro_plataforma=erro_plataforma,
                            commits_mes=sum(p["commits"] for p in pessoas),
                            no_ar=versao.local()["sha"], conta=versao.contagem,
                            versao=versao.cartao(current_app._get_current_object()), aba="atualizacoes",

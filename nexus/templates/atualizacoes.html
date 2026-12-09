@@ -3,7 +3,9 @@
 {% block conteudo %}
 {# A aba Atualizações do Início (13/10/2026, Levi: "Inclua no início uma sub aba de atualizações mostrando as últimas
    atualizações dos commits e o que mudou! Ao clicar em versão no ar já leva para lá!"). Os commits saem do git desta
-   pasta (casca/versao.py), lidos uma vez por processo: o deploy reinicia o Nexus e a lista nova vem junto. #}
+   pasta (casca/versao.py), lidos uma vez por processo: o deploy reinicia o Nexus e a lista nova vem junto. Desde
+   09/12/2026 junto com os da plataforma de Performance, pela ponte (Levi: "eu fiz várias coisas de performance e não
+   está aparecendo"), cada um com o sistema na etiqueta. #}
 <p class="gc-eyebrow">Nexus</p>
 <h1 class="titulo-pagina">Início</h1>
 {% include "_inicio_abas.html" %}
@@ -11,7 +13,10 @@
 {# sem horários (14/10/2026, Levi: "Esconda os horários!"): o dia agrupa. Só novidade e correção (19/10/2026), de UM mês
    por vez, o atual no padrão (12/11/2026, Levi: "sempre filtrado no mês atual, que dê para filtrar em outros meses
    também"; até ali, os últimos 60 dias) #}
-<p class="lead">As novidades, as correções e as melhorias de desempenho do Nexus em {{ mes_nome }}, da mais nova para a mais antiga.</p>
+<p class="lead">As novidades, as correções e as melhorias de desempenho do Nexus e da plataforma de Performance em {{ mes_nome }}, da mais nova para a mais antiga.</p>
+{% if erro_plataforma %}
+<p class="aviso atu-aviso-plataforma">As atualizações da plataforma de Performance não vieram agora ({{ erro_plataforma }}): a lista abaixo pode estar sem elas.</p>
+{% endif %}
 
 {% if not tem_git %}
 <p class="aviso">Sem o histórico de atualizações nesta máquina (o Nexus não está num clone do repositório).</p>
@@ -71,6 +76,7 @@
       <li class="atu-item{% if no_ar and x.sha == no_ar %} atu-item--no-ar{% endif %}">
         <div class="atu-cab">
           {% if x.tipo %}<span class="gc-status gc-status--{{ {'feat': 'ok', 'fix': 'alerta', 'perf': 'info'}.get(x.tipo_id, 'neutro') }}">{{ x.tipo }}</span>{% endif %}
+          {% if x.sistema %}<span class="atu-sistema atu-sistema--{{ 'plataforma' if x.sistema == 'Performance' else 'nexus' }}">{{ x.sistema }}</span>{% endif %}
           {% if x.area %}<span class="atu-area">{{ x.area }}</span>{% endif %}
           <code class="atu-commit">{{ x.curto }}</code>
           {# o "no ar" é o commit em execução, que pode nem estar na lista (uma documentação, um merge) #}

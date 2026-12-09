@@ -21,11 +21,19 @@ observações abaixo do commit") e ganhou a aba de baixo ("Inclua no início uma
 Tudo sai do git da própria pasta (no servidor, a /opt/nexus, do usuário do serviço), lido uma vez por processo: cada
 deploy reinicia o Nexus, e a lista nova vem junto. Sem git (a vitrine estática, uma pasta copiada), o cartão diz "—" e a
 aba diz que não há histórico. A conferência com o GitHub que existiu à tarde saiu junto com o semáforo.
+
+Desde 09/12/2026 a lista junta o git da PLATAFORMA de Performance (Levi, na aba: "está mostrando mesmo todos os commits
+de ontem, que só está aparecendo 6, sendo que eu fiz várias coisas de performance e não está aparecendo"; os 6 eram
+exatamente os do Nexus em 08/12, e os 7 da Performance do mesmo dia moram no repositório da plataforma). A plataforma
+entrega o git log dela em `/api/atualizacoes`, pela ponte de leitura (`historico_da_plataforma`, cache de 10 min; a
+falha volta em 1 min), e cada commit leva o sistema ("Nexus" ou "Performance") na etiqueta. Sem a ponte, ou com a
+plataforma fora, a aba mostra o do Nexus e DIZ que o da Performance não veio.
 """
 import os
 import re
 import unicodedata
 import subprocess
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
@@ -145,6 +153,81 @@ def historico() -> tuple:
             out.append(_item(partes[0].strip(), partes[1], partes[2], partes[3] if len(partes) > 3 else "",
                              partes[4] if len(partes) > 4 else "", partes[5] if len(partes) > 5 else ""))
     return tuple(out)
+
+
+# ── A plataforma de Performance na mesma lista (09/12/2026) ───────────────────────────────────────────────────────────
+SISTEMA_NEXUS = "Nexus"
+SISTEMA_PLATAFORMA = "Performance"
+PLATAFORMA_TTL_S = 600          # a plataforma também só muda de lista quando sobe; 10 min poupam a ponte
+PLATAFORMA_FALHA_TTL_S = 60     # a falha (ponte ocupada, plataforma reiniciando) tenta de novo logo
+PLATAFORMA_TEMPO_S = 8          # a aba não fica presa esperando a plataforma: a ponte espera até 150 s noutros pedidos
+_PLAT: dict = {"ts": 0.0, "ok": False, "itens": (), "erro": ""}
+_PLAT_TRAVA = threading.Lock()
+
+
+def limpar_plataforma() -> None:
+    with _PLAT_TRAVA:
+        _PLAT.update(ts=0.0, ok=False, itens=(), erro="")
+
+
+def _ler_plataforma(cfg) -> tuple[tuple, str]:
+    """(itens no formato de `_item`, com `sistema` = "Performance"; erro). Só vale a resposta com `X-Nexus-Leitura-Ok`
+    (falha fechada, como a ponte e o de-para)."""
+    from ..performance import ponte
+    url, token = cfg.get("NEXUS_PLATAFORMA_URL"), cfg.get("NEXUS_PLATAFORMA_TOKEN")
+    if not url or not token:
+        return (), "a ponte com a plataforma não está ligada neste servidor"
+    try:
+        pedido = ponte.montar_pedido(url, token, "GET", "/api/atualizacoes", [], None, None)
+        pedido["timeout"] = PLATAFORMA_TEMPO_S
+        r = ponte.enviar(**pedido)
+    except ponte.Ocupada:
+        return (), "a ponte com a plataforma está ocupada"
+    except Exception as ex:      # noqa: BLE001 — rede, tempo-limite: a aba diz, nada se inventa
+        return (), f"a plataforma não respondeu ({type(ex).__name__})"
+    if {str(k).lower(): v for k, v in r.headers.items()}.get("x-nexus-leitura-ok") != "1" or r.status_code != 200:
+        return (), f"a plataforma não confirmou a leitura ({r.status_code})"
+    try:
+        j = r.json()
+    except ValueError:
+        return (), "resposta inesperada da plataforma"
+    out = []
+    for c in (j.get("commits") or []) if isinstance(j, dict) else []:
+        if isinstance(c, dict) and str(c.get("sha") or "").strip():
+            x = _item(str(c["sha"]).strip(), str(c.get("em") or ""), str(c.get("assunto") or ""),
+                      str(c.get("corpo") or ""), str(c.get("autor") or ""), str(c.get("pais") or ""))
+            x["sistema"] = SISTEMA_PLATAFORMA
+            out.append(x)
+    if not out:
+        return (), str((j.get("erro") if isinstance(j, dict) else "") or "a plataforma não mandou commits")
+    return tuple(out), ""
+
+
+def historico_da_plataforma(cfg) -> tuple[tuple, str]:
+    """(commits da plataforma, erro), com cache: 10 min depois de uma leitura boa, 1 min depois de uma falha. A falha
+    que vem depois de uma leitura boa mantém a lista de antes (são commits de verdade, só não os mais novos) e diz o erro."""
+    agora = time.monotonic()
+    with _PLAT_TRAVA:
+        ttl = PLATAFORMA_TTL_S if _PLAT["ok"] else PLATAFORMA_FALHA_TTL_S
+        if _PLAT["ts"] and agora - _PLAT["ts"] < ttl:
+            return _PLAT["itens"], _PLAT["erro"]
+    itens, erro = _ler_plataforma(cfg)
+    with _PLAT_TRAVA:
+        if itens:
+            _PLAT.update(ts=agora, ok=True, itens=itens, erro="")
+        else:
+            _PLAT.update(ts=agora, ok=False, erro=erro)
+        return _PLAT["itens"], _PLAT["erro"]
+
+
+def historico_com_a_plataforma(cfg) -> tuple[list, str]:
+    """(o histórico do Nexus e o da plataforma numa lista só, do mais novo, cada um com o `sistema`; o erro da
+    plataforma, "" quando veio). Os itens do `historico()` (em cache por processo) são copiados, nunca alterados."""
+    plat, erro = historico_da_plataforma(cfg)
+    todos = [dict(x, sistema=SISTEMA_NEXUS) for x in historico()] + list(plat)
+    piso = datetime.min.replace(tzinfo=_BRT)
+    todos.sort(key=lambda x: x.get("em") or piso, reverse=True)
+    return todos, erro
 
 
 def mes_de(d: datetime | None) -> str:
