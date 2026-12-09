@@ -177,11 +177,21 @@
     var SEM_RESPOSTA_PDF = 'O servidor não respondeu a tempo: tente de novo em instantes. Nada foi gravado no Fracttal.';
     var SEM_RESPOSTA_APROVAR = 'O servidor não respondeu a tempo: confira a OS no Fracttal antes de tentar de novo, a aprovação pode ter sido gravada.';
     var RECUSA = 'O Fracttal recusou agora: tente daqui a alguns minutos.';
+    // o Nexus reiniciando (deploy) ou sem fôlego devolve, pelo proxy, uma página 502/503/504 que não é JSON: isso NÃO é
+    // o Fracttal recusando (08/12/2026, OS 9040: o push de outro chat reiniciou o Nexus no meio do lote e a tela
+    // dizia "o Fracttal recusou"). A recusa de verdade vem do Nexus como JSON com o texto do Fracttal em `erro`.
+    // A aprovação pode ter sido gravada antes da queda: por isso o lote confere a OS antes de tentar de novo.
+    var NEXUS_FORA = 'O Nexus não respondeu agora (estava se atualizando ou ocupado). Confira a OS antes de tentar de novo: a aprovação pode ter sido gravada.';
+    var NEXUS_FORA_DE_NOVO = 'O Nexus não respondeu de novo: confira a OS no Fracttal antes de tentar de novo.';
+    var STATUS_NEXUS_FORA = {0: 1, 502: 1, 503: 1, 504: 1, 520: 1, 521: 1, 522: 1, 523: 1, 524: 1};
     var lote = document.querySelector('[data-apq-lote]'), loteN = document.querySelector('[data-apq-lote-n]');
     var loteMsg = document.querySelector('[data-apq-lote-msg]');
     var busca = document.querySelector('[data-apq-busca]'), nOs = document.querySelector('.apq-lote-total .gc-num');
     var quadroEl = document.querySelector('[data-apq-rota]'), ROTA = quadroEl.getAttribute('data-apq-rota');
     var POR_VEZ = parseInt(quadroEl.getAttribute('data-apq-por-vez'), 10) || 30;
+    // a espera do lote antes de conferir a OS e retomar; 60 s, o tempo de o Nexus voltar (a bancada encurta por aqui)
+    var ESPERA_NEXUS_MS = parseInt(quadroEl.getAttribute('data-apq-espera-ms'), 10);
+    if (isNaN(ESPERA_NEXUS_MS) || ESPERA_NEXUS_MS < 0) { ESPERA_NEXUS_MS = 60000; }
     var csvLink = document.querySelector('[data-apq-csv]');
     var fotoGrande = document.getElementById('apq-foto-grande');
     var andando = false;
@@ -216,6 +226,12 @@
         .then(function (r) { return r.json(); })
         .then(function (j) { if (j && j.saiu && c.parentNode) { tirar(c); } })
         .catch(function () { /* sem resposta: a OS sai na releitura de 10 min */ });
+    }
+    // a mesma conferência, devolvendo a promessa do JSON (null sem resposta); o lote decide pelo `saiu`
+    function conferirP(wo) {
+      return fetch(nexusRota('/t/campo/aprovacao/') + wo + '/conferir', {method: 'POST', credentials: 'same-origin'})
+        .then(function (r) { return r.json(); })
+        .catch(function () { return null; });
     }
     // a OS que saiu da fila: o número da seção e o total descem um, e o Ver mais começa uma antes (a fila do servidor
     // também perdeu essa OS)
@@ -297,7 +313,8 @@
         loteMsg.textContent = e.message === 'sessão' ? SESSAO : 'Não consegui buscar agora (' + e.message + '). Tente de novo.';
       });
     }
-    // 'ok', 'erro' ou o motivo de parar o lote: 'login' (Fracttal), 'sessao' (Nexus), 'recusa' (403, 429, 5xx)
+    // 'ok', 'erro' ou o motivo de parar o lote: 'login' (Fracttal), 'sessao' (Nexus), 'recusa' (403, 429, 5xx em JSON),
+    // 'nexus_fora' (502/503/504 sem JSON ou 503 "ocupado": o Nexus não respondeu; o lote confere a OS e retoma)
     function aprovar(c) {
       var wo = c.getAttribute('data-wo'), folio = c.getAttribute('data-folio');
       var b = c.querySelector('[data-apq-aprovar]');
@@ -315,6 +332,8 @@
         }
         b.disabled = false; b.textContent = 'Aprovar';
         if (r.redirected) { msg(c, SESSAO, 'critico'); return 'sessao'; }
+        if (STATUS_NEXUS_FORA[r.status] && !r.json) { msg(c, NEXUS_FORA, 'critico'); return 'nexus_fora'; }
+        if (r.status === 503 && r.j.ocupado) { msg(c, r.j.erro || NEXUS_FORA, 'critico'); return 'nexus_fora'; }
         if (r.status === 401) { msg(c, ENTRAR, 'critico', true); return 'login'; }
         if (r.status === 403 || r.status === 429 || r.status >= 500) {
           msg(c, r.j.erro || (r.status === 403 ? 'O seu acesso não deixa concluir OS pelo OS Creator.' : RECUSA), 'critico');
@@ -461,10 +480,51 @@
         loteMsg.textContent = 'Parei na OS ' + c.getAttribute('data-folio') + ' (' + aprovadas() + ' antes). ';
         var resto = document.createElement('span');
         if (r === 'login') { resto.innerHTML = ENTRAR; } else {
-          resto.textContent = r === 'sessao' ? SESSAO : (r === 'sem_resposta' ? SEM_RESPOSTA_APROVAR : RECUSA);
+          resto.textContent = r === 'sessao' ? SESSAO : (r === 'sem_resposta' ? SEM_RESPOSTA_APROVAR :
+            (r === 'nexus_fora' ? NEXUS_FORA_DE_NOVO : RECUSA));
         }
         loteMsg.appendChild(resto);
         contar();
+      }
+      // o Nexus não respondeu: espera (contagem em texto), confere a OS e só então tenta de novo, UMA vez. Aprovar não tem
+      // volta, então nunca se aprova a mesma OS duas vezes sem a conferência no meio.
+      function retomar(c, depois) {
+        var folio = c.getAttribute('data-folio'), wo = c.getAttribute('data-wo');
+        var falta = Math.ceil(ESPERA_NEXUS_MS / 1000);
+        function aviso() { loteMsg.textContent = 'O Nexus está se atualizando: retomo na OS ' + folio + ' em ' + falta + ' s'; }
+        aviso();
+        var t = setInterval(function () { if (falta > 1) { falta--; aviso(); } }, 1000);
+        setTimeout(function () {
+          clearInterval(t);
+          loteMsg.textContent = 'Conferindo a OS ' + folio + '…';
+          conferirP(wo).then(function (j) {
+            if (j && j.saiu) {
+              feitas++; seguidos = 0;
+              c.setAttribute('data-estado', 'aprovada');
+              var b = c.querySelector('[data-apq-aprovar]'); if (b) { b.disabled = true; b.textContent = 'Aprovada'; }
+              var m = c.querySelector('[data-apq-marcar]'); if (m) { m.checked = false; m.disabled = true; }
+              msg(c, 'OS ' + folio + ' aprovada (conferido depois da atualização do Nexus).', 'ok');
+              if (c.parentNode) { tirar(c); }
+              depois();
+              return;
+            }
+            aprovar(c).then(function (r2) {
+              if (r2 === 'nexus_fora') { parar(c, 'nexus_fora'); return; }
+              if (r2 === 'login' || r2 === 'sessao' || r2 === 'recusa' || r2 === 'sem_resposta') { parar(c, r2); return; }
+              if (r2 === 'ok') { feitas++; seguidos = 0; } else { erros++; seguidos++; }
+              depois();
+            });
+          });
+        }, ESPERA_NEXUS_MS);
+      }
+      function seguir() {
+        if (seguidos >= 3) {
+          andando = false;
+          loteMsg.textContent = 'Parei depois de 3 erros seguidos (' + aprovadas() + '): o motivo está em cada cartão.';
+          contar();
+          return;
+        }
+        if (i < cartoes.length) { setTimeout(proxima, PAUSA_LOTE_MS); } else { proxima(); }
       }
       function proxima() {
         if (i >= cartoes.length) {
@@ -477,6 +537,7 @@
         var c = cartoes[i++];
         loteMsg.textContent = 'Aprovando ' + i + ' de ' + cartoes.length + '… (uma OS a cada ' + (PAUSA_LOTE_MS / 1000) + ' s)';
         aprovar(c).then(function (r) {
+          if (r === 'nexus_fora') { retomar(c, seguir); return; }
           if (r === 'login' || r === 'sessao' || r === 'recusa' || r === 'sem_resposta') { parar(c, r); return; }
           if (r === 'ok') { feitas++; seguidos = 0; } else { erros++; seguidos++; }
           if (seguidos >= 3) {

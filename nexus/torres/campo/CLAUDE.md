@@ -1150,7 +1150,17 @@ no responsável)"): `/t/campo/responsaveis?r=<número da pessoa>&modo=painel`. O
       recarregue a página e entre de novo." Resposta sem JSON sem redirecionar (09/11/2026, com o chat OS Creator: o PDF
       da OS 8159 dizia "sessão acabou" quando o servidor não respondeu a tempo): "O servidor não respondeu a tempo", que
       no Concluir manda conferir no Fracttal (pode ter gravado) e no PDF diz que nada foi gravado. A Aprovação de OS
-      segue a mesma regra. Prova na bancada (fila
+      segue a mesma regra.
+    - **Nexus fora do ar não é "o Fracttal recusou"** (08/12/2026, OS 9040: o push de outro chat reiniciou o Nexus no meio
+      do lote e o proxy devolveu por 1 a 2 min uma página 502/504 que não é JSON; a tela parou o lote dizendo que o
+      Fracttal recusou). A recusa de verdade chega como JSON com o texto do Fracttal em `erro` (`_erro_fracttal`, 502
+      JSON) e é mostrada como vem; `RECUSA` ("O Fracttal recusou agora") só sobra para 429/5xx em JSON sem `erro`. Sem
+      JSON com status 0, 502, 503, 504 ou 520 a 524, ou JSON 503 com `ocupado` (o teto de threads, `casca/teto_os.py`),
+      `aprovar` devolve `'nexus_fora'`. Aprovação avulsa: só a frase no cartão, sem repetir. **No lote:** espera 60 s com a
+      contagem em texto (`data-apq-espera-ms` na `.apq-quadro` muda o tempo, só a bancada usa), CONFERE a OS pela rota
+      `conferir` (`saiu`: conta como aprovada e segue) e só se ela não saiu aprova de novo, UMA vez; `'nexus_fora'`
+      outra vez para o lote ("O Nexus não respondeu de novo: confira a OS no Fracttal"). Nunca se aprova a mesma OS
+      duas vezes sem a conferência no meio, porque aprovar não tem volta. Prova na bancada (fila
       real de 29/10): o Concluir depois do /sair deu o aviso da sessão, e a resposta simulada da rota (com e sem o
       aviso, o erro e sem o ok) deu a frase certa em cada caso. No ar (05/11/2026, 15:11 de Brasília, e4df64a): o POST
       sem sessão na produção volta 302 para /entrar e, seguido, 200 em HTML (o caso do defeito), e a página no ar traz o
