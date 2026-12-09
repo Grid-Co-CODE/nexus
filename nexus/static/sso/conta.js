@@ -61,8 +61,13 @@
 
   // ── a lista das OS da empresa ─────────────────────────────────────────────────────────────────────────────────────
   var BASE = window.nexusRota("/t/sso/terceiro/");
-  function mostrar(qual) { ["t-entrar", "t-lista"].forEach(function (id) { $(id).hidden = id !== qual; }); }
-  function telaEntrar() { $("osg-sub").textContent = ""; mostrar("t-entrar"); $("t-usuario").focus(); }
+  // na entrada some o topo (a entrada do App de Campo, 08/12/2026)
+  function mostrar(qual) {
+    ["t-entrar", "t-lista"].forEach(function (id) { $(id).hidden = id !== qual; });
+    document.body.classList.toggle("osg-entrando", qual === "t-entrar");
+  }
+  function telaEntrar() { mostrar("t-entrar"); $("t-usuario").focus(); }
+  var SETA = '<svg class="osg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>';
 
   async function carregar() {
     if (!ler("passe")) { telaEntrar(); return; }
@@ -74,24 +79,26 @@
     }
     var j = r.json;
     gravar("empresa", j.empresa || "");
-    $("osg-sub").textContent = j.empresa || "";
-    var h = [];
+    // o bloco do dia do App: a empresa e quantos serviços estão em campo; cada serviço é um cartão que toca inteiro
+    var abertos = j.oss.filter(function (o) { return o.aberta; }).length;
+    var h = ['<div class="osg-hoje"><div class="osg-ola">' + esc(j.empresa || "Sua empresa") + '</div><div class="osg-mini"><b>' +
+             abertos + '</b> ' + (abertos === 1 ? "serviço em campo" : "serviços em campo") + '</div></div>'];
     if (!j.oss.length) {
-      h.push('<section class="osg-cartao"><h2 class="osg-h2">Nenhum serviço em campo</h2><p class="osg-texto">Quando a ' +
+      h.push('<section class="osg-cartao osg-cheio"><h2 class="osg-h2">Nenhum serviço em campo</h2><p class="osg-texto osg-mudo">Quando a ' +
              'zeladoria da Grid Co. criar um serviço para a empresa, ele aparece aqui.</p></section>');
     } else {
-      h.push('<section class="osg-cartao"><h2 class="osg-h2">Serviços em campo</h2><ul class="osg-lista">');
-      j.oss.forEach(function (o) {
+      h.push('<h2 class="osg-grupo">Serviços</h2>');
+      // os em campo primeiro (o de hoje no polegar); os fechados, aguardando a revisão, embaixo
+      j.oss.slice().sort(function (a, b) { return (b.aberta ? 1 : 0) - (a.aberta ? 1 : 0); }).forEach(function (o) {
         var quando = o.data ? (o.fim ? ddmm(o.data) + " a " + ddmm(o.fim) : "desde " + ddmm(o.data)) : "";
-        var st = o.aberta ? "" : ' <span class="osg-st osg-st-amarelo">' + esc(o.status_nome || "Fechado") + '</span>';
-        h.push('<li class="osg-passo"><span><span class="osg-passo-nome">' + esc(o.rotulo || ("OS " + o.numero)) + ' · ' + esc(o.usina) + '</span>' +
-               ' <span class="osg-st osg-st-cinza">' + esc(o.servico || "Serviço") + (quando ? " · " + quando : "") + '</span>' + st + '</span>' +
-               '<a class="osg-bt osg-bt-peq osg-bt-pri" href="' + esc(o.link) + '">Abrir</a></li>');
+        var st = o.aberta ? '<span class="osg-st osg-st-verde">Em campo</span>' : '<span class="osg-st osg-st-amarelo">' + esc(o.status_nome || "Fechado") + '</span>';
+        h.push('<a class="osg-tk" href="' + esc(o.link) + '"><span class="osg-lin1"><span class="osg-os">' + esc(o.rotulo || ("OS " + o.numero)) + '</span>' + st + SETA + '</span>' +
+               '<span class="osg-tk-tit">' + esc(o.servico || "Serviço") + '</span><span class="osg-tk-sub">' +
+               esc([o.usina, quando].filter(Boolean).join(" · ")) + '</span></a>');
       });
-      h.push('</ul></section>');
     }
     h.push('<div class="osg-rodape"><span>Entrou como ' + esc(j.usuario || "") + '</span>' +
-           '<button class="osg-bt osg-bt-peq" type="button" data-acao="sair">Sair deste celular</button></div>');
+           '<button class="osg-bt osg-bt-peq" type="button" data-acao="sair" title="Apaga a conta deste celular">Sair deste celular</button></div>');
     $("t-lista").innerHTML = h.join("");
     mostrar("t-lista");
   }

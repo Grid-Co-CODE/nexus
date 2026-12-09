@@ -1,80 +1,190 @@
-/* A OS da zeladoria no celular do terceiro (06/12/2026; nexus/sso/osg_rotas.py). Celular de 375 px primeiro: é o
-   terceiro no campo, com luva e sol. Cor só por token do nexus.css, nos dois temas. */
-.osg{margin:0;background:var(--fundo);color:var(--tinta);font-family:Poppins,system-ui,sans-serif;font-size:15px;
+/* O link do terceiro no celular: a OS da zeladoria (osg.html), Meus serviços (terceiro.html) e o link de senha
+   (conta.html), desde 06/12/2026 (nexus/sso/osg_rotas.py). Celular de 375 px primeiro: é o terceiro no campo, com luva e
+   sol. Cor só por token do nexus.css, nos dois temas.
+   O visual é o do App de Campo (Levi, 08/12/2026: "use o layout do app de campo como inspiração! quero no mesmo
+   padrão!"; o rebranding dele, v368 a v371 de 22/11/2026): coluna de até 480 px, o topo fino com a marca ou a seta de
+   voltar, a entrada com o símbolo da Grid grande e o botão verde embaixo, o dia com a barra de feitos, cartões de canto
+   8 px com o rótulo do grupo por fora, a situação num selo com o ponto quadrado e o botão escuro no claro e verde no
+   escuro. */
+.osg{--o-cartao:var(--superficie);--o-nevoa:var(--superficie-2);--o-fio:var(--linha-forte);--o-acao:var(--verde);
+  --o-sobre-acao:var(--sobre-verde);
+  margin:0;background:var(--fundo);color:var(--tinta);font-family:Poppins,system-ui,sans-serif;font-size:15px;
   line-height:1.45;-webkit-text-size-adjust:100%}
+/* no claro o cartão é branco sobre o branco com o fio, e a ação é o navy (o botão escuro do App no claro) */
+:root[data-tema="claro"] .osg{--o-cartao:var(--papel);--o-nevoa:var(--papel-fundo-2);--o-acao:var(--sobre-verde);
+  --o-sobre-acao:var(--sobre-barra)}
 .osg [hidden]{display:none !important}
-.osg-pag{max-width:640px;margin:0 auto;padding:16px 14px 48px}
-.osg-cab{margin-bottom:14px}
-.osg-marca{margin:0;color:var(--verde-texto);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
-.osg-titulo{margin:2px 0 0;font-family:Raleway,Poppins,sans-serif;font-size:26px;font-weight:800}
-.osg-sub{margin:2px 0 0;color:var(--tinta-2);font-size:14px}
-.osg-h2{margin:0 0 8px;font-size:17px;font-weight:600}
-.osg-h3{margin:18px 0 8px;font-size:14px;font-weight:600;color:var(--tinta-2);text-transform:uppercase;letter-spacing:.04em}
+.osg *{box-sizing:border-box}
+.osg-app{max-width:480px;margin:0 auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+
+/* ── o topo: a marca (Meus serviços) ou a seta e o título (a OS e os formulários) ── */
+.osg-topo{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:8px;min-height:60px;
+  padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px;background:var(--fundo);border-bottom:1px solid var(--o-fio)}
+.osg-marca{display:flex;align-items:center;gap:9px;margin:0;font-size:17px;font-weight:700;color:var(--tinta)}
+.osg-simbolo{width:28px;height:28px;flex:none;border-radius:7px;background:var(--o-nevoa);display:flex;align-items:center;
+  justify-content:center}
+:root[data-tema="claro"] .osg-simbolo{background:var(--sobre-verde)}
+.osg-simbolo svg{width:18px;height:18px;fill:var(--verde)}
+.osg-voltar{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;margin-left:-8px;
+  border:0;border-radius:8px;background:transparent;color:var(--tinta);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.osg-voltar:active{background:var(--o-nevoa)}
+.osg-voltar svg,.osg-ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;
+  stroke-linejoin:round;flex:none}
+.osg-tt{min-width:0;flex:1}
+.osg-tt h1{margin:0;font-size:16px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.osg-tt p{margin:1px 0 0;font-size:12px;line-height:1.35;color:var(--mudo);display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden}
+.osg-pag{flex:1;padding:12px 14px 40px}
+.osg :focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+
+/* ── a entrada: o símbolo da Grid grande, cortado pela borda; o título embaixo; o botão no polegar (a do App) ── */
+body.osg-entrando .osg-topo{display:none}
+body.osg-entrando .osg-pag{padding:0;display:flex;flex-direction:column}
+.osg-login{position:relative;overflow:hidden;flex:1;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+.osg-orn{--o:clamp(320px,109vw,520px);position:absolute;top:-8px;right:calc(var(--o) * -.16);width:var(--o);height:var(--o);
+  fill:var(--linha);pointer-events:none}
+:root[data-tema="claro"] .osg-orn{fill:var(--papel-fundo-2)}
+.osg-login-topo{position:relative;padding:calc(20px + env(safe-area-inset-top,0px)) 24px 0}
+.osg-palavra{display:block;height:22px;width:auto}
+:root[data-tema="claro"] .osg-palavra{box-sizing:content-box;padding:8px 12px;margin-left:-12px;border-radius:8px;
+  background:var(--marca-fundo)}
+.osg-login-miolo{position:relative;margin-top:auto;padding:32px 24px 0}
+.osg-login-tit{margin:0;font:700 clamp(46px,15vw,64px)/1 Poppins,sans-serif;letter-spacing:-.03em;color:var(--tinta)}
+.osg-login-sub{margin:14px 0 6px;font-size:15px;line-height:1.5;color:var(--tinta-2)}
+.osg-login .osg-bt-pri{width:100%;min-height:56px;margin-top:20px;border-radius:10px;font-size:17px;background:var(--verde);
+  border-color:var(--verde);color:var(--sobre-verde)}
+.osg-login-nota{margin:14px 0 0;font-size:12.5px;line-height:1.5;color:var(--mudo)}
+.osg-login-rodape{position:relative;display:flex;justify-content:space-between;gap:12px;
+  padding:16px 24px calc(22px + env(safe-area-inset-bottom,0px));font-size:12px;color:var(--mudo)}
+@media (max-height:700px){.osg-login-tit{font-size:46px}.osg-login-miolo{padding-top:20px}}
+/* o aviso na entrada desce como faixa por cima, sem empurrar o formulário para fora da tela */
+body.osg-entrando .osg-aviso{position:fixed;z-index:20;top:calc(12px + env(safe-area-inset-top,0px));left:14px;right:14px;
+  max-width:452px;margin:0 auto;box-shadow:0 10px 28px var(--cartao-sombra)}
+
+/* ── textos e avisos ── */
+.osg-h2{margin:0 0 8px;font-size:15px;font-weight:700}
+.osg-grupo{margin:18px 2px 7px;font-size:12.5px;font-weight:600;color:var(--mudo)}
+.osg-h3{margin:18px 2px 8px;font-size:12.5px;font-weight:600;color:var(--mudo)}
 .osg-texto{margin:0 0 12px}
 .osg-mudo{color:var(--mudo);font-size:13px}
 .osg-link{color:var(--verde-texto)}
-.osg-cartao{background:var(--superficie);border:1px solid var(--linha);border-radius:14px;padding:16px;margin-bottom:12px}
-.osg-aviso{border-radius:12px;padding:12px 14px;margin-bottom:12px;background:var(--critico-suave);color:var(--tinta);
-  border:1px solid var(--critico-a35)}
+.osg-aviso{border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:13.5px;background:var(--critico-suave);
+  color:var(--tinta);border:1px solid var(--critico-a35)}
 .osg-aviso.ok{background:var(--ok-suave);border-color:var(--ok-a12)}
 .osg-aviso.info{background:var(--info-suave);border-color:var(--info-a42)}
-.osg-rot{display:block;margin:12px 0 4px;font-size:13px;font-weight:600;color:var(--tinta-2)}
-.osg-campo{box-sizing:border-box;width:100%;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid var(--linha-forte);
-  background:var(--superficie-2);color:var(--tinta);font:inherit}
-textarea.osg-campo{min-height:84px;resize:vertical}
-.osg-campo:focus{outline:2px solid var(--foco);outline-offset:1px}
-.osg-bt{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:10px 16px;border-radius:10px;
-  border:1px solid var(--linha-forte);background:var(--superficie-2);color:var(--tinta);font:inherit;font-weight:600;cursor:pointer}
-.osg-bt:disabled{opacity:.55;cursor:default}
-.osg-bt-pri{background:var(--verde);border-color:var(--verde);color:var(--sobre-verde)}
-.osg-bt-largo{width:100%;margin-top:14px}
-.osg-bt-peq{min-height:38px;padding:6px 12px;font-size:13px}
-.osg-passos,.osg-lista{list-style:none;margin:0;padding:0}
-.osg-lista-simples{margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.6}
-.osg-passo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-top:1px solid var(--linha)}
+body.osg-entrando .osg-aviso,body.osg-entrando .osg-aviso.ok,body.osg-entrando .osg-aviso.info{background:var(--o-cartao)}
+
+/* ── o dia: a saudação, a barra dos feitos e o "N de M" (o bloco do dia do App) ── */
+.osg-hoje{padding:4px 2px 6px}
+.osg-ola{font-size:19px;font-weight:700;line-height:1.25}
+.osg-quando{font-size:12.5px;color:var(--mudo)}
+.osg-barra{height:6px;border-radius:3px;background:var(--o-nevoa);margin:10px 0 5px;overflow:hidden}
+.osg-barra i{display:block;height:100%;background:var(--verde);border-radius:3px}
+.osg-mini{font-size:12.5px;color:var(--mudo)}
+.osg-mini b{font-weight:600;color:var(--tinta)}
+
+/* ── cartões e listas ── */
+.osg-cartao{background:var(--o-cartao);border:1px solid var(--o-fio);border-radius:8px;padding:4px 12px;margin-bottom:10px}
+.osg-cartao.osg-cheio{padding:12px}
+.osg-passos,.osg-lista,.osg-dias{list-style:none;margin:0;padding:0}
+.osg-lista-simples{margin:4px 0 8px;padding-left:18px;font-size:14px;line-height:1.6}
+.osg-passo{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--o-fio)}
 .osg-passo:first-child{border-top:0}
-.osg-passo-nome{font-weight:600}
-.osg-st{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.osg-ordem{width:30px;height:30px;flex:none;border-radius:8px;display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:700;font-style:normal;background:var(--o-nevoa);color:var(--tinta-2)}
+.osg-ordem .osg-ic{width:17px;height:17px;stroke-width:2.6}
+.osg-o-feito{background:var(--ok-suave);color:var(--ok)}
+:root[data-tema="claro"] .osg-o-feito{color:var(--papel-ok)}
+.osg-o-agora{background:var(--o-acao);color:var(--o-sobre-acao)}
+.osg-passo-txt{flex:1 1 120px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.osg-passo-nome{font-size:14px;font-weight:600;line-height:1.3}
+.osg-passo>.osg-bt{margin-left:auto}
+.osg-justa{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;
+  border-top:1px solid var(--o-fio);font-size:13px;color:var(--mudo)}
+/* a situação: o selo com o ponto quadrado (o rb-chip do App) */
+.osg-st{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:5px;font-size:11.5px;font-weight:600;
+  line-height:1.45}
+.osg-st::before{content:"";width:7px;height:7px;flex:none;border-radius:2px;background:currentColor}
 .osg-st-verde{background:var(--ok-suave);color:var(--ok)}
 .osg-st-amarelo{background:var(--alerta-suave);color:var(--alerta)}
 .osg-st-azul{background:var(--info-suave);color:var(--info)}
 .osg-st-vermelho{background:var(--critico-suave);color:var(--critico)}
-.osg-st-cinza,.osg-st-antes{background:var(--superficie-3);color:var(--mudo)}
+.osg-st-cinza,.osg-st-antes{background:var(--o-nevoa);color:var(--mudo)}
 :root[data-tema="claro"] .osg-st-verde{color:var(--papel-ok)}
 :root[data-tema="claro"] .osg-st-amarelo{color:var(--papel-alerta)}
 :root[data-tema="claro"] .osg-st-vermelho{color:var(--papel-crit)}
-.osg-dias{list-style:none;margin:0;padding:0}
-.osg-diaitem{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--linha)}
+.osg-diaitem{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:11px 0;border-top:1px solid var(--o-fio)}
 .osg-diaitem:first-child{border-top:0}
-.osg-data{min-width:52px;font-weight:600}
+.osg-data{min-width:46px;font-weight:700;font-variant-numeric:tabular-nums}
 .osg-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
-.osg-nums{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.osg-num{background:var(--superficie-2);border-radius:10px;padding:10px}
-.osg-num b{display:block;font-size:20px}
-.osg-num span{color:var(--mudo);font-size:12px}
+/* o serviço até aqui: quatro números em blocos de névoa (o rb-quatro do App) */
+.osg-nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.osg-num{background:var(--o-nevoa);border-radius:8px;padding:9px 11px}
+.osg-num b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.osg-num span{color:var(--mudo);font-size:11.5px}
+/* Meus serviços: um cartão por serviço, todo ele toca (o cartão de OS do App) */
+.osg-tk{display:block;background:var(--o-cartao);border:1px solid var(--o-fio);border-radius:8px;padding:11px 12px;
+  margin-bottom:8px;color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.osg-tk:active{background:var(--o-nevoa)}
+.osg-lin1{display:flex;align-items:center;gap:8px}
+.osg-os{margin-right:auto;font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.osg-lin1 .osg-ic{width:18px;height:18px;color:var(--mudo);margin-right:-4px}
+.osg-tk-tit{display:block;margin:4px 0 2px;font-size:14.5px;font-weight:600;line-height:1.3}
+.osg-tk-sub{display:block;font-size:12px;color:var(--mudo)}
+
+/* ── botões ── */
+.osg-bt{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:6px;
+  border:1px solid var(--o-fio);background:transparent;color:var(--tinta);font:inherit;font-size:14px;font-weight:700;
+  line-height:1.2;text-align:center;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.osg-bt:active{transform:scale(.98)}
+.osg-bt:disabled{opacity:.55;cursor:default;transform:none}
+.osg-bt-pri{background:var(--o-acao);border-color:var(--o-acao);color:var(--o-sobre-acao)}
+.osg-bt-largo{width:100%;min-height:50px;margin-top:16px;font-size:15px}
+.osg-bt-peq{min-height:40px;padding:0 13px;font-size:13px}
+
+/* ── formulários: os campos do App (rótulo pequeno em caixa alta, campo alto de 16 px) ── */
+.osg-rot{display:block;margin:14px 0 6px;font-size:11px;font-weight:700;color:var(--tinta-2);text-transform:uppercase;
+  letter-spacing:.06em}
+.osg-campo{width:100%;min-height:48px;padding:11px 13px;border-radius:10px;border:1.5px solid var(--o-fio);
+  background:var(--o-nevoa);color:var(--tinta);font:inherit;font-size:16px}
+.osg-campo:focus{outline:none;border-color:var(--verde)}
+textarea.osg-campo{min-height:88px;resize:vertical}
+input[type=file].osg-campo{min-height:0;padding:9px 10px;font-size:13px}
+.osg-dica{margin:6px 2px 0;font-size:12.5px;color:var(--mudo)}
+/* no formulário, o miolo não é um cartão: cada bloco (pergunta, risco, colaborador, assinatura) é o cartão */
+#osg-form .osg-cartao{background:transparent;border:0;padding:0}
 .osg-opcoes{display:grid;gap:6px}
-.osg-opcao{display:flex;align-items:flex-start;gap:10px;padding:10px;border-radius:10px;background:var(--superficie-2);cursor:pointer}
+.osg-opcao{display:flex;align-items:flex-start;gap:10px;padding:12px;border-radius:8px;border:1.5px solid var(--o-fio);
+  background:var(--o-cartao);font-size:14px;cursor:pointer}
+.osg-opcao:has(input:checked){border-color:var(--verde);background:var(--verde-suave)}
 .osg-opcao input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--verde)}
-.osg-risco{padding:10px;border-radius:10px;background:var(--superficie-2);margin-bottom:6px}
-.osg-risco p{margin:0 0 8px}
-.osg-tres{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.osg-tres label{display:flex;align-items:center;justify-content:center;min-height:40px;padding:4px;border-radius:8px;
-  border:1px solid var(--linha-forte);font-size:12px;text-align:center;cursor:pointer}
+.osg-risco,.osg-col,.osg-assina{background:var(--o-cartao);border:1px solid var(--o-fio);border-radius:8px;padding:12px;
+  margin-bottom:8px}
+.osg-risco p{margin:0 0 9px;font-size:14px;font-weight:600;line-height:1.35}
+.osg-col>.osg-rot:first-child{margin-top:0;font-size:14px;font-weight:600;color:var(--tinta);text-transform:none;
+  letter-spacing:0;line-height:1.35}
+.osg-assina .osg-rot:first-child{margin-top:0}
+/* as respostas lado a lado: o rb-resp3 do App, a escolhida cheia */
+.osg-tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.osg-tres label{position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;padding:4px;
+  border-radius:6px;border:1px solid var(--o-fio);background:var(--o-cartao);color:var(--tinta-2);font-size:12.5px;
+  font-weight:600;line-height:1.2;text-align:center;cursor:pointer}
 .osg-tres input{position:absolute;opacity:0;pointer-events:none}
-.osg-tres input:checked+span{font-weight:700}
-.osg-tres label:has(input:checked){background:var(--verde-suave);border-color:var(--verde)}
-.osg-assina{padding:10px;border-radius:10px;background:var(--superficie-2);margin-bottom:8px}
-.osg-quadro{display:block;width:100%;height:auto;aspect-ratio:3/1;background:var(--papel);border-radius:8px;touch-action:none;margin-top:6px}
+.osg-tres label:has(input:checked){background:var(--o-acao);border-color:var(--o-acao);color:var(--o-sobre-acao)}
+.osg-tres label:has(input:focus-visible){outline:2px solid var(--foco);outline-offset:2px}
+.osg-quadro{display:block;width:100%;height:auto;aspect-ratio:3/1;background:var(--papel);border-radius:8px;touch-action:none;
+  margin-top:6px;border:1px solid var(--o-fio)}
 .osg-linha-bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .osg-fotos{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.osg-foto{position:relative;width:76px;height:76px;border-radius:8px;overflow:hidden;background:var(--superficie-3);font-size:11px;
+.osg-foto{position:relative;width:76px;height:76px;border-radius:8px;overflow:hidden;background:var(--o-nevoa);font-size:11px;
   display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mudo)}
 .osg-foto img{width:100%;height:100%;object-fit:cover}
 .osg-foto.erro{outline:2px solid var(--critico)}
-.osg-col{padding:12px;border-radius:10px;background:var(--superficie-2);margin-bottom:10px}
-.osg-item{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--linha)}
+.osg-item{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:9px 0;border-top:1px solid var(--o-fio)}
 .osg-item:first-of-type{border-top:0}
-.osg-item-nome{flex:1 1 160px}
-.osg-rodape{margin-top:22px;color:var(--mudo);font-size:13px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
-.osg-voltar{margin-bottom:10px}
-@media (min-width:640px){.osg-nums{grid-template-columns:repeat(4,1fr)}}
+.osg-item-nome{flex:1 1 160px;font-size:14px}
+
+/* ── o rodapé: quem entrou e sair ── */
+.osg-rodape{margin-top:24px;padding-top:14px;border-top:1px solid var(--o-fio);color:var(--mudo);font-size:13px;display:flex;
+  flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.osg-rodape-bts{display:flex;flex-wrap:wrap;gap:8px}

@@ -1,0 +1,30 @@
+{# As peças do link do terceiro no padrão do App de Campo (08/12/2026; static/sso/osg.css): o símbolo da Grid (o mesmo
+   desenho da entrada do App, em três partes), a seta de voltar e a entrada com o símbolo grande e o botão no polegar.
+   Usadas pela OS (osg.html), por Meus serviços (terceiro.html) e pelo link de senha (conta.html). #}
+{% macro simbolo(classe) -%}
+<svg class="{{ classe }}" viewBox="0 0 240 240" aria-hidden="true" focusable="false"><path d="M6.18 82A120 120 0 0 1 233.82 82L196.03 82A85 85 0 0 0 43.97 82Z"/><path d="M43.97 82L92.3 82Q98.3 82 101.5 87.1L121 118L35.02 118A85 85 0 0 1 43.97 82Z"/><path d="M0.02 118L35.02 118A85 85 0 0 0 196.03 158L152.2 158Q146.2 158 143 152.9L121 118L239.98 118A120 120 0 1 1 0.02 118Z"/></svg>
+{%- endmacro %}
+
+{% macro seta() -%}
+<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6"/></svg>
+{%- endmacro %}
+
+{% macro marca() -%}
+<p class="osg-marca"><span class="osg-simbolo">{{ simbolo("") }}</span>Zeladoria</p>
+{%- endmacro %}
+
+{# a entrada: `id` da seção, `tit` o id do título, o texto de baixo do título e o formulário (caller); nasce escondida
+   (o JS mostra quando falta o passe), menos no link de senha (`oculto=False`) #}
+{% macro entrada(id, tit, sub, nota="Esqueceu a senha? Peça um link novo à zeladoria da Grid Co.", oculto=True) -%}
+<section class="osg-login" id="{{ id }}"{% if oculto %} hidden{% endif %} aria-labelledby="{{ tit }}">
+  {{ simbolo("osg-orn") }}
+  <div class="osg-login-topo"><img class="osg-palavra" src="{{ url_for('static', filename='grid-h-branco.png') }}" alt="Grid Co."></div>
+  <div class="osg-login-miolo">
+    <h2 class="osg-login-tit" id="{{ tit }}">Zeladoria</h2>
+    <p class="osg-login-sub">{{ sub }}</p>
+    {{ caller() }}
+    {% if nota %}<p class="osg-login-nota">{{ nota }}</p>{% endif %}
+  </div>
+  <div class="osg-login-rodape"><span>Zeladoria</span><span>Grid Co.</span></div>
+</section>
+{%- endmacro %}

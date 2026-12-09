@@ -84,8 +84,15 @@
     a.hidden = false;
     a.scrollIntoView({block: "nearest"});
   }
+  // o visual do App de Campo (08/12/2026): na entrada some o topo; no formulário, a seta do topo volta ao dia e o título
+  // é o do formulário; no dia, a seta leva a Meus serviços e o título é o da OS
   function mostrar(qual) {
     ["osg-entrar", "osg-dia", "osg-form"].forEach(function (id) { $(id).hidden = id !== qual; });
+    document.body.classList.toggle("osg-entrando", qual === "osg-entrar");
+    var volta = qual === "osg-form" ? "Voltar ao dia" : "Meus serviços";
+    $("osg-voltar").setAttribute("aria-label", volta);
+    $("osg-voltar").title = volta;
+    if (qual !== "osg-form") $("osg-tit").textContent = raiz.dataset.rotulo;
     window.scrollTo(0, 0);
   }
 
@@ -256,50 +263,59 @@
     }
     var aprHoje = j.apr_hoje, rdoHoje = j.rdo_hoje, just = j.justificado_hoje;
     var hojeItem = j.dias.filter(function (d) { return d.data === hoje; })[0] || {};
-    h.push('<section class="osg-cartao"><h2 class="osg-h2">Hoje, ' + ddmm(hoje) + '</h2><ol class="osg-passos">');
-    if (just && !aprHoje) {
-      h.push('<li class="osg-passo"><span class="osg-passo-nome">Dia justificado</span><span class="osg-st osg-st-azul">' +
-             esc(hojeItem.motivo_rotulo || "") + '</span></li>');
+    // o bloco do dia do App de Campo: a data, a barra dos passos feitos e o "N de M feitos hoje"
+    var ck = servico ? o.checklist : null, temInicial = !!ck && ck.itens.some(function (i) { return i.momento === "inicial"; });
+    var espera = temInicial && ck.precisa_inicial;
+    var feitos = [aprHoje, rdoHoje], semana = new Date(hoje + "T12:00:00").toLocaleDateString("pt-BR", {weekday: "long"});
+    if (j.epi_servico) feitos.push(!j.epi_pendente);
+    if (temInicial) feitos.push(!espera);
+    var nFeitos = feitos.filter(Boolean).length, justDia = just && !aprHoje;
+    h.push('<div class="osg-hoje"><div class="osg-ola">Hoje, ' + ddmm(hoje) + '</div><div class="osg-quando">' + esc(semana) +
+           (hojeItem.estado === "cinza" ? " · não é dia útil" : "") + '</div>' +
+           '<div class="osg-barra" aria-hidden="true"><i style="width:' + (justDia ? 100 : Math.round(100 * nFeitos / feitos.length)) + '%"></i></div>' +
+           '<div class="osg-mini">' + (justDia ? "<b>Dia justificado</b>: " + esc(hojeItem.motivo_rotulo || "") :
+             "<b>" + nFeitos + " de " + feitos.length + "</b> feitos hoje") + '</div></div>');
+    h.push('<h2 class="osg-grupo">Passos de hoje</h2><section class="osg-cartao"><ol class="osg-passos">');
+    if (justDia) {
+      h.push(passo("", "Dia justificado", ["azul", hojeItem.motivo_rotulo || "justificado"], ""));
       // a chuva parou e a equipe trabalhou: a APR ainda entra (o servidor aceita), e aí o dia segue os passos
       if (o.aberta) {
-        h.push(passo("Houve trabalho afinal?", ["cinza", "preencha a APR"], '<button class="osg-bt osg-bt-peq" data-acao="apr" data-data="' +
+        h.push(passo("", "Houve trabalho afinal?", ["cinza", "preencha a APR"], '<button class="osg-bt osg-bt-peq" data-acao="apr" data-data="' +
                hoje + '">' + (temRascunho("apr", hoje) ? "Continuar a APR" : "Preencher a APR") + '</button>'));
       }
     } else {
-      h.push(passo("1. APR do dia", aprHoje ? ["verde", "feita"] : ["vermelho", "falta"],
+      h.push(passo("1", "APR do dia", aprHoje ? ["verde", "feita"] : ["vermelho", "falta"],
         o.aberta ? '<button class="osg-bt osg-bt-peq ' + (aprHoje ? "" : "osg-bt-pri") + '" data-acao="apr" data-data="' + hoje + '">' +
           (aprHoje ? "Mandar outra APR (troca de equipe)" : (temRascunho("apr", hoje) ? "Continuar a APR" : "Preencher a APR")) + '</button>' : ""));
       if (j.epi_servico) {
-        h.push(passo("2. EPI", j.epi_pendente ? ["amarelo", "falta (1º dia)"] : ["verde", "feito"],
+        h.push(passo("2", "EPI", j.epi_pendente ? ["amarelo", "falta (1º dia)"] : ["verde", "feito"],
           o.aberta ? '<button class="osg-bt osg-bt-peq ' + (j.epi_pendente ? "osg-bt-pri" : "") + '" data-acao="epi">' +
             (temRascunho("epi", hojeAp) ? "Continuar o checklist" : (j.epi_pendente ? "Fazer o checklist" : "Fazer de novo")) + '</button>' : ""));
       } else {
-        h.push(passo("2. EPI", ["cinza", "serviço sem checklist de EPI"], ""));
+        h.push(passo("2", "EPI", ["cinza", "serviço sem checklist de EPI"], ""));
       }
       // a inspeção inicial do checklist (07/12/2026): uma vez, antes do 1º RDO, com foto de cada avaria que já estava lá
-      var ck = servico ? o.checklist : null, temInicial = !!ck && ck.itens.some(function (i) { return i.momento === "inicial"; });
-      var espera = temInicial && ck.precisa_inicial;
       if (temInicial) {
-        h.push(passo("3. Inspeção inicial", espera ? (aprHoje ? ["amarelo", "falta (antes do 1º RDO)"] : ["cinza", "depois da APR"]) : ["verde", "feita"],
+        h.push(passo("3", "Inspeção inicial", espera ? (aprHoje ? ["amarelo", "falta (antes do 1º RDO)"] : ["cinza", "depois da APR"]) : ["verde", "feita"],
           o.aberta && espera ? '<button class="osg-bt osg-bt-peq ' + (aprHoje ? "osg-bt-pri" : "") + '" data-acao="checklist">' +
             (temRascunho("ck", "inicial") ? "Continuar a inspeção" : "Fazer a inspeção") + '</button>' : ""));
       }
       var rdoSt = rdoHoje ? ["verde", "feito"] : (espera ? ["cinza", "depois da inspeção"] : (aprHoje ? ["amarelo", "falta"] : ["cinza", "depois da APR"]));
-      h.push(passo((temInicial ? "4" : "3") + ". RDO do dia", rdoSt, o.aberta && aprHoje && !rdoHoje && !espera ?
+      h.push(passo(temInicial ? "4" : "3", "RDO do dia", rdoSt, o.aberta && aprHoje && !rdoHoje && !espera ?
         '<button class="osg-bt osg-bt-peq osg-bt-pri" data-acao="rdo" data-data="' + hoje + '">' +
         (temRascunho("rdo", hoje) ? "Continuar o RDO" : "Preencher o RDO") + '</button>' : ""));
     }
     h.push('</ol>');
     if (o.aberta && !aprHoje && !just) {
-      h.push('<p class="osg-texto osg-mudo" style="margin-top:10px">Não houve trabalho hoje? ' +
-             '<button class="osg-bt osg-bt-peq" data-acao="justificar" data-data="' + hoje + '">' +
-             (temRascunho("just", hoje) ? "Continuar a justificativa" : "Justificar o dia") + '</button></p>');
+      h.push('<div class="osg-justa"><span>Não houve trabalho hoje?</span>' +
+             '<button class="osg-bt osg-bt-peq" data-acao="justificar" data-data="' + hoje + '" title="Chuva, usina fechada ou outro motivo: o dia justificado não pede APR nem RDO">' +
+             (temRascunho("just", hoje) ? "Continuar a justificativa" : "Justificar o dia") + '</button></div>');
     }
     h.push('</section>');
 
     var anteriores = j.dias.filter(function (d) { return d.data < hoje; }).reverse();
     if (anteriores.length) {
-      h.push('<section class="osg-cartao"><h2 class="osg-h2">Dias anteriores</h2><ul class="osg-dias">');
+      h.push('<h2 class="osg-grupo">Dias anteriores</h2><section class="osg-cartao"><ul class="osg-dias">');
       anteriores.forEach(function (d) {
         var acoes = [];
         var dentro = diasAtras(d.data, hoje) <= 7;
@@ -319,27 +335,31 @@
     if (servico && o.aberta) {
       // o fim do serviço: só com os dias fechados (a zeladoria revisa e a OS do Fracttal leva o histórico inteiro)
       var falta = o.pendencias || [];
-      h.push('<section class="osg-cartao"><h2 class="osg-h2">Acabou o serviço?</h2>' + (falta.length
+      h.push('<h2 class="osg-grupo">Fim do serviço</h2><section class="osg-cartao osg-cheio"><h3 class="osg-h2">Acabou o serviço?</h3>' + (falta.length
         ? '<p class="osg-texto">Antes de finalizar, feche estes dias:</p><ul class="osg-lista-simples">' +
           falta.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul>'
         : (o.tem_dia_completo
           ? '<p class="osg-texto">Com o último RDO enviado, finalize. A zeladoria da Grid Co. revisa e fecha a OS.</p>' +
-            '<button class="osg-bt osg-bt-pri" data-acao="finalizar">Finalizar o serviço</button>'
+            '<button class="osg-bt osg-bt-pri osg-bt-largo" data-acao="finalizar">Finalizar o serviço</button>'
           : '<p class="osg-texto osg-mudo">Finaliza depois do 1º dia com APR e RDO.</p>')) + '</section>');
     }
     var c = j.contagens || {};
-    h.push('<section class="osg-cartao"><h2 class="osg-h2">' + (servico ? "O serviço até aqui" : "A OS até aqui") + '</h2><div class="osg-nums">' +
+    h.push('<h2 class="osg-grupo">' + (servico ? "O serviço até aqui" : "A OS até aqui") + '</h2><section class="osg-cartao osg-cheio"><div class="osg-nums">' +
       num(c.desde_inicio, "dias desde o início") + num(c.completos, "dias com APR e RDO") +
       num(c.justificados, "dias justificados") + num(c.vazios, "dias sem nada") + '</div>' +
       (c.prazo_atual ? '<p class="osg-texto osg-mudo" style="margin-top:10px">Prazo: ' + ddmm(c.prazo_atual) + '</p>' : "") + '</section>');
-    h.push('<div class="osg-rodape"><span>Entrou como ' + esc(lerConta("empresa") || j.os.empresa || "") + '</span>' +
+    h.push('<div class="osg-rodape"><span>Entrou como ' + esc(lerConta("empresa") || j.os.empresa || "") + '</span><span class="osg-rodape-bts">' +
            '<a class="osg-bt osg-bt-peq" href="' + esc(window.nexusRota("/t/sso/terceiro")) + '">Meus serviços</a>' +
-           '<button class="osg-bt osg-bt-peq" data-acao="sair">Sair deste celular</button></div>');
+           '<button class="osg-bt osg-bt-peq" data-acao="sair" title="Apaga deste celular a conta e o que não foi enviado">Sair deste celular</button></span></div>');
     $("osg-dia").innerHTML = h.join("");
     mostrar("osg-dia");
   }
-  function passo(nome, st, bt) {
-    return '<li class="osg-passo"><span><span class="osg-passo-nome">' + esc(nome) + '</span> <span class="osg-st osg-st-' + st[0] + '">' +
+  // um passo do dia: o número (o visto quando feito; cheio quando é a vez dele), o nome, a situação e o botão
+  var VISTO = '<svg class="osg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  function passo(ordem, nome, st, bt) {
+    var vez = st[0] === "verde" ? "feito" : (st[0] === "vermelho" || st[0] === "amarelo" ? "agora" : "depois");
+    return '<li class="osg-passo">' + (ordem ? '<i class="osg-ordem osg-o-' + vez + '" aria-hidden="true">' + (vez === "feito" ? VISTO : esc(ordem)) + '</i>' : "") +
+           '<span class="osg-passo-txt"><span class="osg-passo-nome">' + esc(nome) + '</span><span class="osg-st osg-st-' + st[0] + '">' +
            esc(st[1]) + '</span></span>' + (bt || "") + '</li>';
   }
   function num(v, rot) { return '<div class="osg-num"><b>' + (v == null ? "-" : v) + '</b><span>' + esc(rot) + '</span></div>'; }
@@ -406,13 +426,19 @@
             png: function () { return tem ? canvas.toDataURL("image/png") : null; }};
   }
 
+  // o formulário no padrão do App: o título no topo, embaixo dele a OS e a usina; a seta do topo volta ao dia
   function topoForm(titulo, sub) {
-    return '<button class="osg-bt osg-bt-peq osg-voltar" type="button" data-voltar>Voltar ao dia</button>' +
-           '<section class="osg-cartao"><h2 class="osg-h2">' + esc(titulo) + '</h2>' + (sub ? '<p class="osg-texto osg-mudo">' + esc(sub) + '</p>' : "");
+    var o = (estado.dia || {}).os || {};
+    $("osg-tit").textContent = titulo;
+    $("osg-sub").textContent = [raiz.dataset.rotulo, o.usina].filter(Boolean).join(" · ");
+    return '<section class="osg-cartao">' + (sub ? '<p class="osg-texto osg-mudo">' + esc(sub) + '</p>' : "");
   }
-  function ligarVoltar() {
-    $("osg-form").querySelector("[data-voltar]").addEventListener("click", function () { aviso(""); carregarDia(); });
-  }
+  $("osg-voltar").addEventListener("click", function (e) {
+    if ($("osg-form").hidden) return;                                     // no dia, a seta leva a Meus serviços
+    e.preventDefault();
+    aviso("");
+    carregarDia();
+  });
   function checks(nome, lista, marcados) {
     return '<div class="osg-opcoes">' + lista.map(function (t, i) {
       return '<label class="osg-opcao"><input type="checkbox" name="' + nome + '" value="' + i + '"' +
@@ -457,7 +483,6 @@
     h.push('<button class="osg-bt osg-bt-pri osg-bt-largo" type="submit">Enviar a APR</button></form></section>');
     $("osg-form").innerHTML = h.join("");
     mostrar("osg-form");
-    ligarVoltar();
     var form = $("osg-f"), pads = [];
 
     // o formulário enviado não guarda mais rascunho: o aviso de "enviado" tira o foco do campo ainda digitado (no
@@ -550,7 +575,6 @@
            '<button class="osg-bt osg-bt-pri osg-bt-largo" type="submit">Enviar o checklist</button></form></section>');
     $("osg-form").innerHTML = h.join("");
     mostrar("osg-form");
-    ligarVoltar();
     var form = $("osg-f"), pads = [];
     function salvar() {
       if (form.dataset.enviado) return;
@@ -643,7 +667,6 @@
       '<button class="osg-bt osg-bt-pri osg-bt-largo" type="submit">Enviar o RDO</button></form></section>');
     $("osg-form").innerHTML = h.join("");
     mostrar("osg-form");
-    ligarVoltar();
     var form = $("osg-f"), subindo = 0;
     function salvar() {
       if (form.dataset.enviado) return;
@@ -703,7 +726,6 @@
       '<button class="osg-bt osg-bt-pri osg-bt-largo" type="submit">Enviar a justificativa</button></form></section>');
     $("osg-form").innerHTML = h.join("");
     mostrar("osg-form");
-    ligarVoltar();
     var form = $("osg-f");
     function salvar() {
       if (form.dataset.enviado) return;
@@ -736,7 +758,6 @@
       '<button class="osg-bt osg-bt-pri osg-bt-largo" type="submit">Finalizar o serviço</button></form></section>');
     $("osg-form").innerHTML = h.join("");
     mostrar("osg-form");
-    ligarVoltar();
     var form = $("osg-f");
     form.addEventListener("submit", async function (e) {
       e.preventDefault();
@@ -814,7 +835,6 @@
     h.push('<button class="osg-bt osg-bt-pri osg-bt-largo" type="submit">' + (final ? "Finalizar o serviço" : "Enviar a inspeção inicial") + '</button></form></section>');
     $("osg-form").innerHTML = h.join("");
     mostrar("osg-form");
-    ligarVoltar();
     var form = $("osg-f"), subindo = 0;
     function valorDe(it) {
       if (it.tipo === "simnao" || it.tipo === "verif") {

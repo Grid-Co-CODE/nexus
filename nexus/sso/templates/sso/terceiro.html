@@ -2,7 +2,7 @@
 <html lang="pt-BR" data-tema="{{ tema }}">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="{{ '#ffffff' if tema == 'claro' else '#090d18' }}">
   <title>Meus serviços · Zeladoria · Grid Co.</title>
@@ -17,20 +17,15 @@
   </script>
 </head>
 {# A porta da empresa terceira (07/12/2026; `nexus/sso/conta_rotas.py`): entra com usuário e senha e vê as OS dela. O
-   HTML não leva dado: a lista vem pelo passe. #}
+   HTML não leva dado: a lista vem pelo passe. O visual é o do App de Campo (08/12/2026; `static/sso/osg.css`). #}
+{% from "sso/_osg.html" import entrada, marca %}
 <body class="osg">
+<div class="osg-app">
+  <header class="osg-topo">{{ marca() }}</header>
   <main class="osg-pag" id="terceiro" data-integracao="{{ integracao }}">
-    <header class="osg-cab">
-      <p class="osg-marca">Grid Co. · Zeladoria</p>
-      <h1 class="osg-titulo">Meus serviços</h1>
-      <p class="osg-sub" id="osg-sub"></p>
-    </header>
     <div class="osg-aviso" id="osg-aviso" role="alert" hidden></div>
 
-    <section class="osg-cartao" id="t-entrar" hidden aria-labelledby="t-entrar-tit">
-      <h2 class="osg-h2" id="t-entrar-tit">Entrar</h2>
-      <p class="osg-texto">Entre com o usuário e a senha da empresa. Esqueceu a senha? Peça um link novo à zeladoria da
-        Grid Co.</p>
+    {% call entrada("t-entrar", "t-entrar-tit", "A APR, o EPI e o RDO da sua equipe nos serviços da Grid Co. Entre com o usuário e a senha da empresa.") %}
       <form id="t-entrar-form" novalidate>
         <label class="osg-rot" for="t-usuario">Usuário</label>
         <input class="osg-campo" id="t-usuario" name="usuario" autocomplete="username" autocapitalize="none"
@@ -40,10 +35,11 @@
                maxlength="200" required>
         <button class="osg-bt osg-bt-pri" type="submit">Entrar</button>
       </form>
-    </section>
+    {% endcall %}
 
     <section id="t-lista" hidden></section>
   </main>
+</div>
   <script src="{{ url_for('static', filename='sso/conta.js') }}"></script>
 </body>
 </html>

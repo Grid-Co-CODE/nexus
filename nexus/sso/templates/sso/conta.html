@@ -2,7 +2,7 @@
 <html lang="pt-BR" data-tema="{{ tema }}">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="{{ '#ffffff' if tema == 'claro' else '#090d18' }}">
@@ -18,37 +18,38 @@
   </script>
 </head>
 {# O link de senha da empresa terceira (07/12/2026; `nexus/sso/conta_rotas.py`): a zeladoria gera, a empresa cria o
-   usuário e a senha, e vai à lista das OS dela. O link vale uma vez e 7 dias. #}
-<body class="osg">
+   usuário e a senha, e vai à lista das OS dela. O link vale uma vez e 7 dias. É a entrada do App de Campo (08/12/2026;
+   `static/sso/osg.css`): o símbolo da Grid grande, o formulário embaixo. #}
+{% from "sso/_osg.html" import entrada %}
+<body class="osg osg-entrando">
+<div class="osg-app">
   <main class="osg-pag" id="conta" data-codigo="{{ codigo or '' }}">
-    <header class="osg-cab">
-      <p class="osg-marca">Grid Co. · Zeladoria</p>
-      <h1 class="osg-titulo">{{ 'Criar o acesso' if nova else 'Nova senha' }}</h1>
-      {% if empresa %}<p class="osg-sub">{{ empresa }}</p>{% endif %}
-    </header>
-    <div class="osg-aviso" id="osg-aviso" role="alert"{% if not erro %} hidden{% endif %}>{{ erro or '' }}</div>
-
-    {% if not erro %}
-    <section class="osg-cartao" aria-labelledby="conta-tit">
-      <h2 class="osg-h2" id="conta-tit">{{ 'Usuário e senha da empresa' if nova else 'Escolha a senha nova' }}</h2>
-      <p class="osg-texto">Uma conta para a empresa toda. Com ela, a equipe abre as OS da zeladoria no celular.</p>
+    {% if erro %}
+    {% call entrada("conta-erro", "conta-tit", "Este link de senha não abre.", nota="Peça um link novo à zeladoria da Grid Co.", oculto=False) %}
+      <div class="osg-aviso" id="osg-aviso" role="alert">{{ erro }}</div>
+    {% endcall %}
+    {% else %}
+    <div class="osg-aviso" id="osg-aviso" role="alert" hidden></div>
+    {% set sub = ("Crie o usuário e a senha da " ~ empresa ~ ".") if (nova and empresa) else ("Crie o usuário e a senha da empresa." if nova else (("Escolha a senha nova da " ~ empresa ~ ".") if empresa else "Escolha a senha nova da empresa.")) %}
+    {% call entrada("conta-entrar", "conta-tit", sub ~ " Uma conta para a empresa toda: com ela, a equipe abre as OS da zeladoria no celular.", nota="", oculto=False) %}
       <form id="conta-form" novalidate>
         <label class="osg-rot" for="conta-usuario">Usuário</label>
         <input class="osg-campo" id="conta-usuario" name="usuario" autocomplete="username" autocapitalize="none"
                spellcheck="false" maxlength="40" value="{{ usuario }}" required aria-describedby="conta-usuario-dica">
-        <p class="osg-texto osg-mudo" id="conta-usuario-dica">De 3 a 40 letras sem acento, números, ponto ou hífen.</p>
+        <p class="osg-dica" id="conta-usuario-dica">De 3 a 40 letras sem acento, números, ponto ou hífen.</p>
         <label class="osg-rot" for="conta-senha">Senha</label>
         <input class="osg-campo" id="conta-senha" name="senha" type="password" autocomplete="new-password"
                minlength="{{ senha_min }}" maxlength="200" required aria-describedby="conta-senha-dica">
-        <p class="osg-texto osg-mudo" id="conta-senha-dica">{{ senha_min }} ou mais caracteres.</p>
+        <p class="osg-dica" id="conta-senha-dica">{{ senha_min }} ou mais caracteres.</p>
         <label class="osg-rot" for="conta-senha2">Repita a senha</label>
         <input class="osg-campo" id="conta-senha2" name="senha2" type="password" autocomplete="new-password"
                maxlength="200" required>
-        <button class="osg-bt osg-bt-pri osg-bt-largo" type="submit">Salvar e entrar</button>
+        <button class="osg-bt osg-bt-pri" type="submit">Salvar e entrar</button>
       </form>
-    </section>
+    {% endcall %}
     {% endif %}
   </main>
+</div>
   {% if not erro %}<script src="{{ url_for('static', filename='sso/conta.js') }}"></script>{% endif %}
 </body>
 </html>

@@ -153,6 +153,13 @@ Levi, 06/12/2026: **"Terceiro, pelo link"**; em 07/12/2026 a entrada pelo CPF sa
   de início.
 - **Antes do link** (`osg.COBRA_DESDE`, 07/12/2026): o dia sem nada antes do lançamento fica "Antes do link da OS", não
   vermelho, e não pede justificativa; o que chegou antes aparece com a cor dele.
+- **O visual é o do App de Campo** (08/12/2026, Levi: "o layout desse app ficou meio bosta! use o layout do app de
+  campo como inspiração!"): coluna de até 480 px; a entrada com o símbolo da Grid grande e o botão verde no polegar (a
+  OS, Meus serviços e o link de senha, a macro `entrada` de `templates/sso/_osg.html`, com o topo escondido por
+  `body.osg-entrando`); o topo fino com a seta (no dia, a Meus serviços; no formulário, volta ao dia, e o título é o do
+  formulário); o dia com a barra dos passos feitos; os passos numerados, o selo com o ponto quadrado; Meus serviços com
+  um cartão por serviço, os em campo primeiro. O botão de ação é verde no escuro e navy no claro, como no App. Cor só
+  por token (`static/sso/osg.css`). Prova: a cópia de prova a 375 px, escuro e claro, nas três páginas e num formulário.
 - **O que a APR e o diário do site trazem com o número digitado** contam no mural, casados pelos dígitos e marcados "pelo
   site". O diário do site não tem número de OS: fica de fora.
 
