@@ -83,3 +83,35 @@ def test_as_tabelas_ganham_a_moldura_do_nexus():
     assert "background:var(--superficie-2)" in re.search(r"\.sat-tabela thead th\{([^}]*)\}", css).group(1)
     # o hover não apaga a marca da seleção que se copia (tabela-copiavel.js)
     assert ".sat-tabela tbody tr:hover>*:not(.tc-marc)" in css
+
+
+# ── a 2ª leva de 10/12/2026: a Curva do dia nas 24 h e a barra de carregamento ─────────────────────────────────────────
+def test_o_buraco_que_vem_da_noite_tambem_aparece_no_comeco_do_dia():
+    """Levi, com o print do 23/11: "eu quero ele com um espaço para 24 horas [...] para entender onde é que tá esses furos
+    de dados". O dia 15 termina às 15:02 e o 16 começa às 04:00: no dia 16, de 00:00 às 04:00 também é buraco (contado no
+    dia 15, como na planilha; aqui é o desenho). No dia 15, o buraco vai até a meia-noite."""
+    from nexus.performance.etm import analise as A
+    ls = ["Data;Hora;GHI"]
+    ls += [f"15/11/2026;15:{k:02d};{500 + k}" for k in range(3)]
+    ls += [f"16/11/2026;04:{k:02d};{10 + k}" for k in range(3)]
+    texto = "\n".join(ls) + "\n"
+    d16 = A.analisar(texto, dia="16/11/2026")["curva"]
+    assert d16["buracos"][0] == [0, 4 * 3600]
+    d15 = A.analisar(texto, dia="15/11/2026")["curva"]
+    assert d15["buracos"] == [[15 * 3600 + 120, 86400]]
+    # o dia que começa colado na meia-noite (a leitura de antes a um passo) não ganha buraco no começo
+    seguido = "\n".join(["Data;Hora;GHI", "15/11/2026;23:58;1", "15/11/2026;23:59;1", "16/11/2026;00:00;1",
+                         "16/11/2026;00:01;1"]) + "\n"
+    assert A.analisar(seguido, dia="16/11/2026")["curva"]["buracos"] == []
+
+
+def test_a_curva_vai_de_00h_a_24h_e_tem_a_barra_de_carregamento():
+    js = JS.read_text(encoding="utf-8")
+    html = (TPL / "etm_analise.html").read_text(encoding="utf-8")
+    curva = js[js.index("function curvaGraf(j)"):]
+    assert "var x0 = 0, x1 = 86400;" in curva and "Math.floor(P[0][0] / 3600)" not in curva
+    assert '"sem leitura"' in curva                                  # o passar do mouse longe de toda leitura
+    assert 'id="ea-curva-carga"' in html and 'class="sat-carga ea-curva-carga"' in html
+    enviar = js[js.index("function enviar(o, novo)"):js.index("// ── a entrada, e ela recolhida")]
+    assert enviar.count('carregando("")') == 2                       # desliga na resposta e na falha
+    assert '"Carregando a curva de " + o.dia' in enviar

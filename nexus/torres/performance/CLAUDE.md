@@ -270,6 +270,12 @@ planilha de 33 MB com fórmulas. Terceira aba das ETMs (Casos | Satélite | Aná
   estava no campo. O `lista-sugestoes.js` abre a lista inteira, com a opção do campo marcada, quando o valor é uma opção
   (vale para todas as telas; DESIGN.md). Junto, as setas do dia anterior e do seguinte ("Nº de N dias no filtro") e o
   **clique numa barra do Por dia abre a Curva daquele dia** ("ao clicar nas barras já direcionar para a curva do dia").
+  **As 24 horas** (10/12/2026, Levi, com o print do 23/11: "eu quero ele com um espaço para 24 horas [...] onde não estiver,
+  não vai ter linha [...] para entender onde é que tá esses furos de dados"): o eixo vai sempre de 00h a 24h; o buraco que
+  vem da noite anterior também é hachurado no começo do dia (`_curva`: o pedaço de 0 até a 1ª leitura quando a leitura de
+  antes é do dia anterior e passou de um passo; o buraco segue contado no dia de antes, como na planilha); o passar do
+  mouse longe de toda leitura diz a hora e "sem leitura". **A barra de carregamento** ao lado do dia (a `.sat-carga` da
+  Satélite, que anda também com o movimento reduzido do Windows) liga a cada pedido e desliga na resposta ou na falha.
 - **O POA na frente do GHI** (10/12/2026, Levi: "pôr sempre na frente do GHI [...] tanto nos gráficos quanto na tabela"):
   nos campos das colunas, nos números, na legenda, nas barras, nas tabelas e no CSV (`EXIBE`/`EXIBE_SERIES` no
   `analise.py`; o `SENS` do JS com o `j` da posição no ponto da curva, que segue [segundo, GHI, POA, POARI]).

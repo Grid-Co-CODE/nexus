@@ -1140,6 +1140,8 @@ def _curva(ts, vis, V, por_dia, dia_pedido, problema=None, gap=None, brutos=None
     """A curva de um dia: [segundo do dia, GHI, POA, POARI], com None no vazio (o zero, o fora da faixa, o sensor sem
     coluna). Mais de CURVA_MAX leituras: uma a cada N.
 
+    Os buracos vão de segundo a segundo do dia, inclusive o pedaço do começo do dia do buraco que vem do dia de antes.
+
     O dia: o pedido, se está no filtro; senão o 1º dia com problema (buraco ou leitura fora da faixa física); senão o
     último. Junto vão os buracos do dia ([segundo de, segundo até]) e as leituras fora da faixa ([segundo, sensor, valor
     lido]), para o gráfico MOSTRAR o que o parecer acusa (10/12/2026, a rodada de QA visual: a curva abria no último dia,
@@ -1170,6 +1172,12 @@ def _curva(ts, vis, V, por_dia, dia_pedido, problema=None, gap=None, brutos=None
         return int(x) if x == int(x) else round(x, 3)
     pontos = [[seg(ts[i])] + [V[k][i] if k in V else None for k in SENSORES] for i in por_dia[d]]
     buracos = [[seg(ts[i]), seg(min(ts[i + 1], base + 86400))] for i in por_dia[d] if i < len(gap) and gap[i]]
+    # o buraco que atravessa a meia-noite (10/12/2026, Levi: o gráfico das 24 h, "até para entender onde é que tá esses
+    # furos de dados"): a leitura anterior do arquivo é do dia de antes e a seguinte, a 1ª deste dia, passou de um passo. O
+    # começo do dia até ela também fica hachurado; o buraco segue contado no dia de antes, como na planilha (só o desenho)
+    i0 = por_dia[d][0]
+    if 0 < i0 <= len(gap) and gap[i0 - 1] and ts[i0 - 1] < base < ts[i0]:
+        buracos.insert(0, [0, seg(ts[i0])])
     fora = [[seg(ts[i]), k, _num((brutos or {}).get(k, [None] * (i + 1))[i])]
             for i in por_dia[d] for k, f in problema.items() if f[i]][:200]
     a_cada = max(1, math.ceil(len(pontos) / CURVA_MAX))

@@ -28,7 +28,7 @@
     Logo abaixo, numa faixa só, o que ajusta a análise: as colunas, o passo da série, o filtro e o Baixar o resultado; os
     avisos da leitura ficam junto dela. Na frente, o parecer e os números do filtro. O detalhe fica nas abas: Por dia (o
     somado de cada dia; o clique numa barra abre a curva daquele dia), Curva do dia (qualquer dia do filtro: digite, escolha
-    na lista ou ande com as setas), Buracos e Resumo (as contas de cada coluna, quem é maior, POA ou GHI, e o que
+    na lista ou ande com as setas; o gráfico mostra as 24 horas, e onde não há leitura não há linha), Buracos e Resumo (as contas de cada coluna, quem é maior, POA ou GHI, e o que
     ficou fora das contas).</p>
   <p><b>De onde vem.</b> Do arquivo que você traz, ou do texto colado do Excel com o cabeçalho. A tela acha sozinha o
     separador, o decimal, a data (dia/mês, mês/dia ou ano primeiro) e a hora; no SCADA, que traz um sensor por linha, monta
@@ -174,6 +174,8 @@
       <label class="sat-campo ea-dia"><span>Dia</span><input class="gc-campo" id="ea-dia" data-lista="ea-dias-0" placeholder="dd/mm/aaaa"></label>
       <button type="button" class="gc-btn gc-btn--contorno ea-dia-passo" id="ea-dia-prox" aria-label="Dia seguinte" title="Dia seguinte"><i class="ph ph-caret-right" aria-hidden="true"></i></button>
       <span class="mudo ea-dia-n" id="ea-dia-n"></span>
+      {# a barra de carregamento da curva (10/12/2026, Levi: "quando estiver carregando a curva, tenha alguma barra de load") #}
+      <div class="sat-carga ea-curva-carga" id="ea-curva-carga" role="status" aria-live="polite" data-ligada="nao"><i aria-hidden="true"></i><span class="sat-carga-texto"></span></div>
     </div>
     <script type="application/json" id="ea-dias-0">[]</script>
     <figure class="sat-graf">

@@ -111,6 +111,7 @@
 .ea-dia-passo{height:38px;padding:0 10px}
 .ea-dia-passo .ph{font-size:16px}
 .ea-dia-n{align-self:center;margin:18px 0 0 4px;font-size:13px}
+.ea-curva-carga{align-self:center;margin:18px 0 0 8px}
 /* a barra de um dia abre a curva dele: o dia inteiro é o alvo, e acende no passar do mouse */
 .ea-dia-g{cursor:pointer}
 .ea-dia-fundo{fill:transparent}

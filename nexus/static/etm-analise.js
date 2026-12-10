@@ -231,9 +231,11 @@
     Object.keys(o).forEach(function (k) { if (o[k] != null && o[k] !== "") fd.append(k, o[k]); });
     var meu = ++pedido;
     estado(res ? "Recalculando…" : "Lendo o arquivo…");
+    carregando(res ? (o.dia ? "Carregando a curva de " + o.dia + "…" : "Recalculando…") : "");
     $("ea-analisar").disabled = true;
     nexusPedir(cfg.processar, {method: "POST", body: fd}).then(function (j) {
       if (meu !== pedido) return;
+      carregando("");
       $("ea-analisar").disabled = false;
       estado(""); erro("");
       res = j;
@@ -248,12 +250,31 @@
       }
     }).catch(function (e) {
       if (meu !== pedido) return;
+      carregando("");
       $("ea-analisar").disabled = false;
       ultimoEnvio = "";
       estado("");
       erro(e.status === 413 ? "O arquivo passa do limite do Nexus (25 MB): exporte um período menor."
            : (e.message || "Não deu para analisar agora: tente de novo em instantes."));
     });
+  }
+
+  /* A barra de carregamento da Curva do dia (10/12/2026, Levi: "quando estiver carregando a curva, tenha alguma barra de
+     load"): a mesma da Satélite (.sat-carga, que anda também com o movimento reduzido do Windows), ao lado do dia, com o
+     que está buscando e, a partir de 2 s, há quanto tempo. Guarda o lugar (só some da vista): aparecer não empurra o
+     gráfico. Texto vazio desliga. */
+  var relogio = null;
+  function carregando(txt) {
+    var c = $("ea-curva-carga"), t = c.querySelector(".sat-carga-texto");
+    clearInterval(relogio);
+    c.setAttribute("data-ligada", txt ? "sim" : "nao");
+    t.textContent = txt;
+    if (!txt) return;
+    var t0 = Date.now();
+    relogio = setInterval(function () {
+      var s = Math.round((Date.now() - t0) / 1000);
+      t.textContent = txt + (s >= 2 ? " · " + s + " s" : "");
+    }, 1000);
   }
 
   // ── a entrada, e ela recolhida numa linha depois de analisar ──
@@ -287,7 +308,7 @@
   $("ea-trocar").addEventListener("click", function () { entradaRecolhida(false); $("ea-arquivo").focus(); });
   $("ea-voltar").addEventListener("click", function () { entradaRecolhida(true); $("ea-trocar").focus(); });
   $("ea-limpar").addEventListener("click", function () {
-    $("ea-form").reset(); entrada = null; res = null; ultimoEnvio = ""; pedido++; preparo++;
+    $("ea-form").reset(); entrada = null; res = null; ultimoEnvio = ""; pedido++; preparo++; carregando("");
     $("ea-analisar").disabled = false;
     $("ea-res").hidden = true; erro(""); estado("");
     entradaRecolhida(false);
@@ -648,8 +669,10 @@
     var P = C.pontos;
     if (!P.length || !S.length) { area.appendChild(el("p", "mudo", "Sem leitura neste dia.")); return; }
     var W = Math.max(320, area.clientWidth), H = 260, m = {e: 48, d: 14, t: 12, b: 28};
-    var x0 = Math.floor(P[0][0] / 3600) * 3600, x1 = Math.ceil(P[P.length - 1][0] / 3600) * 3600;
-    if (x1 <= x0) x1 = x0 + 3600;
+    // o dia inteiro, de 00h a 24h, com ou sem leitura (10/12/2026, Levi: "eu quero ele com um espaço para 24 horas [...]
+    // onde estiver dado, vai ter linha. Onde não estiver, não vai ter linha [...] para entender onde é que tá esses furos
+    // de dados"); antes o eixo ia só da 1ª à última leitura
+    var x0 = 0, x1 = 86400;
     var mx = 0, mn = 0;
     P.forEach(function (p) { for (var i = 1; i <= 3; i++) if (p[i] != null) { mx = Math.max(mx, p[i]); mn = Math.min(mn, p[i]); } });
     var E = eixo(mx, mn), topo = E.topo, fundo = E.fundo, larg = W - m.e - m.d;
@@ -679,8 +702,10 @@
       tf.textContent = num(f[2], 0) + " W/m² às " + hhmm(f[0]).slice(0, 5); g.appendChild(tf);
     });
     var horas = (x1 - x0) / 3600, passoH = Math.max(1, Math.ceil(horas / Math.max(2, Math.floor(larg / 56))));
+    while (24 % passoH) passoH++;            // 1, 2, 3, 4, 6, 8, 12 h: o 24h fecha o eixo
     for (var h = x0; h <= x1; h += passoH * 3600) {
-      var tx = sv("text", {x: px(h), y: H - 8, "class": "sat-rot", "text-anchor": "middle"}); tx.textContent = hhmm(h % 86400).slice(0, 2) + "h"; g.appendChild(tx);
+      var tx = sv("text", {x: px(h), y: H - 8, "class": "sat-rot", "text-anchor": h === x0 ? "start" : h === x1 ? "end" : "middle"});
+      tx.textContent = (h < 36000 ? "0" : "") + h / 3600 + "h"; g.appendChild(tx);
     }
     var quebra = 1.5 * (j.passo.segundos || 60) * (C.a_cada || 1);
     S.forEach(function (s) {
@@ -690,20 +715,23 @@
                                   "class": "sat-s ea-s-" + s.k}));
       });
     });
-    // o passar do mouse: a leitura mais perto e os três valores
+    // o passar do mouse: a leitura mais perto e os três valores; longe de toda leitura (o furo, a noite sem dado), a hora
+    // e "sem leitura"
     var guia = sv("line", {y1: m.t, y2: H - m.b, "class": "sat-guia", visibility: "hidden"}); g.appendChild(guia);
     var alvo = sv("rect", {x: m.e, y: 0, width: larg, height: H, fill: "transparent"}); g.appendChild(alvo);
     alvo.addEventListener("mousemove", function (ev) {
       var r = g.getBoundingClientRect(), x = x0 + (ev.clientX - r.left - m.e) / larg * (x1 - x0), i = 0, d = Infinity;
+      x = Math.max(x0, Math.min(x1 - 1, x));
       P.forEach(function (p, k) { var dd = Math.abs(p[0] - x); if (dd < d) { d = dd; i = k; } });
-      var p = P[i];
-      guia.setAttribute("x1", px(p[0])); guia.setAttribute("x2", px(p[0])); guia.setAttribute("visibility", "visible");
+      var p = P[i], perto = d <= quebra, t = perto ? p[0] : x;
+      guia.setAttribute("x1", px(t)); guia.setAttribute("x2", px(t)); guia.setAttribute("visibility", "visible");
       dica.innerHTML = "";
-      dica.appendChild(el("b", null, hhmm(p[0])));
-      S.forEach(function (s) { dica.appendChild(el("span", "sat-dica-lin", s.nome + ": " + (p[s.j] == null ? "vazio" : num(p[s.j], 1) + " W/m²"))); });
+      dica.appendChild(el("b", null, perto ? hhmm(t) : hhmm(Math.floor(t / 60) * 60)));
+      if (perto) S.forEach(function (s) { dica.appendChild(el("span", "sat-dica-lin", s.nome + ": " + (p[s.j] == null ? "vazio" : num(p[s.j], 1) + " W/m²"))); });
+      else dica.appendChild(el("span", "sat-dica-lin mudo", "sem leitura"));
       dica.hidden = false;
-      var dx = px(p[0]) + 14;
-      dica.style.left = Math.max(0, dx + 190 > W ? px(p[0]) - 14 - 190 : dx) + "px";
+      var dx = px(t) + 14;
+      dica.style.left = Math.max(0, dx + 190 > W ? px(t) - 14 - 190 : dx) + "px";
     });
     alvo.addEventListener("mouseleave", function () { guia.setAttribute("visibility", "hidden"); dica.hidden = true; });
     area.appendChild(g);
