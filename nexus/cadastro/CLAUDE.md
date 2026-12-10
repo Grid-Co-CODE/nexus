@@ -533,6 +533,15 @@ Essa é a regra."
   (o `_tela` do cadastro, que segue valendo nas outras telas da Base). Portão por setor desligado não abre para quem não é
   administrador. A ficha do Registro mestre e o "De-para completo" da plataforma seguem só do administrador (o link da
   ficha some para os outros).
+- **Desligar a chave tira o nome da fonte; a usina nova escolhe o nome que a fonte manda (10/12/2026).** Levi, na
+  União 1 e 2: "Apaguei a fonte de dados UNI, NÃO DESFEZ AS CONEXÕES DE INVERSORES [...] o certo seria eu conseguir
+  fazer tudo pela tela de Equipamentos". O `desligar_supervisorio` limpa o Equipamento Supervisório dos inversores que
+  ficam sem chave (o "UNI_Inv_1.1" era o nome da fonte desligada). E a fonte que liga por inversor e manda o NOME
+  numa usina que a plataforma ainda não conhece (sem alvo: a chave nova, ainda com a aba) deixou de ser "fora do
+  cadastro da plataforma": a coluna lista os nomes da fonte (`EqLigacao.nomesDaFonte`, `opcoesPeloNome`, com o nome
+  gravado que não chega dela e "já no Inversor 1.2"), e o escolhido vai ao Equipamento Supervisório do Nexus pelo
+  Salvar; com a usina valendo pelo Nexus, a plataforma liga pelo nome. Prova:
+  `tests/test_base_equipamentos_uniao_pelo_nome_10_12.py`.
 - **Gravar volta na hora; o banco grava por trás (10/12/2026).** Caso: o Levi tirou a chave UNI da União 1 e 2 e a faixa
   "Gravando…" passou de 29 s ("demorou pra caralho para carregar"). Medido com o livro de produção: o Nexus gasta 3,5 s
   (reler as 5 abas 2,3 s, refazer as visões 0,2 s, montar o xlsx 1,1 s); o resto é o banco montando o `sync-xlsx` das

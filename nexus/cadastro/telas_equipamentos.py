@@ -976,8 +976,9 @@ def _chave(srv):
             r = E.desligar_supervisorio(D._id(f.get("supervisorio_id")), uid, cfg, base, sessao,
                                         quem_email=_meu_email(), info=info)
             texto = (f"Chave “{r['chave']}” desligada."
-                     + (f" {r['inversores_sem_chave']} inversor(es) ficaram sem chave: escolha outra para eles na "
-                        "estrutura e salve." if r["inversores_sem_chave"] else "")
+                     + (f" {r['inversores_sem_chave']} inversor(es) ficaram sem chave e sem o nome no supervisório "
+                        "(o da fonte desligada): escolha a chave e o inversor da fonte nova para eles na estrutura e "
+                        "salve." if r["inversores_sem_chave"] else "")
                      + (f" A chave da usina (UFV e cabines) passou a ser “{r['nova_principal']}”."
                         if r["nova_principal"] else ""))
         else:

@@ -1261,7 +1261,11 @@ def desligar_supervisorio(supervisorio_id: int, usina_id: int, cfg, base, sessao
                           info: dict | None = None) -> dict:
     """Tira a chave da usina (ela passa a excluída; o ID não volta). Os inversores que chegavam por ela ficam na usina,
     sem chave, à vista na tela para ganhar outra: desligar uma chave nunca apaga inversor. Se era a chave da usina, a
-    1ª das que ficam passa a ser (a tela diz)."""
+    1ª das que ficam passa a ser (a tela diz).
+
+    O Equipamento Supervisório deles SAI junto (10/12/2026). Levi, na União 1 e 2: "Apaguei a fonte de dados UNI, NÃO
+    DESFEZ AS CONEXÕES DE INVERSORES". O nome no supervisório é o nome que AQUELA fonte dá ao inversor ("UNI_Inv_1.1"):
+    sem a chave ele não liga a nada, e ficava na tela como se ligasse, segurando a escolha do nome da fonte nova."""
     def mudar(est, agora, quem):
         s = next((s for s in est["supervisorios"] if s["supervisorio_id"] == supervisorio_id and not s["excluido"]), None)
         if not s or s["usina_id"] != usina_id:
@@ -1272,7 +1276,7 @@ def desligar_supervisorio(supervisorio_id: int, usina_id: int, cfg, base, sessao
         soltos = 0
         for i in est["inversores"]:
             if i["supervisorio_id"] == supervisorio_id and not i["excluido"]:
-                i.update(supervisorio_id=None, alterado_em=agora, alterado_por_hmac=quem)
+                i.update(supervisorio_id=None, equipamento_supervisorio="", alterado_em=agora, alterado_por_hmac=quem)
                 soltos += 1
         nova = None
         if era_principal:
@@ -1284,7 +1288,7 @@ def desligar_supervisorio(supervisorio_id: int, usina_id: int, cfg, base, sessao
         return {"chave": s["usina_supervisorio"], "usina_id": s["usina_id"], "inversores_sem_chave": soltos,
                 "nova_principal": nova["usina_supervisorio"] if nova else "",
                 "log": f"desligou a chave {s['usina_supervisorio']} da usina {s['usina_id']} ({soltos} inversor(es) "
-                       "ficaram sem chave)"}
+                       "ficaram sem chave e sem o nome no supervisório)"}
     return _gravar(mudar, cfg, base, sessao, quem_email, info)
 
 

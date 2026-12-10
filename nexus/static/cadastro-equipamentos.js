@@ -122,7 +122,7 @@
      (`EqLigacao.fontesPorChave`); LIGA[fonte|id da usina na fonte] = {nome do cadastro: id da fonte ou ""}, o rascunho
      das ligações. */
   var L = window.EqLigacao;
-  var FONTES = null, LIGA = {}, COMO = {};        // COMO[id da chave]: lido, sem_leitura, nome (liga pelo nome), erro
+  var FONTES = null, NOMES = {}, LIGA = {}, COMO = {};        // COMO[id da chave]: lido, sem_leitura, nome (liga pelo nome), erro
 
   function clonar(x) { return JSON.parse(JSON.stringify(x)); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
@@ -374,7 +374,9 @@
     var t = e.target;
     if (!t.hasAttribute('data-campo') || (t.tagName !== 'SELECT' && t.type !== 'checkbox' && t.type !== 'radio')) return;
     var r = mudar(t);
-    if (t.getAttribute('data-campo') === 'chave' || t.getAttribute('data-campo') === 'cabine' || t.getAttribute('data-tipo') === 'chave') desenhar(); else if (r) derivados();
+    // a escolha pelo nome da fonte redesenha: as outras linhas dizem "já no Inversor 1.2"
+    if (t.getAttribute('data-campo') === 'chave' || t.getAttribute('data-campo') === 'cabine' || t.getAttribute('data-tipo') === 'chave' ||
+        t.getAttribute('data-campo') === 'equipamento_supervisorio') desenhar(); else if (r) derivados();
   });
   // o inversor da fonte escolhido para este: só o rascunho das ligações (grava no Salvar, na plataforma)
   raiz.addEventListener('change', function (e) {
@@ -453,12 +455,31 @@
   }
   function celSup(x, i) {
     var fs = FONTES && x.chave != null ? (FONTES[x.chave] || []) : [];
+    var pn = !fs.length && x.chave != null ? (NOMES[x.chave] || []) : [];
+    if (pn.length) return selPeloNome(x, i, pn[0]);
     if (!fs.length) {
       // sem fonte que ligue inversor a inversor: digitado, como a aba (a Athon e a Axis ligam pelo nome que mandam)
       var dica = x.chave != null && COMO[x.chave] === 'nome' ? ' title="Nesta fonte o inversor liga pelo nome que ela manda: escreva-o como ela escreve"' : '';
       return campo('inv', i, 'equipamento_supervisorio', x.equipamento_supervisorio, ' maxlength="120" placeholder="ex.: INVERSOR01" aria-label="Equipamento Supervisório de ' + esc(x.nome) + '"' + dica);
     }
     return fs.map(function (f) { return selLiga(x, f, fs.length > 1); }).join('');
+  }
+  // a fonte manda o nome e a plataforma ainda não conhece a usina (10/12/2026, a União 1 e 2): escolhe-se o nome que a
+  // fonte manda, e ele vai ao Equipamento Supervisório do Nexus (o Salvar grava; a plataforma liga pelo nome)
+  function selPeloNome(x, i, pn) {
+    var outros = st.inversores.filter(function (o) { return o !== x && o.chave === x.chave; });
+    var ops = L.opcoesPeloNome(pn.nomes, x.equipamento_supervisorio, outros);
+    var op = '<option value=""' + (x.equipamento_supervisorio ? '' : ' selected') + '>escolha o da fonte</option>' + ops.map(function (o) {
+      return '<option value="' + esc(o.nome) + '"' + (o.sel ? ' selected' : '') + '>' + esc(o.nome) +
+        (o.fora ? ' · não chega desta fonte' : (o.de ? ' · já no ' + o.de : '')) + '</option>';
+    }).join('');
+    var fora = ops.some(function (o) { return o.fora; }), dica = fora ?
+      'O nome gravado não chega de ' + pn.fonte_nome + ': escolha o inversor que ela manda' :
+      (x.equipamento_supervisorio ? 'Nome que ' + pn.fonte_nome + ' manda: a plataforma liga por ele quando a usina valer pelo Nexus' :
+        'Escolha o inversor que ' + pn.fonte_nome + ' manda para este');
+    return '<span class="eq-liga"><i class="eqx-luz' + (fora || !x.equipamento_supervisorio ? ' eqx-luz--alerta' : '') + '" role="img" aria-label="' + esc(dica) +
+      '" title="' + esc(dica) + '"></i><select class="gc-campo" data-tipo="inv" data-i="' + i + '" data-campo="equipamento_supervisorio" aria-label="Equipamento Supervisório de ' +
+      esc(x.nome) + ' (o nome que ' + esc(pn.fonte_nome) + ' manda)"' + (podeGravar ? '' : ' disabled') + '>' + op + '</select></span>';
   }
   function selLiga(x, f, comNome) {
     var a = L.alvoDo(x, f), pre = comNome ? '<small class="mudo eq-liga-fonte">' + esc(f.fonte_nome) + '</small>' : '';
@@ -500,6 +521,7 @@
       }
     });
     FONTES = L.fontesPorChave(e.detail || []);
+    NOMES = L.nomesDaFonte(e.detail || []);
     // o rascunho das ligações de uma fonte que sumiu da leitura não vale mais
     Object.keys(LIGA).forEach(function (fk) { if (!fontePorChave(fk)) delete LIGA[fk]; });
     if (st) desenhar();

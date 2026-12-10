@@ -20,7 +20,14 @@
      eu não consigo escolher qual eu quero visualizar, acaba ficando ligado em dois" — a API PV lista o INVERSOR04
      substituído ao lado do novo, os dois casam pelo nome, e ligação pelo nome não se desfaz pelo livro. O Salvar manda
      esses ao "Desconsiderar" da plataforma (só na fonte que diz `desconsidera`). Escolher "sem ligação" sem pôr outro no
-     lugar não desconsidera nada: tirar a leitura de um inversor da usina é escolha do botão do cartão, não um efeito. */
+     lugar não desconsidera nada: tirar a leitura de um inversor da usina é escolha do botão do cartão, não um efeito.
+   - `nomesDaFonte(cartoes)` e `opcoesPeloNome(nomes, atual, outros)` (10/12/2026): a fonte que manda o NOME do inversor
+     numa usina que a plataforma ainda não conhece (sem alvo no cadastro dela: a chave nova, ainda com a aba). Levi, na
+     União 1 e 2: "não consigo nem alterar pq só tem a opção da UNI [...] o certo seria eu conseguir fazer tudo pela tela
+     de Equipamentos". A fonte (a conta oem@ da API PV) manda "UG1 INVERSOR01", mas sem a usina no cadastro da plataforma
+     não há a quem ligar, e a coluna virava "fora do cadastro da plataforma", sem escolha. Agora ela lista os nomes que a
+     fonte manda e o escolhido vai ao Equipamento Supervisório do Nexus: no Salvar a usina passa a valer pelo Nexus e a
+     plataforma liga pelo nome. */
 (function (raiz) {
   'use strict';
 
@@ -99,8 +106,38 @@
     return out;
   }
 
+  // {id da chave: [{fonte_nome, nomes: [o nome que a fonte dá a cada inversor, sem repetir, na ordem natural]}]}: só a
+  // fonte lida, sem erro, que liga por inversor e cuja usina a plataforma ainda não conhece (sem alvo nenhum)
+  function nomesDaFonte(cartoes) {
+    var out = {};
+    (cartoes || []).forEach(function (c) {
+      if (c == null || c.supervisorio_id == null || !c.edita_inversor || c.erro || c.sem_leitura || (c.alvos || []).length) return;
+      var vistos = {}, nomes = [];
+      (c.linhas || []).forEach(function (l) {
+        var n = l && l.modo !== 'desconsiderado' ? String(l.fonte || '').trim() : '';
+        if (n && n !== String(l.id) && !vistos[norm(n)]) { vistos[norm(n)] = true; nomes.push(n); }
+      });
+      if (!nomes.length) return;
+      nomes.sort(function (a, b) { return a.localeCompare(b, 'pt-BR', {numeric: true}); });
+      (out[c.supervisorio_id] = out[c.supervisorio_id] || []).push({fonte_nome: c.fonte_nome || c.fonte, nomes: nomes});
+    });
+    return out;
+  }
+
+  // As opções da escolha pelo nome: [{nome, sel, de}] (`de` = o inversor do Nexus que já tem esse nome, para a tela
+  // dizer "no Inversor 1.2"). O nome de agora que a fonte NÃO manda (o "UNI_Inv_1.1" da chave antiga) vem primeiro,
+  // marcado `fora`, para ninguém perder de vista o que está gravado. `outros` = [{nome, equipamento_supervisorio}] dos
+  // outros inversores da mesma chave.
+  function opcoesPeloNome(nomes, atual, outros) {
+    var a = norm(atual), de = {}, out = [];
+    (outros || []).forEach(function (o) { var k = norm(o && o.equipamento_supervisorio); if (k && !de[k]) de[k] = o.nome || ''; });
+    if (a && !(nomes || []).some(function (n) { return norm(n) === a; })) out.push({nome: String(atual), sel: true, de: '', fora: true});
+    (nomes || []).forEach(function (n) { out.push({nome: n, sel: !!a && norm(n) === a, de: de[norm(n)] || '', fora: false}); });
+    return out;
+  }
+
   var api = {norm: norm, fontesPorChave: fontesPorChave, alvoDo: alvoDo, efetiva: efetiva, decisoes: decisoes,
-             desconsiderar: desconsiderar};
+             desconsiderar: desconsiderar, nomesDaFonte: nomesDaFonte, opcoesPeloNome: opcoesPeloNome};
   raiz.EqLigacao = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
