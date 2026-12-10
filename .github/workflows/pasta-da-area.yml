@@ -1,6 +1,7 @@
 # Trava da área de cada pessoa: quem programa uma área do Nexus sobe commits nela, e só nela. Começou no COS (Levi,
 # 05/10/2026) e ganhou a Engenharia (Levi, 27/10/2026: "gostaria que ele pudesse editar somente a parte de engenharia")
-# e a Segurança · HSEQ (no mesmo dia: "quero o mesmo para essa pessoa só que no módulo Segurança").
+# e a Segurança · HSEQ (no mesmo dia: "quero o mesmo para essa pessoa só que no módulo Segurança"), e os Contratos
+# (Levi, 10/12/2026: quem analisa os contratos liga os dados e a lógica direto no Nexus, com o mesmo acesso de quem programa o COS).
 #
 # O GitHub não dá permissão por pasta. Então: a regra da main exige pull request com esta conferência verde, e a
 # conferência reprova o pedido que mexe fora da área de quem o abriu. Os administradores (lista LIVRES) passam direto e
@@ -8,7 +9,7 @@
 # conferência vermelha e tudo; quem programa uma área entra com o papel "write".
 #
 # Quem é de qual área mora nas variáveis do repositório (Settings → Secrets and variables → Actions → Variables:
-# LOGINS_COS, LOGINS_ENGENHARIA e LOGINS_HSEQ, os logins do GitHub separados por espaço), e não aqui: o repositório é
+# LOGINS_COS, LOGINS_ENGENHARIA, LOGINS_HSEQ e LOGINS_CONTRATOS, os logins do GitHub separados por espaço), e não aqui: o repositório é
 # público e o login traz o nome da pessoa. Login sem área: o pedido vai para o Levi.
 #
 # pull_request_target, e não pull_request: roda a versão DESTE arquivo que está na main, e não a do pedido. Assim o
@@ -40,6 +41,7 @@ jobs:
           LOGINS_COS: ${{ vars.LOGINS_COS }}
           LOGINS_ENGENHARIA: ${{ vars.LOGINS_ENGENHARIA }}
           LOGINS_HSEQ: ${{ vars.LOGINS_HSEQ }}
+          LOGINS_CONTRATOS: ${{ vars.LOGINS_CONTRATOS }}
           # a torre (rotas e templates), a regra sem Flask, o estilo e os testes do COS
           AREA_COS: '^(nexus/torres/cos/|nexus/cos/|nexus/static/cos/|nexus/static/cos\.css$|tests/cos/|tests/test_cos[^/]*\.py$)'
           # a torre (rotas, templates e o CLAUDE.md), a regra sem Flask, o estilo e o JS, os testes e o desenho e o
@@ -49,6 +51,10 @@ jobs:
           # desenho e o plano, e o catálogo dela (nexus/hseq/catalogo.py, desde 05/11/2026); o App de Campo, o catálogo
           # central, o cadastro e o PCM, que ela lê, ficam com o Levi
           AREA_HSEQ: '^(nexus/torres/hseq/|nexus/hseq/|nexus/static/hseq[^/]*$|nexus/static/hseq/|tests/test_hseq[^/]*\.py$|docs/superpowers/(specs|plans)/[^/]*(hseq|seguranca)[^/]*\.md$)'
+          # os Contratos (Comando › Contratos e Contestações): a regra sem Flask, as telas do Comando que são deles
+          # (rotas, templates, o JS e o estilo), o livro dos KPIs e o pacote dos relatórios emitidos, que os Indicadores
+          # leem, os testes e o desenho e o plano; o Comando (Caixa, Insights), o cadastro e a Performance ficam com o Levi
+          AREA_CONTRATOS: '^(nexus/contratos/|nexus/torres/contratos/|nexus/torres/comando/(contratos|contestacoes)[^/]*\.py$|nexus/torres/comando/templates/comando/_?(contrat|contestac)[^/]*\.html$|nexus/static/(contratos|comando-contestacoes)[^/]*$|nexus/comando/(kpi_mes|relatorios_emitidos)\.py$|ferramentas/indicadores_emitidos\.py$|tests/test_contratos[^/]*\.py$|tests/test_comando_(kpi|relatorios_emitidos)[^/]*\.py$|docs/superpowers/(specs|plans)/[^/]*contrat[^/]*\.md$)'
         run: |
           for livre in $LIVRES; do
             if [ "$AUTOR" = "$livre" ]; then echo "Administrador ($AUTOR): sem trava de pasta."; exit 0; fi
@@ -64,8 +70,11 @@ jobs:
           for q in $LOGINS_HSEQ; do
             if [ "${AUTOR,,}" = "${q,,}" ]; then padrao="${padrao:+$padrao|}$AREA_HSEQ"; areas="$areas Segurança"; fi
           done
+          for q in $LOGINS_CONTRATOS; do
+            if [ "${AUTOR,,}" = "${q,,}" ]; then padrao="${padrao:+$padrao|}$AREA_CONTRATOS"; areas="$areas Contratos"; fi
+          done
           if [ -z "$padrao" ]; then
-            echo "::error::O login $AUTOR não tem área no Nexus (variáveis LOGINS_COS, LOGINS_ENGENHARIA e LOGINS_HSEQ). Peça ao Levi."
+            echo "::error::O login $AUTOR não tem área no Nexus (variáveis LOGINS_COS, LOGINS_ENGENHARIA, LOGINS_HSEQ e LOGINS_CONTRATOS). Peça ao Levi."
             exit 1
           fi
           # Pelos commits exatos do evento (base...cabeça), e não pela lista de arquivos do pedido: essa lista demora uns

@@ -25,14 +25,15 @@ def _bash():
     return b
 
 
-def _roda(autor, arquivos, logins_cos="pessoa-cos", logins_eng="pessoa-eng", renomeados=(), logins_hseq="pessoa-seg"):
+def _roda(autor, arquivos, logins_cos="pessoa-cos", logins_eng="pessoa-eng", renomeados=(), logins_hseq="pessoa-seg",
+         logins_contratos="pessoa-contratos"):
     """Roda o script da conferência: `arquivos` é a lista do pedido; `renomeados` são os nomes antigos."""
     _d, job = _job()
     passo = job["steps"][0]
     env = {k: str(v) for k, v in passo["env"].items() if not str(v).startswith("${{")}
     linhas = list(arquivos) + list(renomeados)
     env.update(GH_TOKEN="x", REPO="dono/repo", BASE="a", HEAD="b", AUTOR=autor, LOGINS_COS=logins_cos,
-               LOGINS_ENGENHARIA=logins_eng, LOGINS_HSEQ=logins_hseq, PATH=str(Path(_bash()).parent))
+               LOGINS_ENGENHARIA=logins_eng, LOGINS_HSEQ=logins_hseq, LOGINS_CONTRATOS=logins_contratos, PATH=str(Path(_bash()).parent))
     # o gh de mentira: a contagem e a lista dos arquivos da comparação
     falso = ("gh() { case \"$*\" in *length*) echo %d;; *) printf '%%s\\n' %s;; esac; }\n"
              % (len(arquivos), " ".join("'%s'" % a for a in linhas)))
@@ -62,7 +63,7 @@ def test_quem_e_de_cada_area_mora_nas_variaveis_e_nao_no_arquivo():
     _d, job = _job()
     env = job["steps"][0]["env"]
     assert env["LOGINS_COS"] == "${{ vars.LOGINS_COS }}" and env["LOGINS_ENGENHARIA"] == "${{ vars.LOGINS_ENGENHARIA }}"
-    assert env["LOGINS_HSEQ"] == "${{ vars.LOGINS_HSEQ }}"
+    assert env["LOGINS_HSEQ"] == "${{ vars.LOGINS_HSEQ }}" and env["LOGINS_CONTRATOS"] == "${{ vars.LOGINS_CONTRATOS }}"
     assert env["LIVRES"].split() == ["Levi-6242", "admin-gridco"]
 
 
@@ -121,3 +122,27 @@ def test_renomear_de_fora_para_dentro_tambem_e_mexer_fora():
 def test_pedido_grande_demais_vai_para_o_levi():
     ok, saida = _roda("pessoa-eng", ["nexus/engenharia/a%d.py" % i for i in range(300)])
     assert ok == 1 and "grande demais" in saida
+
+
+def test_quem_e_dos_contratos_passa_so_com_a_area_dela():
+    # Levi, 10/12/2026: quem analisa os contratos liga os dados e a lógica direto no Nexus, com o mesmo acesso de quem programa o COS
+    contratos = ["nexus/contratos/indicadores.py", "nexus/contratos/CLAUDE.md", "nexus/contratos/ROTEIRO.md",
+                 "nexus/torres/comando/contratos_tela.py", "nexus/torres/comando/contestacoes_tela.py",
+                 "nexus/torres/comando/templates/comando/contratos.html",
+                 "nexus/torres/comando/templates/comando/_contestacao_card.html", "nexus/static/contratos.js",
+                 "nexus/static/contratos.css", "nexus/static/comando-contestacoes.js", "nexus/comando/kpi_mes.py",
+                 "nexus/comando/relatorios_emitidos.py", "ferramentas/indicadores_emitidos.py",
+                 "tests/test_contratos_indicadores_26_11.py", "tests/test_comando_kpi_mes_27_11.py",
+                 "docs/superpowers/specs/2026-12-10-contratos-metas-design.md"]
+    ok, saida = _roda("pessoa-contratos", contratos)
+    assert ok == 0, saida
+    # o resto do Comando (Caixa, Insights, a Nova demanda), o cadastro, a casca, os dados, a Performance e a zeladoria
+    # (que também tem um contratos_pdf, o dela) ficam de fora
+    for fora in ("nexus/torres/comando/__init__.py", "nexus/comando/insights.py", "nexus/cadastro/ligacoes.py",
+                 "nexus/casca/__init__.py", "nexus/dados/catalogo.py", "nexus/performance/porta.py",
+                 "nexus/zeladoria/contratos_pdf.py", "tests/test_comando_insights.py", "CLAUDE.md"):
+        ok, saida = _roda("pessoa-contratos", contratos[:1] + [fora])
+        assert ok == 1 and fora in saida, fora
+    # o login sem nenhuma área continua indo para o Levi, e a mensagem diz as quatro variáveis
+    ok, saida = _roda("outra-pessoa", contratos[:1])
+    assert ok == 1 and "LOGINS_CONTRATOS" in saida

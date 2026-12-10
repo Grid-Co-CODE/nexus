@@ -1,5 +1,11 @@
 # CLAUDE.md — Contratos e clientes (as regras; a torre saiu do menu)
 
+**Quem chega aos Contratos começa pelo `ROTEIRO.md` desta pasta** (10/12/2026): o acesso (GitHub com o papel admin e a
+área `LOGINS_CONTRATOS` na conferência `pasta-da-area`, o setor em Base → Acessos, o `.env` de leitura sem o
+`GRIDCO_SQL_TOKEN` e o IP liberado no banco), rodar no PC pela cópia de prova, o mapa dos arquivos, de onde vem cada
+número e como entregar. Mudou a área (arquivo novo fora das pastas da tabela do roteiro, livro novo, fonte nova), o
+roteiro muda junto, e a `AREA_CONTRATOS` do `.github/workflows/pasta-da-area.yml` também.
+
 **A torre "Contratos e clientes" saiu do menu em 12/11/2026** (Levi: "Outro ponto, contratos e clientes. Joga o acesso
 cliente lá para bases, contestações, você vai jogar para o comando, prévia visão do contrato, você vai jogar no comando
 [...] Essa parte de contrato e clientes aqui vai sumir, vai ser absorvido por outras seções"). O que era dela:
