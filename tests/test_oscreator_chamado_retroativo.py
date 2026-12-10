@@ -99,6 +99,24 @@ def test_o_historico_que_vira_o_ano_ganha_o_ano_seguinte():
     assert [h["data"] for h in aw.ler_nota(nota)["historico"]] == ["20/12/2025", "05/01/2026"]
 
 
+def test_o_historico_que_comeca_antes_da_abertura_escrita_fica_no_mesmo_ano():
+    """As OS 17291, 17649 e 17650 (10/12/2026): a abertura escrita é 13/05, o histórico começa em 27/04; a regra antiga
+    pôs 27/04 a 05/05 em 2027. Agora cada linha fica no ano mais perto da de cima (a primeira, da abertura)."""
+    nota = ("[CHAMADO] Acompanhamento — Marca · Tracker\n"
+            "Data da ocorrência: 13/05/2026 · Abertura do chamado: 13/05/2026\n"
+            "Histórico (importado da Gestão de Chamados V02):\n27/04 - Abertura do chamado\n05/05 - RMA aprovado\n"
+            "14/05 - Envio\n24/09 - Aguardando\n20/12 - Cobrado\n05/01 - Respondeu\n03/02/2027 - Com o ano escrito\n"
+            "10/02 - Depois dele")
+    assert [h["data"] for h in aw.ler_nota(nota)["historico"]] == [
+        "27/04/2026", "05/05/2026", "14/05/2026", "24/09/2026", "20/12/2026", "05/01/2027", "03/02/2027", "10/02/2027"]
+    # a OS 17638: a ocorrência é de março, o chamado abriu em outubro; o histórico é do chamado
+    nota = ("[CHAMADO] Acompanhamento — Marca · Skid\n"
+            "Data da ocorrência: 04/03/2026 · Abertura do chamado: 21/10/2026\n"
+            "Histórico (importado da Gestão de Chamados V02):\n21/10 - Chamado aberto, via email")
+    n = aw.ler_nota(nota)
+    assert n["abertura"] == "04/03/2026" and [h["data"] for h in n["historico"]] == ["21/10/2026"]
+
+
 def test_a_nota_do_app_continua_lida_como_antes():
     n = aw.ler_nota(NOTA_APP)
     assert (n["os_campo"], n["inspecao"], n["ativo"]) == ("13001", "16001", "TESTE-INVR1.1")

@@ -2808,8 +2808,10 @@ na nota entra a OS mãe do Fracttal; no banco, o chamado abre na data da nota.
   12565 (do tipo Inspeção); sem "OS de abertura", "OS de campo" e "Inspeção" são os do App. "Data da ocorrência / abertura
   do chamado" (ou "Abertura do chamado") é a `abertura`, que também vale como a data da falha. As outras linhas "rótulo:
   valor" (Status atual, Ticket, S/N, Título do e-mail, Solicitação, UFV…) vão para `info`, o bloco "Na nota da OS"; o
-  "Histórico (...):" vira `historico`, uma entrada por "dd/mm - texto", com o ano da abertura (o seguinte quando a data
-  cai antes dela).
+  "Histórico (...):" vira `historico`, uma entrada por "dd/mm - texto", com o ano que põe a data mais perto da linha de
+  cima (a primeira, da "Abertura do chamado"; sem ela, da ocorrência): 20/12 e depois 05/01 vira o ano. Até 10/12/2026
+  a regra era "antes da abertura = ano seguinte", e as OS 17291, 17649 e 17650, com a abertura escrita em 13/05 e o
+  histórico começando em 27/04, ganharam datas em 2027 (e a "última atualização" no futuro).
 - **A idade** (`cartao`, `abertura_valida`): com a abertura válida (data de verdade, não depois da criação da OS), o
   chamado conta dela (`retroativa`, `chegou` = o dia da abertura, `criada` = quando a OS entrou no Fracttal); a última
   data do histórico conta como atualização. No topo da tela, "Aberto em" no lugar de "Chegou".

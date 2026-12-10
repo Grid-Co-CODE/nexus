@@ -151,16 +151,27 @@ def _data_br(s: str):
         return None
 
 
-def _com_ano(ddmm: str, base) -> str:
-    """'05/01' do histórico → '05/01/2026': o ano da abertura, e o seguinte quando a data cai antes dela (o chamado aberto
-    em 20/12 e respondido em 05/01). Com o ano escrito, fica o escrito; sem a abertura, sem ano."""
-    if len(ddmm) == 10 or base is None:
-        return ddmm
-    try:
-        d = dt.datetime.strptime("%s/%d" % (ddmm, base.year), "%d/%m/%Y")
-    except ValueError:
-        return ddmm
-    return (d.replace(year=base.year + 1) if d < base else d).strftime("%d/%m/%Y")
+def _com_ano(ddmm: str, ancora):
+    """'05/01' do histórico → (o texto com o ano, a data): o ano que põe a data mais perto da âncora (a linha de cima do
+    histórico já com ano; na primeira, a abertura do chamado). O chamado aberto em 20/12 e respondido em 05/01 vira o ano; a linha
+    que vem semanas ANTES da abertura escrita fica no mesmo ano. Caso real (10/12/2026): as OS 17291, 17649 e 17650
+    escrevem "Abertura do chamado: 13/05/2026", mas o histórico começa em "27/04 - Abertura do chamado"; a regra de antes
+    ("antes da abertura = ano seguinte") pôs 27/04 a 05/05 em 2027. Com o ano escrito, fica o escrito; sem âncora, sem
+    ano."""
+    if len(ddmm) == 10:
+        return ddmm, _data_br(ddmm)
+    if ancora is None:
+        return ddmm, None
+    opcoes = []
+    for ano in (ancora.year - 1, ancora.year, ancora.year + 1):
+        try:
+            opcoes.append(dt.datetime.strptime("%s/%d" % (ddmm, ano), "%d/%m/%Y"))
+        except ValueError:                  # 29/02 de ano comum
+            pass
+    if not opcoes:
+        return ddmm, None
+    d = min(opcoes, key=lambda x: abs((x - ancora).days))
+    return d.strftime("%d/%m/%Y"), d
 
 
 def ler_nota(nota: str) -> dict:
@@ -182,6 +193,7 @@ def ler_nota(nota: str) -> dict:
         out["marca"], out["tipo"] = m.group(1).strip(), m.group(2).strip()
     perguntas = None
     modo = ""
+    aberto_em = ""          # a "Abertura do chamado" da linha da ocorrência: a âncora do ano do histórico
     for l in linhas[1:]:
         s = l.strip()
         if not s:
@@ -198,6 +210,7 @@ def ler_nota(nota: str) -> dict:
                     out["info"].append({"rotulo": k.strip(), "valor": v.strip()})
         elif not modo and _RX_ABERTURA.match(s):
             out["abertura"] = _num(r"(\d{2}/\d{2}/\d{4})", _RX_ABERTURA.match(s).group(1))
+            aberto_em = _num(r"(?i)abertura do chamado\s*:\s*(\d{2}/\d{2}/\d{4})", s) or aberto_em
         elif not modo and s.startswith("Histórico") and s.endswith(":"):
             modo = "historico"
         elif modo == "historico" and not s.startswith(("Campos do formulário", "Demais respostas")):
@@ -236,9 +249,12 @@ def ler_nota(nota: str) -> dict:
                 k, _, v = parte.partition(":")
                 out["info"].append({"rotulo": k.strip(), "valor": v.strip()} if v.strip() else
                                    {"rotulo": "", "valor": parte.strip()})
-    base = _data_br(out["abertura"])
+    # o histórico é do CHAMADO: ancora na abertura dele, e só sem ela na data da ocorrência (a OS 17638 escreve a
+    # ocorrência em 04/03/2026 e a abertura em 21/10/2026, e o histórico começa em "21/10 - Chamado aberto")
+    ancora = _data_br(aberto_em) or _data_br(out["abertura"])
     for h in out["historico"]:
-        h["data"] = _com_ano(h["data"], base)
+        h["data"], d = _com_ano(h["data"], ancora)
+        ancora = d or ancora
     if out["abertura"] and not out["data_falha"]:
         out["data_falha"] = out["abertura"]          # ela escreveu "ocorrência / abertura": é também o dia da falha
     return out
