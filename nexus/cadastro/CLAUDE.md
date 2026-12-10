@@ -864,22 +864,32 @@ plataforma). O item **De-para de equipamentos** saiu do menu (`dentro_de="equipa
   e de-para" (a janela da plataforma dizia "Nenhuma usina do cadastro com esse nome", porque a chave estava com 0
   inversores). Depois, com o "Ligar a…" virado lista no cartão: "tem que ligar duas coisas duas vezes [...] Adiciona mais
   uma coluna de na fonte [...] se fizer sentido, já linka automático. Se não fizer, a pessoa vai lá e faz. E aí inclui
-  isso na parte da tabela de inversores". Hoje:
-  - **Equipamento Supervisório** = o nome como o supervisório o escreve, sempre digitado (`celSup`);
+  isso na parte da tabela de inversores". E por fim, com o print dos 12 pares no cartão: "não precisa ter aquela ligação
+  zona [...] a ordem fica equipamento, na fonte e equipamento supervisório [...] É melhor deixar travado [...] no caso de
+  duplicado, [...] a separação por ID para a pessoa escolher pelo ID na fonte". Hoje, na ordem Equipamento, Na fonte,
+  Equipamento Supervisório:
   - **Na fonte** = o inversor da fonte ligado a este, com o farol na mesma linha (`celFonte`): a ligação da plataforma
     (`selLiga`, grava no `/decidir` pelo Salvar) quando ela conhece o inversor; pelo nome (`selPeloNome`: o escolhido vai
     ao Equipamento Supervisório) quando não conhece (a usina nova, o inversor novo ou de nome trocado); "pelo nome" na
     fonte que liga pelo nome (Athon, Axis). Digitar o nome refaz só a célula Na fonte da linha (redesenhar a tabela
-    tiraria o foco de quem segue com o Tab). Farol amarelo = sugerido, escolhido e não salvo, ou o nome não chega da fonte;
+    tiraria o foco de quem segue com o Tab). Farol amarelo = sugerido, escolhido e não salvo, o nome não chega da fonte, ou
+    dois da fonte com o mesmo nome: a lista pede "escolha um dos 2 pelo id", com os dois no topo e o id de cada um, e o
+    Salvar liga o escolhido e desconsidera o outro (o caso da Segredo 1.3);
+  - **Equipamento Supervisório** = o nome como o supervisório o escreve (`celSup`), **travado** quando a chave tem a
+    lista da fonte (vem do escolhido no Na fonte); digitável só sem ela (Athon, Axis, fonte sem leitura, chave sem fonte),
+    onde ele é a própria ligação;
   - **a sugestão pelo número** (`sugerir`, `EqLigacao.sugerirPeloNumero`): ao ler as fontes, em cada chave, o inversor
     sem ligação e o da fonte sem ligação de mesmos números no nome ("UG1 INVERSOR01" e "Inversor 1.1" ou "UNI_Inv_1.1"),
     só em par de mão única, entram no rascunho, amarelos, com o aviso "N inversores ligados pelos números do nome". Nada
     grava sem o Salvar; uma vez por fonte nesta página (o Descartar não traz de volta). Na bancada, a União abriu com os
     12 ligados e um Salvar gravou tudo;
-  - **o cartão não liga**: na linha sem par diz o que a tabela já escolheu ("→ Inversor 1.1 · falta Salvar a estrutura",
-    depois "· salvo: a plataforma liga na próxima leitura", pelo `window.__eqTabela.quem` e o evento `eq-rascunho`) ou
-    "ligue na tabela dos inversores, coluna Na fonte". O "Abrir na plataforma" e a janela `#dpx-janela` saíram; a rota
-    `/equipamentos/fontes/janela` ficou, sem botão que a abra;
+  - **o cartão não liga nem lista os pares** (a grade fonte/fio/cadastro saiu): mostra a fonte, de onde a plataforma lê
+    o cadastro, a situação e os alertas, e lista só o que sobra (`sobras`): o inversor da fonte sem inversor desta usina
+    nem escolhido na tabela, e o desconsiderado, com o Desconsiderar e o Desfazer. A situação conta o escolhido na tabela
+    ("12 escolhidos na tabela: falta Salvar", depois "salvos: ligam na próxima leitura"), pelo `window.__eqTabela.quem`, e
+    o cartão se refaz a cada `eq-rascunho` sem fechar. O "Abrir na plataforma" e a janela `#dpx-janela` saíram; a rota
+    `/equipamentos/fontes/janela` ficou, sem botão que a abra. O editor do inversor pelo lápis (`#dpx-editor`) ficou sem
+    quem o abra (o lápis morava na grade);
   - os valores da tabela dos inversores ficam no centro, como os cabeçalhos.
   Prova: `tests/test_base_equipamentos_na_fonte_10_12.py` (a conta da sugestão roda no node).
 - Prova: `tests/test_base_equipamentos_depara_fontes.py` (a Céu Azul III de 13/11: o INVERSOR05 duas vezes, o INVERSOR09

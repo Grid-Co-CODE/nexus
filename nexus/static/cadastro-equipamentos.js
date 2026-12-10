@@ -279,16 +279,16 @@
       var opChaves = function (v) { return '<option value="">sem chave</option>' + st.chaves.map(function (ch) { return '<option value="' + ch.supervisorio_id + '"' + (ch.supervisorio_id === v ? ' selected' : '') + '>' + esc(ch.chave) + '</option>'; }).join(''); };
       var opCabs = function (v) { return '<option value="">sem cabine</option>' + st.cabines.map(function (c) { return '<option value="' + esc(c.k) + '"' + (c.k === v ? ' selected' : '') + '>' + esc(c.nome) + '</option>'; }).join(''); };
       h += '<div class="cad-rolagem"><table class="cad-tabela eq-tab eq-tab-inv"><thead><tr><th>#</th><th>Usina Supervisório</th><th>Equipamento</th>' +
-        '<th title="O nome do inversor como o supervisório o escreve">Equipamento Supervisório</th>' +
-        '<th title="O inversor da fonte ligado a este, com o farol: verde ligado, amarelo a conferir ou salvar. Escolher na lista liga; quando os números do nome casam (UG1 INVERSOR01 e Inversor 1.1), a ligação já vem sugerida">Na fonte</th>' +
+        '<th title="O inversor da fonte ligado a este, com o farol: verde ligado, amarelo a conferir ou salvar. Escolher na lista liga; quando os números do nome casam (UG1 INVERSOR01 e Inversor 1.1), a ligação já vem sugerida. Nome repetido na fonte vem com o id de cada um">Na fonte</th>' +
+        '<th title="O nome do inversor como o supervisório o escreve: vem do escolhido em Na fonte. Sem a lista da fonte (a Athon e a Axis ligam pelo nome), digite-o">Equipamento Supervisório</th>' +
         '<th>Equipamento Parente</th><th class="num">Potência (kWp)</th><th class="num">Strings Ativas</th><th></th></tr></thead><tbody>';
       st.inversores.forEach(function (x, i) {
         var calc = kwpCalculado(x);
         h += '<tr' + (!x.chave && st.chaves.length ? ' class="eq-linha-falta"' : '') + '><td class="id">' + (i + 1) + '</td>' +
           '<td class="eq-w-chave"><select class="gc-campo" data-tipo="inv" data-i="' + i + '" data-campo="chave" aria-label="Usina Supervisório de ' + esc(x.nome) + '"' + ro + '>' + opChaves(x.chave) + '</select></td>' +
           '<td class="eq-w-nome">' + campo('inv', i, 'nome', x.nome, ' maxlength="120" aria-label="Equipamento ' + (i + 1) + '"') + '</td>' +
-          '<td class="eq-w-sup">' + celSup(x, i) + '</td>' +
           '<td class="eq-w-fonte">' + celFonte(x, i) + '</td>' +
+          '<td class="eq-w-sup">' + celSup(x, i) + '</td>' +
           '<td class="eq-w-cab"><select class="gc-campo" data-tipo="inv" data-i="' + i + '" data-campo="cabine" aria-label="Equipamento Parente de ' + esc(x.nome) + '"' + ro + '>' + opCabs(x.cabine) + '</select></td>' +
           '<td class="eq-w-num">' + campo('inv', i, 'potencia_kwp', paraCampo(x.potencia_kwp), ' inputmode="decimal" placeholder="' + (calc != null ? '≈ ' + fmt(calc) + ' calc.' : '') + '" aria-label="kWp de ' + esc(x.nome) + '"') + '</td>' +
           '<td class="eq-w-str">' + campo('inv', i, 'strings_esperadas_qtd', x.strings_esperadas_qtd == null ? '' : x.strings_esperadas_qtd, ' inputmode="numeric" aria-label="Strings Ativas de ' + esc(x.nome) + '"') + '</td>' +
@@ -473,11 +473,21 @@
   }
   /* Equipamento Supervisório e Na fonte (10/12/2026). Levi, na União: "tem que ligar duas coisas duas vezes [...] Adiciona
      mais uma coluna de na fonte [...] se fizer sentido, já linka automático. Se não fizer, a pessoa vai lá e faz. E aí
-     inclui isso na parte da tabela de inversores". O Equipamento Supervisório é o nome como o supervisório o escreve
-     (sempre digitável); o Na fonte é o inversor da fonte ligado a este, com o farol na mesma linha. Escolher o da fonte
-     preenche o nome quando a ligação é pelo nome (a usina que a plataforma ainda não conhece); com a usina conhecida,
-     é a ligação dela (grava no Salvar). */
+     inclui isso na parte da tabela de inversores". E depois: "a ordem fica equipamento, na fonte e equipamento
+     supervisório [...] É melhor deixar travado [...] no caso de duplicado, a separação por ID para a pessoa escolher pelo
+     ID na fonte". O Na fonte é o inversor da fonte ligado a este, com o farol na mesma linha (o nome repetido vem com o
+     id); o Equipamento Supervisório é o nome como o supervisório o escreve, travado quando a chave tem a lista da fonte.
+     Escolher o da fonte preenche o nome quando a ligação é pelo nome (a usina que a plataforma ainda não conhece); com a
+     usina conhecida, é a ligação dela (grava no Salvar). */
   function celSup(x, i) {
+    // travado quando a chave tem a lista da fonte (Levi, 10/12/2026: "É melhor deixar travado [...] e aí só detecta
+    // automaticamente"): vem do escolhido no Na fonte. Sem a lista (a Athon e a Axis ligam pelo nome; a fonte sem
+    // leitura; a chave sem fonte) ele é a própria ligação, e se digita
+    var lista = x.chave != null && ((FONTES && (FONTES[x.chave] || []).length) || (NOMES[x.chave] || []).length);
+    if (lista) {
+      return '<span class="eq-sup-lido gc-dado" title="Vem do inversor escolhido em Na fonte">' +
+        (x.equipamento_supervisorio ? esc(x.equipamento_supervisorio) : '<span class="mudo">—</span>') + '</span>';
+    }
     var dica = x.chave != null && COMO[x.chave] === 'nome' ? ' title="Nesta fonte o inversor liga pelo nome que ela manda: escreva-o como ela escreve"' : '';
     return campo('inv', i, 'equipamento_supervisorio', x.equipamento_supervisorio, ' maxlength="120" placeholder="ex.: INVERSOR01" aria-label="Equipamento Supervisório de ' + esc(x.nome) + '"' + dica);
   }
@@ -533,7 +543,10 @@
     // dois da fonte ligados a este (o substituído e o novo): nenhum vem marcado, para que escolher QUALQUER um seja a escolha
     var dois = meus.length > 1 && !mudou, sel = dois ? '' : (meus[0] || '');
     var exib = function (nome) { var b = f.alvos.filter(function (y) { return y.nome === nome; })[0]; return (b && (b.exibicao || b.nome)) || nome; };
-    var op = '<option value="">' + (dois ? 'escolha um dos ' + meus.length : meus.length ? 'sem ligação' : 'ligar a…') + '</option>' + f.linhas.map(function (l) {
+    // os dois de mesmo nome (o substituído e o novo) no topo da lista, cada um com o id: a escolha é por ele (Levi,
+    // 10/12/2026: "no caso de duplicado, [...] a separação por ID para a pessoa escolher pelo ID na fonte")
+    var linhas = dois ? f.linhas.filter(function (l) { return meus.indexOf(l.id) >= 0; }).concat(f.linhas.filter(function (l) { return meus.indexOf(l.id) < 0; })) : f.linhas;
+    var op = '<option value="">' + (dois ? 'escolha um dos ' + meus.length + ' pelo id' : meus.length ? 'sem ligação' : 'ligar a…') + '</option>' + linhas.map(function (l) {
       var outro = ef.porId[l.id] && ef.porId[l.id] !== a.nome ? ef.porId[l.id] : null;
       // 07/12/2026, Levi: "Inversor 08. Hoje no 1.8. Não leu hoje. Como assim não leu hoje?". "hoje no 1.8" era "está
       // ligado ao 1.8"; "não leu hoje" era "a fonte não mandou dado deste inversor hoje", e aparecia em TODOS quando a
@@ -543,7 +556,8 @@
                 (l.hoje || !f.leuHoje ? '' : ' · não mandou dado hoje') + (l.substituido ? ' · substituído na fonte' : '');
       return '<option value="' + esc(l.id) + '"' + (l.id === sel ? ' selected' : '') + '>' + esc(rot) + '</option>';
     }).join('');
-    var tom = mudou ? 'alerta' : (meus.length ? 'ok' : ''), dica = mudou ? (SUG.indexOf(x) >= 0 ? 'Sugerido pelos números do nome: confira e salve' : 'Escolhido agora: grava com o Salvar') :
+    var tom = mudou || dois ? 'alerta' : (meus.length ? 'ok' : ''), dica = dois ? 'A fonte manda ' + meus.length + ' inversores com este nome: escolha o deste pelo id (o outro sai do tempo real no Salvar)' :
+      mudou ? (SUG.indexOf(x) >= 0 ? 'Sugerido pelos números do nome: confira e salve' : 'Escolhido agora: grava com o Salvar') :
       (meus.length ? 'Ligado na plataforma (' + f.fonte_nome + ')' : 'Sem ligação: o tempo real não sabe as esperadas deste inversor');
     var linhaSel = f.linhas.filter(function (l) { return l.id === sel; })[0];
     if (!mudou && linhaSel && !linhaSel.hoje && f.leuHoje) dica += ': o inversor da fonte não mandou dado hoje';

@@ -2,17 +2,19 @@
    repositório da plataforma). Levi: "no de para do equipamento, tem que ser possível editar o equipamento da usina".
 
    1. Os cartões: um por fonte que chega nas chaves da usina aberta (GET data-cartoes-url, JSON da rota
-      equipamentos_fontes). Cada par é UMA linha da grade de três colunas (a fonte, o fio, o cadastro): a cor do "sem par"
-      atravessa a coluna do meio (Levi, 13/11/2026, com a foto: "a coluna Liga está cortando a cor amarelo").
+      equipamentos_fontes): a fonte, de onde a plataforma lê o cadastro, a situação e os alertas. A grade dos pares (a
+      fonte, o fio, o cadastro) saiu em 10/12/2026: a ligação é na tabela dos inversores (ver 3).
    2. O lápis: o editor do inversor do CADASTRO (a estrutura do Nexus; o estado vem do <script id="dpx-dados">, o mesmo
       do editor da aba Equipamentos). Grava pelo mesmo Salvar (POST salvar_url, a usina inteira com o selo). Na chave que
       a plataforma ainda lê da aba Equipamentos, o Salvar pergunta (Levi, 13/11/2026: "Pergunta ao salvar"): as
       diferenças Nexus × aba do que está salvo, "Salvar e passar a valer na plataforma" (marca a chave no lugar da aba) ou
       "Salvar só no Nexus".
-   3. A linha sem par (10/12/2026): o cartão não liga nada. Levi, na União: "tem que ligar duas coisas duas vezes [...]
-      inclui isso na parte da tabela de inversores". A ligação é na tabela dos inversores, coluna Na fonte
-      (cadastro-equipamentos.js), e o cartão diz o que ela já escolheu ("→ Inversor 1.1 · falta Salvar a estrutura",
-      window.__eqTabela.quem) ou manda ligar lá. A janela da plataforma e o "Abrir na plataforma" saíram no mesmo dia.
+   3. O cartão não liga nada (10/12/2026). Levi, na União: "tem que ligar duas coisas duas vezes [...] inclui isso na
+      parte da tabela de inversores", e depois, com o print dos 12 pares: "não precisa ter aquela ligação zona". A
+      ligação é na tabela dos inversores, coluna Na fonte (cadastro-equipamentos.js); o cartão lista só o que sobra da
+      fonte (sem inversor desta usina, nem escolhido na tabela: window.__eqTabela.quem) e o desconsiderado, com o
+      Desconsiderar e o Desfazer, e a situação conta o escolhido na tabela ("12 escolhidos na tabela: falta Salvar").
+      A janela da plataforma e o "Abrir na plataforma" saíram no mesmo dia.
    Nada aqui decide um par sozinho; a ponte com a plataforma é só de leitura. */
 (function () {
   'use strict';
@@ -45,10 +47,6 @@
   }
 
   /* ── 1. os cartões ─────────────────────────────────────────────────────────────────────────────────────────────── */
-  var MODO = {ok: ['ph-check', 'liga pelo nome'], decidido: ['ph-link', 'decidido na tela'],
-              ordem: ['ph-list-numbers', 'pela ordem: conferir'], sem: ['ph-question', 'sem par'],
-              desconsiderado: ['ph-prohibit', 'desconsiderado: não é desta usina']};
-
   /* o "Desconsiderar" (10/12/2026). Levi, na Segredo: "Quando tiver inversores sem par deve ter a opção de ignorar". O
      mesmo desconsiderar do Modo de-para da plataforma, gravado no estado dela: a leitura do inversor da fonte sai do tempo
      real e a linha fica apagada aqui, com o "Desfazer". Só na fonte que a plataforma diz que aceita (`desconsidera`) e
@@ -61,7 +59,12 @@
   function situacao(c) {
     if (c.erro) return ['neutro', 'sem leitura'];
     var at = ativas(c);
-    var sem = at.filter(function (l) { return l.modo === 'sem'; }).length;
+    // o sem par que a tabela dos inversores já escolheu não conta como sem par: diz se falta Salvar ou só a leitura
+    var esc_ = at.filter(function (l) { return l.modo === 'sem'; }).map(function (l) { return escolhido(c, l); });
+    var aSalvar = esc_.filter(function (q) { return q && !q.salvo; }).length, salvos = esc_.filter(function (q) { return q && q.salvo; }).length;
+    var sem = esc_.filter(function (q) { return !q; }).length;
+    if (!sem && aSalvar) return ['alerta', aSalvar + (aSalvar === 1 ? ' escolhido na tabela: falta Salvar' : ' escolhidos na tabela: falta Salvar')];
+    if (!sem && salvos) return ['neutro', salvos + (salvos === 1 ? ' salvo: liga na próxima leitura' : ' salvos: ligam na próxima leitura')];
     var ordem = at.filter(function (l) { return l.modo === 'ordem'; }).length;
     var cont = {};
     at.forEach(function (l) { if (l.alvo) cont[l.alvo.nome] = (cont[l.alvo.nome] || 0) + 1; });
@@ -75,25 +78,13 @@
     return [c.luz, a ? (a.nivel === 'critico' ? 'falta' : 'atenção') : 'ok'];
   }
 
-  function ladoCadastro(alvo, invId, dica) {
-    var nome = alvo.exibicao || alvo.nome;
-    var sub = (alvo.exibicao && alvo.nome && alvo.nome !== alvo.exibicao ? alvo.nome : '') +
-              (alvo.esp ? (alvo.exibicao && alvo.nome !== alvo.exibicao ? ' · ' : '') + alvo.esp + ' str' : '');
-    // na tela Equipamentos (17/11/2026) não há lápis: o cadastro está logo abaixo, na tabela dos inversores
-    var lapis = invId != null && E
-      ? '<button type="button" class="dpx-lapis" data-dpx-editar="' + esc(invId) + '"' + (dica ? ' data-dpx-dica="' + esc(dica) + '"' : '') +
-        ' aria-label="Editar ' + esc(nome) + ' no cadastro" title="Editar no cadastro"><i class="ph ph-pencil-simple" aria-hidden="true"></i></button>'
-      : invId != null ? '' : '<span class="gc-status gc-status--neutro" title="Este inversor está no cadastro que a plataforma lê (a aba Equipamentos), e não na estrutura do Nexus">só na aba</span>';
-    return '<div class="dpx-pc"><span class="dpx-pc-txt"><span>' + esc(nome) + '</span>' + (sub ? '<small class="gc-dado">' + esc(sub) + '</small>' : '') + '</span>' + lapis + '</div>';
-  }
-
   function cartao(c, ci) {
     var st = situacao(c);
     var h = '<details class="dpx-fonte"' + (st[0] !== 'ok' ? ' open' : '') + '>' +
       '<summary><span class="dpx-ico"><i class="ph ph-broadcast" aria-hidden="true"></i></span>' +
       '<span class="dpx-fonte-nome"><b>' + esc(c.fonte_nome) + '</b><span class="gc-dado">' + esc(c.usina) + '</span></span>' +
       '<span class="dpx-cad" title="De onde a plataforma lê o cadastro desta chave">' + (c.no_lugar_da_aba ? 'cadastro do Nexus' : 'cadastro da aba Excel') + '</span>' +
-      '<span class="gc-status gc-status--' + st[0] + '">' + esc(st[1]) + '</span></summary>';
+      '<span class="gc-status gc-status--' + st[0] + '" data-dpx-chip="' + ci + '">' + esc(st[1]) + '</span></summary>';
     var alertas = (c.alertas || []).filter(function (a) { return a.nivel !== 'info' || c.provisorio !== a.texto; });
     if (alertas.length) {
       h += '<ul class="dpx-alertas">' + alertas.map(function (a) {
@@ -103,44 +94,8 @@
     }
     if (c.erro) {
       h += '<p class="dpx-nota">Não li esta fonte na plataforma: ' + esc(c.erro) + '.</p>';
-    } else if (c.linhas.length || c.sobra.length) {
-      h += '<div class="dpx-pares" role="table" aria-label="Inversores de ' + esc(c.fonte_nome) + '">' +
-        '<div class="dpx-par dpx-par--cab" role="row"><span role="columnheader">Na fonte</span><span role="columnheader" class="dpx-meio">Liga</span>' +
-        '<span role="columnheader">No cadastro</span></div>';
-      var pode = podeDesconsiderar(c), noAlvo = {};
-      ativas(c).forEach(function (l) { if (l.alvo) noAlvo[l.alvo.nome] = (noAlvo[l.alvo.nome] || 0) + 1; });
-      c.linhas.forEach(function (l, li) {
-        var m = MODO[l.modo] || MODO.ok, fora = l.modo === 'desconsiderado';
-        var sub = [l.repetido || fora || l.substituido ? 'id ' + l.id : '', l.repetido ? 'nome repetido' : '',
-                   l.substituido ? 'substituído na fonte' : '', fora ? 'desconsiderado' : ''].filter(Boolean).join(' · ');
-        // o botão vai no lado da fonte: na linha sem par, na de nome repetido e na desconsiderada (o Desfazer)
-        var bt = pode && (fora || l.modo === 'sem' || l.repetido || (l.alvo && noAlvo[l.alvo.nome] > 1))
-          ? '<button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma dpx-desc" data-dpx-desc="' + ci + '|' + li + '" aria-label="' +
-            esc((fora ? 'Desfazer o desconsiderar de ' : 'Desconsiderar ') + l.fonte + ' (id ' + l.id + ')') + '" title="' +
-            (fora ? 'Volta a contar esta leitura nesta usina' : 'Este inversor da fonte não é desta usina (o substituído, o que sobrou): a leitura dele sai do tempo real') + '">' +
-            '<i class="ph ' + (fora ? 'ph-arrow-counter-clockwise' : 'ph-prohibit') + '" aria-hidden="true"></i><span class="dpx-desc-txt">' + (fora ? 'Desfazer' : 'Desconsiderar') + '</span></button>'
-          : '';
-        h += '<div class="dpx-par dpx-par--' + l.modo + '" role="row"><div class="dpx-pc"><span class="dpx-pc-txt"><span class="gc-dado">' + esc(l.fonte) + '</span>' +
-          (sub ? '<small class="gc-dado" title="' + esc(sub) + '">' + esc(sub) + '</small>' : '') + '</span>' + bt + '</div>' +
-          '<div class="dpx-fio dpx-fio--' + l.modo + '"><i class="ph ' + m[0] + '" role="img" aria-label="' + m[1] + '" title="' + m[1] + '"></i></div>';
-        if (fora) {
-          h += '<div class="dpx-pc"><small class="mudo">fora da usina: a leitura dele não entra no tempo real</small></div></div>';
-        } else if (l.alvo) {
-          h += ladoCadastro(l.alvo, l.inversor_id) + '</div>';
-        } else {
-          h += '<div class="dpx-pc dpx-pc--acoes">' + ligarA(c, ci, l, li) + '</div></div>';
-        }
-      });
-      c.sobra.forEach(function (s) {
-        // três casos: a fonte liga pelo nome (Athon, Axis), a lista da fonte não foi lida, ou a fonte não manda este
-        var tipo = s.so_cadastro ? ['nome', 'ph-text-aa', 'pelo nome', 'liga pelo nome']
-          : s.sem_leitura ? ['nome', 'ph-minus', 'sem leitura', 'sem a lista da fonte']
-          : ['falta', 'ph-x', 'não chega', 'não chega da fonte'];
-        h += '<div class="dpx-par dpx-par--' + (tipo[0] === 'falta' ? 'falta' : 'neutro') + '" role="row"><div class="dpx-pc"><small class="mudo">' + tipo[3] + '</small></div>' +
-          '<div class="dpx-fio dpx-fio--' + tipo[0] + '"><i class="ph ' + tipo[1] + '" role="img" aria-label="' + tipo[2] + '"></i></div>' +
-          ladoCadastro(s.alvo, s.inversor_id, tipo[0] === 'falta' ? 'A fonte não manda este inversor. Se ela manda com outro nome, troque aqui o nome no supervisório.' : '') + '</div>';
-      });
-      h += '</div>';
+    } else {
+      h += '<div data-dpx-corpo="' + ci + '">' + sobras(c, ci) + '</div>';
     }
     var pe = c.nota || c.provisorio || (c.sem_leitura && c.edita_inversor
       ? 'A plataforma não tem agora a lista de inversores desta fonte (a leitura do ciclo dela): "Ler de novo" depois do próximo ciclo.'
@@ -149,22 +104,42 @@
     return h;
   }
 
-  // a linha sem par: o que a tabela dos inversores já escolheu para ela, ou onde ligar
-  function tabela() { var T = window.__eqTabela; return T && T.viva() ? T : null; }
-  function ligarA(c, ci, l, li) {
-    if (c.supervisorio_id == null) return '';
-    var q = escolhido(c, l);
-    return '<span class="dpx-escolha' + (q ? ' dpx-escolha--sim' : '') + '" data-dpx-liga="' + ci + '|' + li + '">' + esc(rotulo(q)) + '</span>';
+  /* a lista do cartão (10/12/2026, Levi, com o print dos 12 pares da União: "se a ligação dos inversores na fonte já tá
+     aqui na tabelinha de equipamentos [...] não precisa ter aquela ligação zona"). A ligação é na tabela dos inversores,
+     coluna Na fonte; o cartão lista só o que sobra da fonte, o que nenhum inversor desta usina leva (nem na plataforma,
+     nem escolhido na tabela), e o desconsiderado, com o botão de cada um (o substituído da Segredo, que a API PV segue
+     listando: não é desta usina). Se refaz a cada mudança da tabela (`eq-rascunho`), sem fechar o cartão. */
+  function sobras(c, ci) {
+    var pode = podeDesconsiderar(c), lin = [];
+    c.linhas.forEach(function (l, li) {
+      var fora = l.modo === 'desconsiderado';
+      if (!fora && (l.modo !== 'sem' || escolhido(c, l))) return;
+      var sub = ['id ' + l.id, l.substituido ? 'substituído na fonte' : '', fora ? 'desconsiderado: a leitura não entra no tempo real' : ''].filter(Boolean).join(' · ');
+      var bt = pode ? '<button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma dpx-desc" data-dpx-desc="' + ci + '|' + li + '" aria-label="' +
+        esc((fora ? 'Desfazer o desconsiderar de ' : 'Desconsiderar ') + l.fonte + ' (id ' + l.id + ')') + '" title="' +
+        (fora ? 'Volta a contar esta leitura nesta usina' : 'Este inversor da fonte não é desta usina (o substituído, o que sobrou): a leitura dele sai do tempo real') + '">' +
+        '<i class="ph ' + (fora ? 'ph-arrow-counter-clockwise' : 'ph-prohibit') + '" aria-hidden="true"></i><span class="dpx-desc-txt">' + (fora ? 'Desfazer' : 'Desconsiderar') + '</span></button>' : '';
+      lin.push('<li class="dpx-sobra' + (fora ? ' dpx-sobra--fora' : '') + '"><span class="dpx-pc-txt"><span class="gc-dado">' + esc(l.fonte) + '</span><small class="gc-dado">' + esc(sub) + '</small></span>' + bt + '</li>');
+    });
+    if (!lin.length) return '';
+    var semPar = c.linhas.filter(function (l) { return l.modo === 'sem' && !escolhido(c, l); }).length;
+    return (semPar ? '<p class="dpx-nota">' + semPar + (semPar === 1 ? ' inversor da fonte sem inversor desta usina' : ' inversores da fonte sem inversor desta usina') +
+      ': ligue na tabela dos inversores (coluna Na fonte) ou desconsidere o que não é desta usina.</p>' : '') +
+      '<ul class="dpx-sobras" aria-label="Inversores de ' + esc(c.fonte_nome) + ' fora desta usina">' + lin.join('') + '</ul>';
   }
+  function atualizarCartao(ci) {
+    var c = CARTOES[ci];
+    if (!c || c.erro) return;
+    var corpo = $('[data-dpx-corpo="' + ci + '"]', raiz), chip = $('[data-dpx-chip="' + ci + '"]', raiz), st = situacao(c);
+    if (corpo) corpo.innerHTML = sobras(c, ci);
+    if (chip) { chip.textContent = st[1]; chip.className = 'gc-status gc-status--' + st[0]; }
+  }
+
+  function tabela() { var T = window.__eqTabela; return T && T.viva() ? T : null; }
   function escolhido(c, l) {
     var T = tabela();
     return T && T.quem ? T.quem(c.supervisorio_id, l.fonte, c.fonte + '|' + c.plant_id, l.id) : null;
   }
-  function rotulo(q) {
-    return q ? '→ ' + q.nome + (q.salvo ? ' · salvo: a plataforma liga na próxima leitura' : ' · falta Salvar a estrutura')
-      : 'ligue na tabela dos inversores, coluna Na fonte';
-  }
-
   function desenhar() {
     var alvo = $('[data-dpx-cartoes]', raiz);
     alvo.innerHTML = CARTOES.length ? CARTOES.map(cartao).join('')
@@ -316,13 +291,7 @@
   // redesenhar os cartões (o aberto e o fechado de cada um ficam como a pessoa deixou)
   document.addEventListener('eq-rascunho', function () {
     if (!viva()) return;
-    document.querySelectorAll('[data-dpx-liga]').forEach(function (el) {
-      var pos = el.getAttribute('data-dpx-liga').split('|'), c = CARTOES[+pos[0]], l = c && c.linhas[+pos[1]];
-      if (!l) return;
-      var q = escolhido(c, l);
-      el.textContent = rotulo(q);
-      el.classList.toggle('dpx-escolha--sim', !!q);
-    });
+    CARTOES.forEach(function (c, ci) { atualizarCartao(ci); });
   });
 
   // a tabela dos inversores gravou ligações na plataforma: os cartões (e a coluna Equipamento Supervisório) se releem

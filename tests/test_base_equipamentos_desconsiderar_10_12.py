@@ -152,10 +152,11 @@ def test_o_cartao_oferece_desconsiderar_so_com_a_plataforma_e_a_tabela_gravando(
     assert "'eq-desconsiderar'" in js and "data-dpx-desc" in js and "Desfazer" in js
     # a contagem "N de N ligados" não conta o desconsiderado
     assert "function ativas(c)" in js and "at.length + ' de ' + at.length + ' ligados'" in js
-    # o botão também na linha cujo inversor do cadastro tem dois da fonte (de nomes diferentes: a escolha é manual)
-    assert "noAlvo[l.alvo.nome] > 1" in js and "do cadastro com dois da fonte" in js
+    # o inversor do cadastro com dois da fonte se resolve na tabela (Na fonte, pelo id: o Salvar desconsidera o outro);
+    # o cartão só conta, e lista o que sobra com o botão (10/12/2026: a grade dos pares saiu do cartão)
+    assert "do cadastro com dois da fonte" in js and "function sobras(c, ci)" in js
     eq = (RAIZ / "cadastro-equipamentos.js").read_text(encoding="utf-8")
     assert "document.addEventListener('eq-desconsiderar'" in eq and "postar(p.desconsiderar, d)" in eq
     assert "L.desconsiderar(f, LIGA[fk])" in eq and "substituído na fonte" in eq
     css = (RAIZ / "cadastro.css").read_text(encoding="utf-8")
-    assert ".dpx-par--desconsiderado" in css and ".dpx-fio--desconsiderado" in css
+    assert ".dpx-sobra--fora" in css
