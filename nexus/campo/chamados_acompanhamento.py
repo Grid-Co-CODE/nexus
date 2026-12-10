@@ -101,7 +101,9 @@ def publicar(config, sessao=None, *, ler=None, agora=None, forcar=False) -> dict
            "sem_usina": sum(1 for r in lin if not r[3]),
            "status_tela": sum(1 for r in lin if r[15] == "tela"), "status_nota": sum(1 for r in lin if r[15] == "nota"),
            "status_fora_da_lista": conta["status_fora_da_lista"],
-           "local_tela": sum(1 for r in lin if r[17] == "tela"), "local_fora_da_lista": conta["local_fora_da_lista"]}
+           "local_tela": sum(1 for r in lin if r[17] == "tela"),
+           "local_levantamento": sum(1 for r in lin if r[17] == "levantamento"),
+           "local_fora_da_lista": conta["local_fora_da_lista"]}
     if not lin:
         atuais = livros.ler(base, s, F.LIVRO, F.ABA)
         if atuais:

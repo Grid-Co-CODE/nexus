@@ -40,8 +40,9 @@ vazio e conta); `status_por` diz de onde veio (`tela` ou `nota`). A OS concluíd
 numa etapa, contados em 05/12, apareciam abertos nos relatórios).
 O LOCAL DA FALHA (10/12/2026): Levi, "tem que ter a opção de escolher onde foi a falha". O que a pessoa escolhe na tela de
 Garantias (`os_creator · chamados_obs`, tipo "local", a lista em `extra.locais`; vale a última), um ou mais da lista
-fechada (`dominios.LOCAL_FALHA`), juntos por " + ". `local_falha_por` = "tela"; sem escolha, os dois vazios. A
-sugestão que a tela mostra pela nota NÃO entra: só vira dado quando alguém confirma. O texto do "Outro" fica na aba das
+fechada (`dominios.LOCAL_FALHA`), juntos por " + ". `local_falha_por` = "tela" (uma pessoa) ou "levantamento" (a carga
+de 10/12/2026 com a sugestão pela nota dos chamados de tracker abertos, `extra.por`); sem escolha, os dois vazios. A
+sugestão que a tela mostra sem gravar NÃO entra: só vira dado quando alguém confirma. O texto do "Outro" fica na aba das
 observações (texto livre não vai ao fato, regra 8): aqui, só "Outro".
 """
 import json
@@ -148,9 +149,9 @@ def status_da_tela(obs) -> dict:
 
 
 def local_da_tela(obs) -> dict:
-    """{nº da OS: [locais]} da última escolha do local da falha pela tela de Garantias (`os_creator · chamados_obs`, tipo
-    "local", a lista em `extra.locais`; [] = retirado na tela). Vale a última, pela hora gravada. Desta aba só a lista
-    sai: o texto do "Outro", a pessoa e o e-mail ficam lá."""
+    """{nº da OS: ([locais], de onde veio)} da última escolha do local da falha (`os_creator · chamados_obs`, tipo
+    "local", a lista em `extra.locais`; [] = retirado na tela; de onde veio em `extra.por`, "tela" sem a marca). Vale a
+    última, pela hora gravada. Desta aba só a lista e a marca saem: o texto do "Outro", a pessoa e o e-mail ficam lá."""
     out = {}
     for x in sorted(obs or (), key=lambda x: str(x.get("quando") or "")):
         if str(x.get("tipo") or "").strip() != "local" or not str(x.get("os") or "").strip():
@@ -161,8 +162,10 @@ def local_da_tela(obs) -> dict:
                 e = json.loads(e) if e.strip() else {}
             except ValueError:
                 e = {}
-        lista = e.get("locais") if isinstance(e, dict) else None
-        out[str(x.get("os")).strip()] = [str(v) for v in lista] if isinstance(lista, list) else []
+        e = e if isinstance(e, dict) else {}
+        lista, por = e.get("locais"), str(e.get("por") or "").strip()
+        out[str(x.get("os")).strip()] = ([str(v) for v in lista] if isinstance(lista, list) else [],
+                                         por if por in dominios.LOCAL_FALHA_POR else "tela")
     return out
 
 
@@ -231,8 +234,8 @@ def linhas(rows, lig, equip=None, hoje=None, tela=None, conta=None, locais=None)
         if conta is not None and fora:
             conta["status_fora_da_lista"] += 1
         k = str(os_)
-        local, local_fora = dominios.local_falha((locais or {}).get(k))
-        local_por = "tela" if k in (locais or {}) else None
+        lista, local_por = (locais or {}).get(k) or ([], None)
+        local, local_fora = dominios.local_falha(lista)
         if conta is not None and local_fora:
             conta["local_fora_da_lista"] += 1
         out.append([os_, _dia(ini), _dia(fim), uid, como, site or None, eid, ecomo, codigo or None, SITUACAO[st],

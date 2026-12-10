@@ -165,11 +165,24 @@ def do_os(folio) -> list:
     return [x for x in vigentes(listar()) if x["os"] == alvo]
 
 
+def conta_como_atualizacao(x: dict) -> bool:
+    """A carga do levantamento de 10/12/2026 (o local da falha lido das notas, `extra.por` = "levantamento") não é
+    atualização do chamado: gravada de uma vez nos 129 chamados de tracker abertos, zeraria o "há N dias sem
+    atualização" e apagaria o pulso de todos. A escolha de uma pessoa conta, como o status."""
+    return not (x.get("tipo") == "local" and (x.get("extra") or {}).get("por") == "levantamento")
+
+
+def ultima_atualizacao(obs) -> str:
+    """Quando da última entrada que conta como atualização (`conta_como_atualizacao`); "" sem nenhuma."""
+    return max((x["quando"] for x in obs or () if conta_como_atualizacao(x)), default="")
+
+
 def ultima_por_os() -> dict:
     """{nº da OS: quando da última entrada} — a régua da cobrança ("há N dias sem atualização")."""
     out = {}
     for x in vigentes(listar()):
-        out[x["os"]] = max(out.get(x["os"], ""), x["quando"])
+        if conta_como_atualizacao(x):
+            out[x["os"]] = max(out.get(x["os"], ""), x["quando"])
     return out
 
 

@@ -48,7 +48,7 @@
 </div>
 {%- endmacro %}
 {% macro local_valor(pode) -%}
-<span data-local-txt>{{ (local.texto if local and local.texto else '—') }}</span>
+<span data-local-txt{% if local and local.por == 'levantamento' and local.texto %} class="loc-lev" title="Gravado pelo levantamento das notas de 10/12/2026, não por uma pessoa: confira e troque se não for este"{% endif %}>{{ (local.texto if local and local.texto else '—') }}</span>
 {%- if pode %}<button type="button" class="det-mini" data-local-abrir title="Escolher onde foi a falha (um ou mais)">{{ 'trocar' if local and local.texto else 'escolher' }}</button>{% endif %}
 {%- endmacro %}
 {% set pode_local = pode_gravar and c.col in ('chegou', 'ticket', 'fim') %}

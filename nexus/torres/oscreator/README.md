@@ -3768,6 +3768,12 @@ de ETM ainda aberta lá, na sessão do Fracttal da pessoa, fechando cada tarefa 
   devolução. Os casos reais que viraram regra estão nos comentários de `acomp_local` (o "Bi-motor" e o "eixo de rotação"
   do título são o modelo; "gira com auxílio da bateria" é o teste do técnico; "trackers 4, 5 ... + RSU 1" não é só a
   RSU). A sugestão nunca vira dado sozinha.
+- **A carga do levantamento** (Levi, 10/12/2026: "Pode gravar os 129 em lote"): os 129 chamados de tracker abertos com o
+  local escrito na nota receberam a sugestão gravada de uma vez, com a marca `extra.por` = "levantamento" (quem:
+  "Levantamento pela nota"). A tela mostra o gravado assim sublinhado em pontilhado, com a marca no passar do mouse; o
+  "trocar" ou o salvar de uma pessoa, mesmo com o mesmo local, grava de novo e a marca sai. Essa linha NÃO conta como
+  atualização do chamado (`chamados_obs_store.conta_como_atualizacao`): gravada de uma vez em todos, zeraria o "há N
+  dias sem atualização" e o pulso de cada um. A carga pulou toda OS que já tinha local escolhido.
 - **Como provar:** `tests/test_oscreator_garantias_local_10_12.py` (a regra e a tela) e
   `tests/test_dados_fato_chamado_local.py` (o fato). A regra, rodada nos 168 chamados do levantamento, dá o mesmo da
   planilha conferida à mão. Visto numa bancada falsa (Fracttal e banco de mentira) em 1440 e 375 px: escolher, confirmar,

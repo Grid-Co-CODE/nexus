@@ -887,7 +887,7 @@ def detalhe(folio):
     linha["criado_por"] = det.get("criado_por") or linha.get("criado_por") or ""     # Dados: "Criado por" (27/10/2026)
     hoje = aw.agora_brt()
     fim_tela = max((o["quando"] for o in obs if o["tipo"] == "finalizado"), default="")
-    c = aw.cartao(dict(linha, note=nota), ticket, (obs[-1]["quando"] if obs else ""), hoje, fim_tela,
+    c = aw.cartao(dict(linha, note=nota), ticket, obs_store.ultima_atualizacao(obs), hoje, fim_tela,
                   status=_status_trocado(obs))
     n = aw.ler_nota(nota)
     # a OS 3 criada à mão sem a cadeia na nota (20/10/2026): a OS mãe do Fracttal entra no lugar. Só nesse caso há um
@@ -1045,7 +1045,8 @@ def api_local(folio):
     if erro:
         return _erro(erro, 502)
     atual = al.escolhido(obs)
-    if atual is not None and (atual["locais"], atual["outro"]) == (locais, outro):
+    # o mesmo de antes não grava de novo; o do levantamento confirmado por uma pessoa grava, e vira escolha dela
+    if atual is not None and (atual["locais"], atual["outro"], atual["por"]) == (locais, outro, "tela"):
         return jsonify({"ok": True, "texto": atual["texto"], "mensagem": "O local já era este."})
     nome, email = _quem()
     txt = al.texto(locais, outro)

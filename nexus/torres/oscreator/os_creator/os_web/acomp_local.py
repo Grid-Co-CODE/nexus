@@ -35,6 +35,10 @@ COMUNS = (PLACA_COM, FONTE, CABOS, OUTRO)
 # a lista inteira, na ordem em que a escolha é escrita ("TCU (controlador do tracker) + Motor / atuador")
 LOCAIS = DO_TRACKER + DO_INVERSOR + DOS_OUTROS + COMUNS
 LIMITE_OUTRO = 120
+# de onde veio a escolha (`extra.por`): a pessoa na tela ou a carga do levantamento de 10/12/2026 (Levi: "Pode gravar os
+# 129 em lote"), que gravou a sugestão pela nota dos chamados de tracker abertos, com a marca, para não passar por
+# escolha de gente. A tela mostra a marca; o "trocar" de alguém vira "tela"
+POR = ("tela", "levantamento")
 
 # o tipo do chamado pelo tipo, pelo nome e pelo código do ativo (o tracker tem a TCU, a NCU e a RSU; ETKR é a estrutura)
 _RX_TRACKER = re.compile(r"tracker|\bTCUs?\b|\bNCU\d*\b|\bRSU\d*\b|ETKR", re.I)
@@ -86,16 +90,17 @@ def texto(locais, outro) -> str:
 
 
 def escolhido(obs) -> dict | None:
-    """A última escolha entre as observações desta OS: {"locais", "outro", "texto", "quem", "quando"}; None se nunca
-    escolheram. Lista vazia = retirado na tela (vale como escolha: a sugestão não volta)."""
+    """A última escolha entre as observações desta OS: {"locais", "outro", "texto", "quem", "quando", "por"}; None se
+    nunca escolheram. Lista vazia = retirado na tela (vale como escolha: a sugestão não volta)."""
     for o in reversed(obs or []):
         if o.get("tipo") != "local":
             continue
         e = o.get("extra") or {}
         locais = [x for x in (e.get("locais") or []) if x in LOCAIS]
         outro = str(e.get("outro") or "").strip() if OUTRO in locais else ""
+        por = str(e.get("por") or "").strip()
         return {"locais": locais, "outro": outro, "texto": texto(locais, outro), "quem": o.get("quem") or "",
-                "quando": o.get("quando") or ""}
+                "quando": o.get("quando") or "", "por": por if por in POR else "tela"}
     return None
 
 

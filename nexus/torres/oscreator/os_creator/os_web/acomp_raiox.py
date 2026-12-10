@@ -75,7 +75,7 @@ def blocos(folio, o: dict, ticket: str | None = None, obs=None, erro_obs: str = 
     fim_tela = max((x["quando"] for x in obs if x["tipo"] == "finalizado"), default="")
     status = next((str((x.get("extra") or {}).get("status") or "").strip() for x in reversed(obs)
                    if x.get("tipo") == "status"), None)
-    c = aw.cartao(linha, ticket, (obs[-1]["quando"] if obs else ""), hoje, fim_tela, status=status)
+    c = aw.cartao(linha, ticket, obs_store.ultima_atualizacao(obs), hoje, fim_tela, status=status)
     if not c["code"]:
         c["code"] = str(o.get("codigo") or "")
     n = aw.ler_nota(nota)

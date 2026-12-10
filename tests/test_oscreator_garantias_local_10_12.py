@@ -62,6 +62,8 @@ def test_vale_a_ultima_escolha_e_o_retirado_tambem_vale():
     assert (e["locais"], e["outro"], e["texto"], e["quem"]) == ([L.MOTOR, L.OUTRO], "Trilho",
                                                                  "Motor / atuador + Outro: Trilho", "B")
     assert L.escolhido(obs + [{"tipo": "local", "extra": {"locais": []}}])["texto"] == ""
+    assert e["por"] == "tela"
+    assert L.escolhido([{"tipo": "local", "extra": {"locais": [L.NCU], "por": "levantamento"}}])["por"] == "levantamento"
     assert L.escolhido([{"tipo": "obs"}]) is None
 
 
@@ -223,6 +225,19 @@ def test_a_mesma_escolha_nao_grava_de_novo_e_nenhum_retira(tela):
     assert "Pela nota" not in c.get("/os/chamados/acompanhamento/9202").get_data(as_text=True)
 
 
+def test_o_gravado_pelo_levantamento_tem_a_marca_e_o_trocar_de_uma_pessoa_tira(tela):
+    c, banco = tela
+    banco.append({"id": "lev", "quando": "2026-12-10T09:00:00-03:00", "os": "9202", "tipo": "local",
+                  "texto": "Local da falha: NCU", "quem": "Levantamento", "email": "", "ativo": "",
+                  "extra": {"locais": [L.NCU], "outro": "", "por": "levantamento"}})
+    d = _dados(c.get("/os/chamados/acompanhamento/9202").get_data(as_text=True))
+    assert 'class="loc-lev"' in d and "levantamento das notas de 10/12/2026" in d and ">trocar</button>" in d
+    # a pessoa que confirma o mesmo local grava, e a marca sai
+    c.post("/os/api/acomp/9202/local", json={"locais": [L.NCU], "wid": 2})
+    assert len(banco) == 2 and banco[-1]["extra"] == {"locais": [L.NCU], "outro": ""}
+    assert 'class="loc-lev"' not in _dados(c.get("/os/chamados/acompanhamento/9202").get_data(as_text=True))
+
+
 def test_os_cancelada_nao_grava_o_local(tela):
     c, banco = tela
     assert c.post("/os/api/acomp/9203/local", json={"locais": [L.TCU], "wid": 3}).status_code == 400
@@ -240,3 +255,17 @@ def test_no_raio_x_da_os_o_local_tem_caixa_propria(tela):
 def test_a_escolha_entra_como_evento_na_linha_do_tempo():
     e = aw.entrada({"tipo": "local", "texto": "Local da falha: NCU", "quando": "2026-12-10T10:00:00-03:00"})
     assert e["ev"] is True and e["editavel"] is False
+
+
+def test_a_carga_do_levantamento_nao_conta_como_atualizacao_do_chamado(monkeypatch):
+    """Gravada de uma vez nos 129 chamados, ela zeraria o "há N dias sem atualização" e o pulso de todos."""
+    import chamados_obs_store as obs_store
+    linhas = [{"id": "a", "quando": "2026-12-01T10:00:00-03:00", "os": "9301", "tipo": "obs", "texto": "x", "extra": {}},
+              {"id": "b", "quando": "2026-12-10T15:00:00-03:00", "os": "9301", "tipo": "local", "texto": "y",
+               "extra": {"locais": [L.TCU], "por": "levantamento"}},
+              {"id": "c", "quando": "2026-12-10T15:00:00-03:00", "os": "9302", "tipo": "local", "texto": "z",
+               "extra": {"locais": [L.TCU]}}]
+    monkeypatch.setattr(obs_store, "listar", lambda forcar=False: linhas)
+    assert obs_store.ultima_por_os() == {"9301": "2026-12-01T10:00:00-03:00", "9302": "2026-12-10T15:00:00-03:00"}
+    assert obs_store.ultima_atualizacao(linhas[:2]) == "2026-12-01T10:00:00-03:00"
+    assert obs_store.ultima_atualizacao(linhas[1:2]) == ""

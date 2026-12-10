@@ -303,7 +303,8 @@ escolher). A Visão do responsável lê daqui e põe por cima a troca feita na t
 `local_falha_por`, no FIM do fato: o que a pessoa escolheu na tela de Garantias
 (`os_creator · chamados_obs`, tipo "local", a lista em `extra.locais`; vale a última), um ou mais da lista fechada
 `dominios.LOCAL_FALHA` (cópia de `acomp_local.LOCAIS`, conferida por teste), juntos por " + " na ordem da lista;
-`local_falha_por` = `tela`. Um local fora da lista derruba a escolha inteira (vazio e conta `local_fora_da_lista`). A
+`local_falha_por` = `tela` (uma pessoa) ou `levantamento` (a carga de 10/12/2026 com a sugestão pela nota dos chamados
+de tracker abertos, marcada em `extra.por`; ver o README do OS Creator). Um local fora da lista derruba a escolha inteira (vazio e conta `local_fora_da_lista`). A
 sugestão que a tela mostra pela nota NÃO entra (só vira dado quando alguém confirma), e o texto do "Outro" fica na aba
 (texto livre, regra 8): no fato, só "Outro".
 

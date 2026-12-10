@@ -283,9 +283,10 @@ _STATUS_CHAMADO = sorted(((norm(s), s) for s in STATUS_CHAMADO + (STATUS_CONCLUI
 LOCAL_FALHA = ("TCU (controlador do tracker)", "Motor / atuador", "NCU", "RSU", "Bateria", "Painel / módulo dedicado",
                "Estrutura do tracker / mecânica", "O próprio inversor", "Ventoinha", "O próprio equipamento",
                "Placa de comunicação", "Fonte de alimentação", "Cabos e conectores", "Outro")
-# de onde veio (regra 5, linhagem): só a escolha na tela. A sugestão pela nota que a tela mostra não é dado: só vira
-# quando alguém confirma (Levi: "que não tiver, fica vazio")
-LOCAL_FALHA_POR = ("tela",)
+# de onde veio (regra 5, linhagem): a escolha de uma pessoa na tela, ou a carga do levantamento de 10/12/2026 (Levi:
+# "Pode gravar os 129 em lote": a sugestão pela nota dos chamados de tracker abertos, gravada com a marca
+# `extra.por` = "levantamento"). A sugestão que a tela mostra sem gravar não é dado: só vira quando alguém confirma
+LOCAL_FALHA_POR = ("tela", "levantamento")
 
 
 def local_falha(locais):

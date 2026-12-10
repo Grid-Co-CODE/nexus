@@ -239,6 +239,8 @@ dl.dados dd.resp{display:flex;align-items:center;justify-content:flex-end;flex-w
   padding:7px 10px;border:1px dashed var(--ln2);border-radius:8px;font-size:12px;color:var(--mu)}
 .loc-sug b{color:var(--tx);font-weight:600}
 .loc-sug span{cursor:help}
+/* o gravado pelo levantamento de 10/12/2026 (não por uma pessoa): sublinhado pontilhado, a marca no passar do mouse */
+.loc-lev{cursor:help;text-decoration:underline dotted var(--fa);text-underline-offset:3px}
 .loc-ed{margin-top:10px;padding-top:10px;border-top:1px solid var(--ln)}
 .loc-ops{display:flex;flex-wrap:wrap;gap:6px}
 .loc-op{border:1px solid var(--ln2);border-radius:999px;background:transparent;color:var(--mu);font:500 11.5px/1.4 var(--font);
