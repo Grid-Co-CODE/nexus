@@ -220,6 +220,8 @@ def parecer(itens: list[dict]) -> dict:
 ESCALA_META = 120.0      # a barra da meta do mês vai de 0 a 120% (quem passa da meta ainda cabe); a marca fica em 100%
 # as OS abertas por estado no Fracttal (`manutencao.por_usina`): (o campo, o nome na legenda, a chave da cor da barra)
 _ESTADOS_OS = (("nao_iniciadas", "não iniciadas", "ni"), ("em_execucao", "em execução", "ex"),
+               # a pausada pelo técnico (10/12/2026, o caso do supervisor): antes caía em "em execução"
+               ("pausadas_os", "pausadas pelo técnico", "pa"),
                ("em_verificacao", "em verificação", "ve"))
 _RONDA_TIPO = {"longa_pendente": "ronda longa pendente", "nunca": "nunca rondada", "sem_ronda": "sem ronda no prazo"}
 
@@ -353,6 +355,17 @@ def os_grupos(man: dict | None, cls_atrasadas: str = "alerta", nomes: dict | Non
     if par:
         out.append({"chave": "pausadas", "rot": "Pausadas", "n": len(par), "tom": "alerta", "detalhado": True,
                     "nota": "fora da programação, com o motivo", "itens": par})
+    # a OS que o técnico pausou no Fracttal, com o motivo do App (10/12/2026, um supervisor: "to com essa OS
+    # pausada pelo operador, mas na visão do supervisor consta como em execução"): a 15919 e a 18307 ficavam em "Em
+    # execução", sem o porquê
+    pt = [{"os": x.get("os"), "wid": x.get("wid"),
+           "txt": " · ".join(p for p in (str(x.get("motivo") or ""), f"desde {dm(x['desde'])}" if x.get("desde") else "",
+                                         (f"{x['tarefas']} tarefas pausadas" if (x.get("tarefas") or 0) > 1 else ""))
+                             if p)}
+          for x in man.get("os_pausadas") or []]
+    if pt:
+        out.append({"chave": "pausadas_tecnico", "rot": "Pausadas pelo técnico", "n": len(pt), "tom": "alerta",
+                    "detalhado": True, "nota": "paradas esperando algo, com o motivo do App", "itens": pt})
     for chave, campo, rot, nota in (("verificacao", "os_verificacao", "Esperando a verificação", "feitas, falta aprovar"),
                                     ("execucao", "os_em_execucao", "Em execução", "")):
         itens = [{"os": x.get("os"), "wid": x.get("wid"), "txt": ""} for x in man.get(campo) or []]

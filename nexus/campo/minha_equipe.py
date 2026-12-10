@@ -132,6 +132,20 @@ def pausadas(rows: list[dict], usinas: list[dict], hoje: date, vigentes: set | N
                                  "usina": nome.get(r["_uid"]) or r.get("usina") or "", "tarefa": r.get("tarefa") or "",
                                  "tecnico": r.get("resp_os") or "", "motivo": "pausada no Fracttal", "dias": None,
                                  "origem": "quadro", "itens": []})
+    # a OS que o técnico pausou no Fracttal, com o motivo e o desde do App (10/12/2026, um supervisor: "to com
+    # essa OS pausada pelo operador, mas na visão do supervisor consta como em execução"): a pausada que não está no Quadro
+    # (a 15919, parada desde 09/10, saiu da programação) não aparecia aqui. A do Quadro ganha o motivo; a marca do PCM,
+    # logo abaixo, vence as duas
+    for u in usinas:
+        for x in (u.get("manutencao") or {}).get("os_pausadas") or ():
+            desde = x.get("desde")
+            item = saida.setdefault((u["usina_id"], str(x["os"])), {
+                "os": str(x["os"]), "usina_id": u["usina_id"], "usina": u["usina"], "tarefa": "", "tecnico": "",
+                "motivo": "", "dias": None, "origem": "pausa_app", "itens": []})
+            if not item.get("tarefa") and x.get("tarefa"):
+                item["tarefa"] = x["tarefa"]
+            item.update(motivo=str(x.get("motivo") or "").strip() or "pausada no Fracttal",
+                        dias=(hoje - (desde.date() if hasattr(desde, "date") else desde)).days if desde else None)
     for u in usinas:
         for x in (u.get("manutencao") or {}).get("todas_paradas") or ():
             if vigentes is not None and x.get("item") and x["item"] not in vigentes:

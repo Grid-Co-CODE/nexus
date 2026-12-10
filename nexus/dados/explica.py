@@ -59,6 +59,7 @@ RESUMO = {
     "zeladoria": "Cada etapa da vistoria de zeladoria feita pelo App",
     "ranking_pontos": "O placar de pontos do ciclo de cada técnico, como o App calcula",
     "ranking_tarefas": "As OS que não pontuaram cheio no ranking, com o motivo",
+    "pausa_tarefa_app": "Cada tarefa pausada no Fracttal, com o motivo e desde quando",
     # ── Segurança · HSEQ ──
     "pt": "Cada Permissão de Trabalho pedida no App, por equipamento",
     "decisao_pt": "A decisão sobre cada equipamento de uma PT, tomada no Nexus",
@@ -295,6 +296,11 @@ PARA_QUE = {
                        "devolvidas, as de nota abaixo do piso e as anuladas por elas, com a OS, a nota e o motivo. "
                        "Quem lista é o App; o Nexus mostra na linha do técnico no Ranking de pontos, para o supervisor "
                        "cobrar com o dado na mão.",
+    "pausa_tarefa_app": "Mostra que a OS está parada, e por quê: cada tarefa pausada no Fracttal, com o motivo e a nota "
+                        "do registro da pausa, desde quando e quem pausou (o técnico no App, a pausa automática do App "
+                        "ou alguém no Fracttal). Quem lê e publica é o App; o Nexus tira essas OS de \"em execução\" e "
+                        "as mostra como pausadas pelo técnico na Visão do responsável, no prontuário, na Minha equipe "
+                        "e no card da OS.",
     "ranking_pontos": "Guarda o placar do ciclo de pontos do App de Campo: uma linha por técnico e mês, com a posição, "
                       "os pontos de tarefas, de rondas e de bônus, e quem ficou fora do ciclo e por quê. Quem calcula é "
                       "o App, pela régua do ciclo; o Nexus mostra na tela Ranking de pontos, sem recalcular.",

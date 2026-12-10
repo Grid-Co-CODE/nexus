@@ -564,6 +564,9 @@ a.ins-titulo:hover{color:var(--verde-texto)}
 .pu-pilha-p--ni{background:color-mix(in srgb,var(--tinta) 26%,transparent)}
 .pu-pilha-p--ex{background:color-mix(in srgb,var(--tinta) 55%,transparent)}
 .pu-pilha-p--ve{background:color-mix(in srgb,var(--tinta) 88%,transparent)}
+/* a pausada pelo técnico (10/12/2026), entre a em execução e a em verificação, no mesmo tom: o que pede ação é o
+   grupo "Pausadas pelo técnico" da lista, com o ponto âmbar */
+.pu-pilha-p--pa{background:color-mix(in srgb,var(--tinta) 72%,transparent)}
 .pu-pilha-p--ou{background:color-mix(in srgb,var(--tinta) 14%,transparent)}
 .pu-pilha-leg{list-style:none;display:flex;flex-wrap:wrap;gap:2px 14px;margin:0;padding:0;font-size:11.5px;line-height:1.5;color:var(--tinta-2)}
 .pu-pilha-leg li{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}

@@ -356,7 +356,14 @@ def manutencao_fonte(b, hoje, agora, listagem: dict | None = None) -> tuple[dict
     except Exception as e:      # noqa: BLE001 — sem os motivos, o resto do bloco vale
         erro_motivos = f"{type(e).__name__}: {str(e)[:120]}"
     chamados_os = {visao.D._id(r.get("os")) for r in visao._livro(LIVRO_CHAMADOS, ABA_CHAMADOS)} - {None}
-    t = M.tarefas_por_usina(tarefas if tarefas else None, marcas, chamados_os, hoje)
+    # o porquê das OS pausadas, do App (10/12/2026, o caso do supervisor: `pausas_app`). Sem o livro, a OS pausada segue
+    # pausada, só sem o motivo (a tela diz "sem motivo registrado")
+    from . import pausas_app as PA
+    try:
+        pausas = PA.por_os(visao._livro(PA.LIVRO, PA.ABA), cfg.get("NEXUS_PESSOA_HMAC"))
+    except Exception:            # noqa: BLE001 — antes da 1ª publicação do App, ou o banco fora
+        pausas = None
+    t = M.tarefas_por_usina(tarefas if tarefas else None, marcas, chamados_os, hoje, pausas)
     passada = hoje - timedelta(days=hoje.weekday() + 7)
     prog = _programacao_recente({data_id(passada), data_id(passada + timedelta(days=7))}, listagem)
     s = M.semana_por_usina(prog, hoje, agora.strftime("%H:%M"))
@@ -1073,6 +1080,9 @@ def linha_manutencao(u: dict, limite: int) -> dict:
                     "itens": [{"forte": f"{n} {txt}", "txt": "", "quadro": q} for n, txt, q in (
                         (m.get("em_verificacao") or 0, "esperando a aprovação", False),
                         (nao, "não iniciada" if nao == 1 else "não iniciadas", True),
+                        # a pausada pelo técnico tem linha própria (10/12/2026, o caso do supervisor: contava como em execução)
+                        (m.get("pausadas_os") or 0, "pausada pelo técnico" if m.get("pausadas_os") == 1
+                         else "pausadas pelo técnico", False),
                         (m.get("em_execucao") or 0, "em execução", False)) if n]})
     if atr:
         det.append({"rot": "Atrasadas", "forte": "",
@@ -1095,6 +1105,15 @@ def linha_manutencao(u: dict, limite: int) -> dict:
                                "os_card": {"wid": x.get("wid"), "folio": x["os"]}}
                               for x in m.get("lista_paradas") or []],
                     "mais": 0})
+    if m.get("pausadas_os"):
+        # a OS que o técnico pausou e o porquê, do App (10/12/2026, o caso do supervisor: elas contavam como em execução)
+        ps = m.get("os_pausadas") or []
+        det.append({"rot": "Pausadas pelo técnico", "forte": "",
+                    "resto": _plural(m["pausadas_os"], "OS parada esperando algo", "OS paradas esperando algo"),
+                    "itens": [{"forte": f"OS {x['os']}", "txt": " · ".join(t for t in (
+                        x.get("motivo"), f"desde {_dm(x['desde'])}" if x.get("desde") else "") if t),
+                               "os_card": {"wid": x.get("wid"), "folio": x["os"]}} for x in ps[:5]],
+                    "mais": max(0, len(ps) - 5)})
     if pct is not None or m.get("hoje_devidas"):
         partes = []
         if pct is not None:

@@ -801,6 +801,25 @@ FATOS = (
                     "Último acesso; coluna nova só no fim. Sem e-mail nem o token do FCM. Quem não aparece não abriu o "
                     "Nexus Field com login (o App pelo navegador e o celular sem os serviços do Google não se "
                     "registram). A versão atual é a mais nova que algum aparelho tem"),
+    # as tarefas pausadas no Fracttal, com o motivo do App (10/12/2026, um supervisor: "to com essa OS pausada
+    # pelo operador, mas na visão do supervisor consta como em execução"): o App publica (a v415). Registrado antes da 1ª
+    # publicação. Telas: a Visão do responsável e o prontuário (Pausadas pelo técnico), a Minha equipe (OS pausadas) e o
+    # card da OS (nexus/campo/pausas_app.py)
+    Fato("pausa_tarefa_app", "Tarefa pausada no Fracttal, com o motivo do App", "campo", "pausas_app_campo · Pausadas",
+         "1 linha = 1 tarefa PAUSED no Fracttal em OS em processo, como o App a leu na hora da publicação",
+         _d(data=("cod", "Pausada em e Gerado em (ISO, UTC)"), pessoa=("hmac", "Pessoa (HMAC)"), os=("cod", "OS"),
+            equipamento=("cod", "Código")),
+         tipo="sem_medida", chave=("ID da tarefa",),
+         fontes=("pausas_app_campo · Pausadas",),
+         janela_origem="o que está pausado agora no Fracttal (a leitura da conta inteira que o App já faz)",
+         observacao="quem publica é o App (a v415), de hora em hora aos :25, troca integral; livro vazio e leitura do "
+                    "Fracttal que falhou não sobem. Colunas lidas pelo NOME: ID da tarefa, OS, Código, Tarefa, Usina, "
+                    "Pausada em, Categoria, Motivo (cifrado), Pessoa (HMAC), Origem, Gerado em; coluna nova só no fim. "
+                    "Origem app = pausada pelo técnico no App; auto = a pausa automática do App (6 h sem registro); "
+                    "fracttal = pausada ou repausada no Fracttal web ou no OS Creator Web. Desde a v416 o motivo e o "
+                    "Pausada em são os do registro da pausa no Fracttal (a auditoria do App é a reserva). O motivo é texto livre do técnico e vem cifrado (HKDF-SHA256 da "
+                    "NEXUS_PESSOA_HMAC com nexus-app-campo/motivo-pausa/v1, AES-256-GCM com o dado associado "
+                    "campo/pausa/<ID da tarefa>, formato do Cofre)"),
     Fato("fechamento_coletor", "Fechamento pelo coletor", "campo", "campo_nexus · fechamentos",
          "1 linha = 1 tarefa da fila do Fracttal",
          _d(data=("cod", "fim"), usina=("id", "usina_id"), equipe=("nome", "regiao"), pessoa=("id", "pessoa_id"),

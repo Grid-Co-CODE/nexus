@@ -22,6 +22,7 @@ from datetime import date, timedelta
 from ..dados import equipamento as E
 from ..dados import fatos as D
 from ..dados.calendario import data_id
+from . import pausas_app as PA
 
 DIAS_ATRASO = 10
 META_SEMANA = 85.0
@@ -75,6 +76,7 @@ def _vazio() -> dict:
             "atrasadas_os": 0, "maior_atraso": None,
             "lista_atrasadas": [], "todas_atrasadas": [], "vencem": 0, "paradas": 0, "motivo_comum": None,
             "lista_paradas": [], "todas_paradas": [], "os_verificacao": [], "os_nao_iniciadas": [], "os_em_execucao": [],
+            "pausadas_os": 0, "os_pausadas": [],
             "zeladoria_proxima": None, "zeladoria_vencida": None, "zeladoria_ultima": None,
             "tipos_abertos": []}
 
@@ -83,12 +85,20 @@ def _min(a, b):
     return b if a is None or (b is not None and b < a) else a
 
 
-def tarefas_por_usina(tarefas, marcas: list[dict], os_de_chamado: set, hoje: date) -> dict[int, dict]:
+def tarefas_por_usina(tarefas, marcas: list[dict], os_de_chamado: set, hoje: date,
+                      pausas: dict | None = None) -> dict[int, dict]:
     """Por `usina_id`, o que o bloco mostra (ver `_vazio`). `tarefas` = as linhas do fato (o banco pode dar tudo como
-    texto); None = o fato ainda não está no banco: só as paradas, por marca, como o painel faz sem a Gestão PCM."""
+    texto); None = o fato ainda não está no banco: só as paradas, por marca, como o painel faz sem a Gestão PCM.
+    `pausas` = {nº da OS: as tarefas pausadas com o motivo do App} (`pausas_app.por_os`); None = sem o livro do App: a OS
+    pausada continua pausada, só sem o motivo."""
     idx = {(m["os"], m["codigo"], m["chave"]): m for m in marcas}
     out, abertas, verif, atr, tipo_atr, wids, paradas = {}, {}, {}, {}, {}, {}, {}
     comecou = set()
+    # a OS em processo PAUSADA (10/12/2026, um supervisor: "to com essa OS pausada pelo operador, mas na visão
+    # do supervisor consta como em execução"): a que tem tarefa viva pausada e nenhuma em progresso. Até aqui ela caía em
+    # "em execução" (a pausada está no `_COMECOU`): a 15919, parada desde 09/10 esperando a peça, e a 18307, esperando
+    # equipe, apareciam como trabalho andando. A tarefa pausada COM motivo do PCM continua nas Paradas (a marca vence)
+    rodando, pausada = set(), set()
     info: dict = {}             # por OS: os tipos, os ativos e a data programada mais cedo das tarefas vivas
 
     def r_(uid):
@@ -127,6 +137,11 @@ def tarefas_por_usina(tarefas, marcas: list[dict], os_de_chamado: set, hoje: dat
             continue
         if fora:
             continue
+        est = D._txt(t.get("estado_tarefa"))
+        if est == "em_progresso":
+            rodando.add(os_)
+        elif est == "pausada":
+            pausada.add(os_)
         abertas.setdefault(uid, set()).add(os_)
         i = info.setdefault(os_, {"tipos": set(), "codigos": set(), "equipamentos": set(), "prog": None})
         if tipo:
@@ -155,13 +170,18 @@ def tarefas_por_usina(tarefas, marcas: list[dict], os_de_chamado: set, hoje: dat
         # os tipos das OS abertas (Visão do gestor, 30/11/2026: o raio-x vê se há OS que mapeie o PR baixo)
         r["tipos_abertos"] = sorted({t for o in abertas.get(uid, ()) for t in (info.get(o) or {}).get("tipos", ())})
         em_processo = abertas.get(uid, set()) - verif.get(uid, set())
+        paus = ((em_processo & comecou) & pausada) - rodando
         r["nao_iniciadas"] = len(em_processo - comecou)
-        r["em_execucao"] = len(em_processo) - r["nao_iniciadas"]
+        r["pausadas_os"] = len(paus)
+        r["em_execucao"] = len(em_processo) - r["nao_iniciadas"] - r["pausadas_os"]
         # as OS de cada estado, com o id do Fracttal (o card da OS): o prontuário da usina as lista (12/11/2026, Levi:
         # "mesmo dando drill down, a informação direta ali na lata"). Cada contagem de cima é o tamanho da lista dela
         r["os_verificacao"] = [{"os": o, "wid": wids.get(o)} for o in sorted(verif.get(uid, ()))]
         r["os_nao_iniciadas"] = [_nao_iniciada(o, wids.get(o), info.get(o), hoje) for o in sorted(em_processo - comecou)]
-        r["os_em_execucao"] = [{"os": o, "wid": wids.get(o)} for o in sorted(em_processo & comecou)]
+        r["os_em_execucao"] = [{"os": o, "wid": wids.get(o)} for o in sorted((em_processo & comecou) - paus)]
+        # a pausada com o porquê e o desde, da mais antiga para a mais nova (o motivo é o do App: `pausas_app.resumo`)
+        r["os_pausadas"] = sorted(({"os": o, "wid": wids.get(o), **PA.resumo((pausas or {}).get(o))} for o in paus),
+                                  key=lambda x: (x["desde"] is None, x["desde"] or 0, x["os"]))
         a = atr.get(uid, {})
         r["atrasadas_os"], r["maior_atraso"] = len(a), (max(a.values()) if a else None)
         # a linha da Visão geral mostra as 5 piores; a janela da equipe, todas (Levi, 28/10/2026, sobre o "e mais" do Em

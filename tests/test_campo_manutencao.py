@@ -137,11 +137,14 @@ def test_usina_sem_programacao_fica_neutra():
 def test_a_os_em_processo_nao_iniciada_ou_em_execucao():
     """Levi, 18/10/2026: "Em OSs abertas quero que separe por linha, o que está dependendo de aprovação e o que não foi
     iniciado". A OS em processo sem nenhuma tarefa começada (em progresso, pausada ou feita) não foi iniciada; com uma
-    começada, está em execução; a em verificação espera a aprovação. As três somam as abertas."""
+    começada, está em execução; a em verificação espera a aprovação. Desde 10/12/2026 (um supervisor: "to com
+    essa OS pausada pelo operador, mas na visão do supervisor consta como em execução"), a OS com tarefa pausada e
+    nenhuma em progresso é PAUSADA, não em execução. As quatro somam as abertas."""
     r = _usina([_t(1, 500), _t(2, 500),                                        # nenhuma começada: não iniciada
                 _t(3, 501), _t(4, 501, estado="em_progresso"),                 # uma em progresso: em execução
                 _t(5, 502, estado="finalizada"), _t(6, 502),                   # uma feita: em execução
-                _t(7, 503, estado="pausada"),                                  # pausada no App: em execução
+                _t(7, 503, estado="pausada"),                                  # pausada no App: pausada
                 _t(8, 504, status="em_verificacao", estado="finalizada")])     # esperando a aprovação
-    assert (r["os_abertas"], r["em_verificacao"], r["nao_iniciadas"], r["em_execucao"]) == (5, 1, 1, 3)
-    assert r["nao_iniciadas"] + r["em_execucao"] + r["em_verificacao"] == r["os_abertas"]
+    assert (r["os_abertas"], r["em_verificacao"], r["nao_iniciadas"], r["em_execucao"], r["pausadas_os"]) \
+        == (5, 1, 1, 2, 1)
+    assert r["nao_iniciadas"] + r["em_execucao"] + r["pausadas_os"] + r["em_verificacao"] == r["os_abertas"]

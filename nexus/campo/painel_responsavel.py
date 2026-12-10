@@ -133,6 +133,16 @@ def pendencias_os(usinas: list[dict], hoje=None) -> dict:
             itens.append({"os": x["os"], "wid": x.get("wid"), "situacao": "Pausada",
                           "dias": (hoje - desde).days if desde else None,
                           "motivo": motivo + (f" · por {x['quem']}" if x.get("quem") else "")})
+        # a OS que o técnico pausou no Fracttal, com o motivo do App (10/12/2026, o caso do supervisor: ela contava como em
+        # execução e não aparecia aqui). A OS que já entrou pela marca do PCM não repete
+        ja = {i["os"] for i in itens if i["situacao"] == "Pausada"}
+        for x in m.get("os_pausadas") or ():
+            if x["os"] in ja:
+                continue
+            desde = x.get("desde")
+            itens.append({"os": x["os"], "wid": x.get("wid"), "situacao": "Pausada",
+                          "dias": (hoje - (desde.date() if hasattr(desde, "date") else desde)).days if desde else None,
+                          "motivo": (str(x.get("motivo") or "").strip() or "pausada no Fracttal") + " · pelo técnico"})
         if not itens:
             continue
         com_atr |= {(u["usina_id"], i["os"]) for i in itens if i["situacao"] == "Atrasada"}

@@ -1219,7 +1219,28 @@ das usinas dele. Levi, 18/10/2026: o objetivo é os responsáveis largarem os pa
   a revisão de 18/10/2026 achou que só a tarefa ainda aberta contava, e a OS que o técnico terminou sumia). No detalhe,
   uma linha por situação (Levi, 18/10/2026: "separe por linha, o que está dependendo de aprovação e o que não foi
   iniciado"): esperando a aprovação, **não iniciada** (OS em processo sem nenhuma tarefa em progresso, pausada no App ou
-  feita) e em execução (com uma); as três somam as abertas. A não iniciada é um link para o Quadro da semana com o
+  feita), **pausada pelo técnico** e em execução; as quatro somam as abertas. **Pausada pelo técnico (10/12/2026)**: a
+  OS com tarefa viva pausada no Fracttal e NENHUMA em progresso (a tarefa pausada com marca do PCM segue nas Paradas). O
+  caso: um supervisor, "to com essa OS pausada pelo operador, mas na visão do supervisor consta como em
+  execução [...] assim como outras OS" (a 15919, parada desde 09/10 esperando peça, e a 18307, esperando equipe, caíam
+  em "em execução" porque a pausada está no `_COMECOU`). **A pausa do App É a do Fracttal** (Levi, 10/12: "se está
+  pausada pelo técnico, tem que pausar também no Fracttal"): o App, o Fracttal web e o OS Creator Web chamam o mesmo
+  `wo_tasks_execution_pause`, com o motivo do catálogo e a nota. O Fracttal não tem OS "pausada" (só Em Processo, Em
+  Verificação, Concluída e Cancelada): a pausa mora no cronômetro da TAREFA, com o motivo e a nota no trecho PAUSED. O
+  porquê, o desde e quem pausou chegam pelo livro `pausas_app_campo · Pausadas` (`campo/pausas_app.py`), que o App
+  publica de hora em hora, uma linha por tarefa PAUSED, com o motivo CIFRADO pelo contrato da v342 com a info
+  `nexus-app-campo/motivo-pausa/v1` e o dado associado `campo/pausa/<id da tarefa>`. Desde a v416 do servidor o motivo
+  vem do registro da pausa NO FRACTTAL (o que o cliente vê; antes, da auditoria do App, que só tinha as pausas feitas
+  nele: 95 de 198 em 10/12); Origem `app` (o técnico no App), `auto` (a pausa automática do App, 6 h sem registro) ou
+  `fracttal` (pausada ou repausada no Fracttal web ou no OS Creator Web), e o título do aviso diz quem ("Pausada pelo
+  técnico", "automaticamente pelo App", "no Fracttal"). A pausa da OS é a mais antiga com motivo; sem o livro ou sem
+  motivo, "pausada sem motivo registrado". Aparece na linha OS abertas e no
+  bloco "Pausadas pelo técnico" da Visão, no prontuário (a barra, entre a em execução e a em verificação, no mesmo tom de
+  cinza; e o grupo com o ponto âmbar), na Minha equipe (OS pausadas, a marca do PCM vence), no painel do responsável e no
+  card da OS (o aviso acima do banner, `os_web/pausa_da_os.py`, com a hora em que o App conferiu). A tela do cliente
+  (`os_do_cliente`, `visao_cliente`) segue dizendo "em execução" na OS, de propósito: o que o cliente lê fica para o
+  Levi decidir (a tarefa pausada já aparece como "pausada" no card do cliente). Prova:
+  `tests/test_campo_pausas_app_10_12.py`. A não iniciada é um link para o Quadro da semana com o
   cliente e a usina filtrados ("filtrando o cliente com o nome da usina pesquisada"): a busca vai pelo site do Fracttal
   do de-para ("Cliente - Usina - UF", o nome do arquivo do PCM; `sites_fracttal`, feito na conta da tela desde
   19/10/2026, e não no pedido), e sem ele, ou com o provisório

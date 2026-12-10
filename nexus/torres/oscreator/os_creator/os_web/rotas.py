@@ -1202,6 +1202,8 @@ def os_detalhe(wid, folio=None):
     status = request.args.get("status") or ""
     template = "os_detalhe_conteudo.html" if parcial else "os_detalhe.html"
     from .insp_web import pai_de_origem      # o "Abrir chamado" só na OS de origem (25/11/2026)
+    from . import pausa_da_os                # a pausa do técnico, com o porquê (10/12/2026, o caso do supervisor)
+    pausa = pausa_da_os.da_os(det.get("folio")) if det.get("status_id") in (None, 1) else None
     return render_template(template, conta=_conta(), aba="hist", d=det, wid=wid, status=status, parcial=parcial,
                            status_cor=STATUS_COR.get(status), fmt=api.fmt_data_br, duracao=api.duracao_os,
-                           pode_chamado=pai_de_origem(det.get("tipo")))
+                           pode_chamado=pai_de_origem(det.get("tipo")), pausa=pausa)

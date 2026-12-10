@@ -59,6 +59,11 @@
   <div class="det-corpo">
     <div class="os-resultado acoes-msg" data-msg hidden></div>
     <div class="os-resultado" data-pdf-msg hidden></div>
+    {# a pausa do técnico (10/12/2026, um supervisor, no card da 15919: "to com essa OS pausada pelo operador, mas
+       na visão do supervisor consta como em execução"): o Fracttal diz Em Processo, e está certo (o Fracttal não tem OS
+       pausada: a pausa é da TAREFA, com o motivo no cronômetro dela); o motivo, o desde e quem pausou são os do registro
+       da pausa no Fracttal (`pausa_da_os`, o livro que o App lê e sobe de hora em hora: a hora da conferência vai junto). `is defined`: a cópia que chega sem reiniciar #}
+    {% if pausa is defined and pausa %}<div class="acoes-warn det-pausa" role="status" data-pausa><p><b>Pausada {{ pausa.por or 'pelo técnico' }}{% if pausa.desde %} desde {{ pausa.desde.strftime('%d/%m/%Y %H:%M') }}{% endif %}</b><br>{{ pausa.motivo }}<small>{{ [(pausa.tarefas ~ ' tarefas pausadas nesta OS') if pausa.tarefas > 1 else '', ('conferido no App às ' ~ pausa.conferido.strftime('%H:%M')) if pausa.conferido else '']|select|join(' · ') }}</small></p></div>{% endif %}
     <div class="det-card det-banner">
       {# o banner em campos lado a lado (Levi, 05/11/2026: "Bora aproveitar esse espaço!"), sem ícone ("Tire esse emoji"): a
          USINA primeiro ("as vezes clico na OS sem contexto e não sei que usina é"; "a usina é mais importante"), a mesma da
