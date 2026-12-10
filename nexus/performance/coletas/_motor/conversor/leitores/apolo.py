@@ -48,7 +48,10 @@ from conversor.nucleo import BD_PERFORMANCE, SEM_USINA, Celula, Leitor, Reconhec
 
 GRAVATA, IRAMAIA, RIO = "Gravatá II", "Iramaia II", "Rio do Peixe I e II"
 IRECE, MACAIBA = "Irece 2", "Macaiba 1"
+LINHARES = "Linhares 1"
 APOLO = [GRAVATA, IRAMAIA, RIO]
+# abas que o SmartLogger cobre: as da Apolo e a Linhares 1 (Axis, 10/12/2026)
+SMARTLOGGER = APOLO + [LINHARES]
 ESTM = [IRECE, MACAIBA]
 
 # SN do SmartLogger (nome do zip) -> aba. A Rio do Peixe tem quatro, um por skid (RP1/RP2 x SK1/SK2).
@@ -61,6 +64,9 @@ SN_SMARTLOGGER = {
     "102459571215": RIO,          # INV0k_RP2_SK2
 }
 NOMES_APOLO = (("rio do peixe", RIO), ("gravata", GRAVATA), ("iramaia", IRAMAIA))
+NOMES_SL = NOMES_APOLO + (("linhares", LINHARES),)
+# o total da usina no perfmg: "Logger" nos da Apolo, "SmartLogger" no da Linhares 1
+TOTAL_SL = ("logger", "smartlogger")
 NOMES_ESTM = (("irece", IRECE), ("macaiba", MACAIBA))
 # o mesmo ponto ESTM_01 "Pyranometer POA" existe na Cedro 1/2 e na Castelo do Piauí (09/11/2026), que não estão
 # conferidas aqui: com o nome delas no arquivo, o leitor nem reconhece — melhor "formato novo" do que a pessoa
@@ -174,7 +180,8 @@ def _ler_perfmg(arq):
 
 
 def _sn_e_baixa(arq):
-    m = re.search(r"performancedata_([0-9a-z]+)_(\d{14})", norm("%s %s" % (arq.origem, arq.nome)))
+    # o da Linhares 1 (10/12/2026) vem sem o SN: PerformanceData_<AAAAMMDDhhmmss>.zip
+    m = re.search(r"performancedata_(?:([0-9a-z]+)_)?(\d{14})", norm("%s %s" % (arq.origem, arq.nome)))
     if not m:
         return None, None
     try:
@@ -212,33 +219,45 @@ def _col_rio(dev, ab=None):
     return "Inversor %d.%d" % (2 * (rp - 1) + sk, k)
 
 
-COLUNA_SL = {GRAVATA: _col_gravata, IRAMAIA: _col_iramaia, RIO: _col_rio}
+def _col_linhares(dev, ab=None):
+    """INV01..INV10 = Inversor 1.1..1.10: igual ao digitado em 71 de 71 dias (15/09 a 24/11/2026; INV06 e INV10 em
+    70) e ao `linhares` do scadaGridco ao centavo em 150 de 150 inversor-dia (25/11 a 09/12). Levi, 10/12/2026:
+    "atualiza o coletor com isso: Linhares Axis"."""
+    m = re.fullmatch(r"inv\s*0*(\d{1,2})", norm(dev))
+    return "Inversor 1.%d" % int(m.group(1)) if m and 1 <= int(m.group(1)) <= 10 else None
+
+
+COLUNA_SL = {GRAVATA: _col_gravata, IRAMAIA: _col_iramaia, RIO: _col_rio, LINHARES: _col_linhares}
 
 
 class SmartLogger(Leitor):
     id = "apolo_smartlogger"
-    fonte = "SmartLogger Huawei (Apolo)"
+    fonte = "SmartLogger Huawei (Apolo e Linhares 1)"
     destino = BD_PERFORMANCE
 
     def reconhecer(self, arq, ctx):
         if not _e_perfmg_day(arq):
             return None
         serie, rep, sem = _ler_perfmg(arq)
-        devs = sorted(d for d in serie if norm(d) != "logger")
+        devs = sorted(d for d in serie if norm(d) not in TOTAL_SL)
         if not devs:
             return None
         sn, baixa = _sn_e_baixa(arq)
-        aba = SN_SMARTLOGGER.get(sn) or _usina_no_nome(arq, NOMES_APOLO)
+        aba = SN_SMARTLOGGER.get(sn) or _usina_no_nome(arq, NOMES_SL)
         if not aba and all(_col_rio(d) for d in devs):
             aba = RIO
+        # INV01..INV10 (sem sufixo) só existe na Linhares 1: a Gravatá é "InverterNN", a Iramaia "Inversor NN" e a Rio
+        # "INV0k_RPr_SKs". O export dela vem sem SN no nome do zip.
+        if not aba and all(_col_linhares(d) for d in devs):
+            aba = LINHARES
         dias = sorted({d for dev in devs for d in serie[dev]})
         rec = Reconhecimento(self.fonte, usinas=[aba] if aba else [], periodo=(dias[0], dias[-1]) if dias else None,
                              estado={"serie": serie, "aba": aba, "sn": sn, "baixa": baixa, "rep": rep, "sem": sem},
                              detalhe="%d inversores · energia do dia" % len(devs))
         if not aba:
             # o nome do inversor sozinho não prova a usina ("InverterNN" é o padrão de fábrica da Huawei)
-            prov = [a for a in APOLO if all(COLUNA_SL[a](d) for d in devs)]
-            rec.candidatas = prov + [a for a in APOLO if a not in prov]
+            prov = [a for a in SMARTLOGGER if all(COLUNA_SL[a](d) for d in devs)]
+            rec.candidatas = prov + [a for a in SMARTLOGGER if a not in prov]
             rec.pergunta = ("Relatório do SmartLogger%s sem número de série conhecido. Inversores: %s. Escolha só se "
                             "tiver certeza da usina." % (" %s" % sn.upper() if sn else "", ", ".join(devs[:4])))
         return rec
@@ -249,14 +268,14 @@ class SmartLogger(Leitor):
         if not aba:
             return [], ["SmartLogger sem usina: escolha a usina no cartão"]
         if aba not in COLUNA_SL:
-            return [], ["%s: o de-para do SmartLogger só cobre %s" % (aba, ", ".join(APOLO))]
+            return [], ["%s: o de-para do SmartLogger só cobre %s" % (aba, ", ".join(SMARTLOGGER))]
         ab = _aba_bd(ctx, aba)
         ini = _antes_da_aba(ab)
         fcol = COLUNA_SL[aba]
         cel, avisos = [], []
         por_col = collections.defaultdict(list)
         for dev in sorted(e["serie"]):
-            if norm(dev) == "logger":                 # o total da usina, não é inversor
+            if norm(dev) in TOTAL_SL:                 # o total da usina, não é inversor
                 continue
             col = fcol(dev, ab)
             if not col:
@@ -280,7 +299,7 @@ class SmartLogger(Leitor):
                           "com o dia ainda aberto" % (aba, abertos, e["baixa"].strftime("%d/%m"),
                                                       e["baixa"].strftime("%H:%M")))
         com_dado = {(dev, d) for dev, x in e["serie"].items() for d in x}
-        sem = sorted({(d, dev) for dev, d in e["sem"] if (dev, d) not in com_dado and norm(dev) != "logger"
+        sem = sorted({(d, dev) for dev, d in e["sem"] if (dev, d) not in com_dado and norm(dev) not in TOTAL_SL
                       and not (ini and d < ini) and not (e["baixa"] and d >= e["baixa"].date())})
         if sem:
             avisos.append("%s: o SmartLogger diz \"No Data\" em %d inversor-dia (%s%s) — sem célula"

@@ -491,6 +491,7 @@ class RelatorioInstalacao(Leitor):
 BURACO = 1800              # s: buraco maior que 30 min não se interpola
 CONGELADO = 1800           # s: a mesma leitura (não zero) por mais de 30 min = supervisório repetindo o último valor
 NOITE_MAX = 20.0           # W/m²: mediana da madrugada (00-04 h) acima disso = estação travada
+ZERADO_MAX = 0.25          # fração das leituras de 09-15 h em <= 1 W/m² a partir da qual o sensor está zerado (morto)
 CANAIS = ("IPOA", "GHI", "ETM1", "ETM2")
 
 
@@ -529,7 +530,12 @@ def _fechar_dia(pts):
       via pares de leituras dentro de 06-18 h: a leitura das 00:00 e a próxima às 09:15 (o congelado da Santa Bárbara
       em 24/10) passavam e o dia fechava sem a manhã. A janela é 07-17 h, a mesma folga das pontas do etm_pol (primeira
       leitura até 06:59 fecha): congelado que acaba às 06:38 (Marajoara 21/10) não derruba o dia;
-    - madrugada com mediana > 20 W/m²: estação travada (Ibaté 1, 28/08/2026: 848,7 W/m² também às 00:00 e 03:00).
+    - madrugada com mediana > 20 W/m²: estação travada (Ibaté 1, 28/08/2026: 848,7 W/m² também às 00:00 e 03:00);
+    - 25% ou mais das leituras de 09 a 15 h em <= 1 W/m²: sensor zerado. Nuvem nenhuma zera o meio do dia (a difusa
+      passa de 50 W/m²). Caso: 8057 da PE II, 05 a 30/09/2026, POA e GHI em 0 com o módulo a 55 °C e uns picos soltos
+      (201 W/m² às 09:00 de 06/09): o dia fechava em 0,002 a 1,9 kWh/m² e ia para a célula vazia (Levi, 10/12/2026). No
+      .dat inteiro (931 dias) os dias bons têm 0 minuto zerado de 09 a 15 h (o pior, 2 de 360) e os 26 mortos, mais da
+      metade: a linha de 25% fica no meio do vão.
     """
     vistos = {}
     for t, v in pts:
@@ -543,6 +549,11 @@ def _fechar_dia(pts):
     noite = [v for t, v in p if t.hour < 4 and t not in congelados]
     if noite and statistics.median(noite) > NOITE_MAX:
         return None, "madrugada a %.0f W/m² (estação travada)" % statistics.median(noite)
+    meio = [v for t, v in p if 9 <= t.hour < 15]
+    # o dia inteiro em 0 segue com o aviso de sempre ("irradiação zero", mais abaixo)
+    if meio and sum(v <= 1 for v in meio) >= ZERADO_MAX * len(meio) and any(v > 1 for _, v in p):
+        return None, "sensor zerado (%d%% das leituras de 09 a 15 h em 0 W/m²)" % round(
+            100 * sum(v <= 1 for v in meio) / len(meio))
     # Dia que não fecha (sem leitura antes das 07 h ou depois das 17 h, buraco > 30 min de dia) ENTRA com o que foi
     # medido, com o motivo, em vez de ficar vazio (Levi, 11/11/2026: a consulta simples no Excel do "IPOA e GHI (44).csv"
     # da Araçoiaba 1 dava os 23 dias e o Conversor deixava vazios 24-25/10 e 01, 02, 04 e 05/11). O valor pode ficar
@@ -666,7 +677,14 @@ def _ponto_irr(linha):
 
 def _formato_etm(linhas):
     """das primeiras linhas: {'tipo': 'scada'} | {'tipo': 'logger', 'sep', 'date', 'time', 'poa', 'ghi', 'nomes'} | None"""
-    cab = next((l for l in linhas if l.strip()), "").lstrip("﻿")
+    cheias = [l for l in linhas if l.strip()]
+    cab = (cheias[0] if cheias else "").lstrip("﻿")
+    ini = 1
+    if norm(cab).strip().strip('"').startswith("toa5") and len(cheias) > 1:
+        # 8057_Dados_<data>.dat (Levi, 10/12/2026): o arquivo do próprio datalogger Campbell (TOA5) traz, antes dos
+        # dados, a linha "TOA5" (estação, modelo, programa), o cabeçalho, as unidades e o tipo (Avg/Smp). O cabeçalho é
+        # a 2ª linha e o dado começa na 5ª; o resto é o .csv de 01/12, entre aspas.
+        cab, ini = cheias[1], 4
     h0 = norm(cab)
     if _cab_scada(linhas):
         if any("irradia" in norm(l) for l in linhas[1:6]):
@@ -688,9 +706,13 @@ def _formato_etm(linhas):
     etm = _canais_soltos(h) if poa is None and ghi is None else []
     if poa is None and ghi is None and not etm:
         return None
-    return {"tipo": "logger", "sep": sep, "date": jd, "time": jt, "poa": poa, "ghi": ghi,
+    return {"tipo": "logger", "sep": sep, "date": jd, "time": jt, "poa": poa, "ghi": ghi, "ini": ini,
             "etm": etm, "temp": _canal_temp(h), "chuva": _canal_chuva(h),
             "nomes": (h[poa] if poa is not None else None, h[ghi] if ghi is not None else None), "cab": cab.strip()}
+
+
+# .dat = o arquivo do datalogger Campbell (TOA5), Levi 10/12/2026; os outros vêm do supervisório ou do portal
+EXT_LOGGER = (".csv", ".txt", ".dat")
 
 
 def _ultima_linha(caminho):
@@ -846,12 +868,13 @@ class EtmPolaris(Leitor):
     destino = BD_THOPEN
 
     def reconhecer(self, arq, ctx):
-        if arq.ext not in (".csv", ".txt") or _logger_performance(arq.nome):
+        if arq.ext not in EXT_LOGGER or _logger_performance(arq.nome):
             return None
         try:
             cab = arq.cabeca(6)
             fmt = _formato_etm(cab)
-            primeira = cab[1:3]
+            ini = (fmt or {}).get("ini", 1)
+            primeira = cab[ini:ini + 2]
             if not fmt and _cab_scada(cab):
                 # O export vem ORDENADO pelo nome do ponto: "Comunicação_Solarimetrica" vem antes de "Irradiação_..."
                 # (São Bento V, 19/11/2026: 14 linhas de comunicação no alto, e o arquivo caía como "formato novo" no
@@ -1141,14 +1164,16 @@ class EtmLoggerPerformance(EtmPolaris):
 
     def reconhecer(self, arq, ctx):
         abas = _logger_performance(arq.nome)
-        if not abas or arq.ext not in (".csv", ".txt"):
+        if not abas or arq.ext not in EXT_LOGGER:
             return None
         try:
             cab = arq.cabeca(6)
             fmt = _formato_etm(cab)
             if not fmt or fmt["tipo"] != "logger":
                 return None
-            dias = [d for d in (_data_linha(l, fmt) for l in cab[1:3] + [_ultima_linha(arq.caminho)] if l.strip()) if d]
+            ini = fmt["ini"]
+            dias = [d for d in (_data_linha(l, fmt) for l in cab[ini:ini + 2] + [_ultima_linha(arq.caminho)]
+                                if l.strip()) if d]
         except Exception:                                  # arquivo de outro formato não derruba a tela
             return None
         no_bd = ctx.abas(BD_PERFORMANCE)

@@ -300,8 +300,8 @@ def gerar_pagina(index_html: str) -> str:
     t = _troca(t, 'title="Clique para escolher outro arquivo"><span class="dot"></span>BD_Thopen <b>lendo…</b>',
                'title="Clique para usar um Excel do BD no lugar do banco"><span class="dot"></span>BD_Thopen <b>lendo…</b>',
                "bd-thopen")
-    t = _troca(t, "xlsx, xls, csv, zip, tar.gz · um ou vários de uma vez</div>",
-               "xlsx, xls, csv, zip, tar.gz · um ou vários de uma vez · o BD_Performance ou o BD_Thopen em Excel solto "
+    t = _troca(t, "xlsx, xls, csv, dat, zip, tar.gz · um ou vários de uma vez</div>",
+               "xlsx, xls, csv, dat, zip, tar.gz · um ou vários de uma vez · o BD_Performance ou o BD_Thopen em Excel solto "
                "junto entra no lugar do banco</div>\n        <div class=\"av erro\" id=\"bd-aviso\" hidden></div>", "drop")
     t = _troca(t, '<button class="btn2 fz-sm" id="fzNovo" title="Volta para o relatório mais novo da pasta 4. O&amp;M &gt; '
                   '9.Pós Operação &gt; 1. Performance">Usar o relatório mais novo da pasta</button>',
