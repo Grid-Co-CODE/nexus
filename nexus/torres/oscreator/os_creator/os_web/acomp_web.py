@@ -541,7 +541,7 @@ def entrada(reg: dict) -> dict:
     return {"d": q.strftime("%d/%m") if q else "", "a": q.strftime("%Y") if q else "", "texto": reg.get("texto") or "",
             "id": reg.get("id") or "", "editavel": reg.get("tipo") == "obs",
             "autor": " · ".join(x for x in (reg.get("quem") or "", q.strftime("%d/%m %H:%M") if q else "", editada) if x),
-            "ev": reg.get("tipo") in ("ticket", "finalizado", "status"), "quando": reg.get("quando") or ""}
+            "ev": reg.get("tipo") in ("ticket", "finalizado", "status", "local"), "quando": reg.get("quando") or ""}
 
 
 def chave_do_historico(h: dict) -> str:

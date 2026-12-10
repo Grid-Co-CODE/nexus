@@ -38,6 +38,11 @@ troca, o "Status atual" da nota da retroativa. Só os valores da lista da analis
 vazio e conta); `status_por` diz de onde veio (`tela` ou `nota`). A OS concluída (05/12/2026) vale por cima das duas:
 "Concluído", `status_por` = `os` (a sugestão de 17/11 da equipe de chamados: 65 chamados com a OS fechada e o status parado
 numa etapa, contados em 05/12, apareciam abertos nos relatórios).
+O LOCAL DA FALHA (10/12/2026): Levi, "tem que ter a opção de escolher onde foi a falha". O que a pessoa escolhe na tela de
+Garantias (`os_creator · chamados_obs`, tipo "local", a lista em `extra.locais`; vale a última), um ou mais da lista
+fechada (`dominios.LOCAL_FALHA`), juntos por " + ". `local_falha_por` = "tela"; sem escolha, os dois vazios. A
+sugestão que a tela mostra pela nota NÃO entra: só vira dado quando alguém confirma. O texto do "Outro" fica na aba das
+observações (texto livre não vai ao fato, regra 8): aqui, só "Outro".
 """
 import json
 import re
@@ -52,10 +57,10 @@ LIVRO, ABA = "nexus_chamados", "fato_chamado"
 NOME_LIVRO = "Nexus · chamados de garantia (OS de acompanhamento de chamado do Fracttal)"
 # CÓPIA no PerformancePainel (`plataforma/diag_tratamento.py`, 27/10/2026): o Diagnóstico da usina lê este livro para dizer
 # "aguardando fabricante há N dias". A leitura de lá é por NOME de coluna: coluna nova aqui não quebra, renomear quebra.
-# O `status` e o `status_por` (28/10/2026) entram no FIM, pelo mesmo motivo.
+# O `status` e o `status_por` (28/10/2026) e o `local_falha` e o `local_falha_por` (10/12/2026) entram no FIM, pelo mesmo motivo.
 CAB_CHAMADO = ["os", "data_id_abertura", "data_id_fim", "usina_id", "usina_ligada_por", "site_fracttal",
                "equipamento_id", "equipamento_ligado_por", "codigo_ativo", "situacao", "fabricante", "componente",
-               "duracao_min", "abertura_por", "status", "status_por"]
+               "duracao_min", "abertura_por", "status", "status_por", "local_falha", "local_falha_por"]
 TIPO = "snapshot_acumulado"
 GRAO = ("1 linha = 1 OS de acompanhamento de chamado do Fracttal (em processo, em verificação ou concluída nos "
         "últimos 90 dias)")
@@ -142,6 +147,25 @@ def status_da_tela(obs) -> dict:
     return out
 
 
+def local_da_tela(obs) -> dict:
+    """{nº da OS: [locais]} da última escolha do local da falha pela tela de Garantias (`os_creator · chamados_obs`, tipo
+    "local", a lista em `extra.locais`; [] = retirado na tela). Vale a última, pela hora gravada. Desta aba só a lista
+    sai: o texto do "Outro", a pessoa e o e-mail ficam lá."""
+    out = {}
+    for x in sorted(obs or (), key=lambda x: str(x.get("quando") or "")):
+        if str(x.get("tipo") or "").strip() != "local" or not str(x.get("os") or "").strip():
+            continue
+        e = x.get("extra")
+        if isinstance(e, str):
+            try:
+                e = json.loads(e) if e.strip() else {}
+            except ValueError:
+                e = {}
+        lista = e.get("locais") if isinstance(e, dict) else None
+        out[str(x.get("os")).strip()] = [str(v) for v in lista] if isinstance(lista, list) else []
+    return out
+
+
 def status_do_chamado(os_, nota, tela: dict) -> tuple[str | None, str | None, bool]:
     """(status, de onde veio, fora da lista): a última troca pela tela de Garantias vale; sem troca, o "Status atual" da
     nota (`acomp_web.status_atual`, a mesma ordem). Fora da lista (`dominios.status_chamado`) = vazio e conta (regra 4);
@@ -170,12 +194,13 @@ def _dia(d: datetime | None) -> int | None:
     return data_id(d.astimezone(_BRT).date()) if d else None
 
 
-def linhas(rows, lig, equip=None, hoje=None, tela=None, conta=None) -> list[list]:
+def linhas(rows, lig, equip=None, hoje=None, tela=None, conta=None, locais=None) -> list[list]:
     """As linhas do fato, na ordem de `CAB_CHAMADO`, pela OS. `rows` = as linhas do REST (uma por tarefa: a OS 3 tem uma
     só; repetida, vale a de criação mais antiga); `lig` = o `Ligador` do cadastro; `equip` = {código: equipamento_id}
     da dimensão de equipamento; `hoje` = o dia de Brasília (a concluída há mais de 90 dias sai, como no quadro); `tela` =
     as trocas de status pela tela de Garantias (`status_da_tela`); `conta` (um Counter, opcional) recebe quantos status
-    ficaram fora da lista (`status_fora_da_lista`)."""
+    ficaram fora da lista (`status_fora_da_lista`) e quantos locais da falha (`local_fora_da_lista`); `locais` = as
+    escolhas do local da falha pela tela (`local_da_tela`)."""
     por_os = {}
     for w in rows or ():
         st = _int(w.get("id_status_work_order"))
@@ -205,7 +230,13 @@ def linhas(rows, lig, equip=None, hoje=None, tela=None, conta=None) -> list[list
                                     else status_do_chamado(os_, nota, tela))
         if conta is not None and fora:
             conta["status_fora_da_lista"] += 1
+        k = str(os_)
+        local, local_fora = dominios.local_falha((locais or {}).get(k))
+        local_por = "tela" if k in (locais or {}) else None
+        if conta is not None and local_fora:
+            conta["local_fora_da_lista"] += 1
         out.append([os_, _dia(ini), _dia(fim), uid, como, site or None, eid, ecomo, codigo or None, SITUACAO[st],
-                    fab or None, comp or None, dur, "nota" if aberta else ("os" if cri else None), status, status_por])
+                    fab or None, comp or None, dur, "nota" if aberta else ("os" if cri else None), status, status_por,
+                    local, local_por])
     out.sort(key=lambda r: r[0])
     return out

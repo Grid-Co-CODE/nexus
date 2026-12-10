@@ -645,6 +645,76 @@
     });
   }
 
+  // o local da falha (10/12/2026; acomp_local.py): um ou mais da lista, ou "Outro" com o texto. O "confirmar" grava a
+  // sugestão pela nota como está; o "escolher" / "trocar" abre a caixa. Grava e recarrega, para a escolha entrar nas
+  // observações (o mesmo do status). Há uma caixa nos Dados e, no modo blocos, outra própria: cada uma cuida de si
+  document.querySelectorAll("[data-local]").forEach(function (caixa) {
+    const sec = caixa.closest("section") || document;
+    const ed = caixa.querySelector("[data-local-ed]"), m = caixa.querySelector("[data-local-msg]");
+    const outro = caixa.querySelector("[data-local-outro]"), nomeOutro = caixa.dataset.outro;
+    const ops = Array.prototype.slice.call(caixa.querySelectorAll("[data-local-op]"));
+    const inicio = ops.map(function (b) { return b.getAttribute("aria-pressed"); });
+    // com a caixa aberta, a sugestão sai da frente (ela já vem marcada nas pílulas)
+    const sug = caixa.querySelector("[data-local-sug]"), conf = caixa.querySelector("[data-local-confirmar]");
+    function mostraOutro() {
+      const on = ops.some(function (b) { return b.dataset.localOp === nomeOutro && b.getAttribute("aria-pressed") === "true"; });
+      if (outro) outro.classList.toggle("oculto", !on);
+      return on;
+    }
+    async function gravar(locais, texto, botao) {
+      if (botao) botao.disabled = true;
+      msg(m, "Gravando…");
+      try {
+        const j = await postar("/os/api/acomp/" + folio + "/local", {locais: locais, outro: texto || "", wid: wid});
+        msg(m, j.mensagem || "Local da falha gravado.", "ok");
+        setTimeout(function () { location.reload(); }, 700);
+      } catch (e) {
+        if (e.message !== "sessão") msg(m, "Não gravou: " + e.message, "er");
+        if (botao) botao.disabled = false;
+      }
+    }
+    ops.forEach(function (b) {
+      b.addEventListener("click", function () {
+        b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true");
+        if (mostraOutro() && b.dataset.localOp === nomeOutro && outro) outro.focus();
+      });
+    });
+    const abrir = sec.querySelector("[data-local-abrir]");
+    if (abrir && ed) {
+      abrir.addEventListener("click", function () {
+        ed.classList.remove("oculto"); abrir.classList.add("oculto"); msg(m, "");
+        if (sug) sug.classList.add("oculto");
+        if (ops[0]) ops[0].focus();
+      });
+    }
+    const cancelar = caixa.querySelector("[data-local-cancelar]");
+    if (cancelar) {
+      cancelar.addEventListener("click", function () {
+        ops.forEach(function (b, i) { b.setAttribute("aria-pressed", inicio[i]); });
+        mostraOutro(); ed.classList.add("oculto"); msg(m, "");
+        if (sug) sug.classList.remove("oculto");
+        if (abrir) { abrir.classList.remove("oculto"); abrir.focus(); }
+      });
+    }
+    const salvar = caixa.querySelector("[data-local-salvar]");
+    if (salvar) {
+      salvar.addEventListener("click", function () {
+        const locais = ops.filter(function (b) { return b.getAttribute("aria-pressed") === "true"; })
+          .map(function (b) { return b.dataset.localOp; });
+        const texto = outro ? (outro.value || "").trim() : "";
+        if (locais.indexOf(nomeOutro) >= 0 && !texto) { msg(m, "Escreva qual é o local em \"" + nomeOutro + "\".", "er"); outro.focus(); return; }
+        gravar(locais, texto, salvar);
+      });
+    }
+    if (sug && conf) {
+      conf.addEventListener("click", function () {
+        let locais = [];
+        try { locais = JSON.parse(sug.dataset.locais || "[]"); } catch (e) { locais = []; }
+        gravar(locais, "", conf);
+      });
+    }
+  });
+
   const bObs = document.getElementById("b_obs");
   if (bObs) {
     bObs.addEventListener("click", async function () {

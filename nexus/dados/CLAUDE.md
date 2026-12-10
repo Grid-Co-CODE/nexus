@@ -299,6 +299,13 @@ A OS concluída no Fracttal vale por cima da tela e da nota (05/12/2026, a suges
 65 chamados com a OS fechada e o status parado numa etapa, que os relatórios liam como abertos.
 Medido em 28/10/2026 nas 256 OS: 205 pela nota, 2 pela tela, 1 fora da lista, 48 sem status (as do App, até a analista
 escolher). A Visão do responsável lê daqui e põe por cima a troca feita na tela depois da última publicação.
+**O local da falha (10/12/2026):** Levi, "tem que ter a opção de escolher onde foi a falha". As colunas `local_falha` e
+`local_falha_por`, no FIM do fato: o que a pessoa escolheu na tela de Garantias
+(`os_creator · chamados_obs`, tipo "local", a lista em `extra.locais`; vale a última), um ou mais da lista fechada
+`dominios.LOCAL_FALHA` (cópia de `acomp_local.LOCAIS`, conferida por teste), juntos por " + " na ordem da lista;
+`local_falha_por` = `tela`. Um local fora da lista derruba a escolha inteira (vazio e conta `local_fora_da_lista`). A
+sugestão que a tela mostra pela nota NÃO entra (só vira dado quando alguém confirma), e o texto do "Outro" fica na aba
+(texto livre, regra 8): no fato, só "Outro".
 
 **As tarefas das OS do Fracttal (18/10/2026):** Levi: "pegando tudo do Fracttal ou Nexus, sem fontes externas!". As
 telas do PCM leem as tarefas do `gestao_pcm.json` que o robô do PCM regrava no GitHub dele; para a Visão do responsável

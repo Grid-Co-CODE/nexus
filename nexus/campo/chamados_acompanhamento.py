@@ -92,13 +92,16 @@ def publicar(config, sessao=None, *, ler=None, agora=None, forcar=False) -> dict
     # o status trocado pela tela de Garantias (28/10/2026): a aba das observações da equipe de chamados, no banco. A
     # leitura que falha derruba a volta como a do cadastro: o livro fica como está (com o status da volta anterior),
     # em vez de gravar o status da nota por cima de uma troca feita na tela
-    tela = F.status_da_tela(livros.ler(base, s, OBS_LIVRO, OBS_ABA))
+    # e o local da falha escolhido na mesma tela (10/12/2026), da mesma aba, numa leitura só
+    obs = livros.ler(base, s, OBS_LIVRO, OBS_ABA)
+    tela = F.status_da_tela(obs)
     conta = Counter()
-    lin = F.linhas(rows, lig, equip, hoje, tela, conta)
+    lin = F.linhas(rows, lig, equip, hoje, tela, conta, locais=F.local_da_tela(obs))
     rel = {"lidas": len(rows), "linhas": len(lin), "abertas": sum(1 for r in lin if r[9] == "aberto"),
            "sem_usina": sum(1 for r in lin if not r[3]),
            "status_tela": sum(1 for r in lin if r[15] == "tela"), "status_nota": sum(1 for r in lin if r[15] == "nota"),
-           "status_fora_da_lista": conta["status_fora_da_lista"]}
+           "status_fora_da_lista": conta["status_fora_da_lista"],
+           "local_tela": sum(1 for r in lin if r[17] == "tela"), "local_fora_da_lista": conta["local_fora_da_lista"]}
     if not lin:
         atuais = livros.ler(base, s, F.LIVRO, F.ABA)
         if atuais:

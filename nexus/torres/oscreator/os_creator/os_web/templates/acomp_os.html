@@ -26,6 +26,32 @@
 {% macro link_os(folio, wid='', classe='', texto='') -%}
 <a{% if classe %} class="{{ classe }}"{% endif %} href="{% if pagina_os %}{{ pagina_os.os }}{{ folio }}?de={{ (pagina_os.volta ~ c.folio)|urlencode }}{% elif wid %}/os/os/{{ wid }}{% else %}/os/os/folio/{{ folio }}{% endif %}"{% if pagina_os %} target="_top"{% endif %}>{{ texto or folio }}</a>
 {%- endmacro %}
+{# o local da falha (10/12/2026, Levi: "tem que ter a opção de escolher onde foi a falha"; acomp_local.py): um ou mais
+   da lista, no banco da Gridco como o status. Sem escolha, a sugestão pela nota, com de onde veio no passar do mouse, para
+   confirmar com um clique. A caixa de escolha abre no "escolher" / "trocar" #}
+{% macro local_falha(pode) -%}
+<div class="loc" data-local data-outro="{{ outro_local }}">
+  {% if sug_local and pode %}<div class="loc-sug" data-local-sug data-locais="{{ sug_local.locais|tojson|forceescape }}">
+    <span title="De onde veio: {{ sug_local.de }} · &quot;{{ sug_local.trecho }}&quot;">Pela nota: <b>{{ sug_local.locais|join(' + ') }}</b></span>
+    <button type="button" class="det-mini" data-local-confirmar title="Grava este local, com o seu nome e a hora">confirmar</button>
+  </div>{% endif %}
+  {% if pode %}<div class="loc-ed oculto" data-local-ed>
+    <div class="loc-ops" role="group" aria-label="Local da falha">
+      {%- set marcados = (local or sug_local or {}).get('locais') or [] %}
+      {%- for o in opcoes_local %}<button type="button" class="loc-op" data-local-op="{{ o }}" aria-pressed="{{ 'true' if o in marcados else 'false' }}">{{ o }}</button>{% endfor %}
+    </div>
+    <input class="campo-tk loc-outro{% if outro_local not in marcados %} oculto{% endif %}" data-local-outro maxlength="120" placeholder="Qual é o local?" value="{{ (local or {}).get('outro') or '' }}">
+    <div class="loc-bt"><button type="button" class="btn btn-o btn-p" data-local-cancelar>Cancelar</button>
+      <button type="button" class="btn btn-g btn-p" data-local-salvar title="Grava o local, com o seu nome e a hora; nenhum marcado retira">Salvar</button></div>
+  </div>{% endif %}
+  <div class="msg" data-local-msg></div>
+</div>
+{%- endmacro %}
+{% macro local_valor(pode) -%}
+<span data-local-txt>{{ (local.texto if local and local.texto else '—') }}</span>
+{%- if pode %}<button type="button" class="det-mini" data-local-abrir title="Escolher onde foi a falha (um ou mais)">{{ 'trocar' if local and local.texto else 'escolher' }}</button>{% endif %}
+{%- endmacro %}
+{% set pode_local = pode_gravar and c.col in ('chegou', 'ticket', 'fim') %}
 {% set eb = {'chegou': 'u-r', 'ticket': 'u-a', 'fim': 'u-g', '': 'u-m'}[c.col] %}
 {# O MODO "BLOCOS" (11/11/2026, o Raio X da OS: Levi, "Em tudo que for Raio X da OS eu gostaria que tivesse o mesmo padrão
    ... A única coisa que muda são pontos específicos como n° de ticket ou status fora do comum"; no quiz, "uma página só"):
@@ -99,6 +125,11 @@
         <p class="dica">{% if c.col not in ('chegou', 'ticket') %}Chamado finalizado: o status fica como estava.{% else %}Fica no Nexus (não vai ao Fracttal) e entra sozinho nas observações. O status geral sai do status.{% endif %}</p>
         <div class="msg" id="msg_status"></div>
       </section>
+      {% if blocos %}<section class="bloco">
+        <div class="bloco-h"><h2>Local da falha</h2></div>
+        <dl class="dados"><dt>Escolhido</dt><dd class="resp">{{ local_valor(pode_local) }}</dd></dl>
+        {{ local_falha(pode_local) }}
+      </section>{% endif %}
       <section class="bloco">
         <div class="bloco-h"><h2>Como abrir</h2></div>
         <p class="canal">{{ canal or 'Canal de abertura ainda não documentado para este fornecedor.' }}</p>
@@ -122,12 +153,14 @@
           <dt>Ativo</dt><dd class="mono">{{ c.code or '—' }}</dd>
           <dt>Tipo</dt><dd>{{ c.tipo or '—' }}</dd>
           <dt>Fornecedor</dt><dd>{{ c.marca or '—' }}</dd>
+          <dt>Local da falha</dt><dd class="resp">{{ local_valor(pode_local) }}</dd>
           <dt>Responsável</dt><dd class="resp{% if not c.da_equipe %} a{% endif %}"><span data-resp-nome>{{ c.responsavel or '—' }}</span>
             <button type="button" class="det-mini" data-acao="responsavel" title="Atribuir esta OS a outra pessoa">trocar</button></dd>
           {# quem criou a OS de acompanhamento e quando (27/10/2026: "inclua um 'Criado por' ... e data da criação da OS") #}
           <dt>Criado por</dt><dd>{{ c.criado_por or '—' }}</dd>
           <dt>Criada em</dt><dd>{{ c.criada or '—' }}</dd>
         </dl>
+        {{ local_falha(pode_local) }}
         <div class="msg ok" data-msg hidden></div>
         {% with d = {"folio": c.folio, "responsavel": c.responsavel} %}{% include "_dlg_responsavel.html" %}{% endwith %}
       </section>

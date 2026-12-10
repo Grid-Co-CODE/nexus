@@ -275,6 +275,30 @@ STATUS_CHAMADO_POR = ("tela", "nota", "os")
 _STATUS_CHAMADO = sorted(((norm(s), s) for s in STATUS_CHAMADO + (STATUS_CONCLUIDO,)), key=lambda x: -len(x[0]))
 
 
+# ── O local da falha do chamado de garantia (10/12/2026) ─────────────────────────────────────────────────────────
+# Levi: "tem que ter a opção de escolher onde foi a falha ... às vezes é motor, às vezes é no próprio inversor, às vezes é
+# no próprio tracker". O que a pessoa escolhe na tela de Garantias do OS Creator, um ou mais (CÓPIA de
+# `acomp_local.LOCAIS`, na mesma ordem; `tests/test_dados_fato_chamado_local.py` confere as duas). As opções saíram do
+# levantamento dos 168 chamados de tracker abertos em 10/12/2026 (a nota de cada um): 91 na TCU, 20 no motor, 39 sem nada.
+LOCAL_FALHA = ("TCU (controlador do tracker)", "Motor / atuador", "NCU", "RSU", "Bateria", "Painel / módulo dedicado",
+               "Estrutura do tracker / mecânica", "O próprio inversor", "Ventoinha", "O próprio equipamento",
+               "Placa de comunicação", "Fonte de alimentação", "Cabos e conectores", "Outro")
+# de onde veio (regra 5, linhagem): só a escolha na tela. A sugestão pela nota que a tela mostra não é dado: só vira
+# quando alguém confirma (Levi: "que não tiver, fica vazio")
+LOCAL_FALHA_POR = ("tela",)
+
+
+def local_falha(locais):
+    """(o texto do fato, fora da lista): os locais da lista na ordem dela, juntos por " + "; vazio = None. Um local fora
+    da lista derruba o todo (regra 4: vazio e conta), em vez de gravar a escolha pela metade."""
+    vistos = [str(x or "").strip() for x in (locais or ()) if str(x or "").strip()]
+    if not vistos:
+        return None, False
+    if any(x not in LOCAL_FALHA for x in vistos):
+        return None, True
+    return " + ".join(x for x in LOCAL_FALHA if x in vistos), False
+
+
 def _minusculo_sem_acento(v) -> str:
     """Como o `norm`, mas guarda a pontuação (o `norm` joga fora o travessão, que separa o status do resto)."""
     s = "".join(c for c in unicodedata.normalize("NFKD", "" if v is None else str(v)) if not unicodedata.combining(c))

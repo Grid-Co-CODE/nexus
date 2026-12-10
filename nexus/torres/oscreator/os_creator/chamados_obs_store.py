@@ -32,11 +32,13 @@ COLUNAS = ["id", "quando", "os", "ativo", "tipo", "texto", "quem", "email", "ext
 # "status" (27/10/2026): a troca do status do chamado pela tela (Testes em campo, Aguardando retorno do Fabricante...),
 # uma linha por troca, com o status em `extra` e a frase no texto ("Status: Standby"), que o código de antes mostra como
 # observação comum
-TIPOS = ("obs", "ticket", "finalizado", "status", "edicao", "exclusao")
+# "local" (10/12/2026): o local da falha escolhido na tela (`os_web.acomp_local`), uma linha por escolha, a lista em
+# `extra.locais` e o texto do "Outro" em `extra.outro`; vale a última
+TIPOS = ("obs", "ticket", "finalizado", "status", "edicao", "exclusao", "local")
 # Editar e excluir (29/10/2026, Levi: "gostaria de poder excluir a observação e editar a observação"; quem pode, o
 # Nexus decide: o administrador ou o setor Performance) também só ACRESCENTAM: a linha `edicao` traz o texto novo e a
 # `exclusao` some com a observação, as duas apontando a original em `extra.de`. A original nunca muda no banco; a tela
-# mostra a versão em vigor (`vigentes`). Só a observação escrita muda; os automáticos (ticket, status, finalizado), não.
+# mostra a versão em vigor (`vigentes`). Só a observação escrita muda; os automáticos (ticket, status, finalizado, local), não.
 EDITAVEIS = ("obs",)
 LIMITE_TEXTO = 2000
 TTL = 60           # s: a leitura da aba inteira vale isto (a própria escrita já entra no cache na hora)

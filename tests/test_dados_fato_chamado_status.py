@@ -72,7 +72,8 @@ def test_a_tela_por_cima_da_nota_e_a_linhagem():
 
 def test_as_colunas_novas_no_fim_e_a_conta_do_fora_da_lista():
     from collections import Counter
-    assert F.CAB_CHAMADO[-2:] == ["status", "status_por"]
+    # depois deles, o local da falha (10/12/2026, tests/test_dados_fato_chamado_local.py)
+    assert F.CAB_CHAMADO[-4:-2] == ["status", "status_por"]
     rows = [_w(16034, 1, "2026-10-10T13:00:00+00:00", nota=NOTA_RETRO),
             _w(16040, 1, "2026-10-10T13:00:00+00:00",
                nota="[CHAMADO] Acompanhamento — STI · X\nStatus atual: (em branco na V02)"),

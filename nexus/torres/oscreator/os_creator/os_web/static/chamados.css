@@ -233,6 +233,20 @@ dl.dados dd{margin:0;color:var(--tx);text-align:right;min-width:0;overflow-wrap:
 dl.dados dd.mono{font-family:var(--mono);font-size:12px}
 dl.dados dd.a{color:var(--am-t)}
 dl.dados dd.resp{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px 8px}   /* nome + "trocar" */
+/* o local da falha (10/12/2026): a sugestão pela nota para confirmar e a caixa de escolha, um ou mais locais em pílulas
+   que acendem (aria-pressed), o "Outro" com o texto embaixo */
+.loc-sug{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;margin-top:10px;
+  padding:7px 10px;border:1px dashed var(--ln2);border-radius:8px;font-size:12px;color:var(--mu)}
+.loc-sug b{color:var(--tx);font-weight:600}
+.loc-sug span{cursor:help}
+.loc-ed{margin-top:10px;padding-top:10px;border-top:1px solid var(--ln)}
+.loc-ops{display:flex;flex-wrap:wrap;gap:6px}
+.loc-op{border:1px solid var(--ln2);border-radius:999px;background:transparent;color:var(--mu);font:500 11.5px/1.4 var(--font);
+  padding:4px 11px;cursor:pointer;min-height:28px}
+.loc-op:hover{border-color:var(--gr);color:var(--tx)}
+.loc-op[aria-pressed="true"]{background:var(--gr-tint);border-color:var(--gr);color:var(--tx);font-weight:600}
+body.cham .ac .loc-outro{width:100%;margin-top:8px;font-family:var(--font);font-size:13px;height:32px}
+.loc-bt{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
 table.t{width:100%;border-collapse:collapse;font-size:12.5px}
 table.t th{font:600 10.5px var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--mu);text-align:left;
   padding:0 8px 7px;border-bottom:1px solid var(--ln2);white-space:nowrap}

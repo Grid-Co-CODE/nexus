@@ -3745,3 +3745,30 @@ de ETM ainda aberta lá, na sessão do Fracttal da pessoa, fechando cada tarefa 
   cadeia, o canal e o pedido, a subtarefa do ticket), no quadro em Chegaram e com a chegada pelo canal na linha do tempo; a
   segunda conferência da 21672 recusada pela 21674 viva, e, depois de cancelada, pela origem cancelada. As duas OS foram
   canceladas (motivo Teste).
+
+## O local da falha do chamado (Garantias, 10/12/2026)
+- **O caso** (Levi: "Na parte de chamados, em dados, tem que ter a opção de escolher onde foi a falha ... às vezes é
+  motor, às vezes é no próprio inversor, às vezes é no próprio tracker, às vezes é alguma coisa específica"): o campo
+  "Local da falha" nos Dados da tela do chamado (no Raio X da OS, que esconde os Dados, uma caixa própria). Um ou mais
+  locais, em pílulas, e o "Outro" com o texto (até 120 letras).
+- **As opções** (`os_web/acomp_local.py`) saíram de um levantamento só de leitura, em 10/12, dos 168 chamados de tracker
+  abertos na equipe de chamados: 91 na TCU, 20 no motor ou atuador, 5 na RSU, 4 na NCU, 3 na estrutura, 3 na TCU e no
+  motor juntos (por isso "um ou mais"), 1 na bateria, 1 na fonte, 1 na placa de comunicação e 39 sem nada escrito. O
+  tracker mostra os dele (TCU, motor, NCU, RSU, bateria, painel dedicado, estrutura); o inversor, o próprio inversor e a
+  ventoinha; o resto, o próprio equipamento; todos, as comuns (placa de comunicação, fonte, cabos e conectores, Outro).
+- **Onde mora:** como o status, no banco da Gridco (`chamados_obs_store`, tipo `local`: a lista em `extra.locais`, o
+  texto do Outro em `extra.outro`), com quem e quando; vale a última, e a escolha entra sozinha nas observações. Não vai
+  ao Fracttal. Grava no chamado aberto e no finalizado (completar o dado depois vale), na OS cancelada não. Nenhum marcado
+  retira, e o retirado vale como escolha. O fato `nexus_chamados · fato_chamado` leva o escolhido (`local_falha`,
+  `nexus/dados/CLAUDE.md`).
+- **A sugestão pela nota:** sem escolha, a tela mostra "Pela nota: ..." com de onde veio e o trecho no passar do mouse,
+  e o "confirmar" grava. Só texto explícito; sem ele, nada. A ordem: o que o técnico marcou em "Componente com falha", o
+  ativo NCU ou RSU, o Equipamento da nota, o Modelo e a TAG do técnico, o título e o tipo; depois o texto livre (descrição
+  do problema e alarme), que só vale com UM local e sem outro citado antes; por fim a linha do histórico de troca, RMA ou
+  devolução. Os casos reais que viraram regra estão nos comentários de `acomp_local` (o "Bi-motor" e o "eixo de rotação"
+  do título são o modelo; "gira com auxílio da bateria" é o teste do técnico; "trackers 4, 5 ... + RSU 1" não é só a
+  RSU). A sugestão nunca vira dado sozinha.
+- **Como provar:** `tests/test_oscreator_garantias_local_10_12.py` (a regra e a tela) e
+  `tests/test_dados_fato_chamado_local.py` (o fato). A regra, rodada nos 168 chamados do levantamento, dá o mesmo da
+  planilha conferida à mão. Visto numa bancada falsa (Fracttal e banco de mentira) em 1440 e 375 px: escolher, confirmar,
+  Outro sem texto recusado e com texto gravado.

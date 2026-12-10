@@ -1683,7 +1683,8 @@ FATOS = (
          observacao="situacao = aberto (em processo), verificacao ou concluido; cancelada fica fora, como no quadro. O "
                     "REST não traz a subtarefa do ticket (testado em 12/10/2026): 'aguardando ticket' × 'com o "
                     "fabricante' só no quadro. fabricante e componente saem da marca da nota (categorias), nunca a "
-                    "nota; sem pessoa (regra 8)"),
+                    "nota; sem pessoa (regra 8). local_falha (10/12/2026): o escolhido na tela de Garantias, um ou "
+                    "mais da lista fechada (dominios.LOCAL_FALHA); a sugestão pela nota não entra"),
     # os chamados em aberto para o App de Campo (08/11/2026, desenho "o chamado do tracker na ronda"): o tracker com chamado
     # aberto aparece na ronda só com o aviso. Foto de 10 em 10 min pelo servidor, da lista central de OS do OS Creator
     Fato("chamado_aberto", "Chamado de garantia em aberto (para o App de Campo)", "chamados",

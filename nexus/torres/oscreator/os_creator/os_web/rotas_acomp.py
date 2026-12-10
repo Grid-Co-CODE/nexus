@@ -34,6 +34,7 @@ import gridco_abas as ga
 
 from . import acomp_cadeia
 from . import acomp_equipe
+from . import acomp_local as al
 from . import acomp_nova
 from . import acomp_web as aw
 from . import historico_store as HS
@@ -897,7 +898,13 @@ def detalhe(folio):
     if not c["code"]:
         c["code"] = str(det.get("code") or "").strip()     # o ativo da própria OS, quando a nota não diz
     todos = _cartoes(d, hoje)
+    # o local da falha (10/12/2026): o escolhido na tela; sem escolha, a sugestão pela nota, para confirmar
+    local = al.escolhido(obs)
+    sug = None if local is not None else al.sugerir(c, n, linha.get("descricao") or det.get("descricao") or "")
     return render_template("acomp_os.html", conta=_conta(), aba="criar", c=c, n=n, wid=wid, item=item, d=det,
+                           local=local, sug_local=sug,
+                           opcoes_local=al.opcoes(c, (local or sug or {}).get("locais") or ()),
+                           outro_local=al.OUTRO,
                            tl=aw.linha_do_tempo(c, obs, n["historico"], _ajustes_hist(folio)), outros=aw.outros(c, todos),
                            canal=cs.CANAL.get(c["marca"], ""),
                            menos7=aw.menos_7d(n["data_falha"], hoje), copiar=aw.copiar_tudo(n["campos"]),
@@ -1015,6 +1022,42 @@ def api_status(folio):
     except requests.RequestException as e:
         return _erro("O banco da Gridco não respondeu: %s" % str(e)[:160], 502)
     return jsonify({"ok": True, "status": novo, "mensagem": "Status gravado."})
+
+
+@bp.route("/api/acomp/<int:folio>/local", methods=["POST"])
+@exige_sessao
+def api_local(folio):
+    """Grava o local da falha (10/12/2026, Levi: "tem que ter a opção de escolher onde foi a falha"): uma linha no banco
+    da Gridco, como o status, com quem e quando; não vai ao Fracttal. Um ou mais da lista (`acomp_local.LOCAIS`), o
+    "Outro" com o texto, ou nenhum (retirado). No chamado aberto e no finalizado (completar o dado depois vale); na OS
+    cancelada, não."""
+    c = _corpo()
+    try:
+        locais, outro = al.limpar(c.get("locais") if isinstance(c.get("locais"), list) else [], c.get("outro"))
+    except ValueError as e:
+        return _erro(e)
+    wid, det = _os_conferida(folio, c.get("wid"))
+    if not wid:
+        return _erro("Não achei a OS %s no Fracttal." % folio, 404)
+    if _status_int(det.get("status_id")) == 4:
+        return _erro("A OS %s foi cancelada: o local da falha não se grava." % folio)
+    obs, erro = _obs_do_os(folio)
+    if erro:
+        return _erro(erro, 502)
+    atual = al.escolhido(obs)
+    if atual is not None and (atual["locais"], atual["outro"]) == (locais, outro):
+        return jsonify({"ok": True, "texto": atual["texto"], "mensagem": "O local já era este."})
+    nome, email = _quem()
+    txt = al.texto(locais, outro)
+    try:
+        obs_store.adicionar(folio, ("Local da falha: %s" % txt) if locais else "Local da falha retirado", "local",
+                            ativo=det.get("code") or "", quem=nome, email=email,
+                            extra={"locais": locais, "outro": outro})
+    except ga.SemCredencial as e:
+        return _erro(e, 403)
+    except requests.RequestException as e:
+        return _erro("O banco da Gridco não respondeu: %s" % str(e)[:160], 502)
+    return jsonify({"ok": True, "texto": txt, "mensagem": "Local da falha gravado."})
 
 
 # Quem pode editar e excluir as observações (29/10/2026, Levi: "qualquer um que é ADM ou do setor de chamados"): o
