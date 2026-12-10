@@ -44,15 +44,30 @@
 
   /* ── 1. os cartões ─────────────────────────────────────────────────────────────────────────────────────────────── */
   var MODO = {ok: ['ph-check', 'liga pelo nome'], decidido: ['ph-link', 'decidido na tela'],
-              ordem: ['ph-list-numbers', 'pela ordem: conferir'], sem: ['ph-question', 'sem par']};
+              ordem: ['ph-list-numbers', 'pela ordem: conferir'], sem: ['ph-question', 'sem par'],
+              desconsiderado: ['ph-prohibit', 'desconsiderado: não é desta usina']};
+
+  /* o "Desconsiderar" (10/12/2026). Levi, na Segredo: "Quando tiver inversores sem par deve ter a opção de ignorar". O
+     mesmo desconsiderar do Modo de-para da plataforma, gravado no estado dela: a leitura do inversor da fonte sai do tempo
+     real e a linha fica apagada aqui, com o "Desfazer". Só na fonte que a plataforma diz que aceita (`desconsidera`) e
+     com a tabela dos inversores na tela podendo gravar: é ela (cadastro-equipamentos.js) que tem o passe e grava */
+  function podeDesconsiderar(c) {
+    return !!(c.desconsidera && document.querySelector('#eq-editor[data-pode-gravar="1"]'));
+  }
+  function ativas(c) { return c.linhas.filter(function (l) { return l.modo !== 'desconsiderado'; }); }
 
   function situacao(c) {
     if (c.erro) return ['neutro', 'sem leitura'];
-    var sem = c.linhas.filter(function (l) { return l.modo === 'sem'; }).length;
-    var ordem = c.linhas.filter(function (l) { return l.modo === 'ordem'; }).length;
+    var at = ativas(c);
+    var sem = at.filter(function (l) { return l.modo === 'sem'; }).length;
+    var ordem = at.filter(function (l) { return l.modo === 'ordem'; }).length;
+    var cont = {};
+    at.forEach(function (l) { if (l.alvo) cont[l.alvo.nome] = (cont[l.alvo.nome] || 0) + 1; });
+    var rep = Object.keys(cont).filter(function (k) { return cont[k] > 1; }).length;
     if (sem) return ['alerta', sem + (sem === 1 ? ' inversor sem par' : ' inversores sem par')];
     if (ordem) return ['alerta', 'pela ordem: conferir'];
-    if (c.linhas.length) return [c.luz === 'critico' ? 'critico' : 'ok', c.linhas.length + ' de ' + c.linhas.length + ' ligados'];
+    if (rep) return ['alerta', rep === 1 ? '1 do cadastro com dois da fonte' : rep + ' do cadastro com dois da fonte'];
+    if (at.length) return [c.luz === 'critico' ? 'critico' : 'ok', at.length + ' de ' + at.length + ' ligados'];
     if (c.sem_leitura && c.edita_inversor) return ['neutro', 'sem a lista da fonte'];
     var a = (c.alertas || []).filter(function (x) { return x.nivel !== 'info'; })[0];
     return [c.luz, a ? (a.nivel === 'critico' ? 'falta' : 'atenção') : 'ok'];
@@ -90,12 +105,25 @@
       h += '<div class="dpx-pares" role="table" aria-label="Inversores de ' + esc(c.fonte_nome) + '">' +
         '<div class="dpx-par dpx-par--cab" role="row"><span role="columnheader">Na fonte</span><span role="columnheader" class="dpx-meio">Liga</span>' +
         '<span role="columnheader">No cadastro</span></div>';
-      c.linhas.forEach(function (l) {
-        var m = MODO[l.modo] || MODO.ok;
+      var pode = podeDesconsiderar(c), noAlvo = {};
+      ativas(c).forEach(function (l) { if (l.alvo) noAlvo[l.alvo.nome] = (noAlvo[l.alvo.nome] || 0) + 1; });
+      c.linhas.forEach(function (l, li) {
+        var m = MODO[l.modo] || MODO.ok, fora = l.modo === 'desconsiderado';
+        var sub = [l.repetido || fora || l.substituido ? 'id ' + l.id : '', l.repetido ? 'nome repetido' : '',
+                   l.substituido ? 'substituído na fonte' : '', fora ? 'desconsiderado' : ''].filter(Boolean).join(' · ');
+        // o botão vai no lado da fonte: na linha sem par, na de nome repetido e na desconsiderada (o Desfazer)
+        var bt = pode && (fora || l.modo === 'sem' || l.repetido || (l.alvo && noAlvo[l.alvo.nome] > 1))
+          ? '<button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma dpx-desc" data-dpx-desc="' + ci + '|' + li + '" aria-label="' +
+            esc((fora ? 'Desfazer o desconsiderar de ' : 'Desconsiderar ') + l.fonte + ' (id ' + l.id + ')') + '" title="' +
+            (fora ? 'Volta a contar esta leitura nesta usina' : 'Este inversor da fonte não é desta usina (o substituído, o que sobrou): a leitura dele sai do tempo real') + '">' +
+            '<i class="ph ' + (fora ? 'ph-arrow-counter-clockwise' : 'ph-prohibit') + '" aria-hidden="true"></i><span class="dpx-desc-txt">' + (fora ? 'Desfazer' : 'Desconsiderar') + '</span></button>'
+          : '';
         h += '<div class="dpx-par dpx-par--' + l.modo + '" role="row"><div class="dpx-pc"><span class="dpx-pc-txt"><span class="gc-dado">' + esc(l.fonte) + '</span>' +
-          (l.repetido ? '<small class="gc-dado">id ' + esc(l.id) + ' · nome repetido</small>' : '') + '</span></div>' +
+          (sub ? '<small class="gc-dado" title="' + esc(sub) + '">' + esc(sub) + '</small>' : '') + '</span>' + bt + '</div>' +
           '<div class="dpx-fio dpx-fio--' + l.modo + '"><i class="ph ' + m[0] + '" role="img" aria-label="' + m[1] + '" title="' + m[1] + '"></i></div>';
-        if (l.alvo) {
+        if (fora) {
+          h += '<div class="dpx-pc"><small class="mudo">fora da usina: a leitura dele não entra no tempo real</small></div></div>';
+        } else if (l.alvo) {
           h += ladoCadastro(l.alvo, l.inversor_id) + '</div>';
         } else {
           h += '<div class="dpx-pc dpx-pc--acoes">' +
@@ -305,6 +333,13 @@
     if (!b || b.disabled) return;
     if (b.hasAttribute('data-dpx-ligar')) { abrirJanela(b.getAttribute('data-dpx-ligar'), b.getAttribute('data-dpx-nome')); return; }
     if (b.hasAttribute('data-dpx-reler')) { ler(true); return; }
+    if (b.hasAttribute('data-dpx-desc')) {
+      var pos = b.getAttribute('data-dpx-desc').split('|'), c = CARTOES[+pos[0]], l = c && c.linhas[+pos[1]];
+      if (!l) return;
+      document.dispatchEvent(new CustomEvent('eq-desconsiderar', {detail: {fonte: c.fonte, plant_id: c.plant_id, inv_id: l.id,
+        nome_api: l.fonte, usina: c.usina, desconsiderar: l.modo !== 'desconsiderado', botao: b}}));
+      return;
+    }
     if (!E) return;
     if (b.hasAttribute('data-dpx-editar')) {
       var inv = E.inversores.filter(function (i) { return String(i.id) === b.getAttribute('data-dpx-editar'); })[0];

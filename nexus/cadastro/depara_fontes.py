@@ -174,23 +174,32 @@ def pares(det: dict, invs_nexus: list) -> dict:
     # o rótulo é o nome que a FONTE dá ao inversor: o da API (`nome_api`) e, sem ele, o do código (`codigo`: no
     # scadaGridco, o nome do equipamento, "Inversor 1.6"), nunca o decidido na tela (o `nome` é o do cadastro). Na
     # usina do scadaGridco ligada pela tabela dos inversores (17/11/2026), o lado da fonte passava a repetir o cadastro
-    rot = [str(i.get("nome_api") or i.get("codigo") or i.get("nome") or i.get("id") or "")
-           for i in det.get("inversores") or []]
-    vezes = {r: rot.count(r) for r in rot}
+    invs_f = [i for i in det.get("inversores") or [] if isinstance(i, dict)]
+    rot = [str(i.get("nome_api") or i.get("codigo") or i.get("nome") or i.get("id") or "") for i in invs_f]
+    # o inversor DESCONSIDERADO na plataforma (10/12/2026, o INVERSOR04 substituído da Segredo 1.3, que a API PV segue
+    # listando ao lado do novo): não é desta usina. Não liga a nada, não conta no "repetido" do outro e não tira o alvo
+    # da sobra; fica na lista, apagado, para o "Desfazer"
+    vezes = {}
+    for i, r in zip(invs_f, rot):
+        if not i.get("desconsiderado"):
+            vezes[r] = vezes.get(r, 0) + 1
     usados, linhas = set(), []
-    for i, r in zip(det.get("inversores") or [], rot):
-        alvo = por_nome.get(str(i.get("nome") or "")) if i.get("nome") else None
-        modo = MODO.get(i.get("origem"), "ok") if alvo else "sem"
+    for i, r in zip(invs_f, rot):
+        fora = bool(i.get("desconsiderado"))
+        alvo = por_nome.get(str(i.get("nome") or "")) if i.get("nome") and not fora else None
+        modo = "desconsiderado" if fora else (MODO.get(i.get("origem"), "ok") if alvo else "sem")
         if alvo:
             usados.add(id(alvo))
         inv = _inversor_do_nexus(alvo, invs_nexus) if alvo else None
-        linhas.append({"fonte": r, "id": str(i.get("id") or ""), "repetido": vezes.get(r, 0) > 1, "modo": modo,
-                       "na_fonte_hoje": bool(i.get("na_fonte_hoje")),
+        linhas.append({"fonte": r, "id": str(i.get("id") or ""), "repetido": not fora and vezes.get(r, 0) > 1,
+                       "modo": modo, "na_fonte_hoje": bool(i.get("na_fonte_hoje")),
+                       # o nº de série com "@" que a API PV põe no aparelho trocado: a tela diz "substituído na fonte"
+                       "substituido": bool(i.get("substituido")),
                        "alvo": {"nome": alvo.get("nome"), "exibicao": alvo.get("exibicao"), "esp": alvo.get("esp")}
                        if alvo else None, "inversor_id": inv["id"] if inv else None})
     # sem nenhum inversor da fonte (a plataforma não tem a lista dela: a tabela do ciclo não tem a usina e o Nexus não
     # abre a API PV), o cadastro inteiro sobraria como "não chega da fonte", e isso não se sabe: vai como sem leitura
-    sem_leitura = not linhas
+    sem_leitura = not [x for x in linhas if x["modo"] != "desconsiderado"]
     sobra = []
     for a in alvos:
         if id(a) in usados:
@@ -221,7 +230,8 @@ def cartoes(cfg, linhas: list, est_usina: dict, forcar: bool = False) -> list:
              "no_lugar_da_aba": bool(ch.get("substitui_aba")), "luz": ln["luz"], "liga": ln.get("liga"),
              "nomes_inversor": ln.get("nomes_inversor"), "inv_fonte": ln.get("inv_fonte"), "inv_esp": ln.get("inv_esp"),
              "str_esp": ln.get("str_esp"), "alertas": ln.get("alertas") or [], "edita_inversor": bool(ln.get("edita_inversor")),
-             "linhas": [], "sobra": [], "alvos": [], "sem_leitura": False, "erro": "", "nota": "", "provisorio": ""}
+             "linhas": [], "sobra": [], "alvos": [], "sem_leitura": False, "erro": "", "nota": "", "provisorio": "",
+             "desconsidera": False}
         if c["edita_inversor"] and ln.get("plant_id") is not None:
             det = ler_usina(cfg, ln["fonte"], ln["plant_id"], forcar)
             if det.get("erro"):
@@ -230,6 +240,9 @@ def cartoes(cfg, linhas: list, est_usina: dict, forcar: bool = False) -> list:
                 c.update(pares(det, invs))
                 c["provisorio"] = str(det.get("provisorio") or "")
                 c["fonte_hoje_erro"] = str(det.get("fonte_hoje_erro") or "")
+                # a plataforma que grava o "Desconsiderar" desta fonte diz que sim (10/12/2026: a conta principal da
+                # API PV); a de antes não diz, e a tela não oferece o botão
+                c["desconsidera"] = bool(det.get("desconsidera"))
         else:
             c["nota"] = "Nesta fonte o inversor liga pelo nome que ela manda: o que não casa se corrige no cadastro."
             c["sobra"] = [{"alvo": {"nome": i["equipamento_supervisorio"] or i["nome"], "exibicao": i["nome"], "esp": None},

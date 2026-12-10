@@ -929,6 +929,15 @@ details.ace-mais>summary:focus-visible{outline:2px solid var(--foco);outline-off
 .dpx-fio--sem i{border-color:var(--alerta);color:var(--alerta)}
 .dpx-fio--falta i{border-color:var(--critico);color:var(--critico)}
 .dpx-fio--nome i{border-color:var(--linha-forte);color:var(--mudo)}
+/* o inversor da fonte desconsiderado (10/12/2026): fora da usina, a linha apagada; o Desfazer segue legível */
+.dpx-par--desconsiderado>.dpx-pc .dpx-pc-txt,.dpx-par--desconsiderado>.dpx-pc>small{opacity:.6}
+.dpx-par--desconsiderado .dpx-pc-txt>span{text-decoration:line-through;text-decoration-color:var(--linha-forte)}
+.dpx-fio--desconsiderado::before{border-top:2px dotted var(--linha-forte)}
+.dpx-fio--desconsiderado i{border-color:var(--linha-forte);color:var(--mudo)}
+.dpx-desc{flex:none;gap:6px}
+.dpx-par .dpx-pc-txt{min-width:8ch}
+/* a coluna da fonte estreita: o botão fica só com o ícone (o nome do inversor da fonte não some) */
+@media (max-width:1100px){.dpx-desc-txt{display:none}}
 .dpx-lapis{flex:none;width:30px;height:30px;display:grid;place-items:center;border-radius:var(--raio-controle);
   border:1px solid var(--linha-forte);background:var(--superficie-2);color:var(--tinta);cursor:pointer}
 .dpx-lapis:hover{border-color:var(--verde)}

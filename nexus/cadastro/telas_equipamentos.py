@@ -1287,8 +1287,10 @@ def _passe_ligar():
     if not destino:
         return _recusa_json("O De-para de equipamentos não é uma tela da plataforma neste Nexus.", 409)
     base = estado["plataforma"]
+    # o "Desconsiderar" do inversor da fonte (10/12/2026, o INVERSOR04 substituído da Segredo 1.3): a mesma rota do
+    # Modo de-para da plataforma, gravada no estado dela, pela mesma sessão do passe
     r = jsonify(ok=True, passe=_passe(destino), entrar=f"{base}/painel/nexus/entrar",
-                decidir=f"{base}/api/admin/de-para/decidir")
+                decidir=f"{base}/api/admin/de-para/decidir", desconsiderar=f"{base}/api/admin/de-para/desconsiderar")
     r.headers["Cache-Control"] = "no-store"         # o passe leva o e-mail e vale uma vez
     return r
 

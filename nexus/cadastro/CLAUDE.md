@@ -753,6 +753,21 @@ Levi, com as fotos da Rio do Peixe I e II, pediu sete coisas, e cada uma virou u
      - **a Usina Supervisório se preenche sozinha**: com UMA chave na usina, o inversor sem chave entra nela no rascunho
        (aviso na tela; o Salvar grava). Caso: os 20 inversores da Rio do Peixe nasceram antes de a chave ser ligada
        pelas Fontes de dados, todos sem chave; era escolher linha a linha. Com duas ou mais chaves, a pessoa escolhe.
+     - **o "Desconsiderar" (10/12/2026)**, Levi, com os prints da Segredo: "Quando tiver inversores sem par deve ter a
+       opção de ignorar" e "Inversor 3.4 tem dois na fonte porém eu não consigo escolher qual eu quero visualizar, acaba
+       ficando ligado em dois". A API PV lista o inversor substituído (nº de série com "@") ao lado do novo, de mesmo
+       nome; os dois ligam pelo nome, e ligação pelo nome não se desfaz pelo decidir. É o desconsiderar do Modo de-para
+       da plataforma (estado dela, `fonte|plant_id|id`), que desde 10/12 tira a leitura do tempo real na conta principal
+       da API PV. A plataforma diz por linha `desconsiderado` e `substituido` e, na usina, `desconsidera`
+       (`depara_fontes.pares`: a linha desconsiderada fica `modo: "desconsiderado"`, sem alvo, fora do "repetido" e da
+       contagem). No cartão (`cadastro-depara.js`) o botão Desconsiderar aparece na linha sem par, na de nome repetido e
+       na de um inversor do cadastro com dois da fonte, e o Desfazer na desconsiderada (só com `desconsidera` e a tabela
+       podendo gravar); o clique manda `eq-desconsiderar` e o `cadastro-equipamentos.js` grava na hora pelo passe (que
+       agora diz `desconsiderar`). Na tabela, o inversor com dois da fonte vem com "escolha um dos 2"; escolher um deles
+       e Salvar manda o OUTRO de mesmo nome ao Desconsiderar (`EqLigacao.desconsiderar`). Só o de mesmo nome: o de outro
+       nome pode ser um inversor de verdade com o nome trocado, e tirar a leitura dele seria perder geração (esse se
+       liga a outro ou se desconsidera pelo botão). "Sem ligação" sozinho não desconsidera nada. A opção diz
+       "substituído na fonte". Prova: `tests/test_base_equipamentos_desconsiderar_10_12.py`.
      Prova: `tests/test_base_equipamentos_ligacao_real.py` (a conta no node, a rota do passe, os alvos). Na Rio do Peixe
      a fonte numera 1.1–1.10 e 2.1–2.10 (por planta) e o cadastro 1.1–4.5 (por skid): são os mesmos 20 inversores, e
      pelas strings a fonte 1.6–1.10 é o 2.1–2.5 do cadastro, a 2.1–2.5 é o 3.1–3.5 e a 2.6–2.10 é o 4.1–4.5 (o 2.x da

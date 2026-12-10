@@ -14,7 +14,13 @@
      que hoje está noutro do cadastro o TIRA de lá (um inversor da fonte é um inversor do cadastro);
    - `decisoes(fonte, rascunho)`: o que mandar ao `/api/admin/de-para/decidir` ({id da fonte: nome do cadastro}). O que
      só perdeu a ligação manda "" (desfaz) quando ela era decidida na tela; a do código ou do nome não se desfaz por lá, e
-     a releitura dos cartões depois de gravar mostra como ficou. */
+     a releitura dos cartões depois de gravar mostra como ficou;
+   - `desconsiderar(fonte, rascunho)` (10/12/2026): os ids da fonte que perdem a ligação PELO NOME (ou pelo código) porque
+     outro id DE MESMO NOME foi escolhido para o mesmo inversor do cadastro. Levi, na Segredo 1.3: "Inversor 3.4 tem dois na fonte porém
+     eu não consigo escolher qual eu quero visualizar, acaba ficando ligado em dois" — a API PV lista o INVERSOR04
+     substituído ao lado do novo, os dois casam pelo nome, e ligação pelo nome não se desfaz pelo livro. O Salvar manda
+     esses ao "Desconsiderar" da plataforma (só na fonte que diz `desconsidera`). Escolher "sem ligação" sem pôr outro no
+     lugar não desconsidera nada: tirar a leitura de um inversor da usina é escolha do botão do cartão, não um efeito. */
 (function (raiz) {
   'use strict';
 
@@ -26,14 +32,17 @@
     var out = {};
     (cartoes || []).forEach(function (c) {
       if (c == null || c.supervisorio_id == null || !c.edita_inversor || c.erro || c.sem_leitura) return;
-      var linhas = (c.linhas || []).filter(function (l) { return l && l.id !== '' && l.id != null; });
+      // o desconsiderado não é desta usina: fora da escolha (o "Desfazer" fica no cartão do De-para)
+      var linhas = (c.linhas || []).filter(function (l) { return l && l.id !== '' && l.id != null && l.modo !== 'desconsiderado'; });
       if (!linhas.length || !(c.alvos || []).length) return;
       (out[c.supervisorio_id] = out[c.supervisorio_id] || []).push({
         chave: c.fonte + '|' + c.plant_id, fonte: c.fonte, plant_id: c.plant_id, fonte_nome: c.fonte_nome || c.fonte,
         leuHoje: !c.fonte_hoje_erro,                // sem a leitura de hoje (o Nexus não abre a API PV), "não mandou hoje" não se sabe
+        desconsidera: !!c.desconsidera, usina: c.usina || '',
         linhas: linhas.map(function (l) {
           return {id: String(l.id), rotulo: l.fonte || '', repetido: !!l.repetido, modo: l.modo,
-                  alvo: l.alvo && l.alvo.nome ? String(l.alvo.nome) : null, hoje: l.na_fonte_hoje !== false};
+                  alvo: l.alvo && l.alvo.nome ? String(l.alvo.nome) : null, hoje: l.na_fonte_hoje !== false,
+                  substituido: !!l.substituido};
         }),
         alvos: (c.alvos || []).filter(function (a) { return a && a.nome; })
       });
@@ -73,7 +82,25 @@
     return out;
   }
 
-  var api = {norm: norm, fontesPorChave: fontesPorChave, alvoDo: alvoDo, efetiva: efetiva, decisoes: decisoes};
+  function desconsiderar(fonte, rascunho) {
+    if (!fonte || !fonte.desconsidera) return [];
+    var ef = efetiva(fonte, rascunho), out = [], rot = {};
+    fonte.linhas.forEach(function (l) { rot[l.id] = norm(l.rotulo); });
+    fonte.linhas.forEach(function (l) {
+      if (!l.alvo || ef.porId[l.id]) return;
+      // a decidida o `decisoes` desfaz (""); mas, com o nome igual ao do alvo, ela voltaria a ligar pelo nome
+      if (l.modo === 'decidido' && norm(l.rotulo) !== norm(l.alvo)) return;
+      // só o de MESMO NOME do que ficou no alvo (o substituído ao lado do novo): o de outro nome pode ser um inversor de
+      // verdade com o nome trocado, e tirar a leitura dele da usina seria perder geração; esse se liga a outro, ou se
+      // desconsidera pelo botão do cartão
+      var ficou = ef.porAlvo[l.alvo] || [];
+      if (ficou.some(function (id) { return rot[id] && rot[id] === rot[l.id]; })) out.push(l.id);
+    });
+    return out;
+  }
+
+  var api = {norm: norm, fontesPorChave: fontesPorChave, alvoDo: alvoDo, efetiva: efetiva, decisoes: decisoes,
+             desconsiderar: desconsiderar};
   raiz.EqLigacao = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

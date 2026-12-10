@@ -154,7 +154,7 @@
                          sozinha.chave + '”, a única chave desta usina. Salve para gravar.', true);
   }
   function ligaPendente() {
-    return Object.keys(LIGA).some(function (fk) { var f = fontePorChave(fk); return f && Object.keys(L.decisoes(f, LIGA[fk])).length; });
+    return Object.keys(LIGA).some(function (fk) { var f = fontePorChave(fk); return f && (Object.keys(L.decisoes(f, LIGA[fk])).length || L.desconsiderar(f, LIGA[fk]).length); });
   }
   sujo = function () { return st !== null && (JSON.stringify(st) !== base || ligaPendente()); };
   function cabPorK(k) { for (var i = 0; i < st.cabines.length; i++) if (st.cabines[i].k === k) return st.cabines[i]; return null; }
@@ -386,8 +386,11 @@
       // o mesmo inversor da fonte escolhido antes para outro, no rascunho, sai de lá (um da fonte é um do cadastro)
       if (v) Object.keys(r).forEach(function (k) { if (k !== alvo && r[k] === v) delete r[k]; });
       r[alvo] = v;
-      if ((L.efetiva(f, {}).porAlvo[alvo] || [])[0] === v || (!v && !(L.efetiva(f, {}).porAlvo[alvo] || []).length)) delete r[alvo];
-      if (!Object.keys(L.decisoes(f, r)).length) delete LIGA[fk];
+      // escolher o que já está ligado não muda nada; com DOIS ligados (o INVERSOR04 substituído e o novo, na Segredo 1.3,
+      // 10/12/2026), escolher um deles é a escolha: o outro vai ao "Desconsiderar" no Salvar (EqLigacao.desconsiderar)
+      var hoje = L.efetiva(f, {}).porAlvo[alvo] || [];
+      if ((hoje.length === 1 && hoje[0] === v) || (!v && !hoje.length)) delete r[alvo];
+      if (!Object.keys(L.decisoes(f, r)).length && !L.desconsiderar(f, r).length) delete LIGA[fk];
       desenhar();
     } else if (t.hasAttribute('data-acao-n')) {
       var n = lerNumero(t.value), i = +t.getAttribute('data-acao-n');
@@ -463,17 +466,19 @@
       return '<span class="eq-liga">' + pre + '<span class="mudo" title="A plataforma lê o cadastro desta chave da aba Equipamentos, e a aba não tem “' + esc(x.nome) +
         '”. Salve: quando a usina valer pelo Nexus, a plataforma passa a conhecê-lo, e aí ele se liga aqui.">fora do cadastro da plataforma</span></span>';
     }
-    var ef = L.efetiva(f, LIGA[f.chave]), meus = ef.porAlvo[a.nome] || [], sel = meus[0] || '';
+    var ef = L.efetiva(f, LIGA[f.chave]), meus = ef.porAlvo[a.nome] || [];
     var mudou = !!(LIGA[f.chave] && Object.prototype.hasOwnProperty.call(LIGA[f.chave], a.nome));
+    // dois da fonte ligados a este (o substituído e o novo): nenhum vem marcado, para que escolher QUALQUER um seja a escolha
+    var dois = meus.length > 1 && !mudou, sel = dois ? '' : (meus[0] || '');
     var exib = function (nome) { var b = f.alvos.filter(function (y) { return y.nome === nome; })[0]; return (b && (b.exibicao || b.nome)) || nome; };
-    var op = '<option value="">' + (meus.length ? 'sem ligação' : 'ligar a…') + '</option>' + f.linhas.map(function (l) {
+    var op = '<option value="">' + (dois ? 'escolha um dos ' + meus.length : meus.length ? 'sem ligação' : 'ligar a…') + '</option>' + f.linhas.map(function (l) {
       var outro = ef.porId[l.id] && ef.porId[l.id] !== a.nome ? ef.porId[l.id] : null;
       // 07/12/2026, Levi: "Inversor 08. Hoje no 1.8. Não leu hoje. Como assim não leu hoje?". "hoje no 1.8" era "está
       // ligado ao 1.8"; "não leu hoje" era "a fonte não mandou dado deste inversor hoje", e aparecia em TODOS quando a
       // plataforma nem tinha a leitura de hoje (o Nexus não abre a API PV: `fonte_hoje_erro`). Agora diz o que é, e só
       // com a leitura de hoje na mão
       var rot = (l.rotulo && l.rotulo !== l.id ? l.rotulo : 'id ' + l.id + ' (sem nome na fonte)') + (l.repetido ? ' · id ' + l.id : '') + (outro ? ' · ligado ao ' + exib(outro) : '') +
-                (l.hoje || !f.leuHoje ? '' : ' · não mandou dado hoje');
+                (l.hoje || !f.leuHoje ? '' : ' · não mandou dado hoje') + (l.substituido ? ' · substituído na fonte' : '');
       return '<option value="' + esc(l.id) + '"' + (l.id === sel ? ' selected' : '') + '>' + esc(rot) + '</option>';
     }).join('');
     var tom = mudou ? 'alerta' : (meus.length ? 'ok' : ''), dica = mudou ? 'Escolhido agora: grava com o Salvar' :
@@ -504,13 +509,19 @@
      a…"), e cada fonte vai num POST ao `/api/admin/de-para/decidir`, o mesmo do editor De-para de lá */
   function pedidosLiga() {
     return Object.keys(LIGA).map(function (fk) {
-      var f = fontePorChave(fk), inv = f ? L.decisoes(f, LIGA[fk]) : {};
-      return f && Object.keys(inv).length ? {fonte: f.fonte, id: String(f.plant_id), inversores: inv} : null;
+      var f = fontePorChave(fk), inv = f ? L.decisoes(f, LIGA[fk]) : {}, fora = f ? L.desconsiderar(f, LIGA[fk]) : [];
+      if (!f || (!Object.keys(inv).length && !fora.length)) return null;
+      var rot = {};
+      f.linhas.forEach(function (l) { rot[l.id] = l.rotulo; });
+      return {fonte: f.fonte, id: String(f.plant_id), inversores: inv,
+              // o "Desconsiderar" da plataforma, um por id (o nome e a usina vão para quem ler o estado de lá)
+              desconsiderar: fora.map(function (id) { return {fonte: f.fonte, plant_id: String(f.plant_id), inv_id: id,
+                                                             nome_api: rot[id] || '', usina: f.usina, desconsiderar: true}; })};
     }).filter(Boolean);
   }
   function json(r) { return r.json().catch(function () { return {ok: false, motivo: 'resposta inesperada (' + r.status + ')'}; }); }
-  function gravarLigacoes(pedidos) {
-    var feitas = 0;
+  // abre a sessão da plataforma neste navegador pelo passe e devolve os endereços de gravação dela
+  function sessaoPlataforma() {
     return fetch(D.passe_url, {method: 'POST', credentials: 'same-origin', headers: {'Accept': 'application/json'}})
       .then(json)
       .then(function (p) {
@@ -519,26 +530,78 @@
         corpo.set('passe', p.passe);
         return fetch(p.entrar, {method: 'POST', credentials: 'same-origin', body: corpo, redirect: 'manual'}).then(function (r) {
           if (r.type !== 'opaqueredirect' && !(r.status >= 200 && r.status < 400)) throw new Error('a plataforma recusou o passe (' + r.status + ')');
-          return p.decidir;
+          return p;
         });
-      })
-      .then(function (url) {
+      });
+  }
+  function postar(url, corpo) {
+    return fetch(url, {method: 'POST', credentials: 'same-origin', body: JSON.stringify(corpo),
+                       headers: {'Content-Type': 'application/json', 'Accept': 'application/json'}})
+      .then(function (r) { return json(r).then(function (j) { return {r: r, j: j}; }); });
+  }
+  // {ligadas, desconsiderados}: as ligações ao `/api/admin/de-para/decidir` e, depois, o "Desconsiderar" de cada id que
+  // perdeu a ligação pelo nome para outro (10/12/2026)
+  function gravarLigacoes(pedidos) {
+    var feitas = 0, fora = 0;
+    function jaFeito() {
+      var p = [];
+      if (feitas) p.push(feitas + ' ligação(ões)');
+      if (fora) p.push(fora + ' desconsiderado(s)');
+      return p.length ? ' (' + p.join(' e ') + ' de antes já gravado(s))' : '';
+    }
+    return sessaoPlataforma()
+      .then(function (p) {
+        var precisaDesc = pedidos.some(function (ped) { return (ped.desconsiderar || []).length; });
+        if (precisaDesc && !p.desconsiderar) throw new Error('este Nexus não sabe o endereço do Desconsiderar da plataforma');
         return pedidos.reduce(function (cadeia, ped) {
           return cadeia.then(function () {
-            return fetch(url, {method: 'POST', credentials: 'same-origin', body: JSON.stringify(ped),
-                               headers: {'Content-Type': 'application/json', 'Accept': 'application/json'}})
-              .then(function (r) {
-                return json(r).then(function (j) {
-                  if (!r.ok || !j.ok) throw new Error((j.error || j.motivo || 'a plataforma respondeu ' + r.status) +
-                                                      (feitas ? ' (' + feitas + ' ligação(ões) de antes já gravada(s))' : ''));
-                  feitas += j.gravadas || Object.keys(ped.inversores).length;
+            if (!Object.keys(ped.inversores).length) return null;
+            return postar(p.decidir, {fonte: ped.fonte, id: ped.id, inversores: ped.inversores}).then(function (x) {
+              if (!x.r.ok || !x.j.ok) throw new Error((x.j.error || x.j.motivo || 'a plataforma respondeu ' + x.r.status) + jaFeito());
+              feitas += x.j.gravadas || Object.keys(ped.inversores).length;
+            });
+          }).then(function () {
+            return (ped.desconsiderar || []).reduce(function (c2, d) {
+              return c2.then(function () {
+                return postar(p.desconsiderar, d).then(function (x) {
+                  if (!x.r.ok || !x.j.ok) throw new Error('o Desconsiderar do id ' + d.inv_id + ' não foi gravado: ' +
+                                                          (x.j.error || x.j.motivo || 'a plataforma respondeu ' + x.r.status) + jaFeito());
+                  fora += 1;
                 });
               });
+            }, Promise.resolve());
           });
         }, Promise.resolve());
       })
-      .then(function () { return feitas; });
+      .then(function () { return {ligadas: feitas, desconsiderados: fora}; });
   }
+  /* o "Desconsiderar" e o "Desfazer" do cartão do De-para (cadastro-depara.js manda o evento): grava na hora, pela
+     mesma sessão do passe, e os cartões e a coluna se releem. Detalhe: {fonte, plant_id, inv_id, nome_api, usina,
+     desconsiderar, botao?} */
+  document.addEventListener('eq-desconsiderar', function (e) {
+    if (!viva()) return;
+    var d = e.detail || {}, b = d.botao;
+    if (!podeGravar) { avisar('Este Nexus não grava agora: nada foi desconsiderado.', false); return; }
+    if (b) b.disabled = true;
+    var corpo = {fonte: d.fonte, plant_id: String(d.plant_id), inv_id: String(d.inv_id), nome_api: d.nome_api || '',
+                 usina: d.usina || '', desconsiderar: !!d.desconsiderar};
+    sessaoPlataforma()
+      .then(function (p) {
+        if (!p.desconsiderar) throw new Error('este Nexus não sabe o endereço do Desconsiderar da plataforma');
+        return postar(p.desconsiderar, corpo);
+      })
+      .then(function (x) {
+        if (!x.r.ok || !x.j.ok) throw new Error(x.j.error || x.j.motivo || 'a plataforma respondeu ' + x.r.status);
+        avisar(corpo.desconsiderar
+          ? (corpo.nome_api || 'id ' + corpo.inv_id) + ' desconsiderado: o tempo real deixa a leitura dele de fora a partir da próxima leitura da fonte.'
+          : (corpo.nome_api || 'id ' + corpo.inv_id) + ' voltou a contar nesta usina.', true);
+        document.dispatchEvent(new CustomEvent('eq-fontes-reler'));
+      })
+      .catch(function (ex) {
+        if (b) b.disabled = false;
+        avisar('Não gravou na plataforma: ' + (ex && ex.message ? ex.message : 'sem conexão') + '.', false);
+      });
+  });
 
   /* os botões */
   function trazer() {
@@ -654,11 +717,14 @@
       .then(function (aviso) {
         if (aviso === null) { botao.disabled = false; return; }
         if (!ligacoes.length) { botao.disabled = false; avisar(aviso, alerta ? 'alerta' : true); return; }
-        return gravarLigacoes(ligacoes).then(function (n) {
+        return gravarLigacoes(ligacoes).then(function (g) {
           LIGA = {};
           botao.disabled = false;
           desenhar();
-          avisar((aviso ? aviso + ' ' : '') + n + (n === 1 ? ' ligação gravada' : ' ligações gravadas') + ' na plataforma: o tempo real usa a partir da próxima leitura da fonte.', alerta ? 'alerta' : true);
+          var partes = [];
+          if (g.ligadas) partes.push(g.ligadas + (g.ligadas === 1 ? ' ligação gravada' : ' ligações gravadas'));
+          if (g.desconsiderados) partes.push(g.desconsiderados + (g.desconsiderados === 1 ? ' inversor da fonte desconsiderado' : ' inversores da fonte desconsiderados'));
+          avisar((aviso ? aviso + ' ' : '') + partes.join(' e ') + ' na plataforma: o tempo real usa a partir da próxima leitura da fonte.', alerta ? 'alerta' : true);
           document.dispatchEvent(new CustomEvent('eq-fontes-reler'));
         }, function (ex) {
           botao.disabled = false;
