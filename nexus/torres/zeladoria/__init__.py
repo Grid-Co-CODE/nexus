@@ -269,6 +269,23 @@ def api_rf(view: str):
         abort(404)
 
 
+@bp.route("/api/cadastro/pessoas")
+def api_cadastro_pessoas():
+    """Supervisor de contrato, Responsável O&M e Técnico de cada usina, vindos do cadastro central (só leitura,
+    08/12/2026; ver `pessoas_cadastro.py`). Usina sem par confiável no cadastro volta sem essa parte; o banco central
+    fora do ar não derruba a tela, só deixa a aba Usinas sem essa coluna extra."""
+    est, erro = _estado()
+    if est is None:
+        return jsonify(erro=erro or "a cópia da Zeladoria não está no banco"), 503
+    from . import pessoas_cadastro as PC
+    try:
+        pessoas = PC.buscar(current_app.config, est["abas"].get("usinas") or [])
+    except PC.SemCadastro as ex:
+        current_app.logger.warning("zeladoria: o cadastro central não foi lido para a aba Usinas (%s)", ex)
+        return jsonify(pessoas={}, erro=f"Não consegui ler o cadastro central agora ({ex}).")
+    return jsonify(pessoas=pessoas)
+
+
 @bp.route("/api/eu")
 def api_eu():
     est, erro = _estado()

@@ -2864,7 +2864,23 @@ function prioridadesConcluidasHtml(concluidas){
 }
 
 /* ---------- render: dados gerais das usinas ---------- */
+/* Supervisor de contrato, Supervisor de Campo e Técnico vindos do cadastro central do Nexus (08/12/2026): só MOSTRA
+   ao lado do que já existe aqui — não grava nada, não troca Responsável O&M/Técnico O&M, que seguem editáveis à mão
+   como sempre. A usina sem par confiável no cadastro fica com "—" nas três colunas. */
+var _pessoasCadastroUsinas = null, _pessoasCadastroCarregando = false;
+function carregarPessoasCadastroUsinas(){
+  if (_pessoasCadastroUsinas || _pessoasCadastroCarregando || !window.ZELADORIA || !window.ZELADORIA.api) return;
+  _pessoasCadastroCarregando = true;
+  fetch(window.ZELADORIA.api + '/cadastro/pessoas', { credentials: 'same-origin' }).then(function(r){ return r.json(); })
+    .then(function(corpo){ _pessoasCadastroUsinas = (corpo && corpo.pessoas) || {}; render(); })
+    .catch(function(){ _pessoasCadastroUsinas = {}; render(); });
+}
+function pessoaCadastroHtml(info){
+  if (!info) return '<span class="cell-muted">—</span>';
+  return esc(info.nome) + (info.telefone ? '<div class="cell-muted" style="font-size:10.5px;">' + esc(info.telefone) + '</div>' : '');
+}
 function renderUsinas(){
+  carregarPessoasCadastroUsinas();
   var todos = usinasAtivas();
   var list = usinasFiltradas();
   var html = '<div class="cell-muted" style="font-size:12.5px;margin-bottom:14px;">Planilha-mestre de usinas — edite aqui ou importe a planilha "DADOS GERAIS DAS NOSSAS USINAS" (.xlsx). Selecionar a usina em uma nova cotação já puxa a área instalada automaticamente daqui.</div>';
@@ -2888,9 +2904,12 @@ function renderUsinas(){
   if (ui.usinaBusca || ui.usinaCidade !== 'todos' || ui.usinaUf !== 'todos' || ui.usinaCliente !== 'todos' || ui.usinaResponsavel !== 'todos') html += '<button class="btn btn-ghost btn-sm" id="btn-limpar-filtro-usina">Limpar filtros</button>';
   html += '</div>';
   html += '<div class="table-wrap"><div class="table-toolbar"><span class="count">' + list.length + ' <span class="n">de ' + todos.length + ' usinas</span></span></div>';
-  html += '<table><thead><tr><th>Usina</th><th>Código</th><th>Cliente</th><th>Cidade/UF</th><th>Área (ha)</th><th>Nº módulos</th><th>Potência</th><th>Maps</th><th>Responsável O&amp;M</th><th>Técnico O&amp;M</th><th></th></tr></thead><tbody>';
+  html += '<table><thead><tr><th>Usina</th><th>Código</th><th>Cliente</th><th>Cidade/UF</th><th>Área (ha)</th><th>Nº módulos</th><th>Potência</th><th>Maps</th><th>Responsável O&amp;M</th><th>Técnico O&amp;M</th>' +
+    '<th title="Do cadastro central do Nexus, pela usina casada por nome/cidade/UF/potência — só para conferência, não editável aqui.">Supervisor de contrato (cadastro)</th>' +
+    '<th title="Do cadastro central do Nexus — só para conferência, não editável aqui.">Supervisor de Campo (cadastro)</th>' +
+    '<th title="Do cadastro central do Nexus — só para conferência, não editável aqui.">Técnico (cadastro)</th><th></th></tr></thead><tbody>';
   if (list.length === 0) {
-    html += '<tr><td colspan="11"><div class="empty-note">' + (todos.length === 0 ? 'Nenhuma usina cadastrada ainda. Importe a planilha ou cadastre uma nova.' : 'Nenhuma usina encontrada com esse filtro.') + '</div></td></tr>';
+    html += '<tr><td colspan="14"><div class="empty-note">' + (todos.length === 0 ? 'Nenhuma usina cadastrada ainda. Importe a planilha ou cadastre uma nova.' : 'Nenhuma usina encontrada com esse filtro.') + '</div></td></tr>';
   }
   list.forEach(function(u){
     html += '<tr>';
@@ -2904,6 +2923,10 @@ function renderUsinas(){
     html += '<td>' + (u.mapsLink ? linkSeguroHtml(u.mapsLink, 'Abrir', 'Abrir no Google Maps') : '<span class="cell-muted">—</span>') + '</td>';
     html += '<td>' + esc(u.responsavelOM || '—') + '</td>';
     html += '<td>' + esc(u.tecnicoOM || '—') + '</td>';
+    var pc = _pessoasCadastroUsinas ? _pessoasCadastroUsinas[String(u.id)] : null;
+    html += '<td>' + (pc ? pessoaCadastroHtml(pc.supervisorContrato) : '<span class="cell-muted">' + (_pessoasCadastroUsinas ? '—' : 'carregando…') + '</span>') + '</td>';
+    html += '<td>' + (pc ? pessoaCadastroHtml(pc.supervisorCampo) : '<span class="cell-muted">' + (_pessoasCadastroUsinas ? '—' : 'carregando…') + '</span>') + '</td>';
+    html += '<td>' + (pc ? pessoaCadastroHtml(pc.tecnico) : '<span class="cell-muted">' + (_pessoasCadastroUsinas ? '—' : 'carregando…') + '</span>') + '</td>';
     html += '<td style="white-space:nowrap;"><button class="btn btn-ghost btn-sm" data-editar-usina="' + u.id + '" title="Editar">Editar</button> <button class="btn btn-ghost btn-sm" data-excluir-usina="' + u.id + '" title="Remover">Excluir</button></td>';
     html += '</tr>';
   });
@@ -8109,7 +8132,7 @@ function renderContratos(){
     '</div></div>';
 
   /* KPIs do escopo — filtros de Cliente, Estado e Criticidade (Cliente de 2026-10-07; Estado/Criticidade
-     acrescentados em 2026-12-09, pedido do Victor) valem pra tudo abaixo: KPIs, indicadores e tabela */
+     acrescentados em 2026-12-09, pedido do HEAD da zeladoria) valem pra tudo abaixo: KPIs, indicadores e tabela */
   var cliDoItem = function(i){ var u = escopoUsina(i); return (u && u.cliente) || '(sem cadastro)'; };
   var ufDoItem = function(i){ var u = escopoUsina(i); return (u && u.uf) || i.uf || '(sem UF)'; };
   var critDoItem = function(i){

@@ -459,9 +459,28 @@ subir, desfazer) está em `GUIA_GITHUB.md`, nesta pasta. Antes de subir:
    pelo gravador): nada de Supabase, planilha ou JSON como banco. Tabela nova entra em `nexus/zeladoria/tabelas.py` e no
    catálogo antes da 1ª gravação (`nexus/dados/CLAUDE.md`).
 
+## Usinas × cadastro central: Supervisor de contrato, Supervisor de Campo e Técnico (08/12/2026)
+
+O HEAD da zeladoria: quer, na aba Usinas, Supervisor de contrato, Supervisor de Campo e Técnico sempre em dia, sem
+copiar a planilha à mão de novo a cada troca de pessoa (a ideia veio de uma intranet com essa informação; a fonte de
+verdade já existe mais perto, no próprio cadastro central do Nexus). Em `pessoas_cadastro.py`, só LEITURA, somada à
+resposta de `GET /api/cadastro/pessoas`: nada grava na Zeladoria nem no cadastro, e os três campos que já existem
+aqui (Responsável O&M, Técnico O&M, o telefone deles) continuam exatamente como estavam, editáveis à mão — a pedido
+dele, "garanta que nada se perca ou se quebre".
+- **O casamento é a "etapa 6 do desenho" de baixo, só que ainda sem gravar o ID**: a usina da Zeladoria é achada no
+  cadastro pelo mesmo motor que liga o BD_Thopen sem código (`nexus/cadastro/casamento.py`: nome, cidade, UF e
+  potência, dentro do mesmo cliente) — a cada pedido, não guardado. Sem certeza, a usina fica sem par (as três
+  colunas saem com "—"), nunca um palpite.
+- **A pessoa (nome e telefone) vem do cadastro central** (`gestor_contrato_id`, `responsavel_om_id`, `tecnico_om_id`
+  da usina lá), decifrada na hora pela `NEXUS_CHAVE_CADASTRO`; sem ela, a usina casa mas a pessoa não vem.
+- Prova: `tests/test_zeladoria_pessoas_cadastro.py` (a usina casada traz as três pessoas; a que não bate com nada, ou
+  é de outro cliente, fica sem par; a excluída some da resposta; sem a chave do cadastro não quebra).
+
 ## O que falta
 
-- **Usinas ligadas ao cadastro** (a etapa 6 do desenho): a usina do Radar casada com a do `cadastro_nexus` pelo ID.
+- **Usinas ligadas ao cadastro por ID** (a etapa 6 do desenho, de verdade): hoje o casamento com o cadastro central
+  (acima) é por nome/cidade/UF a cada pedido, só para mostrar Supervisor/Técnico; ligar pelo ID de vez (gravado)
+  é o que falta, e destravaria outras contas que anos pedem casar a mesma usina duas vezes.
 - **O endereço antigo:** `zeladoria.gridco.com.br` ainda serve o Radar, que não entra mais. Quem cuida da hospedagem dele
   (o HEAD da zeladoria) troca a página por um redirecionamento para `app.gridco.com.br/t/zeladoria/visao-geral`.
 - **Pessoa nova do time:** quem nunca abriu a Zeladoria não está no `perfis`; sem setor no Nexus, não chega à torre para
