@@ -56,7 +56,12 @@ def test_o_de_acordo_com_desenho_grava_e_guarda_a_imagem_cifrada(app, com_respon
     r = c.post("/os/_nexus/pt/PT-1/decidir", data=dict(FORM, decisao="de_acordo", assinatura_png=ASSINATURA_PNG))
     assert r.status_code == 302 and _decisoes(com_responsavel) == [("PT-1", "de_acordo")]
     arquivos = list(pasta.iterdir())
-    assert len(arquivos) == 1 and b"PNG" not in arquivos[0].read_bytes()           # cifrada, não o PNG cru
+    # cifrada, não o PNG cru: nem a assinatura do PNG (\x89PNG...) nem a imagem em base64. Antes procurava as letras "PNG",
+    # que a cifra aleatória (texto em base64) às vezes traz por acaso: 303 de 20.000 rodadas (1,5%), e a suíte de
+    # 10/12/2026 caiu nisso sem erro nenhum no código
+    gravado = arquivos[0].read_bytes()
+    assert len(arquivos) == 1 and PDz.PNG not in gravado
+    assert ASSINATURA_PNG.split(",", 1)[1].encode() not in gravado
     with app.app_context():
         g = PDz.ler(app.config, "PT-1", "THPN-ALT100-INVR1")
     assert g["png"] == base64.b64decode(ASSINATURA_PNG.split(",", 1)[1])
