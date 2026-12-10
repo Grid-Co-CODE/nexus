@@ -46,7 +46,6 @@
   {{ termo('Geração e ETM') }}<dd>Geração é furo de inversor, de medidor ou da usina toda. ETM é furo da estação: IPOA
     ou GHI.</dd>
 {% endcall %}</div>
-<p class="lead">Onde falta dado nos BDs até ontem, o que uma parada do COS já explica e o que a equipe já validou.</p>
 {% include "performance/_validacao_abas.html" %}
 
 <div id="fr-avisos" class="fr-avisos"></div>
@@ -61,7 +60,8 @@
   <div class="fr-barra">
     <div class="fr-filtros-caixa"><form class="fr-filtros" id="fr-filtros"></form></div>
     <div class="fr-acoes">
-      <button type="button" class="gc-btn gc-btn--contorno" id="fr-csv"><i class="ph ph-download-simple" aria-hidden="true"></i>Exportar CSV</button>
+      <button type="button" class="gc-btn gc-btn--fantasma" id="fr-copiar"><i class="ph ph-copy" aria-hidden="true"></i>Copiar tabela</button>
+      <button type="button" class="gc-btn gc-btn--fantasma" id="fr-excel" data-url="{{ url_for('torre_performance.validacao_planilha') }}"><i class="ph ph-file-xls" aria-hidden="true"></i>Excel</button>
       <details class="fr-menu" id="fr-menu"><summary class="gc-btn gc-btn--fantasma">Validações<i class="ph ph-caret-down" aria-hidden="true"></i></summary>
         <div class="fr-menu-caixa">
           <button type="button" class="gc-btn gc-btn--fantasma" id="fr-exportar">Exportar as validações (JSON)</button>
@@ -130,5 +130,6 @@
 </dialog>
 {% include "oscreator/card_os_abrir.html" %}
 <script src="{{ url_for('static', filename='filtros-os.js') }}"></script>
+<script src="{{ url_for('static', filename='tabela-copiavel.js') }}"></script>
 <script src="{{ url_for('static', filename='coletas-furos.js') }}"></script>
 {% endblock %}

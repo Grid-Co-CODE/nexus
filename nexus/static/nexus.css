@@ -53,6 +53,9 @@
   --ouro:#e3b341; --prata:#c3cad7; --bronze:#cd8a52;
   /* séries dos gráficos e o mapa */
   --serie-sujidade:#7fb8ff; --serie-vegetacao:#a3d900; --serie-nasa:#c3cad7; --serie-etm:#6ec1e4;
+  /* a irradiação nos gráficos da Validação de dados (Levi, 09/12/2026: "POA: linha sólida laranja, GHI: linha sólida azul,
+     SARAH-3 tracejado vermelho, INPE tracejado vermelho"): a mesma cor na Satélite e na Análise; série, não severidade */
+  --serie-ghi:#7fb8ff; --serie-poa:#ff8f3c; --serie-poari:#cd8a52; --serie-satelite:#ff5b6e;
   --mapa-mar:#0d1526; --mapa-terra:#1c2640; --mapa-borda:rgba(255,255,255,.22); --mapa-sigla:rgba(233,238,246,.42);
   /* as camadas de calor do Mapa de risco (09/10/2026): uma rampa por camada, do menor ao maior. No escuro, o mais alto é o mais
      claro (brilha sobre o navy) e fica abaixo da luz dos pontos das usinas; um matiz por rampa (risco: âmbar a vermelho; densidade
@@ -129,6 +132,7 @@ html[data-tema="claro"]{color-scheme:light}
   --ouro:#e0ac2b; --prata:#b9c1cd; --bronze:#c47f45;
   /* séries e mapa: o mar azulado e a terra branca; a sigla do estado passa 4,5:1 também sobre a mancha de um aviso */
   --serie-sujidade:#1b64c4; --serie-vegetacao:#4a7300; --serie-nasa:#64748b; --serie-etm:#0e7490;
+  --serie-ghi:#2f74d0; --serie-poa:#e2701f; --serie-poari:#b06f36; --serie-satelite:#d33447;
   --mapa-mar:#e4ebf3; --mapa-terra:#ffffff; --mapa-borda:rgba(15,23,42,.28); --mapa-sigla:rgba(31,41,55,.8);
   /* no claro, o mais alto é o mais escuro, e fica mais claro que os pontos das usinas (que são o tom de texto do semáforo) */
   --calor-risco-1:#f3e0c6; --calor-risco-2:#efc499; --calor-risco-3:#eda570; --calor-risco-4:#eb834d; --calor-risco-5:#e55d30;
@@ -176,6 +180,10 @@ a{color:inherit}
 .gc-btn--primario{background:var(--verde);color:var(--sobre-verde)}
 .gc-btn--primario:hover{background:var(--verde-hover)}
 .gc-btn--contorno{background:transparent;border-color:var(--linha-forte);color:var(--tinta)}
+/* o botão que espera (o Pesquisar da Satélite durante a busca, 10/12/2026): apagado e sem o clique */
+.gc-btn:disabled,.gc-btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+/* o texto só para o leitor de tela (o cabeçalho "Ações" da tabela da Satélite aparecia: a classe não existia) */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .gc-btn--fantasma{background:transparent;color:var(--mudo)}
 .gc-btn--fantasma:hover{color:var(--tinta)}
 .gc-eyebrow{font:500 12px/16px var(--font-sans);letter-spacing:2px;text-transform:uppercase;color:var(--verde-texto);margin:0}
@@ -495,8 +503,10 @@ a{color:inherit}
 .os-moldura{flex:1;width:100%;height:calc(100vh - var(--topo));border:0;display:block;background:var(--fundo)}
 /* Coletas (11/11/2026): o título com o "!" e, embaixo, a página do Conversor numa moldura que ocupa o resto da altura */
 .coletas-casca{flex:1;min-width:0;display:flex;flex-direction:column;height:calc(100vh - var(--topo))}
-.coletas-titulo{padding:8px 16px 0}
-.coletas-titulo .titulo-pagina{margin:0 0 6px;font-size:22px;line-height:28px}
+/* o cabeçalho do Conversor igual ao das outras abas da Validação de dados (10/12/2026): o mesmo recuo da .conteudo e o
+   título de 30px; a moldura (conteudo--moldura) não tem recuo, então ele vem daqui */
+.coletas-titulo{padding:32px 32px 0}
+.coletas-abas{padding:0 32px}
 .coletas-moldura{flex:1;height:auto;min-height:0}
 /* Porta única (09/10/2026): cada tela da Plataforma de Performance numa moldura, com o login e o menu do Nexus
    (nexus/torres/moldura.py). Sem "Abrir em outra aba" desde 11/10/2026: é só Nexus. */
@@ -707,6 +717,11 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
   .menu{display:none;width:auto;min-width:0;max-width:none;position:static;height:auto;border-right:0;border-bottom:1px solid var(--linha);padding:8px}
   .abre-menu:checked + .menu{display:block}
   .conteudo{padding:20px 16px}
+  /* a moldura do Conversor sem o recuo da .conteudo no celular (o recuo vem do título e de dentro da moldura): com os
+     dois, o título ia a 32 px e as outras abas a 16 (rodada 3 do QA, 10/12/2026) */
+  .conteudo--moldura:has(.coletas-casca){padding:0}
+  .coletas-titulo{padding:20px 16px 0}
+  .coletas-abas{padding:0 16px}
   .linha-bloco{grid-template-columns:1fr;gap:4px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -1086,9 +1101,11 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
 .fo-barra [data-fo-some],.fo-barra ~ [data-fo-some]{display:none}
 
 /* A barra da Validação de dados (09/12/2026): as abas da Coletas e as das ETMs numa barra só, um fio entre os grupos */
-.val-abas{align-items:stretch}
+/* 16 px entre a barra e o conteúdo nas cinco abas (rodada 2 do QA, 10/12/2026: eram 6, 6, 10, 18 e 22); cada aba zera a
+   margem de cima do seu 1º bloco (.sat-cons, .ea-entrada) e o Conversor faz os 16 por dentro da moldura (.top) */
+.val-abas{align-items:stretch;margin-bottom:16px}
 .val-abas-fio{width:1px;margin:8px 6px;background:var(--linha-forte)}
-.coletas-abas .val-abas{margin:6px 0 0}
+.coletas-abas .val-abas{margin:14px 0 0}
 
 /* A tabela que se copia e se baixa (09/12/2026, static/tabela-copiavel.js; Levi: "quero que essas tabelas sejam
    exportáveis para Excel [...] Ou que dê para selecionar e já copiar para colar logo, que nem é na parte de coletas"):

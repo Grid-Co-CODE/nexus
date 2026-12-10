@@ -17,7 +17,6 @@
    etm_analise.css tem só o que é desta tela. #}
 {% from "_explica.html" import explica %}
 {% from "performance/_tc_barra.html" import barra %}
-<div class="ea">
 <p class="gc-eyebrow">{{ torre.nome }}</p>
 <div class="gc-titulo-explica"><h1 class="titulo-pagina">Validação de dados</h1>
   {% call explica('Entenda esta tela') %}
@@ -59,8 +58,8 @@
     usa zera os negativos e corta acima de 1.600 W/m², justamente o que esta análise procura. Ler do banco é a próxima
     etapa.</p>
   {% endcall %}</div>
-<p class="lead">A série de uma estação meteorológica, conferida leitura a leitura: o que está errado e quanto ela somou por dia.</p>
 {% include "performance/_validacao_abas.html" %}
+<div class="ea">
 
 {# a entrada: o arquivo OU o texto colado (colar do Excel dá as colunas separadas por tabulação); a usina só dá nome à
    análise, como o "Nome da Usina" da planilha, e é digitável (lista-sugestoes.js, Levi 25/11/2026: "filtro SEMPRE
@@ -149,7 +148,7 @@
   </section>
 
   {# o detalhe em abas, uma aberta por vez (o padrão acessível: setas, Home e End); a 1ª é Por dia #}
-  <div class="gc-subabas ea-abas" role="tablist" aria-label="O detalhe da análise">
+  <div class="ea-abas" role="tablist" aria-label="O detalhe da análise">
     <button type="button" class="ea-aba" role="tab" id="ea-aba-dias" aria-controls="ea-p-dias" aria-selected="true">Por dia <i class="ea-aba-n" id="ea-dias-n"></i></button>
     <button type="button" class="ea-aba" role="tab" id="ea-aba-curva" aria-controls="ea-p-curva" aria-selected="false" tabindex="-1">Curva do dia</button>
     <button type="button" class="ea-aba" role="tab" id="ea-aba-gaps" aria-controls="ea-p-gaps" aria-selected="false" tabindex="-1">Buracos <i class="ea-aba-n" id="ea-gaps-total"></i></button>

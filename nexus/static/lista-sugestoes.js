@@ -141,6 +141,27 @@
     desenhar();
   }
 
+  // A lista abre no foco só quando o foco é da pessoa (10/12/2026, a rodada de QA visual da Validação de dados): o Pôr uma
+  // usina e o Mudar da Satélite e o Apontar problema dos Casos abrem a janela e põem o foco no campo por código, e a lista
+  // (184 px) abria sozinha por cima dos campos de baixo e dos botões. Foco da pessoa = o Tab, ou o toque no próprio campo
+  // (ou no rótulo dele) no último segundo. Digitar, clicar no campo e a seta para baixo abrem sempre. "Digitar" é o
+  // input da pessoa (isTrusted): o input que o escolher() dispara depois de fechar (e o de uma tela que preenche o campo
+  // por código) não reabre a lista; reabria por cima da linha de baixo e só fechava com Esc (rodada 2 do QA, 10/12/2026).
+  var gesto = {alvo: null, tecla: "", t: 0};
+  if (typeof document !== "undefined" && document.addEventListener) {
+    document.addEventListener("pointerdown", function (ev) { gesto = {alvo: ev.target, tecla: "", t: Date.now()}; }, true);
+    document.addEventListener("keydown", function (ev) { gesto = {alvo: null, tecla: ev.key, t: Date.now()}; }, true);
+  }
+  function focoDaPessoa(c) {
+    if (Date.now() - gesto.t > 1000) return false;
+    if (gesto.tecla === "Tab") return true;
+    var a = gesto.alvo;
+    if (!a) return false;
+    if (a === c || (c.contains && c.contains(a))) return true;
+    var rot = a.closest && a.closest("label");
+    return !!(rot && rot.control === c);
+  }
+
   function ligar(c) {
     if (c.__listaLigada) return;
     c.__listaLigada = true;
@@ -149,9 +170,9 @@
     c.setAttribute("aria-controls", MENU_ID);
     c.setAttribute("aria-expanded", "false");
     c.setAttribute("autocomplete", "off");
-    c.addEventListener("focus", function () { abrir(c); });
+    c.addEventListener("focus", function () { if (focoDaPessoa(c)) abrir(c); });
     c.addEventListener("click", function () { if (campo !== c) abrir(c); });
-    c.addEventListener("input", function () { if (campo === c) desenhar(); });
+    c.addEventListener("input", function (ev) { if (campo === c) desenhar(); else if (ev.isTrusted) abrir(c); });
     c.addEventListener("blur", function () { setTimeout(function () { if (campo === c && document.activeElement !== c) fechar(); }, 120); });
     c.addEventListener("keydown", function (ev) {
       if (campo !== c) { if (ev.key === "ArrowDown") { abrir(c); ev.preventDefault(); } return; }

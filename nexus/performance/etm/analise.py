@@ -1105,7 +1105,8 @@ def analisar(entrada, *, ghi=None, poa=None, poari=None, ordem=None, de="", ate=
                              if frequencia and frequencia["total"] else None),
               "somado": somado}
 
-    curva = _curva(ts, vis, V, por_dia, dia)
+    brutos = {k: L.bruto(escolha[k]) for k in S}
+    curva = _curva(ts, vis, V, por_dia, dia, problema={k: S[k][1] for k in S}, gap=gap, brutos=brutos)
     filtro = {"de": _dia_iso(d0) if d0 is not None else "", "ate": _dia_iso(d1) if d1 is not None else "",
               "hora_de": h0, "hora_ate": h1, "visiveis": len(vis), "total": n,
               "primeira": _iso(ts[vis[0]]) if vis else None, "ultima": _iso(ts[vis[-1]]) if vis else None}
@@ -1130,27 +1131,51 @@ def analisar(entrada, *, ghi=None, poa=None, poari=None, ordem=None, de="", ate=
     return res
 
 
-def _curva(ts, vis, V, por_dia, dia_pedido):
-    """A curva de um dia (o pedido, se está no filtro; senão o último): [segundo do dia, GHI, POA, POARI], com None no
-    vazio (o zero, o fora da faixa, o sensor sem coluna). Mais de CURVA_MAX leituras: uma a cada N."""
+def _curva(ts, vis, V, por_dia, dia_pedido, problema=None, gap=None, brutos=None):
+    """A curva de um dia: [segundo do dia, GHI, POA, POARI], com None no vazio (o zero, o fora da faixa, o sensor sem
+    coluna). Mais de CURVA_MAX leituras: uma a cada N.
+
+    O dia: o pedido, se está no filtro; senão o 1º dia com problema (buraco ou leitura fora da faixa física); senão o
+    último. Junto vão os buracos do dia ([segundo de, segundo até]) e as leituras fora da faixa ([segundo, sensor, valor
+    lido]), para o gráfico MOSTRAR o que o parecer acusa (10/12/2026, a rodada de QA visual: a curva abria no último dia,
+    e o pico falso de 1.651 W/m² virava só uma falha na linha, sem destaque)."""
     dias = sorted(por_dia)
     if not dias:
-        return {"dia": None, "dias": [], "pontos": [], "a_cada": 1}
+        return {"dia": None, "dias": [], "pontos": [], "a_cada": 1, "buracos": [], "fora": [], "por_problema": False}
     try:
         pedido = _dia_param(dia_pedido, "O dia da curva")
     except Recusada:
         pedido = None
-    d = pedido if pedido in por_dia else dias[-1]
-    pontos = []
-    for i in por_dia[d]:
-        s = ts[i] - d * 86400
-        pontos.append([int(s) if s == int(s) else round(s, 3)] + [V[k][i] if k in V else None for k in SENSORES])
+    problema = problema or {}
+    gap = gap or []
+
+    def tem_problema(i):
+        return (i < len(gap) and gap[i]) or any(f[i] for f in problema.values())
+    com_problema = next((x for x in dias if any(tem_problema(i) for i in por_dia[x])), None)
+    if pedido in por_dia:
+        d, por_problema = pedido, False
+    elif com_problema is not None:
+        d, por_problema = com_problema, True
+    else:
+        d, por_problema = dias[-1], False
+    base = d * 86400
+
+    def seg(t):
+        x = t - base
+        return int(x) if x == int(x) else round(x, 3)
+    pontos = [[seg(ts[i])] + [V[k][i] if k in V else None for k in SENSORES] for i in por_dia[d]]
+    buracos = [[seg(ts[i]), seg(min(ts[i + 1], base + 86400))] for i in por_dia[d] if i < len(gap) and gap[i]]
+    fora = [[seg(ts[i]), k, _num((brutos or {}).get(k, [None] * (i + 1))[i])]
+            for i in por_dia[d] for k, f in problema.items() if f[i]][:200]
     a_cada = max(1, math.ceil(len(pontos) / CURVA_MAX))
-    return {"dia": _dia_iso(d), "dias": [_dia_iso(x) for x in dias], "pontos": pontos[::a_cada], "a_cada": a_cada}
+    return {"dia": _dia_iso(d), "dias": [_dia_iso(x) for x in dias], "pontos": pontos[::a_cada], "a_cada": a_cada,
+            "buracos": buracos, "fora": fora, "por_problema": por_problema}
 
 
 def _parecer(r) -> list:
-    """O parecer curto do topo, na ordem da gravidade: [{nivel: critico | alerta | info | ok, texto}]."""
+    """O parecer curto do topo, na ordem da gravidade: [{nivel: critico | alerta | info | ok, texto}]. O item que fala de
+    um número da frente leva "kpi" (buracos, congeladas, poa, fora): o número ganha a cor do nível (10/12/2026, a rodada
+    de QA visual: "Buracos 1" e "Fora da faixa 1" ficavam neutros com o parecer dizendo Crítico)."""
     f = r["filtro"]
     if not f["visiveis"]:
         return [{"nivel": "alerta", "texto": "Nenhuma leitura no filtro escolhido: mude o período ou a janela de horas."}]
@@ -1171,7 +1196,7 @@ def _parecer(r) -> list:
                   for i, (s, x) in enumerate(ff)]
         ini = min(x["primeiro"] for _, x in ff)
         fim = max(x["ultimo"] for _, x in ff)
-        out.append({"nivel": "critico",
+        out.append({"nivel": "critico", "kpi": "fora",
                     "texto": " e ".join(partes) + " fora da faixa física (−50 a 1.600 W/m²), de "
                              f"{ini[8:10]}/{ini[5:7]} {ini[11:16]} a {fim[8:10]}/{fim[5:7]} {fim[11:16]}: ficaram fora das "
                              "contas."})
@@ -1179,7 +1204,7 @@ def _parecer(r) -> list:
     if fq and fq["total"]:
         p = fq["GHI"]["n"] / fq["total"]
         nivel = "critico" if p >= POA_ABAIXO_CRITICO else "alerta" if p >= POA_ABAIXO_ALERTA else "ok"
-        out.append({"nivel": nivel, "texto": f"POA abaixo do GHI em {_pct(p)} das leituras com os dois."})
+        out.append({"nivel": nivel, "kpi": "poa", "texto": f"POA abaixo do GHI em {_pct(p)} das leituras com os dois."})
     cs = sorted(((R[s]["congelamentos"], s) for s in SENSORES if s in R and R[s]["congelamentos"]), reverse=True)
     if cs:
         txt = []
@@ -1189,7 +1214,7 @@ def _parecer(r) -> list:
             pior = max(pior, pc)
             txt.append((f"{c} leitura{'s' if c > 1 else ''} congelada{'s' if c > 1 else ''} no {NOME[s]}" if j == 0
                         else f"{c} no {NOME[s]}") + f" ({_pct(pc)})")
-        out.append({"nivel": "critico" if pior >= CONGELADO_CRITICO else "alerta",
+        out.append({"nivel": "critico" if pior >= CONGELADO_CRITICO else "alerta", "kpi": "congeladas",
                     "texto": ", ".join(txt) + ": o valor igual ao da leitura seguinte."})
     elif any(s in R for s in SENSORES):
         out.append({"nivel": "ok", "texto": "Nenhuma leitura congelada."})
@@ -1200,7 +1225,7 @@ def _parecer(r) -> list:
         g, n = r["maior_gap"], R["gaps"]
         quando = f"de {g['de'][8:10]}/{g['de'][5:7]} {g['de'][11:16]} a {g['ate'][8:10]}/{g['ate'][5:7]} {g['ate'][11:16]}"
         txt = (f"{n} buracos, o maior de {g['texto']} ({quando})." if n > 1 else f"1 buraco, de {g['texto']} ({quando}).")
-        out.append({"nivel": "critico" if g["segundos"] >= BURACO_CRITICO_S else "alerta", "texto": txt})
+        out.append({"nivel": "critico" if g["segundos"] >= BURACO_CRITICO_S else "alerta", "kpi": "buracos", "texto": txt})
     else:
         out.append({"nivel": "ok", "texto": f"Nenhum buraco: cada leitura a {passo['texto']} da seguinte."})
     ng = [(r["negativos"][s], s) for s in SENSORES if r["negativos"].get(s)]

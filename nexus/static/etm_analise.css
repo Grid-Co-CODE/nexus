@@ -4,12 +4,15 @@
    série. Toda cor vem dos tokens do tema (tests/test_tema.py).
    A organização de 05/12/2026 (Levi: "tão organizado quanto no mockup [...] com tudo no mesmo canto"): a entrada que se
    recolhe numa linha, os ajustes numa faixa só entre dois fios, o parecer e os números na frente, o detalhe em abas.
-   As séries: o GHI com a cor da ETM (--serie-etm, a mesma da Satélite e do Clima e risco: a cor segue a fonte), o POA
-   verde e o POARI bronze tracejado (a traseira do módulo, a mesma estação noutro plano). */
-.ea{max-width:1360px}
-.ea-entrada{margin:18px 0 0}
+   As séries (10/12/2026, a mesma cor da aba Satélite, nos tokens --serie-ghi/--serie-poa do nexus.css): o GHI azul, o POA
+   laranja e o POARI bronze tracejado (a traseira do módulo, a mesma estação noutro plano). */
+.ea{max-width:none}
+.ea-entrada{margin:0}
 .ea-grade{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 16px}
-.ea-arquivo{padding:6px 8px}
+.ea-arquivo{height:36px;box-sizing:border-box;padding:3px 6px 3px 3px}
+.ea-arquivo::file-selector-button{margin-right:10px;height:28px;padding:0 12px;border:1px solid var(--linha-forte);border-radius:var(--raio-controle);
+  background:transparent;color:var(--tinta);font:600 12.5px/1 var(--font-sans);cursor:pointer}
+.ea-arquivo::file-selector-button:hover{background:var(--superficie-2)}
 .ea-colar{margin-top:12px}
 .ea-texto{width:100%;box-sizing:border-box;min-height:110px;resize:vertical;font:400 12.5px/1.5 var(--font-mono)}
 .ea-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
@@ -68,15 +71,24 @@
 .ea-kpis{grid-template-columns:repeat(auto-fit,minmax(128px,1fr));margin:16px 0 0}
 .ea-kpis .sat-kpi{padding:10px 12px}
 .ea-kpis .sat-kpi-v{font-size:20px}
+/* o número na cor do item do parecer que fala dele; os rótulos de uma fileira na mesma altura (o subgrid: o rótulo de
+   duas linhas não desce o número só daquele quadro) (10/12/2026) */
+.ea-kpis .sat-kpi{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:2px;align-content:start}
+.ea-kpis .sat-kpi-rot{align-self:end}
+.sat-kpi-v--critico{color:var(--critico)}
+.sat-kpi-v--alerta{color:var(--alerta)}
 /* enquanto a conta nova não volta, o que está na tela é do pedido anterior */
 .ea-res[aria-busy="true"] .ea-frente,.ea-res[aria-busy="true"] .ea-painel{opacity:.55}
 
-/* o detalhe em abas (a barra gc-subabas, com botões no lugar dos links: a aba muda o painel, não a página) */
-.ea-abas{margin:26px 0 0}
-.ea-aba{display:inline-flex;align-items:center;gap:6px;margin-bottom:-1px;padding:8px 12px;border:0;border-bottom:2px solid transparent;
-  background:none;color:var(--mudo);font:600 13px/18px var(--font-sans);cursor:pointer}
-.ea-aba:hover{color:var(--tinta)}
-.ea-aba[aria-selected="true"]{color:var(--tinta);border-bottom-color:var(--verde)}
+/* o detalhe em abas, no desenho do segmentado (o .sat-seg): a barra de abas com o sublinhado verde é a da Validação de
+   dados, logo acima, e duas iguais seguidas pareciam um nível só (10/12/2026, a rodada de QA visual) */
+.ea-abas{display:inline-flex;flex-wrap:wrap;margin:26px 0 0;border:1px solid var(--linha-forte);border-radius:var(--raio-controle);overflow:hidden}
+.ea-aba{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:0;background:none;color:var(--tinta-2);
+  font:600 13px/18px var(--font-sans);cursor:pointer}
+.ea-aba+.ea-aba{border-left:1px solid var(--linha-forte)}
+.ea-aba:hover{color:var(--tinta);background:var(--superficie-2)}
+.ea-aba[aria-selected="true"]{background:var(--verde-suave);color:var(--verde-texto)}
+.ea-aba:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
 .ea-aba-n{padding:1px 7px;border-radius:999px;background:var(--superficie-3);color:var(--tinta-2);font:600 11px/16px var(--font-sans);font-style:normal}
 .ea-aba-n:empty{display:none}
 .ea-painel{padding:16px 0 0}
@@ -93,12 +105,17 @@
 .sat-tabela.ea-tabela-curta{width:auto;min-width:min(100%,640px)}
 .ea-dia{max-width:220px;margin:0 0 10px}
 
-.ea-s-ghi{stroke:var(--serie-etm)}
-.ea-s-poa{stroke:var(--serie-vegetacao)}
-.ea-s-poari{stroke:var(--bronze);stroke-dasharray:6 4}
-.ea-b-ghi,.ea-pt-ghi{fill:var(--serie-etm)}
-.ea-b-poa,.ea-pt-poa{fill:var(--serie-vegetacao)}
-.ea-b-poari,.ea-pt-poari{fill:var(--bronze)}
+.ea-s-ghi{stroke:var(--serie-ghi)}
+.ea-s-poa{stroke:var(--serie-poa)}
+.ea-s-poari{stroke:var(--serie-poari);stroke-dasharray:6 4}
+.ea-b-ghi,.ea-pt-ghi{fill:var(--serie-ghi)}
+.ea-b-poa,.ea-pt-poa{fill:var(--serie-poa)}
+.ea-b-poari,.ea-pt-poari{fill:var(--serie-poari)}
+/* o buraco do dia hachurado e a leitura fora da faixa física na borda do gráfico, com o valor lido (10/12/2026) */
+.ea-hachura-l{stroke:var(--mudo);stroke-width:1.5;opacity:.45}
+.ea-buraco-rot{fill:var(--tinta-2)}
+circle.ea-fora{fill:var(--critico-cheio);stroke:var(--superficie);stroke-width:2}
+.ea-fora-rot{fill:var(--critico);font-weight:600}
 @media (max-width:639px){
   .ea-grade{grid-template-columns:minmax(0,1fr)}
   .ea-p{flex-direction:column;gap:4px}
@@ -108,6 +125,6 @@
   .ea-arq-txt{flex-basis:100%}
   /* a 375 px o Resumo caía sozinho numa 2ª linha: as quatro abas cabem com menos folga e, se não couberem, rolam
      dentro da barra (como a cn-abas), nunca a página */
-  .ea-abas{flex-wrap:nowrap;gap:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
-  .ea-aba{flex:none;padding:8px 6px;font-size:12.5px}
+  .ea-abas{display:flex;flex-wrap:nowrap;gap:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  .ea-aba{flex:none;padding:8px 10px;font-size:12.5px}
 }

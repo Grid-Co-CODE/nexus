@@ -17,15 +17,33 @@
 .q-st--info{color:var(--info);background:var(--info-suave)}
 .q-st--ok{color:var(--ok);background:var(--ok-suave)}
 /* o caso sem OS pai (o Sugerido, o Aberto sem OS): o lugar do número fica apagado, não some (a altura do cartão é fixa) */
-.q-c-os.e-sem{color:var(--mudo)}
+.q-c-os.e-sem,.e-c-cli .e-sem{color:var(--mudo)}
 /* a 1ª linha do cartão: "<usina> · OS N" (Levi, 06/12/2026: "Gostaria que desse mais ênfase na UFV. Onde tem OS X bota
    assim 'UFV - OS X'"). A usina em destaque corta com reticências; o "· OS N" (no tom do número) e o selo do sinal
    nunca encolhem */
-.e-c-id{display:flex;align-items:baseline;gap:4px;min-width:0;overflow:hidden;flex:0 1 auto}
+/* 10/12/2026, a rodada de QA visual: a 1280 px todo nome saía "Usin…" (38 px) ao lado do "· Sem OS" e do selo "Sem OS",
+   o mesmo texto duas vezes. Sem OS e com o selo dizendo isso, o "· Sem OS" sai (o template) e a 1ª linha ocupa o que
+   sobra (flex 1). O selo segue sem encolher (a palavra do sinal é o que o cartão diz; a usina corta antes, rodada 3) */
+.e-c-id{display:flex;align-items:baseline;gap:4px;min-width:0;overflow:hidden;flex:1 1 auto}
 .e-c-usina{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 11px/16px var(--font-sans);
   color:var(--tinta)}
 .e-c-os{flex:none}
 .q-cartao .e-c-id~.q-st{flex:none}
+/* as cinco colunas cabem a 1280 px (a 196 px do PCM, 1.030 px, passavam dos 982 da caixa e o Resolvido saía pela borda) */
+/* e o min-width do PCM (5 x 206 = 1.030 px) segurava o quadro largo mesmo com a coluna menor (rodada 2, 10/12/2026) */
+@media (min-width:481px){.q-quadro{grid-template-columns:repeat(var(--cols),minmax(176px,1fr));min-width:calc(var(--cols) * 186px)}}
+/* a fileira da barra numa altura só, a da busca e do Filtros (36 px, o Quadro/Lista com a borda do grupo): o Quadro/Lista tinha 32 e o Apontar 34 */
+.q-barra .e-seg a{height:34px}
+.q-barra #bt-apontar{height:36px;box-sizing:border-box}
+/* a barra de carga do PCM no tema claro usava o --alerta (cor de TEXTO, marrom) como área */
+.q-carga i.q-pico{background:var(--alerta-cheio)}
+/* a Lista: o vermelho da idade (o .q-mal) perdia para a cor da célula da tabela */
+.pcm-tabela td.q-mal{color:var(--critico);font-weight:700}
+/* os filtros do Quadro (o pcm-quadro-filtros.js do PCM, as classes qf-*) no desenho do filtro do Nexus (.fo-*), o mesmo
+   dos Furos de coleta, a aba vizinha na Validação de dados: 36 px, raio 10, o fundo da barra (QA visual de 10/12/2026) */
+.qf-barra .q-busca,.qf-barra .qf-btn{height:36px;border-radius:10px;border-color:var(--linha-forte);background:var(--barra)}
+.qf-barra .q-busca:focus-within{border-color:var(--info-a42);box-shadow:0 0 0 3px var(--info-a10)}
+.qf-painel{border-radius:14px;background:var(--superficie-2)}
 /* o pé do cartão (ETM · N OS · responsável · idade): com o nome do responsável comprido, a idade em vermelho saía
    cortada ("53 di…" na Usina Beta, "55 di" na Gama, bancada a 1440 px, 06/12/2026) e o aviso "ETM sem cadastro no
    Fracttal" cortava o "25 dias" da Eta. A idade (e o "em dd/mm" do Resolvido) fica fora do grupo e nunca encolhe; o

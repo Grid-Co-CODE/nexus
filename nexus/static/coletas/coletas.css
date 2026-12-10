@@ -24,3 +24,29 @@
 .rc-lista .zf-lista-corpo{z-index:30}
 .rc-lista .zf-ops{max-height:280px}
 .rc-lista .rc-sub{float:right;margin-left:14px;color:var(--mudo);font-size:12px;font-weight:400}
+
+/* ── o Conversor no desenho do Nexus (10/12/2026, a rodada de QA visual da Validação de dados). A página é GERADA da tela
+   do .exe (ferramentas/portar_tela_conversor.py) e não se edita; este arquivo carrega depois do <style> dela e ajusta só
+   o desenho: o raio dos controles (4 px no .exe; 8 no Nexus, --raio-controle), o peso dos botões secundários (o gc-btn é
+   600), as duas faixas do alto sem fundo próprio (com a barra de abas da Validação em cima eram três faixas empilhadas) e
+   o passo "1 · Arquivos / 2 · Resultado" como passo, não como uma 2ª barra de abas com o mesmo sublinhado verde ── */
+.btn,.btn2,.upd,.chip,.sel,.fz-ctl,.fz-tabs,.toast{border-radius:var(--raio-controle)}
+.grade,.av{border-radius:var(--raio-md)}
+.btn2{font-weight:600}
+.top,.steps{background:transparent}
+.steps{gap:8px;padding-top:10px;padding-bottom:10px}
+.steps button{border-bottom:0;border-radius:999px;padding:5px 14px;font-weight:600}
+.steps button.on{background:var(--verde-suave);color:var(--verde-texto)}
+/* "sem BD — usar um Excel" tem saída (soltar o BD em Excel): é atenção, não erro (o vermelho de 2 px assustava) */
+#bd-perf .dot.r,#bd-thopen .dot.r{background:var(--alerta-cheio)}
+#bd-aviso.av.erro{border-color:var(--alerta-cheio)}
+/* o miolo no recuo do Nexus (rodada 2, 10/12/2026): o título e a barra de abas da Validação ficam a 32 px da borda, e o
+   .exe centrava uma coluna de 1.600 px com 16 px de lado (a 1440 px o miolo começava 16 px antes do título; a 1920, 35
+   depois). Os fios das faixas vão de um lado ao outro do recuo, como o da barra de abas */
+:root{--col:none;--lado:32px}
+.top,.steps,.foot{margin-left:var(--lado);margin-right:var(--lado);padding-left:0;padding-right:0}
+.pad{max-width:none;padding-left:var(--lado);padding-right:var(--lado)}
+.body2{max-width:none;padding:0 calc(var(--lado) - 14px)}
+.btn,.btn2,.upd,.sel{min-height:36px}
+.top{padding-top:16px}
+@media (max-width:820px){:root{--lado:16px}}

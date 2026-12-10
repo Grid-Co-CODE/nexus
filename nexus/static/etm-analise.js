@@ -112,19 +112,21 @@
   /* Os números da frente, na ordem pedida (Levi, 05/12/2026): leituras no filtro, passo, buracos e o maior, congeladas,
      POA abaixo do GHI, fora da faixa física e o kWh/m² médio por dia. Os valores vêm prontos do servidor (j.quadro):
      aqui só se escreve (o teste confere que esta função não faz conta). Logo depois dela, a aba que a tecla escolhe: as
-     setas andam em volta, Home e End vão às pontas, outra tecla não muda nada (null). */
+     setas andam em volta, Home e End vão às pontas, outra tecla não muda nada (null). A cor do número (10/12/2026) é a
+     do item do parecer que fala dele (o servidor marca o item com "kpi"); sem item, neutro. */
   function kpisDe(j) {
-    var R = j.resumo, F = j.filtro, Q = j.quadro, out = [];
-    function k(rot, v, nota) { out.push({rot: rot, v: v, nota: nota}); }
+    var R = j.resumo, F = j.filtro, Q = j.quadro, out = [], tom = {};
+    (j.parecer || []).forEach(function (p) { if (p.kpi && (p.nivel === "critico" || p.nivel === "alerta")) tom[p.kpi] = p.nivel; });
+    function k(rot, v, nota, chave) { out.push({rot: rot, v: v, nota: nota, tom: (chave && tom[chave]) || ""}); }
     k("Leituras no filtro", num(F.visiveis, 0), "de " + num(F.total, 0) + " no arquivo");
     k("Passo", j.passo.texto || "—", "o intervalo mais comum");
-    k("Buracos", num(R.gaps, 0), j.maior_gap && R.gaps ? "o maior de " + j.maior_gap.texto : "nenhum no filtro");
+    k("Buracos", num(R.gaps, 0), j.maior_gap && R.gaps ? "o maior de " + j.maior_gap.texto : "nenhum no filtro", "buracos");
     var C = Q.congeladas;
-    if (C) k("Congeladas", num(C.n, 0), C.n ? "no " + C.nome + (C.texto ? " (" + C.texto + " das leituras)" : "") : "nenhuma");
-    if (Q.poa_abaixo) k("POA abaixo do GHI", Q.poa_abaixo.texto, "das " + num(Q.poa_abaixo.total, 0) + " leituras com os dois");
+    if (C) k("Congeladas", num(C.n, 0), C.n ? "no " + C.nome + (C.texto ? " (" + C.texto + " das leituras)" : "") : "nenhuma", "congeladas");
+    if (Q.poa_abaixo) k("POA abaixo do GHI", Q.poa_abaixo.texto, "das " + num(Q.poa_abaixo.total, 0) + " leituras com os dois", "poa");
     var FF = Q.fora_faixa;
-    k("Fora da faixa física", num(FF.n, 0), FF.n_arquivo !== FF.n
-      ? "no filtro; " + num(FF.n_arquivo, 0) + " no arquivo inteiro" : "leituras fora das contas");
+    k("Fora da faixa", num(FF.n, 0), FF.n_arquivo !== FF.n
+      ? "no filtro; " + num(FF.n_arquivo, 0) + " no arquivo inteiro" : "leituras fora das contas", "fora");
     ["ghi", "poa"].forEach(function (s) {
       var x = Q.somado[s];
       if (!x) return;
@@ -151,7 +153,7 @@
   var NS = "http://www.w3.org/2000/svg";
   function sv(tag, at) { var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); return e; }
 
-  var entrada = null, res = null, pedido = 0, preparo = 0, seq = 0, ultimoEnvio = "", aba = "dias";
+  var entrada = null, res = null, pedido = 0, preparo = 0, seq = 0, ultimoEnvio = "", ultimoSemDia = "", aba = "dias";
 
   function estado(t) {
     $("ea-estado").textContent = t || "";
@@ -206,6 +208,9 @@
   function enviar(o, novo) {
     var chave = JSON.stringify(o);
     if (res && chave === ultimoEnvio) return;
+    // só o dia da Curva mudou: o resultado guarda a altura (rodada 3 do QA, 10/12/2026: a página pulava 266 a 376 px). A
+    // comparação é com as escolhas da tela depois do último desenho (o 1º pedido manda só a usina, sem as colunas)
+    var soDia = !novo && !!res && semDia(o) === ultimoSemDia;
     ultimoEnvio = chave;
     var fd = new FormData();
     if (entrada.corpo) {
@@ -222,7 +227,8 @@
       estado(""); erro("");
       res = j;
       if (novo) { aba = "dias"; marcarAbas(); }
-      desenhar(j);
+      desenhar(j, soDia);
+      ultimoSemDia = semDia(escolhas());
       if (novo) {
         entradaRecolhida(true);
         // o Analisar (onde o foco estava) acabou de sumir com a entrada e o foco cairia no <body>: quem usa teclado ou
@@ -278,6 +284,7 @@
 
   // ── as trocas que refazem a conta (sem subir de novo) ──
   function recalcular() { if (entrada && res) enviar(escolhas()); }
+  function semDia(o) { return JSON.stringify(Object.assign({}, o, {dia: ""})); }
   function opcoesDe(campo) {
     var no = $(campo.getAttribute("data-lista"));
     try { return JSON.parse(no ? no.textContent : "[]"); } catch (e) { return []; }
@@ -316,6 +323,11 @@
     });
   }
   function mostrarAba(k, foco) {
+    // a página não pula ao trocar de aba (10/12/2026, a rodada de QA visual: de Por dia para Buracos a barra subia ~130 px
+    // e o clique seguinte caía na aba errada): o resultado não encolhe enquanto se anda pelas abas; volta ao natural a
+    // cada análise nova
+    var r = $("ea-res");
+    r.style.minHeight = Math.max(parseFloat(r.style.minHeight) || 0, r.offsetHeight) + "px";
     aba = k;
     marcarAbas();
     if (foco) $("ea-aba-" + k).focus();
@@ -348,8 +360,11 @@
   }
 
   // ── o desenho ──
-  function desenhar(j) {
-    $("ea-res").hidden = false;
+  function desenhar(j, manterAltura) {
+    var R0 = $("ea-res");
+    R0.hidden = false;
+    if (manterAltura) R0.style.minHeight = Math.max(parseFloat(R0.style.minHeight) || 0, R0.offsetHeight) + "px";
+    else R0.style.minHeight = "";
     var L = j.leitura, F = j.filtro, E = linhaDaEntrada(j);
     $("ea-arq-nome").textContent = E.nome;
     $("ea-arq-usina").textContent = E.usina ? " · " + E.usina : "";
@@ -418,7 +433,7 @@
     kpisDe(j).forEach(function (k) {
       var d = el("div", "sat-kpi");
       d.appendChild(el("span", "sat-kpi-rot", k.rot));
-      d.appendChild(el("b", "sat-kpi-v", k.v));
+      d.appendChild(el("b", "sat-kpi-v" + (k.tom ? " sat-kpi-v--" + k.tom : ""), k.v));
       d.appendChild(el("span", "sat-kpi-nota mudo", k.nota));
       K.appendChild(d);
     });
@@ -427,7 +442,12 @@
   function tabela(T, cab, linhas) {
     T.innerHTML = "";
     var th = el("thead"), tr = el("tr");
-    cab.forEach(function (c, i) { var x = el("th", i ? "sat-n-col" : null, c); x.scope = "col"; tr.appendChild(x); });
+    cab.forEach(function (c, i) {
+      // a unidade entre parênteses fica fora da maiúscula do cabeçalho ("KWH/M²" é outra unidade; rodada 2, 10/12/2026)
+      var m = /^(.*) (\([^)]*\))$/.exec(c), x = el("th", i ? "sat-n-col" : null, m ? m[1] + " " : c);
+      if (m) x.appendChild(el("span", "sat-un", m[2]));
+      x.scope = "col"; tr.appendChild(x);
+    });
     th.appendChild(tr); T.appendChild(th);
     var tb = el("tbody");
     linhas.forEach(function (l) {
@@ -580,7 +600,10 @@
     novaLista("ea-dias-", C.dias.map(diaBR), [$("ea-dia")]);
     $("ea-dia").value = diaBR(C.dia);
     $("ea-curva-tit").textContent = C.dia ? "Irradiação em " + diaBR(C.dia) : "Irradiação";
-    $("ea-curva-nota").textContent = C.a_cada > 1 ? "O dia tem muitas leituras: o gráfico mostra 1 a cada " + C.a_cada + "." : "";
+    var notas = [];
+    if (C.por_problema) notas.push("Abriu no 1º dia com problema: o trecho sem leitura fica hachurado e a leitura fora da faixa física aparece marcada em cima ou embaixo, com o valor lido.");
+    if (C.a_cada > 1) notas.push("O dia tem muitas leituras: o gráfico mostra 1 a cada " + C.a_cada + ".");
+    $("ea-curva-nota").textContent = notas.join(" ");
     legenda($("ea-curva-legenda"), sensDe(j), "linha");
   }
   function curvaGraf(j) {
@@ -599,6 +622,26 @@
     var g = sv("svg", {width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img",
                        "aria-label": "Irradiação de " + diaBR(C.dia) + ", em W/m², de " + S.map(function (s) { return s.nome; }).join(", ") + "."});
     grade(g, E, py, m, W, 0);
+    // o que o parecer acusa, no gráfico (10/12/2026, a rodada de QA visual): o buraco hachurado e a leitura fora da faixa
+    // física marcada na borda, com o valor lido (ela não entra na linha, que é só o que vale)
+    var B = (C.buracos || []).filter(function (b) { return b[1] > b[0]; });
+    if (B.length) {
+      var defs = sv("defs", {}), pat = sv("pattern", {id: "ea-hachura", width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)"});
+      pat.appendChild(sv("line", {x1: 0, y1: 0, x2: 0, y2: 6, "class": "ea-hachura-l"}));
+      defs.appendChild(pat); g.appendChild(defs);
+      B.forEach(function (b) {
+        var xa = px(Math.max(b[0], x0)), xb = px(Math.min(b[1], x1));
+        g.appendChild(sv("rect", {x: xa, y: m.t, width: Math.max(2, xb - xa), height: H - m.t - m.b, fill: "url(#ea-hachura)", "class": "ea-buraco"}));
+        if (xb - xa > 64) { var tb = sv("text", {x: (xa + xb) / 2, y: m.t + 14, "class": "sat-rot ea-buraco-rot", "text-anchor": "middle"}); tb.textContent = "sem leitura"; g.appendChild(tb); }
+      });
+    }
+    (C.fora || []).forEach(function (f) {
+      if (f[0] < x0 || f[0] > x1 || f[2] == null) return;
+      var emCima = f[2] > topo, y = emCima ? m.t + 5 : H - m.b - 5, x = px(f[0]);
+      g.appendChild(sv("circle", {cx: x, cy: y, r: 4, "class": "ea-fora"}));
+      var tf = sv("text", {x: x + 8, y: y + 4, "class": "sat-rot ea-fora-rot"});
+      tf.textContent = num(f[2], 0) + " W/m² às " + hhmm(f[0]).slice(0, 5); g.appendChild(tf);
+    });
     var horas = (x1 - x0) / 3600, passoH = Math.max(1, Math.ceil(horas / Math.max(2, Math.floor(larg / 56))));
     for (var h = x0; h <= x1; h += passoH * 3600) {
       var tx = sv("text", {x: px(h), y: H - 8, "class": "sat-rot", "text-anchor": "middle"}); tx.textContent = hhmm(h % 86400).slice(0, 2) + "h"; g.appendChild(tx);

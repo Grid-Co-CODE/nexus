@@ -25,7 +25,7 @@ qualquer gravação direta na subida seguinte. O .exe segue de reserva até esta
 | `furos_conf.py` | as validações de todos (`confirmacoes_furos.json`) e as paradas congeladas do HTML R01, em `<NEXUS_DADOS>/coletas/furos/` |
 | `nexus/torres/performance/furos_tela.py` | as rotas da aba Furos de coleta: `/coletas/furos-de-coleta` (a tela), `/coletas/furos/r01` (a conta), `.../conf` (ler e gravar validação), `.../importar` |
 | `templates/performance/coletas_furos.html`, `static/coletas-furos.js` e `.css` | a aba Furos de coleta, tela do Nexus (não é gerada): a conta da tela da analista no desenho do DESIGN.md |
-| `templates/performance/coletas_app.html` e `static/coletas/furos.js` | **GERADOS** da tela do .exe por `ferramentas/portar_tela_conversor.py` (as trocas e o porquê de cada uma estão lá). Não edite: mude o .exe e rode o `sincronizar_conversor.py` |
+| `templates/performance/coletas_app.html` e `static/coletas/furos.js` | **GERADOS** da tela do .exe por `ferramentas/portar_tela_conversor.py` (as trocas e o porquê de cada uma estão lá). Não edite: mude o .exe e rode o `sincronizar_conversor.py`. O desenho do Nexus por cima (10/12/2026, o QA visual da Validação de dados) mora no `static/coletas/coletas.css`, que a página carrega depois do `<style>` dela: raio 8 e altura 36 nos controles, as faixas `.top`/`.steps`/`.foot` sem fundo e no recuo de 32 px da página (16 no celular), o passo "1 · Arquivos" como pílula e o "sem BD" em âmbar |
 
 A regra (leitores, regras de colar, planilha de saída) é a do Conversor: leia o `CLAUDE.md` da pasta do Conversor na
 coleta antes de mexer num leitor. Aqui só mora o que muda por ser um servidor.

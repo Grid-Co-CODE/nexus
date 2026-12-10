@@ -588,15 +588,15 @@
       base.forEach(function (r) { var v = r.m[c[3]]; dias += v; if (v) us++; });
       return '<button type="button" class="fr-leg" data-sit="' + c[0] + '" aria-pressed="' + on + '" title="' + c[4] + ": " + dias +
         (dias === 1 ? " dia" : " dias") + " em " + us + (us === 1 ? " usina" : " usinas") + (on ? ". Clique de novo para voltar." : ". Clique para filtrar.") + '">' +
-        sw + c[2] + ' <b class="gc-num">' + dias + "</b></button>";
+        sw + c[2] + ' <b class="gc-num">' + dias + '</b><span class="mudo">' + (dias === 1 ? " dia" : " dias") + "</span></button>";
     }).join("") + "</span>";
     $("fr-completude").textContent = cT ? "Completude de " + ((1 - cP / cT) * 100).toFixed(1).replace(".", ",") + "% das células esperadas até " + fmtD(M().end) + ". " : "";
   }
   function desenharFontes() {
     var f = DB.fontes || {}, s = DB.stats || {}, bd = f.bd || {}, partes = [];
-    partes.push("Verificação de 01/" + MONTH.split("-")[1] + " a " + fmtD(M().end) + "/" + MONTH.split("-")[0] + ", " + P().length + " usinas");
+    partes.push("Verificação de 01/" + MONTH.split("-")[1] + " a " + fmtD(M().end) + "/" + MONTH.split("-")[0] + ", " + P().length + (P().length === 1 ? " usina" : " usinas"));
     partes.push("banco: " + ["BD_Performance", "BD_Thopen"].map(function (k) { return k + " de " + (bd[k] ? bd[k].slice(0, 5) + " " + bd[k].slice(11) : "sem hora"); }).join(", "));
-    if (f.cos && f.cos.ligado) partes.push("COS: " + (s.cos_ocorrencias != null ? s.cos_ocorrencias + " ocorrências nas usinas" : (s.cos_registros || 0) + " paradas com geração parada"));
+    if (f.cos && f.cos.ligado) partes.push("COS: " + (s.cos_ocorrencias != null ? s.cos_ocorrencias + (s.cos_ocorrencias === 1 ? " ocorrência nas usinas" : " ocorrências nas usinas") : (s.cos_registros || 0) + " paradas com geração parada"));
     partes.push("conta de " + (DB.gen || "").slice(0, 5) + " " + (DB.gen || "").slice(11));
     $("fr-fontes").textContent = partes.join(" · ") + ".";
     var av = [];
@@ -646,7 +646,7 @@
           return '<span class="fr-cg-bl"><i class="fr-cli-' + s[0] + '"></i>' + s[1] + ": " + c[s[0]] + (c[s[0]] === 1 ? " dia" : " dias") + "</span>";
         }).join("") + '<span class="mudo">' + c.f + " de " + c.n + (c.n === 1 ? " usina" : " usinas") + " com furo</span></span>";
       return '<button type="button" class="fr-cg-col' + (sel.length && !on ? " fr-cli--fora" : "") + '" data-cli="' + esc(k) + '" aria-pressed="' + on + '" aria-label="' +
-        esc(nomeCli(k)) + ": " + pct(peso(c)) + " dos dias das usinas, " + c.dd + " de " + c.cap + (nc ? ", " + nc + " de comunicação" : "") + ", " + c.f + " de " + c.n + ' usinas com furo">' +
+        esc(nomeCli(k)) + ": " + pct(peso(c)) + " dos dias das usinas, " + c.dd + " de " + c.cap + (nc ? ", " + nc + " de comunicação" : "") + ", " + c.f + " de " + c.n + (c.n === 1 ? " usina" : " usinas") + ' com furo">' +
         '<span class="fr-cg-area"><span class="fr-cg-pilha" style="height:' + (100 * peso(c)).toFixed(2) + '%"><b class="fr-cg-val gc-num">' + pct(peso(c)) + "</b>" +
         CLI_CAMADAS.slice().reverse().filter(function (s) { return c[s[0]]; }).map(function (s) {
           return '<i class="fr-cli-' + s[0] + '" style="flex-grow:' + c[s[0]] + '"></i>';
@@ -1105,7 +1105,7 @@
     $("fr-kanban").innerHTML = cols.map(function (c) {
       var cs = por[c[0]] || [], dias = c[3] ? cs.reduce(function (a, x) { return a + x.m[c[3]]; }, 0) : 0;
       return '<section class="fr-kan-col"><header><i class="fr-q fr-q--' + c[1] + '" aria-hidden="true"></i><b>' + c[2] + '</b><span class="gc-num">' + cs.length + "</span>" +
-        '<small class="mudo">' + c[4] + (dias ? " · " + dias + " dias" : "") + "</small></header>" +
+        '<small class="mudo">' + c[4] + (dias ? " · " + dias + (dias === 1 ? " dia" : " dias") : "") + "</small></header>" +
         (cs.length ? cs.map(function (x) {
           var p = x.p, m = x.m;
           return '<button type="button" class="fr-kan-card' + (GAVETA === rid(p) ? " fr-kan-card--on" : "") + '" data-abrir="' + esc(rid(p)) + '" aria-haspopup="dialog"><span class="fr-kan-topo"><b>' + esc(p.usina) + '</b><span class="gc-num">' +
@@ -1118,7 +1118,7 @@
     var n = {};
     M().plants.forEach(function (p) { n[p.src] = (n[p.src] || 0) + 1; });
     $("fr-bds").innerHTML = BDS.map(function (b) {
-      return '<button type="button" class="gc-chip" data-bd="' + b + '" aria-pressed="' + (b === BD) + '">' + b + ' <span class="mudo">' + (n[b] || 0) + " usinas</span></button>";
+      return '<button type="button" class="gc-chip" data-bd="' + b + '" aria-pressed="' + (b === BD) + '">' + b + ' <span class="mudo">' + (n[b] || 0) + ((n[b] || 0) === 1 ? " usina" : " usinas") + "</span></button>";
     }).join("");
   }
   function render() {
@@ -1245,7 +1245,9 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
   }
-  function csv() {
+  // as linhas da exportação (o cabeçalho na 1ª): o Copiar tabela e o Excel (10/12/2026, no lugar do Exportar CSV: as abas da
+  // Validação de dados exportam do mesmo jeito; o Excel tem as mesmas colunas do CSV de antes)
+  function linhasExportar() {
     var L = [["Mês", "Cliente", "Carteira", "Usina", "Fonte", "Status usina", "Item", "Tipo", "Natureza", "Dias com furo", "Datas com furo", "Dias validados", "Datas validadas",
       "Dias pendentes", "Datas pendentes", "Situação", "Motivo(s) da validação", "Vigência", "Comentário", "Validado por", "Validado em"]];
     filtrar(linhas()).forEach(function (x) {
@@ -1258,7 +1260,7 @@
           t.nv && c ? (c.v === "*" ? "todos os meses" : (String(c.v).indexOf(",") >= 0 ? "meses " + c.v : "só " + c.v)) : "", c ? (c.o || "") : "", c && t.nv ? (c.q || "") : "", c && t.nv ? (c.t || "") : ""]);
       });
     });
-    baixar("furos_coleta_" + MONTH + ".csv", "﻿" + L.map(function (r) { return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n"), "text/csv;charset=utf-8");
+    return L;
   }
   function importar(arquivo) {
     var fd = new FormData();
@@ -1409,7 +1411,10 @@
     try { if (localStorage.getItem(k) === "0") d.open = false; } catch (e) {}
     d.addEventListener("toggle", function () { try { localStorage.setItem(k, d.open ? "1" : "0"); } catch (e) {} });
   })();
-  $("fr-csv").addEventListener("click", csv);
+  $("fr-copiar").addEventListener("click", function () { globalThis.TabelaCopiavel.copiarLinhas(linhasExportar()); });
+  $("fr-excel").addEventListener("click", function () {
+    globalThis.TabelaCopiavel.baixarLinhas($("fr-excel"), $("fr-excel").getAttribute("data-url"), "Furos de coleta - " + MONTH, linhasExportar());
+  });
   $("fr-exportar").addEventListener("click", function () {
     $("fr-menu").open = false;
     baixar("confirmacoes_furos.json", JSON.stringify({ versao: 1, exportado: new Date().toISOString(), conf: CONF }, null, 1), "application/json");

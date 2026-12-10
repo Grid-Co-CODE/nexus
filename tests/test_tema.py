@@ -58,7 +58,11 @@ ESCURO_DE_SEMPRE = {
     "--anomalo": "#f472b6", "--esperado": "#2dd4bf", "--critico-escuro": "#8a1c2a",
     "--ok-cheio": "#4ade80", "--lima-cheio": "#a8e05f", "--alerta-cheio": "#ffd83d", "--severo-cheio": "#ff8f3c",
     "--critico-cheio": "#ff5b6e", "--info-cheio": "#7fb8ff", "--sobre-cheio": "#0b1220", "--serie-sujidade": "#7fb8ff",
-    "--serie-vegetacao": "#a3d900", "--serie-nasa": "#c3cad7", "--serie-etm": "#6ec1e4", "--mapa-mar": "#0d1526",
+    "--serie-vegetacao": "#a3d900", "--serie-nasa": "#c3cad7", "--serie-etm": "#6ec1e4",
+    # a irradiação nos gráficos da Validação de dados (10/12/2026): tokens novos com os MESMOS valores que as linhas já
+    # usavam (o azul do --info-cheio, o laranja do --severo-cheio, o bronze e o vermelho do --critico): o escuro não muda
+    "--serie-ghi": "#7fb8ff", "--serie-poa": "#ff8f3c", "--serie-poari": "#cd8a52", "--serie-satelite": "#ff5b6e",
+    "--mapa-mar": "#0d1526",
     "--mapa-terra": "#1c2640", "--mapa-borda": "rgba(255,255,255,.22)", "--mapa-sigla": "rgba(233,238,246,.42)",
     "--clarao-a04": "rgba(255,255,255,.04)", "--clarao-a05": "rgba(255,255,255,.05)",
     "--clarao-a08": "rgba(255,255,255,.08)", "--sombra": "rgba(0,0,0,.35)", "--veu": "rgba(9,13,24,.55)",

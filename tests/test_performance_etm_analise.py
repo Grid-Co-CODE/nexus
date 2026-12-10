@@ -207,7 +207,8 @@ def test_zero_conta_como_vazio_e_o_maior_tem_as_quatro_classes():
     assert r["negativos"]["ghi"] == 1
     # o parecer escreve a porcentagem como o quadro e o CSV (uma casa): "28%" no parecer e "28,4%" no quadro, lado a
     # lado na mesma tela, parecia número diferente (visto na bancada, 04/12/2026)
-    assert {"nivel": "critico", "texto": "POA abaixo do GHI em 25,0% das leituras com os dois."} in r["parecer"]
+    # o item leva "kpi" desde 10/12/2026: o número POA abaixo do GHI ganha a cor dele
+    assert {"nivel": "critico", "kpi": "poa", "texto": "POA abaixo do GHI em 25,0% das leituras com os dois."} in r["parecer"]
 
 
 def test_congelado_e_igual_a_leitura_seguinte_e_as_contas_da_diferenca_e_da_razao():
@@ -368,7 +369,14 @@ def test_horario_repetido_e_fora_de_ordem():
 
 # ── a curva de um dia e o arquivo para baixar ────────────────────────────────────────────────────────────────────────
 def test_curva_do_dia_escolhido_e_o_ultimo_por_padrao():
+    # sem dia pedido: o 1º dia com problema (10/12/2026); aqui o buraco da noite entre um dia e o outro, no dia 15
     r = A.analisar(DOIS_DIAS)
+    assert r["curva"]["dia"] == "2026-11-15" and r["curva"]["por_problema"] is True and r["curva"]["buracos"]
+    # sem problema nenhum, o último dia
+    sem = A.analisar(_linhas("Data;Hora;GHI", "15/11/2026;00:00;1", "15/11/2026;12:00;800", "16/11/2026;00:00;1",
+                             "16/11/2026;12:00;810"))
+    assert sem["curva"]["dia"] == "2026-11-16" and sem["curva"]["por_problema"] is False and sem["curva"]["buracos"] == []
+    r = A.analisar(DOIS_DIAS, dia="16/11/2026")
     assert r["curva"]["dia"] == "2026-11-16" and r["curva"]["dias"] == ["2026-11-15", "2026-11-16"]
     assert r["curva"]["pontos"][1] == [12 * 3600, 880.0, 930.0, None]
     r = A.analisar(DOIS_DIAS, dia="15/11/2026")
@@ -647,7 +655,8 @@ def test_o_foco_vai_ao_parecer_quando_a_entrada_se_recolhe():
     js = JS.read_text(encoding="utf-8")
     assert re.search(r'<h2[^>]*id="ea-h-parecer"[^>]*tabindex="-1"', html)
     # o bloco do arquivo novo, depois do desenho: recolhe a entrada e, só então, põe o foco no parecer
-    bloco = js[js.index("desenhar(j);\n      if (novo) {"):]
+    bloco = js[js.index("desenhar(j, soDia);"):]
+    bloco = bloco[bloco.index("if (novo) {"):]
     assert bloco.index("entradaRecolhida(true)") < bloco.index('$("ea-h-parecer").focus()') < bloco.index("\n      }")
 
 
@@ -754,14 +763,14 @@ def test_os_numeros_da_frente_no_node():
     vazio = A.analisar(_linhas(*ls), hora_de="20:00")
     r, v = _no_node("D.map(E.kpisDe)", [j, vazio])
     assert [k["rot"] for k in r] == ["Leituras no filtro", "Passo", "Buracos", "Congeladas", "POA abaixo do GHI",
-                                     "Fora da faixa física", "GHI por dia", "POA por dia"]
+                                     "Fora da faixa", "GHI por dia", "POA por dia"]
     k = {x["rot"]: x for x in r}
-    assert k["Leituras no filtro"] == {"rot": "Leituras no filtro", "v": "120", "nota": "de 120 no arquivo"}
+    assert k["Leituras no filtro"] == {"rot": "Leituras no filtro", "v": "120", "nota": "de 120 no arquivo", "tom": ""}
     assert k["Passo"]["v"] == j["passo"]["texto"]
     # o salto da noite entre os dois dias é o buraco (a regra fiel da planilha)
     assert k["Buracos"]["v"] == "1" and k["Buracos"]["nota"] == "o maior de " + j["maior_gap"]["texto"]
     assert k["POA abaixo do GHI"]["v"] == j["quadro"]["poa_abaixo"]["texto"]
-    assert k["GHI por dia"] == {"rot": "GHI por dia", "v": "0,60", "nota": "kWh/m², média de 2 dias"}
+    assert k["GHI por dia"] == {"rot": "GHI por dia", "v": "0,60", "nota": "kWh/m², média de 2 dias", "tom": ""}
     assert k["POA por dia"]["v"] == "0,68"
     kv = {x["rot"]: x for x in v}
     assert kv["Leituras no filtro"]["v"] == "0" and kv["GHI por dia"]["v"] == "—"
@@ -777,3 +786,17 @@ def test_o_js_dos_quadros_nao_faz_conta():
     assert "j.quadro" in corpo and not re.search(r"\+=|/|\*", sem_textos)
     freq = js[js.index("function frequencia(j)"):js.index("function legenda(")]
     assert "* 100" not in freq and ".texto" in freq
+
+
+def test_a_troca_de_dia_nao_faz_a_pagina_pular():
+    """Rodada 3 do QA visual (10/12/2026): trocar o dia da Curva redesenhava tudo e zerava a reserva de altura do
+    resultado; a página encolhia 175 a 376 px e a rolagem caía. Só o dia mudou = a altura fica; o resto (arquivo novo,
+    coluna, filtro) zera. A comparação é com as escolhas lidas da tela DEPOIS do desenho (o 1º pedido só manda a usina)."""
+    js = JS.read_text(encoding="utf-8")
+    env = js[js.index("function enviar(o, novo)"):js.index("function recalcular(")]
+    assert "var soDia = !novo && !!res && semDia(o) === ultimoSemDia;" in env
+    assert env.index("desenhar(j, soDia);") < env.index("ultimoSemDia = semDia(escolhas());")
+    des = js[js.index("function desenhar(j, manterAltura)"):]
+    des = des[:des.index("var L = j.leitura")]
+    assert "if (manterAltura) R0.style.minHeight" in des and 'else R0.style.minHeight = "";' in des
+    assert 'function semDia(o) { return JSON.stringify(Object.assign({}, o, {dia: ""})); }' in js

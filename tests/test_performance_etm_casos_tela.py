@@ -301,8 +301,10 @@ def test_a_usina_em_destaque_na_primeira_linha_do_cartao(tela, cliente):
     assert '<div class="q-c-usina e-c-cli" title="Cliente X">Cliente X</div>' in alfa
     assert "e-sem-cli" not in alfa.split(">", 1)[0]
     gama = _cartao_de(html, _cid(3))
-    assert ('<span class="e-c-id" title="Usina Gama · Sem OS"><span class="e-c-usina">Usina Gama</span>'
-            '<span class="q-c-os e-c-os gc-num e-sem">· Sem OS</span></span>') in gama
+    # sem OS, a 1ª linha é só a usina (10/12/2026, rodadas de QA visual: o "· Sem OS" ao lado do selo tirava o lugar do
+    # nome a 1280 px); o title segue com os dois e, quando o selo não diz "Sem OS", ele vai para a 3ª linha
+    assert ('<span class="e-c-id" title="Usina Gama · Sem OS"><span class="e-c-usina">Usina Gama</span></span>') in gama
+    assert 'title="Sem OS">Sem OS</span>' in gama
     assert "q-c-usina" not in gama and "e-sem-cli" in gama.split(">", 1)[0]
     # a Lista não muda: a OS sozinha na coluna dela (a usina já tem coluna própria)
     lista = _html(cliente, query_string={"visao": "lista"})
@@ -320,7 +322,8 @@ def test_o_topo_so_com_o_que_pede_acao_ao_lado_do_titulo(tela, cliente):
     html = _html(cliente)
     assert 'class="e-parecer"' not in html and 'id="conta"' not in html and "q-conta" not in html
     assert "com a ETM em caso aberto" not in html
-    cab = html.split('<div class="gc-titulo-explica">', 1)[1].split('<p class="lead">', 1)[0]
+    # o cabeçalho vai até a barra de abas da Validação de dados (a lead saiu em 10/12/2026: o "!" explica)
+    cab = html.split('<div class="gc-titulo-explica">', 1)[1].split('<nav class="gc-subabas val-abas"', 1)[0]
     assert cab.index('class="titulo-pagina"') < cab.index('class="gc-explica"') < cab.index('class="e-selos"')
     selos = cab.split('class="e-selos"', 1)[1]
     assert re.search(r'<a class="q-st q-st--info e-selo" href="/t/performance/etm\?estado=Sugerido"[^>]*>'

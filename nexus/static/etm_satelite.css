@@ -1,12 +1,20 @@
 /* Performance › ETMs › Satélite (02/12/2026): a lista das usinas que recebem irradiação de satélite no BD. Um nível de
    superfície só: o fio separa; a cor é estado (o modo) ou a marca. Toda cor vem dos tokens do tema (tests/test_tema.py). */
-.sat{max-width:1360px}
+.sat{max-width:none}
 .sat-sec-cab{display:flex;align-items:center;gap:10px;margin:0 0 10px}
-.sat-h2{margin:0;font:700 18px/1.25 var(--font-display)}
+/* o título de seção é o do Nexus (h2.ui-kicker, DESIGN §5), o mesmo dos Furos e da Análise (10/12/2026) */
+.sat-h2{margin:0}
 .sat-n{display:inline-block;min-width:22px;padding:1px 7px;border-radius:999px;background:var(--superficie-2);color:var(--tinta-2);font-size:12px;font-weight:700;text-align:center}
-.sat-tabela-rola{overflow-x:auto}
+/* position:relative: o .sr-only ("Ações") é absoluto e, com a caixa que rola estática, escapava dela e alargava a página
+   (a 1024 px o documento ia a 1.046; rodada 3 do QA, 10/12/2026) */
+.sat-tabela-rola{overflow-x:auto;position:relative}
 .sat-tabela{width:100%;border-collapse:collapse;font-size:13.5px}
 .sat-tabela th{padding:8px 10px;border-bottom:1px solid var(--linha-forte);color:var(--mudo);font-size:12px;font-weight:600;text-align:center;white-space:nowrap}
+/* o cabeçalho das tabelas é o rótulo do Nexus (.gc-rotulo: 11 px, 700, maiúscula), o mesmo dos Casos e dos Furos; o dia
+   da 1ª coluna (th no corpo, para o leitor de tela) tem a letra das células (QA visual de 10/12/2026) */
+.sat-tabela thead th{font:700 11px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase}
+.sat-tabela thead th .sat-un{text-transform:none;letter-spacing:0}
+.sat-tabela tbody th{font-size:13.5px;font-weight:600;color:var(--tinta);border-bottom-color:var(--linha);text-transform:none;letter-spacing:0}
 /* tudo centralizado, cabeçalho e células (09/12/2026, Levi: "quero tudo centralizado, cabeçalho e células") */
 .sat-tabela td{padding:9px 10px;border-bottom:1px solid var(--linha);text-align:center;vertical-align:middle}
 .sat-tabela td small{display:block;margin-top:2px;font-size:11.5px}
@@ -27,7 +35,7 @@
 .sat-dobra>summary::before{content:"";flex:none;width:8px;height:8px;margin:0 4px 0 2px;border-right:2px solid var(--mudo);border-bottom:2px solid var(--mudo);transform:rotate(-45deg);transition:transform .15s}
 .sat-dobra[open]>summary::before{transform:rotate(45deg)}
 .sat-dobra>summary:focus-visible{outline:2px solid var(--foco);outline-offset:4px;border-radius:4px}
-.sat-dobra-t{font:700 15px/1.3 var(--font-display)}
+.sat-dobra-t{font:700 10px/14px var(--font-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--mudo)}
 .sat-lista{margin:28px 0 0}
 .sat-dialogo{width:min(560px,94vw);padding:0;border:1px solid var(--linha-forte);border-radius:12px;background:var(--superficie);color:var(--tinta)}
 .sat-dialogo::backdrop{background:var(--fundo);opacity:.7}
@@ -37,6 +45,11 @@
 .sat-x{border:0;background:none;color:var(--tinta-2);font-size:24px;line-height:1;cursor:pointer}
 .sat-campo{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0;min-width:0;font-size:13.5px}
 .sat-campo legend{margin:0 0 6px;padding:0}
+/* o rótulo do campo é o do Nexus (.gc-rotulo) e os controles de uma linha têm a mesma altura, 36 px (a usina tinha 38, a
+   data 40 e o Pesquisar 36; QA visual de 10/12/2026) */
+.sat-campo>span:first-child,.sat-campo>legend{font:700 11px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo)}
+.sat-campo .gc-campo:not(textarea){height:36px;box-sizing:border-box;padding-top:0;padding-bottom:0}
+.sat-pesquisar{height:36px}
 .sat-seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--linha-forte);border-radius:8px;overflow:hidden;align-self:flex-start}
 .sat-seg-op{position:relative;cursor:pointer}
 .sat-seg-op+.sat-seg-op{border-left:1px solid var(--linha-forte)}
@@ -45,19 +58,22 @@
 .sat-seg-op:has(input:checked) span{background:var(--verde-suave);color:var(--verde-texto)}
 .sat-seg-op:has(input:focus-visible) span{outline:2px solid var(--foco);outline-offset:-2px}
 .sat-d-falha{margin:0;color:var(--critico);font-size:13px}
+/* a informação da janela (a usina fora do cadastro: o Gravar mantém a mesma): âmbar, não o vermelho do erro (10/12/2026) */
+.sat-d-aviso{margin:0;padding:8px 10px;border-left:2px solid var(--alerta-cheio);background:var(--superficie-2);color:var(--tinta-2);font-size:13px}
 .sat-d-pe{display:flex;justify-content:flex-end}
 /* Ver o satélite de uma usina (02/12/2026): o filtro numa linha, os números do período na frente, o gráfico e o dia a dia
    fechado. Um eixo só (kWh/m² por dia). As cores (09/12/2026, Levi): "POA: linha sólida laranja, GHI: linha sólida azul,
    SARAH-3 tracejado vermelho, INPE: tracejado vermelho"; o traço do INPE é mais curto que o do SARAH-3, e o nome vai no
    fim de cada linha, para as duas vermelhas não se confundirem. */
-.sat-cons{margin:22px 0 0}
+.sat-cons{margin:0}
 .sat-cons-filtro{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
 .sat-pesquisar{align-self:flex-end}
 /* a barra de carregamento da consulta (09/12/2026: "tem que ter [...] uma barra de carregamento"): o que busca e há quanto
    tempo. É movimento que diz que a busca anda: no Windows com os efeitos de animação desligados ela anda mais devagar, em
    vez de parar (a regra geral do nexus.css zera toda animação; esta vence pela especificidade) */
 .sat-carga{display:flex;align-items:center;gap:10px;margin:14px 0 0;font-size:13.5px;color:var(--tinta-2)}
-.sat-carga[hidden]{display:none}
+.sat-carga{min-height:20px}
+.sat-carga[data-ligada="nao"]{visibility:hidden}
 .sat-carga>i{flex:none;width:160px;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--linha) 0,var(--verde) 50%,var(--linha) 100%);background-size:200% 100%;animation:sat-carga 1.2s linear infinite}
 @keyframes sat-carga{from{background-position:100% 0}to{background-position:-100% 0}}
 @media (prefers-reduced-motion:reduce){.sat-carga>i{animation:sat-carga 2.4s linear infinite!important}}
@@ -66,6 +82,10 @@
 .sat-cons-aviso{margin:6px 0}
 .sat-cons-nota{margin:4px 0 0;font-size:13px}
 .sat-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0;margin:12px 0 18px;border-top:1px solid var(--linha);border-bottom:1px solid var(--linha)}
+/* os cinco números da consulta: 5 numa fileira quando cabem; menos que isso, 3+2 (o auto-fit dava 4+1 a 768 px, com o
+   SARAH-3 x ETM GHI sozinho embaixo; rodada 2 do QA, 10/12/2026) e 2+2+1 no celular */
+@media (max-width:1100px){#sat-c-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:480px){#sat-c-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .sat-kpi{display:flex;flex-direction:column;gap:2px;padding:12px 14px}
 .sat-kpi+.sat-kpi{border-left:1px solid var(--linha)}
 .sat-kpi-rot{color:var(--tinta-2);font-size:12.5px;font-weight:600}
@@ -78,14 +98,16 @@
 .sat-graf-area{width:100%;min-height:60px}
 .sat-graf-area svg{display:block}
 .sat-s{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.sat-s-etm{stroke:var(--info-cheio)}
-.sat-s-etm-ipoa{stroke:var(--severo-cheio)}
-.sat-s-sarah{stroke:var(--critico);stroke-dasharray:9 5}
-.sat-s-inpe{stroke:var(--critico);stroke-dasharray:3 4}
+.sat-s-etm{stroke:var(--serie-ghi)}
+.sat-s-etm-ipoa{stroke:var(--serie-poa)}
+.sat-s-sarah{stroke:var(--serie-satelite);stroke-dasharray:9 5}
+.sat-s-inpe{stroke:var(--serie-satelite);stroke-dasharray:3 4}
 circle.sat-ponto{stroke:var(--superficie);stroke-width:2;stroke-dasharray:none}
-circle.sat-s-etm{fill:var(--info-cheio)}
-circle.sat-s-etm-ipoa{fill:var(--severo-cheio)}
-circle.sat-s-sarah,circle.sat-s-inpe{fill:var(--critico)}
+circle.sat-s-etm{fill:var(--serie-ghi)}
+circle.sat-s-etm-ipoa{fill:var(--serie-poa)}
+circle.sat-s-sarah,circle.sat-s-inpe{fill:var(--serie-satelite)}
+/* o fio do nome no fim da linha até ela, quando o nome teve de sair da altura (10/12/2026) */
+path.sat-rot-fio{fill:none;stroke-width:1;stroke-dasharray:none;opacity:.8}
 .sat-grade{stroke:var(--linha);stroke-width:1}
 .sat-eixo{stroke:var(--linha-forte);stroke-width:1}
 .sat-guia{stroke:var(--linha-forte);stroke-width:1}

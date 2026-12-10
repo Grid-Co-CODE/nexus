@@ -177,6 +177,14 @@ têm o mesmo título ("Validação de dados", com o "!" da aba aberta).
   Ou que dê para selecionar e já copiar para colar logo, que nem é na parte de coletas"): `static/tabela-copiavel.js` (o
   componente está no DESIGN.md) nas tabelas da Satélite, da Análise e da Lista dos Casos; o Excel é montado no servidor
   (`POST /t/performance/validacao/planilha`, `nexus/performance/tabela_xlsx.py`, openpyxl; nada fica no servidor).
+- **O mesmo cabeçalho nas cinco abas** (10/12/2026, a rodada de QA visual com o agente crítico: a barra de abas mudava
+  de altura e de largura de uma aba para a outra): `p.gc-eyebrow`, `h1.titulo-pagina` "Validação de dados" com o "!" e a
+  barra, nesta ordem, FORA dos invólucros de largura das abas (`.sat`, `.ea`); sem a `.lead` (cada aba explica no "!"). O
+  Conversor faz o recuo no `.coletas-titulo`/`.coletas-abas` (a moldura não tem recuo). O Furos de coleta exporta como as
+  outras (Copiar tabela e Excel, as mesmas colunas do CSV de antes). Os gráficos usam os tokens `--serie-ghi/poa/poari/
+  satelite` do `nexus.css`. Entre a barra e o conteúdo, 16 px nas cinco (a `.val-abas` dá a margem; o 1º bloco de cada
+  aba não tem margem de cima); Satélite e Análise sem largura máxima (vão até o fim da barra). No cartão dos Casos, o
+  "Sem OS" fica na linha do cliente quando o selo não o diz (na 1ª linha ele cortava o nome a 1280 px).
 - Prova: `tests/test_validacao_de_dados_09_12.py`.
 
 ## ETMs › Satélite (02/12/2026): quais usinas recebem irradiação de satélite no BD
@@ -244,6 +252,10 @@ que serve:** a pessoa sobe ou cola a série de uma ETM e a tela diz sozinha se a
 congelados, negativos, fora da faixa, POA abaixo do GHI) e quanto ela somou por dia. Antes isso era colar colunas numa
 planilha de 33 MB com fórmulas. Terceira aba das ETMs (Casos | Satélite | Análise), quem tem a tela "etm" vê e usa.
 
+- **A Curva do dia (10/12/2026):** sem dia pedido, abre no 1º dia com problema (buraco ou leitura fora da faixa), com
+  o buraco hachurado e a leitura fora da faixa marcada na borda com o valor lido (`curva.buracos`, `curva.fora`,
+  `curva.por_problema`); sem problema, o último dia. O item do parecer que fala de um número da frente leva `kpi`, e o
+  número ganha a cor do nível. As abas do detalhe são um segmentado (a barra com sublinhado é a da Validação).
 - **Os formatos (09/12/2026, Levi: "Na parte de análise pega todos os formatos de UFV? até os que estão na parte de
   coletas de performance? [...] inclua no portifólio"):** lê todo arquivo de ETM que o Conversor (aba Conversor) lê: o
   datalogger e o supervisório da Apolo, o datalogger e o supervisório da Polaris, o logging SR05, o 8057 da PE II (o POA é

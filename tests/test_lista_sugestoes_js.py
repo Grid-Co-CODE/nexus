@@ -69,3 +69,16 @@ def test_o_criar_usa_a_chave_do_servidor():
                        encoding="utf-8", timeout=60)
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == ["", "", "", "Adicionar «Falha ±» como diagnóstico"]
+
+
+def test_so_a_pessoa_abre_a_lista_fora_do_clique():
+    """10/12/2026, as rodadas de QA visual da Validação de dados: o foco posto por código (a janela que abre) não abre a
+    lista, e o input que o escolher() dispara depois de fechar não a reabre (ela cobria a linha de baixo e só fechava
+    com Esc). Abrem a lista: o Tab, o toque no campo ou no rótulo, a digitação da pessoa (isTrusted) e a seta."""
+    js = JS.read_text(encoding="utf-8")
+    assert 'c.addEventListener("focus", function () { if (focoDaPessoa(c)) abrir(c); });' in js
+    assert 'if (campo === c) desenhar(); else if (ev.isTrusted) abrir(c);' in js
+    escolher = js[js.index("function escolher("):js.index("function desenhar(")]
+    assert escolher.index("fechar();") < escolher.index('dispatchEvent(new Event("input"')
+    foco = js[js.index("function focoDaPessoa("):js.index("function ligar(")]
+    assert '"Tab"' in foco and "rot.control === c" in foco and "> 1000" in foco

@@ -50,7 +50,6 @@
     {%- elif a.tipo == 'antigo' %}<button type="button" class="q-st{% if a.tom %} q-st--{{ a.tom }}{% endif %} e-selo" data-abrir-caso="{{ a.caso_id }}" title="{{ a.texto }}: abrir o caso"><span class="e-selo-t">{{ a.texto }}</span></button>
     {%- else %}<span class="q-st q-st--{{ a.tom }} e-selo" title="{{ a.texto }}"><span class="e-selo-t">{{ a.texto }}</span></span>{% endif %}
     {%- endfor %}</div>{% endif %}</div>
-<p class="lead">Onde as ETMs estão com problema, quem está cuidando e o que já foi feito.</p>
 {% include "performance/_validacao_abas.html" %}
 
 {% if aviso_ok %}<div class="pcm-aviso pcm-aviso--ok e-aviso" role="status"><i class="ph ph-check-circle" aria-hidden="true"></i><div>{{ aviso_ok }}</div></div>{% endif %}
@@ -128,17 +127,20 @@
    06/12/2026: "Gostaria que desse mais ênfase na UFV. Onde tem OS X bota assim 'UFV - OS X'"): a usina em destaque, que
    corta com reticências, e o "· OS N" que nunca some; o title leva o texto inteiro. A 3ª linha fica só com o cliente e,
    sem ele, some (`e-sem-cli`: as linhas do cartão têm altura fixa no pcm.css, e o resto subiria para a linha errada).
+   Sem OS, o "Sem OS" vai para a 3ª linha ("Cliente X · Sem OS"; rodada 2 do QA, 10/12/2026): na 1ª linha, ao lado do
+   selo, ele tirava o lugar da usina a 1280 px ("Usina Eta" mostrava 28 de 52 px); o "· OS N" segue ao lado da usina.
    No pé, a idade (ou o "em dd/mm" do Resolvido) fica fora do `e-c-dados`, o grupo que encolhe: com o responsável de
    nome comprido ela saía cortada ("53 di…", bancada de 06/12/2026); quem encolhe é o nome, com o inteiro no title #}
 {% macro cartao(k) %}
         {% set id_txt = [k.usina, k.os_topo]|select|join(' · ') %}
-        <div class="q-cartao q-e--{{ k.sinal }}{% if not k.cliente %} e-sem-cli{% endif %}" data-caso="{{ k.caso_id }}" draggable="{{ 'true' if pode else 'false' }}" role="button" tabindex="0"
+        {% set sem_os = not k.n_os and k.sinal_palavra != k.os_topo %}
+        <div class="q-cartao q-e--{{ k.sinal }}{% if not k.cliente and not sem_os %} e-sem-cli{% endif %}" data-caso="{{ k.caso_id }}" draggable="{{ 'true' if pode else 'false' }}" role="button" tabindex="0"
              aria-label="Abrir o caso {{ k.usina }}: {{ k.sinal_palavra }}">
-          <div class="q-c-topo"><span class="e-c-id" title="{{ id_txt }}">{% if k.usina %}<span class="e-c-usina">{{ k.usina }}</span>{% endif %}<span class="q-c-os e-c-os gc-num{% if not k.n_os %} e-sem{% endif %}">{% if k.usina %}· {% endif %}{{ k.os_topo }}</span></span>
+          <div class="q-c-topo"><span class="e-c-id" title="{{ id_txt }}">{% if k.usina %}<span class="e-c-usina">{{ k.usina }}</span>{% endif %}{% if k.n_os %}<span class="q-c-os e-c-os gc-num">{% if k.usina %}· {% endif %}{{ k.os_topo }}</span>{% endif %}</span>
             <span class="q-st q-st--{{ k.sinal }}" title="{{ k.sinal_palavra }}">{{ k.sinal_palavra }}</span></div>
           <div class="q-c-tipo"><i class="q-ponto"></i><span class="q-c-tp" title="{{ k.regra }}">{{ k.regra or 'Sem regra' }}</span>
             {% if k.voltou %}<span class="q-c-rep"><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i> Voltou {{ k.voltou }}×</span>{% endif %}</div>
-          {% if k.cliente %}<div class="q-c-usina e-c-cli" title="{{ k.cliente }}">{{ k.cliente }}</div>{% endif %}
+          {% if k.cliente or sem_os %}<div class="q-c-usina e-c-cli" title="{{ [k.cliente, k.os_topo if sem_os else '']|select|join(' · ') }}">{{ k.cliente }}{% if sem_os %}<span class="e-c-os e-sem">{% if k.cliente %} · {% endif %}{{ k.os_topo }}</span>{% endif %}</div>{% endif %}
           <div class="q-c-tarefa" title="{{ k.frase }}">{{ k.frase }}</div>
           <div class="q-c-pe"><span class="e-c-dados"><span class="gc-dado e-c-etm{% if k.etm_encolhe %} e-c-etm--encolhe{% endif %}" title="{{ k.etm }}">{{ k.etm }}</span>{% if k.n_os > 1 %}<span>{{ k.n_os }} OS</span>{% endif %}{% if k.responsavel %}<span class="e-c-resp" title="{{ k.responsavel }}">{{ k.responsavel }}</span>{% endif %}</span><span class="q-c-n{% if k.quando_mal %} q-mal{% endif %}">{{ k.quando }}</span></div>
         </div>
@@ -179,7 +181,7 @@
 <div class="pcm-rolagem">
   <table class="pcm-tabela" id="e-lista" data-copiavel="barra" data-tc-nome="Casos de ETM">
     {# o "Onde" (Levi, 07/12/2026, rodada 5): onde está o problema, no texto curto ("IPOA · GHI"), ao lado do problema #}
-    <thead><tr><th>Usina</th><th>Cliente</th><th>Estado</th><th>Sinal</th><th>Onde</th><th>OS</th><th>Responsável</th><th>Há</th></tr></thead>
+    <thead><tr><th>Usina</th><th>Cliente</th><th>Estado</th><th>Sinal</th><th>Onde</th><th class="num">OS</th><th>Responsável</th><th class="num">Há</th></tr></thead>
     <tbody>
     {% for k in linhas %}
       <tr data-caso="{{ k.caso_id }}" tabindex="0" aria-label="Abrir o caso {{ k.usina }}">

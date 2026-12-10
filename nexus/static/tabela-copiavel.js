@@ -140,8 +140,10 @@
   });
 
   // ── o valor da célula para o Excel: o texto pt-BR que a tela mostra, lido de volta ─────────────────────────────────
-  function valor(c) {
-    var v = texto(c);
+  function valor(c) { return valorDoTexto(texto(c)); }
+  function valorDoTexto(v) {
+    if (typeof v === "number") return isFinite(v) ? {n: v, f: v % 1 ? "#,##0.00" : "#,##0"} : null;
+    v = v == null ? "" : String(v).trim();
     if (!v) return null;
     var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);
     if (m) return {d: m[3] + "-" + m[2] + "-" + m[1]};
@@ -156,14 +158,16 @@
   }
   function arquivo(nome) { return (nome || "Tabela").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim() + ".xlsx"; }
   function baixar(b, t, cab, g) {
-    var nome = t.getAttribute("data-tc-nome") || "Tabela";
+    baixarLinhas(b, b.getAttribute("data-tc-url"), t.getAttribute("data-tc-nome") || "Tabela", cab, g.map(function (l) { return l.map(valor); }));
+  }
+  function baixarLinhas(b, url, nome, cab, linhas) {
     b.disabled = true;
     // o endereço pelo nexusRota (o prefixo /nexus do servidor; idempotente: o url_for já vem com ele). Não é o nexusPedir
     // porque a resposta é o arquivo, não JSON
     var rota = typeof window.nexusRota === "function" ? window.nexusRota : function (c) { return c; };
-    fetch(rota(b.getAttribute("data-tc-url")), {
+    fetch(rota(url), {
       method: "POST", credentials: "same-origin", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({nome: nome, colunas: cab, linhas: g.map(function (l) { return l.map(valor); })})
+      body: JSON.stringify({nome: nome, colunas: cab, linhas: linhas})
     })
       .then(function (r) {
         if (r.ok) return r.blob();
@@ -193,5 +197,17 @@
         "Copiado: a tabela inteira, " + plural(g.length, "linha", "linhas") + " e o cabeçalho. Cole no Excel com Ctrl+V.");
     } else baixar(b, t, cab, g);
   });
+
+  // a tabela que não está desenhada como <table> na tela (os Furos de coleta, que abrem no Kanban; 10/12/2026): quem chama
+  // manda as linhas prontas, o cabeçalho na 1ª; o número vai como número e o texto pt-BR é lido como na tabela da tela
+  globalThis.TabelaCopiavel.copiarLinhas = function (linhas) {
+    if (!linhas || linhas.length < 2) { avisar("A tabela está vazia."); return; }
+    copiar(linhas.map(function (l) { return l.map(function (v) { return v == null ? "" : typeof v === "number" ? String(v).replace(".", ",") : String(v); }); }),
+      "Copiado: a tabela inteira, " + plural(linhas.length - 1, "linha", "linhas") + " e o cabeçalho. Cole no Excel com Ctrl+V.");
+  };
+  globalThis.TabelaCopiavel.baixarLinhas = function (b, url, nome, linhas) {
+    if (!linhas || linhas.length < 2) { avisar("A tabela está vazia."); return; }
+    baixarLinhas(b, url, nome, linhas[0], linhas.slice(1).map(function (l) { return l.map(valorDoTexto); }));
+  };
 
 })();

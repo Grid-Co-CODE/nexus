@@ -32,6 +32,7 @@
 /* o tamanho do furo por cliente: uma barra por cliente, o maior em cima; vermelho = a usina toda sem dado */
 .fr-kicker-nota{text-transform:none;letter-spacing:0;font-weight:400;margin-left:8px}
 /* o tamanho do furo por cliente recolhe (Levi: "a parte desse dashboard pode ser recolhível também, para ocupar menos espaço") */
+.fr-dobra-cli{margin-top:20px}
 .fr-dobra-cli>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;width:max-content;max-width:100%}
 .fr-dobra-cli>summary::-webkit-details-marker{display:none}
 .fr-dobra-cli>summary .ui-kicker{margin:0}
@@ -101,7 +102,7 @@
 .fr-cab-lista .ui-kicker{margin:0}
 .fr-visoes{display:flex;gap:6px}
 .fr-visoes .gc-chip{cursor:pointer;background:transparent;color:var(--tinta)}
-.fr-legenda{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;font-size:12px;line-height:16px;color:var(--tinta-2)}
+.fr-legenda{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:4px 24px;font-size:12px;line-height:16px;color:var(--tinta-2)}
 .fr-leg{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:5px;padding:4px 6px;border-radius:var(--raio-tag);cursor:pointer;
   border:1px solid transparent}
 .fr-leg b{color:var(--tinta);font-weight:700}
@@ -112,7 +113,7 @@
 .fr-leg--fixa:hover{background:transparent}
 /* os vermelhos juntos à direita (Levi: "os vermelhos juntos [...] eu quero eles à direita. O resto pode ficar à esquerda") */
 .fr-leg-grupo{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px}
-.fr-leg-grupo+.fr-leg-grupo{margin-left:auto}
+.fr-leg-grupo+.fr-leg-grupo{margin-left:0}
 .fr-legenda .fr-q{display:inline-block}
 
 /* sem rolagem própria na tela larga: com ela, o cabeçalho da tabela não consegue ficar preso ao rolar a página (Levi,

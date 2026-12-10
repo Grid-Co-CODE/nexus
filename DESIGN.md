@@ -67,6 +67,9 @@ Fracttal) é a mesma nos dois, com texto escuro por cima. A página da Plataform
 
 **Gráficos e mapa:** as séries (`--serie-*`) e as rampas de calor do Mapa de risco (`--calor-*`, um matiz por rampa,
 luminosidade monótona) já têm token nos dois temas. Série nova passa pelo validador do dataviz antes de virar token.
+A irradiação tem as suas (10/12/2026): `--serie-ghi` (azul), `--serie-poa` (laranja), `--serie-poari` (bronze) e
+`--serie-satelite` (vermelho; o SARAH-3 e o INPE se distinguem pelo traço), as mesmas na Satélite e na Análise de ETM.
+Série não usa token de severidade (`--critico`, `--severo-cheio`...): a cor de severidade é só para severidade.
 
 ## 3. Tipografia
 
@@ -124,7 +127,8 @@ tela"). Como criar a tela de uma torre (a rota, o template, o menu): `nexus/torr
 ## 6. Componentes
 
 - **Botão** `.gc-btn` + uma variante: `--primario` (verde, a ação principal), `--contorno` (a ação
-  secundária), `--fantasma` (ação discreta, como no topo). O `--ui` que aparece nos templates não tem regra no CSS: não
+  secundária), `--fantasma` (ação discreta, como no topo). O desabilitado é global (`.gc-btn:disabled`, 10/12/2026):
+  apagado e sem clique. Texto só para o leitor de tela: `.sr-only` (global no `nexus.css`). O `--ui` que aparece nos templates não tem regra no CSS: não
   muda nada.
 - **Etiqueta de situação** `.gc-status` + `--ok`, `--alerta`, `--critico`, `--info` ou `--neutro`: bolinha e palavra
   na cor do nível, sobre o `-suave`. Sempre com a palavra.
@@ -149,6 +153,8 @@ tela"). Como criar a tela de uma torre (a rota, o template, o menu): `nexus/torr
   `data-tc-fora` (as ações) não entra; o nome do arquivo vem do `data-tc-nome` da tabela.
 - **Janela modal com lista:** o menu do `lista-sugestoes.js` vai para dentro do `<dialog>` aberto (a janela fica numa
   camada por cima da página e a lista presa ao `<body>` abria atrás dela; 09/12/2026).
+  A lista abre no foco só quando o foco é da pessoa (o Tab, ou o toque no campo ou no rótulo dele); o foco posto por
+  código ao abrir a janela não abre a lista (ela cobria os campos de baixo e os botões). Digitar abre sempre.
 - **Chip** `.gc-chip`: filtro ou escolha que liga e desliga (redondo, com borda).
 - **Campo** `.gc-campo`, com `.gc-rotulo` acima e `.gc-ajuda` abaixo (`.gc-ajuda--erro` quando errado).
 - **Cartão de torre** `.card-torre`: o ícone em verde-texto, o nome e a contagem à direita. Sem tela pronta, ele não é

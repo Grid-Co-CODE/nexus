@@ -14,10 +14,10 @@
    barra de carregamento. #}
 {% from "_explica.html" import explica %}
 {% from "performance/_tc_barra.html" import barra %}
-<div class="campo-nativa sat">
-  <div class="cn-cab">
-    <div><p class="gc-eyebrow">{{ torre.nome }}</p>
-      <div class="gc-titulo-explica"><h1 class="cn-titulo">Validação de dados</h1>
+{# o cabeçalho das 5 abas da Validação de dados é o mesmo (10/12/2026, a rodada de QA visual: a barra de abas pulava
+   de altura e de largura de uma aba para a outra): eyebrow, título com o "!" e a barra, fora da .sat #}
+<p class="gc-eyebrow">{{ torre.nome }}</p>
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">Validação de dados</h1>
         {% call explica('Entenda esta tela') %}
         <p><b>Para que serve.</b> As usinas que recebem irradiação de satélite no BD no lugar da estação: as que não têm
           ETM e as que estão com a ETM parada. O coletor preenche toda noite as usinas da lista; nada aqui grava o BD
@@ -34,11 +34,10 @@
         {% if existe == False %}<p><b>Lista inicial de 02/12/2026, ainda não gravada no banco.</b> O coletor usa esta
           mesma lista até a primeira mudança feita aqui, que a grava no banco.</p>{% endif %}
         {% endcall %}</div>
-    </div>
-  </div>
 
-  {# as abas da Validação de dados (09/12/2026): as da Coletas e as das ETMs numa barra só #}
-  {% include "performance/_validacao_abas.html" %}
+{# as abas da Validação de dados (09/12/2026): as da Coletas e as das ETMs numa barra só #}
+{% include "performance/_validacao_abas.html" %}
+<div class="campo-nativa sat">
 
   {% if erro %}<div class="cn-erro cn-aviso" role="alert"><b>Não consegui ler a lista no banco ({{ erro }}).</b> Mostrando a última leitura boa, se houver; a gravação fica travada até ler de novo.</div>{% endif %}
   <div class="cn-erro cn-ok" id="sat-ok" role="status" hidden></div>
@@ -49,7 +48,7 @@
      SARAH-3 pelo Open-Meteo, o INPE pelo binário diário, a ETM no banco); a coordenada nunca vem para a página.
      09/12/2026: busca no Pesquisar (Levi: "tem que ter um botão de 'pesquisar' e uma barra de carregamento"). #}
   <section class="sat-cons" aria-labelledby="sat-h-cons">
-    <div class="sat-sec-cab"><h2 class="sat-h2" id="sat-h-cons">Ver o satélite de uma usina</h2></div>
+    <div class="sat-sec-cab"><h2 class="ui-kicker sat-h2" id="sat-h-cons">Ver o satélite de uma usina</h2></div>
     <form class="sat-cons-filtro" id="sat-cons-form" autocomplete="off">
       <label class="sat-campo sat-cons-usina"><span>Usina</span>
         <input class="gc-campo" id="sat-c-usina" data-lista="sat-c-usinas" placeholder="Digite o nome da usina"{{ ' disabled' if not usinas_consulta }}></label>
@@ -63,7 +62,7 @@
     <script type="application/json" id="sat-c-usinas">{{ rotulos_consulta|list|tojson }}</script>
     <script type="application/json" id="sat-c-usinas-id">{{ rotulos_consulta|tojson }}</script>
     {% if not usinas_consulta %}<p class="cn-erro cn-aviso">Sem o cadastro do Nexus agora: a lista das usinas com coordenada vem dele.</p>{% endif %}
-    <div class="sat-carga" id="sat-c-carga" role="status" aria-live="polite" hidden><i aria-hidden="true"></i><span class="sat-carga-texto"></span></div>
+    <div class="sat-carga" id="sat-c-carga" role="status" aria-live="polite" data-ligada="nao"><i aria-hidden="true"></i><span class="sat-carga-texto"></span></div>
     <p class="sat-cons-estado mudo" id="sat-c-estado" aria-live="polite"></p>
     <div id="sat-c-avisos"></div>
     <div class="sat-cons-res" id="sat-c-res" hidden>
@@ -80,7 +79,7 @@
         <div class="sat-tabela-rola"><table class="sat-tabela sat-tabela--dias" id="sat-c-tabela" data-copiavel="celulas" data-tc-nome="Satélite por dia">
           <thead><tr><th scope="col">Dia</th><th scope="col" class="sat-n-col">SARAH-3</th><th scope="col" class="sat-n-col">INPE</th>
             <th scope="col" class="sat-n-col">ETM GHI</th><th scope="col" class="sat-n-col">ETM IPOA</th>
-            <th scope="col" class="sat-n-col">SARAH-3 x ETM GHI</th></tr></thead>
+            <th scope="col" class="sat-n-col">SARAH-3 <span class="sat-un">x</span> ETM GHI</th></tr></thead>
           <tbody id="sat-c-linhas"></tbody>
         </table></div>
         <p class="mudo sat-nota">Tudo em kWh/m² por dia; “—” = a fonte não tem o dia.</p>
@@ -91,13 +90,13 @@
   {# a lista vigente, recolhida e embaixo da consulta (09/12/2026, Levi: "Usinas que recebem satélite quero abaixo de Ver o
      satélite de uma usina e quero recolhido") #}
   <details class="sat-dobra sat-lista" id="sat-lista">
-    <summary><h2 class="sat-h2" id="sat-h-lista">Usinas que recebem satélite</h2> <span class="sat-n">{{ vigentes|length }}</span></summary>
+    <summary><h2 class="ui-kicker sat-h2" id="sat-h-lista">Usinas que recebem satélite</h2> <span class="sat-n">{{ vigentes|length }}</span></summary>
     {% if vigentes %}{{ barra('sat-l-tabela', ('<button type="button" class="gc-btn gc-btn--contorno sat-por" id="sat-abrir"><i class="ph ph-plus" aria-hidden="true"></i>Pôr uma usina</button>'|safe) if pode else '') }}
     {% elif pode %}<div class="tc-barra"><button type="button" class="gc-btn gc-btn--contorno sat-por" id="sat-abrir"><i class="ph ph-plus" aria-hidden="true"></i>Pôr uma usina</button></div>{% endif %}
     {% if vigentes %}
     <div class="sat-tabela-rola"><table class="sat-tabela" id="sat-l-tabela" data-copiavel="celulas" data-tc-nome="Usinas que recebem satélite">
       <thead><tr><th scope="col">Usina</th><th scope="col">BD · aba</th><th scope="col">Modo</th><th scope="col">Desde</th>
-        <th scope="col" class="sat-n-col">kWp</th><th scope="col">Último dia no BD</th>{% if pode %}<th scope="col" data-tc-fora><span class="sr-only">Ações</span></th>{% endif %}</tr></thead>
+        <th scope="col" class="sat-n-col"><span class="sat-un">kWp</span></th><th scope="col">Último dia no BD</th>{% if pode %}<th scope="col" data-tc-fora><span class="sr-only">Ações</span></th>{% endif %}</tr></thead>
       <tbody>
       {% for v in vigentes %}
         <tr data-chave="{{ v.bd }}|{{ v.aba }}">
@@ -108,7 +107,7 @@
           <td class="sat-n-col">{{ '{:,.1f}'.format(v.kwp).replace(',', 'X').replace('.', ',').replace('X', '.') if v.kwp else '—' }}</td>
           <td class="sat-ultimo" data-ultimo><span class="mudo">lendo…</span></td>
           {% if pode %}<td class="sat-acoes" data-tc-fora>
-            <button type="button" class="sat-link" data-mudar data-usina-id="{{ v.usina_id or '' }}" data-bd="{{ v.bd }}" data-aba="{{ v.aba }}" data-modo="{{ v.modo }}" data-desde="{{ v.desde }}">Mudar</button>
+            <button type="button" class="sat-link" data-mudar data-usina-id="{{ v.usina_id or '' }}" data-usina="{{ v.usina or v.aba }}" data-bd="{{ v.bd }}" data-aba="{{ v.aba }}" data-modo="{{ v.modo }}" data-desde="{{ v.desde }}">Mudar</button>
             <button type="button" class="sat-link sat-tirar" data-tirar data-bd="{{ v.bd }}" data-aba="{{ v.aba }}" data-usina="{{ v.usina }}">Tirar</button>
           </td>{% endif %}
         </tr>
@@ -141,6 +140,7 @@
           <label class="sat-seg-op"><input type="radio" name="modo" value="{{ k }}"{{ ' checked' if loop.first }}><span>{{ n }}</span></label>{% endfor %}</div></fieldset>
       <label class="sat-campo"><span>Recebe a partir de</span>
         <input class="gc-campo" id="sat-desde" type="date" value="{{ hoje }}" required></label>
+      <p class="sat-d-aviso" id="sat-d-aviso" role="status" hidden></p>
       <p class="sat-d-falha" id="sat-d-falha" role="alert" hidden></p>
       <div class="sat-d-pe"><button type="submit" class="gc-btn gc-btn--primario" id="sat-gravar">Gravar</button></div>
     </form>
@@ -184,7 +184,8 @@
   // a barra de carregamento: o que está buscando e, a partir de 2 s, há quanto tempo (o SARAH-3 de um mês leva alguns)
   function carregando(liga) {
     clearInterval(relogio);
-    carga.hidden = !liga;
+    // a barra guarda o lugar (só some da vista): aparecendo, não empurra a página (QA visual de 10/12/2026)
+    carga.setAttribute('data-ligada', liga ? 'sim' : 'nao');
     btP.disabled = liga;
     if (!liga) return;
     var t0 = Date.now(), base = 'Buscando no SARAH-3, no INPE e no BD…';
@@ -329,10 +330,20 @@
       if (d) g.appendChild(sv('path', {d: d, 'class': 'sat-s ' + s.cls}));
       if (ult) fins.push({s: s, y: py(ult.v)});
     });
-    // o nome de cada linha no fim dela, sem encavalar
+    // o nome de cada linha no fim dela, sem encavalar: 16 px entre um nome e o seguinte (a caixa do texto; com 13 os três
+    // de baixo, ETM GHI, SARAH-3 e INPE, encostavam 3 px, e é o nome que separa as duas linhas vermelhas: QA visual de
+    // 10/12/2026); o nome que saiu da altura da linha ganha um fio até ela, e o grupo não passa do pé do gráfico
+    var PASSO = 16;
+    fins.forEach(function (f) { f.y0 = f.y; });
     fins.sort(function (a, b) { return a.y - b.y; });
-    for (var k = 1; k < fins.length; k++) if (fins[k].y - fins[k - 1].y < 13) fins[k].y = fins[k - 1].y + 13;
-    fins.forEach(function (f) { var t = sv('text', {x: W - m.d + 6, y: f.y + 4, 'class': 'sat-rot sat-rot-fim'}); t.textContent = f.s.nome; g.appendChild(t); });
+    for (var k = 1; k < fins.length; k++) if (fins[k].y - fins[k - 1].y < PASSO) fins[k].y = fins[k - 1].y + PASSO;
+    var sobra = fins.length ? fins[fins.length - 1].y - (H - m.b - 4) : 0;
+    if (sobra > 0) fins.forEach(function (f) { f.y = Math.max(m.t + 4, f.y - sobra); });
+    fins.forEach(function (f) {
+      var x0 = W - m.d + 2;
+      if (Math.abs(f.y - f.y0) > 2) g.appendChild(sv('path', {d: 'M' + x0 + ' ' + f.y0.toFixed(1) + ' L' + (x0 + 6) + ' ' + f.y.toFixed(1), 'class': 'sat-rot-fio ' + f.s.cls}));
+      var t = sv('text', {x: x0 + 9, y: f.y + 4, 'class': 'sat-rot sat-rot-fim'}); t.textContent = f.s.nome; g.appendChild(t);
+    });
     // o passar do mouse: a linha do dia e os valores de cada fonte
     var guia = sv('line', {y1: m.t, y2: H - m.b, 'class': 'sat-guia', visibility: 'hidden'}); g.appendChild(guia);
     var alvo = sv('rect', {x: m.e - 10, y: 0, width: larg + 20, height: H, fill: 'transparent'}); g.appendChild(alvo);
@@ -391,6 +402,8 @@
   function decidir(corpo, quando_ok) {
     return fetch(URL_DECIDIR, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
                                body: JSON.stringify(corpo)})
+      // sem rede, o navegador responde "Failed to fetch" (em inglês e cru): a frase da tela no lugar (10/12/2026)
+      .catch(function () { throw new Error('Sem conexão com o servidor: nada foi gravado. Tente de novo.'); })
       .then(function (r) { return r.json().then(function (j) { return {ok: r.ok && j.ok, j: j}; }); })
       .then(function (x) {
         if (!x.ok) throw new Error((x.j && x.j.texto) || 'Não gravou.');
@@ -426,9 +439,15 @@
     var v = inUsina.value.trim();
     return Object.prototype.hasOwnProperty.call(USINAS, v) ? {rotulo: v, id: String(USINAS[v].id), kwp: USINAS[v].kwp} : null;
   }
-  inUsina.addEventListener('input', function () {
+  // a dica do kWp segue o campo; a janela também a acerta ao abrir (o abrir() põe a usina por código, sem input, e a dica
+  // ficava com o kWp da usina da vez anterior; rodada 3 do QA, 10/12/2026)
+  function dicaKwp() {
     var o = opcaoDaUsina(), k = document.getElementById('sat-kwp');
     k.textContent = o ? (o.kwp ? 'kWp do cadastro: ' + Number(o.kwp).toLocaleString('pt-BR') : 'Esta usina está sem potência no cadastro: o PR precisa dela.') : 'O kWp vem do cadastro do Nexus (potência real).';
+    return o;
+  }
+  inUsina.addEventListener('input', function () {
+    var o = dicaKwp();
     if (o && !inAba.value) {
       var nome = o.rotulo.split(' · ')[0], abas = ABAS[bdEscolhido()] || [];
       var igual = abas.find(function (a) { return a.toLowerCase() === nome.toLowerCase(); });
@@ -436,12 +455,20 @@
     }
   });
   f.querySelectorAll('input[name=bd]').forEach(function (r) { r.addEventListener('change', encherAbas); });
+  // a usina da linha que o Mudar abriu: quando ela não está mais entre as em operação do cadastro (a lista do campo), o
+  // campo mostra o nome dela e o Gravar mantém a mesma usina (10/12/2026, a rodada de QA visual: o campo abria vazio e o
+  // Gravar só dizia "Escolha a usina da lista")
+  var atual = null;
   function abrir(dados) {
-    f.reset(); diz('sat-d-falha', ''); encherAbas();
+    f.reset(); diz('sat-d-falha', ''); diz('sat-d-aviso', ''); encherAbas(); atual = dados;
     document.getElementById('sat-desde').value = {{ hoje|tojson }};
     if (dados) {
       var rot = Object.keys(USINAS).find(function (k) { return String(USINAS[k].id) === dados.id; });
       if (rot) inUsina.value = rot;
+      else if (dados.nome) {
+        inUsina.value = dados.nome;
+        diz('sat-d-aviso', dados.nome + ' não está entre as usinas em operação do cadastro. O Gravar mantém a mesma usina; para trocar, escolha outra na lista.');
+      }
       f.querySelector('input[name=bd][value="' + dados.bd + '"]').checked = true; encherAbas();
       inAba.value = dados.aba;
       var m = f.querySelector('input[name=modo][value="' + dados.modo + '"]'); if (m) m.checked = true;
@@ -450,19 +477,25 @@
     } else {
       document.getElementById('sat-d-tit').textContent = 'Pôr uma usina no satélite';
     }
+    dicaKwp();
     dlg.showModal(); inUsina.focus();
+  }
+  function usinaDoGravar() {
+    var o = opcaoDaUsina();
+    if (o) return o;
+    return atual && atual.id && atual.nome && inUsina.value.trim() === atual.nome ? {rotulo: atual.nome, id: atual.id} : null;
   }
   document.getElementById('sat-abrir').addEventListener('click', function () { abrir(null); });
   document.querySelectorAll('[data-mudar]').forEach(function (b) {
     b.addEventListener('click', function () {
-      abrir({id: b.getAttribute('data-usina-id'), bd: b.getAttribute('data-bd'), aba: b.getAttribute('data-aba'),
+      abrir({id: b.getAttribute('data-usina-id'), nome: b.getAttribute('data-usina'), bd: b.getAttribute('data-bd'), aba: b.getAttribute('data-aba'),
              modo: b.getAttribute('data-modo'), desde: b.getAttribute('data-desde')});
     });
   });
   document.getElementById('sat-fechar').addEventListener('click', function () { dlg.close(); });
   f.addEventListener('submit', function (ev) {
     ev.preventDefault();
-    var o = opcaoDaUsina();
+    var o = usinaDoGravar();
     if (!o) { diz('sat-d-falha', 'Escolha a usina da lista (do cadastro do Nexus).'); inUsina.focus(); return; }
     if (!inAba.value.trim()) { diz('sat-d-falha', 'Diga a aba da usina no BD.'); inAba.focus(); return; }
     var bt = document.getElementById('sat-gravar'); bt.disabled = true;

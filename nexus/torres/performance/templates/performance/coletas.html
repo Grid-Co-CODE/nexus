@@ -7,7 +7,8 @@
    .exe) roda na moldura, com o CSS dela; aqui, só o título com o "!" e a moldura. Regra: nexus/performance/coletas/. #}
 {% block conteudo %}
 <div class="coletas-casca">
-  <div class="gc-titulo-explica coletas-titulo"><h1 class="titulo-pagina">Validação de dados</h1>
+  <div class="coletas-titulo"><p class="gc-eyebrow">{{ torre.nome }}</p>
+  <div class="gc-titulo-explica"><h1 class="titulo-pagina">Validação de dados</h1>
   {% call explica('Entenda esta tela') %}
     <p><b>Para que serve.</b> Você solta os relatórios de portal, SCADA ou datalogger que hoje se digitam à mão; a tela
       reconhece a fonte e a usina pelo conteúdo e devolve a planilha pronta para colar no BD_Performance ou no BD_Thopen.
@@ -20,7 +21,7 @@
       de colar.</p>
     <p><b>O que não faz.</b> Não grava no BD nem no banco: a saída é a planilha para colar. Os arquivos que você solta ficam
       só durante a sua conversão; o formato que a tela não conhece fica guardado para o Levi ensinar o leitor.</p>
-  {% endcall %}</div>
+  {% endcall %}</div></div>
   {# as abas da Validação de dados (09/12/2026): as da Coletas (o Conversor e os Furos de coleta) e as das ETMs #}
   <div class="coletas-abas">{% include "performance/_validacao_abas.html" %}</div>
   <iframe class="os-moldura coletas-moldura" title="{{ tela.nome }}" src="{{ url_for('torre_performance.coletas_app') }}"></iframe>
