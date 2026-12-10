@@ -30,7 +30,9 @@ python -m pytest -q tests/test_contratos*.py tests/test_comando_kpi*.py tests/te
 
 - **A cópia de prova** (`ferramentas/subir_copia_de_prova.py`) é o jeito de trabalhar: lê o banco de verdade, não carrega
   nada ao subir, não lê o Fracttal e **não grava fora da máquina** (a trava recusa todo pedido de escrita que sai). Entra-se
-  pela senha de administrador do `.env` dela. Os Contratos ficam em `http://localhost:5170/t/comando/contratos`.
+  pela senha de administrador do `.env` dela. **Os contratos se leem no Nexus no ar** (Comando → Contratos, como
+  administradora): a carga inicial deles mora na pasta de dados do servidor, e a cópia do PC abre a tela sem eles. No
+  PC ficam os livros do banco (seção 4), a lógica e os testes.
 - **A suíte inteira** leva alguns minutos; o teste de nomes no repositório (`tests/test_sem_nomes_no_repositorio.py`) só
   roda com o `.env` e é ele que segura o que não pode entrar (regra 6).
 
@@ -110,6 +112,6 @@ relógio; o `CLAUDE.md` desta pasta é atualizado **no mesmo trabalho** que muda
 
 1. Ler, nesta ordem: a raiz `CLAUDE.md` (as regras), o `CLAUDE.md` desta pasta (Contratos e Indicadores primeiro) e o
    `nexus/dados/CLAUDE.md` (como o dado entra no banco).
-2. Abrir os Contratos no ar e na cópia de prova, lado a lado: escolher um cliente, abrir a aba Indicadores e clicar
+2. Abrir os Contratos no Nexus no ar: escolher um cliente, abrir a aba Indicadores e clicar
    numa célula do PR (a gaveta diz de onde veio o número).
 3. Rodar os testes da área (seção 2) e ler um deles: é o jeito mais rápido de ver a regra com dado de mentira.
