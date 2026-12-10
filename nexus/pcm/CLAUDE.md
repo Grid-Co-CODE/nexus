@@ -205,7 +205,8 @@ abaixo foi decisão dele (perguntada antes, pela regra "me pergunte antes de bot
   (painel) vem da Gestão PCM, que não traz o código, e vale para a tarefa em todos os ativos da OS; a do ativo vence a da
   OS (`motivo_de`). As comparações: OS como inteiro, código maiúsculo sem espaço, nome sem acento, sem caixa, espaço
   único (as mesmas no motor e no robô: o teste de contrato roda o módulo deles).
-- **Quem:** marcam e tiram o administrador, o setor PCM e o setor Responsáveis UFV (`telas.pode_marcar`) e o TÉCNICO
+- **Quem:** marcam e tiram o administrador, o setor PCM, os supervisores (Supervisão Campo desde 10/12/2026, onde
+  eles estão hoje, e o antigo Responsáveis UFV, sem ninguém; `telas.pode_marcar`) e o TÉCNICO
   pelo App de Campo, com qualquer motivo do cadastro, valendo na hora como a do PCM (Levi, 16/10/2026, depois da 1ª
   versão: "Sim, e já vale" e "Todos do cadastro"); o cadastro dos motivos (incluir, editar, dizer se tira, tirar) é do
   administrador e do setor PCM (`pode_programar`). **O Cadastro de motivos edita na própria linha** (Levi, 18/10/2026:
@@ -308,7 +309,7 @@ abaixo foi decisão dele (perguntada antes, pela regra "me pergunte antes de bot
   do banco agora (`_marca_vigente`, a mesma leitura e as mesmas recusas de antes), grava `M.marcar(cfg, alvo, None, "",
   _usuario(), origem="painel")` (o livro só conhece `quadro`, `painel` e `app`: a Minha equipe grava como "painel"),
   publica pelo `_publicar_arquivo` e devolve o aviso ({ok, erro, nota_pedido}); cada rota põe o aviso na sessão dela e
-  volta para a sua tela. As duas rotas checam ANTES o `pode_marcar()` (administrador, setor PCM e Responsáveis UFV) e o
+  volta para a sua tela. As duas rotas checam ANTES o `pode_marcar()` (administrador, setor PCM e os supervisores) e o
   `_de_outro_site()`. O motivo do App também se tira (só a troca dele é recusada, no `fora_marcar`). O painel e a frase
   ("Motivo tirado da OS N.") não mudaram: `tests/test_campo_minha_equipe_rodada3_01_12.py::test_o_tirar_do_painel_do_pcm_segue_igual`.
 - **O painel Fora da programação** (`/t/pcm/fora-da-programacao`, `templates/pcm/fora.html`): as tarefas com motivo

@@ -355,7 +355,7 @@ def _dados(html: str) -> dict:
 
 
 def test_quem_marca_e_quem_mexe_no_cadastro(app, tela, monkeypatch):
-    """Marca e tira: PCM, Responsáveis UFV (os supervisores) e administrador. Cadastro: administrador e PCM."""
+    """Marca e tira: PCM, Supervisão Campo e Responsáveis UFV (os supervisores) e administrador. Cadastro: administrador e PCM."""
     c = _pessoa(app)
     marca = {"semana": "2026-W41", "os": "6", "tarefa": "Troca de fusível", "codigo": "", "motivo_id": 6}
     _no_setor(monkeypatch, SID.PERFORMANCE)
@@ -366,6 +366,13 @@ def test_quem_marca_e_quem_mexe_no_cadastro(app, tela, monkeypatch):
     _no_setor(monkeypatch, SID.RESPONSAVEL_UFV)
     r = c.post("/t/pcm/quadro/motivo", json=marca)
     assert r.status_code == 200 and r.get_json()["ok"] and r.get_json()["marca"]["n"] == "Aguardando material"
+    assert c.post("/t/pcm/fora-da-programacao/cadastro", data={"acao": "criar", "nome": "Novo"}).status_code == 403
+    # a Supervisão Campo, onde estão os supervisores de hoje (10/12/2026: um supervisor não via o "Técnico não consegue
+    # fazer?" na Minha equipe, porque só o antigo Responsável UFV, hoje sem ninguém, marcava)
+    _no_setor(monkeypatch, SID.SUPERVISAO_CAMPO)
+    assert _dados(c.get("/t/pcm/quadro").get_data(as_text=True))["pode_marcar"]
+    r = c.post("/t/pcm/quadro/motivo", json=dict(marca, motivo_id=6))
+    assert r.status_code == 200 and r.get_json()["ok"]
     assert c.post("/t/pcm/fora-da-programacao/cadastro", data={"acao": "criar", "nome": "Novo"}).status_code == 403
     _no_setor(monkeypatch, SID.PCM)
     r = c.post("/t/pcm/fora-da-programacao/cadastro", data={"acao": "criar", "nome": "Aguardando laudo", "tira": "1"})

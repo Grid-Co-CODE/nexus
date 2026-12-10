@@ -36,7 +36,9 @@ POR_PAGINA = 150
 SETOR_PCM = SID.PCM
 # quem marca e tira o motivo de uma tarefa (16/10/2026, Levi: "PCM no Nexus" e "Supervisores no Nexus"), pelo setor_id; o
 # administrador também. Pelo nome até 04/11/2026: o "responsaveis ufv" daqui não casava com o "Responsável UFV" do banco
-SETORES_MARCAM = (SID.PCM, SID.RESPONSAVEL_UFV)
+# Supervisão Campo desde 10/12/2026: os supervisores de hoje estão nela, e o Responsável UFV ficou sem ninguém; um
+# supervisor não via o "Técnico não consegue fazer?" na Minha equipe
+SETORES_MARCAM = (SID.PCM, SID.SUPERVISAO_CAMPO, SID.RESPONSAVEL_UFV)
 
 
 def pode_programar() -> bool:
@@ -56,8 +58,8 @@ def pode_programar() -> bool:
 
 
 def pode_marcar() -> bool:
-    """Marcar e tirar o motivo de uma tarefa (16/10/2026): administrador, setor PCM e setor Responsáveis UFV (os
-    supervisores). O cadastro dos motivos é de quem `pode_programar` (Levi: "Administrador e setor PCM")."""
+    """Marcar e tirar o motivo de uma tarefa (16/10/2026): administrador, setor PCM e os supervisores (Supervisão Campo
+    e o antigo Responsáveis UFV). O cadastro dos motivos é de quem `pode_programar` (Levi: "Administrador e setor PCM")."""
     if session.get("admin"):
         return True
     if not session.get("logado"):
