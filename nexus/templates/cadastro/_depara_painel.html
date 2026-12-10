@@ -3,8 +3,8 @@
    lado, o cadastro do outro, o fio no meio. Os cartões vêm por fetch (cadastro-depara.js, rota equipamentos_fontes): a
    usina da plataforma pode levar segundos, e a página não espera. Sem o lápis nem o "No cadastro" (sem o dpx-dados): o
    cadastro está logo abaixo, na tabela dos inversores, que ganha a coluna "Na fonte" com o que estes cartões dizem, e
-   dois rascunhos da mesma usina na mesma página brigariam pelo selo. O "Ligar a…" decide o par na tela da plataforma,
-   numa janela por cima. #}
+   dois rascunhos da mesma usina na mesma página brigariam pelo selo. O "Ligar a…" (desde 10/12/2026) escolhe ali mesmo
+   um inversor da tabela abaixo, ou um novo, no rascunho dela: o Salvar da estrutura grava. #}
 <div class="dpx dpx--embutido" id="dpx" data-cartoes-url="{{ url_for('torre_base.equipamentos_fontes', usina=u.id) }}" data-usina="{{ u.nome }}">
   <div class="dpx-topo">
     <span class="dpx-lido mudo" data-dpx-lido></span>

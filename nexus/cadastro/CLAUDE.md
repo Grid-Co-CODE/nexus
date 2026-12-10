@@ -656,7 +656,7 @@ Essa é a regra."
   - **as diferenças juntas numa frase** ("Nome no Fracttal: ... no Nexus; Potência da usina (kWp): ... no Nexus")
     viram uma por vez: juntas, o Fracttal engolia a potência (a Lyon I, a Monte Aprazível, a Nova Iguaçu, a Pacaembu e a
     Rondonópolis, as usinas novas do Registro);
-  - **a janela "Ligar a..."** leva a usina aberta (`data-usina` do `#dpx` → `?usina=` na rota da janela → `usina=` no
+  - **a janela "Ligar a..."** (saiu em 10/12/2026: o par se decide no cartão) levava a usina aberta (`data-usina` do `#dpx` → `?usina=` na rota da janela → `usina=` no
     `/admin/de-para` da plataforma, que põe o nome na busca da lista e escolhe a usina quando o nome é de UMA usina do
     cadastro; a lista ocupa a altura da janela) — "aparece uma janela pequena onde não tem nem o nome da UFV filtrado";
   - **o aviso do Salvar** deixou de dizer "ainda vale pela aba Equipamentos na Sala" (falso desde 29/11/2026: a plataforma
@@ -858,10 +858,20 @@ plataforma). O item **De-para de equipamentos** saiu do menu (`dentro_de="equipa
   aparecem: o `cadastro-depara.js` só os mostra com o `dpx-dados`, que a tela não manda mais; o código do diálogo ficou). **Na chave que a plataforma ainda lê da aba Excel
   (`substitui_aba` falso), o Salvar pergunta** (Levi, 13/11/2026, "Pergunta ao salvar"), com as diferenças Nexus × aba
   do que está salvo (`comparacao`).
-- **O "Ligar a…"** decide o par na tela da PLATAFORMA, numa janela por cima: `/equipamentos/fontes/janela?editar=fonte|id`
-  é uma página sem o base.html (a casca toma a janela quando está numa moldura) que leva o passe da porta única a
-  `/admin/de-para?janela=1&editar=…`. Quando o editor de lá fecha, ele avisa (`{gc: 'depara-fechar'}`), a página do
-  meio passa adiante, a janela fecha e os cartões são relidos (`forcar=1`).
+- **O "Ligar a…" decide o par no próprio cartão, sem abrir a plataforma (10/12/2026).** Levi, com a União (a 2C manda
+  "UG1 INVERSOR01" e a plataforma não tinha a usina, então a janela da plataforma dizia "Nenhuma usina do cadastro com
+  esse nome"): "se dá para ligar já pela janela de equipamento de usina e de-para, então é melhor nem ter o abrir para a
+  plataforma, fazer tudo pela usina e de-para [...] e o que não tem, a gente adiciona". A linha sem par traz uma lista
+  com os inversores desta usina (com o nome no supervisório de hoje e a chave) e "+ inversor novo com este nome". A
+  escolha vai ao rascunho da tabela dos inversores (`window.__eqTabela.ligar`, `cadastro-equipamentos.js`), como se
+  fosse feita na coluna Equipamento Supervisório: com o alvo da plataforma, vira a ligação (`LIGA`, gravada no Salvar);
+  sem ele, o nome da fonte vai ao Equipamento Supervisório do inversor (e a chave, se ele estava sem), e quem tinha
+  esse nome na chave fica sem ele. O Salvar da estrutura grava; a plataforma liga pelo nome quando lê a visão. A lista
+  passa a dizer o escolhido ("→ Inversor 1.1 · falta Salvar a estrutura", depois "· salvo: a plataforma liga na
+  próxima leitura"), pelo evento `eq-rascunho` que a tabela solta a cada desenho, sem redesenhar os cartões. O "Abrir
+  na plataforma" do pé do cartão e a janela (`#dpx-janela`) saíram; a rota `/equipamentos/fontes/janela` ficou, sem
+  botão que a abra. Prova: `tests/test_base_equipamentos_ligar_no_cartao_10_12.py` e a bancada (a União de exemplo:
+  12 linhas, "+ inversor novo", um existente, Salvar, o "salvo" no cartão).
 - Prova: `tests/test_base_equipamentos_depara_fontes.py` (a Céu Azul III de 13/11: o INVERSOR05 duas vezes, o INVERSOR09
   sem par, o INVERSOR07 que não chega).
 

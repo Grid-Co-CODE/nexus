@@ -1221,7 +1221,8 @@ def _depara_salvar(srv):
 # Levi: "o equipamentos das usinas tem que ser junto do de para de equipamentos, pois um complementa o outro". Os cartões
 # da usina aberta (uma fonte por cartão, o que ela manda de um lado e o cadastro do outro) vêm por fetch, depois da página:
 # a usina da plataforma pode levar segundos (a tabela do ciclo dela), e a lista não espera por isso. Só leitura pela ponte
-# (depara_fontes.py); decidir um par é na tela da plataforma, que abre por cima (`_janela_depara`).
+# (depara_fontes.py). Decidir um par é no próprio cartão desde 10/12/2026 (o "Ligar a…" escolhe um inversor da tabela e o
+# Salvar da estrutura grava); a janela da plataforma (`_janela_depara`) ficou sem botão que a abra.
 def _fontes_json(srv):
     if _de_outro_site():
         return _recusa_json("Pedido de outro site.", 403)

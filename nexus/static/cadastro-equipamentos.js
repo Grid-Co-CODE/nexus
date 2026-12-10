@@ -302,6 +302,8 @@
       '<button type="button" class="gc-btn gc-btn--ui gc-btn--primario" data-acao="salvar"' + ro + '><i class="ph ph-floppy-disk"></i> Salvar</button></div>';
     raiz.innerHTML = h;
     estado();
+    // os cartões das fontes mostram no "Ligar a…" o que o rascunho daqui já escolheu
+    document.dispatchEvent(new CustomEvent('eq-rascunho'));
   }
   /* A comparação é do que está SALVO (o servidor monta a visão e compara com a aba): com mudança no rascunho, diz isso. */
   function htmlCmp(ch, cmp) {
@@ -526,6 +528,67 @@
     Object.keys(LIGA).forEach(function (fk) { if (!fontePorChave(fk)) delete LIGA[fk]; });
     if (st) desenhar();
   });
+
+  /* o "Ligar a…" dos cartões das fontes, aqui (10/12/2026). Levi: "se dá para ligar já pela janela de equipamento de
+     usina e de-para, então é melhor nem ter o abrir para a plataforma, fazer tudo pela usina e de-para [...] e o que não
+     tem, a gente adiciona". O cartão (cadastro-depara.js) não abre mais a tela da plataforma: escolhe um inversor desta
+     tabela, ou um novo, e a escolha entra no rascunho daqui, como se fosse feita na coluna Equipamento Supervisório; o
+     Salvar grava. Com a usina que a plataforma conhece (o alvo), a escolha é a ligação dela (LIGA, vai ao decidir); sem
+     ele, o nome que a fonte manda vai ao Equipamento Supervisório, e a plataforma liga por ele. */
+  function ligarDoCartao(sid, fk, linha, i) {
+    if (!st || !podeGravar) return false;
+    var x = i === 'novo' ? null : st.inversores[+i];
+    if (i !== 'novo' && !x) return false;
+    if (!x) {
+      // o que a usina não tem: um inversor novo, na cabine dos que já chegam por esta chave
+      var irmao = st.inversores.filter(function (o) { return o.chave === sid && o.cabine; }).pop();
+      var cab = irmao ? cabPorK(irmao.cabine) : (st.cabines.length === 1 ? st.cabines[0] : null);
+      x = novoInversor(cab);
+    }
+    x.chave = sid;
+    var f = fk ? fontePorChave(fk) : null, a = f ? L.alvoDo(x, f) : null;
+    if (a && linha.id) {
+      var r = LIGA[fk] = LIGA[fk] || {};
+      Object.keys(r).forEach(function (k) { if (k !== a.nome && r[k] === linha.id) delete r[k]; });
+      r[a.nome] = linha.id;
+    } else {
+      // um nome da fonte é um inversor do cadastro: quem tinha este nome nesta chave fica sem ele
+      st.inversores.forEach(function (o) {
+        if (o !== x && o.chave === sid && L.norm(o.equipamento_supervisorio) === L.norm(linha.fonte)) o.equipamento_supervisorio = '';
+      });
+      x.equipamento_supervisorio = linha.fonte;
+    }
+    desenhar();
+    avisar('“' + linha.fonte + '” ligado a ' + x.nome + ' no rascunho: o Salvar da estrutura grava.', true);
+    return true;
+  }
+  window.__eqTabela = {
+    viva: viva,
+    pode: function () { return !!st && podeGravar; },
+    // os inversores desta usina para o cartão escolher, com o que cada um tem agora (no rascunho)
+    opcoes: function () {
+      if (!st) return [];
+      return st.inversores.map(function (x, i) {
+        var ch = x.chave != null ? st.chaves.filter(function (c) { return c.supervisorio_id === x.chave; })[0] : null;
+        return {i: i, nome: x.nome || 'inversor ' + (i + 1), hoje: x.equipamento_supervisorio || '', chave: ch ? ch.chave : '', sid: x.chave};
+      });
+    },
+    ligar: ligarDoCartao,
+    // o inversor desta usina que já leva este da fonte, no rascunho: {nome, salvo}. Com o alvo da plataforma, pela
+    // ligação escolhida (LIGA, ainda não gravada); sem ele, pelo nome no supervisório nesta chave
+    quem: function (sid, nome, fk, id) {
+      if (!st) return null;
+      var r = fk && LIGA[fk], f = r ? fontePorChave(fk) : null, x = null;
+      if (f) Object.keys(r).forEach(function (k) {
+        if (r[k] === id) x = st.inversores.filter(function (o) { var a = L.alvoDo(o, f); return a && a.nome === k; })[0] || x;
+      });
+      if (x) return {nome: x.nome, salvo: false};
+      x = st.inversores.filter(function (o) { return o.chave === sid && L.norm(o.equipamento_supervisorio) === L.norm(nome); })[0];
+      if (!x) return null;
+      var antes = x.id == null ? null : JSON.parse(base).inversores.filter(function (o) { return o.id === x.id; })[0];
+      return {nome: x.nome, salvo: !!(antes && antes.chave === sid && L.norm(antes.equipamento_supervisorio) === L.norm(nome))};
+    }
+  };
 
   /* a ligação gravada na plataforma: o passe da porta única abre a sessão dela neste navegador (como a janela "Ligar
      a…"), e cada fonte vai num POST ao `/api/admin/de-para/decidir`, o mesmo do editor De-para de lá */
