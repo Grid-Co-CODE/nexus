@@ -151,10 +151,14 @@ tela"). Como criar a tela de uma torre (a rota, o template, o menu): `nexus/torr
   e **Excel** (o .xlsx montado no servidor, número como número e data como data, tudo centralizado): macro `barra(id)`
   de `performance/_tc_barra.html`. `data-copiavel="barra"` = só os botões (a linha que abre algo no clique); a coluna com
   `data-tc-fora` (as ações) não entra; o nome do arquivo vem do `data-tc-nome` da tabela.
+  A tabela de dados mora numa caixa: o fio `--linha`, o canto `--raio-md`, a `--superficie` e o cabeçalho numa faixa da
+  `--superficie-2`, com a linha em hover (a `.cn-tab` do Campo; a `.sat-tabela-rola` da Validação de dados desde 10/12/2026).
 - **Janela modal com lista:** o menu do `lista-sugestoes.js` vai para dentro do `<dialog>` aberto (a janela fica numa
   camada por cima da página e a lista presa ao `<body>` abria atrás dela; 09/12/2026).
   A lista abre no foco só quando o foco é da pessoa (o Tab, ou o toque no campo ou no rótulo dele); o foco posto por
   código ao abrir a janela não abre a lista (ela cobria os campos de baixo e os botões). Digitar abre sempre.
+  O campo que já traz uma opção inteira da lista (o dia que a tela pôs, a coluna proposta) abre com a lista **toda**,
+  a dele marcada; digitar filtra (10/12/2026: na Curva do dia da Análise de ETM a lista abria só com o dia do campo).
 - **Chip** `.gc-chip`: filtro ou escolha que liga e desliga (redondo, com borda).
 - **Campo** `.gc-campo`, com `.gc-rotulo` acima e `.gc-ajuda` abaixo (`.gc-ajuda--erro` quando errado).
 - **Cartão de torre** `.card-torre`: o ícone em verde-texto, o nome e a contagem à direita. Sem tela pronta, ele não é

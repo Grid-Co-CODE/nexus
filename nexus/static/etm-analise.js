@@ -20,7 +20,10 @@
 (function (raiz) {
   "use strict";
 
-  var SENS = [{k: "ghi", nome: "GHI"}, {k: "poa", nome: "POA"}, {k: "poari", nome: "POARI"}];
+  /* O POA vem na frente do GHI em tudo o que se lê (10/12/2026, Levi: "pôr sempre na frente do GHI [...] tanto nos
+     gráficos quanto na tabela"): a ordem desta lista é a das colunas, das barras, da legenda e dos números. `j` é a
+     posição do sensor no ponto da curva que o servidor manda ([segundo, GHI, POA, POARI]), que não muda. */
+  var SENS = [{k: "poa", nome: "POA", j: 2}, {k: "ghi", nome: "GHI", j: 1}, {k: "poari", nome: "POARI", j: 3}];
   var SERIES = SENS.concat([{k: "diferenca", nome: "Diferença"}, {k: "razao", nome: "Razão"}]);
   // severidade é cor e palavra juntas (DESIGN.md): a palavra do parecer em cada nível
   var NIVEL = {critico: "Crítico", alerta: "Atenção", info: "Para saber", ok: "Bom"};
@@ -127,7 +130,7 @@
     var FF = Q.fora_faixa;
     k("Fora da faixa", num(FF.n, 0), FF.n_arquivo !== FF.n
       ? "no filtro; " + num(FF.n_arquivo, 0) + " no arquivo inteiro" : "leituras fora das contas", "fora");
-    ["ghi", "poa"].forEach(function (s) {
+    ["poa", "ghi"].forEach(function (s) {
       var x = Q.somado[s];
       if (!x) return;
       k((s === "ghi" ? "GHI" : "POA") + " por dia", x.dias ? num(x.media, 2) : "—",
@@ -142,9 +145,17 @@
     if (tecla === "End") return n - 1;
     return null;
   }
+  /* O dia vizinho na lista dos dias do filtro (as setas da Curva do dia; 10/12/2026): passo -1 ou +1; null na ponta ou
+     com o dia fora da lista. */
+  function diaVizinho(dias, dia, passo) {
+    var i = (dias || []).indexOf(dia);
+    if (i < 0) return null;
+    var k = i + passo;
+    return k >= 0 && k < dias.length ? dias[k] : null;
+  }
   raiz.EtmAnalise = {num: num, diaBR: diaBR, hhmm: hhmm, trechos: trechos, eixo: eixo, motivoDoArquivo: motivoDoArquivo,
                      linhaDaEntrada: linhaDaEntrada, avisosDaLeitura: avisosDaLeitura, kpisDe: kpisDe,
-                     proximaAba: proximaAba};
+                     proximaAba: proximaAba, diaVizinho: diaVizinho};
   if (typeof document === "undefined" || !document.getElementById("ea-config")) return;
 
   var cfg = JSON.parse(document.getElementById("ea-config").textContent);
@@ -296,6 +307,22 @@
   }
   SENS.forEach(function (s) { ligarCampoDeLista($("ea-c-" + s.k)); });
   ligarCampoDeLista($("ea-dia"));
+  // as setas do dia: o anterior e o seguinte da lista do filtro, sem abrir a lista
+  function passoDia(n) {
+    var C = res && res.curva, d = C && diaVizinho(C.dias, C.dia, n);
+    if (!d) return;
+    $("ea-dia").value = diaBR(d);
+    recalcular();
+  }
+  $("ea-dia-ant").addEventListener("click", function () { passoDia(-1); });
+  $("ea-dia-prox").addEventListener("click", function () { passoDia(1); });
+  // a barra do dia (aba Por dia) abre a curva daquele dia (10/12/2026, Levi: "ao clicar nas barras já direcionar para a
+  // curva do dia")
+  function irParaCurva(iso) {
+    $("ea-dia").value = diaBR(iso);
+    mostrarAba("curva");
+    recalcular();
+  }
   document.querySelectorAll("input[name=ea-ordem]").forEach(function (r) { r.addEventListener("change", recalcular); });
   $("ea-barra").addEventListener("submit", function (ev) { ev.preventDefault(); recalcular(); });
   $("ea-filtro-limpar").addEventListener("click", function () {
@@ -578,14 +605,19 @@
     var cada = Math.max(1, Math.ceil(D.length / Math.max(2, Math.floor(larg / 52))));
     D.forEach(function (d, i) {
       var x0 = m.e + i * grupo + (grupo - barra * S.length) / 2;
+      var gd = sv("g", {"class": "ea-dia-g"}), fundo = sv("rect", {x: m.e + i * grupo, y: m.t, width: grupo, height: H - m.t - m.b, "class": "ea-dia-fundo"});
+      var tf = sv("title", {}); tf.textContent = diaBR(d.dia) + ": clique para ver a curva do dia"; fundo.appendChild(tf);
+      gd.appendChild(fundo);
       S.forEach(function (s, jj) {
         var val = d[s.k];
         if (val == null) return;
         var y = py(Math.max(val, 0)), h = Math.abs(py(val) - py(0));
         var r = sv("rect", {x: x0 + jj * barra, y: y, width: Math.max(1, barra - 1), height: Math.max(1, h), "class": "ea-b-" + s.k});
-        var tt = sv("title", {}); tt.textContent = diaBR(d.dia) + " · " + s.nome + ": " + num(val, 3) + " kWh/m²"; r.appendChild(tt);
-        g.appendChild(r);
+        var tt = sv("title", {}); tt.textContent = diaBR(d.dia) + " · " + s.nome + ": " + num(val, 3) + " kWh/m² (clique para ver a curva do dia)"; r.appendChild(tt);
+        gd.appendChild(r);
       });
+      gd.addEventListener("click", function () { irParaCurva(d.dia); });
+      g.appendChild(gd);
       if (i % cada === 0) {
         var t = sv("text", {x: m.e + i * grupo + grupo / 2, y: H - 8, "class": "sat-rot", "text-anchor": "middle"});
         t.textContent = d.dia.slice(8, 10) + "/" + d.dia.slice(5, 7); g.appendChild(t);
@@ -599,6 +631,10 @@
     var C = j.curva;
     novaLista("ea-dias-", C.dias.map(diaBR), [$("ea-dia")]);
     $("ea-dia").value = diaBR(C.dia);
+    var i = C.dias.indexOf(C.dia);
+    $("ea-dia-ant").disabled = i <= 0;
+    $("ea-dia-prox").disabled = i < 0 || i >= C.dias.length - 1;
+    $("ea-dia-n").textContent = C.dias.length > 1 && i >= 0 ? (i + 1) + "º de " + C.dias.length + " dias no filtro" : "";
     $("ea-curva-tit").textContent = C.dia ? "Irradiação em " + diaBR(C.dia) : "Irradiação";
     var notas = [];
     if (C.por_problema) notas.push("Abriu no 1º dia com problema: o trecho sem leitura fica hachurado e a leitura fora da faixa física aparece marcada em cima ou embaixo, com o valor lido.");
@@ -648,8 +684,7 @@
     }
     var quebra = 1.5 * (j.passo.segundos || 60) * (C.a_cada || 1);
     S.forEach(function (s) {
-      var jj = SENS.indexOf(s) + 1;
-      trechos(P, jj, quebra).forEach(function (tr) {
+      trechos(P, s.j, quebra).forEach(function (tr) {
         if (tr.length === 1) { g.appendChild(sv("circle", {cx: px(tr[0][0]), cy: py(tr[0][1]), r: 2.5, "class": "ea-ponto ea-pt-" + s.k})); return; }
         g.appendChild(sv("path", {d: tr.map(function (q, i) { return (i ? "L" : "M") + px(q[0]).toFixed(1) + " " + py(q[1]).toFixed(1); }).join(" "),
                                   "class": "sat-s ea-s-" + s.k}));
@@ -665,7 +700,7 @@
       guia.setAttribute("x1", px(p[0])); guia.setAttribute("x2", px(p[0])); guia.setAttribute("visibility", "visible");
       dica.innerHTML = "";
       dica.appendChild(el("b", null, hhmm(p[0])));
-      S.forEach(function (s) { dica.appendChild(el("span", "sat-dica-lin", s.nome + ": " + (p[SENS.indexOf(s) + 1] == null ? "vazio" : num(p[SENS.indexOf(s) + 1], 1) + " W/m²"))); });
+      S.forEach(function (s) { dica.appendChild(el("span", "sat-dica-lin", s.nome + ": " + (p[s.j] == null ? "vazio" : num(p[s.j], 1) + " W/m²"))); });
       dica.hidden = false;
       var dx = px(p[0]) + 14;
       dica.style.left = Math.max(0, dx + 190 > W ? px(p[0]) - 14 - 190 : dx) + "px";

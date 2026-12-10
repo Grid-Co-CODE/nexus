@@ -103,7 +103,18 @@
 .ea-gaps td{white-space:nowrap}
 /* a tabela de poucas colunas não estica até a borda: em 1.300 px, "De" e "Até" ficavam a meio metro um do outro */
 .sat-tabela.ea-tabela-curta{width:auto;min-width:min(100%,640px)}
-.ea-dia{max-width:220px;margin:0 0 10px}
+/* a moldura (etm_satelite.css) abraça a tabela curta, sem esticar a caixa vazia até a borda */
+.sat-tabela-rola:has(>.ea-tabela-curta){width:fit-content;max-width:100%}
+/* o dia da curva com as setas do anterior e do seguinte, alinhadas ao campo (10/12/2026) */
+.ea-dia-nav{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 8px;margin:0 0 10px}
+.ea-dia{width:180px;margin:0}
+.ea-dia-passo{height:38px;padding:0 10px}
+.ea-dia-passo .ph{font-size:16px}
+.ea-dia-n{align-self:center;margin:18px 0 0 4px;font-size:13px}
+/* a barra de um dia abre a curva dele: o dia inteiro é o alvo, e acende no passar do mouse */
+.ea-dia-g{cursor:pointer}
+.ea-dia-fundo{fill:transparent}
+.ea-dia-g:hover .ea-dia-fundo{fill:var(--superficie-2)}
 
 .ea-s-ghi{stroke:var(--serie-ghi)}
 .ea-s-poa{stroke:var(--serie-poa)}

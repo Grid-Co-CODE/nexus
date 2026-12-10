@@ -387,9 +387,11 @@ def test_o_csv_traz_o_resumo_e_os_dias():
     r = A.analisar(F6, usina="Usina Teste")
     c = r["csv"]
     assert c.startswith("Análise de ETM;Usina Teste")
-    assert "Média;373,75;420;47,5;76,25;-14,25" in c
-    assert "Congelamentos;2;1;2;-1;0,5" in c
-    assert "15/11/2026;0,024917;0,035;0,003167;5" in c
+    # o POA na frente do GHI (10/12/2026, Levi: "pôr sempre na frente do GHI [...] tanto nos gráficos quanto na tabela")
+    assert "Resumo;POA;GHI;POARI;Diferença;Razão" in c and "Dia;POA (kWh/m²);GHI (kWh/m²);POARI (kWh/m²);Leituras" in c
+    assert "Média;420;373,75;47,5;76,25;-14,25" in c
+    assert "Congelamentos;1;2;2;-1;0,5" in c
+    assert "15/11/2026;0,035;0,024917;0,003167;5" in c
     assert "NEGATIVO;1;25,0%" in c
 
 
@@ -641,7 +643,9 @@ def test_os_ids_que_o_js_le_estao_na_pagina():
     assert len(ids) > 40 and [i for i in sorted(ids) if f'id="{i}"' not in html] == []
     abas = re.findall(r'"(\w+)"', re.search(r"var ABAS = \[([^\]]*)\]", js).group(1))
     sens = re.findall(r'k: "(\w+)"', re.search(r"var SENS = \[(.*?)\];", js).group(1))
-    assert abas == ["dias", "curva", "gaps", "resumo"] and sens == ["ghi", "poa", "poari"]
+    # o POA na frente do GHI (10/12/2026); o `j` de cada um é a posição no ponto da curva, que não muda
+    assert abas == ["dias", "curva", "gaps", "resumo"] and sens == ["poa", "ghi", "poari"]
+    assert re.findall(r'k: "(\w+)", nome: "\w+", j: (\d)', js) == [("poa", "2"), ("ghi", "1"), ("poari", "3")]
     listas = {"ea-c-": sens, "ea-aba-": abas, "ea-p-": abas}
     assert set(re.findall(r'\$\("([\w-]+)" \+', js)) == set(listas)
     montados = [p + k for p, ks in listas.items() for k in ks]
@@ -763,7 +767,7 @@ def test_os_numeros_da_frente_no_node():
     vazio = A.analisar(_linhas(*ls), hora_de="20:00")
     r, v = _no_node("D.map(E.kpisDe)", [j, vazio])
     assert [k["rot"] for k in r] == ["Leituras no filtro", "Passo", "Buracos", "Congeladas", "POA abaixo do GHI",
-                                     "Fora da faixa", "GHI por dia", "POA por dia"]
+                                     "Fora da faixa", "POA por dia", "GHI por dia"]
     k = {x["rot"]: x for x in r}
     assert k["Leituras no filtro"] == {"rot": "Leituras no filtro", "v": "120", "nota": "de 120 no arquivo", "tom": ""}
     assert k["Passo"]["v"] == j["passo"]["texto"]

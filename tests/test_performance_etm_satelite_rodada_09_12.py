@@ -101,11 +101,14 @@ def test_as_tabelas_centralizadas_e_as_cores_das_linhas():
     assert "--serie-poa" in poa and "dasharray" not in poa                         # POA: laranja sólida
     assert "--serie-ghi" in ghi and "dasharray" not in ghi                         # GHI: azul sólida
     assert "--serie-satelite" in sarah and "dasharray" in sarah                    # SARAH-3: vermelha tracejada
-    assert "--serie-satelite" in inpe and "dasharray" in inpe                      # INPE: vermelha tracejada
+    # INPE: amarela pastel tracejada (10/12/2026, Levi: "o satélite do SARAH-3 e do INPE estão com a mesma cor [...] Bota
+    # um amarelo meio pastel no INPE")
+    assert "--serie-inpe" in inpe and "dasharray" in inpe
     assert sarah.split("dasharray:")[1] != inpe.split("dasharray:")[1]             # e dá para dizer qual é qual
     tokens = (RAIZ / "nexus/static/nexus.css").read_text(encoding="utf-8")
     escuro, claro = tokens.split(':root[data-tema="claro"]{', 1)
-    for nome, matiz in (("--serie-poa", "laranja"), ("--serie-ghi", "azul"), ("--serie-satelite", "vermelho")):
+    for nome, matiz in (("--serie-poa", "laranja"), ("--serie-ghi", "azul"), ("--serie-satelite", "vermelho"),
+                        ("--serie-inpe", "amarelo pastel")):
         assert nome + ":" in escuro and nome + ":" in claro.split("}", 1)[0], (nome, matiz)   # nos dois temas
     analise = (RAIZ / "nexus/static/etm_analise.css").read_text(encoding="utf-8")
     assert "--serie-ghi" in regra_de(analise, ".ea-s-ghi") and "--serie-poa" in regra_de(analise, ".ea-s-poa")

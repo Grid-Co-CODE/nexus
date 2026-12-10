@@ -24,7 +24,8 @@
           direto.</p>
         <p><b>Ver o satélite de uma usina.</b> Qualquer usina em operação com latitude e longitude no cadastro, de
           {{ inicio_consulta[8:10] }}/{{ inicio_consulta[5:7] }}/{{ inicio_consulta[:4] }} até ontem: escolha a usina e o
-          período e clique em Pesquisar. O servidor busca na hora o SARAH-3, o INPE e a ETM no banco. SARAH-3 e INPE são
+          período e clique em Pesquisar. O servidor busca na hora o SARAH-3, o INPE e a ETM no banco. A última pesquisa
+          fica guardada nesta aba do navegador: trocar de aba e voltar mostra ela de novo, com a hora em que foi feita. SARAH-3 e INPE são
           irradiação no plano horizontal (GHI): compare com o GHI da ETM; o IPOA é no plano dos módulos e sai maior.</p>
         <p><b>Como o satélite é escolhido.</b> {{ regra }}</p>
         <p><b>Os modos.</b> Os limiares de 60% e 100% são fixos. Tirar uma usina para o satélite a partir de amanhã; o
@@ -77,8 +78,10 @@
         <summary><span class="sat-dobra-t">Dia a dia</span> <span class="sat-n" id="sat-c-n"></span></summary>
         {{ barra('sat-c-tabela') }}
         <div class="sat-tabela-rola"><table class="sat-tabela sat-tabela--dias" id="sat-c-tabela" data-copiavel="celulas" data-tc-nome="Satélite por dia">
-          <thead><tr><th scope="col">Dia</th><th scope="col" class="sat-n-col">SARAH-3</th><th scope="col" class="sat-n-col">INPE</th>
-            <th scope="col" class="sat-n-col">ETM GHI</th><th scope="col" class="sat-n-col">ETM IPOA</th>
+          {# o POA (o IPOA da ETM) na frente do GHI (10/12/2026, Levi: "pôr sempre na frente do GHI [...] tanto nos gráficos
+             quanto na tabela"); o GHI da ETM fica ao lado dos satélites, que são GHI também #}
+          <thead><tr><th scope="col">Dia</th><th scope="col" class="sat-n-col">ETM IPOA</th><th scope="col" class="sat-n-col">ETM GHI</th>
+            <th scope="col" class="sat-n-col">SARAH-3</th><th scope="col" class="sat-n-col">INPE</th>
             <th scope="col" class="sat-n-col">SARAH-3 <span class="sat-un">x</span> ETM GHI</th></tr></thead>
           <tbody id="sat-c-linhas"></tbody>
         </table></div>
@@ -159,11 +162,13 @@
   if (!form) return;
   var inU = document.getElementById('sat-c-usina'), inI = document.getElementById('sat-c-ini'), inF = document.getElementById('sat-c-fim');
   var elEst = document.getElementById('sat-c-estado'), elAv = document.getElementById('sat-c-avisos'), elRes = document.getElementById('sat-c-res');
-  // as cores (09/12/2026, Levi): POA linha sólida laranja, GHI linha sólida azul, SARAH-3 e INPE tracejados vermelhos (o
-  // traço do INPE é mais curto, para as duas não virarem a mesma linha); estão no etm_satelite.css
+  // as cores (09/12/2026, Levi): POA linha sólida laranja, GHI linha sólida azul, SARAH-3 tracejado vermelho e INPE
+  // tracejado amarelo pastel (10/12/2026, Levi: "o satélite do SARAH-3 e do INPE estão com a mesma cor [...] Bota um
+  // amarelo meio pastel no INPE"); estão no etm_satelite.css. A ordem é a da legenda, dos números e da tabela: o POA na
+  // frente do GHI (10/12/2026)
   var SERIES = [
-    {k: 'etm_ghi', nome: 'ETM GHI', cls: 'sat-s-etm'},
     {k: 'etm_ipoa', nome: 'ETM IPOA', cls: 'sat-s-etm-ipoa'},
+    {k: 'etm_ghi', nome: 'ETM GHI', cls: 'sat-s-etm'},
     {k: 'sarah', nome: 'SARAH-3', cls: 'sat-s-sarah'},
     {k: 'inpe', nome: 'INPE', cls: 'sat-s-inpe'}
   ];
@@ -215,6 +220,7 @@
         carregando(false);
         if (!j.ok) { elRes.hidden = true; elEst.textContent = j.texto || 'Não consegui consultar agora.'; return; }
         mostrar(j);
+        guardar(j);
       })
       .catch(function (e) {
         if (e.name === 'AbortError') return;
@@ -246,8 +252,8 @@
       d.appendChild(el('span', 'sat-kpi-nota mudo', r.dias ? 'kWh/m² por dia · ' + r.dias + ' de ' + R.dias + ' dias' : 'sem dado no período'));
       K.appendChild(d);
     }
+    kpi('ETM IPOA', R.etm_ipoa); kpi('ETM GHI', R.etm_ghi);
     kpi('SARAH-3', R.sarah); kpi('INPE', R.inpe);
-    kpi('ETM GHI', R.etm_ghi); kpi('ETM IPOA', R.etm_ipoa);
     var d = el('div', 'sat-kpi');
     d.appendChild(el('span', 'sat-kpi-rot', 'SARAH-3 x ETM GHI'));
     d.appendChild(el('b', 'sat-kpi-v', pct(R.sarah_x_etm)));
@@ -264,12 +270,12 @@
     L.forEach(function (x) {
       var tr = el('tr');
       tr.appendChild(el('td', null, diaAno(x.dia)));
-      tr.appendChild(el('td', 'sat-n-col', num(x.sarah, 2)));
-      var ti = el('td', 'sat-n-col', num(x.inpe, 2)); if (x.inpe == null && x.inpe_motivo) ti.title = x.inpe_motivo; tr.appendChild(ti);
-      tr.appendChild(el('td', 'sat-n-col', num(x.etm_ghi, 2)));
       var tp = el('td', 'sat-n-col', x.preenchido_por_satelite ? null : num(x.etm_ipoa, 2));
       if (x.preenchido_por_satelite) tp.appendChild(el('span', 'sat-chip sat-chip--ipoa', 'satélite'));
       tr.appendChild(tp);
+      tr.appendChild(el('td', 'sat-n-col', num(x.etm_ghi, 2)));
+      tr.appendChild(el('td', 'sat-n-col', num(x.sarah, 2)));
+      var ti = el('td', 'sat-n-col', num(x.inpe, 2)); if (x.inpe == null && x.inpe_motivo) ti.title = x.inpe_motivo; tr.appendChild(ti);
       tr.appendChild(el('td', 'sat-n-col', pct(x.dif_sarah_ghi)));
       tb.appendChild(tr);
     });
@@ -374,6 +380,28 @@
   window.addEventListener('resize', function () { clearTimeout(tam); tam = setTimeout(function () { desenhar(); }, 200); });
   // só o Pesquisar (ou o Enter num campo) busca: mexer no período não dispara pedido
   form.addEventListener('submit', function (ev) { ev.preventDefault(); buscar(); });
+
+  // A última pesquisa fica na aba do navegador (10/12/2026, Levi: "quando eu trocar de aba e voltar para satélite, fique no
+  // último carregamento que eu fiz [...] Pode ficar no cache do meu computador"): a resposta inteira e os campos vão para o
+  // sessionStorage, que vive enquanto a aba do navegador está aberta (trocar de aba da Validação e o F5 não apagam; fechar
+  // a aba apaga), só neste computador. Ao voltar, a tela mostra o guardado sem pedir nada ao servidor e diz de que hora ele
+  // é: o Pesquisar busca de novo. Sem o armazenamento (navegador que recusa), a tela abre vazia, como antes.
+  var GUARDA = 'nexus-satelite-ultima-pesquisa';
+  function guardar(j) {
+    try { sessionStorage.setItem(GUARDA, JSON.stringify({u: inU.value, ini: inI.value, fim: inF.value, em: Date.now(), j: j})); }
+    catch (e) { /* sem o armazenamento: a próxima abertura vem vazia */ }
+  }
+  (function restaurar() {
+    var g = null;
+    try { g = JSON.parse(sessionStorage.getItem(GUARDA) || 'null'); } catch (e) { g = null; }
+    if (!g || !g.j || !g.j.ok || !g.j.linhas || !g.j.usina) return;
+    inU.value = g.u || ''; inI.value = g.ini || ''; inF.value = g.fim || '';
+    try { mostrar(g.j); } catch (e) { elRes.hidden = true; elEst.textContent = ''; return; }
+    var h = new Date(g.em || Date.now());
+    elEst.textContent += ' Última pesquisa, das ' + String(h.getHours()).padStart(2, '0') + ':' + String(h.getMinutes()).padStart(2, '0') +
+      (h.toDateString() !== new Date().toDateString() ? ' de ' + String(h.getDate()).padStart(2, '0') + '/' + String(h.getMonth() + 1).padStart(2, '0') : '') +
+      ', guardada neste navegador: o Pesquisar busca de novo.';
+  })();
 })();
 </script>
 <script>

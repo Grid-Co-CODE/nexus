@@ -43,7 +43,16 @@
     if (!modelo || !k) return "";
     return (lista || []).some(function (e) { return chaveDoNovo(e) === k; }) ? "" : String(modelo).replace("{}", t);
   }
-  raiz.ListaSugestoes = { filtrar: filtrar, sem: sem, novoDe: novoDe };
+  /* As opções ao ABRIR a lista (10/12/2026, Levi, na Curva do dia da Análise de ETM: "só está aparecendo o último dia. Eu
+     quero conseguir selecionar [...] qualquer dia do período"): o campo que já traz uma opção inteira da lista (o dia que a
+     tela pôs, a coluna proposta, a usina escolhida) abria filtrado por ela e mostrava só ela. Ao abrir, o valor que é uma
+     opção da lista mostra a lista toda, com ela marcada (`atual`); digitar filtra como sempre. Pura, para o teste. */
+  function aoAbrir(lista, q) {
+    var alvo = sem(q), atual = -1;
+    if (alvo) for (var i = 0; i < lista.length; i++) if (sem(lista[i]) === alvo) { atual = i; break; }
+    return atual < 0 ? { itens: filtrar(lista, q), atual: -1 } : { itens: lista.slice(), atual: atual };
+  }
+  raiz.ListaSugestoes = { filtrar: filtrar, sem: sem, novoDe: novoDe, aoAbrir: aoAbrir };
   if (typeof document === "undefined") return;
 
   var MENU_ID = "ls-menu";
@@ -53,7 +62,8 @@
   menu.setAttribute("role", "listbox");
   menu.hidden = true;
   document.body.appendChild(menu);
-  var campo = null, itens = [], ativo = -1, cache = {};
+  // inteira: a lista acabou de abrir (o aoAbrir vale até a pessoa digitar)
+  var campo = null, itens = [], ativo = -1, cache = {}, inteira = false;
 
   function opcoes(id) {
     if (!(id in cache)) {
@@ -95,7 +105,11 @@
     c.focus();
   }
   function desenhar() {
-    var todas = opcoes(campo.getAttribute("data-lista")), achadas = filtrar(todas, campo.value).slice(0, 60);
+    var todas = opcoes(campo.getAttribute("data-lista"));
+    var vez = inteira ? aoAbrir(todas, campo.value) : { itens: filtrar(todas, campo.value), atual: -1 };
+    // filtrando, as 60 primeiras; a lista inteira vai até 500, com a marcada dentro (a janela anda até ela)
+    var teto = vez.atual >= 0 ? 500 : 60, ini = vez.atual >= teto ? vez.atual - Math.floor(teto / 2) : 0;
+    var achadas = vez.itens.slice(ini, ini + teto), marcada = vez.atual >= 0 ? vez.atual - ini : -1;
     menu.innerHTML = "";
     itens = [];
     achadas.forEach(function (e, i) {
@@ -129,7 +143,8 @@
     }
     menu.hidden = false;
     campo.setAttribute("aria-expanded", "true");
-    marcar(-1);
+    posicionar();
+    marcar(marcada);
     posicionar();
   }
   // o campo dentro de um <dialog> aberto (o Pôr uma usina das ETMs › Satélite, 09/12/2026): a janela fica numa camada por
@@ -138,6 +153,7 @@
     campo = c;
     var dono = (c.closest && c.closest("dialog")) || document.body;
     if (menu.parentNode !== dono) dono.appendChild(menu);
+    inteira = true;
     desenhar();
   }
 
@@ -172,7 +188,7 @@
     c.setAttribute("autocomplete", "off");
     c.addEventListener("focus", function () { if (focoDaPessoa(c)) abrir(c); });
     c.addEventListener("click", function () { if (campo !== c) abrir(c); });
-    c.addEventListener("input", function (ev) { if (campo === c) desenhar(); else if (ev.isTrusted) abrir(c); });
+    c.addEventListener("input", function (ev) { if (campo === c) { inteira = false; desenhar(); } else if (ev.isTrusted) abrir(c); });
     c.addEventListener("blur", function () { setTimeout(function () { if (campo === c && document.activeElement !== c) fechar(); }, 120); });
     c.addEventListener("keydown", function (ev) {
       if (campo !== c) { if (ev.key === "ArrowDown") { abrir(c); ev.preventDefault(); } return; }

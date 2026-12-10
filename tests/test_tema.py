@@ -62,6 +62,7 @@ ESCURO_DE_SEMPRE = {
     # a irradiação nos gráficos da Validação de dados (10/12/2026): tokens novos com os MESMOS valores que as linhas já
     # usavam (o azul do --info-cheio, o laranja do --severo-cheio, o bronze e o vermelho do --critico): o escuro não muda
     "--serie-ghi": "#7fb8ff", "--serie-poa": "#ff8f3c", "--serie-poari": "#cd8a52", "--serie-satelite": "#ff5b6e",
+    "--serie-inpe": "#f2d98a",                   # o INPE em amarelo pastel (Levi, 10/12/2026): token novo
     "--mapa-mar": "#0d1526",
     "--mapa-terra": "#1c2640", "--mapa-borda": "rgba(255,255,255,.22)", "--mapa-sigla": "rgba(233,238,246,.42)",
     "--clarao-a04": "rgba(255,255,255,.04)", "--clarao-a05": "rgba(255,255,255,.05)",

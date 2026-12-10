@@ -8,15 +8,23 @@
 /* position:relative: o .sr-only ("Ações") é absoluto e, com a caixa que rola estática, escapava dela e alargava a página
    (a 1024 px o documento ia a 1.046; rodada 3 do QA, 10/12/2026) */
 .sat-tabela-rola{overflow-x:auto;position:relative}
+/* a moldura da tabela do Nexus (a .cn-tab do Campo; 10/12/2026, Levi, na Análise de ETM: "essa tabela de baixo [...] deixa
+   ela mais estilizada pro estilo Nexus, ela tá muito crua"): a caixa com o fio e o canto redondo na superfície, o
+   cabeçalho numa faixa da superfície-2, a linha em hover e a última sem fio. Vale para as tabelas da Satélite e da Análise */
+.sat-tabela-rola:has(>.sat-tabela){border:1px solid var(--linha);border-radius:var(--raio-md);background:var(--superficie)}
 .sat-tabela{width:100%;border-collapse:collapse;font-size:13.5px}
 .sat-tabela th{padding:8px 10px;border-bottom:1px solid var(--linha-forte);color:var(--mudo);font-size:12px;font-weight:600;text-align:center;white-space:nowrap}
+.sat-tabela thead th{padding:11px 14px;background:var(--superficie-2);border-bottom-color:var(--linha)}
+.sat-tabela tbody tr:last-child>*{border-bottom:0}
+.sat-tabela tbody tr:hover>*:not(.tc-marc){background:var(--superficie-2)}
 /* o cabeçalho das tabelas é o rótulo do Nexus (.gc-rotulo: 11 px, 700, maiúscula), o mesmo dos Casos e dos Furos; o dia
    da 1ª coluna (th no corpo, para o leitor de tela) tem a letra das células (QA visual de 10/12/2026) */
 .sat-tabela thead th{font:700 11px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase}
 .sat-tabela thead th .sat-un{text-transform:none;letter-spacing:0}
 .sat-tabela tbody th{font-size:13.5px;font-weight:600;color:var(--tinta);border-bottom-color:var(--linha);text-transform:none;letter-spacing:0}
 /* tudo centralizado, cabeçalho e células (09/12/2026, Levi: "quero tudo centralizado, cabeçalho e células") */
-.sat-tabela td{padding:9px 10px;border-bottom:1px solid var(--linha);text-align:center;vertical-align:middle}
+.sat-tabela td{padding:10px 14px;border-bottom:1px solid var(--linha);text-align:center;vertical-align:middle}
+.sat-tabela tbody th{padding:10px 14px}
 .sat-tabela td small{display:block;margin-top:2px;font-size:11.5px}
 .sat-n-col,.sat-tabela th.sat-n-col{text-align:center;font-variant-numeric:lining-nums tabular-nums}
 .sat-chip{display:inline-block;padding:2px 9px;border-radius:999px;border:1px solid var(--linha-forte);font-size:12px;font-weight:600;white-space:nowrap}
@@ -101,11 +109,12 @@
 .sat-s-etm{stroke:var(--serie-ghi)}
 .sat-s-etm-ipoa{stroke:var(--serie-poa)}
 .sat-s-sarah{stroke:var(--serie-satelite);stroke-dasharray:9 5}
-.sat-s-inpe{stroke:var(--serie-satelite);stroke-dasharray:3 4}
+.sat-s-inpe{stroke:var(--serie-inpe);stroke-dasharray:3 4}
 circle.sat-ponto{stroke:var(--superficie);stroke-width:2;stroke-dasharray:none}
 circle.sat-s-etm{fill:var(--serie-ghi)}
 circle.sat-s-etm-ipoa{fill:var(--serie-poa)}
-circle.sat-s-sarah,circle.sat-s-inpe{fill:var(--serie-satelite)}
+circle.sat-s-sarah{fill:var(--serie-satelite)}
+circle.sat-s-inpe{fill:var(--serie-inpe)}
 /* o fio do nome no fim da linha até ela, quando o nome teve de sair da altura (10/12/2026) */
 path.sat-rot-fio{fill:none;stroke-width:1;stroke-dasharray:none;opacity:.8}
 .sat-grade{stroke:var(--linha);stroke-width:1}

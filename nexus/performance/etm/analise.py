@@ -47,6 +47,11 @@ from datetime import date, datetime, timedelta
 SENSORES = ("ghi", "poa", "poari")
 SERIES = ("ghi", "poa", "poari", "diferenca", "razao")
 NOME = {"ghi": "GHI", "poa": "POA", "poari": "POARI", "diferenca": "Diferença", "razao": "Razão"}
+# a ordem de MOSTRAR (10/12/2026, Levi: "pôr sempre na frente do GHI [...] tanto nos gráficos quanto na tabela"): o POA
+# vem antes do GHI em tudo o que a pessoa lê (a tela, o parecer, o CSV). SENSORES segue a ordem das contas e da curva
+# ([segundo, GHI, POA, POARI]), que o static/etm-analise.js lê por posição
+EXIBE = ("poa", "ghi", "poari")
+EXIBE_SERIES = ("poa", "ghi", "poari", "diferenca", "razao")
 CLASSES = ("POA", "GHI", "IGUAL", "NEGATIVO")
 SEM = "sem"
 FAIXA_MIN, FAIXA_MAX = -50.0, 1600.0
@@ -1181,7 +1186,7 @@ def _parecer(r) -> list:
         return [{"nivel": "alerta", "texto": "Nenhuma leitura no filtro escolhido: mude o período ou a janela de horas."}]
     out = []
     esc, R = r["escolha"], r["resumo"]
-    for s in ("ghi", "poa"):
+    for s in ("poa", "ghi"):
         if not esc[s]:
             out.append({"nivel": "alerta",
                         "texto": f"Sem {NOME[s]}: as contas de {NOME[s]}, da Diferença, da Razão e do Maior não aparecem."})
@@ -1190,7 +1195,7 @@ def _parecer(r) -> list:
         out.append({"nivel": "alerta", "texto": f"No formato do SCADA, {u['n']} de {u['total']} horários ficaram com um "
                                                 "sensor só (os pontos não caem no mesmo horário): a Diferença, a Razão "
                                                 "e o Maior só contam os horários com os dois."})
-    ff = [(s, x) for s, x in r["fora_faixa"].items() if x["n"]]
+    ff = [(s, r["fora_faixa"][s]) for s in EXIBE if s in r["fora_faixa"] and r["fora_faixa"][s]["n"]]
     if ff:
         partes = [f"{x['n']} leitura{'s' if x['n'] > 1 else ''} do {NOME[s]}" if i == 0 else f"{x['n']} do {NOME[s]}"
                   for i, (s, x) in enumerate(ff)]
@@ -1270,9 +1275,9 @@ def _csv(r, gaps) -> str:
     w.writerow(["Filtro", f"dias {f['de'] or 'todos'} a {f['ate'] or 'todos'}",
                 f"horas {f['hora_de'] or '00:00'} a {f['hora_ate'] or '23:59'}"])
     w.writerow(["Passo", r["passo"]["texto"] or ""])
-    w.writerow(["Colunas"] + [f"{NOME[s]} = {_txt(esc[s]) if esc[s] else 'sem'}" for s in SENSORES])
+    w.writerow(["Colunas"] + [f"{NOME[s]} = {_txt(esc[s]) if esc[s] else 'sem'}" for s in EXIBE])
     w.writerow([])
-    series = [s for s in SERIES if s in r["resumo"]]
+    series = [s for s in EXIBE_SERIES if s in r["resumo"]]
     R = r["resumo"]
     w.writerow(["Resumo"] + [NOME[s] for s in series])
     for rot, k in (("Leituras com valor", "leituras"), ("Média", "media"), ("Moda", "moda"), ("Máximo", "maximo"),
@@ -1288,7 +1293,8 @@ def _csv(r, gaps) -> str:
     w.writerow([])
     w.writerow(["Fora da faixa física (-50 a 1600 W/m²)", "Leituras no filtro", "Primeiro", "Último",
                 "No arquivo inteiro"])
-    for s, x in r["fora_faixa"].items():
+    for s in (x for x in EXIBE if x in r["fora_faixa"]):
+        x = r["fora_faixa"][s]
         w.writerow([NOME[s], x["n"], _dh(x["primeiro"]), _dh(x["ultimo"]), x["n_arquivo"]])
     w.writerow([])
     w.writerow(["Buracos", "De", "Até", "Tamanho"])
@@ -1296,7 +1302,7 @@ def _csv(r, gaps) -> str:
         w.writerow([j, _dh(g["de"]), _dh(g["ate"]), g["texto"]])
     w.writerow([])
     w.writerow(["Valores acumulados por dia"])
-    sens = [s for s in SENSORES if esc[s]]
+    sens = [s for s in EXIBE if esc[s]]
     w.writerow(["Dia"] + [f"{NOME[s]} (kWh/m²)" for s in sens] + ["Leituras"])
     for d in r["dias"]:
         w.writerow([f"{d['dia'][8:10]}/{d['dia'][5:7]}/{d['dia'][:4]}"] + [_n(d[s]) for s in sens] + [d["leituras"]])

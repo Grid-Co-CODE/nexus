@@ -236,8 +236,17 @@ leitura); a conta em `nexus/performance/satelite_consulta.py`, a rota `consulta.
   "desde" sai como "satélite", nunca como ETM.
 - **Na frente**: a média por dia de cada fonte (com quantos dias ela tem) e o SARAH-3 contra o GHI da ETM nos dias com os
   dois; o gráfico (um eixo, kWh/m²/dia); o dia a dia fechado. As cores (Levi, 09/12/2026): POA (o IPOA da ETM) linha
-  sólida laranja (`--severo-cheio`), GHI da ETM linha sólida azul (`--info-cheio`), SARAH-3 e INPE tracejados vermelhos
-  (`--critico`), o do INPE com o traço mais curto para as duas não se confundirem.
+  sólida laranja (`--serie-poa`), GHI da ETM linha sólida azul (`--serie-ghi`), SARAH-3 tracejado vermelho
+  (`--serie-satelite`) e, desde 10/12/2026, INPE tracejado **amarelo pastel** (`--serie-inpe`; Levi: "o satélite do
+  SARAH-3 e do INPE estão com a mesma cor e tracejado diferente. Bota um amarelo meio pastel no INPE"). **A ordem**
+  (10/12/2026, "pôr sempre na frente do GHI"): ETM IPOA, ETM GHI, SARAH-3, INPE, nos números, na legenda e na tabela (o GHI
+  da ETM fica ao lado dos satélites, que são GHI também).
+- **A última pesquisa fica na aba do navegador** (10/12/2026, Levi: "quando eu trocar de aba e voltar para satélite, fique
+  no último carregamento que eu fiz [...] Pode ficar no cache do meu computador"): a resposta e os campos vão para o
+  `sessionStorage` (`nexus-satelite-ultima-pesquisa`); voltar à aba (ou o F5) mostra o guardado sem pedir nada ao
+  servidor, com "Última pesquisa, das HH:MM, guardada neste navegador: o Pesquisar busca de novo". Fechar a aba do
+  navegador apaga; o navegador que recusa o armazenamento abre vazio, como antes. Prova:
+  `tests/test_performance_validacao_ajustes_10_12.py`.
 - **Saída do servidor**: `satellite-api.open-meteo.com` (ou o `customer-` com a chave) e `ftp.cptec.inpe.br` (DEPLOY.md,
   seção 0) já estavam abertas: no ar em 02/12/2026, a Marialva 1 em nov/2026 veio com 30 de 30 dias nas duas fontes, iguais
   valor a valor às colunas de satélite gravadas no BD (diferença 0,000). Servidor novo sem elas: as duas saem "fora: sem
@@ -256,6 +265,18 @@ planilha de 33 MB com fórmulas. Terceira aba das ETMs (Casos | Satélite | Aná
   o buraco hachurado e a leitura fora da faixa marcada na borda com o valor lido (`curva.buracos`, `curva.fora`,
   `curva.por_problema`); sem problema, o último dia. O item do parecer que fala de um número da frente leva `kpi`, e o
   número ganha a cor do nível. As abas do detalhe são um segmentado (a barra com sublinhado é a da Validação).
+  **Qualquer dia do filtro** (10/12/2026, Levi, com 11/10 a 10/11: "quando eu vou em curva do dia só aparece o dia 10 do
+  11"): o servidor sempre mandou todos os dias (`curva.dias`); era a lista digitável que abria filtrada pelo dia que já
+  estava no campo. O `lista-sugestoes.js` abre a lista inteira, com a opção do campo marcada, quando o valor é uma opção
+  (vale para todas as telas; DESIGN.md). Junto, as setas do dia anterior e do seguinte ("Nº de N dias no filtro") e o
+  **clique numa barra do Por dia abre a Curva daquele dia** ("ao clicar nas barras já direcionar para a curva do dia").
+- **O POA na frente do GHI** (10/12/2026, Levi: "pôr sempre na frente do GHI [...] tanto nos gráficos quanto na tabela"):
+  nos campos das colunas, nos números, na legenda, nas barras, nas tabelas e no CSV (`EXIBE`/`EXIBE_SERIES` no
+  `analise.py`; o `SENS` do JS com o `j` da posição no ponto da curva, que segue [segundo, GHI, POA, POARI]).
+- **As tabelas na moldura do Nexus** (10/12/2026, "essa tabela de baixo [...] deixa ela mais estilizada pro estilo Nexus,
+  ela tá muito crua"): a caixa da `.cn-tab` (fio, canto, superfície, cabeçalho na superfície-2, hover) nas tabelas `sat-*`
+  da Satélite e da Análise (`etm_satelite.css`); a tabela curta abraçada pela caixa (`:has(>.ea-tabela-curta)`). Prova:
+  `tests/test_performance_validacao_ajustes_10_12.py`.
 - **Os formatos (09/12/2026, Levi: "Na parte de análise pega todos os formatos de UFV? até os que estão na parte de
   coletas de performance? [...] inclua no portifólio"):** lê todo arquivo de ETM que o Conversor (aba Conversor) lê: o
   datalogger e o supervisório da Apolo, o datalogger e o supervisório da Polaris, o logging SR05, o 8057 da PE II (o POA é
@@ -284,7 +305,7 @@ planilha de 33 MB com fórmulas. Terceira aba das ETMs (Casos | Satélite | Aná
      horários repetidos; o que pede atenção primeiro.
   3. **Na frente:** o parecer (frases curtas com a palavra e a cor da severidade) e a faixa baixa de números, na ordem:
      leituras no filtro, passo, buracos (e o maior), congeladas, POA abaixo do GHI, fora da faixa física e o **kWh/m²
-     médio por dia** do GHI e do POA (`quadro.somado[s].media`, a média dos dias com valor, feita no servidor).
+     médio por dia** do POA e do GHI (`quadro.somado[s].media`, a média dos dias com valor, feita no servidor).
   4. **O detalhe em abas** (`role="tablist"`, setas, Home e End; uma aberta por vez, a 1ª é **Por dia**): Por dia (o
      gráfico de barras e a tabela dos acumulados), Curva do dia, Buracos (com a nota da noite) e Resumo (as contas de
      cada coluna e "Quem é maior" lado a lado, e o que ficou fora das contas). O gráfico de aba escondida não tem

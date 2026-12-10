@@ -27,7 +27,8 @@
   <p><b>Como ler.</b> Depois de analisar, o arquivo fica numa linha no alto (Trocar o arquivo abre a entrada de novo).
     Logo abaixo, numa faixa só, o que ajusta a análise: as colunas, o passo da série, o filtro e o Baixar o resultado; os
     avisos da leitura ficam junto dela. Na frente, o parecer e os números do filtro. O detalhe fica nas abas: Por dia (o
-    somado de cada dia), Curva do dia, Buracos e Resumo (as contas de cada coluna, quem é maior, POA ou GHI, e o que
+    somado de cada dia; o clique numa barra abre a curva daquele dia), Curva do dia (qualquer dia do filtro: digite, escolha
+    na lista ou ande com as setas), Buracos e Resumo (as contas de cada coluna, quem é maior, POA ou GHI, e o que
     ficou fora das contas).</p>
   <p><b>De onde vem.</b> Do arquivo que você traz, ou do texto colado do Excel com o cabeçalho. A tela acha sozinha o
     separador, o decimal, a data (dia/mês, mês/dia ou ano primeiro) e a hora; no SCADA, que traz um sensor por linha, monta
@@ -102,8 +103,8 @@
     <div class="ea-grupo" role="group" aria-labelledby="ea-g-col">
       <span class="gc-rotulo ea-grupo-rot" id="ea-g-col">Colunas</span>
       <div class="ea-grupo-campos">
-        <label class="sat-campo ea-col"><span>GHI</span><input class="gc-campo" id="ea-c-ghi" data-col="ghi" data-lista="ea-cols-0" placeholder="sem"></label>
         <label class="sat-campo ea-col"><span>POA</span><input class="gc-campo" id="ea-c-poa" data-col="poa" data-lista="ea-cols-0" placeholder="sem"></label>
+        <label class="sat-campo ea-col"><span>GHI</span><input class="gc-campo" id="ea-c-ghi" data-col="ghi" data-lista="ea-cols-0" placeholder="sem"></label>
         <label class="sat-campo ea-col"><span>POARI</span><input class="gc-campo" id="ea-c-poari" data-col="poari" data-lista="ea-cols-0" placeholder="sem"></label>
         <p class="sat-campo ea-passo"><span>Passo da série</span><b id="ea-passo">—</b></p>
       </div>
@@ -157,7 +158,7 @@
 
   <section class="ea-painel" role="tabpanel" id="ea-p-dias" aria-labelledby="ea-aba-dias" tabindex="0">
     <figure class="sat-graf">
-      <figcaption class="sat-graf-tit"><b>Irradiação somada no dia</b> <span class="mudo">kWh/m²</span></figcaption>
+      <figcaption class="sat-graf-tit"><b>Irradiação somada no dia</b> <span class="mudo">kWh/m² · clique numa barra para ver a curva do dia</span></figcaption>
       <ul class="sat-legenda" id="ea-dias-legenda"></ul>
       <div class="sat-graf-area" id="ea-dias-graf"></div>
     </figure>
@@ -166,7 +167,14 @@
   </section>
 
   <section class="ea-painel" role="tabpanel" id="ea-p-curva" aria-labelledby="ea-aba-curva" tabindex="0" hidden>
-    <label class="sat-campo ea-dia"><span>Dia</span><input class="gc-campo" id="ea-dia" data-lista="ea-dias-0" placeholder="dd/mm/aaaa"></label>
+    {# o dia: digitável (a lista abre inteira, com o dia de agora marcado) e as setas do anterior e do seguinte (10/12/2026,
+       Levi: "quero conseguir selecionar [...] qualquer dia do período") #}
+    <div class="ea-dia-nav">
+      <button type="button" class="gc-btn gc-btn--contorno ea-dia-passo" id="ea-dia-ant" aria-label="Dia anterior" title="Dia anterior"><i class="ph ph-caret-left" aria-hidden="true"></i></button>
+      <label class="sat-campo ea-dia"><span>Dia</span><input class="gc-campo" id="ea-dia" data-lista="ea-dias-0" placeholder="dd/mm/aaaa"></label>
+      <button type="button" class="gc-btn gc-btn--contorno ea-dia-passo" id="ea-dia-prox" aria-label="Dia seguinte" title="Dia seguinte"><i class="ph ph-caret-right" aria-hidden="true"></i></button>
+      <span class="mudo ea-dia-n" id="ea-dia-n"></span>
+    </div>
     <script type="application/json" id="ea-dias-0">[]</script>
     <figure class="sat-graf">
       <figcaption class="sat-graf-tit"><b id="ea-curva-tit">Irradiação</b> <span class="mudo">W/m²</span></figcaption>

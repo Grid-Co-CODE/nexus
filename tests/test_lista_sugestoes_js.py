@@ -77,8 +77,37 @@ def test_so_a_pessoa_abre_a_lista_fora_do_clique():
     com Esc). Abrem a lista: o Tab, o toque no campo ou no rótulo, a digitação da pessoa (isTrusted) e a seta."""
     js = JS.read_text(encoding="utf-8")
     assert 'c.addEventListener("focus", function () { if (focoDaPessoa(c)) abrir(c); });' in js
-    assert 'if (campo === c) desenhar(); else if (ev.isTrusted) abrir(c);' in js
+    assert 'if (campo === c) { inteira = false; desenhar(); } else if (ev.isTrusted) abrir(c);' in js
     escolher = js[js.index("function escolher("):js.index("function desenhar(")]
     assert escolher.index("fechar();") < escolher.index('dispatchEvent(new Event("input"')
     foco = js[js.index("function focoDaPessoa("):js.index("function ligar(")]
     assert '"Tab"' in foco and "rot.control === c" in foco and "> 1000" in foco
+
+
+def ao_abrir(lista, q):
+    script = ("require(process.argv[1]); const E = globalThis.ListaSugestoes;"
+              "process.stdout.write(JSON.stringify(E.aoAbrir(JSON.parse(process.argv[2]), process.argv[3])));")
+    r = subprocess.run(["node", "-e", script, str(JS), json.dumps(lista), q], capture_output=True, text=True,
+                       encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def test_ao_abrir_com_uma_opcao_inteira_no_campo_a_lista_vem_toda():
+    """10/12/2026, Levi, na Curva do dia da Análise de ETM: "só está aparecendo o último dia. Eu quero conseguir
+    selecionar [...] qualquer dia do período". O campo vinha com o dia que a tela pôs (10/11/2026) e a lista abria filtrada
+    por ele, só com ele. Ao abrir, o valor que é uma opção inteira mostra todas, com ela marcada; digitar filtra."""
+    dias = ["11/10/2026", "12/10/2026", "09/11/2026", "10/11/2026"]
+    assert ao_abrir(dias, "10/11/2026") == {"itens": dias, "atual": 3}
+    assert ao_abrir(LISTA, "3 · usina acai") == {"itens": LISTA, "atual": 2}     # sem acento e sem caixa
+    # pedaço de texto, vazio ou o que não está na lista: o filtro de sempre, nada marcado
+    assert ao_abrir(dias, "09/1") == {"itens": ["09/11/2026"], "atual": -1}
+    assert ao_abrir(dias, "") == {"itens": dias, "atual": -1}
+    assert ao_abrir(dias, "01/01/2027") == {"itens": [], "atual": -1}
+
+
+def test_a_lista_inteira_vale_ate_a_pessoa_digitar():
+    js = JS.read_text(encoding="utf-8")
+    assert "inteira = true;\n    desenhar();" in js                # abrir
+    assert "var vez = inteira ? aoAbrir(todas, campo.value)" in js
+    assert "marcar(marcada);" in js                                   # a opção do campo vem marcada

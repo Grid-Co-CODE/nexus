@@ -56,6 +56,9 @@
   /* a irradiação nos gráficos da Validação de dados (Levi, 09/12/2026: "POA: linha sólida laranja, GHI: linha sólida azul,
      SARAH-3 tracejado vermelho, INPE tracejado vermelho"): a mesma cor na Satélite e na Análise; série, não severidade */
   --serie-ghi:#7fb8ff; --serie-poa:#ff8f3c; --serie-poari:#cd8a52; --serie-satelite:#ff5b6e;
+  /* o INPE em amarelo pastel (10/12/2026, Levi: "o satélite do SARAH-3 e do INPE estão com a mesma cor e tracejado
+     diferente. Bota um amarelo meio pastel no INPE"): o SARAH-3 segue no vermelho */
+  --serie-inpe:#f2d98a;
   --mapa-mar:#0d1526; --mapa-terra:#1c2640; --mapa-borda:rgba(255,255,255,.22); --mapa-sigla:rgba(233,238,246,.42);
   /* as camadas de calor do Mapa de risco (09/10/2026): uma rampa por camada, do menor ao maior. No escuro, o mais alto é o mais
      claro (brilha sobre o navy) e fica abaixo da luz dos pontos das usinas; um matiz por rampa (risco: âmbar a vermelho; densidade
@@ -132,7 +135,7 @@ html[data-tema="claro"]{color-scheme:light}
   --ouro:#e0ac2b; --prata:#b9c1cd; --bronze:#c47f45;
   /* séries e mapa: o mar azulado e a terra branca; a sigla do estado passa 4,5:1 também sobre a mancha de um aviso */
   --serie-sujidade:#1b64c4; --serie-vegetacao:#4a7300; --serie-nasa:#64748b; --serie-etm:#0e7490;
-  --serie-ghi:#2f74d0; --serie-poa:#e2701f; --serie-poari:#b06f36; --serie-satelite:#d33447;
+  --serie-ghi:#2f74d0; --serie-poa:#e2701f; --serie-poari:#b06f36; --serie-satelite:#d33447; --serie-inpe:#c9a42e;
   --mapa-mar:#e4ebf3; --mapa-terra:#ffffff; --mapa-borda:rgba(15,23,42,.28); --mapa-sigla:rgba(31,41,55,.8);
   /* no claro, o mais alto é o mais escuro, e fica mais claro que os pontos das usinas (que são o tom de texto do semáforo) */
   --calor-risco-1:#f3e0c6; --calor-risco-2:#efc499; --calor-risco-3:#eda570; --calor-risco-4:#eb834d; --calor-risco-5:#e55d30;
