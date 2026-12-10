@@ -62,6 +62,13 @@
 </div>
 
 {% with aba='equipamentos' %}{% include "cadastro/_metas_equip_abas.html" %}{% endwith %}
+{# a gravação por trás (10/12/2026): o que espera o banco, a falha que vai de novo sozinha e a mudança que o banco recusou #}
+{% if gravacao and gravacao.falha %}<div class="cad-aviso cad-aviso--critico" role="alert" id="eq-gravacao"><i class="ph ph-database"></i><div>
+  <strong>A gravação no banco falhou às {{ gravacao.falha.em }} ({{ gravacao.falha.erro }}).</strong> Nada se perdeu: {{ gravacao.o_que|length }} mudança(s) seguem guardadas neste Nexus e vão de novo sozinhas em {{ gravacao.falha.proxima_s }} s. A tela já as mostra.</div></div>
+{% elif gravacao and gravacao.pendente %}<div class="cad-aviso cad-aviso--info" role="status" id="eq-gravacao"><i class="ph ph-database"></i><div>
+  <strong>Gravando no banco por trás, desde {{ gravacao.desde }}:</strong> {{ gravacao.o_que[:3]|join('; ') }}{% if gravacao.o_que|length > 3 %} (e mais {{ gravacao.o_que|length - 3 }}){% endif %}. A tela já mostra; a Sala e o gêmeo pegam assim que o banco gravar.</div></div>{% endif %}
+{% for a in (gravacao.avisos if gravacao else []) %}<div class="cad-aviso cad-aviso--critico" role="alert"><i class="ph ph-x-circle"></i><div>
+  <strong>A mudança de {{ a.quando }} não foi gravada:</strong> “{{ a.o_que }}”. Motivo: {{ a.motivo }}. Confira a usina e refaça.</div></div>{% endfor %}
 {% if aviso %}<div class="cad-aviso cad-aviso--{{ aviso.tom }}" role="status"><i class="ph ph-{{ 'check-circle' if aviso.tom == 'ok' else 'x-circle' }}"></i><div>{{ aviso.texto }}</div></div>{% endif %}
 {% if erro_livro %}<div class="cad-aviso cad-aviso--{{ 'alerta' if livro_velho else 'critico' }}" role="alert"><i class="ph ph-database"></i><div>
   <strong>{{ 'Mostrando a última leitura boa da estrutura; para gravar, a leitura precisa voltar.' if livro_velho else 'Não consegui ler a estrutura no banco: nada se grava sem saber o que já está lá.' }}</strong> {{ erro_livro }}</div></div>

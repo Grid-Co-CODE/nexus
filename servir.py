@@ -67,6 +67,10 @@ if __name__ == "__main__":
     # 157 KB e até 20 s para o banco montar, a cada leitura de livro; nexus/dados/livros.py)
     from nexus.dados import livros
     livros.ligar_copia_da_listagem()
+    # a estrutura das usinas grava por trás (10/12/2026, Levi: "demorou pra caralho para carregar" ao tirar uma chave): o
+    # pedido volta na hora e um gravador leva o livro ao banco (~47 s de sync-xlsx); nexus/cadastro/estrutura_usina.py
+    from nexus.cadastro import estrutura_usina
+    estrutura_usina.ligar_gravacao_por_tras(app)
     # a fila de subida (16/11/2026): as tarefas de aquecimento do boot uma depois da outra, e a pré-carga e o pré-filtro só
     # depois dela; ligada ANTES dos instalar_*, que abrem essas tarefas (nexus/casca/subida.py)
     from nexus.casca import subida

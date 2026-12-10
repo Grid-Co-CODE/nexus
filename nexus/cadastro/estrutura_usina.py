@@ -57,12 +57,15 @@ import copy
 import hashlib
 import json
 import logging
+import os
 import re
+import tempfile
 import threading
 import time
 import unicodedata
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from ..dados import dominios as DOM
 from ..dados import equipamento as EQ
@@ -237,6 +240,9 @@ def _ler_banco(base: str, sessao) -> dict:
 def ler(base: str, sessao, forcar: bool = False) -> dict:
     """{"supervisorios", "cabines", "inversores", "lido_em", "erro"}: o livro, guardado por 1 minuto. Leitura que falha
     devolve a última boa com o erro (`velha`); sem nenhuma, vazio com o erro (a tela não deixa gravar sem saber o que há)."""
+    p = _pendente_para_ler()
+    if p is not None:
+        return p
     c = _CACHE.get("livro")
     if c and not forcar and time.time() - c["lido_em"] < TTL_S:
         return c
@@ -276,7 +282,12 @@ def ler_conferido(base: str, sessao) -> dict:
     - igual à da cópia: a cópia vale, conferida agora;
     - diferente, ou sem marca (o banco não deu): relê como antes.
     A marca é lida ANTES das linhas e guardada com elas: a gravação que acontecer durante a leitura (páginas de antes e
-    de depois dela) anda a marca do banco, e o pedido seguinte relê. Lida depois, ela esconderia essa leitura misturada."""
+    de depois dela) anda a marca do banco, e o pedido seguinte relê. Lida depois, ela esconderia essa leitura misturada.
+    Com uma gravação por trás na fila (10/12/2026), vale o livro com ela: é o que o banco terá, e o selo dele é o que o
+    próximo Salvar confere (`_gravar_por_tras`)."""
+    p = _pendente_para_ler()
+    if p is not None:
+        return p
     marca = _marca(base, sessao)
     c = _CACHE.get("livro")
     if marca and c and not c.get("erro") and c.get("marca") == marca:
@@ -805,30 +816,403 @@ def _gravar(mudar, cfg, base, sessao, quem_email: str = "", info: dict | None = 
     token = cfg.get("GRIDCO_SQL_TOKEN")
     if not token:
         raise Recusada("Este Nexus não tem a chave de gravação do banco (GRIDCO_SQL_TOKEN): nada foi gravado.", 503)
+    if _POR_TRAS["ligada"]:
+        return _gravar_por_tras(mudar, cfg, base, sessao, token, quem_email, info)
     with _TRAVA:
         try:
             est = _ler_banco(base, sessao)
         except Exception as ex:  # noqa: BLE001
             raise Recusada(f"Não consegui ler a estrutura no banco ({type(ex).__name__}): nada foi gravado, para não "
                            "apagar o que já está lá.", 503) from ex
-        estado = ("supervisorios", "cabines", "inversores")
-        antes = copy.deepcopy({k: est[k] for k in estado})
-        resultado = mudar(est, _agora(), _quem(cfg, quem_email))
-        visao = visao_aba(est, info) if info is not None else est["visao"]
-        visao_mudou = info is not None and not _mesma_visao(visao, est["visao"])
-        # a visão total (27/11/2026) anda junto: refeita com o mesmo `info`; sem ele, a gravada segue como está
-        total = visao_total(est, info) if info is not None else est.get("visao_total") or []
-        total_mudou = info is not None and not _mesma_visao(total, est.get("visao_total") or [])
-        if {k: est[k] for k in estado} != antes or visao_mudou or total_mudou:
-            livros.publicar(LIVRO, NOME_LIVRO, _linhas_do_livro(est, visao, total), base=base, token=token,
-                            sessao=sessao)
-            est["visao"], est["visao_total"] = visao, total
-        resultado.update(visao_linhas=len(est["visao"]), visao_mudou=visao_mudou,
-                         visao_total_linhas=len(est.get("visao_total") or []), visao_total_mudou=total_mudou)
+        resultado, mudou = _aplicar(est, mudar, _agora(), _quem(cfg, quem_email), info)
+        if mudou:
+            livros.publicar(LIVRO, NOME_LIVRO, _linhas_do_livro(est, est["visao"], est["visao_total"]), base=base,
+                            token=token, sessao=sessao)
         _CACHE["livro"] = dict(est, lido_em=time.time(), erro="")
     log.info("Estrutura das usinas: %s, por %s.", resultado.get("log", "sem mudança"),
              quem_email or "senha de administrador")
     return resultado
+
+
+def _aplicar(est: dict, mudar, agora: str, quem: str, info: dict | None) -> tuple[dict, bool]:
+    """Aplica a mudança em `est` (no lugar) e refaz a visão e a visão total com `info` (sem `info`, as gravadas seguem
+    como estão). (resultado do `mudar` com as contas da visão, mudou?): mudou = as três abas de estado ou uma das visões.
+    É o miolo das duas gravações, a na hora e a por trás (10/12/2026), e o que o gravador reaplica no livro relido."""
+    estado = ("supervisorios", "cabines", "inversores")
+    antes = copy.deepcopy({k: est[k] for k in estado})
+    resultado = mudar(est, agora, quem)
+    visao = visao_aba(est, info) if info is not None else est["visao"]
+    visao_mudou = info is not None and not _mesma_visao(visao, est["visao"])
+    # a visão total (27/11/2026) anda junto: refeita com o mesmo `info`; sem ele, a gravada segue como está
+    total = visao_total(est, info) if info is not None else est.get("visao_total") or []
+    total_mudou = info is not None and not _mesma_visao(total, est.get("visao_total") or [])
+    mudou = {k: est[k] for k in estado} != antes or visao_mudou or total_mudou
+    if mudou:
+        est["visao"], est["visao_total"] = visao, total
+    resultado.update(visao_linhas=len(est["visao"]), visao_mudou=visao_mudou,
+                     visao_total_linhas=len(est.get("visao_total") or []), visao_total_mudou=total_mudou)
+    return resultado, mudou
+
+
+# ── a gravação por trás (10/12/2026) ─────────────────────────────────────────────────────────────────────────────────
+# Levi, ao tirar a chave UNI da União 1 e 2: "demorou pra caralho para carregar" (a faixa "Gravando…" passou de 29 s).
+# Medido em 10/12/2026 com o livro de produção: do lado do Nexus, 3,5 s (reler as 5 abas 2,3 s; refazer as visões
+# 0,2 s; montar o xlsx 1,1 s). O resto é o banco montando o `sync-xlsx` das ~7.650 linhas: o Desligar carimbou
+# 13:37:44Z nas linhas e o banco marcou o livro às 13:38:31Z, 47 s depois; e o Salvar da tela grava DUAS vezes (a
+# estrutura e o "vale pelo Nexus" da usina). O padrão da casa não muda (reler, aplicar, `publicar` conferindo a
+# contagem); muda QUANDO se grava, como nas Anotações do responsável (02/12/2026, `nexus/torres/campo/CLAUDE.md`):
+# - o pedido aplica a mudança no livro de agora (o da fila, se há gravação esperando; senão, o do banco, conferido pela
+#   marca) e volta na hora. A recusa (`Recusada`) e o banco que não lê seguem no pedido: "nada foi gravado";
+# - a fila guarda o livro como ficará, as mudanças (para reaplicar) e a marca do banco em que ele se apoia, na memória
+#   e em `<NEXUS_DADOS>/estrutura_usina/pendente.json` (o reinício no meio não perde a mudança). As telas leem o livro
+#   da fila (`ler`, `ler_conferido`): o selo que o próximo Salvar confere é o dele;
+# - um gravador só. A marca do banco igual à da fila = ninguém gravou no meio: vai o livro da fila. Diferente (outra
+#   máquina gravou, ou a gravação anterior não confirmou): relê, e o livro do banco já igual ao da fila é a gravação
+#   que foi; senão reaplica as mudanças em ordem no livro relido, e a que ele recusa vira aviso na tela. Depois de um
+#   reinício a fila não tem as mudanças (só o livro): sem a marca igual, ela não grava por cima, e vira aviso;
+# - erro de banco: nada sai da fila; nova tentativa depois de 10 s, 30 s, 2 min e, daí em diante, 10 min. A tela diz.
+# Só o `servir.py` liga (`ligar_gravacao_por_tras`): os testes e quem não liga gravam na hora, como antes.
+ESPERAS_S = (10, 30, 120, 600)
+TEXTO_POR_TRAS = "O banco grava por trás, em cerca de 1 minuto; a tela já mostra a mudança."
+MAX_AVISOS = 10
+AVISO_VALE_H = 24
+_POR_TRAS = {"ligada": False, "app": None}
+# est: o livro como ficará; marca: a do banco em que ele se apoia; mudancas: [{o_que, agora, fn, quem, info}] (fn None =
+# veio do disco, sem como reaplicar); versao: anda a cada mudança (o gravador sabe se chegou outra no meio); tentou: a
+# marca que a nossa tentativa que falhou deixou no banco (a volta seguinte grava por cima dela, `_gravar_a_fila`)
+_FILA: dict = {"est": None, "marca": None, "mudancas": [], "versao": 0, "falha": None, "avisos": [], "rodando": False,
+               "tentou": None}
+# as costuras dos testes (o padrão das Anotações): o disparo do gravador e a espera da nova tentativa
+_esperar = time.sleep
+
+
+def _disparar(fn, nome: str) -> None:
+    threading.Thread(target=fn, daemon=True, name=f"nexus-estrutura-{nome}").start()
+
+
+def ligar_gravacao_por_tras(app) -> None:
+    """O `servir.py` liga. A fila do disco volta (o reinício no meio não perde a mudança) e o gravador recomeça."""
+    _POR_TRAS.update(ligada=True, app=app)
+    with _TRAVA:
+        _carregar_fila()
+    _acordar()
+
+
+def desligar_gravacao_por_tras() -> None:
+    """Os testes: volta a gravar na hora, e a fila sai da memória (o disco fica, como num reinício)."""
+    _POR_TRAS.update(ligada=False, app=None)
+    with _TRAVA:
+        _FILA.update(est=None, marca=None, mudancas=[], falha=None, avisos=[], rodando=False, tentou=None)
+
+
+def _arquivo_da_fila() -> Path | None:
+    """`<NEXUS_DADOS>/estrutura_usina/pendente.json`, pela configuração do app que ligou (a do pedido pode ser uma cópia
+    sem a pasta: a da virada em fundo); o teste sem pasta própria = None (só a memória, nunca a pasta de verdade)."""
+    from .ligacoes import pasta_dados
+    app = _POR_TRAS["app"]
+    if app is None:
+        return None
+    try:
+        return pasta_dados(app.config) / "estrutura_usina" / "pendente.json"
+    except RuntimeError:
+        return None
+
+
+def _gravar_disco() -> None:
+    """A fila inteira ou nada (rascunho na mesma pasta + `os.replace`, com folga para o Windows, que recusa a troca
+    enquanto o antivírus está com o arquivo aberto); sem nada esperando e sem aviso, o arquivo sai. Chamar com a trava.
+    Vai o livro (só IDs, nomes de equipamento e o código de quem mudou: o que o banco de leitura aberta já tem) e o que
+    cada mudança fez; as funções que reaplicam não vão (o reinício só grava o livro com a marca igual)."""
+    arq = _arquivo_da_fila()
+    if arq is None:
+        return
+    if _FILA["est"] is None and not _FILA["avisos"]:
+        with contextlib.suppress(FileNotFoundError):
+            arq.unlink()
+        return
+    est = _FILA["est"]
+    corpo = {"marca": _FILA["marca"], "tentou": _FILA["tentou"], "avisos": _FILA["avisos"],
+             "mudancas": [{"o_que": m["o_que"], "agora": m["agora"]} for m in _FILA["mudancas"]],
+             "est": None if est is None else {k: est.get(k) or [] for k in _PARTES}}
+    arq.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=f".{arq.name}.", suffix=".tmp", dir=str(arq.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(corpo, f, ensure_ascii=False, default=str)
+            f.flush()
+            os.fsync(f.fileno())
+        for tentativa in range(5):
+            try:
+                os.replace(tmp, arq)
+                break
+            except PermissionError:
+                if tentativa == 4:
+                    raise
+                time.sleep(0.05)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+
+
+def _carregar_fila() -> None:
+    """A fila do disco para a memória (no `ligar`). O arquivo que não abre fica ao lado (`.ilegivel`) e a fila começa
+    vazia: sem isso, a próxima mudança gravaria por cima dele. Chamar com a trava."""
+    arq = _arquivo_da_fila()
+    if arq is None or not arq.exists():
+        return
+    try:
+        d = json.loads(arq.read_text(encoding="utf-8"))
+        est = d.get("est")
+        if est is not None:
+            est = {k: list(est.get(k) or []) for k in _PARTES}
+        _FILA.update(est=est, marca=d.get("marca"), tentou=d.get("tentou") if est is not None else None,
+                     versao=_FILA["versao"] + 1,
+                     mudancas=[{"o_que": str(m.get("o_que") or ""), "agora": str(m.get("agora") or ""), "fn": None,
+                                "quem": "", "info": None} for m in d.get("mudancas") or [] if isinstance(m, dict)]
+                     if est is not None else [],
+                     avisos=[a for a in d.get("avisos") or [] if isinstance(a, dict)])
+    except (OSError, ValueError, AttributeError, TypeError):
+        log.exception("Estrutura das usinas: a fila em disco não abriu; guardada em %s.ilegivel", arq)
+        with contextlib.suppress(OSError):
+            os.replace(arq, arq.with_name(arq.name + ".ilegivel"))
+
+
+_PARTES = ("supervisorios", "cabines", "inversores", "visao", "visao_total")
+
+
+def _copia(est: dict) -> dict:
+    """Uma cópia que o `mudar` pode mexer: as três abas de estado inteiras; as visões só a lista (são refeitas, nunca
+    mexidas linha a linha)."""
+    return {"supervisorios": copy.deepcopy(est["supervisorios"]), "cabines": copy.deepcopy(est["cabines"]),
+            "inversores": copy.deepcopy(est["inversores"]), "visao": list(est.get("visao") or []),
+            "visao_total": list(est.get("visao_total") or [])}
+
+
+def _pendente_para_ler():
+    """O livro da fila, como o banco terá (`ler` e `ler_conferido`), ou None sem gravação esperando."""
+    est = _FILA["est"]
+    if est is None:
+        return None
+    return dict(est, lido_em=time.time(), erro="", pendente=True)
+
+
+def _base_para_mudar(base: str, sessao) -> tuple[dict, str | None]:
+    """(livro para o `mudar`, marca do banco em que ele se apoia): o da fila; sem fila, o do banco, pela cópia quando a
+    marca diz que ele não mudou (`ler_conferido`), senão relido. Banco que não lê = `Recusada` 503. Chamar com a trava."""
+    if _FILA["est"] is not None:
+        return _copia(_FILA["est"]), _FILA["marca"]
+    marca = _marca(base, sessao)
+    c = _CACHE.get("livro")
+    if not (marca and c and not c.get("erro") and c.get("marca") == marca):
+        try:
+            c = dict(_ler_banco(base, sessao), lido_em=time.time(), erro="", marca=marca)
+        except Exception as ex:  # noqa: BLE001
+            raise Recusada(f"Não consegui ler a estrutura no banco ({type(ex).__name__}): nada foi gravado, para não "
+                           "apagar o que já está lá.", 503) from ex
+        _CACHE["livro"] = c
+    return _copia(c), marca
+
+
+def _gravar_por_tras(mudar, cfg, base, sessao, token, quem_email, info) -> dict:
+    """O `_gravar` com a gravação por trás: aplica no livro de agora, põe na fila (memória e disco) e volta. O disco que
+    falha desfaz a mudança na memória e sobe: o pedido diz que não gravou (nada entra calado)."""
+    with _TRAVA:
+        est, marca = _base_para_mudar(base, sessao)
+        agora, quem = _agora(), _quem(cfg, quem_email)
+        resultado, mudou = _aplicar(est, mudar, agora, quem, info)
+        if mudou:
+            antes = {k: _FILA[k] for k in ("est", "marca", "mudancas", "versao")}
+            _FILA.update(est=est, marca=marca, versao=_FILA["versao"] + 1,
+                         mudancas=_FILA["mudancas"] + [{"o_que": resultado.get("log") or "mudança na estrutura",
+                                                        "agora": agora, "fn": mudar, "quem": quem, "info": info}])
+            try:
+                _gravar_disco()
+            except Exception:
+                _FILA.update(antes)
+                raise
+        resultado["por_tras"] = _FILA["est"] is not None
+    log.info("Estrutura das usinas: %s, por %s (gravação por trás).", resultado.get("log", "sem mudança"),
+             quem_email or "senha de administrador")
+    if mudou:
+        _acordar()
+    return resultado
+
+
+def _acordar() -> None:
+    """Põe o gravador de pé, se há o que gravar e nenhum rodando (um por vez: o que roda pega as novas na volta seguinte).
+    Fora da trava: nos testes, o disparo roda o gravador na hora."""
+    with _TRAVA:
+        if _FILA["rodando"] or _FILA["est"] is None or _POR_TRAS["app"] is None:
+            return
+        _FILA["rodando"] = True
+    try:
+        _disparar(_gravador, "gravador")
+    except Exception:           # noqa: BLE001 — a thread não subiu: sem isto o gravador ficaria "rodando" para sempre
+        log.exception("Estrutura das usinas: o gravador não subiu")
+        with _TRAVA:
+            _FILA["rodando"] = False
+
+
+def _mesmas_tabelas(a: dict, b: dict) -> bool:
+    """Os dois livros dão as mesmas abas, célula a célula, pelo valor (`livros._valor`: o banco devolve número como texto,
+    inteiro como real)."""
+    ta = _linhas_do_livro(a, a.get("visao") or [], a.get("visao_total") or [])
+    tb = _linhas_do_livro(b, b.get("visao") or [], b.get("visao_total") or [])
+    for aba, (cab, linhas) in ta.items():
+        cab_b, linhas_b = tb[aba]
+        if list(cab) != list(cab_b) or len(linhas) != len(linhas_b):
+            return False
+        for x, y in zip(linhas, linhas_b):
+            if len(x) != len(y) or any(livros._valor(p) != livros._valor(q) for p, q in zip(x, y)):
+                return False
+    return True
+
+
+def _reaplicar(base_est: dict, mudancas: list) -> tuple[dict, list, list]:
+    """As `mudancas` em ordem numa cópia de `base_est`: (livro, aceitas, [(mudança, motivo)] recusadas). A que veio do
+    disco (sem a função) não se reaplica: é recusada com o motivo."""
+    est, aceitas, recusadas = _copia(base_est), [], []
+    for m in mudancas:
+        if m["fn"] is None:
+            recusadas.append((m, "o Nexus reiniciou antes de gravar e, no meio, o livro mudou no banco"))
+            continue
+        try:
+            _aplicar(est, m["fn"], m["agora"], m["quem"], m["info"])
+        except Recusada as ex:
+            recusadas.append((m, str(ex).replace(" Nada foi gravado.", "").replace(": nada foi gravado.", "")
+                              .rstrip(". ")))
+            continue
+        aceitas.append(m)
+    return est, aceitas, recusadas
+
+
+def _gravar_a_fila(cfg, est: dict, marca, tentou) -> tuple[str, dict, str | None]:
+    """Uma volta do gravador, fora da trava: (o que houve, livro, marca do banco). Sobe no erro de banco.
+    - "gravou": o livro da fila foi ao banco (a marca dele era a da fila: ninguém gravou no meio; ou era a que a NOSSA
+      tentativa anterior deixou, a gravação pela metade, e a da fila vai por cima dela);
+    - "ja": o banco relido já é o livro da fila (a tentativa anterior foi, e a conferência não voltou);
+    - "rebase": outra máquina gravou no meio: o livro relido volta, para o gravador reaplicar as mudanças nele."""
+    from ..dados.conexao import banco
+    base, sessao = banco()
+    token = cfg.get("GRIDCO_SQL_TOKEN")
+    if not token:
+        raise RuntimeError("este Nexus não tem a chave de gravação do banco (GRIDCO_SQL_TOKEN)")
+    agora = _marca(base, sessao)
+    if agora != marca:
+        fresco = _ler_banco(base, sessao)
+        if _mesmas_tabelas(fresco, est):
+            return "ja", fresco, agora
+        if agora is None or agora != tentou:
+            return "rebase", fresco, agora
+    try:
+        livros.publicar(LIVRO, NOME_LIVRO, _linhas_do_livro(est, est["visao"], est["visao_total"]), base=base,
+                        token=token, sessao=sessao)
+    except Exception:
+        # a marca que a tentativa deixou: na volta seguinte, o banco com ela é a NOSSA gravação pela metade (o
+        # `sync-xlsx` que trocou parte das abas, a contagem que não bateu), não outra máquina; relê-lo e reaplicar
+        # nele perderia o que a metade apagou (provado com o banco falso que perde linhas)
+        t = _marca(base, sessao)
+        with _TRAVA:
+            _FILA["tentou"] = t
+        raise
+    return "gravou", est, _marca(base, sessao)
+
+
+def _aviso_de(m: dict, motivo: str) -> dict:
+    return {"o_que": m["o_que"], "agora": m["agora"], "motivo": motivo, "em": _agora()}
+
+
+def _gravador() -> None:
+    """O gravador por trás: enquanto há fila, leva o livro dela ao banco (`_gravar_a_fila`). Foi (ou já estava): sai da
+    fila o que foi, a mudança que chegou no meio fica por cima, e a cópia é o livro gravado com a marca nova. Outra
+    máquina gravou no meio: a fila passa a se apoiar no livro relido, com as mudanças reaplicadas nele (a recusada vira
+    aviso), e a volta seguinte grava. Erro de banco: nada sai, nova tentativa depois de `ESPERAS_S`, e a tela diz."""
+    app = _POR_TRAS["app"]
+    falhas, parou_certo = 0, False
+    try:
+        while True:
+            with _TRAVA:
+                if _FILA["est"] is None or app is None:
+                    _FILA["rodando"] = False
+                    parou_certo = True
+                    return
+                versao, est, marca, tentou = _FILA["versao"], _FILA["est"], _FILA["marca"], _FILA["tentou"]
+                n = len(_FILA["mudancas"])
+            try:
+                with app.app_context():
+                    como, livro, nova = _gravar_a_fila(app.config, est, marca, tentou)
+            except Exception as ex:  # noqa: BLE001 — o banco fora: a fila espera, nada se perde
+                espera = ESPERAS_S[min(falhas, len(ESPERAS_S) - 1)]
+                falhas += 1
+                with _TRAVA:
+                    _FILA["falha"] = {"erro": f"{type(ex).__name__}: {str(ex)[:160]}", "em": _agora(),
+                                      "tentativas": falhas, "proxima_s": espera}
+                    _gravar_disco_sem_subir()
+                log.warning("Estrutura das usinas: a gravação por trás falhou (%s); nova tentativa em %d s",
+                            type(ex).__name__, espera, exc_info=True)
+                _esperar(espera)
+                continue
+            falhas = 0
+            with _TRAVA:
+                avisos = []
+                if como == "rebase":
+                    est2, aceitas, recusadas = _reaplicar(livro, _FILA["mudancas"])
+                    avisos = [_aviso_de(m, motivo) for m, motivo in recusadas]
+                    if not aceitas or _mesmas_tabelas(livro, est2):
+                        _FILA.update(est=None, marca=None, mudancas=[], falha=None, tentou=None)
+                        _CACHE["livro"] = dict(livro, lido_em=time.time(), erro="", marca=nova)
+                    else:
+                        _FILA.update(est=est2, marca=nova, mudancas=aceitas, versao=_FILA["versao"] + 1, falha=None,
+                                     tentou=None)
+                elif _FILA["versao"] == versao:
+                    _FILA.update(est=None, marca=None, mudancas=[], falha=None, tentou=None)
+                    _CACHE["livro"] = dict(livro, lido_em=time.time(), erro="", marca=nova)
+                else:
+                    # a mudança que chegou no meio foi aplicada por cima do livro que acabou de ir: segue como está
+                    _FILA.update(marca=nova, mudancas=_FILA["mudancas"][n:], falha=None, tentou=None)
+                for a in avisos:
+                    log.warning("Estrutura das usinas: a mudança “%s” (%s) não foi gravada: %s", a["o_que"],
+                                a["agora"], a["motivo"])
+                _FILA["avisos"] = (avisos + _FILA["avisos"])[:MAX_AVISOS]
+                _gravar_disco_sem_subir()
+    finally:
+        if not parou_certo:
+            with _TRAVA:
+                _FILA["rodando"] = False
+
+
+def _gravar_disco_sem_subir() -> None:
+    """O disco no gravador: a falha só vai ao log (o banco já tem, ou a memória segue com a fila). Chamar com a trava."""
+    try:
+        _gravar_disco()
+    except Exception:   # noqa: BLE001
+        log.warning("Estrutura das usinas: a fila em disco não foi regravada", exc_info=True)
+
+
+_BRT = timezone(timedelta(hours=-3))
+
+
+def _hora_brt(iso: str) -> str:
+    try:
+        return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).astimezone(_BRT).strftime("%d/%m às %H:%M")
+    except ValueError:
+        return ""
+
+
+def estado_da_gravacao() -> dict:
+    """O que a tela diz da gravação por trás: {pendente, desde, o_que (as mudanças esperando, das mais novas), falha
+    ({erro, em, proxima_s}), avisos (as mudanças que o banco de agora recusou, das últimas AVISO_VALE_H horas)}."""
+    with _TRAVA:
+        mud = list(_FILA["mudancas"])
+        pendente = _FILA["est"] is not None
+        falha = dict(_FILA["falha"]) if _FILA["falha"] else None
+        avisos = list(_FILA["avisos"])
+    corte = (datetime.now(timezone.utc) - timedelta(hours=AVISO_VALE_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return {"pendente": pendente, "desde": _hora_brt(mud[0]["agora"]) if pendente and mud else "",
+            "o_que": [m["o_que"] for m in reversed(mud)],
+            "falha": dict(falha, em=_hora_brt(falha["em"])) if falha else None,
+            "avisos": [dict(a, quando=_hora_brt(a["agora"])) for a in avisos if str(a.get("em") or "") >= corte]}
 
 
 def _proximo(itens, chave_id) -> int:

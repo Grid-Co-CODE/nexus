@@ -533,6 +533,41 @@ Essa é a regra."
   (o `_tela` do cadastro, que segue valendo nas outras telas da Base). Portão por setor desligado não abre para quem não é
   administrador. A ficha do Registro mestre e o "De-para completo" da plataforma seguem só do administrador (o link da
   ficha some para os outros).
+- **Gravar volta na hora; o banco grava por trás (10/12/2026).** Caso: o Levi tirou a chave UNI da União 1 e 2 e a faixa
+  "Gravando…" passou de 29 s ("demorou pra caralho para carregar"). Medido com o livro de produção: o Nexus gasta 3,5 s
+  (reler as 5 abas 2,3 s, refazer as visões 0,2 s, montar o xlsx 1,1 s); o resto é o banco montando o `sync-xlsx` das
+  ~7.650 linhas (o Desligar carimbou 13:37:44Z nas linhas, o livro ficou marcado às 13:38:31Z: 47 s). E o Salvar gravava
+  DUAS vezes (a estrutura e o "vale pelo Nexus" da usina). O padrão (reler, aplicar, `publicar` conferindo a contagem) não
+  mudou; mudou QUANDO, como nas Anotações do responsável (`nexus/torres/campo/CLAUDE.md`, "Salvar na hora"). Tudo em
+  `estrutura_usina.py`, seção "a gravação por trás"; só o `servir.py` liga (`ligar_gravacao_por_tras`): os testes e
+  quem não liga gravam na hora, como antes (`_gravar` igual ao de sempre).
+  - **O pedido** (todo `_gravar`: Ligar/Desligar chave, Salvar, Ligar pela aba, a virada, o modo de-para) aplica a mudança
+    no livro de agora (o da fila, se há gravação esperando; senão o do banco, pela cópia quando a marca do livro não
+    mudou) e volta. A `Recusada` e o banco que não lê seguem no pedido ("nada foi gravado"). A resposta diz
+    `TEXTO_POR_TRAS`; o resultado leva `por_tras`.
+  - **A fila**: o livro como ficará, as mudanças (com a função, para reaplicar) e a marca do banco em que ele se apoia; na
+    memória e em `<NEXUS_DADOS>/estrutura_usina/pendente.json` (rascunho + `os.replace`; o disco que falha desfaz e o
+    pedido diz que não gravou; o que não abre vira `.ilegivel`). O `ler` e o `ler_conferido` devolvem o livro da fila
+    (`pendente`): a tela, o estado do modo de-para e o selo do próximo Salvar já são os novos, e o `gravando` não fica
+    preso (a trava só dura a aplicação).
+  - **O gravador** (um por vez, a thread `nexus-estrutura-gravador`): marca do banco igual à da fila = ninguém gravou no
+    meio, vai o livro da fila. Diferente: relê; igual ao da fila = a tentativa anterior foi e a conferência não voltou
+    (não grava de novo); diferente e com a marca que a NOSSA tentativa que falhou deixou (`tentou`) = a gravação pela
+    metade, e o livro da fila vai por cima (reler e reaplicar nela perderia o que a metade apagou: provado com o banco falso
+    que perde linhas); senão, outra máquina gravou: a fila passa a se apoiar no livro relido, com as mudanças reaplicadas
+    em ordem, e a que ele recusa vira aviso. Depois de um reinício a fila tem só o livro (sem as funções): grava com a
+    marca igual; com o banco mudado, não grava por cima e vira aviso. A mudança que chega enquanto o banco grava fica por
+    cima e vai na volta seguinte; as que chegam juntas vão num `sync-xlsx` só.
+  - **Erro de banco**: nada sai da fila; nova tentativa em 10 s, 30 s, 2 min e, daí em diante, 10 min (`ESPERAS_S`).
+  - **A tela** (`estado_da_gravacao`, no alto da página): "Gravando no banco por trás, desde HH:MM: <o que>" (info); "A
+    gravação no banco falhou às HH:MM (<erro>). Nada se perdeu..." (crítico); e a mudança que o banco recusou, por 24 h
+    (`AVISO_VALE_H`), com o motivo. Nada some calado.
+  - **O que segue igual**: a plataforma, o gêmeo e o coletor leem o banco; pegam a mudança quando o gravador termina
+    (cerca de 1 min), não quando a tela volta. A corrida entre a nossa gravação e a marca relida logo depois (frações de
+    segundo) é a mesma de sempre. Prova: `tests/test_base_estrutura_grava_por_tras_10_12.py` (16 testes; 6 mutações
+    pegas: sem o rebase, sem o "já estava", sem a nossa metade, a leitura sem a fila, a base sem a fila, sem o disco).
+    Medido no cliente de teste com o `publicar` dublado em 47 s: o POST do Desligar de 47.040 ms para 18 ms (no ar, mais
+    a marca do livro, 0,6 a 2,3 s, e a releitura quando a cópia está velha).
 - **"Conferir no Nexus": as usinas que diferem da aba antiga, POR TEMA, com o lugar de cada valor e quem corrige
   (28/11/2026; refeito em 30/11/2026)**. Desde 29/11/2026 (`ac774ec` na plataforma) a Sala, o tempo real e o gêmeo leem
   o cadastro SÓ do Nexus (a visão total); a aba Equipamentos do BD_Performance ("aba antiga" na tela) é reserva, só vale se
@@ -1042,7 +1077,8 @@ de entender para você, quando eu for fazer não vou entender nada".
     `gravando` (2ª revisão final, 21/10/2026) = há um salvar do de-para em curso neste processo (da chegada do pedido à
     resposta, `estrutura_usina.em_curso`) ou a trava do livro ocupada: no estouro de 180 s e no 502/504 do proxy o pedido
     abandonado continua aqui (o waitress serve em threads), e o estado relido na hora devolvia o selo de antes (provado com
-    o `livros.publicar` segurado). A tela espera o `gravando` cair antes de concluir "está como antes".
+    o `livros.publicar` segurado). A tela espera o `gravando` cair antes de concluir "está como antes". Com a gravação por
+    trás (10/12/2026) o estado já é o livro da fila (o selo novo) e a trava só dura a aplicação: o `gravando` cai na hora.
   - `POST /t/base/equipamentos/depara/salvar` `{itens: [{usina_supervisorio, usina_id, selo, inversores:
     [{equipamento_supervisorio, nome, strings, cabine_codigo_fracttal, codigo_fracttal, conferido}]}]}` (o `nome` é o
     do cadastro: a tela passou a mandar na 2ª revisão de 20/10) → `{ok, usinas (o estado novo, como o GET), kwp:

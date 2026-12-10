@@ -445,6 +445,7 @@ def contexto(srv, cfg, args) -> dict:
             "filtros": FILTROS, "chips": chips, "dp": dp, "nome_usina": nome_usina,
             "clientes_escolhidos": cli_escolhidos, "clientes": clientes,
             "painel": painel, "aviso": aviso, "erro_livro": est.get("erro") or "", "livro_velho": est.get("velha", False),
+            "gravacao": E.estado_da_gravacao(),
             "erro_aba": aba.get("erro") or "", "aba_lida_em": _hora(aba.get("lido_em")), "fr_lido": fr_lido,
             "sem_token": not cfg.get("GRIDCO_SQL_TOKEN"), "pode_gravar": pode_gravar,
             "fr_nomes": sorted(fr_nomes, key=E.norm) if aberta else [],
@@ -981,6 +982,8 @@ def _chave(srv):
                         if r["nova_principal"] else ""))
         else:
             return _responder(False, "Ação desconhecida: nada foi gravado.", 400, uid)
+        if r.get("por_tras"):
+            texto += " " + E.TEXTO_POR_TRAS
     except E.Recusada as ex:
         return _responder(False, str(ex), 409, uid, "passo-chave")
     except Exception as ex:      # noqa: BLE001 — a gravação ou a conferência falhou: a tela diz, nada some calado
@@ -1052,7 +1055,12 @@ def _salvar(srv):
         return jsonify(ok=False, erro=f"A gravação no banco falhou ({type(ex).__name__}). Recarregue a página: se a "
                                       "estrutura não mudou, tente de novo."), 500
     n = r["mudancas"]
-    aviso = "Nada mudou: a estrutura já estava assim." if not n else f"Salvo: {n} mudança{'s' if n > 1 else ''} gravada{'s' if n > 1 else ''} no banco."
+    if not n:
+        aviso = "Nada mudou: a estrutura já estava assim."
+    elif r.get("por_tras"):
+        aviso = f"Salvo: {n} mudança{'s' if n > 1 else ''}. {E.TEXTO_POR_TRAS}"
+    else:
+        aviso = f"Salvo: {n} mudança{'s' if n > 1 else ''} gravada{'s' if n > 1 else ''} no banco."
     aba = E.aba_equipamentos(base, sessao)
     chaves_aba = None if aba.get("erro") else aba["chaves"]
     # o Salvar passa a valer na Sala sozinho quando a usina pode (24/11/2026, o Nexus como fonte única: sem a marca
@@ -1070,7 +1078,8 @@ def _salvar(srv):
     # se salva aqui vale na Sala de qualquer jeito. O "ainda vale pela aba" deixou de ser verdade (07/12/2026, o Levi o
     # viu na Boa Esperança do Sul); a diferença com a aba antiga é só para conferir, no "Conferir no Nexus"
     if usina["supervisorios"]:
-        aviso += " Vale na Sala de controle, no tempo real e no gêmeo: a plataforma pega no próximo minuto."
+        aviso += (" Vale na Sala de controle, no tempo real e no gêmeo: a plataforma pega "
+                  + ("assim que o banco gravar." if r.get("por_tras") else "no próximo minuto."))
         if pendentes:
             aviso += " Difere da aba antiga em: " + "; ".join(pendentes[:3]) + " (confira em Conferir no Nexus)."
     cmp = E.comparar_usina(usina, info.get(uid), chaves_aba) if chaves_aba is not None else {}
