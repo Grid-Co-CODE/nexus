@@ -27,7 +27,12 @@
      de Equipamentos". A fonte (a conta oem@ da API PV) manda "UG1 INVERSOR01", mas sem a usina no cadastro da plataforma
      não há a quem ligar, e a coluna virava "fora do cadastro da plataforma", sem escolha. Agora ela lista os nomes que a
      fonte manda e o escolhido vai ao Equipamento Supervisório do Nexus: no Salvar a usina passa a valer pelo Nexus e a
-     plataforma liga pelo nome. */
+     plataforma liga pelo nome.
+   - `sugerirPeloNumero(nexus, fonte)` (10/12/2026): a ligação que "faz sentido" pelos números do nome. Levi, na União:
+     "Adiciona mais uma coluna de na fonte [...] se fizer sentido, já linka automático. Se não fizer, a pessoa vai lá e
+     faz". "UG1 INVERSOR01" tem os números 1.1, como o "Inversor 1.1" (ou o "UNI_Inv_1.1" que ele tinha). Só vale o par
+     de mão única: o da fonte com UM inversor do Nexus de mesmos números, e esse inversor com UM da fonte. Nada grava:
+     a tela põe no rascunho, marcado como sugerido, e a pessoa confere e salva. */
 (function (raiz) {
   'use strict';
 
@@ -136,8 +141,40 @@
     return out;
   }
 
+  // os números do nome, na ordem: "UG1 INVERSOR01" e "Inversor 1.1" dão "1.1"; sem número, ""
+  function numeros(s) {
+    return (String(s == null ? '' : s).match(/\d+/g) || []).map(function (n) { return String(Number(n)); }).join('.');
+  }
+
+  // nexus = [{k, nomes: [o nome do equipamento, o nome no supervisório de hoje...]}] (os sem ligação); fonte = [{id,
+  // nome}] (os da fonte sem ligação). Devolve [{k, id}]: só os pares de mão única pelos números do nome
+  function sugerirPeloNumero(nexus, fonte) {
+    var daFonte = {}, doNexus = {};
+    (fonte || []).forEach(function (f) {
+      var n = numeros(f && f.nome);
+      if (n) (daFonte[n] = daFonte[n] || []).push(f.id);
+    });
+    (nexus || []).forEach(function (x) {
+      var vistos = {};
+      (x.nomes || []).forEach(function (nome) {
+        var n = numeros(nome);
+        if (n && !vistos[n]) { vistos[n] = true; (doNexus[n] = doNexus[n] || []).push(x.k); }
+      });
+    });
+    var porK = {}, out = [];
+    Object.keys(daFonte).forEach(function (n) {
+      if (daFonte[n].length !== 1 || !doNexus[n] || doNexus[n].length !== 1) return;
+      var k = doNexus[n][0];
+      (porK[k] = porK[k] || []).push(daFonte[n][0]);
+    });
+    // o inversor do Nexus que casou com dois da fonte (o "1.1" do nome e o "2.3" do supervisório antigo) fica sem
+    Object.keys(porK).forEach(function (k) { if (porK[k].length === 1) out.push({k: k, id: porK[k][0]}); });
+    return out;
+  }
+
   var api = {norm: norm, fontesPorChave: fontesPorChave, alvoDo: alvoDo, efetiva: efetiva, decisoes: decisoes,
-             desconsiderar: desconsiderar, nomesDaFonte: nomesDaFonte, opcoesPeloNome: opcoesPeloNome};
+             desconsiderar: desconsiderar, nomesDaFonte: nomesDaFonte, opcoesPeloNome: opcoesPeloNome,
+             numeros: numeros, sugerirPeloNumero: sugerirPeloNumero};
   raiz.EqLigacao = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

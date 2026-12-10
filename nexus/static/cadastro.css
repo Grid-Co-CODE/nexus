@@ -548,10 +548,11 @@ details.cad-dif summary{cursor:pointer;padding:9px 12px;color:var(--tinta-2);fon
 .eq-tab .gc-campo{width:100%;min-width:0;box-sizing:border-box;padding:4px 7px;font-size:12px;line-height:18px}
 .eq-tab .gc-campo[aria-invalid="true"]{border-color:var(--critico)}
 .eq-tab .gc-btn{padding:4px 9px;font-size:12px}
-.eq-tab-inv{min-width:940px}
+.eq-tab-inv{min-width:1040px}
 .eq-w-nome{min-width:116px}
 .eq-w-chave{min-width:128px}
-.eq-w-sup{min-width:150px}
+.eq-w-sup{min-width:130px}
+.eq-w-fonte{min-width:170px}
 .eq-w-cab{min-width:84px}
 .eq-w-num{width:82px}
 .eq-w-str{width:62px}
@@ -917,8 +918,8 @@ details.ace-mais>summary:focus-visible{outline:2px solid var(--foco);outline-off
 .dpx-pc-txt>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dpx-pc-txt small{font-size:11.5px;color:var(--mudo)}
 .dpx-pc--acoes{flex-wrap:wrap;gap:6px}
-.dpx-ligar-esc{width:min(340px,100%);min-width:0}
-.dpx-ligar-esc--escolhido{border-color:var(--verde-a35);color:var(--verde-texto)}
+.dpx-escolha{font-size:12px;color:var(--mudo)}
+.dpx-escolha--sim{color:var(--verde-texto)}
 .dpx-fio{position:relative;display:grid;place-items:center}
 .dpx-fio::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid var(--ok)}
 .dpx-fio i{position:relative;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;
@@ -1022,11 +1023,17 @@ details.ace-mais>summary:focus-visible{outline:2px solid var(--foco);outline-off
 .eq-ed-recolhe .ph{color:var(--mudo)}
 .eq-ed-recolhe:hover h3{color:var(--verde-texto)}
 /* o Equipamento Supervisório pela fonte: a luz da ligação e o inversor da fonte (17/11/2026) */
-.eq-w-sup .eq-liga{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.eq-w-sup .eq-liga+.eq-liga{margin-top:4px}
+/* Na fonte (10/12/2026, Levi: "faz esse farol [...] ficar ao lado da caixa de texto, na mesma linha"): o farol e a lista
+   numa linha só, a lista encolhe; o nome da fonte (chave com duas) vai na linha de cima */
+.eq-w-fonte .eq-liga{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+.eq-w-fonte .eq-liga+.eq-liga{margin-top:4px}
 .eq-liga .eqx-luz{height:10px;flex:0 0 auto}
-.eq-liga-esc{min-width:130px;flex:1 1 130px}
+.eq-liga select{flex:1 1 0;min-width:0;width:auto}
 .eq-liga-fonte{flex-basis:100%;font-size:11px}
+/* os valores dos inversores no centro, como os cabeçalhos (10/12/2026, Levi: "todas as colunas desses inversores
+   deveriam estar centralizadas, tanto o cabeçalho quanto os valores") */
+.eq-tab-inv td{text-align:center}
+.eq-tab-inv td .gc-campo{text-align:center;text-align-last:center}
 
 /* o que falta, por tema (28/11/2026, Levi: "Separe em Nome | Usinas | O QUE FALTA [...] categorize por temas"; "Tire esse
    underline e pinte de verde grid"): o nome do tema e quantas usinas; as usinas uma por linha, o nome em verde (abre a

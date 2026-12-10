@@ -122,7 +122,7 @@
      (`EqLigacao.fontesPorChave`); LIGA[fonte|id da usina na fonte] = {nome do cadastro: id da fonte ou ""}, o rascunho
      das ligações. */
   var L = window.EqLigacao;
-  var FONTES = null, NOMES = {}, LIGA = {}, COMO = {};        // COMO[id da chave]: lido, sem_leitura, nome (liga pelo nome), erro
+  var FONTES = null, NOMES = {}, LIGA = {}, COMO = {}, SUG = [], SUGERIDO = {}, SALVO = {};  // SALVO[id]: o nome no supervisório gravado   // SUG: os inversores com a ligação sugerida pelo número        // COMO[id da chave]: lido, sem_leitura, nome (liga pelo nome), erro
 
   function clonar(x) { return JSON.parse(JSON.stringify(x)); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
@@ -139,6 +139,9 @@
     D.selo = ed.selo;
     st = {chaves: clonar(ed.chaves), cabines: clonar(ed.cabines), inversores: clonar(ed.inversores)};
     base = JSON.stringify(st);
+    SUG = [];
+    SALVO = {};
+    st.inversores.forEach(function (x) { if (x.id != null) SALVO[x.id] = x.equipamento_supervisorio || ''; });
     /* a Usina Supervisório que se preenche sozinha (17/11/2026, Levi: "a usina supervisório primeiro, que se é ligado à
        fonte lá em cima na base, esse usina supervisório já deve preencher automaticamente"). Na Rio do Peixe I e II os 20
        inversores nasceram antes de a chave ser ligada pelas Fontes de dados, e ficaram sem chave: era escolher a chave
@@ -276,7 +279,8 @@
       var opChaves = function (v) { return '<option value="">sem chave</option>' + st.chaves.map(function (ch) { return '<option value="' + ch.supervisorio_id + '"' + (ch.supervisorio_id === v ? ' selected' : '') + '>' + esc(ch.chave) + '</option>'; }).join(''); };
       var opCabs = function (v) { return '<option value="">sem cabine</option>' + st.cabines.map(function (c) { return '<option value="' + esc(c.k) + '"' + (c.k === v ? ' selected' : '') + '>' + esc(c.nome) + '</option>'; }).join(''); };
       h += '<div class="cad-rolagem"><table class="cad-tabela eq-tab eq-tab-inv"><thead><tr><th>#</th><th>Usina Supervisório</th><th>Equipamento</th>' +
-        '<th title="O inversor como a fonte o manda. Com uma fonte que a plataforma liga inversor a inversor, vem dela e se escolhe na lista: o Salvar grava a ligação na plataforma, e o tempo real passa a usá-la. Sem essa fonte, digite o nome como o supervisório o escreve.">Equipamento Supervisório</th>' +
+        '<th title="O nome do inversor como o supervisório o escreve">Equipamento Supervisório</th>' +
+        '<th title="O inversor da fonte ligado a este, com o farol: verde ligado, amarelo a conferir ou salvar. Escolher na lista liga; quando os números do nome casam (UG1 INVERSOR01 e Inversor 1.1), a ligação já vem sugerida">Na fonte</th>' +
         '<th>Equipamento Parente</th><th class="num">Potência (kWp)</th><th class="num">Strings Ativas</th><th></th></tr></thead><tbody>';
       st.inversores.forEach(function (x, i) {
         var calc = kwpCalculado(x);
@@ -284,6 +288,7 @@
           '<td class="eq-w-chave"><select class="gc-campo" data-tipo="inv" data-i="' + i + '" data-campo="chave" aria-label="Usina Supervisório de ' + esc(x.nome) + '"' + ro + '>' + opChaves(x.chave) + '</select></td>' +
           '<td class="eq-w-nome">' + campo('inv', i, 'nome', x.nome, ' maxlength="120" aria-label="Equipamento ' + (i + 1) + '"') + '</td>' +
           '<td class="eq-w-sup">' + celSup(x, i) + '</td>' +
+          '<td class="eq-w-fonte">' + celFonte(x, i) + '</td>' +
           '<td class="eq-w-cab"><select class="gc-campo" data-tipo="inv" data-i="' + i + '" data-campo="cabine" aria-label="Equipamento Parente de ' + esc(x.nome) + '"' + ro + '>' + opCabs(x.cabine) + '</select></td>' +
           '<td class="eq-w-num">' + campo('inv', i, 'potencia_kwp', paraCampo(x.potencia_kwp), ' inputmode="decimal" placeholder="' + (calc != null ? '≈ ' + fmt(calc) + ' calc.' : '') + '" aria-label="kWp de ' + esc(x.nome) + '"') + '</td>' +
           '<td class="eq-w-str">' + campo('inv', i, 'strings_esperadas_qtd', x.strings_esperadas_qtd == null ? '' : x.strings_esperadas_qtd, ' inputmode="numeric" aria-label="Strings Ativas de ' + esc(x.nome) + '"') + '</td>' +
@@ -374,6 +379,17 @@
   });
   raiz.addEventListener('change', function (e) {
     var t = e.target;
+    // o nome no supervisório mexido à mão deixa de ser "sugerido"; digitado, o Na fonte da linha diz se a fonte manda
+    // esse nome (só a célula: redesenhar a tabela tiraria o foco de quem segue com o Tab)
+    if (t.getAttribute('data-campo') === 'equipamento_supervisorio' && t.getAttribute('data-tipo') === 'inv') {
+      var xi = st.inversores[+t.getAttribute('data-i')], si = SUG.indexOf(xi);
+      if (si >= 0) SUG.splice(si, 1);
+      if (t.tagName !== 'SELECT' && xi) {
+        var cel = t.closest('tr') && t.closest('tr').querySelector('.eq-w-fonte');
+        if (cel) cel.innerHTML = celFonte(xi, +t.getAttribute('data-i'));
+        return;
+      }
+    }
     if (!t.hasAttribute('data-campo') || (t.tagName !== 'SELECT' && t.type !== 'checkbox' && t.type !== 'radio')) return;
     var r = mudar(t);
     // a escolha pelo nome da fonte redesenha: as outras linhas dizem "já no Inversor 1.2"
@@ -455,40 +471,63 @@
     Object.keys(FONTES || {}).forEach(function (sid) { (FONTES[sid] || []).forEach(function (f) { if (f.chave === fk) achada = f; }); });
     return achada;
   }
+  /* Equipamento Supervisório e Na fonte (10/12/2026). Levi, na União: "tem que ligar duas coisas duas vezes [...] Adiciona
+     mais uma coluna de na fonte [...] se fizer sentido, já linka automático. Se não fizer, a pessoa vai lá e faz. E aí
+     inclui isso na parte da tabela de inversores". O Equipamento Supervisório é o nome como o supervisório o escreve
+     (sempre digitável); o Na fonte é o inversor da fonte ligado a este, com o farol na mesma linha. Escolher o da fonte
+     preenche o nome quando a ligação é pelo nome (a usina que a plataforma ainda não conhece); com a usina conhecida,
+     é a ligação dela (grava no Salvar). */
   function celSup(x, i) {
-    var fs = FONTES && x.chave != null ? (FONTES[x.chave] || []) : [];
-    var pn = !fs.length && x.chave != null ? (NOMES[x.chave] || []) : [];
-    if (pn.length) return selPeloNome(x, i, pn[0]);
-    if (!fs.length) {
-      // sem fonte que ligue inversor a inversor: digitado, como a aba (a Athon e a Axis ligam pelo nome que mandam)
-      var dica = x.chave != null && COMO[x.chave] === 'nome' ? ' title="Nesta fonte o inversor liga pelo nome que ela manda: escreva-o como ela escreve"' : '';
-      return campo('inv', i, 'equipamento_supervisorio', x.equipamento_supervisorio, ' maxlength="120" placeholder="ex.: INVERSOR01" aria-label="Equipamento Supervisório de ' + esc(x.nome) + '"' + dica);
+    var dica = x.chave != null && COMO[x.chave] === 'nome' ? ' title="Nesta fonte o inversor liga pelo nome que ela manda: escreva-o como ela escreve"' : '';
+    return campo('inv', i, 'equipamento_supervisorio', x.equipamento_supervisorio, ' maxlength="120" placeholder="ex.: INVERSOR01" aria-label="Equipamento Supervisório de ' + esc(x.nome) + '"' + dica);
+  }
+  // os nomes que uma fonte lida manda (para a escolha pelo nome), sem repetir, na ordem natural
+  function nomesDe(f) {
+    var vistos = {}, nomes = [];
+    f.linhas.forEach(function (l) { var n = String(l.rotulo || '').trim(); if (n && n !== l.id && !vistos[L.norm(n)]) { vistos[L.norm(n)] = true; nomes.push(n); } });
+    nomes.sort(function (a, b) { return a.localeCompare(b, 'pt-BR', {numeric: true}); });
+    return {fonte_nome: f.fonte_nome, nomes: nomes};
+  }
+  function celFonte(x, i) {
+    if (x.chave == null) return '<span class="mudo">sem chave</span>';
+    var fs = FONTES ? (FONTES[x.chave] || []) : [];
+    if (fs.length) {
+      return fs.map(function (f) {
+        // o inversor que a plataforma ainda não tem no cadastro dela (novo, ou de nome trocado): liga pelo nome
+        return L.alvoDo(x, f) ? selLiga(x, f, fs.length > 1) : selPeloNome(x, i, nomesDe(f), fs.length > 1);
+      }).join('');
     }
-    return fs.map(function (f) { return selLiga(x, f, fs.length > 1); }).join('');
+    var pn = NOMES[x.chave] || [];
+    if (pn.length) return selPeloNome(x, i, pn[0]);
+    var como = COMO[x.chave];
+    if (como === 'nome') return '<span class="mudo" title="Esta fonte (a Athon, a Axis) liga pelo nome que manda: o Equipamento Supervisório é a ligação">pelo nome</span>';
+    if (como === 'sem_leitura') return '<span class="mudo" title="A plataforma não tem agora a lista de inversores desta fonte (a leitura do ciclo dela)">sem a lista da fonte</span>';
+    if (como === 'erro') return '<span class="mudo">sem leitura da fonte</span>';
+    return FONTES === null ? '<span class="mudo">lendo…</span>' : '<span class="mudo">—</span>';
   }
   // a fonte manda o nome e a plataforma ainda não conhece a usina (10/12/2026, a União 1 e 2): escolhe-se o nome que a
   // fonte manda, e ele vai ao Equipamento Supervisório do Nexus (o Salvar grava; a plataforma liga pelo nome)
-  function selPeloNome(x, i, pn) {
+  function selPeloNome(x, i, pn, comNome) {
     var outros = st.inversores.filter(function (o) { return o !== x && o.chave === x.chave; });
     var ops = L.opcoesPeloNome(pn.nomes, x.equipamento_supervisorio, outros);
     var op = '<option value=""' + (x.equipamento_supervisorio ? '' : ' selected') + '>escolha o da fonte</option>' + ops.map(function (o) {
       return '<option value="' + esc(o.nome) + '"' + (o.sel ? ' selected' : '') + '>' + esc(o.nome) +
         (o.fora ? ' · não chega desta fonte' : (o.de ? ' · já no ' + o.de : '')) + '</option>';
     }).join('');
-    var fora = ops.some(function (o) { return o.fora; }), dica = fora ?
+    var sug = SUG.indexOf(x) >= 0, novo = !!x.equipamento_supervisorio && (x.id == null || L.norm(SALVO[x.id]) !== L.norm(x.equipamento_supervisorio));
+    var fora = ops.some(function (o) { return o.fora; }), dica = sug ? 'Sugerido pelos números do nome (' + x.equipamento_supervisorio + ' ↔ ' + x.nome + '): confira e salve' :
+      novo && !fora ? 'Escolhido agora: grava com o Salvar' : fora ?
       'O nome gravado não chega de ' + pn.fonte_nome + ': escolha o inversor que ela manda' :
       (x.equipamento_supervisorio ? 'Nome que ' + pn.fonte_nome + ' manda: a plataforma liga por ele quando a usina valer pelo Nexus' :
         'Escolha o inversor que ' + pn.fonte_nome + ' manda para este');
-    return '<span class="eq-liga"><i class="eqx-luz' + (fora || !x.equipamento_supervisorio ? ' eqx-luz--alerta' : '') + '" role="img" aria-label="' + esc(dica) +
-      '" title="' + esc(dica) + '"></i><select class="gc-campo" data-tipo="inv" data-i="' + i + '" data-campo="equipamento_supervisorio" aria-label="Equipamento Supervisório de ' +
-      esc(x.nome) + ' (o nome que ' + esc(pn.fonte_nome) + ' manda)"' + (podeGravar ? '' : ' disabled') + '>' + op + '</select></span>';
+    var tom = sug || novo || fora || !x.equipamento_supervisorio ? 'alerta' : 'ok';
+    return '<span class="eq-liga">' + (comNome ? '<small class="mudo eq-liga-fonte">' + esc(pn.fonte_nome) + '</small>' : '') +
+      '<i class="eqx-luz eqx-luz--' + tom + '" role="img" aria-label="' + esc(dica) +
+      '" title="' + esc(dica) + '"></i><select class="gc-campo" data-tipo="inv" data-i="' + i + '" data-campo="equipamento_supervisorio" aria-label="O inversor de ' +
+      esc(pn.fonte_nome) + ' ligado a ' + esc(x.nome) + ' (pelo nome)"' + (podeGravar ? '' : ' disabled') + '>' + op + '</select></span>';
   }
   function selLiga(x, f, comNome) {
     var a = L.alvoDo(x, f), pre = comNome ? '<small class="mudo eq-liga-fonte">' + esc(f.fonte_nome) + '</small>' : '';
-    if (!a) {
-      return '<span class="eq-liga">' + pre + '<span class="mudo" title="A plataforma lê o cadastro desta chave da aba Equipamentos, e a aba não tem “' + esc(x.nome) +
-        '”. Salve: quando a usina valer pelo Nexus, a plataforma passa a conhecê-lo, e aí ele se liga aqui.">fora do cadastro da plataforma</span></span>';
-    }
     var ef = L.efetiva(f, LIGA[f.chave]), meus = ef.porAlvo[a.nome] || [];
     var mudou = !!(LIGA[f.chave] && Object.prototype.hasOwnProperty.call(LIGA[f.chave], a.nome));
     // dois da fonte ligados a este (o substituído e o novo): nenhum vem marcado, para que escolher QUALQUER um seja a escolha
@@ -504,7 +543,7 @@
                 (l.hoje || !f.leuHoje ? '' : ' · não mandou dado hoje') + (l.substituido ? ' · substituído na fonte' : '');
       return '<option value="' + esc(l.id) + '"' + (l.id === sel ? ' selected' : '') + '>' + esc(rot) + '</option>';
     }).join('');
-    var tom = mudou ? 'alerta' : (meus.length ? 'ok' : ''), dica = mudou ? 'Escolhido agora: grava com o Salvar' :
+    var tom = mudou ? 'alerta' : (meus.length ? 'ok' : ''), dica = mudou ? (SUG.indexOf(x) >= 0 ? 'Sugerido pelos números do nome: confira e salve' : 'Escolhido agora: grava com o Salvar') :
       (meus.length ? 'Ligado na plataforma (' + f.fonte_nome + ')' : 'Sem ligação: o tempo real não sabe as esperadas deste inversor');
     var linhaSel = f.linhas.filter(function (l) { return l.id === sel; })[0];
     if (!mudou && linhaSel && !linhaSel.hoje && f.leuHoje) dica += ': o inversor da fonte não mandou dado hoje';
@@ -526,56 +565,57 @@
     NOMES = L.nomesDaFonte(e.detail || []);
     // o rascunho das ligações de uma fonte que sumiu da leitura não vale mais
     Object.keys(LIGA).forEach(function (fk) { if (!fontePorChave(fk)) delete LIGA[fk]; });
-    if (st) desenhar();
+    if (st) { sugerir(); desenhar(); }
   });
 
-  /* o "Ligar a…" dos cartões das fontes, aqui (10/12/2026). Levi: "se dá para ligar já pela janela de equipamento de
-     usina e de-para, então é melhor nem ter o abrir para a plataforma, fazer tudo pela usina e de-para [...] e o que não
-     tem, a gente adiciona". O cartão (cadastro-depara.js) não abre mais a tela da plataforma: escolhe um inversor desta
-     tabela, ou um novo, e a escolha entra no rascunho daqui, como se fosse feita na coluna Equipamento Supervisório; o
-     Salvar grava. Com a usina que a plataforma conhece (o alvo), a escolha é a ligação dela (LIGA, vai ao decidir); sem
-     ele, o nome que a fonte manda vai ao Equipamento Supervisório, e a plataforma liga por ele. */
-  function ligarDoCartao(sid, fk, linha, i) {
-    if (!st || !podeGravar) return false;
-    var x = i === 'novo' ? null : st.inversores[+i];
-    if (i !== 'novo' && !x) return false;
-    if (!x) {
-      // o que a usina não tem: um inversor novo, na cabine dos que já chegam por esta chave
-      var irmao = st.inversores.filter(function (o) { return o.chave === sid && o.cabine; }).pop();
-      var cab = irmao ? cabPorK(irmao.cabine) : (st.cabines.length === 1 ? st.cabines[0] : null);
-      x = novoInversor(cab);
-    }
-    x.chave = sid;
-    var f = fk ? fontePorChave(fk) : null, a = f ? L.alvoDo(x, f) : null;
-    if (a && linha.id) {
-      var r = LIGA[fk] = LIGA[fk] || {};
-      Object.keys(r).forEach(function (k) { if (k !== a.nome && r[k] === linha.id) delete r[k]; });
-      r[a.nome] = linha.id;
-    } else {
-      // um nome da fonte é um inversor do cadastro: quem tinha este nome nesta chave fica sem ele
-      st.inversores.forEach(function (o) {
-        if (o !== x && o.chave === sid && L.norm(o.equipamento_supervisorio) === L.norm(linha.fonte)) o.equipamento_supervisorio = '';
+  /* a ligação que "faz sentido" (10/12/2026, Levi: "se fizer sentido, já linka automático. Se não fizer, a pessoa vai lá
+     e faz"): em cada chave, os inversores sem ligação e os da fonte sem ligação casam pelos números do nome
+     (EqLigacao.sugerirPeloNumero: "UG1 INVERSOR01" e "Inversor 1.1"). O par entra no rascunho, com o farol amarelo de
+     "sugerido": nada grava sem o Salvar. Uma vez por fonte nesta página (Descartar não traz de volta). */
+  function sugerir() {
+    if (!st || !podeGravar) return;
+    var n = 0;
+    st.chaves.forEach(function (ch) {
+      var sid = ch.supervisorio_id, meus = st.inversores.filter(function (x) { return x.chave === sid; });
+      var fs = FONTES ? (FONTES[sid] || []) : [], pn = NOMES[sid] || [];
+      var lista = fs.map(function (f) { return {f: f, nomes: nomesDe(f).nomes}; })
+        .concat(pn.length ? [{f: null, nomes: pn[0].nomes, fonte_nome: pn[0].fonte_nome}] : []);
+      lista.forEach(function (it) {
+        var chaveSug = sid + '|' + (it.f ? it.f.chave : 'nome');
+        if (SUGERIDO[chaveSug]) return;
+        SUGERIDO[chaveSug] = true;
+        var f = it.f, ef = f ? L.efetiva(f, LIGA[f.chave]) : null;
+        // os do Nexus sem ligação: com o alvo, sem nenhum da fonte nele; sem o alvo, com um nome que a fonte não manda
+        var semLiga = meus.filter(function (x) {
+          var a = f ? L.alvoDo(x, f) : null;
+          if (a) return !(ef.porAlvo[a.nome] || []).length;
+          return !it.nomes.some(function (nm) { return L.norm(nm) === L.norm(x.equipamento_supervisorio); });
+        });
+        // os da fonte sem ligação: pela ligação da plataforma, ou pelo nome que nenhum do Nexus tem
+        var livres = f ? f.linhas.filter(function (l) { return !ef.porId[l.id]; }).map(function (l) { return {id: l.id, nome: l.rotulo}; })
+          : it.nomes.filter(function (nm) { return !meus.some(function (x) { return L.norm(x.equipamento_supervisorio) === L.norm(nm); }); })
+              .map(function (nm) { return {id: nm, nome: nm}; });
+        var pares = L.sugerirPeloNumero(semLiga.map(function (x, k) { return {k: String(k), nomes: [x.nome, x.equipamento_supervisorio]}; }), livres);
+        pares.forEach(function (p) {
+          var x = semLiga[+p.k], a = f ? L.alvoDo(x, f) : null;
+          if (a) {
+            (LIGA[f.chave] = LIGA[f.chave] || {})[a.nome] = p.id;
+          } else {
+            x.equipamento_supervisorio = livres.filter(function (l) { return l.id === p.id; })[0].nome;
+          }
+          if (SUG.indexOf(x) < 0) SUG.push(x);
+          n++;
+        });
       });
-      x.equipamento_supervisorio = linha.fonte;
-    }
-    desenhar();
-    avisar('“' + linha.fonte + '” ligado a ' + x.nome + ' no rascunho: o Salvar da estrutura grava.', true);
-    return true;
+    });
+    if (n) avisar(n + (n === 1 ? ' inversor ligado' : ' inversores ligados') + ' pelos números do nome (ex.: UG1 INVERSOR01 com o Inversor 1.1): o farol amarelo na coluna Na fonte. Confira e salve.', 'alerta');
   }
+
+  /* o cartão de cada fonte (cadastro-depara.js) diz, na linha sem par, o inversor que esta tabela já escolheu para ela
+     ("→ Inversor 1.1 · falta Salvar"). Desde 10/12/2026 o cartão não liga nada: liga-se aqui, na coluna Na fonte (Levi:
+     "inclui isso na parte da tabela de inversores [...] do jeito que tá, ficou meio redundante"). */
   window.__eqTabela = {
     viva: viva,
-    pode: function () { return !!st && podeGravar; },
-    // os inversores desta usina para o cartão escolher, com o que cada um tem agora (no rascunho)
-    opcoes: function () {
-      if (!st) return [];
-      return st.inversores.map(function (x, i) {
-        var ch = x.chave != null ? st.chaves.filter(function (c) { return c.supervisorio_id === x.chave; })[0] : null;
-        return {i: i, nome: x.nome || 'inversor ' + (i + 1), hoje: x.equipamento_supervisorio || '', chave: ch ? ch.chave : '', sid: x.chave};
-      });
-    },
-    ligar: ligarDoCartao,
-    // o inversor desta usina que já leva este da fonte, no rascunho: {nome, salvo}. Com o alvo da plataforma, pela
-    // ligação escolhida (LIGA, ainda não gravada); sem ele, pelo nome no supervisório nesta chave
     quem: function (sid, nome, fk, id) {
       if (!st) return null;
       var r = fk && LIGA[fk], f = r ? fontePorChave(fk) : null, x = null;

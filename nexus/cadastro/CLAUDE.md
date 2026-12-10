@@ -538,7 +538,7 @@ Essa é a regra."
   fazer tudo pela tela de Equipamentos". O `desligar_supervisorio` limpa o Equipamento Supervisório dos inversores que
   ficam sem chave (o "UNI_Inv_1.1" era o nome da fonte desligada). E a fonte que liga por inversor e manda o NOME
   numa usina que a plataforma ainda não conhece (sem alvo: a chave nova, ainda com a aba) deixou de ser "fora do
-  cadastro da plataforma": a coluna lista os nomes da fonte (`EqLigacao.nomesDaFonte`, `opcoesPeloNome`, com o nome
+  cadastro da plataforma": a coluna Na fonte lista os nomes da fonte (`EqLigacao.nomesDaFonte`, `opcoesPeloNome`, com o nome
   gravado que não chega dela e "já no Inversor 1.2"), e o escolhido vai ao Equipamento Supervisório do Nexus pelo
   Salvar; com a usina valendo pelo Nexus, a plataforma liga pelo nome. Prova:
   `tests/test_base_equipamentos_uniao_pelo_nome_10_12.py`.
@@ -780,12 +780,13 @@ Levi, com as fotos da Rio do Peixe I e II, pediu sete coisas, e cada uma virou u
      valia por dois motivos, medidos no dado real: a chave não estava no lugar da aba (a plataforma lia a aba), e na API
      PV pelo id, na conta oem@ e no scadaGridco a plataforma liga o inversor da fonte ao do cadastro pelo livro DELA
      (`nexus_depara`, id da fonte → nome do cadastro), nunca pelo Equipamento Supervisório. Hoje:
-     - a coluna "Na fonte" saiu e o **Equipamento Supervisório** é a leitura da fonte: na chave com uma fonte que a
-       plataforma liga inversor a inversor e que ela leu (`EqLigacao.fontesPorChave`, `static/eq-ligacao.js`), a célula
-       é a lista dos inversores da fonte, com o ligado a este escolhido (luz verde; amarela = escolhido e não salvo) e,
-       nos outros, "hoje no Inversor X". Sem essa fonte (a Athon e a Axis ligam pelo nome; sem leitura) continua
-       digitado. O inversor do Nexus é o do cadastro da plataforma pelo nome no supervisório e, sem ele, pelo nome
-       (`alvoDo`, a régua do `_inversor_do_nexus`); o que a plataforma não tem diz "fora do cadastro da plataforma";
+     - a leitura da fonte é a coluna **Na fonte** (de 17/11 a 10/12/2026 ela ocupou o lugar do Equipamento
+       Supervisório; desde 10/12 o nome é digitado e a leitura fica ao lado: ver "A ligação mora na tabela, coluna Na
+       fonte"): na chave com uma fonte que a plataforma liga inversor a inversor e que ela leu
+       (`EqLigacao.fontesPorChave`, `static/eq-ligacao.js`), a célula é a lista dos inversores da fonte, com o ligado a
+       este escolhido (farol verde; amarelo = escolhido e não salvo) e, nos outros, "ligado ao Inversor X". O inversor
+       do Nexus é o do cadastro da plataforma pelo nome no supervisório e, sem ele, pelo nome (`alvoDo`, a régua do
+       `_inversor_do_nexus`); o que a plataforma não tem liga pelo nome (a lista dos nomes que a fonte manda);
      - os cartões levam `alvos` (o cadastro que a plataforma lê, `pares`), e o `nome` do alvo é o que o decidir aceita;
      - **o Salvar grava a ligação na plataforma**: a estrutura primeiro (o Nexus) e, só com ela gravada, cada fonte num
        POST ao `/api/admin/de-para/decidir` (o mesmo do editor De-para de lá; `{id da fonte: nome do cadastro}`). Pelo
@@ -858,20 +859,29 @@ plataforma). O item **De-para de equipamentos** saiu do menu (`dentro_de="equipa
   aparecem: o `cadastro-depara.js` só os mostra com o `dpx-dados`, que a tela não manda mais; o código do diálogo ficou). **Na chave que a plataforma ainda lê da aba Excel
   (`substitui_aba` falso), o Salvar pergunta** (Levi, 13/11/2026, "Pergunta ao salvar"), com as diferenças Nexus × aba
   do que está salvo (`comparacao`).
-- **O "Ligar a…" decide o par no próprio cartão, sem abrir a plataforma (10/12/2026).** Levi, com a União (a 2C manda
-  "UG1 INVERSOR01" e a plataforma não tinha a usina, então a janela da plataforma dizia "Nenhuma usina do cadastro com
-  esse nome"): "se dá para ligar já pela janela de equipamento de usina e de-para, então é melhor nem ter o abrir para a
-  plataforma, fazer tudo pela usina e de-para [...] e o que não tem, a gente adiciona". A linha sem par traz uma lista
-  com os inversores desta usina (com o nome no supervisório de hoje e a chave) e "+ inversor novo com este nome". A
-  escolha vai ao rascunho da tabela dos inversores (`window.__eqTabela.ligar`, `cadastro-equipamentos.js`), como se
-  fosse feita na coluna Equipamento Supervisório: com o alvo da plataforma, vira a ligação (`LIGA`, gravada no Salvar);
-  sem ele, o nome da fonte vai ao Equipamento Supervisório do inversor (e a chave, se ele estava sem), e quem tinha
-  esse nome na chave fica sem ele. O Salvar da estrutura grava; a plataforma liga pelo nome quando lê a visão. A lista
-  passa a dizer o escolhido ("→ Inversor 1.1 · falta Salvar a estrutura", depois "· salvo: a plataforma liga na
-  próxima leitura"), pelo evento `eq-rascunho` que a tabela solta a cada desenho, sem redesenhar os cartões. O "Abrir
-  na plataforma" do pé do cartão e a janela (`#dpx-janela`) saíram; a rota `/equipamentos/fontes/janela` ficou, sem
-  botão que a abra. Prova: `tests/test_base_equipamentos_ligar_no_cartao_10_12.py` e a bancada (a União de exemplo:
-  12 linhas, "+ inversor novo", um existente, Salvar, o "salvo" no cartão).
+- **A ligação mora na tabela, coluna Na fonte; o cartão só diz (10/12/2026).** Levi, com a União (a 2C manda "UG1
+  INVERSOR01" e o Nexus tinha "Inversor 1.1"). Primeiro: "melhor nem ter o abrir para a plataforma, fazer tudo pela usina
+  e de-para" (a janela da plataforma dizia "Nenhuma usina do cadastro com esse nome", porque a chave estava com 0
+  inversores). Depois, com o "Ligar a…" virado lista no cartão: "tem que ligar duas coisas duas vezes [...] Adiciona mais
+  uma coluna de na fonte [...] se fizer sentido, já linka automático. Se não fizer, a pessoa vai lá e faz. E aí inclui
+  isso na parte da tabela de inversores". Hoje:
+  - **Equipamento Supervisório** = o nome como o supervisório o escreve, sempre digitado (`celSup`);
+  - **Na fonte** = o inversor da fonte ligado a este, com o farol na mesma linha (`celFonte`): a ligação da plataforma
+    (`selLiga`, grava no `/decidir` pelo Salvar) quando ela conhece o inversor; pelo nome (`selPeloNome`: o escolhido vai
+    ao Equipamento Supervisório) quando não conhece (a usina nova, o inversor novo ou de nome trocado); "pelo nome" na
+    fonte que liga pelo nome (Athon, Axis). Digitar o nome refaz só a célula Na fonte da linha (redesenhar a tabela
+    tiraria o foco de quem segue com o Tab). Farol amarelo = sugerido, escolhido e não salvo, ou o nome não chega da fonte;
+  - **a sugestão pelo número** (`sugerir`, `EqLigacao.sugerirPeloNumero`): ao ler as fontes, em cada chave, o inversor
+    sem ligação e o da fonte sem ligação de mesmos números no nome ("UG1 INVERSOR01" e "Inversor 1.1" ou "UNI_Inv_1.1"),
+    só em par de mão única, entram no rascunho, amarelos, com o aviso "N inversores ligados pelos números do nome". Nada
+    grava sem o Salvar; uma vez por fonte nesta página (o Descartar não traz de volta). Na bancada, a União abriu com os
+    12 ligados e um Salvar gravou tudo;
+  - **o cartão não liga**: na linha sem par diz o que a tabela já escolheu ("→ Inversor 1.1 · falta Salvar a estrutura",
+    depois "· salvo: a plataforma liga na próxima leitura", pelo `window.__eqTabela.quem` e o evento `eq-rascunho`) ou
+    "ligue na tabela dos inversores, coluna Na fonte". O "Abrir na plataforma" e a janela `#dpx-janela` saíram; a rota
+    `/equipamentos/fontes/janela` ficou, sem botão que a abra;
+  - os valores da tabela dos inversores ficam no centro, como os cabeçalhos.
+  Prova: `tests/test_base_equipamentos_na_fonte_10_12.py` (a conta da sugestão roda no node).
 - Prova: `tests/test_base_equipamentos_depara_fontes.py` (a Céu Azul III de 13/11: o INVERSOR05 duas vezes, o INVERSOR09
   sem par, o INVERSOR07 que não chega).
 

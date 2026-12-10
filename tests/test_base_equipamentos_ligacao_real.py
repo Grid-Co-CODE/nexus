@@ -176,6 +176,9 @@ def test_a_tabela_dos_inversores_tem_o_equipamento_supervisorio_pela_fonte(app_e
     d = json.loads(html.split('id="eq-dados">')[1].split("</script>")[0])
     assert d["passe_url"] == "/t/base/equipamentos/fontes/passe"
     js = (Path(__file__).resolve().parents[1] / "nexus" / "static" / "cadastro-equipamentos.js").read_text(encoding="utf-8")
-    assert "data-na-fonte" not in js and ">Na fonte<" not in js           # a coluna "Na fonte" saiu
+    # a coluna "Na fonte" de 17/11 (só punha o nome, `data-na-fonte`) saiu; a de 10/12/2026 é a leitura da fonte, a
+    # ligação de verdade (Levi: "o na fonte eu acho que seria a leitura da fonte em si"): test_base_equipamentos_na_fonte_10_12
+    assert "data-na-fonte" not in js
+    assert ">Na fonte</th>" in js and "selLiga(x, f, fs.length > 1)" in js.split("function celFonte(")[1].split("\n  }\n")[0]
     assert "'/api/admin/de-para/decidir'" not in js and '"/api/admin/de-para/decidir"' not in js   # vem do servidor
     assert "redirect: 'manual'" in js and "eq-fontes-reler" in js

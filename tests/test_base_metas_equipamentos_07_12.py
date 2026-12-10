@@ -86,7 +86,7 @@ def test_a_faixa_de_carregamento():
 
 
 def test_a_janela_ligar_a_leva_a_usina_aberta():
-    # desde 10/12/2026 o cartão não abre mais a janela (o par se decide nele: test_base_equipamentos_ligar_no_cartao_10_12);
+    # desde 10/12/2026 o cartão não abre mais a janela (o par se decide nele: test_base_equipamentos_na_fonte_10_12);
     # a rota ficou, e segue levando a usina aberta
     assert "abrirJanela" not in _js("cadastro-depara.js")
     import inspect

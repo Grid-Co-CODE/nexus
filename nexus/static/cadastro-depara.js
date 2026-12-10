@@ -9,12 +9,10 @@
       a plataforma ainda lê da aba Equipamentos, o Salvar pergunta (Levi, 13/11/2026: "Pergunta ao salvar"): as
       diferenças Nexus × aba do que está salvo, "Salvar e passar a valer na plataforma" (marca a chave no lugar da aba) ou
       "Salvar só no Nexus".
-   3. O "Ligar a…" (10/12/2026, Levi: "se dá para ligar já pela janela de equipamento de usina e de-para, então é melhor
-      nem ter o abrir para a plataforma, fazer tudo pela usina e de-para [...] e o que não tem, a gente adiciona"): uma
-      lista ali mesmo com os inversores desta usina e "inversor novo com este nome". Na tela Equipamentos a escolha vai ao
-      rascunho da tabela dos inversores (window.__eqTabela, cadastro-equipamentos.js) e o Salvar dela grava; na tela
-      De-para completo, abre o editor do inversor já com a chave e o nome da fonte. A tela da plataforma não abre mais
-      daqui (nem o "Abrir na plataforma" do pé do cartão).
+   3. A linha sem par (10/12/2026): o cartão não liga nada. Levi, na União: "tem que ligar duas coisas duas vezes [...]
+      inclui isso na parte da tabela de inversores". A ligação é na tabela dos inversores, coluna Na fonte
+      (cadastro-equipamentos.js), e o cartão diz o que ela já escolheu ("→ Inversor 1.1 · falta Salvar a estrutura",
+      window.__eqTabela.quem) ou manda ligar lá. A janela da plataforma e o "Abrir na plataforma" saíram no mesmo dia.
    Nada aqui decide um par sozinho; a ponte com a plataforma é só de leitura. */
 (function () {
   'use strict';
@@ -151,43 +149,20 @@
     return h;
   }
 
-  // o "Ligar a…" da linha sem par: a lista enche ao abrir (encherLigar), com o rascunho da tabela de agora
+  // a linha sem par: o que a tabela dos inversores já escolheu para ela, ou onde ligar
   function tabela() { var T = window.__eqTabela; return T && T.viva() ? T : null; }
   function ligarA(c, ci, l, li) {
-    var comNome = l.fonte && l.fonte !== l.id, T = tabela();
-    if (c.supervisorio_id == null || (!T && !E)) return '';
-    if (!comNome && !(c.alvos || []).length) return '<small class="mudo">a fonte não dá nome a este inversor</small>';
-    var pode = T ? T.pode() : E.pode_gravar, q = escolhido(c, l);
-    return '<select class="gc-campo dpx-ligar-esc' + (q ? ' dpx-ligar-esc--escolhido' : '') + '" data-dpx-liga="' + ci + '|' + li +
-      '" aria-label="Ligar ' + esc(l.fonte) + ' a um inversor desta usina"' + (pode ? '' : ' disabled') + '><option value="">' +
-      esc(rotulo(q)) + '</option></select>';
+    if (c.supervisorio_id == null) return '';
+    var q = escolhido(c, l);
+    return '<span class="dpx-escolha' + (q ? ' dpx-escolha--sim' : '') + '" data-dpx-liga="' + ci + '|' + li + '">' + esc(rotulo(q)) + '</span>';
   }
-  // o que a tabela dos inversores já escolheu para este inversor da fonte (no rascunho, ou salvo e ainda não lido pela
-  // plataforma): o cartão diz, em vez de seguir com um "Ligar a…" que parece não ter feito nada
   function escolhido(c, l) {
     var T = tabela();
     return T && T.quem ? T.quem(c.supervisorio_id, l.fonte, c.fonte + '|' + c.plant_id, l.id) : null;
   }
   function rotulo(q) {
-    return q ? '→ ' + q.nome + (q.salvo ? ' · salvo: a plataforma liga na próxima leitura' : ' · falta Salvar a estrutura') : 'Ligar a…';
-  }
-  function opcoesDaUsina() {
-    var T = tabela();
-    if (T) return T.opcoes();
-    if (!E) return [];
-    return E.inversores.map(function (x, i) {
-      var ch = x.chave != null ? E.chaves.filter(function (k) { return k.supervisorio_id === x.chave; })[0] : null;
-      return {i: i, nome: x.nome || 'inversor ' + (i + 1), hoje: x.equipamento_supervisorio || '', chave: ch ? ch.chave : '', sid: x.chave};
-    });
-  }
-  function encherLigar(sel) {
-    var c = CARTOES[+sel.getAttribute('data-dpx-liga').split('|')[0]];
-    if (!c) return;
-    var l = c.linhas[+sel.getAttribute('data-dpx-liga').split('|')[1]];
-    sel.innerHTML = '<option value="">' + esc(rotulo(l ? escolhido(c, l) : null)) + '</option>' + opcoesDaUsina().map(function (o) {
-      return '<option value="' + o.i + '">' + esc(o.nome) + ' · ' + (o.hoje ? 'hoje ' + esc(o.hoje) : 'sem nome no supervisório') +
-        (o.sid == null ? ' · sem chave' : (o.sid !== c.supervisorio_id ? ' · chave ' + esc(o.chave) : '')) + '</option>';
-    }).join('') + '<option value="novo">+ inversor novo com este nome</option>';
+    return q ? '→ ' + q.nome + (q.salvo ? ' · salvo: a plataforma liga na próxima leitura' : ' · falta Salvar a estrutura')
+      : 'ligue na tabela dos inversores, coluna Na fonte';
   }
 
   function desenhar() {
@@ -341,12 +316,12 @@
   // redesenhar os cartões (o aberto e o fechado de cada um ficam como a pessoa deixou)
   document.addEventListener('eq-rascunho', function () {
     if (!viva()) return;
-    document.querySelectorAll('[data-dpx-liga]').forEach(function (sel) {
-      var pos = sel.getAttribute('data-dpx-liga').split('|'), c = CARTOES[+pos[0]], l = c && c.linhas[+pos[1]];
+    document.querySelectorAll('[data-dpx-liga]').forEach(function (el) {
+      var pos = el.getAttribute('data-dpx-liga').split('|'), c = CARTOES[+pos[0]], l = c && c.linhas[+pos[1]];
       if (!l) return;
       var q = escolhido(c, l);
-      sel.options[0].textContent = rotulo(q);
-      sel.classList.toggle('dpx-ligar-esc--escolhido', !!q);
+      el.textContent = rotulo(q);
+      el.classList.toggle('dpx-escolha--sim', !!q);
     });
   });
 
@@ -379,42 +354,6 @@
                    potencia_kwp: null, strings_esperadas_qtd: null},
                   'Entra no cadastro com o nome que a fonte manda. Dê o nome do equipamento (ex.: Inversor 3.9) e confira a cabine.',
                   'Inversor novo');
-    }
-  });
-
-  // a lista do "Ligar a…" enche quando a pessoa chega nela (o rascunho da tabela pode ter mudado desde o desenho)
-  document.addEventListener('focusin', function (ev) {
-    if (!viva()) return;
-    var sel = ev.target.closest && ev.target.closest('[data-dpx-liga]');
-    if (sel && sel.options.length < 2) encherLigar(sel);
-  });
-  document.addEventListener('mousedown', function (ev) {
-    if (!viva()) return;
-    var sel = ev.target.closest && ev.target.closest('[data-dpx-liga]');
-    if (sel) encherLigar(sel);
-  });
-  document.addEventListener('change', function (ev) {
-    if (!viva()) return;
-    var sel = ev.target.closest && ev.target.closest('[data-dpx-liga]');
-    if (!sel || !sel.value) return;
-    var pos = sel.getAttribute('data-dpx-liga').split('|'), c = CARTOES[+pos[0]], l = c && c.linhas[+pos[1]], v = sel.value;
-    if (!l) return;
-    // a lista volta ao primeiro item, que passa a dizer o escolhido ("→ Inversor 1.1 · falta Salvar")
-    sel.value = '';
-    var T = tabela();
-    if (T) { T.ligar(c.supervisorio_id, c.fonte + '|' + c.plant_id, {id: l.id, fonte: l.fonte}, v); return; }
-    if (!E) return;
-    if (v === 'novo') {
-      var irmao = E.inversores.filter(function (i) { return i.chave === c.supervisorio_id && i.cabine; })[0];
-      abrirEditor({id: null, nome: '', equipamento_supervisorio: l.fonte, chave: c.supervisorio_id,
-                   cabine: irmao ? irmao.cabine : (E.cabines.length === 1 ? E.cabines[0].k : null),
-                   potencia_kwp: null, strings_esperadas_qtd: null},
-                  'Entra no cadastro com o nome que a fonte manda. Dê o nome do equipamento (ex.: Inversor 3.9) e confira a cabine.',
-                  'Inversor novo');
-    } else {
-      var inv = E.inversores[+v];
-      if (inv) abrirEditor(Object.assign({}, inv, {chave: c.supervisorio_id, equipamento_supervisorio: l.fonte}),
-                           'Liga “' + l.fonte + '” a este inversor: confira e salve.');
     }
   });
 
