@@ -23,6 +23,13 @@
 .cos-inv-graf{position:relative}
 .cos-inv-graf svg{display:block;width:100%;overflow:visible}
 .cos-inv-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+/* OS INVERSORES POR SKID (11/12/2026): um bloco por SKID na janela da usina de vários coletores, com título e resumo,
+   separados por um fio. Só tokens. */
+.cos-inv-por-parte{display:flex;flex-direction:column;gap:18px}
+.cos-inv-parte + .cos-inv-parte{border-top:1px solid var(--linha);padding-top:14px}
+.cos-inv-parte-cab{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 8px}
+.cos-inv-parte-cab h4{margin:0;font-size:13px;font-weight:700;letter-spacing:.02em}
+.cos-inv-parte-cab .d{color:var(--mudo);font-size:12px;font-variant-numeric:tabular-nums}
 .cos-inv-i{border:1px solid var(--linha);border-radius:12px;padding:10px 12px 8px;background:var(--superficie-2);
   display:flex;flex-direction:column;gap:6px}
 .cos-inv-i--fora{border:2px solid var(--critico)}
@@ -263,7 +270,7 @@ p.cos-inv-mppt-cab{font-weight:600;letter-spacing:.04em;text-transform:uppercase
 .cos-inv-vista .gc-chip{padding:4px 12px}
 .cos-inv-vista .gc-chip:disabled{cursor:not-allowed;color:var(--mudo);background:transparent;border-style:dashed}
 .cos-inv-vista-metrica{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:6px;padding-left:12px;border-left:1px solid var(--linha)}
-.cos-inv-vista-metrica[hidden],.cos-inv-barras[hidden],.cos-inv-grade[hidden]{display:none}
+.cos-inv-vista-metrica[hidden],.cos-inv-barras[hidden],.cos-inv-grade[hidden],.cos-inv-por-parte[hidden]{display:none}
 .cos-inv-barras{overflow-x:auto}
 .cos-inv-barras-svg{display:block}
 .cos-inv-barra--ok{fill:var(--verde-texto)}

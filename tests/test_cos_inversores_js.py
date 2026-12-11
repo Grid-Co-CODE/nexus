@@ -763,3 +763,77 @@ def test_o_css_do_nome_so_com_tokens():
     bloco = css[css.index("O NOME DE CAMPO DO INVERSOR"):]
     assert ".cos-inv-editar{" in bloco and ".cos-inv-busca--erro{" in bloco and ".cos-inv-esp-item{" in bloco
     assert not re.search(r"#[0-9a-fA-F]{3,6}\b|rgba?\(", bloco)
+
+
+# --- os inversores por SKID na janela da usina (11/12/2026) ------------------------------------------------------------
+# O dono, com a janela do Castelo do Piauí aberta (dois SmartLoggers num cartão): "A divisão por skid ficou mal organizada.
+# Precisa deixar bem separado dentro do unico card". A Ronda COS manda `parte` em cada inversor do cartão de vários coletores.
+
+def com_parte(n, pac, parte, veredito="GERANDO", usina="EXA01"):
+    d = inv(n, pac, veredito, usina=usina)
+    d["parte"] = parte
+    d["nome"] = f"{parte} · INV{n:02d}"
+    return d
+
+
+def grupos(lista):
+    return rodar("process.stdout.write(JSON.stringify(N.gruposPorParte(JSON.parse(A[0])).map(function (g) {"
+                 " return [g.parte, g.inversores.map(function (i) { return i.id; })]; })));", json.dumps(lista))
+
+
+def test_com_dois_skids_um_bloco_por_skid_e_dentro_dele_a_ordem_de_sempre():
+    lista = [com_parte(1, 0.0, "SKID 2", "STANDBY", "EXB"), com_parte(1, 57.0, "SKID 1"), com_parte(2, 50.0, "SKID 2", usina="EXB"),
+             com_parte(2, 55.0, "SKID 1"), com_parte(4, 0.0, "SKID 2", "STANDBY", "EXB")]
+    # o caso do print: o parado do SKID 2 vinha PRIMEIRO da grade inteira; agora fica primeiro dentro do bloco dele
+    assert grupos(lista) == [["SKID 1", ["EXA01:1", "EXA01:2"]], ["SKID 2", ["EXB:1", "EXB:4", "EXB:2"]]]
+
+
+def test_a_ordem_dos_skids_e_a_natural():
+    lista = [com_parte(1, 1.0, "SKID 10"), com_parte(2, 1.0, "SKID 2"), com_parte(3, 1.0, "SKID 1")]
+    assert [g[0] for g in grupos(lista)] == ["SKID 1", "SKID 2", "SKID 10"]
+
+
+def test_com_um_skid_so_ou_nenhum_nada_muda():
+    sem = [inv(2, 10.0), inv(1, 0.0, "DESLIGADO"), inv(3, 5.0)]
+    assert grupos(sem) == [[None, ["EXA01:1", "EXA01:2", "EXA01:3"]]]
+    um = [com_parte(2, 1.0, "SKID 1"), com_parte(1, 1.0, "SKID 1")]
+    assert grupos(um) == [[None, ["EXA01:1", "EXA01:2"]]]
+
+
+def test_o_desligado_vem_primeiro_como_o_ordem_manda():
+    # ⚠ DESLIGADO vale 0 no ORDEM, e `0 || 9` o mandava para o fim
+    r = rodar("process.stdout.write(JSON.stringify(['DESLIGADO','FALHA','GERANDO','OUTRO'].map(N.posicaoDoEstado)));")
+    assert r == [0, 1, 5, 9]
+
+
+def test_o_inversor_sem_parte_num_cartao_dividido_nao_some():
+    lista = [com_parte(1, 1.0, "SKID 1"), com_parte(2, 1.0, "SKID 2"), inv(9, 1.0)]
+    assert grupos(lista)[-1] == ["", ["EXA01:9"]]
+
+
+def test_dentro_do_bloco_o_nome_sem_o_skid_e_o_resumo_do_bloco():
+    r = rodar("process.stdout.write(JSON.stringify([N.nomeNoBloco('SKID 1 · INV03', 'SKID 1'), N.nomeNoBloco('SKID 1 · INV03', 'SKID 2'),"
+              " N.nomeNoBloco('INV03', null), N.resumoDaParte(JSON.parse(A[0])), N.resumoDaParte([JSON.parse(A[0])[0]])]));",
+              json.dumps([com_parte(1, 57.0, "SKID 1"), com_parte(2, None, "SKID 1", "SEM_COMUNICACAO"), com_parte(3, 0.0, "SKID 1", "STANDBY")]))
+    assert r[0] == "INV03" and r[1] == "SKID 1 · INV03" and r[2] == "INV03"
+    assert r[3].startswith("3 inversores · 1 gerando · ") and r[3].endswith(" agora")
+    assert r[4].startswith("1 inversor · 1 gerando")
+
+
+def test_a_janela_monta_um_bloco_por_skid_e_as_barras_escondem_o_involucro():
+    texto = JS.read_text(encoding="utf-8")
+    montar = texto[texto.index("  function montar(c) {"):]
+    montar = montar[: montar.index("\n  }\n")]
+    assert "var grupos = gruposPorParte(c.inversores), porParte = grupos.length > 1;" in montar
+    assert 'grade.className = porParte ? "cos-inv-por-parte" : "cos-inv-grade"' in montar
+    assert "gradeDe[i.id].appendChild(p.art);" in montar and "grade.appendChild(p.art);" not in montar
+    assert "nb.textContent = nomeCurto;" in montar and 'p.art.title = "Abrir o detalhe do " + nome;' in montar
+    ordem = texto[texto.index("  function ordenados(c) {"):]
+    assert "gruposPorParte(c.inversores)" in ordem[: ordem.index("\n  }\n")]
+    atualizar = texto[texto.index("  function atualizar(c, cv) {"):]
+    assert "resumoDaParte(" in atualizar and 'escrever(partes.grade, "hidden", emBarras)' in atualizar
+    css = (JS.parent / "inversores.css").read_text(encoding="utf-8")
+    assert ".cos-inv-por-parte[hidden]" in css
+    bloco = css[css.index("OS INVERSORES POR SKID"):]
+    bloco = bloco[: bloco.index(".cos-inv-i{")]
+    assert not re.search(r"#[0-9a-fA-F]{3,6}\b|rgba?\(", bloco)
