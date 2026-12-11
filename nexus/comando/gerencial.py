@@ -24,7 +24,8 @@ muda aqui e no `nexus/comando/CLAUDE.md`.
 O que fica FORA da nota, e por quê (sem dado não se inventa, e zero não cobre dado):
 - item sem garantia no contrato (7 dos 16 contratos não garantem disponibilidade) ou sem dado no Nexus;
 - PR acima de 100%: é leitura errada (18/11/2026: uma usina com 558,7% em outubro valeria nota cheia com o teto);
-- a ronda da usina nunca rondada pelo App (a E1 é corretiva por demanda: a régua de ronda não é dela);
+- a ronda da usina nunca rondada pelo App, e a da usina sem cobrança de ronda (Levi, 11/12/2026: a E1, `campo.visao.
+  cobra_ronda`, nem no mês vigente nem no fechado; a E1 é corretiva por demanda: a régua de ronda não é dela);
 - no MÊS FECHADO, os prazos de OS (a pendência que o Nexus tem é a de hoje, não a do fim do mês) e o plano da semana do
   PCM (não fica guardado por mês): as rotinas viram as rondas do mês contra uma por semana;
 - usina com menos de dois itens medidos fica SEM nota (a E1, sem ronda, geração nem disponibilidade, sairia com 100 só por
@@ -149,8 +150,8 @@ def nota_do_contrato(garantia: dict | None, m: dict, u: dict, atual: bool, seman
     """{nota (0 a 100, ou None), itens: [{nome, nota (ou None = fora), pede, mediu, conta[, expurgo]}], medidos}.
 
     `garantia` = `garantia_de_disponibilidade`; `m` = o mês: {meta, pr, pr_prev, disp} e, no fechado, {rondas}; `u` = o
-    que é de agora: {ronda_dias, nunca_rondada, plano_pct, plano_txt, os_abertas, os_urgentes, os_atrasadas_n,
-    mais_antiga_d}; `atual` = o mês vigente (parcial, até ontem); `semanas` = quantas rondas o mês fechado pede.
+    que é de agora: {ronda_dias, nunca_rondada, ronda_cobrada, plano_pct, plano_txt, os_abertas, os_urgentes,
+    os_atrasadas_n, mais_antiga_d} (`ronda_cobrada` False = a ronda fora das Rotinas; sem a chave, cobrada); `atual` = o mês vigente (parcial, até ontem); `semanas` = quantas rondas o mês fechado pede.
     `expurgo` (22/11/2026) = `expurgos.aplicar`: a nota usa o mês COM o expurgo do contrato, e a Disponibilidade e a
     Geração e PR levam o texto do que saiu (a cláusula e o número sem o expurgo)."""
     if expurgo:
@@ -190,10 +191,13 @@ def nota_do_contrato(garantia: dict | None, m: dict, u: dict, atual: bool, seman
                   "conta": "Fica fora da nota." if not p else ("Média dos dois, cada um com teto de 100." if len(p) == 2
                                                                 else "Só um dos dois entrou; teto de 100.")})
 
+    cobrada = u.get("ronda_cobrada") is not False
     if atual:
         p, t, k = [], [], []
         dias = u.get("ronda_dias")
-        if dias is not None:
+        if not cobrada:
+            t.append("ronda não cobrada nesta usina (fora da conta)")
+        elif dias is not None:
             nr = max(0, 100 - POR_DIA_SEM_RONDA * max(0, dias - RONDA_DIAS))
             p.append(nr)
             k.append(f"ronda {nr}")
@@ -211,11 +215,12 @@ def nota_do_contrato(garantia: dict | None, m: dict, u: dict, atual: bool, seman
                                 if p else "Fica fora da nota.")})
     else:
         rondas = m.get("rondas")
-        tem = rondas is not None and not (u.get("nunca_rondada") and not rondas)
+        tem = cobrada and rondas is not None and not (u.get("nunca_rondada") and not rondas)
         itens.append({"nome": "Rotinas", "nota": min(100, _arred(100 * rondas / semanas)) if tem else None,
                       "pede": f"Ronda a cada {RONDA_DIAS} dias, a régua do Nexus: {semanas} no mês. O plano da semana do PCM não "
                               "fica guardado por mês.",
-                      "mediu": ("Sem o fechamento do mês." if rondas is None else "Nunca rondada pelo App." if not tem
+                      "mediu": ("A ronda não é cobrada nesta usina." if not cobrada else
+                                "Sem o fechamento do mês." if rondas is None else "Nunca rondada pelo App." if not tem
                                 else f"{rondas} {'ronda feita' if rondas == 1 else 'rondas feitas'} no mês."),
                       "conta": f"{rondas} de {semanas} esperadas, com teto de 100." if tem else "Fica fora da nota."})
 

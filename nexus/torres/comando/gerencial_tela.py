@@ -84,6 +84,10 @@ def _usinas(hoje) -> tuple[list[dict], list[str]]:
         vu = da_visao.get(uid) or {}
         man, dias = vu.get("manutencao") or {}, PR._int((vu.get("ronda") or {}).get("dias"))
         nunca = dias is not None and dias >= 999            # 999 é a marca de "nunca teve ronda" da Visão
+        # a usina sem cobrança de ronda (Levi, 11/12/2026: a E1) não tem a ronda na nota, nem no mês vigente nem no
+        # fechado: a marca da Visão (`responsaveis.montar`) ou, sem a linha dela, o cliente pela mesma regra
+        rv = vu.get("ronda") or {}
+        cobrada = rv["cobrada"] if "cobrada" in rv else visao.cobra_ronda(l.get("cliente") or "", nome)
         prog, semana = PR._int(man.get("passada_prog")) or 0, str(man.get("passada") or "")
         meses = {}
         for x in ms:
@@ -106,7 +110,7 @@ def _usinas(hoje) -> tuple[list[dict], list[str]]:
         out.append({
             "uid": uid, "usina": nome, "cliente": l.get("cliente") or "", "codigo": l.get("codigo") or "", "mwp": _f(l.get("mwp")),
             "pontos": DC.pontuar(brutos[nome], mes_txt)[0] if nome in brutos else None,
-            "ronda_dias": None if nunca else dias, "nunca_rondada": nunca,
+            "ronda_dias": None if nunca else dias, "nunca_rondada": nunca, "ronda_cobrada": cobrada,
             "plano_pct": _f(man.get("passada_pct")) if prog else None,
             "plano_txt": (f"{PR._int(man.get('passada_feitas')) or 0} de {prog} tarefas do plano"
                           + (f" · {semana.split('-')[-1]}" if semana else "")) if prog else "",

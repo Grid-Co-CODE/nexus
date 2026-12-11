@@ -18,7 +18,9 @@ def _no_mes(iso: str | None, mes: date) -> bool:
 
 
 def rondas(dados: dict, usinas: set[int], mes: date) -> dict:
-    """As rondas do mês nas usinas do cliente e a cobertura de agora. Sem técnico, sem nota, sem duração."""
+    """As rondas do mês nas usinas do cliente e a cobertura de agora. Sem técnico, sem nota, sem duração. A cobertura é a
+    das usinas de ronda cobrada (`dados["cobertura"]`; a E1 não tem, Levi, 11/12/2026): o cliente sem cobrança vê as
+    rondas feitas, sem o "sem ronda há 7 dias"."""
     feitas = [r for r in dados.get("todas") or [] if r.get("usina_id") in usinas and _no_mes(r.get("data"), mes)]
     linhas = [{"data": r["data"], "usina": r.get("usina") or "", "onde": r.get("cidade") or "",
                "tipo": r.get("tipo") or "Ronda", "os": r.get("os"),

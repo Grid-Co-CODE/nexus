@@ -313,10 +313,11 @@ decisões, 766 rondas, zeladoria vazia.
   fato) e, com o fato no banco, lê também `/api/workbooks`, a `qualidade` e o fato.
 - **Usina, pessoa e dia vêm do fato, que liga pelo `Ligador`** da camada de dados (`nexus/dados/fatos.py`): de-para "Fracttal ·
   Classificação 1" (a parte depois de " · "), de reserva o código da usina dentro do código do ativo (só se for
-  único). A base da cobertura, do Painel das Rondas e da Central são as **usinas mobilizadas**: status `OPERAÇÃO` E data de
+  único). A base das telas são as **usinas mobilizadas**: status `OPERAÇÃO` E data de
   mobilização já passada (Levi, 05/10: "tem usina que nem mobilizada está"; medido: das 177 em OPERAÇÃO, 49 sem data
   de mobilização e nenhuma delas com ronda pelo App; as 107 com ronda têm a data). A PT não passa por esse filtro: PT
-  esperando decisão aparece sempre. Onde a tela mostra a usina, mostra **Equipe, Estado e Região do Brasil** do
+  esperando decisão aparece sempre. A **cobrança** de ronda usa um recorte delas, as de **ronda cobrada** (seção "Ronda
+  não cobrada: a E1" abaixo). Onde a tela mostra a usina, mostra **Equipe, Estado e Região do Brasil** do
   cadastro (e, da estrutura de O&M de 10/2026, a região de campo e o gestor de contrato: seção própria abaixo), nunca a
   "Região" que o App escreve (Levi: "uma hora é '-' outra é o nome da UFV, outra é o nome do
   cluster"). A **região do Brasil sai da UF** (`visao.REGIAO_DA_UF`), não da coluna `regiao` do cadastro: medido em
@@ -336,6 +337,38 @@ decisões, 766 rondas, zeladoria vazia.
 ## As contas nossas (`nexus/campo/visao.py`)
 
 As constantes ficam no topo do arquivo; cada função diz a regra no docstring.
+
+### Ronda não cobrada: a E1 (11/12/2026)
+
+Levi: "Gostaria que o app parasse de cobrar ronda de usinas da E1, tanto nos indicadores quanto no app de campo." O App
+de Campo muda no repositório dele; aqui, o Nexus.
+- **A regra é do cliente, num lugar só:** `visao.CLIENTES_SEM_COBRANCA_RONDA = ("E1",)` e `visao.cobra_ronda(cliente,
+  *nomes)`. O cliente é o do cadastro (`cadastro_nexus · clientes` pelo `cliente_id` da usina; lá está escrito **"E1"**,
+  `cliente_id` 15), comparado sem acento nem caixa, e "E1 Energia" (o contrato, o COS) vale "E1". Só a usina sem
+  cliente cai na reserva: um nome dela no formato "E1 - Cidade - UF" (o do de-para do Fracttal; no cadastro o nome é
+  só "Poconé"). Nunca pela cidade nem pelo código do ativo: a Thopen tem a "Poconé 1" (`THPN-PCN100`). Vale para a
+  usina que entrar depois. Em 11/12/2026, no banco real: 44 usinas da E1 no cadastro, 12 mobilizadas, todas sem nenhuma
+  ronda pelo App; a conta nova e a antiga lado a lado deram a cobertura de 146 para 134 usinas, o nunca teve de 21
+  para 9, o sem ronda há 7 dias ou mais de 71 para 59 e as pendências da Central de 83 para 71 (saíram só as 12 da
+  E1); as 1.773 rondas feitas e os dias de cada usina cobrada, iguais.
+- **`_Base.ronda_cobrada`** = as mobilizadas cuja ronda é cobrada (o formato de `mobilizadas`). Para SÓ a cobrança da
+  ronda curta e da longa; extintores, EPI (a luva conferida na ronda, `hseq/epi.py`, segue em `mobilizadas` e com a
+  régua de 7 dias) e inventário continuam cobrados.
+- **Cobrança** (usa só as cobradas): `rondas()["cobertura"]` (o total e as cobertas do indicador, o Sem ronda, o
+  Nunca teve, o painel por cluster e por dimensão, a regra R11 do Comando, a cobertura da versão do cliente);
+  `atencao()` (`pendentes` e `usinas`: os cartões, o % feitas e o kanban da Central); na Visão do responsável a linha
+  da não cobrada leva `ronda.cobrada = False`, sem `tipo` e sem o 999 (`responsaveis.montar`, com a última ronda que
+  vem em `atencao()["usinas_sem_cobranca"]`): sem alerta, a coluna Ronda em cinza ("Ronda não cobrada nesta usina"),
+  fora do Painel (`painel_responsavel.ronda_cobrada`), da Minha equipe ("sem cobrança de ronda"), do e-mail de
+  pendências e da nota do gerencial (`ronda_cobrada` no `gerencial.nota_do_contrato`, mês vigente e fechado). O
+  prontuário e o dossiê da IA dizem "ronda não cobrada".
+- **O que NÃO é cobrança segue com todas as mobilizadas:** `rondas()["todas"]` (a ronda feita na E1 fica nos Registros
+  e no histórico da usina) e `rondas()["mobilizadas"]` (a mesma linha da cobertura para toda mobilizada, com `cobrada`):
+  a sujidade e a vegetação (`responsaveis.limpeza`), a leitura semanal da zeladoria gravada no banco
+  (`zeladoria_banco._dados`), os filtros e a busca das Rondas e o nome da usina na página dela. Trocar a `cobertura`
+  pela `mobilizadas` (ou o contrário) num leitor muda o número dele: confira qual dos dois ele é.
+- Prova: `tests/test_campo_ronda_sem_cobranca_e1_11_12.py` (a Poconé da E1 e a Poconé 1 da Thopen, as duas há 30 dias
+  sem ronda: só a da Thopen é cobrada; a ronda da E1 segue na lista; o EPI não muda).
 - **A cópia dos livros** (`_livro`, 2 min) e o **`carregar(pares)`** (17/10/2026): põe na cópia, com UMA listagem do
   banco e as leituras em paralelo, os livros pedidos que faltam. Cada `livros.ler` pede de novo a lista de todas as
   tabelas (~0,6 s): a tela que lê vários livros chama o `carregar` antes (Técnicos por usina do PCM: 11,6 s → 3,3 s).
@@ -409,8 +442,8 @@ As constantes ficam no topo do arquivo; cada função diz a regra no docstring.
     ou mais curta primeiro, pelo `th._ordenar` do `_ordenar.html`, o `<th data-ordem-menu>`) e filtra (toda, abaixo de
     10 min, acima de 2 h); o da Pendências filtra (toda ronda, sem OS no Fracttal, evidência incompleta, com a conta). A
     caixa do menu fica presa à tela (a rolagem da tabela a cortaria).
-  - Cobertura = usinas mobilizadas com ronda no período ÷ mobilizadas; a seta compara com o período anterior de
-    mesmo tamanho. Duração = fim − início carimbados pelo aparelho (0 a 8 h; fora disso, sem duração; o livro não
+  - Cobertura = usinas de ronda cobrada (a E1 fora, 11/12/2026) com ronda no período ÷ essas usinas; a seta compara
+    com o período anterior de mesmo tamanho. Duração = fim − início carimbados pelo aparelho (0 a 8 h; fora disso, sem duração; o livro não
     traz a pausa). **Veredito = o `_veredito_ronda` do App, na mesma ordem, com os limites dele** (`LIMIARES_PADRAO`:
     60/85/95 e 10 min); o GPS só aparece como a falha "sem GPS". "Ronda longa pendente" é pendência para o App
     (vira Atenção). Medido em 08/10, 30 dias: 527 rondas, cobertura 83% (106 de 128), qualidade 96%, duração média
@@ -1082,7 +1115,8 @@ no responsável)"): `/t/campo/responsaveis?r=<número da pessoa>&modo=painel`. O
     equipes"): todas as equipes das usinas, **pela posição** do ranking de todas (3ª rodada: "O ranking também tem que
     ordenar por posição aqui o 4° lugar está acima do 2°, não faz sentido!": a nota da tela é arredondada, e no empate
     de 98 a 98 o nome punha a 4ª em cima; agora decide o desempate do ranking); as usinas sem equipe no fim.
-  - Acompanhamento de rondas: todas as usinas na ordem que o Levi pediu (29/10/2026: "priorize a que nunca teve
+  - Acompanhamento de rondas: todas as usinas de ronda cobrada (a E1 fica fora desde 11/12/2026,
+    `painel_responsavel.ronda_cobrada`) na ordem que o Levi pediu (29/10/2026: "priorize a que nunca teve
     ronda, depois sem ronda a 7 dias ou mais, depois longa pendente depois as em dia"; é a `ordem_da_ronda`, conferida
     nos 8 responsáveis), a sem ronda com mais dias primeiro, as em dia no fim (a barra colorida saiu em
     29/10/2026: "Tire essa barra colorida de acompanhamento de rondas"). O número é o das usinas **sem ronda há 7 dias ou mais, somadas as que nunca tiveram**
@@ -1103,7 +1137,8 @@ no responsável)"): `/t/campo/responsaveis?r=<número da pessoa>&modo=painel`. O
   deixar nada de fora"; e, ao ver o quadro com a metade da tela: "Ficou mt grande! Limite de 6 em 6 com um scroll"): a
   lista mostra 6 linhas (`--pn-linha`, altura fixa) e rola por dentro, na barra de rolagem do Nexus; a faixa "Parada
   agora" também mostra todas no Painel (nas outras visões, as 6 mais antigas). Conferido na bancada com o banco real
-  (28/10): nos 8 responsáveis, a Performance e as Rondas trazem exatamente as usinas do título.
+  (28/10): nos 8 responsáveis, a Performance e as Rondas trazem exatamente as usinas do título (as Rondas, desde
+  11/12/2026, menos as da E1, sem cobrança de ronda).
 - **O outro nível:** o "ver todas" de cada quadro abre a Visão geral com o filtro dele (`perf.abaixo_meta`,
   `acomp.chamados`, `acomp.pts`, `acomp.rondas`, `acomp.ext`) ou o Ranking; cada linha abre a janela que a Visão já
   tem: o dia a dia da meta, a PT para decidir, o motivo da nota da equipe, a última ronda, os extintores da usina. O
@@ -1679,7 +1714,8 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
        atribuição que não abre vira a mesma volta, com o erro no `title`;
      - **o indicador** (`minha_equipe.rondas_do_tecnico`): "2 usinas sem ronda · 1 com a longa pendente" (nunca + sem
        ronda; longa pendente; com a unidade desde a rodada 4, era "2 sem ronda · 1 longa"),
-       "rondas em dia" ou "sem dado de ronda", na cor da régua; é um `<details>` (abre com clique e teclado) com a lista
+       "rondas em dia", "sem dado de ronda" ou, só com usina da E1, "sem cobrança de ronda" (a usina sem cobrança de
+       ronda fica fora, 11/12/2026), na cor da régua; é um `<details>` (abre com clique e teclado) com a lista
        das usinas dele e a última ronda, cada uma levando às Rondas da usina. O clique nele não marca as OS do técnico
        (`minha-equipe.js` ignora `.me-tec-rondas`);
      - **a ordem** (`minha_equipe.ordenar_tecnicos`): pelo estado de posição, na ordem dos grupos do Mapa de equipe

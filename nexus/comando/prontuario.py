@@ -440,9 +440,11 @@ def _faixa(u: dict | None, x: dict | None, cos: dict | None, insights: list | No
     r, l, ch = u.get("ronda") or {}, u.get("limpeza") or {}, u.get("chamados") or {}
     out = []
     dias = _int(r.get("dias"))
+    # a usina sem cobrança de ronda (a E1, Levi, 11/12/2026; `campo.visao.cobra_ronda`): a última ronda, sem régua
     out.append({"rot": "Última ronda", "txt": "—" if dias is None else ("hoje" if dias == 0 else f"há {dias} d"),
                 "cls": (av.get("ronda") or {}).get("cls") or "neutro",
-                "sub": _RONDA_TIPO.get(r.get("tipo"), "") or ("sem ronda lida em 90 dias" if dias is None else ""),
+                "sub": ("ronda não cobrada" if r.get("cobrada") is False else
+                        _RONDA_TIPO.get(r.get("tipo"), "") or ("sem ronda lida em 90 dias" if dias is None else "")),
                 "secao": "rondas"})
     suj, veg = _int(l.get("sujidade")), _int(l.get("vegetacao"))
     if suj is not None or veg is not None:
@@ -539,6 +541,7 @@ def resumos(u: dict | None, x: dict | None, insights: list | None, cos: dict | N
     r, l = u.get("ronda") or {}, u.get("limpeza") or {}
     dias = _int(r.get("dias"))
     partes = [f"Última ronda há {dias} {'dia' if dias == 1 else 'dias'}" if dias is not None else "Sem ronda lida em 90 dias",
+              "ronda não cobrada" if r.get("cobrada") is False else
               {"longa_pendente": "ronda longa pendente", "nunca": "nunca rondada", "sem_ronda": "sem ronda no prazo"}.get(r.get("tipo"), ""),
               f"sujidade {l['sujidade']}, vegetação {l['vegetacao']}" if l.get("sujidade") not in (None, "") and
               l.get("vegetacao") not in (None, "") else ""]

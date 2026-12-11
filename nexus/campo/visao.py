@@ -485,6 +485,40 @@ def _norm_nome(s) -> str:
     return " ".join(s.split())
 
 
+# ── Quem tem a ronda cobrada (Levi, 11/12/2026) ────────────────────────────────────────────────────────────────────
+# "Gostaria que o app parasse de cobrar ronda de usinas da E1, tanto nos indicadores quanto no app de campo." A regra é do
+# CLIENTE, não uma lista de usinas: vale para toda usina da E1, inclusive a que entrar depois. Para SÓ a cobrança da ronda
+# curta e da longa: a usina sai da cobertura (do total e das cobertas), do sem ronda, do nunca teve, da longa pendente,
+# da regra R11, da nota do Comando › Visão gerencial, dos e-mails, da Minha equipe, do Painel e da Central de atenção. A
+# ronda feita numa usina da E1 segue no histórico e na lista de rondas, e o extintor, o EPI (a luva conferida na ronda) e
+# o inventário continuam cobrados como antes. Um lugar só: `cobra_ronda` e o `_Base.ronda_cobrada`.
+CLIENTES_SEM_COBRANCA_RONDA = ("E1",)
+
+
+def _chave_cliente(nome) -> str:
+    """O cliente sem acento, sem caixa e sem o "Energia" do fim: o cadastro escreve "E1", e o contrato e o COS, "E1
+    Energia" (a mesma regra de `comando.gerencial.chave_cliente`)."""
+    c = _norm_nome(nome)
+    return c[:-len(" energia")].strip() if c.endswith(" energia") else c
+
+
+_SEM_COBRANCA = frozenset(_chave_cliente(c) for c in CLIENTES_SEM_COBRANCA_RONDA)
+# o nome da usina no formato do App e do Fracttal, "E1 - Cidade - UF", normalizado: "e1 - pocone - mt"
+_PREFIXO_SEM_COBRANCA = re.compile(r"^(?:" + "|".join(re.escape(c) for c in sorted(_SEM_COBRANCA)) + r")\s*-\s")
+
+
+def cobra_ronda(cliente: str = "", *nomes_da_usina) -> bool:
+    """A usina tem a ronda cobrada? Pelo cliente do cadastro (`cadastro_nexus · clientes`, pelo `cliente_id` da usina),
+    comparado sem acento nem caixa. Só sem o cliente (a usina sem `cliente_id`, ou com um que a aba não tem) vale a
+    reserva: um dos nomes dela no formato do App e do Fracttal, "E1 - Cidade - UF" (no cadastro o nome é só "Poconé"; o
+    "E1 - " vem do de-para do Fracttal). Nunca pela cidade nem pelo código do ativo: a Thopen tem a "Poconé 1"
+    (`THPN-PCN100`), e o `E1EN-PCN100` não é nome de usina."""
+    c = _chave_cliente(cliente)
+    if c:
+        return c not in _SEM_COBRANCA
+    return not any(_PREFIXO_SEM_COBRANCA.match(_norm_nome(n)) for n in nomes_da_usina if n)
+
+
 def papel_no_campo(email: str, nome: str = "") -> dict:
     """Para o login pelo Fracttal: quem entrou e o papel dele na estrutura de O&M de 10/2026 (o filtro que já vem
     marcado e quem pode aprovar OS). Vazio se a pessoa não tem papel (ou sem a chave do cadastro)."""
@@ -567,6 +601,16 @@ class _Base:
         self.pessoas = _livro("cadastro_nexus", "pessoas")
         self.time = self._time(self.pessoas)
         self.nome_cliente = {D._id(c.get("cliente_id")): str(c.get("nome") or "") for c in _livro("cadastro_nexus", "clientes")}
+        # as mobilizadas cuja ronda é cobrada (Levi, 11/12/2026: a E1 sai da cobrança de ronda; `cobra_ronda`): toda conta
+        # de COBRANÇA de ronda itera estas; o resto (PT, OS, EPI, extintores, ocorrências, as rondas feitas) segue nas
+        # mobilizadas. O mesmo formato de `mobilizadas` ({usina_id: ficha}, na mesma ordem). Os nomes do de-para entram
+        # só como a reserva da usina sem cliente
+        nomes_fora = collections.defaultdict(list)
+        for d in self.de_para:
+            nomes_fora[D._id(d.get("usina_id"))].append(str(d.get("chave_externa") or ""))
+        self.ronda_cobrada = {uid: u for uid, u in self.mobilizadas.items()
+                              if cobra_ronda(self.nome_cliente.get(D._id(u.get("cliente_id")), ""), u.get("nome"),
+                                             *nomes_fora.get(uid, ()))}
         # a estrutura de O&M de 10/2026: as regiões de campo (aba que só existe depois da 1ª publicação com ela) e a
         # região de cada equipe. Aba que não existe lê vazio: `estrutura_publicada` diz isso para a tela
         self.regiao = {}
@@ -1017,7 +1061,10 @@ def _validacao_do_dia(validacoes) -> dict:
 
 
 def _cobertura(b: _Base, rondas: list[dict], hoje) -> list[dict]:
-    """Uma linha por usina MOBILIZADA: a última ronda e há quantos dias. Nunca teve ronda = 999."""
+    """Uma linha por usina MOBILIZADA: a última ronda e há quantos dias. Nunca teve ronda = 999. `cobrada` diz se a usina
+    tem a ronda cobrada (`_Base.ronda_cobrada`, Levi, 11/12/2026): quem COBRA ronda (a cobertura, o sem ronda, as
+    pendências) usa só as cobradas; a linha da não cobrada serve ao que não é cobrança (a sujidade e a vegetação, os
+    filtros, a busca, a última ronda na Visão do responsável)."""
     ultima = {}
     for r in rondas:
         # ronda sem dia (o fato não achou o dia do início) não diz há quanto tempo foi: fica fora desta conta
@@ -1028,7 +1075,8 @@ def _cobertura(b: _Base, rondas: list[dict], hoje) -> list[dict]:
         r = ultima.get(uid)
         dias = (hoje - datetime.fromisoformat(r["data"]).date()).days if r else 999
         out.append({"usina_id": uid, **b.onde(uid), "ultima": r["data"] if r else None, "dias": dias, "tecnico": r["tecnico"] if r else "",
-                    "tipo": r["tipo"] if r else "", "falhas": r["falhas"] if r else "", "os": r["os"] if r else None})
+                    "tipo": r["tipo"] if r else "", "falhas": r["falhas"] if r else "", "os": r["os"] if r else None,
+                    "cobrada": uid in b.ronda_cobrada})
     out.sort(key=lambda x: (-x["dias"], x["usina"]))
     return out
 
@@ -1156,7 +1204,12 @@ def _registro_da_cobertura(b: _Base, cobertura: list[dict], ligadas: list[dict])
 
 def rondas(dias: int = DIAS_COBERTURA) -> leitura.Leitura:
     """As rondas de usina mobilizada, cada uma com duração, horário de Brasília e veredito, e a cobertura das usinas.
-    A conta do período (os indicadores) é `painel_rondas`, depois dos filtros da tela."""
+    A conta do período (os indicadores) é `painel_rondas`, depois dos filtros da tela.
+    - `todas`: as rondas FEITAS em usina mobilizada, com e sem cobrança de ronda (a ronda feita na E1 segue na lista);
+    - `cobertura`: uma linha por usina com a ronda COBRADA (Levi, 11/12/2026): a base de toda cobrança (o total e as
+      cobertas, o sem ronda, o nunca teve, a regra R11, a cobertura da versão do cliente);
+    - `mobilizadas`: a mesma linha de TODA usina mobilizada, com `cobrada`: para o que não é cobrança (a sujidade e a
+      vegetação, a zeladoria, os filtros e a busca das Rondas, o nome da usina na página dela)."""
     def calcular():
         b = _Base()
         hoje = _agora().date()
@@ -1173,9 +1226,10 @@ def rondas(dias: int = DIAS_COBERTURA) -> leitura.Leitura:
             r["pendencia"] = "sem_os" if r["sem_os"] else ("incompleta" if faltas else "")
             r["pend_obs"] = "; ".join(([motivo_sem_os(r["situacao_os"])] if r["sem_os"] else []) + faltas)
         todas.sort(key=lambda r: (r["data"], r["fim"] or ""), reverse=True)
-        cobertura = _cobertura(b, todas, hoje)
-        desde = _registro_da_cobertura(b, cobertura, ligadas)
-        return {"todas": todas, "cobertura": cobertura, "sem_mobilizacao": b.sem_mobilizacao,
+        mobilizadas = _cobertura(b, todas, hoje)
+        desde = _registro_da_cobertura(b, mobilizadas, ligadas)
+        return {"todas": todas, "cobertura": [c for c in mobilizadas if c["cobrada"]], "mobilizadas": mobilizadas,
+                "sem_mobilizacao": b.sem_mobilizacao,
                 "hoje": hoje.isoformat(), "registro_desde": desde,
                 "validacoes": [v for v in validacoes_por_foto(b) if v["mobilizada"]],
                 "fatos": _avisos("ronda", "fechamento"), "aviso_tecnico": _aviso_tecnico(ligadas),
@@ -1227,7 +1281,7 @@ def _resumo_rondas(rondas, lim) -> dict:
 def _por_cluster(periodo, cobertura, lim) -> list[dict]:
     """Quem ronda por cluster (Levi, 05/10: "seria melhor por cluster, aí nesse cluster clicando apareceria as mesmas
     informações porém por pessoa do cluster e também tem que ter um contador de usinas pendentes de ronda"). O cluster é
-    o do cadastro (registro mestre), pela usina. Pendentes do cluster = usinas mobilizadas dele que pedem ronda (a regra
+    o do cadastro (registro mestre), pela usina. Pendentes do cluster = usinas de ronda cobrada dele que pedem ronda (a regra
     da Central). Pendentes da pessoa = as da equipe em que ela mais ronda (a equipe da usina, do cadastro), e QUAIS são
     (Levi, 08/10: "quando aparece o técnico tem tipo 'pendentes de ronda = 5' clicando na linha tem que aparecer quais
     são essas 5"). Cobertura do cluster = usinas dele com ronda no período ÷ usinas dele, a mesma conta do indicador
@@ -1300,7 +1354,7 @@ BASE_PEQUENA = 3
 def comparativos(periodo, cobertura, lim=None) -> dict:
     """Os mesmos números do painel, agrupados por região do Brasil (pela UF), equipe, cliente, região de campo e gestor
     de contrato, todos do cadastro, pela usina (a região de campo pela equipe dela). Na região de campo, `sub` diz quem é
-    o Supervisor de Campo (ou que a vaga está aberta). Cobertura = usinas mobilizadas do grupo com ronda no período ÷ usinas do grupo (a conta do
+    o Supervisor de Campo (ou que a vaga está aberta). Cobertura = usinas de ronda cobrada do grupo com ronda no período ÷ essas usinas (a conta do
     indicador "Cobertura de usinas"); qualidade = a nota média das rondas do grupo; duração média = a média de fim −
     início; pendentes = a regra da Central. Índice das rondas = 60% qualidade + 40% cobertura: a fórmula do ranking por
     região do painel do App, só com as rondas (o App soma também as tarefas, como o Ranking das equipes da Visão do
@@ -1415,11 +1469,11 @@ def historico_usina(todas, respostas: dict, usina_id, validacoes=()) -> list[dic
 
 def painel_rondas(todas, cobertura, dias: int, hoje_iso: str) -> dict:
     """Os indicadores do período, sobre as listas já filtradas pela tela (região, supervisor):
-    - cobertura = usinas mobilizadas com ronda no período ÷ usinas mobilizadas, e a mesma conta no período anterior de
-      mesmo tamanho (a seta);
+    - cobertura = usinas com a ronda cobrada (`rondas()["cobertura"]`: a E1 fora, Levi, 11/12/2026) com ronda no período
+      ÷ essas usinas, e a mesma conta no período anterior de mesmo tamanho (a seta);
     - qualidade abaixo do limite = nota abaixo de 85 (o "atenção" do App);
     - abaixo de 10 min = checklist não percorrido (o tempo mínimo do App);
-    - usina mais atrasada = a mobilizada há mais tempo sem ronda."""
+    - usina mais atrasada = a de ronda cobrada há mais tempo sem ronda."""
     lim = _limites()
     hoje = datetime.fromisoformat(hoje_iso).date()
     piso = (hoje - timedelta(days=dias - 1)).isoformat()
@@ -1925,14 +1979,19 @@ def atencao(dias: int = 14) -> leitura.Leitura:
     - Rondas feitas: o histórico do período, com o que ficou faltando: OS que o Fracttal não criou, evidência
       incompleta (foto, registro de ação, checklist).
     - Permissões de trabalho: as PT esperando o De acordo, da mais antiga para a mais nova.
-    Nota baixa de fechamento NÃO entra: é a fila da Aprovação de OS."""
+    Nota baixa de fechamento NÃO entra: é a fila da Aprovação de OS.
+    Rondas pendentes e `usinas` (o total dos cartões, o % feitas e o kanban) são só as usinas de ronda COBRADA (Levi,
+    11/12/2026: a E1 sai da conta); `usinas_sem_cobranca` leva a última ronda das outras, sem régua, para a Visão do
+    responsável mostrar sem cobrar. As rondas feitas seguem todas."""
     def calcular():
         b = _Base()
         hoje = _agora().date()
         piso = (hoje - timedelta(days=dias - 1)).isoformat()
         rond = [r for r in _rondas_ligadas(b) if r["mobilizada"]]
+        linhas = _cobertura(b, rond, hoje)
+        cob = [c for c in linhas if c["cobrada"]]
         pendentes = []
-        for c in _cobertura(b, rond, hoje):
+        for c in cob:
             longa = LONGA_PENDENTE in c["falhas"].lower()
             if c["dias"] >= 999:
                 tipo, obs = "nunca", "Nenhuma ronda pelo App desde que a usina foi mobilizada"
@@ -1950,14 +2009,16 @@ def atencao(dias: int = 14) -> leitura.Leitura:
                               "tecnico": c["tecnico"], "obs": obs})
         # a última ronda e quem a fez vão junto: o kanban do responsável mostra também as usinas em dia
         # e a OS dela: a Visão do responsável abre o card da ronda pela OS (18/10/2026)
-        cob = _cobertura(b, rond, hoje)
         # a equipe da usina pode ser mais de uma (o kanban do responsável, 19/10/2026): na conta guardada da Central, que
         # se renova em segundo plano, e não no clique (as atribuições do PCM levam ~2 s na 1ª leitura)
-        eqs = equipes_das_usinas([c["usina_id"] for c in cob], b)
-        usinas = [{**{k: c[k] for k in ("usina", "usina_id", "equipe", "uf", "regiao_br", "cidade", "dias", "ultima",
-                                        "tecnico", "os") + _PAPEIS}, "cliente": c.get("cliente") or "",
-                   "equipes": eqs.get(c["usina_id"]) or ([c["equipe"]] if c.get("equipe") else [])}
-                  for c in cob]
+        eqs = equipes_das_usinas([c["usina_id"] for c in linhas], b)
+
+        def da_usina(c):
+            return {**{k: c[k] for k in ("usina", "usina_id", "equipe", "uf", "regiao_br", "cidade", "dias", "ultima",
+                                         "tecnico", "os", "cobrada") + _PAPEIS}, "cliente": c.get("cliente") or "",
+                    "equipes": eqs.get(c["usina_id"]) or ([c["equipe"]] if c.get("equipe") else [])}
+        usinas = [da_usina(c) for c in cob]
+        sem_cobranca = [da_usina(c) for c in linhas if not c["cobrada"]]
         feitas = []
         for r in sorted((r for r in rond if r["data"] >= piso), key=lambda r: (r["data"], r["fim"] or ""), reverse=True):
             faltas = [f.strip() for f in r["falhas"].split(";") if f.strip() and f.strip().lower() != LONGA_PENDENTE]
@@ -1971,7 +2032,7 @@ def atencao(dias: int = 14) -> leitura.Leitura:
         if p.erro:
             raise SemBanco(p.erro)
         return {"pendentes": pendentes, "feitas": feitas, "pts": p.dados.get("aguardando") or [], "usinas": usinas,
-                "times": b.times(), "sem_mobilizacao": b.sem_mobilizacao,
+                "usinas_sem_cobranca": sem_cobranca, "times": b.times(), "sem_mobilizacao": b.sem_mobilizacao,
                 "fatos": {**_avisos("ronda"), **(p.dados.get("fatos") or {})}, **_estrutura(b)}
     return _ler(("visao_atencao", dias), calcular)
 

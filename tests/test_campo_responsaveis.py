@@ -200,6 +200,7 @@ def test_pt_parada_de_hoje_e_agora_e_vai_para_o_topo():
 
     class B:
         mobilizadas = {1: {}, 2: {}}
+        ronda_cobrada = mobilizadas         # as duas com a ronda cobrada (`visao._Base.ronda_cobrada`, 11/12/2026)
 
         @staticmethod
         def onde(uid):

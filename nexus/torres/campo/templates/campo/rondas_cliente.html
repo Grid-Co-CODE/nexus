@@ -11,7 +11,7 @@
   {% if erro %}<div class="cn-erro cn-aviso" role="status">Parte das informações não carregou agora. Tente de novo em instantes.</div>{% endif %}
   <div class="vc-numeros cli-rondas-num">
     <section class="vc-num"><p class="vc-num-t"><i class="ph ph-path" aria-hidden="true"></i>Rondas no mês</p><p class="vc-num-v"><b>{{ r.n }}</b> {{ 'ronda' if r.n == 1 else 'rondas' }}</p></section>
-    <section class="vc-num"><p class="vc-num-t"><i class="ph ph-solar-panel" aria-hidden="true"></i>Usinas visitadas</p><p class="vc-num-v"><b>{{ r.com_ronda }}</b> de {{ r.usinas }}</p></section>
+    <section class="vc-num"><p class="vc-num-t"><i class="ph ph-solar-panel" aria-hidden="true"></i>Usinas visitadas</p><p class="vc-num-v">{% if r.usinas %}<b>{{ r.com_ronda }}</b> de {{ r.usinas }}{% else %}<b>—</b>{% endif %}</p></section>
     <section class="vc-num"><p class="vc-num-t"><i class="ph ph-clock-countdown" aria-hidden="true"></i>Sem ronda há 7 dias ou mais</p><p class="vc-num-v"><b>{{ r.atrasadas }}</b> {{ 'usina' if r.atrasadas == 1 else 'usinas' }}</p><p class="vc-num-d">agora</p></section>
   </div>
   <section class="vc-q cli-tab" aria-labelledby="cli-rondas-t">
@@ -33,7 +33,8 @@
       <tbody>{% for c in r.cobertura %}
         <tr><td><b>{{ c.usina }}</b></td><td>{{ (c.ultima[8:10] ~ '/' ~ c.ultima[5:7] ~ '/' ~ c.ultima[:4]) if c.ultima else 'nenhuma registrada' }}</td>
           <td>{% if c.dias is none %}—{% else %}<span class="cn-pill cn-{{ 'alerta' if c.dias >= 7 else 'ok' }}">{{ c.dias }} {{ 'dia' if c.dias == 1 else 'dias' }}</span>{% endif %}</td></tr>
-      {% else %}<tr><td colspan="3" class="mudo">Nenhuma usina.</td></tr>{% endfor %}</tbody></table></div>
+      {# a usina sem cobrança de ronda (a E1, 11/12/2026) não entra aqui: as rondas feitas nela ficam na tabela de cima #}
+      {% else %}<tr><td colspan="3" class="mudo">Nenhuma usina com cobrança de ronda.</td></tr>{% endfor %}</tbody></table></div>
   </section>
 </div>
 {% endblock %}

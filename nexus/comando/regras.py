@@ -236,7 +236,8 @@ def r09_capacidade(resumo: dict, semana: str) -> list[dict]:
 
 # ── R11 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 def r11_sem_ronda(cobertura: list[dict]) -> list[dict]:
-    """A usina mobilizada sem ronda há mais de 7 dias (a cobertura de Campo · App → Rondas; 999 = nunca)."""
+    """A usina mobilizada sem ronda há mais de 7 dias (a cobertura de Campo · App → Rondas; 999 = nunca). A cobertura é só
+    das usinas de ronda cobrada (`visao.rondas()["cobertura"]`): a usina da E1 não vira insight (Levi, 11/12/2026)."""
     out = []
     for c in cobertura:
         dias = int(c.get("dias") or 0)

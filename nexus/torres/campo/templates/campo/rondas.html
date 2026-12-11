@@ -23,9 +23,11 @@
         {{ termo('A ronda do App') }}<dd>O técnico caminhando pela usina em etapas (chegada, entrada e base, perímetro, campo,
           trackers, fechar), com fotos; no fechamento vira OS de ronda no Fracttal. Diferente da ronda do COS, que é remota.</dd>
         {{ termo('Período') }}<dd>Os números e a tabela são dos últimos {{ dias }} dias; a tabela vem de {{ limite }} em {{ limite }}.</dd>
-        {{ termo('Cobertura') }}<dd>Usinas mobilizadas (OPERAÇÃO no cadastro e já mobilizadas) com pelo menos uma ronda no
-          período, sobre o total delas; a seta compara com o período anterior do mesmo tamanho.</dd>
-        {{ termo('Nunca tiveram ronda') }}<dd>Usinas mobilizadas sem nenhuma ronda em todo o registro do Nexus{% if registro_desde %} (desde {{ dmy(registro_desde) }}){% endif %},
+        {{ termo('Cobertura') }}<dd>Usinas mobilizadas (OPERAÇÃO no cadastro e já mobilizadas) com a ronda cobrada e com pelo
+          menos uma ronda no período, sobre o total delas; a seta compara com o período anterior do mesmo tamanho.</dd>
+        {{ termo('Ronda não cobrada') }}<dd>As usinas de cliente sem cobrança de ronda ({{ clientes_sem_ronda|join(', ') }})
+          ficam fora da cobertura, do sem ronda e do nunca teve. A ronda feita nelas segue nos registros.</dd>
+        {{ termo('Nunca tiveram ronda') }}<dd>Usinas de ronda cobrada sem nenhuma ronda em todo o registro do Nexus{% if registro_desde %} (desde {{ dmy(registro_desde) }}){% endif %},
           não só no período.</dd>
         {{ termo('Sem ronda') }}<dd>Em Filtros, "Mostrar" troca as rondas pelas usinas sem ronda (no período, há 7 dias ou
           mais, ou nunca), com a equipe, os técnicos e a última OS feita na usina.</dd>
@@ -68,7 +70,7 @@
      "Central fica com o que está pendente; Rondas fica só com o que foi feito"). Saíram da faixa o "Nunca tiveram ronda"
      (pedido dele de 08/10/2026) e a "Usina mais atrasada"; fica uma linha com o total daqui, que leva até lá. A lista
      continua no "Mostrar" dos Filtros #}
-  <p class="rd-pend"><i class="ph ph-arrow-bend-down-right" aria-hidden="true"></i>{% if k.nunca %}<span title="{{ 'Usinas mobilizadas sem nenhuma ronda em todo o registro do Nexus, não só no período: livro de rondas do App' ~ (' desde ' ~ dmy(registro_desde) if registro_desde else '') ~ ', rondas avulsas e a carga do checklist das rondas sem OS.' }}"><b>{{ k.nunca }}</b> usina{{ 's nunca tiveram' if k.nunca != 1 else ' nunca teve' }} ronda.</span> {% endif %}<span>O que está pendente fica na <a href="{{ url_for('torre_campo.atencao') }}">Central de atenção</a>.</span></p>
+  <p class="rd-pend"><i class="ph ph-arrow-bend-down-right" aria-hidden="true"></i>{% if k.nunca %}<span title="{{ 'Usinas de ronda cobrada sem nenhuma ronda em todo o registro do Nexus, não só no período: livro de rondas do App' ~ (' desde ' ~ dmy(registro_desde) if registro_desde else '') ~ ', rondas avulsas e a carga do checklist das rondas sem OS.' }}"><b>{{ k.nunca }}</b> usina{{ 's nunca tiveram' if k.nunca != 1 else ' nunca teve' }} ronda.</span> {% endif %}<span>O que está pendente fica na <a href="{{ url_for('torre_campo.atencao') }}">Central de atenção</a>.</span></p>
 
   {# a barra de uma linha (o modelo do Histórico do OS Creator Web, Levi, 03/11/2026): o Buscar por usina vai à página
      da usina; a busca filtra a tabela; os Filtros abrem o painel (só valem no Aplicar; fechar sem aplicar descarta; no
@@ -132,14 +134,15 @@
       {% for a, nome in abas %}<a href="{{ url(aba=None if a == 'registros' else a, pag=None) }}"{% if a == aba %} aria-current="page"{% endif %}>{{ nome }}{% if a == 'trackers' %}<i>{{ trackers|length }}</i>{% endif %}</a>{% endfor %}
     </nav>
 
-    {% if cliente %}<div class="cn-faixa-equipe"><b>{{ cliente }}</b><span>cobertura das rondas: <b class="cn-t-{{ 'ok' if (k.cobertura_pct or 0) >= 80 else ('alerta' if (k.cobertura_pct or 0) >= 50 else 'critico') }}">{{ k.cobertura_pct }}%</b></span>
-      <span>{{ k.cobertas }} de {{ k.usinas }} usinas mobilizadas do cliente no cadastro com ronda nos últimos {{ dias }} dias</span>
+    {% if cliente and cliente_sem_ronda %}<div class="cn-faixa-equipe"><b>{{ cliente }}</b><span>sem cobrança de ronda: as rondas feitas aparecem nos registros, sem cobertura</span></div>
+    {% elif cliente %}<div class="cn-faixa-equipe"><b>{{ cliente }}</b><span>cobertura das rondas: <b class="cn-t-{{ 'ok' if (k.cobertura_pct or 0) >= 80 else ('alerta' if (k.cobertura_pct or 0) >= 50 else 'critico') }}">{{ k.cobertura_pct }}%</b></span>
+      <span>{{ k.cobertas }} de {{ k.usinas }} usinas mobilizadas do cliente no cadastro, de ronda cobrada, com ronda nos últimos {{ dias }} dias</span>
       {% if cob != 'sem' %}<a class="cn-link" href="{{ url(cob='sem', pag=None) }}">ver as {{ k.usinas - k.cobertas }} sem ronda</a>{% endif %}</div>{% endif %}
 
     {% if aba == 'registros' and cob %}
     {# as usinas sem ronda (Levi, 08/10: "usina, equipe, técnicos, supervisor e última OS feita na usina (para conseguir
        rastrear a última vez que o técnico foi lá)"); desde 03/11/2026 um filtro dos Registros, não uma aba #}
-    <div class="cn-lista-cab"><h2>Sem ronda</h2><span class="mudo">{{ n_sem_ronda }} de {{ k.usinas }} usinas mobilizadas{% if cob == 'nunca' %} sem nenhuma ronda no registro{% if registro_desde %} (desde {{ dia_curto(registro_desde) }}){% endif %}{% elif cob == 'atrasadas' %} sem ronda há 7 dias ou mais{% else %} sem ronda nos últimos {{ dias }} dias{% endif %} · a mais esquecida primeiro</span>{{ paginas(n_sem_ronda) }}</div>
+    <div class="cn-lista-cab"><h2>Sem ronda</h2><span class="mudo">{{ n_sem_ronda }} de {{ k.usinas }} usinas de ronda cobrada{% if cob == 'nunca' %} sem nenhuma ronda no registro{% if registro_desde %} (desde {{ dia_curto(registro_desde) }}){% endif %}{% elif cob == 'atrasadas' %} sem ronda há 7 dias ou mais{% else %} sem ronda nos últimos {{ dias }} dias{% endif %} · a mais esquecida primeiro</span>{{ paginas(n_sem_ronda) }}</div>
     <div class="cn-tab cn-tab--rondas"><table class="cn-ordenavel">
       <thead><tr><th>Usina</th><th>Equipe</th><th>Técnicos</th><th>Região de campo</th><th>Gestor de contrato</th><th data-primeiro="desc">Última OS na usina</th><th data-primeiro="desc" aria-sort="descending">Última ronda</th></tr></thead>
       <tbody>

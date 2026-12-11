@@ -719,7 +719,7 @@ def _resp_ronda(usina_id):
                                                               usina_id, d.get("validacoes") or [])
         r = (next((x for x in hist if _num(x.get("os")) == os_ and not x.get("validada")), None) if os_ else
              next((x for x in hist if dia and x.get("data") == dia), None))
-        nome = next((c.get("usina") for c in d.get("cobertura") or [] if c.get("usina_id") == usina_id), "")
+        nome = next((c.get("usina") for c in d.get("mobilizadas") or [] if c.get("usina_id") == usina_id), "")
         erro = leitura.erro or ""
     except Exception as e:      # noqa: BLE001 — a janela diz o erro; a Visão segue
         _log_campo.exception("Visão do responsável: o card da ronda da usina %s não montou", usina_id)
@@ -1455,7 +1455,10 @@ def rondas():
                 and (not cliente or x.get("cliente") == cliente)
                 and (not equipe or x.get("equipe") == equipe)
                 and (sem_usina or not usina or str(x.get("usina_id") or "") == usina)]
+    # a cobertura, o sem ronda e o nunca teve: só as usinas de ronda cobrada (Levi, 11/12/2026: a E1 sai da conta); as
+    # listas dos filtros e a busca seguem com todas as mobilizadas (`mobilizadas`), e as rondas feitas, todas
     cobertura = filtra(d.get("cobertura") or [])
+    mobilizadas = d.get("mobilizadas") or []
     painel = visao.painel_rondas(filtra(d.get("todas") or []), cobertura, dias, d.get("hoje") or visao._agora().date().isoformat())
     lim = painel["kpi"]["dur_min"]
     registros = [r for r in painel["periodo"]
@@ -1489,20 +1492,20 @@ def rondas():
                         r.get("regiao_campo") or "", r.get("supervisor_campo") or "", r.get("gestor") or ""])
         return Response("﻿" + buf.getvalue(), mimetype="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="rondas-{dias}d.csv"'})
-    clientes = sorted({c.get("cliente") for c in d.get("cobertura") or [] if c.get("cliente")})
+    clientes = sorted({c.get("cliente") for c in mobilizadas if c.get("cliente")})
     # as usinas do filtro: as mobilizadas (e as que tiveram ronda) que passam pelos OUTROS filtros — escolher o cliente
     # ou o responsável encurta a lista de usinas; a escolhida fica sempre
     nomes_usina = {}
-    for x in filtra(d.get("cobertura") or [], sem_usina=True) + filtra(d.get("todas") or [], sem_usina=True):
+    for x in filtra(mobilizadas, sem_usina=True) + filtra(d.get("todas") or [], sem_usina=True):
         if x.get("usina_id") and x.get("usina"):
             nomes_usina.setdefault(str(x["usina_id"]), x["usina"])
     if usina and usina not in nomes_usina:
-        uid_ = next((x for x in (d.get("cobertura") or []) + (d.get("todas") or []) if str(x.get("usina_id") or "") == usina), None)
+        uid_ = next((x for x in mobilizadas + (d.get("todas") or []) if str(x.get("usina_id") or "") == usina), None)
         nomes_usina[usina] = (uid_ or {}).get("usina") or f"usina {usina}"
     opcoes_usina = sorted(nomes_usina.items(), key=lambda kv: _ordem_do_nome(kv[1]))
-    equipes = sorted({x.get("equipe") for x in (d.get("cobertura") or []) + (d.get("todas") or []) if x.get("equipe")}
+    equipes = sorted({x.get("equipe") for x in mobilizadas + (d.get("todas") or []) if x.get("equipe")}
                      | ({equipe} if equipe else set()), key=_ordem_do_nome)
-    papeis = _papeis(d, d.get("cobertura") or [], regiao_campo, gestor)
+    papeis = _papeis(d, mobilizadas, regiao_campo, gestor)
     # de 300 em 300: a página das rondas, ou das usinas sem ronda com o filtro
     lista = sem_ronda if cob else registros
     n_pag = max(1, -(-len(lista) // LIMITE_LINHAS))
@@ -1529,7 +1532,7 @@ def rondas():
     # só da usina"): todas as usinas da tela, sem os filtros (buscar é ir à usina, não filtrar)
     # (a lista no estilo do Nexus, com o cliente e a UF embaixo do nome: 03/11/2026, "essa lista está mal formatada")
     busca = {}
-    for x in (d.get("cobertura") or []) + (d.get("todas") or []):
+    for x in mobilizadas + (d.get("todas") or []):
         if x.get("usina_id") and x.get("usina"):
             busca.setdefault(x["usina_id"], (x["usina"], " · ".join(v for v in (x.get("cliente"), x.get("uf")) if v)))
     # a lista é a da busca compartilhada com a Central da usina (`_busca_usina.html`, 04/11/2026): o endereço vai junto
@@ -1544,12 +1547,13 @@ def rondas():
         pag=pag, n_pag=n_pag, limite=LIMITE_LINHAS, cobertura=cobertura, registro_desde=d.get("registro_desde") or "",
         trackers=painel["trackers"], regioes=visao.REGIOES, **papeis, duracao=_duracao, iniciais=_iniciais,
         equipe=equipe, cliente=cliente, clientes=clientes, responsavel=responsavel,
-        opcoes_responsavel=_opcoes_responsavel(d.get("cobertura") or [], responsavel), usina=usina,
+        opcoes_responsavel=_opcoes_responsavel(mobilizadas, responsavel), usina=usina,
         opcoes_usina=opcoes_usina, equipes=equipes, etiquetas=etiquetas, n_filtros=n_filtros,
         limpar_tudo=dict(regiao_campo=TODOS, gestor=TODOS, **{c: None for c in (
             "cob", "regiao", "cliente", "usina", "responsavel", "equipe", "dur", "pend", "ind", "q", "pag", "aba")}),
         usinas_busca=usinas_busca, explicacao_avulsa=ronda_avulsa.EXPLICACAO,
-        explicacao_validada=visao.VALIDADA_EXPLICACAO))
+        explicacao_validada=visao.VALIDADA_EXPLICACAO, clientes_sem_ronda=visao.CLIENTES_SEM_COBRANCA_RONDA,
+        cliente_sem_ronda=bool(cliente) and not visao.cobra_ronda(cliente)))
 
 
 @bp.route("/rondas/buscar-usina")
@@ -1560,7 +1564,7 @@ def rondas_buscar_usina():
     alvo = visao._norm_nome(texto)
     d = visao.rondas().dados or {}
     nomes = {}
-    for x in (d.get("cobertura") or []) + (d.get("todas") or []):
+    for x in (d.get("mobilizadas") or []) + (d.get("todas") or []):
         if x.get("usina_id") and x.get("usina"):
             nomes.setdefault(x["usina_id"], x["usina"])
     iguais = [u for u, n in nomes.items() if visao._norm_nome(n) == alvo]
@@ -1581,7 +1585,7 @@ def rondas_usina(usina_id):
     ronda_checklist.pedir_releitura()
     campo_aprovacao._pedir_releitura()
     hist = visao.historico_usina(d.get("todas") or [], ronda_checklist.respostas(), usina_id, d.get("validacoes") or [])
-    usina = next((c for c in d.get("cobertura") or [] if c["usina_id"] == usina_id), None) or (hist[0] if hist else None)
+    usina = next((c for c in d.get("mobilizadas") or [] if c["usina_id"] == usina_id), None) or (hist[0] if hist else None)
     # a validação por foto (08/10/2026) é leitura, não ronda: fora da contagem de rondas; a ronda que ela revisou fica
     # fora da evolução (no dia dela, vale o valor validado)
     rondas_hist = [r for r in hist if not r.get("validada")]
@@ -1608,7 +1612,7 @@ def rondas_detalhe(usina_id):
     os_, dia, ini = request.args.get("os", ""), request.args.get("data", ""), request.args.get("ini", "")
     r = next((x for x in hist if not x.get("validada") and x["data"] == dia
               and (str(x.get("os") or "") == os_ if os_ else (x.get("ini_hm") or "") == ini)), None)
-    usina = next((c for c in d.get("cobertura") or [] if c["usina_id"] == usina_id), None) or r
+    usina = next((c for c in d.get("mobilizadas") or [] if c["usina_id"] == usina_id), None) or r
     return render_template("campo/_ronda_detalhe.html", r=r, usina=usina, usina_id=usina_id, duracao=_duracao,
                            iniciais=_iniciais, dia_curto=_dia_curto, explicacao_avulsa=ronda_avulsa.EXPLICACAO)
 

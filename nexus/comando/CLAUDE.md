@@ -44,7 +44,7 @@ muito boa"; e "construa o que você sugere"). PRD e tarefas no formato do Taskma
 | R06* OS corretiva aberta em ativo que já tem chamado de garantia | chamados | o banco: `nexus_os · fato_tarefa_os` × `nexus_chamados · fato_chamado` (pelo `equipamento_id`) |
 | R07 extintor vencido | hseq | `hseq/extintores.extintores` + `decisoes.separar` (sem os excluídos) + `por_usina` |
 | R09 equipe acima da capacidade na semana | pcm | o banco do robô do PCM (`pcm/fonte.ler`): `resumo` da `semana_ativa`, `hh_util > hh_disp` |
-| R11 usina sem ronda há mais de 7 dias | campo | `campo/visao.rondas().cobertura` |
+| R11 usina sem ronda há mais de 7 dias | campo | `campo/visao.rondas().cobertura` (só as usinas de ronda cobrada: a E1 fora desde 11/12/2026, `visao.cobra_ronda`) |
 | R13 chamado aguardando o fabricante há 5 dias ou mais | chamados | `campo/responsaveis.chamados` (o fato + a troca de status da tela de Garantias) |
 | N01 normalizada com a OS aberta 7+ dias / hora a corrigir | cos | `cos/normalizacoes.ler` + `_item` |
 
@@ -1473,7 +1473,8 @@ usina com quatro itens; cada um vale de 0 a 100 e a nota é a média simples dos
 O que fica FORA (sem dado não se inventa, e zero não cobre dado):
 - o item sem garantia no contrato (7 dos 16 contratos não garantem disponibilidade) ou sem dado no Nexus;
 - o PR acima de 100%: é leitura errada (uma usina com 558,7% em outubro valeria nota cheia com o teto);
-- a ronda da usina nunca rondada pelo App (a E1 é corretiva por demanda: a régua de ronda não é dela);
+- a ronda da usina nunca rondada pelo App, e a da usina sem cobrança de ronda, no vigente e no fechado (Levi,
+  11/12/2026: a E1 não tem a ronda cobrada, `campo/visao.cobra_ronda`; o `ronda_cobrada` vem da Visão do responsável);
 - no mês fechado, os prazos de OS (a pendência que o Nexus tem é a de hoje) e o plano da semana (não fica guardado por mês);
 - a usina com menos de dois itens medidos fica SEM nota (a E1 sairia com 100 só por não ter OS atrasada).
 

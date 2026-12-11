@@ -441,6 +441,9 @@ def _rondas(u: dict, p: dict, com_pessoas: bool) -> list[str]:
                                      _junta(quando, "" if nunca else _dia(r.get("ultima")),
                                             PR._RONDA_TIPO.get(r.get("tipo"), ""),
                                             r.get("obs") or ("nunca rondada" if nunca else ""))))
+    # a usina sem cobrança de ronda (a E1, Levi, 11/12/2026): o diagnóstico não pede ronda para ela
+    if r.get("cobrada") is False:
+        out.append("- Ronda não cobrada nesta usina (cliente sem cobrança de ronda): não é pendência nem atraso.")
     rd = p.get("rondas")
     if rd is None:
         out.append("- Histórico de rondas: sem leitura.")

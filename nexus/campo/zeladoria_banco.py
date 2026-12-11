@@ -81,7 +81,9 @@ def _dados():
     if leitura.erro:
         raise RuntimeError(f"as rondas do banco não vieram: {leitura.erro}")
     d = leitura.dados or {}
-    return {"todas": d.get("todas") or [], "cobertura": d.get("cobertura") or [], "validacoes": d.get("validacoes") or [],
+    # o universo é o de TODAS as mobilizadas (`mobilizadas`), não a `cobertura`: desde 11/12/2026 a cobertura é só das
+    # usinas de ronda cobrada (a E1 fora), e a leitura de sujidade e vegetação não é cobrança de ronda
+    return {"todas": d.get("todas") or [], "cobertura": d.get("mobilizadas") or [], "validacoes": d.get("validacoes") or [],
             "respostas": ronda_checklist.respostas(), "tarefas": visao._livro(FT.LIVRO, FT.ABA),
             "checklist_ate": ronda_checklist.estado().get("ate") or ""}
 

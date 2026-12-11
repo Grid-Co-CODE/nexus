@@ -19,8 +19,9 @@ from ..pcm import quadro as Q
 from . import visao
 # a régua de "Atrasada" da Visão do gestor (Levi, 01/12/2026: "trocar por tarefas atrasadas"): a MESMA função, sem cópia
 from .visao_gestor import _cancelada, _dia, situacao_da_tarefa
-# a mesma régua do Painel: nunca, sem_ronda, longa_pendente, em_dia, sem_dado
-from .painel_responsavel import _situacao_da_ronda
+# a mesma régua do Painel: nunca, sem_ronda, longa_pendente, em_dia, sem_dado; e a usina sem cobrança de ronda (a E1,
+# 11/12/2026) fora dela
+from .painel_responsavel import _situacao_da_ronda, ronda_cobrada
 
 
 def _sem_acento(s: str) -> str:
@@ -169,9 +170,11 @@ def pausadas(rows: list[dict], usinas: list[dict], hoje: date, vigentes: set | N
 def rondas_pela_falta(usinas: list[dict]) -> list[dict]:
     """Levi, 30/11/2026: "Primeiro aparecer as que não tem rondas [...] E depois aparecer as que mais dia sem rondas".
     Primeiro as que nunca tiveram; depois as de `dias` conhecido, do maior para o menor (qualquer tipo); sem dado por
-    último; empate pelo nome."""
+    último; empate pelo nome. A usina sem cobrança de ronda (a E1, Levi, 11/12/2026) não entra: não é ronda que falta."""
     linhas = []
     for u in usinas:
+        if not ronda_cobrada(u):
+            continue
         r = u.get("ronda") or {}
         linhas.append({"usina_id": u["usina_id"], "usina": u["usina"], "situacao": _situacao_da_ronda(u),
                        "dias": _dias_ronda(u), "ultima": r.get("ultima") or "", "tecnico": r.get("tecnico") or ""})
@@ -281,8 +284,10 @@ def rondas_do_tecnico(usinas: list[dict]) -> dict:
         return f"{k} {'usina' if k == 1 else 'usinas'}"
     partes = [f"{us(sem)} sem ronda" if sem else "",
               (f"{longa} com a longa pendente" if sem else f"{us(longa)} com a longa pendente") if longa else ""]
+    # só usina sem cobrança de ronda (a E1, 11/12/2026): diz isso, e não "nenhuma usina"
     texto = " · ".join(p for p in partes if p) or ("rondas em dia" if n["em_dia"] else
-                                                   "sem dado de ronda" if lista else "nenhuma usina")
+                                                   "sem dado de ronda" if lista else
+                                                   "sem cobrança de ronda" if usinas else "nenhuma usina")
     tom = "critico" if sem else "alerta" if longa else "ok" if n["em_dia"] else "neutro"
     return {"sem_ronda": sem, "longa": longa, "texto": texto, "tom": tom, "lista": lista}
 

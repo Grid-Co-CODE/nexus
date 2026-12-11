@@ -155,8 +155,16 @@ def pendencias_os(usinas: list[dict], hoje=None) -> dict:
     return {"os": len(todas), "atrasadas": len(com_atr), "pausadas": len(com_par), "grupos": grupos}
 
 
+def ronda_cobrada(u: dict) -> bool:
+    """A linha da Visão é de usina com a ronda cobrada (Levi, 11/12/2026: a E1 não; `visao.cobra_ronda`, marcada no
+    `responsaveis.montar`). A linha sem a marca (de antes dela) conta como cobrada."""
+    return (u.get("ronda") or {}).get("cobrada") is not False
+
+
 def _situacao_da_ronda(u: dict) -> str:
     r = u.get("ronda") or {}
+    if not ronda_cobrada(u):
+        return "sem_cobranca"
     if r.get("tipo") in R.RONDA_ORDEM:
         return r["tipo"]
     dias = r.get("dias")
@@ -164,8 +172,10 @@ def _situacao_da_ronda(u: dict) -> str:
 
 
 def rondas(usinas: list[dict]) -> dict:
-    """Todas as usinas pela ronda, na régua da Central de atenção (nunca teve, sem ronda há 7 dias ou mais, longa
-    pendente, em dia, sem dado), a que mais pede em cima (`ordem_da_ronda`: em dia, a mais antiga primeiro)."""
+    """As usinas de ronda cobrada pela ronda, na régua da Central de atenção (nunca teve, sem ronda há 7 dias ou mais,
+    longa pendente, em dia, sem dado), a que mais pede em cima (`ordem_da_ronda`: em dia, a mais antiga primeiro). A usina
+    sem cobrança de ronda (a E1, 11/12/2026) fica fora do quadro, do total e do % em dia."""
+    usinas = [u for u in usinas if ronda_cobrada(u)]
     cont = collections.Counter(_situacao_da_ronda(u) for u in usinas)
     linhas = []
     for u in sorted(usinas, key=R.ordem_da_ronda):

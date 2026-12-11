@@ -54,7 +54,7 @@ quem recebe pelo nome e o e-mail numa moldura sem script; "Mandar esta para mim"
 
 A fonte "Pendências das usinas" é o Painel do responsável (`campo/painel_responsavel.montar` sobre a Visão do
 responsável de 5 min) em e-mail: PT esperando o De acordo, OS atrasadas e pausadas com o motivo, usinas sem ronda há 7
-dias ou mais, chamados de garantia abertos, extintores vencidos, usinas abaixo de 90% da meta; 12 linhas por seção e o
+dias ou mais (só as de ronda cobrada: a E1 fora desde 11/12/2026, `campo/visao.cobra_ronda`), chamados de garantia abertos, extintores vencidos, usinas abaixo de 90% da meta; 12 linhas por seção e o
 "e mais N" com o link do Painel do responsável. Pedido do Levi: o conteúdo passa por ele antes de ligar.
 
 ## O evento do App (`evento_app.py`, a fase 3: o lado do Nexus pronto, o do App a fazer)

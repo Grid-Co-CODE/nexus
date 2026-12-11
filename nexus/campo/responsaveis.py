@@ -72,7 +72,8 @@ REGUAS = (
                                           "ou 3 em 7; atenção com 3 em 30, 2 em 7 ou acima do P90 da família; monitorar "
                                           "pode esperar."),
     ("acomp", "ronda", "Rondas", "Central de atenção: nunca teve ronda, ou sem ronda há 7 dias ou mais, é crítico; ronda "
-                                 "longa pendente é atenção."),
+                                 "longa pendente é atenção. A usina de cliente sem cobrança de ronda (a E1) mostra a "
+                                 "última ronda em cinza, sem cobrar."),
     ("acomp", "limpeza", "Limpeza", "Rondas › Sujidade e vegetação, a última leitura da usina: nível 5 ou vala obstruída "
                                     "é crítico; nível 4, vala parcial ou sensor sujo é atenção."),
     ("acomp", "pt", "PT", "APR e PT: PT esperando o De acordo há mais de 2 h é crítico; se é de hoje, vai para o "
@@ -417,7 +418,8 @@ def limpeza() -> tuple[dict, dict]:
     if lei.erro:
         raise visao.SemBanco(lei.erro)
     d = lei.dados or {}
-    suj = visao.sujidade_vegetacao(d.get("todas") or [], d.get("cobertura") or [], ronda_checklist.respostas(), 90,
+    # todas as mobilizadas, com e sem cobrança de ronda (a E1, 11/12/2026): a limpeza não é cobrança de ronda
+    suj = visao.sujidade_vegetacao(d.get("todas") or [], d.get("mobilizadas") or [], ronda_checklist.respostas(), 90,
                                    d.get("hoje") or visao._agora().date().isoformat(), d.get("validacoes") or [])
     por = {x["usina_id"]: x for x in suj.get("linhas") or [] if x.get("usina_id")}
     return por, {"com_leitura": len(por)}
@@ -741,6 +743,8 @@ def alertas_acompanhamento(u: dict) -> tuple[list[dict], list[str]]:
                    "titulo": "Nunca teve ronda" if r["tipo"] == "nunca" else f"Sem ronda há {r['dias']} dias"})
     elif r.get("tipo") == "longa_pendente":
         al.append({"area": "ronda", "nivel": "atencao", "titulo": "Ronda longa pendente"})
+    elif r.get("cobrada") is False:
+        pass                # sem cobrança de ronda (a E1, 11/12/2026): a ronda não vira alerta nem "o que está bem"
     elif r.get("dias") is not None and r["dias"] < 999:
         bem.append("ronda " + ("hoje" if r["dias"] == 0 else ("ontem" if r["dias"] == 1 else f"há {r['dias']} dias")))
     # a limpeza da última ronda, na régua das Rondas (`visao.criticidade`: o "status" dela, o mais grave primeiro)
@@ -873,6 +877,12 @@ def linha_acompanhamento(u: dict) -> dict:
     elif r.get("tipo") == "longa_pendente":
         ronda, ronda_txt = _v("longa pend.", "alerta"), "Ronda longa pendente"
         ronda_ref = _ronda_ref(r.get("os"), ultima, f"última ronda em {_dm(ultima)}")
+    elif r.get("cobrada") is False:
+        # a usina sem cobrança de ronda (a E1, Levi, 11/12/2026): a última ronda, se houver, em cor neutra
+        d = r.get("dias")
+        ronda = _v("—" if d is None else ("hoje" if d == 0 else f"há {d} d"), "neutro")
+        ronda_txt = "Ronda não cobrada nesta usina (cliente sem cobrança de ronda)"
+        ronda_ref = _ronda_ref(r.get("os"), ultima, f"última ronda em {_dm(ultima)}") if d is not None else None
     elif r.get("dias") is not None and r["dias"] < 999:
         ronda = _v("hoje" if r["dias"] == 0 else f"há {r['dias']} d", "ok")
         ronda_txt = "Em dia"
@@ -970,6 +980,15 @@ def montar(b, usinas_ronda, pendentes, pts, fontes, hoje) -> list[dict]:
         r = dict(ronda.get(uid) or {})
         if uid in pend:
             r.update(tipo=pend[uid].get("tipo"), obs=pend[uid].get("obs"))
+        # a usina sem cobrança de ronda (Levi, 11/12/2026: a E1; `visao.cobra_ronda`) leva a última ronda sem régua: nem
+        # alerta, nem "em dia", nem o 999 de "nunca teve". Quem conta ronda (o Painel, a Minha equipe, os e-mails, a nota
+        # do gerencial) a deixa de fora por `cobrada`
+        r["cobrada"] = uid in b.ronda_cobrada
+        if not r["cobrada"]:
+            r.pop("tipo", None)
+            r.pop("obs", None)
+            if isinstance(r.get("dias"), (int, float)) and r["dias"] >= 999:
+                r["dias"] = None
         u = {"usina_id": uid, **{k: o[k] for k in ("usina", "uf", "cidade", "equipe", "cliente", "regiao_campo",
                                                   "gestor", "responsavel", "cluster")},
              "meta": fontes["metas"].get(uid), "disp": fontes["disp"].get(uid), "ativos": fontes["ativos"].get(uid),
@@ -1187,10 +1206,10 @@ RONDA_ORDEM = {"nunca": 0, "sem_ronda": 1, "longa_pendente": 2}
 def ordem_da_ronda(u: dict):
     """O Acompanhamento pela ronda, a pior em cima, na régua da Central de atenção: nunca teve ronda; sem ronda há 7
     dias ou mais (mais dias primeiro); ronda longa pendente; em dia (a mais antiga primeiro: "há 4 d" antes de "hoje");
-    sem dado de ronda no fim. No empate, o nome."""
+    sem dado de ronda no fim, com a usina sem cobrança de ronda (a E1, 11/12/2026). No empate, o nome."""
     r = u.get("ronda") or {}
     dias = r.get("dias") if isinstance(r.get("dias"), (int, float)) and r.get("dias") < 999 else None
-    grupo = RONDA_ORDEM.get(r.get("tipo"), 3 if dias is not None else 4)
+    grupo = 4 if r.get("cobrada") is False else RONDA_ORDEM.get(r.get("tipo"), 3 if dias is not None else 4)
     return (grupo, -(dias or 0), u["usina"])
 
 
@@ -1565,7 +1584,9 @@ def visao_responsaveis() -> "visao.leitura.Leitura":
             erros["pt"] = pts.erro
         fontes = {"metas": met, "disp": dsp, "ativos": atv, "chamados": cha, "extintores": ext, "limpeza": lim,
                   "paradas": par, "manut": man}
-        usinas = montar(b, at.dados.get("usinas") or [], at.dados.get("pendentes") or [],
+        # as usinas de ronda cobrada e, sem régua, a última ronda das outras (a E1, 11/12/2026)
+        usinas = montar(b, (at.dados.get("usinas") or []) + (at.dados.get("usinas_sem_cobranca") or []),
+                        at.dados.get("pendentes") or [],
                         (pts.dados or {}).get("aguardando") or [], fontes, hoje)
         responsaveis_por_pessoa = {}
         for uid in b.mobilizadas:
