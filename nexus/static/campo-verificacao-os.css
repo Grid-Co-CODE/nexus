@@ -44,11 +44,15 @@
 .vos-crit td{text-align:left}
 
 /* a camada do card */
-.vos-camada{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow:auto}
+.vos-camada{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px 16px;overflow:auto}
 .vos-camada[hidden]{display:none}
 .vos-veu{position:fixed;inset:0;background:var(--veu);backdrop-filter:blur(3px)}
+/* o card tem a altura da tela e rola só por dentro (Levi, 11/12/2026: rolando, o conteúdo passava por trás do cabeçalho e
+   do rodapé presos, e aparecia nos cantos e acima deles; "deixar um limite visual"): o cabeçalho e o rodapé ficam
+   parados, e só o miolo (.det-corpo) rola, recortado pela moldura arredondada */
 .vos-card{position:relative;width:min(1080px,100%);background:var(--superficie);border:1px solid var(--linha-forte);border-radius:16px;
-  box-shadow:0 24px 64px var(--sombra);outline:none}
+  box-shadow:0 24px 64px var(--sombra);outline:none;display:flex;flex-direction:column;overflow:hidden;
+  max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px)}
 .vos-pform,.vos-texto{position:relative;width:min(720px,100%);padding:18px 20px;background:var(--superficie);display:flex;flex-direction:column;gap:12px}
 .vos-texto textarea{min-height:420px;font:400 12.5px/1.5 var(--font-mono);resize:vertical;width:100%;box-sizing:border-box}
 .vos-pform .vos-grade{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
@@ -58,8 +62,8 @@
 .vos-pform .vos-acoes{display:flex;gap:8px;justify-content:flex-end}
 
 /* o card da OS, no desenho do OS Creator */
-.det-top{position:sticky;top:0;z-index:3;display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;padding:14px 22px;
-  background:var(--superficie);border-bottom:1px solid var(--linha);border-radius:16px 16px 0 0}
+.det-top{flex:none;position:relative;z-index:3;display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;padding:14px 22px;
+  background:var(--superficie);border-bottom:1px solid var(--linha);box-shadow:0 6px 14px var(--sombra)}
 .det-os{font:800 20px/1.1 var(--font-display);color:var(--tinta)}
 .det-num-sub{font-size:12px;color:var(--mudo)}
 .det-badge{display:inline-flex;align-items:center;height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--verde-a45);
@@ -72,7 +76,8 @@
   color:var(--tinta-2);font-size:13px}
 .os-cresce{flex:1}
 .det-nav{display:inline-flex;gap:6px}
-.det-corpo{display:flex;flex-direction:column;gap:14px;padding:18px 22px 22px}
+.det-corpo{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:14px;
+  padding:18px 22px 22px}
 .det-card{border:1px solid var(--linha);border-radius:13px}
 .det-banner{display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px 28px;padding:14px 18px}
 .det-banner-campo{display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -163,8 +168,8 @@
 .det-msg{padding:10px 14px;border-radius:10px;border:1px solid var(--linha-forte);font-size:13px;color:var(--tinta-2)}
 .det-msg.erro{border-color:var(--critico-a45);color:var(--critico)}
 .det-msg.ok{border-color:var(--verde-a45);color:var(--tinta)}
-.det-foot{position:sticky;bottom:0;z-index:3;display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 22px;
-  background:var(--superficie);border-top:1px solid var(--linha);border-radius:0 0 16px 16px}
+.det-foot{flex:none;position:relative;z-index:3;display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 22px;
+  background:var(--superficie);border-top:1px solid var(--linha);box-shadow:0 -6px 14px var(--sombra)}
 .det-foot .gc-campo{flex:1 1 260px;min-width:200px}
 .det-b-devolver{border-color:var(--alerta-a45);color:var(--alerta)}
 .det-b-cliente{border-color:var(--info-a42);color:var(--info)}

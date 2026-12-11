@@ -427,10 +427,12 @@
         (dec ? '<button type="button" class="gc-btn gc-btn--fantasma" data-decidir="">Desfazer</button>' : "")
         : '<span class="det-ajuda">Decidir é do PCM, da Supervisão de Campo, do Responsável UFV e do administrador.</span><span class="os-cresce"></span>') +
       '<a class="gc-btn gc-btn--fantasma" href="' + esc(APROV + (o.usina_id ? "?usina=" + o.usina_id : "")) + '" title="Aprovar no Fracttal é na Aprovação de OS (o Concluir do OS Creator)">Aprovar no Fracttal</a></footer>';
-    var card = $("[data-vos-card]");
-    var rolagem = $("[data-vos-camada]").scrollTop;
+    // só o miolo do card rola (o cabeçalho e o rodapé ficam parados): redesenhar guarda a posição dele
+    var card = $("[data-vos-card]"), antes = card.querySelector(".det-corpo");
+    var rolagem = antes ? antes.scrollTop : 0;
     card.innerHTML = h;
-    $("[data-vos-camada]").scrollTop = rolagem;
+    var corpo = card.querySelector(".det-corpo");
+    if (corpo) corpo.scrollTop = rolagem;
   }
   function abrir(folio) {
     var o = S.por[folio];
@@ -439,8 +441,9 @@
     S._cardDe = null;
     $("[data-vos-camada]").hidden = false;
     document.body.style.overflow = "hidden";
+    var velho = $("[data-vos-card]").querySelector(".det-corpo");
+    if (velho) velho.scrollTop = 0;         // outra OS abre do começo (Anterior/Próxima incluídos)
     desenharCard(o);
-    $("[data-vos-camada]").scrollTop = 0;
     $("[data-vos-card]").focus();
     if (!o.lida) lerAgora(o);
   }
