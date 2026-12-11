@@ -1008,7 +1008,9 @@ Prova: `tests/test_comando_dossie_cliente.py`.
 
 > **Desde 29/11/2026 o desenho mora em `static/comando/diag-ia.js`** (`NexusDiag.ligar`), o mesmo no prontuário e no
 > Painel da Visão do responsável (a linha "Nexus IA Insights" com a usina para escolher; ver `nexus/torres/campo/CLAUDE.md`,
-> "O Painel do responsável"). A rota ganhou o **só ler** (`?ler=1`): o de hoje, ou `sem_hoje` com o `anterior`, sem
+> "O Painel do responsável"). **Desde 11/12/2026 os itens de TODAS as usinas do supervisor** vão numa lista só, no
+> Início, na Visão geral e no lembrete ao entrar, com os botões do mesmo código (`NexusDiag.botoesDoItem`), só do
+> guardado (`campo/insights_supervisor.py`); ver `nexus/torres/campo/CLAUDE.md`, "Os Insights das usinas do supervisor". A rota ganhou o **só ler** (`?ler=1`): o de hoje, ou `sem_hoje` com o `anterior`, sem
 > nunca pegar a trava nem mandar a IA fazer. E o **Refazer** (`POST .../ia/diagnostico/refazer`, `diagnostico.refazer`;
 > Levi, 29/11/2026: "refaz, mas seja só uma vez"): só o administrador, UMA vez por usina por dia; o de hoje fica como
 > `<usina>.refeito-HHMMSS.json` e a próxima abertura faz o novo (a preço cheio). O prontuário abre o que o Painel pede noutra aba: `?os=` (o card) e `?jan=`

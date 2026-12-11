@@ -620,6 +620,22 @@ def responsaveis():
     # lote da madrugada já faz o de todas), da pior meta para a melhor, como a Performance do Painel. Só no Painel de um
     # responsável: o de todos seriam todas as usinas
     insights_ia = (sorted(usinas, key=campo_painel.R.ordem_da_meta) if modo == "painel" and responsavel else [])
+    # os Insights das usinas na Visão geral (11/12/2026, Levi: "Faça uma visão na tela início e na parte de visão geral,
+    # para os supervisores aparecer isso"): o mesmo bloco do Início, recortado pelas usinas e filtros desta visão (a
+    # `lista_geral`, na ordem dela); com "Todos", só até `TETO_USINAS_TODOS` usinas (o brief: "só se couber sem pesar"),
+    # e acima disso a tela pede o responsável. Só lê o diagnóstico guardado; a falha não derruba a Visão geral
+    insights_geral, insights_pesado = None, False
+    if modo == "geral" and lista_geral:
+        from ...campo import insights_supervisor as campo_isv
+        if responsavel or len(lista_geral) <= campo_isv.TETO_USINAS_TODOS:
+            try:
+                from . import insights_tela
+                insights_geral = insights_tela.para_tela(insights_tela.bloco(
+                    [{"usina_id": u["usina_id"], "usina": u["usina"]} for u in lista_geral]))
+            except Exception:       # noqa: BLE001
+                _log_campo.exception("Visão geral: o bloco dos Insights não montou")
+        else:
+            insights_pesado = True
     nomes = sorted({u.get("responsavel") or visao.SEM_RESPONSAVEL for u in todas} | ({responsavel} if responsavel else set()),
                    key=lambda n: (n == visao.SEM_RESPONSAVEL, n))
     # a faixa "Parada agora" (18/10/2026): as OS de parada abertas nas usinas DO FILTRO, a mais antiga primeiro
@@ -629,6 +645,7 @@ def responsaveis():
     html = render_template("campo/responsaveis.html", **_comum(
         "responsaveis", leitura, responsavel=responsavel, cliente=cliente, q=request.args.get("q", ""), modo=modo,
         equipe=equipe, sem_regiao=visao.SEM_REGIAO, painel=painel, insights_ia=insights_ia,
+        insights_geral=insights_geral, insights_pesado=insights_pesado,
         temas_relatorio=campo_relatorio.TEMAS,
         filtro=filtro, filtros_geral=campo_resp.FILTROS_GERAL, lista_geral=lista_geral, contagem_geral=contagem_geral,
         bloco_sel=bloco_sel, bloco_ordem=bloco_ordem, ver=ver, mapa=mapa, usina_sel=usina_sel, erro_mapa=erro_mapa,
@@ -2313,3 +2330,5 @@ from . import guia_tela  # noqa: E402,F401
 from . import clima_tela  # noqa: E402,F401
 # as Anotações do responsável da Minha equipe (01/12/2026): salvar, excluir e o histórico, em minha_equipe_notas.py
 from . import minha_equipe_notas  # noqa: E402,F401
+# os Insights das usinas do supervisor (11/12/2026): o lembrete ao entrar e o bloco do Início e da Visão geral
+from . import insights_tela  # noqa: E402,F401

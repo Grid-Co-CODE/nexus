@@ -544,6 +544,15 @@
     </section>
     {% endfor %}
   </div>
+  {# os Insights das usinas desta visão (11/12/2026, Levi: "Faça uma visão na tela início e na parte de visão geral, para
+     os supervisores aparecer isso"): o mesmo bloco do Início, recortado pelas usinas e filtros da Visão geral, depois dos
+     KPIs. Com "Todos" acima de `TETO_USINAS_TODOS` usinas, a linha pede o responsável (o bloco de todas pesaria) #}
+  {% if insights_geral %}{% from "_insights_supervisor.html" import insights_supervisor, isv_recursos %}
+  {{ isv_recursos() }}
+  {{ insights_supervisor(insights_geral, titulo="Nexus IA Insights de hoje nestas usinas") }}
+  {% elif insights_pesado %}
+  <p class="mudo">Escolha um responsável para ver os Insights de hoje das usinas dele.</p>
+  {% endif %}
   <div class="cr-gr-estado">
     <div class="cn-seg cr-gr-ver" aria-label="Ver as usinas"><a href="{{ url(ver=None, usina=None) }}"{% if ver != 'mapa' %} aria-current="page"{% endif %}>Lista</a><a href="{{ url(ver='mapa') }}"{% if ver == 'mapa' %} aria-current="page"{% endif %}>Mapa</a></div>
     <b>{{ lista_geral|length }} de {{ usinas|length }} usina{{ 's' if usinas|length != 1 }}</b>

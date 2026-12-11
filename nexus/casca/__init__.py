@@ -89,7 +89,38 @@ def inicio():
                            # a versão no ar: a hora do commit e desde quando está no ar; leva às Atualizações
                            # (casca/versao.py, 13/10/2026). Os pedidos presos saíram do cartão a pedido do Levi
                            # ("tire ... preso em 24hrs"): seguem no log, pelo casca/presos.py
-                           versao=versao.cartao(app), aba="inicio", sug_abertas=_sugestoes_abertas(), painel_url=_painel_do_responsavel())
+                           versao=versao.cartao(app), aba="inicio", sug_abertas=_sugestoes_abertas(), painel_url=_painel_do_responsavel(),
+                           insights=_insights_do_supervisor())
+
+
+def _insights_do_supervisor() -> dict | None:
+    """O bloco "Nas suas usinas hoje" do Início (Levi, 11/12/2026: "no início, todas as usinas deles tem tem que fazer,
+    pode fazer, pendente em outros"): os itens do Nexus IA Insights do dia de todas as usinas do supervisor
+    (`torres/campo/insights_tela.do_login`), só do diagnóstico guardado. None para quem não é supervisor (o administrador
+    pela senha, o cliente, quem não é responsável de usina nenhuma). Nunca derruba o Início."""
+    try:
+        if session.get("via") == "cliente" or setor_telas.em_modo_cliente():
+            return None
+        from ..torres.campo import insights_tela        # adiado: casca -> torres seria circular no import
+        b = insights_tela.do_login()
+        return insights_tela.para_tela(b) if b else None
+    except Exception:       # noqa: BLE001 — o Início não quebra por causa do bloco
+        current_app.logger.exception("Início: o bloco dos Insights do supervisor")
+        return None
+
+
+def _lembrete_insights() -> dict | None:
+    """O lembrete ao entrar do supervisor (11/12/2026), em toda página: a rota, a marca da pessoa e o dia, para o
+    `insights-supervisor.js` abrir a janela na 1ª página do dia. Só da sessão (`insights_tela.lembrete_da_sessao`):
+    nenhuma página lê o cadastro por causa dele. O cliente e o Modo cliente nunca."""
+    try:
+        if session.get("via") == "cliente" or setor_telas.em_modo_cliente():
+            return None
+        from ..torres.campo import insights_tela
+        return insights_tela.lembrete_da_sessao()
+    except Exception:       # noqa: BLE001 — o lembrete nunca derruba uma página
+        current_app.logger.exception("lembrete dos Insights do supervisor")
+        return None
 
 
 def _painel_do_responsavel() -> str:
@@ -944,4 +975,6 @@ def instalar_contexto(app) -> None:
             # Microsoft (aí a senha do Fracttal não entra no Nexus)
             "reentrar": {"raiz": raiz(), "email": str((session.get("usuario") or {}).get("email") or ""),
                          "ms": _ms_ligado()},
+            # o lembrete ao entrar do supervisor (11/12/2026): ver `_lembrete_insights`
+            "lembrete_insights": _lembrete_insights(),
         }

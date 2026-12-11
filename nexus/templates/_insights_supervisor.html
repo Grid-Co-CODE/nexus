@@ -1,0 +1,48 @@
+{# Os Insights das usinas do supervisor (11/12/2026, Levi: "no início, todas as usinas deles tem tem que fazer, pode fazer,
+   pendente em outros. Esses mais urgentes, a gente poderia botar para aparecer para eles [...] Faça uma visão na tela
+   início e na parte de visão geral"). O bloco é o mesmo no Início (as usinas do supervisor que entrou) e na Visão geral
+   da Visão do responsável (as usinas e os filtros dela). `isv` é o `insights_tela.para_tela` do bloco: em cada coluna os
+   mais urgentes (`visiveis`), quantos vêm no "Ver mais" (`resto`, pela rota `/t/campo/responsaveis/insights/mais`) e os
+   ids da coluna inteira (`ids`, para contar os marcados). Os botões do Insights ("Ver OS", "Visualizar", "Fazer") e o
+   check ligam pelo `insights-supervisor.js` (o desenho dos botões é o do `comando/diag-ia.js`); sem o script, o texto e
+   a usina seguem legíveis. Uma superfície só, número neutro, cor só no "Tem que fazer" (o vermelho do Insights). #}
+{# um item (o "Ver mais" usa esta mesma macro, `insights_tela.responsaveis_insights_mais`); `x.dados` é o JSON dos botões #}
+{% macro isv_item(x) -%}
+<li class="isv-item" data-isv-id="{{ x.id }}" data-isv-item='{{ x.dados }}'>
+  <a class="isv-usina" href="{{ ('/t/campo/usinas/' ~ x.usina_id)|na_raiz }}#pu-par-t">{{ x.usina }}</a>{% if not x.de_hoje %} <span class="isv-data">de {{ x.data }}</span>{% endif %}
+  <p class="isv-texto">{{ x.texto }}</p>
+  <div class="isv-bts" data-isv-bts><label class="isv-check"><input type="checkbox" data-isv-check="{{ x.id }}"> Visto/feito</label></div>
+</li>
+{%- endmacro %}
+{% macro insights_supervisor(isv, titulo="Nas suas usinas hoje") -%}
+<section class="isv" id="isv" aria-labelledby="isv-t" data-isv data-isv-pessoa="{{ isv.pessoa }}" data-isv-dia="{{ isv.dia }}"
+         data-isv-usinas="{{ isv.ids|join(',') }}" data-isv-mais-url="{{ '/t/campo/responsaveis/insights/mais'|na_raiz }}">
+  <header class="isv-cab">
+    <h2 class="isv-t" id="isv-t">{{ titulo }}</h2>
+    <p class="isv-fonte">Nexus IA Insights de {{ isv.usinas }} usina{{ 's' if isv.usinas != 1 }}, o mais urgente em cima. Marque o que já viu ou fez: o check fica neste navegador, só hoje.</p>
+  </header>
+  <div class="isv-cols">
+    {% for c in isv.colunas %}
+    <section class="isv-col isv-col--{{ c.lista }}" data-isv-lista="{{ c.lista }}" data-isv-ids="{{ c.ids|join(',') }}" aria-label="{{ c.titulo }}">
+      <h3 class="isv-col-t">{{ c.titulo }} <b class="isv-n">{{ c.n }}</b><span class="isv-vistos" data-isv-vistos></span></h3>
+      {% if c.visiveis %}
+      <ul class="isv-lista">{% for x in c.visiveis %}{{ isv_item(x) }}{% endfor %}</ul>
+      {% if c.resto %}<button type="button" class="isv-mais" data-isv-mais="{{ c.lista }}">Ver mais {{ c.resto }}</button>{% endif %}
+      {% else %}
+      <p class="isv-vazio">Nada nesta lista.</p>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </div>
+  {% if isv.sem_diagnostico %}<p class="isv-sem">Sem diagnóstico hoje: {{ isv.sem_diagnostico|map(attribute='usina')|join(', ') }}.</p>{% endif %}
+  {% if isv.de_antes %}<p class="isv-sem">O de hoje ainda não saiu; vale o último: {% for u in isv.de_antes %}{{ u.usina }} (de {{ u.data }}){{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+  {% if isv.sem_lista %}<p class="isv-sem">Diagnóstico sem as listas (só o texto, no prontuário): {{ isv.sem_lista|map(attribute='usina')|join(', ') }}.</p>{% endif %}
+</section>
+<!-- /isv -->
+{%- endmacro %}
+{# o CSS e os scripts do bloco (o lembrete do base.html carrega os mesmos: o insights-supervisor.js liga uma vez só) #}
+{% macro isv_recursos() -%}
+<link rel="stylesheet" href="{{ url_for('static', filename='insights-supervisor.css') }}">
+<script src="{{ url_for('static', filename='comando/diag-ia.js') }}" defer></script>
+<script src="{{ url_for('static', filename='insights-supervisor.js') }}" defer data-diag-js="{{ url_for('static', filename='comando/diag-ia.js') }}"></script>
+{%- endmacro %}

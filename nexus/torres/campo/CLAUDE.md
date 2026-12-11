@@ -2156,6 +2156,71 @@ ficou lá, não sumiu essa notificação. Bora tomar cuidado para não deixar mu
   volta ao recarregar; o `?erro=` segue com 38 px passados 5 s, e o × (à direita) o fecha e tira o `erro` da URL; nenhum
   erro de JavaScript.
 
+### Os Insights das usinas do supervisor (11/12/2026)
+
+Levi: "bora testar uns pop-ups de lembrete para os supervisores. Assim que eles entram, já aparece na tela coisas que eles
+poderiam fazer. E outra, poderia ter um check para os supervisores [...] no início, todas as usinas deles tem tem que
+fazer, pode fazer, pendente em outros. Esses mais urgentes, a gente poderia botar para aparecer para eles [...] Faça uma
+visão na tela início e na parte de visão geral".
+
+- **O dado é só o diagnóstico do dia JÁ GUARDADO** do Nexus IA Insights de cada usina (`comando/diagnostico.py`; o lote da
+  madrugada faz o de todas): o de hoje, ou o último que deu certo de até 7 dias, com a data ("de dd/mm"); sem nenhum, a
+  linha "Sem diagnóstico hoje". Lido como o prontuário mostra (`para_tela`: sem a conferência da Performance). Nada no
+  pedido chama a IA, pega a trava ou monta dossiê (`insights_supervisor.guardados`).
+- **A conta pura** é `nexus/campo/insights_supervisor.py` (`juntar`, `urgentes`). A ordem: todos os "Tem que fazer" na
+  ordem da IA, o 1º de cada usina primeiro (depois o 2º...), depois "Pendente com outros", depois "Pode fazer"; entre
+  usinas, a ordem da tela (o nome no Início; a da lista na Visão geral). O id do item é `sha256(usina|texto|dia do
+  diagnóstico)[:12]`: o mesmo item tem o mesmo id em toda tela; outro dia, outro item.
+- **Quem é o supervisor:** o Responsável O&M do login (`_responsavel_logado_pelo_cadastro`, o do Painel e da Minha
+  equipe); as usinas dele são as mobilizadas com ele na ficha (`insights_tela.usinas_do_responsavel`, cópia de 2 min).
+  O administrador sem usina não vê; o cliente e o Modo cliente nunca (o lembrete nem vai à página; as rotas dão 403).
+- **O check mora NO NAVEGADOR** (localStorage), por pessoa e por dia: `nexus.isv.<pessoa>.<dia>` com os ids marcados; a
+  pessoa é o HMAC do e-mail com a chave do Nexus (`pessoa_do_lembrete`), nunca o e-mail; o de outro dia sai ao gravar.
+  Por quê: é um teste ("bora testar"), e assim nada novo vai ao banco (sem livro, sem catálogo). A tela diz "o check fica
+  neste navegador, só hoje" (no celular e no PC são checks diferentes). O marcado some do lembrete (vai no `?vistos=`) e
+  fica riscado no bloco, com "· N vistos" ao lado do número da coluna (pelos ids da coluna inteira, `data-isv-ids`). Se
+  o teste pegar, o passo seguinte é o livro do check no banco, pelo `nexus/dados/CLAUDE.md`.
+- **O lembrete ao entrar** (`static/insights-supervisor.js`): toda página do supervisor leva `window.NEXUS_LEMBRETE` (a
+  rota, a pessoa e o dia; `casca._lembrete_insights`, só da sessão: nenhuma página lê o cadastro por causa dele). A 1ª
+  página do dia (`nexus.isv.lembrete.<pessoa>` guarda o dia em que a janela abriu; o `nexus.aberto` do sessionStorage é
+  por aba e reabriria a cada aba e a cada login) pede `/t/campo/responsaveis/insights?vistos=<ids>` e abre a janela "Para
+  hoje nas suas usinas" (`dialog` modal, o desenho do `cr-modal`): os "Tem que fazer" não marcados, até 8
+  (`TETO_LEMBRETE`), com a usina, o texto, os botões do Insights e o check; no rodapé, "Ver tudo" (o bloco do Início,
+  `/#isv`) e "Fechar". Fechar não marca item, e no mesmo dia ela não reabre. Sem item, não abre (com o de hoje de todas
+  as usinas, marca o dia; senão a próxima página confere de novo). O Início que leva ao Painel marca
+  `NEXUS_VAI_AO_PAINEL` e não abre: a janela abre no Painel, a 1ª página que ele vê.
+- **O bloco** (`templates/_insights_supervisor.html`): "Nas suas usinas hoje" no Início, logo abaixo das abas
+  (`casca._insights_do_supervisor`), e "Nexus IA Insights de hoje nestas usinas" na Visão geral, depois dos KPIs, sobre a
+  `lista_geral` (o responsável, o cliente, a equipe, a busca e o filtro do KPI recortam). Três colunas, "Tem que fazer"
+  (o ponto vermelho, a única cor), "Pode fazer" e "Pendente com outros", cada uma com o número e os 8 mais urgentes
+  (`insights_tela.VISIVEIS`); o "Ver mais N" traz o resto pela rota `/t/campo/responsaveis/insights/mais` (a mesma macro
+  `isv_item`). Cada item: a usina (o link do Insights no prontuário, `#pu-par-t`), o texto, os botões e o check. Na Visão
+  geral com "Todos", o bloco sai até 30 usinas (`TETO_USINAS_TODOS`); acima, a linha "Escolha um responsável...".
+- **Os botões são os do prontuário:** `NexusDiag.botoesDoItem` (`static/comando/diag-ia.js`) monta o "Ver OS", o
+  "Visualizar" e o "Fazer"/"Solicitar" do Painel (abrem o prontuário noutra aba, já no lugar). O CSS do bloco e da
+  janela é o `static/insights-supervisor.css` (só tokens; a cópia curta dos botões, para o Início não carregar o
+  `comando.css`). A janela fora do Início carrega o `diag-ia.js` só quando vai abrir.
+- **O Início leve (medido em 11/12/2026, no PC, em processo com o `.env` e a trava da cópia de prova, o responsável de 34
+  usinas, o PC carregado por outras sessões, antes e depois alternados):** a 1ª versão punha todos os itens na página, e
+  com o diagnóstico cheio de todas (os guardados reais trazem ~10 itens por usina, ~370 no total) o Início ia de 44 KB a
+  408 KB e de ~12 a ~60 ms quente. Daí os 8 por coluna com o "Ver mais" e a cópia de 60 s dos itens
+  (`insights_tela._juntados`: ler os 34 sem o de hoje custava 8,2 ms; juntar ~370 itens, 16,7 ms, 10,5 ms dele no
+  `para_tela`). Agora, no mesmo pior caso: 69 KB, quente com a mediana de 15 a 32 ms contra 12 a 43 ms antes (o mínimo
+  de 9 a 15 ms contra 7 a 11 ms). A 1ª abertura do processo paga uma vez ~350 ms (53 ms do cadastro, 177 ms para ler e
+  juntar os 34 e 113 ms para compilar o template); depois, a cada minuto, ~25 ms.
+- **Provar:** `tests/test_campo_insights_supervisor_11_12.py` (a ordem do mais urgente, a conferência da Performance
+  fora, o teto, a usina sem diagnóstico, o de antes e o só em texto, a leitura do de hoje e do anterior, o bloco no
+  Início e na Visão geral com o recorte e o "Todos" acima do teto, o "Ver mais", a cópia curta, o lembrete só do
+  supervisor e nunca do cliente, o check no `vistos`, e a IA, a geração e a trava dubladas para explodir). **Prova
+  headless de 11/12/2026** (Edge `--headless=new`, perfil próprio, sem janela; o app dos testes com o banco falso e
+  diagnósticos inventados em 127.0.0.1): o supervisor entra, o Início leva ao Painel e a janela abre lá com os 6 "Tem que
+  fazer" na ordem (Altair 1º, Brodowski 1 1º "de 10/12", Altair 2º...), com "Ver OS", "Visualizar" e "Fazer"; o check
+  tira o item (6 para 5) e grava 1 id na chave do dia; Fechar, recarregar o Painel e abrir a Visão geral não reabrem; o
+  Início mostra o bloco com "Tem que fazer 6 · 1 visto", o item riscado e 11 botões; a 375 px sem rolagem lateral; com a
+  marca de outro dia, a janela abre de novo sem o item marcado; com 3 por coluna, o "Ver mais" traz os 3 seguintes na
+  ordem, com os botões, e o marcado antes de vir chega riscado; nenhum erro de JavaScript. O teste do servidor precisou
+  dublar a conferência da sessão do Fracttal (a pessoa de teste não tem token).
+
 ## Visão do cliente (05/11/2026)
 
 **Só do cliente desde 09/11/2026** (Levi, pelo Scrum master: "O 'visão do cliente' pode tirar pois já temos no modo cliente

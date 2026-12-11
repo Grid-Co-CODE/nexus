@@ -362,6 +362,15 @@
        data-url="{{ raiz }}/t/performance/sala-de-controle/avisos" data-visto="{{ raiz }}/t/performance/sala-de-controle/avisos/visto"
        data-raiz="{{ raiz }}"></div>
   <script src="{{ url_for('static', filename='sala-avisos.js') }}" defer></script>{% endif %}
+  {% if lembrete_insights %}
+  {# o lembrete ao entrar do supervisor (11/12/2026, Levi: "Assim que eles entram, já aparece na tela coisas que eles
+     poderiam fazer"): a 1ª página do dia abre a janela "Para hoje nas suas usinas" com os "Tem que fazer" mais urgentes
+     das usinas dele (casca._lembrete_insights; o desenho e a marca do dia no insights-supervisor.js). O diag-ia.js (os
+     botões do Insights) só vem se a janela abrir #}
+  <link rel="stylesheet" href="{{ url_for('static', filename='insights-supervisor.css') }}">
+  <script>window.NEXUS_LEMBRETE = {{ lembrete_insights|tojson }};</script>
+  <script src="{{ url_for('static', filename='insights-supervisor.js') }}" defer data-diag-js="{{ url_for('static', filename='comando/diag-ia.js') }}"></script>
+  {% endif %}
   {% if session.admin and not cliente_modo %}
   {# o card do Modo cliente (07/11/2026): na frente, com o fundo desfocado; a lista vem do cadastro quando ele abre #}
   {# montado pelo JavaScript ao abrir: um formulário em toda página de administrador entrava nas telas que conferem os

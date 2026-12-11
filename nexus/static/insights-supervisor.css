@@ -1,0 +1,65 @@
+/* Os Insights das usinas do supervisor (11/12/2026): o bloco "Nas suas usinas hoje" do Início e da Visão geral, e a
+   janela do lembrete ao entrar ("Para hoje nas suas usinas"). Uma superfície só (Levi, 16/10: "1 nível de superfície"),
+   a lista em linhas, o número neutro e a cor só no que pede ação: o ponto vermelho do "Tem que fazer", como o Insights do
+   prontuário. Sem animação. Cor só por token (nexus.css). Carregado só onde o bloco ou o lembrete aparecem. */
+.isv{margin:18px 0 6px;padding:16px 18px 14px;background:var(--superficie);border:1px solid var(--linha);
+  border-radius:var(--raio-md)}
+.isv-cab{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 18px;margin:0 0 10px}
+.isv-t{margin:0;font:700 16px/1.3 var(--font-display);color:var(--tinta)}
+.isv-fonte{margin:0;font-size:12px;line-height:1.45;color:var(--mudo)}
+.isv-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 28px}
+.isv-col{min-width:0}
+.isv-col-t{display:flex;align-items:center;gap:8px;margin:0;padding:0 0 7px;border-bottom:1px solid var(--linha);
+  font:600 13px/18px var(--font-sans);color:var(--tinta)}
+.isv-col-t::before{content:"";width:8px;height:8px;border-radius:50%;flex:none;background:var(--fraco)}
+.isv-col--tem_que_fazer .isv-col-t::before{background:var(--critico)}
+.isv-n{margin-left:auto;font:600 13px/18px var(--font-sans);color:var(--tinta-2);font-variant-numeric:tabular-nums}
+.isv-vistos{font:500 12px/18px var(--font-sans);color:var(--mudo)}
+.isv-lista{list-style:none;margin:0;padding:0}
+.isv-item{padding:9px 0;border-bottom:1px solid var(--linha)}
+.isv-lista > .isv-item:last-child{border-bottom:0}
+.isv-usina{font:600 12px/16px var(--font-sans);color:var(--tinta-2);text-decoration:none}
+.isv-usina:hover{color:var(--tinta);text-decoration:underline;text-underline-offset:3px}
+.isv-data{font:500 11.5px/16px var(--font-sans);color:var(--mudo)}
+.isv-texto{margin:2px 0 0;font-size:13.5px;line-height:1.45;color:var(--tinta);overflow-wrap:anywhere}
+.isv-bts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.isv-check{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font:600 12px/18px var(--font-sans);color:var(--mudo);
+  cursor:pointer;white-space:nowrap}
+.isv-check input{width:15px;height:15px;margin:0;accent-color:var(--verde);cursor:pointer}
+.isv-check:hover{color:var(--tinta)}
+/* o marcado hoje: riscado, sem sair da lista (na janela, ele some) */
+.isv-item--visto .isv-texto{text-decoration:line-through;color:var(--mudo)}
+.isv-item--visto .isv-check{color:var(--tinta-2)}
+.isv-vazio{margin:8px 0 0;font-size:13px;color:var(--mudo)}
+/* o "Ver mais" da coluna: o resto vem do servidor ao clicar (o Início leva só os mais urgentes) */
+.isv-mais{margin:4px 0 0;padding:6px 0;border:0;background:none;font:600 12.5px/18px var(--font-sans);color:var(--tinta-2);
+  cursor:pointer}
+.isv-mais:hover{color:var(--tinta);text-decoration:underline;text-underline-offset:3px}
+.isv-mais:disabled{cursor:default;opacity:.6}
+.isv-sem{margin:10px 0 0;font-size:12.5px;line-height:1.45;color:var(--mudo)}
+/* os botões do Insights, o mesmo desenho do comando.css (o Início e o lembrete não carregam o comando.css inteiro) */
+.isv .pu-diag-os,.isv-jan .pu-diag-os,.isv .pu-diag-bt,.isv-jan .pu-diag-bt{margin-left:0;padding:0 9px;
+  border:1px solid var(--linha-forte);border-radius:999px;background:transparent;color:var(--tinta-2);
+  font:600 12px/18px var(--font-sans);text-decoration:none;white-space:nowrap;cursor:pointer}
+.isv .pu-diag-os:hover,.isv-jan .pu-diag-os:hover,.isv .pu-diag-bt:hover,.isv-jan .pu-diag-bt:hover{color:var(--tinta);
+  border-color:var(--tinta-2)}
+.isv .pu-diag-bt--fazer,.isv-jan .pu-diag-bt--fazer{border-color:var(--verde);color:var(--verde-texto)}
+.isv .pu-diag-bt--fazer:hover,.isv-jan .pu-diag-bt--fazer:hover{border-color:var(--verde);color:var(--verde-texto);
+  background:var(--verde-suave)}
+@media (max-width:980px){.isv-cols{grid-template-columns:minmax(0,1fr)}.isv-col + .isv-col{margin-top:8px}}
+
+/* a janela do lembrete: o padrão das janelas da Visão do responsável (o `cr-modal`), com o fundo desfocado */
+.isv-jan{width:min(640px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:1px solid var(--linha-forte);
+  border-radius:var(--raio-md);background:var(--superficie);color:var(--tinta);box-shadow:0 24px 60px var(--sombra);
+  overflow:auto}
+.isv-jan::backdrop{background:var(--veu);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.isv-jan-cab{padding:20px 22px 6px}
+.isv-jan-cab h2{margin:0;font:800 20px/1.25 var(--font-display)}
+.isv-jan-sub{margin:4px 0 0;font-size:12.5px;line-height:1.45;color:var(--mudo)}
+.isv-jan .isv-lista{padding:0 22px}
+.isv-jan-vazio,.isv-jan-resto{margin:8px 22px 0;font-size:13px;color:var(--mudo)}
+.isv-jan-pe{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 10px;
+  margin-top:12px;padding:12px 22px;border-top:1px solid var(--linha);background:var(--superficie)}
+.isv-jan-pe .isv-fonte{margin-right:auto}
+@media (max-width:520px){.isv-jan-cab{padding:16px 16px 4px}.isv-jan .isv-lista{padding:0 16px}
+  .isv-jan-pe{padding:12px 16px}.isv-jan-vazio,.isv-jan-resto{margin:8px 16px 0}}

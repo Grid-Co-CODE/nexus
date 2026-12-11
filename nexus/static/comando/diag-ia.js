@@ -239,6 +239,18 @@
       .catch(function () { semDiag(el, 'O Nexus IA não respondeu agora.'); });
   }
 
+  // os botões de UM item fora do prontuário (11/12/2026, os Insights das usinas do supervisor no Início, na Visão geral e
+  // no lembrete ao entrar, `insights-supervisor.js`): o "Ver OS", o "Visualizar" e o "Fazer"/"Solicitar" como no Painel
+  // (`fora`: abrem o prontuário da usina noutra aba, já no lugar), do MESMO código. `x` é o item de
+  // `campo/insights_supervisor.juntar`: usina_id, usina, lista, os, os_tipo, destino, ver, pedido, texto, data, situacao
+  function botoesDoItem(x) {
+    var el = {_nxCtx: {fora: true}, getAttribute: function (k) {
+      if (k === 'data-pu-diag-usina') return String(x.usina_id);
+      return k === 'data-pu-diag-nome' ? (x.usina || '') : null;
+    }};
+    return osDiag(el, x.os, x.os_tipo) + botaoDiag(el, {data: x.data, diag: {situacao: x.situacao}}, x.lista, x);
+  }
+
   function ligar(el, ctx) {
     if (!el || el._nxCtx) return;
     el._nxCtx = ctx || {};
@@ -252,5 +264,5 @@
     });
     carregarDiag(el, 0);
   }
-  window.NexusDiag = {ligar: ligar};
+  window.NexusDiag = {ligar: ligar, botoesDoItem: botoesDoItem};
 })();
