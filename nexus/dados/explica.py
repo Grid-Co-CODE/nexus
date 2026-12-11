@@ -19,6 +19,8 @@ RESUMO = {
     "ronda_avulsa": "Ronda lançada à mão no Nexus e o nível validado pela foto",
     "observacao_responsavel": "A observação do Responsável O&M sobre a usina, com dia e hora",
     "evento_anotacao_responsavel": "As anotações do responsável na Minha equipe, com o dia e o turno",
+    "evento_verificacao_os": "A decisão sobre cada OS em revisão: aprovada, devolvida ou cliente",
+    "evento_pendencia_os": "As pendências das OS com o cliente ou com um setor da Grid",
     "evento_ocorrencia": "Cada ocorrência das usinas, o plano de ação e o andamento",
     "sugestao": "As sugestões que as pessoas mandam para melhorar o Nexus",
     "status_sugestao": "Cada mudança de status das sugestões, de Iniciada a Concluída",
@@ -168,6 +170,14 @@ PARA_QUE = {
     "observacao_responsavel": "Guarda o que o Responsável O&M escreveu sobre a usina na Visão do responsável, com o dia "
                               "e a hora e se ele cobria outro responsável (férias). O texto e o nome vão cifrados; "
                               "serve para juntar as observações nos relatórios.",
+    "evento_verificacao_os": "Guarda a decisão de quem verificou cada OS em revisão na Verificação de OS (aprovada, "
+                             "devolvida ao técnico ou aguardando o cliente), com a nota da hora e o comentário, para a "
+                             "equipe saber o que já foi olhado. O comentário e o nome vão cifrados. Não é a aprovação do "
+                             "Fracttal.",
+    "evento_pendencia_os": "Guarda cada pendência de uma OS que depende do cliente (material, autorização, acesso) ou de "
+                           "um setor da Grid (Chamados, HSEQ, Suprimentos...), com o status, a prioridade e a previsão. "
+                           "Cada criação, edição e exclusão é uma linha, e o texto vai cifrado. Serve para cobrar e "
+                           "mandar os e-mails por cliente e por setor.",
     "evento_anotacao_responsavel": "Guarda cada anotação que o supervisor faz na Minha equipe para se lembrar de uma "
                                    "atividade avulsa (chamar um técnico, ajeitar o portão): a usina, a equipe, o título, "
                                    "o dia e o turno. Cada criação, edição e exclusão é uma linha, e o texto vai cifrado. "

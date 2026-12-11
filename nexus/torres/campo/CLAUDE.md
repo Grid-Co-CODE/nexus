@@ -40,6 +40,7 @@ o login do Fracttal de quem clica, como no OS Creator Web; ver "Aprovação de O
 | ~~Ocorrências~~ (18/10/2026, **SAIU em 15/11/2026**) | — (os endereços levam à Caixa de entrada do Comando) | o livro `nexus_ocorrencias` e `campo/ocorrencias.py` ficam (ver "Ocorrências com plano de ação" abaixo) |
 | Central de atenção | `fato_ronda` e `fato_pt` (passo 4, ver "De onde vem o dado") + cadastro do Nexus | `visao.atencao` (conta nossa) |
 | Aprovação de OS (quadro por fatos desde 05/11/2026) | fila de verificação do Fracttal INTEIRA (só GET) + nota e fechamento do livro do App + os anexos das OS (1 GET por OS, lido por trás, e as fotos pelo S3) + as respostas e o GPS de cada foto (a leitura rápida: 2 GET por OS, sem baixar foto) + o tempo de execução da tarefa (`real_duration`, na própria fila) + o Responsável O&M da usina (cadastro); aprovar é o Concluir do OS Creator, no cartão ou em lote | `campo/prefiltro.py` (as colunas) sobre a conta pronta das regras copiadas do App; `campo/prefiltro_fundo.py` (as fotos e a leitura rápida) |
+| **Verificação de OS** (11/12/2026, logo depois da Aprovação) | a MESMA fila de revisão da Aprovação (status 2, `regras_app._FILA_CACHE`, sem pedido novo) + 3 GET por OS lidos por trás (anexos, subtarefas, recursos) + o cadastro (usina, cluster, cliente, Responsável UFV, gestor de contrato) + o livro `nexus_verificacao_os` (decisões e pendências) | **as regras da página de verificação, copiadas como estão** (`static/campo-verificacao-os-regras.js`, no navegador); `campo/verificacao_os.py` (a leitura), `campo/verificacao_os_registro.py` (o livro), `campo/verificacao_os_ia.py` (a IA). Ver "Verificação de OS" abaixo |
 | Permissões de trabalho → **em Segurança · HSEQ > APR e PT desde 09/10/2026** (`/t/hseq/apr-pt`; `/t/campo/pt` leva para lá). O código continua aqui (`pagina_pt`, a aprovação `/t/campo/pt/<número>`, os PDFs da PT e da APR); a regra de lá está em `nexus/torres/hseq/CLAUDE.md` | `fato_pt` (+ `pt_app_campo` para o texto) | `visao.pts` (conta nossa) |
 | Rondas | `fato_ronda` (App, checklist da carga única, avulsa) + usinas mobilizadas do cadastro + `fato_fechamento` (última OS da usina) + a validação por foto (só sujidade e vegetação) | `visao.rondas` (conta nossa) |
 | Ronda avulsa (`/t/campo/rondas/avulsa`) | lançada à mão no Nexus, com o login do Fracttal | `campo/ronda_avulsa.py` |
@@ -4121,3 +4122,60 @@ filtro vazio; "carregando"; cada fonte que falha, inclusive as OS fora sem nenhu
 gestor padrão seguindo pelo número; os filtros digitáveis; a cópia guardada, a leitura fria uma só, a cópia velha com a
 hora, o disparo que falha e o `visao.esquecer`; o `_cancelada` igual ao de antes; a coluna mínima; o índice igual à
 varredura inteira) e `python -m pytest -q tests/ -k "gestor or responsav or prefixo or larguras"`.
+
+## Verificação de OS (11/12/2026; `torres/campo/verificacao_os_tela.py`, `campo/verificacao_os*.py`)
+
+**Para que serve**: a revisão de conteúdo das OS que o técnico fechou e estão em revisão no Fracttal (status 2): uma nota
+de 0 a 100 e a classe A/B/C por OS, o que falta em cada critério com o texto sugerido, as pendências com o cliente ou com
+um setor da Grid, e as mensagens prontas (técnico, cliente, setores). A Aprovação de OS continua sendo onde se aprova no
+Fracttal (o botão "Aprovar no Fracttal" do card leva para lá, na usina): **esta tela não escreve nada no Fracttal**.
+Pedido do PCM (11/12/2026, o brief e a página de verificação que ele já usava fora do Nexus); Levi decidiu: tela nova no
+Usinas 360°, logo depois da Aprovação; filtrada por Responsável UFV e por Gestor de contrato (abre no nome de quem
+entrou); decidem o PCM, a Supervisão de Campo, o Responsável UFV e o administrador; ler TODAS as subtarefas; o card no
+desenho do card de OS do Histórico do OS Creator.
+
+**As regras são as da página de verificação, copiadas como estão** (`static/campo-verificacao-os-regras.js`, um
+módulo que roda no navegador e no node): critérios, pesos, fotos mínimas por tipo, a sugestão de falha pelo histórico,
+a detecção de pendência por palavra, as mensagens e o `dados` da IA. **Mudou a regra na página de origem, muda aqui
+igual** e roda a prova de fidelidade (abaixo); não reescrever "para melhorar": a nota tem de bater com a que o PCM já
+conhece. O que o Nexus põe é só o de-para do REST do Fracttal para o formato que a página esperava
+(`DEPARA_VERIFICACAO_OS.md`, campo a campo, com o que a fila não traz e de onde vem).
+
+**De onde vem o dado** (só GET, nenhum cliente novo):
+- a fila é a da Aprovação (`regras_app._FILA_CACHE`, relida a cada 10 min pelo `aprovacao._reler`); abrir a tela pede a
+  releitura como a Aprovação faz;
+- por OS, 3 GET (`work_orders_attachments?folio=`, `work_orders_subtasks/?folio=`, `wo_resources?folio=`), paginados
+  como o `nota_fracttal`. Lidos **por trás** (`verificacao_os.pedir_leitura`, chamado no fim do `_reler`), pelo porteiro
+  da cota (`fracttal_conta.de_fundo`), uma OS por vez, com pausa de 6 s fora do horário de campo e 20 s dentro
+  (seg a sex, 6 h às 18 h): 3 GET a cada 20 s é menos de 10/min da cota de 200/min da empresa. Só lê OS nova ou que
+  mudou (a chave junta a data de fim e a de revisão de cada tarefa), relê a cada 24 h, e 5 recusas seguidas (406/429)
+  param a volta. Roda só onde a Aprovação lê por trás (`prefiltro_fundo.ligado`: o servidor sim, o PC com
+  `NEXUS_CAMPO_AQUECER=0` não). Guardado em `dados/campo/verificacao_os.json.gz`, carregado no boot.
+- subtarefas: só as das tarefas em revisão; a foto validada vira só o resultado da validação (a imagem não vem); o
+  número de fotos de cada pergunta sai das descrições dos anexos (o App grava "pergunta · GPS lat,lon · data").
+- OS ainda não lida aparece "Em leitura" e sem nota; abrir o card dela lê na hora (`POST /verificacao-os/ler/<folio>`, os mesmos
+  3 GET). A tela se atualiza sozinha a cada 2 min enquanto a leitura não termina.
+- os dados vão comprimidos (gzip: a fila inteira dá ~23 MB de JSON, ~2 MB comprimida) e já recortados pelo filtro.
+
+**O livro `nexus_verificacao_os`** (no catálogo antes da 1ª gravação, só cresce): `fato_evento_verificacao` (cada
+decisão: aprovada, devolvida, cliente, ou "desfez") e `fato_evento_pendencia` (criou, editou, status, excluiu). O texto
+livre (comentário, descrição, contato, quem) vai **cifrado** (`NEXUS_CHAVE_CADASTRO`, contexto
+`campo/verificacao-os/<aba>/<id>`); a pessoa vai pelo HMAC e pelo `pessoa_id`. A gravação é a do `anotacoes_responsavel`:
+fila em memória e em disco, um gravador por trás, novas tentativas, `retomar` no boot. Sem `GRIDCO_SQL_TOKEN` a tela
+recusa gravar (não finge). Excluir pendência é um evento: nada sai do livro.
+
+**Quem vê e quem decide**: a tela é dos setores PCM, Supervisão de Campo e Responsável UFV (`do_setor`); decidir,
+registrar pendência e analisar com IA exigem um desses setores ou o administrador (`pode_decidir`, 403 com a mensagem);
+o cliente nunca (nem a tela). POST de outro site é recusado.
+
+**A IA** (o botão "Analisar com IA" do card): o prompt é o da página de origem, sem mudar; vai pela chave e pelo teto do
+mês da Nexus IA (`comando/ia.py`, o gasto entra no mesmo registro). **Nenhum nome de pessoa nem e-mail vai ao modelo**
+(`sem_nomes`: técnico e quem abriu viram papéis, as marcas "[data] Nome:" do histórico saem, os e-mails viram
+`<e-mail>`). O modelo é `NEXUS_VERIFICACAO_OS_MODELO` ou o `MODELO_PADRAO`; **o padrão definitivo sai da comparação
+Fable → Opus → Sonnet → Haiku nas 20 OS reais que o Levi pediu (ainda não rodada: falta a credencial da Anthropic no PC)**.
+
+**Como provar**: `python -m pytest -q tests/test_campo_verificacao_os_11_12.py` (o de-para; os 3 GET e nenhum outro
+verbo; só o que mudou é relido, a pausa e a parada na recusa; o recorte; as regras no node; a tela, as 9 colunas e os
+filtros digitáveis; os dados comprimidos; decidir e pendência cifrados no livro; quem decide; o cliente e o POST de
+fora; a IA sem nomes; o catálogo). A fidelidade das regras foi provada com as 20 OS reais de 11/12/2026: a página
+original e a cópia deram a mesma nota, classe, alertas e mensagens nas 20 (`fidelidade.js` da bancada, fora do repo).

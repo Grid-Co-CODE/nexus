@@ -216,6 +216,10 @@ def _reler(app):
             # as fotos das OS novas da fila (o pré-filtro por fatos, 05/11/2026): uma volta por trás, nunca na tela
             from . import prefiltro_fundo
             prefiltro_fundo.pedir_conferencia(app)
+            # e as subtarefas, os anexos e os recursos das OS novas, para a Verificação de OS (11/12/2026): a mesma
+            # regra de quem lê (o servidor sim, o PC não) e o mesmo porteiro da cota
+            from . import verificacao_os
+            verificacao_os.pedir_leitura(app)
     except Exception as e:      # noqa: BLE001 — 429, página faltando, rede: a tela segue com a última fila boa
         _ESTADO.update(erro=str(getattr(e, "msg", "") or e)[:160], erro_em=time.time())
     finally:
@@ -369,6 +373,8 @@ def _preparar(app, fotos=True):
     if fotos:
         from . import prefiltro_fundo             # e a volta do pré-filtro sobre a fila do disco
         prefiltro_fundo.pedir_conferencia(app)
+        from . import verificacao_os              # e a leitura da Verificação de OS, sobre a mesma fila
+        verificacao_os.pedir_leitura(app)
 
 
 def fila_toda(params: dict) -> Leitura:

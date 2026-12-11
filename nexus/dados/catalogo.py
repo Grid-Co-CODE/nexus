@@ -121,6 +121,32 @@ FATOS = (
                     "dados_cifrados (Cofre, a chave do cadastro; o contexto é a linha: copiado para outra, não abre). "
                     "Em claro: os ids, o evento, o dia e o turno (manha, tarde, noite: os do Quadro do PCM). Grava quem "
                     "entrou com o login de pessoa; edita e exclui o autor ou o administrador"),
+    # o Nexus é a FONTE destes dois (11/12/2026, a Verificação de OS em Usinas 360°: a página entregue ao Levi guardava
+    # no navegador): a decisão da verificação de cada OS em revisão e as pendências com o cliente ou com um setor da Grid.
+    # Registrados antes da 1ª gravação
+    Fato("evento_verificacao_os", "Verificação de OS", "campo",
+         "nexus_verificacao_os · fato_evento_verificacao",
+         "1 linha = 1 decisão (decidiu, desfez) sobre a verificação de 1 OS do Fracttal (os_folio)",
+         _d(data=("id", "data_id (o dia de Brasília da decisão)"),
+            usina=("id", "usina_id (pelo de-para do Fracttal: usina_ligada_por = fracttal c1)"),
+            pessoa=("id", "pessoa_id; pessoa_hmac de quem decidiu")),
+         tipo="sem_medida", chave=("id",), fontes=("nexus_verificacao_os · fato_evento_verificacao",),
+         janela_origem="o Nexus é a fonte (só acrescenta: vale o último evento de cada OS; desfez a tira)",
+         observacao="situacao = aprovada, devolvida ou cliente (aguardando o cliente), com a nota (0-100) e a classe "
+                    "(A, B, C) da hora; o comentário e o nome de quem decidiu só cifrados em dados_cifrados (Cofre, a "
+                    "chave do cadastro; o contexto é a linha). Decide o PCM, a Supervisão de Campo, o Responsável UFV ou "
+                    "o administrador. NÃO é a aprovação do Fracttal (essa é o Concluir do OS Creator)"),
+    Fato("evento_pendencia_os", "Pendência de OS", "campo",
+         "nexus_verificacao_os · fato_evento_pendencia",
+         "1 linha = 1 evento (criou, editou, status, excluiu) sobre 1 pendência (pendencia_id) de uma OS",
+         _d(data=("id", "data_id (o dia de Brasília do evento); papel data_id_previsao (a previsão de atendimento)"),
+            usina=("id", "usina_id (a usina da OS; usina_ligada_por)"),
+            pessoa=("id", "pessoa_id; pessoa_hmac de quem fez")),
+         tipo="sem_medida", chave=("id",), fontes=("nexus_verificacao_os · fato_evento_pendencia",),
+         janela_origem="o Nexus é a fonte (só acrescenta: cada evento leva a pendência inteira; excluiu a tira)",
+         observacao="em claro: a OS, o tipo, o destino (Cliente ou o setor da Grid), o status e a prioridade; a "
+                    "descrição, o material, a quantidade, o contato, a observação, o cliente, a usina e o cluster como "
+                    "estavam e quem fez só cifrados em dados_cifrados"),
     # o Nexus é a FONTE deste (Levi, 18/10/2026: "Próximas peças: o mapa das usinas e as ocorrências com plano de ação.
     # siga!"): a ocorrência de uma usina, o plano de ação e o andamento, escritos na tela Campo · App > Ocorrências.
     # Registrado antes da 1ª gravação
@@ -2088,6 +2114,12 @@ LIVROS = (
           "nexus/campo/anotacoes_responsavel.py, pela Minha equipe (Usinas 360° > Visão do responsável)", False,
           "registrado em 01/12/2026 antes da 1ª gravação (regra 10): nasce na 1ª anotação. A página lê com cópia de 1 "
           "minuto e a gravação relê o banco antes (troca o livro inteiro)",
+          so_cresce=True),
+    Livro("nexus_verificacao_os", ("fato_evento_verificacao", "fato_evento_pendencia"),
+          "a cada decisão e pendência registrada na Verificação de OS",
+          "nexus/campo/verificacao_os_registro.py, pela Verificação de OS (Usinas 360°)", False,
+          "registrado em 11/12/2026 antes da 1ª gravação (regra 10): nasce na 1ª decisão ou pendência. A página lê com "
+          "cópia de 1 minuto e a gravação relê o banco antes (troca o livro inteiro), por trás da tela",
           so_cresce=True),
     Livro("nexus_ocorrencias", ("fato_evento_ocorrencia",),
           "a cada ocorrência criada ou mudada, ação do plano e andamento (tela Usinas 360° > Ocorrências, que saiu em "

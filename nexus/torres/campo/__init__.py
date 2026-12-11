@@ -102,6 +102,14 @@ TORRE = Torre(
         Tela("aprovacao", "Aprovação de OS",
              "Que OS esperam a aprovação de cada supervisor de campo, qual dá para aprovar já e qual pede meu olho?",
              "Fila de verificação do Fracttal + notas do App no banco do Nexus"),
+        # a Verificação de OS (11/12/2026; Levi: "Ela pode ser uma tela nova, mas ela vai ficar no Usinas 360"): a nota
+        # A/B/C de cada OS em revisão, as sugestões, as pendências com o cliente ou a Grid e as mensagens prontas, logo
+        # depois da Aprovação. Quem decide ("É PCM, e o supervisores de campo/UFV") é conferido de novo na rota
+        Tela("verificacao-os", "Verificação de OS",
+             "Que OS em revisão estão boas, o que falta em cada uma e o que depende do cliente ou de um setor da Grid?",
+             "Fila de verificação do Fracttal (subtarefas, anexos e recursos lidos por trás) + o livro "
+             "nexus_verificacao_os",
+             do_setor=(SID.PCM, SID.SUPERVISAO_CAMPO, SID.RESPONSAVEL_UFV)),
         # As Permissões de trabalho foram para Segurança · HSEQ > APR e PT em 09/10/2026 (Levi: "quero que esse visual e
         # caminho vá para APR e PT de Segurança · HSEQ"): o código continua aqui (`pagina_pt`, a aprovação, os PDFs), a
         # tela mora lá e o endereço antigo leva para lá.
@@ -2332,3 +2340,5 @@ from . import clima_tela  # noqa: E402,F401
 from . import minha_equipe_notas  # noqa: E402,F401
 # os Insights das usinas do supervisor (11/12/2026): o lembrete ao entrar e o bloco do Início e da Visão geral
 from . import insights_tela  # noqa: E402,F401
+# a Verificação de OS (11/12/2026): a página, os dados, decidir, pendências e a IA, em verificacao_os_tela.py
+from . import verificacao_os_tela  # noqa: E402,F401

@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block titulo %}{{ tela.nome }}{% endblock %}
+{% block conteudo %}
+{% from "_explica.html" import explica %}
+<link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='campo-verificacao-os.css') }}">
+{# A Verificação de OS (Usinas 360°, 11/12/2026): a página entregue ao Levi (lógica e visual), dentro do Nexus. A lista é
+   uma tabela (a regra de 10/12/2026: número neutro, cor só no que pede ação); o clique na OS abre o card no desenho do
+   card de OS do OS Creator Web (Levi: "se inspira ali no layout que a gente tem de subtarefa do card de OS"). A fila, a
+   leitura e o registro: nexus/torres/campo/verificacao_os_tela.py; as regras: static/campo-verificacao-os-regras.js; a
+   tela: static/campo-verificacao-os.js. #}
+<div class="campo-nativa vos" data-vos data-dados="{{ '/t/campo/verificacao-os/dados'|na_raiz }}"
+     data-base="{{ '/t/campo/verificacao-os'|na_raiz }}" data-aprovacao="{{ '/t/campo/aprovacao'|na_raiz }}"
+     data-pode="{{ '1' if pode else '' }}" data-ia="{{ '1' if (ia_ligada and pode) else '' }}"
+     data-assinatura="{{ assinatura }}">
+  <div class="cn-cab">
+    <div><p class="gc-eyebrow">{{ torre.nome }}</p><div class="gc-titulo-explica"><h1 class="cn-titulo">{{ tela.nome }}</h1>
+      {% call explica('Entenda esta tela') %}<p><b>De onde vem.</b> A fila é a das OS em revisão no Fracttal, a mesma da
+      Aprovação de OS (relida pelo Nexus a cada 10 minutos{% if fila.lida_em %}; lida em {{ fila.lida_em }}{% endif %}).
+      Por trás, sem a tela esperar, o Nexus lê de cada OS as subtarefas com as respostas, os anexos e os recursos (três
+      pedidos ao Fracttal por OS, dentro da cota da empresa; no horário de campo, devagar). A OS ainda não lida aparece
+      como Em leitura, e abrir o card dela lê na hora. A usina, o Responsável UFV e o Gestor de contrato saem do cadastro do
+      Nexus pelo nome da usina no Fracttal.</p>
+      <p><b>A nota.</b> Seis critérios com peso: evidência fotográfica (20), relato de execução (20), classificação de falha
+      (20, só em OS de falha), apontamento de tempo (15), checklist e subtarefas (15) e pendências tratadas (10). O critério
+      que não se aplica sai da conta. A de 85 ou mais, B de 65 a 84, C abaixo de 65. As regras estão na aba Critérios.</p>
+      <p><b>Decidir.</b> Aprovar, Devolver ao técnico e Aguardando cliente ficam registrados no Nexus (quem, quando, a nota e
+      o comentário), para a equipe saber o que já foi verificado. Nada muda no Fracttal: aprovar lá segue pela Aprovação de
+      OS. Decidir, registrar pendência e analisar com IA são do PCM, da Supervisão de Campo, do Responsável UFV e do
+      administrador.</p>
+      <p><b>Pendências.</b> O que depende do cliente (material, autorização, acesso) ou de um setor da Grid (Chamados,
+      HSEQ, Suprimentos, Frota...). O Nexus aponta os indícios no texto e nas subtarefas da OS; a pendência registrada fica no
+      livro do Nexus e sai em e-mail pronto, por cliente e por setor.</p>
+      <p><b>Analisar com IA.</b> Os dados da OS vão sem nome de pessoa e sem e-mail; o modelo devolve o parecer, o relato
+      pronto para colar, as sugestões de campo, as perguntas ao técnico e as pendências. Gasta do teto do mês da Nexus IA.</p>{% endcall %}</div>
+      <p class="cn-pergunta">{{ tela.pergunta }}</p></div>
+  </div>
+
+  <div data-vos-avisos>
+    {% if erro_cad %}<div class="cn-erro cn-aviso" role="status"><b>Não consegui ler o cadastro agora ({{ erro_cad }}).</b> As usinas saem com o nome do Fracttal, sem o responsável.</div>{% endif %}
+  </div>
+
+  {# o filtro do servidor (Levi, 11/12/2026): Responsável UFV e Gestor de contrato, digitáveis, abrindo em quem entrou;
+     vazio = todos. Os outros filtros respondem na página, sem recarregar #}
+  <form class="cn-filtros vos-filtros" method="get" data-vos-form>
+    <span class="vos-filtro"><label class="gc-rotulo" for="vos-responsavel">Responsável UFV</label>
+      <input class="gc-campo" id="vos-responsavel" name="responsavel" value="{{ filtro.responsavel }}" data-lista="vos-responsaveis" data-vos-servidor="responsavel" autocomplete="off" spellcheck="false" placeholder="Todos (digite para filtrar)"></span>
+    <span class="vos-filtro"><label class="gc-rotulo" for="vos-gestor">Gestor de contrato</label>
+      <input class="gc-campo" id="vos-gestor" name="gestor" value="{{ filtro.gestor }}" data-lista="vos-gestores" data-vos-servidor="gestor" autocomplete="off" spellcheck="false" placeholder="Todos (digite para filtrar)"></span>
+  </form>
+
+  <nav class="cn-abas vos-abas" aria-label="Partes da Verificação de OS" data-vos-abas>
+    <a href="#fila" data-aba="fila" aria-current="page">Fila <i data-n="fila">…</i></a>
+    <a href="#painel" data-aba="painel">Painel</a>
+    <a href="#pendencias" data-aba="pendencias">Pendências <i data-n="pend">…</i></a>
+    <a href="#criterios" data-aba="criterios">Critérios</a>
+  </nav>
+
+  <section data-parte="fila">
+    <div class="cn-numeros vos-numeros" data-vos-numeros></div>
+    <div class="cn-filtros vos-filtros-pagina">
+      <input class="gc-campo" type="search" data-vos-local="busca" placeholder="OS, usina, ativo, técnico ou texto" aria-label="Buscar na fila">
+      <input class="gc-campo" data-vos-local="usina" data-lista="vos-l-usina" autocomplete="off" placeholder="Usina" aria-label="Usina">
+      <input class="gc-campo" data-vos-local="tipo" data-lista="vos-l-tipo" autocomplete="off" placeholder="Tipo" aria-label="Tipo de OS">
+      <input class="gc-campo" data-vos-local="tec" data-lista="vos-l-tec" autocomplete="off" placeholder="Técnico" aria-label="Técnico">
+      <input class="gc-campo" data-vos-local="classe" data-lista="vos-l-classe" autocomplete="off" placeholder="Nota" aria-label="Nota (A, B, C ou Em leitura)">
+      <input class="gc-campo" data-vos-local="situacao" data-lista="vos-l-situacao" autocomplete="off" placeholder="Situação" aria-label="Situação">
+      <button type="button" class="gc-btn gc-btn--fantasma" data-vos-limpar>Limpar</button>
+    </div>
+    <div class="cn-tab vos-tab"><table>
+      <thead><tr>
+        <th data-ordem="folio">OS</th><th data-ordem="usina">Usina / cluster</th><th data-ordem="tipo">Tipo</th>
+        <th data-ordem="desc">Atividade</th><th data-ordem="tec">Técnico</th><th data-ordem="dias">Dias em revisão</th>
+        <th data-ordem="score">Nota</th><th data-ordem="alertas">Alertas</th><th data-ordem="situacao">Situação</th>
+      </tr></thead>
+      <tbody data-vos-linhas><tr><td colspan="9" class="mudo">Carregando a fila…</td></tr></tbody>
+    </table></div>
+    <p class="vos-pe mudo" data-vos-pe></p>
+  </section>
+
+  <section data-parte="painel" hidden><div data-vos-painel></div></section>
+
+  <section data-parte="pendencias" hidden>
+    <div class="cn-filtros">
+      <input class="gc-campo" data-vos-pf="destino" data-lista="vos-l-destino" autocomplete="off" placeholder="Responsável (Cliente ou setor)" aria-label="Responsável pela pendência">
+      <input class="gc-campo" data-vos-pf="status" data-lista="vos-l-status" autocomplete="off" placeholder="Status" aria-label="Status da pendência">
+      <input class="gc-campo" data-vos-pf="usina" data-lista="vos-l-pusina" autocomplete="off" placeholder="Usina" aria-label="Usina da pendência">
+      <span class="os-cresce"></span>
+      <button type="button" class="gc-btn gc-btn--contorno" data-vos-copiar-pend>Copiar para planilha</button>
+      <button type="button" class="gc-btn gc-btn--contorno" data-vos-email-pend>E-mails por cliente e setor</button>
+      {% if pode %}<button type="button" class="gc-btn gc-btn--primario" data-vos-nova-pend>Nova pendência</button>{% endif %}
+    </div>
+    <div class="cn-tab vos-tab"><table>
+      <thead><tr><th>Tipo</th><th>Responsável</th><th>Usina</th><th>OS</th><th>Descrição</th><th>Prioridade</th><th>Status</th><th>Aberta há</th><th>Previsão</th><th></th></tr></thead>
+      <tbody data-vos-pend><tr><td colspan="10" class="mudo">Carregando…</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section data-parte="criterios" hidden><div data-vos-criterios></div></section>
+</div>
+
+{# o card da OS, por cima da página (o card sobreposto do Histórico do OS Creator); fecha no X, no Esc e no fundo #}
+<div class="campo-nativa vos-camada" data-vos-camada hidden>
+  <div class="vos-veu" data-vos-veu></div>
+  <section class="vos-card det" role="dialog" aria-modal="true" aria-label="Verificação da OS" data-vos-card tabindex="-1"></section>
+</div>
+{# a pendência (nova ou editada) #}
+<div class="campo-nativa vos-camada" data-vos-pcamada hidden>
+  <div class="vos-veu" data-vos-pveu></div>
+  <form class="vos-pform det-card" role="dialog" aria-modal="true" aria-label="Pendência" data-vos-pform></form>
+</div>
+{# o texto pronto (e-mail, planilha) quando a cópia direta não é permitida pelo navegador #}
+<div class="campo-nativa vos-camada" data-vos-tcamada hidden>
+  <div class="vos-veu" data-vos-tveu></div>
+  <div class="vos-texto det-card" role="dialog" aria-modal="true" aria-label="Texto pronto"><div class="det-sec-line"><span class="det-sec" data-vos-ttitulo>Texto</span><span class="os-cresce"></span><button type="button" class="gc-btn gc-btn--fantasma" data-vos-tfechar>Fechar</button></div>
+    <textarea class="gc-campo" readonly data-vos-ttexto></textarea></div>
+</div>
+<script type="application/json" id="vos-responsaveis">{{ responsaveis|tojson }}</script>
+<script type="application/json" id="vos-gestores">{{ gestores|tojson }}</script>
+<script type="application/json" id="vos-l-usina">[]</script>
+<script type="application/json" id="vos-l-tipo">[]</script>
+<script type="application/json" id="vos-l-tec">[]</script>
+<script type="application/json" id="vos-l-classe">["A", "B", "C", "Em leitura"]</script>
+<script type="application/json" id="vos-l-situacao">["Em aberto", "Aprovada", "Devolvida", "Aguardando cliente"]</script>
+<script type="application/json" id="vos-l-destino">[]</script>
+<script type="application/json" id="vos-l-status">["Aberta", "Solicitada", "Em andamento", "Resolvida", "Cancelada"]</script>
+<script type="application/json" id="vos-l-pusina">[]</script>
+<script src="{{ url_for('static', filename='lista-sugestoes.js') }}"></script>
+<script src="{{ url_for('static', filename='campo-verificacao-os-regras.js') }}"></script>
+<script src="{{ url_for('static', filename='campo-verificacao-os.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,170 @@
+/* A Verificação de OS (Usinas 360°, 11/12/2026). A lista é a tabela do Campo (.cn-tab); o card da OS segue o desenho do
+   card de OS do OS Creator Web (os_web/static/os.css: det-top, det-banner, det-cols, as TAREFAS e cada subtarefa numa
+   linha que abre a resposta; Levi: "se inspira ali no layout que a gente tem de subtarefa do card de OS"), com as cores do
+   Nexus: só tokens, uma superfície (o card) e o resto em borda (À la Nexus, 16/10/2026). Cor só no que pede ação: a nota B
+   e C, o critério que falhou, a pendência alta; o número fica neutro. Sem animação (o Windows com movimento reduzido). */
+
+.vos-filtro{display:inline-flex;align-items:center;gap:8px}
+.vos-filtro .gc-campo{min-width:240px}
+.vos-filtros-pagina .gc-campo{width:auto;min-width:150px}
+.vos-filtros-pagina input[type="search"]{min-width:260px}
+.vos-numeros .v{font-size:24px;line-height:30px}
+.vos-tab table{min-width:1100px}
+.vos-tab th[data-ordem]{cursor:pointer;user-select:none}
+.vos-tab th[aria-sort="ascending"]::after{content:" ↑"}
+.vos-tab th[aria-sort="descending"]::after{content:" ↓"}
+.vos-tab tbody tr.vos-l{cursor:pointer}
+.vos-tab tbody tr.vos-l:hover td{background:var(--clarao-a04)}
+.vos-tab tbody tr.vos-l:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+.vos-tab td.vos-esq{text-align:left}
+.vos-tab td.vos-ativ{text-align:left;max-width:320px}
+.vos-tab td small{display:block;color:var(--mudo);font-size:12px}
+.vos-nota{font-variant-numeric:tabular-nums;font-weight:600}
+.vos-classe{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 6px;margin-left:6px;
+  border-radius:var(--raio-tag);border:1px solid var(--linha-forte);font:700 12px/1 var(--font-sans);color:var(--tinta-2)}
+.vos-classe.B{color:var(--alerta);border-color:var(--alerta-a45);background:var(--alerta-a10)}
+.vos-classe.C{color:var(--critico);border-color:var(--critico-a45);background:var(--critico-a12)}
+.vos-lendo{color:var(--mudo);font-style:italic}
+.vos-alertas{text-align:left;color:var(--tinta-2);font-size:12.5px;max-width:240px}
+.vos-sit{white-space:nowrap;color:var(--tinta-2)}
+.vos-tab td.vos-alta{color:var(--critico);font-weight:600}
+.vos-sit small{color:var(--mudo)}
+.vos-pe{margin-top:10px;font-size:12.5px}
+.vos-card .muted{color:var(--mudo)}
+
+/* o painel: o parecer e os números na frente, o detalhe em tabelas (12/11/2026) */
+.vos-parecer{margin-top:16px;padding:14px 18px;border:1px solid var(--linha);border-radius:var(--raio-md);color:var(--tinta-2)}
+.vos-parecer b{color:var(--tinta)}
+.vos-duas{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+@media (max-width:1100px){.vos-duas{grid-template-columns:1fr}}
+.vos-duas h2,.vos-crit h2{font:700 13px/18px var(--font-sans);letter-spacing:.04em;text-transform:uppercase;color:var(--mudo);margin:0}
+.vos-duas .cn-tab table{min-width:0}
+.vos-crit{margin-top:16px}
+.vos-crit .cn-tab table{min-width:0}
+.vos-crit td{text-align:left}
+
+/* a camada do card */
+.vos-camada{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow:auto}
+.vos-camada[hidden]{display:none}
+.vos-veu{position:fixed;inset:0;background:var(--veu);backdrop-filter:blur(3px)}
+.vos-card{position:relative;width:min(1080px,100%);background:var(--superficie);border:1px solid var(--linha-forte);border-radius:16px;
+  box-shadow:0 24px 64px var(--sombra);outline:none}
+.vos-pform,.vos-texto{position:relative;width:min(720px,100%);padding:18px 20px;background:var(--superficie);display:flex;flex-direction:column;gap:12px}
+.vos-texto textarea{min-height:420px;font:400 12.5px/1.5 var(--font-mono);resize:vertical;width:100%;box-sizing:border-box}
+.vos-pform .vos-grade{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.vos-pform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mudo)}
+.vos-pform label.cheia{grid-column:1/-1}
+.vos-pform textarea{min-height:70px;resize:vertical}
+.vos-pform .vos-acoes{display:flex;gap:8px;justify-content:flex-end}
+
+/* o card da OS, no desenho do OS Creator */
+.det-top{position:sticky;top:0;z-index:3;display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;padding:14px 22px;
+  background:var(--superficie);border-bottom:1px solid var(--linha);border-radius:16px 16px 0 0}
+.det-os{font:800 20px/1.1 var(--font-display);color:var(--tinta)}
+.det-num-sub{font-size:12px;color:var(--mudo)}
+.det-badge{display:inline-flex;align-items:center;height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--verde-a45);
+  background:var(--verde-suave);color:var(--verde-texto);font-weight:600;font-size:13px}
+.det-nota{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--linha-forte);
+  font-weight:600;font-size:13px;color:var(--tinta)}
+.det-nota.B{border-color:var(--alerta-a45);color:var(--alerta)}
+.det-nota.C{border-color:var(--critico-a45);color:var(--critico)}
+.det-situ-top{display:inline-flex;align-items:center;height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--linha-forte);
+  color:var(--tinta-2);font-size:13px}
+.os-cresce{flex:1}
+.det-nav{display:inline-flex;gap:6px}
+.det-corpo{display:flex;flex-direction:column;gap:14px;padding:18px 22px 22px}
+.det-card{border:1px solid var(--linha);border-radius:13px}
+.det-banner{display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px 28px;padding:14px 18px}
+.det-banner-campo{display:flex;flex-direction:column;gap:4px;min-width:0}
+.det-banner-t{font-size:16px;font-weight:700;color:var(--tinta)}
+.det-banner-v{font-size:14px;color:var(--tinta-2)}
+.det-sec{font-size:11px;font-weight:700;letter-spacing:1.3px;color:var(--mudo);text-transform:uppercase}
+.det-sec-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:6px}
+.det-ajuda{font-size:12px;color:var(--mudo)}
+.det-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:820px){.det-cols{grid-template-columns:1fr}}
+.det-rows{padding:2px 16px}
+.det-row{display:flex;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid var(--linha)}
+.det-row:last-child{border-bottom:none}
+.det-k{flex:1;color:var(--mudo);font-size:13px}
+.det-v{color:var(--tinta);font-size:13.5px;font-weight:600;text-align:right}
+.det-box{border:1px solid var(--linha);border-radius:12px;padding:12px 16px;color:var(--tinta-2);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.det-box-t{color:var(--tinta);font-weight:600}
+.det-prog{height:6px;border-radius:3px;background:var(--clarao-a08);overflow:hidden}
+.det-prog-f{height:100%;background:var(--verde)}
+.det-prog-f.parcial{background:var(--severo)}
+.det-pill-ok{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--linha-forte);
+  font-size:12px;color:var(--tinta-2)}
+
+/* os critérios: uma linha por critério, o estado em palavra (e cor só quando pede ação) */
+.det-crit{display:flex;flex-direction:column}
+.det-crit-l{display:grid;grid-template-columns:200px 110px 1fr;gap:6px 14px;padding:10px 16px;border-bottom:1px solid var(--linha);align-items:start}
+.det-crit-l:last-child{border-bottom:none}
+@media (max-width:820px){.det-crit-l{grid-template-columns:1fr}}
+.det-crit-n{font-weight:600;color:var(--tinta);font-size:13.5px}
+.det-crit-n small{display:block;font-weight:400;color:var(--mudo);font-size:11.5px}
+.det-st{display:inline-flex;align-items:center;justify-self:start;height:24px;padding:0 10px;border-radius:999px;border:1px solid var(--linha-forte);
+  font-size:11.5px;font-weight:600;color:var(--tinta-2);white-space:nowrap}
+.det-st.no{color:var(--critico);border-color:var(--critico-a45);background:var(--critico-a12)}
+.det-st.pa{color:var(--alerta);border-color:var(--alerta-a45);background:var(--alerta-a10)}
+.det-st.na{color:var(--mudo)}
+.det-crit-m{font-size:13px;color:var(--tinta-2)}
+.det-crit-s{margin-top:6px;padding:8px 12px;border-left:3px solid var(--verde-a45);color:var(--tinta);font-size:13px}
+.det-crit-s b{color:var(--verde-texto)}
+
+/* as TAREFAS e as subtarefas (o mesmo desenho do card do OS Creator) */
+.det-tarefa{border:1px solid var(--linha);border-radius:12px}
+.det-tarefa>summary{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:12px 16px;cursor:pointer;list-style:none;color:var(--tinta);border-radius:12px}
+.det-tarefa>summary::-webkit-details-marker{display:none}
+.det-tarefa>summary:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.det-tarefa[open]{border-color:var(--verde-a45)}
+.det-tarefa[open]>summary{border-bottom:1px solid var(--linha);border-radius:12px 12px 0 0}
+.det-tarefa-n{width:26px;height:26px;border-radius:13px;flex:none;display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--linha-forte);color:var(--tinta-2);font-size:12px;font-weight:700}
+.det-tarefa-t{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.det-tarefa-t b{font-size:14px;font-weight:600}.det-tarefa-t small{font-size:12px;color:var(--mudo)}
+.det-tarefa-c{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--linha-forte);
+  font-size:11.5px;font-weight:600;white-space:nowrap;color:var(--tinta-2)}
+.det-chev{color:var(--mudo);font-size:22px;line-height:1}
+.det-tarefa>summary>.det-chev{margin-left:auto}
+.det-tarefa[open]>summary>.det-chev,.det-sub[open] .det-chev{transform:rotate(90deg)}
+.det-tarefa-corpo{display:flex;flex-direction:column;gap:8px;padding:12px}
+.det-tarefa-info{margin:0;color:var(--tinta-2);font-size:12.5px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.det-tarefa-info b{color:var(--tinta);font-weight:600}
+.det-dot{color:var(--fraco)}
+.det-sub{border:1px solid var(--linha);border-radius:12px}
+.det-sub summary{display:flex;align-items:center;gap:14px;padding:12px 16px;cursor:pointer;list-style:none;color:var(--tinta);font-size:14px;font-weight:500}
+.det-sub summary::-webkit-details-marker{display:none}
+.det-sub summary:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.det-sub[open]{border-color:var(--verde-a45);background:var(--verde-suave)}
+.det-chk{width:22px;height:22px;border-radius:7px;border:1px solid var(--linha-forte);display:inline-flex;align-items:center;justify-content:center;
+  flex:none;color:var(--sobre-verde);font-weight:800;font-size:13px}
+.det-sub.feito .det-chk{background:var(--verde);border-color:var(--verde)}
+.det-sub.problema .det-chk{border-color:var(--alerta-a60)}
+.det-sub-t{flex:1;min-width:0;overflow-wrap:anywhere}
+.det-kind{border:1px solid var(--linha-forte);border-radius:999px;color:var(--mudo);font-size:11.5px;padding:3px 12px;white-space:nowrap}
+.det-kind.aviso{color:var(--alerta);border-color:var(--alerta-a45)}
+.det-ans{margin:0 16px 12px 52px;border:1px solid var(--linha);border-radius:10px;padding:10px 13px;color:var(--tinta-2);white-space:pre-wrap;font-size:13px;overflow-wrap:anywhere}
+.det-ans.vazia{color:var(--fraco);font-style:italic}
+
+/* as pendências, as mensagens e a IA */
+.det-pend{display:flex;flex-direction:column}
+.det-pend-l{display:flex;align-items:flex-start;flex-wrap:wrap;gap:6px 12px;padding:10px 16px;border-bottom:1px solid var(--linha)}
+.det-pend-l:last-child{border-bottom:none}
+.det-pend-l p{flex:1 1 320px;margin:0;font-size:13px;color:var(--tinta-2)}
+.det-pend-l p small{display:block;color:var(--mudo);font-size:11.5px}
+.det-texto{width:100%;box-sizing:border-box;min-height:150px;resize:vertical;font:400 13px/1.5 var(--font-sans)}
+.det-ia{display:flex;flex-direction:column;gap:10px;padding:14px 16px}
+.det-ia ul{margin:0;padding-left:18px;color:var(--tinta-2);font-size:13px}
+.det-ia h3{font:700 11px/14px var(--font-sans);letter-spacing:1.2px;text-transform:uppercase;color:var(--mudo);margin:4px 0 0}
+.det-ia .det-campo-sug{border:1px solid var(--linha);border-radius:10px;padding:8px 12px;font-size:13px}
+.det-ia .det-campo-sug b{color:var(--tinta)}
+.det-ia .det-campo-sug small{display:block;color:var(--mudo)}
+.det-msg{padding:10px 14px;border-radius:10px;border:1px solid var(--linha-forte);font-size:13px;color:var(--tinta-2)}
+.det-msg.erro{border-color:var(--critico-a45);color:var(--critico)}
+.det-msg.ok{border-color:var(--verde-a45);color:var(--tinta)}
+.det-foot{position:sticky;bottom:0;z-index:3;display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 22px;
+  background:var(--superficie);border-top:1px solid var(--linha);border-radius:0 0 16px 16px}
+.det-foot .gc-campo{flex:1 1 260px;min-width:200px}
+.det-b-devolver{border-color:var(--alerta-a45);color:var(--alerta)}
+.det-b-cliente{border-color:var(--info-a42);color:var(--info)}
