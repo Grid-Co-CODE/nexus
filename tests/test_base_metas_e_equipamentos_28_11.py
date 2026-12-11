@@ -16,60 +16,9 @@ from nexus.torres.base import metas_tela as MT
 
 RAIZ = Path(__file__).resolve().parents[1] / "nexus"
 
-PEND = [
-    {"id": 24, "titulo": "Araçoiaba da Serra IA", "motivos": [
-        "o kWp da usina é 3.366 kWp na aba e 3.070 kWp no Registro mestre (-9%), e a Sala passaria a usar o do Registro: "
-        "confira o Registro mestre"]},
-    {"id": 25, "titulo": "Araçoiaba da Serra IB", "motivos": [
-        "o kWp da usina é 3.074 kWp na aba e 3.370 kWp no Registro mestre (+10%), e a Sala passaria a usar o do Registro: "
-        "confira o Registro mestre"]},
-    {"id": 79, "titulo": "Diamantino", "motivos": [
-        "o kWp da usina é 6.629,56 kWp na aba e 3.284,4 kWp no Registro mestre (-50%), e a Sala passaria a usar o do "
-        "Registro: confira o Registro mestre"]},
-    {"id": 128, "titulo": "Segredo", "motivos": [
-        "a aba Equipamentos tem a usina também na(s) chave(s) “Segredo 1.2 (643)”, “Segredo 1.3 (643)”, que o Nexus não "
-        "tem, e os leitores ficariam com a usina em dobro (a da aba e a do Nexus): cadastre essa chave na usina, na Base > "
-        "Equipamentos das usinas"]},
-    {"id": 49, "titulo": "Nobres 1", "motivos": ["Nome no Fracttal: “RenoGrid - Nobres 1 - MT” na aba, “RenoGrid - Nobres 1 - CE” no Nexus"]},
-    {"id": 136, "titulo": "Taguai 1 e 2", "motivos": [
-        "“Taguaí 1 (173)”, “Taguaí 2 (174)”, da mesma usina, não vale(m) no lugar da aba, e a usina vale por inteiro ou nada",
-        "Nome de exibição: “Taguaí 1 (173)” na aba, “Taguaí” no Nexus",
-        "Nome de exibição: “Taguaí 2 (174)” na aba, “Taguaí” no Nexus"]},
-    {"id": 7, "titulo": "Usina X", "motivos": ["Strings do inversor 1.1: 20 na aba, 18 no Nexus"]},
-    {"id": 8, "titulo": "Usina Y", "motivos": ["uma frase que nenhuma regra conhece"]},
-    {"id": 9, "titulo": "Usina Z", "motivos": ["Cabine 3 está na aba e não no Nexus."]},
-]
-
-
-def test_os_motivos_viram_temas_com_uma_acao_e_o_numero_de_cada_usina():
-    temas = {t["id"]: t for t in T.temas_da_virada(PEND)}
-    assert list(temas)[:2] == ["kwp", "chave"]
-    kw = {u["titulo"]: u["detalhe"] for u in temas["kwp"]["usinas"]}
-    # sem a estrutura do Nexus (este teste), o outro lado do kWp é o da aba antiga; com ela, a soma dos inversores
-    # (test_base_equipamentos_explica_30_11.py)
-    assert kw["Diamantino"] == "Registro mestre: 3.284,4 kWp · Aba antiga: 6.629,56 kWp · o Registro está 50% abaixo da aba antiga"
-    # o par trocado no Registro mestre (a Araçoiaba IA e IB): o da aba de uma é o do Registro da outra
-    assert kw["Araçoiaba da Serra IA"].endswith("parece trocado com Araçoiaba da Serra IB no Registro mestre")
-    assert "trocado" not in kw["Diamantino"]
-    assert [(u["id"], u["titulo"], u["detalhe"]) for u in temas["chave"]["usinas"]] == [
-        (128, "Segredo", "Aba antiga: “Segredo 1.2 (643)”, “Segredo 1.3 (643)”")]
-    assert "Nome no Fracttal" not in temas                        # 07/12/2026: o nome do Fracttal é aceito
-    # a Taguaí: as duas chaves numa linha só, e o "vale por inteiro ou nada" (a consequência) sai
-    (tg,) = temas["Nome de exibição"]["usinas"]
-    assert tg["detalhe"] == ("Equipamentos do Nexus: “Taguaí” · Aba antiga: “Taguaí 1 (173)”; "
-                             "Equipamentos do Nexus: “Taguaí” · Aba antiga: “Taguaí 2 (174)”")
-    assert all("inteiro ou nada" not in u["detalhe"] for t in temas.values() for u in t["usinas"])
-    # um campo novo do de-para vira tema próprio; a frase desconhecida vai para "Outras diferenças"
-    assert [u["detalhe"] for u in temas["Strings do inversor"]["usinas"]] == ["Strings do inversor 1.1: Equipamentos do Nexus: 18 · Aba antiga: 20"]
-    assert [u["titulo"] for u in temas["outro"]["usinas"]] == ["Usina Y"] and list(temas)[-1] == "outro"
-    assert temas["Só na aba"]["usinas"][0]["detalhe"] == "Aba antiga: Cabine 3" and temas["Só na aba"]["nome"] == "Só na aba antiga"
-    assert all(t["o_que_fazer"].endswith(".") and t["quem"] for t in temas.values())
-
-
-def test_so_a_consequencia_fica_quando_e_o_unico_motivo():
-    (t,) = T.temas_da_virada([{"id": 1, "titulo": "U", "motivos": ["“A”, da mesma usina, não vale(m) no lugar da aba, e a "
-                                                                     "usina vale por inteiro ou nada"]}])
-    assert t["id"] == "outro" and "inteiro ou nada" in t["usinas"][0]["detalhe"]
+# Os temas da aba antiga desta rodada (o kWp contra a aba, o nome antigo da chave, o nome de exibição, só na aba, outras
+# diferenças) saíram em 11/12/2026: o bloco do alto virou "O que falta no cadastro", sem a aba antiga (os testes dele em
+# test_base_equipamentos_explica_30_11.py).
 
 
 def _tela():
@@ -150,15 +99,9 @@ def test_a_chave_antiga_nao_manda_mais_cadastrar():
     fonte = inspect.getsource(E.segura_a_usina)
     assert "não ligue a chave antiga à usina" in fonte and ": cadastre essa chave na usina, na Base" not in fonte
     assert not hasattr(E, "chave_renomeada")
-    (t,) = [t for t in T.temas_da_virada(PEND) if t["id"] == "chave"]
-    assert t["nome"] == "Nome antigo da chave" and t["o_que_fazer"].startswith("Nada a fazer") and t["quem"] == T.NINGUEM
 
 
 def test_o_lembrete_da_diamantino_e_da_linhares():
-    pend = PEND + [{"id": 96, "titulo": "Linhares 1", "motivos": [
-        "o kWp da usina é 1.009 kWp na aba e 3.222,6 kWp no Registro mestre (+219%), e a Sala passaria a usar o do "
-        "Registro: confira o Registro mestre"]}]
-    kw = {u["titulo"]: u["lembrete"] for t in T.temas_da_virada(pend) if t["id"] == "kwp" for u in t["usinas"]}
-    assert kw["Diamantino"] == kw["Linhares 1"] == "Levi vai acertar o kWp no Registro mestre (28/11)"
-    assert kw["Araçoiaba da Serra IA"] == ""
+    """O lembrete segue no "O que falta no cadastro" (11/12/2026), no kWp das duas."""
+    assert T.LEMBRETES[79] == T.LEMBRETES[96] == "Levi vai acertar o kWp no Registro mestre (28/11)"
     assert '{% if u.lembrete %}<span class="eq-tema-lembrete"' in _tela()

@@ -1,4 +1,5 @@
-/* static/cadastro-equipamentos-resolver.js — o Resolver de cada usina do "Conferir no Nexus" (30/11/2026).
+/* static/cadastro-equipamentos-resolver.js — o Resolver do kWp no "O que falta no cadastro" (30/11/2026; o "confirmar"
+   das diferenças com a aba antiga saiu em 11/12/2026).
 
    Levi: "eu devo poder conseguir consertar esse problema pela visão de equipamentos da base. E aí ter um check de que se
    eu estou escrevendo certo, ou tipo assim, corrigir problema, aí aparece já o cardzinho ali só para eu salvar [...] algo
@@ -6,7 +7,7 @@
    O botão Resolver abre, embaixo da usina, o motivo, o check e o card (o HTML vem pronto do servidor:
    telas_equipamentos._resolver). No kWp, o check confere AO DIGITAR o valor contra a soma dos inversores (até 5%) e o
    card mostra a Potência real de antes e a que vai ficar, em MWp (o campo da ficha); fora dos 5% o card some e o check
-   diz o que fazer. O Salvar/Confirmar manda à rota /equipamentos/resolver, que refaz a conta no servidor antes de gravar. */
+   diz o que fazer. O Salvar manda à rota /equipamentos/resolver, que refaz a conta no servidor antes de gravar. */
 (function () {
   "use strict";
   var bloco = document.getElementById("eq-virada");
@@ -21,6 +22,8 @@
   var URL_ = bloco.getAttribute("data-resolver-url");
 
   // "6.629,56" / "6629,56" / "6629.56" → 6629.56; "1.200" → 1200 (o ponto de milhar do pt-BR), como o servidor lê
+  // "a soma dos 2 inversores", "a soma do inversor" (11/12/2026: "os 1 inversores" na Matões 100 da bancada)
+  function dosInv(n) { return n == 1 ? "a soma do inversor" : "a soma dos " + n + " inversores"; }
   function num(s) {
     s = String(s || "").replace(/\s/g, "");
     if (!s) return null;
@@ -45,8 +48,8 @@
       ok = d <= 5;
       ck.setAttribute("data-estado", ok ? "ok" : "erro");
       ck.textContent = ok
-        ? "Bate com a soma dos " + n + " inversores" + (d >= 0.05 ? " (" + br(d, 1) + "% de diferença)" : "") + "."
-        : "Fica " + br(d, 0) + "% longe da soma dos " + n + " inversores (" + br(soma, 2) + " kWp). Se este é o kWp certo, os "
+        ? "Bate com " + dosInv(n) + (d >= 0.05 ? " (" + br(d, 1) + "% de diferença)" : "") + "."
+        : "Fica " + br(d, 0) + "% longe " + dosInv(n).replace("a soma", "da soma") + " (" + br(soma, 2) + " kWp). Se este é o kWp certo, os "
           + "inversores estão errados: abra a usina embaixo e corrija o kWp deles primeiro.";
       var dep = painel.querySelector(".eq-res-depois");
       if (dep) dep.textContent = br(v / 1000, 6) + " MWp";

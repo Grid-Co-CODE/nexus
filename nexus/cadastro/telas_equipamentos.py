@@ -61,8 +61,8 @@ def _hora(ts) -> str:
 # ── a virada para o Nexus como fonte única (24/11/2026; `estrutura_usina.valer_prontas`) ────────────────────────────
 # Levi: "A ideia é usarmos só o do Nexus"; "OK" para a virada das usinas prontas. Não há rotina que rode sozinha quando o
 # Nexus sobe, então a conferência roda em fundo ao abrir esta tela (no máximo a cada 10 minutos, uma por vez) e a cada
-# Salvar (só a usina salva, na hora). A última rodada fica aqui para o bloco do alto ("vale na Sala pelo Nexus: N de M")
-# dizer o que falta em cada usina que segue com a aba.
+# Salvar (só a usina salva, na hora). Desde 29/11/2026 a marca só vale na reserva da plataforma (a visão total falhou), e
+# desde 11/12/2026 a tela não mostra mais o que a rodada segura: a comparação com a aba antiga não muda o que a Sala lê.
 VIRADA_A_CADA_S = 600
 _VIRADA = {"rodando": False, "em": 0.0, "fim": 0.0, "pendentes": {}, "marcadas": 0, "erro": ""}
 _VIRADA_TRAVA = threading.Lock()
@@ -250,9 +250,9 @@ def editor_dados(d: dict) -> dict:
                             "codigo_fracttal": i["codigo_fracttal"]} for i in d["inversores"]]}
 
 
-def _painel(u: dict, est: dict, aba: dict, fr_nomes, fr_dono, nome_usina: dict, info: dict) -> dict:
-    """O que a usina aberta mostra: os 2 passos (as chaves do supervisório e os equipamentos) e as chaves da aba,
-    ordenadas pelo parecido com a usina, sem nada escolhido."""
+def _painel(u: dict, est: dict, aba: dict, fr_nomes, fr_dono, nome_usina: dict) -> dict:
+    """O que a usina aberta mostra: os 2 passos (as chaves do supervisório e os equipamentos) e as chaves da aba para o
+    campo "Ligar uma chave", ordenadas pelo parecido com a usina, sem nada escolhido."""
     d = E.da_usina(est, u["id"])
     # as chaves do supervisório: as da aba Equipamentos, as que têm motivo primeiro (o motivo vai escrito)
     dono_chave = {s["usina_supervisorio"]: s["usina_id"] for s in est["supervisorios"] if not s["excluido"]}
@@ -277,20 +277,11 @@ def _painel(u: dict, est: dict, aba: dict, fr_nomes, fr_dono, nome_usina: dict, 
     usa = defaultdict(int)
     for i in d["inversores"]:
         usa[i["supervisorio_id"]] += 1
-    chaves = [dict(s, inversores=usa.get(s["supervisorio_id"], 0), na_aba=aba["chaves"].get(s["usina_supervisorio"]))
-              for s in d["supervisorios"]]
-    ref_aba = {s["usina_supervisorio"]: aba["chaves"][s["usina_supervisorio"]] for s in d["supervisorios"]
-               if s["usina_supervisorio"] in aba["chaves"]}
-    # a tabela de referência (sem mexer no que está guardado da aba: são os mesmos objetos da cópia de 10 minutos)
-    ref_tab = [{"chave": ch, "usina": g["usina"], "fracttal": g["fracttal"], "ufv_kwp": g["ufv_kwp"], "cabines": g["cabines"],
-                "inversores": len(g["inversores"]), "strings": sum(i["strings"] or 0 for i in g["inversores"]),
-                "sem_strings": sum(1 for i in g["inversores"] if i["strings"] is None), "full_om": g["full_om"]}
-               for ch, g in ref_aba.items()]
-    return {"usina": u, "sugeridas": sugeridas[:10],
-            "todas": todas, "chaves": chaves, "ref_aba": ref_aba, "ref_tab": ref_tab,
-            "editor": dict(editor_dados(d), usina_id=u["id"], kwp_usina=u["kwp"], kwp_de=u["kwp_de"], aba=ref_aba,
+    chaves = [dict(s, inversores=usa.get(s["supervisorio_id"], 0)) for s in d["supervisorios"]]
+    # sem a referência da aba antiga nem a comparação com ela (11/12/2026: a plataforma lê só o Nexus desde 29/11)
+    return {"usina": u, "sugeridas": sugeridas[:10], "todas": todas, "chaves": chaves,
+            "editor": dict(editor_dados(d), usina_id=u["id"], kwp_usina=u["kwp"], kwp_de=u["kwp_de"],
                            nome_registro=u["nome"],
-                           comparacao=E.comparar_usina(d, info.get(u["id"]), aba["chaves"]) if not aba.get("erro") else {},
                            ativos_url=url_for("torre_base.equipamentos_ativos", usina=u["id"]),
                            salvar_url=url_for("torre_base.equipamentos_salvar"),
                            passe_url=url_for("torre_base.equipamentos_fontes_passe"))}
@@ -315,12 +306,12 @@ def opcoes_chave(sugeridas: list, todas: list) -> list[dict]:
     return out
 
 
-def faltas_da_usina(x: dict, painel: dict, virada: dict, dp_erro: str = "") -> list[dict]:
+def faltas_da_usina(x: dict, painel: dict, dp_erro: str = "") -> list[dict]:
     """O que falta na usina aberta, em frases (08/12/2026, Levi: "gostaria que destacasse o que falta na tela, além dessas
     barras do lado do nome"): [{texto, onde, tom}], `onde` = a âncora da seção que resolve (a faixa do alto leva até ela e
-    a seção ganha a cor). As três luzes da lista viram frase, mais o Fracttal e os temas do "Conferir no Nexus" desta
-    usina que pedem alguém (o "Nome antigo da chave" não pede ninguém: fica fora)."""
-    r, uid, out = x["resumo"], x["id"], []
+    a seção ganha a cor). As três luzes da lista viram frase, mais o Fracttal. Os temas da aba antiga saíram em
+    11/12/2026 (o bloco do alto, "O que falta no cadastro", diz as mesmas coisas que esta faixa)."""
+    r, out = x["resumo"], []
     fontes = painel.get("fontes") or []
     if not dp_erro and not fontes:
         fora = painel.get("fora_tr") or []
@@ -346,10 +337,6 @@ def faltas_da_usina(x: dict, painel: dict, virada: dict, dp_erro: str = "") -> l
         conta = f" ({E._kw(soma)} nos inversores, {E._kw(reg)} no Registro mestre)" if reg and soma else ""
         out.append({"texto": f"O kWp dos inversores não fecha com o Registro mestre{conta}", "onde": "passo-estrutura",
                     "tom": "critico" if x["pot"] == "nao_fecha" else "alerta"})
-    for t in (virada or {}).get("temas") or []:
-        if t.get("quem") != NINGUEM and any(u.get("id") == uid for u in t.get("usinas") or []):
-            out.append({"texto": f"Conferir no Nexus: {t['nome']} (quem corrige: {t['quem']})", "onde": "eq-virada",
-                        "tom": "alerta"})
     return out
 
 
@@ -361,14 +348,9 @@ def _luz_equip(x: dict) -> str:
     return {"fecha": "ok", "perto": "alerta", "nao_fecha": "critico"}.get(x["pot"], "neutro")
 
 
-def contexto(srv, cfg, args) -> dict:
-    reler = args.get("reler") == "1"
-    est, aba = _leituras(forcar=reler)
-    # o De-para das fontes (13/11/2026): o diagnóstico da plataforma pela ponte, guardado 2 min (depara_fontes.py)
-    dp = DF.resumo(DF.ler_lista(cfg, forcar=reler), est)
-    fr_nomes, fr_da_usina, fr_dono, fr_lido = _fracttal(cfg)
-    usinas = _usinas(srv)
-    nome_usina = {u["id"]: u["titulo"] for u in usinas}
+def _montar_lista(usinas: list, est: dict, dp: dict, fr_da_usina: dict) -> list[dict]:
+    """As usinas do Registro mestre com o resumo da estrutura, o `pot` (o kWp dos inversores contra o da ficha) e as três
+    luzes da lista, na ordem do nome."""
     lista = []
     for u in usinas:
         r = E.resumo(E.da_usina(est, u["id"]))
@@ -377,6 +359,18 @@ def contexto(srv, cfg, args) -> dict:
         x["luzes"] = ["ok" if r["chaves"] else "critico", _luz_equip(x), dp["luzes"].get(u["id"]) or "neutro"]
         lista.append(x)
     lista.sort(key=lambda x: E.norm(x["titulo"]))
+    return lista
+
+
+def contexto(srv, cfg, args) -> dict:
+    reler = args.get("reler") == "1"
+    est, aba = _leituras(forcar=reler)
+    # o De-para das fontes (13/11/2026): o diagnóstico da plataforma pela ponte, guardado 2 min (depara_fontes.py)
+    dp = DF.resumo(DF.ler_lista(cfg, forcar=reler), est)
+    fr_nomes, fr_da_usina, fr_dono, fr_lido = _fracttal(cfg)
+    usinas = _usinas(srv)
+    nome_usina = {u["id"]: u["titulo"] for u in usinas}
+    lista = _montar_lista(usinas, est, dp, fr_da_usina)
     q = str(args.get("q") or "").strip()[:120]
     # os filtros no padrão do Histórico de OS, na lateral (17/11/2026, Levi: "Esses filtros devem ficar padrão histórico
     # de OS do OS Creator, mesmas funcionalidades e padrões, só que lateral!"): listas de marcar (a=1&a=2), que valem no
@@ -416,7 +410,7 @@ def contexto(srv, cfg, args) -> dict:
     sel = D._id(args.get("usina"))
     aberta = next((x for x in lista if x["id"] == sel), None)
     info = _info_usinas(srv, cfg, usinas)
-    painel = _painel(aberta, est, aba, fr_nomes, fr_dono, nome_usina, info) if aberta else None
+    painel = _painel(aberta, est, aba, fr_nomes, fr_dono, nome_usina) if aberta else None
     if painel:
         painel["fontes"] = dp["por_usina"].get(aberta["id"], [])
         painel["fontes_livres"] = fontes_livres(dp["sem_usina"], aberta["nome"])
@@ -428,25 +422,21 @@ def contexto(srv, cfg, args) -> dict:
     if pode_gravar and not aba.get("erro") and cfg.get("NEXUS_EQUIP_VIRADA", not cfg.get("TESTING")):
         base, sessao = _banco()
         _virar_em_fundo(cfg, base, sessao, info, aba["chaves"], _meu_email())
-    virada = _virada(est, aba, nome_usina, {u["id"]: u for u in usinas}, dp, CR.confirmadas())
+    falta = o_que_falta(lista, est, dp, nome_usina)
     if painel:
         painel["opcoes_chave"] = opcoes_chave(painel["sugeridas"], painel["todas"])
-        painel["faltas"] = faltas_da_usina(aberta, painel, virada, dp.get("erro") or "")
+        painel["faltas"] = faltas_da_usina(aberta, painel, dp.get("erro") or "")
         painel["falta_em"] = {}
         for f in painel["faltas"]:                        # a seção leva a pior cor do que falta nela
             if painel["falta_em"].get(f["onde"]) != "critico":
                 painel["falta_em"][f["onde"]] = f["tom"]
-    # o que a "Ligar pela aba Equipamentos" ligaria agora, e o que fica de fora com o motivo (13/10/2026)
-    auto = E.proposta_pela_aba(aba["chaves"], L.ler(cfg), est, {u["id"] for u in usinas}) if not aba.get("erro") else \
-        {"ligar": {}, "fora": [], "ja_ligadas": 0}
-    auto = dict(auto, n_chaves=sum(len(v) for v in auto["ligar"].values()), n_usinas=len(auto["ligar"]))
     return {"lista": lista, "n_visiveis": sum(1 for x in lista if x["passa"]), "total": len(lista), "q": q,
             "filtros_escolhidos": filtros,
             "filtros": FILTROS, "chips": chips, "dp": dp, "nome_usina": nome_usina,
             "clientes_escolhidos": cli_escolhidos, "clientes": clientes,
             "painel": painel, "aviso": aviso, "erro_livro": est.get("erro") or "", "livro_velho": est.get("velha", False),
             "gravacao": E.estado_da_gravacao(),
-            "erro_aba": aba.get("erro") or "", "aba_lida_em": _hora(aba.get("lido_em")), "fr_lido": fr_lido,
+            "erro_aba": aba.get("erro") or "", "fr_lido": fr_lido,
             "sem_token": not cfg.get("GRIDCO_SQL_TOKEN"), "pode_gravar": pode_gravar,
             "fr_nomes": sorted(fr_nomes, key=E.norm) if aberta else [],
             "n_chave": sum(1 for x in lista if x["resumo"]["chaves"]),
@@ -457,68 +447,33 @@ def contexto(srv, cfg, args) -> dict:
             "n_visao": len(est.get("visao") or []),
             "n_chaves_ligadas": sum(1 for c in aba["chaves"] if any(
                 s["usina_supervisorio"] == c and not s["excluido"] for s in est["supervisorios"])),
-            "auto": auto, "virada": virada,
+            "falta": falta,
             "volta": {k: v for k, v in (("q", q), ("filtro", filtros), ("cliente", cli_escolhidos)) if v}}
 
 
-def _motivo_curto(texto: str) -> str:
-    """O "porque" do aviso do `_marcar`, sem o resto ("A chave “X” não vale no lugar da aba porque: <isto>. A estrutura
-    ficou gravada...")."""
-    t = texto.split("porque: ", 1)[-1]
-    return t.split(". A estrutura ficou", 1)[0].rstrip(".")
-
-
-# ── o que falta, por tema (28/11/2026) ───────────────────────────────────────────────────────────────────────────────
-# Levi, no bloco "Usina que segue com a aba": "Separe em Nome | Usinas | O QUE FALTA: quero resumido e direto para saber
-# exatamente o que fazer" e "categorize por temas para resolvermos tudo de uma vez". Os motivos são as frases do
-# `segura_a_usina` e do `fora_da_regra` (estrutura_usina.py); cada tema diz UMA ação, e cada usina o número dela. A frase
-# "da mesma usina, não vale(m)..." é a consequência (a usina vale inteira ou nada): com outro motivo na mesma usina, sai.
-_RX_KWP = re.compile(r"o kWp da usina é ([\d.,]+) kWp na aba e ([\d.,]+) kWp no Registro mestre \(([+\-−]?\d+)%\)")
-_RX_KWP_INV = re.compile(r"o kWp dos inversores soma ([\d.,]+) kWp na aba e ([\d.,]+) kWp no Nexus \(([+\-−]?\d+)%\)")
-_RX_CHAVE = re.compile(r"tem a usina também na\(s\) chave\(s\) (.+?), que o Nexus não tem")
-# "Rótulo: “a” na aba, “b” no Nexus" e "Rótulo: 20 na aba, 18 no Nexus" (`comparar_chave`); o tema é o rótulo sem os
-# números ("Strings do inversor 1.1" → "Strings do inversor"), para as chaves e os inversores do mesmo campo irem juntos
-_RX_CAMPO = re.compile(r"^([^:“”]{3,60}): “?(.*?)”? na aba, “?(.*?)”? no Nexus\.?$")
-_RX_SO = re.compile(r"^(.{1,120}?) está (na aba e não no Nexus|no Nexus e não na aba)\.?$")
-_INTEIRA = "da mesma usina, não vale(m) no lugar da aba"
-# Cada lado com o NOME do lugar onde o dado mora, e quem corrige (30/11/2026, Levi, nesta tabela: "Aba o quê? Que caralho
-# de aba? [...] Que caralho é Nexus? Nexus é registro mestre? [...] eu tenho que saber quem é que eu vou cobrar. Se eu vou
-# cobrar a pessoa do fractal, se eu vou cobrar a pessoa do registro mestre"). Os quatro lugares, como a legenda da tela os
-# explica: o Registro mestre (a ficha da usina), os Equipamentos do Nexus (esta tela), o Fracttal e a aba antiga (a aba
-# Equipamentos do BD_Performance, que a plataforma deixou de ler em 29/11/2026, `ac774ec`). O lado do Nexus vem primeiro.
-F_REG, F_EQ, F_FR, F_ABA = "Registro mestre", "Equipamentos do Nexus", "Fracttal", "Aba antiga"
-NINGUEM = "Ninguém: não há o que corrigir"
+# ── O que falta no cadastro (11/12/2026) ─────────────────────────────────────────────────────────────────────────────
+# Levi, 11/12/2026, com os prints da Aruanã ("INVERSOR01 (Inversor 1.1) está na aba e não no Nexus") e da Taguaí: "Eu acho
+# que está comparando muito com a aba antiga. O importante é que é o de para funcionar [...] se não [atrapalha], essas
+# coisas aí ligadas a equipamentos do Nexus tem que ser revisado". Medido no mesmo dia: a Aruanã tinha 10 de 10 inversores
+# e 200 strings esperadas no de-para da plataforma, sem alerta; o aviso vinha só de a aba antiga chamar a chave de "Aruanã
+# (56)". Desde 29/11/2026 a plataforma lê o cadastro só do Nexus, então o bloco do alto deixou de comparar com a aba antiga
+# (os temas de 28/11 e 30/11: nome antigo da chave, nome que a Sala mostra, só na aba, só no Nexus, outras diferenças) e
+# mostra o que atrapalha a Sala, tirado do Nexus, do Registro mestre e do de-para da plataforma. A conferência em fundo
+# (`valer_prontas`, `_VIRADA`) segue rodando igual: a marca "no lugar da aba" é a reserva da plataforma se a visão total
+# falhar, e ligar ali as chaves antigas dobraria a usina (a Aruanã 10→20, 28/11/2026).
+F_REG, F_EQ = "Registro mestre", "Equipamentos do Nexus"
 # (id, nome, quem corrige, o que fazer)
-TEMAS = (("kwp", "kWp da usina", F_REG,
-          "O kWp da ficha da usina não bate com a soma dos inversores cadastrados. Acertar o kWp no Registro mestre, ou "
-          "os inversores, se o errado forem eles. Enquanto não baterem (até 5% de diferença), a Sala usa a soma dos "
-          "inversores."),
-         ("kwp_inv", "kWp dos inversores", F_REG,
-          "O Registro mestre está sem o kWp da usina, e a soma dos inversores cadastrados não bate com a da aba antiga. "
-          "Preencher o kWp no Registro mestre e conferir os inversores da usina."),
-         ("chave", "Nome antigo da chave", NINGUEM,
-          "Nada a fazer. É o nome que a chave tinha na aba antiga; a Sala já lê a usina pelas chaves do Nexus. Não ligue "
-          "o nome antigo à usina: se a Sala voltar a ler a aba, contaria a usina em dobro."),
-         ("Nome no Fracttal", "Nome no Fracttal", F_FR,
-          "A Sala e as OS usam o nome que está no Fracttal; a aba antiga tinha outro. Onde a UF do Fracttal não bate com "
-          "a do Registro mestre, corrigir no Fracttal. Nas outras, é o nome novo do Fracttal: nada a fazer."),
-         ("Nome de exibição", "Nome que a Sala mostra", F_EQ,
-          "A Sala mostra o nome de exibição das chaves do Nexus; a aba antiga tinha outro. Se o do Nexus estiver certo, "
-          "nada a fazer; se não, mudar o nome de exibição na usina, em Chaves do supervisório."),
-         ("outro", "Outras diferenças", F_EQ,
-          "Abrir a usina e acertar o que o aviso do Salvar diz."))
-_TEMAS_EXTRA = {
-    "Só na aba": ("Só na aba antiga", F_EQ,
-                  "A aba antiga tinha esta cabine ou inversor, e o Nexus não tem. Se ainda existe, cadastrar na usina; se "
-                  "saiu, nada a fazer."),
-    "Só no Nexus": ("Só no Nexus", F_EQ,
-                    "O Nexus tem esta cabine ou inversor, e a aba antiga não tinha. Se não existe, tirar da usina; se "
-                    "existe, nada a fazer."),
-    "kwp_aba": ("kWp só diferente da aba antiga", NINGUEM,
-                "Nada a fazer: o Registro mestre bate com a soma dos inversores cadastrados; a diferença era só com a aba "
-                "antiga."),
-}
-_RX_UF = re.compile(r"-\s*([A-Za-z]{2})\s*$")
+TEMAS = (("depara", "Fonte sem de-para", F_EQ,
+          "A fonte chega à usina, mas a Sala não acha os inversores ou as strings dela: sem as strings esperadas, string "
+          "morta não acusa. Abrir a usina, acertar em Fontes de dados e na coluna Na fonte dos inversores, e Salvar."),
+         ("sem_inversor", "Chave sem inversor", F_EQ,
+          "A usina tem chave do supervisório, mas nenhum inversor nos Equipamentos do Nexus: a Sala não tem o que vigiar. "
+          "Abrir a usina, montar as cabines e os inversores, e Salvar."),
+         ("kwp", "kWp que não fecha com o Registro mestre", F_REG,
+          "A soma dos inversores cadastrados passa de 5% do kWp da ficha da usina. Acertar o kWp no Registro mestre, ou "
+          "os inversores, se o errado forem eles. Enquanto não baterem, a Sala usa a soma dos inversores."),
+         ("kwp_vazio", "Registro mestre sem kWp", F_REG,
+          "A ficha da usina está sem a potência. Preencher o kWp no Registro mestre: a soma dos inversores vem sugerida."))
 
 
 # O lembrete de quem já pegou a pendência (28/11/2026, Levi: "Diamantino e Linhares 1 passa que conserto, só deixa um
@@ -527,16 +482,9 @@ LEMBRETES = {79: "Levi vai acertar o kWp no Registro mestre (28/11)",
              96: "Levi vai acertar o kWp no Registro mestre (28/11)"}
 
 
-def _kw_num(t: str):
-    try:
-        return float(t.replace(".", "").replace(",", "."))
-    except ValueError:
-        return None
-
-
 def _linha(pares, rotulo: str = "", nota: str = "") -> dict:
-    """Uma diferença da usina: [{fonte, valor}] (o lado do Nexus primeiro), o rótulo (o campo, quando o tema junta vários)
-    e a nota; `texto` é a mesma coisa numa frase (os testes e o leitor de tela)."""
+    """Uma linha da usina no tema: [{fonte, valor}] (o lugar de cada valor), o rótulo e a nota; `texto` é a mesma coisa
+    numa frase (os testes, o leitor de tela e a chave da diferença)."""
     pares = [{"fonte": f, "valor": v} for f, v in pares]
     texto = " · ".join(f"{p['fonte']}: {p['valor']}" for p in pares)
     if nota:
@@ -544,160 +492,6 @@ def _linha(pares, rotulo: str = "", nota: str = "") -> dict:
     return {"rotulo": rotulo, "pares": pares, "nota": nota, "texto": (f"{rotulo}: " if rotulo else "") + texto}
 
 
-def _soma_inversores(est: dict | None, uid: int):
-    """(kWp somado dos inversores da usina no Nexus, quantos), ou (None, 0) sem a estrutura."""
-    if not est:
-        return None, 0
-    invs = E.da_usina(est, uid)["inversores"]
-    # 2 casas: a soma de float dava "5.619,996 kWp" onde a aba e o Registro escrevem 5.620
-    return (round(sum(E._num(i.get("potencia_kwp")) or 0 for i in invs), 2) if invs else None), len(invs)
-
-
-def _chaves_do_nexus(est: dict | None, uid: int) -> list[str]:
-    return [s["usina_supervisorio"] for s in E.da_usina(est, uid)["supervisorios"]] if est else []
-
-
-def _uf_do_fracttal(nome: str) -> str:
-    """"Axis - Ponto Belo 1 - BA" → "BA" (o Fracttal escreve a UF no fim do nome do ativo da usina)."""
-    m = _RX_UF.search(nome or "")
-    return m.group(1).upper() if m else ""
-
-
-def temas_da_virada(pendentes: list[dict], est: dict | None = None, ficha: dict | None = None,
-                    confirmadas: set | None = None) -> list[dict]:
-    """[{id, nome, quem, o_que_fazer, usinas: [{id, titulo, linhas: [_linha], detalhe, lembrete}]}] na ordem de TEMAS, só
-    os que têm usina. `est` (a estrutura do Nexus) dá a soma dos inversores e as chaves de cada usina; `ficha` ({id:
-    usina do Registro mestre}) a cidade e a UF, para o nome do Fracttal. No kWp, o par de usinas trocadas entre si no
-    Registro mestre (o da aba de uma é o do Registro da outra, a menos de 1%) ganha o aviso: é a Araçoiaba da Serra IA e IB
-    de 24/11/2026. O lado da aba no kWp é o mesmo da soma dos inversores no Nexus nas 13 usinas de 30/11/2026 (medido):
-    a diferença é Registro × inversores, e é ela que se mostra. A usina cuja diferença no tema já foi confirmada como
-    certa no Nexus (`confirmadas`, as `diferenca_chave` do `conferencia_resolvida`) sai do tema; a que sobra leva a chave."""
-    ficha, confirmadas = ficha or {}, confirmadas or set()
-    grupos: dict[str, list] = {t[0]: [] for t in TEMAS}
-    campos_extra: dict[str, str] = {}
-    for u in pendentes:
-        uid = u["id"]
-        motivos = [m for m in u.get("motivos") or [] if m]
-        if any(_INTEIRA not in m for m in motivos):
-            motivos = [m for m in motivos if _INTEIRA not in m]
-        # duas diferenças da mesma chave numa frase só ("Nome no Fracttal: ... no Nexus; Potência da usina (kWp): ...
-        # no Nexus"): uma por vez. Juntas, o nome do Fracttal engolia a potência (07/12/2026, a Lyon I, a Monte Aprazível e
-        # as outras usinas novas do Registro saíram com "...TO” no Nexus; Potência da usina (kWp): 7205.0 na aba, —”)
-        partes = []
-        for m in motivos:
-            pp = [x.strip() for x in m.split("; ")]
-            partes += pp if len(pp) > 1 and all(_RX_CAMPO.match(x) or _RX_SO.match(x) for x in pp) else [m]
-        motivos = partes
-        for m in motivos:
-            if (r := _RX_KWP.search(m)):
-                soma, n = _soma_inversores(est, uid)
-                reg = _kw_num(r.group(2))
-                if soma and reg and abs(reg - soma) / soma <= E.KWP_USINA_TOLERANCIA:
-                    # o Registro bate com os inversores do Nexus: a diferença era só com a aba antiga
-                    grupos.setdefault("kwp_aba", [])
-                    campos_extra["kwp_aba"] = "kwp_aba"
-                    grupos["kwp_aba"].append({"id": uid, "titulo": u["titulo"], "linha": _linha(
-                        [(F_REG, f"{r.group(2)} kWp"), (F_EQ, E._kw(soma)), (F_ABA, f"{r.group(1)} kWp")])})
-                    continue
-                if soma:
-                    d = round((reg - soma) / soma * 100) if reg else 0
-                    pares = [(F_REG, f"{r.group(2)} kWp"),
-                             (F_EQ, f"{E._kw(soma)} em {n} inversor{'es' if n != 1 else ''}")]
-                    nota = f"o Registro está {abs(d)}% {'abaixo' if d < 0 else 'acima'} da soma"
-                else:                                    # sem a estrutura: o outro lado é o da aba antiga
-                    d = int(r.group(3).replace("−", "-"))
-                    pares = [(F_REG, f"{r.group(2)} kWp"), (F_ABA, f"{r.group(1)} kWp")]
-                    nota = f"o Registro está {abs(d)}% {'abaixo' if d < 0 else 'acima'} da aba antiga"
-                grupos["kwp"].append({"id": uid, "titulo": u["titulo"], "aba": _kw_num(r.group(1)), "registro": reg,
-                                      "pares": pares, "nota": nota, "dados": {"registro_kwp": reg, "soma_kwp": soma,
-                                                                             "n_inv": n}})
-            elif (r := _RX_KWP_INV.search(m)):
-                soma, n = _soma_inversores(est, uid)
-                grupos["kwp_inv"].append({"id": uid, "titulo": u["titulo"], "linha": dict(_linha(
-                    [(F_EQ, f"{r.group(2)} kWp"), (F_ABA, f"{r.group(1)} kWp")], nota="Registro mestre sem kWp"),
-                    dados={"registro_kwp": None, "soma_kwp": soma or _kw_num(r.group(2)), "n_inv": n})})
-            elif (r := _RX_CHAVE.search(m)):
-                nx = _chaves_do_nexus(est, uid)
-                grupos["chave"].append({"id": uid, "titulo": u["titulo"], "linha": _linha(
-                    [(F_EQ, ", ".join(f"“{k}”" for k in nx))] * bool(nx) + [(F_ABA, r.group(1))])})
-            elif (r := _RX_CAMPO.match(m)):
-                rotulo = r.group(1).strip()
-                # o nome do Fracttal fica ACEITO (07/12/2026, Levi: "esses problemas de nome no fractal não tem o que fazer,
-                # só façamos as ligações e aceitemos"): a Sala e as OS já usam o do Fracttal; quem quiser trocar o ativo
-                # ligado à usina troca em Fontes de dados (o bloco Fracttal)
-                if rotulo == "Nome no Fracttal":
-                    continue
-                campo = re.sub(r"\s+", " ", re.sub(r"\s*\d+(?:[.,]\d+)*", "", rotulo)).strip() or rotulo
-                if campo not in grupos:
-                    grupos[campo], campos_extra[campo] = [], campo
-                aspas = "“" in m
-                a, n = (f"“{r.group(2)}”", f"“{r.group(3)}”") if aspas else (r.group(2), r.group(3))
-                rot = rotulo if rotulo != campo else ""
-                if campo == "Nome no Fracttal":
-                    f_ = ficha.get(uid) or {}
-                    uf_reg, uf_fr = str(f_.get("uf") or "").strip().upper(), _uf_do_fracttal(r.group(3))
-                    onde = "/".join(x for x in (str(f_.get("cidade") or "").strip(), uf_reg) if x)
-                    nota = (f"a UF do Fracttal ({uf_fr}) não é a do Registro mestre ({uf_reg}): corrigir no Fracttal"
-                            if uf_reg and uf_fr and uf_reg != uf_fr else "")
-                    linha = _linha([(F_FR, n), (F_ABA, a)] + [(F_REG, onde)] * bool(onde), rot, nota)
-                else:
-                    linha = _linha([(F_EQ, n), (F_ABA, a)], rot)
-                grupos[campo].append({"id": uid, "titulo": u["titulo"], "linha": linha})
-            elif (r := _RX_SO.match(m)):
-                campo = "Só na aba" if r.group(2).startswith("na aba") else "Só no Nexus"
-                if campo not in grupos:
-                    grupos[campo], campos_extra[campo] = [], campo
-                grupos[campo].append({"id": uid, "titulo": u["titulo"],
-                                      "linha": _linha([(F_ABA if campo == "Só na aba" else F_EQ, r.group(1))])})
-            else:
-                grupos["outro"].append({"id": uid, "titulo": u["titulo"], "linha": _linha([], nota=m[:220])})
-    # o par trocado no Registro mestre
-    kw = grupos["kwp"]
-    for a in kw:
-        for b in kw:
-            if a is not b and a["aba"] and b["registro"] and b["aba"] and a["registro"] \
-                    and abs(a["aba"] - b["registro"]) / a["aba"] < 0.01 and abs(b["aba"] - a["registro"]) / b["aba"] < 0.01:
-                a["nota"] += f"; parece trocado com {b['titulo']} no Registro mestre"
-    for x in kw:
-        x["linha"] = dict(_linha(x["pares"], nota=x["nota"]), dados=x["dados"])
-    ordem = [t[0] for t in TEMAS[:-1]] + sorted(campos_extra) + ["outro"]
-    nomes = {t[0]: (t[1], t[2], t[3]) for t in TEMAS}
-    out = []
-    for k in ordem:
-        us = grupos.get(k) or []
-        if not us:
-            continue
-        # a mesma usina duas vezes no tema (duas chaves com a mesma diferença): uma linha, os detalhes juntos
-        juntas: dict = {}
-        for x in us:
-            j = juntas.setdefault(x["id"], {"id": x["id"], "titulo": x["titulo"], "linhas": []})
-            if x["linha"]["texto"] not in [y["texto"] for y in j["linhas"]]:
-                j["linhas"].append(x["linha"])
-        nome, quem, fazer = nomes.get(k) or _TEMAS_EXTRA.get(k) or (
-            k, F_EQ, "A Sala usa o do Nexus. Se estiver errado, acertar na usina, aqui embaixo; se estiver certo, nada a "
-                     "fazer.")
-        usinas = sorted(({"id": j["id"], "titulo": j["titulo"], "linhas": j["linhas"],
-                          "detalhe": "; ".join(y["texto"] for y in j["linhas"]), "lembrete": LEMBRETES.get(j["id"], ""),
-                          "diferenca_chave": CR.chave(j["id"], k, [y["texto"] for y in j["linhas"]])}
-                         for j in juntas.values()), key=lambda x: E.norm(x["titulo"]))
-        usinas = [x for x in usinas if x["diferenca_chave"] not in confirmadas]
-        if not usinas:
-            continue
-        # no Fracttal, quem corrige é o Fracttal só se alguma UF não bate; senão é o nome novo dele e não há o que corrigir
-        if k == "Nome no Fracttal" and not any(y["nota"] for x in usinas for y in x["linhas"]):
-            quem = NINGUEM
-        out.append({"id": k, "nome": nome, "quem": quem, "o_que_fazer": fazer, "usinas": usinas})
-    return out
-
-
-# ── o Resolver de cada usina da tabela (30/11/2026) ──────────────────────────────────────────────────────────────────
-# Levi: "eu devo poder conseguir consertar esse problema pela visão de equipamentos da base. E aí ter um check de que se
-# eu estou escrevendo certo [...] aparece já o cardzinho ali só para eu salvar [...] algo intuitivo que explique o motivo
-# e mostre exatamente o que eu tô alterando"; "só admin grava o kWp". Cada usina de cada tema ganha: o motivo, o check
-# (ok / erro / neutro: o que dá para conferir sozinho) e o card do que muda. Os tipos: "kwp" (grava a Potência real no
-# Registro mestre, só administrador; o check é o valor contra a soma dos inversores), "confirmar" (não há o que corrigir no
-# Nexus: grava a confirmação e a usina sai da lista; nada muda no cadastro nem na Sala), "fora" (o conserto é fora do
-# Nexus, como a UF no Fracttal: sem botão) e "abrir" (abrir a usina e acertar no editor).
 def _kwp_txt(v) -> str:
     """6629.56 → "6.629,56" (o kWp como a ficha e a tela escrevem)."""
     return E._kw(v).replace(" kWp", "") if v is not None else ""
@@ -711,119 +505,87 @@ def _mwp_txt(kwp) -> str:
     return s.replace(".", ",")
 
 
-def _fica_e_deixa(linhas: list[dict]) -> list[dict]:
-    """O card da confirmação: o que fica (o lado do Nexus, com o lugar) e o que deixa de ser cobrado (o da aba antiga)."""
-    out = []
-    for l in linhas:
-        nx = next((p for p in l["pares"] if p["fonte"] != F_ABA), None)
-        ab = next((p for p in l["pares"] if p["fonte"] == F_ABA), None)
-        if nx:
-            out.append({"rotulo": "Fica", "valor": nx["valor"], "onde": nx["fonte"], "campo": l.get("rotulo") or ""})
-        if ab:
-            out.append({"rotulo": "Deixa de ser cobrado", "valor": ab["valor"], "onde": F_ABA,
-                        "campo": l.get("rotulo") or ""})
-    return out
+# ── o Resolver do kWp (30/11/2026) ───────────────────────────────────────────────────────────────────────────────────
+# Levi: "eu devo poder conseguir consertar esse problema pela visão de equipamentos da base. E aí ter um check de que se
+# eu estou escrevendo certo [...] aparece já o cardzinho ali só para eu salvar"; "só admin grava o kWp". O kWp é o único
+# tema que se resolve daqui (grava a Potência real no Registro mestre); os outros se acertam abrindo a usina.
+def _resolver(tema: str, u: dict) -> dict | None:
+    """O Resolver da usina `u` do tema: {tipo: "kwp", motivo, check, sugerido, lugar, antes_mwp, motivo_card, botao}, ou
+    None (o tema se acerta na usina: o nome dela já a abre embaixo)."""
+    if tema not in ("kwp", "kwp_vazio"):
+        return None
+    d = u["linhas"][0].get("dados") or {}
+    soma, reg, n = d.get("soma_kwp"), d.get("registro_kwp"), d.get("n_inv") or 0
+    antes = f"{_kwp_txt(reg)} kWp" if reg else "sem kWp"
+    # "os 2 inversores somam", "o inversor soma" (11/12/2026: "os 1 inversores" na bancada)
+    os_inv, dos_inv = (f"os {n} inversores cadastrados no Nexus somam", f"dos {n} inversores") if n != 1 else \
+        ("o inversor cadastrado no Nexus soma", "do inversor")
+    return {"tipo": "kwp", "registro_kwp": reg, "soma_kwp": soma, "n_inv": n, "sugerido": _kwp_txt(soma),
+            "motivo": f"O Registro mestre diz {antes}; {os_inv} {_kwp_txt(soma)} kWp. Escreva o kWp certo da usina.",
+            "check": {"estado": "ok", "texto": f"Bate com a soma {dos_inv}."},
+            "lugar": f"Registro mestre › {u['titulo']} › Potência real", "antes_mwp": _mwp_txt(reg),
+            "motivo_card": f"bater com a soma {dos_inv} ({_kwp_txt(soma)} kWp). A Sala passa a usar este valor.",
+            "botao": "Salvar"}
 
 
-def _resolver(tema: str, u: dict, ficha: dict, dp: dict | None) -> dict:
-    """O Resolver da usina `u` do tema: {tipo, motivo, check: {estado, texto}, muda, motivo_card, botao, ...}."""
-    linhas = u["linhas"]
-    if tema in ("kwp", "kwp_inv"):
-        d = linhas[0].get("dados") or {}
-        soma, reg, n = d.get("soma_kwp"), d.get("registro_kwp"), d.get("n_inv") or 0
-        if not soma:
-            return {"tipo": "abrir", "motivo": "Sem a soma dos inversores no Nexus para conferir.",
-                    "check": {"estado": "neutro", "texto": "Abra a usina e confira os inversores."}}
-        antes = f"{_kwp_txt(reg)} kWp" if reg else "sem kWp"
-        return {"tipo": "kwp", "registro_kwp": reg, "soma_kwp": soma, "n_inv": n, "sugerido": _kwp_txt(soma),
-                "motivo": f"O Registro mestre diz {antes}; os {n} inversores cadastrados no Nexus somam "
-                          f"{_kwp_txt(soma)} kWp. Escreva o kWp certo da usina.",
-                "check": {"estado": "ok", "texto": f"Bate com a soma dos {n} inversores."},
-                "lugar": f"Registro mestre › {u['titulo']} › Potência real", "antes_mwp": _mwp_txt(reg),
-                "motivo_card": f"bater com a soma dos {n} inversores ({_kwp_txt(soma)} kWp). A Sala passa a usar este "
-                               "valor.",
-                "botao": "Salvar"}
-    base = {"tipo": "confirmar", "muda": _fica_e_deixa(linhas), "botao": "Confirmar",
-            "motivo_card": "nada muda no cadastro nem na Sala; a usina sai desta lista."}
-    if tema == "chave":
-        antigas = {E.norm(k) for l in linhas for p in l["pares"] if p["fonte"] == F_ABA
-                   for k in re.findall(r"“([^”]+)”", p["valor"])}
-        dp = dp or {}
-        ainda = [x for x in dp.get("sem_usina") or [] if E.norm(x.get("usina")) in antigas]
-        chegam = (dp.get("por_usina") or {}).get(u["id"]) or []
-        if ainda:
-            x = ainda[0]
-            ck = {"estado": "erro", "texto": f"A fonte {x.get('fonte_nome')} ainda manda “{x.get('usina')}”, que não chega "
-                                             "em usina nenhuma: abra a usina e ligue a fonte em Fontes de dados antes de "
-                                             "confirmar."}
-        elif chegam:
-            vistas = list(dict.fromkeys(f"{x.get('fonte_nome')} › “{x.get('chave') or x.get('usina')}”" for x in chegam))
-            ck = {"estado": "ok", "texto": "A fonte já chega pela chave do Nexus: " + ", ".join(vistas[:3]) + "."}
-        elif dp.get("erro"):
-            ck = {"estado": "neutro", "texto": "Sem a leitura das fontes da plataforma agora: confirme pelo que você sabe."}
-        else:
-            ck = {"estado": "erro", "texto": "Nenhuma fonte chega nesta usina pelas chaves do Nexus: abra a usina e ligue "
-                                             "a fonte em Fontes de dados antes de confirmar."}
-        return dict(base, motivo="A aba antiga chamava a chave por outro nome (o que a fonte mandava antes). Se a fonte "
-                                 "já chega pela chave do Nexus, ele está certo.", check=ck)
-    if tema == "Nome no Fracttal":
-        f_ = ficha.get(u["id"]) or {}
-        uf_reg = str(f_.get("uf") or "").strip().upper()
-        fr = next((p["valor"] for l in linhas for p in l["pares"] if p["fonte"] == F_FR), "")
-        uf_fr = _uf_do_fracttal(fr.strip("“”"))
-        if any(l.get("nota") for l in linhas):
-            return {"tipo": "fora", "motivo": "O nome do ativo da usina no Fracttal não bate com a UF do Registro mestre.",
-                    "check": {"estado": "erro", "texto": f"A UF do Fracttal ({uf_fr}) não é a do Registro mestre "
-                                                         f"({uf_reg}): corrigir no Fracttal. Depois de corrigido lá, volte "
-                                                         "aqui e confirme."}}
-        ck = ({"estado": "ok", "texto": f"A UF do Fracttal ({uf_fr}) bate com a do Registro mestre ({uf_reg})."}
-              if uf_reg and uf_fr else
-              {"estado": "neutro", "texto": "Sem a UF para conferir: confira o nome pelo que você sabe."})
-        return dict(base, motivo="O Fracttal mudou o nome do ativo da usina; a aba antiga ficou com o de antes. A Sala "
-                                 "e as OS já usam o do Fracttal.", check=ck)
-    if tema == "kwp_aba":
-        return dict(base, motivo="O Registro mestre bate com a soma dos inversores; só a aba antiga diferia.",
-                    check={"estado": "ok", "texto": "Registro mestre e inversores batem (até 5%)."})
-    if tema == "Nome de exibição":
-        nx = next((p["valor"] for l in linhas for p in l["pares"] if p["fonte"] == F_EQ), "")
-        return dict(base, motivo="A Sala mostra o nome de exibição das chaves do Nexus; a aba antiga tinha outro.",
-                    check={"estado": "neutro", "texto": f"Confirme que {nx} é o nome que a Sala deve mostrar."})
-    if tema == "outro":
-        return {"tipo": "abrir", "motivo": "Diferença que a conferência não sabe classificar.",
-                "check": {"estado": "neutro", "texto": "Abra a usina e acerte o que o aviso do Salvar diz."}}
-    return dict(base, motivo="O Nexus e a aba antiga diferem neste ponto; a Sala usa o do Nexus.",
-                check={"estado": "neutro", "texto": "Confirme que o Nexus está certo; se não, abra a usina e acerte."})
-
-
-def _virada(est: dict, aba: dict, nome_usina: dict, ficha: dict | None = None, dp: dict | None = None,
-            confirmadas: set | None = None) -> dict:
-    """O bloco do alto: as usinas em que o Nexus difere da aba antiga, por tema (da última conferência), as que ainda não
-    foram conferidas e as chaves da aba antiga que o Nexus nem tem. Desde 29/11/2026 a plataforma lê o cadastro só do Nexus
-    (a visão total, `ac774ec`): a aba é a reserva dela, e a diferença aqui é o que conferir no Nexus, não o que a Sala lê."""
-    chaves = None if aba.get("erro") else aba["chaves"]
-    vale = E.vale_pelo_nexus(est, chaves)
-    pend = _VIRADA["pendentes"]
-    ligadas = {s["usina_supervisorio"] for s in est["supervisorios"] if not s["excluido"]}
-    fora = sorted(c for c, g in (chaves or {}).items() if g["inversores"] and c not in ligadas)
-    pendentes = sorted(({"id": uid, "titulo": nome_usina.get(uid, f"usina {uid}"),
-                         "motivos": list(dict.fromkeys(_motivo_curto(t) for t in pend.get(uid) or []))}
-                        for uid, v in vale.items() if not v), key=lambda x: E.norm(x["titulo"]))
-    temas = temas_da_virada(pendentes, est, ficha, confirmadas)
-    for t in temas:
-        for x in t["usinas"]:
-            x["resolver"] = _resolver(t["id"], x, ficha or {}, dp)
-    # a chave da aba que o Nexus não tem e que é o nome antigo de uma usina (no tema, ou já confirmada) não se repete embaixo
-    no_tema = {k for p in pendentes for m in p["motivos"] if (r := _RX_CHAVE.search(m))
-               for k in re.findall(r"“([^”]+)”", r.group(1))}
-    return {"vale": sum(1 for v in vale.values() if v), "com_chave": len(vale), "pendentes": pendentes,
-            "temas": temas, "n_com_diferenca": len({x["id"] for t in temas for x in t["usinas"]}),
-            # sem motivo: a usina do Registro que a conferência ainda não olhou, e a que tem chave no Nexus mas não está na
-            # lista do Registro mestre (o `valer_prontas` só confere as do Registro; 30/11/2026, as usinas 259 a 264)
-            "sem_conferencia": [p["titulo"] for p in pendentes
-                                if not p["motivos"] and not _VIRADA["rodando"] and p["id"] in nome_usina],
-            "fora_do_registro": [p["titulo"] for p in pendentes if not p["motivos"] and p["id"] not in nome_usina],
-            "fora_do_nexus": [c for c in fora if c not in no_tema], "rodando": _VIRADA["rodando"],
-            "conferida_em": _hora(_VIRADA["fim"]), "erro": _VIRADA["erro"]}
+def o_que_falta(lista: list[dict], est: dict, dp: dict | None, nome_usina: dict) -> dict:
+    """O bloco do alto: {temas: [{id, nome, quem, o_que_fazer, usinas: [{id, titulo, linhas, lembrete, diferenca_chave,
+    resolver}]}], n_com_diferenca, tom, com_chave, fora_do_registro}. `lista` = as usinas do Registro mestre como a tela
+    as monta (`_montar_lista`: o resumo da estrutura, o `pot` e o kWp da ficha); `dp` = o de-para da plataforma
+    (`depara_fontes.resumo`). Nada vem da aba antiga."""
+    dp = dp or {}
+    grupos: dict[str, list] = {t[0]: [] for t in TEMAS}
+    for x in lista:
+        r, uid = x["resumo"], x["id"]
+        ruins = [f for f in (dp.get("por_usina") or {}).get(uid) or [] if f.get("luz") in ("alerta", "critico")]
+        if ruins:
+            linhas = []
+            for f in ruins:
+                al = (f.get("alertas") or [{}])[0]
+                al = al.get("texto") if isinstance(al, dict) else str(al or "")
+                linhas.append(dict(_linha([], f.get("fonte_nome") or f.get("fonte") or "Fonte", al or "de-para incompleto"),
+                                   tom=f["luz"]))
+            grupos["depara"].append({"x": x, "linhas": linhas})
+        if r["chaves"] and not r["inversores"]:
+            grupos["sem_inversor"].append({"x": x, "linhas": [_linha(
+                [(F_EQ, f"{r['chaves']} chave{'s' if r['chaves'] != 1 else ''}, nenhum inversor")])]})
+            continue
+        soma, reg, n = r.get("kwp_inversores") if r["inversores"] else None, x.get("kwp"), r["inversores"]
+        dados = {"registro_kwp": reg, "soma_kwp": soma, "n_inv": n}
+        if soma and reg and x.get("pot") == "nao_fecha":
+            d = round((reg - soma) / soma * 100)
+            grupos["kwp"].append({"x": x, "reg": reg, "soma": soma, "dados": dados, "pares": [
+                (F_REG, E._kw(reg)), (F_EQ, f"{E._kw(soma)} em {n} inversor{'es' if n != 1 else ''}")],
+                "nota": f"o Registro está {abs(d)}% {'abaixo' if d < 0 else 'acima'} da soma"})
+        elif soma and not reg:
+            grupos["kwp_vazio"].append({"x": x, "linhas": [dict(_linha(
+                [(F_REG, "sem kWp"), (F_EQ, f"{E._kw(soma)} em {n} inversor{'es' if n != 1 else ''}")]), dados=dados)]})
+    # o par trocado entre si no Registro mestre (o de uma é a soma da outra, a menos de 1%: a Araçoiaba da Serra IA e IB)
+    kw = grupos["kwp"]
+    for a in kw:
+        for b in kw:
+            if a is not b and abs(a["soma"] - b["reg"]) / a["soma"] < 0.01 and abs(b["soma"] - a["reg"]) / b["soma"] < 0.01:
+                a["nota"] += f"; parece trocado com {b['x']['titulo']} no Registro mestre"
+    for g in kw:
+        g["linhas"] = [dict(_linha(g["pares"], nota=g["nota"]), dados=g["dados"])]
+    temas = []
+    for k, nome, quem, fazer in TEMAS:
+        usinas = []
+        for g in sorted(grupos[k], key=lambda g: E.norm(g["x"]["titulo"])):
+            u = {"id": g["x"]["id"], "titulo": g["x"]["titulo"], "linhas": g["linhas"],
+                 "lembrete": LEMBRETES.get(g["x"]["id"], "") if k.startswith("kwp") else "",
+                 "diferenca_chave": CR.chave(g["x"]["id"], k, [y["texto"] for y in g["linhas"]])}
+            u["resolver"] = _resolver(k, u)
+            usinas.append(u)
+        if usinas:
+            temas.append({"id": k, "nome": nome, "quem": quem, "o_que_fazer": fazer, "usinas": usinas})
+    critico = any(y.get("tom") == "critico" for t in temas if t["id"] == "depara" for u in t["usinas"]
+                  for y in u["linhas"]) or any(t["id"] == "sem_inversor" for t in temas)
+    fora = sorted({s["usina_supervisorio"] for s in est.get("supervisorios") or []
+                   if not s["excluido"] and s["usina_id"] not in nome_usina}, key=E.norm)
+    return {"temas": temas, "n_com_diferenca": len({u["id"] for t in temas for u in t["usinas"]}),
+            "tom": "critico" if critico else "alerta",
+            "com_chave": sum(1 for x in lista if x["resumo"]["chaves"]), "fora_do_registro": fora}
 
 
 def fontes_livres(sem_usina: list, nome_usina: str) -> list:
@@ -1066,10 +828,8 @@ def _salvar(srv):
     chaves_aba = None if aba.get("erro") else aba["chaves"]
     # o Salvar passa a valer na Sala sozinho quando a usina pode (24/11/2026, o Nexus como fonte única: sem a marca
     # "No lugar da aba" à mão, que ficava escondida e deixou a Petrolina 2 com 13 strings na Sala depois do Salvar)
-    pendentes = []
     try:
-        v = E.valer_prontas(cfg, base, sessao, info=info, aba_chaves=chaves_aba, usinas={uid}, quem_email=_meu_email())
-        pendentes = list(dict.fromkeys(_motivo_curto(t) for t in v["pendentes"].get(uid) or []))
+        E.valer_prontas(cfg, base, sessao, info=info, aba_chaves=chaves_aba, usinas={uid}, quem_email=_meu_email())
     except Exception as ex:      # noqa: BLE001 — o que foi salvo fica; a próxima abertura da tela confere de novo
         log.error("Equipamentos: a usina %s foi salva, mas a conferência para valer pelo Nexus falhou (%s: %s).",
                   uid, type(ex).__name__, ex)
@@ -1077,16 +837,11 @@ def _salvar(srv):
     usina = E.da_usina(est, uid)
     # desde 29/11/2026 a plataforma e o gêmeo leem o cadastro só do Nexus (a visão total, de toda usina com chave): o que
     # se salva aqui vale na Sala de qualquer jeito. O "ainda vale pela aba" deixou de ser verdade (07/12/2026, o Levi o
-    # viu na Boa Esperança do Sul); a diferença com a aba antiga é só para conferir, no "Conferir no Nexus"
+    # viu na Boa Esperança do Sul). A diferença com a aba antiga saiu do aviso em 11/12/2026: não muda o que a Sala lê
     if usina["supervisorios"]:
         aviso += (" Vale na Sala de controle, no tempo real e no gêmeo: a plataforma pega "
                   + ("assim que o banco gravar." if r.get("por_tras") else "no próximo minuto."))
-        if pendentes:
-            aviso += " Difere da aba antiga em: " + "; ".join(pendentes[:3]) + " (confira em Conferir no Nexus)."
-    cmp = E.comparar_usina(usina, info.get(uid), chaves_aba) if chaves_aba is not None else {}
-    fora = E.fora_da_aba(usina, cmp)
-    return jsonify(ok=True, aviso=aviso, resumo=E.resumo(usina), editor=editor_dados(usina), comparacao=cmp,
-                   fora_da_aba=fora, pendentes=pendentes)
+    return jsonify(ok=True, aviso=aviso, resumo=E.resumo(usina), editor=editor_dados(usina))
 
 
 def _ativos():
@@ -1357,8 +1112,9 @@ def _kwp_digitado(v):
 
 
 def _resolver_post(srv):
-    """POST do Resolver (JSON): {usina, tema, chave, acao: "kwp"|"confirmar", kwp?}. A tabela é refeita aqui, com o que o
-    banco tem agora: a diferença que mudou (ou já foi resolvida) desde que a tela abriu não grava (a chave não acha)."""
+    """POST do Resolver (JSON): {usina, tema, chave, acao: "kwp", kwp}. A tabela é refeita aqui, com o que o banco tem
+    agora: a diferença que mudou (ou já foi resolvida) desde que a tela abriu não grava (a chave não acha). O "confirmar"
+    (as diferenças com a aba antiga) saiu em 11/12/2026, com os temas dele."""
     if _de_outro_site():
         return jsonify(ok=False, erro="Pedido de outro site: nada foi gravado."), 403
     d = request.get_json(silent=True) or {}
@@ -1370,25 +1126,13 @@ def _resolver_post(srv):
     usinas = _usinas(srv)
     nome_usina = {u["id"]: u["titulo"] for u in usinas}
     dp = DF.resumo(DF.ler_lista(cfg), est)
-    v = _virada(est, aba, nome_usina, {u["id"]: u for u in usinas}, dp, CR.confirmadas(CR.ler(forcar=True)["linhas"]))
+    v = o_que_falta(_montar_lista(usinas, est, dp, {}), est, dp, nome_usina)
     x = next((x for t in v["temas"] if t["id"] == tema for x in t["usinas"]
               if x["id"] == uid and x["diferenca_chave"] == ch), None)
     if not x:
         return jsonify(ok=False, erro="Esta diferença mudou ou já foi resolvida desde que a tela abriu: recarregue a "
                                       "página."), 409
-    r = x["resolver"]
-    if acao == "confirmar":
-        if r.get("tipo") != "confirmar" or r["check"]["estado"] == "erro":
-            return jsonify(ok=False, erro=r["check"]["texto"] if r.get("check") else "Esta diferença não se confirma "
-                                                                                     "daqui."), 409
-        try:
-            CR.confirmar(uid, tema, ch, session.get("usuario"), pode_abrir())
-        except CR.Recusada as ex:
-            return jsonify(ok=False, erro=str(ex)), 403
-        except Exception as ex:  # noqa: BLE001
-            log.error("Equipamentos: a confirmação da usina %s não foi gravada (%s: %s).", uid, type(ex).__name__, ex)
-            return jsonify(ok=False, erro=f"A gravação no banco falhou ({type(ex).__name__}): tente de novo."), 500
-        return jsonify(ok=True, aviso=f"Confirmado: {x['titulo']} sai desta lista. Nada mudou no cadastro nem na Sala.")
+    r = x["resolver"] or {}
     if acao != "kwp" or r.get("tipo") != "kwp":
         return jsonify(ok=False, erro="Ação desconhecida: nada foi gravado."), 400
     # o kWp grava no Registro mestre: só o administrador (Levi, 30/11/2026: "só admin grava o kWp")
@@ -1399,9 +1143,9 @@ def _resolver_post(srv):
         return jsonify(ok=False, erro="Escreva o kWp da usina (um número maior que zero)."), 400
     soma = r["soma_kwp"]
     if abs(kwp - soma) / soma > E.KWP_USINA_TOLERANCIA:
-        return jsonify(ok=False, erro=f"{_kwp_txt(kwp)} kWp fica {abs(kwp - soma) / soma * 100:.0f}% longe da soma dos "
-                                      f"{r['n_inv']} inversores ({_kwp_txt(soma)} kWp): se este é o certo, corrija os "
-                                      "inversores primeiro."), 409
+        dos = f"dos {r['n_inv']} inversores" if r["n_inv"] != 1 else "do inversor"
+        return jsonify(ok=False, erro=f"{_kwp_txt(kwp)} kWp fica {abs(kwp - soma) / soma * 100:.0f}% longe da soma {dos} "
+                                      f"({_kwp_txt(soma)} kWp): se este é o certo, corrija os inversores primeiro."), 409
     reg = srv.registro("usinas", str(uid))
     if reg is None:
         return jsonify(ok=False, erro="A usina não está no Registro mestre: nada foi gravado."), 409
@@ -1409,20 +1153,16 @@ def _resolver_post(srv):
     if not res.ok:
         erro = "; ".join(str(e) for e in (res.erros or {}).values()) or "a ficha não foi gravada"
         return jsonify(ok=False, erro=f"O Registro mestre não gravou: {erro}"), 409
-    aviso = (f"Salvo no Registro mestre: {x['titulo']}, Potência real de {r['antes_mwp']} para {_mwp_txt(kwp)} MWp.")
+    de = f"de {r['antes_mwp']} para" if r.get("registro_kwp") else "(estava vazia):"
+    aviso = f"Salvo no Registro mestre: {x['titulo']}, Potência real {de} {_mwp_txt(kwp)} MWp."
     # a conferência da usina, na hora (como o Salvar da Base): com o kWp batendo, ela passa a valer pelo Nexus e a visão
     # é refeita com o kWp novo; a plataforma pega no próximo minuto
     try:
         base, sessao = _banco()
         chaves_aba = None if aba.get("erro") else aba["chaves"]
-        vv = E.valer_prontas(cfg, base, sessao, info=_info_usinas(srv, cfg), aba_chaves=chaves_aba, usinas={uid},
-                             quem_email=_meu_email())
-        if uid in vv["pendentes"]:
-            _VIRADA["pendentes"][uid] = vv["pendentes"][uid]
-            aviso += " A usina segue na lista: " + "; ".join(dict.fromkeys(_motivo_curto(t) for t in vv["pendentes"][uid]))[:300] + "."
-        else:
-            _VIRADA["pendentes"].pop(uid, None)
-            aviso += " A usina sai da lista, e a Sala pega o kWp novo no próximo minuto."
+        E.valer_prontas(cfg, base, sessao, info=_info_usinas(srv, cfg), aba_chaves=chaves_aba, usinas={uid},
+                        quem_email=_meu_email())
+        aviso += " A usina sai da lista, e a Sala pega o kWp novo no próximo minuto."
     except Exception as ex:      # noqa: BLE001 — o Registro já foi salvo; a próxima abertura da tela confere de novo
         log.error("Equipamentos: o kWp da usina %s foi salvo, mas a conferência falhou (%s: %s).", uid,
                   type(ex).__name__, ex)

@@ -577,66 +577,53 @@ Essa é a regra."
     pegas: sem o rebase, sem o "já estava", sem a nossa metade, a leitura sem a fila, a base sem a fila, sem o disco).
     Medido no cliente de teste com o `publicar` dublado em 47 s: o POST do Desligar de 47.040 ms para 18 ms (no ar, mais
     a marca do livro, 0,6 a 2,3 s, e a releitura quando a cópia está velha).
-- **"Conferir no Nexus": as usinas que diferem da aba antiga, POR TEMA, com o lugar de cada valor e quem corrige
-  (28/11/2026; refeito em 30/11/2026)**. Desde 29/11/2026 (`ac774ec` na plataforma) a Sala, o tempo real e o gêmeo leem
-  o cadastro SÓ do Nexus (a visão total); a aba Equipamentos do BD_Performance ("aba antiga" na tela) é reserva, só vale se
-  a leitura do Nexus falhar. Então o bloco do alto não diz mais "Vale pelo Nexus na Sala / ainda pela aba" (seria falso):
-  diz "Conferir no Nexus · N usinas diferentes da aba antiga, em T temas" e explica, numa legenda, os QUATRO lugares (Levi,
-  30/11: "Aba o quê? [...] Que caralho é Nexus? Nexus é registro mestre? [...] eu tenho que saber quem é que eu vou
-  cobrar"): **Registro mestre** (a ficha da usina), **Equipamentos do Nexus** (esta tela), **Fracttal** (o ativo da usina,
-  o nome das OS) e **Aba antiga**. A tabela **Nome | Usinas | O que falta** (28/11: "resumido e direto"; "categorize por
-  temas"): o Nome centralizado nos dois sentidos e maior (16px), cada usina com uma linha por diferença, cada valor com o
-  nome do lugar ao lado (o do Nexus primeiro), e o O que falta abre com **Quem corrige**. `temas_da_virada(pendentes, est,
-  ficha)` lê as frases do `segura_a_usina` e do `fora_da_regra`:
-  - **kWp da usina** (quem: Registro mestre): Registro mestre × a SOMA DOS INVERSORES do Nexus (o que a Sala usa enquanto
-    os dois não batem, `_info_da_total`), não × a aba: medido em 30/11, nas 13 usinas a aba e a soma eram iguais. Registro
-    que bate com a soma (até 5%) vai para **kWp só diferente da aba antiga** (ninguém corrige). O par trocado no Registro
-    (a Araçoiaba da Serra IA e IB) ganha "parece trocado com...". A soma com 2 casas ("5.619,996" virava ruído);
-  - **Nome antigo da chave** (ninguém corrige): a chave da aba que o Nexus tem com outro nome, com as chaves do Nexus ao
-    lado. **Não se liga à usina (28/11/2026):** a simulação com o `sobrepor` provou que DOBRA se a plataforma voltar à aba
-    (Aruanã 10→20 inversores, União 12→24, Segredo 40→72). As de 28/11: “AP. do Taboado”, “Aruanã (56)”, “Rodrigues 2”,
-    “Segredo 1.2 a 1.5 (643)” e “União”. A linha "Chaves da aba antiga que o Nexus não tem" embaixo do bloco não repete as
-    que já estão neste tema;
-  - **Nome no Fracttal** (quem: Fracttal, só se alguma UF não bate; senão ninguém): Fracttal × aba antiga, com a
-    cidade/UF do Registro mestre ao lado; a UF do fim do nome do Fracttal diferente da do Registro ganha "corrigir no
-    Fracttal" (30/11: a Ponto Belo 1 é Ponto Belo/ES no Registro, "- BA" no Fracttal e "- PE" na aba; as Apolo e a Santo
-    Antônio da Platina são o nome novo do Fracttal);
-  - **Nome que a Sala mostra** (o nome de exibição da chave; quem: Equipamentos do Nexus), um tema por outro campo do
-    de-para (o rótulo sem os números: "Strings do inversor"...), **Só na aba antiga**, **Só no Nexus** e **Outras**.
-  O "vale por inteiro ou nada" (a consequência) sai quando há outro motivo. Usina sem motivo aparece pelo nome, para a
-  conta bater com a tabela (30/11: 29 contadas, 24 com motivo): a do Registro que a conferência ainda não olhou em "Ainda
-  sem conferência"; a que tem chave no Nexus e NÃO está na lista do Registro mestre em "Fora do Registro mestre" (o
-  `valer_prontas` só confere `s["usina_id"] in info`; 30/11, na cópia do PC, as usinas 259 a 264: Areia Branca, Nova
-  Iguaçu, Rondonópolis, Monte Aprazível e Lyon/Sol Maior, com as chaves migradas).
-  **O nome do Fracttal aceito** (`estrutura_usina.FRACTTAL_ACEITO`): a Nobres 1 com “RenoGrid - Nobres 1 - CE” (a
-  Classificação 1 do Fracttal, com as OS; o “- MT” da aba é só o local de almoxarifado) não segura mais. **Os lembretes**
-  (`telas_equipamentos.LEMBRETES`): a etiqueta ao lado da usina de quem já pegou a pendência (a Diamantino e a Linhares 1,
-  "Levi vai acertar o kWp no Registro mestre"); some com a pendência.
-- **O Resolver de cada usina (30/11/2026**, Levi: "eu devo poder conseguir consertar esse problema pela visão de
-  equipamentos da base. E aí ter um check [...] aparece já o cardzinho ali só para eu salvar [...] explique o motivo e
-  mostre exatamente o que eu tô alterando"; "só admin grava o kWp"). O botão Resolver na linha da usina abre embaixo o
-  motivo, o check (verde bate / vermelho ainda diverge / cinza sem conta) e o card "O que vai mudar", que só aparece com o
-  check verde (`_resolver` monta; `static/cadastro-equipamentos-resolver.js` confere ao digitar e grava; rota POST JSON
-  `/t/base/equipamentos/resolver`, que REFAZ a tabela com o banco de agora e só grava se a `diferenca_chave` ainda está
-  lá: a diferença que mudou responde 409). Os tipos:
-  - **kwp** (kWp da usina e dos inversores): o campo "Potência real no Registro mestre, em kWp" vem com a soma dos
-    inversores; o check é o valor contra a soma (até `KWP_USINA_TOLERANCIA`, 5%; fora disso, "corrija os inversores
-    primeiro"); o card mostra Registro mestre › usina › Potência real, de MWp antes → MWp depois. **Só administrador**
-    grava (o resto vê "Só o administrador grava o kWp"); grava pela ficha (`srv.salvar("usinas", id,
-    {"potencia_real": MWp}, versao, quem=_quem())`, com o histórico e o conflito da ficha) e roda o `valer_prontas` da
-    usina na hora, que refaz a visão com o kWp novo (a plataforma pega no próximo minuto). "1.200" é 1.200 kWp (o ponto de
-    milhar; o teste pegou 1,2) no servidor (`_kwp_digitado`) e no JS;
-  - **confirmar** (o nome antigo da chave, o nome novo do Fracttal, o nome que a Sala mostra, o kWp só diferente da aba,
-    os campos): nada muda no cadastro nem na Sala; o card diz o que fica (o lado do Nexus) e o que deixa de ser cobrado (o
-    da aba antiga), e a confirmação vai para o livro `nexus_conferencia_cadastro · fato_diferenca_confirmada`
-    (`conferencia_resolvida.py`: 1 linha = 1 confirmação; usina, tema, `diferenca_chave` = sha1 da usina, do tema e dos
-    textos, e o `pessoa_hmac`; sem nome nem texto). A usina sai da tabela enquanto a diferença for a mesma: mudou um lado,
-    a chave muda e ela volta. Quem confirma entra pelo login (a senha de administrador não diz quem é). O check da
-    **chave antiga** olha as fontes da plataforma (`depara_fontes`): a fonte que ainda manda o nome antigo sem chegar em
-    usina nenhuma, ou nenhuma fonte chegando, é vermelho e não confirma; a fonte chegando pela chave do Nexus é verde
-    ("API PV › “Aruanã”"); sem a leitura das fontes, cinza (confirma pelo que sabe). O do **Fracttal**: a UF do fim do
-    nome contra a do Registro mestre;
-  - **fora** (a UF trocada no Fracttal: o conserto é lá, sem botão) e **abrir** (outras diferenças: abre a usina embaixo).
+- **"O que falta no cadastro": o bloco do alto, só com o que atrapalha a Sala (11/12/2026; nasceu em 28/11 como "o que
+  falta" e em 30/11 virou "Conferir no Nexus")**. Desde 29/11/2026 (`ac774ec` na plataforma) a Sala, o tempo real e o
+  gêmeo leem o cadastro SÓ do Nexus (a visão total). O "Conferir no Nexus" comparava o Nexus com a aba Equipamentos antiga
+  do BD_Performance (nome antigo da chave, nome que a Sala mostra, só na aba, só no Nexus, outras diferenças, o kWp contra
+  a aba) e mandava conferir o que não muda nada na Sala. Caso que derrubou (Levi, 11/12/2026, com os prints da Aruanã e
+  da Taguaí: "está comparando muito com a aba antiga. O importante é que é o de para funcionar [...] se não [atrapalha],
+  essas coisas aí ligadas a equipamentos do Nexus tem que ser revisado"): a Aruanã aparecia com "INVERSOR01 (Inversor
+  1.1) está na aba e não no Nexus" tendo 10 de 10 inversores e 200 strings esperadas no de-para da plataforma, sem alerta;
+  o aviso vinha só de a aba antiga chamar a chave de "Aruanã (56)". **Regra: nada do bloco vem da aba antiga.**
+  `telas_equipamentos.o_que_falta(lista, est, dp, nome_usina)` monta, das usinas do Registro mestre (`_montar_lista`), da
+  estrutura do Nexus e do de-para da plataforma (`depara_fontes.resumo`), a tabela **Nome | Usinas | O que falta** (o
+  Nome centralizado e maior, 16px; cada valor com o nome do lugar ao lado, o que é cada lugar na dica `LUGAR`; o O que
+  falta abre com **Quem corrige**), em quatro temas:
+  - **Fonte sem de-para** (quem: Equipamentos do Nexus): a fonte da usina com luz vermelha ou amarela no de-para da
+    plataforma, com o 1º alerta (sem strings esperadas, string morta não acusa). Sem a leitura do de-para, não aparece;
+  - **Chave sem inversor** (quem: Equipamentos do Nexus): chave do supervisório e nenhum inversor (a Sala não tem o que
+    vigiar);
+  - **kWp que não fecha com o Registro mestre** (quem: Registro mestre): Registro × a SOMA DOS INVERSORES do Nexus (o que
+    a Sala usa enquanto os dois não batem, `_info_da_total`), acima de 5% (`conferir_potencia` = "nao_fecha"). O par
+    trocado no Registro (a Araçoiaba da Serra IA e IB: o de uma é a soma da outra, a menos de 1%) ganha "parece trocado
+    com...";
+  - **Registro mestre sem kWp** (quem: Registro mestre): a soma existe e a ficha não tem a potência.
+  Embaixo, **Fora do Registro mestre**: chave no Nexus de usina que não está no Registro. Nada falta → "Nada falta".
+  **Os lembretes** (`telas_equipamentos.LEMBRETES`): a etiqueta ao lado da usina de quem já pegou a pendência do kWp (a
+  Diamantino e a Linhares 1, "Levi vai acertar o kWp no Registro mestre"); some com a pendência.
+  **O que NÃO mudou**: a conferência em fundo (`valer_prontas`, `_VIRADA`, no subir, ao abrir a tela e no Salvar) segue
+  marcando "no lugar da aba" pela regra do de-para (`segura_a_usina`, `fora_da_regra`, `comparar_chave`): a marca é a
+  reserva da plataforma se a visão total falhar, e ligar ali as chaves antigas DOBRARIA a usina (a simulação de
+  28/11/2026 com o `sobrepor`: Aruanã 10→20 inversores, União 12→24, Segredo 40→72). Só a tela parou de falar dela. O
+  livro `nexus_conferencia_cadastro · fato_diferenca_confirmada` (as confirmações de 30/11 a 10/12) fica no catálogo,
+  sem gravação nova.
+  Prova: `tests/test_base_equipamentos_explica_30_11.py` (os quatro temas, sem `\baba\b` no resultado, o par trocado,
+  a chave da diferença, o template sem a aba antiga, as rotas do Resolver).
+- **O Resolver do kWp (30/11/2026**, Levi: "eu devo poder conseguir consertar esse problema pela visão de equipamentos
+  da base. E aí ter um check [...] aparece já o cardzinho ali só para eu salvar [...] explique o motivo e mostre
+  exatamente o que eu tô alterando"; "só admin grava o kWp"). Nos dois temas do kWp, o botão Resolver na linha da usina
+  abre embaixo o motivo, o check (verde bate / vermelho ainda diverge / cinza sem conta) e o card "O que vai mudar", que
+  só aparece com o check verde (`_resolver` monta; `static/cadastro-equipamentos-resolver.js` confere ao digitar e grava;
+  rota POST JSON `/t/base/equipamentos/resolver`, que REFAZ a tabela com o banco de agora e só grava se a
+  `diferenca_chave`, sha1 da usina, do tema e dos textos, ainda está lá: a diferença que mudou responde 409). O campo
+  "Potência real no Registro mestre, em kWp" vem com a soma dos inversores; o check é o valor contra a soma (até
+  `KWP_USINA_TOLERANCIA`, 5%; fora disso, "corrija os inversores primeiro"); o card mostra Registro mestre › usina ›
+  Potência real, de MWp antes (ou "vazia") → MWp depois. **Só administrador** grava (o resto vê "Só o administrador grava
+  o kWp"); grava pela ficha (`srv.salvar("usinas", id, {"potencia_real": MWp}, versao, quem=_quem())`, com o histórico e
+  o conflito da ficha) e roda o `valer_prontas` da usina na hora, que refaz a visão com o kWp novo (a plataforma pega no
+  próximo minuto). "1.200" é 1.200 kWp (o ponto de milhar; o teste pegou 1,2) no servidor (`_kwp_digitado`) e no JS. Os
+  tipos "confirmar", "fora" e "abrir" saíram em 11/12/2026 com os temas da aba antiga (o "confirmar" responde 400).
 - **A rodada de 07/12/2026** (Levi, com os prints da Boa Esperança do Sul e da Aruanã):
   - **Distribuir potência pelas strings**: sem kWp vazio, o botão redistribui em cada cabine (e nos inversores sem
     cabine) o total de HOJE dos inversores dela na proporção das strings ("mudei as strings botei para redistribuir e não
@@ -650,7 +637,7 @@ Essa é a regra."
     lista não grava (viraria uma chave nova). O `lista-sugestoes.js` ganhou `listaSugestoesReligar(raiz)`, que o
     `cadastro-equipamentos-abrir.js` chama quando o painel troca sem recarregar;
   - **o nome do Fracttal ACEITO** ("esses problemas de nome no fractal não tem o que fazer, só façamos as ligações e
-    aceitemos"): o tema saiu do "Conferir no Nexus"; e o **bloco Fracttal** voltou dentro de Fontes de dados (o ativo
+    aceitemos"): o tema saiu do bloco do alto; e o **bloco Fracttal** voltou dentro de Fontes de dados (o ativo
     ligado, Desligar e o campo digitável para ligar outro, pelos nomes das Ligações já lidos; rota `/equipamentos/fracttal`).
     O passo antigo (até 10/2026) lia os 22 mil ativos ao abrir: este não lê nada além do `de_para_atual.json`;
   - **as diferenças juntas numa frase** ("Nome no Fracttal: ... no Nexus; Potência da usina (kWp): ... no Nexus")
@@ -660,14 +647,16 @@ Essa é a regra."
     `/admin/de-para` da plataforma, que põe o nome na busca da lista e escolhe a usina quando o nome é de UMA usina do
     cadastro; a lista ocupa a altura da janela) — "aparece uma janela pequena onde não tem nem o nome da UFV filtrado";
   - **o aviso do Salvar** deixou de dizer "ainda vale pela aba Equipamentos na Sala" (falso desde 29/11/2026: a plataforma
-    lê só o Nexus): diz "Vale na Sala de controle..." e, com diferença da aba antiga, "Difere da aba antiga em: ...".
+    lê só o Nexus): diz "Vale na Sala de controle...". Desde 11/12/2026 não fala da aba antiga (nem "Difere da aba
+    antiga", nem as chaves que "seguem com a aba"), e o JSON do Salvar não leva mais `comparacao`, `fora_da_aba` nem
+    `pendentes`.
   Prova: `tests/test_base_metas_equipamentos_07_12.py` (com a conta da redistribuição rodando no node).
 - **A segunda rodada de 07/12/2026** (Levi, com o print da Aruanã):
   - **Fontes de dados enxuta** ("comicamente grande [...] olha quanto espaço vazio tem"): o Ligar uma fonte e o "lido ·
     Ler de novo · De-para completo" numa linha (`.eq-fontes-corpo` em grade; o `#dpx` com `display:contents` entra nela e
     o `cadastro-depara.js` segue achando tudo dentro dele), os cartões sem recuo e o Fracttal num cartão de UMA linha, no
     desenho do cartão da fonte; o campo para ligar outro nome fica atrás do **Trocar** (sem ativo ligado, aparece direto);
-  - **o "Conferir no Nexus" nasce recolhido** ("Ninguém lê isso [...] essa planilha aí de o que falta, ela seja
+  - **o bloco do alto nasce recolhido** ("Ninguém lê isso [...] essa planilha aí de o que falta, ela seja
     recolhível"): sem o texto de abertura e a legenda; o que é cada lugar virou a dica (`title`) do nome dele (`LUGAR` no
     template); o título diz "Ver o que falta"/"Recolher" (o `display:flex` do summary apagava o triângulo do navegador), e
     o `localStorage` (`nexus.eq.conferir.aberto`) lembra quem o deixou aberto;
@@ -686,20 +675,20 @@ Essa é a regra."
     `cadastro-equipamentos.js` troca o JSON pelos rótulos antes do `lista-sugestoes.js` rodar (o mesmo jeito do `#eq-fonte`)
     e, no envio, põe a chave no oculto `chave`: rótulo escolhido ou a chave digitada inteira (sem acento/caixa) vale; a
     já ligada recusa ("desligue lá antes", como o `<select>` a desabilitava); texto fora da lista só vale pela opção
-    "Ligar a chave nova “…” (não está na aba)" (`data-novo`), que é o antigo campo da chave nova. A rota `_chave` não mudou
+    "Ligar a chave nova “…”" (`data-novo`), que é o antigo campo da chave nova. A rota `_chave` não mudou
     (lê `chave_nova` ou `chave`);
   - **o que falta, destacado** ("gostaria que destacasse o que falta na tela, além dessas barras do lado do nome"): a faixa
     `.eq-faltas` logo abaixo do alto da usina aberta, "Faltam N coisas nesta usina", uma pílula por item
     (`telas_equipamentos.faltas_da_usina` → `[{texto, onde, tom}]`): nenhuma fonte chegando (só com a leitura do De-para:
     sem ela não se afirma), fonte com luz amarela/vermelha (o 1º alerta dela), sem ativo do Fracttal, sem chave, sem
-    inversor, kWp dos inversores que não fecha com o Registro mestre (com os dois números) e os temas do "Conferir no
-    Nexus" desta usina que pedem alguém (o `NINGUEM` fica fora). A pílula leva à seção (`#fontes`, `#passo-fracttal`,
-    `#passo-chave`, `#passo-estrutura`, `#eq-virada`) e abre o `<details>` recolhido no caminho; a seção com falta ganha a
+    inversor e kWp dos inversores que não fecha com o Registro mestre (com os dois números); os temas da aba antiga
+    saíram em 11/12/2026 (o bloco do alto diz as mesmas coisas que a faixa). A pílula leva à seção (`#fontes`,
+    `#passo-fracttal`, `#passo-chave`, `#passo-estrutura`) e abre o `<details>` recolhido no caminho; a seção com falta ganha a
     borda da cor (`eq-secao-falta--critico|alerta`, por `painel.falta_em`) e as Chaves nascem abertas quando faltam. Sem
     nada, "Nada falta nesta usina" em verde. Só vermelho/amarelo, sem emoji.
   Prova: `tests/test_base_metas_equipamentos_08_12.py` (as duas funções, o template sem `<select>`, a faixa renderizada
   na usina 2 da bancada). Os autouse `_sem_copias`/`_limpo` vão importados no teste que renderiza: sem eles, o livro
-  guardado por 1 min vazava para o `test_equipamentos_ligar_pela_aba.py` ("Ligar pela aba (3)" sumia).
+  guardado por 1 min vazava para o `test_equipamentos_ligar_pela_aba.py` (a rota via "nada a ligar").
 - **A usina abre embaixo SEM recarregar (30/11/2026**, Levi: "quando eu clico na usina [...] as pendências somem e
   recarrega a página inteira"): `static/cadastro-equipamentos-abrir.js` pega o clique nos links `data-eq-abrir` (a tabela
   por tema e a lista), pede a mesma página com a usina, troca só o `#usina-aberta` e os botões do alto (`#eq-acoes`), marca
@@ -734,7 +723,7 @@ Levi, com as fotos da Rio do Peixe I e II, pediu sete coisas, e cada uma virou u
 1. **"Tire esse KPIS"**: os quatro números do alto saíram.
 2. **"Troque esse monte de texto por apenas um título o resto fica em exclamação!"**: cada parte da tela é só o título.
    As explicações viraram parágrafos do "!" do título da tela, que é um só por tela.
-   - "Ligar pela aba" e "Refazer a visão" são botões no alto, ao lado do "Ler de novo".
+   - "Refazer a visão" é botão no alto, ao lado do "Ler de novo" (o "Ligar pela aba" saiu em 11/12/2026).
    - A lista das chaves que não ligam sozinhas fica num `<details>`.
 3. **"Esses filtros devem ficar padrão histórico de OS do OS Creator, mesmas funcionalidades e padrões, só que
    lateral!"**: o formulário da lista leva `data-fo` (`static/filtros-os.js`).
@@ -856,9 +845,9 @@ plataforma). O item **De-para de equipamentos** saiu do menu (`dentro_de="equipa
   fonte"**, nunca "não chega da fonte" (o cadastro inteiro sobraria, e isso não se sabe). A fonte que liga pelo nome
   (Athon, Axis) não tem pares: o cartão traz os alertas e o cadastro.
 - **Corrigir o cadastro é no editor da própria tela** (desde 17/11/2026, o lápis e o "+ No cadastro" dos cartões não
-  aparecem: o `cadastro-depara.js` só os mostra com o `dpx-dados`, que a tela não manda mais; o código do diálogo ficou). **Na chave que a plataforma ainda lê da aba Excel
-  (`substitui_aba` falso), o Salvar pergunta** (Levi, 13/11/2026, "Pergunta ao salvar"), com as diferenças Nexus × aba
-  do que está salvo (`comparacao`).
+  aparecem: o `cadastro-depara.js` só os mostra com o `dpx-dados`, que a tela não manda mais; o código do diálogo ficou). A pergunta do Salvar na chave "lida da aba Excel"
+  (13/11/2026) e o rótulo "cadastro da aba Excel / do Nexus" do cartão da fonte saíram (o rótulo em 11/12/2026): desde
+  29/11/2026 a plataforma lê toda chave do Nexus.
 - **A ligação mora na tabela, coluna Na fonte; o cartão só diz (10/12/2026).** Levi, com a União (a 2C manda "UG1
   INVERSOR01" e o Nexus tinha "Inversor 1.1"). Primeiro: "melhor nem ter o abrir para a plataforma, fazer tudo pela usina
   e de-para" (a janela da plataforma dizia "Nenhuma usina do cadastro com esse nome", porque a chave estava com 0
@@ -934,7 +923,8 @@ de entender para você, quando eu for fazer não vou entender nada".
   +262 chaves, +251 cabines, +1.932 inversores, +29.148 strings, visão e "no lugar da aba" seguem em 0. Conferido pela
   tela: 160 das 263 chaves iguais à aba; as outras com as diferenças do modelo (a cabine é da usina e sai na chave da
   usina, a potência da UFV é a do Registro mestre, o nome do Fracttal vem das Ligações, nome de inversor repetido entre
-  chaves). Prova: `tests/test_equipamentos_ligar_pela_aba.py`.
+  chaves). **O botão saiu da tela em 11/12/2026** (com a aba antiga; a rota POST ficou, sem botão). Prova:
+  `tests/test_equipamentos_ligar_pela_aba.py`.
 - **O ponto de partida é a usina do Registro mestre.** À esquerda, as 258 usinas (busca enquanto se digita; os filtros
   do Histórico de OS na lateral: Cliente, o da ficha no Registro mestre, com quantas usinas cada um tem e "Sem cliente"
   (13/10/2026, Levi: "tem que dar para filtrar o cliente!"), e Situação: sem chave, sem inversores, kWp não fecha,
@@ -951,8 +941,7 @@ de entender para você, quando eu for fazer não vou entender nada".
   onde chega, o nome lá (`equipamento_supervisorio`), a cabine, kWp e strings esperadas. Porque na aba a
   UG fica numa chave e os inversores dela em outra (a Altair: "Altair" com a UFV e as 5 UG, e "Altair 1 (73)" a
   "Altair 5 (77)" com os inversores; 1.311 dos 2.201 inversores da aba apontam para UG de outra chave). Ajudas, todas
-  só no rascunho: **Trazer da aba** (as chaves ligadas; só preenche o vazio e nunca apaga; nome repetido de outra chave
-  ganha a chave no nome), o **N de Inversores** da cabine ("Inversor c.n", continuando a numeração), **Distribuir
+  só no rascunho: o **N de Inversores** da cabine ("Inversor c.n", continuando a numeração), **Distribuir
   potência** (cabine sem kWp = o que falta da usina ÷ as vazias; inversor sem kWp = o que falta da cabine ÷ os vazios).
 - **Potência:** a da usina é a **real** do Registro mestre (`potencia_real`, MWp × 1.000) e, sem ela, a contratual (a
   tela diz qual). Medido em 13/10: a aba bate com a real (Araputanga 1: real 3,469 MWp, contratual 3,25; UFV da aba
@@ -977,9 +966,9 @@ de entender para você, quando eu for fazer não vou entender nada".
   chaves, 247 UG, 2.201 inversores (214 sem nome no supervisório), 85 usinas de exibição com mais de uma chave, só UFV,
   UG e inversor (e 8 linhas vazias); "Chave" e "Chave 2" são concatenações de fórmula e "Observações" é texto livre.
 - **No lugar da aba (as fases 2 a 5, 13/10/2026; Levi: "pode fazer todas as fases! vamos pra cima!").** Cada chave tem,
-  no `dim_supervisorio`: o **nome de exibição** (`usina_exibicao`, o "Usina" da aba: nasce dela ao ligar e no Trazer da
-  aba; vazio = o do Registro mestre), a **chave da usina** (`principal`, uma por usina: a 1ª ligada; o Trazer da aba a
-  passa para a chave que tem a UFV na aba; desligá-la passa para a 1ª das que ficam) e a marca **no lugar da aba**
+  no `dim_supervisorio`: o **nome de exibição** (`usina_exibicao`, o "Usina" da aba: nasce dela ao ligar; vazio = o do
+  Registro mestre), a **chave da usina** (`principal`, uma por usina: a 1ª ligada; desligá-la passa para a 1ª das que
+  ficam; o Trazer da aba, que saiu do editor em 11/12/2026, a passava para a chave com a UFV na aba) e a marca **no lugar da aba**
   (`substitui_aba`, nasce desmarcada; desde 24/11/2026 quem marca é o Nexus, abaixo). As marcadas saem numa **visão no formato da aba**
   (`aba_equipamentos`: as colunas da aba, com os IDs no fim), refeita a cada gravação da tela com o que ela sabe do
   Registro mestre e das Ligações (`info`: nome, cliente, potência real/contratual, 1º nome do Fracttal); só regrava se
@@ -989,16 +978,16 @@ de entender para você, quando eu for fazer não vou entender nada".
 - **O Nexus é a fonte única: a usina pronta passa a valer sozinha (24/11/2026; Levi: "A ideia é usarmos só o do Nexus
   [...] o mais simples possível dentro do Nexus"; "OK" para a virada).** Caso: a Petrolina 2 (23/11) salvou 13 → 12
   strings e a Sala de controle seguiu com 13, porque a marca "No lugar da aba" ficava escondida nas chaves recolhidas.
-  A caixa saiu da tela (a coluna virou "Vale na Sala", só leitura) e a pergunta do de-para das fontes também. Quem marca
+  A caixa saiu da tela (a coluna virou "Vale na Sala", só leitura, e saiu também em 11/12/2026) e a pergunta do de-para
+  das fontes também. Quem marca
   é `estrutura_usina.valer_prontas`: a MESMA regra do de-para (`_marcar`: a usina inteira, só diferença da regra; a que
   não passa fica com a aba), mais uma trava: **o kWp da usina no Registro mestre a mais de 5% do da aba segura a usina**
   (`KWP_USINA_TOLERANCIA`; a Sala passaria a usar o do Registro, e o PR mudaria junto: Diamantino pela metade, Linhares 1
   ×3, Cambé −15%, as Araçoiaba da Serra trocadas). Roda (1) ~2 min depois de o Nexus subir (`_virar_ao_subir`, pelo
   `record_once` da torre Base; não há outra rotina que rode sozinha), (2) em fundo ao abrir a tela, no máximo a cada 10
   min, e (3) no Salvar da Base, só a usina salva, na hora. O `salvar_usina` nunca desmarca pelo que a tela manda (a tela
-  aberta antes da conferência mandaria "não"). O Salvar diz "Vale pelo Nexus na Sala..." ou "ainda vale pela aba ...
-  porque: ...", e o bloco do alto da tela lista as que seguem com a aba com o motivo e as chaves da aba que o Nexus nem
-  tem (desde 30/11/2026 como "Conferir no Nexus", por tema e com quem corrige: ver acima). A medida a seco de 24/11/2026 (o banco real, o Registro e as
+  aberta antes da conferência mandaria "não"). Desde 11/12/2026 a tela não mostra o que a conferência segura (o bloco do
+  alto é o "O que falta no cadastro", sem a aba antiga: ver acima). A medida a seco de 24/11/2026 (o banco real, o Registro e as
   Ligações do PC, com o código novo): 23 → 82 usinas valendo pelo Nexus (59 viram), 43 seguem com a aba (cabines, nome
   no Fracttal, usinas agrupadas, as 5 do kWp); o que a Sala vê mudar nas 59: strings em 25 inversores (a Petrolina 2),
   o kWp da usina pelo Registro em 19 (até −2,9%, Assis) e o "N de Inversores" da UFV em 12. Prova:
@@ -1072,11 +1061,10 @@ de entender para você, quando eu for fazer não vou entender nada".
   Nos três leitores que este trabalho mexe: `sobrepor` daqui (as Ligações), `plataforma/estrutura_nexus.py`
   (`grafias_fracttal` + `herda_grafia`) e o gêmeo (`sobrepor_nexus`). O coletor não foi mexido (há trabalho de outra
   sessão sem commit lá; ele não usa o "Usina Fractall" no `load_name_mapping` e está desligado por padrão).
-- **Antes de marcar, a tela compara** (`comparar_usina` → `comparar_chave`): chave a chave, a aba contra a visão do que
-  está SALVO (nome de exibição, Fracttal, cliente, Full O&M, String Box, UFV e o total de inversores, cabines e kWp, e
-  cada inversor: nome, cabine, kWp, strings, o que só está de um lado). Coluna "Diferença com a aba": "igual à aba", "N
-  diferenças" (clique abre a lista) ou "fora da aba"; com rascunho não salvo diz "(do que está salvo)". Salvar uma chave
-  recém-marcada que ainda tem diferença pede confirmação. O botão **Refazer a visão** (no topo, com chave marcada) é para
+- **A comparação com a aba** (`comparar_usina` → `comparar_chave`): chave a chave, a aba contra a visão do que está
+  SALVO (nome de exibição, Fracttal, cliente, Full O&M, String Box, UFV e o total de inversores, cabines e kWp, e cada
+  inversor: nome, cabine, kWp, strings, o que só está de um lado). Só a conferência em fundo a usa (`segura_a_usina`); a
+  coluna "Diferença com a aba" do editor saiu em 11/12/2026. O botão **Refazer a visão** (no topo, com chave marcada) é para
   quando o Registro mestre ou o Fracttal mudaram fora da tela. A comparação olha só o que a aba tem: o "Código
   Fracttal" da visão não conta (a chave com o ativo ligado continua "igual à aba"). Desde 20/10/2026 ela devolve
   também `itens` (cada diferença com o `tipo`), que o de-para do tempo real usa para decidir se a chave vale no lugar da aba (abaixo).

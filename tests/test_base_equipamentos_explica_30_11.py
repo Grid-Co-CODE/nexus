@@ -1,22 +1,22 @@
-"""Base › Metas e equipamentos, o "Conferir no Nexus" explicado (30/11/2026). Levi, na tabela por tema: "esse registro é o
-que? Registro mestre? [...] Aba o quê? Que caralho de aba? [...] Que caralho é Nexus? [...] eu tenho que saber quem é que eu
-vou cobrar [...] fractal tá de tal jeito, no registro mestre tá de tal jeito"; o Nome "centralizado e um pouco maior"; e
-"quando eu clico na usina [...] recarrega a página inteira".
+"""Base › Metas e equipamentos, o bloco do alto. Nasceu em 30/11/2026 como "Conferir no Nexus" (Levi: "eu tenho que saber
+quem é que eu vou cobrar"; o Nome "centralizado e um pouco maior"; "quando eu clico na usina [...] recarrega a página
+inteira") e virou "O que falta no cadastro" em 11/12/2026 (Levi, com os prints da Aruanã e da Taguaí: "está comparando
+muito com a aba antiga. O importante é que é o de para funcionar"):
 
-- cada diferença com o nome do lugar de cada valor (Registro mestre, Equipamentos do Nexus, Fracttal, Aba antiga) e cada
-  tema com quem corrige;
-- o kWp é Registro × soma dos inversores do Nexus (o que a Sala usa), não Registro × aba: nas 13 usinas de 30/11 a aba e
-  a soma eram iguais (medido), e a usina cujo Registro bate com a soma vai para "nada a fazer";
-- o Fracttal com a UF do Registro mestre ao lado: a Ponto Belo 1 é de Ponto Belo/ES no Registro e "- BA" no Fracttal;
-- a usina abre embaixo sem recarregar (cadastro-equipamentos-abrir.js), com os scripts do painel calando a rodada anterior.
+- só o que atrapalha a Sala: a fonte sem de-para (o de-para da plataforma), a chave sem inversor, o kWp dos inversores
+  que não fecha com o Registro mestre e o Registro sem kWp; nada vem da aba antiga;
+- cada valor com o nome do lugar dele (Registro mestre, Equipamentos do Nexus) e cada tema com quem corrige;
+- o kWp é Registro × soma dos inversores do Nexus (o que a Sala usa), e o Resolver grava o kWp no Registro (só admin);
+- a usina abre embaixo sem recarregar (cadastro-equipamentos-abrir.js).
 Os nomes de usina são os de 30/11/2026; o resto, de mentira."""
-import json
+import json  # noqa: F401
 import re
 from pathlib import Path
 
 import pytest
 
 from nexus.cadastro import telas_equipamentos as T
+from nexus.cadastro import conferencia_resolvida as CR
 
 RAIZ = Path(__file__).resolve().parents[1] / "nexus"
 
@@ -32,94 +32,133 @@ def _inv(iid, uid, sid, kwp):
             "equipamento_supervisorio": None, "equipamento_id": None, "codigo_fracttal": None}
 
 
-# Diamantino: Registro 3.284,4, os 2 inversores somam 6.629,56 (= a aba). Ipixuna: o Registro (3.270) bate com a soma
-# (3.250, -0,6%) e só a aba antiga diferia. Aruanã: a chave antiga "Aruanã (56)" na aba, "ARU100" no Nexus.
+# Diamantino: Registro 3.284,4, os 2 inversores somam 6.629,56. Ipixuna: o Registro (3.270) bate com a soma (3.250, -0,6%).
+# Aruanã: a chave no Nexus, de-para da fonte ok (o caso de 11/12/2026: só a aba antiga a chamava de "Aruanã (56)").
+# Ponto Belo 1: chave sem inversor. Sapopema: Registro sem kWp. Rio do Peixe: a fonte chega sem as strings esperadas.
+# Araçoiaba IA e IB: o kWp de uma no Registro da outra. A chave 9 é de uma usina fora do Registro mestre.
 EST = {"supervisorios": [_sup(1, 79, "Diamantino (31)"), _sup(2, 92, "Ipixuna"), _sup(3, 28, "ARU100"),
-                         _sup(4, 31, "Ponto Belo 1"), _sup(5, 147, "Rio do Peixe")],
+                         _sup(4, 31, "Ponto Belo 1"), _sup(5, 147, "Rio do Peixe"), _sup(6, 200, "Sapopema"),
+                         _sup(7, 301, "Araçoiaba IA"), _sup(8, 302, "Araçoiaba IB"), _sup(9, 999, "Sem Registro"),
+                         dict(_sup(10, 998, "Apagada"), excluido=True)],
        "cabines": [],
        "inversores": [_inv(10, 79, 1, 3314.78), _inv(11, 79, 1, 3314.78), _inv(12, 92, 2, 3250.0), _inv(13, 28, 3, 100.0),
-                      dict(_inv(14, 79, 1, 999.0), excluido=True)]}
-FICHA = {31: {"cidade": "Ponto Belo", "uf": "ES"}, 147: {"cidade": "Rio do Peixe", "uf": "PB"}}
-PEND = [
-    {"id": 79, "titulo": "Diamantino", "motivos": [
-        "o kWp da usina é 6.629,56 kWp na aba e 3.284,4 kWp no Registro mestre (-50%), e a Sala passaria a usar o do "
-        "Registro: confira o Registro mestre"]},
-    {"id": 92, "titulo": "Ipixuna 1 e 2", "motivos": [
-        "o kWp da usina é 3.079,125 kWp na aba e 3.270 kWp no Registro mestre (+6%), e a Sala passaria a usar o do "
-        "Registro: confira o Registro mestre"]},
-    {"id": 28, "titulo": "Aruanã", "motivos": [
-        "a aba Equipamentos tem a usina também na(s) chave(s) “Aruanã (56)”, que o Nexus não tem, e os leitores ficariam "
-        "com a usina em dobro (a da aba e a do Nexus): é o nome antigo"]},
-    {"id": 31, "titulo": "Ponto Belo 1", "motivos": [
-        "Nome no Fracttal: “Axis - Ponto Belo 1 - PE” na aba, “Axis - Ponto Belo 1 - BA” no Nexus"]},
-    {"id": 147, "titulo": "Rio do Peixe I e II", "motivos": [
-        "Nome no Fracttal: “Apolo - Rio do Peixe - PB” na aba, “Apolo - Rio do Peixe 1 e 2 - PB” no Nexus"]},
-]
+                      dict(_inv(14, 79, 1, 999.0), excluido=True), _inv(15, 147, 5, 500.0), _inv(16, 200, 6, 750.0),
+                      _inv(17, 301, 7, 1000.0), _inv(18, 302, 8, 2000.0)]}
+USINAS = [{"id": 79, "titulo": "Diamantino", "nome": "Diamantino", "kwp": 3284.4},
+          {"id": 92, "titulo": "Ipixuna 1 e 2", "nome": "Ipixuna", "kwp": 3270.0},
+          {"id": 28, "titulo": "Aruanã", "nome": "Aruanã", "kwp": 100.0},
+          {"id": 31, "titulo": "Ponto Belo 1", "nome": "Ponto Belo 1", "kwp": 900.0},
+          {"id": 147, "titulo": "Rio do Peixe I e II", "nome": "Rio do Peixe", "kwp": 500.0},
+          {"id": 200, "titulo": "Sapopema", "nome": "Sapopema", "kwp": None},
+          {"id": 301, "titulo": "Araçoiaba da Serra IA", "nome": "Araçoiaba IA", "kwp": 2000.0},
+          {"id": 302, "titulo": "Araçoiaba da Serra IB", "nome": "Araçoiaba IB", "kwp": 1000.0}]
+DP = {"luzes": {28: "ok", 147: "critico"}, "erro": "",
+      "por_usina": {28: [{"fonte": "apipv", "fonte_nome": "API PV", "luz": "ok", "alertas": []}],
+                    147: [{"fonte": "apipv", "fonte_nome": "API PV", "luz": "critico",
+                           "alertas": [{"nivel": "critico", "texto": "sem strings esperadas: string morta não acusa"}]},
+                          {"fonte": "scada", "fonte_nome": "scadaGridco", "luz": "info", "alertas": []}]}}
 
 
-def _temas(pend=PEND):
-    return {t["id"]: t for t in T.temas_da_virada(pend, EST, FICHA)}
+def _falta(dp=DP):
+    return T.o_que_falta(T._montar_lista(USINAS, EST, dp, {}), EST, dp, {u["id"]: u["titulo"] for u in USINAS})
+
+
+def _temas(dp=DP):
+    return {t["id"]: t for t in _falta(dp)["temas"]}
+
+
+def test_os_temas_sao_so_o_que_atrapalha_a_sala_e_nada_da_aba_antiga():
+    f = _falta()
+    assert [t["id"] for t in f["temas"]] == ["depara", "sem_inversor", "kwp", "kwp_vazio"]
+    assert not re.search(r"\baba\b", json.dumps(f, ensure_ascii=False).lower())
+    # a Aruanã (de-para ok, kWp fechando) e a Ipixuna (Registro a 0,6% da soma) não têm o que acertar
+    nomes = {u["titulo"] for t in f["temas"] for u in t["usinas"]}
+    assert "Aruanã" not in nomes and "Ipixuna 1 e 2" not in nomes
+    assert f["n_com_diferenca"] == 6 and f["com_chave"] == 8 and f["tom"] == "critico"
+    assert f["fora_do_registro"] == ["Sem Registro"]                   # a chave apagada não conta
+
+
+def test_a_fonte_sem_de_para_vem_do_de_para_da_plataforma():
+    t = _temas()["depara"]
+    assert t["quem"] == "Equipamentos do Nexus" and "string morta" in t["o_que_fazer"]
+    (u,) = t["usinas"]
+    (l,) = u["linhas"]                                                  # a fonte "info" não entra
+    assert (u["titulo"], l["rotulo"], l["nota"], l["tom"]) == (
+        "Rio do Peixe I e II", "API PV", "sem strings esperadas: string morta não acusa", "critico")
+    assert u["resolver"] is None
+    # sem a leitura do de-para (a plataforma fora), o tema não aparece
+    assert "depara" not in _temas({"luzes": {}, "por_usina": {}, "erro": "sem ponte"})
+
+
+def test_a_chave_sem_inversor():
+    (u,) = _temas()["sem_inversor"]["usinas"]
+    assert u["titulo"] == "Ponto Belo 1" and u["linhas"][0]["texto"] == "Equipamentos do Nexus: 1 chave, nenhum inversor"
 
 
 def test_o_kwp_e_registro_mestre_contra_a_soma_dos_inversores_do_nexus():
     t = _temas()["kwp"]
     assert t["quem"] == "Registro mestre" and "a Sala usa a soma dos inversores" in t["o_que_fazer"]
-    (u,) = t["usinas"]
-    (l,) = u["linhas"]
+    dia = next(u for u in t["usinas"] if u["titulo"] == "Diamantino")
+    (l,) = dia["linhas"]
     # o excluído (999 kWp) não soma
     assert l["pares"] == [{"fonte": "Registro mestre", "valor": "3.284,4 kWp"},
                           {"fonte": "Equipamentos do Nexus", "valor": "6.629,56 kWp em 2 inversores"}]
     assert l["nota"] == "o Registro está 50% abaixo da soma"
+    assert dia["lembrete"] == T.LEMBRETES[79]
 
 
-def test_o_registro_que_bate_com_os_inversores_nao_tem_o_que_corrigir():
-    t = _temas()["kwp_aba"]
-    assert [u["titulo"] for u in t["usinas"]] == ["Ipixuna 1 e 2"] and t["quem"] == T.NINGUEM
-    assert t["o_que_fazer"].startswith("Nada a fazer")
-    assert [p["fonte"] for p in t["usinas"][0]["linhas"][0]["pares"]] == ["Registro mestre", "Equipamentos do Nexus", "Aba antiga"]
+def test_o_par_trocado_no_registro_mestre():
+    t = _temas()["kwp"]
+    ia = next(u for u in t["usinas"] if u["titulo"] == "Araçoiaba da Serra IA")
+    assert ia["linhas"][0]["nota"].endswith("parece trocado com Araçoiaba da Serra IB no Registro mestre")
 
 
-def test_a_chave_antiga_mostra_a_chave_do_nexus_ao_lado():
-    (u,) = _temas()["chave"]["usinas"]
-    assert u["detalhe"] == "Equipamentos do Nexus: “ARU100” · Aba antiga: “Aruanã (56)”"
+def test_o_registro_sem_kwp_sugere_a_soma():
+    (u,) = _temas()["kwp_vazio"]["usinas"]
+    r = u["resolver"]
+    assert u["titulo"] == "Sapopema" and (r["tipo"], r["sugerido"], r["antes_mwp"]) == ("kwp", "750", "vazio")
+    assert u["linhas"][0]["pares"][0] == {"fonte": "Registro mestre", "valor": "sem kWp"}
 
 
-def test_o_fracttal_com_a_uf_do_registro_mestre_e_quem_corrige():
-    """07/12/2026, Levi: "esses problemas de nome no fractal não tem o que fazer, só façamos as ligações e aceitemos": o
-    tema do nome do Fracttal saiu (a troca do ativo fica no bloco Fracttal de Fontes de dados)."""
-    assert not [t for t in T.temas_da_virada(PEND, EST, FICHA) if t["id"] == "Nome no Fracttal"]
+def test_a_chave_da_diferenca_muda_quando_o_valor_muda():
+    dia = next(u for u in _temas()["kwp"]["usinas"] if u["titulo"] == "Diamantino")
+    assert dia["diferenca_chave"] == CR.chave(79, "kwp", [dia["linhas"][0]["texto"]]) and len(dia["diferenca_chave"]) == 40
+    outra = [dict(u, kwp=3000.0) if u["id"] == 79 else u for u in USINAS]
+    f = T.o_que_falta(T._montar_lista(outra, EST, DP, {}), EST, DP, {})
+    dia2 = next(u for t in f["temas"] for u in t["usinas"] if u["id"] == 79)
+    assert dia2["diferenca_chave"] != dia["diferenca_chave"]
 
-def test_o_bloco_nao_repete_a_chave_antiga_e_conta_as_usinas_da_tabela(monkeypatch):
-    monkeypatch.setitem(T._VIRADA, "pendentes", {28: ["A chave “ARU100” não vale no lugar da aba porque: a aba "
-                                                      "Equipamentos tem a usina também na(s) chave(s) “Aruanã (56)”, que o "
-                                                      "Nexus não tem, e os leitores ficariam em dobro"]})
-    monkeypatch.setitem(T._VIRADA, "rodando", False)
-    aba = {"chaves": {"Aruanã (56)": {"inversores": [{"nome": "Inversor 1"}]},
-                      "Sem Dono": {"inversores": [{"nome": "Inversor 1"}]},
-                      "ARU100": {"inversores": [{"nome": "Inversor 1"}]}}}
-    v = T._virada(EST, aba, {28: "Aruanã", 79: "Diamantino"}, FICHA)
-    assert v["n_com_diferenca"] == 1 and [t["id"] for t in v["temas"]] == ["chave"]
-    assert v["fora_do_nexus"] == ["Sem Dono"]                           # a "Aruanã (56)" já está no tema
-    # a usina que segue sem motivo aparece com o nome, e não some da conta: a do Registro "sem conferência"; a que tem chave
-    # no Nexus e não está no Registro mestre (o `valer_prontas` não a olha), "fora do Registro" (as 259 a 264 de 30/11)
-    assert "Diamantino" in v["sem_conferencia"] and "usina 92" not in v["sem_conferencia"]
-    assert "usina 92" in v["fora_do_registro"] and "Diamantino" not in v["fora_do_registro"]
-    assert "Fora do Registro mestre" in _tela()
+
+def test_o_resolver_do_kwp_sugere_a_soma_e_mostra_o_antes_em_mwp():
+    dia = next(u for u in _temas()["kwp"]["usinas"] if u["titulo"] == "Diamantino")
+    r = dia["resolver"]
+    assert (r["tipo"], r["sugerido"], r["antes_mwp"], r["n_inv"], r["botao"]) == ("kwp", "6.629,56", "3,2844", 2, "Salvar")
+    assert r["lugar"] == "Registro mestre › Diamantino › Potência real" and "A Sala passa a usar" in r["motivo_card"]
+    assert T._mwp_txt(6629.56) == "6,62956" and T._kwp_digitado("6.629,56") == T._kwp_digitado("6629.56") == 6629.56
+    assert T._kwp_digitado("0") is None and T._kwp_digitado("abc") is None
+    # o ponto de milhar do pt-BR: "1.200" é 1.200 kWp (o teste da rota pegou 1,2)
+    assert T._kwp_digitado("1.200") == 1200 and T._kwp_digitado("6.629") == 6629 and T._kwp_digitado("1000") == 1000
 
 
 def _tela():
     return (RAIZ / "templates" / "cadastro" / "equipamentos.html").read_text(encoding="utf-8")
 
 
-def test_a_tela_explica_os_quatro_lugares_e_quem_corrige():
+def test_a_tela_diz_quem_corrige_e_nao_fala_da_aba_antiga():
     html = _tela()
-    # desde 07/12/2026 sem a legenda ("Ninguém lê isso"): o que é cada lugar vem na dica do nome dele
-    for termo in ("'Registro mestre': ", "'Equipamentos do Nexus': ", "'Fracttal': ", "'Aba antiga': "):
-        assert termo in html, termo
-    assert "a aba Equipamentos do BD_Performance" in html and "<dt>Registro mestre</dt>" not in html
+    bloco = html[html.index("{% set LUGAR"):html.index('<div class="eq-grade">')]
+    for termo in ("'Registro mestre': ", "'Equipamentos do Nexus': "):
+        assert termo in bloco, termo
+    assert "O que falta no cadastro" in bloco and "Nada falta" in bloco
+    for some in ("Aba antiga", "aba antiga", "Conferir no Nexus", "data-res-acao=\"confirmar\"", "sem_conferencia",
+                 "fora_do_nexus", "Ligar pela aba"):
+        assert some not in re.sub(r"\{#.*?#\}", "", bloco, flags=re.S), some
     assert '<span class="eq-tema-quem-rot">Quem corrige</span> <b>{{ t.quem }}</b>' in html
     assert 'title="{{ LUGAR[p.fonte] }}"' in html and ">{{ p.fonte }}</span>" in html
-    assert "ainda pela aba Equipamentos" not in html and "Vale na Sala.</strong>" not in html
+    assert "Fora do Registro mestre" in html
+    for some in ("Ligar pela aba", "Aba Equipamentos lida em", "O que a aba Equipamentos tem para", "na aba: {{",
+                 "fora da aba Equipamentos", "Trazer da aba"):
+        assert some not in html, some
     css = (RAIZ / "static" / "cadastro.css").read_text(encoding="utf-8")
     regra = css[css.index(".eq-temas tbody th{"):]
     regra = regra[:regra.index("}")]
@@ -128,8 +167,8 @@ def test_a_tela_explica_os_quatro_lugares_e_quem_corrige():
 
 def test_a_usina_abre_embaixo_sem_recarregar():
     html = _tela()
-    # a tabela por tema, a lista e o "Abrir a usina embaixo" do Resolver
-    assert html.count('data-eq-abrir="') == 3 and 'id="eq-acoes"' in html and "cadastro-equipamentos-abrir.js" in html
+    # a tabela por tema e a lista (o "Abrir a usina embaixo" do Resolver saiu com os temas da aba antiga, 11/12/2026)
+    assert html.count('data-eq-abrir="') == 2 and 'id="eq-acoes"' in html and "cadastro-equipamentos-abrir.js" in html
     js = (RAIZ / "static" / "cadastro-equipamentos-abrir.js").read_text(encoding="utf-8")
     for x in ("fetch(href", "DOMParser", "history.pushState", 'getElementById("usina-aberta")', "window.__eqSujo",
               "s.async = false", "location.href = href", "popstate"):
@@ -144,61 +183,6 @@ def test_a_usina_abre_embaixo_sem_recarregar():
     assert dp.index("'use strict';") < dp.index("var VEZ")                # o 'use strict' segue valendo
 
 
-# ── o Resolver (30/11/2026, Levi: "tem que ter um check [...] aparece já o cardzinho ali só para eu salvar"; "só admin
-#    grava o kWp") ────────────────────────────────────────────────────────────────────────────────────────────────────
-from nexus.cadastro import conferencia_resolvida as CR  # noqa: E402
-
-
-def _usina_do(tema, pend=PEND, dp=None, confirmadas=None):
-    (t,) = [t for t in T.temas_da_virada(pend, EST, FICHA, confirmadas) if t["id"] == tema]
-    for x in t["usinas"]:
-        x["resolver"] = T._resolver(tema, x, FICHA, dp)
-    return t["usinas"]
-
-
-def test_o_resolver_do_kwp_sugere_a_soma_e_mostra_o_antes_em_mwp():
-    (x,) = _usina_do("kwp")
-    r = x["resolver"]
-    assert (r["tipo"], r["sugerido"], r["antes_mwp"], r["n_inv"], r["botao"]) == ("kwp", "6.629,56", "3,2844", 2, "Salvar")
-    assert r["lugar"] == "Registro mestre › Diamantino › Potência real" and "A Sala passa a usar" in r["motivo_card"]
-    assert T._mwp_txt(6629.56) == "6,62956" and T._kwp_digitado("6.629,56") == T._kwp_digitado("6629.56") == 6629.56
-    assert T._kwp_digitado("0") is None and T._kwp_digitado("abc") is None
-    # o ponto de milhar do pt-BR: "1.200" é 1.200 kWp (o teste da rota pegou 1,2)
-    assert T._kwp_digitado("1.200") == 1200 and T._kwp_digitado("6.629") == 6629 and T._kwp_digitado("1000") == 1000
-
-
-def test_o_check_da_chave_antiga_olha_a_fonte():
-    dono = {"usina": "ARU100", "fonte_nome": "API PV", "pior": "ok", "luz": "ok", "chave": "ARU100", "usina_id": 28}
-    (x,) = _usina_do("chave", dp={"por_usina": {28: [dono]}, "sem_usina": [], "erro": ""})
-    r = x["resolver"]
-    assert r["tipo"] == "confirmar" and r["check"] == {"estado": "ok", "texto": "A fonte já chega pela chave do Nexus: "
-                                                                                "API PV › “ARU100”."}
-    assert r["muda"] == [{"rotulo": "Fica", "valor": "“ARU100”", "onde": "Equipamentos do Nexus", "campo": ""},
-                         {"rotulo": "Deixa de ser cobrado", "valor": "“Aruanã (56)”", "onde": "Aba antiga", "campo": ""}]
-    # a fonte ainda manda o nome antigo e ele não chega em usina nenhuma: não confirma
-    (x,) = _usina_do("chave", dp={"por_usina": {}, "sem_usina": [{"usina": "Aruanã (56)", "fonte_nome": "API PV"}],
-                                  "erro": ""})
-    assert x["resolver"]["check"]["estado"] == "erro" and "ainda manda “Aruanã (56)”" in x["resolver"]["check"]["texto"]
-    (x,) = _usina_do("chave", dp={"por_usina": {}, "sem_usina": [], "erro": ""})
-    assert x["resolver"]["check"]["estado"] == "erro"                 # nenhuma fonte chega
-    (x,) = _usina_do("chave", dp={"erro": "ConnectionError"})
-    assert x["resolver"]["check"]["estado"] == "neutro"               # sem a leitura: confirma pelo que sabe
-
-
-def test_o_fracttal_com_a_uf_trocada_nao_confirma_daqui():
-    """07/12/2026, Levi: "esses problemas de nome no fractal não tem o que fazer, só façamos as ligações e aceitemos": o
-    tema do nome do Fracttal saiu (a troca do ativo fica no bloco Fracttal de Fontes de dados)."""
-    assert not [t for t in T.temas_da_virada(PEND, EST, FICHA) if t["id"] == "Nome no Fracttal"]
-
-def test_a_confirmacao_tira_a_usina_e_volta_se_a_diferenca_mudar():
-    (x,) = _usina_do("chave")
-    assert x["diferenca_chave"] == CR.chave(28, "chave", [x["linhas"][0]["texto"]]) and len(x["diferenca_chave"]) == 40
-    assert not [t for t in T.temas_da_virada(PEND, EST, FICHA, {x["diferenca_chave"]}) if t["id"] == "chave"]
-    outro = [dict(PEND[2], motivos=[PEND[2]["motivos"][0].replace("Aruanã (56)", "Aruanã (57)")])]
-    (t,) = T.temas_da_virada(outro, EST, FICHA, {x["diferenca_chave"]})          # outro nome antigo: volta
-    assert t["id"] == "chave"
-
-
 def test_o_livro_esta_no_catalogo():
     from nexus.dados import catalogo, explica
     l = catalogo.LIVRO_POR_NOME[CR.LIVRO]
@@ -211,7 +195,7 @@ def test_o_livro_esta_no_catalogo():
 
 def test_a_tela_tem_o_resolver_com_check_e_card():
     html = _tela()
-    assert 'class="eq-res-abrir"' in html and 'data-res-acao="kwp"' in html and 'data-res-acao="confirmar"' in html
+    assert 'class="eq-res-abrir"' in html and 'data-res-acao="kwp"' in html and 'data-res-acao="confirmar"' not in html
     assert "{% if session.get('admin') %}" in html and "Só o administrador grava o kWp no Registro mestre." in html
     assert "O que vai mudar" in html and "Motivo: {{ r.motivo_card }}" in html and "cadastro-equipamentos-resolver.js" in html
     js = (RAIZ / "static" / "cadastro-equipamentos-resolver.js").read_text(encoding="utf-8")
@@ -225,10 +209,6 @@ from nexus.cadastro import depara_fontes as DF  # noqa: E402
 
 EST_ROTA = {"supervisorios": [_sup(1, 1, "Brodowski"), _sup(2, 2, "Matões 100")], "cabines": [],
             "inversores": [_inv(10, 1, 1, 500.0), _inv(11, 1, 1, 500.0), _inv(12, 2, 2, 400.0)]}
-MOT_KWP = ("A chave “Brodowski” não vale no lugar da aba porque: o kWp da usina é 1.000 kWp na aba e 800 kWp no Registro "
-           "mestre (-20%), e a Sala passaria a usar o do Registro: confira o Registro mestre. A estrutura ficou gravada")
-MOT_CHAVE = ("A chave “Matões 100” não vale no lugar da aba porque: a aba Equipamentos tem a usina também na(s) chave(s) "
-             "“Matões (5)”, que o Nexus não tem, e os leitores ficariam em dobro. A estrutura ficou gravada")
 
 
 @pytest.fixture
@@ -236,11 +216,7 @@ def rota(monkeypatch, cli):
     monkeypatch.setattr(T, "_leituras", lambda forcar=False: (EST_ROTA, {"chaves": {}, "erro": ""}))
     monkeypatch.setattr(DF, "ler_lista", lambda cfg, forcar=False: {"fontes": [
         {"id": "apipv", "nome": "API PV", "usinas": [{"usina": "Matões 100", "pior": "ok"}]}], "erro": ""})
-    monkeypatch.setitem(T._VIRADA, "pendentes", {1: [MOT_KWP], 2: [MOT_CHAVE]})
-    monkeypatch.setitem(T._VIRADA, "rodando", False)
-    CR.limpar()
     yield cli
-    CR.limpar()
 
 
 def _chave_na_tela(cli, uid, tema):
@@ -251,52 +227,36 @@ def _chave_na_tela(cli, uid, tema):
 
 
 def test_o_kwp_grava_no_registro_mestre_so_dentro_dos_5_por_cento(rota, app_eq):
-    ch, html = _chave_na_tela(rota, 1, "kwp")
-    assert 'value="1.000"' in html                                    # a soma dos 2 inversores já vem escrita
-    corpo = {"usina": 1, "tema": "kwp", "chave": ch, "acao": "kwp"}
-    j = rota.post("/t/base/equipamentos/resolver", json=dict(corpo, kwp="1.200"), headers=JSON_).get_json()
+    """A Matões 100 do cadastro falso: 0,5 MWp no Registro mestre, 1 inversor de 400 kWp no Nexus (25%). A Brodowski
+    (1 MWp, 2 de 500) fecha e não aparece."""
+    ch, html = _chave_na_tela(rota, 2, "kwp")
+    assert 'value="400"' in html and 'data-usina="1" data-tema="kwp"' not in html   # a soma já vem escrita
+    corpo = {"usina": 2, "tema": "kwp", "chave": ch, "acao": "kwp"}
+    j = rota.post("/t/base/equipamentos/resolver", json=dict(corpo, kwp="480"), headers=JSON_).get_json()
     assert not j["ok"] and "20% longe da soma" in j["erro"]
-    j = rota.post("/t/base/equipamentos/resolver", json=dict(corpo, kwp="1.000"), headers=JSON_).get_json()
-    assert j["ok"] and "Potência real de 0,8 para 1 MWp" in j["aviso"], j
+    j = rota.post("/t/base/equipamentos/resolver", json=dict(corpo, kwp="400"), headers=JSON_).get_json()
+    assert j["ok"] and "Potência real de 0,5 para 0,4 MWp" in j["aviso"] and "sai da lista" in j["aviso"], j
     from nexus.cadastro.telas import servico
     with app_eq.app_context():
-        assert servico().registro("usinas", "1").valores["potencia_real"] == 1.0
+        assert servico().registro("usinas", "2").valores["potencia_real"] == 0.4
+    # resolvida: a usina sai do tema na próxima abertura
+    assert 'data-usina="2" data-tema="kwp"' not in rota.get("/t/base/equipamentos").get_data(as_text=True)
 
 
 def test_o_kwp_sem_administrador_nao_grava(rota):
-    ch, _ = _chave_na_tela(rota, 1, "kwp")
+    ch, _ = _chave_na_tela(rota, 2, "kwp")
     with rota.session_transaction() as s:
         s["admin"] = False
-    r = rota.post("/t/base/equipamentos/resolver", json={"usina": 1, "tema": "kwp", "chave": ch, "acao": "kwp",
-                                                          "kwp": "1.000"}, headers=JSON_)
+    r = rota.post("/t/base/equipamentos/resolver", json={"usina": 2, "tema": "kwp", "chave": ch, "acao": "kwp",
+                                                          "kwp": "400"}, headers=JSON_)
     assert r.status_code in (302, 403)                                # a tela fecha, ou a rota recusa
 
 
-def test_a_confirmacao_grava_no_livro_e_a_usina_sai_da_tabela(rota, banco, monkeypatch):
-    ch, html = _chave_na_tela(rota, 2, "chave")
-    assert "A fonte já chega pela chave do Nexus: API PV › “Matões 100”." in html
-    corpo = {"usina": 2, "tema": "chave", "chave": ch, "acao": "confirmar"}
-    j = rota.post("/t/base/equipamentos/resolver", json=corpo, headers=JSON_).get_json()
-    assert not j["ok"] and "Entre com o seu login" in j["erro"]        # a senha de administrador não diz quem é
-    # a Ana entra pelo login e tem a tela no setor (Performance): `pode_abrir`
-    monkeypatch.setattr(T, "pode_abrir", lambda: True)
-    with rota.session_transaction() as s:
-        s["usuario"] = {"email": "ana@gridco.com.br", "nome": "Ana"}
-    r = rota.post("/t/base/equipamentos/resolver", json=corpo, headers=JSON_)
-    assert r.is_json, (r.status_code, r.headers.get("Location"), r.get_data(as_text=True)[:300])
-    j = r.get_json()
-    assert j["ok"] and "Nada mudou no cadastro nem na Sala" in j["aviso"], j
-    (l,) = banco.linhas(CR.LIVRO, CR.ABA)
-    assert (int(l["usina_id"]), l["tema"], l["diferenca_chave"]) == (2, "chave", ch) and len(l["pessoa_hmac"]) > 10
-    assert "ana" not in json.dumps(l)                                  # nada pessoal em claro
-    html = rota.get("/t/base/equipamentos").get_data(as_text=True)
-    assert f'data-chave="{ch}"' not in html
-    # a mesma chave de novo: a diferença já saiu da tabela
-    r = rota.post("/t/base/equipamentos/resolver", json=corpo, headers=JSON_)
-    assert r.status_code == 409
-
-
-def test_a_diferenca_que_mudou_nao_grava(rota):
-    r = rota.post("/t/base/equipamentos/resolver", json={"usina": 2, "tema": "chave", "chave": "0" * 40,
-                                                          "acao": "confirmar"}, headers=JSON_)
+def test_o_confirmar_saiu_e_a_diferenca_que_mudou_nao_grava(rota):
+    ch, _ = _chave_na_tela(rota, 2, "kwp")
+    r = rota.post("/t/base/equipamentos/resolver", json={"usina": 2, "tema": "kwp", "chave": ch, "acao": "confirmar"},
+                  headers=JSON_)
+    assert r.status_code == 400 and "nada foi gravado" in r.get_json()["erro"]
+    r = rota.post("/t/base/equipamentos/resolver", json={"usina": 2, "tema": "kwp", "chave": "0" * 40, "acao": "kwp",
+                                                          "kwp": "400"}, headers=JSON_)
     assert r.status_code == 409 and "mudou ou já foi resolvida" in r.get_json()["erro"]

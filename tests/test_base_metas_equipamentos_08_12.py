@@ -50,32 +50,28 @@ def _x(**kw):
 
 def test_faltas_cada_luz_vira_frase_com_a_secao_que_resolve():
     painel = {"fontes": []}
-    falt = T.faltas_da_usina(_x(fracttal=[], resumo={"chaves": [], "inversores": 0, "kwp_inversores": 0}), painel, {})
+    falt = T.faltas_da_usina(_x(fracttal=[], resumo={"chaves": [], "inversores": 0, "kwp_inversores": 0}), painel)
     assert [(f["onde"], f["tom"]) for f in falt] == [
         ("fontes", "critico"), ("passo-fracttal", "critico"), ("passo-chave", "critico"), ("passo-estrutura", "alerta")]
     assert falt[0]["texto"] == "Nenhuma fonte de dados chega a esta usina"
     # sem a leitura do De-para (a plataforma fora), "nenhuma fonte" não se afirma
-    assert all(f["onde"] != "fontes" for f in T.faltas_da_usina(_x(), painel, {}, dp_erro="sem ponte"))
+    assert all(f["onde"] != "fontes" for f in T.faltas_da_usina(_x(), painel, dp_erro="sem ponte"))
 
 
 def test_faltas_kwp_que_nao_fecha_com_a_conta_e_a_fonte_com_alerta():
     painel = {"fontes": [{"fonte_nome": "API PV", "luz": "alerta", "alertas": [{"texto": "2 inversores sem ligação"}]}]}
     falt = T.faltas_da_usina(_x(pot="nao_fecha", kwp=1000.0, resumo={"chaves": ["X"], "inversores": 4,
-                                                                      "kwp_inversores": 800.0}), painel, {})
+                                                                      "kwp_inversores": 800.0}), painel)
     assert falt[0] == {"texto": "API PV: 2 inversores sem ligação", "onde": "fontes", "tom": "alerta"}
     assert falt[1]["onde"] == "passo-estrutura" and falt[1]["tom"] == "critico"
     assert "(800 kWp nos inversores, 1.000 kWp no Registro mestre)" in falt[1]["texto"]
     assert "kWp kWp" not in falt[1]["texto"]
 
 
-def test_faltas_leva_o_tema_do_conferir_so_quando_pede_alguem():
-    virada = {"temas": [{"nome": "Potência da usina (kWp)", "quem": "Performance", "usinas": [{"id": 7}]},
-                        {"nome": "Chave antiga na aba", "quem": T.NINGUEM, "usinas": [{"id": 7}]},
-                        {"nome": "UF", "quem": "Fracttal", "usinas": [{"id": 8}]}]}
-    falt = T.faltas_da_usina(_x(), {"fontes": [{"luz": "ok"}]}, virada)
-    assert falt == [{"texto": "Conferir no Nexus: Potência da usina (kWp) (quem corrige: Performance)",
-                     "onde": "eq-virada", "tom": "alerta"}]
-    assert T.faltas_da_usina(_x(), {"fontes": [{"luz": "ok"}]}, {}) == []      # nada falta
+def test_faltas_nao_leva_mais_a_aba_antiga():
+    """11/12/2026: os temas do "Conferir no Nexus" (a diferença com a aba antiga) saíram da faixa; com a fonte ok, a
+    chave, os inversores e o kWp fechando, nada falta."""
+    assert T.faltas_da_usina(_x(), {"fontes": [{"luz": "ok"}]}) == []
 
 
 def test_a_chave_e_um_campo_digitavel_sem_select():
@@ -83,7 +79,7 @@ def test_a_chave_e_um_campo_digitavel_sem_select():
     form = h.split('class="eq-form eq-guarda eq-chave-ligar"')[1].split("</form>")[0]
     assert "<select" not in form and 'name="chave_nova"' not in form and "eq-ou" not in h
     assert 'id="eq-chave"' in form and 'data-lista="eq-chaves-aba"' in form and 'type="hidden" name="chave"' in form
-    assert 'data-novo="Ligar a chave nova “{}” (não está na aba)"' in form
+    assert 'data-novo="Ligar a chave nova “{}”"' in form
     assert 'id="eq-chaves-aba">{{ painel.opcoes_chave|tojson }}' in form
     js = _js("cadastro-equipamentos.js")
     assert "porRot[o.rotulo] = o; porChave[semC(o.chave)] = o;" in js

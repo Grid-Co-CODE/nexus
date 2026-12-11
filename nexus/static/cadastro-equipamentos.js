@@ -110,7 +110,7 @@
 
   var D = JSON.parse(dados.textContent);
   var podeGravar = raiz.getAttribute('data-pode-gravar') === '1';
-  var st = null, base = '', seq = 0, cmpAberta = null, chavesAbertas = false, FORA = [];
+  var st = null, base = '', seq = 0, chavesAbertas = false;
   /* O Equipamento Supervisório pela fonte (17/11/2026). Levi, na Rio do Peixe I e II: "esse ligar aí só aparece que não
      está ligado no tempo real e não deixa a pessoa fazer uma ligação real"; "esse na fonte é a mesma coisa que
      equipamento supervisório. A diferença é que um é digitado, o outro não. O na fonte eu acho que seria a leitura da
@@ -201,15 +201,9 @@
     return '<div><div class="r">' + esc(rotulo) + '</div><div class="v' + (c ? ' eq-v--' + c : '') + '">' + fmt(v) + ' <small>kWp</small></div>' +
       '<div class="d">' + (c ? esc(ROTULO[c]) + (dif != null ? ' (' + (dif > 0 ? '+' : '') + fmt(dif, 1) + '%)' : '') : esc(detalhe || '')) + '</div></div>';
   }
-  function abaUfv() {
-    var t = 0, tem = false;
-    st.chaves.forEach(function (ch) { var g = (D.aba || {})[ch.chave]; if (g && g.ufv_kwp != null) { t += g.ufv_kwp; tem = true; } });
-    return tem ? t : null;
-  }
   function htmlPot() {
     var s = somas();
     return caixaPot('Registro mestre' + (D.kwp_de ? ' (' + D.kwp_de + ')' : ''), D.kwp_usina, D.kwp_usina ? 'potência ' + D.kwp_de + ' da ficha × 1.000' : 'sem potência na ficha', true) +
-      caixaPot('Aba Equipamentos (UFV)', abaUfv(), 'só referência') +
       caixaPot('Soma das cabines', s.cab, st.cabines.length ? 'cabine sem kWp não soma' : 'nenhuma cabine') +
       caixaPot('Soma dos inversores', s.inv, s.calc ? 'com ' + fmt(s.calc) + ' kWp calculados' : (st.inversores.length ? 'inversor sem kWp não soma' : 'nenhum inversor'));
   }
@@ -221,34 +215,25 @@
   function desenhar() {
     var s = somas(), h = '', ro = podeGravar ? '' : ' disabled';
     /* chaves */
-    // a coluna "Vale na Sala" é só leitura desde 24/11/2026: quem passa a usina a valer pelo Nexus é a conferência do
-    // servidor (a usina inteira, pela regra do de-para), no abrir da tela e a cada Salvar
-    var noLugar = st.chaves.filter(function (ch) { return ch.substitui_aba; }).length;
+    // sem a contagem das chaves marcadas e sem as duas colunas da comparação com a aba antiga (11/12/2026, Levi: "está
+    // comparando muito com a aba antiga"): desde 29/11/2026 a plataforma lê toda chave do Nexus
     h += '<div class="eq-ed-sec"><button type="button" class="eq-ed-cab eq-ed-recolhe" data-acao="ver-chaves" aria-expanded="' + chavesAbertas + '"><h3>Usina Supervisório <span class="eq-n">' + st.chaves.length +
-      (st.chaves.length ? ' · valem pelo Nexus: ' + noLugar : '') + '</span></h3><i class="ph ph-caret-' + (chavesAbertas ? 'up' : 'down') + '" aria-hidden="true"></i></button>';
+      '</span></h3><i class="ph ph-caret-' + (chavesAbertas ? 'up' : 'down') + '" aria-hidden="true"></i></button>';
     if (!st.chaves.length) h += '<p class="eq-vazio">Nenhuma chave ligada: ligue uma fonte ou uma chave acima antes de montar os inversores.</p>';
     else if (chavesAbertas) {
       h += '<div class="cad-rolagem"><table class="cad-tabela eq-tab eq-tab-chaves"><thead><tr><th>Usina Supervisório</th><th>Usina (exibição)</th>' +
         '<th title="A linha da usina (UFV) e as das cabines saem nesta chave">Chave da usina</th><th class="num">Inversores</th>' +
-        '<th>Full O&amp;M</th><th>String Box</th><th title="Sim: a Sala de controle, o tempo real, o gêmeo e as Ligações leem esta chave do Nexus. Não: ainda da aba Equipamentos (o aviso do Salvar diz por quê)">Vale na Sala</th><th>Diferença com a aba</th></tr></thead><tbody>';
+        '<th>Full O&amp;M</th><th>String Box</th></tr></thead><tbody>';
       st.chaves.forEach(function (ch, i) {
         var n = st.inversores.filter(function (x) { return x.chave === ch.supervisorio_id; }).length;
-        var ab = (D.aba || {})[ch.chave], ph = (ab && ab.usina) || D.nome_registro || '';
-        var cmp = (D.comparacao || {})[ch.supervisorio_id];
-        // a chave que o último Salvar disse seguir com a aba (FORA), enquanto não for marcada
-        var fora = !ch.substitui_aba && FORA.indexOf(ch.chave) >= 0;
-        h += '<tr' + (fora ? ' class="eq-chave-fora" title="A Sala de controle segue lendo esta chave da aba Equipamentos: o aviso do Salvar diz o que falta para a usina valer pelo Nexus"' : '') +
-          '><td><span class="gc-dado">' + esc(ch.chave) + '</span></td>' +
+        var ph = D.nome_registro || '';
+        h += '<tr><td><span class="gc-dado">' + esc(ch.chave) + '</span></td>' +
           '<td class="eq-w-exib">' + campo('chave', i, 'usina_exibicao', ch.usina_exibicao, ' maxlength="120" placeholder="' + esc(ph) + '" aria-label="Nome de exibição da chave ' + esc(ch.chave) + '"') + '</td>' +
           '<td class="eq-centro"><input type="radio" name="eq-principal" data-tipo="chave" data-i="' + i + '" data-campo="principal"' + (ch.principal ? ' checked' : '') + ro + ' aria-label="Chave da usina: ' + esc(ch.chave) + '"></td>' +
           '<td class="num">' + n + '</td>' +
           '<td><label class="eq-marca"><input type="checkbox" data-tipo="chave" data-i="' + i + '" data-campo="full_om"' + (ch.full_om ? ' checked' : '') + ro + '> Sim</label></td>' +
           '<td><label class="eq-marca"><input type="checkbox" data-tipo="chave" data-i="' + i + '" data-campo="string_box"' + (ch.string_box ? ' checked' : '') + ro + '> Sim</label></td>' +
-          '<td>' + (ch.substitui_aba ? '<span class="gc-status gc-status--ok">Sim</span>' : '<span class="gc-status gc-status--neutro">Não</span>') + '</td>' +
-          '<td>' + htmlCmp(ch, cmp) + '</td></tr>';
-        if (cmpAberta === ch.supervisorio_id && cmp && cmp.dif && cmp.dif.length) {
-          h += '<tr class="eq-cmp-linha"><td colspan="8"><ul class="eq-cmp-lista">' + cmp.dif.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></td></tr>';
-        }
+          '</tr>';
       });
       h += '</tbody></table></div>';
     }
@@ -258,7 +243,7 @@
     /* cabines */
     h += '<div class="eq-ed-sec"><div class="eq-ed-cab"><h3>Cabines (UG) <span class="eq-n">' + st.cabines.length + '</span></h3>' +
       '<button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-acao="nova-cabine"' + ro + '><i class="ph ph-plus"></i> Adicionar cabine</button></div>';
-    if (!st.cabines.length) h += '<p class="eq-vazio">Nenhuma cabine. Adicione, ou traga da aba.</p>';
+    if (!st.cabines.length) h += '<p class="eq-vazio">Nenhuma cabine: adicione a primeira.</p>';
     else {
       h += '<div class="cad-rolagem"><table class="cad-tabela eq-tab"><thead><tr><th>#</th><th>Equipamento</th><th class="num">Potência (kWp)</th><th class="num" title="Digite quantos: os inversores nascem com o nome da cabine (Inversor 1.1, 1.2…)">N de Inversores</th><th></th></tr></thead><tbody>';
       st.cabines.forEach(function (c, i) {
@@ -274,7 +259,7 @@
     h += '<div class="eq-ed-sec"><div class="eq-ed-cab"><h3>Inversores <span class="eq-n" id="eq-n-inv">' + st.inversores.length + ' · ' + fmt(s.strings, 0) + ' strings</span></h3>' +
       '<span class="mudo" id="eq-faltas">' + faltas(s) + '</span>' +
       '<button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-acao="novo-inversor"' + ro + '><i class="ph ph-plus"></i> Adicionar inversor</button></div>';
-    if (!st.inversores.length) h += '<p class="eq-vazio">Nenhum inversor. Gere os de uma cabine, adicione um a um, ou traga da aba.</p>';
+    if (!st.inversores.length) h += '<p class="eq-vazio">Nenhum inversor. Gere os de uma cabine ou adicione um a um.</p>';
     else {
       var opChaves = function (v) { return '<option value="">sem chave</option>' + st.chaves.map(function (ch) { return '<option value="' + ch.supervisorio_id + '"' + (ch.supervisorio_id === v ? ' selected' : '') + '>' + esc(ch.chave) + '</option>'; }).join(''); };
       var opCabs = function (v) { return '<option value="">sem cabine</option>' + st.cabines.map(function (c) { return '<option value="' + esc(c.k) + '"' + (c.k === v ? ' selected' : '') + '>' + esc(c.nome) + '</option>'; }).join(''); };
@@ -298,9 +283,7 @@
     }
     h += '</div>';
     /* a barra */
-    var temAba = st.chaves.some(function (ch) { return (D.aba || {})[ch.chave]; });
     h += '<div class="eq-barra">' +
-      '<button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-acao="trazer"' + (temAba && podeGravar ? '' : ' disabled') + ' title="' + (temAba ? 'Preenche o rascunho com o que a aba tem para as chaves ligadas (só o que está vazio; nada é apagado)' : 'Nenhuma chave ligada está na aba') + '"><i class="ph ph-download-simple"></i> Trazer da aba</button>' +
       '<button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-acao="distribuir"' + ro + ' title="Preenche o kWp vazio: a cabine pelo que falta da usina, o inversor pelo que falta da cabine"><i class="ph ph-arrows-split"></i> Distribuir potência</button>' +
       '<span class="eq-estado" id="eq-estado"></span>' +
       '<button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma" data-acao="descartar"' + ro + '>Descartar mudanças</button>' +
@@ -309,15 +292,6 @@
     estado();
     // os cartões das fontes mostram no "Ligar a…" o que o rascunho daqui já escolheu
     document.dispatchEvent(new CustomEvent('eq-rascunho'));
-  }
-  /* A comparação é do que está SALVO (o servidor monta a visão e compara com a aba): com mudança no rascunho, diz isso. */
-  function htmlCmp(ch, cmp) {
-    if (!cmp) return '<span class="mudo">—</span>';
-    var nota = sujo() ? ' <span class="mudo eq-cmp-nota">(do que está salvo)</span>' : '';
-    if (!cmp.na_aba) return '<span class="cad-chip cad-chip--alerta" title="' + esc(cmp.dif[0] || '') + '">fora da aba</span>' + nota;
-    if (cmp.iguais) return '<span class="cad-chip cad-chip--operacao">igual à aba</span>' + nota;
-    return '<button type="button" class="eq-cmp-botao" data-acao="ver-cmp" data-sid="' + ch.supervisorio_id + '" aria-expanded="' + (cmpAberta === ch.supervisorio_id) + '">' +
-      '<span class="cad-chip cad-chip--alerta">' + cmp.n + ' diferença' + (cmp.n > 1 ? 's' : '') + '</span> ' + (cmpAberta === ch.supervisorio_id ? 'esconder' : 'ver') + '</button>' + nota;
   }
   function faltas(s) {
     var p = [];
@@ -743,56 +717,6 @@
   });
 
   /* os botões */
-  function trazer() {
-    var aba = D.aba || {}, cabNovas = 0, invNovos = 0, preench = 0, renomeados = 0;
-    /* a chave da usina é a que tem a linha UFV na aba, se for uma só entre as ligadas */
-    var comUfv = st.chaves.filter(function (ch) { var g = aba[ch.chave]; return g && g.ufv_kwp != null; });
-    var principalAntes = st.chaves.filter(function (ch) { return ch.principal; })[0];
-    if (comUfv.length === 1 && comUfv[0] !== principalAntes) {
-      st.chaves.forEach(function (ch) { ch.principal = false; });
-      comUfv[0].principal = true; preench++;
-    }
-    st.chaves.forEach(function (ch) {
-      var g = aba[ch.chave]; if (!g) return;
-      if (!ch.usina_exibicao && g.usina) { ch.usina_exibicao = g.usina; preench++; }
-      if (g.full_om && !ch.full_om) { ch.full_om = true; preench++; }
-      if (g.string_box && !ch.string_box) { ch.string_box = true; preench++; }
-      g.cabines.forEach(function (a) {
-        var c = cabPorNome(a.nome);
-        if (!c) { novaCab(a.nome, a.kwp); cabNovas++; }
-        else if (c.potencia_kwp == null && a.kwp != null) { c.potencia_kwp = a.kwp; preench++; }
-      });
-      g.inversores.forEach(function (a) {
-        var x = null;
-        st.inversores.forEach(function (i) {
-          if (x || i.chave !== ch.supervisorio_id) return;
-          if ((a.equipamento_supervisorio && semAcento(i.equipamento_supervisorio) === semAcento(a.equipamento_supervisorio)) || semAcento(i.nome) === semAcento(a.nome)) x = i;
-        });
-        var cab = null;
-        if (a.cabine) { cab = cabPorNome(a.cabine); if (!cab) { cab = novaCab(a.cabine, null); cabNovas++; } }
-        if (x) {
-          if (!x.equipamento_supervisorio && a.equipamento_supervisorio) { x.equipamento_supervisorio = a.equipamento_supervisorio; preench++; }
-          if (!x.cabine && cab) { x.cabine = cab.k; preench++; }
-          if (x.potencia_kwp == null && a.kwp != null) { x.potencia_kwp = a.kwp; preench++; }
-          if (x.strings_esperadas_qtd == null && a.strings != null) { x.strings_esperadas_qtd = a.strings; preench++; }
-          return;
-        }
-        var nome = a.nome;
-        if (invPorNome(nome)) { nome = a.nome + ' · ' + ch.chave; renomeados++; }
-        st.inversores.push({id: null, nome: nome, chave: ch.supervisorio_id, cabine: cab ? cab.k : null,
-                            equipamento_supervisorio: a.equipamento_supervisorio || '', potencia_kwp: a.kwp,
-                            strings_esperadas_qtd: a.strings, equipamento_id: null, codigo_fracttal: ''});
-        invNovos++;
-      });
-    });
-    desenhar();
-    var p = [];
-    if (cabNovas) p.push(cabNovas + ' cabine' + (cabNovas > 1 ? 's' : '') + ' nova' + (cabNovas > 1 ? 's' : ''));
-    if (invNovos) p.push(invNovos + ' inversor' + (invNovos > 1 ? 'es' : '') + ' novo' + (invNovos > 1 ? 's' : ''));
-    if (preench) p.push(preench + ' campo' + (preench > 1 ? 's' : '') + ' vazio' + (preench > 1 ? 's' : '') + ' preenchido' + (preench > 1 ? 's' : ''));
-    if (renomeados) p.push(renomeados + ' com o nome repetido ganharam a chave no nome');
-    avisar(p.length ? 'Da aba: ' + p.join(', ') + '. Confira e salve.' : 'A aba não tem nada que falte aqui.', true);
-  }
   function distribuir() {
     var nc = 0, ni = 0;
     if (D.kwp_usina) {
@@ -833,7 +757,7 @@
               : 'Nada para redistribuir: o kWp de cada inversor já está na proporção das strings (e não há kWp vazio).', !!rd);
   }
   function salvar(botao) {
-    var alerta = false, fim = window.eqCarregando ? window.eqCarregando('Salvando a estrutura no banco…') : function () {};
+    var fim = window.eqCarregando ? window.eqCarregando('Salvando a estrutura no banco…') : function () {};
     var corpo = {usina_id: D.usina_id, selo: D.selo, chaves: st.chaves, cabines: st.cabines, inversores: st.inversores};
     var estrutura = JSON.stringify(st) !== base, ligacoes = pedidosLiga();
     botao.disabled = true;
@@ -844,18 +768,13 @@
           .then(function (r) { return r.json().catch(function () { return {ok: false, erro: 'Resposta inesperada (' + r.status + '): nada foi gravado.'}; }); })
           .then(function (j) {
             if (!j.ok) { avisar(j.erro || 'Não gravou.', false); return null; }
-            if (j.comparacao) D.comparacao = j.comparacao;
-            // a chave que segue com a aba: a seção das chaves abre (desde 17/11 ela abre fechada) e a linha fica marcada
-            FORA = j.fora_da_aba || [];
-            alerta = FORA.length > 0;
-            if (alerta) chavesAbertas = true;
             carregar(j.editor);
             return j.aviso || 'Salvo.';
           })
       : Promise.resolve(''))
       .then(function (aviso) {
         if (aviso === null) { botao.disabled = false; return; }
-        if (!ligacoes.length) { botao.disabled = false; avisar(aviso, alerta ? 'alerta' : true); return; }
+        if (!ligacoes.length) { botao.disabled = false; avisar(aviso, true); return; }
         return gravarLigacoes(ligacoes).then(function (g) {
           LIGA = {};
           botao.disabled = false;
@@ -863,7 +782,7 @@
           var partes = [];
           if (g.ligadas) partes.push(g.ligadas + (g.ligadas === 1 ? ' ligação gravada' : ' ligações gravadas'));
           if (g.desconsiderados) partes.push(g.desconsiderados + (g.desconsiderados === 1 ? ' inversor da fonte desconsiderado' : ' inversores da fonte desconsiderados'));
-          avisar((aviso ? aviso + ' ' : '') + partes.join(' e ') + ' na plataforma: o tempo real usa a partir da próxima leitura da fonte.', alerta ? 'alerta' : true);
+          avisar((aviso ? aviso + ' ' : '') + partes.join(' e ') + ' na plataforma: o tempo real usa a partir da próxima leitura da fonte.', true);
           document.dispatchEvent(new CustomEvent('eq-fontes-reler'));
         }, function (ex) {
           botao.disabled = false;
@@ -895,9 +814,7 @@
       st.cabines.splice(i, 1); desenhar();
     }
     else if (a === 'tirar-inversor') { st.inversores.splice(i, 1); desenhar(); }
-    else if (a === 'trazer') { trazer(); }
     else if (a === 'distribuir') { distribuir(); }
-    else if (a === 'ver-cmp') { var sid = +b.getAttribute('data-sid'); cmpAberta = cmpAberta === sid ? null : sid; desenhar(); }
     else if (a === 'descartar') { if (!sujo() || window.confirm('Descartar as mudanças não salvas?')) { st = JSON.parse(base); LIGA = {}; chaveSozinha(); desenhar(); } }
     else if (a === 'salvar') { salvar(b); }
   });

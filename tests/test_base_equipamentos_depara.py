@@ -1479,27 +1479,26 @@ def _salvar_base(cli, cfg, banco, uid, **muda_chave):
 
 def test_o_salvar_da_base_passa_a_usina_pronta_a_valer_pelo_nexus_sozinho(cli, cfg, banco):
     """A Itajá montada como a aba (as três chaves, nada marcado): o Salvar passa a usina INTEIRA a valer, a visão leva as
-    três chaves, e o bloco do alto da tela conta a usina."""
+    três chaves. A marca é a reserva da plataforma (se a visão total falhar); a tela não fala mais dela (11/12/2026)."""
     _monta_itaja(cfg, banco)
     assert _marca(banco) == {CH_USINA: 0, CH1: 0, CH2: 0}
     j = _salvar_base(cli, cfg, banco, ITAJA)
-    assert j["ok"] and "Vale na Sala de controle" in j["aviso"] and j["pendentes"] == [], j
+    assert j["ok"] and "Vale na Sala de controle" in j["aviso"] and "aba antiga" not in j["aviso"], j
     assert _marca(banco) == {CH_USINA: 1, CH1: 1, CH2: 1}
     assert {E.chave_efetiva(x) for x in _livro(banco)["visao"]} == {CH_USINA, CH1, CH2}
     assert all(c["substitui_aba"] for c in j["editor"]["chaves"])           # a tela recebe o estado novo
     html = cli.get("/t/base/equipamentos").get_data(as_text=True)
-    # a usina passou a valer: o bloco do alto (30/11/2026, "Conferir no Nexus") não tem o que conferir
-    assert "Nada a conferir" in html and "nenhuma usina diferente da aba antiga" in html
+    assert "aba antiga" not in html.split('id="eq-virada"', 1)[-1].split("</details>", 1)[0]
 
 
 def test_a_usina_com_diferenca_fora_da_regra_segue_com_a_aba_e_o_aviso_diz_por_que(cli, cfg, banco):
     """Um inversor da Itaja 1 que só a aba tem (sumiria dos leitores): a usina inteira segue com a aba (nenhuma das três
-    chaves marca), e o aviso do Salvar e o bloco do alto dizem o porquê."""
+    chaves marca: a reserva da plataforma segue sendo a aba). Desde 11/12/2026 o aviso do Salvar não fala da diferença com
+    a aba antiga: ela não muda o que a Sala lê (a visão total)."""
     _poe_aba(banco, _aba_itaja_1_segura())
     _monta_itaja(cfg, banco)
     j = _salvar_base(cli, cfg, banco, ITAJA)
-    assert j["ok"] and "Difere da aba antiga em:" in j["aviso"], j           # 07/12/2026: a Sala lê só o Nexus
-    assert any("INVERSOR05 (Inversor 1.5) está na aba e não no Nexus" in m for m in j["pendentes"])
+    assert j["ok"] and "aba antiga" not in j["aviso"] and "pendentes" not in j, j
     assert _marca(banco) == {CH_USINA: 0, CH1: 0, CH2: 0}
 
 
@@ -1531,9 +1530,9 @@ def test_a_virada_de_todas_marca_so_as_prontas(cli, cfg, banco, app_dp):
 
 def test_a_usina_com_o_kwp_do_registro_longe_do_da_aba_segura_para_conferir(cli, cfg, banco):
     """A virada levaria à Sala o kWp do Registro mestre: com ele mais de 5% longe do da aba (Diamantino pela metade,
-    Linhares 1 ×3 na simulação de 24/11/2026), a usina segue com a aba e o motivo manda conferir o Registro."""
+    Linhares 1 ×3 na simulação de 24/11/2026), a usina segue com a aba (a reserva) sem marcar."""
     _poe_aba(banco, _aba_itaja(ufv_kwp=5000.0) + _aba_itaja_inv() + ABA_PHARMA)
     _monta_itaja(cfg, banco)
     j = _salvar_base(cli, cfg, banco, ITAJA)
-    assert j["ok"] and any("kWp da usina é" in m and "Registro mestre" in m for m in j["pendentes"]), j
+    assert j["ok"], j
     assert _marca(banco) == {CH_USINA: 0, CH1: 0, CH2: 0}

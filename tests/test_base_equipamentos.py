@@ -529,15 +529,16 @@ def test_a_visao_so_e_regravada_quando_muda(cfg, banco):
     assert next(x for x in banco.linhas(E.LIVRO, E.ABA_VISAO) if x["Equipamento"] == "UFV")["Potência (kWp)"] == 1100
 
 
-def test_a_tela_mostra_a_comparacao_e_o_salvar_devolve_a_nova(cli, banco):
+def test_a_tela_nao_compara_com_a_aba_e_o_salvar_grava_a_visao(cli, banco):
+    """Desde 11/12/2026 a tela não compara a chave com a aba antiga (Levi: "está comparando muito com a aba antiga"): o
+    editor não leva a comparação nem a referência da aba, e o Salvar não a devolve."""
     cli.post("/t/base/equipamentos/chave", data={"usina": 1, "acao": "ligar", "chave": "Brodowski 1 (90)"})
     html = cli.get("/t/base/equipamentos?usina=1").get_data(as_text=True)
     dados = json.loads(html.split('id="eq-dados">')[1].split("</script>")[0])
     ch = dados["chaves"][0]
     # a chave nasce com o nome de exibição da aba, como a da usina e fora do lugar da aba
     assert (ch["usina_exibicao"], ch["principal"], ch["substitui_aba"]) == ("Brodowski", True, False)
-    cmp = dados["comparacao"][str(ch["supervisorio_id"])]
-    assert cmp["na_aba"] and not cmp["iguais"]                    # nada montado ainda: os 2 inversores da aba faltam
+    assert "comparacao" not in dados and "aba" not in dados
     corpo = {"usina_id": 1, "selo": dados["selo"],
              "chaves": [dict(ch, substitui_aba=True, full_om=True)],
              "cabines": [{"k": "n1", "nome": "UG 01", "potencia_kwp": 500}],
@@ -546,21 +547,18 @@ def test_a_tela_mostra_a_comparacao_e_o_salvar_devolve_a_nova(cli, banco):
                             for n in (1, 2)]}
     j = cli.post("/t/base/equipamentos/salvar", json=corpo, headers=JSON_).get_json()
     assert j["ok"] and "Vale na Sala de controle" in j["aviso"]          # 07/12/2026: a Sala lê só o Nexus
-    c = j["comparacao"][str(ch["supervisorio_id"])]
-    assert any("linha da usina" in t for t in c["dif"])           # a UFV fica na "Brodowski" na aba
-    assert not any("INVERSOR0" in t for t in c["dif"])              # os dois inversores agora batem
+    assert "comparacao" not in j and "fora_da_aba" not in j
     assert len(banco.linhas(E.LIVRO, E.ABA_VISAO)) == 4             # UFV, UG 01 e os 2 inversores
     html = cli.get("/t/base/equipamentos?usina=1").get_data(as_text=True)
-    assert 'id="eq-virada"' in html and "Refazer a visão" in html     # o bloco do alto (30/11: "Conferir no Nexus")
+    assert 'id="eq-virada"' in html and "Refazer a visão" in html     # o bloco do alto ("O que falta no cadastro")
     r = cli.post("/t/base/equipamentos/visao", data={"usina": 1})
     assert "já estava em dia" in cli.get(r.headers["Location"]).get_data(as_text=True)
 
 
-# ── o Salvar avisa a chave que segue com a aba (24/11/2026) ──────────────────────────────────────────────────────────
-def test_o_salvar_avisa_quando_a_chave_salva_segue_com_a_aba(cli, banco):
-    """A Petrolina 2 (23/11/2026): o Levi salvou 12 strings por inversor, o Salvar disse "Salvo" em verde por 5 s e a Sala
-    de controle seguiu com as 13 da aba, porque a chave não estava "No lugar da aba". O Salvar passa a dizer quais chaves
-    a plataforma ainda lê da aba (com inversor no Nexus e diferente dela), e a tela abre a seção e marca a linha."""
+# ── o Salvar não fala da aba antiga (11/12/2026) ─────────────────────────────────────────────────────────────────────
+# O aviso da chave que "segue com a aba" (24/11/2026, a Petrolina 2) perdeu o motivo em 29/11/2026: a Sala de controle lê
+# toda chave do Nexus (a visão total), marcada ou não. Saiu do Salvar e do editor em 11/12/2026.
+def test_o_salvar_nao_fala_da_aba_antiga(cli, banco):
     for chave in ("Brodowski 1 (90)", "Brodowski 2 (91)"):
         cli.post("/t/base/equipamentos/chave", data={"usina": 1, "acao": "ligar", "chave": chave})
     html = cli.get("/t/base/equipamentos?usina=1").get_data(as_text=True)
@@ -572,32 +570,22 @@ def test_o_salvar_avisa_quando_a_chave_salva_segue_com_a_aba(cli, banco):
                              "equipamento_supervisorio": f"INVERSOR0{n}", "potencia_kwp": 250,
                              "strings_esperadas_qtd": 19} for n in (1, 2)]}
     j = cli.post("/t/base/equipamentos/salvar", json=corpo, headers=JSON_).get_json()
-    # só a chave com inversor no Nexus: a "Brodowski 2 (91)" não tem nada montado aqui, o Salvar não mexeu nela
-    assert j["ok"] and j["fora_da_aba"] == ["Brodowski 1 (90)"]
-    assert j["aviso"].startswith("Salvo: ")
-    # desde 24/11/2026 o Salvar confere sozinho se a usina pode valer pelo Nexus: aqui não pode (a "Brodowski 2 (91)" tem
-    # inversores na aba e nenhum no Nexus), e o aviso diz o porquê
-    assert ("Vale na Sala de controle" in j["aviso"] and "Difere da aba antiga em:" in j["aviso"]
-            and j["pendentes"])
-    # marcada, o mesmo Salvar não avisa mais
-    ed = j["editor"]
-    chaves = [dict(c, substitui_aba=c["chave"] == "Brodowski 1 (90)") for c in ed["chaves"]]
-    j = cli.post("/t/base/equipamentos/salvar", json={"usina_id": 1, "selo": ed["selo"], "chaves": chaves,
-                                                      "cabines": ed["cabines"], "inversores": ed["inversores"]},
-                 headers=JSON_).get_json()
-    assert j["ok"] and j["fora_da_aba"] == [] and "seguem lendo a aba" not in j["aviso"]
+    assert j["ok"] and j["aviso"].startswith("Salvo: ") and "Vale na Sala de controle" in j["aviso"]
+    assert "aba" not in j["aviso"] and not {"fora_da_aba", "pendentes", "comparacao"} & set(j)
 
 
-def test_a_tela_mostra_o_aviso_da_chave_que_segue_com_a_aba():
-    """O "Salvo" verde some em 5 s e passou batido: o aviso da chave fora fica até a pessoa fechar, a seção das chaves
-    abre (desde 17/11 ela abre fechada, e a caixa "No lugar da aba" fica dentro) e a linha da chave fica marcada."""
+def test_o_editor_nao_tem_mais_a_aba_antiga():
+    """Sem o quadro "Aba Equipamentos (UFV)", o "valem pelo Nexus", as colunas Vale na Sala e Diferença com a aba e o
+    botão Trazer da aba; o aviso que fica até fechar (o da fonte, 23/11/2026) segue."""
     from pathlib import Path
     raiz = Path(__file__).resolve().parents[1] / "nexus" / "static"
     js = (raiz / "cadastro-equipamentos.js").read_text(encoding="utf-8")
     css = (raiz / "cadastro.css").read_text(encoding="utf-8")
-    assert "j.fora_da_aba" in js and "chavesAbertas = true" in js and "eq-chave-fora" in js
+    for some in ("Aba Equipamentos (UFV)", "valem pelo Nexus", "Vale na Sala", "Diferença com a aba", "Trazer da aba",
+                 "j.fora_da_aba", "eq-chave-fora", "D.comparacao", "D.aba"):
+        assert some not in js, some
     assert "'alerta'" in js and "Clique para fechar" in js
-    assert ".fr-toast--alerta{" in css and ".eq-chave-fora" in css
+    assert ".fr-toast--alerta{" in css and ".eq-chave-fora" not in css
 
 
 # ── o filtro de cliente (13/10/2026, Levi: "tem que dar para filtrar o cliente!") ─────────────────────────────────────

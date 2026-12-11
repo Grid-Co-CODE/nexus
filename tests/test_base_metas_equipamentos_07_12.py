@@ -29,21 +29,6 @@ def _tela():
     return (RAIZ / "templates" / "cadastro" / "equipamentos.html").read_text(encoding="utf-8")
 
 
-def test_as_diferencas_juntas_numa_frase_viram_uma_por_vez_e_o_fracttal_e_aceito():
-    pend = [{"id": 264, "titulo": "Thopen - Lyon I (Sol Maior I)", "motivos": [
-        "Nome no Fracttal: “—” na aba, “Thopen - Sol Maior I - TO” no Nexus; Potência da usina (kWp): 7205.0 na aba, — no "
-        "Nexus"]}]
-    temas = {t["id"]: t for t in T.temas_da_virada(pend)}
-    assert "Nome no Fracttal" not in temas
-    (u,) = temas["Potência da usina (kWp)"]["usinas"]
-    assert u["detalhe"] == "Equipamentos do Nexus: — · Aba antiga: 7205.0"
-    # a frase com "; " que NÃO é uma lista de diferenças (o motivo da chave antiga) segue inteira
-    chave = [{"id": 28, "titulo": "Aruanã", "motivos": [
-        "a aba Equipamentos tem a usina também na(s) chave(s) “Aruanã (56)”, que o Nexus não tem, e os leitores ficariam em "
-        "dobro: é o nome antigo, e sai quando os leitores deixarem a aba; não ligue a chave antiga à usina"]}]
-    assert [t["id"] for t in T.temas_da_virada(chave)] == ["chave"]
-
-
 def test_o_distribuir_redistribui_pelas_strings_com_o_mesmo_total_na_cabine():
     js = _js("cadastro-equipamentos.js")
     i = js.index("function distribuir()")

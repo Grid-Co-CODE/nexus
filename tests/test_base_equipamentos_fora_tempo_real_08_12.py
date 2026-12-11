@@ -60,11 +60,11 @@ def test_a_falta_diz_o_porque():
     x = {"id": 1, "resumo": {"chaves": ["Sapopema (39)"], "inversores": 20, "kwp_inversores": 2500.0},
          "fracttal": [{"chave": "UFV Sapopema"}], "pot": "fecha", "kwp": 2500.0}
     painel = {"fontes": [], "fora_tr": [{"fonte": "Thopen · API PV", "nome": "Sapopema (39)", "situacao": "excluida"}]}
-    f = next(f for f in T.faltas_da_usina(x, painel, {}) if f["onde"] == "fontes")
+    f = next(f for f in T.faltas_da_usina(x, painel) if f["onde"] == "fontes")
     assert f["texto"] == ("Nenhuma fonte de dados chega a esta usina: “Sapopema (39)” está na Thopen · API PV, mas fora "
                           "do tempo real da plataforma")
     painel["fora_tr"] = []
-    assert next(f for f in T.faltas_da_usina(x, painel, {}) if f["onde"] == "fontes")["texto"] == \
+    assert next(f for f in T.faltas_da_usina(x, painel) if f["onde"] == "fontes")["texto"] == \
         "Nenhuma fonte de dados chega a esta usina"
 
 
