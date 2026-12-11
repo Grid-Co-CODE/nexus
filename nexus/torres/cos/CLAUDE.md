@@ -527,6 +527,15 @@ Ignora esse monitoramento que já existe no nexus" (a Performance › Tempo real
   trecho** (`energiaDaSerie`: a curva GRAVADA de 5 em 5 min, cada ponto vale 5 min, nunca a ponta de 3 s), no dia inteiro
   ou no trecho do zoom; num dia que passou, só a energia e sem a cor do estado de agora. Com a nominal de todos, a energia
   vira kWh por kW. Nas barras, as curvas de cada inversor não são desenhadas (a grade está escondida).
+- **Os inversores por SKID na janela da usina** (11/12/2026, o dono com o Castelo do Piauí aberto: *"A divisão por skid
+  ficou mal organizada. Precisa deixar bem separado dentro do unico card"*). O cartão que junta vários coletores (Demerval
+  Lobão, Macaíba e Castelo do Piauí da GreenYellow, Rodrigues 1, Parelhas, Rio do Peixe, Ipixuna 2C, União) manda `parte`
+  em cada inversor ("SKID 1"), e o nome já sai "SKID 1 · INV01"; a janela ordenava só pelo estado e pelo número, e o
+  INV01 do SKID 2 caía ao lado do INV01 do SKID 1. Com duas partes ou mais (`gruposPorParte`), "Cada inversor" abre um
+  bloco por SKID, na ordem natural, com título e resumo ao vivo (`resumoDaParte`: quantos, quantos gerando, o kW somado), e
+  o cartão do inversor diz só "INV01" (`nomeNoBloco`; o detalhe, a tabela e as barras seguem com o nome inteiro). Dentro do
+  bloco vale a ordem de sempre. Com uma parte só, ou nenhuma, nada muda. ⚠ Junto: a ordem do estado usava `ORDEM[v] || 9`,
+  e o DESLIGADO (0) ia para o fim; hoje é `posicaoDoEstado`, e o desligado vem primeiro, como o `ORDEM` manda.
 - **O número de série do inversor** (26/11/2026, pedido do dono): o coletor 2026.11.26.1 lê o serial do equipamento, e a
   Ronda COS o manda em `numero_serie` em cada inversor de `/geracao/scada` (a chave nem vem quando não há; em 26/11 só o
   BER01 e o RCS estavam na versão nova). O servidor do Nexus repassa o cartão como veio. A janela escreve "S/N <serial>"

@@ -562,6 +562,42 @@
   }
   // A energia de um inversor num trecho do dia, pela curva GRAVADA (de 5 em 5 min: cada ponto vale 5 min daquele kW).
   // Só a gravada: a ponta ao vivo, de 3 em 3 s, contaria o mesmo trecho várias vezes. `null` = nenhum ponto no trecho.
+  // OS INVERSORES POR SKID (11/12/2026). O dono, com a janela do Castelo do Piauí aberta (dois SmartLoggers, um cartão): "A
+  // divisão por skid ficou mal organizada. Precisa deixar bem separado dentro do unico card". A Ronda COS manda a parte de
+  // cada inversor (`parte`: "SKID 1") no cartão que junta vários coletores, e o nome já sai "SKID 1 · INV01"; a tela
+  // ordenava só pelo estado e pelo número, e o INV01 do SKID 2 caía ao lado do INV01 do SKID 1. Com DUAS partes ou mais a
+  // janela abre um bloco por parte, na ordem natural ("SKID 2" antes de "SKID 10"), e dentro de cada bloco vale a ordem de
+  // sempre (o que está parado primeiro, depois o número). Com uma parte só, ou nenhuma, nada muda.
+  // ⚠ a posição do estado é `!= null`, nunca `|| 9`: DESLIGADO vale 0, e `0 || 9` o mandava para o FIM da janela — o
+  // contrário do ORDEM, que põe o desligado primeiro (achado pelo teste dos blocos por SKID, 11/12/2026)
+  function posicaoDoEstado(v) { return ORDEM[v] != null ? ORDEM[v] : 9; }
+  function ordemDoInversor(a, b) { return posicaoDoEstado(a.veredito) - posicaoDoEstado(b.veredito) || a.modbus_id - b.modbus_id; }
+  function parteDe(i) { return i && i.parte != null ? String(i.parte).trim() : ""; }
+  function compararPartes(a, b) { return String(a).localeCompare(String(b), "pt-BR", { numeric: true, sensitivity: "base" }); }
+  function gruposPorParte(invs) {
+    var lista = (invs || []).slice(), nomes = [];
+    lista.forEach(function (i) { var p = parteDe(i); if (p && nomes.indexOf(p) < 0) { nomes.push(p); } });
+    if (nomes.length < 2) { return [{ parte: null, inversores: lista.sort(ordemDoInversor) }]; }
+    nomes.sort(compararPartes);
+    var grupos = nomes.map(function (p) { return { parte: p, inversores: lista.filter(function (i) { return parteDe(i) === p; }).sort(ordemDoInversor) }; });
+    var sem = lista.filter(function (i) { return !parteDe(i); });
+    if (sem.length) { grupos.push({ parte: "", inversores: sem.sort(ordemDoInversor) }); }   // não some: fica num bloco à parte
+    return grupos;
+  }
+  // dentro do bloco do SKID o prefixo repetiria o título: o cartão diz "INV01" (o detalhe, a tabela e as barras seguem com o nome inteiro)
+  function nomeNoBloco(nome, parte) {
+    var pre = parte ? parte + " · " : "";
+    return pre && String(nome).indexOf(pre) === 0 ? String(nome).slice(pre.length) : String(nome);
+  }
+  // o resumo ao lado do título do bloco: quantos, quantos gerando e o kW somado do que tem medida
+  function resumoDaParte(invs) {
+    var total = (invs || []).length, gerando = 0, soma = 0, comMedida = 0;
+    (invs || []).forEach(function (i) {
+      if (i.veredito === "GERANDO") { gerando++; }
+      var p = num(i.pac); if (p != null) { soma += p; comMedida++; }
+    });
+    return total + (total === 1 ? " inversor" : " inversores") + " · " + gerando + " gerando" + (comMedida ? " · " + kw(soma) + " agora" : "");
+  }
   function energiaDaSerie(pts, de, ate) {
     var e = null;
     (pts || []).forEach(function (p) {
@@ -653,7 +689,7 @@
     ehDoSunop: ehDoSunop, ehDoSolaredge: ehDoSolaredge, ehDePortal: ehDePortal, nomeDoPortal: nomeDoPortal,
     portalDoCartao: portalDoCartao, caminhoDoVivo: caminhoDoVivo, barrasDaUsina: barrasDaUsina, resumoDasBarras: resumoDasBarras, medianaDe: medianaDe,
     energiaDaSerie: energiaDaSerie, valorDaBarra: valorDaBarra, textoDaMediana: textoDaMediana, kwh: kwh,
-    serialDoInversor: serialDoInversor, textoDoSerial: textoDoSerial,
+    serialDoInversor: serialDoInversor, textoDoSerial: textoDoSerial, gruposPorParte: gruposPorParte, posicaoDoEstado: posicaoDoEstado, nomeNoBloco: nomeNoBloco, resumoDaParte: resumoDaParte,
     serieComForma: serieComForma, textoDoColetor: textoDoColetor, textoDaBusca: textoDaBusca, textoDoResultado: textoDoResultado,
     textoDoHistorico: textoDoHistorico,
     vistaGuardada: vistaGuardada, guardarVista: guardarVista, CHAVE_DA_VISTA: CHAVE_DA_VISTA };
@@ -1515,7 +1551,9 @@
     return p;
   }
   function ordenados(c) {
-    return (c.inversores || []).slice().sort(function (a, b) { return (ORDEM[a.veredito] || 9) - (ORDEM[b.veredito] || 9) || a.modbus_id - b.modbus_id; });
+    var out = [];
+    gruposPorParte(c.inversores).forEach(function (g) { out = out.concat(g.inversores); });
+    return out;
   }
   function nomeDoInversor(i) { return i.nome || ("Inversor " + i.modbus_id); }
   // O NÚMERO DE SÉRIE (26/11/2026, pedido do dono): o coletor 2026.11.26.1 lê o serial do próprio equipamento, e a Ronda
@@ -1796,17 +1834,36 @@
     sel.appendChild(partes.selMetrica);
     bi.appendChild(sel);
     partes.barras = document.createElement("div"); partes.barras.className = "cos-inv-barras"; partes.barras.hidden = true; bi.appendChild(partes.barras);
-    var grade = document.createElement("div"); grade.className = "cos-inv-grade"; bi.appendChild(grade); frag.appendChild(bi);
-    partes.grade = grade;
+    // com dois SKIDs ou mais, um bloco por SKID (título, resumo e a grade dele) dentro de um invólucro que a vista de
+    // barras esconde inteiro; com um só, a grade de sempre
+    var grupos = gruposPorParte(c.inversores), porParte = grupos.length > 1;
+    var grade = document.createElement("div"); grade.className = porParte ? "cos-inv-por-parte" : "cos-inv-grade"; bi.appendChild(grade); frag.appendChild(bi);
+    partes.grade = grade; partes.blocosParte = [];
+    var gradeDe = {};
+    grupos.forEach(function (g) {
+      if (!porParte) { g.inversores.forEach(function (i) { gradeDe[i.id] = grade; }); return; }
+      var sec = document.createElement("section"); sec.className = "cos-inv-parte";
+      sec.setAttribute("aria-label", g.parte || "Sem SKID declarado");
+      var cabP = document.createElement("div"); cabP.className = "cos-inv-parte-cab";
+      var hp = document.createElement("h4"); hp.textContent = g.parte || "Sem SKID declarado"; cabP.appendChild(hp);
+      var dp = document.createElement("span"); dp.className = "d"; cabP.appendChild(dp);
+      sec.appendChild(cabP);
+      var gp = document.createElement("div"); gp.className = "cos-inv-grade"; sec.appendChild(gp);
+      grade.appendChild(sec);
+      partes.blocosParte.push({ ids: g.inversores.map(function (i) { return i.id; }), resumo: dp });
+      g.inversores.forEach(function (i) { gradeDe[i.id] = gp; });
+    });
+    var parteDoId = {};
+    grupos.forEach(function (g) { g.inversores.forEach(function (i) { parteDoId[i.id] = porParte ? g.parte : null; }); });
     ordenados(c).forEach(function (i) {
-      var p = {}, id = i.id, nome = nomeDoInversor(i);
+      var p = {}, id = i.id, nome = nomeDoInversor(i), nomeCurto = nomeNoBloco(nome, parteDoId[id]);
       p.art = document.createElement("article");
       var cab = document.createElement("div"); cab.className = "cos-inv-i-cab";
       if (detEl) {
         // 13/11/2026: o inversor abre o detalhe dele. O botão é o nome (o teclado chega nele); o mouse abre pelo cartão todo
         p.abrir = document.createElement("button"); p.abrir.type = "button"; p.abrir.className = "cos-inv-i-abrir";
         p.abrir.setAttribute("aria-label", "Abrir o detalhe do " + nome + ": a curva e as entradas");
-        var nb = document.createElement("b"); nb.textContent = nome; p.abrir.appendChild(nb);
+        var nb = document.createElement("b"); nb.textContent = nomeCurto; p.abrir.appendChild(nb);
         if (textoDoSerial(i)) { var snb = document.createElement("small"); snb.className = "cos-inv-sn"; snb.textContent = textoDoSerial(i); p.abrir.appendChild(snb); }
         if (textoDoColetor(i)) { var clb = document.createElement("small"); clb.className = "cos-inv-sn"; clb.textContent = textoDoColetor(i); p.abrir.appendChild(clb); }
         var seta = document.createElement("span"); seta.setAttribute("aria-hidden", "true"); seta.textContent = "›"; p.abrir.appendChild(seta);
@@ -1824,7 +1881,7 @@
         p.art.addEventListener("pointerenter", preCarregarHist);
         p.art.addEventListener("focusin", preCarregarHist);
       } else {
-        var b = document.createElement("b"); b.textContent = nome;
+        var b = document.createElement("b"); b.textContent = nomeCurto;
         var nomeEl = document.createElement("span"); nomeEl.className = "cos-inv-i-nome"; nomeEl.appendChild(b); cab.appendChild(nomeEl);
         if (textoDoSerial(i)) { var sn = document.createElement("small"); sn.className = "cos-inv-sn"; sn.textContent = textoDoSerial(i); nomeEl.appendChild(sn); }
         if (textoDoColetor(i)) { var cl = document.createElement("small"); cl.className = "cos-inv-sn"; cl.textContent = textoDoColetor(i); nomeEl.appendChild(cl); }
@@ -1833,7 +1890,7 @@
       p.art.appendChild(cab);
       p.estado = document.createElement("div"); p.estado.className = "cos-inv-estado"; p.art.appendChild(p.estado);
       p.graf = document.createElement("div"); p.graf.className = "cos-inv-graf"; p.art.appendChild(p.graf);
-      grade.appendChild(p.art);
+      gradeDe[i.id].appendChild(p.art);
       partes.invs[i.id] = p;
     });
     if (c.reles && c.reles.length) {
@@ -1954,15 +2011,22 @@
     escrever(partes.resumo, "textContent", (c.inversores_online != null ? c.inversores_online : "—") + " de " + c.inversores_total + " inversores respondendo · " + (c.situacao ? c.situacao.texto : ""));
     var conta = {}, chips = [];
     (c.inversores || []).forEach(function (i) { conta[i.veredito] = (conta[i.veredito] || 0) + 1; });
-    Object.keys(conta).sort(function (a, b) { return (ORDEM[a] || 9) - (ORDEM[b] || 9); }).forEach(function (v) { chips.push(v + conta[v]); });
+    Object.keys(conta).sort(function (a, b) { return posicaoDoEstado(a) - posicaoDoEstado(b); }).forEach(function (v) { chips.push(v + conta[v]); });
     if (partes.estados._sig !== chips.join()) {
       partes.estados._sig = chips.join(); partes.estados.textContent = "";
-      Object.keys(conta).sort(function (a, b) { return (ORDEM[a] || 9) - (ORDEM[b] || 9); }).forEach(function (v) {
+      Object.keys(conta).sort(function (a, b) { return posicaoDoEstado(a) - posicaoDoEstado(b); }).forEach(function (v) {
         var e = ESTADO[v] || { rotulo: v, tom: "neutro" };
         partes.estados.appendChild(pilula(gerando || !e.grupo ? e.tom : "neutro", conta[v] + " " + e.rotulo.toLowerCase()));
       });
     }
     var invs = ordenados(c);
+    if (partes.blocosParte && partes.blocosParte.length) {
+      var porIdInv = {};
+      invs.forEach(function (i) { porIdInv[i.id] = i; });
+      partes.blocosParte.forEach(function (bp) {
+        escrever(bp.resumo, "textContent", resumoDaParte(bp.ids.map(function (id) { return porIdInv[id]; }).filter(Boolean)));
+      });
+    }
     // a escala comum dos inversores, pelo que se vê no trecho do zoom (o de agora entra só se agora está à vista)
     var eInv = escalaDe(invs.map(function (i) { return porId[i.id] || []; }), 2, hoje && agoraVisivel() ? invs.map(function (i) { return i.pac; }) : []);
     escrever(partes.tituloU, "textContent", "A usina " + quando);
