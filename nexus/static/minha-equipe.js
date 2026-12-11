@@ -3,9 +3,11 @@
 
    - os filtros de equipe (Levi, 30/11/2026: "a pessoa pode filtrar por equipe") e de usina (Levi, 01/12/2026: "eu quero
      um filtro para a usina, com a lista no estilo grid"): a lista digitável do Nexus (lista-sugestoes.js,
-     data-lista="me-equipes" e "me-usinas"), "Todas as ..." primeiro; escolher aplica na hora (a página volta com o
-     filtro, as horas e os blocos refeitos). O que se digita e confirma com Enter vale pela lista: a igual (sem acento e
-     sem caixa) ou a 1ª que começa com o texto; nenhuma, o aviso ao lado do campo;
+     data-lista="me-equipes" e "me-usinas"), "Todas as ..." primeiro. O que se digita e confirma com Enter vale pela
+     lista: a igual (sem acento e sem caixa) ou a 1ª que começa com o texto; nenhuma, o aviso ao lado do campo. Desde
+     11/12/2026 (Levi: "Os filtros recarregam a página ao invés de só mostrar os dados filtrados, corrija!") escolher, a
+     busca a cada letra e o Aplicar filtram AQUI, sem recarregar: a página leva todos os dados do responsável, a regra é
+     a do servidor (minha-equipe-filtro.js), os números saem do que ficou à vista e a URL acompanha (replaceState);
    - a marca do técnico (Levi: "clicando ali no onde a equipe está agora [...] vai marcar as OS desse lugar na programação
      semanal"): na usina, as OS daquela usina (data-usina-id); fora de usina (em deslocamento, parado, sem sinal), as OS
      dele (data-tec-id). Clicar de novo desmarca; Enter e espaço também;
@@ -53,28 +55,350 @@
     clearTimeout(avisoT); avisoT = setTimeout(function () { a.hidden = true; }, 4000);
   }
 
-  // ── os filtros de equipe e de usina (o mesmo comportamento nos dois) ─────────────────────────────────────────
+  // ── os filtros de equipe, de usina e a busca: no navegador, sem recarregar (11/12/2026) ──────────────────────────
+  // Levi, 11/12/2026: "Em visão do responsável > Equipe: Os filtros recarregam a página ao invés de só mostrar os dados
+  // filtrados, corrija!". A página leva TODOS os dados do responsável e cada parte filtrável diz o que o filtro precisa
+  // (`data-me-f` com data-equipe, data-usina-id, data-busca, data-h). Escolher a equipe ou a usina, digitar na busca ou
+  // dar o Aplicar esconde e mostra ali mesmo, em todas as partes (o kanban com as anotações, o "Não couberam", os blocos
+  // e a tabela do Fora; a coluna dos técnicos não filtra, como sempre), refaz os números do que ficou à vista, troca a
+  // URL (`history.replaceState`: recarregar ou mandar o link abre com o mesmo filtro, o servidor segue lendo o endereço)
+  // e os links e formulários que levam o filtro. A regra é a do servidor (minha-equipe-filtro.js). Sem este arquivo, o
+  // formulário vai ao servidor como antes (GET).
+  var F = window.MinhaEquipeFiltro;
+  function lerJson(id) {
+    try { return JSON.parse((document.getElementById(id) || {}).textContent || 'null'); } catch (e) { return null; }
+  }
   function semAcento(s) {
     return window.ListaSugestoes ? window.ListaSugestoes.sem(s)
       : String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
   }
-  function filtroDigitavel(f) {
-    var campo = document.getElementById(f.campo), msg = raiz.querySelector(f.msg), opcoes = [];
-    if (!campo) return;
-    try { opcoes = JSON.parse((document.getElementById(f.lista) || {}).textContent || '[]') || []; } catch (e) { opcoes = []; }
+  // a régua do servidor para o nome da equipe e da usina pedidas (`_sem_acento` e `_chave_usina`: NFD, só o ASCII, sem
+  // caixa, espaços juntados)
+  function chaveNome(s) {
+    return String(s == null ? '' : s).normalize('NFD').replace(/[^\x00-\x7f]/g, '').toLowerCase()
+      .replace(/[\t\n\v\f\r \x1c-\x1f]+/g, ' ').trim();
+  }
+  function pl(n, um, varios) { return n + ' ' + (n === 1 ? um : varios); }
+  // só escreve o que mudou: o mesmo texto escrito de novo já obriga o navegador a refazer o leiaute
+  function mostrar(no, sim) { if (no && no.hidden === !!sim) no.hidden = !sim; }
+  function texto(no, s) { if (no && no.textContent !== s) no.textContent = s; }
+  function attr(no, nome, v) { if (no && no.getAttribute(nome) !== v) no.setAttribute(nome, v); }
+
+  var TODAS_EQ = 'Todas as equipes', TODAS_US = 'Todas as usinas';
+  var cfg = lerJson('me-filtro') || {};
+  var EQUIPES = (lerJson('me-equipes') || []).filter(function (e) { return e !== TODAS_EQ; });
+  var USINAS = cfg.usinas || [];                       // [[nome, id]], na ordem do cadastro dele
+  var TETO = cfg.teto || 40, TETO_PEND = cfg.teto_pend || 150;
+  var estado = {equipes: (cfg.equipes || []).slice(), usina: cfg.usina || '',
+                usinaId: cfg.usina_id == null ? null : cfg.usina_id, q: cfg.q || '', todos: !!cfg.todos, pend: !!cfg.pend};
+
+  // as partes filtráveis, lidas uma vez (o atributo não muda; só o `hidden`)
+  var els = [].map.call(raiz.querySelectorAll('[data-me-f]'), function (n) {
+    var eq = n.getAttribute('data-equipe');
+    return {n: n, tipo: n.getAttribute('data-me-f'), eq: eq ? eq.split('|') : [], us: n.getAttribute('data-usina-id'),
+            busca: n.hasAttribute('data-busca') ? n.getAttribute('data-busca') : null,
+            h: +n.getAttribute('data-h') || 0, nova: n.hasAttribute('data-nova'), ok: true};
+  });
+  function doTipo(t) { return els.filter(function (r) { return r.tipo === t; }); }
+  var colunas = [].map.call(raiz.querySelectorAll('.me-kanban .q-col[data-dia]'), function (col) {
+    var novas = col.querySelector('.q-col-novas');
+    return {col: col, cartoes: els.filter(function (r) { return r.tipo === 'cartao' && r.n.closest('.q-col') === col; }),
+            num: col.querySelector('.q-col-n b'), un: col.querySelector('.q-col-un'), h: col.querySelector('.q-col-h'),
+            novas: novas, novasN: novas && novas.querySelector('b'), carga: col.querySelector('.q-carga'),
+            barra: col.querySelector('.q-carga i'), vazio: col.querySelector('[data-me-col-vazio]'),
+            mais: col.querySelector('[data-me-mais]')};
+  });
+  var NOTAS = doTipo('nota'), PENDS = doTipo('pend'), CARTOES = doTipo('cartao');
+  var SEM_DIA = (cfg.sem_dia || []).map(function (x) { return {eq: x[0] || [], us: x[1], busca: x[2]}; });
+  function bloco(sel, tipo, um, varios, lista) {
+    var sec = raiz.querySelector(sel);
+    if (!sec) return null;
+    var num = sec.querySelector('header .me-n b.gc-num');
+    return {sec: sec, itens: doTipo(tipo), num: num, un: num && num.parentNode.querySelector('.me-n-un'), um: um,
+            varios: varios, lista: sec.querySelector(lista), vazio: sec.querySelector('[data-me-vazio]')};
+  }
+  var BLOCOS = [bloco('[aria-labelledby="me-b-pausadas"]', 'pausada', 'OS', 'OS', 'ul.me-lista'),
+                bloco('[aria-labelledby="me-b-atrasadas"]', 'atrasada', 'tarefa', 'tarefas', 'ul.me-lista'),
+                bloco('.me-fora', 'fora', 'tarefa', 'tarefas', 'table.me-fora-tab')].filter(Boolean);
+
+  // o filtro de tipo do Backlog (rodada 4; Levi, 01/12/2026: "E ficar mostrando sem essas administrativas e zeladoria
+  // [...] se ele quiser ver, ele vai lá e filtra"): ao abrir vale "Sem administrativa e zeladoria" (o `data-padrao` do
+  // campo); a escolha na lista ou o Enter esconde e mostra ali mesmo. Soma com o filtro da página: a OS fica à vista se
+  // passa nos dois, e o número do cabeçalho conta essas. Sem este arquivo, o bloco mostra todas
+  var BK = (function () {
+    var sec = raiz.querySelector('[data-me-backlog]'), campo = document.getElementById('me-tipo');
+    if (!sec) return null;
+    var num = sec.querySelector('[data-me-bk-n]');
+    return {sec: sec, campo: campo, itens: doTipo('backlog'), num: num, un: num && num.parentNode.querySelector('.me-n-un'),
+            lista: sec.querySelector('ul.me-lista'), tipoCampo: sec.querySelector('.me-bk-tipo'),
+            msg: sec.querySelector('[data-me-tipo-msg]'), vazioTipo: sec.querySelector('[data-me-bk-vazio]'),
+            vazio: sec.querySelector('[data-me-vazio]'),
+            PADRAO: (campo && campo.getAttribute('data-padrao')) || 'Sem administrativa e zeladoria',
+            TODOS: 'Todos os tipos', escolha: ''};
+  })();
+  function backlogPintar() {
+    if (!BK || !BK.itens.length) return;
+    var esc = BK.escolha, alvo = semAcento(esc), daPagina = 0, n = 0;
+    BK.itens.forEach(function (r) {
+      var li = r.n, doTipo_ = esc === BK.TODOS ? true : esc === BK.PADRAO ? !li.hasAttribute('data-me-adm')
+        : semAcento(li.getAttribute('data-tipo')) === alvo;
+      if (r.ok) daPagina++;
+      var ver = r.ok && doTipo_;
+      mostrar(li, ver);
+      if (ver) n++;
+    });
+    texto(BK.num, String(n));
+    texto(BK.un, 'OS');
+    mostrar(BK.tipoCampo, daPagina > 0);
+    mostrar(BK.lista, n > 0);
+    mostrar(BK.vazio, daPagina === 0);                 // nenhuma das usinas e da equipe escolhidas: a frase do servidor
+    if (BK.vazioTipo) {
+      mostrar(BK.vazioTipo, daPagina > 0 && n === 0);
+      texto(BK.vazioTipo, esc === BK.PADRAO ? 'Só administrativa e zeladoria no Backlog: escolha "Todos os tipos"'
+        + ' para ver as ' + daPagina + ' OS.' : 'Nenhuma OS desse tipo no Backlog.');
+    }
+  }
+  if (BK && BK.campo) (function () {
+    var opcoes = lerJson('me-tipos') || [];
     function resolver(texto) {
       var t = semAcento(texto);
-      if (!t) return f.todas;
+      if (!t) return BK.TODOS;
       for (var i = 0; i < opcoes.length; i++) if (semAcento(opcoes[i]) === t) return opcoes[i];
       var achadas = window.ListaSugestoes ? window.ListaSugestoes.filtrar(opcoes, texto) : [];
       return achadas.length ? achadas[0] : null;
     }
-    function aplicar(valor) {
-      var u = new URL(location.href);
-      // o filtro novo e a mesma semana; o aviso do Gravar e o "mostrar todas" eram da página de antes
-      [f.param, 'feito', 'n', 'commit', 'ok', 'erro', 'todos', 'pend'].forEach(function (k) { u.searchParams.delete(k); });
-      if (valor && valor !== f.todas) u.searchParams.set(f.param, valor);
-      if (u.href !== location.href) location.assign(u.href);
+    function escolher(v) { BK.campo.value = v; BK.escolha = v; backlogPintar(); }
+    // a escolha na lista chega como `input` sem `inputType` (o lista-sugestoes.js manda o evento); o que se digita só
+    // filtra a lista, e o Enter vale pela lista (a igual sem acento e sem caixa, ou a 1ª que começa com o texto)
+    BK.campo.addEventListener('input', function (ev) {
+      if (BK.msg) BK.msg.textContent = '';
+      if (ev.inputType) return;
+      var v = resolver(BK.campo.value);
+      if (v) escolher(v);
+    });
+    BK.campo.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' || ev.defaultPrevented) return;
+      ev.preventDefault();
+      var v = resolver(BK.campo.value);
+      if (v) escolher(v);
+      else if (BK.msg) BK.msg.textContent = 'Nenhum tipo com esse nome no Backlog.';
+    });
+    BK.campo.value = BK.escolha = BK.PADRAO;
+  })();
+
+  var form = raiz.querySelector('[data-me-filtros]'), campoEq = document.getElementById('me-eq'),
+      campoUs = document.getElementById('me-us'), busca = raiz.querySelector('.me-busca'),
+      msgEq = raiz.querySelector('[data-me-eq-msg]'), msgUs = raiz.querySelector('[data-me-us-msg]'),
+      painel = raiz.querySelector('[data-me-fs]'), kanban = raiz.querySelector('.me-kanban'),
+      topo = raiz.querySelector('.me-topo'), etq = raiz.querySelector('[data-me-etiquetas]');
+  function usinaIdDe(nome) {
+    var t = chaveNome(nome);
+    for (var i = 0; i < USINAS.length; i++) if (chaveNome(USINAS[i][0]) === t) return USINAS[i][1];
+    return null;
+  }
+  // o endereço desta página com o filtro de agora (`sem`: o filtro que o × da etiqueta tira; `todos`: o "mostrar todas",
+  // que por padrão é o de agora; o × e o Limpar o tiram, como o `me_barra` do servidor)
+  function urlDaPagina(op) {
+    op = op || {};
+    var u = new URL(location.href), eqs = op.sem === 'equipe' || op.sem === 'ambos' ? [] : estado.equipes;
+    var us = op.sem === 'usina' || op.sem === 'ambos' ? '' : estado.usina, q = String(estado.q || '').trim();
+    var todos = op.todos === undefined ? estado.todos : op.todos;
+    ['equipe', 'usina', 'q', 'todos', 'pend', 'feito', 'n', 'commit', 'ok', 'erro'].forEach(function (k) { u.searchParams.delete(k); });
+    if (eqs.length) u.searchParams.set('equipe', eqs.slice().sort().join('|'));
+    if (us) u.searchParams.set('usina', us);
+    if (q) u.searchParams.set('q', q);
+    if (todos) u.searchParams.set('todos', '1');
+    return u.pathname + u.search + u.hash;
+  }
+  // o endereço do Quadro vem do servidor (`cfg.quadro`, já com a raiz do Nexus); sem ele, o link fica como veio
+  function urlQuadro() {
+    var eqs = estado.equipes.length ? estado.equipes.slice().sort() : EQUIPES, sp = new URLSearchParams();
+    eqs.forEach(function (e) { sp.append('equipe', e); });
+    var base = cfg.quadro;
+    return base + (eqs.length ? (/[?&]$/.test(base) ? '' : base.indexOf('?') >= 0 ? '&' : '?') + sp.toString() : '');
+  }
+  // o campo escondido de um formulário: escreve, cria ou tira (vazio)
+  function oculto(f, nome, valor) {
+    var c = f.querySelector('input[type="hidden"][name="' + nome + '"]');
+    if (!valor) { if (c) c.remove(); return; }
+    if (!c) { c = document.createElement('input'); c.type = 'hidden'; c.name = nome; f.appendChild(c); }
+    c.value = valor;
+  }
+  function linksEVoltas() {
+    var eq = estado.equipes.slice().sort().join('|'), q = String(estado.q || '').trim();
+    document.querySelectorAll('form[data-me-volta]').forEach(function (f) {
+      oculto(f, 'v_equipe', eq); oculto(f, 'v_usina', estado.usina); oculto(f, 'v_q', q);
+    });
+    var fila = document.querySelector('#q-fila form.q-fila-form');      // o Gravar volta com a equipe e a busca
+    if (fila) { oculto(fila, 'f_equipe', eq); oculto(fila, 'f_q', q); }
+    if (cfg.quadro) raiz.querySelectorAll('[data-me-quadro]').forEach(function (a) {
+      attr(a, 'href', urlQuadro());
+      attr(a, 'title', 'O Quadro da semana do PCM com as equipes ' + (estado.equipes.length ? 'escolhidas' : 'dele'));
+    });
+    if (cfg.quadro) raiz.querySelectorAll('[data-me-quadro-pend]').forEach(function (a) { attr(a, 'href', urlQuadro() + '&pend=1#pendentes'); });
+    raiz.querySelectorAll('[data-me-mais]').forEach(function (a) { attr(a, 'href', urlDaPagina({todos: true})); });
+    attr(raiz.querySelector('[data-me-limpar]'), 'href', urlDaPagina({sem: 'ambos', todos: false}));
+  }
+  function etiquetas() {
+    var nf = (estado.equipes.length ? 1 : 0) + (estado.usina ? 1 : 0);
+    if (etq) {
+      mostrar(etq, nf > 0);
+      [['equipe', estado.equipes.slice().sort().join(', ')], ['usina', estado.usina]].forEach(function (x) {
+        var chip = etq.querySelector('[data-me-chip="' + x[0] + '"]');
+        if (!chip) return;
+        mostrar(chip, !!x[1]);
+        texto(chip.querySelector('.fo-chip-v'), x[1]);
+        attr(chip.querySelector('.fo-chip-x'), 'href', urlDaPagina({sem: x[0], todos: false}));
+      });
+    }
+    var sum = painel && painel.querySelector('summary');
+    if (sum) {
+      var badge = sum.querySelector('.fo-badge');
+      if (nf && !badge) { badge = document.createElement('span'); badge.className = 'fo-badge'; sum.appendChild(badge); }
+      if (badge) { if (nf) texto(badge, String(nf)); else badge.remove(); }
+      attr(sum, 'aria-label', 'Filtros: equipe e usina' + (nf ? ' (' + nf + ' aplicado' + (nf > 1 ? 's' : '') + ')' : ''));
+    }
+    attr(kanban, 'aria-label', 'A semana das usinas ' + (estado.equipes.length
+      ? 'da equipe ' + estado.equipes.slice().sort().join('|') : 'do responsável'));
+  }
+  // a linha acima da semana: "N de M tarefas" só quando a busca ou a usina estreitam a semana (M: com a equipe, sem a
+  // busca e sem a usina), como o servidor a escreve
+  function linhaDeQuantas(f) {
+    if (!topo || !colunas.length) return;
+    var fEq = {eq: f.eq, us: null, q: ''}, n = 0, de = 0;
+    CARTOES.forEach(function (r) { if (r.ok) n++; if (F.passa(r, fEq)) de++; });
+    SEM_DIA.forEach(function (r) { if (F.passa(r, f)) n++; if (F.passa(r, fEq)) de++; });
+    var p = topo.querySelector('.me-conta'), vale = !!(f.q || f.us !== null) && n !== de;
+    if (!vale) { mostrar(p, false); return; }
+    if (!p) { p = document.createElement('p'); p.className = 'pcm-conta q-conta me-conta'; topo.appendChild(p); }
+    var b = document.createElement('b');
+    b.className = 'gc-num'; b.textContent = String(n);
+    p.textContent = '';
+    p.appendChild(b);
+    p.appendChild(document.createTextNode(' de ' + pl(de, 'tarefa', 'tarefas') + (estado.usina ? ' na ' + estado.usina : '')
+      + (String(estado.q || '').trim() ? ' com a busca "' + String(estado.q).trim() + '"' : '')));
+    mostrar(p, true);
+  }
+
+  function aplicar(trocarUrl) {
+    if (!F) return;
+    var f = cfg.so_usina ? F.filtro([], estado.usinaId, '') : F.filtro(estado.equipes, estado.usinaId, estado.q);
+    els.forEach(function (r) { r.ok = F.passa(r, f); });
+    // o kanban: o teto de cartões por dia vale sobre o que passa ("+N não exibidas"), e os números saem do que passa.
+    // Os cartões que voltam à vista entram em duas vezes: os primeiros de cada dia (os que a coluna mostra sem rolar)
+    // já, e o resto logo depois do quadro seguinte (`aos_poucos`). Medido no Edge sem janela com 304 cartões: mostrar de
+    // volta 200 de uma vez custava ~75 ms de estilo, leiaute e pintura antes de a tela mudar; a coluna só mostra 4
+    var mx = 0, depois = [];
+    colunas.forEach(function (c) {
+      var n = 0, hs = [], novas = 0, vistos = 0;
+      c.cartoes.forEach(function (r) {
+        if (r.ok) { n++; hs.push(r.h); if (r.nova) novas++; }
+        var quer = r.ok && (estado.todos || n <= TETO);
+        if (quer) vistos++;
+        aos_poucos(r.n, quer, vistos, depois);
+      });
+      c.n = n; c.hs = hs; c.nNovas = novas;
+      if (n > mx) mx = n;
+    });
+    mx = mx || 1;
+    colunas.forEach(function (c) {
+      var n = c.n, pico = n === mx && n > 0, ocultos = estado.todos ? 0 : Math.max(0, n - TETO);
+      texto(c.num, String(n));
+      texto(c.un, n === 1 ? 'tarefa' : 'tarefas');
+      texto(c.h, F.horasDoDia(c.hs) + ' programadas');
+      if (c.novas && c.novasN) {
+        texto(c.novasN, String(c.nNovas));
+        var t = c.novasN.nextSibling, frase = ' ' + (c.nNovas === 1 ? 'tarefa criada' : 'tarefas criadas') + ' após o plano';
+        if (t && t.nodeType === 3 && t.nodeValue.replace(/\s+/g, ' ') !== frase) t.nodeValue = frase;
+        if (c.novas.classList.contains('q-zero') !== !c.nNovas) c.novas.classList.toggle('q-zero', !c.nNovas);
+      }
+      attr(c.carga, 'title', pl(n, 'tarefa', 'tarefas') + (pico ? ': o dia mais cheio' : ''));
+      if (c.barra) {
+        if (c.barra.classList.contains('q-pico') !== pico) c.barra.className = pico ? 'q-pico' : '';
+        var larg = F.arred1(100 * n / mx) + '%';
+        if (c.barra.style.width !== larg) c.barra.style.width = larg;
+      }
+      mostrar(c.vazio, n === 0);
+      if (c.mais) {
+        mostrar(c.mais, ocultos > 0);
+        if (ocultos) texto(c.mais, '+' + ocultos + (ocultos === 1 ? ' tarefa não exibida' : ' tarefas não exibidas') + ' · mostrar todas');
+      }
+    });
+    // as anotações seguem a usina e a equipe delas
+    NOTAS.forEach(function (r) { mostrar(r.n, r.ok); });
+    linhaDeQuantas(f);
+    // o "Não couberam na semana": o resumo do que passa; nenhuma, a faixa some; acima do teto, o "veja no Quadro"
+    var nc = raiz.querySelector('[data-me-nc]');
+    if (nc) {
+      var n = 0, us = {}, nus = 0, hs = [];
+      PENDS.forEach(function (r) {
+        if (r.ok) { n++; hs.push(r.h); if (!us[r.us]) { us[r.us] = true; nus++; } }
+        aos_poucos(r.n, r.ok, n, depois);
+      });
+      var mostradas = estado.pend || n <= TETO_PEND;
+      mostrar(nc, n > 0);
+      mostrar(nc.querySelector('.me-nc-rolo'), mostradas);
+      mostrar(nc.querySelector('[data-me-nc-muitas]'), !mostradas);
+      texto(nc.querySelector('[data-me-nc-resumo]'), pl(n, 'tarefa', 'tarefas') + ' de ' + pl(nus, 'usina', 'usinas') + ' · ' + F.horasDaFaixa(hs));
+    }
+    // os blocos e o Fora: a mesma frase de vazio de antes
+    BLOCOS.forEach(function (b) {
+      if (!b.itens.length) return;
+      var n = 0;
+      b.itens.forEach(function (r) { if (r.ok) n++; aos_poucos(r.n, r.ok, n, depois); });
+      texto(b.num, String(n));
+      texto(b.un, n === 1 ? b.um : b.varios);
+      mostrar(b.lista, n > 0);
+      mostrar(b.vazio, n === 0);
+    });
+    backlogPintar();
+    etiquetas();
+    linksEVoltas();
+    if (trocarUrl && window.history && history.replaceState) history.replaceState(history.state, '', urlDaPagina());
+    if (ativo) pintar(false);                 // a marca do técnico conta só os cartões à vista
+    revelar(depois);
+  }
+  // o que volta à vista nas listas que rolam por dentro (os dias do kanban, a faixa do "Não couberam", as OS pausadas,
+  // as Tarefas atrasadas, o Fora): os `JA` primeiros já, o resto depois do quadro seguinte. Esconder é sempre já
+  function aos_poucos(no, sim, ordem, depois) {
+    if (!sim) mostrar(no, false);
+    else if (ordem <= JA || !no.hidden) mostrar(no, true);
+    else depois.push(no);
+  }
+  // o resto, depois do quadro seguinte; um filtro novo antes disso refaz a conta (a vez velha não vale).
+  // `data-me-revelando` diz que ainda falta (a prova no navegador espera por ele)
+  var JA = 8, vez = 0;
+  function revelar(nos) {
+    var minha = ++vez;
+    if (!nos.length) { raiz.removeAttribute('data-me-revelando'); return; }
+    raiz.setAttribute('data-me-revelando', '');
+    requestAnimationFrame(function () {
+      setTimeout(function () {
+        if (minha !== vez) return;
+        nos.forEach(function (n) { mostrar(n, true); });
+        raiz.removeAttribute('data-me-revelando');
+        if (ativo) pintar(false);
+      }, 0);
+    });
+  }
+
+  // a equipe e a usina pela lista digitável: escolher aplica; o que se digita e confirma com Enter vale pela lista (a
+  // igual sem acento e sem caixa, ou a 1ª que começa com o texto); nenhuma, o aviso ao lado do campo
+  function filtroDigitavel(campo, msg, lista, todas, nenhuma, poe) {
+    if (!campo) return;
+    var opcoes = lerJson(lista) || [];
+    function resolver(texto) {
+      var t = semAcento(texto);
+      if (!t) return todas;
+      for (var i = 0; i < opcoes.length; i++) if (semAcento(opcoes[i]) === t) return opcoes[i];
+      var achadas = window.ListaSugestoes ? window.ListaSugestoes.filtrar(opcoes, texto) : [];
+      return achadas.length ? achadas[0] : null;
+    }
+    function escolher(v) {
+      poe(v === todas ? '' : v);
+      campo.value = v === todas ? '' : v;
+      estado.todos = false; estado.pend = false;      // o "mostrar todas" era do filtro de antes, como no servidor
+      aplicar(true);
     }
     // a escolha na lista chega como `input` sem `inputType` (o lista-sugestoes.js manda o evento); o que se digita, com
     // `inputType`, só filtra a lista
@@ -82,71 +406,84 @@
       if (msg) msg.textContent = '';
       if (ev.inputType) return;
       var v = resolver(campo.value);
-      if (v) aplicar(v);
+      if (v) escolher(v);
     });
     campo.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Enter' || ev.defaultPrevented) return;    // o Enter na opção marcada já é da lista
       ev.preventDefault();
       var v = resolver(campo.value);
-      if (v) aplicar(v);
-      else if (msg) msg.textContent = f.nenhuma;
+      if (v) escolher(v);
+      else if (msg) msg.textContent = nenhuma;
     });
   }
-  filtroDigitavel({campo: 'me-eq', lista: 'me-equipes', msg: '[data-me-eq-msg]', param: 'equipe',
-                   todas: 'Todas as equipes', nenhuma: 'Nenhuma equipe com esse nome nas usinas dele.'});
-  filtroDigitavel({campo: 'me-us', lista: 'me-usinas', msg: '[data-me-us-msg]', param: 'usina',
-                   todas: 'Todas as usinas', nenhuma: 'Nenhuma usina dele com esse nome.'});
-
-  // ── o filtro de tipo do Backlog (rodada 4) ─────────────────────────────────────────────────────────────────────
-  (function () {
-    var bloco = raiz.querySelector('[data-me-backlog]'), campo = document.getElementById('me-tipo');
-    if (!bloco || !campo) return;
-    var itens = [].slice.call(bloco.querySelectorAll('li[data-tipo]')), numero = bloco.querySelector('[data-me-bk-n]');
-    var unidade = numero && numero.parentNode.querySelector('.me-n-un'), msg = bloco.querySelector('[data-me-tipo-msg]');
-    var vazio = bloco.querySelector('[data-me-bk-vazio]'), opcoes = [];
-    var PADRAO = campo.getAttribute('data-padrao') || 'Sem administrativa e zeladoria', TODOS = 'Todos os tipos';
-    try { opcoes = JSON.parse((document.getElementById('me-tipos') || {}).textContent || '[]') || []; } catch (e) { opcoes = []; }
-    function resolver(texto) {
-      var t = semAcento(texto);
-      if (!t) return TODOS;
-      for (var i = 0; i < opcoes.length; i++) if (semAcento(opcoes[i]) === t) return opcoes[i];
-      var achadas = window.ListaSugestoes ? window.ListaSugestoes.filtrar(opcoes, texto) : [];
-      return achadas.length ? achadas[0] : null;
+  // o Aplicar do painel e o Enter na busca: o que está nos campos, pela régua do servidor (a equipe e a usina iguais às
+  // dele, sem acento e sem caixa; a que não é dele sai do filtro com o mesmo aviso que o servidor dá)
+  function doFormulario() {
+    var pedidas = String(campoEq ? campoEq.value : '').split('|').map(function (e) { return e.trim(); }).filter(Boolean)
+      .filter(function (e) { return chaveNome(e) !== chaveNome(TODAS_EQ); });
+    var boas = {}, fora = {};
+    pedidas.forEach(function (e) {
+      var achada = null;
+      for (var i = 0; i < EQUIPES.length && !achada; i++) if (chaveNome(EQUIPES[i]) === chaveNome(e)) achada = EQUIPES[i];
+      if (achada) boas[achada] = true; else fora[e.slice(0, 80)] = true;
+    });
+    estado.equipes = Object.keys(boas).sort();
+    var foraL = Object.keys(fora).sort(), avisoEq = '';
+    if (foraL.length) {
+      var quais = foraL.length === 1 ? 'A equipe ' + foraL[0] + ' não é'
+        : 'As equipes ' + foraL.slice(0, -1).join(', ') + ' e ' + foraL[foraL.length - 1] + ' não são';
+      var k = estado.equipes.length;
+      avisoEq = quais + ' das usinas deste responsável: ' + (!k ? 'a página mostra todas as equipes dele.'
+        : k === 1 ? 'vale só a outra escolhida.' : 'valem só as outras escolhidas.');
     }
-    function aplicar(escolha) {
-      campo.value = escolha;
-      var n = 0, alvo = semAcento(escolha);
-      itens.forEach(function (li) {
-        var ver = escolha === TODOS ? true : escolha === PADRAO ? !li.hasAttribute('data-me-adm')
-          : semAcento(li.getAttribute('data-tipo')) === alvo;
-        li.hidden = !ver;
-        if (ver) n++;
-      });
-      if (numero) numero.textContent = String(n);
-      if (unidade) unidade.textContent = 'OS';
-      if (vazio) {
-        vazio.hidden = n > 0;
-        vazio.textContent = escolha === PADRAO ? 'Só administrativa e zeladoria no Backlog: escolha "Todos os tipos" para ver as '
-          + itens.length + ' OS.' : 'Nenhuma OS desse tipo no Backlog.';
+    var txtUs = String(campoUs ? campoUs.value : ''), tUs = chaveNome(txtUs), avisoUs = '';
+    estado.usina = ''; estado.usinaId = null;
+    if (tUs && tUs !== chaveNome(TODAS_US)) {
+      var id = usinaIdDe(txtUs);
+      if (id !== null) {
+        for (var j = 0; j < USINAS.length; j++) if (USINAS[j][1] === id) { estado.usina = USINAS[j][0]; break; }
+        estado.usinaId = id;
+      } else {
+        avisoUs = 'A usina ' + txtUs.split(/\s+/).filter(Boolean).join(' ').slice(0, 80) + ' não é deste responsável: a página mostra todas.';
       }
     }
-    // a escolha na lista chega como `input` sem `inputType` (o lista-sugestoes.js manda o evento); o que se digita só
-    // filtra a lista, e o Enter vale pela lista (a igual sem acento e sem caixa, ou a 1ª que começa com o texto)
-    campo.addEventListener('input', function (ev) {
-      if (msg) msg.textContent = '';
-      if (ev.inputType) return;
-      var v = resolver(campo.value);
-      if (v) aplicar(v);
+    estado.q = busca ? busca.value : '';
+    if (campoEq) campoEq.value = estado.equipes.join('|');
+    if (campoUs) campoUs.value = estado.usina;
+    if (msgEq) msgEq.textContent = avisoEq;
+    if (msgUs) msgUs.textContent = avisoUs;
+    estado.todos = false; estado.pend = false;
+    aplicar(true);
+    if (painel && !avisoEq && !avisoUs) painel.open = false;    // como a página nova: o painel fecha, salvo o aviso
+  }
+
+  if (F) {
+    filtroDigitavel(campoEq, msgEq, 'me-equipes', TODAS_EQ, 'Nenhuma equipe com esse nome nas usinas dele.',
+                    function (v) { estado.equipes = v ? [v] : []; });
+    filtroDigitavel(campoUs, msgUs, 'me-usinas', TODAS_US, 'Nenhuma usina dele com esse nome.',
+                    function (v) { estado.usina = v; estado.usinaId = v ? usinaIdDe(v) : null; });
+    // a busca filtra a cada letra (o filtro leva poucos milissegundos: nada de esperar a pessoa parar de digitar)
+    if (busca) busca.addEventListener('input', function () {
+      estado.q = busca.value;
+      estado.todos = false; estado.pend = false;
+      aplicar(true);
     });
-    campo.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'Enter' || ev.defaultPrevented) return;
+    if (form) form.addEventListener('submit', function (ev) { ev.preventDefault(); doFormulario(); });
+    // o × de cada etiqueta e o Limpar do painel tiram o filtro ali mesmo (o Limpar tira a equipe e a usina; a busca fica)
+    raiz.addEventListener('click', function (ev) {
+      var a = ev.target.closest('[data-me-chip] .fo-chip-x, [data-me-limpar], [data-me-mais]');
+      if (!a || ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
       ev.preventDefault();
-      var v = resolver(campo.value);
-      if (v) aplicar(v);
-      else if (msg) msg.textContent = 'Nenhum tipo com esse nome no Backlog.';
+      if (a.hasAttribute('data-me-mais')) { estado.todos = true; aplicar(true); return; }
+      var qual = a.hasAttribute('data-me-limpar') ? 'ambos' : a.closest('[data-me-chip]').getAttribute('data-me-chip');
+      if (qual !== 'usina') { estado.equipes = []; if (campoEq) campoEq.value = ''; if (msgEq) msgEq.textContent = ''; }
+      if (qual !== 'equipe') { estado.usina = ''; estado.usinaId = null; if (campoUs) campoUs.value = ''; if (msgUs) msgUs.textContent = ''; }
+      estado.todos = false; estado.pend = false;
+      aplicar(true);
     });
-    aplicar(PADRAO);
-  })();
+  }
+  // ao abrir: o servidor já mandou a página com o filtro do endereço (a mesma regra); aqui vale o tipo padrão do Backlog
+  if (F) aplicar(false); else backlogPintar();
 
   // ── o menu das OS pausadas (rodada 4) ────────────────────────────────────────────────────────────────────────────
   var menuAberto = null;
@@ -197,7 +534,8 @@
     }
     var n = 0, primeiro = null;
     document.querySelectorAll('.q-cartao[data-cartao]').forEach(function (c) {
-      var sim = !!ativo && (ativo.usina ? c.getAttribute('data-usina-id') === ativo.usina
+      // o cartão escondido pelo filtro (11/12/2026) não conta nem se marca: "nenhuma OS" é da semana à vista
+      var sim = !!ativo && !c.hidden && (ativo.usina ? c.getAttribute('data-usina-id') === ativo.usina
         : c.getAttribute('data-tec-id') === ativo.tec);
       c.classList.toggle('q-cartao--marca', sim);
       if (sim) { n++; if (!primeiro) primeiro = c; }

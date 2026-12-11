@@ -26,7 +26,7 @@ from pathlib import Path
 import pytest
 from test_campo_minha_equipe_01_12 import motivos  # noqa: F401  (fixture)
 from test_campo_minha_equipe_30_11 import (ALTAIR, BRODOWSKI, CICLANO, CORACAO, ONDE, URL, _html,  # noqa: F401
-                                           _tarefa_gestao, pagina)
+                                           _tarefa_gestao, _visivel, pagina)
 from test_campo_responsaveis import _responsavel, banco, tela  # noqa: F401  (fixtures)
 from test_pcm_publicar import _no_setor, _pessoa
 
@@ -246,10 +246,11 @@ def test_tarefas_atrasadas_pela_regua_do_gestor_sem_backlog_e_sem_pausadas(gesta
 
 
 def test_tarefas_atrasadas_com_a_busca_e_a_equipe(gestao_com_atrasadas, logado):
-    bl = _bloco(_html(logado, responsavel=CICLANO, q="19017"), 'id="me-b-atrasadas"')
+    # desde 11/12/2026 a página leva todas e esconde o que não passa (`hidden`): o que conta é o que está à vista
+    bl = _bloco(_visivel(_html(logado, responsavel=CICLANO, q="19017")), 'id="me-b-atrasadas"')
     assert "OS 19017" in bl and "OS 19010" not in bl
     # a Altair é da SP Norte 01: com a SP Norte 02, nenhuma
-    bl = _bloco(_html(logado, responsavel=CICLANO, equipe="SP Norte 02"), 'id="me-b-atrasadas"')
+    bl = _bloco(_visivel(_html(logado, responsavel=CICLANO, equipe="SP Norte 02")), 'id="me-b-atrasadas"')
     assert "OS 19010" not in bl and "Nenhuma tarefa atrasada." in bl
 
 

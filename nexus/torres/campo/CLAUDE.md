@@ -1592,8 +1592,9 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
      (`minha_equipe.recortar_semana`: `visao._Base().lig.usina(texto, código)` e o técnico pelo mapa nome -> pessoa do
      fato da programação, `ligacao_campo.mapas_de` com as linhas que a Visão já leu, guardado enquanto a lista de pessoas
      for a mesma). Nunca pelo `responsavel` da linha (é o gestor de contrato desde 09/10/2026) nem pelo `cluster`
-     (pode vir vazio). Os filtros do Quadro (`equipe=`, a busca `q`) valem por cima; com o recorte, o filtro do gestor
-     que entrou não entra e as OS da FAMA ficam fora (o cartão dela não traz a usina do cadastro: apareceriam as de
+     (pode vir vazio). Desde 11/12/2026 o Quadro monta a semana INTEIRA dele (sem a equipe, a usina e a busca, com
+     `todos` e `pend`) e a equipe, a usina e a busca valem por cima pela marca de cada cartão (`ME.passa`, seção "Os
+     filtros no navegador" abaixo); com o recorte, o filtro do gestor que entrou não entra e as OS da FAMA ficam fora (o cartão dela não traz a usina do cadastro: apareceriam as de
      outros). O cartão é o do Quadro com a linha da equipe e do técnico (`mostrar_equipe`, `.q-c-eq`), 128 px de altura
      SÓ nesta página (`.me-pagina .q-cartao`; o Quadro do PCM segue com 112). O clique abre a janela do Quadro e o arrastar
      para outro dia abre o Reprogramar no dia (o `pcm-quadro.js`, o mesmo das duas telas; na semana só de consulta, a
@@ -1607,9 +1608,11 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   2. **As horas saíram** (rodada 3, 01/12/2026; Levi: "não faz sentido estar em hora, não. Não agrega em nada esse valor
      aí. Na verdade, só ocupa espaço visual"): a fileira Programadas / Abertas / Pausadas / Finalizadas (`me-kpis`) e a
      conta dela (`minha_equipe.horas`) não existem mais.
-  3. **OS pausadas:** as "Pausada" do Quadro (com o filtro de equipe, SEM a busca: `Q.filtrar(rows, {**filtros,
-     "q": ""})`) e as `manutencao.todas_paradas` da Visão, uma por OS (`minha_equipe.pausadas`); o tom é o do Painel
-     (pausada = neutro). Revisão final de 30/11/2026: a metade do Quadro seguia a busca e a da Visão não.
+  3. **OS pausadas:** as "Pausada" do Quadro e as `manutencao.todas_paradas` da Visão, uma por OS
+     (`minha_equipe.pausadas`); o tom é o do Painel (pausada = neutro). A equipe vale, a busca NÃO (revisão final de
+     30/11/2026: a metade do Quadro seguia a busca e a da Visão não). Desde 11/12/2026 a lista leva todas as dele e a
+     marca (`el_pausada`) diz as equipes: as das linhas do Quadro dela (`eq_quadro`) e, se a Visão também a tem, as da
+     usina, para ela passar quando passava uma das duas metades.
      **O menu da linha** (rodada 4, 01/12/2026; Levi: "ao passar o mouse poderia aparecer os 3 pontos aqui, que ele clica
      e manda voltar para a programação [...] algo parecido com o que acontece na parte de PCM fora da programação"): o
      botão `.me-mais-b` (o ícone Phosphor `dots-three`, o mesmo desenho do `.fp-mais-b` do PCM) fica com `opacity:0` e
@@ -1652,8 +1655,9 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
      PCM pela cópia SEM ESPERAR (`ler_gestao_sem_esperar`; sem cópia, "Lendo a Gestão PCM", nunca "nenhuma"; a Gestão
      que não abre é o aviso do bloco, como no Backlog). A conta de
      todas as usinas (`minha_equipe.atrasadas_da_gestao`) roda na mesma passada e com a mesma chave do Radar de Backlog
-     (`_RADAR`: a cópia da Gestão e o dia); a página só recorta (`tarefas_atrasadas`): as usinas dele com a equipe e a
-     usina escolhidas, a busca (OS, usina, tarefa, equipe) e SEM a tarefa cuja OS já está no Backlog (o Radar inteiro).
+     (`_RADAR`: a cópia da Gestão e o dia); a página só recorta (`tarefas_atrasadas`): as usinas dele e SEM a tarefa
+     cuja OS já está no Backlog (o Radar inteiro); a equipe, a usina e a busca (OS, as duas grafias da usina, tarefa,
+     equipe: o `busca` de cada linha) valem pela marca, no navegador e no `hidden` do servidor (11/12/2026).
      A divisão: Tarefas atrasadas = o que venceu e precisa ir a campo agora; Backlog = a OS velha (o `title` de cada
      cabeçalho diz). A usina liga pelo de-para do Fracttal (`lig.usina_do_fracttal`, como a Visão do gestor e o Backlog).
      Cada linha: OS · usina (o card), a tarefa, "programada em dd/mm", "N d" à direita e o Pedir; a mais atrasada em
@@ -1681,7 +1685,7 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
        depois o nome. Escolhida a ordem em vez de um botão "ordenar pelas rondas": a lista já aponta quem está pior.
   8. **Fora da programação** (01/12/2026; Levi: "eu também quero que apareça as OS que estão fora da programação"): as
      linhas do painel PCM › Fora da programação (motivo que tira da programação e as justificativas do App, menos as
-     finalizadas no Fracttal) das usinas dele, com a equipe e a usina escolhidas. NÃO está no Quadro da semana (lá é o
+     finalizadas no Fracttal) das usinas dele; a equipe e a usina escolhidas valem pela marca de cada linha (a busca não). NÃO está no Quadro da semana (lá é o
      "Não couberam na semana", a faixa debaixo do kanban, item 9). A conta é a do painel, `pcm.telas.linhas_fora` (saiu do `_ctx_fora`,
      que não pode ser chamado daqui: consome o aviso da sessão); a Gestão PCM nunca é esperada
      (`_gestao_tarefas(cfg, esperar=False)`, a cópia na memória): sem ela, a finalizada não tem como sair e o bloco diz
@@ -1725,10 +1729,11 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
      que fica lá no quadro da semana do PCM [...] pode ser uma barra com cada cardzinho OS dessa, cinza [...] e aí se o
      supervisor quiser, ele consegue incluir na semana"). Até então era um `<details class="me-pend">` FECHADO no fim do
      Backlog, que ele não achou. Agora é a faixa `section.me-nc` logo abaixo do kanban, na largura dele (a área `nc` da
-     grade); vazia, a página não a desenha. O dado não mudou: as pendentes do Quadro recortadas
-     (`Q.filtrar_pendentes` com a equipe, a usina e a busca; `nao_couberam` em `minha_equipe_tela.py`). O título diz
-     "N tarefas de M usinas · H h"; muitas para a página (`mostradas` falso, acima do `TETO_PENDENTES`), o link "veja no
-     Quadro da semana". Os cartões numa linha só que rola de lado (`.me-nc-rolo`, grid em coluna com `overflow-x:auto`).
+     grade); sem nenhuma dele, a página não a desenha. O dado não mudou: as pendentes do Quadro das usinas dele; desde
+     11/12/2026 vão TODAS (`pend=1` no Quadro) e a equipe, a usina e a busca (a das pendentes: OS, usina, tarefa,
+     equipe, sem o código do ativo) valem pela marca (`ME.pendentes_filtradas`); nenhuma passando, a faixa fica
+     escondida. O título diz "N tarefas de M usinas · H h" do que passa; acima do `TETO_PENDENTES` (do que passa, como
+     antes), o link "veja no Quadro da semana". Os cartões numa linha só que rola de lado (`.me-nc-rolo`, grid em coluna com `overflow-x:auto`).
      O cartão é o `.q-cartao` do kanban (mesma largura, pela `--nc-cols` = número de dias do kanban, e mesmas letras),
      cinza: fundo da superfície e borda tracejada; nele, "OS N · usina", a tarefa em até 2 linhas, o tipo e as horas e o
      motivo (se houver). O corpo (`data-abrir`) abre a janela do Quadro. **Incluir na semana**, dois jeitos, os dois só
@@ -1768,21 +1773,26 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   "Usina" logo depois da Equipe, o mesmo componente (`data-lista="me-usinas"`, "Todas as usinas" e as usinas dele pelo
   nome; nunca `<select>`), parâmetro `usina=`. Casa pelo nome do cadastro, sem acento e sem caixa, só com as usinas dele
   (`minha_equipe.usina_pedida`); "Todas as usinas" ou vazio tiram. O nome que não é dele sai do filtro e o campo diz "A
-  usina X não é deste responsável: a página mostra todas." A usina vale em TUDO: o `recorte` da semana recorta para ela
-  (o kanban, as pausadas e o "Não couberam"), e os blocos (Tarefas atrasadas, Backlog) e a tabela do Fora da
-  programação; a coluna dos técnicos não filtra (como sempre: são os técnicos das equipes dele). A lista de equipes NÃO encolhe: sai das linhas de todas as usinas dele, guardadas pelo `recorte`
-  antes da usina (sem uma 2ª conta do Quadro). Usina e equipe somam. O "Abrir no Quadro da semana" segue sem a usina (o
-  Quadro não filtra por usina); o "mostrar todas" (`url_todos`) a leva; a volta do Gravar da fila não a leva (só a
-  equipe e a busca, como antes). O JS (`filtroDigitavel`) é o mesmo para as duas listas: escolher aplica, Enter vale
-  pela lista, nenhuma = "Nenhuma usina dele com esse nome."
+  usina X não é deste responsável: a página mostra todas." A usina vale em TUDO: o kanban (com as anotações), as
+  pausadas, o "Não couberam", os blocos (Tarefas atrasadas, Backlog) e a tabela do Fora da programação, pela marca de
+  cada elemento (desde 11/12/2026 o `recorte` da semana NÃO recorta mais para ela: a página leva todas as usinas dele e
+  esconde as outras); a coluna dos técnicos não filtra (como sempre: são os técnicos das equipes dele). Os dias do
+  kanban são os da semana dele mesmo com a usina escolhida: o dia sem tarefa dela diz "Nenhuma tarefa com esses
+  filtros." (até 11/12/2026 o dia sumia). A lista de equipes NÃO encolhe: sai das linhas de todas as usinas dele.
+  Usina e equipe somam. O "Abrir no Quadro da semana" segue sem a usina (o Quadro não filtra por usina); o "mostrar
+  todas" (`url_todos`) a leva; a volta do Gravar da fila não a leva (só a equipe e a busca, como antes). O JS
+  (`filtroDigitavel`) é o mesmo para as duas listas: escolher aplica, Enter vale pela lista, nenhuma = "Nenhuma usina
+  dele com esse nome."
 - **A equipe escolhida vale nos blocos também** (o desenho: "a página volta com a equipe, as horas e as contas refeitas"):
-  as usinas dela no cadastro e as que ela tem na semana do PCM (a equipe da linha pode não ser a da ficha da usina). A
-  busca vale no kanban, nas "Não couberam na semana" (as pendentes do próprio Quadro) e nas Tarefas atrasadas
-  (rodada 3: "com os filtros de equipe, usina e busca"); as pausadas, o Radar de Backlog e o Fora não a seguem.
+  as usinas dela no cadastro e as que ela tem na semana do PCM (a equipe da linha pode não ser a da ficha da usina;
+  `ME.equipes_por_usina`, a marca de cada linha dos blocos). A busca vale no kanban, nas "Não couberam na semana" (as
+  pendentes do próprio Quadro) e nas Tarefas atrasadas (rodada 3: "com os filtros de equipe, usina e busca"); as
+  pausadas, o Radar de Backlog, o Fora e as anotações não a seguem.
 - **O filtro de equipe** é a lista digitável do Nexus (`lista-sugestoes.js`, `data-lista="me-equipes"`, a lista
   `["Todas as equipes", ...]` de `minha_equipe.equipes`: o `cluster` do Quadro e a `equipe` do cadastro). Escolher aplica
-  na hora (troca o `?equipe=`; "Todas as equipes" tira); o texto digitado com Enter vale pela lista (a igual sem acento e
-  sem caixa, ou a 1ª que começa com ele; nenhuma: "Nenhuma equipe com esse nome"). No servidor, "Todas as equipes" tira o
+  na hora, no navegador (desde 11/12/2026; "Todas as equipes" tira); o texto digitado com Enter vale pela lista (a igual
+  sem acento e sem caixa, ou a 1ª que começa com ele; nenhuma: "Nenhuma equipe com esse nome"). No servidor (o endereço,
+  o recarregar, o formulário sem JavaScript) e no Aplicar, "Todas as equipes" tira o
   filtro, `equipe=` repetido e "A|B" (o `Q.SEP`, que a volta do Gravar leva) valem as duas, e a grafia da lista vale
   ("sp norte 02" acha "SP Norte 02"). A equipe que não é das usinas dele (o texto digitado e não confirmado, que o Enter
   na busca mandava junto e deixava o quadro vazio com "0,0 h") sai do filtro e o campo diz "A equipe X não é das usinas
@@ -1893,7 +1903,11 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   `tests/test_campo_minha_equipe_rodada3_01_12.py`; a rodada 4 (as unidades no cabeçalho dos dias, no Quadro do PCM, nos
   blocos e nas rondas, o filtro de tipo do Backlog, o menu das pausadas com e sem motivo e só para quem pode, o "Voltar"
   com dois itens e a pausada que sai na hora, a regra do CSS do vão e do sticky, a janela do Pedir sem a Caixa, a cópia
-  curta, o pré-carregamento e o fechar no véu) em `tests/test_campo_minha_equipe_rodada4_01_12.py`. O JS foi
+  curta, o pré-carregamento e o fechar no véu) em `tests/test_campo_minha_equipe_rodada4_01_12.py`; os filtros no
+  navegador (11/12/2026: a regra do JS igual à do servidor no node, a marca de cada parte, a página com a equipe que leva
+  as outras escondidas, os dias com a usina, as anotações, o formulário sem JavaScript, os links e as voltas) em
+  `tests/test_campo_minha_equipe_filtro_local_11_12.py`; os testes que contam o que a página mostra com um filtro
+  contam o que está à vista (`_visivel`, em `test_campo_minha_equipe_30_11.py`). O JS foi
   conferido no navegador (30/11/2026) com o app dos testes servido local: a marca por usina e por técnico, o teclado, a
   releitura (a marca seguiu o técnico que entrou na usina), a releitura que falha, o filtro (a escolha e o digitado com
   Enter), a janela da tarefa, as duas janelas do Pedir e o card da OS. A volta do Gravar: `tests/test_pcm_reprogramar_volta_30_11.py`;
@@ -1909,6 +1923,72 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   janela do Pedir (rodada 4), no cliente de teste com 400 demandas, num processo novo cada: a 1ª abertura de 316 para
   168 ms, a quente de 58,1 para 39,6 ms (mediana de 20), 2 para 1 lista e 804 para 401 decifrações por janela. No banco
   real não deu para medir: o `.env` local não tem o `GRIDCO_SQL_TOKEN`, e a janela sem ele não lê o livro das demandas.
+
+#### Os filtros no navegador, sem recarregar (11/12/2026)
+
+Levi, 11/12/2026: "Em visão do responsável > Equipe: Os filtros recarregam a página ao invés de só mostrar os dados
+filtrados, corrija!". Até então escolher a Equipe ou a Usina, ou dar Enter na Busca, mandava o formulário (GET) e o
+servidor remontava a página inteira.
+
+- **A página leva tudo do responsável.** O `montar` pede ao Quadro a semana inteira dele SEM a equipe, a usina e a
+  busca, com todos os cartões e todas as que não couberam (`args_quadro` com `todos=1` e `pend=1`), e os blocos com todas
+  as usinas dele. O filtro do endereço vira a marca de cada elemento: o que não passa sai com o atributo `hidden`. Sem
+  JavaScript a página é a de antes (o formulário GET segue; a regra `.me-pagina [hidden]{display:none !important}` do
+  `campo.css` garante que a classe com `display` não desfaz o `hidden`); com ele, o navegador estreita OU alarga o
+  filtro sem pedir nada (a página aberta com uma equipe, por um link, pelo recarregar ou pela volta do Gravar, tem as
+  outras escondidas).
+- **A marca** (`nexus/campo/minha_equipe.py`): cada parte filtrável leva `data-me-f` (o tipo), `data-usina-id`,
+  `data-equipe` (as chaves, "|" entre elas) e, onde a busca vale, `data-busca` (o texto já na chave); o cartão do kanban e
+  o cartão cinza levam `data-h` (as horas) e o cartão, `data-nova` (criada após o plano). Quem passa é `ME.passa`, a MESMA
+  regra que o `static/minha-equipe-filtro.js` repete (`MinhaEquipeFiltro.passa`); um teste roda as duas no node com os
+  mesmos casos. A régua: a usina pelo id do cadastro; a equipe por qualquer uma das do elemento, pela chave do Quadro
+  (`pcm.semana._norm`: sem acento, sem caixa); a busca por pedaço do texto, na mesma chave, sem os espaços das pontas e
+  até 160 caracteres. O que cada parte leva: o cartão do kanban, a equipe da linha (`cluster`) e a busca do Quadro (OS,
+  usina, tarefa, equipe, código do ativo); o cartão cinza, a busca das pendentes (sem o código); as Tarefas atrasadas, as
+  equipes da usina e a busca delas (OS, as duas grafias da usina, tarefa, equipe); o Backlog e o Fora, as equipes da usina
+  (`ME.equipes_por_usina`: a do cadastro e as da semana do PCM, a conta do `da_equipe` de antes), sem busca; as OS
+  pausadas, as equipes das linhas do Quadro dela e, se a Visão também a tem, as da usina (`el_pausada`), sem busca; a
+  anotação, a usina e a equipe DELA, sem busca.
+- **Mudou de propósito:** (1) a equipe casa pela chave (era a grafia exata da lista, depois de o servidor trocar a pedida
+  pela da lista: o mesmo, menos a equipe escrita de dois jeitos no PCM, que agora casa com os dois); (2) a usina escolhida
+  não tira mais os dias do kanban (o dia sem tarefa dela fica com "Nenhuma tarefa com esses filtros."); (3) as anotações
+  seguem a usina e a equipe delas; (4) a OS pausada que está no Quadro E na Visão mostra a tarefa e o técnico do Quadro
+  também quando só a metade da Visão passa no filtro (antes a linha vinha só com o que a Visão tinha); (5) a lista de
+  tipos do Backlog é a de todas as dele; (6) a volta do "Voltar para a programação" e das anotações leva a equipe junta
+  pelo "|" (com duas, o `f.get` lia só a 1ª).
+- **Os números** saem do que passa, no servidor (`kanban_filtrado`, `pendentes_filtradas`, `n_vis`) e no navegador (a
+  mesma conta): o "N tarefas", as horas e as criadas após o plano de cada dia, a barra de carga, o teto de cartões por dia
+  sobre o que passa (`Q.TETO_CARTOES`, o "+N não exibidas", que no navegador mostra ali mesmo e põe `todos=1` na URL), o
+  resumo do "Não couberam" (e o teto dele, `Q.TETO_PENDENTES`), o número e a frase de vazio de cada bloco e do Fora, e a
+  linha "N de M tarefas" (as linhas sem dia vão à parte no `me-filtro`, `sem_dia`). As horas no JS somam como o `sum` do
+  Python (a compensada) e arredondam como o `round` (o empate para o par): o teste confere.
+- **A URL** acompanha com `history.replaceState` (a equipe junta pelo "|", a usina, a busca e o "mostrar todas"; sai o
+  aviso do Gravar e o `ok`/`erro`, como a página nova fazia). **Os links e as voltas** passam a levar o filtro de agora: o
+  "Abrir no Quadro da semana" e o "veja no Quadro da semana" (`data-me-quadro`, as equipes escolhidas ou todas as dele;
+  sem a usina, como antes), o "+N não exibidas", o × de cada etiqueta e o Limpar, os `v_*` dos formulários de volta
+  (`data-me-volta`: o "Voltar para a programação" e as anotações) e os `f_equipe`/`f_q` do Gravar da fila. O "Pedir a um
+  setor" do alto não leva filtro (a volta da Caixa de entrada é só com o responsável: `demandas_tela._no_chamado`).
+- **O Aplicar e o Enter na busca** aplicam o que está nos campos pela régua do servidor (a equipe e a usina iguais às
+  dele; a que não é dele sai do filtro com o mesmo aviso). A busca filtra a cada letra.
+- **Arrastar e Incluir:** o cartão escondido não arrasta nem entra na fila (está fora da tela); o `pcm-quadro.js` liga
+  todos ao abrir, e o que volta à vista funciona. A marca do técnico conta só os cartões à vista.
+- **Desempenho** (Edge `--headless=new`, perfil próprio, 1440 px; o HTML do cliente de teste com 304 cartões, 21 que
+  não couberam, as notas e os blocos, servido em 127.0.0.1): o filtro no JS leva 4 a 12 ms (mediana; máximo 17 ms).
+  Esconder aparece no 1º quadro em 25 a 36 ms; mostrar de volta tudo (o caso mais pesado: a busca apagada, o Limpar, a
+  equipe de volta a "Todas") em 50 a 61 ms (máximo 88), a busca letra a letra em 12 ms (máximo 56). Para chegar lá: o
+  cartão fora da vista não é desenhado (`content-visibility:auto` no `.q-cartao[data-cartao]`, a altura de 128 px
+  reservada), nada é escrito sem mudar (o mesmo texto escrito de novo já obriga o leiaute) e o que volta à vista nas
+  listas que rolam por dentro entra em duas vezes (`aos_poucos`: os 8 primeiros de cada lista já, o resto depois do
+  quadro seguinte; `data-me-revelando` enquanto falta). Sem isso, mostrar de volta 200 cartões levava ~110 a 146 ms.
+  O servidor: a página passa a ter sempre todos os cartões dele (no cliente de teste, 625 KB com 304 cartões, contra
+  423 KB com o teto de 40 por dia e 237 KB com uma equipe; a renderização de 150 a 230 ms, contra 73 a 206 ms); cada troca
+  de filtro deixou de custar uma página inteira.
+- **Prova** (11/12/2026): o HTML de cada filtro como o servidor o manda, sem JavaScript e com ele, é IGUAL ao da página
+  aberta sem filtro e filtrada no navegador (o que está à vista em cada dia, os números, o "Não couberam", os blocos, o
+  Fora, as etiquetas, a URL, os links e as voltas), em 6 casos (usina, equipe, busca, equipe+usina sem nenhuma, equipe+
+  busca, "mostrar todas"), sem navegar (`performance.getEntriesByType('navigation')` e um marcador em `window`). O código
+  antigo e o novo dão o mesmo valor a valor (o servidor) em 42 casos e 756 campos. Testes:
+  `tests/test_campo_minha_equipe_filtro_local_11_12.py`.
 
 #### Anotações do responsável e a barra de filtros compacta (01/12/2026)
 
@@ -2004,7 +2084,10 @@ ficou lá, não sumiu essa notificação. Bora tomar cuidado para não deixar mu
     do futuro aparece quando a semana dela for a mostrada). O dia sem coluna (o sábado e o domingo, ou o dia sem tarefa
     nenhuma, que o Quadro não desenha) vai no topo da última coluna antes dele (sem nenhuma antes, da primeira), com o
     dia escrito no cartão ("sáb 10/10").
-  - **Os filtros** (equipe, usina, busca) não escondem nota: valem só para as tarefas, como valiam na faixa.
+  - **Os filtros** (11/12/2026, o brief de "os filtros filtram na hora"): a nota segue a usina e a equipe DELA (a
+    escrita na nota; `ME.el_nota`, `data-usina-id`/`data-equipe` no cartão): a usina escolhida esconde a de outra usina
+    e a sem usina; a equipe escolhida, a de outra equipe e a sem equipe. A busca não vale na nota (ela não tem OS). O
+    lembrete do cabeçalho (o turno de agora) não filtra. Até 11/12/2026 nenhum filtro escondia nota.
   - O clique abre o bloco de notas (papel pautado no navy, a margem em verde): o título, usina · equipe · dia · turno, a
     anotação inteira, quem escreveu e quando (e quem editou), e o Editar e o Excluir (com a confirmação) só para quem
     pode. O `mn-dados` leva as notas de ontem em diante (o lembrete) e as do kanban (o clique).
@@ -2032,9 +2115,10 @@ ficou lá, não sumiu essa notificação. Bora tomar cuidado para não deixar mu
 - **A barra de filtros compacta:** o padrão do Histórico de OS do Nexus (os `fo-*` do `nexus.css`, o mesmo visual do
   `filtros-os.js`), mais baixa (32 px de CSS): o Painel, a busca com a lupa (`fo-campo fo-busca`), o botão **Filtros**
   com quantos estão aplicados e o painel suspenso com a Equipe e a Usina, e à direita o "Abrir no Quadro da semana", as
-  Anotações e o "Pedir a um setor". Embaixo, uma etiqueta por filtro aplicado (o × tira só aquele: `me_barra`). Os campos
-  seguem a lista digitável (`data-lista`, com os mesmos `id`, `name` e avisos; escolher aplica na hora pelo
-  `minha-equipe.js`) e o Aplicar envia o que foi digitado. O `filtros-os.js` não serve aqui porque monta o painel com
+  Anotações e o "Pedir a um setor". Embaixo, uma etiqueta por filtro aplicado (o × tira só aquele: `me_barra`; desde
+  11/12/2026 as duas etiquetas ficam sempre na página, escondidas quando não valem, e o × e o Limpar tiram ali mesmo).
+  Os campos seguem a lista digitável (`data-lista`, com os mesmos `id`, `name` e avisos; escolher aplica na hora pelo
+  `minha-equipe.js`) e o Aplicar aplica o que foi digitado pela régua do servidor (no navegador; sem JavaScript, envia). O `filtros-os.js` não serve aqui porque monta o painel com
   `<select>` escondidas (a Minha equipe nunca tem `<select>`): o painel é um `<details>` do servidor, que abre sem script
   e com o teclado, fecha com Esc e com o clique fora (`minha-equipe-notas.js`) e fica aberto quando há o aviso da equipe
   ou da usina que não é dele.

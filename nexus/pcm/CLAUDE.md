@@ -2323,7 +2323,12 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
   `tests/test_pcm_quadro_pedacos_30_11.py`. Desde 02/12/2026 o topo de cada coluna tem um `{% if me_notas_por_dia %}`:
   as Anotações do responsável da Minha equipe (o cartão de nota, `campo/_minha_equipe_notas_cartao.html`, sem
   `data-cartao` nem `draggable`); só a Minha equipe define a variável, e o Quadro do PCM renderiza igual
-  (`test_o_quadro_do_pcm_nao_ganha_notas` em `tests/test_campo_minha_equipe_notas_01_12.py`).
+  (`test_o_quadro_do_pcm_nao_ganha_notas` em `tests/test_campo_minha_equipe_notas_01_12.py`). Desde 11/12/2026 (a Minha
+  equipe filtra no navegador, sem recarregar): o cartão e a pendente de `montar` levam a linha em `_r` (o template não a
+  lê; a Minha equipe tira dela a marca do filtro), e o kanban tem um `{% if me_filtro_local %}` (SÓ a Minha equipe o
+  define): o cartão ganha `data-me-f`, `data-equipe`, `data-busca`, `data-h`, `data-nova` e o `hidden` do que não passa,
+  a frase de vazio e o "+N não exibidas" ficam sempre na coluna (escondidos quando não valem). No Quadro do PCM o HTML é
+  o de antes. Detalhe em `nexus/torres/campo/CLAUDE.md`, "Os filtros no navegador".
 - **Os números com a unidade (01/12/2026, rodada 4 da Minha equipe; Levi: "E esse 28 é o quê? [...] 9 criadas após o
   plano, 9 o quê? OS, tarefas [...] bota tarefas ali no mesmo tamanho de fonte do horas programadas, do lado [...] E
   branco"):** no cabeçalho do dia, o número segue grande e a unidade vai ao lado (`<b class="gc-num">N</b> <span

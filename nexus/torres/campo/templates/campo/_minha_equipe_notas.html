@@ -35,7 +35,7 @@
       <p class="mn-b-quem"><span data-mn-b="quem"></span><span class="mn-b-ed" data-mn-b="editada"></span></p>
       <div class="mn-b-acoes" data-mn-b-acoes hidden>
         <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-mn-editar><i class="ph ph-pencil-simple" aria-hidden="true"></i> Editar</button>
-        <form method="post" action="{{ n.url_excluir|na_raiz }}" onsubmit="return confirm('{{ n.confirma_excluir }}')">
+        <form method="post" action="{{ n.url_excluir|na_raiz }}" onsubmit="return confirm('{{ n.confirma_excluir }}')" data-me-volta>
           <input type="hidden" name="anotacao_id" value="" data-mn-x-id><input type="hidden" name="novo_id" value="{{ n.novo_id_excluir }}">
           {% for k, v in n.volta %}<input type="hidden" name="v_{{ k }}" value="{{ v }}">{% endfor %}
           <button type="submit" class="gc-btn gc-btn--ui gc-btn--contorno mn-excluir"><i class="ph ph-trash" aria-hidden="true"></i> Excluir</button>
@@ -51,7 +51,7 @@
     <button type="button" class="gc-btn gc-btn--contorno" data-mn-fechar>Fechar</button></div>
   <div class="cr-modal-corpo mn-corpo">
     {% if not n.tem_login %}<p class="me-falha mn-sem-login" role="status">{{ n.sem_login }}.</p>{% endif %}
-    <form class="mn-form" method="post" action="{{ n.url_salvar|na_raiz }}" data-mn-form>
+    <form class="mn-form" method="post" action="{{ n.url_salvar|na_raiz }}" data-mn-form data-me-volta>
       <input type="hidden" name="novo_id" value="{{ n.novo_id }}"><input type="hidden" name="anotacao_id" value="" data-mn-f-id>
       {% for k, v in n.volta %}<input type="hidden" name="v_{{ k }}" value="{{ v }}">{% endfor %}
       <fieldset class="mn-campos"{% if not n.tem_login %} disabled{% endif %}>

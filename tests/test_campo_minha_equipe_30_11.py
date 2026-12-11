@@ -15,6 +15,7 @@ Supervisor, da Coração 1); a semana do PCM é um banco_dados.json de mentira; 
 (as delas têm testes próprios). Nomes de mentira (repositório público)."""
 import json
 from datetime import date, timedelta
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -106,6 +107,64 @@ def _html(c, **q):
     return r.get_data(as_text=True)
 
 
+# Desde 11/12/2026 os filtros filtram no navegador (Levi: "Os filtros recarregam a página ao invés de só mostrar os dados
+# filtrados, corrija!"): a página leva TODOS os dados do responsável e o filtro do endereço esconde o que não passa com o
+# atributo `hidden`. O que a pessoa vê é o HTML sem os elementos escondidos (e o que eles têm dentro).
+_VAZIAS = frozenset("area base br col embed hr img input link meta source track wbr".split())
+
+
+class _Escondidos(HTMLParser):
+    """Os trechos [início, fim) do HTML de cada elemento com o atributo `hidden`, do `<` da abertura ao `>` do fecho."""
+
+    def __init__(self, html: str):
+        super().__init__(convert_charrefs=False)
+        self.html, self.trechos, self._pilha = html, [], []
+        self._linhas = [0] + [i + 1 for i, ch in enumerate(html) if ch == "\n"]
+        self.feed(html)
+        self.close()
+
+    def _aqui(self) -> int:
+        linha, col = self.getpos()
+        return self._linhas[linha - 1] + col
+
+    def _vazio(self, attrs) -> None:
+        if any(k == "hidden" for k, _v in attrs):
+            i = self._aqui()
+            self.trechos.append((i, i + len(self.get_starttag_text())))
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _VAZIAS:
+            self._vazio(attrs)
+            return
+        self._pilha.append((tag, self._aqui() if any(k == "hidden" for k, _v in attrs) else None))
+
+    def handle_startendtag(self, tag, attrs):
+        self._vazio(attrs)
+
+    def handle_endtag(self, tag):
+        if not any(t == tag for t, _i in self._pilha):
+            return
+        fim = self.html.index(">", self._aqui()) + 1
+        while self._pilha:
+            t, ini = self._pilha.pop()
+            if ini is not None:
+                self.trechos.append((ini, fim))
+            if t == tag:
+                break
+
+
+def _visivel(html: str) -> str:
+    """O HTML sem os elementos escondidos (`hidden`): o que a pessoa vê, com ou sem JavaScript."""
+    partes, pos = [], 0
+    for ini, fim in sorted(_Escondidos(html).trechos):
+        if ini < pos:
+            continue                    # dentro de um escondido que já saiu
+        partes.append(html[pos:ini])
+        pos = fim
+    partes.append(html[pos:])
+    return "".join(partes)
+
+
 def _bloco(html, titulo):
     """O trecho de um bloco (do título até o próximo bloco)."""
     i = html.index(titulo)
@@ -186,11 +245,12 @@ def test_sem_responsavel_no_endereco_vale_o_do_login(pagina, cliente):
 
 
 def test_o_filtro_de_equipe(pagina, logado):
-    html = _html(logado, responsavel=CICLANO, equipe="SP Norte 02")
+    # desde 11/12/2026 a página leva tudo e esconde o que não passa no filtro (`hidden`): conta-se o que está à vista
+    html = _visivel(_html(logado, responsavel=CICLANO, equipe="SP Norte 02"))
     assert html.count("data-cartao=") == 2 and 'data-os="19541"' in html and 'data-os="19542"' in html
     assert 'value="SP Norte 02"' in html
     # "Todas as equipes" é o mesmo que sem filtro
-    assert _html(logado, responsavel=CICLANO, equipe="Todas as equipes").count("data-cartao=") == 4
+    assert _visivel(_html(logado, responsavel=CICLANO, equipe="Todas as equipes")).count("data-cartao=") == 4
     # o Abrir no Quadro leva só a equipe escolhida
     assert "/t/pcm/quadro?semana=2026-W41&amp;equipe=SP+Norte+02" in html
 
@@ -374,12 +434,12 @@ def test_o_backlog_que_falha_nao_derruba_a_pagina(pagina, logado, monkeypatch):
 
 def test_a_busca_nao_mexe_nas_pausadas(pagina, logado):
     """A busca vale só no kanban e nas horas (como no Quadro): as OS pausadas são da equipe, não da busca."""
-    html = _html(logado, responsavel=CICLANO, q="19540")
+    html = _visivel(_html(logado, responsavel=CICLANO, q="19540"))
     assert html.count("data-cartao=") == 1                       # o kanban com a busca
     pausadas = _bloco(html, "OS pausadas")
     assert "OS 19533" in pausadas and "pausada no Fracttal" in pausadas
     # o filtro de equipe segue valendo nelas
-    assert "OS 19533" not in _bloco(_html(logado, responsavel=CICLANO, equipe="SP Norte 02"), "OS pausadas")
+    assert "OS 19533" not in _bloco(_visivel(_html(logado, responsavel=CICLANO, equipe="SP Norte 02")), "OS pausadas")
 
 
 def test_equipe_que_nao_e_dele_e_ignorada_com_aviso(pagina, logado):
@@ -391,10 +451,10 @@ def test_equipe_que_nao_e_dele_e_ignorada_com_aviso(pagina, logado):
         assert f"A equipe {pedida} não é das usinas deste responsável" in html
         assert 'id="me-eq" name="equipe" data-lista="me-equipes" value=""' in html
     # com uma boa e uma de fora, vale a boa
-    html = _html(logado, responsavel=CICLANO, equipe=["SP Norte 02", "Equipe Fantasma"])
+    html = _visivel(_html(logado, responsavel=CICLANO, equipe=["SP Norte 02", "Equipe Fantasma"]))
     assert html.count("data-cartao=") == 2 and "A equipe Equipe Fantasma não é das usinas deste responsável" in html
     # a equipe dele, mesmo com outra grafia, não leva aviso
-    html = _html(logado, responsavel=CICLANO, equipe="sp norte 02")
+    html = _visivel(_html(logado, responsavel=CICLANO, equipe="sp norte 02"))
     assert html.count("data-cartao=") == 2 and "não é das usinas deste responsável" not in html
 
 

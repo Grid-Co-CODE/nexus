@@ -2662,6 +2662,11 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
    de quem está dentro dele (medido no Edge em 01/12/2026: `top:100px` caiu a 80 px da tela e `100vh` a 80% da janela);
    o `sticky:top:12px` de antes caía a 9,6 px da tela, DEBAIXO da barra de 60 px */
 .me-pagina{--me-vao:10px;--me-topo:calc(var(--topo) / .8)}
+/* os filtros no navegador (11/12/2026; Levi: "Os filtros recarregam a página ao invés de só mostrar os dados filtrados,
+   corrija!"): a página leva todos os dados do responsável e o que não passa no filtro fica com o atributo `hidden`. A
+   classe de quem tem `display` (o `.q-cartao` é grid, o `.me-nc` e as linhas também) venceria o `hidden` do navegador:
+   aqui ele vale sempre, com ou sem JavaScript */
+.me-pagina [hidden]{display:none !important}
 .me-pagina .q-col-dia{line-height:18px}
 .me-pagina .q-col-h,.me-pagina .q-col-novas{line-height:16px}
 .me-grade{display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:"topo ." "kanban lado" "nc lado" "blocos lado";
@@ -2688,6 +2693,11 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-conta{margin:0 0 8px}
 /* o cartão da Minha equipe: a linha da equipe e do técnico entre a usina e a tarefa (as linhas se medem pelo conteúdo) */
 .me-pagina .q-cartao{height:128px;grid-template-rows:none}
+/* o filtro no navegador (11/12/2026): mostrar de volta 200 cartões custava ao Edge ~110 ms de estilo e leiaute (medido
+   sem janela, 304 cartões), e a coluna do dia só mostra 4 de cada vez (rola por dentro). O cartão fora da vista não é
+   desenhado até chegar perto (`content-visibility:auto`), com a altura dele reservada (os 128 px de sempre): a rolagem
+   e a altura da coluna não mudam */
+.me-pagina .q-cartao[data-cartao]{content-visibility:auto;contain-intrinsic-height:auto 128px}
 .me-pagina .q-cartoes{max-height:calc(4 * 128px + 3 * 8px + 20px)}
 .me-pagina .q-c-eq{font-size:9.2px;line-height:13px;color:var(--mudo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* as OS do lugar do técnico clicado na coluna (Levi: "vai marcar as OS desse lugar na programação semanal") */

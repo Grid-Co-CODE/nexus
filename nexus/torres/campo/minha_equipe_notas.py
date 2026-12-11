@@ -87,7 +87,8 @@ def _para_tela(n: dict, nomes: dict, meu: str, admin: bool, hoje) -> dict:
     uid = n.get("usina_id")
     # sem usina (opcional desde 02/12/2026): vazio; com usina que saiu das dele, o nome de quando foi escrita
     usina = (nomes.get(uid) or n.get("usina_txt") or "usina fora das dele") if uid else (n.get("usina_txt") or "")
-    return {"id": n["id"], "usina": usina,
+    # o id da usina vai junto (11/12/2026): o filtro de usina da Minha equipe, no navegador, esconde a nota de outra
+    return {"id": n["id"], "usina": usina, "usina_id": uid or None,
             "equipe": n.get("equipe") or "", "titulo": n.get("titulo") or "", "anotacao": n.get("anotacao") or "",
             "dia": n["dia"].isoformat() if n.get("dia") else "",
             "dia_txt": "Hoje" if n.get("dia") == hoje else _dia_txt(n.get("dia")),

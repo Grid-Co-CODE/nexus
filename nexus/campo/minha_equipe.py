@@ -127,11 +127,14 @@ def pausadas(rows: list[dict], usinas: list[dict], hoje: date, vigentes: set | N
     for r in rows:
         if Q.estado(r) != "Pausada" or r.get("_uid") is None:
             continue
-        chave = (r["_uid"], str(r.get("os_id")))
-        saida.setdefault(chave, {"os": str(r.get("os_id")), "usina_id": r["_uid"],
-                                 "usina": nome.get(r["_uid"]) or r.get("usina") or "", "tarefa": r.get("tarefa") or "",
-                                 "tecnico": r.get("resp_os") or "", "motivo": "pausada no Fracttal", "dias": None,
-                                 "origem": "quadro", "itens": []})
+        k = (r["_uid"], str(r.get("os_id")))
+        item = saida.setdefault(k, {"os": str(r.get("os_id")), "usina_id": r["_uid"],
+                                    "usina": nome.get(r["_uid"]) or r.get("usina") or "", "tarefa": r.get("tarefa") or "",
+                                    "tecnico": r.get("resp_os") or "", "motivo": "pausada no Fracttal", "dias": None,
+                                    "origem": "quadro", "itens": [], "eq_quadro": []})
+        # as equipes das linhas do Quadro desta OS: o filtro de equipe no navegador (11/12/2026, `el_pausada`)
+        if chave(r.get("cluster")) and chave(r.get("cluster")) not in item["eq_quadro"]:
+            item["eq_quadro"].append(chave(r.get("cluster")))
     # a OS que o técnico pausou no Fracttal, com o motivo e o desde do App (10/12/2026, um supervisor: "to com
     # essa OS pausada pelo operador, mas na visão do supervisor consta como em execução"): a pausada que não está no Quadro
     # (a 15919, parada desde 09/10, saiu da programação) não aparecia aqui. A do Quadro ganha o motivo; a marca do PCM,
@@ -141,7 +144,7 @@ def pausadas(rows: list[dict], usinas: list[dict], hoje: date, vigentes: set | N
             desde = x.get("desde")
             item = saida.setdefault((u["usina_id"], str(x["os"])), {
                 "os": str(x["os"]), "usina_id": u["usina_id"], "usina": u["usina"], "tarefa": "", "tecnico": "",
-                "motivo": "", "dias": None, "origem": "pausa_app", "itens": []})
+                "motivo": "", "dias": None, "origem": "pausa_app", "itens": [], "eq_quadro": []})
             if not item.get("tarefa") and x.get("tarefa"):
                 item["tarefa"] = x["tarefa"]
             item.update(motivo=str(x.get("motivo") or "").strip() or "pausada no Fracttal",
@@ -155,7 +158,7 @@ def pausadas(rows: list[dict], usinas: list[dict], hoje: date, vigentes: set | N
             motivo += f" · por {x['quem']}" if x.get("quem") else ""
             item = saida.setdefault((u["usina_id"], str(x["os"])), {
                 "os": str(x["os"]), "usina_id": u["usina_id"], "usina": u["usina"], "tarefa": "", "tecnico": "",
-                "motivo": motivo, "dias": None, "origem": "parada", "itens": []})
+                "motivo": motivo, "dias": None, "origem": "parada", "itens": [], "eq_quadro": []})
             item.update(motivo=motivo, dias=(hoje - desde).days if desde else None, origem="parada")
             if x.get("item") and x["item"] not in item["itens"]:
                 item["itens"].append(x["item"])
@@ -250,10 +253,12 @@ def tarefas_atrasadas(itens: list[dict], usinas: list[dict], usina_de: Callable[
         uid = memo[x["usina_fr"]]
         if uid not in nome:
             continue
-        if termo and termo not in Q._norm(" ".join((x["os"], x["usina_fr"], nome[uid], x["tarefa"], x["cluster"]))):
+        # o texto da busca vai na linha (11/12/2026): o navegador filtra por ele, com a mesma régua
+        busca = Q._norm(" ".join((x["os"], x["usina_fr"], nome[uid], x["tarefa"], x["cluster"])))
+        if termo and termo not in busca:
             continue
         saida.append({"os": x["os"], "usina_id": uid, "usina": nome[uid], "tarefa": x["tarefa"],
-                      "programada": x["prog"].strftime("%d/%m"), "dias": x["dias"]})
+                      "programada": x["prog"].strftime("%d/%m"), "dias": x["dias"], "busca": busca})
     return sorted(saida, key=lambda x: (-x["dias"], x["os"], x["tarefa"]))
 
 
@@ -300,3 +305,150 @@ def equipes(rows: list[dict], usinas: list[dict]) -> list[str]:
     nomes = {r.get("cluster") for r in rows if r.get("cluster")}
     nomes |= {u.get("equipe") for u in usinas if u.get("equipe") and u["equipe"] != visao.SEM_EQUIPE}
     return sorted(nomes, key=_sem_acento)
+
+
+# ── o filtro no navegador (11/12/2026) ──────────────────────────────────────────────────────────────────────────────
+# Levi, 11/12/2026: "Em visão do responsável > Equipe: Os filtros recarregam a página ao invés de só mostrar os dados
+# filtrados, corrija!". A página passa a levar TODOS os dados do responsável (as usinas dele) e cada parte filtrável leva
+# o que o filtro precisa: as equipes (`eq`, a chave), a usina do cadastro (`us`) e o texto de busca (`busca`; None = a
+# busca não vale nela). Quem passa é decidido por `passa`, a MESMA regra que o `static/minha-equipe-filtro.js` repete no
+# navegador (um teste roda os dois com os mesmos casos). O servidor a usa para esconder (`hidden`) o que não passa no
+# filtro do endereço: sem JavaScript a página é a de antes, e com ele o navegador estreita ou alarga sem pedir nada.
+# A régua é a de antes de cada parte, só que escrita uma vez:
+# - a equipe pela grafia do cadastro, sem acento e sem caixa (era a grafia exata da lista, depois de o servidor trocar a
+#   pedida pela da lista: o mesmo, menos o caso da equipe escrita de dois jeitos no PCM, que agora casa com os dois);
+# - a usina pela usina do cadastro (o id);
+# - a busca como a do Quadro (`pcm.quadro.filtrar`: OS, usina, tarefa, equipe e código do ativo; nas pendentes, sem o
+#   código; nas Tarefas atrasadas, OS, as duas grafias da usina, tarefa e equipe), e só onde ela valia: as OS pausadas, o
+#   Backlog, o Fora da programação e as anotações não a seguem.
+
+def chave(s) -> str:
+    """A régua da equipe e da busca: a do Quadro (`pcm.semana._norm`: NFKD, só o que é ASCII, sem caixa, os espaços
+    juntados). O JS repete (`MinhaEquipeFiltro.chave`)."""
+    return Q._norm(s)
+
+
+def filtro(equipes_: list[str] | tuple | set, usina_id: int | None, q: str) -> dict:
+    """O filtro da página: as equipes escolhidas (as chaves, sem repetir, em ordem), a usina escolhida (o id do cadastro,
+    ou None) e a busca como o servidor a lê (sem os espaços das pontas, até 160 caracteres, como o `_ctx_quadro`, e a
+    chave)."""
+    return {"eq": sorted({chave(e) for e in equipes_ or ()} - {""}), "us": usina_id,
+            "q": chave(str(q or "").strip()[:160])}
+
+
+def passa(el: dict, f: dict) -> bool:
+    """O elemento `el` ({eq: [chaves], us: id ou None, busca: texto ou None}) passa no filtro `f` (`filtro`)? A usina
+    escolhida tem de ser a dele; com equipes escolhidas, uma delas tem de ser dele; a busca tem de estar no texto dele
+    (no elemento em que a busca não vale, `busca` None, ela não esconde nada)."""
+    if f.get("us") is not None and el.get("us") != f["us"]:
+        return False
+    if f.get("eq") and not set(el.get("eq") or ()) & set(f["eq"]):
+        return False
+    if f.get("q") and el.get("busca") is not None and f["q"] not in el["busca"]:
+        return False
+    return True
+
+
+def _busca(*campos) -> str:
+    return chave(" ".join(str(c or "") for c in campos))
+
+
+def el_tarefa(r: dict) -> dict:
+    """O cartão do kanban: a equipe da linha do PCM (`cluster`), a usina do cadastro (`_uid`) e a busca do Quadro."""
+    return {"eq": [chave(r.get("cluster"))] if chave(r.get("cluster")) else [], "us": r.get("_uid"),
+            "busca": _busca(*(r.get(c) for c in ("os_id", "usina", "tarefa", "cluster", "codigo")))}
+
+
+def el_pendente(p: dict) -> dict:
+    """O cartão cinza do "Não couberam": como o do kanban, com a busca das pendentes (sem o código do ativo)."""
+    return dict(el_tarefa(p), busca=_busca(*(p.get(c) for c in ("os_id", "usina", "tarefa", "cluster"))))
+
+
+def equipes_por_usina(rows: list[dict], usinas: list[dict]) -> dict:
+    """{usina_id: [chaves]}: as equipes de cada usina para os blocos (a equipe escolhida vale neles pela usina): a do
+    cadastro e as que a usina tem na semana do PCM (a equipe da linha pode não ser a da ficha da usina), a mesma conta do
+    `da_equipe` que o servidor fazia."""
+    out: dict = {}
+    for u in usinas:
+        if u.get("equipe") and u["equipe"] != visao.SEM_EQUIPE and chave(u["equipe"]):
+            out.setdefault(u["usina_id"], set()).add(chave(u["equipe"]))
+    for r in rows:
+        if r.get("_uid") is not None and chave(r.get("cluster")):
+            out.setdefault(r["_uid"], set()).add(chave(r.get("cluster")))
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def el_bloco(x: dict, por_usina: dict, busca: str | None = None) -> dict:
+    """A linha de um bloco (Tarefas atrasadas, Backlog, Fora da programação): a usina e as equipes dela."""
+    return {"eq": list(por_usina.get(x.get("usina_id")) or ()), "us": x.get("usina_id"), "busca": busca}
+
+
+def el_pausada(x: dict, por_usina: dict) -> dict:
+    """A OS pausada: as equipes das linhas do Quadro em "Pausada" dela (o servidor as filtrava pela equipe da linha) e, se
+    a Visão também a tem (a parada, a pausa do App), as equipes da usina (o servidor filtrava a Visão pela usina). Assim
+    ela passa quando passava uma das duas metades."""
+    eq = set(x.get("eq_quadro") or ())
+    if x.get("origem") != "quadro":
+        eq |= set(por_usina.get(x.get("usina_id")) or ())
+    return {"eq": sorted(eq), "us": x.get("usina_id"), "busca": None}
+
+
+def el_nota(n: dict) -> dict:
+    """A anotação do responsável segue a usina e a equipe DELA (a escrita na nota); sem usina, a usina escolhida a
+    esconde; sem equipe, a equipe escolhida também. A busca não vale nela (não tem OS)."""
+    return {"eq": [chave(n.get("equipe"))] if chave(n.get("equipe")) else [], "us": n.get("usina_id"), "busca": None}
+
+
+def marca(el: dict, f: dict) -> dict:
+    """O que o template escreve no elemento: `data-equipe` ("|" entre as chaves; o "|" não aparece em nome de equipe, é
+    o `Q.SEP`), `data-usina-id`, `data-busca` (ou nada) e se ele passa no filtro do endereço (`ver`)."""
+    return {"eq": "|".join(el["eq"]), "us": "" if el.get("us") is None else el["us"], "busca": el.get("busca"),
+            "ver": passa(el, f)}
+
+
+def kanban_filtrado(q: dict, f: dict, teto: int, todos: bool = False) -> None:
+    """O kanban da semana inteira dele (`q`, o `pcm.quadro.montar` sem a equipe e sem a busca, com todos os cartões),
+    com o filtro `f`: cada cartão ganha `me` (a marca, as horas e se foi criada após o plano) e os números de cada dia
+    saem do que passa, como o `montar` os fazia do conjunto filtrado: o "N tarefas", as horas, as criadas após o plano, a
+    barra de carga, e o teto de cartões por dia (`teto`, o `Q.TETO_CARTOES`) sobre o que passa, com o "+N não exibidas"
+    (`todos` = o "mostrar todas"). Os cartões além do teto ficam escondidos (`me.ver` falso), e não fora da página: o
+    navegador refaz o teto a cada filtro. Muda `q` no lugar."""
+    janela = q.get("janela")
+    for c in q.get("colunas") or ():
+        n, horas, novas = 0, [], 0
+        for k in c.get("cartoes") or ():
+            r = k.get("_r") or {}
+            m = marca(el_tarefa(r), f)
+            m.update(h=Q._num(r.get("duracao")), nova=bool(janela and Q.criada_apos_o_plano(r, janela)))
+            passou = m["ver"]
+            if passou:
+                n += 1
+                horas.append(m["h"])
+                novas += m["nova"]
+                m["ver"] = todos or n <= teto
+            k["me"] = m
+        c.update(n=n, horas=Q._horas(sum(horas)), ocultos=0 if todos else max(0, n - teto),
+                 novas=novas if c.get("novas") is not None else None)
+    mx = max([c["n"] for c in q.get("colunas") or ()] or [0]) or 1
+    for c in q.get("colunas") or ():
+        c.update(carga=round(100.0 * c["n"] / mx, 1), pico=c["n"] == mx and c["n"] > 0)
+
+
+def pendentes_filtradas(grupos: list[dict], f: dict, teto: int, pedidas: bool = False) -> dict:
+    """O "Não couberam na semana" com o filtro `f`: cada cartão cinza ganha `me`, e o resumo sai do que passa (quantas,
+    de quantas usinas, as horas, como o servidor fazia). Acima do `teto` (o `Q.TETO_PENDENTES`) os cartões não ficam à
+    vista ("veja no Quadro da semana"), salvo `pedidas` (o `pend=1`). `total` = todas as dele (a faixa existe na página)."""
+    n, usinas, horas, total = 0, set(), [], 0
+    for g in grupos or ():
+        for p in g.get("itens") or ():
+            r = p.get("_r") or {}
+            m = marca(el_pendente(r), f)
+            m["h"] = Q._num(r.get("duracao"))
+            p["me"] = m
+            total += 1
+            if m["ver"]:
+                n += 1
+                usinas.add(r.get("_uid"))
+                horas.append(m["h"])
+    return {"n": n, "usinas": len(usinas), "horas": round(sum(horas), 1), "total": total,
+            "mostradas": pedidas or n <= teto}

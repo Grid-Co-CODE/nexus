@@ -252,9 +252,11 @@ def test_a_nota_fica_no_topo_da_coluna_do_dia(pagina, cliente, banco, relogio):
     # o cartão do kanban com cara de nota: o note-pencil, o título em negrito, e a do turno de agora destacada
     assert "ph-note-pencil" in cartao and f'<b class="mn-c-t" title="{TITULO}">{TITULO}</b>' in cartao
     assert "mn-cartao--agora" in cartao
-    # sem arrastar e fora da fila: nada do que o pcm-quadro.js e o minha-equipe.js leem
-    for attr in ("draggable", "data-cartao", "data-os", "data-pend", "data-usina-id", "data-tec-id"):
+    # sem arrastar e fora da fila: nada do que o pcm-quadro.js lê, nem o que a marca do técnico lê (o `[data-cartao]`).
+    # Desde 11/12/2026 a nota leva a usina e a equipe dela (`data-usina-id`, `data-equipe`) para o filtro no navegador
+    for attr in ("draggable", "data-cartao", "data-os", "data-pend", "data-tec-id"):
         assert attr not in cartao, attr
+    assert 'data-me-f="nota" data-usina-id="1" data-equipe="sp norte 01"' in cartao
     # o clique abre o bloco de notas: a nota está no dado da página
     aid = _linhas(banco)[0]["anotacao_id"]
     assert f'data-mn-abrir="{aid}"' in cartao and aid in {n["id"] for n in _dados(html)["notas"]}

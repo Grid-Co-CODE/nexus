@@ -843,7 +843,9 @@ def montar(sem: dict, publicadas: list[dict], filtros: dict, todos: bool = False
                             # a usina, o técnico e a equipe no cartão (Levi, 30/11/2026: "vai estar escrito ali qual é a
                             # equipe"): a Minha equipe põe _uid/_tid na linha antes; no Quadro do PCM ficam vazios
                             "uid": r.get("_uid"), "tid": r.get("_tid"),
-                            "eq": str(r.get("cluster") or ""), "tec": str(r.get("resp_os") or "")})
+                            "eq": str(r.get("cluster") or ""), "tec": str(r.get("resp_os") or ""),
+                            # a linha, para a Minha equipe filtrar no navegador (11/12/2026); o template não a lê
+                            "_r": r})
         n = len(todos_d)
         colunas.append({"id": d, "nome": NOMES_DIA[d], "data": dia_data[d], "n": n,
                         "horas": _horas(sum(_num(r.get("duracao")) for r in todos_d)),
@@ -858,7 +860,8 @@ def montar(sem: dict, publicadas: list[dict], filtros: dict, todos: bool = False
     pendentes = []
     for u in sorted(grupos, key=_norm):
         lst = [{"i": _novo_item(p, True), "os": str(p.get("os_id") or ""), "t": str(p.get("tarefa") or ""),
-                "tp": str(p.get("tipo") or ""), "h": _horas(p.get("duracao")), "mot": str(p.get("motivo") or "")}
+                "tp": str(p.get("tipo") or ""), "h": _horas(p.get("duracao")), "mot": str(p.get("motivo") or ""),
+                "_r": p}
                for p in grupos[u]]
         pendentes.append({"usina": u, "uc": usina_curta(u), "itens": lst})
 

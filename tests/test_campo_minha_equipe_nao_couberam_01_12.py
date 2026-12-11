@@ -15,7 +15,7 @@ da Altair não coube, a 19601 é da Coração 1, de outro responsável). Nomes d
 import json
 
 import pytest
-from test_campo_minha_equipe_30_11 import BRODOWSKI, CICLANO, _html, pagina  # noqa: F401
+from test_campo_minha_equipe_30_11 import BRODOWSKI, CICLANO, _html, _visivel, pagina  # noqa: F401
 from test_campo_responsaveis import banco, tela  # noqa: F401  (fixtures)
 
 
@@ -70,21 +70,22 @@ def test_nao_couberam_segue_a_equipe_e_a_usina(mais_uma, logado):
     faixa = _faixa(_html(logado, responsavel=CICLANO))
     assert "OS 19600 · Altair" in faixa and "OS 19610 · Brodowski 1" in faixa
     assert "2 tarefas de 2 usinas · 4,0 h" in faixa
-    # a equipe: a SP Norte 02 só tem a da Brodowski 1
-    faixa = _faixa(_html(logado, responsavel=CICLANO, equipe="SP Norte 02"))
+    # a equipe: a SP Norte 02 só tem a da Brodowski 1 (desde 11/12/2026 a faixa leva todas e esconde as outras: o que
+    # conta é o que está à vista)
+    faixa = _faixa(_visivel(_html(logado, responsavel=CICLANO, equipe="SP Norte 02")))
     assert "OS 19610" in faixa and "OS 19600" not in faixa and "1 tarefa de 1 usina · 1,5 h" in faixa
     # a usina
-    faixa = _faixa(_html(logado, responsavel=CICLANO, usina="Altair"))
+    faixa = _faixa(_visivel(_html(logado, responsavel=CICLANO, usina="Altair")))
     assert "OS 19600" in faixa and "OS 19610" not in faixa
     # a busca, como no Quadro
-    faixa = _faixa(_html(logado, responsavel=CICLANO, q="fusível"))
+    faixa = _faixa(_visivel(_html(logado, responsavel=CICLANO, q="fusível")))
     assert "OS 19600" in faixa and "OS 19610" not in faixa
 
 
 def test_nao_couberam_vazio_nao_mostra_a_faixa(pagina, logado):
     # a Brodowski 1 não tem nenhuma que não coube; a SP Norte 02 também não
     for q in ({"usina": "Brodowski 1"}, {"equipe": "SP Norte 02"}):
-        html = _html(logado, responsavel=CICLANO, **q)
+        html = _visivel(_html(logado, responsavel=CICLANO, **q))       # a faixa fica na página, escondida
         assert 'class="me-nc"' not in html and "Não couberam na semana" not in html, q
         assert html.count("data-pend=") == 0, q
 

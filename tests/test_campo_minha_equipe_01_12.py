@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 from test_campo_minha_equipe_30_11 import (ALTAIR, BRODOWSKI, CICLANO, CORACAO, URL, _html,  # noqa: F401
-                                           _tarefa_gestao, pagina)
+                                           _tarefa_gestao, _visivel, pagina)
 from test_campo_responsaveis import banco, tela  # noqa: F401  (fixtures)
 
 import nexus.torres.campo as T
@@ -80,7 +80,8 @@ def test_o_filtro_de_usina_e_digitavel_e_recorta_tudo(pagina, logado):
     assert _lista(html, "me-usinas") == ["Todas as usinas", "Altair", "Brodowski 1"]
     assert html.count("data-cartao=") == 4
 
-    html = _html(logado, responsavel=CICLANO, usina="Altair")
+    # desde 11/12/2026 a página leva tudo e esconde o que não passa no filtro (`hidden`): conta-se o que está à vista
+    html = _visivel(_html(logado, responsavel=CICLANO, usina="Altair"))
     assert 'id="me-us" name="usina" data-lista="me-usinas" value="Altair"' in html
     # o kanban: só as da Altair (as horas, as rondas e as pendências saíram na rodada 3)
     assert html.count("data-cartao=") == 2 and 'data-os="19533"' in html and 'data-os="19540"' in html
@@ -94,10 +95,10 @@ def test_o_filtro_de_usina_e_digitavel_e_recorta_tudo(pagina, logado):
     assert "/t/pcm/quadro?semana=2026-W41&amp;equipe=SP+Norte+01&amp;equipe=SP+Norte+02\"" in html
 
     # sem acento e sem caixa vale; "Todas as usinas" tira o filtro
-    assert _html(logado, responsavel=CICLANO, usina="brodowski 1").count("data-cartao=") == 2
-    assert _html(logado, responsavel=CICLANO, usina="Todas as usinas").count("data-cartao=") == 4
+    assert _visivel(_html(logado, responsavel=CICLANO, usina="brodowski 1")).count("data-cartao=") == 2
+    assert _visivel(_html(logado, responsavel=CICLANO, usina="Todas as usinas")).count("data-cartao=") == 4
     # a usina e a equipe somam: a Altair na SP Norte 02 não tem tarefa
-    assert _html(logado, responsavel=CICLANO, usina="Altair", equipe="SP Norte 02").count("data-cartao=") == 0
+    assert _visivel(_html(logado, responsavel=CICLANO, usina="Altair", equipe="SP Norte 02")).count("data-cartao=") == 0
 
 
 def test_usina_que_nao_e_dele_sai_do_filtro_com_aviso(pagina, logado):
@@ -123,9 +124,9 @@ def test_fora_da_programacao_mostra_as_tarefas_das_usinas_dele(motivos, logado):
     assert 'href="/t/pcm/fora-da-programacao"' in fora and "Abrir o Fora da programação" in fora
     assert "data-me-pedir" not in fora and "Pedir a um setor exige o login de pessoa" in fora
     # a equipe e a usina valem nele
-    so_eq = _bloco(_html(logado, responsavel=CICLANO, equipe="SP Norte 02"), 'id="me-b-fora"')
+    so_eq = _bloco(_visivel(_html(logado, responsavel=CICLANO, equipe="SP Norte 02")), 'id="me-b-fora"')
     assert "OS 19541" in so_eq and "OS 19540" not in so_eq
-    so_us = _bloco(_html(logado, responsavel=CICLANO, usina="Altair"), 'id="me-b-fora"')
+    so_us = _bloco(_visivel(_html(logado, responsavel=CICLANO, usina="Altair")), 'id="me-b-fora"')
     assert "OS 19540" in so_us and "OS 19541" not in so_us
 
 
