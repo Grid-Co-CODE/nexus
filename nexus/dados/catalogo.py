@@ -2664,6 +2664,11 @@ CONHECIDAS = (
               "a justificativa da diferença entre a PV Operation e a conta da Grid (26/11/2026): 1 linha = usina do 5080 × "
               "dia, só o texto e a hora (quem escreveu não vai ao banco), a mais nova vence; a conta Grid escreve na aba "
               "Conferência PV Operation do 5080"),
+    Conhecida("thopen_comentarios", ("comentarios",), "apoio",
+              "os Comentários adicionais das usinas no Dashboard Thopen (11/12/2026, vários por usina, de toda conta que "
+              "vê a usina; só quem escreveu edita ou exclui): 1 linha = 1 ação (criou, editou, apagou) sobre 1 comentário, "
+              "só acrescentada; o texto vai selado com a chave do 5080 (o Nexus não abre) e quem escreveu só como "
+              "conta_id; o 5080 grava e lê (thopen/comentarios_extra.py da plataforma)"),
     Conhecida("email_tipos_app_campo", ("Tipos",), "apoio",
               "o catálogo dos e-mails automáticos do App (v380, 24/11/2026): uma linha por tipo, com o destino padrão "
               "como PAPEL, se está ligado, de onde vem a regra (Nexus ou App Setting), o modo e os números de 7 dias; "
