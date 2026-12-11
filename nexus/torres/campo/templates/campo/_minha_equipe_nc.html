@@ -1,0 +1,37 @@
+{% from "campo/_minha_equipe_macros.html" import hh, pl, aguarde with context %}
+{# Não couberam na semana (Levi, 01/12/2026: "eu queria aquele não couberam na semana, que fica lá no quadro da semana do
+   PCM [...] pode ser uma barra com cada cardzinho OS dessa, cinza [...] se o supervisor quiser, ele consegue incluir na
+   semana"): até então um <details> fechado no Backlog, que ele não achou. As pendentes do Quadro recortadas (equipe,
+   usina e busca), à vista logo abaixo do kanban, um cartão cinza por tarefa numa linha que rola de lado. O cartão é o
+   do kanban (mesmo tamanho e mesmas letras) com a borda tracejada de quem está fora da semana; o corpo abre a janela
+   do Quadro (`data-abrir`), e ele entra na fila de reprogramação arrastado para um dia (pcm-quadro.js) ou pelo
+   "Incluir na semana", que mostra o dia e o turno do `q-tpl-pend` no próprio cartão (minha-equipe.js). Nada grava sem
+   o Gravar da fila. Na semana só de consulta (sem `destino`) o cartão só abre a janela.
+   Desde 11/12/2026 a faixa leva TODAS as dele (o filtro no navegador esconde o que não passa); nenhuma passando, a
+   faixa fica escondida, e acima do teto (`Q.TETO_PENDENTES`) os cartões dão lugar ao "veja no Quadro da semana".
+   Desde 11/12/2026 também (a página tinha ido a 1,8 MB) os cartões vêm no pedaço pedido depois da página
+   (campo/_minha_equipe_pedaco.html, a mesma faixa): na página leve (`carregando`) fica só o título e o "Carregando…" #}
+{% if nao_couberam.total %}
+{% set pode_incluir = destino and destino.id %}
+<section class="me-nc" style="--nc-cols:{{ q.colunas|length if q and q.colunas else 5 }}" aria-labelledby="me-nc-t" data-me-parte="nc"{% if not carregando %} data-me-nc{% endif %}{% if pode_incluir and not carregando %} title="Arraste o cartão para um dia da semana ou use Incluir na semana: ele entra na fila, e só grava com o Gravar"{% endif %}{% if not nao_couberam.n %} hidden{% endif %}>
+  <header class="me-nc-cab"><h3 id="me-nc-t"><i class="ph ph-tray" aria-hidden="true"></i> Não couberam na semana</h3>
+    {% if not carregando %}<span class="mudo" data-me-nc-resumo>{{ pl(nao_couberam.n, 'tarefa', 'tarefas') }} de {{ pl(nao_couberam.usinas, 'usina', 'usinas') }} · {{ hh(nao_couberam.horas) }}</span>{% endif %}</header>
+  {% if carregando %}{{ aguarde() }}{% else %}
+  <div class="me-nc-rolo" tabindex="0" aria-label="As tarefas que não couberam na semana, rolagem horizontal"{% if not nao_couberam.mostradas %} hidden{% endif %}>
+    {% for g in nao_couberam.grupos %}{% for p in g.itens %}
+    <div class="q-cartao me-nc-cartao" data-pend="{{ p.i }}" data-os="{{ p.os }}" data-me-f="pend" data-usina-id="{{ p.me.us }}" data-equipe="{{ p.me.eq }}" data-busca="{{ p.me.busca }}" data-h="{{ p.me.h }}"{% if pode_incluir %} draggable="true"{% endif %}{% if not p.me.ver %} hidden{% endif %}>
+      <div class="me-nc-corpo" data-abrir role="button" tabindex="0" aria-label="Abrir a OS {{ p.os }}: {{ p.t }}">
+        <div class="q-c-topo"><span class="q-c-os gc-num" title="OS {{ p.os }} · {{ g.uc }}">OS {{ p.os }} · {{ g.uc }}</span><span class="me-nc-fila">na fila</span></div>
+        <div class="q-c-tarefa" title="{{ p.t }}">{{ p.t or 'tarefa sem nome' }}</div>
+        <div class="q-c-pe"><span class="q-c-tp">{{ p.tp or 'Sem tipo' }}</span><span>{{ p.h }}</span></div>
+        {% if p.mot %}<div class="me-nc-mot" title="{{ p.mot }}">{{ p.mot }}</div>{% endif %}
+      </div>
+      {% if pode_incluir %}<button type="button" class="me-nc-incluir" data-me-incluir aria-expanded="false" aria-label="Incluir na semana a OS {{ p.os }}"><i class="ph ph-calendar-plus" aria-hidden="true"></i> Incluir na semana</button>
+      <div class="q-pend-ctr me-nc-ctr" hidden></div>{% endif %}
+    </div>
+    {% endfor %}{% endfor %}
+  </div>
+  <p class="me-vazio" data-me-nc-muitas{% if nao_couberam.mostradas %} hidden{% endif %}>São muitas para a página: <a class="pcm-link" href="{{ url_quadro|na_raiz }}&amp;pend=1#pendentes" data-me-quadro-pend>veja no Quadro da semana</a>.</p>
+  {% endif %}
+</section>
+{% endif %}

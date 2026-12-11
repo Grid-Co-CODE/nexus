@@ -2328,7 +2328,14 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
   lê; a Minha equipe tira dela a marca do filtro), e o kanban tem um `{% if me_filtro_local %}` (SÓ a Minha equipe o
   define): o cartão ganha `data-me-f`, `data-equipe`, `data-busca`, `data-h`, `data-nova` e o `hidden` do que não passa,
   a frase de vazio e o "+N não exibidas" ficam sempre na coluna (escondidos quando não valem). No Quadro do PCM o HTML é
-  o de antes. Detalhe em `nexus/torres/campo/CLAUDE.md`, "Os filtros no navegador".
+  o de antes. Detalhe em `nexus/torres/campo/CLAUDE.md`, "Os filtros no navegador". Desde 11/12/2026 (a página leve da
+  Minha equipe; a do responsável de mais usinas tinha ido a 1,8 MB) há também o `{% if me_leve %}` (SÓ a página leve o
+  define): o cartão sai sem o `title` igual ao texto, o `aria-label`, o `draggable`/`role`/`tabindex`, o selo de motivo
+  vazio e o `data-busca` que o navegador refaz. E o `pcm-quadro.js` ganhou, sem mudar nada no Quadro: o `#q-dados` em
+  colunas (`QuadroLinha.itensDe`; o do Quadro, a lista de sempre, passa direto), o selo de motivo criado quando falta
+  (`pintarMotivos`) e o `window.QuadroPagina` (`item`, `ligarPendentes`: os cartões do "Não couberam" que chegam depois,
+  com os itens deles). O Quadro do PCM sai byte a byte igual (fora o código aleatório de cada pedido). Detalhe em
+  `nexus/torres/campo/CLAUDE.md`, "A página leve e o pedaço".
 - **Os números com a unidade (01/12/2026, rodada 4 da Minha equipe; Levi: "E esse 28 é o quê? [...] 9 criadas após o
   plano, 9 o quê? OS, tarefas [...] bota tarefas ali no mesmo tamanho de fonte do horas programadas, do lado [...] E
   branco"):** no cabeçalho do dia, o número segue grande e a unidade vai ao lado (`<b class="gc-num">N</b> <span

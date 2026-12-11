@@ -557,9 +557,10 @@ def test_a_barra_de_filtros_compacta_sem_select(pagina, cliente, banco, relogio)
     # o botão novo, com o ícone note-pencil
     botao = form.split("data-mn-novo", 1)[1].split("</button>", 1)[0]
     assert "ph-note-pencil" in botao and "Anotações do responsável" in botao
-    # a etiqueta do filtro aplicado, com o × que tira só aquele
+    # a etiqueta do filtro aplicado, com o × que tira só aquele (na página inteira, a sem JavaScript, o × a mantém:
+    # 11/12/2026, a página leve virou o padrão)
     etq = html.split('class="fo-etiquetas', 1)[1].split("</div>", 1)[0]
-    assert "SP Norte 01" in etq and 'href="/t/campo/responsaveis/equipe?responsavel=Ciclano+Chefe"' in etq
+    assert "SP Norte 01" in etq and 'href="/t/campo/responsaveis/equipe?responsavel=Ciclano+Chefe&amp;inteira=1"' in etq
     css = (RAIZ / "nexus" / "static" / "minha-equipe-notas.css").read_text(encoding="utf-8")
     assert ".me-fs" in css and ".mn-papel" in css
     assert "minha-equipe-notas.css" in html and "minha-equipe-notas.js" in html

@@ -35,7 +35,13 @@
      programação"): o botão abre e fecha o menu da linha (um aberto por vez), Esc fecha e devolve o foco ao botão;
    - o "Pedir a um setor" mais rápido ("poderia abrir mais rápido, já que é um processo interno do Nexus"): a janela da
      usina é pedida ao passar o mouse (ou focar) na seta, e o clique usa o que já chegou. A cópia vale `PRE_VALIDADE` e
-     serve UMA vez: o formulário leva o `novo_id` dele, e dois envios do mesmo formulário viram uma demanda só. */
+     serve UMA vez: o formulário leva o `novo_id` dele, e dois envios do mesmo formulário viram uma demanda só.
+   A página leve (11/12/2026; a do responsável de mais usinas tinha ido a 1,8 MB e 1,2 a 11 s no ar):
+   - o pedaço de baixo (o "Não couberam", os blocos e o Fora) chega depois (`data-me-pedaco-url`, pedido no começo da
+     página): cada parte vai no lugar do "Carregando…" dela e o filtro de AGORA vale nela (o escolhido antes também); se
+     falhar, o bloco diz, nunca "nenhuma";
+   - o cartão do kanban chega sem o que repetia no HTML, e volta aqui ao abrir: o `title` igual ao texto, o
+     `aria-label`, o `draggable`/`role`/`tabindex` e a busca (refeita do item da janela, `MinhaEquipeFiltro.buscaDe`). */
 (function () {
   'use strict';
   var raiz = document.querySelector('[data-me]');
@@ -64,7 +70,7 @@
   // URL (`history.replaceState`: recarregar ou mandar o link abre com o mesmo filtro, o servidor segue lendo o endereço)
   // e os links e formulários que levam o filtro. A regra é a do servidor (minha-equipe-filtro.js). Sem este arquivo, o
   // formulário vai ao servidor como antes (GET).
-  var F = window.MinhaEquipeFiltro;
+  var F = window.MinhaEquipeFiltro, QP = window.QuadroPagina;
   function lerJson(id) {
     try { return JSON.parse((document.getElementById(id) || {}).textContent || 'null'); } catch (e) { return null; }
   }
@@ -92,50 +98,84 @@
   var estado = {equipes: (cfg.equipes || []).slice(), usina: cfg.usina || '',
                 usinaId: cfg.usina_id == null ? null : cfg.usina_id, q: cfg.q || '', todos: !!cfg.todos, pend: !!cfg.pend};
 
-  // as partes filtráveis, lidas uma vez (o atributo não muda; só o `hidden`)
-  var els = [].map.call(raiz.querySelectorAll('[data-me-f]'), function (n) {
-    var eq = n.getAttribute('data-equipe');
-    return {n: n, tipo: n.getAttribute('data-me-f'), eq: eq ? eq.split('|') : [], us: n.getAttribute('data-usina-id'),
-            busca: n.hasAttribute('data-busca') ? n.getAttribute('data-busca') : null,
-            h: +n.getAttribute('data-h') || 0, nova: n.hasAttribute('data-nova'), ok: true};
-  });
-  function doTipo(t) { return els.filter(function (r) { return r.tipo === t; }); }
+  var kanban = raiz.querySelector('.me-kanban');
+  // ── o cartão leve (11/12/2026) ──────────────────────────────────────────────────────────────────────────────────
+  // A página leve não repete no HTML o que o cartão já diz: o `title` da usina, da equipe e da tarefa é o texto delas, o
+  // `aria-label` é "Abrir a OS N: tarefa", o `draggable`/`role`/`tabindex` só servem com este arquivo, e a busca sai do
+  // item da janela (o pcm-quadro.js já o tem) e do texto da usina no PCM (`usinas_busca`, um por usina do cadastro; o
+  // cartão de usina com outro texto traz a dele no HTML). Aqui volta tudo, uma vez, ao abrir. O cartão da página inteira
+  // (a sem JavaScript, `inteira=1`) já vem com tudo e passa direto
+  var BUSCA_US = cfg.usinas_busca || {};
+  function completarCartao(n) {
+    if (n.hasAttribute('role')) return;
+    var t = n.querySelector('.q-c-tarefa');
+    n.setAttribute('draggable', 'true');
+    n.setAttribute('role', 'button');
+    n.setAttribute('tabindex', '0');
+    n.setAttribute('aria-label', 'Abrir a OS ' + (n.getAttribute('data-os') || '') + ': ' + (t ? t.textContent : '')
+      + (n.querySelector('.q-c-frep') ? '. A FAMA também tem preventiva desta usina nesta semana' : ''));
+    n.querySelectorAll('.q-c-usina, .q-c-eq, .q-c-tarefa').forEach(function (e) {
+      if (!e.hasAttribute('title')) e.setAttribute('title', e.textContent);
+    });
+  }
+  function buscaDoCartao(n) {
+    if (n.hasAttribute('data-busca')) return n.getAttribute('data-busca');
+    var it = (QP && QP.item(+n.getAttribute('data-cartao'))) || {};
+    return F ? F.buscaDe([it.os, BUSCA_US[n.getAttribute('data-usina-id')], it.t, it.cl, it.cod]) : '';
+  }
+  if (kanban) kanban.querySelectorAll('.q-cartao[data-cartao]').forEach(completarCartao);
+
+  // as partes filtráveis, lidas uma vez (o atributo não muda; só o `hidden`): as do kanban (os cartões e as anotações)
+  // ao abrir; as de baixo (o "Não couberam", os blocos e o Fora) de novo quando o pedaço chega (`lerPartes`)
+  function marcados(nos) {
+    return nos.map(function (n) {
+      var eq = n.getAttribute('data-equipe'), tipo = n.getAttribute('data-me-f');
+      return {n: n, tipo: tipo, eq: eq ? eq.split('|') : [], us: n.getAttribute('data-usina-id'),
+              busca: tipo === 'cartao' ? buscaDoCartao(n) : n.hasAttribute('data-busca') ? n.getAttribute('data-busca') : null,
+              h: +n.getAttribute('data-h') || 0, nova: n.hasAttribute('data-nova'), ok: true};
+    });
+  }
+  function doKanban(sim) {
+    return [].filter.call(raiz.querySelectorAll('[data-me-f]'), function (n) { return !!kanban && kanban.contains(n) === sim; });
+  }
+  var KANBAN = marcados(doKanban(true)), PARTES = [];
+  function doTipo(t, lista) { return (lista || KANBAN.concat(PARTES)).filter(function (r) { return r.tipo === t; }); }
   var colunas = [].map.call(raiz.querySelectorAll('.me-kanban .q-col[data-dia]'), function (col) {
     var novas = col.querySelector('.q-col-novas');
-    return {col: col, cartoes: els.filter(function (r) { return r.tipo === 'cartao' && r.n.closest('.q-col') === col; }),
+    return {col: col, cartoes: KANBAN.filter(function (r) { return r.tipo === 'cartao' && r.n.closest('.q-col') === col; }),
             num: col.querySelector('.q-col-n b'), un: col.querySelector('.q-col-un'), h: col.querySelector('.q-col-h'),
             novas: novas, novasN: novas && novas.querySelector('b'), carga: col.querySelector('.q-carga'),
             barra: col.querySelector('.q-carga i'), vazio: col.querySelector('[data-me-col-vazio]'),
             mais: col.querySelector('[data-me-mais]')};
   });
-  var NOTAS = doTipo('nota'), PENDS = doTipo('pend'), CARTOES = doTipo('cartao');
+  var NOTAS = doTipo('nota', KANBAN), CARTOES = doTipo('cartao', KANBAN), PENDS = [], BLOCOS = [], BK = null;
   var SEM_DIA = (cfg.sem_dia || []).map(function (x) { return {eq: x[0] || [], us: x[1], busca: x[2]}; });
   function bloco(sel, tipo, um, varios, lista) {
     var sec = raiz.querySelector(sel);
     if (!sec) return null;
     var num = sec.querySelector('header .me-n b.gc-num');
-    return {sec: sec, itens: doTipo(tipo), num: num, un: num && num.parentNode.querySelector('.me-n-un'), um: um,
+    return {sec: sec, itens: doTipo(tipo, PARTES), num: num, un: num && num.parentNode.querySelector('.me-n-un'), um: um,
             varios: varios, lista: sec.querySelector(lista), vazio: sec.querySelector('[data-me-vazio]')};
   }
-  var BLOCOS = [bloco('[aria-labelledby="me-b-pausadas"]', 'pausada', 'OS', 'OS', 'ul.me-lista'),
-                bloco('[aria-labelledby="me-b-atrasadas"]', 'atrasada', 'tarefa', 'tarefas', 'ul.me-lista'),
-                bloco('.me-fora', 'fora', 'tarefa', 'tarefas', 'table.me-fora-tab')].filter(Boolean);
 
   // o filtro de tipo do Backlog (rodada 4; Levi, 01/12/2026: "E ficar mostrando sem essas administrativas e zeladoria
   // [...] se ele quiser ver, ele vai lá e filtra"): ao abrir vale "Sem administrativa e zeladoria" (o `data-padrao` do
   // campo); a escolha na lista ou o Enter esconde e mostra ali mesmo. Soma com o filtro da página: a OS fica à vista se
   // passa nos dois, e o número do cabeçalho conta essas. Sem este arquivo, o bloco mostra todas
-  var BK = (function () {
+  function iniciarBacklog() {
     var sec = raiz.querySelector('[data-me-backlog]'), campo = document.getElementById('me-tipo');
     if (!sec) return null;
     var num = sec.querySelector('[data-me-bk-n]');
-    return {sec: sec, campo: campo, itens: doTipo('backlog'), num: num, un: num && num.parentNode.querySelector('.me-n-un'),
-            lista: sec.querySelector('ul.me-lista'), tipoCampo: sec.querySelector('.me-bk-tipo'),
-            msg: sec.querySelector('[data-me-tipo-msg]'), vazioTipo: sec.querySelector('[data-me-bk-vazio]'),
-            vazio: sec.querySelector('[data-me-vazio]'),
-            PADRAO: (campo && campo.getAttribute('data-padrao')) || 'Sem administrativa e zeladoria',
-            TODOS: 'Todos os tipos', escolha: ''};
-  })();
+    var bk = {sec: sec, campo: campo, itens: doTipo('backlog', PARTES), num: num,
+              un: num && num.parentNode.querySelector('.me-n-un'),
+              lista: sec.querySelector('ul.me-lista'), tipoCampo: sec.querySelector('.me-bk-tipo'),
+              msg: sec.querySelector('[data-me-tipo-msg]'), vazioTipo: sec.querySelector('[data-me-bk-vazio]'),
+              vazio: sec.querySelector('[data-me-vazio]'),
+              PADRAO: (campo && campo.getAttribute('data-padrao')) || 'Sem administrativa e zeladoria',
+              TODOS: 'Todos os tipos', escolha: ''};
+    if (campo) ligarTipo(bk);
+    return bk;
+  }
   function backlogPintar() {
     if (!BK || !BK.itens.length) return;
     var esc = BK.escolha, alvo = semAcento(esc), daPagina = 0, n = 0;
@@ -158,7 +198,7 @@
         + ' para ver as ' + daPagina + ' OS.' : 'Nenhuma OS desse tipo no Backlog.');
     }
   }
-  if (BK && BK.campo) (function () {
+  function ligarTipo(BK) {
     var opcoes = lerJson('me-tipos') || [];
     function resolver(texto) {
       var t = semAcento(texto);
@@ -184,7 +224,17 @@
       else if (BK.msg) BK.msg.textContent = 'Nenhum tipo com esse nome no Backlog.';
     });
     BK.campo.value = BK.escolha = BK.PADRAO;
-  })();
+  }
+  // as partes de baixo: as que já estão na página (a inteira) ou as que chegaram no pedaço
+  function lerPartes() {
+    PARTES = marcados(doKanban(false));
+    PENDS = doTipo('pend', PARTES);
+    BLOCOS = [bloco('[aria-labelledby="me-b-pausadas"]', 'pausada', 'OS', 'OS', 'ul.me-lista'),
+              bloco('[aria-labelledby="me-b-atrasadas"]', 'atrasada', 'tarefa', 'tarefas', 'ul.me-lista'),
+              bloco('.me-fora', 'fora', 'tarefa', 'tarefas', 'table.me-fora-tab')].filter(Boolean);
+    BK = iniciarBacklog();
+  }
+  lerPartes();
 
   var form = raiz.querySelector('[data-me-filtros]'), campoEq = document.getElementById('me-eq'),
       campoUs = document.getElementById('me-us'), busca = raiz.querySelector('.me-busca'),
@@ -200,10 +250,11 @@
   // que por padrão é o de agora; o × e o Limpar o tiram, como o `me_barra` do servidor)
   function urlDaPagina(op) {
     op = op || {};
+    // o `inteira` sai: a página que o filtro escreve é a leve (a inteira é a do formulário sem JavaScript)
     var u = new URL(location.href), eqs = op.sem === 'equipe' || op.sem === 'ambos' ? [] : estado.equipes;
     var us = op.sem === 'usina' || op.sem === 'ambos' ? '' : estado.usina, q = String(estado.q || '').trim();
     var todos = op.todos === undefined ? estado.todos : op.todos;
-    ['equipe', 'usina', 'q', 'todos', 'pend', 'feito', 'n', 'commit', 'ok', 'erro'].forEach(function (k) { u.searchParams.delete(k); });
+    ['equipe', 'usina', 'q', 'todos', 'pend', 'feito', 'n', 'commit', 'ok', 'erro', 'inteira'].forEach(function (k) { u.searchParams.delete(k); });
     if (eqs.length) u.searchParams.set('equipe', eqs.slice().sort().join('|'));
     if (us) u.searchParams.set('usina', us);
     if (q) u.searchParams.set('q', q);
@@ -283,7 +334,8 @@
   function aplicar(trocarUrl) {
     if (!F) return;
     var f = cfg.so_usina ? F.filtro([], estado.usinaId, '') : F.filtro(estado.equipes, estado.usinaId, estado.q);
-    els.forEach(function (r) { r.ok = F.passa(r, f); });
+    KANBAN.forEach(function (r) { r.ok = F.passa(r, f); });
+    PARTES.forEach(function (r) { r.ok = F.passa(r, f); });
     // o kanban: o teto de cartões por dia vale sobre o que passa ("+N não exibidas"), e os números saem do que passa.
     // Os cartões que voltam à vista entram em duas vezes: os primeiros de cada dia (os que a coluna mostra sem rolar)
     // já, e o resto logo depois do quadro seguinte (`aos_poucos`). Medido no Edge sem janela com 304 cartões: mostrar de
@@ -484,6 +536,57 @@
   }
   // ao abrir: o servidor já mandou a página com o filtro do endereço (a mesma regra); aqui vale o tipo padrão do Backlog
   if (F) aplicar(false); else backlogPintar();
+
+  // ── o pedaço de baixo (11/12/2026) ──────────────────────────────────────────────────────────────────────────────
+  // A página leve (a do responsável de mais usinas tinha ido a 1,8 MB e 1,2 a 11 s no ar) traz o "Não couberam", os
+  // blocos e o Fora num pedaço pedido no começo da página (`window.nexusMePedaco`, o `fetch` de lá; sem ele, aqui). Cada
+  // parte do pedaço vai no lugar da que diz "Carregando…" (o mesmo `data-me-parte`); os cartões do "Não couberam" se
+  // ligam na janela e na fila do Quadro (`QuadroPagina.ligarPendentes`) e o campo do tipo do Backlog na lista digitável,
+  // sem fechar a que estiver aberta (a pessoa pode estar escolhendo a equipe). Depois vale o filtro de AGORA: o escolhido
+  // antes de o pedaço chegar também. Se falhar, cada parte diz que não leu (nunca "nenhuma"). `data-me-pedaco` diz em
+  // que pé está (carregando, pronto, falhou): a prova no navegador espera por ele
+  var NOMES_PARTE = {nc: 'as tarefas que não couberam na semana', pausadas: 'as OS pausadas',
+                     atrasadas: 'as tarefas atrasadas', backlog: 'o Backlog', fora: 'o Fora da programação'};
+  function pedacoChegou(html) {
+    var tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    var c = tpl.content, tipos = c.querySelector('#me-tipos'), pac = c.querySelector('script[data-me-q-itens]'), pacote = null;
+    if (tipos) { var velho = document.getElementById('me-tipos'); if (velho) velho.remove(); raiz.appendChild(tipos); }
+    if (pac) { try { pacote = JSON.parse(pac.textContent); } catch (e) { pacote = null; } pac.remove(); }
+    var novas = [];
+    ['nc', 'pausadas', 'atrasadas', 'backlog', 'fora'].forEach(function (nome) {
+      var lugar = raiz.querySelector('[data-me-parte="' + nome + '"]'), parte = c.querySelector('[data-me-parte="' + nome + '"]');
+      if (parte && lugar) lugar.replaceWith(parte);
+      else if (parte && nome === 'nc' && kanban) kanban.after(parte);     // a semana ganhou pendentes entre os dois pedidos
+      else if (lugar) lugar.remove();                                     // o pedaço não tem a parte (o "Não couberam" vazio)
+      if (parte) novas.push(parte);
+    });
+    var nc = raiz.querySelector('[data-me-parte="nc"]');
+    if (nc && pacote && QP) QP.ligarPendentes(nc, pacote);
+    if (window.listaSugestoesLigar) novas.forEach(function (n) { window.listaSugestoesLigar(n); });
+    lerPartes();
+    if (F) aplicar(false); else backlogPintar();
+    raiz.setAttribute('data-me-pedaco', 'pronto');
+  }
+  function pedacoFalhou(e) {
+    raiz.querySelectorAll('[data-me-carregando]').forEach(function (p) {
+      var parte = p.closest('[data-me-parte]'), nome = parte && NOMES_PARTE[parte.getAttribute('data-me-parte')];
+      p.removeAttribute('data-me-carregando');
+      p.className = 'me-falha';
+      p.textContent = 'Não consegui ler ' + (nome || 'esta parte') + ' agora (' + ((e && e.message) || 'erro')
+        + '): recarregue a página para tentar de novo.';
+    });
+    raiz.setAttribute('data-me-pedaco', 'falhou');
+  }
+  var URL_PEDACO = raiz.getAttribute('data-me-pedaco-url');
+  if (URL_PEDACO) {
+    raiz.setAttribute('data-me-pedaco', 'carregando');
+    (window.nexusMePedaco || fetch(URL_PEDACO, {credentials: 'same-origin', cache: 'no-store'})).then(function (r) {
+      if (r.redirected && /\/entrar/.test(r.url)) throw new Error('a sessão do Nexus caiu');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    }).then(pedacoChegou).catch(pedacoFalhou);
+  }
 
   // ── o menu das OS pausadas (rodada 4) ────────────────────────────────────────────────────────────────────────────
   var menuAberto = null;

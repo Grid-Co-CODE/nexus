@@ -51,6 +51,15 @@
     return true;
   }
 
+  // a busca do cartão do kanban refeita das partes (11/12/2026, a página leve; Levi: a página tinha ido a 1,8 MB e o
+  // `data-busca` repetia o texto do cartão): a chave de cada parte, as vazias fora, juntas por um espaço. É o mesmo que a
+  // chave do texto todo (`minha_equipe._busca`: a chave só troca letra por letra e junta os espaços); o teste confere
+  function buscaDe(partes) {
+    var out = [];
+    (partes || []).forEach(function (p) { var k = chave(p); if (k) out.push(k); });
+    return out.join(' ');
+  }
+
   // a soma do `sum` do Python (3.12+): a compensada de Neumaier, na mesma ordem
   function soma(lista) {
     var s = 0, c = 0;
@@ -82,7 +91,7 @@
     return arred1(soma(lista)).toFixed(1).replace('.', ',') + ' h';
   }
 
-  var api = {chave: chave, termo: termo, filtro: filtro, passa: passa, soma: soma, arred1: arred1,
+  var api = {chave: chave, termo: termo, filtro: filtro, passa: passa, buscaDe: buscaDe, soma: soma, arred1: arred1,
              horasDoDia: horasDoDia, horasDaFaixa: horasDaFaixa};
   raiz.MinhaEquipeFiltro = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

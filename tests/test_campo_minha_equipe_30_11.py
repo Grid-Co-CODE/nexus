@@ -102,6 +102,10 @@ def pagina(app, tela, tmp_path, monkeypatch):
 
 
 def _html(c, **q):
+    """A página INTEIRA (`inteira=1`): desde 11/12/2026 o padrão é a página leve, com os blocos, o Fora e o "Não couberam"
+    num pedaço pedido depois (test_campo_minha_equipe_peso_11_12.py prova que a leve e o pedaço são a inteira, parte a
+    parte); a inteira é a do formulário sem JavaScript, com tudo, e é ela que estes testes leem."""
+    q.setdefault("inteira", "1")
     r = c.get(URL, query_string=q)
     assert r.status_code == 200, r.status_code
     return r.get_data(as_text=True)

@@ -812,6 +812,16 @@ def responsaveis_equipe():
     return minha_equipe_tela.montar()
 
 
+@bp.route("/responsaveis/equipe/blocos")
+def responsaveis_equipe_blocos():
+    """O pedaço da Minha equipe (11/12/2026): o "Não couberam na semana", os blocos (OS pausadas, Tarefas atrasadas,
+    Backlog) e a tabela do Fora da programação, que a página leve pede logo depois de abrir. Com os filtros no navegador
+    a página do responsável de mais usinas tinha ido a 1,8 MB e 1,2 a 11 s no ar; estas partes ficam por baixo do kanban.
+    A mesma conta da página inteira (`minha_equipe_tela.montar(pedaco=True)`), debaixo do mesmo portão, `no-store`."""
+    from . import minha_equipe_tela
+    return minha_equipe_tela.montar(pedaco=True)
+
+
 @bp.route("/responsaveis/equipe/fora/voltar", methods=["POST"])
 def responsaveis_equipe_fora_voltar():
     """O "Voltar para a programação" da tabela Fora da programação da Minha equipe (Levi, 01/12/2026: "tem um jeito do

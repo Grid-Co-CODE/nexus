@@ -339,10 +339,13 @@ def test_o_botao_so_para_quem_pode_marcar(motivos, app, monkeypatch):
 def test_voltar_para_a_programacao_tira_o_motivo_e_volta_para_a_minha_equipe(motivos, logado, app):
     fora = _fora(_html(logado, responsavel=CICLANO))
     item = _item(fora, "19540")
-    r = logado.post(VOLTAR, data={"item": item, "responsavel": CICLANO, "v_equipe": "SP Norte 01", "v_q": "x" * 200})
+    # o formulário da página inteira (a sem JavaScript, `_html`) leva o `v_inteira` e volta para ela (11/12/2026)
+    r = logado.post(VOLTAR, data={"item": item, "responsavel": CICLANO, "v_equipe": "SP Norte 01", "v_q": "x" * 200,
+                                  "v_inteira": "1"})
     assert r.status_code == 303
     loc = r.headers["Location"]
     assert loc.startswith("/t/campo/responsaveis/equipe?responsavel=Ciclano+Chefe") and "equipe=SP+Norte+01" in loc
+    assert loc.endswith("&inteira=1")
     assert ("q=" + "x" * 80 + "&") in loc + "&" and "x" * 81 not in loc
     assert item not in M.vigentes(app.config, M.ler(app.config, forcar=True))
     html = logado.get(loc.replace("&q=" + "x" * 80, "")).get_data(as_text=True)

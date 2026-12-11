@@ -1,0 +1,71 @@
+{% from "campo/_minha_equipe_macros.html" import numero, falhou, aguarde, os_card, pedir with context %}
+{# Os três blocos da Minha equipe (OS pausadas, Tarefas atrasadas e Backlog), sem a grade deles (`.me-blocos`, que fica na
+   página). Desde 11/12/2026 vêm no pedaço pedido depois da página (campo/_minha_equipe_pedaco.html; a página do
+   responsável de mais usinas tinha ido a 1,8 MB): na página leve (`carregando`) cada bloco é só o título, o "—" e o
+   "Carregando…"; na página inteira (sem JavaScript) e no pedaço, o bloco todo. Cada um leva `data-me-parte`: o
+   minha-equipe.js troca o lugar pelo bloco que chegou. #}
+
+  {# OS pausadas: as do Quadro em "Pausada" e as paradas da Visão (o motivo do PCM ou a justificativa do App), uma por OS,
+     a mais antiga em cima; o tom é o do Painel (pausada = neutro). O menu da linha (rodada 4; Levi, 01/12/2026: "ao
+     passar o mouse poderia aparecer os 3 pontos aqui, que ele clica e manda voltar para a programação [...] algo
+     parecido com o que acontece na parte de PCM fora da programação"): o botão aparece ao passar o mouse e ao focar
+     com o teclado, só para quem `pode_marcar()`. Com motivo marcado, o "Voltar para a programação" da tabela do Fora
+     (a mesma rota, a mesma permissão e a mesma confirmação; leva os itens da OS); pausada no Fracttal, sem motivo
+     para tirar, a frase de como retomar, sem botão falso. A seta do Pedir a um setor continua #}
+  <section class="me-bloco" aria-labelledby="me-b-pausadas" data-me-parte="pausadas">
+    <header><h3 id="me-b-pausadas"><i class="ph ph-pause-circle" aria-hidden="true"></i> OS pausadas</h3>{{ numero(none if carregando else n_vis.pausadas, 'OS', 'OS') }}</header>
+    {% if carregando %}{{ aguarde() }}
+    {% elif pausadas %}<ul class="me-lista{% if pode_voltar %} me-lista--mais{% endif %}" tabindex="0" aria-label="As OS pausadas, a mais antiga em cima"{% if not n_vis.pausadas %} hidden{% endif %}>{% for x in pausadas %}
+      <li data-me-f="pausada" data-usina-id="{{ x.me.us }}" data-equipe="{{ x.me.eq }}"{% if not x.me.ver %} hidden{% endif %}><div class="me-l-t"><b>{{ os_card(x.os) }} · {{ x.usina }}</b><span>{{ [x.tarefa, x.tecnico]|select|join(' · ') or 'parada pelo motivo do PCM ou pelo App' }}</span></div>
+        <span class="me-l-d cn-t-neutro" title="{{ x.motivo }}{% if x.dias is not none %} · {{ x.dias }} d{% endif %}">{{ x.motivo }}{% if x.dias is not none %} · {{ x.dias }} d{% endif %}</span>{{ pedir(x.usina_id, x.os, x.usina) }}
+        {%- if pode_voltar and (x.itens or x.origem in ('quadro', 'pausa_app')) %}<button type="button" class="me-mais-b" aria-expanded="false" aria-controls="me-mais-{{ loop.index }}" title="Mais ações" aria-label="Mais ações da OS {{ x.os }}"><i class="ph ph-dots-three" aria-hidden="true"></i></button>
+        <div class="me-mais" id="me-mais-{{ loop.index }}" hidden>{% if x.itens %}<form method="post" action="{{ url_voltar|na_raiz }}" onsubmit="return confirm('{{ confirma_voltar }}')" data-me-volta>
+          {% for i in x.itens %}<input type="hidden" name="item" value="{{ i }}">{% endfor %}<input type="hidden" name="responsavel" value="{{ responsavel }}">{% for k, v in volta_fora %}<input type="hidden" name="v_{{ k }}" value="{{ v }}">{% endfor %}
+          <button type="submit" class="me-mais-i" title="Tira o motivo, como o Tirar motivo do PCM: {{ confirma_voltar }}"><i class="ph ph-arrow-u-up-left" aria-hidden="true"></i> Voltar para a programação</button></form>
+        {%- else %}<p class="me-mais-nota">Pausada no Fracttal: retome a OS pelo App ou pelo Fracttal</p>{% endif %}</div>{% endif %}</li>{% endfor %}</ul>
+    <p class="me-vazio" data-me-vazio{% if n_vis.pausadas %} hidden{% endif %}>Nenhuma OS pausada.</p>
+    {% else %}<p class="me-vazio">Nenhuma OS pausada.</p>{% endif %}
+  </section>
+
+  {# Tarefas atrasadas (rodada 3; Levi, 01/12/2026: "tem coisa em verificação e tem outras coisas que só estão
+     atrasadas. Seria interessante trocar por tarefas atrasadas [...] E essas em verificação aí, tem que sair"): tarefa
+     a tarefa, pela régua de "Atrasada" da Visão do gestor (programada antes de hoje e não executada; a pausada fica
+     no bloco das OS pausadas; a cancelada sai), das usinas dele com a equipe, a usina e a busca. A tarefa cuja OS já
+     está no Backlog não entra ("você compara com o backlog e vê o que realmente é necessário"). Pela cópia da Gestão
+     PCM que já está na memória: sem ela, "lendo", nunca "nenhuma" #}
+  <section class="me-bloco" aria-labelledby="me-b-atrasadas" data-me-parte="atrasadas">
+    <header title="Programada antes de hoje e não executada (a régua da Visão do gestor). A pausada fica em OS pausadas, a cancelada sai, e a tarefa cuja OS já está no Backlog fica lá: aqui é o que venceu e precisa ir a campo agora."><h3 id="me-b-atrasadas"><i class="ph ph-alarm" aria-hidden="true"></i> Tarefas atrasadas</h3>{{ numero(none if carregando or lendo_gestao else n_vis.atrasadas, 'tarefa', 'tarefas') }}</header>
+    {% if carregando %}{{ aguarde() }}{% else %}
+    {{ falhou('atrasadas') }}
+    {% if lendo_gestao %}<p class="me-vazio" role="status">Lendo a Gestão PCM: as tarefas atrasadas aparecem ao recarregar em instantes.</p>
+    {% elif atrasadas %}<ul class="me-lista" tabindex="0" aria-label="As tarefas atrasadas, a mais atrasada em cima"{% if not n_vis.atrasadas %} hidden{% endif %}>{% for x in atrasadas %}
+      <li data-me-f="atrasada" data-usina-id="{{ x.me.us }}" data-equipe="{{ x.me.eq }}" data-busca="{{ x.me.busca }}"{% if not x.me.ver %} hidden{% endif %}><div class="me-l-t"><b>{{ os_card(x.os) }} · {{ x.usina }}</b><span title="{{ x.tarefa }}">{{ x.tarefa or 'tarefa sem nome' }}</span><span>programada em {{ x.programada }}</span></div>
+        <span class="me-l-d cn-t-alerta">{{ x.dias }} d</span>{{ pedir(x.usina_id, x.os, x.usina) }}</li>{% endfor %}</ul>
+    <p class="me-vazio" data-me-vazio{% if n_vis.atrasadas %} hidden{% endif %}>Nenhuma tarefa atrasada.</p>
+    {% elif not avisos.get('atrasadas') and not avisos.get('backlog') %}<p class="me-vazio">Nenhuma tarefa atrasada.</p>{% endif %}
+    {% endif %}
+  </section>
+
+  {# Backlog: o Radar de Backlog do Acompanhamento PCM (OS em processo abertas há mais de 25 dias) das usinas dele. As
+     que não couberam na semana saíram daqui para a faixa debaixo do kanban (Levi, 01/12/2026). A OS daqui não se
+     repete nas Tarefas atrasadas (rodada 3). O campo "Tipo" (rodada 4; Levi, 01/12/2026: "Tem muita zeladoria em
+     backlog administrativa [...] E ficar mostrando sem essas administrativas e zeladoria [...] se ele quiser ver, ele
+     vai lá e filtra"): a lista digitável do Nexus (nunca um <select>), com "Sem administrativa e zeladoria" (o padrão
+     ao abrir, aplicado no navegador pelo minha-equipe.js), "Todos os tipos" e cada tipo do bloco; o número do
+     cabeçalho acompanha. Sem JavaScript, mostra todas #}
+  <section class="me-bloco" aria-labelledby="me-b-backlog" data-me-parte="backlog"{% if not carregando %} data-me-backlog{% endif %}>
+    <header title="OS em processo aberta há mais de 25 dias (o Radar de Backlog do Acompanhamento PCM): a OS velha. As tarefas dela não se repetem em Tarefas atrasadas."><h3 id="me-b-backlog"><i class="ph ph-stack" aria-hidden="true"></i> Backlog</h3>{{ numero(none if carregando or (lendo_backlog and not backlog) else n_vis.backlog, 'OS', 'OS', ' data-me-bk-n') }}</header>
+    {% if carregando %}{{ aguarde() }}{% else %}
+    {{ falhou('backlog') }}
+    {% if lendo_backlog %}<p class="me-vazio" role="status">Lendo a Gestão PCM: o Radar de Backlog aparece ao recarregar em instantes.</p>{% endif %}
+    {% if backlog %}<div class="me-bk-tipo"{% if not n_vis.backlog %} hidden{% endif %}><label class="gc-rotulo" for="me-tipo">Tipo</label>
+      <input class="gc-campo me-tipo" id="me-tipo" data-lista="me-tipos" value="" data-padrao="{{ sem_adm_zel }}" autocomplete="off" spellcheck="false"
+             placeholder="Todos os tipos" aria-describedby="me-tipo-msg"><span class="me-eq-msg" id="me-tipo-msg" role="status" data-me-tipo-msg></span></div>
+    <ul class="me-lista" tabindex="0" aria-label="As OS abertas há mais de 25 dias, a mais velha em cima"{% if not n_vis.backlog %} hidden{% endif %}>{% for x in backlog %}
+      <li data-me-f="backlog" data-usina-id="{{ x.me.us }}" data-equipe="{{ x.me.eq }}"{% if not x.me.ver %} hidden{% endif %} data-tipo="{{ x.tipo }}"{% if x.adm %} data-me-adm{% endif %}><div class="me-l-t"><b>{{ os_card(x.os) }} · {{ x.u }}</b><span>{{ x.tipo }}{% if x.cri %} · aberta em {{ dia_curto(x.cri) }}{% endif %}{% if x.pct %} · {{ x.pct }}% feita{% endif %}</span></div>
+        <span class="me-l-d cn-t-alerta">{{ x.idade }} d</span>{{ pedir(x.usina_id, x.os, x.u) }}</li>{% endfor %}</ul>
+    <p class="me-vazio" data-me-bk-vazio hidden></p>
+    <p class="me-vazio" data-me-vazio{% if n_vis.backlog %} hidden{% endif %}>Nenhuma OS aberta há mais de 25 dias.</p>
+    {% elif not lendo_backlog and not avisos.get('backlog') %}<p class="me-vazio">Nenhuma OS aberta há mais de 25 dias.</p>{% endif %}
+    {% endif %}
+  </section>

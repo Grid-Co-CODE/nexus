@@ -1,0 +1,41 @@
+{% from "campo/_minha_equipe_macros.html" import pl, numero, falhou, aguarde, os_card, pedir with context %}
+{# Fora da programação em TABELA, na largura toda, abaixo dos blocos e da coluna (rodada 3; Levi, 01/12/2026: "pode ser
+   uma tabela abaixo, explicando a OS, qual é o nome da tarefa e o motivo dela ter ficado fora"): as tarefas do painel do
+   PCM (motivo que tira da programação e as justificativas do App, menos as finalizadas no Fracttal) das usinas dele, com
+   a equipe e a usina escolhidas; a mais antiga em cima. As colunas quebram linha: nada rola de lado. O "Voltar para a
+   programação" é o "Tirar motivo" do PCM (Levi: "Tanto como o PCM faz, ele tem que ter esse poder"), só para quem
+   `pode_marcar()`, com a confirmação antes; o motivo do App também se tira. Não é o "Não couberam na semana" (o do
+   Quadro, debaixo do kanban). Sem a Gestão PCM na memória, a finalizada não tem como sair: a tabela diz.
+   Desde 11/12/2026 a tabela vem no pedaço pedido depois da página (campo/_minha_equipe_pedaco.html): na página leve
+   (`carregando`) fica o título, o link e o "Carregando…" #}
+<section class="me-fora" aria-labelledby="me-b-fora" data-me-parte="fora">
+  <header class="me-fora-cab"><h3 id="me-b-fora"><i class="ph ph-calendar-x" aria-hidden="true"></i> Fora da programação</h3>{{ numero(n_vis.fora if not carregando and fora_prog and not fora_prog.lendo else none, 'tarefa', 'tarefas') }}
+    <a class="cn-link me-fora-link" href="{{ '/t/pcm/fora-da-programacao'|na_raiz }}">Abrir o Fora da programação</a></header>
+  {% if carregando %}{{ aguarde() }}{% else %}
+  {{ falhou('fora') }}{% if not fora_prog and not avisos.get('fora') %}{{ falhou('cadastro') }}{% endif %}
+  {% if fora_prog and fora_prog.lendo %}<p class="me-vazio" role="status">Lendo o Fora da programação: aparece ao recarregar em instantes.</p>
+  {% elif fora_prog %}
+  {% if fora_prog.sem_gestao %}<p class="me-falha" role="status">Sem a Gestão PCM agora: pode haver tarefa já finalizada na lista.</p>{% endif %}
+  {% if fora_prog.itens %}
+  <table class="me-fora-tab"{% if not n_vis.fora %} hidden{% endif %}>
+    <colgroup><col class="me-fc-os"><col class="me-fc-usina"><col class="me-fc-tarefa"><col class="me-fc-motivo"><col class="me-fc-desde"><col class="me-fc-acao"></colgroup>
+    <thead><tr><th scope="col">OS</th><th scope="col">Usina</th><th scope="col">Tarefa</th><th scope="col">Motivo</th><th scope="col">Desde</th><th scope="col"><span class="so-leitor">Ação</span></th></tr></thead>
+    <tbody>{% for x in fora_prog.itens %}
+      <tr data-me-f="fora" data-usina-id="{{ x.me.us }}" data-equipe="{{ x.me.eq }}"{% if not x.me.ver %} hidden{% endif %}>
+        <td>{{ os_card(x.os) }}</td>
+        <td>{{ x.usina }}</td>
+        <td>{{ x.tarefa or 'tarefa sem nome' }}</td>
+        <td>{{ [x.motivo, 'do App' if x.do_app else '', x.quem]|select|join(' · ') }}</td>
+        <td class="me-fora-desde">{% if x.desde_dm %}{{ x.desde_dm }}{% endif %}{% if x.dias is not none %} <span class="mudo">· {{ x.dias }} d</span>{% endif %}{% if not x.desde_dm and x.dias is none %}—{% endif %}</td>
+        <td class="me-fora-acao"><div class="me-fora-acoes">{% if pode_voltar and x.item_id %}<form method="post" action="{{ url_voltar|na_raiz }}" onsubmit="return confirm('{{ confirma_voltar }}')" data-me-volta>
+            <input type="hidden" name="item" value="{{ x.item_id }}"><input type="hidden" name="responsavel" value="{{ responsavel }}">{% for k, v in volta_fora %}<input type="hidden" name="v_{{ k }}" value="{{ v }}">{% endfor %}
+            <button type="submit" class="gc-btn gc-btn--ui gc-btn--contorno me-voltar" title="Tira o motivo, como o Tirar motivo do PCM: {{ confirma_voltar }}"><i class="ph ph-arrow-u-up-left" aria-hidden="true"></i> Voltar para a programação</button></form>{% endif %}{{ pedir(x.usina_id, x.os, x.usina) }}</div></td>
+      </tr>{% endfor %}
+    </tbody>
+  </table>
+  <p class="me-vazio" data-me-vazio{% if n_vis.fora %} hidden{% endif %}>Nenhuma tarefa fora da programação.</p>
+  {% else %}<p class="me-vazio">Nenhuma tarefa fora da programação.</p>{% endif %}
+  {% if fora_prog.sem_usina %}<p class="me-nota">{{ pl(fora_prog.sem_usina, 'tarefa', 'tarefas') }} sem usina do cadastro {{ 'fica' if fora_prog.sem_usina == 1 else 'ficam' }} de fora.</p>{% endif %}
+  {% endif %}
+  {% endif %}
+</section>

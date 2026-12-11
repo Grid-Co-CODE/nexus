@@ -1,0 +1,14 @@
+{# O pedaço da Minha equipe (11/12/2026; rota `torre_campo.responsaveis_equipe_blocos`, montado por
+   `minha_equipe_tela.montar(pedaco=True)`): o que fica por baixo do kanban, pedido pela página logo depois de abrir. Os
+   filtros no navegador tinham levado a página do responsável de mais usinas a 1,8 MB (1,2 a 11 s no ar; antes ~0,7 s), e
+   estas partes são as que não aparecem ao abrir: o "Não couberam na semana", os três blocos e a tabela do Fora da
+   programação. São os MESMOS pedaços da página inteira (a sem JavaScript), com o filtro do endereço; cada um leva
+   `data-me-parte`, e o minha-equipe.js põe cada um no lugar do "Carregando…" dele e aplica o filtro de AGORA (o
+   escolhido antes de o pedaço chegar também). Junto, a lista de tipos do Backlog e os itens da janela do Quadro dos
+   cartões do "Não couberam" (`data-me-q-itens`: em colunas, como o q-dados da página leve), que o pcm-quadro.js liga
+   (`QuadroPagina.ligarPendentes`). #}
+{% include "campo/_minha_equipe_nc.html" %}
+{% include "campo/_minha_equipe_blocos.html" %}
+{% include "campo/_minha_equipe_fora.html" %}
+<script type="application/json" id="me-tipos">{{ tipos_backlog|tojson }}</script>
+{% if pacote_nc %}<script type="application/json" data-me-q-itens>{{ pacote_nc }}</script>{% endif %}

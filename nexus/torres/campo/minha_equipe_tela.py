@@ -20,16 +20,25 @@ foram para cada técnico (`coluna`), as Pendências viraram as Tarefas atrasadas
 programação é uma tabela com o "Voltar para a programação" (`voltar`, o "Tirar motivo" do PCM).
 
 Rodada 4 (Levi, 01/12/2026): o Backlog com o filtro de tipo (sem administrativa e zeladoria ao abrir) e o "Voltar para a
-programação" também no menu de cada OS pausada com motivo (`voltar` aceita os itens da OS, um ou mais)."""
+programação" também no menu de cada OS pausada com motivo (`voltar` aceita os itens da OS, um ou mais).
+
+A página leve (11/12/2026): com os filtros no navegador (c8dce299) a página passou a trazer a semana inteira dele, e a do
+responsável de mais usinas foi de ~660 KB / 0,7 s para 1,8 MB / 1,2 a 11 s no ar. `montar` serve três coisas, pela
+mesma conta: a página LEVE (o padrão: o kanban, a coluna e o topo; os blocos, o Fora e os cartões do "Não couberam" no
+lugar de um "Carregando…"), o PEDAÇO (`montar(pedaco=True)`, a rota irmã `/equipe/blocos`: exatamente essas partes,
+pedidas pela página logo depois de abrir) e a página INTEIRA (`inteira=1`, a de antes: a do formulário sem
+JavaScript)."""
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import unicodedata
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 
 from flask import abort, current_app, make_response, redirect, render_template, request, session
+from markupsafe import Markup
 from werkzeug.datastructures import ImmutableMultiDict
 
 from ...campo import minha_equipe as ME
@@ -54,10 +63,22 @@ FONTES = {"cadastro": "o cadastro do Nexus", "quadro": "a semana do PCM", "backl
 # o aviso do "Voltar para a programação" que volta para cá (o ok ou o erro do `pcm.telas.tirar_motivo`), na sessão: a
 # chave é desta página, para a frase não aparecer depois no painel do PCM
 AVISO_FORA = "minha_equipe_fora_aviso"
-# os filtros que a volta do "Voltar para a programação" leva de volta (o caminho é fixo: só a query)
-_VOLTA = ("semana", "rodada", "equipe", "usina", "q")
+# os filtros que a volta do "Voltar para a programação" leva de volta (o caminho é fixo: só a query); o `inteira` é o da
+# página sem JavaScript (11/12/2026), que volta para a página inteira
+_VOLTA = ("semana", "rodada", "equipe", "usina", "q", "inteira")
+# o pedaço da página leve (11/12/2026): a rota irmã e o que ele leva do endereço da página (a semana e o filtro dela)
+PEDACO = CAMINHO + "/blocos"
+_DO_PEDACO = ("semana", "rodada", "equipe", "q", "pend", "usina")
+# o recuo entre as tags (as linhas em branco e a indentação dos templates): na página leve e no pedaço sai, e a tela não
+# muda (o espaço entre duas tags, com ou sem recuo, vira um espaço só; nenhuma parte delas é `pre`). Medido no kanban do
+# responsável de mais usinas: 131 KB dos 664
+_RECUO = re.compile(r">\s*\n\s*<")
 # a pergunta antes de tirar (Levi, 01/12/2026: "tem um jeito do supervisor fazer voltar para a programação")
 CONFIRMA_VOLTAR = "A tarefa volta para a programação na próxima geração."
+
+
+def _sem_recuo(html: str) -> str:
+    return _RECUO.sub(">\n<", html)
 
 
 def _sem_acento(s) -> str:
@@ -364,10 +385,20 @@ def _aviso_do_pedido() -> tuple[str, str] | None:
     return None
 
 
-def montar():
+def montar(pedaco: bool = False):
     """A resposta da rota: a página, ou o redirecionamento ao Painel quando não há UM responsável (Todos, vazio ou um
-    nome que não é de responsável: a Minha equipe não abre com o dado de outro)."""
-    from . import _comum, _responsavel_do_login, equipe_tela
+    nome que não é de responsável: a Minha equipe não abre com o dado de outro).
+
+    Três saídas da MESMA conta (11/12/2026; Levi: a página tinha ido a 1,8 MB e 1,2 a 11 s no ar):
+    - a página LEVE (o padrão): o topo, o kanban e a coluna; os blocos, o Fora e os cartões do "Não couberam" ficam no
+      lugar de um "Carregando…" e nem são contados aqui. O cartão do kanban e o q-dados vão sem repetição
+      (`me_leve`, `minha_equipe.itens_compactos`);
+    - o PEDAÇO (`pedaco`, a rota `/equipe/blocos`): só essas partes, iguais às da página inteira, com o filtro do
+      endereço (o navegador aplica o de agora quando ele chega). Não pede a posição dos técnicos (a linha da LGPD é da
+      página e da releitura da coluna) nem consome os avisos da página; o nome que não é de responsável dá 404;
+    - a página INTEIRA (`inteira=1`): a de antes, com tudo (a do formulário sem JavaScript; o servidor decide pelo
+      parâmetro)."""
+    from . import _comum, _dia_curto, _responsavel_do_login, equipe_tela
     from ...pcm import telas as PT
     from ..comando import _meu_hmac
     if session.get("via") == "cliente":
@@ -376,10 +407,14 @@ def montar():
     d = leitura.dados or {}
     nome, pid = responsavel_pedido(d, leitura)
     if pid is None:
+        if pedaco:
+            abort(404)              # o pedaço não volta ao Painel: a página que o pediu diz no bloco que não leu
         from . import TODOS
         q = ([("responsavel", TODOS)] if nome == TODOS else []) + \
             ([("aviso", "minha_equipe")] if d.get("responsaveis_por_pessoa") else [])
         return redirect(na_raiz("/t/campo/responsaveis") + ("?" + urlencode(q) if q else ""))
+    inteira = not pedaco and request.args.get("inteira") == "1"
+    leve = not pedaco and not inteira
     cfg = current_app.config
     avisos: dict = {}
     hoje = _hoje()
@@ -433,7 +468,7 @@ def montar():
     f = ME.filtro(escolhidas, escolhida["usina_id"] if escolhida else None, q_txt)
     todos = request.args.get("todos") == "1"
     base = Q.filtrar(rows, filtros_base) if sem else []
-    if sem:
+    if sem and not pedaco:
         ME.kanban_filtrado(qctx["q"], f, Q.TETO_CARTOES, todos)
     # a linha acima da semana só quando a busca ou a usina estreitam a semana (Levi, 01/12/2026: "Se a gente já tiver
     # informação, não precisa ficar repetindo": o número de tarefas já está em "Programadas"): N de M, com M as da semana
@@ -444,6 +479,119 @@ def montar():
     recorte_n = ({"n": n_sel, "de": de} if sem and (f["q"] or escolhida) and n_sel != de else None)
     # as linhas sem dia da semana não têm cartão, mas contam no "N de M": o navegador as recebe à parte
     sem_dia = [[e["eq"], e["us"], e["busca"]] for r, e in zip(base, els) if not Q.dia_de(r.get("dia"))]
+    # o "Não couberam na semana": todas as dele, com o resumo do que passa (na página leve, só para saber se a faixa existe)
+    nc = (ME.pendentes_filtradas(qctx["q"]["pendentes"], f, Q.TETO_PENDENTES, request.args.get("pend") == "1")
+          if sem else {"n": 0, "usinas": 0, "horas": 0.0, "total": 0, "mostradas": False})
+    # o que vai e volta com o "Voltar para a programação" (a semana e os filtros desta página; a equipe junta pelo "|" do
+    # Quadro: o servidor lê só o 1º de dois campos com o mesmo nome) e, na página inteira, o `inteira`
+    volta = ([(k, v) for k, v in args.items(multi=True) if k in ("semana", "rodada")]
+             + ([("equipe", Q.SEP.join(sorted(escolhidas)))] if escolhidas else [])
+             + ([("usina", escolhida["usina"])] if escolhida else []) + ([("q", q_txt)] if q_txt else [])
+             + ([("inteira", "1")] if inteira else []))
+    # o "Abrir no Quadro da semana" (e o "veja no Quadro da semana" do "Não couberam")
+    url_quadro = _url_quadro(sem, (qctx or {}).get("rodada"), sorted(escolhidas) or equipes)
+    # os blocos e o Fora (na página leve, vêm no pedaço: nem se contam aqui)
+    blocos = _blocos(cfg, b, minhas, uids, rows, filtros_base, f, hoje, avisos) if not leve else {
+        "pausadas": [], "atrasadas": [], "backlog": [], "fora_prog": None, "n_vis": {}, "lendo_gestao": False,
+        "lendo_backlog": False}
+    pode_voltar = PT.pode_marcar()
+    # o que os pedaços de baixo (o "Não couberam", os blocos e o Fora) leem, na página e no pedaço
+    partes = dict(blocos, responsavel=nome, avisos=avisos, fontes=FONTES, carregando=leve, q=(qctx or {}).get("q"),
+                  destino=(qctx or {}).get("destino"), url_quadro=url_quadro, pode_voltar=pode_voltar,
+                  confirma_voltar=CONFIRMA_VOLTAR, url_voltar=CAMINHO + "/fora/voltar", volta_fora=volta,
+                  tem_login=bool(_meu_hmac()), sem_login=SEM_LOGIN, pode_janela=_pode_a_janela(), janela=_janela,
+                  dia_curto=_dia_curto,
+                  # o campo "Tipo" do Backlog (rodada 4; Levi, 01/12/2026: "E ficar mostrando sem essas administrativas
+                  # e zeladoria [...] se ele quiser ver, ele vai lá e filtra"): as duas opções fixas e os tipos dele
+                  tipos_backlog=ME.tipos_do_backlog(blocos["backlog"]), sem_adm_zel=ME.SEM_ADM_ZEL,
+                  nao_couberam=dict(nc, grupos=(qctx["q"]["pendentes"] if sem else [])))
+    if pedaco:
+        # os itens da janela dos cartões do "Não couberam" (os do pedaço: a página leve não os leva), em colunas, e as
+        # tarefas das OS deles; o pcm-quadro.js os junta aos da página (`QuadroPagina.ligarPendentes`)
+        pacote = None
+        if sem and nc["total"]:
+            itens = qctx["q"]["itens"]
+            idx = [p["i"] for g in qctx["q"]["pendentes"] for p in g["itens"]]
+            oss = qctx["q"].get("oss") or {}
+            pacote = Markup(ME.json_na_pagina({
+                "idx": idx, "itens": ME.itens_compactos([itens[i] for i in idx]),
+                "oss": {o: oss[o] for o in sorted({itens[i].get("os") for i in idx}) if o in oss}}))
+        r = make_response(_sem_recuo(render_template("campo/_minha_equipe_pedaco.html", pacote_nc=pacote, **partes)))
+        r.headers["Cache-Control"] = "no-store"
+        return r
+    onde = _fonte("onde", lambda: coluna(cfg, equipe_tela.posicoes_do_responsavel(pid), d, nome), avisos)
+    if onde is None:
+        onde = {"pode": False, "aviso": "Não consegui ler onde a equipe está agora: a coluna tenta de novo em 2 minutos.",
+                "linhas": [], "resumo": [], "hora": ""}
+    # a cópia curta das tarefas sem usina do cadastro, para o aviso do administrador: só a semana que vale (a pedida pelo
+    # endereço, uma semana antiga, não troca o número de agora)
+    if sem and not request.args.get("semana") and not request.args.get("rodada"):
+        _SEM_USINA.update(n=conta["sem_usina"], semana=sem.get("label") or sem.get("week") or "", dia=hoje,
+                          hora=datetime.now(_BRT).strftime("%H:%M"))
+    # o aviso do "Voltar para a programação" que voltou para cá
+    aviso_fora = session.pop(AVISO_FORA, None) or {}
+    logado = "" if leitura.erro else _responsavel_do_login(d)
+    # o endereço desta página sem o "mostrar todas" e sem o aviso do Gravar (que não se repete ao pedir as colunas inteiras)
+    semana_args = [(k, v) for k, v in args.items(multi=True) if k not in ("todos", "feito", "n", "commit")]
+    # o Quadro que não abriu (ou a semana pedida que não existe) deixa a página com os blocos e a coluna
+    ctx = {"sem": None, "q": None, "filtros": {}, "ok": None, "ok_link": "", "rodada": None, "destino": None,
+           "origem_txt": "", "fonte_erro": "", "fonte_velha": False, "motivos_erro": "", **(qctx or {})}
+    # os filtros DESTA página (o Quadro foi montado sem eles): a busca no campo e o Gravar da fila voltam com eles
+    if qctx:
+        ctx["filtros"] = filtros
+    me_filtro = {"equipes": sorted(escolhidas), "usina": escolhida["usina"] if escolhida else "",
+                 "usina_id": escolhida["usina_id"] if escolhida else None, "q": q_txt, "todos": todos,
+                 "pend": request.args.get("pend") == "1", "teto": Q.TETO_CARTOES, "teto_pend": Q.TETO_PENDENTES,
+                 "quadro": na_raiz(_url_quadro(sem, (qctx or {}).get("rodada"), [])),
+                 "usinas": [[u["usina"], u["usina_id"]] for u in minhas if u.get("usina")],
+                 "sem_dia": sem_dia, "so_usina": not sem}
+    leve_ctx = _leve(qctx, me_filtro, nome, args) if leve else {}
+    ctx.update(partes)
+    ctx.update(_comum(
+        "responsaveis", leitura, responsavel=nome, responsavel_pid=pid,
+        titulo="Minha equipe" if logado and logado == nome else "Equipe",
+        # o campo leva as equipes com o "|" do Quadro (`Q.SEP`), o que o servidor separa (com ", " voltava como uma equipe
+        # só, que não existe); a pedida que não é dele vem no aviso ao lado do campo
+        equipes=equipes, equipe_atual=Q.SEP.join(sorted(escolhidas)), todas_rot=TODAS,
+        aviso_equipe=_aviso_de_equipe(fora, len(escolhidas)),
+        usinas_lista=ME.nomes_das_usinas(minhas), usina_atual=escolhida["usina"] if escolhida else "",
+        todas_usinas=ME.TODAS_AS_USINAS,
+        aviso_usina=f"A usina {usina_fora} não é deste responsável: a página mostra todas." if usina_fora else "",
+        recorte_n=recorte_n, aviso_fora=aviso_fora,
+        # o estado do filtro e o que o minha-equipe.js precisa para refazer os números e os links no navegador
+        me_filtro=me_filtro,
+        # a contagem da semana inteira (de responsável nenhum): só no "!" da página e no aviso do administrador
+        sem_usina=conta["sem_usina"],
+        onde=onde, mostrar_equipe=True, volta_equipe=nome,
+        aviso_pedido=_aviso_do_pedido(), url_quadro=url_quadro,
+        url_painel="/t/campo/responsaveis?" + urlencode({"responsavel": nome}),
+        url_onde=CAMINHO + "/onde?" + urlencode({"responsavel": nome}),
+        url_pedir=CAMINHO + "/pedir?" + urlencode({"responsavel": nome}),
+        # o "mostrar todas" das colunas cheias: o endereço DESTA página (o do Quadro perderia o responsável)
+        url_todos="?" + urlencode([("responsavel", nome)] + semana_args + [("todos", "1")]), **leve_ctx))
+    # as Anotações do responsável e a barra de filtros compacta (Levi, 01/12/2026), em minha_equipe_notas.py. As notas
+    # entram no topo da coluna do dia do kanban (Levi, 02/12/2026: "Vai entrar dentro do Kanban") pela
+    # `me_notas_por_dia`, que SÓ esta página define: o Quadro do PCM, que usa o mesmo kanban, não a tem e não muda
+    from . import minha_equipe_notas as MN
+    notas = MN.contexto(cfg, nome, pid, minhas, equipes, sem=ctx.get("sem"), quadro=ctx.get("q"))
+    # as anotações seguem a usina e a equipe da nota (11/12/2026), e voltam com os filtros desta página (os mesmos do
+    # "Voltar para a programação", com a equipe já conferida)
+    for xs in (notas.get("por_dia") or {}).values():
+        for x in xs:
+            x["me"] = ME.marca(ME.el_nota(x), f)
+    notas["volta"] = volta
+    ctx.update(notas=notas, me_notas_por_dia=notas["por_dia"], me_barra=MN.barra(), me_filtro_local=True)
+    html = render_template("campo/minha_equipe.html", **ctx)
+    r = make_response(_sem_recuo(html) if leve else html)
+    # a posição dos técnicos está na página: nunca na cópia do navegador (como o pedaço da coluna)
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+def _blocos(cfg, b, minhas: list[dict], uids: set, rows: list[dict], filtros_base: dict, f: dict, hoje,
+            avisos: dict) -> dict:
+    """Os blocos (OS pausadas, Tarefas atrasadas, Backlog) e o Fora da programação, com a marca do filtro `f` em cada
+    linha e quantas passam (`n_vis`). Na página inteira e no pedaço; a página leve não os conta (11/12/2026)."""
     # a equipe escolhida vale nos blocos pela usina: as equipes de cada usina são a do cadastro e as que ela tem na semana
     # do PCM (a equipe da linha pode não ser a da ficha da usina); os blocos levam TODAS as usinas dele, com a marca
     por_usina = ME.equipes_por_usina(rows, minhas)
@@ -461,9 +609,6 @@ def montar():
         avisos, []) if radar is not None and b else [])
     if radar is None and "backlog" in avisos:
         avisos.setdefault("atrasadas", avisos["backlog"])    # a Gestão PCM que não abriu: o bloco diz, nunca "nenhuma"
-    # o "Não couberam na semana": todas as dele, com o resumo do que passa
-    nc = (ME.pendentes_filtradas(qctx["q"]["pendentes"], f, Q.TETO_PENDENTES, request.args.get("pend") == "1")
-          if sem else {"n": 0, "usinas": 0, "horas": 0.0, "total": 0, "mostradas": False})
     # sem o cadastro nada liga: o bloco fica com o aviso do cadastro (e não "nenhuma tarefa")
     fora_prog = _fonte("fora", lambda: _fora(cfg, b, minhas), avisos) if b else None
     # a marca de cada linha dos blocos e do Fora (a usina, as equipes dela e, nas Tarefas atrasadas, a busca), e quantas
@@ -482,86 +627,38 @@ def montar():
     n_vis = {k: sum(1 for x in lst if x["me"]["ver"]) for k, lst in
              (("pausadas", pausadas), ("atrasadas", atrasadas), ("backlog", backlog),
               ("fora", (fora_prog or {}).get("itens") or []))}
-    onde = _fonte("onde", lambda: coluna(cfg, equipe_tela.posicoes_do_responsavel(pid), d, nome), avisos)
-    if onde is None:
-        onde = {"pode": False, "aviso": "Não consegui ler onde a equipe está agora: a coluna tenta de novo em 2 minutos.",
-                "linhas": [], "resumo": [], "hora": ""}
-    # a cópia curta das tarefas sem usina do cadastro, para o aviso do administrador: só a semana que vale (a pedida pelo
-    # endereço, uma semana antiga, não troca o número de agora)
-    if sem and not request.args.get("semana") and not request.args.get("rodada"):
-        _SEM_USINA.update(n=conta["sem_usina"], semana=sem.get("label") or sem.get("week") or "", dia=hoje,
-                          hora=datetime.now(_BRT).strftime("%H:%M"))
-    # o "Voltar para a programação" (a mesma permissão do "Tirar motivo" do PCM: administrador, setor PCM e Responsáveis
-    # UFV) e o aviso dele que voltou para cá
-    pode_voltar = PT.pode_marcar()
-    aviso_fora = session.pop(AVISO_FORA, None) or {}
-    logado = "" if leitura.erro else _responsavel_do_login(d)
-    # o endereço desta página sem o "mostrar todas" e sem o aviso do Gravar (que não se repete ao pedir as colunas inteiras)
-    semana_args = [(k, v) for k, v in args.items(multi=True) if k not in ("todos", "feito", "n", "commit")]
-    volta = ([(k, v) for k, v in args.items(multi=True) if k in ("semana", "rodada")]
-             + ([("equipe", Q.SEP.join(sorted(escolhidas)))] if escolhidas else [])
-             + ([("usina", escolhida["usina"])] if escolhida else []) + ([("q", q_txt)] if q_txt else []))
-    # o Quadro que não abriu (ou a semana pedida que não existe) deixa a página com os blocos e a coluna
-    ctx = {"sem": None, "q": None, "filtros": {}, "ok": None, "ok_link": "", "rodada": None, "destino": None,
-           "origem_txt": "", "fonte_erro": "", "fonte_velha": False, "motivos_erro": "", **(qctx or {})}
-    # os filtros DESTA página (o Quadro foi montado sem eles): a busca no campo e o Gravar da fila voltam com eles
-    if qctx:
-        ctx["filtros"] = filtros
-    ctx.update(_comum(
-        "responsaveis", leitura, responsavel=nome, responsavel_pid=pid,
-        titulo="Minha equipe" if logado and logado == nome else "Equipe",
-        # o campo leva as equipes com o "|" do Quadro (`Q.SEP`), o que o servidor separa (com ", " voltava como uma equipe
-        # só, que não existe); a pedida que não é dele vem no aviso ao lado do campo
-        equipes=equipes, equipe_atual=Q.SEP.join(sorted(escolhidas)), todas_rot=TODAS,
-        aviso_equipe=_aviso_de_equipe(fora, len(escolhidas)),
-        usinas_lista=ME.nomes_das_usinas(minhas), usina_atual=escolhida["usina"] if escolhida else "",
-        todas_usinas=ME.TODAS_AS_USINAS,
-        aviso_usina=f"A usina {usina_fora} não é deste responsável: a página mostra todas." if usina_fora else "",
-        fora_prog=fora_prog, recorte_n=recorte_n, pode_voltar=pode_voltar, confirma_voltar=CONFIRMA_VOLTAR,
-        aviso_fora=aviso_fora, url_voltar=CAMINHO + "/fora/voltar",
-        # o que a volta do "Voltar para a programação" leva (a semana e os filtros desta página; a equipe junta pelo "|"
-        # do Quadro: o servidor lê só o 1º de dois campos com o mesmo nome)
-        volta_fora=volta, pausadas=pausadas, n_vis=n_vis,
-        atrasadas=atrasadas, lendo_gestao=radar is None and "backlog" not in avisos,
-        backlog=backlog, lendo_backlog=radar is None and "backlog" not in avisos,
-        # o campo "Tipo" do Backlog (rodada 4; Levi, 01/12/2026: "E ficar mostrando sem essas administrativas e zeladoria
-        # [...] se ele quiser ver, ele vai lá e filtra"): as duas opções fixas e os tipos que aparecem nele
-        tipos_backlog=ME.tipos_do_backlog(backlog), sem_adm_zel=ME.SEM_ADM_ZEL,
-        nao_couberam=dict(nc, grupos=(qctx["q"]["pendentes"] if sem else [])),
-        # o estado do filtro e o que o minha-equipe.js precisa para refazer os números e os links no navegador
-        me_filtro={"equipes": sorted(escolhidas), "usina": escolhida["usina"] if escolhida else "",
-                   "usina_id": escolhida["usina_id"] if escolhida else None, "q": q_txt, "todos": todos,
-                   "pend": request.args.get("pend") == "1", "teto": Q.TETO_CARTOES, "teto_pend": Q.TETO_PENDENTES,
-                   "quadro": na_raiz(_url_quadro(sem, (qctx or {}).get("rodada"), [])),
-                   "usinas": [[u["usina"], u["usina_id"]] for u in minhas if u.get("usina")],
-                   "sem_dia": sem_dia, "so_usina": not sem},
-        # a contagem da semana inteira (de responsável nenhum): só no "!" da página e no aviso do administrador
-        sem_usina=conta["sem_usina"],
-        onde=onde, mostrar_equipe=True, volta_equipe=nome, avisos=avisos, fontes=FONTES,
-        tem_login=bool(_meu_hmac()), sem_login=SEM_LOGIN, pode_janela=_pode_a_janela(), janela=_janela,
-        aviso_pedido=_aviso_do_pedido(),
-        url_quadro=_url_quadro(sem, (qctx or {}).get("rodada"), sorted(escolhidas) or equipes),
-        url_painel="/t/campo/responsaveis?" + urlencode({"responsavel": nome}),
-        url_onde=CAMINHO + "/onde?" + urlencode({"responsavel": nome}),
-        url_pedir=CAMINHO + "/pedir?" + urlencode({"responsavel": nome}),
-        # o "mostrar todas" das colunas cheias: o endereço DESTA página (o do Quadro perderia o responsável)
-        url_todos="?" + urlencode([("responsavel", nome)] + semana_args + [("todos", "1")])))
-    # as Anotações do responsável e a barra de filtros compacta (Levi, 01/12/2026), em minha_equipe_notas.py. As notas
-    # entram no topo da coluna do dia do kanban (Levi, 02/12/2026: "Vai entrar dentro do Kanban") pela
-    # `me_notas_por_dia`, que SÓ esta página define: o Quadro do PCM, que usa o mesmo kanban, não a tem e não muda
-    from . import minha_equipe_notas as MN
-    notas = MN.contexto(cfg, nome, pid, minhas, equipes, sem=ctx.get("sem"), quadro=ctx.get("q"))
-    # as anotações seguem a usina e a equipe da nota (11/12/2026), e voltam com os filtros desta página (os mesmos do
-    # "Voltar para a programação", com a equipe já conferida)
-    for xs in (notas.get("por_dia") or {}).values():
-        for x in xs:
-            x["me"] = ME.marca(ME.el_nota(x), f)
-    notas["volta"] = volta
-    ctx.update(notas=notas, me_notas_por_dia=notas["por_dia"], me_barra=MN.barra(), me_filtro_local=True)
-    r = make_response(render_template("campo/minha_equipe.html", **ctx))
-    # a posição dos técnicos está na página: nunca na cópia do navegador (como o pedaço da coluna)
-    r.headers["Cache-Control"] = "no-store"
-    return r
+    return {"pausadas": pausadas, "atrasadas": atrasadas, "backlog": backlog, "fora_prog": fora_prog, "n_vis": n_vis,
+            "lendo_gestao": radar is None and "backlog" not in avisos,
+            "lendo_backlog": radar is None and "backlog" not in avisos}
+
+
+def _leve(qctx, me_filtro: dict, nome: str, args) -> dict:
+    """O que só a página leve leva (11/12/2026): o endereço do pedaço e o da página inteira (a do <noscript>), o q-dados em
+    colunas e a marca de cada cartão do kanban cuja busca o navegador refaz.
+
+    O q-dados (os itens da janela do Quadro, 377 KB na página do responsável de mais usinas): em colunas, sem os campos
+    que nenhuma janela lê e sem os itens do "Não couberam" (que chegam com o pedaço). A busca do cartão (53 KB): o
+    navegador a refaz do item da janela, do número da OS e do texto da usina no PCM (`usinas_busca`, um por usina do
+    cadastro); o cartão cuja busca não sai igual (a usina com outro texto no PCM) leva a dele no HTML."""
+    pedaco = [("responsavel", nome)] + [(k, v) for k in _DO_PEDACO for v in args.getlist(k)]
+    inteira = [(k, v) for k, v in request.args.items(multi=True) if k != "inteira"] + [("inteira", "1")]
+    out = {"me_leve": True, "me_pedaco_url": PEDACO + "?" + urlencode(pedaco),
+           "url_inteira": CAMINHO + "?" + urlencode(inteira), "q_dados_leve": Markup("null")}
+    q = (qctx or {}).get("q")
+    if not q:
+        return out
+    cartoes = [k for c in q["colunas"] for k in c["cartoes"]]
+    usinas = ME.usinas_da_busca(cartoes)
+    me_filtro["usinas_busca"] = usinas
+    itens = q["itens"]
+    for k in cartoes:
+        if k.get("me"):
+            k["me"]["refeita"] = ME.busca_do_item(itens[k["i"]], usinas.get(str(k.get("uid")), "")) == k["me"]["busca"]
+    nos_cartoes = {k["i"] for k in cartoes}
+    dados = {k: v for k, v in (qctx.get("dados") or {}).items() if k != "itens"}
+    dados.update(ME.itens_compactos([x if i in nos_cartoes else None for i, x in enumerate(itens)]))
+    out["q_dados_leve"] = Markup(ME.json_na_pagina(dados))
+    return out
 
 
 def voltar():

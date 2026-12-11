@@ -10,6 +10,7 @@ as pendências (com as em verificação) saíram; entraram as Tarefas atrasadas 
 tarefa) e as rondas de cada técnico (a régua das Últimas rondas, que saiu como bloco)."""
 from __future__ import annotations
 
+import json
 import unicodedata
 from datetime import date
 from typing import Callable
@@ -452,3 +453,96 @@ def pendentes_filtradas(grupos: list[dict], f: dict, teto: int, pedidas: bool = 
                 horas.append(m["h"])
     return {"n": n, "usinas": len(usinas), "horas": round(sum(horas), 1), "total": total,
             "mostradas": pedidas or n <= teto}
+
+
+# ── a página leve (11/12/2026) ──────────────────────────────────────────────────────────────────────────────────────
+# Os filtros no navegador (c8dce299) passaram a trazer a semana inteira do responsável: a página do de mais usinas (33
+# usinas, 472 cartões) foi de ~660 KB / 0,7 s para 1,8 MB / 1,2 a 11 s no ar (Levi, 11/12/2026). Os blocos de baixo
+# passaram a vir num pedaço pedido depois (`minha_equipe_tela`), e o que a página leve leva deixou de se repetir: o cartão
+# do kanban sem o que o navegador refaz (a busca, os `title` iguais ao texto, o `aria-label`) e os itens da janela do
+# Quadro (o `q-dados`, 377 KB) em colunas. As contas abaixo são puras; o navegador repete a decodificação
+# (`pcm-quadro.js`, `QuadroLinha.itensDe`) e a busca (`minha-equipe-filtro.js`, `buscaDe`): um teste roda os dois no node.
+
+# os campos do item da janela (`pcm.quadro._item`) que nenhuma janela lê (nem a do Quadro do PCM): o status da OS pai,
+# o termo, o paralelo, as etiquetas e a OS nova. Na Minha equipe leve não vão; no Quadro do PCM nada muda
+CAMPOS_SEM_USO = ("sp", "termo", "par", "etq", "nova")
+
+
+def itens_compactos(itens: list) -> dict:
+    """Os itens da janela em colunas: `campos` (o nome de cada campo, uma vez só, o mais presente primeiro), `linhas` (uma
+    por item, o valor de cada campo na ordem de `campos`, null no que o item não tem, sem os null do fim) e `dic` (os
+    textos que se repetem, uma vez só; nos campos de `dic_campos`, que só têm texto, o número é a posição no `dic`). O
+    item None (o que a página não leva, o do "Não couberam") vira null, que volta como {}. Sem os `CAMPOS_SEM_USO`.
+    Medido na página do responsável de mais usinas (11/12/2026): os itens de 322 KB (377 com o resto do q-dados) para
+    ~140 KB, sem mudar nada do que a janela mostra."""
+    presentes: dict = {}
+    for x in itens:
+        for k in x or ():
+            if k not in CAMPOS_SEM_USO:
+                presentes[k] = presentes.get(k, 0) + 1
+    campos = sorted(presentes, key=lambda k: (-presentes[k], k))
+    so_texto = [k for k in campos if all(isinstance(x[k], str) for x in itens if x and k in x)]
+    conta: dict = {}
+    for x in itens:
+        for k in so_texto:
+            if x and k in x:
+                conta[x[k]] = conta.get(x[k], 0) + 1
+    # o texto que aparece mais de uma vez e é maior que o número que o troca (o mais repetido com o número menor)
+    dic = sorted((s for s, n in conta.items() if n > 1 and len(s) > 2), key=lambda s: (-conta[s], s))
+    pos = {s: i for i, s in enumerate(dic)}
+    com_dic = set(so_texto)
+    linhas = []
+    for x in itens:
+        if not x:
+            linhas.append(None)
+            continue
+        lin = [(pos.get(x[k], x[k]) if k in com_dic else x[k]) if k in x else None for k in campos]
+        while lin and lin[-1] is None:
+            lin.pop()
+        linhas.append(lin)
+    while linhas and linhas[-1] is None:
+        linhas.pop()
+    return {"campos": campos, "dic": dic, "dic_campos": [k for k in campos if k in com_dic], "linhas": linhas}
+
+
+def itens_de(compacto: dict) -> list[dict]:
+    """O contrário de `itens_compactos` (o `QuadroLinha.itensDe` do pcm-quadro.js repete): a lista de itens; o null, {}."""
+    if "campos" not in compacto:
+        return list(compacto.get("itens") or [])
+    campos, dic, com_dic = compacto["campos"], compacto.get("dic") or [], set(compacto.get("dic_campos") or ())
+    out = []
+    for lin in compacto.get("linhas") or []:
+        x: dict = {}
+        for k, v in zip(campos, lin or ()):
+            if v is None:
+                continue
+            x[k] = dic[v] if k in com_dic and isinstance(v, int) and not isinstance(v, bool) else v
+        out.append(x)
+    return out
+
+
+def json_na_pagina(obj) -> str:
+    """O JSON para um `<script type="application/json">`: sem os espaços do `tojson` (35 KB no q-dados do responsável de
+    mais usinas), o acento como ele é (o `\\u00e7` do `tojson` pesa três vezes) e os caracteres que fecham o script ou
+    viram HTML (`<`, `>`, `&`, `'`) escapados, como o `tojson` faz."""
+    s = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    return s.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026").replace("'", "\\u0027")
+
+
+def busca_do_item(item: dict, usina: str) -> str:
+    """A busca do cartão do kanban (`el_tarefa`: OS, usina, tarefa, equipe e código do ativo) refeita do item da janela,
+    que o navegador já tem, e do texto da usina (`usinas_da_busca`). O navegador repete (`MinhaEquipeFiltro.buscaDe`)."""
+    return _busca(item.get("os"), usina, item.get("t"), item.get("cl"), item.get("cod"))
+
+
+def usinas_da_busca(cartoes: list[dict]) -> dict:
+    """{usina do cadastro (texto): a chave do texto da usina no PCM}: o mais comum entre os cartões dela. O cartão cuja
+    usina no PCM é outra (o de-para que liga dois nomes à mesma usina) leva a busca inteira no HTML."""
+    contas: dict = {}
+    for k in cartoes:
+        r = k.get("_r") or {}
+        if r.get("_uid") is not None:
+            c = contas.setdefault(str(r["_uid"]), {})
+            t = chave(r.get("usina"))
+            c[t] = c.get(t, 0) + 1
+    return {u: max(c, key=lambda t: (c[t], t)) for u, c in contas.items()}

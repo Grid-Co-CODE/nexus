@@ -226,8 +226,9 @@ def test_voltar_pelo_menu_tira_o_motivo_e_a_pausada_sai_na_hora(motivos, logado,
     html = _html(logado, responsavel=CICLANO)
     li = _linha_pausada(html, "19540")
     itens = [p.split('"', 1)[0] for p in li.split('name="item" value="')[1:]]
-    r = logado.post(VOLTAR, data={"item": itens, "responsavel": CICLANO})
-    assert r.status_code == 303
+    # o formulário da página inteira (a sem JavaScript, `_html`) leva o `v_inteira` e volta para ela (11/12/2026)
+    r = logado.post(VOLTAR, data={"item": itens, "responsavel": CICLANO, "v_inteira": "1"})
+    assert r.status_code == 303 and r.headers["Location"].endswith("&inteira=1")
     html = logado.get(r.headers["Location"]).get_data(as_text=True)
     assert "Motivo tirado da OS 19540." in html
     assert not set(itens) & set(M.vigentes(app.config, M.ler(app.config, forcar=True)))

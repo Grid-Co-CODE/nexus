@@ -7,7 +7,12 @@
    filtrados, corrija!"): a semana vem inteira e cada cartão leva a marca do filtro (`k.me`: `data-equipe`, `data-busca`,
    `data-h`, `data-nova` e o `hidden` do que não passa no filtro do endereço), a frase de vazio e o "+N não exibidas"
    ficam sempre na coluna (escondidos quando não valem): o minha-equipe.js filtra e refaz os números sem recarregar. No
-   Quadro do PCM a variável não existe e o HTML é o de antes. #}
+   Quadro do PCM a variável não existe e o HTML é o de antes.
+   `me_leve` (SÓ a página leve da Minha equipe, 11/12/2026; a página do responsável de mais usinas tinha ido a 1,8 MB):
+   o cartão não repete no HTML o que o navegador refaz (minha-equipe.js, ao abrir): o `title` igual ao texto da usina, da
+   equipe e da tarefa, o `aria-label`, o `draggable`/`role`/`tabindex`, o selo de motivo vazio (o pcm-quadro.js o cria
+   quando a janela marca um motivo) e o `data-busca` que dá para refazer do item da janela (`k.me.refeita`). No Quadro do
+   PCM e na página inteira (a sem JavaScript) a variável não existe e o cartão é o de antes. #}
 {# O cartão da OS da FAMA (11/11/2026, fase 1): só de leitura (sem a janela de reprogramar, que é da programação), com a
    borda tracejada de quem não está na programação, a marca FAMA e a severidade em cor e palavra. Não conta no número nem
    nas horas do dia (nexus/pcm/fama_quadro.py). O número é "FAMA - OS <id>", com a marca FAMA em caixa alta ANTES do
@@ -56,8 +61,8 @@
       {% if me_notas_por_dia %}{% for x in me_notas_por_dia.get(c.id) or [] %}{% include "campo/_minha_equipe_notas_cartao.html" %}{% endfor %}{% endif %}
       {% for k in c.cartoes %}
         <div class="q-cartao q-t--{{ k.tc }}" data-cartao="{{ k.i }}" data-os="{{ k.os }}" data-usina-id="{{ k.uid or '' }}"
-             data-tec-id="{{ k.tid or '' }}"{% if me_filtro_local and k.me %} data-me-f="cartao" data-equipe="{{ k.me.eq }}" data-busca="{{ k.me.busca }}" data-h="{{ k.me.h }}"{% if k.me.nova %} data-nova{% endif %}{% if not k.me.ver %} hidden{% endif %}{% endif %} draggable="true" role="button" tabindex="0"
-             aria-label="Abrir a OS {{ k.os }}: {{ k.t }}{% if k.frep %}. A FAMA também tem preventiva desta usina nesta semana{% endif %}">
+             data-tec-id="{{ k.tid or '' }}"{% if me_filtro_local and k.me %} data-me-f="cartao" data-equipe="{{ k.me.eq }}"{% if not (me_leve and k.me.refeita) %} data-busca="{{ k.me.busca }}"{% endif %} data-h="{{ k.me.h }}"{% if k.me.nova %} data-nova{% endif %}{% if not k.me.ver %} hidden{% endif %}{% endif %}{% if not me_leve %} draggable="true" role="button" tabindex="0"
+             aria-label="Abrir a OS {{ k.os }}: {{ k.t }}{% if k.frep %}. A FAMA também tem preventiva desta usina nesta semana{% endif %}"{% endif %}>
           <div class="q-c-topo">
             <span class="q-c-os gc-num">OS {{ k.os }}</span>
             <span class="q-st q-st--{{ {'Finalizada': 'feita', 'Em progresso': 'andamento', 'Pausada': 'pausada'}.get(k.st, 'nao') }}">{{ k.st }}</span>
@@ -70,10 +75,10 @@
             {# a possível repetição com a FAMA (11/11/2026): só informação, para o PCM conferir antes da fase 2. A frase inteira
                vai no rótulo do cartão (o leitor de tela lê o do botão), e o título dela aparece ao passar o mouse #}
             {% if k.frep %}<span class="q-c-frep" title="A FAMA também tem preventiva desta usina nesta semana"><i class="ph ph-copy" aria-hidden="true"></i> FAMA também</span>{% endif %}
-            <span class="q-c-mp" data-mp-slot{% if not k.mp %} hidden{% endif %}{% if k.mp %} title="{{ k.mp }}"{% endif %}>{% if k.mp %}<span class="q-mp{% if k.mpt %} q-mp--tira{% endif %}"><i class="ph ph-{{ 'prohibit' if k.mpt else 'tag' }}"></i>{{ k.mp }}</span>{% endif %}</span></div>
-          <div class="q-c-usina" title="{{ k.uc }}">{{ k.uc }}</div>
-          {% if mostrar_equipe and (k.eq or k.tec) %}<div class="q-c-eq" title="{{ [k.eq, k.tec]|select|join(' · ') }}">{{ [k.eq, k.tec]|select|join(' · ') }}</div>{% endif %}
-          <div class="q-c-tarefa" title="{{ k.t }}">{{ k.t }}</div>
+            {% if k.mp or not me_leve %}<span class="q-c-mp" data-mp-slot{% if not k.mp %} hidden{% endif %}{% if k.mp %} title="{{ k.mp }}"{% endif %}>{% if k.mp %}<span class="q-mp{% if k.mpt %} q-mp--tira{% endif %}"><i class="ph ph-{{ 'prohibit' if k.mpt else 'tag' }}"></i>{{ k.mp }}</span>{% endif %}</span>{% endif %}</div>
+          <div class="q-c-usina"{% if not me_leve %} title="{{ k.uc }}"{% endif %}>{{ k.uc }}</div>
+          {% if mostrar_equipe and (k.eq or k.tec) %}<div class="q-c-eq"{% if not me_leve %} title="{{ [k.eq, k.tec]|select|join(' · ') }}"{% endif %}>{{ [k.eq, k.tec]|select|join(' · ') }}</div>{% endif %}
+          <div class="q-c-tarefa"{% if not me_leve %} title="{{ k.t }}"{% endif %}>{{ k.t }}</div>
           <div class="q-c-pe">
             {% if k.ini %}<span class="gc-dado">{{ k.ini }}</span>{% endif %}
             <span class="q-tur q-tur--{{ {'Manhã': 'manha', 'Tarde': 'tarde', 'Noite': 'noite'}.get(k.tur, 'sem') }}">{{ k.tur }}</span>

@@ -1,0 +1,18 @@
+{# Os macros da Minha equipe (campo/minha_equipe.html), num arquivo próprio desde 11/12/2026: os blocos, o Fora e o "Não
+   couberam" passaram a vir também no pedaço pedido depois da página (campo/_minha_equipe_pedaco.html; Levi, 11/12/2026:
+   a página tinha ido a 1,8 MB), e as duas usam os mesmos. Importe `with context`: o `falhou` lê `avisos` e `fontes`, e o
+   `pedir` lê `tem_login`, `sem_login`, `pode_janela` e `janela`. #}
+{% macro hh(v) %}{{ ('%.1f'|format(v or 0))|replace('.', ',') }} h{% endmacro %}
+{% macro pl(n, um, varios) %}{{ n }} {{ um if n == 1 else varios }}{% endmacro %}
+{# o número do cabeçalho de cada bloco com a unidade dele (rodada 4; Levi, 01/12/2026: "A pessoa não deve ficar tentando
+   adivinhar 71 o quê"): o número grande e a unidade pequena ao lado, como no cabeçalho dos dias; "—" enquanto lê #}
+{% macro numero(n, um, varios, attrs='') %}<span class="me-n">{% if n is none %}<b class="gc-num">—</b>{% else %}<b class="gc-num"{{ attrs }}>{{ n }}</b> <span class="me-n-un">{{ um if n == 1 else varios }}</span>{% endif %}</span>{% endmacro %}
+{% macro falhou(nome) %}{% if avisos.get(nome) %}<p class="me-falha" role="status">Não consegui ler {{ fontes[nome] }} agora ({{ avisos[nome] }}): o resto da página segue.</p>{% endif %}{% endmacro %}
+{# o lugar de um bloco que ainda vem no pedaço (11/12/2026): "Carregando…" curto, nunca "nenhuma"; se o pedaço falhar, o
+   minha-equipe.js troca a frase pelo aviso do bloco #}
+{% macro aguarde() %}<p class="me-vazio" role="status" data-me-carregando>Carregando…</p>{% endmacro %}
+{# a OS abre o card dela por cima, sem sair da página (o mesmo do Painel: `.cr-os`, pelo número) #}
+{% macro os_card(os_) %}<button type="button" class="cn-link cr-link-botao cr-os" data-folio="{{ os_ }}" title="Abrir o card da OS {{ os_ }}">OS {{ os_ }}</button>{% endmacro %}
+{# o "Pedir" da linha: a janela "Pedir a um setor" da usina (a do prontuário), com a OS da linha já escolhida. Sem o login
+   de pessoa a demanda não sai (`demandas._quem`): o botão fica apagado e diz por quê #}
+{% macro pedir(uid, os_=none, onde='') %}{% if not tem_login %}<button type="button" class="me-pedir" disabled title="{{ sem_login }}" aria-label="Pedir a um setor (exige o login de pessoa)"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i></button>{% elif pode_janela and uid %}<button type="button" class="me-pedir" data-me-jan="{{ janela(uid, os_)|na_raiz }}" data-me-jan-t="Pedir a um setor · {{ onde }}" title="Pedir a um setor{% if os_ %} sobre a OS {{ os_ }}{% else %} sobre a {{ onde }}{% endif %}" aria-label="Pedir a um setor{% if os_ %} sobre a OS {{ os_ }}{% else %} sobre a {{ onde }}{% endif %}"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i></button>{% endif %}{% endmacro %}

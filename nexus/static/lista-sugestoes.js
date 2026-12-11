@@ -206,6 +206,11 @@
     fechar();
     (de || document).querySelectorAll("input[data-lista]").forEach(ligar);
   };
+  // liga só os campos novos de uma parte que chegou depois (11/12/2026, o pedaço da Minha equipe: o campo "Tipo" do
+  // Backlog), sem fechar a lista aberta e sem esquecer as guardadas: a pessoa pode estar escolhendo a equipe naquela hora
+  raiz.listaSugestoesLigar = function (de) {
+    (de || document).querySelectorAll("input[data-lista]").forEach(ligar);
+  };
   window.addEventListener("resize", posicionar);
   document.addEventListener("scroll", function () { if (campo) posicionar(); }, true);
 })(typeof window !== "undefined" ? window : globalThis);

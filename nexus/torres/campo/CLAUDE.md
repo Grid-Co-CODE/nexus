@@ -1577,9 +1577,11 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
 [...] vai marcar as OS desse lugar na programação semanal"; "Dinamismo e garanta que o back-end está bom". Desenho:
 `docs/superpowers/specs/2026-11-30-minha-equipe-design.md` (seção 3); maquete aprovada: `docs/mockups/minha-equipe/`.
 
-- **Onde:** `GET /t/campo/responsaveis/equipe?responsavel=<nome>[&equipe=<nome>...][&usina=<nome>][&q=][&semana=|&rodada=][&feito=&n=]`
+- **Onde:** `GET /t/campo/responsaveis/equipe?responsavel=<nome>[&equipe=<nome>...][&usina=<nome>][&q=][&semana=|&rodada=][&feito=&n=][&inteira=1]`
   (`torre_campo.responsaveis_equipe`; a montagem em `minha_equipe_tela.py`, a página em `campo/minha_equipe.html`, o JS
-  em `static/minha-equipe.js`, o CSS `me-*` no fim do `campo.css`). Debaixo de `/t/campo/responsaveis/`: herda o portão da
+  em `static/minha-equipe.js`, o CSS `me-*` no fim do `campo.css`). Desde 11/12/2026 o padrão é a página LEVE e o "Não
+  couberam", os blocos e o Fora vêm no pedaço `GET /t/campo/responsaveis/equipe/blocos` (`responsaveis_equipe_blocos`);
+  `inteira=1` é a página com tudo, a do formulário sem JavaScript (seção "A página leve e o pedaço"). Debaixo de `/t/campo/responsaveis/`: herda o portão da
   Visão do responsável (quem não a abre leva 403; o cliente, o 403 do portão dele e um `abort(403)` de reserva). Sem
   `responsavel`, o do login (`_responsavel_do_login`, como o Painel); "Todos" (`*`), vazio ou nome que não é Responsável
   O&M de ninguém voltam ao Painel com `?aviso=minha_equipe` (a página nunca abre com o dado de outro). O título é "Minha
@@ -1913,7 +1915,8 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
   releitura (a marca seguiu o técnico que entrou na usina), a releitura que falha, o filtro (a escolha e o digitado com
   Enter), a janela da tarefa, as duas janelas do Pedir e o card da OS. A volta do Gravar: `tests/test_pcm_reprogramar_volta_30_11.py`;
   o soltar na semana de consulta: `tests/test_pcm_quadro_arrastar_30_11.py`.
-- **Tempo** (`DESEMPENHO.md`, 30/11/2026; alvo: quente abaixo de 1 s): medido no banco real, num processo novo, com o
+- **Tempo** (os números de hoje: seção "A página leve e o pedaço", 11/12/2026). Os da 1ª versão (`DESEMPENHO.md`,
+  30/11/2026; alvo: quente abaixo de 1 s): medido no banco real, num processo novo, com o
   Fracttal recusado, a Minha equipe do responsável de mais usinas (33): fria 3,05 s (9 pedidos; a Visão já calculada),
   quente 0,39 s e 0,14 s; 628 KB, 200 cartões; a coluna de posições 0,02 s; 0 pedidos ao Fracttal. Depois disso, a
   revisão final tirou o único caminho que esperava o GitHub (o tipo do Fracttal pela Gestão PCM, item 1 acima). O Fora
@@ -1931,13 +1934,14 @@ Levi, 11/12/2026: "Em visão do responsável > Equipe: Os filtros recarregam a p
 filtrados, corrija!". Até então escolher a Equipe ou a Usina, ou dar Enter na Busca, mandava o formulário (GET) e o
 servidor remontava a página inteira.
 
-- **A página leva tudo do responsável.** O `montar` pede ao Quadro a semana inteira dele SEM a equipe, a usina e a
+- **O navegador tem tudo do responsável.** O `montar` pede ao Quadro a semana inteira dele SEM a equipe, a usina e a
   busca, com todos os cartões e todas as que não couberam (`args_quadro` com `todos=1` e `pend=1`), e os blocos com todas
-  as usinas dele. O filtro do endereço vira a marca de cada elemento: o que não passa sai com o atributo `hidden`. Sem
-  JavaScript a página é a de antes (o formulário GET segue; a regra `.me-pagina [hidden]{display:none !important}` do
-  `campo.css` garante que a classe com `display` não desfaz o `hidden`); com ele, o navegador estreita OU alarga o
-  filtro sem pedir nada (a página aberta com uma equipe, por um link, pelo recarregar ou pela volta do Gravar, tem as
-  outras escondidas).
+  as usinas dele (desde 11/12/2026 a página leve traz o kanban e o pedaço traz o "Não couberam", os blocos e o Fora:
+  seção "A página leve e o pedaço"). O filtro do endereço vira a marca de cada elemento: o que não passa sai com o
+  atributo `hidden`. Sem JavaScript, a página inteira (`inteira=1`, o formulário GET segue; a regra
+  `.me-pagina [hidden]{display:none !important}` do `campo.css` garante que a classe com `display` não desfaz o
+  `hidden`); com ele, o navegador estreita OU alarga o filtro sem pedir nada (a página aberta com uma equipe, por um
+  link, pelo recarregar ou pela volta do Gravar, tem as outras escondidas).
 - **A marca** (`nexus/campo/minha_equipe.py`): cada parte filtrável leva `data-me-f` (o tipo), `data-usina-id`,
   `data-equipe` (as chaves, "|" entre elas) e, onde a busca vale, `data-busca` (o texto já na chave); o cartão do kanban e
   o cartão cinza levam `data-h` (as horas) e o cartão, `data-nova` (criada após o plano). Quem passa é `ME.passa`, a MESMA
@@ -1983,13 +1987,65 @@ servidor remontava a página inteira.
   quadro seguinte; `data-me-revelando` enquanto falta). Sem isso, mostrar de volta 200 cartões levava ~110 a 146 ms.
   O servidor: a página passa a ter sempre todos os cartões dele (no cliente de teste, 625 KB com 304 cartões, contra
   423 KB com o teto de 40 por dia e 237 KB com uma equipe; a renderização de 150 a 230 ms, contra 73 a 206 ms); cada troca
-  de filtro deixou de custar uma página inteira.
+  de filtro deixou de custar uma página inteira. No ar, a do responsável de mais usinas foi a 1,8 MB e 1,2 a 11 s: daí a
+  página leve (seção seguinte).
 - **Prova** (11/12/2026): o HTML de cada filtro como o servidor o manda, sem JavaScript e com ele, é IGUAL ao da página
   aberta sem filtro e filtrada no navegador (o que está à vista em cada dia, os números, o "Não couberam", os blocos, o
   Fora, as etiquetas, a URL, os links e as voltas), em 6 casos (usina, equipe, busca, equipe+usina sem nenhuma, equipe+
   busca, "mostrar todas"), sem navegar (`performance.getEntriesByType('navigation')` e um marcador em `window`). O código
   antigo e o novo dão o mesmo valor a valor (o servidor) em 42 casos e 756 campos. Testes:
   `tests/test_campo_minha_equipe_filtro_local_11_12.py`.
+
+#### A página leve e o pedaço (11/12/2026)
+
+Os filtros no navegador (acima) levaram a página do responsável de mais usinas (33 usinas, 472 cartões) de ~660 KB / 0,7 s
+para 1,8 MB / 1,2 a 11 s no ar; no PC, com o banco real, ela saía em 0,17 a 0,23 s: o que pesava era o tamanho e o que
+se monta nela. Medido por parte: o kanban 664 KB, os blocos 456 KB, o q-dados 377 KB, o "Não couberam" 179 KB.
+
+- **Três saídas da mesma conta** (`minha_equipe_tela.montar`):
+  - a página **leve** (o padrão): o topo, o kanban, a coluna da equipe e, no lugar do "Não couberam", dos três blocos e
+    do Fora, o título de cada um com "Carregando…" (`aguarde`, `data-me-carregando`, `carregando` nos pedaços). A conta
+    dos blocos e do Fora (`_blocos`) nem roda;
+  - o **pedaço** (`GET /t/campo/responsaveis/equipe/blocos`, `montar(pedaco=True)`, o pedaço
+    `campo/_minha_equipe_pedaco.html`): essas partes, as MESMAS da página inteira com o filtro do endereço (os pedaços
+    `_minha_equipe_nc.html`, `_minha_equipe_blocos.html` e `_minha_equipe_fora.html`, e os macros em
+    `_minha_equipe_macros.html`, servem as duas). Debaixo do mesmo portão, `no-store`; não pede a posição dos técnicos (a
+    linha da LGPD é da página e da releitura da coluna) nem consome os avisos da página; o nome que não é de responsável,
+    404. Leva a lista de tipos do Backlog (`#me-tipos`) e os itens da janela dos cartões do "Não couberam"
+    (`data-me-q-itens`: os números deles, os itens em colunas e as tarefas das OS deles);
+  - a página **inteira** (`inteira=1`): a de antes, com tudo. É a do formulário sem JavaScript (o `hidden` `inteira`; com
+    JavaScript o formulário nem vai) e a do `<noscript>` da leve (um `meta refresh`); o × das etiquetas, o Limpar, o
+    "mostrar todas" e a volta do "Voltar para a programação" (`v_inteira`) a mantêm.
+- **O pedaço na página:** o pedido sai num `<script>` no começo da página (`window.nexusMePedaco`), antes de o navegador
+  ler o kanban; o `minha-equipe.js` põe cada parte no lugar da dela (`data-me-parte`), liga os cartões do "Não couberam" na
+  janela e na fila (`QuadroPagina.ligarPendentes`, do `pcm-quadro.js`: os itens entram no fim da lista e o `data-pend`
+  passa a apontar para eles, porque a semana pode ter mudado entre os dois pedidos), liga o campo do tipo do Backlog
+  (`listaSugestoesLigar`, que não fecha a lista aberta: a pessoa pode estar escolhendo a equipe) e aplica o filtro de
+  AGORA, o escolhido antes de o pedaço chegar também. Se falhar, cada parte diz "Não consegui ler … agora (erro):
+  recarregue a página para tentar de novo", nunca "nenhuma". O `data-me-pedaco` da raiz diz em que pé está (carregando,
+  pronto, falhou).
+- **Sem repetição** (só a leve, `me_leve`): o cartão do kanban não leva o `title` igual ao texto (usina, equipe, tarefa),
+  o `aria-label`, o `draggable`/`role`/`tabindex`, o selo de motivo vazio (o `pcm-quadro.js` o cria quando a janela
+  marca um motivo) nem o `data-busca` que dá para refazer (`k.me.refeita`: do item da janela, do número da OS e do texto
+  da usina no PCM, o `usinas_busca` do `me-filtro`; `minha_equipe.busca_do_item` e `MinhaEquipeFiltro.buscaDe`, iguais
+  no node); o cartão de usina com outro texto no PCM leva a busca dele. O `minha-equipe.js` põe tudo de volta ao abrir.
+  O q-dados vai em colunas (`minha_equipe.itens_compactos`: o nome de cada campo uma vez, os textos repetidos num
+  dicionário, sem os campos que nenhuma janela lê, `CAMPOS_SEM_USO`, sem os itens do "Não couberam" e sem os espaços do
+  `tojson`); o `pcm-quadro.js` decodifica (`QuadroLinha.itensDe`, igual ao `itens_de`). E o recuo entre as tags sai
+  (`_sem_recuo`; nenhuma parte da página é `pre`). O Quadro do PCM não muda (byte a byte, fora o código aleatório de cada
+  pedido) e a página inteira também não, fora o `inteira` que ela leva adiante.
+- **Medido** (PC, banco real, o responsável de mais usinas, 34 usinas e 479 cartões, quente, mediana de 9; `DESEMPENHO.md`):
+  antes 1.815 KB e 156 ms; a leve 586 KB (o kanban 373 KB, o q-dados 136 KB) e 127 ms; o pedaço 673 KB e 103 ms, pedido
+  depois; a inteira 1.804 KB e 164 ms. **Ressalva:** o pedaço refaz o Quadro da semana (`_ctx_quadro`, para o "Não
+  couberam" e as pausadas); somados os dois pedidos, o servidor trabalha mais por abertura, mas a página chega antes e o
+  pedaço vem por trás.
+- **Prova** (11/12/2026, Edge `--headless=new` com perfil próprio, sem janela; o cliente de teste com o pedaço atrasado
+  2 s): a página abre com "Carregando…" e o pedaço chega; a equipe escolhida antes de ele chegar vale nele (o que fica à
+  vista em cada parte e os números iguais aos da página inteira com o mesmo filtro); a busca depois também; o cartão
+  cinza abre a janela da OS dele e, arrastado para a terça, entra na fila; nenhuma navegação (uma entrada de navegação, o
+  marcador em `window` intacto, um pedido ao pedaço); o pedaço que falha diz em cada parte, sem "nenhuma"; sem
+  JavaScript o `<noscript>` leva à página inteira. Testes: `tests/test_campo_minha_equipe_peso_11_12.py` (os de antes
+  leem a página inteira: `_html` com `inteira=1`).
 
 #### Anotações do responsável e a barra de filtros compacta (01/12/2026)
 

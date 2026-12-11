@@ -102,14 +102,34 @@
     return { dia: diaDestino, aviso: "" };
   }
 
+  // Os itens da janela: a lista de sempre (o Quadro do PCM, `D.itens`) ou em colunas (a página leve da Minha equipe,
+  // 11/12/2026; Levi: a página do responsável de mais usinas tinha ido a 1,8 MB, 377 KB só deste JSON): `campos` (o nome
+  // de cada campo uma vez só), `linhas` (o valor de cada campo na ordem deles; null = o item não tem) e `dic` (os textos
+  // que se repetem; nos campos de `dic_campos`, o número é a posição no `dic`). A linha null vira {}. É o
+  // `minha_equipe.itens_de` do servidor: o teste roda os dois. Pura, para o node.
+  function itensDe(D) {
+    if (!D || !D.campos) return (D && D.itens) || [];
+    var dic = D.dic || [], comDic = {};
+    (D.dic_campos || []).forEach(function (c) { comDic[c] = true; });
+    return (D.linhas || []).map(function (l) {
+      var x = {};
+      (l || []).forEach(function (v, j) {
+        if (v === null || v === undefined) return;
+        var c = D.campos[j];
+        x[c] = comDic[c] && typeof v === "number" ? dic[v] : v;
+      });
+      return x;
+    });
+  }
+
   raiz.QuadroLinha = { linha: linha, diaDoArrasto: diaDoArrasto, sigla: sigla, chaveDaTarefa: chaveDaTarefa, nomeDaTarefa: nomeDaTarefa,
-                       opcoesAlvo: opcoesAlvo, textoTirar: textoTirar };
+                       opcoesAlvo: opcoesAlvo, textoTirar: textoTirar, itensDe: itensDe };
   if (typeof document === "undefined") return;          // no node (o teste), só a linha
 
   var no = document.getElementById("q-dados");
   if (!no) return;
   var D = JSON.parse(no.textContent);
-  var ITENS = D.itens || [];
+  var ITENS = itensDe(D);
   var OSS = D.oss || {};          // as tarefas de cada OS com mais de uma (agenda e pendentes), uma vez por OS
   var CHAVE = "nexus.pcm.reprog." + D.semana + (D.rodada ? ("." + D.rodada) : "");
   var FILA = [];
@@ -316,6 +336,16 @@
     document.querySelectorAll("[data-cartao],[data-pend]").forEach(function (el) {
       var i = +(el.getAttribute("data-cartao") || el.getAttribute("data-pend"));
       var slot = el.querySelector("[data-mp-slot]"), mp = ITENS[i] && ITENS[i].mp;
+      // o cartão da página leve da Minha equipe (11/12/2026) não leva o selo vazio no HTML: nasce aqui, no mesmo lugar (o
+      // fim da linha do tipo), quando a janela marca o motivo. No Quadro do PCM todo cartão já tem o dele
+      if (!slot && mp && el.hasAttribute("data-cartao")) {
+        var tipo = el.querySelector(".q-c-tipo");
+        if (tipo) {
+          slot = document.createElement("span");
+          slot.className = "q-c-mp"; slot.setAttribute("data-mp-slot", ""); slot.hidden = true;
+          tipo.appendChild(slot);
+        }
+      }
       if (!slot) return;
       slot.hidden = !mp;
       slot.innerHTML = mp ? ((el.hasAttribute("data-pend") ? " · " : "") + selo(mp.n, mp.tira)) : "";
@@ -534,7 +564,7 @@
     if (sd) sd.value = r.dia;
     return r;
   }
-  document.querySelectorAll("[data-pend]").forEach(function (el) {
+  function ligarPend(el) {
     var t = ITENS[+el.getAttribute("data-pend")];
     // O cartão cinza do "Não couberam na semana" da Minha equipe (Levi, 01/12/2026: "se o supervisor quiser, ele
     // consegue incluir na semana") se arrasta para um dia como o cartão do kanban; ao soltar entra na fila com o dia e o
@@ -561,7 +591,8 @@
     bt.addEventListener("click", function () {
       inserirPend(t, el.querySelector("[data-pend-dia]").value, el.querySelector("[data-pend-turno]").value);
     });
-  });
+  }
+  document.querySelectorAll("[data-pend]").forEach(ligarPend);
   document.querySelectorAll("[data-lote]").forEach(function (el) {
     if (!tplLote) return;
     el.appendChild(tplLote.content.cloneNode(true));
@@ -578,6 +609,28 @@
       aviso(n + (n === 1 ? " tarefa inserida" : " tarefas inseridas") + " · " + FILA.length + " na fila");
     });
   });
+
+  // A página leve da Minha equipe (11/12/2026): os cartões do "Não couberam" chegam depois, no pedaço, com os itens da
+  // janela deles (`pacote`: `idx`, os números que o servidor deu a eles; `itens`, em colunas; `oss`, as tarefas das OS
+  // deles). Os itens entram no fim da lista (o número do pedaço pode ser o de um cartão da página, se a semana mudou entre
+  // os dois pedidos: o cartão passa a apontar o número novo) e os cartões se ligam como os da página. No Quadro do PCM
+  // ninguém chama.
+  raiz.QuadroPagina = {
+    item: function (i) { return ITENS[i]; },
+    ligarPendentes: function (de, pacote) {
+      if (!de || !pacote) return;
+      var novos = itensDe(pacote.itens), mapa = {};
+      (pacote.idx || []).forEach(function (i, k) { mapa[i] = ITENS.length; ITENS.push(novos[k] || {}); });
+      Object.keys(pacote.oss || {}).forEach(function (o) { OSS[o] = pacote.oss[o]; });
+      de.querySelectorAll("[data-pend]").forEach(function (el) {
+        var g = mapa[el.getAttribute("data-pend")];
+        if (g === undefined) return;            // sem o item, o cartão fica só à vista (não abre a janela de outro)
+        el.setAttribute("data-pend", String(g));
+        ligarPend(el);
+      });
+      marcar();
+    }
+  };
 
   pintarFila();
   marcar();
