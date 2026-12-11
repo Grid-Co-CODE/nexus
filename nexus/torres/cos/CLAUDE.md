@@ -481,7 +481,7 @@ Ignora esse monitoramento que já existe no nexus" (a Performance › Tempo real
   `TIMEOUT_CURVAS_S`, e não os 5 s das outras rotas), guarda 20 s e 60 s, e na falha a última leitura boa fica, dita
   velha. O 503 do Andamento é a API da Ronda COS fora: a tela diz isso.
 - **Nada de regra de geração aqui** (`nexus/cos/monitoramento.py`): o kW, a situação e o frescor são os do cartão. Daqui
-  são os filtros (cliente, situação, busca), a faixa e o desenho da curva. **Gerando agora** soma só as usinas com leitura
+  são os filtros (a escolha de clientes e usinas, a situação, a busca), a faixa e o desenho da curva. **Gerando agora** soma só as usinas com leitura
   nova (`fresca`): um número parado não infla o total. `kw` nulo é "—", nunca zero.
 - **A curva** (`monitoramento.curva`): das 05h às 19h, no mesmo eixo para todas; a escala vai de zero ao máximo da
   própria usina (a plataforma não guarda o kWp, e um teto inventado mentiria); onde falta amostra a linha quebra, sem
@@ -597,8 +597,32 @@ Ignora esse monitoramento que já existe no nexus" (a Performance › Tempo real
   monitoramento. Ela não entra em nenhum outro lugar"): as 4 usinas com logger que a Ronda COS manda sem cliente (sem
   usina no cadastro dela) vão para o grupo "Thopen - Operação Assistida" (`MO.CLIENTE_SEM_CADASTRO`, pelo id do cartão).
   Só aqui; o cliente que a Ronda COS mandar vale primeiro.
-- Testes: `tests/test_cos_monitoramento.py`. Controle positivo: a soma com a leitura velha, a ponte por cima da falta de
-  amostra, a gerando antes da parada, os links do corpo com o `parcial` e o teto de 5 s, todos vermelhos.
+- **Quais usinas ver: a escolha de clientes e usinas** (11/12/2026, o dono: "queria deixar um filtro em que o operador
+  pudesse marcar quais usinas que ele quer ficar vendo no monitoramento. Podendo selecionar mais de um cliente"). Nos
+  Filtros, o **Cliente** virou lista de marcar e entrou a **Usinas**, também de marcar, uma opção por cartão (o id do
+  cartão, `scada-noig`, e não o código do Fracttal: a usina só de monitoramento, sem cliente nem código, também se marca;
+  a "(sem cliente)" é um cliente da lista). Os dois valem **juntos** (a usina marcada E de um cliente marcado, como o
+  Cliente e a Usina da PT), e a lista de usinas segue os clientes marcados, mantendo a marca de fora deles e a que não
+  veio na leitura ("(não veio nesta leitura)": o id do cartão muda quando a planta ganha um coletor). Regra pura em
+  `nexus/cos/monitoramento.py` (`Escolha`, `escolha_do_pedido`, `na_escolha`, `opcoes_de_usina`).
+  - **Guardada no navegador, por pessoa** (decisão do dono, entre o navegador e o banco): num **cookie** desta tela
+    (`MO.COOKIE_ESCOLHA`, caminho `/t/cos/monitoramento`, um ano), e não no `localStorage`, para o servidor já abrir a tela
+    filtrada, sem recarregar. O `f=1` do formulário diz que a pessoa aplicou agora (o Aplicar, o × da etiqueta, o
+    "Mostrar todas"): só a página inteira grava, nunca o pedaço de 30 s. Endereço com `cliente`/`usina` sem o `f` (o link
+    que alguém mandou) vale e não troca a guardada. O videowall nunca lê a guardada (o endereço de cada tela da parede é a
+    configuração dela); o "Abrir no videowall" leva a escolha no endereço. Acima de `COOKIE_MAX` a escolha vale na tela e
+    não é guardada, e o aviso diz.
+  - **Recorta a tela inteira, a "Atenção agora" também** (decisão do dono), e a tela diz à vista: o aviso verde abaixo
+    dos filtros ("Mostrando N de M usinas, pela sua escolha…", com o "Mostrar todas"). N é a escolha antes da situação e
+    da busca (as pílulas "Todas" dizem o mesmo número); M, a leitura inteira. O alarme de voz e a faixa de queda são do
+    shell da Ronda COS e não passam por aqui.
+  - O `_url` da torre passou a levar os filtros de vários valores inteiros (`cliente=A&cliente=B`): o de antes lia só o
+    1º valor, e a pílula da situação perderia os outros clientes.
+- Testes: `tests/test_cos_monitoramento.py` e, da escolha, `tests/test_cos_monitoramento_escolha.py`. Controle positivo:
+  a soma com a leitura velha, a ponte por cima da falta de amostra, a gerando antes da parada, os links do corpo com o
+  `parcial` e o teto de 5 s, todos vermelhos; na escolha, o cliente OU a usina, a guardada não lida, o videowall lendo a
+  guardada, a marca de fora sumindo da lista, o `_url` de antes, o "Mostrar todas" sem apagar e a tela sem o aviso, todos
+  vermelhos.
 - **O videowall** (`?tv=1`, 09/11/2026; o dono: "preciso de uma tela de monitoramento adequada pra videowall, essa está
   feia"): `templates/cos/monitoramento_tv.html`, sem a casca (como o modo TV do Mapa de risco), a mesma leitura e a mesma
   conta, com o botão "Abrir no videowall" na tela normal.

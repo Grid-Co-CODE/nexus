@@ -30,12 +30,17 @@
       Ronda COS como na tela de monitoramento de lá; nas usinas do SunOP, a cada leitura do portal (de minuto em minuto).
       "Sem comunicação" é o inversor que não responde: ele pode estar gerando. No SunOP, "desligado" é o inversor em 0 kW
       com a usina gerando, e "em falha", o que está em 0 kW com alarme ativo no portal.</p>
+      <p><b>Quais usinas ver.</b> Em Filtros, marque os clientes e as usinas que você quer acompanhar (a caixa "Digite para
+      filtrar" acha a usina pelo nome ou pelo cliente). Marcando os dois, a tela mostra as usinas marcadas desses clientes. A
+      escolha fica guardada neste navegador: vale quando você voltar à tela, também depois de fechar, e não muda a tela de
+      mais ninguém. Com a escolha ligada, o aviso logo abaixo dos filtros diz quantas usinas estão à mostra; as que ficam
+      de fora não aparecem nem na "Atenção agora". "Mostrar todas" desfaz a escolha.</p>
       <p><b>Como funciona.</b> A tela se atualiza sozinha a cada 30 segundos, sem recarregar a página. Clique no nome da usina
       para abrir a ficha dela.</p>{% endcall %}</div>
       <p class="cn-pergunta">{{ tela.pergunta }}</p></div>
     <div class="cn-frescor">{% if cos_api %}<div class="cn-seg cos-mon-vista" role="group" aria-label="Como ver as usinas" data-cos-vista-sel hidden>
       <button type="button" data-vista="curva" aria-pressed="true">Curva de hoje</button><button type="button" data-vista="barras" aria-pressed="false">Barras por inversor</button>
-    </div><br>{% endif %}<a class="gc-btn gc-btn--contorno cos-mon-tv" href="{{ url(tv='1', situacao=None, q=None) }}">Abrir no videowall</a>
+    </div><br>{% endif %}{# o videowall leva a escolha de clientes e usinas no endereço (ele não lê o que está guardado) #}<a class="gc-btn gc-btn--contorno cos-mon-tv" href="{{ url(tv='1', situacao=None, q=None, f=None, cliente=escolha.clientes or None, usina=escolha.usinas or None) }}">Abrir no videowall</a>
       <br>Andamento da Ronda COS<br><span id="cos-mon-lido">{% if lido %}lido às <b>{{ lido }}</b>{% endif %}</span></div>
   </div>
   <div id="cos-mon-corpo">{% include "cos/_monitoramento_corpo.html" %}</div>

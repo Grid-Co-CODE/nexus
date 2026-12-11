@@ -14,7 +14,7 @@
 {% set r = p.resumo %}
 <div class="cn-numeros">
   <span><span class="gc-rotulo">Gerando agora</span><span class="v gc-num">{{ kw_txt(r.kw_agora) }}</span>
-    <span class="d">a soma das usinas com leitura nova{% if cliente or grupo or busca %}, no filtro{% endif %}</span></span>
+    <span class="d">a soma das usinas com leitura nova{% if escolha or grupo or busca %}, no filtro{% endif %}</span></span>
   <span><span class="gc-rotulo">Usinas gerando</span><span class="v gc-num">{{ r.gerando }}</span>
     <span class="d">de {{ r.usinas }} {{ 'usina' if r.usinas == 1 else 'usinas' }} na lista</span></span>
   <span><span class="gc-rotulo">Paradas ou sem comunicação</span><span class="v gc-num{% if r.paradas %} ruim{% endif %}">{{ r.paradas }}</span>
@@ -25,14 +25,33 @@
     <span class="d">o número delas pode estar parado</span></span>
 </div>
 
+{# a escolha de clientes e usinas (11/12/2026, o dono: "marcar quais usinas que ele quer ficar vendo no monitoramento.
+   Podendo selecionar mais de um cliente"): as duas listas de marcar do static/filtros-os.js. O `f=1` diz ao servidor
+   que a pessoa aplicou agora, e ele guarda a escolha neste navegador (nexus/cos/monitoramento.py, `escolha_do_pedido`) #}
 <form class="cn-filtros" method="get" action="{{ raiz }}/t/cos/monitoramento" data-fo>
+  <input type="hidden" name="f" value="1">
   {% if grupo %}<input type="hidden" name="situacao" value="{{ grupo }}">{% endif %}
   <label class="cn-filtro-par"><span class="gc-rotulo">Cliente</span>
-  <select class="gc-campo" name="cliente" onchange="this.form.submit()">
-    <option value="">Todos</option>{% for c, n in p.clientes %}<option value="{{ c }}"{% if c == cliente %} selected{% endif %}>{{ c }} ({{ n }})</option>{% endfor %}
+  <select class="gc-campo" name="cliente" multiple data-todos="Todos os clientes">
+    {% for c, n in p.clientes %}<option value="{{ c }}"{% if c in escolha.clientes %} selected{% endif %}>{{ c }} ({{ n }})</option>{% endfor %}
+  </select></label>
+  <label class="cn-filtro-par"><span class="gc-rotulo">Usinas</span>
+  <select class="gc-campo" name="usina" multiple data-todos="Todas as usinas">
+    {% for u, rot in p.usinas %}<option value="{{ u }}"{% if u in escolha.usinas %} selected{% endif %}>{{ rot }}</option>{% endfor %}
   </select></label>
   <input class="gc-campo" type="search" name="q" value="{{ busca }}" placeholder="Buscar usina, código ou cliente" aria-label="Buscar usina (filtra enquanto digita)" autocomplete="off">
+  <button class="gc-btn gc-btn--contorno" type="submit" data-fo-some>Filtrar</button>
 </form>
+{% if escolha %}
+{# a tela filtrada diz à vista (o dono decidiu que a escolha recorta também a "Atenção agora"): sem o aviso, a usina fora
+   da escolha parece não existir #}
+<p class="cos-mon-escolha" role="status"><i class="ph ph-funnel-simple" aria-hidden="true"></i>
+  <span><b>Mostrando {{ p.contagem.todas }} de {{ p.total }} {{ 'usina' if p.total == 1 else 'usinas' }}</b>, pela sua escolha de
+  {% if escolha.clientes and escolha.usinas %}clientes e usinas{% elif escolha.clientes %}{{ 'cliente' if escolha.clientes|length == 1 else 'clientes' }}{% else %}usinas{% endif %}{% if guardada %}, guardada neste navegador{% elif escolha.origem == 'pedido' %}; ela é grande demais para guardar e vale só neste endereço{% endif %}.
+  {% if p.usinas_fora %}{{ p.usinas_fora }} {{ 'usina marcada não veio' if p.usinas_fora == 1 else 'usinas marcadas não vieram' }} nesta leitura.{% endif %}
+  As que ficam de fora não aparecem nem na "Atenção agora".</span>
+  <a class="cos-mon-escolha-todas" href="{{ url(cliente=None, usina=None, f='1') }}">Mostrar todas</a></p>
+{% endif %}
 <div class="cn-chips" aria-label="Situação">
   <a href="{{ url(situacao=None) }}"{% if not grupo %} aria-current="page"{% endif %}>Todas<b>{{ p.contagem.todas }}</b></a>
   {% for g, rot in grupos.items() if p.contagem.get(g) %}
@@ -94,6 +113,6 @@
   <div class="cos-mon-grade">{% for x in g.itens %}{{ cartao(x) }}{% endfor %}</div>
 </section>
 {% endfor %}
-{% else %}<p class="cn-vazio">{% if cliente or grupo or busca %}Nenhuma usina com estes filtros.{% else %}O Andamento não mandou nenhuma usina com logger ou do SunOP.{% endif %}</p>{% endif %}
+{% else %}<p class="cn-vazio">{% if escolha or grupo or busca %}Nenhuma usina com estes filtros.{% else %}O Andamento não mandou nenhuma usina com logger ou do SunOP.{% endif %}</p>{% endif %}
 {% endif %}
 {% endif %}

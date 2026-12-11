@@ -70,3 +70,14 @@ html[data-cos-vista="barras"] .cos-mon-u .cos-mon-semcurva{display:none}
 .cos-barra--sem{fill:none;stroke:var(--linha-forte);stroke-width:1;vector-effect:non-scaling-stroke}
 .cos-barras-mediana{stroke:var(--tinta-2);stroke-width:1;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
 .cos-barras-vazio{display:flex;align-items:center;height:58px;margin-top:4px}
+
+/* a escolha de clientes e usinas (11/12/2026): a tela filtrada diz à vista, no verde do filtro aplicado (o mesmo das
+   etiquetas), com o "Mostrar todas" a um clique */
+.cos-mon-escolha{display:flex;align-items:flex-start;flex-wrap:wrap;gap:6px 12px;margin:12px 0 0;padding:10px 14px;
+  border:1px solid var(--verde);border-radius:var(--raio-md);background:var(--verde-suave);font-size:13px;line-height:19px;
+  color:var(--tinta-2)}
+.cos-mon-escolha .ph{flex:none;margin-top:2px;font-size:16px;color:var(--verde-texto)}
+.cos-mon-escolha span{flex:1 1 220px;min-width:0}
+.cos-mon-escolha b{color:var(--tinta);font-variant-numeric:tabular-nums}
+.cos-mon-escolha-todas{flex:none;font-weight:600;color:var(--verde-texto);text-decoration:underline;text-underline-offset:2px}
+.cos-mon-escolha-todas:hover,.cos-mon-escolha-todas:focus-visible{color:var(--tinta)}
