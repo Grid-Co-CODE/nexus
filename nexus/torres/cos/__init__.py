@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from urllib.parse import urlencode
 
-from flask import Response, abort, current_app, jsonify, redirect, render_template, request, session
+from flask import Response, abort, current_app, jsonify, make_response, redirect, render_template, request, session
 
 from ...auth import setor_telas as ST
 from ...cadastro import setor_ids as SID
@@ -164,14 +164,26 @@ LIMITE_EVENTOS = 300
 
 
 def _url(**mudar) -> str:
-    """O endereço desta tela com os filtros de agora, trocando só o que se pede (None tira o filtro)."""
-    args = {k: v for k, v in request.args.items() if v}
-    for k, v in mudar.items():
-        if v in (None, ""):
-            args.pop(k, None)
+    """O endereço desta tela com os filtros de agora, trocando só o que se pede (None tira o filtro; uma lista põe um
+    valor por item). O filtro de vários valores (`cliente=A&cliente=B`, o Monitoramento desde 11/12/2026) atravessa
+    inteiro: a versão de antes lia só o 1º valor de cada nome, e a pílula da situação perderia os outros clientes."""
+    pares, trocados = [], set()
+
+    def valores(k, v):
+        return [(k, x) for x in (v if isinstance(v, (list, tuple)) else [v]) if x not in (None, "")]
+    for k, v in request.args.items(multi=True):
+        if not v:
+            continue
+        if k in mudar:
+            if k not in trocados:            # o 1º valor marca o lugar dele, como o dicionário de antes fazia
+                trocados.add(k)
+                pares += valores(k, mudar[k])
         else:
-            args[k] = v
-    return "?" + urlencode(args) if args else "?"
+            pares.append((k, v))
+    for k, v in mudar.items():
+        if k not in trocados:
+            pares += valores(k, v)
+    return "?" + urlencode(pares) if pares else "?"
 
 
 def _lido(leituras) -> str:
@@ -880,7 +892,6 @@ def monitoramento():
     fonte = AND.fonte(cfg)
     a = request.args
     grupo = a.get("situacao", "") if a.get("situacao") in (*MO.GRUPOS, "velhas") else ""
-    cliente = a.get("cliente", "")
     busca = " ".join((a.get("q") or "").split())[:MO.BUSCA_MAX]
     # o videowall (?tv=1, 09/11/2026; o dono: "preciso de uma tela de monitoramento adequada pra videowall"): a mesma
     # leitura e a mesma conta, sem a casca, na ordem fixa e só com o cliente (cada tela da parede pode ter o seu)
@@ -888,13 +899,19 @@ def monitoramento():
     escala = MO.escala_pedida(a.get("escala"))
     if tv:
         grupo, busca = "", ""
+    # a escolha de clientes e usinas (11/12/2026): pelo endereço, ou a guardada neste navegador (nexus/cos/monitoramento.py)
+    escolha = MO.escolha_do_pedido(a, request.cookies.get(MO.COOKIE_ESCOLHA), tv=tv)
+    guardar = MO.cookie_da_escolha(escolha) if escolha.origem == "pedido" else None
     geracao = AND.ler_geracao(cfg) if fonte.ligada else AND.Leitura("", None)
     curvas = AND.ler_curvas(cfg) if fonte.ligada else AND.Leitura("", None)
     agora = AND.agora()
-    p = MO.painel(geracao, curvas, agora, cliente, grupo, busca, fixa=tv)
+    p = MO.painel(geracao, curvas, agora, grupo=grupo, busca=busca, fixa=tv, escolha=escolha)
     lido = _lido([x for x in (geracao,) if x.dados])
     ctx = dict(torre=TORRE, tela=TORRE.tela("monitoramento"), ligada=fonte.ligada, geracao=geracao, curvas=curvas, p=p,
-               cliente=cliente, grupo=grupo, busca=busca, grupos=MO.GRUPOS, kw_txt=MO.kw_txt, largura=MO.LARGURA,
+               cliente=", ".join(escolha.clientes), escolha=escolha,
+               # guardada neste navegador: a que veio do cookie, ou a aplicada agora que coube nele
+               guardada=escolha.origem == "guardada" or (escolha.origem == "pedido" and guardar is not None),
+               grupo=grupo, busca=busca, grupos=MO.GRUPOS, kw_txt=MO.kw_txt, largura=MO.LARGURA,
                altura=MO.ALTURA, curva_de=MO.CURVA_DE_H, curva_ate=MO.CURVA_ATE_H, passo=AND.PASSO_DAS_CURVAS_MIN,
                lido=lido, url=_url_da_pagina, agora=agora, parede=MO.parede(p) if p else None,
                anormal=MO.anormal, escala=escala,
@@ -911,4 +928,16 @@ def monitoramento():
         resp = jsonify(html=render_template(corpo, **ctx), lido=lido)
         resp.headers["Cache-Control"] = "private, no-store"
         return resp
-    return render_template("cos/monitoramento_tv.html" if tv else "cos/monitoramento.html", **ctx)
+    resp = make_response(render_template("cos/monitoramento_tv.html" if tv else "cos/monitoramento.html", **ctx))
+    # só a página inteira grava a escolha (o pedaço de 30 s não): uma aba esquecida com a escolha velha no endereço não
+    # desfaz a que a pessoa aplicou noutra aba
+    if escolha.origem == "pedido":
+        caminho = na_raiz("/t/cos/monitoramento")
+        if guardar:
+            resp.set_cookie(MO.COOKIE_ESCOLHA, guardar, max_age=365 * 24 * 3600, path=caminho, httponly=True,
+                            samesite="Lax", secure=bool(current_app.config.get("SESSION_COOKIE_SECURE")))
+        else:
+            # o "Mostrar todas" (vazia) apaga; a que não coube também apaga a anterior: guardada ela voltaria na próxima
+            # vez, no lugar da que a pessoa acabou de escolher
+            resp.delete_cookie(MO.COOKIE_ESCOLHA, path=caminho)
+    return resp

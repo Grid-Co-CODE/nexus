@@ -12,6 +12,7 @@ contas da faixa e o desenho da curva (o caminho do SVG), que é puro e testável
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from urllib.parse import parse_qsl, urlencode
 
 from . import andamento as AND
 
@@ -115,6 +116,119 @@ def curva(kw: list, inicio: datetime | None, passo_min: int) -> Curva:
                  pontos=[(t.strftime("%H:%M"), v) for t, v in pontos])
 
 
+# ── a escolha de clientes e usinas de cada pessoa (11/12/2026) ────────────────────────────────────────────────────────
+# O dono: "queria deixar um filtro em que o operador pudesse marcar quais usinas que ele quer ficar vendo no
+# monitoramento. Podendo selecionar mais de um cliente." O Cliente virou lista de marcar e entrou a Usina, também de
+# marcar. Os dois valem JUNTOS, como o Cliente e a Usina da PT: a usina marcada E de um cliente marcado; sem nada marcado
+# num deles, ele não recorta. A escolha fica guardada NO NAVEGADOR (decisão do dono, entre o navegador e o banco), num
+# cookie desta tela, e não no localStorage: o servidor a lê e a tela já abre filtrada, sem abrir a tela inteira e
+# recarregar (a casa já guarda assim o tema e o limite da Visão do responsável). Ela recorta a tela inteira, a "Atenção
+# agora" também (decisão do dono), e a tela diz à vista que está filtrada ("mostrando N de M usinas", com o "mostrar
+# todas"): tela filtrada sem aviso faz o operador achar que a usina não existe.
+COOKIE_ESCOLHA = "nexus_cos_monitoramento_escolha"
+ESCOLHA_MAX_CLIENTES = 60
+ESCOLHA_MAX_USINAS = 400
+ESCOLHA_TEXTO_MAX = 120
+# O navegador descarta calado o cookie acima de 4 KB (com o nome e os atributos). A escolha que não cabe vale na tela,
+# pelo endereço, e não é guardada; a tela diz. Medido: cada usina marcada ocupa uns 20 bytes ("u=scada-par01-par02&"),
+# então cabem as ~150 usinas da leitura de hoje marcadas uma a uma.
+COOKIE_MAX = 3800
+SEM_CLIENTE = "(sem cliente)"
+
+
+@dataclass(frozen=True)
+class Escolha:
+    """O que a pessoa marcou. `usinas` guarda o id do cartão ("scada-noig"), e não o código do Fracttal: a usina só de
+    monitoramento, sem cliente nem código (a Nova Iguaçu, a Areia Branca), também se marca. `origem`: "pedido" (a pessoa
+    acabou de aplicar), "endereco" (um link com cliente ou usina) ou "guardada" (o cookie deste navegador)."""
+    clientes: tuple = ()
+    usinas: tuple = ()
+    origem: str = ""
+
+    def __bool__(self):
+        return bool(self.clientes or self.usinas)
+
+
+def _lista(valores, maximo: int) -> tuple:
+    """Os valores sem espaço sobrando, sem repetição, sem o vazio e sem o comprido demais (endereço digitado à mão)."""
+    out = []
+    for v in valores or ():
+        v = " ".join(str(v or "").split())
+        if v and len(v) <= ESCOLHA_TEXTO_MAX and v not in out:
+            out.append(v)
+    return tuple(out[:maximo])
+
+
+def escolha_do_cookie(valor) -> Escolha:
+    """A escolha guardada neste navegador. Cookie ilegível ou vazio é "nenhuma escolha", nunca erro na tela."""
+    if not valor:
+        return Escolha()
+    try:
+        pares = parse_qsl(str(valor))
+    except ValueError:
+        return Escolha()
+    e = Escolha(_lista([v for k, v in pares if k == "c"], ESCOLHA_MAX_CLIENTES),
+                _lista([v for k, v in pares if k == "u"], ESCOLHA_MAX_USINAS), "guardada")
+    return e if e else Escolha()
+
+
+def cookie_da_escolha(e: Escolha) -> str | None:
+    """O valor do cookie da escolha ("" é apagar), ou None quando ela não cabe num cookie."""
+    v = urlencode([("c", c) for c in e.clientes] + [("u", u) for u in e.usinas])
+    return v if len(v) <= COOKIE_MAX else None
+
+
+def escolha_do_pedido(args, cookie=None, tv: bool = False) -> Escolha:
+    """De onde vem a escolha desta vez, nesta ordem:
+    - `f=1` no endereço: a pessoa acabou de aplicar (o Aplicar, o × da etiqueta, o "Mostrar todas"); vale o que veio,
+      mesmo vazio, e a rota grava (ou apaga) o cookie;
+    - cliente ou usina no endereço sem o `f` (o link que alguém mandou, `?cliente=Thopen` de antes): vale o endereço, e o
+      cookie fica como está;
+    - nada no endereço: a escolha guardada neste navegador.
+    O videowall (`tv`) nunca lê o cookie: o endereço de cada tela da parede é a configuração dela."""
+    clientes = _lista(args.getlist("cliente"), ESCOLHA_MAX_CLIENTES)
+    usinas = _lista(args.getlist("usina"), ESCOLHA_MAX_USINAS)
+    if args.get("f") == "1" and not tv:
+        return Escolha(clientes, usinas, "pedido")
+    if clientes or usinas:
+        return Escolha(clientes, usinas, "endereco")
+    return Escolha() if tv else escolha_do_cookie(cookie)
+
+
+def cliente_de(x: dict) -> str:
+    return x["cliente"] or SEM_CLIENTE
+
+
+def na_escolha(x: dict, e: Escolha) -> bool:
+    """A usina entra na tela: de um cliente marcado (ou nenhum marcado) E marcada (ou nenhuma marcada)."""
+    if e.clientes and cliente_de(x) not in e.clientes:
+        return False
+    return not e.usinas or x["id"] in e.usinas
+
+
+def rotulo_da_usina(x: dict) -> str:
+    """O nome na lista de marcar: o do cartão (com a parte, como o cartão escreve) e o cliente, para achar pelo cliente
+    na caixa "Digite para filtrar"."""
+    nome = x["nome"] + (f" · {x['sub_usina']}" if x["sub_usina"] else "")
+    return f"{nome} — {cliente_de(x)}"
+
+
+def opcoes_de_usina(todas: list, e: Escolha) -> list:
+    """A lista das usinas para marcar: as dos clientes marcados (todas, sem cliente marcado), por cliente e nome; a
+    marcada fora deles também, senão a marca não se tiraria; e a marcada que não veio nesta leitura (o cartão trocou de
+    id quando a planta ganhou um coletor, ou saiu da Ronda COS), dita assim."""
+    ordem = sorted((x for x in todas if x["id"]),
+                   key=lambda x: (dobrar(cliente_de(x)), dobrar(x["nome"]), str(x["sub_usina"] or "")))
+    ids, out = set(), []
+    for x in ordem:
+        if x["id"] in ids:
+            continue
+        ids.add(x["id"])
+        if not e.clientes or cliente_de(x) in e.clientes or x["id"] in e.usinas:
+            out.append((x["id"], rotulo_da_usina(x)))
+    return out + [(u, f"{u} (não veio nesta leitura)") for u in e.usinas if u not in ids]
+
+
 @dataclass
 class Painel:
     itens: list = field(default_factory=list)
@@ -124,6 +238,11 @@ class Painel:
     avisos: list = field(default_factory=list)
     gerado_em: datetime | None = None
     curvas_de: datetime | None = None
+    # a escolha (11/12/2026): o total da leitura, para o "mostrando N de M"; as usinas para marcar; e quantas das
+    # marcadas não vieram nesta leitura
+    total: int = 0
+    usinas: list = field(default_factory=list)
+    usinas_fora: int = 0
 
 
 def _linha(u: dict, c: Curva | None, agora: datetime) -> dict:
@@ -152,13 +271,18 @@ def _linha(u: dict, c: Curva | None, agora: datetime) -> dict:
 
 
 def painel(geracao, curvas, agora: datetime, cliente: str = "", grupo: str = "", busca: str = "",
-           fixa: bool = False) -> Painel | None:
-    """A tela: as usinas (a parada e a sem comunicação primeiro, depois por cliente e nome), filtradas pelo cliente, pela
-    situação e pela busca. As contagens das opções contam ANTES dos filtros delas (um contador que encolhe ao filtrar não
-    diz mais quanto existe); a faixa conta a lista filtrada.
+           fixa: bool = False, escolha: Escolha | None = None) -> Painel | None:
+    """A tela: as usinas (a parada e a sem comunicação primeiro, depois por cliente e nome), filtradas pela escolha de
+    clientes e usinas, pela situação e pela busca. As contagens das opções de cliente contam ANTES dos filtros (um
+    contador que encolhe ao filtrar não diz mais quanto existe); a faixa conta a lista filtrada.
+
+    `escolha` é a de clientes e usinas (11/12/2026); sem ela, `cliente` é um cliente só, como antes (o videowall de um
+    cliente por tela, `?tv=1&cliente=Thopen`).
 
     `fixa` é a ordem do videowall: por cliente e nome, sempre a mesma. Na parede o operador aprende onde cada usina fica,
     e a que cai não pode trocar de lugar com as outras; quem chama a atenção é a cor dela, não a posição."""
+    if escolha is None:
+        escolha = Escolha((cliente,) if cliente else ())
     d = geracao.dados if geracao else None
     if not d:
         return None
@@ -172,13 +296,16 @@ def painel(geracao, curvas, agora: datetime, cliente: str = "", grupo: str = "",
 
     contagem_cliente: dict[str, int] = {}
     for x in todas:
-        contagem_cliente[x["cliente"] or "(sem cliente)"] = contagem_cliente.get(x["cliente"] or "(sem cliente)", 0) + 1
-    no_cliente = [x for x in todas if not cliente or (x["cliente"] or "(sem cliente)") == cliente]
-    contagem = {g: sum(1 for x in no_cliente if x["grupo"] == g) for g in GRUPOS}
-    contagem["velhas"] = sum(1 for x in no_cliente if not x["fresca"])
-    contagem["todas"] = len(no_cliente)
+        contagem_cliente[cliente_de(x)] = contagem_cliente.get(cliente_de(x), 0) + 1
+    # o cliente marcado que não veio nesta leitura fica na lista, com 0: a marca dele tem de poder ser tirada
+    for marcado in escolha.clientes:
+        contagem_cliente.setdefault(marcado, 0)
+    na_tela = [x for x in todas if na_escolha(x, escolha)]
+    contagem = {g: sum(1 for x in na_tela if x["grupo"] == g) for g in GRUPOS}
+    contagem["velhas"] = sum(1 for x in na_tela if not x["fresca"])
+    contagem["todas"] = len(na_tela)
     palavras = dobrar(" ".join((busca or "").split())[:BUSCA_MAX]).split()
-    lista = [x for x in no_cliente
+    lista = [x for x in na_tela
              if (not grupo or (grupo == "velhas" and not x["fresca"]) or x["grupo"] == grupo)
              and all(p in dobrar(" ".join((x["nome"], x["codigo"] or "", x["cliente"] or ""))) for p in palavras)]
 
@@ -207,6 +334,9 @@ def painel(geracao, curvas, agora: datetime, cliente: str = "", grupo: str = "",
         avisos=avisos,
         gerado_em=AND.instante(d.get("gerado_em")),
         curvas_de=AND.instante(c.get("gerado_em")),
+        total=len(todas),
+        usinas=opcoes_de_usina(todas, escolha),
+        usinas_fora=sum(1 for u in escolha.usinas if u not in {x["id"] for x in todas}),
     )
 
 
