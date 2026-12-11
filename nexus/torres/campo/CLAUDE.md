@@ -4271,3 +4271,33 @@ verbo; só o que mudou é relido, a pausa e a parada na recusa; o recorte; as re
 filtros digitáveis; os dados comprimidos; decidir e pendência cifrados no livro; quem decide; o cliente e o POST de
 fora; a IA sem nomes; o catálogo). A fidelidade das regras foi provada com as 20 OS reais de 11/12/2026: a página
 original e a cópia deram a mesma nota, classe, alertas e mensagens nas 20 (`fidelidade.js` da bancada, fora do repo).
+
+## Performance no App de Campo: "Minhas usinas" (11/12/2026; `campo/perf_campo.py`, `torres/campo/perf_tela.py`)
+
+Sugestão do Fillipe (04/11), desenho v3 do App de Campo (08/12) com as respostas do Levi, e a passagem do chat do App
+para o do Nexus Field em 11/12 ("manda para o Nexus Field toda a parte de performance para ele construir por lá"): o
+Nexus Field faz as duas pontas. Dentro da Ronda do App, ao lado da ronda de hoje, o técnico vê as usinas em que executa,
+as que pedem atenção primeiro, abre uma usina (os chamados de garantia dela) e confere a geração antes de ir embora. O
+Levi: "o back-end tem que ser muito bem feito", todo o cálculo no Nexus, "bem leve"; o celular só desenha.
+
+- **O número** é a parte das strings gerando agora (`strings_ativas / str_esp`), a régua da Sala de controle, do tempo
+  real que a Visão do cliente já lê pela ponte só de leitura (`visao_cliente.ler_tempo_real`, uma leitura para todas as
+  usinas, sem pedido às fontes). Não existe "geração esperada agora" (medido em 11/12/2026); a decisão foi medir pelo que
+  o técnico conserta, e a nuvem, que derruba todas juntas, não vira "abaixo". A comparação de potência entre inversores
+  da mesma usina entra com a aba Inversores (Entrega 2, junto com a rota da plataforma que entrega o detalhe por
+  inversor de todas as usinas de uma vez). **Abaixo** é menos de 85% (Levi, 08/12); parada ou desligada é Abaixo com 0%.
+- **Sem dado não vira número:** sem a linha do tempo real, sem comunicação ou com a última leitura há mais de 60 min,
+  "Sem leitura" e fora da conta; à noite, "Sem sol". A plataforma refaz o tempo real de 30 em 30 min: 15 ou 30 min
+  deixariam usina boa como sem leitura.
+- **Os chamados** são os de garantia em aberto (`nexus_chamados_abertos`, regravado aqui de 10 em 10 min), com as duas
+  OS e a coluna do quadro; é a fila da analista de garantia (o "no nome dela" do Levi; o nome não vai ao código). A linha
+  só vale com a assinatura conferida, e a foto com mais de 30 min é "chamados não lidos agora", nunca "nenhum".
+- **Quem vê:** "Minhas" = as usinas em que a pessoa executa (`pcm.atribuicoes`, papel `executa`); "Equipe" = as usinas
+  em que ela é o Responsável O&M (a régua do Mapa de equipe); o administrador do Nexus vê todas. A usina de outro dá 404.
+- **As rotas** são públicas e valem o ID token da Microsoft que a página já tem (o mesmo do registro do aparelho):
+  `GET /t/campo/perf/usinas?modo=minhas|equipe`, `GET /t/campo/perf/usina/<id>` e `POST .../conferir` (relê o tempo
+  real no máximo uma vez por minuto para todos). ETag: nada mudou = 304. CORS só para a origem do App. Nunca 500.
+- **Leve:** o estado é montado de 5 em 5 min e servido da memória; nada vai ao banco. Medido em 11/12 no PC: a lista de
+  um técnico tem até 1,2 KB (6 usinas), a do administrador 24 KB (146), e montar a lista leva menos de 1 ms.
+- **Prova:** `tests/test_campo_perf_app.py` (o cálculo e as rotas). O lado do App: `test_perf_minhas_usinas.py` na pasta
+  do App de Campo.

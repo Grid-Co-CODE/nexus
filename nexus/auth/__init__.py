@@ -61,6 +61,8 @@ ROTAS_PUBLICAS = {"auth.entrar", "casca.saude", "static", "torre_hseq.extintores
                   "torre_pcm.pc_andamento", "torre_pcm.pc_entregar",
                   "torre_zeladoria.cronograma_api", "torre_campo.equipe_aparelho", "torre_campo.equipe_posicoes",
                   "torre_campo.equipe_revogar", "torre_base.emails_evento_app",
+                  # a Performance no App de Campo (11/12/2026): o ID token da Microsoft conferido, como no registro do aparelho
+                  "torre_campo.perf_usinas", "torre_campo.perf_usina", "torre_campo.perf_conferir",
                   "sso.preflight", "sso.eu", "sso.ler", "sso.gravar", "sso.progresso", "sso.arquivo_enviar",
                   "sso.funcao_upload", "sso.funcao_assinatura", "sso.arquivo_abrir", "sso.video",
                   # o link da OS da zeladoria para o terceiro (06/12/2026): o selo do link e o passe da conta conferem

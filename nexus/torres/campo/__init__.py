@@ -2356,3 +2356,5 @@ from . import minha_equipe_notas  # noqa: E402,F401
 from . import insights_tela  # noqa: E402,F401
 # a Verificação de OS (11/12/2026): a página, os dados, decidir, pendências e a IA, em verificacao_os_tela.py
 from . import verificacao_os_tela  # noqa: E402,F401
+# a Performance no App de Campo (11/12/2026): as três rotas públicas de "Minhas usinas", em perf_tela.py
+from . import perf_tela  # noqa: E402,F401
