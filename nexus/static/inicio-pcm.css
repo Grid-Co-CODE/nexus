@@ -1,0 +1,29 @@
+/* O Início do setor PCM (12/12/2026): só o que o inicio-setor.css não tem. As larguras das duas fileiras do esboço, a
+   coluna empilhada (a semana por dia: feitas, em andamento e não iniciadas), a barra deitada que pede ação (o
+   religamento além da régua), o rótulo largo das barras (motivo de espera, almoxarifado) e a tarefa que corta com
+   reticências. Só tokens do nexus.css (claro e escuro) e as larguras de quebra do padrão. */
+.ip-fileira--pcm-a{grid-template-columns:1.25fr 1.1fr .95fr}
+.ip-fileira--pcm-b{grid-template-columns:1.15fr 1fr 1.1fr}
+.ip-g-forte{fill:color-mix(in srgb,var(--tinta) 30%,transparent)}
+.ip-g-leve{fill:color-mix(in srgb,var(--tinta) 12%,transparent)}
+.ip-lg--forte{background:color-mix(in srgb,var(--tinta) 30%,transparent)}
+.ip-lg--leve{background:color-mix(in srgb,var(--tinta) 12%,transparent);margin-left:8px}
+.ip-hb-t i.ip-al{background:var(--alerta)}
+.ip-hbs--largo .ip-hb{grid-template-columns:minmax(0,212px) minmax(40px,1fr) 30px}
+.ip-tar{max-width:330px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ip-os{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ip-os a{color:var(--tinta-2);text-decoration:none}
+.ip-os a:hover{text-decoration:underline}
+.ip-num.ip-pede{color:var(--alerta)}
+.ip-bar .ip-trilho{max-width:220px}
+.ip-ibar b.ip-apagado{font-weight:400}
+.ip-dois--b{grid-template-columns:2.1fr 1fr}
+
+@media (max-width:1100px){
+  .ip-fileira--pcm-a,.ip-fileira--pcm-b{grid-template-columns:1fr 1fr}
+  .ip-dois--b{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .ip-fileira--pcm-a,.ip-fileira--pcm-b{grid-template-columns:1fr}
+  .ip-hbs--largo .ip-hb{grid-template-columns:minmax(0,150px) minmax(40px,1fr) 30px}
+}

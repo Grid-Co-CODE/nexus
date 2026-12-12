@@ -1,0 +1,173 @@
+{# O Início do setor PCM (12/12/2026, Levi: "já começa a montar o de chamados e o de segurança [...] e o de PCM [...] eu
+   quero que siga esse mesmo padrão visual"; "Monta tudo, deixa pronto. E aí, se eu quiser mudar alguma coisa, eu mudo").
+   O desenho é o do Início da Performance: o parecer, seis painéis de número + gráfico, a gaveta com a tabela em cartão
+   e o link da tela dona, e a faixa das pendências. Os números vêm prontos de `nexus/inicio/pcm_vista.vista` (cada um é
+   o da tela dona; nada se calcula aqui). Este arquivo é o bloco inteiro: a página o inclui e o `inicio-setor.js` o
+   busca de novo (`/?parte=pcm`) enquanto falta a 1ª leitura. #}
+{% from "_inicio_macros.html" import sem_leitura, pe, mil, vazio %}
+{# as barras deitadas com a marca das que pedem ação (o religamento além da régua) e o rótulo largo (motivo, almoxarifado) #}
+{% macro barras(hb, largo=False) -%}
+<div class="ip-hbs{% if largo %} ip-hbs--largo{% endif %}">{% for b in hb %}<div class="ip-hb"><span class="ip-hb-r" title="{{ b.r }}">{{ b.r }}</span><span class="ip-hb-t"><i{% if b.al %} class="ip-al"{% endif %} style="width:{{ b.p }}%"></i></span><b>{{ b.v }}</b></div>{% endfor %}</div>
+{%- endmacro %}
+{# as colunas empilhadas (`pcm_vista.pilhas`): as partes de baixo para cima, o total em cima e o rótulo embaixo #}
+{% macro colunas(g, rot) -%}
+<svg viewBox="0 0 {{ g.w }} {{ g.base + 22 }}" role="img" aria-label="{{ rot }}">
+{%- for c in g.cols %}<g><title>{{ c.dica }}</title>{% for r in c.rs %}<rect x="{{ c.x }}" y="{{ r.y }}" width="{{ c.l }}" height="{{ r.a }}" rx="1.5" class="{{ r.c }}"/>{% endfor %}<text x="{{ c.cx }}" y="{{ c.yv }}" class="ip-g-val">{{ c.valor }}</text><text x="{{ c.cx }}" y="{{ g.base + 15 }}" class="ip-g-eixo">{{ c.rot }}</text></g>{% endfor -%}
+<line x1="0" y1="{{ g.base }}" x2="{{ g.w }}" y2="{{ g.base }}" class="ip-g-base"/></svg>
+{%- endmacro %}
+{% macro os(x) %}<td class="ip-os">{% if x.url %}<a href="{{ x.url|na_raiz }}" title="A OS no Nexus, com a conversa do time">{{ x.os }}</a>{% else %}{{ x.os }}{% endif %}</td>{% endmacro %}
+{% macro dias(n) %}{{ n }} dia{{ '' if n == 1 else 's' }}{% endmacro %}
+<section class="ip" id="ip" data-espera="{{ 1 if v.espera else 0 }}" data-url="{{ url_for('casca.inicio', parte='pcm') }}">
+{% if not v.lido %}
+<p class="ip-lendo" role="status">Lendo a programação da semana, a Gestão PCM e o almoxarifado. Os números aparecem aqui em instantes, sem recarregar a página.</p>
+{% else %}
+{% if v.sem.ok or v.rel.ok %}
+<p class="ip-parecer">
+  {%- if v.sem.ok %}A semana {{ v.sem.num }} está com <b>{{ v.sem.pct }}% das {{ mil(v.sem.n) }} tarefas feitas</b> e <b>{{ mil(v.sem.nao) }} não iniciada{{ '' if v.sem.nao == 1 else 's' }}</b>. {% endif -%}
+  {%- if v.rel.ok %}{{ 'Segue aberto' if v.rel.abertas == 1 else 'Seguem abertos' }} <b>{{ v.rel.abertas }} religamento{{ '' if v.rel.abertas == 1 else 's' }}</b>{% if v.rel.n %}, <b>{{ v.rel.n }} há mais de {{ v.rel.regua }} dias</b>{% endif %}; <b>{{ v.mpm.n }} usina{{ '' if v.mpm.n == 1 else 's' }}</b> {{ 'tem' if v.mpm.n == 1 else 'têm' }} MPM de {{ v.mpm.mes }} vencida e <b>{{ mil(v.bkl.n) }} OS</b> {{ 'está parada' if v.bkl.n == 1 else 'estão paradas' }} há mais de {{ v.bkl.idade }} dias.{% endif -%}
+</p>
+{% endif %}
+
+<p class="ip-kp">{% if v.sem.ok %}Semana {{ v.sem.num }}{% if v.sem.periodo %} · {{ v.sem.periodo }}{% endif %}{% else %}A semana{% endif %}</p>
+<div class="ip-bloco"><div class="ip-fileira ip-fileira--pcm-a">
+  {% if v.sem.ok %}{% set s = v.sem %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="sem">
+    <div class="ip-lbl">Programação da semana</div>
+    <div class="ip-linha"><span class="ip-val">{{ s.pct }}%<small>feitas</small></span><span class="ip-note"><b{% if s.nao %} class="ip-pede"{% endif %}>{{ mil(s.nao) }}</b> não iniciada{{ '' if s.nao == 1 else 's' }} · {{ mil(s.n) }} tarefas</span></div>
+    <div class="ip-gr">{% if s.graf %}{{ colunas(s.graf, "Tarefas da semana por dia: feitas, em andamento e não iniciadas") }}{% endif %}</div>
+    {% set t %}<i class="ip-lg ip-lg--forte"></i>feitas <i class="ip-lg ip-lg--leve"></i>em andamento <i class="ip-lg ip-lg--aberto"></i>não iniciadas{% endset %}{{ pe(t, "Ver por cliente") }}
+  </div>
+  {% else %}{{ sem_leitura("Programação da semana", v.sem) }}{% endif %}
+  {% if v.fora.ok %}{% set f = v.fora %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="fora">
+    <div class="ip-lbl">Fora da programação</div>
+    <div class="ip-linha"><span class="ip-val">{{ mil(f.n) }}</span><span class="ip-note">{% if f.n %}em <b>{{ f.usinas }}</b> usina{{ '' if f.usinas == 1 else 's' }}{% if f.mais_antiga is not none %} · a mais antiga, há {{ dias(f.mais_antiga) }}{% endif %}{% else %}nenhuma tarefa com motivo de espera{% endif %}</span></div>
+    <div class="ip-gr">{% if f.hb %}{{ barras(f.hb, largo=True) }}{% else %}<p class="ip-tudo-ok">Nenhuma tarefa fora da programação.</p>{% endif %}</div>
+    {{ pe("tarefas por motivo de espera", "Ver as mais antigas") }}
+  </div>
+  {% else %}{{ sem_leitura("Fora da programação", v.fora) }}{% endif %}
+  {% if v.rel.ok %}{% set r = v.rel %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="rel">
+    <div class="ip-lbl">Religamentos abertos</div>
+    <div class="ip-linha"><span class="ip-val">{{ mil(r.abertas) }}</span><span class="ip-note"><b{% if r.n %} class="ip-pede"{% endif %}>{{ r.n }}</b> há mais de {{ r.regua }} dias{% if r.pior %} · a pior, {{ dias(r.pior) }}{% endif %}</span></div>
+    <div class="ip-gr">{% if r.abertas %}{{ barras(r.hb) }}{% else %}<p class="ip-tudo-ok">Nenhuma OS de religamento aberta.</p>{% endif %}</div>
+    {{ pe("OS por tempo em aberto", "Ver as OS") }}
+  </div>
+  {% else %}{{ sem_leitura("Religamentos abertos", v.rel) }}{% endif %}
+</div>
+{% if v.sem.ok %}{% set s = v.sem %}
+<div class="ip-gav" id="ip-gav-sem" hidden>
+  <div class="ip-gav-t"><h3>Semana {{ s.num }} por cliente</h3><a class="ip-ir" href="{{ v.urls.quadro|na_raiz }}">Abrir o Quadro da semana →</a></div>
+  <p class="ip-res"><b>{{ mil(s.feitas) }}</b> de {{ mil(s.n) }} tarefas feitas ({{ s.pct }}%), <b>{{ mil(s.andamento) }}</b> em andamento{% if s.pausadas %} ({{ mil(s.pausadas) }} pausada{{ '' if s.pausadas == 1 else 's' }}){% endif %} e <b>{{ mil(s.nao) }}</b> não iniciada{{ '' if s.nao == 1 else 's' }}.{% if s.pend %} Outras {{ mil(s.pend) }} tarefas não couberam na programação da semana.{% endif %}{% if s.rascunho %} A semana ainda é um rascunho do Nexus, não publicado no App.{% endif %}</p>
+  <div class="ip-cartao"><table class="ip-t"><thead><tr><th style="width:24%">Cliente</th><th class="ip-d" style="width:10%">Tarefas</th><th class="ip-d" style="width:10%">Feitas</th><th style="width:28%">% feita</th><th class="ip-d" style="width:13%">Em andamento</th><th class="ip-d" style="width:15%">Não iniciadas</th></tr></thead>
+    <tbody>{% for c in s.linhas %}<tr><td class="ip-cli">{{ c.cliente }}</td><td class="ip-d">{{ mil(c.n) }}</td><td class="ip-d">{{ mil(c.feitas) }}</td>
+      <td><span class="ip-bar"><span class="ip-trilho"><span class="ip-enche ip-e-neutro" style="width:{{ c.pct }}%"></span></span><b class="ip-num">{{ c.pct }}%</b></span></td>
+      <td class="ip-d">{% if c.andamento %}<span class="ip-num">{{ mil(c.andamento) }}</span>{% else %}<span class="ip-apagado">0</span>{% endif %}</td>
+      <td class="ip-d">{% if c.nao %}<span class="ip-num">{{ mil(c.nao) }}</span>{% else %}<span class="ip-apagado">0</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">{% if s.resto_n %}Os {{ s.linhas|length }} clientes com mais tarefas não iniciadas, de {{ s.clientes_n }}; os outros {{ s.resto_n }} somam {{ mil(s.resto_nao) }}.{% else %}Do cliente com mais tarefas não iniciadas para o com menos.{% endif %}</p></div>
+</div>{% endif %}
+{% if v.fora.ok %}{% set f = v.fora %}
+<div class="ip-gav" id="ip-gav-fora" hidden>
+  <div class="ip-gav-t"><h3>Tarefas há mais tempo fora da programação</h3><a class="ip-ir" href="{{ v.urls.fora|na_raiz }}">Abrir Fora da programação →</a></div>
+  <p class="ip-res"><b>{{ mil(f.n) }} tarefa{{ '' if f.n == 1 else 's' }}</b> em {{ f.usinas }} usina{{ '' if f.usinas == 1 else 's' }} {{ 'está' if f.n == 1 else 'estão' }} fora da programação por um motivo de espera.{% if f.so_app %} Outras <b>{{ f.so_app }}</b> têm justificativa do App de hoje, que não tira a tarefa da programação.{% endif %}{% if f.finalizadas %} Já saíram da conta {{ f.finalizadas }} finalizada{{ '' if f.finalizadas == 1 else 's' }} no Fracttal.{% endif %}{% if not f.gestao_ok %} A Gestão PCM não foi lida agora: as finalizadas no Fracttal ainda estão na conta.{% endif %}</p>
+  {% if f.linhas %}
+  <div class="ip-cartao"><table class="ip-t"><thead><tr><th>OS</th><th>Usina</th><th>Cliente</th><th>Tarefa</th><th>Motivo</th><th class="ip-d">Desde</th><th class="ip-d">Há</th></tr></thead>
+    <tbody>{% for x in f.linhas %}<tr>{{ os(x) }}<td class="ip-cli">{{ x.usina }}</td><td class="ip-c2">{{ x.cliente }}</td><td><div class="ip-tar" title="{{ x.tarefa }}">{{ x.tarefa }}</div></td><td class="ip-nw">{{ x.motivo }}</td><td class="ip-d">{{ x.desde_txt }}</td><td class="ip-d">{% if x.dias is not none %}<span class="ip-num">{{ dias(x.dias) }}</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">As {{ f.linhas|length }} há mais tempo fora, de {{ mil(f.n) }} tarefa{{ '' if f.n == 1 else 's' }}.</p></div>
+  {% else %}<p class="ip-tudo-ok">Nenhuma tarefa fora da programação por motivo de espera.</p>{% endif %}
+</div>{% endif %}
+{% if v.rel.ok %}{% set r = v.rel %}
+<div class="ip-gav" id="ip-gav-rel" hidden>
+  <div class="ip-gav-t"><h3>Religamentos abertos há mais de {{ r.regua }} dias</h3><a class="ip-ir" href="{{ v.urls.insights|na_raiz }}">Abrir os Insights do PCM →</a></div>
+  <p class="ip-res"><b>{{ r.abertas }} OS de religamento</b> aberta{{ '' if r.abertas == 1 else 's' }}, <b>{{ r.n }}</b> há mais de {{ r.regua }} dias, a régua dos Insights do PCM.{% if r.pior %} A mais antiga, a OS {{ r.pior_os }}, está aberta há {{ dias(r.pior) }}.{% endif %}</p>
+  {% if r.linhas %}
+  <div class="ip-cartao ip-cartao--estreito"><table class="ip-t"><thead><tr><th style="width:12%">OS</th><th>Usina</th><th>Cliente</th><th style="width:40%">Aberta há</th></tr></thead>
+    <tbody>{% for x in r.linhas %}<tr>{{ os(x) }}<td class="ip-cli">{{ x.usina }}</td><td class="ip-c2">{{ x.cliente }}</td><td><span class="ip-ibar"><b class="ip-num ip-pede">{{ dias(x.dias) }}</b><span class="ip-tr"><i style="width:{{ x.p }}%"></i></span></span></td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">{% if r.n > r.linhas|length %}As {{ r.linhas|length }} mais antigas de {{ r.n }}.{% else %}Da mais antiga para a mais nova.{% endif %}</p></div>
+  {% else %}<p class="ip-tudo-ok">Nenhum religamento aberto há mais de {{ r.regua }} dias.</p>{% endif %}
+</div>{% endif %}
+</div>
+
+<p class="ip-kp">{% if v.mpm.ok %}{{ v.mpm.mes|capitalize }} e backlog{% else %}O mês e o backlog{% endif %}</p>
+<div class="ip-bloco"><div class="ip-fileira ip-fileira--pcm-b">
+  {% if v.mpm.ok %}{% set m = v.mpm %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="mpm">
+    <div class="ip-lbl">MPM de {{ m.mes }} vencida</div>
+    <div class="ip-linha"><span class="ip-val{% if m.n %} ip-val--pede{% endif %}">{{ m.n }}<small>usina{{ '' if m.n == 1 else 's' }}</small></span><span class="ip-note"><b>{{ mil(m.vencidas) }}</b> tarefa{{ '' if m.vencidas == 1 else 's' }} vencida{{ '' if m.vencidas == 1 else 's' }} · {{ m.clientes_n }} cliente{{ '' if m.clientes_n == 1 else 's' }}</span></div>
+    <div class="ip-gr">{% if m.graf %}{{ colunas(m.graf, "Usinas com MPM do mês vencida, por cliente") }}{% else %}<p class="ip-tudo-ok">Nenhuma usina com MPM do mês vencida.</p>{% endif %}</div>
+    {{ pe("usinas com MPM vencida, por cliente", "Ver as usinas") }}
+  </div>
+  {% else %}{{ sem_leitura("MPM do mês vencida", v.mpm) }}{% endif %}
+  {% if v.bkl.ok %}{% set b = v.bkl %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="bkl">
+    <div class="ip-lbl">OS paradas há mais de {{ b.idade }} dias</div>
+    <div class="ip-linha"><span class="ip-val">{{ mil(b.n) }}</span><span class="ip-note">de <b>{{ mil(b.abertas) }}</b> OS abertas{% if b.pior %} · a pior, {{ dias(b.pior) }}{% endif %}</span></div>
+    <div class="ip-gr">{% if b.n %}{{ barras(b.hb) }}{% else %}<p class="ip-tudo-ok">Nenhuma OS em processo há mais de {{ b.idade }} dias.</p>{% endif %}</div>
+    {{ pe("OS por tempo em aberto", "Ver as mais antigas") }}
+  </div>
+  {% else %}{{ sem_leitura("OS paradas", v.bkl) }}{% endif %}
+  {% if v.alm.ok %}{% set a = v.alm %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="alm">
+    <div class="ip-lbl">Peças abaixo do mínimo</div>
+    <div class="ip-linha"><span class="ip-val{% if a.abaixo %} ip-val--pede{% endif %}">{{ mil(a.abaixo) }}</span><span class="ip-note">em <b>{{ a.com_abaixo }}</b> almoxarifado{{ '' if a.com_abaixo == 1 else 's' }} · <b>{{ a.no_limite }}</b> no limite</span></div>
+    <div class="ip-gr">{% if a.hb %}{{ barras(a.hb, largo=True) }}{% else %}<p class="ip-tudo-ok">Nenhuma peça abaixo do mínimo.</p>{% endif %}</div>
+    {{ pe("por almoxarifado", "Ver os almoxarifados") }}
+  </div>
+  {% else %}{{ sem_leitura("Peças abaixo do mínimo", v.alm) }}{% endif %}
+</div>
+{% if v.mpm.ok %}{% set m = v.mpm %}
+<div class="ip-gav" id="ip-gav-mpm" hidden>
+  <div class="ip-gav-t"><h3>Usinas com MPM de {{ m.mes }} vencida</h3><a class="ip-ir" href="{{ v.urls.insights|na_raiz }}">Abrir os Insights do PCM →</a></div>
+  <p class="ip-res"><b>{{ m.n }} usina{{ '' if m.n == 1 else 's' }}</b> {{ 'tem' if m.n == 1 else 'têm' }} tarefa de MPM de {{ m.mes }} já vencida e aberta, <b>{{ mil(m.vencidas) }}</b> ao todo, em {{ m.clientes_n }} cliente{{ '' if m.clientes_n == 1 else 's' }}. É a conta do cartão "MPM do mês vencida" dos Insights.</p>
+  {% if m.linhas %}
+  <div class="ip-dois">
+    <div class="ip-cartao"><h4 class="ip-ct">A de menor parte feita primeiro</h4><table class="ip-t"><thead><tr><th>Usina</th><th>Cliente</th><th class="ip-d">Vencidas</th><th class="ip-d">Feitas</th></tr></thead>
+      <tbody>{% for x in m.linhas %}<tr><td class="ip-cli">{{ x.usina }}</td><td class="ip-c2">{{ x.cliente }}</td><td class="ip-d"><span class="ip-num">{{ x.vencidas }}</span></td><td class="ip-d">{{ x.feitas }} <span class="ip-de">de {{ x.total }}</span></td></tr>{% endfor %}</tbody></table>
+      <p class="ip-cpe">{% if m.n > m.linhas|length %}As {{ m.linhas|length }} primeiras de {{ m.n }} usinas.{% else %}Todas as usinas com MPM vencida.{% endif %}</p></div>
+    <div class="ip-cartao"><h4 class="ip-ct">Por cliente</h4><table class="ip-t"><thead><tr><th>Cliente</th><th class="ip-d">Usinas com MPM vencida</th><th class="ip-d">Tarefas vencidas</th></tr></thead>
+      <tbody>{% for c in m.clientes %}<tr><td class="ip-cli">{{ c.cliente }}</td><td class="ip-d"><span class="ip-num">{{ c.usinas }}</span></td><td class="ip-d">{{ mil(c.vencidas) }}</td></tr>{% endfor %}</tbody></table></div>
+  </div>
+  {% else %}<p class="ip-tudo-ok">Nenhuma usina com MPM do mês vencida.</p>{% endif %}
+</div>{% endif %}
+{% if v.bkl.ok %}{% set b = v.bkl %}
+<div class="ip-gav" id="ip-gav-bkl" hidden>
+  <div class="ip-gav-t"><h3>OS em processo há mais de {{ b.idade }} dias</h3><a class="ip-ir" href="{{ v.urls.radar|na_raiz }}">Abrir Acompanhamento PCM › Radar de Backlog →</a></div>
+  <p class="ip-res"><b>{{ mil(b.n) }} OS</b> em processo aberta{{ '' if b.n == 1 else 's' }} há mais de {{ b.idade }} dias, de {{ mil(b.abertas) }} OS abertas.{% if b.pior %} A mais antiga, a OS {{ b.pior_os }}, está aberta há {{ dias(b.pior) }}.{% endif %} "Feito" é a parte das tarefas da OS já finalizada.</p>
+  {% if b.linhas %}
+  <div class="ip-dois ip-dois--b">
+    <div class="ip-cartao"><h4 class="ip-ct">As mais antigas</h4><table class="ip-t"><thead><tr><th>OS</th><th>Usina</th><th>Cliente</th><th>Tipo</th><th class="ip-d">Aberta há</th><th class="ip-d">Feito</th></tr></thead>
+      <tbody>{% for x in b.linhas %}<tr>{{ os(x) }}<td class="ip-cli">{{ x.usina }}</td><td class="ip-c2">{{ x.cliente }}</td><td>{{ x.tipo }}</td><td class="ip-d ip-nw"><span class="ip-num">{{ dias(x.idade) }}</span></td><td class="ip-d">{% if x.pct %}{{ x.pct }}%{% else %}<span class="ip-apagado">0%</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
+      <p class="ip-cpe">{% if b.n > b.linhas|length %}As {{ b.linhas|length }} mais antigas de {{ mil(b.n) }} OS.{% else %}Da mais antiga para a mais nova.{% endif %}</p></div>
+    <div class="ip-cartao"><h4 class="ip-ct">Por tipo de OS</h4><div class="ip-cgr">{{ barras(b.tipos) }}</div>
+      {% if b.clientes_txt %}<p class="ip-cpe">Por cliente: {{ b.clientes_txt }}.</p>{% endif %}</div>
+  </div>
+  {% else %}<p class="ip-tudo-ok">Nenhuma OS em processo há mais de {{ b.idade }} dias.</p>{% endif %}
+</div>{% endif %}
+{% if v.alm.ok %}{% set a = v.alm %}
+<div class="ip-gav" id="ip-gav-alm" hidden>
+  <div class="ip-gav-t"><h3>Almoxarifados com peça abaixo do mínimo ou no limite</h3><a class="ip-ir" href="{{ v.urls.almox|na_raiz }}">Abrir o Almoxarifado →</a></div>
+  <p class="ip-res"><b>{{ mil(a.abaixo) }} peça{{ '' if a.abaixo == 1 else 's' }}</b> abaixo do mínimo em {{ a.com_abaixo }} almoxarifado{{ '' if a.com_abaixo == 1 else 's' }} e <b>{{ a.no_limite }}</b> no limite{% if a.ciclo %}, no saldo de {{ a.ciclo }}{% endif %}.{% if a.unitario %} Outras {{ mil(a.unitario) }} são de saldo unitário (uma peça e mínimo 1), que a tela mostra à parte.{% endif %}{% if a.aviso %} {{ a.aviso }}{% endif %}</p>
+  {% if a.linhas %}
+  <div class="ip-cartao ip-cartao--estreito"><table class="ip-t"><thead><tr><th>Almoxarifado</th><th style="width:38%">Abaixo do mínimo</th><th class="ip-d">No limite</th><th class="ip-d">Peças no almoxarifado</th></tr></thead>
+    <tbody>{% for c in a.linhas %}<tr><td class="ip-cli"><a href="{{ c.url|na_raiz }}">{{ c.nome }}</a></td><td><span class="ip-ibar"><b class="{{ 'ip-num' if c.abaixo else 'ip-apagado' }}">{{ c.abaixo }}</b><span class="ip-tr"><i style="width:{{ c.p }}%"></i></span></span></td>
+      <td class="ip-d">{% if c.no_limite %}<span class="ip-num">{{ c.no_limite }}</span>{% else %}<span class="ip-apagado">0</span>{% endif %}</td><td class="ip-d">{{ mil(c.pecas) }}</td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">{% if a.n_linhas > a.linhas|length %}Os {{ a.linhas|length }} primeiros de {{ a.n_linhas }} almoxarifados com peça abaixo do mínimo ou no limite.{% else %}Os {{ a.n_linhas }} almoxarifados com peça abaixo do mínimo ou no limite, de {{ a.almoxarifados }}.{% endif %}</p></div>
+  {% else %}<p class="ip-tudo-ok">Nenhum almoxarifado com peça abaixo do mínimo ou no limite.</p>{% endif %}
+</div>{% endif %}
+</div>
+
+<p class="ip-kp">Pendências</p>
+<div class="ip-kpis" style="--ip-n:{{ v.pend|length }}">{% for k in v.pend %}
+  <a class="ip-kpi" href="{{ k.url|na_raiz }}"><div class="ip-lbl">{{ k.rot }}</div><div class="ip-linha">{% if k.val is not none %}<span class="ip-val{% if k.pede %} ip-val--pede{% endif %}">{{ k.val }}</span>{% else %}<span class="ip-sem">sem leitura</span>{% endif %}<span class="ip-note">{{ k.nota }}</span></div></a>{% endfor %}
+</div>
+
+<details class="ip-fontes"><summary>De onde vêm os números</summary>
+  Leitura de {{ v.lido_em }}{% if v.atrasos %}; alguma fonte não respondeu agora e o número dela é o da leitura boa anterior{% endif %}. Cada número é o da tela dona, pela mesma conta dela.<br>
+  Programação da semana: a semana que o Quadro da semana abre (a ativa no App){% if v.semana_em %}, da programação publicada em {{ v.semana_em }}{% endif %}; o estado de cada tarefa é o do Quadro, e a pausada conta como em andamento. "Não coube" é a lista de pendentes do Quadro, da semana seguinte quando ela já foi publicada.<br>
+  Fora da programação: as linhas da tela Fora da programação que tiram a tarefa da programação, sem as finalizadas no Fracttal; as justificativas do App de hoje que não tiram são ditas à parte.<br>
+  Religamentos, MPM do mês, handover, OS que rolam e OS paradas: os cinco cartões dos Insights do PCM{% if v.gestao_em %}, sobre a Gestão PCM de {{ v.gestao_em }}{% endif %}. A MPM é a conta "usinas com MPM do mês vencida" dos Insights, sem régua de esperado até o dia. As OS paradas são as do Radar de Backlog pela conta do cartão dos Insights (sem a OS do backoffice e a usina de teste).<br>
+  Peças abaixo do mínimo: os números do alto do Almoxarifado. Inventário a revisar: o número da aba Inventário. Demandas: a aba "Do meu setor" da Caixa de entrada.<br>
+  Ficou de fora: OS fora do App (o Nexus pede a medição ao App de Campo a cada abertura da tela e não a guarda) e as MPA e MPS travadas do Acompanhamento (a conta é pesada e pede a Gerencial); as duas seguem nas telas delas.
+</details>
+{% endif %}
+</section>
