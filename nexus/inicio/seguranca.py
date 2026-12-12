@@ -3,7 +3,8 @@
 Levi, 12/12/2026, com o Início da Performance aprovado: "já começa a montar o de chamados e o de segurança [...] eu quero
 que siga esse mesmo padrão visual [...] as bases que você usou, todo o background construído, eu quero que seja passado
 para os demais"; e, antes de descansar: "Faz o esboço. Monta tudo, deixa pronto. E aí, se eu quiser mudar alguma coisa,
-eu mudo." Por isso o registro (`nexus/inicio`) deixa este bloco só para o administrador até ele olhar.
+eu mudo." Nasceu só para o administrador e foi liberado ao setor Segurança no mesmo dia, depois de ele ver
+(o registro `nexus/inicio`).
 
 O Início NÃO calcula nada de novo: cada número é o da tela dona, pela função que ela já usa, e o painel leva a ela.
 - `pts`: as PTs esperando o De acordo, pela leitura da APR e PT (`campo/visao.pts`, a mesma da Central de atenção).

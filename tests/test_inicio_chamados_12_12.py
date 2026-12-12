@@ -3,7 +3,7 @@ padrão visual"; "Monta tudo, deixa pronto. E aí, se eu quiser mudar alguma coi
 
 Cada número é uma contagem dos cartões do quadro de Garantias, pela função da tela (`acomp_web.montar_quadro`): "sem
 atualização" é o aviso de 5 dias do cartão, nunca uma conta refeita. Nada vai ao Fracttal; a parte que não veio diz que
-não veio, sem virar zero; só o administrador vê (o registro ainda não liberou o setor); nenhum nome de pessoa na cópia nem
+não veio, sem virar zero; o setor Chamados e o administrador veem (liberado em 12/12/2026); nenhum nome de pessoa na cópia nem
 no bloco. Nomes, usinas e números de mentira: o repositório é público."""
 import datetime as dt
 import re
@@ -166,7 +166,7 @@ def test_o_cartao_guardado_nao_leva_pessoa_nem_ticket_nem_nota():
 
 
 # ── a página ─────────────────────────────────────────────────────────────────────────────
-def test_o_administrador_ve_pelo_seletor_e_o_setor_ainda_nao(app, cliente, monkeypatch):
+def test_o_administrador_ve_pelo_seletor_e_o_setor_chamados_ve_o_dele(app, cliente, monkeypatch):
     _alimentar(app)
     html = _entrar(cliente).get("/?setor=chamados").get_data(as_text=True)
     assert 'id="ip"' in html and 'data-espera="0"' in html and "inicio-chamados.css" in html
@@ -177,14 +177,20 @@ def test_o_administrador_ve_pelo_seletor_e_o_setor_ainda_nao(app, cliente, monke
         assert f'data-abre="{chave}"' in html and f'id="ip-gav-{chave}"' in html
     r = cliente.get("/?parte=chamados")
     assert r.status_code == 200 and r.headers["X-Nexus-Parte"] == "inicio-chamados" and "<html" not in r.get_data(as_text=True)
-    # quem é do setor Chamados segue no Início de antes até o Levi olhar e liberar (o registro)
+    # quem é do setor Chamados abre no Início dele, sem seletor (liberado em 12/12/2026: Levi, depois de ver, "Boa, pode
+    # montar e subir todos"); quem é de setor sem Início segue no de antes e não alcança o bloco
     monkeypatch.setattr(setor_telas, "acesso", lambda: {"tudo": True, "telas": set(), "erro": "",
                                                         "setor": {"id": SID.CHAMADOS, "nome": "Chamados"}})
     with cliente.session_transaction() as s:
         s["admin"] = False
     html = cliente.get("/").get_data(as_text=True)
+    assert 'id="ip"' in html and "ip-setores" not in html and "Estão abertos <b>5 chamados de garantia</b>" in html
+    assert cliente.get("/?parte=chamados").status_code == 200
+    assert [lib for p, _s, _m, lib in INI.INICIOS if p == "chamados"] == [True]
+    monkeypatch.setattr(setor_telas, "acesso", lambda: {"tudo": True, "telas": set(), "erro": "",
+                                                        "setor": {"id": SID.ZELADORIA, "nome": "Zeladoria"}})
+    html = cliente.get("/?setor=chamados").get_data(as_text=True)
     assert 'id="ip"' not in html and "Telas prontas" in html and cliente.get("/?parte=chamados").status_code == 404
-    assert [lib for p, _s, _m, lib in INI.INICIOS if p == "chamados"] == [False]
 
 
 def test_sem_leitura_nenhuma_a_pagina_abre_dizendo_que_esta_lendo(cliente):

@@ -127,9 +127,11 @@ def test_o_setor_nao_liberado_segue_no_inicio_de_antes_e_sem_seletor(app, client
     assert 'id="ip"' in html and "ip-setores" not in html                                  # quem é do setor não escolhe
 
 
-def test_o_registro_de_verdade_so_libera_a_performance_ao_time():
-    assert [(p, lib) for p, _s, _m, lib in INI.INICIOS] == [("performance", True), ("seguranca", False),
-                                                            ("chamados", False), ("pcm", False)]
+def test_o_registro_de_verdade_libera_os_quatro_setores_ao_time():
+    """Segurança, Chamados e PCM nasceram só para o administrador e foram liberados em 12/12/2026 (Levi, depois de ver
+    os três: "Boa, pode montar e subir todos"; perguntado se liberava para os times: "Liberar para os times")."""
+    assert [(p, s, lib) for p, s, _m, lib in INI.INICIOS] == [("performance", "PERFORMANCE", True), ("seguranca", "SEGURANCA", True),
+                                                              ("chamados", "CHAMADOS", True), ("pcm", "PCM", True)]
     for _p, nome_sid, _m, _l in INI.INICIOS:
         assert isinstance(getattr(SID, nome_sid), int)
 

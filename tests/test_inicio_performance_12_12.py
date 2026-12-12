@@ -119,7 +119,7 @@ def test_o_setor_performance_ve_e_os_outros_setores_seguem_no_inicio_de_antes(ap
     _lido(app, _plataforma())
     _no_setor(monkeypatch, SID.PERFORMANCE, "Performance")
     assert 'id="ip"' in _entrar(cliente, admin=False).get("/").get_data(as_text=True)
-    _no_setor(monkeypatch, SID.PCM, "PCM")
+    _no_setor(monkeypatch, SID.ZELADORIA, "Zeladoria")           # setor sem Início (o PCM ganhou o dele em 12/12/2026)
     html = cliente.get("/").get_data(as_text=True)
     assert 'id="ip"' not in html and "ip-nexus" not in html and "inicio-setor" not in html
     assert "Telas prontas" in html

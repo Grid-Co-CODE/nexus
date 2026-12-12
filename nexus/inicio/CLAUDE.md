@@ -70,7 +70,8 @@ nova de análise: é a porta para as telas donas.
 - **O clique**: o painel é um `<button class="ip-pn" data-abre="<chave>">` e a gaveta dele é `<div id="ip-gav-<chave>"
   hidden>` dentro do mesmo `.ip-bloco`; o script cuida do resto. A dica (`#ip-dica`) lê `data-dica="linha 1|linha 2"`.
 - **Quem vê**: o registro. `liberado` False = só o administrador (pelo seletor "Início de", `/?setor=<parte>`, lembrado
-  na sessão). Liberar ao time é trocar para True, depois de o Levi olhar. Nunca o cliente nem o Modo cliente.
+  na sessão): é como nasce o Início de um setor novo. Liberar ao time é trocar para True, depois de o Levi olhar. Com
+  True, quem é do setor abre o Nexus já no Início dele, sem seletor. Nunca o cliente nem o Modo cliente.
 - **A Performance** nasceu antes da base e guarda a cópia dela em `performance/inicio.py` (lê a plataforma pela ponte);
   os setores novos usam a `Copia`.
 
@@ -80,9 +81,10 @@ nova de análise: é a porta para as telas donas.
    no Edge do Levi. Dizer o que ficou "a ligar" e as dúvidas (no máximo 5).
 3. Só depois do "pode implementar": código, testes, este `.md` e o da torre, suíte, e subir fora das 06 às 18 h.
 
-**Em que pé está (12/12/2026):** Performance no ar para o time e os administradores. Segurança, Chamados e PCM montados
-(as seções abaixo), visíveis só para o administrador (`liberado` False no registro) até o Levi olhar ("monta tudo, deixa
-pronto. E aí, se eu quiser mudar alguma coisa, eu mudo"). Os esboços com números reais estão em
+**Em que pé está (12/12/2026):** os quatro liberados aos times: Performance desde a madrugada; Segurança, Chamados e
+PCM nasceram só para o administrador ("monta tudo, deixa pronto. E aí, se eu quiser mudar alguma coisa, eu mudo") e
+foram liberados de manhã, depois de o Levi ver os três ("Boa, pode montar e subir todos"; perguntado se isso liberava
+cada um para o time do setor: "Liberar para os times"). Os esboços com números reais estão em
 `docs/mockups/inicio-<setor>/` da Plataforma (locais). As respostas dele às dúvidas dos esboços (12/12, de manhã) estão
 na seção de cada setor: Chamados é só garantias; o PCM é só para o setor PCM, abre a semana que começa depois de sexta e
 ganhou o filtro de semana; a Segurança ficou como estava ("faça da forma que achar melhor para eu analisar").
@@ -97,9 +99,9 @@ filtrada por cima da cópia; o `data-url` do bloco leva o mesmo parâmetro, para
 
 Levi, 12/12/2026: "já começa a montar o de chamados e o de segurança [...] eu quero que siga esse mesmo padrão visual";
 e, antes de descansar: "Faz o esboço. Monta tudo, deixa pronto. E aí, se eu quiser mudar alguma coisa, eu mudo." O
-esboço com números reais está em `docs/mockups/inicio-seguranca/` da Plataforma (local). O bloco nasceu sem ele ver: no
-registro (`INICIOS`) a Segurança segue com `liberado` False, e só o administrador a abre (seletor "Início de",
-`/?setor=seguranca`). Liberar ao setor é trocar para True depois de o Levi olhar.
+esboço com números reais está em `docs/mockups/inicio-seguranca/` da Plataforma (local). O bloco nasceu sem ele ver, só
+para o administrador; liberado ao setor Segurança em 12/12/2026, depois de ele ver (`liberado` True no registro
+`INICIOS`). O administrador abre pelo seletor "Início de" (`/?setor=seguranca`).
 
 Provar: `python -m pytest tests/test_inicio_seguranca_12_12.py -q` (a vista pura, a página, "todo link existe no menu da
 torre" e as fontes de verdade contra o banco falso do Campo, número a número com a Mesa).
@@ -162,8 +164,8 @@ e DSS são telas ainda vazias. Entram quando o Levi pedir, cada uma pela funçã
 
 Levi, 12/12/2026: "já começa a montar o de chamados [...] eu quero que siga esse mesmo padrão visual"; e, antes de
 descansar: "Faz o esboço. Monta tudo, deixa pronto. E aí, se eu quiser mudar alguma coisa, eu mudo". Esboço com números
-reais em `docs/mockups/inicio-chamados/` da Plataforma (local). No ar só para o administrador (`/?setor=chamados`): o
-registro tem `liberado` False até o Levi olhar.
+reais em `docs/mockups/inicio-chamados/` da Plataforma (local). Nasceu só para o administrador e foi liberado ao
+setor Chamados em 12/12/2026, depois de o Levi ver (`liberado` True no registro); o administrador abre por `/?setor=chamados`.
 
 **Arquivos:** `nexus/inicio/chamados.py` (as fontes e a cópia), `nexus/inicio/chamados_vista.py` (as contas, puro),
 `templates/_inicio_chamados.html`, `static/inicio-chamados.css` (a barra deitada na cor de ação, a 2ª cor neutra do fluxo
@@ -223,8 +225,8 @@ mudar alguma coisa, eu mudo." O esboço está em `docs/mockups/inicio-pcm` do re
 **Arquivos:** `nexus/inicio/pcm.py` (as fontes e a `Copia`), `nexus/inicio/pcm_vista.py` (a vista, pura),
 `templates/_inicio_pcm.html`, `static/inicio-pcm.css`, `tests/test_inicio_pcm_12_12.py`.
 
-**Quem vê:** o registro (`nexus/inicio/__init__.py`, linha `pcm`). Enquanto `liberado` for falso, só o administrador,
-por `/?setor=pcm`; ligado, o setor PCM (`setor_ids.PCM`) e mais ninguém (Levi, 12/12/2026, perguntado se os Responsáveis
+**Quem vê:** o registro (`nexus/inicio/__init__.py`, linha `pcm`), liberado em 12/12/2026: o administrador, por
+`/?setor=pcm`, e o setor PCM (`setor_ids.PCM`) e mais ninguém (Levi, 12/12/2026, perguntado se os Responsáveis
 UFV também veriam: "Só o PCM por enquanto").
 
 ### Cada painel e a função dona

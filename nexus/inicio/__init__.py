@@ -17,13 +17,15 @@ import importlib
 import logging
 
 # (a parte na URL, o setor em `cadastro/setor_ids`, o módulo, liberado ao setor?)
-# `liberado` False = só o administrador vê (pelo seletor), até o Levi olhar e liberar para o time: os de 12/12/2026
-# nasceram sem ele ver ("monta tudo, deixa pronto. E aí, se eu quiser mudar alguma coisa, eu mudo").
+# `liberado` False = só o administrador vê (pelo seletor): é como nasce o Início de um setor que o Levi ainda não viu.
+# Segurança, Chamados e PCM nasceram assim em 12/12/2026 ("monta tudo, deixa pronto. E aí, se eu quiser mudar alguma
+# coisa, eu mudo") e foram liberados aos times no mesmo dia, depois de ele ver os três ("Boa, pode montar e subir
+# todos"; perguntado se isso liberava cada um para o time do setor: "Liberar para os times").
 INICIOS = (
     ("performance", "PERFORMANCE", "nexus.performance.inicio", True),
-    ("seguranca", "SEGURANCA", "nexus.inicio.seguranca", False),
-    ("chamados", "CHAMADOS", "nexus.inicio.chamados", False),
-    ("pcm", "PCM", "nexus.inicio.pcm", False),
+    ("seguranca", "SEGURANCA", "nexus.inicio.seguranca", True),
+    ("chamados", "CHAMADOS", "nexus.inicio.chamados", True),
+    ("pcm", "PCM", "nexus.inicio.pcm", True),
 )
 _log = logging.getLogger(__name__)
 

@@ -218,12 +218,17 @@ def test_o_administrador_abre_o_inicio_da_seguranca_pelo_seletor(app, cliente):
     assert r.status_code == 200 and r.headers["X-Nexus-Parte"] == "inicio-seguranca" and "<html" not in r.get_data(as_text=True)
 
 
-def test_o_setor_seguranca_ainda_ve_o_inicio_de_antes_ate_o_levi_liberar(app, cliente, monkeypatch):
+def test_o_setor_seguranca_ve_o_inicio_dele_sem_seletor_e_outro_setor_nao(app, cliente, monkeypatch):
+    """Liberado ao time em 12/12/2026 (Levi, depois de ver: "Boa, pode montar e subir todos")."""
     assert [d["parte"] for d in INI.disponiveis(True, None)][:2] == ["performance", "seguranca"]
-    assert INI.disponiveis(False, SID.SEGURANCA) == []
+    assert [d["parte"] for d in INI.disponiveis(False, SID.SEGURANCA)] == ["seguranca"]
     SEG._C.atualizar(app, _fontes(_partes()))
     _no_setor(monkeypatch, SID.SEGURANCA, "Segurança")
     c = _entrar(cliente, admin=False)
+    html = c.get("/").get_data(as_text=True)
+    assert 'id="ip"' in html and "inicio-seguranca.css" in html and "ip-setores" not in html      # quem é do setor não escolhe
+    assert c.get("/?parte=seguranca").status_code == 200
+    _no_setor(monkeypatch, SID.ZELADORIA, "Zeladoria")           # setor sem Início: o de antes, e o da Segurança não abre
     html = c.get("/?setor=seguranca").get_data(as_text=True)
     assert 'id="ip"' not in html and "ip-setores" not in html and "Telas prontas" in html
     assert c.get("/?parte=seguranca").status_code == 404

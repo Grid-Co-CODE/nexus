@@ -12,9 +12,10 @@ administradores". O esboço da Segurança está feito e espera ele ver (nada no 
 
 - **A base é o pacote `nexus/inicio`** (o registro dos setores, a cópia, o kit de desenho) e o padrão inteiro, com o
   caminho de um setor novo, está no `nexus/inicio/CLAUDE.md`. Segurança, Chamados e PCM entram por ele.
-- **Quem vê**: o registro (`nexus/inicio.INICIOS`). A Performance, o setor (`setor_ids.PERFORMANCE`) e todo
-  administrador; os setores com `liberado` False, só o administrador, pelo seletor "Início de" (`/?setor=<parte>`,
-  lembrado na sessão), até o Levi olhar. Nunca o cliente nem o Modo cliente. Setor sem Início segue no de antes.
+- **Quem vê**: o registro (`nexus/inicio.INICIOS`). Quem é do setor abre no Início dele (Performance, Segurança,
+  Chamados e PCM, os quatro liberados em 12/12/2026); o administrador vê todos e troca pelo seletor "Início de"
+  (`/?setor=<parte>`, lembrado na sessão). O setor com `liberado` False no registro (o Início novo que o Levi ainda não
+  viu) aparece só para o administrador. Nunca o cliente nem o Modo cliente. Setor sem Início segue no de antes.
   `casca._inicio_do_setor` decide e nunca derruba a página (qualquer erro vira o Início de antes, com o erro no log).
 - **O que entra**: `templates/_inicio_performance.html` (o bloco inteiro, com `static/inicio-setor.css` e `.js`, os de todos os setores)
   na frente; o Início de antes (o texto, os números das telas, a versão no ar e as torres) continua na página, dentro de

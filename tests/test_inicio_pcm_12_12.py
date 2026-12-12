@@ -175,6 +175,27 @@ def test_o_administrador_abre_o_inicio_do_pcm_pelo_seletor(app, cliente):
     assert "OS fora do App" in html                                # dito no "De onde vêm os números": ficou de fora
 
 
+def test_o_setor_pcm_ve_o_inicio_dele_e_o_responsavel_ufv_nao(app, cliente, monkeypatch):
+    """Liberado ao time em 12/12/2026. Levi, perguntado se os Responsáveis UFV também veriam: "Só o PCM por enquanto"."""
+    from nexus import inicio as INI
+    from nexus.auth import setor_telas
+    from nexus.cadastro import setor_ids as SID
+    assert [d["parte"] for d in INI.disponiveis(False, SID.PCM)] == ["pcm"]
+    assert INI.disponiveis(False, SID.RESPONSAVEL_UFV) == [] and INI.disponiveis(False, SID.SUPERVISAO_CAMPO) == []
+    P.atualizar(app, _fontes())
+
+    def no_setor(sid, nome):
+        monkeypatch.setattr(setor_telas, "acesso", lambda: {"tudo": True, "telas": set(), "erro": "", "setor": {"id": sid, "nome": nome}})
+    no_setor(SID.PCM, "PCM")
+    c = _entrar(cliente, admin=False)
+    html = c.get("/").get_data(as_text=True)
+    assert 'id="ip"' in html and "inicio-pcm.css" in html and "ip-setores" not in html and "Programação da semana" in html
+    assert c.get("/?parte=pcm").status_code == 200
+    no_setor(SID.RESPONSAVEL_UFV, "Responsável UFV")
+    html = c.get("/?setor=pcm").get_data(as_text=True)
+    assert 'id="ip"' not in html and "Telas prontas" in html and c.get("/?parte=pcm").status_code == 404
+
+
 def test_o_bloco_sozinho_vem_marcado_para_o_script_trocar(app, cliente):
     P.atualizar(app, _fontes())
     r = _entrar(cliente).get("/?parte=pcm")
@@ -530,6 +551,6 @@ def test_o_inventario_e_o_numero_da_aba_e_as_demandas_as_do_setor_pcm(app, monke
 
 def test_o_modulo_cumpre_o_contrato_do_registro():
     from nexus import inicio as INI
-    assert ("pcm", "PCM", "nexus.inicio.pcm", False) in INI.INICIOS
+    assert ("pcm", "PCM", "nexus.inicio.pcm", True) in INI.INICIOS          # liberado ao setor PCM em 12/12/2026
     assert (P.NOME, P.TEMPLATE, P.CSS) == ("PCM", "_inicio_pcm.html", "inicio-pcm.css")
     assert set(P.FONTES) == {"semana", "gestao", "fora", "almox", "inventario", "demandas"} and P.VALIDADE_S == 300
