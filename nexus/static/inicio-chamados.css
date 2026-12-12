@@ -1,0 +1,23 @@
+/* O Início do setor Chamados (12/12/2026): só o que falta no comum (`inicio-setor.css`). Tudo pelos tokens do
+   `nexus.css` e pelas larguras de quebra do padrão. Sem movimento. */
+/* a barra deitada que pede ação (as faixas de 5 dias ou mais sem atualização): a cor de ação, uma só por painel */
+.ip-hb-t i.ip-al{background:var(--alerta)}
+.ip-lg--al{background:var(--alerta)}
+/* o fluxo por semana tem duas barras e nenhuma pede ação: as duas neutras, a dos finalizados mais escura */
+.ip-lg--abriu{background:color-mix(in srgb,var(--tinta) 16%,transparent)}
+.ip-lg--fechou{background:color-mix(in srgb,var(--tinta) 48%,transparent);margin-left:8px}
+.ip-g-fechou{fill:color-mix(in srgb,var(--tinta) 48%,transparent)}
+.ip-st{white-space:nowrap}
+/* a faixa das pendências com cinco blocos: a nota embaixo do número em vez de ao lado, para o rótulo não cortar */
+.ip-kpis--ch .ip-kpi{padding:0 14px}
+.ip-kpis--ch .ip-kpi:first-child{padding-left:0}
+.ip-kpis--ch .ip-linha{flex-wrap:wrap;row-gap:4px}
+@media (max-width:1100px){
+  .ip-kpis--ch{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:14px}
+  .ip-kpis--ch .ip-kpi:nth-child(3n+1){padding-left:0;border-left:0}
+}
+@media (max-width:640px){
+  .ip-kpis--ch{grid-template-columns:1fr;row-gap:0}
+  .ip-kpis--ch .ip-kpi{padding:10px 0 0}
+  .ip-kpis--ch .ip-kpi:first-child{padding-top:0}
+}

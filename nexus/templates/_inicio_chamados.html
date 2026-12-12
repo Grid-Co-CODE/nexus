@@ -1,0 +1,151 @@
+{# O Início do setor Chamados (12/12/2026, Levi: "já começa a montar o de chamados [...] eu quero que siga esse mesmo
+   padrão visual"; "Monta tudo, deixa pronto. E aí, se eu quiser mudar alguma coisa, eu mudo"). O desenho é o do Início da
+   Performance: o parecer, duas fileiras de painéis de KPI + gráfico, a gaveta com a tabela em cartão e o link da tela
+   dona, e a faixa das pendências. Os números vêm prontos de `nexus/inicio/chamados_vista.vista`: são os cartões do
+   quadro de Garantias contados (nada se calcula aqui). Nenhum nome de pessoa: "esperam o supervisor" é só a contagem.
+   Este arquivo é o bloco inteiro: a página o inclui e o `inicio-setor.js` o busca de novo (`/?parte=chamados`)
+   enquanto falta leitura. #}
+{% from "_inicio_macros.html" import deitadas, sem_leitura, pe, mil, vazio %}
+{% macro n0(v) %}{% if v %}<span class="ip-num">{{ mil(v) }}</span>{% else %}<span class="ip-apagado">–</span>{% endif %}{% endmacro %}
+{% macro ibar(n, p) %}<span class="ip-ibar"><b class="ip-num">{{ mil(n) }}</b><span class="ip-tr"><i style="width:{{ p }}%"></i></span></span>{% endmacro %}
+{% macro colunas(g, rot) -%}
+<svg viewBox="0 0 {{ g.w }} {{ g.topo + g.h + 24 }}" role="img" aria-label="{{ rot }}">
+{%- for c in g.cols %}<g><title>{{ c.dica }}</title><rect x="{{ c.x }}" y="{{ c.y }}" width="{{ c.l }}" height="{{ c.a }}" rx="2" class="ip-c-{{ c.sinal }}"/><text x="{{ c.cx }}" y="{{ c.y - 5 }}" class="ip-g-val">{{ c.v }}</text><text x="{{ c.cx }}" y="{{ g.topo + g.h + 16 }}" class="ip-g-eixo">{{ c.nome }}</text></g>{% endfor -%}
+<line x1="0" y1="{{ g.topo + g.h }}" x2="{{ g.w }}" y2="{{ g.topo + g.h }}" class="ip-g-base"/></svg>
+{%- endmacro %}
+{% macro chamado(x) -%}
+<td class="ip-cli"><a href="{{ x.url|na_raiz }}">OS {{ x.os }}</a></td><td class="ip-nw">{{ x.usina }}</td><td class="ip-c2">{{ x.cliente }}</td>
+<td class="ip-nw">{% if x.fab %}{{ x.fab }}{% if x.tipo %}<span class="ip-de"> · {{ x.tipo }}</span>{% endif %}{% else %}<span class="ip-apagado">sem fabricante na nota</span>{% endif %}</td>
+<td class="ip-st">{% if x.status %}{{ x.status }}{% else %}<span class="ip-apagado">sem status</span>{% endif %}</td>
+{%- endmacro %}
+{% set cab_ch %}<th>Chamado</th><th>Usina</th><th>Cliente</th><th>Fabricante · equipamento</th><th>Status do chamado</th>{% endset %}
+<section class="ip" id="ip" data-espera="{{ 1 if v.espera else 0 }}" data-url="{{ url_for('casca.inicio', parte='chamados') }}">
+{% if not v.lido %}
+<p class="ip-lendo" role="status">Lendo o quadro de Garantias e as demandas do setor. Os números aparecem aqui em instantes, sem recarregar a página.</p>
+{% else %}
+{% set q = v.q %}
+{% if not q %}
+<p class="aviso" role="status">{{ v.quadro.motivo or "O quadro de Garantias não foi lido agora." }} Os números dos chamados não aparecem; as demandas do setor seguem abaixo.</p>
+{% else %}
+{% if v.quadro.atrasado %}<p class="ip-velho" role="status">{{ v.quadro.atrasado }} Os números são da leitura anterior do quadro.</p>
+{% elif v.quadro.velho %}<p class="ip-velho" role="status">O quadro de Garantias foi lido do Fracttal em {{ v.quadro.quando }}: os chamados abertos ou fechados depois disso só aparecem quando alguém abrir a tela ou usar o Atualizar dela.</p>{% endif %}
+
+<p class="ip-parecer">{{ 'Está aberto' if q.abertos == 1 else 'Estão abertos' }} <b>{{ mil(q.abertos) }} chamado{{ '' if q.abertos == 1 else 's' }} de garantia</b> em {{ q.usinas }} usina{{ '' if q.usinas == 1 else 's' }}: <b>{{ mil(q.geral["Fabricante"]) }} com o fabricante</b>, <b>{{ mil(q.geral["Grid"]) }} com a Grid</b> e <b>{{ mil(q.geral["Cliente"]) }} com o cliente</b>.
+  {% if q.sem.ok %}<b>{{ mil(q.sem.n) }}</b> {{ 'está' if q.sem.n == 1 else 'estão' }} há 5 dias ou mais sem atualização e {% else %}Há {% endif %}<b>{{ mil(q.idade.mais_90) }}</b> aberto{{ '' if q.idade.mais_90 == 1 else 's' }} há mais de 90 dias.</p>
+
+<p class="ip-kp">Agora</p>
+<div class="ip-bloco"><div class="ip-fileira ip-fileira--a">
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="ab">
+    <div class="ip-lbl">Chamados de garantia abertos</div>
+    <div class="ip-linha"><span class="ip-val">{{ mil(q.abertos) }}</span><span class="ip-note">em <b>{{ q.usinas }}</b> usina{{ '' if q.usinas == 1 else 's' }} · 30 dias: <b>{{ mil(q.abr30) }}</b> abriram, <b>{{ mil(q.fin30) }}</b> finalizados</span></div>
+    <div class="ip-gr">{% set g = q.fluxo %}
+      <svg viewBox="0 0 {{ g.w }} {{ g.h + g.folga + 22 }}" role="img" aria-label="Chamados que abriram e que foram finalizados por semana">
+      {%- for b in g.barras %}<g><title>{{ b.dica }}</title><rect x="{{ b.x }}" y="{{ b.ya }}" width="{{ b.l }}" height="{{ b.ha }}" rx="2" class="ip-g-voltou"/><rect x="{{ b.x2 }}" y="{{ b.yf }}" width="{{ b.l }}" height="{{ b.hf }}" rx="2" class="ip-g-fechou"/><text x="{{ b.cx }}" y="{{ g.folga + g.h + 15 }}" class="ip-g-eixo">{{ b.dia }}</text></g>{% endfor -%}
+      <line x1="0" y1="{{ g.folga + g.h }}" x2="{{ g.w }}" y2="{{ g.folga + g.h }}" class="ip-g-base"/></svg></div>
+    {% set t %}<i class="ip-lg ip-lg--abriu"></i>abriram <i class="ip-lg ip-lg--fechou"></i>finalizados · por semana{% endset %}{{ pe(t, "Ver as usinas") }}
+  </div>
+  {% if q.sem.ok %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="sem">
+    <div class="ip-lbl">Sem atualização há 5 dias ou mais</div>
+    <div class="ip-linha"><span class="ip-val{% if q.sem.n %} ip-val--pede{% endif %}">{{ mil(q.sem.n) }}</span><span class="ip-note">de <b>{{ mil(q.abertos) }}</b> abertos · <b>{{ mil(q.sem.mais8) }}</b> há 8 dias ou mais</span></div>
+    <div class="ip-gr"><div class="ip-hbs">{% for b in q.sem.hb %}<div class="ip-hb"><span class="ip-hb-r">{{ b.r }}</span><span class="ip-hb-t"><i{% if b.pede %} class="ip-al"{% endif %} style="width:{{ b.p }}%"></i></span><b>{{ b.v }}</b></div>{% endfor %}</div></div>
+    {% set t %}<i class="ip-lg ip-lg--al"></i>5 dias ou mais · por dias sem atualização{% endset %}{{ pe(t, "Ver os chamados") }}
+  </div>
+  {% else %}{{ sem_leitura("Sem atualização há 5 dias ou mais", {"motivo": v.quadro.erro_obs or "As observações dos chamados não vieram do banco agora: sem elas o quadro não diz quem está parado."}) }}{% endif %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="quem">
+    <div class="ip-lbl">Com quem está</div>
+    <div class="ip-linha"><span class="ip-val">{{ mil(q.geral["Grid"]) }}<small>com a Grid</small></span><span class="ip-note"><b>{{ mil(q.supervisor) }}</b> com o supervisor</span></div>
+    <div class="ip-gr">{{ deitadas(q.geral_hb) }}</div>
+    {{ pe("pelo status do chamado", "Ver por status") }}
+  </div>
+</div>
+<div class="ip-gav" id="ip-gav-ab" hidden>
+  <div class="ip-gav-t"><h3>Usinas com mais chamados de garantia abertos</h3><a class="ip-ir" href="{{ v.urls.garantias|na_raiz }}">Abrir Garantias →</a></div>
+  <p class="ip-res"><b>{{ mil(q.abertos) }} chamado{{ '' if q.abertos == 1 else 's' }}</b> em {{ q.usinas }} usina{{ '' if q.usinas == 1 else 's' }} de {{ q.clientes }} cliente{{ '' if q.clientes == 1 else 's' }}: <b>{{ mil(q.grupos.tracker) }}</b> de tracker, <b>{{ mil(q.grupos.inversor) }}</b> de inversor e {{ mil(q.grupos.outro) }} de outros equipamentos. Em 30 dias abriram {{ mil(q.abr30) }} e foram finalizados {{ mil(q.fin30) }}. O quadro guarda <b>{{ mil(q.finalizados) }}</b> finalizado{{ '' if q.finalizados == 1 else 's' }} nos últimos 90 dias{% if q.verificacao %}, <b>{{ mil(q.verificacao) }}</b> deles ainda em verificação da OS no Fracttal{% endif %}.</p>
+  {% if q.us.linhas %}
+  <div class="ip-cartao"><table class="ip-t"><thead><tr><th style="width:24%">Usina</th><th style="width:13%">Cliente</th><th>Chamados abertos</th><th class="ip-d">De tracker</th><th class="ip-d">De inversor</th><th class="ip-d">O mais antigo</th><th class="ip-d">Sem atualização há 5 dias ou mais</th></tr></thead>
+    <tbody>{% for u in q.us.linhas %}<tr><td class="ip-cli">{{ u.usina }}</td><td class="ip-c2">{{ u.cliente }}</td><td>{{ ibar(u.n, u.p) }}</td><td class="ip-d">{{ n0(u.trk) }}</td><td class="ip-d">{{ n0(u.inv) }}</td><td class="ip-d">{{ u.mais_antigo }}</td><td class="ip-d">{% if q.sem.ok %}{{ n0(u.paradas) }}{% else %}<span class="ip-apagado">sem leitura</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">As {{ q.us.linhas|length }} primeiras de {{ q.us.n }} usina{{ '' if q.us.n == 1 else 's' }} com chamado aberto.</p></div>
+  {% else %}<p class="ip-tudo-ok">Nenhum chamado de garantia aberto.</p>{% endif %}
+</div>
+{% if q.sem.ok %}
+<div class="ip-gav" id="ip-gav-sem" hidden>
+  <div class="ip-gav-t"><h3>Chamados há mais tempo sem atualização</h3><a class="ip-ir" href="{{ v.urls.garantias|na_raiz }}">Abrir Garantias →</a></div>
+  <p class="ip-res"><b>{{ mil(q.sem.n) }} de {{ mil(q.abertos) }}</b> chamados abertos estão há 5 dias ou mais sem comentário, troca de status ou ticket na tela de Garantias: é o aviso laranja do cartão no quadro. <b>{{ mil(q.sem.mais8) }}</b> há 8 dias ou mais.</p>
+  {% if q.sem.linhas %}
+  <div class="ip-cartao"><table class="ip-t"><thead><tr>{{ cab_ch }}<th class="ip-d">Sem atualização há</th><th class="ip-d">Aberto há</th></tr></thead>
+    <tbody>{% for x in q.sem.linhas %}<tr>{{ chamado(x) }}<td class="ip-d"><b class="ip-num">{{ x.dias_sem }}</b></td><td class="ip-d">{{ x.dias }}</td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">Os {{ q.sem.linhas|length }} há mais tempo sem atualização, de {{ mil(q.sem.n) }}. A OS abre o chamado na tela de Garantias.</p></div>
+  {% else %}<p class="ip-tudo-ok">Nenhum chamado aberto há 5 dias ou mais sem atualização.</p>{% endif %}
+</div>{% endif %}
+<div class="ip-gav" id="ip-gav-quem" hidden>
+  <div class="ip-gav-t"><h3>Com quem está cada chamado</h3><a class="ip-ir" href="{{ v.urls.garantias|na_raiz }}">Abrir Garantias →</a></div>
+  <p class="ip-res"><b>{{ mil(q.geral["Fabricante"]) }}</b> com o fabricante, <b>{{ mil(q.geral["Grid"]) }}</b> com a Grid (<b>{{ mil(q.supervisor) }}</b> esperam o retorno do supervisor da usina), <b>{{ mil(q.geral["Cliente"]) }}</b> com o cliente, {{ mil(q.geral["Standby"]) }} em standby e <b>{{ mil(q.geral[""]) }}</b> sem status.</p>
+  <div class="ip-cartao"><table class="ip-t"><thead><tr><th style="width:30%">Status do chamado</th><th style="width:14%">Com quem</th><th>Chamados</th><th class="ip-d" style="width:22%">Sem atualização há 5 dias ou mais</th><th class="ip-d" style="width:12%">O mais antigo</th></tr></thead>
+    <tbody>{% for s in q.status %}<tr><td class="ip-cli">{{ s.status }}</td><td class="ip-c2">{{ s.geral }}</td><td>{{ ibar(s.n, s.p) }}</td><td class="ip-d">{% if q.sem.ok %}{{ n0(s.paradas) }}{% else %}<span class="ip-apagado">sem leitura</span>{% endif %}</td><td class="ip-d">{{ s.mais_antigo }}</td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">O status é o que a equipe de chamados escolhe na tela de Garantias; com quem está sai dele (Grid, cliente, fabricante ou standby).</p></div>
+</div>
+</div>
+
+<p class="ip-kp">Onde pesa e o que envelhece</p>
+<div class="ip-bloco"><div class="ip-fileira ip-fileira--b">
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="fab">
+    <div class="ip-lbl">Por fabricante</div>
+    <div class="ip-linha"><span class="ip-val">{{ q.fab.n }}<small>fabricante{{ '' if q.fab.n == 1 else 's' }}</small></span><span class="ip-note">{% for f in q.fab.linhas[:2] %}{% if not loop.first %} · {% endif %}<b>{{ mil(f.n) }}</b> {{ f.fab }}{% endfor %}</span></div>
+    <div class="ip-gr">{% if q.fab.cols %}{{ colunas(q.fab.cols, "Chamados abertos por fabricante") }}{% endif %}</div>
+    {{ pe("chamados abertos por fabricante", "Ver os fabricantes") }}
+  </div>
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="idade">
+    <div class="ip-lbl">Abertos há mais de 90 dias</div>
+    <div class="ip-linha"><span class="ip-val{% if q.idade.mais_90 %} ip-val--pede{% endif %}">{{ mil(q.idade.mais_90) }}</span><span class="ip-note"><b>{{ mil(q.idade.mais_180) }}</b> há mais de 180 · até {{ q.idade.max }} dia{{ '' if q.idade.max == 1 else 's' }}</span></div>
+    <div class="ip-gr">{% if q.idade.cols %}{{ colunas(q.idade.cols, "Chamados abertos por idade") }}{% endif %}</div>
+    {% set t %}<i class="ip-lg ip-lg--al"></i>mais de 90 dias{% endset %}{{ pe(t, "Ver os mais antigos") }}
+  </div>
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="cli">
+    <div class="ip-lbl">Por cliente</div>
+    <div class="ip-linha"><span class="ip-val">{{ q.cli.n }}<small>cliente{{ '' if q.cli.n == 1 else 's' }}</small></span><span class="ip-note"><b>{{ mil(q.cli.com_cli) }}</b> esperam o retorno do cliente</span></div>
+    <div class="ip-gr">{{ deitadas(q.cli.hb) }}</div>
+    {{ pe("chamados abertos por cliente", "Ver por cliente") }}
+  </div>
+</div>
+<div class="ip-gav" id="ip-gav-fab" hidden>
+  <div class="ip-gav-t"><h3>Chamados abertos por fabricante</h3><a class="ip-ir" href="{{ v.urls.garantias|na_raiz }}">Abrir Garantias →</a></div>
+  <p class="ip-res"><b>{{ q.fab.n }} fabricante{{ '' if q.fab.n == 1 else 's' }}</b> com chamado aberto; no total, <b>{{ mil(q.fab.com_fab) }}</b> chamado{{ '' if q.fab.com_fab == 1 else 's' }} esperam resposta, coleta ou transporte do fabricante.{% if q.fab.sem_marca %} Outros <b>{{ mil(q.fab.sem_marca) }}</b> chamado{{ '' if q.fab.sem_marca == 1 else 's' }} aberto{{ '' if q.fab.sem_marca == 1 else 's' }} não têm o fabricante escrito na nota da OS.{% endif %}</p>
+  {% if q.fab.linhas %}
+  <div class="ip-cartao"><table class="ip-t"><thead><tr><th style="width:24%">Fabricante</th><th>Chamados abertos</th><th class="ip-d" style="width:13%">Com o fabricante</th><th class="ip-d" style="width:12%">Mais de 90 dias</th><th class="ip-d" style="width:12%">O mais antigo</th><th class="ip-d" style="width:14%">Finalizados (90 dias)</th></tr></thead>
+    <tbody>{% for f in q.fab.linhas %}<tr><td class="ip-cli">{{ f.fab }}<span class="ip-de"> · {{ f.grupo }}</span></td><td>{{ ibar(f.n, f.p) }}</td><td class="ip-d">{{ n0(f.com_fab) }}</td><td class="ip-d">{{ n0(f.mais_90) }}</td><td class="ip-d">{{ f.mais_antigo }}</td><td class="ip-d">{{ n0(f.fin) }}</td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">Os {{ q.fab.linhas|length }} primeiros de {{ q.fab.n }} fabricante{{ '' if q.fab.n == 1 else 's' }}{% if q.fab.resto.n %}; os outros {{ q.fab.resto.n }} somam {{ mil(q.fab.resto.chamados) }} chamado{{ '' if q.fab.resto.chamados == 1 else 's' }}{% endif %}. Ao lado do nome, o equipamento com mais chamados.</p></div>
+  {% else %}<p class="ip-tudo-ok">Nenhum chamado aberto com o fabricante escrito na nota.</p>{% endif %}
+</div>
+<div class="ip-gav" id="ip-gav-idade" hidden>
+  <div class="ip-gav-t"><h3>Chamados abertos há mais tempo</h3><a class="ip-ir" href="{{ v.urls.garantias|na_raiz }}">Abrir Garantias →</a></div>
+  <p class="ip-res"><b>{{ mil(q.idade.mais_90) }}</b> chamado{{ '' if q.idade.mais_90 == 1 else 's' }} aberto{{ '' if q.idade.mais_90 == 1 else 's' }} há mais de 90 dias, <b>{{ mil(q.idade.mais_180) }}</b> há mais de 180; o mais antigo abriu há {{ q.idade.max }} dia{{ '' if q.idade.max == 1 else 's' }}.</p>
+  {% if q.idade.linhas %}
+  <div class="ip-cartao"><table class="ip-t"><thead><tr>{{ cab_ch }}<th class="ip-d">Aberto há</th><th class="ip-d">Sem atualização há</th></tr></thead>
+    <tbody>{% for x in q.idade.linhas %}<tr>{{ chamado(x) }}<td class="ip-d"><b class="ip-num">{{ x.dias }}</b></td><td class="ip-d">{{ x.dias_sem }}</td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">Os {{ q.idade.linhas|length }} mais antigos, de {{ mil(q.idade.mais_90) }} abertos há mais de 90 dias. A idade conta da abertura do chamado (a da nota, quando a OS é retroativa).</p></div>
+  {% else %}<p class="ip-tudo-ok">Nenhum chamado aberto há mais de 90 dias.</p>{% endif %}
+</div>
+<div class="ip-gav" id="ip-gav-cli" hidden>
+  <div class="ip-gav-t"><h3>Chamados abertos por cliente</h3><a class="ip-ir" href="{{ v.urls.garantias|na_raiz }}">Abrir Garantias →</a></div>
+  <p class="ip-res"><b>{{ mil(q.cli.com_cli) }}</b> chamado{{ '' if q.cli.com_cli == 1 else 's' }} esperam o retorno do cliente. O relatório que vai ao cliente sai da tela de Garantias, agrupado por com quem está o chamado.</p>
+  {% if q.cli.linhas %}
+  <div class="ip-cartao"><table class="ip-t"><thead><tr><th style="width:20%">Cliente</th><th>Chamados abertos</th><th class="ip-d">Usinas</th><th class="ip-d">Esperam o cliente</th><th class="ip-d">Há mais de 90 dias</th><th class="ip-d">Sem atualização há 5 dias ou mais</th></tr></thead>
+    <tbody>{% for c in q.cli.linhas %}<tr><td class="ip-cli">{{ c.cliente }}</td><td>{{ ibar(c.n, c.p) }}</td><td class="ip-d ip-q">{{ c.usinas }}</td><td class="ip-d">{{ n0(c.com_cli) }}</td><td class="ip-d">{{ n0(c.mais_90) }}</td><td class="ip-d">{% if q.sem.ok %}{{ n0(c.paradas) }}{% else %}<span class="ip-apagado">sem leitura</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="ip-tudo-ok">Nenhum chamado de garantia aberto.</p>{% endif %}
+</div>
+</div>
+{% endif %}
+
+<p class="ip-kp">Pendências</p>
+<div class="ip-kpis ip-kpis--ch" style="--ip-n:{{ v.pend|length }}">{% for k in v.pend %}
+  <a class="ip-kpi" href="{{ k.url|na_raiz }}"><div class="ip-lbl">{{ k.rot }}</div><div class="ip-linha">{% if k.val is not none %}<span class="ip-val{% if k.pede %} ip-val--pede{% endif %}">{{ mil(k.val) }}</span>{% else %}<span class="ip-sem">sem leitura</span>{% endif %}<span class="ip-note">{{ k.nota }}</span></div></a>{% endfor %}
+</div>
+
+<details class="ip-fontes"><summary>De onde vêm os números</summary>
+  Tela dona de tudo: Chamados › Garantias (o quadro Acompanhamento de chamados). {% if q %}Este Início remonta o mesmo quadro, pela mesma função da tela, sobre a leitura do Fracttal que ela guardou em {{ v.quadro.quando or "?" }}{% if v.quadro.idade_min is not none %} (há {{ v.quadro.idade_min }} min quando este bloco foi montado, em {{ v.lido_em }}){% endif %}, e sobre as atualizações gravadas pela equipe no banco. Nada é pedido ao Fracttal daqui: quem relê a lista é a tela, ao abrir ou no Atualizar.{% else %}O quadro não foi lido agora.{% endif %}<br>
+  Aberto é a OS de acompanhamento nas colunas Chegaram e Ticket aberto; com quem está sai do status do chamado; sem atualização é o aviso de 5 dias do cartão; a idade conta da abertura do chamado. Conta toda OS de acompanhamento que o quadro mostra, mesmo a que não tem o fabricante nem o equipamento escritos na nota{% if q and q.fab.sem_marca %} ({{ mil(q.fab.sem_marca) }} agora){% endif %}.<br>
+  Demandas do setor: a aba "Do meu setor" da Caixa de entrada. De fora: Solicitações de clientes (a tela ainda está vazia), Fabricantes (cadastro de formulário, sem número que peça ação) e as inspeções que o campo ainda não fez.
+</details>
+{% endif %}
+</section>
