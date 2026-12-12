@@ -26,8 +26,9 @@
 {% if perf %}
 <link rel="stylesheet" href="{{ url_for('static', filename='inicio-setor.css') }}">
 {% if perf.css %}<link rel="stylesheet" href="{{ url_for('static', filename=perf.css) }}">{% endif %}
-{# o administrador vê o Início de todos os setores prontos e troca por aqui; quem é do setor vê só o dele #}
-{% if perf.setores %}<nav class="ip-setores" aria-label="Início de qual setor"><span>Início de</span>
+{# o administrador vê o Início dele e o de todos os setores prontos, e troca por aqui (12/12/2026, Levi: "para admin, no
+   início, aparecesse a opção de dizer como outros setores enxergam"); quem é do setor vê só o dele #}
+{% if perf.setores %}<nav class="ip-setores" aria-label="Ver o Início como qual setor"><span>Ver o Início como</span>
   {%- for s in perf.setores %}<a href="{{ url_for('casca.inicio', setor=s.parte) }}"{% if s.atual %} class="ip-on" aria-current="page"{% endif %}>{{ s.nome }}</a>{% endfor %}</nav>{% endif %}
 {% if perf.v %}{% with v = perf.v %}{% include perf.template %}{% endwith %}
 {% else %}<p class="ip-fora">O Início de {{ perf.nome }} não montou agora. As telas do setor seguem no menu.</p>{% endif %}

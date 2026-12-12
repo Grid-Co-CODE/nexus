@@ -100,7 +100,7 @@ def _no_setor(monkeypatch, setor_id, nome="x"):
 # ── quem vê ────────────────────────────────────────────────────────────────────────────
 def test_o_administrador_ve_o_inicio_da_performance_e_o_de_antes_fica_fechado_embaixo(app, cliente):
     _lido(app, _plataforma())
-    html = _entrar(cliente).get("/").get_data(as_text=True)
+    html = _entrar(cliente).get("/?setor=performance").get_data(as_text=True)
     assert '<section class="ip" id="ip" data-espera="0"' in html and "inicio-setor.css" in html
     assert "inicio-setor.js" in html
     # os seis painéis, na ordem do esboço, e as pendências
@@ -134,7 +134,7 @@ def test_o_cliente_nunca_ve(app, cliente):
 
 # ── a página nunca espera, e diz o que não veio ─────────────────────────────────────────────
 def test_sem_leitura_nenhuma_a_pagina_abre_dizendo_que_esta_lendo_e_pede_o_bloco_de_novo(cliente):
-    html = _entrar(cliente).get("/").get_data(as_text=True)
+    html = _entrar(cliente).get("/?setor=performance").get_data(as_text=True)
     assert 'data-espera="1"' in html and "Lendo a Plataforma de Performance" in html
     assert 'data-abre="trk"' not in html and "ip-kpis" not in html      # nenhum número antes de ler
 
@@ -151,7 +151,7 @@ def test_o_bloco_sozinho_vem_marcado_para_o_script_trocar(app, cliente):
 
 def test_a_plataforma_fora_nao_esconde_o_que_e_do_nexus(app, cliente):
     _lido(app, None, "A Plataforma de Performance não respondeu agora (ConnectTimeout).")
-    html = _entrar(cliente).get("/").get_data(as_text=True)
+    html = _entrar(cliente).get("/?setor=performance").get_data(as_text=True)
     assert "A Plataforma de Performance não respondeu agora (ConnectTimeout)." in html
     assert 'data-abre="trk"' not in html and 'data-abre="cli"' not in html
     assert 'data-abre="fur"' in html and "Casos de ETM esperando o analista" in html
@@ -163,7 +163,7 @@ def test_a_leitura_que_falha_depois_nao_apaga_a_boa_de_antes(app, cliente):
     _lido(app, None, "A Plataforma de Performance não respondeu agora (ReadTimeout).")
     c = IP.copia(app)
     assert c["plataforma"]["trackers"]["total"] == 1607 and "ReadTimeout" in c["motivo"]
-    html = _entrar(cliente).get("/").get_data(as_text=True)
+    html = _entrar(cliente).get("/?setor=performance").get_data(as_text=True)
     assert 'data-abre="trk"' in html and "Os números da plataforma são da leitura de" in html
 
 
@@ -172,7 +172,7 @@ def test_a_parte_que_nao_veio_diz_o_motivo_e_nao_vira_zero(app, cliente):
                   furos=lambda app: 1 / 0)
     _lido(app, _plataforma(trackers={"ok": False, "motivo": "O pacote de Ocorrências do mês ainda não foi montado."}),
           fontes=fontes)
-    html = _entrar(cliente).get("/").get_data(as_text=True)
+    html = _entrar(cliente).get("/?setor=performance").get_data(as_text=True)
     assert "O pacote de Ocorrências do mês ainda não foi montado." in html and 'data-abre="trk"' not in html
     assert "A leitura das OS de ETM ainda não terminou." in html
     assert "Não respondeu agora (ZeroDivisionError)." in html and 'data-abre="fur"' not in html
@@ -184,7 +184,7 @@ def test_o_pr_com_expurgos_em_calculo_mantem_a_pagina_perguntando(app, cliente):
     p["expurgo"]["montando"] = True
     p["resultado"]["pend"] = 4
     _lido(app, p)
-    html = _entrar(cliente).get("/").get_data(as_text=True)
+    html = _entrar(cliente).get("/?setor=performance").get_data(as_text=True)
     assert 'data-espera="1"' in html and "<b>4</b> em cálculo" in html
 
 
@@ -291,7 +291,7 @@ def test_o_dado_suspeito_e_o_pr_sobre_a_meta_de_pr_escrito_pela_plataforma(app, 
     assert [b["r"] for b in s["hb"]] == ["PR acima de 90%", "PR acima de 110% da meta", "PR abaixo de 65% da meta"]
     assert s["coluna"] == "PR sobre a meta" and s["linhas"][0]["rel"] == "62%" and s["linhas"][0]["motivos"] == "PR abaixo de 65% da meta"
     _lido(app, _plataforma())
-    html = _entrar(cliente).get("/").get_data(as_text=True)
+    html = _entrar(cliente).get("/?setor=performance").get_data(as_text=True)
     assert "Régua: <b>PR acima de 90%, PR acima de 110% da meta de PR ou PR abaixo de 65% da meta de PR</b>" in html
     assert '<th class="ip-d">PR sobre a meta</th>' in html and "Geração × P50</th><th>O que já se sabe" not in html
     assert "o PR medido (geração e irradiância reais, sem expurgo) é comparado com a meta de PR" in html

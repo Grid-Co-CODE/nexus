@@ -60,6 +60,10 @@ CABECALHO = "X-Nexus-Pre-Carga"
 # só enchiam no 1º clique numa usina. Medido no PC em 16/11: a 1ª usina 51,9 s, as seguintes 0,1 s. Junto com a lista do
 # Comando › Usinas, a pré-carga abre também o prontuário da 1ª usina da lista: as cópias são de todas as usinas
 PRONTUARIO_JUNTO = "campo/usinas"          # a Usinas saiu do Comando para a Usinas 360° em 16/11/2026
+# o portfólio da Visão gerencial (12/12/2026, Levi: "A parte de ler portfólio eu acho que está demorando muito"): a página
+# é só a casca, e a conta do portfólio (23 s fria no PC) só rodava no 1º dados.json de alguém. Junto com a página, a
+# pré-carga faz a conta (`?aquecer=1`): depois de cada deploy o Início do administrador e a tela já acham a cópia pronta
+PORTFOLIO_JUNTO = "comando/visao-gerencial"
 
 
 def ligada(cfg) -> bool:
@@ -187,6 +191,8 @@ def _trabalhar(app) -> None:
             status = r.status_code
             if tela == PRONTUARIO_JUNTO and status == 200:
                 _prontuario_junto(cliente, cabecalhos, r.get_data(as_text=True))
+            if tela == PORTFOLIO_JUNTO and status == 200:
+                _portfolio_junto(cliente, cabecalhos)
         except Exception as ex:  # noqa: BLE001 — a tela que quebra aqui quebraria na visita: o log diz, a fila segue
             status = type(ex).__name__
         finally:
@@ -209,6 +215,14 @@ def _trabalhar(app) -> None:
             volta["mais_lenta"] = (tela, dt)
         if not app.config.get("TESTING"):
             time.sleep(PAUSA_S)
+
+
+def _portfolio_junto(cliente, cabecalhos) -> None:
+    """Faz a conta do portfólio da Visão gerencial (`PORTFOLIO_JUNTO`): o dados.json com `aquecer=1` espera a conta e
+    não devolve o corpo."""
+    st = cliente.get("/t/comando/visao-gerencial/dados.json?aquecer=1", headers=cabecalhos).status_code
+    if st >= 400:
+        log.warning("Pré-carga: o portfólio da Visão gerencial respondeu %s.", st)
 
 
 def _prontuario_junto(cliente, cabecalhos, html: str) -> None:

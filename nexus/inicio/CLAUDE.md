@@ -69,9 +69,13 @@ nova de análise: é a porta para as telas donas.
   depois de o Nexus subir). O script só troca o bloco que vem com `X-Nexus-Parte: inicio-<parte>`.
 - **O clique**: o painel é um `<button class="ip-pn" data-abre="<chave>">` e a gaveta dele é `<div id="ip-gav-<chave>"
   hidden>` dentro do mesmo `.ip-bloco`; o script cuida do resto. A dica (`#ip-dica`) lê `data-dica="linha 1|linha 2"`.
-- **Quem vê**: o registro. `liberado` False = só o administrador (pelo seletor "Início de", `/?setor=<parte>`, lembrado
-  na sessão): é como nasce o Início de um setor novo. Liberar ao time é trocar para True, depois de o Levi olhar. Com
-  True, quem é do setor abre o Nexus já no Início dele, sem seletor. Nunca o cliente nem o Modo cliente.
+- **Quem vê**: o registro. `liberado` False = só o administrador (pelo seletor "Ver o Início como", `/?setor=<parte>`,
+  lembrado na sessão): é como nasce o Início de um setor novo. Liberar ao time é trocar para True, depois de o Levi olhar.
+  Com True, quem é do setor abre o Nexus já no Início dele, sem seletor. Nunca o cliente nem o Modo cliente.
+- **O administrador** (12/12/2026, Levi: "para admin, no início, aparecesse a opção de dizer como outros setores
+  enxergam"): o seletor "Ver o Início como" lista o Início dele (`comando`, "Administrador") e o de cada setor pronto; é
+  por ele que o administrador vê o que cada setor vê. Sem escolha, abre o do setor dele e, se o setor dele não tem
+  Início (ou ele não tem setor), o dele: o portfólio. Ver a seção "Início do administrador".
 - **A Performance** nasceu antes da base e guarda a cópia dela em `performance/inicio.py` (lê a plataforma pela ponte);
   os setores novos usam a `Copia`.
 
@@ -89,11 +93,40 @@ cada um para o time do setor: "Liberar para os times"). Os esboços com números
 na seção de cada setor: Chamados é só garantias; o PCM é só para o setor PCM, abre a semana que começa depois de sexta e
 ganhou o filtro de semana; a Segurança ficou como estava ("faça da forma que achar melhor para eu analisar").
 
+**À tarde (12/12/2026):** nasceu o Início do administrador (o portfólio da Visão gerencial), o seletor passou a se
+chamar "Ver o Início como" e a leitura do portfólio deixou de segurar o pedido (seção "Início do administrador").
+
 **O filtro digitável de um bloco** (nasceu na semana do PCM): um `<form method="get">` para o Início com o `setor` do
 bloco escondido e um campo `data-lista="<id>"` (o `lista-sugestoes.js`, a lista do Nexus; nunca `<select>` nem
 `<datalist>`) marcado com `data-envia`. O `inicio-setor.js` manda o formulário quando a pessoa escolhe na lista; o que
 ela digita vai com Enter. O módulo lê o pedido em `bloco(app)` (`flask.request`, quando há pedido) e troca só a parte
 filtrada por cima da cópia; o `data-url` do bloco leva o mesmo parâmetro, para a busca por trás não voltar ao padrão.
+
+## Início do administrador (`comando.py`, `templates/_inicio_comando.html`; 12/12/2026)
+
+Levi, 12/12/2026: "a gente vai fazer uma coisa para quem não tem setor nenhum, admin sem setor, que seria a parte de
+comando, visão gerencial teste. Aí a gente vai colocar ali no início."
+
+- **O que é**: a capa do portfólio da Comando › Visão gerencial (teste), no Início: os MWp sob gestão, o símbolo, o anel
+  por cliente e a tabela Potência por cliente. É a MESMA tela, desenhada pelo mesmo `static/gerencial.js` (e o
+  `gerencial.css`): o bloco não tem número nenhum e não lê nada (`comando.bloco` devolve só os dois endereços). Regra,
+  fontes e a nota do contrato: `nexus/comando/CLAUDE.md`, seção "A Visão gerencial (teste)".
+- **O que muda no Início**: o `data-base` (o endereço da tela) faz o clique num cliente LEVAR à Visão gerencial já
+  nele (`?cliente=`), em vez de afunilar dentro do Início; o `data-dados` pede o portfólio enxuto
+  (`dados.json?nivel=portfolio`, `comando/gerencial.so_o_portfolio`: 17 KB no lugar de 600 KB, sem a nota de cada
+  usina em cada mês, que só o cliente e a usina abertos leem); a capa é um pouco mais baixa (560 px) e há o link "Abrir a
+  Visão gerencial (teste)" no pé. `data-espera="0"`: o `inicio-setor.js` não troca este bloco (quem pede de novo é o
+  próprio `gerencial.js`).
+- **Quem vê**: só o administrador. No registro é a 1ª linha, sem setor (`("comando", None, "nexus.inicio.comando",
+  False)`): vem na frente porque é o que abre para o administrador cujo setor não tem Início. A tela tem o valor dos
+  contratos; o `dados.json` confere de novo quem pede (`_so_interno`).
+- **A 90% e com o símbolo**: o zoom de 90% é o do `.vg` (vale aqui e na tela) e o símbolo da Grid em verde no meio do
+  anel segue o mouse na página inteira; o bloco passa o `data-simbolo`. Detalhe e o cuidado com as medidas sob o zoom no
+  `nexus/comando/CLAUDE.md`.
+- **Nunca espera**: o `dados.json` devolve a cópia que há e a conta nova se faz por trás; sem cópia (o Nexus acabou de
+  subir) a tela diz "Montando o portfólio" e pede de novo sozinha; a pré-carga depois do deploy já faz a conta.
+- **Como provar**: `python -m pytest tests/test_inicio_comando_12_12.py -q` (quem vê, o seletor, o bloco, o portfólio
+  enxuto valor a valor, o pedido que não espera, a pré-carga).
 
 ## Início do setor Segurança (`seguranca.py`, `seguranca_vista.py`, `templates/_inicio_seguranca.html`)
 
@@ -101,7 +134,7 @@ Levi, 12/12/2026: "já começa a montar o de chamados e o de segurança [...] eu
 e, antes de descansar: "Faz o esboço. Monta tudo, deixa pronto. E aí, se eu quiser mudar alguma coisa, eu mudo." O
 esboço com números reais está em `docs/mockups/inicio-seguranca/` da Plataforma (local). O bloco nasceu sem ele ver, só
 para o administrador; liberado ao setor Segurança em 12/12/2026, depois de ele ver (`liberado` True no registro
-`INICIOS`). O administrador abre pelo seletor "Início de" (`/?setor=seguranca`).
+`INICIOS`). O administrador abre pelo seletor "Ver o Início como" (`/?setor=seguranca`).
 
 Provar: `python -m pytest tests/test_inicio_seguranca_12_12.py -q` (a vista pura, a página, "todo link existe no menu da
 torre" e as fontes de verdade contra o banco falso do Campo, número a número com a Mesa).

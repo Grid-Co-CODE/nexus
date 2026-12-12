@@ -1456,8 +1456,58 @@ nunca dá a volta (de costas a marca apareceria espelhada).
 | a saúde de cada usina | a pontuação do dossiê do cliente (`dossie_cliente.pontuar`); a saúde média do cliente só existe com meta ou PR publicados |
 | valor mensal, vigência, obrigações em atraso, a garantia de disponibilidade e o valor de cada usina | o Comando › Contratos (`contratos/edicao.visao`, SÓ LEITURA: o módulo é de outra conversa); o nome do gestor não sai daqui |
 
-O dados.json tem uma cópia de 1 minuto por aplicação (`COPIA_S`): a conta leva 1,5 s com as fontes quentes e não muda de
-pessoa para pessoa.
+O dados.json tem uma cópia de 1 minuto por aplicação (`COPIA_S`): a conta não muda de pessoa para pessoa.
+
+**O pedido do dados.json não espera a conta** (12/12/2026, Levi: "A parte de ler portfólio eu acho que está demorando
+muito, a gente poderia melhorar, né, essa leitura, otimizar"). Medido no banco real, num processo novo, só leitura (146
+usinas): a conta FRIA leva 23 s no PC (a Visão do responsável 12,4 s e 130 leituras do banco; o mês a mês do prontuário
+9,5 s e 58 leituras), 0,33 s com as fontes quentes e 3,2 a 3,6 s com as fontes vencidas (a tela parada há mais de 2
+min). O pedido fazia a conta inteira sempre que a cópia de 1 minuto vencia, e nada enchia a cópia depois do deploy
+(a pré-carga abre só a casca da página). Agora (`visao_gerencial_dados`, `dados_gerencial_sem_esperar`):
+
+| Como está a cópia | O que o pedido devolve | Medido (antes → depois) |
+|---|---|---|
+| em dia (até 1 min) | a cópia | 0,0 s → 0,0 s |
+| vencida (1 a 5 min) | a cópia, na hora; a nova se faz por trás | 0,33 a 3,6 s → 0,01 s |
+| velha (mais de `VELHA_S`, 5 min) | espera a nova por `ESPERA_S` (1,5 s); chegou, ela; não chegou, a velha marcada `velho` | 0,33 a 3,6 s → 0,48 s (fontes quentes) e 1,51 s (conta de 4 s) |
+| nenhuma (o Nexus acabou de subir) | `{"ok": false, "montando": true}`, e a conta começa por trás | 23 s preso → 0,00 s, e a tela abre sozinha em ~27 s |
+
+- A tela (`gerencial.js`): com `montando`, diz "Montando o portfólio" e pede de novo a cada 3 s; com `velho`, mostra de
+  quando é o dado, diz que há leitura sendo feita e, quando ela chega, OFERECE ("Há uma leitura mais nova: mostrar").
+  Não troca nada sozinha: em 19/11 a tela que mudou sozinha virou "cadê os clientes?".
+- A pré-carga depois do deploy faz a conta junto com a página (`pre_carga.PORTFOLIO_JUNTO`, o dados.json com
+  `?aquecer=1`: espera a conta e devolve 204), para o 1º que abrir já achar a cópia.
+- A conta por trás roda numa thread só; se falha, só se tenta de novo depois de `TENTAR_DEPOIS_S` (30 s). Não entra na
+  fila de subida: nasce do pedido de uma pessoa. Nos testes (`TESTING`) a conta é feita na hora.
+- `?nivel=portfolio` = o portfólio enxuto (`gerencial.so_o_portfolio`): só o que a capa do portfólio desenha (17
+  KB no lugar de 600 KB). É o que o Início do administrador pede (`nexus/inicio/CLAUDE.md`, "Início do
+  administrador"); a tela inteira segue pedindo tudo, porque afunila sem novo pedido.
+
+**A tabela Potência por cliente** (12/12/2026, Levi: "esse sublinhado aí no nome do cliente, enfim, o estilo da tabela
+também não tô gostando muito"): em cartão, no padrão das tabelas do Início dos setores (`table.ip-t`): cabeçalho em
+caixa alta miúda, o nome do cliente sem sublinhado (fica verde ao passar o mouse na linha, que inteira clica), a potência
+como número + barra na mesma linha com a unidade no cabeçalho ("Potência (MWp)"), a saúde média como número NEUTRO com
+o ponto da cor ao lado (a cor só no estado), "sem ficha de contrato" e "sem data de fim" como texto apagado (etiqueta só
+no que pede ação: vence em N dias, vencido). A mesma tabela serve ao nível do cliente. O Levi viu duas variantes com o
+portfólio real (a aberta, só com o fio da linha, e esta) e escolheu esta: "Eu gostei da gerencial B".
+
+**A tela a 90%** (12/12/2026, Levi, vendo o esboço com o navegador em 80%: "ficou melhor em uso de 80%. Então se puder
+dar um 90%, vai. Puder dar um pouco de reduzida aí no Zoom"): `.vg{--vg-z:.9;zoom:var(--vg-z)}` no `gerencial.css`,
+para os três níveis e para o Início do administrador (o menu e o topo do Nexus ficam como são). **Cuidado ao mexer no
+`gerencial.js`:** sob o zoom o navegador mede de dois jeitos (conferido no Edge 159: o mesmo canvas dá 1111 no
+`clientWidth` e 1000 no `getBoundingClientRect`): o `clientWidth`, o `offsetWidth` e os px dos estilos são os da tela
+SEM o zoom; o `getBoundingClientRect` e o mouse (`clientX`) são os da janela, já com ele. O arquivo desenha nos px da
+tela: `Z()` é o fator medido e `ret(el)` devolve o retângulo nesses px; o mouse entra sempre como `ev.clientX / z`. Só
+as gotas (que moram no documento, fora do zoom) e a rolagem ficam nos px da janela. A barra que gruda no topo desconta
+o zoom (`top:calc(var(--topo) / var(--vg-z))`). Prova: o mouse posto por script às 3 horas do anel acende o 1º cliente
+(o maior) com o zoom medido em 0,900; `tests/test_inicio_comando_12_12.py` trava a mistura das duas medidas.
+
+**O símbolo segue o mouse na página inteira** (12/12/2026, Levi: "Eu também não estou vendo o símbolo da grid [...] é
+em verde, na verdade, né? Seguindo ali o mouse. Quero algo bem tecnológico moderno"): no esboço ele não aparecia porque
+a máscara CSS não carrega de arquivo local (no Nexus sempre esteve lá). Antes ele só virava para o mouse em cima do
+desenho; agora um ouvinte só na janela (`SEGUE`) o faz olhar para o mouse onde ele estiver (em cima da tabela também),
+com o balanço próprio menor enquanto segue (8 graus no lugar de 24) e o giro até ~38 graus (nunca dá a volta). O mouse
+saiu da janela: volta a balançar sozinho. Esboço que precise do símbolo embute o PNG como `data:` no `data-simbolo`.
 
 **A nota de cumprimento do contrato** (`gerencial.nota_do_contrato`; PROPOSTA). O Comando › Contratos não tem nota (as
 regras lidas dos PDFs são texto e as obrigações não têm usina). Perguntado, o Levi escolheu o cumprimento do contrato por
@@ -1492,6 +1542,7 @@ escolhas do mês fechado; o contrato com PR próprio (Athon, GreenYellow, Apolo)
 anual da Athon é comparada com o mês.
 
 Prova:
+- `tests/test_inicio_comando_12_12.py` (12/12/2026): o dados.json que não espera (sem cópia, vencida, velha, a conta que falha), o `aquecer`, a pré-carga, o portfólio enxuto valor a valor, a tabela sem sublinhado e o Início do administrador;
 - `tests/test_comando_gerencial_19_11.py`: cada item da nota, o que fica fora, o mês fechado, a garantia, o valor por usina, a montagem, as rondas do mês guardado, a tela, o dados.json (sem nome de pessoa) e o cliente barrado;
 - com o dado real (bancada só de leitura, 19/11/2026): os totais, o valor de cada cliente, as garantias e o valor por usina iguais aos do mockup aprovado; 131 usinas com nota em novembro (média 76).
 

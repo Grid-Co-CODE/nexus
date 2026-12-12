@@ -130,10 +130,11 @@ def test_o_setor_nao_liberado_segue_no_inicio_de_antes_e_sem_seletor(app, client
 def test_o_registro_de_verdade_libera_os_quatro_setores_ao_time():
     """Segurança, Chamados e PCM nasceram só para o administrador e foram liberados em 12/12/2026 (Levi, depois de ver
     os três: "Boa, pode montar e subir todos"; perguntado se liberava para os times: "Liberar para os times")."""
-    assert [(p, s, lib) for p, s, _m, lib in INI.INICIOS] == [("performance", "PERFORMANCE", True), ("seguranca", "SEGURANCA", True),
+    assert [(p, s, lib) for p, s, _m, lib in INI.INICIOS] == [("comando", None, False),          # o do administrador, sem setor
+                                                              ("performance", "PERFORMANCE", True), ("seguranca", "SEGURANCA", True),
                                                               ("chamados", "CHAMADOS", True), ("pcm", "PCM", True)]
     for _p, nome_sid, _m, _l in INI.INICIOS:
-        assert isinstance(getattr(SID, nome_sid), int)
+        assert nome_sid is None or isinstance(getattr(SID, nome_sid), int)
 
 
 # ── a cópia ──────────────────────────────────────────────────────────────────────────────

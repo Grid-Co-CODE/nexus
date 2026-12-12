@@ -3,6 +3,11 @@
    cartão dentro de cartão; a cor é sempre estado (a saúde ou a nota do contrato) ou a marca (o verde do símbolo). Toda cor
    vem dos tokens do tema (tests/test_tema.py): as do canvas, o gerencial.js lê dos mesmos tokens. */
 /* o título da página existe só para o leitor de tela: a capa de cada nível já diz onde se está */
+/* a tela a 90% (12/12/2026, Levi, vendo o esboço com o navegador em 80%: "ficou melhor [...] se puder dar um 90%, vai.
+   Puder dar um pouco de reduzida aí no Zoom"): vale para os três níveis e para o Início do administrador. O gerencial.js
+   converte o que mede na janela (Z e ret): sob o zoom, o mouse e o getBoundingClientRect vêm nos px da janela. O que gruda
+   no topo da janela (a barra do cliente) desconta o zoom. */
+.vg{--vg-z:.9;zoom:var(--vg-z)}
 .vg .so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .vg-trilha{margin:0;font-size:13px;color:var(--mudo)}
 .vg a{color:inherit;text-decoration:underline;text-decoration-color:var(--linha-forte);text-underline-offset:3px;cursor:pointer}
@@ -48,7 +53,7 @@
 
 /* a barra que se forma no alto quando a página do cliente desce: presa logo abaixo do topo do Nexus, sem ocupar lugar (a
    margem negativa), invisível no alto da página e cheia no fim do voo (aberta pela classe vg-barra--aberta) */
-.vg-barra{position:sticky;top:var(--topo);z-index:6;height:62px;margin:0 0 -62px;pointer-events:none}
+.vg-barra{position:sticky;top:calc(var(--topo) / var(--vg-z));z-index:6;height:62px;margin:0 0 -62px;pointer-events:none}
 .vg-barra-fundo{position:absolute;inset:0 -28px;background:var(--fundo);border-bottom:1px solid var(--linha-forte);opacity:0}
 /* o que voa sai da capa, abaixo da barra: o corte é só dos lados */
 .vg-barra-in{position:relative;display:flex;align-items:center;gap:22px;height:100%;white-space:nowrap;overflow-x:clip;overflow-y:visible}
@@ -81,15 +86,27 @@
 .vg-3d i.vg-frente{background-image:linear-gradient(105deg,transparent 41%,var(--sobre-barra) 50%,transparent 59%),linear-gradient(135deg,var(--lima-cheio),var(--verde) 46%,var(--verde-hover));background-size:300% 100%,100% 100%;background-repeat:no-repeat}
 
 /* as listas de baixo: os mesmos números do desenho, para ler e para afunilar pelo teclado */
-.vg-rola{overflow-x:auto}
+/* a tabela no padrão do Início por setor (12/12/2026, Levi: "esse sublinhado aí no nome do cliente, enfim, o estilo da
+   tabela também não tô gostando muito"): um cartão só, o cabeçalho em faixa, a linha inteira acende no mouse e o nome
+   sem sublinhado (a linha toda já é o clique); nada quebra de linha dentro da célula */
+.vg-rola{overflow-x:auto;background:var(--superficie);border:1px solid var(--linha);border-radius:12px}
 .vg-tab{width:100%;border-collapse:collapse;font-size:13px}
-.vg-tab th{padding:8px 14px 8px 0;text-align:left;font-weight:600;font-size:12px;color:var(--mudo);border-bottom:1px solid var(--linha-forte);white-space:nowrap}
-.vg-tab td{padding:10px 14px 10px 0;border-bottom:1px solid var(--linha);vertical-align:middle;color:var(--tinta-2)}
+.vg-tab th{padding:11px 14px;text-align:left;font:600 10.5px/1.4 var(--font-sans);letter-spacing:.07em;text-transform:uppercase;color:var(--mudo);background:color-mix(in srgb,var(--tinta) 4%,transparent);border-bottom:1px solid var(--linha-forte);white-space:nowrap}
+.vg-tab td{padding:11px 14px;border-bottom:1px solid var(--linha);vertical-align:middle;color:var(--tinta-2);white-space:nowrap}
+.vg-tab tbody tr:last-child>td{border-bottom:0}
 .vg-tab .vg-n{text-align:right;font-variant-numeric:lining-nums tabular-nums}
-.vg-tab td.vg-nm{color:var(--tinta);font-weight:600;white-space:nowrap}
-.vg-tab td.vg-forte{color:var(--tinta);font-weight:600;font-variant-numeric:lining-nums tabular-nums}
+.vg-tab td.vg-nm{color:var(--tinta);font-weight:600}
+.vg-tab td.vg-nm a{text-decoration:none}
+.vg-tab tr.vg-lin:hover td.vg-nm a,.vg-tab td.vg-nm a:focus-visible{color:var(--verde-texto)}
 .vg-tab tr.vg-lin{cursor:pointer}
+.vg-tab tr.vg-lin:hover td{background:var(--superficie-2)}
 .vg-tab tr.vg-lin.vg-ativo td{background:var(--verde-suave)}
+.vg-pot-c{display:flex;align-items:center;gap:12px}
+.vg-pot-c .vg-forte{flex:none;min-width:42px;text-align:right;color:var(--tinta);font-weight:600;font-variant-numeric:lining-nums tabular-nums}
+.vg-pot-c .vg-trilho{flex:1 1 150px;min-width:120px;max-width:300px;height:6px;border-radius:3px}
+.vg-tab .vg-trilho,.vg-tab .vg-seg{background:var(--linha)}
+.vg-sd{display:inline-flex;align-items:center;gap:7px;color:var(--tinta);font-weight:600;font-variant-numeric:lining-nums tabular-nums}
+.vg-sd i{flex:none;width:8px;height:8px;border-radius:50%}
 .vg-trilho{display:inline-block;height:8px;border-radius:4px;background:var(--superficie-2);overflow:hidden;vertical-align:middle}
 .vg-trilho i{display:block;height:100%;background:var(--verde)}
 .vg-lin .vg-trilho i{width:0;transition:width 1.3s cubic-bezier(.2,.7,.2,1)}
@@ -99,9 +116,9 @@
 .vg-seg i{display:block;height:100%}
 .vg-pt{font-weight:700;font-variant-numeric:lining-nums tabular-nums}
 .vg-t-ok{color:var(--ok)}.vg-t-alerta{color:var(--alerta)}.vg-t-critico{color:var(--critico)}.vg-t-neutro{color:var(--mudo)}
-.vg-trilho i.vg-b-ok,.vg-seg i.vg-b-ok{background:var(--ok-cheio)}
-.vg-trilho i.vg-b-alerta,.vg-seg i.vg-b-alerta{background:var(--alerta-cheio)}
-.vg-trilho i.vg-b-critico,.vg-seg i.vg-b-critico{background:var(--critico-cheio)}
+.vg-trilho i.vg-b-ok,.vg-seg i.vg-b-ok,.vg-sd i.vg-b-ok{background:var(--ok-cheio)}
+.vg-trilho i.vg-b-alerta,.vg-seg i.vg-b-alerta,.vg-sd i.vg-b-alerta{background:var(--alerta-cheio)}
+.vg-trilho i.vg-b-critico,.vg-seg i.vg-b-critico,.vg-sd i.vg-b-critico{background:var(--critico-cheio)}
 .vg-trilho i.vg-b-neutro{background:var(--fraco)}
 .vg-chip{display:inline-block;padding:1px 8px;border-radius:6px;background:var(--superficie-2);color:var(--tinta-2);font-size:11.5px;font-weight:600;white-space:nowrap}
 .vg-chip--critico{background:var(--critico-suave);color:var(--critico)}
@@ -161,3 +178,7 @@
   .vg-ins summary{grid-template-columns:minmax(0,1fr)}.vg-ins-com{text-align:left;max-width:none}.vg-ins-corpo{padding-left:0}
   .vg-item h3{width:120px}.vg-item dl{grid-template-columns:minmax(0,1fr)}
 }
+/* no Início do administrador (12/12/2026, `_inicio_comando.html`): a mesma capa, um pouco mais baixa, para a tabela
+   Potência por cliente já começar na 1ª tela; e o link da tela inteira no pé */
+.ip--comando .vg-pot{height:560px}
+.ip-comando-ir{margin:14px 0 0}

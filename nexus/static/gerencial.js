@@ -15,6 +15,11 @@
    O nível e o mês ficam no endereço (?cliente=&usina=&mes=), para o Voltar do navegador subir um nível.
    As cores do canvas são as dos tokens do tema (lidas a cada desenho): a tela vale no escuro e no claro.
    A animação roda sempre, de propósito (o Windows do Levi manda "movimento reduzido": ele nunca veria).
+   No Início do administrador (12/12/2026, `_inicio_comando.html`) este mesmo arquivo desenha só a capa do portfólio: o
+   `data-base` é o endereço da Visão gerencial, e o clique num cliente leva para lá em vez de afunilar na página.
+   O pedido do dados.json nunca fica preso na conta (12/12/2026): o servidor devolve a cópia que tem; sem cópia diz
+   `montando` e a tela pede de novo sozinha; com a cópia velha (`velho`) a tela mostra de quando é o dado e OFERECE a
+   leitura nova quando ela chega (não troca nada sozinha: em 19/11 a tela que mudou sozinha virou "cadê os clientes?").
    Para fotografar a animação parada num instante: &t=8 começa a 8 s do início e &foco=1 deixa o 2º item em foco; no
    cliente, &rolar=200 desce a página 200 px (a barra do alto já aberta). */
 (function () {
@@ -23,8 +28,21 @@
   if (!raiz || !tela) return;
   // o parque recolhe e abre embaixo de quem lê (`recolher`, `expandir`): a âncora de rolagem do navegador compensaria a
   // mudança de altura e seguraria a tabela no lugar, que é justamente o que não se quer
-  document.documentElement.style.overflowAnchor = "none";
-  var D = null, E = {cliente: "", usina: "", mes: ""}, ANIMA = {id: 0}, COR = {}, RGB = {}, nivelAntes = "";
+  var BASE = raiz.getAttribute("data-base") || "";      // só no Início: o endereço da tela, para onde o clique leva
+  if (!BASE) document.documentElement.style.overflowAnchor = "none";
+  /* A tela a 90% (12/12/2026, Levi, vendo o esboço com o navegador em 80%: "ficou melhor [...] se puder dar um 90%, vai"):
+     é o `zoom` do .vg (gerencial.css). Sob o zoom o navegador mede de dois jeitos (conferido no Edge 159: o mesmo canvas dá
+     1111 no clientWidth e 1000 no getBoundingClientRect): o clientWidth e os px dos estilos são os da tela SEM o zoom, e o
+     getBoundingClientRect e o mouse (clientX) são os da janela, já com ele. Este arquivo desenha nos px da tela: Z() é o
+     fator e ret(el) devolve o retângulo nesses px. Só as gotas, que moram no documento (fora do zoom), ficam nos da janela. */
+  function Z() { var w = raiz.offsetWidth; return w ? raiz.getBoundingClientRect().width / w || 1 : 1; }
+  function ret(el) { var b = el.getBoundingClientRect(), z = Z(); return {left: b.left / z, top: b.top / z, right: b.right / z, bottom: b.bottom / z, width: b.width / z, height: b.height / z}; }
+  /* o símbolo do portfólio segue o mouse na página inteira (12/12/2026, Levi: "em verde [...] Seguindo ali o mouse"): a
+     capa de agora deixa em SEGUE quem ouve; um ouvinte só na janela, para a troca de nível não empilhar ouvintes */
+  var SEGUE = null;
+  window.addEventListener("mousemove", function (ev) { if (SEGUE) SEGUE(ev); }, {passive: true});
+  document.documentElement.addEventListener("mouseleave", function () { if (SEGUE) SEGUE(null); });
+  var D = null, NOVO = null, E = {cliente: "", usina: "", mes: ""}, ANIMA = {id: 0}, COR = {}, RGB = {}, nivelAntes = "";
   var TAU = Math.PI * 2;
 
   /* ── utilidades ───────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -63,16 +81,16 @@
   function mistura(a, b, f) { var x = rgb(a), y = rgb(b); return "rgb(" + x.map(function (v, i) { return Math.round(v + (y[i] - v) * f); }).join(",") + ")"; }
 
   /* ── o endereço: o nível e o mês ──────────────────────────────────────────────────────────────────────────────── */
-  function ler() { var q = new URLSearchParams(location.search); E.cliente = q.get("cliente") || ""; E.usina = q.get("usina") || ""; E.mes = q.get("mes") || ""; }
+  function ler() { if (BASE) { E.cliente = ""; E.usina = ""; E.mes = ""; return; } var q = new URLSearchParams(location.search); E.cliente = q.get("cliente") || ""; E.usina = q.get("usina") || ""; E.mes = q.get("mes") || ""; }
   function urlDe(o) {
     var q = new URLSearchParams();
     if (o.cliente) q.set("cliente", o.cliente);
     if (o.cliente && o.usina) q.set("usina", o.usina);
     if (o.mes && o.mes !== D.mes_atual) q.set("mes", o.mes);
     var s = q.toString();
-    return location.pathname + (s ? "?" + s : "");
+    return (BASE || location.pathname) + (s ? "?" + s : "");
   }
-  function ir(o) { history.pushState(null, "", urlDe(o)); ler(); desenhar(); }
+  function ir(o) { if (BASE) { location.href = urlDe(o); return; } history.pushState(null, "", urlDe(o)); ler(); desenhar(); }
   function lk(o, texto) { return '<a href="' + esc(urlDe({cliente: o.cliente, usina: o.usina, mes: E.mes})) + '" data-vg-ir data-vg-cliente="' + esc(o.cliente || "") + '" data-vg-usina="' + esc(o.usina || "") + '">' + esc(texto) + "</a>"; }
   function alvo(o) { return ' data-vg-ir data-vg-cliente="' + esc(o.cliente || "") + '" data-vg-usina="' + esc(o.usina || "") + '"'; }
 
@@ -82,16 +100,25 @@
       return '<button type="button" data-vg-mes="' + m.id + '" aria-pressed="' + (E.mes === m.id) + '">' + m.curto + (m.atual ? " (atual)" : "") + "</button>"; }).join("") + "</div>";
   }
   function contrato(c) {
-    if (!c.tem_contrato) return '<span class="vg-chip">sem ficha de contrato</span>';
-    if (c.dias_fim == null) return '<span class="vg-chip">sem data de fim</span>';
+    if (!c.tem_contrato) return '<span class="mudo">sem ficha de contrato</span>';
+    if (c.dias_fim == null) return '<span class="mudo">sem data de fim</span>';
     if (c.dias_fim < 0) return '<span class="vg-chip vg-chip--critico">vencido há ' + (-c.dias_fim) + " dias</span>";
     if (c.dias_fim < 365) return '<span class="vg-chip vg-chip--alerta">vence em ' + c.dias_fim + " dias</span>";
     return '<span class="mudo">até ' + dBR(c.fim) + "</span>";
   }
   function obrigacoes(c) { var k = c.obrigacoes_atrasadas; return k ? ' <span class="vg-chip vg-chip--alerta">' + (k === 1 ? "1 obrigação atrasada" : k + " obrigações atrasadas") + "</span>" : ""; }
+  /* a célula da potência (12/12/2026, Levi: "o estilo da tabela também não tô gostando muito"): o número primeiro, alinhado
+     à direita, e a barra depois, na MESMA linha (o "MWp" caía para a linha de baixo quando a coluna apertava; a unidade
+     foi para o cabeçalho) */
+  function potencia(mwp, mx) { return '<div class="vg-pot-c"><span class="vg-forte">' + n(mwp, 1) + '</span><span class="vg-trilho"><i data-w="' + (100 * (mwp || 0) / mx) + '%"></i></span></div>'; }
+  /* a saúde média do cliente: o número em letra neutra e a cor só no ponto (lista = número neutro, 10/12/2026) */
+  function saude(v) { return v == null ? '<span class="mudo">sem performance</span>' : '<span class="vg-sd"><i class="vg-b-' + tom(v) + '"></i>' + v + "</span>"; }
   function nota(v) { return v == null ? '<span class="mudo">fora</span>' : '<span class="vg-pt vg-t-' + tom(v) + '">' + v + "</span>"; }
   function avisos() { return D.avisos.length ? '<p class="vg-aviso">Ficou de fora agora: ' + D.avisos.map(esc).join("; ") + ".</p>" : ""; }
-  function rodape() { return '<p class="vg-dado">Dado de ' + esc(D.gerado) + ".</p>"; }
+  function textoDoDado() {
+    return "Dado de " + esc(D.gerado) + "." + (NOVO ? ' <a href="#" data-vg-novo>Há uma leitura mais nova, de ' + esc(NOVO.gerado) + ": mostrar</a>" : D.velho ? " Uma leitura nova está sendo feita agora." : "");
+  }
+  function rodape() { return '<p class="vg-dado" id="vg-dado">' + textoDoDado() + "</p>"; }
   /* o "!" amarelo ao lado do nome, o padrão do Nexus (`templates/_explica.html`, a mesma marcação; o base.html fecha ao
      clicar fora e no Esc). Levi, 19/11/2026: "essas informações poderiam estar em uma exclamação ao lado do nome". Uma tela,
      um "!": o como ler, de onde vem e o que está em teste viram parágrafos dele. */
@@ -109,13 +136,13 @@
       '<div class="vg-sim" id="vg-sim" aria-hidden="true"><div class="vg-brilho"></div><div class="vg-3d" id="vg-3d"></div></div>' +
       '<div class="vg-txt"><div class="vg-sobre">Portfólio Grid Co. ' + explica("Como ler o portfólio", "<p>O anel reparte os " + n(T.mwp, 1) + " MWp por cliente, do maior para o menor, com um fio na cor da saúde das usinas dele. Cada ponto é uma usina: o tamanho é a potência e a cor, a saúde (verde em dia, amarelo em atenção, vermelho em risco, cinza sem performance publicada).</p>" + DE_ONDE) + '</div><div class="vg-num"><span id="vg-n">' + n(T.mwp, 1) + "</span><small>MWp</small></div>" +
       '<p class="vg-leg">sob gestão, em ' + usinas(T.usinas) + " de " + T.clientes + " clientes" + (T.valor ? ", por " + brl(T.valor) + " ao mês" : "") + '.</p><div class="vg-foco" id="vg-foco"></div></div></section>' +
-      '<h2>Potência por cliente</h2><div class="vg-rola"><table class="vg-tab"><thead><tr><th>Cliente</th><th>Potência</th><th class="vg-n">Do portfólio</th><th class="vg-n">Usinas</th><th class="vg-n">Valor mensal</th><th>Saúde</th><th>Usinas</th><th>Contrato</th></tr></thead><tbody>' +
+      '<h2>Potência por cliente</h2><div class="vg-rola"><table class="vg-tab"><thead><tr><th>Cliente</th><th>Potência (MWp)</th><th class="vg-n">Do portfólio</th><th class="vg-n">Usinas</th><th class="vg-n">Valor mensal</th><th>Saúde média</th><th>Usinas por saúde</th><th>Contrato</th></tr></thead><tbody>' +
       D.clientes.map(function (c) {
         var k = {critico: 0, alerta: 0, ok: 0}, tot = Math.max(1, c.usinas_n);
         c.usinas.forEach(function (u) { var t = tomSaude(u); if (k[t] != null) k[t]++; });
-        return '<tr class="vg-lin"' + alvo({cliente: c.cliente}) + '><td class="vg-nm">' + lk({cliente: c.cliente}, c.cliente) + '</td><td><span class="vg-trilho" style="width:240px"><i data-w="' + (100 * c.mwp / mx) + '%"></i></span> <span class="vg-forte">' + n(c.mwp, 1) + " MWp</span></td>" +
+        return '<tr class="vg-lin"' + alvo({cliente: c.cliente}) + '><td class="vg-nm">' + lk({cliente: c.cliente}, c.cliente) + '</td><td>' + potencia(c.mwp, mx) + "</td>" +
           '<td class="vg-n">' + n(100 * c.mwp / (T.mwp || 1), 1) + '%</td><td class="vg-n">' + c.usinas_n + '</td><td class="vg-n">' + (c.valor ? brlCheio(c.valor) : '<span class="mudo">sem valor</span>') + (c.minuta ? ' <span class="vg-chip">minuta</span>' : "") + "</td>" +
-          "<td>" + (c.media == null ? '<span class="vg-chip">sem performance</span>' : '<span class="vg-pt vg-t-' + tom(c.media) + '">' + c.media + "</span>") + "</td>" +
+          "<td>" + saude(c.media) + "</td>" +
           '<td><span class="vg-seg" style="width:90px">' + ["critico", "alerta", "ok"].map(function (t) { return '<i class="vg-b-' + t + '" style="width:' + (100 * k[t] / tot) + '%"></i>'; }).join("") + "</span></td><td>" + contrato(c) + "</td></tr>"; }).join("") +
       "</tbody></table></div>" + rodape();
   }
@@ -136,7 +163,7 @@
        leva o verde claro com o brilho, a 2ª é o filete do chanfro e as de trás escurecem até o fundo. Só balança (nunca dá
        a volta: de costas a marca apareceria espelhada). */
     var sim = document.getElementById("vg-sim"), tres = document.getElementById("vg-3d"), brilho = sim.querySelector(".vg-brilho");
-    var N = 26, PASSO = 1.5, frente = null, rot = {x: -9, y: 0}, rato = {x: 0, y: 0}, simGeo = "", mascara = 'url("' + raiz.getAttribute("data-simbolo") + '")';
+    var N = 26, PASSO = 1.5, frente = null, rot = {x: -9, y: 0}, rato = {x: 0, y: 0, tem: false}, simGeo = "", mascara = 'url("' + raiz.getAttribute("data-simbolo") + '")';
     for (var z = N - 1; z >= 0; z--) { var cam = document.createElement("i"); cam.style.transform = "translateZ(" + ((N / 2 - z) * PASSO) + "px)";
       cam.style.webkitMaskImage = mascara; cam.style.maskImage = mascara;
       if (z === 0) { cam.className = "vg-frente"; frente = cam; } else cam.style.background = z === 1 ? COR.claro : mistura(COR.verdeEsc, COR.escuro, 0.12 + 0.76 * (z - 2) / (N - 3));
@@ -175,10 +202,12 @@
       c.lineCap = "butt"; c.lineWidth = 14;
       for (m = flashes.length - 1; m >= 0; m--) { var fl = flashes[m]; fl.t += dt; if (fl.t > 0.45) { flashes.splice(m, 1); continue; }
         c.strokeStyle = rgba(mistura(COR.claro, COR.branco, 0.7), 0.7 * (1 - fl.t / 0.45)); c.beginPath(); c.arc(G.cx, G.cy, R, fl.ang - 0.013, fl.ang + 0.013); c.stroke(); }
-      /* o símbolo 3D: balança sozinho, vira para o mouse e entra de perfil; o brilho da face anda com o giro */
+      /* o símbolo 3D: balança sozinho, vira para o mouse e entra de perfil; o brilho da face anda com o giro. Com o
+         mouse na página o balanço diminui, para o giro ser o de quem segue o mouse (nunca passa de ~40 graus: de costas a
+         marca apareceria espelhada) */
       var lado = (R - 50) * 2, chave = G.cx + "|" + G.cy + "|" + lado;
       if (chave !== simGeo) { simGeo = chave; sim.style.left = (G.cx - lado / 2) + "px"; sim.style.top = (G.cy - lado / 2) + "px"; sim.style.width = lado + "px"; sim.style.height = lado + "px"; }
-      rot.y += (24 * Math.sin(t * 0.55) + rato.x * 24 - rot.y) * 0.08; rot.x += (-9 + 5 * Math.sin(t * 0.4) - rato.y * 15 - rot.x) * 0.08;
+      rot.y += ((rato.tem ? 8 : 24) * Math.sin(t * 0.55) + rato.x * 30 - rot.y) * 0.08; rot.x += (-9 + (rato.tem ? 2 : 5) * Math.sin(t * 0.4) - rato.y * 18 - rot.x) * 0.08;
       var ry = rot.y * e - 84 * (1 - e);
       tres.style.transform = "rotateX(" + rot.x.toFixed(2) + "deg) rotateY(" + ry.toFixed(2) + "deg) scale(" + (0.8 + 0.2 * e).toFixed(3) + ")";
       frente.style.backgroundPosition = (50 + ry * 0.9).toFixed(1) + "% 0, 0 0";
@@ -190,15 +219,20 @@
       focoEl.innerHTML = c ? "<b>" + esc(c.cliente) + '</b><span><strong>' + n(c.mwp, 1) + " MWp</strong>, " + n(100 * c.mwp / (T.mwp || 1), 1) + "% do portfólio</span><span>" + usinas(c.usinas_n) + (c.valor ? ", " + brl(c.valor) + " por mês" : ", sem valor no contrato lido") + "</span><span>" + (c.media == null ? "Sem performance publicada" : "Saúde média " + c.media + " de 100") + "</span>"
         : '<span class="mudo">Passe o mouse no anel ou na lista para ver um cliente. Clique para abrir.</span>';
       linhas.forEach(function (l, i) { l.classList.toggle("vg-ativo", i === hover); }); }
-    function quem(ev) { var b = cv.getBoundingClientRect(), dx = ev.clientX - b.left - G.cx, dy = ev.clientY - b.top - G.cy, dist = Math.sqrt(dx * dx + dy * dy);
+    function quem(ev) { var b = ret(cv), z = Z(), dx = ev.clientX / z - b.left - G.cx, dy = ev.clientY / z - b.top - G.cy, dist = Math.sqrt(dx * dx + dy * dy);
       if (dist < G.R - 16 || dist > G.R + 42 + G.banda) return -1;
       var ang = Math.atan2(dy, dx); if (ang < -Math.PI / 2) ang += TAU;
       for (var i = 0; i < segs.length; i++) if (ang >= segs[i].a0 - GAP / 2 && ang < segs[i].a1 + GAP / 2) return i;
       return -1; }
-    cv.addEventListener("mousemove", function (ev) { var b = cv.getBoundingClientRect(), h = quem(ev);
-      rato.x = Math.max(-1, Math.min(1, (ev.clientX - b.left - G.cx) / (G.w * 0.4))); rato.y = Math.max(-1, Math.min(1, (ev.clientY - b.top - G.cy) / (G.h * 0.5)));
+    cv.addEventListener("mousemove", function (ev) { var h = quem(ev);
       cv.style.cursor = h >= 0 ? "pointer" : "default"; if (h !== hover) { hover = h; foco(); } });
-    cv.addEventListener("mouseleave", function () { rato.x = 0; rato.y = 0; if (hover !== -1) { hover = -1; foco(); } });
+    cv.addEventListener("mouseleave", function () { if (hover !== -1) { hover = -1; foco(); } });
+    /* o símbolo olha para o mouse onde ele estiver na página (em cima da tabela também); saiu da janela, volta a balançar */
+    SEGUE = function (ev) {
+      if (!document.body.contains(cv)) { SEGUE = null; return; }
+      if (!ev) { rato.x = 0; rato.y = 0; rato.tem = false; return; }
+      var b = ret(cv), z = Z();
+      rato.x = Math.max(-1, Math.min(1, (ev.clientX / z - b.left - G.cx) / (G.w * 0.4))); rato.y = Math.max(-1, Math.min(1, (ev.clientY / z - b.top - G.cy) / (G.h * 0.5))); rato.tem = true; };
     cv.addEventListener("click", function (ev) { var h = quem(ev); if (h >= 0) ir({cliente: segs[h].c.cliente, usina: "", mes: E.mes}); });
     linhas.forEach(function (l, i) { l.addEventListener("mouseenter", function () { hover = i; foco(); }); l.addEventListener("mouseleave", function () { hover = -1; foco(); }); });
     geo(); foco(); barras();
@@ -247,9 +281,9 @@
       '<p class="vg-leg" data-vg-voa="leg">' + legenda(c) + "</p>" +
       '<div class="vg-cards">' + ks.map(function (k, i) { return k.chip ? cartao(i, k) : cartao("x" + i, k); }).join("") + "</div>" +
       '<div class="vg-foco" id="vg-foco"></div></div></section>' +
-      '<h2>Potência por usina</h2><div class="vg-rola"><table class="vg-tab"><thead><tr><th>Usina</th><th>Potência</th><th>Contrato</th><th>Disponibilidade</th><th>Geração e PR</th><th>Rotinas</th><th>Prazos de OS</th><th class="vg-n">Valor mensal</th></tr></thead><tbody>' +
+      '<h2>Potência por usina</h2><div class="vg-rola"><table class="vg-tab"><thead><tr><th>Usina</th><th>Potência (MWp)</th><th>Contrato</th><th>Disponibilidade</th><th>Geração e PR</th><th>Rotinas</th><th>Prazos de OS</th><th class="vg-n">Valor mensal</th></tr></thead><tbody>' +
       c.usinas.map(function (u) { var sc = u.score[E.mes];
-        return '<tr class="vg-lin"' + alvo({cliente: c.cliente, usina: u.usina}) + '><td class="vg-nm">' + lk({cliente: c.cliente, usina: u.usina}, u.usina) + '</td><td><span class="vg-trilho" style="width:200px"><i data-w="' + (100 * (u.mwp || 0) / mx) + '%"></i></span> <span class="vg-forte">' + n(u.mwp, 1) + " MWp</span></td>" +
+        return '<tr class="vg-lin"' + alvo({cliente: c.cliente, usina: u.usina}) + '><td class="vg-nm">' + lk({cliente: c.cliente, usina: u.usina}, u.usina) + '</td><td>' + potencia(u.mwp, mx) + "</td>" +
           '<td style="font-size:15px">' + nota(sc.nota) + "</td>" + sc.itens.map(function (it) { return "<td>" + nota(it.nota) + "</td>"; }).join("") +
           '<td class="vg-n">' + (u.valor == null ? '<span class="mudo">—</span>' : brlCheio(u.valor)) + "</td></tr>"; }).join("") + "</tbody></table></div>" + rodape();
   }
@@ -343,7 +377,7 @@
         c2.fillStyle = COR.tinta; c2.textBaseline = "middle"; c2.fillText(txt, lx + 10, ly + 13.5); }
       ANIMA.id = requestAnimationFrame(quadro);
     }
-    cv.addEventListener("mousemove", function (ev) { var bb = cv.getBoundingClientRect(); rato.px = ev.clientX - bb.left; rato.py = ev.clientY - bb.top; rato.dentro = true;
+    cv.addEventListener("mousemove", function (ev) { var bb = ret(cv), z = Z(); rato.px = ev.clientX / z - bb.left; rato.py = ev.clientY / z - bb.top; rato.dentro = true;
       rato.x = Math.max(-1, Math.min(1, (rato.px - G.cx) / (G.w * 0.4))); rato.y = Math.max(-1, Math.min(1, (rato.py - G.h / 2) / (G.h * 0.5))); });
     cv.addEventListener("mouseleave", function () { rato.dentro = false; rato.x = 0; rato.y = 0; });
     cv.addEventListener("click", function () { if (hover >= 0) ir({cliente: c.cliente, usina: blocos[hover].u.usina, mes: E.mes}); });
@@ -442,20 +476,20 @@
   /* de onde cada pedaço da barra sai: o canto e o tamanho do pedaço da capa (a escala é a das letras, para a legenda de duas
      linhas não virar uma letra enorme) */
   function origem(p) {
-    var r = p.el.getBoundingClientRect(), a = p.alvo.getBoundingClientRect();
+    var r = ret(p.el), a = ret(p.alvo);
     var s = parseFloat(getComputedStyle(p.el).fontSize) / (parseFloat(getComputedStyle(p.alvo).fontSize) || 1);
     return "translate(" + (r.left - a.left).toFixed(1) + "px," + (r.top - a.top).toFixed(1) + "px) scale(" + (s || 1).toFixed(3) + ")";
   }
   function abrir(barra, sem) {
     parar(); VOO.aberta = true;
-    var ps = pares(barra), de = ps.map(function (p) { return p.alvo && !p.card ? origem(p) : null; }), rect = ps.map(function (p) { return p.el.getBoundingClientRect(); });
+    var ps = pares(barra), de = ps.map(function (p) { return p.alvo && !p.card ? origem(p) : null; }), rect = ps.map(function (p) { return ret(p.el); });
     barra.classList.add("vg-barra--aberta"); tela.classList.add("vg-cli-aberta");
     if (sem) return;
     anima(barra.firstChild, [{opacity: 0, transform: "translateY(-10px)"}, {opacity: 1, transform: "none"}], 380, 200);
     ps.forEach(function (p, k) {
       if (p.card) {
         anima(p.el, [{opacity: 1, transform: "none"}, {opacity: 0, transform: "translateY(-22px) scale(.92)"}], 340, 60 + p.i * 70);
-        if (p.alvo) { var a = p.alvo.getBoundingClientRect(), r = rect[k];
+        if (p.alvo) { var a = ret(p.alvo), r = rect[k];
           anima(p.alvo, [{opacity: 0, transform: "translate(" + (r.left - a.left).toFixed(1) + "px," + (r.top - a.top).toFixed(1) + "px) scale(1.3)"}, {opacity: 1, offset: 0.4}, {opacity: 1, transform: "none"}], 620, 160 + p.i * 80); }
       } else {
         anima(p.el, [{opacity: 1}, {opacity: 0}], 120, 0);
@@ -510,7 +544,8 @@
   function retBloco(b) {
     var p = b.pol && b.pol[0];
     if (!PARQUE.cv || !p) return null;
-    var r = PARQUE.cv.getBoundingClientRect(), xs = p.map(function (q) { return q[0]; }), ys = p.map(function (q) { return q[1]; });
+    // a gota mora no documento, fora do zoom da tela: o polígono do bloco (px da tela) vai para os px da janela
+    var r = PARQUE.cv.getBoundingClientRect(), z = Z(), xs = p.map(function (q) { return q[0] * z; }), ys = p.map(function (q) { return q[1] * z; });
     var x0 = Math.min.apply(null, xs), y0 = Math.min.apply(null, ys);
     return {x: r.left + window.scrollX + x0, y: r.top + window.scrollY + y0, w: Math.max(4, Math.max.apply(null, xs) - x0), h: Math.max(4, Math.max.apply(null, ys) - y0)};
   }
@@ -572,10 +607,10 @@
   function recolher(y, sem) {
     var pot = tela.querySelector(".vg-pot"), h2 = pot && pot.parentNode.querySelector(".vg-pot ~ h2"), barra = document.getElementById("vg-barra");
     if (!pot || !h2 || !barra) return;
-    var antes = pot.getBoundingClientRect().height, topoTela = tela.getBoundingClientRect().top + y;
-    tela.style.minHeight = Math.max(0, Math.ceil(y + window.innerHeight - topoTela + 8)) + "px";
+    var antes = ret(pot).height, topoTela = tela.getBoundingClientRect().top + y;
+    tela.style.minHeight = Math.max(0, Math.ceil((y + window.innerHeight - topoTela + 8) / Z())) + "px";
     pot.style.height = "0px";
-    var alvo = barra.getBoundingClientRect().bottom + 18, falta = Math.max(0, Math.round(alvo - h2.getBoundingClientRect().top));
+    var alvo = ret(barra).bottom + 18, falta = Math.max(0, Math.round(alvo - ret(h2).top));
     pot.style.height = falta + "px";
     var cv = pot.querySelector("canvas");
     if (sem) return;
@@ -585,9 +620,9 @@
   function expandir() {
     var pot = tela.querySelector(".vg-pot");
     if (!pot) return;
-    var antes = pot.getBoundingClientRect().height;
+    var antes = ret(pot).height;
     pot.style.height = ""; tela.style.minHeight = "";
-    var depois = pot.getBoundingClientRect().height, cv = pot.querySelector("canvas");
+    var depois = ret(pot).height, cv = pot.querySelector("canvas");
     VOO.anims.push(pot.animate([{height: antes + "px"}, {height: depois + "px"}], {duration: 650, easing: CURVA, fill: "backwards"}));
     if (cv) VOO.anims.push(cv.animate([{opacity: 0}, {opacity: 1}], {duration: 500, delay: 150, easing: "ease-out", fill: "backwards"}));
   }
@@ -610,6 +645,7 @@
     if (nivel === "p") iniciarPotencia(); else if (nivel === "c") { iniciarParque(c); var rolar = +(new URLSearchParams(location.search).get("rolar") || 0); if (rolar) window.scrollTo(0, rolar); encolher(true); } else carregarInsights(u);
   }
   tela.addEventListener("click", function (ev) {
+    if (ev.target.closest("[data-vg-novo]")) { ev.preventDefault(); if (NOVO) { D = NOVO; NOVO = null; ler(); desenhar(); } return; }
     var b = ev.target.closest("[data-vg-mes]");
     if (b) { ir({cliente: E.cliente, usina: E.usina, mes: b.getAttribute("data-vg-mes")}); return; }
     var a = ev.target.closest("[data-vg-ir]");
@@ -623,10 +659,31 @@
     if (typeof window.nexusPedir === "function") return window.nexusPedir(caminho);
     return fetch(caminho, {credentials: "same-origin"}).then(function (r) { return r.json(); });
   }
-  pedir(raiz.getAttribute("data-dados")).then(function (d) {
-    if (!d || !d.ok) throw new Error("sem dados");
-    D = d; ler(); desenhar();
-  }).catch(function (e) {
+  var URL_DADOS = raiz.getAttribute("data-dados");
+  function falhou(e) {
     tela.innerHTML = '<p class="vg-aviso" style="padding:18px 0">Não consegui ler o portfólio agora' + (e && e.message && e.message !== "sem dados" ? " (" + esc(e.message) + ")" : "") + ". Recarregue a página em instantes.</p>";
-  });
+  }
+  /* a cópia servida era velha: a nova se faz por trás; quando chega, o rodapé a oferece (até 2 min de espera) */
+  function esperarNova(k) {
+    setTimeout(function () {
+      pedir(URL_DADOS).then(function (d) {
+        if (d && d.ok && d.gerado !== D.gerado) { NOVO = d; var p = document.getElementById("vg-dado"); if (p) p.innerHTML = textoDoDado(); }
+        else if (k < 20) esperarNova(k + 1);
+      }, function () {});
+    }, 6000);
+  }
+  /* sem cópia nenhuma (o Nexus acabou de subir) o servidor diz `montando`: a tela pede de novo a cada 3 s, até 3 min */
+  function carregar(k) {
+    pedir(URL_DADOS).then(function (d) {
+      if (d && d.montando) {
+        tela.innerHTML = '<p class="mudo" style="padding:18px 0">Montando o portfólio: a primeira leitura depois de uma atualização do Nexus leva cerca de um minuto. A tela abre sozinha.</p>';
+        if (k < 60) setTimeout(function () { carregar(k + 1); }, 3000); else falhou();
+        return;
+      }
+      if (!d || !d.ok) throw new Error("sem dados");
+      D = d; ler(); desenhar();
+      if (d.velho) esperarNova(0);
+    }).catch(falhou);
+  }
+  carregar(0);
 })();

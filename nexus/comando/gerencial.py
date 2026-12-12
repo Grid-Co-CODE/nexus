@@ -322,3 +322,20 @@ def montar(usinas: list[dict], contratos: dict | None, hoje: date, gerado: str, 
             "totais": {"clientes": len(clientes), "usinas": sum(c["usinas_n"] for c in clientes),
                        "mwp": round(sum(c["mwp"] for c in clientes), 1),
                        "valor": round(sum(com_valor), 2) if contratos is not None else None, "com_valor": len(com_valor)}}
+
+
+def so_o_portfolio(d: dict) -> dict:
+    """O que a CAPA do portfólio desenha, para o Início do administrador (12/12/2026, Levi: "admin sem setor, que seria a
+    parte de comando, visão gerencial teste. Aí a gente vai colocar ali no início"): os totais, os clientes e, de cada
+    usina, só o nome, a potência, a saúde e se o mês vigente tem meta ou PR (a cor do ponto dela no desenho). Ficam de
+    fora a nota de cada usina em cada mês e os textos que a explicam, que só o cliente e a usina abertos leem: com o dado
+    de 12/12/2026 (146 usinas), 606 KB viram 19 KB. Nenhum número é refeito aqui."""
+    mes = d.get("mes_atual")
+
+    def usina(u: dict) -> dict:
+        m = (u.get("meses") or {}).get(mes) or {}
+        return {"usina": u.get("usina"), "mwp": u.get("mwp"), "pontos": u.get("pontos"),
+                "meses": {mes: {"meta": m.get("meta"), "pr": m.get("pr")}}}
+    clientes = [dict({k: v for k, v in c.items() if k not in ("usinas", "score", "expurga")},
+                     usinas=[usina(u) for u in c.get("usinas") or []]) for c in d.get("clientes") or []]
+    return dict({k: v for k, v in d.items() if k != "clientes"}, clientes=clientes, nivel="portfolio")

@@ -220,7 +220,7 @@ def test_o_administrador_abre_o_inicio_da_seguranca_pelo_seletor(app, cliente):
 
 def test_o_setor_seguranca_ve_o_inicio_dele_sem_seletor_e_outro_setor_nao(app, cliente, monkeypatch):
     """Liberado ao time em 12/12/2026 (Levi, depois de ver: "Boa, pode montar e subir todos")."""
-    assert [d["parte"] for d in INI.disponiveis(True, None)][:2] == ["performance", "seguranca"]
+    assert [d["parte"] for d in INI.disponiveis(True, None)][:3] == ["comando", "performance", "seguranca"]
     assert [d["parte"] for d in INI.disponiveis(False, SID.SEGURANCA)] == ["seguranca"]
     SEG._C.atualizar(app, _fontes(_partes()))
     _no_setor(monkeypatch, SID.SEGURANCA, "Segurança")

@@ -21,7 +21,11 @@ import logging
 # Segurança, Chamados e PCM nasceram assim em 12/12/2026 ("monta tudo, deixa pronto. E aí, se eu quiser mudar alguma
 # coisa, eu mudo") e foram liberados aos times no mesmo dia, depois de ele ver os três ("Boa, pode montar e subir
 # todos"; perguntado se isso liberava cada um para o time do setor: "Liberar para os times").
+# O 1º é o do ADMINISTRADOR (12/12/2026, Levi: "para quem não tem setor nenhum, admin sem setor, que seria a parte de
+# comando, visão gerencial teste. Aí a gente vai colocar ali no início"): não é de setor nenhum (None) e só o
+# administrador o vê. Vem na frente porque é o que abre para o administrador cujo setor não tem Início.
 INICIOS = (
+    ("comando", None, "nexus.inicio.comando", False),
     ("performance", "PERFORMANCE", "nexus.performance.inicio", True),
     ("seguranca", "SEGURANCA", "nexus.inicio.seguranca", True),
     ("chamados", "CHAMADOS", "nexus.inicio.chamados", True),
@@ -44,11 +48,12 @@ def _modulo(caminho: str):
 
 
 def disponiveis(admin: bool, setor_id, registro=None) -> list[dict]:
-    """Os Inícios que esta pessoa pode abrir: o do setor dela (se liberado) e, para o administrador, todos os prontos."""
+    """Os Inícios que esta pessoa pode abrir: o do setor dela (se liberado) e, para o administrador, todos os prontos
+    (o dele, que não é de setor nenhum, e o de cada setor: é por eles que ele vê como cada setor enxerga)."""
     from ..cadastro import setor_ids as SID
     out = []
     for parte, nome_sid, caminho, liberado in (INICIOS if registro is None else registro):
-        do_setor = setor_id is not None and str(getattr(SID, nome_sid)) == str(setor_id)
+        do_setor = nome_sid is not None and setor_id is not None and str(getattr(SID, nome_sid)) == str(setor_id)
         if not (admin or (liberado and do_setor)):
             continue
         m = _modulo(caminho)
@@ -60,7 +65,7 @@ def disponiveis(admin: bool, setor_id, registro=None) -> list[dict]:
 def do_pedido(app, admin: bool, setor_id, quer: str | None = None, registro=None) -> dict | None:
     """O Início de quem pede: {"parte", "nome", "template", "css", "v", "setores"} ou None (segue o Início de antes).
     `quer` é a parte pedida (o seletor do administrador ou o bloco sozinho); sem ela, o do setor da pessoa e, para o
-    administrador sem setor com Início, o primeiro do registro. `v` None = o bloco deste setor não montou agora (o
+    administrador sem setor com Início, o primeiro do registro (o do administrador: o portfólio). `v` None = o bloco deste setor não montou agora (o
     seletor continua na página). `setores` só vem quando há mais de um para escolher."""
     disp = disponiveis(admin, setor_id, registro)
     if not disp:

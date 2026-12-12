@@ -17,13 +17,18 @@ import logging
 import threading
 import time
 
-from flask import current_app, jsonify, render_template
+from flask import current_app, jsonify, render_template, request
 
 from . import TORRE, bp
 from .contratos_tela import _so_interno
 
 _log = logging.getLogger(__name__)
 COPIA_S = 60
+# a cópia mais velha que isto é "velha": o pedido espera a conta nova por ESPERA_S (com as fontes quentes ela leva menos
+# que isso) e, se não der, devolve a velha dizendo que é velha, e a tela oferece a nova quando ela chegar
+VELHA_S = 300
+ESPERA_S = 1.5
+TENTAR_DEPOIS_S = 30        # depois de a conta por trás falhar, quanto se espera para tentar de novo
 _REFAZENDO: dict = {"thread": None}
 
 
@@ -221,11 +226,37 @@ def visao_gerencial_insights(uid: int):
 
 @bp.route("/visao-gerencial/dados.json")
 def visao_gerencial_dados():
-    """O portfólio de agora: clientes, usinas, o contrato de cada cliente e a nota de cada usina em cada mês do filtro."""
+    """O portfólio de agora: clientes, usinas, o contrato de cada cliente e a nota de cada usina em cada mês do filtro.
+
+    O pedido NÃO espera a conta (12/12/2026, Levi: "A parte de ler portfólio eu acho que está demorando muito, a gente
+    poderia melhorar"). Medido no banco real, num processo novo: a conta fria leva 23 s no PC (a Visão do responsável
+    12,4 s e 130 leituras do banco; o mês a mês do prontuário 9,5 s e 58 leituras) e 0,33 s com as fontes quentes; e a
+    cópia de 1 minuto fazia quem chegasse depois dela esperar a conta inteira, no pedido. Agora sai NA HORA a cópia que
+    há (`dados_gerencial_sem_esperar`) e a nova se faz por trás; a cópia velha (mais de 5 min) ainda espera a nova por
+    1,5 s e, se ela não vier, sai marcada `velho` (a tela diz de quando é o dado e oferece a leitura nova quando chega);
+    sem cópia nenhuma (o Nexus acabou de subir) a resposta é `montando` e a tela pede de novo sozinha.
+    `?nivel=portfolio` = só o que a capa do portfólio desenha (o Início do administrador, `gerencial.so_o_portfolio`).
+    `?aquecer=1` = a pré-carga depois do deploy: faz a conta, espera por ela e não devolve o corpo (204)."""
+    from ...comando import gerencial as G
     _so_interno()
-    resp = jsonify(dados_gerencial())
+    if request.args.get("aquecer"):
+        dados_gerencial()
+        return "", 204
+    d = dados_gerencial_sem_esperar(ESPERA_S)
+    if d is None:
+        resp = jsonify({"ok": False, "montando": True})
+    else:
+        if request.args.get("nivel") == "portfolio":
+            d = G.so_o_portfolio(d)
+        resp = jsonify(dict(d, velho=True) if _velha() else d)
     resp.headers["Cache-Control"] = "no-store"
     return resp
+
+
+def _velha() -> bool:
+    """A cópia que há foi feita há mais de VELHA_S (a conta nova está por trás e ainda não chegou)."""
+    copia = current_app.extensions.get("nexus_gerencial") or {}
+    return bool(copia.get("dados")) and time.time() - copia.get("feita", 0) > VELHA_S
 
 
 def dados_gerencial() -> dict:
@@ -242,40 +273,51 @@ def dados_gerencial() -> dict:
         if aviso:
             avisos.append(aviso)
         expurgos, avisos_exp = _expurgos(agora.date())
+        feita = time.time()
         copia.update(dados=G.montar(usinas, contratos, agora.date(), agora.strftime("%d/%m/%Y às %H:%M"),
-                                    avisos + avisos_exp, expurgos=expurgos), ts=time.time())
+                                    avisos + avisos_exp, expurgos=expurgos), ts=feita, feita=feita)
     return copia["dados"]
 
 
-def dados_gerencial_sem_esperar() -> dict | None:
-    """A cópia do portfólio para o Comando › Nexus Insights, sem segurar o pedido (19/11/2026). Logo depois do deploy das
-    14:29 o Levi abriu a tela e o portfólio ficou em "Lendo o portfólio…" até a conta fria terminar ("a tela mudou do
-    nada, cadê os clientes?"; carregou depois). Agora, como o motor dos insights (`motor.sem_esperar`): com a cópia em
-    dia, ela; vencida, ela mesma na hora e a nova se faz por trás; sem cópia (o Nexus acabou de subir), a conta começa por
-    trás e volta None, e a tela diz que está montando e pede de novo sozinha."""
+def dados_gerencial_sem_esperar(espera_s: float = 0.0) -> dict | None:
+    """A cópia do portfólio sem segurar o pedido (19/11/2026, para o Comando › Nexus Insights; desde 12/12/2026 também o
+    dados.json da própria Visão gerencial e o Início do administrador). Logo depois do deploy das 14:29 de 19/11 o Levi
+    abriu a tela e o portfólio ficou em "Lendo o portfólio…" até a conta fria terminar ("a tela mudou do nada, cadê os
+    clientes?"; carregou depois). Como o motor dos insights (`motor.sem_esperar`): com a cópia em dia, ela; vencida, ela
+    mesma na hora e a nova se faz por trás; sem cópia (o Nexus acabou de subir), a conta começa por trás e volta None, e
+    a tela diz que está montando e pede de novo sozinha. `espera_s`: a cópia VELHA (mais de VELHA_S) espera a nova por
+    esse tempo antes de sair; a que só venceu sai na hora."""
     if current_app.config.get("TESTING"):
         return dados_gerencial()
     copia = current_app.extensions.setdefault("nexus_gerencial", {})
     if copia.get("dados") and time.time() - copia.get("ts", 0) <= COPIA_S:
         return copia["dados"]
-    _refazer_por_tras()
+    if time.time() < copia.get("tentar_depois", 0):      # a conta por trás acabou de falhar: não se tenta a cada pedido
+        return copia.get("dados")
+    velha = _velha()
+    t = _refazer_por_tras()
+    if espera_s and velha:
+        t.join(espera_s)
     return copia.get("dados")
 
 
-def _refazer_por_tras() -> None:
+def _refazer_por_tras() -> threading.Thread:
+    """A conta nova numa thread só (quem chega com ela rodando não começa outra). Não entra na fila de subida
+    (`casca/subida.py`): nasce do pedido de uma pessoa, que está olhando a tela, e pedido de pessoa não espera a vez."""
     t = _REFAZENDO["thread"]
     if t is not None and t.is_alive():
-        return
+        return t
     app = current_app._get_current_object()
 
     def rodar():
         with app.app_context():
             try:
-                copia = app.extensions.setdefault("nexus_gerencial", {})
-                copia["ts"] = 0                      # vencida: a `dados_gerencial` refaz
+                app.extensions.setdefault("nexus_gerencial", {})["ts"] = 0      # vencida: a `dados_gerencial` refaz
                 dados_gerencial()
             except Exception:    # noqa: BLE001 — a tela segue com a cópia velha, ou dizendo que está montando
                 _log.exception("Visão gerencial: a conta por trás falhou")
+                app.extensions.setdefault("nexus_gerencial", {})["tentar_depois"] = time.time() + TENTAR_DEPOIS_S
     t = threading.Thread(target=rodar, name="nexus-gerencial", daemon=True)
     _REFAZENDO["thread"] = t
     t.start()
+    return t
