@@ -2,7 +2,7 @@
 
 Levi, 12/12/2026, com o Início da Performance aprovado: "já começa a montar o de chamados e o de segurança [...] e o de
 PCM [...] eu quero que siga esse mesmo padrão visual"; e, com o esboço pronto: "Monta tudo, deixa pronto. E aí, se eu
-quiser mudar alguma coisa, eu mudo." O padrão é o de `nexus/inicio/CLAUDE.md`; a seção do setor é `doc_pcm.md`.
+quiser mudar alguma coisa, eu mudo." O padrão é o de `nexus/inicio/CLAUDE.md`; a seção do setor está nele ("O Início do setor PCM").
 
 Cada número é o da tela dona, pela função que ela já usa (nenhuma conta nova, nenhum livro novo, nada pedido ao
 Fracttal):

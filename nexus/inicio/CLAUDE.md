@@ -80,6 +80,188 @@ nova de análise: é a porta para as telas donas.
    no Edge do Levi. Dizer o que ficou "a ligar" e as dúvidas (no máximo 5).
 3. Só depois do "pode implementar": código, testes, este `.md` e o da torre, suíte, e subir fora das 06 às 18 h.
 
-**Em que pé está (12/12/2026):** Performance no ar para o time e os administradores. Segurança, Chamados e PCM: esboço
-em `docs/mockups/inicio-<setor>/` da Plataforma e o módulo de cada um neste pacote, visíveis só para o administrador até
-o Levi olhar ("monta tudo, deixa pronto. E aí, se eu quiser mudar alguma coisa, eu mudo").
+**Em que pé está (12/12/2026):** Performance no ar para o time e os administradores. Segurança, Chamados e PCM montados
+(as seções abaixo), visíveis só para o administrador (`liberado` False no registro) até o Levi olhar ("monta tudo, deixa
+pronto. E aí, se eu quiser mudar alguma coisa, eu mudo"). Os esboços com números reais estão em
+`docs/mockups/inicio-<setor>/` da Plataforma (locais).
+
+## Início do setor Segurança (`seguranca.py`, `seguranca_vista.py`, `templates/_inicio_seguranca.html`)
+
+Levi, 12/12/2026: "já começa a montar o de chamados e o de segurança [...] eu quero que siga esse mesmo padrão visual";
+e, antes de descansar: "Faz o esboço. Monta tudo, deixa pronto. E aí, se eu quiser mudar alguma coisa, eu mudo." O
+esboço com números reais está em `docs/mockups/inicio-seguranca/` da Plataforma (local). O bloco nasceu sem ele ver: no
+registro (`INICIOS`) a Segurança segue com `liberado` False, e só o administrador a abre (seletor "Início de",
+`/?setor=seguranca`). Liberar ao setor é trocar para True depois de o Levi olhar.
+
+Provar: `python -m pytest tests/test_inicio_seguranca_12_12.py -q` (a vista pura, a página, "todo link existe no menu da
+torre" e as fontes de verdade contra o banco falso do Campo, número a número com a Mesa).
+
+**As peças.** `seguranca.py` tem as quatro fontes (`FONTES`), a cópia (`_C = Copia("seguranca", FONTES)`), `bloco(app)` e
+`limpar()`; `seguranca_vista.py` é puro (agrupa e escreve; os endereços das telas donas moram nele); o CSS próprio
+(`static/inicio-seguranca.css`) só alarga a gaveta das PTs. Nenhuma fonte grava, chama o Fracttal ou fonte paga: cada uma
+é a leitura que a tela dona já guarda (`visao._ler`, 5 min; as decisões, 1 min). Nome de pessoa não entra no bloco: só
+usina e cliente.
+
+| Painel | O número | Função dona (a fonte) | Tela do link |
+|---|---|---|---|
+| PTs esperando o De acordo | todas as que esperam, em quantas usinas e quantas há mais de 7 dias; barras: PTs pedidas por dia e as que ainda esperam (30 dias) | `campo/visao.pts()` (`aguardando`, `historico`, `resumo`) · fonte `pts` | APR e PT (`/t/hseq/apr-pt`, a usina no filtro) |
+| Extintores vencidos | a faixa de números da tela (Atrasado), em quantas usinas; barras: vencidos por dia | `hseq/extintores.extintores()` + `decisoes.separar` + `extintores.contar` e `por_usina`; a série é a do "O que mudou nos atrasados" (`extintores_mudou.comparar` sobre `extintores_historico.ler`) · fonte `ext` | Extintores › Atrasados (`?f=atrasado`, cliente e usina no filtro) |
+| Usinas sem luvas isolantes | sem luvas, sem verificação e com luvas, pela última ronda | `hseq/epi.luvas()` + `epi.contar` · fonte `luvas` | EPI e EPC (`?modo=tabela&f=sem_luvas`; a usina vai na busca, a tela não tem filtro de usina) |
+| Para agir, por cliente | os quatro de agora da Mesa (PTs paradas, vencidos, não reconhecidos, usinas sem luvas) | `torres/hseq._pendencias({})` + `_cartoes(L, "cliente")`, a mesma chamada do e-mail semanal · fonte `mesa` | Mesa da Segurança (`?ver=cliente`) |
+| Vencem em até 30 dias | o filtro Perto de vencer da tela; colunas: o mês de vencimento dos que ainda não venceram (o mês de agora e os cinco seguintes) | fonte `ext` (`contar`, e o campo `vence` de cada extintor) | Extintores › Perto de vencer (`?f=perto`) |
+| Sem conferência há mais de 30 dias | o filtro Sem atualização da tela; barras: há quanto tempo (31 a 60, 61 a 90, mais de 90 dias, nunca) | fonte `ext` (`contar`, e `dias_conferencia` de cada extintor) | Extintores › Sem atualização (`?f=sem_atualizacao`) |
+| Pendências (faixa) | não reconhecidos, nova ronda pedida e não refeita, usinas com luvas sem verificação | fonte `mesa` (`listas["nr"]`, `["ronda"]`, `["luvas_semv"]`) | Extintores (`?f=nao_reconhecido`), Extintores, EPI e EPC (`?f=sem_verificacao`) |
+
+**Decisões (as dúvidas do esboço, resolvidas pelo lado conservador; o Levi muda se quiser):**
+- **PTs: "esperando" no painel, "paradas" na Mesa.** O painel mostra TODAS as que esperam o De acordo, com a idade. A
+  Mesa e o painel por cliente contam só as paradas há mais de 2 h (`PT_PARADA_MIN`). De madrugada toda PT que espera já
+  passou de 2 h, e o painel diria o mesmo número duas vezes; a gaveta das PTs diz quantas estão paradas pela régua da
+  Mesa, e o painel por cliente usa a conta DELA (o clique leva à Mesa, e o número tem de ser o que ela mostra). A
+  diferença do e-mail de 07/12 (175 paradas no e-mail, 154 na conta refeita do esboço) não se reproduz aqui: o Início
+  não refaz a conta, lê a da Mesa.
+- **Sem conferência: dois números existem.** O painel mostra o do filtro Sem atualização da tela Extintores (a tela do
+  link); a Mesa conta só os que não estão vencidos nem perto de vencer, e esse vai na frase da gaveta ("o número da
+  Mesa").
+- **Vencidos por dia: só de onde há foto.** A série usa a foto diária das 06:00 (e, hoje, a conta de agora). Dia sem
+  foto fica SEM barra, com a dica "sem foto neste dia" (não vira zero). Antes da 1ª foto a tela dona estima pela validade
+  de hoje; a estimativa NÃO entra no Início. O livro da foto é relido a cada 30 min (muda uma vez por dia), não a cada
+  cópia.
+- **"Conferências por dia" saiu.** No esboço o 6º painel tinha as conferências por dia, lidas do livro de conferências
+  do App; no Nexus esse livro só é lido quando há nova ronda pedida (`extintores.recebidas`), e uma série por dia não
+  cabe no painel estreito. Entrou "há quanto tempo sem conferência", pelo `dias_conferencia` que a tela já calcula.
+- **Um âmbar por painel, e só no que a Mesa chama de "agir":** as barras do que ainda espera (PTs), o número dos
+  vencidos, o das usinas sem luvas e o dos não reconhecidos. O que é "atenção" na Mesa (perto de vencer, sem conferência,
+  luvas sem verificação, nova ronda) fica neutro; nas colunas do que vence, só o mês de agora leva a cor.
+- **A fonte que a Mesa não leu** (`erros`: `pts`, `ext`, `epi`): o painel por cliente segue com o que veio e diz "sem
+  ... agora"; a pendência daquela fonte fica "sem leitura". Com as três fora, a parte `mesa` inteira fica sem leitura.
+- **As exclusões da Segurança que não abriram** (`decisoes.ler` com erro): a gaveta dos vencidos avisa, porque a conta
+  sai com os extintores que a Segurança tinha tirado.
+
+**Ficou de fora** (no esboço estavam "a ligar"): a documentação dos colaboradores (a conta mora na tela Colaboradores e
+cada linha tem nome de pessoa) e os incidentes (lidos do App de Campo a cada visita, sem cópia no Nexus). Riscos da semana
+e DSS são telas ainda vazias. Entram quando o Levi pedir, cada uma pela função da tela dela.
+
+**Para a base** (`nexus/inicio`): o `kit` não tem colunas por categoria; a Segurança desenha as dela
+(`seguranca_vista.colunas` e a macro `colunas` do bloco). Se outro setor precisar, sobem para o `kit.py` e para o
+`_inicio_macros.html`. A dica das barras por dia é reescrita aqui (singular e plural, "sem foto neste dia"), porque a do
+`kit.serie_do_mes` é fixa.
+
+## Início do setor Chamados (12/12/2026)
+
+Levi, 12/12/2026: "já começa a montar o de chamados [...] eu quero que siga esse mesmo padrão visual"; e, antes de
+descansar: "Faz o esboço. Monta tudo, deixa pronto. E aí, se eu quiser mudar alguma coisa, eu mudo". Esboço com números
+reais em `docs/mockups/inicio-chamados/` da Plataforma (local). No ar só para o administrador (`/?setor=chamados`): o
+registro tem `liberado` False até o Levi olhar.
+
+**Arquivos:** `nexus/inicio/chamados.py` (as fontes e a cópia), `nexus/inicio/chamados_vista.py` (as contas, puro),
+`templates/_inicio_chamados.html`, `static/inicio-chamados.css` (a barra deitada na cor de ação, a 2ª cor neutra do fluxo
+e a faixa de 5 pendências) e `tests/test_inicio_chamados_12_12.py`.
+
+**A tela dona de tudo é Chamados › Garantias** (o quadro Acompanhamento de chamados do OS Creator). O Início não tem
+conta própria: remonta o MESMO quadro, pela função da tela, e conta os cartões pelos campos que o cartão já traz.
+
+| Fonte | De onde | Função dona |
+|---|---|---|
+| `quadro` | a cópia "TODOS" que a tela guarda (memória e disco do servidor) + as observações da equipe | `rotas_acomp._guardado_com_idade(("acomp", "TODOS"))`, `acomp_web.montar_quadro`, `chamados_obs_store.ultima_por_os / finalizado_por_os / status_por_os`, `acomp_local.grupo` e `acomp_local.escolhido` |
+| `demandas` | a aba "Do meu setor" da Caixa de entrada | `comando/demandas.contas_do_setor(SID.CHAMADOS)` |
+
+| Painel | O número | Campo do cartão |
+|---|---|---|
+| Chamados de garantia abertos | Chegaram + Ticket aberto (os números do alto do quadro, `q["n"]`); o gráfico é abriram × finalizados por semana, 12 semanas | `col`, `dias`, `dias_fim` |
+| Sem atualização há 5 dias ou mais | os cartões com o aviso laranja aceso | `parada` (`acomp_web.parada`, `DIAS_PARADA`), `dias_sem` só para a faixa e a ordem |
+| Com quem está | o status geral (Fabricante, Grid, Cliente, Standby, sem status) e quantos esperam o supervisor | `geral`, `status_ch` |
+| Por fabricante | a marca da nota; o chamado sem ela conta nos abertos e é dito à parte | `marca`, `geral`, `dias` |
+| Abertos há mais de 90 dias | os dias desde a chegada (a abertura da nota, na OS retroativa) | `dias` |
+| Por cliente | o cliente da OS | `cliente`, `geral`, `parada` |
+| Pendências | Esperam o ticket (a coluna Chegaram e o `mais_7` do quadro), Sem status, Sem local da falha (de tracker, `acomp_local`), Em verificação e Demandas do setor | |
+
+**Regras:**
+- **Nada vai ao Fracttal.** Quem relê a lista é a tela, com a sessão de quem a abre (ou o Atualizar dela). O bloco diz
+  de quando é a leitura do quadro ("De onde vêm os números") e avisa quando ela passa de 2 h (a régua `VELHA_MAX` do
+  quadro). Sem cópia nenhuma neste servidor, o aviso diz o motivo (alguém precisa abrir a tela de Garantias) e a
+  página não fica perguntando: ela só busca o bloco de novo enquanto nada foi lido (o Nexus acabou de subir).
+- **Depois de um reinício**, a 1ª leitura chama `ponte.ligar_garantias` (o que a 1ª visita ao /os faria) para a cópia
+  em disco do quadro voltar; só quando o módulo do quadro ainda não foi importado no processo.
+- **"Sem atualização" é o aviso do cartão**, não uma conta pela data: a régua do quadro é em horas e olha o histórico da
+  nota da OS retroativa. Sem as observações lidas do banco o quadro não acende ninguém, e o painel vira "sem leitura
+  agora" (nunca zero); as colunas de parada das tabelas dizem "sem leitura".
+- **Sem nome de pessoa**: a cópia guarda o cartão enxuto (`chamados_vista.enxuto`: sem responsável, sem quem criou, sem o
+  supervisor da usina, sem ticket e sem nota). "Esperam o supervisor" é só a contagem do status.
+- A cópia vale 5 min (`VALIDADE_S`): o quadro só muda quando alguém o relê ou escreve nele.
+- Os links: `/t/chamados/garantias` (a tela não aceita filtro pela URL), a OS em
+  `/t/chamados/garantias?abrir=/os/chamados/acompanhamento/<nº>` e as demandas em `/t/comando/caixa-de-entrada?dem=setor`.
+
+**De fora, de propósito:** Solicitações de clientes (a tela ainda está vazia no Nexus), Fabricantes (cadastro de
+formulário, sem número que peça ação), as inspeções que o campo ainda não fez (moram no livro `nexus_chamados_abertos`,
+que o Início não lê para não pesar) e as medianas do esboço (seriam conta nova: nenhuma tela as mostra).
+
+**Provar:** `python -m pytest tests/test_inicio_chamados_12_12.py tests/test_inicio_setores_12_12.py -q`. Na tela: entrar
+como administrador, `/?setor=chamados`, e conferir os números com o alto do quadro de Garantias (Chegaram, Ticket aberto,
+Finalizados) e com os filtros de Status geral dele.
+
+## O Início do setor PCM (12/12/2026)
+
+Levi, 12/12/2026, com o Início da Performance aprovado: "já começa a montar o de chamados e o de segurança [...] e o de
+PCM [...] eu quero que siga esse mesmo padrão visual"; com o esboço pronto: "Monta tudo, deixa pronto. E aí, se eu quiser
+mudar alguma coisa, eu mudo." O esboço está em `docs/mockups/inicio-pcm` do repositório da plataforma.
+
+**Arquivos:** `nexus/inicio/pcm.py` (as fontes e a `Copia`), `nexus/inicio/pcm_vista.py` (a vista, pura),
+`templates/_inicio_pcm.html`, `static/inicio-pcm.css`, `tests/test_inicio_pcm_12_12.py`.
+
+**Quem vê:** o registro (`nexus/inicio/__init__.py`, linha `pcm`). Enquanto `liberado` for falso, só o administrador,
+por `/?setor=pcm`; ligado, o setor PCM (`setor_ids.PCM`).
+
+### Cada painel e a função dona
+
+| No bloco | Tela dona | Função (nenhuma conta nova) |
+|---|---|---|
+| Programação da semana (% feita, não iniciadas, coluna por dia, gaveta por cliente) | PCM › Quadro da semana | `pcm.telas._quadro_semana(cfg, None, None)` (a semana que o Quadro abre sem pedir) + `pcm.fama_quadro.separar_da_semana` + `pcm.quadro.estado` e `dia_de` |
+| Fora da programação (número, por motivo, as mais antigas) | PCM › Fora da programação | `pcm.telas.linhas_fora(cfg, _gestao_tarefas(cfg), motivos.ler(cfg))`, a chamada do `_ctx_fora` |
+| Religamentos abertos; MPM do mês vencida; Handover vencido; OS que rolam de semana | PCM › Insights do PCM | `pcm.insights_pcm.montar(gestao, bd, hoje)` |
+| OS paradas há mais de 25 dias (número e linhas) | PCM › Acompanhamento › Radar de Backlog (`?aba=bkl`) | o número é o `parada` dos Insights; as linhas, as mesmas duas chamadas dele: `acompanhamento.dados.abertas` e `backlog` sobre `insights_pcm._tarefas` |
+| Peças abaixo do mínimo (por almoxarifado) | PCM › Almoxarifado | `pcm.almoxarifado.montar()` (`kpis` e `por_almoxarifado`) |
+| Não coube na semana N | PCM › Quadro da semana (`?semana=<N>&pend=1#pendentes`) | os `pendentes` da semana seguinte já publicada; sem ela, os da semana do Quadro |
+| Inventário a revisar | PCM › Almoxarifado › Inventário (`/t/pcm/pecas/inventario`) | `pcm.inventario.revisao.resumo(cfg)["n"]`, o número da aba |
+| Demandas para o PCM | Comando › Caixa de entrada (`?dem=setor`) | `comando.demandas.contas_do_setor(setor_ids.PCM)` |
+
+A vista só arruma o que veio: ordena, corta nas 8 primeiras, agrupa por cliente, motivo, tipo ou tempo em aberto para o
+gráfico. A OS de uma linha abre em `/t/comando/conversa/os/<os>`, o endereço que os Insights do PCM usam.
+
+### Decisões (o mais conservador em cada dúvida)
+
+- **A semana** é a que o Quadro da semana mostra como atual (a ativa no App; na falta dela, a mais nova publicada), e
+  não a semana do calendário. O estado de cada tarefa é o do Quadro (`quadro.estado`, quatro estados); no painel a
+  pausada soma com a em progresso em "em andamento", e a gaveta diz quantas são pausadas. As OS da FAMA saem da conta,
+  como no Quadro.
+- **MPM** é a conta "usinas com MPM do mês vencida" dos Insights, sem régua de "esperado até o dia". O `insights_pcm`
+  não devolve o total de usinas nem o de tarefas do mês; por isso o "36 de 109 usinas · 49% do mês feito" e a coluna
+  empilhada por cliente do esboço **não entraram** (seriam conta nova). O gráfico mostra as usinas com MPM vencida por
+  cliente, e a gaveta as usinas na ordem dos Insights (a de menor parte feita primeiro).
+- **Fora da programação** é o número da tela: as linhas que tiram a tarefa da programação, sem as finalizadas no
+  Fracttal. As justificativas do App do dia que não tiram a tarefa são ditas à parte na gaveta, como o resumo da tela.
+  Quem marcou e a observação não saem da fonte (nome de pessoa não vai ao bloco).
+- **Almoxarifado** entra como painel (o saldo é da conta guardada de 5 minutos da tela). O saldo unitário é dito na
+  gaveta e não soma no número, como na tela.
+- **Inventário a revisar** é o número da aba (as contagens aprováveis), e não a régua "estado em revisáveis" do esboço.
+- **O cliente** de cada linha é o da tela dona: na semana, o do Quadro (nome do cadastro); nos Insights e no Radar, o
+  do nome da usina no Fracttal (`acompanhamento.dados.cliente_de`). Os dois nomes do mesmo cliente podem diferir na
+  grafia.
+- **Validade da cópia: 5 minutos** (`VALIDADE_S = 300`), e não o minuto do padrão: a Gestão PCM é um arquivo de ~15 MB
+  e as fontes daqui já guardam por 5 minutos. A conta da Gestão PCM é guardada por versão do arquivo e por dia
+  (`_MEMO`): a releitura de 30 s (quando alguma parte falha) não percorre as tarefas de novo. Medido em 12/12 sobre os
+  arquivos reais: a semana 0,1 s e a Gestão PCM 1,0 s por leitura.
+
+### O que ficou de fora, e por quê
+
+- **OS fora do App:** `pcm.fora_do_app.ler()` pede a medição ao App de Campo pela rede quando a cópia de 10 minutos
+  vence; o Início não dispara pedido. Segue na tela dela (PCM › OS fora do App).
+- **MPA e MPS travadas** (Acompanhamento PCM): a conta é pesada e pede a Gerencial; segue na tela dela.
+- **Total do mês da MPM** (usinas e tarefas do mês, % feito): não existe na função dona. Para entrar, o
+  `insights_pcm.mpm_do_mes` teria de devolver os totais (mudança no módulo dono, com o teste dele).
+
+### Como provar
+
+`python -m pytest tests/test_inicio_pcm_12_12.py -q -p no:cacheprovider`: a vista com partes de mentira, a página
+(`/?setor=pcm` e `/?parte=pcm`), a parte que não veio ("sem leitura agora", nunca zero), cada fonte contra a função
+dona (a semana pelo `quadro.estado`; a Gestão PCM contra o `insights_pcm.montar`), nenhum nome de pessoa saindo das
+fontes e cada link `/t/...` do bloco contra o menu e o mapa de rotas.
