@@ -1,4 +1,4 @@
-/* O Início do setor Performance (12/12/2026): o painel abre a gaveta dele, a linha do cliente abre o maior impacto, o
+/* O Início por setor (12/12/2026; nasceu no da Performance e vale para todos): o painel abre a gaveta dele, a linha do cliente abre o maior impacto, o
    quadrado da usina mostra a dica, e o bloco se busca de novo enquanto falta leitura (a 1ª depois de o Nexus subir, o PR
    com expurgos em cálculo na plataforma, a conta dos furos rodando). Tudo por delegação no documento: o bloco é trocado
    inteiro quando chega a leitura nova, e o que estava aberto volta aberto. Sem movimento. */
@@ -77,7 +77,7 @@
     feitas++;
     fetch(r.getAttribute("data-url"), { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } }).then(function (resp) {
       // a sessão que venceu devolve a página de entrada: só o bloco marcado entra na página
-      if (!resp.ok || resp.headers.get("X-Nexus-Parte") !== "inicio-performance") return null;
+      if (!resp.ok || (resp.headers.get("X-Nexus-Parte") || "").indexOf("inicio-") !== 0) return null;
       return resp.text();
     }).then(function (html) {
       var atual = raiz();

@@ -22,11 +22,16 @@
 {% endif %}
 {# o Início do setor (12/12/2026, Levi: "o início vai ser baseado no setor da pessoa [...] vamos começar pela
    performance"): para o setor Performance e os administradores, os painéis do setor vêm na frente
-   (_inicio_performance.html) e o Início de antes (as torres e a versão no ar) fica fechado embaixo #}
+   (o bloco do setor, pelo registro `nexus/inicio`) e o Início de antes (as torres e a versão no ar) fica fechado embaixo #}
 {% if perf %}
-<link rel="stylesheet" href="{{ url_for('static', filename='inicio-performance.css') }}">
-{% with v = perf %}{% include "_inicio_performance.html" %}{% endwith %}
-<script src="{{ url_for('static', filename='inicio-performance.js') }}" defer></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='inicio-setor.css') }}">
+{% if perf.css %}<link rel="stylesheet" href="{{ url_for('static', filename=perf.css) }}">{% endif %}
+{# o administrador vê o Início de todos os setores prontos e troca por aqui; quem é do setor vê só o dele #}
+{% if perf.setores %}<nav class="ip-setores" aria-label="Início de qual setor"><span>Início de</span>
+  {%- for s in perf.setores %}<a href="{{ url_for('casca.inicio', setor=s.parte) }}"{% if s.atual %} class="ip-on" aria-current="page"{% endif %}>{{ s.nome }}</a>{% endfor %}</nav>{% endif %}
+{% if perf.v %}{% with v = perf.v %}{% include perf.template %}{% endwith %}
+{% else %}<p class="ip-fora">O Início de {{ perf.nome }} não montou agora. As telas do setor seguem no menu.</p>{% endif %}
+<script src="{{ url_for('static', filename='inicio-setor.js') }}" defer></script>
 <details class="ip-nexus"><summary>O Nexus: torres e versão no ar</summary>
 {% endif %}
 {# Honesto (auditoria A3 da porta única, 10/10/2026): o Início dizia "fase 0" e "Com dado real: 0" com 40 telas prontas

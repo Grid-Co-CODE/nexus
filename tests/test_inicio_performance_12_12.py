@@ -99,8 +99,8 @@ def _no_setor(monkeypatch, setor_id, nome="x"):
 def test_o_administrador_ve_o_inicio_da_performance_e_o_de_antes_fica_fechado_embaixo(app, cliente):
     _lido(app, _plataforma())
     html = _entrar(cliente).get("/").get_data(as_text=True)
-    assert '<section class="ip" id="ip" data-espera="0"' in html and "inicio-performance.css" in html
-    assert "inicio-performance.js" in html
+    assert '<section class="ip" id="ip" data-espera="0"' in html and "inicio-setor.css" in html
+    assert "inicio-setor.js" in html
     # os seis painéis, na ordem do esboço, e as pendências
     ordem = [html.index(f'data-abre="{k}"') for k in ("trk", "str", "com", "cli", "sus", "fur")]
     assert ordem == sorted(ordem)
@@ -119,7 +119,7 @@ def test_o_setor_performance_ve_e_os_outros_setores_seguem_no_inicio_de_antes(ap
     assert 'id="ip"' in _entrar(cliente, admin=False).get("/").get_data(as_text=True)
     _no_setor(monkeypatch, SID.PCM, "PCM")
     html = cliente.get("/").get_data(as_text=True)
-    assert 'id="ip"' not in html and "ip-nexus" not in html and "inicio-performance" not in html
+    assert 'id="ip"' not in html and "ip-nexus" not in html and "inicio-setor" not in html
     assert "Telas prontas" in html
     assert cliente.get("/?parte=performance").status_code == 404
 
@@ -127,7 +127,7 @@ def test_o_setor_performance_ve_e_os_outros_setores_seguem_no_inicio_de_antes(ap
 def test_o_cliente_nunca_ve(app, cliente):
     _lido(app, _plataforma())
     html = _entrar(cliente, via="cliente").get("/").get_data(as_text=True)
-    assert 'id="ip"' not in html and "inicio-performance" not in html
+    assert 'id="ip"' not in html and "inicio-setor" not in html
 
 
 # ── a página nunca espera, e diz o que não veio ─────────────────────────────────────────────

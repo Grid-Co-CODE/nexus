@@ -10,10 +10,13 @@ Levi, 12/12/2026: "o início vai ser baseado no setor da pessoa [...] vamos come
 direcionado para o link certo"; aprovado o esboço: "pode implementar para o time de performance, inclusive os
 administradores". O esboço da Segurança está feito e espera ele ver (nada no ar).
 
-- **Quem vê**: o setor Performance (`setor_ids.PERFORMANCE`) e todo administrador. Nunca o cliente nem o Modo cliente.
-  Os outros setores seguem no Início de antes até o deles existir. `casca._inicio_performance` decide e nunca derruba a
-  página (qualquer erro vira o Início de antes, com o erro no log).
-- **O que entra**: `templates/_inicio_performance.html` (o bloco inteiro, com `static/inicio-performance.css` e `.js`)
+- **A base é o pacote `nexus/inicio`** (o registro dos setores, a cópia, o kit de desenho) e o padrão inteiro, com o
+  caminho de um setor novo, está no `nexus/inicio/CLAUDE.md`. Segurança, Chamados e PCM entram por ele.
+- **Quem vê**: o registro (`nexus/inicio.INICIOS`). A Performance, o setor (`setor_ids.PERFORMANCE`) e todo
+  administrador; os setores com `liberado` False, só o administrador, pelo seletor "Início de" (`/?setor=<parte>`,
+  lembrado na sessão), até o Levi olhar. Nunca o cliente nem o Modo cliente. Setor sem Início segue no de antes.
+  `casca._inicio_do_setor` decide e nunca derruba a página (qualquer erro vira o Início de antes, com o erro no log).
+- **O que entra**: `templates/_inicio_performance.html` (o bloco inteiro, com `static/inicio-setor.css` e `.js`, os de todos os setores)
   na frente; o Início de antes (o texto, os números das telas, a versão no ar e as torres) continua na página, dentro de
   um `<details class="ip-nexus">` fechado, embaixo. Os testes antigos do Início seguem valendo sobre ele.
 - **De onde vêm os números**: `performance/inicio.py` (a cópia) e `performance/inicio_vista.py` (o que o template

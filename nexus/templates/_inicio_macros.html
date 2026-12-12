@@ -1,0 +1,23 @@
+{# As macros que todo Início de setor usa (12/12/2026; nasceram no da Performance). Os números e a geometria vêm
+   prontos do Python (`nexus/inicio/kit.py`); o visual é o de `static/inicio-setor.css`. Uso:
+   {% from "_inicio_macros.html" import serie, deitadas, sem_leitura, pe, mil, vazio %}
+   serie(g, rot): barras por dia (kit.serie_do_mes) · deitadas(hb): barras por categoria (kit.barras_deitadas) ·
+   sem_leitura(rot, parte): o painel da parte que não veio, com o motivo · pe(texto, abre): o rodapé do painel ·
+   mil(n): 1.607 · vazio(v): o traço apagado no lugar do vazio #}
+{% macro serie(g, rot) -%}
+<svg viewBox="0 0 {{ g.w }} {{ g.h + 22 }}" role="img" aria-label="{{ rot }} por dia do mês">
+{%- for b in g.barras %}<g><title>{{ b.dica }}</title><rect x="{{ b.x }}" y="{{ b.yt }}" width="{{ b.l }}" height="{{ b.ht }}" rx="2" class="ip-g-voltou"/><rect x="{{ b.x }}" y="{{ b.ya }}" width="{{ b.l }}" height="{{ b.ha }}" rx="2" class="ip-g-aberto"/><text x="{{ b.cx }}" y="{{ g.h + 15 }}" class="ip-g-eixo">{{ b.dia }}</text></g>{% endfor -%}
+<line x1="0" y1="{{ g.h }}" x2="{{ g.w }}" y2="{{ g.h }}" class="ip-g-base"/></svg>
+{%- endmacro %}
+{% macro deitadas(hb) -%}
+<div class="ip-hbs">{% for b in hb %}<div class="ip-hb"><span class="ip-hb-r">{{ b.r }}</span><span class="ip-hb-t"><i style="width:{{ b.p }}%"></i></span><b>{{ b.v }}</b></div>{% endfor %}</div>
+{%- endmacro %}
+{% macro sem_leitura(rot, parte) -%}
+<div class="ip-pn ip-pn--sem"><div class="ip-lbl">{{ rot }}</div><div class="ip-linha"><span class="ip-sem">sem leitura agora</span></div>
+  <p class="ip-porque">{{ parte.motivo or "A fonte deste número não respondeu." }}</p></div>
+{%- endmacro %}
+{% macro pe(texto, abre) -%}
+<div class="ip-pn-pe"><span>{{ texto }}</span><span class="ip-abre">{{ abre }}<i class="ip-chev"></i></span></div>
+{%- endmacro %}
+{% macro mil(n) %}{{ "{:,}".format(n|int)|replace(",", ".") }}{% endmacro %}
+{% macro vazio(v) %}{% if v %}{{ v }}{% else %}<span class="ip-apagado">–</span>{% endif %}{% endmacro %}

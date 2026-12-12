@@ -14,7 +14,7 @@ O Início NÃO calcula nada de novo: cada número é o da tela dona, e o painel 
   demandas para o setor (a Caixa de entrada).
 
 A página NUNCA espera: `copia()` devolve o que há guardado e, vencido (60 s), relê por trás, numa thread só. Sem cópia
-(o Nexus acabou de subir) a página abre dizendo que está lendo, e o `inicio-performance.js` busca o bloco de novo. Cada
+(o Nexus acabou de subir) a página abre dizendo que está lendo, e o `inicio-setor.js` busca o bloco de novo. Cada
 parte que não veio diz o motivo e as outras seguem; nada vira zero por falta de leitura.
 """
 from __future__ import annotations
@@ -23,6 +23,8 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
+NOME = "Performance"                            # o que o registro dos Inícios (`nexus/inicio`) pede de cada setor
+TEMPLATE = "_inicio_performance.html"
 CAMINHO = "/api/inicio/performance"
 VALIDADE_S = 60                     # a plataforma guarda a resposta dela por 60 s: reler antes disso traz a mesma
 ESPERA_FALHA_S = 30
@@ -173,3 +175,9 @@ def copia(app, em_fundo=True) -> dict:
     with _TRAVA:
         return {"lido": _COPIA["lido"], "plataforma": _COPIA["plataforma"], "motivo": _COPIA["motivo"],
                 "nexus": dict(_COPIA["nexus"]), "lido_em": _COPIA["lido_em"]}
+
+
+def bloco(app) -> dict:
+    """O que o `_inicio_performance.html` desenha, sem esperar ninguém (o contrato do registro `nexus/inicio`)."""
+    from . import inicio_vista as IV
+    return IV.vista(copia(app))

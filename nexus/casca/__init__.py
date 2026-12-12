@@ -72,14 +72,15 @@ def inicio():
     if aba == "atualizacoes":
         return _atualizacoes()
     app = current_app._get_current_object()
-    perf = _inicio_performance(app)
-    if request.args.get("parte") == "performance":
-        # só o bloco do setor, para o `inicio-performance.js` trocar na página enquanto falta leitura. A marca no
-        # cabeçalho é o que o script confere: a sessão vencida devolve a página de entrada, que não pode entrar no bloco
-        if perf is None:
+    perf = _inicio_do_setor(app)
+    parte = request.args.get("parte")
+    if parte:
+        # só o bloco do setor, para o `inicio-setor.js` trocar na página enquanto falta leitura. A marca no cabeçalho é
+        # o que o script confere: a sessão vencida devolve a página de entrada, que não pode entrar no bloco
+        if perf is None or perf["parte"] != parte or perf["v"] is None:
             abort(404)
-        resp = app.make_response(render_template("_inicio_performance.html", v=perf))
-        resp.headers["X-Nexus-Parte"] = "inicio-performance"
+        resp = app.make_response(render_template(perf["template"], v=perf["v"]))
+        resp.headers["X-Nexus-Parte"] = "inicio-" + parte
         resp.headers["Cache-Control"] = "no-store"
         return resp
     torres = _torres_da_pessoa()
@@ -103,24 +104,27 @@ def inicio():
                            insights=_insights_do_supervisor(), perf=perf)
 
 
-def _inicio_performance(app) -> dict | None:
-    """O Início do setor Performance (Levi, 12/12/2026: "o início vai ser baseado no setor da pessoa [...] vamos começar
-    pela performance"; "pode implementar para o time de performance, inclusive os administradores"): o que o bloco
-    desenha (`performance/inicio_vista.vista`), pela cópia guardada (`performance/inicio.copia`, que nunca espera a
-    plataforma nem o banco). None para quem não é do setor nem administrador, para o cliente e para o Modo cliente: o
-    Início deles segue o de antes. Nunca derruba o Início."""
+def _inicio_do_setor(app) -> dict | None:
+    """O Início do setor de quem pede (Levi, 12/12/2026: "o início vai ser baseado no setor da pessoa [...] vamos começar
+    pela performance"; depois: "já começa a montar o de chamados e o de segurança [...] e o de PCM"): o registro
+    `nexus/inicio` diz qual bloco é o dela, e cada bloco lê a cópia dele sem esperar ninguém. O administrador vê todos
+    os prontos e troca pelo seletor (`/?setor=<parte>`, lembrado na sessão). None para quem é de setor sem Início (ou
+    com o Início ainda não liberado ao time), para o cliente e para o Modo cliente: segue o Início de antes. Nunca
+    derruba o Início."""
     try:
         if session.get("via") == "cliente" or setor_telas.em_modo_cliente():
             return None
-        from ..cadastro import setor_ids as SID
+        from .. import inicio as INI        # adiado: casca -> inicio -> torres seria circular
         setor = setor_telas.acesso().get("setor") or {}
-        if not (session.get("admin") or str(setor.get("id")) == str(SID.PERFORMANCE)):
-            return None
-        from ..performance import inicio as IP          # adiado: casca -> performance -> torres seria circular
-        from ..performance import inicio_vista as IV
-        return IV.vista(IP.copia(app))
+        adm = bool(session.get("admin"))
+        pedido = request.args.get("setor")
+        quer = request.args.get("parte") or pedido or session.get("inicio_setor")
+        p = INI.do_pedido(app, adm, setor.get("id"), quer)
+        if p and adm and pedido == p["parte"]:
+            session["inicio_setor"] = pedido
+        return p
     except Exception:       # noqa: BLE001 — o Início não quebra por causa do bloco do setor
-        current_app.logger.exception("Início: o bloco do setor Performance")
+        current_app.logger.exception("Início: o bloco do setor")
         return None
 
 

@@ -10,31 +10,14 @@ from __future__ import annotations
 
 from urllib.parse import quote, urlencode
 
-MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro",
-         "dezembro")
+from ..inicio.kit import MESES, barras_deitadas, dia_mes, mil, pl, serie_do_mes, virg
+from ..inicio.kit import curto as _curto
+
 ORDEM = {"critico": 0, "alerta": 1, "ok": 2, "neutro": 3}
 T_ANALISE, T_SALA = "analise-das-usinas", "sala-de-controle"
 U_FUROS, U_ETM, U_VALIDACAO = "/t/performance/coletas/furos-de-coleta", "/t/performance/etm", "/t/performance/validacao"
 U_DEMANDAS = "/t/comando/caixa-de-entrada?dem=setor"
 CURTO_DO_FURO = {"ger": "Geração (inversor)", "ipoa": "IPOA", "ghi": "GHI"}
-
-
-def mil(v) -> str:
-    return f"{int(round(v or 0)):,}".replace(",", ".")
-
-
-def virg(v, casas: int = 1) -> str:
-    return f"{float(v):.{casas}f}".replace(".", ",")
-
-
-def pl(n, s: str = "s") -> str:
-    return "" if n == 1 else s
-
-
-def dia_mes(iso) -> str:
-    """'2026-12-11...' → '11/12'."""
-    t = str(iso or "")
-    return f"{t[8:10]}/{t[5:7]}" if len(t) >= 10 else ""
 
 
 def na_moldura(tela: str, caminho: str = "", **q) -> str:
@@ -55,33 +38,7 @@ def u_sala(usina: str, aba: str = "") -> str:
     return na_moldura(T_SALA, "/painel/sala-de-controle", usina=usina, aba=aba)
 
 
-# ── os gráficos (só a geometria; o template escreve o SVG) ───────────────────────────────
-def serie_do_mes(serie) -> dict | None:
-    """Barras por dia: o que parou (claro) e o que não voltou (a cor de ação)."""
-    serie = [s for s in serie or [] if len(s) >= 3]
-    if not serie:
-        return None
-    w, h = 520, 84
-    mx = max(s[1] for s in serie) or 1
-    lw = w / len(serie)
-    return {"w": w, "h": h, "barras": [
-        {"x": round(i * lw + lw * .18, 1), "l": round(lw * .64, 1), "cx": round(i * lw + lw / 2, 1),
-         "ht": round(tot / mx * h, 1), "ha": round(ab / mx * h, 1), "yt": round(h - tot / mx * h, 1),
-         "ya": round(h - ab / mx * h, 1), "dia": str(d)[8:10],
-         "dica": f"{dia_mes(d)}: {mil(tot)} pararam, {mil(ab)} não voltaram"} for i, (d, tot, ab) in enumerate(serie)]}
-
-
-def barras_deitadas(itens) -> list[dict]:
-    """[(rótulo, valor)] na escala do maior."""
-    itens = list(itens or [])
-    mx = max((v for _, v in itens), default=0) or 1
-    return [{"r": r, "v": mil(v), "p": round(v / mx * 100, 1)} for r, v in itens]
-
-
-def _curto(nome: str, n: int) -> str:
-    return nome if len(nome) <= n else nome[:n - 1] + "."
-
-
+# ── os gráficos (só a geometria; o template escreve o SVG): as barras por dia e as deitadas vêm do kit ──
 def colunas_do_pr(clientes) -> dict | None:
     """Uma coluna por cliente com PR: o PR com expurgos contra a meta (a linha tracejada, a 100% da meta), na cor da
     régua da Análise das usinas."""
@@ -152,7 +109,7 @@ def _comunicacao(c) -> dict:
 
 
 def _dica_da_usina(q, cliente) -> str:
-    """A dica do quadrado: 'usina|linha 2|linha 3' (o inicio-performance.js separa pelo '|')."""
+    """A dica do quadrado: 'usina|linha 2|linha 3' (o inicio-setor.js separa pelo '|')."""
     nome = str(q.get("u") or "").replace("|", "/")
     if q.get("pend"):
         return f"{nome} · {cliente}|PR com expurgos em cálculo"

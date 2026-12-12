@@ -3,24 +3,8 @@
    informação, quanto sendo direcionado para o link certo"). O desenho é o esboço 3 que ele aprovou: seis painéis de KPI +
    gráfico, a gaveta com a tabela em cartão e o link da tela dona, e a faixa das pendências. Os números vêm prontos de
    `performance/inicio_vista.vista` (cada um é o da tela dona; nada se calcula aqui). Este arquivo é o bloco inteiro: a
-   página o inclui e o `inicio-performance.js` o busca de novo (`/?parte=performance`) enquanto falta leitura. #}
-{% macro serie(g, rot) -%}
-<svg viewBox="0 0 {{ g.w }} {{ g.h + 22 }}" role="img" aria-label="{{ rot }} por dia do mês">
-{%- for b in g.barras %}<g><title>{{ b.dica }}</title><rect x="{{ b.x }}" y="{{ b.yt }}" width="{{ b.l }}" height="{{ b.ht }}" rx="2" class="ip-g-voltou"/><rect x="{{ b.x }}" y="{{ b.ya }}" width="{{ b.l }}" height="{{ b.ha }}" rx="2" class="ip-g-aberto"/><text x="{{ b.cx }}" y="{{ g.h + 15 }}" class="ip-g-eixo">{{ b.dia }}</text></g>{% endfor -%}
-<line x1="0" y1="{{ g.h }}" x2="{{ g.w }}" y2="{{ g.h }}" class="ip-g-base"/></svg>
-{%- endmacro %}
-{% macro deitadas(hb) -%}
-<div class="ip-hbs">{% for b in hb %}<div class="ip-hb"><span class="ip-hb-r">{{ b.r }}</span><span class="ip-hb-t"><i style="width:{{ b.p }}%"></i></span><b>{{ b.v }}</b></div>{% endfor %}</div>
-{%- endmacro %}
-{% macro sem_leitura(rot, parte) -%}
-<div class="ip-pn ip-pn--sem"><div class="ip-lbl">{{ rot }}</div><div class="ip-linha"><span class="ip-sem">sem leitura agora</span></div>
-  <p class="ip-porque">{{ parte.motivo or "A fonte deste número não respondeu." }}</p></div>
-{%- endmacro %}
-{% macro pe(texto, abre) -%}
-<div class="ip-pn-pe"><span>{{ texto }}</span><span class="ip-abre">{{ abre }}<i class="ip-chev"></i></span></div>
-{%- endmacro %}
-{% macro mil(n) %}{{ "{:,}".format(n|int)|replace(",", ".") }}{% endmacro %}
-{% macro vazio(v) %}{% if v %}{{ v }}{% else %}<span class="ip-apagado">–</span>{% endif %}{% endmacro %}
+   página o inclui e o `inicio-setor.js` o busca de novo (`/?parte=performance`) enquanto falta leitura. #}
+{% from "_inicio_macros.html" import serie, deitadas, sem_leitura, pe, mil, vazio %}
 {% set leg %}<i class="ip-lg ip-lg--voltou"></i>voltou <i class="ip-lg ip-lg--aberto"></i>não voltou · por dia do mês{% endset %}
 <section class="ip" id="ip" data-espera="{{ 1 if v.espera else 0 }}" data-url="{{ url_for('casca.inicio', parte='performance') }}">
 {% if not v.lido %}
