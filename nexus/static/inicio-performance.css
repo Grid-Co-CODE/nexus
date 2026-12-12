@@ -1,0 +1,157 @@
+/* O Início do setor Performance (12/12/2026): o esboço 3 que o Levi aprovou, com os tokens do Nexus (escuro e claro).
+   Tudo com o prefixo ip- e dentro de .ip: nada daqui encosta no resto da casca. Regras do desenho (Levi): KPI no
+   tamanho dos Chamados (24 px), número neutro, a cor só no que pede ação, tabela em cartão (as Garantias dos Chamados),
+   um nível de superfície, sem movimento. */
+.ip{max-width:1280px}
+.ip svg{width:100%;height:auto;display:block}
+.ip-lendo,.ip-velho{font-size:13px;line-height:1.6;color:var(--mudo);margin:14px 0 6px;max-width:980px}
+.ip-parecer{font-size:15px;line-height:1.6;color:var(--tinta-2);max-width:980px;margin:14px 0 2px}
+.ip-parecer b{color:var(--tinta);font-weight:600}
+.ip-kp{font:600 10.5px/1.4 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--mudo);margin:20px 0 0}
+
+/* o painel de KPI + gráfico */
+.ip-bloco{margin:8px 0 0}
+.ip-fileira{display:grid;gap:14px}
+.ip-fileira--a{grid-template-columns:1.25fr 1.25fr .9fr}
+.ip-fileira--b{grid-template-columns:1.5fr 1fr 1fr}
+.ip-pn{background:var(--superficie);border:1px solid var(--linha);border-radius:12px;padding:13px 16px 10px;cursor:pointer;min-width:0;display:flex;flex-direction:column}
+.ip-pn:hover{border-color:var(--linha-forte)}
+.ip-pn[aria-expanded=true]{border-color:var(--verde-a60)}
+.ip-pn:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.ip-pn--sem{cursor:default}
+.ip-pn--sem:hover{border-color:var(--linha)}
+.ip-lbl{font:600 10.5px/1.4 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--mudo);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ip-linha{display:flex;align-items:baseline;gap:10px;min-width:0}
+.ip-val{font:700 24px/1 var(--font-sans);color:var(--tinta);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ip-val small{font:500 12px/1 var(--font-sans);color:var(--mudo);margin-left:5px}
+.ip-val--pede{color:var(--alerta)}
+.ip-note{font-size:11.5px;line-height:1.35;color:var(--mudo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ip-note b{color:var(--tinta);font-weight:600}
+.ip-note b.ip-pede,.ip-pede{color:var(--alerta)}
+.ip-sem{font:600 11px/16px var(--font-sans);color:var(--mudo);border:1px dashed var(--linha-forte);border-radius:4px;padding:2px 8px;white-space:nowrap}
+.ip-porque{font-size:12px;line-height:1.5;color:var(--mudo);margin:10px 0 4px}
+.ip-gr{margin-top:12px;flex:1;display:flex;align-items:flex-end}
+.ip-gr>svg,.ip-gr>.ip-hbs{width:100%}
+.ip-tudo-ok{font-size:12.5px;color:var(--mudo);margin:0 0 6px}
+.ip-pn-pe{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:9px;font-size:11px;color:var(--mudo);white-space:nowrap}
+.ip-pn-pe>span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ip-abre{color:var(--tinta);font-weight:600}
+.ip-pn:hover .ip-abre{text-decoration:underline}
+.ip-chev{display:inline-block;width:0;height:0;border:4px solid transparent;border-top:5px solid currentColor;border-bottom-width:0;margin-left:6px;vertical-align:2px}
+.ip-pn[aria-expanded=true] .ip-chev{border-top-width:0;border-bottom:5px solid currentColor}
+.ip-lg{display:inline-block;width:8px;height:8px;border-radius:2px;margin:0 4px 0 0;vertical-align:-1px}
+.ip-lg--voltou{background:color-mix(in srgb,var(--tinta) 16%,transparent)}
+.ip-lg--aberto{background:var(--alerta);margin-left:8px}
+.ip-lg--meta{width:14px;height:0;border-top:1.5px dashed var(--mudo);border-radius:0;vertical-align:3px}
+
+/* os gráficos */
+.ip-g-voltou{fill:color-mix(in srgb,var(--tinta) 16%,transparent)}
+.ip-g-aberto{fill:var(--alerta)}
+.ip-g-furo{fill:color-mix(in srgb,var(--tinta) 30%,transparent)}
+.ip-g-base{stroke:var(--linha-forte);stroke-width:1}
+.ip-g-meta{stroke:var(--mudo);stroke-width:1;stroke-dasharray:4 3}
+.ip-g-eixo{fill:var(--mudo);font:10px var(--font-sans);text-anchor:middle}
+.ip-g-val{fill:var(--tinta);font:600 11px var(--font-sans);text-anchor:middle}
+.ip-c-ok{fill:var(--ok)}
+.ip-c-alerta{fill:var(--alerta)}
+.ip-c-critico{fill:var(--critico)}
+.ip-c-neutro{fill:color-mix(in srgb,var(--tinta) 30%,transparent)}
+.ip-hbs{display:grid;gap:11px;padding-bottom:4px}
+.ip-hb{display:grid;grid-template-columns:minmax(0,150px) minmax(40px,1fr) 34px;align-items:center;gap:10px;font-size:12px;color:var(--tinta-2)}
+.ip-hb-r{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ip-hb-t,.ip-tr{height:6px;background:var(--linha);border-radius:3px;position:relative}
+.ip-hb-t i,.ip-tr i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:color-mix(in srgb,var(--tinta) 48%,transparent)}
+.ip-hb b{text-align:right;color:var(--tinta);font-weight:600;font-variant-numeric:tabular-nums}
+
+/* a gaveta: abre debaixo da fileira, na largura toda; a tabela mora num cartão */
+.ip-gav{margin:16px 0 8px}
+.ip-gav-t{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.ip-gav-t h3{font:600 14px/20px var(--font-sans);margin:0;color:var(--tinta)}
+.ip-ir{font:600 12.5px/18px var(--font-sans);color:var(--verde-texto);text-decoration:none;white-space:nowrap}
+.ip-ir:hover{text-decoration:underline}
+.ip-res{font-size:12.5px;line-height:1.55;color:var(--mudo);margin:3px 0 12px;max-width:1040px}
+.ip-res b{color:var(--tinta-2);font-weight:600}
+.ip-cartao{background:var(--superficie);border:1px solid var(--linha);border-radius:12px;overflow:hidden;min-width:0}
+.ip-cartao--estreito{max-width:760px}
+.ip-ct{font:600 12.5px/18px var(--font-sans);margin:0;padding:12px 16px 10px;border-bottom:1px solid var(--linha);color:var(--tinta)}
+.ip-cgr{padding:14px 16px 10px}
+.ip-cpe{margin:0;padding:9px 16px;font-size:11.5px;color:var(--mudo);border-top:1px solid var(--linha)}
+.ip-dois{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;align-items:start}
+table.ip-t{width:100%;border-collapse:collapse;font-size:13px;color:var(--tinta-2)}
+table.ip-t th{text-align:left;font:600 10.5px/1.4 var(--font-sans);letter-spacing:.07em;text-transform:uppercase;color:var(--mudo);padding:11px 16px;background:color-mix(in srgb,var(--tinta) 4%,transparent);border-bottom:1px solid var(--linha-forte);white-space:nowrap}
+table.ip-t td{padding:10px 16px;border-bottom:1px solid var(--linha);vertical-align:middle}
+table.ip-t tbody tr:last-child>td{border-bottom:0}
+table.ip-t tbody tr:hover>td{background:var(--superficie-2)}
+table.ip-t th.ip-d,table.ip-t td.ip-d{text-align:right;white-space:nowrap}
+.ip-cli{font-weight:600;color:var(--tinta);white-space:nowrap}
+.ip-cli a{color:var(--tinta);text-decoration:none;font-weight:600}
+.ip-cli a:hover{text-decoration:underline}
+.ip-c2{color:var(--mudo);white-space:nowrap}
+.ip-q{color:var(--tinta-2)}
+.ip-nw{white-space:nowrap}
+.ip-num{font-variant-numeric:tabular-nums;font-weight:600;color:var(--tinta)}
+.ip-de{color:var(--mudo);font-size:12px;font-weight:400}
+.ip-apagado{color:var(--mudo);opacity:.65}
+.ip-vai{text-align:right;white-space:nowrap}
+.ip-bt{display:inline-block;font:600 11.5px/1 var(--font-sans);color:var(--tinta);text-decoration:none;border:1px solid var(--linha-forte);border-radius:7px;padding:6px 10px}
+.ip-bt:hover{border-color:var(--verde)}
+.ip-ibar{display:flex;align-items:center;gap:12px}
+.ip-ibar b{min-width:30px;text-align:right}
+.ip-ibar .ip-tr{flex:1;max-width:360px}
+
+/* a tabela por cliente: os quadrados das usinas, a barra contra a meta e a linha que abre o maior impacto */
+tr.ip-cl{cursor:pointer}
+tr.ip-cl:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+tr.ip-cl.ip-aberta>td{background:var(--superficie-2)}
+.ip-seta{display:inline-block;width:0;height:0;border:4px solid transparent;border-left:6px solid var(--mudo);margin-right:6px}
+tr.ip-cl.ip-aberta .ip-seta{border:4px solid transparent;border-top:6px solid var(--tinta);border-bottom-width:0;margin-right:4px;vertical-align:1px}
+.ip-bl{width:236px;line-height:0}
+.ip-b{display:inline-block;width:9px;height:9px;margin:0 2px 2px 0;border-radius:2px;background:color-mix(in srgb,var(--tinta) 16%,transparent);cursor:default}
+.ip-b:hover{outline:1.5px solid var(--tinta);outline-offset:1px}
+.ip-b-critico{background:var(--critico)}
+.ip-b-alerta{background:var(--alerta)}
+.ip-b-ok{background:var(--ok)}
+.ip-bar{display:flex;align-items:center;gap:10px}
+.ip-trilho{position:relative;flex:1;height:6px;min-width:110px;background:color-mix(in srgb,var(--tinta) 10%,transparent);border-radius:3px}
+.ip-enche{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.ip-e-ok{background:var(--ok)}
+.ip-e-alerta{background:var(--alerta)}
+.ip-e-critico{background:var(--critico)}
+.ip-e-neutro{background:color-mix(in srgb,var(--tinta) 30%,transparent)}
+.ip-meta{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--mudo)}
+.ip-bar b{min-width:48px;text-align:right}
+table.ip-t tr.ip-det>td,table.ip-t tbody tr.ip-det:hover>td{background:var(--fundo);padding:6px 16px 14px 36px;border-bottom:1px solid var(--linha)}
+table.ip-imp{font-size:12.5px}
+table.ip-imp th{background:transparent;padding:9px 10px;border-bottom:1px solid var(--linha)}
+table.ip-imp td{padding:8px 10px}
+table.ip-imp tbody tr:hover>td{background:color-mix(in srgb,var(--tinta) 4%,transparent)}
+.ip-imp-v{font-size:12.5px;color:var(--mudo);padding:8px 0}
+#ip-dica{position:fixed;z-index:60;pointer-events:none;background:var(--barra);border:1px solid var(--linha-forte);border-radius:8px;padding:8px 11px;font-size:12px;line-height:1.5;color:var(--mudo);box-shadow:0 8px 24px var(--sombra);max-width:380px}
+#ip-dica b{display:block;color:var(--tinta);font-weight:600;font-size:12.5px}
+#ip-dica span{display:block}
+#ip-dica span.ip-l2{color:var(--tinta-2)}
+
+/* as pendências: a faixa dos Chamados, um bloco por pendência, cada um leva à tela dona */
+.ip-kpis{display:grid;grid-template-columns:repeat(var(--ip-n,3),minmax(0,1fr));background:var(--superficie);border:1px solid var(--linha);border-radius:12px;padding:12px 18px;margin:8px 0 0}
+.ip-kpi{padding:0 18px;border-left:1px solid var(--linha);min-width:0;text-decoration:none;color:inherit;display:block}
+.ip-kpi:first-child{padding-left:0;border-left:0}
+.ip-kpi:hover .ip-lbl{color:var(--tinta)}
+.ip-kpi:focus-visible{outline:2px solid var(--foco);outline-offset:4px}
+.ip-fontes{font-size:11.5px;color:var(--mudo);margin-top:22px;border-top:1px solid var(--linha);padding-top:10px;line-height:1.65}
+.ip-fontes summary{cursor:pointer;color:var(--tinta-2);font-weight:600;margin-bottom:6px}
+/* o Início de antes (as torres e a versão no ar), fechado embaixo para quem tem o Início do setor */
+.ip-nexus{margin-top:14px;border-top:1px solid var(--linha);padding-top:10px}
+.ip-nexus>summary{cursor:pointer;font:600 12px/18px var(--font-sans);color:var(--tinta-2)}
+.ip-nexus[open]>summary{margin-bottom:12px}
+
+@media (max-width:1100px){
+  .ip-fileira--a,.ip-fileira--b{grid-template-columns:1fr 1fr}
+  .ip-dois{grid-template-columns:1fr}
+  .ip-cartao{overflow-x:auto}
+}
+@media (max-width:640px){
+  .ip-fileira--a,.ip-fileira--b,.ip-kpis{grid-template-columns:1fr}
+  .ip-kpi{padding:10px 0 0;border-left:0;border-top:1px solid var(--linha);margin-top:10px}
+  .ip-kpi:first-child{padding-top:0;border-top:0;margin-top:0}
+  .ip-note{white-space:normal}
+}

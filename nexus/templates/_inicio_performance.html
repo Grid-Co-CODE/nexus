@@ -1,0 +1,193 @@
+{# O Início do setor Performance (12/12/2026, Levi: "o início vai ser baseado no setor da pessoa [...] vamos começar pela
+   performance"; "ser um geralzão [...] KPIs com gráficos, e aí a pessoa clica e vai se direcionando. Tanto expandindo a
+   informação, quanto sendo direcionado para o link certo"). O desenho é o esboço 3 que ele aprovou: seis painéis de KPI +
+   gráfico, a gaveta com a tabela em cartão e o link da tela dona, e a faixa das pendências. Os números vêm prontos de
+   `performance/inicio_vista.vista` (cada um é o da tela dona; nada se calcula aqui). Este arquivo é o bloco inteiro: a
+   página o inclui e o `inicio-performance.js` o busca de novo (`/?parte=performance`) enquanto falta leitura. #}
+{% macro serie(g, rot) -%}
+<svg viewBox="0 0 {{ g.w }} {{ g.h + 22 }}" role="img" aria-label="{{ rot }} por dia do mês">
+{%- for b in g.barras %}<g><title>{{ b.dica }}</title><rect x="{{ b.x }}" y="{{ b.yt }}" width="{{ b.l }}" height="{{ b.ht }}" rx="2" class="ip-g-voltou"/><rect x="{{ b.x }}" y="{{ b.ya }}" width="{{ b.l }}" height="{{ b.ha }}" rx="2" class="ip-g-aberto"/><text x="{{ b.cx }}" y="{{ g.h + 15 }}" class="ip-g-eixo">{{ b.dia }}</text></g>{% endfor -%}
+<line x1="0" y1="{{ g.h }}" x2="{{ g.w }}" y2="{{ g.h }}" class="ip-g-base"/></svg>
+{%- endmacro %}
+{% macro deitadas(hb) -%}
+<div class="ip-hbs">{% for b in hb %}<div class="ip-hb"><span class="ip-hb-r">{{ b.r }}</span><span class="ip-hb-t"><i style="width:{{ b.p }}%"></i></span><b>{{ b.v }}</b></div>{% endfor %}</div>
+{%- endmacro %}
+{% macro sem_leitura(rot, parte) -%}
+<div class="ip-pn ip-pn--sem"><div class="ip-lbl">{{ rot }}</div><div class="ip-linha"><span class="ip-sem">sem leitura agora</span></div>
+  <p class="ip-porque">{{ parte.motivo or "A fonte deste número não respondeu." }}</p></div>
+{%- endmacro %}
+{% macro pe(texto, abre) -%}
+<div class="ip-pn-pe"><span>{{ texto }}</span><span class="ip-abre">{{ abre }}<i class="ip-chev"></i></span></div>
+{%- endmacro %}
+{% macro mil(n) %}{{ "{:,}".format(n|int)|replace(",", ".") }}{% endmacro %}
+{% macro vazio(v) %}{% if v %}{{ v }}{% else %}<span class="ip-apagado">–</span>{% endif %}{% endmacro %}
+{% set leg %}<i class="ip-lg ip-lg--voltou"></i>voltou <i class="ip-lg ip-lg--aberto"></i>não voltou · por dia do mês{% endset %}
+<section class="ip" id="ip" data-espera="{{ 1 if v.espera else 0 }}" data-url="{{ url_for('casca.inicio', parte='performance') }}">
+{% if not v.lido %}
+<p class="ip-lendo" role="status">Lendo a Plataforma de Performance e as telas do Nexus. Os números aparecem aqui em instantes, sem recarregar a página.</p>
+{% else %}
+{% if not v.tem_plataforma %}
+<p class="aviso" role="status">{{ v.motivo or "A Plataforma de Performance não respondeu agora." }} Os números das telas dela não aparecem; os do Nexus seguem abaixo.</p>
+{% elif v.motivo %}
+<p class="ip-velho" role="status">{{ v.motivo }} Os números da plataforma são da leitura de {{ v.lido_em }}.</p>
+{% endif %}
+
+{% if v.tem_plataforma %}
+<p class="ip-parecer">
+  {%- if v.trk.ok %}Seguem parados <b>{{ mil(v.trk.total) }} tracker{{ '' if v.trk.total == 1 else 's' }}</b>, <b>{{ mil(v.trk.sem) }} sem chamado nem OS de acompanhamento</b>{% if v.str.ok %}, e <b>{{ mil(v.str.total) }} string{{ '' if v.str.total == 1 else 's' }}</b> sem corrente{% endif %}.
+  {% elif v.str.ok %}Seguem sem corrente <b>{{ mil(v.str.total) }} string{{ '' if v.str.total == 1 else 's' }}</b>.
+  {% endif -%}
+  {%- if v.res.ok %}Em {{ v.nome_mes|lower }}, <b>{{ v.res.abaixo }} de {{ v.res.com_pr }} usinas</b> estão com o PR com expurgos abaixo da meta{% if v.sus.ok %} e <b>{{ v.sus.n }}</b> {{ 'tem' if v.sus.n == 1 else 'têm' }} dado suspeito{% endif %}.{% endif -%}
+</p>
+
+<p class="ip-kp">Agora</p>
+<div class="ip-bloco"><div class="ip-fileira ip-fileira--a">
+  {% if v.trk.ok %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="trk">
+    <div class="ip-lbl">Trackers parados</div>
+    <div class="ip-linha"><span class="ip-val">{{ mil(v.trk.total) }}</span><span class="ip-note"><b{% if v.trk.sem %} class="ip-pede"{% endif %}>{{ mil(v.trk.sem) }}</b> sem chamado nem OS · {{ v.trk.usinas }} usina{{ '' if v.trk.usinas == 1 else 's' }}</span></div>
+    <div class="ip-gr">{% if v.trk.graf %}{{ serie(v.trk.graf, "Trackers parados") }}{% endif %}</div>
+    {{ pe(leg, "Ver as usinas") }}
+  </div>
+  {% else %}{{ sem_leitura("Trackers parados", v.trk) }}{% endif %}
+  {% if v.str.ok %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="str">
+    <div class="ip-lbl">Strings sem corrente</div>
+    <div class="ip-linha"><span class="ip-val">{{ mil(v.str.total) }}</span><span class="ip-note"><b>{{ mil(v.str.d3) }}</b> há {{ v.str.dias_regua }} dias ou mais · {{ v.str.usinas }} usina{{ '' if v.str.usinas == 1 else 's' }}</span></div>
+    <div class="ip-gr">{% if v.str.graf %}{{ serie(v.str.graf, "Strings sem corrente") }}{% endif %}</div>
+    {{ pe(leg, "Ver as usinas") }}
+  </div>
+  {% else %}{{ sem_leitura("Strings sem corrente", v.str) }}{% endif %}
+  {% if v.com.ok %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="com">
+    <div class="ip-lbl">Usinas sem comunicação</div>
+    <div class="ip-linha"><span class="ip-val{% if v.com.n %} ip-val--pede{% endif %}">{{ v.com.n }}</span><span class="ip-note">de <b>{{ v.com.total }}</b> no tempo real</span></div>
+    <div class="ip-gr">{% if v.com.hb %}{{ deitadas(v.com.hb) }}{% else %}<p class="ip-tudo-ok">Todas as usinas do tempo real estão comunicando.</p>{% endif %}</div>
+    {{ pe("por cliente", "Ver quais são") }}
+  </div>
+  {% else %}{{ sem_leitura("Usinas sem comunicação", v.com) }}{% endif %}
+</div>
+{% if v.trk.ok %}
+<div class="ip-gav" id="ip-gav-trk" hidden>
+  <div class="ip-gav-t"><h3>Usinas com mais trackers parados sem chamado nem OS de acompanhamento</h3><a class="ip-ir" href="{{ v.urls.sala|na_raiz }}">Abrir a Sala de controle →</a></div>
+  <p class="ip-res"><b>{{ mil(v.trk.sem) }}</b> trackers em <b>{{ v.trk.usinas_sem }}</b> usina{{ '' if v.trk.usinas_sem == 1 else 's' }} não têm chamado ligado nem OS · outros {{ mil(v.trk.outros) }} estão em usinas que já têm · no mês, {{ mil(v.trk.mes_paradas) }} paradas e {{ mil(v.trk.mes_abertas) }} não voltaram{% if not v.trk.chamados_lidos %} · os chamados não foram lidos agora: a conta sai sem eles{% endif %}{% if not v.trk.tempo_real_lido %} · o tempo real não foi lido agora: a conta sai sem as OS de acompanhamento{% endif %}</p>
+  {% if v.trk.linhas %}
+  <div class="ip-cartao"><table class="ip-t"><thead><tr><th style="width:26%">Usina</th><th style="width:15%">Cliente</th><th>Trackers parados</th><th class="ip-d" style="width:14%">O mais antigo</th><th class="ip-d" style="width:11%">Crônicos</th></tr></thead>
+    <tbody>{% for x in v.trk.linhas %}<tr><td class="ip-cli"><a href="{{ x.url|na_raiz }}">{{ x.usina }}</a></td><td class="ip-c2">{{ x.cliente }}</td><td><span class="ip-ibar"><b class="ip-num">{{ mil(x.n) }}</b><span class="ip-tr"><i style="width:{{ x.p }}%"></i></span></span></td><td class="ip-d">{{ x.dias }} dia{{ '' if x.dias == 1 else 's' }}</td><td class="ip-d">{{ vazio(x.cronicos) }}</td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">As {{ v.trk.linhas|length }} primeiras de {{ v.trk.usinas_sem }} usina{{ '' if v.trk.usinas_sem == 1 else 's' }}.{% if v.trk.fora.n %} Fora da conta: {{ mil(v.trk.fora.n) }} em planta sem usina no Registro mestre ({{ v.trk.fora.usinas|join(", ") }}).{% endif %}</p></div>
+  {% else %}<p class="ip-tudo-ok">Nenhuma usina com tracker parado sem chamado nem OS de acompanhamento.</p>{% endif %}
+</div>{% endif %}
+{% if v.str.ok %}
+<div class="ip-gav" id="ip-gav-str" hidden>
+  <div class="ip-gav-t"><h3>Usinas com mais strings sem corrente</h3><a class="ip-ir" href="{{ v.urls.sala|na_raiz }}">Abrir a Sala de controle →</a></div>
+  <p class="ip-res"><b>{{ mil(v.str.total) }}</b> strings em <b>{{ v.str.usinas }}</b> usina{{ '' if v.str.usinas == 1 else 's' }} · <b>{{ mil(v.str.d3) }}</b> há {{ v.str.dias_regua }} dias ou mais · no mês, {{ mil(v.str.mes_paradas) }} paradas e {{ mil(v.str.mes_abertas) }} não voltaram</p>
+  {% if v.str.linhas %}
+  <div class="ip-cartao"><table class="ip-t"><thead><tr><th style="width:26%">Usina</th><th style="width:15%">Cliente</th><th>Strings sem corrente</th><th class="ip-d" style="width:15%">Há {{ v.str.dias_regua }} dias ou mais</th><th class="ip-d" style="width:13%">A mais antiga</th></tr></thead>
+    <tbody>{% for x in v.str.linhas %}<tr><td class="ip-cli"><a href="{{ x.url|na_raiz }}">{{ x.usina }}</a></td><td class="ip-c2">{{ x.cliente }}</td><td><span class="ip-ibar"><b class="ip-num">{{ mil(x.n) }}</b><span class="ip-tr"><i style="width:{{ x.p }}%"></i></span></span></td><td class="ip-d">{{ vazio(x.d3) }}</td><td class="ip-d">{{ x.dias }} dia{{ '' if x.dias == 1 else 's' }}</td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">As {{ v.str.linhas|length }} primeiras de {{ v.str.usinas }} usina{{ '' if v.str.usinas == 1 else 's' }}.{% if v.str.fora.n %} Fora da conta: {{ mil(v.str.fora.n) }} em planta sem usina no Registro mestre ({{ v.str.fora.usinas|join(", ") }}).{% endif %}</p></div>
+  {% else %}<p class="ip-tudo-ok">Nenhuma string sem corrente em aberto.</p>{% endif %}
+</div>{% endif %}
+{% if v.com.ok %}
+<div class="ip-gav" id="ip-gav-com" hidden>
+  <div class="ip-gav-t"><h3>Usinas sem comunicação agora</h3><a class="ip-ir" href="{{ v.urls.sala|na_raiz }}">Abrir a Sala de controle →</a></div>
+  <p class="ip-res"><b>{{ v.com.n }}</b> de {{ v.com.total }} usinas do tempo real{% if v.com.lido %} · leitura das {{ v.com.lido }}{% endif %}</p>
+  {% if v.com.linhas %}
+  <div class="ip-cartao ip-cartao--estreito"><table class="ip-t"><thead><tr><th>Usina</th><th>Cliente</th><th class="ip-d">Última leitura</th></tr></thead>
+    <tbody>{% for x in v.com.linhas %}<tr><td class="ip-cli"><a href="{{ x.url|na_raiz }}">{{ x.usina }}</a></td><td class="ip-c2">{{ x.cliente }}</td><td class="ip-d">{% if x.ultima %}{{ x.ultima }}{% else %}<span class="ip-apagado">sem leitura</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="ip-tudo-ok">Todas as usinas do tempo real estão comunicando.</p>{% endif %}
+</div>{% endif %}
+</div>
+{% endif %}
+
+<p class="ip-kp">{% if v.tem_plataforma and v.nome_mes %}{{ v.nome_mes }}{% if v.ate %}, até {{ v.ate }}{% endif %}{% else %}No mês{% endif %}</p>
+<div class="ip-bloco"><div class="ip-fileira ip-fileira--b">
+  {% if v.tem_plataforma %}
+  {% if v.res.ok %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="cli">
+    <div class="ip-lbl">PR com expurgos abaixo da meta</div>
+    <div class="ip-linha"><span class="ip-val">{{ v.res.abaixo }}<small>de {{ v.res.com_pr }}</small></span><span class="ip-note">{% if v.res.pend %}<b>{{ v.res.pend }}</b> em cálculo · {% endif %}Geração × P50 <b>{{ v.res.at or "–" }}</b></span></div>
+    <div class="ip-gr">{% if v.res.cols %}{% set g = v.res.cols %}
+      <svg viewBox="0 0 {{ g.w }} {{ g.topo + g.h + 24 }}" role="img" aria-label="PR com expurgos por cliente, contra a meta"><line x1="0" y1="{{ g.ymeta }}" x2="{{ g.w }}" y2="{{ g.ymeta }}" class="ip-g-meta"/>
+      {%- for c in g.cols %}<g><title>{{ c.dica }}</title><rect x="{{ c.x }}" y="{{ c.y }}" width="{{ c.l }}" height="{{ c.a }}" rx="2" class="ip-c-{{ c.sinal }}"/><text x="{{ c.cx }}" y="{{ c.y - 5 }}" class="ip-g-val">{{ c.v }}</text><text x="{{ c.cx }}" y="{{ g.topo + g.h + 16 }}" class="ip-g-eixo">{{ c.nome }}</text></g>{% endfor -%}
+      <line x1="0" y1="{{ g.topo + g.h }}" x2="{{ g.w }}" y2="{{ g.topo + g.h }}" class="ip-g-base"/></svg>{% endif %}</div>
+    {% set t %}<i class="ip-lg ip-lg--meta"></i>meta · por cliente{% if v.res.cols and v.res.cols.sem_pr %} · {{ v.res.cols.sem_pr }} sem PR no mês{% endif %}{% endset %}{{ pe(t, "Ver por cliente") }}
+  </div>
+  {% else %}{{ sem_leitura("PR com expurgos abaixo da meta", v.res) }}{% endif %}
+  {% if v.sus.ok %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="sus">
+    <div class="ip-lbl">Dados suspeitos</div>
+    <div class="ip-linha"><span class="ip-val{% if v.sus.n %} ip-val--pede{% endif %}">{{ v.sus.n }}</span><span class="ip-note">usina{{ '' if v.sus.n == 1 else 's' }} · <b>{{ v.sus.sem_cos }}</b> sem explicação no COS</span></div>
+    <div class="ip-gr">{{ deitadas(v.sus.hb) }}</div>
+    {{ pe("usinas por motivo", "Ver as usinas") }}
+  </div>
+  {% else %}{{ sem_leitura("Dados suspeitos", v.sus) }}{% endif %}
+  {% endif %}
+  {% if v.fur.ok %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="fur">
+    <div class="ip-lbl">Furos de coleta</div>
+    <div class="ip-linha"><span class="ip-val">{{ v.fur.peso_txt }}</span><span class="ip-note">dos dias · <b>{{ v.fur.com_furo }}</b> de {{ v.fur.usinas }} usinas</span></div>
+    <div class="ip-gr">{{ deitadas(v.fur.hb) }}</div>
+    {{ pe("dias de usina por dado", "Ver por cliente") }}
+  </div>
+  {% else %}{{ sem_leitura("Furos de coleta", v.fur) }}{% endif %}
+</div>
+{% if v.tem_plataforma and v.res.ok %}
+<div class="ip-gav" id="ip-gav-cli" hidden>
+  <div class="ip-gav-t"><h3>Resultado do mês por cliente</h3><a class="ip-ir" href="{{ v.urls.analise|na_raiz }}">Abrir a Análise das usinas →</a></div>
+  <p class="ip-res">Pelo <b>PR com expurgos</b>, do pior para o melhor contra a meta. Cada quadrado é uma usina: passe o mouse para ver a usina e o percentual. <b>Clique na linha</b> para abrir o maior impacto do cliente.{% if v.res.pend %} O PR com expurgos de <b>{{ v.res.pend }}</b> usina{{ '' if v.res.pend == 1 else 's' }} ainda está em cálculo na plataforma: elas entram na conta quando terminar.{% endif %}</p>
+  <div class="ip-cartao"><table class="ip-t" id="ip-tcli"><thead><tr><th>Cliente</th><th class="ip-d">Usinas</th><th></th><th>PR com expurgos</th><th class="ip-d">Meta</th><th class="ip-d">Abaixo da meta</th><th class="ip-d">Expurgo (MWh)</th><th class="ip-d">Geração × P50</th></tr></thead>
+    <tbody>{% for c in v.res.clientes %}
+    <tr class="ip-cl" data-cli="{{ c.i }}" tabindex="0" aria-expanded="false"><td class="ip-cli"><span class="ip-seta"></span>{{ c.cliente }}</td><td class="ip-d ip-q">{{ c.n }}</td>
+      <td class="ip-bl">{% for q in c.quad %}<i class="ip-b ip-b-{{ q.sx }}" data-d="{{ q.dica }}"></i>{% endfor %}</td>
+      <td>{% if c.prx %}<span class="ip-bar"><span class="ip-trilho"><span class="ip-enche ip-e-{{ c.sinal }}" style="width:{{ c.enche }}%"></span><span class="ip-meta" style="left:83.3%"></span></span><b class="ip-num">{{ c.prx }}</b></span>{% else %}<span class="ip-apagado">{{ "em cálculo" if c.pend else "sem PR" }}</span>{% endif %}</td>
+      <td class="ip-d">{{ vazio(c.meta) }}</td>
+      <td class="ip-d">{% if c.com_pr %}<span class="ip-num">{{ c.abaixo }}</span> <span class="ip-de">de {{ c.com_pr }}</span>{% else %}<span class="ip-apagado">–</span>{% endif %}</td>
+      <td class="ip-d">{{ vazio(c.exp) }}</td><td class="ip-d">{% if c.at %}{{ c.at }}{% else %}<span class="ip-apagado">sem dado</span>{% endif %}</td></tr>
+    <tr class="ip-det" data-det="{{ c.i }}" hidden><td colspan="8">
+      {% if c.impacto %}
+      <table class="ip-t ip-imp"><thead><tr><th>Maior impacto</th><th class="ip-d">Abaixo do P50</th><th class="ip-d">Geração × P50</th><th class="ip-d">PR com expurgos</th><th>Maior ofensor na Análise</th></tr></thead>
+        <tbody>{% for x in c.impacto %}<tr><td class="ip-cli"><a href="{{ x.url|na_raiz }}">{{ x.u }}</a></td><td class="ip-d"><span class="ip-num">{{ x.falta }}</span></td><td class="ip-d">{{ vazio(x.at) }}</td>
+          <td class="ip-d">{% if x.prx and x.meta %}{{ x.prx }} <span class="ip-de">meta {{ x.meta }}</span>{% elif x.pend %}<span class="ip-apagado">em cálculo</span>{% else %}<span class="ip-apagado">sem PR</span>{% endif %}</td>
+          <td>{% if x.of %}<b>{{ x.of.t }}</b> <span class="ip-de">{{ x.of.mwh }} MWh{% if x.of.txt %} · {{ x.of.txt }}{% endif %}</span>{% elif x.pend %}<span class="ip-apagado">em cálculo</span>{% else %}<span class="ip-apagado">a Análise não aponta ofensor</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
+      {% else %}<div class="ip-imp-v">Nenhuma usina abaixo do P50 no mês.</div>{% endif %}
+    </td></tr>{% endfor %}</tbody></table></div>
+</div>{% endif %}
+{% if v.tem_plataforma and v.sus.ok %}
+<div class="ip-gav" id="ip-gav-sus" hidden>
+  <div class="ip-gav-t"><h3>Dados suspeitos para investigar</h3><a class="ip-ir" href="{{ v.urls.validacao|na_raiz }}">Abrir a Validação de dados →</a></div>
+  <p class="ip-res">Régua: <b>PR acima de {{ v.sus.regua_txt.pr }}%</b>, <b>geração acima de {{ v.sus.regua_txt.alto }}% da meta</b> ou <b>geração abaixo de {{ v.sus.regua_txt.baixo }}% da meta</b> (a meta de geração é o P50 do mês). Primeiro as {{ v.sus.sem_cos }} que o COS não explica.</p>
+  {% if v.sus.linhas %}
+  <div class="ip-cartao"><table class="ip-t"><thead><tr><th>Usina</th><th>Cliente</th><th>Por que é suspeito</th><th class="ip-d">PR</th><th class="ip-d">Meta de PR</th><th class="ip-d">Geração × P50</th><th>O que já se sabe</th><th></th></tr></thead>
+    <tbody>{% for x in v.sus.linhas %}<tr><td class="ip-cli"><a href="{{ x.url|na_raiz }}">{{ x.u }}</a></td><td class="ip-c2">{{ x.c }}</td><td>{{ x.motivos }}</td><td class="ip-d">{{ vazio(x.pr) }}</td><td class="ip-d">{{ vazio(x.meta) }}</td><td class="ip-d">{{ vazio(x.at) }}</td>
+      <td class="ip-nw">{% if x.sabe %}{{ x.sabe }}{% elif x.pend %}<span class="ip-apagado">em cálculo</span>{% else %}<span class="ip-pede">nada registrado no COS</span>{% endif %}</td>
+      <td class="ip-vai"><a class="ip-bt" href="{{ x.url|na_raiz }}">Investigar</a></td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">As {{ v.sus.linhas|length }} primeiras de {{ v.sus.n }} usina{{ '' if v.sus.n == 1 else 's' }}.</p></div>
+  {% else %}<p class="ip-tudo-ok">Nenhuma usina fora da régua no mês.</p>{% endif %}
+</div>{% endif %}
+{% if v.fur.ok %}
+<div class="ip-gav" id="ip-gav-fur" hidden>
+  <div class="ip-gav-t"><h3>Furos de coleta em {{ v.fur.nome_mes }}</h3><a class="ip-ir" href="{{ v.urls.furos|na_raiz }}">Abrir Validação de dados › Furos de coleta →</a></div>
+  <p class="ip-res">De 01 a {{ v.fur.ate }}: <b>{{ v.fur.com_furo }} de {{ v.fur.usinas }} usinas</b> com algum dia com furo pendente, <b>{{ v.fur.dias_txt }}</b> dias de usina; em <b>{{ v.fur.toda_txt }}</b> a usina inteira ficou sem dado de geração e <b>{{ v.fur.todos_os_dias }}</b> usina{{ '' if v.fur.todos_os_dias == 1 else 's' }} {{ 'tem' if v.fur.todos_os_dias == 1 else 'têm' }} furo em todos os dias. Já saem da conta o que a parada do COS, o caso de ETM e a validação da equipe explicam.{% if v.fur.aviso %} Nesta leitura, {{ v.fur.aviso }}.{% endif %}</p>
+  <div class="ip-dois">
+    <div class="ip-cartao"><h4 class="ip-ct">Peso do furo por cliente</h4><div class="ip-cgr">{% if v.fur.cols %}{% set g = v.fur.cols %}
+      <svg viewBox="0 0 {{ g.w }} {{ g.h + 40 }}" role="img" aria-label="Peso do furo por cliente">
+      {%- for c in g.cols %}<g><title>{{ c.dica }}</title><rect x="{{ c.x }}" y="{{ c.y }}" width="{{ c.l }}" height="{{ c.a }}" rx="2" class="ip-g-furo"/><text x="{{ c.cx }}" y="{{ c.y - 5 }}" class="ip-g-val">{{ c.v }}</text><text x="{{ c.cx }}" y="{{ g.h + 28 }}" class="ip-g-eixo">{{ c.nome }}</text></g>{% endfor -%}
+      <line x1="0" y1="{{ g.h + 14 }}" x2="{{ g.w }}" y2="{{ g.h + 14 }}" class="ip-g-base"/></svg>{% else %}<p class="ip-tudo-ok">Nenhum cliente com furo pendente no mês.</p>{% endif %}</div></div>
+    <div class="ip-cartao"><h4 class="ip-ct">O que está faltando</h4><table class="ip-t"><thead><tr><th>Dado</th><th class="ip-d">Usinas</th><th class="ip-d">Dias de usina</th></tr></thead>
+      <tbody>{% for t in v.fur.tipos %}<tr><td class="ip-cli">{{ t.nome }}</td><td class="ip-d"><span class="ip-num">{{ t.usinas }}</span></td><td class="ip-d">{{ t.dias_txt }}</td></tr>{% endfor %}</tbody></table></div>
+  </div>
+</div>{% endif %}
+</div>
+
+<p class="ip-kp">Pendências</p>
+<div class="ip-kpis" style="--ip-n:{{ v.pend|length }}">{% for k in v.pend %}
+  <a class="ip-kpi" href="{{ k.url|na_raiz }}"><div class="ip-lbl">{{ k.rot }}</div><div class="ip-linha">{% if k.val is not none %}<span class="ip-val{% if k.pede %} ip-val--pede{% endif %}">{{ k.val }}</span>{% else %}<span class="ip-sem">sem leitura</span>{% endif %}<span class="ip-note">{{ k.nota }}</span></div></a>{% endfor %}
+</div>
+
+<details class="ip-fontes"><summary>De onde vêm os números</summary>
+  {% if v.tem_plataforma %}Plataforma de Performance, lida em {{ v.lido_em }}: Análise das usinas (Gerencial das {{ v.frescor.analise or "?" }}{% if v.expurgo.calculado_em %}; PR com expurgos calculado em {{ v.expurgo.calculado_em[8:10] }}/{{ v.expurgo.calculado_em[5:7] }} às {{ v.expurgo.calculado_em[11:16] }}{% endif %}{% if v.expurgo.erros %}; {{ v.expurgo.erros }} usina{{ '' if v.expurgo.erros == 1 else 's' }} sem o diagnóstico{% endif %}) · Ocorrências{% if v.frescor.falhas %} (pacote do mês gerado em {{ v.frescor.falhas[8:10] }}/{{ v.frescor.falhas[5:7] }} às {{ v.frescor.falhas[11:16] }}){% endif %} · tempo real{% if v.frescor.tempo_real %} (das {{ v.frescor.tempo_real }}){% endif %} · chamados de tracker.<br>{% endif %}
+  Nexus: furos de coleta{% if v.fur.ok and v.fur.feito_em %} (conta de {{ v.fur.feito_em }}){% endif %}, casos de ETM e demandas do setor.<br>
+  Trackers e strings: o que parou e não voltou, pelo pacote de Ocorrências do mês. O PR do cliente é a média ponderada das usinas com PR. Dado suspeito: a geração é comparada com o P50 do mês.
+</details>
+{% endif %}
+</section>

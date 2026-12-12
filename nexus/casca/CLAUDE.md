@@ -3,6 +3,36 @@
 O que envolve todas as torres: o layout, o portão de login, quem é administrador e o que cada setor vê (a tela
 Base → Acessos), o tema (escuro ou claro) e o `/saude`. A cadeira saiu em 12/10/2026: os setores a substituíram.
 
+## Início por setor (12/12/2026): Performance primeiro
+
+Levi, 12/12/2026: "o início vai ser baseado no setor da pessoa [...] vamos começar pela performance"; "ser um geralzão
+[...] KPIs com gráficos, e aí a pessoa clica e vai se direcionando. Tanto expandindo a informação, quanto sendo
+direcionado para o link certo"; aprovado o esboço: "pode implementar para o time de performance, inclusive os
+administradores". O esboço da Segurança está feito e espera ele ver (nada no ar).
+
+- **Quem vê**: o setor Performance (`setor_ids.PERFORMANCE`) e todo administrador. Nunca o cliente nem o Modo cliente.
+  Os outros setores seguem no Início de antes até o deles existir. `casca._inicio_performance` decide e nunca derruba a
+  página (qualquer erro vira o Início de antes, com o erro no log).
+- **O que entra**: `templates/_inicio_performance.html` (o bloco inteiro, com `static/inicio-performance.css` e `.js`)
+  na frente; o Início de antes (o texto, os números das telas, a versão no ar e as torres) continua na página, dentro de
+  um `<details class="ip-nexus">` fechado, embaixo. Os testes antigos do Início seguem valendo sobre ele.
+- **De onde vêm os números**: `performance/inicio.py` (a cópia) e `performance/inicio_vista.py` (o que o template
+  desenha); regras e fontes na seção "Início do setor Performance" do `nexus/performance/CLAUDE.md`. A casca não calcula
+  nada.
+- **A página nunca espera**: lê a cópia guardada. Sem cópia (o Nexus acabou de subir) abre dizendo que está lendo, e o
+  script busca só o bloco em `/?parte=performance` de 8 em 8 s (no máximo 10 minutos, parado com a aba escondida)
+  enquanto `data-espera="1"`: a 1ª leitura, o PR com expurgos em cálculo na plataforma, a conta dos furos rodando. A
+  resposta do bloco leva `X-Nexus-Parte: inicio-performance`, e o script só troca o bloco com ela (a sessão vencida
+  devolve a página de entrada, que não pode entrar no bloco). O que estava aberto volta aberto depois da troca.
+- **`/?parte=` e não uma rota nova**: no servidor o Caddy só manda ao Nexus a raiz exata e os caminhos do Nexus (o mesmo
+  motivo do `/?aba=`); quem não vê o bloco recebe 404.
+- **Desenho (regras do Levi que valem aqui)**: o parecer e os números na frente, o detalhe no clique, e o link da tela
+  dona em cada gaveta; KPI no tamanho dos Chamados (24 px); número neutro, a cor só no que pede ação (nas pendências, só a
+  demanda vencida); tabela em cartão; sem emoji e sem movimento. Tudo com o prefixo `ip-` e os tokens do `nexus.css`
+  (vale no tema escuro e no claro).
+- **Como provar**: `python -m pytest tests/test_inicio_performance_12_12.py tests/test_casca_inicio.py -q`. No ar: entrar
+  como alguém da Performance, abrir o Início e conferir cada painel contra a tela que ele abre.
+
 ## Os arquivos
 
 | Arquivo | O que faz |
@@ -11,7 +41,7 @@ Base → Acessos), o tema (escuro ou claro) e o `/saude`. A cadeira saiu em 12/1
 | `nexus/prefixo.py` | o caminho em que o Nexus é servido (`NEXUS_PREFIXO`): o middleware, `na_raiz`/`sem_raiz` e o cookie no caminho certo |
 | `nexus/templates/_raiz_js.html` | `window.NEXUS_RAIZ` e `nexusRota()` para o JavaScript, no `<head>` de base, entrar, vídeo wall e card da OS |
 | `nexus/config.py` | `OBRIGATORIAS` (sem elas o app não sobe e diz qual falta) e `OPCIONAIS` |
-| `nexus/casca/__init__.py` | `/` (Início, só com as torres do setor, e o cartão "Versão no ar"), `/tema` (troca sem JavaScript), `/saude` (`{"commit", "ok"}` e, com um commit esperando a vez de subir, `"espera"`) e o contexto dos templates (menu pelo setor, `setor`, `tema`) |
+| `nexus/casca/__init__.py` | `/` (Início: para o setor Performance e os administradores, os painéis do setor na frente, seção "Início por setor"; para os demais, só as torres do setor e o cartão "Versão no ar"), `/tema` (troca sem JavaScript), `/saude` (`{"commit", "ok"}` e, com um commit esperando a vez de subir, `"espera"`) e o contexto dos templates (menu pelo setor, `setor`, `tema`) |
 | `nexus/casca/versao.py` + `templates/atualizacoes.html` | o cartão "Versão no ar" do Início (a hora do commit, o commit, desde quando está no ar e o commit que espera a vez de subir) e a aba Atualizações (`/?aba=atualizacoes`, só novidade, correção e desempenho, um mês por vez, por dia, com os cartões de commits por pessoa ao lado); seção "Versão no ar e Atualizações" abaixo |
 | `nexus/casca/sugestoes.py` + `templates/sugestoes.html` | a aba Sugestões (`/?aba=sugestoes`): o formulário de todos e a lista do administrador, o livro `nexus_sugestoes` e os anexos no disco; seção "Sugestões no Início" abaixo |
 | `nexus/casca/relatos_app.py` | os relatos do App de Campo nas Sugestões recebidas: lê e responde pelo servidor do App (o App é a fonte; nada no banco); seção "Relatos do App de Campo nas Sugestões" abaixo |

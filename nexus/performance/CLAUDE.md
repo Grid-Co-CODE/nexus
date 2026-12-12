@@ -194,6 +194,51 @@ navegador fala com cada sistema.
   - sem a chave: só o Tempo real fica verde no menu; o técnico lê "ainda não ligada" sem o nome da variável e o Tempo
     real dele é a ponte sem a faixa; o admin vê o que falta.
 
+## Início do setor Performance (12/12/2026): `inicio.py` e `inicio_vista.py`
+
+O que a pessoa da Performance vê ao abrir o Nexus (quem vê e como a página se comporta: seção "Início por setor" do
+`nexus/casca/CLAUDE.md`). Aqui mora o dado. **O Início não calcula nada de novo: cada número é o da tela dona, e o painel
+leva a ela.**
+
+| Painel | Fonte | Tela dona (o link) |
+|---|---|---|
+| Trackers parados (sem chamado nem OS) | plataforma, `trackers` | Sala de controle (na usina, aba Trackers) |
+| Strings sem corrente | plataforma, `strings` | Sala de controle (na usina, aba Strings) |
+| Usinas sem comunicação | plataforma, `comunicacao` (o tempo real) | Sala de controle |
+| PR com expurgos abaixo da meta, por cliente | plataforma, `resultado` | Análise das usinas (na usina e no mês) |
+| Dados suspeitos | plataforma, `suspeitos` | Validação de dados; "Investigar" abre a Análise da usina |
+| Furos de coleta | Nexus: a conta guardada dos furos + `coletas/furos_resumo.py` | Validação de dados › Furos de coleta |
+| Chamados de tracker há mais de 30 dias | plataforma, `chamados_trk` | Sala de controle |
+| Casos de ETM esperando o analista | Nexus: `etm/retrato.retrato()` | Validação de dados › ETMs |
+| Demandas para a Performance | Nexus: `comando/demandas.contas_do_setor` | Caixa de entrada, aba "Do meu setor" (`?dem=setor`) |
+
+- **A plataforma num pedido só**: `GET /api/inicio/performance` pela ponte (`ponte.enviar`), com a chave de leitura. A
+  conta e as regras dela (o PR com expurgos, a planta sem cadastro fora da conta, a régua do dado suspeito) moram na
+  plataforma: `plataforma/inicio_performance.py` e a seção "Início do Nexus para a Performance" do `plataforma/CLAUDE.md`.
+  Mudou o formato lá, muda o `inicio_vista.py` aqui no mesmo trabalho.
+- **A cópia (`inicio.copia`)**: em memória, 60 s (a plataforma guarda a resposta dela por 60 s); vencida, relê por trás,
+  numa thread só, a plataforma e as três partes do Nexus. A leitura que falha não apaga a boa de antes: os números ficam
+  com a hora deles e o motivo aparece. Nos testes nada é lido sozinho (nem rede, nem banco): o teste chama
+  `inicio.atualizar` com o leitor e as fontes dele.
+- **Cada parte diz o que não veio**: `ok: false` + `motivo` vira "sem leitura agora" no painel ou na pendência. Nada vira
+  zero por falta de leitura (sem dado não se inventa).
+- **Casos de ETM "esperando o analista" = sugerido + aberto + a conferir** (`ESPERAM_O_ANALISTA`, pelo `fluxo.QUEM_AGE`:
+  o analista confirma ou descarta, assume, e confere as OS concluídas). O "tratando" espera o campo e não entra. Leitura
+  minha do fluxo; a nota do bloco mostra as três parcelas.
+- **Demandas**: as PARA o setor Performance, pelos campos em claro da cópia (nada é decifrado): abertas, vencem até
+  amanhã e vencidas, pelas mesmas contas da faixa de filtros da aba (`demandas._passa`).
+- **Furos de coleta**: `coletas/furos_resumo.py` é a CÓPIA em Python do miolo da regra da tela (`static/coletas-furos.js`,
+  `calc`), com as opções padrão dela: a parada do COS e o caso de ETM explicam, a validação da equipe tira o dia, os dias
+  com todos os inversores em furo viram a "UFV toda". Mudou a regra na tela, muda lá no mesmo trabalho. O Início usa a
+  conta GUARDADA (`Servico.guardado`, que não dispara a recontagem: ela lê muitas abas do banco); só pede a conta
+  (`resultado`) quando não há nenhuma ou a guardada é de outro dia. O peso é dias de usina com furo pendente ÷ dias
+  verificados; por cliente, o BD_Thopen conta como o cliente Thopen.
+- **Os links já na usina**: `inicio_vista.na_moldura` monta o `?p=` da moldura com o nome da usina codificado por dentro
+  (o `porta.destino_permitido` não aceita espaço); o teste confere que a moldura aceita cada destino.
+- **Ficou de fora**: "usinas do tempo real sem de-para" (estava no esboço com o número da auditoria de 10/12): não há
+  fonte viva para ele, e número parado não entra.
+- **Como provar**: `python -m pytest tests/test_inicio_performance_12_12.py -q`.
+
 ## Ponte para a Plataforma de Performance (04/10/2026): hoje só a leitura do servidor
 
 A ponte nasceu para mostrar o Tempo real dentro do Nexus (Levi: "tudo da plataforma, só leitura"); desde a porta única

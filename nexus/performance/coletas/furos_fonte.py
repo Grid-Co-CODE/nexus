@@ -243,6 +243,12 @@ class Servico:
             th.join()
         return self._res, self._rodando
 
+    def guardado(self):
+        """O último resultado (ou None) e se há conta rodando, SEM disparar a conta. Para quem só resume (o Início da
+        Performance, 12/12/2026): a recontagem lê muitas abas do banco e é a tela dos furos que a pede; o Início só a
+        pede (pelo `resultado`) quando não há conta nenhuma ou a guardada é de outro dia."""
+        return self._res, self._rodando
+
     def refazer(self):
         """Na importação: a conta de novo agora (as congeladas mudaram)."""
         with self._trava:

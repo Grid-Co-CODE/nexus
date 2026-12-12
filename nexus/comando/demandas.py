@@ -234,6 +234,28 @@ def copia() -> dict | None:
     return g
 
 
+def contas_do_setor(setor_id: int, hoje: date | None = None) -> dict | None:
+    """Quantas demandas PARA o setor estão abertas, vencem até amanhã e estão vencidas, pela cópia e só pelos campos em
+    claro (nada é decifrado): o número do Início do setor (Performance, 12/12/2026, Levi: "demandas para performance ali
+    na caixa de entrada"). As contas são as da faixa de filtros da aba "Do meu setor" (`_passa`). None sem a cópia (o
+    Nexus acabou de subir): quem chama diz que ainda está lendo, não mostra zero."""
+    lido = copia()
+    if not lido:
+        return None
+    hoje = hoje or datetime.now(_BRT).date()
+    eventos: dict[str, list[dict]] = {}
+    for e in lido["eventos"]:
+        eventos.setdefault(_txt(e.get("demanda_id")), []).append(e)
+    lst = []
+    for l in lido["demandas"]:
+        did = _txt(l.get("demanda_id"))
+        if not ID_DEMANDA.fullmatch(did) or _int(l.get("para_setor_id")) != int(setor_id):
+            continue
+        lst.append({"estado": R.estado(l, passos_validos(l, eventos.get(did, [])), _int(l.get("prazo_dias_uteis")) or 0,
+                                       hoje)})
+    return {k: sum(1 for d in lst if _passa(d, k)) for k in ("abertas", "vencem", "vencidas")}
+
+
 def avisos_do_sino(meu_hmac: str, meu_setor: int | None, hoje: date | None = None) -> list[dict]:
     """Os avisos do sininho (demandas_regras.avisos) pela cópia: a situação de cada demanda sai dos ids e dos passos, em
     claro; só as que viram aviso são decifradas (o título e quem pediu)."""

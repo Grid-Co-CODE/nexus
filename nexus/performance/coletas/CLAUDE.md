@@ -21,6 +21,7 @@ qualquer gravação direta na subida seguinte. O .exe segue de reserva até esta
 | `servico.py` | uma `Sessao` do Conversor por navegador (a pasta temporária dela, os envios em lotes, o reconhecimento em fundo, o BD em Excel solto junto, o separar formato novo) e a leitura do relatório de furos |
 | `nexus/torres/performance/coletas_tela.py` | as rotas: a casca (`/coletas`), a página do Conversor (`/coletas/app`), `/coletas/api/<método>` (a lista `METODOS`), `/coletas/arquivo`, `/coletas/planilha/<i>`, `/coletas/furos` |
 | `furos_r01.py` | o motor dos furos de coleta: a regra do R01 da analista (estados, d-1, Ultragaz, COS, cruzamento de 6 h), sem ler arquivo nenhum |
+| `furos_resumo.py` | o resumo do mês para o Início da Performance (12/12/2026): a CÓPIA em Python do miolo do `calc` da tela (o que é furo pendente), só para contar por cliente e por dado; mudou a regra na tela, muda aqui (`nexus/performance/CLAUDE.md`, "Início do setor Performance") |
 | `furos_fonte.py` | de onde o motor tira cada dado no servidor (BDs do banco, paradas do COS, outubro congelado) e a conta em segundo plano |
 | `furos_conf.py` | as validações de todos (`confirmacoes_furos.json`) e as paradas congeladas do HTML R01, em `<NEXUS_DADOS>/coletas/furos/` |
 | `nexus/torres/performance/furos_tela.py` | as rotas da aba Furos de coleta: `/coletas/furos-de-coleta` (a tela), `/coletas/furos/r01` (a conta), `.../conf` (ler e gravar validação), `.../importar` |

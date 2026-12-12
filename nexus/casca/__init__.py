@@ -72,6 +72,16 @@ def inicio():
     if aba == "atualizacoes":
         return _atualizacoes()
     app = current_app._get_current_object()
+    perf = _inicio_performance(app)
+    if request.args.get("parte") == "performance":
+        # só o bloco do setor, para o `inicio-performance.js` trocar na página enquanto falta leitura. A marca no
+        # cabeçalho é o que o script confere: a sessão vencida devolve a página de entrada, que não pode entrar no bloco
+        if perf is None:
+            abort(404)
+        resp = app.make_response(render_template("_inicio_performance.html", v=perf))
+        resp.headers["X-Nexus-Parte"] = "inicio-performance"
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
     torres = _torres_da_pessoa()
     liberadas = setor_telas.liberadas_do_menu()
     prontas = _telas_prontas(app)
@@ -90,7 +100,28 @@ def inicio():
                            # (casca/versao.py, 13/10/2026). Os pedidos presos saíram do cartão a pedido do Levi
                            # ("tire ... preso em 24hrs"): seguem no log, pelo casca/presos.py
                            versao=versao.cartao(app), aba="inicio", sug_abertas=_sugestoes_abertas(), painel_url=_painel_do_responsavel(),
-                           insights=_insights_do_supervisor())
+                           insights=_insights_do_supervisor(), perf=perf)
+
+
+def _inicio_performance(app) -> dict | None:
+    """O Início do setor Performance (Levi, 12/12/2026: "o início vai ser baseado no setor da pessoa [...] vamos começar
+    pela performance"; "pode implementar para o time de performance, inclusive os administradores"): o que o bloco
+    desenha (`performance/inicio_vista.vista`), pela cópia guardada (`performance/inicio.copia`, que nunca espera a
+    plataforma nem o banco). None para quem não é do setor nem administrador, para o cliente e para o Modo cliente: o
+    Início deles segue o de antes. Nunca derruba o Início."""
+    try:
+        if session.get("via") == "cliente" or setor_telas.em_modo_cliente():
+            return None
+        from ..cadastro import setor_ids as SID
+        setor = setor_telas.acesso().get("setor") or {}
+        if not (session.get("admin") or str(setor.get("id")) == str(SID.PERFORMANCE)):
+            return None
+        from ..performance import inicio as IP          # adiado: casca -> performance -> torres seria circular
+        from ..performance import inicio_vista as IV
+        return IV.vista(IP.copia(app))
+    except Exception:       # noqa: BLE001 — o Início não quebra por causa do bloco do setor
+        current_app.logger.exception("Início: o bloco do setor Performance")
+        return None
 
 
 def _insights_do_supervisor() -> dict | None:
