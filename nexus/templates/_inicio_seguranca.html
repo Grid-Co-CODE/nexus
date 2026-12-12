@@ -1,0 +1,165 @@
+{# O Início do setor Segurança (12/12/2026, Levi: "já começa a montar o de chamados e o de segurança [...] eu quero que
+   siga esse mesmo padrão visual"; "Faz o esboço. Monta tudo, deixa pronto. E aí, se eu quiser mudar alguma coisa, eu
+   mudo."). O desenho é o do Início da Performance: seis painéis de KPI + gráfico, a gaveta com a tabela em cartão e o
+   link da tela dona, e a faixa das pendências. Os números vêm prontos de `inicio/seguranca_vista.vista` (cada um é o da
+   tela dona; nada se calcula aqui). Este arquivo é o bloco inteiro: a página o inclui e o `inicio-setor.js` o busca de
+   novo (`/?parte=seguranca`) enquanto falta a 1ª leitura. Nome de pessoa não entra: só usina e cliente. #}
+{% from "_inicio_macros.html" import serie, deitadas, sem_leitura, pe, mil, vazio %}
+{# colunas por categoria na escala da maior (`seguranca_vista.colunas`): o kit comum ainda não tem esta #}
+{% macro colunas(g, rot) -%}
+<svg viewBox="0 0 {{ g.w }} {{ g.topo + g.h + 24 }}" role="img" aria-label="{{ rot }}">
+{%- for c in g.cols %}<g><title>{{ c.dica }}</title><rect x="{{ c.x }}" y="{{ c.y }}" width="{{ c.l }}" height="{{ c.a }}" rx="2" class="ip-c-{{ c.sinal }}"/><text x="{{ c.cx }}" y="{{ c.y - 5 }}" class="ip-g-val">{{ c.v }}</text><text x="{{ c.cx }}" y="{{ g.topo + g.h + 16 }}" class="ip-g-eixo">{{ c.nome }}</text></g>{% endfor -%}
+<line x1="0" y1="{{ g.topo + g.h }}" x2="{{ g.w }}" y2="{{ g.topo + g.h }}" class="ip-g-base"/></svg>
+{%- endmacro %}
+{% macro s(n) %}{{ '' if n == 1 else 's' }}{% endmacro %}
+<section class="ip" id="ip" data-espera="{{ 1 if v.espera else 0 }}" data-url="{{ url_for('casca.inicio', parte='seguranca') }}">
+{% if not v.lido %}
+<p class="ip-lendo" role="status">Lendo as telas da Segurança (APR e PT, Extintores, EPI e EPC e a Mesa). Os números aparecem aqui em instantes, sem recarregar a página.</p>
+{% else %}
+{% if v.atrasos %}
+<p class="ip-velho" role="status">A leitura de agora {{ v.atrasos|join(" e ") }} falhou. Os números dessa parte são os da leitura anterior.</p>
+{% endif %}
+
+<p class="ip-parecer">
+  {%- if v.pts.ok %}Esperam o De acordo <b>{{ mil(v.pts.n) }} PT{{ s(v.pts.n) }}</b>{% if v.pts.d7 %}, <b>{{ mil(v.pts.d7) }} há mais de 7 dias</b>{% endif %}. {% endif -%}
+  {%- if v.ext.ok %}Há <b>{{ mil(v.ext.n) }} extintor{{ '' if v.ext.n == 1 else 'es' }} vencido{{ s(v.ext.n) }}</b> em {{ v.ext.usinas }} usina{{ s(v.ext.usinas) }}{% if v.luv.ok %} e <b>{{ v.luv.n }} usina{{ s(v.luv.n) }} sem luvas isolantes</b>{% endif %}{% if v.ven.ok %}; outro{{ s(v.ven.n) }} <b>{{ mil(v.ven.n) }} extintor{{ '' if v.ven.n == 1 else 'es' }}</b> vence{{ '' if v.ven.n == 1 else 'm' }} em até 30 dias{% endif %}.
+  {%- elif v.luv.ok %}Há <b>{{ v.luv.n }} usina{{ s(v.luv.n) }} sem luvas isolantes</b>.{% endif -%}
+</p>
+
+<p class="ip-kp">Agora</p>
+<div class="ip-bloco"><div class="ip-fileira ip-fileira--a">
+  {% if v.pts.ok %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="pts">
+    <div class="ip-lbl">PTs esperando o De acordo</div>
+    <div class="ip-linha"><span class="ip-val">{{ mil(v.pts.n) }}</span><span class="ip-note">em <b>{{ v.pts.usinas }}</b> usina{{ s(v.pts.usinas) }} · <b>{{ mil(v.pts.d7) }}</b> há mais de 7 dias</span></div>
+    <div class="ip-gr">{% if v.pts.graf %}{{ serie(v.pts.graf, "PTs pedidas e as que ainda esperam") }}{% else %}<p class="ip-tudo-ok">Nenhuma PT pedida nos últimos {{ v.dias_serie }} dias.</p>{% endif %}</div>
+    {% set t %}<i class="ip-lg ip-lg--voltou"></i>pedidas <i class="ip-lg ip-lg--aberto"></i>ainda esperam · últimos {{ v.dias_serie }} dias{% endset %}{{ pe(t, "Ver as usinas") }}
+  </div>
+  {% else %}{{ sem_leitura("PTs esperando o De acordo", v.pts) }}{% endif %}
+  {% if v.ext.ok %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="ext">
+    <div class="ip-lbl">Extintores vencidos</div>
+    <div class="ip-linha"><span class="ip-val{% if v.ext.n %} ip-val--pede{% endif %}">{{ mil(v.ext.n) }}</span><span class="ip-note">em <b>{{ v.ext.usinas }}</b> usina{{ s(v.ext.usinas) }} · de <b>{{ mil(v.ext.total) }}</b> extintor{{ '' if v.ext.total == 1 else 'es' }}</span></div>
+    <div class="ip-gr">{% if v.ext.graf %}{{ serie(v.ext.graf, "Extintores vencidos") }}{% else %}<p class="ip-tudo-ok">{{ v.ext.sem_serie or "Sem vencidos por dia para mostrar." }}</p>{% endif %}</div>
+    {{ pe("vencidos por dia, pela foto diária das 06:00", "Ver as usinas") }}
+  </div>
+  {% else %}{{ sem_leitura("Extintores vencidos", v.ext) }}{% endif %}
+  {% if v.luv.ok %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="luv">
+    <div class="ip-lbl">Usinas sem luvas isolantes</div>
+    <div class="ip-linha"><span class="ip-val{% if v.luv.n %} ip-val--pede{% endif %}">{{ v.luv.n }}</span><span class="ip-note">de <b>{{ v.luv.usinas }}</b> · a última ronda disse Não</span></div>
+    <div class="ip-gr">{{ deitadas(v.luv.hb) }}</div>
+    {{ pe("pela última ronda diária", "Ver as usinas") }}
+  </div>
+  {% else %}{{ sem_leitura("Usinas sem luvas isolantes", v.luv) }}{% endif %}
+</div>
+{% if v.pts.ok %}
+<div class="ip-gav" id="ip-gav-pts" hidden>
+  <div class="ip-gav-t"><h3>PTs esperando o De acordo</h3><a class="ip-ir" href="{{ v.urls.apr_pt|na_raiz }}">Abrir APR e PT →</a></div>
+  <p class="ip-res"><b>{{ mil(v.pts.n) }} PT{{ s(v.pts.n) }}</b> em {{ v.pts.usinas }} usina{{ s(v.pts.usinas) }}{% if v.pts.lido %}, na leitura das {{ v.pts.lido }}{% endif %}. <b>{{ mil(v.pts.d1) }}</b> espera{{ '' if v.pts.d1 == 1 else 'm' }} há mais de um dia e <b>{{ mil(v.pts.d7) }}</b> há mais de 7{% if v.pts.mais_antiga %}; a mais antiga, há {{ v.pts.mais_antiga }}{% endif %}. <b>{{ mil(v.pts.com_nao) }}</b> {{ 'tem' if v.pts.com_nao == 1 else 'têm' }} resposta NÃO na APR. Pela régua da Mesa (mais de {{ v.pts.regua_h }} h de espera), <b>{{ mil(v.pts.paradas) }}</b> {{ 'está parada' if v.pts.paradas == 1 else 'estão paradas' }}.</p>
+  {% if v.pts.linhas %}
+  <div class="ip-dois ip-dois--pts">
+    <div class="ip-cartao"><table class="ip-t"><thead><tr><th>Usina</th><th>Cliente</th><th>Esperando</th><th class="ip-d">A mais antiga</th><th class="ip-d">NÃO na APR</th></tr></thead>
+      <tbody>{% for x in v.pts.linhas %}<tr><td class="ip-cli"><a href="{{ x.url|na_raiz }}">{{ x.usina }}</a></td><td class="ip-c2">{{ x.cliente }}</td><td><span class="ip-ibar"><b class="ip-num">{{ mil(x.n) }}</b><span class="ip-tr"><i style="width:{{ x.p }}%"></i></span></span></td><td class="ip-d">{{ x.velha }}</td><td class="ip-d">{{ vazio(x.nao) }}</td></tr>{% endfor %}</tbody></table>
+      <p class="ip-cpe">As {{ v.pts.linhas|length }} primeiras de {{ v.pts.usinas }} usina{{ s(v.pts.usinas) }}.{% if v.pts.sem_usina %} {{ mil(v.pts.sem_usina) }} PT{{ s(v.pts.sem_usina) }} {{ 'vem' if v.pts.sem_usina == 1 else 'vêm' }} de local do App ainda sem usina do cadastro.{% endif %}</p></div>
+    <div class="ip-cartao"><h4 class="ip-ct">Há quanto tempo esperam</h4><div class="ip-cgr">{{ deitadas(v.pts.faixas) }}</div>
+      {% if v.pts.mediana %}<p class="ip-cpe">As PTs já decididas esperaram {{ v.pts.mediana }} (a mediana da APR e PT).</p>{% endif %}</div>
+  </div>
+  {% else %}<p class="ip-tudo-ok">Nenhuma PT esperando o De acordo.</p>{% endif %}
+</div>{% endif %}
+{% if v.ext.ok %}
+<div class="ip-gav" id="ip-gav-ext" hidden>
+  <div class="ip-gav-t"><h3>Extintores vencidos por usina</h3><a class="ip-ir" href="{{ v.urls.atrasados|na_raiz }}">Abrir Extintores › Atrasados →</a></div>
+  <p class="ip-res"><b>{{ mil(v.ext.n) }} extintor{{ '' if v.ext.n == 1 else 'es' }}</b> com a recarga ou o teste hidrostático vencido, em {{ v.ext.usinas }} usina{{ s(v.ext.usinas) }}. Outro{{ s(v.ext.perto) }} <b>{{ mil(v.ext.perto) }}</b> vence{{ '' if v.ext.perto == 1 else 'm' }} em até 30 dias e <b>{{ mil(v.ext.sem_validade) }}</b> {{ 'está' if v.ext.sem_validade == 1 else 'estão' }} sem data na etiqueta.{% if v.ext.aviso %} <span class="ip-pede">Atenção: {{ v.ext.aviso }}.</span>{% endif %}</p>
+  {% if v.ext.linhas %}
+  <div class="ip-cartao"><table class="ip-t"><thead><tr><th style="width:24%">Usina</th><th style="width:14%">Cliente</th><th>Vencidos</th><th class="ip-d">O mais antigo venceu em</th><th class="ip-d">Perto de vencer</th><th class="ip-d">Sem validade</th><th class="ip-d">Extintores</th></tr></thead>
+    <tbody>{% for x in v.ext.linhas %}<tr><td class="ip-cli"><a href="{{ x.url|na_raiz }}">{{ x.usina }}</a></td><td class="ip-c2">{{ x.cliente }}</td><td><span class="ip-ibar"><b class="ip-num">{{ mil(x.n) }}</b><span class="ip-tr"><i style="width:{{ x.p }}%"></i></span></span></td><td class="ip-d">{{ vazio(x.venceu) }}</td><td class="ip-d">{{ vazio(x.perto) }}</td><td class="ip-d">{{ vazio(x.sem_validade) }}</td><td class="ip-d">{{ mil(x.qtd) }}</td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">As {{ v.ext.linhas|length }} primeiras de {{ v.ext.usinas }} usina{{ s(v.ext.usinas) }} com extintor vencido.</p></div>
+  {% else %}<p class="ip-tudo-ok">Nenhum extintor vencido.</p>{% endif %}
+</div>{% endif %}
+{% if v.luv.ok %}
+<div class="ip-gav" id="ip-gav-luv" hidden>
+  <div class="ip-gav-t"><h3>Usinas sem luvas isolantes</h3><a class="ip-ir" href="{{ v.urls.epi|na_raiz }}">Abrir EPI e EPC →</a></div>
+  <p class="ip-res"><b>{{ v.luv.n }} usina{{ s(v.luv.n) }}</b> {{ 'respondeu' if v.luv.n == 1 else 'responderam' }} Não na última ronda diária. Outra{{ s(v.luv.sem_verificacao) }} <b>{{ v.luv.sem_verificacao }}</b> {{ 'está' if v.luv.sem_verificacao == 1 else 'estão' }} sem resposta há {{ v.luv.dias_sem }} dias ou mais{% if v.luv.nunca %}, {{ v.luv.nunca }} dela{{ s(v.luv.nunca) }} sem nenhuma resposta na janela das rondas{% endif %}.{% if v.luv.sem_resposta %} <span class="ip-pede">Há rondas com checklist e nenhuma resposta das luvas: confira na tela se o App mudou a pergunta.</span>{% endif %}</p>
+  {% if v.luv.linhas %}
+  <div class="ip-cartao ip-cartao--estreito"><table class="ip-t"><thead><tr><th>Usina</th><th>Cliente</th><th class="ip-d">Sem luvas desde</th><th class="ip-d">Há</th><th class="ip-d">Última ronda que respondeu</th></tr></thead>
+    <tbody>{% for x in v.luv.linhas %}<tr><td class="ip-cli"><a href="{{ x.url|na_raiz }}">{{ x.usina }}</a></td><td class="ip-c2">{{ x.cliente }}</td><td class="ip-d">{{ vazio(x.desde) }}</td><td class="ip-d">{% if x.ha is not none %}{{ x.ha }} dia{{ s(x.ha) }}{% else %}<span class="ip-apagado">–</span>{% endif %}</td><td class="ip-d">{{ vazio(x.ultima) }}</td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">As {{ v.luv.linhas|length }} há mais tempo de {{ v.luv.n }} usina{{ s(v.luv.n) }} sem luvas.</p></div>
+  {% else %}<p class="ip-tudo-ok">Nenhuma usina respondeu Não na última ronda.</p>{% endif %}
+</div>{% endif %}
+</div>
+
+<p class="ip-kp">Onde atacar e o que vem pela frente</p>
+<div class="ip-bloco"><div class="ip-fileira ip-fileira--b">
+  {% if v.cli.ok %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="cli">
+    <div class="ip-lbl">Para agir, por cliente</div>
+    <div class="ip-linha"><span class="ip-val">{{ mil(v.cli.total) }}</span><span class="ip-note">{% if v.cli.faltou %}<b class="ip-pede">sem {{ v.cli.faltou|join(" e ") }} agora</b>{% elif v.cli.maior %}pendência{{ s(v.cli.total) }} · <b>{{ mil(v.cli.maior.total) }}</b> em {{ v.cli.maior.nome }}{% else %}pendências{% endif %}</span></div>
+    <div class="ip-gr">{% if v.cli.cols %}{{ colunas(v.cli.cols, "Pendências para agir, por cliente") }}{% else %}<p class="ip-tudo-ok">Nenhuma pendência para agir agora.</p>{% endif %}</div>
+    {{ pe("PTs paradas, vencidos, não reconhecidos e luvas", "Ver por cliente") }}
+  </div>
+  {% else %}{{ sem_leitura("Para agir, por cliente", v.cli) }}{% endif %}
+  {% if v.ven.ok %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="ven">
+    <div class="ip-lbl">Vencem em até 30 dias</div>
+    <div class="ip-linha"><span class="ip-val">{{ mil(v.ven.n) }}</span><span class="ip-note">extintor{{ '' if v.ven.n == 1 else 'es' }} · <b>{{ v.ven.usinas }}</b> usina{{ s(v.ven.usinas) }}</span></div>
+    <div class="ip-gr">{% if v.ven.cols %}{{ colunas(v.ven.cols, "Extintores por mês de vencimento") }}{% else %}<p class="ip-tudo-ok">Nenhum extintor com vencimento nos próximos meses.</p>{% endif %}</div>
+    {% set t %}<i class="ip-lg ip-lg--aberto" style="margin-left:0"></i>este mês · por mês{% endset %}{{ pe(t, "Ver as usinas") }}
+  </div>
+  {% else %}{{ sem_leitura("Vencem em até 30 dias", v.ven) }}{% endif %}
+  {% if v.conf.ok %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="conf">
+    <div class="ip-lbl">Sem conferência há mais de 30 dias</div>
+    <div class="ip-linha"><span class="ip-val">{{ mil(v.conf.n) }}</span><span class="ip-note">extintor{{ '' if v.conf.n == 1 else 'es' }} · <b>{{ v.conf.usinas }}</b> usina{{ s(v.conf.usinas) }}</span></div>
+    <div class="ip-gr">{% if v.conf.hb %}{{ deitadas(v.conf.hb) }}{% else %}<p class="ip-tudo-ok">Todos os extintores foram conferidos nos últimos 30 dias.</p>{% endif %}</div>
+    {{ pe("pela última conferência", "Ver as usinas") }}
+  </div>
+  {% else %}{{ sem_leitura("Sem conferência há mais de 30 dias", v.conf) }}{% endif %}
+</div>
+{% if v.cli.ok %}
+<div class="ip-gav" id="ip-gav-cli" hidden>
+  <div class="ip-gav-t"><h3>Pendências para agir, por cliente</h3><a class="ip-ir" href="{{ v.urls.mesa|na_raiz }}">Abrir a Mesa da Segurança →</a></div>
+  <p class="ip-res"><b>{{ mil(v.cli.total) }}</b> pendência{{ s(v.cli.total) }} para agir agora, pela conta da Mesa: {{ mil(v.cli.pts) }} PT{{ s(v.cli.pts) }} parada{{ s(v.cli.pts) }} há mais de 2 h, {{ mil(v.cli.vencidos) }} extintor{{ '' if v.cli.vencidos == 1 else 'es' }} vencido{{ s(v.cli.vencidos) }}, {{ mil(v.cli.nr) }} não reconhecido{{ s(v.cli.nr) }} e {{ v.cli.sem_luvas }} usina{{ s(v.cli.sem_luvas) }} sem luvas. A Mesa abre o mesmo por Responsável UFV.{% if v.cli.faltou %} <span class="ip-pede">A Mesa não leu {{ v.cli.faltou|join(" nem ") }} agora: a soma saiu sem essa parte.</span>{% endif %}</p>
+  {% if v.cli.linhas %}
+  <div class="ip-cartao"><table class="ip-t"><thead><tr><th style="width:22%">Cliente</th><th>Para agir</th><th class="ip-d">PTs paradas</th><th class="ip-d">Extintores vencidos</th><th class="ip-d">Não reconhecidos</th><th class="ip-d">Usinas sem luvas</th></tr></thead>
+    <tbody>{% for x in v.cli.linhas %}<tr><td class="ip-cli"><a href="{{ x.url|na_raiz }}">{{ x.cliente }}</a></td><td><span class="ip-ibar"><b class="ip-num">{{ mil(x.total) }}</b><span class="ip-tr"><i style="width:{{ x.p }}%"></i></span></span></td><td class="ip-d">{{ vazio(x.pts) }}</td><td class="ip-d">{{ vazio(x.vencidos) }}</td><td class="ip-d">{{ vazio(x.nr) }}</td><td class="ip-d">{{ vazio(x.sem_luvas) }}</td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">{% if v.cli.resto.n %}Os {{ v.cli.linhas|length }} primeiros de {{ v.cli.clientes }} clientes com pendência; os outros {{ v.cli.resto.n }} somam {{ mil(v.cli.resto.soma) }}.{% else %}{{ v.cli.clientes }} cliente{{ s(v.cli.clientes) }} com pendência.{% endif %}</p></div>
+  {% else %}<p class="ip-tudo-ok">Nenhum cliente com pendência para agir agora.</p>{% endif %}
+</div>{% endif %}
+{% if v.ven.ok %}
+<div class="ip-gav" id="ip-gav-ven" hidden>
+  <div class="ip-gav-t"><h3>Extintores perto de vencer</h3><a class="ip-ir" href="{{ v.urls.perto|na_raiz }}">Abrir Extintores › Perto de vencer →</a></div>
+  <p class="ip-res"><b>{{ mil(v.ven.n) }} extintor{{ '' if v.ven.n == 1 else 'es' }}</b> em {{ v.ven.usinas }} usina{{ s(v.ven.usinas) }} vence{{ '' if v.ven.n == 1 else 'm' }} em até 30 dias, pela régua da tela Extintores. Em {{ v.ven.seguinte.nome }} vence{{ '' if v.ven.seguinte.n == 1 else 'm' }} {{ mil(v.ven.seguinte.n) }}{% if v.ven.pico.n %}; o mês mais carregado à frente é {{ v.ven.pico.nome }}, com {{ mil(v.ven.pico.n) }}{% endif %}.</p>
+  {% if v.ven.linhas %}
+  <div class="ip-cartao"><table class="ip-t"><thead><tr><th style="width:26%">Usina</th><th style="width:16%">Cliente</th><th>Perto de vencer</th><th class="ip-d">O primeiro vence em</th><th class="ip-d">Extintores</th></tr></thead>
+    <tbody>{% for x in v.ven.linhas %}<tr><td class="ip-cli"><a href="{{ x.url|na_raiz }}">{{ x.usina }}</a></td><td class="ip-c2">{{ x.cliente }}</td><td><span class="ip-ibar"><b class="ip-num">{{ mil(x.n) }}</b><span class="ip-tr"><i style="width:{{ x.p }}%"></i></span></span></td><td class="ip-d">{{ vazio(x.vence) }}</td><td class="ip-d">{{ mil(x.qtd) }}</td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">As {{ v.ven.linhas|length }} primeiras de {{ v.ven.usinas }} usina{{ s(v.ven.usinas) }} com extintor perto de vencer.</p></div>
+  {% else %}<p class="ip-tudo-ok">Nenhum extintor vence em até 30 dias.</p>{% endif %}
+</div>{% endif %}
+{% if v.conf.ok %}
+<div class="ip-gav" id="ip-gav-conf" hidden>
+  <div class="ip-gav-t"><h3>Extintores sem conferência há mais de 30 dias</h3><a class="ip-ir" href="{{ v.urls.sem_atualizacao|na_raiz }}">Abrir Extintores › Sem atualização →</a></div>
+  <p class="ip-res"><b>{{ mil(v.conf.n) }} extintor{{ '' if v.conf.n == 1 else 'es' }}</b> em {{ v.conf.usinas }} usina{{ s(v.conf.usinas) }} não {{ 'passa' if v.conf.n == 1 else 'passam' }} por conferência há mais de 30 dias, ou nunca {{ 'passou' if v.conf.n == 1 else 'passaram' }}.{% if v.conf.da_mesa is not none %} Fora os vencidos e os perto de vencer, que já estão nas outras contas, {{ 'é' if v.conf.da_mesa == 1 else 'são' }} <b>{{ mil(v.conf.da_mesa) }}</b> (o número da Mesa).{% endif %}</p>
+  {% if v.conf.linhas %}
+  <div class="ip-cartao"><table class="ip-t"><thead><tr><th style="width:26%">Usina</th><th style="width:16%">Cliente</th><th>Sem conferência há mais de 30 dias</th><th class="ip-d">Extintores</th><th class="ip-d">Última conferência na usina</th></tr></thead>
+    <tbody>{% for x in v.conf.linhas %}<tr><td class="ip-cli"><a href="{{ x.url|na_raiz }}">{{ x.usina }}</a></td><td class="ip-c2">{{ x.cliente }}</td><td><span class="ip-ibar"><b class="ip-num">{{ mil(x.n) }}</b><span class="ip-tr"><i style="width:{{ x.p }}%"></i></span></span></td><td class="ip-d">{{ mil(x.qtd) }}</td><td class="ip-d">{% if x.conferencia %}{{ x.conferencia }}{% else %}<span class="ip-apagado">nunca</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">As {{ v.conf.linhas|length }} primeiras de {{ v.conf.usinas }} usina{{ s(v.conf.usinas) }}.</p></div>
+  {% else %}<p class="ip-tudo-ok">Todos os extintores foram conferidos nos últimos 30 dias.</p>{% endif %}
+</div>{% endif %}
+</div>
+
+<p class="ip-kp">Pendências</p>
+<div class="ip-kpis" style="--ip-n:{{ v.pend|length }}">{% for k in v.pend %}
+  <a class="ip-kpi" href="{{ k.url|na_raiz }}"><div class="ip-lbl">{{ k.rot }}</div><div class="ip-linha">{% if k.val is not none %}<span class="ip-val{% if k.pede %} ip-val--pede{% endif %}">{{ k.val }}</span>{% else %}<span class="ip-sem">sem leitura</span>{% endif %}<span class="ip-note">{{ k.nota }}</span></div></a>{% endfor %}
+</div>
+
+<details class="ip-fontes"><summary>De onde vêm os números</summary>
+  Tudo do próprio Nexus, lido em {{ v.lido_em }}; cada número é o da tela para onde o painel leva.<br>
+  PTs: a APR e PT{% if v.pts.ok and v.pts.lido %} (leitura das {{ v.pts.lido }}){% endif %}. O painel mostra todas as que esperam o De acordo, com a idade; a Mesa e o painel por cliente contam só as paradas há mais de 2 h.<br>
+  Extintores: a tela Extintores{% if v.ext.ok and v.ext.publicado_em %} (livro do App publicado às {{ v.ext.publicado_em }}){% endif %}, já com as exclusões e as edições da Segurança; os não reconhecidos ficam fora das contas. Vencidos por dia: a foto diária das 06:00 e, hoje, a conta de agora; dia sem foto fica sem barra.<br>
+  Sem conferência: o número é o do filtro Sem atualização da tela Extintores; a Mesa conta só os que não estão vencidos nem perto de vencer.<br>
+  Luvas: a EPI e EPC, pela última resposta da ronda diária{% if v.luv.ok and v.luv.lido %} (leitura das {{ v.luv.lido }}){% endif %}. Por cliente e pendências: a Mesa da Segurança{% if v.cli.ok and v.cli.lido %} (leitura das {{ v.cli.lido }}){% endif %}.<br>
+  Ainda não entram neste Início: a documentação dos colaboradores e os incidentes.
+</details>
+{% endif %}
+</section>

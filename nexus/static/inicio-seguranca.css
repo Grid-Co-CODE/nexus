@@ -1,0 +1,9 @@
+/* O Início do setor Segurança (12/12/2026): só o que o visual comum (inicio-setor.css) não tem. Tudo dentro de .ip e com
+   o prefixo ip-, sem cor nenhuma (as cores são as do comum, pelos tokens do nexus.css). */
+/* a gaveta das PTs: a tabela por usina tem cinco colunas e precisa de mais largura que o cartão das faixas ao lado (no
+   1,25 para 1 do comum a última coluna ficava cortada); o que ainda não couber rola dentro do cartão, nunca some */
+.ip-dois--pts{grid-template-columns:minmax(0,2.2fr) minmax(0,1fr)}
+.ip-dois--pts>.ip-cartao{overflow-x:auto}
+@media (max-width:1100px){
+  .ip-dois--pts{grid-template-columns:1fr}
+}
