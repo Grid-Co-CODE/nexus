@@ -83,7 +83,15 @@ nova de análise: é a porta para as telas donas.
 **Em que pé está (12/12/2026):** Performance no ar para o time e os administradores. Segurança, Chamados e PCM montados
 (as seções abaixo), visíveis só para o administrador (`liberado` False no registro) até o Levi olhar ("monta tudo, deixa
 pronto. E aí, se eu quiser mudar alguma coisa, eu mudo"). Os esboços com números reais estão em
-`docs/mockups/inicio-<setor>/` da Plataforma (locais).
+`docs/mockups/inicio-<setor>/` da Plataforma (locais). As respostas dele às dúvidas dos esboços (12/12, de manhã) estão
+na seção de cada setor: Chamados é só garantias; o PCM é só para o setor PCM, abre a semana que começa depois de sexta e
+ganhou o filtro de semana; a Segurança ficou como estava ("faça da forma que achar melhor para eu analisar").
+
+**O filtro digitável de um bloco** (nasceu na semana do PCM): um `<form method="get">` para o Início com o `setor` do
+bloco escondido e um campo `data-lista="<id>"` (o `lista-sugestoes.js`, a lista do Nexus; nunca `<select>` nem
+`<datalist>`) marcado com `data-envia`. O `inicio-setor.js` manda o formulário quando a pessoa escolhe na lista; o que
+ela digita vai com Enter. O módulo lê o pedido em `bloco(app)` (`flask.request`, quando há pedido) e troca só a parte
+filtrada por cima da cópia; o `data-url` do bloco leva o mesmo parâmetro, para a busca por trás não voltar ao padrão.
 
 ## Início do setor Segurança (`seguranca.py`, `seguranca_vista.py`, `templates/_inicio_seguranca.html`)
 
@@ -112,7 +120,11 @@ usina e cliente.
 | Sem conferência há mais de 30 dias | o filtro Sem atualização da tela; barras: há quanto tempo (31 a 60, 61 a 90, mais de 90 dias, nunca) | fonte `ext` (`contar`, e `dias_conferencia` de cada extintor) | Extintores › Sem atualização (`?f=sem_atualizacao`) |
 | Pendências (faixa) | não reconhecidos, nova ronda pedida e não refeita, usinas com luvas sem verificação | fonte `mesa` (`listas["nr"]`, `["ronda"]`, `["luvas_semv"]`) | Extintores (`?f=nao_reconhecido`), Extintores, EPI e EPC (`?f=sem_verificacao`) |
 
-**Decisões (as dúvidas do esboço, resolvidas pelo lado conservador; o Levi muda se quiser):**
+**Decisões (as dúvidas do esboço, resolvidas pelo lado conservador; o Levi muda se quiser).** Perguntado em 12/12/2026
+sobre a régua de prazo das PTs e sobre ver por cliente ou por Responsável UFV, ele respondeu "faça da forma que achar
+melhor para eu analisar". Ficou assim: as PTs seguem todas à mostra nas quatro faixas de idade (até 1 dia, 1 a 3, 3 a 7,
+mais de 7 dias), sem régua nova; o painel "Para agir" segue por cliente (o padrão dos outros Inícios), e a gaveta dele
+tem o link da Mesa por Responsável UFV (a visão que a Mesa abre sem pedir, com o nome de cada responsável).
 - **PTs: "esperando" no painel, "paradas" na Mesa.** O painel mostra TODAS as que esperam o De acordo, com a idade. A
   Mesa e o painel por cliente contam só as paradas há mais de 2 h (`PT_PARADA_MIN`). De madrugada toda PT que espera já
   passou de 2 h, e o painel diria o mesmo número duas vezes; a gaveta das PTs diz quantas estão paradas pela régua da
@@ -191,6 +203,9 @@ conta própria: remonta o MESMO quadro, pela função da tela, e conta os cartõ
 - Os links: `/t/chamados/garantias` (a tela não aceita filtro pela URL), a OS em
   `/t/chamados/garantias?abrir=/os/chamados/acompanhamento/<nº>` e as demandas em `/t/comando/caixa-de-entrada?dem=setor`.
 
+**Só garantias** (Levi, 12/12/2026, perguntado se entravam os chamados de tracker e as solicitações de clientes: "Isso,
+só garantias").
+
 **De fora, de propósito:** Solicitações de clientes (a tela ainda está vazia no Nexus), Fabricantes (cadastro de
 formulário, sem número que peça ação), as inspeções que o campo ainda não fez (moram no livro `nexus_chamados_abertos`,
 que o Início não lê para não pesar) e as medianas do esboço (seriam conta nova: nenhuma tela as mostra).
@@ -209,7 +224,8 @@ mudar alguma coisa, eu mudo." O esboço está em `docs/mockups/inicio-pcm` do re
 `templates/_inicio_pcm.html`, `static/inicio-pcm.css`, `tests/test_inicio_pcm_12_12.py`.
 
 **Quem vê:** o registro (`nexus/inicio/__init__.py`, linha `pcm`). Enquanto `liberado` for falso, só o administrador,
-por `/?setor=pcm`; ligado, o setor PCM (`setor_ids.PCM`).
+por `/?setor=pcm`; ligado, o setor PCM (`setor_ids.PCM`) e mais ninguém (Levi, 12/12/2026, perguntado se os Responsáveis
+UFV também veriam: "Só o PCM por enquanto").
 
 ### Cada painel e a função dona
 
@@ -229,8 +245,16 @@ gráfico. A OS de uma linha abre em `/t/comando/conversa/os/<os>`, o endereço q
 
 ### Decisões (o mais conservador em cada dúvida)
 
-- **A semana** é a que o Quadro da semana mostra como atual (a ativa no App; na falta dela, a mais nova publicada), e
-  não a semana do calendário. O estado de cada tarefa é o do Quadro (`quadro.estado`, quatro estados); no painel a
+- **A semana** (Levi, 12/12/2026, um sábado, com o bloco ainda na semana 50 já encerrada: "depois de sexta pode mostrar
+  a que começa mas é sempre bom poder filtrar outras semanas"). De segunda a sexta é a que o Quadro da semana mostra como
+  atual (a ativa no App; na falta dela, a mais nova publicada). No sábado e no domingo é a que começa na segunda
+  (`pcm.a_que_comeca`), quando ela já existe, publicada ou em rascunho do Nexus; se não existe, fica a do Quadro (semana
+  vazia não se inventa). A semana que ainda não começou não cobra nada: o painel mostra as tarefas programadas por dia em
+  coluna neutra, sem "% feita" e sem âmbar. **O filtro "Ver outra semana"** (`?semana=`) aceita o número ("49"), um dia
+  da semana ("16/12"), a chave ("2026-W49") ou o rótulo da lista, que traz as publicadas e os rascunhos, as 40 mais novas
+  (`pcm.lista_de_semanas`, `pcm.resolver`). Troca só a parte da semana (parecer, painel, gaveta e "Não coube"); os outros
+  painéis seguem os de agora. A cópia guarda a semana sem pedir; a pedida é contada no pedido, da leitura que o Quadro já
+  guarda (nada vai à rede). O que não vira semana nenhuma deixa a de agora e diz "Não achei a semana". O estado de cada tarefa é o do Quadro (`quadro.estado`, quatro estados); no painel a
   pausada soma com a em progresso em "em andamento", e a gaveta diz quantas são pausadas. As OS da FAMA saem da conta,
   como no Quadro.
 - **MPM** é a conta "usinas com MPM do mês vencida" dos Insights, sem régua de "esperado até o dia". O `insights_pcm`

@@ -44,10 +44,12 @@ def _plataforma(**troca):
                            "abaixo": 0, "com_pr": 0, "exp": 0, "at": None, "pend": 0,
                            "usinas": [{"u": "Sem PR", "sx": "neutro", "prx": None, "meta": None, "pr": None, "razao": None,
                                        "exp": 0, "quedas": 0, "pend": False}], "impacto": []}]},
-        "suspeitos": {"ok": True, "n": 1, "pr_alto": 0, "at_alto": 0, "at_baixo": 1, "sem_cos": 1,
-                      "regua": {"pr": 90.0, "at_alto": 110.0, "at_baixo": 65.0},
-                      "linhas": [{"u": "Água Boa", "c": "Cliente X", "motivos": ["Geração abaixo de 65% da meta"], "pr": 52.0,
-                                  "meta": 80.0, "at": 60.0, "quedas": 0, "exp": 0.0, "pend": False}]},
+        "suspeitos": {"ok": True, "n": 1, "pr_alto": 0, "rel_alto": 0, "rel_baixo": 1, "sem_cos": 1,
+                      "regua": {"pr": 90.0, "rel_alto": 110.0, "rel_baixo": 65.0},
+                      "barras": [["PR acima de 90%", 0], ["PR acima de 110% da meta", 0], ["PR abaixo de 65% da meta", 1]],
+                      "regua_txt": "PR acima de 90%, PR acima de 110% da meta de PR ou PR abaixo de 65% da meta de PR",
+                      "linhas": [{"u": "Água Boa", "c": "Cliente X", "motivos": ["PR abaixo de 65% da meta"], "pr": 50.0,
+                                  "meta": 80.0, "rel": 62.0, "at": 97.0, "quedas": 0, "exp": 0.0, "pend": False}]},
         "trackers": {"ok": True, "total": 1607, "usinas": 3, "sem": 1474, "usinas_sem": 2, "com_chamado": 1,
                      "chamados_lidos": True, "tempo_real_lido": True, "mes_paradas": 4673, "mes_abertas": 1607,
                      "serie": [["2026-12-01", 10, 4], ["2026-12-02", 20, 20]], "ate": "2026-12-11",
@@ -280,6 +282,32 @@ def test_as_pendencias_dizem_quem_espera_e_o_que_nao_foi_lido():
     assert ch["val"] is None and ch["nota"] == "lendo os chamados"
     assert (etm["val"], etm["nota"], etm["pede"]) == ("0", "nenhum na vez do analista", False)
     assert dem["val"] is None and not v["fur"]["ok"]
+
+
+def test_o_dado_suspeito_e_o_pr_sobre_a_meta_de_pr_escrito_pela_plataforma(app, cliente):
+    """Levi, 12/12/2026: "Esse PR é calculado com geração e IPOA real. Se tiver alguma divergência pode ser falha nos
+    dados". A régua e os rótulos vêm da plataforma; a coluna mostra o PR sobre a meta, e não a geração sobre o P50."""
+    s = _vista(_plataforma())["sus"]
+    assert [b["r"] for b in s["hb"]] == ["PR acima de 90%", "PR acima de 110% da meta", "PR abaixo de 65% da meta"]
+    assert s["coluna"] == "PR sobre a meta" and s["linhas"][0]["rel"] == "62%" and s["linhas"][0]["motivos"] == "PR abaixo de 65% da meta"
+    _lido(app, _plataforma())
+    html = _entrar(cliente).get("/").get_data(as_text=True)
+    assert "Régua: <b>PR acima de 90%, PR acima de 110% da meta de PR ou PR abaixo de 65% da meta de PR</b>" in html
+    assert '<th class="ip-d">PR sobre a meta</th>' in html and "Geração × P50</th><th>O que já se sabe" not in html
+    assert "o PR medido (geração e irradiância reais, sem expurgo) é comparado com a meta de PR" in html
+    assert "a geração é comparada com o P50" not in html
+
+
+def test_a_plataforma_de_antes_da_correcao_segue_dizendo_a_regua_que_ela_contou():
+    """Entre o Nexus novo e a plataforma nova no ar (ela só sobe fora do período solar), o resumo ainda vem com a
+    geração sobre o P50 e sem os rótulos: o painel escreve a régua que a plataforma de fato aplicou."""
+    velho = {"ok": True, "n": 1, "pr_alto": 0, "at_alto": 0, "at_baixo": 1, "sem_cos": 1,
+             "regua": {"pr": 90.0, "at_alto": 110.0, "at_baixo": 65.0},
+             "linhas": [{"u": "Água Boa", "c": "Cliente X", "motivos": ["Geração abaixo de 65% da meta"], "pr": 52.0,
+                         "meta": 80.0, "at": 60.0, "quedas": 0, "exp": 0.0, "pend": False}]}
+    s = _vista(_plataforma(suspeitos=velho))["sus"]
+    assert [b["r"] for b in s["hb"]] == ["PR acima de 90%", "Geração acima de 110%", "Geração abaixo de 65%"]
+    assert s["coluna"] == "Geração × P50" and s["linhas"][0]["rel"] == "60%" and "P50 do mês" in s["frase"] and "P50" in s["nota"]
 
 
 def test_os_furos_no_painel():

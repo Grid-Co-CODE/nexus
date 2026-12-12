@@ -151,21 +151,36 @@ def _resultado(r, mes) -> dict:
 
 
 def _suspeitos(s, mes) -> dict:
+    """A régua do dado suspeito é da plataforma, e vem ESCRITA por ela (`barras`, `regua_txt` e o `rel` de cada linha):
+    o PR medido sobre a meta de PR (Levi, 12/12/2026: "Esse PR é calculado com geração e IPOA real. Se tiver alguma
+    divergência pode ser falha nos dados"). A plataforma de antes dessa correção mandava a geração sobre o P50, sem os
+    rótulos: enquanto for ela no ar, o painel diz o que ELA contou (a régua antiga), e não o que o Nexus espera."""
     if not s or not s.get("ok"):
         return {"ok": False, "motivo": (s or {}).get("motivo") or ""}
     g = s.get("regua") or {}
-    pr, alto, baixo = (virg(g.get(k) or 0, 0) for k in ("pr", "at_alto", "at_baixo"))
-    linhas = [{
-        "u": x["u"], "c": x.get("c") or "", "url": u_analise(x["u"], mes), "motivos": " · ".join(x.get("motivos") or []),
-        "pr": (virg(x["pr"]) + "%") if x.get("pr") is not None else "",
-        "meta": (virg(x["meta"]) + "%") if x.get("meta") else "",
-        "at": (virg(x["at"], 0) + "%") if x.get("at") is not None else "", "pend": bool(x.get("pend")),
-        "sabe": (f"{x['quedas']} queda{pl(x['quedas'])} da rede · {virg(x.get('exp') or 0)} MWh" if x.get("quedas") else "")}
-        for x in s.get("linhas") or []]
-    return dict(s, linhas=linhas, regua_txt={"pr": pr, "alto": alto, "baixo": baixo},
-                hb=barras_deitadas([(f"PR acima de {pr}%", s.get("pr_alto", 0)),
-                                    (f"Geração acima de {alto}%", s.get("at_alto", 0)),
-                                    (f"Geração abaixo de {baixo}%", s.get("at_baixo", 0))]))
+    pela_meta = bool(s.get("barras"))
+    if pela_meta:
+        barras = [(str(r), n) for r, n in s["barras"]]
+        frase, coluna = str(s.get("regua_txt") or ""), "PR sobre a meta"
+        nota = "Dado suspeito: o PR medido (geração e irradiância reais, sem expurgo) é comparado com a meta de PR da usina."
+    else:
+        pr, alto, baixo = (virg(g.get(k) or 0, 0) for k in ("pr", "at_alto", "at_baixo"))
+        barras = [(f"PR acima de {pr}%", s.get("pr_alto", 0)), (f"Geração acima de {alto}%", s.get("at_alto", 0)),
+                  (f"Geração abaixo de {baixo}%", s.get("at_baixo", 0))]
+        frase = (f"PR acima de {pr}%, geração acima de {alto}% da meta ou geração abaixo de {baixo}% da meta "
+                 "(a meta de geração é o P50 do mês)")
+        coluna, nota = "Geração × P50", "Dado suspeito: a geração é comparada com o P50 do mês."
+    linhas = []
+    for x in s.get("linhas") or []:
+        rel = x.get("rel") if pela_meta else x.get("at")
+        linhas.append({
+            "u": x["u"], "c": x.get("c") or "", "url": u_analise(x["u"], mes), "motivos": " · ".join(x.get("motivos") or []),
+            "pr": (virg(x["pr"]) + "%") if x.get("pr") is not None else "",
+            "meta": (virg(x["meta"]) + "%") if x.get("meta") else "",
+            "rel": (virg(rel, 0) + "%") if rel is not None else "", "pend": bool(x.get("pend")),
+            "sabe": (f"{x['quedas']} queda{pl(x['quedas'])} da rede · {virg(x.get('exp') or 0)} MWh" if x.get("quedas") else "")})
+    return dict(s, linhas=linhas, frase=frase, coluna=coluna, nota=nota, hb=barras_deitadas(barras))
+
 
 
 def _furos(f) -> dict:

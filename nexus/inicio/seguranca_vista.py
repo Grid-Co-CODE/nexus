@@ -287,4 +287,4 @@ def vista(c: dict) -> dict:
             "dias_serie": DIAS_SERIE,
             "urls": {"apr_pt": U_APR_PT, "atrasados": _u(U_EXT, "#tabela", f="atrasado"),
                      "perto": _u(U_EXT, "#tabela", f="perto"), "sem_atualizacao": _u(U_EXT, "#tabela", f="sem_atualizacao"),
-                     "epi": _u(U_EPI, modo="tabela", f="sem_luvas"), "mesa": _u(U_MESA, ver="cliente")}}
+                     "epi": _u(U_EPI, modo="tabela", f="sem_luvas"), "mesa": _u(U_MESA, ver="cliente"), "mesa_resp": U_MESA}}

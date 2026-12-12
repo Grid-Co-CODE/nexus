@@ -139,10 +139,10 @@
 {% if v.tem_plataforma and v.sus.ok %}
 <div class="ip-gav" id="ip-gav-sus" hidden>
   <div class="ip-gav-t"><h3>Dados suspeitos para investigar</h3><a class="ip-ir" href="{{ v.urls.validacao|na_raiz }}">Abrir a Validação de dados →</a></div>
-  <p class="ip-res">Régua: <b>PR acima de {{ v.sus.regua_txt.pr }}%</b>, <b>geração acima de {{ v.sus.regua_txt.alto }}% da meta</b> ou <b>geração abaixo de {{ v.sus.regua_txt.baixo }}% da meta</b> (a meta de geração é o P50 do mês). Primeiro as {{ v.sus.sem_cos }} que o COS não explica.</p>
+  <p class="ip-res">Régua: <b>{{ v.sus.frase }}</b>. Primeiro as {{ v.sus.sem_cos }} que o COS não explica.</p>
   {% if v.sus.linhas %}
-  <div class="ip-cartao"><table class="ip-t"><thead><tr><th>Usina</th><th>Cliente</th><th>Por que é suspeito</th><th class="ip-d">PR</th><th class="ip-d">Meta de PR</th><th class="ip-d">Geração × P50</th><th>O que já se sabe</th><th></th></tr></thead>
-    <tbody>{% for x in v.sus.linhas %}<tr><td class="ip-cli"><a href="{{ x.url|na_raiz }}">{{ x.u }}</a></td><td class="ip-c2">{{ x.c }}</td><td>{{ x.motivos }}</td><td class="ip-d">{{ vazio(x.pr) }}</td><td class="ip-d">{{ vazio(x.meta) }}</td><td class="ip-d">{{ vazio(x.at) }}</td>
+  <div class="ip-cartao"><table class="ip-t"><thead><tr><th>Usina</th><th>Cliente</th><th>Por que é suspeito</th><th class="ip-d">PR</th><th class="ip-d">Meta de PR</th><th class="ip-d">{{ v.sus.coluna }}</th><th>O que já se sabe</th><th></th></tr></thead>
+    <tbody>{% for x in v.sus.linhas %}<tr><td class="ip-cli"><a href="{{ x.url|na_raiz }}">{{ x.u }}</a></td><td class="ip-c2">{{ x.c }}</td><td>{{ x.motivos }}</td><td class="ip-d">{{ vazio(x.pr) }}</td><td class="ip-d">{{ vazio(x.meta) }}</td><td class="ip-d">{{ vazio(x.rel) }}</td>
       <td class="ip-nw">{% if x.sabe %}{{ x.sabe }}{% elif x.pend %}<span class="ip-apagado">em cálculo</span>{% else %}<span class="ip-pede">nada registrado no COS</span>{% endif %}</td>
       <td class="ip-vai"><a class="ip-bt" href="{{ x.url|na_raiz }}">Investigar</a></td></tr>{% endfor %}</tbody></table>
     <p class="ip-cpe">As {{ v.sus.linhas|length }} primeiras de {{ v.sus.n }} usina{{ '' if v.sus.n == 1 else 's' }}.</p></div>
@@ -171,7 +171,7 @@
 <details class="ip-fontes"><summary>De onde vêm os números</summary>
   {% if v.tem_plataforma %}Plataforma de Performance, lida em {{ v.lido_em }}: Análise das usinas (Gerencial das {{ v.frescor.analise or "?" }}{% if v.expurgo.calculado_em %}; PR com expurgos calculado em {{ v.expurgo.calculado_em[8:10] }}/{{ v.expurgo.calculado_em[5:7] }} às {{ v.expurgo.calculado_em[11:16] }}{% endif %}{% if v.expurgo.erros %}; {{ v.expurgo.erros }} usina{{ '' if v.expurgo.erros == 1 else 's' }} sem o diagnóstico{% endif %}) · Ocorrências{% if v.frescor.falhas %} (pacote do mês gerado em {{ v.frescor.falhas[8:10] }}/{{ v.frescor.falhas[5:7] }} às {{ v.frescor.falhas[11:16] }}){% endif %} · tempo real{% if v.frescor.tempo_real %} (das {{ v.frescor.tempo_real }}){% endif %} · chamados de tracker.<br>{% endif %}
   Nexus: furos de coleta{% if v.fur.ok and v.fur.feito_em %} (conta de {{ v.fur.feito_em }}){% endif %}, casos de ETM e demandas do setor.<br>
-  Trackers e strings: o que parou e não voltou, pelo pacote de Ocorrências do mês. O PR do cliente é a média ponderada das usinas com PR. Dado suspeito: a geração é comparada com o P50 do mês.
+  Trackers e strings: o que parou e não voltou, pelo pacote de Ocorrências do mês. O PR do cliente é a média ponderada das usinas com PR.{% if v.sus.ok %} {{ v.sus.nota }}{% endif %}
 </details>
 {% endif %}
 </section>

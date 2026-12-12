@@ -5,7 +5,7 @@ nada é lido sozinho; cada link do bloco abre uma tela que existe; e nada de pes
 import re
 import types
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -37,7 +37,10 @@ def _conta(n, feitas, andamento, nao, pausadas=0, **k):
 
 def _partes():
     semana = dict(_conta(100, 57, 8, 35, pausadas=6), ok=True, week="2026-W50", num=50, pend=12, rascunho=False,
-                  velha=False, gerado="2026-12-12T04:30:58Z",
+                  velha=False, gerado="2026-12-12T04:30:58Z", filtrada=False, nao_achou="", futura=False, comeca="07/12",
+                  rot="Semana 50 · 07/12 a 11/12 · em curso",
+                  semanas=[{"week": "2026-W51", "num": 51, "rot": "Semana 51 · 14/12 a 18/12 · próxima"},
+                           {"week": "2026-W50", "num": 50, "rot": "Semana 50 · 07/12 a 11/12 · em curso"}],
                   prox={"week": "2026-W51", "num": 51, "pend": 46, "usinas": 7},
                   dias=[_conta(40, 30, 2, 8, dia="seg", data="07/12"), _conta(60, 27, 6, 27, dia="ter", data="08/12")],
                   clientes=[_conta(70, 40, 5, 25, cliente="Cliente A"), _conta(30, 17, 3, 10, cliente="Cliente B")])
@@ -259,11 +262,12 @@ def test_a_semana_e_a_que_o_quadro_abre_contada_pelo_estado_do_quadro(app, monke
 
     def quadro_semana(cfg, semana, rodada):
         pedidos.append((semana, rodada))
-        return {"sem": w50, "fonte_sem": "publicada", "publicadas": [w50, w51],
+        return {"sem": w50, "fonte_sem": "publicada", "publicadas": [w50, w51], "rasc": [], "dia": date(2026, 12, 11),
                 "leitura": types.SimpleNamespace(dados={"geradoEm": "2026-12-12T04:30:58Z"}, velha=False)}
     monkeypatch.setattr(T, "_quadro_semana", quadro_semana)
     s = P._semana(app)
-    assert pedidos == [(None, None)]                                # a semana que o Quadro abre sem pedir
+    assert pedidos == [(None, None)]                                # numa sexta: a semana que o Quadro abre sem pedir
+    assert s["futura"] is False and s["filtrada"] is False and s["rot"] == "Semana 50 · 07/12 a 11/12 · em curso"
     conta = Counter(Q.estado(r) for r in rows[:4])
     assert (s["n"], s["feitas"], s["andamento"], s["pausadas"], s["nao"]) == (
         4, conta["Finalizada"], conta["Em progresso"] + conta["Pausada"], conta["Pausada"], conta["Não iniciada"]) == (4, 1, 2, 1, 1)
@@ -275,9 +279,137 @@ def test_a_semana_e_a_que_o_quadro_abre_contada_pelo_estado_do_quadro(app, monke
 
 def test_sem_semana_nenhuma_a_fonte_diz_que_nao_leu(app, monkeypatch):
     from nexus.pcm import telas as T
-    monkeypatch.setattr(T, "_quadro_semana", lambda *a: {"sem": None, "fonte_sem": "", "publicadas": [],
+    monkeypatch.setattr(T, "_quadro_semana", lambda *a: {"sem": None, "fonte_sem": "", "publicadas": [], "rasc": [],
+                                                         "dia": HOJE,
                                                          "leitura": types.SimpleNamespace(dados=None, velha=False)})
     assert P._semana(app) == {"ok": False, "motivo": "A programação da semana não foi lida agora."}
+
+
+# ── qual semana: a que começa depois de sexta, e o filtro ──────────────────────────────────────────
+def _sem(week, n=2, pend=0):
+    seg = date.fromisocalendar(int(week[:4]), int(week[-2:]), 1)
+    return {"week": week, "num": seg.isocalendar()[1], "pendentes": [{"os_id": i, "usina": "U1"} for i in range(pend)],
+            "rows": [_linha(i, f"Segunda-feira ({seg:%d/%m})", "") for i in range(n)]}
+
+
+def _quadro(monkeypatch, dia, publicadas, ativa, rasc=(), rascunho=None):
+    """Um `_quadro_semana` de mentira com a regra do de verdade: a semana pedida (a publicada, ou o rascunho dela) e,
+    sem pedir, a ativa do App. Devolve a lista das semanas que foram pedidas a ele."""
+    from nexus.pcm import telas as T
+    pedidos = []
+
+    def quadro_semana(cfg, semana, rodada):
+        pedidos.append(semana)
+        out = {"leitura": types.SimpleNamespace(dados={"geradoEm": "2026-12-12T04:30:58Z"}, velha=False),
+               "publicadas": list(publicadas), "rasc": list(rasc), "dia": dia, "sem": None, "fonte_sem": "", "rodada": None}
+        sem = next((s for s in publicadas if s["week"] == (semana or ativa)), None)
+        if sem is not None:
+            out.update(sem=sem, fonte_sem="publicada")
+        elif semana and rascunho and rascunho["week"] == semana:
+            out.update(sem=rascunho, fonte_sem="rascunho", rodada="r1")
+        return out
+    monkeypatch.setattr(T, "_quadro_semana", quadro_semana)
+    return pedidos
+
+
+SEXTA, SABADO, DOMINGO = date(2026, 12, 11), date(2026, 12, 12), date(2026, 12, 13)
+
+
+def test_a_que_comeca_so_vale_no_sabado_e_no_domingo():
+    """Levi, 12/12/2026 (um sábado): "depois de sexta pode mostrar a que começa"."""
+    assert P.a_que_comeca(SEXTA) is None and P.a_que_comeca(SEXTA + timedelta(days=3)) is None      # sexta e segunda
+    assert P.a_que_comeca(SABADO) == "2026-W51" and P.a_que_comeca(DOMINGO) == "2026-W51"
+    assert P.a_que_comeca(date(2026, 12, 26)) == "2026-W53" and P.a_que_comeca(date(2027, 1, 2)) == "2027-W01"   # a virada do ano
+
+
+def test_no_fim_de_semana_o_bloco_mostra_a_semana_que_comeca(app, monkeypatch):
+    pub = [_sem("2026-W50", 3), _sem("2026-W51", 5, pend=2)]
+    pedidos = _quadro(monkeypatch, SABADO, pub, "2026-W50")
+    s = P._semana(app)
+    assert pedidos == [None, "2026-W51"]
+    assert (s["week"], s["num"], s["n"], s["nao"], s["pend"]) == ("2026-W51", 51, 5, 5, 2)
+    assert s["futura"] is True and s["comeca"] == "14/12" and s["filtrada"] is False and s["nao_achou"] == ""
+    assert s["rot"] == "Semana 51 · 14/12 a 18/12 · próxima"
+    # na sexta ainda é a semana em curso, e o Quadro só é perguntado uma vez
+    pedidos = _quadro(monkeypatch, SEXTA, pub, "2026-W50")
+    s = P._semana(app)
+    assert pedidos == [None] and s["week"] == "2026-W50" and s["futura"] is False
+
+
+def test_no_fim_de_semana_sem_a_semana_seguinte_fica_a_que_o_quadro_abre_e_o_rascunho_do_nexus_vale(app, monkeypatch):
+    pub = [_sem("2026-W50", 3)]
+    _quadro(monkeypatch, DOMINGO, pub, "2026-W50")
+    assert P._semana(app)["week"] == "2026-W50"                     # a W51 ainda não existe: não se inventa semana vazia
+    rasc = [{"semana": "2026-W51", "rodada": "r1", "publicada": False}]
+    _quadro(monkeypatch, DOMINGO, pub, "2026-W50", rasc=rasc, rascunho=_sem("2026-W51", 4))
+    s = P._semana(app)
+    assert s["week"] == "2026-W51" and s["rascunho"] is True and s["n"] == 4
+    assert [x["rot"] for x in s["semanas"]] == ["Semana 51 · 14/12 a 18/12 · rascunho do Nexus", "Semana 50 · 07/12 a 11/12"]
+
+
+def test_o_filtro_de_semana_aceita_o_numero_o_dia_a_chave_e_o_rotulo_da_lista(app, monkeypatch):
+    """Levi, 12/12/2026: "é sempre bom poder filtrar outras semanas"; e a regra de ouro: o filtro é digitável."""
+    pub = [_sem("2026-W49", 7), _sem("2026-W50", 3), _sem("2026-W51", 5)]
+    _quadro(monkeypatch, SEXTA, pub, "2026-W50")
+    lista = P._semana(app)["semanas"]
+    assert [x["rot"] for x in lista] == ["Semana 51 · 14/12 a 18/12 · próxima", "Semana 50 · 07/12 a 11/12 · em curso",
+                                         "Semana 49 · 30/11 a 04/12"]
+    for texto, week in (("49", "2026-W49"), (" semana 49 ", "2026-W49"), ("2026-W49", "2026-W49"), ("2026w49", "2026-W49"),
+                        ("16/12", "2026-W51"), ("03/12/2026", "2026-W49"), ("Semana 51 · 14/12 a 18/12 · próxima", "2026-W51")):
+        s = P._semana(app, texto)
+        assert (s["week"], s["filtrada"], s["nao_achou"]) == (week, True, ""), texto
+    s = P._semana(app, "49")
+    assert s["n"] == 7 and s["futura"] is False and s["rot"] == "Semana 49 · 30/11 a 04/12"
+    assert P._semana(app, "51")["futura"] is True
+    # a semana de agora, pedida pelo número, não é filtro; a que não existe deixa a de agora e diz que não achou
+    s = P._semana(app, "50")
+    assert (s["week"], s["filtrada"], s["nao_achou"]) == ("2026-W50", False, "")
+    for texto in ("30", "abc", "31/02", "2026-W10"):
+        s = P._semana(app, texto)
+        assert (s["week"], s["filtrada"], s["nao_achou"]) == ("2026-W50", False, texto), texto
+
+
+def test_na_pagina_o_filtro_troca_so_a_semana_e_o_bloco_buscado_de_novo_leva_a_semana(app, cliente, monkeypatch):
+    P.atualizar(app, _fontes())
+    _quadro(monkeypatch, SEXTA, [_sem("2026-W49", 7), _sem("2026-W50", 3)], "2026-W50")
+    c = _entrar(cliente)
+    html = c.get("/?setor=pcm").get_data(as_text=True)              # sem filtro: a semana da cópia, o campo vazio
+    assert 'name="semana" type="text" data-lista="ip-semanas" data-envia' in html and "lista-sugestoes.js" in html
+    assert '<script type="application/json" id="ip-semanas">["Semana 51' in html
+    assert "Voltar à semana de agora" not in html and 'value="Semana' not in html
+    html = c.get("/?setor=pcm&semana=49").get_data(as_text=True)
+    assert "A semana 49 ficou com <b>0% das 7 tarefas feitas</b>" in html and "Semana 49 · 30/11" in html
+    assert 'value="Semana 49 · 30/11 a 04/12"' in html and "Voltar à semana de agora" in html
+    assert "/t/pcm/quadro?semana=2026-W49" in html and "semana=49" in html.split('data-url="')[1].split('"')[0]
+    assert "Religamentos abertos" in html and "<b>19 religamentos</b>" in html      # os outros painéis são os de agora
+    r = c.get("/?parte=pcm&semana=49")                               # o bloco sozinho também vem na semana pedida
+    assert r.headers.get("X-Nexus-Parte") == "inicio-pcm" and "A semana 49 ficou com" in r.get_data(as_text=True)
+    html = c.get("/?setor=pcm&semana=xyz").get_data(as_text=True)
+    assert "Não achei a semana “xyz” na programação: segue a de agora." in html and "Voltar à semana de agora" not in html
+
+
+def test_a_semana_que_ainda_nao_comecou_nao_cobra_tarefa_nao_iniciada(app, cliente):
+    semana = dict(_partes()["semana"], futura=True, comeca="14/12", week="2026-W51", num=51, feitas=0, andamento=0, pausadas=0,
+                  nao=100, pend=3)
+    P.atualizar(app, _fontes(semana=semana))
+    html = _entrar(cliente).get("/?setor=pcm").get_data(as_text=True)
+    assert "A semana 51 começa em 14/12 com <b>100 tarefas programadas</b> e 3 que não couberam nela." in html
+    assert "ainda não começou" in html and "programadas · começa em 14/12" in html
+    painel = html.split('data-abre="sem"')[1].split('data-abre="fora"')[0]
+    assert "ip-pede" not in painel and "ip-g-aberto" not in painel   # nada em âmbar numa semana que começa na segunda
+    assert "tarefas programadas por dia" in painel and "seg 07/12: 40 tarefas programadas" in painel
+
+
+def test_a_semana_pedida_que_quebra_nao_derruba_o_bloco(app, cliente, monkeypatch):
+    P.atualizar(app, _fontes())
+
+    def quebra(_app, pedido=None):
+        raise RuntimeError("a leitura caiu")
+    monkeypatch.setattr(P, "_semana", quebra)
+    r = _entrar(cliente).get("/?setor=pcm&semana=49")
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and "A semana 50 está com <b>57% das 100 tarefas feitas</b>" in html
+    assert "Não achei a semana “49” na programação: segue a de agora." in html
 
 
 def _t(os_, tipo, dias, usina="Cli - Usina A - SP", os_status="Em processo", aberta=True, **k):

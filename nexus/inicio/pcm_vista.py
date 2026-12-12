@@ -72,18 +72,31 @@ def _semana(p) -> dict:
     if not (p or {}).get("ok"):
         return _fora_de(p, "A programação da semana não foi lida agora.")
     cs = sorted(p["clientes"], key=lambda c: (-c["nao"], -c["n"], c["cliente"]))
-    graf = pilhas({"rot": f"{d['dia']} {d['data']}".strip(), "valor": mil(d["n"]),
-                   "dica": f"{d['dia']} {d['data']}: {mil(d['feitas'])} feitas, {mil(d['andamento'])} em andamento e "
-                           f"{mil(d['nao'])} não iniciadas, de {mil(d['n'])}",
-                   "partes": [("ip-g-forte", d["feitas"]), ("ip-g-leve", d["andamento"]), ("ip-g-aberto", d["nao"])]}
-                  for d in p["dias"])
+    if p.get("futura"):
+        # a semana que começa na segunda: tudo nela é "não iniciada", e pintar a coluna inteira da cor de quem pede ação
+        # cobraria o que ainda não tem como estar feito. Uma coluna neutra por dia, com as tarefas programadas
+        graf = pilhas({"rot": f"{d['dia']} {d['data']}".strip(), "valor": mil(d["n"]),
+                       "dica": f"{d['dia']} {d['data']}: {mil(d['n'])} tarefa{'' if d['n'] == 1 else 's'} "
+                               f"programada{'' if d['n'] == 1 else 's'}",
+                       "partes": [("ip-g-forte", d["n"])]} for d in p["dias"])
+    else:
+        graf = pilhas({"rot": f"{d['dia']} {d['data']}".strip(), "valor": mil(d["n"]),
+                       "dica": f"{d['dia']} {d['data']}: {mil(d['feitas'])} feitas, {mil(d['andamento'])} em andamento e "
+                               f"{mil(d['nao'])} não iniciadas, de {mil(d['n'])}",
+                       "partes": [("ip-g-forte", d["feitas"]), ("ip-g-leve", d["andamento"]), ("ip-g-aberto", d["nao"])]}
+                      for d in p["dias"])
     resto = cs[LISTA:]
     return {"ok": True, "num": p["num"], "week": p["week"], "n": p["n"], "feitas": p["feitas"], "andamento": p["andamento"],
             "pausadas": p["pausadas"], "nao": p["nao"], "pct": _pct(p["feitas"], p["n"]), "pend": p["pend"],
             "rascunho": bool(p.get("rascunho")), "periodo": (f"{p['dias'][0]['data']} a {p['dias'][-1]['data']}" if p["dias"] else ""),
             "graf": graf, "clientes_n": len(cs), "resto_n": len(resto), "resto_nao": sum(c["nao"] for c in resto),
             "linhas": [dict(c, pct=_pct(c["feitas"], c["n"])) for c in cs[:LISTA]],
-            "url": URLS["quadro"] + f"?semana={quote(p['week'])}"}
+            "url": URLS["quadro"] + f"?semana={quote(p['week'])}",
+            # o filtro de semana (Levi, 12/12/2026: "é sempre bom poder filtrar outras semanas"): a lista digitável,
+            # a semana pedida que não existe, e a semana que ainda não começou (o painel não cobra tarefa de segunda)
+            "semanas": [s["rot"] for s in p.get("semanas") or []], "filtrada": bool(p.get("filtrada")),
+            "nao_achou": p.get("nao_achou") or "", "futura": bool(p.get("futura")), "comeca": p.get("comeca") or "",
+            "rot": p.get("rot") or f"Semana {p['num']}"}
 
 
 # ── fora da programação ──────────────────────────────────────────────────────────────────

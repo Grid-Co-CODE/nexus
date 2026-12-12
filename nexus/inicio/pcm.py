@@ -6,7 +6,10 @@ quiser mudar alguma coisa, eu mudo." O padrão é o de `nexus/inicio/CLAUDE.md`;
 
 Cada número é o da tela dona, pela função que ela já usa (nenhuma conta nova, nenhum livro novo, nada pedido ao
 Fracttal):
-- a semana: o Quadro da semana (`pcm.telas._quadro_semana`, a semana que ele abre sem pedir, e `pcm.quadro.estado`);
+- a semana: o Quadro da semana (`pcm.telas._quadro_semana` e `pcm.quadro.estado`). De segunda a sexta é a semana que
+  ele abre sem pedir; no sábado e no domingo, a que começa na segunda (Levi, 12/12/2026: "depois de sexta pode mostrar a
+  que começa mas é sempre bom poder filtrar outras semanas"). O filtro do bloco (`?semana=`, digitável) troca a semana
+  só para aquele pedido: a cópia guarda a semana de agora e a pedida é contada na hora, da leitura que o Quadro já guarda;
 - fora da programação: a tela Fora da programação (`pcm.telas.linhas_fora`, com as justificativas do App);
 - religamento, MPM do mês, handover, OS parada e OS que rola: os Insights do PCM (`pcm.insights_pcm.montar`); as linhas
   das OS paradas são as do Radar de Backlog, pela mesma conta do cartão (`acompanhamento.dados.abertas` e `backlog`);
@@ -18,8 +21,9 @@ A página nunca espera: lê a `Copia`, relida por trás. A validade é de 5 minu
 """
 from __future__ import annotations
 
+import re
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 
 from .copia import Copia
 
@@ -41,19 +45,105 @@ def _num(sem: dict) -> int | None:
         return None
 
 
+# ── qual semana ────────────────────────────────────────────────────────────────────────────
+SEMANAS_NA_LISTA = 40                       # as mais novas na lista do filtro; a mais velha ainda abre pelo que se digita
+_ISO = re.compile(r"(\d{4})-?W(\d{1,2})", re.I)
+_DATA = re.compile(r"^\s*(\d{1,2})/(\d{1,2})(?:/(\d{2}|\d{4}))?\s*$")
+_NUMERO = re.compile(r"\d{1,2}")
+
+
+def _chave(d: date) -> str:
+    """A semana do dia, como o arquivo da programação a escreve ("2026-W51")."""
+    ano, sem, _dia = d.isocalendar()
+    return f"{ano}-W{sem:02d}"
+
+
+def _segunda(week: str) -> date | None:
+    m = _ISO.fullmatch(str(week or ""))
+    try:
+        return date.fromisocalendar(int(m.group(1)), int(m.group(2)), 1) if m else None
+    except ValueError:
+        return None
+
+
+def a_que_comeca(dia: date) -> str | None:
+    """No sábado e no domingo, a semana que começa na segunda; de segunda a sexta, nenhuma (vale a que o Quadro abre).
+    Levi, 12/12/2026 (um sábado, com o Início ainda na semana 50, já encerrada): "depois de sexta pode mostrar a que
+    começa"."""
+    return _chave(dia + timedelta(days=7 - dia.weekday())) if dia.weekday() >= 5 else None
+
+
+def lista_de_semanas(publicadas, rasc, dia: date) -> list[dict]:
+    """As semanas do filtro, da mais nova para a mais velha: as publicadas no App e os rascunhos do Nexus que ainda não
+    foram ao App (as mesmas do seletor do Quadro da semana, com as mesmas palavras: "em curso", "próxima")."""
+    vistas, out = set(), []
+    for week, rascunho in [(str(s.get("week")), False) for s in publicadas or []] + \
+                          [(str(r.get("semana")), True) for r in rasc or []]:
+        seg = _segunda(week)
+        if seg is None or week in vistas:
+            continue
+        vistas.add(week)
+        quando = " · rascunho do Nexus" if rascunho else (
+            " · em curso" if seg <= dia <= seg + timedelta(days=4) else (" · próxima" if seg > dia else ""))
+        out.append({"week": week, "num": seg.isocalendar()[1],
+                    "rot": f"Semana {seg.isocalendar()[1]} · {seg:%d/%m} a {seg + timedelta(days=4):%d/%m}{quando}"})
+    return sorted(out, key=lambda s: s["week"], reverse=True)[:SEMANAS_NA_LISTA]
+
+
+def resolver(texto, lista, dia: date) -> str | None:
+    """A semana que a pessoa pediu no filtro: o rótulo da lista ("Semana 51 · 14/12 a 18/12"), só o número ("51"), a
+    chave ("2026-W51") ou um dia dela ("16/12"). O número sozinho é a semana mais nova com ele. None = não entendi."""
+    t = str(texto or "").strip()
+    m = _ISO.search(t)
+    if m:
+        return f"{int(m.group(1))}-W{int(m.group(2)):02d}"
+    m = _DATA.match(t)
+    if m:
+        ano = int(m.group(3) or dia.year)
+        try:
+            return _chave(date(ano + 2000 if ano < 100 else ano, int(m.group(2)), int(m.group(1))))
+        except ValueError:
+            return None
+    m = _NUMERO.search(t)
+    return next((s["week"] for s in lista if m and s["num"] == int(m.group())), None)
+
+
 def _conta(c: Counter) -> dict:
     """Os quatro estados do Quadro (`quadro.ESTADOS`) nos três baldes do painel: a pausada é tarefa em andamento."""
     return {"n": sum(c.values()), "feitas": c["Finalizada"], "andamento": c["Em progresso"] + c["Pausada"],
             "nao": c["Não iniciada"], "pausadas": c["Pausada"]}
 
 
-def _semana(app) -> dict:
-    """A semana que o Quadro da semana abre sem pedir (a ativa do App; na falta dela, a mais nova), contada pelo estado
-    de cada tarefa como o Quadro conta, por dia e por cliente; o que não coube nela e na semana seguinte já publicada."""
+def _semana(app, pedido: str | None = None) -> dict:
+    """A semana do bloco, contada pelo estado de cada tarefa como o Quadro conta, por dia e por cliente; o que não coube
+    nela e na semana seguinte já publicada. Sem pedir: a que o Quadro abre (a ativa do App; na falta dela, a mais nova)
+    e, no fim de semana, a que começa na segunda quando ela já existe (`a_que_comeca`). Com `pedido` (o filtro): a semana
+    pedida; a que não existe deixa a de agora na tela e diz que não achou (`nao_achou`)."""
     from ..pcm import fama_quadro as FQ
     from ..pcm import quadro as Q
     from ..pcm import telas as T
-    base = T._quadro_semana(app.config, None, None)
+    cfg = app.config
+
+    def de(week):
+        b = T._quadro_semana(cfg, week, None)
+        return b if (b["sem"] is not None and str(b["sem"].get("week")) == week) else None
+
+    base = T._quadro_semana(cfg, None, None)
+    dia = base["dia"]
+    lista = lista_de_semanas(base["publicadas"], base["rasc"], dia)
+    aberta = str((base["sem"] or {}).get("week") or "")
+    comeca = a_que_comeca(dia)
+    if comeca and comeca != aberta:
+        base = de(comeca) or base
+    filtrada, nao_achou = False, ""
+    if pedido:
+        agora = str((base["sem"] or {}).get("week") or "")
+        quer = resolver(pedido, lista, dia)
+        outra = None if (not quer or quer == agora) else de(quer)
+        if outra is not None:
+            base, filtrada = outra, True
+        elif quer != agora or not quer:
+            nao_achou = " ".join(str(pedido).split())[:40]
     lei, sem = base["leitura"], base["sem"]
     if sem is None:
         return {"ok": False, "motivo": "A programação da semana não foi lida agora."}
@@ -65,10 +155,7 @@ def _semana(app) -> dict:
         tot[e] += 1
         por_dia.setdefault(Q.dia_de(r.get("dia")), Counter())[e] += 1
         por_cli.setdefault(str(r.get("cliente") or "").strip() or "Sem cliente", Counter())[e] += 1
-    try:
-        seg = date.fromisocalendar(int(semana[:4]), int(semana[-2:]), 1)
-    except ValueError:
-        seg = None
+    seg = _segunda(semana)
     datas = sem.get("dates") or {}
     dias = []
     for i, d in enumerate(Q.DIAS):
@@ -84,6 +171,9 @@ def _semana(app) -> dict:
                 "usinas": len({str(x.get("usina") or "") for x in pend} - {""})}
     return dict(_conta(tot), ok=True, week=semana, num=_num(sem), dias=dias, pend=len(sem.get("pendentes") or []),
                 rascunho=base["fonte_sem"] == "rascunho", prox=prox, velha=bool(lei.velha),
+                semanas=lista, filtrada=filtrada, nao_achou=nao_achou, futura=bool(seg and seg > dia),
+                comeca=f"{seg:%d/%m}" if seg else "",
+                rot=next((s["rot"] for s in lista if s["week"] == semana), f"Semana {_num(sem)}"),
                 gerado=str((lei.dados or {}).get("geradoEm") or ""),
                 clientes=[dict(_conta(c), cliente=nome) for nome, c in por_cli.items()])
 
@@ -197,7 +287,25 @@ def atualizar(app, fontes: dict | None = None) -> None:
     _C.atualizar(app, fontes)
 
 
+def _semana_pedida() -> str:
+    """O que veio no filtro de semana do bloco (`?semana=`), quando há um pedido da página."""
+    from flask import has_request_context, request
+    return (request.args.get("semana") or "").strip() if has_request_context() else ""
+
+
 def bloco(app) -> dict:
-    """O que o `_inicio_pcm.html` desenha, sem esperar ninguém (o contrato do registro `nexus/inicio`)."""
+    """O que o `_inicio_pcm.html` desenha, sem esperar ninguém (o contrato do registro `nexus/inicio`). A semana do
+    filtro entra por cima da cópia, só neste pedido: é contada da leitura que o Quadro já guarda (nada é pedido à rede);
+    se a conta dela quebrar, fica a semana de agora com o aviso de que a pedida não abriu."""
     from . import pcm_vista as V
-    return V.vista(_C.ler(app))
+    c = _C.ler(app)
+    pedido = _semana_pedida()
+    if pedido and c.get("lido"):
+        partes = dict(c.get("partes") or {})
+        try:
+            partes["semana"] = _semana(app, pedido)
+        except Exception:       # noqa: BLE001 — a semana pedida não derruba o bloco
+            app.logger.exception("Início do PCM: a semana pedida no filtro")
+            partes["semana"] = dict(partes.get("semana") or {}, nao_achou=" ".join(pedido.split())[:40])
+        c = dict(c, partes=partes)
+    return V.vista(c)

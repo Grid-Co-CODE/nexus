@@ -206,7 +206,7 @@ leva a ela.**
 | Strings sem corrente | plataforma, `strings` | Sala de controle (na usina, aba Strings) |
 | Usinas sem comunicação | plataforma, `comunicacao` (o tempo real) | Sala de controle |
 | PR com expurgos abaixo da meta, por cliente | plataforma, `resultado` | Análise das usinas (na usina e no mês) |
-| Dados suspeitos | plataforma, `suspeitos` | Validação de dados; "Investigar" abre a Análise da usina |
+| Dados suspeitos (PR acima de 90%, ou o PR acima de 110% ou abaixo de 65% da meta de PR) | plataforma, `suspeitos` | Validação de dados; "Investigar" abre a Análise da usina |
 | Furos de coleta | Nexus: a conta guardada dos furos + `coletas/furos_resumo.py` | Validação de dados › Furos de coleta |
 | Chamados de tracker há mais de 30 dias | plataforma, `chamados_trk` | Sala de controle |
 | Casos de ETM esperando o analista | Nexus: `etm/retrato.retrato()` | Validação de dados › ETMs |
@@ -216,6 +216,12 @@ leva a ela.**
   conta e as regras dela (o PR com expurgos, a planta sem cadastro fora da conta, a régua do dado suspeito) moram na
   plataforma: `plataforma/inicio_performance.py` e a seção "Início do Nexus para a Performance" do `plataforma/CLAUDE.md`.
   Mudou o formato lá, muda o `inicio_vista.py` aqui no mesmo trabalho.
+- **A régua do dado suspeito vem ESCRITA pela plataforma** (`barras`, `regua_txt` e o `rel` de cada linha: o PR medido
+  sobre a meta de PR). Levi, 12/12/2026: "Esse PR é calculado com geração e IPOA real. Se tiver alguma divergência pode
+  ser falha nos dados"; no esboço a régua tinha saído como a geração sobre o P50. O `inicio_vista._suspeitos` não repete
+  a regra: desenha os rótulos que chegam. Enquanto a plataforma no ar for a de antes da correção (ela só sobe fora do
+  período solar), o resumo vem sem `barras` e o painel escreve a régua antiga, a que ela de fato aplicou; depois de a
+  plataforma subir, esse ramo de `_suspeitos` pode sair.
 - **A cópia (`inicio.copia`)**: em memória, 60 s (a plataforma guarda a resposta dela por 60 s); vencida, relê por trás,
   numa thread só, a plataforma e as três partes do Nexus. A leitura que falha não apaga a boa de antes: os números ficam
   com a hora deles e o motivo aparece. Nos testes nada é lido sozinho (nem rede, nem banco): o teste chama

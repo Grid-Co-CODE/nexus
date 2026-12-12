@@ -55,6 +55,14 @@
     var f = alvo(ev); if (f) { ev.preventDefault(); f(); }
   });
 
+  // o filtro digitável do bloco (a semana do PCM, 12/12/2026): escolher na lista já abre; o que se digita vai com Enter.
+  // O lista-sugestoes.js avisa a escolha com um "input" feito por ele (sem inputType); a tecla traz o inputType.
+  document.addEventListener("input", function (ev) {
+    var c = ev.target;
+    if (!c || !c.closest || !c.closest("#ip") || !c.hasAttribute("data-envia") || !c.form) return;
+    if (!ev.inputType && c.value) c.form.submit();
+  });
+
   // a leitura nova: troca o bloco inteiro e reabre o que estava aberto
   function abertos() {
     var r = raiz(), out = { pn: [], cli: [], fontes: false };

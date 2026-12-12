@@ -18,6 +18,16 @@
 .ip-bar .ip-trilho{max-width:220px}
 .ip-ibar b.ip-apagado{font-weight:400}
 .ip-dois--b{grid-template-columns:2.1fr 1fr}
+/* o filtro de semana, ao lado do título da 1ª fileira: campo digitável (a lista é a do lista-sugestoes.js) */
+.ip-sem-topo{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin:20px 0 0}
+.ip-sem-topo .ip-kp{margin:0}
+.ip-filtro{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0}
+.ip-filtro label,.ip-filtro a{font:500 12px/1.3 var(--font-sans);color:var(--mudo)}
+.ip-filtro a{color:var(--tinta-2)}
+.ip-filtro input[type="text"]{font:400 12.5px/18px var(--font-sans);color:var(--tinta);background:var(--superficie);border:1px solid var(--linha-forte);border-radius:7px;padding:4px 9px;width:250px;max-width:100%}
+.ip-filtro input[type="text"]:focus{border-color:var(--foco);outline:none}
+.ip-filtro button.ip-bt{background:transparent;cursor:pointer}
+.ip-filtro .ip-aviso{flex-basis:100%;font:500 12px/1.3 var(--font-sans);color:var(--alerta)}
 
 @media (max-width:1100px){
   .ip-fileira--pcm-a,.ip-fileira--pcm-b{grid-template-columns:1fr 1fr}

@@ -3,7 +3,9 @@
    O desenho é o do Início da Performance: o parecer, seis painéis de número + gráfico, a gaveta com a tabela em cartão
    e o link da tela dona, e a faixa das pendências. Os números vêm prontos de `nexus/inicio/pcm_vista.vista` (cada um é
    o da tela dona; nada se calcula aqui). Este arquivo é o bloco inteiro: a página o inclui e o `inicio-setor.js` o
-   busca de novo (`/?parte=pcm`) enquanto falta a 1ª leitura. #}
+   busca de novo (`/?parte=pcm`) enquanto falta a 1ª leitura. A semana: a que o Quadro abre; no sábado e no domingo, a
+   que começa na segunda; o filtro digitável (`?semana=`, lista-sugestoes.js) abre qualquer outra (Levi, 12/12/2026:
+   "depois de sexta pode mostrar a que começa mas é sempre bom poder filtrar outras semanas"). #}
 {% from "_inicio_macros.html" import sem_leitura, pe, mil, vazio %}
 {# as barras deitadas com a marca das que pedem ação (o religamento além da régua) e o rótulo largo (motivo, almoxarifado) #}
 {% macro barras(hb, largo=False) -%}
@@ -17,25 +19,41 @@
 {%- endmacro %}
 {% macro os(x) %}<td class="ip-os">{% if x.url %}<a href="{{ x.url|na_raiz }}" title="A OS no Nexus, com a conversa do time">{{ x.os }}</a>{% else %}{{ x.os }}{% endif %}</td>{% endmacro %}
 {% macro dias(n) %}{{ n }} dia{{ '' if n == 1 else 's' }}{% endmacro %}
-<section class="ip" id="ip" data-espera="{{ 1 if v.espera else 0 }}" data-url="{{ url_for('casca.inicio', parte='pcm') }}">
+<section class="ip" id="ip" data-espera="{{ 1 if v.espera else 0 }}" data-url="{{ url_for('casca.inicio', parte='pcm', semana=request.args.get('semana') or none) }}">
+<script src="{{ url_for('static', filename='lista-sugestoes.js') }}" defer></script>
 {% if not v.lido %}
 <p class="ip-lendo" role="status">Lendo a programação da semana, a Gestão PCM e o almoxarifado. Os números aparecem aqui em instantes, sem recarregar a página.</p>
 {% else %}
 {% if v.sem.ok or v.rel.ok %}
 <p class="ip-parecer">
-  {%- if v.sem.ok %}A semana {{ v.sem.num }} está com <b>{{ v.sem.pct }}% das {{ mil(v.sem.n) }} tarefas feitas</b> e <b>{{ mil(v.sem.nao) }} não iniciada{{ '' if v.sem.nao == 1 else 's' }}</b>. {% endif -%}
+  {%- if v.sem.ok and v.sem.futura %}A semana {{ v.sem.num }} começa em {{ v.sem.comeca }} com <b>{{ mil(v.sem.n) }} tarefa{{ '' if v.sem.n == 1 else 's' }} programada{{ '' if v.sem.n == 1 else 's' }}</b>{% if v.sem.pend %} e {{ mil(v.sem.pend) }} que não {{ 'coube' if v.sem.pend == 1 else 'couberam' }} nela{% endif %}. {% elif v.sem.ok %}A semana {{ v.sem.num }} {{ 'ficou' if v.sem.filtrada else 'está' }} com <b>{{ v.sem.pct }}% das {{ mil(v.sem.n) }} tarefas feitas</b> e <b>{{ mil(v.sem.nao) }} não iniciada{{ '' if v.sem.nao == 1 else 's' }}</b>. {% endif -%}
   {%- if v.rel.ok %}{{ 'Segue aberto' if v.rel.abertas == 1 else 'Seguem abertos' }} <b>{{ v.rel.abertas }} religamento{{ '' if v.rel.abertas == 1 else 's' }}</b>{% if v.rel.n %}, <b>{{ v.rel.n }} há mais de {{ v.rel.regua }} dias</b>{% endif %}; <b>{{ v.mpm.n }} usina{{ '' if v.mpm.n == 1 else 's' }}</b> {{ 'tem' if v.mpm.n == 1 else 'têm' }} MPM de {{ v.mpm.mes }} vencida e <b>{{ mil(v.bkl.n) }} OS</b> {{ 'está parada' if v.bkl.n == 1 else 'estão paradas' }} há mais de {{ v.bkl.idade }} dias.{% endif -%}
 </p>
 {% endif %}
 
-<p class="ip-kp">{% if v.sem.ok %}Semana {{ v.sem.num }}{% if v.sem.periodo %} · {{ v.sem.periodo }}{% endif %}{% else %}A semana{% endif %}</p>
+<div class="ip-sem-topo">
+  <p class="ip-kp">{% if v.sem.ok %}Semana {{ v.sem.num }}{% if v.sem.periodo %} · {{ v.sem.periodo }}{% endif %}{% if v.sem.futura %} · ainda não começou{% endif %}{% else %}A semana{% endif %}</p>
+  {% if v.sem.ok and v.sem.semanas %}
+  <form class="ip-filtro" method="get" action="{{ url_for('casca.inicio') }}" role="search">
+    <input type="hidden" name="setor" value="pcm">
+    <label for="ip-semana">Ver outra semana</label>
+    <input id="ip-semana" name="semana" type="text" data-lista="ip-semanas" data-envia autocomplete="off" placeholder="Número, dia ou escolha na lista"{% if v.sem.filtrada %} value="{{ v.sem.rot }}"{% endif %}>
+    <button class="ip-bt" type="submit">Ver</button>
+    {% if v.sem.filtrada %}<a href="{{ url_for('casca.inicio', setor='pcm') }}">Voltar à semana de agora</a>{% endif %}
+    {% if v.sem.nao_achou %}<span class="ip-aviso" role="status">Não achei a semana “{{ v.sem.nao_achou }}” na programação: segue a de agora.</span>{% endif %}
+    <script type="application/json" id="ip-semanas">{{ v.sem.semanas|tojson }}</script>
+  </form>
+  {% endif %}
+</div>
 <div class="ip-bloco"><div class="ip-fileira ip-fileira--pcm-a">
   {% if v.sem.ok %}{% set s = v.sem %}
   <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="sem">
     <div class="ip-lbl">Programação da semana</div>
-    <div class="ip-linha"><span class="ip-val">{{ s.pct }}%<small>feitas</small></span><span class="ip-note"><b{% if s.nao %} class="ip-pede"{% endif %}>{{ mil(s.nao) }}</b> não iniciada{{ '' if s.nao == 1 else 's' }} · {{ mil(s.n) }} tarefas</span></div>
-    <div class="ip-gr">{% if s.graf %}{{ colunas(s.graf, "Tarefas da semana por dia: feitas, em andamento e não iniciadas") }}{% endif %}</div>
-    {% set t %}<i class="ip-lg ip-lg--forte"></i>feitas <i class="ip-lg ip-lg--leve"></i>em andamento <i class="ip-lg ip-lg--aberto"></i>não iniciadas{% endset %}{{ pe(t, "Ver por cliente") }}
+    {% if s.futura %}<div class="ip-linha"><span class="ip-val">{{ mil(s.n) }}<small>tarefa{{ '' if s.n == 1 else 's' }}</small></span><span class="ip-note">programada{{ '' if s.n == 1 else 's' }} · começa em {{ s.comeca }}</span></div>
+    {% else %}<div class="ip-linha"><span class="ip-val">{{ s.pct }}%<small>feitas</small></span><span class="ip-note"><b{% if s.nao and not s.filtrada %} class="ip-pede"{% endif %}>{{ mil(s.nao) }}</b> não iniciada{{ '' if s.nao == 1 else 's' }} · {{ mil(s.n) }} tarefas</span></div>{% endif %}
+    <div class="ip-gr">{% if s.graf %}{{ colunas(s.graf, "Tarefas programadas por dia" if s.futura else "Tarefas da semana por dia: feitas, em andamento e não iniciadas") }}{% endif %}</div>
+    {% if s.futura %}{{ pe("tarefas programadas por dia", "Ver por cliente") }}
+    {% else %}{% set t %}<i class="ip-lg ip-lg--forte"></i>feitas <i class="ip-lg ip-lg--leve"></i>em andamento <i class="ip-lg ip-lg--aberto"></i>não iniciadas{% endset %}{{ pe(t, "Ver por cliente") }}{% endif %}
   </div>
   {% else %}{{ sem_leitura("Programação da semana", v.sem) }}{% endif %}
   {% if v.fora.ok %}{% set f = v.fora %}
@@ -57,8 +75,8 @@
 </div>
 {% if v.sem.ok %}{% set s = v.sem %}
 <div class="ip-gav" id="ip-gav-sem" hidden>
-  <div class="ip-gav-t"><h3>Semana {{ s.num }} por cliente</h3><a class="ip-ir" href="{{ v.urls.quadro|na_raiz }}">Abrir o Quadro da semana →</a></div>
-  <p class="ip-res"><b>{{ mil(s.feitas) }}</b> de {{ mil(s.n) }} tarefas feitas ({{ s.pct }}%), <b>{{ mil(s.andamento) }}</b> em andamento{% if s.pausadas %} ({{ mil(s.pausadas) }} pausada{{ '' if s.pausadas == 1 else 's' }}){% endif %} e <b>{{ mil(s.nao) }}</b> não iniciada{{ '' if s.nao == 1 else 's' }}.{% if s.pend %} Outras {{ mil(s.pend) }} tarefas não couberam na programação da semana.{% endif %}{% if s.rascunho %} A semana ainda é um rascunho do Nexus, não publicado no App.{% endif %}</p>
+  <div class="ip-gav-t"><h3>Semana {{ s.num }} por cliente</h3><a class="ip-ir" href="{{ s.url|na_raiz }}">Abrir o Quadro da semana {{ s.num }} →</a></div>
+  <p class="ip-res">{% if s.futura %}A semana começa em {{ s.comeca }}. {% endif %}<b>{{ mil(s.feitas) }}</b> de {{ mil(s.n) }} tarefas feitas ({{ s.pct }}%), <b>{{ mil(s.andamento) }}</b> em andamento{% if s.pausadas %} ({{ mil(s.pausadas) }} pausada{{ '' if s.pausadas == 1 else 's' }}){% endif %} e <b>{{ mil(s.nao) }}</b> não iniciada{{ '' if s.nao == 1 else 's' }}.{% if s.pend %} Outras {{ mil(s.pend) }} tarefas não couberam na programação da semana.{% endif %}{% if s.rascunho %} A semana ainda é um rascunho do Nexus, não publicado no App.{% endif %}</p>
   <div class="ip-cartao"><table class="ip-t"><thead><tr><th style="width:24%">Cliente</th><th class="ip-d" style="width:10%">Tarefas</th><th class="ip-d" style="width:10%">Feitas</th><th style="width:28%">% feita</th><th class="ip-d" style="width:13%">Em andamento</th><th class="ip-d" style="width:15%">Não iniciadas</th></tr></thead>
     <tbody>{% for c in s.linhas %}<tr><td class="ip-cli">{{ c.cliente }}</td><td class="ip-d">{{ mil(c.n) }}</td><td class="ip-d">{{ mil(c.feitas) }}</td>
       <td><span class="ip-bar"><span class="ip-trilho"><span class="ip-enche ip-e-neutro" style="width:{{ c.pct }}%"></span></span><b class="ip-num">{{ c.pct }}%</b></span></td>
@@ -163,7 +181,7 @@
 
 <details class="ip-fontes"><summary>De onde vêm os números</summary>
   Leitura de {{ v.lido_em }}{% if v.atrasos %}; alguma fonte não respondeu agora e o número dela é o da leitura boa anterior{% endif %}. Cada número é o da tela dona, pela mesma conta dela.<br>
-  Programação da semana: a semana que o Quadro da semana abre (a ativa no App){% if v.semana_em %}, da programação publicada em {{ v.semana_em }}{% endif %}; o estado de cada tarefa é o do Quadro, e a pausada conta como em andamento. "Não coube" é a lista de pendentes do Quadro, da semana seguinte quando ela já foi publicada.<br>
+  Programação da semana: de segunda a sexta, a semana que o Quadro da semana abre (a ativa no App); no sábado e no domingo, a que começa na segunda, quando ela já existe (publicada ou em rascunho do Nexus). "Ver outra semana" abre qualquer uma da programação, pelo número, por um dia dela ou pela lista; os outros painéis seguem sendo os de agora{% if v.semana_em %}, da programação publicada em {{ v.semana_em }}{% endif %}; o estado de cada tarefa é o do Quadro, e a pausada conta como em andamento. "Não coube" é a lista de pendentes do Quadro, da semana seguinte quando ela já foi publicada.<br>
   Fora da programação: as linhas da tela Fora da programação que tiram a tarefa da programação, sem as finalizadas no Fracttal; as justificativas do App de hoje que não tiram são ditas à parte.<br>
   Religamentos, MPM do mês, handover, OS que rolam e OS paradas: os cinco cartões dos Insights do PCM{% if v.gestao_em %}, sobre a Gestão PCM de {{ v.gestao_em }}{% endif %}. A MPM é a conta "usinas com MPM do mês vencida" dos Insights, sem régua de esperado até o dia. As OS paradas são as do Radar de Backlog pela conta do cartão dos Insights (sem a OS do backoffice e a usina de teste).<br>
   Peças abaixo do mínimo: os números do alto do Almoxarifado. Inventário a revisar: o número da aba Inventário. Demandas: a aba "Do meu setor" da Caixa de entrada.<br>
