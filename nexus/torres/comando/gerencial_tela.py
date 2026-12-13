@@ -301,6 +301,32 @@ def dados_gerencial_sem_esperar(espera_s: float = 0.0) -> dict | None:
     return copia.get("dados")
 
 
+def copia_na_hora(app) -> tuple[dict | None, bool]:
+    """A cópia do portfólio que JÁ existe, sem conta nenhuma na frente de quem pede: (os dados ou None, é velha?).
+    O Início do administrador a leva dentro da página (13/12/2026, Levi: "sobre o início, ele já tem que vir
+    carregado"): com ela, a capa nasce desenhada, sem "Lendo o portfólio". Vencida ou ausente, a conta nova começa por
+    trás, como no dados.json; nos testes nada começa sozinho."""
+    with app.app_context():
+        copia = current_app.extensions.get("nexus_gerencial") or {}
+        dados = copia.get("dados")
+        vencida = not dados or time.time() - copia.get("ts", 0) > COPIA_S
+        if vencida and not app.config.get("TESTING") and time.time() >= copia.get("tentar_depois", 0):
+            _refazer_por_tras()
+        return dados, _velha()
+
+
+def aquecer(app, espera_s: float = 180.0) -> bool:
+    """A cópia do portfólio refeita agora, por trás (a ronda do `inicio/quente.py`: ao subir e de 15 em 15 min). Em
+    dia, fica; vencida, é a mesma conta de uma thread só do `_refazer_por_tras`, e quem chamou espera por ela (até
+    `espera_s`) para a ronda não passar ao próximo com esta ainda rodando. True = refez."""
+    with app.app_context():
+        copia = current_app.extensions.setdefault("nexus_gerencial", {})
+        if copia.get("dados") and time.time() - copia.get("ts", 0) <= COPIA_S:
+            return False
+        _refazer_por_tras().join(espera_s)
+        return True
+
+
 def _refazer_por_tras() -> threading.Thread:
     """A conta nova numa thread só (quem chega com ela rodando não começa outra). Não entra na fila de subida
     (`casca/subida.py`): nasce do pedido de uma pessoa, que está olhando a tela, e pedido de pessoa não espera a vez."""

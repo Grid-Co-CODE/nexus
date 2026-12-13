@@ -230,7 +230,8 @@ def vista(c: dict) -> dict:
     g = partes.get("gestao") or {}
     sem_gestao = _fora_de(g, "A Gestão PCM não foi lida agora.")
     sem = _semana(partes.get("semana"))
-    v = {"lido": True, "espera": False, "lido_em": c.get("lido_em") or "", "urls": URLS,
+    # `renovando`: a cópia entregue venceu e a nova se lê por trás; a página busca o bloco de novo e troca os números
+    v = {"lido": True, "espera": bool(c.get("renovando")), "lido_em": c.get("lido_em") or "", "urls": URLS,
          "sem": sem, "fora": _fora(partes.get("fora")),
          "rel": _religamento(g) if g.get("ok") else sem_gestao, "mpm": _mpm(g) if g.get("ok") else sem_gestao,
          "bkl": _radar(g) if g.get("ok") else sem_gestao, "alm": _almox(partes.get("almox")),

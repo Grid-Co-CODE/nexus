@@ -92,7 +92,10 @@ def test_quem_nao_e_administrador_nao_ve_o_portfolio_no_inicio(tela, cliente, mo
 
 def test_o_bloco_do_administrador_nao_le_nada(app):
     from nexus.inicio import comando
-    assert comando.bloco(app) == {"tela": TELA, "dados": TELA + "/dados.json?nivel=portfolio"}
+    # sem cópia do portfólio na memória não há o que levar na página (13/12/2026: com ela, vai dentro; ver o teste
+    # tests/test_inicio_quente_13_12.py), e conta nenhuma é feita na frente de quem pede
+    app.extensions.pop("nexus_gerencial", None)
+    assert comando.bloco(app) == {"tela": TELA, "dados": TELA + "/dados.json?nivel=portfolio", "inicial": None}
     assert comando.NOME == "Administrador" and comando.TEMPLATE == "_inicio_comando.html" and comando.CSS == "gerencial.css"
 
 

@@ -1,11 +1,15 @@
 {# O Início do administrador (12/12/2026, Levi: "para quem não tem setor nenhum, admin sem setor, que seria a parte de
    comando, visão gerencial teste. Aí a gente vai colocar ali no início"): a capa do portfólio da Comando › Visão
-   gerencial (teste), desenhada pelo MESMO gerencial.js da tela. Aqui não há dado nenhum: o script pede o portfólio
-   enxuto (`data-dados`) e o clique num cliente leva à tela já nele (`data-base`). Regras em nexus/inicio/CLAUDE.md. #}
+   gerencial (teste), desenhada pelo MESMO gerencial.js da tela. A cópia do portfólio que o Nexus já tem vem DENTRO da
+   página (`vg-inicial`; 13/12/2026, Levi: "sobre o início, ele já tem que vir carregado") e a capa nasce desenhada;
+   sem ela (o Nexus acabou de subir) o script pede o portfólio enxuto (`data-dados`) e o recado de leitura fica ao lado
+   do título (`data-topo`). O clique num cliente leva à tela já nele (`data-base`). Regras em nexus/inicio/CLAUDE.md. #}
 <section class="ip ip--comando" id="ip" data-espera="0">
+<p class="ip-lendo" data-topo="lendo" role="status"{% if v.inicial %} hidden{% endif %}>Lendo o portfólio. Ele aparece aqui em instantes, sem recarregar a página.</p>
 <div class="vg" id="vg" data-dados="{{ v.dados|na_raiz }}" data-base="{{ v.tela|na_raiz }}"
      data-simbolo="{{ url_for('static', filename='comando/grid-simbolo.png') }}">
-  <div id="vg-tela" aria-live="polite"><p class="mudo" style="padding:18px 0">Lendo o portfólio…</p></div>
+  {% if v.inicial %}<script type="application/json" id="vg-inicial">{{ v.inicial|tojson }}</script>{% endif %}
+  <div id="vg-tela" aria-live="polite"></div>
 </div>
 <p class="ip-comando-ir"><a class="ip-ir" href="{{ v.tela|na_raiz }}">Abrir a Visão gerencial (teste) →</a></p>
 <script src="{{ url_for('static', filename='gerencial.js') }}" defer></script>

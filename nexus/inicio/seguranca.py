@@ -200,6 +200,11 @@ def limpar() -> None:
     _FOTO.update(t=0.0, cru=None)
 
 
+def aquecer(app) -> None:
+    """A leitura feita agora, por trás (a ronda do `inicio/quente.py`: ao subir e de 15 em 15 min)."""
+    _C.aquecer(app)
+
+
 def bloco(app) -> dict:
     """O que o `_inicio_seguranca.html` desenha, sem esperar ninguém (o contrato do registro `nexus/inicio`)."""
     return SV.vista(_C.ler(app))

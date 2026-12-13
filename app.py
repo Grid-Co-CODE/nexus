@@ -67,6 +67,8 @@ if __name__ == "__main__":
     pre_carga.aquecer_ao_subir(app)          # as telas quentes depois de subir (13/10/2026; 5 min, ver a função)
     from nexus.pcm import fama_quadro
     fama_quadro.aquecer_ao_subir(app)        # as OS da FAMA do Quadro, na hora e por trás (11/11/2026; só o banco)
+    from nexus.inicio import quente as inicio_quente
+    inicio_quente.ligar(app)                 # o Início de cada setor lido ao subir e de 15 em 15 min (13/12/2026)
     plataforma = (ler_ambiente().get("NEXUS_PLATAFORMA_LOCAL") or "").strip()
     # a plataforma tem pedidos longos (trackers de um dia passam de minutos): mais threads para eles não segurarem o Nexus
     threads = 32 if plataforma else 8

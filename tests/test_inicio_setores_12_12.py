@@ -142,7 +142,7 @@ def test_a_copia_nao_espera_e_cada_parte_diz_o_que_nao_veio(app):
     def fora(app):
         raise TimeoutError("banco")
     c = Copia("teste", {"a": lambda app: {"ok": True, "n": 3}, "b": fora})
-    assert c.ler(app) == {"lido": False, "partes": {}, "lido_em": ""}            # nos testes nada é lido sozinho
+    assert c.ler(app) == {"lido": False, "partes": {}, "lido_em": "", "renovando": False}   # nos testes nada é lido sozinho
     c.atualizar(app)
     lido = c.ler(app)
     assert lido["lido"] and lido["partes"]["a"] == {"ok": True, "n": 3}

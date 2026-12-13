@@ -2,7 +2,21 @@
    Tudo com o prefixo ip- e dentro de .ip: nada daqui encosta no resto da casca. Regras do desenho (Levi): KPI no
    tamanho dos Chamados (24 px), número neutro, a cor só no que pede ação, tabela em cartão (as Garantias dos Chamados),
    um nível de superfície, sem movimento. */
-.ip{max-width:1280px}
+/* a largura toda da página (12/12/2026, Levi: "tem muito espaço lateral [...] tem que ser responsivo para cobrir o
+   máximo de tela possível"): o bloco não tem mais o teto de 1280 px; o texto corrido segue com a medida dele */
+.ip{max-width:none}
+/* o recado do bloco ao lado do título (Levi: "uma notificação ali em paralelo com o nome início"): o inicio-setor.js
+   copia para cá o que o bloco traz em [data-topo], que some do lugar. Sem movimento; a cor só no que pede atenção */
+.ini-topo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin:6px 0 10px}
+.ini-topo .titulo-pagina{margin:0}
+.ini-aviso{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.ini-av{position:relative;margin:0;max-width:1100px;padding:6px 12px 6px 28px;border:1px solid var(--linha);border-radius:10px;
+  background:var(--superficie);font-size:12.5px;line-height:1.45;color:var(--tinta-2)}
+.ini-av::before{content:"";position:absolute;left:12px;top:12px;width:7px;height:7px;border-radius:50%;background:var(--mudo)}
+.ini-av--velho::before{background:var(--alerta-cheio)}
+.ini-av--falha{border-color:var(--critico-a35)}
+.ini-av--falha::before{background:var(--critico-cheio)}
+.ini-topo~#ip [data-topo]{display:none}
 .ip svg{width:100%;height:auto;display:block}
 .ip-lendo,.ip-velho{font-size:13px;line-height:1.6;color:var(--mudo);margin:14px 0 6px;max-width:980px}
 .ip-parecer{font-size:15px;line-height:1.6;color:var(--tinta-2);max-width:980px;margin:14px 0 2px}
@@ -141,11 +155,12 @@ table.ip-imp tbody tr:hover>td{background:color-mix(in srgb,var(--tinta) 4%,tran
 .ip-fontes summary{cursor:pointer;color:var(--tinta-2);font-weight:600;margin-bottom:6px}
 /* o Início de antes (as torres e a versão no ar), fechado embaixo para quem tem o Início do setor */
 /* o seletor do administrador (Início de qual setor) e o aviso do bloco que não montou */
-.ip-setores{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 12px;font:500 12px/18px var(--font-sans);color:var(--mudo)}
-.ip-setores span{margin-right:2px}
-.ip-setores a{padding:3px 10px;border:1px solid var(--linha);border-radius:999px;color:var(--tinta-2);text-decoration:none}
-.ip-setores a:hover{border-color:var(--linha-forte);color:var(--tinta)}
-.ip-setores a.ip-on{background:var(--superficie);border-color:var(--linha-forte);color:var(--tinta);font-weight:600}
+/* o "Ver o Início como" na ponta direita da linha das abas: um seletor em caixa, para não parecer mais uma aba */
+.ip-setores{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 5px auto;font:500 12px/18px var(--font-sans);color:var(--mudo)}
+.ip-setores-op{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;border:1px solid var(--linha);border-radius:9px}
+.ip-setores a{padding:3px 11px;border-radius:7px;color:var(--tinta-2);text-decoration:none}
+.ip-setores a:hover{color:var(--tinta)}
+.ip-setores a.ip-on{background:var(--superficie);color:var(--tinta);font-weight:600}
 .ip-fora{margin:8px 0 14px;color:var(--mudo);font-size:13px}
 .ip-nexus{margin-top:14px;border-top:1px solid var(--linha);padding-top:10px}
 .ip-nexus>summary{cursor:pointer;font:600 12px/18px var(--font-sans);color:var(--tinta-2)}

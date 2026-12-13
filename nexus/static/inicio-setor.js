@@ -8,6 +8,25 @@
   var dica = null, feitas = 0, relogio = null;
   function raiz() { return document.getElementById("ip"); }
 
+  // o recado do bloco (lendo, leitura anterior, fonte fora) ao lado do título, e não num parágrafo a mais (12/12/2026,
+  // Levi: "poderia ficar como uma notificação ali em paralelo com o nome início"): o bloco o traz em [data-topo]
+  // (escondido no lugar pelo CSS) e ele é copiado para #ini-aviso a cada troca do bloco
+  function avisar() {
+    var lugar = document.getElementById("ini-aviso"), r = raiz();
+    if (!lugar) return;
+    var ps = r ? r.querySelectorAll("[data-topo]") : [], n = 0;
+    lugar.textContent = "";
+    for (var i = 0; i < ps.length; i++) {
+      if (ps[i].hidden) continue;
+      var p = document.createElement("p");
+      p.className = "ini-av ini-av--" + ps[i].getAttribute("data-topo");
+      p.innerHTML = ps[i].innerHTML;
+      lugar.appendChild(p); n++;
+    }
+    lugar.hidden = !n;
+  }
+  document.addEventListener("nexus:inicio-aviso", avisar);      // a capa do portfólio (gerencial.js) muda o recado dela
+
   // a dica do quadrado: 'usina · cliente|linha 2|linha 3' (performance/inicio_vista._dica_da_usina)
   function mostrar(el, x, y) {
     if (!dica) { dica = document.createElement("div"); dica.id = "ip-dica"; dica.hidden = true; document.body.appendChild(dica); }
@@ -93,10 +112,10 @@
         var a = abertos(), caixa = document.createElement("div");
         caixa.innerHTML = html;
         var novo = caixa.querySelector("#ip");
-        if (novo) { if (dica) dica.hidden = true; atual.replaceWith(novo); reabrir(a); }
+        if (novo) { if (dica) dica.hidden = true; atual.replaceWith(novo); reabrir(a); avisar(); }
       }
     }).catch(function () {}).then(function () { relogio = setTimeout(buscar, ESPERA_MS); });
   }
-  function comecar() { if (!relogio && raiz()) relogio = setTimeout(buscar, raiz().querySelector(".ip-lendo") ? 2500 : ESPERA_MS); }
+  function comecar() { avisar(); if (!relogio && raiz()) relogio = setTimeout(buscar, raiz().querySelector(".ip-lendo") ? 2500 : ESPERA_MS); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", comecar); else comecar();
 })();

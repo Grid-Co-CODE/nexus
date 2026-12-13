@@ -21,14 +21,14 @@
 {% set cab_ch %}<th>Chamado</th><th>Usina</th><th>Cliente</th><th>Fabricante · equipamento</th><th>Status do chamado</th>{% endset %}
 <section class="ip" id="ip" data-espera="{{ 1 if v.espera else 0 }}" data-url="{{ url_for('casca.inicio', parte='chamados') }}">
 {% if not v.lido %}
-<p class="ip-lendo" role="status">Lendo o quadro de Garantias e as demandas do setor. Os números aparecem aqui em instantes, sem recarregar a página.</p>
+<p class="ip-lendo" data-topo="lendo" role="status">Lendo o quadro de Garantias e as demandas do setor. Os números aparecem aqui em instantes, sem recarregar a página.</p>
 {% else %}
 {% set q = v.q %}
 {% if not q %}
-<p class="aviso" role="status">{{ v.quadro.motivo or "O quadro de Garantias não foi lido agora." }} Os números dos chamados não aparecem; as demandas do setor seguem abaixo.</p>
+<p class="aviso" data-topo="falha" role="status">{{ v.quadro.motivo or "O quadro de Garantias não foi lido agora." }} Os números dos chamados não aparecem; as demandas do setor seguem abaixo.</p>
 {% else %}
-{% if v.quadro.atrasado %}<p class="ip-velho" role="status">{{ v.quadro.atrasado }} Os números são da leitura anterior do quadro.</p>
-{% elif v.quadro.velho %}<p class="ip-velho" role="status">O quadro de Garantias foi lido do Fracttal em {{ v.quadro.quando }}: os chamados abertos ou fechados depois disso só aparecem quando alguém abrir a tela ou usar o Atualizar dela.</p>{% endif %}
+{% if v.quadro.atrasado %}<p class="ip-velho" data-topo="velho" role="status">{{ v.quadro.atrasado }} Os números são da leitura anterior do quadro.</p>
+{% elif v.quadro.velho %}<p class="ip-velho" data-topo="velho" role="status">O quadro de Garantias foi lido do Fracttal em {{ v.quadro.quando }}: os chamados abertos ou fechados depois disso só aparecem quando alguém abrir a tela ou usar o Atualizar dela.</p>{% endif %}
 
 <p class="ip-parecer">{{ 'Está aberto' if q.abertos == 1 else 'Estão abertos' }} <b>{{ mil(q.abertos) }} chamado{{ '' if q.abertos == 1 else 's' }} de garantia</b> em {{ q.usinas }} usina{{ '' if q.usinas == 1 else 's' }}: <b>{{ mil(q.geral["Fabricante"]) }} com o fabricante</b>, <b>{{ mil(q.geral["Grid"]) }} com a Grid</b> e <b>{{ mil(q.geral["Cliente"]) }} com o cliente</b>.
   {% if q.sem.ok %}<b>{{ mil(q.sem.n) }}</b> {{ 'está' if q.sem.n == 1 else 'estão' }} há 5 dias ou mais sem atualização e {% else %}Há {% endif %}<b>{{ mil(q.idade.mais_90) }}</b> aberto{{ '' if q.idade.mais_90 == 1 else 's' }} há mais de 90 dias.</p>

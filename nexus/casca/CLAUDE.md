@@ -15,7 +15,8 @@ administradores". O esboço da Segurança está feito e espera ele ver (nada no 
 - **Quem vê**: o registro (`nexus/inicio.INICIOS`). Quem é do setor abre no Início dele (Performance, Segurança,
   Chamados e PCM, os quatro liberados em 12/12/2026); o administrador vê todos e troca pelo seletor "Ver o Início como"
   (`/?setor=<parte>`, lembrado na sessão; 12/12/2026, Levi: "para admin, no início, aparecesse a opção de dizer como
-  outros setores enxergam"), que traz também o Início dele, "Administrador": o portfólio da Comando › Visão gerencial
+  outros setores enxergam"; desde 13/12/2026 na linha das abas do Início, na ponta direita, `.ini-abas` em
+  `_inicio_abas.html`), que traz também o Início dele, "Administrador": o portfólio da Comando › Visão gerencial
   (teste), que é o que abre para o administrador sem setor ou de setor sem Início. O setor com `liberado` False no
   registro (o Início novo que o Levi ainda não viu) aparece só para o administrador. Nunca o cliente nem o Modo cliente. Setor sem Início segue no de antes.
   `casca._inicio_do_setor` decide e nunca derruba a página (qualquer erro vira o Início de antes, com o erro no log).
@@ -25,6 +26,9 @@ administradores". O esboço da Segurança está feito e espera ele ver (nada no 
 - **De onde vêm os números**: `performance/inicio.py` (a cópia) e `performance/inicio_vista.py` (o que o template
   desenha); regras e fontes na seção "Início do setor Performance" do `nexus/performance/CLAUDE.md`. A casca não calcula
   nada.
+- **A página já vem carregada** (13/12/2026): as cópias são lidas ao subir e numa ronda de 15 em 15 min, das 5h30 às
+  20h (`nexus/inicio/quente.py`); o recado de leitura do bloco aparece ao lado do título (`.ini-topo`, `#ini-aviso`) e
+  o bloco ocupa a largura toda. Regras no `nexus/inicio/CLAUDE.md`.
 - **A página nunca espera**: lê a cópia guardada. Sem cópia (o Nexus acabou de subir) abre dizendo que está lendo, e o
   script busca só o bloco em `/?parte=performance` de 8 em 8 s (no máximo 10 minutos, parado com a aba escondida)
   enquanto `data-espera="1"`: a 1ª leitura, o PR com expurgos em cálculo na plataforma, a conta dos furos rodando. A

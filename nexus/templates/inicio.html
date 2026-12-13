@@ -11,7 +11,14 @@
 {% endif %}{% endblock %}
 {% block conteudo %}
 <p class="gc-eyebrow">{{ ("Setor " ~ setor.nome) if setor else "Nexus" }}</p>
-<h1 class="titulo-pagina">Início</h1>
+{# com o Início do setor, o recado do bloco (lendo, leitura anterior, fonte fora) aparece AO LADO do título, e não num
+   parágrafo a mais (12/12/2026, Levi: "essa mensagem aí segue em parágrafo, mas ele poderia ficar como uma notificação
+   ali em paralelo com o nome início"): o bloco o traz marcado com `data-topo` e o inicio-setor.js o põe aqui #}
+{% if perf %}
+<link rel="stylesheet" href="{{ url_for('static', filename='inicio-setor.css') }}">
+{% if perf.css %}<link rel="stylesheet" href="{{ url_for('static', filename=perf.css) }}">{% endif %}
+<div class="ini-topo"><h1 class="titulo-pagina">Início</h1><div class="ini-aviso" id="ini-aviso" role="status" hidden></div></div>
+{% else %}<h1 class="titulo-pagina">Início</h1>{% endif %}
 {% if aba is defined %}{% include "_inicio_abas.html" %}{% endif %}
 {# os Insights das usinas do supervisor (11/12/2026, Levi: "Faça uma visão na tela início [...] para os supervisores
    aparecer isso"): o que o Nexus IA Insights do dia pede nas usinas dele, logo abaixo das abas; só para o supervisor
@@ -24,12 +31,7 @@
    performance"): para o setor Performance e os administradores, os painéis do setor vêm na frente
    (o bloco do setor, pelo registro `nexus/inicio`) e o Início de antes (as torres e a versão no ar) fica fechado embaixo #}
 {% if perf %}
-<link rel="stylesheet" href="{{ url_for('static', filename='inicio-setor.css') }}">
-{% if perf.css %}<link rel="stylesheet" href="{{ url_for('static', filename=perf.css) }}">{% endif %}
-{# o administrador vê o Início dele e o de todos os setores prontos, e troca por aqui (12/12/2026, Levi: "para admin, no
-   início, aparecesse a opção de dizer como outros setores enxergam"); quem é do setor vê só o dele #}
-{% if perf.setores %}<nav class="ip-setores" aria-label="Ver o Início como qual setor"><span>Ver o Início como</span>
-  {%- for s in perf.setores %}<a href="{{ url_for('casca.inicio', setor=s.parte) }}"{% if s.atual %} class="ip-on" aria-current="page"{% endif %}>{{ s.nome }}</a>{% endfor %}</nav>{% endif %}
+{# o "Ver o Início como" do administrador mora na linha das abas, na ponta direita (`_inicio_abas.html`) #}
 {% if perf.v %}{% with v = perf.v %}{% include perf.template %}{% endwith %}
 {% else %}<p class="ip-fora">O Início de {{ perf.nome }} não montou agora. As telas do setor seguem no menu.</p>{% endif %}
 <script src="{{ url_for('static', filename='inicio-setor.js') }}" defer></script>

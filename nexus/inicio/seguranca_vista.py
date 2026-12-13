@@ -279,7 +279,8 @@ def vista(c: dict) -> dict:
     p = c.get("partes") or {}
     ext, mesa = p.get("ext"), p.get("mesa")
     nomes = {"pts": "das PTs", "ext": "dos extintores", "luvas": "das luvas", "mesa": "da Mesa da Segurança"}
-    return {"lido": True, "espera": False, "lido_em": c.get("lido_em") or "",
+    # `renovando`: a cópia entregue venceu e a nova se lê por trás; a página busca o bloco de novo e troca os números
+    return {"lido": True, "espera": bool(c.get("renovando")), "lido_em": c.get("lido_em") or "",
             "pts": _pts(p.get("pts")), "ext": _ext(ext), "luv": _luvas(p.get("luvas")), "cli": _por_cliente(mesa),
             "ven": _vencem(ext), "conf": _sem_conferencia(ext, mesa), "pend": _pendencias(mesa),
             # a parte que falhou AGORA e segue com a leitura boa de antes (`copia.Copia`): o bloco diz qual

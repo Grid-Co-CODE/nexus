@@ -265,9 +265,10 @@ def vista(lido: dict, hoje: date) -> dict:
     qd, dem = partes.get("quadro") or {}, partes.get("demandas") or {}
     q = do_quadro(qd, hoje) if qd.get("ok") else None
     return {"lido": bool(lido.get("lido")), "lido_em": lido.get("lido_em") or "",
-            # a página só pergunta de novo enquanto NADA foi lido (o Nexus acabou de subir). Sem a cópia do quadro
-            # ela não fica perguntando para sempre: o aviso diz o que falta (alguém abrir a tela de Garantias)
-            "espera": not lido.get("lido"),
+            # a página só pergunta de novo enquanto NADA foi lido (o Nexus acabou de subir) ou enquanto a cópia vencida
+            # se relê por trás (`renovando`, 13/12/2026). Sem a cópia do quadro ela não fica perguntando para sempre: o
+            # aviso diz o que falta (alguém abrir a tela de Garantias)
+            "espera": not lido.get("lido") or bool(lido.get("renovando")),
             "quadro": {"ok": bool(qd.get("ok")), "motivo": qd.get("motivo") or "", "quando": qd.get("quando") or "",
                        "idade_min": qd.get("idade_min"), "velho": bool(qd.get("velho")),
                        "atrasado": qd.get("atrasado") or "", "erro_obs": qd.get("erro_obs") or ""},

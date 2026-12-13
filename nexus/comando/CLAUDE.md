@@ -1483,6 +1483,14 @@ min). O pedido fazia a conta inteira sempre que a cópia de 1 minuto vencia, e n
   KB no lugar de 600 KB). É o que o Início do administrador pede (`nexus/inicio/CLAUDE.md`, "Início do
   administrador"); a tela inteira segue pedindo tudo, porque afunila sem novo pedido.
 
+**No Início do administrador a cópia vem dentro da página** (13/12/2026, Levi: "sobre o início, ele já tem que vir
+carregado"): `gerencial_tela.copia_na_hora(app)` devolve a cópia que há, sem conta nenhuma na frente (vencida, a nova
+começa por trás), e o bloco a põe enxuta num `<script type="application/json" id="vg-inicial">`; o `gerencial.js`
+desenha dela e só pede o `dados.json` quando ela não veio. `gerencial_tela.aquecer(app)` é a conta feita pela ronda do
+Início (`nexus/inicio/quente.py`: ao subir e de 15 em 15 min, das 5h30 às 20h), a mesma de uma thread só. No Início o
+recado "Lendo/Montando o portfólio" fica ao lado do título (`recado()` no script); na tela, dentro dela, como antes.
+Teste: `tests/test_inicio_quente_13_12.py`.
+
 **A tabela Potência por cliente** (12/12/2026, Levi: "esse sublinhado aí no nome do cliente, enfim, o estilo da tabela
 também não tô gostando muito"): em cartão, no padrão das tabelas do Início dos setores (`table.ip-t`): cabeçalho em
 caixa alta miúda, o nome do cliente sem sublinhado (fica verde ao passar o mouse na linha, que inteira clica), a potência

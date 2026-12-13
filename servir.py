@@ -106,6 +106,11 @@ if __name__ == "__main__":
     # sem ela, quem abria o Quadro depois do deploy via "Lendo as OS da FAMA")
     from nexus.pcm import fama_quadro
     fama_quadro.aquecer_ao_subir(app)
+    # o Início de cada setor e o portfólio do administrador lidos ao subir e, das 5h30 às 20h, de 15 em 15 min
+    # (13/12/2026, Levi: "sobre o início, ele já tem que vir carregado [...] esquentar toda manhã"): cada deploy
+    # esvaziava as cópias e quem abria via "Lendo..." (a leitura fria da Segurança, 10,5 s)
+    from nexus.inicio import quente as inicio_quente
+    inicio_quente.ligar(app)
     from nexus.sso import api as sso_api
     sso_api.aquecer_ao_subir(app)          # os livros do SSO da zeladoria, por trás (12/11/2026; só onde ele grava)
     # o que cada pedido esperava quando o Nexus parou de responder (13/10/2026: das 16:50 às 16:53 nem o /saude

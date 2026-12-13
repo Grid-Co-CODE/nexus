@@ -660,7 +660,18 @@
     return fetch(caminho, {credentials: "same-origin"}).then(function (r) { return r.json(); });
   }
   var URL_DADOS = raiz.getAttribute("data-dados");
+  /* no Início o recado de leitura fica no parágrafo [data-topo] do bloco, que o inicio-setor.js mostra ao lado do
+     título (13/12/2026); na tela da Visão gerencial não há esse parágrafo e o recado segue dentro dela */
+  function recado(txt) {
+    var p = BASE ? document.querySelector("#ip > [data-topo]") : null;
+    if (!p) return false;
+    if (txt) p.textContent = txt;
+    p.hidden = !txt;
+    document.dispatchEvent(new CustomEvent("nexus:inicio-aviso"));
+    return true;
+  }
   function falhou(e) {
+    recado("");
     tela.innerHTML = '<p class="vg-aviso" style="padding:18px 0">Não consegui ler o portfólio agora' + (e && e.message && e.message !== "sem dados" ? " (" + esc(e.message) + ")" : "") + ". Recarregue a página em instantes.</p>";
   }
   /* a cópia servida era velha: a nova se faz por trás; quando chega, o rodapé a oferece (até 2 min de espera) */
@@ -676,14 +687,21 @@
   function carregar(k) {
     pedir(URL_DADOS).then(function (d) {
       if (d && d.montando) {
-        tela.innerHTML = '<p class="mudo" style="padding:18px 0">Montando o portfólio: a primeira leitura depois de uma atualização do Nexus leva cerca de um minuto. A tela abre sozinha.</p>';
+        var montando = "Montando o portfólio: a primeira leitura depois de uma atualização do Nexus leva cerca de um minuto. A tela abre sozinha.";
+        if (!recado(montando)) tela.innerHTML = '<p class="mudo" style="padding:18px 0">' + montando + '</p>';
         if (k < 60) setTimeout(function () { carregar(k + 1); }, 3000); else falhou();
         return;
       }
       if (!d || !d.ok) throw new Error("sem dados");
+      recado("");
       D = d; ler(); desenhar();
       if (d.velho) esperarNova(0);
     }).catch(falhou);
   }
-  carregar(0);
+  /* no Início do administrador a cópia que o Nexus já tinha vem DENTRO da página (13/12/2026, Levi: "sobre o início,
+     ele já tem que vir carregado"): a capa nasce desenhada, sem pedido nenhum; velha, a nova é oferecida no rodapé */
+  var INICIAL = null, veio = document.getElementById("vg-inicial");
+  if (veio) { try { INICIAL = JSON.parse(veio.textContent); } catch (e) { INICIAL = null; } }
+  if (INICIAL && INICIAL.ok) { D = INICIAL; ler(); desenhar(); if (INICIAL.velho) esperarNova(0); }
+  else carregar(0);
 })();

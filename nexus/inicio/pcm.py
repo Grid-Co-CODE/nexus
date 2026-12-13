@@ -287,6 +287,11 @@ def atualizar(app, fontes: dict | None = None) -> None:
     _C.atualizar(app, fontes)
 
 
+def aquecer(app) -> None:
+    """A leitura feita agora, por trás (a ronda do `inicio/quente.py`: ao subir e de 15 em 15 min)."""
+    _C.aquecer(app)
+
+
 def _semana_pedida() -> str:
     """O que veio no filtro de semana do bloco (`?semana=`), quando há um pedido da página."""
     from flask import has_request_context, request

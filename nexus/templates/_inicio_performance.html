@@ -8,12 +8,12 @@
 {% set leg %}<i class="ip-lg ip-lg--voltou"></i>voltou <i class="ip-lg ip-lg--aberto"></i>não voltou · por dia do mês{% endset %}
 <section class="ip" id="ip" data-espera="{{ 1 if v.espera else 0 }}" data-url="{{ url_for('casca.inicio', parte='performance') }}">
 {% if not v.lido %}
-<p class="ip-lendo" role="status">Lendo a Plataforma de Performance e as telas do Nexus. Os números aparecem aqui em instantes, sem recarregar a página.</p>
+<p class="ip-lendo" data-topo="lendo" role="status">Lendo a Plataforma de Performance e as telas do Nexus. Os números aparecem aqui em instantes, sem recarregar a página.</p>
 {% else %}
 {% if not v.tem_plataforma %}
-<p class="aviso" role="status">{{ v.motivo or "A Plataforma de Performance não respondeu agora." }} Os números das telas dela não aparecem; os do Nexus seguem abaixo.</p>
+<p class="aviso" data-topo="falha" role="status">{{ v.motivo or "A Plataforma de Performance não respondeu agora." }} Os números das telas dela não aparecem; os do Nexus seguem abaixo.</p>
 {% elif v.motivo %}
-<p class="ip-velho" role="status">{{ v.motivo }} Os números da plataforma são da leitura de {{ v.lido_em }}.</p>
+<p class="ip-velho" data-topo="velho" role="status">{{ v.motivo }} Os números da plataforma são da leitura de {{ v.lido_em }}.</p>
 {% endif %}
 
 {% if v.tem_plataforma %}

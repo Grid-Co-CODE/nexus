@@ -159,8 +159,20 @@ def atualizar(app, leitor=None, fontes=None) -> None:
         _EM_CURSO[0] = False
 
 
+def aquecer(app) -> bool:
+    """A leitura feita agora, na thread de quem chama (a ronda do `inicio/quente.py`: ao subir e de 15 em 15 min). Com
+    outra em curso, não começa uma segunda. True = releu."""
+    with _TRAVA:
+        if _EM_CURSO[0]:
+            return False
+        _EM_CURSO[0] = True
+    atualizar(app)
+    return True
+
+
 def copia(app, em_fundo=True) -> dict:
-    """{"lido", "plataforma", "motivo", "nexus", "lido_em"} SEM esperar ninguém; vencida, a leitura começa por trás.
+    """{"lido", "plataforma", "motivo", "nexus", "lido_em", "renovando"} SEM esperar ninguém; vencida, a leitura começa
+    por trás (`renovando`: a página busca o bloco de novo e troca os números).
     `lido` False = nunca leu (logo depois de subir). Nos testes nada é lido sozinho (nem rede, nem banco): o teste chama
     `atualizar` com as fontes dele."""
     agora = time.monotonic()
@@ -170,11 +182,12 @@ def copia(app, em_fundo=True) -> dict:
         dispara = dispara and em_fundo and not app.config.get("TESTING")
         if dispara:
             _EM_CURSO[0] = True
+        renovando = _EM_CURSO[0]
     if dispara:
         threading.Thread(target=atualizar, args=(app,), name="nexus-inicio-performance", daemon=True).start()
     with _TRAVA:
         return {"lido": _COPIA["lido"], "plataforma": _COPIA["plataforma"], "motivo": _COPIA["motivo"],
-                "nexus": dict(_COPIA["nexus"]), "lido_em": _COPIA["lido_em"]}
+                "nexus": dict(_COPIA["nexus"]), "lido_em": _COPIA["lido_em"], "renovando": renovando}
 
 
 def bloco(app) -> dict:

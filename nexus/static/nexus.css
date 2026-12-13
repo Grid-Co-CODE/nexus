@@ -230,6 +230,11 @@ a{color:inherit}
   border-bottom:2px solid transparent;margin-bottom:-1px}
 .gc-subabas a:hover{color:var(--tinta)}
 .gc-subabas a[aria-current="page"]{color:var(--tinta);border-bottom-color:var(--verde)}
+/* a linha das abas do Início leva, na ponta direita, o "Ver o Início como" do administrador (13/12/2026; o desenho dele
+   está em inicio-setor.css): a linha de baixo passa a ser a da linha inteira */
+.ini-abas{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:0 18px;
+  border-bottom:1px solid var(--linha);margin:14px 0 6px}
+.ini-abas>.gc-subabas{border-bottom:0;margin:0}
 
 /* O "!" das explicações (_explica.html): o padrão do Nexus para todo "entenda esta tela", "de onde vem", "como se conta",
    "como ler" e "o que é" (05/11/2026, Levi: "padrão nexus!"). É o de Extintores (hseq.css, 24/10/2026), com o mesmo

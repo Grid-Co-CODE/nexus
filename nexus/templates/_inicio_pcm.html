@@ -22,7 +22,7 @@
 <section class="ip" id="ip" data-espera="{{ 1 if v.espera else 0 }}" data-url="{{ url_for('casca.inicio', parte='pcm', semana=request.args.get('semana') or none) }}">
 <script src="{{ url_for('static', filename='lista-sugestoes.js') }}" defer></script>
 {% if not v.lido %}
-<p class="ip-lendo" role="status">Lendo a programação da semana, a Gestão PCM e o almoxarifado. Os números aparecem aqui em instantes, sem recarregar a página.</p>
+<p class="ip-lendo" data-topo="lendo" role="status">Lendo a programação da semana, a Gestão PCM e o almoxarifado. Os números aparecem aqui em instantes, sem recarregar a página.</p>
 {% else %}
 {% if v.sem.ok or v.rel.ok %}
 <p class="ip-parecer">

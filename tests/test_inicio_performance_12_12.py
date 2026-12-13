@@ -191,7 +191,7 @@ def test_o_pr_com_expurgos_em_calculo_mantem_a_pagina_perguntando(app, cliente):
 def test_nos_testes_a_copia_nao_le_nada_sozinha(app):
     antes = __import__("threading").active_count()
     c = IP.copia(app)
-    assert c == {"lido": False, "plataforma": None, "motivo": "", "nexus": {}, "lido_em": ""}
+    assert c == {"lido": False, "plataforma": None, "motivo": "", "nexus": {}, "lido_em": "", "renovando": False}
     assert __import__("threading").active_count() == antes
 
 

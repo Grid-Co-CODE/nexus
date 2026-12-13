@@ -46,6 +46,8 @@ nova de análise: é a porta para as telas donas.
   divergir, está errado.
 - A página nunca espera: lê uma cópia em memória, relida por trás (thread única, 60 s; 30 s depois de falha). Nos testes
   nada é lido sozinho: o teste chama `atualizar(app, leitor, fontes)` com as fontes dele.
+- A página já vem carregada (13/12/2026): a cópia é lida ao subir e numa ronda de 15 em 15 min, das 5h30 às 20h
+  (`quente.py`; seção "O Início já vem carregado"). O módulo do setor entra na ronda com `aquecer(app)`.
 - Cada parte volta `{"ok": True, ...}` ou `{"ok": False, "motivo": "..."}`. A que não veio aparece como "sem leitura
   agora", nunca como zero; a leitura que falha não apaga a boa de antes.
 - Nada de fonte paga nem de pedido ao Fracttal para montar o Início: só o que o Nexus já tem guardado.
@@ -55,7 +57,8 @@ nova de análise: é a porta para as telas donas.
 | Peça | Onde | O que o setor novo faz |
 |---|---|---|
 | o registro | `nexus/inicio/__init__.py` (`INICIOS`: parte, setor, módulo, liberado ao setor) | já está listado; nada a mexer |
-| a cópia | `nexus/inicio/copia.py` (`Copia(nome, fontes)`: `ler(app)`, `atualizar(app, fontes)`, `limpar()`) | `_C = Copia("<parte>", FONTES)` |
+| a cópia | `nexus/inicio/copia.py` (`Copia(nome, fontes)`: `ler(app)`, `atualizar(app, fontes)`, `aquecer(app)`, `limpar()`) | `_C = Copia("<parte>", FONTES)` |
+| a ronda | `nexus/inicio/quente.py` (ao subir e de 15 em 15 min, das 5h30 às 20h) | `def aquecer(app): _C.aquecer(app)` no módulo |
 | o kit de desenho (puro) | `nexus/inicio/kit.py` (`mil`, `virg`, `pl`, `dia_mes`, `curto`, `serie_do_mes`, `barras_deitadas`, `MESES`) | importa |
 | as macros | `templates/_inicio_macros.html` (`serie`, `deitadas`, `sem_leitura`, `pe`, `mil`, `vazio`) | `{% from ... import ... %}` |
 | o visual e o comportamento | `static/inicio-setor.css` e `.js` (classes `ip-`: `ip-fileira`, `ip-pn`, `ip-gav`, `ip-cartao`, `ip-kpis`, `#ip-dica`) | usa as MESMAS classes; só o que faltar vai num `static/inicio-<parte>.css` próprio (`CSS = "inicio-<parte>.css"` no módulo) |
@@ -66,11 +69,22 @@ nova de análise: é a porta para as telas donas.
 - **O contrato do módulo**: `bloco(app)` devolve o que o template desenha SEM esperar ninguém (lê a `Copia`). Se levantar,
   o registro mostra "não montou agora" e os outros setores seguem; módulo que não carrega some do seletor, com o erro no log.
 - **`data-espera="1"`** faz o `inicio-setor.js` buscar o bloco de novo em `/?parte=<parte>` de 8 em 8 s (a 1ª leitura
-  depois de o Nexus subir). O script só troca o bloco que vem com `X-Nexus-Parte: inicio-<parte>`.
+  depois de o Nexus subir, e a cópia vencida que se relê por trás: `renovando` na cópia vira `espera` na vista). O
+  script só troca o bloco que vem com `X-Nexus-Parte: inicio-<parte>`.
+- **O recado do bloco vai ao lado do título** (12/12/2026, Levi: "essa mensagem aí segue em parágrafo, mas ele poderia
+  ficar como uma notificação ali em paralelo com o nome início"): o parágrafo de leitura do topo do bloco leva
+  `data-topo="lendo"` (está lendo), `"velho"` (os números são da leitura anterior) ou `"falha"` (a fonte não veio). O
+  CSS o esconde no lugar (`.ini-topo~#ip [data-topo]`) e o `inicio-setor.js` (`avisar`) o copia para `#ini-aviso`, ao
+  lado do `<h1>`, a cada troca do bloco. Sem movimento; a cor só no ponto (âmbar no velho, vermelho na falha). O bloco
+  novo só precisa marcar o parágrafo.
+- **A largura toda** (Levi: "tem muito espaço lateral [...] tem que ser responsivo para cobrir o máximo de tela
+  possível"): `.ip` não tem mais o teto de 1280 px; as fileiras são frações da largura e os gráficos crescem com o
+  painel. O texto corrido (o parecer, o resumo) segue com a medida dele, para a linha não ficar comprida demais.
 - **O clique**: o painel é um `<button class="ip-pn" data-abre="<chave>">` e a gaveta dele é `<div id="ip-gav-<chave>"
   hidden>` dentro do mesmo `.ip-bloco`; o script cuida do resto. A dica (`#ip-dica`) lê `data-dica="linha 1|linha 2"`.
 - **Quem vê**: o registro. `liberado` False = só o administrador (pelo seletor "Ver o Início como", `/?setor=<parte>`,
-  lembrado na sessão): é como nasce o Início de um setor novo. Liberar ao time é trocar para True, depois de o Levi olhar.
+  lembrado na sessão; desde 13/12/2026 ele fica na linha das abas, na ponta direita, em `_inicio_abas.html`: Levi, "está
+  criando uma linha a mais, está ocupando mais espaço na tela"): é como nasce o Início de um setor novo. Liberar ao time é trocar para True, depois de o Levi olhar.
   Com True, quem é do setor abre o Nexus já no Início dele, sem seletor. Nunca o cliente nem o Modo cliente.
 - **O administrador** (12/12/2026, Levi: "para admin, no início, aparecesse a opção de dizer como outros setores
   enxergam"): o seletor "Ver o Início como" lista o Início dele (`comando`, "Administrador") e o de cada setor pronto; é
@@ -96,11 +110,44 @@ ganhou o filtro de semana; a Segurança ficou como estava ("faça da forma que a
 **À tarde (12/12/2026):** nasceu o Início do administrador (o portfólio da Visão gerencial), o seletor passou a se
 chamar "Ver o Início como" e a leitura do portfólio deixou de segurar o pedido (seção "Início do administrador").
 
+**13/12/2026:** o Início passou a vir carregado (a volta do boot e a ronda), o "Ver o Início como" foi para a linha
+das abas, o recado de leitura foi para o lado do título e o bloco ocupa a largura toda (seção "O Início já vem
+carregado" e os itens acima). No ar depois de o Levi ver as fotos.
+
 **O filtro digitável de um bloco** (nasceu na semana do PCM): um `<form method="get">` para o Início com o `setor` do
 bloco escondido e um campo `data-lista="<id>"` (o `lista-sugestoes.js`, a lista do Nexus; nunca `<select>` nem
 `<datalist>`) marcado com `data-envia`. O `inicio-setor.js` manda o formulário quando a pessoa escolhe na lista; o que
 ela digita vai com Enter. O módulo lê o pedido em `bloco(app)` (`flask.request`, quando há pedido) e troca só a parte
 filtrada por cima da cópia; o `data-url` do bloco leva o mesmo parâmetro, para a busca por trás não voltar ao padrão.
+
+## O Início já vem carregado (`quente.py`; 13/12/2026)
+
+Levi, 12/12/2026: "sobre o início, ele já tem que vir carregado, tá? E a gente pode bolar uma forma de esquentar toda
+manhã, algo do tipo. Mas está demorando muito para carregar administrador, performance, segurança, chamados, PCM".
+
+- **O caso**: cada Início só lia a cópia quando alguém abria a página, e todo deploy esvazia as cópias (em 12/12 foram
+  dois, 15:50 e 17:00, e ele abriu logo depois de cada um). Quem chegava via "Lendo..." até a leitura fria acabar.
+  Medido em 12/12 no PC, banco real, processo novo, só leitura: Segurança 10,5 s (59 pedidos ao banco, 18 MB), PCM 4,9 s
+  (31 pedidos), Performance 0,6 s (sem a plataforma, que o PC não alcança), Chamados 0,5 s, o portfólio 23 s.
+- **A volta do boot**: ao subir, o `quente.py` lê os cinco, cada um na vez dele da fila de subida (`casca/subida.py`).
+  Quem liga é o `servir.py` e o `app.py`; `NEXUS_PRE_CARGA=0` desliga junto; nos testes não roda.
+- **A ronda**: depois, de 15 em 15 min (`RONDA_S`), das 5h30 às 20h (`na_janela`, UTC-3): é o "esquentar toda manhã", e
+  durante o dia a cópia que a pessoa encontra tem no máximo 15 min. Ela aparece na hora e, vencida (1 ou 5 min, a
+  validade de cada bloco), a leitura nova começa por trás e a página troca os números sozinha (`renovando`).
+  Por que 15 min e não 1: a ronda é pedido ao banco sem ninguém olhando (medido: 3 s, 39 pedidos, 7 MB cada uma, com
+  tudo lido e 4 min parado), e quem abre já dispara a releitura dele. Fora desse horário não há ronda (a plataforma
+  não é acordada de madrugada para ninguém): a 1ª abertura mostra a cópia de antes e relê por trás, como sempre.
+- **O portfólio do administrador** vai DENTRO da página (`comando.bloco` -> `inicial`, `gerencial_tela.copia_na_hora`):
+  com a cópia na memória, a capa nasce desenhada, sem pedido e sem "Lendo o portfólio"; velha (mais de 5 min), vai
+  marcada `velho` e a tela oferece a nova no rodapé; sem cópia, a página pede o portfólio como antes. A ronda o refaz
+  quando venceu (`gerencial_tela.aquecer`: a mesma conta de uma thread só).
+- **Medido depois** (13/12, banco real, processo novo, só leitura): antes da volta do boot as cinco páginas abrem em
+  "Lendo"; a volta leva 23 s (o portfólio é quase tudo); depois dela as cinco abrem prontas em 0,004 a 0,014 s, e a do
+  administrador com a cópia dentro. No servidor a conta fria do portfólio leva mais (a família dela mediu 48 a 55 s em
+  29/11): é o tempo em que a página ainda diz que está lendo logo depois de um deploy.
+- **Como provar**: `python -m pytest tests/test_inicio_quente_13_12.py -q` (a cópia que aquece e diz `renovando`, a
+  ronda e o horário, quem liga, o portfólio dentro da página, o seletor na linha das abas, o recado ao lado do título,
+  a largura). No ar: reiniciar o Nexus e abrir o Início de cada setor depois de um minuto: nenhum em "Lendo".
 
 ## Início do administrador (`comando.py`, `templates/_inicio_comando.html`; 12/12/2026)
 
@@ -109,7 +156,8 @@ comando, visão gerencial teste. Aí a gente vai colocar ali no início."
 
 - **O que é**: a capa do portfólio da Comando › Visão gerencial (teste), no Início: os MWp sob gestão, o símbolo, o anel
   por cliente e a tabela Potência por cliente. É a MESMA tela, desenhada pelo mesmo `static/gerencial.js` (e o
-  `gerencial.css`): o bloco não tem número nenhum e não lê nada (`comando.bloco` devolve só os dois endereços). Regra,
+  `gerencial.css`): o bloco não faz conta nenhuma (`comando.bloco` devolve os dois endereços e, desde 13/12/2026, a
+  cópia do portfólio que o Nexus já tem, enxuta, para a capa nascer desenhada: seção "O Início já vem carregado"). Regra,
   fontes e a nota do contrato: `nexus/comando/CLAUDE.md`, seção "A Visão gerencial (teste)".
 - **O que muda no Início**: o `data-base` (o endereço da tela) faz o clique num cliente LEVAR à Visão gerencial já
   nele (`?cliente=`), em vez de afunilar dentro do Início; o `data-dados` pede o portfólio enxuto

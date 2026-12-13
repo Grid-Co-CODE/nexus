@@ -14,10 +14,10 @@
 {% macro s(n) %}{{ '' if n == 1 else 's' }}{% endmacro %}
 <section class="ip" id="ip" data-espera="{{ 1 if v.espera else 0 }}" data-url="{{ url_for('casca.inicio', parte='seguranca') }}">
 {% if not v.lido %}
-<p class="ip-lendo" role="status">Lendo as telas da Segurança (APR e PT, Extintores, EPI e EPC e a Mesa). Os números aparecem aqui em instantes, sem recarregar a página.</p>
+<p class="ip-lendo" data-topo="lendo" role="status">Lendo as telas da Segurança (APR e PT, Extintores, EPI e EPC e a Mesa). Os números aparecem aqui em instantes, sem recarregar a página.</p>
 {% else %}
 {% if v.atrasos %}
-<p class="ip-velho" role="status">A leitura de agora {{ v.atrasos|join(" e ") }} falhou. Os números dessa parte são os da leitura anterior.</p>
+<p class="ip-velho" data-topo="velho" role="status">A leitura de agora {{ v.atrasos|join(" e ") }} falhou. Os números dessa parte são os da leitura anterior.</p>
 {% endif %}
 
 <p class="ip-parecer">

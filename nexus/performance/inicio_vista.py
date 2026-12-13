@@ -251,7 +251,7 @@ def vista(c: dict) -> dict:
         "urls": {"sala": na_moldura(T_SALA), "analise": na_moldura(T_ANALISE), "validacao": U_VALIDACAO, "furos": U_FUROS},
     }
     # a página busca o bloco de novo enquanto falta algo que ainda vai chegar: a 1ª leitura, o PR com expurgos em
-    # cálculo na plataforma, a conta dos furos rodando
-    v["espera"] = (not v["lido"] or bool(exp.get("montando")) or bool(v["res"].get("pend"))
+    # cálculo na plataforma, a conta dos furos rodando, a cópia vencida que se relê por trás (`renovando`, 13/12/2026)
+    v["espera"] = (not v["lido"] or bool(c.get("renovando")) or bool(exp.get("montando")) or bool(v["res"].get("pend"))
                    or bool((nx.get("furos") or {}).get("calculando")) or (v["lido"] and not nx))
     return v
