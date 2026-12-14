@@ -127,9 +127,12 @@ def test_a_ronda_le_cada_inicio_e_o_que_falha_nao_leva_os_outros(app, monkeypatc
     monkeypatch.setattr(SEG, "aquecer", lambda app: (_ for _ in ()).throw(TimeoutError("o banco não respondeu")))
     monkeypatch.setattr(CH, "aquecer", lambda app: lidos.append("chamados"))
     monkeypatch.setattr(PCM, "aquecer", lambda app: lidos.append("pcm"))
+    # 14/12/2026: a aba Usinas não é de um setor, mas guarda cópia e entra na ronda, no fim (`quente.ABAS`)
+    from nexus.inicio import usinas as US
+    monkeypatch.setattr(US, "aquecer", lambda app: lidos.append("usinas"))
     Q.desligar()
     out = Q.aquecer_todos(app)
-    assert lidos == ["comando", "performance", "chamados", "pcm"]
+    assert lidos == ["comando", "performance", "chamados", "pcm", "usinas"]
     assert out["seguranca"] == "TimeoutError" and all(isinstance(out[p], float) for p in lidos)
     assert Q.estado()["rondas"] == 1 and Q.estado()["ultima"] == out
     # na volta do boot cada um espera a vez dele na fila de subida
@@ -145,7 +148,9 @@ def test_a_ronda_le_cada_inicio_e_o_que_falha_nao_leva_os_outros(app, monkeypatc
         def __exit__(self, *a):
             return False
     Q.aquecer_todos(app, vez=Vez)
-    assert vezes == ["nexus-inicio-" + p for p in ("comando", "performance", "seguranca", "chamados", "pcm")]
+    assert vezes == ["nexus-inicio-" + p for p in ("comando", "performance", "seguranca", "chamados", "pcm", "usinas")]
+    # com um registro de fora (os testes), só ele: as abas entram com o registro de verdade
+    assert set(Q.aquecer_todos(app, registro=(("comando", None, "nexus.inicio.comando", False),))) == {"comando"}
     Q.desligar()
 
 

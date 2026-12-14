@@ -36,6 +36,7 @@ RESUMO = {
     "evento_aparelho": "Cada aparelho que recebeu ou perdeu a chave do mapa de equipe",
     "decisao_piloto": "Quem entrou ou saiu do piloto do mapa de equipe, e quem decidiu",
     "acesso_mapa": "Quem abriu o mapa de equipe ou a rota de um técnico, e quando",
+    "senha_vista": "Quem pediu para ver cada senha de acesso das usinas, e quando",
     "pedido_area": "Os pedidos de retorno a cada área, com o prazo e a resposta",
     "mensagem_conversa": "As mensagens com @menção de cada insight, OS e usina",
     "evento_aviso": "Os avisos das OS no sino: solicitação que virou OS e quem já leu",
@@ -149,6 +150,9 @@ PARA_QUE = {
     "decisao_piloto": "Guarda cada decisão de colocar um técnico no piloto do Mapa de equipe ou de tirá-lo, com o dia e "
                       "a hora, e quem decidiu só por HMAC. Serve para provar que só participa do piloto quem foi "
                       "incluído de propósito.",
+    "senha_vista": "Guarda cada vez que alguém clicou em Mostrar numa senha da aba Início → Usinas (AnyDesk, computador "
+                   "da usina, portal, logger): o dia, a hora, a usina e quem foi. A senha não fica aqui, só o registro "
+                   "de que foi vista. Serve para saber quem teve acesso a qual senha",
     "acesso_mapa": "Guarda cada vez que alguém abriu o Mapa de equipe ou a rota de um técnico, com o dia e a hora. É a "
                    "trilha da LGPD: serve para responder quem viu a localização de quem, e quando.",
     "fechamento": "Guarda cada tarefa de manutenção que o técnico fecha no App de Campo, com a nota que o painel deu, "

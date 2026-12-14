@@ -378,3 +378,57 @@ gráfico. A OS de uma linha abre em `/t/comando/conversa/os/<os>`, o endereço q
 (`/?setor=pcm` e `/?parte=pcm`), a parte que não veio ("sem leitura agora", nunca zero), cada fonte contra a função
 dona (a semana pelo `quadro.estado`; a Gestão PCM contra o `insights_pcm.montar`), nenhum nome de pessoa saindo das
 fontes e cada link `/t/...` do bloco contra o menu e o mapa de rotas.
+
+## A aba Usinas (`usinas.py`, `templates/inicio_usinas.html`, `static/inicio-usinas.css|js`; 14/12/2026)
+
+Hebert Rabelo, nas Sugestões (16/11/2026): uma "aba de busca com relação aos ativos" (os trackers, a senha do
+smartlogger, os projetos, o IP da NCU, quem cuida da usina). Levi, 14/12/2026: "Em início quero uma aba chamada
+'Usinas'". Não é o Início de um setor: é uma aba de todos (`/?aba=usinas`), entre Visão geral e Atualizações. O cliente
+não vê (o portão; e o Modo cliente do administrador leva 403).
+
+**O desenho, aprovado em 4 rodadas de esboço** (cada frase virou regra da tela; o teste
+`test_a_tela_segue_o_que_o_levi_aprovou` segura):
+- "aparece primeiro uma tabela das usinas [...] aí se a pessoa clica, aí aparece a pesquisa dela": a tabela das
+  usinas mobilizadas e a ficha no clique (uma aberta por vez; a busca que sobra com uma usina já a abre);
+- colunas, todas no centro ("centralize todas as colunas"): Usina, Fracttal (o código; "esse código aí debaixo do nome
+  não ficou legal não. Pode ter uma coluna para Fracttal"), Cliente, MWp, Inversores, Equipe, Técnicos, Supervisor de
+  campo e Gestor de contrato. **Supervisor de campo = o Responsável O&M da usina** ("acho que é responsável O&M, né?");
+  o supervisor da região de campo está vago nas 8 regiões e não é o que a coluna mostra;
+- "esses textos que estão em cima do filtro [...] se tiver alguma mensagem para dar, bota ali em paralelo com o nome
+  início [...] aqui menos é mais": o recado (e a parte que não foi lida) fica ao lado do título, e não há parágrafo
+  em cima do filtro;
+- "eu quero uns cardzinhos com o nome de cada cliente": os cards de cliente em cima, que marcam o mesmo filtro Cliente
+  do painel (a etiqueta "Cliente:" do padrão não aparece aqui, porque repetiria o card);
+- "a lista seja no estilo Nexus e seja digitável": o filtro é o `filtros-os.js` em modo local (busca na barra; Cliente
+  e Usina digitáveis no painel, a Usina só com as do cliente escolhido);
+- "diminuir em 30% o tamanho da fonte, para a linha ficar um pouquinho mais baixa, para caber o máximo de usinas": a
+  tabela em 9 px (27 usinas à vista em 1536 x 1000, eram 14);
+- "ao expandir [...] as palavras parece que vão se chocar, não tem nenhuma hierarquia visual": na ficha, rótulo pequeno
+  em cima e valor forte embaixo; uma régua verde prende a ficha à linha (nada de caixa dentro de caixa);
+- "a parte de quem cuida, equipamentos e projetos e documentos fica em cima do senhas e acessos": essa é a ordem.
+
+**De onde vem cada coisa** (nenhuma conta nova; `usinas.py`, três fontes numa `Copia` de 5 min, aquecida pela ronda do
+`quente.py` em `ABAS`):
+- `cadastro`: as mobilizadas do `campo/visao._Base` (a lista das telas de campo), com cliente, cidade, equipe, os
+  técnicos da equipe (a regra do `_time`: vínculo de campo, não desligado), Gestor de contrato e Responsável O&M; os
+  inversores, cabines e strings da estrutura do Nexus (`cadastro/estrutura_usina.resumo`), e sem ela o número da ficha;
+- `fracttal`: os trackers (família ETKR com a descrição "Tracker...") e a estação (ESTM) dos ativos que o Nexus já
+  guarda (`estrutura_usina.dimensao`; nenhum pedido ao Fracttal). Quando o cadastro diz outro número de trackers, a
+  ficha mostra os dois, em âmbar (medido em 14/12/2026: igual em 67 usinas, diferente em 14);
+- `acessos`: o índice do livro de acessos (`cadastro/acessos_usina.indice`), SEM senha. Ver `nexus/cadastro/CLAUDE.md`,
+  seção "O livro de acessos das usinas". O endereço que é um site (http ou https) sai como link, mostrando o servidor.
+A parte que não veio é dita ao lado do título e as outras seguem; sem o cadastro a tela diz "Lendo as usinas" e se busca
+de novo (logo depois de subir), ou mostra o motivo com o "Tentar de novo".
+
+**A senha nunca vem na página.** O JSON da página só sabe que a senha existe (`p`) e leva a referência do acesso (`r`). O
+"Mostrar" faz `POST /?aba=usinas&acao=mostrar` (mesma origem + o código do formulário da sessão), o servidor registra
+quem viu ANTES de responder e devolve a senha e a nota daquele acesso, sem cache; o "Ocultar" e qualquer novo desenho da
+tabela a tiram da tela.
+
+**O pé da aba** (fechado): "Acessos sem usina ligada" (o que a planilha traz e não ligou a usina mobilizada nenhuma:
+nada some); e, só para o administrador, "Livro de acessos" (o envio da planilha: Conferir e Gravar) e "Quem viu senhas".
+
+**O que falta e está dito na tela**: a pasta de projetos de cada usina ("nenhuma ligada": o Nexus ainda não guarda o
+link); o número oficial de trackers (a ficha mostra o do Fracttal e avisa a diferença).
+
+**Como provar**: `python -m pytest tests/test_inicio_usinas_14_12.py -q` (planilha e valores inventados).

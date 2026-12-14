@@ -39,6 +39,7 @@ eu quiser expandir eu clico"): um `<details>` fechado com a contagem; o clique a
 | `setores.py` | o setor de cada pessoa do Fracttal e a lista de setores, no livro `nexus_setores` do banco (12/10/2026) |
 | `ligacao_campo.py` | a ligação por ID do que o App de Campo grava: `usina_id` pelo `de_para`, `pessoa_id` pelo nome e `codigo_da_pessoa` (o HMAC do e-mail que o App manda). Morava em `campo/ligacao_cadastro.py` até 08/11/2026 (32 módulos, inclusive 5 fatos de `dados/`, iam ao Campo buscar a chave comum); o endereço antigo reexporta daqui para os ramos em andamento |
 | `estrutura_usina.py` + `telas_equipamentos.py` + `depara_fontes.py` | tela Base → Equipamentos das usinas (com as fontes de dados na mesma tela desde 17/11/2026, o de-para da plataforma lido pela ponte): a usina ligada à mão às chaves do supervisório e os equipamentos dela nas colunas da aba Equipamentos (cabines, inversores, strings, potência), no livro `nexus_estrutura_usina` (13/10/2026; sem Fracttal na tela) |
+| `acessos_planilha.py` + `acessos_usina.py` | o livro de acessos das usinas (a planilha de senhas do COS, cifrada e compacta) e a trilha de quem viu cada senha; a tela é a aba Início → Usinas (14/12/2026, seção própria abaixo) |
 | `telas.py` | as rotas, penduradas nas torres Base e Pessoas |
 
 Campo novo entra em `esquema.py`, e as telas, a importação e a lista acompanham sozinhas.
@@ -1377,6 +1378,74 @@ colunas (a maioria escondida: o seletor de colunas mostra sem recarregar), e a p
 - Sem o espaço em branco entre as células e sem o `class=""` vazio: a mesma tabela, 936 KB.
 - Depois: 0,02 a 0,03 s por visita. Prova: `tests/test_pcm_e_registro_leves_19_10.py` (montadas uma vez; outra busca e
   outras colunas, outra chave; gravou, monta de novo).
+
+## O livro de acessos das usinas (`acessos_planilha.py`, `acessos_usina.py`; 14/12/2026)
+
+Levi, 14/12/2026, com o esboço da aba Início → Usinas: "ainda não tá aparecendo as senhas [...] AnyDesk, essas coisas. É
+importante a gente ter isso"; e, ao aprovar: "se for armazenar essa planilha senhas em algum lugar, deixe no formato
+compactado para não ocupar tanto espaço. A última vez que o Claude fez isso, ele botou em formato Excel e estava pesando
+pra caramba. Pode até criar um book de senhas, pode até usar como base de dados, e aí eu vou subir na planilha senhas
+para atualizando".
+
+**Quem escreve segue sendo o COS, na planilha dele** ("Senhas", 10.COS › Documentos Estruturais). O administrador a envia
+pela aba (Início → Usinas → Livro de acessos): **Conferir** mostra o que entraria (contagens e nomes, nunca senha) e
+**Gravar** troca o livro. O arquivo é lido na memória e descartado: nunca fica guardado, nem no disco nem no banco.
+
+**A planilha é lida pelo cabeçalho** (`acessos_planilha.ler`), e não pela posição (cada aba começa numa coluna): o bloco
+de PORTAIS (PLATAFORMA | USUÁRIO | SENHA | IP ou LINK | OBS, com o rótulo à esquerda) e o bloco POR USINA (UFV ou COMANDO
+REMOTO | ANYDESK | ANYDESK(SENHA) | COMANDO REMOTO | PC LOCAL(...) | LOGGER(...) | OBS). Regras: aba escondida não entra
+(a "Planilha1" é a versão antiga em texto livre: 198 das 214 senhas dela estão nas abas à vista); o que está em coluna
+sem cabeçalho conhecido e a OBS inteira vão à `nota`, que é segredo como a senha (a OBS traz senha no meio do texto);
+"Sem comando remoto" é a informação, e não a senha; a aba sem cabeçalho (a "SUP") entra em blocos de 3 linhas ou mais;
+a tabelinha no meio da aba com o cabeçalho dela (SENHA mais IP, LINK ou USUÁRIO na mesma linha: "Navegador | IP | USUARIO
+| SENHA" na aba Axis) abre um bloco novo, e o texto à esquerda do cabeçalho vira o nome do acesso (sem isto o IP saía
+como ID de AnyDesk, o usuário como senha, e o cabeçalho virava um acesso: 6 linhas erradas); na coluna de link vale o
+endereço do hiperlink (http ou https), e não o texto que a célula mostra ("Fusion Solar" em 30 células).
+Medido no arquivo de 14/12/2026: 16 abas, 363 acessos, 317 com senha.
+
+**No banco, compacto e cifrado** (regra 8: a API tem leitura aberta):
+- `nexus_acessos_usina · dim_pacote_acesso`: **1 linha = 1 aba da planilha**, com todos os acessos dela num texto só:
+  JSON enxuto (listas, sem o nome do campo a cada linha), zlib, base85 e a cifra ESTÁVEL do Cofre, presa ao `pacote_id`.
+  16 linhas e 17 KB para os 363 acessos (o .xlsx tem 84 KB; uma linha por acesso daria mais que o dobro). Por aba, e
+  não o livro numa linha só, porque a cifra estável faz a aba que não mudou sair igual: a API não guarda versão nova dela, e
+  a mesma planilha enviada duas vezes não grava nada. Em claro só o `pacote_id` (sha1 do nome da aba), a data, o
+  `cliente_id`, as contagens e o código de quem enviou. A linha da planilha não entra no texto (uma linha inserida no
+  alto mudaria tudo sem mudar acesso nenhum);
+- `nexus_senhas_vistas · fato_senha_vista`: **1 linha = 1 senha mostrada a 1 pessoa**, só cresce. Quem viu e o nome do
+  acesso vão cifrados; em claro o `pessoa_hmac`, a `usina_id` da ficha, o `cliente_id` e o `pacote_id`.
+
+**Onde cada acesso aparece** (`_distribuir`; a ligação é feita na LEITURA, pelo nome que a planilha escreve: corrigiu o
+nome no cadastro ou no de-para, o acesso liga sozinho, sem novo envio):
+1. o nome liga a uma usina MOBILIZADA → é da usina. `ligar`: o nome inteiro pela regra do cadastro (`Nomes.usina`); sem o
+   que vem depois de " - " e entre parênteses; a lista no fim do nome ("Nova Londrina 1 e 2" liga às duas); e, entre as
+   usinas do CLIENTE da aba, a de mesma base cujo número bate ou falta num dos lados ("Tucano" são a Tucano 1 e a 2;
+   "Guatambu 1,2,3 e 4" é a "Guatambu 1 a 4" do cadastro; "Córrego do Sapucaia 1 e 2" é a "Córrego de Sapucaia"), ou a
+   ÚNICA cujo nome começa pela base ("Ipixuna" é a "Ipixuna do Pará 1");
+2. não ligou, é do bloco de portais e a aba tem cliente (o nome do cliente está no nome ou no título da aba) → é do
+   cliente, e aparece na ficha de todas as usinas dele. O cliente sem usina mobilizada não tem ficha onde aparecer, e os
+   portais dele ficam soltos (a Sal Energia, com 5, na prova de 14/12/2026 com a planilha real);
+3. o resto fica SOLTO, à vista no pé da aba ("Acessos sem usina ligada"): nada some e nada é chutado. Em 14/12/2026:
+   dos 363 acessos, 283 em usina (106 das 146 usinas com acesso próprio), 41 de cliente e 39 soltos (usina ainda não
+   mobilizada, nome com erro de digitação como "Dermeval", as mesas do OmniSmart, os portais da Sal Energia). A prova
+   confere que os três somam o total, sem acesso em dois lugares.
+
+**O "Mostrar"** (`revelar` + `registrar_vista`): a referência do acesso é `pacote.posição.marca`; a marca é a impressão
+do acesso sem a senha, e a página aberta antes de um envio que mudou a aba é recusada ("recarregue"), em vez de receber a
+senha de outro acesso. A linha de quem viu vai a um jornal cifrado no disco (`<dados>/acessos/fila_senhas_vistas.jsonl`,
+a `Fila` do Mapa de equipe) ANTES de a senha sair: o disco que falha = 503 e a senha não sai. Do jornal ao banco vai em
+lote, um minuto depois (`agendar`/`descarregar`: o banco só troca o livro inteiro, e uma gravação por clique travaria a
+tela); o reinício do servidor não perde a linha, e o banco fora a devolve à fila. A senha de administrador (sem pessoa)
+pode ver, e a linha vai sem o código, dizendo isso no que vai cifrado; para GRAVAR a planilha ela não serve (não diz quem
+é a pessoa).
+
+**Travas**: a planilha com menos da metade dos acessos do livro é recusada (`PERDA_MAX`: arquivo errado ou pela metade
+não apaga as senhas); o livro que existe e não veio na leitura não é regravado por cima; só o administrador envia; outro
+site e formulário vencido não gravam nem recebem senha; arquivo acima de 6 MB nem é lido.
+
+**Sem a `NEXUS_CHAVE_CADASTRO` o livro não abre nem grava** (a mesma chave das fichas: ver "Onde o dado mora").
+
+**Como provar**: `python -m pytest tests/test_inicio_usinas_14_12.py -q`. Nenhuma senha de verdade entra em teste, em
+esboço versionado ou em log: os testes montam uma planilha inventada com o mesmo molde.
 
 ## No banco (PostgreSQL): `banco.py`
 

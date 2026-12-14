@@ -1,0 +1,108 @@
+/* A aba Usinas do Início (14/12/2026). Só o que é da tela leva o prefixo us-; os filtros são o fo-* do Nexus.
+   A tabela é densa de propósito (Levi: "diminuir em 30% o tamanho da fonte, para a linha ficar um pouquinho mais baixa,
+   para caber o máximo de usinas possíveis"): 13 -> 9 px, 27 usinas à vista em vez de 14. Todas as colunas no centro
+   (Levi: "centralize todas as colunas"). A cor diz a ordem de leitura: a usina em verde, o número em tinta forte, o
+   resto em tinta secundária, o que falta em âmbar. Na ficha a hierarquia vem do tamanho e do peso: título da seção >
+   valor > rótulo > nota (Levi: "as palavras parece que vão se chocar, não tem nenhuma hierarquia visual"). */
+.us-topo{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin:6px 0 10px}
+.us-topo .titulo-pagina{margin:0}
+.us-recado{font-size:12px;color:var(--mudo)}
+.us-pede{color:var(--alerta)}
+.us-clientes{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0 0}
+.us-cli{display:inline-flex;align-items:baseline;gap:5px;font:600 10.5px/16px var(--font-sans);color:var(--tinta-2);
+  background:var(--superficie);border:1px solid var(--linha);border-radius:9px;padding:4px 8px;cursor:pointer;white-space:nowrap}
+.us-cli b{font-weight:500;color:var(--mudo);font-variant-numeric:tabular-nums}
+.us-cli:hover{border-color:var(--linha-forte);color:var(--tinta)}
+.us-cli[aria-pressed="true"]{border-color:var(--verde);color:var(--verde)}
+.us-cli[aria-pressed="true"] b{color:var(--verde)}
+.us-cli:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.us-filtros{margin:10px 0 0}
+.us-conta{font-size:12px;color:var(--mudo);white-space:nowrap}
+.us-conta b{color:var(--tinta);font-weight:600}
+.us-cartao{background:var(--superficie);border:1px solid var(--linha);border-radius:12px;overflow:hidden;margin-top:10px}
+.us-t{width:100%;border-collapse:collapse;font-size:9px}
+.us-t th{text-align:center;font:700 8px/12px var(--font-sans);letter-spacing:.07em;text-transform:uppercase;color:var(--mudo);
+  padding:7px 10px;border-bottom:1px solid var(--linha);white-space:nowrap}
+.us-t td{padding:5px 10px;border-bottom:1px solid var(--linha);vertical-align:middle;text-align:center;color:var(--tinta-2);line-height:1.4}
+.us-t tbody tr:last-child>td{border-bottom:0}
+.us-t td.us-forte{color:var(--tinta);font-weight:600}
+.us-t td.us-eq{color:var(--tinta)}
+.us-t td.us-u{position:relative;padding-left:30px;padding-right:30px}
+.us-l{cursor:pointer}
+.us-l:hover .us-nome{text-decoration:underline;text-underline-offset:3px}
+.us-l:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+.us-seta{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mudo);font-size:10px}
+.us-nome{color:var(--verde);font-weight:600}
+.us-cod{font:500 8.5px/12px var(--font-mono);color:var(--mudo);white-space:nowrap}
+.us-n{font-variant-numeric:tabular-nums}
+.us-zero{color:var(--mudo)}
+.us-falta{color:var(--alerta)}
+.us-aberta>td{border-bottom-color:transparent}
+/* a ficha: uma régua verde à esquerda prende a ficha à linha da usina; nada de caixa dentro de caixa */
+.us-t tr.us-ficha>td{padding:6px 16px 18px 12px;cursor:default;text-align:left}
+.us-f{border-left:2px solid var(--verde);padding:4px 0 2px 22px;display:grid;gap:22px}
+.us-sec{min-width:0}
+.us-sec-t{display:flex;align-items:center;gap:8px;margin:0 0 12px;font:700 10px/14px var(--font-sans);letter-spacing:.1em;
+  text-transform:uppercase;color:var(--tinta)}
+.us-sec-t i{color:var(--verde);font-size:15px}
+.us-sec-t small{font:400 10px/14px var(--font-sans);letter-spacing:0;text-transform:none;color:var(--mudo);margin-left:4px}
+.us-tres{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2.6fr) minmax(200px,.9fr);gap:22px 48px}
+.us-cps{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:16px 28px}
+.us-cps--2{grid-template-columns:1fr 1fr}
+.us-cp{min-width:0}
+.us-cp--larga{grid-column:1/-1}
+.us-cp-r{font:600 8px/12px var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--mudo);margin:0 0 4px}
+.us-cp-v{font:600 12px/17px var(--font-sans);color:var(--tinta)}
+.us-cp-v span.us-cargo{font-weight:400;font-size:10px;color:var(--mudo);margin-left:6px}
+.us-cp-v .us-zero{font-weight:400;font-size:10.5px}
+.us-cp-n{font:400 9.5px/14px var(--font-sans);color:var(--mudo);margin-top:3px}
+.us-cp-n.us-pede{color:var(--alerta)}
+.us-ac2{display:grid;grid-template-columns:1fr 1fr;gap:18px 48px;align-items:start}
+.us-ac2>div{min-width:0;overflow-x:auto}
+.us-ac2--uma{grid-template-columns:minmax(0,900px)}
+.us-sub{font:600 10.5px/15px var(--font-sans);color:var(--tinta-2);margin:0 0 6px}
+.us-sub span{font-weight:400;color:var(--mudo);margin-left:6px}
+table.us-ac{width:100%;border-collapse:collapse}
+table.us-ac th{font:600 8px/12px var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--mudo);text-align:left;
+  padding:0 16px 6px 0;border-bottom:1px solid var(--linha);white-space:nowrap}
+table.us-ac td{padding:7px 16px 7px 0;border-bottom:1px solid var(--linha);color:var(--tinta-2);vertical-align:middle;text-align:left;
+  font:400 10.5px/15px var(--font-sans)}
+table.us-ac tr:last-child td{border-bottom:0}
+table.us-ac td:first-child{color:var(--tinta);font-weight:600}
+table.us-ac td:first-child small{display:block;font:400 9.5px/13px var(--font-sans);color:var(--mudo);max-width:190px}
+table.us-ac td.us-mono{font:500 10.5px/15px var(--font-mono);color:var(--tinta);white-space:nowrap;max-width:168px;overflow:hidden;
+  text-overflow:ellipsis}
+.us-an{white-space:nowrap}
+table.us-ac td.us-s{white-space:nowrap;padding-right:0;width:1%}
+.us-senha{font:500 10.5px/15px var(--font-mono);letter-spacing:.16em;color:var(--mudo)}
+.us-senha--vista{letter-spacing:0;color:var(--tinta);user-select:all}
+.us-ver{font:600 9.5px/15px var(--font-sans);color:var(--verde);background:none;border:1px solid var(--linha-forte);border-radius:6px;
+  padding:1px 9px;cursor:pointer;margin-left:10px;white-space:nowrap}
+.us-ver:hover{border-color:var(--verde)}
+.us-site{color:var(--tinta);text-decoration:underline;text-decoration-color:var(--linha-forte);text-underline-offset:2px}
+.us-site:hover{color:var(--verde);text-decoration-color:var(--verde)}
+.us-ver:disabled{opacity:.55;cursor:default}
+.us-ver:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.us-nota{font:400 10.5px/15px var(--font-sans);color:var(--tinta-2);white-space:normal;margin-top:4px;max-width:420px;user-select:text}
+.us-erro{display:block;font:400 10px/14px var(--font-sans);color:var(--alerta);white-space:normal;margin-top:4px;max-width:320px}
+.us-nada{font-size:10.5px;color:var(--mudo);line-height:1.5;margin:0}
+.us-nada--abaixo{margin-top:10px}
+.us-pe{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:9.5px;color:var(--mudo);margin:0}
+.us-pe a{color:var(--verde);font-weight:600;font-size:10.5px;text-decoration:none;white-space:nowrap}
+.us-pe a:hover{text-decoration:underline}
+.us-vazio{padding:22px 18px;color:var(--mudo);font-size:12px;margin:0}
+.us-vazio a{color:var(--verde);font-weight:600;margin-left:8px}
+/* o pé: o que não ligou a usina nenhuma e, para o administrador, o envio da planilha e quem viu senhas. Fechado */
+.us-dobra{margin-top:10px;background:var(--superficie);border:1px solid var(--linha);border-radius:12px}
+.us-dobra>summary{cursor:pointer;padding:9px 14px;font:600 11px/16px var(--font-sans);color:var(--tinta-2)}
+.us-dobra>summary b{font-weight:600;color:var(--tinta);margin-left:6px;font-variant-numeric:tabular-nums}
+.us-dobra>summary span{font-weight:400;color:var(--mudo);margin-left:10px}
+.us-dobra-miolo{padding:4px 14px 14px;overflow-x:auto}
+.us-envio{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:0 0 12px}
+.us-conf{font-size:11.5px;line-height:1.6;color:var(--tinta-2);margin:10px 0;max-width:980px}
+.us-conf b{color:var(--tinta)}
+.us-conf--erro{color:var(--alerta)}
+.us-ac--conf{max-width:760px}
+@media (max-width:1180px){.us-tres{grid-template-columns:1fr 1fr}.us-tres>.us-sec:nth-child(2){grid-row:2;grid-column:1/-1}
+  .us-ac2{grid-template-columns:1fr}.us-t .us-some2{display:none}}
+@media (max-width:820px){.us-t .us-some{display:none}.us-tres{grid-template-columns:1fr}.us-tres>.us-sec:nth-child(2){grid-row:auto}}

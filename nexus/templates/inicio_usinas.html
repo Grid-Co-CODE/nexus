@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block titulo %}Usinas{% endblock %}
+{% block conteudo %}
+{# A aba Usinas do Início (14/12/2026). Hebert Rabelo sugeriu em 16/11/2026 uma "aba de busca com relação aos ativos"
+   (os trackers, a senha do smartlogger, os projetos, o IP da NCU, quem cuida). Levi, com o esboço na mão: "aparece
+   primeiro uma tabela das usinas [...] aí se a pessoa clica, aí aparece a pesquisa dela"; "esses textos que estão em
+   cima do filtro [...] se tiver alguma mensagem para dar, bota ali em paralelo com o nome início [...] aqui menos é
+   mais"; "eu quero uns cardzinhos com o nome de cada cliente"; "diminuir em 30% o tamanho da fonte, para a linha ficar
+   um pouquinho mais baixa, para caber o máximo de usinas possíveis"; "a parte de quem cuida, equipamentos e projetos e
+   documentos fica em cima do senhas e acessos". Os dados vêm de `nexus/inicio/usinas.py` (a cópia em memória); a senha
+   não vem na página: o "Mostrar" a pede ao servidor, que registra quem viu (`cadastro/acessos_usina.py`). #}
+<link rel="stylesheet" href="{{ url_for('static', filename='inicio-usinas.css') }}">
+<p class="gc-eyebrow">{{ ("Setor " ~ setor.nome) if setor else "Nexus" }}</p>
+<div class="us-topo"><h1 class="titulo-pagina">Início</h1>
+  {% if us.lido %}<span class="us-recado" role="status">O clique na usina abre a ficha, com os acessos e as senhas.{% for a in us.avisos %} <span class="us-pede">{{ a }}</span>{% endfor %}</span>{% endif %}</div>
+{% include "_inicio_abas.html" %}
+
+{% if not us.lido %}
+<div class="us-cartao">
+  {% if us.tentou and not us.renovando %}
+  <p class="us-vazio" role="status">{{ us.motivo or "As usinas não foram lidas agora." }}
+    <a href="{{ url_for('casca.inicio', aba='usinas') }}">Tentar de novo</a></p>
+  {% else %}
+  <p class="us-vazio" role="status">Lendo as usinas. A página se atualiza sozinha.</p>
+  <script>setTimeout(function () { location.reload(); }, 3000);</script>
+  {% endif %}
+</div>
+{% else %}
+<div class="us" id="us" data-mostrar="{{ url_for('casca.inicio', aba='usinas', acao='mostrar') }}" data-codigo="{{ codigo }}"
+     data-prontuario="{{ '/t/campo/usinas/'|na_raiz }}" data-livro="{{ 'ok' if us.livro.ok else '' }}">
+<div class="us-clientes" id="us-clientes" role="group" aria-label="Filtrar por cliente">
+  <button type="button" class="us-cli" data-cli="" aria-pressed="true">Todos <b>{{ us.usinas|length }}</b></button>
+  {%- for nome, n in us.clientes %}<button type="button" class="us-cli" data-cli="{{ nome }}" aria-pressed="false">{{ nome }} <b>{{ n }}</b></button>{% endfor %}
+</div>
+{# o filtro padrão do Nexus (filtros-os.js): a busca na barra e as listas digitáveis no painel "Filtros" #}
+<form class="us-filtros" data-fo="local" onsubmit="return false">
+  <label class="atu-filtro"><span class="gc-rotulo">Buscar</span>
+    <input class="gc-campo" type="search" id="us-q" autocomplete="off" spellcheck="false" placeholder="Buscar usina, código, cidade ou pessoa" aria-label="Buscar usina"></label>
+  <label class="atu-filtro"><span class="gc-rotulo">Cliente</span>
+    <select class="gc-campo" name="cliente" id="us-cliente" multiple data-todos="Todos os clientes">
+      {% for nome, n in us.clientes %}<option value="{{ nome }}">{{ nome }} ({{ n }})</option>{% endfor %}</select></label>
+  <label class="atu-filtro"><span class="gc-rotulo">Usina</span>
+    <select class="gc-campo" name="usina" id="us-usina" multiple data-todos="Todas as usinas">
+      {% for u in us.usinas %}<option value="{{ u.id }}" data-cli="{{ u.cl or 'Sem cliente' }}">{{ u.n }}</option>{% endfor %}</select></label>
+  <span class="us-conta" id="us-conta"></span>
+</form>
+<script src="{{ url_for('static', filename='filtros-os.js') }}"></script>
+<div class="us-cartao">
+<table class="us-t">
+  <thead><tr><th>Usina</th><th class="us-some2">Fracttal</th><th class="us-some">Cliente</th><th>MWp</th><th>Inversores</th><th>Equipe</th>
+    <th>Técnicos</th><th>Supervisor de campo</th><th>Gestor de contrato</th></tr></thead>
+  <tbody id="us-linhas"></tbody>
+</table>
+<p class="us-vazio" id="us-vazio" hidden></p>
+</div>
+
+{# o pé: o que a planilha traz e não ligou a usina nenhuma (nada some), e, para o administrador, o envio e quem viu #}
+{% if us.soltos %}
+<details class="us-dobra">
+  <summary>Acessos sem usina ligada <b>{{ us.soltos|length }}</b></summary>
+  <div class="us-dobra-miolo" id="us-soltos"></div>
+</details>
+{% endif %}
+{% if admin %}
+<details class="us-dobra" id="us-livro"{% if conf %} open{% endif %}>
+  <summary>Livro de acessos{% if us.livro.ok and not us.livro.vazio %} <b>{{ us.livro.total }}</b><span>{{ us.livro.com_senha }} com senha · {{ us.livro.pacotes }} abas{% if us.livro.atualizado_em %} · mudou em {{ us.livro.atualizado_em }}{% endif %}</span>{% elif us.livro.ok %}<span>vazio: envie a planilha de senhas do COS</span>{% endif %}</summary>
+  <div class="us-dobra-miolo">
+    <form class="us-envio" method="post" enctype="multipart/form-data" action="{{ url_for('casca.inicio', aba='usinas', acao='conferir') }}#us-livro">
+      <input type="hidden" name="codigo" value="{{ codigo }}">
+      <label class="atu-filtro"><span class="gc-rotulo">Planilha de senhas do COS (.xlsx)</span>
+        <input class="gc-campo" type="file" name="arquivo" accept=".xlsx" required></label>
+      <button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit">Conferir</button>
+      <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit" formaction="{{ url_for('casca.inicio', aba='usinas', acao='gravar') }}#us-livro">Gravar</button>
+    </form>
+    {% if conf and conf.erro %}
+    <p class="us-conf us-conf--erro" role="alert">{{ conf.erro }}</p>
+    {% elif conf %}
+    <p class="us-conf" role="status">
+      {% if conf.gravou and conf.gravadas %}Gravado: {{ conf.gravadas }} {{ 'aba mudou' if conf.gravadas == 1 else 'abas mudaram' }}.
+      {% elif conf.gravou %}Nada mudou: o livro já estava igual à planilha.
+      {% else %}Nada foi gravado ainda. Se estiver certo, escolha o arquivo de novo e clique em Gravar.{% endif %}
+      A planilha tem <b>{{ conf.total }}</b> acessos em {{ conf.abas|length }} abas ({{ conf.com_senha }} com senha):
+      {{ conf.usinas_com_acesso }} usinas com acesso próprio, {{ conf.do_cliente }} acessos que valem para o cliente inteiro e
+      {{ conf.soltos|length }} {{ 'nome' if conf.soltos|length == 1 else 'nomes' }} sem usina ligada.</p>
+    <table class="us-ac us-ac--conf">
+      <thead><tr><th>Aba</th><th>Cliente</th><th>Acessos</th><th>Com senha</th><th>Situação</th></tr></thead>
+      <tbody>{% for a in conf.abas %}<tr><td>{{ a.aba }}</td><td>{{ a.cliente or '—' }}</td><td>{{ a.acessos }}</td><td>{{ a.com_senha }}</td>
+        <td>{{ {'nova': 'nova', 'muda': 'muda', 'igual': 'igual ao livro'}[a.situacao] }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% if conf.somem %}<p class="us-conf us-pede">{{ conf.somem }} {{ 'aba do livro não está' if conf.somem == 1 else 'abas do livro não estão' }} na planilha e {{ 'sai' if conf.somem == 1 else 'saem' }} do livro ao gravar.</p>{% endif %}
+    {% if conf.fora %}<p class="us-conf">Ficou de fora: {% for f in conf.fora %}{{ f.aba }} ({{ f.motivo }}){{ ", " if not loop.last }}{% endfor %}.</p>{% endif %}
+    {% if conf.soltos %}<p class="us-conf">Sem usina ligada (o nome da planilha não bate com nenhuma usina mobilizada do cliente): {% for aba, nome in conf.soltos %}{{ aba }}{% if nome %} · {{ nome }}{% endif %}{{ "; " if not loop.last }}{% endfor %}.</p>{% endif %}
+    {% endif %}
+  </div>
+</details>
+{% if vistas is not none %}
+<details class="us-dobra">
+  <summary>Quem viu senhas <b>{{ vistas.total }}</b>{% if vistas.erro %}<span>o banco não foi lido agora: só as que ainda não subiram</span>{% endif %}</summary>
+  <div class="us-dobra-miolo">
+    {% if vistas.linhas %}
+    <table class="us-ac us-ac--conf">
+      <thead><tr><th>Quando</th><th>Quem</th><th>Usina</th><th>Acesso</th></tr></thead>
+      <tbody>{% for v in vistas.linhas %}<tr><td>{{ v.quando }}</td><td>{{ v.quem or '—' }}</td><td>{{ v.usina or '—' }}</td><td>{{ v.acesso or '—' }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% if vistas.total > vistas.linhas|length %}<p class="us-conf">As {{ vistas.linhas|length }} mais recentes de {{ vistas.total }}.</p>{% endif %}
+    {% else %}<p class="us-conf">Ninguém pediu para ver uma senha ainda.</p>{% endif %}
+  </div>
+</details>
+{% endif %}
+{% endif %}
+</div>
+<script type="application/json" id="us-dados">{{ {"usinas": us.usinas, "do_cliente": us.do_cliente, "soltos": us.soltos}|tojson }}</script>
+<script src="{{ url_for('static', filename='inicio-usinas.js') }}"></script>
+{% endif %}
+{% endblock %}

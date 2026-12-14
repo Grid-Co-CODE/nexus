@@ -19,7 +19,7 @@ O que este módulo faz, por trás, sem pessoa nenhuma esperando:
   dispara a releitura dele. Fora desse horário não há ronda (a plataforma não é acordada de madrugada para ninguém): a
   1ª abertura mostra a cópia de antes e relê por trás, como sempre.
 
-Entra todo módulo do registro (`INICIOS`) que tiver `aquecer(app)`. O que falha não leva os outros. Não roda nos testes
+Entra todo módulo do registro (`INICIOS`) que tiver `aquecer(app)`, e as abas do Início que guardam cópia (`ABAS`). O que falha não leva os outros. Não roda nos testes
 nem onde a pré-carga está desligada (`NEXUS_PRE_CARGA=0`). Quem liga é o servir.py e o app.py, nunca o `create_app`.
 """
 from __future__ import annotations
@@ -30,6 +30,9 @@ import time
 from datetime import datetime, timedelta, timezone
 
 RONDA_S = 15 * 60
+# as abas do Início que não são de um setor e também leem uma cópia (a aba Usinas, 14/12/2026: o cadastro, a estrutura
+# e os 22 mil ativos do Fracttal, que na 1ª leitura levam 5 s)
+ABAS = (("usinas", "nexus.inicio.usinas"),)
 DE_MIN, ATE_MIN = 5 * 60 + 30, 20 * 60        # a ronda vale das 5h30 às 20h (UTC-3)
 _BRT = timezone(timedelta(hours=-3))
 _log = logging.getLogger(__name__)
@@ -47,7 +50,9 @@ def aquecer_todos(app, registro=None, vez=None) -> dict:
     cada um espera a vez dele e não segura as outras tarefas de subida."""
     from . import INICIOS, _modulo
     out = {}
-    for parte, _sid, caminho, _liberado in (INICIOS if registro is None else registro):
+    # com o registro de verdade, as abas do Início que guardam cópia entram no fim (14/12/2026: a aba Usinas)
+    todos = list(INICIOS) + [(parte, None, caminho, True) for parte, caminho in ABAS] if registro is None else registro
+    for parte, _sid, caminho, _liberado in todos:
         f = getattr(_modulo(caminho), "aquecer", None)
         if f is None:
             continue

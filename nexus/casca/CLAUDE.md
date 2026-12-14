@@ -1177,6 +1177,15 @@ atualizações dos commits e o que mudou! Ao clicar em versão no ar já leva pa
   `tests/test_deploy_um_reinicio_por_hora.py`.
 - **Prova:** `tests/test_casca_versao.py` (o git dublado).
 
+## A aba Usinas no Início (14/12/2026)
+
+`/?aba=usinas`, entre Visão geral e Atualizações (`_inicio_abas.html`; o despacho é o `inicio()`, função `_usinas`). É o
+2º lugar da raiz que aceita POST (o 1º são as Sugestões): `acao=mostrar` devolve em JSON a senha de UM acesso (de todo
+mundo que não é cliente; mesma origem + o código do formulário; a resposta não fica em cache) e `acao=conferir|gravar`
+é o envio da planilha de senhas (só administrador; teto de 6 MB conferido antes de ler o corpo). O cliente não chega
+aqui (o portão) e o Modo cliente do administrador leva 403. O desenho e as fontes: `nexus/inicio/CLAUDE.md`, seção "A aba
+Usinas"; o livro de acessos e a trilha de quem viu: `nexus/cadastro/CLAUDE.md`, seção "O livro de acessos das usinas".
+
 ## Os filtros no padrão do Histórico de OS (`static/filtros-os.js`, `fo-*` no `nexus.css`; 12/11/2026)
 
 Levi: "em todas as partes do nexo, eu quero que os filtros sejam no padrão de nexos, OS Creator, histórico de OS [...] Com

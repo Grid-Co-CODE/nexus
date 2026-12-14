@@ -240,6 +240,20 @@ FATOS = (
                     "abriu_percurso) e de quem; no percurso (10/11/2026), periodo_de e periodo_ate dizem o período visto "
                     "(instantes UTC; vazios nas outras ações e nas linhas de antes da coluna). Só acrescenta: nada se "
                     "edita nem se apaga"),
+    # 14/12/2026 (a aba Início > Usinas; Levi: "ainda não tá aparecendo as senhas [...] é importante a gente ter isso"):
+    # quem pediu para ver cada senha do livro de acessos das usinas. Registrado antes da 1ª gravação
+    Fato("senha_vista", "Senha de usina mostrada", "base", "nexus_senhas_vistas · fato_senha_vista",
+         "1 linha = 1 senha do livro de acessos mostrada a 1 pessoa na aba Início > Usinas",
+         _d(data=("id", "data_id (o dia de Brasília em que a senha foi mostrada)"),
+            pessoa=("id", "pessoa_hmac de quem viu (o código do e-mail); vazio na senha de administrador"),
+            usina=("id", "usina_id da ficha em que a senha foi pedida (vazio no acesso sem usina ligada)"),
+            cliente=("id", "cliente_id da aba da planilha de onde o acesso veio (vazio na aba sem cliente)")),
+         tipo="sem_medida", chave=("id",), fontes=("nexus_senhas_vistas · fato_senha_vista",),
+         janela_origem="o Nexus é a fonte",
+         observacao="a trilha de quem viu senha: a linha vai a um jornal cifrado no disco do servidor antes de a "
+                    "senha aparecer e de lá ao banco, em lote. pacote_id = o código da aba da planilha no "
+                    "nexus_acessos_usina. O nome e o e-mail de quem viu e o nome do acesso só cifrados (Cofre, a chave "
+                    "do cadastro). Só acrescenta: nada se edita nem se apaga"),
     # 03/11/2026 (Fase 2 dos setores conversando): a conversa presa ao objeto (insight, OS, usina) com @menção de pessoa
     # e de área. Registrado antes da 1ª gravação
     Fato("mensagem_conversa", "Mensagem de conversa com menção", "base", "nexus_conversas · fato_mensagem",
@@ -2182,6 +2196,23 @@ LIVROS = (
           "abertura dos fabricantes do OS Creator", False,
           "registrado em 19/11/2026 antes da 1ª gravação (regra 10). 1 linha = 1 ficha de 1 área; em claro só a área, a "
           "ficha e a data, o texto só cifrado (Cofre, preso à área e à ficha). Só cresce: ficha publicada não sai",
+          so_cresce=True),
+    # 14/12/2026 (Levi, ao aprovar a aba Início > Usinas: "pode até criar um book de senhas, pode até usar como base de
+    # dados, e aí eu vou subir na planilha senhas para atualizando [...] deixe no formato compactado para não ocupar
+    # tanto espaço"): a planilha de senhas do COS, cifrada e compacta, e a trilha de quem viu cada senha
+    Livro("nexus_acessos_usina", ("dim_pacote_acesso",),
+          "quando o administrador envia a planilha de senhas do COS (Início > Usinas > Livro de acessos)",
+          "nexus/cadastro/acessos_usina.py, pela aba Início > Usinas", False,
+          "registrado em 14/12/2026 antes da 1ª gravação (regra 10). 1 linha = 1 aba da planilha (um cliente ou uma "
+          "frente) com todos os acessos dela num texto só: JSON enxuto, zlib e a cifra estável do Cofre, presa ao "
+          "pacote_id (369 acessos em 16 linhas, 16 KB; o .xlsx tem 84 KB). Em claro só o código do pacote, a data, o "
+          "cliente_id, as contagens e o código de quem enviou. Não é so_cresce: a aba que sai da planilha sai do livro; "
+          "a planilha com menos da metade dos acessos é recusada pelo módulo"),
+    Livro("nexus_senhas_vistas", ("fato_senha_vista",),
+          "a cada senha mostrada na aba Início > Usinas (em lote, um minuto depois do clique)",
+          "nexus/cadastro/acessos_usina.py (o jornal em disco e o lote)", False,
+          "registrado em 14/12/2026 antes da 1ª gravação (regra 10). A linha espera no jornal cifrado do disco "
+          "(acessos/fila_senhas_vistas.jsonl) até o lote; o reinício do servidor não a perde",
           so_cresce=True),
     Livro("nexus_sugestoes", ("fato_sugestao", "fato_status_sugestao", "fato_resposta_sugestao"),
           "a cada sugestão mandada, a cada mudança de status e a cada resposta (Início > Sugestões)",

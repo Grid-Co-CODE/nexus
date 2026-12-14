@@ -63,10 +63,13 @@ def inicio():
     A aba Atualizações é `/?aba=atualizacoes` (13/10/2026): nasceu em /atualizacoes, e no servidor o Caddy só manda ao
     Nexus a raiz exata e os caminhos do Nexus (DEPLOY.md, 5b): /atualizacoes ia à plataforma, que respondia "Not Found"
     (tests/test_rotas_no_caminho_do_nexus.py). A aba Sugestões (24/10/2026) é `/?aba=sugestoes` pelo mesmo motivo, e o
-    envio dela é o único POST da raiz."""
+    envio dela era o único POST da raiz até a aba Usinas (14/12/2026, `/?aba=usinas`): o "Mostrar" da senha e o envio
+    da planilha de acessos também são POST."""
     aba = request.args.get("aba")
     if aba == "sugestoes":
         return _sugestoes()
+    if aba == "usinas":
+        return _usinas()
     if request.method == "POST":
         abort(405)
     if aba == "atualizacoes":
@@ -487,6 +490,115 @@ def _atualizacoes():
                            no_ar=versao.local()["sha"], conta=versao.contagem,
                            versao=versao.cartao(current_app._get_current_object()), aba="atualizacoes",
                            sug_abertas=_sugestoes_abertas())
+
+
+# ── Usinas (14/12/2026) ────────────────────────────────────────────────────────────�
+PLANILHA_ACESSOS_MAX = 6 * 1024 * 1024       # o .xlsx de senhas do COS tem 84 KB (14/12/2026); 6 MB é folga de sobra
+
+
+def _usinas():
+    """A aba Usinas do Início (`nexus/inicio/usinas.py`): a tabela das usinas mobilizadas, a ficha de cada uma no clique
+    e, nela, os acessos do livro de acessos (`cadastro/acessos_usina.py`), com a senha só no "Mostrar". Nunca para o
+    cliente (a conta do cliente nem chega aqui, pelo portão; o Modo cliente do administrador também não vê). O POST é
+    `acao=mostrar` (de todos, devolve JSON) ou `acao=conferir|gravar` (o envio da planilha, só do administrador)."""
+    from ..inicio import usinas as U
+    if setor_telas.visao_de_cliente():
+        abort(403)
+    app = current_app._get_current_object()
+    admin = bool(session.get("admin"))
+    conf = None
+    if request.method == "POST":
+        acao = request.args.get("acao")
+        if acao == "mostrar":
+            return _mostrar_senha(app)
+        if acao not in ("conferir", "gravar"):
+            abort(405)
+        if not admin:
+            abort(403)
+        conf = _enviar_planilha_de_acessos(app, U, acao == "gravar")
+    v = U.pagina(app)
+    vistas = None
+    if admin and v.get("lido"):
+        from ..cadastro import acessos_usina as A
+        from ..campo import visao
+        try:
+            vistas = A.vistas(app, visao._Base())
+            A.agendar(app)
+        except Exception as ex:      # noqa: BLE001 — a lista de quem viu nunca derruba a aba
+            current_app.logger.warning("senhas vistas: a lista não abriu (%s)", type(ex).__name__)
+    return render_template("inicio_usinas.html", aba="usinas", sug_abertas=_sugestoes_abertas(), us=v, admin=admin,
+                           conf=conf, vistas=vistas, codigo=_codigo())
+
+
+def _codigo_confere() -> bool:
+    certo = session.get(_CHAVE_CODIGO) or ""
+    enviado = request.form.get("codigo") or ""
+    return bool(certo) and hmac.compare_digest(enviado.encode(), certo.encode())
+
+
+def _mostrar_senha(app):
+    """`POST /?aba=usinas&acao=mostrar`: a senha (e a nota) de UM acesso. A linha de quem viu vai ao disco antes; sem
+    ela, a senha não sai. A resposta não fica em cache nenhum."""
+    from ..auth.origem import de_outro_site as _de_outro_site
+    from ..cadastro import acessos_usina as A
+    if _de_outro_site():
+        return jsonify(ok=False, erro="Pedido de outro site."), 403
+    if not _codigo_confere():
+        return jsonify(ok=False, erro="A página venceu (a sessão mudou desde que ela abriu): recarregue."), 400
+    try:
+        item = A.revelar(request.form.get("ref"))
+        usina = request.form.get("usina") or ""
+        A.registrar_vista(app, session.get("usuario") if isinstance(session.get("usuario"), dict) else {},
+                          int(usina) if usina.isdigit() else None, item)
+    except A.Recusada as ex:
+        return jsonify(ok=False, erro=str(ex)), 409
+    except OSError as ex:
+        current_app.logger.error("senhas vistas: o registro não foi ao disco (%s)", type(ex).__name__)
+        return jsonify(ok=False, erro="Não consegui gravar o registro de quem viu a senha: sem ele a senha não "
+                                      "aparece. Tente de novo em instantes."), 503
+    A.agendar(app)
+    resp = jsonify(ok=True, senha=item["senha"], nota=item["nota"])
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp
+
+
+def _enviar_planilha_de_acessos(app, U, gravar: bool) -> dict:
+    """Conferir lê a planilha e mostra o que entraria, sem gravar; Gravar lê de novo e troca o livro. O arquivo não fica
+    guardado: é lido na memória e descartado. Devolve o que a tela mostra ({"erro"} ou o resumo, com `gravou`)."""
+    from ..auth.origem import de_outro_site as _de_outro_site
+    from ..cadastro import acessos_usina as A
+    from ..campo import visao
+    if _de_outro_site():
+        abort(403)
+    if (request.content_length or 0) > PLANILHA_ACESSOS_MAX:
+        return {"erro": "O arquivo passa de 6 MB: não é a planilha de senhas. Nada foi gravado."}
+    request.max_content_length = PLANILHA_ACESSOS_MAX
+    try:
+        arq = request.files.get("arquivo")
+        conteudo = arq.read() if arq and arq.filename else b""
+    except RequestEntityTooLarge:
+        return {"erro": "O arquivo passa de 6 MB: não é a planilha de senhas. Nada foi gravado."}
+    if not _codigo_confere():
+        return {"erro": "O formulário venceu (a sessão mudou desde que a tela abriu): abra a aba de novo. Nada foi gravado."}
+    if not conteudo:
+        return {"erro": "Escolha o arquivo da planilha de senhas (.xlsx)."}
+    try:
+        b = visao._Base()
+        if not b.mobilizadas:
+            raise A.Recusada("Não consegui ler o cadastro das usinas agora: sem ele nenhum nome liga. Nada foi gravado")
+        if gravar:
+            res = A.gravar(conteudo, session.get("usuario") if isinstance(session.get("usuario"), dict) else {}, b)
+            U.renovar_acessos(app)
+        else:
+            res = A.conferir(conteudo, b)
+    except A.Recusada as ex:
+        return {"erro": f"{str(ex).rstrip('.')}."}
+    except Exception as ex:      # noqa: BLE001 — banco fora, rede: a pessoa sabe que não foi
+        # só o tipo do erro: o rastro inteiro poderia levar ao log um pedaço do que a planilha traz
+        current_app.logger.error("planilha de acessos não %s (%s)", "gravada" if gravar else "lida", type(ex).__name__)
+        return {"erro": f"Não consegui {'gravar no' if gravar else 'ler o'} banco agora ({type(ex).__name__}). Nada foi "
+                        "gravado; tente de novo em instantes."}
+    return dict(res, gravou=gravar)
 
 
 @bp.route("/tema", methods=["POST"])
