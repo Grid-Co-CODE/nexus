@@ -18,7 +18,13 @@ def test_a_ordem_do_comando_e_a_usinas_na_usinas_360():
     menu = {m["id"]: [t["nome"] for t in m["telas"]] for m in montar_menu(list(torres.values()), None)}
     # a ordem de 28/11/2026 (o Levi de novo: Caixa de entrada, Nexus Insights, Contratos, Contestações e a Visão gerencial
     # (teste); as Metas do book saíram: "pode tirar esse metas do book, não vamos utilizar"). A de 16/11 está acima
-    assert menu["comando"] == ["Caixa de entrada", "Nexus Insights", "Contratos", "Contestações", "Visão gerencial (teste)"]
+    # 14/12/2026: a Visão gerencial (teste) saiu do menu de quem vê tudo (o administrador a tem no Início dele; Levi:
+    # "Tire o visão gerencial do comando já que já temos na página inicial"); o setor marcado a vê, no fim, como antes
+    assert menu["comando"] == ["Caixa de entrada", "Nexus Insights", "Contratos", "Contestações"]
+    marcado = {f"comando/{s.id}" for s in torres["comando"].telas}
+    do_setor = next(m for m in montar_menu(list(torres.values()), None, liberadas=marcado) if m["id"] == "comando")
+    assert [t["nome"] for t in do_setor["telas"]] == ["Caixa de entrada", "Nexus Insights", "Contratos", "Contestações",
+                                                     "Visão gerencial (teste)"]
     assert menu["campo"][:2] == ["Visão do responsável", "Usinas"]
     assert torres["comando"].tela("usinas") is None and torres["campo"].tela("usinas") is not None
 

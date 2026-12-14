@@ -41,6 +41,11 @@ class Tela:
     # menu"): fica no menu do cliente e do administrador no Modo cliente, e sai do menu de quem é da Grid e da lista de
     # telas dos setores da Grid em Base → Acessos
     so_do_cliente: bool = False
+    # a tela que o administrador já tem no INÍCIO dele (14/12/2026, a Visão gerencial; Levi: "Tire o visão gerencial do
+    # comando já que já temos na página inicial"): sai do menu e da busca do menu de quem vê tudo, e com ela aberta quem
+    # acende é o Início (`torres.tela_no_inicio`). O setor que a tem marcada em Base › Acessos não tem esse Início e
+    # segue com o item. A tela, o endereço e a marca não mudam: o clique num cliente, no Início, abre a tela
+    no_inicio: bool = False
 
 
 @dataclass

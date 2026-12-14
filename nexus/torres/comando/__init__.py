@@ -66,9 +66,13 @@ TORRE = Torre(
         # (Levi: "Como a gestão pode acompanhar as carteiras, como está por cliente" e, com o mockup aprovado, "sobe como
         # Visão gerencial (teste)"; as views em gerencial_tela.py). Fica no FIM do menu, como na ordem de 28/11/2026.
         # Não é de todos: tem o valor dos contratos, e só a vê o administrador e o setor que ele marcar em Base › Acessos
+        # 14/12/2026 (Levi: "Tire o visão gerencial do comando já que já temos na página inicial"): o portfólio é o
+        # Início do administrador, e o item saiu do menu dele (`no_inicio`); o setor marcado segue com o item, e a tela
+        # segue no endereço dela (o clique num cliente, no Início, a abre)
         Tela("visao-gerencial", "Visão gerencial (teste)",
              "Como está o portfólio, cliente por cliente e usina por usina, contra o que cada contrato pede?",
-             "Comando › Contratos (valor mensal e garantias), Usinas 360° (meta, PR, disponibilidade, OS e rondas)"),
+             "Comando › Contratos (valor mensal e garantias), Usinas 360° (meta, PR, disponibilidade, OS e rondas)",
+             no_inicio=True),
     ],
 )
 

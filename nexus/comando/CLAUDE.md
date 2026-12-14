@@ -1423,6 +1423,16 @@ chamando direto e a metade em lote (Message Batches da Anthropic, 50% do preço)
 
 ## A Visão gerencial (teste) (19/11/2026; `nexus/comando/gerencial.py`, `torres/comando/gerencial_tela.py`, `static/gerencial.js`)
 
+**14/12/2026, fora do menu do administrador e o cartão que não estoura.** Levi: "Tire o visão gerencial do comando já
+que já temos na página inicial". O portfólio é o Início do administrador (`nexus/inicio/CLAUDE.md`), e o item saiu do
+menu de quem vê tudo (`Tela.no_inicio`; a regra e o porquê de o setor marcado seguir com o item estão lá). A tela segue
+em `/t/comando/visao-gerencial`: é para onde o clique num cliente, no Início, leva. No mesmo dia, "a data de fim de
+contrato tá passando o card": o valor do cartão não quebra (`white-space:nowrap`) e os três cartões do cliente
+dividiam os 430 px da coluna por igual, com mínimo fixo de 118 px; a data inteira ("dd/mm/aaaa") (contrato com mais de um ano pela
+frente mostra a data, e não os dias) saía pela borda. Agora o mínimo do cartão é o conteúdo (`min-width:min-content`: o
+da data alarga, os vizinhos cedem, e na coluna estreita o terceiro desce de linha) e o piso de 118 px vem do rótulo
+(`.vg-card-rot{min-width:90px}`). Vale para a capa do cliente e a da usina (a barra do alto não usa o cartão).
+
 **Para que serve.** Levi, 18/11/2026, com o prontuário da usina no ar: "já conseguimos falar muito bem com quem está
 focado no campo, mas e para a gestão? Como a gestão pode acompanhar as carteiras, como está por cliente" e "Quero uma visão
 do portfólio inteiro puxando mensal por contratos da parte de COMANDO > CONTRATOS. Portfólio Grid Co, clientes, usinas, MWp

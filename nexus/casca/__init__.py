@@ -13,7 +13,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 
 from ..auth import destino_seguro, setor_telas
 from ..prefixo import na_raiz, raiz
-from ..torres import montar_menu, telas_com_conteudo
+from ..torres import montar_menu, tela_no_inicio, telas_com_conteudo
 # no topo, e não dentro do Início: o "no ar desde" do cartão da versão é a hora do import, a do boot (13/10/2026)
 from . import versao
 from ..auth.sessao import email_da_sessao as _email_da_sessao
@@ -978,11 +978,17 @@ def instalar_contexto(app) -> None:
         if request.path.startswith("/t/"):
             torre_atual = request.path[3:].split("/", 1)[0] or torre_atual
         a = setor_telas.acesso()
+        # a tela que o administrador tem no Início dele (14/12/2026, a Visão gerencial: saiu do menu do Comando): com ela
+        # aberta quem acende é o Início, e o Comando não abre sozinho com nenhum item aceso
+        inicio_aceso = bool(a["tudo"]) and tela_no_inicio(app.extensions["nexus_torres"], request.path)
+        if inicio_aceso:
+            torre_atual = None
         menu = montar_menu(app.extensions["nexus_torres"], torre_atual, _telas_prontas(app),
                            None if a["tudo"] else a["telas"],
                            cliente=session.get("via") == "cliente" or setor_telas.em_modo_cliente())
         return {
             "menu": menu,
+            "inicio_aceso": inicio_aceso,
             # o setor da pessoa, no topo (Base → Acessos → Pessoas e setores); o administrador sem setor não mostra nada
             "setor": a["setor"],
             "caminho": request.path,

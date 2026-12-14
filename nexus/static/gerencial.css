@@ -43,10 +43,14 @@
 .vg-num small{font:700 30px/1 var(--font-display);letter-spacing:0;color:var(--verde-texto)}
 .vg-leg{margin:16px 0 0;font-size:17px;line-height:1.45;color:var(--tinta-2)}
 .vg-ctr{margin:10px 0 0;font-size:14px;color:var(--tinta-2)}
-/* os cartões da capa (19/11/2026, "os cardzinhos"): um nível de superfície só, com o fio da linha (sem sombra) */
+/* os cartões da capa (19/11/2026, "os cardzinhos"): um nível de superfície só, com o fio da linha (sem sombra).
+   O cartão nunca fica mais estreito que o valor dele (14/12/2026, Levi: "a data de fim de contrato tá passando o
+   card"): o valor não quebra, e com a largura mínima fixa em 118 px os três cartões do cliente dividiam os 430 px da
+   coluna por igual e a data inteira ("dd/mm/aaaa") saía pela borda. Agora o mínimo é o conteúdo (`min-content`: o cartão da data
+   alarga e os vizinhos cedem); o piso de 118 px segue, dado pelo rótulo (90 px + as margens e o fio do cartão). */
 .vg-cards{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 0;pointer-events:none}
-.vg-card{flex:1 1 0;min-width:118px;padding:11px 13px 12px;border:1px solid var(--linha-forte);border-radius:10px;background:var(--fundo);transform-origin:0 0;will-change:transform}
-.vg-card-rot{display:block;font-size:11.5px;font-weight:600;line-height:1.3;color:var(--mudo)}
+.vg-card{flex:1 1 0;min-width:min-content;padding:11px 13px 12px;border:1px solid var(--linha-forte);border-radius:10px;background:var(--fundo);transform-origin:0 0;will-change:transform}
+.vg-card-rot{display:block;min-width:90px;font-size:11.5px;font-weight:600;line-height:1.3;color:var(--mudo)}
 .vg-card b{display:block;margin-top:5px;font:800 24px/1.05 var(--font-display);letter-spacing:-.01em;font-variant-numeric:lining-nums tabular-nums;white-space:nowrap}
 .vg-card small{display:block;margin-top:4px;font-size:11.5px;line-height:1.35;color:var(--tinta-2)}
 .vg-cards--usina{margin:0 0 30px}.vg-cards--usina .vg-card{max-width:300px}

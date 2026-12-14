@@ -330,7 +330,7 @@
       </label>
       <p class="menu-busca-conta" id="menu-busca-conta" aria-live="polite" hidden></p>
     </div>
-    <a class="item-inicio" href="{{ raiz }}/" {% if caminho == '/' %}aria-current="page"{% endif %} title="Início">
+    <a class="item-inicio" href="{{ raiz }}/" {% if caminho == '/' or inicio_aceso %}aria-current="page"{% endif %} title="Início">
       <i class="ph ph-house"></i><span>Início</span>
     </a>
     {% for t in menu %}

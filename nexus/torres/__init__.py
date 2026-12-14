@@ -8,7 +8,7 @@ import pkgutil
 
 from .modelo import Tela, Torre
 
-__all__ = ["Tela", "Torre", "descobrir_torres", "registrar_torres", "montar_menu", "telas_com_conteudo"]
+__all__ = ["Tela", "Torre", "descobrir_torres", "registrar_torres", "montar_menu", "telas_com_conteudo", "tela_no_inicio"]
 
 
 def _modulos():
@@ -66,12 +66,25 @@ def descendentes_de(t: Torre, pai: str) -> list:
     return filhas + [n for f in filhas for n in descendentes_de(t, f.id)]
 
 
+def tela_no_inicio(torres: list[Torre], caminho: str) -> bool:
+    """Se `caminho` é de uma tela que o administrador tem no Início dele (`Tela.no_inicio`; 14/12/2026, a Visão
+    gerencial): a tela e as rotas de dentro dela. É o que a casca usa para acender o Início no lugar do item que
+    saiu do menu."""
+    if not caminho.startswith("/t/"):
+        return False
+    torre_id, _, resto = caminho[3:].partition("/")
+    torre = next((t for t in torres if t.id == torre_id), None)
+    return bool(torre) and any(s.no_inicio and (resto == s.id or resto.startswith(s.id + "/")) for s in torre.telas)
+
+
 def montar_menu(torres: list[Torre], torre_atual: str | None, prontas: frozenset[str] = frozenset(),
                 liberadas: set[str] | None = None, cliente: bool = False) -> list[dict]:
     """As torres na ordem do catálogo, só com as telas que o setor da pessoa vê (`liberadas`, chaves `torre/tela`; None =
     tudo, o administrador). Torre sem nenhuma tela liberada some. A tela só do cliente (`Tela.so_do_cliente`) entra só
     no menu do cliente e do Modo cliente (`cliente`). A cadeira (a torre dela subia para o topo) saiu em
     12/10/2026: os setores a substituíram (Base → Acessos).
+    A tela que o administrador já tem no Início dele (`Tela.no_inicio`, 14/12/2026, a Visão gerencial) não é item de
+    quem vê tudo; o setor que a tem marcada segue com o item (o Início dele é outro).
 
     O Início não entra aqui: é um botão da casca, fixo no topo do menu. Antes era uma torre cujo
     primeiro sub-item era o próprio Início, o que não fazia sentido para quem usa (Levi, 29/09).
@@ -106,7 +119,7 @@ def montar_menu(torres: list[Torre], torre_atual: str | None, prontas: frozenset
                   "dentro": [{"nome": f.nome, "url": f"/t/{t.id}/{f.id}", "pergunta": f.pergunta,
                               "pronta": f"/t/{t.id}/{f.id}" in prontas}
                              for f in descendentes(s.id) if ve(t, f)]}
-                 for s in t.telas if not s.dentro_de and ve_o_item(t, s)]
+                 for s in t.telas if not s.dentro_de and ve_o_item(t, s) and not (s.no_inicio and liberadas is None)]
         if not telas:
             continue
         menu.append({

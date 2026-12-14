@@ -1002,6 +1002,11 @@ que só reordenava o menu) saiu: no lugar dela o topo mostra "Setor: X". O códi
   semanal), e a mais nova ganha, como sempre; quem já via o relatório na Performance continua vendo. A tela que abre por
   dentro de outra (`Tela.dentro_de`) não é item do menu, mas é marcada na matriz como qualquer tela; quem tem ela
   liberada vê a de fora sem marcá-la (`setor_telas.com_as_de_fora`, no `acesso`): o relatório liberado traz a Central.
+- **Tela que o administrador tem no Início (14/12/2026, a Visão gerencial).** `Tela.no_inicio` tira o item do menu e
+  da busca do menu de quem vê tudo (`montar_menu` com `liberadas` None); com a tela aberta a casca acende o Início e não
+  abre a torre (`torres.tela_no_inicio` -> `inicio_aceso`, `base.html`). O setor que a tem marcada segue com o item, e
+  a matriz de Base › Acessos a lista como qualquer tela. Porquê e prova: `nexus/inicio/CLAUDE.md`, "Início do
+  administrador".
 - **Tela do setor (13/10/2026).** `Tela.do_setor` = o setor dono, pelo `setor_id` (`cadastro/setor_ids.py`; até
   04/11/2026 era o nome, sem acento nem caixa, e renomear o setor tirava a tela dele calado; o "Responsável UFV" do banco
   já não casava com o "Responsáveis UFV" do código): quem é dele vê a tela SEM marca (`setor_telas.das_do_setor`, somada

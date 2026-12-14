@@ -165,6 +165,12 @@ comando, visão gerencial teste. Aí a gente vai colocar ali no início."
   usina em cada mês, que só o cliente e a usina abertos leem); a capa é um pouco mais baixa (560 px) e há o link "Abrir a
   Visão gerencial (teste)" no pé. `data-espera="0"`: o `inicio-setor.js` não troca este bloco (quem pede de novo é o
   próprio `gerencial.js`).
+- **Fora do menu do Comando (14/12/2026)**, Levi: "Tire o visão gerencial do comando já que já temos na página
+  inicial". A tela ganhou `Tela.no_inicio`: o item sai do menu (e da busca do menu) de quem vê tudo, o administrador,
+  que tem o portfólio aqui; com a tela aberta (o clique num cliente, ou o link do pé) quem acende no menu é o Início, e
+  o Comando não abre sozinho (`torres.tela_no_inicio`, `inicio_aceso` na casca). O setor que tem a tela marcada em
+  Base › Acessos NÃO tem este Início e segue com o item: sem ele ficava com a tela e sem caminho. A tela, o endereço,
+  a marca e as rotas não mudaram. Prova: `tests/test_comando_gerencial_no_inicio_14_12.py`.
 - **Quem vê**: só o administrador. No registro é a 1ª linha, sem setor (`("comando", None, "nexus.inicio.comando",
   False)`): vem na frente porque é o que abre para o administrador cujo setor não tem Início. A tela tem o valor dos
   contratos; o `dados.json` confere de novo quem pede (`_so_interno`).
