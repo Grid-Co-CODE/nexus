@@ -1870,16 +1870,10 @@
         cab.appendChild(p.abrir);
         p.art.title = "Abrir o detalhe do " + nome;
         p.art.addEventListener("click", function (ev) { if (ev.target.closest && ev.target.closest("a")) { return; } abrirInversor(id); });
-        // o histórico do dia pedido ao passar o mouse (ou o foco) no inversor, como a curva da usina no cartão: quando o
-        // detalhe abre, o gráfico das strings já vem com o gravado (o dono: "eu preciso do gráfico do dia em tempo real")
-        var antesHist = null;
-        var preCarregarHist = function () {
-          if (ehDePortal(i)) { return; }                   // o portal (SunOP, SolarEdge) não tem histórico de strings aqui
-          clearTimeout(antesHist);
-          antesHist = setTimeout(function () { lerHistorico(id, diaEscolhido).catch(function () {}); }, 150);
-        };
-        p.art.addEventListener("pointerenter", preCarregarHist);
-        p.art.addEventListener("focusin", preCarregarHist);
+        // O HISTÓRICO DO INVERSOR SÓ NO CLIQUE (14/12/2026, decisão do dono). Ele era pedido ao passar o mouse (ou o foco)
+        // no inversor; cada passada era uma consulta ao banco da Ronda COS (36 em 3 min, medido com a máquina sem CPU), e
+        // quem só cruzava a lista pagava por inversores que não ia abrir. O detalhe pede o histórico ao abrir
+        // (`desenharEntradasDoDia`), e o gráfico das strings chega logo depois do ao vivo.
       } else {
         var b = document.createElement("b"); b.textContent = nomeCurto;
         var nomeEl = document.createElement("span"); nomeEl.className = "cos-inv-i-nome"; nomeEl.appendChild(b); cab.appendChild(nomeEl);
