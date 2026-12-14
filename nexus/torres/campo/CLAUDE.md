@@ -2290,8 +2290,10 @@ visão na tela início e na parte de visão geral".
   `isv_item`). Cada item: a usina (o link do Insights no prontuário, `#pu-par-t`), o texto, os botões e o check. Na Visão
   geral com "Todos", o bloco sai até 30 usinas (`TETO_USINAS_TODOS`); acima, a linha "Escolha um responsável...".
   Até 900 px as três colunas viram uma, e até 480 a janela do lembrete aperta a margem (14/12/2026: eram 980 e 520, fora
-  das seis larguras do `DESIGN.md`, seção 4; a 901 px, na Visão geral com o menu aberto, a coluna tem ~182 px e o
-  "Solicitar à Performance" cabe inteiro, conferido por foto).
+  das seis larguras do `DESIGN.md`, seção 4; a 901 px, na Visão geral com o menu aberto, a coluna tem ~178 px com a barra de
+  rolagem (medido em produção com dado real: nada passa da coluna) e ~182 sem ela (por foto, com o "Solicitar à
+  Performance" inteiro). Para medir de novo sem mexer na janela: a página numa moldura da largura pedida, com `sandbox`
+  (sem ele o `base.html` toma a janela de cima).
 - **Os botões são os do prontuário:** `NexusDiag.botoesDoItem` (`static/comando/diag-ia.js`) monta o "Ver OS", o
   "Visualizar" e o "Fazer"/"Solicitar" do Painel (abrem o prontuário noutra aba, já no lugar). O CSS do bloco e da
   janela é o `static/insights-supervisor.css` (só tokens; a cópia curta dos botões, para o Início não carregar o

@@ -47,8 +47,9 @@
 .isv .pu-diag-bt--fazer:hover,.isv-jan .pu-diag-bt--fazer:hover{border-color:var(--verde);color:var(--verde-texto);
   background:var(--verde-suave)}
 /* uma coluna até 900 (era 980, fora das seis larguras do DESIGN.md, seção 4; 14/12/2026): das duas vizinhas, a 900
-   mantém as três colunas onde já existiam (a 1024, o tablet deitado), e de 901 a 980 elas cabem (~182 px cada com o
-   menu aberto, e o "Solicitar à Performance" inteiro); a 1100 empilharia as três listas numa só de 981 a 1100 */
+   mantém as três colunas onde já existiam (a 1024, o tablet deitado), e de 901 a 980 elas cabem (a 901, com o
+   menu aberto: ~178 px cada com a barra de rolagem, medido em produção com dado real, e ~182 sem ela, por foto, com o
+   "Solicitar à Performance" inteiro); a 1100 empilharia as três listas numa só de 981 a 1100 */
 @media (max-width:900px){.isv-cols{grid-template-columns:minmax(0,1fr)}.isv-col + .isv-col{margin-top:8px}}
 
 /* a janela do lembrete: o padrão das janelas da Visão do responsável (o `cr-modal`), com o fundo desfocado */
