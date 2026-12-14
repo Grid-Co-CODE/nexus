@@ -499,6 +499,8 @@ def montar(pedaco: bool = False):
     partes = dict(blocos, responsavel=nome, avisos=avisos, fontes=FONTES, carregando=leve, q=(qctx or {}).get("q"),
                   destino=(qctx or {}).get("destino"), url_quadro=url_quadro, pode_voltar=pode_voltar,
                   confirma_voltar=CONFIRMA_VOLTAR, url_voltar=CAMINHO + "/fora/voltar", volta_fora=volta,
+                  url_justificar=CAMINHO + "/pausada/justificar",
+                  motivos_marcar=_motivos_para_marcar(cfg) if pode_voltar and not leve else [],
                   tem_login=bool(_meu_hmac()), sem_login=SEM_LOGIN, pode_janela=_pode_a_janela(), janela=_janela,
                   dia_curto=_dia_curto,
                   # o campo "Tipo" do Backlog (rodada 4; Levi, 01/12/2026: "E ficar mostrando sem essas administrativas
@@ -695,6 +697,36 @@ def voltar():
     nome = str(f.get("responsavel") or "").replace("\r", "").replace("\n", "").strip()[:160]
     q = [("responsavel", nome)] + [(k, str(f.get("v_" + k))[:80]) for k in _VOLTA if f.get("v_" + k)]
     return redirect(na_raiz(CAMINHO) + "?" + urlencode(q), code=303)
+
+
+def justificar():
+    """O Justificar da OS pausada sem motivo (14/12/2026; um supervisor: o técnico pausou a OS e ele "não está conseguindo
+    justificar na parte de programação semanal"): a OS pausada que a semana do PCM não tem não ganha cartão nem janela,
+    e o menu da linha só dizia "retome pelo App ou pelo Fracttal". O motivo vai a todas as tarefas abertas da OS, pela
+    OS (`pcm.telas.justificar_os`), com a MESMA permissão e o MESMO portão do Voltar; volta à Minha equipe com o aviso."""
+    from ...pcm import telas as PT
+    if session.get("via") == "cliente":
+        abort(403)
+    if not PT.pode_marcar() or PT._de_outro_site():
+        abort(403)
+    f = request.form
+    aviso = PT.justificar_os(current_app.config, str(f.get("os") or "").strip()[:12], f.get("motivo_id"),
+                             str(f.get("obs") or "")[:600])
+    session[AVISO_FORA] = {"ok": aviso.get("ok") or "", "erro": aviso.get("erro") or ""}
+    nome = str(f.get("responsavel") or "").replace("\r", "").replace("\n", "").strip()[:160]
+    q = [("responsavel", nome)] + [(k, str(f.get("v_" + k))[:80]) for k in _VOLTA if f.get("v_" + k)]
+    return redirect(na_raiz(CAMINHO) + "?" + urlencode(q), code=303)
+
+
+def _motivos_para_marcar(cfg) -> list:
+    """[[id, nome, tira]] do cadastro dos motivos, para o Justificar das OS pausadas; o banco fora dá [] (o menu volta a
+    dizer só como retomar)."""
+    from ...pcm import motivos as M
+    try:
+        est = M.ler(cfg)
+        return [] if est.get("erro") else [[m["id"], m["nome"], m["tira"]] for m in M.ativos(est)]
+    except Exception:      # noqa: BLE001
+        return []
 
 
 def pedir():

@@ -2755,6 +2755,11 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-mais-i i{font-size:16px;color:var(--verde-texto)}
 .me-mais-i:hover,.me-mais-i:focus-visible{background:var(--superficie-3);outline:none}
 .me-mais-nota{margin:0;padding:6px 10px;font-size:12.5px;color:var(--mudo)}
+/* o Justificar da OS pausada sem motivo (14/12/2026): o motivo e a observação dentro do menu da linha */
+.me-just{display:grid;gap:8px;padding:8px 10px;min-width:240px}
+.me-just-c{display:grid;gap:4px;font-size:12.5px;color:var(--mudo)}
+.me-just-c .gc-campo{width:100%;font-size:13px}
+.me-just textarea{resize:vertical;min-height:44px}
 /* o campo "Tipo" do Backlog (rodada 4; Levi, 01/12/2026: "eu gostaria de que ele pudesse selecionar o tipo de tarefa"):
    pequeno, logo abaixo do cabeçalho do bloco; a lista é a do Nexus (lista-sugestoes.js) */
 .me-bk-tipo{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 6px}

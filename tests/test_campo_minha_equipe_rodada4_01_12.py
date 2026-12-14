@@ -208,9 +208,11 @@ def test_a_pausada_com_motivo_volta_para_a_programacao_pelo_menu(motivos, logado
 
 
 def test_a_pausada_no_fracttal_diz_como_retomar_sem_botao_falso(motivos, logado):
+    """Sem motivo para tirar, nada de Voltar; desde 14/12/2026 vem o Justificar (test_campo_minha_equipe_justificar_14_12)
+    e a frase de como retomar. Sem o cadastro dos motivos, só a frase."""
     li = _linha_pausada(_html(logado, responsavel=CICLANO), "19533")
-    assert 'class="me-mais-b"' in li and FRACTTAL in li
-    assert "<form" not in li and "Voltar para a programação" not in li
+    assert 'class="me-mais-b"' in li and "retome a OS pelo App ou pelo Fracttal" in li
+    assert "Voltar para a programação" not in li and "/fora/voltar" not in li
 
 
 def test_o_menu_so_para_quem_pode_marcar(motivos, app, monkeypatch):

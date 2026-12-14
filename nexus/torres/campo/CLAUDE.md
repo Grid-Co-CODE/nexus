@@ -1660,7 +1660,12 @@ pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"
      justificativa do App), o "Voltar para a programação" da tabela do Fora (item 8): a mesma rota, a mesma permissão e a
      mesma confirmação, com os itens da OS (`itens`: a marca da parada leva o `item` dela desde a rodada 4,
      `manutencao.marcas_paradas`; uma linha por OS, então com duas tarefas marcadas vão os dois). Pausada no Fracttal
-     (sem motivo para tirar), a frase "Pausada no Fracttal: retome a OS pelo App ou pelo Fracttal", sem botão falso. A
+     (sem motivo para tirar), o **Justificar** (14/12/2026; um supervisor não conseguia justificar a OS que o técnico
+     pausou, porque ela não estava na semana do PCM e não tinha cartão nem janela): o motivo do cadastro e a observação,
+     gravados pela OS (`codigo` vazio) em todas as tarefas abertas dela, tiradas da semana ou, fora dela, da Gestão PCM
+     (`pcm.telas.tarefas_da_os` e `justificar_os`, rota `/responsaveis/equipe/pausada/justificar`, a permissão do Voltar),
+     e a frase "Ou retome a OS pelo App ou pelo Fracttal"; sem o cadastro dos motivos, só a frase. Não escreve a nota da
+     OS no Fracttal (a janela do Quadro escreve). A
      seta do Pedir continua. A cópia da Visão leva até 5 min para saber do "Voltar": a cada abertura a lista confere os
      itens com o livro de agora (`motivos.ids_vigentes`, pela cópia do livro que o próprio "Voltar" atualiza; nos testes,
      a leitura direta) e a parada cujo motivo saiu não volta (a OS também pausada no Fracttal fica, como "pausada no

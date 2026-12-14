@@ -832,6 +832,14 @@ def responsaveis_equipe_fora_voltar():
     return minha_equipe_tela.voltar()
 
 
+@bp.route("/responsaveis/equipe/pausada/justificar", methods=["POST"])
+def responsaveis_equipe_pausada_justificar():
+    """O Justificar da OS pausada sem motivo, no menu da linha das OS pausadas da Minha equipe (14/12/2026,
+    `minha_equipe_tela.justificar`): o motivo do PCM em todas as tarefas abertas da OS, pela mesma permissão do Voltar."""
+    from . import minha_equipe_tela
+    return minha_equipe_tela.justificar()
+
+
 @bp.route("/responsaveis/equipe/pedir")
 def responsaveis_equipe_pedir():
     """O pedaço da Nova demanda do "Pedir a um setor" do alto da Minha equipe (a da Caixa de entrada, que volta para cá)."""

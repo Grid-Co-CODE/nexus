@@ -1823,6 +1823,61 @@ def _tarefa_do_app(cfg, d: dict) -> dict | None:
             "tipo": str(x.get("tipo") or "").strip(), "cluster": str(x.get("cluster") or "").strip(), "data_prog": ""}
 
 
+def tarefas_da_os(cfg, os_) -> list[dict]:
+    """As tarefas ABERTAS de uma OS, para marcar o motivo pela OS (`codigo` vazio: vale em todos os ativos), uma por nome:
+    as da programação publicada (a semana ativa primeiro; agenda ou pendentes) e, sem nenhuma lá, as da Gestão PCM. O
+    caso (14/12/2026): a OS pausada pelo técnico em 12/12 não estava na semana do PCM, e o supervisor não tinha onde
+    justificar (o Justificar das OS pausadas da Minha equipe). Tirada do servidor, nunca da página; [] se não há."""
+    os_s = M.os_de(os_)
+    if not os_s.isdigit():
+        return []
+    out: dict[str, dict] = {}
+    dados = fonte.ler(cfg).dados or {}
+    semanas = sorted((s for s in dados.get("semanas") or [] if isinstance(s, dict)),
+                     key=lambda s: s.get("week") != dados.get("semana_ativa"))
+    for s in semanas:
+        for r in (s.get("rows") or []) + (s.get("pendentes") or []):
+            t = str(r.get("tarefa") or "").strip()
+            if M.os_de(r.get("os_id")) != os_s or not t or Q.estado(r) == "Finalizada" or M.norm(t) in out:
+                continue
+            linha = _tarefa_da_semana(s, {"os": os_s, "tarefa": str(r.get("tarefa") or ""),
+                                          "codigo": str(r.get("codigo") or "")})
+            if linha:
+                out[M.norm(t)] = dict(linha, codigo="", semana=str(s.get("week") or ""))
+        if out:
+            return list(out.values())
+    for x in (_gestao_tarefas(cfg) or {}).get("por_os", {}).get(os_s, []):
+        t = str(x.get("tarefa") or "").strip()
+        if not t or _finalizada(x.get("estado")) or M.norm(t) in out:
+            continue
+        out[M.norm(t)] = {"os": os_s, "codigo": "", "tarefa": t, "usina": str(x.get("usina") or "").strip(),
+                          "cliente": str(x.get("cliente") or "").strip(), "tipo": str(x.get("tipo") or "").strip(),
+                          "cluster": str(x.get("cluster") or "").strip(), "data_prog": "", "semana": ""}
+    return list(out.values())
+
+
+def justificar_os(cfg, os_, motivo_id, obs: str) -> dict:
+    """O Justificar da OS pausada (Minha equipe, 14/12/2026): o motivo em todas as tarefas abertas da OS, pela OS, numa
+    leitura e numa gravação do livro, e o arquivo do robô publicado. Quem chama confere o `pode_marcar()` e o
+    `_de_outro_site()` antes. O aviso da tela: {"ok", "erro"}."""
+    os_s = M.os_de(os_)
+    if not str(motivo_id or "").strip():
+        return {"ok": "", "erro": "Escolha o motivo."}
+    tarefas = tarefas_da_os(cfg, os_s)
+    if not tarefas:
+        return {"ok": "", "erro": f"A OS {os_s} não tem tarefa aberta na programação nem na Gestão PCM: nada foi "
+                                  "gravado."}
+    rs = M.marcar_lote(cfg, [{"tarefa": {k: v for k, v in t.items() if k != "semana"}, "motivo_id": motivo_id,
+                              "obs": str(obs or ""), "usuario": _usuario(), "semana": t["semana"], "origem": "quadro"}
+                             for t in tarefas])
+    erros = list(dict.fromkeys(str(r) for r in rs if isinstance(r, BaseException)))
+    gravou = any(not isinstance(r, BaseException) and r["gravou"] for r in rs)
+    arq = _publicar_arquivo(cfg) if gravou else {"ok": True, "texto": ""}
+    ok = "" if erros and not gravou else (f"Motivo marcado na OS {os_s}." if gravou else "Nada mudou.")
+    return {"ok": " ".join(x for x in (ok, arq["texto"] if arq["ok"] else "") if x),
+            "erro": " ".join(erros + ([arq["texto"]] if not arq["ok"] else []))}
+
+
 _GT: dict = {}
 
 

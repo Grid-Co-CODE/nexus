@@ -11,7 +11,7 @@
      parecido com o que acontece na parte de PCM fora da programação"): o botão aparece ao passar o mouse e ao focar
      com o teclado, só para quem `pode_marcar()`. Com motivo marcado, o "Voltar para a programação" da tabela do Fora
      (a mesma rota, a mesma permissão e a mesma confirmação; leva os itens da OS); pausada no Fracttal, sem motivo
-     para tirar, a frase de como retomar, sem botão falso. A seta do Pedir a um setor continua #}
+     para tirar, o Justificar (14/12/2026: o motivo do PCM pela OS) e a frase de como retomar. A seta do Pedir a um setor continua #}
   <section class="me-bloco" aria-labelledby="me-b-pausadas" data-me-parte="pausadas">
     <header><h3 id="me-b-pausadas"><i class="ph ph-pause-circle" aria-hidden="true"></i> OS pausadas</h3>{{ numero(none if carregando else n_vis.pausadas, 'OS', 'OS') }}</header>
     {% if carregando %}{{ aguarde() }}
@@ -22,6 +22,12 @@
         <div class="me-mais" id="me-mais-{{ loop.index }}" hidden>{% if x.itens %}<form method="post" action="{{ url_voltar|na_raiz }}" onsubmit="return confirm('{{ confirma_voltar }}')" data-me-volta>
           {% for i in x.itens %}<input type="hidden" name="item" value="{{ i }}">{% endfor %}<input type="hidden" name="responsavel" value="{{ responsavel }}">{% for k, v in volta_fora %}<input type="hidden" name="v_{{ k }}" value="{{ v }}">{% endfor %}
           <button type="submit" class="me-mais-i" title="Tira o motivo, como o Tirar motivo do PCM: {{ confirma_voltar }}"><i class="ph ph-arrow-u-up-left" aria-hidden="true"></i> Voltar para a programação</button></form>
+        {%- elif motivos_marcar %}<form method="post" action="{{ url_justificar|na_raiz }}" class="me-just" data-me-volta>
+          <input type="hidden" name="os" value="{{ x.os }}"><input type="hidden" name="responsavel" value="{{ responsavel }}">{% for k, v in volta_fora %}<input type="hidden" name="v_{{ k }}" value="{{ v }}">{% endfor %}
+          <label class="me-just-c"><span>Técnico não consegue fazer?</span><select class="gc-campo" name="motivo_id" required aria-label="Motivo da OS {{ x.os }}"><option value="">escolha o motivo…</option>{% for m in motivos_marcar %}<option value="{{ m[0] }}">{{ m[1] }}</option>{% endfor %}</select></label>
+          <label class="me-just-c"><span>Observação (opcional)</span><textarea class="gc-campo" name="obs" rows="2" maxlength="500"></textarea></label>
+          <button type="submit" class="me-mais-i" title="Grava o motivo em todas as tarefas abertas da OS, como a janela do Quadro"><i class="ph ph-tag" aria-hidden="true"></i> Justificar</button></form>
+        <p class="me-mais-nota">Ou retome a OS pelo App ou pelo Fracttal</p>
         {%- else %}<p class="me-mais-nota">Pausada no Fracttal: retome a OS pelo App ou pelo Fracttal</p>{% endif %}</div>{% endif %}</li>{% endfor %}</ul>
     <p class="me-vazio" data-me-vazio{% if n_vis.pausadas %} hidden{% endif %}>Nenhuma OS pausada.</p>
     {% else %}<p class="me-vazio">Nenhuma OS pausada.</p>{% endif %}
