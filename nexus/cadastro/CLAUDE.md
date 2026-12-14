@@ -571,7 +571,9 @@ Essa é a regra."
   - **Erro de banco**: nada sai da fila; nova tentativa em 10 s, 30 s, 2 min e, daí em diante, 10 min (`ESPERAS_S`).
   - **A tela** (`estado_da_gravacao`, no alto da página): "Gravando no banco por trás, desde HH:MM: <o que>" (info); "A
     gravação no banco falhou às HH:MM (<erro>). Nada se perdeu..." (crítico); e a mudança que o banco recusou, por 24 h
-    (`AVISO_VALE_H`), com o motivo. Nada some calado.
+    (`AVISO_VALE_H`), com o motivo. Nada some calado. As 24 h contam pelo MESMO relógio que carimba o aviso (`_agora`):
+    até 14/12/2026 o corte saía do relógio real, e o teste que fixa a hora em 10/12 ficou vermelho do dia 11 em
+    diante sem ninguém mexer no código. Hora nova no módulo sai de `_agora()`, nunca de `datetime.now` direto.
   - **O que segue igual**: a plataforma, o gêmeo e o coletor leem o banco; pegam a mudança quando o gravador termina
     (cerca de 1 min), não quando a tela volta. A corrida entre a nossa gravação e a marca relida logo depois (frações de
     segundo) é a mesma de sempre. Prova: `tests/test_base_estrutura_grava_por_tras_10_12.py` (16 testes; 6 mutações

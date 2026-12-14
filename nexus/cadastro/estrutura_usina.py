@@ -1208,7 +1208,11 @@ def estado_da_gravacao() -> dict:
         pendente = _FILA["est"] is not None
         falha = dict(_FILA["falha"]) if _FILA["falha"] else None
         avisos = list(_FILA["avisos"])
-    corte = (datetime.now(timezone.utc) - timedelta(hours=AVISO_VALE_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # o corte sai do MESMO relógio que carimba o aviso (`_agora`, em `_aviso`): até 14/12/2026 saía do relógio real, e o
+    # teste que fixa a hora em 10/12 passou a nascer com o aviso vencido no dia seguinte (a suíte ficou vermelha sem
+    # ninguém mexer no código). Um relógio só no módulo: em produção os dois são a mesma hora
+    corte = (datetime.strptime(_agora(), "%Y-%m-%dT%H:%M:%SZ") - timedelta(hours=AVISO_VALE_H)).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
     return {"pendente": pendente, "desde": _hora_brt(mud[0]["agora"]) if pendente and mud else "",
             "o_que": [m["o_que"] for m in reversed(mud)],
             "falha": dict(falha, em=_hora_brt(falha["em"])) if falha else None,

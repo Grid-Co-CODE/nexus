@@ -233,6 +233,27 @@ def test_a_mudanca_que_o_banco_de_agora_recusa_vira_aviso_na_tela(pt, banco, cli
     assert _fila(pt.cfg).exists()                                          # o aviso volta depois de um reinício
 
 
+def test_o_aviso_vale_24_horas_pelo_relogio_do_modulo(pt, banco, monkeypatch):
+    """O aviso nasce com a hora do `_agora` e vence `AVISO_VALE_H` horas depois pelo MESMO relógio. Até 14/12/2026 o corte
+    saía do relógio real: o teste de cima fixa a hora em 10/12 e, do dia 11 em diante, o aviso já nascia vencido (a
+    suíte ficou vermelha sem ninguém mexer no código)."""
+    sid = _chave_com_inversor(pt.cfg, banco)
+    pt.ligar()
+    E.desligar_supervisorio(sid, 1, pt.cfg, BASE, banco)
+    # uma hora bem longe de hoje, nos dois sentidos: o resultado não pode depender do dia em que o teste roda
+    for nasce, ainda, vencido in (("2026-01-05T10:00:00Z", "2026-01-06T09:59:59Z", "2026-01-06T10:00:01Z"),):
+        monkeypatch.setattr(E, "_agora", lambda: nasce)
+        _outra_maquina(lambda: E.desligar_supervisorio(sid, 1, pt.cfg, BASE, banco))
+        pt.rodar()
+        assert len(E.estado_da_gravacao()["avisos"]) == 1                  # na hora
+        monkeypatch.setattr(E, "_agora", lambda: ainda)
+        assert len(E.estado_da_gravacao()["avisos"]) == 1                  # 23h59 depois, ainda vale
+        monkeypatch.setattr(E, "_agora", lambda: vencido)
+        assert E.estado_da_gravacao()["avisos"] == []                      # passou das 24 h: sai da tela
+    monkeypatch.setattr(E, "_agora", lambda: "2031-07-01T12:00:00Z")       # o mesmo vale no futuro
+    assert E.estado_da_gravacao()["avisos"] == []
+
+
 def test_o_livro_que_ja_esta_no_banco_nao_vai_de_novo(pt, banco, monkeypatch):
     """A gravação anterior foi, mas a conferência não voltou (a marca andou): relido igual ao da fila, não grava outra
     vez e não reaplica (reaplicar o Desligar daria a recusa "já não está ligada" sem motivo)."""
