@@ -1539,14 +1539,17 @@ def pre_leitura() -> tuple:
     Rondas e as PT já prontas (o `manter_quente` as faz ao subir) e 46 s sem elas; 23 a 27 listagens (~0,5 s cada) e as
     abas grandes página por página. Aberta de novo, 0,01 s: a demora era só a conta fria, a 1ª depois de cada deploy.
     Fonte nova que lê um livro pelo `_livro` entra aqui (o test_a_pre_leitura_cobre_as_fontes cobra). Ficam fora as
-    abas das contas guardadas à parte (Central, Rondas, PT: `visao._ler`), que quase sempre já estão prontas."""
+    abas das contas guardadas à parte (Central, Rondas, PT: `visao._ler`), que quase sempre já estão prontas.
+    O caso que a regra pega: o livro das OS pausadas (`pausas_app`) entrou na conta em 10/12/2026 sem entrar aqui, e
+    a 1ª abertura depois de cada deploy voltou a ler essa aba sozinha, com a listagem dela, até 14/12/2026."""
     from ..dados import fato_tarefa_os as FT
     from ..hseq import extintores as E
+    from . import pausas_app as PA
     return (("cadastro_nexus", "usinas"), ("cadastro_nexus", "equipes"), ("cadastro_nexus", "de_para"),
             ("cadastro_nexus", "pessoas"), ("cadastro_nexus", "clientes"), ("cadastro_nexus", "regioes_campo"),
             (LIVRO_META, ABA_META), (LIVRO_DISP, ABA_DISP), (LIVRO_DISP, ABA_DISP_OS),
             (LIVRO_CHAMADOS, ABA_CHAMADOS), (LIVRO_EQUIP, ABA_EQUIP), (LIVRO_OBS_CH, ABA_OBS_CH), (E.LIVRO, E.ABA),
-            (FT.LIVRO, FT.ABA), (FT.LIVRO, "qualidade"),
+            (FT.LIVRO, FT.ABA), (FT.LIVRO, "qualidade"), (PA.LIVRO, PA.ABA),
             # o Ranking das equipes: o fato de fechamento do banco ou, quando ele está atrás do livro do App (o App
             # grava o dia todo e a carga é de hora em hora), o livro do App (`visao._fato`); e as rondas ligadas
             (visao.LIVRO_FATOS, "qualidade"), (visao.LIVRO_FATOS, "fato_fechamento"), visao.C.ORIGEM_FECHAMENTOS,

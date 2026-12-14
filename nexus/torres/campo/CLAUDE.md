@@ -849,10 +849,12 @@ Campo. Conta em `nexus/campo/responsaveis.py`.
   de subir (a cota do Fracttal, `auth/pre_carga.py`). Quem abria antes disso esperava a conta inteira: 26 s com a
   Central, as Rondas e as PT já prontas e 46 s sem elas, no banco real, com as abas lidas uma a uma (23 a 27 listagens
   do banco, ~0,5 s cada) e as páginas uma depois da outra. Agora a conta começa pela **pré-leitura**
-  (`responsaveis.pre_leitura` → `visao.carregar`): as 20 abas das fontes numa listagem só, com as páginas em paralelo;
+  (`responsaveis.pre_leitura` → `visao.carregar`): as abas das fontes (22 em 14/12/2026) numa listagem só, com as páginas em paralelo;
   a programação do PCM aproveita a mesma listagem. Medido duas vezes, cada par na mesma hora e no mesmo banco:
   **44,6 s → 15,2 s** e **38,1 s → 18,5 s** (o banco lento, na carga das 11:10), com a conta igual (131 usinas). Falhou a pré-leitura, cada fonte lê a sua, como antes. **Fonte nova que lê um livro pelo
-  `_livro` entra na `pre_leitura`** (o `test_a_pre_leitura_cobre_as_fontes` cobra). O resto da espera fria é o banco
+  `_livro` entra na `pre_leitura`** (o `test_a_pre_leitura_cobre_as_fontes` cobra; o livro das OS pausadas entrou na
+  conta em 10/12/2026 sem entrar nela, o teste ficou vermelho e só a suíte inteira de 14/12 mostrou: fonte nova na
+  Visão = rodar o `tests/test_campo_pre_leitura_19_10.py` antes de subir). O resto da espera fria é o banco
   (as 62 páginas, 8 a 12 s com ele lento) e a Manutenção (a programação do fim para trás e os motivos do PCM, ~5 s).
   **O filtro também não espera o banco** (Levi, 19/10/2026: "quando eu já filtrei o responsável e vou filtrar o cliente
   carrega de novo ... e acaba demorando"): cada filtro é um pedido novo e a conta vem da memória, mas o pedido relia as
