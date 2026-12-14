@@ -536,8 +536,20 @@ def test_a_janela_do_sunop_nao_para_mais_no_aviso_e_nao_pede_o_historico_das_str
     corpo = texto[texto.index("function desenharEntradasDoDia(i, hoje, dia) {"):]
     corpo = corpo[: corpo.index("lerHistorico(")]
     assert "if (ehDePortal(i)) {" in corpo and "return;" in corpo         # volta antes de pedir o histórico (SunOP e SolarEdge)
-    pre = texto[texto.index("var preCarregarHist = function () {"):]
-    assert pre.index("if (ehDePortal(i)) { return; }") < pre.index("lerHistorico(")
+
+
+def test_o_historico_do_inversor_so_e_pedido_no_clique_nunca_ao_passar_o_mouse():
+    # 14/12/2026, decisão do dono: cada passada do mouse era uma consulta ao banco da Ronda COS. O histórico sai de
+    # `desenharEntradasDoDia`, que só roda com o detalhe do inversor aberto.
+    texto = JS.read_text(encoding="utf-8")
+    assert "preCarregarHist" not in texto
+    nomeadas = [(m.start(), m.group(1)) for m in re.finditer(r"function (\w+)\(", texto)]
+    donos = []
+    for m in re.finditer(r"lerHistorico\(", texto):
+        if texto[: m.start()].endswith("function "):
+            continue                                                      # a definição
+        donos.append([nome for inicio, nome in nomeadas if inicio < m.start()][-1])
+    assert donos == ["desenharEntradasDoDia"], donos
 
 
 # --- o SolarEdge na janela (30/11/2026) --------------------------------------------------------------------------------
