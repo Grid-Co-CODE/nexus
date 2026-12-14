@@ -74,7 +74,10 @@ def test_sem_a_os_de_origem_nada_nasce(fr):
 
 @pytest.mark.parametrize("os_, motivo", [
     (_os(status=4), "está cancelada"),
-    (_os(tipo="Inspeção"), "é Inspeção, que já é da cadeia do chamado"),
+    # a Inspeção do chamado (a etiqueta Aguardando Garantia); a Inspeção comum vale desde 14/12/2026
+    # (`test_oscreator_garantias_origem_inspecao_14_12.py`)
+    (dict(_os(tipo="Inspeção"), etiquetas=[{"id": 1, "nome": "Aguardando Garantia"}]),
+     "é a Inspeção de um chamado de garantia, que já é da cadeia do chamado"),
     (_os(tipo="Administrativa"), "é Administrativa, que já é da cadeia do chamado"),
     (_os(tarefas=("TST-FORA-DO-CATALOGO",), code="TST-FORA-DO-CATALOGO"), "não está no catálogo"),
 ])

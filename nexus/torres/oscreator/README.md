@@ -3725,11 +3725,17 @@ de ETM ainda aberta lá, na sessão do Fracttal da pessoa, fechando cada tarefa 
   botão "+ Nova OS de acompanhamento", no topo de Chamados → Garantias, cria essa OS na hora, e ela entra na triagem do
   quadro (Chegaram). Sem a OS de origem nada nasce: nada de chamado avulso.
 - **A regra** (`os_web/acomp_nova.py`, rotas `/os/api/acomp/nova/conferir` e `/os/api/acomp/nova`): a OS de origem é lida
-  no Fracttal pelo número; a recusa diz o motivo: a OS que não existe, a cancelada, a da cadeia do chamado (Inspeção e
-  Administrativa, a mesma `insp_web.pai_de_origem` do Abrir chamado), o ativo fora do catálogo, a OS que já tem OS de
+  no Fracttal pelo número; a recusa diz o motivo: a OS que não existe, a cancelada, a da cadeia do chamado (a
+  Administrativa e a Inspeção DO CHAMADO, `recusa`), o ativo fora do catálogo, a OS que já tem OS de
   acompanhamento viva (`acomp_cadeia._vivas_ao_vivo`; a leitura que falha também recusa) e o ativo com chamado em aberto
   (`chamado_aberto`). A preventiva de vários ativos deixa escolher o ativo (o `code` de cada tarefa, `os_detalhe`). O
   criar confere tudo de novo, porque o corpo chega de fora.
+- **A inspeção comum vale como origem** (14/12/2026; a equipe de chamados tentou a OS de uma inspeção em que o técnico viu
+  que vai precisar de garantia, e o botão dizia "é Inspeção, que já é da cadeia do chamado"). A Inspeção do chamado tem o
+  mesmo tipo de tarefa da inspeção comum; agora só ela é recusada, reconhecida pela etiqueta "Aguardando Garantia" ou pelo
+  título "Inspeção para chamado" (`acomp_nova.eh_inspecao_do_chamado`; o título vale quando a etiqueta saiu à mão). O
+  "Abrir chamado" do card segue sem a Inspeção (`insp_web.pai_de_origem`): lá nasce outra Inspeção, a inspeção da
+  inspeção de 25/11. Prova: `tests/test_oscreator_garantias_origem_inspecao_14_12.py`.
 - **A OS que nasce** é a da cadeia (`acomp_cadeia.gravar`, o mesmo caminho da administrativa da Inspeção): Administrativa,
   OS pai = a de origem, no nome da equipe de chamados (`acomp_equipe`), com a etiqueta CHAMADOS e a subtarefa do ticket. A
   nota traz a cadeia ("OS de campo: <origem> · Inspeção: - · Ativo: <code>"), a data da falha (o "Menos de 7 dias" sai

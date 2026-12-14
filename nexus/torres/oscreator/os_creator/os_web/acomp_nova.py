@@ -9,8 +9,8 @@ conferida ao vivo; sem ela, nada se cria. Nada de chamado avulso sem OS.
 
 A conferência (`conferir`) recusa, com o motivo:
 - a OS que não existe no Fracttal, ou que está cancelada;
-- a OS que já é da cadeia do chamado (a Inspeção e a própria administrativa): a regra da web desde 25/11/2026
-  (`insp_web.pai_de_origem`). A Inspeção ganha a administrativa dela sozinha quando é realizada (`acomp_cadeia`);
+- a OS que já é da cadeia do chamado: a Administrativa e, desde 14/12/2026, só a Inspeção DO CHAMADO (`recusa`), que
+  ganha a administrativa dela sozinha quando é realizada (`acomp_cadeia`). A inspeção comum vale como origem;
 - a OS de origem que já tem OS de acompanhamento viva (as filhas dela com a etiqueta CHAMADOS, lidas ao vivo, como o
   `acomp_cadeia` faz antes de criar);
 - o ativo que já tem chamado em aberto (a foto do Nexus que o App e a Inspeção da web também leem, `chamado_aberto`).
@@ -31,6 +31,7 @@ import api
 import chamado_insp_spec as ci
 from chamado_garantia.acompanhamento import MARCA_NOTA, SUBTAREFA_TICKET, TETO_NOTA
 from chamado_garantia.ativos import tipo_do_ativo
+from chamado_garantia.regras import ETIQUETA as ETIQUETA_INSPECAO
 from chamado_garantia.regras import ETIQUETA_ACOMPANHAMENTO, TIPO_TAREFA_ACOMPANHAMENTO, derivados
 
 from . import acomp_cadeia
@@ -64,14 +65,38 @@ def texto_limpo(v, teto: int) -> str:
     return s[:teto].strip()
 
 
+QUAL_ORIGEM = "A OS de origem é a OS em que a falha apareceu (corretiva, preventiva, inspeção ou outra)."
+TITULO_INSPECAO_DO_CHAMADO = "inspecao para chamado"     # `chamado_garantia.regras.titulo`, sem acento e em minúsculas
+
+
+def eh_inspecao_do_chamado(det: dict) -> bool:
+    """A OS é a Inspeção DE UM CHAMADO (a 2ª OS da cadeia), e não uma inspeção comum? Pela etiqueta "Aguardando Garantia"
+    ou pelo título "[Ativo] - Inspeção para chamado <marca>", os dois com que ela nasce no App e na web
+    (`chamado_garantia.regras.montar`). Os dois, porque a etiqueta pode sair à mão quando a garantia anda; o título fica."""
+    nomes = {aw._norm(e.get("nome") if isinstance(e, dict) else e) for e in det.get("etiquetas") or ()}
+    return (aw._norm(ETIQUETA_INSPECAO) in nomes
+            or TITULO_INSPECAO_DO_CHAMADO in aw._norm(det.get("descricao")))
+
+
 def recusa(det: dict, folio: str) -> str:
-    """O motivo de a OS não servir de origem, ou ''. `det` é o `get_os_detalhes` dela."""
+    """O motivo de a OS não servir de origem, ou ''. `det` é o `get_os_detalhes` dela.
+
+    A cadeia do chamado (desde 14/12/2026, o caso da equipe de chamados: uma OS de Inspeção em que o técnico viu que vai
+    precisar de garantia, e o botão recusava "é Inspeção"): a Administrativa sempre; a Inspeção, só a DO CHAMADO
+    (`eh_inspecao_do_chamado`), que ganha a administrativa dela sozinha quando é realizada (`acomp_cadeia`). A inspeção
+    comum vale, como a corretiva e a preventiva. O "Abrir chamado" do card segue com o `insp_web.pai_de_origem` inteiro: lá
+    a OS que nasce é outra Inspeção, e a inspeção da inspeção é o caso de 25/11/2026."""
     if str(det.get("status_id") or "") == "4":
-        return ("A OS %s está cancelada no Fracttal. A OS de origem é a OS em que a falha apareceu (corretiva, preventiva "
-                "ou outra)." % folio)
-    if not insp_web.pai_de_origem(det.get("tipo")):
-        return ("A OS %s é %s, que já é da cadeia do chamado. A OS de origem é a OS em que a falha apareceu (corretiva, "
-                "preventiva ou outra)." % (folio, det.get("tipo") or "do chamado"))
+        return "A OS %s está cancelada no Fracttal. %s" % (folio, QUAL_ORIGEM)
+    tipo = det.get("tipo")
+    if insp_web.pai_de_origem(tipo):
+        return ""
+    tipos = {aw._norm(t) for t in str(tipo or "").split("/") if t.strip()}
+    if aw._norm(TIPO_TAREFA_ACOMPANHAMENTO) in tipos:
+        return "A OS %s é %s, que já é da cadeia do chamado. %s" % (folio, tipo, QUAL_ORIGEM)
+    if eh_inspecao_do_chamado(det):
+        return ("A OS %s é a Inspeção de um chamado de garantia, que já é da cadeia do chamado: a OS de acompanhamento dela "
+                "nasce sozinha quando ela é realizada. %s" % (folio, QUAL_ORIGEM))
     return ""
 
 
