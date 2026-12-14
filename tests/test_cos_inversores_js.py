@@ -849,3 +849,21 @@ def test_a_janela_monta_um_bloco_por_skid_e_as_barras_escondem_o_involucro():
     bloco = css[css.index("OS INVERSORES POR SKID"):]
     bloco = bloco[: bloco.index(".cos-inv-i{")]
     assert not re.search(r"#[0-9a-fA-F]{3,6}\b|rgba?\(", bloco)
+
+
+# --- a proposta do bit do disjuntor (14/12/2026) -----------------------------------------------------------------------
+# A Ronda COS aponta, numa queda real, qual entrada do relé é o disjuntor (`disjuntor_proposta`), e o COS declara depois.
+# Até lá a ficha diz que foi identificado e aguarda aprovação, sem nunca afirmar aberto ou fechado.
+
+def test_a_hora_da_queda_sai_no_fuso_da_operacao():
+    r = rodar("process.stdout.write(JSON.stringify([N.quandoDaQueda('2026-12-14T14:02:49.000Z'), N.quandoDaQueda('x')]));")
+    assert r == ["14/12 11:02", "?"]
+
+
+def test_a_ficha_diz_a_proposta_so_sem_disjuntor_declarado_e_nunca_afirma_o_estado():
+    texto = JS.read_text(encoding="utf-8")
+    bloco = texto[texto.index("var prop = r.responde && dj !== 0 && dj !== 1 ? r.disjuntor_proposta : null;"):]
+    bloco = bloco[: bloco.index("// proteção:")]
+    assert "aguardando aprovação" in bloco
+    assert 'releDisjuntor(dj)' in bloco                     # o estado continua vindo só do disjuntor declarado
+    assert "prop.bit" in bloco and "prop.ultima_queda" in bloco.split("var sigD")[1]   # a assinatura muda com a proposta
