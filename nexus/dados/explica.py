@@ -152,7 +152,7 @@ PARA_QUE = {
                       "incluído de propósito.",
     "senha_vista": "Guarda cada vez que alguém clicou em Mostrar numa senha da aba Início → Usinas (AnyDesk, computador "
                    "da usina, portal, logger): o dia, a hora, a usina e quem foi. A senha não fica aqui, só o registro "
-                   "de que foi vista. Serve para saber quem teve acesso a qual senha",
+                   "de que foi vista. Serve para saber quem teve acesso a qual senha.",
     "acesso_mapa": "Guarda cada vez que alguém abriu o Mapa de equipe ou a rota de um técnico, com o dia e a hora. É a "
                    "trilha da LGPD: serve para responder quem viu a localização de quem, e quando.",
     "fechamento": "Guarda cada tarefa de manutenção que o técnico fecha no App de Campo, com a nota que o painel deu, "
