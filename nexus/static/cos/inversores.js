@@ -685,7 +685,7 @@
     novoTrecho: novoTrecho, seguirPonta: seguirPonta, recortar: recortar, maximoNoTrecho: maximoNoTrecho, textoDoTrecho: textoDoTrecho,
     faixaDoTrecho: faixaDoTrecho, escalaJusta: escalaJusta, limitarFaixa: limitarFaixa, caixaDoArraste: caixaDoArraste,
     LIMIAR_Y_PX: LIMIAR_Y_PX, LIMIAR_X_PX: LIMIAR_X_PX, maisPerto: maisPerto, visiveis: visiveis,
-    releSemMedicao: releSemMedicao, releDesequilibrio: releDesequilibrio, releFaseDoCodigo: releFaseDoCodigo, releDisjuntor: releDisjuntor,
+    releSemMedicao: releSemMedicao, releDesequilibrio: releDesequilibrio, releFaseDoCodigo: releFaseDoCodigo, releDisjuntor: releDisjuntor, quandoDaQueda: quandoDaQueda,
     ehDoSunop: ehDoSunop, ehDoSolaredge: ehDoSolaredge, ehDePortal: ehDePortal, nomeDoPortal: nomeDoPortal,
     portalDoCartao: portalDoCartao, caminhoDoVivo: caminhoDoVivo, barrasDaUsina: barrasDaUsina, resumoDasBarras: resumoDasBarras, medianaDe: medianaDe,
     energiaDaSerie: energiaDaSerie, valorDaBarra: valorDaBarra, textoDaMediana: textoDaMediana, kwh: kwh,
@@ -1594,6 +1594,13 @@
     return { A: "fase A", B: "fase B", C: "fase C", N: "neutro", "0": "sequência zero" }[suf] || suf;
   }
   // disjuntor: o servidor manda 1 (fechado) / 0 (aberto) / null (desconhecido) — já interpretado do perfil.
+  // "14/12 11:02" no fuso da operação, para a proposta do disjuntor
+  function quandoDaQueda(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) { return "?"; }
+    return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+      timeZone: "America/Sao_Paulo" }).replace(",", "");
+  }
   function releDisjuntor(d) { return d === 1 ? "Fechado" : d === 0 ? "Aberto" : "Sem leitura"; }
   // ⚠ FASE SEM MEDIÇÃO (18/11/2026, Céu Azul 1): corrente EXATAMENTE 0 com outra fase em carga (> 1 A) não é
   // "zero medido" — é o TC ou a entrada do relé que não traz a corrente. Medido no próprio relé: a máxima da
@@ -1727,7 +1734,10 @@
     escrever(card.det, "textContent", !r.responde ? "sem comunicação" : (r.mins_atras != null ? "lido há " + r.mins_atras + " min" : "ao vivo"));
     // disjuntor — sem comunicação, não se afirma o estado velho
     var dj = r.responde ? r.disjuntor : null;
-    var sigD = dj + "|" + (r.responde ? 1 : 0);
+    // a proposta do bit do disjuntor (14/12/2026): a plataforma achou numa queda real qual entrada do relé é o
+    // disjuntor, e o COS ainda não declarou. A ficha diz isso no lugar do "não informou"; nunca mostra aberto/fechado.
+    var prop = r.responde && dj !== 0 && dj !== 1 ? r.disjuntor_proposta : null;
+    var sigD = dj + "|" + (r.responde ? 1 : 0) + "|" + (prop ? prop.bit + ":" + prop.aberto + ":" + prop.ultima_queda : "");
     if (card.dj._sig !== sigD) {
       card.dj._sig = sigD;
       card.dj.classList.toggle("cos-rele-dj--fechado", dj === 1);
@@ -1736,7 +1746,10 @@
       card.djIcone.textContent = ""; card.djIcone.appendChild(releIconeDj(dj));
       card.djEstado.textContent = releDisjuntor(dj);
       card.djSub.textContent = dj === 1 ? "usina conectada à rede" : dj === 0 ? "usina desconectada da rede"
+        : prop ? "identificado na queda de " + quandoDaQueda(prop.ultima_queda) + " · aguardando aprovação"
         : (r.responde ? "o relé não informou o disjuntor" : "relé sem comunicação");
+      card.djSub.title = prop ? "A plataforma identificou o disjuntor numa queda real: entrada XB" + (prop.bit + 1) +
+        " (bit " + prop.bit + "), " + prop.aberto + " = aberto. Aguardando o COS declarar." : "";
     }
     // proteção: o selo e, quando atuou, cada proteção num cartão; as etiquetas acendem junto
     var sigT = trips.join(",") + "|" + (r.responde ? 1 : 0);
