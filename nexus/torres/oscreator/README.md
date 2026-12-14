@@ -3780,3 +3780,17 @@ de ETM ainda aberta lá, na sessão do Fracttal da pessoa, fechando cada tarefa 
   `tests/test_dados_fato_chamado_local.py` (o fato). A regra, rodada nos 168 chamados do levantamento, dá o mesmo da
   planilha conferida à mão. Visto numa bancada falsa (Fracttal e banco de mentira) em 1440 e 375 px: escolher, confirmar,
   Outro sem texto recusado e com texto gravado.
+
+## A OS no nome da equipe de chamados entra no Garantias (14/12/2026)
+- **O caso:** uma colega subiu à mão nove OS de acompanhamento para a equipe de chamados (22169 a 22177, da planilha de
+  gestão de chamados) e elas não apareceram no quadro. O Levi pensou que fosse o título e pediu: "se a OS tiver para [a
+  equipe de chamados] e tiver etiqueta de chamados, já aparece para ela". Lidas ao vivo, as nove já entravam pela regra
+  de antes (título, marca na nota, Administrativa, no nome da equipe): foram criadas às 09h07 e o recado veio às 09h26,
+  antes de o quadro reler o Fracttal (o "Atualizar" do topo relê na hora).
+- **A regra** (`acomp_web.eh_os3`, e a cópia do fato, `fato_chamado.eh_os3`): além da marca na nota e do título com a
+  Administrativa, a OS com a etiqueta CHAMADOS no nome da equipe de chamados (`equipe()`: a escolha da tela ou o .env)
+  entra, qualquer que seja o título, a nota ou o tipo. A etiqueta quem garante é quem chama (o quadro lê só a etiqueta
+  CHAMADOS; a cadeia confere antes). Sem a equipe definida a porta fica fechada, porque `da_equipe` diria sim a todas e
+  as 55 antigas voltariam. Ao vivo, em 14/12: das 593 OS com a etiqueta, 411 entravam e entram 2 a mais (uma solicitação
+  de chamado de garantia aberta, de 30/11, e uma cancelada, que o quadro não mostra).
+- **Como provar:** `tests/test_oscreator_garantias_equipe_14_12.py`.

@@ -63,7 +63,20 @@ def _ultima(base, sessao) -> datetime | None:
     return d if d is None or d.tzinfo else d.replace(tzinfo=timezone.utc)
 
 
-def publicar(config, sessao=None, *, ler=None, agora=None, forcar=False) -> dict:
+def _equipe() -> tuple:
+    """(id, nome) da equipe de chamados, a MESMA do quadro de Garantias (`acomp_web.equipe`: a escolha da tela ou o .env do
+    servidor), para o fato ter as OS que o quadro tem: desde 14/12/2026 a OS com a etiqueta CHAMADOS no nome dela entra
+    (`fato_chamado.eh_os3`). Lida no OS Creator do mesmo processo, num try: sem ele, ninguém, e a porta fica fechada."""
+    try:
+        from ..torres.oscreator import ponte
+        rid, nome = ponte.modulo_do_clone("os_web.acomp_web").equipe()
+        return int(rid or 0), str(nome or "")
+    except Exception:           # noqa: BLE001 — sem a equipe, o fato segue só pela nota e pelo título
+        log.warning("chamados: a equipe de chamados não foi lida; só a nota e o título valem", exc_info=True)
+        return 0, ""
+
+
+def publicar(config, sessao=None, *, ler=None, agora=None, forcar=False, equipe=None) -> dict:
     """Uma volta: lê o Fracttal, liga ao cadastro e grava o livro (conferido depois de gravar, `livros.publicar`).
     Devolve o relatório (só contagens)."""
     import requests
@@ -96,14 +109,15 @@ def publicar(config, sessao=None, *, ler=None, agora=None, forcar=False) -> dict
     obs = livros.ler(base, s, OBS_LIVRO, OBS_ABA)
     tela = F.status_da_tela(obs)
     conta = Counter()
-    lin = F.linhas(rows, lig, equip, hoje, tela, conta, locais=F.local_da_tela(obs))
+    eq = equipe if equipe is not None else _equipe()
+    lin = F.linhas(rows, lig, equip, hoje, tela, conta, locais=F.local_da_tela(obs), equipe=eq)
     rel = {"lidas": len(rows), "linhas": len(lin), "abertas": sum(1 for r in lin if r[9] == "aberto"),
            "sem_usina": sum(1 for r in lin if not r[3]),
            "status_tela": sum(1 for r in lin if r[15] == "tela"), "status_nota": sum(1 for r in lin if r[15] == "nota"),
            "status_fora_da_lista": conta["status_fora_da_lista"],
            "local_tela": sum(1 for r in lin if r[17] == "tela"),
            "local_levantamento": sum(1 for r in lin if r[17] == "levantamento"),
-           "local_fora_da_lista": conta["local_fora_da_lista"]}
+           "local_fora_da_lista": conta["local_fora_da_lista"], "equipe_definida": bool(eq[0] or eq[1])}
     if not lin:
         atuais = livros.ler(base, s, F.LIVRO, F.ABA)
         if atuais:

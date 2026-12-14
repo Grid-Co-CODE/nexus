@@ -108,10 +108,20 @@ def dias(de, ate) -> int | None:
 # ── a OS 3 e a nota dela ──────────────────────────────────────────────────────────────────────────────────────
 def eh_os3(l: dict) -> bool:
     """A OS de acompanhamento, e não as 55 antigas com a etiqueta CHAMADOS (modelo de antes, etiqueta colada numa OS
-    qualquer). O bloco da nota é o sinal forte; o título + tipo Administrativa cobrem nota vazia."""
+    qualquer). O bloco da nota é o sinal forte; o título + tipo Administrativa cobrem nota vazia.
+
+    E a OS no nome da equipe de chamados (14/12/2026): uma colega subiu à mão, no Fracttal, nove OS de acompanhamento
+    para a equipe de chamados (22169 a 22177, da planilha de gestão de chamados), com a etiqueta CHAMADOS mas sem o título
+    "Acompanhamento de chamado" nem a marca na nota, e o quadro não as mostrou. Levi: "se a OS tiver para [a equipe de
+    chamados] e tiver etiqueta de chamados, já aparece para ela". A etiqueta quem garante é quem chama (o quadro lê só as
+    OS da etiqueta CHAMADOS; a cadeia confere a etiqueta antes, `acomp_cadeia._eh_acompanhamento`). Sem a equipe
+    definida (nem a escolha da tela nem o .env), esta porta fica fechada: `da_equipe` diria sim a todas."""
     if MARCA_NOTA in str(l.get("note") or ""):
         return True
-    return "acompanhamento de chamado" in _norm(l.get("descricao")) and "administrativa" in _norm(l.get("tipo_tarefa"))
+    if "acompanhamento de chamado" in _norm(l.get("descricao")) and "administrativa" in _norm(l.get("tipo_tarefa")):
+        return True
+    rid, nome = equipe()
+    return bool(rid or nome) and da_equipe(l)
 
 
 def _perguntas() -> list:

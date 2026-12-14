@@ -287,7 +287,12 @@ com chamado aberto para o ativo vai para "Explicado / em tratamento", "aguardand
 copiado em `plataforma/diag_tratamento.py`; renomear coluna aqui quebra lá). **A OS retroativa (20/10/2026):** a criada à mão para um chamado que já
 existia traz na nota a "Data da ocorrência / abertura do chamado"; o `data_id_abertura` e a `duracao_min` contam dela
 (Levi: "A abertura do chamado"), se for data de verdade e não depois da criação da OS, e `abertura_por` diz `nota` ou
-`os` (linhagem, regra 5). A 1ª, de um chamado de 21/08, entraria com 0 dias. **O status do chamado (28/10/2026):** Levi,
+`os` (linhagem, regra 5). A 1ª, de um chamado de 21/08, entraria com 0 dias. **Quem é OS de acompanhamento**
+(`fato_chamado.eh_os3`, a mesma regra do quadro): a marca na nota, o título "Acompanhamento de chamado" com a tarefa
+Administrativa e, desde 14/12/2026 (Levi: "se a OS tiver para [a equipe de chamados] e tiver etiqueta de chamados, já
+aparece para ela"), a etiqueta CHAMADOS no nome da equipe de chamados, a mesma do quadro (`chamados_acompanhamento._equipe`;
+sem ela, essa porta fica fechada). Medido ao vivo em 14/12: das 593 OS com a etiqueta, 411 entravam e 2 a mais entram,
+uma aberta (a solicitação de chamado de um tracker, de 30/11) e uma cancelada. **O status do chamado (28/10/2026):** Levi,
 no Painel do responsável: "Seria bom mostrar o status do chamado". As colunas `status` e `status_por`, no FIM do fato:
 o status da tela de Garantias do OS Creator (`acomp_web.status_atual`), a última troca pela tela (lida da aba
 `os_creator · chamados_obs`, tipo "status", só o status: o texto, a pessoa e o e-mail ficam lá) ou, sem troca, o

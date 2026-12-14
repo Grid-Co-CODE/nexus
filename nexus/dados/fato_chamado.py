@@ -72,6 +72,7 @@ JANELA_ORIGEM = "o Fracttal guarda tudo; o fato leva as abertas, as em verifica�
 SITUACAO = {1: "aberto", 2: "verificacao", 3: "concluido"}       # o status da OS no Fracttal (4 = cancelada: fora)
 TIPO_TAREFA = "Administrativa"
 MARCA = "[CHAMADO] Acompanhamento"
+ETIQUETA = "CHAMADOS"           # a do quadro (`chamado_garantia.regras.ETIQUETA_ACOMPANHAMENTO`)
 DIAS_CONCLUIDOS = 90                                             # os Finalizados do quadro
 _BRT = timezone(timedelta(hours=-3))
 _RX_MARCA = re.compile(r"\[CHAMADO\] Acompanhamento\s*[—-]\s*([^·\n]+?)\s*·\s*([^\n]+)")
@@ -79,13 +80,38 @@ _RX_ABERTURA = re.compile(r"^\s*(?:Data da ocorrência(?:\s*/\s*abertura do cham
                           r"(\d{2}/\d{2}/\d{4})", re.IGNORECASE | re.MULTILINE)
 
 
-def eh_os3(w: dict) -> bool:
+def eh_os3(w: dict, equipe=None) -> bool:
     """A OS de acompanhamento, e não as antigas com a etiqueta CHAMADOS (a mesma regra do quadro, `acomp_web.eh_os3`,
-    nos campos do REST): a marca na nota é o sinal forte; o título + o tipo Administrativa cobrem a nota vazia."""
+    nos campos do REST): a marca na nota é o sinal forte; o título + o tipo Administrativa cobrem a nota vazia. E, desde
+    14/12/2026, a OS com a etiqueta CHAMADOS no nome da equipe de chamados (`equipe` = (id, nome), a do quadro; sem ela,
+    esta porta fica fechada): as nove OS subidas à mão para a equipe, sem o título nem a marca, que o quadro não mostrava."""
     if MARCA in str(w.get("task_note") or "") or MARCA in str(w.get("note") or ""):
         return True
-    return ("acompanhamento de chamado" in _norm(w.get("description"))
-            and _norm(TIPO_TAREFA) in _norm(w.get("tasks_log_task_type_main")))
+    if ("acompanhamento de chamado" in _norm(w.get("description"))
+            and _norm(TIPO_TAREFA) in _norm(w.get("tasks_log_task_type_main"))):
+        return True
+    return _da_equipe(w, equipe) and _tem_etiqueta(w, ETIQUETA)
+
+
+def _tem_etiqueta(w: dict, nome: str) -> bool:
+    alvo = _norm(nome)
+    for e in w.get("labels") or ():
+        txt = (e.get("description") or e.get("name")) if isinstance(e, dict) else e
+        if _norm(txt) == alvo:
+            return True
+    return False
+
+
+def _da_equipe(w: dict, equipe) -> bool:
+    """A OS no nome da equipe de chamados: pelo id quando o REST traz (`id_personnel`, `id_assigned_user`), senão pelo
+    nome (`user_assigned`, `personnel_description`). Sem a equipe, não."""
+    rid, nome = equipe or (0, "")
+    if not rid and not nome:
+        return False
+    for k in ("id_personnel", "id_assigned_user"):
+        if w.get(k) not in (None, "") and rid:
+            return _int(w.get(k)) == int(rid)
+    return bool(nome) and _norm(nome) in {_norm(w.get("user_assigned")), _norm(w.get("personnel_description"))}
 
 
 def marca(nota) -> tuple[str, str]:
@@ -197,18 +223,18 @@ def _dia(d: datetime | None) -> int | None:
     return data_id(d.astimezone(_BRT).date()) if d else None
 
 
-def linhas(rows, lig, equip=None, hoje=None, tela=None, conta=None, locais=None) -> list[list]:
+def linhas(rows, lig, equip=None, hoje=None, tela=None, conta=None, locais=None, equipe=None) -> list[list]:
     """As linhas do fato, na ordem de `CAB_CHAMADO`, pela OS. `rows` = as linhas do REST (uma por tarefa: a OS 3 tem uma
     só; repetida, vale a de criação mais antiga); `lig` = o `Ligador` do cadastro; `equip` = {código: equipamento_id}
     da dimensão de equipamento; `hoje` = o dia de Brasília (a concluída há mais de 90 dias sai, como no quadro); `tela` =
     as trocas de status pela tela de Garantias (`status_da_tela`); `conta` (um Counter, opcional) recebe quantos status
     ficaram fora da lista (`status_fora_da_lista`) e quantos locais da falha (`local_fora_da_lista`); `locais` = as
-    escolhas do local da falha pela tela (`local_da_tela`)."""
+    escolhas do local da falha pela tela (`local_da_tela`); `equipe` = (id, nome) da equipe de chamados (`eh_os3`)."""
     por_os = {}
     for w in rows or ():
         st = _int(w.get("id_status_work_order"))
         os_ = _id(w.get("wo_folio"))
-        if st not in SITUACAO or not os_ or not eh_os3(w):
+        if st not in SITUACAO or not os_ or not eh_os3(w, equipe):
             continue
         atual = por_os.get(os_)
         if atual is None or _txt(w.get("creation_date")) < _txt(atual.get("creation_date")):
