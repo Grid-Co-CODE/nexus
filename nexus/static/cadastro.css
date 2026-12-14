@@ -637,6 +637,13 @@ details.csv-extra>summary:hover{color:var(--tinta)}
 details.csv-extra>summary .csv-conta{margin-left:auto}
 details.csv-extra>.cad-tabela{border-top:1px solid var(--linha)}
 details.csv-extra>.cad-sub{padding:0 14px 12px}
+/* Atualizar pela intranet (14/12/2026): os dois botões da leitura direta e a tabela do "Testar a leitura" */
+.csv-fonte-sub{margin:0 0 12px;font-size:13px;color:var(--tinta-2)}
+.csv-fonte .cad-aviso{margin:0 0 12px}
+.csv-fonte-acoes{display:flex;flex-wrap:wrap;gap:10px}
+.csv-teste-resumo{margin:16px 0 8px}
+.csv-teste{border:1px solid var(--linha);border-radius:var(--raio-md)}
+.csv-ruim{color:var(--critico)}
 @media (max-width:640px){
   .csv-acoes{flex-wrap:wrap}
   .csv-acoes .gc-ajuda{flex-basis:100%}

@@ -5,7 +5,8 @@ BD_Operações (a região de campo vem da estrutura de O&M de 10/2026), mas edit
 Base (Registro mestre, Clientes, Equipes, Equipamentos das usinas, Metas das usinas, Qualidade do cadastro) e Pessoas
 (Colaboradores Operação). A tela Importar do Excel saiu em 14/10/2026 (Levi: "Tire 'Importar do Excel' do módulo base"):
 `/t/base/importar` leva ao Registro mestre, sem importar nada; a importação segue por comando (abaixo). Desde 15/10/2026 o
-BD_Operações novo exporta CSV, e o Registro mestre tem **Atualizar pelo CSV** (`importar_csv.py`, seção própria abaixo).
+BD_Operações novo exporta CSV, e o Registro mestre tem **Atualizar pelo CSV** (`importar_csv.py`, seção própria abaixo). Desde 14/12/2026 a
+mesma tela lê **direto da intranet** (`intranet.py`, seção própria abaixo); o CSV ficou de reserva.
 
 **A tela Listas saiu em 11/10/2026** (Levi: "pode tirar listas pois a governança faz mais sentido"): `/t/base/listas`
 responde um redirecionamento para Base → Governança de dados (quem tinha o endereço salvo não cai num 404; o POST de uma
@@ -34,6 +35,7 @@ eu quiser expandir eu clico"): um `<details>` fechado com a contagem; o clique a
 | `ligacao_fama.py` | os projetos da FAMA nas Ligações (sistema `FAMA · Projetos`, 11/11/2026): as chaves da `dim_projeto_fama`, o normalizador próprio da FAMA e a proposta pelo nome, que nunca liga sozinha |
 | `importar.py` | importa o `BD_Operacoes.xlsx` (por comando desde 14/10/2026: a tela saiu) e monta a prévia do que muda antes de gravar |
 | `importar_csv.py` | Base → Registro mestre → Atualizar pelo CSV: o CSV do BD_Operações novo, usina a usina pela ficha, com prévia por coluna (15/10/2026) |
+| `intranet.py` | Base → Registro mestre → Atualizar pela intranet (14/12/2026): lê as listas da Operação no SharePoint pelo Microsoft Graph e remonta uma linha por usina no formato do CSV, para a MESMA prévia do `importar_csv.py` |
 | `estrutura_campo.py` | a carga única da estrutura de O&M de 10/2026 (regiões de campo, código e região das equipes) e a conferência dela (`ferramentas/importar_estrutura_campo.py`) |
 | `fracttal_pessoal.py` + `telas_fracttal.py` | tela Base → Acessos → Pessoas e setores: o pessoal do Fracttal ao lado do cadastro de pessoas (12/10/2026) |
 | `setores.py` | o setor de cada pessoa do Fracttal e a lista de setores, no livro `nexus_setores` do banco (12/10/2026) |
@@ -257,6 +259,59 @@ grava). A prévia vive 30 min na memória do processo; o resultado volta por 303
 colunas marcadas, quem salvou a ficha depois da prévia ganha, a segunda prévia vazia). Com o arquivo real, numa CÓPIA
 do cadastro do PC (15/10): 258/258 casadas, 251 mudam em 22 colunas, aplicar 251 com 0 erro e 0 conflito, e a prévia
 de novo dá 0; pela tela (cópia), 20 de 22 colunas → 248 usinas.
+
+## Atualizar pela intranet (`intranet.py`, `/t/base/registro-mestre/atualizar/intranet`; 14/12/2026)
+
+**Para que serve.** O Levi exportava o CSV do Registro mestre à mão. Em 23/11/2026 a intranet (e-mail
+"Estruturação da base de dados da Operação") liberou a leitura direta: a base da Operação mora em 21 listas do SharePoint
+e o app do login Microsoft do Nexus ("Nexus Grid Co.") ganhou leitura, lista a lista, sem escrita. Levi, 14/12: "pode
+construir, com prévia e clique". A tela Atualizar tem agora a intranet na frente e o CSV como reserva; as duas dão na
+MESMA prévia e no MESMO Aplicar (`importar_csv.proposta(..., fonte=intranet.FONTE)`): nada é aplicado sozinho.
+
+**De onde vem o dado.** `GET /sites/{site}/lists/{lista}/items` do Graph, só com as colunas de `intranet.LISTAS` (12 das
+21 listas: Usinas, Clientes, Equipes, Equipe_Membros, Colaboradores, Modelos_Equipamento, Fabricantes, Municipios,
+Concessionarias, SPEs, Usina_UnidadesConsumidoras, Usina_Transformadores). `intranet.linhas()` remonta uma linha por
+usina com os MESMOS nomes de coluna do CSV, resolvendo as ligações (`<Coluna>LookupId`).
+
+**O que precisa estar no servidor.**
+- A credencial é a do login Microsoft (`NEXUS_MS_TENANT_ID`, `NEXUS_MS_CLIENT_ID`, `NEXUS_MS_CLIENT_SECRET`, no `.env` do
+  servidor): é o app que recebeu a leitura. O PC não tem; lá a tela diz o que falta e os botões ficam desligados.
+- O `ids.json` do pacote (o site e o id de cada lista) é colado em Base → Chaves das fontes, aba Nexus (`NEXUS_INTRANET_IDS`,
+  conferido antes de gravar por `intranet.conferir_ids`). Não é segredo, mas o repositório é público: identificador do
+  SharePoint não entra no código, em teste nem em doc.
+
+**Regras.**
+- **Só as colunas de que o Nexus precisa.** A lista das pessoas vem pelo SharePoint com CPF, contatos e endereço; o pedido
+  da intranet foi "use só o que precisar". `Colaboradores` pede Título, Cargo e Situação, NUNCA a lista inteira
+  (`SO_AS_COLUNAS`), e `_item` joga fora o que o Graph mandar a mais. Coluna nova se acrescenta em `LISTAS`, com o motivo.
+- **Três formas de pedido** (`_MODOS`): só as colunas com `$select=id`, só as colunas, todas as colunas. O Graph que
+  recusa uma (400) recebe a seguinte, e a aceita fica lembrada por lista. Motivo: sem a credencial no PC, a forma exata
+  que o tenant aceita só se prova no servidor. A das pessoas para na segunda.
+- **Tudo ou nada.** Faltou uma lista, ou veio vazia uma que não pode (`NAO_PODE_VIR_VAZIA`), a leitura inteira é recusada:
+  metade lida viraria "a intranet não tem", e a regra do CSV tiraria gente da usina.
+- **Ligação que não resolve não vira vazio de mentira.** Se um membro ativo da equipe aponta para uma pessoa que não veio,
+  a coluna "Pessoas da equipe" daquela usina sai VAZIA (vazio não mexe em nada), em vez de sair com um a menos.
+- **O token só vai ao Graph**: `_pedir` recusa qualquer endereço fora de `graph.microsoft.com/v1.0` (a "página seguinte"
+  vem na resposta) e não segue redirecionamento. O erro que vai à tela não leva endereço, token nem e-mail.
+- 429/503/504 esperam o que o Graph pedir (até 8 s) e repetem; os 5.571 municípios ficam 24 h em memória.
+- A auditoria grava "atualizou pela intranet" (a do CSV segue "atualizou pelo CSV").
+
+**O que a intranet traz e o CSV exportado à mão deixou de trazer** (medido em 14/12 com o CSV de 23/11 e o de 11/12):
+Tipo transformador, Tensão de linha, Transformador auxiliar, Nº transformadores, Nome SPE, Instalação, Conta contrato e
+CNPJ (sumiram do CSV em novembro) e, no de 11/12, também CNPJ de faturamento, Prazo, Receita mensal e Receita contratual.
+Como vazio não apaga, esses campos estavam parados no Nexus com o valor antigo.
+
+**Ruído esperado na 1ª prévia** (normalização, uma vez só; dá para desmarcar a coluna): a tensão perde a unidade
+("13,8 kV" vira "13,8"), o transformador auxiliar muda de formato ("15kVA" vira "1 × 15 kVA") e a coordenada ganha as
+casas decimais que a lista tem a mais.
+
+**Como provar.** `tests/test_cadastro_intranet_14_12.py` (12: as linhas, os conversores, só as colunas, as páginas, a
+forma recusada, tudo ou nada, o token só no Graph, o `ids.json`, a tela, só admin, pedido de outro site, sem credencial
+não vai à rede), com dado inventado e o Graph dublado. Com o pacote real de 23/11, numa CÓPIA do cadastro do PC (14/12):
+259 linhas; 46 das 47 colunas em comum idênticas ao CSV do mesmo dia (a 47ª, as pessoas, difere só na ordem em 5 usinas);
+as duas prévias concordam em 474 mudanças, 0 só no CSV, 243 só na intranet (as colunas que o CSV perdeu); aplicar tudo na
+cópia: 258 usinas, 0 erro, 0 conflito, e a prévia seguinte dá 0. **O que só o servidor prova** é a resposta real do
+Graph: Base → Registro mestre → Atualizar → "Testar a leitura" mostra, lista a lista, as linhas e a forma aceita.
 
 ## Estrutura de O&M de 10/2026: regiões de campo (`esquema.REGIOES_CAMPO`, `estrutura_campo.py`)
 

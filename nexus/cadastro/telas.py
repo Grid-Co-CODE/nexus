@@ -20,7 +20,7 @@ from urllib.parse import urlencode
 from flask import abort, current_app, redirect, render_template, request, session
 from markupsafe import Markup
 
-from . import importar_csv, tipos
+from . import importar_csv, intranet, tipos
 from .armazem import ArmazemLocal
 from .calculos import CARGO_TECNICO, ERRO
 from .cifra import CifraErro, Cofre
@@ -787,7 +787,12 @@ def registrar_base(bp):
         k.setdefault("p", None)
         k.setdefault("erro", None)
         k.setdefault("feito", None)
+        k.setdefault("teste", None)
         p = k["p"]
+        if not p:
+            # o que falta para ler a intranet nesta máquina (a credencial do login Microsoft, o ids.json): a tela diz e
+            # os botões da intranet ficam desligados, em vez de o clique voltar com erro
+            k["intranet_falta"] = intranet.falta(current_app.config)
         if p:
             # a prévia agrupada pelas seções da ficha da usina (Levi, 16/10: a 1ª versão, uma tabela larga com uma linha
             # de "Ver as mudanças" embaixo de cada coluna, ficou "muito espaçada, confusa")
@@ -809,7 +814,7 @@ def registrar_base(bp):
         guardadas[token] = (valor, agora)
         return token
 
-    @_tela("Atualizar pelo CSV")
+    @_tela("Atualizar o Registro mestre")
     def atualizar_csv(srv):
         if request.method == "GET":
             feito = current_app.extensions.get(_CSV_FEITOS, {}).get(request.args.get("feito", ""))
@@ -834,7 +839,7 @@ def registrar_base(bp):
         prop["arquivo"] = nome
         return _csv_pagina(srv, p=prop, token=_csv_guardar(_CSV_PREVIAS, prop))
 
-    @_tela("Atualizar pelo CSV")
+    @_tela("Atualizar o Registro mestre")
     def atualizar_csv_aplicar(srv):
         if _de_outro_site():
             return _csv_pagina(srv, 403, erro="Pedido de outro site: nada foi gravado.")
@@ -843,8 +848,8 @@ def registrar_base(bp):
         item = previas.get(token)
         if item is None or time.time() - item[1] > _CSV_TTL_S:
             previas.pop(token, None)
-            return _csv_pagina(srv, 410, erro="A prévia venceu (30 min) ou já foi aplicada. Envie o arquivo de novo: "
-                                              "nada foi gravado.")
+            return _csv_pagina(srv, 410, erro="A prévia venceu (30 min) ou já foi aplicada. Leia a intranet ou envie o "
+                                              "arquivo de novo: nada foi gravado.")
         prop = item[0]
         validos = {pc["campo"] for pc in prop.get("por_campo") or []}
         if prop.get("pessoas"):
@@ -854,9 +859,36 @@ def registrar_base(bp):
             return _csv_pagina(srv, 400, p=prop, token=token, erro="Marque ao menos uma coluna para aplicar.")
         previas.pop(token, None)                       # vale uma vez: o segundo clique não grava de novo
         res = importar_csv.aplicar(prop, srv, _quem(), campos)
-        res.update({"arquivo": prop.get("arquivo", ""), "colunas": len(campos), "de": len(validos)})
+        res.update({"arquivo": prop.get("arquivo", ""), "colunas": len(campos), "de": len(validos),
+                    "intranet": (prop.get("fonte") or {}).get("id") == "intranet"})
         return redirect(na_raiz("/t/base/registro-mestre/atualizar?") + urlencode(
             {"feito": _csv_guardar(_CSV_FEITOS, res)}), code=303)
+
+    # ── Atualizar pela intranet (14/12/2026; a leitura em intranet.py, a regra é a mesma do CSV) ──
+    # Levi, com o e-mail da intranet de 23/11 (a leitura direta liberada para o app do login do Nexus): "pode construir,
+    # com prévia e clique". O clique lê as listas da Operação pelo Graph, remonta uma linha por usina e mostra a MESMA
+    # prévia; o Aplicar é o de cima. O "Testar a leitura" diz, lista a lista, quantas linhas vieram: é a prova que só o
+    # servidor consegue dar (a credencial mora lá).
+    @_tela("Atualizar o Registro mestre")
+    def atualizar_intranet(srv):
+        if _de_outro_site():
+            return _csv_pagina(srv, 403, erro="Pedido de outro site: nada foi lido.")
+        try:
+            cab, linhas = intranet.linhas(intranet.ler(current_app.config))
+        except intranet.LeituraErro as e:
+            return _csv_pagina(srv, 502, erro=f"A intranet não foi lida: {e}. Nada foi comparado nem gravado.")
+        prop = importar_csv.proposta(linhas, srv, cab, _pessoal_fracttal(), intranet.FONTE)
+        quando = hora_br(datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        prop["arquivo"] = f"Intranet, lida em {quando}"
+        current_app.logger.info("Registro mestre: %s leu a intranet (%d usinas, %d mudam)", _quem(), prop["total"],
+                                len(prop["mudancas"]))
+        return _csv_pagina(srv, p=prop, token=_csv_guardar(_CSV_PREVIAS, prop))
+
+    @_tela("Atualizar o Registro mestre")
+    def atualizar_intranet_teste(srv):
+        if _de_outro_site():
+            return _csv_pagina(srv, 403, erro="Pedido de outro site: nada foi lido.")
+        return _csv_pagina(srv, teste=intranet.testar(current_app.config))
 
     @_tela("Qualidade do cadastro")
     def qualidade(srv):
@@ -895,6 +927,9 @@ def registrar_base(bp):
     bp.add_url_rule("/registro-mestre/atualizar", "cad_atualizar_csv", atualizar_csv, methods=["GET", "POST"])
     bp.add_url_rule("/registro-mestre/atualizar/aplicar", "cad_atualizar_csv_aplicar", atualizar_csv_aplicar,
                     methods=["POST"])
+    bp.add_url_rule("/registro-mestre/atualizar/intranet", "cad_atualizar_intranet", atualizar_intranet, methods=["POST"])
+    bp.add_url_rule("/registro-mestre/atualizar/intranet/teste", "cad_atualizar_intranet_teste",
+                    atualizar_intranet_teste, methods=["POST"])
 
 
 def registrar_pessoas(bp):

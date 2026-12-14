@@ -85,6 +85,9 @@ COL_PESSOAS = "Pessoas da equipe"
 CAMPO_PESSOAS = "pessoas"                   # a "coluna" das fichas de pessoas na prévia (a caixa de marcar dela)
 NOVA_PESSOA = "nova-pessoa:"                # a ficha que nasce nesta aplicação (a usina aponta para ela)
 NENHUM = "-"                                # o marcador "não tem": a usina fica sem a pessoa, sem herdar a da equipe
+# de onde as linhas vieram, nas palavras da prévia e das notas: o arquivo (o padrão) ou a leitura direta da intranet
+# (14/12/2026, `intranet.FONTE`); a regra é a mesma, só o nome da fonte muda na tela
+FONTE_CSV = {"id": "csv", "a": "o CSV", "na": "no CSV", "da": "do CSV"}
 # técnico, eletricista e mantenedor da usina: os da "Pessoas da equipe" dela
 PAPEIS = (("tecnico_om", "Técnico O&M", "técnico"), ("eletricista_om", "Eletricista O&M", "eletricista"),
           ("mantenedor_om", "Mantenedor O&M", "mantenedor"))
@@ -236,8 +239,8 @@ class _Fichas:
     ficha de outro nome pelo e-mail) ou anota uma nova, com o nome e o e-mail da conta do Fracttal quando ela existe (é
     o e-mail que liga a ficha ao Fracttal, o critério do login)."""
 
-    def __init__(self, srv, pessoas, fracttal):
-        self.srv, self.pessoas, self.fracttal = srv, pessoas, fracttal
+    def __init__(self, srv, pessoas, fracttal, na="no CSV"):
+        self.srv, self.pessoas, self.fracttal, self.na = srv, pessoas, fracttal, na
         self.contas = [(i, [_nomes(f.get("nome")), _nomes(_primeiro_e_ultimo(f.get("nome")))])
                        for i, f in enumerate(fracttal) if f.get("email")]
         self.por_email = {}
@@ -257,7 +260,7 @@ class _Fichas:
         pid, motivo = _casar_pessoa(nome, self.pessoas)
         if pid:
             titulo = self.srv.titulo_de("pessoas", pid)
-            return pid, titulo, ("" if chave_texto(titulo) == chave_texto(nome) else f"no CSV: {nome}")
+            return pid, titulo, ("" if chave_texto(titulo) == chave_texto(nome) else f"{self.na}: {nome}")
         if motivo == "duas":
             self.duas[nome] += 1
             return None, "", ""
@@ -265,7 +268,7 @@ class _Fichas:
         email = str((f or {}).get("email") or "").strip().lower()
         if email and email in self.por_email:                    # a conta do Fracttal acha a ficha de outro nome
             r = self.por_email[email]
-            return r.id, r.titulo, f"no CSV: {nome}"
+            return r.id, r.titulo, f"{self.na}: {nome}"
         chave = chave_texto((f or {}).get("nome") or nome)
         n = self.novas.get(chave)
         if n is None:
@@ -289,12 +292,14 @@ def _equipe_do_csv(ln, equipes):
     return e.id if e else "nova:" + texto
 
 
-def proposta(linhas: list, srv, cabecalho=None, fracttal=None) -> dict:
+def proposta(linhas: list, srv, cabecalho=None, fracttal=None, fonte=None) -> dict:
     """O que a atualização faria, sem gravar nada: as usinas que mudam (campo a campo, antes e depois), por coluna, o que
     fica como está e por quê, as equipes e os valores de lista novos, o que não casou e as fichas de pessoas que nascem
     ou se completam. `fracttal` = o pessoal do Fracttal (`fracttal_pessoal.ler_pessoal()["pessoas"]`: nome, email,
-    conta_ativa); sem ele, a ficha nova nasce sem e-mail."""
+    conta_ativa); sem ele, a ficha nova nasce sem e-mail. `fonte` = de onde as linhas vieram (`FONTE_CSV`, o padrão, ou
+    `intranet.FONTE`): só muda as palavras das notas e da prévia."""
     from .importar import eh_rotulo_de_regiao
+    fonte = fonte or FONTE_CSV
     ent = ENTIDADES["usinas"]
     campo = {c.id: c for c in ent.campos}
     usinas = {}
@@ -307,7 +312,7 @@ def proposta(linhas: list, srv, cabecalho=None, fracttal=None) -> dict:
     equipes = {chave_texto(r.valores.get("nome")): r for r in srv.registros("equipes")}
     regioes = [r.valores.get("nome") for r in srv.registros("regioes_campo")]
     pessoas = _indice_pessoas(srv)
-    fichas = _Fichas(srv, pessoas, fracttal or [])
+    fichas = _Fichas(srv, pessoas, fracttal or [], fonte["na"])
     colunas = {**COLUNAS, **REFS}
     por_campo = {cid: {"campo": cid, "coluna": col, "rotulo": campo[cid].rotulo, "oculto": bool(campo[cid].oculto),
                        "secao": campo[cid].secao, "linhas": [], "resumem": 0}
@@ -427,7 +432,7 @@ def proposta(linhas: list, srv, cabecalho=None, fracttal=None) -> dict:
                 if quem is None:
                     if atual is None or tipos.marcador(atual):
                         continue
-                    anotar(r, k, form, cid, NENHUM, pessoa_hoje(atual), "—", f"o CSV não traz {papel}")
+                    anotar(r, k, form, cid, NENHUM, pessoa_hoje(atual), "—", f"{fonte['a']} não traz {papel}")
                     continue
                 alvo, nome, nota = fichas.ref(quem[0], VINCULO_CAMPO, cargo, eq)
                 if alvo is None or str(atual or "") == str(alvo):
@@ -456,7 +461,7 @@ def proposta(linhas: list, srv, cabecalho=None, fracttal=None) -> dict:
             "novos_valores": {lista: sorted(v.values()) for lista, v in novos_valores.items()},
             "equipes_novas": sorted(equipes_novas.values(), key=chave_texto), "sem_campo": sem_campo,
             "pessoas": pessoas_mudam, "pessoas_desligadas_sem_ficha": desligadas,
-            "pessoas_ambiguas": dict(fichas.duas.most_common())}
+            "pessoas_ambiguas": dict(fichas.duas.most_common()), "fonte": dict(fonte)}
 
 
 def _proposta_pessoas(linhas, srv, usinas, equipes, fichas):
@@ -600,7 +605,8 @@ def aplicar(prop: dict, srv, quem: str, campos=None) -> dict:
         else:
             erros.append({"id_bd": m["id_bd"], "nome": m["nome"], "erro": "; ".join(
                 f"{k}: {v}" for k, v in (res.erros or {}).items())})
-    srv.auditar(quem, "atualizou pelo CSV do BD_Operações", "usinas", str(prop.get("arquivo") or ""), [
+    srv.auditar(quem, "atualizou pela intranet" if (prop.get("fonte") or {}).get("id") == "intranet"
+                else "atualizou pelo CSV do BD_Operações", "usinas", str(prop.get("arquivo") or ""), [
         f"{atualizadas} usinas", f"{len(criadas)} equipes novas", f"{len(incluidos)} valores de lista novos",
         f"{pessoas_criadas} pessoas novas", f"{pessoas_completadas} pessoas completadas",
         f"{len(so) if so is not None else 'todas as'} colunas"])

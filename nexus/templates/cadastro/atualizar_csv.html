@@ -1,19 +1,17 @@
 {% extends "base.html" %}
-{% block titulo %}Atualizar pelo CSV{% endblock %}
+{% block titulo %}Atualizar o Registro mestre{% endblock %}
 {% block conteudo %}
 <link rel="stylesheet" href="{{ url_for('static', filename='cadastro.css') }}">
 <p class="gc-eyebrow"><a href="{{ raiz }}/t/base/registro-mestre">Registro mestre</a></p>
 <div class="csv-pagina">
 {% if not p %}
-<h1 class="titulo-pagina">Atualizar pelo CSV do BD_Operações</h1>
-<p class="lead">Envie o CSV exportado do BD_Operações. O Nexus casa cada linha pelo ID da usina (UFV-001) e mostra,
-  coluna por coluna, o que muda em cada usina. Nada é gravado antes de você aplicar.</p>
+<h1 class="titulo-pagina">Atualizar o Registro mestre</h1>
 
 {% if erro %}<div class="cad-aviso cad-aviso--critico" style="margin-top:16px"><i class="ph ph-warning"></i><div>{{ erro }}</div></div>{% endif %}
 
 {% if feito %}
 <div class="cad-aviso cad-aviso--ok" style="margin-top:16px"><i class="ph ph-check-circle"></i><div>
-  <strong>{{ feito.atualizadas }} usina(s) atualizada(s)</strong> pelo {{ feito.arquivo }}, em {{ feito.colunas }} de
+  <strong>{{ feito.atualizadas }} usina(s) atualizada(s)</strong> {% if feito.intranet %}pela intranet{% else %}pelo {{ feito.arquivo }}{% endif %}, em {{ feito.colunas }} de
   {{ feito.de }} coluna(s){% if feito.equipes_criadas %}; {{ feito.equipes_criadas }} equipe(s) nova(s){% endif %}{% if feito.pessoas_criadas %};
   {{ feito.pessoas_criadas }} pessoa(s) nova(s) em Colaboradores{% endif %}{% if feito.pessoas_completadas %}; {{ feito.pessoas_completadas }} ficha(s)
   de pessoa completada(s){% endif %}{% if feito.valores_incluidos %};
@@ -21,7 +19,7 @@
 {% if feito.conflitos %}
 <div class="cad-aviso cad-aviso--alerta"><i class="ph ph-warning"></i><div><strong>{{ feito.conflitos|length }} usina(s) ficaram como estavam</strong>
   porque alguém salvou a ficha depois da prévia: {% for c in feito.conflitos %}{{ c.id_bd }} {{ c.nome }}{% if not loop.last %}, {% endif %}{% endfor %}.
-  Envie o arquivo de novo para trazê-las.</div></div>
+  {{ 'Leia a intranet' if feito.intranet else 'Envie o arquivo' }} de novo para trazê-las.</div></div>
 {% endif %}
 {% if feito.erros %}
 <div class="cad-aviso cad-aviso--critico"><i class="ph ph-warning"></i><div><strong>{{ feito.erros|length }} não foram gravadas:</strong>
@@ -29,27 +27,74 @@
 {% endif %}
 {% endif %}
 
-<form class="cad-upload" method="post" enctype="multipart/form-data" action="{{ raiz }}/t/base/registro-mestre/atualizar" style="margin-top:18px">
-  <label class="gc-rotulo" for="arquivo">Arquivo (.csv)</label>
-  <input id="arquivo" name="arquivo" type="file" accept=".csv,text/csv" required>
-  <p class="gc-ajuda">Como sai do BD_Operações: separado por ponto e vírgula, decimal com vírgula, a coluna “ID da usina” em cada linha.</p>
-  <div><button class="gc-btn gc-btn--ui gc-btn--primario" type="submit"><i class="ph ph-magnifying-glass"></i> Ver o que muda</button></div>
-</form>
+{# a leitura direta das listas da Operação (14/12/2026, intranet.py): a mesma prévia do CSV, sem o arquivo no meio #}
+<div class="cad-bloco">
+  <h2>Pela intranet</h2>
+  <div class="cad-painel csv-fonte">
+    <p class="csv-fonte-sub">As usinas, as equipes e as pessoas, lidas direto das listas da Operação. Só leitura: nada é gravado antes de você aplicar.</p>
+    {% if intranet_falta %}
+    <div class="cad-aviso cad-aviso--alerta"><i class="ph ph-warning"></i><div><strong>Falta para ler a intranet:</strong>
+      <ul class="csv-avisos">{% for f in intranet_falta %}<li>{{ f[0]|upper }}{{ f[1:] }}.</li>{% endfor %}</ul></div></div>
+    {% endif %}
+    <div class="csv-fonte-acoes">
+      <form method="post" action="{{ raiz }}/t/base/registro-mestre/atualizar/intranet" data-lendo="Lendo a intranet…">
+        <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit" {% if intranet_falta %}disabled{% endif %}><i class="ph ph-magnifying-glass"></i> <span>Ver o que muda</span></button>
+      </form>
+      <form method="post" action="{{ raiz }}/t/base/registro-mestre/atualizar/intranet/teste" data-lendo="Testando…">
+        <button class="gc-btn gc-btn--ui gc-btn--fantasma" type="submit" {% if intranet_falta %}disabled{% endif %}><i class="ph ph-plugs-connected"></i> <span>Testar a leitura</span></button>
+      </form>
+    </div>
+    {% if teste %}{% set ruins = teste|rejectattr('ok')|list|length %}
+    <p class="csv-fonte-sub csv-teste-resumo">{% if ruins %}<strong class="csv-ruim">{{ ruins }} de {{ teste|length }} listas não vieram.</strong> A prévia só abre com todas.{% else %}<strong>As {{ teste|length }} listas vieram.</strong> A leitura está pronta.{% endif %}</p>
+    <table class="cad-tabela csv-tabela csv-teste">
+      <thead><tr><th>Lista</th><th class="num">Linhas</th><th>Leitura</th><th class="num">Tempo</th></tr></thead>
+      <tbody>{% for l in teste %}<tr>
+        <td>{{ l.lista }}</td><td class="num">{{ l.linhas if l.ok else '—' }}</td>
+        <td>{% if l.ok %}{{ l.modo }}{% else %}<span class="csv-ruim">{{ l.erro }}</span>{% endif %}</td>
+        <td class="num">{{ '%.1f s'|format(l.ms / 1000) if l.ms else '—' }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<div class="cad-bloco">
+  <h2>Pelo CSV</h2>
+  <form class="cad-upload" method="post" enctype="multipart/form-data" action="{{ raiz }}/t/base/registro-mestre/atualizar">
+    <label class="gc-rotulo" for="arquivo">Arquivo (.csv)</label>
+    <input id="arquivo" name="arquivo" type="file" accept=".csv,text/csv" required>
+    <p class="gc-ajuda">O CSV exportado à mão: separado por ponto e vírgula, decimal com vírgula, a coluna “ID da usina” em cada linha.</p>
+    <div><button class="gc-btn gc-btn--ui gc-btn--fantasma" type="submit"><i class="ph ph-magnifying-glass"></i> Ver o que muda</button></div>
+  </form>
+</div>
 
 <div class="cad-bloco">
   <h2>Como a atualização decide</h2>
   <div class="cad-painel"><ul>
     <li>Casa pelo ID da usina. Usina que não está no Registro mestre fica de fora: nada é criado nem excluído.</li>
-    <li>Célula vazia no CSV não apaga o que o Nexus tem. Número que o CSV só arredonda fica o do Nexus, mais preciso.</li>
+    <li>Valor vazio na fonte não apaga o que o Nexus tem. Número que o CSV só arredonda fica o do Nexus, mais preciso.</li>
     <li>Status novo entra na lista e equipe nova é criada. Cliente e Responsável O&amp;M só casam com quem já está no cadastro.</li>
     <li>Cada usina é salva pela ficha, com versão e auditoria: se alguém salvar a ficha depois da prévia, vale o que a pessoa salvou.</li>
   </ul></div>
 </div>
-{% else %}
+<script>
+  (function () {
+    // a leitura leva alguns segundos: um clique só, e o botão diz o que está fazendo
+    document.querySelectorAll("form[data-lendo]").forEach(function (f) {
+      f.addEventListener("submit", function (ev) {
+        var b = f.querySelector("button");
+        if (b.getAttribute("data-enviando")) { ev.preventDefault(); return; }
+        b.setAttribute("data-enviando", "1");
+        b.querySelector("span").textContent = f.getAttribute("data-lendo");
+        setTimeout(function () { b.disabled = true; }, 0);
+      });
+    });
+  })();
+</script>
+{% else %}{% set f = p.fonte or {"id": "csv", "a": "o CSV", "na": "no CSV", "da": "do CSV"} %}{% set da_intranet = f.id == "intranet" %}
 <div class="cad-topo">
   <div>
     <h1 class="titulo-pagina">Prévia da atualização</h1>
-    <p class="cad-sub">{{ p.arquivo }} · {{ p.total }} usinas no arquivo · nada foi gravado ainda</p>
+    <p class="cad-sub">{{ p.arquivo }} · {{ p.total }} usinas {{ "na leitura" if da_intranet else "no arquivo" }} · nada foi gravado ainda</p>
   </div>
 </div>
 
@@ -57,7 +102,7 @@
 
 {% set n_valores = p.novos_valores.values()|map('length')|sum %}
 <div class="cad-numeros cad-numeros--visao csv-numeros">
-  <div><div class="r">Usinas no CSV</div><div class="v">{{ p.total }}</div><div class="d">{{ p.total - p.sem_par|length }} casadas pelo ID</div></div>
+  <div><div class="r">Usinas {{ f.na }}</div><div class="v">{{ p.total }}</div><div class="d">{{ p.total - p.sem_par|length }} casadas pelo ID</div></div>
   <div><div class="r">Usinas que mudam</div><div class="v">{{ p.mudancas|length }}</div><div class="d">em {{ p.por_campo|length }} coluna(s)</div></div>
   <div><div class="r">Equipes novas</div><div class="v">{{ p.equipes_novas|length }}</div><div class="d">{{ p.equipes_novas|join(', ') or 'nenhuma' }}</div></div>
   <div><div class="r">Valores novos nas listas</div><div class="v">{{ n_valores }}</div>
@@ -71,7 +116,7 @@
     {% for nome, n in p.sem_cliente.items() %}<li>Cliente “{{ nome }}”, {{ n }} usina(s): não está em Clientes.</li>{% endfor %}
     {% for u in p.sem_par %}<li>{{ u.id_bd }} {{ u.nome }}: o ID não está no Registro mestre.</li>{% endfor %}
     {% for nome, n in p.pessoas_ambiguas.items() %}<li>“{{ nome }}” serve a duas fichas em Colaboradores: não liga nem cria (confira as fichas).</li>{% endfor %}
-    {% if p.pessoas_desligadas_sem_ficha %}<li>Desligado(s) no CSV e sem ficha (não entram): {{ p.pessoas_desligadas_sem_ficha|join(', ') }}.</li>{% endif %}
+    {% if p.pessoas_desligadas_sem_ficha %}<li>Desligado(s) {{ f.na }} e sem ficha (não entram): {{ p.pessoas_desligadas_sem_ficha|join(', ') }}.</li>{% endif %}
   </ul></div></div>
 {% endif %}
 
@@ -83,7 +128,7 @@
     <div class="csv-marcar"><button type="button" data-marcar="1">Marcar todas</button> · <button type="button" data-marcar="0">Desmarcar todas</button></div>
   </div>
   <p class="cad-sub csv-legenda">Clique na coluna para ver usina a usina e desmarque a que não quiser trazer.
-    <span class="cad-chip cad-chip--alerta">resume</span> = o CSV resume o que o Nexus tem (“250 kW / 275 kVA” vira “250”).</p>
+    <span class="cad-chip cad-chip--alerta">resume</span> = {{ f.a }} resume o que o Nexus tem (“250 kW / 275 kVA” vira “250”).</p>
   {% for nome_secao, itens in grupos %}
   <section class="csv-grupo">
     <h3 class="csv-secao">{{ nome_secao }}</h3>
@@ -100,7 +145,7 @@
         </summary>
         <div class="csv-detalhe">
           <table class="cad-tabela csv-tabela">
-            <thead><tr><th>ID</th><th>Usina</th><th>Hoje no Nexus</th><th>No CSV</th></tr></thead>
+            <thead><tr><th>ID</th><th>Usina</th><th>Hoje no Nexus</th><th>{{ f.na[0]|upper }}{{ f.na[1:] }}</th></tr></thead>
             <tbody>{% for l in pc.linhas %}<tr><td class="id">{{ l.id_bd }}</td><td>{{ l.nome }}</td>
               <td class="csv-antes">{% if pc.oculto %}{{ '•••' if l.antes else '—' }}{% else %}{{ l.antes or '—' }}{% endif %}</td>
               <td class="csv-depois">{% if pc.oculto %}•••{% else %}{{ l.depois }}{% endif %}{% if l.nota %} <span class="csv-nota">{{ l.nota }}</span>{% endif %}{% if l.resume %} <span class="cad-chip cad-chip--alerta">resume</span>{% endif %}</td></tr>{% endfor %}</tbody>
@@ -119,7 +164,7 @@
       <input type="checkbox" name="campos" value="pessoas" checked aria-label="Aplicar as pessoas das equipes">
       <details>
         <summary title="Colaboradores Operação">
-          <span class="csv-nome">Fichas das pessoas do CSV</span>
+          <span class="csv-nome">Fichas das pessoas {{ f.da }}</span>
           {% if novas %}<span class="cad-chip cad-chip--info">{{ novas }} {{ 'ficha nova' if novas == 1 else 'fichas novas' }}</span>{% endif %}
           <span class="csv-conta">{{ n }} {{ 'pessoa' if n == 1 else 'pessoas' }}</span>
           <i class="ph ph-caret-down csv-seta" aria-hidden="true"></i>
@@ -175,17 +220,17 @@
 </script>
 {% else %}
 <div class="cad-aviso cad-aviso--ok"><i class="ph ph-check-circle"></i><div><strong>Nada a mudar:</strong> o Registro mestre já
-  está como o CSV.</div></div>
+  está como {{ f.a }}.</div></div>
 {% endif %}
 
 {% if fica %}
 <details class="csv-extra">
   <summary>Fica como está <span class="csv-conta">{{ fica }} {{ 'caso' if fica == 1 else 'casos' }}</span><i class="ph ph-caret-down csv-seta" aria-hidden="true"></i></summary>
   <table class="cad-tabela csv-tabela">
-    <thead><tr><th>Por quê</th><th>Coluna do CSV</th><th class="num">Usinas</th></tr></thead>
+    <thead><tr><th>Por quê</th><th>Coluna</th><th class="num">Usinas</th></tr></thead>
     <tbody>
-      {% for col, n in p.vazios.items() %}<tr><td>Vazio no CSV: fica o do Nexus</td><td>{{ col }}</td><td class="num">{{ n }}</td></tr>{% endfor %}
-      {% for col, n in p.arredondados.items() %}<tr><td>O CSV só arredonda: fica o do Nexus, mais preciso</td><td>{{ col }}</td><td class="num">{{ n }}</td></tr>{% endfor %}
+      {% for col, n in p.vazios.items() %}<tr><td>Vazio {{ f.na }}: fica o do Nexus</td><td>{{ col }}</td><td class="num">{{ n }}</td></tr>{% endfor %}
+      {% for col, n in p.arredondados.items() %}<tr><td>{{ f.a[0]|upper }}{{ f.a[1:] }} só arredonda: fica o do Nexus, mais preciso</td><td>{{ col }}</td><td class="num">{{ n }}</td></tr>{% endfor %}
       {% for col, n in p.ignorados.items() %}<tr><td>Valor de mentira: não troca</td><td>{{ col }}</td><td class="num">{{ n }}</td></tr>{% endfor %}
       {% for g in p.ilegiveis|groupby('coluna') %}<tr><td>Não é do tipo do campo ({{ g.list[0].motivo }}):
         {% for i in g.list %}{{ i.id_bd }}{% if not loop.last %}, {% endif %}{% endfor %}</td><td>{{ g.grouper }}</td><td class="num">{{ g.list|length }}</td></tr>{% endfor %}

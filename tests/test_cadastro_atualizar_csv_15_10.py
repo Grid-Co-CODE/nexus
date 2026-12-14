@@ -201,8 +201,10 @@ def test_ler_csv_aceita_cp1252_e_virgula():
 
 def test_a_tela_mostra_a_previa_e_aplica_uma_vez(cli):
     html = cli.get("/t/base/registro-mestre").get_data(as_text=True)
-    assert "/t/base/registro-mestre/atualizar" in html and "Atualizar pelo CSV" in html
-    assert "Ver o que muda" in cli.get("/t/base/registro-mestre/atualizar").get_data(as_text=True)
+    # desde 14/12/2026 o botão leva à mesma tela com a leitura direta da intranet na frente e o CSV como reserva
+    assert "/t/base/registro-mestre/atualizar" in html and "Atualizar pela intranet" in html
+    html = cli.get("/t/base/registro-mestre/atualizar").get_data(as_text=True)
+    assert "Ver o que muda" in html and "Pelo CSV" in html and 'name="arquivo"' in html
     r = cli.post("/t/base/registro-mestre/atualizar", data={"arquivo": (__import__("io").BytesIO(_csv()), "bd.csv")},
                  content_type="multipart/form-data")
     html = r.get_data(as_text=True)

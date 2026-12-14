@@ -224,6 +224,18 @@ def _conferir_pt_assinatura(valor: str) -> str:
             else "0: a assinatura fica só no Nexus")
 
 
+def _conferir_intranet_ids(valor: str) -> str:
+    """O `ids.json` do pacote da intranet (14/12/2026, `nexus/cadastro/intranet.py`): o site do SharePoint e o id de cada
+    lista da Operação. Não é segredo, mas o repositório é público e identificador do SharePoint não mora nele. A conferência
+    é só do formato e das listas que o Nexus lê; se o app tem a leitura, quem diz é o "Testar a leitura" do Registro mestre."""
+    from ..cadastro import intranet
+    try:
+        ids = intranet.conferir_ids(valor)
+    except ValueError as e:
+        raise Recusada(f"Intranet, site e listas: {e}: nada foi gravado.") from None
+    return f"o site e as {len(ids['listas'])} listas que o Nexus lê estão no arquivo"
+
+
 def valor_ou_vazio(nome: str) -> str:
     try:
         return valor(nome) or ""
@@ -517,6 +529,16 @@ CHAVES = {
         "dica": "1 para ligar, 0 para desligar; Apagar volta ao .env (sem ele, ligada)",
         "conferir": _conferir_pt_decisao,
         "escolha": (("1", "1 · entrega a decisão ao App"), ("0", "0 · não entrega")),
+    },
+    # o Registro mestre direto da intranet (14/12/2026, nexus/cadastro/intranet.py): as listas da Operação no SharePoint,
+    # lidas pelo Graph com a credencial do login Microsoft (NEXUS_MS_*, no .env do servidor). Aqui vai só ONDE ler
+    "NEXUS_INTRANET_IDS": {
+        "nome": "Intranet: site e listas da Operação (o ids.json do pacote)",
+        "para": "o Registro mestre ler as usinas, as equipes e as pessoas direto das listas da intranet (Base → Registro "
+                "mestre → Atualizar), no lugar do CSV exportado à mão. Só leitura: o Nexus não grava na intranet",
+        "arquivo": "",
+        "dica": "o conteúdo inteiro do ids.json do pacote da intranet (abra no Bloco de Notas, copie tudo e cole)",
+        "conferir": _conferir_intranet_ids,
     },
     # o OpenRouter (14/11/2026): 3 vagas, na ordem do rodízio; a da tela vence a do .env (nexus/comando/ia.py, `vagas`)
     "OPENROUTER_API_KEY": dict(_VAGA_OPENROUTER, nome="OpenRouter: chave 1 (a primeira a ser usada)",

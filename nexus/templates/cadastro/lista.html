@@ -10,8 +10,8 @@
   </div>
   <div class="cad-acoes">
     {% if ent.id == 'usinas' %}
-    {# o BD_Operações novo exporta CSV; a mesma regra servirá à fonte em tempo real (15/10/2026) #}
-    <a class="gc-btn gc-btn--ui gc-btn--fantasma" href="{{ raiz }}/t/base/registro-mestre/atualizar"><i class="ph ph-upload-simple"></i> Atualizar pelo CSV</a>
+    {# a leitura direta da intranet (14/12/2026) e, como reserva, o CSV exportado à mão: a mesma regra e a mesma prévia #}
+    <a class="gc-btn gc-btn--ui gc-btn--fantasma" href="{{ raiz }}/t/base/registro-mestre/atualizar"><i class="ph ph-arrows-clockwise"></i> Atualizar pela intranet</a>
     {% endif %}
     <a class="gc-btn gc-btn--ui gc-btn--primario" href="{{ (url_nova)|na_raiz }}"><i class="ph ph-plus"></i> {{ texto_novo }}</a>
   </div>

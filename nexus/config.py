@@ -75,6 +75,10 @@ OPCIONAIS = ("NEXUS_CHAVE_CADASTRO", "NEXUS_ARMAZEM_LOCAL",
              # da Microsoft, e o Fracttal sai da porta; sem qualquer uma delas, a porta segue a do Fracttal. O diretório é
              # o ID (GUID) do Entra; a volta é o /entrar EXATO que a T.I. registrou. Domínios: padrão gridco.com.br
              "NEXUS_MS_CLIENT_ID", "NEXUS_MS_TENANT_ID", "NEXUS_MS_CLIENT_SECRET", "NEXUS_MS_VOLTA", "NEXUS_MS_DOMINIOS",
+             # o Registro mestre direto da intranet (14/12/2026, nexus/cadastro/intranet.py): o ids.json do pacote (o site
+             # do SharePoint e as listas), numa linha; o normal é colar em Base → Chaves das fontes, aba Nexus, que vence
+             # esta. A credencial da leitura é a do login Microsoft, acima
+             "NEXUS_INTRANET_IDS",
              # Performance -> Clima e risco (06/10/2026): endereços das fontes públicas (INMET, focos e risco de fogo do INPE, e
              # a irradiação diária da NASA POWER, de 07/10); vazios valem os padrões de nexus/performance/clima/fontes.py. O do
              # risco leva {d} (o dia, de 0 a 3); o da NASA leva {lat}, {lon}, {inicio} e {fim}. O do FIRMS (10/10/2026) é a base dos
