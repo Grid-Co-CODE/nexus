@@ -57,6 +57,15 @@ publicação de 30 min). Aqui, `nexus/performance/sala_avisos.py`:
   abre na usina e nos equipamentos (`sala_novas.link`). O que chegou depois da página aberta não está na lista do sino: o
   número sobe e, ao abrir, a 1ª linha diz quantos são e recarrega (achado na bancada de 09/12: o sino aberto seguia com 5
   sem nada que explicasse). Cartão montado com `textContent` (nada de HTML vindo de fora).
+- **A usina que a FONTE deixou de listar** (15/12/2026, tipo `fonte`). Caso: em 11/12 a API PV deixou de listar 17
+  plantas da Thopen (Segredo, Pharmas, Cipó-Guaçu, Sarandi...), elas saíram da Sala em silêncio e a Ana Barros percebeu 4
+  dias depois. A plataforma mantém a usina na tela como sem comunicação e solta UM aviso por fonte, com as usinas que
+  saíram desde o último (`Avisos.da_fonte`: `{"tipo": "fonte", "usina", "fonte", "usinas"}`). Aqui: `TIPOS` aceita o tipo,
+  `_limpo` guarda `fonte` e `usinas`, e o sino mostra, com o ícone `plugs` e em amarelo, **uma usina** = o nome dela +
+  "<fonte> deixou de listar esta usina" (abre a Sala nela) ou **várias** = o título é a fonte + "Deixou de listar N
+  usinas" + os nomes (abre a Sala). **Não vai ao pop-up** (o Levi escolheu ali só tracker e string). Ordem de subida:
+  o Nexus antes da plataforma (o tipo que o Nexus não conhece é descartado e a cópia anda para frente sem ele).
+  Prova: `tests/test_sala_aviso_fonte_15_12.py`.
 Prova: `tests/test_sala_avisos_tempo_real_08_12.py` e a bancada no Edge sem janela (cartões, "+2 no sino", o visto e a linha
 dos que chegaram depois).
 

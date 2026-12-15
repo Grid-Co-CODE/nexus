@@ -14,6 +14,12 @@ vez começa do aviso mais novo: ninguém recebe os 3 dias guardados de uma vez. 
 
 O sino nunca espera a plataforma: `copia` devolve o que houver e, vencida, dispara a leitura por trás (uma de cada vez). A
 falha vira "sem novidade" e é tentada de novo depois de `ESPERA_FALHA_S`.
+
+A USINA QUE A FONTE DEIXOU DE LISTAR (15/12/2026, tipo "fonte"). Em 11/12 a API PV deixou de listar 17 plantas da Thopen
+e elas saíram da Sala sem aviso; a Ana Barros percebeu 4 dias depois. A plataforma passou a soltar UM aviso por fonte
+(`Avisos.da_fonte`: {"tipo": "fonte", "usina" (a 1ª), "fonte", "usinas"}), e aqui ele entra no SINO (uma usina: o nome
+dela e "<fonte> deixou de listar esta usina", abrindo a Sala nela; várias: o título é a fonte, "Deixou de listar N
+usinas" e os nomes). No pop-up do canto não entra: o Levi escolheu ali só tracker e string.
 """
 import json
 import os
@@ -30,7 +36,7 @@ GUARDA = 600                    # avisos na cópia (a plataforma guarda 3 dias: 
 NO_SINO = 8
 NO_POPUP = 20
 LISTA_CURTA = 5                 # nomes que cabem numa linha; o resto vira "e mais N"
-TIPOS = ("parou", "voltou")
+TIPOS = ("parou", "voltou", "fonte")       # "fonte" = a fonte deixou de listar a usina (15/12/2026): só no sino
 
 _COPIA = {"t": 0.0, "seq": None, "avisos": [], "falhou": False}
 _EM_CURSO = [False]
@@ -58,9 +64,12 @@ def _limpo(a) -> dict | None:
         return None
     strings = [{"inversor": str(x.get("inversor") or "")[:80], "strings": _lista(x.get("strings"))}
                for x in a.get("strings") or [] if isinstance(x, dict)]
-    return {"id": aid, "tipo": a["tipo"], "usina": str(a["usina"])[:120], "em": str(a.get("em") or "")[:16],
-            "inicio": str(a.get("inicio") or "")[:16], "trackers": _lista(a.get("trackers")),
-            "strings": [x for x in strings if x["strings"]], "inv": _lista(a.get("inv")), "trk": _lista(a.get("trk"))}
+    limpo = {"id": aid, "tipo": a["tipo"], "usina": str(a["usina"])[:120], "em": str(a.get("em") or "")[:16],
+             "inicio": str(a.get("inicio") or "")[:16], "trackers": _lista(a.get("trackers")),
+             "strings": [x for x in strings if x["strings"]], "inv": _lista(a.get("inv")), "trk": _lista(a.get("trk"))}
+    if a["tipo"] == "fonte":
+        limpo.update(fonte=str(a.get("fonte") or "")[:80], usinas=_lista(a.get("usinas")) or [limpo["usina"][:80]])
+    return limpo
 
 
 def ler(cfg, desde=None) -> dict | None:
@@ -205,7 +214,13 @@ def _curta(nomes, teto=LISTA_CURTA) -> str:
 
 def partes(a) -> tuple[list, str]:
     """([(o que aconteceu, tom)], quais): a 2ª e a 3ª linha do aviso. Tracker em amarelo e string em vermelho (as cores
-    da Sala para tracker e para "sem corrente"); a volta em verde."""
+    da Sala para tracker e para "sem corrente"); a volta em verde. A fonte que deixou de listar a usina sai em amarelo:
+    pede que alguém olhe a fonte, e a usina segue na Sala como sem comunicação."""
+    if a["tipo"] == "fonte":
+        us = a.get("usinas") or [a["usina"]]
+        if len(us) == 1:
+            return [((a.get("fonte") or "A fonte") + " deixou de listar esta usina", "alerta")], ""
+        return [(f"Deixou de listar {len(us)} usinas", "alerta")], _curta(us)
     voltou = a["tipo"] == "voltou"
     out, quais = [], []
     t = a["trackers"]
@@ -246,6 +261,11 @@ def item(a, hoje=None) -> dict:
     """O aviso pronto para o sino e o pop-up: {id, tipo, usina, hora, partes, quais, link}."""
     hoje = hoje or datetime.now().strftime("%Y-%m-%d")
     p, q = partes(a)
+    if a["tipo"] == "fonte":                    # várias usinas: o título é a fonte e o link, a Sala; uma: a Sala nela
+        us = a.get("usinas") or [a["usina"]]
+        varias = len(us) > 1
+        return {"id": a["id"], "tipo": "fonte", "usina": (a.get("fonte") or us[0]) if varias else us[0],
+                "hora": _hora(a, hoje), "partes": p, "quais": q, "link": _link_sala({} if varias else {"usina": us[0]})}
     ns = sum(len(x["strings"]) for x in a["strings"])
     return {"id": a["id"], "tipo": a["tipo"], "usina": a["usina"], "hora": _hora(a, hoje), "partes": p, "quais": q,
             "link": _link_sala({"usina": a["usina"], "strings": ns, "inv": a["inv"], "trk": a["trk"]})}
