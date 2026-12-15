@@ -17,9 +17,11 @@ Monta com o MESMO código da carga de hora em hora (`programacao_original.fato_o
 IDs do cadastro) e imprime, por semana, quantos blocos da original continuam no plano atualizado (o mesmo
 `programacao_id` no `fato_programacao`), quantos saíram ou mudaram e quantos entraram depois.
 
-Uso (só lê o git e o banco; com --gravar, grava SÓ os dois livros novos; o Fracttal não é tocado):
+- o BACKLOG (`pendentes`): a mesma versão da original (o que não coube no plano publicado).
+Uso (só lê o git e o banco; com --gravar, grava SÓ os três livros novos; o Fracttal não é tocado):
     python ferramentas/carregar_programacao_original.py              ensaio: monta e mede, não grava
     python ferramentas/carregar_programacao_original.py --gravar     grava e confere relendo por GET
+    --so pendentes    grava só os livros pedidos (original, fora, pendentes)
     --repo PASTA / --sem-atualizar   como em carregar_programacao_historica.py
 Imprime só contagens e IDs: nenhum nome de pessoa.
 """
@@ -120,7 +122,7 @@ def montar(config, sessao, repo: Path, *, atualizar: bool = True, agora: datetim
     esc, ori = _por_semana(esc), _originais_por_semana(ori)
     lig, pessoas, equip = ctx["lig"], ctx["pessoas"], ctx["equip"]
     atuais = sorted({str(s.get("week")).upper() for s in ctx["dados_pcm"].get("semanas") or [] if s.get("week")})
-    original, fora, por_semana = [], [], {}
+    original, fora, pendentes, outros, por_semana = [], [], [], {}, {}
     for week in sorted(ori, key=P.segunda_da_semana):
         formato, o = ori[week]
         ativa_agora = str(ctx["dados_pcm"].get("semana_ativa") or "").upper() or None
@@ -136,8 +138,14 @@ def montar(config, sessao, repo: Path, *, atualizar: bool = True, agora: datetim
         linhas, _r = O.fato_original(dados, lig, pessoas, equip, versao_em=H._quando(v["ts"]), regra=regra,
                                      fechada=comecou, lido_em=H._quando(v["ts"])) if dados else ([], {})
         original += linhas
+        # o backlog sai da MESMA versão da original: o que não coube no plano publicado
+        pl, rp = O.fato_pendentes(dados, lig, equip, versao_em=H._quando(v["ts"]), regra=regra, fechada=comecou,
+                                  lido_em=H._quando(v["ts"])) if dados else ([], {})
+        pendentes += pl
+        for k, n in (rp.get("motivo_outro") or {}).items():
+            outros[k] = outros.get(k, 0) + n
         info = {"original_versao": v["commit"][:9], "original_em": H._quando(v["ts"]), "regra": regra,
-                "fechada": comecou, "formato": formato, "blocos_original": len(linhas)}
+                "fechada": comecou, "formato": formato, "blocos_original": len(linhas), "pendentes": len(pl)}
         if week in atuais:
             fl, _rf = O.fato_fora_do_plano({"semanas": [s for s in ctx["dados_pcm"]["semanas"]
                                                         if str(s.get("week")).upper() == week]},
@@ -153,7 +161,8 @@ def montar(config, sessao, repo: Path, *, atualizar: bool = True, agora: datetim
         info["extras"] = len(fl)
         por_semana[week] = info
     _comparar(ctx, original, por_semana)
-    return {"ctx": ctx, "original": original, "fora": fora, "por_semana": por_semana, "atuais": atuais,
+    return {"ctx": ctx, "original": original, "fora": fora, "pendentes": pendentes, "pendente_motivo_outro": outros,
+            "por_semana": por_semana, "atuais": atuais,
             "agora": agora, "tempo_s": round(time.time() - t0, 1)}
 
 
@@ -215,20 +224,25 @@ def _publicar_e_conferir(config, sessao, livro, nome, aba, cab, chave, linhas, c
     return conf
 
 
-def gravar(config, sessao, r: dict, log=print) -> dict:
+def gravar(config, sessao, r: dict, log=print, so: tuple = ("original", "fora", "pendentes")) -> dict:
+    """Grava os livros de `so` e confere cada um relendo por GET. `--so pendentes` grava só o backlog (o caso de
+    15/12/2026: a original e as extras já estavam gravadas e conferidas quando o backlog entrou)."""
     vazias = [w for w, i in r["por_semana"].items() if not i["blocos_original"]]
-    if vazias:
+    if vazias and "original" in so:
         raise SystemExit(f"semanas sem bloco na original {vazias}: nada gravado")
-    return {
-        O.LIVRO_ORIGINAL: _publicar_e_conferir(config, sessao, O.LIVRO_ORIGINAL, O.NOME_LIVRO_ORIGINAL, O.ABA_ORIGINAL,
-                                               O.CAB_ORIGINAL, "programacao_id", r["original"], O.COMO_LER_ORIGINAL,
-                                               True, log),
-        O.LIVRO_FORA: _publicar_e_conferir(config, sessao, O.LIVRO_FORA, O.NOME_LIVRO_FORA, O.ABA_FORA, O.CAB_FORA,
-                                           "fora_id", r["fora"], O.COMO_LER_FORA, False, log)}
+    livros_ = {
+        "original": (O.LIVRO_ORIGINAL, O.NOME_LIVRO_ORIGINAL, O.ABA_ORIGINAL, O.CAB_ORIGINAL, "programacao_id",
+                     r["original"], O.COMO_LER_ORIGINAL, True),
+        "fora": (O.LIVRO_FORA, O.NOME_LIVRO_FORA, O.ABA_FORA, O.CAB_FORA, "fora_id", r["fora"], O.COMO_LER_FORA,
+                 False),
+        "pendentes": (O.LIVRO_PENDENTE, O.NOME_LIVRO_PENDENTE, O.ABA_PENDENTE, O.CAB_PENDENTE, "pendente_id",
+                      r["pendentes"], O.COMO_LER_PENDENTE, True)}
+    return {livros_[k][0]: _publicar_e_conferir(config, sessao, *livros_[k], log) for k in so}
 
 
 def relatorio(r: dict) -> dict:
     return {"semanas": len(r["por_semana"]), "original_linhas": len(r["original"]), "extras_linhas": len(r["fora"]),
+            "pendentes_linhas": len(r["pendentes"]), "pendente_motivo_outro": r["pendente_motivo_outro"],
             "semanas_do_arquivo": r["atuais"], "por_semana": r["por_semana"], "tempo_s": r["tempo_s"]}
 
 
@@ -237,6 +251,8 @@ def main():
     ap.add_argument("--repo", type=Path, default=H.REPO_PADRAO)
     ap.add_argument("--gravar", action="store_true", help="grava os dois livros e confere (sem: só ensaio)")
     ap.add_argument("--sem-atualizar", action="store_true", help="não roda o git fetch antes")
+    ap.add_argument("--so", nargs="+", choices=("original", "fora", "pendentes"),
+                    default=["original", "fora", "pendentes"], help="os livros a gravar (padrão: os três)")
     a = ap.parse_args()
     import requests
 
@@ -250,7 +266,7 @@ def main():
         if a.gravar:
             if not app.config.get("GRIDCO_SQL_TOKEN"):
                 raise SystemExit("sem GRIDCO_SQL_TOKEN: nada gravado")
-            rel["conferencia"] = gravar(app.config, s, r, log)
+            rel["conferencia"] = gravar(app.config, s, r, log, tuple(a.so))
         else:
             rel["ensaio"] = "montado com o dado real; nada gravado"
     print(json.dumps(rel, ensure_ascii=False, indent=1, default=str))

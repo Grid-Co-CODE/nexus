@@ -40,6 +40,7 @@ não entra), `data_id_*` (a dimensão de data), `usina_id`, `equipe_id`, `pessoa
 cadastro; nunca um ID chutado). Nenhum nome em claro.
 """
 import hashlib
+import re
 from collections import Counter
 from datetime import date, datetime
 
@@ -85,7 +86,7 @@ MEDIDAS_FORA = (("duracao_min", "min", "aditiva"), ("deslocamento_min", "min", "
 
 REGRA_ANTES = "a última versão antes de a semana virar a ativa do App"
 REGRA_ATRASADA = "publicada já ativa ou começada: a 1ª versão em que apareceu"
-_INTEIRAS = {"fechada", "data_id_execucao", "tempo_total_min"}
+_INTEIRAS = {"fechada", "data_id_execucao", "tempo_total_min", "folga_pct", "em_andamento_dias_qtd", "mpm_fim_do_mes"}
 
 
 def _semana_de(l: list, cab: list):
@@ -184,7 +185,7 @@ def _tipada(l, cab: list) -> list:
     return out
 
 
-def mesclar_original(no_banco: list, da_fonte: list, agora: datetime, ativa=None) -> list:
+def mesclar_original(no_banco: list, da_fonte: list, agora: datetime, ativa=None, cab: list | None = None) -> list:
     """O que vale no banco depois desta leitura, semana a semana:
     - semana FECHADA no banco: fica como está (a original não muda mais);
     - semana do arquivo que não está congelada (`congelada`: nem começou nem é a ativa do App): a versão de agora,
@@ -192,8 +193,9 @@ def mesclar_original(no_banco: list, da_fonte: list, agora: datetime, ativa=None
     - semana do arquivo congelada: com a provisória no banco, ela FECHA com as linhas dela (a última leitura antes da
       virada); sem nada no banco, entra a de agora, fechada, com a regra da publicada atrasada;
     - semana só do banco: fica.
-    `da_fonte` = as linhas de `fato_original` da versão de agora (provisórias: `fechada` = 0)."""
-    cab = CAB_ORIGINAL
+    `da_fonte` = as linhas de `fato_original` (ou de `fato_pendentes`, com `cab` = CAB_PENDENTE) da versão de agora
+    (provisórias: `fechada` = 0)."""
+    cab = cab or CAB_ORIGINAL
     i_f, i_r = cab.index("fechada"), cab.index("versao_regra")
     banco = [_tipada(l, cab) for l in no_banco or []]
     por_sem_banco: dict = {}
@@ -259,22 +261,24 @@ def semanas(linhas: list, cab: list) -> list:
     return sorted({P.semana_iso(_semana_de(l, cab)) for l in linhas if _semana_de(l, cab)})
 
 
-def fechadas(linhas: list) -> list:
+def fechadas(linhas: list, cab: list | None = None) -> list:
     """As semanas (ISO) com todas as linhas fechadas."""
-    i_f = CAB_ORIGINAL.index("fechada")
+    cab = cab or CAB_ORIGINAL
+    i_f = cab.index("fechada")
     por = {}
     for l in linhas:
-        por.setdefault(_semana_de(l, CAB_ORIGINAL), []).append(l[i_f] == 1)
+        por.setdefault(_semana_de(l, cab), []).append(l[i_f] == 1)
     return sorted(P.semana_iso(s) for s, v in por.items() if s and all(v))
 
 
-def nada_a_fazer(da_fonte: list, agora: datetime, ant: dict, ativa=None) -> bool:
+def nada_a_fazer(da_fonte: list, agora: datetime, ant: dict, ativa=None, cab: list | None = None) -> bool:
     """A leitura de agora não muda a original: as linhas do arquivo são as da última gravação e toda semana do arquivo
     congelada está fechada no banco. Sem isto, a carga releria o fato inteiro do banco toda hora."""
-    if not ant or str(ant.get("sha_fonte") or "") != sha_linhas(da_fonte, CAB_ORIGINAL):
+    cab = cab or CAB_ORIGINAL
+    if not ant or str(ant.get("sha_fonte") or "") != sha_linhas(da_fonte, cab):
         return False
     ja = set(filter(None, str(ant.get("fechadas") or "").split(",")))
-    comecadas = {P.semana_iso(s) for s in {_semana_de(l, CAB_ORIGINAL) for l in da_fonte}
+    comecadas = {P.semana_iso(s) for s in {_semana_de(l, cab) for l in da_fonte}
                  if s and congelada(P.semana_iso(s) or "", agora, ativa)}
     return comecadas <= ja
 
@@ -282,9 +286,111 @@ def nada_a_fazer(da_fonte: list, agora: datetime, ant: dict, ativa=None) -> bool
 def tabela_atualizacao(linhas: list, cab: list, iso: str, maquina: str, sha_fonte: str, como_ler: str,
                        com_fechadas: bool) -> tuple:
     return (CAB_ATUALIZACAO, [[iso, maquina, None, len(linhas), len(semanas(linhas, cab)), sha_linhas(linhas, cab),
-                               sha_fonte, ",".join(fechadas(linhas)) if com_fechadas else None, como_ler]])
+                               sha_fonte, ",".join(fechadas(linhas, cab)) if com_fechadas else None, como_ler]])
 
 
 COMO_LER_ORIGINAL = ("1 linha = 1 bloco do plano publicado; o mesmo programacao_id do fato_programacao; fechada = 1: "
                      "a semana começou e a original não muda mais")
 COMO_LER_FORA = "1 linha = 1 tarefa finalizada fora do plano da semana; mescla por semana"
+
+
+# ── o backlog da semana: as tarefas que não couberam (os `pendentes` do arquivo do PCM) ──────────────────────────
+# 15/12/2026, a mesma ferramenta de acompanhamento pediu o backlog completo com as tarefas que não couberam. O motor do
+# PCM põe em `semanas[].pendentes` a tarefa que ele não conseguiu pôr na agenda e o porquê (o `motivo`, texto do
+# motor). Desde a W32; o código do ativo só desde outubro; sem datas (a criação e a programada da OS estão no
+# `nexus_os · fato_tarefa_os`, pela OS e pelo código). Segue a regra da original: a lista do plano publicado, congelada
+# na virada da semana para a ativa do App.
+LIVRO_PENDENTE = "nexus_programacao_pendentes"
+NOME_LIVRO_PENDENTE = "Nexus · tarefas que não couberam na programação publicada da semana (o backlog do motor)"
+ABA_PENDENTE = "fato_pendente_programacao"
+FATO_PENDENTE, TIPO_PENDENTE = "pendente_programacao", "snapshot_periodico"
+GRAO_PENDENTE = ("1 linha = 1 tarefa que o motor do PCM não pôs na agenda publicada da semana (semana × OS × código × "
+                 "tarefa), com o motivo")
+CHAVE_PENDENTE = ("pendente_id",)
+FONTES_PENDENTE = (("pcm · banco_dados.json", "semanas[].pendentes, a versão de antes da virada"),)
+CAB_PENDENTE = ["pendente_id", "data_id_semana", "usina_id", "usina_ligada_por", "equipe_id", "equipamento_id",
+                "equipamento_ligado_por", "codigo_ativo", "os", "tarefa_chave", "tipo_tarefa", "duracao_min",
+                "nao_coube_codigo", "nao_coube_dias", "folga_pct", "em_andamento_dias_qtd", "mpm_fim_do_mes",
+                "versao_em", "versao_regra", "fechada", "lido_em"]
+MEDIDAS_PENDENTE = (("duracao_min", "min", "aditiva"), ("folga_pct", "%", "nao"),
+                    ("em_andamento_dias_qtd", "qtd", "nao"), ("mpm_fim_do_mes", "1/0", "aditiva"),
+                    ("fechada", "1/0", "aditiva"))
+COMO_LER_PENDENTE = ("1 linha = 1 tarefa que não coube na agenda publicada da semana; nao_coube_codigo = o porquê; "
+                     "fechada = 1: a semana virou a ativa do App e a lista não muda mais")
+# o motivo do motor, na ordem em que se testa (o texto medido no arquivo em 15/12/2026)
+_MOTIVOS = (
+    ("sem_folga_nos_dias_da_usina", r"Sem folga \((\d+)% do dia\) nos dias em que a usina pode ser atendida \(([^)]*)\)"),
+    ("sem_folga_na_semana", r"Sem folga \((\d+)% do dia\) nos dias da semana"),
+    ("dia_fixo_sem_folga", r"Dia fixo pelo PCM \(([^)]*)\) sem folga \((\d+)% do dia\)"),
+    ("sem_capacidade_no_dia_da_usina", r"Sem capacidade no\(s\) dia\(s\) atribuído\(s\) à usina"),
+    ("mpa_sem_capacidade_noturna", r"MPA excede a capacidade noturna"),
+    ("usina_sem_dia_na_semana", r'Usina ".*" não recebeu dia na semana'),
+    ("dia_fixado_sem_capacidade", r"Pin: OS \S+ não coube no dia"),
+    ("observacao_dia_cheio", r"Observação \(([^)]*)\): dia cheio"),
+    # o motor de agosto a outubro de 2026 escrevia assim (o "Modo A"): a OS não coube nos dias em que a usina é atendida
+    ("nao_coube_nos_dias_da_usina", r"Modo A: OS \S+ não coube nos dias \[([^\]]*)\]"),
+)
+NAO_COUBE_CODIGOS = tuple(c for c, _r in _MOTIVOS) + ("outro",)
+
+
+def motivo_do_motor(texto) -> dict:
+    """O motivo do motor em colunas: o código (`NAO_COUBE_CODIGOS`; "outro" = texto que o motor passou a escrever e esta
+    lista não conhece, contado no relatório da carga para entrar aqui), os dias permitidos, a folga do dia, há quantos
+    dias a OS está em andamento ("[+43d em andamento]") e se é a MPM do fim do mês. O texto NÃO vai ao fato (regra da
+    casa: coluna de motivo em texto não entra; o domínio fechado, sim); `motivo_texto` fica só no relatório."""
+    t = P._txt(texto)
+    m = re.match(r"\[\+(\d+)d em andamento\]\s*", t)
+    andamento = int(m.group(1)) if m else None
+    t = t[m.end():] if m else t
+    mpm = 1 if t.startswith("MPM do fim do mês:") else 0
+    corpo = t.split(":", 1)[1].strip() if mpm else t
+    out = {"nao_coube_codigo": "outro", "nao_coube_dias": None, "folga_pct": None, "em_andamento_dias_qtd": andamento,
+           "mpm_fim_do_mes": mpm, "motivo_texto": re.sub(r'Usina "[^"]*"', "A usina", t) or None}
+    for codigo, rx in _MOTIVOS:
+        r = re.match(rx, corpo)
+        if not r:
+            continue
+        out["nao_coube_codigo"] = codigo
+        for g in r.groups():
+            if g and g.isdigit():
+                out["folga_pct"] = int(g)
+            elif g:
+                out["nao_coube_dias"] = ",".join(d.strip(" '\"") for d in g.split(",") if d.strip(" '\""))
+        break
+    return out
+
+
+def fato_pendentes(dados: dict | None, lig, equip, *, versao_em: str, regra: str, fechada: bool,
+                   lido_em) -> tuple[list, dict]:
+    """(linhas no formato de CAB_PENDENTE, relatório só com contagens) dos `pendentes` de cada semana de `dados`."""
+    lido = P._txt(lido_em) or None
+    out, vistos, repetidos, sem_u, outros = [], Counter(), 0, 0, Counter()
+    for s in (dados or {}).get("semanas") or []:
+        if not isinstance(s, dict) or not s.get("week"):
+            continue
+        week = P._txt(s.get("week")).upper()
+        seg = P.segunda_da_semana(week)
+        for r in s.get("pendentes") or []:
+            if not isinstance(r, dict):
+                continue
+            codigo, os_ = P._codigo(r.get("codigo")), P._os(r.get("os_id"))
+            tch = P.tarefa_chave(r.get("tarefa"))
+            uid, por = lig.usina(r.get("usina"), codigo)
+            eq_id, eq_como = P._equipamento(equip, codigo)
+            base = f"pend|{week}|{os_ or ''}|{codigo or ''}|{tch or ''}"
+            vistos[base] += 1
+            if vistos[base] > 1:
+                repetidos += 1
+                base += f"|{vistos[base]}"
+            mot = motivo_do_motor(r.get("motivo"))
+            if mot["nao_coube_codigo"] == "outro":
+                outros[re.sub(r"\d+", "N", mot["motivo_texto"] or "")[:80]] += 1
+            sem_u += uid is None
+            out.append([
+                hashlib.sha1(base.encode("utf-8")).hexdigest()[:16], seg, uid, por, lig.equipe(r.get("cluster")),
+                eq_id, eq_como, codigo, os_do_fato(os_), tch, P._txt(r.get("tipo")) or None,
+                P._minutos(r.get("duracao")), mot["nao_coube_codigo"], mot["nao_coube_dias"], mot["folga_pct"],
+                mot["em_andamento_dias_qtd"], mot["mpm_fim_do_mes"], versao_em, regra,
+                1 if fechada else 0, lido])
+    return out, {"linhas": len(out), "repetidos": repetidos, "sem_usina": sem_u,
+                 "motivo_outro": dict(outros.most_common(10))}

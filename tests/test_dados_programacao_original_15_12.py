@@ -157,7 +157,7 @@ def test_a_carga_de_hora_em_hora_grava_fecha_e_depois_nem_rele_o_banco():
     le = Leitor()
     rows = [_linha("100", "Segunda-feira", "08:00"), _linha("101", "Segunda-feira", "09:00", fora=True)]
     gravar, _e, _rel = _carga(le, rows, datetime(2026, 12, 11, 19, 0, tzinfo=BRT))
-    assert set(gravar) == {O.LIVRO_ORIGINAL, O.LIVRO_FORA}
+    assert set(gravar) == {O.LIVRO_ORIGINAL, O.LIVRO_FORA}     # sem pendentes no arquivo, o backlog não nasce
     _grava(le, gravar)
     # mesma leitura na mesma sexta: nada a fazer, sem reler o fato
     le.lidos.clear()
@@ -193,3 +193,74 @@ def test_a_original_fecha_quando_a_semana_vira_a_ativa_do_app_mesmo_antes_da_seg
     # sem a semana ativa dizer nada, o domingo ainda é provisório
     assert O.mesclar_original(banco, virou, domingo_noite)[0][O.CAB_ORIGINAL.index("fechada")] == 0
     assert O.congelada("2026-W51", domingo_noite, "2026-W51") and not O.congelada("2026-W52", domingo_noite, "2026-W51")
+
+
+# ── o backlog da semana: as tarefas que não couberam (pendentes) ───────────────────────────────────────────────────
+def _pend(os_, motivo, **k):
+    return {"os_id": os_, "codigo": "ABC-UFV100-INV1", "tarefa": "Limpeza", "usina": "Cliente - Usina 1 - SP",
+            "cluster": "SP 01", "cliente": "Cliente", "duracao": 0.5, "tipo": "MPM", "motivo": motivo, **k}
+
+
+def test_o_motivo_do_motor_vira_codigo_e_numeros():
+    m = O.motivo_do_motor("[+43d em andamento] Sem folga (70% do dia) nos dias em que a usina pode ser atendida "
+                          "(seg, qua); entra na próxima semana")
+    assert m == {"nao_coube_codigo": "sem_folga_nos_dias_da_usina", "nao_coube_dias": "seg,qua", "folga_pct": 70,
+                 "em_andamento_dias_qtd": 43, "mpm_fim_do_mes": 0,
+                 "motivo_texto": "Sem folga (70% do dia) nos dias em que a usina pode ser atendida (seg, qua); entra "
+                                 "na próxima semana"}
+    u = O.motivo_do_motor('Usina "Cliente - Usina 9 - SP" não recebeu dia na semana (cluster com 4 usinas)')
+    assert u["nao_coube_codigo"] == "usina_sem_dia_na_semana" and "Usina 9" not in u["motivo_texto"]
+    assert O.motivo_do_motor("MPM do fim do mês: Sem folga (80% do dia) nos dias da semana; entra na próxima semana")[
+        "mpm_fim_do_mes"] == 1
+    assert O.motivo_do_motor("algo novo do motor")["nao_coube_codigo"] == "outro"
+    # o texto do motor de agosto a outubro (o "Modo A"), medido no git em 15/12/2026
+    v = O.motivo_do_motor("Modo A: OS 12345 não coube nos dias ['ter', 'qui']")
+    assert (v["nao_coube_codigo"], v["nao_coube_dias"]) == ("nao_coube_nos_dias_da_usina", "ter,qui")
+    assert O.motivo_do_motor("Modo A: OS 1 não coube nos dias ['qua'] nem forçando")["nao_coube_codigo"] == \
+        "nao_coube_nos_dias_da_usina"
+
+
+def test_pendentes_viram_fato_com_ids_e_sem_nome():
+    dados = _dados([_linha("100", "Segunda-feira", "08:00")])
+    dados["semanas"][0]["pendentes"] = [
+        _pend("200", "Sem capacidade no(s) dia(s) atribuído(s) à usina"),
+        _pend("200", "Sem capacidade no(s) dia(s) atribuído(s) à usina")]     # o mesmo duas vezes: dois ids
+    linhas, rel = O.fato_pendentes(dados, Lig(), None, versao_em="v", regra=O.REGRA_ANTES, fechada=False, lido_em="t")
+    assert len(linhas) == 2 and len({l[0] for l in linhas}) == 2 and rel["repetidos"] == 1
+    assert not [c for c in O.CAB_PENDENTE if c.startswith("motivo")]
+    l = dict(zip(O.CAB_PENDENTE, linhas[0]))
+    assert (l["os"], l["usina_id"], l["equipe_id"], l["duracao_min"], l["nao_coube_codigo"]) == (
+        200, 7, 3, 30, "sem_capacidade_no_dia_da_usina")
+    assert not any(isinstance(v, str) and "Cliente" in v for v in linhas[0])
+
+
+def test_pendentes_fecham_na_virada_como_a_original():
+    dados = _dados([])
+    dados["semanas"][0]["pendentes"] = [_pend("200", "Sem folga (70% do dia) nos dias da semana")]
+    sexta, _ = O.fato_pendentes(dados, Lig(), None, versao_em="v1", regra=O.REGRA_ANTES, fechada=False, lido_em="t")
+    banco = O.mesclar_original([], sexta, datetime(2026, 12, 11, 19, 0, tzinfo=BRT), cab=O.CAB_PENDENTE)
+    dados["semanas"][0]["pendentes"].append(_pend("201", "Sem folga (70% do dia) nos dias da semana"))
+    depois, _ = O.fato_pendentes(dados, Lig(), None, versao_em="v2", regra=O.REGRA_ANTES, fechada=False, lido_em="t")
+    out = O.mesclar_original(banco, depois, datetime(2026, 12, 13, 21, 40, tzinfo=BRT), ativa="2026-W51",
+                             cab=O.CAB_PENDENTE)
+    assert len(out) == 1 and out[0][O.CAB_PENDENTE.index("fechada")] == 1
+
+
+def test_a_carga_grava_o_backlog_e_ele_congela_na_virada():
+    le = Leitor()
+    from nexus.dados import carga
+
+    def ler(pend, agora, ativa=None):
+        dados = _dados([_linha("100", "Segunda-feira", "08:00")])
+        dados["semanas"][0]["pendentes"] = pend
+        dados["geradoEm"], dados["semana_ativa"] = "2026-12-11T18:00:00", ativa
+        return carga._programacao_original(le, dados, "t", Lig(), {"pessoa": PESSOA}, None, agora, agora.isoformat(),
+                                           "teste")[0]
+    um = [_pend("200", "Sem folga (70% do dia) nos dias da semana")]
+    g = ler(um, datetime(2026, 12, 11, 19, 0, tzinfo=BRT))
+    assert len(g[O.LIVRO_PENDENTE][O.ABA_PENDENTE][1]) == 1
+    _grava(le, g)
+    g = ler(um + [_pend("201", "Sem folga (70% do dia) nos dias da semana")], datetime(2026, 12, 13, 22, 0, tzinfo=BRT),
+            "2026-W51")
+    cab, linhas = g[O.LIVRO_PENDENTE][O.ABA_PENDENTE]
+    assert len(linhas) == 1 and linhas[0][cab.index("fechada")] == 1

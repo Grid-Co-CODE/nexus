@@ -601,8 +601,8 @@ def _programacao(le: "_Leitor", dados, lido_em, lig, m, equip, hist_q, iso, maqu
 
 def _programacao_original(le: "_Leitor", dados, lido_em, lig, m, equip, agora: datetime, iso, maquina, *,
                           medir: bool = False) -> tuple[dict, dict, dict]:
-    """({livro: tabelas} a gravar, {livro: tabelas} do ensaio, resumo) da programação ORIGINAL e das atividades fora do
-    plano (15/12/2026, `programacao_original.py`). Cada livro decide sozinho; NÃO grava aquele livro nesta hora:
+    """({livro: tabelas} a gravar, {livro: tabelas} do ensaio, resumo) da programação ORIGINAL, das atividades fora do
+    plano e do backlog da semana (15/12/2026, `programacao_original.py`). Cada livro decide sozinho; NÃO grava aquele livro nesta hora:
     - sem o arquivo do PCM, ou com o arquivo degradado (nenhuma tarefa com status) em todas as semanas;
     - com o livro existente, se a leitura do fato falhou ou veio vazia (o fato não encolhe);
     - sem mudança (as linhas do arquivo são as da última gravação; na original, e as semanas congeladas já fecharam:
@@ -616,6 +616,8 @@ def _programacao_original(le: "_Leitor", dados, lido_em, lig, m, equip, agora: d
     fonte_o, _ro = PO.fato_original(dados, lig, pessoa, equip, versao_em=versao, regra=PO.REGRA_ANTES, fechada=False,
                                     lido_em=lido_em)
     fonte_f, rf = PO.fato_fora_do_plano(dados, lig, pessoa, equip, lido_em)
+    fonte_p, rpend = PO.fato_pendentes(dados, lig, equip, versao_em=versao, regra=PO.REGRA_ANTES, fechada=False,
+                                       lido_em=lido_em)
     sem_arquivo = {programacao.segunda_da_semana(s.get("week")) for s in (dados or {}).get("semanas") or []
                    if isinstance(s, dict)} - {None}
     plan, _rp = programacao.fato_programacao(dados, lig, pessoa, equip, lido_em)
@@ -625,19 +627,26 @@ def _programacao_original(le: "_Leitor", dados, lido_em, lig, m, equip, agora: d
         return {}, {}, dict(rel, nao_grava="o arquivo do PCM chegou degradado em todas as semanas")
     # a semana degradada não entra na original (sem status, o arquivo daquela hora veio quebrado) nem nas extras
     i_o, i_f = PO.CAB_ORIGINAL.index("data_id_semana"), PO.CAB_FORA.index("data_id_semana")
+    i_p = PO.CAB_PENDENTE.index("data_id_semana")
     fonte_o = [l for l in fonte_o if l[i_o] not in ruins]
     fonte_f = [l for l in fonte_f if l[i_f] not in ruins]
+    fonte_p = [l for l in fonte_p if l[i_p] not in ruins]
     sem_arquivo -= ruins
     for livro, aba, fonte, cab, chave, como in (
             (PO.LIVRO_ORIGINAL, PO.ABA_ORIGINAL, fonte_o, PO.CAB_ORIGINAL, "programacao_id", PO.COMO_LER_ORIGINAL),
-            (PO.LIVRO_FORA, PO.ABA_FORA, fonte_f, PO.CAB_FORA, "fora_id", PO.COMO_LER_FORA)):
+            (PO.LIVRO_FORA, PO.ABA_FORA, fonte_f, PO.CAB_FORA, "fora_id", PO.COMO_LER_FORA),
+            (PO.LIVRO_PENDENTE, PO.ABA_PENDENTE, fonte_p, PO.CAB_PENDENTE, "pendente_id", PO.COMO_LER_PENDENTE)):
+        congela = livro != PO.LIVRO_FORA        # a original e o backlog congelam na virada; as extras, por semana
         r = rel.setdefault(aba, {"linhas_do_arquivo": len(fonte)})
         existe = bool(le.abas(livro))
+        if not existe and not fonte:
+            r["pulou"] = "o livro não existe e o arquivo não trouxe linha: não nasce vazio"
+            continue
         ant = _ler_ou(le, livro, "atualizacao", []) if existe else []
         ant = dict(ant[0]) if ant else {}
         sha_f = PO.sha_linhas(fonte, cab)
         if existe and not medir:
-            parado = (PO.nada_a_fazer(fonte, agora, ant, ativa) if livro == PO.LIVRO_ORIGINAL
+            parado = (PO.nada_a_fazer(fonte, agora, ant, ativa, cab) if congela
                       else str(ant.get("sha_fonte") or "") == sha_f)
             if parado:
                 r["mudou"] = False
@@ -652,14 +661,14 @@ def _programacao_original(le: "_Leitor", dados, lido_em, lig, m, equip, agora: d
             if not no_banco:
                 r["nao_grava"] = "o livro existe e o fato veio vazio: o fato não encolhe"
                 continue
-        if livro == PO.LIVRO_ORIGINAL:
-            linhas = PO.mesclar_original(no_banco, fonte, agora, ativa)
+        if congela:
+            linhas = PO.mesclar_original(no_banco, fonte, agora, ativa, cab)
         else:
             linhas = PO.mesclar_fora(no_banco, fonte, sem_arquivo)
         linhas = PO.manter_lido_em(linhas, no_banco, cab, chave)
         ids = [l[cab.index(chave)] for l in linhas]
         tab = {aba: (cab, linhas), "atualizacao": PO.tabela_atualizacao(
-            linhas, cab, iso, maquina, sha_f, como, livro == PO.LIVRO_ORIGINAL)}
+            linhas, cab, iso, maquina, sha_f, como, congela)}
         mudou = str(ant.get("sha_linhas") or "") != PO.sha_linhas(linhas, cab)
         r.update(linhas=len(linhas), linhas_no_banco=len(no_banco), semanas=len(PO.semanas(linhas, cab)),
                  ids_repetidos=len(ids) - len(set(ids)), mudou=mudou)
@@ -671,6 +680,8 @@ def _programacao_original(le: "_Leitor", dados, lido_em, lig, m, equip, agora: d
         elif medir:
             ensaio[livro] = tab
     rel["fora_do_plano_por_semana"] = rf.get("por_semana")
+    if rpend.get("motivo_outro"):
+        rel["pendente_motivo_outro"] = rpend["motivo_outro"]     # texto novo do motor: entra em NAO_COUBE_CODIGOS
     return gravar, ensaio, rel
 
 
@@ -1001,9 +1012,10 @@ def rodar(config, sessao=None, *, gravar=True, forcar=False, agora=None) -> dict
         nomes = {equipamento.LIVRO: equipamento.NOME, LIVRO_DIM: NOME_DIM, LIVRO_FATOS: NOME_FATOS,
                  programacao.LIVRO: programacao.NOME_LIVRO, fato_atividade_mes.LIVRO: fato_atividade_mes.NOME_LIVRO,
                  programacao_original.LIVRO_ORIGINAL: programacao_original.NOME_LIVRO_ORIGINAL,
-                 programacao_original.LIVRO_FORA: programacao_original.NOME_LIVRO_FORA}
-        # só estes sete livros são desta carga (a programação desde 08/10/2026, decisão 7: mescla por semana; a
-        # atividade do mês desde 18/11/2026: mescla por mês; a original e as extras da programação desde 15/12/2026); outro
+                 programacao_original.LIVRO_FORA: programacao_original.NOME_LIVRO_FORA,
+                 programacao_original.LIVRO_PENDENTE: programacao_original.NOME_LIVRO_PENDENTE}
+        # só estes oito livros são desta carga (a programação desde 08/10/2026, decisão 7: mescla por semana; a
+        # atividade do mês desde 18/11/2026: mescla por mês; a original, as extras e o backlog da programação desde 15/12/2026); outro
         # aqui (a geração) é erro de programação, nunca uma gravação calada: espera a decisão 8 do Levi
         fora = set(a_gravar) - set(nomes)
         if fora:

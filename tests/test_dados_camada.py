@@ -84,7 +84,8 @@ CABS = {"fechamento": fatos.CAB_FECHAMENTO, "ronda": fato_ronda.CAB_RONDA, "pt":
         "carteira_mes": relatorios_emitidos.CAB_CARTEIRA,
         "parada_religamento": relatorio_kpi.CAB_PARADA, "validacao_parada": relatorio_kpi.CAB_VALID,
         "programacao": programacao.CAB_PROGRAMACAO, "programacao_original": programacao_original.CAB_ORIGINAL,
-        "fora_do_plano": programacao_original.CAB_FORA, "geracao_usina_dia": geracao.CAB_USINA_DIA,
+        "fora_do_plano": programacao_original.CAB_FORA, "pendente_programacao": programacao_original.CAB_PENDENTE,
+        "geracao_usina_dia": geracao.CAB_USINA_DIA,
         "geracao_inversor_dia": geracao.CAB_INVERSOR_DIA, "chamado": fato_chamado.CAB_CHAMADO,
         "tarefa_os": fato_tarefa_os.CAB_TAREFA_OS, "saldo_almox": fato_almoxarifado.CAB_SALDO,
         "ciclo_varredura": fato_almoxarifado.CAB_CICLO, "peca_lancada": fato_almoxarifado.CAB_PECA,
@@ -626,7 +627,8 @@ def test_ensaio_monta_a_programacao_e_nao_grava_nada(banco):
     grava, montados, rel = carga.montar(cfg, api, datetime(2026, 10, 5, 15, 40, tzinfo=BRT), ensaio=True)
     assert api.syncs == 0                                              # montar nunca grava
     assert set(grava) <= {carga.LIVRO_DIM, carga.LIVRO_FATOS, equipamento.LIVRO, programacao.LIVRO, AM.LIVRO,
-                          programacao_original.LIVRO_ORIGINAL, programacao_original.LIVRO_FORA}
+                          programacao_original.LIVRO_ORIGINAL, programacao_original.LIVRO_FORA,
+                          programacao_original.LIVRO_PENDENTE}
     # a original (a semana começou hoje, segunda: entra fechada, a publicada atrasada) e a extra da semana
     co, lo = grava[programacao_original.LIVRO_ORIGINAL][programacao_original.ABA_ORIGINAL]
     assert len(lo) == 1 and dict(zip(co, lo[0]))["fechada"] == 1

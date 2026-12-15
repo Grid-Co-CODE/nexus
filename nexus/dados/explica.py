@@ -130,6 +130,7 @@ RESUMO = {
     "programacao": "A agenda semanal de manutenção montada pelo PCM",
     "programacao_original": "A agenda de cada semana como foi publicada, antes das mudanças",
     "fora_do_plano": "As tarefas que o campo finalizou fora da agenda da semana",
+    "pendente_programacao": "As tarefas que não couberam na agenda publicada da semana, e o porquê",
     "tarefa_os": "Cada tarefa das OS abertas no Fracttal e a zeladoria feita",
     "atividade_usina_mes": "O que foi feito em cada usina em cada mês, guardado para sempre",
     "os_fama": "Cada OS que o cliente abriu na FAMA para a Grid, com a usina do Nexus",
@@ -524,6 +525,9 @@ PARA_QUE = {
     "fora_do_plano": "Guarda as tarefas finalizadas no Fracttal que não estavam na agenda da semana (as atividades "
                      "extras), no dia em que acabaram e com a duração real. Serve para medir quanto do trabalho da "
                      "semana veio fora do plano.",
+    "pendente_programacao": "Guarda as tarefas que o motor do PCM não conseguiu pôr na agenda publicada da semana (o "
+                            "backlog) e o porquê: sem folga nos dias da usina, sem capacidade, a MPA da noite, a usina "
+                            "sem dia. Serve para ver o que ficou de fora e por quanto tempo a OS segue em andamento.",
     "atividade_usina_mes": "Guarda, para cada usina e cada mês, quantas rondas, tarefas executadas (por tipo), dias de "
                            "zeladoria, PT e chamados de garantia abertos e finalizados houve. As fontes desses números "
                            "guardam só 90 dias; esta tabela conta enquanto o mês ainda está nelas e depois mantém o mês "

@@ -51,7 +51,8 @@ semana (o arquivo guarda só 4 semanas); as semanas antigas, desde a W21, vieram
 (`ferramentas/carregar_programacao_historica.py`). Só lê o arquivo do robô, não muda nada desta pasta. Regras, a versão
 escolhida de cada semana e os números: `nexus/dados/CLAUDE.md`. Desde 15/12/2026, também a **original** de cada semana
 (o plano como foi publicado, antes de a semana virar a ativa do App, `fato_programacao_original`, o mesmo
-`programacao_id`) e as **atividades fora do plano** (`fato_fora_do_plano`), para quem compara o publicado com o feito.
+`programacao_id`) as **atividades fora do plano** (`fato_fora_do_plano`) e o **backlog** que o motor não pôs na agenda, com o
+porquê em código (`fato_pendente_programacao`), para quem compara o publicado com o feito.
 
 ## Os módulos
 
