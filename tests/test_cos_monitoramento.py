@@ -671,3 +671,60 @@ def test_a_usina_do_portal_solaredge_sai_com_o_selo_dela_e_a_fonte_avisa():
     assert fontes["solaredge-cts100"] == "SolarEdge"
     assert fontes["sunop-mro100"] == "SunOP" and fontes["scada-a1"] == "SCADA Grid"
     assert "SolarEdge: 1 de 7 usinas sem leitura do portal agora" in p.avisos
+
+
+# --- o inversor desligado no topo (15/12/2026) -------------------------------------------------------------------------
+# O dono: "em casos em que existe 1 inversor desligado, o card não sobe pro topo, é essencial que tenha isso, assim como
+# alarme do desligamento". A usina gerando com um inversor parado tem a situação GERANDO; quem separa é o ALARME da Ronda
+# COS, que vem na linha desde a mesma data (nexus/cos/monitoramento.py, `alarme_da_linha` e `grupo_da_linha`).
+
+_ALARME_INV = {"motivo": "PAROU", "texto": "1 de 10 inversores sem gerar (INV03) há 12 min", "desde_min": 12,
+               "inversores_fora": 1, "total_inversores": 10}
+
+
+def _com_inversor_desligado():
+    g = _geracao()
+    g["usinas"].append(_u("scada-e1", "EX-CIN100", "Usina Exemplo Cinco", "Cliente A", kw=700.0, alarme=_ALARME_INV))
+    g["usinas"].append(_u("scada-d1", "EX-QUA100", "Usina Exemplo Quatro", "Cliente B", kw=None, chave="SEM_COMUNICACAO",
+                          texto="Sem comunicação"))
+    return g
+
+
+def test_o_inversor_desligado_sobe_logo_depois_da_parada_e_e_alerta():
+    p = MO.painel(_leitura(_com_inversor_desligado()), None, AGORA)
+    # a parada, o inversor desligado, a sem comunicação, e só depois as que geram
+    assert [x["id"] for x in p.itens] == ["scada-b1", "scada-e1", "scada-d1", "scada-a1", "sunop-mro100", "scada-c1"]
+    e = next(x for x in p.itens if x["id"] == "scada-e1")
+    assert (e["grupo"], e["tom"], MO.anormal(e)) == ("inversor", "critico", "inversor")
+    assert e["alarme"]["texto"] == _ALARME_INV["texto"] and p.contagem["inversor"] == 1
+    # é alerta na parede: entra na "Atenção agora", depois da parada e antes da sem comunicação, e conta "com alerta"
+    w = MO.parede(MO.painel(_leitura(_com_inversor_desligado()), None, AGORA, fixa=True))
+    assert [(x["id"], MO.anormal(x)) for x in w["atencao"]] == [("scada-b1", "parada"), ("scada-e1", "inversor"),
+                                                               ("scada-d1", "semcom"), ("scada-c1", "velha")]
+    assert [(c["cliente"], c["anormais"]) for c in w["clientes"]] == [("Cliente A", 2), ("Cliente B", 2)]
+    # e no vídeo wall de alarmes a palavra é a do alarme, e não "10 de 10 inversores" (o inversor parado responde)
+    al = MO.alarmes(MO.painel(_leitura(_com_inversor_desligado()), None, AGORA))
+    itens = [i for c in al["clientes"] for i in c["itens"]]
+    assert any(i["id"] == "scada-e1" and i["alarme"] == "inversor" for i in itens)
+
+
+def test_so_o_alarme_de_parada_sobe_a_usina_que_gera():
+    # o alarme de comunicação parcial (um coletor de dois, "N fora da leitura") segue no grupo da situação, como antes
+    sem = {**_ALARME_INV, "motivo": "SEM_COMUNICACAO", "texto": "1 de 2 coletores (PAR02) sem enviar"}
+    u = _u("scada-e1", "EX-CIN100", "Usina Exemplo Cinco", "Cliente A", alarme=sem)
+    assert MO.grupo_da_linha(u, MO.alarme_da_linha(u)) == ("gerando", "ok")
+    # a parada continua parada (o alarme não a rebaixa), e a API de antes, sem o campo, é a tela de antes
+    u = _u("scada-b1", "EX-DOIS100", "Usina Exemplo Dois", "Cliente A", kw=0, chave="PAROU", alarme=_ALARME_INV)
+    assert MO.grupo_da_linha(u, MO.alarme_da_linha(u)) == ("parada", "critico")
+    assert MO.alarme_da_linha(_u("scada-a1", "EX-UM100", "Usina Exemplo Um", "Cliente A")) is None
+    assert MO.alarme_da_linha({"alarme": {"motivo": "OUTRO", "texto": "x"}}) is None
+
+
+def test_o_cartao_do_inversor_desligado_na_tela_e_no_videowall(ligada, logado, monkeypatch):
+    _servir(monkeypatch, {"/api/nexus/geracao": _com_inversor_desligado(), "/api/nexus/geracao/curvas": _curvas()})
+    html = logado.get("/t/cos/monitoramento").get_data(as_text=True)
+    assert 'class="cos-mon-u cos-mon-u--inversor"' in html and 'class="st st--inversor"' in html
+    assert _ALARME_INV["texto"] in html and "Inversor desligado<b>1</b>" in html
+    assert "parada, inversor desligado, sem comunicação ou sem leitura nova" in html
+    tv = logado.get("/t/cos/monitoramento?tv=1").get_data(as_text=True)
+    assert "cos-tv-u--inversor" in tv and "Inversor desligado" in tv

@@ -1268,7 +1268,9 @@
       var k = art.querySelector(".kw");
       if (k && c.pac_total_kw != null) { escrever(k, "textContent", kw(c.pac_total_kw)); }
       redesenharCartao(art, gid);
-      var alerta = /--(parada|semcom|velha)\b/.test(art.className), st = art.querySelector(".st");
+      // o inversor desligado (15/12/2026) também é alerta do servidor: o texto do alarme da Ronda COS fica, e a marca ao
+      // vivo não o troca pela contagem ("8/8 inversores" — o inversor parado responde)
+      var alerta = /--(parada|inversor|semcom|velha)\b/.test(art.className), st = art.querySelector(".st");
       var marca = !alerta && gerando && n.total ? (n.fora ? "fora" : n.semcom ? "semcom" : "") : "";
       art.classList.toggle("cos-inv--fora", marca === "fora");
       art.classList.toggle("cos-inv--semcom", marca === "semcom");

@@ -22,9 +22,12 @@
 
 /* a anormal ganha cor E palavra (a regra das salas de controle, a mesma do videowall) */
 .cos-mon-u--parada{border-color:var(--critico);background:var(--critico-suave)}
+/* o inversor desligado (15/12/2026): vermelho como a parada, com o texto do alarme da Ronda COS na linha do estado */
+.cos-mon-u--inversor{border-color:var(--critico);background:var(--critico-suave)}
 .cos-mon-u--semcom{border-color:var(--alerta);background:var(--alerta-suave)}
 .cos-mon-u--velha{border-style:dashed;border-color:var(--linha-forte)}
 .cos-mon-u .st--parada{color:var(--critico);font-weight:600}
+.cos-mon-u .st--inversor{color:var(--critico);font-weight:600}
 .cos-mon-u .st--semcom{color:var(--alerta);font-weight:600}
 .cos-mon-u .st--velha{color:var(--mudo);font-weight:600}
 
@@ -41,6 +44,8 @@
 .cos-mon-at-i .det{color:var(--mudo);text-align:right}
 .cos-mon-at-i--parada{border-left-color:var(--critico)}
 .cos-mon-at-i--parada .st{color:var(--critico);font-weight:600}
+.cos-mon-at-i--inversor{border-left-color:var(--critico)}
+.cos-mon-at-i--inversor .st{color:var(--critico);font-weight:600}
 .cos-mon-at-i--semcom{border-left-color:var(--alerta)}
 .cos-mon-at-i--semcom .st{color:var(--alerta);font-weight:600}
 .cos-mon-at-i--velha .st{color:var(--mudo);font-weight:600}
