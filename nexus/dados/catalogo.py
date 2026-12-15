@@ -2022,11 +2022,13 @@ LIVROS = (
     Livro(programacao_original.LIVRO_ORIGINAL, (programacao_original.ABA_ORIGINAL, "atualizacao"),
           "de hora em hora (:40), com a carga da programação; grava só quando o sha das linhas muda",
           "nexus/dados/carga.py + programacao_original.py (o histórico: ferramentas/carregar_programacao_original.py)",
-          False, "registrado em 15/12/2026, antes de existir: a semana fechada não muda mais"),
+          True, "criado em 15/12/2026 pela carga única: W21 a W51, 24.492 blocos, conferido por GET semana a semana e "
+          "pelo sha; a semana fechada não muda mais"),
     Livro(programacao_original.LIVRO_FORA, (programacao_original.ABA_FORA, "atualizacao"),
           "de hora em hora (:40), pela mescla por semana; grava só quando o sha das linhas muda",
           "nexus/dados/carga.py + programacao_original.py (o histórico: ferramentas/carregar_programacao_original.py)",
-          False, "registrado em 15/12/2026, antes de existir"),
+          True, "criado em 15/12/2026 pela carga única: W28 a W51 (antes não havia extra no arquivo), 11.064 linhas, "
+          "conferido por GET semana a semana e pelo sha"),
     Livro("nexus_geracao", ("fato_geracao_usina_dia", "qualidade", "atualizacao", "meses"),
           "depois de cada subida do bd_thopen ou do bd_performance (a carga de hora em hora confere o updated_at deles)",
           "nexus/dados/carga.py (gerar_geracao) + geracao.py; à mão: ferramentas/carregar_geracao.py --gravar", True,
