@@ -953,6 +953,14 @@ recebe o formulário (POST, só administrador; o GET leva à aba). Código em `n
 conferida e gravada em `chaves.json` na pasta de dados (`NEXUS_DADOS`, fora do git), CIFRADA com AES-256-GCM
 numa chave derivada da `NEXUS_SECRET_KEY` (HKDF) e presa ao nome. Vale na hora (relida a cada 30 s e logo depois de
 gravar) e VENCE a do .env; "Apagar" volta à do .env. A tela nunca mostra o valor; o log diz quem gravou qual, sem o valor.
+- **A tela é uma lista** (15/12/2026, Levi: "tá crescendo muito e tá tendo que scrollar demais"; eram 21 cartões com o
+  formulário aberto, cerca de 4.400 px de rolagem):
+  - uma linha por chave (`<details class="chv-linha">`), fechada, com o nome, a variável, a situação e a data;
+  - o clique abre o formulário e fecha as outras;
+  - no alto, a faixa Pela tela, No .env e Não postas (Não abrem só quando há);
+  - a busca e o "Só as que faltam" filtram na tela, sem pedido;
+  - as chaves de escolha (`escolha` em `CHAVES`) vão à parte, em "Ligar nesta máquina";
+  - a chave recusada volta com a linha dela aberta e o erro dentro (`_pagina(aberta=nome)`).
 - **Só as chaves de `chaves.CHAVES`**, cada uma com a conferência dela: a `NEXUS_CONTESTACAO_CHAVE_PRIVADA` (32 bytes
   em base64 que viram X25519 e, havendo contestação no banco, abrem pelo menos uma; a de outro par é recusada) e, desde
   14/10, a `NEXUS_ACESSOS_5080_PUBLICA` (a pública do Dashboard Thopen: 32 bytes que viram X25519; não há como conferir

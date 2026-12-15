@@ -749,8 +749,9 @@ ENDERECO = "/t/base/chaves-fontes?aba=nexus"
 ENDERECO_IA = "/t/base/chaves-fontes?aba=ia"
 
 
-def _pagina(erro: str | None = None, status: int = 200, abas=None, grupo: str = ""):
-    """A aba "Nexus" (as chaves sem grupo) ou a aba "IA" (`grupo="ia"`: as 3 vagas da NVIDIA)."""
+def _pagina(erro: str | None = None, status: int = 200, abas=None, grupo: str = "", aberta: str = ""):
+    """A aba "Nexus" (as chaves sem grupo) ou a aba "IA" (`grupo="ia"`: as 3 vagas da NVIDIA). `aberta`: a linha da chave
+    recusada, que volta aberta com o erro dentro dela (a tela em lista, 15/12/2026)."""
     from ..torres.base import TORRE
     from ..torres.moldura import abas_da_tela
     from ..performance import porta
@@ -761,7 +762,8 @@ def _pagina(erro: str | None = None, status: int = 200, abas=None, grupo: str = 
     lista = [c for c in estado(current_app.config) if (c.get("grupo") or "") == grupo]
     resp = current_app.make_response((render_template(
         "acessos/chaves.html", torre=TORRE, tela=TORRE.tela("chaves-fontes"), abas=abas, chaves=lista, grupo=grupo,
-        sem_pasta=_caminho(current_app.config) is None, codigo=_codigo(), erro=erro, acao="/t/base/chaves-nexus",
+        sem_pasta=_caminho(current_app.config) is None, codigo=_codigo(), erro=erro, aberta=aberta,
+        acao="/t/base/chaves-nexus",
         aviso=session.pop(_CHAVE_AVISO, None)), status))
     resp.headers["Cache-Control"] = "no-store"
     return resp
@@ -805,7 +807,8 @@ def _post():
         else:
             raise Recusada("Ação desconhecida: nada mudou.")
     except Recusada as ex:
-        return _pagina(erro=str(ex), status=400, grupo=(CHAVES.get(nome) or {}).get("grupo", ""))
+        return _pagina(erro=str(ex), status=400, grupo=(CHAVES.get(nome) or {}).get("grupo", ""),
+                       aberta=nome if nome in CHAVES else "")
     session[_CHAVE_AVISO] = aviso
     from ..prefixo import na_raiz
     return redirect(na_raiz(ENDERECO_IA if (CHAVES.get(nome) or {}).get("grupo") == "ia" else ENDERECO), code=303)

@@ -3,74 +3,193 @@
 {% block conteudo %}
 {# Base → Chaves do Nexus (14/10/2026, Levi: "Se precisa de TI então vou ter que mandar um arquivo novo de deploy para a
    TI ué!"): o administrador cola a chave uma vez, ela fica cifrada na pasta de dados do servidor e vale na hora. A tela
-   nunca mostra o valor. Regras em nexus/auth/chaves.py e na seção "Chaves do Nexus" do nexus/casca/CLAUDE.md. #}
+   nunca mostra o valor. Regras em nexus/auth/chaves.py e na seção "Chaves do Nexus" do nexus/casca/CLAUDE.md.
+   Em LISTA desde 15/12/2026 (Levi: "tá crescendo muito e tá tendo que scrollar demais"): eram 21 cartões, cada um com o
+   formulário aberto; agora é uma linha por chave, que abre o formulário no clique, a faixa do que falta no alto, a
+   busca e as chaves de ligar à parte. #}
 <link rel="stylesheet" href="{{ url_for('static', filename='cadastro.css') }}">
 <p class="gc-eyebrow">Base · {{ tela.nome }}</p>
 {# o "Como vale." no "!" do título (05/11/2026: ficava solto na tela; o padrão do Nexus é o _explica.html) #}
 {% from "_explica.html" import explica %}
 <div class="gc-titulo-explica"><h1 class="titulo-pagina">{{ tela.nome }}</h1>
   {% call explica('Entenda esta tela') %}
+  {% if grupo == 'ia' %}
+  <p><b>O que é.</b> As chaves do OpenRouter da Nexus IA (o Pergunte à Nexus IA e o diagnóstico do dia). A pergunta vai
+    pela chave 1; a chave barrada (a cota do dia, o limite) ou recusada descansa enquanto a próxima responde.</p>
+  {% else %}
+  <p><b>O que é.</b> As chaves que o Nexus usa, postas aqui sem a T.I. e sem reiniciar. As de cima são segredos e
+    endereços; as de baixo, "Ligar nesta máquina", são escolhas de ligar ou desligar, não segredos.</p>
+  {% endif %}
   <p><b>Como vale.</b> A chave colada aqui fica cifrada na pasta de dados deste servidor (nunca no GitHub nem no banco),
-    vale na hora e vence a do .env. "Apagar" volta à do .env, se a T.I. tiver posto uma. Guarde a chave também no cofre
-    de senhas da Grid Co.: perder a chave das contestações é perder o que já foi gravado.</p>
+    vale na hora e vence a do .env. "Apagar" volta à do .env, se a T.I. tiver posto uma. O valor nunca aparece de volta.
+    Guarde a chave também no cofre de senhas da Grid Co.: perder a chave das contestações é perder o que já foi gravado.</p>
+  <p><b>Como usar.</b> Clique na linha da chave para colar ou trocar. "Só as que faltam" deixa as que não estão postas
+    e as que não abrem.</p>
   {% endcall %}</div>
 {# as abas das Chaves das fontes (14/10/2026): as da Performance (a tela da plataforma) e as do Nexus, aqui #}
 <nav class="gc-subabas" aria-label="{{ tela.nome }}">
   {% for a in abas %}<a href="{{ a.url|na_raiz }}"{% if a.atual %} aria-current="page"{% endif %}>{{ a.nome }}</a>{% endfor %}
 </nav>
-{% if grupo == 'ia' %}
-{# a aba IA (14/11/2026): as 3 vagas da NVIDIA, na ordem do rodízio #}
-<p class="cad-sub chv-sub">As chaves do OpenRouter da Nexus IA (o Pergunte à Nexus IA e o diagnóstico do dia, pelo Nemotron 3 Ultra grátis). A pergunta vai pela chave 1; a chave barrada (a cota do dia, o limite) ou recusada descansa enquanto a próxima responde. O valor nunca aparece de volta.</p>
-{% else %}
-<p class="cad-sub chv-sub">As chaves que o Nexus usa, postas aqui sem a T.I. e sem reiniciar. O valor nunca aparece de volta.</p>
-{% endif %}
 
 {% if aviso %}<div class="cad-aviso cad-aviso--ok" role="status"><i class="ph ph-check-circle"></i><div><strong>Feito.</strong> {{ aviso }}</div></div>{% endif %}
-{% if erro %}<div class="cad-aviso cad-aviso--alerta" role="alert"><i class="ph ph-warning"></i><div><strong>Nada mudou.</strong> {{ erro }}</div></div>{% endif %}
+{% if erro and not aberta %}<div class="cad-aviso cad-aviso--alerta" role="alert"><i class="ph ph-warning"></i><div><strong>Nada mudou.</strong> {{ erro }}</div></div>{% endif %}
 {% if sem_pasta %}<div class="cad-aviso cad-aviso--alerta"><i class="ph ph-folder-simple-dashed"></i><div><strong>Sem pasta de dados.</strong> Este Nexus não tem a <span class="gc-dado">NEXUS_DADOS</span>: a chave não tem onde ficar.</div></div>{% endif %}
 
-{% for c in chaves %}
-<section class="cad-secao chv-chave" id="{{ c.id }}" aria-labelledby="{{ c.id }}-t">
-  <div class="chv-cab">
-    <h2 class="ui-kicker" id="{{ c.id }}-t">{{ c.nome }}</h2>
-    {% if c.origem == 'tela' %}<span class="gc-status gc-status--ok">Posta pela tela</span>
-    {% elif c.origem == 'env' %}<span class="gc-status gc-status--ok">Posta no .env do servidor</span>
-    {% else %}<span class="gc-status gc-status--alerta">Não posta</span>{% endif %}
-    {% if c.descanso %}<span class="gc-status gc-status--alerta">Em descanso até {{ c.descanso_ate }}</span>{% endif %}
+{% set segredos = chaves|rejectattr('escolha')|list %}
+{% set de_ligar = chaves|selectattr('escolha')|list %}
+{% set n_tela = segredos|selectattr('origem', 'equalto', 'tela')|list|length %}
+{% set n_env = segredos|selectattr('origem', 'equalto', 'env')|list|length %}
+{% set n_falta = segredos|selectattr('origem', 'none')|list|length %}
+{% set n_nao_abre = segredos|selectattr('nao_abre')|list|length %}
+
+{# a faixa do alto, no molde da de Garantias (14/12/2026): cor só no número que pede ação #}
+<div class="chv-kpis" role="group" aria-label="Situação das chaves">
+  <div class="chv-kpi"><span class="chv-kpi-r">Pela tela</span><span class="chv-kpi-v gc-num">{{ n_tela }}</span></div>
+  <div class="chv-kpi"><span class="chv-kpi-r">No .env</span><span class="chv-kpi-v gc-num">{{ n_env }}</span></div>
+  <div class="chv-kpi"><span class="chv-kpi-r">Não postas</span><span class="chv-kpi-v gc-num{% if n_falta %} chv-kpi-v--alerta{% endif %}">{{ n_falta }}</span></div>
+  {% if n_nao_abre %}<div class="chv-kpi"><span class="chv-kpi-r">Não abrem</span><span class="chv-kpi-v gc-num chv-kpi-v--critico">{{ n_nao_abre }}</span></div>{% endif %}
+</div>
+
+<div class="chv-barra">
+  <label class="sr-only" for="chv-busca">Procurar chave</label>
+  <input id="chv-busca" type="search" class="gc-campo chv-busca" placeholder="Procurar chave" autocomplete="off" spellcheck="false">
+  <button type="button" class="gc-chip chv-so-falta" aria-pressed="false" title="Deixa só as chaves que não estão postas e as que não abrem">Só as que faltam</button>
+</div>
+
+{% macro linha(c) %}
+{% set falta = (not c.escolha) and (not c.origem or c.nao_abre) %}
+<details class="chv-linha" id="{{ c.id }}" data-busca="{{ (c.nome ~ ' ' ~ c.id ~ ' ' ~ c.para)|lower }}" data-falta="{{ 1 if falta else 0 }}"{% if c.nao_abre or aberta == c.id %} open{% endif %}>
+  <summary class="chv-sum">
+    <span class="chv-nome"><span class="chv-titulo">{{ c.nome }}</span><span class="chv-var">{{ c.id }}</span></span>
+    <span class="chv-sit">
+      {% if c.escolha %}<span class="gc-status {{ 'gc-status--ok' if c.agora == 'ligada' else 'gc-status--neutro' }}">Agora: {{ c.agora }}</span>
+      {% elif c.nao_abre %}<span class="gc-status gc-status--critico">Não abre</span>
+      {% elif c.origem == 'tela' %}<span class="gc-status gc-status--ok">Posta pela tela</span>
+      {% elif c.origem == 'env' %}<span class="gc-status gc-status--ok">Posta no .env do servidor</span>
+      {% else %}<span class="gc-status gc-status--alerta">Não posta</span>{% endif %}
+      {% if c.descanso %}<span class="gc-status gc-status--alerta">Em descanso até {{ c.descanso_ate }}</span>{% endif %}
+    </span>
+    <span class="chv-data">{% if c.origem == 'tela' %}{{ c.quando }}{% endif %}</span>
+    <span class="chv-seta" aria-hidden="true"></span>
+  </summary>
+  <div class="chv-corpo">
+    {% if aberta == c.id and erro %}<div class="cad-aviso cad-aviso--alerta" role="alert"><i class="ph ph-warning"></i><div><strong>Nada mudou.</strong> {{ erro }}</div></div>{% endif %}
+    {% if c.descanso %}<p class="chv-nota">{{ c.descanso|capitalize }}: a próxima vaga responde até lá.</p>{% endif %}
+    <p class="chv-nota">Para {{ c.para }}. {% if c.arquivo %}Vem do arquivo <span class="gc-dado">{{ c.arquivo }}</span>.{% elif c.dica %}É {{ c.dica }}.{% endif %}</p>
+    {% if c.origem == 'tela' %}<p class="chv-nota">Gravada em {{ c.quando }}{% if c.por %} por {{ c.por }}{% endif %}.{% if c.env_tambem %} O .env também tem uma; vale a da tela.{% endif %}</p>{% endif %}
+    {% if c.nao_abre %}<div class="cad-aviso cad-aviso--critico" role="alert"><i class="ph ph-warning-octagon"></i><div><strong>A chave gravada pela tela não abre.</strong> A NEXUS_SECRET_KEY deste servidor mudou depois que ela foi gravada{% if c.origem == 'env' %}; vale a do .env{% endif %}. Cole a chave de novo.</div></div>{% endif %}
+    <form method="post" action="{{ acao|na_raiz }}" class="chv-form" autocomplete="off">
+      <input type="hidden" name="codigo" value="{{ codigo }}">
+      <input type="hidden" name="chave" value="{{ c.id }}">
+      {% if c.escolha %}
+      {# a chave que é uma escolha, não um segredo (a gravação do Mapa de equipe, 09/11/2026): sem campo de senha, que o
+         navegador preenchia sozinho, e com o estado de agora #}
+      <label class="gc-rotulo" for="{{ c.id }}-v">Escolher</label>
+      <div class="chv-campo-linha">
+        <select id="{{ c.id }}-v" name="valor" class="gc-campo" {% if sem_pasta %}disabled{% endif %}>{% for v, rot in c.escolha %}<option value="{{ v }}">{{ rot }}</option>{% endfor %}</select>
+      {% else %}
+      <label class="gc-rotulo" for="{{ c.id }}-v">{{ 'Trocar a chave' if c.origem else 'Colar a chave' }}</label>
+      <div class="chv-campo-linha">
+        <input id="{{ c.id }}-v" name="valor" type="password" class="gc-campo" autocomplete="off" spellcheck="false"
+               placeholder="{% if c.arquivo %}a linha inteira do arquivo {{ c.arquivo }}{% else %}{{ c.dica }}{% endif %}" {% if sem_pasta %}disabled{% endif %}>
+      {% endif %}
+        <button class="gc-btn gc-btn--primario" type="submit" name="acao" value="gravar" {% if sem_pasta %}disabled{% endif %}><i class="ph ph-key"></i> Conferir e gravar</button>
+        {% if c.origem == 'tela' or c.nao_abre %}<button class="gc-btn gc-btn--contorno" type="submit" name="acao" value="apagar" formnovalidate title="Apaga a chave gravada pela tela; volta a valer a do .env, se houver"><i class="ph ph-trash"></i> Apagar a da tela</button>{% endif %}
+      </div>
+    </form>
   </div>
-  {% if c.descanso %}<p class="chv-quando">{{ c.descanso|capitalize }}: a próxima vaga responde até lá.</p>{% endif %}
-  <p class="chv-para">Para {{ c.para }}. Variável <span class="gc-dado">{{ c.id }}</span>; {% if c.arquivo %}vem do arquivo <span class="gc-dado">{{ c.arquivo }}</span>{% else %}é {{ c.dica }}{% endif %}.</p>
-  {% if c.origem == 'tela' %}<p class="chv-quando">Gravada em {{ c.quando }}{% if c.por %} por {{ c.por }}{% endif %}.{% if c.env_tambem %} O .env também tem uma; vale a da tela.{% endif %}</p>{% endif %}
-  {% if c.nao_abre %}<div class="cad-aviso cad-aviso--critico" role="alert"><i class="ph ph-warning-octagon"></i><div><strong>A chave gravada pela tela não abre.</strong> A NEXUS_SECRET_KEY deste servidor mudou depois que ela foi gravada{% if c.origem == 'env' %}; vale a do .env{% endif %}. Cole a chave de novo.</div></div>{% endif %}
-  <form method="post" action="{{ acao|na_raiz }}" class="chv-form" autocomplete="off">
-    <input type="hidden" name="codigo" value="{{ codigo }}">
-    <input type="hidden" name="chave" value="{{ c.id }}">
-    {% if c.escolha %}
-    {# a chave que é uma escolha, não um segredo (a gravação do Mapa de equipe, 09/11/2026): sem campo de senha, que o
-       navegador preenchia sozinho, e com o estado de agora #}
-    <p class="chv-quando"><b>Agora: {{ c.agora }}.</b></p>
-    <label class="gc-rotulo" for="{{ c.id }}-v">Escolher</label>
-    <select id="{{ c.id }}-v" name="valor" class="gc-campo" {% if sem_pasta %}disabled{% endif %}>{% for v, rot in c.escolha %}<option value="{{ v }}">{{ rot }}</option>{% endfor %}</select>
-    {% else %}
-    <label class="gc-rotulo" for="{{ c.id }}-v">{{ 'Trocar a chave' if c.origem else 'Colar a chave' }}</label>
-    <input id="{{ c.id }}-v" name="valor" type="password" class="gc-campo" autocomplete="off" spellcheck="false"
-           placeholder="{% if c.arquivo %}a linha inteira do arquivo {{ c.arquivo }}{% else %}{{ c.dica }}{% endif %}" {% if sem_pasta %}disabled{% endif %}>
-    {% endif %}
-    <div class="chv-acoes">
-      <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit" name="acao" value="gravar" {% if sem_pasta %}disabled{% endif %}><i class="ph ph-key"></i> Conferir e gravar</button>
-      {% if c.origem == 'tela' or c.nao_abre %}<button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit" name="acao" value="apagar" formnovalidate><i class="ph ph-trash"></i> Apagar a da tela</button>{% endif %}
-    </div>
-  </form>
-</section>
-{% endfor %}
+</details>
+{% endmacro %}
+
+{% if segredos %}
+<h2 class="ui-kicker chv-grupo">{{ 'Vagas da Nexus IA' if grupo == 'ia' else 'Chaves e endereços' }} <span class="chv-conta">{{ segredos|length }}</span></h2>
+<div class="chv-lista">{% for c in segredos %}{{ linha(c) }}{% endfor %}</div>
+{% endif %}
+{% if de_ligar %}
+<h2 class="ui-kicker chv-grupo" title="Escolhas de ligar ou desligar nesta máquina, não segredos">Ligar nesta máquina <span class="chv-conta">{{ de_ligar|length }}</span></h2>
+<div class="chv-lista">{% for c in de_ligar %}{{ linha(c) }}{% endfor %}</div>
+{% endif %}
+<p class="chv-vazio mudo" hidden>Nenhuma chave com esse nome.</p>
 
 <style>
-  .chv-sub{margin:12px 0 4px}
-  .chv-chave{max-width:760px;margin-top:18px;padding:14px 16px}
-  .chv-cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .chv-cab h2{margin:0}
-  .chv-para,.chv-quando{margin:6px 0 0;color:var(--tinta-2);font-size:13.5px;line-height:1.5}
-  .chv-form{display:grid;gap:8px;margin-top:12px}
-  .chv-acoes{display:flex;gap:8px;flex-wrap:wrap}
+  .chv-kpis{display:flex;flex-wrap:wrap;max-width:980px;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md);padding:10px 18px;margin:14px 0 0}
+  .chv-kpi{display:flex;align-items:baseline;gap:10px;padding:0 18px;border-left:1px solid var(--linha)}
+  .chv-kpi:first-child{padding-left:0;border-left:0}
+  .chv-kpi-r{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mudo)}
+  .chv-kpi-v{font-size:22px;font-weight:700;line-height:1;color:var(--tinta)}
+  .chv-kpi-v--alerta{color:var(--alerta)}
+  .chv-kpi-v--critico{color:var(--critico)}
+  .chv-barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:980px;margin:14px 0 0}
+  .chv-busca{flex:1 1 240px;max-width:360px}
+  .chv-grupo{margin:20px 0 8px;display:flex;align-items:center;gap:8px}
+  .chv-conta{font-size:11px;color:var(--mudo);font-weight:600}
+  .chv-lista{max-width:980px;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md);overflow:hidden}
+  .chv-linha + .chv-linha{border-top:1px solid var(--linha)}
+  .chv-sum{display:grid;grid-template-columns:minmax(0,1fr) auto 132px 14px;align-items:center;gap:14px;padding:8px 16px;cursor:pointer;list-style:none}
+  .chv-sum::-webkit-details-marker{display:none}
+  .chv-sum:hover{background:var(--superficie-2)}
+  .chv-sum:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+  .chv-nome{display:flex;flex-direction:column;gap:1px;min-width:0;line-height:1.3}
+  .chv-titulo{font-weight:600;color:var(--tinta);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chv-var{font-family:var(--font-mono);font-size:11px;color:var(--mudo);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chv-sit{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .chv-data{font-size:12px;color:var(--mudo);text-align:right;font-variant-numeric:tabular-nums}
+  .chv-seta{width:8px;height:8px;border-right:2px solid var(--mudo);border-bottom:2px solid var(--mudo);transform:rotate(45deg);margin-top:-4px;justify-self:center}
+  .chv-linha[open] > .chv-sum{background:var(--superficie-2)}
+  .chv-linha[open] .chv-seta{transform:rotate(225deg);margin-top:4px}
+  .chv-corpo{padding:4px 16px 16px;background:var(--superficie-2)}
+  .chv-corpo .cad-aviso{margin:8px 0 0}
+  .chv-nota{margin:6px 0 0;color:var(--tinta-2);font-size:13px;line-height:1.5;max-width:780px}
+  .chv-form{display:grid;gap:6px;margin-top:12px}
+  .chv-campo-linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .chv-campo-linha .gc-campo{flex:1 1 280px;max-width:460px}
+  .chv-vazio{margin:12px 0 0}
+  @media (prefers-reduced-motion:no-preference){.chv-seta{transition:transform .15s}}
+  @media (max-width:639px){
+    .chv-kpis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:10px 12px}
+    .chv-kpi{flex-direction:column;align-items:flex-start;gap:6px;padding:0 10px}
+    .chv-titulo{white-space:normal}
+    .chv-so-falta{min-height:40px}
+    .chv-sum{grid-template-columns:minmax(0,1fr) 14px;grid-template-areas:"nome seta" "sit seta";row-gap:6px;padding:10px 12px}
+    .chv-nome{grid-area:nome}.chv-sit{grid-area:sit;justify-content:flex-start}.chv-seta{grid-area:seta}
+    .chv-data{display:none}
+    .chv-corpo{padding:4px 12px 14px}
+    .chv-campo-linha .gc-campo{flex-basis:100%;max-width:none}
+  }
 </style>
+<script>
+  // a busca e o "Só as que faltam" escondem linhas (sem pedir nada ao servidor); abrir uma linha fecha as outras
+  (function () {
+    var linhas = Array.prototype.slice.call(document.querySelectorAll('.chv-linha'));
+    var busca = document.getElementById('chv-busca'), so = document.querySelector('.chv-so-falta');
+    var vazio = document.querySelector('.chv-vazio');
+    function semAcento(t) { return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+    function filtrar() {
+      var q = semAcento(busca.value.trim()), soFalta = so.getAttribute('aria-pressed') === 'true', vistas = 0;
+      linhas.forEach(function (l) {
+        var ok = (!q || semAcento(l.dataset.busca).indexOf(q) >= 0) && (!soFalta || l.dataset.falta === '1');
+        l.hidden = !ok; if (ok) vistas++;
+      });
+      document.querySelectorAll('.chv-lista').forEach(function (lista) {
+        var tem = lista.querySelector('.chv-linha:not([hidden])');
+        lista.hidden = !tem; lista.previousElementSibling.hidden = !tem;
+      });
+      vazio.hidden = vistas > 0;
+    }
+    busca.addEventListener('input', filtrar);
+    so.addEventListener('click', function () {
+      so.setAttribute('aria-pressed', so.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); filtrar();
+    });
+    linhas.forEach(function (l) {
+      l.addEventListener('toggle', function () {
+        if (!l.open) return;
+        linhas.forEach(function (o) { if (o !== l && o.open) o.open = false; });
+        var campo = l.querySelector('.gc-campo'); if (campo && !campo.disabled) campo.focus({preventScroll: true});
+      });
+    });
+    // a linha que voltou com erro abre e fica no meio da tela
+    var aberta = document.querySelector('.chv-linha[open]');
+    if (aberta) aberta.scrollIntoView({block: 'center'});
+  })();
+</script>
 {% endblock %}

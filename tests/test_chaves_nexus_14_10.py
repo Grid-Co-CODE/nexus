@@ -335,3 +335,24 @@ def test_a_chave_da_anthropic_e_conferida_pela_ficha_do_haiku(monkeypatch):
     _Cli.__init__ = lambda self, **kw: setattr(self, "models", types.SimpleNamespace(retrieve=recusa))
     with pytest.raises(CH.Recusada, match="recusou"):
         CH._conferir_anthropic(chave)
+
+
+def test_a_tela_e_uma_lista_que_abre_a_linha_recusada(app, admin, livro):
+    """15/12/2026, Levi: "tá crescendo muito e tá tendo que scrollar demais". Eram 21 cartões com o formulário aberto;
+    agora é uma linha por chave, fechada, com a faixa do que falta no alto. A chave recusada volta com a linha dela
+    aberta e o erro dentro dela, não no alto da página."""
+    h = admin.get(PAGINA).get_data(as_text=True)
+    assert 'class="chv-kpis"' in h and 'id="chv-busca"' in h and "Só as que faltam" in h
+    linhas = re.findall(r'<details class="chv-linha" id="([A-Z0-9_]+)"[^>]*data-falta="[01]"( open)?>', h)
+    nexus = [n for n, d in K.CHAVES.items() if not d.get("grupo")]
+    assert sorted(n for n, _ in linhas) == sorted(nexus)                  # uma linha por chave da aba
+    assert not any(aberta for _, aberta in linhas)                       # todas fechadas
+    assert "Ligar nesta máquina" in h and "Chaves e endereços" in h
+    r = _gravar(admin, "isto não é chave")
+    h = r.get_data(as_text=True)
+    assert r.status_code == 400
+    abertas = re.findall(r'<details class="chv-linha" id="([A-Z0-9_]+)"[^>]*data-falta="[01]" open>', h)
+    assert abertas == [NOME]
+    linha = h[h.index(f'<details class="chv-linha" id="{NOME}"'):]
+    assert "não é a chave privada" in linha[:linha.index("</details>")]     # o erro dentro da linha
+    assert h.count("Nada mudou.") == 1                                    # e não repetido no alto

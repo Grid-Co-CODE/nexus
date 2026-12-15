@@ -102,8 +102,8 @@ def test_a_gravacao_na_tela_e_uma_escolha_e_nao_um_campo_de_senha(app, cfg, loga
     recusou ("use 1 (liga) ou 0 (desliga)"). A gravação não é segredo: é uma escolha, e a tela diz como está agora."""
     def cartao():
         html = logado.get("/t/base/chaves-fontes?aba=nexus").get_data(as_text=True)
-        c = html[html.index(f'<section class="cad-secao chv-chave" id="{NOME}"'):]
-        return c[:c.index("</section>")]
+        c = html[html.index(f'<details class="chv-linha" id="{NOME}"'):]
+        return c[:c.index("</details>")]
     c = cartao()
     assert f'<select id="{NOME}-v" name="valor"' in c and 'type="password"' not in c
     assert '<option value="1">' in c and '<option value="0">' in c and "Agora: desligada" in c
@@ -113,4 +113,4 @@ def test_a_gravacao_na_tela_e_uma_escolha_e_nao_um_campo_de_senha(app, cfg, loga
     # as outras chaves seguem como senha: o valor nunca aparece de volta
     html = logado.get("/t/base/chaves-fontes?aba=nexus").get_data(as_text=True)
     outra = html[html.index('id="NEXUS_EQUIPE_MS_CLIENT_ID"'):]
-    assert 'type="password"' in outra[:outra.index("</section>")]
+    assert 'type="password"' in outra[:outra.index("</details>")]
