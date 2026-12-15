@@ -56,6 +56,20 @@ contado na hora em que sai, dentro deste embrulho:
 - O pedido que esperou conta na linha dele (`esperas_qtd`, na hora em que SAIU), e `estado()` diz as esperas de cada hora,
   de clique e de fundo, o que saiu no último minuto e quem espera agora.
 
+**A fila das fotos (15/12/2026).** Uma pessoa do PCM esperou 300 s para criar uma OS, e ela falhou. No Raio-X, às 9 h desse
+dia, o Nexus mandou 639 pedidos num minuto ao Fracttal (o maior da semana; a cota da empresa é 200). Nas horas de dezembro
+com pico acima da cota, as rotas das fotos (a lista de anexos do card, o PDF da OS) foram a maior origem em 18 de 29: um
+`companies.s3_object_get` por foto, 8 de uma vez, para o link pré-assinado de cada uma (em 14/12, às 18 h, 1.511 pedidos do
+PDF e 1.428 da lista). Como clique, a foto esperava no máximo 2 s e seguia: a OS de coleta com 300 fotos estourava a cota, o
+Fracttal recusava e ficava lento para todos, e a gravação da OS (várias escritas de até 45 s) chegava aos 300 s.
+- **As fotos têm teto próprio: 60 por minuto** (`TETO_FOTOS_POR_MINUTO`), dentro dos 150 do Nexus. Foto é o pedido do link
+  pré-assinado (`METODOS_DE_FOTO`); a lista de anexos de cada subtarefa é a do clique, porque sem ela não se sabe o que há.
+- **A foto espera a vez e cede a vaga ao clique que espera**, como o fundo. Quem pede a foto pelo envio comum espera no
+  máximo `ESPERA_FOTO_MAX_S` (5 s) e segue: nunca é recusada, e pouco prende a vaga do OS Creator (`casca/teto_os.py`, 16).
+- **Quem pode ficar sem o link pede a vez antes, com prazo** (`vez_da_foto(segundos)`): a lista de anexos e o PDF. Sem a
+  vez dentro do prazo, a foto não é pedida: na lista ela vai com o link que renova (a galeria a carrega quando aparece na
+  tela, e tenta de novo sozinha), no PDF sai como "não veio". É o prazo que segura o pedido da tela dentro do tempo dela.
+
 `ligar()` é chamado só pelo servidor (`servir.py`, junto do `teto_os`), nunca pelo `create_app`: o PC e os testes seguem
 sem o gancho.
 """
@@ -79,7 +93,10 @@ DOMINIO = "fracttal.com"
 COTA_POR_MINUTO = 200                   # a cota do Fracttal: 200 pedidos por minuto para a empresa toda (página "Limites de Requests")
 TETO_POR_MINUTO = 150                   # o Nexus inteiro: sobram 50 da cota para o App de Campo e os robôs
 TETO_FUNDO_POR_MINUTO = 90              # o fundo (origem `fundo:`): os outros 60 do teto são de quem clica
+TETO_FOTOS_POR_MINUTO = 60              # o link pré-assinado das fotos (15/12/2026): o resto do teto fica para o clique
+METODOS_DE_FOTO = frozenset({"companies.s3_object_get"})    # um por foto: o que a lista e o PDF pediam aos montes
 ESPERA_CLIQUE_MAX_S = 2.0               # o clique nunca é recusado: com o minuto cheio espera até isto e segue
+ESPERA_FOTO_MAX_S = 5.0                 # a foto pelo envio comum: espera até isto a vez das fotos e segue
 JANELA_S = 60.0                         # a conta deslizante: a cota do Fracttal é por minuto
 PASSO_DA_ESPERA_S = 1.0                 # quem espera a vez confere de novo ao menos a cada segundo (o relógio que pulou)
 RECUSAS = (406, 429)                    # o Fracttal pedindo calma (a cota por minuto)
@@ -101,7 +118,9 @@ _minuto = {"id": None, "total": 0, "chaves": {}}    # o minuto corrente e o que 
 # fato saiu no minuto: o fundo não passa de 90 e o clique que passa sem vaga já esperou os 2 s dele
 _janela: collections.deque = collections.deque()
 _janela_fundo: collections.deque = collections.deque()
+_janela_fotos: collections.deque = collections.deque()      # só os links das fotos (o teto de 60, 15/12/2026)
 _esperando = {"clique": 0, "fundo": 0}  # quantos esperam a vez agora (o fundo cede a vaga ao clique que espera)
+_esperando_fotos = [0]                  # as fotos esperando a vez (à parte: a foto cede a vaga, não a toma do fundo)
 
 
 class _Marca:
@@ -226,7 +245,7 @@ def _podar(agora: float) -> None:
     """Com a trava na mão: tira da janela o que saiu há 60 s ou mais. Se o relógio de parede voltou (o NTP acertou para
     trás), o que ficou "no futuro" passa a ser de agora: segue contando, e a janela não fica presa num minuto que não acaba."""
     corte = agora - JANELA_S
-    for fila in (_janela, _janela_fundo):
+    for fila in (_janela, _janela_fundo, _janela_fotos):
         while fila and fila[0] <= corte:
             fila.popleft()
         futuros = 0
@@ -243,13 +262,21 @@ def _falta(fila, teto: int, agora: float) -> float:
     return 0.0 if excesso < 0 else max(fila[excesso] + JANELA_S - agora, 0.0)
 
 
-def _vez_de(fundo: bool) -> tuple:
-    """Com a trava na mão: espera a vez do pedido que vai sair e devolve `(esperou, agora)`, com `agora` o instante em que
-    ele sai. O clique passa com menos de 150 no último minuto e, sem vaga, espera até 2 s e passa assim mesmo: nunca é
-    recusado. O fundo passa com menos de 150 no total, menos de 90 de fundo e nenhum clique esperando a vez; senão espera,
-    sem limite. A espera solta a trava (`_esperar`, a Condition): os outros pedidos, a conta e o Raio-X andam enquanto isso."""
+def _vez_de(fundo: bool, foto: bool = False, espera_max_s: float | None = None) -> tuple:
+    """Com a trava na mão: espera a vez do pedido que vai sair e devolve `(esperou, agora, com_vez)`, com `agora` o instante
+    em que ele sai e `com_vez` falso quando o prazo acabou sem vaga. O clique passa com menos de 150 no último minuto e, sem
+    vaga, espera até 2 s e passa assim mesmo: nunca é recusado. O fundo passa com menos de 150 no total, menos de 90 de fundo
+    e nenhum clique esperando a vez; senão espera, sem limite. A foto (15/12/2026) passa com menos de 150 no total, menos de
+    60 fotos e nenhum clique esperando; o prazo dela é `espera_max_s` (sem ele, `ESPERA_FOTO_MAX_S`; a foto do fundo, sem
+    ele, espera sem limite). A espera solta a trava (`_esperar`, a Condition): os outros pedidos, a conta e o Raio-X andam
+    enquanto isso."""
     tipo = "fundo" if fundo else "clique"
-    prazo = None if fundo else _cronometro() + ESPERA_CLIQUE_MAX_S
+    if espera_max_s is not None:
+        prazo = _cronometro() + max(0.0, espera_max_s)
+    elif fundo:
+        prazo = None
+    else:
+        prazo = _cronometro() + (ESPERA_FOTO_MAX_S if foto else ESPERA_CLIQUE_MAX_S)
     esperou = False
     try:
         while True:
@@ -258,24 +285,41 @@ def _vez_de(fundo: bool) -> tuple:
             falta = _falta(_janela, TETO_POR_MINUTO, agora)
             if fundo:
                 falta = max(falta, _falta(_janela_fundo, TETO_FUNDO_POR_MINUTO, agora))
-                if not falta and _esperando["clique"]:
-                    falta = PASSO_DA_ESPERA_S           # a vaga é do clique que espera: ele avisa quando passar
+            if foto:
+                falta = max(falta, _falta(_janela_fotos, TETO_FOTOS_POR_MINUTO, agora))
+            if (fundo or foto) and not falta and _esperando["clique"]:
+                falta = PASSO_DA_ESPERA_S               # a vaga é do clique que espera: ele avisa quando passar
             if not falta:
-                return esperou, agora
+                return esperou, agora, True
             if prazo is not None:
                 resta = prazo - _cronometro()
                 if resta <= 0:
-                    return esperou, agora               # os 2 s acabaram: o clique segue sem vaga, nunca é recusado
+                    return esperou, agora, False        # o prazo acabou: o clique segue sem vaga, nunca é recusado
                 falta = min(falta, resta)
             if not esperou:
                 esperou = True
-                _esperando[tipo] += 1
+                if foto:
+                    _esperando_fotos[0] += 1
+                else:
+                    _esperando[tipo] += 1
             _esperar(_vez, min(falta, PASSO_DA_ESPERA_S))
     finally:
         if esperou:
-            _esperando[tipo] -= 1
-            if not fundo:
-                _vez.notify_all()                       # o fundo que cedeu a vaga a este clique confere de novo
+            if foto:
+                _esperando_fotos[0] -= 1
+            else:
+                _esperando[tipo] -= 1
+                if not fundo:
+                    _vez.notify_all()                   # o fundo (e a foto) que cedeu a vaga a este clique confere de novo
+
+
+def _entrar(agora: float, fundo: bool, foto: bool) -> None:
+    """Com a trava na mão: o pedido que tem a vez entra nas janelas (a de todos e a dele), no mesmo passo da vez."""
+    _janela.append(agora)
+    if fundo:
+        _janela_fundo.append(agora)
+    if foto:
+        _janela_fotos.append(agora)
 
 
 # ── a conta ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -289,11 +333,11 @@ def _registrar(marca: _Marca, metodo: str) -> tuple:
             reserva.usada = True                        # a vez foi tirada antes da vaga do `campo/fracttal.py`, e já contou
             esperou, agora = reserva.esperou, _agora()
         else:
-            # pode soltar a trava enquanto espera (a Condition) e volta com ela na mão; dali até somar, ninguém mais entra
-            esperou, agora = _vez_de(fundo)
-            _janela.append(agora)                       # no mesmo passo da vez: duas threads nunca pegam a mesma vaga
-            if fundo:
-                _janela_fundo.append(agora)
+            # pode soltar a trava enquanto espera (a Condition) e volta com ela na mão; dali até somar, ninguém mais entra.
+            # Sem a vez no prazo, sai assim mesmo: o envio nunca é recusado (quem pode ficar sem, pede a `vez_da_foto`)
+            foto = metodo in METODOS_DE_FOTO
+            esperou, agora, _com_vez = _vez_de(fundo, foto)
+            _entrar(agora, fundo, foto)                 # no mesmo passo da vez: duas threads nunca pegam a mesma vaga
         hora_id = hora_id_de(agora)                     # dentro da trava: a ordem das horas é a ordem dos pedidos
         hora = _horas.get(hora_id)
         if hora is None:
@@ -443,16 +487,45 @@ def reservar_vez():
                 _marca_atual.set(marca)
             fundo = _e_fundo(marca)
             with _trava:
-                esperou, agora = _vez_de(fundo)
-                _janela.append(agora)
-                if fundo:
-                    _janela_fundo.append(agora)
+                esperou, agora, _com_vez = _vez_de(fundo)
+                _entrar(agora, fundo, False)
             reserva = _Reserva(marca, esperou)
     except Exception:                                   # noqa: BLE001 - o porteiro não derruba o pedido de ninguém
         log.debug("porteiro do Fracttal: não consegui reservar a vez", exc_info=True)
     token = _reserva.set(reserva)
     try:
         yield
+    finally:
+        _reserva.reset(token)
+
+
+@contextmanager
+def vez_da_foto(espera_max_s: float):
+    """A vez de UMA foto tirada antes do pedido do link, com prazo (15/12/2026): `with vez_da_foto(s) as tem_vez:`, e só
+    com `tem_vez` o link é pedido. É de quem pode ficar sem o link (a lista de anexos e o PDF, que têm o tempo da tela):
+    sem vaga nas 60 fotos do minuto dentro de `espera_max_s` (0: só confere), a foto não sai e nada entra na janela. Com a
+    vez, ela já entra na janela, e o 1º pedido dentro do bloco a honra (como a `reservar_vez`). Sem o gancho (o PC, os
+    testes) a vez é sempre dada. Nunca levanta: com o porteiro quebrado, a vez é dada."""
+    tem_vez, reserva = True, None
+    try:
+        if _ligado():
+            marca = _marca_atual.get()
+            if marca is None:                           # como o 1º pedido faria (`_abrir`): o nome da thread, inferido
+                marca = _Marca(_origem_de_fundo())
+                _marca_atual.set(marca)
+            fundo = _e_fundo(marca)
+            with _trava:
+                esperou, agora, tem_vez = _vez_de(fundo, True, espera_max_s)
+                if tem_vez:
+                    _entrar(agora, fundo, True)
+            if tem_vez:
+                reserva = _Reserva(marca, esperou)
+    except Exception:                                   # noqa: BLE001 - o porteiro não derruba o pedido de ninguém
+        log.debug("porteiro do Fracttal: não consegui dar a vez da foto", exc_info=True)
+        tem_vez = True
+    token = _reserva.set(reserva)
+    try:
+        yield tem_vez
     finally:
         _reserva.reset(token)
 
@@ -513,8 +586,9 @@ def estado() -> dict:
                  for h in sorted(_horas)]
         return {"ligado": _ligado(),
                 "teto_por_minuto": TETO_POR_MINUTO, "teto_fundo_por_minuto": TETO_FUNDO_POR_MINUTO,
-                "espera_clique_max_s": ESPERA_CLIQUE_MAX_S,
+                "teto_fotos_por_minuto": TETO_FOTOS_POR_MINUTO, "espera_clique_max_s": ESPERA_CLIQUE_MAX_S,
                 "ultimo_minuto": {"todos": len(_janela), "fundo": len(_janela_fundo)},
+                "fotos_ultimo_minuto": len(_janela_fotos), "esperando_fotos": _esperando_fotos[0],
                 "esperando": dict(_esperando), "esperas_por_hora": horas}
 
 
@@ -526,5 +600,6 @@ def limpar() -> None:
         _minuto.update(id=None, total=0, chaves={})
         _janela.clear()
         _janela_fundo.clear()
+        _janela_fotos.clear()
         _vez.notify_all()
     zerar_desta_thread()

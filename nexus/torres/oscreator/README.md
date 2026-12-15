@@ -3664,6 +3664,48 @@ quatro fabricantes (três com cara de pessoa).
 de ETM ainda aberta lá, na sessão do Fracttal da pessoa, fechando cada tarefa com a data fim que ela põe
 (`registrar_execucao`) e só então `concluir_os_checado`. Regras no CLAUDE.md da torre Performance, seção "ETMs".
 
+## A conexão com o Fracttal que cai no meio do pedido (14/12/2026)
+
+O caso: numa tarde, o servidor do Nexus passou a ter a conexão com o Fracttal derrubada em ~1 de cada 7 pedidos ("Connection
+aborted", "reset by peer"; o leitor da lista central também falhou assim). Do PC e do App de Campo, o Fracttal respondia
+normal: a queda era só na saída do servidor. A Nova solicitação de dois ativos criou só um, com a mensagem crua do `requests`.
+Conferido no Fracttal: as que falharam não existiam, e não houve duplicada.
+- **A leitura** (`_eh_leitura`) que caiu tenta de novo uma vez, depois de `ESPERA_RECONEXAO_S` (`api._rpc_chamar`).
+- **A gravação não repete sozinha:** a queda pode vir depois de o Fracttal gravar. Ela sobe como `ConexaoCaiu` (filha do
+  `FracttalError`, então quem já tratava o erro segue tratando), e quem grava decide.
+- **A solicitação confere antes de pedir de novo** (`os_solicitacoes._inserir_solicitacao_conferindo`): procura nas 10 mais
+  novas do usuário a do mesmo ativo com a mesma descrição criada há menos de `JANELA_CONFERENCIA_MIN` (30 min). Achou, vale a
+  achada; não achou, pede de novo uma vez; sem como conferir, não pede e diz para conferir no Histórico de solicitações.
+- O tempo esgotado não repete (seriam 45 s duas vezes).
+- Prova: `tests/test_oscreator_conexao_caiu_14_12.py`. Causa da queda daquela tarde: na rede entre o servidor e o Fracttal, não
+  no código (as quedas por dia eram de 0 a 35, em 15 a 30 mil pedidos, no `fato_fracttal_total_hora`).
+
+## A fila das fotos e o link guardado (15/12/2026)
+
+O caso: uma pessoa do PCM esperou 300 s para criar uma OS, e ela falhou. Às 9 h desse dia o Nexus mandou 639 pedidos num
+minuto ao Fracttal (a cota da empresa é 200). Nas horas de dezembro com pico acima da cota, as rotas das fotos foram a maior
+origem em 18 de 29: a lista de anexos do card e o PDF pediam um `companies.s3_object_get` por foto, 8 de uma vez, e o PDF
+pedia de novo os links que a lista acabara de buscar (em 14/12, às 18 h, 1.511 pedidos do PDF e 1.428 da lista). Estourada
+a cota, o Fracttal recusa e fica lento para todos, e a gravação da OS espera.
+- **A fila:** o porteiro do servidor segura os links das fotos em 60 por minuto (`nexus/casca/CLAUDE.md`, "A fila das
+  fotos"). O resto do teto (150) fica para criar e concluir OS, a solicitação e as telas.
+- **O link guardado** (`api.s3_get_url`): o link de cada foto fica 1 h na memória, pelo caminho no S3 (vale 24 h, medido
+  pelo App de Campo). O PDF logo depois da lista e o card aberto de novo não pedem nada. O link que falha ao baixar é
+  esquecido antes de renovar (`api.esquecer_link`, no `_baixar_anexo` e no Abrir/Baixar).
+- **Quem pode ficar sem o link pede dentro de um prazo** (`api.prazo_dos_links(s)`): a lista de anexos em
+  `PRAZO_DOS_LINKS_S` (20 s), o PDF em `PRAZO_FOTOS_S`. A foto sem a vez vai na lista com o link que renova
+  (`os_acoes_web._item`, `&abrir=1`), e no PDF sai como "não veio" (o PDF de novo, minutos depois, já acha os links
+  guardados).
+- **A foto da galeria que veio sem o link:** o `<img loading="lazy">` a pede à rota que renova quando ela aparece na tela.
+  A rota não espera a vez para o `<img>` (`Sec-Fetch-Dest: image`), porque a espera prenderia uma das 16 vagas do OS
+  Creator: sem a vez, responde 429 na hora, e a galeria tenta de novo sozinha, cada vez mais devagar, por uns 4 min
+  (`os_acoes.js`, `FILA_TENTATIVAS`); o visor diz "na fila das fotos do Fracttal". O Abrir e o Baixar do clique esperam a
+  vez pelo envio comum (até 5 s).
+- **O custo:** na OS de coleta com centenas de fotos, a galeria mostra as primeiras na hora e as outras chegam no ritmo da
+  fila (60 por minuto); o "Baixar todos" segue pelo envio comum.
+- **Como provar:** `tests/test_oscreator_fila_das_fotos_15_12.py`; no ar, o Raio-X (aba Uso) do dia seguinte: o pico do
+  Nexus abaixo de 200 por minuto, e as linhas `companies.s3_object_get` das rotas das fotos no `fato_fracttal_hora`.
+
 ## A OS só fecha com o registro de execução (07/12/2026)
 - **O caso** (Levi: "Aconteceram vários casos de OSs que foram finalizadas sem nenhum início e isso fudeu muito o KPI do time
   de PCM. Gostaria que não fosse possível concluir OSs nesse estado, só deixa se tiver um início e fim da tarefa"): em

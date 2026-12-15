@@ -56,7 +56,7 @@ administradores". O esboço da Segurança está feito e espera ele ver (nada no 
 | `nexus/casca/sugestoes.py` + `templates/sugestoes.html` | a aba Sugestões (`/?aba=sugestoes`): o formulário de todos e a lista do administrador, o livro `nexus_sugestoes` e os anexos no disco; seção "Sugestões no Início" abaixo |
 | `nexus/casca/relatos_app.py` | os relatos do App de Campo nas Sugestões recebidas: lê e responde pelo servidor do App (o App é a fonte; nada no banco); seção "Relatos do App de Campo nas Sugestões" abaixo |
 | `nexus/casca/presos.py` | os pedidos presos: o que cada pedido esperava quando o Nexus parou de responder, no log (o cartão do Início saiu em 13/10; seção "Pedidos presos" abaixo) |
-| `nexus/casca/fracttal_conta.py` | o contador de pedidos ao Fracttal (31/10/2026): um gancho no `Session.send` que soma, por hora de Brasília × origem × método, os pedidos, as recusas (406/429), os erros, o pico por minuto e as esperas; e, no mesmo gancho, o porteiro (etapa 5): o Nexus até 150 pedidos por minuto, o fundo até 90; seção "Pedidos ao Fracttal" abaixo |
+| `nexus/casca/fracttal_conta.py` | o contador de pedidos ao Fracttal (31/10/2026): um gancho no `Session.send` que soma, por hora de Brasília × origem × método, os pedidos, as recusas (406/429), os erros, o pico por minuto e as esperas; e, no mesmo gancho, o porteiro (etapa 5): o Nexus até 150 pedidos por minuto, o fundo até 90, as fotos até 60 (15/12/2026); seção "Pedidos ao Fracttal" abaixo |
 | `nexus/casca/banco_conta.py` | o contador de pedidos do Nexus ao banco (02/12/2026; a T.I. viu o tráfego crescer, "como se tivesse pedindo muitas vezes a mesma coisa"): um gancho no `Session.send`, ligado só no `servir.py`, que soma por minuto, na memória e na última hora, quem pede (a rota do pedido ou `fundo:<thread>`, lida do contador do Fracttal sem criar marca), o método e o caminho sem a consulta: pedidos, **repetidos** (o mesmo endereço, consulta e corpo de novo em menos de 60 s), tempo, bytes e erros. Nada vai ao banco nem ao disco; o reinício zera. O Raio-X mostra na aba Pedidos e tarefas ("Pedidos ao banco, última hora": quem mais repete e os mais pedidos). Prova: `tests/test_casca_banco_conta_02_12.py` |
 | `nexus/casca/alocador.py` | a memória que o Nexus solta volta ao sistema (03/12/2026; o Raio-X das 01:39 deu 3.154 MB + 771 MB de swap, dias antes ~900 MB, e as variáveis medidas por dentro somavam ~850 MB): o `servir.py` se reinicia pelo exec com `PYTHONMALLOC=malloc` antes do import pesado (`_alocador_do_sistema`; a volta, sem deploy: `NEXUS_PYMALLOC=1` no serviço), limita a glibc a 2 arenas antes das threads (`limita_arenas`) e o laço do `memoria_nexus` chama `malloc_trim` a cada 10 min (`devolve_memoria`). Só no Linux; os mesmos três ajustes do worker da plataforma. Prova: `tests/test_casca_alocador_03_12.py` |
 | `nexus/casca/minutos_ocupados.py` | os minutos de toda hora que já têm dono no Nexus, num lugar só (31/10/2026, etapa 3 do canto central), e os de uma vez por dia (`DIARIOS`): o laço novo pede o próximo minuto livre (`proximo_livre`); bullet "Os minutos ocupados" na seção do Raio-X abaixo |
@@ -625,6 +625,16 @@ memória, sem mudar quem pede. O resto da internet passa sem contar (`notfractta
   - **Ninguém dorme segurando a trava:** a espera é na `Condition` da trava (`_esperar`), no máximo 1 s por vez
     (`PASSO_DA_ESPERA_S`) e conferindo de novo; o clique que sai acorda o fundo que cedeu a vaga a ele. O relógio de
     parede que volta (o NTP) não prende a janela: o que ficou "no futuro" passa a ser de agora.
+  - **A fila das fotos (15/12/2026): o link pré-assinado das fotos até 60 por minuto** (`TETO_FOTOS_POR_MINUTO`,
+    `METODOS_DE_FOTO` = `companies.s3_object_get`). O caso: uma pessoa do PCM esperou 300 s para criar uma OS, e ela
+    falhou; às 9 h o Nexus tinha mandado 639 pedidos num minuto (a cota é 200), e nas horas de dezembro com pico acima da
+    cota as rotas das fotos (a lista de anexos e o PDF) foram a maior origem em 18 de 29, um link por foto, 8 de uma vez.
+    A foto passa com menos de 60 fotos E menos de 150 no total, e cede a vaga ao clique que espera. Pelo envio comum ela
+    espera no máximo `ESPERA_FOTO_MAX_S` (5 s) e segue, nunca recusada; quem pode ficar sem o link pede a vez antes, com
+    prazo (`vez_da_foto(segundos)`, como a `reservar_vez`): sem a vez no prazo, nada sai. Usam o prazo a lista de anexos
+    (20 s), o PDF (o prazo das fotos dele) e a foto da galeria (0 s: responde 429 e a galeria tenta de novo), pelo
+    `api.prazo_dos_links` do OS Creator, que também guarda o link de cada foto por 1 h (`nexus/torres/oscreator/README.md`,
+    "A fila das fotos"). `estado()` dá `fotos_ultimo_minuto` e `esperando_fotos`.
   - **A conta é deste processo:** o PC não liga o gancho e o App de Campo é outro sistema; a folga de 50 é deles.
   - **As esperas:** o pedido que esperou soma `esperas_qtd` na linha dele, na hora em que SAIU; a coluna vai ao banco no
     fim das duas abas do Fracttal (`nexus/dados/CLAUDE.md`), e o Raio-X a mostra por dia e por hora (seção "Uso do OS

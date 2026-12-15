@@ -27,6 +27,14 @@ def _sem_a_rede_do_fracttal(monkeypatch):
             raise requests.ConnectionError(BLOQUEIO_DO_FRACTTAL, request=request)
         return enviar(self, request, **kwargs)
     monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", send)
+    # a leitura do OS Creator que cai tenta de novo depois de uma pausa (14/12/2026); o bloqueio acima é uma queda, e com a
+    # pausa de verdade a suíte passou dos 55 min: nos testes, a 2ª tentativa sai na hora
+    api = sys.modules.get("api")
+    if api is not None and hasattr(api, "ESPERA_RECONEXAO_S"):
+        monkeypatch.setattr(api, "ESPERA_RECONEXAO_S", 0)
+    # o link de cada foto fica guardado 1 h (15/12/2026): o de um teste não vale no seguinte
+    if api is not None and hasattr(api, "esquecer_links"):
+        api.esquecer_links()
 
 
 @pytest.fixture(autouse=True)

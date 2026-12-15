@@ -214,11 +214,12 @@ def get_os_anexos(id_work_order) -> list:
             # a tarefa de onde veio (06/11/2026): o "x anexos" de cada ativo na página da OS da Engenharia
             out.append({"value": val, "nome": nome, "user": user, "url": url,
                         "is_image": is_image, "is_text": is_text, "desc": desc, "raw": d, "id_tarefa": tid})
-    # imagens que só têm o CAMINHO → busca a URL pré-assinada (em paralelo) p/ a galeria abrir
+    # imagens que só têm o CAMINHO → busca a URL pré-assinada (em paralelo) p/ a galeria abrir. Na fila das fotos, com
+    # prazo (15/12/2026): a que não tiver a vez a tempo vai com o link que renova (`os_acoes_web._item`)
     faltam = [a for a in out if a.get("is_image") and not a.get("url") and a.get("value")] if com_url else []
     if faltam:
         try:
-            with api._ExecutorComContexto(max_workers=8) as ex:
+            with api.prazo_dos_links(api.PRAZO_DOS_LINKS_S), api._ExecutorComContexto(max_workers=8) as ex:
                 for a, u in zip(faltam, ex.map(lambda x: api.s3_get_url(x["value"]), faltam)):
                     if u:
                         a["url"] = u
@@ -295,7 +296,8 @@ def get_os_subtarefa_anexos(id_work_order) -> list:
     arquivos = [a for a in out if not a["is_text"] and a["value"]] if com_url else []   # resolve URL pré-assinada (S3)
     if arquivos:
         try:
-            with api._ExecutorComContexto(max_workers=8) as ex:
+            # na fila das fotos, com prazo (15/12/2026): a que não tiver a vez a tempo vai com o link que renova
+            with api.prazo_dos_links(api.PRAZO_DOS_LINKS_S), api._ExecutorComContexto(max_workers=8) as ex:
                 for a, u in zip(arquivos, ex.map(lambda x: api.s3_get_url(x["value"]), arquivos)):
                     if u:
                         a["url"] = u

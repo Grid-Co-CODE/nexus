@@ -807,7 +807,11 @@
       el.setAttribute('aria-label', st.titulo);
       msg.textContent = 'baixando imagem…'; msg.hidden = false; img.hidden = true;
       img.onload = () => { msg.hidden = true; img.hidden = false; };
-      img.onerror = () => { msg.textContent = '(não consegui baixar a imagem)'; msg.hidden = false; img.hidden = true; };
+      img.onerror = () => {
+        msg.textContent = img.dataset.naFila ? 'na fila das fotos do Fracttal, tentando de novo…' : '(não consegui baixar a imagem)';
+        msg.hidden = false; img.hidden = true;
+      };
+      delete img.dataset.filaTentativas; delete img.dataset.naFila;     // a foto nova começa a contar do zero
       img.src = st.url;
       if (img.complete && img.naturalWidth) { msg.hidden = true; img.hidden = false; }   // já estava em cache
       cap.textContent = st.legenda;
@@ -851,9 +855,26 @@
   }
   // foto que o S3 não entrega (link vencido, arquivo apagado): a miniatura diz isso em vez do ícone partido do navegador.
   // `error` não sobe pela árvore — só a captura no document pega a de uma <img> criada por innerHTML.
+  // A foto que veio sem o link (a fila das fotos do Fracttal, 15/12/2026) carrega pela rota que renova, que responde 429 na
+  // hora quando a vez da foto não chegou: ela tenta de novo sozinha, cada vez mais devagar, por uns 4 minutos, e só então
+  // fica quebrada. A captura roda antes do `onerror` do visor, que lê o `naFila` para dizer que está esperando.
+  const FILA_TENTATIVAS = 12;
   document.addEventListener('error', (e) => {
     const im = e.target;
     if (!im || im.tagName !== 'IMG') return;
+    const src = im.getAttribute('src') || '';
+    const n = Number(im.dataset.filaTentativas || 0);
+    if (src.indexOf('/anexo?') >= 0 && src.indexOf('abrir=1') >= 0 && n < FILA_TENTATIVAS) {
+      im.dataset.filaTentativas = String(n + 1);
+      im.dataset.naFila = '1';
+      const espera = Math.min(4000 * Math.pow(1.4, n), 30000) + Math.random() * 2000;
+      setTimeout(() => {
+        if (!im.isConnected || im.getAttribute('src') !== src) return;      // o visor já foi para outra foto
+        im.src = src.replace(/&fila=\d+$/, '') + '&fila=' + (n + 1);
+      }, espera);
+      return;
+    }
+    delete im.dataset.naFila;
     const caixa = im.closest('.acoes-foto a.img, .visor-mini');
     if (caixa) caixa.classList.add('quebrada');
   }, true);

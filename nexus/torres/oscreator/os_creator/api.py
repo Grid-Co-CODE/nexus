@@ -31,6 +31,7 @@ import threading
 import requests
 from datetime import datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import collections
 import contextlib
 import contextvars
 from dotenv import load_dotenv
@@ -173,7 +174,7 @@ COMPANY_DESC = os.environ.get("FRACTTAL_COMPANY_DESC", "GRID CO. LTDA")
 
 # Os dois erros moram em `fracttal_erro.py` (31/10/2026, etapa 5.3): os módulos que saíram deste arquivo precisam deles e não
 # podem importar o `api` ao carregar. `api.FracttalError` e `api.SessionExpired` são os mesmos objetos de sempre.
-from fracttal_erro import FracttalError, SessionExpired                              # noqa: E402,F401
+from fracttal_erro import ConexaoCaiu, FracttalError, SessionExpired                 # noqa: E402,F401
 
 
 # ── Autenticação ──────────────────────────────────────────────────────────────
@@ -930,12 +931,27 @@ def _rpc_call(method: str, params: dict, timeout: int = 45):
     return _rpc_chamar(method, params, timeout)
 
 
+# A conexão que cai antes da resposta (14/12/2026): numa tarde, ~1 de cada 7 pedidos do servidor ao Fracttal voltou
+# "Connection aborted / reset by peer" (do PC e do App de Campo, o Fracttal respondia normal), e a Nova solicitação de dois
+# ativos criou só um. A LEITURA tenta de novo uma vez, depois desta pausa; a gravação não (repetir às cegas grava duas
+# vezes: quem grava confere antes, como a solicitação), nem o tempo esgotado (seriam 45 s duas vezes).
+ESPERA_RECONEXAO_S = 1.0
+
+
 def _rpc_chamar(method: str, params: dict, timeout: int = 45):
     body = [{"id": str(uuid.uuid4()), "jsonrpc": "2.0", "method": method, "params": params}]
-    try:
-        r = requests.post(RPC_PROXY_URL, headers=_rpc_headers(), json=body, timeout=timeout)
-    except requests.RequestException as e:
-        raise FracttalError(f"Erro de conexão (RPC {method}): {e}")
+    for tentativa in (1, 2):
+        try:
+            r = requests.post(RPC_PROXY_URL, headers=_rpc_headers(), json=body, timeout=timeout)
+            break
+        except requests.ConnectionError as e:
+            if isinstance(e, requests.Timeout):
+                raise FracttalError(f"Erro de conexão (RPC {method}): {e}")
+            if tentativa == 2 or not _eh_leitura(method):
+                raise ConexaoCaiu(f"Erro de conexão (RPC {method}): {e}")
+            time.sleep(ESPERA_RECONEXAO_S)
+        except requests.RequestException as e:
+            raise FracttalError(f"Erro de conexão (RPC {method}): {e}")
     if r.status_code in (401, 403):
         _clear_jwt()
         raise SessionExpired(f"Login recusado (HTTP {r.status_code}) — faça login de novo no app.")
@@ -987,12 +1003,97 @@ def current_user_name():
 _CODE_LOC_TENTOU = [0.0]
 
 
+# O link de cada foto guardado e a fila das fotos (15/12/2026). Uma pessoa do PCM esperou 300 s para criar uma OS, e ela
+# falhou: o Nexus tinha mandado 639 pedidos num minuto ao Fracttal (a cota da empresa é 200), a maior parte dos links das
+# fotos, um `companies.s3_object_get` por foto, pedidos pela lista de anexos do card e de novo pelo PDF logo depois. O
+# porteiro (`nexus/casca/fracttal_conta.py`) põe as fotos numa fila de 60 por minuto, e aqui:
+# - o link pedido fica guardado LINK_GUARDADO_S (1 h) pelo caminho no S3: reabrir o card e o PDF depois da lista não pedem
+#   de novo. O link vale 24 h (medido pelo App de Campo em 11/08/2026), e quem baixa com um link que falhou o esquece antes
+#   de renovar (`esquecer_link`). É o mesmo link para quem pedir: o Fracttal o dá a qualquer conta da empresa pelo caminho,
+#   e o caminho só se sabe pela lista, que pede a conta de quem está logado;
+# - quem pode ficar sem o link (a lista e o PDF) pede dentro de `prazo_dos_links(s)`: sem a vez da foto no prazo, o link
+#   volta None sem ir ao Fracttal (a lista manda a foto com o link que renova; o PDF a dá como "não veio").
+LINK_GUARDADO_S = 3600
+LINKS_GUARDADOS_MAX = 5000              # ~1 h de fotos na fila de 60 por minuto; a mais velha sai primeiro
+PRAZO_DOS_LINKS_S = 20                  # a lista de anexos: quanto ela espera a vez das fotos, ao todo
+_LINKS: "collections.OrderedDict" = collections.OrderedDict()     # caminho no S3 -> (link, quando foi pedido)
+_LINKS_TRAVA = threading.Lock()
+_PRAZO_DOS_LINKS: contextvars.ContextVar = contextvars.ContextVar("os_prazo_dos_links", default=None)
+
+
+@contextlib.contextmanager
+def prazo_dos_links(segundos):
+    """Dentro do bloco (e nas tarefas do `_ExecutorComContexto` aberto nele), o link que não estiver guardado só é pedido
+    se a vez da foto chegar até `segundos` a partir de agora; senão, `s3_get_url` devolve None sem pedir."""
+    token = _PRAZO_DOS_LINKS.set(time.monotonic() + max(0.0, float(segundos)))
+    try:
+        yield
+    finally:
+        _PRAZO_DOS_LINKS.reset(token)
+
+
+def _link_guardado(name):
+    with _LINKS_TRAVA:
+        achado = _LINKS.get(name)
+        if achado is None:
+            return None
+        if time.monotonic() - achado[1] >= LINK_GUARDADO_S:
+            _LINKS.pop(name, None)
+            return None
+        return achado[0]
+
+
+def _guardar_link(name, url):
+    with _LINKS_TRAVA:
+        _LINKS[name] = (url, time.monotonic())
+        _LINKS.move_to_end(name)
+        while len(_LINKS) > LINKS_GUARDADOS_MAX:
+            _LINKS.popitem(last=False)
+
+
+def esquecer_link(name):
+    """O link guardado de `name` falhou ao baixar: o próximo `s3_get_url` pede um novo."""
+    with _LINKS_TRAVA:
+        _LINKS.pop(name, None)
+
+
+def esquecer_links():
+    """Esquece todos os links guardados (os testes)."""
+    with _LINKS_TRAVA:
+        _LINKS.clear()
+
+
+def _vez_da_foto(espera_s):
+    """A vez da foto no porteiro do servidor; fora dele (o PC, os testes sem o gancho), a vez é sempre dada."""
+    try:
+        from nexus.casca import fracttal_conta
+    except ImportError:                                   # o OS Creator fora do Nexus: sem porteiro
+        return contextlib.nullcontext(True)
+    return fracttal_conta.vez_da_foto(espera_s)
+
+
 def s3_get_url(name):
     """URL pré-assinada de DOWNLOAD de um objeto do S3 do Fracttal (companies.s3_object_get). O
-    files_list só devolve o CAMINHO (value=.ot/...), então preciso disso p/ exibir a imagem. Resposta de
-    shape variável → procuro qualquer URL http na resposta. None se falhar."""
+    files_list só devolve o CAMINHO (value=.ot/...), então preciso disso p/ exibir a imagem. None se falhar.
+    O link pedido fica guardado 1 h; dentro de `prazo_dos_links`, sem a vez da foto no prazo, volta None sem pedir."""
     if not name:
         return None
+    guardado = _link_guardado(name)
+    if guardado:
+        return guardado
+    prazo = _PRAZO_DOS_LINKS.get()
+    if prazo is None:
+        url = _s3_pedir_link(name)
+    else:
+        with _vez_da_foto(max(0.0, prazo - time.monotonic())) as tem_vez:
+            url = _s3_pedir_link(name) if tem_vez else None
+    if url:
+        _guardar_link(name, url)
+    return url
+
+
+def _s3_pedir_link(name):
+    """O pedido do link ao Fracttal. Resposta de shape variável → procuro qualquer URL http na resposta. None se falhar."""
     body = [{"id": str(uuid.uuid4()), "jsonrpc": "2.0", "method": "companies.s3_object_get",
              "params": {"name": name}}]
     try:
@@ -1268,6 +1369,7 @@ from os_solicitacoes import (  # noqa: E402,F401
     RPC_REQ_TYPES_1, RPC_REQ_TYPES_2, RPC_REQ_UPDATE, STATUS_SOLICITACAO, _cor_de, _req_row_to_d, _req_status_label,
     _req_type_list, _solicitacao_row, _tarefa_da_solicitacao, _tarefas_das_solicitacoes, aprovar_solicitacao,
     aprovar_solicitacoes_juntas, JUNTAR_MAX, cancelar_solicitacao,
+    _inserir_solicitacao_conferindo, _solicitacao_recem_criada, CAIU_NAO_CRIADA, JANELA_CONFERENCIA_MIN, NAO_CONFERI,
     create_solicitacao, create_solicitacoes_bulk, editar_observacao_solicitacao, get_request_types,
     get_solicitacao_por_os, list_minhas_solicitacoes, mudar_status_solicitacao, status_solicitacao_catalogo)
 from os_criar import (  # noqa: E402,F401

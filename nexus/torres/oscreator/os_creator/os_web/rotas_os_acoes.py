@@ -218,7 +218,18 @@ def api_anexo_baixar(wid):
     if not value:
         return _falha_anexo("Este anexo não tem arquivo no Fracttal.", 404)
     nome = regra.fname(request.args.get("nome") or "") or regra.fname(value) or "anexo"
-    url = api.s3_get_url(value)
+    # a foto da galeria que veio sem o link (a fila das fotos, 15/12/2026): o <img> pede aqui quando ela aparece na tela.
+    # Ele não espera a vez (a espera prenderia uma das 16 vagas do OS Creator, `casca/teto_os.py`): sem a vez agora,
+    # responde 429 na hora (não é erro da tela: a medição de uso conta o 5xx como erro) e a galeria tenta de novo sozinha
+    # (`os_acoes.js`). O Baixar e o Abrir do clique esperam a vez
+    if request.headers.get("Sec-Fetch-Dest") == "image":
+        with api.prazo_dos_links(0):
+            url = api.s3_get_url(value)
+        if not url:
+            return Response("na fila das fotos do Fracttal", status=429, mimetype="text/plain",
+                            headers={"Retry-After": "5", "Cache-Control": "no-store"})
+    else:
+        url = api.s3_get_url(value)
     if not url:
         return _falha_anexo("Não consegui renovar o link deste anexo no Fracttal (reabra os anexos e tente de novo).", 404)
     try:
@@ -226,6 +237,7 @@ def api_anexo_baixar(wid):
     except api.SessionExpired:
         raise
     except api.FracttalError as e:
+        api.esquecer_link(value)                            # o próximo clique pede um link novo
         if "HTTP 404" in str(e) or "HTTP 403" in str(e):
             return _falha_anexo("O arquivo \"%s\" não está mais no Fracttal: abra a OS no Fracttal para conferir." % nome, 404)
         return _falha_anexo("Não consegui baixar o anexo \"%s\" do Fracttal agora: tente de novo em instantes." % nome, 502)
@@ -279,6 +291,7 @@ def _baixar_anexo(item) -> bytes:
         except api.FracttalError:
             if not item.get("value"):
                 raise
+            api.esquecer_link(item.get("value"))       # o link guardado (15/12/2026) que falhou não volta na renovação
     novo = api.s3_get_url(item.get("value")) if item.get("value") else None
     if not novo:
         raise api.FracttalError("o Fracttal não renovou o link")
@@ -417,7 +430,8 @@ def _os_pdf():
             return os_pdf.reduzir_guardada(_baixar_anexo(f["item"]), pasta_fotos)
         except Exception:                                   # noqa: BLE001 — a que não vem sai no PDF dizendo isso
             return None
-    with api._ExecutorComContexto(max_workers=6) as ex:
+    # a foto sem o link pede a vez na fila das fotos (15/12/2026) dentro do prazo do PDF: sem ela, sai como "não veio"
+    with api.prazo_dos_links(PRAZO_FOTOS_S), api._ExecutorComContexto(max_workers=6) as ex:
         fotos = list(ex.map(_foto, m["fotos"]))
     os_pdf.varrer_guardadas(pasta_fotos)
     conta = session.get("conta") or {}

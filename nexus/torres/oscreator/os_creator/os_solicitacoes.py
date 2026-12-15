@@ -12,7 +12,7 @@ módulo termina com `import api`: o `api` o importa no fim do arquivo (a fachada
 import re
 import uuid
 from datetime import datetime, timezone
-from fracttal_erro import FracttalError
+from fracttal_erro import ConexaoCaiu, FracttalError
 import os_juntar
 
 
@@ -80,7 +80,7 @@ def create_solicitacao(asset: dict, descricao: str, id_type_1, id_type=None, id_
         "identifier": "", "id_work_order_task_related": None, "id_related": "",
         "idInternal": uid,
     }
-    res = api._rpc_call(RPC_REQ_INSERT, params)
+    res = api._inserir_solicitacao_conferindo(params, asset, descricao.strip())
     # o servidor pode recusar com success:false (HTTP 200) — sem isso a UI mostrava "criada" à toa
     if isinstance(res, dict) and res.get("success") is False:
         raise FracttalError("O Fracttal recusou a solicitação: "
@@ -92,6 +92,57 @@ def create_solicitacao(asset: dict, descricao: str, id_type_1, id_type=None, id_
         raise FracttalError("A solicitação não retornou número (provavelmente não foi criada). "
                             "Resposta do servidor: " + str(res)[:240])
     return {"id_code": id_code, "raw": res}
+
+
+# A conexão que caiu no meio da gravação (14/12/2026): a Nova solicitação de dois ativos voltou "1 criada, 1 não foi criada:
+# Erro de conexão (RPC requests.requests_insert): ('Connection aborted.', ConnectionResetError(104, ...))", e na 1ª tentativa
+# nenhuma. Conferido no Fracttal, as que falharam não existiam. Mas a queda pode vir DEPOIS de o Fracttal gravar: pedir de novo
+# às cegas duplicaria. Então confere (as do próprio usuário, as mais novas) e só pede de novo se não achar.
+JANELA_CONFERENCIA_MIN = 30          # a mesma solicitação (ativo + descrição) criada há menos que isto é a que caiu
+NAO_CONFERI = ("A conexão com o Fracttal caiu durante a criação e não consegui conferir se ela foi criada: confira no "
+               "Histórico de solicitações antes de pedir de novo.")
+CAIU_NAO_CRIADA = ("A conexão com o Fracttal caiu duas vezes e esta solicitação não foi criada (conferi no Fracttal). "
+                   "Peça de novo só para este ativo.")
+
+
+def _solicitacao_recem_criada(asset: dict, descricao: str):
+    """O id_code da solicitação deste ativo com esta descrição criada nos últimos JANELA_CONFERENCIA_MIN minutos, ou None.
+    As do usuário logado, as 10 mais novas (sem o usuário, as do ativo). Não deu para ler: FracttalError(NAO_CONFERI)."""
+    _idp, id_acc, _nome = api._current_user_info()
+    filtro = ([{"operator": "=", "property": "id_account", "value": id_acc}] if id_acc is not None
+              else [{"operator": "=", "property": "id_item", "value": asset.get("id")}])
+    try:
+        res = api._rpc_call(RPC_REQ_LIST, {"filter": filtro, "sort": [{"property": "id_code", "direction": "desc"}],
+                                           "page": 1, "limit": 10, "start": 0})
+    except FracttalError:
+        raise FracttalError(NAO_CONFERI)
+    data = res.get("data") if isinstance(res, dict) else res
+    corte = datetime.now(timezone.utc).timestamp() - api.JANELA_CONFERENCIA_MIN * 60
+    for r in (data if isinstance(data, list) else []):
+        if not isinstance(r, dict) or str(r.get("id_item")) != str(asset.get("id")):
+            continue
+        if str(r.get("description") or "").strip() != descricao:
+            continue
+        quando = str(r.get("date") or "").strip().replace(" ", "T")[:19]
+        try:
+            criada = datetime.strptime(quando, "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+        except ValueError:
+            continue
+        if criada >= corte and r.get("id_code"):
+            return r.get("id_code")
+    return None
+
+
+def _inserir_solicitacao_conferindo(params: dict, asset: dict, descricao: str):
+    """O `requests_insert`, com a 2ª chance só quando a conexão caiu E a conferência diz que não foi criada."""
+    for _tentativa in (1, 2):
+        try:
+            return api._rpc_call(RPC_REQ_INSERT, params)
+        except ConexaoCaiu:
+            achada = api._solicitacao_recem_criada(asset, descricao)
+            if achada:
+                return {"success": True, "data": {"id_code": achada}, "conferida_apos_queda": True}
+    raise FracttalError(CAIU_NAO_CRIADA)
 
 
 def create_solicitacoes_bulk(assets: list, descricao: str, id_type_1, id_type=None, id_type_2=None,
