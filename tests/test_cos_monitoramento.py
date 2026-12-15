@@ -2,6 +2,8 @@
 
 O kW, a situação e a curva vêm prontos da Ronda COS, pelo Andamento (`GET /api/nexus/geracao` e `/geracao/curvas`); daqui
 são os filtros, a faixa e o desenho da curva (nexus/cos/monitoramento.py). Nada vai à rede, e os dados são fictícios."""
+import gzip
+import json
 import urllib.parse
 
 import pytest
@@ -249,6 +251,61 @@ def test_os_inversores_ao_vivo_pelo_servidor_do_nexus(ligada, logado, monkeypatc
     assert logado.get("/t/cos/monitoramento/ronda-api/registros").status_code == 404
     assert logado.get("/t/cos/monitoramento/ronda-api/scada/curva/../auth").status_code == 404
     assert logado.get("/t/cos/monitoramento/ronda-api/scada/curva/EXA01?dia=ontem").status_code == 400
+
+
+def test_a_leitura_ao_vivo_vai_em_gzip_ao_navegador_feita_uma_vez_por_leitura(ligada, logado, monkeypatch):
+    """15/12/2026, o dono com a janela da Rio do Peixe I parada em "Lendo os inversores na Ronda COS…": a leitura ao
+    vivo tinha 1,78 MB de JSON e ia inteira a cada pedido da tela. Com `Accept-Encoding: gzip` ela vai comprimida, os
+    mesmos dados; sem o cabeçalho, como antes. E a compressão é uma por leitura: dois pedidos na mesma cópia, um gzip."""
+    scada = {"versao": 1, "configurado": True, "canal_calado": False,
+             "cartoes": [{"pid": f"p{i}", "inversores": [{"modbus_id": m, "pac": 100.5} for m in range(20)]} for i in range(40)]}
+    _servir(monkeypatch, {"/api/nexus/geracao/scada": scada})
+    feitos = []
+    comprimir = gzip.compress
+    monkeypatch.setattr(AND.gzip, "compress", lambda dados, **kw: feitos.append(1) or comprimir(dados, **kw))
+    url = "/t/cos/monitoramento/ronda-api/scada/monitoramento?entradas=separadas"
+    r = logado.get(url, headers={"Accept-Encoding": "gzip, deflate, br"})
+    assert r.status_code == 200 and r.headers["Content-Encoding"] == "gzip" and "Accept-Encoding" in r.headers["Vary"]
+    assert r.headers["Cache-Control"] == "private, no-store" and r.mimetype == "application/json"
+    assert json.loads(gzip.decompress(r.data)) == scada
+    sem = logado.get(url)
+    assert "Content-Encoding" not in sem.headers and sem.get_json() == scada
+    assert len(r.data) < len(sem.data) / 4
+    logado.get(url, headers={"Accept-Encoding": "gzip"})
+    assert len(feitos) == 1                       # a mesma leitura, a mesma compressão
+    # q=0 recusa o gzip
+    assert "Content-Encoding" not in logado.get(url, headers={"Accept-Encoding": "gzip;q=0"}).headers
+
+
+def test_o_nexus_pede_gzip_ao_andamento_e_abre_o_que_vem(monkeypatch):
+    """15/12/2026: o urllib não manda `Accept-Encoding` nem abre gzip sozinho. `_pedir` manda e abre; a resposta sem
+    compressão (o Andamento de antes) segue igual."""
+    vistos = []
+
+    class _Resp:
+        def __init__(self, corpo, encoding):
+            self._corpo, self.headers = corpo, ({"Content-Encoding": encoding} if encoding else {})
+
+        def read(self):
+            return self._corpo
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    dados = {"cartoes": [{"pid": "p1"}]}
+    respostas = [_Resp(gzip.compress(json.dumps(dados).encode()), "gzip"), _Resp(json.dumps(dados).encode(), None)]
+
+    def abrir(req, timeout=None):
+        vistos.append(req.get_header("Accept-encoding"))
+        return respostas.pop(0)
+    monkeypatch.setattr(AND.urllib.request, "urlopen", abrir)
+    f = AND.Fonte(url="http://andamento.exemplo:3002", chave="x", clientes=[])
+    assert AND._pedir(f, "/api/nexus/geracao/scada") == dados
+    assert AND._pedir(f, "/api/nexus/geracao/scada") == dados
+    assert vistos == ["gzip", "gzip"]
 
 
 def test_o_historico_das_entradas_e_o_dia_que_passou_pelo_servidor_do_nexus(ligada, logado, monkeypatch):

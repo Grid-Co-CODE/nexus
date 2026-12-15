@@ -772,24 +772,35 @@ def monitoramento_ronda_api(caminho):
     SunOP, e a curva pelo mesmo `scada/curva/SOLAREDGE-<código>`. O resto, 404. Só lê."""
     cfg = current_app.config
     if caminho == "scada/monitoramento":
-        dados, erro = AND.ler_ao_vivo(cfg, "/api/nexus/geracao/scada", AND.TTL_AO_VIVO_S)
+        chave_ao_vivo = "/api/nexus/geracao/scada"
+        dados, erro = AND.ler_ao_vivo(cfg, chave_ao_vivo, AND.TTL_AO_VIVO_S)
     elif caminho == "sunop/monitoramento":
-        dados, erro = AND.ler_ao_vivo(cfg, "/api/nexus/geracao/sunop", AND.TTL_SUNOP_AO_VIVO_S)
+        chave_ao_vivo = "/api/nexus/geracao/sunop"
+        dados, erro = AND.ler_ao_vivo(cfg, chave_ao_vivo, AND.TTL_SUNOP_AO_VIVO_S)
     elif caminho == "solaredge/monitoramento":
-        dados, erro = AND.ler_ao_vivo(cfg, "/api/nexus/geracao/solaredge", AND.TTL_SUNOP_AO_VIVO_S)
+        chave_ao_vivo = "/api/nexus/geracao/solaredge"
+        dados, erro = AND.ler_ao_vivo(cfg, chave_ao_vivo, AND.TTL_SUNOP_AO_VIVO_S)
     elif m := _CURVA_DOS_INVERSORES.fullmatch(caminho):
         dia, passado = _dia_pedido()
         q = urlencode({"ids": m.group(1), **({"dia": dia} if dia else {})})
-        dados, erro = AND.ler_ao_vivo(cfg, f"/api/nexus/geracao/scada-curva?{q}",
+        chave_ao_vivo = f"/api/nexus/geracao/scada-curva?{q}"
+        dados, erro = AND.ler_ao_vivo(cfg, chave_ao_vivo,
                                       AND.TTL_DIA_PASSADO_S if passado else AND.TTL_CURVA_INVERSORES_S)
     elif m := _ENTRADAS_DO_INVERSOR.fullmatch(caminho):
         dia, passado = _dia_pedido()
         q = urlencode({"logger": m.group(1), "modbus": m.group(2), **({"dia": dia} if dia else {})})
-        dados, erro = AND.ler_ao_vivo(cfg, f"/api/nexus/geracao/scada-entradas?{q}",
+        chave_ao_vivo = f"/api/nexus/geracao/scada-entradas?{q}"
+        dados, erro = AND.ler_ao_vivo(cfg, chave_ao_vivo,
                                       AND.TTL_DIA_PASSADO_S if passado else AND.TTL_ENTRADAS_S)
     else:
         abort(404)
-    resp = jsonify(dados) if dados is not None else jsonify(error=erro or "a leitura ao vivo falhou")
+    if dados is not None and request.accept_encodings.quality("gzip") > 0:
+        # Em gzip, feito uma vez por leitura (15/12/2026, `AND.corpo_em_gzip`): a leitura ao vivo tinha 1,78 MB de JSON.
+        resp = current_app.response_class(AND.corpo_em_gzip(cfg, chave_ao_vivo, dados), mimetype="application/json")
+        resp.headers["Content-Encoding"] = "gzip"
+        resp.headers["Vary"] = "Accept-Encoding"
+    else:
+        resp = jsonify(dados) if dados is not None else jsonify(error=erro or "a leitura ao vivo falhou")
     if dados is None:
         resp.status_code = 503
     resp.headers["Cache-Control"] = "private, no-store"
