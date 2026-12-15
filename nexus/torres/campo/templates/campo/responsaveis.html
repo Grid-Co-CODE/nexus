@@ -879,8 +879,10 @@ document.addEventListener('click', function (ev) {
   function completarRonda() {
     var caixa = corpo.querySelector('[data-cr-fotos]');
     if (!caixa) { return; }
-    caixa.innerHTML = '<p class="mudo">Buscando as fotos da OS no Fracttal…</p>';
-    fetch(caixa.getAttribute('data-cr-fotos'), {credentials: 'same-origin'}).then(function (r) {
+    // a ronda sem OS (a da Élis, 15/12/2026) busca as fotos no App, não no Fracttal
+    var url = caixa.getAttribute('data-cr-fotos');
+    caixa.innerHTML = '<p class="mudo">Buscando as fotos ' + (url.indexOf('/rondas/app/') >= 0 ? 'da ronda no App' : 'da OS no Fracttal') + '…</p>';
+    fetch(url, {credentials: 'same-origin'}).then(function (r) {
       if (!r.ok) { throw new Error('HTTP ' + r.status); }
       return r.text();
     }).then(function (html) { caixa.innerHTML = html; }).catch(function (e) {

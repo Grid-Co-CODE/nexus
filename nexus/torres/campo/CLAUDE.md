@@ -483,6 +483,16 @@ de Campo muda no repositório dele; aqui, o Nexus.
     Fracttal" é a mensagem do App para o técnico. Medido em 05/10: 114 de 771 rondas (90 dias) sem OS por isso (os
     cinco técnicos com mais somavam 74). O App tenta 5 vezes, uma por
     minuto, e desiste (`RONDA_OS_FILA_MAX`, `_MAX_H` 24 h): a ronda antiga não ganha OS quando o técnico conecta depois.
+  - **Ronda sem OS por regra do cliente** (15/12/2026, App v424). A equipe que atende a Élis não tem conta no Fracttal
+    da Grid, e o App pedia a conexão para abrir a ronda (a supervisão da equipe: "Só preciso que eles façam as rondas").
+    O Levi liberou a ronda SEM OS para esse cliente, com as informações no banco, compactas, "mas que dê para abrir a
+    foto". O App grava a ronda no livro `rondas_app_campo · OS de ronda` sem OS, com a "Situação da OS" = "Sem OS
+    (regra do cliente)" e o "Ativo da usina no Fracttal". O domínio é `sem_os_cliente` (`dados/dominios.py`). No
+    `visao._rondas_ligadas`, essa ronda é FEITA: `sem_os` falso, `sem_os_cliente` verdadeiro, sem a pendência "sem OS
+    no Fracttal" e fora do indicador "sem OS". O teste olha também o texto do livro, porque o fato do banco gravado
+    antes do domínio novo traz a situação vazia. As listas, a barra lateral e o card da Visão do responsável mostram
+    "sem OS (regra do cliente)" em cinza, com o porquê no `title`. O `motivo_sem_os` devolve o texto como está. A
+    falha de verdade ("Não criada — Conecte sua conta Fracttal") segue sendo pendência.
   - **Usina, Responsável O&M e equipe** (Levi, 13/10/2026: "deve dar para filtrar cliente, usina, responsável
     e equipe!"; desde 03/11/2026 no painel dos Filtros): três listas ao lado da de cliente (`usina=` pelo id do cadastro; `responsavel=` é o Responsável O&M da
     ficha da usina, o mesmo da Central, com "Sem responsável O&M" e `*` = todos; `equipe=` virou lista, no lugar do
@@ -543,6 +553,35 @@ de Campo muda no repositório dele; aqui, o Nexus.
     **Fracttal recusou (429):** o pedaço vem com `data-erro` e o botão "Tentar de novo"; a linha não fica "carregada"
     (fechar e abrir busca de novo) e, aberta, tenta sozinha em 1 minuto (Levi: "atualmente só fica nessa mensagem até
     não sei quando").
+    **Fotos da ronda SEM OS, do App** (15/12/2026, App v424; ver a regra do cliente acima). O livro de rondas traz duas
+    colunas no fim, preenchidas só na linha sem OS:
+    - a "Referência das fotos" (20 hex, opaca; o nome do arquivo no App tem o e-mail, e a API do banco tem leitura
+      aberta, então só a referência vem);
+    - as "Fotos da ronda" (o rótulo de cada foto, na ordem, separados por " | ").
+
+    A visão lê as duas pelo `visao._fotos_do_app` e guarda `fotos_ref`, `fotos_data` (a coluna "Data") e
+    `fotos_rotulos`. O índice é a POSIÇÃO no texto: o rótulo vazio vira "Foto N" e nunca encolhe a lista. Valem para
+    TODA ronda sem OS que traga a referência; a com OS segue pelo Fracttal.
+
+    As rotas são `/t/campo/rondas/app/<ref>/<data>/fotos` (o MESMO `_ronda_fotos.html`, com `app` no lugar de `os_`)
+    e `.../foto/<i>` (`?mini=1`, `?original=1`, `?v=`). Elas só abrem a ronda que as rondas lidas conhecem; a outra dá
+    404, para a rota não virar atalho para pedir qualquer referência ao App.
+
+    O `ronda_fotos.RondaApp(ref, data, rotulos)` entra onde as funções pedem `os_`. A lista sai dos rótulos (nenhum
+    pedido ao App); grupos, miniatura, tela, memória e disco são os da OS (a chave da memória é `app:<ref>:<data>`).
+    Cada foto vem pela rota assinada do App: `GET <origem do App>/api/rondas/foto-nexus?ref&data&i&ts&assinatura`,
+    com K = HMAC-SHA256(NEXUS_PESSOA_HMAC, "nexus:campo:fotos-ronda") e assinatura = HMAC(K, "ref|data|i|ts"),
+    válida por 5 min. A origem é a do NEXUS_APP_RELATOS_URL (ou o padrão do `casca.relatos_app`). O
+    `configurar_app` relê a chave a cada pedido da rota, porque o `preparar` baixa fora do pedido.
+
+    O que acontece em cada caso:
+    - o App devolve 404: a foto dá 404;
+    - o App recusa (401) ou está fora: 502, e a grade pede de novo;
+    - sem a NEXUS_PESSOA_HMAC: o pedaço diz "as fotos ficam no App", sem erro e sem pedido.
+
+    O tipo vem pelo começo do rótulo, como na OS: "Pragas (depois)" cai em pragas, com o nome curto "Pragas, depois".
+    O EPI da Segurança (as luvas) ainda só lê a ronda com OS. Prova: `tests/test_campo_ronda_sem_os_cliente_15_12.py`
+    (os 7 testes falham no main anterior).
   - **As rondas feitas saíram da Central de atenção** (Levi, 05/10: "na parte de atenção quero só o que for pendente"):
     na aba Registros, o filtro de pendência (Sem OS no Fracttal, Evidência incompleta) e a coluna Pendências.
   - **Sujidade e vegetação** (Levi, 05/10: "é importante!"; `nexus/campo/ronda_checklist.py`; **a aba saiu em

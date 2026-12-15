@@ -124,7 +124,7 @@
         <td class="cn-menor">{{ r.vala or '—' }}</td>
         <td>{% if r.sensores_sujos %}<span class="cn-t-alerta">{{ r.sensores_sujos|join(', ') }}</span>{% elif r.lida %}<span class="mudo">limpos</span>{% else %}—{% endif %}</td>
         <td class="cn-pend">{% if r.falhas %}<span class="cn-t-alerta">{{ r.falhas }}</span>{% endif %}{% if r.pendencia and r.pend_obs not in (r.falhas or '') %}{% if r.falhas %}<br>{% endif %}<span class="cn-t-{{ 'alerta' if r.pendencia == 'sem_os' else 'info' }}">{{ r.pend_obs }}</span>{% endif %}{% if r.avulsa and r.comentario %}<span class="mudo">{{ r.comentario }}</span>{% elif not r.falhas and not r.pendencia %}—{% endif %}</td>
-        <td class="m">{% if r.avulsa %}<span class="mudo" title="{{ explicacao_avulsa }}">avulsa</span>{% elif r.validada %}<span class="mudo" title="{{ explicacao_validada }}">—</span>{% elif r.sem_os %}<span class="cn-t-alerta">sem OS</span>{% else %}{{ r.os or '—' }}{% endif %}</td></tr>
+        <td class="m">{% if r.avulsa %}<span class="mudo" title="{{ explicacao_avulsa }}">avulsa</span>{% elif r.validada %}<span class="mudo" title="{{ explicacao_validada }}">—</span>{% elif r.sem_os %}<span class="cn-t-alerta">sem OS</span>{% elif r.sem_os_cliente %}<span class="mudo" title="A equipe deste cliente não tem conta no Fracttal da Grid: a ronda fecha sem OS, por regra, e conta como feita">sem OS (regra do cliente)</span>{% else %}{{ r.os or '—' }}{% endif %}</td></tr>
     {% else %}<tr><td colspan="12" class="mudo">Nenhuma ronda pelo App nos últimos 90 dias.</td></tr>{% endfor %}
     </tbody></table></div>
   {# a barra lateral da ronda e a caixa que amplia a foto: os mesmos da aba Registros (03/11/2026) #}

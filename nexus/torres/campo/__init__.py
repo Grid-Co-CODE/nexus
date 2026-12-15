@@ -1745,6 +1745,49 @@ def ronda_foto(os_, i):
     return Response(corpo, mimetype=mime, headers={"Cache-Control": guarda})
 
 
+def _ronda_do_app(ref, data):
+    """A ronda sem OS com as fotos no App (a da Élis, App v424, 15/12/2026), pela referência e pelo dia. 404 para a que
+    nenhuma ronda lida conhece: a rota não pode virar um atalho para pedir ao App qualquer referência."""
+    r = next((x for x in (visao.rondas().dados or {}).get("todas") or []
+              if x.get("fotos_ref") == ref and x.get("fotos_data") == data), None)
+    if not r:
+        abort(404)
+    from flask import current_app
+    ronda_fotos.configurar_app(current_app.config)      # a chave pode ter mudado; a conta é de microssegundos
+    return ronda_fotos.RondaApp(ref, data, tuple(r["fotos_rotulos"]))
+
+
+@bp.route("/rondas/app/<ref>/<data>/fotos")
+def ronda_fotos_app(ref, data):
+    """As fotos da ronda SEM OS, que ficam no App: o mesmo pedaço e a mesma separação (sujidade, vegetação e as demais
+    por tipo) da OS. O Nexus baixa do App pela rota assinada e entrega; o link não sai para o navegador."""
+    chave = _ronda_do_app(ref, data)
+    if not ronda_fotos.app_ligado():
+        # sem a NEXUS_PESSOA_HMAC não há como assinar o pedido ao App: a ronda diz onde as fotos estão, sem erro
+        return render_template("campo/_ronda_fotos.html", os_=None, app=chave, grupos=[], erro="", total=0,
+                               sem_chave=True)
+    gs = ronda_fotos.grupos(chave)
+    ronda_fotos.preparar(chave, ronda_checklist.em_segundo_plano)       # nos testes, na hora
+    return render_template("campo/_ronda_fotos.html", os_=None, app=chave, grupos=gs, erro="",
+                           total=sum(len(g["fotos"]) for g in gs))
+
+
+@bp.route("/rondas/app/<ref>/<data>/foto/<int:i>")
+def ronda_foto_app(ref, data, i):
+    """Uma foto da ronda sem OS: a miniatura (?mini=1), a de tela ou a original (?original=1), como a da OS."""
+    chave = _ronda_do_app(ref, data)
+    fazer = (ronda_fotos.miniatura if request.args.get("mini")
+             else ronda_fotos.foto if request.args.get("original") else ronda_fotos.tela)
+    try:
+        corpo, mime = fazer(chave, i)
+    except ronda_fotos.SemFoto as e:
+        return Response(str(e), status=404, mimetype="text/plain")
+    except Exception as e:      # noqa: BLE001 — App fora ou recusando: a grade pede de novo
+        return Response(f"App: {type(e).__name__}", status=502, mimetype="text/plain")
+    guarda = "private, max-age=604800, immutable" if request.args.get("v") else "private, max-age=3600"
+    return Response(corpo, mimetype=mime, headers={"Cache-Control": guarda})
+
+
 # ── Zeladoria e Triagem de qualidade: saíram do menu em 09/11/2026 ─────────────────────────────────────────────────
 # A Zeladoria da torre (26/10/2026, a vegetação e a sujidade das rondas semana a semana) tem a página dela na torre
 # Zeladoria: a Criticidade, a vegetação e a sujidade pela última ronda. Quem guardou o endereço (o da tela e o da gaveta de

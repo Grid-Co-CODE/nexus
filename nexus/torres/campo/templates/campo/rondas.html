@@ -199,7 +199,7 @@
           <td data-ordem="{{ {'Não está bom': 0, 'Sem devolutiva': 0, 'Atenção': 1, 'Bom': 2, 'Muito bom': 3}.get(v[1], '') }}"><span class="cn-selo cn-selo--{{ v[0] }}" title="{{ r.falhas }}">{{ v[1] }}</span></td>
           <td class="cn-pend">{% if r.pendencia %}<span class="cn-t-{{ 'alerta' if r.pendencia == 'sem_os' else 'info' }}">{{ r.pend_obs }}</span>{% elif r.avulsa and r.comentario %}<span class="mudo">{{ r.comentario }}</span>{% else %}—{% endif %}</td>
           <td class="m" data-ordem="{{ r.trk_apontados or '' }}">{{ r.trk_respondidos ~ '/' ~ r.trk_apontados if r.trk_apontados else '—' }}</td>
-          <td class="m">{% if r.sem_os %}<span class="cn-t-alerta">sem OS</span>{% else %}{{ r.os or '—' }}{% endif %}</td></tr>
+          <td class="m">{% if r.sem_os %}<span class="cn-t-alerta">sem OS</span>{% elif r.sem_os_cliente %}<span class="mudo" title="A equipe deste cliente não tem conta no Fracttal da Grid: a ronda fecha sem OS, por regra, e conta como feita">sem OS (regra do cliente)</span>{% else %}{{ r.os or '—' }}{% endif %}</td></tr>
       {% else %}<tr><td colspan="11" class="mudo">Nenhuma ronda com esses filtros.</td></tr>{% endfor %}
       </tbody></table></div>
     {% if n_pag > 1 %}<p class="rd-pe-paginas">{{ paginas(n_registros) }}</p>{% endif %}

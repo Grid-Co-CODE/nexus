@@ -27,9 +27,13 @@ def norm(v) -> str:
 # ── Ronda ────────────────────────────────────────────────────────────────────────────────────────────────────────
 ORIGEM_RONDA = ("app_os", "app_sem_os", "avulsa")
 TIPO_RONDA = ("curta", "longa")
-# O texto livre ("Criada — Fracttal barrou por excesso de requisições", 15 variações em 08/10) vira 4 situações; o
+# O texto livre ("Criada — Fracttal barrou por excesso de requisições", 15 variações em 08/10) vira 4 situações (5 desde 15/12/2026); o
 # motivo longo fica fora do fato (é mensagem de erro, e a API do banco tem leitura aberta).
-OS_SITUACAO = ("criada", "em_verificacao", "criada_com_aviso", "nao_criada")
+OS_SITUACAO = ("criada", "em_verificacao", "criada_com_aviso", "nao_criada", "sem_os_cliente")
+# "Sem OS (regra do cliente)" (App v424, 15/12/2026): a equipe que atende a Élis não tem conta no Fracttal da Grid e o
+# App pedia a conexão para abrir a ronda; o Levi liberou a ronda SEM OS para esse cliente. Não é a pendência "OS não
+# criada" (falha do Fracttal ou da conta): é a regra, e a ronda conta como feita.
+SEM_OS_CLIENTE = "sem os (regra do cliente"
 # De onde vieram as respostas do checklist da linha. "app" é o passo 2 (o App manda as respostas no livro de rondas);
 # "carga_unica_texto_os" só existe se o Levi aprovar a carga única das respostas lidas do texto da OS (spec, seção 9).
 CHECKLIST_FONTE = ("app", "carga_unica_sem_os", "avulsa", "carga_unica_texto_os")
@@ -138,7 +142,8 @@ def tipo_ronda(v):
 
 
 def os_situacao(txt):
-    """A "Situação da OS" do App -> o domínio. "Criada" sozinho = criada; "Criada — <aviso>" = criada_com_aviso."""
+    """A "Situação da OS" do App -> o domínio. "Criada" sozinho = criada; "Criada — <aviso>" = criada_com_aviso;
+    "Sem OS (regra do cliente)" = sem_os_cliente (a ronda feita sem OS de propósito, não a falha)."""
     n = norm(txt)
     if not n:
         return None
@@ -150,6 +155,8 @@ def os_situacao(txt):
         return "criada"
     if n.startswith("criada"):
         return "criada_com_aviso"
+    if n.startswith(SEM_OS_CLIENTE):
+        return "sem_os_cliente"
     return None
 
 

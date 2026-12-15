@@ -22,7 +22,7 @@
   <div><dt>Veredito</dt><dd><span class="cn-selo cn-selo--{{ v[0] }}">{{ v[1] }}</span></dd></div>
   {# o número abre o card da OS do OS Creator por cima (03/11/2026: "quero que a OS seja clicável"), como na Visão do
      responsável e no Ranking: pelo número, o clone acha o id (`_ronda_gaveta.html`) #}
-  <div><dt>OS</dt><dd class="m">{% if r.avulsa %}<span class="mudo" title="{{ explicacao_avulsa }}">avulsa</span>{% elif r.sem_os %}<span class="cn-t-alerta">sem OS</span>{% elif r.os %}<button type="button" class="cn-link cr-link-botao rg-os" data-rg-os="{{ r.os }}" title="Abrir o card da OS {{ r.os }}">{{ r.os }}</button>{% else %}—{% endif %}</dd></div>
+  <div><dt>OS</dt><dd class="m">{% if r.avulsa %}<span class="mudo" title="{{ explicacao_avulsa }}">avulsa</span>{% elif r.sem_os %}<span class="cn-t-alerta">sem OS</span>{% elif r.sem_os_cliente %}<span class="mudo" title="A equipe deste cliente não tem conta no Fracttal da Grid: a ronda fecha sem OS, por regra, e conta como feita">sem OS (regra do cliente)</span>{% elif r.os %}<button type="button" class="cn-link cr-link-botao rg-os" data-rg-os="{{ r.os }}" title="Abrir o card da OS {{ r.os }}">{{ r.os }}</button>{% else %}—{% endif %}</dd></div>
   {% if r.trk_apontados %}<div><dt>Trackers</dt><dd>{{ r.trk_respondidos }} de {{ r.trk_apontados }}</dd></div>{% endif %}
 </dl>
 {# o checklist numa linha de quatro (Levi: "Sujidade, Vegetação, Vala de Drenagem, Sensores") #}
@@ -44,6 +44,8 @@
 {% endif %}
 {# as fotos com o resto do espaço (Levi: "focar nas imagens") #}
 {% if r.os and not r.sem_os %}<div class="rg-fotos" data-fotos-url="{{ url_for('torre_campo.ronda_fotos_os', os_=r.os|int) }}"><p class="mudo">Buscando as fotos da OS no Fracttal…</p></div>
+{# a ronda sem OS com as fotos no App (a da Élis, App v424, 15/12/2026): o mesmo lugar, pela rota das fotos do App #}
+{% elif r.fotos_ref %}<div class="rg-fotos" data-fotos-url="{{ url_for('torre_campo.ronda_fotos_app', ref=r.fotos_ref, data=r.fotos_data) }}"><p class="mudo">Buscando as fotos da ronda no App…</p></div>
 {% elif r.avulsa %}<p class="rg-nota mudo">{{ explicacao_avulsa }}</p>
 {% else %}<p class="rg-nota mudo">Ronda sem OS no Fracttal: as fotos ficam só no App.</p>{% endif %}
 {% endif %}

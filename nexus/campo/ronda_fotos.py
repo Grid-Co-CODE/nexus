@@ -10,13 +10,22 @@ subiram); ronda sem OS não tem foto no Fracttal (as fotos dela ficam só no App
 A lista de anexos vem pelo REST (a credencial do OS Creator) com o link do arquivo já assinado; o Nexus baixa e entrega,
 o link não sai para o navegador. Cota: 1 pedido por OS aberta, guardado 20 min; o download da imagem não é pedido à API.
 Nada vai para o banco.
+
+A ronda SEM OS (a da Élis, sem conta no Fracttal da Grid: App v424, 15/12/2026) tem as fotos só no App. O livro de
+rondas traz a "Referência das fotos" (20 hex, opaca) e o rótulo de cada foto na ordem ("Fotos da ronda"); a chave é a
+`RondaApp`, e o resto (grupos, miniatura, tela, memória e disco) é o MESMO caminho da OS. O Nexus baixa cada foto pela
+rota assinada do App (`GET /api/rondas/foto-nexus`, HMAC da NEXUS_PESSOA_HMAC com o rótulo `nexus:campo:fotos-ronda`,
+5 min) e entrega; o link não sai para o navegador. Sem a chave, a ronda mostra que as fotos ficam no App, sem erro.
 """
 import hashlib
+import hmac
 import os
 import threading
 import time
 from collections import OrderedDict
 from pathlib import Path
+from typing import NamedTuple
+from urllib.parse import urlencode, urlsplit
 
 from . import nota_fracttal
 from ..texto import sem_acento as _norm
@@ -63,6 +72,56 @@ _TRAVA = threading.Lock()
 
 class SemFoto(LookupError):
     """O que se pediu não está nos anexos da OS."""
+
+
+class RondaApp(NamedTuple):
+    """A ronda sem OS cujas fotos ficam no App: a referência opaca, o dia (a coluna "Data" do livro) e os rótulos na
+    ordem. Vale onde as funções pedem `os_`; o texto (`str`) é a chave da memória, sem colidir com número de OS."""
+    ref: str
+    data: str
+    rotulos: tuple
+
+    def __str__(self):
+        return f"app:{self.ref}:{self.data}"
+
+
+ROTA_APP = "/api/rondas/foto-nexus"
+ROTULO_APP = b"nexus:campo:fotos-ronda"
+_APP = {"base": "", "k": None}
+
+
+def configurar_app(cfg) -> None:
+    """O endereço do App e a chave das fotos da ronda sem OS, lidos UMA vez da configuração (o `preparar` baixa fora do
+    pedido, sem a configuração do Flask à mão). O endereço é o do App que o Nexus já usa (NEXUS_APP_RELATOS_URL, ou o
+    padrão do `casca.relatos_app`), só a origem; a chave é derivada da NEXUS_PESSOA_HMAC (o App faz a mesma conta). Sem
+    a chave, desligado."""
+    from ..casca import relatos_app as R
+    url = str(cfg.get(R.NOME_URL) or "").strip() or R.URL_PADRAO
+    p = urlsplit(url)
+    segredo = str(cfg.get("NEXUS_PESSOA_HMAC") or "")
+    _APP["base"] = f"{p.scheme}://{p.netloc}" if p.scheme and p.netloc else ""
+    _APP["k"] = hmac.new(segredo.encode("utf-8"), ROTULO_APP, hashlib.sha256).digest() if segredo else None
+
+
+def app_ligado() -> bool:
+    return bool(_APP["base"] and _APP["k"])
+
+
+def endereco_app(ref: str, data: str, i: int, agora: float | None = None) -> str:
+    """A rota assinada do App para a foto `i` da ronda: assinatura = HMAC(K, "ref|data|i|ts"), válida por 5 min."""
+    if not app_ligado():
+        raise SemFoto("o Nexus está sem a chave para buscar as fotos no App")
+    ts = int(time.time() if agora is None else agora)
+    assinatura = hmac.new(_APP["k"], f"{ref}|{data}|{int(i)}|{ts}".encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{_APP['base']}{ROTA_APP}?" + urlencode({"ref": ref, "data": data, "i": int(i), "ts": ts,
+                                                       "assinatura": assinatura})
+
+
+def _anexos_app(r: RondaApp) -> list[dict]:
+    """As fotos da ronda sem OS, pelos rótulos do livro (nenhum pedido ao App para montar a lista). O `valor` é só a
+    chave do arquivo em disco: o endereço assinado é feito a cada download, porque vence em 5 min."""
+    return [{"i": i, "desc": d, "resposta": "", "grupo": _grupo(d), "valor": f"app/{r.ref}/{r.data}/{i}.jpg",
+             "mime": "image/jpeg", "app": (r.ref, r.data, i)} for i, d in enumerate(r.rotulos)]
 
 
 def configurar(pasta) -> None:
@@ -136,7 +195,10 @@ def _grupo(desc) -> str:
 
 
 def anexos(os_, ler=None) -> list[dict]:
-    """As imagens anexadas na OS: [{i, desc, resposta, grupo, valor, mime}], na ordem do Fracttal."""
+    """As imagens anexadas na OS: [{i, desc, resposta, grupo, valor, mime}], na ordem do Fracttal. A ronda sem OS
+    (`RondaApp`): as do App, pelos rótulos do livro."""
+    if isinstance(os_, RondaApp):
+        return _anexos_app(os_)
     chave = str(os_)
     g = _LISTAS.get(chave)
     if g and time.time() - g[0] < LISTA_S:
@@ -169,7 +231,7 @@ def _tipo(desc) -> str:
 CURTO = (("piranometro ghi", "GHI"), ("piranometro ipoa", "IPOA"), ("albedometro", "Albedômetro"),
          ("sujidade da vala", "Vala"), ("entrada da usina", "Portaria"), ("placas de sinalizacao", "Placas"),
          ("as luvas", "Luvas"), ("sala de o&m", "Sala de O&M"), ("dejeto", "Dejeto"), ("modulo trincado", "Trincado"),
-         ("ronda ", "Capa"))
+         ("ronda ", "Capa"), ("pragas (depois)", "Pragas, depois"))     # o rótulo do App na ronda sem OS (v424)
 
 
 def _rotulo(desc) -> str:
@@ -198,6 +260,28 @@ def _baixar(url: str) -> bytes:
     if len(r.content) > FOTO_MAX:
         raise SemFoto("a foto no Fracttal é grande demais")
     return r.content
+
+
+def _baixar_do_app(ref: str, data: str, i: int) -> bytes:
+    """A foto da ronda sem OS, pela rota assinada do App. 404 = o App não tem a foto (SemFoto, a tela mostra o vazio);
+    401 e o resto levantam (a rota da foto responde 502, e a grade pede de novo)."""
+    import requests
+    r = requests.get(endereco_app(ref, data, i), timeout=30, headers={"User-Agent": "Nexus-GridCo/1 (fotos-ronda)"})
+    if r.status_code == 404:
+        raise SemFoto(f"o App não tem a foto {i} desta ronda")
+    r.raise_for_status()
+    if len(r.content) > FOTO_MAX:
+        raise SemFoto("a foto no App é grande demais")
+    return r.content
+
+
+def _mime_dos_bytes(corpo: bytes, padrao: str) -> str:
+    """O App devolve jpeg ou png; a lista não sabe qual antes de baixar."""
+    if corpo[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if corpo[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    return padrao
 
 
 def _guardado(cache: OrderedDict, limite: int, chave, fazer):
@@ -248,9 +332,9 @@ def foto(os_, i: int, ler=None) -> tuple[bytes, str]:
         nome = f"{_id_arquivo(it['valor'])}.{_ext(it['valor']) or 'jpg'}"
         corpo = _do_disco(nome)
         if corpo is None:
-            corpo = _baixar(it["valor"])
+            corpo = _baixar_do_app(*it["app"]) if it.get("app") else _baixar(it["valor"])
             _para_o_disco(nome, corpo)
-        return corpo, it["mime"]
+        return corpo, (_mime_dos_bytes(corpo, it["mime"]) if it.get("app") else it["mime"])
     return _guardado(_FOTOS, FOTOS_EM_MEMORIA, (str(os_), int(i)), fazer)
 
 
@@ -315,19 +399,20 @@ def preparar(os_, em_segundo_plano=None):
     def rodar():
         from concurrent.futures import ThreadPoolExecutor
 
+        # a chave que chegou (o número da OS ou a `RondaApp`), não o texto dela: a ronda sem OS precisa dos rótulos
         def uma(i):
             try:
-                miniatura(chave, i)
+                miniatura(os_, i)
             except Exception:       # noqa: BLE001 — a grade pede de novo a que faltar
                 pass
 
         def ampliada(i):
             try:
-                tela(chave, i)
+                tela(os_, i)
             except Exception:       # noqa: BLE001 — a caixa pede de novo a que faltar
                 pass
         with ThreadPoolExecutor(PARALELO) as ex:
-            ordem = [f["i"] for f in sorted(anexos(chave), key=lambda f: f["grupo"] == "outras")]
+            ordem = [f["i"] for f in sorted(anexos(os_), key=lambda f: f["grupo"] == "outras")]
             list(ex.map(uma, ordem))
             # depois das miniaturas, a de tela de cada uma: ampliar não espera o Fracttal (13/10/2026)
             list(ex.map(ampliada, ordem))

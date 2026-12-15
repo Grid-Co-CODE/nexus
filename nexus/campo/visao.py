@@ -1003,19 +1003,42 @@ def _rondas_ligadas(b: _Base) -> list[dict]:
             out.append({**base, "os": None, **b.onde(uid), "regiao": "",
                         "tecnico": nomes.get(pid) or nome_curto(a.get("nome")), "nota": None, "falhas": "",
                         "trk_apontados": 0, "trk_respondidos": 0, "situacao_os": "", "sem_os": False,
-                        "avulsa": True, "avulsa_id": str(a.get("id") or ""), "avulsa_hmac": a.get("pessoa_hmac"),
+                        "sem_os_cliente": False, "avulsa": True, "avulsa_id": str(a.get("id") or ""),
+                        "avulsa_hmac": a.get("pessoa_hmac"),
                         "comentario": a.get("comentario") or ""})
             continue
         r = cru.get(D._txt(x.get("inicio"))) or {}
         sit = str(r.get("Situação da OS") or "")
+        # a ronda sem OS por regra do cliente (a Élis, App v424, 15/12/2026) é ronda feita, não a pendência "sem OS no
+        # Fracttal": pelo texto do livro também, porque o fato do banco gravado antes do domínio novo a traz vazia
+        cliente = "sem_os_cliente" in (DOM.os_situacao(sit), D._txt(x.get("os_situacao")))
         out.append({**base, "os": D._txt(x.get("os")) or None, **b.onde(uid, r.get("Usina")),
                     "regiao": r.get("Região") or "", "tecnico": nomes.get(pid) or _nome_do_tecnico(r, quem),
                     "nota": D._int(x.get("nota_pts")), "falhas": str(r.get("Falhas") or "").strip(),
                     "trk_apontados": D._int(x.get("trackers_apontados_qtd")) or 0,
                     "trk_respondidos": D._int(x.get("trackers_respondidos_qtd")) or 0, "situacao_os": sit,
-                    "sem_os": origem == "app_sem_os" or D._txt(x.get("os_situacao")) == "nao_criada",
+                    "sem_os": not cliente and (origem == "app_sem_os" or D._txt(x.get("os_situacao")) == "nao_criada"),
+                    # as fotos do App valem para toda ronda SEM OS que traga a referência (a com OS tem as do Fracttal)
+                    "sem_os_cliente": cliente, **({} if D._txt(x.get("os")) else _fotos_do_app(r)),
                     "tecnico_codigo": bool(D._txt(r.get("Técnico (HMAC)")))})
     return out
+
+
+_REF_FOTOS = re.compile(r"^[0-9a-f]{20}$")
+
+
+def _fotos_do_app(r: dict) -> dict:
+    """As fotos da ronda sem OS, que ficam no App (v424, 15/12/2026): a referência opaca (20 hex, sem e-mail nem nome:
+    a API do banco tem leitura aberta), o dia da coluna "Data" (a rota assinada do App pede os dois) e o rótulo de cada
+    foto, na ordem. O Nexus baixa pela rota assinada (`ronda_fotos.RondaApp`); o link não sai para o navegador."""
+    ref = D._txt(r.get("Referência das fotos")).lower()
+    dia = str(r.get("Data") or "")[:10]
+    if not _REF_FOTOS.match(ref) or not _DATA_ISO.match(dia):
+        return {}
+    # o índice da foto na rota é a POSIÇÃO no texto: um rótulo vazio no meio fica (como "Foto N"), nunca encolhe a lista
+    txt = str(r.get("Fotos da ronda") or "").strip()
+    rotulos = tuple(s.strip() or f"Foto {i + 1}" for i, s in enumerate(txt.split("|"))) if txt else ()
+    return {"fotos_ref": ref, "fotos_data": dia, "fotos_rotulos": rotulos} if rotulos else {}
 
 
 # ── Validação por foto (Levi, 08/10/2026) ────────────────────────────────────────────────────────────────────────
@@ -1127,6 +1150,8 @@ def motivo_sem_os(situacao) -> str:
     Medido em 05/10: 114 de 771 rondas sem OS por isso, e o App desiste depois de 5 tentativas (uma por minuto), então a
     ronda antiga não ganha OS quando o técnico conecta depois."""
     s = str(situacao or "")
+    if DOM.os_situacao(s) == "sem_os_cliente":
+        return s        # a regra do cliente (a Élis, 15/12/2026): não é falha, o texto do App já diz
     if "Conecte sua conta Fracttal" in s:
         return "OS não criada: o técnico não tinha conectado a conta Fracttal dele no App"
     if "Sessão Fracttal expirada" in s:

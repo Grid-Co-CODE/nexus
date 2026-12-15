@@ -20,11 +20,14 @@
   <dt>Sensores</dt><dd>{% if r.sensores_sujos %}<span class="cn-t-alerta">sujos: {{ r.sensores_sujos|join(', ') }}</span>{% elif r.lida %}limpos{% else %}—{% endif %}</dd>
   {% if r.revisada %}<dt>Revisada</dt><dd>pela validação por foto de {{ r.revisada.por or '—' }}: sujidade {{ r.revisada.sujidade or '—' }}, vegetação {{ r.revisada.vegetacao or '—' }}</dd>{% endif %}
   {% if r.falhas or r.pend_obs %}<dt>Pendências</dt><dd>{% if r.falhas %}<span class="cn-t-alerta">{{ r.falhas }}</span>{% endif %}{% if r.pend_obs and r.pend_obs not in (r.falhas or '') %}{% if r.falhas %} · {% endif %}{{ r.pend_obs }}{% endif %}</dd>{% endif %}
-  {% if r.os %}<dt>OS</dt><dd>{{ r.os }}</dd>{% endif %}
+  {% if r.os %}<dt>OS</dt><dd>{{ r.os }}</dd>{% elif r.sem_os_cliente %}<dt>OS</dt><dd><span class="mudo" title="A equipe deste cliente não tem conta no Fracttal da Grid: a ronda fecha sem OS, por regra, e conta como feita">sem OS (regra do cliente)</span></dd>{% endif %}
 </dl>
 {% if r.os %}
 <figure class="cr-ronda-amp" hidden><img alt=""><figcaption></figcaption></figure>
 <div class="cr-ronda-fotos" data-cr-fotos="{{ url_for('torre_campo.ronda_fotos_os', os_=r.os|int) }}"><p class="mudo">Buscando as fotos da OS no Fracttal…</p></div>
+{% elif r.fotos_ref %}
+<figure class="cr-ronda-amp" hidden><img alt=""><figcaption></figcaption></figure>
+<div class="cr-ronda-fotos" data-cr-fotos="{{ url_for('torre_campo.ronda_fotos_app', ref=r.fotos_ref, data=r.fotos_data) }}"><p class="mudo">Buscando as fotos da ronda no App…</p></div>
 {% else %}
 <p class="mudo">{{ 'As fotos são as da ronda do App que a validação revisou.' if r.validada else 'Ronda sem OS no Fracttal: as fotos ficam só no App.' }}</p>
 {% endif %}
