@@ -43,6 +43,26 @@ OBRIGATÓRIO (arquivo ou o texto colado), o administrador liga o gestor a uma pe
   e `contratos/fichas_contratos.json` na pasta de dados) é a **carga inicial**, e não muda mais; daí em diante tudo muda
   na própria tela. Cada coisa editável é um ITEM com id fixo tirado da carga: `cliente` (os dados do contrato da
   planilha), `contrato` (cada PDF lido), `regra`, `obrigacao`, `adicional` e `parametros` (as metas da Cadastros).
+- **O cliente com o nome do Registro mestre** (14/12/2026; Levi: "Sempre adapte de acordo com o registro mestre do
+  Nexus [...] adaptar de uma vez por todas"). A carga escrevia 3 dos 15 clientes diferente do cadastro (dois só na
+  caixa, um com uma palavra a mais, que só ligava às usinas por um apelido escrito à mão em
+  `gerencial.chave_cliente`). Agora o nome entra **na porta da carga**: `edicao.carga(controle, fichas, registro)`, com
+  o `registro` = `cadastro.clientes_nomes.Clientes` das linhas de `cadastro_nexus · clientes`
+  (`contratos_tela._registro`, pela cópia de 2 min dos livros). O que não pode mudar:
+  - **o id sai do nome que a carga tinha**, nunca do nome de agora (`_cliente_carga` no item, `nome_da_carga` na
+    visão): o histórico, a prova e os PDFs já gravados continuam no mesmo cliente. Os dois arquivos da carga não são
+    reescritos;
+  - **a mudança acha o cliente pelo id** (`contrato_chave` da linha, `edicao.id_do_cliente`), não pelo nome dentro da
+    cifra, que é o do dia: o histórico, o item incluído e o `gravar` valem com o nome de antes e com o de agora;
+  - **a pasta dos PDFs** (`contratos_pdf._pasta`) é a do nome da carga; o link salvo com o nome de antes abre o mesmo
+    contrato e o endereço se acerta (`contratos.js`, `lerEndereco`);
+  - dois clientes da carga nunca viram o mesmo do Registro (o segundo fica como a carga escreveu); a ficha com outro
+    nome do MESMO cliente entra nele (`juntar_fichas` também compara pelo Registro);
+  - **o Registro fora (banco fora, cadastro vazio) = os nomes da carga**, sem erro e sem perder nada do que foi gravado.
+  O apelido do `chave_cliente` saiu no mesmo dia (medido antes: o PCM, o livro dos prazos de religamento, o dos KPIs, o
+  das paradas e o dos relatórios emitidos escrevem o nome do Registro; só a caixa muda, e a chave já ignora a caixa).
+  **Cliente novo entra primeiro no Registro mestre**; apelido de nome no código não volta. Prova:
+  `tests/test_contratos_clientes_mestre_14_12.py`.
 - **Tirar um cliente dos contratos** (27/11/2026, Levi: "TIRA SAL ENERGIA DOS CONTRATOS!"): só o administrador, em
   Editar dados › "Tirar o cliente dos contratos", com o motivo e a prova (`edicao.gravar`, `retirada` do item `cliente`;
   o contrato e os parâmetros seguem sem retirada). O cliente e tudo dele (os contratos, as regras, as obrigações, os
@@ -108,7 +128,9 @@ em Entregáveis só os lançados abertos na 1ª vez.
   Zeladoria** (as linhas de `zeladoria_contratual` com alerta, lidas na hora pela `zeladoria.leitura`; o mesmo motivo em
   várias usinas vira um ponto). O Radar casa com o contrato pelo nome do cliente sem acento e sem caixa, nunca por
   palpite: o cliente do Radar sem contrato de mesmo nome aparece numa linha em Todos os contratos, para alguém acertar o
-  nome. Radar fora: a aba diz que os dele não vieram, e o resto aparece.
+  nome. Desde 14/12/2026 o Radar escreve o cliente como o Registro mestre (uma volta do servidor acerta as tabelas dele,
+  `nexus/torres/zeladoria/CLAUDE.md`, "O cliente pelo Registro mestre"): até ali 5 clientes vinham com outro nome e
+  caíam nessa linha, com a meta de roçagem e de lavagem da aba Indicadores vazia. Radar fora: a aba diz que os dele não vieram, e o resto aparece.
 - **Resolver** grava o item `resolucao` (o que se decidiu, com motivo e prova, no Histórico); **reabrir** é retirar a
   resolução (motivo e prova também). O item `ponto` é o incluído à mão (Atenção ou Divergência, o texto e o setor). O id
   do ponto leva o dado que o criou (`c:vigencia:<fim>`, `d:<contrato>:<n>`, `p:<contrato>:fim:<data>`, `z:<hash>`):

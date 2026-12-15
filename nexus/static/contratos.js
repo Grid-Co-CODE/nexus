@@ -67,6 +67,11 @@
       var k = decodeURIComponent(r[1] || "");
       for (var i = 0; i < R.contratos.length; i++) if (R.contratos[i].cliente === k) { ct = i; break; }
       aba = r[2];
+      /* o link salvo com o nome que a carga tinha (14/12/2026: o cliente passou a ter o nome do Registro mestre) abre o
+         mesmo contrato, e o endereço se acerta para o nome de agora (a janela da IA lê o cliente do endereço) */
+      if (ct < 0) for (i = 0; i < R.contratos.length; i++) if (R.contratos[i].nome_da_carga === k) {
+        ct = i; history.replaceState(null, "", location.pathname + location.search + rota(i, aba)); break;
+      }
     }
     estado.ct = ct;
     estado.aba = ABAS.some(function (a) { return a[0] === aba; }) ? aba : "regras";

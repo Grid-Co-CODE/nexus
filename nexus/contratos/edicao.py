@@ -166,41 +166,78 @@ def id_cliente(cliente: str) -> str:
     return "c" + _h(K._chave(cliente))
 
 
+def id_do_cliente(clientes: dict, nome: str) -> str:
+    """O id do cliente pelo nome de AGORA, achado no item (`itens["cliente"]`), não refeito pela conta: o id sai do nome
+    que a carga tinha, e o nome de agora é o do Registro mestre (14/12/2026). Sem item com esse nome, o id da conta."""
+    ch = K._chave(nome)
+    return next((cid for cid, c in clientes.items() if ch and K._chave(c.get("_cliente")) == ch), id_cliente(nome))
+
+
 def _sem(t) -> str:
     t = "".join(c for c in unicodedata.normalize("NFKD", str(t or "")) if not unicodedata.combining(c))
     return " ".join(t.lower().split())
 
 
 # ── a carga inicial ──────────────────────────────────────────────────────────────────────────────────────────────────
-def carga(controle: dict | None, fichas_doc: dict | None) -> dict:
+def carga(controle: dict | None, fichas_doc: dict | None, registro=None) -> dict:
     """Os itens de partida (ver o docstring do módulo): {tipo: {id: item}} e o `info` da carga. O item guarda o
-    cliente dele (`_cliente`) e, a regra, o contrato (`contrato_id`); a ordem da carga é a ordem de exibição."""
+    cliente dele (`_cliente`) e, a regra, o contrato (`contrato_id`); a ordem da carga é a ordem de exibição.
+
+    **O cliente leva o nome do Registro mestre** (14/12/2026, Levi: "Sempre adapte de acordo com o registro mestre do
+    Nexus"; `registro` = `cadastro.clientes_nomes.Clientes`). A planilha e as fichas escreviam três clientes de outro
+    jeito, e um só ligava às usinas por uma exceção de nome no código. A troca é só do NOME: **o id continua saindo do
+    nome que a carga tinha** (`_cliente_carga`), para o histórico, a prova e a pasta dos PDFs não ficarem órfãos. Dois
+    clientes da carga não viram o mesmo do Registro (o segundo fica como a carga escreveu); a ficha com outro nome do
+    MESMO cliente entra nele. Sem o Registro (o banco fora, `None`), os nomes ficam os da carga e nada mais muda."""
     st = {t: {} for t in TIPOS_ITEM}
     controle = controle or {}
     nomes = [c["cliente"] for c in controle.get("contratos") or []]
+    de_agora, donos = {}, {}             # {chave do nome na carga: nome de agora} e {chave do nome de agora: id}
+
+    def nome_de(cli) -> str:
+        """O nome de agora de um nome da carga: o do Registro mestre, se ainda não é de outro cliente da carga."""
+        ch = K._chave(cli)
+        if ch not in de_agora:
+            oficial = (registro.oficial(cli) if registro else None) or cli
+            de_agora[ch] = cli if K._chave(oficial) in donos else oficial
+        return de_agora[ch]
+
+    def cliente_novo(cli, item) -> None:
+        nome = nome_de(cli)
+        donos[K._chave(nome)] = id_cliente(cli)
+        st["cliente"][id_cliente(cli)] = {**item, "cliente": nome, "_cliente": nome, "_cliente_carga": cli}
+
     for c in controle.get("contratos") or []:
-        st["cliente"][id_cliente(c["cliente"])] = {**c, "_cliente": c["cliente"]}
+        cliente_novo(c["cliente"], c)
     for i, o in enumerate(controle.get("obrigacoes") or []):
-        st["obrigacao"]["o" + _h(K._chave(o["cliente"]), i, o.get("descricao"))] = {**o, "_cliente": o["cliente"]}
+        st["obrigacao"]["o" + _h(K._chave(o["cliente"]), i, o.get("descricao"))] = {**o, "_cliente": nome_de(o["cliente"])}
     for i, a in enumerate(controle.get("adicionais") or []):
-        st["adicional"]["a" + _h(K._chave(a["cliente"]), i, a.get("servico"))] = {**a, "_cliente": a["cliente"]}
+        st["adicional"]["a" + _h(K._chave(a["cliente"]), i, a.get("servico"))] = {**a, "_cliente": nome_de(a["cliente"])}
     st["parametros"]["p0"] = dict(controle.get("parametros") or {})
     fichas = F.por_cliente((fichas_doc or {}).get("fichas") or [], nomes)
     documentos = {}
     for cli, f in fichas.items():
-        documentos[cli] = {"documentos": f.get("documentos") or [], "observacoes": f.get("observacoes") or []}
-        if id_cliente(cli) not in st["cliente"]:      # ficha de cliente que a planilha não tem: o cliente nasce dela
-            st["cliente"][id_cliente(cli)] = {"cliente": cli, "gestor": "", "recortes": [], "usinas": [], "_cliente": cli}
+        # a ficha é do cliente que já tem esse nome no Registro mestre (a planilha diz um nome e o leitor dos PDFs, outro);
+        # sem ele, o cliente nasce dela
+        oficial = (registro.oficial(cli) if registro else None) or cli
+        if K._chave(cli) not in de_agora and K._chave(oficial) in donos:
+            de_agora[K._chave(cli)] = st["cliente"][donos[K._chave(oficial)]]["_cliente"]
+        nome = nome_de(cli)
+        if K._chave(nome) not in donos:
+            cliente_novo(cli, {"gestor": "", "recortes": [], "usinas": []})
+        documentos[nome] = {"documentos": f.get("documentos") or [], "observacoes": f.get("observacoes") or []}
         for k in f.get("contratos") or []:
             kid = "k" + _h(K._chave(cli), k.get("id") or k.get("arquivo"))
             item = {kk: vv for kk, vv in k.items() if kk != "regras"}
-            st["contrato"][kid] = {**item, "_cliente": cli}
+            st["contrato"][kid] = {**item, "_cliente": nome}
             for i, r in enumerate(k.get("regras") or []):
                 st["regra"]["r" + _h(K._chave(cli), k.get("id") or k.get("arquivo"), i, r.get("categoria"), r.get("nome"))] = \
-                    {**r, "_cliente": cli, "contrato_id": kid}
+                    {**r, "_cliente": nome, "contrato_id": kid}
     info = {"planilha": {k: controle.get(k) for k in ("arquivo", "importado_em", "importado_por")} if controle else None,
             "fichas": {k: (fichas_doc or {}).get(k) for k in ("arquivo", "importado_em", "importado_por", "por_cliente")} if fichas_doc else None,
             "documentos": documentos}
+    if info["fichas"] and isinstance(info["fichas"].get("por_cliente"), dict):
+        info["fichas"]["por_cliente"] = {de_agora.get(K._chave(c), c): v for c, v in info["fichas"]["por_cliente"].items()}
     return {"itens": st, "info": info}
 
 
@@ -270,7 +307,7 @@ def abrir(linhas: list[dict]) -> list[dict]:
         out.append({"edicao_id": str(l.get("edicao_id") or ""), "quando": q,
                     "quando_txt": q.strftime("%d/%m/%Y às %H:%M") if q else "—", "item_tipo": str(l.get("item_tipo") or ""),
                     "item_id": str(l.get("item_id") or ""), "evento": str(l.get("evento") or ""),
-                    "hmac": str(l.get("pessoa_hmac") or ""), **d})
+                    "hmac": str(l.get("pessoa_hmac") or ""), "contrato_chave": str(l.get("contrato_chave") or ""), **d})
     return out
 
 
@@ -285,7 +322,11 @@ def aplicar(base: dict, mudancas: list[dict]) -> dict:
             continue
         marca = {"quem": m.get("quem", {}).get("nome") or "", "quando": m["quando_txt"], "edicao_id": m["edicao_id"]}
         if m["evento"] == "inclusao":
-            item = {"_cliente": m.get("cliente") or "", "_incluido": marca, "_autor": m.get("hmac") or ""}
+            # o cliente pelo ID gravado na linha, com o nome de agora: o nome dentro da cifra é o do dia da mudança, e o
+            # cliente mudou de nome quando passou a seguir o Registro mestre (14/12/2026)
+            dono = st["cliente"].get(m.get("contrato_chave") or "") if tipo != "cliente" else None
+            item = {"_cliente": (dono or {}).get("_cliente") or m.get("cliente") or "", "_incluido": marca,
+                    "_autor": m.get("hmac") or ""}
             for campo, v in (m.get("depois") or {}).items():
                 _poe(item, campo, v)
             st[tipo][iid] = item
@@ -333,6 +374,7 @@ def visao(base: dict, st: dict, hoje: date, pessoas: list[dict], meu_hmac: str |
     for cid, c in vivos["cliente"].items():
         g = gestor_de(c, pessoas)
         clientes.append({**{k: v for k, v in c.items() if not k.startswith("_")}, "cliente": c["_cliente"],
+                         "nome_da_carga": c.get("_cliente_carga") or c["_cliente"],
                          "gestor": g["nome"] or c.get("gestor") or "", "gestor_como": g["como"], "id": cid,
                          "pode_editar": pode_editar(c, pessoas, meu_hmac, admin), "_editado": c.get("_editado") or {},
                          "recortes": c.get("recortes") or [], "usinas": c.get("usinas") or []})
@@ -593,7 +635,7 @@ def gravar(base: dict, item_tipo: str, item_ids, evento: str, cliente: str, valo
                     raise Recusada("Esse item não existe mais: atualize a página")
                 cli = atual.get("_cliente") or ""
             if item_tipo != "parametros":
-                c = st["cliente"].get(id_cliente(cli))
+                c = st["cliente"].get(id_do_cliente(st["cliente"], cli))
                 if not c or c.get("_retirado"):
                     raise Recusada("Cliente não encontrado: atualize a página")
                 if item_tipo == "comentario":
@@ -663,7 +705,8 @@ def gravar(base: dict, item_tipo: str, item_ids, evento: str, cliente: str, valo
                         "lote": lote, "quem": {"nome": nome, "email": email}}
             novas.append({"edicao_id": eid, "registrado_em": agora.strftime("%Y-%m-%dT%H:%M:%SZ"),
                           "data_id": int(agora.astimezone(_BRT).strftime("%Y%m%d")),
-                          "contrato_chave": id_cliente(cli) if cli else "", "item_tipo": item_tipo, "item_id": item_id,
+                          "contrato_chave": id_do_cliente(st["cliente"], cli) if cli else "", "item_tipo": item_tipo,
+                          "item_id": item_id,
                           "evento": evento, "pessoa_hmac": cod,
                           "dados_cifrados": cofre.cifrar(json.dumps(conteudo, ensure_ascii=False, default=str), _ctx(eid))})
         try:
@@ -707,8 +750,11 @@ def historico(base: dict, mudancas: list[dict], cliente: str) -> list[dict]:
     """As mudanças do cliente (a mais nova primeiro), cada uma com o que mudou campo a campo, e no fim a carga inicial."""
     rot = {t: {c[0]: c[1] for c in CAMPOS[t]} for t in CAMPOS}
     out, por_lote = [], {}
+    # pelo ID do cliente, gravado na linha: o nome dentro da cifra é o do dia (o cliente mudou de nome em 14/12/2026,
+    # quando passou a seguir o Registro mestre); a linha sem id (as metas) segue pelo nome
+    cid = id_do_cliente((base.get("itens") or {}).get("cliente") or {}, cliente)
     for m in mudancas:
-        if m.get("cliente") != cliente:
+        if (m["contrato_chave"] != cid) if m.get("contrato_chave") else (m.get("cliente") != cliente):
             continue
         lote = m.get("lote") or m["edicao_id"]
         if lote in por_lote:             # a mesma mudança em vários contratos (a regra igual nos seis): uma entrada
@@ -751,19 +797,24 @@ def historico(base: dict, mudancas: list[dict], cliente: str) -> list[dict]:
 
 
 def juntar_fichas(atual: dict | None, novas: list[dict], clientes: list[str], mudancas: list[dict], quando: str,
-                  quem: str, arquivo: str) -> tuple[dict, list[str], list[str]]:
+                  quem: str, arquivo: str, registro=None) -> tuple[dict, list[str], list[str]]:
     """As fichas novas na carga (18/11/2026 à tarde: mais PDFs depois que a importação saiu da tela). Cliente sem ficha
     entra; cliente com ficha é TROCADO só se ninguém editou um contrato lido ou uma regra dele (a troca muda os ids, e a
     mudança ficaria apontando para nada); senão fica como está e volta em `recusados`. A data de cada cliente fica em
     `por_cliente`, para a história dizer quando os PDFs dele foram lidos. Volta (o documento novo, entraram, recusados)."""
     doc = dict(atual or {"fichas": []})
-    por = {K._chave(f["cliente"]): f for f in doc.get("fichas") or []}
-    nomes = {K._chave(c): c for c in clientes}
-    editados = {K._chave(m.get("cliente")) for m in mudancas if m.get("item_tipo") in ("contrato", "regra")}
+
+    def chave(nome) -> str:
+        """O cliente pelo nome do Registro mestre (`registro`, 14/12/2026): a ficha gravada com o nome da carga, a que
+        chega com outro e a mudança feita com o nome de agora são do mesmo cliente."""
+        return K._chave((registro.oficial(nome) if registro else None) or nome)
+    por = {chave(f["cliente"]): f for f in doc.get("fichas") or []}
+    nomes = {chave(c): c for c in clientes}
+    editados = {chave(m.get("cliente")) for m in mudancas if m.get("item_tipo") in ("contrato", "regra")}
     entraram, recusados = [], []
     por_cliente = dict(doc.get("por_cliente") or {})
     for f in novas:
-        ch = K._chave(f["cliente"])
+        ch = chave(f["cliente"])
         if ch in por and ch in editados:
             recusados.append(f["cliente"])
             continue

@@ -91,9 +91,11 @@ def _base(t) -> str:
 
 
 def chave_cliente(nome) -> str:
-    """O cliente do contrato e o do cadastro escritos do mesmo jeito ("RenoGrid" e "Renogrid"; "E1 Energia" e "E1")."""
-    c = _plano(nome)
-    return {"e1 energia": "e1"}.get(c, c)
+    """O cliente sem acento e sem caixa ("RenoGrid" e "Renogrid"), e mais nada. Até 14/12/2026 havia aqui um apelido
+    escrito à mão para o cliente que o contrato chamava de outro jeito; saiu (Levi: "Sempre adapte de acordo com o
+    registro mestre do Nexus"): a base que diverge leva o nome do Registro mestre na porta dela (a carga dos Contratos,
+    `contratos.edicao.carga`; a volta da Zeladoria), e nenhuma outra fonte medida escrevia o nome antigo."""
+    return _plano(nome)
 
 
 def garantia_de_disponibilidade(ficha: dict | None) -> dict | None:

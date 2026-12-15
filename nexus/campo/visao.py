@@ -496,10 +496,10 @@ CLIENTES_SEM_COBRANCA_RONDA = ("E1",)
 
 
 def _chave_cliente(nome) -> str:
-    """O cliente sem acento, sem caixa e sem o "Energia" do fim: o cadastro escreve "E1", e o contrato e o COS, "E1
-    Energia" (a mesma regra de `comando.gerencial.chave_cliente`)."""
-    c = _norm_nome(nome)
-    return c[:-len(" energia")].strip() if c.endswith(" energia") else c
+    """O cliente sem acento e sem caixa, como o Registro mestre escreve (a mesma regra de
+    `comando.gerencial.chave_cliente`). O corte do "Energia" do fim saiu em 14/12/2026: quem chama passa o nome do
+    cadastro, e o contrato, que escrevia o nome comprido, leva o do Registro mestre na carga."""
+    return _norm_nome(nome)
 
 
 _SEM_COBRANCA = frozenset(_chave_cliente(c) for c in CLIENTES_SEM_COBRANCA_RONDA)

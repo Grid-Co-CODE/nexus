@@ -36,7 +36,15 @@ _DOC = re.compile(r"^[0-9a-f]{10}$")
 
 
 def _pasta(cliente: str) -> Path:
+    """A pasta dos PDFs do cliente, pelo nome que a CARGA tinha (`nome_da_carga`): desde 14/12/2026 o cliente aparece
+    com o nome do Registro mestre, e os PDFs já enviados estão na pasta do nome de antes. Trocar a pasta deixaria o
+    contrato "sem PDF" na tela, com o arquivo no disco."""
     from .contratos_tela import _pasta_contratos
+    try:
+        cliente = next((c.get("nome_da_carga") or cliente for c in _visao().get("contratos") or []
+                        if c.get("cliente") == cliente), cliente)
+    except Exception:            # noqa: BLE001 — sem a visão (o banco fora), a pasta do nome pedido
+        _log.warning("Contratos · PDF: sem a visão dos contratos, a pasta sai do nome pedido")
     nome = "".join(ch if ch.isalnum() else "-" for ch in DC._norm(cliente)).strip("-") or "cliente"
     return _pasta_contratos() / "pdf" / nome
 

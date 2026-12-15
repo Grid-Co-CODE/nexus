@@ -148,9 +148,9 @@ def test_o_nome_sem_o_numero_so_liga_quando_nao_ha_duvida():
 
 def test_o_cliente_do_contrato_e_o_do_cadastro_casam_sem_acento_e_sem_caixa():
     assert G.chave_cliente("RenoGrid") == G.chave_cliente("Renogrid")
-    assert G.chave_cliente("E1 Energia") == G.chave_cliente("E1")
     assert G.chave_cliente("Semp") == G.chave_cliente("SEMP")
-    assert G.chave_cliente("Elis Energia") != G.chave_cliente("E1 Energia")
+    # sem apelido escrito à mão (14/12/2026): o nome que difere do Registro mestre se acerta na base, não aqui
+    assert G.chave_cliente("Solar Alfa Energia") != G.chave_cliente("Solar Alfa")
 
 
 # ── a montagem ───────────────────────────────────────────────────────────────────────────────────────────────────────

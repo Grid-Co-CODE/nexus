@@ -17,7 +17,7 @@
     {% if session.admin %}<a href="{{ url_for('.troca') }}">Ligar a gravação</a>{% endif %}</p>
   {% endif %}
   {% if estado %}
-  <iframe class="porta-moldura" src="{{ url_for('.app_radar', aba=aba) }}" title="{{ tela.nome }} (Zeladoria)"></iframe>
+  <iframe class="porta-moldura" src="{{ url_for('.app_radar', aba=aba, sub=request.args.get('sub')) }}" title="{{ tela.nome }} (Zeladoria)"></iframe>
   {% else %}
   <div class="porta-aviso">
     {% if banco_fora %}

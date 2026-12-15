@@ -30,11 +30,13 @@ from ...auth.origem import de_outro_site as _de_outro_site
 from ...auth import setor_telas
 
 FONTE = "Radar de Fornecedores (cópia do Supabase até a troca)"
-# id da tela no Nexus -> id da aba no app do Radar (o `TABS` do clone)
+# id da tela no Nexus -> id da aba no app do Radar (o `TABS` do clone). Cotações e Serviços (10/12/2026, Levi: "Juntar
+# Rodadas, Aprovação, Histórico de Cotações e Histórico de Serviços") são FAMÍLIAS do clone, com sub-abas: o clone
+# escolhe a aba do Radar pela sub-aba (`FAMILIAS` no radar.html), e o ?sub= do endereço diz qual abre
 ABAS = {
     "visao-geral": "overview", "usinas": "usinas", "fornecedores": "fornecedores", "criticidade": "criticidade",
-    "prioridades": "prioridades", "rodadas": "rodadas", "aprovacao": "aprovacao", "andamento": "andamento",
-    "cotacoes": "cotacoes", "historico": "historico", "farol-contratual": "analiseServicos",
+    "prioridades": "prioridades", "cotacoes": "fam-cotacoes", "servicos": "fam-servicos",
+    "farol-contratual": "analiseServicos",
     "planejamento": "planejamento", "contratos": "contratos", "documentacao": "documentacao",
     "financeiro": "financeiro", "danos": "danos", "lixeira": "lixeira", "usuarios": "usuarios",
 }
@@ -51,11 +53,10 @@ TORRE = Torre(
         Tela("fornecedores", "Fornecedores", "Quem são os fornecedores e as equipes, e com que documentação?", FONTE),
         Tela("criticidade", "Criticidade", "Onde a vegetação e a sujidade estão críticas, pela última ronda?", FONTE),
         Tela("prioridades", "Prioridades", "Que usina e serviço precisam de cotação primeiro?", FONTE),
-        Tela("rodadas", "Rodadas", "Que rodadas de cotação estão abertas?", FONTE),
-        Tela("aprovacao", "Aprovação", "Que cotação espera a decisão do Analista ou do Head?", FONTE),
-        Tela("andamento", "Serviços em Andamento", "Que serviço está em execução, e em que etapa?", FONTE),
-        Tela("cotacoes", "Histórico de Cotações", "Quanto cada fornecedor cotou, e como os valores se comparam?", FONTE),
-        Tela("historico", "Histórico de Serviços", "Que serviços terminaram, e como foram avaliados?", FONTE),
+        Tela("cotacoes", "Cotações", "Que rodada de cotação está aberta, que cotação espera a aprovação do Analista ou a "
+             "escolha do Head, e quanto cada fornecedor cotou?", FONTE),
+        Tela("servicos", "Serviços", "Que serviço de zeladoria está em andamento, o que falta e está atrasado, o que já "
+             "foi feito, e o ranking dos fornecedores?", FONTE),
         Tela("farol-contratual", "Farol Contratual", "Cada usina recebeu a zeladoria que o contrato pede?", FONTE),
         Tela("planejamento", "Planejamento", "O que foi planejado e o que foi feito no cronograma?", FONTE),
         Tela("contratos", "Contratos Anuais", "Como andam os contratos anuais e as OS de cada um?", FONTE),
@@ -142,6 +143,29 @@ for _t in TORRE.telas:
         continue
     bp.add_url_rule(f"/{_t.id}", f"tela_{_t.id.replace('-', '_')}", _tela(_t.id))
 
+# As telas que viraram sub-abas (10/12/2026): o endereço salvo leva à tela nova, na sub-aba dela (308, como as da
+# Performance); a marca que o setor tinha em Base → Acessos vale para a nova (`setor_telas.RENOMEADAS`). A Aprovação vai
+# sem sub-aba: o clone abre a do papel (o Head na dele, o Analista na fila dele). Rota fixa por endereço: o placeholder
+# da torre (`/<tela_id>`) venceria um conversor.
+TELAS_QUE_VIRARAM_SUBABA = {"rodadas": ("cotacoes", "abertas"), "aprovacao": ("cotacoes", None),
+                            "andamento": ("servicos", "andamento"), "historico": ("servicos", "feitos")}
+# as sub-abas que o ?sub= aceita (as mesmas do `FAMILIAS` do clone)
+SUBABAS = {"fam-cotacoes": ("abertas", "analista", "head", "tabela"),
+           "fam-servicos": ("andamento", "feitos", "ranking")}
+# a sub-aba que saiu leva à que ficou no lugar: as Rodadas encerradas foram para Todas as cotações, o histórico
+# (Levi, 11/12/2026); sem isto, o endereço salvo cairia na sub-aba do papel
+SUBABAS_QUE_SAIRAM = {"fechadas": "tabela"}
+
+
+def tela_que_virou_subaba(antiga):
+    tela, sub = TELAS_QUE_VIRARAM_SUBABA[antiga]
+    return redirect(na_raiz(f"/t/zeladoria/{tela}") + (f"?sub={sub}" if sub else ""), code=308)
+
+
+for _antiga in TELAS_QUE_VIRARAM_SUBABA:
+    bp.add_url_rule(f"/{_antiga}", endpoint="virou_subaba_" + _antiga, view_func=tela_que_virou_subaba,
+                    defaults={"antiga": _antiga})
+
 
 def _clone_restaurado() -> tuple:
     """(o clone com cada ficha trocada pelo texto reservado do banco, as fichas que ficaram sem texto). Refaz só quando
@@ -186,6 +210,10 @@ def app_radar():
     aba = request.args.get("aba")
     if aba not in ABAS.values():
         aba = "overview"
+    sub = request.args.get("sub")
+    sub = SUBABAS_QUE_SAIRAM.get(sub, sub)
+    if sub not in SUBABAS.get(aba, ()):
+        sub = None
     cfg = {"api": na_raiz("/t/zeladoria/api"), "somenteLeitura": not _grava(), "sair": na_raiz("/sair")}
     if _grava():
         # a coluna-chave das tabelas que não usam `id`: a ponte compara o que leu com o que o app manda, linha a linha
@@ -200,6 +228,7 @@ def app_radar():
     claro = tema_do_pedido() == "claro"
     tema = "light" if claro else "dark"
     config = (f"<script>window.ZELADORIA = {json.dumps(cfg)}; window.ZELADORIA_ABA = {json.dumps(aba)}; "
+              f"window.ZELADORIA_SUB = {json.dumps(sub)}; "
               f"window.ZELADORIA_TEMA = {json.dumps(tema)};\n"
               "window.addEventListener('storage', function (e) { if (e.key !== 'nexus.tema' || !e.newValue) return; "
               "var h = document.documentElement, c = e.newValue === 'claro'; "

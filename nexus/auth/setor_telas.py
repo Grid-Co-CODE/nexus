@@ -97,7 +97,15 @@ RENOMEADAS = {"performance/relatorio": "relatorios/relatorio",
               "performance/gemeo": "performance/sala-de-controle",
               "performance/noc": "performance/analise-das-usinas",
               "performance/diagnostico": "performance/analise-das-usinas",
-              "performance/disponibilidade": "performance/analise-das-usinas"}
+              "performance/disponibilidade": "performance/analise-das-usinas",
+              # 10/12/2026: na Zeladoria, Rodadas, Aprovação e o Histórico de Cotações viraram a tela Cotações, e os
+              # Serviços em Andamento e o Histórico de Serviços, a tela Serviços, com sub-abas (Levi: "Juntar Rodadas,
+              # Aprovação, Histórico de Cotações e Histórico de Serviços"); o endereço antigo responde 308
+              # (nexus/torres/zeladoria, `tela_que_virou_subaba`). A "zeladoria/cotacoes" ficou com o mesmo id
+              "zeladoria/rodadas": "zeladoria/cotacoes",
+              "zeladoria/aprovacao": "zeladoria/cotacoes",
+              "zeladoria/andamento": "zeladoria/servicos",
+              "zeladoria/historico": "zeladoria/servicos"}
 # A torre que saiu do menu e só guarda os endereços antigos (nexus/torres/contratos: cada um responde um
 # redirecionamento para a tela nova). O portão deixa passar: sem isto, quem não é administrador recebia a recusa no
 # endereço salvo, em vez de chegar à tela nova, que tem o portão dela.

@@ -3,6 +3,7 @@
 Ele entra no repositório público sem o Supabase (sem endereço, sem chave, sem o carregador das CDNs) e sem e-mail de
 gente; os nomes de colega o test_sem_nomes_no_repositorio.py cobre. Os dois marcadores são onde a torre, ao servir,
 põe a configuração e a ponte (nexus/static/zeladoria/ponte.js)."""
+import json
 import re
 import shutil
 import subprocess
@@ -165,13 +166,13 @@ def _funcao(html, nome):
     return html[ini:html.index("\n}\n", ini) + 2]
 
 
-def _rodar_no_node(html, tmp_path, cenario):
+def _rodar_no_node(html, tmp_path, cenario, extras=()):
     if not shutil.which("node"):
         pytest.skip("sem node nesta máquina")
     farol = re.search(r"\nvar FAROL_BLOQUEIA_APROVACAO = [^\n]*", html).group(0)
     funcoes = ("esc", "fmtMoney", "fmtDate", "fornecedorById", "nomeFornecedor", "tipoFornecedor", "groupKeyOf",
                "usinaById", "rotuloUsina", "farolQueTravaEscolha", "onEscolherFornecedor", "onMudarStatusCotacao",
-               "lixeiraItens")
+               "lixeiraItens", "periodoById", "escolhidoDaRodada", "recusaDoAnalista", *extras)
     js = "\n".join([
         "var state, currentUserPapel, toasts = [], salvou = 0;",
         "function hoje(){ return '2026-12-07'; } function whoami(){ return 'teste'; }",
@@ -263,3 +264,634 @@ console.log(JSON.stringify(lixeiraItens()));
     chips = chips[:chips.index("var html")]
     for t in tipos_do_excluir - {"documento"}:
         assert f"['{t}'," in chips, f"o tipo {t} vai para a lixeira mas não tem filtro nela"
+
+
+
+# ── a escolha do Head, de novo (10/12/2026): dois escolhidos na mesma rodada e o Analista mexendo no que já foi
+#    decidido. A rodada fecha sozinha quando o Head escolhe, e a exceção do farol vale para a cotação, não para a empresa
+_DECISAO = ("setAnalistaStatus", "onDesfazerDecisaoHead", "onSalvarExcecaoAprovacao")
+
+
+def test_a_rodada_tem_um_escolhido_so(html, tmp_path):
+    """Com um escolhido na rodada, escolher outro pelo botão da fila (onEscolherFornecedor) deixava dois "Fornecedor
+    Escolhido" no mesmo grupo (a sonda de 10/12/2026). Agora recusa, e o primeiro fica."""
+    saida = _rodar_no_node(html, tmp_path, _COTACOES + r"""
+state = novoEstado(); state.periodos = [{id: 'P1', status: 'Aberto'}, {id: 'P2', status: 'Aberto'}];
+currentUserPapel = 'HEAD';
+onEscolherFornecedor('C1'); var fechou = state.periodos[0].status;
+state.cotacoes[1].statusHead = AGU;                  // o concorrente reaberto à mão, como na sonda
+onEscolherFornecedor('C2');
+var r = {c1: status('C1'), c2: status('C2'), toast: toasts.pop(), fechou: fechou};
+onDesfazerDecisaoHead('C1'); r.reabriu = state.periodos[0].status; r.depois = [status('C1'), status('C2')];
+console.log(JSON.stringify(r));
+""", _DECISAO)
+    import json
+    r = json.loads(saida)
+    assert r["c1"] == "Fornecedor Escolhido" and r["c2"] == "Aguardando Decisão"
+    assert "já é o escolhido" in r["toast"]
+    assert r["fechou"] == "Fechado" and r["reabriu"] == "Aberto"           # a rodada fecha e reabre com a decisão
+    assert r["depois"] == ["Aguardando Decisão", "Aguardando Decisão"]
+
+
+def test_o_analista_nao_mexe_no_que_o_head_decidiu(html, tmp_path):
+    """O Aprovar p/ Head numa rodada já decidida punha mais um concorrente na frente do Head, e o seletor do Analista
+    no Histórico de Cotações tirava a aprovação da cotação escolhida (a sonda de 10/12/2026)."""
+    saida = _rodar_no_node(html, tmp_path, _COTACOES + r"""
+state = novoEstado(); state.periodos = [{id: 'P1', status: 'Aberto'}];
+currentUserPapel = 'HEAD'; onEscolherFornecedor('C1');
+currentUserPapel = 'ANALISTA'; salvou = 0;
+var r = {};
+setAnalistaStatus('C3', APR); r.aprovar = [state.cotacoes[2].statusAnalista, toasts.pop(), salvou];
+var s = seletor('analista', 'C1', 'Reprovado'); onMudarStatusCotacao(s);
+r.seletor = [state.cotacoes[0].statusAnalista, s.value, toasts.pop(), salvou];
+var s3 = seletor('analista', 'C3', APR); onMudarStatusCotacao(s3);
+r.seletor_aprovar = [state.cotacoes[2].statusAnalista, s3.value];
+setAnalistaStatus('C3', 'Reprovado'); r.reprovar_aberta = state.cotacoes[2].statusAnalista;
+console.log(JSON.stringify(r));
+""", _DECISAO)
+    import json
+    r = json.loads(saida)
+    assert r["aprovar"][0] == "Aguardando Análise" and "desfaça a decisão" in r["aprovar"][1] and r["aprovar"][2] == 0
+    assert r["seletor"][:2] == ["Aprovado p/ Head Zeladoria", "Aprovado p/ Head Zeladoria"] and r["seletor"][3] == 0
+    assert "desfaça a decisão" in r["seletor"][2]
+    assert r["seletor_aprovar"] == ["Aguardando Análise", "Aguardando Análise"]
+    assert r["reprovar_aberta"] == "Reprovado"                  # reprovar a que ficou de fora segue livre
+
+
+def test_a_excecao_do_farol_vale_para_a_cotacao(html, tmp_path):
+    """A exceção marcava a empresa (excecaoLiberada) e liberava todas as cotações dela, para sempre. Agora fica no
+    log da cotação escolhida, e a próxima cotação da mesma empresa volta a travar."""
+    saida = _rodar_no_node(html, tmp_path, _COTACOES + r"""
+state = novoEstado(); state.periodos = [];
+state.cotacoes.push(cot('C6', 'F4', APR, AGU, {periodoId: 'P3'}));
+var campos = {'exc-motivo': {value: 'motivo de teste'}};
+var overlay = {getAttribute: function(){ return 'C4'; }, classList: {remove: function(){}}};
+global.document = {getElementById: function(id){ return id === 'overlay-excecao' ? overlay : campos[id]; }};
+currentUserPapel = 'HEAD';
+onSalvarExcecaoAprovacao();
+var f4 = state.fornecedores[3], log = state.log.filter(function(l){ return l.acao === 'liberar-excecao'; })[0];
+var c6 = state.cotacoes.filter(function(c){ return c.id === 'C6'; })[0];
+console.log(JSON.stringify({c4: status('C4'), empresa: !!f4.excecaoLiberada, log: [log.cotacao, log.obs], c6: farolQueTravaEscolha(c6)}));
+""", _DECISAO)
+    import json
+    r = json.loads(saida)
+    assert r["c4"] == "Fornecedor Escolhido" and r["empresa"] is False
+    assert r["log"] == ["C4", "motivo de teste"] and r["c6"] == "Não Liberado"
+
+
+def test_a_subaba_troca_mesmo_quando_muda_a_aba_do_radar(html, tmp_path):
+    """10/12/2026, na cópia de prova: em Serviços, clicar em Feitos voltava para Em andamento (e em Cotações, Fechadas
+    voltava para Analista), porque o clique trocava a sub-aba e não a aba do Radar, e o resolvedor lia isso como um
+    atalho de dentro do clone. Um atalho de verdade (ui.tab = 'financeiro') sai da família."""
+    familias = re.search(r"\nvar FAMILIAS = \{.*?\n\};", html, re.S).group(0)
+    saida = _rodar_no_node(html, tmp_path, familias + r"""
+var ui = {}, r = {}; window = {}; currentUserPapel = 'HEAD';
+function podeVerAba(){ return true; }
+ui = { tab: 'fam-servicos' }; familiaResolver(); r.inicio = [ui.sub, ui.tab];
+familiaIrPara('feitos'); r.feitos = [ui.sub, ui.tab];
+familiaIrPara('ranking'); r.ranking = [ui.sub, ui.tab];
+ui = { tab: 'fam-cotacoes' }; familiaResolver(); r.head = [ui.sub, ui.tab];
+familiaIrPara('tabela'); r.tabela = [ui.sub, ui.tab];
+familiaIrPara('fechadas'); r.saiu = [ui.sub, ui.tab];
+ui = { tab: 'fam-cotacoes' }; window.ZELADORIA_SUB = 'fechadas'; familiaResolver(); r.antiga = [ui.sub, ui.tab]; window = {};
+ui = { tab: 'fam-cotacoes' }; familiaResolver();
+ui.tab = 'financeiro'; familiaResolver(); r.atalho = [ui.familia, ui.tab];
+console.log(JSON.stringify(r));
+""", extras=("familiaSubsVisiveis", "familiaResolver", "familiaIrPara"))
+    r = json.loads(saida)
+    assert r["inicio"] == ["andamento", "andamento"]
+    assert r["feitos"] == ["feitos", "historico"] and r["ranking"] == ["ranking", "historico"]
+    assert r["head"] == ["head", "aprovacao"] and r["tabela"] == ["tabela", "cotacoes"]
+    # 11/12/2026: as Rodadas encerradas foram para Todas as cotações; a sub-aba saiu, e o endereço salvo abre o histórico
+    assert r["saiu"] == ["tabela", "cotacoes"] and r["antiga"] == ["tabela", "cotacoes"]
+    assert [x for x in re.findall(r"\{ id: '(\w+)'", familias)][:4] == ["abertas", "analista", "head", "tabela"]
+    assert r["atalho"] == [None, "financeiro"]
+
+
+# ── as etapas marcadas pelo Nexus (11/12/2026, nexus/zeladoria/etapas_auto.py) ──
+def test_a_etapa_marcada_pelo_nexus_diz_de_onde_veio(html, tmp_path):
+    """Ao lado da data, a origem da etapa que o servidor marcou; a marcada à mão, só a data; com a OS aberta, o fim
+    mostra o último RDO do link."""
+    origem = re.search(r"\nvar ORIGEM_AUTO = [^\n]*", html).group(0)
+    saida = _rodar_no_node(html, tmp_path, origem + r"""
+var c = { dataExecucaoInicio: '2026-12-08', dataExecucaoFim: null, etapas: {
+  execucaoInicio: {previsto: null, auto: 'apr'}, documentosSeguranca: {feito: true, data: '2026-12-08', auto: 'apr'},
+  osVistoriaInterna: {feito: true, data: '2026-12-01', manual: true},
+  agendamento: {feito: true, dataInicio: '2026-12-08', dataFim: '2026-12-15', auto: 'prazo'},
+  execucaoFim: {ultimoRdo: '2026-12-10'} } };
+console.log(JSON.stringify(['execucaoInicio', 'documentosSeguranca', 'osVistoriaInterna', 'agendamento', 'execucaoFim']
+  .map(function(k){ return etapaDataLabel(c, k); })));
+""", extras=("etapaOrigem", "etapaPrevisto", "etapaDataLabel"))
+    assert json.loads(saida) == ["08/12/2026 · pela APR do link", "08/12/2026 · pela APR do link", "01/12/2026",
+                                 "08/12/2026 a 15/12/2026 · pelo prazo do link", "último RDO 10/12/2026"]
+
+
+def test_marcar_ou_desmarcar_pela_tela_vira_manual(html):
+    """A volta do servidor nunca passa por cima do que alguém mexeu: toda gravação de etapa pela tela leva `manual`."""
+    salvar, desmarcar = _funcao(html, "onSalvarEtapa"), _funcao(html, "onDesmarcarEtapa")
+    assert len(re.findall(r"manual: ?true", salvar)) == 5 and len(re.findall(r"manual: ?true", desmarcar)) == 1
+
+
+# ── o Kanban de Em andamento por situação e o resumo do cronograma (11/12/2026) ──
+_SERVICOS_KB = r"""
+function serv(id, ini, fim, extra){
+  var o = Object.assign({id: id, fornecedorId: 'F1', dataExecucaoInicio: ini, dataExecucaoFim: fim, etapas: {}}, extra || {});
+  return { grupo: {usina: 'Usina ' + id, servico: 'ROÇAGEM'}, cotacao: o, faseAtualIdx: 0,
+    fases: [{label: 'Preparação (documentos)', concluidas: 0, total: 1}],
+    etapas: [{key: 'documentosSeguranca', label: 'Documentos de segurança', feito: false},
+             {key: 'execucaoInicio', label: 'Início do serviço', feito: !!ini}, {key: 'execucaoFim', label: 'Fim do serviço', feito: !!fim}] };
+}
+state = { fornecedores: [{id: 'F1', empresa: 'Empresa Um'}] };
+var lista = [serv('A', null, null, {dataPrevista: '2026-12-20'}), serv('B', null, null, {dataPrevista: '2026-12-01'}),
+  serv('C', '2026-12-02', null), serv('D', '2026-11-20', '2026-11-30'), serv('E', null, null)];
+"""
+
+
+def test_o_kanban_de_em_andamento_e_por_situacao(html, tmp_path):
+    """Levi, 11/12/2026: "muito pequeno... não entendi muito bem esse Kanban". As colunas eram as quatro fases, e os 132
+    serviços caíam todos em "Preparação" (a fase atual é a 1ª com etapa aberta, e o Contrato com o jurídico quase nunca
+    se marca). Agora a coluna é onde o serviço está: a começar, em execução, executado e falta fechar; o atrasado
+    primeiro; a letra pela classe (nada de tamanho fixo, que o zoom de 75% encolhia para 7 px)."""
+    situacoes = re.search(r"\nvar KANBAN_SITUACOES = \[.*?\n\];", html, re.S).group(0)
+    saida = _rodar_no_node(html, tmp_path, situacoes + _SERVICOS_KB + r"""
+var h = renderAndamentoKanban(lista);
+console.log(JSON.stringify({ sit: lista.map(andamentoSituacao), html: h }));
+""", extras=("zelFrase", "zelPlural", "etapaPrevisto", "andamentoPrevisto", "andamentoFaltas", "faseCurta",
+             "andamentoEstado", "andamentoAtrasoHtml", "andamentoSituacao", "andamentoChave", "andamentoQuem",
+             "andamentoKanbanCardHtml", "renderAndamentoKanban"))
+    r = json.loads(saida)
+    assert r["sit"] == ["comecar", "comecar", "execucao", "fechar", "comecar"]
+    colunas = dict(re.findall(r'data-kanban-coluna="(\w+)"(.*?)(?=data-kanban-coluna="|$)', r["html"], re.S))
+    assert list(colunas) == ["comecar", "execucao", "fechar"]
+    assert re.findall(r'data-kb-ir="cot:(\w)"', colunas["comecar"]) == ["B", "A", "E"]     # o atrasado, a data, o sem data
+    assert re.findall(r'data-kb-ir="cot:(\w)"', colunas["execucao"]) == ["C"]
+    assert re.findall(r'data-kb-ir="cot:(\w)"', colunas["fechar"]) == ["D"]
+    assert "Devia ter começado em 01/12" in colunas["comecar"] and "Executado em 30/11" in colunas["fechar"]
+    assert "font-size" not in r["html"] and "Usina B" in r["html"] and "Roçagem" in r["html"]
+
+
+_ITENS_TL = r"""
+var TL_COR = {'ROÇAGEM': [46, 158, 82]};
+var TL_STATUS_LABEL = {feito: 'Finalizado', execucao: 'Em andamento', confirmado: 'Planejado'};
+function item(n, extra){ return Object.assign({chave: 'os:' + n, usinaNome: 'Usina ' + n, servico: 'ROÇAGEM', inicio: '2026-10-24',
+  fim: '2026-11-25', planIni: '2026-10-24', planFim: '2026-11-25', fonte: 'os', fonteLabel: 'Empresa Um', status: 'feito'}, extra || {}); }
+var itens = [item(1, {realIni: '2026-10-22', realFim: '2026-11-25'}),
+  item(2, {realIni: '2026-11-13', status: 'execucao', atrasado: true}),
+  item(3, {partes: [['2026-12-01', '2026-12-03'], ['2026-12-08', '2026-12-10']], status: 'confirmado', emergencial: true})];
+for (var n = 4; n <= 10; n++) itens.push(item(n));
+"""
+
+
+def test_o_resumo_do_cronograma_com_uma_letra_so(html, tmp_path):
+    """Levi, 11/12/2026: "o jeito que tá cabendo tá meio quebrado, tem uma fonte que tá menor que a outra". A tabela
+    vinha em duas metades que não cabiam (rolava de lado dentro de cada uma), as datas na fonte mono e a situação num
+    tamanho fixo menor. Agora uma tabela só enquanto duas não cabem, o período numa linha ("24/10 a 25/11"), o real em
+    aberto como "desde", e nenhum tamanho de letra escrito na linha."""
+    saida = _rodar_no_node(html, tmp_path, _ITENS_TL + r"""
+var ui = {familia: 'fam-servicos'}; window = {innerWidth: 1227};
+var uma = resumoLinhaDoTempoHtml(itens, 'andamento', false);
+window = {innerWidth: 1900};
+var duas = resumoLinhaDoTempoHtml(itens, 'andamento', false);
+console.log(JSON.stringify({ uma: uma, tabelasLarga: duas.split('<table').length - 1 }));
+""", extras=("zelPlural", "nomeServicoCurto", "resumoLinhaDoTempoHtml"))
+    r = json.loads(saida)
+    h = r["uma"]
+    assert h.count("<table") == 1 and r["tabelasLarga"] == 2
+    assert "font-size" not in h and 'class="mono"' not in h
+    assert "24/10 a 25/11" in h and "22/10 a 25/11" in h and "desde 13/11" in h
+    assert h.count('class="tl-res-per"') >= 2 and "01/12 a 03/12" in h and "08/12 a 10/12" in h
+    assert h.count("tl-res-atraso") == 1 and "emergencial" in h and "Em andamento" in h
+    assert h.count('data-tl-resumo-item="') == 10
+
+
+# ── Esperando a escolha do Head: a barra que compara e o total ao lado (11/12/2026) ──
+_OFERTAS_HEAD = r"""
+var ui = { headAbertas: {'t:Usina A': true}, aprovSel: {} };
+function avatar(){ return ''; } function farolPill(){ return ''; } function critEtiquetasHtml(){ return ''; }
+function dataRefCotacao(){ return null; } function menuMaisHtml(){ return ''; } function itemMais(){ return ''; }
+function historicoDe(c){ return c.hist || []; }
+function of(id, forn, servico, per, ticket, valor, extra){ return Object.assign({id: id, fornecedorId: forn, usina: 'Usina A',
+  servico: servico, periodoId: per, ticket: ticket, valor: valor, excluido: false}, extra || {}); }
+state = { fornecedores: [{id: 'F1', empresa: 'Empresa Um'}, {id: 'F2', empresa: 'Empresa Dois'}, {id: 'F3', empresa: 'Empresa Tres'}],
+  periodos: [{id: 'P1', dataInicio: '2026-11-24', dataFim: '2026-12-04'}, {id: 'P2', dataInicio: '2026-11-24', dataFim: '2026-12-04'}] };
+currentUserPapel = 'HEAD';
+var itens = [of('C1', 'F1', 'ROÇAGEM', 'P1', 3500, 11200), of('C2', 'F2', 'ROÇAGEM', 'P1', 2100, 6720, {hist: [1, 2]}),
+  of('C3', 'F3', 'ROÇAGEM', 'P1', 4200, 13440), of('C4', 'F1', 'LIMPEZA DE MÓDULOS', 'P2', 2, 8000),
+  of('C5', 'F2', 'LIMPEZA DE MÓDULOS', 'P2', 1.5, 6000), of('C6', 'F3', 'PODA QUÍMICA', null, 900, 2700)];
+"""
+
+
+def test_a_escolha_do_head_tem_a_barra_e_o_total_ao_lado(html, tmp_path):
+    """Levi, 11/12/2026: "dá para colocar aquelas barras que tinha na primeira versão, comparando os valores, e aí teria a
+    barra, os valores, o total do lado dos valores, e aí eu não queria o total de baixo dos valores". Cada disputa da
+    usina é uma lista do mais barato ao mais caro: quem, a barra (o valor sobre o mais caro da disputa), o valor por
+    hectare ou por módulo e o total, na mesma linha."""
+    saida = _rodar_no_node(html, tmp_path, _OFERTAS_HEAD + r"""
+console.log(JSON.stringify(headUsinaHtml({chave: 't:Usina A', nome: 'Usina A', rotulo: 'Usina A', itens: itens})));
+""", extras=("grupos", "zelPlural", "zelFrase", "nomeServicoCurto", "fmtTicket", "sufixoTicket", "ehServicoPorModulo",
+             "aprovCheckboxHtml", "headUsinaAberta", "headUsinaHtml", "headDisputaHtml", "headOfertaHtml"))
+    h = json.loads(saida)
+    disputas = re.findall(r'data-head-disputa="[^"]*"(.*?)(?=data-head-disputa="|$)', h, re.S)
+    assert len(disputas) == 3 and "zel-valor" not in h and "zel-matriz" not in h and "font-size" not in h
+    limpeza, poda, rocagem = disputas                       # a ordem do `grupos`: pelo nome do serviço
+    assert "24/11 a 04/12" in rocagem and "3 ofertas" in rocagem and "avulsa" in poda and "1 oferta" in poda
+
+    def ofertas(trecho):
+        return re.findall(r'<div class="zel-oferta( zel-oferta--barata)?" data-head-oferta="(\w+)">(.*?)(?=<div class="zel-oferta|$)',
+                          trecho, re.S)
+    r = ofertas(rocagem)
+    assert [(bool(barata), cid) for barata, cid, _ in r] == [(True, "C2"), (False, "C1"), (False, "C3")]
+    assert [re.search(r'zel-barra-cheia" style="width:([\d.]+)%', corpo).group(1) for _, _, corpo in r] == ["50.0", "83.3", "100.0"]
+    for (_, cid, corpo), valor, total in zip(r, ("R$ 2.100,00/ha", "R$ 3.500,00/ha", "R$ 4.200,00/ha"),
+                                             ("R$ 6.720,00", "R$ 11.200,00", "R$ 13.440,00")):
+        assert re.search(r'class="zel-oferta-valor">[^<]*(<small[^>]*>[^<]*</small>)?\s*' + re.escape(valor) + "<", corpo), cid
+        assert f'class="zel-oferta-total">{total}<' in corpo and " total" not in corpo, cid
+        assert corpo.index("zel-barra") < corpo.index("zel-oferta-valor") < corpo.index("zel-oferta-total") < corpo.index("data-escolher")
+    assert 'title="Valor ajustado 1x"' in r[0][2] and "ajustado" not in r[1][2]
+    assert "O mais barato desta disputa" in r[0][2] and "67% acima do mais barato" in r[1][2] and "100% acima" in r[2][2]
+    assert "R$ 1,50/módulo" in limpeza and "R$ 2,00/módulo" in limpeza and limpeza.index("C5") < limpeza.index("C4")
+    (barata, _, corpo), = ofertas(poda)                      # sozinha na disputa: sem "mais barato", a barra não compara
+    assert not barata and "Oferta única nesta disputa" in corpo and "zel-barra-cheia" in corpo
+
+
+_HISTORICO = r"""
+var ui = { cotChip: 'todas', cotBusca: '', rodadaExpandida: null, cotExpandida: null };
+function avatar(){ return ''; } function farolPill(){ return ''; } function critEtiquetasHtml(){ return ''; }
+function danosBadgeHtml(){ return ''; } function extraBadgeAprovacaoHtml(){ return ''; }
+function menuMaisHtml(itens){ return '<menu>' + itens.filter(Boolean).join('') + '</menu>'; }
+function itemMais(rotulo, atributo, valor){ return '<i ' + atributo + '="' + valor + '">' + rotulo + '</i>'; }
+function historicoDe(c){ return c.hist || []; }
+function cotObsDetalheHtml(c){ return '<obs>' + c.id + '</obs>'; }
+var APR = 'Aprovado p/ Head Zeladoria', AGU = 'Aguardando Decisão';
+function cot(id, forn, usina, servico, per, valor, area, data, analista, head, extra){ return Object.assign({id: id, fornecedorId: forn,
+  usina: usina, servico: servico, periodoId: per, valor: valor, area: area, data: data, statusAnalista: analista, statusHead: head,
+  excluido: false}, extra || {}); }
+state = { fornecedores: [{id: 'F1', empresa: 'Empresa Um'}, {id: 'F2', empresa: 'Empresa Dois'}, {id: 'F3', empresa: 'Empresa Tres'}],
+  periodos: [
+    {id: 'P1', usina: 'Usina A', servico: 'ROÇAGEM', dataInicio: '2026-11-01', dataFim: '2026-11-10', status: 'Fechado', obs: 'pedido do cliente'},
+    {id: 'P2', usina: 'Usina B', servico: 'LIMPEZA DE MÓDULOS', dataInicio: '2026-11-20', dataFim: '2026-11-30', status: 'Aberto'},
+    {id: 'P3', usina: 'Usina C', servico: 'ROÇAGEM', dataInicio: '2026-10-01', dataFim: '2026-10-05', status: 'Aberto'},
+    {id: 'P4', usina: 'Usina D', servico: 'PODA QUÍMICA', dataInicio: '2026-12-01', dataFim: '2026-12-20', status: 'Aberto'},
+    {id: 'P9', usina: 'Usina Z', servico: 'ROÇAGEM', dataInicio: '2026-12-02', dataFim: '2026-12-09', status: 'Aberto', excluido: true}],
+  cotacoes: [
+    cot('C2', 'F2', 'Usina A', 'ROÇAGEM', 'P1', 1500, 2, '2026-11-03', APR, 'Não Escolhido', {obs: 'observação de teste'}),
+    cot('C1', 'F1', 'Usina A', 'ROÇAGEM', 'P1', 1000, 2, '2026-11-02', APR, 'Fornecedor Escolhido', {hist: [1, 2]}),
+    cot('C3', 'F1', 'Usina B', 'LIMPEZA DE MÓDULOS', 'P2', 8000, 4000, '2026-11-21', APR, AGU),
+    cot('C4', 'F3', 'Usina D', 'PODA QUÍMICA', 'P4', 900, 3, '2026-12-02', 'Aguardando Análise', AGU),
+    cot('C5', 'F2', 'Usina E', 'ROÇAGEM', null, 700, 2, '2026-09-15', 'Reprovado', AGU),
+    cot('C6', 'F3', 'Usina A', 'ROÇAGEM', 'P1', 5000, 2, '2026-11-04', APR, 'Não Escolhido', {excluido: true})] };
+currentUserPapel = 'HEAD';
+function linhas(h){ return (h.match(/data-rodada-toggle="[^"]*"/g) || []).map(function(x){ return x.slice(20, -1); }); }
+"""
+_EXTRAS_HISTORICO = ("ticket", "cotacoesComRank", "grupos", "periodosAtivos", "periodoStatusEfetivo", "zelPlural", "zelFrase",
+                     "zelDiasAte", "fmtTicket", "sufixoTicket", "ehServicoPorModulo", "rodadaCabecalhoHtml",
+                     "rodadaSituacaoTipo", "rodadaSituacaoHtml", "histDisputas", "histDisputaLinhaHtml", "histDetalheHtml",
+                     "histOfertaHtml", "histDecisaoHtml", "renderCotacoes")
+
+
+def test_todas_as_cotacoes_e_o_historico_das_disputas_em_linha(html, tmp_path):
+    """Levi, 11/12/2026: "essa parte de rodadas encerradas deveria ir para a parte de todas as cotações. E aí vai ter todo
+    esse histórico, do que foi escolhido, do que teve prazo encerrado, do que foi aprovado. De forma mais clara. Eu gosto
+    mais do estilo em linha mesmo... eu tô achando a linha muito grossa para um histórico". Uma linha por disputa (a
+    rodada, com ou sem cotação, e a cotação avulsa), da mais nova à mais antiga, com o resultado em palavras; os filtros
+    do alto são os resultados, e nenhuma célula tem segunda linha."""
+    saida = _rodar_no_node(html, tmp_path, _HISTORICO + r"""
+var r = {};
+r.todas = renderCotacoes();
+ui.cotChip = 'sem'; r.sem = linhas(renderCotacoes());
+ui.cotChip = 'espera'; r.espera = linhas(renderCotacoes());
+ui.cotChip = 'maisbaratas'; r.chipAntigo = linhas(renderCotacoes()).length;
+ui.cotChip = 'todas'; ui.cotBusca = 'empresa DOIS'; r.busca = linhas(renderCotacoes());
+ui.cotBusca = 'usina b'; r.buscaUsina = linhas(renderCotacoes());
+ui.cotBusca = 'nada disso'; r.vazio = renderCotacoes();
+console.log(JSON.stringify(r));
+""", extras=_EXTRAS_HISTORICO)
+    r = json.loads(saida)
+    h = r["todas"]
+    assert re.findall(r'data-rodada-toggle="([^"]*)"', h) == ["per:P4", "per:P2", "per:P1", "per:P3", "av:Usina E||ROÇAGEM"]
+    assert "<table" not in h and "zel-sub-cel" not in h and "zel-tabela" not in h and "font-size" not in h
+    assert "data-cot-view" not in h and "Comparativo" not in h          # a linha aberta é o comparativo
+    linha = dict(re.findall(r'data-rodada-toggle="([^"]*)"(.*?)</button>', h, re.S))
+    assert "fecha em 13 dias" in linha["per:P4"] and "Esperando a escolha do Head" in linha["per:P2"]
+    assert "Escolhido: Empresa Um" in linha["per:P1"] and "Prazo vencido, sem escolha" in linha["per:P3"]
+    assert "Sem escolha" in linha["av:Usina E||ROÇAGEM"] and "avulsa" in linha["av:Usina E||ROÇAGEM"]
+    assert "Limpeza de módulos" in linha["per:P2"] and "20/11 a 30/11/2026" in linha["per:P2"]
+    # o valor: o do escolhido (em verde, como o nome dele), ou o menor da disputa; o passar do mouse diz qual é e o total
+    assert re.search(r'class="zel-escolhido" title="Valor do escolhido · total R\$ 1\.000,00">R\$ 500,00/ha<', linha["per:P1"])
+    assert re.search(r'<span title="Menor valor da disputa · total R\$ 8\.000,00">R\$ 2,00/módulo<', linha["per:P2"])
+    assert linha["per:P3"].endswith('zel-rod-menor">—</span>')
+    assert ">2<i> cotações</i>" in linha["per:P1"] and ">0<i> cotações</i>" in linha["per:P3"]   # a excluída não conta
+    assert ">1<i> cotação</i>" in linha["per:P2"]
+    for chip, n in (("todas", 5), ("escolhido", 1), ("espera", 1), ("sem", 2), ("aberta", 1)):
+        assert re.search(r'data-cot-chip="%s"[^>]*>[^<]*<span[^>]*>%d</span>' % (chip, n), h), chip
+    assert 'id="flt-cot-busca"' in h and 'id="btn-export-cot"' in h
+    assert r["sem"] == ["per:P3", "av:Usina E||ROÇAGEM"] and r["espera"] == ["per:P2"] and r["chipAntigo"] == 5
+    assert r["busca"] == ["per:P1", "av:Usina E||ROÇAGEM"] and r["buscaUsina"] == ["per:P2"]
+    assert "Nenhuma disputa" in r["vazio"] and "data-rodada-toggle" not in r["vazio"]
+
+
+def test_a_disputa_aberta_no_historico_mostra_cada_cotacao_numa_linha(html, tmp_path):
+    """A linha aberta mostra as cotações da disputa, da mais barata à mais cara, cada uma numa linha só: quem, a barra,
+    o valor por hectare ou por módulo, o total ao lado e a decisão numa palavra. As ações da rodada e as da cotação vão
+    nos três pontos; a observação e o histórico de valor abrem embaixo da cotação."""
+    saida = _rodar_no_node(html, tmp_path, _HISTORICO + r"""
+var r = {};
+ui.rodadaExpandida = 'per:P1'; ui.cotExpandida = 'C2'; r.p1 = renderCotacoes();
+ui.rodadaExpandida = 'per:P3'; ui.cotExpandida = null; r.p3 = renderCotacoes();
+ui.rodadaExpandida = 'per:P2'; r.p2 = renderCotacoes();
+ui.rodadaExpandida = 'av:Usina E||ROÇAGEM'; r.av = renderCotacoes();
+ui.rodadaExpandida = 'per:P4'; r.p4 = renderCotacoes();
+console.log(JSON.stringify(r));
+""", extras=_EXTRAS_HISTORICO)
+    r = json.loads(saida)
+    h = r["p1"]
+    assert 'data-rodada-toggle="per:P1" aria-expanded="true"' in h and h.count('aria-expanded="true"') == 1
+    ofertas = re.findall(r'<div class="zel-oferta( zel-oferta--barata)?" data-hist-oferta="(\w+)">(.*?)(?=<div class="zel-oferta|</div></div>)',
+                         h, re.S)
+    assert [(bool(b), cid) for b, cid, _ in ofertas] == [(True, "C1"), (False, "C2")]
+    assert [re.search(r'zel-barra-cheia" style="width:([\d.]+)%', corpo).group(1) for _, _, corpo in ofertas] == ["66.7", "100.0"]
+    for (_, cid, corpo), valor, total, decisao in zip(ofertas, ("R$ 500,00/ha", "R$ 750,00/ha"), ("R$ 1.000,00", "R$ 1.500,00"),
+                                                      ("Escolhido", "Não escolhido")):
+        assert valor in corpo and f'class="zel-oferta-total">{total}<' in corpo and " total" not in corpo, cid
+        assert corpo.index("zel-barra") < corpo.index("zel-oferta-valor") < corpo.index("zel-oferta-total") < corpo.index(decisao), cid
+        assert f'data-editar="{cid}"' in corpo and f'data-excluir-cot="{cid}"' in corpo, cid
+    assert 'title="Valor ajustado 1x"' in ofertas[0][2] and "50% acima do mais barato" in ofertas[1][2]
+    assert "<obs>C2</obs>" in h and "<obs>C1</obs>" not in h and "Fechar observações" in ofertas[1][2]
+    assert "Por hectare" in h and "pedido do cliente" in h
+    # a rodada fechada não tem mais o que fechar; a vencida, sim; a avulsa não tem rodada para editar
+    assert 'data-editar-periodo="P1"' in h and 'data-excluir-periodo="P1"' in h and "data-fechar-periodo" not in h
+    assert "data-fechar-periodo" not in r["p1"] and 'data-fechar-periodo="P3"' in r["p3"] and "Nenhuma cotação nesta rodada" in r["p3"] and "zel-oferta\"" not in r["p3"]
+    assert "Por módulo" in r["p2"] and "Aprovada, espera o Head" in r["p2"] and "Oferta única nesta disputa" in r["p2"]
+    assert "Reprovada" in r["av"] and "data-editar-periodo" not in r["av"] and 'data-editar="C5"' in r["av"]
+    assert "Espera o Analista" in r["p4"]
+
+
+# ── o Farol Contratual e os Contratos Anuais em linha (12/12/2026) ──
+def _var(html, nome):
+    """A declaração de topo `var NOME = ...;` do clone, de uma ou de várias linhas (o `_funcao` só pega função)."""
+    m = re.search(r"\nvar %s = .*?;\n(?=var |function |/\*)" % re.escape(nome), html, re.S)
+    assert m, nome
+    return m.group(0)
+
+
+_FAROL = """
+var ui = { analiseIndicador: '', analiseAbertos: {} };
+function critEtiquetasHtml(){ return ''; } function linkSeguroHtml(){ return ''; }
+function info(id, cliente, regra, extra){ return Object.assign({ usina: {id: id, usina: 'Usina ' + id, cliente: cliente, receitaMensal: 100},
+  regra: regra, mob: '2026-01-01', lim: '2027-01-01', left: 25, exp: false, mobilizada: true, sv1: 0, lm1: 0, svTotal: 0, lmTotal: 0,
+  pqTotal: 0, ultimaSv: null, ultimaLm: null, diasSemSv: 340, diasSemLm: 340, situacaoSv: 'pendente_prazo',
+  situacaoLm: 'pendente_prazo', nadaFeito: true, responsabilidadeCliente: false, timeline: [] }, extra || {}); }
+var R = {periodoMeses: 12, minRocagens: 1, minLavagens: 1};
+var lista = [
+  info('A', 'Cliente Um', R, {sv1: 1, svTotal: 2, ultimaSv: '2026-10-23', diasSemSv: 45, situacaoSv: 'feito_periodo', nadaFeito: false}),
+  info('B', 'Cliente Um', R, {left: -30, exp: true, situacaoSv: 'nao_feita_vencido', situacaoLm: 'nao_feita_vencido'}),
+  info('C', 'Cliente Um', R, {left: -30, exp: true, svTotal: 1, ultimaSv: '2025-11-01', diasSemSv: 401, situacaoSv: 'so_fora_prazo',
+    situacaoLm: 'nao_feita_vencido', nadaFeito: false}),
+  info('D', 'Cliente Dois', null, {situacaoSv: 'regra_indefinida', situacaoLm: 'regra_indefinida', svTotal: 1, ultimaSv: '2026-11-07',
+    diasSemSv: 30, nadaFeito: false}),
+  info('E', 'Cliente Dois', null, {mob: null, lim: null, left: null, mobilizada: false, situacaoSv: 'regra_indefinida',
+    situacaoLm: 'regra_indefinida', diasSemSv: null, diasSemLm: null})];
+"""
+_EXTRAS_FAROL = ("zelPlural", "zelFrase", "zelNumeroHtml", "farolSituacao", "farolServicoHtml", "farolPrazoHtml", "farolLinhaHtml",
+                 "farolGruposDe", "farolGrupoHtml", "farolBarraHtml", "farolNumHtml", "farolPlacarHtml", "analiseDetalheHtml")
+
+
+def _farol(html, tmp_path, fim):
+    variaveis = "".join(_var(html, n) for n in ("ANALISE_SITUACAO", "ANALISE_SITUACAO_ORDEM", "ANALISE_IND"))
+    return json.loads(_rodar_no_node(html, tmp_path, variaveis + _FAROL + fim, _EXTRAS_FAROL))
+
+
+def test_o_farol_e_uma_linha_fina_por_usina_agrupada_por_cliente(html, tmp_path):
+    """Levi, 12/12/2026: "faça um rebrand desse farol contratual". A tabela de 15 colunas, com três linhas por célula,
+    virou uma linha por usina (o prazo do contrato, a roçagem e a lavagem numa palavra e há quantos dias), num grupo por
+    cliente que diz a regra uma vez; o cliente sem regra nasce fechado."""
+    r = _farol(html, tmp_path, """
+var g = farolGruposDe(lista, false);
+console.log(JSON.stringify({a: farolLinhaHtml(lista[0], false), b: farolLinhaHtml(lista[1], false), d: farolLinhaHtml(lista[3], false),
+  e: farolLinhaHtml(lista[4], false), aberta: farolLinhaHtml(lista[0], true), grupos: g.map(function(x){ return [x.chave, x.itens.length, !!x.regra]; }),
+  cab: farolGrupoHtml(g[0], true, false, 12), cabSem: farolGrupoHtml(g[1], false, false, 12)}));""")
+    a = r["a"]
+    assert a.startswith('<div class="zel-lst-item"><button type="button" class="zel-lst-lin"') and 'data-analise-toggle="A"' in a
+    assert 'aria-expanded="false"' in a and "No prazo" in a and "há 45 d" in a and "faltam 25 d" in a
+    for velho in ("<td", "<br", "pill", "●", "zel-farol-det"):
+        assert velho not in a, velho
+    assert r["b"].count("Vencida, não feita") == 2 and "venceu há 30 d" in r["b"] and "nunca feita" in r["b"]
+    assert "sem regra" in r["d"] and "há 30 d" in r["d"] and "Pendente" not in r["d"] and "No prazo" not in r["d"]
+    assert "sem regra" in r["e"] and "nunca feita" not in r["e"]
+    assert 'aria-expanded="true"' in r["aberta"] and "zel-farol-det" in r["aberta"] and 'data-analise-lancar="A"' in r["aberta"]
+    assert r["grupos"] == [["Cliente Um", 3, True], ["Cliente Dois", 2, False]]
+    cab = r["cab"]
+    assert 'data-farol-grupo="Cliente Um"' in cab and 'aria-expanded="true"' in cab and "3 usinas" in cab
+    assert "1 roçagem e 1 lavagem em 12 meses" in cab and "zel-sit--feito_periodo" in cab and "zel-sit--nao_feita_vencido" in cab
+    assert 'aria-expanded="false"' in r["cabSem"] and "Sem regra" in r["cabSem"] and "zel-sit-barra" not in r["cabSem"]
+
+
+def test_o_placar_do_farol_troca_os_cartoes_e_cada_numero_filtra(html, tmp_path):
+    """Eram 16 cartões de número em seis faixas e mais dois cartões de barras. Agora uma faixa de pastilhas e uma grade
+    de duas linhas (roçagem e lavagem), e cada número é um botão que filtra a lista (o mesmo `data-analise-kpi`)."""
+    r = _farol(html, tmp_path, "console.log(JSON.stringify({p: farolPlacarHtml(lista, 2)}));")
+    p = r["p"]
+    for velho in ('class="card', "kpi-row", "<table"):
+        assert velho not in p, velho
+    def n(ind):
+        return re.search(r'data-analise-kpi="%s"[^>]*>(?:<b>)?(\d+)<' % ind, p).group(1)
+    assert [n(k) for k in ("sv_win", "sv_fora", "sv_venc", "sv_pend", "lm_win", "lm_venc", "lm_pend")] == ["1", "1", "1", "0", "0", "2", "1"]
+    assert [n(k) for k in ("sv_30", "sv_90", "none_exp", "sv_any", "na")] == ["4", "2", "1", "3", "1"]
+    assert "2 do cliente" in p and p.count("zel-sit-barra") == 2
+
+
+_CONTRATOS = """
+var ui = {};
+function critEtiquetasHtml(){ return ''; }
+state = { fornecedores: [], usinas: [{id: 'U1', usina: 'Usina A', cliente: 'Cliente Um', cidade: 'Cidade', uf: 'ES', areaHa: 12, numeroModulos: 3000}] };
+var c = {id: 'K1', nome: 'Contrato Um', fornecedorNome: 'Empresa Um', dataInicio: '2026-10-24', dataFim: '2027-10-23', grupoOrcamentoId: 'G1', escopo: []};
+var r = {fim: '2027-10-23', pct: 12, decorridos: 44, restantes: 320, nR: 7, nL: 5, alertas: 1, parcelas: [{}, {}, {}], pagas: [{}]};
+var item = {id: 'I1', usinaId: 'U1', rocagem: true, lavagens: 2, areaHa: 10.5, modulos: 3000};
+var s = {rocagensFeitas: 3, lavagensFeitas: 2, lavagensPrevistas: 2, ultRocagem: '2026-08-01', ultLavagem: '2026-11-07', diasSemRocagem: 128,
+  diasSemLavagem: 30, veg: 4, suj: 2, alertaRocagem: true, avisoRocagem: false, critAlerta: true, lavagensEsgotadas: true, lavagensAMais: 0, extras: 1};
+console.log(JSON.stringify({
+  linha: contratoLinhaHtml(c, r, true),
+  outra: contratoLinhaHtml(Object.assign({}, c, {id: 'K2', dataInicio: null, dataFim: null, grupoOrcamentoId: null}), Object.assign({}, r, {pct: null, alertas: 0, fim: null, restantes: null}), false),
+  escopo: ctrEscopoLinhaHtml(c, {item: item, s: s}, true), leitura: ctrEscopoLinhaHtml(c, {item: item, s: s}, false),
+  secoes: contratoSecoesHtml('os', [['escopo', 'Usinas do escopo', 7, ''], ['os', 'OS do contrato', 5, ''], ['parcelas', 'Parcelas', '1/12', '']])}));
+"""
+
+
+def test_os_contratos_anuais_em_linha_com_as_acoes_nos_tres_pontos(html, tmp_path):
+    """Levi, 12/12/2026: "dos contratos anuais eu tô vendo muito card à toa... muito card, muita tabela". Os cartões que
+    escolhiam o contrato viraram uma lista em linha, que compara os contratos; a usina do escopo é uma linha, com os
+    cinco botões nos três pontos (fica o + OS); e as quatro tabelas viraram seções, uma por vez."""
+    r = json.loads(_rodar_no_node(html, tmp_path, _CONTRATOS, (
+        "zelPlural", "menuMaisHtml", "itemMais", "contratoFornecedorNome", "contratoRestanteTxt", "contratoLinhaHtml",
+        "escopoUsina", "escopoUsinaNome", "ctrDiasHtml", "ctrEscopoLinhaHtml", "contratoSecoesHtml")))
+    linha = r["linha"]
+    assert 'class="zel-lst-lin zel-lst-lin--sel"' in linha and 'data-ctr-sel="K1"' in linha and 'aria-current="true"' in linha
+    assert "24/10/2026 a 23/10/2027" in linha and "faltam 320 d" in linha and "7 com roçagem" in linha and "1 alerta" in linha
+    assert "1 de 3" in linha and "card" not in linha and "<td" not in linha
+    assert "sem vigência" in r["outra"] and "sem alerta" in r["outra"] and 'aria-current="false"' in r["outra"]
+    e = r["escopo"]
+    assert "3 feitas" in e and "2 / 2" in e and "esgotadas" in e and "+1 extra" in e and "Atenção" in e and "<td" not in e
+    assert re.search(r'zel-tom-critico[^>]*>há 128 d', e) and "há 30 d" in e
+    assert 'data-ctr-os-nova="K1|I1"' in e and e.count("zel-mais-item") >= 4
+    for acao in ("data-ctr-extra-nova", "data-ctr-servico", "data-ctr-escopo-editar", "data-ctr-escopo-excluir"):
+        assert re.search(r'class="zel-mais-item[^"]*" %s="K1\|I1"' % acao, e), acao
+    assert "data-ctr-os-nova" not in r["leitura"] and "data-ctr-escopo-excluir" not in r["leitura"]
+    assert r["secoes"].count("data-ctr-secao=") == 3 and re.search(r'class="chip active[^"]*" data-ctr-secao="os"', r["secoes"])
+
+
+def test_o_farol_e_os_contratos_sem_cartao_de_numero_nem_tabela(html):
+    """A trava do pedido: nas duas telas não volta o cartão de número (`kpiTile`, `class="card`) nem a tabela; as duas
+    ganham a letra que não encolhe com o zoom (`zel-fam`) e a explicação no "!" amarelo, no lugar do parágrafo solto."""
+    for nome in ("renderAnaliseServicos", "farolPlacarHtml", "analiseDetalheHtml", "renderContratos", "contratoCabHtml",
+                 "renderCoberturaUsinas", "osDoContratoHtml", "extrasDoContratoHtml", "contratoParcelasHtml"):
+        corpo = _funcao(html, nome)
+        for velho in ("kpiTile(", "<table", 'class="card', "<td", "kpi-row"):
+            assert velho not in corpo, (nome, velho)
+    for saiu in ("function indicadoresContratoHtml(", "function analiseKpi(", "function analiseQuebraHtml(", "function diasSemHtml("):
+        assert saiu not in html, saiu
+    assert "analiseServicos: 'zel-fam zel-tela-farol'" in html and "contratos: 'zel-fam zel-tela-contratos'" in html
+    explica = _var(html, "TELA_EXPLICA")
+    for chave in ("analiseServicos:", "contratos:", "cobertura:"):
+        assert chave in explica, chave
+    assert "TELA_EXPLICA[ui.tab === 'contratos' && ui.ctrSubAba === 'cobertura' ? 'cobertura' : (ui.tab === 'financeiro' ? 'fin_' + finSubAbaAtual() : ui.tab)]" in html
+    assert "zelExplicaHtml(telaExplica)" in html
+
+
+# ── o Financeiro em linha (12/12/2026) ──
+_FIN = """
+var ui = { finSubAba: 'executivo', finSecoes: {}, finPag: {} }, head = true, ve = true, o = {};
+function finVisaoVisivel(){ return ve; } function finGeralVisivel(){ return head; }
+function finCenariosAtivos(){ return [{id: 'C1', nome: 'Cenário Um'}]; } function finMesNome(){ return 'dez/2026'; }
+function temMetaPropriaDoMes(){ return true; }
+"""
+_EXTRAS_FIN = ("finAbasHtml", "finSubAbaAtual", "finNumHtml", "finSecoesHtml", "finSecaoAtual", "finPagina", "finKpisHtml",
+               "finR0", "finDelta")
+
+
+def _fin(html, tmp_path, fim):
+    return json.loads(_rodar_no_node(html, tmp_path, _var(html, "FIN_GRUPOS") + _var(html, "FIN_PAGINA") + _FIN + fim
+                                     + "\nconsole.log(JSON.stringify(o));", _EXTRAS_FIN))
+
+
+def test_o_financeiro_tem_abas_em_dois_niveis(html, tmp_path):
+    """Levi, 12/12/2026: "Agora rebranding da parte financeiro". Eram seis botões de nome comprido ("Acompanhamento de
+    Pagamentos - Terceirizados"...) numa fila que quebrava em duas linhas. Agora quatro abas (Visão executiva,
+    Terceirizados, Primarizados, Geral) e, dentro de Terceirizados e de Primarizados, Mês a mês ou Pagamentos. O
+    `data-fin-sub-aba` é o de sempre: a aba do grupo leva à 1ª visão dele, ou fica na que está aberta."""
+    r = _fin(html, tmp_path, """
+o.exec = finAbasHtml(true);
+ui.finSubAba = 'acompanhamento'; o.acomp = finAbasHtml(true);
+ui.finSubAba = 'equipe'; head = false; o.equipe = finAbasHtml(true); o.semParcela = finAbasHtml(false);
+ui.finSubAba = 'geral'; o.semHead = finSubAbaAtual(); ve = false; ui.finSubAba = 'executivo'; o.semVisao = finSubAbaAtual();""")
+    e = r["exec"]
+    assert e.startswith('<div class="zel-subabas" role="tablist">') and e.count('role="tab"') == 4
+    assert 'data-fin-sub-aba="executivo" aria-current="page"' in e and e.count("aria-current") == 1
+    for rotulo in (">Visão executiva<", ">Terceirizados<", ">Primarizados<", ">Geral<"):
+        assert rotulo in e, rotulo
+    assert 'data-fin-sub-aba="mensal"' in e and 'data-fin-sub-aba="mensalEquipe"' in e and "btn-primary" not in e
+    a = r["acomp"]
+    assert 'data-fin-sub-aba="acompanhamento" aria-current="page"' in a and ">Terceirizados<" in a
+    assert 'class="chip" data-fin-sub-aba="mensal"' in a and 'class="chip active" data-fin-sub-aba="acompanhamento"' in a
+    assert ">Mês a mês<" in a and ">Pagamentos<" in a and "Acompanhamento de Pagamentos - " not in a
+    q = r["equipe"]
+    assert ">Geral<" not in q and 'data-fin-sub-aba="equipe" aria-current="page"' in q
+    assert 'class="chip active" data-fin-sub-aba="equipe"' in q and 'class="chip" data-fin-sub-aba="mensalEquipe"' in q
+    assert ">Terceirizados<" not in r["semParcela"]
+    assert r["semHead"] == "executivo" and r["semVisao"] == "mensal"
+
+
+def test_os_numeros_da_visao_executiva_numa_faixa_e_uma_secao_por_vez(html, tmp_path):
+    """Eram cinco cartões de número (dois apagados quando não há simulação somada) e sete blocos um embaixo do outro,
+    12 mil px de altura. Agora uma faixa de pastilhas, o Simulado só com cenário somado, e a seção escolhida."""
+    r = _fin(html, tmp_path, """
+var i = {mes: '2026-12', meta: 1000, realizado: 150, previsto: 1500, aPagar: 900, provisao: 450, simulado: 200, previstoSimulado: 1700, cenarioId: ''};
+o.sem = finKpisHtml(i); i.cenarioId = 'C1'; o.com = finKpisHtml(i); i.previsto = 800; i.cenarioId = ''; o.abaixo = finKpisHtml(i);
+var secs = [['resumo', 'Resumo', null, 'a faixa e o gráfico'], ['provisoes', 'Provisões', 3, 'o que falta alinhar']];
+o.padrao = finSecaoAtual('exec', secs); ui.finSecoes.exec = 'provisoes'; o.escolhida = finSecaoAtual('exec', secs);
+o.chips = finSecoesHtml('exec', 'provisoes', secs); ui.finSecoes.exec = 'sumiu'; o.invalida = finSecaoAtual('exec', secs);""")
+    sem = r["sem"]
+    assert sem.startswith('<div class="zel-fin-kpis') and "fx-kpi" not in sem and 'class="card' not in sem and "zel-num" not in sem
+    assert "R$ 1.000" in sem and "Meta de dez/2026" in sem and 'data-fin-kpi="realizado">R$ 150<' in sem and "10% do previsto" in sem
+    assert re.search(r'zel-fin-kpi--critico"[^>]*><span class="zel-fin-kpi-rot">Previsto</span><b><span data-fin-kpi="previsto">R\$ 1\.500<', sem) and "vs meta" in sem
+    assert "zel-fin-kpi--ok" not in sem, "o realizado não ganha cor: cor só no que pede atenção"
+    assert "Simulado" not in sem and "data-fin-kpi=\"simulado\"" not in sem
+    assert 'data-fin-kpi="simulado">+ R$ 200<' in r["com"] and "Cenário Um" in r["com"] and 'data-fin-kpi="prevsim">R$ 1.700<' in r["com"]
+    assert "zel-fin-kpi--critico" not in r["abaixo"]
+    assert r["padrao"] == "resumo" and r["escolhida"] == "provisoes" and r["invalida"] == "resumo"
+    c = r["chips"]
+    assert 'class="chip" data-fin-secao="resumo" data-fin-secao-de="exec"' in c
+    assert 'class="chip active" data-fin-secao="provisoes" data-fin-secao-de="exec"' in c and '<span class="mono">3</span>' in c
+    assert 'title="o que falta alinhar"' in c and c.count("mono") == 1
+
+
+def test_as_tabelas_longas_do_financeiro_de_30_em_30(html, tmp_path):
+    """As 318 parcelas e os 569 gastos vinham inteiros na tela (de 14 a 28 mil px de altura). Agora 30 por vez, com o
+    Mostrar mais e o Mostrar tudo; a lista que cabe não ganha a barra."""
+    r = _fin(html, tmp_path, """
+var L = []; for (var k = 0; k < 75; k++) L.push(k);
+var p1 = finPagina('parc', L, 'parcelas'); ui.finPag.parc = 60; var p2 = finPagina('parc', L, 'parcelas');
+ui.finPag.parc = 75; var p3 = finPagina('parc', L, 'parcelas'); var curta = finPagina('outra', L.slice(0, 30), 'gastos');
+o = {n1: p1.itens.length, h1: p1.html, n2: p2.itens.length, h2: p2.html, n3: p3.itens.length, h3: p3.html, nc: curta.itens.length, hc: curta.html};""")
+    assert r["n1"] == 30 and "Mostrando 30 de 75 parcelas" in r["h1"]
+    assert 'data-fin-mais="parc" data-fin-mais-n="60"' in r["h1"] and ">Mostrar mais 30<" in r["h1"]
+    assert 'data-fin-mais="parc" data-fin-mais-n="75"' in r["h1"] and ">Mostrar tudo<" in r["h1"]
+    assert r["n2"] == 60 and ">Mostrar mais 15<" in r["h2"]
+    assert r["n3"] == 75 and r["h3"] == "" and r["nc"] == 30 and r["hc"] == ""
+
+
+def test_o_acabamento_do_financeiro(html):
+    """Levi, 12/12/2026: "eu acho o design feio e pouco profissional", e as colunas centradas, "exceto mês e versus
+    meta", no cabeçalho também; a Meta da tabela "com esse card sobrando na lateral esquerda" centrada. A trava: os
+    números como ficha sem moldura (não a pastilha), uma barra de controles, os avisos numa linha, a faixa e o gráfico
+    sem legenda repetida nem parágrafo de explicação (vão para o "!"), e toda tabela do Financeiro centrada."""
+    css = html[html.index("/* ── o Financeiro em linha (12/12/2026) ── */"):html.index("/* ── fim do Financeiro em linha ── */")]
+    assert ".zel-tela-financeiro th,.zel-tela-financeiro td{text-align:center;vertical-align:middle}" in css
+    assert ".zel-tela-financeiro th:first-child,.zel-tela-financeiro td:first-child{text-align:left}" in css
+    assert ".zel-tela-financeiro .zel-fin-fim{text-align:right}" in css
+    assert "#" not in re.sub(r"/\*.*?\*/", "", css, flags=re.S).replace("#fin-", ""), "cor só por token no bloco do Financeiro"
+    tab = _funcao(html, "finTabelaHtml")
+    assert tab.count('class="zel-fin-fim"') >= 2 and "fx-pill" not in tab and 'class="fx-meta-in num"' in tab
+    num = _funcao(html, "finNumHtml")
+    assert "zel-fin-kpi" in num and "zel-num" not in num
+    for nome in ("renderFinanceiro", "renderFinanceiroAcompanhamento", "finKpisHtml"):
+        assert "zel-fin-nums" not in _funcao(html, nome), nome
+    barra = _funcao(html, "finBarraHtml")
+    assert "zel-fin-barra" in barra and "zel-bt-ok" not in barra
+    faixa = _funcao(html, "finFaixaHtml")
+    assert "finLegendaGrafHtml(" not in faixa and "data-fin-leitura" in faixa
+    graf = _funcao(html, "finGraficoHtml")
+    assert "fx-hint" not in graf and "Mês selecionado" not in graf
+    assert "A altura da barra" in re.search(r"\n  fin_executivo: (.*?)',\n  fin_mensal", html, re.S).group(1)
+    # o mês dos Primarizados e do Geral: ficha sem caixa, a cor por classe (não mais o rgb escrito no botão), e a
+    # barra do gráfico dos Primarizados sem vermelho quando o mês não tem previsto
+    assert "CORES_FAROL_RGB" not in html and ".zel-tela-financeiro .zel-fin-mes{" in css
+    for marca in ("data-gj-mam-mes-card", "data-fin-geral-mes-card"):
+        botao = re.search(r"<button type=\"button\" class=\"zel-fin-mes[^>]*" + marca + r"=\"' \+ esc\(m\.key\) \+ '\">", html)
+        assert botao and "style=" not in botao.group(0), marca
+    assert "!(metaMes > 0) ? 'var(--mudo)'" in html
+
+
+def test_o_financeiro_no_desenho_em_linha(html):
+    """A trava do desenho: a tela na letra de verdade (o zoom de 75% anulado só nela), a explicação de cada visão no "!",
+    sem cartão de número nem cartão de seção nas visões refeitas, as ações raras nos três pontos e o cenário fechado."""
+    assert "financeiro: 'zel-fam zel-tela-financeiro'" in html
+    assert re.search(r"@media \(min-width: 1000px\) \{ \.zel-tela-financeiro\{zoom:1\.3333;--k:1\} \}", html)
+    for chave in ("fin_executivo", "fin_mensal", "fin_acompanhamento", "fin_equipe", "fin_mensalEquipe", "fin_geral"):
+        assert f"\n  {chave}: '" in html, chave
+    assert 'class="fx-kpi' not in html and "Acompanhamento de Pagamentos - Terceirizados</button>" not in html
+    exe = _funcao(html, "finRenderExecutivo")
+    assert "finSecoesHtml('exec'" in exe and "finSecaoAtual('exec'" in exe
+    for nome in ("renderFinanceiro", "renderFinanceiroAcompanhamento"):
+        f = _funcao(html, nome)
+        for velho in ("kpiTile(", 'class="card', "kpi-row"):
+            assert velho not in f, (nome, velho)
+    for nome in ("renderFinanceiro", "renderFinanceiroAcompanhamento", "renderGastosEquipe", "renderMesAMesEquipe"):
+        assert "finPagina(" in _funcao(html, nome), nome
+    prov = _funcao(html, "finProvisoesHtml")
+    assert "menuMaisHtml(" in prov and "flex-direction:column" not in prov
+    cen = _funcao(html, "finCenariosHtml")
+    assert "data-fin-cen-abrir" in cen and "menuMaisHtml(" in cen
+    so_leitura = re.search(r"\nvar FIN_NAV_SO_LEITURA = '([^']*)'", html).group(1)
+    for nav in ("[data-fin-secao]", "[data-fin-mais]", "[data-fin-cen-abrir]", "[data-fin-hist]"):
+        assert nav in so_leitura, nav
+    assert "function zelZoomDe(" in html and "zelZoomDe(d)" in _funcao(html, "zelPosicionarMenu")

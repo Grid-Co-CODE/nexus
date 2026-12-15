@@ -344,7 +344,8 @@ Levi: "Gostaria que o app parasse de cobrar ronda de usinas da E1, tanto nos ind
 de Campo muda no repositório dele; aqui, o Nexus.
 - **A regra é do cliente, num lugar só:** `visao.CLIENTES_SEM_COBRANCA_RONDA = ("E1",)` e `visao.cobra_ronda(cliente,
   *nomes)`. O cliente é o do cadastro (`cadastro_nexus · clientes` pelo `cliente_id` da usina; lá está escrito **"E1"**,
-  `cliente_id` 15), comparado sem acento nem caixa, e "E1 Energia" (o contrato, o COS) vale "E1". Só a usina sem
+  `cliente_id` 15), comparado sem acento nem caixa, e mais nada: o corte do "Energia" do fim saiu em 14/12/2026 (quem
+  chama passa o nome do cadastro, e o contrato leva o nome do Registro mestre na carga). Só a usina sem
   cliente cai na reserva: um nome dela no formato "E1 - Cidade - UF" (o do de-para do Fracttal; no cadastro o nome é
   só "Poconé"). Nunca pela cidade nem pelo código do ativo: a Thopen tem a "Poconé 1" (`THPN-PCN100`). Vale para a
   usina que entrar depois. Em 11/12/2026, no banco real: 44 usinas da E1 no cadastro, 12 mobilizadas, todas sem nenhuma

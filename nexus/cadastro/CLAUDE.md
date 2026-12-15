@@ -31,6 +31,7 @@ eu quiser expandir eu clico"): um `<details>` fechado com a contagem; o clique a
 | `servico.py` | ler, salvar e versionar registros; quem chama não fala com o armazém direto |
 | `banco.py` | publica o cadastro no PostgreSQL com ID e ligação por ID (`ferramentas/publicar_cadastro.py`) |
 | `casamento.py` | casa o nome de uma base sem código (BD_Thopen) com a usina do cadastro |
+| `clientes_nomes.py` | o nome de cliente que outra base escreve → o cliente do Registro mestre (14/12/2026, seção própria abaixo) |
 | `ligacoes.py` + `telas_ligacoes.py` | seção Ligações entre bases, no fim de Base → Governança de dados (até 11/10/2026 era a tela Base → Ligações): lê as bases, mostra os buracos, grava as decisões |
 | `ligacao_fama.py` | os projetos da FAMA nas Ligações (sistema `FAMA · Projetos`, 11/11/2026): as chaves da `dim_projeto_fama`, o normalizador próprio da FAMA e a proposta pelo nome, que nunca liga sozinha |
 | `importar.py` | importa o `BD_Operacoes.xlsx` (por comando desde 14/10/2026: a tela saiu) e monta a prévia do que muda antes de gravar |
@@ -1559,6 +1560,33 @@ site e formulário vencido não gravam nem recebem senha; arquivo acima de 6 MB 
 
 **Como provar**: `python -m pytest tests/test_inicio_usinas_14_12.py -q`. Nenhuma senha de verdade entra em teste, em
 esboço versionado ou em log: os testes montam uma planilha inventada com o mesmo molde.
+
+## O cliente pelo Registro mestre (`clientes_nomes.py`; 14/12/2026)
+
+**Para que serve.** O cliente tem cadastro próprio, com ID, mas as outras bases o escrevem cada uma do seu jeito, e quem
+cruza por nome não liga. Caso: a base que a Zeladoria trouxe do Radar escrevia 8 dos 16 clientes fora da grafia do
+cadastro, e o Comando › Contratos não achava 5 deles (`nexus/torres/zeladoria/CLAUDE.md`, "O cliente pelo Registro
+mestre"). O Levi: "Sempre adapte de acordo com o registro mestre do Nexus [...] O Nexus é superior a tudo". **O nome do
+cliente é o do Registro mestre; a base que escreve diferente é que se adapta**, e este módulo diz qual cliente do
+cadastro um nome escreve.
+
+**A regra** (`Clientes(linhas de cadastro_nexus · clientes).oficial(nome)` / `.id(nome)`; a mesma régua das usinas: nome
+que serve a dois não liga):
+1. o nome igual ao do cadastro, sem acento, sem caixa e sem pontuação;
+2. senão, o nome que começa com o nome de um cliente do cadastro, palavra inteira, e não cita outro cliente dele;
+3. senão, o nome curto que começa o nome de UM cliente só.
+Fora disso devolve `None`, e quem chama mostra o nome para alguém acertar: nunca por palpite. Cliente excluído não recebe
+nome; dois clientes com o mesmo nome no cadastro não ligam (o conserto é na ficha). Puro, sem rede: quem tem o cadastro
+lido entrega as linhas.
+
+**Quem usa.** A volta da Zeladoria que reescreve o cliente das tabelas dela (`nexus/zeladoria/clientes_mestre.py`) e a
+carga do Comando › Contratos, que leva o nome de lá sem mudar os ids (`contratos.edicao.carga`; `nexus/contratos/CLAUDE.md`,
+"O cliente com o nome do Registro mestre"). **Fonte nova com cliente escrito** (planilha, sistema de fora) passa por aqui
+para gravar o nome oficial ou o `cliente_id`; não se acrescenta exceção de nome no código. A que existia
+(`comando.gerencial.chave_cliente` e a gêmea do Campo, `visao._chave_cliente`, por um cliente que a carga dos Contratos
+escrevia com uma palavra a mais) saiu em 14/12/2026, depois de medido que nenhuma outra fonte escrevia o nome antigo.
+
+**Prova.** `tests/test_cadastro_clientes_nomes.py` (nomes fictícios).
 
 ## No banco (PostgreSQL): `banco.py`
 

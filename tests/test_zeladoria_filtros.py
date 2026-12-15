@@ -34,7 +34,7 @@ def test_o_clone_ainda_tem_o_que_o_painel_procura():
 def test_os_que_escolhem_a_tela_ficam_fora_e_existem_no_clone():
     fora = re.search(r"var FORA = \{([^}]*)\}", JS).group(1)
     ids = re.findall(r'"(flt-[a-z-]+)"', fora)
-    assert set(ids) == {"flt-perm-outro-usuario", "flt-fin-geral-prev", "flt-gj-mes"}
+    assert set(ids) == {"flt-perm-outro-usuario", "flt-fin-geral-prev", "flt-gj-mes", "flt-fin-acomp-ordenar", "flt-fin-acomp-ordem"}
     for i in ids:
         assert i in CLONE, f"{i} sumiu do clone: tire da FORA"
 

@@ -42,10 +42,24 @@ def _json_da_pasta(nome: str) -> dict | None:
         return None
 
 
+def _registro():
+    """Os clientes do Registro mestre (`cadastro_nexus · clientes`), para a carga levar o nome de lá (14/12/2026, Levi:
+    "Sempre adapte de acordo com o registro mestre do Nexus"). Pela cópia de 2 min dos livros do Campo: a tela dos
+    contratos não ganha uma ida ao banco por abertura. None com o cadastro vazio ou o banco fora: os nomes ficam os da
+    carga, e nada mais muda (os ids não saem do nome de agora, `edicao.carga`)."""
+    try:
+        from ...cadastro.clientes_nomes import Clientes
+        from ...campo import visao
+        return Clientes(visao._livro("cadastro_nexus", "clientes")) or None
+    except Exception:            # noqa: BLE001 — sem o cadastro a tela segue com o nome da carga, e o log diz
+        _log.warning("Contratos: o Registro mestre não veio; os clientes ficam com o nome da carga")
+        return None
+
+
 def _base() -> dict:
     from ...contratos import controle as K
     from ...contratos import fichas as F
-    return E.carga(_json_da_pasta(K.ARQUIVO), _json_da_pasta(F.ARQUIVO))
+    return E.carga(_json_da_pasta(K.ARQUIVO), _json_da_pasta(F.ARQUIVO), _registro())
 
 
 def _so_interno():
@@ -891,7 +905,7 @@ def contratos_carga_fichas():
     u = _usuario()
     doc, entraram, recusados = E.juntar_fichas(_json_da_pasta(F.ARQUIVO), novas, [c["cliente"] for c in controle.get("contratos") or []],
                                                mud, visao._agora().strftime("%Y-%m-%dT%H:%M"), u.get("nome") or u.get("email") or "",
-                                               os.path.basename(f.filename))
+                                               os.path.basename(f.filename), _registro())
     p = _pasta_contratos() / F.ARQUIVO
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".tmp")

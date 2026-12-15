@@ -96,7 +96,8 @@ def _clientes(vis: dict) -> list[str]:
 
 def _prazos(vis: dict) -> list[dict] | None:
     """O prazo de religamento gravado no banco (`dim_prazo_religamento`), com o nome do cliente como está na carteira
-    ("e1" do banco é a "E1 Energia"). None = não abriu (o Markdown diz "sem leitura")."""
+    (o banco guarda o nome sem caixa; desde 14/12/2026 a carteira leva o do Registro mestre, e o começo do nome só vale
+    de reserva, com o Registro fora). None = não abriu (o Markdown diz "sem leitura")."""
     from ...campo import visao
     from ...comando import relatorio_kpi as RK
     from .paradas_tela import prazos_para_tela

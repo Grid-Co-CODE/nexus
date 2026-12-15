@@ -62,6 +62,41 @@ HISTORICO_MUDA = {"cronograma_alteracoes": {"motivo"}}
 # página aberta, com a hora nova. Só a hora mudando não é mudança: sem isso, cada clique no menu gravava 86 mil
 # caracteres no diário e no banco (o clone reabre a cada tela)
 RETRATO = {"cronograma_publico": {"atualizado_em", "atualizado_por"}}
+# A decisão do Head (10/12/2026): o clone recusa na tela, e a gravação repete a regra, porque a sonda achou dois
+# "Fornecedor Escolhido" na mesma rodada e o Analista tirando a aprovação da cotação escolhida. Só o HEAD muda o
+# status_head (a cotação nova pode nascer aguardando), e o grupo da rodada (o groupKeyOf do clone: a rodada, ou a usina
+# com o serviço) tem um escolhido só, sem contar o excluído. A rodada que já tinha dois antes da regra não trava a
+# edição das linhas dela: só recusa quem PÕE um escolhido onde já há outro.
+ESCOLHIDO = "Fornecedor Escolhido"
+SEM_DECISAO = {None, "Aguardando Decisão"}
+
+
+def _grupo_da_cotacao(linha: dict) -> str:
+    if linha.get("periodo_id"):
+        return f"per:{linha['periodo_id']}"
+    return f"av:{linha.get('usina') or ''}||{linha.get('servico') or ''}"
+
+
+def conferir_decisao_do_head(antes: dict, depois: dict, tocadas: set, quem: dict) -> None:
+    """`antes` e `depois`: as cotações por chave, antes e depois do salvamento; `tocadas`: as chaves que ele mexeu."""
+    for k in sorted(tocadas):
+        nova, velha = depois.get(k), antes.get(k)
+        if nova is None:
+            continue
+        head_novo = nova.get("status_head") or None
+        head_velho = (velha.get("status_head") or None) if velha else None
+        if quem.get("papel") != "HEAD" and (head_novo != head_velho if velha else head_novo not in SEM_DECISAO):
+            raise Recusa(f"só o HEAD da zeladoria decide o fornecedor (cotação {k})")
+        if head_novo != ESCOLHIDO or nova.get("excluido"):
+            continue
+        ja_era = (velha is not None and head_velho == ESCOLHIDO and not velha.get("excluido")
+                  and _grupo_da_cotacao(velha) == _grupo_da_cotacao(nova))
+        if ja_era:
+            continue
+        grupo = _grupo_da_cotacao(nova)
+        if any(o is not nova and kk != k and not o.get("excluido") and o.get("status_head") == ESCOLHIDO
+               and _grupo_da_cotacao(o) == grupo for kk, o in depois.items()):
+            raise Recusa(f"a rodada da cotação {k} já tem um fornecedor escolhido; desfaça a decisão para trocar")
 SO_PELA_FUNCAO = {"fin_provisao_historico"}
 
 
@@ -394,6 +429,10 @@ class Gravador:
                     tirar(aba, _txt(l.get(self._chave(aba))))
             else:
                 raise Recusa(f"pedido {nome!r} não existe na zeladoria")
+        tocadas = {e[2] for e in efeitos if e[1] == "cotacoes" and e[0] == "por"}
+        if tocadas and not interno:
+            conferir_decisao_do_head({_txt(l.get(self._chave("cotacoes"))): l for l in self._linhas("cotacoes")},
+                                     atual("cotacoes"), tocadas, quem)
         return efeitos, gerados
 
     @staticmethod
@@ -559,6 +598,8 @@ def do_app(config):
             if not config.get("TESTING"):
                 threading.Thread(target=_laco, args=(g,), daemon=True, name="nexus-zeladoria-gravacao").start()
                 _ligar_rondas(g)
+                _ligar_etapas(g)
+                _ligar_clientes(g)
         return _DO_APP["g"]
 
 
@@ -586,6 +627,62 @@ def _ligar_rondas(g: Gravador) -> None:
 
     threading.Thread(target=fracttal_conta.de_fundo("fundo:nexus-zeladoria-rondas", laco), daemon=True,
                      name="nexus-zeladoria-rondas").start()
+
+
+ETAPAS_A_CADA_S = 600       # as etapas de Em andamento pelo link e pela OS: a cada 10 min
+
+
+def _ligar_etapas(g: Gravador) -> None:
+    """As etapas de Serviços › Em andamento marcadas pelo link do terceiro e pela OS (`etapas_auto`, 11/12/2026), no
+    servidor com a gravação ligada. Lê o SSO já carregado; sem ele, pula a volta (nunca espera os ~40 s da leitura)."""
+    from ..sso import gravacao as SG
+    from . import etapas_auto
+
+    def laco():
+        time.sleep(60)                                  # a subida termina antes (o SSO aquece por trás)
+        while True:
+            try:
+                s = SG.ja_carregado()
+                if s is not None and s.estado:
+                    r = etapas_auto.sincronizar(g, s.estado["abas"])
+                    if r.get("etapas"):
+                        log.info("zeladoria: %s etapas marcadas pelo link e pela OS", r["etapas"])
+            except Exception:  # noqa: BLE001 — a volta seguinte tenta de novo
+                log.exception("zeladoria: a volta das etapas automáticas falhou")
+            time.sleep(ETAPAS_A_CADA_S)
+
+    threading.Thread(target=laco, daemon=True, name="nexus-zeladoria-etapas").start()
+
+
+CLIENTES_A_CADA_S = 3600     # o cliente das tabelas pelo Registro mestre: ao subir e de hora em hora
+
+
+def uma_volta_dos_clientes(g: Gravador) -> dict:
+    """Lê os clientes do Registro mestre no banco e acerta o cliente das tabelas (`clientes_mestre`, 14/12/2026). A
+    leitura que falha ou vem vazia não muda nada."""
+    from . import clientes_mestre
+    r = clientes_mestre.sincronizar(g, livros.ler(g.base, g.sessao, "cadastro_nexus", "clientes"))
+    for aba, de, para, n in r.get("trocas") or []:
+        log.info("zeladoria: o cliente pelo Registro mestre em %s: %r -> %r (%s linhas)", aba, de, para, n)
+    if r.get("sem_registro"):
+        log.info("zeladoria: clientes das tabelas fora do Registro mestre: %s",
+                 ", ".join(f"{k!r} ({v})" for k, v in sorted(r["sem_registro"].items())))
+    return r
+
+
+def _ligar_clientes(g: Gravador) -> None:
+    """A volta do cliente pelo Registro mestre, no servidor com a gravação ligada: a base da Zeladoria não volta a ter
+    nomenclatura própria de cliente."""
+    def laco():
+        time.sleep(90)                                  # a subida termina antes
+        while True:
+            try:
+                uma_volta_dos_clientes(g)
+            except Exception:  # noqa: BLE001 — a volta seguinte tenta de novo
+                log.exception("zeladoria: a volta do cliente pelo Registro mestre falhou")
+            time.sleep(CLIENTES_A_CADA_S)
+
+    threading.Thread(target=laco, daemon=True, name="nexus-zeladoria-clientes").start()
 
 
 def esquecer() -> None:

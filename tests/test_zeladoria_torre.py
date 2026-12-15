@@ -59,9 +59,10 @@ def _entrar_como(cliente, email):
 
 def test_cada_tela_abre_o_clone(logado, copiado):
     from nexus.torres.zeladoria import ABAS, TORRE
-    # as 18 abas do Radar; as telas do Nexus da OS pelo link (06/12/2026) têm a view própria e não abrem o clone
+    # as 18 abas do Radar viraram 15 telas em 10/12/2026 (Rodadas, Aprovação e os dois Históricos juntos em Cotações e
+    # Serviços); as telas do Nexus da OS pelo link (06/12/2026) têm a view própria e não abrem o clone
     do_clone = [t for t in TORRE.telas if t.id not in ("os-campo", "seguranca-os")]
-    assert len(do_clone) == 18 and set(ABAS) == {t.id for t in do_clone}
+    assert len(do_clone) == 15 and set(ABAS) == {t.id for t in do_clone}
     for tela in do_clone:
         html = logado.get(f"/t/zeladoria/{tela.id}").get_data(as_text=True)
         assert f'/t/zeladoria/app?aba={ABAS[tela.id]}"' in html and "<iframe" in html, tela.id
@@ -69,9 +70,9 @@ def test_cada_tela_abre_o_clone(logado, copiado):
 
 
 def test_app_injeta_config_e_ponte(logado, copiado):
-    html = logado.get("/t/zeladoria/app?aba=cotacoes").get_data(as_text=True)
+    html = logado.get("/t/zeladoria/app?aba=fam-cotacoes&sub=head").get_data(as_text=True)
     assert "window.ZELADORIA = " in html and '"somenteLeitura": true' in html
-    assert 'window.ZELADORIA_ABA = "cotacoes"' in html
+    assert 'window.ZELADORIA_ABA = "fam-cotacoes"' in html and 'window.ZELADORIA_SUB = "head"' in html
     assert "/static/zeladoria/ponte.js" in html and "iniciarRadarApp()" in html
     assert "<!--ZELADORIA:" not in html
 
@@ -200,3 +201,33 @@ def test_banco_fora_do_ar_avisa_sem_erro_500(logado, banco, monkeypatch):
     r = logado.get("/t/zeladoria/visao-geral")
     assert r.status_code == 200 and "O banco do Nexus não respondeu agora" in r.get_data(as_text=True)
     assert logado.get("/t/zeladoria/api/rf/rf_usinas").status_code == 503
+
+
+def test_as_telas_que_viraram_subaba_levam_a_nova(logado, copiado):
+    """10/12/2026: Rodadas, Aprovação e os dois Históricos viraram as telas Cotações e Serviços, com sub-abas. O
+    endereço salvo leva à tela nova, na sub-aba dela; a sub-aba que não existe não passa para o clone."""
+    for antiga, nova in (("rodadas", "/t/zeladoria/cotacoes?sub=abertas"), ("aprovacao", "/t/zeladoria/cotacoes"),
+                         ("andamento", "/t/zeladoria/servicos?sub=andamento"),
+                         ("historico", "/t/zeladoria/servicos?sub=feitos")):
+        r = logado.get(f"/t/zeladoria/{antiga}")
+        assert r.status_code == 308 and r.headers["Location"].endswith(nova), antiga
+    html = logado.get("/t/zeladoria/servicos?sub=feitos").get_data(as_text=True)
+    assert "/t/zeladoria/app?aba=fam-servicos&amp;sub=feitos" in html
+    html = logado.get("/t/zeladoria/app?aba=fam-servicos&sub=head").get_data(as_text=True)
+    assert "window.ZELADORIA_SUB = null" in html
+
+
+def test_as_rodadas_encerradas_abrem_em_todas_as_cotacoes(logado, copiado):
+    """Levi, 11/12/2026: "essa parte de rodadas encerradas deveria ir para a parte de todas as cotações". A sub-aba
+    saiu; o endereço salvo com ela abre o histórico, e não a sub-aba do papel."""
+    from nexus.torres.zeladoria import SUBABAS
+    assert SUBABAS["fam-cotacoes"] == ("abertas", "analista", "head", "tabela")
+    html = logado.get("/t/zeladoria/app?aba=fam-cotacoes&sub=fechadas").get_data(as_text=True)
+    assert 'window.ZELADORIA_SUB = "tabela"' in html
+
+
+def test_a_marca_da_tela_antiga_vale_para_a_nova():
+    from nexus.auth import setor_telas
+    decisoes = [{"setor_id": 7, "tela": "zeladoria/aprovacao", "liberada": True, "decidida_em": "2026-12-01T10:00"},
+                {"setor_id": 7, "tela": "zeladoria/historico", "liberada": True, "decidida_em": "2026-12-01T10:00"}]
+    assert setor_telas.vigentes(decisoes) == {7: {"zeladoria/cotacoes", "zeladoria/servicos"}}

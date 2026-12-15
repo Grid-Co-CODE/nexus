@@ -10,7 +10,8 @@ Plano e registro: `docs/superpowers/plans/2026-11-03-zeladoria-etapas-1-e-2.md`.
   Supabase (`clone/ORIGEM.md`). O Radar congelou nesse dia, junto com o Supabase (seção "A troca"): desde então **o clone
   é a casa da zeladoria e se edita direto**, como o OS Creator desde 31/10. A `ferramentas/zeladoria_limpar_clone.py`
   fica como registro de como ele nasceu.
-- **Telas:** cada uma das 18 abas do Radar é uma tela no menu do Nexus (`ABAS`: id da tela → id da aba do clone).
+- **Telas:** as abas do Radar são 15 telas no menu do Nexus (`ABAS`: id da tela → id da aba do clone). Cotações e
+  Serviços juntam cinco abas em sub-abas (seção "Cotações e Serviços").
   - A tela é a moldura da porta única (`.porta`) com o clone num iframe (`/t/zeladoria/app?aba=...`).
   - A barra lateral do clone some; o menu é o do Nexus.
   - Quem vê a torre é o setor (Base → Acessos) e, desde 11/11/2026, quem está aprovado no Radar (seção "A troca").
@@ -151,7 +152,7 @@ máquina grava; dois Nexus com estados diferentes apagariam um ao outro. Levi es
 - **Visão de 75% no desktop** (Levi, 05/11/2026: "a mesma visão que tenho quando o zoom está em 75%, fica tudo bem mais encaixado"): `zoom: 0.75` no `<html>` do clone a partir de 1000 px; a casca do Nexus fica como está, e o tablet e o celular ficam no tamanho de sempre.
 - **Carregamento discreto:** a tela inteira com o G do Radar saiu (Levi, 05/11/2026: "tire esse carregamento feio"); no lugar, a linha "Carregando a Zeladoria…". Cada tela do menu abre o clone de novo, então ela aparece a cada troca de tela (~0,6 s na cópia local).
 - **Card do fornecedor:** a coluna da grade foi de 272 para 320 px, o nome quebra a linha e os botões descem quando não cabem (o texto passava do card).
-- **Celular:** a 375 px nenhuma das 18 telas rola de lado. A tabela larga rola dentro dela, a grade fixa cai para uma coluna e a linha de botões quebra.
+- **Celular:** a 375 px nenhuma das telas rola de lado. A tabela larga rola dentro dela, a grade fixa cai para uma coluna e a linha de botões quebra.
 - **Como se faz:** tudo pela `ferramentas/zeladoria_limpar_clone.py` (a função `vestir`), que roda de novo sobre o Radar original. Prova: `tests/test_zeladoria_clone.py`.
 - **Os filtros num painel suspenso** (Levi, 06/11/2026: "quero que todos os filtros sejam suspensos alá histórico de OS do
   OS Creator!"): o modelo A do Histórico de OS (`nexus/torres/oscreator/README.md`, "Os filtros do Histórico só valem no
@@ -168,9 +169,9 @@ máquina grava; dois Nexus com estados diferentes apagariam um ao outro. Levi es
     campo (marca, lista ou data) que já vem escolhido pelo endereço (no Radar, o 1º valor visto é o padrão). A data
     (`type="date"`) aparece na etiqueta como 20/11/2026.
   - **Ficam fora:** a busca de texto, e os campos que escolhem o que a tela mostra (`FORA`: o usuário em Permissões, o
-    "Previsto adotado" e o mês da simulação de repasse).
+    "Previsto adotado", o mês da simulação de repasse e, desde 12/12/2026, a ordem da tabela dos Pagamentos).
   - **O desenho é o do Histórico com as cores do Nexus** (`zf-*` espelha o `fl-*` do `os.css`): mudou o modelo de lá,
-    leve aqui. Prova: `tests/test_zeladoria_filtros.py` (o que a peça supõe do clone e a cor só por token) e as 18 telas
+    leve aqui. Prova: `tests/test_zeladoria_filtros.py` (o que a peça supõe do clone e a cor só por token) e as telas
     na cópia de prova (abrir, digitar, aplicar, etiqueta, ×, Esc, Limpar tudo e as listas de vários valores do Financeiro).
 
 ## O Fracttal e o cronograma (etapa 5, 06/11/2026)
@@ -263,8 +264,9 @@ Dois defeitos achados no raio X das telas (Levi: "Sim, conserta"):
   12/11 eram 41 cotações aguardando o Head e uma escolha dele). Agora o seletor vem desligado para quem não é HEAD, e a
   escolha por ele (`onMudarStatusCotacao`) segue a Fila de Aprovação: cotação aprovada pelo Analista, farol da equipe
   livre (`farolQueTravaEscolha`, a mesma conta da fila; travado, a escolha é pela exceção da fila), nenhum outro
-  escolhido na rodada (trocar é pelo "Desfazer decisão" de Serviços em Andamento), e passa pelo `onEscolherFornecedor`,
-  que marca os outros concorrentes como "Não Escolhido". "Aguardando Decisão" e "Não Escolhido" o HEAD põe direto.
+  escolhido na rodada (trocar é pelo "Desfazer decisão" de Serviços › Em andamento), e passa pelo `onEscolherFornecedor`,
+  que marca os outros concorrentes como "Não Escolhido". Desde 10/12/2026 a Tabela de Cotações só mostra as duas
+  decisões (etiquetas), e as regras valem também no servidor (seção "Cotações e Serviços").
 - **Tudo o que diz "movido para a lixeira" aparece na Lixeira.** O colaborador, o gasto e a semana do planejamento da
   Equipe, a simulação da Aprovação, a parada da rota e o serviço lançado à mão no Farol Contratual iam para a lixeira e
   não apareciam nela, sem como restaurar. Entraram no `lixeiraItens`, com filtro próprio (o filtro sem item some), e a
@@ -275,6 +277,301 @@ Dois defeitos achados no raio X das telas (Levi: "Sim, conserta"):
   dado fictício (o banco não responde ao PC desde 06/12/2026): o Analista vê o seletor desligado; o HEAD escolhe e o
   concorrente vira "Não Escolhido", e as três recusas aparecem; a Lixeira lista os seis e o Restaurar devolve; a 375 px
   a página não rola de lado.
+
+## Cotações e Serviços (10/12/2026)
+
+Levi, 10/12/2026: "Juntar Rodadas, Aprovação, Histórico de Cotações e Histórico de Serviços", os números "grandes
+demais", "Vegetação e Sujidade muito pequenas", a Aprovação "com margem demais", uma visão do Head por usina e os
+Serviços em Andamento "confusos". As cinco telas viraram duas, com sub-abas dentro do clone (`FAMILIAS` no
+`radar.html`; a sub-aba escolhe a aba do Radar e as permissões por aba continuam valendo):
+- **Cotações** (`fam-cotacoes`): Rodadas recebendo cotação, Esperando o Analista, Esperando a escolha do Head e Todas
+  as cotações (Levi, 10/12/2026: os nomes curtos "deixavam muito em aberto"; o nome diz o que espera quem, e a dica no
+  passar do mouse diz o que se faz ali). O Head cai na dele, o Analista na fila dele; o `?sub=` do endereço abre a
+  sub-aba (`SUBABAS` no `__init__`, o que não existe não passa) e acompanha o clique. A rodada sem cotação aparece.
+  - **Todas as cotações é o histórico das disputas** (Levi, 11/12/2026: "essa parte de rodadas encerradas deveria ir
+    para a parte de todas as cotações. E aí vai ter todo esse histórico, do que foi escolhido, do que teve prazo
+    encerrado, do que foi aprovado. De forma mais clara. Eu gosto mais do estilo em linha... a linha muito grossa para
+    um histórico"). A sub-aba Rodadas encerradas saiu; o endereço salvo com `?sub=fechadas` abre o histórico
+    (`SUBABAS_QUE_SAIRAM` no servidor, `antigas` no `FAMILIAS`). Era uma tabela com uma linha por cotação e três células
+    de duas linhas (59 a 81 px na tela); agora é uma linha por DISPUTA (`histDisputas`: cada rodada, com ou sem
+    cotação, e a cotação avulsa por usina e serviço), da mais nova à mais antiga, com 32 px: Usina, Serviço, Período,
+    Resultado, Cotações (o número) e Valor (o do escolhido, em verde; sem escolhido, o menor; o passar do mouse diz
+    qual e o total). Nada quebra de linha: o nome comprido encurta com reticências e fica inteiro no passar do mouse.
+    - **Os filtros do alto são os resultados** (`rodadaSituacaoTipo`, a mesma conta da coluna): Escolhido, Esperando
+      decisão (o prazo acabou e há cotação com o Analista ou com o Head), Sem escolha (venceu ou fechou sem
+      escolhido) e Recebendo cotação. A busca acha pela usina ou pelo fornecedor de qualquer cotação da disputa.
+    - **A linha aberta mostra as cotações** (`histDetalheHtml`, o desenho da escolha do Head sem o botão): da mais
+      barata à mais cara, cada uma numa linha (quem, a barra, o valor, o total, e a decisão numa palavra: Escolhido,
+      Não escolhido, Reprovada, Aprovada, espera o Head, Espera o Analista; as duas decisões por extenso no passar do
+      mouse). Só leitura. Editar, Fechar (só sem escolhido) e Excluir a rodada vão nos três pontos do cabeçalho da
+      disputa, porque a linha é um `<button>`; a observação, o motivo da renegociação e o histórico de valor de cada
+      cotação, nos três pontos dela. O Comparativo saiu (a linha aberta compara em barras), e o Exportar CSV continua
+      com uma linha por cotação. O mesmo detalhe abre na rodada que ainda recebe cotação.
+  - **Esperando o Analista:** uma linha por cotação, divisória de 1 px, o valor em Poppins 600 com algarismos alinhados; na linha,
+    só Aprovar p/ Head e Reprovar; Observação, Simular, Editar valor e Excluir nos três pontos (`menuMaisHtml`, fixo na
+    janela e dividido pelo zoom de 75%).
+  - **Esperando a escolha do Head:** por usina, com as contagens; aberta, a usina tem uma lista por disputa (serviço e
+    rodada), do mais barato ao mais caro, e em cada linha quem, a barra, o valor por hectare ou por módulo, o total e o
+    Escolher (farol travado, "Escolher por exceção"). Levi, 11/12/2026: "dá para colocar aquelas barras que tinha na
+    primeira versão, comparando os valores... o total do lado dos valores", não embaixo. A barra é o valor sobre o mais
+    caro da disputa (`headOfertaHtml`), a mais barata em verde, e o passar do mouse diz quanto fica acima da mais
+    barata; a oferta sozinha não ganha verde. Até 10/12 era uma tabela fornecedor × disputa: com a barra, duas disputas
+    lado a lado pediam 1.100 px de tela para 886. A grade é uma só por usina (`zel-disputas`, linhas em `subgrid`), então
+    as colunas das disputas ficam alinhadas; o cabeçalho de cada uma diz "Por hectare" ou "Por módulo" e "Total". No
+    celular a linha vira bloco: quem, a barra inteira, o valor com o total ao lado e os botões. A usina pelo
+    `usinaPorRotulo`, senão pelo texto.
+  - **Vegetação e Sujidade** numa etiqueta do tamanho do nome da usina (5 crítico, 4 severo, 3 alerta, 1-2 mudo), na
+    fila, na rodada e no Head: o nível da abertura da rodada (a data da cotação na fila), o de hoje no passar do mouse.
+- **Serviços** (`fam-servicos`): Em andamento, Execução terminada e Ranking dos fornecedores.
+  - **Em andamento:** só o que tem fornecedor escolhido (o resto mora em Cotações; o Kanban perdeu "Em cotação" e
+    "Aguardando aprovação do Head"), num bloco por usina (o nome, Vegetação e Sujidade, o cliente e quantos serviços)
+    com um cartão por serviço lado a lado (Levi, 11/12/2026: "agrupar por usina... expandir lateralmente"): o bloco nasce
+    da largura de até 3 cartões e cresce até 1,5 vez isso para fechar a linha; o bloco com atraso vem primeiro. No
+    cartão, o serviço é o título ("uma ênfase maior no serviço"), embaixo quem faz e a linha de apoio; depois o estado
+    real ("Executado em 17/10 · faltam 4"), a barra das fases, "O que falta" e as etapas inteiras num "Ver as etapas".
+    Os serviços do App (`S<n>`) ainda não entram (decisão do Levi: depois).
+  - **As quatro visões de Em andamento** (Lista, Kanban, Linha do tempo e OS (Kanban); a dica de cada botão diz o que
+    ela mostra). **O Kanban é por situação** (Levi, 11/12/2026: "muito pequeno" e "não entendi muito bem esse Kanban"):
+    as colunas eram as quatro fases pela 1ª etapa aberta, e os 132 serviços caíam todos em "Preparação", com letra de 7
+    a 9 px na tela. Agora são três colunas pelo que a execução diz (`andamentoSituacao`): A começar (sem início real),
+    Em execução (com início, sem fim) e Executado, falta fechar (com fim e etapas abertas); no dado real, 80, 14 e 38.
+    A coluna mais cheia fica mais larga (`--f1..3`), o cabeçalho conta os atrasados, e os atrasados vêm primeiro. O
+    cartão (letra de 11 a 15 px na tela, pelo `--k`) traz a usina, o serviço e quem faz, o estado e "Falta X e mais
+    N"; só o atraso de data vira etiqueta (a etapa pulada já está no "Falta"). Clicar leva à Lista, com o cartão do
+    serviço no meio da tela e marcado por 2,6 s (`ui.andamentoAlvo`, `zel-cartao--alvo`). A 375 px, uma coluna embaixo
+    da outra.
+  - **O Resumo do cronograma**, embaixo da Linha do tempo (Levi, 11/12/2026: "meio quebrado, tem uma fonte que tá menor
+    que a outra"; as barras ficaram como estavam): eram duas tabelas que rolavam de lado cada uma, datas na fonte mono
+    e a situação num tamanho fixo que o zoom encolhia. Agora (`resumoLinhaDoTempoHtml`, classes `tl-res-*`): colunas de
+    largura fixa, uma linha por serviço, o período numa linha ("24/10 a 25/11"; em aberto, "desde 13/11"), tudo na
+    letra da tabela com os algarismos alinhados, e na Situação o estado com a etiqueta Atrasado ou Atenção (as duas
+    juntas descem de linha). Duas tabelas lado a lado só com mais de 8 serviços e largura para as duas. Vale também na
+    Rota da equipe (Criticidade), fora da família: por isso o CSS usa `var(--k,1)`. No celular a tabela rola dentro
+    dela, com `display:table` (o Radar põe toda tabela em bloco no celular, e em bloco as larguras das colunas não
+    valem).
+  - **As etapas que o Nexus marca sozinho** (11/12/2026; Levi: "pega da própria OS ou a pessoa tem que preencher?", e
+    depois "Sim, automatiza" e "Gravar pelo servidor"; desenho em
+    `docs/superpowers/specs/2026-12-11-etapas-automaticas-zeladoria-design.md`): `nexus/zeladoria/etapas_auto.py`, uma
+    volta a cada 10 min no servidor (sobe com o gravador, ao lado das rondas; lê o SSO já carregado e, sem ele, pula),
+    nas cotações com fornecedor escolhido e nas OS do contrato anual (a Rota e o Planejamento não têm link de terceiro).
+    Documentos de segurança e Início do serviço pela 1ª APR do link da OS; Agendamento pelo 1º prazo do link (início e
+    fim); OS de vistoria interna e Vistoria final interna pela OS do Radar ligada ao serviço (o vínculo, ou sem vínculo
+    escrito o mesmo número) com "Vistoria inicial" ou "Vistoria final" no começo da observação (a final, concluída);
+    Fim do serviço pelo último RDO do link, só com a OS do serviço fechada (concluída no Radar ou no Fracttal); aberta,
+    o cartão mostra "último RDO". Contrato com o jurídico e as vistorias externas ficam à mão.
+    - **Nunca passa por cima:** a etapa feita, a data real preenchida e a etapa mexida à mão ficam. O clone grava
+      `manual` em toda marcação e desmarcação pela tela, e a volta não a toca mais. Só conta o que veio pelo link
+      (`os_link`), com uma exceção.
+    - **A APR do site antigo marca os Documentos de segurança** (14/12/2026, Levi: "As duas marcam"): a APR que o
+      terceiro faz no site, com o número da OS digitado (casada pelos dígitos, `osg._da_os`; o serviço `S<n>` nunca
+      casa), marca Documentos de segurança quando é anterior à 1ª do link (no mesmo dia vale a do link), com a origem
+      `apr_site`. **O Início do serviço segue só pela APR do link**: é data real do serviço, e número digitado errado
+      não muda a data de ninguém. O RDO e o prazo também seguem só pelo link.
+    - A etapa marcada guarda `auto` (apr, apr_site, prazo, os, rdo), e o cartão diz a origem ao lado da data
+      ("08/12/2026 · pela APR do link", "· pela APR do site antigo"; `ORIGEM_AUTO` no clone, que o teste confere contra
+      o `etapas_auto.ORIGEM`); cada serviço marcado deixa uma linha no `log` (`etapa-automatica`). O fim marcado move o
+      serviço para Execução terminada e conta no Financeiro, como o fim à mão.
+    - **O ensaio com o dado real (só lendo):** em 11/12/2026, 78 serviços em andamento (11 cotações, 67 OS do
+      contrato), 66 com número de OS; nenhuma APR, RDO ou prazo tinha vindo pelo link (as 217 APRs do SSO vieram do
+      site), então a 1ª volta marcaria só 6 OS de vistoria interna. Em 14/12/2026, com a APR do site valendo: 20
+      serviços têm APR do site, 2 já estavam marcados e 18 ganham Documentos de segurança (a usina da APR é a do serviço
+      nos 18; num deles só a grafia muda), nenhum Início muda, e a 2ª volta não grava nada.
+    - Ainda à mão também: concluir a OS ligada em Serviços › OS (Kanban) grava o início e o fim reais
+      (`gravarRealNoServico`), com a data de conclusão do Fracttal sugerida; isso é manual e vence a volta.
+  - **Execução terminada:** a execução terminou (`dataExecucaoFim` até hoje), com a etiqueta "faltam N" das etapas abertas.
+    **Ranking dos fornecedores:** a faixa de até quatro números (`zel-numeros`), a evolução e o ranking.
+- **Os endereços antigos** respondem 308 para a sub-aba (`TELAS_QUE_VIRARAM_SUBABA`), e a marca do setor em Base →
+  Acessos vale para a tela nova (`setor_telas.RENOMEADAS`). Atalho de dentro do clone que pula para uma aba fora da
+  família sai dela; para Serviços, leva a página do Nexus (`irParaTelaNexus`).
+- **A decisão do Head no servidor** (`gravacao.conferir_decisao_do_head`): quem não é HEAD não muda o `status_head`
+  (linha nova só "Aguardando Decisão" ou vazia), e a rodada tem um escolhido só (o grupo é a rodada, ou usina e serviço
+  sem rodada; a excluída não conta). No clone: o Analista não muda a cotação decidida, nem aprova numa rodada com
+  escolhido ("desfaça a decisão para reabrir"); escolher fecha a rodada e o Desfazer reabre; a exceção do farol vale
+  para a cotação (fica no log `liberar-excecao`), não libera o fornecedor.
+- **O visual das duas telas** (Levi, 10/12/2026, pela revisão com as Web Interface Guidelines da Vercel: "botões
+  maiores que os valores, espaço mal aproveitado, contraste mal feito"). A causa era o zoom de 75% (seção "O visual"):
+  o CSS de 13 px virava 9,75 px na tela, e a etiqueta do farol, 7,5 px.
+  - **A letra de Cotações e Serviços não encolhe com o zoom:** o `<main>` das telas da família ganha `zel-fam`, com
+    `--k: 1.3333` de 1000 px para cima, e cada tamanho se escreve como o da TELA vezes `--k`
+    (`calc(13px*var(--k))`). Medido a 1440 px: valor 15 px, botão 12, etiqueta 10,5; nada abaixo de 10,5. O resto do
+    Radar segue no zoom.
+  - **O valor pesa mais que o botão:** na linha, o botão é contornado (`zel-bt-ok`, verde no passar do mouse;
+    `zel-bt-quieto`, sem borda), o verde cheio fica só no botão principal do alto. O que é raro vai nos três pontos.
+  - **Colunas alinhadas de linha a linha** pelo `subgrid` (`.zel-fila`, `.zel-rodadas`), com o cabeçalho na mesma
+    grade; no celular a linha vira bloco e o cabeçalho some.
+  - **Rodadas:** colunas Usina, Serviço, Período, Prazo (aberta: "fecha amanhã", em amarelo até 2 dias) ou Resultado
+    (no histórico: "Escolhido: X", ou de quem é a vez, "Esperando a escolha do Head" ou "Esperando o Analista", em
+    amarelo; só sem nada pendente, "Prazo vencido, sem escolha", sem cor), Cotações e o valor. A linha é um `<button>`.
+  - **Tabelas** (Execução terminada, Ranking): o fornecedor com o farol embaixo, a usina com o serviço e a rodada
+    embaixo, o valor por unidade em cima e o total embaixo, com algarismos alinhados; Editar valor e Excluir nos três
+    pontos. Assim a tabela cabe a 1440 px sem rolar.
+  - **Em andamento, o cartão neutro** (Levi, 10/12/2026: "muito vermelho", e a faixa colorida na lateral com o canto
+    arredondado "já tá manjado"): sem faixa nem título vermelho. O atraso é UMA etiqueta ao lado do estado: "Atrasado"
+    (a execução ou uma etapa passou da data prevista) ou "N etapas puladas" (uma seguinte já foi marcada), o porquê no
+    passar do mouse. "O que falta" é texto com um ponto de cor (vermelho atrasada ou pulada, amarelo no prazo), duas à
+    vista e "mais N" com o resto no passar do mouse. O número da OS fica centrado no campo.
+  - **O espaço também passa pelo `--k`** (Levi, 10/12/2026: "as letras estão muito perto uma da outra"; a medida: a
+    letra vencia o zoom e o espaço não, o preenchimento de 14 px do cartão virava 10,5 na tela, e o vão entre blocos,
+    7,5). Em Serviços o preenchimento, os vãos e as células das tabelas (`zel-fam-servicos`, a classe da família no
+    `<main>`) se escrevem como a letra, `calc(16px*var(--k))`. Entrelinha de 1,5 no texto pequeno e um leve espaço
+    entre letras (0,01em; os rótulos em maiúsculas, 0,06em).
+  - **A ordem do cartão segue a leitura em F** (cada linha começa pela palavra que informa; perto dentro do grupo,
+    longe entre os grupos): em cima quem e onde (usina e níveis; serviço e quem faz; a linha de apoio, contrato e
+    origem, numa linha só e inteira no passar do mouse), uma linha divisória, embaixo a situação (o estado com a barra
+    das fases; o que falta). O serviço sai em caixa baixa ("Limpeza de módulos"): o texto todo em maiúsculas se lê
+    mais devagar. Na Execução terminada a célula começa pelo que aconteceu ("Concluído 04/12/2026") e as etapas
+    abertas vêm embaixo.
+  - **O "Ver as etapas" com a letra do cartão** (Levi, 11/12/2026: "está num estilo diferente que os demais"): sem o
+    triângulo do navegador (seta própria, "Esconder as etapas" aberto), sem a fonte mono e as pílulas do Radar; a fase
+    com o rótulo de "O que falta", a etapa com um ponto (cheio verde feita, anel amarelo aberta, anel vermelho atrasada
+    ou pulada, a mesma conta de "O que falta") e a data à direita, que desce de linha quando não cabe. A etapa é
+    clicável pelo teclado (Enter ou espaço).
+  - Foco visível (`--foco`) em tudo o que se clica, e `prefers-reduced-motion` respeitado. Contraste medido nos dois
+    temas: o texto mais fraco dá 5,4:1.
+- **Prova:** `tests/test_zeladoria_clone.py` (no node: um escolhido por rodada, o Analista e a decisão, a exceção por
+  cotação, a sub-aba, a barra da escolha do Head e o histórico em linha, fechado e aberto),
+  `tests/test_zeladoria_decisao_head.py` (o servidor) e `tests/test_zeladoria_torre.py` (as 15 telas, os 308, a marca
+  que vale, a sub-aba que saiu). Na tela, a cópia de prova com o dado real só lido, no computador, a 375 px e nos
+  dois temas. A 375 px, prove no navegador com a janela emulada: o Edge sem janela (`--headless`) não desce de ~500 px
+  e a foto parece rolar de lado quando não rola.
+
+## O Farol Contratual e os Contratos Anuais em linha (12/12/2026)
+
+Levi, 12/12/2026: "faça um rebrand desse farol contratual. E dos contratos anuais eu tô vendo muito card à toa... muito
+card, muita tabela". As duas telas entram no desenho de Cotações e Serviços: o `<main>` ganha `zel-fam` (a letra não
+encolhe com o zoom; `zel-tela-farol`, `zel-tela-contratos`), a explicação vai para o "!" do título (`TELA_EXPLICA`, no
+lugar da frase embaixo do título, do parágrafo solto e do cartão "Regras aplicadas"), e tudo o que era cartão de número
+ou tabela virou a lista em linha `zel-lst` (uma grade por lista, linhas em `subgrid`, 32 px por linha, nada quebra de
+linha; cada lista dá as colunas, `zel-lst--farol`, `--contratos`, `--escopo`, `--os`, `--extras`, `--parcelas`, `--cob`).
+As contas não mudaram (`analiseUsinaInfo`, `situacaoEscopo`, `coberturaUsinas`): só o desenho.
+- **Farol Contratual.** Eram 16 cartões de número em seis faixas, dois cartões de barras, uma tabela de 15 colunas com
+  três linhas por célula e dois cartões no pé (umas 17 telas de altura a 1440 px; agora 4, com o cliente sem regra fechado).
+  - **O alto** (`farolPlacarHtml`): uma faixa de pastilhas (o todo) e uma grade de duas linhas, Roçagem e Lavagem, com a
+    barra das situações e os números No prazo, Fora do prazo, Vencida não feita, Pendente e Sem fazer há +30, +60 e +90
+    dias. **Todo número é um botão que filtra a lista** (o `data-analise-kpi` de sempre; clicar de novo volta). Os
+    indicadores `sv_venc`, `sv_pend`, `lm_venc` e `lm_pend` nasceram para isso.
+  - **A lista** (`farolGruposDe`, `farolLinhaHtml`): um grupo por cliente (por Responsável O&M quando um cliente está
+    filtrado), e o grupo diz a regra do contrato uma vez, com a barrinha de cada serviço em cima da coluna dele. O
+    cliente sem regra cadastrada nasce fechado (a tela é o farol do contrato) e, com filtro, busca ou número escolhido,
+    tudo abre; o que a pessoa abriu ou fechou fica (`ui.farolGrupos`). A linha da usina: o prazo do contrato ("venceu
+    há 53 d"), e a roçagem e a lavagem numa palavra colorida e há quantos dias. A ordem é a de sempre (o pior primeiro).
+  - **O que saiu da linha está na usina aberta** (`analiseDetalheHtml`): cidade, responsável, técnico, potência, área,
+    mobilização, poda química e receitas, cada serviço registrado (o lançado à mão se edita e exclui ali), o Lançar
+    serviço e a marca de responsabilidade do cliente. A coluna Prioridade saiu (a palavra da situação já diz).
+- **Contratos Anuais.** Eram seis cartões para escolher o contrato, um cartão de cabeçalho, onze cartões de número e
+  quatro tabelas uma embaixo da outra.
+  - **A lista dos contratos compara** (`contratoLinhaHtml`, `contratoResumo`): vigência, quanto decorreu, escopo,
+    alertas (usina com roçagem contratada há 90 dias ou mais sem roçagem, ou Vegetação ou Sujidade em 4 ou 5 no serviço
+    contratado) e parcelas pagas. Clicar abre o contrato embaixo.
+  - **O contrato aberto** (`contratoCabHtml`): o nome, o "+ Usina no escopo" e o resto nos três pontos (Editar, Gerar ou
+    Reaplicar plano no Financeiro, Relatório, Excluir); a ficha numa faixa sem moldura (Vigência, Valor global, Previsto
+    até hoje, Pago, Regras), com os avisos de sempre ("renovar ou aditivo?" a 60 dias do fim, plano diferente do valor
+    global).
+  - **Uma seção por vez** (`ui.ctrSecao`, `contratoSecoesHtml`): Usinas do escopo, OS do contrato, Lavagens extras (só
+    quando há) e Parcelas. No escopo, a pastilha de alerta só aparece quando o número não é zero, e a linha da usina
+    tem o "+ OS" à vista e o resto nos três pontos (+ Lavagem extra, + Serviço já feito, Ver a ronda, Editar, Tirar do
+    escopo; eram cinco botões por linha). O fundo vermelho da linha saiu: o "há N d" fica vermelho.
+  - **Cobertura das usinas:** os cinco cartões de número viraram os filtros do alto (o mesmo `data-cob-kpi`, com o
+    "Todas"), e o filtro de Status do painel saiu por isso.
+- **No celular** a linha vira bloco, com o rótulo de cada dado (`data-rot`), e a grade do placar vira quatro números
+  por linha com o rótulo em cima. O "!" virou uma folha de baixo para cima em todas as telas da família: preso ao
+  botão, saía da tela quando o título é comprido.
+- **A altura da linha se mede sem multiplicar pelo zoom:** o `getBoundingClientRect` do clone já vem na medida da tela
+  (o `zoom: 0.75` do `<html>` entra na conta). Multiplicar de novo deu os "24 px" que este guia dizia até 12/12; a
+  letra, que vem do `getComputedStyle`, é a que se multiplica por 0,75.
+- **Prova:** `tests/test_zeladoria_clone.py` (no node, com dado fictício: a linha e o grupo do Farol, o placar com os
+  números que filtram, a linha do contrato, a linha do escopo com as ações nos três pontos, as seções, e a trava de que
+  as duas telas não trazem `kpiTile`, `class="card` nem `<table`). Na cópia de prova com o dado real só lido
+  (12/12/2026): a 1440 px, linhas de 32 px, letra de 10,5 a 16 px, sem rolar de lado e sem erro no console; a 375 px,
+  sem rolar de lado; contraste de 5,0:1 para cima nos dois temas. Não foram clicados Editar, Excluir, + OS nem os
+  lançamentos (mudariam o dado da cópia).
+
+## O Financeiro em linha (12/12/2026)
+
+Levi, 12/12/2026: "Agora rebranding da parte financeiro". O Financeiro entra no desenho de Cotações, Serviços, Farol e
+Contratos: sem cartão de número, sem cartão de seção, linha fina, a explicação no "!" e uma seção por vez. As contas
+não mudaram (`finMesInfo`, `financeiroPorMes`, `statusPagamento`): só o desenho. Medido a 1440 px com o dado real, a
+altura das visões caiu de 12 a 30 mil px para 1 a 3 mil.
+- **A letra de verdade na tela inteira:** o `<main>` ganha `zel-fam zel-tela-financeiro`, que ANULA o zoom de 75% do
+  clone (`zoom: 1.3333`, com o `--k` de volta a 1). Por quê: as tabelas e os gráficos do Financeiro são em px fixo, e
+  encolhidos o cabeçalho da tabela ia a 7,9 px na tela. Não se reescreveu cada tamanho com `--k`, como nas outras
+  telas: o CSS `fx-*` é grande e veio do Radar. Efeito: cabe 25% menos coluna do que antes, por isso as larguras das
+  tabelas foram medidas (abaixo). O menu dos três pontos usa o zoom que vale para o elemento (`zelZoomDe`: o do clone
+  vezes o da tela), senão abria fora do lugar.
+- **As abas em dois níveis** (`FIN_GRUPOS`, `finAbasHtml`): eram seis botões de nome comprido numa fila que quebrava.
+  Agora Visão executiva, Terceirizados, Primarizados e Geral (só o HEAD); dentro de Terceirizados e de Primarizados,
+  Mês a mês ou Pagamentos (o antigo "Acompanhamento de Pagamentos"). O `data-fin-sub-aba` e o `ui.finSubAba` são os de
+  sempre (`executivo`, `mensal`, `acompanhamento`, `mensalEquipe`, `equipe`, `geral`); a aba do grupo leva à visão
+  aberta dele, ou à 1ª.
+- **A explicação de cada visão no "!"** (`TELA_EXPLICA['fin_' + a visão]`), no lugar da frase embaixo do título e do
+  parágrafo solto de cada visão.
+- **Os números em ficha, sem moldura** (`finNumHtml`, `zel-fin-kpi` dentro de `zel-fin-kpis`: o rótulo em cima, o
+  valor grande, o detalhe embaixo, como a ficha do contrato; só o crítico, o alerta e a simulação colorem o valor):
+  os cinco cartões da Visão executiva (`finKpisHtml`; o Simulado e o Previsto + simulado só aparecem com um cenário
+  somado, eram dois cartões apagados), os do Mês a mês e os oito dos Pagamentos. Nas visões que ainda usam o `kpiTile`
+  (Primarizados e Geral), o CSS da tela desenha o mesmo cartão como ficha. A 1ª versão era uma pastilha com o número
+  colorido e o rótulo em maiúsculas, e o Levi achou a tela "feia e pouco profissional" (o acabamento, abaixo).
+- **O acabamento** (Levi, 12/12/2026: "eu acho o design feio e pouco profissional... exceto mês e versus meta, o
+  resto centralizado, vertical e também no cabeçalho"; e a Meta "com esse card sobrando na lateral esquerda, tá muito
+  esquisito. Centraliza a meta também... só esse vs meta que deixa sem estar centralizado"):
+  - **Tabela e lista centradas**, cabeçalho e célula, na horizontal e na vertical (três regras do bloco de CSS da
+    tela). Ficam de fora só a 1ª coluna (à esquerda) e a que fecha a linha (`zel-fin-fim`, o "vs meta", e as ações), à
+    direita. Coluna nova já nasce centrada; alinhamento escrito na célula (`style="text-align:right"`) vence a regra,
+    não escreva.
+  - **O que se edita na linha não tem caixa** (a meta do mês, o orçamento, o previsto da lista dos Meses): centrado,
+    com um tracejado embaixo; a caixa só aparece no foco.
+  - **Uma barra de controles** (`finBarraHtml`): o Tipo, o Período e a Simulação à esquerda, Exportar relatório e
+    Explicar pro Financeiro à direita, os dois contornados (eram cinco fileiras em estilos diferentes, com um botão
+    verde cheio). O seletor da simulação só ganha cor com um cenário escolhido.
+  - **O aviso é uma linha com um ponto de cor** (`fx-aviso` dentro de `zel-fin-avisos`; vermelho o que trava, amarelo
+    o que avisa), não a caixa cheia de lado a lado.
+  - **As seções, o nível 2 e o "Ver por"** são texto com fundo discreto na escolhida: eram três fileiras de pastilha
+    branca competindo.
+  - **A faixa da meta** começa pela frase do mês (`data-fin-leitura`), com o orçamento que se edita ao lado do título;
+    a legenda e os parágrafos foram para o "!" (`fin_executivo`). **No gráfico**, verde é só o que já foi pago, o
+    lançado a pagar é cinza e a provisão, o amarelo riscado; os preenchimentos usam os tokens `*-cheio`, que valem nos
+    dois temas.
+  - **Pagamentos do mês e Composição:** a semana é uma linha (sem a tarja cheia), a ação do detalhe por fornecedor é
+    um link (eram até seis botões empilhados), e a categoria da Composição tem a linha da cor dela em cima, sem caixa.
+    Na provisão, o zero sai sem cor.
+  - **O mês dos Primarizados e do Geral** é uma ficha com um fio em cima (`zel-fin-mes`: o mês, o valor, o detalhe),
+    não a caixa com o rótulo em maiúsculas; só o valor que estourou o previsto ganha cor, e a classe diz o farol (o
+    `rgb()` escrito no botão saiu). No gráfico dos Primarizados, o mês sem previsto tem a barra neutra: era vermelha
+    em todo mês, porque sem previsto a conta do farol dá "acima".
+- **Uma seção por vez** (`finSecoesHtml`, `finSecaoAtual`, a escolha em `ui.finSecoes[visão]`):
+  - Visão executiva: Resumo (a faixa da meta, o gráfico e a tabela mês a mês), Composição, Pagamentos do mês (as
+    semanas fecham e abrem, a de hoje aberta, com ‹ e › para trocar o mês), Provisões, Alterações e Simulação. O mês
+    escolhido no gráfico ou na tabela vale em todas; o Tipo, o Período, a simulação somada e os filtros ficam em cima.
+  - Terceirizados, Mês a mês: Meses (uma lista que junta os cartões do mês e a tabela da projeção: parcelas, a pagar,
+    em aberto, o previsto que se edita na linha, contra o previsto e o farol; clicar no mês filtra as outras seções),
+    Fornecedores e serviços, Retiradas (só quando há) e Parcelas.
+- **A ação principal à vista, a rara nos três pontos:** na provisão, Definir fornecedor ou Lançar no financeiro, e
+  Editar, Cancelar e Histórico no menu (eram até quatro botões empilhados, 71 px por linha); no cenário, Somar no
+  gráfico e Promover, e Duplicar e Excluir no menu; na parcela e no gasto, Histórico, Duplicar e Excluir no menu.
+- **O cenário nasce fechado** (`u.cenAberto`, `data-fin-cen-abrir`): uma linha por cenário; aberto, os itens e o
+  formulário de incluir. Só o que está somado no gráfico nasce aberto. Eram 16 abertos, um embaixo do outro.
+- **As tabelas longas de 30 em 30** (`finPagina`, `FIN_PAGINA`, a contagem em `ui.finPag`): as parcelas, os pagamentos
+  e os gastos da equipe, com o Mostrar mais e o Mostrar tudo. Eram 318 parcelas e 569 gastos inteiros na tela.
+- **A linha fina:** nos Pagamentos a célula é uma linha só (o texto inteiro no passar do mouse, dois cliques para
+  editar, como sempre) e a linha tem 30 px (eram 50 a 627); nos gastos da equipe, 33 px (eram 63 a 81).
+- **Um Filtros por visão:** a cidade e o estado, que valem para todas as parcelas, entram na barra de filtros da visão
+  quando ela tem uma (Pagamentos e Parcelas); eram dois botões Filtros na mesma tela. A ordem da tabela dos Pagamentos
+  saiu do painel (`FORA` do `filtros.js`: ordenar não é filtrar, e virava "Ordenar por: Filtros"). A Meta padrão não
+  aparece nos Primarizados, onde nunca valeu.
+- **Quem só vê o Financeiro** continua navegando: as seções, o Mostrar mais, o abrir do cenário e o Histórico estão
+  no `FIN_NAV_SO_LEITURA`.
+- **O que ficou como estava, só com a casca nova** (abas, letra, números em ficha, sem moldura, linha fina e 30 em 30):
+  Primarizados (as duas visões), o Geral, a Composição e a tabela de Alterações. Redesenhar cada uma fica para quando
+  o Levi pedir.
+- **Prova:** `tests/test_zeladoria_clone.py` (no node, com dado fictício: as abas em dois níveis e quem vê cada uma, a
+  ficha dos números com o simulado só quando há cenário, as seções, o 30 em 30, a trava do desenho e a do acabamento:
+  as três regras de centrar, o "vs meta" à direita, a Meta sem caixa e nenhum `#hex` no CSS da tela). Na cópia de prova
+  com o dado real só lido (12/12/2026): a 1440 px, nenhuma visão rola de lado, só a tabela dos Pagamentos rola dentro
+  dela (14 colunas que se editam); as tabelas de parcelas, provisões e gastos cabem; linhas de 28 a 38 px; letra de
+  10 px para cima; sem erro no console. A 375 px, nenhuma visão rola de lado (o seletor da simulação com nome comprido
+  e as listas do Geral empurravam a página). No tema claro, o valor da provisão em texto passou ao amarelo do tema (o
+  laranja do gráfico dava 2,6:1); depois do acabamento, o texto mais fraco dá 5,4:1 no claro e 5,7:1 no escuro. Não
+  foram clicados Promover, Lançar, Editar, Excluir nem a edição das células (mudariam o dado da cópia).
 
 ## Os textos reservados do clone (19/11/2026)
 
@@ -475,6 +772,41 @@ dele, "garanta que nada se perca ou se quebre".
   da usina lá), decifrada na hora pela `NEXUS_CHAVE_CADASTRO`; sem ela, a usina casa mas a pessoa não vem.
 - Prova: `tests/test_zeladoria_pessoas_cadastro.py` (a usina casada traz as três pessoas; a que não bate com nada, ou
   é de outro cliente, fica sem par; a excluída some da resposta; sem a chave do cadastro não quebra).
+
+## O cliente pelo Registro mestre (14/12/2026; `nexus/zeladoria/clientes_mestre.py`)
+
+**O caso.** A base que veio do Radar tinha a nomenclatura dela: as usinas com o cliente como o Registro mestre escreve,
+e as tabelas do contrato e do financeiro com outro nome para o mesmo cliente. Medido em 14/12/2026 no banco: em
+`zeladoria_contratual` e `zeladoria_contratual_docs`, 8 dos 16 clientes fora da grafia do cadastro (3 só na caixa e no
+acento; 5 com palavras a mais: o "Energia" no fim, a razão social depois de uma barra, a associação entre parênteses), e
+um cliente em três grafias no `financeiro_parcelas` e no `fin_cenario_item`. O Comando › Contratos cruza por nome
+(`comando.gerencial.chave_cliente`) e não achava as linhas dos 5: a meta de roçagem e de lavagem do contrato saía vazia
+na aba Indicadores, sem aviso, e a aba Pontos os listava como "cliente do Radar sem contrato". O Levi: "Sempre adapte de
+acordo com o registro mestre do Nexus [...] O Nexus é superior a tudo [...] adaptar de uma vez por todas".
+
+**A regra: o cliente de toda tabela da Zeladoria é o nome do Registro mestre** (`cadastro_nexus · clientes`). Quem
+garante é uma volta do servidor (`gravacao._ligar_clientes`: 90 s depois de subir e de hora em hora, só onde a gravação
+está ligada), que lê os clientes do banco e reescreve a coluna `cliente` pelo resolvedor do cadastro
+(`nexus/cadastro/clientes_nomes.py`; a regra dele está em `nexus/cadastro/CLAUDE.md`):
+- só a coluna `cliente` muda, em toda tabela que a tem (hoje `usinas`, `zeladoria_contratual`,
+  `zeladoria_contratual_docs`, `financeiro_parcelas`, `fin_cenario_item`, `regras_cliente_zeladoria`); o histórico
+  (`tabelas.HISTORICO`) não é reescrito;
+- o nome que não é de cliente do cadastro fica como está (o "Vários" do financeiro; o nome que cita dois clientes) e sai
+  no log do servidor, para alguém acertar;
+- cada troca deixa uma linha no registro (`log`, ação `cliente-do-registro-mestre`): a tabela, o nome de antes, o de
+  depois e quantas linhas;
+- a linha que alguém salvar com outro nome (digitada, ou a página aberta antes da troca) é acertada na volta seguinte;
+- cadastro não lido (banco fora) = a volta não faz nada;
+- **cliente novo entra primeiro no Registro mestre** (Base → Clientes): o nome que começa com o de um cliente que já
+  existe é lido como esse cliente (o registro guarda o nome de antes, para desfazer).
+A tabela de apelidos de cliente do clone (`CLIENTE_ALIAS`) ficou: com os nomes iguais ela não tem mais o que traduzir.
+
+**Como provar.** `tests/test_zeladoria_clientes_mestre.py` (o gravador de verdade, nomes fictícios: a troca, o rastro, a
+2ª volta sem gravar, o que fica, o histórico intocado, o cadastro vazio) e `tests/test_cadastro_clientes_nomes.py`. O
+ensaio com o dado real, sem gravar (14/12/2026, `clientes_mestre.trocas` sobre o banco): 82 linhas em 4 tabelas (42 no
+contratual, 25 nos documentos, 15 no financeiro), 62 linhas de "Vários" ficam; os 5 clientes sem ligação no Comando ›
+Contratos passam a ligar (de 0 para 6, 1, 7, 2 e 1 linhas) e a 2ª volta não troca nada. **No ar**, depois de subir: a
+aba Pontos dos Contratos deixa de listar cliente do Radar sem contrato, e o registro da Zeladoria mostra as trocas.
 
 ## O que falta
 

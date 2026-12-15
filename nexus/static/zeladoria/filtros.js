@@ -22,8 +22,9 @@
   if (w.__zeladoriaFiltros) return;
   w.__zeladoriaFiltros = true;
 
-  // o usuário cujas permissões se vê, o previsto que o Financeiro adota e o mês da simulação de repasse
-  var FORA = { "flt-perm-outro-usuario": 1, "flt-fin-geral-prev": 1, "flt-gj-mes": 1 };
+  // o usuário cujas permissões se vê, o previsto que o Financeiro adota, o mês da simulação de repasse e a ordem
+  // da tabela de pagamentos (ordenar não é filtrar: no painel, virava "Ordenar por: Filtros")
+  var FORA = { "flt-perm-outro-usuario": 1, "flt-fin-geral-prev": 1, "flt-gj-mes": 1, "flt-fin-acomp-ordenar": 1, "flt-fin-acomp-ordem": 1 };
   // o nome do campo pelo fim do id, quando a 1ª opção não diz ("Região (todas)" já diz "Região")
   var ROTULOS = {
     cliente: "Cliente", alerta: "Alerta", estado: "Estado", usina: "Usina", mes: "Mês", cidade: "Cidade", uf: "Estado",

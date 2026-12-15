@@ -60,7 +60,7 @@ def e1(tela):
 
 
 def test_a_regra_e_pelo_cliente_e_a_reserva_pelo_nome_do_fracttal():
-    assert not visao.cobra_ronda("E1") and not visao.cobra_ronda(" e1 ") and not visao.cobra_ronda("E1 Energia")
+    assert not visao.cobra_ronda("E1") and not visao.cobra_ronda(" e1 ")
     assert visao.cobra_ronda("Thopen") and visao.cobra_ronda("Elis Energia") and visao.cobra_ronda("Faro Energy")
     # o cliente decide: com ele, o nome não importa (nem para tirar, nem para pôr)
     assert visao.cobra_ronda("Thopen", "E1 - Poconé - MT") and not visao.cobra_ronda("E1", "Poconé")
