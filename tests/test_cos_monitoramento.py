@@ -2,6 +2,8 @@
 
 O kW, a situação e a curva vêm prontos da Ronda COS, pelo Andamento (`GET /api/nexus/geracao` e `/geracao/curvas`); daqui
 são os filtros, a faixa e o desenho da curva (nexus/cos/monitoramento.py). Nada vai à rede, e os dados são fictícios."""
+import gzip
+import json
 import urllib.parse
 
 import pytest
@@ -249,6 +251,61 @@ def test_os_inversores_ao_vivo_pelo_servidor_do_nexus(ligada, logado, monkeypatc
     assert logado.get("/t/cos/monitoramento/ronda-api/registros").status_code == 404
     assert logado.get("/t/cos/monitoramento/ronda-api/scada/curva/../auth").status_code == 404
     assert logado.get("/t/cos/monitoramento/ronda-api/scada/curva/EXA01?dia=ontem").status_code == 400
+
+
+def test_a_leitura_ao_vivo_vai_em_gzip_ao_navegador_feita_uma_vez_por_leitura(ligada, logado, monkeypatch):
+    """15/12/2026, o dono com a janela da Rio do Peixe I parada em "Lendo os inversores na Ronda COS…": a leitura ao
+    vivo tinha 1,78 MB de JSON e ia inteira a cada pedido da tela. Com `Accept-Encoding: gzip` ela vai comprimida, os
+    mesmos dados; sem o cabeçalho, como antes. E a compressão é uma por leitura: dois pedidos na mesma cópia, um gzip."""
+    scada = {"versao": 1, "configurado": True, "canal_calado": False,
+             "cartoes": [{"pid": f"p{i}", "inversores": [{"modbus_id": m, "pac": 100.5} for m in range(20)]} for i in range(40)]}
+    _servir(monkeypatch, {"/api/nexus/geracao/scada": scada})
+    feitos = []
+    comprimir = gzip.compress
+    monkeypatch.setattr(AND.gzip, "compress", lambda dados, **kw: feitos.append(1) or comprimir(dados, **kw))
+    url = "/t/cos/monitoramento/ronda-api/scada/monitoramento?entradas=separadas"
+    r = logado.get(url, headers={"Accept-Encoding": "gzip, deflate, br"})
+    assert r.status_code == 200 and r.headers["Content-Encoding"] == "gzip" and "Accept-Encoding" in r.headers["Vary"]
+    assert r.headers["Cache-Control"] == "private, no-store" and r.mimetype == "application/json"
+    assert json.loads(gzip.decompress(r.data)) == scada
+    sem = logado.get(url)
+    assert "Content-Encoding" not in sem.headers and sem.get_json() == scada
+    assert len(r.data) < len(sem.data) / 4
+    logado.get(url, headers={"Accept-Encoding": "gzip"})
+    assert len(feitos) == 1                       # a mesma leitura, a mesma compressão
+    # q=0 recusa o gzip
+    assert "Content-Encoding" not in logado.get(url, headers={"Accept-Encoding": "gzip;q=0"}).headers
+
+
+def test_o_nexus_pede_gzip_ao_andamento_e_abre_o_que_vem(monkeypatch):
+    """15/12/2026: o urllib não manda `Accept-Encoding` nem abre gzip sozinho. `_pedir` manda e abre; a resposta sem
+    compressão (o Andamento de antes) segue igual."""
+    vistos = []
+
+    class _Resp:
+        def __init__(self, corpo, encoding):
+            self._corpo, self.headers = corpo, ({"Content-Encoding": encoding} if encoding else {})
+
+        def read(self):
+            return self._corpo
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    dados = {"cartoes": [{"pid": "p1"}]}
+    respostas = [_Resp(gzip.compress(json.dumps(dados).encode()), "gzip"), _Resp(json.dumps(dados).encode(), None)]
+
+    def abrir(req, timeout=None):
+        vistos.append(req.get_header("Accept-encoding"))
+        return respostas.pop(0)
+    monkeypatch.setattr(AND.urllib.request, "urlopen", abrir)
+    f = AND.Fonte(url="http://andamento.exemplo:3002", chave="x", clientes=[])
+    assert AND._pedir(f, "/api/nexus/geracao/scada") == dados
+    assert AND._pedir(f, "/api/nexus/geracao/scada") == dados
+    assert vistos == ["gzip", "gzip"]
 
 
 def test_o_historico_das_entradas_e_o_dia_que_passou_pelo_servidor_do_nexus(ligada, logado, monkeypatch):
@@ -614,3 +671,60 @@ def test_a_usina_do_portal_solaredge_sai_com_o_selo_dela_e_a_fonte_avisa():
     assert fontes["solaredge-cts100"] == "SolarEdge"
     assert fontes["sunop-mro100"] == "SunOP" and fontes["scada-a1"] == "SCADA Grid"
     assert "SolarEdge: 1 de 7 usinas sem leitura do portal agora" in p.avisos
+
+
+# --- o inversor desligado no topo (15/12/2026) -------------------------------------------------------------------------
+# O dono: "em casos em que existe 1 inversor desligado, o card não sobe pro topo, é essencial que tenha isso, assim como
+# alarme do desligamento". A usina gerando com um inversor parado tem a situação GERANDO; quem separa é o ALARME da Ronda
+# COS, que vem na linha desde a mesma data (nexus/cos/monitoramento.py, `alarme_da_linha` e `grupo_da_linha`).
+
+_ALARME_INV = {"motivo": "PAROU", "texto": "1 de 10 inversores sem gerar (INV03) há 12 min", "desde_min": 12,
+               "inversores_fora": 1, "total_inversores": 10}
+
+
+def _com_inversor_desligado():
+    g = _geracao()
+    g["usinas"].append(_u("scada-e1", "EX-CIN100", "Usina Exemplo Cinco", "Cliente A", kw=700.0, alarme=_ALARME_INV))
+    g["usinas"].append(_u("scada-d1", "EX-QUA100", "Usina Exemplo Quatro", "Cliente B", kw=None, chave="SEM_COMUNICACAO",
+                          texto="Sem comunicação"))
+    return g
+
+
+def test_o_inversor_desligado_sobe_logo_depois_da_parada_e_e_alerta():
+    p = MO.painel(_leitura(_com_inversor_desligado()), None, AGORA)
+    # a parada, o inversor desligado, a sem comunicação, e só depois as que geram
+    assert [x["id"] for x in p.itens] == ["scada-b1", "scada-e1", "scada-d1", "scada-a1", "sunop-mro100", "scada-c1"]
+    e = next(x for x in p.itens if x["id"] == "scada-e1")
+    assert (e["grupo"], e["tom"], MO.anormal(e)) == ("inversor", "critico", "inversor")
+    assert e["alarme"]["texto"] == _ALARME_INV["texto"] and p.contagem["inversor"] == 1
+    # é alerta na parede: entra na "Atenção agora", depois da parada e antes da sem comunicação, e conta "com alerta"
+    w = MO.parede(MO.painel(_leitura(_com_inversor_desligado()), None, AGORA, fixa=True))
+    assert [(x["id"], MO.anormal(x)) for x in w["atencao"]] == [("scada-b1", "parada"), ("scada-e1", "inversor"),
+                                                               ("scada-d1", "semcom"), ("scada-c1", "velha")]
+    assert [(c["cliente"], c["anormais"]) for c in w["clientes"]] == [("Cliente A", 2), ("Cliente B", 2)]
+    # e no vídeo wall de alarmes a palavra é a do alarme, e não "10 de 10 inversores" (o inversor parado responde)
+    al = MO.alarmes(MO.painel(_leitura(_com_inversor_desligado()), None, AGORA))
+    itens = [i for c in al["clientes"] for i in c["itens"]]
+    assert any(i["id"] == "scada-e1" and i["alarme"] == "inversor" for i in itens)
+
+
+def test_so_o_alarme_de_parada_sobe_a_usina_que_gera():
+    # o alarme de comunicação parcial (um coletor de dois, "N fora da leitura") segue no grupo da situação, como antes
+    sem = {**_ALARME_INV, "motivo": "SEM_COMUNICACAO", "texto": "1 de 2 coletores (PAR02) sem enviar"}
+    u = _u("scada-e1", "EX-CIN100", "Usina Exemplo Cinco", "Cliente A", alarme=sem)
+    assert MO.grupo_da_linha(u, MO.alarme_da_linha(u)) == ("gerando", "ok")
+    # a parada continua parada (o alarme não a rebaixa), e a API de antes, sem o campo, é a tela de antes
+    u = _u("scada-b1", "EX-DOIS100", "Usina Exemplo Dois", "Cliente A", kw=0, chave="PAROU", alarme=_ALARME_INV)
+    assert MO.grupo_da_linha(u, MO.alarme_da_linha(u)) == ("parada", "critico")
+    assert MO.alarme_da_linha(_u("scada-a1", "EX-UM100", "Usina Exemplo Um", "Cliente A")) is None
+    assert MO.alarme_da_linha({"alarme": {"motivo": "OUTRO", "texto": "x"}}) is None
+
+
+def test_o_cartao_do_inversor_desligado_na_tela_e_no_videowall(ligada, logado, monkeypatch):
+    _servir(monkeypatch, {"/api/nexus/geracao": _com_inversor_desligado(), "/api/nexus/geracao/curvas": _curvas()})
+    html = logado.get("/t/cos/monitoramento").get_data(as_text=True)
+    assert 'class="cos-mon-u cos-mon-u--inversor"' in html and 'class="st st--inversor"' in html
+    assert _ALARME_INV["texto"] in html and "Inversor desligado<b>1</b>" in html
+    assert "parada, inversor desligado, sem comunicação ou sem leitura nova" in html
+    tv = logado.get("/t/cos/monitoramento?tv=1").get_data(as_text=True)
+    assert "cos-tv-u--inversor" in tv and "Inversor desligado" in tv

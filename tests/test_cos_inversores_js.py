@@ -867,3 +867,39 @@ def test_a_ficha_diz_a_proposta_so_sem_disjuntor_declarado_e_nunca_afirma_o_esta
     assert "aguardando aprovação" in bloco
     assert 'releDisjuntor(dj)' in bloco                     # o estado continua vindo só do disjuntor declarado
     assert "prop.bit" in bloco and "prop.ultima_queda" in bloco.split("var sigD")[1]   # a assinatura muda com a proposta
+
+
+def test_a_usina_sai_da_curva_do_cartao_enquanto_a_gravada_nao_chega():
+    """15/12/2026, o dono com a janela da Jucurutu 1.2 só com o ponto ao vivo: "Quando abro as vezes demora muito pra
+    mostar o grafico". A série de 15 min do cartão da grade vira a base da usina até a gravada chegar; chegando, a
+    gravada manda, vazia inclusive. E o cartão sem desenho não inventa curva."""
+    r = rodar("""
+      const atributos = { "data-de": "06:00", "data-passo": "15", "data-kw": "0|12.5||40" };
+      const svg = { getAttribute: (k) => atributos[k] };
+      const art = { querySelector: (sel) => (sel.indexOf("svg.cos-curva") >= 0 ? svg : null) };
+      const prov = N.curvaProvisoria(art);
+      console.log(JSON.stringify({
+        prov: prov,
+        mesma: N.curvaProvisoria(art) === prov,
+        semGravada: N.baseDaUsina(null, prov),
+        gravadaManda: N.baseDaUsina([[360, 5]], prov),
+        gravadaVazia: N.baseDaUsina([], prov),
+        semCartao: N.curvaProvisoria({ querySelector: () => null }),
+        semNada: N.baseDaUsina(null, null),
+      }));
+    """)
+    assert r["prov"] == [[360, 0], [375, 12.5], [390, None], [405, 40]]
+    assert r["mesma"] is True                       # uma vez por desenho do cartão
+    assert r["semGravada"] == r["prov"]
+    assert r["gravadaManda"] == [[360, 5]]
+    assert r["gravadaVazia"] == []                  # o coletor sem nada gravado não ganha a curva do cartão
+    assert r["semCartao"] == [] and r["semNada"] == []
+
+
+def test_a_janela_diz_qual_curva_da_usina_esta_a_vista():
+    """A tela não pode chamar de "gravada de 5 em 5 min" a de 15 do cartão (tela e dado não discordam)."""
+    fonte = JS.read_text(encoding="utf-8")
+    assert "a curva do cartão, de 15 em 15 min (a gravada de 5 em 5 min ainda está chegando)" in fonte
+    assert re.search(r"baseDaUsina\(cv === SEM_CURVA \? null : serie\(cv\.usina\), provisoria\)", fonte)
+    # e a provisória é a do cartão aberto, só em hoje e só sem a gravada (sem esta linha a janela voltava ao ponto sozinho)
+    assert "var provisoria = hoje && cv === SEM_CURVA ? curvaProvisoria(aberta) : null;" in fonte

@@ -29,11 +29,17 @@ SITUACOES = {
 GRUPOS = {
     "gerando": "Gerando",
     "parada": "Parada",
+    "inversor": "Inversor desligado",
     "sem_comunicacao": "Sem comunicação",
     "outras": "Outras",
 }
 # A parada e a sem comunicação primeiro: o operador olha o que caiu antes do que gera.
-_ORDEM_DO_GRUPO = {"parada": 0, "sem_comunicacao": 1, "outras": 2, "gerando": 3}
+# O INVERSOR DESLIGADO (15/12/2026; o dono: "em casos em que existe 1 inversor desligado, o card não sobe pro topo, é
+# essencial que tenha isso, assim como alarme do desligamento"): a usina gerando com um inversor parado tem a situação
+# GERANDO, e descia junto das que geram. É o ALARME da Ronda COS (`alarme`, na linha do Andamento) que separa: ele já tem a
+# persistência, o ciclo do código 39 no amanhecer e a guarda da noite, e o Nexus não refaz a regra. Vem logo depois da
+# parada, em vermelho, antes da sem comunicação: as duas vermelhas são geração que se mediu perdida.
+_ORDEM_DO_GRUPO = {"parada": 0, "inversor": 1, "sem_comunicacao": 2, "outras": 3, "gerando": 4}
 # As usinas com logger que a Ronda COS não liga a cliente nenhum: no catálogo do SCADA dela (scada.ponte.ts) estão com
 # `usina_code: null`, sem usina no cadastro por serem da operação assistida, e o Andamento não chuta cliente. Saíam no
 # grupo "(sem cliente)" com 3,2 MW. O dono, 12/11/2026: "é THOPEN - Operação Assistida" (na Plataforma de Performance a
@@ -245,8 +251,29 @@ class Painel:
     usinas_fora: int = 0
 
 
-def _linha(u: dict, c: Curva | None, agora: datetime) -> dict:
+def alarme_da_linha(u: dict) -> dict | None:
+    """O alarme que a Ronda COS manda na linha da usina (15/12/2026): {motivo, texto, desde_min, inversores_fora,
+    total_inversores}, ou None. API de antes desta data não manda o campo: None, a tela de antes."""
+    a = u.get("alarme")
+    if not isinstance(a, dict) or a.get("motivo") not in ("PAROU", "SEM_COMUNICACAO") or not isinstance(a.get("texto"), str):
+        return None
+    return {"motivo": a["motivo"], "texto": a["texto"][:300], "desde_min": a.get("desde_min"),
+            "inversores_fora": a.get("inversores_fora"), "total_inversores": a.get("total_inversores")}
+
+
+def grupo_da_linha(u: dict, alarme: dict | None) -> tuple[str, str]:
+    """(grupo, tom) da usina: o da situação, e o "inversor" quando ela GERA com um alarme de parada (o inversor desligado
+    com os irmãos gerando). Só o PAROU: o alarme de comunicação parcial (um coletor de dois, "N fora da leitura") segue no
+    grupo da situação, como antes."""
     grupo, tom = SITUACOES.get(str((u.get("situacao") or {}).get("chave") or ""), ("outras", "neutro"))
+    if grupo == "gerando" and alarme and alarme["motivo"] == "PAROU":
+        return "inversor", "critico"
+    return grupo, tom
+
+
+def _linha(u: dict, c: Curva | None, agora: datetime) -> dict:
+    alarme = alarme_da_linha(u)
+    grupo, tom = grupo_da_linha(u, alarme)
     lido = AND.instante(u.get("lido_em"))
     return {
         "id": str(u.get("id") or ""),
@@ -267,6 +294,7 @@ def _linha(u: dict, c: Curva | None, agora: datetime) -> dict:
         "minutos_atras": u.get("minutos_atras"),
         "tem_curva": bool(u.get("tem_curva")),
         "curva": c,
+        "alarme": alarme,
     }
 
 
@@ -357,12 +385,14 @@ def anormal(x: dict) -> str:
     """O que a usina tem de anormal, para o videowall: "parada", "semcom", "velha" (sem leitura nova) ou "" (normal)."""
     if x["grupo"] == "parada":
         return "parada"
+    if x["grupo"] == "inversor":
+        return "inversor"
     if x["grupo"] == "sem_comunicacao":
         return "semcom"
     return "" if x["fresca"] else "velha"
 
 
-_ORDEM_DA_ATENCAO = {"parada": 0, "semcom": 1, "velha": 2}
+_ORDEM_DA_ATENCAO = {"parada": 0, "inversor": 1, "semcom": 2, "velha": 3}
 
 
 def parede(p: Painel) -> dict:
@@ -411,6 +441,10 @@ def _palavra(x: dict, a: str) -> str:
     if a == "semcom":
         return "Sem comunicação"
     if a == "inversor":
+        # o texto do alarme da Ronda COS quando há ("1 de 8 inversores sem gerar (INV03)"): o "8 de 8 inversores" da
+        # contagem diria tudo bem, porque o inversor parado RESPONDE
+        if x.get("alarme"):
+            return x["alarme"]["texto"]
         return f"{x['inversores_online']} de {x['inversores_total']} inversores"
     return f"Sem leitura nova há {x['minutos_atras']} min" if x.get("minutos_atras") else "Sem leitura nova"
 

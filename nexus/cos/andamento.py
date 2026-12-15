@@ -30,6 +30,7 @@ esperava a leitura inteira. Agora (`_com_copia`):
 - **ao subir**, `aquecer(config)` enche as cópias do COS por trás (o Nexus reinicia a cada push).
 Nos testes (TESTING), tudo segue síncrono e sem thread, como antes.
 """
+import gzip
 import hashlib
 import hmac
 import json
@@ -165,13 +166,25 @@ def fonte(config) -> Fonte:
     )
 
 
+def _corpo(r) -> bytes:
+    """O corpo da resposta, descomprimido quando o Andamento o mandou em gzip (15/12/2026, `_pedir`)."""
+    corpo = r.read()
+    cab = getattr(r, "headers", None)          # o dublê dos testes antigos não tem cabeçalho: sem ele, sem gzip
+    if cab is not None and (cab.get("Content-Encoding") or "").strip().lower() == "gzip":
+        return gzip.decompress(corpo)
+    return corpo
+
+
 def _pedir(f: Fonte, caminho: str, timeout: float = TIMEOUT_S):
     """GET com a chave no cabeçalho. O erro diz o que aconteceu em palavras, nunca a chave. O `timeout` maior é só da
     primeira carga das Normalizações (nexus/cos/normalizacoes.py: 360 itens levam ~2,4 s lá)."""
-    req = urllib.request.Request(f.url + caminho, headers={"X-Nexus-Chave": f.chave, "User-Agent": "Nexus-GridCo/1 (cos)"})
+    # O gzip (15/12/2026): a leitura ao vivo dos inversores tinha 1,78 MB de JSON, e em gzip 141 KB. O Andamento só
+    # comprime quando o pedido diz que aceita; o urllib não diz sozinho, nem descomprime sozinho (`_corpo`).
+    req = urllib.request.Request(f.url + caminho, headers={"X-Nexus-Chave": f.chave, "User-Agent": "Nexus-GridCo/1 (cos)",
+                                                           "Accept-Encoding": "gzip"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 — endereço do .env
-            return json.loads(r.read().decode("utf-8"))
+            return json.loads(_corpo(r).decode("utf-8"))
     except urllib.error.HTTPError as ex:
         motivo = {
             401: "o Andamento recusou a chave do Nexus",
@@ -719,6 +732,33 @@ def ler_ao_vivo(config, caminho: str, ttl: float) -> tuple[dict | None, str]:
     return r
 
 
+# O GZIP AO NAVEGADOR (15/12/2026; o dono, com a janela da Rio do Peixe I parada em "Lendo os inversores na Ronda COS…":
+# "a demora pra abrir essa tela ta me incomodando muito"). A leitura ao vivo tinha 1,78 MB de JSON e ia inteira a cada
+# pedido da tela, de 3 em 3 s por pessoa, refeita pelo `jsonify` a cada vez. Agora ela é comprimida UMA vez por
+# leitura (a cópia de `ler_ao_vivo`): quem pede na mesma janela de cópia leva os mesmos bytes.
+NIVEL_GZIP = 5
+_ao_vivo_gz: dict = {}
+
+
+def corpo_em_gzip(config, caminho: str, dados) -> bytes:
+    """O JSON de `dados` em gzip, feito uma vez por leitura de `caminho` em `ler_ao_vivo` (a mesma chave e hora)."""
+    chave = (fonte(config).url, caminho)
+    with _ao_vivo_trava:
+        c = _ao_vivo.get(chave)
+        feito = _ao_vivo_gz.get(chave)
+    marca = c[0] if c and c[1] is dados else None
+    if marca is not None and feito and feito[0] == marca:
+        return feito[1]
+    corpo = gzip.compress(json.dumps(dados, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), compresslevel=NIVEL_GZIP)
+    if marca is not None:
+        with _ao_vivo_trava:
+            _ao_vivo_gz[chave] = (marca, corpo)
+            if len(_ao_vivo_gz) > _AO_VIVO_MAX:
+                for k in [k for k in _ao_vivo_gz if k not in _ao_vivo]:
+                    _ao_vivo_gz.pop(k, None)
+    return corpo
+
+
 # ── O nome de campo do inversor (26/11/2026): o primeiro repasse do Nexus que ESCREVE ─────────────────────────────────
 # O operador renomeia o inversor e corrige o S/N no detalhe da janela do Monitoramento; quem grava é a API da Ronda COS
 # (`/geracao/inversor-campo*` lá), pelo Andamento (`/api/nexus/inversor-campo*`). Diferente da leitura, a RECUSA tem corpo:
@@ -773,6 +813,7 @@ def limpar_cache() -> None:
         _irmaos_em.clear()
     with _ao_vivo_trava:
         _ao_vivo.clear()
+        _ao_vivo_gz.clear()
 
 
 # ----------------------------------------------------------------------------------------------------------------------

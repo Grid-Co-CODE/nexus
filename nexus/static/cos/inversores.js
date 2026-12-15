@@ -141,6 +141,17 @@
     if (ult >= 0 && ponta[0][0] - ult > limiarDeBuraco(base)) { junta.push([(ult + ponta[0][0]) / 2, null]); }
     return junta.concat(ponta);
   }
+  // A CURVA PROVISÓRIA DA USINA (15/12/2026; o dono, com a janela da Jucurutu 1.2 só com o ponto ao vivo: "Quando abro as
+  // vezes demora muito pra mostar o grafico, fica só desse jeito e incomoda muito"). Enquanto a curva gravada de 5 em 5 min
+  // não chega, a da usina sai da série de 15 min que o cartão da grade já tem (a mesma do desenho dele), com a ponta ao
+  // vivo por cima. Chegando a gravada, ela manda, vazia inclusive: o coletor sem nada gravado não ganha a do cartão.
+  function baseDaUsina(gravada, provisoria) { return gravada ? gravada : (provisoria || []); }
+  function curvaProvisoria(art) {
+    var svg = art && art.querySelector ? art.querySelector("svg.cos-curva, svg.cos-tv-cv") : null;
+    if (!svg) { return []; }
+    if (!svg._provisoria) { svg._provisoria = comBuracos(curvaDoCartao(svg)); }   // uma vez por desenho do cartão
+    return svg._provisoria;
+  }
   // ⚠ O BURACO NA CURVA (13/11/2026, o dono: "em alguns casos ela fica sem dados de amostra e só completa com uma linha
   // reta, não acho isso ideal"). Entre dois pontos mais distantes que 1,5 passo da série (5 min na gravada, 15 na do
   // cartão), ninguém mediu: o desenho interrompe a linha (um null no meio), como já fazia o gráfico das strings.
@@ -692,7 +703,8 @@
     serialDoInversor: serialDoInversor, textoDoSerial: textoDoSerial, gruposPorParte: gruposPorParte, posicaoDoEstado: posicaoDoEstado, nomeNoBloco: nomeNoBloco, resumoDaParte: resumoDaParte,
     serieComForma: serieComForma, textoDoColetor: textoDoColetor, textoDaBusca: textoDaBusca, textoDoResultado: textoDoResultado,
     textoDoHistorico: textoDoHistorico,
-    vistaGuardada: vistaGuardada, guardarVista: guardarVista, CHAVE_DA_VISTA: CHAVE_DA_VISTA };
+    vistaGuardada: vistaGuardada, guardarVista: guardarVista, CHAVE_DA_VISTA: CHAVE_DA_VISTA,
+    baseDaUsina: baseDaUsina, curvaProvisoria: curvaProvisoria };
   if (typeof document === "undefined") { return; }       // no node (o teste), só as contas
 
   // ── a API: o login (no final, o passe do Nexus em CFG.sessao; no protótipo, o da Ronda COS deste navegador) ───────
@@ -1256,7 +1268,9 @@
       var k = art.querySelector(".kw");
       if (k && c.pac_total_kw != null) { escrever(k, "textContent", kw(c.pac_total_kw)); }
       redesenharCartao(art, gid);
-      var alerta = /--(parada|semcom|velha)\b/.test(art.className), st = art.querySelector(".st");
+      // o inversor desligado (15/12/2026) também é alerta do servidor: o texto do alarme da Ronda COS fica, e a marca ao
+      // vivo não o troca pela contagem ("8/8 inversores" — o inversor parado responde)
+      var alerta = /--(parada|inversor|semcom|velha)\b/.test(art.className), st = art.querySelector(".st");
       var marca = !alerta && gerando && n.total ? (n.fora ? "fora" : n.semcom ? "semcom" : "") : "";
       art.classList.toggle("cos-inv--fora", marca === "fora");
       art.classList.toggle("cos-inv--semcom", marca === "semcom");
@@ -2037,7 +2051,8 @@
     // a escala comum dos inversores, pelo que se vê no trecho do zoom (o de agora entra só se agora está à vista)
     var eInv = escalaDe(invs.map(function (i) { return porId[i.id] || []; }), 2, hoje && agoraVisivel() ? invs.map(function (i) { return i.pac; }) : []);
     escrever(partes.tituloU, "textContent", "A usina " + quando);
-    escrever(partes.detU, "textContent", (hoje ? "a curva gravada de 5 em 5 min e a ponta ao vivo, " + (ehDePortal(c) ? "a cada leitura do portal (1 min)" : "de 3 em 3 s") : "a curva gravada de 5 em 5 min") +
+    var daVez = hoje && cv === SEM_CURVA ? "a curva do cartão, de 15 em 15 min (a gravada de 5 em 5 min ainda está chegando)" : "a curva gravada de 5 em 5 min";
+    escrever(partes.detU, "textContent", (hoje ? daVez + " e a ponta ao vivo, " + (ehDePortal(c) ? "a cada leitura do portal (1 min)" : "de 3 em 3 s") : "a curva gravada de 5 em 5 min") +
       " · passe o mouse (ou use as setas) para ler a hora; arraste para aproximar (uma caixa aproxima também o valor; duplo clique volta)");
     escrever(partes.thMax, "textContent", "Máximo " + quando);
     escrever(partes.thEnergia, "textContent", "Energia " + quando);
@@ -2061,7 +2076,8 @@
     // as larguras lidas antes de desenhar (um layout só, e não um por gráfico)
     var larguraUsina = partes.gu.clientWidth, larguras = {};
     invs.forEach(function (i) { var p = partes.invs[i.id]; if (p) { larguras[i.id] = p.graf.clientWidth; } });
-    var pu = hoje ? comPonta(serie(cv.usina), "u:" + aberta.getAttribute("data-gid")) : serie(cv.usina), eU = escalaDe([pu], 4);
+    var provisoria = hoje && cv === SEM_CURVA ? curvaProvisoria(aberta) : null;
+    var pu = hoje ? comPonta(baseDaUsina(cv === SEM_CURVA ? null : serie(cv.usina), provisoria), "u:" + aberta.getAttribute("data-gid")) : serie(cv.usina), eU = escalaDe([pu], 4);
     grafico(partes.gu, [{ pts: pu }], { h: 230, min: eU.min, max: eU.max, escala: "usina", eixoX: true, eixoY: true, rotuloFim: true, vivo: hoje, semAgora: !hoje,
       nome: "usina", rotulo: "Curva " + quando + " da usina" }, larguraUsina);
     var linhas = [];

@@ -62,7 +62,10 @@ body.cos-tv.cos-tv-quieto{cursor:none}
 .cos-tv-u--semcom .st{color:var(--semcom);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
 .cos-tv-u--velha{border-color:var(--alerta-cheio);box-shadow:inset .3rem 0 0 var(--alerta-cheio)}
 .cos-tv-u--velha .st{color:var(--alerta);font-weight:700}
-.cos-tv-u--parada .i,.cos-tv-u--semcom .i,.cos-tv-u--velha .i{padding-left:9cqw}
+/* o inversor desligado (15/12/2026): vermelho como a parada; a parede segue na ordem fixa, e quem chama é a cor */
+.cos-tv-u--inversor{background:var(--critico-suave);border-color:var(--critico-cheio);box-shadow:inset .3rem 0 0 var(--critico-cheio)}
+.cos-tv-u--inversor .st{color:var(--critico);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.cos-tv-u--parada .i,.cos-tv-u--semcom .i,.cos-tv-u--velha .i,.cos-tv-u--inversor .i{padding-left:9cqw}
 
 /* o cartão do cliente abre o grupo dele: o nome do cliente sai de dentro de cada usina, e o nome da usina ganha a largura */
 .cos-tv-cli{background:var(--superficie-2);border-color:var(--linha-forte)}
