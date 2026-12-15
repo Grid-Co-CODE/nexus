@@ -16,7 +16,7 @@ O sino nunca espera a plataforma: `copia` devolve o que houver e, vencida, dispa
 falha vira "sem novidade" e é tentada de novo depois de `ESPERA_FALHA_S`.
 
 A USINA QUE A FONTE DEIXOU DE LISTAR (15/12/2026, tipo "fonte"). Em 11/12 a API PV deixou de listar 17 plantas da Thopen
-e elas saíram da Sala sem aviso; a Ana Barros percebeu 4 dias depois. A plataforma passou a soltar UM aviso por fonte
+e elas saíram da Sala sem aviso; só se percebeu 4 dias depois. A plataforma passou a soltar UM aviso por fonte
 (`Avisos.da_fonte`: {"tipo": "fonte", "usina" (a 1ª), "fonte", "usinas"}), e aqui ele entra no SINO (uma usina: o nome
 dela e "<fonte> deixou de listar esta usina", abrindo a Sala nela; várias: o título é a fonte, "Deixou de listar N
 usinas" e os nomes). No pop-up do canto não entra: o Levi escolheu ali só tracker e string.
