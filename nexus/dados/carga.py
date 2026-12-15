@@ -54,7 +54,7 @@ from datetime import datetime, timedelta, timezone
 from . import almoxarifado as almox
 from . import calendario, equipamento, fato_almoxarifado, fato_pt, fato_ronda, fatos, geracao, historico, livros
 from . import fato_atividade_mes, fato_chamado, fato_tarefa_os
-from . import programacao
+from . import programacao, programacao_original
 from .conexao import base_de as _base
 
 LIVRO_DIM, NOME_DIM = "nexus_dimensoes", "Nexus · dimensões (calendário, feriados, histórico de pessoas e usinas)"
@@ -485,6 +485,21 @@ def montar(config, sessao, agora: datetime | None = None, *, ensaio: bool = Fals
         rel["grava"] = sorted(gravar)
     elif ensaio and tab_p:
         nao_grava[programacao.LIVRO] = tab_p
+    # ── a programação ORIGINAL e as atividades fora do plano (15/12/2026) ───────────────────────────────────────
+    # livros próprios e isolados (regra 13): o que falha aqui só deixa de gravar estes dois nesta hora
+    try:
+        g_o, e_o, rel["programacao_original"] = _programacao_original(le, dados_pcm, pcm_lido_em, lig, m, equip, agora,
+                                                                      iso, maquina, medir=ensaio)
+    except Exception as e:      # noqa: BLE001
+        falhou["programacao_original"] = _erro(e)
+        log.warning("carga de dados: a programação original falhou, não gravada nesta hora: %s",
+                    falhou["programacao_original"])
+        g_o, e_o, rel["programacao_original"] = {}, {}, {"erro": falhou["programacao_original"]}
+    if g_o:
+        gravar.update(g_o)
+        rel["grava"] = sorted(gravar)
+    if ensaio:
+        nao_grava.update(e_o)
     # ── o que foi feito em cada usina em cada mês (18/11/2026: a mescla por mês) ──────────────────────────────────
     # livro próprio e isolado (regra 13): o que falha aqui só deixa de gravar este fato nesta hora
     try:
@@ -582,6 +597,81 @@ def _programacao(le: "_Leitor", dados, lido_em, lig, m, equip, hist_q, iso, maqu
     if rm["ids_repetidos"]:
         return tab, False, dict(rel, nao_grava=f"{rm['ids_repetidos']} programacao_id repetidos no fato mesclado")
     return tab, mudou, rel
+
+
+def _programacao_original(le: "_Leitor", dados, lido_em, lig, m, equip, agora: datetime, iso, maquina, *,
+                          medir: bool = False) -> tuple[dict, dict, dict]:
+    """({livro: tabelas} a gravar, {livro: tabelas} do ensaio, resumo) da programação ORIGINAL e das atividades fora do
+    plano (15/12/2026, `programacao_original.py`). Cada livro decide sozinho; NÃO grava aquele livro nesta hora:
+    - sem o arquivo do PCM, ou com o arquivo degradado (nenhuma tarefa com status) em todas as semanas;
+    - com o livro existente, se a leitura do fato falhou ou veio vazia (o fato não encolhe);
+    - sem mudança (as linhas do arquivo são as da última gravação; na original, e as semanas congeladas já fecharam:
+      começaram ou viraram a ativa do App)."""
+    PO = programacao_original
+    if dados is None:
+        return {}, {}, {"pulou": "sem a fonte do PCM nesta hora"}
+    pessoa = m.get("pessoa") or {}
+    ativa = programacao._txt((dados or {}).get("semana_ativa")).upper() or None
+    versao = programacao._txt((dados or {}).get("geradoEm")) or programacao._txt(lido_em) or None
+    fonte_o, _ro = PO.fato_original(dados, lig, pessoa, equip, versao_em=versao, regra=PO.REGRA_ANTES, fechada=False,
+                                    lido_em=lido_em)
+    fonte_f, rf = PO.fato_fora_do_plano(dados, lig, pessoa, equip, lido_em)
+    sem_arquivo = {programacao.segunda_da_semana(s.get("week")) for s in (dados or {}).get("semanas") or []
+                   if isinstance(s, dict)} - {None}
+    plan, _rp = programacao.fato_programacao(dados, lig, pessoa, equip, lido_em)
+    ruins = programacao.semanas_degradadas(plan)
+    gravar, ensaio, rel = {}, {}, {"semanas_degradadas": sorted(ruins)} if ruins else {}
+    if ruins and ruins >= sem_arquivo:
+        return {}, {}, dict(rel, nao_grava="o arquivo do PCM chegou degradado em todas as semanas")
+    # a semana degradada não entra na original (sem status, o arquivo daquela hora veio quebrado) nem nas extras
+    i_o, i_f = PO.CAB_ORIGINAL.index("data_id_semana"), PO.CAB_FORA.index("data_id_semana")
+    fonte_o = [l for l in fonte_o if l[i_o] not in ruins]
+    fonte_f = [l for l in fonte_f if l[i_f] not in ruins]
+    sem_arquivo -= ruins
+    for livro, aba, fonte, cab, chave, como in (
+            (PO.LIVRO_ORIGINAL, PO.ABA_ORIGINAL, fonte_o, PO.CAB_ORIGINAL, "programacao_id", PO.COMO_LER_ORIGINAL),
+            (PO.LIVRO_FORA, PO.ABA_FORA, fonte_f, PO.CAB_FORA, "fora_id", PO.COMO_LER_FORA)):
+        r = rel.setdefault(aba, {"linhas_do_arquivo": len(fonte)})
+        existe = bool(le.abas(livro))
+        ant = _ler_ou(le, livro, "atualizacao", []) if existe else []
+        ant = dict(ant[0]) if ant else {}
+        sha_f = PO.sha_linhas(fonte, cab)
+        if existe and not medir:
+            parado = (PO.nada_a_fazer(fonte, agora, ant, ativa) if livro == PO.LIVRO_ORIGINAL
+                      else str(ant.get("sha_fonte") or "") == sha_f)
+            if parado:
+                r["mudou"] = False
+                continue
+        no_banco = []
+        if existe:
+            try:
+                no_banco = le.ler(livro, aba)
+            except Exception as e:      # noqa: BLE001 — sem o fato do banco, gravar apagaria o histórico
+                r["nao_grava"] = f"leitura do fato no banco falhou ({type(e).__name__})"
+                continue
+            if not no_banco:
+                r["nao_grava"] = "o livro existe e o fato veio vazio: o fato não encolhe"
+                continue
+        if livro == PO.LIVRO_ORIGINAL:
+            linhas = PO.mesclar_original(no_banco, fonte, agora, ativa)
+        else:
+            linhas = PO.mesclar_fora(no_banco, fonte, sem_arquivo)
+        linhas = PO.manter_lido_em(linhas, no_banco, cab, chave)
+        ids = [l[cab.index(chave)] for l in linhas]
+        tab = {aba: (cab, linhas), "atualizacao": PO.tabela_atualizacao(
+            linhas, cab, iso, maquina, sha_f, como, livro == PO.LIVRO_ORIGINAL)}
+        mudou = str(ant.get("sha_linhas") or "") != PO.sha_linhas(linhas, cab)
+        r.update(linhas=len(linhas), linhas_no_banco=len(no_banco), semanas=len(PO.semanas(linhas, cab)),
+                 ids_repetidos=len(ids) - len(set(ids)), mudou=mudou)
+        if len(ids) != len(set(ids)):
+            r["nao_grava"] = "id repetido no fato mesclado"
+            ensaio[livro] = tab
+        elif mudou or str(ant.get("sha_fonte") or "") != sha_f:
+            gravar[livro] = tab
+        elif medir:
+            ensaio[livro] = tab
+    rel["fora_do_plano_por_semana"] = rf.get("por_semana")
+    return gravar, ensaio, rel
 
 
 def _atividade_mes(le: "_Leitor", fat: dict, falhou: dict, agora: datetime, iso: str,
@@ -909,9 +999,11 @@ def rodar(config, sessao=None, *, gravar=True, forcar=False, agora=None) -> dict
         for t in a_gravar.values():
             t["atualizacao"][1][0][2] = dur
         nomes = {equipamento.LIVRO: equipamento.NOME, LIVRO_DIM: NOME_DIM, LIVRO_FATOS: NOME_FATOS,
-                 programacao.LIVRO: programacao.NOME_LIVRO, fato_atividade_mes.LIVRO: fato_atividade_mes.NOME_LIVRO}
-        # só estes cinco livros são desta carga (a programação desde 08/10/2026, decisão 7: mescla por semana; a
-        # atividade do mês desde 18/11/2026: mescla por mês); outro
+                 programacao.LIVRO: programacao.NOME_LIVRO, fato_atividade_mes.LIVRO: fato_atividade_mes.NOME_LIVRO,
+                 programacao_original.LIVRO_ORIGINAL: programacao_original.NOME_LIVRO_ORIGINAL,
+                 programacao_original.LIVRO_FORA: programacao_original.NOME_LIVRO_FORA}
+        # só estes sete livros são desta carga (a programação desde 08/10/2026, decisão 7: mescla por semana; a
+        # atividade do mês desde 18/11/2026: mescla por mês; a original e as extras da programação desde 15/12/2026); outro
         # aqui (a geração) é erro de programação, nunca uma gravação calada: espera a decisão 8 do Levi
         fora = set(a_gravar) - set(nomes)
         if fora:

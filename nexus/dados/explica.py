@@ -128,6 +128,8 @@ RESUMO = {
     "chamado_aberto": "Os chamados de garantia abertos agora, para o técnico ver na ronda",
     # ── PCM ──
     "programacao": "A agenda semanal de manutenção montada pelo PCM",
+    "programacao_original": "A agenda de cada semana como foi publicada, antes das mudanças",
+    "fora_do_plano": "As tarefas que o campo finalizou fora da agenda da semana",
     "tarefa_os": "Cada tarefa das OS abertas no Fracttal e a zeladoria feita",
     "atividade_usina_mes": "O que foi feito em cada usina em cada mês, guardado para sempre",
     "os_fama": "Cada OS que o cliente abriu na FAMA para a Grid, com a usina do Nexus",
@@ -515,6 +517,13 @@ PARA_QUE = {
     "programacao": "A agenda semanal de manutenção que o PCM monta: que tarefa, em que usina, com qual equipe e em "
                    "que dia e hora. Serve para comparar o planejado com o que o campo fez e ver a carga de cada "
                    "equipe. O Nexus guarda as semanas desde a W21 de 2026, além das 4 que o arquivo do PCM guarda.",
+    "programacao_original": "Guarda a agenda de cada semana como o PCM a publicou, antes de a semana começar: a "
+                            "reprogramação feita durante a semana não a muda. Serve para comparar o plano original "
+                            "com o que foi reprogramado, executado e acrescentado: o mesmo bloco tem o mesmo número "
+                            "na agenda atualizada. Desde a W21 de 2026.",
+    "fora_do_plano": "Guarda as tarefas finalizadas no Fracttal que não estavam na agenda da semana (as atividades "
+                     "extras), no dia em que acabaram e com a duração real. Serve para medir quanto do trabalho da "
+                     "semana veio fora do plano.",
     "atividade_usina_mes": "Guarda, para cada usina e cada mês, quantas rondas, tarefas executadas (por tipo), dias de "
                            "zeladoria, PT e chamados de garantia abertos e finalizados houve. As fontes desses números "
                            "guardam só 90 dias; esta tabela conta enquanto o mês ainda está nelas e depois mantém o mês "

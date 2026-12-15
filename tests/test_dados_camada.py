@@ -17,7 +17,7 @@ from nexus.comando import kpi_mes, relatorio_kpi, relatorios_emitidos
 from nexus.cos import normalizacoes_banco
 from nexus.dados import calendario, carga, catalogo, equipamento, fato_pt, fato_ronda, fatos, geracao, historico, livros
 from nexus.dados import fato_almoxarifado, fato_chamado, fato_inventario, fato_tarefa_os, fato_uso_os, programacao
-from nexus.dados import fato_chamado_aberto, fato_os_fama
+from nexus.dados import fato_chamado_aberto, fato_os_fama, programacao_original
 from nexus.dados import fato_atividade_mes as AM
 from nexus.dados import telas as telas_dados
 
@@ -83,7 +83,8 @@ CABS = {"fechamento": fatos.CAB_FECHAMENTO, "ronda": fato_ronda.CAB_RONDA, "pt":
         "relatorio_usina_mes": relatorios_emitidos.CAB_BASE, "ajuste_validado": relatorios_emitidos.CAB_AJUSTE,
         "carteira_mes": relatorios_emitidos.CAB_CARTEIRA,
         "parada_religamento": relatorio_kpi.CAB_PARADA, "validacao_parada": relatorio_kpi.CAB_VALID,
-        "programacao": programacao.CAB_PROGRAMACAO, "geracao_usina_dia": geracao.CAB_USINA_DIA,
+        "programacao": programacao.CAB_PROGRAMACAO, "programacao_original": programacao_original.CAB_ORIGINAL,
+        "fora_do_plano": programacao_original.CAB_FORA, "geracao_usina_dia": geracao.CAB_USINA_DIA,
         "geracao_inversor_dia": geracao.CAB_INVERSOR_DIA, "chamado": fato_chamado.CAB_CHAMADO,
         "tarefa_os": fato_tarefa_os.CAB_TAREFA_OS, "saldo_almox": fato_almoxarifado.CAB_SALDO,
         "ciclo_varredura": fato_almoxarifado.CAB_CICLO, "peca_lancada": fato_almoxarifado.CAB_PECA,
@@ -624,7 +625,12 @@ def test_ensaio_monta_a_programacao_e_nao_grava_nada(banco):
     api, cfg = banco
     grava, montados, rel = carga.montar(cfg, api, datetime(2026, 10, 5, 15, 40, tzinfo=BRT), ensaio=True)
     assert api.syncs == 0                                              # montar nunca grava
-    assert set(grava) <= {carga.LIVRO_DIM, carga.LIVRO_FATOS, equipamento.LIVRO, programacao.LIVRO, AM.LIVRO}
+    assert set(grava) <= {carga.LIVRO_DIM, carga.LIVRO_FATOS, equipamento.LIVRO, programacao.LIVRO, AM.LIVRO,
+                          programacao_original.LIVRO_ORIGINAL, programacao_original.LIVRO_FORA}
+    # a original (a semana começou hoje, segunda: entra fechada, a publicada atrasada) e a extra da semana
+    co, lo = grava[programacao_original.LIVRO_ORIGINAL][programacao_original.ABA_ORIGINAL]
+    assert len(lo) == 1 and dict(zip(co, lo[0]))["fechada"] == 1
+    assert len(grava[programacao_original.LIVRO_FORA][programacao_original.ABA_FORA][1]) == 1
     # o livro ainda não existe: a carga gravaria as semanas do arquivo
     cab, linhas = grava[programacao.LIVRO][programacao.ABA]
     assert len(linhas) == 1 and rel["programacao"]["fora_do_plano"] == 1 and rel["programacao"]["mudou"]

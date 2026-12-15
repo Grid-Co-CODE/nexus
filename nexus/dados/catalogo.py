@@ -34,7 +34,7 @@ import re
 from dataclasses import dataclass
 
 from . import almoxarifado, fato_chamado, fato_chamado_aberto, fato_inventario, fato_pt, fato_ronda, fato_tarefa_os, fato_uso_os, fatos, geracao
-from . import almox_usinas, fato_atividade_mes, fato_os_fama, programacao
+from . import almox_usinas, fato_atividade_mes, fato_os_fama, programacao, programacao_original
 from ..zeladoria import tabelas as zeladoria_tabelas
 from ..sso import tabelas as sso_tabelas
 
@@ -1759,6 +1759,38 @@ FATOS = (
                     "não grava com a leitura do banco vazia ou que falha; as semanas desde a W21 vieram do git do PCM "
                     "(carga única, ferramentas/carregar_programacao_historica.py). Usina e equipe são as ATUAIS do "
                     "ativo (o robô reescreve): a da época sai do usinas_historico"),
+    # A programação ORIGINAL e as atividades fora do plano (15/12/2026): o pedido de uma ferramenta de acompanhamento do
+    # PCM, feita por uma pessoa da Grid, que só lê o banco e compara o plano publicado com a execução e as extras
+    Fato("programacao_original", "Programação original publicada", "pcm",
+         "fora do banco: banco_dados.json do PCM (a versão de antes da segunda-feira de cada semana)",
+         programacao_original.GRAO_ORIGINAL,
+         _d(data=("id", "data_id_semana, data_id_programada (+ criação da OS)"),
+            usina=("id", "usina_id (a do arquivo naquela versão)"), equipe=("id", "equipe_id (Equipe Cluster)"),
+            pessoa=("id", "pessoa_id_tecnico, pessoa_id_responsavel (pelo nome, só de 1 pessoa)"),
+            equipamento=("id", "equipamento_id"), os=("cod", "os")),
+         tipo=programacao_original.TIPO_ORIGINAL, chave=programacao_original.CHAVE_ORIGINAL,
+         medidas=_m(programacao_original.MEDIDAS_ORIGINAL), fontes=_fontes(programacao_original.FONTES_ORIGINAL),
+         janela_origem=programacao.JANELA_ORIGEM, estado="conformado",
+         conformado_em="nexus_programacao_original · fato_programacao_original",
+         observacao="a original = a última versão do arquivo antes da segunda-feira 00:00 da semana (o Publicar e a "
+                    "republicação antes de começar; a reprogramação da semana em curso fica fora). Provisória "
+                    "(fechada = 0) até a segunda; fechada (1) não muda mais. A publicada depois de começar fica com a "
+                    "1ª versão em que apareceu (versao_regra). Sem o status: a execução está no fato_programacao, "
+                    "pelo mesmo programacao_id. Histórico desde a W21 pelo git do PCM "
+                    "(ferramentas/carregar_programacao_original.py)"),
+    Fato("fora_do_plano", "Atividade fora do plano da semana", "pcm",
+         "fora do banco: banco_dados.json do PCM (as linhas foraDoPlano)", programacao_original.GRAO_FORA,
+         _d(data=("id", "data_id_semana, data_id_execucao (+ criação da OS, fim da execução)"),
+            usina=("id", "usina_id"), equipe=("id", "equipe_id (Equipe Cluster)"),
+            pessoa=("id", "pessoa_id_tecnico, pessoa_id_responsavel (pelo nome, só de 1 pessoa)"),
+            equipamento=("id", "equipamento_id"), os=("cod", "os")),
+         tipo=programacao_original.TIPO_FORA, chave=programacao_original.CHAVE_FORA,
+         medidas=_m(programacao_original.MEDIDAS_FORA), fontes=_fontes(programacao_original.FONTES_FORA),
+         janela_origem=programacao.JANELA_ORIGEM, estado="conformado",
+         conformado_em="nexus_programacao_fora_do_plano · fato_fora_do_plano",
+         observacao="a tarefa finalizada no Fracttal que o robô do PCM acrescenta à semana fora do plano, no dia em "
+                    "que acabou e com a duração real: execução, por isso fora do fato_programacao. Mescla por semana; "
+                    "a semana do arquivo sem extra nenhuma não apaga as do banco (o arquivo degradado de 26/10)"),
     # As tarefas das OS do Fracttal lidas pelo próprio Nexus (18/10/2026, Levi: "pegando tudo do Fracttal ou Nexus, sem
     # fontes externas!"): o que o gestao_pcm.json do robô do PCM dava às telas, agora no banco, de hora em hora
     # (nexus/campo/tarefas_os.py). Registrado antes de existir: o livro nasce na 1ª gravação, depois do ensaio
@@ -1987,6 +2019,14 @@ LIVROS = (
           "nexus/dados/carga.py + programacao.py (o histórico: ferramentas/carregar_programacao_historica.py)", True,
           "criado em 08/10/2026 pela carga única: W21 a W41, 14.276 blocos (W21 a W37 do git do PCM + as 4 semanas "
           "do arquivo), conferido por GET semana a semana"),
+    Livro(programacao_original.LIVRO_ORIGINAL, (programacao_original.ABA_ORIGINAL, "atualizacao"),
+          "de hora em hora (:40), com a carga da programação; grava só quando o sha das linhas muda",
+          "nexus/dados/carga.py + programacao_original.py (o histórico: ferramentas/carregar_programacao_original.py)",
+          False, "registrado em 15/12/2026, antes de existir: a semana fechada não muda mais"),
+    Livro(programacao_original.LIVRO_FORA, (programacao_original.ABA_FORA, "atualizacao"),
+          "de hora em hora (:40), pela mescla por semana; grava só quando o sha das linhas muda",
+          "nexus/dados/carga.py + programacao_original.py (o histórico: ferramentas/carregar_programacao_original.py)",
+          False, "registrado em 15/12/2026, antes de existir"),
     Livro("nexus_geracao", ("fato_geracao_usina_dia", "qualidade", "atualizacao", "meses"),
           "depois de cada subida do bd_thopen ou do bd_performance (a carga de hora em hora confere o updated_at deles)",
           "nexus/dados/carga.py (gerar_geracao) + geracao.py; à mão: ferramentas/carregar_geracao.py --gravar", True,

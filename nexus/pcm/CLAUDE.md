@@ -49,7 +49,9 @@ e `test_o_setor_pcm_grava_a_reprogramacao`.
 `nexus_programacao · fato_programacao` (1 linha = 1 bloco de agenda), que a carga de hora em hora mantém pela mescla por
 semana (o arquivo guarda só 4 semanas); as semanas antigas, desde a W21, vieram do histórico do git do PCM
 (`ferramentas/carregar_programacao_historica.py`). Só lê o arquivo do robô, não muda nada desta pasta. Regras, a versão
-escolhida de cada semana e os números: `nexus/dados/CLAUDE.md`.
+escolhida de cada semana e os números: `nexus/dados/CLAUDE.md`. Desde 15/12/2026, também a **original** de cada semana
+(o plano como foi publicado, antes de a semana virar a ativa do App, `fato_programacao_original`, o mesmo
+`programacao_id`) e as **atividades fora do plano** (`fato_fora_do_plano`), para quem compara o publicado com o feito.
 
 ## Os módulos
 
