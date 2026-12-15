@@ -58,6 +58,8 @@ def test_o_clique_volta_sem_gravar_o_livro_e_o_gravador_grava_depois(app, com_re
     # o gravador: grava, sai da fila e entrega ao App DEPOIS do banco
     _soltar(segurado)
     assert _decisoes(com_responsavel) == [("PT-1", "de_acordo")] and DP._da_fila(app.config) == []
+    # nem o gravador relê as PTs (no ar, 15/12 15:34: a releitura a cada leva deixava o técnico 22 a 26 s esperando)
+    assert relidas == []
     [e] = app_campo.decisoes
     assert e["no_banco"] == [("PT-1", "de_acordo")]
     html = c.get(CARD_PT1).get_data(as_text=True)
@@ -142,6 +144,7 @@ def test_a_linha_decidida_no_app_antes_de_gravar_vira_aviso_para_quem_assinou(ap
     # o painel do App decidiu a linha entre o clique e a gravação
     _aba(com_responsavel, "pt_app_campo", "PT", [_pt("PT-1", 30, "de_acordo", 1), _pt("PT-2", 1),
                                                  _pt("PT-3", 50, "de_acordo", 49)])
+    visao.esquecer_pt()                                 # a cópia de 5 min se renovou antes da gravação
     _soltar(segurado)
     assert _decisoes(com_responsavel) == [] and DP._da_fila(app.config) == [] and app_campo.decisoes == []
     html = c.get(CARD_PT1).get_data(as_text=True)

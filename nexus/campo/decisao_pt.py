@@ -81,8 +81,8 @@ log = logging.getLogger(__name__)
 # melhorar?", com o card parado em "Enviando..."). Medido no dia: o clique esperava a gravação do livro inteiro de
 # decisões (785 linhas, 6 a 13 s entre a assinatura chegar ao App e a decisão chegar a ele) mais a releitura de todas as
 # PTs (1,2 a 3 s). Agora o clique confere, manda a assinatura ao App, põe a decisão nesta fila (memória e disco) e volta;
-# UM gravador grava as que estiverem na fila numa publicação só, confere de novo no livro de agora e entrega ao App. O
-# padrão da casa das anotações do responsável (02/12) e do Salvar estrutura (10/12).
+# UM gravador grava as que estiverem na fila numa publicação só, confere de novo no livro de decisões de agora e entrega
+# ao App. O padrão da casa das anotações do responsável (02/12) e do Salvar estrutura (10/12).
 # `_TRAVA_DECIDIR`: o clique confere (livro + fila) e põe na fila sem que o gravador tire uma decisão da fila no meio
 # (sem isto, a decisão gravada e tirada da fila entre a leitura do livro e a da fila sumia das duas, e uma 2ª decisão da
 # mesma linha passava). Ordem das travas: `_TRAVA_DECIDIR` antes de `_TRAVA_FILA`; a `_TRAVA` (a publicação) nunca junto.
@@ -362,8 +362,8 @@ def decidir(numero, decisao: str, motivo: str, email: str, nome: str = "", admin
         raise Recusada("Este Nexus não tem a chave de gravação do banco (GRIDCO_SQL_TOKEN).")
     with _TRAVA_DECIDIR:
         # a cópia de 5 min, não o livro relido a cada clique (até 15/12/2026, `visao.esquecer_pt()` aqui: 1,2 a 3 s em
-        # todo De acordo). A cópia que não tem a linha relê uma vez; a linha que o App decidiu depois da cópia o
-        # gravador pega, no livro de agora, antes de gravar (`_conferir_na_gravacao`)
+        # todo De acordo). A cópia que não tem a linha relê uma vez; a linha que o painel do App decidiu depois da
+        # cópia o App descarta (vale a do painel), e a cópia renovada o gravador pega (`_conferir_na_gravacao`)
         try:
             p, n_linhas = _linha(numero, codigo)
         except Recusada:
@@ -538,7 +538,7 @@ def _acordar(app) -> None:
 
 
 def _conferir_na_gravacao(nova: dict, livro: list[dict], qual: str) -> None:
-    """A conferência na hora de gravar, no livro do App relido e no livro de decisões de agora (com as aceitas antes
+    """A conferência na hora de gravar, na cópia de 5 min do livro do App e no livro de decisões de agora (com as aceitas antes
     nesta leva): a linha ainda esperando e sem decisão do Nexus (o primeiro vale). Quem pode decidir foi conferido no
     clique, com a pessoa da sessão (a fila não guarda e-mail nem nome)."""
     num, cod = D._txt(nova.get("pt")), D._txt(nova.get("codigo_ativo"))
@@ -554,7 +554,7 @@ def _conferir_na_gravacao(nova: dict, livro: list[dict], qual: str) -> None:
 
 def _gravar_lote(cfg, lote: list[dict]) -> tuple[list[dict], list[tuple[dict, str]], list[dict]]:
     """Grava as decisões do `lote` ([{"linha", "qual"}]) numa publicação só: relê o livro de decisões (a leitura
-    conferida) e o livro do App (a situação de agora), confere cada uma (`_conferir_na_gravacao`) e publica o livro com
+    conferida), confere cada uma na cópia de 5 min do livro do App (`_conferir_na_gravacao`) e publica o livro com
     as aceitas. A que o livro já tem (a gravação que o banco fez e não confirmou) conta como gravada, sem outra linha.
     Devolve (gravadas, recusadas: [(linha, o motivo)], o livro como ficou). A leitura ou a gravação que falha SOBE: nada
     foi gravado, e o gravador tenta de novo."""
@@ -566,7 +566,9 @@ def _gravar_lote(cfg, lote: list[dict]) -> tuple[list[dict], list[tuple[dict, st
         # opcional: o livro pode existir só com a aba `decisoes` de antes da decisão 4 (ela nasce na 1ª gravação); a
         # listagem que a omite no livro que já a tem segue pega pela contagem de abas (`livros.ler_conferido`)
         lidas = livros.ler_conferido(base, sessao, LIVRO, (), opcionais=(ABA,))[ABA]
-        visao.esquecer_pt()
+        # a cópia de 5 min do livro do App, não o livro relido: no ar (15/12/2026, 15:34) a releitura a cada leva deixava
+        # a volta do gravador em ~14 s e o técnico esperava 22 a 26 s nas assinaturas em sequência (antes, 3 a 14 s). A
+        # linha que o painel do App decidiu há menos de 5 min passa aqui e o App a descarta (vale a do painel)
         leitura = visao.pts()
         if leitura.erro:
             raise RuntimeError(f"o livro de PT do App não abriu: {leitura.erro}")
@@ -635,12 +637,9 @@ def _gravador(app, uma_vez: bool = False) -> None:
                 except Exception:   # noqa: BLE001 — já está no banco: o disco velho só traria de volta o que já foi gravado
                     log.warning("Decisões de PT: a fila em disco não foi regravada", exc_info=True)
             if gravadas:
-                with app.app_context():
-                    try:
-                        pt_entrega.entregar(cfg, livro, "decisão de " + ", ".join(
-                            sorted({qual.get(_chave(l)) or D._txt(l.get("pt")) for l in gravadas})))
-                    except Exception:   # noqa: BLE001 — a decisão já está no banco; a volta de 10 min tenta de novo
-                        log.exception("pt ao App: a entrega logo depois da gravação")
+                # por trás também: a próxima leva grava enquanto o App responde (~2,7 s no ar)
+                pt_entrega.entregar_por_tras(app, livro, "decisão de " + ", ".join(
+                    sorted({qual.get(_chave(l)) or D._txt(l.get("pt")) for l in gravadas})))
     finally:
         if not parou_certo:
             with _TRAVA_FILA:

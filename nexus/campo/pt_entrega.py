@@ -131,6 +131,21 @@ def entregar(cfg, linhas=None, motivo: str = "") -> dict:
     return r
 
 
+def entregar_por_tras(app, linhas, motivo: str) -> None:
+    """A entrega logo depois de gravar, sem segurar o gravador da `decisao_pt` (a próxima leva grava enquanto o App
+    responde, ~2,7 s no ar). Nos testes, na hora: sem rede, e o teste confere o que saiu."""
+    def rodar():
+        with app.app_context():
+            try:
+                entregar(app.config, linhas, motivo)
+            except Exception:        # noqa: BLE001 — a decisão já está no banco; a volta de 10 min tenta de novo
+                log.exception("pt ao App: a entrega logo depois da gravação")
+    if app.config.get("TESTING"):
+        rodar()
+    else:
+        threading.Thread(target=rodar, name="nexus-pt-entrega", daemon=True).start()
+
+
 def uma_volta(cfg) -> dict:
     """Uma volta do laço: entrega só quando há decisão da janela com a linha da PT ainda esperando no App."""
     from . import visao

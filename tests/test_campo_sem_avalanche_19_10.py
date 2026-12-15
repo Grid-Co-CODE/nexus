@@ -118,11 +118,10 @@ def test_decidir_uma_pt_nao_zera_as_outras_telas(app, banco, logado):
     _entrar_no_fracttal(app, logado, _jwt())
     r = logado.post("/os/_nexus/pt/PT-1/decidir", data={"decisao": "de_acordo", "assinatura_png": ASSINATURA_PNG})
     assert r.status_code == 302 and "nexus_pt_decisoes" in banco.workbooks           # a decisão foi gravada
-    # a conta das PT foi refeita com o livro do App de agora; as outras telas seguem com as mesmas cópias
-    assert visao._CACHE[("visao_pt",)] is not antes[("visao_pt",)]
+    # desde 15/12/2026 a decisão não relê nem a conta das PT (o clique e o gravador usam a cópia de 5 min, `decisao_pt`):
+    # todas as telas seguem com as mesmas cópias
     for k, v in antes.items():
-        if k != ("visao_pt",):
-            assert visao._CACHE.get(k) is v, k
+        assert visao._CACHE.get(k) is v, k
     assert not visao._VENCIDAS
 
 

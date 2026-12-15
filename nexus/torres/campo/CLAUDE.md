@@ -3464,8 +3464,12 @@ o formulário mandava o código dela, por fora da recusa do `decidir`).
   do App (a linha que não está nela relê uma vez), confere quem pode e o primeiro que decide no livro **e na fila**,
   manda a assinatura ao App (0,4 s), põe a decisão na fila (memória e `<NEXUS_DADOS>/pt_decisoes/fila.json`) e volta.
   UM gravador (`_gravador`, numa thread; nos testes, dentro do POST) junta a fila numa publicação só: relê o livro de
-  decisões conferido e o livro do App, confere de novo cada uma (`_conferir_na_gravacao`: a linha ainda esperando e sem
-  decisão do Nexus), publica e entrega ao App (`pt_entrega.entregar`), sempre o banco antes do App. Banco fora: nada sai
+  decisões conferido, confere de novo cada uma na cópia de 5 min do livro do App (`_conferir_na_gravacao`: a linha
+  ainda esperando e sem decisão do Nexus), publica e entrega ao App por trás (`pt_entrega.entregar_por_tras`), sempre o
+  banco antes do App. **O gravador não relê o livro do App nem espera a entrega**: na 1ª versão (no ar às 15:30 de
+  15/12) ele relia as PTs a cada leva e esperava o App responder (~2,7 s); a volta ficou em ~14 s e o técnico esperava
+  22 a 26 s nas assinaturas em sequência (antes, 3 a 14 s). A linha que o painel do App decidiu há menos de 5 min passa
+  e o App a descarta (vale a do painel). Banco fora: nada sai
   da fila, e ele tenta de novo em 10 s, 30 s, 2 min e depois de 10 em 10 min; a decisão que o banco gravou e não
   confirmou é reconhecida pela linha, hora, quem e o quê (`_chave`) e não duplica; o reinício no meio não perde (o boot
   chama `decisao_pt.retomar`). A recusada na gravação (o painel do App decidiu a linha entre o clique e a gravação) sai
