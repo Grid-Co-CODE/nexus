@@ -16,7 +16,8 @@ import json
 import os
 from urllib.parse import quote, urlsplit
 
-from flask import Blueprint, Response, abort, current_app, jsonify, redirect, render_template, request, send_file, session
+from flask import (Blueprint, Response, abort, current_app, jsonify, make_response, redirect, render_template, request,
+                   send_file, session)
 
 from ..prefixo import na_raiz
 from . import arquivos as A
@@ -483,8 +484,10 @@ def video(bucket, caminho):
             ativos.add((m.group("bucket"), m.group("caminho")))
     if bucket != "integracao-video-midia" or (bucket, caminho) not in ativos:
         abort(404)
-    resp = _servir(bucket, caminho)
-    resp.headers["Cache-Control"] = "public, max-age=3600"
+    # o arquivo que não chegou volta como (frase, 404); em 15/12/2026 o cabeçalho posto nessa tupla dava 500 no ar
+    resp = make_response(_servir(bucket, caminho))
+    if resp.status_code < 400:
+        resp.headers["Cache-Control"] = "public, max-age=3600"
     return resp
 
 

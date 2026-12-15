@@ -250,8 +250,12 @@ Contagens da exportação de 12/11/2026: sessões 1, visualizações 52, presen�
 
 ## O que falta
 
-- **O HEAD publicar o arquivo novo no site** (`site/LEIA.md`). Até lá, o site segue falando com o Supabase parado.
-- **O vídeo da integração** no Nexus (página do administrador): sem ele, a integração não passa do vídeo.
+- **O vídeo da integração** no Nexus: o arquivo da sessão ativa (`integracao-zeladoria.mp4`) nunca chegou ao servidor, e
+  desde 12/11/2026 nenhuma presença nova foi registrada (a integração não passa do vídeo; a conta da empresa só libera a
+  APR com a integração aprovada). Até 15/12/2026 o `/video/...` respondia 500 nesse caso; agora diz 404 com a frase. A
+  gravação original da integração (01/09/2026, 31 min, 210 MB: acima do teto de 200 MB) foi comprimida para 720p, 31 MB,
+  com o mesmo conteúdo; o administrador envia em `/t/sso/admin`, tabela do vídeo, botão Enviar. Depois, conferir o
+  `/video/...` com 206 e a 1ª presença nova.
 - **Os gestores entrarem no Nexus:** o login é o do Fracttal (ou a conta Microsoft, quando a T.I. ligar); quem não tem
   conta lá não chega à Gestão.
 - **Os arquivos antigos:** resgatar se o Storage do Supabase voltar, pelo inventário.

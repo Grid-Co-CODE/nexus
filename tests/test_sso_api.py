@@ -369,6 +369,16 @@ def test_video_da_sessao_ativa_abre_sem_login_e_so_ele(sso, tmp_path):
     assert cli.get("/t/sso/video/integracao-video-midia/outro.mp4").status_code == 404
 
 
+def test_video_da_sessao_ativa_que_nao_esta_no_disco_diz_404_e_nao_500(sso):
+    """15/12/2026: o vídeo da integração ficou no Supabase travado e o arquivo não está no servidor. O `/video/...`
+    respondia 500 (o `_servir` devolve a frase como tupla e a rota punha cabeçalho nela): o fornecedor via a tela de
+    erro e ninguém sabia que faltava só o arquivo. Agora é 404 com a frase, como a foto que não chegou."""
+    cli = sso.test_client()
+    r = cli.get("/t/sso/video/integracao-video-midia/video.mp4", headers={"Range": "bytes=0-0"})
+    assert r.status_code == 404
+    assert "ainda não está no Nexus" in r.get_json()["error"]
+
+
 # ── o progresso, o link de assinatura e a gravação no banco ─────────────────────────────────────────────────────────
 def test_progresso_do_video_grava_em_degraus_e_conclui(sso):
     cli = sso.test_client()
