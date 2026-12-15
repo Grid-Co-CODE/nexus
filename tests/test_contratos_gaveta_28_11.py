@@ -26,20 +26,29 @@ LINHAS = [
 ]
 
 
-def test_as_paradas_do_mes_no_eixo_com_o_corte_do_prazo():
+def test_as_paradas_do_mes_no_eixo_e_a_fora_do_prazo_expurga_inteira():
+    # 14/12/2026: o padrão é expurgar; a que passou do prazo é o alarme (validar), não conta contra a Grid
     ps = GV.paradas_do_mes(LINHAS, {7}, "2026-03", AGORA)
     assert [p["id"] for p in ps] == ["a", "b", "c"]
     a = ps[0]
-    assert 0 < a["x0"] < a["xc"] < a["x1"] < 1                     # o pedaço até o prazo e o que passou
-    assert ps[1]["xc"] is None and ps[2]["xc"] is None              # no prazo e rede: nada conta
-    assert a["os"] == "101" and a["e_exp_kwh"] == 500
+    assert 0 < a["x0"] < a["x1"] < 1 and all(p["xc"] is None for p in ps)
+    assert a["os"] == "101" and a["e_kwh"] == 750 and a["e_exp_kwh"] == 750 and a["e_contra_kwh"] == 0
+    assert a["contra_min"] == 0 and a["pode_decidir"] and not ps[2]["pode_decidir"]     # a rede não se decide
+
+
+def test_a_decisao_da_tela_vale_na_hora_na_gaveta():
+    ps = GV.paradas_do_mes(LINHAS, {7}, "2026-03", AGORA, {"a": {"decisao": "sim", "origem": "tela"}})
+    a = ps[0]
+    assert a["decisao"] == "sim" and a["e_contra_kwh"] == 750 and a["e_exp_kwh"] == 0 and a["decisao_origem"] == "tela"
+    dias = {d["dia"]: d for d in GV.dias_do_mes(LINHAS, 7, "2026-03", AGORA, {"a": {"decisao": "sim"}})}
+    assert dias["2026-03-02"]["pct_exp"] == pytest.approx(25.0)    # a parada inteira, 9 h de 12
 
 
 def test_o_dia_a_dia_sem_e_com_o_expurgo():
     dias = {d["dia"]: d for d in GV.dias_do_mes(LINHAS, 7, "2026-03", AGORA)}
     assert len(dias) == 30                                         # até ontem (30/03)
     assert dias["2026-03-02"]["pct"] == pytest.approx(25.0)        # 9 h de 12
-    assert dias["2026-03-02"]["pct_exp"] == pytest.approx(75.0)    # só as 3 h depois do prazo
+    assert dias["2026-03-02"]["pct_exp"] == 100.0                  # passou do prazo, sem decisão: expurga
     assert dias["2026-03-03"]["pct_exp"] == 100.0                  # no prazo: sai
     assert dias["2026-03-04"]["pct"] == 100.0                      # a rede não entra nem na sem expurgo
     assert dias["2026-03-10"]["pct"] == 100.0
@@ -52,20 +61,32 @@ def test_a_decisao_nao_tira_a_parada_e_a_sim_conta_inteira():
     assert {d["dia"]: d for d in GV.dias_do_mes(sim, 7, "2026-03", AGORA)}["2026-03-02"]["pct_exp"] == pytest.approx(25.0)
 
 
-def test_a_cascata_do_pr_soma_o_que_cada_parada_devolveu():
+def test_a_cascata_do_pr_em_dois_degraus():
     ps = GV.paradas_do_mes(LINHAS, {7}, "2026-03", AGORA)
-    # PR 80% com 40.000 kWh: 1 ponto = 500 kWh
+    # PR 80% com 40.000 kWh: 1 ponto = 500 kWh. O livro (84%) foi gravado com a regra antiga: o retrato tirou 1.700 kWh
+    # (3,4 pontos), e o resto, 0,6, é a limitação imposta
     c = GV.cascata(80.0, 84.0, 40000, ps)
+    perdas = {i["rot"]: i["pts"] for i in c["perdas"]}
+    assert perdas["Queda de energia (concessionária)"] == pytest.approx(1.8)
+    assert perdas["Desligamentos (UFV, cabines, inversores)"] == pytest.approx(2.1)       # 750 + 300 kWh
+    assert c["pr_sp"] == pytest.approx(83.9) and "String e tracker" in c["perdas_nota"]
     rot = {i["rot"]: i["pts"] for i in c["itens"]}
     assert rot["Falta de energia da concessionária"] == pytest.approx(1.8)
     assert rot["Religadas no prazo do contrato"] == pytest.approx(0.6)
-    assert rot["As que passaram: até o prazo"] == pytest.approx(1.0)
-    assert rot["Limitação imposta e o que passou de um mês para o outro"] == pytest.approx(0.6)
-    assert c["contra_pts"] == pytest.approx(0.5)
+    assert rot["Passaram do prazo: expurgadas até a validação"] == pytest.approx(1.5)
+    assert rot["Limitação imposta pela distribuidora"] == pytest.approx(0.6)
+    assert c["contra_pts"] == 0 and c["pr_exp"] == pytest.approx(84.5) and c["pr_exp_livro"] == 84.0
+
+
+def test_a_cascata_com_a_parada_marcada_como_culpa_da_grid():
+    ps = GV.paradas_do_mes(LINHAS, {7}, "2026-03", AGORA, {"a": {"decisao": "sim"}})
+    c = GV.cascata(80.0, 84.0, 40000, ps)
+    assert c["contra_pts"] == pytest.approx(1.5) and c["pr_exp"] == pytest.approx(83.0)
+    assert "Passaram do prazo: expurgadas até a validação" not in {i["rot"] for i in c["itens"]}
 
 
 def test_sem_a_energia_das_paradas_nao_ha_cascata():
-    sem = [dict(p, energia_expurgada_kwh=None) for p in LINHAS]
+    sem = [dict(p, energia_expurgada_kwh=None, energia_contra_kwh=None) for p in LINHAS]
     assert GV.cascata(80.0, 84.0, 40000, GV.paradas_do_mes(sem, {7}, "2026-03", AGORA)) is None
     assert GV.cascata(None, 84.0, 40000, []) is None
 

@@ -1411,6 +1411,9 @@ def _titulo(ob: str, insights: list[dict], usinas: dict) -> tuple[str, str]:
                 na_raiz("/t/comando/insights") + f"?abrir={quote(oid)}#ins-{oid.replace(':', '-')}")
     if tipo == "os":
         return f"OS {oid}", ""
+    if tipo == "kpi":                  # "37-202611": o indicador da usina no mês (a gaveta da aba Indicadores)
+        uid, _, am = oid.partition("-")
+        return f"Indicadores · {usinas.get(int(uid)) or uid} · {am[4:6]}/{am[:4]}", na_raiz("/t/comando/contratos")
     return f"Usina {usinas.get(int(oid)) or oid}", ""
 
 

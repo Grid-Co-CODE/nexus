@@ -952,11 +952,14 @@
     var el = document.createElement("aside"); el.className = "ctr-gaveta ctr"; el.hidden = true; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "ctr-gav-t");
     document.body.appendChild(veu); document.body.appendChild(el);
     veu.addEventListener("click", fecharGaveta);
+    el.addEventListener("change", function (e) { if (e.target.matches("[data-gv-causa]")) GV_CAUSA = e.target.value; });
     el.addEventListener("click", function (e) {
       var b;
       if (e.target.closest("[data-gav-fechar]")) { fecharGaveta(); return; }
       if ((b = e.target.closest("[data-gav-pedir]"))) { formPedir(b.closest("[data-gav-dm]"), gavDados || {}); return; }
       if ((b = e.target.closest("[data-gav-dm-cancelar]"))) { var bl = b.closest("[data-gav-dm]"); bl.outerHTML = pedirBloco(gavDados || {}); return; }
+      if ((b = e.target.closest("[data-gv-dec]"))) { decidirNaGaveta(b); return; }
+      if ((b = e.target.closest("[data-gv-comentar]"))) { comentarNaGaveta(b); return; }
       if ((b = e.target.closest("[data-os-abrir]"))) {
         var id = b.getAttribute("data-os-abrir"), folio = b.getAttribute("data-os-folio"), st = b.getAttribute("data-os-status") || "";
         if (window.NexusOsCard) { if (id) window.NexusOsCard.abrir(id, {status: st, folio: folio}); else window.NexusOsCard.abrirFolio(folio, {status: st}); }
@@ -971,7 +974,9 @@
     setTimeout(function () { gav.el.hidden = true; gav.veu.hidden = true; }, 220);
   }
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && gav && !gav.el.hidden && !document.querySelector(".os-moldura, iframe.os-card")) fecharGaveta(); });
+  var gavUltima = null;            // {c, cel}: a gaveta aberta, para reabrir depois de decidir ou comentar
   function abrirGaveta(c, cel) {
+    gavUltima = {c: c, cel: cel};
     var g = gaveta(), p = cel.split("|");
     g.el.innerHTML = '<button type="button" class="ctr-gav-fechar" data-gav-fechar aria-label="Fechar">×</button><p class="mudo" style="padding:30px 0">Lendo o dado…</p>';
     g.veu.hidden = false; g.el.hidden = false;
@@ -988,18 +993,31 @@
   // minutos em texto curto: "35 min", "3 h 30", "52 dias"
   function duracao(m) { m = Math.round(m); return m < 60 ? m + " min" : m < 2880 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + ("0" + m % 60).slice(-2) : "") : Math.round(m / 1440) + " dias"; }
   function hmCurto(iso) { return iso ? String(iso).slice(8, 10) + "/" + String(iso).slice(5, 7) + " " + String(iso).slice(11, 16) : ""; }
-  // a cascata do PR: o original, o que cada tipo de parada devolveu, o expurgado
+  // a cascata do PR em dois degraus (14/12/2026), como no relatório: do PR sem perdas ao PR real (as perdas das paradas) e
+  // do PR real ao expurgado (o que o contrato tira da conta). A conta é do servidor (`contratos/gaveta.py`)
   function visCascata(c) {
     if (!c) return "";
-    var esc100 = function (v) { return Math.max(0, Math.min(100, v)); }, x = c.pr;
-    var h = '<h3>Do PR original ao expurgado</h3><div class="gv-cas"><div class="gv-cas-l"><span class="gv-cas-r">PR original</span>' +
-      '<span class="gv-cas-trilho"><i class="gv-cas-base" style="width:' + esc100(c.pr) + '%"></i></span><b>' + pct(c.pr) + "%</b></div>";
-    c.itens.forEach(function (it) {
-      h += '<div class="gv-cas-l"><span class="gv-cas-r">' + esc(it.rot) + '</span><span class="gv-cas-trilho"><i class="gv-cas-mais" style="left:' + esc100(x) + "%;width:" + Math.max(0.6, esc100(x + it.pts) - esc100(x)) + '%"></i></span><b>+' + pct(it.pts) + "</b></div>";
-      x += it.pts;
-    });
-    h += '<div class="gv-cas-l gv-cas-fim"><span class="gv-cas-r">PR expurgado</span><span class="gv-cas-trilho"><i class="gv-cas-base gv-cas-exp" style="width:' + esc100(c.pr_exp) + '%"></i></span><b>' + pct(c.pr_exp) + "%</b></div></div>";
-    if (c.contra_pts > 0.05) h += '<p class="ctr-gav-p mudo">Ficou contra a Grid o que passou do prazo do contrato: ' + pct(c.contra_pts) + " pontos de PR.</p>";
+    var esc100 = function (v) { return Math.max(0, Math.min(100, v)); };
+    function linha(rot, v, cls) { return '<div class="gv-cas-l' + (cls || "") + '"><span class="gv-cas-r">' + rot + '</span><span class="gv-cas-trilho"><i class="gv-cas-base' + (cls === " gv-cas-fim" ? " gv-cas-exp" : "") + '" style="width:' + esc100(v) + '%"></i></span><b>' + pct(v) + "%</b></div>"; }
+    function degrau(it, x, sinal) {
+      var a = sinal < 0 ? x - it.pts : x;
+      return '<div class="gv-cas-l"><span class="gv-cas-r">' + esc(it.rot) + '</span><span class="gv-cas-trilho"><i class="' + (sinal < 0 ? "gv-cas-menos" : "gv-cas-mais") + '" style="left:' + esc100(a) + "%;width:" + Math.max(0.6, esc100(a + it.pts) - esc100(a)) + '%"></i></span><b>' + (sinal < 0 ? "−" : "+") + pct(it.pts) + "</b></div>";
+    }
+    var h = "";
+    if ((c.perdas || []).length) {
+      var x = c.pr_sp;
+      h += '<h3>Do PR sem perdas ao PR real</h3><div class="gv-cas">' + linha("PR sem perdas", c.pr_sp);
+      c.perdas.forEach(function (it) { h += degrau(it, x, -1); x -= it.pts; });
+      h += linha("PR real", c.pr, " gv-cas-fim") + "</div>";
+      if (c.perdas_nota) h += '<p class="ctr-gav-p mudo">' + esc(c.perdas_nota) + "</p>";
+    }
+    var y = c.pr;
+    h += '<h3>Do PR real ao expurgado (o contrato)</h3><div class="gv-cas">' + linha("PR real", c.pr);
+    c.itens.forEach(function (it) { h += degrau(it, y, 1); y += it.pts; });
+    h += linha("PR expurgado", c.pr_exp, " gv-cas-fim") + "</div>";
+    if (c.contra_pts > 0.05) h += '<p class="ctr-gav-p mudo">Contra a Grid, o que foi marcado como culpa da Grid: ' + pct(c.contra_pts) + " pontos de PR.</p>";
+    if (c.pr_exp_livro != null && Math.abs(c.pr_exp_livro - c.pr_exp) >= 0.1)
+      h += '<p class="ctr-gav-p mudo">Com as decisões de agora. O número da tabela (' + pct(c.pr_exp_livro) + "%) muda na próxima volta do livro, de hora em hora.</p>";
     return h;
   }
   // o dia a dia do mês: um quadrado por dia, sem e com o expurgo
@@ -1013,14 +1031,29 @@
       '<div class="gv-dias-l"><span class="gv-dias-r"></span><span class="gv-dias-eixo"><span>' + dBR(dias[0].dia).slice(0, 5) + "</span><span>" + dBR(dias[dias.length - 1].dia).slice(0, 5) + "</span></span></div></div>";
   }
   // a linha do tempo das paradas no eixo do mês: o pedaço até o prazo e o que passou dele
-  var SIT_TXT = {rede: "Concessionária: sai sempre", no_prazo: "Religada no prazo: saiu", fora: "Passou do prazo", aberta: "Sem fim"};
-  var DEC_TXT = {nao: "Não é da Grid", sim: "É da Grid", parcial: "Só o que passou"};
-  function visParadas(ps) {
+  // 14/12/2026: o padrão é expurgar; a fora do prazo e a sem fim são o alarme (expurgadas até alguém validar)
+  var SIT_TXT = {rede: "Concessionária: sai sempre", no_prazo: "Religada no prazo: saiu", fora: "Passou do prazo: validar",
+    aberta: "Sem fim: validar", sem_prazo: "Contrato sem prazo: saiu"};
+  var DEC_TXT = {nao: "Não é da Grid", sim: "É da Grid: conta", parcial: "É da Grid: conta"};
+  var GV_CAUSA = "";
+  function botoesDecisao(p, vis) {
+    if (!vis || !vis.pode_decidir || !p.pode_decidir || !p.id) return "";
+    return '<span class="gv-par-dec">' + ["nao", "sim"].map(function (k) {
+      var ativo = (p.decisao === k || (k === "sim" && p.decisao === "parcial"));
+      return '<button type="button" class="ind-chip' + (ativo ? " ativo" : "") + '" data-gv-dec="' + k + '" data-gv-id="' + esc(p.id) + '"' + (ativo ? ' aria-pressed="true"' : "") + ">" +
+        (k === "nao" ? "Não é da Grid" : "É da Grid") + "</button>"; }).join("") + "</span>";
+  }
+  function causaDecisao(vis) {
+    if (!vis || !vis.pode_decidir) return "";
+    return '<label class="gv-causa">Causa da decisão <select class="gc-campo" data-gv-causa>' + opcoesSel(Object.keys(vis.causas || {}).map(function (k) { return [k, vis.causas[k]]; }), GV_CAUSA, "escolha antes de decidir") + "</select></label>";
+  }
+  function visParadas(ps, vis) {
     if (!ps) return "";
     if (!ps.length) return '<h3>As paradas do mês</h3><p class="mudo">Nenhuma parada registrada neste mês.</p>';
     var mostrar = ps.slice(0, 30);
-    var h = "<h3>As paradas do mês (" + ps.length + ')</h3><ul class="gv-par">' + mostrar.map(function (p) {
-      var tom = p.classe === "rede" ? "neutro" : p.decisao === "nao" || p.situacao === "no_prazo" ? "ok" : p.situacao === "aberta" ? "alerta" : "critico";
+    var h = "<h3>As paradas do mês (" + ps.length + ")</h3>" + causaDecisao(vis) + '<ul class="gv-par">' + mostrar.map(function (p) {
+      var tom = p.classe === "rede" ? "neutro" : (p.decisao === "sim" || p.decisao === "parcial") ? "critico" :
+        p.decisao === "nao" || p.situacao === "no_prazo" || p.situacao === "sem_prazo" ? "ok" : "alerta";
       var x0 = p.x0 * 100, x1 = Math.max(p.x1 * 100, x0 + 0.6), xc = p.xc != null ? p.xc * 100 : null;
       var barra = xc != null ? '<i class="gv-par-b t-ok" style="left:' + x0 + "%;width:" + Math.max(0.4, xc - x0) + '%" title="até o prazo: sai da conta"></i>' +
         '<i class="gv-par-b t-critico" style="left:' + xc + "%;width:" + Math.max(0.4, x1 - xc) + '%" title="depois do prazo: conta contra a Grid"></i>'
@@ -1030,7 +1063,9 @@
         esc(hmCurto(p.inicio)) + " → " + (p.aberta ? "sem fim" : esc(String(p.fim).slice(0, 10) === String(p.inicio).slice(0, 10) ? hmCurto(p.fim).slice(-5) : hmCurto(p.fim))) +
         '<small><span class="ctr-pill t-' + (tom === "neutro" ? "info" : tom) + '">' + esc(sit) + "</span>" +
         (p.prazo_min != null && p.classe !== "rede" ? " prazo " + Math.round(p.prazo_min / 60) + " h" : "") +
-        (p.contra_min ? " · " + duracao(p.contra_min) + " contra a Grid" : "") + "</small></span>" +
+        (p.passou_min ? " · passou " + duracao(p.passou_min) : "") +
+        (p.contra_min ? " · " + duracao(p.contra_min) + " contra a Grid" : "") +
+        (p.e_kwh ? " · " + pct(p.e_kwh / 1000, 1) + " MWh" : "") + "</small>" + botoesDecisao(p, vis) + "</span>" +
         '<span class="gv-par-trilho">' + barra + "</span>" +
         (p.os ? '<button type="button" class="ctr-gav-os" data-os-abrir="" data-os-folio="' + esc(p.os) + '" title="Abrir o card da OS">' + esc(p.os) + "</button>" : '<span class="mudo gv-par-sem">sem OS</span>') + "</li>";
     }).join("") + "</ul>";
@@ -1087,9 +1122,43 @@
           return '<i class="gv-svc-p" style="left:' + x + '%" title="' + dBR(s.data) + " · " + esc(s.servico) + '"></i>'; }).join("") + "</span></div>";
       }).join("") + "</div>";
   }
+  // os comentários do indicador da usina no mês (14/12/2026): a conversa do Nexus presa a ele (o texto vai cifrado)
+  function visComentarios(cv) {
+    if (!cv) return "";
+    var h = '<div data-gv-coment-bloco><h3>Comentários (' + (cv.mensagens || []).length + ")</h3>";
+    if (cv.erro) h += '<p class="mudo">Os comentários não abriram agora: ' + esc(cv.erro) + "</p>";
+    h += '<ul class="gv-coment">' + (cv.mensagens || []).map(function (m) {
+      return "<li" + (m.minha ? ' class="minha"' : "") + "><small><b>" + esc(m.por) + "</b> · " + esc(m.quando) + "</small><p>" + esc(m.texto) + "</p></li>"; }).join("") + "</ul>";
+    return h + '<div class="gv-coment-novo"><textarea class="gc-campo" rows="3" maxlength="1000" data-gv-texto placeholder="Escreva um comentário sobre este número"></textarea>' +
+      '<button type="button" class="ind-chip" data-gv-comentar>Comentar</button></div></div>';
+  }
+  function reabrirGaveta() { if (gavUltima) abrirGaveta(gavUltima.c, gavUltima.cel); }
+  function decidirNaGaveta(b) {
+    var causa = GV_CAUSA;
+    if (!causa) { toast("Escolha a causa da decisão antes."); var s = gav.el.querySelector("[data-gv-causa]"); if (s) s.focus(); return; }
+    b.disabled = true;
+    pedir(CAMINHO + "paradas/decidir", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ids: [b.getAttribute("data-gv-id")], decisao: b.getAttribute("data-gv-dec"), causa: causa})}).then(function (r) {
+      if (!r || !r.ok) { b.disabled = false; toast((r && r.erro) || "Não gravou: tente de novo."); return; }
+      toast("Decidida. A cascata já conta; a tabela muda na próxima volta do livro.");
+      reabrirGaveta();
+    }).catch(function (e) { b.disabled = false; toast((e && e.message) || "A rede falhou: nada gravou."); });
+  }
+  function comentarNaGaveta(b) {
+    var v = (gavDados || {}).visual || {}, tx = gav.el.querySelector("[data-gv-texto]"), texto = tx ? tx.value.trim() : "";
+    if (!texto) { toast("Escreva o comentário."); return; }
+    b.disabled = true;
+    pedir(CAMINHO + "indicadores/comentar", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({uid: gavUltima.cel.split("|")[0], mes: v.mes, texto: texto})}).then(function (r) {
+      b.disabled = false;
+      if (!r || !r.ok) { toast((r && r.erro) || "Não gravou: tente de novo."); return; }
+      v.conversa = r.conversa;
+      var bloco = gav.el.querySelector("[data-gv-coment-bloco]"); if (bloco) bloco.outerHTML = visComentarios(r.conversa);
+    }).catch(function (e) { b.disabled = false; toast((e && e.message) || "A rede falhou: nada gravou."); });
+  }
   function visuais(d) {
     var v = d.visual, h = "";
-    if (v) h += visCascata(v.cascata) + visDias(v.dias) + visParadas(v.paradas);
+    if (v) h += visCascata(v.cascata) + visDias(v.dias) + visParadas(v.paradas, v) + visComentarios(v.conversa);
     else if ((d.os || []).length) h += visTarefas(d);
     else if ((d.servicos || []).length) h += visServicos(d);
     else h += visBarras(d);
@@ -1334,7 +1403,9 @@
      [...] alguém vendo o que aconteceu, a ocorrência ali, a OS em si, e dizendo se aquilo é ou não culpa da grid". A
      lista e a decisão são do servidor (`torres/comando/paradas_tela.py`); quem decide, ele confere de novo. */
   var PA = {d: null, carregando: false, erro: "", cliente: "", mes: "", todas: false, marcadas: {}, causa: ""};
-  var DEC_ROT = {nao: "Não é da Grid", parcial: "Só o que passou do prazo", sim: "É da Grid"};
+  // 14/12/2026: só "Não é da Grid" e "É da Grid"; o "parcial" antigo vale como "É da Grid" (o rótulo fica para a lista)
+  var DEC_ROT = {nao: "Não é da Grid", parcial: "É da Grid (antiga: parcial)", sim: "É da Grid"};
+  var DECIDIR = ["nao", "sim"];
   function explica(titulo, html) {
     return '<details class="gc-explica"><summary class="gc-explica-bt" title="Entenda esta tela" aria-label="Entenda esta tela">!</summary>' +
       '<section class="gc-explica-caixa" aria-label="Entenda esta tela"><p class="gc-explica-t"><b>' + titulo + '</b></p><div class="gc-explica-texto">' + html + "</div></section></details>";
@@ -1344,10 +1415,11 @@
     "<p><b>A conta.</b> O PR e a disponibilidade são os do relatório mensal de performance: a geração e a irradiação do dia (a medida; sem ela, o GHI; sem os dois, a prevista), " +
     "e as horas de 06 a 18 h de cada parada, pesadas pela potência do equipamento parado. As paradas vêm da planilha de Tickets até 30/09/2026 (no banco ela parou em 14/09: " +
     "de 15 a 30/09 não há registro) e do COS desde 01/10/2026. A Thopen segue a conta da Visão gerencial no PR.</p>" +
-    "<p><b>O expurgo pelo SLA de religamento.</b> A falta de energia da concessionária e a limitação imposta pela distribuidora saem sempre. A parada religada dentro do prazo do contrato sai da conta. " +
-    "A que passou do prazo, ou ficou sem fim, conta contra a Grid só nas horas depois do prazo e vai para <b>Em análise</b>, até alguém decidir se é ou não culpa da Grid.</p>" +
+    "<p><b>O expurgo pelo SLA de religamento.</b> O padrão é expurgar. A falta de energia da concessionária e a limitação imposta pela distribuidora saem sempre, e a parada também sai, dentro ou fora do prazo do contrato. " +
+    "A que passou do prazo, ou ficou sem fim, vai para <b>Em análise</b>: é o alarme de que precisa de validação. Só conta contra a Grid, inteira, a parada marcada como <b>É da Grid</b>.</p>" +
     "<p><b>O prazo.</b> O do contrato do cliente para a parada daquele tamanho (a perda contra o corte de cada contrato), contado na janela que o contrato diz. " +
-    "Vale o prazo de resolução quando o contrato tem; senão, o de atendimento vale para a parada inteira. <b>Sem prazo no contrato, 6 horas</b> (decisão da gestão, 28/11/2026).</p>" +
+    "Vale o prazo de resolução quando o contrato tem; senão, o de atendimento vale para a parada inteira. <b>Sem prazo no contrato, tudo expurga e não há alarme</b> (14/12/2026). " +
+    "Na Thopen, a disponibilidade conta só das 07:30 às 17:30 (a janela do cliente).</p>" +
     "<p><b>O prazo de cada contrato e as decisões da gestão</b> (o contrato sem a tabela, o anexo que diverge, o contrato no nome de outra empresa do grupo) " +
     "estão no banco, com a cláusula: a lista fica no \"!\" da tela Em análise. Na planilha de Tickets, a coluna \"Responsabilidade da Grid\" (Não, Sim, Parcial) vale como decisão já tomada.</p>" +
     "<p><b>O documento R00 dos indicadores</b> (o de jan a out/2026) ainda não foi emitido: os ajustes manuais dele não entram aqui, e os números podem ser diferentes dos dele.</p>";
@@ -1371,7 +1443,7 @@
   // o prazo de cada contrato, como está no banco (`dim_prazo_religamento`, a versão de agora): o nível, o prazo, a
   // janela, a cláusula e a decisão da gestão. Fica no "!", não no repositório (os prazos são do contrato)
   function prazosAnalise(lista) {
-    if (!lista.length) return '<p><b>Os prazos dos contratos</b> ainda não estão no banco: vale 6 h para todos.</p>';
+    if (!lista.length) return '<p><b>Os prazos dos contratos</b> ainda não estão no banco: sem prazo, tudo expurga e não há alarme.</p>';
     return '<p><b>O prazo de cada contrato</b></p><table class="ctr-tab pa-prazos"><thead><tr><th>Contrato</th><th>Prazo</th><th>Janela</th><th>No contrato</th></tr></thead><tbody>' +
       lista.map(function (p) {
         return "<tr><td>" + esc(p.cliente) + (p.usina ? " <small>(" + esc(p.usina) + ")</small>" : "") + "</td><td>" + esc(p.prazo) + (p.tipo ? '<small class="pa-sub">' + esc(p.tipo) + "</small>" : "") +
@@ -1382,7 +1454,7 @@
     var h = '<div class="ctr-topo">' + escolha(opcoes(), -1) + vistas() + "</div>";
     h += '<section class="qc-folha"><div class="gc-titulo-explica"><h2 class="qc-h">Paradas em análise</h2>' +
       explica("Entenda esta tela", "<p>As paradas que passaram do prazo de religamento do contrato, ou ficaram sem fim. Para cada uma: o que aconteceu (do COS ou da planilha de Tickets), a OS, o prazo e quanto passou. " +
-        "<b>Não é da Grid</b> tira a parada da conta; <b>Só o que passou do prazo</b> deixa contar só as horas depois do prazo (é o que a conta já faz enquanto ninguém decide); <b>É da Grid</b> faz a parada inteira contar. " +
+        "<b>Não é da Grid</b> confirma o expurgo (a parada fica fora da conta, como já está enquanto ninguém decide); <b>É da Grid</b> faz a parada inteira contar. " +
         "A decisão vale na hora para esta lista; o PR e a disponibilidade do mês mudam na volta seguinte do livro (de hora em hora). " +
         "Quem decide: a Performance, o gestor de contratos, a supervisão de campo e o administrador; os outros veem a lista.</p>" + TXT_SLA +
         '<div data-pa-prazos><p class="mudo">Lendo os prazos dos contratos…</p></div>') +
@@ -1405,17 +1477,17 @@
       h += '<div class="pa-barra pa-decidir"><label>Causa <select data-pa-causa><option value="">escolha</option>' + Object.keys(d.causas || {}).map(function (k) {
         return '<option value="' + esc(k) + '"' + (k === PA.causa ? " selected" : "") + ">" + esc(d.causas[k]) + "</option>"; }).join("") + "</select></label>" +
         '<span class="mudo">' + (marc ? marc + (marc === 1 ? " marcada" : " marcadas") + ":" : "Marque as paradas ou decida na linha:") + "</span>" +
-        (marc ? '<span class="ctr-seg" role="group" aria-label="Decidir as marcadas">' + ["nao", "parcial", "sim"].map(function (k) {
+        (marc ? '<span class="ctr-seg" role="group" aria-label="Decidir as marcadas">' + DECIDIR.map(function (k) {
           return '<button type="button" data-pa-dec="' + k + '" data-pa-ids="*">' + DEC_ROT[k] + "</button>"; }).join("") + "</span>" : "") + "</div>";
     }
     if (!d.itens.length) return h + '<div class="ctr-vazio"><p>Nenhuma parada em análise' + (PA.cliente || PA.mes ? " com esse filtro" : "") + ".</p></div>";
     h += '<div class="ctr-rol"><table class="ctr-tab pa-tab"><thead><tr>' + (d.pode_decidir ? '<th><input type="checkbox" data-pa-marca-todas aria-label="Marcar todas"></th>' : "") +
-      "<th>Usina · equipamento</th><th>Início → fim</th><th class=\"r\">Parada</th><th class=\"r\">Prazo</th><th class=\"r\" title=\"As horas de sol depois do prazo: é o que conta contra a Grid enquanto ninguém decide\">Passou do prazo</th><th>OS</th><th>O que aconteceu</th><th>Decisão</th></tr></thead><tbody>";
+      "<th>Usina · equipamento</th><th>Início → fim</th><th class=\"r\">Parada</th><th class=\"r\">Prazo</th><th class=\"r\" title=\"As horas de sol além do prazo: o alarme. Não conta contra a Grid enquanto ninguém marca É da Grid\">Passou do prazo</th><th>OS</th><th>O que aconteceu</th><th>Decisão</th></tr></thead><tbody>";
     d.itens.forEach(function (x) {
       var dec = x.decisao ? '<span class="ctr-pill ' + (x.decisao === "nao" ? "t-ok" : x.decisao === "sim" ? "t-critico" : "t-alerta") + '">' + esc(DEC_ROT[x.decisao] || x.decisao) + "</span>" +
         '<small class="pa-sub">' + esc((d.causas || {})[x.causa] || "") + (x.decisao_origem ? (x.causa ? " · " : "") + esc(x.decisao_origem) : "") + "</small>" : "";
-      var botoes = d.pode_decidir ? '<span class="ctr-seg pa-seg" role="group" aria-label="Decidir esta parada">' + ["nao", "parcial", "sim"].map(function (k) {
-        return '<button type="button" data-pa-dec="' + k + '" data-pa-ids="' + esc(x.id) + '" title="' + DEC_ROT[k] + '">' + (k === "nao" ? "Não" : k === "sim" ? "Sim" : "Parcial") + "</button>"; }).join("") + "</span>" : "";
+      var botoes = d.pode_decidir ? '<span class="ctr-seg pa-seg" role="group" aria-label="Decidir esta parada">' + DECIDIR.map(function (k) {
+        return '<button type="button" data-pa-dec="' + k + '" data-pa-ids="' + esc(x.id) + '" title="' + DEC_ROT[k] + '">' + (k === "nao" ? "Não" : "Sim") + "</button>"; }).join("") + "</span>" : "";
       h += "<tr>" + (d.pode_decidir ? '<td><input type="checkbox" data-pa-marca="' + esc(x.id) + '"' + (PA.marcadas[x.id] ? " checked" : "") + ' aria-label="Marcar"></td>' : "") +
         "<td><b>" + esc(x.usina) + "</b> · " + esc(x.equipamento) + '<small class="pa-sub">' + esc(x.cliente) + (x.peso != null ? " · " + pct(x.peso, 0) + "% da usina" : "") + "</small></td>" +
         '<td class="pa-nw">' + intervalo(x) + '<small class="pa-sub">' + esc(x.fonte) + " · " + esc(String(x.inicio).slice(0, 4)) + "</small></td>" +

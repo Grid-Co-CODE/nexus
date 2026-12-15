@@ -89,6 +89,8 @@ CAMPOS: dict[str, tuple] = {
                 ("sla", "SLA de atendimento (resumo)", "longo", None), ("observacoes", "Observações", "longo", None),
                 # as metas da aba Indicadores (26/11/2026): o número gravado aqui vence o lido do PDF
                 ("meta_pr", "Meta de PR do contrato (%)", "numero", None),
+                # 14/12/2026: a meta que vale nos Indicadores é a das BDs; "Contrato" força a meta acima para todos
+                ("meta_pr_fonte", "Meta de PR que vale nos Indicadores", "lista", ("", "BD", "Contrato")),
                 ("meta_disp", "Garantia de disponibilidade (%)", "numero", None)),
     "contrato": (("vigencia.inicio", "Início da vigência", "data", None), ("vigencia.fim", "Fim da vigência", "data", None),
                  ("renovacao.aviso_previo_dias", "Aviso prévio de renovação (dias)", "inteiro", None),

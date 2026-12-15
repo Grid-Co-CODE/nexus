@@ -462,6 +462,17 @@ button.ind:focus-visible { outline: 2px solid var(--verde); outline-offset: 1px;
 .gv-par-b { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 3px; background: var(--mudo); }
 .gv-par-b.t-ok { background: var(--ok); } .gv-par-b.t-alerta { background: var(--alerta); } .gv-par-b.t-critico { background: var(--critico); }
 .gv-par-sem { font-size: 11px; }
+/* 14/12/2026: a perda na cascata (do PR sem perdas ao real), a decisão na parada e os comentários do indicador */
+.gv-cas-menos { position: absolute; top: 0; bottom: 0; background: var(--critico); opacity: .75; }
+.gv-par-dec { display: flex; gap: 4px; margin-top: 4px; }
+.gv-par-dec .ind-chip { padding: 2px 8px; font-size: 11px; }
+.gv-par-dec .ind-chip.ativo { background: var(--tinta); color: var(--superficie); }
+.gv-causa { display: grid; gap: 4px; margin: 2px 0 8px; font-size: 12px; color: var(--tinta-2); }
+.gv-coment { display: grid; gap: 6px; margin: 4px 0 8px; padding: 0; list-style: none; }
+.gv-coment li { padding: 8px 10px; border-radius: 8px; background: var(--superficie-2); font-size: 12.5px; }
+.gv-coment li.minha { border-left: 3px solid var(--ok); }
+.gv-coment li small { color: var(--mudo); } .gv-coment li p { margin: 4px 0 0; white-space: pre-wrap; }
+.gv-coment-novo { display: grid; gap: 6px; margin: 0 0 16px; } .gv-coment-novo .ind-chip { justify-self: end; }
 .gv-svc { display: grid; gap: 6px; margin: 4px 0 14px; }
 .gv-svc-l { display: grid; grid-template-columns: minmax(120px, 34%) 1fr; align-items: center; gap: 8px; font-size: 12px; }
 .gv-svc-eixo { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; color: var(--mudo); font-size: 10px; text-align: center; }

@@ -393,13 +393,15 @@ def montar(fontes: dict, agora: datetime, uid_de, cliente_de) -> dict:
             if not r or not r.get("dias"):
                 continue
             mid = f"{a}-{m:02d}"
-            pr, pr_e = _pct(r.get("pr_pct")), _pct(r.get("pr_exp_pct"))
+            # o PR acima de 100% conta e é sinalizado como dado anômalo da ETM (14/12/2026; antes ficava fora)
+            pr, pr_e = _pct(r.get("pr_pct"), teto=None), _pct(r.get("pr_exp_pct"), teto=None)
             linhas.append({"kpi_id": f"{uid}-{a}{m:02d}", "data_id_mes": int(f"{a}{m:02d}01"), "usina_id": uid,
                            "usina_ligada_por": LIGADA_POR, "cliente": nome_cli, "potencia_kwp": pot_ufv.get(uid) or "",
                            "pr_pct": pr, "pr_exp_pct": pr_e if pr_e != "" else pr, "disp_pct": _pct(r.get("disp_pct")),
                            "disp_exp_pct": _pct(r.get("disp_exp_pct")), "prod_kwh": round(r["ger_mwh"] * 1000, 0),
                            "meta_kwh": "", "mes_fechado": 1 if mid < agora.date().isoformat()[:7] else 0,
-                           "calculado_em": iso, "fonte": FONTE_KPI, "_conta": r})
+                           "calculado_em": iso, "fonte": FONTE_KPI,
+                           "sinal_etm": sinais(pr, r.get("sem_coleta")), "_conta": r})
     rel["usinas"] = len({l["usina_id"] for l in linhas})
     rel["em_analise"] = sum(1 for p in paradas if p.get("em_analise"))
     return {"linhas": linhas, "paradas": paradas, "regras": regras, "rel": rel}
@@ -409,14 +411,27 @@ def _tem_dado(d: dict) -> tuple:
     return ((d.get("ger") or 0) > 0, d.get("ipoa") is not None, d.get("ghi") is not None)
 
 
-def _pct(v):
+PR_ANOMALO = 100.0               # o PR acima disto conta, sinalizado como dado anômalo da ETM (14/12/2026)
+SINAL_ANOMALIA = "anomalia_etm"
+SINAL_COLETA = "falha_coleta"    # dia sem geração com a usina disponível: fora do PR (14/12/2026)
+
+
+def sinais(pr, sem_coleta) -> str:
+    """Os códigos da sinalização do mês, juntos por "+" (a coluna `sinal_etm` do livro é uma só)."""
+    s = [SINAL_ANOMALIA] if pr != "" and pr is not None and pr > PR_ANOMALO else []
+    if sem_coleta:
+        s.append(SINAL_COLETA)
+    return "+".join(s)
+
+
+def _pct(v, teto=100.0):
     if v is None:
         return ""
     try:
         f = round(float(v), 2)
     except (TypeError, ValueError):
         return ""
-    return f if 0 <= f <= 100.0 else ""
+    return f if 0 <= f and (teto is None or f <= teto) else ""
 
 
 # ── o banco: a leitura de tudo, as paradas e as decisões ──────────────────────────────────────────────────────────

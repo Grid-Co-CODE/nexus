@@ -30,22 +30,28 @@ def _tk(usina, eq, ini, fim, cls="Queda de energia", resp=None, os_="100"):
             "Início da ocorrência": ini, "Fim da ocorrência": fim, "OS": os_}
 
 
+# os dois clientes de mentira com prazo de 6 h (sem prazo cadastrado, desde 14/12/2026, tudo expurga sem alarme)
+PRAZOS_6H = [dict(zip(RK.CAB_PRAZO, l)) for l in RK.linhas_prazo(
+    {"athon": {"niveis": [[0, 6]], "janela": [6, 18]}, "thopen": {"niveis": [[0, 6]], "janela": [6, 18]}}, 1, 20261128)]
+
+
 def _fontes(**kw):
     F = {"abas": {"Usina Alfa": _aba()}, "equipamentos": [{"Usina": "Usina Alfa", "Equipamento": "UFV", "Potência (kWp)": 250},
                                                        {"Usina": "Usina Alfa", "Equipamento": "Inversor 1.1", "Potência (kWp)": 50}],
-         "info_mensal": [], "info_geral": [], "tickets": [], "tickets_lim": [], "cos": [], "prazos": [], "validacoes": []}
+         "info_mensal": [], "info_geral": [], "tickets": [], "tickets_lim": [], "cos": [], "prazos": PRAZOS_6H,
+         "validacoes": []}
     F.update(kw)
     return F
 
 
-def test_parada_no_prazo_sai_e_a_que_passou_conta_so_o_excesso_e_vai_para_analise():
+def test_parada_no_prazo_e_fora_do_prazo_saem_e_a_que_passou_vai_para_analise():
     F = _fontes(tickets=[_tk("Usina Alfa", "UFV", "2026-03-02 08:00", "2026-03-02 12:00"),          # 4 h: no prazo (6 h)
-                         _tk("Usina Alfa", "UFV", "2026-03-03 08:00", "2026-03-03 17:00")])         # 9 h: 3 h contra
+                         _tk("Usina Alfa", "UFV", "2026-03-03 08:00", "2026-03-03 17:00")])         # 9 h: fora, alarme
     out = RK.montar(F, AGORA, _uid, _cli)
     l = next(x for x in out["linhas"] if x["data_id_mes"] == 20260301)
     base = 30 * 12                                    # até ontem (30/03)
     assert l["disp_pct"] == pytest.approx(round((1 - 13 / base) * 100, 2))
-    assert l["disp_exp_pct"] == pytest.approx(round((1 - 3 / base) * 100, 2))
+    assert l["disp_exp_pct"] == 100.0                 # o padrão é expurgar: nada marcado como culpa da Grid
     assert l["fonte"] == RK.FONTE_KPI and l["pr_pct"] == pytest.approx(80.0)
     assert [p["situacao"] for p in out["paradas"]] == ["no_prazo", "fora"]
     assert out["rel"]["em_analise"] == 1
@@ -73,9 +79,10 @@ def test_a_decisao_da_planilha_vale_e_a_da_tela_vence():
     assert l["disp_exp_pct"] == pytest.approx(round((1 - 9 / 360) * 100, 2))
 
 
-def test_o_prazo_do_contrato_vem_do_banco_e_sem_ele_e_6_horas():
+def test_o_prazo_do_contrato_vem_do_banco_e_sem_ele_tudo_expurga_sem_alarme():
     t = _tk("Usina Alfa", "UFV", "2026-03-03 08:00", "2026-03-03 12:00")               # 4 h
-    assert RK.montar(_fontes(tickets=[t]), AGORA, _uid, _cli)["paradas"][0]["situacao"] == "no_prazo"
+    p0 = RK.montar(_fontes(tickets=[t], prazos=[]), AGORA, _uid, _cli)["paradas"][0]
+    assert p0["situacao"] == "sem_prazo" and not p0["em_analise"] and p0["regra_padrao"]
     prazos = [dict(zip(RK.CAB_PRAZO, l)) for l in RK.linhas_prazo({"athon": {"niveis": [[0, 2]], "janela": [6, 18]}}, 1, 20261128)]
     p = RK.montar(_fontes(tickets=[t], prazos=prazos), AGORA, _uid, _cli)["paradas"][0]
     assert p["situacao"] == "fora" and p["prazo_h"] == 2 and not p["regra_padrao"]
@@ -156,7 +163,7 @@ def test_a_linha_da_parada_nao_leva_texto_e_mede_o_que_conta():
     t = _tk("Usina Alfa", "UFV", "2026-03-03 08:00", "2026-03-03 17:00")
     out = RK.montar(_fontes(tickets=[t]), AGORA, _uid, _cli)
     l = dict(zip(RK.CAB_PARADA, RK.linhas_paradas(out["paradas"], _cli, AGORA)[0]))
-    assert l["duracao_sol_min"] == 540 and l["prazo_min"] == 360 and l["contra_grid_min"] == 180
+    assert l["duracao_sol_min"] == 540 and l["prazo_min"] == 360 and l["contra_grid_min"] == 0
     assert l["em_analise"] == 1 and l["situacao"] == "fora" and l["cliente"] == "Athon"
 
 
@@ -176,3 +183,15 @@ def test_a_hora_com_fuso_do_servidor_vira_a_de_brasilia_sem_fuso():
     out = RK.montar(_fontes(tickets=[t]), datetime(2026, 3, 31, 15, 0, tzinfo=timezone.utc), _uid, _cli)
     assert out["paradas"][0]["situacao"] == "aberta"
     assert out["paradas"][0]["fim_conta"] == datetime(2026, 3, 31, 12, 0)             # 15:00 UTC = 12:00 em Brasília
+
+
+def test_a_sinalizacao_do_mes_junta_a_anomalia_e_a_falha_de_coleta():
+    from datetime import date as _d
+    from nexus.comando import relatorio_kpi as _RK
+    from nexus.contratos import indicadores as _I
+    assert _RK.sinais(101.0, []) == "anomalia_etm"
+    assert _RK.sinais(80.0, [_d(2026, 12, 6)]) == "falha_coleta"
+    assert _RK.sinais(101.0, [_d(2026, 12, 6)]) == "anomalia_etm+falha_coleta"
+    assert _RK.sinais("", None) == ""
+    t = _I.texto_sinal("anomalia_etm+falha_coleta")
+    assert "PR acima de 100%" in t and "falha de coleta de dado" in t and t.startswith("sinalizado: ")

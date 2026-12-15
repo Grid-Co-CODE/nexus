@@ -90,20 +90,29 @@ def test_dentro_do_prazo_sai_inteira():
     assert c["situacao"] == "no_prazo" and c["corte"] is None and not c["em_analise"]
 
 
-def test_fora_do_prazo_conta_so_o_que_passou_e_vai_para_analise():
+def test_fora_do_prazo_expurga_e_da_o_alarme_de_validacao():
+    # 14/12/2026: o padrão é expurgar; passar do prazo só leva a parada para análise (o alarme)
     c = C.classificar(datetime(2026, 3, 2, 8), datetime(2026, 3, 2, 17), 1.0, False, RG6, AGORA)
     assert c["situacao"] == "fora" and c["em_analise"]
-    assert c["corte"] == datetime(2026, 3, 2, 14)
+    assert c["corte"] is None and c["prazo_fim"] == datetime(2026, 3, 2, 14)
 
 
 def test_sem_fim_e_aberta_e_vai_para_analise():
     c = C.classificar(datetime(2026, 3, 2, 8), None, 1.0, False, RG6, AGORA)
-    assert c["situacao"] == "aberta" and c["em_analise"]
+    assert c["situacao"] == "aberta" and c["em_analise"] and c["corte"] is None
+
+
+def test_sem_prazo_no_contrato_expurga_tudo_sem_alarme():
+    c = C.classificar(datetime(2026, 3, 2, 8), datetime(2026, 3, 5, 17), 1.0, False, C.REGRA_PADRAO, AGORA)
+    assert c["situacao"] == "sem_prazo" and c["corte"] is None and not c["em_analise"]
+    c = C.classificar(datetime(2026, 3, 2, 8), None, 1.0, False, C.REGRA_PADRAO, AGORA, "sim")
+    assert c["corte"] == datetime(2026, 3, 2, 8)              # a marcada como culpa da Grid conta, mesmo sem prazo
 
 
 @pytest.mark.parametrize("decisao,corte", [("nao", None), ("sim", datetime(2026, 3, 2, 8)),
-                                            ("parcial", datetime(2026, 3, 2, 14))])
+                                            ("parcial", datetime(2026, 3, 2, 8))])
 def test_a_validacao_decide_e_sai_da_analise(decisao, corte):
+    # o "parcial" antigo vale como "sim": ou expurga tudo, ou conta tudo
     c = C.classificar(datetime(2026, 3, 2, 8), datetime(2026, 3, 2, 17), 1.0, False, RG6, AGORA, decisao)
     assert c["corte"] == corte and not c["em_analise"]
 
@@ -118,22 +127,35 @@ def _parada(a, b, peso=1.0, pot=250.0, rede=False, decisao=None):
 def test_o_mes_disponibilidade_e_pr_com_e_sem_o_expurgo():
     dias = _dias(31)                                # 1 MWh e 5 kWh/m² por dia, 250 kWp: PR 80%
     paradas = [
-        _parada(datetime(2026, 3, 2, 8), datetime(2026, 3, 2, 17)),            # 9 h, fora: 3 h contam (14 às 17)
+        _parada(datetime(2026, 3, 2, 8), datetime(2026, 3, 2, 17)),            # 9 h, fora, sem decisão: sai (alarme)
         _parada(datetime(2026, 3, 3, 8), datetime(2026, 3, 3, 10)),            # 2 h, no prazo: sai
         _parada(datetime(2026, 3, 4, 6), datetime(2026, 3, 4, 18), rede=True),  # 12 h de rede: nem na da UFV
+        _parada(datetime(2026, 3, 5, 8), datetime(2026, 3, 5, 12), decisao="sim"),  # 4 h, culpa da Grid: conta
     ]
     m = C.mes_da_usina(dias, paradas, [], 250.0, None, 2026, 3, date(2026, 3, 31))
     base = 31 * 12
-    assert m["disp_pct"] == pytest.approx((1 - 11 / base) * 100)
-    assert m["disp_exp_pct"] == pytest.approx((1 - 3 / base) * 100)
+    assert m["disp_pct"] == pytest.approx((1 - 15 / base) * 100)
+    assert m["disp_exp_pct"] == pytest.approx((1 - 4 / base) * 100)
     assert m["pr_pct"] == pytest.approx(80.0)
-    # a energia que sai: (6 + 2 + 12) h ÷ 12 × 5 × 0,25 MWp
-    e = (6 + 2 + 12) / 12 * 5 * 0.25
+    # a energia que sai: (9 + 2 + 12) h ÷ 12 × 5 × 0,25 MWp
+    e = (9 + 2 + 12) / 12 * 5 * 0.25
     assert m["pr_exp_pct"] == pytest.approx((31 + e) / (31 * 5 * 0.25) * 100)
     # a energia de cada parada fica nela (a cascata da gaveta): a que saiu e a que ficou contra a Grid
-    assert paradas[0]["e_exp_mwh"] == pytest.approx(6 / 12 * 5 * 0.25)
-    assert paradas[0]["e_contra_mwh"] == pytest.approx(3 / 12 * 5 * 0.25)
+    assert paradas[0]["e_exp_mwh"] == pytest.approx(9 / 12 * 5 * 0.25)
+    assert paradas[0]["e_contra_mwh"] == 0.0
+    assert paradas[3]["e_contra_mwh"] == pytest.approx(4 / 12 * 5 * 0.25)
     assert paradas[2]["e_contra_mwh"] == 0.0
+
+
+def test_a_disponibilidade_na_janela_da_thopen():
+    # 07:30 às 17:30 = 10 h por dia; a parada das 06 às 09 conta 1,5 h; a rede fica fora; a marcada "sim" conta
+    paradas = [_parada(datetime(2026, 3, 2, 6), datetime(2026, 3, 2, 9)),
+               _parada(datetime(2026, 3, 3, 6), datetime(2026, 3, 3, 18), rede=True),
+               _parada(datetime(2026, 3, 4, 16), datetime(2026, 3, 4, 19), decisao="sim")]
+    d = C.disponibilidade_na_janela(paradas, 2026, 3, date(2026, 3, 31))
+    base = 31 * 10
+    assert d["disp_pct"] == pytest.approx((1 - 3 / base) * 100)
+    assert d["disp_exp_pct"] == pytest.approx((1 - 1.5 / base) * 100)
 
 
 def test_o_mes_em_curso_usa_os_dias_ate_ontem():
@@ -141,6 +163,28 @@ def test_o_mes_em_curso_usa_os_dias_ate_ontem():
                        250.0, None, 2026, 3, date(2026, 3, 10))
     assert m["base_h"] == 120
     assert m["disp_exp_pct"] == pytest.approx(90.0)
+
+
+def test_o_dia_sem_geracao_com_a_usina_disponivel_e_falha_de_coleta():
+    # 14/12/2026: o dia 05 sem geração e sem parada sai do PR (o numerador e o denominador) e vira falha de coleta
+    dias = _dias(31)
+    dias[4] = {"d": date(2026, 3, 5), "ger": 0.0, "ipoa": None, "ghi": None, "temp": None}
+    m = C.mes_da_usina(dias, [], [], 250.0, 155.0, 2026, 3, date(2026, 3, 31))
+    assert m["sem_coleta"] == [date(2026, 3, 5)]
+    assert m["pr_pct"] == pytest.approx(80.0)                       # sem o dia: 30 MWh ÷ (30 × 5 × 0,25)
+    assert m["dias"] == 31
+
+
+def test_o_dia_sem_geracao_com_a_usina_parada_o_dia_inteiro_conta():
+    dias = _dias(31)
+    dias[4] = {"d": date(2026, 3, 5), "ger": 0.0, "ipoa": 5.0, "ghi": 4.5, "temp": None}
+    parou = [_parada(datetime(2026, 3, 5, 5), datetime(2026, 3, 5, 19), rede=True)]   # disponibilidade 0% (a rede conta)
+    m = C.mes_da_usina(dias, parou, [], 250.0, None, 2026, 3, date(2026, 3, 31))
+    assert m["sem_coleta"] == []
+    assert m["pr_pct"] == pytest.approx(30 / (31 * 5 * 0.25) * 100)
+    # metade da usina parada o dia todo não é 0%: o dia sem geração vira falha de coleta
+    meia = [_parada(datetime(2026, 3, 5, 5), datetime(2026, 3, 5, 19), peso=0.5)]
+    assert C.mes_da_usina(dias, meia, [], 250.0, None, 2026, 3, date(2026, 3, 31))["sem_coleta"] == [date(2026, 3, 5)]
 
 
 def test_a_limitacao_da_distribuidora_volta_no_pr_expurgado():

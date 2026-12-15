@@ -80,7 +80,8 @@ Fase 3: o prazo, "Quem pede sempre escolhe" (sem prazo padrão), e o pedido vale
   não aponta mais"): a área ainda responde.
 
 ## A conversa com @menção (Fase 2, 03/11/2026)
-Levi: "pode seguir para a fase 2". A conversa mora NO objeto (`tipo:id`: `insight:R07:2`, `os:16702`, `usina:12`),
+Levi: "pode seguir para a fase 2". A conversa mora NO objeto (`tipo:id`: `insight:R07:2`, `os:16702`, `usina:12` e,
+desde 14/12/2026, `kpi:37-202611`, o indicador da usina no mês, comentado na gaveta da aba Indicadores dos contratos),
 como fazem ServiceNow, Jira e Linear, não num chat solto.
 - **Onde aparece:** dentro de cada insight (a lista dos Insights e a Caixa), e na página `/t/comando/conversa/<tipo>/<id>`
   (a OS e a usina; a conversa nova sai da Caixa: "Começar uma conversa sobre uma OS ou uma usina").
@@ -1804,12 +1805,22 @@ relatório"). Aqui, a conta:
   coeficiente da Info Geral; a Apolo sem ele. Duas abas da mesma usina (o nome antigo e o novo) contam o dia uma vez.
 - **Disponibilidade** = 1 − Σ (horas de 06 a 18 h × peso) ÷ (dias até ontem × 12); o peso é a potência do equipamento ÷
   a da UFV (aba Equipamentos). Sem a potência do equipamento, a parada fica fora da conta e conta em `paradas_sem_potencia`.
-  A expurgada só soma as horas depois do `corte` de cada parada (`relatorio_conta.classificar`).
+  A expurgada só soma as horas depois do `corte` de cada parada (`relatorio_conta.classificar`). **Desde 14/12/2026 o
+  padrão é expurgar:** o `corte` só existe na parada marcada como culpa da Grid ("sim"; o "parcial" antigo vale como
+  "sim", e aí conta a parada inteira); a fora do prazo ou sem fim vai para análise (o alarme) sem contar; o contrato sem
+  prazo cadastrado dá a situação `sem_prazo` (expurga, sem alarme). **A Thopen** conta a disponibilidade na janela do
+  cliente, 07:30 às 17:30 (`relatorio_conta.disponibilidade_na_janela`, chamada pelo `kpi_mes.sla_pela_media`): base de
+  10 h por dia; o PR expurgado dela segue as 12 h.
 - **PR expurgado** = (geração + a energia que saiu) ÷ o mesmo denominador; a energia que saiu = horas antes do corte ÷ 12 ×
   irradiação efetiva do dia × kWp do equipamento ÷ 1000, mais a limitação imposta pela distribuidora (a causa diz
   "restri": horas × kW ÷ 1000 × (1 − a fração que ficou)).
 - **O prazo** no nível que o peso atinge, contado só na janela do contrato (`fim_do_prazo`), com o prazo de fim de semana
   quando o contrato tem; a regra da usina ("cliente|pedaço do nome") vence a do cliente.
+- **O PR acima de 100%** conta desde 14/12/2026 e a linha leva `sinal_etm = anomalia_etm` (`relatorio_kpi.PR_ANOMALO`);
+  antes ficava vazio como leitura errada.
+- **O dia sem geração** (14/12/2026): com a usina parada o dia inteiro (as paradas do dia, a rede incluída, cobrem as 12
+  h × a usina), conta no PR; senão é falha de coleta, sai do PR e a linha leva `sinal_etm = falha_coleta` (junto com a
+  anomalia: `anomalia_etm+falha_coleta`). Detalhe e medida em `nexus/contratos/CLAUDE.md`.
 - **A parada da planilha sem fim** conta até 01/10/2026, quando o COS assume (a Ibirapuã I ficou "aberta" desde 09/01).
 - **O livro:** `kpi_mes.publicar` chama `relatorio_kpi.ler_e_montar` (uns 25 s de leitura, menos de 1 s de conta); as
   linhas dele trocam as de antes mesmo no mês fechado (`mesclar(trocar_sempre=)`), com a meta da Visão gerencial; a

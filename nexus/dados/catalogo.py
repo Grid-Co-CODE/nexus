@@ -262,7 +262,8 @@ FATOS = (
             pessoa=("id", "pessoa_id de quem escreveu (e o pessoa_hmac)")),
          tipo="sem_medida", chave=("id",), fontes=("nexus_conversas · fato_mensagem",),
          janela_origem="o Nexus é a fonte",
-         observacao="objeto_tipo (insight, os, usina) e objeto_id (o id do insight, o número da OS, o usina_id) em "
+         observacao="objeto_tipo (insight, os, usina, kpi) e objeto_id (o id do insight, o número da OS, o usina_id; "
+                    "no kpi, desde 14/12/2026, usina_id-AAAAMM: o indicador da usina no mês, a gaveta dos contratos) em "
                     "claro; evento mensagem ou leu (a pessoa marcou como lidas as menções daquele objeto; escrever "
                     "também conta como ler); mencoes_pessoas = os códigos do e-mail (pessoa_hmac) mencionados e "
                     "mencoes_areas = as torres mencionadas, separados por vírgula. O nome de quem escreveu e o texto "

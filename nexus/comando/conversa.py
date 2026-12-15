@@ -30,8 +30,11 @@ LIVRO, NOME_LIVRO, ABA = "nexus_conversas", "Nexus · conversas com @menção", 
 CAB = ("id", "registrado_em", "data_id", "objeto_tipo", "objeto_id", "evento", "mencoes_pessoas", "mencoes_areas",
        "pessoa_id", "pessoa_hmac", "dados_cifrados")
 EVENTOS = ("mensagem", "leu")
-TIPOS = {"insight": "Insight", "os": "OS", "usina": "Usina"}
-_ID_RE = {"insight": ES.INSIGHT_RE, "os": re.compile(r"\d{1,9}"), "usina": re.compile(r"\d{1,9}")}
+# "kpi" (14/12/2026, a analista de contratos: "ao clicar pra ver o PR no detalhe, ter a possibilidade de inserir
+# comentários"): o indicador de uma usina num mês, na gaveta da aba Indicadores dos contratos; o id é "usina_id-AAAAMM"
+TIPOS = {"insight": "Insight", "os": "OS", "usina": "Usina", "kpi": "Indicador da usina no mês"}
+_ID_RE = {"insight": ES.INSIGHT_RE, "os": re.compile(r"\d{1,9}"), "usina": re.compile(r"\d{1,9}"),
+          "kpi": re.compile(r"\d{1,9}-20\d{2}(0[1-9]|1[0-2])")}
 HMAC_RE = re.compile(r"[0-9a-f]{16,128}")
 TEXTO_MAX = 1000
 MENCOES_MAX = 20

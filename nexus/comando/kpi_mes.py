@@ -122,9 +122,15 @@ def _num(v, casas=2):
     return round(f, casas)
 
 
-def _pct(v):
+def _pct(v, teto=PR_MAX):
     f = _num(v)
-    return f if f != "" and 0 < f <= PR_MAX else ""
+    return f if f != "" and 0 < f and (teto is None or f <= teto) else ""
+
+
+def _sinal(pr) -> str:
+    """O PR acima de 100% conta e leva a sinalização de dado anômalo da ETM (14/12/2026; antes saía da conta)."""
+    from .relatorio_kpi import PR_ANOMALO, SINAL_ANOMALIA
+    return SINAL_ANOMALIA if pr != "" and pr is not None and float(pr) > PR_ANOMALO else ""
 
 
 def congelado(mes: str, hoje: date) -> bool:
@@ -152,14 +158,14 @@ def linhas_do_portfolio(g: dict, agora: datetime) -> list[list]:
                 mm = mm or {}
                 kwp = _num(mm.get("pot_kwp"), 0) if mm.get("pot_kwp") else kwp_cad
                 ex = (u.get("com_expurgo") or {}).get(mid) or {}
-                pr, disp = _pct(mm.get("pr")), _pct(mm.get("disp"))
-                pr_e, disp_e = _pct(ex.get("pr")), _pct(ex.get("disp"))
+                pr, disp = _pct(mm.get("pr"), teto=None), _pct(mm.get("disp"))
+                pr_e, disp_e = _pct(ex.get("pr"), teto=None), _pct(ex.get("disp"))
                 if pr == "" and disp == "" and pr_e == "" and disp_e == "":
                     continue
                 out.append([f"{uid}-{mid.replace('-', '')}", int(mid.replace("-", "") + "01"), int(uid), LIGADA_POR,
                             str(c.get("cliente") or ""), kwp, pr, pr_e if pr_e != "" else pr, disp,
                             disp_e if disp_e != "" else disp, _num(mm.get("prod_kwh"), 0), _num(mm.get("meta_kwh"), 0),
-                            1 if mid < mes_hoje else 0, iso, FONTE_CONTA])
+                            1 if mid < mes_hoje else 0, iso, FONTE_CONTA, "", _sinal(pr)])
     return sorted(out, key=lambda l: (l[1], l[2]))
 
 
@@ -420,6 +426,7 @@ def sla_pela_media(todas: list[list], paradas: list[dict], ate: date) -> int:
     from . import relatorio_conta as C
     from . import relatorio_kpi as RK
     from . import relatorios_emitidos as RE
+    from .gerencial import chave_cliente
     i = {c: n for n, c in enumerate(CAB)}
     por_uid: dict = {}
     for p in paradas or []:
@@ -436,14 +443,22 @@ def sla_pela_media(todas: list[list], paradas: list[dict], ate: date) -> int:
         except (TypeError, ValueError):
             continue
         mid = f"{mes[:4]}-{mes[4:6]}"
-        if not pr or not prod or prod <= 0 or uid not in desde or mid < desde[uid]:
+        if uid not in desde or mid < desde[uid]:
+            continue
+        if chave_cliente(l[i["cliente"]]).startswith("thopen"):
+            # a disponibilidade da Thopen na janela do cliente, 07:30 às 17:30 (14/12/2026): das paradas do mês, sem a
+            # rede, a bruta com todas e a expurgada só com as marcadas como culpa da Grid
+            d = C.disponibilidade_na_janela(por_uid.get(uid, []), int(mes[:4]), int(mes[4:6]), ate)
+            if d:
+                l[i["disp_pct"]], l[i["disp_exp_pct"]] = round(d["disp_pct"], 2), round(d["disp_exp_pct"], 2)
+        if not pr or not prod or prod <= 0:
             continue
         h = C.horas_que_saem(por_uid.get(uid, []), int(mes[:4]), int(mes[4:6]), ate)
         if not h["dias"]:
             continue
         base = 12.0 * h["dias"]
-        novo = round(pr * (1 + h["sai"] / base), 2)
-        l[i["pr_exp_pct"]] = novo if novo <= PR_MAX else pr      # acima de 100% é leitura errada: fica o PR
+        # acima de 100% conta (14/12/2026): a sinalização da ETM vem do PR da linha
+        l[i["pr_exp_pct"]] = round(pr * (1 + h["sai"] / base), 2)
         n += 1 if l[i["pr_exp_pct"]] > pr else 0
         kwh_h = prod / base                                       # a geração média de uma hora de sol da usina inteira
         for p, hs, hc in h["por"]:

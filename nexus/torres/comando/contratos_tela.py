@@ -445,7 +445,8 @@ def _usinas_kpi(cliente: str):
             if g is not None and mid >= mes_hoje and (meses.get(mid) or {}).get("pr") is not None and not do_livro:
                 continue                         # o mês em curso: a conta de agora, mais nova que o livro (a do
                 #                                  relatório só existe no livro: vale ela, como nos meses fechados)
-            meses[mid] = {**(meses.get(mid) or {}), "pr": v["pr"], "disp": v["disp"], "fonte": v.get("fonte") or ""}
+            meses[mid] = {**(meses.get(mid) or {}), "pr": v["pr"], "disp": v["disp"], "fonte": v.get("fonte") or "",
+                          "sinal": v.get("sinal") or ""}
             if v.get("fonte") in I.FONTES_DO_PACOTE:
                 # o relatório emitido (03/12/2026): a potência do mês, a Performance prevista e a sinalização da ETM; a
                 # geração e a meta dele, e não as da conta
@@ -555,13 +556,74 @@ def _visual_da_usina(uid: int, mes: str, rot_mes: str, e_pr: bool, u: dict, text
         _log.exception("Contratos · Indicadores: o retrato das paradas não abriu")
         textos.append("As paradas do mês não abriram agora: abra a célula de novo em instantes.")
         return None
+    from . import paradas_tela as PT
     agora = visao._agora().replace(tzinfo=None)
-    ps = GV.paradas_do_mes(linhas, {uid}, mes, agora)
-    vis = {"tipo": "usina_mes", "mes": mes, "rot_mes": rot_mes, "paradas": ps, "dias": GV.dias_do_mes(linhas, uid, mes, agora)}
+    # a decisão mais nova de cada parada (a da tela Em análise ou da gaveta) vale na hora; o livro muda na volta seguinte
+    try:
+        decs = PT._decisoes_de_agora()
+    except Exception:            # noqa: BLE001 — sem as decisões, a gaveta mostra o retrato
+        _log.exception("Contratos · Indicadores: as decisões das paradas não abriram")
+        decs = {}
+    ps = GV.paradas_do_mes(linhas, {uid}, mes, agora, decs)
+    vis = {"tipo": "usina_mes", "mes": mes, "rot_mes": rot_mes, "paradas": ps,
+           "dias": GV.dias_do_mes(linhas, uid, mes, agora, decs),
+           "pode_decidir": PT._pode_decidir(), "causas": RK.CAUSAS,
+           "conversa": _conversa_kpi(uid, mes)}
     if e_pr:
         mm = (u.get("meses") or {}).get(mes) or {}
         vis["cascata"] = GV.cascata(mm.get("pr"), ((u.get("com_expurgo") or {}).get(mes) or {}).get("pr"), mm.get("prod_kwh"), ps)
     return vis
+
+
+def _ob_kpi(uid: int, mes: str) -> str:
+    """O objeto da conversa do indicador da usina no mês ("kpi:37-202611")."""
+    return f"kpi:{int(uid)}-{mes.replace('-', '')}"
+
+
+def _conversa_kpi(uid: int, mes: str) -> dict:
+    """Os comentários do indicador da usina no mês: a conversa do Nexus presa ao objeto (`comando/conversa.py`, o texto
+    cifrado no banco), com o objeto para o envio."""
+    from ...comando import conversa as CV
+    ob = _ob_kpi(uid, mes)
+    try:
+        c = CV.atual().get(ob) or {"mensagens": []}
+        erro = CV.ler()["erro"]
+    except Exception as e:       # noqa: BLE001 — sem a conversa, a gaveta segue
+        c, erro = {"mensagens": []}, type(e).__name__
+    meu = (_meu_hmac() or "").lower()
+    return {"ob": ob, "erro": erro,
+            "mensagens": [{"por": m["por"] or "uma pessoa", "quando": m["quando_txt"], "texto": m["texto"],
+                           "minha": bool(meu) and m["pessoa_hmac"] == meu} for m in c["mensagens"]]}
+
+
+@bp.route("/contratos/indicadores/comentar", methods=["POST"])
+def contratos_indicadores_comentar():
+    """{uid, mes: "AAAA-MM", texto}: um comentário no indicador da usina no mês (a conversa do Nexus). Só da própria
+    página; quem vê a aba comenta."""
+    from flask import current_app
+
+    from ...comando import conversa as CV
+    if _de_outro_site():
+        abort(403)
+    _so_interno()
+    corpo = request.get_json(silent=True) or {}
+    try:
+        uid = int(corpo.get("uid"))
+    except (TypeError, ValueError):
+        return jsonify(ok=False, erro="Abra a gaveta de uma usina num mês"), 400
+    mes = str(corpo.get("mes") or "")
+    if not re.fullmatch(r"20\d{2}-(0[1-9]|1[0-2])", mes):
+        return jsonify(ok=False, erro="Abra a gaveta de uma usina num mês"), 400
+    if not current_app.config.get("GRIDCO_SQL_TOKEN"):
+        return jsonify(ok=False, erro="Este Nexus não tem a chave de gravação do banco"), 503
+    try:
+        CV.registrar(_ob_kpi(uid, mes), "mensagem", session.get("usuario"), str(corpo.get("texto") or ""))
+    except CV.Recusada as e:
+        return jsonify(ok=False, erro=str(e)), 400
+    except Exception as e:       # noqa: BLE001 — nada gravou: a gaveta diz
+        _log.exception("Contratos · Indicadores: o comentário não gravou")
+        return jsonify(ok=False, erro=f"Não gravou ({type(e).__name__}): tente de novo"), 503
+    return jsonify(ok=True, conversa=_conversa_kpi(uid, mes))
 
 
 @bp.route("/contratos/indicadores/celula.json")
@@ -702,28 +764,34 @@ def contratos_indicadores_celula():
                     else:
                         v = ex.get("disp") if expurgado else mm.get("disp")
                         o = mm.get("disp") if expurgado else None
-                    mu = meta.get("pct") if meta else (mm.get("pr_prev") if e_pr else None)
+                    # a meta das BDs vence a prevista do relatório (14/12/2026); a forçada do contrato vence as duas
+                    bd_u = (metas_bd.get(u.get("uid")) or {}).get(mid)
+                    mu = meta.get("pct") if meta else ((bd_u if bd_u is not None else mm.get("pr_prev")) if e_pr else None)
                     partes = []
                     if o is not None and v is not None:
                         partes.append((f"Performance real {_br(o)}%" if e_pr else f"do relatório {_br(o)}%")
                                       + (" (igual)" if round(o, 2) == round(v, 2) else ""))
                     if e_pr and not meta:
-                        partes.append(f"Performance prevista {_br(mu)}%" if mu is not None else "sem Performance prevista")
+                        partes.append(f"meta {_br(mu)}% ({nome_bd if bd_u is not None else 'Performance prevista do relatório'})"
+                                      if mu is not None else "sem meta")
                     if e_pr and mm.get("prod_kwh") is not None:
                         partes.append(f"geração {_kwh(mm.get('prod_kwh'))} kWh" + (
                             f" de {_kwh(mm.get('meta_kwh'))} kWh previstos" if mm.get("meta_kwh") is not None else ""))
                     if mm.get("sinal") and e_pr:
-                        partes.append("sinalizado: " + I.SINAIS.get(mm["sinal"], mm["sinal"]) + " (fica na conta)")
+                        partes.append(I.texto_sinal(mm["sinal"]))
                     out["usinas"].append({"usina": u.get("usina"), "mes": rot_m, "val": _br(v) + "%" if v is not None else "s/d",
                                           "tom": "" if simples else I.tom_kpi(v, mu if e_pr else (meta.get("pct") if meta else None)),
                                           "extra": " · ".join(partes)})
                     continue
                 if e_pr:
                     v = ex.get("pr") if expurgado and ex.get("pr") is not None else mm.get("pr")
-                    v = v if v is not None and 0 < v <= I.PR_MAX else None
+                    v = v if v is not None and 0 < v else None        # acima de 100% conta, sinalizado (14/12/2026)
                     extra = (f"geração {_kwh(mm.get('prod_kwh'))} kWh" + (f" de {_kwh(mm.get('meta_kwh'))} kWh previstos"
                                                                           if mm.get("meta_kwh") is not None else "")
                              if mm.get("prod_kwh") is not None else "")
+                    sinal = mm.get("sinal") or ("anomalia_etm" if v is not None and v > I.PR_MAX else "")
+                    if sinal:
+                        extra = I.texto_sinal(sinal) + (" · " + extra if extra else "")
                 else:
                     v = ex.get("disp") if expurgado and ex.get("disp") is not None else mm.get("disp")
                     extra = ""
@@ -735,7 +803,7 @@ def contratos_indicadores_celula():
                 media_na_gaveta = media_na_gaveta or media
                 if expurgado:
                     o = mm.get("pr") if e_pr else mm.get("disp")
-                    o = o if o is not None and (not e_pr or 0 < o <= I.PR_MAX) else None
+                    o = o if o is not None and (not e_pr or 0 < o) else None
                     if mm.get("fonte") == "historico bd" and (not e_pr or ex.get("pr") is None):
                         extra = ("do histórico das BDs: " + ("sem parada registrada da usina até este mês" if e_pr else
                                                              "a disponibilidade da BD não diz quais paradas contou")
@@ -769,8 +837,7 @@ def contratos_indicadores_celula():
                                       "val": _br(v) + "%" if v is not None else "s/d", "tom": "" if simples else I.tom_kpi(v, mu),
                                       "extra": extra})
         out["numeros"] = [{"rot": "Meta do contrato" if meta else "Meta", "val": (_br(meta["pct"]) + "%") if meta.get("pct") is not None
-                           else (("por usina: a Performance prevista" if emitido_na_gaveta else f"por usina, da {nome_bd}")
-                                 if e_pr else "sem meta")}]
+                           else (f"por usina, da {nome_bd}" if e_pr else "sem meta")}]
         # o que aconteceu, desenhado (28/11/2026, Levi: "além de um texto e um valor [...] bem mais visuais do que
         # aconteceu"): na usina e no mês, a linha do tempo das paradas, o dia a dia e, no PR, a cascata
         if uid_txt != "t" and mes != "acum" and ((usinas[uid].get("meses") or {}).get(mes) or {}).get("fonte") not in I.FONTES_DO_PACOTE:

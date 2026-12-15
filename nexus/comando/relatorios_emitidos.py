@@ -55,7 +55,10 @@ COMO_LER = ("o pacote R00 dos indicadores de 2026 (jan–out): fato_relatorio_us
 FONTE, FORA, SEM_RELATORIO = "relatorio emitido", "fora do calculo", "sem relatorio emitido"
 FONTES_DO_PACOTE = (FONTE, FORA, SEM_RELATORIO)   # as linhas do livro dos KPIs que o pacote governa
 # a sinalização de ETM, uma por usina e mês (o que a tela mostra)
-SINAIS = {"falha_sensor": "falha de sensor", "ausencia_dados": "ausência de dados de geração", "sem_etm": "sem ETM"}
+SINAIS = {"falha_sensor": "falha de sensor", "ausencia_dados": "ausência de dados de geração", "sem_etm": "sem ETM",
+          # a da conta do Nexus (14/12/2026): o PR acima de 100% conta, sinalizado
+          "anomalia_etm": "dado anômalo de ETM (PR acima de 100%)",
+          "falha_coleta": "falha de coleta de dado (dia sem geração com a usina disponível: fora do PR)"}
 # o que o relatório ou a gestão escreveram, em código (a carga traduz o texto; texto desconhecido não entra)
 OBS = ("etm_defeito", "etm_invalida", "sem_etm", "ausencia_dados", "falha_sensor", "etm_parcial", "sem_pr")
 CAMPOS_VALOR = ("disp", "pr", "prx", "prm", "ger", "meta")

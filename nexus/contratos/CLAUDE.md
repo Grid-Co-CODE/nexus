@@ -1,5 +1,8 @@
 # CLAUDE.md — Contratos e clientes (as regras; a torre saiu do menu)
 
+> **Pedidos para implementar depois** (14/12/2026: a aba Ofensores, a visão de relatório em Performance, string,
+> tracker, limitação e alarme no PR expurgado e na disponibilidade): `nexus/contratos/MODIFICACOES.md`.
+
 **Quem chega aos Contratos começa pelo `ROTEIRO.md` desta pasta** (10/12/2026): o acesso (GitHub com o papel admin e a
 área `LOGINS_CONTRATOS` na conferência `pasta-da-area`, o setor em Base → Acessos, o `.env` de leitura sem o
 `GRIDCO_SQL_TOKEN` e o IP liberado no banco), rodar no PC pela cópia de prova, o mapa dos arquivos, de onde vem cada
@@ -234,12 +237,16 @@ visão gerencial para o CEO, para os heads darem uma olhada, vai ser muito impor
     com as cinco) e a "Primavera" e a "Nova Londrina" dão o mesmo PR à 1 e à 2, as duas com a potência da Dados Gerais
     Usinas conferida contra o cadastro em até 3%; a BD Performance, que é de vários clientes, liga só pelo nome de uma
     usina (com a régua, a "Linhares" da Axis caía na Linhares 1 da Thopen). O PR do contrato no mês compara com a meta do
-    mês pela potência. O número dos Dados do contrato (`meta_pr`, editável com prova) vence. O PR lido do PDF saiu (numa
+    mês pela potência. **Desde 14/12/2026 a meta das BDs vence** (a analista de contratos: "Manter nos indicadores o
+    atingimento das BDs. Sinalizar de onde vem a fonte"): a ordem é a BD (BD Performance; na Thopen, a BD Thopen), depois
+    a Performance prevista do relatório emitido, depois o número dos Dados do contrato (`meta_pr`) como reserva; a dica
+    da célula diz de onde veio. O gestor FORÇA a meta do contrato para todos com o campo "Meta de PR que vale nos
+    Indicadores" = "Contrato" (`meta_pr_fonte`, nos Dados do contrato). O PR lido do PDF saiu (numa
     ficha, outra regra virou um PR de 98%). Medido em 04/12: na Thopen, 91 das 100 usinas com meta em 2026 (as 9 sem
     meta estão AGUARDANDO LIBERAÇÃO e não estão na BD; Alvares Machado, Santo Anastácio e Taguaí têm meta de 09/2026 e
     Cambé de 11/2026, quando entraram); na Athon, 10 de 10. Prova: `tests/test_contratos_metas_thopen_04_12.py`;
-  - a garantia de disponibilidade: a dos Dados do contrato (`meta_disp`), ou a lida do PDF, ou **99%** (Levi: "As que
-    faltam, bota 99%"; `indicadores.DISP_PADRAO`);
+  - a garantia de disponibilidade: a dos Dados do contrato (`meta_disp`), ou a lida do PDF, ou o **padrão da Grid, 98%**
+    (14/12/2026, a analista de contratos; antes 99%; `indicadores.DISP_PADRAO`);
   - **a vegetação e a sujidade da ronda saíram em 27/11/2026** (Levi: "Sobre sujidade e vegetação na ronda, não importa
     isso daí não"); tinham entrado em 26/11.
   A ligação pelo nome é medida: as tarefas do PCM e as usinas do Radar do cliente que não ligaram aparecem numa linha da
@@ -279,6 +286,26 @@ visão gerencial para o CEO, para os heads darem uma olhada, vai ser muito impor
     `nexus_paradas`; a energia de cada uma (as colunas `energia_expurgada_kwh` e `energia_contra_kwh`) é a da parada
     inteira, e a gaveta usa o pedaço do mês pelas horas de sol (a parada da Tucano 2 de 12/05 a 24/08 punha 1.247 h num
     mês só: "291,9 pontos contra a Grid" virou 66,4). Pontos = energia × PR ÷ geração do mês;
+  - **a cascata em dois degraus, a decisão na parada e os comentários** (14/12/2026, a analista de contratos: "deve haver
+    a cascata de PR (verificar como é demonstrado em relatório), e aqui deverá também poder ser sinalizado se é culpa ou
+    não da GRID [...] e já contabilizar"; "ao clicar pra ver o PR no detalhe, ter a possibilidade de inserir
+    comentários"):
+    - degrau 1, **do PR sem perdas ao PR real**, como a "Cascata de PR" do relatório: a energia inteira de cada parada
+      no mês (a concessionária à parte dos desligamentos). As perdas de **string e tracker do relatório ainda não entram**:
+      o gerador as conta das abas "Strings indisp" e "Trackers" da planilha de Tickets, e a estimativa da plataforma
+      (`falhas_performance · strings_episodios / trackers_episodios`) não bate com ele (medido em 14/12/2026 na CPP100,
+      nov/26: trackers 17,8 MWh na plataforma × 40,3 MWh no relatório). A gaveta diz isso embaixo do degrau;
+    - degrau 2, **do PR real ao expurgado** (o contrato): o que saiu por motivo (concessionária, no prazo, passaram do
+      prazo e esperam validação, contrato sem prazo, decididas "não é da Grid", a limitação imposta = o resto da
+      diferença do livro) e os pontos contra a Grid (só as marcadas "É da Grid");
+    - **a decisão na própria gaveta**: quem decide na Em análise (`paradas_tela._pode_decidir`) vê "Não é da Grid" e "É da
+      Grid" em cada parada (menos a concessionária), com a causa da lista fechada; grava pela mesma rota
+      (`/contratos/paradas/decidir`) e a gaveta reabre já com a decisão (as decisões de agora, `_decisoes_de_agora`,
+      valem por cima do retrato; a cascata mostra o PR expurgado de agora e avisa que a tabela muda na volta do livro);
+    - **os comentários**: a conversa do Nexus presa ao objeto `kpi:<usina_id>-<AAAAMM>` (`comando/conversa.py`, tipo
+      `kpi`; o texto e o nome só cifrados no banco), pela rota `/contratos/indicadores/comentar`; quem vê a aba comenta.
+      A conversa também abre na Caixa de entrada (`/t/comando/conversa/kpi/<id>`). Prova:
+      `tests/test_contratos_gaveta_28_11.py` e `tests/test_comando_conversa.py`;
   - **o contrato inteiro na janela toda:** o mapa de calor usina por mês, e a lista longa recolhida (eram 120 linhas);
     **o contrato num mês ou a usina na janela:** uma barra por usina ou por mês, com a marca da meta;
   - **MPM, MPS e MPA:** as tarefas feitas sobre as planejadas, por usina; **supressão e lavagem:** um ponto por serviço
@@ -291,8 +318,24 @@ visão gerencial para o CEO, para os heads darem uma olhada, vai ser muito impor
     traz pronto, e as regras que valem em todas: `nexus/comando/NOVA_DEMANDA.md`. Prova:
     `tests/test_contratos_gaveta_28_11.py`.
 - **A legenda** são amostras do mesmo tamanho, com o valor no meio, em colunas iguais.
-- **O PR acima de 100% é leitura errada** (`indicadores.PR_MAX`, a régua da Visão gerencial): na prévia de 26/11/2026,
-  uma usina da Thopen com PR de mais de 1.000% fazia o PR do contrato dar 730,5%. A célula diz "s/d" com a dica.
+- **O PR acima de 100% CONTA, sinalizado como dado anômalo da ETM** (14/12/2026, a analista de contratos; até ali era
+  leitura errada e ficava "s/d": na prévia de 26/11/2026 uma usina da Thopen com mais de 1.000% fazia o contrato dar
+  730,5%). A linha do livro leva `sinal_etm = anomalia_etm` e a dica e a gaveta dizem "sinalizado: dado anômalo de ETM".
+  Com o peso pela geração esperada (abaixo), o erro pesa pela energia, não pela potência. O "s/d" diz "ausência de dados".
+- **O dia sem geração** (14/12/2026, a analista de contratos: "Para dias que a disponibilidade for 0% - considerar o
+  impacto do PR; para dias que a disponibilidade não for 0%, e não houver dado de geração, desconsiderar o cálculo do
+  dia e acusar falha de coleta de dado"; `relatorio_conta.mes_da_usina`): o dia com geração zero ou vazia só conta no
+  PR quando as paradas do dia (a rede incluída) cobrem as 12 h de sol × a usina inteira (`DIA_PARADO_H`); senão sai do
+  numerador e do denominador e o mês leva `sinal_etm = falha_coleta` ("a+b" quando junta com a anomalia: `RK.sinais`,
+  `I.texto_sinal`). Aqui o Nexus deixa o gerador, que conta o dia com geração zero e a irradiação prevista. Medido em
+  14/12/2026: 67 usina·mês de 2026 com falha de coleta (16 em dezembro); a MTS100 com 06/12 sem dado NÃO é falha: o
+  COS registra a usina inteira parada de 05/12 06:50 a 07/12 17:39, e o dia conta.
+- **O PR pesa pela geração esperada, como o gerador do relatório** (14/12/2026: "o cálculo de PR deve ser feito conforme
+  o código de criação de relatório"; o `perdas_novas._montar` soma a energia, Σ geração ÷ Σ irradiação × potência): o PR
+  (simples e expurgado) do contrato no mês, o acumulado da usina e o do contrato pesam cada usina·mês pela geração
+  esperada a 100% (`prod_kwh ÷ PR`), e a meta também. Sem a geração, a estimativa pela potência
+  (`indicadores.DEN_KWH_POR_MWP`). A disponibilidade segue pela potência. O bloco da Thopen pesa pela geração esperada
+  das usinas dela no mês.
 - **Os buracos, medidos em 26/11/2026:** o "s/d" de PR e disponibilidade são os meses antes de 10/2026 (o banco não
   tem) e, na Thopen, cerca de 22 usina·mês sem PR publicado; o "—" de MPM é a MPM que o arquivo do PCM não tem
   planejada no mês (na Thopen, 83 de 252 usina·mês; a ligação pelo nome está boa, 3.702 de 3.721 tarefas); MPS, MPA,
@@ -337,9 +380,18 @@ livros) e `torres/comando/paradas_tela.py` (a tela); a regra da conta está no `
   cada cliente moram no banco (`nexus_paradas_decisoes · dim_prazo_religamento`, uma versão por mudança, com a cláusula,
   a página e a decisão da gestão), gravados por `ferramentas/prazos_religamento.py` a partir do arquivo da leitura dos
   PDFs, que fica fora do repositório (a pasta de dados). Nada do contrato vai para cá.
-- **Fora do prazo:** contam contra a Grid só as horas DEPOIS do prazo, e toda parada assim vai para **Em análise**
-  (Levi: "conta as horas que passaram do prazo, mas todos esses casos devem ir para análise"). A decisão: "Não é da
-  Grid" (nada conta), "Só o que passou do prazo" e "É da Grid" (a parada inteira), com a causa de uma lista fechada.
+- **Fora do prazo (a regra de 14/12/2026, da analista de contratos, no lugar da de 28/11):** o padrão é EXPURGAR. A
+  parada fora do prazo (ou sem fim) também sai da conta e vai para **Em análise**, que é o alarme de que precisa de
+  validação. Só não sai o que alguém marcou como culpa da Grid: "É da Grid" conta a parada inteira; "Não é da Grid" e
+  nenhuma decisão, nada conta. O "Só o que passou do prazo" (o "parcial" antigo, e o da planilha de Tickets) vale como
+  "É da Grid": ou expurga tudo, ou conta tudo. **Sem prazo cadastrado no contrato, tudo expurga e não há alarme**
+  (situação `sem_prazo`; antes, 6 horas). Efeito medido em 14/12/2026 (ensaio com o banco, sem gravar): 7.883 paradas,
+  1.150 em análise, e as 50 usinas do relatório com a disponibilidade expurgada de 100% em nov/26, porque nenhuma parada
+  do mês foi marcada como culpa da Grid: o número só cai quando a Em análise é tratada.
+- **A Thopen, disponibilidade na janela do cliente, 07:30 às 17:30** (definição do cliente; 14/12/2026): nos meses pela
+  conta do Nexus (desde nov/26), a bruta e a expurgada saem das paradas do mês nessa janela, base de 10 h por dia
+  (`relatorio_conta.disponibilidade_na_janela`). O PR expurgado dela segue a geração média em 12 h. Os meses do pacote
+  (jan a out/2026) seguem o relatório emitido.
 - **As decisões da gestão de 28/11/2026** (o anexo que vale quando dois divergem, o cliente cujo campo passou para a
   Grid, o contrato no nome de outra empresa do grupo) vão no campo `decisao` do prazo, no banco, e a tela as mostra no
   "!" da Em análise, na lista dos prazos (`paradas_tela.prazos_para_tela`): o prazo de cliente não entra no repositório.
@@ -367,12 +419,13 @@ clientes bateram).
 - **Os meses do pacote (jan a out/2026)** das usinas dele vêm do relatório emitido com os ajustes (o `kpi_mes` os põe no
   livro a cada volta): na linha "PR expurgado", a **Performance GRID** (conforme as regras do contrato; o mês sem ela no
   relatório é a real ÷ a disponibilidade, sem disponibilidade, a real); na "Disponibilidade expurgada", a conforme o
-  contrato; a meta é a **Performance prevista** do relatório (o número dos Dados do contrato ainda vence). Sem o corte de
+  contrato; a meta é a da BD e, sem ela, a **Performance prevista** do relatório (14/12/2026; a do contrato só forçada). Sem o corte de
   100% (a gestão validou) e o mês sinalizado (falha de sensor, ausência de dados, sem ETM) **fica na conta**, com a
   sinalização na dica. A usina·mês que a gestão tirou e a do mesmo cliente sem relatório no mês dizem **"fora"** e não
   entram na conta. **Novembro em diante** segue a conta do Nexus (o relatório e o SLA, acima).
 - **As regras da conta, que valem para todos os meses** (o documento validado pela gestão): o contrato pondera pela
-  potência de **cada usina·mês** (a do relatório, que muda com o ajuste de potência); o **acumulado é sobre todos os
+  potência de **cada usina·mês** (a do relatório, que muda com o ajuste de potência; no PR, desde 14/12/2026, pela
+  geração esperada, ver "O PR pesa pela geração esperada"); o **acumulado é sobre todos os
   usina·meses**, não a média dos meses (antes era a média dos meses); a meta do contrato entra só nos usina·meses que têm a
   Performance GRID. A **Thopen entra como bloco**: o mês do contrato é a série da carteira do relatório consolidado
   (`fato_carteira_mes`), não a média das usinas (medido na carga: a média das usinas dava 3,6 pontos acima); a

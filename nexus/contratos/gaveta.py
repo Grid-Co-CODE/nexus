@@ -55,19 +55,20 @@ def _horas_sol_por_dia(a: datetime, b: datetime, ini: datetime, fim: datetime) -
     return out
 
 
-def _corte(p: dict) -> datetime | None:
-    """O instante a partir do qual as horas contam contra a Grid (a mesma regra de `relatorio_conta.classificar`)."""
-    if str(p.get("classe") or "") == "rede" or str(p.get("decisao") or "") == "nao":
+def _corte(p: dict, decisao: str | None = None) -> datetime | None:
+    """O instante a partir do qual as horas contam contra a Grid (a mesma regra de `relatorio_conta.classificar`, de
+    14/12/2026): só a parada marcada como culpa da Grid ("sim", e o "parcial" antigo) conta, inteira; o resto expurga.
+    `decisao` = a decisão mais nova (a da tela), por cima da que o retrato gravou."""
+    dec = str(decisao if decisao is not None else (p.get("decisao") or ""))
+    if str(p.get("classe") or "") == "rede" or dec not in ("sim", "parcial"):
         return None
-    if str(p.get("decisao") or "") == "sim":
-        return _dt(p.get("inicio"))
-    if str(p.get("situacao") or "") == "no_prazo":
-        return None
-    return _dt(p.get("prazo_fim"))
+    return _dt(p.get("inicio"))
 
 
-def paradas_do_mes(linhas: list[dict], uids: set, mes: str, agora: datetime) -> list[dict]:
-    """As paradas das usinas que tocam o mês, com a posição no eixo do mês (0 a 1): início, prazo e fim."""
+def paradas_do_mes(linhas: list[dict], uids: set, mes: str, agora: datetime, decisoes: dict | None = None) -> list[dict]:
+    """As paradas das usinas que tocam o mês, com a posição no eixo do mês (0 a 1): início, corte e fim. `decisoes` =
+    {parada_id: {decisao, causa, origem}}, as da tela (valem na hora; o retrato muda na volta seguinte do livro)."""
+    decisoes = decisoes or {}
     ini, fim = _janela_do_mes(mes, agora.date() + timedelta(days=1))
     tot = (fim - ini).total_seconds()
     out = []
@@ -80,24 +81,37 @@ def paradas_do_mes(linhas: list[dict], uids: set, mes: str, agora: datetime) -> 
         if uid not in uids or not a or b <= ini or a >= fim:
             continue
         pos = lambda t: round(max(0.0, min(1.0, (t - ini).total_seconds() / tot)), 4)   # noqa: E731
-        corte = _corte(p)
-        # a energia guardada é a da parada inteira; a do mês é o pedaço dela pelas horas de sol que caem no mês (a
-        # parada que atravessa meses, como a da Tucano 2 de 12/05 a 24/08, punha os 1.247 h num mês só)
+        pid = str(p.get("parada_id") or "")
+        d_tela = decisoes.get(pid) or {}
+        dec = str(d_tela.get("decisao") or p.get("decisao") or "")
+        corte = _corte(p, dec)
+        # a energia da parada inteira (a que saiu mais a que ficou contra a Grid, como o retrato gravou); a do mês é o
+        # pedaço dela pelas horas de sol que caem no mês (a parada que atravessa meses, como a da Tucano 2 de 12/05 a
+        # 24/08, punha os 1.247 h num mês só). A decisão da tela redistribui a energia na hora: "sim" = tudo contra
         cedo, tarde = datetime(1900, 1, 1), datetime(2999, 1, 1)
-        sai_ate = b if corte is None else max(a, min(b, corte))
-        frac_sai = _frac(a, sai_ate, ini, fim, cedo, tarde)
-        frac_fica = _frac(max(a, corte), b, ini, fim, cedo, tarde) if corte is not None else 0.0
         e_exp, e_contra = _num(p.get("energia_expurgada_kwh")), _num(p.get("energia_contra_kwh"))
-        out.append({"id": str(p.get("parada_id") or ""), "usina_id": uid, "equipamento": str(p.get("equipamento") or ""),
+        e_tot = None if e_exp is None and e_contra is None else (e_exp or 0.0) + (e_contra or 0.0)
+        frac_mes = _frac(a, b, ini, fim, cedo, tarde)
+        e_mes = e_tot * frac_mes if e_tot is not None else None
+        contra = corte is not None
+        out.append({"id": pid, "usina_id": uid, "equipamento": str(p.get("equipamento") or ""),
                     "inicio": str(p.get("inicio") or ""), "fim": str(p.get("fim") or ""),
                     "aberta": str(p.get("aberta")) in ("1", "1.0"), "classe": str(p.get("classe") or ""),
-                    "situacao": str(p.get("situacao") or ""), "decisao": str(p.get("decisao") or ""),
+                    "situacao": str(p.get("situacao") or ""), "decisao": dec,
+                    "decisao_origem": str(d_tela.get("origem") or p.get("decisao_origem") or ""),
                     "os": str(p.get("os") or ""), "peso": _num(p.get("peso_pct")),
                     "duracao_min": _num(p.get("duracao_sol_min")), "prazo_min": _num(p.get("prazo_min")),
-                    "contra_min": _num(p.get("contra_grid_min")),
-                    "e_exp_kwh": round(e_exp * frac_sai, 1) if e_exp is not None else None,
-                    "e_contra_kwh": round(e_contra * frac_fica, 1) if e_contra is not None else None,
-                    "x0": pos(a), "x1": pos(b), "xc": pos(corte) if corte and a < corte < b else None})
+                    "passou_min": max(0.0, (_num(p.get("duracao_sol_min")) or 0.0) - (_num(p.get("prazo_min")) or 0.0))
+                    if _num(p.get("prazo_min")) is not None else None,
+                    "contra_min": (_num(p.get("duracao_sol_min")) or 0.0) if contra else 0.0,
+                    "e_kwh": round(e_mes, 1) if e_mes is not None else None,
+                    "e_exp_kwh": round(e_mes, 1) if e_mes is not None and not contra else (0.0 if e_mes is not None else None),
+                    "e_contra_kwh": round(e_mes, 1) if e_mes is not None and contra else (0.0 if e_mes is not None else None),
+                    # a energia que o retrato tirou da conta no mês (a do livro): a base do resto da cascata
+                    "e_exp_retrato_kwh": round((e_exp or 0.0) * _frac(a, b, ini, fim, cedo, tarde), 1)
+                    if e_exp is not None else None,
+                    "pode_decidir": str(p.get("classe") or "") != "rede",
+                    "x0": pos(a), "x1": pos(b), "xc": None})
     out.sort(key=lambda x: x["inicio"])
     return out[:MAX_PARADAS]
 
@@ -108,9 +122,10 @@ def _frac(a: datetime, b: datetime, ini: datetime, fim: datetime, cedo: datetime
     return sum(_horas_sol_por_dia(a, b, ini, fim).values()) / tot if tot else 0.0
 
 
-def dias_do_mes(linhas: list[dict], uid: int, mes: str, agora: datetime) -> list[dict]:
+def dias_do_mes(linhas: list[dict], uid: int, mes: str, agora: datetime, decisoes: dict | None = None) -> list[dict]:
     """A disponibilidade de cada dia do mês (até ontem) da usina: sem o expurgo (toda parada menos a rede) e com ele
-    (só as horas depois do corte), em %."""
+    (só as paradas marcadas como culpa da Grid), em %."""
+    decisoes = decisoes or {}
     ini, fim = _janela_do_mes(mes, (agora - timedelta(days=1)).date())
     h_tot: dict = {}
     h_grid: dict = {}
@@ -126,7 +141,7 @@ def dias_do_mes(linhas: list[dict], uid: int, mes: str, agora: datetime) -> list
         peso = max(0.0, min(1.0, (_num(p.get("peso_pct")) or 0.0) / 100.0))
         for d, h in _horas_sol_por_dia(a, b, ini, fim).items():
             h_tot[d] = h_tot.get(d, 0.0) + h * peso
-        c = _corte(p)
+        c = _corte(p, (decisoes.get(str(p.get("parada_id") or "")) or {}).get("decisao"))
         if c is not None:
             for d, h in _horas_sol_por_dia(max(a, c), b, ini, fim).items():
                 h_grid[d] = h_grid.get(d, 0.0) + h * peso
@@ -138,37 +153,54 @@ def dias_do_mes(linhas: list[dict], uid: int, mes: str, agora: datetime) -> list
     return out
 
 
+# a cascata em dois degraus (14/12/2026, a analista de contratos: "deve haver a cascata de PR, como no relatório"):
+# 1) das perdas (o "PR sem perdas → perdas → PR real" do relatório): a energia de cada parada, a da rede à parte. As
+#    perdas de string e de tracker do relatório ainda não estão no Nexus (vêm das abas da planilha de Tickets pela conta
+#    do gerador; a estimativa da plataforma, `falhas_performance`, não bate com ela): o degrau diz isso.
+# 2) do expurgo do contrato (PR real → PR expurgado): o que saiu, por motivo, e o que ficou contra a Grid
+ROTULOS_PERDA = (("rede", "Queda de energia (concessionária)"), ("ufv", "Desligamentos (UFV, cabines, inversores)"))
 ROTULOS_CASCATA = (("rede", "Falta de energia da concessionária"), ("no_prazo", "Religadas no prazo do contrato"),
-                   ("decidida", "Decididas: não é da Grid"), ("ate_o_prazo", "As que passaram: até o prazo"))
+                   ("analise", "Passaram do prazo: expurgadas até a validação"),
+                   ("sem_prazo", "Contrato sem prazo: expurgadas"), ("decidida", "Decididas: não é da Grid"))
+
+
+def _chave_exp(p: dict) -> str:
+    if p["classe"] == "rede":
+        return "rede"
+    if p["decisao"] == "nao":
+        return "decidida"
+    if p["situacao"] == "no_prazo":
+        return "no_prazo"
+    if p["situacao"] == "sem_prazo":
+        return "sem_prazo"
+    return "analise"
 
 
 def cascata(pr: float | None, pr_exp: float | None, prod_kwh: float | None, paradas: list[dict]) -> dict | None:
-    """Do PR original ao expurgado: os pontos que cada tipo de parada devolveu e o resto (a limitação imposta). Sem o PR,
-    a geração ou a energia das paradas (a Thopen, a usina fora do bd_performance), None."""
+    """Os dois degraus (ver acima), com a decisão mais nova de cada parada já aplicada (`paradas_do_mes`). O resto do
+    expurgo (a limitação imposta pela distribuidora, que não é parada) sai da diferença do livro. Sem o PR, a geração ou
+    a energia das paradas (a Thopen, a usina fora do bd_performance), None. Pontos = energia × PR ÷ geração do mês."""
     if not pr or pr_exp is None or not prod_kwh:
         return None
-    partes = {k: 0.0 for k, _r in ROTULOS_CASCATA}
-    com_energia = False
-    for p in paradas:
-        e = p.get("e_exp_kwh")
-        if e is None:
-            continue
-        com_energia = True
-        if p["classe"] == "rede":
-            k = "rede"
-        elif p["decisao"] == "nao":
-            k = "decidida"
-        elif p["situacao"] == "no_prazo":
-            k = "no_prazo"
-        else:
-            k = "ate_o_prazo"
-        partes[k] += e * pr / prod_kwh
-    if not com_energia:
+    com = [p for p in paradas if p.get("e_kwh") is not None]
+    if not com:
         return None
-    soma = sum(partes.values())
-    resto = round((pr_exp - pr) - soma, 2)
-    itens = [{"rot": r, "pts": round(partes[k], 2)} for k, r in ROTULOS_CASCATA if round(partes[k], 2) > 0]
+    k = pr / prod_kwh
+    perdas = {c: 0.0 for c, _r in ROTULOS_PERDA}
+    exp = {c: 0.0 for c, _r in ROTULOS_CASCATA}
+    retrato = contra = 0.0
+    for p in com:
+        perdas["rede" if p["classe"] == "rede" else "ufv"] += p["e_kwh"] * k
+        exp[_chave_exp(p)] += (p.get("e_exp_kwh") or 0.0) * k
+        contra += (p.get("e_contra_kwh") or 0.0) * k
+        retrato += (p.get("e_exp_retrato_kwh") or 0.0) * k
+    resto = round((pr_exp - pr) - retrato, 2)
+    itens = [{"rot": r, "pts": round(exp[c], 2)} for c, r in ROTULOS_CASCATA if round(exp[c], 2) > 0]
     if resto > 0.05:
-        itens.append({"rot": "Limitação imposta e o que passou de um mês para o outro", "pts": resto})
-    contra = sum((p.get("e_contra_kwh") or 0.0) for p in paradas) * pr / prod_kwh
-    return {"pr": round(pr, 1), "pr_exp": round(pr_exp, 1), "itens": itens, "contra_pts": round(contra, 2)}
+        itens.append({"rot": "Limitação imposta pela distribuidora", "pts": resto})
+    pr_exp_agora = pr + sum(exp.values()) + max(0.0, resto)
+    lista_perdas = [{"rot": r, "pts": round(perdas[c], 2)} for c, r in ROTULOS_PERDA if round(perdas[c], 2) > 0]
+    return {"pr_sp": round(pr + sum(perdas.values()), 1), "perdas": lista_perdas,
+            "perdas_nota": "String e tracker ainda não entram: a conta do relatório para eles não está no Nexus.",
+            "pr": round(pr, 1), "pr_exp": round(pr_exp_agora, 1), "pr_exp_livro": round(pr_exp, 1),
+            "itens": itens, "contra_pts": round(contra, 2)}

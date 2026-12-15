@@ -52,10 +52,36 @@ def test_as_metas_do_contrato_lido_e_o_numero_dos_dados_vence():
     m = I.metas({}, ficha)
     # o PR lido do PDF saiu: a meta de PR é a da BD Performance, por usina e mês (Levi, 26/11/2026)
     assert m["disp"]["pct"] == 98.5 and m["pr"] is None
+    # 14/12/2026: a meta do contrato só vale para todos quando o gestor a força; senão, a da BD (a do contrato é a reserva)
     m = I.metas({"meta_pr": 80.0}, ficha)
-    assert m["pr"] == {"pct": 80.0, "origem": "dos Dados do contrato"}
-    # sem garantia no contrato: 99% (Levi: "As que faltam, bota 99%")
-    assert I.metas({}, None) == {"pr": None, "disp": {"pct": 99.0, "origem": "padrão da Grid (99%)"}}
+    assert m["pr"] is None and m["pr_contrato"] == 80.0
+    m = I.metas({"meta_pr": 80.0, "meta_pr_fonte": "Contrato"}, ficha)
+    assert m["pr"]["pct"] == 80.0 and "forçada" in m["pr"]["origem"]
+    # sem garantia no contrato: o padrão da Grid, 98% (14/12/2026; antes, 99%)
+    assert I.metas({}, None)["disp"]["pct"] == 98.0
+
+
+def test_a_meta_da_bd_vence_e_a_dica_diz_de_onde_vem():
+    d = _montar(contrato={"meta_pr": 70.0}, metas_pr={1: {"2026-10": 78.0}})
+    z1 = next(u for u in d["usinas"] if u["uid"] == 1)
+    pr = _linha(z1, "pr_exp")["cels"]
+    assert "meta 78,0% (BD Performance)" in pr["2026-10"]["dica"]
+    assert "meta 70,0% (contrato" in pr["2026-11"]["dica"]                  # sem meta na BD: a do contrato, como reserva
+    d = _montar(contrato={"meta_pr": 70.0, "meta_pr_fonte": "Contrato"}, metas_pr={1: {"2026-10": 78.0}})
+    z1 = next(u for u in d["usinas"] if u["uid"] == 1)
+    assert "meta 70,0% (contrato, forçada)" in _linha(z1, "pr_exp")["cels"]["2026-10"]["dica"]
+
+
+def test_o_pr_pesa_pela_geracao_esperada_como_o_relatorio():
+    # Zeta 1: 750 kWh a 75% (esperado 1.000); Zeta 2: 820 kWh a 82% (esperado 1.000): o contrato dá 78,5 (Σ ÷ Σ), não
+    # a média pela potência (76,8)
+    us = [{"uid": 1, "usina": "Zeta 1", "mwp": 3.0, "meses": {"2026-10": {"pr": 75.0, "disp": 96.0, "prod_kwh": 750.0}},
+           "com_expurgo": {}},
+          {"uid": 2, "usina": "Zeta 2", "mwp": 1.0, "meses": {"2026-10": {"pr": 82.0, "disp": 99.5, "prod_kwh": 820.0}},
+           "com_expurgo": {}}]
+    d = _montar(usinas=us)
+    tot = {l["id"]: l for l in d["total"]}
+    assert tot["pr_exp"]["cels"]["2026-10"]["txt"] == "78,5" and tot["pr"]["acum"]["txt"] == "78,5"
 
 
 def _montar(**k):
@@ -176,13 +202,13 @@ def test_a_tela_dos_indicadores(cliente):
 
 
 def test_o_pr_acima_de_100_e_leitura_errada_e_os_cartoes_do_alto():
-    """Na 1ª prévia (26/11/2026) uma usina com PR de mais de 1.000% fez o PR do contrato dar 730,5%: fica fora, com a dica.
-    E o resumo dos quatro cartões do mockup: as barrinhas do mês a mês, os meses abaixo da meta, a disponibilidade sem o
-    expurgo, as cores das preventivas e a usina que mais pesa."""
+    """Desde 14/12/2026 o PR acima de 100% CONTA, sinalizado como dado anômalo da ETM (antes ficava fora como leitura
+    errada). E o resumo dos quatro cartões do mockup: as barrinhas do mês a mês, os meses abaixo da meta, a
+    disponibilidade sem o expurgo, as cores das preventivas e a usina que mais pesa."""
     us = [{"uid": 1, "usina": "Zeta 1", "mwp": 1.0, "meses": {"2026-10": {"pr": 1375.5, "disp": 96.0}}, "com_expurgo": {"2026-10": {"disp": 99.0}}}]
     d = _montar(usinas=us)
     pr = _linha(d["usinas"][0], "pr_exp")["cels"]["2026-10"]
-    assert pr["txt"] == "s/d" and "leitura errada" in pr["dica"]
+    assert pr["txt"] == "1375,5" and "dado anômalo de ETM" in pr["dica"]
     r = _montar()["resumo"]
     assert [b["tom"] for b in r["pr_barras"][:4]] == ["vazio", "alerta", "ok", "futuro"]       # out/26: 76,8 contra 78
     # sem o expurgo, o acumulado sobre os 3 usina·meses pela potência (96×3 + 99,5×1 + 99×3) ÷ 7 = 97,8, e não a média
@@ -243,7 +269,7 @@ def test_a_meta_de_pr_da_bd_e_as_linhas_da_tabela():
     z1 = next(u for u in d["usinas"] if u["uid"] == 1)
     pr = _linha(z1, "pr_exp")["cels"]
     assert pr["2026-10"]["tom"] == "critico" and "meta 78,0%" in pr["2026-10"]["dica"] and pr["2026-11"]["tom"] == "ok"
-    assert d["metas"]["pr"]["origem"].startswith("da BD Performance") and d["metas"]["disp"]["pct"] == 99.0
+    assert d["metas"]["pr"]["origem"].startswith("da BD Performance") and d["metas"]["disp"]["pct"] == 98.0
     ordem = ["MPM", "MPS", "MPA", "rocada", "lavagem", "pr_exp", "pr", "disp_exp"]
     assert [l["id"] for l in z1["linhas"]] == ordem and [l["id"] for l in d["total"]] == ordem
     tot = {l["id"]: l for l in d["total"]}

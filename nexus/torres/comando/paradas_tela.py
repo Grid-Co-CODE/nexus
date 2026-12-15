@@ -9,8 +9,9 @@ e quem decide: "performance e gestor de contratos, [...] e o supervisor de campo
   decisão vale na hora para a lista, e o número do mês muda na volta seguinte do livro.
 - **O que aconteceu**: do COS, a falha, as proteções e o relato da Ronda COS (montado por regra, sem texto livre); da
   planilha de Tickets, a classificação e os comentários gerais que a Performance escreveu. A OS abre o card do Fracttal.
-- **A decisão** (`relatorio_conta.DECISOES`): "nao" = não é culpa da Grid (nada conta), "sim" = é (a parada inteira
-  conta), "parcial" = só o que passou do prazo (o que a conta já faz sem decisão). A causa é de uma lista fechada
+- **A decisão** (`relatorio_conta.DECISOES`; a regra de 14/12/2026): "nao" = não é culpa da Grid (nada conta, como sem
+  decisão: o padrão é expurgar), "sim" = é (a parada inteira conta). O "parcial" antigo ainda é aceito e vale como "sim";
+  a tela só oferece os dois. A lista é o ALARME: a parada que passou do prazo sai da conta até alguém marcar "sim". A causa é de uma lista fechada
   (`relatorio_kpi.CAUSAS`): a API do banco tem leitura aberta, e o texto livre não vai para ela.
 - **Quem decide**: o administrador e quem é dos setores Performance, Supervisor de Contrato e Supervisão Campo
   (`SETORES_QUE_DECIDEM`, pelo nome sem acento). Os outros veem a lista sem os botões; o servidor confere de novo.
@@ -130,14 +131,14 @@ def _decisoes_de_agora() -> dict:
     return RK.decisoes_do_banco(livros.ler(conexao.base(), conexao.sessao(), RK.LIVRO_DEC, RK.ABA_VALID))
 
 
-def _sem_peso(minutos, peso_pct):
-    m = _num(minutos)
-    return m / (peso_pct / 100.0) if m is not None and peso_pct else m
-
-
 def _num(v):
     from ...comando.relatorio_kpi import num
     return num(v)
+
+
+def _passou(duracao_min, prazo_min):
+    d, p = _num(duracao_min), _num(prazo_min)
+    return max(0.0, d - p) if d is not None and p is not None else None
 
 
 def _h(minutos) -> str:
@@ -182,9 +183,9 @@ def contratos_paradas():
                       "inicio": str(p.get("inicio") or ""), "fim": str(p.get("fim") or ""), "aberta": str(p.get("aberta")) in ("1", "1.0"),
                       "duracao": _h(p.get("duracao_sol_min")), "prazo": _h(p.get("prazo_min")),
                       "prazo_padrao": str(p.get("regra_padrao")) in ("1", "1.0"), "prazo_fim": str(p.get("prazo_fim") or ""),
-                      # o que passou do prazo, sem o peso (a coluna fica ao lado da duração e do prazo, que também não
-                      # têm): o fato guarda as horas-equivalentes (× o peso), que são as da conta do mês
-                      "contra": _h(_sem_peso(p.get("contra_grid_min"), RK.num(p.get("peso_pct")))), "peso": RK.num(p.get("peso_pct")),
+                      # o que passou do prazo (o alarme), sem o peso: a duração de sol menos o prazo. Desde 14/12/2026
+                      # nada conta contra a Grid sem decisão, então o `contra_grid_min` do fato é zero até alguém marcar
+                      "contra": _h(_passou(p.get("duracao_sol_min"), p.get("prazo_min"))), "peso": RK.num(p.get("peso_pct")),
                       "os": str(p.get("os") or ""), "classe": str(p.get("classe") or ""),
                       "falha": info.get("falha") or "", "protecoes": info.get("protecoes") or "", "relato": info.get("relato") or "",
                       "decisao": (d or {}).get("decisao") or str(p.get("decisao") or ""),

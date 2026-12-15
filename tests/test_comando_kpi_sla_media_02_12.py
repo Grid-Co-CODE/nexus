@@ -69,11 +69,21 @@ def test_a_decisao_que_poe_a_culpa_na_grid_desfaz_o_expurgo_mesmo_no_mes_congela
     assert todas[0][_i("pr_exp_pct")] == 80.0 and round(p["e_contra_mwh"] * 1000, 1) == 60.0
 
 
-def test_acima_de_100_fica_o_pr():
+def test_acima_de_100_conta():
+    # 14/12/2026: o PR expurgado acima de 100% conta (antes ficava o PR); a sinalização vem do PR da linha
     p = _parada(2, "2026-10-01T06:00", "2026-10-20T18:00", rede=True)
     todas = [_linha(2, "202610", 90.0, 1000.0)]
     KM.sla_pela_media(todas, [p], date(2026, 10, 31))
-    assert todas[0][_i("pr_exp_pct")] == 90.0
+    assert todas[0][_i("pr_exp_pct")] > 100.0
+
+
+def test_a_disponibilidade_da_thopen_na_janela_do_cliente():
+    # uma parada das 06 às 12 sem decisão: na janela 07:30–17:30 contam 4,5 h na bruta e nada na expurgada
+    p = _parada(2, "2026-10-05T06:00", "2026-10-05T12:00")
+    todas = [_linha(2, "202610", 80.0, 3720.0)]
+    todas[0][_i("cliente")] = "Thopen"
+    KM.sla_pela_media(todas, [p], date(2026, 10, 31))
+    assert todas[0][_i("disp_pct")] == round((1 - 4.5 / 310) * 100, 2) and todas[0][_i("disp_exp_pct")] == 100.0
 
 
 def test_a_volta_grava_o_pr_expurgado_e_a_energia_na_parada(monkeypatch):

@@ -124,3 +124,24 @@ def test_o_livro_esta_no_catalogo_antes_da_1a_gravacao():
     f = catalogo.POR_ID["mensagem_conversa"]
     assert f.livro == f"{CV.LIVRO} · {CV.ABA}" and f.chave[0] == CV.CAB[0] and "pessoa_hmac" in CV.CAB
     assert "mensagem_conversa" in explica.RESUMO and "mensagem_conversa" in explica.PARA_QUE
+
+
+def test_o_comentario_no_indicador_da_usina_no_mes(app, banco, limpo, motor_dublado):
+    """14/12/2026: a gaveta do PR dos contratos comenta o indicador da usina no mês (o objeto "kpi:usina-AAAAMM"), pela
+    mesma conversa: o texto só cifrado no banco."""
+    app.config.setdefault("GRIDCO_SQL_TOKEN", "t")
+    c = _cliente_de(app, PESSOA)
+    r = c.post("/t/comando/contratos/indicadores/comentar", json={"uid": 37, "mes": "2026-11", "texto": "ETM em avaliação"})
+    j = r.get_json()
+    assert r.status_code == 200 and j["ok"] and j["conversa"]["ob"] == "kpi:37-202611"
+    assert [m["texto"] for m in j["conversa"]["mensagens"]] == ["ETM em avaliação"] and j["conversa"]["mensagens"][0]["minha"]
+    linhas = banco.linhas(CV.LIVRO, CV.ABA)
+    assert [(l["objeto_tipo"], l["objeto_id"]) for l in linhas] == [("kpi", "37-202611")] and "ETM" not in str(linhas)
+    for ruim in ({"uid": "x", "mes": "2026-11", "texto": "a"}, {"uid": 37, "mes": "2026-13", "texto": "a"},
+                 {"uid": 37, "mes": "2026-11", "texto": "  "}):
+        assert c.post("/t/comando/contratos/indicadores/comentar", json=ruim).status_code == 400
+    assert c.post("/t/comando/contratos/indicadores/comentar", json={"uid": 37, "mes": "2026-11", "texto": "x"},
+                  headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
+    assert CV.objeto("kpi", "37-202611") == "kpi:37-202611" and CV.objeto("kpi", "37-2026") is None
+    CV.ler(forcar=True)
+    assert "Indicadores · " in c.get("/t/comando/conversa/kpi/37-202611").get_data(as_text=True)

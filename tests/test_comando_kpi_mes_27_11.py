@@ -30,8 +30,10 @@ def test_as_linhas_saem_da_conta_da_visao_gerencial():
     assert (out[_i("pr_pct")], out[_i("pr_exp_pct")], out[_i("disp_pct")], out[_i("disp_exp_pct")]) == (80.0, 81.2, 97.0, 98.5)
     assert out[_i("potencia_kwp")] == 2500 and out[_i("prod_kwh")] == 1000 and out[_i("mes_fechado")] == 1
     assert out[_i("data_id_mes")] == 20261001 and out[_i("usina_ligada_por")] == KM.LIGADA_POR
-    # o PR acima de 100% é leitura errada: vazio; sem expurgo, o expurgado repete o bruto
-    assert nov[_i("pr_pct")] == "" and nov[_i("disp_exp_pct")] == 99.0 and nov[_i("mes_fechado")] == 0
+    # o PR acima de 100% conta, sinalizado como dado anômalo da ETM (14/12/2026); sem expurgo, o expurgado repete o bruto
+    assert nov[_i("pr_pct")] == 1375.5 and nov[_i("sinal_etm")] == "anomalia_etm"
+    assert out[_i("sinal_etm")] == ""
+    assert nov[_i("disp_exp_pct")] == 99.0 and nov[_i("mes_fechado")] == 0
 
 
 def test_o_mes_fechado_congela_no_dia_11_do_seguinte():

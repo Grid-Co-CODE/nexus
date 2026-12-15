@@ -213,8 +213,9 @@ def test_a_carteira_em_bloco_e_o_contrato_nos_meses_dela():
     assert pr["cels"]["2026-01"]["txt"] == "75,0" and "carteira" in pr["cels"]["2026-01"]["dica"]
     assert disp["cels"]["2026-01"]["txt"] == "100,0" and "sem o expurgo 96,0" in disp["cels"]["2026-01"]["dica"]
     assert pr["cels"]["2026-02"]["txt"] == "73,0"                              # fev não está no bloco: as usinas
-    # o acumulado: (75×5 + 73×1) ÷ 6 = 74,7
-    assert out["resumo"]["pr"] == "74,7"
+    # o acumulado (14/12/2026): o PR pesa pela geração esperada; o bloco de jan, pela das usinas do mês (2 + 1 MWp na
+    # estimativa, sem a geração no teste), e não pela potência da carteira: (75×3 + 73×1) ÷ 4 = 74,5
+    assert out["resumo"]["pr"] == "74,5"
 
 
 def test_a_ferramenta_divide_e_junta_pela_potencia():

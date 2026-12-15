@@ -54,12 +54,30 @@ LINHAS = (("MPM", "MPM", "manut"), ("MPS", "MPS", "manut"), ("MPA", "MPA", "manu
 CONTA_PR_SIMPLES = "a geração do mês ÷ (a irradiação × a potência), sem expurgo nenhum: toda parada conta"
 # a garantia de disponibilidade onde o contrato não traz o número (Levi, 26/11/2026: "Garantia de disponibilidade. Bota
 # 99% para tudo [...] As que faltam, bota 99%")
-DISP_PADRAO = 99.0
+# 14/12/2026, a analista de contratos: a garantia vem do contrato; sem ela, o padrão da Grid é 98% (antes, 99%)
+DISP_PADRAO = 98.0
+# o peso do PR (14/12/2026: "o cálculo de PR deve ser feito conforme o código de criação de relatório"): o gerador do
+# relatório soma a energia (`perdas_novas._montar`: Σ geração ÷ Σ irradiação × potência), então o PR do contrato e o
+# acumulado pesam cada usina·mês pela geração esperada a 100% (o denominador do PR: geração ÷ PR), não pela potência.
+# A meta também, como no gerador. Sem a geração no livro, a estimativa pela potência com a irradiação típica de um mês
+DEN_KWH_POR_MWP = 150_000.0
+# a meta de PR que vale (14/12/2026): a das BDs (BD Performance; na Thopen, a BD Thopen), com a fonte na dica; o gestor
+# força a do contrato nos Dados do contrato (`meta_pr_fonte` = "Contrato")
+FORCAR_CONTRATO = "Contrato"
 # os meses do pacote dos relatórios emitidos aos clientes em 2026 (03/12/2026; Levi: "Até novembro utiliza o que está nesse
 # pacote aqui"): a fonte das linhas do livro dos KPIs (`comando/relatorios_emitidos.py`, que não se importa aqui: puro)
 EMITIDO, FORA, SEM_RELATORIO = "relatorio emitido", "fora do calculo", "sem relatorio emitido"
 FONTES_DO_PACOTE = (EMITIDO, FORA, SEM_RELATORIO)
-SINAIS = {"falha_sensor": "falha de sensor", "ausencia_dados": "ausência de dados de geração", "sem_etm": "sem ETM"}
+SINAIS = {"falha_sensor": "falha de sensor", "ausencia_dados": "ausência de dados de geração", "sem_etm": "sem ETM",
+          "anomalia_etm": "dado anômalo de ETM (PR acima de 100%)",
+          "falha_coleta": "falha de coleta de dado (dia sem geração com a usina disponível: fora do PR)"}
+
+
+def texto_sinal(s: str) -> str:
+    """O texto da sinalização do mês ("a+b" = as duas): "sinalizado: ... (fica na conta)"; a falha de coleta diz que o
+    dia saiu do PR (o mês fica)."""
+    partes = [SINAIS.get(c, c) for c in str(s or "").split("+") if c]
+    return ("sinalizado: " + "; ".join(partes) + " (o mês fica na conta)") if partes else ""
 
 
 # os serviços de zeladoria feitos, como o Histórico de Serviços e a análise do Radar os juntam (Levi, 26/11/2026: "a
@@ -199,7 +217,11 @@ def metas(contrato: dict, ficha: dict | None) -> dict:
     a garantia de disponibilidade é a do contrato lido ou, sem ela, 99% (`DISP_PADRAO`)."""
     out = {}
     v = contrato.get("meta_pr")
-    out["pr"] = {"pct": float(v), "origem": "dos Dados do contrato"} if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    tem = isinstance(v, (int, float)) and not isinstance(v, bool)
+    # a do contrato só vale para todos quando o gestor a força; senão fica como a reserva do usina·mês sem meta na BD
+    forcada = tem and str(contrato.get("meta_pr_fonte") or "") == FORCAR_CONTRATO
+    out["pr"] = {"pct": float(v), "origem": "do contrato (forçada nos Dados do contrato)"} if forcada else None
+    out["pr_contrato"] = float(v) if tem else None
     v = contrato.get("meta_disp")
     if isinstance(v, (int, float)) and not isinstance(v, bool):
         out["disp"] = {"pct": float(v), "origem": "dos Dados do contrato"}
@@ -299,7 +321,13 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
         return {"txt": f"{f}/{t}", "tom": tom, "dica": f"{f} tarefas feitas de {t} planejadas (o PCM conta tarefa a tarefa); clique para ver as OS"}
 
     def valido(v):
-        return v if v is not None and 0 < v <= PR_MAX else None
+        # o PR acima de 100% conta (14/12/2026), sinalizado como dado anômalo da ETM; só o zero ou negativo fica fora
+        return v if v is not None and 0 < v else None
+
+    meta_pr_contrato = mt.get("pr_contrato")
+    origem_bd = ("BD Thopen" if str(contrato.get("cliente") or "").strip().lower().startswith("thopen")
+                 else "BD Performance")
+    den_mes: dict = {}                                        # a geração esperada a 100% do contrato no mês (o bloco)
 
     out_us, tot_prev = [], {s: {} for s in SIGLAS}
     tot_zel = {"rocada": {}, "lavagem": {}}
@@ -421,11 +449,29 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
             disp_b = mm.get("disp")
             disp_e = ex.get("disp") if ex.get("disp") is not None else disp_b
             peso = (mm["kwp"] / 1000.0) if emitido and mm.get("kwp") else mwp      # a potência da usina NO MÊS
+            # o peso do PR: a geração esperada a 100% (geração ÷ PR), a régua do gerador do relatório
+            prod = mm.get("prod_kwh")
+            den = (prod / (pr_b / 100.0) if pr_b and prod and prod > 0 else
+                   (peso * DEN_KWH_POR_MWP if peso else None))
+            if den and pr_b is not None:
+                den_mes[mid] = den_mes.get(mid, 0.0) + den
             parcial = " (mês em curso)" if mid == mes_hoje else ""
-            meta_u = meta_pr if meta_pr is not None else (
-                mm.get("pr_prev") if emitido and mm.get("pr_prev") is not None else (metas_pr.get(uid) or {}).get(mid))
-            txt_meta = (f"; Performance prevista {_br(meta_u)}%" if emitido else f"; meta {_br(meta_u)}%") if meta_u is not None else "; sem meta de PR"
+            # a meta: a forçada do contrato; senão a da BD; senão a prevista do relatório emitido; senão a do contrato
+            bd_meta = (metas_pr.get(uid) or {}).get(mid)
+            if meta_pr is not None:
+                meta_u, de_onde = meta_pr, "contrato, forçada"
+            elif bd_meta is not None:
+                meta_u, de_onde = bd_meta, origem_bd
+            elif emitido and mm.get("pr_prev") is not None:
+                meta_u, de_onde = mm.get("pr_prev"), "Performance prevista do relatório emitido"
+            elif meta_pr_contrato is not None:
+                meta_u, de_onde = meta_pr_contrato, "contrato (a BD não tem meta da usina no mês)"
+            else:
+                meta_u, de_onde = None, ""
+            txt_meta = f"; meta {_br(meta_u)}% ({de_onde})" if meta_u is not None else "; sem meta de PR"
             errado = pr_lido is not None and pr_b is None
+            if pr_b is not None and pr_b > PR_MAX and not mm.get("sinal"):
+                mm = {**mm, "sinal": "anomalia_etm"}
             rots = (("Performance real", "Performance GRID (conforme as regras do contrato)", "disponibilidade do relatório",
                      "disponibilidade conforme as regras do contrato") if emitido else
                     ("PR sem o expurgo", "PR com o expurgo do contrato", "disponibilidade sem o expurgo",
@@ -433,8 +479,9 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
             for k, v, meta, rot in (("pr", pr_b, meta_u, rots[0]), ("pr_exp", pr_e, meta_u, rots[1]),
                                     ("disp", disp_b, meta_disp, rots[2]), ("disp_exp", disp_e, meta_disp, rots[3])):
                 if v is None:
-                    falta = ("leitura errada: o PR publicado passa de 100%" if errado and k.startswith("pr") else
-                             "a Performance não publicou o PR do mês" if k.startswith("pr") else "sem disponibilidade publicada no mês")
+                    falta = ("leitura errada: o PR publicado é zero ou negativo" if errado and k.startswith("pr") else
+                             "ausência de dados: a Performance não publicou o PR do mês" if k.startswith("pr") else
+                             "ausência de dados: sem disponibilidade publicada no mês")
                     cels_k[k][mid] = {"txt": "s/d", "tom": "", "dica": falta}
                     continue
                 if k.startswith("pr"):
@@ -456,20 +503,22 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
                     extra += "; do histórico das BDs (a geração, a irradiação e a disponibilidade do dia)"
                 if emitido:
                     extra += "; do relatório emitido ao cliente, com os ajustes validados pela gestão"
-                    if mm.get("sinal") and k.startswith("pr"):
-                        extra += f"; sinalizado: {SINAIS.get(mm['sinal'], mm['sinal'])} (fica na conta, como no documento)"
+                if mm.get("sinal") and k.startswith("pr"):
+                    extra += "; " + texto_sinal(mm["sinal"])
                 if k == "pr":                  # o PR simples: só o cálculo, sem cor
                     cels_k[k][mid] = {"txt": _br(v), "tom": "",
                                       "dica": f"{PR_SIMPLES}: {_br(v)}% ({'a ' + rot + ' do relatório; ' if emitido else ''}"
                                               f"{CONTA_PR_SIMPLES}){extra}{parcial}"}
                 else:
                     cels_k[k][mid] = {"txt": _br(v), "tom": tom_kpi(v, meta), "dica": f"{rot}: {_br(v)}%{extra}{parcial}"}
-                vals_k[k].append((v, peso))
-                kpi_mes[k][mid].append((v, peso))
-            # a meta nos mesmos usina·meses do PR com o expurgo (a Performance prevista ao lado da GRID, como o documento)
+                # o PR pesa pela geração esperada (o gerador do relatório); a disponibilidade, pela potência
+                w = den if k.startswith("pr") else peso
+                vals_k[k].append((v, w))
+                kpi_mes[k][mid].append((v, w))
+            # a meta nos mesmos usina·meses do PR com o expurgo, pesada como o PR (a meta do gerador pesa pelo denominador)
             if pr_e is not None and meta_u is not None:
-                meta_mes_contrato[mid].append((meta_u, peso))
-                metas_u.append((meta_u, peso))
+                meta_mes_contrato[mid].append((meta_u, den))
+                metas_u.append((meta_u, den))
             # fora da meta: o número do contrato é o expurgado
             if pr_e is not None and meta_u is not None and pr_e < meta_u:
                 fora_pr += 1
@@ -482,11 +531,14 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
         meta_ac = meta_pr if meta_pr is not None else _media_pesada(metas_u)
         for k in kpis:
             vs = vals_k[k]
-            ac = _media_pesada(vs)                        # pela potência de cada mês (a usina que mudou de tamanho)
+            ac = _media_pesada(vs)        # o PR pela geração esperada (Σ geração ÷ Σ esperado); a disponibilidade, pela potência
             mm_ac = meta_ac if k.startswith("pr") else meta_disp
             linhas[k] = {"cels": cels_k[k], "acum": {"txt": _br(ac) if ac is not None else "s/d",
                                                      "tom": "" if k == "pr" else tom_kpi(ac, mm_ac),
-                                                     "dica": f"a média dos {len(vs)} meses com dado"
+                                                     "dica": (f"os {len(vs)} meses com dado, pela geração esperada de cada "
+                                                              "um (Σ geração ÷ Σ geração esperada, como o relatório)"
+                                                              if k.startswith("pr") else
+                                                              f"a média dos {len(vs)} meses com dado, pela potência")
                                                              + (f"; meta {_br(mm_ac)}%" if mm_ac is not None else "")}}
         out_us.append({"uid": uid, "usina": u.get("usina"), "mwp": mwp, "fora": fora_u, "fora_kpi": fora_kpi_u,
                        "linhas": [dict(id=i, nome=n, grupo=g, **linhas[i]) for i, n, g in LINHAS]})
@@ -524,9 +576,11 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
     for mid in bloco:
         c = carteira[mid]
         w = (c.get("kwp") or 0) / 1000.0 or 1.0
+        # o PR do bloco pesa no acumulado pela geração esperada das usinas do mês (a mesma régua dos outros meses)
+        w_pr = den_mes.get(mid) or w * DEN_KWH_POR_MWP
         for k, ck in (("pr", "pr"), ("pr_exp", "prx"), ("disp", "dufv"), ("disp_exp", "disp")):
-            kpi_mes[k][mid] = [(c.get(ck), w)] if c.get(ck) is not None else []
-        meta_mes_contrato[mid] = [(c["prm"], w)] if c.get("prm") is not None and c.get("prx") is not None else []
+            kpi_mes[k][mid] = [(c.get(ck), w_pr if k.startswith("pr") else w)] if c.get(ck) is not None else []
+        meta_mes_contrato[mid] = [(c["prm"], w_pr)] if c.get("prm") is not None and c.get("prx") is not None else []
     meta_c = {mid: (meta_pr if meta_pr is not None else _media_pesada(v)) for mid, v in meta_mes_contrato.items()}
     # o acumulado sobre TODOS os usina·meses, não a média dos meses (a regra do documento dos indicadores)
     meta_pr_ac = meta_pr if meta_pr is not None else _media_pesada([p for v in meta_mes_contrato.values() for p in v])
@@ -550,10 +604,12 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
                             + ("; sinalizado: falha de sensor (fica na conta)" if carteira[m["id"]].get("sinal") and k.startswith("pr") else ""))
                 elif m["id"] in emit_mes:
                     como = ("conforme as regras do contrato, " if k.endswith("_exp") else "") + (
-                        "ponderado pela potência de cada usina no mês; dos relatórios emitidos aos clientes, com os ajustes "
-                        "validados pela gestão")
+                        ("pela geração esperada de cada usina no mês" if k.startswith("pr") else
+                         "ponderado pela potência de cada usina no mês")
+                        + "; dos relatórios emitidos aos clientes, com os ajustes validados pela gestão")
                 else:
                     como = ("com o expurgo do contrato" if k.endswith("_exp") else "sem expurgo nenhum") + (
+                        ", pela geração esperada de cada usina (Σ geração ÷ Σ esperado)" if k.startswith("pr") else
                         ", ponderado pela potência das usinas")
                 if k == "pr":
                     como = f"{CONTA_PR_SIMPLES}; {como}"
@@ -564,7 +620,8 @@ def montar(contrato: dict, ficha: dict | None, ano: dict, usinas: list[dict], pc
         a = _media_pesada([p for mid, v in kpi_mes[k].items() if mid <= mes_hoje for p in v])
         ma = meta_pr_ac if k.startswith("pr") else meta_disp
         ac_kpi[k] = {"txt": _br(a) if a is not None else "s/d", "tom": tom_kpi(a, ma),
-                     "dica": "todos os usina·meses com dado, pela potência de cada um"}
+                     "dica": ("todos os usina·meses com dado, pela geração esperada de cada um (como o relatório)"
+                              if k.startswith("pr") else "todos os usina·meses com dado, pela potência de cada um")}
         linhas_kpi[k] = {"id": k, "nome": nome, "grupo": "kpi", "sub": "% ponderado", "cels": cels, "acum": ac_kpi[k]}
     # na tabela, o PR expurgado, o PR simples (sem cor) e a disponibilidade expurgada; a disponibilidade original fica na
     # dica e na gaveta
