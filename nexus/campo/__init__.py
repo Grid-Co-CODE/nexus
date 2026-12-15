@@ -60,6 +60,8 @@ def instalar(app):
     from . import anotacoes_responsavel
     anotacoes_responsavel.retomar(app)
     verificacao_os_registro.retomar(app)    # as decisões e pendências da Verificação de OS ainda na fila, idem
+    from . import decisao_pt
+    decisao_pt.retomar(app)                 # os De acordo de PT ainda na fila do gravador por trás (15/12/2026), idem
     # NEXUS_CAMPO_AQUECER=0 desliga só o que vai ao Fracttal ao subir (a cota é de 200/min para a empresa inteira)
     if str(app.config.get("NEXUS_CAMPO_AQUECER", "1")) != "0":
         from . import ronda_checklist

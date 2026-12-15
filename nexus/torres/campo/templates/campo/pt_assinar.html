@@ -76,7 +76,9 @@
       <p class="pa-texto"><span class="cn-st cn-t-{{ 'ok' if nexus.decisao == 'de_acordo' else 'critico' }}">{{ decisoes.get(nexus.decisao, nexus.decisao) }}</span>
         no Nexus{% if dn %}, em {{ dn.strftime('%d/%m às %H:%M') }}{% endif %}{% if por_nexus %}, por {{ por_nexus }}{% endif %}.</p>
       {% if nexus.motivo %}<p class="pa-texto mudo">Motivo: {{ nexus.motivo }}</p>{% endif %}
-      {% if not gravada %}<p class="pa-texto mudo">Salva no banco. O técnico vê quando o App aplicar a decisão.</p>{% endif %}
+      {# na fila do gravador por trás (15/12/2026): o clique volta antes de o banco gravar #}
+      {% if nexus.get('_pendente') %}<p class="pa-texto mudo">Gravando no banco. O técnico vê quando o App aplicar a decisão.</p>
+      {% elif not gravada %}<p class="pa-texto mudo">Salva no banco. O técnico vê quando o App aplicar a decisão.</p>{% endif %}
       {% elif not pode %}
       <p class="pa-texto"><b>Você não pode assinar esta PT.</b> {{ porque }}</p>
       {% if not achada %}<p class="pa-texto mudo">O Nexus não achou você no cadastro de pessoas, nem pelo e-mail nem pelo

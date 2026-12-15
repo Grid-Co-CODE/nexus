@@ -227,8 +227,8 @@ def decidir(numero):
     except decisao_pt.Recusada as e:
         session["pt_aviso"] = f"{numero}: {e}" if volta != tela else str(e)
         return redirect(volta)
-    except Exception as e:      # noqa: BLE001 — banco fora do ar: a tela diz, nada é dado como gravado
-        session["pt_aviso"] = f"Não consegui gravar a decisão no banco ({type(e).__name__}). Nada foi salvo."
+    except Exception as e:      # noqa: BLE001 — banco fora do ar (a leitura) ou o disco da fila: a tela diz, nada é salvo
+        session["pt_aviso"] = f"Não consegui salvar a decisão ({type(e).__name__}). Nada foi salvo."
         return redirect(volta)
     if volta != tela:
         session["pt_gravada"] = numero

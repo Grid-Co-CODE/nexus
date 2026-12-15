@@ -1049,6 +1049,27 @@ def _onde_pt():
     return HSEQ, HSEQ.tela("apr-pt")
 
 
+def _aviso_pt() -> str:
+    """O aviso das telas da PT: o da sessão (a recusa no clique) ou o da decisão desta pessoa que o gravador por trás
+    recusou ao gravar (15/12/2026: a linha decidida no App, ou por outro, entre o clique e a gravação)."""
+    a = session.pop("pt_aviso", "")
+    if a:
+        return a
+    try:
+        return " ".join(decisao_pt.avisos_de((session.get("usuario") or {}).get("email") or ""))
+    except Exception:       # noqa: BLE001 — sem a fila, a tela abre sem o aviso (o disco o traz na próxima)
+        return ""
+
+
+def _gravando(numero) -> bool:
+    """A decisão desta PT ainda está na fila do gravador (o "salva" no alto diz "gravando no banco")."""
+    try:
+        n = str(numero or "")
+        return bool(n) and any(d.get("pt") == n for d in decisao_pt.na_fila())
+    except Exception:       # noqa: BLE001 — sem a fila, vale o texto de sempre
+        return False
+
+
 def com_quem_assina(pts: list) -> list:
     """Põe em cada PT esperando o texto de quem pode dar o De acordo (`decisao_pt.aprovadores`), com um cadastro só."""
     if not pts:
@@ -1110,6 +1131,7 @@ def pagina_pt():
     "!"; "Esse APR do dia tal aí tá matando"), com o título curto do menu, APR e PT."""
     leitura = visao.pts()
     d = leitura.dados
+    gravada = session.pop("pt_gravada", "")
     aba = request.args.get("aba") if request.args.get("aba") in ("historico", "sem") else "esperando"
     # vários valores por filtro (23/11/2026, o padrão do Histórico de OS: `static/filtros-os.js`); o link de um valor só
     # (a Mesa da Segurança manda ?responsavel=...) continua valendo
@@ -1152,7 +1174,8 @@ def pagina_pt():
     erro_sem = lida.erro if aba == "sem" else ""
     return render_template("campo/pt.html", **_comum(
         "pt", leitura, torre=torre, tela=tela, titulo="APR e PT",
-        aviso=session.pop("pt_aviso", "") or (f"Não li a aba Sem APR ou PT: {erro_sem}." if erro_sem else ""), gravada=session.pop("pt_gravada", ""),
+        aviso=_aviso_pt() or (f"Não li a aba Sem APR ou PT: {erro_sem}." if erro_sem else ""), gravada=gravada,
+        gravando=_gravando(gravada),
         aba=aba, modo=modo, aguardando=aguardando, n_hist=len(historico), contagem_hist=contagem, sit=sit,
         tipo=tipo, sem=sem[(pag - 1) * POR_PAGINA_PT:pag * POR_PAGINA_PT], n_sem=len(sem), livro_apr=livro_apr,
         historico=historico[(pag - 1) * POR_PAGINA_PT:pag * POR_PAGINA_PT], pag=pag, n_pag=n_pag,
@@ -1257,7 +1280,7 @@ def pt_aprovar(numero):
         quem_assina=decisao_pt.aprovadores(p)["texto"] if p else "",
         # o "entre com o seu login do Fracttal" da decisão volta para ESTA linha (`assinatura._login`)
         entrar=_login_da_pt(p["numero"], p.get("codigo") or "") if p else "",
-        idade_min=_idade_min, decisoes=decisao_pt.DECISOES, aviso=session.pop("pt_aviso", ""),
+        idade_min=_idade_min, decisoes=decisao_pt.DECISOES, aviso=_aviso_pt(),
         gravada=request.args.get("gravada") == "1", quando=visao._dt))
 
 
@@ -1287,7 +1310,7 @@ def pt_assinar_lista():
             erro = f"Não consegui montar a sua lista agora ({type(e).__name__})"
     return render_template("campo/pt_assinar_lista.html", **_comum(
         "pt", leitura, lista=lista, erro=erro, achada=achada, cos_fora=cos_fora, plantao=decisao_pt.PLANTAO_COS,
-        idade_min=_idade_min, gravada=session.pop("pt_gravada", ""), aviso=session.pop("pt_aviso", "")))
+        idade_min=_idade_min, gravada=session.pop("pt_gravada", ""), aviso=_aviso_pt()))
 
 
 # para onde o card de assinar volta (30/11/2026, um supervisor: "não tem como depois que eu assinar uma PT ele voltar
@@ -1371,7 +1394,7 @@ def pt_assinar(numero):
         "pt", leitura, p=p, linhas=linhas, escolher=bool(linhas) and p is None, ativo=ativo, numero=numero,
         nexus=nexus, por_nexus=por_nexus, erro_nexus=erro_nexus, recusa_app=recusa_app, situacoes=SITUACAO_PT,
         pode=pode, porque=porque, achada=achada, outras=outras, volta=volta, gravada=gravada, de=de,
-        aviso=session.pop("pt_aviso", ""),
+        aviso=_aviso_pt(),
         entrar=_login_da_pt(p["numero"], p.get("codigo") or "", card=True) if p else "",
         idade_min=_idade_min, decisoes=decisao_pt.DECISOES, quando=visao._dt))
 

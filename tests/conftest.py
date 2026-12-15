@@ -48,6 +48,16 @@ def _gravadas_esquecidas():
 
 
 @pytest.fixture(autouse=True)
+def _fila_de_pt_esquecida():
+    """A fila do gravador das decisões de PT (`campo/decisao_pt.py`, 15/12/2026) é do processo: a decisão que um teste
+    deixou na fila (o banco que falhou) não pode contar como "já decidida" no teste seguinte, que usa a mesma PT-1."""
+    from nexus.campo import decisao_pt
+    decisao_pt.esquecer_fila()
+    yield
+    decisao_pt.esquecer_fila()
+
+
+@pytest.fixture(autouse=True)
 def _lacos_dos_chamados_desligados(monkeypatch):
     """Os dois laços dos chamados de garantia ligados no servidor em 08/11/2026 (a administrativa da Inspeção realizada, que
     o quadro do Acompanhamento dispara por trás, e a foto dos chamados em aberto) ficam desligados nos testes: o quadro aberto

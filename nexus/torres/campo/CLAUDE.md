@@ -3456,6 +3456,26 @@ o formulário mandava o código dela, por fora da recusa do `decidir`).
   escreve no `pt_app_campo` "Decisão do Nexus" = recusada, "Decisão do Nexus em" e "Motivo da recusa"; se nenhuma decisão
   daqui for mais nova que a recusa, a tela mostra o porquê e libera uma decisão nova (`decisao_pt.recusada_pelo_app`). A
   aba `decisoes` de antes (nunca gravada) não é lida.
+- **O clique salva na hora; o livro grava por trás** (15/12/2026; um supervisor pelo Teams: "a aprovação de APR é muito
+  lenta, o que fazer pra melhorar?", o card parado em "Enviando..."). Medido: o clique levava de 4 a 16 s na mediana de
+  cada hora e até 66 s (o uso por hora, `nexus_oscreator_uso_2026_12`, rota `/os/_nexus/pt/<id>/decidir`), porque
+  esperava a gravação do livro inteiro de decisões (785 linhas; 6 a 13 s entre a assinatura chegar ao App e a decisão)
+  e a releitura de todas as PTs (`visao.esquecer_pt`, 1,2 a 3 s). Agora o `decidir` confere na cópia de 5 min do livro
+  do App (a linha que não está nela relê uma vez), confere quem pode e o primeiro que decide no livro **e na fila**,
+  manda a assinatura ao App (0,4 s), põe a decisão na fila (memória e `<NEXUS_DADOS>/pt_decisoes/fila.json`) e volta.
+  UM gravador (`_gravador`, numa thread; nos testes, dentro do POST) junta a fila numa publicação só: relê o livro de
+  decisões conferido e o livro do App, confere de novo cada uma (`_conferir_na_gravacao`: a linha ainda esperando e sem
+  decisão do Nexus), publica e entrega ao App (`pt_entrega.entregar`), sempre o banco antes do App. Banco fora: nada sai
+  da fila, e ele tenta de novo em 10 s, 30 s, 2 min e depois de 10 em 10 min; a decisão que o banco gravou e não
+  confirmou é reconhecida pela linha, hora, quem e o quê (`_chave`) e não duplica; o reinício no meio não perde (o boot
+  chama `decisao_pt.retomar`). A recusada na gravação (o painel do App decidiu a linha entre o clique e a gravação) sai
+  da fila e vira um aviso para quem assinou, uma vez, nas telas da PT (`avisos_de`, `_aviso_pt`). Enquanto está na
+  fila, a decisão já conta (`decisoes_com_fila`: o card, as "outras" e o sino), e o card diz "Gravando no banco"; quem
+  pode decidir não se confere de novo na gravação (a fila não guarda e-mail nem nome). As travas: `_TRAVA_DECIDIR` (o
+  clique, e o gravador ao tirar da fila: sem ela, a decisão gravada e tirada da fila entre a leitura do livro e a da fila
+  sumia das duas e uma 2ª decisão da linha passava) antes da `_TRAVA_FILA`; a `_TRAVA` (a publicação) nunca junto. O
+  tempo que o técnico espera a decisão não muda. Prova: `tests/test_campo_pt_gravador_15_12.py` (7 testes, falham contra
+  o código de antes).
 - **Quem pode decidir** (Levi, 09/10/2026): o Supervisor de Campo da região da usina (com a vaga aberta, o
   Coordenador), o gestor de contrato da usina, o COS **só no plantão, de sexta 18h a segunda 6h de Brasília e no feriado nacional inteiro** (o feriado desde 21/11/2026, Levi: "Sim, feriado conta como plantão"; o do calendário do Nexus, `decisao_pt.feriados_do_plantao`, sem o ponto facultativo, Carnaval e Corpus Christi: "Não, só feriado nacional"; as mesmas datas no aviso do App; 14/11/2026,
   Levi: "O pessoal do COS pode dar o de acordo a partir de sexta-feira, 6 horas da noite, até segunda, 6 horas da manhã.
@@ -3492,8 +3512,8 @@ o formulário mandava o código dela, por fora da recusa do `decidir`).
   lista"). Liberar IP não resolve; o Nexus chamar o App funciona. Contrato v1 (a porta da assinatura, `X-Nexus-Chave`):
   `POST <base>/app/nexus/pt/decisoes` com `{"versao": 1, "linhas": [...]}`, todas as decisões do livro dos últimos 8
   dias, nas colunas do livro e na ordem dele (o App aplica com o mesmo `_nexus_pt_aplicar` do timer, e a 1ª decisão de
-  cada linha é a mesma que ele leria); 200 `{"ok": true, "resumo"}`. Vai logo depois de gravar no banco (por trás, sem
-  segurar o clique, esperando o App até 60 s; a entrega que falha não desfaz a decisão) e, de 10 em 10 min, enquanto alguma decisão da janela tem
+  cada linha é a mesma que ele leria); 200 `{"ok": true, "resumo"}`. Vai pelo gravador por trás, logo depois de gravar no
+  banco (sem segurar o clique, esperando o App até 60 s; a entrega que falha não desfaz a decisão) e, de 10 em 10 min, enquanto alguma decisão da janela tem
   a linha da PT ainda "aguardando" no livro do App e não foi recusada por ele. Ausente, a chave `NEXUS_PT_DECISAO_APP`
   (Base → Chaves do Nexus) vale ligada; 0 desliga numa máquina. Prova: `tests/test_campo_pt_entrega.py`.
 

@@ -65,7 +65,8 @@
   </div>
   {% if leitura.erro %}<div class="cn-erro" role="alert"><b>{{ leitura.erro }}.</b></div>{% endif %}
   {% if aviso %}<div class="cn-erro" role="alert"><b>{{ aviso }}</b></div>{% endif %}
-  {% if gravada %}<div class="cn-certo" role="status"><b>Decisão da {{ gravada }} salva no banco.</b> O técnico vê quando o App aplicar a decisão.</div>{% endif %}
+  {% if gravada and gravando %}<div class="cn-certo" role="status"><b>Decisão da {{ gravada }} salva.</b> Gravando no banco agora; o técnico vê quando o App aplicar a decisão.</div>
+  {% elif gravada %}<div class="cn-certo" role="status"><b>Decisão da {{ gravada }} salva no banco.</b> O técnico vê quando o App aplicar a decisão.</div>{% endif %}
   {% include 'campo/_aviso_estrutura.html' %}
 
   <nav class="cn-abas" aria-label="Abas">

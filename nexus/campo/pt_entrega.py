@@ -14,7 +14,8 @@ ordem do livro: o App aplica com o mesmo `_nexus_pt_aplicar` do timer, e a regra
 PT × ativo enxerga o mesmo que enxergaria lendo o livro. A decisão com mais de 7 dias o App recusa (regra 4); 8 dias é a
 folga de um dia, a mesma janela das PT que o App sobe.
 
-Quando: logo depois de gravar cada decisão no banco (o banco é a fonte; a entrega não desfaz nada se falhar) e, de
+Quando: logo depois de gravar cada decisão no banco, pelo gravador por trás da `decisao_pt` (15/12/2026; o banco é a
+fonte; a entrega não desfaz nada se falhar) e, de
 `INTERVALO_S` em `INTERVALO_S`, enquanto alguma decisão da janela tiver a linha da PT ainda "aguardando" no livro do App
 (o reenvio e o atraso das PTs paradas). Ausente, a chave `NEXUS_PT_DECISAO_APP` vale ligada; "0" desliga numa máquina.
 O App sem a rota responde 404: fica no log e a volta seguinte tenta de novo."""
@@ -128,21 +129,6 @@ def entregar(cfg, linhas=None, motivo: str = "") -> dict:
     ULTIMA.update(r)
     (log.info if r.get("ok") else log.warning)("pt ao App: %s", json.dumps(r, ensure_ascii=False)[:600])
     return r
-
-
-def entregar_por_tras(app, linhas, motivo: str) -> None:
-    """A entrega logo depois da decisão, sem segurar o clique de quem assinou (o App pode levar segundos). Nos testes,
-    na hora: sem rede, e o teste confere o que saiu."""
-    def rodar():
-        with app.app_context():
-            try:
-                entregar(app.config, linhas, motivo)
-            except Exception:        # noqa: BLE001 — a decisão já está no banco; a volta de 10 min tenta de novo
-                log.exception("pt ao App: a entrega logo depois da decisão")
-    if app.config.get("TESTING"):
-        rodar()
-    else:
-        threading.Thread(target=rodar, name="nexus-pt-entrega", daemon=True).start()
 
 
 def uma_volta(cfg) -> dict:
