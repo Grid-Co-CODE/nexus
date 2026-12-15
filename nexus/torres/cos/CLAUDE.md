@@ -502,6 +502,24 @@ Ignora esse monitoramento que já existe no nexus" (a Performance › Tempo real
   também na tela normal). Clicar no cartão abre a janela dos inversores (`cos/_inversores.html`,
   `static/cos/inversores.js`): a curva da usina e a de cada inversor, o estado de cada um ao vivo de 3 em 3 s, e "aberto
   no COS" no inversor com ocorrência (`MO.abertas_de_inversor`). **Quem lê, desde 12/11/2026 à tarde, é o SERVIDOR do Nexus** (o dono: "o monitoramento do nexus ainda não ta igual do prototipo, corrija"): a janela pede `/t/cos/monitoramento/ronda-api/scada/monitoramento` e `.../scada/curva/<loggers>?dia=`, os mesmos caminhos da API da Ronda COS, e a rota `monitoramento_ronda_api` lê o Andamento (`/api/nexus/geracao/scada` e `/scada-curva`, a chave de máquina) com `AND.ler_ao_vivo`: 2 s de cópia para o ao vivo (60 s para a curva) e um pedido só por leitura no ar, então dez pessoas com a janela aberta são uma leitura a cada 2 s. Sem login da Ronda COS; o portão de setores dá a rota a quem vê o Monitoramento (ela mora debaixo dele). Com `NEXUS_COS_API_URL`, o navegador volta a ler a API direto, com o login da pessoa.
+- **A leitura ao vivo em gzip** (15/12/2026; o dono, com a janela da Rio do Peixe I parada em "Lendo os inversores na
+  Ronda COS…": *"a demora pra abrir essa tela ta me incomodando muito"*). Medido no Andamento no mesmo dia: a leitura ao
+  vivo (`/api/nexus/geracao/scada`) tinha 1.780.543 bytes de JSON, 141.171 em gzip; o Andamento a montava em 0,2 a 4,6 s,
+  e os pedidos deste servidor chegavam lá de 7 a 36 s um do outro, quando a tela pede 3 s depois de cada resposta.
+  Ninguém comprimia. Agora `AND._pedir` manda `Accept-Encoding: gzip` e abre o que vier (`_corpo`; o Andamento só
+  comprime quando o pedido diz que aceita, e o de antes respondia igual), e a rota `monitoramento/ronda-api/...` devolve
+  gzip ao navegador que aceita, feito UMA vez por leitura (`AND.corpo_em_gzip`, guardado com a mesma chave e hora da
+  cópia de `ler_ao_vivo`), em vez do `jsonify` de 1,78 MB a cada pedido. Sem o cabeçalho, como antes. Testes:
+  `tests/test_cos_monitoramento.py` (os dois de 15/12), com controle positivo nos três pontos (o cabeçalho, a rota e a
+  compressão única).
+  - **E a curva da usina não espera a gravada** (mesmo dia; o dono, com a janela da Jucurutu 1.2 só com o ponto ao vivo:
+    *"Quando abro as vezes demora muito pra mostar o grafico, fica só desse jeito e incomoda muito"*). Medido: o pedido
+    da curva chegou ao Andamento às 08:20:23 e saiu em 12 ms, com a aba sem leitura ao vivo nova desde 08:04:55 — a
+    espera era o caminho, não a curva. Enquanto a gravada de 5 em 5 min não chega, a da usina sai da série de 15 min que
+    o cartão da grade já tem (`curvaProvisoria`, `baseDaUsina`, `static/cos/inversores.js`), com a ponta ao vivo por
+    cima, e o texto diz qual está à vista ("a curva do cartão, de 15 em 15 min (a gravada de 5 em 5 min ainda está
+    chegando)"). A gravada manda quando chega, vazia inclusive. A de cada inversor continua esperando a gravada: o
+    cartão não tem série por inversor. Testes em `tests/test_cos_inversores_js.py`, com controle positivo.
 - **O SunOP na janela e a contagem dele** (25/11/2026, o print do dono da aba Athon: "0 de N inversores" nos dez cartões
   e a janela sem gráfico). A contagem era o `CALC.InvsDisponivel` do portal, que vem ZERADO nas dez plantas (medido: a
   Capitão Poço com os 14 inversores gerando); a Ronda COS passou a contar os inversores que responderam, no mesmo sentido
