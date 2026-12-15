@@ -54,6 +54,12 @@ TIMEOUT_S = 15
 # aberta na Ronda ficavam fora da disponibilidade (a OS 16956 de Ribeirão Cascalheiras, "Desligamento" sem dizer o quê,
 # aberta desde 09/09, saía 100% o mês todo). A aberta fica na memória enquanto estiver aberta, de qualquer data, e sai
 # da lista das normalizadas (`_leitura`): a tela e o fato das normalizações seguem só com as normalizadas.
+# ⚠ A ABERTA QUE SOME (15/12/2026): a OS cancelada APAGA a ocorrência na Ronda COS, e a apagada nunca volta pelo cursor.
+# A OS 22323 da Fazenda Limão (aberta em 15/12 às 01:05 com a data errada, 14/12 00:40, e cancelada às 07:00) ficou aqui
+# como aberta: "Usina desligada desde 14/12 às 00:40, em atendimento pelo COS" no comentário e a usina a 0% no Dashboard
+# Thopen. Desde então o Andamento manda, com `abertas=sim`, a lista de TODAS as abertas de agora (`abertas_vigentes`),
+# lida depois das normalizações da resposta; a aberta da memória que não está nela sai. O Andamento de antes, sem a
+# lista, não tira nada. Vale porque o pedido não filtra cliente: a lista é de todos.
 ABERTAS = "sim"
 RELER_DESDE = (2026, 8, 1)
 
@@ -208,6 +214,7 @@ def _buscar(f, agora: datetime) -> AND.Leitura:
             st = st or {"itens": {}, "cursor": "", "completo": False, "perguntado": 0.0, "lido_em": None}
         desde = st["cursor"] or primeira_carga_desde(agora).isoformat()
         itens, cursor, completo, erro = dict(st["itens"]), st["cursor"], False, ""
+        vigentes = None                                         # as abertas de agora, da última resposta que as trouxe
         try:
             for _ in range(PAGINAS_POR_PEDIDO):
                 q = urllib.parse.urlencode({"desde": desde, "limite": PAGINA, "abertas": ABERTAS})
@@ -215,6 +222,8 @@ def _buscar(f, agora: datetime) -> AND.Leitura:
                 for n in d["normalizacoes"]:
                     if isinstance(n, dict) and n.get("registro"):
                         itens[str(n["registro"])] = n          # o mesmo registro volta com o estado novo: substitui
+                if isinstance(d.get("abertas_vigentes"), list):
+                    vigentes = {str(r) for r in d["abertas_vigentes"]}
                 cursor = desde = d["cursor"]
                 if not d.get("mais"):
                     completo = True
@@ -223,8 +232,10 @@ def _buscar(f, agora: datetime) -> AND.Leitura:
             erro = ("o Andamento ainda não tem a rota das normalizações, ou ela está desligada lá"
                     if ex.codigo == 404 else str(ex))
         corte = inicio_da_guarda(agora)
-        # a aberta fica enquanto estiver aberta, de qualquer data (a Santarém desde julho); a normalizada, pela guarda
-        itens = {k: n for k, n in itens.items() if eh_aberta(n) or (_data_da(n) or agora) >= corte}
+        # a aberta fica enquanto estiver aberta, de qualquer data (a Santarém desde julho), e sai quando a Ronda COS não a
+        # lista mais (a OS cancelada, 15/12/2026; sem a lista, fica); a normalizada, pela guarda
+        itens = {k: n for k, n in itens.items()
+                 if ((vigentes is None or k in vigentes) if eh_aberta(n) else (_data_da(n) or agora) >= corte)}
         with _trava:
             if erro and not st["itens"] and not itens:
                 return AND.Leitura("", None, erro=erro)

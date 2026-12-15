@@ -279,6 +279,30 @@ def test_pede_as_abertas_e_a_aberta_fica_na_memoria_fora_das_normalizadas(ligada
     assert l.dados["abertas"] == [] and "ab1" in {n["registro"] for n in l.dados["itens"]}
 
 
+def test_a_aberta_que_a_ronda_cos_nao_lista_mais_sai_da_memoria(ligada, monkeypatch):
+    """15/12/2026: a OS 22323 da Fazenda Limão foi cancelada, a Ronda COS APAGOU a ocorrência aberta, e a apagada nunca
+    volta pelo cursor; o Nexus a guardava como aberta ("Usina desligada desde 14/12 às 00:40" e 0% no painel). O
+    Andamento manda as abertas de agora (`abertas_vigentes`): a que não está lá sai. A normalizada não depende da lista,
+    e o Andamento de antes, sem ela, não tira nada. CONTROLE POSITIVO: sem o filtro em `_buscar`, a ab1 fica (vermelho)."""
+    def aberta(reg):
+        n = _n(reg, volta=None, inicio="2026-10-27T05:00:00-03:00", fora=None, aberta=None)
+        n.update(aberta=True, normalizada=False, estado="CONFIRMADO", tipo_falha="DESLIGAMENTO_USINA")
+        return n
+    respostas = [_resp(ITENS + [aberta("ab1"), aberta("ab2")], "c1", abertas_vigentes=["ab1", "ab2", "outra"]),
+                 _resp([], "c2", abertas_vigentes=["ab2", "outra"]),
+                 _resp([], "c3")]
+    _servir(monkeypatch, *respostas)
+    l = NO.ler(ligada.config, AGORA)
+    assert [n["registro"] for n in l.dados["abertas"]] == ["ab1", "ab2"] and len(l.dados["itens"]) == 6
+    monkeypatch.setattr(NO.time, "monotonic", lambda: 10 ** 9)
+    l = _relida(ligada.config)
+    assert [n["registro"] for n in l.dados["abertas"]] == ["ab2"]
+    assert len(l.dados["itens"]) == 6 and not l.erro                   # as normalizadas não estão na lista, e ficam
+    # o Andamento sem a lista (o de antes de 15/12/2026): nada sai
+    l = _relida(ligada.config)
+    assert [n["registro"] for n in l.dados["abertas"]] == ["ab2"] and len(l.dados["itens"]) == 6
+
+
 # --- a tela ----------------------------------------------------------------------------------------------------------
 
 def test_a_tela(ligada, logado, monkeypatch):
