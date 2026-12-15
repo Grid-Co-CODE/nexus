@@ -8,7 +8,8 @@ RELATÓRIO DE ANIVERSÁRIO DE CONTRATO". Escolhas dele: o ano conta do início d
 no cadastro (como a Visão gerencial); o mês sem dado no banco diz "sem dado" (nunca 0); a régua de cor é a da sugestão
 (verde na meta, amarelo até 2 pontos abaixo, vermelho abaixo disso). Desde 27/11/2026 o PR e a disponibilidade vão em
 duas linhas cada, sem e com o expurgo, e o contrato pondera pela potência ("Pense que a gente está fazendo uma visão
-gerencial para o CEO, para os heads").
+gerencial para o CEO, para os heads"); desde 14/12/2026 o PR pesa pela geração esperada, como o gerador do relatório
+(`DEN_KWH_POR_MWP`), e a disponibilidade segue pela potência.
 
 As fontes chegam prontas (a tela as junta, `torres/comando/contratos_tela.py`), cada uma a que a tela dona já usa:
 - o PR e a disponibilidade, bruta e com o expurgo do contrato: o livro `nexus_kpi_usina_mes` (`comando/kpi_mes.py`, a

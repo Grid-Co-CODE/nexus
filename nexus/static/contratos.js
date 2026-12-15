@@ -874,7 +874,7 @@
     var h = '<div class="ind-cartoes">';
     h += '<section class="ind-cartao"><h4><i class="ph ph-chart-line-up" aria-hidden="true"></i>PR expurgado · acumulado</h4><div class="ind-val">' + grande(r.pr, r.pr_tom) + meta(mt.pr) + "</div>" +
       "<p>" + (r.pr_sem_expurgo ? "original " + esc(r.pr_sem_expurgo) + "% · " : "") + (r.usinas_n || 0) + (r.usinas_n === 1 ? " usina" : " usinas") +
-      ", ponderado pela potência" + abaixo(r.pr_abaixo) + "</p>" + barrinhas(r.pr_barras) + "</section>";
+      ", pela geração esperada de cada uma" + abaixo(r.pr_abaixo) + "</p>" + barrinhas(r.pr_barras) + "</section>";
     h += '<section class="ind-cartao"><h4><i class="ph ph-plugs-connected" aria-hidden="true"></i>Disponibilidade expurgada · acumulada</h4><div class="ind-val">' + grande(r.disp, r.disp_tom) + meta(mt.disp) + "</div>" +
       "<p>" + (r.disp_sem_expurgo ? "original " + esc(r.disp_sem_expurgo) + "% · " : "") + "ponderada pela potência" + abaixo(r.disp_abaixo) + "</p>" + barrinhas(r.disp_barras) + "</section>";
     var itens = [["MPM", pv.MPM, pt.MPM], ["MPS", pv.MPS, pt.MPS], ["MPA", pv.MPA, pt.MPA], ["Supressão", r.rocada, r.rocada_tom], ["Lavagem", r.lavagem, r.lavagem_tom]];

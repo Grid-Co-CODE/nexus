@@ -838,16 +838,20 @@ def contratos_indicadores_celula():
                                       "extra": extra})
         out["numeros"] = [{"rot": "Meta do contrato" if meta else "Meta", "val": (_br(meta["pct"]) + "%") if meta.get("pct") is not None
                            else (f"por usina, da {nome_bd}" if e_pr else "sem meta")}]
+        # o peso do contrato (14/12/2026, a analista de contratos): o PR como o gerador do relatório, pela geração esperada
+        peso_txt = ("O contrato pesa o PR de cada usina e mês pela geração esperada (Σ geração ÷ Σ esperado), como o relatório."
+                if e_pr else "O contrato pondera a disponibilidade pela potência de cada usina no mês.")
         # o que aconteceu, desenhado (28/11/2026, Levi: "além de um texto e um valor [...] bem mais visuais do que
         # aconteceu"): na usina e no mês, a linha do tempo das paradas, o dia a dia e, no PR, a cascata
         if uid_txt != "t" and mes != "acum" and ((usinas[uid].get("meses") or {}).get(mes) or {}).get("fonte") not in I.FONTES_DO_PACOTE:
             # o desenho das paradas e a cascata são da conta do Nexus: no mês do relatório emitido, o número é outro
             out["visual"] = _visual_da_usina(uid, mes, rot_mes, e_pr, usinas[uid], out["textos"])
         if expurgado and (relatorio_na_gaveta or media_na_gaveta):
-            out["textos"].insert(0, "Por que o número mudou: pelo SLA de religamento do contrato, a parada religada no "
-                                    "prazo sai da conta; a que passou do prazo conta só as horas depois dele e vai para "
-                                    "Em análise, até alguém decidir se é ou não culpa da Grid. A falta de energia da "
-                                    "concessionária e a limitação imposta pela distribuidora saem sempre.")
+            out["textos"].insert(0, "Por que o número mudou: o padrão é expurgar (14/12/2026). A parada sai da conta, "
+                                    "dentro ou fora do prazo de religamento do contrato; a que passou do prazo vai para "
+                                    "Em análise, o alarme de que precisa de validação. Só conta contra a Grid, inteira, a "
+                                    "parada marcada como É da Grid. A falta de energia da concessionária e a limitação "
+                                    "imposta pela distribuidora saem sempre.")
         elif expurgado and out["textos"]:
             out["textos"].insert(0, "Por que o número mudou: o expurgo do contrato tira da conta a queda da rede e a limitação "
                                     "imposta (as horas e a energia que não são da Grid)"
@@ -869,24 +873,24 @@ def contratos_indicadores_celula():
         if emitido_na_gaveta and not (relatorio_na_gaveta or media_na_gaveta):
             out["fonte"] = ("Os relatórios emitidos aos clientes em 2026 (o pacote dos indicadores da Gestão O&M, jan a "
                             "out), com os ajustes validados pela gestão do contrato, no livro do PR e da disponibilidade de "
-                            "cada usina e mês. O contrato pondera pela potência de cada usina no mês.")
+                            "cada usina e mês. " + peso_txt)
         elif relatorio_na_gaveta:
             out["fonte"] = ("O livro do PR e da disponibilidade de cada usina e mês, pela conta do relatório mensal de "
                             "performance (a geração e a irradiação do bd_performance; as paradas da planilha de Tickets até "
                             "30/09/2026 e do COS desde 01/10/2026). " + ("Com o expurgo pelo SLA de religamento de cada "
                             "contrato. " if expurgado else "Sem o expurgo: toda parada conta, menos a falta de energia da "
-                            "concessionária. ") + "O contrato pondera pela potência. A Thopen segue a conta da Visão gerencial"
+                            "concessionária. ") + peso_txt + " A Thopen segue a conta da Visão gerencial"
                             + (", com o SLA no PR pela geração média." if expurgado and e_pr else "."))
         elif media_na_gaveta and expurgado:
             out["fonte"] = ("O livro do PR e da disponibilidade de cada usina e mês: o PR que a Performance publica (desde "
                             "10/2026; antes, o histórico das BDs) com o expurgo pelo SLA de religamento do contrato. As "
                             "paradas são as da planilha de Tickets e do COS (desde 10/2026), e a energia das horas que "
-                            "saem é a da geração média da usina nas horas de sol do mês. O contrato pondera pela potência.")
+                            "saem é a da geração média da usina nas horas de sol do mês. " + peso_txt)
         else:
             out["fonte"] = ("O livro do PR e da disponibilidade de cada usina e mês (a conta da Visão gerencial já feita, de hora em "
                             "hora; o mês fechado congela no dia 11 do seguinte): o PR que a Performance publica (desde 10/2026) e a "
                             "disponibilidade do Fracttal e do COS. " + ("Com o expurgo do contrato: a queda da rede e a limitação "
-                            "imposta saem da conta. " if expurgado else "Sem o expurgo do contrato. ") + "O contrato pondera pela potência. "
+                            "imposta saem da conta. " if expurgado else "Sem o expurgo do contrato. ") + peso_txt + " "
                             "Meta: " + (meta.get("origem") or ("a da BD Performance (Info Mensal) e, na Thopen, a da BD Thopen (Dados Mensais), por usina e mês" if e_pr else "o contrato não traz")) + ".")
         if any(i < "2026-10" for i in ids) and not relatorio_na_gaveta and not emitido_na_gaveta:
             out["textos"].append("Antes de 10/2026 o banco não tem o PR nem a disponibilidade por mês: esses meses ficam sem dado.")

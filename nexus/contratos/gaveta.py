@@ -195,11 +195,11 @@ def cascata(pr: float | None, pr_exp: float | None, prod_kwh: float | None, para
         contra += (p.get("e_contra_kwh") or 0.0) * k
         retrato += (p.get("e_exp_retrato_kwh") or 0.0) * k
     resto = round((pr_exp - pr) - retrato, 2)
-    itens = [{"rot": r, "pts": round(exp[c], 2)} for c, r in ROTULOS_CASCATA if round(exp[c], 2) > 0]
+    itens = [{"rot": r, "pts": round(exp[c], 2)} for c, r in ROTULOS_CASCATA if round(exp[c], 1) > 0]
     if resto > 0.05:
         itens.append({"rot": "Limitação imposta pela distribuidora", "pts": resto})
     pr_exp_agora = pr + sum(exp.values()) + max(0.0, resto)
-    lista_perdas = [{"rot": r, "pts": round(perdas[c], 2)} for c, r in ROTULOS_PERDA if round(perdas[c], 2) > 0]
+    lista_perdas = [{"rot": r, "pts": round(perdas[c], 2)} for c, r in ROTULOS_PERDA if round(perdas[c], 1) > 0]
     return {"pr_sp": round(pr + sum(perdas.values()), 1), "perdas": lista_perdas,
             "perdas_nota": "String e tracker ainda não entram: a conta do relatório para eles não está no Nexus.",
             "pr": round(pr, 1), "pr_exp": round(pr_exp_agora, 1), "pr_exp_livro": round(pr_exp, 1),
