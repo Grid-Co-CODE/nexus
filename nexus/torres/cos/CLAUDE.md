@@ -489,6 +489,21 @@ Ignora esse monitoramento que já existe no nexus" (a Performance › Tempo real
   "sem curva". Uma série por linha, sem legenda; o traço é o
   `--verde-texto` (3:1 de contraste nos dois temas, pelo validador do dataviz). A dica do mouse mostra o kW de cada horário
   (`static/cos/monitoramento.js`).
+- **O inversor desligado no topo** (15/12/2026; o dono: *"em casos em que existe 1 inversor desligado, o card não sobe pro
+  topo, é essencial que tenha isso, assim como alarme do desligamento"*). A usina gerando com um inversor parado tem a
+  situação GERANDO e descia junto das que geram; a marca ao vivo ("1 desligado · 7/8") só pintava o cartão. Desde a mesma
+  data a linha do Andamento traz o **alarme** do cartão da Ronda COS, reduzido (`alarme{motivo,texto,desde_min,
+  inversores_fora,total_inversores}`; `null` sem alarme e na API de antes), e `grupo_da_linha` põe a usina que GERA com
+  alarme `PAROU` no grupo **"Inversor desligado"**: vermelho (`--critico`), logo depois da parada e antes da sem
+  comunicação (`_ORDEM_DO_GRUPO`, e o mesmo na "Atenção agora"), contado "com alerta", com o texto do alarme na linha do
+  estado ("1 de 10 inversores sem gerar (INV03)"). ⚠ **A regra é a do alarme da Ronda COS, não daqui**: ele já tem a
+  persistência (5 min a falha, 30 min o parado), o ciclo do código 39 no amanhecer e a guarda da noite; o estado
+  instantâneo de cada inversor acenderia toda manhã. Só o `PAROU`: o alarme de comunicação parcial (um coletor de dois,
+  "N fora da leitura") segue no grupo da situação. O videowall fica na ordem fixa e pinta o cartão
+  (`.cos-tv-u--inversor`). Só o SCADA: o SunOP e o SolarEdge mandam `alarme: null`. E, junto, na Ronda COS: **a usina que
+  desligou e depois calou continua "Parada"** (o dono: *"era pra continuar em vermelho, já que a ocorrência crítica de
+  origem foi um desligamento"*), pela situação que ela manda (`desligada_ao_calar`, `scada.alarme.ts` de lá). Testes:
+  `tests/test_cos_monitoramento.py`, com controle positivo.
 - **Ao vivo:** a página pede `?parcial=1` a cada 30 s pelo `nexusPedir` e troca só o corpo (`_monitoramento_corpo.html`),
   sem recarregar nem perder a rolagem; com a aba escondida ou um campo em uso, espera. Os links do corpo saem sem o
   `parcial` (`_url_da_pagina`).

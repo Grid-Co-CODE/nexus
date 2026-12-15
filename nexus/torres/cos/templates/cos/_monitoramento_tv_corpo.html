@@ -9,7 +9,7 @@
   data-de="{{ c.pontos[0][0] if c.pontos else '' }}" data-passo="{{ passo }}"
   data-kw="{% for _h, v in c.pontos %}{{ '' if v is none else v|round|int }}{{ '|' if not loop.last }}{% endfor %}">
   <path class="cos-curva-area" d="{{ c.area }}"></path><path class="cos-curva-linha" d="{{ c.linha }}"></path></svg>{% endif %}{% endmacro %}
-{% macro palavra(x) %}{% set a = anormal(x) %}{% if a == 'parada' %}Parada{% elif a == 'semcom' %}Sem comunicação{% elif a == 'velha' %}Sem leitura nova{% elif x.grupo == 'outras' %}{{ x.situacao }}{% endif %}{% endmacro %}
+{% macro palavra(x) %}{% set a = anormal(x) %}{% if a == 'parada' %}Parada{% elif a == 'inversor' %}Inversor desligado{% elif a == 'semcom' %}Sem comunicação{% elif a == 'velha' %}Sem leitura nova{% elif x.grupo == 'outras' %}{{ x.situacao }}{% endif %}{% endmacro %}
 {% if not ligada %}
 <div class="cos-tv-vazio">A fonte do Andamento ainda não está ligada neste servidor. Um administrador liga em Base → Chaves
   do Nexus.</div>

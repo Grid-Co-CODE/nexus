@@ -68,14 +68,14 @@
    vem do navegador, de 3 em 3 s, pela API da Ronda COS (static/cos/inversores.js). Sem o endereço dela (`cos_api`,
    NEXUS_COS_API_URL), o cartão não é botão: a tela fica com o que o Andamento manda, de 30 em 30 s. #}
 {% set w = parede %}
-{% macro palavra(x) %}{% set a = anormal(x) %}{% if a == 'parada' %}Parada{% elif a == 'semcom' %}Sem comunicação{% elif a == 'velha' %}Sem leitura nova{% if x.minutos_atras %} · há {{ x.minutos_atras }} min{% endif %}{% elif x.inversores_total %}{{ x.inversores_online if x.inversores_online is not none else '—' }} de {{ x.inversores_total }} inversores{% else %}{{ x.situacao }}{% endif %}{% endmacro %}
+{% macro palavra(x) %}{% set a = anormal(x) %}{% if a == 'parada' %}Parada{% elif a == 'inversor' %}{{ x.alarme.texto if x.alarme else 'Inversor desligado' }}{% elif a == 'semcom' %}Sem comunicação{% elif a == 'velha' %}Sem leitura nova{% if x.minutos_atras %} · há {{ x.minutos_atras }} min{% endif %}{% elif x.inversores_total %}{{ x.inversores_online if x.inversores_online is not none else '—' }} de {{ x.inversores_total }} inversores{% else %}{{ x.situacao }}{% endif %}{% endmacro %}
 {% macro cartao(x) %}{% set a = anormal(x) %}{% set c = x.curva %}
 <article class="cos-mon-u{% if a %} cos-mon-u--{{ a }}{% endif %}"{% if cos_api %} tabindex="0" role="button"{% endif %} data-gid="{{ x.id }}"
   data-codigo="{{ x.codigo }}" data-cliente="{{ x.cliente }}" data-fonte="{{ x.fonte }}"
   {% if cos_api %}aria-label="{{ x.nome }}{% if x.sub_usina %} parte {{ x.sub_usina }}{% endif %}: abrir os inversores"{% endif %}>
   <div class="cos-mon-u-cab"><b class="n" title="{{ x.nome }}">{{ x.nome }}{% if x.sub_usina %} · {{ x.sub_usina }}{% endif %}</b>
     <span class="kw gc-num cos-mon-kw">{{ x.kw_txt }}</span></div>
-  <span class="st{% if a %} st--{{ a }}{% endif %}">{{ palavra(x) }}</span>
+  <span class="st{% if a %} st--{{ a }}{% endif %}"{% if x.alarme %} title="{{ x.alarme.texto }}"{% endif %}>{{ palavra(x) }}</span>
   {% if c and c.linha %}
   <svg class="cos-curva" viewBox="0 0 {{ largura }} {{ altura }}" preserveAspectRatio="none" role="img"
     aria-label="Curva de hoje de {{ x.nome }}: máximo de {{ kw_txt(c.maximo) }} às {{ c.maximo_em }}"
@@ -95,7 +95,7 @@
 
 {% if w.atencao %}
 <section class="cos-mon-atencao" aria-label="Atenção agora">
-  <h2 class="cos-mon-sec">Atenção agora <b>{{ w.atencao|length }}</b><span class="det">parada, sem comunicação ou sem leitura nova{% if cos_api %}; clique para abrir{% endif %}</span></h2>
+  <h2 class="cos-mon-sec">Atenção agora <b>{{ w.atencao|length }}</b><span class="det">parada, inversor desligado, sem comunicação ou sem leitura nova{% if cos_api %}; clique para abrir{% endif %}</span></h2>
   <ol class="cos-mon-at">
     {% for x in w.atencao %}{% set a = anormal(x) %}
     <li class="cos-mon-at-i cos-mon-at-i--{{ a }}"{% if cos_api %} tabindex="0" role="button"{% endif %} data-gid="{{ x.id }}" data-codigo="{{ x.codigo }}"
