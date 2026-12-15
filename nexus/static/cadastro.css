@@ -642,6 +642,10 @@ details.csv-extra>.cad-sub{padding:0 14px 12px}
 .csv-fonte .cad-aviso{margin:0 0 12px}
 .csv-fonte-acoes{display:flex;flex-wrap:wrap;gap:10px}
 .csv-teste-resumo{margin:16px 0 8px}
+/* a análise de hoje e as não aprovadas (15/12/2026): uma linha cada, sem caixa nova */
+.csv-diaria a{margin-left:6px}
+.csv-repropor{margin:12px 0 0;white-space:normal}
+.csv-repropor button{text-decoration:underline}
 .csv-teste{border:1px solid var(--linha);border-radius:var(--raio-md)}
 .csv-ruim{color:var(--critico)}
 @media (max-width:640px){

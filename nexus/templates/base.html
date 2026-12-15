@@ -150,9 +150,10 @@
            corrente que a pessoa ainda não viu, um por usina a cada publicação; abrir o sino marca como visto (sala-avisos.js) #}
         {% if sino %}{% for u in sino.perf %}{{ aviso_nt(u.link, 'check-circle' if u.tipo == 'voltou' else 'solar-panel', u.usina, '', tres={'os_txt': '', 'acao': u.usina, 'quando_txt': u.hora, 'l2': u.partes, 'ativo': '', 'atividade': u.quais}) }}{% endfor %}
         {% if sino.n_perf > sino.perf|length %}<li class="nt-mais"><a href="{{ raiz }}/t/performance/sala-de-controle">E mais {{ sino.n_perf - sino.perf|length }} {{ 'aviso' if sino.n_perf - sino.perf|length == 1 else 'avisos' }} do tempo real: veja na Sala de controle</a></li>{% endif %}{% endif %}
-        {# o aviso só do administrador (casca._sino_admin): as tarefas da semana sem usina do cadastro, que se ligam em
-           Base → Ligações; sai sozinho quando a contagem zera #}
-        {% if sino_adm %}{% for a in sino_adm.itens %}{{ aviso_nt(a.link, 'link-break', a.titulo, a.detalhe, acao='Abrir Ligações') }}{% endfor %}{% endif %}
+        {# os avisos só do administrador (casca._sino_admin): as tarefas da semana sem usina do cadastro, que se ligam em
+           Base → Ligações (sai sozinho quando a contagem zera); a análise diária da intranet com o que aprovar e a cópia
+           do cadastro que não foi publicada no banco (15/12/2026) #}
+        {% if sino_adm %}{% for a in sino_adm.itens %}{{ aviso_nt(a.link, a.icone or 'link-break', a.titulo, a.detalhe, acao=a.acao or 'Abrir Ligações') }}{% endfor %}{% endif %}
       </ul>
       {% else %}<p class="nt-vazio">Nada novo para você.</p>{% endif %}
       {% if sino or (sino_dem and sino_dem.com_demandas) %}<a class="nt-pe" href="{{ raiz }}/t/comando/caixa-de-entrada">Ver tudo na Caixa de entrada</a>{% endif %}

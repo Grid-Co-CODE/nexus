@@ -137,6 +137,70 @@ def contexto(srv, cfg, args) -> dict:
                 trocas_assinatura=trocas.get("assinatura") or "", trocas_erro=trocas.get("erro"))
 
 
+def publicar_no_banco(srv, cfg, aceite: str = "") -> dict:
+    """A publicação do cadastro no `cadastro_nexus` do banco, com as regras de sempre, para TODO caminho da tela: o
+    botão "Publicar no banco" e a que sai sozinha depois do Aplicar da atualização do Registro mestre (15/12/2026,
+    `publicacao.py`). Devolve {"ok", "motivo", "msg"}; `motivo` diz por que não saiu ("sem_bases", "sem_token",
+    "banco", "de_para", "perdas" ou "aceite", a lista que só a pessoa aceita, com `aceite` = a marca da lista que a
+    tela mostrou). Sem `request`: quem chama por trás não tem pedido."""
+    atual = L.ler(cfg)
+    if not atual:
+        return {"ok": False, "motivo": "sem_bases", "msg": "Leia as bases antes de publicar."}
+    if not cfg.get("GRIDCO_SQL_TOKEN"):
+        return {"ok": False, "motivo": "sem_token", "msg": "Falta o GRIDCO_SQL_TOKEN no .env do Nexus."}
+    base = _base(cfg)
+    try:
+        t = B.montar(srv, srv.cofre, atual["fontes"], B.ler_anteriores(base), L.carregar_regras(cfg))
+    except Exception as ex:          # noqa: BLE001
+        return {"ok": False, "motivo": "banco", "msg": f"O banco recusou: {type(ex).__name__}: {str(ex)[:160]}"}
+    # O arquivo de cadastro e as bases lidas são DESTA máquina, e o de-para do banco não é só dela (10/11/2026; o caso em
+    # banco.perdas_de_para). Quatro regras (`banco.conferir_com_o_banco`, a mesma conta da ferramenta do PC):
+    # 1. a ligação de chave que esta máquina NÃO leu volta ao banco como estava (12/11/2026, banco.ligacoes_que_nao_li):
+    #    o que a máquina não leu, ela não apaga;
+    # 2. a chave que ela LEU e deixaria sem usina é perda de verdade: não publica, e a tela diz qual é;
+    # 3. a chave que TROCARIA de usina por regra automática (12/11/2026, banco.chaves_que_trocariam) não publica sem o
+    #    aceite da lista que a tela mostrou: a chave de um cliente tinha ido para a usina de outro, calada. Contada
+    #    nas linhas que ESTA máquina calculou, antes de juntar as mantidas: é o mesmo conjunto da tela
+    #    (`_trocas_da_tela`), e a chave que a máquina não leu não é troca dela;
+    # 4. a ligação NOVA que uma regra automática faria entre a chave que diz um cliente e a usina de outro
+    #    (13/11/2026, ligacoes.novas_que_cruzam_cliente) entra na mesma lista do aceite: é o mesmo erro do item 3
+    #    numa chave que o banco ainda não tinha.
+    try:
+        no_banco = B.ler_de_para(base)
+    except Exception as ex:          # noqa: BLE001
+        return {"ok": False, "motivo": "de_para", "msg": f"Não publiquei: não consegui ler o de-para do banco para "
+                                                        f"comparar ({type(ex).__name__}). Tente de novo em instantes."}
+    conferido = B.conferir_com_o_banco(t, no_banco, srv, atual["fontes"])
+    mantidas, perdidas, trocas = conferido["mantidas"], conferido["perdidas"], conferido["trocas"]
+    if perdidas:
+        n = len(perdidas)
+        por = ", ".join(f"{s}: {q}" for s, q in B.perdas_de_para(t["de_para"][1], no_banco).most_common())
+        quais = "; ".join(f"{d.get('sistema')}: {d.get('chave_externa')} (usina {B._inteiro(d.get('usina_id'))})"
+                          for d in perdidas[:12]) + (f"; e mais {n - 12}" if n > 12 else "")
+        return {"ok": False, "motivo": "perdas", "msg": (
+            f"Não publiquei: a publicação perderia {n} ligaç{'ões' if n > 1 else 'ão'} do de-para "
+            f"que o banco tem ({por}): {quais}. Esta máquina leu "
+            f"{'essas chaves e as' if n > 1 else 'essa chave e a'} deixaria sem usina: ligue nas "
+            f"Ligações (ou use \"Ler as bases de novo\", se as bases estiverem velhas) e publique de novo.")}
+    if trocas and aceite != B.assinatura_das_trocas(trocas):
+        return {"ok": False, "motivo": "aceite", "msg": _recusa_do_aceite(trocas)}
+    try:
+        r = B.sincronizar(B.xlsx_bytes(t), base=base, token=cfg["GRIDCO_SQL_TOKEN"])
+    except Exception as ex:          # noqa: BLE001
+        return {"ok": False, "motivo": "banco", "msg": f"O banco recusou: {type(ex).__name__}: {str(ex)[:160]}"}
+    m = len(mantidas)
+    n = sum(1 for x in trocas if x["de"])               # as que trocaram de usina
+    c = len(trocas) - n                                 # as novas que cruzam cliente
+    ficou = ("" if not m else " 1 ligação de chave que esta máquina não leu ficou como estava no banco." if m == 1
+             else f" {m} ligações de chaves que esta máquina não leu ficaram como estavam no banco.")
+    trocou = "" if not n else "1 chave trocou de usina" if n == 1 else f"{n} chaves trocaram de usina"
+    ligou = ("" if not c else "1 chave nova foi ligada à usina de outro cliente" if c == 1
+             else f"{c} chaves novas foram ligadas à usina de outro cliente")
+    aceito = f" {' e '.join(x for x in (trocou, ligou) if x)}, com o seu aceite." if trocas else ""
+    return {"ok": True, "motivo": "", "msg": f"Publicado no banco: {r.get('inserted', 0)} linhas novas, "
+                                             f"{r.get('updated', 0)} alteradas.{ficou}{aceito}"}
+
+
 def registrar_ligacoes(bp):
     @bp.route("/ligacoes")
     def ligacoes():
@@ -226,59 +290,11 @@ def registrar_ligacoes(bp):
         # aberta): o pedido tem de vir de uma página deste Nexus, como no "Ligar as sugestões" (revisão de 12/11/2026)
         if _de_outro_site():
             return "Pedido de outro site: nada foi publicado.", 403
-        cfg = current_app.config
-        atual = L.ler(cfg)
-        if not atual:
-            return _volta(erro="Leia as bases antes de publicar.")
-        if not cfg.get("GRIDCO_SQL_TOKEN"):
-            return _volta(erro="Falta o GRIDCO_SQL_TOKEN no .env do Nexus.")
-        base = _base(cfg)
-        try:
-            t = B.montar(srv, srv.cofre, atual["fontes"], B.ler_anteriores(base), L.carregar_regras(cfg))
-        except Exception as ex:          # noqa: BLE001
-            return _volta(erro=f"O banco recusou: {type(ex).__name__}: {str(ex)[:160]}")
-        # O arquivo de cadastro e as bases lidas são DESTA máquina, e o de-para do banco não é só dela (10/11/2026; o caso em
-        # banco.perdas_de_para). Quatro regras (`banco.conferir_com_o_banco`, a mesma conta da ferramenta do PC):
-        # 1. a ligação de chave que esta máquina NÃO leu volta ao banco como estava (12/11/2026, banco.ligacoes_que_nao_li):
-        #    o que a máquina não leu, ela não apaga;
-        # 2. a chave que ela LEU e deixaria sem usina é perda de verdade: não publica, e a tela diz qual é;
-        # 3. a chave que TROCARIA de usina por regra automática (12/11/2026, banco.chaves_que_trocariam) não publica sem o
-        #    aceite da lista que a tela mostrou: a chave de um cliente tinha ido para a usina de outro, calada. Contada
-        #    nas linhas que ESTA máquina calculou, antes de juntar as mantidas: é o mesmo conjunto da tela
-        #    (`_trocas_da_tela`), e a chave que a máquina não leu não é troca dela;
-        # 4. a ligação NOVA que uma regra automática faria entre a chave que diz um cliente e a usina de outro
-        #    (13/11/2026, ligacoes.novas_que_cruzam_cliente) entra na mesma lista do aceite: é o mesmo erro do item 3
-        #    numa chave que o banco ainda não tinha.
-        try:
-            no_banco = B.ler_de_para(base)
-        except Exception as ex:          # noqa: BLE001
-            return _volta(erro=f"Não publiquei: não consegui ler o de-para do banco para comparar "
-                               f"({type(ex).__name__}). Tente de novo em instantes.")
-        conferido = B.conferir_com_o_banco(t, no_banco, srv, atual["fontes"])
-        mantidas, perdidas, trocas = conferido["mantidas"], conferido["perdidas"], conferido["trocas"]
-        if perdidas:
-            n = len(perdidas)
-            por = ", ".join(f"{s}: {q}" for s, q in B.perdas_de_para(t["de_para"][1], no_banco).most_common())
-            quais = "; ".join(f"{d.get('sistema')}: {d.get('chave_externa')} (usina {B._inteiro(d.get('usina_id'))})"
-                              for d in perdidas[:12]) + (f"; e mais {n - 12}" if n > 12 else "")
-            return _volta(erro=f"Não publiquei: a publicação perderia {n} ligaç{'ões' if n > 1 else 'ão'} do de-para "
-                               f"que o banco tem ({por}): {quais}. Esta máquina leu "
-                               f"{'essas chaves e as' if n > 1 else 'essa chave e a'} deixaria sem usina: ligue nas "
-                               f"Ligações (ou use \"Ler as bases de novo\", se as bases estiverem velhas) e publique de novo.")
-        if trocas and request.form.get("aceitar_trocas") != B.assinatura_das_trocas(trocas):
-            return _volta(erro=_recusa_do_aceite(trocas), trocas="1")
-        try:
-            r = B.sincronizar(B.xlsx_bytes(t), base=base, token=cfg["GRIDCO_SQL_TOKEN"])
-        except Exception as ex:          # noqa: BLE001
-            return _volta(erro=f"O banco recusou: {type(ex).__name__}: {str(ex)[:160]}")
-        m = len(mantidas)
-        n = sum(1 for x in trocas if x["de"])               # as que trocaram de usina
-        c = len(trocas) - n                                 # as novas que cruzam cliente
-        ficou = ("" if not m else " 1 ligação de chave que esta máquina não leu ficou como estava no banco." if m == 1
-                 else f" {m} ligações de chaves que esta máquina não leu ficaram como estavam no banco.")
-        trocou = "" if not n else "1 chave trocou de usina" if n == 1 else f"{n} chaves trocaram de usina"
-        ligou = ("" if not c else "1 chave nova foi ligada à usina de outro cliente" if c == 1
-                 else f"{c} chaves novas foram ligadas à usina de outro cliente")
-        aceite = f" {' e '.join(x for x in (trocou, ligou) if x)}, com o seu aceite." if trocas else ""
-        return _volta(ok=f"Publicado no banco: {r.get('inserted', 0)} linhas novas, {r.get('updated', 0)} alteradas."
-                         f"{ficou}{aceite}")
+        r = publicar_no_banco(srv, current_app.config, request.form.get("aceitar_trocas") or "")
+        if r["ok"]:
+            # a que saiu fica guardada: o aviso do administrador de uma publicação que não tinha saído some com esta
+            # (a que o botão recusa não vira pendência nova: a pessoa leu o motivo na tela)
+            from . import publicacao
+            publicacao.registrar(current_app.config, r, "o botão Publicar no banco")
+            return _volta(ok=r["msg"])
+        return _volta(erro=r["msg"], **({"trocas": "1"} if r["motivo"] == "aceite" else {}))

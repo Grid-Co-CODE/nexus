@@ -79,6 +79,9 @@ OPCIONAIS = ("NEXUS_CHAVE_CADASTRO", "NEXUS_ARMAZEM_LOCAL",
              # do SharePoint e as listas), numa linha; o normal é colar em Base → Chaves das fontes, aba Nexus, que vence
              # esta. A credencial da leitura é a do login Microsoft, acima
              "NEXUS_INTRANET_IDS",
+             # 15/12/2026: "0" desliga a análise diária da intranet (cadastro/intranet_diaria.py, das 06:00 em diante) e
+             # a publicação da cópia do banco junto com o Aplicar da atualização (cadastro/publicacao.py)
+             "NEXUS_INTRANET_DIARIA", "NEXUS_CADASTRO_PUBLICAR_AO_APLICAR",
              # Performance -> Clima e risco (06/10/2026): endereços das fontes públicas (INMET, focos e risco de fogo do INPE, e
              # a irradiação diária da NASA POWER, de 07/10); vazios valem os padrões de nexus/performance/clima/fontes.py. O do
              # risco leva {d} (o dia, de 0 a 3); o da NASA leva {lat}, {lon}, {inicio} e {fim}. O do FIRMS (10/10/2026) é a base dos

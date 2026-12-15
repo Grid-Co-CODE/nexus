@@ -84,6 +84,14 @@ VINCULO_DA_REF = {"responsavel_om": VINCULO_SUPERVISOR_CAMPO, "gestor_contrato":
 COL_PESSOAS = "Pessoas da equipe"
 CAMPO_PESSOAS = "pessoas"                   # a "coluna" das fichas de pessoas na prévia (a caixa de marcar dela)
 NOVA_PESSOA = "nova-pessoa:"                # a ficha que nasce nesta aplicação (a usina aponta para ela)
+ROTULO_PESSOAS = "Fichas das pessoas"       # o nome da "coluna" das fichas nas contagens da prévia
+
+
+def marca_pessoa(m: dict) -> tuple:
+    """(quem, coluna, o que muda) de uma ficha de pessoa da prévia: a identidade da diferença para a memória das
+    recusas da análise diária (`intranet_diaria`), no mesmo formato das colunas da usina."""
+    quem = "pessoa:" + str(m.get("pessoa_id") or m.get("chave") or chave_texto(m.get("nome") or ""))
+    return quem, CAMPO_PESSOAS, str(m.get("acao") or "") + "|" + "; ".join(f"{a}: {b}" for a, b in m.get("campos") or [])
 NENHUM = "-"                                # o marcador "não tem": a usina fica sem a pessoa, sem herdar a da equipe
 # de onde as linhas vieram, nas palavras da prévia e das notas: o arquivo (o padrão) ou a leitura direta da intranet
 # (14/12/2026, `intranet.FONTE`); a regra é a mesma, só o nome da fonte muda na tela
@@ -292,12 +300,14 @@ def _equipe_do_csv(ln, equipes):
     return e.id if e else "nova:" + texto
 
 
-def proposta(linhas: list, srv, cabecalho=None, fracttal=None, fonte=None) -> dict:
+def proposta(linhas: list, srv, cabecalho=None, fracttal=None, fonte=None, recusa=None) -> dict:
     """O que a atualização faria, sem gravar nada: as usinas que mudam (campo a campo, antes e depois), por coluna, o que
     fica como está e por quê, as equipes e os valores de lista novos, o que não casou e as fichas de pessoas que nascem
     ou se completam. `fracttal` = o pessoal do Fracttal (`fracttal_pessoal.ler_pessoal()["pessoas"]`: nome, email,
     conta_ativa); sem ele, a ficha nova nasce sem e-mail. `fonte` = de onde as linhas vieram (`FONTE_CSV`, o padrão, ou
-    `intranet.FONTE`): só muda as palavras das notas e da prévia."""
+    `intranet.FONTE`): só muda as palavras das notas e da prévia. `recusa` = a pergunta "o administrador já recusou
+    ESTE valor para esta usina e coluna?" (`intranet_diaria.recusa_de`, 15/12/2026): a diferença recusada não entra
+    na prévia nem na gravação, e é contada em `recusados`, por coluna, até a fonte mudar o valor."""
     from .importar import eh_rotulo_de_regiao
     fonte = fonte or FONTE_CSV
     ent = ENTIDADES["usinas"]
@@ -324,8 +334,17 @@ def proposta(linhas: list, srv, cabecalho=None, fracttal=None, fonte=None) -> di
     vazios, arredondados = Counter(), Counter()
     ignorados, ilegiveis, sem_cliente, sem_pessoa = Counter(), [], Counter(), Counter()
     novos_valores, equipes_novas = {}, {}
+    recusados = Counter()
+
+    def recusado(k, cid, depois) -> bool:
+        if recusa is None or not recusa(k, cid, depois):
+            return False
+        recusados[por_campo[cid]["coluna"]] += 1
+        return True
 
     def anotar(r, k, form, cid, valor, antes, depois, nota=""):
+        if recusado(k, cid, depois):
+            return
         form[cid] = valor
         resume = _resume(antes, depois) if cid in COLUNAS.values() else False
         pc = por_campo[cid]
@@ -369,6 +388,9 @@ def proposta(linhas: list, srv, cabecalho=None, fracttal=None, fonte=None) -> di
                     continue
                 existente = next((v for v in listas.get(c.lista, []) if _chave_lista(v) == _chave_lista(texto)), None)
                 if existente is None:
+                    # a diferença recusada não cria o valor na lista (ele ficaria lá sem usina nenhuma usar)
+                    if recusado(k, cid, novos_valores.get(c.lista, {}).get(_chave_lista(texto), texto)):
+                        continue
                     # uma grafia só para todas as usinas: a lista recebe o valor uma vez, como a primeira linha o escreveu
                     existente = novos_valores.setdefault(c.lista, {}).setdefault(_chave_lista(texto), texto)
                 texto = existente
@@ -404,6 +426,8 @@ def proposta(linhas: list, srv, cabecalho=None, fracttal=None, fonte=None) -> di
             elif cid == "equipe":
                 e = equipes.get(chave_texto(texto))
                 alvo = e.id if e else "nova:" + texto
+                if e is None and str(atual or "") != str(alvo) and recusado(k, cid, depois):
+                    continue                        # a equipe nova de uma diferença recusada não é criada
                 if e is None:
                     equipes_novas[chave_texto(texto)] = texto
                     nota = "equipe nova"
@@ -443,6 +467,16 @@ def proposta(linhas: list, srv, cabecalho=None, fracttal=None, fonte=None) -> di
     cab = list(cabecalho or (linhas[0].keys() if linhas else []))
     sem_campo = [c for c in cab if c and c != ID and c not in COLUNAS and c not in REFS and c != COL_PESSOAS]
     pessoas_mudam, desligadas = _proposta_pessoas(linhas, srv, usinas, equipes, fichas)
+    if recusa is not None:
+        # a ficha de pessoa que o administrador não aprovou (a mesma, com a mesma mudança) também sai da prévia. Menos a
+        # ficha nova para a qual uma usina desta prévia ainda aponta: sem ela a mudança da usina apareceria todo dia e
+        # nunca gravaria (o `_resolver` tira a referência ao que não nasceu)
+        apontadas = {str(v) for m in mudancas for v in m["formulario"].values() if str(v).startswith(NOVA_PESSOA)}
+        ficam = [m for m in pessoas_mudam
+                 if (m["acao"] == "criar" and NOVA_PESSOA + str(m["chave"]) in apontadas) or not recusa(*marca_pessoa(m))]
+        if len(ficam) < len(pessoas_mudam):
+            recusados[ROTULO_PESSOAS] += len(pessoas_mudam) - len(ficam)
+        pessoas_mudam = ficam
     # os valores que as fichas usam (vínculo, cargo, status) e a lista ainda não tem entram com os outros valores novos
     for m in pessoas_mudam:
         for cid, lista in (("vinculo", "vinculo"), ("cargo", "cargos"), ("status", "status_contratacao")):
@@ -461,7 +495,8 @@ def proposta(linhas: list, srv, cabecalho=None, fracttal=None, fonte=None) -> di
             "novos_valores": {lista: sorted(v.values()) for lista, v in novos_valores.items()},
             "equipes_novas": sorted(equipes_novas.values(), key=chave_texto), "sem_campo": sem_campo,
             "pessoas": pessoas_mudam, "pessoas_desligadas_sem_ficha": desligadas,
-            "pessoas_ambiguas": dict(fichas.duas.most_common()), "fonte": dict(fonte)}
+            "pessoas_ambiguas": dict(fichas.duas.most_common()), "fonte": dict(fonte),
+            "recusados": dict(recusados.most_common())}
 
 
 def _proposta_pessoas(linhas, srv, usinas, equipes, fichas):

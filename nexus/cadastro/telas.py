@@ -20,7 +20,7 @@ from urllib.parse import urlencode
 from flask import abort, current_app, redirect, render_template, request, session
 from markupsafe import Markup
 
-from . import importar_csv, intranet, tipos
+from . import importar_csv, intranet, intranet_diaria, publicacao, tipos
 from .armazem import ArmazemLocal
 from .calculos import CARGO_TECNICO, ERRO
 from .cifra import CifraErro, Cofre
@@ -788,8 +788,14 @@ def registrar_base(bp):
         k.setdefault("erro", None)
         k.setdefault("feito", None)
         k.setdefault("teste", None)
+        k.setdefault("aviso", None)
         p = k["p"]
+        cfg = current_app.config
+        # a cópia do banco (15/12/2026, publicacao.py): a última publicação, e a que não saiu, à vista
+        k["banco"] = publicacao.para_a_tela(cfg)
+        k["recusadas"] = len(intranet_diaria.recusas(cfg)["itens"])
         if not p:
+            k["diaria"] = intranet_diaria.para_a_tela(cfg)        # a análise de hoje (intranet_diaria.py)
             # o que falta para ler a intranet nesta máquina (a credencial do login Microsoft, o ids.json): a tela diz e
             # os botões da intranet ficam desligados, em vez de o clique voltar com erro
             k["intranet_falta"] = intranet.falta(current_app.config)
@@ -802,7 +808,7 @@ def registrar_base(bp):
             grupos.append(("Outros", [pc for pc in p["por_campo"] if pc.get("secao") not in ids]))
             k["grupos"] = [g for g in grupos if g[1]]
             k["fica"] = (sum(p["vazios"].values()) + sum(p["arredondados"].values()) + sum(p["ignorados"].values())
-                         + len(p["ilegiveis"]))
+                         + len(p["ilegiveis"]) + sum((p.get("recusados") or {}).values()))
         return render_template("cadastro/atualizar_csv.html", LISTAS_ROTULO=LISTAS, **k), status
 
     def _csv_guardar(chave, valor) -> str:
@@ -818,7 +824,20 @@ def registrar_base(bp):
     def atualizar_csv(srv):
         if request.method == "GET":
             feito = current_app.extensions.get(_CSV_FEITOS, {}).get(request.args.get("feito", ""))
-            return _csv_pagina(srv, feito=feito[0] if feito else None)
+            # o retorno do "Não aprovar" e do "Voltar a propor" (303): só a contagem viaja no endereço
+            nao, voltam = request.args.get("nao", ""), request.args.get("voltam", "")
+            aviso = None
+            if nao.isdigit():
+                n = int(nao)
+                aviso = (f"{n} {'diferença não aprovada' if n == 1 else 'diferenças não aprovadas'}: "
+                         f"{'fica' if n == 1 else 'ficam'} como está no Nexus e não "
+                         f"{'volta' if n == 1 else 'voltam'} a ser {'proposta' if n == 1 else 'propostas'} enquanto a "
+                         "intranet não mudar o valor.")
+            elif voltam.isdigit():
+                n = int(voltam)
+                aviso = (f"{n} {'diferença volta' if n == 1 else 'diferenças voltam'} a ser "
+                         f"{'proposta' if n == 1 else 'propostas'}: use Ver o que muda para comparar de novo.")
+            return _csv_pagina(srv, feito=feito[0] if feito else None, aviso=aviso)
         if _de_outro_site():
             return _csv_pagina(srv, 403, erro="Pedido de outro site: nada foi lido.")
         f = request.files.get("arquivo")
@@ -859,8 +878,24 @@ def registrar_base(bp):
             return _csv_pagina(srv, 400, p=prop, token=token, erro="Marque ao menos uma coluna para aplicar.")
         previas.pop(token, None)                       # vale uma vez: o segundo clique não grava de novo
         res = importar_csv.aplicar(prop, srv, _quem(), campos)
+        da_intranet = (prop.get("fonte") or {}).get("id") == "intranet"
         res.update({"arquivo": prop.get("arquivo", ""), "colunas": len(campos), "de": len(validos),
-                    "intranet": (prop.get("fonte") or {}).get("id") == "intranet"})
+                    "intranet": da_intranet, "nao_aprovadas": 0})
+        cfg = current_app.config
+        if da_intranet:
+            # a coluna que ficou desmarcada é o "não aprovo" dela (15/12/2026: a análise roda todo dia, e a Potência real
+            # da UFV-046, que o Levi deixou de fora, voltaria no sino toda manhã); as usinas novas da prévia ficam vistas
+            fora = {"por_campo": [pc for pc in prop.get("por_campo") or [] if pc["campo"] not in campos],
+                    "pessoas": [] if importar_csv.CAMPO_PESSOAS in campos else (prop.get("pessoas") or []),
+                    "sem_par": prop.get("sem_par") or []}
+            try:
+                res["nao_aprovadas"] = intranet_diaria.recusar(cfg, fora, _quem())
+                intranet_diaria.decidir(cfg, "aplicada")
+            except Exception:        # noqa: BLE001 — a atualização já está gravada: a memória da recusa não a desfaz
+                current_app.logger.exception("Registro mestre: não guardei o que ficou de fora da atualização")
+        # a cópia do banco sai junto, por trás (publicacao.py): o Levi aplicou em 15/12 e o banco ficou com o de 08/12
+        res["banco"] = publicacao.publicar_por_tras(current_app._get_current_object(), srv,
+                                                   f"a atualização do Registro mestre ({_quem()})")
         return redirect(na_raiz("/t/base/registro-mestre/atualizar?") + urlencode(
             {"feito": _csv_guardar(_CSV_FEITOS, res)}), code=303)
 
@@ -877,12 +912,69 @@ def registrar_base(bp):
             cab, linhas = intranet.linhas(intranet.ler(current_app.config))
         except intranet.LeituraErro as e:
             return _csv_pagina(srv, 502, erro=f"A intranet não foi lida: {e}. Nada foi comparado nem gravado.")
-        prop = importar_csv.proposta(linhas, srv, cab, _pessoal_fracttal(), intranet.FONTE)
+        prop = importar_csv.proposta(linhas, srv, cab, _pessoal_fracttal(), intranet.FONTE,
+                                     recusa=intranet_diaria.recusa_de(current_app.config))
         quando = hora_br(datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
         prop["arquivo"] = f"Intranet, lida em {quando}"
         current_app.logger.info("Registro mestre: %s leu a intranet (%d usinas, %d mudam)", _quem(), prop["total"],
                                 len(prop["mudancas"]))
         return _csv_pagina(srv, p=prop, token=_csv_guardar(_CSV_PREVIAS, prop))
+
+    # ── A análise diária (15/12/2026, intranet_diaria.py): a prévia que o Nexus deixou pronta de manhã ──
+    def _previa_do_token():
+        """(prévias, token, a prévia guardada ou None se venceu)."""
+        previas = current_app.extensions.setdefault(_CSV_PREVIAS, {})
+        token = request.form.get("token", "")
+        item = previas.get(token)
+        if item is None or time.time() - item[1] > _CSV_TTL_S:
+            previas.pop(token, None)
+            return previas, token, None
+        return previas, token, item[0]
+
+    @_tela("Atualizar o Registro mestre")
+    def atualizar_intranet_hoje(srv):
+        cfg = current_app.config
+        g = intranet_diaria.guardada(cfg)
+        prop = None if (g or {}).get("decidida") else intranet_diaria.previa(cfg, srv)
+        if prop is None:
+            return redirect(na_raiz("/t/base/registro-mestre/atualizar"))
+        # a ficha salva depois da análise: a prévia guardada mostraria um "hoje no Nexus" que já não é
+        for m in prop["mudancas"]:
+            r = srv.registro("usinas", m["usina_id"])
+            if r is None or r.versao != m["versao"]:
+                return _csv_pagina(srv, aviso="O Registro mestre mudou depois da análise de hoje: use Ver o que muda para "
+                                            "comparar de novo.")
+        if not (prop["mudancas"] or prop.get("pessoas")):
+            # só usina nova na intranet, nada a aprovar: abrir a prévia é o "visto"
+            intranet_diaria.recusar(cfg, {"sem_par": prop.get("sem_par") or []}, _quem())
+            intranet_diaria.decidir(cfg, "vista")
+        return _csv_pagina(srv, p=prop, token=_csv_guardar(_CSV_PREVIAS, prop))
+
+    @_tela("Atualizar o Registro mestre")
+    def atualizar_intranet_recusar(srv):
+        if _de_outro_site():
+            return _csv_pagina(srv, 403, erro="Pedido de outro site: nada foi gravado.")
+        previas, token, prop = _previa_do_token()
+        if prop is None:
+            return _csv_pagina(srv, 410, erro="A prévia venceu (30 min) ou já foi decidida. Leia a intranet de novo: nada "
+                                              "foi gravado.")
+        if (prop.get("fonte") or {}).get("id") != "intranet":
+            return _csv_pagina(srv, 400, p=prop, token=token, erro="Só a prévia da intranet tem o Não aprovar: a do "
+                                                                  "arquivo, basta não aplicar.")
+        previas.pop(token, None)
+        cfg = current_app.config
+        n = intranet_diaria.recusar(cfg, prop, _quem())
+        intranet_diaria.decidir(cfg, "recusada")
+        current_app.logger.info("Registro mestre: %s não aprovou %d diferença(s) da intranet", _quem(), n)
+        return redirect(na_raiz("/t/base/registro-mestre/atualizar?") + urlencode({"nao": n}), code=303)
+
+    @_tela("Atualizar o Registro mestre")
+    def atualizar_intranet_repropor(srv):
+        if _de_outro_site():
+            return _csv_pagina(srv, 403, erro="Pedido de outro site: nada foi gravado.")
+        n = intranet_diaria.limpar_recusas(current_app.config)
+        current_app.logger.info("Registro mestre: %s voltou a propor %d diferença(s) da intranet", _quem(), n)
+        return redirect(na_raiz("/t/base/registro-mestre/atualizar?") + urlencode({"voltam": n}), code=303)
 
     @_tela("Atualizar o Registro mestre")
     def atualizar_intranet_teste(srv):
@@ -930,6 +1022,11 @@ def registrar_base(bp):
     bp.add_url_rule("/registro-mestre/atualizar/intranet", "cad_atualizar_intranet", atualizar_intranet, methods=["POST"])
     bp.add_url_rule("/registro-mestre/atualizar/intranet/teste", "cad_atualizar_intranet_teste",
                     atualizar_intranet_teste, methods=["POST"])
+    bp.add_url_rule("/registro-mestre/atualizar/hoje", "cad_atualizar_intranet_hoje", atualizar_intranet_hoje)
+    bp.add_url_rule("/registro-mestre/atualizar/recusar", "cad_atualizar_intranet_recusar", atualizar_intranet_recusar,
+                    methods=["POST"])
+    bp.add_url_rule("/registro-mestre/atualizar/repropor", "cad_atualizar_intranet_repropor",
+                    atualizar_intranet_repropor, methods=["POST"])
 
 
 def registrar_pessoas(bp):

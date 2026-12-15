@@ -8,6 +8,7 @@
 <h1 class="titulo-pagina">Atualizar o Registro mestre</h1>
 
 {% if erro %}<div class="cad-aviso cad-aviso--critico" style="margin-top:16px"><i class="ph ph-warning"></i><div>{{ erro }}</div></div>{% endif %}
+{% if aviso %}<div class="cad-aviso" style="margin-top:16px"><i class="ph ph-info"></i><div>{{ aviso }}</div></div>{% endif %}
 
 {% if feito %}
 <div class="cad-aviso cad-aviso--ok" style="margin-top:16px"><i class="ph ph-check-circle"></i><div>
@@ -15,7 +16,18 @@
   {{ feito.de }} coluna(s){% if feito.equipes_criadas %}; {{ feito.equipes_criadas }} equipe(s) nova(s){% endif %}{% if feito.pessoas_criadas %};
   {{ feito.pessoas_criadas }} pessoa(s) nova(s) em Colaboradores{% endif %}{% if feito.pessoas_completadas %}; {{ feito.pessoas_completadas }} ficha(s)
   de pessoa completada(s){% endif %}{% if feito.valores_incluidos %};
-  valores novos nas listas: {{ feito.valores_incluidos|join(', ') }}{% endif %}.</div></div>
+  valores novos nas listas: {{ feito.valores_incluidos|join(', ') }}{% endif %}.{% if feito.nao_aprovadas %}
+  {{ feito.nao_aprovadas }} {{ 'diferença desmarcada ficou como não aprovada' if feito.nao_aprovadas == 1 else 'diferenças desmarcadas ficaram como não aprovadas' }}.{% endif %}
+  {# a cópia do banco sai junto com o Aplicar (15/12/2026, publicacao.py) #}
+  {% if feito.banco and banco.fase == 'andando' %}<span id="csv-banco-andando">A cópia do banco está sendo publicada.</span>
+  {% elif feito.banco and banco.fase == 'ok' %}Publicado no banco em {{ banco.hora }}.{% endif %}</div></div>
+{% endif %}
+{% if banco.fase == 'falhou' %}
+<div class="cad-aviso cad-aviso--alerta"{% if not feito %} style="margin-top:16px"{% endif %}><i class="ph ph-warning"></i><div><strong>A cópia do banco não foi publicada</strong>
+  ({{ banco.hora }}): {{ banco.msg }}. O Registro mestre está gravado; as outras telas leem a cópia do banco.
+  <a href="{{ raiz }}/t/base/governanca{{ '?trocas=1' if banco.aceite else '' }}#ligacoes">Abrir as Ligações</a></div></div>
+{% endif %}
+{% if feito %}
 {% if feito.conflitos %}
 <div class="cad-aviso cad-aviso--alerta"><i class="ph ph-warning"></i><div><strong>{{ feito.conflitos|length }} usina(s) ficaram como estavam</strong>
   porque alguém salvou a ficha depois da prévia: {% for c in feito.conflitos %}{{ c.id_bd }} {{ c.nome }}{% if not loop.last %}, {% endif %}{% endfor %}.
@@ -36,6 +48,9 @@
     <div class="cad-aviso cad-aviso--alerta"><i class="ph ph-warning"></i><div><strong>Falta para ler a intranet:</strong>
       <ul class="csv-avisos">{% for f in intranet_falta %}<li>{{ f[0]|upper }}{{ f[1:] }}.</li>{% endfor %}</ul></div></div>
     {% endif %}
+    {# a análise diária (15/12/2026, intranet_diaria.py): o Nexus compara toda manhã e deixa a prévia pronta #}
+    {% if diaria %}<p class="csv-fonte-sub csv-diaria">Análise de hoje, {{ diaria.hora }}: {{ diaria.texto }}.{% if diaria.abrir %}
+      <a href="{{ raiz }}/t/base/registro-mestre/atualizar/hoje">Ver e aprovar</a>{% endif %}</p>{% endif %}
     <div class="csv-fonte-acoes">
       <form method="post" action="{{ raiz }}/t/base/registro-mestre/atualizar/intranet" data-lendo="Lendo a intranet…">
         <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit" {% if intranet_falta %}disabled{% endif %}><i class="ph ph-magnifying-glass"></i> <span>Ver o que muda</span></button>
@@ -44,6 +59,11 @@
         <button class="gc-btn gc-btn--ui gc-btn--fantasma" type="submit" {% if intranet_falta %}disabled{% endif %}><i class="ph ph-plugs-connected"></i> <span>Testar a leitura</span></button>
       </form>
     </div>
+    {% if recusadas %}
+    <form method="post" action="{{ raiz }}/t/base/registro-mestre/atualizar/repropor" class="csv-fonte-sub csv-marcar csv-repropor">
+      {{ recusadas }} {{ 'diferença não aprovada fica' if recusadas == 1 else 'diferenças não aprovadas ficam' }} de fora até a intranet mudar o valor ·
+      <button type="submit">Voltar a propor</button></form>
+    {% endif %}
     {% if teste %}{% set ruins = teste|rejectattr('ok')|list|length %}
     <p class="csv-fonte-sub csv-teste-resumo">{% if ruins %}<strong class="csv-ruim">{{ ruins }} de {{ teste|length }} listas não vieram.</strong> A prévia só abre com todas.{% else %}<strong>As {{ teste|length }} listas vieram.</strong> A leitura está pronta.{% endif %}</p>
     <table class="cad-tabela csv-tabela csv-teste">
@@ -78,6 +98,15 @@
 </div>
 <script>
   (function () {
+    // a cópia do banco publica por trás (segundos): a página se relê até dizer o resultado, no máximo 10 vezes
+    if (document.getElementById("csv-banco-andando")) {
+      var n = 0;
+      try { n = parseInt(sessionStorage.getItem("csv-banco-" + location.search) || "0", 10); } catch (e) {}
+      if (n < 10) setTimeout(function () {
+        try { sessionStorage.setItem("csv-banco-" + location.search, String(n + 1)); } catch (e) {}
+        location.reload();
+      }, 6000);
+    }
     // a leitura leva alguns segundos: um clique só, e o botão diz o que está fazendo
     document.querySelectorAll("form[data-lendo]").forEach(function (f) {
       f.addEventListener("submit", function (ev) {
@@ -182,11 +211,15 @@
   {% endif %}
   <div class="csv-acoes">
     {# cada usina passa pela ficha: 250 usinas levaram 32 s no ensaio de 15/10/2026 #}
-    <span class="gc-ajuda">Leva cerca de meio minuto para 250 usinas: espere a tela voltar com o resultado.</span>
+    <span class="gc-ajuda">Leva cerca de meio minuto para 250 usinas: espere a tela voltar com o resultado.{% if da_intranet %}
+      A coluna desmarcada fica como não aprovada.{% endif %}</span>
     <a class="gc-btn gc-btn--ui gc-btn--fantasma" href="{{ raiz }}/t/base/registro-mestre/atualizar">Cancelar</a>
+    {# não aprovar nada desta prévia: as diferenças ficam de fora até a intranet mudar o valor (intranet_diaria.recusar) #}
+    {% if da_intranet %}<button class="gc-btn gc-btn--ui gc-btn--fantasma" type="submit" form="csv-recusar"><i class="ph ph-x"></i> Não aprovar</button>{% endif %}
     <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit" id="csv-aplicar-botao"><i class="ph ph-check"></i> <span id="csv-aplicar-texto">Aplicar as colunas marcadas</span></button>
   </div>
 </form>
+{% if da_intranet %}<form method="post" action="{{ raiz }}/t/base/registro-mestre/atualizar/recusar" id="csv-recusar"><input type="hidden" name="token" value="{{ token }}"></form>{% endif %}
 <script>
   (function () {
     var f = document.getElementById("csv-aplicar");
@@ -232,6 +265,7 @@
       {% for col, n in p.vazios.items() %}<tr><td>Vazio {{ f.na }}: fica o do Nexus</td><td>{{ col }}</td><td class="num">{{ n }}</td></tr>{% endfor %}
       {% for col, n in p.arredondados.items() %}<tr><td>{{ f.a[0]|upper }}{{ f.a[1:] }} só arredonda: fica o do Nexus, mais preciso</td><td>{{ col }}</td><td class="num">{{ n }}</td></tr>{% endfor %}
       {% for col, n in p.ignorados.items() %}<tr><td>Valor de mentira: não troca</td><td>{{ col }}</td><td class="num">{{ n }}</td></tr>{% endfor %}
+      {% for col, n in (p.recusados or {}).items() %}<tr><td>Não aprovada por você: volta quando {{ f.a }} mudar o valor</td><td>{{ col }}</td><td class="num">{{ n }}</td></tr>{% endfor %}
       {% for g in p.ilegiveis|groupby('coluna') %}<tr><td>Não é do tipo do campo ({{ g.list[0].motivo }}):
         {% for i in g.list %}{{ i.id_bd }}{% if not loop.last %}, {% endif %}{% endfor %}</td><td>{{ g.grouper }}</td><td class="num">{{ g.list|length }}</td></tr>{% endfor %}
     </tbody>

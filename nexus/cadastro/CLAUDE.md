@@ -36,6 +36,8 @@ eu quiser expandir eu clico"): um `<details>` fechado com a contagem; o clique a
 | `importar.py` | importa o `BD_Operacoes.xlsx` (por comando desde 14/10/2026: a tela saiu) e monta a prévia do que muda antes de gravar |
 | `importar_csv.py` | Base → Registro mestre → Atualizar pelo CSV: o CSV do BD_Operações novo, usina a usina pela ficha, com prévia por coluna (15/10/2026) |
 | `intranet.py` | Base → Registro mestre → Atualizar pela intranet (14/12/2026): lê as listas da Operação no SharePoint pelo Microsoft Graph e remonta uma linha por usina no formato do CSV, para a MESMA prévia do `importar_csv.py` |
+| `intranet_diaria.py` | a análise diária da intranet (15/12/2026): das 06:00 em diante, uma vez por dia, deixa a prévia da atualização pronta (cifrada) para o administrador aprovar ou não, avisa no sino dele e lembra o que ele recusou até a intranet mudar o valor |
+| `publicacao.py` | a cópia do cadastro no banco sai junto com o Aplicar da atualização (15/12/2026), pelas regras do "Publicar no banco"; a que não sai fica guardada, à vista na tela e no sino do administrador |
 | `estrutura_campo.py` | a carga única da estrutura de O&M de 10/2026 (regiões de campo, código e região das equipes) e a conferência dela (`ferramentas/importar_estrutura_campo.py`) |
 | `fracttal_pessoal.py` + `telas_fracttal.py` | tela Base → Acessos → Pessoas e setores: o pessoal do Fracttal ao lado do cadastro de pessoas (12/10/2026) |
 | `setores.py` | o setor de cada pessoa do Fracttal e a lista de setores, no livro `nexus_setores` do banco (12/10/2026) |
@@ -266,7 +268,8 @@ de novo dá 0; pela tela (cópia), 20 de 22 colunas → 248 usinas.
 "Estruturação da base de dados da Operação") liberou a leitura direta: a base da Operação mora em 21 listas do SharePoint
 e o app do login Microsoft do Nexus ("Nexus Grid Co.") ganhou leitura, lista a lista, sem escrita. Levi, 14/12: "pode
 construir, com prévia e clique". A tela Atualizar tem agora a intranet na frente e o CSV como reserva; as duas dão na
-MESMA prévia e no MESMO Aplicar (`importar_csv.proposta(..., fonte=intranet.FONTE)`): nada é aplicado sozinho.
+MESMA prévia e no MESMO Aplicar (`importar_csv.proposta(..., fonte=intranet.FONTE)`): nada é aplicado sozinho. Desde
+15/12/2026 a comparação também roda sozinha toda manhã e o Aplicar publica a cópia do banco (seção seguinte).
 
 **De onde vem o dado.** `GET /sites/{site}/lists/{lista}/items` do Graph, só com as colunas de `intranet.LISTAS` (12 das
 21 listas: Usinas, Clientes, Equipes, Equipe_Membros, Colaboradores, Modelos_Equipamento, Fabricantes, Municipios,
@@ -312,6 +315,59 @@ não vai à rede), com dado inventado e o Graph dublado. Com o pacote real de 23
 as duas prévias concordam em 474 mudanças, 0 só no CSV, 243 só na intranet (as colunas que o CSV perdeu); aplicar tudo na
 cópia: 258 usinas, 0 erro, 0 conflito, e a prévia seguinte dá 0. **O que só o servidor prova** é a resposta real do
 Graph: Base → Registro mestre → Atualizar → "Testar a leitura" mostra, lista a lista, as linhas e a forma aceita.
+
+## A análise diária da intranet e a cópia do banco junto com o Aplicar (`intranet_diaria.py`, `publicacao.py`; 15/12/2026)
+
+**O caso.** Levi, 15/12/2026, depois de aplicar a 1ª atualização pela intranet (153 usinas): "Ué, mas esse botão que eu
+apertei de aplicar a atualização do registro não foi? [...] tem que dar para subir direto no registro mestre hoje. E
+outra, todo dia ao entrar no Nexus de manhã, tem que ter rodado essa análise do intranet para eu analisar e ver se aprova
+ou não. Aí aparece só para mim, mas tem que ter diariamente". Duas faltas: o Aplicar gravava o Registro mestre e a cópia
+do banco (`cadastro_nexus`, a que as outras telas leem) seguia a de 08/12, esperando o "Publicar no banco" de outra tela;
+e a comparação com a intranet só rodava no clique.
+
+**A cópia do banco sai junto (`publicacao.py`).** Depois de todo Aplicar (CSV ou intranet), a tela dispara, por trás, a
+MESMA publicação do botão das Ligações: a conta saiu da rota para `telas_ligacoes.publicar_no_banco(srv, cfg, aceite)`,
+que os dois chamam. As quatro regras valem iguais, e o que só a pessoa decide continua dela: a publicação que perderia
+uma ligação do de-para, ou que trocaria uma chave de usina (o aceite), NÃO sai sozinha. O resultado fica em
+`cadastro_publicacao.json` (pasta de dados): a tela da atualização diz "Publicado no banco em ..." (relê sozinha enquanto
+publica) ou "A cópia do banco não foi publicada" com o porquê e o atalho das Ligações, e o administrador recebe o aviso
+no sino por até 7 dias, até uma publicação sair (a do botão também limpa). A que ficou "andando" há mais de 10 min é a
+que o reinício do Nexus cortou, e avisa. Só onde há o `GRIDCO_SQL_TOKEN` (o servidor); não lê as bases sozinha;
+`NEXUS_CADASTRO_PUBLICAR_AO_APLICAR=0` desliga.
+
+**A análise de toda manhã (`intranet_diaria.py`).**
+- O laço (`ligar`, chamado pelo `servir.py`) acorda de 10 em 10 min e, das **06:00 de Brasília** em diante, roda UMA vez
+  por dia a mesma conta do "Ver o que muda" (`intranet.ler` + `importar_csv.proposta`). O "já rodou hoje" mora em
+  `intranet_diaria.json` (o Nexus reinicia a cada deploy). A leitura que falha tenta de novo a cada volta, até 6; só então
+  o administrador é avisado de que a análise não rodou.
+- Guarda o resumo em claro (só contagens e nomes de coluna) e, ao lado, a prévia inteira **cifrada** com a chave do
+  cadastro (`intranet_diaria_previa.txt`; ela leva CNPJ, coordenada e ficha de pessoa). O sino lê só o resumo.
+- **Só para o administrador:** o item do sino (`casca._sino_admin`) diz quantas usinas mudam, as colunas e a hora, e abre
+  `/t/base/registro-mestre/atualizar/hoje`, a prévia guardada (sem ler a intranet de novo). Sem nada a aprovar, não há
+  aviso. A prévia guardada não abre se alguma ficha dela foi salva depois da análise (a tela manda comparar de novo).
+- **Aprovar** é o Aplicar de sempre. **Não aprovar** (o botão da prévia; e a coluna que fica DESMARCADA num Aplicar da
+  intranet) guarda cada diferença em `intranet_recusadas.json`, por usina (ou pessoa) e coluna, com a marca (HMAC com a
+  chave do cadastro) do valor da intranet: o valor não fica escrito. A diferença recusada deixa de ser proposta e de
+  avisar ENQUANTO a intranet não mudar aquele valor (`proposta(..., recusa=...)`; aparece em "Fica como está" como "Não
+  aprovada por você"), e não cria valor de lista nem equipe. "Voltar a propor" esquece as recusas. O caso que pediu a
+  regra: a intranet tem a Potência real da UFV-046 (Linhares 1 da Thopen) com o valor da Linhares 1 da Axis; sem a
+  memória, o sino acenderia toda manhã pela mesma linha.
+- **Usina nova na intranet** não é criada pela atualização, mas avisa uma vez: conta no sino até a prévia ser vista
+  (aplicada, não aprovada, ou aberta quando não há mais nada a decidir) e só volta quando aparecer outra.
+- `NEXUS_INTRANET_DIARIA=0` desliga; sem a credencial ou o `ids.json` (`intranet.falta`) o laço não liga. A prévia do CSV
+  não tem o Não aprovar (o arquivo não roda todo dia).
+
+**Como provar.** `tests/test_cadastro_intranet_diaria_15_12.py` (17: o Aplicar publica e o banco recebe o valor aplicado;
+a publicação barrada não sai, a tela e o sino dizem e o botão limpa; sem token ou com a chave desligada nada sai; a
+publicação cortada pelo reinício; uma vez por dia das 06:00; resumo em claro e prévia cifrada, sem valor sensível no
+disco; o aviso só do administrador, a prévia pronta e o Aplicar; o Não aprovar até a intranet mudar o valor; a coluna
+desmarcada; a usina nova avisa uma vez; a leitura que falha; a ficha que mudou depois; a recusa sem rastro em lista e
+equipe; a ficha nova recusada que uma usina ainda aponta; o CSV sem o Não aprovar; o laço só no `servir.py`; a
+falha inesperada só com o tipo na tela). Com o pacote real de 23/11 numa CÓPIA do cadastro do PC e o
+banco de mentira (15/12): análise 0,4 s sem a rede, prévia cifrada de 215 KB, 0 de 517 valores sensíveis no disco, a
+guardada igual à calculada na hora, abrir "Ver e aprovar" 0,04 s; aplicar 31 de 32 colunas (258 usinas, 47 s), 1
+publicação enviada, a coluna de fora como não aprovada; no dia seguinte 0 a mudar e nenhum aviso. **O que só o servidor
+prova:** a análise das 06:00 com o Graph de verdade e a publicação com as regras contra o banco real.
 
 ## Estrutura de O&M de 10/2026: regiões de campo (`esquema.REGIOES_CAMPO`, `estrutura_campo.py`)
 
@@ -1510,7 +1566,8 @@ esboço versionado ou em log: os testes montam uma planilha inventada com o mesm
   `de_para`, `atualizacao`. ID inteiro na 1ª coluna; referência vira `<campo>_id` (inteiro). Publicar:
   `python ferramentas/publicar_cadastro.py` (`--ensaio` monta e grava só o xlsx local; `--bases-guardadas` usa a última
   leitura das bases da tela Ligações, como o botão "Publicar no banco" da tela, sem ler de novo). Precisa de
-  `GRIDCO_SQL_TOKEN` no `.env`.
+  `GRIDCO_SQL_TOKEN` no `.env`. Desde 15/12/2026 o Aplicar da atualização do Registro mestre também publica, por trás e
+  pelas mesmas regras (`publicacao.py`; a conta do botão mora em `telas_ligacoes.publicar_no_banco`).
 - **`regioes_campo`** (10/2026): `regiao_campo_id`, nome, base, `supervisor_campo_id` e `coordenador_campo_id` (pessoa
   só por ID: o nome fica no `sensivel_cifrado` da ficha dela), `supervisor_campo_vaga`/`coordenador_campo_vaga`
   (sim/não, para não deduzir a vaga do ID vazio) e `ordem`. Coluna nova de aba que já existia vai no FIM, depois do

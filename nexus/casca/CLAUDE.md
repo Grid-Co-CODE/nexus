@@ -1401,6 +1401,11 @@ que é uma tela dentro de uma tela!".
      número do sino (`n_adm_sino` entra no `n_cx`). Só com `session["admin"]` (nem o cliente, nem o Modo cliente). Sem
      conta nova: lê a cópia curta que a Minha equipe guarda a cada abertura da semana que vale
      (`torres/campo/minha_equipe_tela.sem_usina_da_semana`, do dia; sai sozinho quando zera).
+     Desde 15/12/2026 o mesmo aviso leva mais dois itens, cada um com o seu ícone e a palavra do botão (`icone`, `acao`): a
+     análise diária da intranet com o que aprovar (`cadastro/intranet_diaria.aviso`, abre a prévia pronta; Levi: "todo dia
+     ao entrar no Nexus de manhã, tem que ter rodado essa análise [...] Aí aparece só para mim") e a cópia do cadastro que
+     não foi publicada no banco depois de um Aplicar (`cadastro/publicacao.aviso`). Os dois leem um arquivo pequeno da
+     pasta de dados, sem conta nem rede; regras em `nexus/cadastro/CLAUDE.md`.
      O número é a soma; aparece quando uma das partes existe (o administrador pela senha só com pedido, menção ou usina
      nova). O "Marcar como lida" do Fora segue pelo mesmo script (`data-lidas` só quando há a parte do Fora);
   2. o **botão do OS Creator, só com as OS** ("A do OS Creator tem que ser focada apenas em OS mesmo"): os avisos das OS

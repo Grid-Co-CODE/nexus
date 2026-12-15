@@ -949,23 +949,39 @@ def _sino_admin() -> dict | None:
     equipe"). O número é o que o recorte da semana do PCM já conta (o mesmo para todo responsável: é a semana inteira),
     guardado pela Minha equipe numa cópia curta a cada abertura na semana que vale e lido aqui sem conta nenhuma
     (`minha_equipe_tela.sem_usina_da_semana`; vale no dia em que foi contado). Sai sozinho quando a contagem zera. Nem o
-    cliente nem o administrador no Modo cliente o veem."""
+    cliente nem o administrador no Modo cliente o veem. Desde 15/12/2026 leva também a análise diária da intranet com o
+    que aprovar (`cadastro/intranet_diaria.aviso`) e a cópia do cadastro que não foi publicada no banco
+    (`cadastro/publicacao.aviso`); cada item diz o ícone e a palavra do botão."""
     if (not session.get("logado") or not session.get("admin") or session.get("via") == "cliente"
             or setor_telas.em_modo_cliente()):
         return None
+    itens = []
     try:
         from ..torres.campo import minha_equipe_tela as MET
         c = MET.sem_usina_da_semana()
-        if not c:
-            return None
-        n = c["n"]
-        return {"n": 1, "itens": [{
-            "link": "/t/base/ligacoes", "titulo": f"{n} {'tarefa' if n == 1 else 'tarefas'} da semana sem usina do cadastro",
-            "detalhe": " · ".join(x for x in (c["semana"], f"contadas às {c['hora']} na Minha equipe" if c["hora"] else "",
-                                               "ligue em Base → Ligações") if x)}]}
+        if c:
+            n = c["n"]
+            itens.append({
+                "link": "/t/base/ligacoes", "icone": "link-break", "acao": "Abrir Ligações",
+                "titulo": f"{n} {'tarefa' if n == 1 else 'tarefas'} da semana sem usina do cadastro",
+                "detalhe": " · ".join(x for x in (c["semana"], f"contadas às {c['hora']} na Minha equipe" if c["hora"] else "",
+                                                   "ligue em Base → Ligações") if x)})
     except Exception:            # noqa: BLE001 — o aviso nunca derruba uma página
         current_app.logger.exception("aviso do administrador: as tarefas sem usina do cadastro")
-        return None
+    # a análise diária da intranet com o que aprovar, e a cópia do banco que não saiu depois de um Aplicar (15/12/2026,
+    # Levi: "todo dia ao entrar no Nexus de manhã, tem que ter rodado essa análise do intranet para eu analisar e ver se
+    # aprova ou não. Aí aparece só para mim"): cada um lê um arquivo pequeno da pasta de dados, sem conta nem rede
+    try:
+        from ..cadastro import intranet_diaria, publicacao
+        a = intranet_diaria.aviso(current_app.config)
+        if a:
+            itens.append({**a, "icone": "arrows-clockwise", "acao": "Ver e aprovar"})
+        b = publicacao.aviso(current_app.config)
+        if b:
+            itens.append({**b, "icone": "database", "acao": "Abrir Ligações"})
+    except Exception:            # noqa: BLE001 — o aviso nunca derruba uma página
+        current_app.logger.exception("aviso do administrador: a intranet e a cópia do banco")
+    return {"n": len(itens), "itens": itens} if itens else None
 
 
 def _contestacoes_do_sino() -> list | None:

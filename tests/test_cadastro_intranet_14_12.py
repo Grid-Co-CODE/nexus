@@ -291,7 +291,9 @@ def test_o_que_falta_e_o_ids_json(monkeypatch):
 @pytest.fixture
 def app_i(tmp_path):
     app = create_app({"NEXUS_SECRET_KEY": "chave-de-teste", "NEXUS_SENHA_ADMIN": SENHA_TESTE,
-                      "NEXUS_CHAVE_CADASTRO": gerar_chave(), "NEXUS_ARMAZEM_LOCAL": str(tmp_path / "cadastro.json")})
+                      "NEXUS_CHAVE_CADASTRO": gerar_chave(), "NEXUS_ARMAZEM_LOCAL": str(tmp_path / "cadastro.json"),
+                      # o Aplicar da intranet guarda o que ficou de fora e as usinas novas vistas (intranet_diaria, 15/12/2026)
+                      "NEXUS_DADOS": str(tmp_path / "dados")})
     app.config["TESTING"] = True
     app.config["SESSION_COOKIE_SECURE"] = False
     app.config.update({k: v for k, v in CFG.items() if k != "TESTING"})

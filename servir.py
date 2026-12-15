@@ -93,6 +93,10 @@ if __name__ == "__main__":
     # o e-mail semanal das pendências da Segurança, que o App de Campo manda (24/10/2026; ligado desde 30/10, NEXUS_HSEQ_EMAIL_AUTO=0 desliga)
     from nexus.hseq import email_semanal
     email_semanal.ligar(app)
+    # a análise diária da intranet (15/12/2026): das 06:00 em diante, uma vez por dia, a prévia da atualização do Registro
+    # mestre fica pronta para o administrador aprovar ou não (NEXUS_INTRANET_DIARIA=0 desliga)
+    from nexus.cadastro import intranet_diaria
+    intranet_diaria.ligar(app)
     # os e-mails que o próprio Nexus manda (25/11/2026): a fila, a agenda dos e-mails criados pela tela e o registro;
     # roda em toda máquina servida, mas só envia onde a chave NEXUS_EMAIL_ENVIAR é 1 (o servidor)
     from nexus.emails import fila as emails_fila
