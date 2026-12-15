@@ -151,6 +151,19 @@ def _conferir_cronograma(valor: str) -> str:
     return f"a chave tem {len(valor)} caracteres"
 
 
+def _conferir_nomes_equipe(valor: str) -> str:
+    """A chave dos nomes da equipe (15/12/2026, `nexus/dados/nomes_equipe.py`): 32 bytes em base64, a mesma que vai para
+    quem lê o livro `nexus_nomes_equipe` por fora. Não há contra o que conferir: com a chave nova, a carga da hora seguinte
+    recifra o livro inteiro com ela (a cifra muda, então o livro regrava)."""
+    try:
+        if len(_b64d(valor)) != 32:
+            raise ValueError
+    except Exception:            # noqa: BLE001 — base64 quebrado, tamanho errado: a mensagem não repete o valor
+        raise Recusada("A chave dos nomes da equipe precisa de 32 bytes em base64 (gere uma com "
+                       "nexus.cadastro.cifra.gerar_chave()): nada foi gravado.") from None
+    return "a chave tem 32 bytes; o livro dos nomes da equipe é recifrado com ela na próxima carga de hora em hora"
+
+
 def _conferir_relatos_chave(valor: str) -> str:
     """A chave dos relatos do App de Campo (21/11/2026, `nexus/casca/relatos_app.py`): a mesma do App Setting do servidor
     do App. Quem a tem lê os relatos dos técnicos e responde em nome da Grid, então ela é longa."""
@@ -372,6 +385,17 @@ CHAVES = {
         "arquivo": "",
         "dica": "uma chave longa (32 caracteres ou mais), a mesma que vai para quem lê o cronograma",
         "conferir": _conferir_cronograma,
+    },
+    # os nomes da equipe para quem lê o banco sem a chave do cadastro (15/12/2026, nexus/dados/nomes_equipe.py): a
+    # ferramenta de acompanhamento do PCM lê o livro nexus_nomes_equipe com esta chave, que só abre o nome
+    "NEXUS_CHAVE_NOMES_EQUIPE": {
+        "nome": "Nomes da equipe (a chave que só abre o nome)",
+        "para": "cifrar o nome operacional de cada pessoa no livro nexus_nomes_equipe: quem lê o banco por fora, com esta "
+                "chave, liga o pessoa_id dos fatos ao nome sem a chave geral do cadastro (CPF, telefone e endereço seguem "
+                "fechados)",
+        "arquivo": "",
+        "dica": "32 bytes em base64, a mesma que vai para quem lê o livro",
+        "conferir": _conferir_nomes_equipe,
     },
     # os relatos do App de Campo nas Sugestões do Início (21/11/2026, nexus/casca/relatos_app.py): o Nexus lê e responde
     # pelo servidor do App, com esta chave no cabeçalho X-Nexus-Chave (a mesma do App Setting de lá)

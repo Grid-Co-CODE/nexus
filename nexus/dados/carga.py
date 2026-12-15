@@ -1157,6 +1157,15 @@ def ligar(app):
                 except Exception as e:      # noqa: BLE001
                     _LACO["almoxarifado"] = {"erro": f"{type(e).__name__}: {e}"[:300]}
                     log.exception("almoxarifado")
+                # os nomes da equipe com a chave própria (15/12/2026, `nomes_equipe.py`): só grava quando um nome muda,
+                # e a falha deles não segura nada
+                try:
+                    from . import nomes_equipe
+                    _LACO["nomes_equipe"] = nomes_equipe.gerar(app.config)
+                    log.info("nomes da equipe: %s", _LACO["nomes_equipe"])
+                except Exception as e:      # noqa: BLE001
+                    _LACO["nomes_equipe"] = {"erro": f"{type(e).__name__}: {e}"[:300]}
+                    log.exception("nomes da equipe")
                 # as OS da FAMA têm a volta delas, de 10 em 10 min (`ligar_fama`, 12/11/2026)
                 # a conferência das ligações (12/11/2026): uma vez por dia, por último, sobre o que ficou gravado
                 _volta_conferencia(app)

@@ -2257,6 +2257,16 @@ LIVROS = (
           "registrado em 14/12/2026 antes da 1ª gravação (regra 10). A linha espera no jornal cifrado do disco "
           "(acessos/fila_senhas_vistas.jsonl) até o lote; o reinício do servidor não a perde",
           so_cresce=True),
+    # 15/12/2026 (Levi: "Resolva o passo 2 e 3 para ele"): a ferramenta de acompanhamento do PCM, que só lê o banco, pediu
+    # "uma visão restrita somente com os identificadores e nomes operacionais necessários, sem precisar utilizar a chave
+    # geral". O nome vai com uma chave só dele; CPF, telefone e endereço seguem no cadastro, com a chave do cadastro
+    Livro("nexus_nomes_equipe", ("dim_pessoa_nome",),
+          "de hora em hora, pela carga, e só grava quando um nome entra, sai ou muda",
+          "nexus/dados/nomes_equipe.py (a carga de hora em hora, depois do almoxarifado)", False,
+          "registrado em 15/12/2026 antes da 1ª gravação (regra 10). 1 linha = 1 pessoa não excluída do cadastro; em "
+          "claro só o pessoa_id (o dos fatos); o nome operacional (o Nome padrão do cadastro) cifrado com a "
+          "NEXUS_CHAVE_NOMES_EQUIPE, preso à linha e com o nonce estável (o mesmo nome não gera versão nova na API). "
+          "Não é so_cresce: a pessoa excluída sai"),
     Livro("nexus_sugestoes", ("fato_sugestao", "fato_status_sugestao", "fato_resposta_sugestao"),
           "a cada sugestão mandada, a cada mudança de status e a cada resposta (Início > Sugestões)",
           "nexus/casca/sugestoes.py, pela aba Início > Sugestões", True,

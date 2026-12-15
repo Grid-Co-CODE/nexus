@@ -968,7 +968,10 @@ gravar) e VENCE a do .env; "Apagar" volta à do .env. A tela nunca mostra o valo
   é o celular registrar) e, desde 12/11, a `NEXUS_ESRI_CHAVE` (o satélite do Mapa de equipe, a chave de API da Esri:
   só a forma, 40 a 600 caracteres de letra, número, ponto, hífen e sublinhado; ela VAI ao navegador, por isso é restrita
   por referenciador a app.gridco.com.br no painel da Esri; sem ela, o botão Satélite diz o que falta; ver
-  `nexus/torres/campo/CLAUDE.md`, "O mapa de verdade"). A tela não edita o .env: nome fora da lista é recusado.
+  `nexus/torres/campo/CLAUDE.md`, "O mapa de verdade") e, desde 15/12, a `NEXUS_CHAVE_NOMES_EQUIPE` (a que só abre o
+  nome de cada pessoa no livro `nexus_nomes_equipe`, para quem lê o banco por fora sem a chave do cadastro: 32 bytes em
+  base64; trocada, a carga da hora seguinte recifra o livro; `nexus/dados/CLAUDE.md`, "Os nomes da equipe com chave
+  própria"). A tela não edita o .env: nome fora da lista é recusado.
 - **Quem lê usa `chaves.valor(nome)`** (a da tela e, sem ela, a do .env), nunca `config.get` direto: as Contestações
   (`nexus/contratos/contestacoes.py`) e os Acessos dos clientes (`nexus/contratos/acessos_clientes.py`) leem assim.
 - **NEXUS_SECRET_KEY trocada:** a gravada não abre; vale a do .env (ou nenhuma), e a tela diz "não abre, cole de novo".

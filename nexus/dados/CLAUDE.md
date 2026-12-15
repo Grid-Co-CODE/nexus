@@ -535,6 +535,25 @@ ferramenta, à mão, com a lista de termos FORA do repositório (a lista é o da
   `test_nenhum_texto_reservado_voltou_para_o_arquivo_versionado` (em `tests/test_zeladoria_reservados_19_11.py`) lê o
   livro e acusa o texto reservado que voltou para o clone, só pela ficha.
 
+## Os nomes da equipe com chave própria (15/12/2026; `nomes_equipe.py`)
+
+**Para quê.** Quem lê o banco por fora (o caso: uma pessoa da Grid montando a ferramenta de acompanhamento do PCM, que só
+lê, de hora em hora) precisa do nome ao lado do `pessoa_id` dos fatos, e pediu "uma visão restrita somente com os
+identificadores e nomes operacionais necessários, sem precisar utilizar a chave geral". A chave do cadastro abriria CPF,
+telefone e endereço. Levi: "Resolva o passo 2 e 3 para ele".
+
+**Como.** O livro `nexus_nomes_equipe · dim_pessoa_nome`: 1 linha por pessoa não excluída do cadastro, em claro só o
+`pessoa_id`, e o nome operacional (o Nome padrão do cadastro: primeiro e último nome) cifrado com a
+`NEXUS_CHAVE_NOMES_EQUIPE` (tela Base → Chaves das fontes, aba Nexus; ou o `.env`). A cifra é AES-256-GCM numa chave
+HKDF-SHA256 da chave dos nomes (info `nexus-nomes-equipe/cifra/v1`), presa à linha pelo dado associado
+`nomes_equipe/<pessoa_id>`, com o nonce estável (o mesmo nome na mesma linha dá a mesma cifra: o livro só muda quando um
+nome muda, e a API não ganha uma versão por hora). A carga de hora em hora monta pelo cadastro do banco, decifrado só na
+memória, e não grava sem as duas chaves, com o cadastro vazio, com nenhum nome aberto nem quando nada mudou.
+- Quem recebe a chave dos nomes abre o nome e nada mais; a do cadastro não abre o livro. Trocar a chave na tela recifra
+  o livro inteiro na hora seguinte (quem lê precisa da nova).
+- Cargo, equipe e status já saem em claro no `cadastro_nexus · pessoas`; o livro não repete.
+- Prova: `tests/test_dados_nomes_equipe_15_12.py` (banco de mentira).
+
 ## As regras (valem para todo dado novo)
 
 1. **Grão e tipo escritos antes de tudo** ("1 linha = …"; transação, foto periódica, foto acumulada ou sem medida).
