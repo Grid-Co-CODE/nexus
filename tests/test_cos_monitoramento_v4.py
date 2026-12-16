@@ -292,6 +292,17 @@ def test_os_cartoes_ficam_no_lugar_da_grade_na_rolagem():
         assert "grid-column:1/-1" in css.split(sel, 1)[1].split("}", 1)[0]
 
 
+def test_o_verde_da_volta_aparece_mesmo_com_usina_parada_na_grade():
+    """No ar, a troca de 30 s repintava o fundo de vermelho logo depois de anunciar a volta, sempre que outra usina da
+    grade estava parada: o verde nunca aparecia (o dono, 16/12/2026: "teve uma ocorrência normalizada e o fundo não ficou
+    verde"). O verde fica 8 s, o tempo do aviso; o caso mais grave da troca é anunciado por último."""
+    js = (STATIC / "cos" / "monitoramento-v4.js").read_text(encoding="utf-8")
+    troca = js.split('document.addEventListener("cos-mon:depois-da-troca"', 1)[1].split("\n  });", 1)[0]
+    assert 'if (temVermelho()) { pintarFundo("red"); }' not in troca
+    assert "if (!mud.length && !fundoTimer)" in troca and "PESO_DA_COR" in troca and ".forEach(anunciar)" in troca
+    assert 'c === "grn" ? 8000 : 4000' in js and "PESO_DA_COR = { grn: 0, amb: 1, red: 2 }" in js
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="sem node nesta máquina")
 def test_os_scripts_da_aba_abrem_no_node():
     for nome in ("monitoramento-v4.js", "monitoramento.js", "inversores.js"):
