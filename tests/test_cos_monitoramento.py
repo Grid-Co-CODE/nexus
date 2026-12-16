@@ -303,7 +303,7 @@ def test_o_nexus_pede_gzip_ao_andamento_e_abre_o_que_vem(monkeypatch):
     def abrir(req, timeout=None):
         vistos.append(req.get_header("Accept-encoding"))
         return respostas.pop(0)
-    monkeypatch.setattr(AND.urllib.request, "urlopen", abrir)
+    monkeypatch.setattr(AND, "_abrir", abrir)       # 16/12/2026: o urlopen com a conexão reaproveitada
     f = AND.Fonte(url="http://andamento.exemplo:3002", chave="x", clientes=[])
     assert AND._pedir(f, "/api/nexus/geracao/scada") == dados
     assert AND._pedir(f, "/api/nexus/geracao/scada") == dados

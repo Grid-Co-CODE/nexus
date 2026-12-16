@@ -34,6 +34,7 @@ import gzip
 import hashlib
 import hmac
 import http.client
+import io
 import json
 import re
 import threading
@@ -45,6 +46,10 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+
+import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 from ..config import ler_ambiente
 
@@ -183,6 +188,65 @@ def _corpo(r) -> bytes:
     return corpo
 
 
+# A CONEXÃO REAPROVEITADA (16/12/2026; o dono, com o Monitoramento em "o Andamento não respondeu (URLError)" o dia todo:
+# "isso começou ficar constante e ta atrasando as leituras"). Medido na produção: as conexões novas que saem do servidor do
+# Nexus perdiam a resposta do aperto de mão em ~50% das vezes (outras máquinas da mesma rede, nenhuma), e o urlopen abre
+# uma conexão a cada leitura. Aqui a conexão fica aberta entre as leituras (keep-alive, o Caddy de lá a segura 5 min), e a
+# que não abre tenta de novo antes de virar falha. Só no `_pedir`, o caminho de toda leitura de tela; o print e o nome de
+# campo seguem no urlopen.
+CONECTAR_S = 4
+_sessao: requests.Session | None = None
+_sessao_trava = threading.Lock()
+
+
+def _sessao_http() -> requests.Session:
+    global _sessao
+    with _sessao_trava:
+        if _sessao is None:
+            s = requests.Session()
+            # connect: o aperto de mão que não volta, de novo (2x); read: a conexão guardada que o outro lado já fechou
+            tentativas = Retry(total=3, connect=2, read=1, status=0, other=0, redirect=0,
+                               allowed_methods=frozenset({"GET"}), backoff_factor=0.3, raise_on_status=False)
+            adaptador = HTTPAdapter(pool_connections=4, pool_maxsize=8, max_retries=tentativas)
+            s.mount("http://", adaptador)
+            s.mount("https://", adaptador)
+            _sessao = s
+        return _sessao
+
+
+class _Resposta(io.BytesIO):
+    """A resposta no formato que o `_pedir` lê do urlopen. O corpo já vem descomprimido (o requests desfaz o gzip), por
+    isso sem cabeçalho: o `_corpo` não descomprime de novo."""
+
+    def __init__(self, corpo: bytes, status: int):
+        super().__init__(corpo)
+        self.status = status
+        self.headers: dict = {}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.close()
+        return False
+
+
+def _abrir(req: urllib.request.Request, timeout: float):
+    """O urlopen do `_pedir`, com a conexão reaproveitada. Fala como ele: HTTPError na resposta 4xx/5xx, URLError quando
+    não conecta (ou cai no meio), TimeoutError quando a resposta não vem no prazo."""
+    try:
+        r = _sessao_http().get(req.full_url, headers=dict(req.header_items()), timeout=(CONECTAR_S, timeout))
+    except requests.exceptions.ConnectTimeout as ex:
+        raise urllib.error.URLError(ex) from None
+    except requests.exceptions.Timeout:
+        raise TimeoutError("a resposta não veio no prazo") from None
+    except requests.exceptions.RequestException as ex:
+        raise urllib.error.URLError(ex) from None
+    if r.status_code >= 400:
+        raise urllib.error.HTTPError(req.full_url, r.status_code, r.reason or "", r.headers, io.BytesIO(r.content))
+    return _Resposta(r.content, r.status_code)
+
+
 def _pedir(f: Fonte, caminho: str, timeout: float = TIMEOUT_S):
     """GET com a chave no cabeçalho. O erro diz o que aconteceu em palavras, nunca a chave. O `timeout` maior é só da
     primeira carga das Normalizações (nexus/cos/normalizacoes.py: 360 itens levam ~2,4 s lá)."""
@@ -191,7 +255,7 @@ def _pedir(f: Fonte, caminho: str, timeout: float = TIMEOUT_S):
     req = urllib.request.Request(f.url + caminho, headers={"X-Nexus-Chave": f.chave, "User-Agent": "Nexus-GridCo/1 (cos)",
                                                            "Accept-Encoding": "gzip"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 — endereço do .env
+        with _abrir(req, timeout=timeout) as r:
             return json.loads(_corpo(r).decode("utf-8"))
     except urllib.error.HTTPError as ex:
         motivo = {

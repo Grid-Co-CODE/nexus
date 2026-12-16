@@ -154,6 +154,6 @@ class _Resp:
     (_Resp(gzip.compress(b'{"versao": 1}')[:12], {"Content-Encoding": "gzip"}), "EOFError"),
 ])
 def test_a_resposta_cortada_vira_fonteerro(monkeypatch, resp, nome):
-    monkeypatch.setattr(AND.urllib.request, "urlopen", lambda req, timeout=None: resp)
+    monkeypatch.setattr(AND, "_abrir", lambda req, timeout=None: resp)
     with pytest.raises(AND.FonteErro, match=nome):
         AND._pedir(AND.Fonte(url=URL, chave="k"), "/api/nexus/geracao")
