@@ -2,7 +2,6 @@
 de INV. Tracker, TRK [...] Transformador, aí chamam de trafo [...] E quando não entender, tá tudo bem também, pedir para a
 pessoa escrever ali." A IA recebe a lista; o Nexus põe a sigla por extenso antes de casar com o catálogo, e o equipamento
 que nem a usina conhece vira o pedido de escrever por extenso. O OpenRouter e o Fracttal são de mentira; nomes inventados."""
-import datetime as dt
 
 from test_oscreator_pedir_com_ia_15_11 import RESPOSTA, ia  # noqa: F401  (fixture)
 from test_oscreator_solic_engenharia import USINA, cli  # noqa: F401  (fixture)
@@ -29,7 +28,7 @@ def test_o_pedido_leva_a_ia_as_siglas_que_achou():
     assert SIG.achadas("inspeção no inversor 1.1") == []
     assert IA.mensagem("olhar o INV 2.1") == ("olhar o INV 2.1\n\n(Siglas do campo neste pedido: INV = inversor.)")
     assert IA.mensagem("inspeção no inversor 1.1") == "inspeção no inversor 1.1"          # sem sigla, o pedido puro
-    sistema = IA.instrucoes("pcm", [], {"Cliente X": [USINA]}, dt.date(2026, 12, 16))
+    sistema = IA.instrucoes("pcm", [], {"Cliente X": [USINA]})
     assert "ETM: estação meteorológica" in sistema and "trafo: transformador" in sistema and "TRK: tracker" in sistema
     assert "escrever por extenso" in sistema                     # a regra do que a IA não entende: perguntar, não chutar
 

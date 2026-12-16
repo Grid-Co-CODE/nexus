@@ -32,6 +32,7 @@ def _chave() -> str:
 # No Nexus, a ponte diz em cada pedido se o Pedir com IA está liberado para quem pede (de todos desde 02/12/2026; a
 # NEXUS_PEDIR_COM_IA=0 volta a deixar só o administrador). O OS Creator sozinho (sem a ponte) não tem a marca: liberado.
 IA_LIBERADA = "os_web.ia_liberada"
+IA_QUEM = "os_web.ia_quem"       # quem pede (o usuário do Nexus), para o registro do gasto do mês
 EM_TESTE = "O Pedir com IA está em teste: por enquanto só os administradores do Nexus o usam."
 
 
@@ -44,6 +45,24 @@ def _equipe(setor: str) -> list:
         return reg.equipe(rotas.responsaveis_fracttal(), setor)[0]
     except Exception:  # noqa: BLE001  (catálogo fora: a pergunta "Quem é o responsável?" fica, e a pessoa escolhe na tela)
         return []
+
+
+def _cabe_no_teto() -> bool:
+    """O gasto do mês da Nexus IA ainda cabe no teto (o gancho da ponte). Sem o gancho (o OS Creator sozinho): cabe."""
+    try:
+        return bool(IA.LIBERADO()) if IA.LIBERADO else True
+    except Exception:            # noqa: BLE001 — sem o registro do mês, o pedido segue (o teto é do Nexus, não do clone)
+        return True
+
+
+def _registrar(res: dict, setor: str) -> None:
+    """O gasto do pedido no registro do mês da Nexus IA (o gancho da ponte). Falha aqui não tira a ficha da tela."""
+    if not IA.REGISTRAR or "custo_usd" not in res:
+        return
+    try:
+        IA.REGISTRAR(res, setor, str(request.environ.get(IA_QUEM) or ""))
+    except Exception:            # noqa: BLE001
+        pass
 
 
 def _liberada() -> bool:
@@ -103,6 +122,8 @@ def preencher():
     chave = _chave()
     if not chave:
         return jsonify({"erro": IA.SEM_CHAVE, "sem_chave": True}), 503
+    if not _cabe_no_teto():
+        return jsonify({"erro": IA.SEM_TETO}), 503
     assets = api.load_assets_cached() or []
     clientes = trad.clientes(assets)
     usinas = {c: trad.usinas_de(assets, c) for c in clientes}
@@ -112,8 +133,9 @@ def preencher():
     opcoes_c1 = _opcoes_c1() if setor == "pcm" else []
     codigos = IA.codigos_das_usinas(assets)
     pops = POPS.blocos() if IA.setor_de(setor)["subtarefas"] else []                # os POPs, só onde há subtarefas
-    res = IA.chamar(chave, IA.instrucoes(setor, temas, usinas, agora, [o["txt"] for o in opcoes_c1], codigos, pops=pops),
-                    IA.mensagem(texto, anterior))
+    res = IA.chamar(chave, IA.instrucoes(setor, temas, usinas, [o["txt"] for o in opcoes_c1], codigos, pops=pops),
+                    IA.mensagem(texto, anterior, agora))
+    _registrar(res, setor)
     if res.get("erro"):
         return jsonify({"erro": res["erro"]}), 502
     lido = IA.ler_json(res["texto"])
@@ -131,7 +153,7 @@ def preencher():
     if setor == "pcm":
         _com_c1(f, opcoes_c1, pista=str(lido.get("classif1") or ""))
     f["anterior"] = IA.resumo(f)
-    # o que respondeu, em quanto tempo e quantos tokens: a medida para a ordem dos modelos e para o raciocínio
+    # o que respondeu, em quanto tempo e quantos tokens (os lidos do cache também): a medida do esforço do raciocínio
     f["ia_info"] = {"modelo": res.get("modelo") or "", "segundos": res.get("segundos"), "tokens": res.get("tokens") or {}}
     return jsonify(f)
 

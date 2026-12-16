@@ -6,9 +6,11 @@ subtarefas (as do tema, ou as da base, mais as que o pedido pede). A Performance
 delas tem, sem tema nem subtarefas (Levi, 15/11/2026: "se não tem a opção acho que ele não deveria inventar"), e a pessoa
 escolhe o responsável. A data programada é sempre daqui a 6 dias ("a data programada sempre vai ser para 6 dias").
 
-A IA são os modelos grátis do OpenRouter, na chave 4 da aba IA (Base › Chaves das fontes), a do OS Creator: fora do
-rodízio da Nexus IA, uma não gasta a cota da outra. O grátis dá 50 pedidos por dia na conta. São três, em ordem, e o
-OpenRouter passa ao seguinte quando um cai (`MODELOS`).
+A IA é o Claude Sonnet 5.5, pela chave da Anthropic do Nexus (Base › Chaves das fontes › IA, a mesma da Nexus IA), desde
+16/12/2026 (Levi: "não quero que use a chave do Open Router [...] Use a chave do Claude. De preferência no Sonnet, responde
+o mais rápido possível"). Até então eram os modelos grátis do OpenRouter, na chave 4. É paga pelo uso: cada pedido entra
+no registro do mês da Nexus IA e conta no MESMO teto (`NEXUS_IA_TETO_USD`); passou do teto, a tela diz e a pessoa usa
+Fazer manualmente.
 
 A IA só PROPÕE. Quem decide é o catálogo: o cliente, a usina e o ativo valem só se existirem nele (o nome mais parecido,
 com os números iguais: "inversor 2.1" não vira o 2.3), o tema só se for da lista e do tipo do ativo, a subtarefa só com um
@@ -24,24 +26,25 @@ import time
 import unicodedata
 from collections import Counter
 
-import requests
-
 from ativos_central import usina_curta
 
 from . import solic_pops as POPS
 from . import solic_siglas as SIG
 
-CHAVE = None             # gancho da ponte: () -> a chave 4 do OpenRouter ("" sem ela); nexus.comando.ia.chave_os_creator
-URL = "https://openrouter.ai/api/v1/chat/completions"
-# Levi, 15/11/2026, na 2ª prova no ar: "demorando que só". A medida: o Nemotron 3 Ultra grátis só roda num provedor, que
-# estava de pé 13% da última meia hora (os números públicos do OpenRouter), e o pedido esperava até cair. O 1º é o Gemma
-# 4 31B (Google AI Studio, rápido); o OpenRouter passa sozinho ao seguinte quando um está fora (`models`), e o que não
-# responde em TEMPO_S vai para o fim da fila e o pedido sai de novo, uma vez (TENTATIVAS).
-MODELOS = ("google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-ultra-550b-a55b:free")
-MODELO = MODELOS[0]
-TEMPO_S = 40             # por tentativa
-TENTATIVAS = 2
-MAX_SAIDA = 2000         # só o JSON da ficha: sem raciocínio, ~300 a 600 tokens
+# os ganchos da ponte (no Nexus); sem eles (o OS Creator sozinho), não há chave e a tela diz
+CHAVE = None             # () -> a chave da Anthropic do Nexus ("" sem ela): nexus.comando.ia.chave(cfg, "anthropic")
+LIBERADO = None          # () -> o gasto do mês ainda cabe no teto da Nexus IA: nexus.comando.ia.pago_liberado
+REGISTRAR = None         # (resposta, setor, quem) -> o gasto do pedido no registro do mês: nexus.comando.ia.registrar
+MODELO = "claude-sonnet-5-5"
+NOMES = {"claude-sonnet-5-5": "Claude Sonnet 5.5", "claude-sonnet-5": "Claude Sonnet 5", "claude-opus-5-5": "Claude Opus 5.5",
+         "claude-haiku-5-5": "Claude Haiku 5.5"}         # o nome na tela (a reserva do servidor pode responder por outro)
+# Raciocínio adaptativo no esforço baixo: o modelo pensa só quando o pedido pede (a sigla estranha, o "ontem à tarde", o
+# tema contra o POP) e responde direto no resto. Levi: "responde o mais rápido possível [...] potencializar ao máximo a
+# rapidez e o raciocínio". O "medium" é o degrau seguinte se a ficha errar o que o raciocínio acertaria.
+ESFORCO = "low"
+PRECOS = (2.0, 10.0, 0.10, 2.50)  # US$ por milhão de tokens do Sonnet 5.5: entrada, saída, cache lido, cache gravado
+TEMPO_S = 30             # a espera de uma resposta (uma nova tentativa só na queda de conexão ou na API sobrecarregada)
+MAX_SAIDA = 8000         # o JSON da ficha (~300 a 600 tokens) mais o raciocínio, que conta na saída
 MAX_TEXTO = 1200         # o que a pessoa escreve, por mensagem
 MAX_EXTRAS = 5           # as subtarefas que a IA acrescenta às do tema
 MAX_TITULO = 80
@@ -61,8 +64,10 @@ SETORES = {
 # os tipos de subtarefa que a IA pode propor (os do editor; a "lista" precisa de opções e fica para a pessoa)
 TIPOS_SUB = {"texto": "Texto", "num": "Numérico", "simnao": "Sim / Não", "verif": "Verificação"}
 
-SEM_CHAVE = ("A chave 4 do OpenRouter, a do OS Creator, ainda não está no Nexus: um administrador a cola em "
+SEM_CHAVE = ("A chave da Anthropic (Claude) ainda não está no Nexus: um administrador a cola em "
              "Base › Chaves das fontes › IA.")
+SEM_TETO = ("O teto do mês da IA do Nexus foi atingido: o Pedir com IA volta no mês que vem (ou quando um administrador "
+            "aumentar o teto). Até lá, use Fazer manualmente.")
 
 
 def setor_de(setor) -> dict | None:
@@ -276,19 +281,19 @@ def temas_do_tipo(temas: list, tipo: str) -> list:
 
 
 # ── a IA ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-def instrucoes(setor: str, temas: list, usinas_por_cliente: dict, hoje: dt.date,
-               classif1: list | None = None, codigos: dict | None = None, pops: list | None = None) -> str:
-    """`hoje` pode ser a data ou a hora de agora (a do evento conta a partir dela: "hoje de manhã", "há duas horas")."""
+def instrucoes(setor: str, temas: list, usinas_por_cliente: dict, classif1: list | None = None,
+               codigos: dict | None = None, pops: list | None = None) -> str:
+    """As instruções do setor, iguais de um pedido para o outro (a hora de agora vai no pedido, em `mensagem`): é o que
+    deixa a Anthropic guardá-las no cache e responder mais rápido no pedido seguinte."""
     s = setor_de(setor) or SETORES["pcm"]
     # o responsável e a data do evento: só na tela que os tem (a Performance e a Engenharia). Levi, 15/11/2026: os campos
     # em aberto perguntados lá em cima, e "pedir para o Fulano fazer uma inspeção" já marca o Fulano. A IA devolve o nome
-    # como foi dito; quem acha a pessoa é a lista da equipe, que não vai à IA (nome de pessoa não sai para o OpenRouter)
+    # como foi dito; quem acha a pessoa é a lista da equipe, que não vai à IA (a lista de nomes não sai do Nexus)
     campo_resp = ', "responsavel": "", "evento": ""' if s["responsavel"] else ""
     regra_resp = ('\n- responsavel: o nome da pessoa que vai fazer a OS, como a pessoa disse, sem artigo (ex.: "peça para o '
                   'Fulano" → "Fulano"); vazio se não disse.\n- evento: quando o problema aconteceu, no formato AAAA-MM-DD '
                   'HH:MM, contando a partir de agora ("ontem às 15h", "hoje de manhã" = 08:00); vazio se a pessoa não '
                   'disse. Nunca no futuro.') if s["responsavel"] else ""
-    quando = hoje.strftime("%d/%m/%Y %H:%M") if isinstance(hoje, dt.datetime) else hoje.strftime("%d/%m/%Y")
     # o tema e as subtarefas só para a tela que os tem (o PCM): nas outras, nem a lista de temas vai à IA
     campo_tema = ', "tema": "", "subtarefas": [{"desc": "", "tipo": "texto"}]' if s["subtarefas"] else ""
     regra_tema = ("\n- tema: a chave de um tema da lista abaixo, só se ele servir para o pedido e para o tipo do ativo; "
@@ -315,7 +320,7 @@ def instrucoes(setor: str, temas: list, usinas_por_cliente: dict, hoje: dt.date,
     codigos = codigos or {}
     linhas_usinas = "\n".join("- %s: %s" % (c, "; ".join("%s (%s)" % (x, codigos[x]) if codigos.get(x) else x for x in u))
                               for c, u in sorted((usinas_por_cliente or {}).items()))
-    return f"""Você é o assistente do OS Creator da Grid Co., empresa de O&M de usinas solares. A pessoa vai abrir {s['cria']} e diz em poucas palavras o que precisa. Agora é {quando}.
+    return f"""Você é o assistente do OS Creator da Grid Co., empresa de O&M de usinas solares. A pessoa vai abrir {s['cria']} e diz em poucas palavras o que precisa. A data e a hora de agora vêm no começo do pedido.
 
 Responda SÓ com um objeto JSON, sem texto antes ou depois, neste formato:
 {{"cliente": "", "usina": "", "ativo": "", "tipo": "", "titulo": "", "descricao": ""{campo_tema}{campo_pop}{campo_resp}, "faltou": ""{campo_c1}}}
@@ -337,65 +342,71 @@ Clientes e usinas:
 {linhas_usinas or "- nenhum"}"""
 
 
-def mensagem(texto: str, anterior: dict | None = None) -> str:
-    """O pedido da pessoa; na resposta a uma pergunta, junto do que a ficha já tinha (cada mensagem é um pedido só). As
-    siglas do campo que ele usou vão no fim, por extenso: o modelo grátis lê a lista das instruções, mas a dica no próprio
-    pedido é o que ele não deixa passar (16/12/2026)."""
+def mensagem(texto: str, anterior: dict | None = None, agora: dt.datetime | None = None) -> str:
+    """O pedido da pessoa; na resposta a uma pergunta, junto do que a ficha já tinha (cada mensagem é um pedido só). A hora
+    de agora vem primeiro (a do evento conta a partir dela: "hoje de manhã", "há duas horas"). As siglas do campo que ele
+    usou vão no fim, por extenso: a lista está nas instruções, e a dica no próprio pedido é o reforço (16/12/2026)."""
     texto = str(texto or "").strip()[:MAX_TEXTO]
     siglas = SIG.achadas(texto)
     dica = ("\n\n(Siglas do campo neste pedido: %s.)" % "; ".join("%s = %s" % x for x in siglas)) if siglas else ""
+    cabeca = ("Agora é %s.\n\n" % agora.astimezone(BRT).strftime("%d/%m/%Y %H:%M")) if agora else ""
     if not anterior:
-        return texto + dica
-    return ("A ficha até aqui (JSON): %s\n\nO que a pessoa acrescentou agora: %s%s"
-            % (json.dumps(anterior, ensure_ascii=False)[:3000], texto, dica))
+        return cabeca + texto + dica
+    return ("%sA ficha até aqui (JSON): %s\n\nO que a pessoa acrescentou agora: %s%s"
+            % (cabeca, json.dumps(anterior, ensure_ascii=False)[:3000], texto, dica))
 
 
-def chamar(chave: str, sistema: str, usuario: str, post=requests.post) -> dict:
-    """{"texto", "modelo", "segundos", "tokens"} ou {"erro", "status"}. O 429 é a cota do grátis (50 por dia na conta, de
-    volta à meia-noite UTC).
+def custo(tokens: dict) -> float:
+    """O que o pedido custou, em dólar, pelos preços do Sonnet 5.5 (`PRECOS`)."""
+    e, sai, lido, gravado = PRECOS
+    return round(((tokens.get("entrada") or 0) * e + (tokens.get("saida") or 0) * sai + (tokens.get("cache") or 0) * lido
+                  + (tokens.get("cache_gravado") or 0) * gravado) / 1e6, 6)
 
-    SEM RACIOCÍNIO (`effort: "none"`; Levi, 15/11/2026: "fiz uma pesquisa simples aqui que demorou 26 segundos"). A medida no
-    ar: 14,6 s no preencher, 14,2 s deles na IA e 0,4 s no Nexus (o catálogo já está na memória). O pedido é ler e preencher
-    um JSON: o raciocínio é só espera. Antes ia `effort: "low"`, que LIGAVA o raciocínio até no Gemma 4 (que vem desligado);
-    nenhum dos três é de raciocínio obrigatório (`reasoning.mandatory: false` no /api/v1/models do OpenRouter), e o Nemotron 3
-    Ultra aceita "none" na lista dele. `tokens` (entrada, saída, raciocínio) é a medida do que cada resposta gastou."""
-    ordem = list(MODELOS)
-    corpo = {"max_tokens": MAX_SAIDA, "temperature": 0.2, "reasoning": {"effort": "none"},
-             "messages": [{"role": "system", "content": sistema}, {"role": "user", "content": usuario}]}
-    for _vez in range(TENTATIVAS):
-        corpo["model"], corpo["models"] = ordem[0], list(ordem)
-        t0 = time.monotonic()
-        try:
-            r = post(URL, json=corpo, timeout=(10, TEMPO_S),
-                     headers={"Authorization": "Bearer %s" % chave, "Content-Type": "application/json"})
-        except requests.Timeout:
-            ordem = ordem[1:] + ordem[:1]          # o 1º não respondeu a tempo: o seguinte vai na frente
-            continue
-        except requests.RequestException as ex:
-            return {"erro": "Sem conexão com o OpenRouter (%s)." % type(ex).__name__}
-        if r.status_code in (401, 403):
-            return {"erro": "O OpenRouter recusou a chave 4 (%d): confira a chave em Base › Chaves das fontes › IA."
-                            % r.status_code, "status": r.status_code}
-        if r.status_code in (402, 429):
-            return {"erro": "A cota grátis da IA acabou por hoje (50 pedidos por dia). Ela volta às 21h; até lá, use a Nova "
-                            "solicitação de sempre.", "status": r.status_code}
-        if r.status_code != 200:
-            return {"erro": "O OpenRouter respondeu %d. Tente de novo em instantes." % r.status_code, "status": r.status_code}
-        try:
-            j = r.json() or {}
-            esc = (j.get("choices") or [{}])[0]
-        except ValueError:
-            return {"erro": "O OpenRouter devolveu uma resposta que não deu para ler."}
-        texto = re.sub(r"<think>.*?</think>", "", str((esc.get("message") or {}).get("content") or ""), flags=re.S).strip()
-        if not texto:
-            return {"erro": "A IA não respondeu. Tente de novo."}
-        uso = j.get("usage") if isinstance(j.get("usage"), dict) else {}
-        tokens = {"entrada": uso.get("prompt_tokens"), "saida": uso.get("completion_tokens"),
-                  "raciocinio": (uso.get("completion_tokens_details") or {}).get("reasoning_tokens")}
-        return {"texto": texto, "modelo": str(j.get("model") or ordem[0]), "segundos": round(time.monotonic() - t0, 1),
-                "tokens": tokens}
-    return {"erro": "A IA não respondeu em %d s: os modelos grátis estão lentos agora. Tente de novo em instantes ou use "
-                    "Fazer manualmente." % (TEMPO_S * TENTATIVAS)}
+
+def chamar(chave: str, sistema: str, usuario: str, cliente=None) -> dict:
+    """{"texto", "modelo", "segundos", "tokens", "custo_usd"} ou {"erro", ...}, pelo SDK da Anthropic.
+
+    - O Sonnet 5.5 com o raciocínio adaptativo no esforço `ESFORCO`: pensa quando o pedido pede, e só então.
+    - As instruções vão com o cache da Anthropic (`cache_control`): iguais em todo pedido do setor (a hora de agora está na
+      mensagem), a 2ª pergunta em até 5 minutos lê do cache e responde mais rápido e mais barato.
+    - A reserva do servidor (`fallbacks: "default"`): se o Sonnet recusar o pedido por engano, outro modelo responde na
+      mesma chamada, como na Nexus IA e na Verificação de OS.
+    - Sem `temperature`: o Sonnet 5.5 recusa (400) qualquer valor fora do padrão.
+    `cliente` é para o teste (um SDK de mentira)."""
+    import anthropic
+    c = cliente or anthropic.Anthropic(api_key=chave, timeout=TEMPO_S, max_retries=1)
+    t0 = time.monotonic()
+    try:
+        r = c.beta.messages.create(
+            model=MODELO, max_tokens=MAX_SAIDA, betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+            thinking={"type": "adaptive"}, output_config={"effort": ESFORCO},
+            system=[{"type": "text", "text": sistema, "cache_control": {"type": "ephemeral"}}],
+            messages=[{"role": "user", "content": usuario}])
+    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as e:
+        return {"erro": "A Anthropic recusou a chave do Nexus (%s): confira em Base › Chaves das fontes › IA."
+                        % getattr(e, "status_code", ""), "status": getattr(e, "status_code", None)}
+    except anthropic.RateLimitError:
+        return {"erro": "O limite de uso da IA foi atingido agora. Tente de novo em um minuto ou use Fazer manualmente.",
+                "status": 429}
+    except anthropic.APIStatusError as e:
+        return {"erro": "A IA respondeu %s. Tente de novo em instantes." % getattr(e, "status_code", "com erro"),
+                "status": getattr(e, "status_code", None)}
+    except anthropic.APITimeoutError:
+        return {"erro": "A IA não respondeu em %d s. Tente de novo ou use Fazer manualmente." % TEMPO_S}
+    except anthropic.APIConnectionError:
+        return {"erro": "Sem conexão com a IA (Anthropic). Tente de novo em instantes."}
+    u = r.usage
+    tokens = {"entrada": getattr(u, "input_tokens", 0) or 0, "saida": getattr(u, "output_tokens", 0) or 0,
+              "cache": getattr(u, "cache_read_input_tokens", 0) or 0,
+              "cache_gravado": getattr(u, "cache_creation_input_tokens", 0) or 0}
+    out = {"modelo": NOMES.get(r.model, r.model), "segundos": round(time.monotonic() - t0, 1), "tokens": tokens,
+           "custo_usd": custo(tokens)}
+    if r.stop_reason == "refusal":
+        return {**out, "erro": "A IA recusou este pedido. Escreva de outro jeito ou use Fazer manualmente."}
+    texto = "".join(b.text for b in r.content if getattr(b, "type", "") == "text").strip()
+    if not texto:
+        return {**out, "erro": "A IA não respondeu. Tente de novo."}
+    return {**out, "texto": texto}
 
 
 def ler_json(texto: str) -> dict:

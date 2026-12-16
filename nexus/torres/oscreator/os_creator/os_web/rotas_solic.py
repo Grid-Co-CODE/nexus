@@ -244,7 +244,7 @@ def solicitacao():
         # os anexos (29/10/2026): os limites e os tipos são os do servidor, que confere tudo de novo ao criar
         anexo_aceitar=reg.ACEITAR, anexo_max=reg.MAX_ARQUIVOS, anexo_mb=reg.MAX_MB_ARQUIVO,
         anexo_total_mb=reg.MAX_MB_TOTAL, anexo_tipos=reg.tipos_aceitos(),
-        ia=contexto_ia())          # a janela do Pedir com IA (15/11/2026), só com a chave 4 no Nexus
+        ia=contexto_ia())          # a janela do Pedir com IA (15/11/2026), só com a chave da Anthropic no Nexus
 
 
 @bp.route("/api/solic/subtarefas")

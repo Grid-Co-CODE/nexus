@@ -425,12 +425,15 @@ def _criar_clone(app):
 
     from ...comando import solicitacoes_fracttal as SF
     rotas_do_clone.SOLICITANTE_DA_OS = SF.ligar_historico(app)
-    # a chave 4 do OpenRouter, só do OS Creator, no Pedir com IA (15/11/2026): a da tela Base › Chaves das fontes › IA, relida
-    # a cada pedido (a tela a troca sem reiniciar); fora do rodízio da Nexus IA
+    # o Pedir com IA pelo Claude Sonnet 5.5 (16/12/2026, Levi: "não quero que use a chave do Open Router [...] Use a chave
+    # do Claude"; era a chave 4 do OpenRouter desde 15/11): a chave da Anthropic da tela Base › Chaves das fontes › IA,
+    # relida a cada pedido (a tela a troca sem reiniciar), e o gasto no registro e no teto do mês da Nexus IA
     from os_web import solic_ia
 
     from ...comando import ia as nexus_ia
-    solic_ia.CHAVE = lambda: nexus_ia.chave_os_creator(app.config)
+    solic_ia.CHAVE = lambda: nexus_ia.chave(app.config, "anthropic")
+    solic_ia.LIBERADO = lambda: nexus_ia.pago_liberado(app.config)
+    solic_ia.REGISTRAR = lambda res, setor, quem: registrar_pedir_com_ia(app, res, setor, quem)
     # os POPs que montam as subtarefas do Pedir com IA sem tema (30/11/2026): o Markdown de cada POP, cifrado no banco do
     # Nexus (área pops_om do livro de textos reservados), porque o conteúdo é da empresa e o repositório é público
     from os_web import solic_pops
@@ -538,8 +541,25 @@ def _sem_acento(t: str) -> str:
 
 # O Pedir com IA da Nova solicitação: de 15/11 a 02/12/2026 ficou em teste, só com o administrador do Nexus (Levi: "uma
 # janela de teste no Nexus pra gente testar"); desde 02/12/2026 é de todos (Levi: "esse botão de pedir à IA tem que estar
-# livre para todos usarem"). NEXUS_PEDIR_COM_IA=0 volta ao teste (só o administrador), se a cota grátis da IA não der conta.
+# livre para todos usarem"). NEXUS_PEDIR_COM_IA=0 volta ao teste (só o administrador), se o gasto da IA não der conta.
 IA_LIBERADA = "os_web.ia_liberada"
+
+
+IA_QUEM = "os_web.ia_quem"
+
+
+def registrar_pedir_com_ia(app, res: dict, setor: str, quem: str) -> None:
+    """Uma linha no registro do mês da Nexus IA por pedido do Pedir com IA (`modo` "pedir-com-ia"): o custo conta no teto.
+    Sem o texto do pedido nem da resposta: o registro é do gasto (o pedido pode ter nome de pessoa)."""
+    from os_web import solic_ia
+
+    from ...comando import ia as nexus_ia
+    tk = res.get("tokens") or {}
+    nexus_ia.registrar(app.config, None, "Pedir com IA · %s" % setor,
+                       [{"id": solic_ia.MODELO, "ok": not res.get("erro"), "texto": "", "erro": res.get("erro") or "",
+                         "ms": int((res.get("segundos") or 0) * 1000), "entrada": tk.get("entrada"),
+                         "saida": tk.get("saida"), "cache_lido": tk.get("cache"), "custo_usd": res.get("custo_usd") or 0,
+                         "modo": "pedir-com-ia"}], quem, 0)
 
 
 def ia_liberada() -> bool:
@@ -689,6 +709,7 @@ def encaminhar(resto: str):
     if resto.startswith(("solicitacao", "api/solic")):
         environ[AREA_PCM] = area_pcm()          # a Área PCM é do setor PCM ou do administrador (ver `area_pcm`)
         environ[IA_LIBERADA] = ia_liberada()    # o Pedir com IA, em teste só com o administrador (ver `ia_liberada`)
+        environ[IA_QUEM] = str(session.get("usuario") or "")     # quem pede, no registro do gasto do mês da Nexus IA
     if _ROTA_OBS.fullmatch(resto):              # só a tela de um chamado e o editar/excluir: o quadro não lê o setor
         environ[OBS_CHAMADOS] = obs_chamados()  # editar e excluir as observações (ver `obs_chamados`)
         environ[PAGINA_DA_OS] = pagina_da_os()  # a OS abre a página da OS da Engenharia (ver `pagina_da_os`)

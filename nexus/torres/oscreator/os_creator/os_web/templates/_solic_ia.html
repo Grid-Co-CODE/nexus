@@ -2,7 +2,7 @@
    ("tudo é preenchido dentro da tela original mesmo e caso a pessoa precise adicionar algo ela pode pedir novamente alguma
    mudança"; "crie um botão Limpar para tirar tudo o que foi posto"). A IA devolve a ficha conferida no catálogo
    (`solic_ia.py`) e quem preenche é a tela, pelo `window.SolicForm` dela (o PCM no solic.html, a Engenharia e a Performance
-   no solic_eng.js). Sem a chave 4 do OpenRouter no Nexus, nada daqui aparece. #}
+   no solic_eng.js). Sem a chave da Anthropic no Nexus, nada daqui aparece. #}
 {% if ia and ia.tem_chave %}
 <section class="sia-barra" id="sia" hidden aria-label="Pedir com IA" data-setor="{{ ia_setor }}"
          data-setor-nome="{{ ia.setores[ia_setor].nome if ia.setores.get(ia_setor) else '' }}" data-dias="{{ ia.dias }}">

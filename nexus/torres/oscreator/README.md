@@ -3542,7 +3542,7 @@ subtarefas só no PCM), pelo `window.SolicForm` de cada tela
 (`estado`, `preencher`, `limpar`: no `solic.html` e no `solic_eng.js`). O 2º pedido leva o que está na tela agora
 (`anterior`), e a IA muda só o que foi pedido; o que já está igual não se mexe (o ativo marcado à mão, as subtarefas
 editadas). O **Limpar** tira tudo da tela, o da IA e o digitado. `/os/solicitacao/ia` leva à do PCM com a caixa aberta
-(`?ia=1`). Sem a chave 4 no Nexus, nada disso aparece. A 1ª versão (a janela de vidro com a ficha própria) saiu no mesmo
+(`?ia=1`). Sem a chave da Anthropic no Nexus, nada disso aparece. A 1ª versão (a janela de vidro com a ficha própria) saiu no mesmo
 dia por este pedido.
 - **O botão é o destaque da tela (16/12/2026**, Levi: "dá um destaque melhor nesse pedir com a IA, bota um verde grid, uma
   coisa pulsante não, mas uma coisa mais chamativa"): o lima cheio do botão principal (`--btn`, segue o tema), em pílula, com
@@ -3553,20 +3553,26 @@ dia por este pedido.
   ficou em teste, só com o administrador do Nexus): a ponte marca cada pedido (`ponte.ia_liberada`, `os_web.ia_liberada`)
   como liberado. `NEXUS_PEDIR_COM_IA=0` no `.env` volta ao teste: só o administrador vê o botão e usa o preencher, e os
   outros veem a Nova solicitação de sempre. O cartão do Início segue a mesma marca.
-- **A IA:** os modelos grátis do OpenRouter, na chave 4 da aba IA (Base › Chaves das fontes, a "só para o OS Creator"),
-  pelo gancho `solic_ia.CHAVE` que a ponte liga (`nexus.comando.ia.chave_os_creator`, relida a cada pedido). Fora do
-  rodízio da Nexus IA. O grátis dá 50 pedidos por dia na conta; cada mensagem gasta um. Sem a chave, a tela diz e nada sai.
-- **Três modelos, em ordem** (`solic_ia.MODELOS`: Gemma 4 31B, Nemotron 3.5 Super, Nemotron 3 Ultra): o OpenRouter passa
-  sozinho ao seguinte quando um está fora (`models`), cada tentativa espera no máximo 40 s e, sem resposta, o pedido sai de
-  novo uma vez com o que travou no fim da fila. **Sem raciocínio** (`effort: "none"`, 15/11/2026, Levi: "fiz uma pesquisa
-  simples aqui que demorou 26 segundos"): medido no ar, o preencher levou 14,6 s, 14,2 deles na IA e 0,4 s no Nexus (o
-  catálogo já está na memória; a tela depois gasta 1,5 s nos ativos do cliente e 0,4 s nas subtarefas). O `effort: low` de
-  antes LIGAVA o raciocínio até no Gemma 4, que vem desligado; nenhum dos três é de raciocínio obrigatório
-  (`reasoning.mandatory: false` no `/api/v1/models` do OpenRouter). A resposta traz os tokens (`ia_info.tokens`: entrada,
-  saída e raciocínio), no "title" do nome do modelo embaixo da caixa. Caso que criou (Levi,
-  15/11/2026, "demorando que só"): o Nemotron 3 Ultra era o único e estava de pé 13% da meia hora nos números públicos do
-  OpenRouter (`/api/v1/models/<modelo>/endpoints`), e o pedido esperava até 90 s. A conversa mostra os segundos enquanto
-  espera, e diz qual modelo respondeu e em quanto tempo (`ia_info`): é a medida para trocar a ordem.
+- **A IA é o Claude Sonnet 5.5 desde 16/12/2026** (Levi: "não quero que use a chave do Open Router [...] Use a chave do
+  Claude. De preferência no Sonnet, responde o mais rápido possível [...] potencializar ao máximo a rapidez e o
+  raciocínio"), pelo SDK da Anthropic, com a chave da Anthropic do Nexus (Base › Chaves das fontes › IA, a mesma da Nexus
+  IA), pelo gancho `solic_ia.CHAVE` que a ponte liga (`nexus.comando.ia.chave(cfg, "anthropic")`, relida a cada pedido).
+  Sem a chave, a tela diz e nada sai. De 15/11 a 16/12 eram os grátis do OpenRouter (Gemma 4, Nemotron) na chave 4, que
+  ficou sem uso: o preencher levava de 14 a 26 s e a cota grátis era de 50 pedidos por dia.
+  - **Rápido:** o raciocínio é o adaptativo no esforço baixo (`solic_ia.ESFORCO = "low"`): o modelo pensa só quando o
+    pedido pede (a sigla estranha, o "ontem à tarde", o tema contra o POP). As instruções do setor vão com o cache da
+    Anthropic (`cache_control`) e são iguais de um pedido para o outro (a hora de agora vai na mensagem, não nas
+    instruções): a 2ª mensagem em até 5 minutos lê do cache. Espera de 30 s, uma nova tentativa só na queda de conexão.
+    Sem `temperature` (o Sonnet 5.5 recusa).
+  - **A reserva do servidor** (`fallbacks: "default"`): se o Sonnet recusar o pedido por engano, outro modelo responde
+    na mesma chamada; a tela mostra qual respondeu.
+  - **Pago e com teto:** cada pedido vai ao registro do mês da Nexus IA (`modo` "pedir-com-ia", sem o texto do pedido nem
+    da resposta, com quem pediu) e conta no MESMO teto (`NEXUS_IA_TETO_USD`, `ponte.registrar_pedir_com_ia`). Passou do
+    teto, o preencher responde 503 com o aviso (`solic_ia.SEM_TETO`) e a pessoa usa Fazer manualmente. A conta: ~3 mil
+    tokens de instrução e ~500 de saída, perto de US$ 0,01 por mensagem (menos com o cache).
+  - A conversa mostra os segundos enquanto espera e diz qual modelo respondeu e em quanto tempo (`ia_info`); os tokens
+    (entrada, saída e os lidos do cache) ficam no "title" do nome do modelo. É a medida para subir o esforço para
+    "medium" se a ficha errar o que o raciocínio acertaria.
 - **A IA só propõe; o catálogo decide** (`os_web/solic_ia.py`): cliente e usina pelo nome mais parecido do catálogo, o
   ativo pelo nome com os números iguais ("inversor 2.1" nunca vira o 2.3), empate fica para a pessoa; o tema só se for da
   lista e do tipo do ativo (a regra da Nova solicitação); as subtarefas são as do tema (ou a base) mais até 5 que o pedido
@@ -3611,7 +3617,7 @@ dia por este pedido.
   perguntados lá em cima. Então, assim, quem é o responsável? (...) Quando foi o evento?", e o pedido "para o Fulano fazer
   uma inspeção" vinha sem o Fulano marcado. A IA devolve o nome como foi dito e a data (AAAA-MM-DD HH:MM; no futuro não
   vale); quem acha a pessoa é a equipe do setor, a mesma lista do campo da tela (`solic_ia.responsavel_da_pista`; duas
-  pessoas com o mesmo nome viram opções). A lista NÃO vai à IA (nome de pessoa não sai para o OpenRouter). O que falta
+  pessoas com o mesmo nome viram opções). A lista NÃO vai à IA (a lista de nomes não sai do Nexus). O que falta
   vira as perguntas "Quem é o responsável?" e "Quando foi o evento?" lá em cima, e a pessoa responde ao lado; o que a tela
   já tinha (`anterior`) fica. Custo medido: ~100 tokens a mais no pedido (~3%), e casar o nome leva 5 ms.
 - **Quem cria é o botão de sempre:** PCM pela Nova solicitação (`/os/api/solic/criar`, com a data sugerida de 6 dias às

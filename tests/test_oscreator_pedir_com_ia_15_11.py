@@ -1,6 +1,6 @@
 """O Pedir com IA do OS Creator (Levi, 15/11/2026): a pessoa escolhe o setor, diz a OS numa frase, e a ficha volta
 preenchida (cliente, usina, ativo, tema, subtarefas) para conferir e criar pela rota de sempre do setor; a data programada é
-sempre daqui a 6 dias. A IA só propõe: o catálogo decide. O OpenRouter e o Fracttal são de mentira; nomes inventados."""
+sempre daqui a 6 dias. A IA só propõe: o catálogo decide. A Anthropic e o Fracttal são de mentira; nomes inventados."""
 import datetime as dt
 import json
 
@@ -36,6 +36,8 @@ def ia(cli, monkeypatch):
         return {"texto": "```json\n%s\n```" % json.dumps(resposta["j"], ensure_ascii=False)}
     monkeypatch.setattr(IA, "CHAVE", lambda: "chave-de-teste")
     monkeypatch.setattr(IA, "chamar", chamar)
+    monkeypatch.setattr(IA, "LIBERADO", None)          # os ganchos do teto e do registro, que a ponte de outro teste
+    monkeypatch.setattr(IA, "REGISTRAR", None)         # pode ter ligado: aqui, sem eles
     monkeypatch.setattr(sw, "temas_para_tela", lambda: [dict(t) for t in TEMAS])
     monkeypatch.setattr(sw, "subtarefas_do_tema", lambda tema, tipo="": [dict(s) for s in (SUB_TEMA if tema else SUB_BASE)])
     monkeypatch.setattr(catalogos, "tipos_solicitacao", lambda: {"classif1": [{"id": 7, "description": "Corretiva"},
@@ -88,20 +90,9 @@ def test_os_vizinhos_sao_do_mesmo_grupo_e_em_ordem():
     assert IA.vizinhos("", nomes, so) == []
 
 
-def test_a_resposta_e_lida_mesmo_com_cerca_e_o_raciocinio_sai():
+def test_a_resposta_e_lida_mesmo_com_cerca():
     assert IA.ler_json('Claro!\n```json\n{"titulo": "x"}\n```') == {"titulo": "x"}
     assert IA.ler_json("sem json nenhum") == {} and IA.ler_json("[1, 2]") == {}
-
-    class R:
-        def __init__(self, st, j=None):
-            self.status_code, self._j = st, j
-
-        def json(self):
-            return self._j
-    assert "cota grátis" in IA.chamar("k", "s", "u", post=lambda *a, **k: R(429))["erro"]
-    assert "recusou a chave 4" in IA.chamar("k", "s", "u", post=lambda *a, **k: R(401))["erro"]
-    ok = IA.chamar("k", "s", "u", post=lambda *a, **k: R(200, {"model": "google/gemma-4-31b-it", "choices": [{"message": {"content": "<think>hm</think>{}"}}]}))
-    assert ok["texto"] == "{}" and ok["modelo"] == "google/gemma-4-31b-it" and ok["segundos"] >= 0
 
 
 def test_a_ficha_volta_conferida_no_catalogo(ia):
@@ -115,10 +106,10 @@ def test_a_ficha_volta_conferida_no_catalogo(ia):
         ("Medir a tensão", "num", False), ("Foto do display", "texto", False), ("Fotografar a placa", "texto", True)]
     assert f["subtarefas"][1]["anexo"] is True
     assert f["programada_iso"] == _seis_dias().strftime("%Y-%m-%d %H:%M") and f["pronta"] and not f["perguntas"]
-    # o que foi para a IA: a chave 4, a lista de usinas e de temas, e o pedido
+    # o que foi para a IA: a chave, a lista de usinas e de temas, e o pedido depois da hora de agora
     p = ia.pedidos[-1]
     assert p["chave"] == "chave-de-teste" and USINA in p["sistema"] and "inversor_inspecao" in p["sistema"]
-    assert p["usuario"] == "inspeção no inversor 1.1 da usina teste 1"
+    assert p["usuario"].startswith("Agora é ") and p["usuario"].endswith(".\n\ninspeção no inversor 1.1 da usina teste 1")
     # no PCM a IA recebe a lista da Classificação 1 da solicitação; a ficha traz as opções para a pessoa trocar
     assert '"classif1"' in p["sistema"] and "Programada" in p["sistema"]
     assert [o["txt"] for o in f["classif1_opcoes"]] == ["Corretiva", "Programada"]
@@ -180,7 +171,9 @@ def test_o_responsavel_e_o_evento_saem_do_pedido_e_o_que_falta_vira_pergunta(ia)
     assert f["evento"] == ontem.strftime("%Y-%m-%dT15:00") and f["pronta"] and f["perguntas"] == []
     # a lista da equipe não vai à IA: só o pedido, com o nome que a pessoa escreveu
     sistema = ia.pedidos[-1]["sistema"]
-    assert '"responsavel"' in sistema and '"evento"' in sistema and "Agora é" in sistema
+    assert '"responsavel"' in sistema and '"evento"' in sistema
+    # a hora de agora vai no pedido, não nas instruções: elas ficam iguais e a Anthropic as guarda no cache (16/12/2026)
+    assert "Agora é" not in sistema and ia.pedidos[-1]["usuario"].startswith("Agora é ")
     assert "Ana Teste Silva" not in sistema and "Bruno Souza" not in sistema
     # sem o responsável e sem o evento: as duas perguntas lá em cima, e a ficha não fica pronta
     ia.resposta["j"] = dict(RESPOSTA)
@@ -335,46 +328,109 @@ def test_a_usina_sem_o_cliente_traz_o_cliente(ia):
     assert (f["cliente"], f["usina"], f["ativo"]["id"], f["tipo"]) == ("Cliente X", USINA, 2, "Inversor") and f["pronta"]
 
 
-def test_o_modelo_fora_do_ar_nao_prende_o_pedido():
-    """Levi, 15/11/2026, na 2ª prova no ar: "demorando que só". O Nemotron grátis estava de pé 13% da meia hora e o pedido
-    esperava até 90 s por ele. Agora vão os três modelos ao OpenRouter (ele passa ao seguinte quando um cai), cada tentativa
-    espera no máximo TEMPO_S, e o que não respondeu vai para o fim da fila na 2ª tentativa."""
-    import requests
+@pytest.fixture
+def anthropic_falso(monkeypatch):
+    """O SDK da Anthropic de mentira: `beta.messages.create(**pedido)` guarda o pedido e devolve `estado.resposta`, ou
+    levanta `estado.erro` (o nome de uma exceção do SDK)."""
+    import sys
+    import types
 
-    class R:
-        status_code = 200
+    class _Erro(Exception):
+        status_code = 0
+    falso = types.ModuleType("anthropic")
+    for nome in ("AuthenticationError", "PermissionDeniedError", "RateLimitError", "APIStatusError", "APIConnectionError"):
+        setattr(falso, nome, type(nome, (_Erro,), {}))
+    falso.APITimeoutError = type("APITimeoutError", (falso.APIConnectionError,), {})
+    estado = types.SimpleNamespace(pedidos=[], erro="", parou="end_turn", modelo="claude-sonnet-5-5", texto='{"a": 1}')
 
-        def json(self):
-            return {"model": "nvidia/nemotron-3.5-super-vl", "choices": [{"message": {"content": "{}"}}],
-                    "usage": {"prompt_tokens": 2600, "completion_tokens": 310, "completion_tokens_details": {"reasoning_tokens": 0}}}
-    enviados = []
+    def create(**k):
+        estado.pedidos.append(k)
+        if estado.erro:
+            ex = getattr(falso, estado.erro)("falhou")
+            ex.status_code = {"AuthenticationError": 401, "RateLimitError": 429, "APIStatusError": 529}.get(estado.erro, 0)
+            raise ex
+        uso = types.SimpleNamespace(input_tokens=120, output_tokens=310, cache_read_input_tokens=2600,
+                                    cache_creation_input_tokens=0)
+        blocos = [types.SimpleNamespace(type="thinking", thinking=""), types.SimpleNamespace(type="text", text=estado.texto)]
+        return types.SimpleNamespace(model=estado.modelo, stop_reason=estado.parou, usage=uso, content=blocos)
+    monkeypatch.setitem(sys.modules, "anthropic", falso)
+    estado.cliente = types.SimpleNamespace(beta=types.SimpleNamespace(messages=types.SimpleNamespace(create=create)))
+    return estado
 
-    def post(url, json=None, timeout=None, headers=None):
-        enviados.append({"model": json["model"], "models": list(json["models"]), "timeout": timeout,
-                         "reasoning": json.get("reasoning")})
-        if len(enviados) == 1:
-            raise requests.Timeout()
-        return R()
-    r = IA.chamar("k", "s", "u", post=post)
-    assert r["texto"] == "{}" and r["modelo"] == "nvidia/nemotron-3.5-super-vl"
-    assert r["tokens"] == {"entrada": 2600, "saida": 310, "raciocinio": 0}
-    assert enviados[0]["models"] == list(IA.MODELOS) and enviados[0]["model"] == IA.MODELOS[0]
-    assert enviados[1]["models"] == list(IA.MODELOS[1:]) + [IA.MODELOS[0]]           # o que não respondeu foi para o fim
-    assert all(e["timeout"] == (10, IA.TEMPO_S) for e in enviados) and IA.TEMPO_S * IA.TENTATIVAS <= 90
-    # sem raciocínio (Levi: "demorou 26 segundos"; 14,2 dos 14,6 s eram a IA): o pedido é preencher um JSON
-    assert all(e["reasoning"] == {"effort": "none"} for e in enviados)
-    # nenhum respondeu: a tela diz em quanto tempo desistiu, sem esperar mais
 
-    def nunca(*a, **k):
-        raise requests.Timeout()
-    assert "não respondeu em %d s" % (IA.TEMPO_S * IA.TENTATIVAS) in IA.chamar("k", "s", "u", post=nunca)["erro"]
+def test_a_ia_e_o_sonnet_rapido_com_cache_e_reserva(anthropic_falso):
+    """16/12/2026, Levi: "não quero que use a chave do Open Router [...] Use a chave do Claude. De preferência no Sonnet,
+    responde o mais rápido possível [...] potencializar ao máximo a rapidez e o raciocínio dessa IA"."""
+    r = IA.chamar("sk-ant-teste", "as instruções", "o pedido", cliente=anthropic_falso.cliente)
+    p = anthropic_falso.pedidos[0]
+    assert p["model"] == "claude-sonnet-5-5" and p["thinking"] == {"type": "adaptive"}
+    assert p["output_config"] == {"effort": IA.ESFORCO} and IA.ESFORCO == "low"
+    # as instruções com o cache (iguais em todo pedido do setor) e o pedido como a mensagem
+    assert p["system"] == [{"type": "text", "text": "as instruções", "cache_control": {"type": "ephemeral"}}]
+    assert p["messages"] == [{"role": "user", "content": "o pedido"}]
+    # a reserva do servidor para a recusa por engano; sem temperature (o Sonnet 5.5 recusa com 400)
+    assert p["fallbacks"] == "default" and "server-side-fallback-2026-07-01" in p["betas"] and "temperature" not in p
+    # o texto sem o bloco de raciocínio; o nome do modelo na tela; os tokens com o cache; o custo pelo preço do Sonnet
+    assert r["texto"] == '{"a": 1}' and r["modelo"] == "Claude Sonnet 5.5"
+    assert r["tokens"] == {"entrada": 120, "saida": 310, "cache": 2600, "cache_gravado": 0}
+    assert r["custo_usd"] == round((120 * 2.0 + 310 * 10.0 + 2600 * 0.10) / 1e6, 6)
+    # quem respondeu pela reserva aparece pelo nome dele
+    anthropic_falso.modelo = "claude-opus-5-5"
+    assert IA.chamar("k", "s", "u", cliente=anthropic_falso.cliente)["modelo"] == "Claude Opus 5.5"
+
+
+def test_os_erros_da_anthropic_viram_frase_para_a_pessoa(anthropic_falso):
+    c = anthropic_falso.cliente
+    anthropic_falso.erro = "AuthenticationError"
+    assert "recusou a chave do Nexus (401)" in IA.chamar("k", "s", "u", cliente=c)["erro"]
+    anthropic_falso.erro = "RateLimitError"
+    assert IA.chamar("k", "s", "u", cliente=c)["status"] == 429
+    anthropic_falso.erro = "APIStatusError"
+    assert "respondeu 529" in IA.chamar("k", "s", "u", cliente=c)["erro"]
+    anthropic_falso.erro = "APITimeoutError"                       # a espera vence antes da queda de conexão
+    assert "não respondeu em %d s" % IA.TEMPO_S in IA.chamar("k", "s", "u", cliente=c)["erro"]
+    anthropic_falso.erro = "APIConnectionError"
+    assert "Sem conexão" in IA.chamar("k", "s", "u", cliente=c)["erro"]
+    # a recusa: a resposta não vale, mas o gasto fica (vai ao registro do mês)
+    anthropic_falso.erro, anthropic_falso.parou = "", "refusal"
+    r = IA.chamar("k", "s", "u", cliente=c)
+    assert "recusou este pedido" in r["erro"] and r["custo_usd"] > 0
+
+
+def test_o_gasto_vai_ao_registro_e_o_teto_para_o_pedido(ia, monkeypatch):
+    """O Pedir com IA é pago: cada pedido entra no registro do mês da Nexus IA e conta no mesmo teto."""
+    registro = []
+    monkeypatch.setattr(IA, "chamar", lambda *a, **k: {"texto": json.dumps(RESPOSTA), "modelo": "Claude Sonnet 5.5",
+                                                        "segundos": 2.1, "tokens": {"entrada": 50}, "custo_usd": 0.004})
+    monkeypatch.setattr(IA, "REGISTRAR", lambda res, setor, quem: registro.append((res["custo_usd"], setor)))
+    monkeypatch.setattr(IA, "LIBERADO", lambda: True)
+    assert ia.post("/os/api/solic/ia/preencher", json={"setor": "pcm", "texto": "inversor 1.1"}).status_code == 200
+    assert registro == [(0.004, "pcm")]
+    monkeypatch.setattr(IA, "LIBERADO", lambda: False)             # passou do teto: nada vai à IA, e a tela diz
+    r = ia.post("/os/api/solic/ia/preencher", json={"setor": "pcm", "texto": "inversor 1.1"})
+    assert r.status_code == 503 and r.get_json()["erro"] == IA.SEM_TETO and len(registro) == 1
+
+
+def test_a_ponte_liga_a_chave_da_anthropic_e_registra_sem_o_texto(tmp_path):
+    """A chave é a da Anthropic do Nexus (não a 4 do OpenRouter), e a linha do registro não leva o pedido nem a resposta."""
+    import types
+
+    from nexus.comando import ia as nexus_ia
+    from nexus.torres.oscreator import ponte
+    app = types.SimpleNamespace(config={"NEXUS_DADOS": str(tmp_path), "ANTHROPIC_API_KEY": "sk-ant-do-env"})
+    assert nexus_ia.chave(app.config, "anthropic") == "sk-ant-do-env"
+    ponte.registrar_pedir_com_ia(app, {"texto": "o pedido com o nome do Fulano", "segundos": 1.5, "custo_usd": 0.01,
+                                       "tokens": {"entrada": 100, "saida": 300, "cache": 2500}}, "engenharia", "levi")
+    assert nexus_ia.gasto_do_mes(app.config) == 0.01
+    linha = next(tmp_path.rglob("*.jsonl")).read_text(encoding="utf-8")
+    assert "Fulano" not in linha and '"modo": "pedir-com-ia"' in linha and '"modelo": "claude-sonnet-5-5"' in linha
 
 
 def test_a_ficha_diz_qual_modelo_respondeu_e_em_quanto_tempo(ia, monkeypatch):
-    monkeypatch.setattr(IA, "chamar", lambda *a, **k: {"texto": json.dumps(RESPOSTA), "modelo": "google/gemma-4-31b-it",
+    monkeypatch.setattr(IA, "chamar", lambda *a, **k: {"texto": json.dumps(RESPOSTA), "modelo": "Claude Sonnet 5.5",
                                                         "segundos": 3.4})
     f = ia.post("/os/api/solic/ia/preencher", json={"setor": "pcm", "texto": "inversor 1.1"}).get_json()
-    assert f["ia_info"] == {"modelo": "google/gemma-4-31b-it", "segundos": 3.4, "tokens": {}}
+    assert f["ia_info"] == {"modelo": "Claude Sonnet 5.5", "segundos": 3.4, "tokens": {}}
 
 
 def test_o_botao_do_alto_e_o_destaque_da_tela():

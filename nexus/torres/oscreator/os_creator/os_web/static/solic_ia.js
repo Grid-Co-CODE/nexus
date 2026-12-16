@@ -228,7 +228,7 @@
           mostrarPop(f);
           var tk = (f.ia_info && f.ia_info.tokens) || {};
           var dica = tk.entrada != null ? ' title="tokens: ' + tk.entrada + ' de entrada, ' + tk.saida + ' de saída'
-            + (tk.raciocinio ? ", " + tk.raciocinio + " de raciocínio" : "") + '"' : "";
+            + (tk.cache ? ", " + tk.cache + " lidos do cache" : "") + '"' : "";
           dizer(falta + '<span class="' + (f.pronta ? "sia-ok" : "sia-dica") + '">' + (f.pronta ? "Preenchi: " : "Preenchi o que achei: ")
                 + resumo(f) + ". Confira e crie.</span>" + (m ? ' <span class="sia-modelo"' + dica + ">" + esc(m) + "</span>" : ""));
           fim();

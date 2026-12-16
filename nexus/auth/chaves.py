@@ -479,7 +479,8 @@ CHAVES = {
         "para": "a Nexus IA das usinas (o Pergunte à Nexus IA no prontuário e no alto da lista de usinas, e o diagnóstico "
                 "do dia) responder pelo Claude Haiku 5.5. Com ela, o Haiku vem marcado e as grátis do "
                 "OpenRouter ficam de reserva: se ele não responder (sem crédito, limite, chave recusada), a pergunta vai "
-                "a elas. É paga pelo uso, e o teto do mês da Nexus IA vale",
+                "a elas. Desde 16/12/2026 é também a do Pedir com IA do OS Creator, pelo Claude Sonnet 5.5. É paga pelo "
+                "uso, e o teto do mês da Nexus IA vale",
         "arquivo": "",
         "dica": "a chave criada em platform.claude.com, em API Keys (começa com sk-ant-)",
         "grupo": "ia",
@@ -575,8 +576,8 @@ CHAVES = {
     # rodízio da Nexus IA; o OS Creator a lê por `nexus.comando.ia.chave_os_creator`
     "OPENROUTER_API_KEY_OS_CREATOR": dict(
         _VAGA_OPENROUTER, nome="OpenRouter: chave 4 (só para o OS Creator)", conferir=_conferir_openrouter,
-        para="as demandas de IA do OS Creator. Fica fora do rodízio da Nexus IA: o Pergunte à Nexus IA e o diagnóstico "
-             "do dia não a usam, e o OS Creator não gasta as chaves 1 a 3"),
+        para="nada, desde 16/12/2026: o Pedir com IA do OS Creator, que a usava, passou para a chave da Anthropic "
+             "(Claude Sonnet 5.5). Fica fora do rodízio da Nexus IA"),
 }
 
 
