@@ -568,10 +568,13 @@ inclusivas e o porquê: hoje o BD_Thopen até 30/11/2026 e o BD_Performance de 0
 fato sem usina, com `usina_motivo` = `MOTIVO_FORA_DA_VIGENCIA`: a aba não "encolhe" (a carga recusaria a gravação) e o
 corte não pesa nos 98% (`pct_usina_sem_ignoradas`). A qualidade conta `dia_fora_da_vigencia` e
 `abas_cortadas_pela_vigencia`. Usina sem vigência declarada não muda nada.
-- **A ordem importa:** o corte sobe ANTES de ligar as abas novas na tela Ligações. Ligadas sem o corte, a próxima carga
-  grava as 9 sem geração (a guarda do encolher não pega: a aba tem os mesmos dias). Até ligar, o dezembro delas fica sem
-  usina no fato (nenhuma tela lê o dezembro do fato hoje: o `kpi_mes` só usa os meses antes de 10/2026).
-- Ligar exige decisão manual (Ligar) na tela: a ponte automática não liga aba do BD_Performance a usina da Thopen
+- **As 9 ficam no Nexus só até novembro/2026** (Levi, 16/12/2026: "Você vai usar os dados até novembro mesmo, aquelas 9
+  não vão entrar. Então não precisa ligar no BD Performance"). As abas delas no BD_Performance NÃO se ligam: de
+  dezembro em diante a usina não tem geração no fato, e o dezembro do BD_Thopen fica sem usina, com o motivo. A
+  vigência do BD_Performance segue declarada como proteção: se alguém ligar a aba nova, não há cópia falsa nem dia em
+  dobro (sem ela, a próxima carga gravaria as 9 sem geração nenhuma, e a guarda do encolher não pegaria, porque a aba
+  tem os mesmos dias).
+- A ponte automática também não as liga: ela não liga aba do BD_Performance a usina da Thopen
   (`ligacoes.SEM_O_CLIENTE`), e as 9 seguem com o cliente Thopen no cadastro.
 - Usina nova na lista: as duas pontas, o porquê e a prova abaixo.
 

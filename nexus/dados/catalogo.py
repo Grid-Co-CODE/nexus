@@ -2006,7 +2006,8 @@ VIGENCIA_DA_FONTE = (
     geracao.Vigencia("bd_thopen", _SAIRAM_DA_THOPEN_2026_12, None, date(2026, 11, 30),
                      "saíram da operação da Thopen em dezembro/2026: o BD_Thopen vale até novembro"),
     geracao.Vigencia("bd_performance", _SAIRAM_DA_THOPEN_2026_12, date(2026, 12, 1), None,
-                     "de dezembro/2026 em diante a coleta grava estas usinas no BD_Performance"),
+                     "de dezembro/2026 em diante a coleta as grava no BD_Performance; o Nexus não liga essas abas "
+                     "(Levi, 16/12/2026: só até novembro): a vigência protege se alguém as ligar"),
 )
 
 
