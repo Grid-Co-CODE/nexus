@@ -320,10 +320,18 @@
       catch (e) { if (e.message !== "sessão") alert("Não exportou: " + e.message); }
       bTabela.disabled = false;
     });
-    // Exportar relatório (28/10/2026): um checkbox por cliente; os clientes do filtro aplicado vêm marcados
+    // Exportar relatório (28/10/2026; a página da analista desde 16/12/2026): um checkbox por cliente, os do filtro aplicado
+    // vêm marcados; o "Todos os clientes" é uma página só, e marcar ele desmarca os outros (e o contrário)
     const dlg = quadro.querySelector("[data-dlg-relatorio]"), bRel = quadro.querySelector("[data-relatorio]");
     if (dlg && bRel) {
       const mRel = dlg.querySelector("[data-msg-relatorio]");
+      dlg.addEventListener("change", function (e) {
+        const x = e.target;
+        if (!x.checked || x.type !== "checkbox") return;
+        dlg.querySelectorAll('input[type="checkbox"]').forEach(function (y) {
+          if (y !== x && (x.hasAttribute("data-rel-todos") || y.hasAttribute("data-rel-todos"))) y.checked = false;
+        });
+      });
       bRel.addEventListener("click", function () {
         dlg.querySelectorAll('input[type="checkbox"]').forEach(function (x) { x.checked = aplicado.cliente.indexOf(x.value) >= 0; });
         msg(mRel, "");
@@ -338,7 +346,7 @@
         bExp.disabled = true; msg(mRel, "Montando o relatório…");
         try {
           await baixar("/os/chamados/acompanhamento/relatorio", {clientes: clientes},
-                       clientes.length === 1 ? "Chamados de garantia.pdf" : "Chamados de garantia.zip");
+                       clientes.length === 1 ? "Chamados em Garantia.html" : "Chamados em Garantia.zip");
           msg(mRel, "Pronto.", "ok");
           setTimeout(function () { if (dlg.close) dlg.close(); }, 600);
         } catch (e) {

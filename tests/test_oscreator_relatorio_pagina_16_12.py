@@ -113,3 +113,55 @@ def test_todos_os_clientes():
     assert d["todos"] is True and d["cliente"] == "Todos os clientes"
     assert sorted(x["os"] for x in d["abertos"]) == ["9201", "9202", "9204"]
     assert {x["cliente"] for x in d["abertos"]} == {"Cliente A", "Cliente B"}
+
+
+# ── a página (a rota do Exportar relatório) ─────────────────────────────────────────────────────────────────────
+def _pagina_dados(html: str) -> dict:
+    m = re.search(r"const DATA = (.*?);\n", html, re.S)
+    return json.loads(m.group(1))
+
+
+def test_a_pagina_de_um_cliente(tela):
+    c, _, _ = tela
+    r = c.post("/os/chamados/acompanhamento/relatorio", json={"clientes": ["Cliente A"]})
+    assert r.status_code == 200 and r.mimetype == "text/html"
+    html = r.data.decode("utf-8")
+    assert "<title>Chamados em Garantia - Cliente A - Grid Co.</title>" in html
+    assert 'src="data:image/png;base64,' in html                       # o logo embutido: a página abre sem rede
+    assert not re.search(r'(src|href)="https?:', html)                  # nada carregado de fora
+    d = _pagina_dados(html)
+    assert d["cliente"] == "Cliente A" and {x["os"] for x in d["abertos"]} == {"9101", "9102"}
+    assert 'filename*=' in r.headers["Content-Disposition"] or "Cliente A" in r.headers["Content-Disposition"]
+
+
+def test_a_pagina_de_todos_os_clientes(tela):
+    c, _, _ = tela
+    r = c.post("/os/chamados/acompanhamento/relatorio", json={"clientes": [rc.VALOR_TODOS]})
+    d = _pagina_dados(r.data.decode("utf-8"))
+    assert d["todos"] is True and {x["cliente"] for x in d["abertos"]} == {"Cliente A", "Cliente B"}
+    assert "Todos os clientes" in r.headers["Content-Disposition"]
+
+
+def test_texto_com_fim_de_script_nao_quebra_a_pagina(tela, monkeypatch):
+    import chamados_obs_store as obs_store
+    c, _, _ = tela
+    ruim = 'Fornecedor respondeu: </script><script>alert("x")</script> & "aspas"'
+    banco = obs_store.listar() + [_obs("z", 9101, "2026-12-15T10:00:00-03:00", ruim)]
+    monkeypatch.setattr(obs_store, "listar", lambda forcar=False: list(banco))
+    html = c.post("/os/chamados/acompanhamento/relatorio", json={"clientes": ["Cliente A"]}).data.decode("utf-8")
+    assert '<script>alert("x")' not in html
+    x = {x["os"]: x for x in _pagina_dados(html)["abertos"]}["9101"]
+    assert x["cm"] == ruim                                              # o texto volta inteiro no JSON
+
+
+def test_os_de_campo_e_inspecao_nos_dados():
+    d = _dados()
+    assert all("osc" in x and "insp" in x for x in d["abertos"] + d["concluidos"])
+
+
+def test_o_dialogo_tem_todos_os_clientes(tela):
+    c, _, _ = tela
+    html = c.get("/os/chamados/acompanhamento").data.decode("utf-8")
+    dlg = html[html.index("data-dlg-relatorio"):html.index("data-exportar-relatorio")]
+    assert 'value="%s"' % rc.VALOR_TODOS in dlg and "Todos os clientes" in dlg
+    assert 'value="Cliente A"' in dlg and 'value="Cliente B"' in dlg and "PDF por cliente" not in dlg

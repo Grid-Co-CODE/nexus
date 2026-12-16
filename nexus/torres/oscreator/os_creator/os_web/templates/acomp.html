@@ -158,12 +158,13 @@
   {%- endfor %}{% endfor %}
   </tbody></table>
   <p class="vazio oculto" data-vazio-tabela>Nenhum chamado com esses filtros.</p></div>
-  {% set clientes_abertos = (q.colunas.chegou + q.colunas.ticket)|map(attribute='cliente')|select|unique|sort %}
+  {# os clientes com chamado no quadro, em andamento ou concluído nos 90 dias: a página tem as duas abas (16/12/2026) #}
+  {% set clientes_abertos = (q.colunas.chegou + q.colunas.ticket + q.colunas.fim)|map(attribute='cliente')|select|unique|sort %}
   <dialog class="ac-dlg" data-dlg-relatorio aria-labelledby="dlg_rel_t">
     <h2 id="dlg_rel_t">Exportar relatório</h2>
-    <p class="dica">Um PDF por cliente marcado, com os chamados em andamento, para mandar ao cliente. A última observação de cada chamado entra como a atualização dele.</p>
-    {% if clientes_abertos %}<div class="ac-dlg-lista">{% for cli in clientes_abertos %}<label><input type="checkbox" value="{{ cli }}"> {{ cli }}</label>{% endfor %}</div>
-    {% else %}<p class="vazio-l">Nenhum chamado em andamento.</p>{% endif %}
+    <p class="dica">Uma página por cliente marcado, para mandar ao cliente: os chamados em andamento e os concluídos, com filtros, o histórico de cada um e o Exportar PDF e Excel dentro dela. Todos os clientes saem numa página só, para uso interno.</p>
+    {% if clientes_abertos %}<div class="ac-dlg-lista"><label><input type="checkbox" value="__todos__" data-rel-todos> <b>Todos os clientes</b></label>{% for cli in clientes_abertos %}<label><input type="checkbox" value="{{ cli }}"> {{ cli }}</label>{% endfor %}</div>
+    {% else %}<p class="vazio-l">Nenhum chamado no quadro.</p>{% endif %}
     <div class="msg" data-msg-relatorio></div>
     <div class="ac-dlg-acoes"><button type="button" class="btn btn-o" data-fechar>Cancelar</button><button type="button" class="btn btn-g" data-exportar-relatorio>Exportar</button></div>
   </dialog>

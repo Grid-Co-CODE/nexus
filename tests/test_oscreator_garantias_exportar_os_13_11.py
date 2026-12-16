@@ -34,20 +34,12 @@ def test_a_planilha_tem_a_os_de_campo_e_a_de_inspecao(tela, monkeypatch):
     assert ws.max_column == 15 and cab[-1] == "Responsável"
 
 
-def test_o_pdf_traz_a_os_de_campo_e_a_de_inspecao(monkeypatch):
+def test_o_relatorio_traz_a_os_de_campo_e_a_de_inspecao():
+    # desde 16/12/2026 o relatório é a página (`relatorio_chamados.dados`): a cadeia vai no histórico aberto e no Excel
     from os_web import relatorio_chamados as rc
     hoje = aw.agora_brt()
     com = aw.cartao(dict(_linha(1, 9101), note=NOTA), "SR 1", "", hoje, status="Aguardando retorno do Cliente")
     sem = aw.cartao(_linha(2, 9102), "", "", hoje, status="Aguardando retorno do Fabricante")
-    m = rc.modelo([com, sem], "Cliente A", hoje, {})
-    itens = {x["ref"]: x for s in m["secoes"] for x in s["itens"]}
-    assert (itens["Ticket SR 1"]["os_campo"], itens["Ticket SR 1"]["inspecao"]) == ("9001", "9002")
-    assert (itens["OS 9102"]["os_campo"], itens["OS 9102"]["inspecao"]) == ("", "")
-    # no PDF, a linha sai no chamado que tem a cadeia (o texto do PDF lido de volta)
-    pdf = rc.gerar(m)
-    try:
-        import fitz
-    except ImportError:
-        return
-    texto = " ".join(p.get_text() for p in fitz.open(stream=pdf, filetype="pdf"))
-    assert "OS de campo 9001 · OS de inspeção 9002" in " ".join(texto.split())
+    d = {x["os"]: x for x in rc.dados([com, sem], "Cliente A", hoje, [], {}, "")["abertos"]}
+    assert (d["9101"]["osc"], d["9101"]["insp"]) == ("9001", "9002")
+    assert (d["9102"]["osc"], d["9102"]["insp"]) == ("", "")

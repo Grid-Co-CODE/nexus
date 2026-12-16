@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+{#- O relatório de Garantias para o cliente (16/12/2026): a página que a analista de chamados montou à mão, agora gerada
+    pelo Nexus (`relatorio_chamados.py`). Abre sozinha, sem o Nexus e sem rede (vai por e-mail): os dados, o CSS, o JS e o
+    logo vão embutidos. As cores são as dos documentos da Grid (o navy e o verde do PDF da OS), não as do tema do Nexus:
+    este arquivo sai do Nexus. -#}
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chamados em Garantia - {{ d.cliente }} - Grid Co.</title>
+<style>
+:root{--navy:#090d18;--navy2:#1b2338;--sec:#4a5468;--verde:#b5d334;--bg:#f3f5f8;--card:#fff;--line:#e0e4ea;--red:#c0392b;--amb:#e0a800;--grn:#2e8b3d;--blue:#2f6fde;--cinza:#b8bdc7;--sb:#7d8697;--hover:#f6f9ea}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--navy);font-size:13px}
+header{background:var(--navy);color:#fff;padding:12px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:16px;border-bottom:4px solid var(--verde)}
+.logo{display:flex;align-items:center;padding-right:16px;border-right:1px solid var(--navy2)}.logo img{height:30px;width:auto;display:block}
+.logo b{font-size:17px;letter-spacing:.5px}
+header h1{font-size:18px;margin:0;flex:1;min-width:220px}header small{color:#b8bfcc;display:block;font-weight:normal;font-size:11px;margin-top:3px}
+.acoes{display:flex;gap:8px;flex-wrap:wrap}
+.acoes button{font:inherit;font-weight:bold;border:1px solid var(--verde);background:transparent;color:#fff;padding:7px 14px;border-radius:16px;cursor:pointer}
+.acoes button:hover{background:var(--verde);color:var(--navy)}
+.tabs{max-width:1500px;margin:12px auto 0;padding:0 24px;display:flex;gap:8px;flex-wrap:wrap}
+.tabs button{font:inherit;font-weight:bold;border:1px solid var(--navy);background:#fff;color:var(--navy);padding:8px 18px;border-radius:8px 8px 0 0;cursor:pointer}
+.tabs button.on{background:var(--navy);color:#fff}.tabs button span{display:inline-block;margin-left:6px;padding:0 7px;border-radius:9px;background:var(--verde);color:var(--navy);font-size:11px}
+main{max-width:1500px;margin:0 auto;padding:16px 24px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:14px;margin:0 0 4px}.sub{color:var(--sec);font-size:11px;margin-bottom:8px}
+.kpis{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--line);border-left:4px solid var(--verde);border-radius:6px;padding:8px 12px;flex:1 1 0;min-width:150px;text-align:center}
+.kpi.clk{cursor:pointer}.kpi.clk:hover{filter:brightness(.95)}.kpi.clk.on{outline:3px solid var(--navy);outline-offset:-1px}
+.kpi b{display:block;font-size:20px}.kpi span{font-size:11px;color:var(--sec)}
+.kpi.cF{background:var(--blue);border-color:var(--blue);color:#fff}.kpi.cF span{color:#fff}
+.kpi.cG{background:var(--verde);border-color:var(--verde)}.kpi.cG span{color:var(--navy)}
+.kpi.cC{background:var(--amb);border-color:var(--amb)}.kpi.cC span{color:var(--navy)}
+.kpi.cB{background:var(--sb);border-color:var(--sb);color:#fff}.kpi.cB span{color:#fff}
+.fl{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:4px 0}
+.fl label{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:bold;color:var(--sec);flex:1 1 170px}
+.fl input{font:inherit;font-weight:normal;color:var(--navy);padding:7px 9px;border:1px solid var(--line);border-radius:6px;width:100%;background:#fff}
+.btn{font:inherit;border:1px solid var(--sec);background:#fff;color:var(--navy);padding:7px 14px;border-radius:16px;cursor:pointer}.btn:hover{background:var(--hover)}
+.scroll{max-height:720px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th{background:var(--navy);color:#fff;padding:8px 10px;text-align:center;line-height:1.25;position:sticky;top:0;font-weight:normal;z-index:1;cursor:pointer;white-space:nowrap;user-select:none}
+th:hover{background:var(--navy2)}th .ar{color:var(--verde);margin-left:4px;font-size:10px}
+td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle;text-align:center}td.l{text-align:left}
+tr.ln{cursor:pointer}tr.ln:hover td{background:var(--hover)}tr.ln.ab td{background:var(--hover);border-bottom-color:transparent}
+td.tk{max-width:340px;color:var(--sec)}.os{font-weight:bold;white-space:nowrap}
+.os .se{display:inline-block;color:var(--sec);font-size:10px;margin-right:6px;transition:transform .15s}tr.ab .os .se{transform:rotate(90deg)}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;white-space:normal;line-height:1.3;background:#eee;color:var(--sec)}
+.tag.s1{background:#e8eefc;color:#1f4fb0}.tag.s2{background:#fff1cc;color:#8a6400}.tag.s3{background:#fce4d6;color:#9a3d00}.tag.s4{background:#e3ecf7;color:#2a4a73}.tag.s5{background:#dff3f3;color:#126b6b}
+.tag.cF{background:var(--blue);color:#fff}.tag.cG{background:var(--verde);color:var(--navy)}.tag.cC{background:var(--amb);color:var(--navy)}.tag.cB{background:var(--sb);color:#fff}.tag.cS{background:var(--cinza);color:var(--navy)}.tag.ok{background:#e6f4e2;color:var(--grn)}
+.mut{color:#888}
+td.st{width:120px;max-width:130px}td.cm{min-width:320px;max-width:460px}.cmd{font-size:11px;font-weight:bold;color:var(--sec);margin-bottom:2px}
+.cmt{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
+tr.hi td{background:var(--hover);text-align:left;padding:4px 16px 14px 34px}
+.hcab{font-size:11px;color:var(--sec);margin-bottom:6px}.hcab b{color:var(--navy)}
+.hl{list-style:none;margin:0;padding:0;border-left:2px solid var(--verde)}
+.hl li{margin:0 0 6px;padding-left:12px;white-space:pre-wrap}.hl li b{display:inline-block;min-width:84px;color:var(--navy)}
+.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:11px;color:var(--sec);margin:4px 0 10px}.leg i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.fr{display:flex;align-items:center;gap:10px;padding:3px 6px;border-radius:6px;cursor:pointer}.fr:hover{background:var(--hover)}.fr.on{background:#eef5d2;outline:1px solid var(--verde)}
+.fr .fn{width:120px;font-weight:bold;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fr .ft{display:flex;height:20px;background:#f0f1f4;border-radius:4px;overflow:hidden;flex:none;min-width:4%;max-width:calc(100% - 170px)}
+.fr .ft div{height:100%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;white-space:nowrap;overflow:hidden}
+.fr .fv{width:34px;text-align:right;font-weight:bold;flex:none}
+.empty{padding:24px;text-align:center;color:var(--sec)}
+footer{font-size:11px;color:var(--sec)}footer li{margin:3px 0}
+.so-impressao{display:none}
+@media(max-width:700px){header{padding:12px}main,.tabs{padding-left:12px;padding-right:12px}.fr .fn{width:84px}.fr .ft{max-width:calc(100% - 134px)}td.cm{min-width:240px}}
+@media print{
+ @page{size:A4 landscape;margin:10mm}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body{background:#fff;font-size:11px}
+ .acoes,.fl-card,.tabs button:not(.on){display:none!important}
+ .so-impressao{display:block}.so-tela{display:none}
+ .tabs{margin-top:8px}.tabs button{border-radius:6px}
+ .scroll{max-height:none;overflow:visible}th{position:static}
+ .card{break-inside:auto;border-color:#ccc}tr{break-inside:avoid}
+ .cmt{-webkit-line-clamp:unset;display:block}
+}
+</style></head><body>
+<header><div class="logo">{% if logo %}<img src="data:image/png;base64,{{ logo }}" alt="Grid Co.">{% else %}<b>GRID CO.</b>{% endif %}</div>
+<h1>Chamados em Garantia - {{ d.cliente }}<small id="hs"></small></h1>
+<div class="acoes"><button id="xp" title="Abre a impressão do navegador: escolha Salvar como PDF. Sai o que está filtrado, com o histórico das linhas abertas.">Exportar PDF</button><button id="xx" title="Baixa uma planilha .xlsx com as linhas filtradas, na ordem da tabela, e o histórico completo de cada chamado.">Exportar Excel</button></div></header>
+<div class="tabs"><button id="t_and" class="on">Em andamento<span id="n_and"></span></button><button id="t_con">Concluídos<span id="n_con"></span></button></div>
+<main>
+<div class="kpis" id="kp"></div>
+<div class="card" id="cf"><h2>Chamados em andamento por fornecedor</h2><div class="sub">Acompanha os filtros da seção seguinte. Clique em um fornecedor para filtrar a lista; clique de novo para limpar.</div><div class="leg" id="cfl"></div><div id="cfb"></div></div>
+<div class="card fl-card">
+<div class="fl">
+<label id="lk" hidden>Cliente<input id="fk" list="dl_fk" placeholder="Todos os clientes" autocomplete="off"><datalist id="dl_fk"></datalist></label>
+<label>Usina<input id="fu" list="dl_fu" placeholder="Todas as usinas" autocomplete="off"><datalist id="dl_fu"></datalist></label>
+<label>Equipamento<input id="fe" list="dl_fe" placeholder="Todos os equipamentos" autocomplete="off"><datalist id="dl_fe"></datalist></label>
+<label>Status<input id="fs" list="dl_fs" placeholder="Todos os status" autocomplete="off"><datalist id="dl_fs"></datalist></label>
+<label>Fornecedor<input id="ff" list="dl_ff" placeholder="Todos os fornecedores" autocomplete="off"><datalist id="dl_ff"></datalist></label>
+<label>Busca (OS, ticket, ativo, comentário)<input id="fq" placeholder="Digite para buscar..."></label>
+<button class="btn" id="fx">Limpar filtros</button>
+</div>
+</div>
+<div class="card"><div class="sub" id="cnt"></div><div class="sub so-impressao" id="pfil"></div><div class="scroll"><table id="tb"></table></div></div>
+<div class="card"><footer><b>Notas</b><ul id="notas"></ul></footer></div>
+</main>
+<script>
+const DATA = {{ d|tojson }};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fd=s=>s?s.split('-').reverse().join('/'):'-';
+const cmp=(a,b)=>String(a).localeCompare(String(b),'pt-BR',{numeric:true});
+const SCLS={'Aguardando retorno do Fabricante':'s1','Aguardando retorno do Supervisor':'s2','Aguardando retorno do Cliente':'s3','Testes em campo':'s4','Aguardando transportadora':'s5','Aguardando coleta do equipamento defeituoso':'s5','Aguardando retorno Pré - Operação':'s2','Aguardando Abertura de OS':'s2'};
+// com quem está: [valor, classe, cor, cor do texto, rótulo]
+const CC=[['Fabricante','cF','#2f6fde','#fff','Com o fabricante','com o fabricante'],['Grid','cG','#b5d334','#090d18','Com a Grid','com a Grid'],['Cliente','cC','#e0a800','#090d18','Com o cliente','com o cliente'],['Standby','cB','#7d8697','#fff','Em standby','em standby'],['Sem status','cS','#b8bdc7','#090d18','Sem status (novo)','sem status']];
+const CCM=Object.fromEntries(CC.map(c=>[c[0],c]));
+const TODOS_CLI=!!DATA.todos;
+const CLI=TODOS_CLI?[['cliente','Cliente']]:[];
+const COLS={
+ and:[['os','OS'],...CLI,['usina','Usina'],['ativo','Equipamento','l'],['forn','Fornecedor'],['ticket','Ticket / ocorrência'],['com','Com quem está'],['cd','Última atualização','l']],
+ con:[['os','OS'],...CLI,['usina','Usina'],['ativo','Equipamento','l'],['forn','Fornecedor'],['ticket','Ticket / ocorrência'],['st','Status'],['fechado','Concluído em'],['cd','Última atualização','l']]};
+const SET={and:DATA.abertos,con:DATA.concluidos};
+const VAZIO=()=>({k:'',u:'',e:'',s:'',f:'',q:'',c:''});
+const F={and:VAZIO(),con:VAZIO()};
+const SORT={and:['os',1],con:['fechado',-1]};
+const ABERTA={and:new Set(),con:new Set()};
+let tab='and';
+const norm=s=>String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+const CONHECIDOS=new Set();DATA.abertos.concat(DATA.concluidos).forEach(x=>{[x.cliente,x.usina,x.tipo,x.st,x.forn].forEach(v=>CONHECIDOS.add(norm(v)))});
+const mt=(v,q)=>{const a=norm(v),b=norm(q);return a==b||(a.includes(b)&&!CONHECIDOS.has(b))};
+const busca=x=>norm([x.os,x.ticket,x.ativo,x.usina,x.cliente,x.cm,x.osc,x.insp].join(' '));
+function pass(x,f,skip){return (skip=='k'||!f.k||mt(x.cliente,f.k))&&(skip=='u'||!f.u||mt(x.usina,f.u))&&(skip=='e'||!f.e||mt(x.tipo,f.e))&&(skip=='s'||!f.s||mt(x.st,f.s))&&(skip=='f'||!f.f||mt(x.forn,f.f))&&(!f.c||x.com==f.c)&&(!f.q||busca(x).includes(norm(f.q)))}
+function opts(id,key,fk){const f=F[tab],base=SET[tab].filter(x=>pass(x,f,fk));const m={};base.forEach(x=>{if(x[key])m[x[key]]=1});
+ $('dl_'+id).innerHTML=Object.keys(m).sort(cmp).map(k=>'<option value="'+esc(k)+'">').join('');
+ if(document.activeElement!==$(id))$(id).value=f[fk]}
+function linhas(){const f=F[tab],rows=SET[tab].filter(x=>pass(x,f));const [sk,sd]=SORT[tab];
+ rows.sort((a,b)=>{const va=a[sk]==null?'':a[sk],vb=b[sk]==null?'':b[sk];const c=typeof va=='number'&&typeof vb=='number'?va-vb:cmp(va,vb);return (c||cmp(a.os,b.os))*sd});return rows}
+function addDias(n){const d=new Date(DATA.hoje+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
+function historico(x,n){const cad=[x.osc?'OS de campo '+esc(x.osc):'',x.insp?'OS de inspeção '+esc(x.insp):''].filter(Boolean).join(' · ');
+ const cab=[x.tipo?'<b>'+esc(x.tipo)+'</b>':'',cad,x.dias!=null&&tab=='and'?'aberto há '+x.dias+(x.dias==1?' dia':' dias'):''].filter(Boolean).join(' · ');
+ return `<tr class="hi"><td colspan="${n}">${cab?`<div class="hcab">${cab}</div>`:''}<ul class="hl">${(x.hist||[]).map(h=>`<li><b>${esc(h.d||'-')}</b> ${esc(h.t)}</li>`).join('')}</ul></td></tr>`}
+function render(){
+ const f=F[tab],all=SET[tab];
+ $('t_and').classList.toggle('on',tab=='and');$('t_con').classList.toggle('on',tab=='con');
+ $('n_and').textContent=DATA.abertos.length;$('n_con').textContent=DATA.concluidos.length;
+ if(TODOS_CLI)opts('fk','cliente','k');
+ opts('fu','usina','u');opts('fe','tipo','e');opts('fs','st','s');opts('ff','forn','f');
+ if(document.activeElement!==$('fq'))$('fq').value=f.q;
+ const rows=linhas(),[sk,sd]=SORT[tab];
+ // os números
+ const cb=all.filter(x=>pass(x,Object.assign({},f,{c:''}))),cnt=v=>cb.filter(x=>x.com==v).length;
+ let k='';
+ if(tab=='and'){k=`<div class="kpi"><b>${rows.length}</b><span>chamados em andamento${rows.length!=all.length?' (filtrados de '+all.length+')':''}</span></div>`;
+  CC.slice(0,4).forEach(c=>{const n=cnt(c[0]);if(c[0]=='Standby'&&!n&&f.c!='Standby')return;
+   k+=`<div class="kpi ${c[1]} clk${f.c==c[0]?' on':''}" data-c="${c[0]}" title="Clique para filtrar; clique de novo para limpar"><b>${n}</b><span>${c[5]}</span></div>`})}
+ else{k=`<div class="kpi"><b>${rows.length}</b><span>chamados concluídos${rows.length!=all.length?' (filtrados de '+all.length+')':''}</span></div>
+ <div class="kpi"><b>${new Set(rows.map(x=>x.forn)).size}</b><span>fornecedores</span></div>
+ <div class="kpi"><b>${rows.filter(x=>x.fechado&&x.fechado>=addDias(-7)).length}</b><span>concluídos nos últimos 7 dias</span></div>`}
+ $('kp').innerHTML=k;
+ // a barra por fornecedor (só em andamento; acompanha os demais filtros)
+ $('cf').style.display=tab=='and'?'block':'none';
+ if(tab=='and'){const bf=all.filter(x=>pass(x,f,'f')),mf={};bf.forEach(x=>{const m=mf[x.forn]=mf[x.forn]||{t:0};m[x.com]=(m[x.com]||0)+1;m.t++});
+  const ks=Object.keys(mf).sort((a,b)=>mf[b].t-mf[a].t||cmp(a,b)),mx=Math.max(1,...ks.map(k=>mf[k].t));
+  const usadas=CC.filter(c=>bf.some(x=>x.com==c[0])||c[0]!='Standby');
+  $('cfl').innerHTML=usadas.map(c=>`<span><i style="background:${c[2]}"></i>${c[4]}</span>`).join('');
+  $('cfb').innerHTML=ks.length?ks.map(k=>`<div class="fr${f.f==k?' on':''}" data-f="${esc(k)}" title="${esc(k)}: clique para filtrar"><span class="fn">${esc(k)}</span><span class="ft" style="width:${Math.max(4,mf[k].t/mx*100)}%">${CC.map(c=>mf[k][c[0]]?`<div title="${c[4]}: ${mf[k][c[0]]}" style="background:${c[2]};color:${c[3]};width:${mf[k][c[0]]/mf[k].t*100}%">${mf[k][c[0]]}</div>`:'').join('')}</span><span class="fv">${mf[k].t}</span></div>`).join(''):'<div class="empty">Nenhum chamado com os filtros escolhidos.</div>';
+  document.querySelectorAll('#cfb .ft div').forEach(d=>{if(d.scrollWidth>d.clientWidth)d.textContent=''})}
+ // a tabela; o clique na linha abre o histórico embaixo dela
+ const cols=COLS[tab];
+ let h='<thead><tr>'+cols.map(c=>`<th data-k="${c[0]}" class="${c[2]||''}" title="Clique para ordenar">${c[1]}${sk==c[0]?`<span class="ar">${sd>0?'▲':'▼'}</span>`:''}</th>`).join('')+'</tr></thead><tbody>';
+ if(!rows.length)h+=`<tr><td colspan="${cols.length}" class="empty">Nenhum chamado com os filtros escolhidos.</td></tr>`;
+ rows.forEach(x=>{const ab=ABERTA[tab].has(x.os);h+=`<tr class="ln${ab?' ab':''}" data-os="${esc(x.os)}" title="Clique para ver o histórico completo">`+cols.map(c=>{const v=x[c[0]];
+  if(c[0]=='os')return `<td class="os"><span class="se">▶</span>${esc(v)}</td>`;
+  if(c[0]=='st')return `<td class="st"><span class="tag ${tab=='con'?'ok':(SCLS[v]||'')}">${esc(v)}</span></td>`;
+  if(c[0]=='com'){const cc=CCM[v]||CCM['Sem status'];return `<td class="st"><span class="tag ${cc[1]}">${esc(v=='Sem status'?cc[4]:v=='Standby'?'Standby':v)}</span></td>`}
+  if(c[0]=='fechado')return `<td>${fd(v)}</td>`;
+  if(c[0]=='cd')return x.cm?`<td class="cm l"><div class="cmd">${esc(x.cd)}</div><div class="cmt">${esc(x.cm)}</div></td>`:'<td class="cm l"><span class="mut">Sem comentário registrado</span></td>';
+  if(c[0]=='ticket')return `<td class="tk">${v?esc(v):'<span class="mut">-</span>'}</td>`;
+  return `<td${c[2]=='l'?' class="l"':''}>${esc(v)}</td>`}).join('')+'</tr>'+(ab?historico(x,cols.length):'')});
+ $('tb').innerHTML=h+'</tbody>';
+ $('cnt').innerHTML=rows.length+' de '+all.length+' chamados'+(tab=='and'?' em andamento':' concluídos')+'<span class="so-tela"> · clique na linha para ver o histórico completo</span>';
+ const ativos=[['Cliente',f.k],['Usina',f.u],['Equipamento',f.e],['Status',f.s],['Fornecedor',f.f],['Com quem está',f.c&&CCM[f.c]?CCM[f.c][4]:''],['Busca',f.q]].filter(a=>a[1]);
+ $('pfil').textContent=ativos.length?'Filtros: '+ativos.map(a=>a[0]+' = '+a[1]).join(' · '):'';
+ const quem=TODOS_CLI?'de todos os clientes':'das usinas '+DATA.cliente;
+ $('notas').innerHTML=(tab=='and'
+  ?'<li><b>Em andamento:</b> chamados de garantia abertos '+esc(quem)+'. <b>Com quem está</b> indica quem tem a próxima ação (fabricante, Grid ou cliente).</li><li>Chamados novos aparecem como "Sem status (novo)" até a primeira análise.</li>'
+  :'<li><b>Concluídos:</b> chamados encerrados nos últimos 90 dias, com a data de conclusão.</li>')
+  +'<li><b>Última atualização:</b> a última observação registrada no chamado. Clique na linha para ver o histórico completo, com data e o que foi atualizado; clique de novo para recolher.</li>'
+  +'<li>Fonte: Nexus (Grid Co.), lista atualizada em '+esc(DATA.lidoEm||fd(DATA.hoje))+'.</li>';
+}
+// ── Exportar Excel: um .xlsx montado aqui mesmo (zip sem compressão), sem biblioteca e sem rede ──────────────────
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zipar(arqs){const enc=new TextEncoder(),partes=[],central=[];let pos=0;
+ arqs.forEach(([nome,txt])=>{const n=enc.encode(nome),d=enc.encode(txt),crc=crc32(d);
+  const lh=new DataView(new ArrayBuffer(30));lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint32(14,crc,true);lh.setUint32(18,d.length,true);lh.setUint32(22,d.length,true);lh.setUint16(26,n.length,true);
+  const ch=new DataView(new ArrayBuffer(46));ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint32(16,crc,true);ch.setUint32(20,d.length,true);ch.setUint32(24,d.length,true);ch.setUint16(28,n.length,true);ch.setUint32(42,pos,true);
+  partes.push(new Uint8Array(lh.buffer),n,d);central.push(new Uint8Array(ch.buffer),n);pos+=30+n.length+d.length});
+ const tam=central.reduce((s,p)=>s+p.length,0),fim=new DataView(new ArrayBuffer(22));
+ fim.setUint32(0,0x06054b50,true);fim.setUint16(8,arqs.length,true);fim.setUint16(10,arqs.length,true);fim.setUint32(12,tam,true);fim.setUint32(16,pos,true);
+ const tudo=[...partes,...central,new Uint8Array(fim.buffer)],out=new Uint8Array(tudo.reduce((s,p)=>s+p.length,0));let o=0;tudo.forEach(p=>{out.set(p,o);o+=p.length});return out}
+const xe=s=>String(s==null?'':s).replace(/[^\x09\x0A\x0D\x20-퟿-�]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const letra=i=>{let s='';i++;while(i){const r=(i-1)%26;s=String.fromCharCode(65+r)+s;i=Math.floor((i-1)/26)}return s};
+function planilha(rows){
+ const cab=['OS',...(TODOS_CLI?['Cliente']:[]),'Usina','Equipamento','Tipo','Fornecedor','Ticket / ocorrência','Status',...(tab=='and'?['Com quem está','Dias em aberto']:['Concluído em']),'OS de campo','OS de inspeção','Última atualização','Último comentário','Histórico'];
+ const lin=rows.map(x=>[/^\d+$/.test(x.os)?Number(x.os):x.os,...(TODOS_CLI?[x.cliente]:[]),x.usina,x.ativo,x.tipo,x.forn,x.ticket,x.st,...(tab=='and'?[CCM[x.com]?CCM[x.com][4]:x.com,x.dias==null?'':x.dias]:[fd(x.fechado)]),
+  /^\d+$/.test(x.osc||'')?Number(x.osc):'',/^\d+$/.test(x.insp||'')?Number(x.insp):'',x.cd,x.cm,(x.hist||[]).map(h=>(h.d||'-')+' - '+h.t).join('\n')]);
+ const larg=cab.map((c,i)=>i==cab.length-1?80:i==cab.length-2?60:Math.min(40,Math.max(10,c.length+2,...lin.map(l=>String(l[i]).split('\n')[0].length+2))));
+ const cel=(v,r,c,s)=>{const ref=letra(c)+r;if(v===''||v==null)return '';if(typeof v=='number')return `<c r="${ref}"${s?` s="${s}"`:''}><v>${v}</v></c>`;return `<c r="${ref}" t="inlineStr"${s?` s="${s}"`:''}><is><t xml:space="preserve">${xe(v)}</t></is></c>`};
+ const linhasXml=[`<row r="1">${cab.map((v,c)=>cel(v,1,c,1)).join('')}</row>`,...lin.map((l,i)=>`<row r="${i+2}">${l.map((v,c)=>cel(v,i+2,c,2)).join('')}</row>`)].join('');
+ const NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',R='xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"',X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+ return zipar([
+  ['[Content_Types].xml',X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+  ['_rels/.rels',X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+  ['xl/workbook.xml',X+`<workbook ${NS} ${R}><sheets><sheet name="${tab=='and'?'Em andamento':'Concluídos'}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+  ['xl/_rels/workbook.xml.rels',X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+  ['xl/styles.xml',X+`<styleSheet ${NS}><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+  ['xl/worksheets/sheet1.xml',X+`<worksheet ${NS} ${R}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${larg.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${linhasXml}</sheetData></worksheet>`]])}
+function baixar(bytes,nome,tipo){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([bytes],{type:tipo}));a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+const nomeArq=s=>String(s).replace(/[\\/:*?"<>|]+/g,'-');
+$('xx').onclick=()=>baixar(planilha(linhas()),nomeArq('Chamados em Garantia - '+DATA.cliente+' - '+(tab=='and'?'Em andamento':'Concluídos')+' - '+fd(DATA.hoje).replace(/\//g,'-'))+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+$('xp').onclick=()=>window.print();
+$('hs').textContent='Lista atualizada em '+(DATA.lidoEm||fd(DATA.hoje))+' · fonte: Nexus';
+if(TODOS_CLI)$('lk').hidden=false;
+$('t_and').onclick=()=>{tab='and';render()};$('t_con').onclick=()=>{tab='con';render()};
+[['fk','k'],['fu','u'],['fe','e'],['fs','s'],['ff','f']].forEach(([id,k])=>$(id).oninput=e=>{F[tab][k]=e.target.value;render()});
+$('fq').oninput=e=>{F[tab].q=e.target.value;render()};
+$('fx').onclick=()=>{F[tab]=VAZIO();render()};
+$('cfb').onclick=e=>{const r=e.target.closest('.fr');if(!r)return;F[tab].f=F[tab].f==r.dataset.f?'':r.dataset.f;render()};
+$('kp').onclick=e=>{const k=e.target.closest('.clk');if(!k)return;F[tab].c=F[tab].c==k.dataset.c?'':k.dataset.c;render()};
+$('tb').onclick=e=>{const th=e.target.closest('th');if(th){const k=th.dataset.k;SORT[tab]=[k,SORT[tab][0]==k?-SORT[tab][1]:1];render();return}
+ const tr=e.target.closest('tr.ln');if(!tr||String(getSelection()||''))return;const s=ABERTA[tab],os=tr.dataset.os;s.has(os)?s.delete(os):s.add(os);render()};
+render();
+</script></body></html>

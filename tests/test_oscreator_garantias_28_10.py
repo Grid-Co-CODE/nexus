@@ -210,50 +210,25 @@ def test_no_nexus_o_quadro_nao_tem_o_voltar_para_chamados(logado, monkeypatch):
 
 
 # ── 5: o relatório por cliente ──────────────────────────────────────────────────────────────────────────────────
-def test_o_relatorio_de_um_cliente_e_um_pdf(tela):
+def test_o_relatorio_de_um_cliente_e_a_pagina(tela):
+    # desde 16/12/2026 o relatório é a página da analista de chamados (`test_oscreator_relatorio_pagina_16_12.py`)
     c, _, _ = tela
     r = c.post("/os/chamados/acompanhamento/relatorio", json={"clientes": ["Cliente A"]})
-    assert r.status_code == 200 and r.mimetype == "application/pdf" and r.data[:4] == b"%PDF"
-    assert "Cliente A" in r.headers["Content-Disposition"]
+    assert r.status_code == 200 and r.mimetype == "text/html" and b"Chamados em Garantia - Cliente A" in r.data
+    assert "Cliente A" in r.headers["Content-Disposition"] and ".html" in r.headers["Content-Disposition"]
 
 
-def test_varios_clientes_vao_num_zip_com_um_pdf_cada(tela):
+def test_varios_clientes_vao_num_zip_com_uma_pagina_cada(tela):
     c, _, _ = tela
     r = c.post("/os/chamados/acompanhamento/relatorio", json={"clientes": ["Cliente A", "Cliente B"]})
     assert r.status_code == 200 and r.mimetype == "application/zip"
     nomes = zipfile.ZipFile(io.BytesIO(r.data)).namelist()
-    assert len(nomes) == 2 and all(n.endswith(".pdf") for n in nomes)
+    assert len(nomes) == 2 and all(n.endswith(".html") for n in nomes)
 
 
 def test_sem_cliente_nao_exporta(tela):
     c, _, _ = tela
     assert c.post("/os/chamados/acompanhamento/relatorio", json={"clientes": []}).status_code == 400
-
-
-def test_o_modelo_do_relatorio_fala_com_o_cliente():
-    from os_web import relatorio_chamados as rc
-    hoje = aw.agora_brt().replace(year=2026, month=10, day=28, hour=12)
-    cards = [aw.cartao(_linha(1, 9101), "SR 1", "", hoje, status="Aguardando retorno do Cliente"),
-             aw.cartao(_linha(2, 9102, usina="Usina A2", marca="STI"), "SR 2", "", hoje,
-                       status="Aguardando retorno do Fabricante"),
-             aw.cartao(_linha(5, 9105), "", "", hoje, status=None),
-             aw.cartao(_linha(4, 9104, status=3), "SR 4", "", hoje, status="Standby")]
-    for x, ufv in zip(cards, ("Supervisor Um", "Supervisor Dois", "Supervisor Um", "")):
-        x["resp_ufv"] = ufv
-    m = rc.modelo(cards, "Cliente A", hoje, {"9101": ("2026-10-28T09:00:00-03:00", "Pedimos a declaração.")})
-    assert m["titulo"] == "Atualização dos chamados de garantia · Cliente A"
-    assert m["subtitulo"] == "Gestão de Chamados · O&M Grid Co. · Posição de 28/10/2026"
-    # só os em andamento (a 9104 está concluída), do cliente pedido
-    assert m["numeros"] == {"andamento": 3, "Cliente": 1, "Fabricante": 1, "Grid": 0, "Standby": 0, "sem": 1}
-    assert [u["usina"] for u in m["usinas"]] == ["Usina A1", "Usina A2"]
-    assert m["usinas"][0]["responsavel"] == "Supervisor Um" and m["usinas"][0]["total"] == 2
-    secoes = {s["titulo"]: s["itens"] for s in m["secoes"]}
-    assert list(secoes) == ["Aguardando o cliente (1)", "Aguardando o fabricante (1)", "Em acompanhamento (1)"]
-    item = secoes["Aguardando o cliente (1)"][0]
-    assert item["ref"] == "Ticket SR 1" and item["onde"] == "Usina A1 · Inversor 1.1"
-    assert item["atualizacao"] == "28/10: Pedimos a declaração." and item["dias"] == 88
-    assert "Huawei" in m["intro"] and "STI" in m["intro"] and "Usina A1" in m["intro"]
-    assert any("cliente" in p for p in m["proximos"]) and any("fabricante" in p for p in m["proximos"])
 
 
 # ── 6: exportar a tabela ────────────────────────────────────────────────────────────────────────────────────────

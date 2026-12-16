@@ -634,45 +634,50 @@ def _cartoes_do_quadro(q: dict) -> list:
     return [c for chave in ("chegou", "ticket", "fim") for c in q["colunas"][chave]]
 
 
-def _ultima_obs() -> dict:
-    """{nº: (quando, texto)} da última observação escrita (tipo obs) de cada OS: a "última atualização" do relatório."""
+def _observacoes() -> list:
+    """Todas as observações do banco, com as edições e as exclusões (o relatório tira delas o histórico); sem o banco, o
+    relatório sai só com a abertura de cada chamado."""
     try:
-        lista = obs_store.vigentes(obs_store.listar())  # a editada com o texto novo; a excluída, não
-    except Exception:                                   # noqa: BLE001 — sem o banco, o relatório sai sem ela
-        return {}
-    out = {}
-    for x in lista:
-        if x.get("tipo") == "obs":
-            out[x["os"]] = (x["quando"], x["texto"])
-    return out
+        return obs_store.listar()
+    except Exception:                                   # noqa: BLE001 — sem o banco, o relatório sai sem o histórico
+        return []
 
 
 @bp.route("/chamados/acompanhamento/relatorio", methods=["POST"])
 @exige_sessao
 def relatorio():
-    """O relatório dos chamados de garantia em andamento, para mandar ao cliente (Levi, 28/10/2026: "Incluir um botão de
-    Exportar Relatório ... deixe mais polido visualmente e no linguajar para enviar para o cliente, quero conseguir
-    exportar por cliente, então tem que ter um checkbox por cliente"): um PDF por cliente marcado; dois ou mais, num
-    .zip. É o quadro que a tela mostra (sem ler o Fracttal de novo)."""
+    """O relatório dos chamados de garantia, para mandar ao cliente: desde 16/12/2026 a PÁGINA da analista de chamados
+    (`relatorio_chamados.py`), um .html que abre sozinho, com o Exportar PDF e Excel dentro (Levi: "gerar relatórios
+    exatamente nesse estilo aí [...] Dá para escolher qualquer cliente"). Uma página por cliente marcado; dois ou mais,
+    num .zip; o "Todos os clientes" (`rc.VALOR_TODOS`) é uma página só, com a coluna Cliente. É o quadro que a tela
+    mostra (sem ler o Fracttal de novo)."""
     from . import relatorio_chamados as rc
     clientes = list(dict.fromkeys(" ".join(str(x or "").split()) for x in (_corpo().get("clientes") or [])))
     clientes = [x for x in clientes if x]
     if not clientes:
         return _erro("Marque ao menos um cliente.")
-    cards = _cartoes_do_quadro(_montar(False)["q"])
-    hoje, obs = aw.agora_brt(), _ultima_obs()
-    arquivos = [("Chamados de garantia - %s - %s.pdf" % (rc.nome_de_arquivo(cli), hoje.strftime("%d-%m-%Y")),
-                 rc.gerar(rc.modelo(cards, cli, hoje, obs))) for cli in clientes]
+    if rc.VALOR_TODOS in clientes:
+        clientes = [None]
+    m = _montar(False)
+    cards = _cartoes_do_quadro(m["q"])
+    notas = {str(l.get("folio") or ""): l.get("note") or "" for l in m["d"].get("linhas") or []}
+    hoje, obs, logo = aw.agora_brt(), _observacoes(), rc.logo_base64()
+    arquivos = []
+    for cli in clientes:
+        d = rc.dados(cards, cli, hoje, obs, notas, m["d"].get("quando") or "")
+        html = render_template("relatorio_chamados.html", d=d, logo=logo)
+        arquivos.append(("Chamados em Garantia - %s - %s.html" % (rc.nome_de_arquivo(d["cliente"]),
+                                                                  hoje.strftime("%d-%m-%Y")), html.encode("utf-8")))
     if len(arquivos) == 1:
-        nome, pdf = arquivos[0]
-        return send_file(io.BytesIO(pdf), mimetype="application/pdf", as_attachment=True, download_name=nome)
+        nome, corpo = arquivos[0]
+        return send_file(io.BytesIO(corpo), mimetype="text/html", as_attachment=True, download_name=nome)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for nome, pdf in arquivos:
-            z.writestr(nome, pdf)
+        for nome, corpo in arquivos:
+            z.writestr(nome, corpo)
     buf.seek(0)
     return send_file(buf, mimetype="application/zip", as_attachment=True,
-                     download_name="Chamados de garantia - %s.zip" % hoje.strftime("%d-%m-%Y"))
+                     download_name="Chamados em Garantia - %s.zip" % hoje.strftime("%d-%m-%Y"))
 
 
 @bp.route("/chamados/acompanhamento/tabela", methods=["POST"])
