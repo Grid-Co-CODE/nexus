@@ -32,6 +32,7 @@ Estados de cada fato (`ESTADOS_FATO`):
 """
 import re
 from dataclasses import dataclass
+from datetime import date
 
 from . import almoxarifado, fato_chamado, fato_chamado_aberto, fato_inventario, fato_pt, fato_ronda, fato_tarefa_os, fato_uso_os, fatos, geracao
 from . import almox_usinas, fato_atividade_mes, fato_os_fama, programacao, programacao_original
@@ -1311,7 +1312,8 @@ FATOS = (
          observacao="produto dos BDs, que seguem a fonte: grava depois de cada subida do bd_thopen ou do bd_performance "
                     "(decisão 8 do Levi, 11/10/2026: de-para das abas publicado, teto = potência × 24 h, IPOA do "
                     "bd_performance só o DEF). Aba que perde dias recusa a gravação. Os 3 agregados do inversor × dia "
-                    "não se somam com ele"),
+                    "não se somam com ele. Cada dia da usina vem de UMA fonte (VIGENCIA_DA_FONTE, 16/12/2026): o dia "
+                    "fora da vigência fica sem usina, com o motivo"),
     Fato("geracao_inversor_dia", "Geração diária por inversor", "performance",
          "bd_thopen · bd_performance (1 aba por usina)", geracao.GRAO_INVERSOR,
          _d(data=("id", "data_id"), usina=("id", "usina_id (o da aba)"),
@@ -1991,6 +1993,21 @@ FATOS = (
                     "hora de antes do porteiro. Só contagens; vai ao banco uma vez por dia, às 04:45"),
 )
 POR_ID = {f.id: f for f in FATOS}
+
+
+# A fonte da geração de cada usina por período (`geracao.Vigencia`; 16/12/2026). A geração de um dia da usina vem de
+# UMA base: a usina que troca de base tem a vigência das duas declarada aqui, por usina_id (nunca pelo nome da aba,
+# que muda), e o dia fora dela fica no fato sem usina, com o motivo. Caso que criou: em 15/12/2026 a Thopen avisou que
+# 9 usinas saíram da operação dela; de dezembro em diante a coleta as grava no BD_Performance, com o mesmo nome de aba,
+# e o BD_Thopen seguiu com os mesmos dias de dezembro. Usina nova nesta lista: as duas pontas e o porquê, e a prova
+# com as bases de verdade (o `nexus/dados/CLAUDE.md`, "A fonte de cada período").
+_SAIRAM_DA_THOPEN_2026_12 = frozenset({4, 72, 108, 109, 110, 123, 124, 128, 130})
+VIGENCIA_DA_FONTE = (
+    geracao.Vigencia("bd_thopen", _SAIRAM_DA_THOPEN_2026_12, None, date(2026, 11, 30),
+                     "saíram da operação da Thopen em dezembro/2026: o BD_Thopen vale até novembro"),
+    geracao.Vigencia("bd_performance", _SAIRAM_DA_THOPEN_2026_12, date(2026, 12, 1), None,
+                     "de dezembro/2026 em diante a coleta grava estas usinas no BD_Performance"),
+)
 
 
 # Os livros que o NEXUS grava (regra 10: nome `nexus_<assunto>`, para sempre; registrar AQUI antes de criar).

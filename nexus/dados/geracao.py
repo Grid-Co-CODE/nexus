@@ -33,6 +33,12 @@ Regras, cada uma com o caso que a criou:
 - **Duas abas iguais da mesma usina não ligam** (`copias`): 5 pares em 08/10 com 100% dos números de inversor iguais
   (a aba velha parou, a nova segue); somar pelo usina_id dobraria o kWh. Quem decide qual vale é a tela Ligações.
   Duas abas que são PARTES da usina ("X 1" e "X 2" da "X 1 e 2") ligam as duas.
+- **Cada dia de uma usina vem de UMA fonte** (`Vigencia`, declarada no catálogo em `VIGENCIA_DA_FONTE`, 16/12/2026):
+  as 9 usinas que saíram da operação da Thopen em dezembro/2026 ganharam aba no BD_Performance com o mesmo nome, e as
+  duas bases trazem os mesmos dias de dezembro (01 a 16/12, medido em 16/12). Ligada a aba nova, `copias` desligaria
+  as DUAS (a usina perderia a geração inteira, histórico incluído) e, sem ela, dezembro contaria em dobro. O corte vem
+  ANTES das cópias; o dia fora da vigência fica no fato sem usina (`MOTIVO_FORA_DA_VIGENCIA`), para a aba não
+  "encolher" e a carga não recusar a gravação.
 - **Dia repetido na mesma aba com valores diferentes sai inteiro** (não há como saber qual vale); repetido igual vale 1.
   Medido em 08/10: 0 nas duas fontes.
 - **O equipamento do inversor vem só do apelido** `BD_Thopen · coluna` / `BD_Performance · coluna` do módulo de
@@ -50,6 +56,7 @@ import math
 import re
 from collections import Counter, defaultdict
 from datetime import date, datetime
+from typing import NamedTuple
 
 from .calendario import data_id as _data_id
 
@@ -63,6 +70,7 @@ SISTEMA_COLUNA = {"bd_thopen": "BD_Thopen · coluna", "bd_performance": "BD_Perf
 MOTIVO_SEM_DE_PARA = "aba sem de-para publicado"
 MOTIVO_ABA_NOVA = "aba fora do de-para publicado"
 MOTIVO_COPIA = "aba com os mesmos números de outra aba da mesma usina (decidir na tela Ligações qual vale)"
+MOTIVO_FORA_DA_VIGENCIA = "dia fora da vigência desta fonte para a usina (catálogo: VIGENCIA_DA_FONTE)"
 
 CAB_USINA_DIA = ["geracao_usina_id", "data_id", "usina_id", "usina_ligada_por", "usina_motivo", "fonte", "aba",
                  "energia_medidor_kwh", "ipoa_kwh_m2", "ghi_kwh_m2", "chuva_mm", "disponibilidade_pct", "validado",
@@ -505,20 +513,51 @@ def copias(ligadas, hoje=None, minimo: int = 10, fracao: float = 0.9) -> set:
     return out
 
 
+# ── a fonte de cada período ─────────────────────────────────────────────────────────────────────────────────────────
+class Vigencia(NamedTuple):
+    """Os dias em que uma fonte vale para um grupo de usinas (`usinas` = usina_id; `de` e `ate` inclusivos, None = sem
+    ponta). Usina com vigência declarada para a fonte só tem desta fonte os dias dentro de uma delas; usina sem
+    declaração tem tudo. Quem declara é o catálogo (`catalogo.VIGENCIA_DA_FONTE`), nunca este módulo."""
+    fonte: str
+    usinas: frozenset
+    de: date | None
+    ate: date | None
+    porque: str
+
+
+def fora_da_vigencia(fonte: str, usina_id, dia: date, vigencias) -> bool:
+    regras = [v for v in vigencias or () if v.fonte == fonte and usina_id in v.usinas] if usina_id else []
+    return bool(regras) and not any((v.de is None or dia >= v.de) and (v.ate is None or dia <= v.ate) for v in regras)
+
+
+def pela_vigencia(fonte: str, usina_id, linhas: list[dict], vigencias) -> tuple[list[dict], list[dict]]:
+    """(dentro, fora) as linhas da aba pela vigência da fonte para a usina. A linha sem data fica dentro (conta como
+    `sem_data` lá, como sempre)."""
+    if not usina_id or not any(v.fonte == fonte and usina_id in v.usinas for v in vigencias or ()):
+        return linhas, []
+    col = _coluna(_cabecalho(linhas), "Data")
+    dentro, fora = [], []
+    for l in linhas:
+        d = data_da_linha(l.get(col)) if col is not None else None
+        (fora if d is not None and fora_da_vigencia(fonte, usina_id, d, vigencias) else dentro).append(l)
+    return dentro, fora
+
+
 # ── a montagem ──────────────────────────────────────────────────────────────────────────────────────────────────────
 def _pct(n, total) -> float:
     return round(100.0 * n / total, 1) if total else 0.0
 
 
 def montar(abas_por_fonte: dict, de_para, usinas, hoje, agora: str, *, apelidos=None, anterior=None,
-           maquina: str | None = None, origem_em: str | None = None) -> tuple[dict, list, dict]:
+           maquina: str | None = None, origem_em: str | None = None, vigencias=()) -> tuple[dict, list, dict]:
     """(tabelas do livro `nexus_geracao`, linhas do inversor × dia, relatório só com contagens). Não lê nem grava.
 
     `abas_por_fonte` = {"bd_thopen": {aba: linhas}, "bd_performance": {...}}; `de_para` e `usinas` = as abas do
     `cadastro_nexus` (o de-para publicado: sem os sistemas de aba, a usina fica vazia); `apelidos` = as linhas de
     `nexus_equipamentos · equipamento_apelido` (sem elas, `equipamento_id` vazio); `anterior` = as linhas do
     `fato_geracao_usina_dia` da carga anterior (para `encolhidas`); `origem_em` = quando as duas bases foram gravadas
-    (o que a API diz). O inversor × dia NÃO vai nas tabelas: não cabe em
+    (o que a API diz); `vigencias` = as `Vigencia` do catálogo (a carga passa `catalogo.VIGENCIA_DA_FONTE`). O
+    inversor × dia NÃO vai nas tabelas: não cabe em
     troca integral (~44 MB/dia) e espera a decisão do Levi (passo 0 ou livros mensais)."""
     hoje = hoje if isinstance(hoje, date) else date.fromisoformat(_txt(hoje)[:10])
     cad = {_id(u.get("usina_id")): u for u in usinas or ()
@@ -530,22 +569,38 @@ def montar(abas_por_fonte: dict, de_para, usinas, hoje, agora: str, *, apelidos=
     linhas_motivo = Counter()
     abas = [(fonte, aba, linhas, cols, usina_da_aba(SISTEMA_ABA[fonte], aba, de_para)) for fonte in FONTES
             for aba, linhas, cols in abas_de_geracao((abas_por_fonte or {}).get(fonte))]
-    duplicadas = copias([(f, a, u[0], ls) for f, a, ls, _c, u in abas], hoje)
-    por_usina = Counter(u[0] for f, a, _l, _c, u in abas if u[0] and (f, a) not in duplicadas)
-    for fonte, aba, linhas, cols, usina in abas:
+    # o corte pela vigência da fonte vem ANTES das cópias: o mesmo dezembro nas duas bases não é cópia, é troca de fonte
+    abas = [(f, a, *pela_vigencia(f, u[0], ls, vigencias), c, u) for f, a, ls, c, u in abas]
+    duplicadas = copias([(f, a, u[0], ls) for f, a, ls, _fora, _c, u in abas], hoje)
+    por_usina = Counter(u[0] for f, a, _l, _fora, _c, u in abas if u[0] and (f, a) not in duplicadas)
+    cortadas = 0
+
+    def parte(fonte, aba, linhas, cols, usina, equip, t_inv, t_usi):
+        li, ci = linhas_inversor_dia(fonte, aba, linhas, usina, t_inv, equip, hoje)
+        lu, cu = linhas_usina_dia(fonte, aba, linhas, usina, hoje, cols, li, t_usi)
+        fato_i.extend(li)
+        fato_u.extend(lu)
+        conta.update({f"inversor_{k}": v for k, v in ci.items()})
+        conta.update(cu)
+        return lu
+
+    for fonte, aba, linhas, fora, cols, usina in abas:
         abas_n[fonte] += 1
+        if fora:
+            # o dia fora da vigência fica no fato, sem usina: a fonte tem a linha, a usina não a soma, e a aba não
+            # "encolhe" para a carga seguinte; o teto é o da usina da aba (a física não mudou)
+            t_inv, t_usi, _tc = tetos(cad.get(usina[0]), maior)
+            n = len(parte(fonte, aba, fora, cols, (None, None, MOTIVO_FORA_DA_VIGENCIA), {}, t_inv, t_usi))
+            conta["dia_fora_da_vigencia"] += n
+            linhas_motivo[MOTIVO_FORA_DA_VIGENCIA] += n
+            cortadas += 1
         if (fonte, aba) in duplicadas:
             usina = (None, None, MOTIVO_COPIA)
         u = cad.get(usina[0])
         t_inv, t_usi, t_como = tetos(u, maior)
         teto_como[t_como] += 1
         equip = equipamentos_das_colunas(fonte, aba, cols, apel) if usina[0] else {}
-        li, ci = linhas_inversor_dia(fonte, aba, linhas, usina, t_inv, equip, hoje)
-        lu, cu = linhas_usina_dia(fonte, aba, linhas, usina, hoje, cols, li, t_usi)
-        fato_i += li
-        fato_u += lu
-        conta.update({f"inversor_{k}": v for k, v in ci.items()})
-        conta.update(cu)
+        lu = parte(fonte, aba, linhas, cols, usina, equip, t_inv, t_usi)
         conta["colunas_inversor"] += len(cols)
         conta["colunas_inversor_ligadas"] += len(equip)
         if usina[0]:
@@ -563,7 +618,8 @@ def montar(abas_por_fonte: dict, de_para, usinas, hoje, agora: str, *, apelidos=
     datas = sorted(l[1] for l in fato_u)
     # a aba que o Levi tirou da conta na tela Ligações (usina fora da operação da Grid) não é lacuna a consertar: o
     # percentual "sem as ignoradas" é o que a régua dos 98% da casa olha
-    ignoradas = sum(n for m, n in linhas_motivo.items() if m.startswith("ignorado"))
+    # (o dia fora da vigência da fonte também: a usina tem o dia pela outra fonte)
+    ignoradas = sum(n for m, n in linhas_motivo.items() if m.startswith("ignorado") or m == MOTIVO_FORA_DA_VIGENCIA)
     rel = {
         "gerado_em": agora, "abas": dict(abas_n), "linhas_usina_dia": n_u, "linhas_inversor_dia": n_i,
         "com_data": n_u, "com_usina": com_u, "pct_usina": _pct(com_u, n_u),
@@ -571,6 +627,7 @@ def montar(abas_por_fonte: dict, de_para, usinas, hoje, agora: str, *, apelidos=
         "pct_equipamento": _pct(com_eq, n_i), "usina_por": dict(como), "abas_sem_usina_por_motivo": dict(motivos),
         "linhas_sem_usina_por_motivo": dict(linhas_motivo), "pct_usina_sem_ignoradas": _pct(com_u, n_u - ignoradas),
         "abas_copia": len(duplicadas), "usinas_em_2_abas": sum(1 for n in por_usina.values() if n > 1),
+        "abas_cortadas_pela_vigencia": cortadas,
         "teto": dict(teto_como), "contagens": dict(sorted(conta.items())),
         "periodo": [datas[0], datas[-1]] if datas else None, "encolhidas": len(menores),
         "dias": len({l[1] for l in fato_u}),
@@ -582,6 +639,7 @@ def montar(abas_por_fonte: dict, de_para, usinas, hoje, agora: str, *, apelidos=
              "dia_repetido_divergente": conta["dia_repetido_divergente"],
              "abas_sem_usina": dict(motivos), "linhas_sem_usina": dict(linhas_motivo),
              "pct_usina_sem_ignoradas": _pct(com_u, n_u - ignoradas), "abas_copia": len(duplicadas),
+             "dia_fora_da_vigencia": conta["dia_fora_da_vigencia"], "abas_cortadas_pela_vigencia": cortadas,
              "usinas_em_2_abas": sum(1 for n in por_usina.values() if n > 1), "teto": dict(teto_como),
              "encolhidas": [f"{f}|{a}: {n0} -> {n1}" for f, a, n0, n1 in menores[:10]], "encolhidas_qtd": len(menores)}
     q = {"fato": "geracao_usina_dia", "livro_origem": "bd_thopen · bd_performance (1 aba por usina)", "linhas": n_u,

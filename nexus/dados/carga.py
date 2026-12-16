@@ -750,8 +750,10 @@ def montar_geracao(config, sessao, agora: datetime | None = None, *, apelidos=No
     origem_em = "; ".join(f"{f}: {le.atualizado.get(f)}" for f in geracao.FONTES)
     t_ler = round(time.time() - t0, 1)
     t1 = time.time()
+    from .catalogo import VIGENCIA_DA_FONTE      # a fonte de cada usina por período: declarada no catálogo
     tab, inversor, rel = geracao.montar(fontes, cad_de_para, usinas, agora.date(), agora.isoformat(timespec="seconds"),
-                                        apelidos=apelidos, anterior=anterior, maquina=_maquina(), origem_em=origem_em)
+                                        apelidos=apelidos, anterior=anterior, maquina=_maquina(), origem_em=origem_em,
+                                        vigencias=VIGENCIA_DA_FONTE)
     rel["tempo_s"] = {"ler": t_ler, "montar": round(time.time() - t1, 1)}
     return tab, inversor, rel
 

@@ -554,6 +554,31 @@ memória, e não grava sem as duas chaves, com o cadastro vazio, com nenhum nome
 - Cargo, equipe e status já saem em claro no `cadastro_nexus · pessoas`; o livro não repete.
 - Prova: `tests/test_dados_nomes_equipe_15_12.py` (banco de mentira).
 
+## A fonte de cada período na geração (16/12/2026; `geracao.Vigencia`, `catalogo.VIGENCIA_DA_FONTE`)
+
+**Para quê.** Cada dia de uma usina vem de UMA base. Caso que criou: em 15/12/2026 a Thopen avisou que 9 usinas saíram
+da operação dela; de dezembro em diante a coleta as grava no BD_Performance, em abas com o mesmo nome, e o BD_Thopen
+seguiu com os mesmos dias (01 a 16/12 nas duas, medido em 16/12). Ligar a aba nova sem o corte desligaria as DUAS
+(`copias`: 100% iguais em dezembro), e as 9 perderiam a geração inteira, histórico incluído; sem a regra das cópias,
+dezembro contaria em dobro.
+
+**Como.** A vigência é declarada no catálogo, por `usina_id` (o nome da aba muda) e por fonte, com as duas pontas
+inclusivas e o porquê: hoje o BD_Thopen até 30/11/2026 e o BD_Performance de 01/12/2026 para as 9 (ids 4, 72, 108,
+109, 110, 123, 124, 128 e 130). A montagem corta as linhas de cada aba pela vigência ANTES das cópias. O dia fora fica no
+fato sem usina, com `usina_motivo` = `MOTIVO_FORA_DA_VIGENCIA`: a aba não "encolhe" (a carga recusaria a gravação) e o
+corte não pesa nos 98% (`pct_usina_sem_ignoradas`). A qualidade conta `dia_fora_da_vigencia` e
+`abas_cortadas_pela_vigencia`. Usina sem vigência declarada não muda nada.
+- **A ordem importa:** o corte sobe ANTES de ligar as abas novas na tela Ligações. Ligadas sem o corte, a próxima carga
+  grava as 9 sem geração (a guarda do encolher não pega: a aba tem os mesmos dias). Até ligar, o dezembro delas fica sem
+  usina no fato (nenhuma tela lê o dezembro do fato hoje: o `kpi_mes` só usa os meses antes de 10/2026).
+- Ligar exige decisão manual (Ligar) na tela: a ponte automática não liga aba do BD_Performance a usina da Thopen
+  (`ligacoes.SEM_O_CLIENTE`), e as 9 seguem com o cliente Thopen no cadastro.
+- Usina nova na lista: as duas pontas, o porquê e a prova abaixo.
+
+**Prova.** `tests/test_dados_geracao_vigencia.py`. Com as bases de verdade, só lendo (16/12/2026), as 9 com as abas novas
+ligadas: sem o corte, 0 linhas ligadas (todas cópia); com o corte, novembro inteiro (30 dias) e dezembro 16 dias do
+BD_Performance, nenhum dia em dobro, e as linhas das outras usinas iguais (51.847 usina × dia e 826.245 inversor × dia).
+
 ## As regras (valem para todo dado novo)
 
 1. **Grão e tipo escritos antes de tudo** ("1 linha = …"; transação, foto periódica, foto acumulada ou sem medida).
