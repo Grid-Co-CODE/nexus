@@ -270,8 +270,8 @@ conta própria: remonta o MESMO quadro, pela função da tela, e conta os cartõ
 |---|---|---|
 | Chamados de garantia abertos | Chegaram + Ticket aberto (os números do alto do quadro, `q["n"]`); o gráfico é abriram × finalizados por semana, 12 semanas | `col`, `dias`, `dias_fim` |
 | Sem atualização há 5 dias ou mais | os cartões com o aviso laranja aceso | `parada` (`acomp_web.parada`, `DIAS_PARADA`), `dias_sem` só para a faixa e a ordem |
-| Com quem está | o status geral (Fabricante, Grid, Cliente, Standby, sem status) e quantos esperam o supervisor | `geral`, `status_ch` |
-| Por fabricante | a marca da nota; o chamado sem ela conta nos abertos e é dito à parte | `marca`, `geral`, `dias` |
+| Com quem está | o status geral; o painel mostra os três números da página do relatório de Garantias (com o fabricante, com a Grid, com o cliente, desde 16/12/2026) e quantos esperam o supervisor; a gaveta traz standby e sem status | `geral`, `status_ch` |
+| Por fabricante | a marca da nota; o chamado sem ela conta nos abertos e é dito à parte. Desde 16/12/2026 a barra de cada um vem dividida por com quem está, como a da página do relatório de Garantias (`fab["linhas"][i]["partes"]`, a legenda em `fab["leg"]`; cores pelos tokens: `--info` fabricante, `--verde` Grid, `--alerta` cliente, neutros standby e sem status) | `marca`, `geral`, `dias` |
 | Abertos há mais de 90 dias | os dias desde a chegada (a abertura da nota, na OS retroativa) | `dias` |
 | Por cliente | o cliente da OS | `cliente`, `geral`, `parada` |
 | Pendências | Esperam o ticket (a coluna Chegaram e o `mais_7` do quadro), Sem status, Sem local da falha (de tracker, `acomp_local`), Em verificação e Demandas do setor | |

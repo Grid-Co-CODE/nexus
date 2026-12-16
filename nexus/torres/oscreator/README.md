@@ -3248,18 +3248,31 @@ fundo que nem quando vamos criar OS." O menu e a janela são da plataforma (Moni
   quadro sem OS) continua à vista.
 - **Sem o "← Chamados" no Nexus:** a ponte tira o voltar do quadro (`ponte._SEM_VOLTAR_CHAMADOS`); no oem ele fica. O
   "← Acompanhamento" da tela de um chamado fica nos dois.
-- **Exportar relatório** (`relatorio_chamados.py`, `POST /os/chamados/acompanhamento/relatorio`): um checkbox por
-  cliente com chamado em andamento (o cliente do filtro vem marcado); um PDF por cliente, dois ou mais num .zip. O
-  modelo é a "Atualização dos chamados de garantia" que a gestão de chamados mandava ao cliente: o resumo executivo
-  (em andamento, aguardando o cliente, o fabricante, em tratativa pela Grid Co., em standby), a visão por usina com o
-  supervisor, os chamados por quem precisa agir (o ticket, a usina e o ativo, o status, a OS de campo e a de inspeção
-  quando a nota as traz, a última observação escrita na tela com a data, os dias em aberto) e os próximos passos, no
-  visual do PDF da OS. A última observação vai ao cliente: quem escreve sabe disso.
+- **Exportar relatório** (`relatorio_chamados.py` + `templates/relatorio_chamados.html`, `POST
+  /os/chamados/acompanhamento/relatorio`), desde 16/12/2026 a PÁGINA que a analista de chamados montava à mão para o
+  cliente (Levi: "gerar relatórios exatamente nesse estilo aí, tá? Com as mesmas funcionalidades [...] Dá para escolher
+  qualquer cliente [...] Coloca o logo também"). Um checkbox por cliente com chamado no quadro (em andamento ou concluído;
+  o do filtro vem marcado) e o **Todos os clientes** (uma página só, com a coluna e o filtro Cliente, para uso interno);
+  um `.html` por cliente, dois ou mais num `.zip`. A página abre sozinha, sem o Nexus e sem rede (vai por e-mail): os
+  dados (`rc.dados`, os campos do cartão, nada de conta nova), o CSS, o JS e o logo da Grid vão embutidos; as cores são as
+  dos documentos da Grid (o navy e o verde do PDF da OS), nunca o roxo da página dela. Tem as abas Em andamento
+  (Chegaram + Ticket aberto) e Concluídos (os Finalizados de 90 dias), os números de com quem está (o clique filtra), a
+  barra por fornecedor dividida por com quem está (o clique filtra), os filtros, a tabela que ordena, a última
+  atualização (a última observação da tela, que vai ao cliente: quem escreve sabe disso) e o clique na linha que abre o
+  histórico inteiro (as observações, o histórico da nota da OS retroativa sem a linha excluída e com a editada, a
+  abertura, e a OS de campo e a de inspeção quando a nota as traz). **Exportar PDF** é a impressão do navegador (A4
+  deitado, sem botões nem filtros, com o filtro escrito e as linhas abertas); **Exportar Excel** monta o `.xlsx` na
+  própria página (zip sem compressão, sem biblioteca), com as linhas filtradas na ordem da tabela e o histórico. O PDF
+  de 28/10 (reportlab, a "Atualização dos chamados de garantia") saiu. Prova:
+  `tests/test_oscreator_relatorio_pagina_16_12.py` (o texto com `</script>` não fecha o script; a página não carrega
+  nada de fora); no navegador, a página de um cliente e a de todos, os filtros, a ordem, o histórico, 375 px, a
+  impressão pelo Edge sem janela e o `.xlsx` gerado no Node e aberto no openpyxl.
 - **Exportar tabela** (`POST /os/chamados/acompanhamento/tabela`, na vista de tabela): as linhas que os filtros deixam,
   na ordem da tela, numa planilha (o cabeçalho congelado e o filtro do Excel), com o cliente, o Responsável UFV e os
   dias em aberto e sem atualização a mais. O nº da OS de campo e o da inspeção vêm logo depois da OS, desde 13/11/2026
   (pedido da área de chamados: "a inspeção vinculada aparece nos cartões do quadro, mas não vem na exportação"; o Levi,
-  também no PDF): a cadeia que o cartão lê da nota, vazia quando a nota não a traz
+  também no relatório, onde ela vai no histórico aberto e no Excel da página): a cadeia que o cartão lê da nota, vazia
+  quando a nota não a traz
   (`tests/test_oscreator_garantias_exportar_os_13_11.py`).
 - **As observações não esperam o banco lento** (`chamados_obs_store.listar`): vencida (60 s), a leitura de antes sai na
   hora e a aba é relida por trás, uma releitura por vez, e a que falha fica com a de antes. Medido em 28/10/2026: 20,2 s
@@ -3267,7 +3280,7 @@ fundo que nem quando vamos criar OS." O menu e a janela são da plataforma (Moni
   timed out" e desligava o pulso e o status. Só a 1ª leitura (sem nada guardado) e o Atualizar esperam.
 - Prova: `tests/test_oscreator_garantias_28_10.py`, `tests/test_oscreator_acomp_tabela_js_27_10.py` (os filtros no
   node). Na bancada: a exclamação, os filtros (Fabricante, Standby, um supervisor), o diálogo com um checkbox por
-  cliente, o relatório (um PDF; dois clientes, um .zip) e a planilha; a 375 px a página não rola para o lado e a caixa
+  cliente, o relatório (uma página; dois clientes, um .zip) e a planilha; a 375 px a página não rola para o lado e a caixa
   dos avisos fica na tela.
 
 ## Garantias: o selo da demanda do chamado (24/11/2026)
