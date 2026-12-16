@@ -3263,10 +3263,15 @@ fundo que nem quando vamos criar OS." O menu e a janela são da plataforma (Moni
   abertura, e a OS de campo e a de inspeção quando a nota as traz). **Exportar PDF** é a impressão do navegador (A4
   deitado, sem botões nem filtros, com o filtro escrito e as linhas abertas); **Exportar Excel** monta o `.xlsx` na
   própria página (zip sem compressão, sem biblioteca), com as linhas filtradas na ordem da tabela e o histórico. O PDF
-  de 28/10 (reportlab, a "Atualização dos chamados de garantia") saiu. Prova:
+  de 28/10 (reportlab, a "Atualização dos chamados de garantia") saiu. **Pela metade não sai:** sem o banco das
+  observações (todo chamado viraria "Sem status" e "Sem comentário registrado") ou sem o quadro do Fracttal, a rota
+  responde 503 com o motivo e o diálogo o mostra. A página de todos os clientes leva o selo **Uso interno**. O histórico
+  junta observação e linha da nota pela data, e a ordem pela última atualização usa a data ISO (`cdi`). Prova:
   `tests/test_oscreator_relatorio_pagina_16_12.py` (o texto com `</script>` não fecha o script; a página não carrega
   nada de fora); no navegador, a página de um cliente e a de todos, os filtros, a ordem, o histórico, 375 px, a
-  impressão pelo Edge sem janela e o `.xlsx` gerado no Node e aberto no openpyxl.
+  impressão pelo Edge sem janela e o `.xlsx` gerado no Node e aberto no openpyxl
+  (`tests/test_oscreator_relatorio_pagina_js_16_12.py` roda o JS da página no Node: a ordem e o Excel, com a célula
+  acima de 32.767 caracteres cortada e o emoji inteiro).
 - **Exportar tabela** (`POST /os/chamados/acompanhamento/tabela`, na vista de tabela): as linhas que os filtros deixam,
   na ordem da tela, numa planilha (o cabeçalho congelado e o filtro do Excel), com o cliente, o Responsável UFV e os
   dias em aberto e sem atualização a mais. O nº da OS de campo e o da inspeção vêm logo depois da OS, desde 13/11/2026
