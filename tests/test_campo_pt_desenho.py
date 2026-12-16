@@ -8,8 +8,10 @@ quadro e as outras telas levam ao card. App falso, banco falso e nomes de mentir
 import base64
 import io
 import json
+import socket
 import time
 import urllib.error
+import urllib.request
 
 import pytest
 
@@ -127,6 +129,82 @@ def test_o_app_que_recusa_a_assinatura_faz_a_decisao_nao_gravar(app, com_respons
     c.post("/os/_nexus/pt/PT-1/decidir", data=dict(FORM, decisao="de_acordo", assinatura_png=ASSINATURA_PNG))
     assert _decisoes(com_responsavel) == [] and not pasta.exists()
     assert "O App não recebeu a assinatura" in c.get(CARD_PT1).get_data(as_text=True)
+
+
+class _RedeQueCai(_AppFalso):
+    """16/12/2026: a conexão do servidor do Nexus caía antes de o pedido chegar ao App (as leituras do Fracttal falhavam
+    do mesmo jeito, "Connection reset by peer"); as `falhas` primeiras tentativas caem assim, as outras chegam."""
+    def __init__(self, falhas, motivo=None):
+        super().__init__()
+        self.falhas, self.motivo = falhas, motivo or ConnectionResetError(104, "Connection reset by peer")
+
+    def __call__(self, req, timeout=None):
+        if self.falhas > 0:
+            self.falhas -= 1
+            self.pedidos.append({"caiu": True})
+            raise urllib.error.URLError(self.motivo)
+        return super().__call__(req, timeout)
+
+
+@pytest.fixture
+def rede(app, monkeypatch, envio):
+    monkeypatch.setattr(PDz, "_dormir", lambda s: None)
+    def usar(falhas, motivo=None):
+        falso = _RedeQueCai(falhas, motivo)
+        monkeypatch.setattr(R, "_abrir", falso)
+        return falso
+    return usar
+
+
+def test_a_conexao_que_cai_antes_de_chegar_ao_app_tenta_de_novo_sozinha(app, com_responsavel, pasta, rede):
+    """16/12/2026, pelo Teams: "O App não recebeu a assinatura (o App não respondeu (URLError))". O pedido nem chegou
+    ao App (nenhuma assinatura do servidor no App Insights) e a leitura seguinte, um minuto depois, chegou: a queda da
+    conexão antes de o App receber se tenta de novo, sem o Responsável UFV ter de clicar outra vez."""
+    falso = rede(falhas=2)
+    _cliente(app).post("/os/_nexus/pt/PT-1/decidir", data=dict(FORM, decisao="de_acordo", assinatura_png=ASSINATURA_PNG))
+    assinatura = falso.pedidos[:3]           # depois vem a entrega da decisão ao App (`pt_entrega`), na hora nos testes
+    assert [bool(p.get("caiu")) for p in assinatura] == [True, True, False]
+    assert assinatura[-1]["url"].endswith("/assinatura-aprovador")
+    assert _decisoes(com_responsavel) == [("PT-1", "de_acordo")] and pasta.exists()
+
+
+def test_a_rede_que_nao_volta_diz_o_motivo_e_nao_grava(app, com_responsavel, pasta, rede):
+    """Depois das tentativas, o aviso diz o que houve em palavras (o "URLError" sozinho não dizia nada a ninguém)."""
+    falso = rede(falhas=99)
+    c = _cliente(app)
+    c.post("/os/_nexus/pt/PT-1/decidir", data=dict(FORM, decisao="de_acordo", assinatura_png=ASSINATURA_PNG))
+    assert len(falso.pedidos) == PDz.TENTATIVAS >= 3
+    assert _decisoes(com_responsavel) == [] and not pasta.exists()
+    card = c.get(CARD_PT1).get_data(as_text=True)
+    assert "a conexão com o App caiu" in card and "URLError" not in card
+
+
+@pytest.mark.parametrize("motivo, texto", [
+    (socket.gaierror(-3, "Temporary failure in name resolution"), "não achou o endereço do App"),
+    (ConnectionRefusedError(111, "Connection refused"), "recusou a conexão"),
+    (TimeoutError("timed out"), "não abriu a tempo"),
+    (ConnectionResetError(104, "Connection reset by peer"), "a conexão com o App caiu"),
+])
+def test_cada_queda_de_rede_tem_o_seu_motivo(monkeypatch, motivo, texto):
+    def cai(req, timeout=None):
+        raise urllib.error.URLError(motivo)
+    monkeypatch.setattr(R, "_abrir", cai)
+    with pytest.raises(R.SemConexao) as e:
+        R._chamar(urllib.request.Request("https://app.invalid/x"))
+    assert texto in str(e.value) and isinstance(e.value, R.FonteErro)
+
+
+def test_a_resposta_que_demora_nao_se_repete(app, com_responsavel, pasta, envio, monkeypatch):
+    """O tempo esgotado esperando a RESPOSTA (o TimeoutError de 09/12) pode ter gravado no App: não se manda de novo."""
+    monkeypatch.setattr(PDz, "_dormir", lambda s: None)
+    vezes = []
+
+    def lento(req, timeout=None):
+        vezes.append(1)
+        raise TimeoutError("The read operation timed out")
+    monkeypatch.setattr(R, "_abrir", lento)
+    _cliente(app).post("/os/_nexus/pt/PT-1/decidir", data=dict(FORM, decisao="de_acordo", assinatura_png=ASSINATURA_PNG))
+    assert len(vezes) == 1 and _decisoes(com_responsavel) == []
 
 
 def test_o_card_tem_o_quadro_e_as_outras_telas_levam_a_ele(app, com_responsavel, logado):

@@ -69,6 +69,33 @@ class FonteErro(RuntimeError):
     """O App não deu a lista ou recusou o pedido; o texto é para a tela (nunca leva a chave)."""
 
 
+class SemConexao(FonteErro):
+    """A conexão não abriu ou caiu ANTES de o pedido chegar inteiro ao App (o `URLError` do urllib: endereço, conexão,
+    TLS ou envio do corpo). O App não recebeu nada, então mandar de novo é seguro (a assinatura da PT, `pt_desenho`).
+    16/12/2026: o card dizia só "(o App não respondeu (URLError))", e ninguém sabia o que fazer com isso."""
+
+
+def _motivo_da_rede(motivo) -> str:
+    """O `reason` do URLError em palavras, com o tipo entre parênteses para quem investiga. Começa como a frase de
+    antes ("o App não respondeu"), que as telas dos relatos e dos incidentes já mostram."""
+    import socket
+    import ssl
+    tipo = type(motivo).__name__ if isinstance(motivo, BaseException) else "URLError"
+    if isinstance(motivo, socket.gaierror):
+        txt = "o servidor do Nexus não achou o endereço do App"
+    elif isinstance(motivo, ConnectionRefusedError):
+        txt = "o App recusou a conexão"
+    elif isinstance(motivo, TimeoutError):
+        txt = "a conexão com o App não abriu a tempo"
+    elif isinstance(motivo, ssl.SSLError):
+        txt = "a conexão segura com o App falhou"
+    elif isinstance(motivo, (ConnectionError, OSError)):
+        txt = "a conexão com o App caiu"
+    else:
+        txt = "a conexão com o App não abriu"
+    return f"o App não respondeu: {txt} ({tipo})"
+
+
 def limpar() -> None:
     _CACHE.clear()
 
@@ -127,7 +154,9 @@ def _chamar(req, timeout: float = TIMEOUT_S) -> dict:
         if ex.code == 404:
             raise FonteErro("o App não tem a rota dos relatos para o Nexus, ou não achou o relato") from None
         raise FonteErro(f"o App respondeu {ex.code}") from None
-    except (urllib.error.URLError, TimeoutError, OSError) as ex:
+    except urllib.error.URLError as ex:
+        raise SemConexao(_motivo_da_rede(ex.reason)) from None
+    except (TimeoutError, OSError) as ex:
         raise FonteErro(f"o App não respondeu ({type(ex).__name__})") from None
     except ValueError:
         raise FonteErro("o App respondeu algo que não é JSON") from None

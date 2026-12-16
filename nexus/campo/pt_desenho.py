@@ -26,8 +26,10 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import re
 import secrets
+import time
 from pathlib import Path
 
 PNG = b"\x89PNG\r\n\x1a\n"
@@ -40,6 +42,17 @@ COMO = ("desenho", "imagem")       # como a assinatura chegou ao quadro do card;
 # (o App não respondeu (TimeoutError)). Nada foi salvo", e o Responsável UFV mandou o print. O card trava os botões e diz
 # "Enviando" enquanto espera
 ASSINATURA_TIMEOUT_S = 45
+# a conexão que cai antes de chegar ao App (16/12/2026): desde as 08:55 o servidor do Nexus perdia conexões de saída (as
+# leituras do Fracttal com "Connection reset by peer" e "NewConnectionError"), e um Responsável UFV mandou pelo Teams "O
+# App não recebeu a assinatura (o App não respondeu (URLError))"; nenhuma assinatura chegou ao App, e a leitura dos
+# relatos, um minuto depois, chegou. A queda ANTES de o App receber (`relatos_app.SemConexao`) se tenta de novo, depois
+# de PAUSAS_S; o tempo esgotado esperando a RESPOSTA não (o App pode ter gravado). Nada se tenta de novo depois de
+# ORCAMENTO_S, para o card não passar de ~1 min
+TENTATIVAS = 3
+PAUSAS_S = (2, 5)
+ORCAMENTO_S = 20
+_dormir = time.sleep
+log = logging.getLogger(__name__)
 
 
 class Recusada(ValueError):
@@ -141,9 +154,18 @@ def enviar_ao_app(numero, codigo, png: bytes, quem_hmac: str) -> None:
                                  headers={"X-Nexus-Chave": R._conf(R.NOME_CHAVE), "Accept": "application/json",
                                           "Content-Type": "application/json; charset=utf-8",
                                           "User-Agent": "Nexus-GridCo/1 (pt-assinatura)"})
-    try:
-        d = R._chamar(req, timeout=ASSINATURA_TIMEOUT_S)
-    except R.FonteErro as ex:
-        raise Recusada(f"O App não recebeu a assinatura ({ex}). Nada foi salvo; tente de novo.") from None
+    inicio = time.monotonic()
+    for tentativa in range(1, TENTATIVAS + 1):
+        try:
+            d = R._chamar(req, timeout=ASSINATURA_TIMEOUT_S)
+            break
+        except R.SemConexao as ex:
+            log.warning("pt assinatura ao App: a tentativa %d de %d caiu antes de chegar: %s", tentativa, TENTATIVAS, ex)
+            if tentativa == TENTATIVAS or time.monotonic() - inicio > ORCAMENTO_S:
+                raise Recusada(f"O App não recebeu a assinatura ({ex}; {tentativa} tentativa(s)). Nada foi salvo; "
+                               "tente de novo em alguns minutos.") from None
+            _dormir(PAUSAS_S[min(tentativa, len(PAUSAS_S)) - 1])
+        except R.FonteErro as ex:
+            raise Recusada(f"O App não recebeu a assinatura ({ex}). Nada foi salvo; tente de novo.") from None
     if not isinstance(d, dict) or d.get("ok") is not True:
         raise Recusada("O App não confirmou a assinatura. Nada foi salvo; tente de novo.")
