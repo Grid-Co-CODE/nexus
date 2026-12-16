@@ -3526,6 +3526,11 @@ subtarefas só no PCM), pelo `window.SolicForm` de cada tela
 editadas). O **Limpar** tira tudo da tela, o da IA e o digitado. `/os/solicitacao/ia` leva à do PCM com a caixa aberta
 (`?ia=1`). Sem a chave 4 no Nexus, nada disso aparece. A 1ª versão (a janela de vidro com a ficha própria) saiu no mesmo
 dia por este pedido.
+- **O botão é o destaque da tela (16/12/2026**, Levi: "dá um destaque melhor nesse pedir com a IA, bota um verde grid, uma
+  coisa pulsante não, mas uma coisa mais chamativa"): o lima cheio do botão principal (`--btn`, segue o tema), em pílula, com
+  o brilho da IA (um SVG, não emoji), um halo parado e a explicação no passar do mouse; o reflexo do hover corre uma vez, sem
+  laço. Aberta a caixa, vira contorno. O seletor começa por `.sia-abrir` porque o teste do contraste do claro trata o resto do
+  `solic_ia.css` como texto sobre a caixa escura (`FORA_DA_CAIXA`).
 - **De todos desde 02/12/2026** (Levi: "esse botão de pedir à IA tem que estar livre para todos usarem"; de 15/11 a 02/12
   ficou em teste, só com o administrador do Nexus): a ponte marca cada pedido (`ponte.ia_liberada`, `os_web.ia_liberada`)
   como liberado. `NEXUS_PEDIR_COM_IA=0` no `.env` volta ao teste: só o administrador vê o botão e usa o preencher, e os

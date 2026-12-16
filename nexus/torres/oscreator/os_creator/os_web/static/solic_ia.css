@@ -10,6 +10,7 @@
   --sia-lima:#98c838; --sia-sobre-lima:#14161f; --sia-lima-suave:rgba(152,200,56,.12); --sia-lima-borda:rgba(152,200,56,.42);
   --sia-sec:#262b3b; --sia-sec-txt:#cdd2e0;
   --sia-alerta:#f3d99b; --sia-critico:#f5766b; --sia-ok:#8fce3f; --sia-sombra:rgba(0,0,0,.55);
+  --sia-halo:rgba(152,200,56,.22); --sia-brilho:rgba(255,255,255,.5);
   --sia-mono:ui-monospace,"Cascadia Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
 }
 
@@ -18,7 +19,19 @@
 .sia-barra{margin:0 0 12px;padding:9px 12px 8px;border:1px solid var(--sia-lima-borda);border-radius:12px;
   background:var(--sia-vidro);color:var(--sia-texto);font-family:var(--sia-mono);box-shadow:0 10px 30px -18px var(--sia-sombra)}
 .sia-barra input,.sia-barra textarea,.sia-barra button{font-family:var(--sia-mono)}
-.sia-abrir.on{border-color:var(--verde);color:var(--verde)}       /* fora da caixa: segue o tema da página */
+/* o botão do alto (16/12/2026, Levi: "dá um destaque melhor nesse pedir com a IA, bota um verde grid, uma coisa pulsante
+   não, mas uma coisa mais chamativa"): o lima cheio do botão principal (--btn, segue o tema da página), em pílula, com o
+   brilho da IA e um halo parado; no passar do mouse um reflexo corre UMA vez. Com a caixa aberta (.on) vira contorno */
+.sia-abrir.os-btn{position:relative;overflow:hidden;gap:7px;padding:9px 17px 9px 13px;border:1px solid var(--btn);border-radius:999px;
+  background:var(--btn);color:var(--btn-txt);font-weight:800;box-shadow:0 0 0 3px var(--sia-halo)}
+.sia-abrir.os-btn svg{width:16px;height:16px;flex:none;fill:currentColor}
+.sia-abrir.os-btn::after{content:"";position:absolute;inset:0;pointer-events:none;transform:translateX(-120%);
+  background:linear-gradient(110deg,transparent 35%,var(--sia-brilho) 50%,transparent 65%);transition:transform .7s ease}
+.sia-abrir.os-btn:hover{background:var(--btn);box-shadow:0 0 0 4px var(--sia-halo)}
+.sia-abrir.os-btn:hover::after{transform:translateX(120%)}
+.sia-abrir.os-btn:focus-visible{outline:2px solid var(--verde);outline-offset:3px}
+.sia-abrir.os-btn.on{background:transparent;color:var(--verde);border-color:var(--verde)}
+@media (prefers-reduced-motion:reduce){.sia-abrir.os-btn::after{transition:none;display:none}}
 :where(html[data-tema="claro"]) .sia-barra{box-shadow:0 8px 24px -16px var(--sia-sombra)}   /* na página clara, a sombra curta */
 .sia-prompt{display:flex;align-items:flex-end;gap:8px}
 .sia-sinal{font-size:16px;font-weight:700;color:var(--sia-lima);line-height:36px}

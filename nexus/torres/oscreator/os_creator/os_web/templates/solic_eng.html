@@ -14,7 +14,7 @@
     <a class="os-btn secondary os-voltar" href="/os/">&larr; Início</a>
     <span class="os-head-titulo">Nova solicitação</span>
     <span class="os-cresce"></span>
-    {% if ia and ia.tem_chave %}<button type="button" class="os-btn secondary sia-abrir" data-sia-abrir>Pedir com IA</button>{% endif %}
+    {% if ia and ia.tem_chave %}<button type="button" class="os-btn sia-abrir" data-sia-abrir title="Diga em uma frase o que precisa: a IA preenche a solicitação e você confere antes de enviar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.5l1.8 5.4 5.4 1.8-5.4 1.8L12 16.9l-1.8-5.4-5.4-1.8 5.4-1.8z"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>Pedir com IA</button>{% endif %}
     <div class="os-seg" role="tablist" aria-label="Para quem é a solicitação">
       <a class="os-seg-btn" role="tab" aria-selected="false" href="/os/solicitacao">PCM</a>
       <a class="os-seg-btn{% if setor == 'engenharia' %} on{% endif %}" role="tab" aria-selected="{{ 'true' if setor == 'engenharia' else 'false' }}" href="/os/solicitacao/engenharia">Engenharia</a>

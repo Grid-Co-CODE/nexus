@@ -375,3 +375,20 @@ def test_a_ficha_diz_qual_modelo_respondeu_e_em_quanto_tempo(ia, monkeypatch):
                                                         "segundos": 3.4})
     f = ia.post("/os/api/solic/ia/preencher", json={"setor": "pcm", "texto": "inversor 1.1"}).get_json()
     assert f["ia_info"] == {"modelo": "google/gemma-4-31b-it", "segundos": 3.4, "tokens": {}}
+
+
+def test_o_botao_do_alto_e_o_destaque_da_tela():
+    """16/12/2026, Levi: "dá um destaque melhor nesse pedir com a IA, bota um verde grid, uma coisa pulsante não, mas uma
+    coisa mais chamativa". O botão das duas telas da Nova solicitação é o lima cheio, em pílula, com o brilho da IA e a
+    explicação no passar do mouse; nada de animação em laço (o reflexo corre uma vez, no hover)."""
+    from pathlib import Path
+    web = Path(IA.__file__).parent
+    for tela in ("solic.html", "solic_eng.html"):
+        t = (web / "templates" / tela).read_text(encoding="utf-8")
+        i = t.index("data-sia-abrir")
+        botao = t[t.rindex("<button", 0, i):t.index("</button>", i)]
+        assert "secondary" not in botao and "<svg" in botao and 'title="Diga em uma frase' in botao, tela
+    css = (web / "static" / "solic_ia.css").read_text(encoding="utf-8")
+    assert ".sia-abrir.os-btn{" in css and "background:var(--btn)" in css and "border-radius:999px" in css
+    regras = [linha for linha in css.splitlines() if ".sia-abrir" in linha]
+    assert regras and not any("animation" in r for r in regras)      # o cursor do prompt pisca; o botão, não
