@@ -77,7 +77,9 @@ lê e clareiam o texto escuro; apagam o `<style>` (as regras `data-ogsc`/`data-o
 rgb(83,86,97)) e o botão verde virou verde-escuro com letra branca. **Imagem ele não repinta**, e carrega as do
 `app.gridco.com.br` sem pedir (provado numa sonda): o fundo escuro vai como `bgcolor` + `background-color` + a imagem lisa
 de `nexus/static/email/fundo-*.png` (página #090d18, cartão #161d30, topo #0f1526), e o que é texto escuro sobre o verde
-vira imagem (`botao-*.png`, em 2x). Texto claro, verde sobre escuro e contorno passam intactos. As imagens saem de
+vira imagem (`botao-*.png`, em 2x). Texto claro, verde sobre escuro e contorno passam intactos. O Outlook clássico (motor
+do Word) não arredonda canto: no 1º teste a pílula e os círculos verdes chegaram quadrados, então **toda pílula e círculo
+é imagem** (`passo-1..3.png`, `botao-mandar-sugestao.png`); só as caixas escuras ficam com canto reto lá. As imagens saem de
 `python ferramentas/imagens_email.py nexus/static/email` (Segoe UI negrito, a estrela do svg do `solic.html`, o fundo de
 onde o botão senta pintado nos cantos); botão novo entra ali.
 
