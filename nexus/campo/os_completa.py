@@ -417,6 +417,25 @@ def pdf(folio: int, usinas: set[int] | None, b, leitor=None, baixar=None) -> tup
     return dados, f"OS {folio}.pdf"
 
 
+def do_banco(o: dict) -> dict:
+    """O card com o retrato do banco (`os_do_cliente`), quando o Fracttal não respondeu: o MESMO desenho do card (o Levi,
+    16/12/2026, vendo a página antiga: "essa tela ridícula aqui de feia"), só com o que o retrato tem (a usina, os
+    ativos, a situação de cada um, a abertura, a programação e a conclusão). Subtarefas, pessoas, notas e anexos não
+    estão no banco e não se inventam: o card diz que não carregaram, e o PDF (que precisa deles) não aparece."""
+    rot, cor = STATUS_OS.get(o.get("status_id") or 1, STATUS_OS[1])
+    dia = lambda d, f="%d/%m/%Y": d.strftime(f) if d else "—"      # noqa: E731
+    tarefas = []
+    for n, a in enumerate(o.get("ativos") or [], 1):
+        sit, cls = SITUACAO.get(a.get("estado") or "", SITUACAO["nao_iniciada"])
+        tarefas.append({"n": n, "ativo": a["ativo"], "situacao": sit, "sit": cls, "programada": dia(a.get("programada"), "%d/%m"),
+                        "fim": dia(a.get("fim"), "%d/%m") if a.get("fim") else ""})
+    feito = _conta([{"feita": t["sit"] == "ok"} for t in tarefas])
+    return {"resumo": True, "os": o["os"], "tipo": o.get("tipo") or "OS", "status": rot, "status_cor": cor,
+            "usinas": [o["usina"]] if o.get("usina") else [], "ativos": [t["ativo"] for t in tarefas],
+            "feito": feito, "aberta": dia(o.get("aberta")), "programada": dia(o.get("programada")),
+            "concluida": dia(o.get("concluida")), "tarefas": tarefas}
+
+
 def limpar() -> None:
     with _TRAVA:
         _GUARDA.clear()

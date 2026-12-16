@@ -45,6 +45,7 @@ def os_do_cliente(numero: int, usinas: set[int] | None) -> dict | None:
         nome_usina = ""
     status = {D._txt(t.get("status_os")) for t in tarefas}
     estados = [D._txt(t.get("estado_tarefa")) for t in tarefas]
+    status_id = 2 if "em_verificacao" in status else 3 if all(e == "finalizada" for e in estados) else 1
     if "em_verificacao" in status:
         sit, tom = "concluída, em conferência da Grid", "ok"
     elif all(e == "finalizada" for e in estados):
@@ -57,6 +58,7 @@ def os_do_cliente(numero: int, usinas: set[int] | None) -> dict | None:
     for t in sorted(tarefas, key=lambda x: (str(x.get("codigo_ativo") or ""), D._int(x.get("data_id_programada")) or 0)):
         rot, tm = _SITUACAO_TAREFA.get(D._txt(t.get("estado_tarefa")), ("a fazer", "alerta"))
         ativos.append({"ativo": D._txt(t.get("codigo_ativo")) or "Usina", "situacao": rot, "tom": tm,
+                       "estado": D._txt(t.get("estado_tarefa")),
                        "programada": _dia(t.get("data_id_programada")), "fim": _dia(t.get("data_id_fim"))
                        if D._txt(t.get("estado_tarefa")) == "finalizada" else None})
     datas = lambda campo: [d for d in (_dia(t.get(campo)) for t in tarefas) if d]   # noqa: E731
@@ -64,6 +66,7 @@ def os_do_cliente(numero: int, usinas: set[int] | None) -> dict | None:
     tipos = sorted({_TIPO.get(D._txt(t.get("tipo_tarefa")), D._txt(t.get("tipo_tarefa")).capitalize())
                     for t in tarefas if D._txt(t.get("tipo_tarefa"))})
     return {"os": numero, "usina": nome_usina, "tipo": " · ".join(tipos) or "OS", "situacao": sit, "tom": tom,
+            "status_id": status_id,
             "aberta": min(datas("data_id_criacao"), default=None), "programada": min(datas("data_id_programada"),
                                                                                      default=None),
             "concluida": max(fins, default=None), "ativos": ativos}

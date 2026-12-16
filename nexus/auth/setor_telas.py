@@ -170,11 +170,20 @@ def ler(base: str, sessao, forcar: bool = False) -> dict:
     return c
 
 
+# a tela do cliente que nasce aberta junto de outra (16/12/2026, Levi, no Modo cliente sem a aba nova: "Também não incluiu
+# a parte de chamados. Tem que incluir"): os Chamados do cliente abrem com o Comando dele enquanto ninguém decidir a tela
+# deles em Base › Acessos; desmarcar lá grava a decisão, e ela vale
+JUNTO_DE_NO_CLIENTE = {"campo/chamados": "campo/cliente"}
+
+
 def vigentes(decisoes: list[dict]) -> dict[int, set[str]]:
     """{setor_id: {telas liberadas}} pela última decisão de cada setor × tela (pela hora; empate fica na ordem do livro)."""
     ultima = {}
     for d in sorted(decisoes or [], key=lambda x: x["decidida_em"]):
         ultima[(d["setor_id"], RENOMEADAS.get(d["tela"], d["tela"]))] = d["liberada"]
+    for tela, mae in JUNTO_DE_NO_CLIENTE.items():
+        if (SID.CLIENTES, tela) not in ultima and ultima.get((SID.CLIENTES, mae)):
+            ultima[(SID.CLIENTES, tela)] = True
     out: dict[int, set[str]] = {}
     for (sid, tela), lib in ultima.items():
         if lib:

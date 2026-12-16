@@ -162,7 +162,7 @@ def _saudacao() -> str:
 @bp.route("/cliente/os/<int:numero>")
 def cliente_os(numero):
     """A OS só leitura. Desde 16/12/2026, o card inteiro do Fracttal (`campo/os_completa.py`: subtarefas, horários,
-    etiquetas, pessoas e anexos, sem as ações); sem o Fracttal agora, o cartão do banco de 08/11/2026 com o aviso. O cliente
+    etiquetas, pessoas e anexos, sem as ações); sem o Fracttal agora, o mesmo card com o retrato do banco (`do_banco`). O cliente
     (e o administrador no Modo cliente) só abre OS de usina dele; a Grid, qualquer uma. Mora debaixo de /cliente/ para o
     portão do cliente a tratar como a tela."""
     from ...auth import setor_telas
@@ -182,13 +182,14 @@ def cliente_os(numero):
     except Exception as e:      # noqa: BLE001 — sem o Fracttal agora, o cartão do banco
         _log.warning("OS %s do cliente: o Fracttal não respondeu (%s)", numero, type(e).__name__)
         o = OSC.os_do_cliente(numero, usinas)
+        c = OC.do_banco(o) if o else None   # o mesmo card, com o que o banco tem (16/12/2026: "ridícula de feia")
     if request.args.get("parcial") == "1":
         # a janela por cima da tela (static/cliente-os.js): só o card; sem ele, a janela leva à página, que explica
         if not c:
-            return "", 409 if o else 404
+            return "", 404
         return render_template("campo/_os_card.html", c=c, parcial=True)
-    return render_template("campo/cliente_os.html", torre=TORRE, tela=TORRE.tela("cliente"), c=c, o=o, numero=numero,
-                           volta=volta), (200 if (c or o) else 404)
+    return render_template("campo/cliente_os.html", torre=TORRE, tela=TORRE.tela("cliente"), c=c, numero=numero,
+                           volta=volta), (200 if c else 404)
 
 
 @bp.route("/cliente/os/<int:numero>/pdf")

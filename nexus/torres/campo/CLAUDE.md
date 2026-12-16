@@ -2490,7 +2490,9 @@ Poço, aí embaixo tem Capitão Poço /PA". O esboço aprovado é local (`docs/m
     com o fabricante, com a Grid, concluídos), as abas Em andamento e Concluídos, o filtro digitável e a tabela; o
     clique no chamado abre na linha o ticket do fornecedor, a OS de campo e a inspeção (que abrem o card da OS) e o
     histórico de status e comentários, com a abertura no fim. Sem o responsável interno. A usina sai com o nome do
-    cadastro. **A tela nasce fechada**: quem libera para o setor Clientes é o Levi (Base › Acessos, `campo/chamados`).
+    cadastro. **Abre junto com o Comando** (Levi, 16/12/2026: "Também não incluiu a parte de chamados. Tem que
+    incluir"): `setor_telas.JUNTO_DE_NO_CLIENTE` dá `campo/chamados` ao setor Clientes quando `campo/cliente` está
+    liberado e ninguém decidiu a tela dos Chamados; desmarcar em Base › Acessos grava a decisão, e ela vale.
 - **O card inteiro da OS** (16/12/2026, Levi: "ao clicar na OS deveria aparecer o card da OS, de acordo com o OS Creator
   [...] todas as informações, as subtarefas, os horários, as etiquetas, os responsáveis, quem criou, os anexos"): ver "A
   OS só leitura" abaixo. A regra de 08/11 (sem quem fez e sem comentário) mudou com este pedido.
@@ -2545,8 +2547,10 @@ todas**; as telas sensíveis (Mapa de equipe, FMEA, Incidentes) ganham **versão
   - **O PDF** (`/pdf`) é o do OS Creator (`os_web/os_pdf.py`), montado com o que o card leu, sem a seção dos Recursos
     (traz custo; `m["recursos"] = False`, o PDF da Grid segue igual) e com as fotos baixadas pelo Nexus (60 s; a que
     passar sai "não veio"). O botão diz "Gerando o PDF..." até ele chegar.
-  - Sem o Fracttal agora, o cartão de 08/11/2026 (o retrato `fato_tarefa_os`, `campo/os_do_cliente.py`) com o aviso. OS
-    de usina de outro cliente ou inexistente = 404 "não achamos". `?volta=` só aceita `/t/...`. Toda OS que o cliente vê
+  - Sem o Fracttal agora, o MESMO card (janela e página) com o retrato `fato_tarefa_os` (`campo/os_do_cliente.py` →
+    `os_completa.do_banco`, `c.resumo`): usina, ativos, situação de cada um, abertura, programação e conclusão, o aviso
+    de que o resto não carregou e sem o PDF. O cartão antigo de 08/11 saiu (Levi, 16/12/2026: "essa tela ridícula aqui
+    de feia"). OS de usina de outro cliente ou inexistente = 404 "não achamos", também no desenho do card. `?volta=` só aceita `/t/...`. Toda OS que o cliente vê
     numa tela linka para cá.
 - **Rondas** (`campo/versao_cliente.rondas`, `campo/rondas_cliente.html`; a tela `rondas` tem `do_cliente=True`):
   **por usina desde 16/12/2026** (Levi: "agrupa por usina, mostra só a última ronda aí. Se o cliente clicar, ele vai ver

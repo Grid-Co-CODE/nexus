@@ -6,35 +6,14 @@
 {# A OS só leitura. Desde 16/12/2026 é o card INTEIRO do OS Creator, sem as ações (o desenho e o porquê em
    campo/_os_card.html; a conta em nexus/campo/os_completa.py). Nas telas do cliente ele abre numa janela por cima
    (static/cliente-os.js, a mesma rota com ?parcial=1); esta página é a do link aberto direto ou em outra aba. Sem o
-   Fracttal agora, o cartão de 08/11 (o retrato do banco, nexus/campo/os_do_cliente.py) com o aviso. #}
+   Fracttal agora, o MESMO card com o retrato do banco (os_completa.do_banco), com o aviso. #}
 {% if c %}
 <div class="osx osx-pagina">{% include "campo/_os_card.html" %}</div>
 {% else %}
-<div class="campo-nativa cos-pagina">
-  <p class="cos-volta"><a href="{{ raiz }}{{ volta }}"><i class="ph ph-arrow-left" aria-hidden="true"></i> Voltar</a></p>
-  {% if not o %}
-  <div class="cn-cab"><div><p class="gc-eyebrow">Ordem de serviço</p><h1 class="cn-titulo">OS {{ numero }}</h1>
-    <p class="cn-pergunta">Não achamos esta OS entre as das suas usinas.</p></div></div>
-  {% else %}
-  <div class="cn-erro cn-aviso" role="status">O detalhe completo da OS não carregou agora. Abaixo, o resumo; tente de novo em instantes para ver as subtarefas e os anexos.</div>
-  <div class="cn-cab"><div><p class="gc-eyebrow">Ordem de serviço · só leitura</p>
-    <h1 class="cn-titulo">OS {{ o.os }}</h1>
-    <p class="cn-pergunta">{{ o.tipo }}{% if o.usina %} · {{ o.usina }}{% endif %}</p></div>
-    <p><span class="cn-pill cn-{{ o.tom }}">{{ o.situacao }}</span></p></div>
-  <dl class="cos-datas">
-    <div><dt>Aberta em</dt><dd>{{ o.aberta.strftime('%d/%m/%Y') if o.aberta else '—' }}</dd></div>
-    <div><dt>Programada para</dt><dd>{{ o.programada.strftime('%d/%m/%Y') if o.programada else '—' }}</dd></div>
-    <div><dt>Concluída em</dt><dd>{{ o.concluida.strftime('%d/%m/%Y') if o.concluida else '—' }}</dd></div>
-  </dl>
-  <section class="cos-ativos" aria-labelledby="cos-ativos-t">
-    <h2 id="cos-ativos-t">O que está na OS</h2>
-    <ul>{% for a in o.ativos %}
-      <li><span class="gc-dado">{{ a.ativo }}</span>
-        <span class="cos-ativo-d">{% if a.fim %}feito em {{ a.fim.strftime('%d/%m') }}{% elif a.programada %}programado para {{ a.programada.strftime('%d/%m') }}{% endif %}</span>
-        <span class="cn-pill cn-{{ a.tom }}">{{ a.situacao }}</span></li>
-    {% endfor %}</ul>
-  </section>
-  {% endif %}
-</div>
+<div class="osx osx-pagina"><section class="det" aria-labelledby="titulo-os">
+  <header class="det-top"><div class="det-num"><div class="det-os" id="titulo-os">OS {{ numero }}</div><div class="det-num-sub">Ordem de serviço</div></div></header>
+  <div class="det-corpo"><p class="det-aviso" role="status">Não achamos esta OS entre as das suas usinas.</p></div>
+  <footer class="det-foot"><span class="os-cresce"></span><a class="det-b ghost" href="{{ raiz }}{{ volta }}">Fechar</a></footer>
+</section></div>
 {% endif %}
 {% endblock %}

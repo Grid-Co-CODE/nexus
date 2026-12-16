@@ -167,7 +167,11 @@
 
 /* várias tarefas */
 .osx .det-tarefa{background:var(--f-card);border:1px solid var(--borda-card);border-radius:12px}
-.osx .det-tarefa>summary{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:12px 16px;cursor:pointer}
+.osx .det-tarefa>summary,.osx .det-tarefa-cab{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:12px 16px}
+.osx .det-tarefa>summary{cursor:pointer}
+.osx .det-tarefa-fixa+.det-tarefa-fixa{margin-top:-4px}
+/* o aviso do card (o resumo do banco quando o Fracttal não respondeu; a OS que não é das usinas do cliente) */
+.osx .det-aviso{margin:0;padding:12px 14px;border:1px solid var(--parcial-45);border-radius:10px;background:var(--parcial-10);color:var(--t-2);font-size:13px;line-height:1.45}
 .osx .det-tarefa[open]{border-color:var(--verde-55)}
 .osx .det-tarefa[open]>summary{border-bottom:1px solid var(--borda-card)}
 .osx .det-tarefa-n{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:13px;

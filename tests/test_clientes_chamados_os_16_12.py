@@ -265,6 +265,46 @@ def test_a_janela_mostra_o_card_sem_as_acoes_com_o_pdf_e_a_solicitacao(cliente_t
         OC.limpar()
 
 
+def _fora(path):
+    raise RuntimeError("o Fracttal não respondeu")
+
+
+def test_sem_o_fracttal_o_card_e_o_mesmo_com_o_resumo_do_banco(cliente_tela, modo_cliente):
+    """16/12/2026, o Levi vendo a página antiga (a do retrato do banco): "essa tela ridícula aqui de feia". Sem o Fracttal,
+    o mesmo card (janela e página), só com o que o banco tem, o aviso, e sem o PDF; a OS de outro cliente segue 404."""
+    OC.limpar()
+    fracttal.usar_fornecedor(_fora)
+    try:
+        for url in ("/t/campo/cliente/os/901?parcial=1", "/t/campo/cliente/os/901"):
+            r = modo_cliente.get(url)
+            html = r.get_data(as_text=True)
+            assert r.status_code == 200, url
+            assert '<section class="det"' in html and "OS 901" in html and "o Fracttal não respondeu" in html, url
+            assert "Aberta em" in html and "Programada para" in html and "Tarefas (" in html, url
+            assert "/pdf" not in html and "cn-pill" not in html and "cos-datas" not in html, url
+        assert modo_cliente.get("/t/campo/cliente/os/902?parcial=1").status_code == 404
+        p = modo_cliente.get("/t/campo/cliente/os/902")
+        assert p.status_code == 404 and 'class="osx osx-pagina"' in p.get_data(as_text=True)
+        assert "Não achamos esta OS" in p.get_data(as_text=True)
+    finally:
+        fracttal.usar_fornecedor(None)
+        OC.limpar()
+
+
+def test_os_chamados_abrem_com_o_comando_do_cliente_ate_alguem_decidir():
+    """Levi, 16/12/2026: "Também não incluiu a parte de chamados. Tem que incluir". Marcado o Comando do setor Clientes,
+    os Chamados vêm junto; a decisão gravada da tela dos Chamados (desmarcar em Base › Acessos) vale por cima."""
+    from nexus.auth import setor_telas as ST
+    from nexus.cadastro import setor_ids as SID
+
+    def d(tela, liberada, quando, setor=SID.CLIENTES):
+        return {"setor_id": setor, "tela": tela, "liberada": liberada, "decidida_em": quando}
+    assert ST.vigentes([d("campo/cliente", True, 1)])[SID.CLIENTES] == {"campo/cliente", "campo/chamados"}
+    assert ST.vigentes([d("campo/cliente", True, 1), d("campo/chamados", False, 2)])[SID.CLIENTES] == {"campo/cliente"}
+    assert SID.CLIENTES not in ST.vigentes([d("campo/cliente", False, 1)])
+    assert ST.vigentes([d("campo/cliente", True, 1, setor=SID.PCM)]) == {SID.PCM: {"campo/cliente"}}
+
+
 def test_as_telas_do_cliente_carregam_a_janela_e_as_da_grid_nao(cliente_tela, modo_cliente, logado):
     html = modo_cliente.get("/t/campo/cliente").get_data(as_text=True)
     assert "cliente-os.js" in html and "os-card.css" in html

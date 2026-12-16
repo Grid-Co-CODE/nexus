@@ -105,7 +105,9 @@ def test_o_cliente_ve_so_as_usinas_dele(app, dados, cliente_tela, logado):
     assert '<h2 class="vc-nome">' not in html and 'id="vc-cliente"' not in html and 'id="vc-det-3"' not in html
     assert 'class="sino-topo"' not in html and "_nexus/sessao" not in html
     menu = re.findall(r'href="(/t/[^"]+)"', html.split('<nav class="menu"', 1)[1].split("</nav>", 1)[0])
-    assert set(menu) <= {"/t/campo/cliente"}
+    # os Chamados do cliente abrem junto com o Comando enquanto ninguém decidir a tela deles (16/12/2026, Levi: "Tem que
+    # incluir"; setor_telas.JUNTO_DE_NO_CLIENTE)
+    assert set(menu) == {"/t/campo/cliente", "/t/campo/chamados"}
     # a OS só leitura (08/11/2026): a do cliente abre, do banco; a de outro cliente não
     assert 'href="/t/campo/cliente/os/901"' in html
     card = c.get("/t/campo/cliente/os/901")
