@@ -8,6 +8,28 @@
 .ip-lg--fechou{background:color-mix(in srgb,var(--tinta) 48%,transparent);margin-left:8px}
 .ip-g-fechou{fill:color-mix(in srgb,var(--tinta) 48%,transparent)}
 .ip-st{white-space:nowrap}
+/* por fabricante (16/12/2026): a barra da página do relatório de Garantias, dividida por com quem está. As cores são as
+   do relatório lidas nos tokens: fabricante na de informação, Grid no verde, cliente na de alerta; standby e sem status
+   neutros */
+/* sem fundo: o cinza do "sem status" não pode se confundir com o trilho vazio */
+.ip-pilha{height:10px}
+.ip-pilha>span{display:flex;height:100%;border-radius:3px;overflow:hidden}
+.ip-pilha i{display:block;height:100%}
+.ip-g--fab{background:var(--info)}
+.ip-g--grid{background:var(--verde)}
+.ip-g--cli{background:var(--alerta)}
+.ip-g--sb{background:color-mix(in srgb,var(--tinta) 48%,transparent)}
+.ip-g--sem{background:color-mix(in srgb,var(--tinta) 16%,transparent)}
+.ip-gr>.ip-fab{width:100%}
+.ip-leg{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0 0 10px;font-size:11.5px;color:var(--tinta-2)}
+/* com quem está: os três números da página do relatório, cada um com o fio da cor dele; o número neutro */
+.ip-tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ip-tres-i{border-top:3px solid var(--linha);padding-top:8px;display:flex;flex-direction:column;gap:2px}
+.ip-tres-i b{font-size:22px;line-height:1.1}
+.ip-tres-i span{font-size:12px;color:var(--tinta-2)}
+.ip-tres--fab{border-top-color:var(--info)}
+.ip-tres--grid{border-top-color:var(--verde)}
+.ip-tres--cli{border-top-color:var(--alerta)}
 /* a faixa das pendências com cinco blocos: a nota embaixo do número em vez de ao lado, para o rótulo não cortar */
 .ip-kpis--ch .ip-kpi{padding:0 14px}
 .ip-kpis--ch .ip-kpi:first-child{padding-left:0}

@@ -133,6 +133,27 @@ def test_a_idade_o_fabricante_o_cliente_e_a_usina():
     assert q["grupos"] == {"tracker": 2, "inversor": 3, "outro": 0} and q["trk_sem_local"] == 1
 
 
+def test_o_fabricante_vem_dividido_por_com_quem_esta():
+    """16/12/2026: a barra por fornecedor da página do relatório de Garantias (a da analista de chamados) no Início."""
+    fab = _vista()["q"]["fab"]
+    a, b = fab["linhas"]
+    assert [(s["g"], s["n"], s["p"]) for s in a["partes"]] == [("Fabricante", 1, 50.0), ("Standby", 1, 50.0)]
+    assert [(s["g"], s["n"]) for s in b["partes"]] == [("Grid", 1), ("Cliente", 1)]
+    assert all(sum(s["n"] for s in f["partes"]) == f["n"] for f in fab["linhas"])
+    assert [l["g"] for l in fab["leg"]] == ["Fabricante", "Grid", "Cliente", "Standby"]   # só o que aparece
+    assert {l["cls"] for l in fab["leg"]} == {"fab", "grid", "cli", "sb"}
+
+
+def test_o_painel_desenha_a_barra_empilhada_e_os_tres_numeros(app, cliente):
+    _alimentar(app)
+    html = _entrar(cliente).get("/?setor=chamados").get_data(as_text=True)
+    pn = html[html.index('data-abre="fab"'):html.index('data-abre="idade"')]
+    assert pn.count('class="ip-pilha"') == 2 and "ip-g--fab" in pn and "ip-g--sb" in pn and "<svg" not in pn
+    quem = html[html.index('data-abre="quem"'):html.index('id="ip-gav-ab"')]
+    assert quem.count('class="ip-tres-i') == 3 and "com o fabricante" in quem and "com o cliente" in quem
+    assert 'class="ip-hbs"' not in quem
+
+
 def test_o_fluxo_por_semana_sai_dos_dias_do_cartao():
     f = _vista()["q"]["fluxo"]
     assert len(f["barras"]) == 12 and f["barras"][-1]["dia"] == "07/12" and f["barras"][0]["dia"] == "21/09"

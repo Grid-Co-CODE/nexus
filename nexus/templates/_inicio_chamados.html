@@ -55,7 +55,7 @@
   <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="quem">
     <div class="ip-lbl">Com quem está</div>
     <div class="ip-linha"><span class="ip-val">{{ mil(q.geral["Grid"]) }}<small>com a Grid</small></span><span class="ip-note"><b>{{ mil(q.supervisor) }}</b> com o supervisor</span></div>
-    <div class="ip-gr">{{ deitadas(q.geral_hb) }}</div>
+    <div class="ip-gr"><div class="ip-tres">{% for g in ("Fabricante", "Grid", "Cliente") %}<div class="ip-tres-i ip-tres--{{ {"Fabricante": "fab", "Grid": "grid", "Cliente": "cli"}[g] }}"><b class="ip-num">{{ mil(q.geral[g]) }}</b><span>{{ {"Fabricante": "com o fabricante", "Grid": "com a Grid", "Cliente": "com o cliente"}[g] }}</span></div>{% endfor %}</div></div>
     {{ pe("pelo status do chamado", "Ver por status") }}
   </div>
 </div>
@@ -92,7 +92,7 @@
   <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="fab">
     <div class="ip-lbl">Por fabricante</div>
     <div class="ip-linha"><span class="ip-val">{{ q.fab.n }}<small>fabricante{{ '' if q.fab.n == 1 else 's' }}</small></span><span class="ip-note">{% for f in q.fab.linhas[:2] %}{% if not loop.first %} · {% endif %}<b>{{ mil(f.n) }}</b> {{ f.fab }}{% endfor %}</span></div>
-    <div class="ip-gr">{% if q.fab.cols %}{{ colunas(q.fab.cols, "Chamados abertos por fabricante") }}{% endif %}</div>
+    <div class="ip-gr"><div class="ip-fab"><p class="ip-leg">{% for l in q.fab.leg %}<span><i class="ip-lg ip-g--{{ l.cls }}"></i>{{ l.rot[0]|lower }}{{ l.rot[1:] }}</span>{% endfor %}</p><div class="ip-hbs">{% for f in q.fab.linhas %}<div class="ip-hb" title="{{ f.fab }}: {{ f.n }} aberto{{ '' if f.n == 1 else 's' }}{% for s in f.partes %} · {{ s.n }} {{ s.rot[0]|lower }}{{ s.rot[1:] }}{% endfor %}"><span class="ip-hb-r">{{ f.fab }}</span><span class="ip-pilha"><span style="width:{{ f.p }}%">{% for s in f.partes %}<i class="ip-g--{{ s.cls }}" style="width:{{ s.p }}%"></i>{% endfor %}</span></span><b>{{ f.n }}</b></div>{% endfor %}</div></div></div>
     {{ pe("chamados abertos por fabricante", "Ver os fabricantes") }}
   </div>
   <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="idade">

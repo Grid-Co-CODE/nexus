@@ -28,6 +28,8 @@ U_DEMANDAS = "/t/comando/caixa-de-entrada?dem=setor"
 ORDEM_GERAL = ("Fabricante", "Grid", "Cliente", "Standby", "")
 ROT_GERAL = {"Fabricante": "Com o fabricante", "Grid": "Com a Grid", "Cliente": "Com o cliente", "Standby": "Em standby",
              "": "Sem status"}
+# a classe de cor de cada um na barra por fabricante (as cores no `inicio-chamados.css`, pelos tokens)
+CLS_GERAL = {"Fabricante": "fab", "Grid": "grid", "Cliente": "cli", "Standby": "sb", "": "sem"}
 ESPERA_SUPERVISOR = "Aguardando retorno do Supervisor"
 # as faixas são só o desenho dos dias que o cartão já traz. A idade que pede ação é a de mais de 90 dias (a decisão mais
 # conservadora do esboço); a de sem atualização começa na régua do quadro (5 dias, `acomp_web.DIAS_PARADA`)
@@ -180,7 +182,13 @@ def do_quadro(p: dict, hoje: date) -> dict:
                      "com_fab": sum(1 for c in l if c.get("geral") == "Fabricante"), "mais_90": sum(1 for c in l if velho(c)),
                      "mais_antigo": _dias_txt(max(_n(c.get("dias")) for c in l)),
                      "fin": sum(1 for c in fim if (c.get("marca") or "") == f),
-                     "grupo": ROT_GRUPO[max(grupos, key=lambda g: (grupos[g], g == "tracker"))]})
+                     "grupo": ROT_GRUPO[max(grupos, key=lambda g: (grupos[g], g == "tracker"))],
+                     # a barra dividida por com quem está (16/12/2026, a barra da página do relatório de Garantias): a
+                     # fatia de cada um dentro da barra do fabricante
+                     "partes": [{"g": g, "rot": ROT_GERAL[g], "cls": CLS_GERAL[g], "n": n,
+                                 "p": round(n / len(l) * 100, 1)}
+                                for g in ORDEM_GERAL
+                                for n in [sum(1 for c in l if (c.get("geral") or "") == g)] if n]})
     fabs.sort(key=lambda x: (-x["n"], x["fab"]))
     mx = fabs[0]["n"] if fabs else 1
     for f in fabs:
@@ -188,10 +196,8 @@ def do_quadro(p: dict, hoje: date) -> dict:
     fab = {"n": len(fabs), "sem_marca": len(por_fab.get("", [])), "linhas": fabs[:PRIMEIRAS],
            "resto": {"n": max(len(fabs) - PRIMEIRAS, 0), "chamados": sum(f["n"] for f in fabs[PRIMEIRAS:])},
            "com_fab": por_geral["Fabricante"],
-           "cols": _colunas([(curto(f["fab"], 9), f["n"], "neutro",
-                              f"{f['fab']}: {f['n']} aberto{pl(f['n'])} em {f['usinas']} usina{pl(f['usinas'])} · "
-                              f"{f['com_fab']} com o fabricante · {f['mais_90']} há mais de 90 dias")
-                             for f in fabs[:PRIMEIRAS]])}
+           "leg": [{"g": g, "rot": ROT_GERAL[g], "cls": CLS_GERAL[g]} for g in ORDEM_GERAL
+                   if any(s["g"] == g for f in fabs[:PRIMEIRAS] for s in f["partes"])]}
 
     # por cliente
     por_cli: dict[str, list] = {}
@@ -228,7 +234,7 @@ def do_quadro(p: dict, hoje: date) -> dict:
             "verificacao": sum(1 for c in fim if _n(c.get("status_id")) == 2),
             "abr30": sum(1 for c in ab + fim if c.get("dias") is not None and _n(c.get("dias")) < 30),
             "fin30": sum(1 for c in fim if c.get("dias_fim") is not None and _n(c.get("dias_fim")) < 30),
-            "fluxo": fluxo, "geral": por_geral, "geral_hb": barras_deitadas([(ROT_GERAL[g], por_geral[g]) for g in ORDEM_GERAL]),
+            "fluxo": fluxo, "geral": por_geral,
             "supervisor": sum(1 for c in ab if c.get("status_ch") == ESPERA_SUPERVISOR), "status": status,
             "sem_status": sum(1 for c in ab if not c.get("status_ch")), "sem": sem, "idade": idade, "fab": fab, "cli": cli,
             "us": {"linhas": uss[:PRIMEIRAS], "n": len(uss)}, "grupos": grupos, "trk_sem_local": trk_sem_local,
