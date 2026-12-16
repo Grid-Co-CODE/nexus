@@ -1308,6 +1308,9 @@
           "Calculando os furos a partir do banco e do COS. Na primeira vez leva cerca de um minuto.";
       }
       if (!d || !d.pronto || d.calculando) setTimeout(carregar, 4000);
+      // faltou COS na conta (o Nexus acabou de reiniciar): ela se refaz em 1 minuto, e a tela pergunta de novo sozinha
+      // nesse prazo (16/12/2026; a CPP100 ficou com a parada da OS 22432 como furo até alguém recarregar)
+      else if (d.de_novo_em) setTimeout(carregar, (d.de_novo_em + 5) * 1000);
     }, function (e) {
       $("fr-carregando").textContent = e.message || "Não consegui ler os furos.";
       setTimeout(carregar, 15000);

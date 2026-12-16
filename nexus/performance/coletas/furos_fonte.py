@@ -15,6 +15,16 @@
 A conta (sem o banco, ~1 s) é refeita a cada 10 min, na virada do dia e a cada subida nova; o último resultado fica em
 `furos_calculo.json` para o reinício do Nexus não deixar a tela vazia.
 
+**A leitura do COS pela metade não troca a conta inteira** (16/12/2026, Levi, com a CPP100 na tela: "ocorrências não
+pegando direito"; o Inversor 1.2 desligado de 15/12 05:42 a 16/12 07:25, OS 22432, saía "pendente" no dia 15, e a linha
+do COS do mapa só com as 3 ocorrências em aberto). O Nexus tinha reiniciado 7 vezes entre 08:42 e 09:28. A memória das
+normalizações (`nexus/cos/normalizacoes.py`) recomeça vazia a cada reinício e a 1ª carga vem de 4 em 4 páginas, desde
+agosto: a conta pegava a 1ª parte, sem dezembro, e ficava com ela por 10 minutos, com toda parada de dezembro virando
+furo sem justificativa. Agora `leitura_cos` diz se a leitura veio inteira, e o `Servico`: espera a carga terminar quando
+já tem conta para mostrar (`ESPERA_COS_S`); se mesmo assim faltou, guarda a conta inteira do dia no lugar da nova; e
+tenta de novo em 1 minuto, não em 10. Sem conta inteira do dia (a 1ª abertura, a virada do dia), a conta sai com o que
+veio, avisando.
+
 A 1ª conta (sem resultado nenhum ainda) é a única que faz a tela esperar (Levi, 16/11/2026, na 1ª abertura: "demora para
 ler hein"). Por isso: as abas do banco são lidas de 8 em 8 ao mesmo tempo (medido do PC: 28,8 s uma a uma, 12,3 s de 8
 em 8, mesmo resultado), o COS é lido junto com o banco e não depois, e abrir a Coletas já dispara a conta, antes de a
@@ -36,6 +46,10 @@ from .furos_conf import Congeladas
 LIVROS = (("BD_Performance", "bd_performance"), ("BD_Thopen", "bd_thopen"))
 REFAZER_S = 600
 TENTAR_DE_NOVO_S = 60
+# Quanto a conta espera a 1ª carga do COS terminar depois de um reinício (cada leitura traz mais 4 páginas de 500; de
+# agosto a dezembro são ~14 páginas, a ~3 s cada). Só com uma conta já na tela: a 1ª abertura não espera.
+ESPERA_COS_S = 180
+PAUSA_COS_S = 0.2
 ARQ_CALCULO = "furos_calculo.json"
 LEITURAS_JUNTAS = 8             # abas do banco lidas ao mesmo tempo (ver o topo)
 
@@ -170,17 +184,27 @@ def anotar_cadastro(res, liga):
             p["cad"] = liga.get(f"{p['src']}|{p['usina']}") or {}
 
 
-def linhas_cos(cfg, agora):
+def leitura_cos(cfg, agora):
     """As linhas do "Exportar CSV" da tela Ocorrências, de todos os meses guardados: as em andamento e as normalizadas
-    (sem as desfeitas), como dicts pelas colunas do CSV. -> (linhas ou None, aviso)."""
+    (sem as desfeitas), como dicts pelas colunas do CSV. -> (linhas ou None, aviso, o que falta).
+
+    O que falta: "" = a leitura veio inteira (ou o COS não está ligado aqui, o PC: não há o que esperar); "carregando" =
+    a 1ª carga depois do reinício ainda está pela metade, e pedir de novo traz a parte seguinte; "falhou" = a carga parou
+    no meio ou o COS não respondeu, e pedir de novo agora não adianta (a fonte espera 1 minuto). Com falta, a conta dos
+    furos não pode trocar a conta inteira por esta (ver o topo)."""
+    from ...cos import andamento as AND
     from ...cos import normalizacoes as NO
     lt = NO.ler(cfg, agora)
     if not lt.dados:
-        return None, lt.erro or "o COS não respondeu"
+        return None, lt.erro or "o COS não respondeu", "falhou" if AND.fonte(cfg).ligada else ""
     itens = [NO._item(n, agora) for n in lt.dados.get("itens") or []]
     normalizadas = sorted([i for i in itens if i["normalizada"]], key=lambda i: i["data"] or agora, reverse=True)
     ja = {i["registro"] for i in normalizadas}
-    aviso = "a 1ª leitura do COS ainda está pela metade" if lt.dados.get("carregando") else ""
+    aviso, falta = "", ""
+    if lt.dados.get("carregando"):
+        falta = "falhou" if lt.erro else "carregando"
+        aviso = ("a 1ª leitura do COS depois do reinício do Nexus " +
+                 (f"parou pela metade ({lt.erro})" if lt.erro else "ainda está pela metade"))
     try:
         from ...torres.cos import _andamento_cos
         andamento, _l, erros = _andamento_cos(cfg, agora)
@@ -190,7 +214,12 @@ def linhas_cos(cfg, agora):
         andamento, aviso = [], "; ".join(x for x in [aviso, f"as em andamento não vieram ({type(e).__name__})"] if x)
     andamento = [i for i in andamento if i["registro"] not in ja]
     rows = NO.csv_linhas(types.SimpleNamespace(itens=andamento + normalizadas))
-    return [dict(zip(NO.CSV_COLUNAS, r)) for r in rows], aviso
+    return [dict(zip(NO.CSV_COLUNAS, r)) for r in rows], aviso, falta
+
+
+def linhas_cos(cfg, agora):
+    """As linhas e o aviso de `leitura_cos`, para quem não precisa saber se a leitura veio inteira."""
+    return leitura_cos(cfg, agora)[:2]
 
 
 def linhas_cos_csv(caminho):
@@ -226,7 +255,29 @@ class Servico:
             return time.time() - self._falhou >= TENTAR_DE_NOVO_S     # sem conta e o banco fora: não a cada clique
         if r.get("_dia") != agora.date().isoformat():
             return True
-        return time.time() - (r.get("_feito") or 0) >= REFAZER_S
+        # faltou COS na última conta (ou a inteira ficou no lugar dela): de novo em 1 min, não em 10
+        return time.time() - (r.get("_feito") or 0) >= (TENTAR_DE_NOVO_S if r.get("_cos_falta") else REFAZER_S)
+
+    def _cos_do_pedido(self, agora):
+        """A leitura do COS no formato de `leitura_cos` (o leitor que devolve só o par, a bancada do CSV, veio inteiro).
+        Com uma conta já na tela e a 1ª carga do COS pela metade, pede de novo até a carga terminar, por no máximo
+        `ESPERA_COS_S`: cada pedido traz a parte seguinte. Sem conta nenhuma não espera (a tela está vazia)."""
+        limite = time.monotonic() + ESPERA_COS_S
+        while True:
+            try:
+                cos, aviso, *mais = self._ler_cos(agora)
+                falta = mais[0] if mais else ""
+            except Exception as e:                           # noqa: BLE001
+                cos, aviso, falta = None, f"não consegui ler o COS ({type(e).__name__})", "falhou"
+            if falta != "carregando" or not self._res or time.monotonic() >= limite:
+                return cos, aviso, falta
+            time.sleep(PAUSA_COS_S)                          # a leitura que voltasse na hora não gira à toa
+
+    def _conta_inteira_do_dia(self, agora):
+        """A conta guardada, se é de hoje e foi feita com o COS inteiro: a que a leitura pela metade não pode trocar."""
+        r = self._res
+        cos = ((r or {}).get("fontes") or {}).get("cos") or {}
+        return r if r and r.get("_dia") == agora.date().isoformat() and cos.get("ligado") and not r.get("_cos_incompleta") else None
 
     def resultado(self, esperar=False):
         """O último resultado (ou None) e se há conta rodando; dispara a conta quando venceu. `esperar` segura o
@@ -262,10 +313,7 @@ class Servico:
             lido = {}
 
             def le_cos():                                    # junto com o banco, não depois (ver o topo)
-                try:
-                    lido["cos"] = self._ler_cos(agora)
-                except Exception as e:                       # noqa: BLE001
-                    lido["cos"] = (None, f"não consegui ler o COS ({type(e).__name__})")
+                lido["cos"] = self._cos_do_pedido(agora)
             tc = threading.Thread(target=le_cos, name="nexus-furos-cos", daemon=True)
             tc.start()
             try:
@@ -275,7 +323,18 @@ class Servico:
                     self._bd = ler_banco(banco)
             finally:
                 tc.join()
-            cos, aviso = lido["cos"]
+            cos, aviso, falta = lido["cos"]
+            inteira = self._conta_inteira_do_dia(agora) if falta else None
+            if inteira:
+                # o COS de agora não veio inteiro e a conta do dia tem as paradas: ela fica (ver o topo). Uma cópia, e
+                # não a mesma com chave nova: a tela pode estar lendo a guardada neste instante
+                nota = f"{aviso}: a tela segue com as paradas da conta de {inteira.get('gen')} e tenta de novo em 1 minuto"
+                fontes = dict(inteira["fontes"], cos=dict(inteira["fontes"]["cos"], aviso=nota))
+                self._res, self.erro = dict(inteira, fontes=fontes, _feito=time.time(), _cos_falta=True), ""
+                return
+            if falta:
+                aviso += ("; a conta se refaz em 1 minuto" if cos is None else
+                          ": a parada que ainda não veio aparece como furo sem justificativa, e a conta se refaz em 1 minuto")
             cong = Congeladas(self.pasta)
             res = R.gerar_de(self._bd["planilhas"], self._bd["cad"], cos, cong.meses(), agora.date(), agora)
             cad_aviso = ""
@@ -298,6 +357,8 @@ class Servico:
                                  cos=dict(ligado=cos is not None, linhas=len(cos or []), aviso=aviso),
                                  congelado=info_cong, cadastro=dict(aviso=cad_aviso))
             res["_dia"], res["_feito"] = agora.date().isoformat(), time.time()
+            if falta:                                        # esta não segura o lugar de ninguém, e se refaz logo
+                res["_cos_incompleta"] = res["_cos_falta"] = True
             tmp = os.path.join(self.pasta, ARQ_CALCULO + ".tmp")
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(res, f, ensure_ascii=False)

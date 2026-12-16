@@ -46,7 +46,7 @@ def servico(app=None):
                 if cos_csv:
                     return FF.linhas_cos_csv(cos_csv), "bancada: paradas do CSV " + os.path.basename(cos_csv)
                 with app.app_context():
-                    return FF.linhas_cos(app.config, AND.agora())
+                    return FF.leitura_cos(app.config, AND.agora())      # diz se o COS veio inteiro (16/12/2026)
             relogio = app.config.get("NEXUS_FUROS_RELOGIO") or (lambda: AND.agora().replace(tzinfo=None))
             s = todos[pasta] = FF.Servico(pasta, _fabrica_do_banco(app), ler_cos, relogio)
         return s
@@ -136,8 +136,10 @@ def coletas_furos_r01():
         return _json({"erro": str(e)}, 500)
     d = publico(res)
     etm, etm_aviso = etm_dos_furos(res)
+    # `de_novo_em`: faltou COS na conta (o Nexus acabou de reiniciar e a leitura não veio inteira, 16/12/2026): a conta se
+    # refaz em 1 minuto, e a tela pergunta de novo sozinha nesse prazo, em vez de ficar com o aviso até alguém recarregar
     d.update(pronto=bool(res), calculando=rodando, erro_conta=s.erro, conf=conf, conf_rev=rev, quem=_quem(), etm=etm,
-             etm_aviso=etm_aviso)
+             etm_aviso=etm_aviso, de_novo_em=FF.TENTAR_DE_NOVO_S if (res or {}).get("_cos_falta") else 0)
     return _json(d)
 
 

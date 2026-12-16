@@ -735,3 +735,196 @@ def test_a_visao_de_30_11_colunas_busca_presa_kanban_e_gaveta(furos):
     assert 'VISAO = "tabela"; ABERTAS.add(id)' not in js and "function painel(" not in js and "fr-detalhe" not in js
     assert 'document.querySelector("dialog[open], .nexus-card-os")' in js          # o Esc fecha primeiro o que está por cima
     assert "acaoEtm(p, m, id) + mapa(p, m, id)" in js and "ocorrencias(p, m, id)" in js and "osColeta(p, m, id)" in js
+
+
+# ── a leitura do COS pela metade não troca a conta inteira (16/12/2026) ──────────────────────────────────────────────
+# O caso: a CPP100 com o Inversor 1.2 desligado de 15/12 05:42 a 16/12 07:25 (OS 22432, "Geração parou" = sim) saía com o
+# dia 15 "pendente", e a linha do COS do mapa só com as 3 ocorrências em aberto, sem nenhuma normalizada de dezembro. O
+# Nexus tinha reiniciado 7 vezes entre 08:42 e 09:28: a memória das normalizações recomeça vazia, a 1ª carga vem de 4 em 4
+# páginas desde agosto, e a conta dos furos pegava a 1ª parte (sem dezembro) e ficava com ela por 10 minutos.
+PARADA = dict(os="100", ini="05/11/2026 06:00", fim="05/11/2026 13:00", falha="Desligamento de cabine", eq="Cabine 1", cod="CLI-U100")
+MEIA = "a 1ª leitura do COS depois do reinício do Nexus ainda está pela metade"
+
+
+def _servico_dos_furos(tmp_path, *leituras):
+    """A conta com o banco de mentira e o COS que devolve uma leitura por pedido (a última se repete)."""
+    from nexus.performance.coletas import furos_fonte as FF
+    fila, pedidos = list(leituras), []
+
+    def ler_cos(agora):
+        pedidos.append(agora)
+        return fila.pop(0) if len(fila) > 1 else fila[0]
+    s = FF.Servico(str(tmp_path), BancoDeMentira, ler_cos, lambda: AGORA)
+    return s, pedidos
+
+
+def _coberto(s):
+    """O que a parada do COS explica na conta de agora: {equipamento: dias}."""
+    return {n: sorted(e["cv"]) for n, e in st(s._res)[1].items() if e.get("cv")}
+
+
+def test_a_leitura_do_cos_pela_metade_nao_troca_a_conta_inteira_do_dia(tmp_path):
+    from nexus.performance.coletas import furos_fonte as FF
+    import time
+    s, _pedidos = _servico_dos_furos(tmp_path, ([cos(**PARADA)], ""), ([], MEIA, "falhou"), ([cos(**PARADA)], ""))
+    s._rodar()
+    inteira = _coberto(s)
+    assert inteira == {"Inversor 1.1": ["4"], "Inversor 1.2": ["4"]} and s._res["fontes"]["cos"]["aviso"] == ""
+    # conta inteira: só de 10 em 10 min
+    s._res["_feito"] = time.time() - FF.TENTAR_DE_NOVO_S - 1
+    assert not s._precisa(AGORA)
+    # o Nexus reiniciou e a leitura de agora veio sem a parada: a conta do dia fica, e a tela diz por quê
+    s._rodar()
+    assert _coberto(s) == inteira and s.erro == ""
+    aviso = s._res["fontes"]["cos"]["aviso"]
+    assert MEIA in aviso and "segue com as paradas da conta de 09/11/2026 23:59" in aviso and "1 minuto" in aviso
+    # e tenta de novo em 1 min, não em 10
+    assert not s._precisa(AGORA)
+    s._res["_feito"] = time.time() - FF.TENTAR_DE_NOVO_S - 1
+    assert s._precisa(AGORA)
+    # a leitura inteira voltou: a conta nova entra e o aviso some
+    s._rodar()
+    assert _coberto(s) == inteira and s._res["fontes"]["cos"]["aviso"] == "" and not s._res.get("_cos_falta")
+    # o que ficou no disco é a conta inteira (o reinício seguinte parte dela)
+    assert _coberto(FF.Servico(str(tmp_path), BancoDeMentira, lambda a: (None, "x"), lambda: AGORA)) == inteira
+
+
+def test_sem_conta_inteira_do_dia_a_leitura_pela_metade_entra_avisando_e_se_refaz_em_1_minuto(tmp_path):
+    from nexus.performance.coletas import furos_fonte as FF
+    import time
+    s, _pedidos = _servico_dos_furos(tmp_path, ([], MEIA, "falhou"), ([cos(**PARADA)], ""))
+    s._rodar()                                              # nenhuma conta ainda: a tela não fica vazia
+    aviso = s._res["fontes"]["cos"]["aviso"]
+    assert _coberto(s) == {} and MEIA in aviso and "aparece como furo" in aviso and "1 minuto" in aviso
+    s._res["_feito"] = time.time() - FF.TENTAR_DE_NOVO_S - 1
+    assert s._precisa(AGORA)
+    # a conta pela metade nunca segura o lugar: outra leitura pela metade refaz a conta, não a guarda
+    s2, _ = _servico_dos_furos(tmp_path, ([cos(**PARADA)], MEIA, "falhou"))
+    s2._rodar()
+    assert _coberto(s2) == {"Inversor 1.1": ["4"], "Inversor 1.2": ["4"]}
+    assert "aparece como furo" in s2._res["fontes"]["cos"]["aviso"] and s2._res["_cos_incompleta"]
+    s._rodar()
+    assert _coberto(s) == {"Inversor 1.1": ["4"], "Inversor 1.2": ["4"]} and s._res["fontes"]["cos"]["aviso"] == ""
+    # a conta inteira de OUTRO dia também não segura: o d-1 mudou, e a coluna nova tem de entrar
+    s._res["_dia"] = "2026-11-08"
+    s3, _ = _servico_dos_furos(tmp_path, ([], MEIA, "falhou"))
+    s3._res = s._res
+    s3._rodar()
+    assert _coberto(s3) == {} and s3._res["_dia"] == "2026-11-09"
+
+
+def test_a_conta_espera_a_1a_carga_do_cos_terminar_quando_ja_tem_o_que_mostrar(tmp_path):
+    """A 1ª carga vem em partes, e cada leitura traz a parte seguinte: com uma conta na tela, a nova espera a carga inteira
+    em vez de sair com a 1ª parte. Sem conta nenhuma (a 1ª abertura) não espera: a tela não pode ficar vazia."""
+    s, pedidos = _servico_dos_furos(tmp_path, ([cos(**PARADA)], ""), ([], MEIA, "carregando"), ([], MEIA, "carregando"),
+                                    ([cos(**PARADA)], ""))
+    s._rodar()
+    s._rodar()
+    assert len(pedidos) == 4 and _coberto(s) == {"Inversor 1.1": ["4"], "Inversor 1.2": ["4"]}
+    assert s._res["fontes"]["cos"]["aviso"] == "" and not s._res.get("_cos_falta")
+    # sem conta nenhuma: um pedido só, e a conta sai avisando
+    s, pedidos = _servico_dos_furos(tmp_path / "vazia", ([], MEIA, "carregando"), ([cos(**PARADA)], ""))
+    os.makedirs(tmp_path / "vazia")
+    s._rodar()
+    assert len(pedidos) == 1 and _coberto(s) == {} and MEIA in s._res["fontes"]["cos"]["aviso"]
+
+
+def test_a_espera_da_1a_carga_tem_teto(tmp_path, monkeypatch):
+    from nexus.performance.coletas import furos_fonte as FF
+    s, pedidos = _servico_dos_furos(tmp_path, ([cos(**PARADA)], ""), ([], MEIA, "carregando"))
+    s._rodar()
+    monkeypatch.setattr(FF, "ESPERA_COS_S", 0)             # a carga que não anda não prende a conta
+    s._rodar()
+    assert len(pedidos) == 2 and _coberto(s) == {"Inversor 1.1": ["4"], "Inversor 1.2": ["4"]}
+    assert MEIA in s._res["fontes"]["cos"]["aviso"]
+
+
+def test_o_cos_que_quebra_na_leitura_tambem_nao_troca_a_conta_inteira(tmp_path):
+    from nexus.performance.coletas import furos_fonte as FF
+    respostas = [([cos(**PARADA)], "")]
+
+    def ler_cos(_agora):
+        if not respostas:
+            raise OSError("caiu")
+        return respostas.pop(0)
+    s = FF.Servico(str(tmp_path), BancoDeMentira, ler_cos, lambda: AGORA)
+    s._rodar()
+    s._rodar()
+    assert _coberto(s) == {"Inversor 1.1": ["4"], "Inversor 1.2": ["4"]} and s._res["fontes"]["cos"]["ligado"]
+    assert "não consegui ler o COS (OSError)" in s._res["fontes"]["cos"]["aviso"]
+
+
+def _normalizacao(registro, os_, inicio, volta):
+    return {"registro": registro, "os": os_, "cliente": "Cliente X", "usina": "U", "usina_codigo": "CLI-U100", "normalizada": True,
+            "equipamentos": [{"nome": "Cabine 1"}], "tipo_falha_rotulo": "Desligamento de cabine", "geracao_parou": True,
+            "inicio": inicio, "normalizado_em": volta}
+
+
+def test_a_leitura_do_cos_diz_se_a_1a_carga_veio_inteira(app, monkeypatch):
+    """Com a memória vazia (o reinício), a 1ª leitura traz 4 páginas e para: a parada de dezembro está na 6ª. A leitura diz
+    que está "carregando" (vale pedir de novo), e a seguinte traz o resto."""
+    import urllib.parse
+    from nexus.cos import andamento as AND
+    from nexus.cos import normalizacoes as NO
+    from nexus.performance.coletas import furos_fonte as FF
+    import nexus.torres.cos as TC
+    AND.limpar_cache()
+    NO.limpar()
+    app.config.update(NEXUS_COS_ANDAMENTO_URL="http://andamento.exemplo:3002", NEXUS_COS_ANDAMENTO_CHAVE="chave-de-teste",
+                      NEXUS_COS_ANDAMENTO_CLIENTES="Cliente X")
+    agora = dt.datetime(2026, 12, 16, 9, 0, tzinfo=dt.timezone(dt.timedelta(hours=-3)))
+    itens = [_normalizacao(f"r{k}", str(100 + k), f"2026-{m:02d}-05T06:00:00-03:00", f"2026-{m:02d}-05T13:00:00-03:00")
+             for k, m in enumerate((10, 10, 11, 11, 11, 12), 1)]
+    cai = []
+
+    def pedir(f, caminho, timeout=AND.TIMEOUT_S):
+        desde = urllib.parse.parse_qs(urllib.parse.urlsplit(caminho).query)["desde"][0]
+        k = int(desde[1:]) if desde.startswith("c") else 0
+        if cai and k == 4:
+            raise AND.FonteErro("o Andamento não respondeu")
+        return {"versao": NO.VERSAO, "cursor": f"c{k + 1}", "mais": k + 1 < len(itens), "normalizacoes": [itens[k]]}
+    monkeypatch.setattr(AND, "_pedir", pedir)
+    monkeypatch.setattr(TC, "_andamento_cos", lambda cfg, ag: ([], [], []))
+    try:
+        ls, aviso, falta = FF.leitura_cos(app.config, agora)
+        assert sorted(x["OS"] for x in ls) == ["101", "102", "103", "104"] and falta == "carregando" and aviso == MEIA
+        assert FF.linhas_cos(app.config, agora)[0] and len(FF.linhas_cos(app.config, agora)) == 2      # o par de antes segue
+        ls, aviso, falta = FF.leitura_cos(app.config, agora)
+        assert sorted(x["OS"] for x in ls) == ["101", "102", "103", "104", "105", "106"] and (aviso, falta) == ("", "")
+        # a carga que cai no meio: não adianta pedir de novo agora (a fonte espera 1 minuto), e a leitura diz o motivo
+        NO.limpar()
+        cai.append(1)
+        assert FF.leitura_cos(app.config, agora)[2] == "carregando"      # as 4 primeiras páginas vieram
+        ls, aviso, falta = FF.leitura_cos(app.config, agora)             # a 5ª caiu
+        assert len(ls) == 4 and falta == "falhou" and aviso.startswith("a 1ª leitura do COS depois do reinício do Nexus parou")
+        assert "o Andamento não respondeu" in aviso
+        # ligada e sem cópia nenhuma: o COS faltou (não é o PC, onde ele nunca vem)
+        NO.limpar()
+        monkeypatch.setattr(AND, "_pedir", lambda *a, **k: (_ for _ in ()).throw(AND.FonteErro("fora do ar")))
+        assert FF.leitura_cos(app.config, agora) == (None, "fora do ar", "falhou")
+    finally:
+        NO.limpar()
+        AND.limpar_cache()
+    # o PC, sem a fonte ligada: não falta nada, a conta sai sem o COS como sempre
+    assert FF.leitura_cos({}, agora) == (None, "a fonte do Andamento não está ligada neste servidor", "")
+
+
+def test_no_servidor_a_conta_le_o_cos_dizendo_se_veio_inteiro_e_a_tela_pergunta_de_novo_sozinha(app, logado, tmp_path, monkeypatch):
+    from nexus.performance.coletas import furos_fonte as FF
+    from nexus.torres.performance import furos_tela as FT
+    app.config.update(NEXUS_COLETAS_BANCO=BancoDeMentira, NEXUS_COLETAS_TMP=str(tmp_path), NEXUS_FUROS_RELOGIO=lambda: AGORA)
+    leituras = [([cos(**PARADA)], "", ""), ([], MEIA, "falhou")]
+    monkeypatch.setattr(FF, "leitura_cos", lambda cfg, agora: leituras[0])
+    assert FT.servico(app)._ler_cos(AGORA) == leituras[0]
+    d = _dados(logado)
+    assert d["de_novo_em"] == 0 and d["fontes"]["cos"]["aviso"] == ""
+    # a leitura seguinte vem pela metade: a conta do dia fica, e a resposta diz à tela para perguntar de novo em 1 minuto
+    leituras.pop(0)
+    FT.servico(app).refazer()
+    d = _dados(logado)
+    assert d["de_novo_em"] == FF.TENTAR_DE_NOVO_S and "segue com as paradas da conta de" in d["fontes"]["cos"]["aviso"]
+    assert "cv" in next(e for e in d["months"]["2026-11"]["plants"][0]["eqs"] if e["nome"] == "Inversor 1.1")
+    assert not any(k.startswith("_") for k in d)
+    js = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "nexus", "static", "coletas-furos.js"),
+              encoding="utf-8").read()
+    assert "else if (d.de_novo_em) setTimeout(carregar, (d.de_novo_em + 5) * 1000);" in js

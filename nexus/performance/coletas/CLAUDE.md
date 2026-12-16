@@ -390,6 +390,37 @@ e o "Mais opções" somem pelo `static/coletas/filtros.js`, e no lugar fica o ca
 em `furos_calculo.json` (o reinício não deixa a tela vazia). Bancada no PC: `NEXUS_FUROS_COS_CSV` aponta o CSV exportado do
 COS e `NEXUS_FUROS_RELOGIO` fixa a hora.
 
+**A leitura do COS pela metade não troca a conta inteira** (16/12/2026, Levi, com a CPP100 na tela: "ocorrências não
+pegando direito na parte de performance > validação de dados > furos de dados"). O Inversor 1.2 ficou desligado de 15/12
+05:42 a 16/12 07:25 (OS 22432, "Geração parou" = sim, o dia 15 inteiro na janela solar) e saía "pendente" no dia 15; a
+linha do COS do mapa vinha cinza em todos os dias, só com as 3 ocorrências em aberto, sem nenhuma normalizada de dezembro
+("3 nos dias com furo", e eram 4). A regra estava certa, o dado é que chegou pela metade:
+- A memória das normalizações (`nexus/cos/normalizacoes.py`) vive no processo e **recomeça vazia a cada reinício do
+  Nexus**. A 1ª carga vem de 4 em 4 páginas de 500 por leitura, desde agosto (`RELER_DESDE`): são ~14 páginas até
+  dezembro, e dezembro só chega na 3ª ou 4ª leitura. As em andamento vêm por outro caminho (a fotografia) e chegam inteiras:
+  por isso só elas apareciam.
+- A conta dos furos lia uma vez, pegava a 1ª parte e ficava com ela por 10 minutos (`REFAZER_S`), avisando só numa linha no
+  topo. Naquela manhã o Nexus reiniciou 7 vezes entre 08:42 e 09:28 (uma publicação atrás da outra), e a tela passou quase
+  uma hora sem as paradas de dezembro; a analista validou à mão, com "OS 22432" no comentário, o que a regra já explicava.
+- **Como ficou.** `furos_fonte.leitura_cos` devolve o que falta além das linhas e do aviso: `""` (inteira, ou o COS não está
+  ligado aqui), `"carregando"` (a 1ª carga está pela metade: pedir de novo traz a parte seguinte) ou `"falhou"` (a carga
+  parou no meio ou o COS não respondeu: pedir agora não adianta). O `Servico`: (1) com uma conta já na tela, pede de novo
+  até a carga terminar, por no máximo `ESPERA_COS_S` (180 s; a tela segue com a conta de antes enquanto isso); (2) se
+  ainda faltou e a conta guardada é **de hoje e foi feita com o COS inteiro**, ela fica no lugar da nova, com o motivo no
+  aviso do COS; (3) sem conta inteira do dia (a 1ª abertura, a virada do dia), a conta sai com o que veio, marcada
+  (`_cos_incompleta`: essa nunca segura o lugar de outra) e avisando que a parada que falta aparece como furo; (4) nos dois
+  casos tenta de novo em 1 minuto (`TENTAR_DE_NOVO_S`), não em 10, e a rota manda `de_novo_em` para a tela perguntar de
+  novo sozinha nesse prazo.
+- **O que NÃO mudou**: a regra do R01 (6 h de sol, "Geração parou" = sim), o que cada cor diz e a bancada do PC (o CSV e o
+  leitor que devolve só o par contam como leitura inteira). A conta guardada que fica é a do dia: o banco que subiu no
+  meio tempo entra na conta seguinte, junto com o COS.
+- **Sintoma para reconhecer**: furo "pendente" num dia em que o COS tem a parada normalizada, e a linha do COS do mapa
+  sem nenhuma queda (só cinza). Antes de mexer na regra, olhe o aviso do COS no topo da tela e a hora da última
+  publicação do Nexus (`/saude`).
+- **Prova**: `tests/test_coletas_furos_r01.py`, o bloco "a leitura do COS pela metade não troca a conta inteira" (o
+  serviço com a leitura inteira, a meia e a que quebra; a 1ª carga de verdade paginada, com a parada de dezembro na 6ª
+  página; a rota com o `de_novo_em`).
+
 **Só a 1ª conta faz a tela esperar** (sem resultado nenhum ainda; Levi, 16/11/2026, na 1ª abertura no servidor: "demora
 para ler hein"). Três coisas a encurtam: as abas do banco são lidas de 8 em 8 ao mesmo tempo (`LEITURAS_JUNTAS`; do PC:
 28,8 s uma a uma, 12,3 s de 8 em 8, resultado idêntico, e a conta em si leva 0,1 s); o COS é lido junto com o banco, não
