@@ -169,6 +169,7 @@ def test_sem_configuracao_nos_testes_nao_vai_a_rede(app, monkeypatch):
     def proibido(*a, **k):
         raise AssertionError("foi à rede")
     monkeypatch.setattr(AND.urllib.request, "urlopen", proibido)
+    monkeypatch.setattr(AND, "_abrir", proibido)
     # mesmo com a fonte no .env da máquina: nos testes vale só a config do app
     monkeypatch.setattr(AND, "ler_ambiente", lambda: {AND.URL: "http://andamento.exemplo:3002", AND.CHAVE: "k"})
     assert AND.fonte(app.config).ligada is False
@@ -189,7 +190,7 @@ def test_o_pedido_leva_a_chave_no_cabecalho_e_o_cliente_no_caminho(ligada, monke
     def urlopen(req, timeout):
         vistos.append((req.full_url, req.get_header("X-nexus-chave"), timeout))
         return Resposta(json.dumps(_dados("Apolo Energia")).encode())
-    monkeypatch.setattr(AND.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(AND, "_abrir", urlopen)
     lt = AND.ler(ligada.config, "Apolo Energia")
     assert lt.dados["cliente"] == "Apolo Energia" and not lt.erro
     assert vistos == [("http://andamento.exemplo:3002/api/nexus/Apolo%20Energia", CHAVE, AND.TIMEOUT_S)]
@@ -200,7 +201,7 @@ def test_o_pedido_leva_a_chave_no_cabecalho_e_o_cliente_no_caminho(ligada, monke
 def test_o_erro_diz_o_que_aconteceu_e_nunca_a_chave(ligada, monkeypatch):
     def urlopen(req, timeout):
         raise AND.urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, None)
-    monkeypatch.setattr(AND.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(AND, "_abrir", urlopen)
     lt = AND.ler(ligada.config, "Cliente A")
     assert lt.dados is None and lt.erro == "o Andamento recusou a chave do Nexus" and CHAVE not in lt.erro
 
