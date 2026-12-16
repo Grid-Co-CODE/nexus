@@ -499,8 +499,11 @@
         onEnter: function (novos) { return gsap.fromTo(novos, { opacity: 0, x: -14 }, { opacity: 1, x: 0, duration: .38, ease: "power3.out" }); },
         onComplete: function () { mud.forEach(function (m) { m.el.classList.remove("mv-subindo"); realcar(m); }); } });
     } else { mud.forEach(realcar); }
-    mud.forEach(anunciar);
-    if (temVermelho()) { pintarFundo("red"); } else if (!mud.length) { pintarFundo(""); }
+    /* o mais grave por último: o aviso e o fundo ficam com ele. E o fundo NÃO é repintado aqui depois do anúncio: com
+       qualquer usina parada em outro lugar da grade, isso trocava o verde da volta por vermelho no mesmo instante, e o
+       verde nunca aparecia (16/12/2026, o dono: "teve uma ocorrência normalizada e o fundo não ficou verde") */
+    mud.slice().sort(function (x, y) { return PESO_DA_COR[corDe(x.para) || "grn"] - PESO_DA_COR[corDe(y.para) || "grn"]; }).forEach(anunciar);
+    if (!mud.length && !fundoTimer) { pintarFundo(temVermelho() ? "red" : ""); }
   });
   function realcar(m) {
     var c = corDe(m.para) || "grn";
@@ -553,16 +556,17 @@
   }
   function esconderAviso() { clearTimeout(avisoTimer); if (!avisoVisivel) { return; } avisoVisivel = false;
     gsap.to(aviso, { y: -16, opacity: 0, duration: .24, ease: "power2.in", onComplete: function () { if (!avisoVisivel) { aviso.style.display = "none"; } } }); }
-  /* a cor de fundo acompanha o último caso; o vermelho manda: o verde da volta e o âmbar da comunicação ficam 4 s e, com
-     usina parada ou inversor desligado em aberto, o fundo volta ao vermelho */
-  var fundoTimer = null;
+  /* a cor de fundo acompanha o último caso: o verde da volta fica 8 s (o tempo do aviso), o âmbar da comunicação 4 s, e
+     então, com usina parada ou inversor desligado em aberto, o fundo volta ao vermelho */
+  var fundoTimer = null, PESO_DA_COR = { grn: 0, amb: 1, red: 2 };
   function temVermelho() { return !!corpo.querySelector(".cos-mon-u--parada, .cos-mon-u--inversor"); }
   function pintarFundo(c) { ESCOPO.classList.remove("fundo-red", "fundo-amb", "fundo-grn"); if (c) { ESCOPO.classList.add("fundo-" + c); } }
   function corDoFundo(c) {
     clearTimeout(fundoTimer); pintarFundo(c);
     var op = parseFloat(cor("--aur-op")) || .55;
     if (aurora) { gsap.fromTo(aurora, { opacity: Math.min(1, op + .3) }, { opacity: op, duration: 2.8, ease: "power2.out", clearProps: "opacity" }); }
-    if (c !== "red") { fundoTimer = setTimeout(function () { pintarFundo(temVermelho() ? "red" : ""); }, 4000); }
+    fundoTimer = null;
+    if (c !== "red") { fundoTimer = setTimeout(function () { fundoTimer = null; pintarFundo(temVermelho() ? "red" : ""); }, c === "grn" ? 8000 : 4000); }
   }
   if (temVermelho()) { pintarFundo("red"); }
   /* com a janela dos inversores aberta, o aviso desce para o pé da tela */

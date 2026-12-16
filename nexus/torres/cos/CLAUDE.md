@@ -720,7 +720,10 @@ Ignora esse monitoramento que já existe no nexus" (a Performance › Tempo real
     porque na tela real os cartões ficavam tortos e cobriam os títulos dos clientes, e o "máx." e o cliente da "Atenção
     agora" ganharam linha própria), e a troca de 30 s animada: o `monitoramento.js` avisa
     `cos-mon:antes-da-troca` e `cos-mon:depois-da-troca`, e o cartão que mudou de grupo viaja ao lugar novo, com o
-    contorno, o selo "agora"/"voltou", o aviso do topo e a cor de fundo do caso.
+    contorno, o selo "agora"/"voltou", o aviso do topo e a cor de fundo do caso. O verde da volta fica 8 s (o tempo do
+    aviso) mesmo com outra usina parada na grade, e só então o fundo volta ao vermelho; na troca com vários casos, o mais
+    grave é anunciado por último e fica com o aviso e o fundo (até a correção do mesmo dia, a troca repintava o vermelho
+    logo depois do anúncio, e o verde nunca aparecia).
   - **A janela no padrão da ficha**: o cabeçalho, a faixa (Potência agora, Máxima do dia, Energia hoje, Inversores online,
     "vs. ontem até esta hora") e a tabela dos inversores (carga e temperatura) são as peças da janela MOVIDAS, nunca
     refeitas: os ouvintes continuam. Os números saem do que o `inversores.js` já leu (`window.NexusCosJanela`: o cartão ao
