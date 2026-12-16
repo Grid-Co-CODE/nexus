@@ -1459,7 +1459,8 @@ def rondas():
         from ...campo import versao_cliente as VCL
         mes = setor_telas.mes_do_cliente()
         return render_template("campo/rondas_cliente.html", torre=TORRE, tela=TORRE.tela("rondas"),
-                               r=VCL.rondas(leitura.dados or {}, setor_telas.usinas_do_cliente() or set(), mes),
+                               r=VCL.rondas(leitura.dados or {}, setor_telas.usinas_do_cliente() or set(), mes,
+                                            respostas=ronda_checklist.respostas(), hoje=visao._agora().date()),
                                mes_nome=setor_telas.nome_do_mes(mes), erro=bool(leitura.erro))
     d = leitura.dados
     regiao, regiao_campo, gestor = request.args.get("regiao", ""), _regiao_campo(), _gestor()

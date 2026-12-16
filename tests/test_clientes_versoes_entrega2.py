@@ -97,6 +97,36 @@ def test_o_quadro_do_cliente_conta_por_usina_e_por_os():
     assert VCL.quadro(semanas[1:], ids.get, {1, 2}, date(2026, 11, 1), hoje)["desde"] == seg
 
 
+def test_o_kanban_do_quadro_do_cliente_e_por_dia_e_por_os():
+    """16/12/2026, Levi: "Quadro da semana eu quero conforme tá no PCM, como Kanban": uma coluna por dia, um cartão por
+    OS no dia, só as usinas do cliente, sem nada da Grid; a semana pedida, senão a de hoje."""
+    hoje = date(2026, 11, 10)
+    seg_passada, seg = date(2026, 11, 2), date(2026, 11, 9)
+    semanas = [
+        _semana(seg_passada, [_tarefa("100", "Altair", seg_passada + timedelta(days=4), status="Não Iniciada")]),
+        _semana(seg, [_tarefa("100", "Altair", seg + timedelta(days=1)),
+                      _tarefa("101", "Brodowski 1", seg + timedelta(days=3), status="Não Iniciada", tipo="Corretiva"),
+                      _tarefa("102", "Altair", seg, status="pausado"),
+                      _tarefa("102", "Altair", seg, tarefa="[Grid Co.] - MPM - Trafo"),
+                      _tarefa("200", "Coração 1", seg)]),
+    ]
+    ids = {"Altair": 1, "Brodowski 1": 2, "Coração 1": 3}
+    kb = VCL.kanban(semanas, ids.get, {1, 2}, date(2026, 11, 1), hoje, {1: "Altair", 2: "Brodowski 1"})
+    assert kb["semana"] == seg and kb["anterior"] == seg_passada and kb["proxima"] is None
+    assert [c["id"] for c in kb["colunas"]] == ["seg", "ter", "qua", "qui", "sex"]     # sábado e domingo vazios saem
+    col = {c["id"]: c for c in kb["colunas"]}
+    assert [k["os"] for k in col["seg"]["cartoes"]] == ["102"] and col["seg"]["cartoes"][0]["tarefas"] == 2
+    assert col["seg"]["cartoes"][0]["situacao"] == "pausada" and col["seg"]["cartoes"][0]["selo"] == "pausada"
+    assert col["ter"]["cartoes"][0]["situacao"] == "concluída" and col["ter"]["hoje"]
+    assert col["qui"]["cartoes"][0]["tipo"] == "Corretiva" and col["qui"]["cartoes"][0]["situacao"] == "programada"
+    assert kb["n"] == 3 and kb["usinas"] == ["Altair", "Brodowski 1"]
+    assert "Secreto" not in str(kb) and "interno" not in str(kb) and "[Grid Co.]" not in str(kb)
+    # a semana pedida; a que não existe cai na de hoje; o mês sem semana publicada não tem Kanban
+    assert VCL.kanban(semanas, ids.get, {1, 2}, date(2026, 11, 1), hoje, pedida="2026-11-02")["semana"] == seg_passada
+    assert VCL.kanban(semanas, ids.get, {1, 2}, date(2026, 11, 1), hoje, pedida="2020-W01")["semana"] == seg
+    assert VCL.kanban(semanas, ids.get, {1, 2}, date(2026, 9, 1), hoje) is None
+
+
 def test_o_quadro_na_tela_do_cliente(app, dados, cliente_tela, tmp_path):
     hoje = Q.hoje()
     fonte = tmp_path / "banco_dados.json"
@@ -108,6 +138,7 @@ def test_o_quadro_na_tela_do_cliente(app, dados, cliente_tela, tmp_path):
     assert "Programação nas suas usinas" in html and "Altair" in html and "Coração 1" not in html
     assert 'href="/t/campo/cliente/os/7101?volta=/t/pcm/quadro"' in html and "7102" not in html
     assert "Secreto" not in html and "interno" not in html and "Reprogramar" not in html
+    assert 'class="q-quadro"' in html and 'id="cli-kb-f"' in html          # o Kanban, com o filtro da usina
     # as sub-rotas do Quadro são da Grid
     assert c.get("/t/pcm/quadro/reprogramacoes").status_code == 403
     assert c.post("/t/pcm/quadro/motivo", data={}).status_code == 403

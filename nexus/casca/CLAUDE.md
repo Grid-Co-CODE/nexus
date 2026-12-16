@@ -213,7 +213,9 @@ avulso"):** a 5ª aba, **Clientes** (`?aba=clientes`, `auth/clientes.py`). Decid
 - **O que o cliente vê** (08/11/2026, o mockup da Visão do cliente que o Levi mandou: "a ideia é ter uma visão parecida
   com essa para o cliente"): menu lateral próprio (`casca._vista_cliente`): no alto, o cliente e "Acesso de cliente · só
   leitura" (no Modo cliente, "Modo cliente · só leitura" e o Sair); a Visão do cliente vira o item **Comando**, o
-  primeiro, e é onde o Início dele abre; torre com uma tela vira um item com o nome dela; sem o Início. Na Visão do
+  primeiro, e é onde o Início dele abre; **cada tela é um item, sem grupo por setor** (16/12/2026, Levi: "não quero que a
+  gente se apegue à divisão de setores [...] mostrar tudo como se fosse uma sessão só"; até lá a torre com mais de uma
+  tela virava grupo), com o ícone da tela em `_ICONE_DO_CLIENTE`; sem o Início. Na Visão do
   cliente, o cabeçalho "Comando · Síntese das suas usinas", "Bom dia/Boa tarde/Boa noite, <cliente>", "N usinas no
   contrato" e "Atualizado às" (a hora do tempo real).
 - **As versões do cliente** (08/11/2026, entrega 1): o **mês no topo** (`setor_telas.mes_do_cliente`, os últimos 12, na

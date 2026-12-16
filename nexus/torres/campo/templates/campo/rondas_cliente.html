@@ -2,39 +2,58 @@
 {% block titulo %}Rondas{% endblock %}
 {% block conteudo %}
 <link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
-{# As Rondas na versão do cliente (08/11/2026; nexus/campo/versao_cliente.rondas): as rondas do mês escolhido no topo,
-   só nas usinas dele, e a cobertura de agora. Sem técnico, nota, duração, filtros internos nem exportação. #}
+{# As Rondas na versão do cliente POR USINA (16/12/2026, Levi: "agrupa por usina, mostra só a última ronda aí. Se o
+   cliente clicar, ele vai ver todas as rondas"; nexus/campo/versao_cliente.rondas): uma linha por usina com a última
+   ronda feita e o que o checklist achou; o clique abre as rondas dos 90 dias. Sem técnico, nota, duração, situação da
+   OS, filtros internos nem exportação. #}
+{% macro nivel(n) %}{% if n is none %}<span class="mudo">—</span>{% else %}<b class="cn-nivel-txt cn-nivel-txt--{{ n }}">{{ n }}</b>{% endif %}{% endmacro %}
+{% macro dia(d) %}{{ d[8:10] }}/{{ d[5:7] }}/{{ d[:4] }}{% endmacro %}
+{% macro achados(x) %}{% if not x.lida %}<span class="mudo">checklist não lido</span>{% else %}{% set l = [] %}{% if x.vala %}{% set _ = l.append('vala ' ~ x.vala|lower) %}{% endif %}{% if x.sensores_sujos %}{% set _ = l.append('sensor sujo: ' ~ x.sensores_sujos|join(', ')) %}{% endif %}{% if l %}{{ l|join(' · ') }}{% else %}<span class="mudo">sem observação</span>{% endif %}{% endif %}{% endmacro %}
+{% macro os_(x) %}{% if x.os %}<a class="vc-os" href="{{ raiz }}/t/campo/cliente/os/{{ x.os }}?volta=/t/campo/rondas">OS {{ x.os }}</a>{% else %}<span class="mudo">—</span>{% endif %}{% endmacro %}
 <div class="campo-nativa">
   <div class="cn-cab"><div><p class="gc-eyebrow">Rondas · {{ mes_nome }}</p>
     <h1 class="cn-titulo">Rondas nas suas usinas</h1>
-    <p class="cn-pergunta">As visitas de inspeção feitas em {{ mes_nome }} e há quanto tempo cada usina teve a última.</p></div></div>
+    <p class="cn-pergunta">A última ronda de cada usina e o que ela encontrou. Clique na usina para ver todas.</p></div></div>
   {% if erro %}<div class="cn-erro cn-aviso" role="status">Parte das informações não carregou agora. Tente de novo em instantes.</div>{% endif %}
   <div class="vc-numeros cli-rondas-num">
-    <section class="vc-num"><p class="vc-num-t"><i class="ph ph-path" aria-hidden="true"></i>Rondas no mês</p><p class="vc-num-v"><b>{{ r.n }}</b> {{ 'ronda' if r.n == 1 else 'rondas' }}</p></section>
-    <section class="vc-num"><p class="vc-num-t"><i class="ph ph-solar-panel" aria-hidden="true"></i>Usinas visitadas</p><p class="vc-num-v">{% if r.usinas %}<b>{{ r.com_ronda }}</b> de {{ r.usinas }}{% else %}<b>—</b>{% endif %}</p></section>
-    <section class="vc-num"><p class="vc-num-t"><i class="ph ph-clock-countdown" aria-hidden="true"></i>Sem ronda há 7 dias ou mais</p><p class="vc-num-v"><b>{{ r.atrasadas }}</b> {{ 'usina' if r.atrasadas == 1 else 'usinas' }}</p><p class="vc-num-d">agora</p></section>
+    <section class="vc-num"><p class="vc-num-t">Rondas em {{ mes_nome }}</p><p class="vc-num-v"><b>{{ r.n }}</b></p><p class="vc-num-d">{{ r.visitadas }} de {{ r.total }} usina{{ 's' if r.total != 1 }} visitada{{ 's' if r.total != 1 }}</p></section>
+    <section class="vc-num"><p class="vc-num-t">Sem ronda há 7 dias ou mais</p><p class="vc-num-v"><b{% if r.atrasadas %} class="cn-t-alerta"{% endif %}>{{ r.atrasadas|length }}</b></p><p class="vc-num-d">{{ r.atrasadas|join(', ') if r.atrasadas else 'nenhuma, agora' }}</p></section>
+    <section class="vc-num"><p class="vc-num-t">Sujidade ou vegetação acima de 3</p><p class="vc-num-v"><b{% if r.atencao %} class="cn-t-alerta"{% endif %}>{{ r.atencao|length }}</b></p><p class="vc-num-d">{{ r.atencao|join(', ') if r.atencao else 'nenhuma na última ronda' }}</p></section>
   </div>
   <section class="vc-q cli-tab" aria-labelledby="cli-rondas-t">
-    <div class="vc-q-cab"><h2 id="cli-rondas-t">Rondas de {{ mes_nome }}</h2></div>
+    <div class="vc-q-cab"><h2 id="cli-rondas-t">Última ronda de cada usina</h2><span class="mudo">sujidade e vegetação de 1 a 5</span></div>
     {% if r.linhas %}
-    <div class="cn-tab"><table>
-      <thead><tr><th>Data</th><th>Usina</th><th>Tipo</th><th>Situação</th><th>OS</th></tr></thead>
-      <tbody>{% for x in r.linhas %}
-        <tr><td>{{ x.data[8:10] }}/{{ x.data[5:7] }}</td><td><b>{{ x.usina }}</b></td><td>{{ x.tipo }}</td>
-          <td><span class="cn-pill cn-{{ 'alerta' if x.pendente else 'ok' }}">{{ x.situacao }}</span></td>
-          <td>{% if x.os %}<a class="vc-os" href="{{ raiz }}/t/campo/cliente/os/{{ x.os }}?volta=/t/campo/rondas">OS {{ x.os }}</a>{% else %}—{% endif %}</td></tr>
-      {% endfor %}</tbody></table></div>
-    {% else %}<p class="mudo vc-vazio">Nenhuma ronda registrada nas suas usinas em {{ mes_nome }}.</p>{% endif %}
-  </section>
-  <section class="vc-q cli-tab" aria-labelledby="cli-cob-t">
-    <div class="vc-q-cab"><h2 id="cli-cob-t">Última ronda de cada usina</h2><span class="mudo">agora</span></div>
-    <div class="cn-tab"><table>
-      <thead><tr><th>Usina</th><th>Última ronda</th><th>Há</th></tr></thead>
-      <tbody>{% for c in r.cobertura %}
-        <tr><td><b>{{ c.usina }}</b></td><td>{{ (c.ultima[8:10] ~ '/' ~ c.ultima[5:7] ~ '/' ~ c.ultima[:4]) if c.ultima else 'nenhuma registrada' }}</td>
-          <td>{% if c.dias is none %}—{% else %}<span class="cn-pill cn-{{ 'alerta' if c.dias >= 7 else 'ok' }}">{{ c.dias }} {{ 'dia' if c.dias == 1 else 'dias' }}</span>{% endif %}</td></tr>
-      {# a usina sem cobrança de ronda (a E1, 11/12/2026) não entra aqui: as rondas feitas nela ficam na tabela de cima #}
-      {% else %}<tr><td colspan="3" class="mudo">Nenhuma usina com cobrança de ronda.</td></tr>{% endfor %}</tbody></table></div>
+    <div class="cn-tab"><table class="cli-ronda-tb">
+      <thead><tr><th>Usina</th><th>Última ronda</th><th>Sujidade</th><th>Vegetação</th><th>Observações</th><th>OS</th></tr></thead>
+      {% for x in r.linhas %}{% set u = x.ultima %}
+      <tbody class="cli-ronda-u">
+        <tr class="cli-ronda-l">
+          <td><button type="button" class="cli-ronda-abre" aria-expanded="false" aria-controls="cli-hist-{{ x.usina_id }}"{% if not x.hist %} disabled{% endif %}><i class="ph ph-caret-right" aria-hidden="true"></i><b>{{ x.usina }}</b></button></td>
+          <td>{% if u %}{{ dia(u.data) }}<span class="det{% if x.atrasada %} cn-t-alerta{% endif %}">{{ 'hoje' if x.dias == 0 else ('há ' ~ x.dias ~ (' dia' if x.dias == 1 else ' dias')) }}</span>{% else %}<span class="{{ 'cn-t-alerta' if x.atrasada else 'mudo' }}">nenhuma registrada</span>{% endif %}</td>
+          <td>{{ nivel(u.sujidade if u else none) }}</td><td>{{ nivel(u.vegetacao if u else none) }}</td>
+          <td>{% if u %}{{ achados(u) }}{% else %}<span class="mudo">—</span>{% endif %}</td>
+          <td>{% if u %}{{ os_(u) }}{% else %}<span class="mudo">—</span>{% endif %}</td>
+        </tr>
+        {% if x.hist %}<tr class="cli-ronda-hist" id="cli-hist-{{ x.usina_id }}" hidden><td colspan="6">
+          <table><thead><tr><th>Data</th><th>Tipo</th><th>Sujidade</th><th>Vegetação</th><th>Observações</th><th>OS</th></tr></thead>
+          <tbody>{% for h in x.hist %}<tr><td>{{ dia(h.data) }}</td><td>{{ h.tipo }}</td><td>{{ nivel(h.sujidade) }}</td><td>{{ nivel(h.vegetacao) }}</td><td>{{ achados(h) }}</td><td>{{ os_(h) }}</td></tr>{% endfor %}</tbody></table>
+        </td></tr>{% endif %}
+      </tbody>
+      {% endfor %}
+    </table></div>
+    {% else %}<p class="mudo vc-vazio">Nenhuma ronda registrada nas suas usinas.</p>{% endif %}
   </section>
 </div>
+<script>
+/* o histórico da usina abre na própria linha (16/12/2026) */
+document.querySelectorAll('.cli-ronda-abre').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var h = document.getElementById(b.getAttribute('aria-controls'));
+    if (!h) return;
+    var abre = h.hidden;
+    h.hidden = !abre;
+    b.setAttribute('aria-expanded', abre ? 'true' : 'false');
+  });
+});
+</script>
 {% endblock %}

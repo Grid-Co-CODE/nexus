@@ -8,6 +8,9 @@
    cliente; nada de nome de técnico, custo, horas, comentário interno nem causa de falha (a fase 2, o login do cliente,
    reaproveita a mesma conta). Fonte que não respondeu: "sem leitura", nunca 0 #}
 {% macro numero(icone, titulo) %}<section class="vc-num"><p class="vc-num-t"><i class="ph ph-{{ icone }}" aria-hidden="true"></i>{{ titulo }}</p>{{ caller() }}</section>{% endmacro %}
+{# só a UF ao lado do nome (16/12/2026, Levi: "o nome da usina está repetindo 2 vezes, Capitão Poço, aí embaixo tem
+   Capitão Poço /PA"): o `onde` é "Cidade/UF", e a cidade já está no nome da usina #}
+{% macro uf(x) %}{% set u = (x.onde or '').rsplit('/', 1)[-1] if '/' in (x.onde or '') else '' %}{% if u %}<span class="vc-uf">{{ u }}</span>{% endif %}{% endmacro %}
 {% macro sem_leitura() %}<p class="vc-num-v vc-sem">sem leitura</p>{% endmacro %}
 <div class="campo-nativa">
   {% if modo_cliente %}
@@ -102,7 +105,7 @@
 
   {% macro linha(x) %}
       <tr class="vc-linha{% if x.usina_id == sel %} vc-sel{% endif %}" data-vc="{{ x.usina_id }}">
-        <td class="vc-usina"><a class="vc-ir" href="?cliente={{ cid }}&amp;usina={{ x.usina_id }}" aria-controls="vc-det-{{ x.usina_id }}">{{ x.usina }}</a>{% if x.onde %}<span class="det">{{ x.onde }}</span>{% endif %}</td>
+        <td class="vc-usina"><a class="vc-ir" href="?cliente={{ cid }}&amp;usina={{ x.usina_id }}" aria-controls="vc-det-{{ x.usina_id }}">{{ x.usina }}</a>{{ uf(x) }}</td>
         <td><span class="cn-pill cn-{{ x.status.tom }}">{{ x.status.rotulo }}</span>{% if x.status.lido and x.status.chave not in ('gerando', 'sem_sol') %}<span class="det">última leitura {{ x.status.lido }}</span>{% endif %}</td>
         <td class="vc-perf">{% if x.perf %}<span class="cn-t-{{ x.perf.tom }}">{{ ('%.1f'|format(x.perf.pct))|replace('.', ',') }}%</span>
           <span class="vc-barra" aria-hidden="true"><i class="vc-barra--{{ x.perf.tom }}" style="width: {{ [x.perf.pct, 100]|min|round|int }}%"></i></span>{% else %}<span class="mudo">sem meta</span>{% endif %}</td>
@@ -137,7 +140,7 @@
     {% for x in s.linhas + s.normais %}
     <section id="vc-det-{{ x.usina_id }}" class="vc-det-u"{% if x.usina_id != sel %} hidden{% endif %}>
       <header class="vc-det-cab">
-        <div><h3 class="vc-det-nome">{{ x.usina }}</h3>{% if x.onde %}<p class="vc-det-onde">{{ x.onde }}</p>{% endif %}</div>
+        <div><h3 class="vc-det-nome">{{ x.usina }}{{ uf(x) }}</h3></div>
         <span class="cn-pill cn-{{ x.status.tom }}">{{ x.status.rotulo }}</span>
       </header>
       {% if x.status.lido %}<p class="vc-det-lido">Última leitura do monitoramento: {{ x.status.lido }}</p>{% endif %}

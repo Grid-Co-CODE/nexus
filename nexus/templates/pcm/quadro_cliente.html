@@ -2,41 +2,82 @@
 {% block titulo %}Quadro da semana{% endblock %}
 {% block conteudo %}
 <link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
-{# O Quadro da semana na versão do cliente (09/11/2026, entrega 2; nexus/campo/versao_cliente.quadro): as OS que a
-   programação pôs no mês escolhido no topo, só nas usinas dele, por usina. Sem equipe, responsável, horário, horas,
-   reprogramação nem os filtros da Grid. Cada OS abre o cartão só leitura. #}
+<link rel="stylesheet" href="{{ url_for('static', filename='pcm.css') }}">
+{# O Quadro da semana na versão do cliente: desde 16/12/2026 o Kanban do PCM (Levi: "Quadro da semana eu quero conforme
+   tá no PCM, como Kanban. E aí a pessoa pode filtrar a usina ali em específico"; nexus/campo/versao_cliente.kanban),
+   uma coluna por dia e um cartão por OS no dia, só nas usinas dele. Sem equipe, técnico, turno, horas, reprogramação
+   nem os filtros da Grid. Os números são do mês do topo (versao_cliente.quadro). Cada OS abre o cartão só leitura. #}
 <div class="campo-nativa">
   <div class="cn-cab"><div><p class="gc-eyebrow">Quadro da semana · {{ mes_nome }}</p>
     <h1 class="cn-titulo">Programação nas suas usinas</h1>
-    <p class="cn-pergunta">As OS que a programação semanal pôs em {{ mes_nome }} e como está cada uma.</p></div></div>
+    <p class="cn-pergunta">As OS que a programação semanal pôs em cada dia e como está cada uma.</p></div></div>
   {% if erro %}<div class="cn-erro cn-aviso" role="status"><span>Parte das informações não carregou agora. Tente de novo em instantes.</span></div>{% endif %}
   {% if r.desde %}<div class="cn-erro cn-aviso" role="status"><span>A programação guarda as semanas a partir de <b>{{ r.desde.strftime('%d/%m/%Y') }}</b>: o que foi programado antes disso não aparece aqui.</span></div>{% endif %}
   <div class="vc-numeros">
-    <section class="vc-num"><p class="vc-num-t"><i class="ph ph-calendar-check" aria-hidden="true"></i>OS programadas no mês</p><p class="vc-num-v"><b>{{ r.n }}</b> OS</p></section>
-    <section class="vc-num"><p class="vc-num-t"><i class="ph ph-check-circle" aria-hidden="true"></i>Concluídas</p><p class="vc-num-v"><b class="cn-t-ok">{{ r.feitas }}</b> de {{ r.n }}</p></section>
-    <section class="vc-num"><p class="vc-num-t"><i class="ph ph-hourglass-medium" aria-hidden="true"></i>Em aberto</p><p class="vc-num-v"><b>{{ r.abertas }}</b> OS</p></section>
-    <section class="vc-num"><p class="vc-num-t"><i class="ph ph-solar-panel" aria-hidden="true"></i>Usinas com programação</p><p class="vc-num-v"><b>{{ r.usinas }}</b> {{ 'usina' if r.usinas == 1 else 'usinas' }}</p></section>
+    <section class="vc-num"><p class="vc-num-t">OS programadas em {{ mes_nome }}</p><p class="vc-num-v"><b>{{ r.n }}</b></p><p class="vc-num-d">em {{ r.usinas }} {{ 'usina' if r.usinas == 1 else 'usinas' }}</p></section>
+    <section class="vc-num"><p class="vc-num-t">Concluídas</p><p class="vc-num-v"><b>{{ r.feitas }}</b></p><p class="vc-num-d">de {{ r.n }} no mês</p></section>
+    <section class="vc-num"><p class="vc-num-t">Em aberto</p><p class="vc-num-v"><b>{{ r.abertas }}</b></p><p class="vc-num-d">programadas, em execução ou pausadas</p></section>
+    <section class="vc-num"><p class="vc-num-t">Nesta semana</p><p class="vc-num-v"><b>{{ kb.n if kb else 0 }}</b></p><p class="vc-num-d">{% if kb %}{{ kb.semana.strftime('%d/%m') }} a {{ kb.fim.strftime('%d/%m') }}{% else %}sem semana publicada{% endif %}</p></section>
   </div>
-  <section class="vc-q cli-tab" aria-labelledby="cli-quadro-t">
-    <div class="vc-q-cab"><h2 id="cli-quadro-t">OS de {{ mes_nome }} por usina</h2><span class="mudo">abra a usina para ver as OS</span></div>
-    {% for u in r.linhas %}
-    <details class="cli-us">
-      <summary><b class="cli-us-nome">{{ u.usina or 'Usina' }}</b>
-        <span class="cli-us-n">{{ u.n }} OS</span>
-        <span class="cn-pill cn-ok">{{ u.feitas }} {{ 'concluída' if u.feitas == 1 else 'concluídas' }}</span>
-        {% if u.abertas %}<span class="cn-pill cn-alerta">{{ u.abertas }} em aberto</span>{% endif %}
-        {% if u.proxima %}<span class="mudo cli-us-prox">próxima em {{ u.proxima.strftime('%d/%m') }}</span>{% endif %}</summary>
-      <div class="cn-tab"><table>
-        <thead><tr><th>Data</th><th>Tipo</th><th>OS</th><th>Tarefas</th><th>Situação</th></tr></thead>
-        <tbody>{% for o in u.oss %}
-          <tr><td>{{ o.dia.strftime('%d/%m') if o.dia else '—' }}{% if o.ate %} a {{ o.ate.strftime('%d/%m') }}{% endif %}</td>
-            <td>{{ o.tipo or '—' }}</td>
-            <td><a class="vc-os" href="{{ raiz }}/t/campo/cliente/os/{{ o.os }}?volta=/t/pcm/quadro">OS {{ o.os }}</a></td>
-            <td>{{ o.tarefas }}</td>
-            <td><span class="cn-pill cn-{{ o.cor }}">{{ o.situacao }}</span></td></tr>
-        {% endfor %}</tbody></table></div>
-    </details>
-    {% else %}<p class="mudo vc-vazio">Nenhuma OS programada nas suas usinas em {{ mes_nome }}.</p>{% endfor %}
-  </section>
+  {% if kb %}
+  <div class="cli-kb-barra">
+    <div class="cli-kb-sem">
+      {% if kb.anterior %}<a class="gc-btn gc-btn--contorno" href="?semana={{ kb.anterior.isoformat() }}" aria-label="Semana anterior"><i class="ph ph-caret-left" aria-hidden="true"></i></a>{% endif %}
+      <b>Semana de {{ kb.semana.strftime('%d/%m') }} a {{ kb.fim.strftime('%d/%m') }}</b>
+      {% if kb.proxima %}<a class="gc-btn gc-btn--contorno" href="?semana={{ kb.proxima.isoformat() }}" aria-label="Próxima semana"><i class="ph ph-caret-right" aria-hidden="true"></i></a>{% endif %}
+    </div>
+    <label class="cli-kb-filtro"><span class="sr-only">Filtrar por usina</span><i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+      <input type="search" id="cli-kb-f" placeholder="Filtrar usina" list="cli-kb-us" autocomplete="off"></label>
+    <datalist id="cli-kb-us">{% for u in kb.usinas %}<option value="{{ u }}">{% endfor %}</datalist>
+  </div>
+  <div class="q-rolo" tabindex="0" aria-label="Quadro da semana, rolagem horizontal">
+    <div class="q-quadro" style="--cols:{{ kb.colunas|length or 1 }}">
+    {% for c in kb.colunas %}
+      <section class="q-col{% if c.hoje %} cli-kb-hoje{% endif %}" aria-label="{{ c.nome }} {{ c.data }}">
+        <header class="q-col-cab">
+          <div class="q-col-dia">{{ c.nome }} <span>{{ c.data }}</span></div>
+          <div class="q-col-n"><b class="gc-num" data-kb-n>{{ c.n }}</b> <span class="q-col-un">OS</span></div>
+        </header>
+        <div class="q-cartoes">
+        {% for k in c.cartoes %}
+          <a class="q-cartao cli-kb-c" href="{{ raiz }}/t/campo/cliente/os/{{ k.os }}?volta=/t/pcm/quadro" data-usina="{{ k.usina|lower }}" aria-label="Abrir a OS {{ k.os }}: {{ k.titulo }}">
+            <div class="q-c-topo"><span class="q-c-os gc-num">OS {{ k.os }}</span><span class="q-st q-st--{{ k.selo }}">{{ k.situacao }}</span></div>
+            <div class="q-c-tipo"><i class="q-ponto"></i><span class="q-c-tp">{{ k.tipo or 'Sem tipo' }}</span></div>
+            <div class="q-c-usina" title="{{ k.usina }}">{{ k.usina }}</div>
+            <div class="q-c-tarefa" title="{{ k.titulo }}">{{ k.titulo or 'Sem título' }}</div>
+            {% if k.tarefas > 1 %}<div class="q-c-pe"><span>{{ k.tarefas }} tarefas</span></div>{% endif %}
+          </a>
+        {% endfor %}
+          <p class="mudo cli-kb-vazio"{% if c.cartoes %} hidden{% endif %}>Nenhuma OS</p>
+        </div>
+      </section>
+    {% endfor %}
+    </div>
+  </div>
+  {% elif not erro %}<p class="mudo vc-vazio">Nenhuma semana programada nas suas usinas em {{ mes_nome }}.</p>{% endif %}
 </div>
+<script>
+/* o filtro da usina sem recarregar (a regra do Nexus: filtro digitável); some o cartão que não é da usina e refaz o
+   número do dia */
+(function () {
+  var f = document.getElementById('cli-kb-f');
+  if (!f) return;
+  function sem(s) { return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  f.addEventListener('input', function () {
+    var q = sem(f.value.trim());
+    document.querySelectorAll('.q-col').forEach(function (col) {
+      var n = 0;
+      col.querySelectorAll('.cli-kb-c').forEach(function (c) {
+        var ok = !q || sem(c.getAttribute('data-usina')).indexOf(q) >= 0;
+        c.hidden = !ok;
+        if (ok) n++;
+      });
+      var b = col.querySelector('[data-kb-n]');
+      if (b) b.textContent = n;
+      var v = col.querySelector('.cli-kb-vazio');
+      if (v) v.hidden = n > 0;
+    });
+  });
+})();
+</script>
 {% endblock %}

@@ -627,12 +627,21 @@ def paleta():
     return render_template("paleta.html", escuro=escuro, claro=claro, grupos=grupos)
 
 
+# o ícone de cada tela no menu do cliente, que é uma lista só (16/12/2026): o da torre servia ao grupo, e duas telas da
+# mesma torre ficariam com o mesmo ícone lado a lado
+_ICONE_DO_CLIENTE = {"/t/campo/rondas": "path", "/t/pcm/quadro": "kanban", "/t/pcm/pecas": "package",
+                     "/t/hseq/extintores": "fire-extinguisher", "/t/hseq/epi": "hand"}
+
+
 def _vista_cliente(menu: list[dict]) -> dict | None:
     """O menu lateral do cliente (e do administrador no Modo cliente), no desenho do mockup da Visão do cliente
     (08/11/2026, Levi: "a ideia é ter uma visão parecida com essa para o cliente"): no alto, o cliente e "acesso de
     cliente · só leitura"; a Visão do cliente vira o item **Comando**, o primeiro; torre com uma tela só vira um item com
     o nome da tela (Rondas); com mais de uma, o grupo da torre (Segurança: Extintores, EPI e EPC). Sem o Início: o Início
-    do cliente já é o Comando. None para quem não é cliente."""
+    do cliente já é o Comando. None para quem não é cliente.
+    Sem a divisão por setor desde 16/12/2026 (Levi: "eu também não quero que a gente se apegue à divisão de setores [...]
+    A gente vai mostrar tudo como se fosse uma sessão só, que como é para o cliente, a visão é mais simples e direta"):
+    cada tela vira um item, na ordem das torres, com o ícone dela (`_ICONE_DO_CLIENTE`; sem ele, o da torre)."""
     modo = setor_telas.em_modo_cliente()
     if session.get("via") != "cliente" and not modo:
         return None
@@ -645,12 +654,9 @@ def _vista_cliente(menu: list[dict]) -> dict | None:
                 comando = {"tipo": "item", "nome": "Comando", "url": s["url"], "icone": "gauge", "filhas": s["filhas"]}
             else:
                 telas.append(s)
-        if len(telas) == 1:
-            s = telas[0]
-            itens.append({"tipo": "item", "nome": s["nome"], "url": s["url"], "icone": t["icone"], "filhas": s["filhas"]})
-        elif telas:
-            itens.append({"tipo": "grupo", "nome": t["nome"], "icone": t["icone"], "id": t["id"], "aberta": t["aberta"],
-                          "telas": telas})
+        for s in telas:
+            itens.append({"tipo": "item", "nome": s["nome"], "url": s["url"], "filhas": s["filhas"],
+                          "icone": _ICONE_DO_CLIENTE.get(f"/t/{t['id']}/{s['id']}", t["icone"])})
     mes = setor_telas.mes_do_cliente()
     return {"nome": nome or "Cliente", "modo": modo, "itens": ([comando] if comando else []) + itens,
             "mes": f"{mes:%Y-%m}", "meses": setor_telas.meses_do_cliente()}

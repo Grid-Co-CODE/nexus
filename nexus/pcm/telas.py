@@ -439,7 +439,8 @@ def quadro():
 def _quadro_do_cliente():
     """O Quadro da semana na versão do cliente (09/11/2026, entrega 2): a programação do mês do topo só nas usinas dele,
     por usina e por OS, sem equipe, responsável, horas nem reprogramação (`campo.versao_cliente.quadro`). A semana do
-    endereço não vale aqui: o mês é o do topo, e o resto do Quadro (filtros, janela, motivos) é da Grid."""
+    endereço não vale aqui: o mês é o do topo, e o resto do Quadro (filtros, janela, motivos) é da Grid.
+    Desde 16/12/2026 a tela é o Kanban da semana, como o do PCM (`VCL.kanban`), com a semana escolhida entre as do mês."""
     from ..campo import responsaveis as campo_resp
     from ..campo import versao_cliente as VCL
     from ..campo import visao
@@ -453,9 +454,12 @@ def _quadro_do_cliente():
     except Exception:            # noqa: BLE001 — sem o cadastro, nenhuma usina liga: a tela diz que não carregou
         nomes, nome_de = None, {}
     semanas = [s for s in (leitura.dados or {}).get("semanas") or [] if isinstance(s, dict)]
-    r = VCL.quadro(semanas, (lambda n: nomes.usina(n, fracttal=n)[0]) if nomes else (lambda n: None), usinas, mes,
-                   Q.hoje(), nome_de)
-    return render_template("pcm/quadro_cliente.html", r=r, mes_nome=ST.nome_do_mes(mes),
+    usina_de = (lambda n: nomes.usina(n, fracttal=n)[0]) if nomes else (lambda n: None)
+    r = VCL.quadro(semanas, usina_de, usinas, mes, Q.hoje(), nome_de)
+    # o Kanban da semana (16/12/2026, Levi: "Quadro da semana eu quero conforme tá no PCM, como Kanban"); a semana vem
+    # do endereço (`semana`, a segunda), dentro do mês do topo
+    kb = VCL.kanban(semanas, usina_de, usinas, mes, Q.hoje(), nome_de, request.args.get("semana", ""))
+    return render_template("pcm/quadro_cliente.html", r=r, kb=kb, mes_nome=ST.nome_do_mes(mes),
                            erro=leitura.dados is None or nomes is None)
 
 

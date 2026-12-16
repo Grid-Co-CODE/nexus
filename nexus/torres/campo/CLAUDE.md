@@ -2453,6 +2453,24 @@ bloco que passou como programada, a OS concluída como só aberta, o bloco "feit
 a ordem sem fuso); a bancada com o banco real a 1440 px (a tabela de 6 colunas cabe ao lado do painel: 711 px por
 dentro do quadro) e a 375 px (sem rolagem de lado; o clique desce ao painel).
 
+### O Modo cliente sem setores e com os números no desenho das Garantias (16/12/2026)
+
+Levi, olhando o Modo cliente da Athon: "eu também não quero que a gente se apegue à divisão de setores [...] A gente vai
+mostrar tudo como se fosse uma sessão só"; "os KPIs, eu quero que eles sejam mais diretos. Estilo ali, garantias do setor
+de chamados"; "eu tô vendo vários KPIs com estilo diferente, padroniza"; "o nome da usina está repetindo 2 vezes, Capitão
+Poço, aí embaixo tem Capitão Poço /PA". O esboço aprovado é local (`docs/mockups/modo-cliente-16-12/` do Projeto API PV).
+
+- **O menu** (`casca._vista_cliente`): cada tela do cliente é um item, na ordem das torres, com o ícone próprio
+  (`_ICONE_DO_CLIENTE`); não há mais grupo por setor (Segurança, PCM).
+- **Os números** (`.vc-numeros > .vc-num`, em `static/campo.css`): uma faixa só, com divisória, rótulo em caixa alta,
+  o número e a nota ao lado — o desenho do topo das Garantias (OS Creator `chamados.css`; a cópia do Nexus é a
+  `.kb-kpis`). As seis telas do cliente usam a mesma marcação; o ícone de cada número saiu (escondido no CSS).
+- **O Comando**: a usina aparece uma vez, com a UF ao lado (`uf()` em `cliente.html`); a cidade saiu, porque o nome da
+  usina já é o da cidade.
+- **Ainda não feito (pedido no mesmo dia, segue no esboço):** a tela de Ocorrências no formato das Ocorrências do COS
+  (Levi: "mostra como tá, que nem tá na parte de ocorrências ali do COS"), o cartão da OS igual ao da Grid sem as ações,
+  e o mapa das usinas no Comando.
+
 ### O cliente olhando a tela (08/11/2026, entrega 1 das versões do cliente)
 
 Levi: "Gostaria que tivesse um filtro de mês!" e "todas as OSs fossem clicáveis para visualização porém não terá a opção
@@ -2468,10 +2486,18 @@ todas**; as telas sensíveis (Mapa de equipe, FMEA, Incidentes) ganham **versão
   tipo, situação (a régua da Visão do cliente), aberta, programada, concluída e os ativos com a situação de cada um;
   sem quem fez, horas, custo nem comentário. OS de usina de outro cliente = 404; a que saiu do retrato (concluída e
   conferida) diz isso. `?volta=` só aceita `/t/...`. Toda OS que o cliente vê numa tela linka para cá.
-- **Rondas** (`campo/versao_cliente.rondas`, `campo/rondas_cliente.html`; a tela `rondas` tem `do_cliente=True`): as
-  rondas do mês nas usinas dele (data, usina, tipo, situação, OS) e a última ronda de cada usina (agora). Sem técnico,
-  nota, duração, filtros nem Excel. As sub-rotas das Rondas (`/t/campo/rondas/usina/...`) são da Grid: o portão do
-  cliente abre só o endereço exato da tela.
+- **Rondas** (`campo/versao_cliente.rondas`, `campo/rondas_cliente.html`; a tela `rondas` tem `do_cliente=True`):
+  **por usina desde 16/12/2026** (Levi: "agrupa por usina, mostra só a última ronda aí. Se o cliente clicar, ele vai ver
+  todas as rondas [...] Não precisa ter essa obrigatoriedade por OS, se foi concluída, se não foi. Mostra sempre a
+  última concluída [...] E aí as notas, sujidade, vegetação, se teve alguma observação"): uma linha por usina com a
+  última ronda feita, há quantos dias, a sujidade e a vegetação (1 a 5), as observações (vala e sensores sujos) e a OS;
+  o clique na usina abre na própria tabela as rondas dos 90 dias do livro. O checklist é o da OS no Fracttal
+  (`visao.resposta_da_ronda` + `ronda_checklist.respostas()`, os mesmos do histórico da usina da Grid); sem ele a
+  célula diz "checklist não lido", nunca um nível inventado. A situação da OS (pendente ou não) saiu. Números: rondas
+  no mês do topo (e quantas usinas visitadas), sem ronda há 7 dias ou mais (só as de ronda cobrada) e sujidade ou
+  vegetação acima de 3 na última ronda, com o nome das usinas na nota. Sem técnico, nota de qualidade, duração,
+  filtros nem Excel. As sub-rotas das Rondas (`/t/campo/rondas/usina/...`) são da Grid: o portão do cliente abre só o
+  endereço exato da tela, e por isso o histórico vem junto, no HTML.
 
 Prova: `tests/test_clientes_acesso.py` (o cartão da OS 901 abre e o da 902, de outro cliente, dá 404; o mês escolhido
 no topo; as Rondas só das usinas dele e a sub-rota 403) e a prévia local na porta 5215.
@@ -2483,7 +2509,12 @@ pessoa, custo, horas nem comentário interno; tudo montado no servidor, porque o
 exato da tela (as sub-rotas que o JS das telas da Grid busca dão 403).
 
 - **Quadro da semana** (`/t/pcm/quadro`, `pcm/quadro_cliente.html`, `versao_cliente.quadro`): as OS que a programação
-  publicada pôs no mês do topo, por usina e por OS (data, tipo, nº de tarefas, situação). A usina da linha do
+  publicada pôs no mês do topo, por usina e por OS (data, tipo, nº de tarefas, situação). **Desde 16/12/2026 a tela é
+  o Kanban do PCM** (Levi: "Quadro da semana eu quero conforme tá no PCM, como Kanban. E aí a pessoa pode filtrar a
+  usina"; `versao_cliente.kanban`): uma coluna por dia (sábado e domingo só com cartão), um cartão por OS no dia com a
+  situação no selo do Quadro (`q-st--`), o tipo, a usina e o título da primeira tarefa sem o "[Cliente] - "; a semana
+  pelo `?semana=<segunda ISO>` entre as publicadas que tocam o mês do topo (padrão: a de hoje), e o filtro da usina
+  digitável, no navegador. Os números de cima seguem os do mês (`quadro`), mais o total da semana mostrada. A usina da linha do
   `banco_dados.json` ("Thopen - Altair 1 - SP") liga pelo `campo.responsaveis.Nomes` (a ligação da Visão do cliente).
   A tarefa que rolou de semana conta uma vez, com o estado da mais nova. O arquivo guarda só **4 semanas**: o mês com
   dia útil antes da mais antiga leva o aviso "a programação guarda as semanas a partir de ...". Medido em 10/11/2026 com

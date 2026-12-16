@@ -237,9 +237,13 @@ def test_as_rondas_na_versao_do_cliente(app, dados, cliente_tela, monkeypatch):
         "cobertura": [{"usina_id": 1, "usina": "Altair", "ultima": hoje.isoformat(), "dias": 0},
                       {"usina_id": 2, "usina": "Brodowski 1", "ultima": None, "dias": 999},
                       {"usina_id": 3, "usina": "Coração 1", "ultima": hoje.isoformat(), "dias": 0}]}
-    r = VCL.rondas(dados_r, {1, 2}, hoje.replace(day=1))
-    assert [x["usina"] for x in r["linhas"]] == ["Altair"] and "Técnico" not in str(r)
-    assert [c["usina"] for c in r["cobertura"]] == ["Brodowski 1", "Altair"] and r["atrasadas"] == 1
+    r = VCL.rondas(dados_r, {1, 2}, hoje.replace(day=1), respostas={"7001": {"sujidade": "2", "vegetacao": "4"}},
+                   hoje=hoje)
+    # por usina (16/12/2026): a Brodowski 1, de ronda cobrada e sem nenhuma, vem primeiro; a Altair traz o checklist
+    assert [x["usina"] for x in r["linhas"]] == ["Brodowski 1", "Altair"] and "Técnico" not in str(r)
+    assert r["atrasadas"] == ["Brodowski 1"] and r["atencao"] == ["Altair"] and (r["n"], r["visitadas"]) == (1, 1)
+    alt = r["linhas"][1]
+    assert (alt["ultima"]["sujidade"], alt["ultima"]["vegetacao"], alt["dias"]) == (2, 4, 0) and len(alt["hist"]) == 1
     # pela tela, logado como cliente
     from nexus.campo import leitura as LE
     monkeypatch.setattr(visao, "rondas", lambda *a, **k: LE.Leitura(dados_r, 0))
@@ -254,6 +258,7 @@ def test_as_rondas_na_versao_do_cliente(app, dados, cliente_tela, monkeypatch):
     html = c.get("/t/campo/rondas?cliente=Outro%20Cliente").get_data(as_text=True)
     assert "Rondas nas suas usinas" in html and "Altair" in html and "Coração 1" not in html
     assert "Técnico Secreto" not in html and 'href="/t/campo/cliente/os/7001?volta=/t/campo/rondas"' in html
+    assert 'aria-controls="cli-hist-1"' in html and 'id="cli-hist-1" hidden' in html
     menu = html.split('<nav class="menu"', 1)[1].split("</nav>", 1)[0]
     assert ">Rondas</span>" in menu
     assert c.get("/t/campo/rondas/usina/1").status_code == 403         # a página da usina é da Grid

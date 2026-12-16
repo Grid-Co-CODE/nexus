@@ -17,25 +17,64 @@ def _no_mes(iso: str | None, mes: date) -> bool:
     return d.year == mes.year and d.month == mes.month
 
 
-def rondas(dados: dict, usinas: set[int], mes: date) -> dict:
-    """As rondas do mês nas usinas do cliente e a cobertura de agora. Sem técnico, sem nota, sem duração. A cobertura é a
-    das usinas de ronda cobrada (`dados["cobertura"]`; a E1 não tem, Levi, 11/12/2026): o cliente sem cobrança vê as
-    rondas feitas, sem o "sem ronda há 7 dias"."""
-    feitas = [r for r in dados.get("todas") or [] if r.get("usina_id") in usinas and _no_mes(r.get("data"), mes)]
-    linhas = [{"data": r["data"], "usina": r.get("usina") or "", "onde": r.get("cidade") or "",
-               "tipo": r.get("tipo") or "Ronda", "os": r.get("os"),
-               "pendente": bool(r.get("pendencia")),
-               "situacao": "com pendência" if r.get("pendencia") else "concluída"}
-              for r in sorted(feitas, key=lambda r: (r.get("data") or "", r.get("fim") or ""), reverse=True)]
-    cobertura = [{"usina": c.get("usina") or "", "ultima": c.get("ultima"),
-                  "dias": c.get("dias") if c.get("ultima") else None}
-                 for c in dados.get("cobertura") or [] if c.get("usina_id") in usinas]
-    cobertura.sort(key=lambda c: (-(c["dias"] if c["dias"] is not None else 9999), c["usina"]))
-    com_ronda = {r.get("usina_id") for r in feitas}
-    return {"linhas": linhas, "cobertura": cobertura, "n": len(linhas),
-            "usinas": len(cobertura), "com_ronda": len(com_ronda & {c.get("usina_id") for c in dados.get("cobertura") or []
-                                                                    if c.get("usina_id") in usinas}),
-            "atrasadas": sum(1 for c in cobertura if c["dias"] is None or c["dias"] >= 7)}
+def _nivel(v):
+    try:
+        n = int(v)
+    except (TypeError, ValueError):
+        return None
+    return n if 1 <= n <= 5 else None
+
+
+def rondas(dados: dict, usinas: set[int], mes: date, respostas: dict | None = None, hoje: date | None = None) -> dict:
+    """As Rondas do cliente POR USINA (16/12/2026, Levi: "agrupa por usina, mostra só a última ronda aí. Se o cliente
+    clicar, ele vai ver todas as rondas [...] Não precisa ter essa obrigatoriedade por OS, se foi concluída, se não foi.
+    Mostra sempre a última concluída [...] E aí as notas, sujidade, vegetação, se teve alguma observação"): uma linha
+    por usina com a última ronda feita e o que o checklist dela achou (sujidade e vegetação de 1 a 5, a vala e os
+    sensores sujos, pela OS: `visao.resposta_da_ronda`), e o histórico dos 90 dias do livro no clique. Sem técnico,
+    sem a nota de qualidade da ronda (que avalia o técnico), sem duração e sem a situação da OS.
+    Os números: as rondas do mês escolhido no topo e as usinas visitadas nele; "sem ronda há 7 dias ou mais" é só das
+    usinas de ronda cobrada (`dados["cobertura"]`; a E1 não tem, 11/12/2026); "pedem atenção" = a última ronda com
+    sujidade ou vegetação acima de 3 (o alerta do `ronda_checklist`)."""
+    from . import visao
+    respostas = respostas or {}
+    hoje = hoje or date.today()
+    por_usina: dict[int, list[dict]] = {}
+    nomes: dict[int, str] = {}
+    n_mes, no_mes = 0, set()
+    for r in dados.get("todas") or []:
+        uid = r.get("usina_id")
+        if uid not in usinas:
+            continue
+        nomes[uid] = r.get("usina") or nomes.get(uid, "")
+        resp = visao.resposta_da_ronda(r, respostas)
+        por_usina.setdefault(uid, []).append({
+            "data": str(r.get("data") or "")[:10], "fim": r.get("fim") or "", "tipo": r.get("tipo") or "Ronda",
+            "os": r.get("os") if not r.get("sem_os") else None, "lida": bool(resp),
+            "sujidade": _nivel(resp.get("sujidade")), "vegetacao": _nivel(resp.get("vegetacao")),
+            "vala": resp.get("vala") or "", "sensores_sujos": list(resp.get("sensores_sujos") or [])})
+        if _no_mes(r.get("data"), mes):
+            n_mes += 1
+            no_mes.add(uid)
+    cobrada = {c.get("usina_id"): c for c in dados.get("cobertura") or [] if c.get("usina_id") in usinas}
+    for uid, c in cobrada.items():
+        nomes.setdefault(uid, c.get("usina") or "")
+    linhas = []
+    for uid, nome in nomes.items():
+        hist = sorted(por_usina.get(uid, []), key=lambda x: (x["data"], str(x["fim"])), reverse=True)
+        ultima = hist[0] if hist else None
+        try:
+            dias = (hoje - date.fromisoformat(ultima["data"])).days if ultima else None
+        except ValueError:
+            dias = None
+        atrasada = uid in cobrada and (dias is None or dias >= 7)
+        atencao = bool(ultima and ((ultima["sujidade"] or 0) > 3 or (ultima["vegetacao"] or 0) > 3))
+        linhas.append({"usina_id": uid, "usina": nome, "ultima": ultima, "dias": dias, "atrasada": atrasada,
+                       "atencao": atencao, "hist": hist})
+    # quem está há mais tempo sem ronda primeiro (a que nunca teve, no alto); empate pelo nome
+    linhas.sort(key=lambda x: (-(x["dias"] if x["dias"] is not None else 99999), x["usina"]))
+    return {"linhas": linhas, "n": n_mes, "visitadas": len(no_mes), "total": len(linhas),
+            "atrasadas": [x["usina"] for x in linhas if x["atrasada"]],
+            "atencao": [x["usina"] for x in linhas if x["atencao"]]}
 
 
 # ── Quadro da semana (PCM) ────────────────────────────────────────────────────────────────────────────────────────────
@@ -124,6 +163,85 @@ def quadro(semanas: list[dict], usina_de, usinas: set[int], mes: date, hoje: dat
     feitas = sum(u["feitas"] for u in linhas)
     return {"linhas": linhas, "n": n, "feitas": feitas, "abertas": n - feitas, "usinas": len(linhas),
             "desde": desde if _falta_dia_util(mes, desde) else None, "sem_programacao": desde is None}
+
+
+_NOME_DIA = {"seg": "Segunda", "ter": "Terça", "qua": "Quarta", "qui": "Quinta", "sex": "Sexta", "sab": "Sábado",
+             "dom": "Domingo"}
+# o cartão do PCM é por OS e por dia, como no Quadro da Grid; a cor da situação é a do selo do Quadro (pcm.css: q-st--)
+_SELO_DO_QUADRO = {"concluída": "feita", "em execução": "andamento", "pausada": "pausada"}
+
+
+def kanban(semanas: list[dict], usina_de, usinas: set[int], mes: date, hoje: date, nomes: dict | None = None,
+           pedida: str = "") -> dict | None:
+    """O Quadro da semana do cliente em Kanban (16/12/2026, Levi: "Quadro da semana eu quero conforme tá no PCM, como
+    Kanban. E aí a pessoa pode filtrar a usina ali em específico"): uma coluna por dia da semana e um cartão por OS no
+    dia, como o Quadro do PCM, só nas usinas do cliente. A semana: a `pedida` (a segunda, ISO), senão a de hoje, senão a
+    última publicada que toca o mês do topo. O cartão leva o número da OS, a situação, o tipo, a usina e o título da
+    primeira tarefa (sem o "[Cliente] - " da frente); fica de fora o que é da Grid (equipe, técnico, turno, horas,
+    reprogramação, motivo). Sábado e domingo só aparecem quando têm cartão. None sem semana publicada no mês."""
+    import re
+    from ..pcm import historico_banco as HB
+    from ..pcm import quadro as Q
+    nomes = nomes or {}
+    por_seg: dict[date, list[dict]] = {}
+    for s in semanas or []:
+        try:
+            seg = HB.segunda(str(s.get("week") or ""))
+        except ValueError:
+            continue
+        # a semana que tem algum dia no mês do topo (a de 30/11 a 06/12 entra em novembro e em dezembro)
+        if any(((seg + timedelta(days=i)).year, (seg + timedelta(days=i)).month) == (mes.year, mes.month) for i in range(7)):
+            por_seg.setdefault(seg, []).extend(r for r in s.get("rows") or [] if isinstance(r, dict))
+    if not por_seg:
+        return None
+    lista = sorted(por_seg)
+    seg_hoje = hoje - timedelta(days=hoje.weekday())
+    try:
+        quer = date.fromisoformat(pedida) if pedida else None
+    except ValueError:
+        quer = None
+    seg = quer if quer in por_seg else (seg_hoje if seg_hoje in por_seg else lista[-1])
+    cache: dict[str, int | None] = {}
+    cartoes: dict[tuple, dict] = {}
+    for r in por_seg[seg]:
+        d = Q.dia_de(r.get("dia"))
+        os_n = str(r.get("os_id") or "").strip()
+        if d not in _DIAS_PCM or not os_n:
+            continue
+        nome = str(r.get("usina") or "")
+        if nome not in cache:
+            cache[nome] = usina_de(nome)
+        uid = cache[nome]
+        if uid not in usinas:
+            continue
+        k = cartoes.setdefault((d, os_n), {"os": os_n, "uid": uid, "usina": nomes.get(uid) or Q.usina_curta(nome),
+                                            "tipos": [], "titulo": "", "estados": []})
+        k["tipos"].append(str(r.get("tipo") or "").strip())
+        k["estados"].append(Q.estado(r))
+        if not k["titulo"]:
+            k["titulo"] = re.sub(r"^\s*\[[^\]]*\]\s*-\s*", "", str(r.get("tarefa") or "")).strip()
+    colunas = []
+    for i, d in enumerate(_DIAS_PCM):
+        dia = seg + timedelta(days=i)
+        cs = []
+        for (dd, _os), k in cartoes.items():
+            if dd != d:
+                continue
+            tipos = [x for x in k["tipos"] if x]
+            sit, _cor = _situacao_os(k["estados"], dia, hoje)
+            cs.append({"os": k["os"], "usina": k["usina"], "titulo": k["titulo"], "tarefas": len(k["estados"]),
+                       "tipo": max(set(tipos), key=tipos.count) if tipos else "", "situacao": sit,
+                       "selo": _SELO_DO_QUADRO.get(sit, "nao")})
+        if d in ("sab", "dom") and not cs:
+            continue
+        cs.sort(key=lambda c: (c["usina"], c["os"]))
+        colunas.append({"id": d, "nome": _NOME_DIA[d], "data": dia.strftime("%d/%m"), "hoje": dia == hoje, "n": len(cs),
+                        "cartoes": cs})
+    i = lista.index(seg)
+    return {"semana": seg, "fim": seg + timedelta(days=6), "colunas": colunas,
+            "anterior": lista[i - 1] if i > 0 else None, "proxima": lista[i + 1] if i + 1 < len(lista) else None,
+            "n": sum(c["n"] for c in colunas),
+            "usinas": sorted({k["usina"] for k in cartoes.values() if k["usina"]})}
 
 
 def _falta_dia_util(mes: date, desde: date | None) -> bool:
