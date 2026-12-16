@@ -1,7 +1,7 @@
 /* ===== O movimento do Monitoramento do COS, no desenho do protótipo v4 (aprovado pelo dono em 16/12/2026) =====
    A tela e o que ela faz são os do Nexus. Daqui vêm só o movimento e o acabamento do protótipo:
    - a entrada coreografada, a curva que se desenha e os números que contam;
-   - a mola e a inclinação do cartão, os botões com ímã, os cartões e a faixa que andam com a rolagem;
+   - a mola e a inclinação do cartão, os botões com ímã (os cartões e a faixa ficam no lugar da grade na rolagem);
    - a camada de cor que respira e muda com o caso, a rolagem suave, a barra de leitura e o voltar ao topo;
    - a troca de 30 s com movimento: o cartão que mudou de grupo viaja ao lugar novo, o contorno acende na cor do caso, o
      aviso do topo diz o que aconteceu e a cor de fundo acompanha;
@@ -89,7 +89,7 @@
     contar(corpo.querySelectorAll(".cos-mon-faixa .n:not([data-inv])"), .3);
     gsap.from(corpo.querySelectorAll(".cn-filtros, .cn-chips"), { y: 12, opacity: 0, duration: .6, ease: "power3.out", stagger: .08, delay: .2, clearProps: "transform,opacity" });
     var cards = corpo.querySelectorAll(".cos-mon-at-i, .cos-mon-u");
-    gsap.from(cards, { opacity: 0, y: 26, scale: .96, duration: .85, ease: "expo.out", stagger: { each: .004, from: "start" }, delay: .22, clearProps: "opacity,scale" });
+    gsap.from(cards, { opacity: 0, y: 26, scale: .96, duration: .85, ease: "expo.out", stagger: { each: .004, from: "start" }, delay: .22, clearProps: "transform,opacity" });
     desenhar([].slice.call(corpo.querySelectorAll(".cos-mon-u .cos-curva")), .35);
   }
 
@@ -173,35 +173,11 @@
   gsap.to(aurora, { yPercent: 14, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: 1.2 } });
   gsap.to(".cn-titulo", { scale: .9, transformOrigin: "0 50%", ease: "none", scrollTrigger: { start: 0, end: 220, scrub: .4 } });
 
-  /* ── os cartões andam com a rolagem: cada coluna numa velocidade (o "parallax de grade" do protótipo) ── */
-  var rolagemDosCartoes = [];
-  function cartoesNaRolagem() {
-    rolagemDosCartoes.forEach(function (t) { t.scrollTrigger && t.scrollTrigger.kill(); t.kill(); });
-    rolagemDosCartoes = [];
-    if (ESCOPO.classList.contains("mv-modo-mapa")) { return; }
-    /* a faixa de números anda com a rolagem, cada cartão no seu ritmo, como no v2 */
-    [].forEach.call(corpo.querySelectorAll(".cos-mon-faixa .cos-mon-sum"), function (el, i) {
-      rolagemDosCartoes.push(gsap.fromTo(el, { y: 26 }, { y: -8 - i * 4, ease: "none", immediateRender: false,
-        scrollTrigger: { trigger: el, start: "top bottom", end: "bottom top", scrub: 1 } }));
-    });
-    [].forEach.call(corpo.querySelectorAll(".cos-mon-grade, .cos-mon-at"), function (grade) {
-      var itens = [].filter.call(grade.children, function (el) { return !el.hidden; });
-      var cols = Math.max(1, Math.round(grade.offsetWidth / (grade.classList.contains("cos-mon-at") ? 290 : 260)));
-      /* a "Atenção agora" tem itens baixos: com o balanço dos cartões eles se encostavam e se cobriam */
-      var baixo = grade.classList.contains("cos-mon-at");
-      itens.forEach(function (el, k) {
-        var depth = (k % cols) - (cols - 1) / 2, amp = baixo ? 5 + Math.abs(depth) * 3 : 26 + Math.abs(depth) * 18, giro = baixo ? 0 : .6;
-        rolagemDosCartoes.push(gsap.fromTo(el, { y: amp, rotate: depth * giro }, { y: -amp, rotate: depth * -giro, ease: "none", immediateRender: false,
-          scrollTrigger: { trigger: el, start: "top bottom", end: "bottom top", scrub: .55 } }));
-        var cv = el.querySelector(".cos-curva");
-        if (cv) { rolagemDosCartoes.push(gsap.fromTo(cv, { y: 6 }, { y: -6, ease: "none", immediateRender: false,
-          scrollTrigger: { trigger: el, start: "top bottom", end: "bottom top", scrub: .8 } })); }
-      });
-    });
-    ScrollTrigger.refresh();
-  }
-  var rT; addEventListener("resize", function () { clearTimeout(rT); rT = setTimeout(cartoesNaRolagem, 220); });
-  corpo.addEventListener("input", function () { clearTimeout(rT); rT = setTimeout(cartoesNaRolagem, 300); });
+  /* ── os cartões NÃO andam com a rolagem (16/12/2026). O protótipo balançava cada cartão da grade, da "Atenção agora" e
+     da faixa conforme a rolagem (sobe, desce e gira um pouco, cada coluna num ritmo); na tela real, com 170 cartões e vários
+     clientes, eles ficavam tortos e passavam por cima dos títulos dos clientes e dos vizinhos (o dono: "Os cards tão ficando
+     tortos, sobrepondo as palavras"). O cartão fica no lugar da grade; o que anda com a rolagem é só o fundo, a barra de
+     leitura e o título. ── */
 
   /* ── as partículas: a explosão ao abrir a janela e a poeira de fundo ── */
   var pc = document.createElement("canvas"); pc.id = "mv-particulas"; pc.setAttribute("aria-hidden", "true"); ESCOPO.appendChild(pc);
@@ -502,7 +478,7 @@
       corpo.querySelectorAll('[data-gid="' + g + '"] .mv-selo').forEach(function (b) { gsap.to(b, { opacity: 0, duration: .25, onComplete: function () { b.remove(); } }); }); } });
   }, 1000);
   document.addEventListener("cos-mon:depois-da-troca", function () {
-    unidades(corpo); cartoesNaRolagem();
+    unidades(corpo);
     var els = Array.prototype.slice.call(document.querySelectorAll(SEL));
     els.forEach(function (el) { el.setAttribute("data-flip-id", chave(el)); });
     var mud = [];
@@ -595,5 +571,4 @@
 
   unidades(document);
   entrada();
-  setTimeout(cartoesNaRolagem, 1300);
 })();

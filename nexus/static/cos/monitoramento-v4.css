@@ -145,17 +145,19 @@
 .cos-mon-at-i--semcom[role=button]:hover{border-color:var(--mv-off-borda-hover)}
 .cos-mon-at-i .n{font-weight:500}
 .cos-mon-at-i .kw{font:500 14px var(--font-mono)}
-.cos-mon-at-i .st{display:block;font-weight:500}
+.cos-mon-at-i .st{display:block;font-weight:500;grid-column:1/-1}
 .cos-mon-at-i--parada .st,.cos-mon-at-i--inversor .st{color:var(--mv-red-txt)}
 .cos-mon-at-i--parada .st::before,.cos-mon-at-i--inversor .st::before,.cos-mon-at-i--semcom .st::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 6px 1px 0;background:var(--mv-red-forte)}
 .cos-mon-at-i--semcom .st::before{background:var(--alerta)}
-.cos-mon-at-i .det{color:var(--fraco);font-size:11px}
+/* o cliente e o "lido" em linha própria (16/12/2026): à direita do estado, um "Thopen - Operação Assistida · lido 17:44"
+   alargava a coluna do kW e cortava o nome ("Nova Iguaç…") e o estado ("Sem / comunicação") */
+.cos-mon-at-i .det{color:var(--fraco);font-size:11px;grid-column:1/-1;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* --- o cartão da usina: o do protótipo --- */
 .cos-mon-grade{grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:12px}
-.cos-mon-u{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"cab cab" "st st" "curva curva" "det pe";gap:0 10px;align-content:start;
+.cos-mon-u{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"cab" "st" "curva" "det" "pe";gap:0;align-content:start;
  padding:12px 13px 10px;border-radius:13px;border:1px solid var(--linha);background:linear-gradient(165deg,var(--mv-card-a),var(--mv-card-b));
- box-shadow:0 1px 0 var(--mv-brilho) inset,var(--mv-card-sombra);transform-style:preserve-3d;will-change:transform}
+ box-shadow:0 1px 0 var(--mv-brilho) inset,var(--mv-card-sombra);transform-style:preserve-3d}
 .cos-mon-u[role=button]:hover,.cos-mon-u[role=button]:focus-visible{border-color:var(--mv-borda-hover);box-shadow:0 1px 0 var(--mv-brilho-hover) inset,var(--mv-card-sombra-hover)}
 .cos-mon-u-cab{grid-area:cab;align-items:baseline}
 .cos-mon-u-cab .n{font-weight:500;font-size:13px}
@@ -173,9 +175,14 @@
 .cos-mon-u .cos-curva .cos-curva-area{fill:url(#mv-grad-curva);stroke:none;opacity:1}
 .cos-mon-u .cos-curva .cos-curva-base{stroke:var(--mv-foot-linha)}
 .cos-mon-u .cos-mon-semcurva{height:46px;margin-top:9px;color:var(--fraco)}
-.cos-mon-u .cos-curva-det,.cos-mon-u .cos-mon-u-pe{grid-row:4;margin-top:8px;padding-top:7px;border-top:1px solid var(--mv-foot-linha);font-size:10.5px;color:var(--fraco);font-variant-numeric:tabular-nums}
-.cos-mon-u .cos-curva-det{grid-area:det}
-.cos-mon-u .cos-mon-u-pe{grid-area:pe;justify-content:flex-end;gap:8px;white-space:nowrap}
+/* o pé em duas linhas (16/12/2026): o "máx." logo embaixo da curva e, depois do fio, a fonte com o "lido" e a ficha. Na
+   mesma linha, num cartão de 250 px, o "máx." ficava com uns 50 px e quebrava em três linhas */
+.cos-mon-u .cos-curva-det{grid-area:det;margin-top:6px;font-size:10.5px;color:var(--fraco);font-variant-numeric:tabular-nums;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cos-mon-u .cos-mon-u-pe{grid-area:pe;display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:8px;padding-top:7px;
+ border-top:1px solid var(--mv-foot-linha);font-size:10.5px;color:var(--fraco);font-variant-numeric:tabular-nums;min-width:0}
+.cos-mon-u .cos-mon-u-pe .det{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cos-mon-u .cos-mon-u-pe .cos-usina-link{flex:none}
 .cos-mon-u .cos-mon-u-pe .det{font-size:10.5px;color:var(--fraco)}
 .cos-mon-u .cos-mon-u-pe .det.mv-vivo{animation:mv-lido 1.4s cubic-bezier(.2,0,0,1)}
 @keyframes mv-lido{0%{color:var(--verde-texto)}100%{color:var(--fraco)}}
