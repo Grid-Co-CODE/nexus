@@ -18,13 +18,14 @@
   </div>
   <section class="vc-q cli-tab" aria-labelledby="cli-alm-t">
     <div class="vc-q-cab"><h2 id="cli-alm-t">Almoxarifado de cada usina</h2><span class="mudo">abra a usina para ver as peças e as saídas</span></div>
+    {% if r.almoxarifados %}<div class="cli-us-cab" aria-hidden="true"><span></span><span>Usina</span><span>Peças</span><span>Situação</span><span>Saídas em {{ mes_nome }}</span></div>{% endif %}
     {% for a in r.almoxarifados %}
     <details class="cli-us">
       <summary><b class="cli-us-nome">{{ a.usina or a.nome }}</b>
         <span class="cli-us-n">{{ a.pecas|length }} {{ 'peça' if a.pecas|length == 1 else 'peças' }}</span>
-        {% if a.abaixo %}<span class="cn-pill cn-critico">{{ a.abaixo }} abaixo do mínimo</span>{% endif %}
-        {% if a.no_limite %}<span class="cn-pill cn-alerta">{{ a.no_limite }} no limite</span>{% endif %}
-        <span class="mudo cli-us-prox">{{ a.saidas|length }} {{ 'saída' if a.saidas|length == 1 else 'saídas' }} em {{ mes_nome }}</span></summary>
+        <span class="cli-us-st">{% if a.abaixo %}<span class="cn-pill cn-critico">{{ a.abaixo }} abaixo do mínimo</span>{% endif %}
+        {% if a.no_limite %}<span class="cn-pill cn-alerta">{{ a.no_limite }} no limite</span>{% endif %}{% if not a.abaixo and not a.no_limite %}<span class="mudo">—</span>{% endif %}</span>
+        <span class="mudo cli-us-prox">{{ a.saidas|length }} {{ 'saída' if a.saidas|length == 1 else 'saídas' }}</span></summary>
       <div class="cn-tab"><table>
         <thead><tr><th>Código</th><th>Peça</th><th>Unidade</th><th>Saldo</th><th>Mínimo</th><th>Situação</th></tr></thead>
         <tbody>{% for p in a.pecas %}

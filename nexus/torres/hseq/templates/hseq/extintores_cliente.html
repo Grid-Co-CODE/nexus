@@ -18,15 +18,16 @@
   </div>
   <section class="vc-q cli-tab" aria-labelledby="cli-ext-t">
     <div class="vc-q-cab"><h2 id="cli-ext-t">Extintores por usina</h2><span class="mudo">{% if r.vencem_mes %}{{ r.vencem_mes }} {{ 'validade vence' if r.vencem_mes == 1 else 'validades vencem' }} em {{ mes_nome }}{% else %}abra a usina para ver os extintores{% endif %}</span></div>
+    {% if r.linhas %}<div class="cli-us-cab" aria-hidden="true"><span></span><span>Usina</span><span>Extintores</span><span>Situação</span><span>Última conferência</span></div>{% endif %}
     {% for u in r.linhas %}
     <details class="cli-us">
       <summary><b class="cli-us-nome">{{ u.usina or 'Usina' }}</b>
         <span class="cli-us-n">{{ u.n }} {{ 'extintor' if u.n == 1 else 'extintores' }}</span>
-        {% if u.atrasados %}<span class="cn-pill cn-critico">{{ u.atrasados }} {{ 'vencido' if u.atrasados == 1 else 'vencidos' }}</span>{% endif %}
+        <span class="cli-us-st">{% if u.atrasados %}<span class="cn-pill cn-critico">{{ u.atrasados }} {{ 'vencido' if u.atrasados == 1 else 'vencidos' }}</span>{% endif %}
         {% if u.perto %}<span class="cn-pill cn-alerta">{{ u.perto }} perto de vencer</span>{% endif %}
         {% if u.sem_validade %}<span class="cn-pill cn-neutro">{{ u.sem_validade }} sem validade</span>{% endif %}
-        {% if not u.atrasados and not u.perto and not u.sem_validade %}<span class="cn-pill cn-ok">em dia</span>{% endif %}
-        <span class="mudo cli-us-prox">{% if u.ultima %}última conferência em {{ u.ultima.strftime('%d/%m/%Y') }}{% else %}sem conferência registrada{% endif %}</span></summary>
+        {% if not u.atrasados and not u.perto and not u.sem_validade %}<span class="cn-pill cn-ok">em dia</span>{% endif %}</span>
+        <span class="mudo cli-us-prox">{% if u.ultima %}{{ u.ultima.strftime('%d/%m/%Y') }}{% else %}sem conferência registrada{% endif %}</span></summary>
       <div class="cn-tab"><table>
         <thead><tr><th>Extintor</th><th>Local</th><th>Classe</th><th>Peso</th><th>Recarga até</th><th>Hidrostático até</th><th>Última conferência</th><th>Validade</th><th>Resultado da conferência</th></tr></thead>
         <tbody>{% for i in u.itens %}

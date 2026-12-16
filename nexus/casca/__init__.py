@@ -629,7 +629,7 @@ def paleta():
 
 # o ícone de cada tela no menu do cliente, que é uma lista só (16/12/2026): o da torre servia ao grupo, e duas telas da
 # mesma torre ficariam com o mesmo ícone lado a lado
-_ICONE_DO_CLIENTE = {"/t/campo/rondas": "path", "/t/pcm/quadro": "kanban", "/t/pcm/pecas": "package",
+_ICONE_DO_CLIENTE = {"/t/campo/rondas": "path", "/t/campo/chamados": "headset", "/t/pcm/quadro": "kanban", "/t/pcm/pecas": "package",
                      "/t/hseq/extintores": "fire-extinguisher", "/t/hseq/epi": "hand"}
 
 

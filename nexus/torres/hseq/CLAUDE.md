@@ -553,7 +553,9 @@ ao Fracttal, a imagem no PDF, e a foto não anexada e o Fracttal recusando sem d
 
 O setor Clientes (o cliente logado, ou o administrador no Modo cliente) abre `/t/hseq/extintores` e `/t/hseq/epi` na
 versão dele (`do_cliente=True`; `_extintores_do_cliente` e `_epi_do_cliente` no `__init__`, templates
-`extintores_cliente.html` e `epi_cliente.html`). A conta é de `nexus/campo/versao_cliente.py` (`extintores` e `epi`),
+`extintores_cliente.html` e `epi_cliente.html`; desde 16/12/2026 a linha de cada usina dos Extintores é uma grade alinhada
+a um cabeçalho, usina, quantidade, situação e última conferência, `.cli-us-cab` no `campo.css`: Levi, "está tudo muito
+junto"). A conta é de `nexus/campo/versao_cliente.py` (`extintores` e `epi`),
 fora da área da Segurança, com as regras na seção "O cliente olhando a tela" de `nexus/torres/campo/CLAUDE.md`: só as
 usinas do cliente, a situação de agora e o mês do topo (conferências e validades que vencem; verificações das luvas
 pelo `por_mes` de `epi.luvas`), sem quem conferiu, técnico, responsável, a informação do técnico, fotos, relatórios,

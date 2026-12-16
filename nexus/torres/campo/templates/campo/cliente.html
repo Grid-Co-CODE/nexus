@@ -31,13 +31,12 @@
           às fontes). Usina que ele não traz fica "Sem leitura", nunca parada; fora da janela solar, "Sem sol".</p>
           <p><b>Performance do mês:</b> a geração do mês sobre a meta (P50) até os dias cobertos, do Gerencial; a do
           cliente é a soma das usinas. Verde a partir de 97%, âmbar de 90% a 97%, vermelho abaixo de 90%.</p>
-          <p><b>Chamados na distribuidora:</b> os dos últimos 30 dias, com o protocolo, do Andamento da Ronda COS (sem os
-          dispensados). O Andamento não diz quando a distribuidora resolveu: por isso "nos últimos 30 dias".</p>
-          <p><b>OSs:</b> as OS do Fracttal ainda por fazer (a fazer e em execução), com a régua do quadro "OS e manutenção"
-          da Visão do responsável: fora o backoffice, o Teste, a zeladoria e as OS de chamado. As concluídas que esperam a
-          conferência da Grid aparecem à parte.</p>
-          <p><b>Próxima visita:</b> a programação do PCM (o Quadro da semana), o próximo bloco ainda não feito. A hora
-          prevista de chegada da equipe vem numa fase seguinte.</p>
+          <p><b>Chamados de equipamento:</b> os chamados de garantia em andamento das usinas do cliente, do quadro de
+          Garantias (Chamados), e com quem está cada um. O histórico de cada chamado fica na tela Chamados.</p>
+          <p><b>OS em aberto:</b> só as OS do Fracttal que ainda não terminaram (programadas sem início e em execução), com a
+          régua do quadro "OS e manutenção" da Visão do responsável: fora o backoffice, o Teste, a zeladoria e as OS de
+          chamado. As concluídas do histórico não entram; as que esperam a conferência da Grid aparecem à parte.</p>
+          <p><b>Próxima visita:</b> a coluna da tabela, pela programação do PCM (o Quadro da semana).</p>
           {% if not modo_cliente %}<p><b>Fica de fora, de propósito:</b> nomes e telefones de técnicos, custos, horas, comentários internos da OS
           e a causa da falha antes da análise da Engenharia.</p>{% endif %}
         {% endcall %}
@@ -63,7 +62,7 @@
   <p class="mudo vc-vazio">Ainda não há usina ligada ao seu acesso. Fale com a Grid Co.</p>
   {% elif not cid %}
   <p class="mudo vc-vazio">Escolha um cliente para ver a síntese das usinas dele: o status agora, a performance do mês, os
-    chamados na distribuidora, as OS e a próxima visita.</p>
+    chamados de equipamento, as OS em aberto e a próxima visita.</p>
   {% else %}{% set s = sintese %}{% set k = s.kpis %}
   {% for f, e in erros.items() %}<div class="cn-erro cn-aviso" role="status">Não consegui ler {{ fontes_nome.get(f, f) }}{% if not modo_cliente %} ({{ e }}){% endif %}: essa parte fica "sem leitura", o resto da tela vale.</div>{% endfor %}
   {% if not modo_cliente %}
@@ -85,20 +84,20 @@
         <p class="vc-num-d">{{ k.perf.usinas }} usina{{ 's' if k.perf.usinas != 1 }} com meta no Gerencial</p>
       {% else %}{{ sem_leitura() }}{% endif %}
     {% endcall %}
-    {% call numero('plug-charging', 'Chamados na distribuidora') %}
-      {% if k.chamados is not none %}<p class="vc-num-v"><b>{{ k.chamados.n }}</b> em 30 dias</p>
-        <p class="vc-num-d">{% if k.chamados.n %}{{ k.chamados.protocolo }} com protocolo{% if k.chamados.mais_antigo is not none %} · o mais antigo há {{ k.chamados.mais_antigo }} d{% endif %}{% else %}nenhum chamado{% endif %}</p>
+    {# os chamados de EQUIPAMENTO (16/12/2026, Levi: "Troca os chamados na distribuidora por chamados mesmo, chamados em
+       equipamentos"): o quadro de Garantias (campo/chamados_do_cliente.py); o detalhe e o histórico na tela Chamados #}
+    {% call numero('headset', 'Chamados de equipamento') %}
+      {% if cheq %}<p class="vc-num-v"><b>{{ cheq.numeros.n }}</b> em andamento</p>
+        <p class="vc-num-d">{% set partes = [] %}{% if cheq.numeros.fabricante %}{% set _ = partes.append(cheq.numeros.fabricante ~ ' com o fabricante') %}{% endif %}{% if cheq.numeros.concluidos %}{% set _ = partes.append(cheq.numeros.concluidos ~ (' concluídos' if cheq.numeros.concluidos != 1 else ' concluído') ~ ' em 90 dias') %}{% endif %}{{ partes|join(' · ') if partes else ('nenhum em andamento' if not cheq.numeros.n else '') }}</p>
       {% else %}{{ sem_leitura() }}{% endif %}
     {% endcall %}
-    {% call numero('wrench', 'Ordens de serviço') %}
-      {% if k.os is not none %}<p class="vc-num-v"><b>{{ k.os.n }}</b> aberta{{ 's' if k.os.n != 1 }}</p>
-        <p class="vc-num-d">{{ k.os.programadas }} a fazer · {{ k.os.execucao }} em execução{% if k.os.verificacao %}<br>+ {{ k.os.verificacao }} concluída{{ 's' if k.os.verificacao != 1 }}, em conferência{% endif %}</p>
-      {% else %}{{ sem_leitura() }}{% endif %}
-    {% endcall %}
-    {% call numero('van', 'Próxima visita') %}
-      {% if k.visita is not none %}{% if k.visita.quando %}<p class="vc-num-v"><b>{{ k.visita.quando }}</b></p>
-        <p class="vc-num-d">{{ k.visita.usina }}{% if k.visita.tipo %} · {{ k.visita.tipo }}{% endif %}</p>
-        {% else %}<p class="vc-num-v vc-sem">nenhuma programada</p>{% endif %}
+    {# as OS EM ABERTO, com o que conta escrito no número (16/12/2026, Levi: "poderia explicar melhor o que OS usa, o que
+       OS abertas [...] tem centenas de OS"): só as que não terminaram; as concluídas do histórico não entram. A Próxima
+       visita saiu daqui no mesmo dia ("não faz diferença alguma, já que já tem uma coluna falando a mesma coisa") #}
+    {% call numero('wrench', 'OS em aberto') %}
+      {% if k.os is not none %}<p class="vc-num-v"><b>{{ k.os.n }}</b> por concluir</p>
+        <p class="vc-num-d">{{ k.os.programadas }} programada{{ 's' if k.os.programadas != 1 }}, sem início · {{ k.os.execucao }} em execução</p>
+        <p class="vc-num-d">{% if k.os.verificacao %}+ {{ k.os.verificacao }} concluída{{ 's' if k.os.verificacao != 1 }}, na conferência da Grid. {% endif %}As já concluídas não entram.</p>
       {% else %}{{ sem_leitura() }}{% endif %}
     {% endcall %}
   </div>
@@ -109,7 +108,8 @@
         <td><span class="cn-pill cn-{{ x.status.tom }}">{{ x.status.rotulo }}</span>{% if x.status.lido and x.status.chave not in ('gerando', 'sem_sol') %}<span class="det">última leitura {{ x.status.lido }}</span>{% endif %}</td>
         <td class="vc-perf">{% if x.perf %}<span class="cn-t-{{ x.perf.tom }}">{{ ('%.1f'|format(x.perf.pct))|replace('.', ',') }}%</span>
           <span class="vc-barra" aria-hidden="true"><i class="vc-barra--{{ x.perf.tom }}" style="width: {{ [x.perf.pct, 100]|min|round|int }}%"></i></span>{% else %}<span class="mudo">sem meta</span>{% endif %}</td>
-        <td>{% if x.chamados is none %}<span class="mudo">sem leitura</span>{% elif x.chamados %}<span class="cn-pill cn-alerta">{{ x.chamados|length }} chamado{{ 's' if x.chamados|length != 1 }}</span>{% if x.chamados[0].protocolo %}<span class="det">protocolo {{ x.chamados[0].protocolo }}</span>{% endif %}{% else %}<span class="cn-pill cn-neutro">nenhum</span>{% endif %}</td>
+        {% set ch = cheq.por_usina.get(x.usina_id, []) if cheq else none %}
+        <td>{% if ch is none %}<span class="mudo">sem leitura</span>{% elif ch %}{% set fab = ch|selectattr('com', 'equalto', 'Fabricante')|list|length %}{{ ch|length }} em andamento{% if fab %}<span class="det">{{ fab }} com o fabricante</span>{% endif %}{% else %}<span class="mudo">—</span>{% endif %}</td>
         <td>{% if x.os is none %}<span class="mudo">sem leitura</span>{% else %}{{ x.os_abertas }}{% endif %}</td>
         <td>{% if not x.visita_lida %}<span class="mudo">sem leitura</span>{% elif not x.visita %}<span class="mudo">—</span>{% else %}{{ x.visita_txt }}{% if x.visita.tipo %}<span class="det">{{ x.visita.tipo }}</span>{% endif %}{% endif %}</td>
       </tr>
@@ -119,7 +119,7 @@
     <header class="vc-q-cab"><h2 id="vc-usinas">Usinas</h2><p class="mudo">quem precisa de atenção vem primeiro · clique para o detalhe</p></header>
     {% if s.linhas or s.normais %}
     <div class="cn-tab vc-tab"><table>
-      <thead><tr><th class="vc-esq">Usina</th><th>Status</th><th>Performance do mês</th><th>Distribuidora</th><th>OSs</th><th>Próxima visita</th></tr></thead>
+      <thead><tr><th class="vc-esq">Usina</th><th>Status</th><th>Performance do mês</th><th>Chamados</th><th>OS em aberto</th><th>Próxima visita</th></tr></thead>
       <tbody>
         {% for x in s.linhas %}{{ linha(x) }}{% endfor %}
       </tbody>
@@ -128,7 +128,7 @@
     <details class="vc-normais"{% if not s.linhas %} open{% endif %}>
       <summary>+ {{ s.normais|length }} usina{{ 's' if s.normais|length != 1 }} sem pendência</summary>
       <div class="cn-tab vc-tab"><table>
-        <thead><tr><th class="vc-esq">Usina</th><th>Status</th><th>Performance do mês</th><th>Distribuidora</th><th>OSs</th><th>Próxima visita</th></tr></thead>
+        <thead><tr><th class="vc-esq">Usina</th><th>Status</th><th>Performance do mês</th><th>Chamados</th><th>OS em aberto</th><th>Próxima visita</th></tr></thead>
         <tbody>{% for x in s.normais %}{{ linha(x) }}{% endfor %}</tbody>
       </table></div>
     </details>
@@ -151,10 +151,11 @@
       {% if x.dia %}<ol class="vc-dia">{% for e in x.dia %}<li><span class="vc-dia-h">{{ e.hora }}</span><i class="vc-ponto vc-ponto--{{ e.tom }}" aria-hidden="true"></i><span>{{ e.texto }}</span></li>{% endfor %}</ol>
       {% else %}<p class="mudo vc-det-vazio">Nada registrado hoje.</p>{% endif %}
 
-      <h4 class="vc-det-t">Chamados na distribuidora <span>· 30 dias</span></h4>
-      {% if x.chamados is none %}<p class="vc-sem vc-det-vazio">sem leitura</p>
-      {% elif x.chamados %}<ul class="vc-det-lista">{% for c in x.chamados_grupos %}<li><div><b>{% if c.protocolo %}Protocolo {{ c.protocolo }}{% else %}Sem protocolo ainda{% endif %}</b><span class="vc-det-d">{{ c.concessionaria or 'distribuidora' }}{% if c.ucs|length > 1 %} · {{ c.ucs|length }} UCs ({{ c.ucs|join(', ') }}){% elif c.ucs %} · UC {{ c.ucs[0] }}{% endif %}{% if c.criado %} · aberto em {{ c.criado.strftime('%d/%m %H:%M') }}{% endif %}</span></div><span class="cn-pill cn-{{ c.tom }}">{{ c.situacao }}</span></li>{% endfor %}</ul>
-      {% else %}<p class="mudo vc-det-vazio">Nenhum nos últimos 30 dias.</p>{% endif %}
+      <h4 class="vc-det-t">Chamados de equipamento <span>· em andamento</span></h4>
+      {% set ch = cheq.por_usina.get(x.usina_id, []) if cheq else none %}
+      {% if ch is none %}<p class="vc-sem vc-det-vazio">sem leitura</p>
+      {% elif ch %}<ul class="vc-det-lista">{% for c in ch %}<li><div><a class="vc-os" href="{{ raiz }}/t/campo/chamados?os={{ c.os }}"><b>OS {{ c.os }}</b></a><span class="vc-det-d">{{ c.ativo }}{% if c.marca %} · {{ c.marca }}{% endif %}{% if c.dias is not none %} · há {{ c.dias }} d{% endif %}</span></div><span class="cn-pill cn-neutro">{{ c.status }}</span></li>{% endfor %}</ul>
+      {% else %}<p class="mudo vc-det-vazio">Nenhum em andamento.</p>{% endif %}
 
       <h4 class="vc-det-t">Ordens de serviço</h4>
       {% if x.os is none %}<p class="vc-sem vc-det-vazio">sem leitura</p>

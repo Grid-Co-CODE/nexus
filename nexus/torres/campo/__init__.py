@@ -66,6 +66,11 @@ TORRE = Torre(
              "Como estão agora as usinas de um cliente, e o que responder a ele sem abrir cinco telas?",
              "Tempo real da plataforma (só leitura) + Gerencial + Andamento da Ronda COS + OS e programação no banco",
              do_cliente=True, so_do_cliente=True),
+        # os Chamados do cliente (16/12/2026, Levi: "eu quero também uma parte só de chamados para o cliente, para ele
+        # acompanhar [...] Tenta trazer um pouco dessa visão para o cliente", a do relatório novo das Garantias): os
+        # chamados de equipamento das usinas dele, com o histórico de status e comentários (nexus/campo/chamados_do_cliente.py)
+        Tela("chamados", "Chamados", "Como andam os chamados de equipamento das minhas usinas, e com quem está cada um?",
+             "Quadro de Garantias (Chamados) do OS Creator, pela cópia que ele guarda", do_cliente=True, so_do_cliente=True),
         # (depois da Visão do cliente na lista, que só o cliente vê: no menu da Grid a Usinas fica logo abaixo da Visão do
         # responsável, e no do cliente a Visão do cliente segue logo depois dela)
         # a lista das usinas e o prontuário de cada uma (11/11/2026), que vieram do Comando em 16/11/2026 (Levi: "Usinas sai

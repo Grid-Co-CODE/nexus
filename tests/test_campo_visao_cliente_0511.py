@@ -404,11 +404,18 @@ def test_no_modo_cliente_a_tela_mostra_a_sintese(cliente_tela, modo_cliente):
     assert "<b>1</b> de 2 gerando" in numeros and "1 parada" in numeros
     assert "92,5%</b> do esperado" in numeros                            # (850 + 1000) ÷ (1000 + 1000), a soma
     assert "sem leitura" in numeros                                       # o Andamento não está ligado nos testes
-    assert "<b>1</b> aberta" in numeros                                   # a OS 901 da Brodowski 1
-    assert "Amanhã 08:00" in numeros and "Brodowski 1 · preventiva" in numeros
+    # as OS EM ABERTO, com o que conta escrito (16/12/2026: "poderia explicar melhor o que OS usa, o que OS abertas")
+    assert "OS em aberto" in numeros and "<b>1</b> por concluir" in numeros   # a OS 901 da Brodowski 1
+    assert "As já concluídas não entram." in numeros
+    # a Próxima visita saiu dos números (16/12/2026: "já tem uma coluna falando a mesma coisa"); fica na coluna
+    assert "Próxima visita" not in numeros and "Amanhã 08:00" not in numeros
     tabela = html.split('<section class="vc-q"', 1)[1]
+    assert "Amanhã 08:00" in tabela
     assert tabela.index("Altair") < tabela.index("Brodowski 1")           # a parada primeiro
-    assert "Não consegui ler os chamados na distribuidora" in html
+    # os chamados de EQUIPAMENTO no lugar dos da distribuidora (16/12/2026): sem o quadro de Garantias nos testes,
+    # "sem leitura" com o aviso
+    assert "Chamados de equipamento" in numeros and "distribuidora" not in numeros
+    assert "Não consegui ler os chamados de equipamento" in html
     assert "De onde vem cada número" not in html                         # a explicação interna é da Grid
 
 
@@ -447,18 +454,27 @@ def test_a_tela_abre_o_detalhe_da_usina_escolhida(cliente_tela, modo_cliente):
     assert 'id="vc-det-3"' not in html and 'id="vc-det-1" class="vc-det-u">' in html
 
 
-def test_o_painel_lista_o_protocolo_de_varias_ucs_uma_vez(cliente_tela, modo_cliente, monkeypatch):
+def test_o_painel_mostra_os_chamados_de_equipamento_da_usina(cliente_tela, modo_cliente, monkeypatch):
+    """16/12/2026 (Levi: "Troca os chamados na distribuidora por chamados mesmo, chamados em equipamentos"): o número,
+    a coluna e o detalhe são os chamados de garantia em andamento (o quadro de Garantias), e o detalhe leva à tela
+    Chamados com o histórico daquele chamado aberto."""
     logado = modo_cliente
     from nexus.torres.campo import cliente_tela as CT
     original = CT._fontes
 
     def _com_chamados(b, uids, hoje):
         f, e = original(b, uids, hoje)
-        f["chamados"] = {1: [_ch_uc(uc) for uc in ("11", "12")]}
-        e.pop("chamados", None)
+        f["chamados_eq"] = {"por_usina": {1: [{"os": "7001", "ativo": "Inversor 3", "marca": "Fabricante X",
+                                               "status": "Aguardando peça", "com": "Fabricante", "dias": 12}]},
+                            "numeros": {"n": 1, "fabricante": 1, "concluidos": 2}}
+        e.pop("chamados_eq", None)
         return f, e
     monkeypatch.setattr(CT, "_fontes", _com_chamados)
     html = logado.get("/t/campo/cliente?cliente=1&usina=1").get_data(as_text=True)
+    numeros = html.split('class="vc-numeros"', 1)[1].split('<section class="vc-q"', 1)[0]
+    assert "<b>1</b> em andamento" in numeros and "1 com o fabricante" in numeros and "2 concluídos em 90 dias" in numeros
+    assert "<th>Chamados</th>" in html and "<th>Distribuidora</th>" not in html
     det = html.split('id="vc-det-1"', 1)[1].split("</section>", 1)[0]
-    assert det.count("Protocolo 20266296905597</b>") == 1 and "2 UCs (11, 12)" in det
+    assert "/t/campo/chamados?os=7001" in det and "Inversor 3 · Fabricante X · há 12 d" in det
+    assert "Aguardando peça" in det
 

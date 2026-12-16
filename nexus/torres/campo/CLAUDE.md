@@ -35,7 +35,8 @@ o login do Fracttal de quem clica, como no OS Creator Web; ver "Aprovação de O
 | Tela | De onde vem | Quem calcula |
 |---|---|---|
 | **Visão do responsável** (12/10/2026, a 1ª do Campo) | o **Painel** (28/10/2026, a tela inicial de um responsável: seis quadros, ver "O Painel do responsável" abaixo) e três blocos: Performance (meta do Gerencial publicada, diário da disponibilidade, sinais da Confiabilidade), Acompanhamento (Central e PT, a limpeza das Rondas, chamados de `nexus_chamados`, extintores do HSEQ) e, desde 18/10/2026, Manutenção (as tarefas das OS do Fracttal em `nexus_os`, os motivos do PCM, a programação). A aba Ranking das equipes saiu em 09/11/2026 (abaixo) | `campo/responsaveis.py` (junta; cada número é da tela dona), `campo/manutencao.py` (a conta do bloco Manutenção e das Pendências de OS do Painel) |
-| **Visão do cliente** (05/11/2026) — **só do cliente desde 09/11/2026** (`Tela.so_do_cliente`: o Comando do cliente e do Modo cliente; sai do menu da Grid e da lista dos setores da Grid em Base → Acessos, e o endereço leva a Grid à Visão do responsável) | o tempo real da plataforma (a Entrada, pela ponte só de leitura) + o Gerencial (a meta, a mesma linha da Visão do responsável) + o Andamento da Ronda COS (os chamados à distribuidora) + `fato_tarefa_os` (as OS) + `fato_programacao` (a próxima visita) | `campo/visao_cliente.py` (junta; nenhuma conta nova, ver "Visão do cliente" abaixo) |
+| **Visão do cliente** (05/11/2026) — **só do cliente desde 09/11/2026** (`Tela.so_do_cliente`: o Comando do cliente e do Modo cliente; sai do menu da Grid e da lista dos setores da Grid em Base → Acessos, e o endereço leva a Grid à Visão do responsável) | o tempo real da plataforma (a Entrada, pela ponte só de leitura) + o Gerencial (a meta, a mesma linha da Visão do responsável) + o quadro de Garantias (os chamados de equipamento, desde 16/12/2026; antes, os da distribuidora) + `fato_tarefa_os` (as OS) + `fato_programacao` (a próxima visita) | `campo/visao_cliente.py` (junta; nenhuma conta nova, ver "Visão do cliente" abaixo) |
+| **Chamados** (16/12/2026) — só do cliente (`so_do_cliente`; a Grid vai à tela dona, Chamados › Garantias) | a cópia do quadro de Garantias que o OS Creator guarda (a TODOS) + as observações da equipe no banco | `campo/chamados_do_cliente.py` (o conteúdo do `relatorio_chamados.dados`; ver "O Modo cliente sem setores" abaixo) |
 | **Mapa de equipe** (08/11/2026) | os pontos de posição que o celular do técnico (Nexus Field) manda às três rotas públicas `/t/campo/equipe/...` + o cadastro (técnicos de campo ativos, coordenada das usinas) + a malha do IBGE (só para a cidade) | `campo/equipe/` (as réguas, os pontos, a situação, os deslocamentos; ver "Mapa de equipe" abaixo) |
 | ~~Ocorrências~~ (18/10/2026, **SAIU em 15/11/2026**) | — (os endereços levam à Caixa de entrada do Comando) | o livro `nexus_ocorrencias` e `campo/ocorrencias.py` ficam (ver "Ocorrências com plano de ação" abaixo) |
 | Central de atenção | `fato_ronda` e `fato_pt` (passo 4, ver "De onde vem o dado") + cadastro do Nexus | `visao.atencao` (conta nossa) |
@@ -2399,13 +2400,14 @@ hora prevista de chegada, pelo App) estão FORA.
     18:15, as 10 usinas da Athon). A última leitura de outro dia leva a data ("04/11 22:43"; sem ela, parecia de hoje).
   - Performance do mês: o Gerencial, a mesma linha da Visão do responsável (`meta.prod_kwh` e `meta_kwh`). O do cliente é
     a **soma** da geração sobre a soma da meta, não a média dos % (a usina grande pesa mais).
-  - Chamados na distribuidora: o Andamento da Ronda COS (a tela Acionamentos), 30 dias, com o protocolo, sem os
-    DISPENSADOS. O Andamento não diz quando a distribuidora resolveu: a tela escreve "nos últimos 30 dias", não "abertos".
-  - OSs: `fato_tarefa_os` pela régua do quadro "OS e manutenção" da Visão (`manutencao.tarefas_por_usina`): fora o
+  - Chamados de equipamento (desde 16/12/2026; até lá eram os chamados na distribuidora, do Andamento da Ronda COS):
+    os chamados de garantia em andamento das usinas do cliente, do quadro de Garantias (`campo/chamados_do_cliente.py`),
+    quantos com o fabricante e os concluídos em 90 dias (a coluna Finalizados). Ver "O Modo cliente sem setores".
+  - OS em aberto (o nome desde 16/12/2026; era "Ordens de serviço"): `fato_tarefa_os` pela régua do quadro "OS e manutenção" da Visão (`manutencao.tarefas_por_usina`): fora o
     backoffice, o Teste, a zeladoria e as OS de chamado. O número é o que **ainda vai ser feito** (a fazer + em
     execução); a concluída que espera a conferência da Grid fica à parte, porque na bancada a Athon tinha 382 de 422 em
     conferência: o número do cliente não pode ser a nossa fila de aprovação.
-  - Próxima visita: a programação do PCM (`fato_programacao`, a semana corrente e a próxima), o bloco não finalizado
+  - Próxima visita (só a coluna da tabela e o detalhe desde 16/12/2026; o número de cima saiu): a programação do PCM (`fato_programacao`, a semana corrente e a próxima), o bloco não finalizado
     mais cedo de hoje em diante; de hoje, só o que ainda vai começar (o bloco das 09:00 visto às 18:00 já foi feito ou
     está em execução, não é "a próxima"). O código de plano do PCM ("MPA") vira "preventiva (MPA)".
 - **Fonte que não respondeu = "sem leitura", nunca 0**, com o aviso amarelo no topo dizendo qual; o resto da tela vale.
@@ -2438,7 +2440,8 @@ leitura a mais por clique. O painel tem:
   começar, ou programada; na bancada da Athon, às 18:50, o bloco das 09:00 dizia "programada"). A OS aberta hoje vai no
   fim com "hoje" (o fato das OS guarda o dia, não a hora), e a que já está em conferência diz "aberta e concluída" (na
   bancada, duas OS de religamento abertas no dia já estavam concluídas);
-- os chamados na distribuidora de 30 dias, com o protocolo (ou "sem protocolo ainda"), a distribuidora, a UC, quando
+- (até 16/12/2026; desde então, os chamados de equipamento, ver "O Modo cliente sem setores") os chamados na
+  distribuidora de 30 dias, com o protocolo (ou "sem protocolo ainda"), a distribuidora, a UC, quando
   abriu e a situação. **Um protocolo de várias UCs é um item só, com as UCs** (`chamados_agrupados`), e na linha do dia
   uma linha só com "· N UCs": em produção (05/11/2026, Mandaguaçu) a COPEL deu um protocolo para as 4 UCs e o painel
   repetia a mesma linha 4 vezes. A contagem da tabela e do topo segue por chamado, como a tela Acionamentos;
@@ -2467,9 +2470,43 @@ Poço, aí embaixo tem Capitão Poço /PA". O esboço aprovado é local (`docs/m
   `.kb-kpis`). As seis telas do cliente usam a mesma marcação; o ícone de cada número saiu (escondido no CSS).
 - **O Comando**: a usina aparece uma vez, com a UF ao lado (`uf()` em `cliente.html`); a cidade saiu, porque o nome da
   usina já é o da cidade.
+- **Os chamados de equipamento** (16/12/2026, Levi: "Troca os chamados na distribuidora por chamados mesmo, chamados em
+  equipamentos. E eu quero também uma parte só de chamados para o cliente [...] Na parte de chamados a gente colocou um
+  relatório novo, onde ao clicar na usina já aparece todo o histórico de status, comentários. Tenta trazer um pouco
+  dessa visão para o cliente"), `campo/chamados_do_cliente.py`:
+  - **a fonte** é a cópia do quadro de Garantias que o OS Creator guarda (a TODOS do `rotas_acomp`, a mesma do Início
+    do setor Chamados), remontada pela função da tela (`acomp_web.montar_quadro`) com as observações do banco. Nada vai
+    ao Fracttal. Sem a cópia (ninguém abriu Garantias desde que o servidor subiu), "sem leitura" com o aviso, nunca 0;
+  - **a usina** do cartão: o cartão traz a usina CURTA do Fracttal ("Timon 1"), que não é o nome do cadastro ("Timon
+    100"). Liga pelo nome inteiro do Fracttal ("Athon - Timon 1 - MA", o de-para "Fracttal · Classificação 1"), que vem
+    do catálogo de ativos (`ativos_central.atual().por_codigo`) pelo código do ativo do cartão; sem ele, pelo "Cliente -
+    Usina" e pelo nome curto. O cliente só vê os cartões que ligaram a usina DELE;
+  - **no Comando**: o número "Chamados de equipamento" (em andamento, com o fabricante, concluídos em 90 dias), a coluna
+    Chamados e o detalhe da usina (OS, equipamento, fornecedor, há quantos dias, status), que leva à tela com o histórico
+    daquele chamado aberto (`/t/campo/chamados?os=`). Os chamados na distribuidora saíram do Comando do cliente (o
+    `chamados` vazio; a conta do Andamento segue no código, para a Grid);
+  - **a tela Chamados** (`/t/campo/chamados`, `campo/chamados_cliente.html`, só do cliente): o conteúdo do relatório que
+    a analista manda por e-mail (`relatorio_chamados.dados`), no desenho das telas do cliente: os números (em andamento,
+    com o fabricante, com a Grid, concluídos), as abas Em andamento e Concluídos, o filtro digitável e a tabela; o
+    clique no chamado abre na linha o ticket do fornecedor, a OS de campo e a inspeção (que abrem o card da OS) e o
+    histórico de status e comentários, com a abertura no fim. Sem o responsável interno. A usina sai com o nome do
+    cadastro. **A tela nasce fechada**: quem libera para o setor Clientes é o Levi (Base › Acessos, `campo/chamados`).
+- **O card inteiro da OS** (16/12/2026, Levi: "ao clicar na OS deveria aparecer o card da OS, de acordo com o OS Creator
+  [...] todas as informações, as subtarefas, os horários, as etiquetas, os responsáveis, quem criou, os anexos"): ver "A
+  OS só leitura" abaixo. A regra de 08/11 (sem quem fez e sem comentário) mudou com este pedido.
+- **As linhas por usina em colunas** (16/12/2026, Levi nos Extintores: "a usina, a quantidade de extintores e o status
+  está tudo muito junto. Tem muito espaço sobrando ali no meio"): o resumo do `details.cli-us` é uma grade (usina,
+  quantidade, situação, a última data) alinhada a um cabeçalho (`.cli-us-cab`), nos Extintores e no Almoxarifado; na
+  tela estreita volta ao corrido.
+- **O Comando, números** (16/12/2026): "OS em aberto" diz o que conta ("por concluir": programadas sem início e em
+  execução; "As já concluídas não entram", porque o cliente lia "abertas" como as centenas do histórico); a "Próxima
+  visita" saiu dos números ("não faz diferença alguma, já que já tem uma coluna falando a mesma coisa").
 - **Ainda não feito (pedido no mesmo dia, segue no esboço):** a tela de Ocorrências no formato das Ocorrências do COS
-  (Levi: "mostra como tá, que nem tá na parte de ocorrências ali do COS"), o cartão da OS igual ao da Grid sem as ações,
-  e o mapa das usinas no Comando.
+  (Levi: "mostra como tá, que nem tá na parte de ocorrências ali do COS") e o mapa das usinas no Comando.
+
+Prova (16/12/2026): `tests/test_clientes_chamados_os_16_12.py` (a tela Chamados só com o do cliente e o histórico; o
+Comando; sem a cópia do quadro; a Grid vai à tela dona; o card montado sem o GPS e sem o link; a OS de outro cliente
+custa um pedido e não abre, nem pela guarda; a tela da OS e o anexo pelo Nexus) e `test_campo_visao_cliente_0511.py`.
 
 ### O cliente olhando a tela (08/11/2026, entrega 1 das versões do cliente)
 
@@ -2481,11 +2518,18 @@ todas**; as telas sensíveis (Mapa de equipe, FMEA, Incidentes) ganham **versão
   ele muda **só a performance** (a meta do mês pelo `campo_resp.metas`); o status, os chamados, as OS e a próxima visita
   são de agora, e a tela diz isso num aviso, porque o Andamento guarda 30 dias e o retrato das OS só as abertas: mostrar
   um mês passado com eles seria inventar ("sem dado não se inventa").
-- **A OS só leitura** (`campo/os_do_cliente.py`, `/t/campo/cliente/os/<n>`, `campo/cliente_os.html`): do retrato
-  `fato_tarefa_os`, nunca do Fracttal (o cliente não tem login lá e a cota é de 200/min por empresa). Número, usina,
-  tipo, situação (a régua da Visão do cliente), aberta, programada, concluída e os ativos com a situação de cada um;
-  sem quem fez, horas, custo nem comentário. OS de usina de outro cliente = 404; a que saiu do retrato (concluída e
-  conferida) diz isso. `?volta=` só aceita `/t/...`. Toda OS que o cliente vê numa tela linka para cá.
+- **A OS só leitura** (`/t/campo/cliente/os/<n>`, `campo/cliente_os.html`). **Desde 16/12/2026, o card inteiro, no
+  desenho do card do OS Creator, sem as ações** (`campo/os_completa.py`): o banner (usina, ativo, código, o quanto foi
+  feito), as datas do evento, do fim e da programação, quem está atribuído e quem criou, a duração do evento ao fim, a
+  data de criação, as etiquetas, o título, as notas, cada tarefa (o ativo, a situação, o técnico, início, fim, tempo de
+  execução e as subtarefas com a resposta) e os anexos. Lido do Fracttal pelo REST com a credencial do Nexus
+  (`campo.fracttal.ler`, o porteiro da cota): `work_orders?wo_folio=` primeiro e, SÓ se a OS for de usina do cliente
+  (o Ligador do cadastro pela `groups_1_description` e o código, o mesmo do `fato_tarefa_os`), as subtarefas e os
+  anexos: 3 pedidos por card, guardado 5 min por nº. O link assinado do anexo (vale 24 h) não vai ao navegador: a foto
+  passa pelo Nexus (`/t/campo/cliente/os/<n>/anexo/<i>`, imagem e PDF abrem na aba, o resto baixa). A localização
+  (subtarefa do tipo Localização e o GPS que o App grava na descrição da foto) não vira texto. Sem o Fracttal agora, o
+  cartão de 08/11/2026 (o retrato `fato_tarefa_os`, `campo/os_do_cliente.py`) com o aviso. OS de usina de outro cliente
+  ou inexistente = 404 "não achamos". `?volta=` só aceita `/t/...`. Toda OS que o cliente vê numa tela linka para cá.
 - **Rondas** (`campo/versao_cliente.rondas`, `campo/rondas_cliente.html`; a tela `rondas` tem `do_cliente=True`):
   **por usina desde 16/12/2026** (Levi: "agrupa por usina, mostra só a última ronda aí. Se o cliente clicar, ele vai ver
   todas as rondas [...] Não precisa ter essa obrigatoriedade por OS, se foi concluída, se não foi. Mostra sempre a
@@ -4068,7 +4112,11 @@ Aprovação e Triagem usam a lógica do App copiada, não refeita, para o númer
   usina escolhida; o resto é a linha dela na Visão.
 - `visao_cliente.py`: a Visão do cliente (05/11/2026, acima): o recorte por `cliente_id`, o status pelo tempo real,
   as OS, os chamados e a próxima visita por usina, os 5 números e a ordem; a leitura do tempo real pela ponte.
-- `os_do_cliente.py`: a OS só leitura do cliente (08/11/2026, acima), do retrato `fato_tarefa_os`.
+- `os_do_cliente.py`: a OS do cliente pelo retrato `fato_tarefa_os` (08/11/2026); desde 16/12/2026 só a reserva do card
+  quando o Fracttal não responde.
+- `os_completa.py`: o card inteiro da OS para o cliente (16/12/2026), pelo REST do Fracttal, com a conferência da usina
+  antes das subtarefas e dos anexos.
+- `chamados_do_cliente.py`: os chamados de equipamento do cliente (16/12/2026), pela cópia do quadro de Garantias.
 - `versao_cliente.py`: as contas das versões do cliente das telas (08/11/2026, acima; hoje as Rondas), funções puras.
 - `equipe/` (Mapa de equipe, 08/11/2026, acima): `__init__.py` (réguas e livros), `token_ms.py`, `aparelhos.py`, `pontos.py`,
   `deslocamentos.py`, `situacao.py`, `municipios.py`, `piloto.py`, `acessos.py`, `jornal.py`, `servico.py` e

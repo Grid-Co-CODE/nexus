@@ -31,18 +31,19 @@ def _fontes(b, uids: set, hoje) -> tuple[dict, dict]:
         todas = VC.juntar_tempo_real(tr["usinas"], campo_resp.Nomes(b))
         fontes["tempo_real"] = {uid: r for uid, r in todas.items() if uid in uids}
     fontes["tempo_real_ts"] = tr.get("cache_ts") or ""
-    # os chamados à distribuidora (o Andamento da Ronda COS, como a tela Acionamentos)
+    # os chamados de EQUIPAMENTO (16/12/2026, Levi: "Troca os chamados na distribuidora por chamados mesmo, chamados em
+    # equipamentos"): o quadro de Garantias, pela cópia que o OS Creator guarda (`campo/chamados_do_cliente.py`). Os
+    # chamados à distribuidora saíram do Comando do cliente: o `chamados` vazio deixa a conta dele de fora, sem aviso
+    fontes["chamados"] = {}
     try:
-        from ...cos import andamento as AND
-        if not AND.fonte(cfg).ligada:
-            raise RuntimeError("o Andamento da Ronda COS não está ligado neste servidor")
-        clientes, erro_cli = AND.clientes(cfg)
-        if erro_cli and not clientes:
-            raise RuntimeError(erro_cli)
-        ch = VC.chamados_por_usina(b, [AND.ler_distribuidoras(cfg, c) for c in clientes])
-        fontes["chamados"] = {uid: v for uid, v in ch.items() if uid in uids}
-    except Exception as e:      # noqa: BLE001 — sem a distribuidora, o resto vale
-        fontes["chamados"], erros["chamados"] = None, str(e)[:160]
+        from ...campo import chamados_do_cliente as CDC
+        lc = CDC.ler(current_app._get_current_object())
+        if not lc["ok"]:
+            raise RuntimeError(lc["motivo"])
+        cartoes, _sem = CDC.do_cliente(lc["cartoes"], uids, campo_resp.Nomes(b), CDC._catalogo())
+        fontes["chamados_eq"] = {"por_usina": CDC.por_usina(cartoes), "numeros": CDC.numeros(cartoes)}
+    except Exception as e:      # noqa: BLE001 — sem o quadro de chamados, o resto vale
+        fontes["chamados_eq"], erros["chamados_eq"] = None, str(e)[:160]
     # as OS abertas (as tarefas das OS do Fracttal no banco)
     try:
         from ...dados import fato_tarefa_os as FT
@@ -120,7 +121,36 @@ def cliente():
                            nome=(b.nome_cliente.get(cid) or "") if cid else "", sintese=sintese, erros=erros,
                            erro_visao=erro_visao, lido_tr=ts, fontes_nome=FONTES_NOME, sel=sel,
                            modo_cliente=modo_cliente, saudacao=_saudacao(), mes_outro=mes_outro,
+                           cheq=(fontes.get("chamados_eq") if cid else None),
                            mes_nome=setor_telas.nome_do_mes(mes) if mes else "")
+
+
+@bp.route("/chamados")
+def chamados_cliente():
+    """Os Chamados do cliente (16/12/2026): os chamados de equipamento das usinas dele, em andamento e concluídos, com o
+    histórico de status e comentários de cada um, o conteúdo do relatório das Garantias (`campo/chamados_do_cliente.py`).
+    Só do cliente: quem é da Grid tem a tela dona (Chamados › Garantias)."""
+    from ...auth import setor_telas
+    from ...campo import chamados_do_cliente as CDC
+    if not (session.get("via") == "cliente" or setor_telas.em_modo_cliente()):
+        return redirect(na_raiz("/os/chamados/acompanhamento"))
+    usinas = setor_telas.usinas_do_cliente() or set()
+    d, erro = None, ""
+    try:
+        b = visao._Base()
+        app = current_app._get_current_object()
+        lc = CDC.ler(app)
+        if not lc["ok"]:
+            erro = lc["motivo"]
+        else:
+            cartoes, _sem = CDC.do_cliente(lc["cartoes"], usinas, campo_resp.Nomes(b), CDC._catalogo())
+            nome_de = {uid: str(b.por_id[uid].get("nome") or "") for uid in usinas if uid in b.por_id}
+            d = CDC.relatorio(app, cartoes, lc, nome_de)
+    except Exception as e:      # noqa: BLE001 — a tela abre com o aviso, como as outras do cliente
+        _log.warning("Chamados do cliente: não consegui montar (%s: %s)", type(e).__name__, str(e)[:160])
+        erro = "Não consegui ler os chamados agora."
+    return render_template("campo/chamados_cliente.html", torre=TORRE, tela=TORRE.tela("chamados"), d=d, erro=erro,
+                           aberta=str(request.args.get("os") or "").strip())
 
 
 def _saudacao() -> str:
@@ -131,16 +161,53 @@ def _saudacao() -> str:
 
 @bp.route("/cliente/os/<int:numero>")
 def cliente_os(numero):
-    """A OS só leitura (08/11/2026): do banco, nunca do Fracttal. O cliente (e o administrador no Modo cliente) só abre
-    OS de usina dele; a Grid, qualquer uma. Mora debaixo de /cliente/ para o portão do cliente a tratar como a tela."""
+    """A OS só leitura. Desde 16/12/2026, o card inteiro do Fracttal (`campo/os_completa.py`: subtarefas, horários,
+    etiquetas, pessoas e anexos, sem as ações); sem o Fracttal agora, o cartão do banco de 08/11/2026 com o aviso. O cliente
+    (e o administrador no Modo cliente) só abre OS de usina dele; a Grid, qualquer uma. Mora debaixo de /cliente/ para o
+    portão do cliente a tratar como a tela."""
     from ...auth import setor_telas
+    from ...campo import fracttal
+    from ...campo import os_completa as OC
     from ...campo import os_do_cliente as OSC
-    o = OSC.os_do_cliente(numero, setor_telas.usinas_do_cliente())
+    usinas = setor_telas.usinas_do_cliente()
     volta = request.args.get("volta") or ""
     volta = volta if volta.startswith("/t/") and "//" not in volta else "/t/campo/cliente"
-    return render_template("campo/cliente_os.html", torre=TORRE, tela=TORRE.tela("cliente"), o=o, numero=numero,
-                           volta=volta), (200 if o else 404)
+    c = o = None
+    try:
+        if not fracttal.configurado():
+            raise RuntimeError("sem a credencial do Fracttal")
+        c = OC.ler(numero, usinas, visao._Base())
+    except OC.OSDeOutro:
+        pass                    # não existe ou não é do cliente: "não achamos", sem dizer qual dos dois
+    except Exception as e:      # noqa: BLE001 — sem o Fracttal agora, o cartão do banco
+        _log.warning("OS %s do cliente: o Fracttal não respondeu (%s)", numero, type(e).__name__)
+        o = OSC.os_do_cliente(numero, usinas)
+    return render_template("campo/cliente_os.html", torre=TORRE, tela=TORRE.tela("cliente"), c=c, o=o, numero=numero,
+                           volta=volta), (200 if (c or o) else 404)
 
 
-FONTES_NOME = {"tempo_real": "o status do tempo real", "chamados": "os chamados na distribuidora",
+@bp.route("/cliente/os/<int:numero>/anexo/<int:i>")
+def cliente_os_anexo(numero, i):
+    """Um anexo da OS (a foto do card), baixado pelo Nexus: o link assinado do Fracttal não vai ao navegador. A mesma
+    conferência da usina do card."""
+    from flask import Response, abort
+    from ...auth import setor_telas
+    from ...campo import os_completa as OC
+    try:
+        corpo, tipo, nome = OC.anexo(numero, i, setor_telas.usinas_do_cliente(), visao._Base())
+    except OC.OSDeOutro:
+        abort(404)
+    except Exception as e:      # noqa: BLE001
+        _log.warning("anexo %s da OS %s: %s", i, numero, type(e).__name__)
+        abort(502)
+    # a imagem e o PDF abrem na aba; o resto (e o SVG, que roda script) só baixa
+    jeito = "inline" if (tipo.startswith("image/") and "svg" not in tipo) or tipo == "application/pdf" else "attachment"
+    from urllib.parse import quote
+    return Response(corpo, mimetype=tipo, headers={
+        "Cache-Control": "private, max-age=300",
+        "Content-Disposition": f"{jeito}; filename*=UTF-8''{quote((nome or 'anexo')[:80])}",
+        "X-Content-Type-Options": "nosniff"})
+
+
+FONTES_NOME = {"tempo_real": "o status do tempo real", "chamados_eq": "os chamados de equipamento",
                "os": "as OS do Fracttal", "visitas": "a programação do PCM"}
