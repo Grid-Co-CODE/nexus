@@ -15,34 +15,42 @@ o aviso ("Como cada extintor entra") fica numa exclamação amarela ao lado do t
 (macro `aviso`; Levi, 24/10/2026: "deve ficar compactado em um símbolo de exclamação amarelo, quando a pessoa clica
 aparece o comunicado"); clicar fora ou Esc fecha; no celular a caixa vem presa à tela.
 
-## Como entregar (trava da área da Segurança, desde 27/10/2026)
+## Como entregar (direto na `main` desde 16/12/2026)
 
-Levi, 27/10/2026: "quero o mesmo para essa pessoa só que no módulo Segurança" (o mesmo da Engenharia). Quem programa a
-Segurança tem o papel **write** no repositório (nunca admin: o admin passa por cima da regra da `main`), e a `main` só
-aceita esse trabalho por **pull request**:
+Levi, 16/12/2026: "Ela pode dar o push na main ali"; "ela tem que ter liberdade também de criar, respeitando a estrutura
+de dados e não editando nada, só usando o que tem"; "O que não pode fazer é alterar a estrutura de dados, ficar criando
+novas estruturas de dados, [...] descontinuando alguma coisa. Agora, se for só para adicionar um visual, usando o que
+tem, beleza." Até 16/12 o trabalho entrava por pull request com a conferência `pasta-da-area`, que parou em dezembro (o
+GitHub bloqueou o `pull_request_target` em repositório público).
 
-1. Crie um ramo (`hseq/<assunto>`), commite e faça push dele.
-2. Abra o pull request para a `main`. A conferência **pasta-da-area** (`.github/workflows/pasta-da-area.yml`) aprova se
-   o pedido mexe só na área da Segurança e reprova, listando os arquivos, se mexe fora dela.
-3. Verde: junte você mesma (merge). A regra da `main` não pede aprovação de ninguém (0 revisões): a conferência
-   verde basta. Produção segue a `main` sozinha: em ~2 min o servidor reinicia com o pedido (teste antes de juntar:
-   `python -m pytest -q`, e a tela no navegador, desktop e 375 px).
+**Como subir.** Quem programa a Segurança tem o papel **maintain** no repositório, que a regra da `main` deixa passar
+(e que não mexe nas configurações do repositório): commite e faça push direto na `main`. Antes: `git fetch` e
+`git rebase origin/main`, `python -m pytest -q` com o `.env` na pasta (o teste dos nomes só roda com ele), a tela no
+navegador no desktop e em 375 px, e este `.md` atualizado no mesmo commit. Push na `main` é produção em ~2 min; de
+segunda a sexta, das 7h às 19h, sai no máximo um reinício por hora: junte o trabalho num push só (`[agora]` na mensagem
+só para produção quebrada). Nunca force push (a regra recusa).
 
-**Dado novo no banco, sem esperar ninguém** (05/11/2026, Levi: "eu quero deixar ela independente, não podemos deixar
-travas com ela"; "independente no setor dela, claro"): o catálogo da Segurança mora em `nexus/hseq/catalogo.py`, dentro
-da área. Livro novo (`nexus_hseq_<assunto>`), o fato com o grão, o tipo e a chave, e as duas frases (`RESUMO` e
-`PARA_QUE`) entram lá, no mesmo pedido e ANTES da 1ª gravação; o catálogo central junta, e as regras de
-`nexus/dados/CLAUDE.md` valem igual (pessoa por `pessoa_id` ou código, nunca nome nem CPF; o pessoal e o texto livre
-cifrados). `tests/test_hseq_catalogo.py` segura o "no setor dela": dali só sai fato da área `hseq`, em livro
-`nexus_hseq_*`.
+**Pode, sem pedir:** tela, aba, gráfico, filtro, tabela, indicador e relatório (PDF, Excel) na área da Segurança, lendo
+o que o Nexus já tem pelas funções que já existem (o cadastro, `nexus.campo.visao`, `nexus.dados`, os livros do banco),
+sem mudar essas funções; e gravar o que a Segurança já grava, nos livros e colunas que já existem, do jeito de hoje.
 
-**Área da Segurança:** `nexus/torres/hseq/` (rotas, templates e este `.md`), `nexus/hseq/` (a regra sem Flask),
-`nexus/static/hseq*` (o estilo), `tests/test_hseq*.py` e o desenho e o plano em `docs/superpowers/specs/` e
-`docs/superpowers/plans/` com "hseq" ou "seguranca" no nome. Fora dela, com o Levi: o App de Campo (`nexus/campo/`, de
-onde vêm as rondas, as PT e as APR), o catálogo central e as regras dos dados (`nexus/dados/`), o cadastro, o PCM, o menu, a casca, o
-`requirements.txt` e a própria conferência. Precisou mexer fora? Abra o pedido assim mesmo e peça ao Levi: ele revisa e
-junta. Quem é da área: a variável `LOGINS_HSEQ` do repositório (os logins do GitHub ficam fora do código, que é
-público).
+**Não pode (fale com o Levi antes):**
+- estrutura de dados nova: livro, aba ou coluna nova no banco, fato ou dimensão nova no catálogo
+  (`nexus/hseq/catalogo.py` ou o central), arquivo de dados novo guardado no servidor;
+- alterar a que existe: o nome ou o tipo de uma coluna, o grão, a chave, o que vai cifrado;
+- descontinuar: apagar ou parar de gravar livro, coluna, rota, tela ou função que alguém usa;
+- mexer fora da área: o App de Campo (`nexus/campo/`), os dados (`nexus/dados/`), o cadastro, o PCM, a casca, o login, o
+  menu, outras torres, `app.py`, `nexus/config.py`, `requirements.txt` e `.github/`.
+
+O visual precisa de um dado que o Nexus não tem? Pare e peça ao Levi: ele decide onde e como o dado entra. A regra de
+05/11/2026 ("Dado novo no banco, sem esperar ninguém", o livro novo pelo catálogo da Segurança) acabou em 16/12;
+`tests/test_hseq_catalogo.py` continua segurando que o catálogo da Segurança só tem fato da área `hseq`.
+
+**Área da Segurança:** `nexus/torres/hseq/` (rotas, templates e este `.md`), `nexus/hseq/` (a regra sem Flask; o
+`catalogo.py` só com o Levi), `nexus/static/hseq*` (o estilo), `tests/test_hseq*.py` e o desenho e o plano em
+`docs/superpowers/specs/` e `docs/superpowers/plans/` com "hseq" ou "seguranca" no nome. O repositório é público: nenhum
+nome de colega, e-mail, CPF, telefone, print ou dado de cliente em arquivo versionado (teste com nome fictício), e
+segredo só no `.env`.
 
 ## Mesa da Segurança (24/10/2026)
 

@@ -166,18 +166,23 @@ PerformancePainel.
   útil, no máximo um reinício por hora** (Levi, 16/11/2026; cada reinício esfria as telas de todos por 15 a 20 min):
   junte o que der num push só. `[agora]` na mensagem do commit sobe na hora; use só para o que não pode esperar
   (produção quebrada), senão a regra não vale nada.
-- **Quem sobe o quê:** os administradores (Levi) commitam direto na `main`. Quem programa o COS, a Engenharia e a
-  Segurança · HSEQ (as duas desde 27/10/2026) entra por pull request, e a conferência `pasta-da-area` só aprova o que
-  mexe na área de quem abriu o pedido ("Como entregar" no `CLAUDE.md` de `nexus/torres/cos/`, `nexus/torres/engenharia/`
-  e `nexus/torres/hseq/`). Quem obriga é a regra da `main` no GitHub (ruleset "main: pull request e pasta de cada
-  área"). As áreas (as pastas) estão no `.github/workflows/pasta-da-area.yml`; quem é de cada uma, nas variáveis do
-  repositório `LOGINS_COS`, `LOGINS_ENGENHARIA` e `LOGINS_HSEQ` (o login traz o nome: fora do código público). Quem
-  programa a Engenharia e a Segurança tem o papel **write**; o admin passa por cima da regra, com a conferência vermelha
-  e tudo. O programador do COS ficou admin por decisão do
-  Levi (27/10/2026): para ele a conferência só avisa. O HEAD da zeladoria também (11/11/2026, Levi: "Direto na main"):
-  programa a Zeladoria e sobe direto na `main` ("Como entregar" no `CLAUDE.md` de `nexus/torres/zeladoria/`). Quem
-  analisa os Contratos (10/12/2026, Levi: o mesmo acesso do programador do COS) é admin e entra por pull request na
-  área dos Contratos (`LOGINS_CONTRATOS`), com a conferência só avisando (`nexus/contratos/ROTEIRO.md`, seção 5).
+- **Quem sobe o quê:** os administradores (Levi) commitam direto na `main`. Quem programa o COS e a Engenharia (esta
+  desde 27/10/2026) entra por pull request, e a conferência `pasta-da-area` só aprova o que mexe na área de quem abriu o
+  pedido ("Como entregar" no `CLAUDE.md` de `nexus/torres/cos/` e `nexus/torres/engenharia/`). Quem obriga é a regra da
+  `main` no GitHub (ruleset "main: pull request e pasta de cada área"). As áreas (as pastas) estão no
+  `.github/workflows/pasta-da-area.yml`; quem é de cada uma, nas variáveis do repositório `LOGINS_COS`,
+  `LOGINS_ENGENHARIA`, `LOGINS_HSEQ` e `LOGINS_CONTRATOS` (o login traz o nome: fora do código público). Quem programa a
+  Engenharia tem o papel **write**; o admin passa por cima da regra, com a conferência vermelha e tudo. Desde dezembro de
+  2026 o GitHub bloqueia o `pull_request_target` em repositório público e a conferência falha em 0 s (startup_failure):
+  o pedido de quem tem **write** só entra pelo admin. O programador do COS ficou admin por decisão do Levi (27/10/2026):
+  para ele a conferência só avisa. O HEAD da zeladoria também (11/11/2026, Levi: "Direto na main"): programa a Zeladoria
+  e sobe direto na `main` ("Como entregar" no `CLAUDE.md` de `nexus/torres/zeladoria/`). Quem programa a Segurança ·
+  HSEQ sobe direto na `main` desde 16/12/2026 (Levi: "Ela pode dar o push na main"), com o papel **maintain**, que a
+  regra da `main` deixa passar e que não mexe nas configurações do repositório; o que pode e o que não pode (visual novo
+  com o dado que existe, sim; estrutura de dados nova, alterada ou descontinuada, não) está no "Como entregar" do
+  `nexus/torres/hseq/CLAUDE.md`. Quem analisa os Contratos (10/12/2026, Levi: o mesmo acesso do programador do COS) é
+  admin e entra por pull request na área dos Contratos (`LOGINS_CONTRATOS`), com a conferência só avisando
+  (`nexus/contratos/ROTEIRO.md`, seção 5).
 - Antes de dar algo por pronto: testes passando e a tela conferida no navegador (desktop e 375 px).
 - Teste com data fixa (`AGORA = datetime(...)`) que passa por código que lê `datetime.now` **congela esse relógio no
   teste** (monkeypatch do `datetime` do módulo, só o `now` parado em AGORA). Com o relógio real ele vira bomba-relógio:
