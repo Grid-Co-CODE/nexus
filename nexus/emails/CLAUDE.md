@@ -69,6 +69,18 @@ hoje. É a reserva: um reinício do Nexus nunca segura um aviso de segurança. O
 luvas: TST e Responsável UFV, o pedido do Levi de 24/11/2026). Na tela, os quatro aparecem como "espera o App de Campo
 entregar o evento" até o App passar a chamar.
 
+## E-mail no escuro do Nexus: o modo escuro do Outlook (16/12/2026)
+
+O Outlook web e o novo Outlook, no modo escuro, repintam todo `background-color` para a faixa de cinza do tema de quem
+lê e clareiam o texto escuro; apagam o `<style>` (as regras `data-ogsc`/`data-ogsb`), o `linear-gradient` e o
+`-webkit-text-fill-color`. Caso real: o informativo do Pedir com IA saiu navy e chegou cinza-azulado (#090d18 virou
+rgb(83,86,97)) e o botão verde virou verde-escuro com letra branca. **Imagem ele não repinta**, e carrega as do
+`app.gridco.com.br` sem pedir (provado numa sonda): o fundo escuro vai como `bgcolor` + `background-color` + a imagem lisa
+de `nexus/static/email/fundo-*.png` (página #090d18, cartão #161d30, topo #0f1526), e o que é texto escuro sobre o verde
+vira imagem (`botao-*.png`, em 2x). Texto claro, verde sobre escuro e contorno passam intactos. As imagens saem de
+`python ferramentas/imagens_email.py nexus/static/email` (Segoe UI negrito, a estrela do svg do `solic.html`, o fundo de
+onde o botão senta pintado nos cantos); botão novo entra ali.
+
 ## Como provar
 
 `tests/test_emails_nexus.py` (a regra sobre a mensagem, a fila, o registro sem e-mail, o recuo e as 24 h, o desligado,
