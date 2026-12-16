@@ -1,0 +1,32 @@
+{# A curva de aderência do DSS (14/12/2026; dss.grafico): 12 meses, a linha tracejada da meta, o mês sem DSS como
+   lacuna (a linha corta e o eixo diz "sem DSS"). As cores pelas classes do hseq.css. Embaixo, a mesma conta em tabela
+   (quem não enxerga o gráfico lê ali). #}
+<div class="dss-curva">
+  <label class="dss-comparar-rot"><input type="checkbox" class="dss-comparar"{% if comparar %} checked{% endif %}> Comparar equipes</label>
+  <svg class="hs-graf dss-graf" viewBox="0 0 {{ g.largura }} {{ g.altura }}" role="img" aria-label="Aderência ao DSS mês a mês, meta de {{ meta }}%">
+    {% for k in g.marcas %}<line class="hs-graf-grade" x1="{{ g.esq }}" x2="{{ g.dir }}" y1="{{ k.y }}" y2="{{ k.y }}"/>
+    <text class="hs-graf-eixo" x="{{ g.esq - 4 }}" y="{{ k.y + 3 }}" text-anchor="end">{{ k.v }}%</text>{% endfor %}
+    <line class="dss-meta" x1="{{ g.esq }}" x2="{{ g.dir }}" y1="{{ g.y_meta }}" y2="{{ g.y_meta }}"/>
+    <text class="dss-meta-txt" x="{{ g.dir }}" y="{{ g.y_meta - 4 }}" text-anchor="end">meta {{ meta }}% (a definir)</text>
+    {# o trecho de um ponto só (o mês com DSS entre duas lacunas) não desenha linha: vira um ponto da cor da série #}
+    {% for s in g.series %}{% for t in s.trechos %}{% if ' ' in t %}<polyline class="dss-serie dss-serie--{{ s.n }}" points="{{ t }}"><title>{{ s.grupo }}</title></polyline>{% else %}{% set xy = t.split(',') %}<circle class="dss-serie-ponto dss-leg--{{ s.n }}" cx="{{ xy[0] }}" cy="{{ xy[1] }}" r="2.5"><title>{{ s.grupo }}</title></circle>{% endif %}{% endfor %}{% endfor %}
+    {% for t in g.trechos %}<polyline class="dss-linha" points="{{ t }}"/>{% endfor %}
+    {% for p in g.pontos %}
+      <text class="hs-graf-eixo" x="{{ p.x }}" y="{{ g.altura - 10 }}" text-anchor="middle">{{ p.rotulo }}</text>
+      {% if p.y is none %}<text class="dss-lacuna" x="{{ p.x }}" y="{{ g.base - 16 }}" text-anchor="middle">sem DSS</text>
+      {% else %}<circle class="dss-ponto" cx="{{ p.x }}" cy="{{ p.y }}" r="3.5"><title>{{ rotulo_mes(p.mes, true) }}: {{ p.pct }}% ({{ p.presencas }} de {{ p.possiveis }})</title></circle>
+      <text class="hs-graf-total" x="{{ p.x }}" y="{{ p.y - 8 }}" text-anchor="middle">{{ p.pct }}%</text>{% endif %}
+    {% endfor %}
+  </svg>
+  {% if comparar %}
+  <ul class="dss-legenda">
+    <li><i class="dss-leg dss-leg--total"></i>Todos (com os filtros)</li>
+    {% for s in series %}<li><i class="dss-leg dss-leg--{{ loop.index0 }}"></i>{{ s.grupo }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <p class="mudo dss-base-nota">Base: cadastro de hoje, sem quem foi admitido depois do DSS (o cadastro não guarda a data de desligamento).</p>
+  <div class="cn-tab cn-tab--compacta"><table class="dss-meses">
+    <thead><tr><th>Mês</th><th>Aderência</th><th>Presenças</th><th>Possíveis</th><th>Semanas com DSS</th><th>DSS</th></tr></thead>
+    <tbody>{% for p in pontos|reverse %}<tr><td>{{ rotulo_mes(p.mes, true) }}</td><td>{% if p.pct is none %}<span class="mudo">sem DSS</span>{% else %}{{ p.pct }}%{% endif %}</td><td>{{ p.presencas }}</td><td>{{ p.possiveis }}</td><td>{{ p.sessoes }}</td><td>{{ p.dss }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>

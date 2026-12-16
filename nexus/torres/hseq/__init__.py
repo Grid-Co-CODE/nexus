@@ -10,6 +10,9 @@ A Segurança decide ali os não reconhecidos (aceitar ou pedir nova ronda) e a q
 usina, com as usinas dele, e os filtros são a região do Brasil, o cliente, o responsável UFV e a busca: saíram a região
 de campo e o gestor de contrato, e com eles o filtro que vinha do login.
 
+DSS (14/12/2026) conta a aderência ao Diálogo Semanal de Segurança pelo relatório de presença do Teams que a Segurança
+carrega (`nexus/hseq/dss.py`, o livro `nexus_hseq_dss`).
+
 Incidentes (24/11/2026) lê os relatos de segurança do App de Campo no servidor do App (`nexus/hseq/relatos_seguranca.py`),
 sem gravar nada no banco.
 
@@ -17,6 +20,7 @@ As outras telas ainda caem no placeholder da casca (view com a mesma rota vence 
 pasta antes de mexer.
 """
 import re
+import time as _time
 import unicodedata
 
 from datetime import datetime, timedelta
@@ -29,6 +33,7 @@ from ...campo import visao
 from ...hseq import colaboradores as COL
 from ...hseq import decisoes as DEC
 from ...hseq import documentacao as DOC
+from ...hseq import dss as DSSM
 from ...hseq import epi as EPI
 from ...hseq import extintores as EXT
 from ...hseq import extintores_historico as HIST
@@ -84,9 +89,12 @@ TORRE = Torre(
         Tela("apr-pt", "APR e PT",
              "Que PT está esperando o De acordo, e há quanto tempo? Onde estão a PT e a APR de cada tarefa?",
              "Livro de PT do App + os PDFs da PT e da APR no Fracttal"),
+        # o DSS pelo relatório de presença do Teams (14/12/2026, o pedido da Segurança com o mockup; nexus/hseq/dss.py),
+        # do setor Segurança; supervisão, coordenação e heads veem pela marca em Base → Acessos
         Tela("dss", "DSS",
-             "Todos os clusters fizeram o DSS?",
-             "Registros de DSS"),
+             "Todas as equipes fizeram o DSS da semana? Qual a aderência ao Diálogo Semanal de Segurança por equipe e "
+             "por pessoa?",
+             "Relatório de presença do Teams + cadastro do Nexus", do_setor=SID.SEGURANCA),
         # os relatos de segurança do App de Campo desde 24/11/2026 (o botão vermelho da v376; relatos_seguranca.py)
         Tela("incidentes", "Incidentes",
              "Que acidente, incidente ou condição insegura o campo relatou, e o que foi feito na hora?",
@@ -1086,6 +1094,225 @@ def colaboradores_planilha():
     return render_template(
         "hseq/colaboradores_planilha.html", torre=TORRE, tela=TORRE.tela("colaboradores"), res=res, gravar=gravar,
         gravados=gravados, mudariam=mudariam, erro=erro, nome_arquivo=(arq.filename if arq else ""))
+
+
+# ── DSS (14/12/2026): o Diálogo Semanal de Segurança pelo relatório de presença do Teams ──────────────────────────
+# O pedido da Segurança (o mockup de 14/12/2026): a aderência do mês, por equipe e por pessoa, os temas e quem
+# apresentou, a curva de 12 meses e o relatório. As contas em `nexus/hseq/dss.py`; o relatório em `relatorio_dss.py`.
+FILTROS_DSS = (("regiao", "Região"), ("equipe", "Equipe"), ("supervisor", "Supervisor"))
+PREVIA_DSS_S = 30 * 60          # a conferência vive 30 min na memória (o relatório do Teams não é guardado em disco)
+_PREVIAS_DSS: dict = {}
+
+
+def _dss_base():
+    """(leitura das pessoas, pessoas, est do livro, DSS decifrados, hoje, mês, filtros, base filtrada)."""
+    leitura = DSSM.pessoas()
+    lista = (leitura.dados or {}).get("pessoas") or []
+    est = DSSM.ler(current_app.config)
+    dss = DSSM.lista_dss(current_app.config, est, {p["pessoa_id"]: p["nome"] for p in lista})
+    hoje = visao._agora().date()
+    m = DSSM.mes_valido(request.args.get("mes"), DSSM.mes_de(hoje))
+    fl = {c: request.args.get(c, "").strip() for c, _ in FILTROS_DSS}
+    return leitura, lista, est, dss, hoje, m, fl, DSSM.filtrar(lista, fl)
+
+
+def _dss_args(m: str, fl: dict) -> dict:
+    return {k: v for k, v in dict(fl, mes=m).items() if v}
+
+
+def _dss_filtros_txt(m: str, fl: dict) -> list[str]:
+    return [f"{rot}: {fl[c]}" for c, rot in FILTROS_DSS if fl.get(c)]
+
+
+def _dss_meses(dss: list, hoje) -> list[str]:
+    """Os meses da lista do filtro, do mais novo ao mais velho: de hoje até o 1º DSS (no mínimo 12 meses)."""
+    primeiro = min([d["mes"] for d in dss] + [DSSM.meses_ate(DSSM.mes_de(hoje), DSSM.MESES_CURVA)[0]])
+    todos = DSSM.meses_ate(DSSM.mes_de(hoje), 120)
+    return [m for m in todos if m >= primeiro][::-1]
+
+
+@bp.route("/dss")
+def dss():
+    """DSS (14/12/2026): a aderência ao Diálogo Semanal de Segurança no mês, por equipe e por pessoa, os temas e quem
+    apresentou, com o carregamento do relatório do Teams (Conferir e Gravar) para quem é da Segurança. A curva de 12
+    meses vem só quando a seção abre (`dss_curva`)."""
+    leitura, lista, est, dss_, hoje, m, fl, base = _dss_base()
+    c = DSSM.mes(base, dss_, m, hoje)
+    args = _dss_args(m, fl)
+    return render_template(
+        "hseq/dss.html", torre=TORRE, tela=TORRE.tela("dss"), leitura=leitura, lido=_lido(leitura), c=c, m=m, fl=fl,
+        filtros=FILTROS_DSS, opcoes=DSSM.opcoes(lista), meses=_dss_meses(dss_, hoje), rotulo_mes=DSSM.rotulo_mes,
+        args=args, hoje=hoje, meta=DSSM.META_ADERENCIA, livro_erro=est["erro"], pode=_pode(),
+        sem_chave=(leitura.dados or {}).get("sem_chave"), ok=request.args.get("ok", ""),
+        erro=request.args.get("erro", ""), areas=DSSM.AREAS)
+
+
+@bp.route("/dss/curva")
+def dss_curva():
+    """O pedaço da curva de aderência dos 12 meses que terminam no mês escolhido, com os filtros da tela; com
+    `comparar=1`, uma linha por equipe (as de pior aderência, até 6)."""
+    _leitura, _lista, _est, dss_, _hoje, m, _fl, base = _dss_base()
+    pontos = DSSM.curva(base, dss_, m)
+    series = DSSM.curva_equipes(base, dss_, m) if request.args.get("comparar") == "1" else []
+    return render_template("hseq/_dss_curva.html", g=DSSM.grafico(pontos, series), pontos=pontos, series=series,
+                           comparar=bool(series), rotulo_mes=DSSM.rotulo_mes, meta=DSSM.META_ADERENCIA)
+
+
+def _dss_relatorio():
+    _leitura, lista, _est, dss_, hoje, m, fl, base = _dss_base()
+    c = DSSM.mes(base, dss_, m, hoje)
+    pontos = DSSM.curva(base, dss_, m)
+    return c, pontos, base, dss_, m, fl
+
+
+@bp.route("/dss/relatorio.pdf")
+def dss_relatorio_pdf():
+    from ...hseq import relatorio_dss as RD
+    c, pontos, _b, _d, m, fl = _dss_relatorio()
+    corpo = RD.gerar_pdf(c, pontos, filtros_tela=_dss_filtros_txt(m, fl),
+                         gerado_em=visao._agora().strftime("%d/%m/%Y %H:%M"), logo=str(current_app.static_folder) + "/grid-h-branco.png")
+    return Response(corpo, mimetype="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="dss-{m}.pdf"'})
+
+
+@bp.route("/dss/relatorio.xlsx")
+def dss_relatorio_xlsx():
+    from ...hseq import relatorio_dss as RD
+    c, pontos, base, dss_, m, fl = _dss_relatorio()
+    por_equipe = {}
+    for grupo in sorted({p["grupo"] for p in base}, key=lambda g: (g == DSSM.GRUPO_LIDERANCA, g.lower())):
+        gente = [p for p in base if p["grupo"] == grupo]
+        por_equipe[grupo] = [DSSM.aderencia(gente, dss_, p["mes"])["pct"] for p in pontos]
+    corpo = RD.gerar_xlsx(c, pontos, por_equipe, filtros_tela=_dss_filtros_txt(m, fl),
+                          gerado_em=visao._agora().strftime("%d/%m/%Y %H:%M"))
+    return Response(corpo, mimetype=PLA.MIME,
+                    headers={"Content-Disposition": f'attachment; filename="dss-{m}.xlsx"'})
+
+
+def _dss_previa_guardar(rel: dict) -> str:
+    import secrets
+    agora = _time.time()
+    for k in [k for k, v in _PREVIAS_DSS.items() if agora - v["em"] > PREVIA_DSS_S]:
+        _PREVIAS_DSS.pop(k, None)
+    token = secrets.token_urlsafe(18)
+    _PREVIAS_DSS[token] = {"em": agora, "rel": rel, "dono": str((session.get("usuario") or {}).get("email") or "")}
+    return token
+
+
+def _dss_previa(token: str) -> dict:
+    p = _PREVIAS_DSS.get(token or "")
+    dono = str((session.get("usuario") or {}).get("email") or "")
+    if not p or _time.time() - p["em"] > PREVIA_DSS_S or p["dono"] != dono:
+        raise DSSM.Recusada("A conferência venceu (30 minutos) ou é de outra pessoa: carregue o relatório de novo.")
+    return p["rel"]
+
+
+def _dss_conferencia(token: str, rel: dict, erro: str = "", ok: str = ""):
+    """A página da conferência: o que o relatório traz, quem casou e como, quem não casou (com a escolha da pessoa), os
+    robôs fora da conta e o que a gravação acrescentaria. Nada é gravado aqui."""
+    lista = (DSSM.pessoas().dados or {}).get("pessoas") or []
+    est = DSSM.ler(current_app.config, forcar=True)
+    cas = DSSM.casar(rel, lista, DSSM.apelidos(est), current_app.config.get("NEXUS_PESSOA_HMAC"))
+    g = DSSM.a_gravar(est["cru"], rel, cas)
+    nomes = {p["pessoa_id"]: p for p in lista}
+    for x in cas["casados"]:
+        x["pessoa"] = nomes.get(x["pessoa_id"]) or {}
+    sug = DSSM.apresentador_sugerido(cas)
+    sug_txt = (f"{nomes[sug['pessoa_id']]['nome']} · #{sug['pessoa_id']}" if sug.get("pessoa_id") in nomes
+               else sug.get("nome", ""))
+    sug_area = ("Liderança" if sug.get("pessoa_id") in nomes and nomes[sug["pessoa_id"]]["lideranca"] else "SSO")
+    return render_template(
+        "hseq/dss_carregar.html", torre=TORRE, tela=TORRE.tela("dss"), token=token, rel=rel, cas=cas, g=g,
+        novo=g["novo_dss"], pessoas=[p for p in lista if p["com_nome"] and not p["desligado"]], sug_txt=sug_txt,
+        sug_area=sug_area, areas=DSSM.AREAS, tema_max=DSSM.TEMA_MAX, erro=erro or est["erro"], ok=ok,
+        fora_base=sum(1 for x in cas["casados"] if (x.get("pessoa") or {}).get("desligado")))
+
+
+def _dss_pid(texto) -> int | None:
+    """"Nome · Equipe · #12" → 12 (a escolha da lista de pessoas)."""
+    m_ = re.search(r"#(\d+)\s*$", str(texto or ""))
+    return int(m_.group(1)) if m_ else None
+
+
+@bp.route("/dss/conferir", methods=["POST"])
+def dss_conferir():
+    """Lê o relatório do Teams na memória e mostra a conferência, sem gravar."""
+    from ..moldura import _de_outro_site
+    if _de_outro_site() or not _pode():
+        abort(403)
+    arq = request.files.get("arquivo")
+    try:
+        if not arq or not arq.filename:
+            raise DSSM.Recusada("Escolha o relatório de presença do Teams (.csv).")
+        rel = DSSM.ler_relatorio(arq.read())
+    except DSSM.Recusada as e:
+        return redirect(url_for(".dss", erro=str(e)), code=303)
+    return _dss_conferencia(_dss_previa_guardar(rel), rel)
+
+
+@bp.route("/dss/associar", methods=["POST"])
+def dss_associar():
+    """Grava as associações dos nomes do Teams que não casaram (o nome só como HMAC) e volta à conferência."""
+    from ..moldura import _de_outro_site
+    if _de_outro_site() or not _pode():
+        abort(403)
+    token = request.form.get("token", "")
+    try:
+        rel = _dss_previa(token)
+    except DSSM.Recusada as e:
+        return redirect(url_for(".dss", erro=str(e)), code=303)
+    nomes = request.form.getlist("nome")
+    escolhas = request.form.getlist("pessoa")
+    pares = [(n, _dss_pid(p)) for n, p in zip(nomes, escolhas) if _dss_pid(p)]
+    erro = ok = ""
+    try:
+        n = DSSM.associar(current_app.config, pares, usuario=session.get("usuario"), pode=_pode())
+        ok = f"{n} nome(s) do Teams associado(s)." if n else "Nenhuma associação nova."
+    except DSSM.Recusada as e:
+        erro = str(e)
+    except Exception as e:      # noqa: BLE001 — banco fora: a tela diz
+        import logging
+        logging.exception("DSS: a associação falhou")
+        erro = f"Não consegui gravar no banco ({type(e).__name__}). Nada foi gravado; tente de novo em instantes"
+    return _dss_conferencia(token, rel, erro=erro, ok=ok)
+
+
+@bp.route("/dss/gravar", methods=["POST"])
+def dss_gravar():
+    """Grava o DSS (se ainda não existe) e as presenças novas da conferência."""
+    from ..moldura import _de_outro_site
+    if _de_outro_site() or not _pode():
+        abort(403)
+    token = request.form.get("token", "")
+    try:
+        rel = _dss_previa(token)
+    except DSSM.Recusada as e:
+        return redirect(url_for(".dss", erro=str(e)), code=303)
+    f = request.form
+    lista = (DSSM.pessoas().dados or {}).get("pessoas") or []
+    try:
+        est = DSSM.ler(current_app.config, forcar=True)
+        cas = DSSM.casar(rel, lista, DSSM.apelidos(est), current_app.config.get("NEXUS_PESSOA_HMAC"))
+        apr = f.get("apresentador", "").strip()
+        apid = _dss_pid(apr)
+        if apid and apid not in {p["pessoa_id"] for p in lista}:
+            raise DSSM.Recusada("A pessoa escolhida como quem apresentou não está no cadastro.")
+        r = DSSM.gravar(current_app.config, rel, cas, tema=f.get("tema", ""), apresentador_pessoa_id=apid,
+                        apresentador_nome="" if apid else apr, area=f.get("area", ""),
+                        usuario=session.get("usuario"), pode=_pode())
+    except DSSM.Recusada as e:
+        return _dss_conferencia(token, rel, erro=str(e))
+    except Exception as e:      # noqa: BLE001 — banco fora: a tela diz
+        import logging
+        logging.exception("DSS: a gravação falhou")
+        return _dss_conferencia(token, rel, erro=f"Não consegui gravar no banco ({type(e).__name__}). Nada foi "
+                                                 "gravado; tente de novo em instantes")
+    _PREVIAS_DSS.pop(token, None)
+    dia = rel["inicio"].date()
+    texto = (f"DSS de {dia:%d/%m/%Y} gravado com {r['presencas']} presença(s)." if r["novo_dss"]
+             else f"{r['presencas']} presença(s) nova(s) no DSS de {dia:%d/%m/%Y}." if r["presencas"]
+             else f"O DSS de {dia:%d/%m/%Y} já estava gravado com essas presenças: nada mudou.")
+    return redirect(url_for(".dss", mes=DSSM.mes_de(dia), ok=texto), code=303)
 
 
 # ── Incidentes (24/11/2026): os relatos de segurança do App de Campo ────────────────────────────────────────────────
