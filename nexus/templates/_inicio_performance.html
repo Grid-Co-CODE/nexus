@@ -142,7 +142,7 @@
   <p class="ip-res">Régua: <b>{{ v.sus.frase }}</b>. Primeiro as {{ v.sus.sem_cos }} que o COS não explica.</p>
   {% if v.sus.linhas %}
   <div class="ip-cartao"><table class="ip-t"><thead><tr><th>Usina</th><th>Cliente</th><th>Por que é suspeito</th><th class="ip-d">PR</th><th class="ip-d">Meta de PR</th><th class="ip-d">{{ v.sus.coluna }}</th><th>O que já se sabe</th><th></th></tr></thead>
-    <tbody>{% for x in v.sus.linhas %}<tr><td class="ip-cli"><a href="{{ x.url|na_raiz }}">{{ x.u }}</a></td><td class="ip-c2">{{ x.c }}</td><td>{{ x.motivos }}</td><td class="ip-d">{{ vazio(x.pr) }}</td><td class="ip-d">{{ vazio(x.meta) }}</td><td class="ip-d">{{ vazio(x.rel) }}</td>
+    <tbody>{% for x in v.sus.linhas %}<tr><td class="ip-cli"><a href="{{ x.url|na_raiz }}">{{ x.u }}</a></td><td class="ip-c2">{{ x.c }}</td><td{% if x.causa %} title="{{ x.causa }}"{% endif %}>{{ x.motivos }}</td><td class="ip-d">{{ vazio(x.pr) }}{% if x.calc %} <span class="ip-apagado">calculado {{ x.calc }}</span>{% endif %}</td><td class="ip-d">{{ vazio(x.meta) }}</td><td class="ip-d">{{ vazio(x.rel) }}</td>
       <td class="ip-nw">{% if x.sabe %}{{ x.sabe }}{% elif x.pend %}<span class="ip-apagado">em cálculo</span>{% else %}<span class="ip-pede">nada registrado no COS</span>{% endif %}</td>
       <td class="ip-vai"><a class="ip-bt" href="{{ x.url|na_raiz }}">Investigar</a></td></tr>{% endfor %}</tbody></table>
     <p class="ip-cpe">As {{ v.sus.linhas|length }} primeiras de {{ v.sus.n }} usina{{ '' if v.sus.n == 1 else 's' }}.</p></div>

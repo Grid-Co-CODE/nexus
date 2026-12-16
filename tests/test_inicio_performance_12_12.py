@@ -298,6 +298,32 @@ def test_o_dado_suspeito_e_o_pr_sobre_a_meta_de_pr_escrito_pela_plataforma(app, 
     assert "a geração é comparada com o P50" not in html
 
 
+def test_o_pr_anomalo_diz_a_causa_no_quadrado_e_mostra_o_pr_calculado_nos_suspeitos(app, cliente):
+    """Levi, 15/12/2026: "Pode marcar esse traço e avisar por que o PR está anômalo [...] E isso tem que conversar com a
+    parte inicial também. Mas não é aceitável não aparecer geração, esconder valores". A plataforma tira o PR que não
+    vale (`pr` vazio) e manda a causa: o quadrado não diz "sem PR no mês", e o suspeito mostra o PR calculado."""
+    p = _plataforma()
+    p["resultado"]["clientes"][1]["usinas"].append(
+        {"u": "Aparecida 3", "sx": "neutro", "prx": None, "meta": 76.0, "pr": None, "razao": None, "exp": 0, "quedas": 0,
+         "pend": False, "anom": "POA negativa"})
+    p["suspeitos"]["barras"].append(["PR anômalo (POA ou potência)", 1])
+    p["suspeitos"]["linhas"].append(
+        {"u": "Aparecida 3", "c": "Cliente Y", "motivos": ["PR anômalo: POA negativa"], "pr": None, "meta": 76.0, "rel": None,
+         "at": 42.3, "quedas": 0, "exp": 0.0, "pend": False, "pr_calc": -5677.2, "causa": "poa_negativa",
+         "causa_txt": "a POA do mês soma −0,5 kWh/m² (prevista 107,8): o sensor de irradiação lê negativo"})
+    v = _vista(p)
+    q = next(q for q in v["res"]["clientes"][1]["quad"] if q["dica"].startswith("Aparecida 3"))
+    assert q["dica"] == "Aparecida 3 · Cliente Y|PR anômalo: POA negativa|fora do PR do cliente; a causa e o PR calculado na Análise"
+    x = v["sus"]["linhas"][-1]
+    assert (x["motivos"], x["pr"], x["calc"]) == ("PR anômalo: POA negativa", "", "−5.677,2%")
+    assert x["causa"].endswith("o sensor de irradiação lê negativo")
+    assert v["sus"]["linhas"][0]["calc"] == "" and v["sus"]["linhas"][0]["causa"] == ""      # a linha normal fica como era
+    _lido(app, p)
+    html = _entrar(cliente).get("/?setor=performance").get_data(as_text=True)
+    assert "calculado −5.677,2%" in html and 'title="a POA do mês soma −0,5 kWh/m²' in html
+    assert "PR anômalo (POA ou potência)" in html
+
+
 def test_a_plataforma_de_antes_da_correcao_segue_dizendo_a_regua_que_ela_contou():
     """Entre o Nexus novo e a plataforma nova no ar (ela só sobe fora do período solar), o resumo ainda vem com a
     geração sobre o P50 e sem os rótulos: o painel escreve a régua que a plataforma de fato aplicou."""

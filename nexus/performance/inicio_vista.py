@@ -108,9 +108,17 @@ def _comunicacao(c) -> dict:
                 linhas=[dict(x, ultima=ultima(x.get("ultima")), url=u_sala(x["usina"])) for x in c.get("linhas") or []])
 
 
+def _pct_calc(v) -> str:
+    """O PR calculado que não vale, com o milhar e o sinal de menos: -5677.2 → '−5.677,2%'."""
+    t = f"{abs(v):,.1f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return ("−" if v < 0 else "") + t + "%"
+
+
 def _dica_da_usina(q, cliente) -> str:
     """A dica do quadrado: 'usina|linha 2|linha 3' (o inicio-setor.js separa pelo '|')."""
     nome = str(q.get("u") or "").replace("|", "/")
+    if q.get("anom"):   # o PR que não vale (plataforma, 15/12/2026): a causa no lugar do "sem PR no mês"
+        return f"{nome} · {cliente}|PR anômalo: {q['anom']}|fora do PR do cliente; a causa e o PR calculado na Análise"
     if q.get("pend"):
         return f"{nome} · {cliente}|PR com expurgos em cálculo"
     if q.get("prx") is None or not q.get("meta"):
@@ -176,6 +184,9 @@ def _suspeitos(s, mes) -> dict:
         linhas.append({
             "u": x["u"], "c": x.get("c") or "", "url": u_analise(x["u"], mes), "motivos": " · ".join(x.get("motivos") or []),
             "pr": (virg(x["pr"]) + "%") if x.get("pr") is not None else "",
+            # o PR que não vale (plataforma, 15/12/2026): o traço, o número calculado ao lado e a causa inteira no título
+            "calc": _pct_calc(x["pr_calc"]) if x.get("pr") is None and x.get("pr_calc") is not None else "",
+            "causa": str(x.get("causa_txt") or ""),
             "meta": (virg(x["meta"]) + "%") if x.get("meta") else "",
             "rel": (virg(rel, 0) + "%") if rel is not None else "", "pend": bool(x.get("pend")),
             "sabe": (f"{x['quedas']} queda{pl(x['quedas'])} da rede · {virg(x.get('exp') or 0)} MWh" if x.get("quedas") else "")})

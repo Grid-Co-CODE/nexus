@@ -206,7 +206,7 @@ leva a ela.**
 | Strings sem corrente | plataforma, `strings` | Sala de controle (na usina, aba Strings) |
 | Usinas sem comunicação | plataforma, `comunicacao` (o tempo real) | Sala de controle |
 | PR com expurgos abaixo da meta, por cliente | plataforma, `resultado` | Análise das usinas (na usina e no mês) |
-| Dados suspeitos (PR acima de 90%, ou o PR acima de 110% ou abaixo de 65% da meta de PR) | plataforma, `suspeitos` | Validação de dados; "Investigar" abre a Análise da usina |
+| Dados suspeitos (PR acima de 90%, o PR acima de 110% ou abaixo de 65% da meta de PR, ou o PR anômalo) | plataforma, `suspeitos` | Validação de dados; "Investigar" abre a Análise da usina |
 | Furos de coleta | Nexus: a conta guardada dos furos + `coletas/furos_resumo.py` | Validação de dados › Furos de coleta |
 | Chamados de tracker há mais de 30 dias | plataforma, `chamados_trk` | Sala de controle |
 | Casos de ETM esperando o analista | Nexus: `etm/retrato.retrato()` | Validação de dados › ETMs |
@@ -222,6 +222,12 @@ leva a ela.**
   a regra: desenha os rótulos que chegam. Enquanto a plataforma no ar for a de antes da correção (ela só sobe fora do
   período solar), o resumo vem sem `barras` e o painel escreve a régua antiga, a que ela de fato aplicou; depois de a
   plataforma subir, esse ramo de `_suspeitos` pode sair.
+- **O PR que não vale (16/12/2026)**: a plataforma tira o PR anômalo (abaixo de 0 ou acima de 130%, ou com a POA acima de
+  1,5× a prevista) e manda a causa (`analise_usinas.pr_anomalia` lá). Levi, 15/12: "Pode marcar esse traço e avisar por
+  que o PR está anômalo [...] E isso tem que conversar com a parte inicial também. Mas não é aceitável não aparecer
+  geração, esconder valores". Aqui só se desenha: o quadrado do cliente diz "PR anômalo: <causa>" (`anom` do quadrado) no
+  lugar do "sem PR no mês", e a linha do suspeito mostra o traço com o PR calculado ao lado (`pr_calc`) e o texto da causa
+  no título (`causa_txt`). Prova: `tests/test_inicio_performance_12_12.py -k pr_anomalo`.
 - **A cópia (`inicio.copia`)**: em memória, 60 s (a plataforma guarda a resposta dela por 60 s); vencida, relê por trás,
   numa thread só, a plataforma e as três partes do Nexus. A leitura que falha não apaga a boa de antes: os números ficam
   com a hora deles e o motivo aparece. Nos testes nada é lido sozinho (nem rede, nem banco): o teste chama
