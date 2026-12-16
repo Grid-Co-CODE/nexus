@@ -33,6 +33,7 @@ Nos testes (TESTING), tudo segue síncrono e sem thread, como antes.
 import gzip
 import hashlib
 import hmac
+import http.client
 import json
 import re
 import threading
@@ -40,6 +41,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -67,6 +69,12 @@ _trava = threading.Lock()
 # na tela, sem aviso, seria mentir (o Andamento fora a esse ponto já aparece como erro na volta de trás).
 COPIA_MAX_S = 900
 _voando: dict[tuple[str, str], threading.Event] = {}      # a leitura no ar, por chave: quem chega espera ela
+_voando_desde: dict[tuple[str, str], float] = {}           # quando a leitura no ar começou (ver NO_AR_MAX_S)
+# A LEITURA QUE NÃO VOLTA (16/12/2026; o dono, com o Monitoramento parado em "o Andamento não respondeu (URLError)" e
+# "a última leitura boa, das 10:20" por mais de 20 min, com o Andamento respondendo em 0,1 s e lendo as outras telas): uma
+# leitura no ar que não terminou segurava a chave para sempre, e nenhuma leitura nova saía até o Nexus reiniciar. Toda
+# leitura daqui tem prazo de no máximo 25 s; a que passa de NO_AR_MAX_S está perdida, e a próxima tela pede de novo.
+NO_AR_MAX_S = 90
 _falha: dict[tuple[str, str], tuple[float, str]] = {}      # a última falha da leitura de trás, para a tela avisar
 _irmaos_em: dict[str, float] = {}                          # quando cada tipo chamou os outros clientes pela última vez
 IRMAOS_S = 20
@@ -194,6 +202,10 @@ def _pedir(f: Fonte, caminho: str, timeout: float = TIMEOUT_S):
         raise FonteErro(motivo, ex.code) from None
     except (urllib.error.URLError, TimeoutError, OSError) as ex:
         raise FonteErro(f"o Andamento não respondeu ({type(ex).__name__})") from None
+    except (http.client.HTTPException, EOFError, zlib.error) as ex:
+        # a resposta cortada no meio (16/12/2026): `IncompleteRead`, o gzip pela metade (`EOFError`, `zlib.error`). Não
+        # são OSError nem ValueError, e escapavam daqui sem virar FonteErro.
+        raise FonteErro(f"o Andamento não respondeu ({type(ex).__name__})") from None
     except ValueError:
         raise FonteErro("o Andamento respondeu algo que não é JSON") from None
 
@@ -214,13 +226,25 @@ def _por_tras(config) -> bool:
     return not config.get("TESTING")
 
 
+def _no_ar(chave: tuple) -> threading.Event | None:
+    """A leitura no ar desta chave, ou None. Chamar com `_trava`. A que passou de NO_AR_MAX_S está perdida: sai daqui
+    (quem a esperava é solto) e a próxima tela pede de novo."""
+    ev = _voando.get(chave)
+    if ev is not None and time.monotonic() - _voando_desde.get(chave, 0.0) > NO_AR_MAX_S:
+        _voando.pop(chave, None)
+        _voando_desde.pop(chave, None)
+        ev.set()
+        return None
+    return ev
+
+
 def _com_copia(config, chave: tuple, ttl: float, buscar, cliente: str = "") -> Leitura:
     """A leitura com a cópia na frente (ver a explicação do módulo). `buscar()` devolve os dados validados ou levanta
     FonteErro; ela roda sem o contexto do Flask (pode rodar numa thread)."""
     agora = time.monotonic()
     with _trava:
         em_cache = _cache.get(chave)
-        voando = _voando.get(chave)
+        voando = _no_ar(chave)
         falha = _falha.get(chave)
     if em_cache:
         idade = agora - em_cache[0]
@@ -239,10 +263,11 @@ def _com_copia(config, chave: tuple, ttl: float, buscar, cliente: str = "") -> L
 def _ler_agora(chave: tuple, buscar, cliente: str, em_cache) -> Leitura:
     """A leitura que a tela espera, com um pedido só por chave: quem chega com ela no ar espera a mesma resposta."""
     with _trava:
-        ev = _voando.get(chave)
+        ev = _no_ar(chave)
         dono = ev is None
         if dono:
             ev = _voando[chave] = threading.Event()
+            _voando_desde[chave] = time.monotonic()
     if not dono:
         ev.wait(max(TIMEOUT_S, TIMEOUT_OCORRENCIAS_S, TIMEOUT_CURVAS_S) + 5)
         with _trava:
@@ -262,7 +287,9 @@ def _ler_agora(chave: tuple, buscar, cliente: str, em_cache) -> Leitura:
         return Leitura(cliente, None, erro=str(ex))
     finally:
         with _trava:
-            _voando.pop(chave, None)
+            if _voando.get(chave) is ev:      # a perdida que volta tarde não solta a leitura nova da mesma chave
+                _voando.pop(chave, None)
+                _voando_desde.pop(chave, None)
         ev.set()
     with _trava:
         _cache[chave] = (time.monotonic(), dados, time.time())
@@ -669,7 +696,7 @@ def _ler_geracao(config, nome: str, caminho: str, validar, ttl: int, timeout: fl
     # ela; a troca seguinte do corpo (30 s) já a encontra. Nos testes (sem leitura por trás) é síncrona, como o resto.
     if not esperar and _por_tras(config):
         with _trava:
-            tem, voando = chave in _cache, chave in _voando
+            tem, voando = chave in _cache, _no_ar(chave) is not None
         if not tem:
             if not voando:
                 _ler_por_tras(chave, buscar)
@@ -714,6 +741,7 @@ TTL_DIA_PASSADO_S = 3600.0
 _AO_VIVO_MAX = 200                     # chaves guardadas (as curvas são uma por usina e dia): o resto sai pela idade
 _ao_vivo: dict = {}
 _ao_vivo_no_ar: dict = {}
+_ao_vivo_desde: dict = {}              # quando a leitura no ar começou (NO_AR_MAX_S, como as cópias)
 _ao_vivo_trava = threading.Lock()
 
 
@@ -728,24 +756,40 @@ def ler_ao_vivo(config, caminho: str, ttl: float) -> tuple[dict | None, str]:
         if c and time.monotonic() - c[0] < ttl:
             return c[1], c[2]
         no_ar = _ao_vivo_no_ar.get(chave)
+        if no_ar is not None and time.monotonic() - _ao_vivo_desde.get(chave, 0.0) > NO_AR_MAX_S:
+            _ao_vivo_no_ar.pop(chave, None)   # a leitura perdida (NO_AR_MAX_S): quem a esperava é solto, e esta pede de novo
+            _ao_vivo_desde.pop(chave, None)
+            no_ar.set()
+            no_ar = None
         dono = no_ar is None
         if dono:
             no_ar = _ao_vivo_no_ar[chave] = threading.Event()
+            _ao_vivo_desde[chave] = time.monotonic()
     if not dono:
         no_ar.wait(TIMEOUT_GERACAO_S + 1)
         with _ao_vivo_trava:
             c = _ao_vivo.get(chave)
         return (c[1], c[2]) if c else (None, "a leitura ao vivo não respondeu")
+    # O `finally` (16/12/2026): um erro que não fosse FonteErro saía daqui sem soltar a chave, e a leitura ao vivo
+    # daquele caminho nunca mais era pedida (a janela dos inversores parada até o Nexus reiniciar).
     try:
-        r = (_pedir(f, caminho, timeout=TIMEOUT_GERACAO_S), "")
-    except FonteErro as ex:
-        r = (None, str(ex))
-    with _ao_vivo_trava:
-        _ao_vivo[chave] = (time.monotonic(), *r)
-        if len(_ao_vivo) > _AO_VIVO_MAX:
-            for k in sorted(_ao_vivo, key=lambda k: _ao_vivo[k][0])[:len(_ao_vivo) - _AO_VIVO_MAX]:
-                _ao_vivo.pop(k, None)
-        _ao_vivo_no_ar.pop(chave).set()
+        try:
+            r = (_pedir(f, caminho, timeout=TIMEOUT_GERACAO_S), "")
+        except FonteErro as ex:
+            r = (None, str(ex))
+        except Exception as ex:               # noqa: BLE001 — qualquer outro erro vira a falha da leitura, nunca a trava
+            r = (None, f"o Andamento não respondeu ({type(ex).__name__})")
+        with _ao_vivo_trava:
+            _ao_vivo[chave] = (time.monotonic(), *r)
+            if len(_ao_vivo) > _AO_VIVO_MAX:
+                for k in sorted(_ao_vivo, key=lambda k: _ao_vivo[k][0])[:len(_ao_vivo) - _AO_VIVO_MAX]:
+                    _ao_vivo.pop(k, None)
+    finally:
+        with _ao_vivo_trava:
+            if _ao_vivo_no_ar.get(chave) is no_ar:
+                _ao_vivo_no_ar.pop(chave, None)
+                _ao_vivo_desde.pop(chave, None)
+        no_ar.set()
     return r
 
 
@@ -831,6 +875,8 @@ def limpar_cache() -> None:
     with _ao_vivo_trava:
         _ao_vivo.clear()
         _ao_vivo_gz.clear()
+        _ao_vivo_no_ar.clear()
+        _ao_vivo_desde.clear()
 
 
 # ----------------------------------------------------------------------------------------------------------------------
