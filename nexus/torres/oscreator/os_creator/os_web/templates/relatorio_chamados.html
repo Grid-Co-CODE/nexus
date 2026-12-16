@@ -6,7 +6,7 @@
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chamados em Garantia - {{ d.cliente }} - Grid Co.</title>
 <style>
-:root{--navy:#090d18;--navy2:#1b2338;--sec:#4a5468;--verde:#b5d334;--bg:#f3f5f8;--card:#fff;--line:#e0e4ea;--red:#c0392b;--amb:#e0a800;--grn:#2e8b3d;--blue:#2f6fde;--cinza:#b8bdc7;--sb:#7d8697;--hover:#f6f9ea}
+:root{--navy:#090d18;--navy2:#1b2338;--sec:#4a5468;--verde:#b5d334;--bg:#f3f5f8;--card:#fff;--line:#e0e4ea;--red:#c0392b;--amb:#e0a800;--grn:#2e8b3d;--blue:#2f6fde;--cinza:#b8bdc7;--sb:#5f6878;--hover:#f6f9ea}
 *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--navy);font-size:13px}
 header{background:var(--navy);color:#fff;padding:12px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:16px;border-bottom:4px solid var(--verde)}
 .logo{display:flex;align-items:center;padding-right:16px;border-right:1px solid var(--navy2)}.logo img{height:30px;width:auto;display:block}
@@ -38,7 +38,7 @@ table{border-collapse:collapse;width:100%;font-size:12px}
 th{background:var(--navy);color:#fff;padding:8px 10px;text-align:center;line-height:1.25;position:sticky;top:0;font-weight:normal;z-index:1;cursor:pointer;white-space:nowrap;user-select:none}
 th:hover{background:var(--navy2)}th .ar{color:var(--verde);margin-left:4px;font-size:10px}
 td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle;text-align:center}td.l{text-align:left}
-tr.ln{cursor:pointer}tr.ln:hover td{background:var(--hover)}tr.ln.ab td{background:var(--hover);border-bottom-color:transparent}
+tr.ln{cursor:pointer}tr.ln:focus-visible td,th:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}tr.ln:hover td{background:var(--hover)}tr.ln.ab td{background:var(--hover);border-bottom-color:transparent}
 td.tk{max-width:340px;color:var(--sec)}.os{font-weight:bold;white-space:nowrap}
 .os .se{display:inline-block;color:var(--sec);font-size:10px;margin-right:6px;transition:transform .15s}tr.ab .os .se{transform:rotate(90deg)}
 .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;white-space:normal;line-height:1.3;background:#eee;color:var(--sec)}
@@ -102,7 +102,7 @@ const fd=s=>s?s.split('-').reverse().join('/'):'-';
 const cmp=(a,b)=>String(a).localeCompare(String(b),'pt-BR',{numeric:true});
 const SCLS={'Aguardando retorno do Fabricante':'s1','Aguardando retorno do Supervisor':'s2','Aguardando retorno do Cliente':'s3','Testes em campo':'s4','Aguardando transportadora':'s5','Aguardando coleta do equipamento defeituoso':'s5','Aguardando retorno Pré - Operação':'s2','Aguardando Abertura de OS':'s2'};
 // com quem está: [valor, classe, cor, cor do texto, rótulo]
-const CC=[['Fabricante','cF','#2f6fde','#fff','Com o fabricante','com o fabricante'],['Grid','cG','#b5d334','#090d18','Com a Grid','com a Grid'],['Cliente','cC','#e0a800','#090d18','Com o cliente','com o cliente'],['Standby','cB','#7d8697','#fff','Em standby','em standby'],['Sem status','cS','#b8bdc7','#090d18','Sem status (novo)','sem status']];
+const CC=[['Fabricante','cF','#2f6fde','#fff','Com o fabricante','com o fabricante'],['Grid','cG','#b5d334','#090d18','Com a Grid','com a Grid'],['Cliente','cC','#e0a800','#090d18','Com o cliente','com o cliente'],['Standby','cB','#5f6878','#fff','Em standby','em standby'],['Sem status','cS','#b8bdc7','#090d18','Sem status (novo)','sem status']];
 const CCM=Object.fromEntries(CC.map(c=>[c[0],c]));
 const TODOS_CLI=!!DATA.todos;
 const CLI=TODOS_CLI?[['cliente','Cliente']]:[];
@@ -157,9 +157,9 @@ function render(){
   document.querySelectorAll('#cfb .ft div').forEach(d=>{if(d.scrollWidth>d.clientWidth)d.textContent=''})}
  // a tabela; o clique na linha abre o histórico embaixo dela
  const cols=COLS[tab];
- let h='<thead><tr>'+cols.map(c=>`<th data-k="${c[0]}" class="${c[2]||''}" title="Clique para ordenar">${c[1]}${sk==c[0]?`<span class="ar">${sd>0?'▲':'▼'}</span>`:''}</th>`).join('')+'</tr></thead><tbody>';
+ let h='<thead><tr>'+cols.map(c=>`<th tabindex="0" data-k="${c[0]}" class="${c[2]||''}" title="Clique para ordenar">${c[1]}${sk==c[0]?`<span class="ar">${sd>0?'▲':'▼'}</span>`:''}</th>`).join('')+'</tr></thead><tbody>';
  if(!rows.length)h+=`<tr><td colspan="${cols.length}" class="empty">Nenhum chamado com os filtros escolhidos.</td></tr>`;
- rows.forEach(x=>{const ab=ABERTA[tab].has(x.os);h+=`<tr class="ln${ab?' ab':''}" data-os="${esc(x.os)}" title="Clique para ver o histórico completo">`+cols.map(c=>{const v=x[c[0]];
+ rows.forEach(x=>{const ab=ABERTA[tab].has(x.os);h+=`<tr class="ln${ab?' ab':''}" tabindex="0" aria-expanded="${ab}" data-os="${esc(x.os)}" title="Clique para ver o histórico completo">`+cols.map(c=>{const v=x[c[0]];
   if(c[0]=='os')return `<td class="os"><span class="se">▶</span>${esc(v)}</td>`;
   if(c[0]=='st')return `<td class="st"><span class="tag ${tab=='con'?'ok':(SCLS[v]||'')}">${esc(v)}</span></td>`;
   if(c[0]=='com'){const cc=CCM[v]||CCM['Sem status'];return `<td class="st"><span class="tag ${cc[1]}">${esc(v=='Sem status'?cc[4]:v=='Standby'?'Standby':v)}</span></td>`}
@@ -220,5 +220,8 @@ $('cfb').onclick=e=>{const r=e.target.closest('.fr');if(!r)return;F[tab].f=F[tab
 $('kp').onclick=e=>{const k=e.target.closest('.clk');if(!k)return;F[tab].c=F[tab].c==k.dataset.c?'':k.dataset.c;render()};
 $('tb').onclick=e=>{const th=e.target.closest('th');if(th){const k=th.dataset.k;SORT[tab]=[k,SORT[tab][0]==k?-SORT[tab][1]:1];render();return}
  const tr=e.target.closest('tr.ln');if(!tr||String(getSelection()||''))return;const s=ABERTA[tab],os=tr.dataset.os;s.has(os)?s.delete(os):s.add(os);render()};
+// o teclado: Enter ou espaço na linha abre o histórico; no cabeçalho, ordena (o foco volta para onde estava)
+$('tb').onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;const el=e.target.closest('tr.ln,th');if(!el)return;e.preventDefault();
+ const sel=el.tagName==='TH'?'th[data-k="'+el.dataset.k+'"]':'tr.ln[data-os="'+el.dataset.os+'"]';el.click();const n=document.querySelector('#tb '+sel);if(n)n.focus()};
 render();
 </script></body></html>

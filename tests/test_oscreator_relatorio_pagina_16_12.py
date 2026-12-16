@@ -165,3 +165,19 @@ def test_o_dialogo_tem_todos_os_clientes(tela):
     dlg = html[html.index("data-dlg-relatorio"):html.index("data-exportar-relatorio")]
     assert 'value="%s"' % rc.VALOR_TODOS in dlg and "Todos os clientes" in dlg
     assert 'value="Cliente A"' in dlg and 'value="Cliente B"' in dlg and "PDF por cliente" not in dlg
+
+
+def test_a_linha_e_o_cabecalho_abrem_pelo_teclado_e_o_standby_tem_contraste():
+    """Revisão de design de 16/12/2026: a linha (o histórico) e o cabeçalho (a ordem) recebem foco e respondem ao Enter
+    e ao espaço; o cinza do standby leva texto branco com contraste de 4,5:1 ou mais."""
+    from pathlib import Path
+    t = (Path(rc.__file__).parent / "templates" / "relatorio_chamados.html").read_text(encoding="utf-8")
+    assert 'class="ln${ab?\' ab\':\'\'}" tabindex="0"' in t and '<th tabindex="0"' in t
+    assert "$('tb').onkeydown" in t
+    cinza = re.search(r"--sb:#([0-9a-f]{6})", t).group(1)
+
+    def lum(h):
+        c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        c = [x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4 for x in c]
+        return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]
+    assert 1.05 / (lum(cinza) + .05) >= 4.5
