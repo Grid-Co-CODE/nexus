@@ -1,0 +1,115 @@
+"""O relatório de Garantias vira a página da analista de chamados (16/12/2026, Levi: "gerar relatórios exatamente nesse
+estilo aí, tá? Com as mesmas funcionalidades [...] Dá para escolher qualquer cliente [...] Coloca o logo também").
+`os_web/relatorio_chamados.py` (os dados) e a rota `/os/chamados/acompanhamento/relatorio` (a página). Fracttal e banco
+de mentira; clientes, usinas, ativos e textos inventados (o repositório é público)."""
+import datetime as dt
+import io
+import json
+import re
+import sys
+import zipfile
+
+from nexus.torres.oscreator import ponte
+
+if ponte.RAIZ_CLONE not in sys.path:
+    sys.path.append(ponte.RAIZ_CLONE)
+
+from test_oscreator_garantias_28_10 import tela  # noqa: E402,F401 — a fixture é usada pelo nome
+
+from os_web import acomp_web as aw  # noqa: E402
+from os_web import relatorio_chamados as rc  # noqa: E402
+
+HOJE = dt.datetime(2026, 12, 16, 10, 0)
+
+
+def _l(i, folio, cliente="Cliente A", usina="Usina A1", status=1, marca="Huawei", note="", data_fim="",
+       data="2026-11-01T13:00:00"):
+    return {"id": i, "folio": str(folio), "cliente": cliente, "usina": usina, "ativo": "Inversor %d.1" % i,
+            "code": "TST-%d" % i, "tipo": "Inversor", "tipo_tarefa": "Administrativa", "note": note,
+            "status_id": status, "status": "", "descricao": "[Inversor] - Acompanhamento de chamado %s" % marca,
+            "data": data, "data_fim": data_fim, "atribuido_a": "Analista Teste", "id_atribuido": None,
+            "criado_por": "Pessoa Teste"}
+
+
+NOTA_RETRO = ("[CHAMADO] Acompanhamento — STI · Tracker\n"
+              "Sem OS de abertura · Ativo: TST-4\n"
+              "Data da ocorrência: 02/09/2026 · Abertura do chamado: 02/09/2026\n"
+              "Histórico:\n"
+              "05/09 - Ticket aberto no fabricante.\n"
+              "20/09 - Fabricante pediu fotos da placa.\n")
+
+
+def _obs(i, os_, quando, texto, tipo="obs", extra=None):
+    return {"id": i, "quando": quando, "os": str(os_), "tipo": tipo, "texto": texto, "quem": "", "email": "",
+            "ativo": "", "extra": extra or {}}
+
+
+OBS = [_obs("a", 9201, "2026-12-01T09:00:00-03:00", "Pedimos a declaração de transporte."),
+       _obs("b", 9201, "2026-12-15T16:30:00-03:00", "Declaração enviada.\nAguardando a coleta."),
+       _obs("s", 9201, "2026-12-15T16:31:00-03:00", "Status: x", tipo="status",
+            extra={"status": "Aguardando retorno do Fabricante"}),
+       _obs("c", 9202, "2026-12-10T08:00:00-03:00", "Texto apagado depois."),
+       _obs("d", 9202, "2026-12-10T08:05:00-03:00", "", tipo="exclusao", extra={"de": "c"}),
+       _obs("e", 9205, "2026-12-12T11:00:00-03:00", "Peça reposta e testada.")]
+
+
+def _cards():
+    linhas = [_l(1, 9201), _l(2, 9202, cliente="Cliente B", marca=""), _l(3, 9203, status=4),
+              _l(4, 9204, note=NOTA_RETRO, marca="STI"),
+              _l(5, 9205, status=3, data_fim="2026-12-12T14:00:00")]
+    status = {"9201": "Aguardando retorno do Fabricante"}
+    q = aw.montar_quadro(linhas, {1: "SR 1", 2: "", 4: "RMA 44", 5: "SR 5"},
+                         {o["os"]: o["quando"] for o in OBS if o["tipo"] == "obs"}, HOJE, {}, status=status)
+    return [c for k in ("chegou", "ticket", "fim") for c in q["colunas"][k]], {l["folio"]: l["note"] for l in linhas}
+
+
+def _dados(cliente="Cliente A"):
+    cards, notas = _cards()
+    return rc.dados(cards, cliente, HOJE, OBS, notas, "16/12/2026 09:40")
+
+
+def test_andamento_e_concluidos_do_cliente():
+    d = _dados()
+    assert (d["cliente"], d["todos"], d["lidoEm"], d["hoje"]) == ("Cliente A", False, "16/12/2026 09:40", "2026-12-16")
+    assert [x["os"] for x in d["abertos"]] == ["9201", "9204"]           # a cancelada 9203 fica fora
+    assert [x["os"] for x in d["concluidos"]] == ["9205"]
+    assert d["concluidos"][0]["fechado"] == "2026-12-12"
+
+
+def test_com_quem_esta_status_e_fornecedor():
+    d = _dados()
+    a = {x["os"]: x for x in d["abertos"]}
+    assert (a["9201"]["com"], a["9201"]["st"], a["9201"]["forn"]) == ("Fabricante", "Aguardando retorno do Fabricante",
+                                                                      "Huawei")
+    assert (a["9204"]["com"], a["9204"]["st"]) == ("Sem status", "Sem status (novo)")
+    assert (a["9201"]["ticket"], a["9201"]["usina"], a["9201"]["tipo"]) == ("SR 1", "Usina A1", "Inversor")
+    b = rc.dados(*_cards()[:1], "Cliente B", HOJE, OBS, _cards()[1], "")["abertos"][0]
+    assert b["forn"] == "Sem fornecedor"
+
+
+def test_a_ultima_atualizacao_e_o_historico_do_mais_novo_ao_mais_antigo():
+    a = {x["os"]: x for x in _dados()["abertos"]}
+    x = a["9201"]
+    assert (x["cd"], x["cm"]) == ("15/12/2026", "Declaração enviada.\nAguardando a coleta.")
+    assert [h["d"] for h in x["hist"]] == ["15/12/2026", "01/12/2026", "01/11/2026"]
+    assert x["hist"][-1]["t"] == "Abertura do chamado."          # a abertura no fim; o status automático fica fora
+
+
+def test_a_retroativa_traz_o_historico_da_nota():
+    x = {x["os"]: x for x in _dados()["abertos"]}["9204"]
+    assert [(h["d"], h["t"]) for h in x["hist"]] == [("20/09/2026", "Fabricante pediu fotos da placa."),
+                                                      ("05/09/2026", "Ticket aberto no fabricante."),
+                                                      ("02/09/2026", "Abertura do chamado.")]
+    assert (x["cd"], x["cm"]) == ("20/09/2026", "Fabricante pediu fotos da placa.")
+
+
+def test_a_observacao_excluida_nao_entra():
+    b = rc.dados(_cards()[0], "Cliente B", HOJE, OBS, _cards()[1], "")["abertos"][0]
+    assert (b["cd"], b["cm"]) == ("", "") and [h["t"] for h in b["hist"]] == ["Abertura do chamado."]
+
+
+def test_todos_os_clientes():
+    d = _dados(None)
+    assert d["todos"] is True and d["cliente"] == "Todos os clientes"
+    assert sorted(x["os"] for x in d["abertos"]) == ["9201", "9202", "9204"]
+    assert {x["cliente"] for x in d["abertos"]} == {"Cliente A", "Cliente B"}

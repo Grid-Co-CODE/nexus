@@ -454,6 +454,8 @@ def cartao(l: dict, ticket, ultima_obs: str, hoje: dt.datetime, finalizado: str 
          # sem data nenhuma de fim (concluída direto no Fracttal, sem execução), a idade vem da chegada — senão a OS
          # nunca sairia da coluna dos 90 dias
          "fim": fim.strftime("%d/%m") if fim else "", "dias_fim": dias(fim or chegou, hoje),
+         # a data inteira da finalização: o "Concluído em" do relatório (`relatorio_chamados.dados`, 16/12/2026)
+         "fim_iso": fim.strftime("%Y-%m-%d") if fim else "",
          "responsavel": " ".join(str(l.get("atribuido_a") or "").split()), "da_equipe": da_equipe(l),
          "parada": parada(col, max(comentarios) if comentarios else chegou, hoje, obs_lidas),
          "status_ch": STATUS_CONCLUIDO if str(l.get("status_id") or "") == "3" else status_atual(status, n), "criado_por": " ".join(str(l.get("criado_por") or "").split()),
