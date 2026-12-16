@@ -20,12 +20,12 @@ const js=html.split('<script>')[1].split('</script>')[0];
 const el=()=>({classList:{toggle(){}},style:{},addEventListener(){},innerHTML:'',textContent:'',value:'',dataset:{},hidden:true,focus(){}});
 const els={};global.document={getElementById:id=>els[id]||(els[id]=el()),querySelectorAll:()=>[],querySelector:()=>null,activeElement:null,createElement:el,body:{appendChild(){}}};
 global.getSelection=()=>'';global.window={print(){}};
-const f=new Function(js+';return {planilha,linhas,SORT}')();
+const f=new Function(js+';return {planilha,linhas,SORT,$}')();
 const cmd=JSON.parse(process.argv[3]);
 if(cmd.sort)f.SORT.and=cmd.sort;
 const rows=f.linhas();
 if(cmd.xlsx)fs.writeFileSync(cmd.xlsx,Buffer.from(f.planilha(rows)));
-console.log(JSON.stringify(rows.map(r=>r.os)));
+console.log(JSON.stringify(cmd.html?f.$(cmd.html).innerHTML:rows.map(r=>r.os)));
 """
 
 
@@ -66,3 +66,11 @@ def test_o_excel_abre_com_o_historico_longo_cortado_e_o_emoji_inteiro(tela, tmp_
     linha = {cab[i]: x.value for i, x in enumerate(ws[2])}
     assert linha["OS"] == 9101 and linha["Último comentário"] == "Peça trocada \U0001F44D ok"
     assert 30000 < len(linha["Histórico"]) <= 32767
+
+
+def test_o_total_do_fornecedor_vai_entre_parenteses_ao_lado_do_nome(tela, tmp_path):
+    """Levi, 16/12/2026: "Esse total aí no final das barras, eu colocaria ele entre parênteses ao lado do nome da marca
+    [...] teria mais espaço para as barras"."""
+    html = _node(_pagina(tela, tmp_path, []), {"html": "cfb"})
+    assert '<span class="fn">Huawei (1)</span>' in html and '<span class="fn">STI (1)</span>' in html
+    assert 'class="fv"' not in html

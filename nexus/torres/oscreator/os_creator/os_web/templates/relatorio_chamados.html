@@ -54,14 +54,13 @@ tr.hi td{background:var(--hover);text-align:left;padding:4px 16px 14px 34px}
 .hl li{margin:0 0 6px;padding-left:12px;white-space:pre-wrap}.hl li b{display:inline-block;min-width:84px;color:var(--navy)}
 .leg{display:flex;flex-wrap:wrap;gap:14px;font-size:11px;color:var(--sec);margin:4px 0 10px}.leg i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .fr{display:flex;align-items:center;gap:10px;padding:3px 6px;border-radius:6px;cursor:pointer}.fr:hover{background:var(--hover)}.fr.on{background:#eef5d2;outline:1px solid var(--verde)}
-.fr .fn{width:120px;font-weight:bold;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fr .ft{display:flex;height:20px;background:#f0f1f4;border-radius:4px;overflow:hidden;flex:none;min-width:4%;max-width:calc(100% - 170px)}
+.fr .fn{width:150px;font-weight:bold;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fr .ft{display:flex;height:20px;background:#f0f1f4;border-radius:4px;overflow:hidden;flex:none;min-width:4%;max-width:calc(100% - 160px)}
 .fr .ft div{height:100%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;white-space:nowrap;overflow:hidden}
-.fr .fv{width:34px;text-align:right;font-weight:bold;flex:none}
 .empty{padding:24px;text-align:center;color:var(--sec)}
 footer{font-size:11px;color:var(--sec)}footer li{margin:3px 0}
 .so-impressao{display:none}
-@media(max-width:700px){header{padding:12px}main,.tabs{padding-left:12px;padding-right:12px}.fr .fn{width:84px}.fr .ft{max-width:calc(100% - 134px)}td.cm{min-width:240px}}
+@media(max-width:700px){header{padding:12px}main,.tabs{padding-left:12px;padding-right:12px}.fr .fn{width:118px}.fr .ft{max-width:calc(100% - 128px)}td.cm{min-width:240px}}
 @media print{
  @page{size:A4 landscape;margin:10mm}
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -154,7 +153,7 @@ function render(){
   const ks=Object.keys(mf).sort((a,b)=>mf[b].t-mf[a].t||cmp(a,b)),mx=Math.max(1,...ks.map(k=>mf[k].t));
   const usadas=CC.filter(c=>bf.some(x=>x.com==c[0])||c[0]!='Standby');
   $('cfl').innerHTML=usadas.map(c=>`<span><i style="background:${c[2]}"></i>${c[4]}</span>`).join('');
-  $('cfb').innerHTML=ks.length?ks.map(k=>`<div class="fr${f.f==k?' on':''}" data-f="${esc(k)}" title="${esc(k)}: clique para filtrar"><span class="fn">${esc(k)}</span><span class="ft" style="width:${Math.max(4,mf[k].t/mx*100)}%">${CC.map(c=>mf[k][c[0]]?`<div title="${c[4]}: ${mf[k][c[0]]}" style="background:${c[2]};color:${c[3]};width:${mf[k][c[0]]/mf[k].t*100}%">${mf[k][c[0]]}</div>`:'').join('')}</span><span class="fv">${mf[k].t}</span></div>`).join(''):'<div class="empty">Nenhum chamado com os filtros escolhidos.</div>';
+  $('cfb').innerHTML=ks.length?ks.map(k=>`<div class="fr${f.f==k?' on':''}" data-f="${esc(k)}" title="${esc(k)}: clique para filtrar"><span class="fn">${esc(k)} (${mf[k].t})</span><span class="ft" style="width:${Math.max(4,mf[k].t/mx*100)}%">${CC.map(c=>mf[k][c[0]]?`<div title="${c[4]}: ${mf[k][c[0]]}" style="background:${c[2]};color:${c[3]};width:${mf[k][c[0]]/mf[k].t*100}%">${mf[k][c[0]]}</div>`:'').join('')}</span></div>`).join(''):'<div class="empty">Nenhum chamado com os filtros escolhidos.</div>';
   document.querySelectorAll('#cfb .ft div').forEach(d=>{if(d.scrollWidth>d.clientWidth)d.textContent=''})}
  // a tabela; o clique na linha abre o histórico embaixo dela
  const cols=COLS[tab];
