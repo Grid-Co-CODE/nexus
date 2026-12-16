@@ -62,6 +62,11 @@ TEXTO_DE_FORA = "Esta conta não é da Grid Co. O Nexus só aceita a conta Micro
 TEXTO_CONVIDADO = ("Conta de convidado no diretório da Grid Co. não entra no Nexus. Entre com a sua conta da Grid Co. "
                    "({dominios}).")
 TEXTO_NAO_CONFERE = "A Microsoft devolveu um login que não confere. Tente de novo; se continuar, avise a T.I."
+# a volta sem ida neste navegador (16/12/2026, "Tá dando esse erro para quem tenta logar"): o duplo clique no "Continuar
+# como", o recarregar quando a troca demora e o `/entrar?code=` do histórico caíam no TEXTO_SEM_PEDIDO. O auth refaz a
+# ida UMA vez, com o `state` marcado por este prefixo (o "." não sai do token_urlsafe): a volta perdida de uma ida
+# refeita mostra a tela, sem laço
+PREFIXO_REFEITA = "r."
 TEXTO_SEM_PEDIDO = ("O login da Microsoft não começou neste navegador, ou já foi usado. Clique em Entrar com a "
                     "Microsoft de novo.")
 TEXTO_PEDIDO_VENCIDO = "O login da Microsoft levou mais de 10 minutos. Clique em Entrar com a Microsoft de novo."
@@ -112,10 +117,11 @@ def _b64url(dado: bytes) -> str:
     return base64.urlsafe_b64encode(dado).decode().rstrip("=")
 
 
-def novo_pedido(destino: str) -> dict:
+def novo_pedido(destino: str, refeita: bool = False) -> dict:
     """Uma ida à Microsoft: o `state` (a volta é deste navegador), o `nonce` (o id_token é desta ida), o verificador
-    do PKCE (o código só vale com ele) e o `next`. Fica na sessão do Nexus (cookie assinado, HttpOnly) até a volta."""
-    return {"state": secrets.token_urlsafe(24), "nonce": secrets.token_urlsafe(24),
+    do PKCE (o código só vale com ele) e o `next`. Fica na sessão do Nexus (cookie assinado, HttpOnly) até a volta.
+    `refeita`: a ida que o Nexus refez sozinho por uma volta sem ida (`PREFIXO_REFEITA`)."""
+    return {"state": (PREFIXO_REFEITA if refeita else "") + secrets.token_urlsafe(24), "nonce": secrets.token_urlsafe(24),
             "verificador": secrets.token_urlsafe(64), "next": destino, "t": time.time()}
 
 
@@ -200,7 +206,7 @@ def concluir(cfg, args, pedido: dict | None) -> dict:
 
 def _pedir_token(url: str, dados: dict):
     """O POST ao endpoint de token (separado para os testes trocarem; o `requests` confere o certificado)."""
-    return requests.post(url, data=dados, timeout=15)
+    return requests.post(url, data=dados, timeout=(5, 15))
 
 
 def _trocar(cfg, codigo: str, verificador: str) -> dict:
@@ -210,7 +216,15 @@ def _trocar(cfg, codigo: str, verificador: str) -> dict:
              "grant_type": "authorization_code", "code": codigo, "redirect_uri": _limpo(cfg, "NEXUS_MS_VOLTA"),
              "code_verifier": verificador, "scope": ESCOPO}
     try:
-        r = _pedir_token(url, dados)
+        try:
+            r = _pedir_token(url, dados)
+        except requests.ConnectionError:
+            # a conexão não abriu ou caiu (o ConnectTimeout é um ConnectionError): o código, em regra, não chegou à
+            # Microsoft e segue valendo, então uma segunda tentativa é segura (em 16/12/2026 a troca passou de 15 s duas
+            # vezes seguidas no servidor e voltou sozinha; se ele tiver sido gasto, a Microsoft recusa e a tela diz).
+            # A que abriu e não respondeu (ReadTimeout, que não é ConnectionError) não repete: o código pode ter sido
+            # gasto lá
+            r = _pedir_token(url, dados)
     except requests.RequestException as e:
         raise SemResposta(TEXTO_SEM_RESPOSTA, f"token: {type(e).__name__}") from None
     try:

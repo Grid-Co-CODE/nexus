@@ -1548,8 +1548,13 @@ conferências moram em `nexus/auth/microsoft.py`; a ida, a volta e a sessão, no
   assinatura do id_token não é conferida porque ele vem direto do endpoint de token, por TLS, em troca do código, do
   segredo e do verificador PKCE (OpenID Connect Core, 3.1.3.7, item 6). Nada aceita id_token vindo do navegador.
 - **Cada ida vale uma volta:** `state`, `nonce` e o verificador PKCE ficam em `ms_pedidos` na sessão (até 3 idas, 10 min
-  cada), e a volta tira a dela, dê certo ou não. Uma volta sem a ida neste navegador (o código de outra pessoa num link)
-  nem vai à Microsoft.
+  cada), e a volta tira a dela, dê certo ou não. Uma volta sem a ida neste navegador nunca troca código (o código de
+  outra pessoa num link não tem efeito). Desde 16/12/2026 ("Tá dando esse erro para quem tenta logar": o duplo clique
+  no "Continuar como", o recarregar quando a troca demora, o `/entrar?code=` do histórico) ela não para na tela: quem já
+  está dentro vai ao Nexus, e quem não está ganha UMA ida nova sozinho (`state` com `microsoft.PREFIXO_REFEITA`, "r.",
+  com o "Continuar como" se o PC tem a marca); só a volta perdida dessa mostra "não começou neste navegador". A volta
+  com `error` sem ida fica na tela. A troca do código tenta de novo uma vez se a conexão nem abriu (5 s para abrir, 15 s
+  para responder; a que abriu e não respondeu não repete). Prova: `tests/test_auth_microsoft_volta_16_12.py`.
 - **A sessão:** `via` = "microsoft", `usuario` {email, nome, perfil ""} e `ms_ate` = login + 12 h (`MOTIVOS["expirou"]`).
   Passa pelo `_admin_em_dia` e pelo portão de setor, como a do Fracttal, e NÃO cai com o Fracttal: `via_fracttal()` é
   falso para ela, e o `_fim_do_fracttal`, a ponte, a aprovação de OS, a assinatura da PT e a conferência de 5 minutos só

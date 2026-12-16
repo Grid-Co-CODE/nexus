@@ -591,6 +591,19 @@ def _volta_da_microsoft():
     else:
         session.pop("ms_pedidos", None)
     destino = next_seguro(pedido.get("next") if isinstance(pedido, dict) else None)
+    if not isinstance(pedido, dict) and request.args.get("error") is None:
+        # a volta sem ida neste navegador (16/12/2026): o duplo clique no "Continuar como", o recarregar quando a troca
+        # demora, o `/entrar?code=` do histórico. Quem já está dentro segue para o Nexus; quem não está ganha UMA ida nova
+        # (a "r."), e só a volta perdida dela mostra o TEXTO_SEM_PEDIDO. Nenhum código é trocado aqui: o código colado
+        # num link por outra pessoa (login CSRF) continua sem efeito
+        if com_pessoa():
+            return redirect(na_raiz("/"))
+        if not state.startswith(microsoft.PREFIXO_REFEITA):
+            novo = microsoft.novo_pedido("/", refeita=True)
+            quem = lembrado()
+            if quem:
+                novo.update(continuar=quem["email"], lembrar=True)
+            return _levar_a_microsoft(cfg, novo)
     if (isinstance(pedido, dict) and pedido.get("continuar")
             and str(request.args.get("error") or "") in microsoft.SEM_SESSAO_NA_MICROSOFT
             and time.time() - float(pedido.get("t") or 0) <= microsoft.PEDIDO_S):

@@ -180,9 +180,10 @@ def test_a_volta_certa_abre_o_nexus_como_a_pessoa(ms, cliente, fake):
         assert "ms_pedidos" not in s and "fracttal_exp" not in s
     html = cliente.get("/").get_data(as_text=True)
     assert "Pessoa Teste" in html
-    # cada ida vale uma volta só: a mesma volta de novo não troca código nenhum
+    # cada ida vale uma volta só: a mesma volta de novo não troca código nenhum (com a pessoa dentro, vai ao Nexus:
+    # test_auth_microsoft_volta_16_12)
     r = cliente.get(f"/entrar?code=codigo-de-teste&state={pedido['state']}")
-    assert r.status_code == 403 and microsoft.TEXTO_SEM_PEDIDO in r.get_data(as_text=True) and len(fake.pedidos) == 1
+    assert r.status_code == 302 and urlsplit(r.headers["Location"]).path == "/" and len(fake.pedidos) == 1
 
 
 def test_administrador_pela_lista_e_a_lista_vale_a_cada_pedido(ms, cliente, fake):
@@ -233,15 +234,19 @@ def test_membro_com_acct_zero_e_id_do_aplicativo_em_maiuscula_no_env_entram(ms, 
 
 
 def test_volta_que_este_navegador_nao_pediu_nem_vai_a_microsoft(ms, cliente, fake):
-    # o código de outra pessoa colado num link (login CSRF): sem a ida neste navegador, nada é trocado
+    # o código de outra pessoa colado num link (login CSRF): sem a ida neste navegador, nada é trocado. Desde 16/12/2026
+    # a volta sem ida leva a uma ida nova da própria pessoa à Microsoft (test_auth_microsoft_volta_16_12); a tela de
+    # erro fica para a volta perdida da ida refeita
     r = cliente.get("/entrar?code=codigo-de-outra-pessoa&state=state-forjado")
-    assert r.status_code == 403 and microsoft.TEXTO_SEM_PEDIDO in r.get_data(as_text=True)
+    assert r.status_code == 302 and r.headers["Location"].startswith("https://login.microsoftonline.com/")
     assert fake.pedidos == [] and _fora_do_nexus(cliente)
-    assert cliente.get("/entrar?code=x").status_code == 403 and fake.pedidos == []
+    r = cliente.get("/entrar?code=codigo-de-outra-pessoa&state=r.state-forjado")
+    assert r.status_code == 403 and microsoft.TEXTO_SEM_PEDIDO in r.get_data(as_text=True)
+    assert cliente.get("/entrar?code=x").status_code == 302 and fake.pedidos == []
     # nem com uma ida da própria pessoa esperando: o `state` forjado não pega a ida dela, e ela segue valendo
     _r, _q, pedido = _ida(cliente)
     r = cliente.get("/entrar?code=codigo-de-outra-pessoa&state=state-forjado")
-    assert r.status_code == 403 and fake.pedidos == [] and _fora_do_nexus(cliente)
+    assert r.status_code == 302 and fake.pedidos == [] and _fora_do_nexus(cliente)
     assert _volta(cliente, fake, pedido).status_code == 302 and len(fake.pedidos) == 1
 
 
@@ -259,7 +264,8 @@ def test_duas_abas_nao_se_atropelam_e_so_as_tres_ultimas_idas_ficam(ms, cliente,
     idas = [_ida(cliente)[2] for _ in range(4)]
     with cliente.session_transaction() as s:
         assert set(s["ms_pedidos"]) == {p["state"] for p in idas[1:]}
-    assert _volta(cliente, fake, idas[0]).status_code == 403          # a mais antiga saiu
+    r = _volta(cliente, fake, idas[0])                                 # a mais antiga saiu: a ida é refeita
+    assert r.status_code == 302 and "login.microsoftonline.com" in r.headers["Location"] and fake.pedidos == []
     assert _volta(cliente, fake, idas[2]).status_code == 302          # a de outra aba, ainda guardada, entra
 
 
