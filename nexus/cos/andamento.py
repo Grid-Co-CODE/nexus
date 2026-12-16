@@ -649,7 +649,7 @@ def validar_curvas(d) -> dict:
     return d
 
 
-def _ler_geracao(config, nome: str, caminho: str, validar, ttl: int, timeout: float) -> Leitura:
+def _ler_geracao(config, nome: str, caminho: str, validar, ttl: int, timeout: float, esperar: bool = True) -> Leitura:
     f = fonte(config)
     if not f.ligada:
         return Leitura("", None, erro="a fonte do Andamento não está ligada neste servidor")
@@ -664,7 +664,17 @@ def _ler_geracao(config, nome: str, caminho: str, validar, ttl: int, timeout: fl
             if ex.codigo == 503:
                 raise FonteErro("a API da Ronda COS não respondeu ao Andamento", 503) from None
             raise
-    return _com_copia(config, (f.url, "|" + nome), ttl, buscar)
+    chave = (f.url, "|" + nome)
+    # sem esperar (16/12/2026, as curvas de ontem da faixa): sem cópia nenhuma, a leitura sai por trás e a tela segue sem
+    # ela; a troca seguinte do corpo (30 s) já a encontra. Nos testes (sem leitura por trás) é síncrona, como o resto.
+    if not esperar and _por_tras(config):
+        with _trava:
+            tem, voando = chave in _cache, chave in _voando
+        if not tem:
+            if not voando:
+                _ler_por_tras(chave, buscar)
+            return Leitura("", None)
+    return _com_copia(config, chave, ttl, buscar)
 
 
 def ler_geracao(config) -> Leitura:
@@ -672,10 +682,17 @@ def ler_geracao(config) -> Leitura:
     return _ler_geracao(config, "geracao", "/api/nexus/geracao", validar_geracao, TTL_GERACAO_S, TIMEOUT_GERACAO_S)
 
 
-def ler_curvas(config) -> Leitura:
+def ler_curvas(config, dia: str = "", esperar: bool = True) -> Leitura:
     """As curvas do dia de todas as usinas com logger e do SunOP, de PASSO_DAS_CURVAS_MIN em PASSO_DAS_CURVAS_MIN minutos (a
     média das janelas de 5 min gravadas). A Ronda COS grava a série do SunOP desde 13/11/2026; a planta ainda sem amostra
-    vem sem curva (`tem_curva` falso)."""
+    vem sem curva (`tem_curva` falso).
+
+    `dia` (AAAA-MM-DD, 16/12/2026) pede as de um dia que já passou: a faixa do Monitoramento compara hoje com ONTEM. O dia
+    que passou não muda mais, e a mesma leitura serve uma hora (`TTL_DIA_PASSADO_S`). `esperar=False` não segura a tela
+    na primeira leitura (ver `_ler_geracao`)."""
+    if dia:
+        return _ler_geracao(config, "curvas|" + dia, f"/api/nexus/geracao/curvas?dia={dia}&passo={PASSO_DAS_CURVAS_MIN}",
+                            validar_curvas, TTL_DIA_PASSADO_S, TIMEOUT_CURVAS_S, esperar=esperar)
     return _ler_geracao(config, "curvas", f"/api/nexus/geracao/curvas?passo={PASSO_DAS_CURVAS_MIN}", validar_curvas,
                         TTL_CURVAS_S, TIMEOUT_CURVAS_S)
 

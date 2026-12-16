@@ -17,7 +17,7 @@ import io
 import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import urlencode
 
 from flask import Response, abort, current_app, jsonify, make_response, redirect, render_template, request, session
@@ -29,6 +29,7 @@ from ...cos import andamento as AND
 from ...cos import desempenho as DE
 from ...cos import ficha as FI
 from ...cos import mesa as ME
+from ...cos import mapa as MAPA
 from ...cos import monitoramento as MO
 from ...cos import normalizacoes as NO
 from ...cos import ocorrencias as OC
@@ -916,13 +917,22 @@ def monitoramento():
     geracao = AND.ler_geracao(cfg) if fonte.ligada else AND.Leitura("", None)
     curvas = AND.ler_curvas(cfg) if fonte.ligada else AND.Leitura("", None)
     agora = AND.agora()
-    p = MO.painel(geracao, curvas, agora, grupo=grupo, busca=busca, fixa=tv, escolha=escolha)
+    # as curvas de ontem (16/12/2026), para a faixa comparar hoje com ontem: sem esperar na primeira leitura (a comparação
+    # entra na troca seguinte do corpo) e nunca no videowall, que não tem a faixa nova
+    ontem = (AND.ler_curvas(cfg, (agora - timedelta(days=1)).strftime("%Y-%m-%d"), esperar=False)
+             if fonte.ligada and not tv else None)
+    p = MO.painel(geracao, curvas, agora, grupo=grupo, busca=busca, fixa=tv, escolha=escolha, ontem=ontem)
+    # o mapa (16/12/2026, a etapa 2 do v4): a POSIÇÃO de cada usina no plano do mapa, do cadastro do Nexus (o número da
+    # coordenada nunca vai à página, nexus/cos/mapa.py); só na tela normal
+    posicoes, erro_mapa = MAPA.posicoes() if fonte.ligada and not tv else ({}, "")
     lido = _lido([x for x in (geracao,) if x.dados])
     ctx = dict(torre=TORRE, tela=TORRE.tela("monitoramento"), ligada=fonte.ligada, geracao=geracao, curvas=curvas, p=p,
                cliente=", ".join(escolha.clientes), escolha=escolha,
                # guardada neste navegador: a que veio do cookie, ou a aplicada agora que coube nele
                guardada=escolha.origem == "guardada" or (escolha.origem == "pedido" and guardar is not None),
                grupo=grupo, busca=busca, grupos=MO.GRUPOS, kw_txt=MO.kw_txt, largura=MO.LARGURA,
+               numero_e_unidade=MO.numero_e_unidade, variacao_txt=MO.variacao_txt,
+               posicao=lambda codigo: posicoes.get(MAPA.curto(codigo)), mapa_ligado=bool(posicoes), erro_mapa=erro_mapa,
                altura=MO.ALTURA, curva_de=MO.CURVA_DE_H, curva_ate=MO.CURVA_ATE_H, passo=AND.PASSO_DAS_CURVAS_MIN,
                lido=lido, url=_url_da_pagina, agora=agora, parede=MO.parede(p) if p else None,
                anormal=MO.anormal, escala=escala,

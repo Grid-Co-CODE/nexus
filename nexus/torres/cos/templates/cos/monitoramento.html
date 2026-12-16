@@ -5,10 +5,23 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='cos.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='cos/monitoramento.css') }}">
+{# o desenho do protótipo v4 (aprovado pelo dono em 16/12/2026): só nesta aba, nunca no menu, no topo ou em outra tela #}
+<link rel="stylesheet" href="{{ url_for('static', filename='cos/monitoramento-v4.css') }}">
 <noscript><meta http-equiv="refresh" content="60"></noscript>
 {# Monitoramento (09/11/2026, nexus/cos/monitoramento.py): a geração em kW ao vivo e a curva do dia de cada usina com logger
    (SCADA Grid) e do SunOP, pelo Andamento da Ronda COS. Só lê. O corpo se atualiza sozinho (static/cos/monitoramento.js). #}
-<div class="campo-nativa">
+<div class="campo-nativa cos-mon-v4">
+  {# a camada de cor atrás da aba e o aviso do topo (static/cos/monitoramento-v4.js): a cor muda com o caso, e o aviso diz
+     que usina parou, ficou sem comunicação ou voltou, entre duas trocas do corpo #}
+  <div id="mv-aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div id="mv-aviso" role="alert" aria-live="assertive">
+    <span class="mv-ic" aria-hidden="true">!</span>
+    <div class="mv-txt"><b></b><span class="mv-sub"></span><span class="mv-tempo"></span></div>
+    <button type="button" class="mv-ab">Abrir inversores</button>
+    <button type="button" class="mv-vm mv-ghost" hidden>Ver no mapa</button>
+    <button type="button" class="mv-ok mv-ghost">Ciente</button>
+    <i class="mv-prazo" aria-hidden="true"></i>
+  </div>
   <div class="cn-cab">
     <div><p class="gc-eyebrow">{{ torre.nome }}</p><div class="gc-titulo-explica"><h1 class="cn-titulo">{{ tela.nome }}</h1>
       {% call explica('Entenda esta tela') %}<p><b>De onde vem.</b> Da tela de monitoramento da Ronda COS, pelo Andamento: cada
@@ -38,12 +51,34 @@
       <p><b>Como funciona.</b> A tela se atualiza sozinha a cada 30 segundos, sem recarregar a página. Clique no nome da usina
       para abrir a ficha dela.</p>{% endcall %}</div>
       <p class="cn-pergunta">{{ tela.pergunta }}</p></div>
-    <div class="cn-frescor">{% if cos_api %}<div class="cn-seg cos-mon-vista" role="group" aria-label="Como ver as usinas" data-cos-vista-sel hidden>
+    <div class="cn-frescor">{% if mapa_ligado %}<div class="cn-seg mv-modo" role="group" aria-label="Grade ou mapa">
+      <button type="button" data-modo="grade" aria-pressed="true">Grade</button><button type="button" data-modo="mapa" aria-pressed="false">Mapa</button>
+    </div><br>{% endif %}{% if cos_api %}<div class="cn-seg cos-mon-vista" role="group" aria-label="Como ver as usinas" data-cos-vista-sel hidden>
       <button type="button" data-vista="curva" aria-pressed="true">Curva de hoje</button><button type="button" data-vista="barras" aria-pressed="false">Barras por inversor</button>
     </div><br>{% endif %}{# o videowall leva a escolha de clientes e usinas no endereço (ele não lê o que está guardado) #}<a class="gc-btn gc-btn--contorno cos-mon-tv" href="{{ url(tv='1', situacao=None, q=None, f=None, cliente=escolha.clientes or None, usina=escolha.usinas or None) }}">Abrir no videowall</a>
       <br>Andamento da Ronda COS<br><span id="cos-mon-lido">{% if lido %}lido às <b>{{ lido }}</b>{% endif %}</span></div>
   </div>
   <div id="cos-mon-corpo">{% include "cos/_monitoramento_corpo.html" %}</div>
+  {% if mapa_ligado %}{# o mapa (16/12/2026, a etapa 2 do v4): mora fora do corpo de 30 s; cada usina pela POSIÇÃO do cartão
+     (data-px/data-py, nexus/cos/mapa.py), o contorno do static, e a usina sem coordenada no cadastro fica só na grade #}
+  <div id="mv-mapa" aria-label="Mapa das usinas" data-contorno="{{ url_for('static', filename='cos/mapa-brasil.json') }}">
+    <canvas id="mv-mapa-cv"></canvas>
+    <div class="mv-ui mv-titulo"><b>Mapa das usinas</b><span>cada usina no seu lugar, na cor do cartão · todas ligadas ao COS</span>
+      <span id="mv-mapa-fora" class="mv-fora" hidden></span></div>
+    <div class="mv-ui mv-zoom"><button type="button" id="mv-zin" title="Aproximar">+</button><button type="button" id="mv-zout" title="Afastar">−</button><button type="button" id="mv-zcasa" title="Voltar ao Brasil inteiro">⌂</button></div>
+    <div class="mv-ui mv-legenda">
+      <div><i class="mv-cos">COS</i>Centro de Operações · Fortaleza</div>
+      <div><i class="mv-r"></i>Parada ou inversor desligado</div>
+      <div><i class="mv-a"></i>Sem comunicação ou sem leitura nova</div>
+      <div><i class="mv-g"></i>Gerando</div>
+      <div class="mv-sep"><i class="mv-t"></i>sem fluxo: parada &nbsp; <i class="mv-t mv-a"></i>sem leitura</div>
+      <div class="mv-sep"><i class="mv-lugar"></i>o lugar da planta, com as sub-usinas em volta</div>
+    </div>
+    <div class="mv-ui" id="mv-alertas"></div>
+    <div id="mv-dica-mapa"></div>
+    <div id="mv-mapa-nota" class="mv-ui mv-nota" role="status" hidden></div>
+  </div>
+  {% endif %}
   {# os filtros no padrão do Histórico de OS (12/11/2026, Levi: "Para todas as abas do COS que tiver filtro, eu quero esse
      padrão"): o static/filtros-os.js monta a barra, o painel com as listas digitáveis, o Aplicar e as etiquetas com as
      <select> deste formulário #}
@@ -52,5 +87,13 @@
 <div class="cos-dica" id="cos-dica" role="tooltip" hidden></div>
 <script src="{{ url_for('static', filename='cos/monitoramento.js') }}" defer></script>
 {% if cos_api %}{% include "cos/_inversores.html" %}{% endif %}
+{# o movimento do protótipo v4 (16/12/2026): GSAP e Lenis pelo jsDelivr, na versão fixa, como os ícones do Nexus vêm do
+   unpkg. Sem eles (a rede que não deixou chegar), a aba fica como o Nexus a desenha, sem movimento #}
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/Flip.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js" defer></script>
+<script src="{{ url_for('static', filename='cos/monitoramento-v4.js') }}" defer></script>
+{% if mapa_ligado %}<script src="{{ url_for('static', filename='cos/monitoramento-v4-mapa.js') }}" defer></script>{% endif %}
 {% include "cos/_fluido.html" %}
 {% endblock %}

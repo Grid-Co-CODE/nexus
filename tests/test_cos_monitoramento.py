@@ -157,7 +157,9 @@ def tela(ligada, logado, monkeypatch):
 def test_a_tela_e_o_corpo_que_se_atualiza(tela):
     r = tela.get("/t/cos/monitoramento")
     html = r.get_data(as_text=True)
-    assert r.status_code == 200 and "Usina Exemplo Um" in html and "812 kW" in html and "1,1 MW" in html
+    # o "Gerando agora" da faixa (16/12/2026, no desenho do v2) escreve a unidade menor, ao lado do número
+    assert r.status_code == 200 and "Usina Exemplo Um" in html and "812 kW" in html
+    assert '<span class="n">1,1</span><small class="u">MW</small>' in html
     assert 'class="cos-curva"' in html and 'data-kw="10|50||120"' in html and "máx. 120 kW às 05:45" in html
     assert "sem curva: a Ronda COS ainda não gravou esta usina" in html and "SunOP: 1 de 10 plantas sem leitura" in html
     # o nome leva à ficha da usina; o corpo se atualiza pelo static/cos/monitoramento.js

@@ -65,6 +65,9 @@
       if (d && typeof d.html === "string") {
         esconder();
         var campo = document.activeElement, emBusca = campo && campo.matches && campo.matches('form.cn-filtros input[name="q"]');
+        // o aviso antes e depois da troca (16/12/2026): o movimento da aba (static/cos/monitoramento-v4.js) guarda onde
+        // cada cartão estava e, depois, leva o que mudou de grupo ao lugar novo. Sem quem ouça, nada muda
+        avisar("cos-mon:antes-da-troca");
         if (!(emBusca && trocarEmVoltaDoFormulario(d.html))) {
           if (emBusca) { return; }                 // sem como trocar em volta do campo: espera a pessoa sair dele
           corpo.innerHTML = d.html;
@@ -75,8 +78,12 @@
           lido.textContent = "";
           if (d.lido) { lido.appendChild(document.createTextNode("lido às ")); var b = document.createElement("b"); b.textContent = d.lido; lido.appendChild(b); }
         }
+        avisar("cos-mon:depois-da-troca");
       }
     }).catch(function () { noAr = false; /* fica a última leitura: a próxima volta tenta de novo */ });
+  }
+  function avisar(nome) {
+    try { document.dispatchEvent(new CustomEvent(nome)); } catch (e) { /* quem ouve nunca para a troca */ }
   }
   setInterval(function () { atualizar(); }, INTERVALO_MS);
   // protótipo de 12/11/2026: a página aberta de uma cópia (o voltar do navegador, uma aba esquecida) com a leitura de mais

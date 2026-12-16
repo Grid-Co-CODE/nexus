@@ -298,8 +298,102 @@ def _linha(u: dict, c: Curva | None, agora: datetime) -> dict:
     }
 
 
+# ── a faixa de números (16/12/2026) ───────────────────────────────────────────────────────────────────────────────────
+# O dono, com a faixa do protótipo v2 na mão: "coloca essa tela no v4, é mais bonita que a atual" (e, aprovada: "vamos
+# seguir"). Quatro cartões: Gerando agora, Usinas gerando, Energia gerada hoje e Inversores gerando agora. Os dois novos
+# números do servidor saem das CURVAS que a tela já lê (a de hoje e, para comparar, a de ontem, `andamento.ler_curvas`
+# com o dia): cada ponto é a média de 15 min, então a energia é a soma de ponto × 15 min, sem regra de geração nova.
+# A comparação com ontem só conta a usina que tem as duas curvas, e até a última amostra de HOJE dela (a usina que calou
+# às 10h não compara a manhã dela com o dia inteiro de ontem). A potência "neste horário" é a da última amostra de cada
+# usina contra a de ontem no mesmo horário, só das que têm amostra nos últimos `RECENTE_MIN` (a que calou de manhã não
+# entra): medido na leitura de 15/12 às 15:35, 145 usinas terminavam às 15:15 e 10 já tinham o 15:30 começando, e
+# comparar só o horário mais novo de todas deixava 10 usinas falando pelas 173. Abaixo do limiar (o amanhecer, a noite)
+# a variação não diz nada, e a faixa não a mostra: "+300% vs. ontem" às 05h15 é ruído.
+LIMIAR_KW_PARA_COMPARAR = 50.0
+LIMIAR_KWH_PARA_COMPARAR = 1.0
+RECENTE_MIN = 30
+
+
+def _minuto(hhmm: str) -> int:
+    return int(hhmm[:2]) * 60 + int(hhmm[3:5])
+
+
+def series_por_hora(dados: dict) -> tuple[dict, int]:
+    """({id: {minuto do dia: kW}}, passo) das curvas de um dia; o ponto sem amostra fica fora."""
+    inicio, passo = AND.instante((dados or {}).get("inicio")), (dados or {}).get("passo_min") or 0
+    if not inicio or not passo:
+        return {}, 0
+    saida = {}
+    for x in (dados or {}).get("curvas") or []:
+        serie = {}
+        for i, v in enumerate(x.get("kw") or []):
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                t = inicio + timedelta(minutes=i * passo)
+                serie[t.hour * 60 + t.minute] = float(v)
+        if serie:
+            saida[str(x.get("id"))] = serie
+    return saida, passo
+
+
+def energia_kwh(serie: dict, passo: int, ate: int | None = None) -> float:
+    """Os kWh da série de médias de `passo` minutos (cada ponto vale `passo` minutos), até o minuto `ate` do dia."""
+    return sum(v for m, v in serie.items() if ate is None or m <= ate) * passo / 60
+
+
+def variacao(hoje: float, ontem: float, limiar: float) -> float | None:
+    """O quanto hoje está acima (positivo) ou abaixo de ontem, em %; None abaixo do limiar."""
+    return (hoje / ontem - 1) * 100 if ontem >= limiar else None
+
+
+def faixa(lista: list, curvas_hoje: dict, curvas_ontem: dict) -> dict:
+    """A energia de hoje das usinas da lista e a comparação com ontem (a potência no último horário com amostra e a energia
+    até ele). Usina sem curva de hoje fica fora da energia; sem a de ontem, fora da comparação."""
+    hoje, passo = series_por_hora(curvas_hoje)
+    ontem, passo_ontem = series_por_hora(curvas_ontem)
+    ids = [str(x["id"]) for x in lista]
+    agora_min = max((max(hoje[i]) for i in ids if i in hoje), default=None)       # o último horário com amostra
+    energia, eh, eo, ph, po, comparadas = 0.0, 0.0, 0.0, 0.0, 0.0, 0
+    for i in ids:
+        s = hoje.get(i)
+        if not s:
+            continue
+        energia += energia_kwh(s, passo)
+        o = ontem.get(i)
+        if not o or passo_ontem != passo:
+            continue
+        fim = max(s)
+        eh, eo, comparadas = eh + energia_kwh(s, passo, fim), eo + energia_kwh(o, passo, fim), comparadas + 1
+        if fim >= agora_min - RECENTE_MIN and fim in o:
+            ph, po = ph + s[fim], po + o[fim]
+    return {"energia_kwh": energia if any(i in hoje for i in ids) else None,
+            "kw_vs_ontem": variacao(ph, po, LIMIAR_KW_PARA_COMPARAR),
+            "energia_vs_ontem": variacao(eh, eo, LIMIAR_KWH_PARA_COMPARAR),
+            "comparadas": comparadas}
+
+
+def _milhar(txt: str) -> str:
+    return txt.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def numero_e_unidade(valor: float | None, unidade: str) -> tuple[str, str]:
+    """("1.613,9", "MWh") / ("812", "kW"): o número da faixa e a unidade, que a tela escreve menor. A partir de 1.000 sobe
+    para o M (uma casa); abaixo, sem casa. None é "—", nunca zero (a mesma regra do kW_txt)."""
+    if valor is None:
+        return "—", ""
+    if abs(valor) >= 1000:
+        return _milhar(f"{valor / 1000:,.1f}"), "M" + unidade[1:] if unidade.startswith("k") else unidade
+    return _milhar(f"{valor:,.0f}"), unidade
+
+
+def variacao_txt(pc: float | None) -> tuple[str, str]:
+    """("▲ 3,2%", "up") / ("▼ 2,7%", "dn"); ("", "") sem comparação."""
+    if pc is None:
+        return "", ""
+    return ("▲ " if pc >= 0 else "▼ ") + f"{abs(pc):.1f}".replace(".", ",") + "%", "up" if pc >= 0 else "dn"
+
+
 def painel(geracao, curvas, agora: datetime, cliente: str = "", grupo: str = "", busca: str = "",
-           fixa: bool = False, escolha: Escolha | None = None) -> Painel | None:
+           fixa: bool = False, escolha: Escolha | None = None, ontem=None) -> Painel | None:
     """A tela: as usinas (a parada e a sem comunicação primeiro, depois por cliente e nome), filtradas pela escolha de
     clientes e usinas, pela situação e pela busca. As contagens das opções de cliente contam ANTES dos filtros (um
     contador que encolhe ao filtrar não diz mais quanto existe); a faixa conta a lista filtrada.
@@ -356,6 +450,7 @@ def painel(geracao, curvas, agora: datetime, cliente: str = "", grupo: str = "",
             "parada": sum(1 for x in lista if x["grupo"] == "parada"),
             "sem_comunicacao": sum(1 for x in lista if x["grupo"] == "sem_comunicacao"),
             "velhas": sum(1 for x in lista if not x["fresca"]),
+            **faixa(lista, c, (ontem.dados if ontem else None) or {}),
         },
         contagem=contagem,
         clientes=sorted(contagem_cliente.items(), key=lambda kv: kv[0].lower()),
