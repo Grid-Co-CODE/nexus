@@ -1503,7 +1503,10 @@ def _resumo_tmp() -> dict | None:
 
 
 ABAS = (("agora", "Agora"), ("memoria", "Memória"), ("pedidos", "Pedidos e tarefas"), ("uso", "Uso do OS Creator"),
-        ("canto", "Canto central"))
+        ("canto", "Canto central"), ("pendencias", "Pendências do App"))
+# a aba que lê o banco ao abrir (15/12/2026): não vem com a página; o link dela recarrega com ?aba= (as outras abas não
+# pagam a leitura, e o Raio-X segue leve quando o Nexus está lento)
+ABAS_SOB_PEDIDO = ("pendencias",)
 
 
 def parecer(pedidos, threads: int, teto, maquina, travamentos, relatorios) -> dict:
@@ -1561,6 +1564,10 @@ def registrar_raio_x(bp) -> None:
         cpu, worker, web, nexus = _processador(), _worker_plataforma(), _web_plataforma(), _dentro_do_nexus(app)
         travamentos = P.cartao(app) if estado is not None else None
         aba = request.args.get("aba") if request.args.get("aba") in dict(ABAS) else "agora"
+        pendencias = None
+        if aba == "pendencias":
+            from ..campo import pendencias_app
+            pendencias = pendencias_app.ler()
         return render_template("raio_x.html", pedidos=pedidos, outras=outras, ligado=estado is not None, teto=teto,
                                threads=threads, cpu=cpu, quem=_memoria_por_programa(),
                                worker=worker, web=web, prazo_memoria=PRAZO_MEMORIA_S,
@@ -1568,6 +1575,7 @@ def registrar_raio_x(bp) -> None:
                                threads_atrasado=threads_atrasado,
                                threads_quando=lista.get("anterior_quando") if threads_atrasado else None,
                                travamentos=travamentos, abas=ABAS, aba=aba, subida=_fila_de_subida(),
+                               sob_pedido=ABAS_SOB_PEDIDO, pendencias=pendencias,
                                como_atualiza=_diagnostico_do_deploy(), banco=_pedidos_ao_banco(),
                                # nos testes a medida não dispara (a thread dela, andando pelo disco, entrava na conta do
                                # processador por thread dos outros testes)

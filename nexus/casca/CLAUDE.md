@@ -414,9 +414,15 @@ OS Creator, que roda DENTRO do processo do Nexus (a ponte, sem proxy).
     **Já passou** (azul, informativo) = o resto das 24 h, que NÃO muda o alto; o cartão leva a palavra antes do rótulo
     (prova: `tests/test_casca_presos_urgencia_03_12.py`), o OS Creator no teto de threads, a máquina trocando com o swap neste segundo e o relatório de
     memória que parou de anotar (`WORKER_VELHO_MIN`; o atrasado não conta: não se sabe). Régua nova aqui pede o OK do Levi;
-  - **as abas** (`raio_x.ABAS`, `?aba=`): Agora, Memória, Pedidos e tarefas, Uso do OS Creator e Canto central. A página
-    traz todas (a leitura é uma só) e mostra uma; o `static/raio-x.js` troca sem recarregar e põe a aba no endereço (o "Ler
-    de novo" fica nela). Aba desconhecida = Agora;
+  - **as abas** (`raio_x.ABAS`, `?aba=`): Agora, Memória, Pedidos e tarefas, Uso do OS Creator, Canto central e
+    Pendências do App. A página traz todas (a leitura é uma só) e mostra uma; o `static/raio-x.js` troca sem recarregar e
+    põe a aba no endereço (o "Ler de novo" fica nela). Aba desconhecida = Agora. A exceção é a de `ABAS_SOB_PEDIDO`, que lê
+    o banco: só vem quando é a aba do endereço, e o link dela recarrega a página (as outras não pagam a leitura);
+  - **Pendências do App** (15/12/2026, Levi: "monta, deixa lá no raio-x [...] Quando eu quiser ver, eu vejo lá"): o livro
+    `pendencias_app_campo · Pendencias` que o App publica (v404, em `CONHECIDAS`), lido por `nexus/campo/pendencias_app.py`:
+    só as abertas ("Resolvido em" vazio ou "None"), a mais antiga primeiro, a contagem por tipo e as resolvidas em 7 dias; o
+    técnico pelo código do cadastro do App. Só mostra: quem resolve é o App, e a linha fecha sozinha. Prova:
+    `tests/test_raio_x_pendencias_app_15_12.py`;
   - **Agora**: os anéis (SVG, `stroke-dasharray`) dos pedidos × threads, do processador do Nexus e do OS Creator × teto
     (crítico/alerta só nos dois sinais acima; o resto em neutro, a cor é do estado), a carga 1/5/15 min em barras contra os
     núcleos e a memória da máquina numa barra (`_maquina` → `usada_pct`). As frases de antes ficam embaixo de cada número

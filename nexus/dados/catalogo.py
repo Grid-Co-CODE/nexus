@@ -2779,6 +2779,10 @@ CONHECIDAS = (
               "a foto das atribuições do App de Campo (usina × pessoa em HMAC × papel), publicada pelo App para o PCM "
               "comparar na tela Técnicos por usina antes de o App passar a ler o nexus_pcm_atribuicoes (17/10/2026); "
               "sai quando a troca estiver feita"),
+    Conhecida("pendencias_app_campo", ("Pendencias",), "apoio",
+              "o que está travado no App de Campo e ninguém vê (v404, 15/12/2026): fila parada, execução de outra pessoa, "
+              "registro esperando a APR do dia e almoxarifado sem par, 60 dias com as resolvidas, de hora em hora; o "
+              "Raio-X (aba Pendências do App) lê e mostra as abertas; não vira fato"),
     Conhecida("zz_teste_claude_apagar", ("*",), "teste",
               "livro de teste da API, criado para provar a gravação; nunca é dado (a API não apaga livro)"),
 )

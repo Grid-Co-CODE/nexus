@@ -33,7 +33,7 @@
 
 <nav class="gc-subabas rx-abas" aria-label="Partes do Raio-X">
   {% for id, nome in abas %}
-  <a href="?aba={{ id }}{% if id == 'uso' %}#uso-os-creator{% endif %}" data-rx-aba="{{ id }}"{% if id == aba %} aria-current="page"{% endif %}>{{ nome }}{% if id == 'pedidos' %} <span class="rx-conta gc-num">{{ pedidos|length }}</span>{% endif %}</a>
+  <a href="?aba={{ id }}{% if id == 'uso' %}#uso-os-creator{% endif %}" data-rx-aba="{{ id }}"{% if id in sob_pedido %} data-rx-recarrega{% endif %}{% if id == aba %} aria-current="page"{% endif %}>{{ nome }}{% if id == 'pedidos' %} <span class="rx-conta gc-num">{{ pedidos|length }}</span>{% endif %}</a>
   {% endfor %}
 </nav>
 
@@ -397,6 +397,40 @@
   {% else %}<p class="cad-pe">{{ p.motivo }}</p>{% endif %}
 </article>
 {% endmacro %}
+{# As pendências do App de Campo (15/12/2026, Levi: "monta, deixa lá no raio-x"): o livro pendencias_app_campo que o App
+   publica (v404), só as abertas, a mais antiga primeiro. Lido só quando esta aba abre (nexus/campo/pendencias_app.py). #}
+{% from "_explica.html" import explica, termo %}
+<div class="rx-painel" data-rx-painel="pendencias"{% if aba != 'pendencias' %} hidden{% endif %}>
+<section class="cad-secao rx-pend">
+  <div class="rx-pend-topo">
+    <h2>Pendências do App de Campo</h2>
+    {% call explica('O que é', pe='Vem do livro pendencias_app_campo, que o App publica de hora em hora (últimos 60 dias). Quem resolve é o App: a linha fecha sozinha quando a causa some.', termos=True) %}
+      {% for rotulo, frase in [("Fila parada", "o técnico registrou algo há mais de 24 h e o servidor recusou; o detalhe diz por quê"), ("Execução de outra pessoa", "um fechamento travado porque outra pessoa tem a execução da tarefa aberta"), ("Esperando a APR do dia", "um registro parado esperando a APR do dia"), ("Almoxarifado sem par", "a usina pediu o inventário e não achou almoxarifado, mas há um local parecido no Fracttal")] %}{{ termo(rotulo) }}<dd>{{ frase }}</dd>{% endfor %}
+    {% endcall %}
+  </div>
+  {% if pendencias is none %}<p class="cad-pe">Abra esta aba para ler as pendências.</p>
+  {% elif pendencias.erro %}<p class="cad-pe rx-tom--alerta">{{ pendencias.erro }}</p>
+  {% else %}
+  <div class="rx-pend-kpis">
+    <p class="rx-pend-kpi"><span class="rx-grande gc-num">{{ pendencias.abertas|length }}</span> abertas</p>
+    {% for rotulo, n in pendencias.por_tipo %}<p class="rx-pend-kpi"><span class="gc-num">{{ n }}</span> {{ rotulo }}</p>{% endfor %}
+    <p class="rx-pend-kpi rx-pend-kpi--fraco"><span class="gc-num">{{ pendencias.resolvidas_7d }}</span> resolvidas em 7 dias</p>
+  </div>
+  {% if pendencias.abertas %}
+  <div class="cad-rolagem cad-rolagem--secao"><table class="cad-tabela rx-pend-tabela">
+    <thead><tr><th>Pendência</th><th>Desde</th><th>Usina</th><th>OS e tarefa</th><th>Técnico</th></tr></thead>
+    <tbody>{% for i in pendencias.abertas %}
+      <tr><td><b class="rx-pend-tipo">{{ i.tipo }}</b>{% if i.detalhe %}<span class="rx-pend-det">{{ i.detalhe }}</span>{% endif %}</td>
+        <td class="gc-num" title="Última vez: {{ i.ultima.strftime('%d/%m %H:%M') if i.ultima else '—' }}">{{ i.desde.strftime('%d/%m') if i.desde else '—' }}{% if i.dias is not none %} <span class="rx-pend-dias">{{ i.dias }} d</span>{% endif %}</td>
+        <td>{{ i.usina or '—' }}</td>
+        <td>{% if i.os %}<span class="gc-num">{{ i.os }}</span>{% endif %}{% if i.tarefa %}<span class="rx-pend-det" title="{{ i.codigo }}">{{ i.tarefa }}</span>{% elif not i.os %}—{% endif %}</td>
+        <td>{{ i.pessoa }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="cad-pe">Nenhuma pendência aberta no App.</p>{% endif %}
+  {% endif %}
+</section>
+</div>
 <div class="rx-painel" data-rx-painel="canto"{% if aba != 'canto' %} hidden{% endif %}>
 <section class="rx-pecas" id="canto-central">
   {{ peca(canto.ativos, "Ativos centrais") }}

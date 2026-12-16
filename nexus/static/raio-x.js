@@ -32,6 +32,7 @@
   abas.forEach(function (a) {
     a.addEventListener("click", function (ev) {
       if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button) return;     // abrir em outra aba segue o link
+      if (a.hasAttribute("data-rx-recarrega")) return;    // a aba que lê o banco ao abrir (as pendências do App): recarrega
       ev.preventDefault();
       abrir(a.getAttribute("data-rx-aba"));
     });

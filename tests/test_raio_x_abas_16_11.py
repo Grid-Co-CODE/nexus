@@ -50,7 +50,7 @@ def test_parecer_com_os_sinais_de_cada_tom():
 
 def test_as_abas_pelo_endereco(logado, sem_espera):
     h = logado.get("/t/base/raio-x").get_data(as_text=True)
-    assert [a for a in re.findall(r'data-rx-aba="([a-z]+)"', h)] == ["agora", "memoria", "pedidos", "uso", "canto"]
+    assert [a for a in re.findall(r'data-rx-aba="([a-z]+)"', h)] == ["agora", "memoria", "pedidos", "uso", "canto", "pendencias"]
     abertos = re.findall(r'data-rx-painel="([a-z]+)"(?! hidden)', h)
     assert abertos == ["agora"] and 'data-rx-aba="agora" aria-current="page"' in h
     assert "rx-parecer rx-parecer--" in h and "raio-x.js" in h and "data-rx-cheia" in h and "data-rx-sozinho" in h

@@ -757,6 +757,19 @@ details.csv-extra>.cad-sub{padding:0 14px 12px}
 .rx-detalhe>summary{cursor:pointer;padding:6px 0;font-size:12.5px;font-weight:600;color:var(--verde-texto)}
 .rx-detalhe>.cad-rolagem{margin:4px -16px 0}
 .rx-peca .rx-peca-r{width:30%;font-weight:600;color:var(--tinta-2);vertical-align:top}
+/* as pendências do App (15/12/2026): os números do alto e a tabela das abertas */
+.rx-pend-topo{display:flex;align-items:center;gap:8px}
+.rx-pend-kpis{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;margin:4px 0 12px}
+.rx-pend-kpi{margin:0;font-size:13px;color:var(--tinta-2)}
+.rx-pend-kpi .gc-num{font-weight:700;color:var(--tinta)}
+.rx-pend-kpi--fraco,.rx-pend-kpi--fraco .gc-num{color:var(--mudo);font-weight:400}
+.rx-pend-tabela td{font-size:12.5px}
+.rx-pend-tabela td:nth-child(2){white-space:nowrap}
+.rx-pend-tabela td:nth-child(1){min-width:240px}
+.rx-pend-tabela td:nth-child(3),.rx-pend-tabela td:nth-child(4){min-width:150px}
+.rx-pend-tipo{display:block;font-weight:600;color:var(--tinta)}
+.rx-pend-det{display:block;margin-top:2px;color:var(--mudo)}
+.rx-pend-dias{color:var(--mudo);font-size:11.5px}
 /* a TV: o Raio-X em tela cheia, sem o menu, com os números maiores */
 .rx:fullscreen{overflow:auto;padding:28px 40px;background:var(--fundo)}
 .rx:fullscreen .rx-tile-anel{width:200px;height:200px}
