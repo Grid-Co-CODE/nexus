@@ -12,6 +12,7 @@ header{background:var(--navy);color:#fff;padding:12px 24px;display:flex;flex-wra
 .logo{display:flex;align-items:center;padding-right:16px;border-right:1px solid var(--navy2)}.logo img{height:30px;width:auto;display:block}
 .logo b{font-size:17px;letter-spacing:.5px}
 header h1{font-size:18px;margin:0;flex:1;min-width:220px}header small{color:#b8bfcc;display:block;font-weight:normal;font-size:11px;margin-top:3px}
+.interno{display:inline-block;vertical-align:3px;margin-left:8px;padding:2px 8px;border-radius:10px;background:var(--amb);color:var(--navy);font-size:11px;font-weight:bold}
 .acoes{display:flex;gap:8px;flex-wrap:wrap}
 .acoes button{font:inherit;font-weight:bold;border:1px solid var(--verde);background:transparent;color:#fff;padding:7px 14px;border-radius:16px;cursor:pointer}
 .acoes button:hover{background:var(--verde);color:var(--navy)}
@@ -74,7 +75,7 @@ footer{font-size:11px;color:var(--sec)}footer li{margin:3px 0}
 }
 </style></head><body>
 <header><div class="logo">{% if logo %}<img src="data:image/png;base64,{{ logo }}" alt="Grid Co.">{% else %}<b>GRID CO.</b>{% endif %}</div>
-<h1>Chamados em Garantia - {{ d.cliente }}<small id="hs"></small></h1>
+<h1>Chamados em Garantia - {{ d.cliente }}{% if d.todos %} <span class="interno" title="Esta página traz os chamados de todos os clientes: não a envie a um cliente.">Uso interno</span>{% endif %}<small id="hs"></small></h1>
 <div class="acoes"><button id="xp" title="Abre a impressão do navegador: escolha Salvar como PDF. Sai o que está filtrado, com o histórico das linhas abertas.">Exportar PDF</button><button id="xx" title="Baixa uma planilha .xlsx com as linhas filtradas, na ordem da tabela, e o histórico completo de cada chamado.">Exportar Excel</button></div></header>
 <div class="tabs"><button id="t_and" class="on">Em andamento<span id="n_and"></span></button><button id="t_con">Concluídos<span id="n_con"></span></button></div>
 <main>
@@ -115,7 +116,7 @@ const F={and:VAZIO(),con:VAZIO()};
 const SORT={and:['os',1],con:['fechado',-1]};
 const ABERTA={and:new Set(),con:new Set()};
 let tab='and';
-const norm=s=>String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+const norm=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const CONHECIDOS=new Set();DATA.abertos.concat(DATA.concluidos).forEach(x=>{[x.cliente,x.usina,x.tipo,x.st,x.forn].forEach(v=>CONHECIDOS.add(norm(v)))});
 const mt=(v,q)=>{const a=norm(v),b=norm(q);return a==b||(a.includes(b)&&!CONHECIDOS.has(b))};
 const busca=x=>norm([x.os,x.ticket,x.ativo,x.usina,x.cliente,x.cm,x.osc,x.insp].join(' '));
@@ -123,8 +124,8 @@ function pass(x,f,skip){return (skip=='k'||!f.k||mt(x.cliente,f.k))&&(skip=='u'|
 function opts(id,key,fk){const f=F[tab],base=SET[tab].filter(x=>pass(x,f,fk));const m={};base.forEach(x=>{if(x[key])m[x[key]]=1});
  $('dl_'+id).innerHTML=Object.keys(m).sort(cmp).map(k=>'<option value="'+esc(k)+'">').join('');
  if(document.activeElement!==$(id))$(id).value=f[fk]}
-function linhas(){const f=F[tab],rows=SET[tab].filter(x=>pass(x,f));const [sk,sd]=SORT[tab];
- rows.sort((a,b)=>{const va=a[sk]==null?'':a[sk],vb=b[sk]==null?'':b[sk];const c=typeof va=='number'&&typeof vb=='number'?va-vb:cmp(va,vb);return (c||cmp(a.os,b.os))*sd});return rows}
+function linhas(){const f=F[tab],rows=SET[tab].filter(x=>pass(x,f));const [sk,sd]=SORT[tab],ch=sk=='cd'?'cdi':sk;   // a data dd/mm não ordena: a ISO sim
+ rows.sort((a,b)=>{const va=a[ch]==null?'':a[ch],vb=b[ch]==null?'':b[ch];const c=typeof va=='number'&&typeof vb=='number'?va-vb:cmp(va,vb);return (c||cmp(a.os,b.os))*sd});return rows}
 function addDias(n){const d=new Date(DATA.hoje+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
 function historico(x,n){const cad=[x.osc?'OS de campo '+esc(x.osc):'',x.insp?'OS de inspeção '+esc(x.insp):''].filter(Boolean).join(' · ');
  const cab=[x.tipo?'<b>'+esc(x.tipo)+'</b>':'',cad,x.dias!=null&&tab=='and'?'aberto há '+x.dias+(x.dias==1?' dia':' dias'):''].filter(Boolean).join(' · ');
@@ -189,7 +190,9 @@ function zipar(arqs){const enc=new TextEncoder(),partes=[],central=[];let pos=0;
  const tam=central.reduce((s,p)=>s+p.length,0),fim=new DataView(new ArrayBuffer(22));
  fim.setUint32(0,0x06054b50,true);fim.setUint16(8,arqs.length,true);fim.setUint16(10,arqs.length,true);fim.setUint32(12,tam,true);fim.setUint32(16,pos,true);
  const tudo=[...partes,...central,new Uint8Array(fim.buffer)],out=new Uint8Array(tudo.reduce((s,p)=>s+p.length,0));let o=0;tudo.forEach(p=>{out.set(p,o);o+=p.length});return out}
-const xe=s=>String(s==null?'':s).replace(/[^\x09\x0A\x0D\x20-퟿-�]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MAXCEL=32700;   // o Excel aceita até 32.767 caracteres numa célula; acima disso pede reparo ao abrir
+const corta=s=>s.length>MAXCEL?s.slice(0,MAXCEL).replace(/[\uD800-\uDBFF]$/,'')+' […]':s;
+const xe=s=>corta(String(s==null?'':s).replace(/[^\x09\x0A\x0D\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu,'')).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));
 const letra=i=>{let s='';i++;while(i){const r=(i-1)%26;s=String.fromCharCode(65+r)+s;i=Math.floor((i-1)/26)}return s};
 function planilha(rows){
  const cab=['OS',...(TODOS_CLI?['Cliente']:[]),'Usina','Equipamento','Tipo','Fornecedor','Ticket / ocorrência','Status',...(tab=='and'?['Com quem está','Dias em aberto']:['Concluído em']),'OS de campo','OS de inspeção','Última atualização','Último comentário','Histórico'];

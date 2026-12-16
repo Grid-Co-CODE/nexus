@@ -181,3 +181,54 @@ def test_a_linha_e_o_cabecalho_abrem_pelo_teclado_e_o_standby_tem_contraste():
         c = [x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4 for x in c]
         return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]
     assert 1.05 / (lum(cinza) + .05) >= 4.5
+
+
+# ── a revisão final de 16/12/2026 ───────────────────────────────────────────────────────────────────────────────
+def _retro(obs_extra):
+    cards, notas = _cards()
+    return {x["os"]: x for x in rc.dados(cards, "Cliente A", HOJE, OBS + obs_extra, notas, "")["abertos"]}["9204"]
+
+
+def test_a_linha_da_nota_excluida_sai_e_a_editada_vem_com_o_texto_novo():
+    k_ex = aw.chave_do_historico({"data": "05/09/2026", "texto": "Ticket aberto no fabricante."})
+    k_ed = aw.chave_do_historico({"data": "20/09/2026", "texto": "Fabricante pediu fotos da placa."})
+    x = _retro([_obs("x1", 9204, "2026-12-01T10:00:00-03:00", "", tipo="exclusao", extra={"de": k_ex}),
+                _obs("x2", 9204, "2026-12-01T10:01:00-03:00", "Fabricante pediu fotos da placa e do lacre.",
+                     tipo="edicao", extra={"de": k_ed})])
+    assert [(h["d"], h["t"]) for h in x["hist"]] == [("20/09/2026", "Fabricante pediu fotos da placa e do lacre."),
+                                                      ("02/09/2026", "Abertura do chamado.")]
+
+
+def test_a_observacao_e_a_nota_se_juntam_pela_data():
+    """A observação escrita na tela entra na ordem das datas com o histórico da nota: a última atualização é a mais nova
+    das duas, não a observação só por ser observação."""
+    x = _retro([_obs("m1", 9204, "2026-09-10T09:00:00-03:00", "Observação do meio.")])
+    assert [h["d"] for h in x["hist"]] == ["20/09/2026", "10/09/2026", "05/09/2026", "02/09/2026"]
+    assert (x["cd"], x["cdi"]) == ("20/09/2026", "2026-09-20")
+    x = _retro([_obs("m2", 9204, "2026-12-12T09:00:00-03:00", "Abertura do chamado.")])   # o texto não engana
+    assert (x["cd"], x["cm"], x["cdi"]) == ("12/12/2026", "Abertura do chamado.", "2026-12-12")
+
+
+def test_a_ultima_atualizacao_leva_a_data_iso_para_ordenar():
+    a = {x["os"]: x for x in _dados()["abertos"]}
+    assert (a["9201"]["cdi"], a["9204"]["cdi"]) == ("2026-12-15", "2026-09-20")
+    assert {x["os"]: x["cdi"] for x in rc.dados(_cards()[0], "Cliente B", HOJE, OBS, _cards()[1], "")["abertos"]} == \
+        {"9202": ""}
+
+
+def test_sem_o_banco_das_observacoes_o_relatorio_nao_sai_pela_metade(tela, monkeypatch):
+    import chamados_obs_store as obs_store
+
+    def fora(forcar=False):
+        raise RuntimeError("Read timed out")
+    c, _, _ = tela
+    monkeypatch.setattr(obs_store, "listar", fora)
+    r = c.post("/os/chamados/acompanhamento/relatorio", json={"clientes": ["Cliente A"]})
+    assert r.status_code == 503 and "observações" in r.get_json()["erro"]
+
+
+def test_a_pagina_de_todos_os_clientes_diz_que_e_de_uso_interno(tela):
+    c, _, _ = tela
+    todos = c.post("/os/chamados/acompanhamento/relatorio", json={"clientes": [rc.VALOR_TODOS]}).data.decode("utf-8")
+    um = c.post("/os/chamados/acompanhamento/relatorio", json={"clientes": ["Cliente A"]}).data.decode("utf-8")
+    assert "Uso interno" in todos and "Uso interno" not in um

@@ -634,13 +634,17 @@ def _cartoes_do_quadro(q: dict) -> list:
     return [c for chave in ("chegou", "ticket", "fim") for c in q["colunas"][chave]]
 
 
-def _observacoes() -> list:
-    """Todas as observações do banco, com as edições e as exclusões (o relatório tira delas o histórico); sem o banco, o
-    relatório sai só com a abertura de cada chamado."""
+def _observacoes():
+    """Todas as observações do banco, com as edições e as exclusões (o relatório tira delas o histórico); None quando o
+    banco não respondeu."""
     try:
         return obs_store.listar()
-    except Exception:                                   # noqa: BLE001 — sem o banco, o relatório sai sem o histórico
-        return []
+    except Exception:                                   # noqa: BLE001 — quem chama recusa o relatório
+        return None
+
+
+SEM_OBSERVACOES = ("Não consegui ler as observações no banco da Gridco agora: sem elas o relatório sairia sem o status "
+                   "e sem as atualizações de cada chamado. Tente de novo em instantes.")
 
 
 @bp.route("/chamados/acompanhamento/relatorio", methods=["POST"])
@@ -658,10 +662,17 @@ def relatorio():
         return _erro("Marque ao menos um cliente.")
     if rc.VALOR_TODOS in clientes:
         clientes = [None]
+    # o relatório vai ao cliente: pela metade não sai (16/12/2026, a revisão: sem o banco das observações todo chamado
+    # viraria "Sem status (novo)" e "Sem comentário registrado", e sem o Fracttal a página sairia vazia)
     m = _montar(False)
     cards = _cartoes_do_quadro(m["q"])
+    if m["erro"] and not cards:
+        return _erro("Não consegui ler o quadro no Fracttal agora (%s). Tente de novo em instantes." % m["erro"], 503)
+    obs = None if m["erro_obs"] else _observacoes()
+    if obs is None:
+        return _erro(SEM_OBSERVACOES, 503)
     notas = {str(l.get("folio") or ""): l.get("note") or "" for l in m["d"].get("linhas") or []}
-    hoje, obs, logo = aw.agora_brt(), _observacoes(), rc.logo_base64()
+    hoje, logo = aw.agora_brt(), rc.logo_base64()
     arquivos = []
     for cli in clientes:
         d = rc.dados(cards, cli, hoje, obs, notas, m["d"].get("quando") or "")

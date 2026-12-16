@@ -37,23 +37,26 @@ def _dia(iso) -> str:
 
 def historico(c: dict, obs_da_os: list, nota: str, ajustes: dict) -> list:
     """O histórico do chamado no relatório, do mais novo ao mais antigo: as observações escritas na tela (as que a equipe
-    escreve pensando no cliente; o status, o ticket e o local, automáticos, não), o histórico da nota da OS retroativa
-    (sem a linha excluída, com o texto da edição) e a abertura no fim. [{"d": "dd/mm/aaaa", "t": texto}]."""
-    out = [{"d": _dia(x["quando"]), "t": str(x.get("texto") or "").strip()}
-           for x in sorted(obs_da_os, key=lambda x: str(x.get("quando") or ""), reverse=True)
-           if x.get("tipo") == "obs" and str(x.get("texto") or "").strip()]
+    escreve pensando no cliente; o status, o ticket e o local, automáticos, não) e o histórico da nota da OS retroativa
+    (sem a linha excluída, com o texto da edição), juntos pela data; a linha da nota sem data depois delas; a abertura no
+    fim. [{"d": "dd/mm/aaaa", "t": texto}]."""
+    itens = []                                  # (datetime ou None, {"d", "t"})
+    for x in obs_da_os:
+        texto = str(x.get("texto") or "").strip()
+        if x.get("tipo") == "obs" and texto:
+            d = aw.brt_iso(x.get("quando"))
+            itens.append((d, {"d": d.strftime("%d/%m/%Y") if d else "", "t": texto}))
     if c.get("retroativa"):
-        hist = aw.ler_nota(nota)["historico"]
-        com_data = sorted((h for h in hist if aw._data_br(h.get("data"))), key=lambda h: aw._data_br(h["data"]),
-                          reverse=True)
-        for h in com_data + [h for h in hist if not aw._data_br(h.get("data"))]:
+        for h in aw.ler_nota(nota)["historico"]:
             aj = ajustes.get(aw.chave_do_historico(h)) or {}
             if aj.get("tipo") == "exclusao":
                 continue
-            out.append({"d": str(h.get("data") or "")[:10],
-                        "t": (aj.get("texto") if aj.get("tipo") == "edicao" else "") or h["texto"]})
-    out.append({"d": str(c.get("chegou") or "")[:10], "t": ABERTURA})
-    return out
+            itens.append((aw._data_br(h.get("data")), {"d": str(h.get("data") or "")[:10],
+                          "t": (aj.get("texto") if aj.get("tipo") == "edicao" else "") or h["texto"]}))
+    # a observação tem hora e a linha da nota não: no mesmo dia, a observação vem antes (é a mais nova)
+    com_data = sorted((i for i in itens if i[0]), key=lambda i: i[0], reverse=True)
+    return [i[1] for i in com_data] + [i[1] for i in itens if not i[0]] + \
+        [{"d": str(c.get("chegou") or "")[:10], "t": ABERTURA}]
 
 
 def dados(cards, cliente, hoje: dt.datetime, obs: list, notas: dict, lido_em: str) -> dict:
@@ -71,7 +74,8 @@ def dados(cards, cliente, hoje: dt.datetime, obs: list, notas: dict, lido_em: st
             continue
         hist = historico(c, vig.get(c["folio"], []), (notas or {}).get(c["folio"], ""),
                          obs_store.ajustes_do_historico(obs or [], c["folio"]) if c.get("retroativa") else {})
-        ult = hist[0] if hist and hist[0]["t"] != ABERTURA else {"d": "", "t": ""}
+        ult = hist[0] if len(hist) > 1 else {"d": "", "t": ""}       # o último é sempre a abertura
+        dia = aw._data_br(ult["d"])
         fim = c.get("col") == "fim"
         x = {"os": c["folio"], "cliente": c.get("cliente") or "", "usina": c.get("usina") or "",
              "ativo": c.get("ativo_nome") or c.get("code") or "", "tipo": c.get("tipo") or "",
@@ -79,6 +83,7 @@ def dados(cards, cliente, hoje: dt.datetime, obs: list, notas: dict, lido_em: st
              "st": CONCLUIDO if fim else (c.get("status_ch") or SEM_STATUS),
              "com": c.get("geral") if c.get("geral") in COM_QUEM else "Sem status",
              "dias": c.get("dias"), "cd": ult["d"], "cm": ult["t"], "hist": hist,
+             "cdi": dia.strftime("%Y-%m-%d") if dia else "",            # a ordem pela última atualização
              # a cadeia do chamado (13/11/2026, pedido da área de chamados): no histórico aberto e no Excel da página
              "osc": str(c.get("os_campo") or "").strip(), "insp": str(c.get("inspecao") or "").strip()}
         if fim:
