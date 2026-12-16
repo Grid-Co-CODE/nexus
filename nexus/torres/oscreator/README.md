@@ -3706,6 +3706,24 @@ a cota, o Fracttal recusa e fica lento para todos, e a gravação da OS espera.
 - **Como provar:** `tests/test_oscreator_fila_das_fotos_15_12.py`; no ar, o Raio-X (aba Uso) do dia seguinte: o pico do
   Nexus abaixo de 200 por minuto, e as linhas `companies.s3_object_get` das rotas das fotos no `fato_fracttal_hora`.
 
+## O zoom da foto aberta (16/12/2026)
+
+Levi: "quando abrir foto em anexo, tanto em subtarefas quanto dentro da própria OS, eu quero que seja possível dar zoom ...
+dá um clique zoom, dá outro clique e já tira o zoom". As fotos das subtarefas (a galeria) e as da aba Anexos da OS abrem no
+mesmo visor do card (`os_acoes.js`, `abrirVisor`), e com ele em toda tela que mostra o card: o Histórico, a página da OS da
+Engenharia, o Raio X, o card por cima das telas do Nexus.
+- **O padrão dos visores de foto:** o cursor de lupa; um clique (um toque, no celular) aproxima 2,5× no ponto clicado e
+  outro volta à foto inteira; aproximada, arrasta-se para andar, e ela anda só até a borda encostar na caixa (sem buraco
+  escuro). A roda do mouse aproxima no cursor; a pinça, no meio dos dedos; o − / 100% / + da barra e as teclas `-` `+` `0`
+  andam pela escada 100, 150, 200, 250, 300, 400 e 600%.
+- **A escala conta a partir da foto inteira na tela (100%),** não do tamanho do arquivo: a foto do celular tem 4000 px, e o
+  "100% do arquivo" seria outro número a cada tela.
+- **O que não mudou:** as setas e o deslizar do dedo passam de foto (o deslizar só com a foto inteira, para não brigar com o
+  arrastar); a foto nova abre inteira; o clique no escuro em volta fecha o visor, e com a foto aproximada só a volta à
+  inteira.
+- **Como provar:** `tests/test_oscreator_visor_zoom_16_12.py` (a conta pura, no node); no navegador, abrir o visor com uma
+  foto grande, clicar, arrastar, clicar de novo, e a 375 px.
+
 ## A OS só fecha com o registro de execução (07/12/2026)
 - **O caso** (Levi: "Aconteceram vários casos de OSs que foram finalizadas sem nenhum início e isso fudeu muito o KPI do time
   de PCM. Gostaria que não fosse possível concluir OSs nesse estado, só deixa se tiver um início e fim da tarefa"): em

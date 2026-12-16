@@ -119,8 +119,18 @@
 .visor{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;gap:10px;padding:14px 18px 12px;
   background:rgba(4,7,14,.97);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .visor-palco{flex:1;min-height:0;display:flex;align-items:center;gap:10px}
-.visor-img{flex:1;min-width:0;height:100%;display:flex;align-items:center;justify-content:center;position:relative}
-.visor-img img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+.visor-img{flex:1;min-width:0;height:100%;display:flex;align-items:center;justify-content:center;position:relative;
+  overflow:hidden;touch-action:none}
+.visor-img img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.45);
+  cursor:zoom-in;transform-origin:50% 50%;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+/* o zoom (16/12/2026): um clique aproxima no ponto, outro volta; aproximada, arrasta-se (os_acoes.js, cliqueZoom) */
+.visor-img img.suave{transition:transform .18s ease-out}
+.visor.zoom .visor-img img{cursor:zoom-out;border-radius:0}
+.visor.zoom .visor-img.arrastando img{cursor:grabbing}
+.visor-zoom{display:inline-flex;align-items:center;gap:4px}
+.visor-zoom .det-b{min-width:38px;justify-content:center;padding-left:10px;padding-right:10px}
+.visor-zoom .visor-nivel{min-width:64px;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.visor-img img.suave{transition:none}}
 .visor-msg{color:var(--f-muted);font-size:13px}
 .visor-lado{flex:none;width:52px;height:88px;border-radius:12px;border:1px solid var(--f-border);background:rgba(255,255,255,.04);
   color:#fff;font-size:38px;line-height:1;cursor:pointer}

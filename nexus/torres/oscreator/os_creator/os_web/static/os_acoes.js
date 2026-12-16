@@ -183,6 +183,7 @@
     if (visor) {                                        // o carrossel (28/09) por cima da galeria: ele responde primeiro
       if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); visor.fechar(); }
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.stopPropagation(); e.preventDefault(); visor.ir(e.key === 'ArrowLeft' ? -1 : 1); }
+      else if (!e.ctrlKey && !e.metaKey && !e.altKey && visor.zoomTecla(e.key)) { e.stopPropagation(); e.preventDefault(); }
       return;
     }
     // com a lista da busca aberta (trocar responsável), o 1º Esc é dela: fecha a lista e volta o texto; o 2º fecha o
@@ -658,7 +659,7 @@
     corpo._fotos = imgs;                                 // o carrossel anda por elas, na ordem da grade
     if (!itens.length) { corpo.innerHTML = '<div class="acoes-hint">' + esc(vazio) + '</div>'; return; }
     if (imgs.length || notas.length) {
-      corpo.insertAdjacentHTML('beforeend', '<div class="acoes-hint">Clique numa foto para ver em tamanho cheio e passar pelas outras (setas do teclado também) · clique numa nota para ler o texto.</div>');
+      corpo.insertAdjacentHTML('beforeend', '<div class="acoes-hint">Clique numa foto para ver em tamanho cheio e passar pelas outras (setas do teclado também); nela, um clique aproxima e outro volta · clique numa nota para ler o texto.</div>');
       corpo.insertAdjacentHTML('beforeend', '<div class="acoes-fotos">'
         + imgs.map((x, k) => '<figure class="acoes-foto"' + xAttr(x) + '>' + xBotao(x) + '<figcaption title="' + esc(x.legenda) + '">' + esc(x.legenda) + '</figcaption>'
           + '<a class="img" href="' + esc(x.url) + '" target="_blank" rel="noopener" data-foto="' + k + '"><img src="' + esc(x.url) + '" alt="" loading="lazy"></a>'
@@ -780,6 +781,36 @@
   const passoVisor = (i, delta, n) => (i + delta >= 0 && i + delta < n) ? i + delta : i;   // nas pontas, fica
   const deslize = (dx) => Math.abs(dx) > 50 ? (dx < 0 ? 1 : -1) : 0;   // dedo para a esquerda = próxima; toque curto não anda
 
+  // ── o zoom da foto aberta (16/12/2026) ──
+  // Levi: "quando abrir foto em anexo, tanto em subtarefas quanto dentro da própria OS, eu quero que seja possível dar
+  // zoom ... dá um clique zoom, dá outro clique e já tira o zoom". O padrão dos visores de foto: o cursor de lupa, um
+  // clique aproxima 2,5× NO PONTO clicado, outro volta à foto inteira; aproximada, arrasta-se para andar; a roda do mouse,
+  // a pinça no celular, o − / + da barra e as teclas - + 0 ajustam. A escala conta a partir da foto inteira na tela
+  // (100%), não do tamanho do arquivo: a foto do celular tem 4000 px e "100% do arquivo" seria um número sem sentido.
+  // A conta é pura (o teste roda no node). Medidas a partir do CENTRO da caixa da foto (a foto nasce centrada nela):
+  // z = {s: escala, x, y: deslocamento em px}; foto = largura/altura da foto inteira na tela; caixa = a do palco.
+  const ZOOM_CLIQUE = 2.5, ZOOM_MAX = 6, ZOOM_PASSOS = [1, 1.5, 2, 2.5, 3, 4, 6];
+  const limite = (v, a, b) => Math.min(b, Math.max(a, v));
+  // a foto aproximada anda no máximo até a borda dela encostar na da caixa: nunca sobra um buraco escuro de um lado
+  function prenderZoom(z, foto, caixa) {
+    const sx = Math.max(0, (foto.w * z.s - caixa.w) / 2), sy = Math.max(0, (foto.h * z.s - caixa.h) / 2);
+    return {s: z.s, x: limite(z.x, -sx, sx) || 0, y: limite(z.y, -sy, sy) || 0};
+  }
+  // nova escala com o ponto (px, py) parado embaixo do cursor ou do dedo
+  function zoomNoPonto(z, s, px, py, foto, caixa) {
+    s = limite(s, 1, ZOOM_MAX);
+    const dx = (px - z.x) / z.s, dy = (py - z.y) / z.s;       // o ponto na foto inteira
+    return prenderZoom({s, x: px - s * dx, y: py - s * dy}, foto, caixa);
+  }
+  // o clique: na foto inteira, aproxima no ponto; aproximada, volta à inteira
+  const cliqueZoom = (z, px, py, foto, caixa) => z.s > 1.001 ? {s: 1, x: 0, y: 0} : zoomNoPonto(z, ZOOM_CLIQUE, px, py, foto, caixa);
+  // o − e o +: o degrau seguinte da escada, a partir de onde a roda ou a pinça deixou
+  function passoZoom(s, dir) {
+    if (dir > 0) return ZOOM_PASSOS.find((p) => p > s + 0.01) || ZOOM_MAX;
+    return ZOOM_PASSOS.slice().reverse().find((p) => p < s - 0.01) || 1;
+  }
+  const rotuloZoom = (s) => Math.round(s * 100) + '%';
+
   function abrirVisor(fotos, idx, origem) {
     if (!fotos || !fotos.length) return;
     if (visor) visor.fechar();
@@ -794,6 +825,11 @@
           + (k + 1) + '"><img src="' + esc(x.url) + '" alt="" loading="lazy"></button>').join('') + '</div>'
       + '<div class="visor-barra"><button type="button" class="det-b ghost" data-v="ant">‹ Anterior</button>'
       + '<span class="visor-pos"></span><button type="button" class="det-b ghost" data-v="prox">Próxima ›</button>'
+      + '<span class="visor-zoom" role="group" aria-label="Zoom da foto">'
+      + '<button type="button" class="det-b ghost" data-v="menos" title="Afastar (tecla -)" aria-label="Afastar">−</button>'
+      + '<button type="button" class="det-b ghost visor-nivel" data-v="ajustar" title="100% é a foto inteira na tela. Clique para voltar a ela (tecla 0)"'
+      + ' aria-label="Voltar à foto inteira">100%</button>'
+      + '<button type="button" class="det-b ghost" data-v="mais" title="Aproximar (tecla +)" aria-label="Aproximar">+</button></span>'
       + '<span class="visor-cresce"></span>'
       + '<a class="det-b ghost" data-v="salvar">Salvar…</a>'
       + '<a class="det-b ghost" data-v="aba" target="_blank" rel="noopener">Abrir em outra aba</a>'
@@ -801,8 +837,90 @@
     document.body.appendChild(el);
     const img = q(el, '.visor-img img'), msg = q(el, '.visor-msg'), cap = q(el, '.visor-cap'), pos = q(el, '.visor-pos');
     const salvar = q(el, '[data-v="salvar"]'), aba = q(el, '[data-v="aba"]');
+    const palco = q(el, '.visor-img'), nivel = q(el, '.visor-nivel'), menos = q(el, '[data-v="menos"]'), mais = q(el, '[data-v="mais"]');
+    img.draggable = false;                                // o arrastar anda pela foto, não leva a foto para fora
     let i = idx;
+    // ── o zoom (16/12/2026): a conta no zoomNoPonto / cliqueZoom; aqui só o mouse, o dedo e o desenho ──
+    let z = {s: 1, x: 0, y: 0}, engolir = false;
+    const pronta = () => !img.hidden && img.naturalWidth > 0;
+    function medidas() {
+      const r = palco.getBoundingClientRect();
+      return {foto: {w: img.offsetWidth, h: img.offsetHeight}, caixa: {w: r.width, h: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2}};
+    }
+    function aplicar(nz, suave) {
+      z = nz;
+      const perto = z.s > 1.001;
+      img.classList.toggle('suave', !!suave);
+      img.style.transform = perto ? 'translate(' + z.x + 'px,' + z.y + 'px) scale(' + z.s + ')' : '';
+      el.classList.toggle('zoom', perto);
+      nivel.textContent = rotuloZoom(z.s);
+      menos.disabled = !perto; mais.disabled = z.s >= ZOOM_MAX - 0.001;
+      img.title = perto ? 'Arraste para andar pela foto · clique para voltar à foto inteira' : 'Clique para aproximar';
+    }
+    function noPonto(s, cx, cy, suave) {                  // cx, cy: o ponto na tela (clientX/Y); sem ponto, o centro
+      if (!pronta()) return;
+      const m = medidas();
+      const px = cx == null ? 0 : cx - m.caixa.cx, py = cy == null ? 0 : cy - m.caixa.cy;
+      aplicar(zoomNoPonto(z, s, px, py, m.foto, m.caixa), suave);
+    }
+    const ponteiros = new Map();
+    let arraste = null, pinca = null;
+    function soltar(e) {
+      ponteiros.delete(e.pointerId);
+      if (ponteiros.size < 2) pinca = null;
+      if (!ponteiros.size) {
+        palco.classList.remove('arrastando');
+        arraste = null;
+        window.removeEventListener('pointermove', mover); window.removeEventListener('pointerup', soltar);
+        window.removeEventListener('pointercancel', soltar);
+      }
+    }
+    function mover(e) {
+      if (!ponteiros.has(e.pointerId)) return;
+      ponteiros.set(e.pointerId, {x: e.clientX, y: e.clientY});
+      const m = medidas();
+      if (pinca && ponteiros.size >= 2) {                 // a pinça: a escala segue a distância dos dedos, no meio deles
+        const [a, b] = [...ponteiros.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, mx = (a.x + b.x) / 2 - m.caixa.cx, my = (a.y + b.y) / 2 - m.caixa.cy;
+        const nz = zoomNoPonto(pinca.z, pinca.z.s * d / pinca.d, pinca.mx, pinca.my, m.foto, m.caixa);
+        aplicar(prenderZoom({s: nz.s, x: nz.x + mx - pinca.mx, y: nz.y + my - pinca.my}, m.foto, m.caixa));
+        engolir = true;
+        return;
+      }
+      if (!arraste) return;
+      const dx = e.clientX - arraste.x, dy = e.clientY - arraste.y;
+      if (!arraste.moveu && Math.hypot(dx, dy) < 5) return;          // tremida da mão ainda é clique
+      arraste.moveu = true; engolir = true;
+      if (z.s > 1.001) {
+        palco.classList.add('arrastando');
+        aplicar(prenderZoom({s: z.s, x: arraste.zx + dx, y: arraste.zy + dy}, m.foto, m.caixa));
+      }
+    }
+    palco.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !pronta()) return;
+      if (!ponteiros.size) {
+        engolir = false;
+        window.addEventListener('pointermove', mover); window.addEventListener('pointerup', soltar);
+        window.addEventListener('pointercancel', soltar);
+      }
+      ponteiros.set(e.pointerId, {x: e.clientX, y: e.clientY});
+      if (ponteiros.size === 2) {
+        const m = medidas(), [a, b] = [...ponteiros.values()];
+        pinca = {z: z, d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2 - m.caixa.cx, my: (a.y + b.y) / 2 - m.caixa.cy};
+        arraste = null;
+      } else if (ponteiros.size === 1) {
+        arraste = {x: e.clientX, y: e.clientY, zx: z.x, zy: z.y, moveu: false};
+      }
+    });
+    palco.addEventListener('wheel', (e) => {             // a roda do mouse (e o gesto do touchpad) aproxima no cursor
+      if (!pronta()) return;
+      e.preventDefault();
+      noPonto(z.s * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), e.clientX, e.clientY);
+    }, {passive: false});
+    const reajustar = () => { if (pronta() && z.s > 1.001) { const m = medidas(); aplicar(prenderZoom(z, m.foto, m.caixa)); } };
+    window.addEventListener('resize', reajustar);
     function mostrar() {
+      aplicar({s: 1, x: 0, y: 0});                        // a foto nova abre inteira
       const st = estadoVisor(fotos, i);
       el.setAttribute('aria-label', st.titulo);
       msg.textContent = 'baixando imagem…'; msg.hidden = false; img.hidden = true;
@@ -828,22 +946,41 @@
     function ir(delta) { const novo = passoVisor(i, delta, fotos.length); if (novo !== i) { i = novo; mostrar(); } }
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-v], .visor-mini');
-      if (!b) {                                            // o escuro em volta da foto fecha; a foto em si, não
-        if (e.target === el || e.target.classList.contains('visor-palco') || e.target.classList.contains('visor-img')) visor.fechar();
+      if (!b) {
+        if (engolir) { engolir = false; return; }         // o fim de um arraste ou de uma pinça não é clique
+        if (e.target === img) { if (pronta()) { const m = medidas(); aplicar(cliqueZoom(z, e.clientX - m.caixa.cx, e.clientY - m.caixa.cy, m.foto, m.caixa), true); } return; }
+        // o escuro em volta da foto fecha; com a foto aproximada, o 1º clique ali só volta à foto inteira
+        if (e.target === el || e.target.classList.contains('visor-palco') || e.target.classList.contains('visor-img')) {
+          if (z.s > 1.001) aplicar({s: 1, x: 0, y: 0}, true); else visor.fechar();
+        }
         return;
       }
       if (b.classList.contains('visor-mini')) { i = Number(b.dataset.i); mostrar(); return; }
       const v = b.dataset.v;
       if (v === 'ant') ir(-1); else if (v === 'prox') ir(1); else if (v === 'fechar') visor.fechar();
+      else if (v === 'mais' || v === 'menos') noPonto(passoZoom(z.s, v === 'mais' ? 1 : -1), null, null, true);
+      else if (v === 'ajustar') aplicar({s: 1, x: 0, y: 0}, true);
     });
-    let x0 = null;                                        // o deslizar do dedo, no celular
-    el.addEventListener('touchstart', (e) => { x0 = e.target.closest('.visor-fita') ? null : e.touches[0].clientX; }, {passive: true});
+    let x0 = null;                                        // o deslizar do dedo, no celular (com a foto inteira e um dedo só)
+    el.addEventListener('touchstart', (e) => {
+      x0 = (e.target.closest('.visor-fita') || e.touches.length > 1 || z.s > 1.001) ? null : e.touches[0].clientX;
+    }, {passive: true});
     el.addEventListener('touchend', (e) => {
-      if (x0 === null) return;
+      if (x0 === null || z.s > 1.001) { x0 = null; return; }
       const passo = deslize(e.changedTouches[0].clientX - x0); x0 = null;
       if (passo) ir(passo);
     });
-    visor = {ir, fechar() {                              // o foco volta para a miniatura da ÚLTIMA foto vista, não a do clique
+    const zoomTecla = (k) => {                            // + aproxima, - afasta, 0 volta à foto inteira
+      if (k === '+' || k === '=') noPonto(passoZoom(z.s, 1), null, null, true);
+      else if (k === '-' || k === '_') noPonto(passoZoom(z.s, -1), null, null, true);
+      else if (k === '0') aplicar({s: 1, x: 0, y: 0}, true);
+      else return false;
+      return true;
+    };
+    visor = {ir, zoomTecla, fechar() {                   // o foco volta para a miniatura da ÚLTIMA foto vista, não a do clique
+      window.removeEventListener('resize', reajustar);
+      window.removeEventListener('pointermove', mover); window.removeEventListener('pointerup', soltar);
+      window.removeEventListener('pointercancel', soltar);
       el.remove(); visor = null;
       const corpo = origem && origem.closest('[data-anx-corpo]');
       const alvo = (corpo && corpo.querySelector('a.img[data-foto="' + i + '"]')) || origem;
@@ -889,5 +1026,6 @@
 
   function arranque() { document.querySelectorAll('.det').forEach(contagem); }   // página cheia: o card já está na tela
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arranque); else arranque();
-  window.OsAcoes = {recarregar, contagem, dialogo, abrirVisor, estadoVisor, passoVisor, deslize};
+  window.OsAcoes = {recarregar, contagem, dialogo, abrirVisor, estadoVisor, passoVisor, deslize,
+    zoomNoPonto, cliqueZoom, prenderZoom, passoZoom, rotuloZoom};
 })();
