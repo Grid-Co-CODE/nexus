@@ -2518,18 +2518,36 @@ todas**; as telas sensíveis (Mapa de equipe, FMEA, Incidentes) ganham **versão
   ele muda **só a performance** (a meta do mês pelo `campo_resp.metas`); o status, os chamados, as OS e a próxima visita
   são de agora, e a tela diz isso num aviso, porque o Andamento guarda 30 dias e o retrato das OS só as abertas: mostrar
   um mês passado com eles seria inventar ("sem dado não se inventa").
-- **A OS só leitura** (`/t/campo/cliente/os/<n>`, `campo/cliente_os.html`). **Desde 16/12/2026, o card inteiro, no
-  desenho do card do OS Creator, sem as ações** (`campo/os_completa.py`): o banner (usina, ativo, código, o quanto foi
-  feito), as datas do evento, do fim e da programação, quem está atribuído e quem criou, a duração do evento ao fim, a
-  data de criação, as etiquetas, o título, as notas, cada tarefa (o ativo, a situação, o técnico, início, fim, tempo de
-  execução e as subtarefas com a resposta) e os anexos. Lido do Fracttal pelo REST com a credencial do Nexus
-  (`campo.fracttal.ler`, o porteiro da cota): `work_orders?wo_folio=` primeiro e, SÓ se a OS for de usina do cliente
-  (o Ligador do cadastro pela `groups_1_description` e o código, o mesmo do `fato_tarefa_os`), as subtarefas e os
-  anexos: 3 pedidos por card, guardado 5 min por nº. O link assinado do anexo (vale 24 h) não vai ao navegador: a foto
-  passa pelo Nexus (`/t/campo/cliente/os/<n>/anexo/<i>`, imagem e PDF abrem na aba, o resto baixa). A localização
-  (subtarefa do tipo Localização e o GPS que o App grava na descrição da foto) não vira texto. Sem o Fracttal agora, o
-  cartão de 08/11/2026 (o retrato `fato_tarefa_os`, `campo/os_do_cliente.py`) com o aviso. OS de usina de outro cliente
-  ou inexistente = 404 "não achamos". `?volta=` só aceita `/t/...`. Toda OS que o cliente vê numa tela linka para cá.
+- **A OS só leitura** (`/t/campo/cliente/os/<n>`). **Desde 16/12/2026, o card do OS Creator, sem nenhuma ação**
+  (`campo/_os_card.html`, `static/os-card.css`, a conta em `campo/os_completa.py`). O Levi mandou o exemplo do card
+  (`card-os-exemplo.html`, o guia técnico): "Esse é o estilo [...] não coloca esses botões de baixo. Fluxo, enviar para
+  verificação, concluir, cancelar e abrir chamado [...] E fazer OS também em cima, tira [...] Só quero fechar, a PDF e qual
+  foi a solicitação caso tenha". Saíram também o "trocar" do responsável, o "editar" das etiquetas e das notas e o
+  "Incluir anexo"; o teste confere que nenhuma ação aparece. O que fica, com as regras de conta do card: o cabeçalho (OS,
+  tipo, status na cor do Fracttal, PDF, Solicitação), o banner (usina, ativos, código, o "Feito" em bateria), datas do
+  evento e do fim, atribuídos, quem criou, a duração ("2h 30m", do evento ao fim), a criação, as etiquetas (a cor só quando
+  é hexadecimal: vai para o style), título, notas, as tarefas (a situação pela execução: Finalizada, Iniciada, Pausada,
+  Não iniciada; tipo, programada, execução, tempo e técnico) com as subtarefas e a resposta, os anexos e o registro (tipo,
+  classificação, criticidade). A OS pai não vem no REST e não aparece.
+  - **Abre numa janela** por cima da tela do cliente (`static/cliente-os.js`, carregado pela casca só com `vista_cliente`):
+    o clique no link da OS pede a rota com `?parcial=1` (só o card) e o X, o fundo, o Esc e o Fechar voltam. Com Ctrl, o
+    botão do meio ou sem JS, o link abre a página, onde o Fechar volta ao `?volta=`. A janela que não recebe o card (o
+    Fracttal fora: 409; de outro cliente: 404) vai para a página, que explica.
+  - **De onde vem:** o REST do Fracttal com a credencial do Nexus (`campo.fracttal.ler`, o porteiro da cota):
+    `work_orders?wo_folio=` primeiro e, SÓ se a OS for de usina do cliente (o Ligador pela `groups_1_description` e o
+    código, o mesmo do `fato_tarefa_os`), as subtarefas e os anexos: 3 pedidos por card, guardado 5 min por nº. A
+    solicitação, da leitura das solicitações que o Nexus já faz por trás (`solicitacoes_fracttal.codigo_da_os`); a que
+    ainda não foi lida fica sem o selo, nunca com um número inventado.
+  - **Os anexos:** o REST liga todo anexo à tarefa; o da subtarefa é o que tem o nome dela (os 60 primeiros caracteres,
+    a regra da Verificação de OS) e aparece dentro dela; os outros ficam em "Anexos da OS". O link assinado (vale 24 h)
+    não vai ao navegador: passa pelo Nexus (`/anexo/<i>`; imagem e PDF abrem na aba, o resto baixa). A localização (a
+    subtarefa do tipo Localização e o GPS que o App grava na descrição da foto) não vira texto.
+  - **O PDF** (`/pdf`) é o do OS Creator (`os_web/os_pdf.py`), montado com o que o card leu, sem a seção dos Recursos
+    (traz custo; `m["recursos"] = False`, o PDF da Grid segue igual) e com as fotos baixadas pelo Nexus (60 s; a que
+    passar sai "não veio"). O botão diz "Gerando o PDF..." até ele chegar.
+  - Sem o Fracttal agora, o cartão de 08/11/2026 (o retrato `fato_tarefa_os`, `campo/os_do_cliente.py`) com o aviso. OS
+    de usina de outro cliente ou inexistente = 404 "não achamos". `?volta=` só aceita `/t/...`. Toda OS que o cliente vê
+    numa tela linka para cá.
 - **Rondas** (`campo/versao_cliente.rondas`, `campo/rondas_cliente.html`; a tela `rondas` tem `do_cliente=True`):
   **por usina desde 16/12/2026** (Levi: "agrupa por usina, mostra só a última ronda aí. Se o cliente clicar, ele vai ver
   todas as rondas [...] Não precisa ter essa obrigatoriedade por OS, se foi concluída, se não foi. Mostra sempre a
@@ -4114,8 +4132,8 @@ Aprovação e Triagem usam a lógica do App copiada, não refeita, para o númer
   as OS, os chamados e a próxima visita por usina, os 5 números e a ordem; a leitura do tempo real pela ponte.
 - `os_do_cliente.py`: a OS do cliente pelo retrato `fato_tarefa_os` (08/11/2026); desde 16/12/2026 só a reserva do card
   quando o Fracttal não responde.
-- `os_completa.py`: o card inteiro da OS para o cliente (16/12/2026), pelo REST do Fracttal, com a conferência da usina
-  antes das subtarefas e dos anexos.
+- `os_completa.py`: o card do OS Creator para o cliente (16/12/2026), pelo REST do Fracttal, com a conferência da usina
+  antes das subtarefas e dos anexos, e o PDF do OS Creator sem os Recursos.
 - `chamados_do_cliente.py`: os chamados de equipamento do cliente (16/12/2026), pela cópia do quadro de Garantias.
 - `versao_cliente.py`: as contas das versões do cliente das telas (08/11/2026, acima; hoje as Rondas), funções puras.
 - `equipe/` (Mapa de equipe, 08/11/2026, acima): `__init__.py` (réguas e livros), `token_ms.py`, `aparelhos.py`, `pontos.py`,

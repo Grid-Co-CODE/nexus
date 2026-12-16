@@ -182,8 +182,35 @@ def cliente_os(numero):
     except Exception as e:      # noqa: BLE001 — sem o Fracttal agora, o cartão do banco
         _log.warning("OS %s do cliente: o Fracttal não respondeu (%s)", numero, type(e).__name__)
         o = OSC.os_do_cliente(numero, usinas)
+    if request.args.get("parcial") == "1":
+        # a janela por cima da tela (static/cliente-os.js): só o card; sem ele, a janela leva à página, que explica
+        if not c:
+            return "", 409 if o else 404
+        return render_template("campo/_os_card.html", c=c, parcial=True)
     return render_template("campo/cliente_os.html", torre=TORRE, tela=TORRE.tela("cliente"), c=c, o=o, numero=numero,
                            volta=volta), (200 if (c or o) else 404)
+
+
+@bp.route("/cliente/os/<int:numero>/pdf")
+def cliente_os_pdf(numero):
+    """O PDF da OS (o do OS Creator, `os_web/os_pdf.py`, sem os Recursos), montado pelo Nexus com o que o card leu. A
+    mesma conferência da usina do card; o Levi, 16/12/2026: "Só quero fechar, a PDF e qual foi a solicitação"."""
+    from urllib.parse import quote
+
+    from flask import Response, abort
+    from ...auth import setor_telas
+    from ...campo import os_completa as OC
+    try:
+        dados, nome = OC.pdf(numero, setor_telas.usinas_do_cliente(), visao._Base())
+    except OC.OSDeOutro:
+        abort(404)
+    except Exception as e:      # noqa: BLE001 — o Fracttal fora: a janela diz que não deu
+        _log.warning("PDF da OS %s do cliente: %s", numero, type(e).__name__)
+        abort(502)
+    return Response(dados, mimetype="application/pdf", headers={
+        "Cache-Control": "private, no-store",
+        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(nome)}",
+        "X-Content-Type-Options": "nosniff"})
 
 
 @bp.route("/cliente/os/<int:numero>/anexo/<int:i>")

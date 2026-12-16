@@ -439,10 +439,13 @@ def _gerar(m: dict, *, fotos=(), gerado_em: str = "", quem: str = "", logo: str 
         # repete), sem empurrar uma tarefa longa inteira para a página seguinte
         story += [CondPageBreak(35 * mm), *bloco, Spacer(1, 4 * mm)]
 
-    # os recursos
+    # os recursos (False = a seção sai inteira: o PDF da OS do cliente, 16/12/2026, porque o recurso traz custo)
     recursos = m.get("recursos")
-    story += secao("Recursos", "" if not recursos else f"{len(recursos)} lançado{'s' if len(recursos) != 1 else ''}")
-    if recursos is None:
+    if recursos is not False:
+        story += secao("Recursos", "" if not recursos else f"{len(recursos)} lançado{'s' if len(recursos) != 1 else ''}")
+    if recursos is False:
+        pass
+    elif recursos is None:
         story.append(Paragraph("Não consegui ler os recursos no Fracttal: o PDF saiu sem eles.", e["mudo"]))
     elif not recursos:
         story.append(Paragraph("Nenhum recurso lançado nesta OS.", e["mudo"]))

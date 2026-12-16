@@ -123,13 +123,15 @@ def test_quem_e_da_grid_vai_a_tela_dona(cliente_tela, logado):
 
 # ── o card inteiro da OS ────────────────────────────────────────────────────────────────────────────────────────────
 def _tarefa(tid, site, codigo, estado="DONE", ativo="Inversor 1 {THPN-ALT100-INVR1}", **kw):
-    w = {"id_work_orders_tasks": tid, "wo_folio": "5001", "id_status_work_order": 3, "groups_1_description": site,
-         "code": codigo, "items_log_description": ativo, "task_status": estado, "description": "Preventiva semestral",
-         "note": "Trocar o filtro na próxima visita.", "tasks_log_task_type_main": "Preventiva",
-         "created_by": "  Pessoa   Criadora ", "creation_date": "2026-12-01T12:00:00+00:00",
+    w = {"id_work_orders_tasks": tid, "wo_folio": "5001", "id_work_order": 77001, "id_status_work_order": 3,
+         "groups_1_description": site, "code": codigo, "items_log_description": ativo, "task_status": estado,
+         "description": "Preventiva semestral", "note": "Trocar o filtro na próxima visita.",
+         "tasks_log_task_type_main": "Preventiva", "tasks_log_types_description": "Elétrica",
+         "priorities_description": "Média", "created_by": "  Pessoa   Criadora ", "creation_date": "2026-12-01T12:00:00+00:00",
          "personnel_description": "Pessoa Técnica ", "initial_date": "2026-12-02T11:00:00+00:00",
          "final_date": "2026-12-02T13:30:00+00:00", "date_maintenance": "2026-12-02T00:00:00+00:00",
-         "real_duration": 5400, "labels": [{"description": "PREVENTIVA"}, {"description": "CAMPO"}]}
+         "real_duration": 5400, "labels": [{"description": "PREVENTIVA", "color": "#4A9EF5"},
+                                           {"description": "CAMPO", "color": "red;background:url(x)"}]}
     w.update(kw)
     return w
 
@@ -140,30 +142,50 @@ SUBS = [{"id_work_order_task": 1, "order_number": 2, "description": "Estado do i
          "id_task_form_item_type": 2},
         {"id_work_order_task": 1, "order_number": 3, "description": "Local", "value": "-23.5505,-46.6333",
          "id_task_form_item_type": 6},
+        {"id_work_order_task": 1, "order_number": 4, "description": "Foto do inversor", "value": "",
+         "id_task_form_item_type": 9},
         {"id_work_order_task": 2, "order_number": 1, "description": "Observação", "value": "", "id_task_form_item_type": 1}]
-ANEXOS = [{"id_work_order_task": 1, "description": "Foto do inversor · GPS -23.5505,-46.6333 · 10:31",
+# a descrição que o App grava na foto: o nome da subtarefa, o GPS e a hora
+ANEXOS = [{"id_work_order_task": 1, "description": "Foto do inversor · GPS -23.5505,-46.6333 · 2026-12-02T10:31:00",
            "value": "https://arquivos.exemplo.test/a.jpg?assinatura=1"},
           {"id_work_order_task": 2, "description": "Relatório", "value": "https://arquivos.exemplo.test/r.pdf?assinatura=1"}]
 
 
-def test_o_card_monta_as_tarefas_subtarefas_pessoas_etiquetas_e_anexos_sem_o_gps():
-    tarefas = [_tarefa(1, "Thopen - Altair 1 - SP", "THPN-ALT100-INVR1"),
-               _tarefa(2, "Thopen - Altair 1 - SP", "THPN-ALT100-INVR2", ativo="Inversor 2 {THPN-ALT100-INVR2}",
-                       real_duration=600)]
-    c = OC.montar(5001, tarefas, SUBS, ANEXOS, ["Altair"])
-    assert (c["status"], c["tipo"], c["titulo"], c["usinas"]) == ("Concluída", "Preventiva", "Preventiva semestral", ["Altair"])
-    assert (c["criado_por"], c["atribuidos"], c["etiquetas"]) == ("Pessoa Criadora", ["Pessoa Técnica"], ["PREVENTIVA", "CAMPO"])
-    assert c["criada"].strftime("%d/%m/%Y %H:%M") == "01/12/2026 09:00"          # UTC → Brasília
-    assert (c["evento"].strftime("%H:%M"), c["fim"].strftime("%H:%M"), c["duracao"]) == ("08:00", "10:30", "2 h 30 min")
-    g1, g2 = c["tarefas"]
-    assert (g1["ativo"], g1["codigo"], g1["situacao"], g1["tempo"], g1["anexos"]) == (
-        "Inversor 1", "THPN-ALT100-INVR1", "Concluída", "1 h 30 min", 1)
-    # a ordem do formulário, a resposta como o card mostra, e a localização que não vira texto
-    assert [(s["pergunta"], s["resposta"]) for s in g1["subtarefas"]] == [
-        ("Inversor ligado?", "Sim"), ("Estado do inversor", "Alerta"), ("Local", "registrada")]
-    assert (c["n_sub"], c["n_feitas"], c["pct"]) == (4, 3, 75)
-    assert [(a["nome"].split(" · ")[0], a["imagem"]) for a in c["anexos"]] == [("Foto do inversor", True), ("Relatório", False)]
+def test_o_card_monta_como_o_do_os_creator_sem_o_gps():
+    tarefas = [_tarefa(2, "Thopen - Altair 1 - SP", "THPN-ALT100-INVR2", ativo="Inversor 2 {THPN-ALT100-INVR2}",
+                       real_duration=600, task_status="IN_PROGRESS", final_date=None),
+               _tarefa(1, "Thopen - Altair 1 - SP", "THPN-ALT100-INVR1")]
+    c = OC.montar(5001, tarefas, SUBS, ANEXOS, ["Altair"], solicitacao="SS-123")
+    # o status e a cor do card do OS Creator; a OS concluída tem fim, a duração no formato do card
+    assert (c["status"], c["status_cor"], c["tipo"], c["titulo"], c["usinas"]) == (
+        "Concluída", "#48D07A", "Preventiva", "Preventiva semestral", ["Altair"])
+    assert (c["evento"], c["fim"], c["duracao"], c["duracao_ajuda"]) == (
+        "02/12/2026 08:00", "02/12/2026 10:30", "2h 30m", "do evento ao fim")         # UTC → Brasília
+    assert (c["criada_data"], c["criada_hora"], c["criado_por"], c["solicitacao"]) == (
+        "01/12/2026", "às 09:00", "Pessoa Criadora", "SS-123")
+    assert c["atribuidos"] == [{"nome": "Pessoa Técnica", "iniciais": "PT"}]
+    # a cor da etiqueta só vai ao style quando é um hexadecimal de verdade
+    assert c["etiquetas"] == [{"nome": "PREVENTIVA", "cor": "#4A9EF5"}, {"nome": "CAMPO", "cor": ""}]
+    assert c["ativos"] == ["Inversor 1", "Inversor 2"] and c["varias"]
+    assert c["registro"] == [("Tipo de tarefa", "Preventiva"), ("Classificação", "Elétrica"), ("Criticidade", "Média")]
+    g1, g2 = c["tarefas"]                                                   # na ordem das tarefas do Fracttal
+    assert (g1["n"], g1["ativo"], g1["situacao"], g1["sit"], g1["tempo"], g1["execucao"], g1["programada"]) == (
+        1, "Inversor 1", "Finalizada", "ok", "1h 30m", "02/12 08:00 → 02/12 10:30", "01/12")
+    assert (g2["situacao"], g2["sit"], g2["execucao"]) == ("Iniciada", "and", "02/12 08:00 → em aberto")
+    # a ordem do formulário, a resposta como o card mostra, a localização que não vira texto e a foto na subtarefa dela
+    assert [(s["descricao"], s["tipo"], s["resposta"], s["feita"], s["fotos"]) for s in g1["subtarefas"]] == [
+        ("Inversor ligado?", "Sim/Não", "Sim", True, []), ("Estado do inversor", "Verificação", "Alerta", True, []),
+        ("Local", "Localização", "Localização registrada", True, []), ("Foto do inversor", "Foto", "", True, [0])]
+    assert (c["feito"]["feitas"], c["feito"]["total"], c["feito"]["pct"], c["feito"]["classe"]) == (4, 5, 80, "parcial")
+    assert [(a["nome"], a["imagem"], a["da_sub"]) for a in c["anexos"]] == [
+        ("Foto do inversor", True, True), ("Relatório", False, False)]
+    assert (c["n_anexos_sub"], c["n_anexos_os"]) == (1, 1)
     assert "23.55" not in str(c) and "46.63" not in str(c) and "arquivos.exemplo" not in str(c)
+    # a OS cancelada leva o motivo; a que ainda não fechou fica sem fim e diz isso
+    c4 = OC.montar(5001, [_tarefa(1, "x", "y", id_status_work_order=4, task_status="IN_PROGRESS",
+                                  work_orders_status_custom_description="Duplicada")], [], [], [])
+    assert (c4["status"], c4["fim"], c4["duracao_ajuda"], c4["cancelamento"], c4["feito"]["classe"]) == (
+        "Cancelada", "—", "OS ainda sem data de fim", "Duplicada", "vazia")
 
 
 class _Base:
@@ -181,7 +203,7 @@ def _fracttal(pedidos, site="Thopen - Altair 1 - SP", codigo="THPN-ALT100-INVR1"
         if path.startswith("work_orders?"):
             return {"data": [_tarefa(1, site, codigo)]}
         if path.startswith("work_orders_subtasks"):
-            return {"data": SUBS[:3]}
+            return {"data": SUBS[:4]}
         return {"data": ANEXOS}
     return ler
 
@@ -203,26 +225,64 @@ def test_a_os_de_outro_cliente_custa_um_pedido_e_nao_abre():
     OC.limpar()
 
 
-def test_a_tela_da_os_mostra_o_card_inteiro_e_o_anexo_passa_pelo_nexus(cliente_tela, modo_cliente, monkeypatch):
+# o que o card do OS Creator tem e o do cliente NÃO pode ter (Levi, 16/12/2026: "não coloca esses botões")
+ACOES = ("Fluxo", "Enviar para verificação", "Concluir OS", "Cancelar OS", "Abrir chamado", "Fazer OS",
+         "Retornar para responsável", "Incluir anexo", ">trocar<", ">editar<", ">definir<", "data-acao")
+
+
+def test_a_janela_mostra_o_card_sem_as_acoes_com_o_pdf_e_a_solicitacao(cliente_tela, modo_cliente, monkeypatch):
     OC.limpar()
-    pedidos = []
-    fracttal.usar_fornecedor(_fracttal(pedidos))
+    fracttal.usar_fornecedor(_fracttal([]))
+    monkeypatch.setattr(OC, "_solicitacao", lambda wid: "SS-123" if wid == 77001 else "")
     try:
-        r = modo_cliente.get("/t/campo/cliente/os/5001?volta=/t/campo/rondas")
+        r = modo_cliente.get("/t/campo/cliente/os/5001?parcial=1")
         html = r.get_data(as_text=True)
-        assert r.status_code == 200 and "OS 5001" in html and "Ordem de serviço · só leitura" in html
-        assert "Tarefas (1)" in html and "Inversor ligado?" in html and "Alerta" in html
+        assert r.status_code == 200 and "<html" not in html and html.lstrip().startswith("<section class=\"det\"")
+        assert "OS 5001" in html and "Ordem de serviço" in html and ">Concluída<" in html and "#48D07A" in html
+        assert "Subtarefas" in html and "Inversor ligado?" in html and "Alerta" in html and "Localização registrada" in html
         assert "Pessoa Criadora" in html and "Pessoa Técnica" in html and "PREVENTIVA" in html
-        assert "Anexos da OS (2)" in html and "/t/campo/cliente/os/5001/anexo/0" in html
+        assert "Solicitação <i>SS-123</i>" in html and 'href="/t/campo/cliente/os/5001/pdf"' in html
+        assert 'data-fechar>Fechar</button>' in html
+        assert "/t/campo/cliente/os/5001/anexo/0" in html and "Anexos das subtarefas" in html
+        assert "red;background" not in html                                 # a cor que não é cor não vai ao style
+        for acao in ACOES:
+            assert acao not in html, acao
         assert "23.55" not in html and "arquivos.exemplo" not in html     # nem o GPS nem o link assinado
-        assert 'href="/t/campo/rondas"' in html
+        # a página da OS (o link aberto direto): o mesmo card, e o Fechar volta para a tela de onde veio
+        p = modo_cliente.get("/t/campo/cliente/os/5001?volta=/t/campo/rondas").get_data(as_text=True)
+        assert 'class="osx osx-pagina"' in p and '<a class="det-b ghost" href="/t/campo/rondas">Fechar</a>' in p
+        # sem a solicitação conhecida, sem o selo (nunca um número inventado)
+        OC.limpar()
+        monkeypatch.setattr(OC, "_solicitacao", lambda wid: "")
+        assert "Solicitação" not in modo_cliente.get("/t/campo/cliente/os/5001?parcial=1").get_data(as_text=True)
+        # a OS de usina de outro cliente: a janela recebe 404 e vai para a página, que diz que não achou
+        OC.limpar()
+        fracttal.usar_fornecedor(_fracttal([], site="Outro - Coração 1 - SC", codigo="THPN-COR100-INVR1"))
+        assert modo_cliente.get("/t/campo/cliente/os/5001?parcial=1").status_code == 404
+        assert modo_cliente.get("/t/campo/cliente/os/5001").status_code == 404
+    finally:
+        fracttal.usar_fornecedor(None)
+        OC.limpar()
 
-        class _Resp:
-            content = b"\xff\xd8\xffimagem"
-            headers = {"Content-Type": "image/jpeg"}
 
-            def raise_for_status(self):
-                return None
+def test_as_telas_do_cliente_carregam_a_janela_e_as_da_grid_nao(cliente_tela, modo_cliente, logado):
+    html = modo_cliente.get("/t/campo/cliente").get_data(as_text=True)
+    assert "cliente-os.js" in html and "os-card.css" in html
+    assert "cliente-os.js" not in logado.get("/").get_data(as_text=True)
+
+
+class _Resp:
+    content = b"\xff\xd8\xffimagem"
+    headers = {"Content-Type": "image/jpeg"}
+
+    def raise_for_status(self):
+        return None
+
+
+def test_o_anexo_passa_pelo_nexus(cliente_tela, modo_cliente, monkeypatch):
+    OC.limpar()
+    fracttal.usar_fornecedor(_fracttal([]))
+    try:
         import requests
         baixados = []
         monkeypatch.setattr(requests, "get", lambda url, timeout=30: baixados.append(url) or _Resp())
@@ -230,11 +290,56 @@ def test_a_tela_da_os_mostra_o_card_inteiro_e_o_anexo_passa_pelo_nexus(cliente_t
         assert a.status_code == 200 and a.mimetype == "image/jpeg" and a.data.startswith(b"\xff\xd8")
         assert baixados == ["https://arquivos.exemplo.test/a.jpg?assinatura=1"]
         assert modo_cliente.get("/t/campo/cliente/os/5001/anexo/9").status_code == 404
-        # a OS de usina de outro cliente não abre, nem o anexo dela
         OC.limpar()
         fracttal.usar_fornecedor(_fracttal([], site="Outro - Coração 1 - SC", codigo="THPN-COR100-INVR1"))
-        assert modo_cliente.get("/t/campo/cliente/os/5001").status_code == 404
         assert modo_cliente.get("/t/campo/cliente/os/5001/anexo/0").status_code == 404
     finally:
         fracttal.usar_fornecedor(None)
         OC.limpar()
+
+
+def _jpeg() -> bytes:
+    from io import BytesIO
+
+    from PIL import Image
+    b = BytesIO()
+    Image.new("RGB", (40, 30), (90, 120, 160)).save(b, "JPEG")
+    return b.getvalue()
+
+
+def test_o_pdf_e_o_do_os_creator_sem_os_recursos(cliente_tela, modo_cliente, monkeypatch):
+    from io import BytesIO
+
+    from pypdf import PdfReader
+    OC.limpar()
+    fracttal.usar_fornecedor(_fracttal([]))
+    monkeypatch.setattr(OC, "_solicitacao", lambda wid: "SS-123")
+    foto = _jpeg()
+    monkeypatch.setattr(OC, "_baixar", lambda url: foto)
+    try:
+        r = modo_cliente.get("/t/campo/cliente/os/5001/pdf")
+        assert r.status_code == 200 and r.mimetype == "application/pdf" and r.data.startswith(b"%PDF")
+        assert "attachment" in r.headers["Content-Disposition"] and "OS%205001.pdf" in r.headers["Content-Disposition"]
+        texto = " ".join(p.extract_text() for p in PdfReader(BytesIO(r.data)).pages)
+        assert "5001" in texto and "Preventiva semestral" in texto and "Inversor ligado?" in texto
+        assert "SS-123" in texto and "Pessoa Técnica" in texto and "Elétrica" in texto
+        assert "Recursos" not in texto and "recurso" not in texto.lower()    # o recurso traz custo: a seção sai
+        assert "23.55" not in texto and "arquivos.exemplo" not in texto
+        OC.limpar()
+        fracttal.usar_fornecedor(_fracttal([], site="Outro - Coração 1 - SC", codigo="THPN-COR100-INVR1"))
+        assert modo_cliente.get("/t/campo/cliente/os/5001/pdf").status_code == 404
+    finally:
+        fracttal.usar_fornecedor(None)
+        OC.limpar()
+
+
+def test_o_pdf_da_grid_segue_com_os_recursos():
+    """A troca no os_pdf (recursos=False tira a seção) não muda o PDF do OS Creator: None e [] seguem dizendo."""
+    from io import BytesIO
+
+    from pypdf import PdfReader
+    os_pdf = ponte.modulo_do_clone("os_web.os_pdf")
+    for recursos, frase in ((None, "Não consegui ler os recursos"), ([], "Nenhum recurso lançado")):
+        m = os_pdf.modelo({"folio": "1", "descricao": "x"}, recursos=recursos)
+        texto = " ".join(p.extract_text() for p in PdfReader(BytesIO(os_pdf.gerar(m))).pages)
+        assert "Recursos" in texto and frase in texto

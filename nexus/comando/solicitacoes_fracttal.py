@@ -242,6 +242,20 @@ def solicitante_da_os(wid, app=None) -> str:
     return (l or {}).get("nome") or ""
 
 
+def codigo_da_os(wid, app=None) -> str:
+    """O nº (id_code) da solicitação que gerou a OS `wid`, "" quando ela não nasceu de uma (ou ainda não se sabe). Nunca
+    espera, como o `solicitante_da_os`. O card da OS do cliente mostra por aqui "qual foi a solicitação caso tenha" (Levi,
+    16/12/2026), sem ler o Fracttal no clique."""
+    w = _int(wid)
+    if w is None:
+        return ""
+    if _ligado(app):
+        preparar(app)
+        preparar_mapa(app)
+    l = _da_leitura(w) or (_MAPA["por_wid"] or {}).get(w)
+    return (l or {}).get("codigo") or ""
+
+
 def versao_do_mapa() -> tuple:
     """Muda quando o mapa do dia é lido de novo ou quando a leitura de 5 min traz o solicitante de alguma OS diferente (o
     Histórico refaz as linhas guardadas com o Solicitante novo). A leitura de 5 min igual à anterior não a muda."""

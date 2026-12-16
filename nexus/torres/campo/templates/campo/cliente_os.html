@@ -2,86 +2,17 @@
 {% block titulo %}OS {{ numero }}{% endblock %}
 {% block conteudo %}
 <link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
-{# A OS só leitura. Desde 16/12/2026 é o card INTEIRO, no desenho do card do OS Creator (Levi: "ao clicar na OS deveria
-   aparecer o card da OS, de acordo com o OS Creator [...] todas as informações, as subtarefas, os horários, as etiquetas,
-   os responsáveis, quem criou, os anexos"), lido do Fracttal pelo Nexus (nexus/campo/os_completa.py), sem as ações.
-   Sem o Fracttal agora, o cartão de 08/11 (o retrato do banco, nexus/campo/os_do_cliente.py) com o aviso. #}
-{% macro dia(d, hora=true) %}{% if d %}{{ d.strftime('%d/%m/%Y') }}{% if hora %} <span class="osc-hora">{{ d.strftime('%H:%M') }}</span>{% endif %}{% else %}<span class="mudo">—</span>{% endif %}{% endmacro %}
+<link rel="stylesheet" href="{{ url_for('static', filename='os-card.css') }}">
+{# A OS só leitura. Desde 16/12/2026 é o card INTEIRO do OS Creator, sem as ações (o desenho e o porquê em
+   campo/_os_card.html; a conta em nexus/campo/os_completa.py). Nas telas do cliente ele abre numa janela por cima
+   (static/cliente-os.js, a mesma rota com ?parcial=1); esta página é a do link aberto direto ou em outra aba. Sem o
+   Fracttal agora, o cartão de 08/11 (o retrato do banco, nexus/campo/os_do_cliente.py) com o aviso. #}
+{% if c %}
+<div class="osx osx-pagina">{% include "campo/_os_card.html" %}</div>
+{% else %}
 <div class="campo-nativa cos-pagina">
   <p class="cos-volta"><a href="{{ raiz }}{{ volta }}"><i class="ph ph-arrow-left" aria-hidden="true"></i> Voltar</a></p>
-  {% if c %}
-  <article class="osc" aria-labelledby="osc-t">
-    <header class="osc-topo">
-      <div><p class="gc-eyebrow">Ordem de serviço · só leitura</p><h1 class="cn-titulo" id="osc-t">OS {{ c.os }}</h1></div>
-      {% if c.tipo %}<span class="osc-tipo">{{ c.tipo }}</span>{% endif %}
-      <span class="cn-pill cn-{{ c.tom }}">{{ c.status }}</span>
-    </header>
-
-    <div class="osc-banner">
-      <div><span class="osc-k">{{ 'Usinas' if c.usinas|length > 1 else 'Usina' }}</span><b class="osc-v osc-grande">{{ c.usinas|join(' · ') or '—' }}</b></div>
-      {% set ativos = c.tarefas|map(attribute='ativo')|select|unique|list %}
-      <div><span class="osc-k">{{ ('Ativos (' ~ ativos|length ~ ')') if ativos|length > 1 else 'Ativo' }}</span><span class="osc-v">{{ ativos[0] if ativos|length == 1 else (ativos|length ~ ' ativos, nas tarefas abaixo') if ativos else '—' }}</span></div>
-      {% if c.tarefas|length == 1 and c.tarefas[0].codigo %}<div><span class="osc-k">Código</span><span class="osc-v osc-cod">{{ c.tarefas[0].codigo }}</span></div>{% endif %}
-      <div class="osc-feito"><span class="osc-k">Feito</span>
-        {% if c.n_sub %}<span class="osc-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ c.pct }}" aria-label="Subtarefas respondidas"><i style="width:{{ c.pct }}%"></i></span>
-        <span class="osc-v"><b>{{ c.pct }}%</b> <span class="mudo">{{ c.n_feitas }} de {{ c.n_sub }} subtarefas</span></span>
-        {% else %}<span class="osc-v mudo">OS sem subtarefas</span>{% endif %}</div>
-    </div>
-
-    <div class="osc-cols">
-      <dl class="osc-caixa osc-linhas">
-        <div><dt>Data do evento</dt><dd>{{ dia(c.evento) }}</dd></div>
-        <div><dt>Data fim</dt><dd>{{ dia(c.fim) }}</dd></div>
-        <div><dt>Programada para</dt><dd>{{ dia(c.programada, false) }}</dd></div>
-        <div><dt>Atribuído a</dt><dd>{{ c.atribuidos|join(', ') if c.atribuidos else '—' }}</dd></div>
-        <div><dt>Criado por</dt><dd>{{ c.criado_por or '—' }}</dd></div>
-      </dl>
-      <div class="osc-caixa osc-tempo">
-        <div><span class="osc-k">Duração total</span><b class="osc-num">{{ c.duracao or '—' }}</b><span class="mudo osc-aj">{% if c.duracao %}do evento ao fim{% elif not c.fim %}OS ainda sem data de fim{% else %}datas sem intervalo válido{% endif %}</span></div>
-        <div><span class="osc-k">Data de criação</span><b class="osc-num">{{ c.criada.strftime('%d/%m/%Y') if c.criada else '—' }}</b><span class="mudo osc-aj">{% if c.criada %}às {{ c.criada.strftime('%H:%M') }}{% endif %}</span></div>
-        <div class="osc-etq"><span class="osc-k">Etiquetas</span>{% for e in c.etiquetas %}<span class="osc-chip">{{ e }}</span>{% else %}<span class="mudo">nenhuma</span>{% endfor %}</div>
-      </div>
-    </div>
-
-    <h2 class="osc-sec">Título</h2>
-    <div class="osc-caixa osc-texto">{{ c.titulo or '—' }}</div>
-    <h2 class="osc-sec">Notas</h2>
-    <div class="osc-caixa osc-texto osc-pre">{{ c.notas or '—' }}</div>
-
-    <h2 class="osc-sec">Tarefas ({{ c.tarefas|length }}) <span class="mudo">clique na tarefa para ver as subtarefas</span></h2>
-    {% for g in c.tarefas %}
-    <details class="osc-tarefa"{% if c.tarefas|length <= 4 %} open{% endif %}>
-      <summary><span class="osc-n">{{ loop.index }}</span>
-        <span class="osc-tt"><b>{{ g.ativo or 'Tarefa' }}</b>{% if g.codigo %}<small>{{ g.codigo }}</small>{% endif %}</span>
-        <span class="cn-pill cn-{{ g.tom }}">{{ g.situacao }}</span>
-        <span class="mudo osc-conta">{% if g.subtarefas %}{{ g.feitas }} de {{ g.subtarefas|length }}{% endif %}</span></summary>
-      <dl class="osc-tarefa-d">
-        <div><dt>Técnico</dt><dd>{{ g.tecnico or '—' }}</dd></div>
-        <div><dt>Início</dt><dd>{{ dia(g.inicio) }}</dd></div>
-        <div><dt>Fim</dt><dd>{{ dia(g.fim) }}</dd></div>
-        <div><dt>Tempo de execução</dt><dd>{{ g.tempo or '—' }}</dd></div>
-        <div><dt>Anexos</dt><dd>{{ g.anexos or '—' }}</dd></div>
-      </dl>
-      {% if g.subtarefas %}<ol class="osc-subs">{% for s in g.subtarefas %}
-        <li class="{{ 'feito' if s.resposta else '' }}"><span class="osc-chk" aria-hidden="true">{% if s.resposta %}<i class="ph ph-check"></i>{% endif %}</span>
-          <span class="osc-p">{{ s.pergunta }}{% if s.tipo %}<span class="osc-tipo-s">{{ s.tipo }}</span>{% endif %}</span>
-          <span class="osc-r">{{ s.resposta or 'sem resposta' }}</span></li>{% endfor %}</ol>
-      {% else %}<p class="mudo osc-vazio">Tarefa sem subtarefas.</p>{% endif %}
-    </details>
-    {% endfor %}
-
-    <h2 class="osc-sec">Anexos da OS ({{ c.anexos|length }})</h2>
-    {% if c.anexos %}
-    {% set fotos = c.anexos|selectattr('imagem')|list %}{% set arquivos = c.anexos|rejectattr('imagem')|list %}
-    {% if fotos %}<ul class="osc-fotos">{% for a in fotos %}
-      <li><a href="{{ raiz }}/t/campo/cliente/os/{{ c.os }}/anexo/{{ a.i }}" target="_blank" rel="noopener"><img src="{{ raiz }}/t/campo/cliente/os/{{ c.os }}/anexo/{{ a.i }}" alt="{{ a.nome }}" loading="lazy"></a>
-        <span>{{ a.nome }}</span></li>{% endfor %}</ul>{% endif %}
-    {% if arquivos %}<ul class="osc-arquivos">{% for a in arquivos %}
-      <li><i class="ph ph-file" aria-hidden="true"></i><a class="vc-os" href="{{ raiz }}/t/campo/cliente/os/{{ c.os }}/anexo/{{ a.i }}" target="_blank" rel="noopener">{{ a.nome }}</a></li>{% endfor %}</ul>{% endif %}
-    {% else %}<p class="mudo osc-vazio">Nenhum anexo nesta OS.</p>{% endif %}
-  </article>
-
-  {% elif not o %}
+  {% if not o %}
   <div class="cn-cab"><div><p class="gc-eyebrow">Ordem de serviço</p><h1 class="cn-titulo">OS {{ numero }}</h1>
     <p class="cn-pergunta">Não achamos esta OS entre as das suas usinas.</p></div></div>
   {% else %}
@@ -105,4 +36,5 @@
   </section>
   {% endif %}
 </div>
+{% endif %}
 {% endblock %}

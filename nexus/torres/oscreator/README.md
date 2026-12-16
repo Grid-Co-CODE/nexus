@@ -1517,7 +1517,8 @@ várias imagens e incluir no PDF") e "inclua a opção de baixar na cadeia de ch
   os anexos do card (`_anexos_da_os`) e `api.get_os_recursos` (novo: `tasks.work_orders_resources_all_list`, o pedido do
   print; os campos são os do lançamento que o App de Campo copia desde a v274). Recurso que o Fracttal não devolveu sai
   no PDF como "não consegui ler", e não como "nenhum".
-- **O PDF** (`os_web/os_pdf.py`, reportlab): faixa navy com o logo e a OS; o status com a cor do card; os dados da OS;
+- **O PDF** (`os_web/os_pdf.py`, reportlab; desde 16/12/2026 também o da OS do cliente, `nexus/campo/os_completa.pdf`,
+  que passa `m["recursos"] = False` e a seção dos Recursos sai inteira, porque traz custo; None e [] seguem como eram): faixa navy com o logo e a OS; o status com a cor do card; os dados da OS;
   cada tarefa com as subtarefas e as respostas, na ordem do card; os recursos; as observações da OS; as fotos, duas por
   linha, num quadro da mesma altura (as das subtarefas com a subtarefa embaixo; a foto da OS que já é de subtarefa não
   repete), reduzidas a 1000 px (JPEG 72, deitada pelo EXIF fica em pé); os outros anexos pelo nome. Foto que não veio

@@ -1,4 +1,4 @@
-"""A OS inteira para o cliente, só leitura, no desenho do card do OS Creator (16/12/2026).
+"""A OS inteira para o cliente, só leitura, no card do OS Creator (16/12/2026).
 
 Levi, 16/12/2026, no Modo cliente da Athon: "ao clicar na OS deveria aparecer o card da OS, de acordo com o OS Creator. Aí
 na parte do histórico, quando a pessoa clica no número da OS, aparece tudo o card, todas as informações, as subtarefas, os
@@ -6,6 +6,12 @@ horários, as etiquetas, os responsáveis, quem criou, os anexos". O cartão de 
 retrato do banco (`fato_tarefa_os`), que não tem subtarefa, etiqueta, pessoa nem anexo, e não tem a OS concluída e
 conferida (16 das 31 rondas da Athon em dezembro). A regra de 08/11 ("quem fez, horas e comentário interno não vão")
 mudou com este pedido: o cliente vê o card inteiro, sem as ações.
+
+No mesmo dia, com o exemplo do card do OS Creator na mão (`card-os-exemplo.html`, o guia técnico do card): "Esse é o
+estilo [...] não coloca esses botões de baixo. Fluxo, enviar para verificação, concluir, cancelar e abrir chamado. Pode
+tirar. E fazer OS também em cima, tira [...] Só quero fechar, a PDF e qual foi a solicitação caso tenha". O card daqui é
+aquele, com as mesmas regras de conta (o "Feito", a situação da tarefa pela execução, a duração "1d 16h 20m", o status na
+cor do Fracttal), e sem nenhum botão que muda a OS: ficam o Fechar, o PDF e o número da solicitação.
 
 **De onde vem.** O card do OS Creator lê pelo RPC com o login do Fracttal de quem olha, que o cliente não tem. Aqui é o
 REST, com a credencial do Nexus (`campo.fracttal.ler`: só GET, no ritmo e no porteiro da cota da empresa, 200 por
@@ -15,11 +21,16 @@ minuto dividida com o App), as mesmas três leituras da Verificação de OS (`no
   3. `work_orders_attachments?folio=` (os anexos, com o link já assinado que vale 24 h).
 A 2 e a 3 só saem DEPOIS de conferir que a OS é de usina do cliente (a usina de cada tarefa pelo Ligador do cadastro,
 `groups_1_description` + código do ativo, o mesmo do `fato_tarefa_os`): OS de outro cliente custa um pedido e devolve
-None. A leitura fica `GUARDA_S` na memória por nº (o cliente que abre e volta não gasta a cota de novo).
+None. A leitura fica `GUARDA_S` na memória por nº (o cliente que abre e volta não gasta a cota de novo). A solicitação
+que gerou a OS vem da leitura das solicitações que o Nexus já faz por trás (`comando.solicitacoes_fracttal`), sem
+pedido a mais; a que ele ainda não leu fica sem o número, nunca com um inventado.
 
 **O que não vira texto.** O link do anexo NÃO vai ao navegador (como o PDF da PT, `pt_fracttal`): a imagem passa pelo
 Nexus (`anexo`). A localização (o GPS da subtarefa do tipo Localização e o "GPS lat,lon" que o App grava na descrição
-da foto) não aparece: lat/long nunca vira texto na tela.
+da foto) não aparece: lat/long nunca vira texto na tela nem no PDF.
+
+**O PDF** é o do OS Creator (`os_web/os_pdf.py`, o mesmo que o Fracttal junta para imprimir), montado com o que o card
+leu, sem a seção dos Recursos (traz custo, que o cliente não vê).
 """
 from __future__ import annotations
 
@@ -33,14 +44,19 @@ from . import nota_fracttal
 
 GUARDA_S = 300
 ARQUIVO_MAX = 25 * 1024 * 1024
+PDF_PRAZO_FOTOS_S = 60          # as fotos do PDF baixam até aqui; a que passar sai no PDF como "não veio"
 BRT = timezone(timedelta(hours=-3))
-STATUS_OS = {1: ("Em processo", "info"), 2: ("Em verificação", "ok"), 3: ("Concluída", "ok"), 4: ("Cancelada", "neutro")}
-ESTADO_TAREFA = {"nao_iniciada": ("Não iniciada", "neutro"), "em_progresso": ("Em execução", "info"),
-                 "pausada": ("Pausada", "alerta"), "finalizada": ("Concluída", "ok")}
+# o status da OS e a cor dele, os do card do OS Creator (`STATUS` do guia técnico)
+STATUS_OS = {1: ("Em Processo", "#F5A623"), 2: ("Em Verificação", "#4A9EF5"), 3: ("Concluída", "#48D07A"),
+             4: ("Cancelada", "#F5766B")}
+# a situação da tarefa pela execução, como o card (`situacao`): o código do Fracttal manda; sem ele, as datas
+SITUACAO = {"finalizada": ("Finalizada", "ok"), "em_progresso": ("Iniciada", "and"), "pausada": ("Pausada", "and"),
+            "nao_iniciada": ("Não iniciada", "nao")}
 # o tipo da subtarefa (`id_task_form_item_type`, o de-para medido em 11/12/2026, DEPARA_VERIFICACAO_OS.md)
 TIPO_SUBTAREFA = {1: "Texto", 2: "Sim/Não", 3: "Número", 4: "Verificação", 6: "Localização", 7: "Lista", 9: "Foto"}
 _VERIFICACAO = {"1": "Aprovado", "2": "Alerta", "3": "Falha"}
 _IMAGEM = re.compile(r"\.(jpe?g|png|gif|webp|bmp|heic)(\?|$)", re.I)
+_COR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 _GUARDA: dict = {}
 _TRAVA = threading.Lock()
@@ -64,22 +80,34 @@ def _quando(v) -> datetime | None:
     return d.astimezone(BRT)
 
 
+def _data_hora(d: datetime | None) -> str:
+    return d.strftime("%d/%m/%Y %H:%M") if d else "—"
+
+
+def _utc(d: datetime | None) -> str:
+    """A data como o PDF do OS Creator a recebe: ISO em UTC, sem fuso."""
+    return d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S") if d else ""
+
+
 def duracao(segundos) -> str:
-    """'2 h 05 min', '3 d 4 h', '12 min'; '' sem tempo."""
+    """'1d 16h 20m', '2h 5m', '12m' (o `duracao` do card); '' sem tempo."""
     try:
         s = int(float(segundos))
     except (TypeError, ValueError):
         return ""
     if s <= 0:
         return ""
+    d, s = divmod(s, 86400)
+    h, s = divmod(s, 3600)
     m = s // 60
-    if m < 60:
-        return f"{max(m, 1)} min"
-    h, m = divmod(m, 60)
-    if h < 24:
-        return f"{h} h {m:02d} min" if m else f"{h} h"
-    d, h = divmod(h, 24)
-    return f"{d} d {h} h" if h else f"{d} d"
+    return " ".join(p for p in (f"{d}d" if d else "", f"{h}h" if (h or d) else "", f"{m}m") if p)
+
+
+def iniciais(nome: str) -> str:
+    p = str(nome or "").split()
+    if not p:
+        return "?"
+    return ((p[0][:1]) + (p[-1][:1] if len(p) > 1 else "")).upper()
 
 
 def _nome(v) -> str:
@@ -93,6 +121,11 @@ def _ativo(w: dict) -> str:
     return (sem_endereco(bruto)[0] or "").strip() or _nome(w.get("code"))
 
 
+def _titulo_tarefa(w: dict) -> str:
+    from .regras_app import _txt_tarefa
+    return _nome(_txt_tarefa(w))
+
+
 def _resposta(s: dict) -> str:
     """A resposta da subtarefa como o card mostra; a localização não vira texto."""
     tipo = D._int(s.get("id_task_form_item_type"))
@@ -103,84 +136,157 @@ def _resposta(s: dict) -> str:
     if not v:
         return ""
     if tipo == 6:
-        return "registrada"
+        return "Localização registrada"
     if tipo == 2:
         return "Sim" if v.lower() in ("true", "1", "sim") else "Não" if v.lower() in ("false", "0", "nao", "não") else v
     if tipo == 4:
         return _VERIFICACAO.get(v[:1], v)
     if tipo == 9:
-        return "foto enviada"
+        return "Foto enviada"
     return v
 
 
-def _etiquetas(tarefas: list) -> list[str]:
-    out = []
+def _etiquetas(tarefas: list) -> list[dict]:
+    """[{nome, cor}]; a cor só quando é um hexadecimal de verdade (vai para o style)."""
+    out, vistos = [], set()
     for w in tarefas:
         for e in w.get("labels") or ():
-            t = _nome((e.get("description") or e.get("name")) if isinstance(e, dict) else e)
-            if t and t not in out:
-                out.append(t)
+            nome = _nome((e.get("description") or e.get("name")) if isinstance(e, dict) else e)
+            cor = str(e.get("color") or "").strip() if isinstance(e, dict) else ""
+            if nome and nome not in vistos:
+                vistos.add(nome)
+                out.append({"nome": nome, "cor": cor if _COR.match(cor) else ""})
     return out
 
 
-def montar(folio: int, tarefas: list, subtarefas: list, anexos: list, nomes_usina: list[str]) -> dict:
-    """O card a partir das três leituras cruas do REST (função pura: os testes conferem nela)."""
-    t0 = tarefas[0]
-    st = D._int(t0.get("id_status_work_order"))
-    status, tom = STATUS_OS.get(st, ("—", "neutro"))
+def _chave_foto(texto) -> str:
+    """A foto é da subtarefa pelos primeiros caracteres do nome (a regra da Verificação de OS, `_fotos_do_campo`)."""
+    from .regras_app import _norm
+    from .verificacao_os import NOME_DO_CAMPO
+    return _norm(texto)[:NOME_DO_CAMPO]
+
+
+def _situacao(w: dict, ini, fim) -> tuple[str, str]:
     from ..dados.fato_tarefa_os import ESTADO_TAREFA as CODIGO_ESTADO
     from ..texto import sem_acento
-    inicios = [d for d in (_quando(w.get("initial_date")) for w in tarefas) if d]
-    fins = [d for d in (_quando(w.get("final_date")) for w in tarefas) if d]
-    todas_feitas = all(CODIGO_ESTADO.get(sem_acento(w.get("task_status")).upper()) == "finalizada" for w in tarefas)
+    est = CODIGO_ESTADO.get(sem_acento(w.get("task_status")).upper())
+    if est in SITUACAO:
+        return SITUACAO[est]
+    return ("Finalizada", "ok") if fim else ("Iniciada", "and") if ini else ("Não iniciada", "nao")
+
+
+def _conta(subs: list) -> dict:
+    total = len(subs)
+    feitas = sum(1 for s in subs if s["feita"])
+    pct = round(100 * feitas / total) if total else None
+    classe = "vazia" if not total else "cheia" if feitas == total else "zerada" if not feitas else "parcial"
+    return {"total": total, "feitas": feitas, "pct": pct, "classe": classe}
+
+
+def montar(folio: int, tarefas: list, subtarefas: list, anexos: list, nomes_usina: list[str],
+           solicitacao: str = "") -> dict:
+    """O card a partir das três leituras cruas do REST (função pura: os testes conferem nela)."""
+    from ..dados.fato_tarefa_os import ESTADO_TAREFA as CODIGO_ESTADO
+    from ..texto import sem_acento
+    ordem = sorted(tarefas, key=lambda x: D._int(x.get("id_work_orders_tasks")) or 0)
+    t0 = ordem[0]
+    st = D._int(t0.get("id_status_work_order"))
+    status, cor = STATUS_OS.get(st, ("—", "#8A93A8"))
+    inicios = [d for d in (_quando(w.get("initial_date")) for w in ordem) if d]
+    fins = [d for d in (_quando(w.get("final_date")) for w in ordem) if d]
+    todas_feitas = all(CODIGO_ESTADO.get(sem_acento(w.get("task_status")).upper()) == "finalizada" for w in ordem)
     evento = min(inicios, default=None)
     fim = max(fins, default=None) if (todas_feitas or st in (2, 3)) else None
+
     subs_de: dict = {}
     for s in sorted(subtarefas, key=lambda x: D._int(x.get("order_number")) or 0):
         subs_de.setdefault(str(s.get("id_work_order_task")), []).append(s)
+    # cada anexo: da subtarefa (o nome dele é o da subtarefa, na mesma tarefa) ou da OS
+    chaves_sub = {(tid, _chave_foto(s.get("description"))) for tid, ss in subs_de.items() for s in ss
+                  if _chave_foto(s.get("description"))}
     lista_anexos = []
     for i, a in enumerate(anexos):
         desc, _gps = nota_fracttal.descricao_da_foto(a.get("description"))
         valor = str(a.get("value") or "")
+        tid = str(a.get("id_work_order_task") or "")
         lista_anexos.append({"i": i, "nome": desc or "Anexo", "imagem": bool(_IMAGEM.search(valor.split("?")[0] + "?")),
-                             "tarefa": str(a.get("id_work_order_task") or "")})
+                             "tarefa": tid, "da_sub": (tid, _chave_foto(desc)) in chaves_sub})
+
     grupos = []
-    for w in sorted(tarefas, key=lambda x: D._int(x.get("id_work_orders_tasks")) or 0):
+    for n, w in enumerate(ordem, 1):
         tid = str(w.get("id_work_orders_tasks") or "")
+        ini = _quando(w.get("initial_date"))
         est = CODIGO_ESTADO.get(sem_acento(w.get("task_status")).upper())
-        rot, tm = ESTADO_TAREFA.get(est, ("—", "neutro"))
-        subs = [{"pergunta": _nome(s.get("description")), "tipo": TIPO_SUBTAREFA.get(D._int(s.get("id_task_form_item_type")), ""),
-                 "resposta": _resposta(s)} for s in subs_de.get(tid, []) if _nome(s.get("description"))]
-        ini, fi = _quando(w.get("initial_date")), _quando(w.get("final_date"))
-        grupos.append({"id": tid, "ativo": _ativo(w), "codigo": _nome(w.get("code")), "situacao": rot, "tom": tm,
-                       "tecnico": _nome(w.get("personnel_description")), "inicio": ini, "fim": fi if est == "finalizada" else None,
-                       "tempo": duracao(w.get("real_duration")), "subtarefas": subs,
-                       "feitas": sum(1 for s in subs if s["resposta"]),
-                       "anexos": sum(1 for a in lista_anexos if a["tarefa"] == tid)})
-    n_sub = sum(len(g["subtarefas"]) for g in grupos)
-    n_feitas = sum(g["feitas"] for g in grupos)
-    tipos = []
-    for w in tarefas:
-        t = _nome(w.get("tasks_log_task_type_main"))
-        if t and t not in tipos:
-            tipos.append(t)
-    atribuidos = []
-    for w in tarefas:
-        p = _nome(w.get("personnel_description"))
-        if p and p not in atribuidos:
-            atribuidos.append(p)
-    return {"os": folio, "status": status, "tom": tom, "tipo": " · ".join(tipos), "titulo": _nome(t0.get("description")),
-            "notas": str(t0.get("note") or "").strip(), "usinas": nomes_usina, "etiquetas": _etiquetas(tarefas),
-            "criado_por": _nome(t0.get("created_by")), "criada": _quando(t0.get("creation_date")),
-            "atribuidos": atribuidos, "evento": evento, "fim": fim,
-            "duracao": duracao((fim - evento).total_seconds()) if (evento and fim and fim > evento) else "",
-            "programada": _quando(t0.get("date_maintenance")),
-            "tarefas": grupos, "n_sub": n_sub, "n_feitas": n_feitas,
-            "pct": round(100 * n_feitas / n_sub) if n_sub else None, "anexos": lista_anexos}
+        fi = _quando(w.get("final_date")) if est == "finalizada" else None
+        situacao, sit = _situacao(w, ini, fi)
+        subs = []
+        for s in subs_de.get(tid, []):
+            pergunta = _nome(s.get("description"))
+            if not pergunta:
+                continue
+            fotos = [a["i"] for a in lista_anexos
+                     if a["da_sub"] and a["tarefa"] == tid and _chave_foto(a["nome"]) == _chave_foto(pergunta)]
+            resposta = _resposta(s)
+            subs.append({"descricao": pergunta, "tipo": TIPO_SUBTAREFA.get(D._int(s.get("id_task_form_item_type")), "Outro"),
+                         "resposta": resposta, "feita": bool(resposta or fotos), "fotos": fotos})
+        prog = _quando(w.get("date_maintenance"))
+        execucao = (f"{ini:%d/%m %H:%M} → " + (f"{fi:%d/%m %H:%M}" if fi else "em aberto")) if ini else "sem registro"
+        c = _conta(subs)
+        grupos.append({"n": n, "id": tid, "titulo": _titulo_tarefa(w) or _ativo(w) or f"Tarefa {n}", "ativo": _ativo(w),
+                       "codigo": _nome(w.get("code")), "situacao": situacao, "sit": sit,
+                       "tipo": _nome(w.get("tasks_log_task_type_main")), "programada": f"{prog:%d/%m}" if prog else "—",
+                       "execucao": execucao, "tecnico": _nome(w.get("personnel_description")),
+                       "tempo": duracao(w.get("real_duration")), "nota": str(w.get("task_note") or "").strip(),
+                       "subtarefas": subs, "conta": c, "anexos": sum(1 for a in lista_anexos if a["tarefa"] == tid),
+                       "inicio": ini, "fim": fi, "prog_dt": prog})
+
+    def _unicos(campo) -> list[str]:
+        out = []
+        for w in ordem:
+            v = campo(w)
+            if v and v not in out:
+                out.append(v)
+        return out
+
+    todas = [s for g in grupos for s in g["subtarefas"]]
+    criada = _quando(t0.get("creation_date"))
+    dur = duracao((fim - evento).total_seconds()) if (evento and fim and fim > evento) else ""
+    cancelamento = _nome(t0.get("work_orders_status_custom_description")) if st == 4 else ""
+    return {"os": folio, "wid": D._int(t0.get("id_work_order")), "status_id": st, "status": status, "status_cor": cor,
+            "tipo": " · ".join(_unicos(lambda w: _nome(w.get("tasks_log_task_type_main")))) or "OS",
+            "solicitacao": str(solicitacao or "").strip(),
+            "usinas": nomes_usina, "ativos": _unicos(_ativo), "codigo": " · ".join(_unicos(lambda w: _nome(w.get("code")))),
+            "feito": _conta(todas), "evento": _data_hora(evento), "fim": _data_hora(fim),
+            "atribuidos": [{"nome": p, "iniciais": iniciais(p)} for p in _unicos(lambda w: _nome(w.get("personnel_description")))],
+            "criado_por": _nome(t0.get("created_by")),
+            "duracao": dur, "duracao_ajuda": ("OS ainda sem data de fim" if not fim else "do evento ao fim" if dur
+                                              else "datas sem intervalo válido"),
+            "criada_data": f"{criada:%d/%m/%Y}" if criada else "—",
+            "criada_hora": f"às {criada:%H:%M}" if criada else "sem a data no Fracttal",
+            "etiquetas": _etiquetas(ordem), "titulo": _nome(t0.get("description")) or grupos[0]["titulo"],
+            "notas": str(t0.get("note") or "").strip(),
+            "tarefas": grupos, "varias": len(grupos) > 1, "anexos": lista_anexos,
+            "n_anexos_sub": sum(1 for a in lista_anexos if a["da_sub"]),
+            "n_anexos_os": sum(1 for a in lista_anexos if not a["da_sub"]),
+            "registro": [("Tipo de tarefa", " · ".join(_unicos(lambda w: _nome(w.get("tasks_log_task_type_main")))) or "—"),
+                         ("Classificação", " · ".join(_unicos(lambda w: _nome(w.get("tasks_log_types_description")))) or "—"),
+                         ("Criticidade", " · ".join(_unicos(lambda w: _nome(w.get("priorities_description")))) or "—")],
+            "cancelamento": cancelamento,
+            "_evento_dt": evento, "_fim_dt": fim}
 
 
-def _ler(folio: int, usinas: set[int] | None, b, leitor=None) -> tuple[dict, list, set]:
-    """(o card, os anexos crus com o link, as usinas da OS). OSDeOutro quando não existe ou não é de usina do cliente."""
+def _solicitacao(wid) -> str:
+    """O nº da solicitação que gerou a OS, da leitura das solicitações que o Nexus já faz; '' sem ela."""
+    try:
+        from flask import current_app
+        from ..comando import solicitacoes_fracttal as SF
+        return SF.codigo_da_os(wid, current_app._get_current_object())
+    except Exception:           # noqa: BLE001 — sem a leitura, o card sai sem o número
+        return ""
+
+
+def _ler(folio: int, usinas: set[int] | None, b, leitor=None) -> dict:
+    """As leituras cruas da OS e as usinas dela. OSDeOutro quando não existe ou não é de usina do cliente."""
     tarefas = [w for w in nota_fracttal.tarefas_da_os(folio, leitor) if str(w.get("wo_folio")) == str(folio)]
     if not tarefas:
         raise OSDeOutro(folio)
@@ -194,44 +300,121 @@ def _ler(folio: int, usinas: set[int] | None, b, leitor=None) -> tuple[dict, lis
     subtarefas = nota_fracttal.subtarefas_da_os(folio, leitor)
     anexos = nota_fracttal.anexos_da_os(folio, leitor)
     nomes = sorted(str((b.por_id.get(u) or {}).get("nome") or "") for u in uids)
-    return montar(folio, tarefas, subtarefas, anexos, [n for n in nomes if n]), anexos, uids
+    return {"tarefas": tarefas, "subtarefas": subtarefas, "anexos": anexos, "uids": uids, "nomes": [n for n in nomes if n]}
 
 
-def _guardado(folio: int, usinas: set[int] | None, b, leitor=None) -> tuple[dict, list]:
-    """(o card, os anexos crus), da guarda de `GUARDA_S` ou do Fracttal, conferida a usina de quem pede."""
+def _guardado(folio: int, usinas: set[int] | None, b, leitor=None) -> dict:
+    """As leituras cruas, da guarda de `GUARDA_S` ou do Fracttal, conferida a usina de quem pede."""
     agora = time.time()
     with _TRAVA:
         g = _GUARDA.get(folio)
     if g and agora - g[0] < GUARDA_S:
-        _t, card, anexos, uids = g
-        if usinas is not None and (not uids or not uids <= usinas):
+        cru = g[1]
+        if usinas is not None and (not cru["uids"] or not cru["uids"] <= usinas):
             raise OSDeOutro(folio)
-        return card, anexos
-    card, anexos, uids = _ler(folio, usinas, b, leitor)
+        return cru
+    cru = _ler(folio, usinas, b, leitor)
     with _TRAVA:
         for k in [k for k, v in _GUARDA.items() if agora - v[0] >= GUARDA_S]:
             _GUARDA.pop(k, None)
-        _GUARDA[folio] = (agora, card, anexos, uids)
-    return card, anexos
+        _GUARDA[folio] = (agora, cru)
+    return cru
+
+
+def _card(folio: int, cru: dict) -> dict:
+    wid = D._int(cru["tarefas"][0].get("id_work_order"))
+    return montar(folio, cru["tarefas"], cru["subtarefas"], cru["anexos"], cru["nomes"], _solicitacao(wid))
 
 
 def ler(folio: int, usinas: set[int] | None, b, leitor=None) -> dict:
     """O card da OS `folio` para quem vê `usinas` (None = a Grid, todas)."""
-    return _guardado(folio, usinas, b, leitor)[0]
+    return _card(folio, _guardado(folio, usinas, b, leitor))
+
+
+def _baixar(url: str) -> bytes:
+    import requests
+    r = requests.get(str(url or ""), timeout=30)
+    r.raise_for_status()
+    if len(r.content) > ARQUIVO_MAX:
+        raise ValueError("arquivo grande demais")
+    return r.content
 
 
 def anexo(folio: int, i: int, usinas: set[int] | None, b, leitor=None) -> tuple[bytes, str, str]:
     """(o arquivo, o tipo, o nome) do anexo `i` da OS, baixado pelo Nexus: o link assinado não vai ao navegador."""
-    card, crus = _guardado(folio, usinas, b, leitor)
-    if not (0 <= i < len(crus)):
+    cru = _guardado(folio, usinas, b, leitor)
+    if not (0 <= i < len(cru["anexos"])):
         raise OSDeOutro(folio)
     import requests
-    r = requests.get(str(crus[i].get("value") or ""), timeout=30)
+    r = requests.get(str(cru["anexos"][i].get("value") or ""), timeout=30)
     r.raise_for_status()
     if len(r.content) > ARQUIVO_MAX:
         raise OSDeOutro(folio)
     tipo = r.headers.get("Content-Type", "application/octet-stream").split(";")[0].strip() or "application/octet-stream"
-    return r.content, tipo, card["anexos"][i]["nome"]
+    desc, _gps = nota_fracttal.descricao_da_foto(cru["anexos"][i].get("description"))
+    return r.content, tipo, desc or "Anexo"
+
+
+def modelo_pdf(card: dict, cru: dict) -> tuple[dict, list, list]:
+    """(o `d` do card do OS Creator, os anexos das subtarefas, os anexos da OS), no formato que o `os_pdf.modelo` lê."""
+    tarefas, subtarefas = [], []
+    for g in card["tarefas"]:
+        tarefas.append({"id": g["id"], "titulo": g["titulo"], "ativo": g["ativo"], "tipo": g["tipo"],
+                        "programada": _utc(g["prog_dt"]), "inicio": _utc(g["inicio"]), "fim": _utc(g["fim"]),
+                        "nota": g["nota"]})
+        subtarefas += [{"id_tarefa": g["id"], "descricao": s["descricao"], "tipo": s["tipo"], "resposta": s["resposta"],
+                        "feito": s["feita"]} for s in g["subtarefas"]]
+    d = {"folio": str(card["os"]), "descricao": card["titulo"], "status_id": card["status_id"],
+         "ativo": " · ".join(card["ativos"]), "code": card["codigo"], "tipo": card["registro"][0][1],
+         "classif": card["registro"][1][1], "criticidade": card["registro"][2][1],
+         "responsavel": ", ".join(p["nome"] for p in card["atribuidos"]), "criado_por": card["criado_por"],
+         "event_date": _utc(card["_evento_dt"]), "data_fim": _utc(card["_fim_dt"]), "solicitacao": card["solicitacao"],
+         "os_pai": "", "etiquetas": [{"nome": e["nome"]} for e in card["etiquetas"]], "tarefas": tarefas,
+         "subtarefas": subtarefas, "notas": card["notas"], "cancel_motivo": card["cancelamento"]}
+    sub_de = {}
+    for g in card["tarefas"]:
+        for s in g["subtarefas"]:
+            for i in s["fotos"]:
+                sub_de[i] = s["descricao"]
+    a_sub, a_os = [], []
+    for a in card["anexos"]:
+        link = str(cru["anexos"][a["i"]].get("value") or "")
+        if a["da_sub"]:
+            a_sub.append({"nome": a["nome"], "descricao": a["nome"], "subtarefa": sub_de.get(a["i"], ""), "url": link,
+                          "value": link, "is_image": a["imagem"]})
+        else:
+            a_os.append({"nome": f'{a["nome"]} #{a["i"] + 1}', "url": link, "value": link, "is_image": a["imagem"],
+                         "user": ""})
+    return d, a_sub, a_os
+
+
+def pdf(folio: int, usinas: set[int] | None, b, leitor=None, baixar=None) -> tuple[bytes, str]:
+    """(o PDF, o nome do arquivo): o PDF do OS Creator, sem os Recursos (custo)."""
+    import os
+    from concurrent.futures import ThreadPoolExecutor
+    from ..torres.oscreator import ponte
+    os_pdf = ponte.modulo_do_clone("os_web.os_pdf")
+    cru = _guardado(folio, usinas, b, leitor)
+    card = _card(folio, cru)
+    d, a_sub, a_os = modelo_pdf(card, cru)
+    m = os_pdf.modelo(d, anexos_sub=a_sub, anexos_os=a_os, local=("", ", ".join(card["usinas"]), ""))
+    m["recursos"] = False                   # a seção sai inteira (`os_pdf._gerar`): o recurso traz custo
+    baixar = baixar or _baixar
+    inicio = time.monotonic()
+
+    def _foto(f):
+        if time.monotonic() - inicio > PDF_PRAZO_FOTOS_S:
+            return None
+        try:
+            return os_pdf.reduzir(baixar(f["item"]["url"]))
+        except Exception:                   # noqa: BLE001 — a que não vem sai no PDF dizendo isso
+            return None
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        fotos = list(ex.map(_foto, m["fotos"]))
+    logo = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(os_pdf.__file__))), "assets", "grid-logo.png")
+    dados = os_pdf.gerar(m, fotos=fotos, gerado_em=datetime.now(BRT).strftime("%d/%m/%Y %H:%M"),
+                         logo=logo if os.path.exists(logo) else None)
+    return dados, f"OS {folio}.pdf"
 
 
 def limpar() -> None:

@@ -1,0 +1,134 @@
+{# O card da OS do cliente (16/12/2026): o card do OS Creator, como no exemplo que o Levi mandou (o guia técnico do card,
+   "Esse é o estilo"), SEM NENHUMA AÇÃO: "não coloca esses botões de baixo. Fluxo, enviar para verificação, concluir,
+   cancelar e abrir chamado [...] E fazer OS também em cima, tira [...] Só quero fechar, a PDF e qual foi a solicitação
+   caso tenha". Também saíram o "trocar" do responsável, o "editar" da etiqueta e das notas e o "Incluir anexo".
+   A conta é de nexus/campo/os_completa.py; o desenho, de static/os-card.css (tudo debaixo de .osx).
+   `parcial`: dentro da janela que abre por cima da tela (static/cliente-os.js), e o Fechar fecha a janela; sem ele, a
+   página da OS, e o Fechar volta para a tela de onde veio. #}
+{% macro ico(n, px) %}{% set ICONES = {
+    'copy': '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    'calendar': '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 9h16"/><path d="M8 3v4"/><path d="M16 3v4"/>',
+    'doc': '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/>',
+    'clock': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    'user': '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    'userplus': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/>',
+    'camera': '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+    'monitor': '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
+    'file': '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'
+  } %}<svg class="ico" width="{{ px }}" height="{{ px }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ ICONES[n]|safe }}</svg>{% endmacro %}
+{% macro cor(c) %}color:{{ c }};background:{{ c }}29;border-color:{{ c }}6b{% endmacro %}
+{% set base_os = raiz ~ '/t/campo/cliente/os/' ~ c.os %}
+{% macro fotos(lista, base) %}<div class="det-galeria">{% for a in lista %}
+  {% if a.imagem %}<a class="det-foto" href="{{ base }}/anexo/{{ a.i }}" target="_blank" rel="noopener"><img src="{{ base }}/anexo/{{ a.i }}" alt="{{ a.nome }}" loading="lazy"><span>{{ a.nome }}</span></a>
+  {% else %}<a class="det-arq" href="{{ base }}/anexo/{{ a.i }}" target="_blank" rel="noopener">{{ ico('file', 16) }}{{ a.nome }}</a>{% endif %}
+{% endfor %}</div>{% endmacro %}
+{% macro sub(s, anexos, base) %}<details class="det-sub{% if s.feita %} feito{% endif %}"><summary><span class="det-chk" aria-hidden="true">&#10003;</span><span class="det-sub-t">{{ s.descricao }}</span><span class="det-kind">{{ s.tipo }}</span><span class="det-chev" aria-hidden="true">&#8250;</span></summary>
+  {% if s.resposta %}<div class="det-ans">{{ s.resposta }}</div>{% elif not s.fotos %}<div class="det-ans vazia">Sem resposta registrada.</div>{% endif %}
+  {% if s.fotos %}<div class="det-ans-fotos">{{ fotos(anexos|selectattr('i', 'in', s.fotos)|list, base) }}</div>{% endif %}
+</details>{% endmacro %}
+{% macro barra(k) %}<div class="det-prog"><div class="det-prog-f{% if k.classe == 'parcial' %} parcial{% endif %}" style="width:{{ k.pct or 0 }}%"></div></div>{% endmacro %}
+<section class="det" data-os="{{ c.os }}" aria-labelledby="titulo-os-{{ c.os }}">
+  <header class="det-top">
+    <span class="det-ico-round">{{ ico('copy', 20) }}</span>
+    <div class="det-num"><div class="det-os" id="titulo-os-{{ c.os }}">OS {{ c.os }}</div><div class="det-num-sub">Ordem de serviço</div></div>
+    <span class="det-badge">{{ c.tipo }}</span>
+    <span class="os-status" style="{{ cor(c.status_cor) }}">{{ c.status }}</span>
+    <span class="os-cresce"></span>
+    <a class="det-pdf" href="{{ base_os }}/pdf" data-pdf title="Baixa a OS em PDF"><svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7.5 8 11l3.5-3.5M3 13.5h10"/></svg><span data-pdf-t>PDF</span></a>
+    {% if c.solicitacao %}<span class="det-pill">{{ ico('doc', 16) }}Solicitação <i>{{ c.solicitacao }}</i></span>{% endif %}
+  </header>
+
+  <div class="det-corpo">
+    <div class="os-resultado ruim" data-os-msg role="status" hidden></div>
+
+    <div class="det-card det-banner">
+      <div class="det-banner-campo"><span class="det-sec">{{ 'Usinas' if c.usinas|length > 1 else 'Usina' }}</span><b class="det-banner-t">{{ c.usinas|join(' · ') or '—' }}</b></div>
+      <div class="det-banner-campo"><span class="det-sec">Ativo</span>
+        {% if c.ativos|length > 1 %}<details class="det-banner-ativos"><summary>Ativos ({{ c.ativos|length }}) <span class="det-ativos-chev" aria-hidden="true">&#8250;</span></summary>
+          <div class="det-ativos">{% for a in c.ativos %}<span class="det-ativo">{{ a }}</span>{% endfor %}</div></details>
+        {% else %}<span class="det-banner-ativo">{{ c.ativos[0] if c.ativos else '—' }}</span>{% endif %}</div>
+      <div class="det-banner-campo"><span class="det-sec">Código</span><span class="det-banner-code">{{ c.codigo or '—' }}</span></div>
+      <div class="det-banner-campo det-feito {{ c.feito.classe }}"><span class="det-sec">Feito</span>
+        <div class="det-feito-linha">
+          <span class="det-bat" role="progressbar" aria-label="Subtarefas concluídas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ c.feito.pct or 0 }}"><span class="det-bat-in"><span class="det-prog-f{% if c.feito.classe == 'parcial' %} parcial{% endif %}" style="width:{{ c.feito.pct or 0 }}%"></span></span></span>
+          <b class="det-v det-bat-pct">{{ '—' if c.feito.pct is none else c.feito.pct ~ '%' }}</b>
+        </div>
+        <span class="det-ajuda">{{ (c.feito.feitas ~ ' de ' ~ c.feito.total ~ ' subtarefas') if c.feito.total else 'OS sem subtarefas' }}</span>
+      </div>
+    </div>
+
+    <div class="det-cols">
+      <div class="det-card det-rows">
+        <div class="det-row">{{ ico('calendar', 18) }}<span class="det-k">Data do evento</span><span class="det-v">{{ c.evento }}</span></div>
+        <div class="det-row">{{ ico('calendar', 18) }}<span class="det-k">Data fim</span><span class="det-v">{{ c.fim }}</span></div>
+        <div class="det-row">{{ ico('user', 18) }}<span class="det-k">Atribuído a</span><span class="det-v det-pessoa">{% for p in c.atribuidos %}<span class="det-pessoa-i"><span class="det-av" aria-hidden="true">{{ p.iniciais }}</span><b>{{ p.nome }}</b></span>{% else %}—{% endfor %}</span></div>
+        <div class="det-row">{{ ico('userplus', 18) }}<span class="det-k">Criado por</span><span class="det-v">{{ c.criado_por or '—' }}</span></div>
+      </div>
+      <div class="det-card det-dur com-bat">
+        <div class="det-dur-txt">
+          <div class="det-sec-h"><span class="det-ico-round s">{{ ico('clock', 16) }}</span><span class="det-sec">Duração total</span></div>
+          <div class="det-dur-v">{{ c.duracao or '—' }}</div><div class="det-ajuda">{{ c.duracao_ajuda }}</div>
+        </div>
+        <div class="det-dur-txt det-criada">
+          <span class="det-sec">Data de criação</span>
+          <div class="det-dur-v">{{ c.criada_data }}</div><div class="det-ajuda">{{ c.criada_hora }}</div>
+        </div>
+        <div class="det-etq-l"><span class="det-sec">{{ 'Etiquetas' if c.etiquetas|length > 1 else 'Etiqueta' }}</span>
+          {% for e in c.etiquetas %}<span class="det-chip"{% if e.cor %} style="{{ cor(e.cor) }}"{% endif %}>{{ e.nome }}</span>{% else %}<span class="det-ajuda">nenhuma</span>{% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="det-sec">Título</div>
+    <div class="det-box det-box-t">{{ c.titulo or '—' }}</div>
+
+    <div class="det-sec">Notas</div>
+    <div class="det-box det-pre">{{ c.notas or '—' }}</div>
+
+    {% if c.varias %}
+    <div class="det-sec-line"><span class="det-sec">Tarefas ({{ c.tarefas|length }})</span><span class="det-ajuda">clique na tarefa para ver as subtarefas dela</span><span class="os-cresce"></span><span class="det-pill-ok">{{ c.feito.feitas }} de {{ c.feito.total }} subtarefas concluídas</span></div>
+    {{ barra(c.feito) }}
+    {% for t in c.tarefas %}
+    <details class="det-tarefa{% if t.conta.total and t.conta.feitas == t.conta.total %} feito{% endif %}"><summary>
+      <span class="det-tarefa-n">{{ t.n }}</span>
+      <span class="det-tarefa-t"><b>{{ t.titulo }}</b><small>{{ t.ativo }}</small></span>
+      <span class="det-situ {{ t.sit }}">{{ t.situacao }}</span>
+      {% if t.anexos %}<span class="det-tarefa-anx">{{ ico('camera', 13) }}{{ t.anexos }}</span>{% endif %}
+      <span class="det-tarefa-c{% if t.conta.total and t.conta.feitas == t.conta.total %} ok{% elif t.conta.feitas %} parcial{% endif %}">{{ t.conta.feitas }} de {{ t.conta.total }} concluídas</span>
+      <span class="det-chev" aria-hidden="true">&#8250;</span></summary>
+      <div class="det-tarefa-corpo">
+        <p class="det-tarefa-info">{% if t.tipo %}<span>Tipo <b>{{ t.tipo }}</b></span><span>·</span>{% endif %}<span>Programada <b>{{ t.programada }}</b></span><span>·</span><span>Execução <b>{{ t.execucao }}</b></span>{% if t.tempo %}<span>·</span><span>Tempo <b>{{ t.tempo }}</b></span>{% endif %}{% if t.tecnico %}<span>·</span><span>Técnico <b>{{ t.tecnico }}</b></span>{% endif %}</p>
+        {% if t.nota %}<div class="det-box det-pre det-tarefa-nota">{{ t.nota }}</div>{% endif %}
+        {% for s in t.subtarefas %}{{ sub(s, c.anexos, base_os) }}{% else %}<span class="det-ajuda">Sem subtarefas.</span>{% endfor %}
+      </div>
+    </details>
+    {% endfor %}
+    {% else %}
+    {% set t = c.tarefas[0] %}
+    {% if t.subtarefas %}
+    <div class="det-sec-line"><span class="det-sec">Subtarefas</span><span class="det-ajuda">clique para ver a resposta</span><span class="os-cresce"></span><span class="det-pill-ok">{{ c.feito.feitas }} de {{ c.feito.total }} concluídas</span></div>
+    {{ barra(c.feito) }}
+    {% for s in t.subtarefas %}{{ sub(s, c.anexos, base_os) }}{% endfor %}
+    {% else %}<div class="det-sec">Subtarefas</div><span class="det-ajuda">Sem subtarefas.</span>{% endif %}
+    <p class="det-tarefa-info det-exec">{% if t.tecnico %}<span>Técnico <b>{{ t.tecnico }}</b></span><span>·</span>{% endif %}<span>Programada <b>{{ t.programada }}</b></span><span>·</span><span>Execução <b>{{ t.execucao }}</b></span>{% if t.tempo %}<span>·</span><span>Tempo <b>{{ t.tempo }}</b></span>{% endif %}</p>
+    {% endif %}
+
+    <div class="det-sec">Anexos da OS</div>
+    <div class="det-cols">
+      <div class="det-card det-anexo v"><span class="det-ico-sq v">{{ ico('camera', 22) }}</span><span class="det-anexo-t"><b>Anexos das subtarefas</b><small>do técnico, dentro de cada subtarefa</small></span><span class="det-n v">{{ c.n_anexos_sub }}</span></div>
+      <div class="det-card det-anexo a"><span class="det-ico-sq a">{{ ico('monitor', 22) }}</span><span class="det-anexo-t"><b>Anexos da OS</b><small>{{ 'abaixo' if c.n_anexos_os else 'nenhum' }}</small></span><span class="det-n a">{{ c.n_anexos_os }}</span></div>
+    </div>
+    {% set da_os = c.anexos|rejectattr('da_sub')|list %}
+    {% if da_os %}{{ fotos(da_os, base_os) }}{% endif %}
+
+    <div class="det-sec">Registro no Fracttal</div>
+    <p class="det-reg">{% for k, v in c.registro %}{% if not loop.first %}<span>·</span>{% endif %}<span>{{ k }} <b>{{ v }}</b></span>{% endfor %}</p>
+    {% if c.cancelamento %}<p class="os-erro">Cancelada: {{ c.cancelamento }}</p>{% endif %}
+  </div>
+
+  <footer class="det-foot">
+    <span class="det-ajuda">{{ c.feito.total }} subtarefa(s){% if c.varias %} em {{ c.tarefas|length }} tarefas{% endif %}</span><span class="os-cresce"></span>
+    {% if parcial %}<button type="button" class="det-b ghost" data-fechar>Fechar</button>
+    {% else %}<a class="det-b ghost" href="{{ raiz }}{{ volta }}">Fechar</a>{% endif %}
+  </footer>
+</section>
