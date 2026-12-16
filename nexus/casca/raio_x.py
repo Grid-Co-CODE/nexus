@@ -146,9 +146,11 @@ def _decimal(x: float) -> str:
 
 
 def _troca_mb_s(v0: dict, v1: dict, janela_s: float) -> str:
-    """O swap trocado na janela, em MB/s (páginas de 4 KB); "0" sem troca."""
+    """O swap trocado na janela, em MB/s (páginas de 4 KB); "0" sem troca. A troca que arredonda para "0,0" também é "0"
+    (15/12/2026: umas poucas páginas punham o alto do Raio-X em "Atenção" com "trocando 0,0 MB/s")."""
     paginas = sum(max(0, v1.get(k, 0) - v0.get(k, 0)) for k in ("pswpin", "pswpout"))
-    return _decimal(paginas * 4 / 1024 / max(janela_s, 1e-6)) if paginas else "0"
+    taxa = _decimal(paginas * 4 / 1024 / max(janela_s, 1e-6)) if paginas else "0"
+    return "0" if taxa == "0,0" else taxa
 
 
 def _maquina(s0, s1, v0: dict, v1: dict, janela_s: float):

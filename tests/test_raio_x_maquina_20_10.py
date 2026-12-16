@@ -78,3 +78,12 @@ def test_a_pagina_sem_o_linux_fica_como_era(app, logado, monkeypatch):
     monkeypatch.setattr(R, "_processador", lambda janela_s=1.0: {"pct": 37, "nucleos": 4, "carga": None})
     h = logado.get("/t/base/raio-x").get_data(as_text=True)
     assert "Memória da máquina" not in h and "(só no Linux)" in h
+
+
+def test_troca_que_arredonda_para_zero_nao_e_troca():
+    """Raio-X de 15/12/2026 às 23:58: "A máquina está trocando com o swap agora (0,0 MB/s)" no alto, em "Atenção". Umas
+    poucas páginas na janela de 1 s dão menos de 0,05 MB/s, e o "0,0" passava pelo teste do "0"."""
+    v0, v1 = {"pswpin": 0, "pswpout": 0}, {"pswpin": 5, "pswpout": 3}     # 8 páginas = 0,03 MB em 1 s
+    assert R._troca_mb_s(v0, v1, 1.0) == "0"
+    p = R.parecer([], 16, None, {"trocando_mb_s": R._troca_mb_s(v0, v1, 1.0)}, None, ())
+    assert p["tom"] == "ok"
