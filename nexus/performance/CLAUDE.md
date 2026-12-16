@@ -9,7 +9,7 @@ Plataforma de Performance (repositório PerformancePainel) continua o motor e de
 gravação, dentro de uma moldura (iframe) do Nexus. Nada da plataforma passa pelo processo do Nexus (a ponte passava): o
 navegador fala com cada sistema.
 
-- **O mapa** (`porta.py`, `MAPA`): as 12 telas (assinatura `a367b456b4b85a40`, desde 03/12/2026), `torre · tela -> caminho na plataforma`. Fonte única: o Nexus é o dono;
+- **O mapa** (`porta.py`, `MAPA`): as 13 telas (assinatura `47413fefea0b3c63`, desde 16/12/2026, com a Análise de inversores), `torre · tela -> caminho na plataforma`. Fonte única: o Nexus é o dono;
   a plataforma tem a cópia em `plataforma/porta_nexus.py`. Os dois comparam o mesmo texto canônico
   (`texto_canonico_do_mapa`; `tests/test_porta_mapa.py` aqui e o teste da porta lá): mudou um, muda o outro e o texto dos
   dois testes. Com `PLATAFORMA_REPO=<clone do PerformancePainel>` o teste daqui abre o módulo de lá e compara o mapa, a

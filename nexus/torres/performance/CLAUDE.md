@@ -24,6 +24,19 @@ lados no mesmo trabalho (`nexus/performance/porta.py` e `plataforma/porta_nexus.
 estão no repositório da plataforma, em `docs/analise-das-usinas.md`. Com o OK dele (03/12/2026), o Painel NOC, o
 Diagnóstico e a Disponibilidade saíram e levam a ela; o mapa ficou com 12 telas (assinatura `a367b456b4b85a40`).
 
+**Análise das usinas: quem responde pela usina** (16/12/2026; o dono, com a Gabriela: "inclui filtro de supervisor de campo
+[...] precisa ter isso"): `GET /t/performance/analise-das-usinas/responsaveis` (`analise_tela.py`) devolve, por usina_id,
+a região de campo, o Supervisor de Campo ("Vaga" sem ninguém), o Coordenador e o Gestor de contrato, da mesma cópia de 5
+min das telas de campo (`visao._ler`, `visao._Base().onde`). Os nomes vão cifrados para o banco: só daqui a tela da
+plataforma os lê, pela mesma origem, e junta pelo `uid` que a plataforma acha no Registro mestre. Abre para quem tem a
+tela "Análise das usinas" (o caminho fica debaixo dela). Prova: `tests/test_performance_analise_responsaveis_16_12.py`.
+
+**Análise de inversores** (16/12/2026; o dono: "a Gabriela fez essa visão aí [...] coloque como análise de inversores logo
+abaixo de análise das usinas, e aí eu vou olhar como está no Nexus"): o painel de desvio de inversores da Gabriela, tela da
+plataforma na moldura (`/painel/analise-de-inversores`), logo abaixo da Análise das usinas no menu, `do_setor` da
+Performance (quem é do setor vê sem marcar). O mapa foi para 13 telas (assinatura `47413fefea0b3c63`) nos dois lados. As
+regras e as fontes estão na plataforma, em `docs/analise-de-inversores.md`.
+
 **Sala de controle** (16/11/2026; o dono: "uma visão parecida com essa para performance", a partir do Control room de um
 portal de fora): mais uma tela da Plataforma de Performance na moldura (`/painel/sala-de-controle`), logo depois da Análise
 das usinas no menu; desde 03/12/2026 o Tempo real, Strings e trackers e o Gêmeo digital levam a ela. A fonte do tempo real na lateral, o que falta acompanhar na frente, e a usina com as strings, os trackers e a

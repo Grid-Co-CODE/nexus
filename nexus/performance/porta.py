@@ -48,6 +48,11 @@ MAPA = (
     # a Análise das usinas da plataforma (25/11/2026): a tela que substitui o Painel NOC, o Histórico de PR e a
     # Disponibilidade, no desenho que o Levi aprovou no mockup; entrega 1, a visão inicial
     TelaDaPlataforma("performance", "analise-das-usinas", "Análise das usinas", "/painel/analise-das-usinas", (), False),
+    # a Análise de inversores (16/12/2026; Levi: "a Gabriela fez essa visão aí [...] coloque como análise de inversores logo
+    # abaixo de análise das usinas, e aí eu vou olhar como está no Nexus"): o painel de desvio de inversores da Gabriela,
+    # com os BDs do banco, as strings do cadastro e as metas; a primeira análise dele antes de trazer partes para a Análise
+    TelaDaPlataforma("performance", "analise-de-inversores", "Análise de inversores", "/painel/analise-de-inversores", (),
+                     False),
     TelaDaPlataforma("performance", "gerencial", "Visão gerencial", "/gerencial", (), False),
     # Os relatórios moram na torre Relatórios desde 13/10/2026 (Levi: "Criador de relatório e relatório semanal vai para
     # a central de emissão no Nexus > Relatórios [...] Sai da parte de Performance!"): abrem pela Central de emissão, que

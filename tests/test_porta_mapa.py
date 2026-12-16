@@ -25,6 +25,7 @@ CHAVE = "c" * 40
 # e no teste de lá. A assinatura é o sha256 deste texto (16 primeiros), a mesma que a plataforma confere.
 TEXTO_DA_PLATAFORMA = """performance|sala-de-controle|/painel/sala-de-controle||
 performance|analise-das-usinas|/painel/analise-das-usinas||
+performance|analise-de-inversores|/painel/analise-de-inversores||
 performance|gerencial|/gerencial||
 relatorios|relatorio|/relatorio||
 relatorios|relatorio-semanal|/relatorio/semanal||
@@ -35,7 +36,7 @@ cos|acompanhamento|/cos||
 base|chaves-fontes|/tokens||admin
 base|fontes-tempo-real|/admin/tempo-real||admin
 base|de-para-equipamentos|/admin/de-para||admin"""
-ASSINATURA_DA_PLATAFORMA = "a367b456b4b85a40"
+ASSINATURA_DA_PLATAFORMA = "47413fefea0b3c63"
 
 
 def _decodificar(passe: str) -> tuple[dict, bytes, bytes]:
@@ -49,7 +50,7 @@ def _decodificar(passe: str) -> tuple[dict, bytes, bytes]:
 def test_o_mapa_e_o_mesmo_da_plataforma():
     assert porta.texto_canonico_do_mapa() == TEXTO_DA_PLATAFORMA
     assert porta.assinatura_do_mapa() == ASSINATURA_DA_PLATAFORMA
-    assert len(porta.MAPA) == 12 and len({(t.torre, t.tela) for t in porta.MAPA}) == 12
+    assert len(porta.MAPA) == 13 and len({(t.torre, t.tela) for t in porta.MAPA}) == 13
 
 
 @pytest.mark.parametrize("caminho, tela", [

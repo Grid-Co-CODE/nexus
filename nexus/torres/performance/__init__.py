@@ -31,6 +31,14 @@ TORRE = Torre(
         Tela("analise-das-usinas", "Análise das usinas",
              "Como está cada usina no mês, o que tirou energia e o que fazer?",
              "Plataforma de Performance: o Gerencial e a régua do COS"),
+        # a Análise de inversores (16/12/2026; Levi: "a Gabriela fez essa visão aí, eu quero que você coloque [...] como
+        # análise de inversores logo abaixo de análise das usinas, e aí eu vou olhar como está no Nexus, e uma parte eu vou
+        # trazer para análise das usinas"): o painel de desvio de inversores da Gabriela (Performance), refeito na
+        # plataforma com os BDs do banco. Do setor Performance: quem é dele vê sem marcar
+        Tela("analise-de-inversores", "Análise de inversores",
+             "Qual inversor gera menos que os outros, desde quando, e o dado da estação é confiável?",
+             "Plataforma de Performance: BD_Performance e BD_Thopen do banco, as strings do cadastro e as metas do mês",
+             do_setor=SID.PERFORMANCE),
         # A Sala de controle (Levi, 16/11/2026: "uma visão parecida com essa para performance", a partir do Control room de
         # um portal de fora): a fonte do tempo real na lateral, o que falta acompanhar na frente, e a usina com as strings, os
         # trackers e a estação. É uma tela da Plataforma de Performance na moldura; entrega 1, só leitura
@@ -153,6 +161,7 @@ from . import etm_tela  # noqa: E402,F401
 from . import etm_satelite_tela  # noqa: E402,F401  (a aba Satélite das ETMs, 02/12/2026)
 from . import etm_analise_tela  # noqa: E402,F401  (a aba Análise das ETMs, a planilha da Engenharia, 04/12/2026)
 from . import validacao_tela  # noqa: E402,F401  (a Validação de dados: Coletas e ETMs num item só, 09/12/2026)
+from . import analise_tela  # noqa: E402,F401  (o supervisor de campo e o gestor de contrato para a Análise, 16/12/2026)
 
 
 # ── Quadro da equipe (04/11/2026) ───────────────────────────────────────────────────────────────────────────────────
