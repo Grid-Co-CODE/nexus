@@ -275,6 +275,23 @@ def test_o_movimento_do_v4_nao_mexe_fora_da_aba():
     assert "fetch(" not in js and "window.NexusCosJanela" in js
 
 
+def test_os_cartoes_ficam_no_lugar_da_grade_na_rolagem():
+    """No ar, o balanço de cada cartão com a rolagem (do protótipo) deixava os cartões tortos e por cima dos títulos dos
+    clientes (o dono, 16/12/2026: "Os cards tão ficando tortos, sobrepondo as palavras"). Só o fundo, a barra de leitura e
+    o título andam com a rolagem."""
+    js = (STATIC / "cos" / "monitoramento-v4.js").read_text(encoding="utf-8")
+    alvos = re.findall(r"gsap\.(?:to|from|fromTo)\(([^,]+),[^\n]*scrollTrigger", js)
+    assert alvos == ["barra", "aurora", '".cn-titulo"']
+    assert "cartoesNaRolagem" not in js and "rotate:" not in js
+    css = (STATIC / "cos" / "monitoramento-v4.css").read_text(encoding="utf-8")
+    cartao = css.split(".cos-mon-u{", 1)[1].split("}", 1)[0]
+    # o pé em duas linhas (o "máx." e, embaixo, a fonte e a ficha) e nenhum will-change em 170 cartões
+    assert 'grid-template-areas:"cab" "st" "curva" "det" "pe"' in cartao and "will-change" not in cartao
+    # na "Atenção agora", o estado e o cliente vão de ponta a ponta: a coluna da direita é só a do kW
+    for sel in (".cos-mon-at-i .st{", ".cos-mon-at-i .det{"):
+        assert "grid-column:1/-1" in css.split(sel, 1)[1].split("}", 1)[0]
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="sem node nesta máquina")
 def test_os_scripts_da_aba_abrem_no_node():
     for nome in ("monitoramento-v4.js", "monitoramento.js", "inversores.js"):

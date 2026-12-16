@@ -715,7 +715,10 @@ Ignora esse monitoramento que já existe no nexus" (a Performance › Tempo real
     "neste horário" é a última amostra de cada usina recente (até `RECENTE_MIN` do horário mais novo) contra a de ontem
     no mesmo horário; abaixo do limiar (o amanhecer) não compara.
   - **O movimento** (GSAP e Lenis pelo jsDelivr, versão fixa; sem eles a aba fica como era): a entrada, a curva que se
-    desenha, os números que contam, a mola do cartão, a rolagem, e a troca de 30 s animada: o `monitoramento.js` avisa
+    desenha, os números que contam, a mola do cartão, a rolagem (o fundo, a barra de leitura e o título; **os cartões
+    ficam no lugar da grade**: o balanço de cada cartão com a rolagem, do protótipo, entrou no ar e foi tirado no mesmo dia,
+    porque na tela real os cartões ficavam tortos e cobriam os títulos dos clientes, e o "máx." e o cliente da "Atenção
+    agora" ganharam linha própria), e a troca de 30 s animada: o `monitoramento.js` avisa
     `cos-mon:antes-da-troca` e `cos-mon:depois-da-troca`, e o cartão que mudou de grupo viaja ao lugar novo, com o
     contorno, o selo "agora"/"voltou", o aviso do topo e a cor de fundo do caso.
   - **A janela no padrão da ficha**: o cabeçalho, a faixa (Potência agora, Máxima do dia, Energia hoje, Inversores online,
