@@ -3587,6 +3587,22 @@ dia por este pedido.
   equipamento dos ativos já devem vir filtrado como inversor"): a IA devolve o `tipo`, o Nexus acha o tipo pelas palavras
   do nome (`solic_ia.tipo_da_pista`: plural vale; "disjuntor do inversor" é Disjuntor, o que vem primeiro), e a tela põe
   esse tipo no campo Tipo de ativo, que filtra a tabela. Os temas valem pelo tipo antes mesmo do ativo.
+- **As siglas do campo (16/12/2026**, Levi: "estação meteorológica o pessoal chama de ETM. Inversor chamam de INV. Tracker,
+  TRK [...] Transformador, aí chamam de trafo [...] E quando não entender, tá tudo bem também, pedir para a pessoa escrever
+  ali"): a lista mora em `os_web/solic_siglas.py` (`SIGLAS`, só equipamento que existe no catálogo: ETM, INV, TRK, trafo,
+  TC, TP, DJ, DJMT, DINV, DTRF, CHSC, PRN, MOD, CFTV, com as outras formas de cada uma; `SO_IA`, o que só a IA lê, porque
+  tem outro sentido: "MT" também é Mato Grosso). A IA recebe a lista nas instruções e, no fim do pedido, as que a pessoa
+  usou ("Siglas do campo neste pedido: INV = inversor."). O Nexus põe a sigla por extenso antes de casar com o catálogo
+  (`expandir`; também colada ao número, "INV2.1", "TRK15"; nunca o código de usina, "TPP100", nem o de ativo,
+  "CPP100-INVR2.2"), porque o casamento é por palavra e "INV 2.1" não tem "inversor". O equipamento que nem o tipo nem os
+  ativos da usina conhecem ("XPTO 2") vira a pergunta 'Não entendi o equipamento "XPTO 2": escreva o nome dele por
+  extenso' (`solic_ia.conhecido`), e o "Não entendi" da própria IA vem antes das outras perguntas. **O número do tracker**
+  (achado na mesma prova): no catálogo ele leva no fim o número do código da usina e às vezes o zero à esquerda ("Tracker
+  15.200" na TIM200, "Tracker 01.200", "Tracker 1.12.100" na ADT100), e nenhum "tracker 15" casava; o número como o campo
+  fala vale (`solic_ia._numeros_curtos`). O tipo dos trackers ("Estrutura Trackers") sai por uma palavra só do nome
+  (`tipo_da_pista`, sem as genéricas "estrutura", "sistema"). Provado no catálogo de verdade: "INV 2.2" de CPP100, "ETM",
+  "DJ do INV 1.1", "TRK 15" de IBI100, TIM100 e TIM200, "trk3" (o 03.200). Sigla nova: uma linha em `SIGLAS` e um caso em
+  `tests/test_oscreator_pedir_com_ia_siglas_16_12.py`.
 - **Na Engenharia e na Performance, só o que a tela tem:** sem tema e sem subtarefas (`SETORES[...]["subtarefas"]`); a
   lista de temas nem vai à IA. Levi, 15/11/2026: "quando vou para performance ou engenharia e escrevo um prompt ele abre
   subtarefa do nada, se não tem a opção acho que ele não deveria inventar" (a 1ª versão da barra punha ali um cartão de
