@@ -17,14 +17,13 @@
     'file': '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'
   } %}<svg class="ico" width="{{ px }}" height="{{ px }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ ICONES[n]|safe }}</svg>{% endmacro %}
 {% macro cor(c) %}color:{{ c }};background:{{ c }}29;border-color:{{ c }}6b{% endmacro %}
-{% set base_os = raiz ~ '/t/campo/cliente/os/' ~ c.os %}
-{% macro fotos(lista, base) %}<div class="det-galeria">{% for a in lista %}
-  {% if a.imagem %}<a class="det-foto" href="{{ base }}/anexo/{{ a.i }}" target="_blank" rel="noopener"><img src="{{ base }}/anexo/{{ a.i }}" alt="{{ a.nome }}" loading="lazy"><span>{{ a.nome }}</span></a>
-  {% else %}<a class="det-arq" href="{{ base }}/anexo/{{ a.i }}" target="_blank" rel="noopener">{{ ico('file', 16) }}{{ a.nome }}</a>{% endif %}
+{% macro fotos(lista, raiz, n) %}<div class="det-galeria">{% for a in lista %}
+  {% if a.imagem %}<a class="det-foto" href="{{ raiz }}/t/campo/cliente/os/{{ n }}/anexo/{{ a.i }}" target="_blank" rel="noopener"><img src="{{ raiz }}/t/campo/cliente/os/{{ n }}/anexo/{{ a.i }}" alt="{{ a.nome }}" loading="lazy"><span>{{ a.nome }}</span></a>
+  {% else %}<a class="det-arq" href="{{ raiz }}/t/campo/cliente/os/{{ n }}/anexo/{{ a.i }}" target="_blank" rel="noopener">{{ ico('file', 16) }}{{ a.nome }}</a>{% endif %}
 {% endfor %}</div>{% endmacro %}
-{% macro sub(s, anexos, base) %}<details class="det-sub{% if s.feita %} feito{% endif %}"><summary><span class="det-chk" aria-hidden="true">&#10003;</span><span class="det-sub-t">{{ s.descricao }}</span><span class="det-kind">{{ s.tipo }}</span><span class="det-chev" aria-hidden="true">&#8250;</span></summary>
+{% macro sub(s, anexos, raiz, n) %}<details class="det-sub{% if s.feita %} feito{% endif %}"><summary><span class="det-chk" aria-hidden="true">&#10003;</span><span class="det-sub-t">{{ s.descricao }}</span><span class="det-kind">{{ s.tipo }}</span><span class="det-chev" aria-hidden="true">&#8250;</span></summary>
   {% if s.resposta %}<div class="det-ans">{{ s.resposta }}</div>{% elif not s.fotos %}<div class="det-ans vazia">Sem resposta registrada.</div>{% endif %}
-  {% if s.fotos %}<div class="det-ans-fotos">{{ fotos(anexos|selectattr('i', 'in', s.fotos)|list, base) }}</div>{% endif %}
+  {% if s.fotos %}<div class="det-ans-fotos">{{ fotos(anexos|selectattr('i', 'in', s.fotos)|list, raiz, n) }}</div>{% endif %}
 </details>{% endmacro %}
 {% macro barra(k) %}<div class="det-prog"><div class="det-prog-f{% if k.classe == 'parcial' %} parcial{% endif %}" style="width:{{ k.pct or 0 }}%"></div></div>{% endmacro %}
 <section class="det" data-os="{{ c.os }}" aria-labelledby="titulo-os-{{ c.os }}">
@@ -34,7 +33,7 @@
     <span class="det-badge">{{ c.tipo }}</span>
     <span class="os-status" style="{{ cor(c.status_cor) }}">{{ c.status }}</span>
     <span class="os-cresce"></span>
-    <a class="det-pdf" href="{{ base_os }}/pdf" data-pdf title="Baixa a OS em PDF"><svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7.5 8 11l3.5-3.5M3 13.5h10"/></svg><span data-pdf-t>PDF</span></a>
+    <a class="det-pdf" href="{{ raiz }}/t/campo/cliente/os/{{ c.os }}/pdf" data-pdf title="Baixa a OS em PDF"><svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7.5 8 11l3.5-3.5M3 13.5h10"/></svg><span data-pdf-t>PDF</span></a>
     {% if c.solicitacao %}<span class="det-pill">{{ ico('doc', 16) }}Solicitação <i>{{ c.solicitacao }}</i></span>{% endif %}
   </header>
 
@@ -99,7 +98,7 @@
       <div class="det-tarefa-corpo">
         <p class="det-tarefa-info">{% if t.tipo %}<span>Tipo <b>{{ t.tipo }}</b></span><span>·</span>{% endif %}<span>Programada <b>{{ t.programada }}</b></span><span>·</span><span>Execução <b>{{ t.execucao }}</b></span>{% if t.tempo %}<span>·</span><span>Tempo <b>{{ t.tempo }}</b></span>{% endif %}{% if t.tecnico %}<span>·</span><span>Técnico <b>{{ t.tecnico }}</b></span>{% endif %}</p>
         {% if t.nota %}<div class="det-box det-pre det-tarefa-nota">{{ t.nota }}</div>{% endif %}
-        {% for s in t.subtarefas %}{{ sub(s, c.anexos, base_os) }}{% else %}<span class="det-ajuda">Sem subtarefas.</span>{% endfor %}
+        {% for s in t.subtarefas %}{{ sub(s, c.anexos, raiz, c.os) }}{% else %}<span class="det-ajuda">Sem subtarefas.</span>{% endfor %}
       </div>
     </details>
     {% endfor %}
@@ -108,7 +107,7 @@
     {% if t.subtarefas %}
     <div class="det-sec-line"><span class="det-sec">Subtarefas</span><span class="det-ajuda">clique para ver a resposta</span><span class="os-cresce"></span><span class="det-pill-ok">{{ c.feito.feitas }} de {{ c.feito.total }} concluídas</span></div>
     {{ barra(c.feito) }}
-    {% for s in t.subtarefas %}{{ sub(s, c.anexos, base_os) }}{% endfor %}
+    {% for s in t.subtarefas %}{{ sub(s, c.anexos, raiz, c.os) }}{% endfor %}
     {% else %}<div class="det-sec">Subtarefas</div><span class="det-ajuda">Sem subtarefas.</span>{% endif %}
     <p class="det-tarefa-info det-exec">{% if t.tecnico %}<span>Técnico <b>{{ t.tecnico }}</b></span><span>·</span>{% endif %}<span>Programada <b>{{ t.programada }}</b></span><span>·</span><span>Execução <b>{{ t.execucao }}</b></span>{% if t.tempo %}<span>·</span><span>Tempo <b>{{ t.tempo }}</b></span>{% endif %}</p>
     {% endif %}
@@ -119,7 +118,7 @@
       <div class="det-card det-anexo a"><span class="det-ico-sq a">{{ ico('monitor', 22) }}</span><span class="det-anexo-t"><b>Anexos da OS</b><small>{{ 'abaixo' if c.n_anexos_os else 'nenhum' }}</small></span><span class="det-n a">{{ c.n_anexos_os }}</span></div>
     </div>
     {% set da_os = c.anexos|rejectattr('da_sub')|list %}
-    {% if da_os %}{{ fotos(da_os, base_os) }}{% endif %}
+    {% if da_os %}{{ fotos(da_os, raiz, c.os) }}{% endif %}
 
     <div class="det-sec">Registro no Fracttal</div>
     <p class="det-reg">{% for k, v in c.registro %}{% if not loop.first %}<span>·</span>{% endif %}<span>{{ k }} <b>{{ v }}</b></span>{% endfor %}</p>

@@ -2,35 +2,23 @@
    do card (o exemplo que o Levi mandou: "Esse é o estilo"), sem nenhuma ação (campo/_os_card.html). Tudo debaixo de .osx:
    os nomes (det-*, os-status) também existem na Verificação de OS da Grid, e os tokens não podem vazar para a página. */
 
-/* ═════════ tokens — tema escuro (o padrão) ═════════ */
+/* ═════════ tokens ═════════
+   Os nomes do guia do card, com o valor dos tokens do Nexus (os dois temas vêm do nexus.css; cor fixa só lá, regra do
+   test_tema). O navy e o verde do card do OS Creator são os mesmos da Grid: a diferença para o exemplo é de tom, não de
+   desenho. */
 .osx{
   --fonte:'Segoe UI',Arial,sans-serif;
-  --f-bg:#0B1020; --f-card:#121A2B; --f-input:#1A2337; --f-border:#2A3550; --borda-card:#222c46; --linha:#1a2236;
-  --t-forte:#ffffff; --t-2:#c4cbdb; --f-muted:#8A93A8; --t-vazio:#6a7488; --x-cor:#9aa0b4;
-  --f-green:#A6E22E; --lima:#A6E22E; --f-ink:#0B1020;
-  --verde-09:rgba(166,226,46,.09); --verde-10:rgba(166,226,46,.10); --verde-14:rgba(166,226,46,.14);
-  --verde-16:rgba(166,226,46,.16); --verde-20:rgba(166,226,46,.20); --verde-35:rgba(166,226,46,.35);
-  --verde-45:rgba(166,226,46,.45); --verde-55:rgba(166,226,46,.55); --verde-70:rgba(166,226,46,.70);
-  --parcial:#eb8b57; --parcial-cheio:#eb8b57; --parcial-10:rgba(235,139,87,.10); --parcial-45:rgba(235,139,87,.45);
-  --azul:#57B6F5; --azul-14:rgba(87,182,245,.14);
-  --erro:#e05555; --erro-10:rgba(224,85,85,.10); --erro-35:rgba(224,85,85,.35);
-  --mini-borda:rgba(255,255,255,.14); --veu:rgba(4,7,14,.68); --sombra:0 26px 70px rgba(0,0,0,.55);
-  color-scheme:dark;
-}
-/* tema claro: o verde-lima só como SUPERFÍCIE; verde em texto vira "musgo" */
-html[data-tema="claro"] .osx{
-  --f-bg:#ffffff; --f-card:#e9ecf1; --f-input:#e3e7ed;
-  --f-border:rgba(15,23,42,.18); --borda-card:rgba(15,23,42,.18); --linha:rgba(15,23,42,.10);
-  --t-forte:#1f2937; --t-2:#475569; --f-muted:#525c6b; --t-vazio:#545e6e; --x-cor:#525c6b;
-  --f-green:#566610; --lima:#a9db21; --f-ink:#0d1526;
-  --verde-09:rgba(169,219,33,.18); --verde-10:rgba(169,219,33,.18); --verde-14:rgba(169,219,33,.18);
-  --verde-16:rgba(169,219,33,.18); --verde-20:rgba(107,138,0,.5); --verde-35:rgba(107,138,0,.5);
-  --verde-45:rgba(107,138,0,.5); --verde-55:rgba(107,138,0,.5); --verde-70:rgba(107,138,0,.5);
-  --parcial:#a33d00; --parcial-cheio:#f59342; --parcial-10:rgba(247,140,60,.16); --parcial-45:rgba(163,61,0,.35);
-  --azul:#0954ad; --azul-14:rgba(9,105,218,.08);
-  --erro:#a81f2c; --erro-10:rgba(220,53,69,.09); --erro-35:rgba(180,34,48,.40);
-  --mini-borda:rgba(15,23,42,.18); --veu:rgba(15,23,42,.32); --sombra:0 26px 70px rgba(15,23,42,.22);
-  color-scheme:light;
+  --f-bg:var(--fundo); --f-card:var(--superficie); --f-input:var(--superficie-2); --f-border:var(--linha-forte);
+  --borda-card:var(--linha-forte);
+  --t-forte:var(--tinta); --t-2:var(--tinta-2); --f-muted:var(--mudo); --t-vazio:var(--fraco); --x-cor:var(--mudo);
+  --f-green:var(--verde-texto); --lima:var(--verde); --f-ink:var(--sobre-verde);
+  --verde-09:var(--verde-suave); --verde-10:var(--verde-suave); --verde-14:var(--verde-a16); --verde-16:var(--verde-a16);
+  --verde-20:var(--verde-a35); --verde-35:var(--verde-a35); --verde-45:var(--verde-a45); --verde-55:var(--verde-a60);
+  --verde-70:var(--verde-a60);
+  --parcial:var(--severo); --parcial-cheio:var(--severo-cheio); --parcial-10:var(--severo-suave); --parcial-45:var(--pulso-a43);
+  --azul:var(--info); --azul-14:var(--info-suave);
+  --erro-10:var(--erro-a08); --erro-35:var(--erro-a42);
+  --osx-sombra:0 26px 70px var(--cartao-sombra);
 }
 .osx *{box-sizing:border-box}
 
@@ -39,7 +27,7 @@ html[data-tema="claro"] .osx{
 .osx.os-modal[hidden]{display:none}
 .osx .os-modal-fundo{position:fixed;inset:0;background:var(--veu)}
 .osx .os-modal-card{position:relative;display:flex;flex-direction:column;width:min(1020px,96vw);max-height:min(90vh,calc(100vh - 60px));
-  overflow:hidden;background:var(--f-bg);border:1px solid var(--f-border);border-radius:16px;box-shadow:var(--sombra)}
+  overflow:hidden;background:var(--f-bg);border:1px solid var(--f-border);border-radius:16px;box-shadow:var(--osx-sombra)}
 .osx .os-modal-x{position:absolute;top:12px;right:14px;z-index:4;width:34px;height:34px;border-radius:17px;background:var(--f-card);
   border:1px solid var(--f-border);color:var(--x-cor);font:20px/1 var(--fonte);cursor:pointer}
 .osx .os-modal-x:hover,.osx .os-modal-x:focus-visible{color:var(--f-green);border-color:var(--verde-55);outline:none}
@@ -116,11 +104,11 @@ html[data-tema="claro"] .osx{
 .osx .det-bat-in{position:absolute;inset:3px;border-radius:4px;overflow:hidden}
 .osx .det-bat-in{display:block}
 .osx .det-bat .det-prog-f{display:block;height:100%;background:var(--lima);
-  -webkit-mask:repeating-linear-gradient(120deg,#000 0 7px,transparent 7px 10px);
-          mask:repeating-linear-gradient(120deg,#000 0 7px,transparent 7px 10px)}
+  -webkit-mask:repeating-linear-gradient(120deg,var(--tinta) 0 7px,transparent 7px 10px);
+          mask:repeating-linear-gradient(120deg,var(--tinta) 0 7px,transparent 7px 10px)}
 .osx .det-bat .det-prog-f.parcial{background:var(--parcial-cheio)}
 .osx .det-bat-pct{font-size:15px;font-weight:700}
-@media (max-width:560px){
+@media (max-width:640px){
   .osx .det-banner-campo{flex-basis:100%;padding:0}
   .osx .det-banner-campo+.det-banner-campo{border-left:0;border-top:1px solid var(--f-border);padding-top:10px}
   .osx .det-banner>.det-feito{margin-left:0}

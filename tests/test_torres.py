@@ -22,8 +22,10 @@ def test_toda_tela_responde_logado(logado):
         for tela in torre.telas:
             resp = logado.get(f"/t/{torre.id}/{tela.id}")
             if tela.so_do_cliente:
-                # a tela só do cliente (a Visão do cliente, 09/11/2026) leva quem é da Grid à Visão do responsável
-                assert resp.status_code == 302 and resp.headers["Location"].endswith("/t/campo/responsaveis"), tela.id
+                # a tela só do cliente (a Visão do cliente, 09/11/2026) leva quem é da Grid à Visão do responsável; os
+                # Chamados do cliente (16/12/2026), à tela dona deles, as Garantias do OS Creator
+                dona = "/os/chamados/acompanhamento" if tela.id == "chamados" else "/t/campo/responsaveis"
+                assert resp.status_code == 302 and resp.headers["Location"].endswith(dona), tela.id
                 continue
             if tela.dentro_de and resp.status_code == 302:
                 # a tela que é só a permissão de uma parte de outra (a Recoleta pelas fontes, 17/11/2026, mora dentro da
