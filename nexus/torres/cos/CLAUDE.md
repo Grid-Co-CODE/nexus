@@ -698,6 +698,42 @@ Ignora esse monitoramento que já existe no nexus" (a Performance › Tempo real
   sem o modo de energia): a fração da nominal ou o kW, a mediana dos que estão gerando, a cor do estado da Ronda COS.
   **Mudou a conta das barras no `inversores.js`, muda no `barras` (e vice-versa).** Os inversores vêm do
   `andamento.ler_ao_vivo`, as mesmas rotas e cópias desta tela.
+- **O desenho do protótipo v4** (16/12/2026; o dono aprovou o v4: *"aprovado, vamos seguir e depois ajustamos caso tenha
+  algo pra alterar"*, e, no mesmo dia: *"no nexus é pra alterar so a aba de monitoramento do COS, nada além disso"*).
+  **Só esta aba:** `static/cos/monitoramento-v4.css` e `monitoramento-v4.js` entram só em `cos/monitoramento.html` (o
+  videowall fica como estava), e nada neles toca o menu, o topo ou o fundo do Nexus. As cores do v4 valem dentro de
+  `.cos-mon-v4` e na janela dos inversores (`#cos-inv-dlg`); o que é fixo na tela (a camada de cor, a barra de leitura, as
+  partículas, o aviso) fica na coluna da aba (`--mv-esq`, abaixo do `--topo`). O `test_cos_monitoramento_v4.py` cobra os
+  dois lados, com o seletor de cada regra do CSS. O prefixo `mv-` é desta camada.
+  - **A faixa de quatro cartões** (no lugar dos cinco; a faixa do v2): Gerando agora (o `kw_agora` de sempre), Usinas
+    gerando (o "N/M", com as paradas e as sem comunicação separadas, que eram o "Paradas ou sem comunicação", e as sem
+    leitura nova embaixo), **Energia gerada hoje** e **Inversores gerando agora** (N/M e o anel, pela leitura ao vivo do
+    `inversores.js`, `faixaDosInversores`, com o "fora" e o "sem comunicação" de antes). A energia é a soma das médias de
+    15 min das curvas da lista (`MO.faixa`, cada ponto vale 15 min), e o "vs. ontem" sai das curvas de ONTEM
+    (`AND.ler_curvas(cfg, dia, esperar=False)`: o mesmo caminho com `dia=`, uma hora de cópia, e a primeira leitura vai
+    por trás, sem segurar a tela). Só compara a usina que tem as duas curvas, até a última amostra de hoje dela; a potência
+    "neste horário" é a última amostra de cada usina recente (até `RECENTE_MIN` do horário mais novo) contra a de ontem
+    no mesmo horário; abaixo do limiar (o amanhecer) não compara.
+  - **O movimento** (GSAP e Lenis pelo jsDelivr, versão fixa; sem eles a aba fica como era): a entrada, a curva que se
+    desenha, os números que contam, a mola do cartão, a rolagem, e a troca de 30 s animada: o `monitoramento.js` avisa
+    `cos-mon:antes-da-troca` e `cos-mon:depois-da-troca`, e o cartão que mudou de grupo viaja ao lugar novo, com o
+    contorno, o selo "agora"/"voltou", o aviso do topo e a cor de fundo do caso.
+  - **A janela no padrão da ficha**: o cabeçalho, a faixa (Potência agora, Máxima do dia, Energia hoje, Inversores online,
+    "vs. ontem até esta hora") e a tabela dos inversores (carga e temperatura) são as peças da janela MOVIDAS, nunca
+    refeitas: os ouvintes continuam. Os números saem do que o `inversores.js` já leu (`window.NexusCosJanela`: o cartão ao
+    vivo, a curva de um dia, o dia à vista), sem pedido próprio.
+  - **O mapa (Grade | Mapa, a etapa 2, no mesmo dia).** Cada usina no seu lugar, na cor do cartão, ligada ao COS
+    (Fortaleza); as sub-usinas do mesmo lugar abrem numa espiral em volta dele; o painel de alertas, por grupo, ordena
+    pela mudança mais nova (os selos da troca, `window.NexusCosSelos`); clicar na usina abre os inversores; o aviso do
+    topo ganhou "Ver no mapa"; a parada mais nova leva o selo "PARADA · hora" (`window.NexusCosUltimaParada`).
+    **A coordenada nunca vai à página:** `nexus/cos/mapa.py` lê o cadastro (a régua do Clima: em operação, no Brasil,
+    `performance/clima/usinas.do_app`), casa o código CURTO do cartão com o código da ficha (a régua do Mapa de equipe) e
+    manda a POSIÇÃO já no plano do mapa, com uma casa (`data-px`/`data-py` no cartão; Mercator, `LNG0`, `M0` e `ESCALA`,
+    as mesmas três constantes de `static/cos/monitoramento-v4-mapa.js`, que o teste confere). O contorno (os estados do
+    IBGE e os vizinhos, geografia pública) é o `static/cos/mapa-brasil.json`, lido na primeira vez que o mapa abre. Sem o
+    cadastro (a chave, o armazém, o teste), o mapa não entra e a grade fica igual; a usina sem coordenada fica só na
+    grade, e o mapa diz quantas. O videowall não tem mapa. `test_cos_monitoramento_mapa.py` cobra a posição, a ausência
+    de coordenada (casas incomuns, como o do Mapa de equipe) e o escopo.
 ## Console e Conferência de OS: a Ronda COS dentro do Nexus (12/11/2026)
 
 O dono, no protótipo do COS: as duas telas da Ronda COS no menu do COS, dentro do Nexus. **Só a moldura**

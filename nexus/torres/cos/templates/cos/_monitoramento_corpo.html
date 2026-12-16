@@ -12,17 +12,41 @@
 {% if p %}
 {% for a in p.avisos %}<div class="cn-erro cn-aviso" role="status"><b>{{ a }}.</b></div>{% endfor %}
 {% set r = p.resumo %}
-<div class="cn-numeros">
-  <span><span class="gc-rotulo">Gerando agora</span><span class="v gc-num">{{ kw_txt(r.kw_agora) }}</span>
-    <span class="d">a soma das usinas com leitura nova{% if escolha or grupo or busca %}, no filtro{% endif %}</span></span>
-  <span><span class="gc-rotulo">Usinas gerando</span><span class="v gc-num">{{ r.gerando }}</span>
-    <span class="d">de {{ r.usinas }} {{ 'usina' if r.usinas == 1 else 'usinas' }} na lista</span></span>
-  <span><span class="gc-rotulo">Paradas ou sem comunicação</span><span class="v gc-num{% if r.paradas %} ruim{% endif %}">{{ r.paradas }}</span>
-    <span class="d">pela situação do cartão da Ronda COS</span></span>
-  <span id="cos-mon-inv" hidden><span class="gc-rotulo">Inversores fora agora</span><span class="v gc-num" data-inv="fora">—</span>
-    <span class="d"><span data-inv="semcom">—</span> sem comunicação · ao vivo, pelo SCADA e pelo SunOP</span></span>
-  <span><span class="gc-rotulo">Sem leitura nova</span><span class="v gc-num{% if r.velhas %} ruim{% endif %}">{{ r.velhas }}</span>
-    <span class="d">o número delas pode estar parado</span></span>
+{# A FAIXA DE NÚMEROS no desenho do protótipo v2 (16/12/2026; o dono: "coloca essa tela no v4, é mais bonita que a
+   atual", e, aprovada, "vamos seguir"). Quatro cartões, e nenhum número da faixa de antes some: o "Paradas ou sem
+   comunicação" vira as paradas e as sem comunicação do cartão das usinas, separadas; o "Sem leitura nova" vai embaixo
+   dele; o "Inversores fora agora" é a última linha do cartão dos inversores. A energia e a comparação com ontem saem das
+   curvas (`MO.faixa`); o cartão dos inversores é preenchido pela leitura ao vivo (static/cos/inversores.js,
+   `#cos-mon-inv`). #}
+{% set kw_n, kw_u = numero_e_unidade(r.kw_agora, "kW") %}{% set en_n, en_u = numero_e_unidade(r.energia_kwh, "kWh") %}
+{% set kv, kc = variacao_txt(r.kw_vs_ontem) %}{% set ev, ec = variacao_txt(r.energia_vs_ontem) %}
+{% set no_filtro = ", no filtro" if (escolha or grupo or busca) else "" %}
+<div class="cos-mon-faixa" role="group" aria-label="Resumo do monitoramento">
+  <div class="cos-mon-sum" title="A soma do kW das usinas da lista com leitura nova{{ no_filtro }}">
+    <b class="v gc-num"><span class="n">{{ kw_n }}</span>{% if kw_u %}<small class="u">{{ kw_u }}</small>{% endif %}</b>
+    <span class="r">gerando agora · {{ r.usinas }} {{ 'usina' if r.usinas == 1 else 'usinas' }}</span>
+    {% if kv %}<span class="delta {{ kc }}" title="Nas {{ r.comparadas }} usinas com a curva de ontem, no último horário com amostra (média de 15 min)">{{ kv }} vs. ontem neste horário</span>{% endif %}
+  </div>
+  <div class="cos-mon-sum" title="Pela situação do cartão da Ronda COS{{ no_filtro }}">
+    <b class="v gc-num"><span class="n">{{ r.gerando }}</span><small>/{{ r.usinas }}</small></b>
+    <span class="r">usinas gerando</span>
+    <span class="ruim">{% if r.parada or r.sem_comunicacao %}{% if r.parada %}<span class="p">{{ r.parada }} {{ 'parada' if r.parada == 1 else 'paradas' }}</span>{% endif %}{% if r.parada and r.sem_comunicacao %} · {% endif %}{% if r.sem_comunicacao %}<span class="s">{{ r.sem_comunicacao }} sem comunicação</span>{% endif %}{% else %}<span class="ok">nenhuma parada ou sem comunicação</span>{% endif %}</span>
+    {% if r.velhas %}<span class="sub" title="O kW delas pode estar parado: fica fora da soma do Gerando agora">{{ r.velhas }} sem leitura nova</span>{% endif %}
+  </div>
+  <div class="cos-mon-sum" title="O que as usinas da lista geraram hoje, pela curva do dia (a média de 15 em 15 min){{ no_filtro }}">
+    <b class="v gc-num"><span class="n">{{ en_n }}</span>{% if en_u %}<small class="u">{{ en_u }}</small>{% endif %}</b>
+    <span class="r">energia gerada hoje</span>
+    {% if ev %}<span class="delta {{ ec }}" title="Nas {{ r.comparadas }} usinas com a curva de ontem, até a última amostra de hoje de cada uma">{{ ev }} vs. ontem até esta hora</span>{% endif %}
+  </div>
+  {% if cos_api %}
+  <div class="cos-mon-sum cos-mon-sum--anel" id="cos-mon-inv" title="Ao vivo, pelo SCADA, pelo SunOP e pelo SolarEdge">
+    <b class="v gc-num"><span class="n" data-inv="gerando">—</span><small data-inv="total"></small></b>
+    <span class="r">inversores gerando agora</span>
+    <svg class="cos-mon-anel" width="42" height="42" viewBox="0 0 42 42" aria-hidden="true"><circle class="t" cx="21" cy="21" r="17" fill="none" stroke-width="4"></circle><circle class="f" data-inv="anel" data-comprimento="106.81" cx="21" cy="21" r="17" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="106.81" stroke-dashoffset="106.81" transform="rotate(-90 21 21)"></circle></svg>
+    <span class="sub" data-inv="parte">lendo os inversores ao vivo…</span>
+    <span class="ruim" title="Nas usinas que estão gerando: as paradas e as sem comunicação contam no cartão das usinas"><span class="p" data-inv="fora-parte" hidden><span data-inv="fora">—</span> fora</span><span data-inv="sep" hidden> · </span><span class="s" data-inv="semcom-parte" hidden><span data-inv="semcom">—</span> sem comunicação</span><span class="ok" data-inv="nenhum" hidden>nenhum fora nas usinas gerando</span></span>
+  </div>
+  {% endif %}
 </div>
 
 {# a escolha de clientes e usinas (11/12/2026, o dono: "marcar quais usinas que ele quer ficar vendo no monitoramento.
@@ -71,7 +95,8 @@
 {% macro palavra(x) %}{% set a = anormal(x) %}{% if a == 'parada' %}Parada{% elif a == 'inversor' %}{{ x.alarme.texto if x.alarme else 'Inversor desligado' }}{% elif a == 'semcom' %}Sem comunicação{% elif a == 'velha' %}Sem leitura nova{% if x.minutos_atras %} · há {{ x.minutos_atras }} min{% endif %}{% elif x.inversores_total %}{{ x.inversores_online if x.inversores_online is not none else '—' }} de {{ x.inversores_total }} inversores{% else %}{{ x.situacao }}{% endif %}{% endmacro %}
 {% macro cartao(x) %}{% set a = anormal(x) %}{% set c = x.curva %}
 <article class="cos-mon-u{% if a %} cos-mon-u--{{ a }}{% endif %}"{% if cos_api %} tabindex="0" role="button"{% endif %} data-gid="{{ x.id }}"
-  data-codigo="{{ x.codigo }}" data-cliente="{{ x.cliente }}" data-fonte="{{ x.fonte }}"
+  data-codigo="{{ x.codigo }}" data-cliente="{{ x.cliente }}" data-fonte="{{ x.fonte }}"{% set pos = posicao(x.codigo) if posicao is defined else none %}{% if pos %}
+  data-px="{{ pos[0] }}" data-py="{{ pos[1] }}"{% endif %}
   {% if cos_api %}aria-label="{{ x.nome }}{% if x.sub_usina %} parte {{ x.sub_usina }}{% endif %}: abrir os inversores"{% endif %}>
   <div class="cos-mon-u-cab"><b class="n" title="{{ x.nome }}">{{ x.nome }}{% if x.sub_usina %} · {{ x.sub_usina }}{% endif %}</b>
     <span class="kw gc-num cos-mon-kw">{{ x.kw_txt }}</span></div>

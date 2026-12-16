@@ -1228,8 +1228,8 @@
   // ── 1. a GRADE em tempo real ────────────────────────────────────────────────────────────────────────────────────
   function mapaDosCartoes(m) { var o = {}; (m && m.cartoes || []).forEach(function (c) { o[c.pid] = c; }); return o; }
   function contar(c) {
-    var n = { fora: 0, semcom: 0, total: (c.inversores || []).length };
-    (c.inversores || []).forEach(function (i) { var e = ESTADO[i.veredito]; if (e && e.grupo) { n[e.grupo]++; } });
+    var n = { fora: 0, semcom: 0, gerando: 0, total: (c.inversores || []).length };
+    (c.inversores || []).forEach(function (i) { var e = ESTADO[i.veredito]; if (e && e.grupo) { n[e.grupo]++; } if (i.veredito === "GERANDO") { n.gerando++; } });
     return n;
   }
   function curvaDoCartao(svg) {                          // a série de 15 min que o servidor desenhou (no próprio SVG)
@@ -1256,14 +1256,35 @@
     if (area) { area.setAttribute("d", d[1]); }
     if (linha) { linha.setAttribute("d", d[0]); }
   }
+  // A FAIXA DE NÚMEROS NO DESENHO DO v2 (16/12/2026, o dono: "coloca essa tela no v4"): o cartão "Inversores gerando agora"
+  // — N de M inversores das usinas da tela gerando agora (o veredito GERANDO da leitura ao vivo), o anel com a fração, e
+  // embaixo o "fora" e o "sem comunicação" das usinas que estão gerando (a conta de sempre deste cartão). Sem leitura ao
+  // vivo, o cartão diz que está lendo.
+  function faixaDosInversores(num, ger, tot, fora, semcom) {
+    var g = num.querySelector('[data-inv="gerando"]'), t = num.querySelector('[data-inv="total"]'), parte = num.querySelector('[data-inv="parte"]');
+    var anel = num.querySelector('[data-inv="anel"]'), fp = num.querySelector('[data-inv="fora-parte"]'), sp = num.querySelector('[data-inv="semcom-parte"]');
+    var sep = num.querySelector('[data-inv="sep"]'), ok = num.querySelector('[data-inv="nenhum"]');
+    if (g) { escrever(g, "textContent", tot ? ger.toLocaleString("pt-BR") : "—"); }
+    if (t) { escrever(t, "textContent", tot ? "/" + tot.toLocaleString("pt-BR") : ""); }
+    if (parte) { escrever(parte, "textContent", tot ? (ger / tot * 100).toFixed(1).replace(".", ",") + "% dos inversores" : "nenhum inversor na leitura ao vivo"); }
+    if (anel) {
+      var L = +anel.getAttribute("data-comprimento") || 106.81, alvo = (L * (1 - (tot ? ger / tot : 0))).toFixed(2);
+      if (anel.getAttribute("stroke-dashoffset") !== alvo) { anel.setAttribute("stroke-dashoffset", alvo); }
+    }
+    if (fp) { escrever(fp, "hidden", !fora); }
+    if (sp) { escrever(sp, "hidden", !semcom); }
+    if (sep) { escrever(sep, "hidden", !(fora && semcom)); }
+    if (ok) { escrever(ok, "hidden", !!(fora || semcom)); }
+  }
   function aplicarNaGrade(m, agoraMs) {
-    var mapa = mapaDosCartoes(m), fora = 0, semcom = 0, vistos = {};
+    var mapa = mapaDosCartoes(m), fora = 0, semcom = 0, vistos = {}, contados = {}, invGerando = 0, invTotal = 0;
     Object.keys(mapa).forEach(function (pid) { anotarPonta("u:" + pid, mapa[pid].pac_total_kw, horaDaLeitura(mapa[pid], agoraMs)); });
     document.querySelectorAll(SELETOR).forEach(function (art) {
       var gid = art.getAttribute("data-gid"), c = mapa[gid];
       if (!c) { return; }
       var gerando = c.situacao && c.situacao.chave === "GERANDO", n = contar(c);
       if (gerando && !vistos[gid]) { vistos[gid] = 1; fora += n.fora; semcom += n.semcom; }
+      if (!contados[gid]) { contados[gid] = 1; invGerando += n.gerando; invTotal += n.total; }
       if (art.hidden || art.closest("[hidden]")) { return; }   // a página do videowall que não está na tela
       var k = art.querySelector(".kw");
       if (k && c.pac_total_kw != null) { escrever(k, "textContent", kw(c.pac_total_kw)); }
@@ -1285,12 +1306,13 @@
       escrever(st, "title", ehDoSolaredge(c) ? "Estado de cada inversor no SolarEdge (o portal é lido a cada minuto; o inversor vem em baldes de 5 min)"
         : ehDoSunop(c) ? "Estado de cada inversor no SunOP (o portal é lido a cada minuto)" : "Estado de cada inversor no SCADA, ao vivo");
     });
-    var num = document.getElementById("cos-mon-inv");      // o número da faixa da tela normal
+    var num = document.getElementById("cos-mon-inv");      // o cartão dos inversores na faixa da tela normal
     if (num) {
       num.hidden = false;
       var v = num.querySelector('[data-inv="fora"]'), s2 = num.querySelector('[data-inv="semcom"]');
       if (v) { escrever(v, "textContent", String(fora)); v.classList.toggle("ruim", fora > 0); }
       if (s2) { escrever(s2, "textContent", String(semcom)); }
+      faixaDosInversores(num, invGerando, invTotal, fora, semcom);
     }
     desenharTodasAsBarras(mapa);
   }
@@ -2917,4 +2939,12 @@
     if (art.scrollIntoView) { art.scrollIntoView({ block: "center" }); }
     abrir(art);
   }
+  // O que a janela já leu, para o desenho da ficha (16/12/2026, static/cos/monitoramento-v4.js, só na aba Monitoramento):
+  // o cartão ao vivo da usina, a curva de um dia (a mesma leitura guardada que a janela desenha) e o dia à vista. Só lê.
+  raiz.NexusCosJanela = {
+    cartao: function (gid) { return mapaVivo[gid] || null; },
+    curva: function (gid, dia) { return lerCurva(gid, dia || ""); },
+    dia: function () { return diaEscolhido || ""; },
+    ontem: function () { return diaMenos(hojeSP(), 1); }
+  };
 })(typeof window !== "undefined" ? window : globalThis);

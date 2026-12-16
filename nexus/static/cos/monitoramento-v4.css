@@ -1,0 +1,439 @@
+/* O Monitoramento do COS no desenho do protótipo v4, aprovado pelo dono em 16/12/2026 ("aprovado, vamos seguir").
+   SÓ a aba Monitoramento: o arquivo só entra em cos/monitoramento.html, e nada aqui mexe no menu, no topo nem no fundo
+   do Nexus (o dono: "no nexus é pra alterar so a aba de monitoramento do COS, nada além disso"). As cores do v4 valem
+   dentro da aba (.cos-mon-v4) e na janela dos inversores (#cos-inv-dlg). O movimento é o static/cos/monitoramento-v4.js. */
+.cos-mon-v4,#cos-inv-dlg{--fundo:#080b12;--superficie:#10141d;--superficie-2:#141926;--superficie-3:#1a2132;--barra:#0b0e14;--tinta:#d7dce6;--tinta-2:#aab2c2;--mudo:#7c8699;--fraco:#5d6779;--linha:#1e2536;--linha-forte:#28324a;--verde:#9ecb3b;--verde-texto:#c3e27a;--verde-hover:#b3db55;--sobre-verde:#141a08;--foco:#9ecb3b;--ok:#9ecb3b;--ok-cheio:#9ecb3b;--alerta:#d9a441;--alerta-cheio:#d9a441;--critico:#e5484d;--critico-cheio:#e5484d;--sobre-cheio:#1a1206;--sombra:rgba(0,0,0,.45);--rolagem:#28324a;--alerta-a08:rgba(217,164,65,.08);--alerta-a10:rgba(217,164,65,.10);--alerta-a12:rgba(217,164,65,.12);--alerta-a16:rgba(217,164,65,.16);--alerta-a18:rgba(217,164,65,.18);--alerta-a35:rgba(217,164,65,.35);--alerta-a40:rgba(217,164,65,.40);--alerta-a45:rgba(217,164,65,.45);--alerta-a50:rgba(217,164,65,.50);--alerta-a55:rgba(217,164,65,.55);--alerta-a60:rgba(217,164,65,.60);--critico-a12:rgba(229,72,77,.12);--critico-a18:rgba(229,72,77,.18);--critico-a30:rgba(229,72,77,.30);--critico-a35:rgba(229,72,77,.35);--critico-a45:rgba(229,72,77,.45);--ok-a12:rgba(158,203,59,.12);--verde-a16:rgba(158,203,59,.16);--verde-a35:rgba(158,203,59,.35);--verde-a40:rgba(158,203,59,.40);--verde-a42:rgba(158,203,59,.42);--verde-a45:rgba(158,203,59,.45);--verde-a60:rgba(158,203,59,.60);--verde-suave:rgba(158,203,59,0.12);--alerta-suave:rgba(217,164,65,0.14);--critico-suave:rgba(229,72,77,0.14);--ok-suave:rgba(158,203,59,0.12)}
+:root[data-tema="claro"] .cos-mon-v4,:root[data-tema="claro"] #cos-inv-dlg{--barra:#eef2f7;--sobre-cheio:#0b1220;--rolagem:#c3c9d3;--fundo:#eef1f6;--superficie:#ffffff;--superficie-2:#f3f5f9;--superficie-3:#e9edf3;--tinta:#151c29;--tinta-2:#3a4457;--mudo:#566074;--fraco:#737c8e;--linha:#e1e6ee;--linha-forte:#cbd3df;--verde:#7fb51f;--verde-texto:#4a730c;--verde-hover:#6fa61b;--sobre-verde:#141a08;--foco:#5f9216;--ok:#5f9216;--ok-cheio:#5f9216;--alerta:#b7791f;--alerta-cheio:#c98a26;--critico:#c63f3f;--critico-cheio:#d63a40;--sombra:rgba(21,28,41,.12);--alerta-a08:rgba(183,121,31,.08);--alerta-a10:rgba(183,121,31,.10);--alerta-a12:rgba(183,121,31,.12);--alerta-a16:rgba(183,121,31,.16);--alerta-a18:rgba(183,121,31,.18);--alerta-a35:rgba(183,121,31,.35);--alerta-a40:rgba(183,121,31,.40);--alerta-a45:rgba(183,121,31,.45);--alerta-a50:rgba(183,121,31,.50);--alerta-a55:rgba(183,121,31,.55);--alerta-a60:rgba(183,121,31,.60);--critico-a12:rgba(198,63,63,.12);--critico-a18:rgba(198,63,63,.18);--critico-a30:rgba(198,63,63,.30);--critico-a35:rgba(198,63,63,.35);--critico-a45:rgba(198,63,63,.45);--ok-a12:rgba(95,146,22,.12);--verde-a16:rgba(127,181,31,.16);--verde-a35:rgba(127,181,31,.35);--verde-a40:rgba(127,181,31,.40);--verde-a42:rgba(127,181,31,.42);--verde-a45:rgba(127,181,31,.45);--verde-a60:rgba(127,181,31,.60);--verde-suave:rgba(127,181,31,0.16);--alerta-suave:rgba(183,121,31,0.14);--critico-suave:rgba(198,63,63,0.09);--ok-suave:rgba(95,146,22,0.12)}
+/* ===== o protótipo sobre a tela real (15/12/2026): Grade | Mapa, o fundo que acompanha o caso, o aviso do topo e a fila
+   que se rearruma quando uma usina cai ou volta. Cor só por token do Nexus (nexus.css) ===== */
+/* texto sobre o vermelho e o amarelo cheios: no tema claro o amarelo do Nexus é escuro (#7a5200) e pede texto claro */
+.cos-mon-v4,#cos-inv-dlg{--mv-sobre-critico:var(--papel);--mv-sobre-alerta:var(--sobre-cheio)}
+:root[data-tema="claro"] .cos-mon-v4,:root[data-tema="claro"] #cos-inv-dlg{--mv-sobre-alerta:var(--papel)}
+.cos-mon-v4,#cos-inv-dlg{--mv-entra:cubic-bezier(.05,.7,.1,1);--mv-muda:cubic-bezier(.2,0,0,1);
+ --aur1:#233d0d;--aur2:#0d2440;--aur3:#2b1d3d;--aur-op:.55}
+:root[data-tema="claro"] .cos-mon-v4,:root[data-tema="claro"] #cos-inv-dlg{--aur1:#d4ecb0;--aur2:#c9dcf5;--aur3:#e3d6f2;--aur-op:.7}
+.cos-mon-v4.fundo-red{--aur1:#521419;--aur2:#2c0d13;--aur3:#45141f}
+.cos-mon-v4.fundo-amb{--aur1:#4a3a08;--aur2:#2b2207;--aur3:#3b300b}
+.cos-mon-v4.fundo-grn{--aur1:#2a4d0e;--aur2:#0f3219;--aur3:#1f4113}
+:root[data-tema="claro"] .cos-mon-v4.fundo-red{--aur1:#f5c2c4;--aur2:#f2d3d8;--aur3:#f1c6cd}
+:root[data-tema="claro"] .cos-mon-v4.fundo-amb{--aur1:#f6e6a6;--aur2:#f7edc4;--aur3:#f2e19c}
+:root[data-tema="claro"] .cos-mon-v4.fundo-grn{--aur1:#cdeaa4;--aur2:#d4efbe;--aur3:#c6e6ac}
+/* o fundo atrás da tela: fica sob o conteúdo e aparece nos espaços entre os cartões */
+#mv-aurora{position:fixed;top:0;right:0;bottom:0;left:var(--mv-esq,0px);overflow:hidden;z-index:-1;pointer-events:none;filter:blur(90px);opacity:var(--aur-op)}
+#mv-aurora i{position:absolute;border-radius:50%;display:block;transition:background-color 1.6s var(--mv-muda)}
+#mv-aurora i:nth-child(1){width:44vw;height:44vw;left:52%;top:-18%;background:var(--aur1)}
+#mv-aurora i:nth-child(2){width:34vw;height:34vw;left:8%;top:58%;background:var(--aur2)}
+#mv-aurora i:nth-child(3){width:26vw;height:26vw;left:72%;top:66%;background:var(--aur3)}
+
+/* os botões do protótipo não herdam o desenho de botão do Nexus */
+
+/* o cartão que mudou: o contorno acende na cor do caso; o selo "agora"/"voltou" fica 1 min */
+@keyframes mv-anel-red{0%{box-shadow:0 0 0 0 var(--critico-a45)}100%{box-shadow:0 0 0 14px transparent}}
+@keyframes mv-anel-amb{0%{box-shadow:0 0 0 0 var(--alerta-a45)}100%{box-shadow:0 0 0 14px transparent}}
+@keyframes mv-anel-grn{0%{box-shadow:0 0 0 0 var(--verde-a45)}100%{box-shadow:0 0 0 16px transparent}}
+.mv-anel-red{animation:mv-anel-red .9s var(--mv-muda) 2}
+.mv-anel-amb{animation:mv-anel-amb .9s var(--mv-muda) 1}
+.mv-anel-grn{animation:mv-anel-grn 1.2s var(--mv-muda) 1}
+.mv-subindo{position:relative;z-index:6}
+.mv-selo{display:inline-block;font:600 9.5px/1.6 "IBM Plex Mono",monospace;letter-spacing:.06em;text-transform:uppercase;padding:0 6px;
+ border-radius:99px;margin-left:6px;vertical-align:1px;background:var(--critico);color:var(--mv-sobre-critico)}
+.mv-selo.mv-amb{background:var(--alerta);color:var(--mv-sobre-alerta)}
+.mv-selo.mv-grn{background:var(--verde);color:var(--sobre-verde)}
+
+/* o aviso do topo, na cor do caso: vermelho (parada, inversor desligado), amarelo (sem comunicação), verde (voltou) */
+#mv-aviso{position:fixed;left:calc(var(--mv-esq,0px) + (100vw - var(--mv-esq,0px)) / 2);top:calc(var(--topo,0px) + 12px);transform:translateX(-50%);z-index:1000;display:none;align-items:center;gap:12px;
+ background:var(--superficie-2);border:1px solid var(--critico);border-radius:14px;padding:11px 14px;max-width:92%;
+ box-shadow:0 22px 56px rgba(0,0,0,.5),0 0 0 4px var(--critico-a12);overflow:hidden}
+#mv-aviso .mv-ic{width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:18px;
+ background:var(--critico);color:var(--mv-sobre-critico)}
+#mv-aviso b{display:block;font-size:14px;color:var(--tinta)}
+#mv-aviso .mv-sub{display:block;color:var(--tinta-2);font-size:12px}
+#mv-aviso .mv-tempo{display:block;font:500 11px "IBM Plex Mono",monospace;color:var(--mudo);margin-top:2px}
+#mv-aviso button{border:0;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600;font-size:12.5px;white-space:nowrap;background:var(--critico);color:var(--mv-sobre-critico)}
+#mv-aviso button.mv-ghost{background:transparent;border:1px solid var(--linha-forte);color:var(--tinta-2)}
+#mv-aviso.mv-amb{border-color:var(--alerta);box-shadow:0 22px 56px rgba(0,0,0,.5),0 0 0 4px var(--alerta-a12)}
+#mv-aviso.mv-amb .mv-ic,#mv-aviso.mv-amb button:not(.mv-ghost){background:var(--alerta);color:var(--mv-sobre-alerta)}
+#mv-aviso.mv-grn{border-color:var(--verde);box-shadow:0 22px 56px rgba(0,0,0,.5),0 0 0 4px var(--verde-a16)}
+#mv-aviso.mv-grn .mv-ic,#mv-aviso.mv-grn button:not(.mv-ghost){background:var(--verde);color:var(--sobre-verde)}
+#mv-aviso .mv-prazo{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--verde);transform-origin:0 50%;display:none}
+.cos-mon-v4.mv-janela #mv-aviso{top:auto;bottom:16px}
+
+/* ===== a pele do protótipo (15/12/2026, noite) =====
+   O dono: "Eu só quero mudar o visual, deixar o visual como está no protótipo. As funcionalidades continuam as mesmas".
+   Então a tela é a do Nexus, com tudo o que ela faz, e daqui só muda cor, forma e movimento. As cores do protótipo entram
+   pelos mesmos nomes de cor do Nexus (gerados no montar.py), e as formas abaixo vestem cada peça. */
+
+/* --- o que o protótipo tem e o Nexus não nomeia --- */
+.cos-mon-v4,#cos-inv-dlg{--mv-card-a:rgba(24,31,48,.92);--mv-card-b:rgba(15,19,29,.94);--mv-brilho:rgba(255,255,255,.03);--mv-brilho-hover:rgba(255,255,255,.05);
+ --mv-card-sombra:0 10px 28px rgba(0,0,0,.28);--mv-card-sombra-hover:0 20px 44px rgba(0,0,0,.45);--mv-borda-hover:#39496e;
+ --mv-off-a:rgba(34,29,14,.92);--mv-off-b:rgba(20,17,9,.94);--mv-off-borda:#2e2812;--mv-off-borda-hover:#453b18;
+ --mv-red-a:rgba(44,16,19,.93);--mv-red-b:rgba(23,10,12,.95);--mv-red-borda:#5c2329;--mv-red-borda-hover:#7d2f36;--mv-red-txt:#ff8a8a;--mv-red-forte:#e5484d;
+ --mv-foot-linha:#171d2b;--mv-veu:rgba(4,6,10,.62);--mv-drawer:rgba(13,17,27,.95);--mv-dhead:rgba(14,18,27,.93);--mv-drawer-sombra:0 40px 100px rgba(0,0,0,.65);
+ --mv-vidro:rgba(16,21,32,.85);--mv-aside:rgba(11,14,20,.82);--mv-barra:rgba(10,13,19,.9);--mv-nav:#a7b0c2;--mv-pilula:#232c42;--mv-pilula-sombra:none;
+ --mv-chip-on:#e8ecf4;--mv-chip-on-txt:#11151f;--mv-tr-hover:#131929;--mv-esq-a:rgba(255,255,255,.045);--mv-esq-b:rgba(255,255,255,.11);
+ --mv-graf-a:.19;--mv-progresso-a:#7fb51f;--mv-progresso-b:#c6f04a;--mv-flutua:rgba(20,26,40,.9)}
+:root[data-tema="claro"] .cos-mon-v4,:root[data-tema="claro"] #cos-inv-dlg{--mv-card-a:rgba(255,255,255,.97);--mv-card-b:rgba(248,250,253,.97);--mv-brilho:rgba(255,255,255,.9);--mv-brilho-hover:#fff;
+ --mv-card-sombra:0 6px 18px rgba(21,28,41,.07);--mv-card-sombra-hover:0 16px 36px rgba(21,28,41,.13);--mv-borda-hover:#a9b6cb;
+ --mv-off-a:rgba(255,250,236,.98);--mv-off-b:rgba(253,246,228,.98);--mv-off-borda:#ecd9a8;--mv-off-borda-hover:#d9bd74;
+ --mv-red-a:rgba(255,244,244,.98);--mv-red-b:rgba(253,236,236,.98);--mv-red-borda:#efb9bb;--mv-red-borda-hover:#df8f93;--mv-red-txt:#b4262c;--mv-red-forte:#d63a40;
+ --mv-foot-linha:#edf0f5;--mv-veu:rgba(21,28,41,.34);--mv-drawer:rgba(250,251,253,.97);--mv-dhead:rgba(250,251,253,.94);--mv-drawer-sombra:0 40px 100px rgba(21,28,41,.25);
+ --mv-vidro:rgba(255,255,255,.92);--mv-aside:rgba(255,255,255,.86);--mv-nav:#435066;--mv-pilula:#fff;--mv-pilula-sombra:0 1px 3px rgba(21,28,41,.14);
+ --mv-chip-on:#151c29;--mv-chip-on-txt:#fff;--mv-tr-hover:#f3f6fa;--mv-esq-a:rgba(21,28,41,.05);--mv-esq-b:rgba(21,28,41,.12);--mv-graf-a:.16;
+ --mv-progresso-a:#5f9216;--mv-progresso-b:#8cc02a;--mv-flutua:rgba(255,255,255,.95)}
+
+/* --- o título da aba ---
+   O menu, o topo e o fundo da página são os do Nexus e não mudam aqui. A camada de cor (#mv-aurora, z-index -1) fica
+   atrás do conteúdo, só na coluna da aba (`--mv-esq`, a borda esquerda dela, posta pelo monitoramento-v4.js): o Nexus não
+   pinta o <html>, o fundo do <body> vai para a tela inteira, e a camada aparece por cima dele. */
+.cn-titulo{font:700 24px/1.2 var(--font-display);letter-spacing:-.015em}
+.gc-eyebrow{color:var(--fraco);letter-spacing:.1em}
+
+/* --- a faixa de números no desenho do v2 (16/12): quatro cartões, montados pelo servidor (_monitoramento_corpo.html) --- */
+.cos-mon-faixa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
+.cos-mon-sum{position:relative;overflow:hidden;min-width:0;padding:14px 16px;border:1px solid var(--linha);border-radius:13px;
+ background:linear-gradient(165deg,var(--mv-card-a),var(--mv-card-b));box-shadow:0 1px 0 var(--mv-brilho) inset,var(--mv-card-sombra)}
+.cos-mon-sum b{display:block;font:600 24px/1.2 var(--font-sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--tinta)}
+.cos-mon-sum b small{color:var(--mudo);font-size:12px;font-weight:400;letter-spacing:0}
+.cos-mon-sum b small.u{margin-left:4px}
+.cos-mon-sum b small:empty{display:none}
+.cos-mon-sum > .r{display:block;color:var(--mudo);font-size:12px;margin-top:1px}
+.cos-mon-sum > .delta{display:block;font-size:11.5px;margin-top:3px;font-variant-numeric:tabular-nums}
+.cos-mon-sum > .delta.up{color:var(--verde)}
+.cos-mon-sum > .delta.dn{color:var(--mv-red-txt)}
+.cos-mon-sum > .sub{display:block;margin-top:3px;color:var(--fraco);font-size:11.5px}
+.cos-mon-sum > .sub:empty,.cos-mon-sum > .ruim:empty{display:none}
+.cos-mon-sum > .ruim{display:block;margin-top:3px;font-size:11.5px;color:var(--fraco)}
+.cos-mon-sum .ruim .p{color:var(--mv-red-txt)}
+.cos-mon-sum .ruim .s{color:var(--alerta)}
+.cos-mon-sum .ruim .ok{color:var(--verde)}
+.cos-mon-sum--anel{padding-right:66px}
+.cos-mon-anel .f{transition:stroke-dashoffset 1.2s var(--mv-entra)}
+.cos-mon-anel{position:absolute;right:12px;top:12px}
+.cos-mon-anel .t{stroke:var(--mv-trilho)}
+.cos-mon-anel .f{stroke:var(--verde)}
+@media (max-width:900px){.cos-mon-faixa{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* --- filtros, chips e seletores, no desenho do protótipo --- */
+.cn-filtros .gc-campo,.cn-filtros select,.cn-filtros .fo-gatilho{background:var(--superficie);border:1px solid var(--linha);border-radius:7px}
+.cn-filtros .gc-campo:focus{border-color:var(--verde)}
+.gc-btn--contorno{background:var(--superficie);border-color:var(--linha);border-radius:7px}
+.gc-btn--contorno:hover{background:var(--superficie-2);border-color:var(--linha-forte)}
+.cn-chips{gap:7px;margin:15px 0 13px}
+.cn-chips a{border:1px solid var(--linha);background:none;color:var(--mudo);border-radius:99px;padding:4.5px 12px;font:400 12.5px/18px var(--font-sans)}
+.cn-chips a:hover{color:var(--tinta);border-color:var(--linha-forte);background:none}
+.cn-chips a[aria-current="page"]{background:var(--mv-chip-on);color:var(--mv-chip-on-txt);border-color:var(--mv-chip-on);font-weight:500}
+.cn-chips b{color:inherit;opacity:.55;margin-left:3px;font-weight:400}
+.cn-seg{background:var(--superficie);border:1px solid var(--linha);border-radius:8px;padding:2px;position:relative}
+.cos-mon-vista button{position:relative;z-index:1;font:400 12.5px/18px var(--font-sans);padding:4.5px 11px;border-radius:5px;color:var(--mudo)}
+.cos-mon-vista button[aria-pressed="true"]{background:var(--mv-pilula);box-shadow:var(--mv-pilula-sombra);color:var(--tinta);font-weight:500}
+.cn-seg.mv-com-pilula button[aria-pressed="true"]{background:transparent;box-shadow:none}
+.mv-pilula{position:absolute;top:2px;bottom:2px;left:0;border-radius:5px;background:var(--mv-pilula);box-shadow:var(--mv-pilula-sombra);z-index:0;pointer-events:none}
+.cn-frescor .gc-btn{border-radius:7px}
+
+/* --- as seções --- */
+.cos-mon-sec{font:600 14px/1.3 var(--font-display);margin:24px 0 11px;letter-spacing:-.005em}
+.cos-mon-sec .det{color:var(--fraco);font-family:var(--font-sans)}
+
+/* --- a "Atenção agora": cada usina um cartão baixo, na cor do caso --- */
+.cos-mon-at{grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
+.cos-mon-at-i{border:1px solid var(--linha);border-left-width:1px;border-radius:13px;padding:10px 13px;
+ background:linear-gradient(165deg,var(--mv-card-a),var(--mv-card-b));box-shadow:0 1px 0 var(--mv-brilho) inset,var(--mv-card-sombra);transition:border-color .15s,box-shadow .2s}
+.cos-mon-at-i[role=button]:hover,.cos-mon-at-i[role=button]:focus-visible{border-color:var(--mv-borda-hover);box-shadow:0 1px 0 var(--mv-brilho-hover) inset,var(--mv-card-sombra-hover)}
+.cos-mon-at-i--parada,.cos-mon-at-i--inversor{background:linear-gradient(165deg,var(--mv-red-a),var(--mv-red-b));border-color:var(--mv-red-borda)}
+.cos-mon-at-i--parada[role=button]:hover,.cos-mon-at-i--inversor[role=button]:hover{border-color:var(--mv-red-borda-hover)}
+.cos-mon-at-i--semcom{background:linear-gradient(165deg,var(--mv-off-a),var(--mv-off-b));border-color:var(--mv-off-borda)}
+.cos-mon-at-i--semcom[role=button]:hover{border-color:var(--mv-off-borda-hover)}
+.cos-mon-at-i .n{font-weight:500}
+.cos-mon-at-i .kw{font:500 14px var(--font-mono)}
+.cos-mon-at-i .st{display:block;font-weight:500}
+.cos-mon-at-i--parada .st,.cos-mon-at-i--inversor .st{color:var(--mv-red-txt)}
+.cos-mon-at-i--parada .st::before,.cos-mon-at-i--inversor .st::before,.cos-mon-at-i--semcom .st::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 6px 1px 0;background:var(--mv-red-forte)}
+.cos-mon-at-i--semcom .st::before{background:var(--alerta)}
+.cos-mon-at-i .det{color:var(--fraco);font-size:11px}
+
+/* --- o cartão da usina: o do protótipo --- */
+.cos-mon-grade{grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:12px}
+.cos-mon-u{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"cab cab" "st st" "curva curva" "det pe";gap:0 10px;align-content:start;
+ padding:12px 13px 10px;border-radius:13px;border:1px solid var(--linha);background:linear-gradient(165deg,var(--mv-card-a),var(--mv-card-b));
+ box-shadow:0 1px 0 var(--mv-brilho) inset,var(--mv-card-sombra);transform-style:preserve-3d;will-change:transform}
+.cos-mon-u[role=button]:hover,.cos-mon-u[role=button]:focus-visible{border-color:var(--mv-borda-hover);box-shadow:0 1px 0 var(--mv-brilho-hover) inset,var(--mv-card-sombra-hover)}
+.cos-mon-u-cab{grid-area:cab;align-items:baseline}
+.cos-mon-u-cab .n{font-weight:500;font-size:13px}
+.cos-mon-u .cos-mon-kw{font:500 14.5px var(--font-mono);font-variant-numeric:tabular-nums}
+.cos-mon-u .cos-mon-kw small,.cos-mon-at-i .kw small{color:var(--mudo);font-size:11px;font-family:var(--font-mono)}
+.cos-mon-u > .st{grid-area:st;display:block;margin-top:3px;font-size:11.5px;color:var(--mudo);line-height:1.45}
+.cos-mon-u > .st--parada,.cos-mon-u > .st--inversor,.cos-mon-u > .st--semcom{font-size:12px;font-weight:500}
+.cos-mon-u > .st--parada,.cos-mon-u > .st--inversor{color:var(--mv-red-txt)}
+.cos-mon-u > .st--semcom{color:var(--alerta)}
+.cos-mon-u > .st--parada::before,.cos-mon-u > .st--inversor::before,.cos-mon-u > .st--semcom::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 6px 1px 0;background:var(--mv-red-forte)}
+.cos-mon-u > .st--semcom::before{background:var(--alerta)}
+.cos-mon-u .cos-curva,.cos-mon-u .cos-mon-semcurva,.cos-mon-u .cos-barras-bloco,.cos-mon-u .cos-barras-vazio{grid-area:curva}
+.cos-mon-u .cos-curva{height:46px;margin-top:9px;overflow:visible}
+.cos-mon-u .cos-curva .cos-curva-linha{stroke:var(--verde);stroke-width:1.7;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.cos-mon-u .cos-curva .cos-curva-area{fill:url(#mv-grad-curva);stroke:none;opacity:1}
+.cos-mon-u .cos-curva .cos-curva-base{stroke:var(--mv-foot-linha)}
+.cos-mon-u .cos-mon-semcurva{height:46px;margin-top:9px;color:var(--fraco)}
+.cos-mon-u .cos-curva-det,.cos-mon-u .cos-mon-u-pe{grid-row:4;margin-top:8px;padding-top:7px;border-top:1px solid var(--mv-foot-linha);font-size:10.5px;color:var(--fraco);font-variant-numeric:tabular-nums}
+.cos-mon-u .cos-curva-det{grid-area:det}
+.cos-mon-u .cos-mon-u-pe{grid-area:pe;justify-content:flex-end;gap:8px;white-space:nowrap}
+.cos-mon-u .cos-mon-u-pe .det{font-size:10.5px;color:var(--fraco)}
+.cos-mon-u .cos-mon-u-pe .det.mv-vivo{animation:mv-lido 1.4s cubic-bezier(.2,0,0,1)}
+@keyframes mv-lido{0%{color:var(--verde-texto)}100%{color:var(--fraco)}}
+.cos-mon-u--parada,.cos-mon-u--inversor{background:linear-gradient(165deg,var(--mv-red-a),var(--mv-red-b));border-color:var(--mv-red-borda)}
+.cos-mon-u--parada[role=button]:hover,.cos-mon-u--inversor[role=button]:hover{border-color:var(--mv-red-borda-hover)}
+.cos-mon-u--parada .cos-mon-kw{color:var(--mv-red-txt)}
+.cos-mon-u--semcom{background:linear-gradient(165deg,var(--mv-off-a),var(--mv-off-b));border-color:var(--mv-off-borda)}
+.cos-mon-u--semcom[role=button]:hover{border-color:var(--mv-off-borda-hover)}
+.cos-mon-u--velha{border-style:dashed}
+.cos-mon-u.cos-inv--fora{box-shadow:inset 0 0 0 1px var(--mv-red-forte),var(--mv-card-sombra)}
+.cos-mon-u.cos-inv--semcom{box-shadow:inset 0 0 0 1px var(--alerta),var(--mv-card-sombra)}
+.cos-barra--ok{fill:var(--verde)}
+
+/* --- a janela dos inversores: a FICHA do protótipo, com tudo o que a do Nexus faz ---
+   O dono, com a ficha do protótipo ao lado da janela real: "ainda tá incorreto, não tá seguindo o padrão novo". O desenho
+   é o da ficha (o cabeçalho com o caminho e o X, a faixa de números, a curva com Hoje e Ontem ao lado, os inversores em
+   tabela); os controles são os da janela real (o dia, o zoom, as curvas e barras, o detalhe com as strings, o relé). */
+.cos-mon-v4,#cos-inv-dlg{--mv-kpi:rgba(20,26,40,.8);--mv-td-linha:#161c2a;--mv-trilho:#1d2433}
+:root[data-tema="claro"] .cos-mon-v4,:root[data-tema="claro"] #cos-inv-dlg{--mv-kpi:rgba(255,255,255,.92);--mv-td-linha:#edf0f5;--mv-trilho:#e4e8ef}
+.cos-inv-dlg{width:min(820px,94vw);max-height:min(90vh,940px);overflow-y:auto;overscroll-behavior:contain;background:var(--mv-drawer);backdrop-filter:blur(18px);
+ border:1px solid var(--linha-forte);border-radius:18px;box-shadow:var(--mv-drawer-sombra)}
+.cos-inv-dlg.mv-abre{animation:mv-abre .75s cubic-bezier(.16,1,.3,1)}
+.cos-inv-dlg.mv-fecha{animation:mv-fecha .28s cubic-bezier(.4,0,1,1) forwards}
+@keyframes mv-abre{from{opacity:0;transform:perspective(900px) translateY(22px) scale(.92) rotateX(6deg)}to{opacity:1;transform:none}}
+@keyframes mv-fecha{to{opacity:0;transform:translateY(16px) scale(.94)}}
+.cos-inv-dlg[open]::backdrop{background:var(--mv-veu);backdrop-filter:blur(3px);animation:mv-veu .3s ease-out}
+@keyframes mv-veu{from{opacity:0}to{opacity:1}}
+/* o cabeçalho: o caminho, o nome, a linha da leitura e o X */
+.cos-inv-dlg .cos-inv-topo{position:sticky;top:0;z-index:6;display:block;padding:16px 22px 13px;background:var(--mv-dhead);backdrop-filter:blur(8px);
+ border-bottom:1px solid var(--linha);border-radius:18px 18px 0 0}
+.cos-inv-topo > div:first-child{padding-right:46px;min-width:0}
+.cos-inv-dlg .cos-inv-sub{display:none}
+.mv-crumb{color:var(--fraco);font-size:12px;margin:0 0 3px}
+.mv-crumb b{color:var(--mudo);font-weight:500}
+.cos-inv-dlg .cos-inv-topo h2{margin:0;font:700 19px/1.3 var(--font-display);letter-spacing:-.015em;color:var(--tinta)}
+.mv-meta{color:var(--mudo);font-size:12.5px;margin-top:3px;font-variant-numeric:tabular-nums}
+.mv-meta > span:empty{display:none}
+.mv-meta > span:not(:empty) + span:not(:empty)::before{content:"·";margin:0 6px;color:var(--fraco)}
+.mv-meta b{color:var(--tinta);font-weight:600}
+.cos-inv-dlg .cos-inv-lido{font-size:inherit;color:inherit}
+.cos-inv-dlg .cos-inv-topo-dir{position:absolute;top:15px;right:18px;display:block}
+.cos-inv-dlg .cos-inv-fechar{width:30px;height:30px;min-height:0;padding:0;display:grid;place-items:center;background:none;border:1px solid var(--linha);border-radius:7px;
+ color:var(--mudo);font:400 14px/1 var(--font-sans);box-shadow:none}
+.cos-inv-dlg .cos-inv-fechar:hover{color:var(--tinta);border-color:var(--linha-forte);background:none}
+.cos-inv-dlg .cos-inv-corpo{padding:18px 22px 30px}
+/* o dia e o zoom moram na seção da curva; enquanto a leitura não chega, ficam guardados no cabeçalho, sem aparecer */
+.cos-inv-topo .cos-inv-dias,.cos-inv-topo .cos-inv-zoom{display:none!important}
+/* a faixa de números: a mesma dos quatro da ficha */
+.cos-inv-resumo.mv-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:0;margin:0 0 18px;border:1px solid var(--linha);border-radius:9px;overflow:hidden;background:none;align-items:stretch}
+.mv-kpis > .d{display:none}
+.mv-kpi{display:flex;flex-direction:column;gap:1px;padding:12px 14px;background:var(--mv-kpi);min-width:0}
+.mv-kpi + .mv-kpi{border-left:1px solid var(--linha)}
+.mv-kpi > b,.mv-kpi > .kw{display:block;font:600 17px/1.35 var(--font-sans);letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--tinta)}
+.mv-kpi small{color:var(--mudo);font-size:11.5px;font-weight:400;margin-left:3px}
+.mv-kpi .mv-on small{margin-left:1px}
+.mv-kpi-r{color:var(--mudo);font-size:11.5px}
+.mv-delta{font-size:11px;font-variant-numeric:tabular-nums;margin-top:2px}
+.mv-delta:empty{display:none}
+.mv-delta.up{color:var(--verde)}
+.mv-delta.dn{color:var(--mv-red-txt)}
+.mv-kpi .cos-inv-estados{margin-top:7px;gap:4px}
+.mv-kpi .cos-inv-estados .cn-pill{font-size:10.5px;padding:1px 7px}
+/* cada seção: o título à esquerda e o seletor à direita, como a ficha */
+.cos-inv-dlg .cos-inv-bloco{margin:0 0 20px}
+.cos-inv-dlg .cos-inv-bloco-cab{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 9px}
+.cos-inv-dlg .cos-inv-bloco-cab h3{margin:0;font:600 13px/1.3 var(--font-sans);color:var(--tinta)}
+.cos-inv-dlg .cos-inv-bloco-cab > .d{order:3;flex-basis:100%;color:var(--fraco);font-size:11.5px;line-height:1.45}
+.cos-inv-dlg .cos-inv-bloco-cab > .cos-inv-dias,.cos-inv-dlg .cos-inv-bloco-cab > .cos-inv-vista,.cos-inv-dlg .cos-inv-bloco-cab > .cos-inv-ampliar{order:2;margin-left:auto}
+.cos-inv-dlg .cos-inv-bloco-cab > .cos-inv-ampliar + .cos-inv-dias{margin-left:6px}
+/* os seletores (o dia, o zoom, curvas ou barras, o modo das entradas): o seletor de pílula do protótipo */
+.cos-inv-dlg .cos-inv-dias,.cos-inv-dlg .cos-inv-vista,.cos-inv-dlg .cos-inv-modos,.cos-inv-dlg .cos-inv-zoom{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px;
+ margin:0;padding:2px;background:var(--superficie);border:1px solid var(--linha);border-radius:7px}
+.cos-inv-dlg .cos-inv-dias[hidden],.cos-inv-dlg .cos-inv-zoom[hidden],.cos-inv-dlg .cos-inv-vista[hidden]{display:none}
+.cos-inv-dlg .cos-inv-vista-metrica{display:inline-flex;gap:2px;margin:0 0 0 2px;padding:0 0 0 4px;border-left:1px solid var(--linha)}
+.cos-inv-dlg .cos-inv-vista-metrica[hidden]{display:none}
+.cos-inv-dlg .gc-chip{border:0;background:none;color:var(--mudo);border-radius:5px;font:400 12.5px/18px var(--font-sans);padding:4.5px 11px;min-width:0;box-shadow:none}
+.cos-inv-dlg .gc-chip:hover{color:var(--tinta);background:var(--superficie-2)}
+.cos-inv-dlg .gc-chip[aria-pressed="true"]{background:var(--mv-pilula);box-shadow:var(--mv-pilula-sombra);color:var(--tinta);font-weight:500}
+.cos-inv-dlg .cos-inv-dia-outro{display:inline-flex;align-items:center;gap:6px;padding:0 3px 0 9px;color:var(--mudo);font-size:12.5px}
+.cos-inv-dlg .cos-inv-dia-data{height:26px;padding:2px 6px;border:1px solid var(--linha);border-radius:5px;background:var(--superficie-2);color:var(--tinta);font:12px var(--font-mono);color-scheme:inherit}
+.cos-inv-dlg .cos-inv-zoom{margin-top:8px}
+.cos-inv-dlg .cos-inv-zoom .gc-chip{padding:3px 10px;font-size:12px}
+.cos-inv-dlg .cos-inv-zoom-trecho{padding:0 8px;font:11.5px var(--font-mono);color:var(--mudo)}
+.cos-inv-dlg .cos-inv-zoom--ativo .cos-inv-zoom-trecho{color:var(--tinta)}
+/* o gráfico grande num painel de vidro */
+.cos-inv-dlg .cos-inv-bloco > .cos-inv-graf{background:var(--mv-vidro);border:1px solid var(--linha);border-radius:9px;padding:14px 8px 6px}
+.cos-inv-dlg .pg-linha{stroke:var(--verde);stroke-width:1.7}
+.cos-inv-dlg .pg-area{fill:var(--verde);fill-opacity:var(--mv-graf-a)}
+/* os inversores em TABELA: Inversor, Potência, Carga, Curva do dia, Temp., Status */
+.cos-inv-dlg .cos-inv-grade{display:block;background:var(--mv-vidro);border:1px solid var(--linha);border-radius:9px;overflow:hidden}
+.mv-thead,.cos-inv-dlg .cos-inv-grade > .cos-inv-i{display:grid;grid-template-columns:minmax(128px,1.5fr) 74px 92px minmax(150px,1.35fr) 54px minmax(96px,1fr);
+ column-gap:14px;align-items:center;padding:0 13px}
+.mv-thead{padding-top:9px;padding-bottom:9px;border-bottom:1px solid var(--linha);color:var(--fraco);font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+.cos-inv-dlg .cos-inv-grade > .cos-inv-i{grid-auto-flow:column;min-height:46px;padding-top:6px;padding-bottom:6px;border:0;border-radius:0;border-bottom:1px solid var(--mv-td-linha);
+ background:none;box-shadow:none;transition:background .15s}
+.cos-inv-dlg .cos-inv-grade > .cos-inv-i:last-child{border-bottom:0}
+.cos-inv-dlg .cos-inv-grade > .cos-inv-i:hover,.cos-inv-dlg .cos-inv-grade > .cos-inv-i--abre:hover{background:var(--mv-tr-hover);border-color:var(--mv-td-linha);box-shadow:none}
+.cos-inv-dlg .cos-inv-grade > .cos-inv-i:focus-within{box-shadow:inset 2.5px 0 0 var(--verde)}
+.cos-inv-dlg .cos-inv-grade > .cos-inv-i--fora{background:linear-gradient(90deg,var(--mv-red-a),transparent 75%);box-shadow:inset 2.5px 0 0 var(--mv-red-forte)}
+.cos-inv-dlg .cos-inv-grade > .cos-inv-i--semcom{background:linear-gradient(90deg,var(--mv-off-a),transparent 75%);box-shadow:inset 2.5px 0 0 var(--alerta)}
+.cos-inv-dlg .cos-inv-grade .cos-inv-i-cab{display:contents}
+.cos-inv-dlg .cos-inv-grade .cos-inv-i-abrir,.cos-inv-dlg .cos-inv-grade .cos-inv-i-nome{grid-column:1;grid-row:1;display:flex;flex-direction:column;align-items:flex-start;gap:0;min-width:0;text-align:left}
+.cos-inv-dlg .cos-inv-grade .cos-inv-i-abrir b,.cos-inv-dlg .cos-inv-grade .cos-inv-i-nome b{font:500 13px/1.3 var(--font-sans);color:var(--tinta)}
+.cos-inv-dlg .cos-inv-grade .cos-inv-i-abrir > span{display:none}
+.cos-inv-dlg .cos-inv-grade .cos-inv-sn{font:10.5px/1.35 var(--font-mono);color:var(--fraco);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.cos-inv-dlg .cos-inv-grade .cos-inv-i-kw{grid-column:2;grid-row:1;font:500 12.5px var(--font-mono);color:var(--tinta);white-space:nowrap}
+.cos-inv-dlg .cos-inv-grade .cos-inv-i-kw small{display:none}
+.mv-carga{grid-column:3;grid-row:1;width:86px;height:5px;border-radius:99px;background:var(--mv-trilho);overflow:hidden}
+.mv-carga i{display:block;height:100%;width:0;border-radius:99px;background:var(--verde);transition:width .6s cubic-bezier(.2,0,0,1)}
+.cos-inv-i--fora .mv-carga i{background:var(--mv-red-forte)}
+.cos-inv-dlg .cos-inv-grade .cos-inv-graf{grid-column:4;grid-row:1;min-width:0}
+.cos-inv-dlg .cos-inv-grade .cos-inv-graf svg{height:30px;width:100%}
+.cos-inv-dlg .cos-inv-grade .cos-inv-graf svg text,.cos-inv-dlg .cos-inv-grade .cos-inv-graf svg circle,.cos-inv-dlg .cos-inv-grade .cos-inv-graf svg line{display:none}
+.cos-inv-dlg .cos-inv-grade .cos-inv-graf svg *{vector-effect:non-scaling-stroke}
+.cos-inv-dlg .cos-inv-grade .cos-inv-graf .pg-linha{stroke-width:1.4}
+.mv-temp{grid-column:5;grid-row:1;font:12.5px var(--font-mono);color:var(--tinta-2);white-space:nowrap}
+.cos-inv-dlg .cos-inv-grade .cos-inv-estado{grid-column:6;grid-row:1;flex-wrap:wrap;gap:1px 6px;min-width:0}
+.cos-inv-dlg .cos-inv-grade .cn-pill,.cos-inv-dlg .cos-inv-det-estado .cn-pill{background:none;padding:0;color:var(--mudo);font:400 11.5px/16px var(--font-sans);gap:5px}
+.cos-inv-dlg .cos-inv-grade .cn-pill::before,.cos-inv-dlg .cos-inv-det-estado .cn-pill::before{background:var(--fraco)}
+.cos-inv-dlg .cos-inv-grade .cn-ok::before,.cos-inv-dlg .cos-inv-det-estado .cn-ok::before{background:var(--verde)}
+.cos-inv-dlg .cos-inv-grade .cn-critico,.cos-inv-dlg .cos-inv-grade .cn-erro,.cos-inv-dlg .cos-inv-det-estado .cn-critico{color:var(--mv-red-txt)}
+.cos-inv-dlg .cos-inv-grade .cn-critico::before,.cos-inv-dlg .cos-inv-grade .cn-erro::before,.cos-inv-dlg .cos-inv-det-estado .cn-critico::before{background:var(--mv-red-forte)}
+.cos-inv-dlg .cos-inv-grade .cn-alerta,.cos-inv-dlg .cos-inv-grade .cn-espera,.cos-inv-dlg .cos-inv-det-estado .cn-alerta{color:var(--alerta)}
+.cos-inv-dlg .cos-inv-grade .cn-alerta::before,.cos-inv-dlg .cos-inv-grade .cn-espera::before,.cos-inv-dlg .cos-inv-det-estado .cn-alerta::before{background:var(--alerta)}
+.cos-inv-dlg .cos-inv-grade .cos-inv-motivo{color:var(--fraco);font-size:11px;line-height:1.35}
+/* com mais de um SKID, um título por SKID e a tabela dele */
+.cos-inv-dlg .cos-inv-parte-cab h4{font:600 11px/1.4 var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo)}
+.cos-inv-dlg .cos-inv-barras{background:var(--mv-vidro);border:1px solid var(--linha);border-radius:9px;padding:12px 10px 6px}
+/* o relé: a faixa de números da ficha */
+.cos-inv-dlg .cos-rele-faixa{gap:1px;background:var(--linha);border:1px solid var(--linha);border-radius:9px;overflow:hidden}
+.cos-inv-dlg .cos-rele-faixa > .cos-rele-cartao{border:0;border-radius:0;background:var(--mv-kpi);box-shadow:none}
+.cos-inv-dlg .cos-rele-faixa > .cos-rele-dj--fechado{background:linear-gradient(165deg,var(--verde-suave),var(--mv-kpi))}
+.cos-inv-dlg .cos-rele-faixa > .cos-rele-dj--aberto{background:linear-gradient(165deg,var(--mv-red-a),var(--mv-kpi));padding:10px 12px;box-shadow:inset 0 0 0 1px var(--mv-red-forte)}
+.cos-inv-dlg .cos-rele-cartao{border-radius:9px;background:var(--mv-kpi);box-shadow:none}
+.cos-inv-dlg .cos-rele-rot{font-size:11.5px}
+/* as tabelas que abrem (os nomes e trocas, os inversores em tabela): a tabela da ficha */
+.cos-inv-dlg .cos-inv-tabela{margin-top:14px}
+.cos-inv-dlg .cos-inv-tabela summary{font-size:12.5px}
+.cos-inv-dlg .cos-inv-tabela table{width:100%;border:1px solid var(--linha);border-radius:9px;overflow:hidden;background:var(--mv-vidro);border-collapse:separate;border-spacing:0;margin-top:8px}
+.cos-inv-dlg .cos-inv-tabela th{color:var(--fraco);font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;padding:9px 13px;border-bottom:1px solid var(--linha);text-align:left}
+.cos-inv-dlg .cos-inv-tabela td{padding:8px 13px;border-bottom:1px solid var(--mv-td-linha);font-variant-numeric:tabular-nums}
+.cos-inv-dlg .cos-inv-tabela tr:last-child td{border-bottom:0}
+.cos-inv-dlg .cos-inv-tabela tbody tr:hover{background:var(--mv-tr-hover)}
+/* o detalhe do inversor: o voltar, o nome, a faixa de números (os fatos) e as curvas */
+.cos-inv-dlg .cos-inv-det{padding:16px 22px 30px}
+.cos-inv-dlg .cos-inv-det-cab{display:flex;flex-direction:column;align-items:flex-start;gap:7px;margin:0 0 12px}
+.cos-inv-dlg .cos-inv-voltar{padding:3px 10px;font-size:12px;border-radius:7px;border:1px solid var(--linha);background:none;color:var(--mudo);box-shadow:none}
+.cos-inv-dlg .cos-inv-voltar:hover{color:var(--tinta);border-color:var(--linha-forte)}
+.cos-inv-dlg .cos-inv-det-titulo{font:700 17px/1.3 var(--font-display);letter-spacing:-.01em}
+.cos-inv-dlg .cos-inv-det-sub{font-size:12.5px}
+.cos-inv-dlg .cos-inv-det-estado{margin:0 0 10px}
+.cos-inv-dlg .cos-inv-fatos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin:0 0 18px;background:var(--linha);border:1px solid var(--linha);border-radius:9px;overflow:hidden}
+.cos-inv-dlg .cos-inv-fatos::after{content:"";background:var(--mv-kpi)}
+.cos-inv-dlg .cos-inv-fatos > div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:1px;padding:11px 14px;background:var(--mv-kpi);min-width:0}
+.cos-inv-dlg .cos-inv-fatos dt{font:400 11.5px/1.4 var(--font-sans);letter-spacing:0;text-transform:none;color:var(--mudo)}
+.cos-inv-dlg .cos-inv-fatos dd{margin:0;font:600 16px/1.35 var(--font-sans);letter-spacing:-.01em;color:var(--tinta);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cos-inv-dlg .cos-inv-det .cos-inv-graf{background:var(--mv-vidro);border:1px solid var(--linha);border-radius:9px;padding:12px 8px 6px}
+.cos-inv-dlg .cos-inv-sg .cos-inv-graf,.cos-inv-dlg .cos-inv-sgi .cos-inv-graf,.cos-inv-dlg .cos-inv-sgm .cos-inv-graf{background:none;border:0;padding:0}
+.cos-inv-dlg .cos-inv-sgi,.cos-inv-dlg .cos-inv-sgm,.cos-inv-dlg .cos-inv-mppt{border:1px solid var(--linha);border-radius:9px;background:var(--mv-kpi);box-shadow:none}
+.cos-inv-dlg .cos-inv-cel{border-radius:6px}
+/* a janela abre e mostra o esqueleto da ficha até a leitura chegar */
+.cos-inv-corpo.mv-esqueleto{position:relative;min-height:520px}
+.cos-inv-corpo.mv-esqueleto > p.mudo{position:absolute;left:50%;top:250px;transform:translateX(-50%);z-index:1;margin:0;color:var(--mudo);font-size:12.5px;white-space:nowrap}
+.cos-inv-corpo.mv-esqueleto::before,.cos-inv-corpo.mv-esqueleto::after{content:"";position:absolute;left:22px;right:22px;border-radius:9px;
+ background:linear-gradient(100deg,var(--mv-esq-a) 30%,var(--mv-esq-b) 50%,var(--mv-esq-a) 70%);background-size:300% 100%;animation:mv-brilho 1.5s linear infinite}
+.cos-inv-corpo.mv-esqueleto::before{top:18px;height:66px}
+.cos-inv-corpo.mv-esqueleto::after{top:122px;height:280px}
+@keyframes mv-brilho{from{background-position:100% 0}to{background-position:-200% 0}}
+@media (max-width:640px){.cos-inv-resumo.mv-kpis,.cos-inv-dlg .cos-inv-fatos{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mv-kpi:nth-child(odd of .mv-kpi){border-left:0}
+ .mv-thead,.cos-inv-dlg .cos-inv-grade > .cos-inv-i{grid-template-columns:minmax(100px,1fr) 64px minmax(90px,1fr) 80px}
+ .mv-carga,.mv-temp,.mv-thead > :nth-child(3),.mv-thead > :nth-child(5){display:none}
+ .cos-inv-dlg .cos-inv-grade .cos-inv-graf{grid-column:3}.cos-inv-dlg .cos-inv-grade .cos-inv-estado{grid-column:4}}
+
+/* --- o movimento: a barra de leitura da rolagem, o voltar ao topo e as partículas --- */
+#mv-progresso{position:fixed;top:var(--topo,0px);left:var(--mv-esq,0px);right:0;height:2.5px;z-index:70;transform-origin:0 50%;transform:scaleX(0);
+ background:linear-gradient(90deg,var(--mv-progresso-a),var(--mv-progresso-b));pointer-events:none}
+#mv-topo{position:fixed;right:22px;bottom:22px;z-index:65;width:42px;height:42px;border-radius:50%;border:1px solid var(--linha-forte);background:var(--mv-flutua);
+ backdrop-filter:blur(8px);color:var(--tinta);cursor:pointer;font-size:16px;opacity:0;pointer-events:none;box-shadow:0 14px 34px rgba(0,0,0,.45)}
+#mv-particulas{position:fixed;top:var(--topo,0px);right:0;bottom:0;left:var(--mv-esq,0px);z-index:2;pointer-events:none}
+
+/* ===== o mapa (16/12/2026, a etapa 2 do v4): Grade | Mapa, o mapa e o painel de alertas, só nesta aba ===== */
+/* Grade | Mapa, no alto à direita, no mesmo desenho do "Curva de hoje | Barras por inversor" */
+.mv-modo{margin-bottom:6px}
+.mv-modo button{font:600 12.5px/18px var(--font-sans);color:var(--mudo);background:none;border:0;padding:6px 12px;border-radius:7px;cursor:pointer}
+.mv-modo button:hover{color:var(--tinta)}
+.mv-modo button:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+.mv-modo button[aria-pressed="true"]{background:var(--verde);color:var(--sobre-verde)}
+.cos-mon-vista button,.mv-modo button{position:relative;z-index:1;font:400 12.5px/18px var(--font-sans);padding:4.5px 11px;border-radius:5px;color:var(--mudo)}
+.cos-mon-vista button[aria-pressed="true"],.mv-modo button[aria-pressed="true"]{background:var(--mv-pilula);box-shadow:var(--mv-pilula-sombra);color:var(--tinta);font-weight:500}
+/* ===== o mapa ===== */
+#mv-mapa{display:none;position:relative;border:1px solid var(--linha-forte);border-radius:16px;overflow:hidden;height:min(72vh,740px);cursor:grab;
+ margin-top:14px;background:radial-gradient(900px 520px at 58% 30%,var(--mv-mapa-a) 0%,var(--mv-mapa-b) 55%,var(--fundo) 100%);
+ --mv-mapa-a:#12233d;--mv-mapa-b:#0a101d}
+:root[data-tema="claro"] .cos-mon-v4 #mv-mapa{--mv-mapa-a:#e7eef7;--mv-mapa-b:#dfe7f1}
+.cos-mon-v4.mv-modo-mapa #mv-mapa{display:block}
+.cos-mon-v4.mv-modo-mapa #cos-mon-corpo .cos-mon-atencao,.cos-mon-v4.mv-modo-mapa #cos-mon-corpo .cos-mon-cliente{display:none}
+#mv-mapa canvas{display:block;width:100%;height:100%}
+#mv-mapa .mv-ui{position:absolute;z-index:3}
+#mv-mapa .mv-titulo{left:18px;top:14px}
+#mv-mapa .mv-titulo b{display:block;font:700 16px Raleway,Poppins,sans-serif;color:var(--tinta)}
+#mv-mapa .mv-titulo span{color:var(--mudo);font-size:12px}
+#mv-mapa .mv-zoom{right:16px;top:14px;display:flex;flex-direction:column;gap:6px}
+#mv-mapa .mv-zoom button{width:34px;height:34px;border-radius:9px;border:1px solid var(--linha-forte);background:var(--superficie);color:var(--tinta);cursor:pointer;font-size:16px}
+#mv-mapa .mv-zoom button:hover{border-color:var(--verde)}
+#mv-mapa .mv-legenda{left:16px;bottom:16px;background:var(--superficie);border:1px solid var(--linha);border-radius:11px;padding:10px 14px;font-size:12px;color:var(--mudo);line-height:1.9}
+#mv-mapa .mv-legenda i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}
+#mv-mapa .mv-legenda .mv-r{background:var(--critico)}#mv-mapa .mv-legenda .mv-a{background:var(--alerta)}#mv-mapa .mv-legenda .mv-g{background:var(--ok)}
+#mv-mapa .mv-legenda .mv-t{width:14px;height:0;border-radius:0;border-top:2px dashed var(--critico)}
+#mv-mapa .mv-legenda .mv-t.mv-a{border-top-color:var(--alerta);background:none}
+#mv-mapa .mv-legenda .mv-sep{border-top:1px solid var(--linha);margin-top:4px;padding-top:2px;color:var(--fraco)}
+#mv-dica-mapa{position:absolute;z-index:4;pointer-events:none;background:var(--superficie-2);border:1px solid var(--linha-forte);border-radius:9px;
+ padding:7px 10px;font-size:12px;color:var(--tinta);transform:translate(-50%,calc(-100% - 14px));white-space:nowrap;opacity:0;box-shadow:0 14px 34px rgba(0,0,0,.45)}
+#mv-dica-mapa .mv-r{color:var(--critico);font-weight:600}#mv-dica-mapa .mv-a{color:var(--alerta);font-weight:600}#mv-dica-mapa .mv-m{font-family:"IBM Plex Mono",monospace;color:var(--verde-texto)}
+
+/* o painel de alertas do mapa: por grupo, na ordem do Nexus */
+#mv-alertas{right:16px;bottom:16px;width:316px;max-height:calc(100% - 140px);display:flex;flex-direction:column;overflow:hidden;
+ background:var(--superficie);border:1px solid var(--linha-forte);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.45)}
+#mv-alertas::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:transparent}
+#mv-alertas.mv-red::before{background:var(--critico)}#mv-alertas.mv-amb::before{background:var(--alerta)}
+#mv-alertas .mv-cab{display:flex;align-items:center;gap:8px;padding:12px 10px 9px 14px;cursor:default}
+#mv-alertas .mv-cab b{font:700 14px Raleway,Poppins,sans-serif;color:var(--tinta)}
+#mv-alertas .mv-tot{flex:1;color:var(--mudo);font-size:12px}
+#mv-alertas .mv-conta{display:inline-flex;align-items:center;gap:5px;font:600 12px "IBM Plex Mono",monospace;color:var(--tinta)}
+#mv-alertas .mv-conta i{width:7px;height:7px;border-radius:50%}
+#mv-alertas .mv-conta.mv-red i{background:var(--critico)}#mv-alertas .mv-conta.mv-amb i{background:var(--alerta)}
+#mv-alertas .mv-x{width:24px;height:24px;border-radius:7px;border:1px solid var(--linha-forte);background:none;color:var(--mudo);cursor:pointer;line-height:1}
+#mv-alertas .mv-lista{overflow-y:auto;min-height:0;border-top:1px solid var(--linha);padding:2px 6px 8px;scrollbar-width:thin;scrollbar-color:var(--linha-forte) transparent;overscroll-behavior:contain}
+#mv-alertas.mv-recolhido .mv-lista{display:none}
+#mv-alertas h4{display:flex;align-items:center;gap:7px;font:600 10.5px Poppins,sans-serif;letter-spacing:.07em;text-transform:uppercase;padding:10px 8px 4px;margin:0;
+ color:var(--mudo);cursor:pointer;border-radius:6px;user-select:none}
+#mv-alertas h4:hover{background:var(--superficie-2)}
+#mv-alertas .mv-red h4{color:var(--critico)}#mv-alertas .mv-amb h4{color:var(--alerta)}
+#mv-alertas h4 span{color:var(--fraco);font-weight:500}
+#mv-alertas h4 svg{margin-left:auto;transition:transform .2s var(--mv-muda);opacity:.7}
+#mv-alertas .mv-fechado h4 svg{transform:rotate(-90deg)}#mv-alertas .mv-fechado ul{display:none}
+#mv-alertas ul{list-style:none;margin:0;padding:0}
+#mv-alertas li{display:grid;grid-template-columns:8px minmax(0,1fr) auto auto;align-items:center;gap:9px;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:12.5px;color:var(--tinta)}
+#mv-alertas li .mv-ponto{width:8px;height:8px;border-radius:50%}
+#mv-alertas li.mv-red .mv-ponto{background:var(--critico)}#mv-alertas li.mv-amb .mv-ponto{background:var(--alerta)}
+#mv-alertas li .mv-tx{min-width:0;display:flex;flex-direction:column;line-height:1.3}
+#mv-alertas li .mv-nome{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mv-alertas li .mv-sub{color:var(--mudo);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mv-alertas li .mv-ab{border:1px solid var(--linha-forte);background:none;color:var(--mudo);border-radius:6px;padding:2px 7px;font-size:10.5px;cursor:pointer;opacity:0;transition:opacity .15s}
+#mv-alertas li:hover .mv-ab,#mv-alertas li:focus-within .mv-ab,#mv-alertas li.mv-sel .mv-ab{opacity:1}
+#mv-alertas li:hover,#mv-alertas li:focus-visible{outline:none;background:var(--superficie-2)}
+#mv-alertas li.mv-red.mv-sel{box-shadow:inset 2.5px 0 0 var(--critico)}#mv-alertas li.mv-amb.mv-sel{box-shadow:inset 2.5px 0 0 var(--alerta)}
+@keyframes mv-chegou-red{0%{background:var(--critico-a35)}100%{background:transparent}}
+@keyframes mv-chegou-amb{0%{background:var(--alerta-a35)}100%{background:transparent}}
+#mv-alertas li.mv-chegou.mv-red{animation:mv-chegou-red 2.4s var(--mv-muda)}#mv-alertas li.mv-chegou.mv-amb{animation:mv-chegou-amb 2.4s var(--mv-muda)}
+#mv-alertas .mv-vazio{padding:14px 8px;color:var(--mudo);font-size:12px;margin:0}
+
+
+/* a legenda do COS e do lugar da planta (o mapa de 15/12, noite) */
+#mv-mapa .mv-legenda .mv-cos{width:auto;height:auto;border-radius:5px;padding:1px 5px;background:var(--verde);color:var(--sobre-verde);font:800 9px/13px Poppins,sans-serif;vertical-align:1px;box-shadow:0 0 10px rgba(158,203,59,.5)}
+#mv-mapa .mv-legenda .mv-lugar{width:5px;height:5px;background:var(--tinta-2);margin-right:9px;margin-left:2px;box-shadow:6px -4px 0 -1px var(--ok),7px 3px 0 -1px var(--ok)}
+
+#mv-mapa .mv-fora{display:block;color:var(--fraco);font-size:11.5px;margin-top:2px}
+#mv-mapa .mv-nota{left:50%;top:14px;transform:translateX(-50%);background:var(--superficie-2);border:1px solid var(--linha-forte);
+ border-radius:10px;padding:7px 12px;font-size:12.5px;color:var(--tinta)}
+#mv-mapa .mv-nota[hidden]{display:none}
