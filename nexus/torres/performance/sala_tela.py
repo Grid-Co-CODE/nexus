@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 
 from flask import current_app, request, session
 
+from ...auth import setor_telas
 from ...performance import sala_avisos
 from ...performance.coletas import servico
 from . import bp
@@ -50,6 +51,8 @@ def sala_avisos_popup():
     desde = (request.args.get("desde") or "").strip()
     if desde and not desde.isdigit():
         return _json({"erro": "desde: o número do último aviso"}, 400)
+    if not sala_avisos.recebe(setor_telas.acesso()):    # só o setor Performance (17/12/2026)
+        return _json({"seq": None, "n_sino": 0, "avisos": []})
     d = sala_avisos.do_popup(current_app.config, _email(), int(desde) if desde else None)
     return _json(d or {"seq": None, "n_sino": 0, "avisos": []})
 
@@ -60,6 +63,8 @@ def sala_avisos_visto():
     ate = str(request.form.get("ate") or (request.get_json(silent=True) or {}).get("ate") or "").strip()
     if not ate.isdigit():
         return _json({"ok": False, "erro": "ate: o número do último aviso"}, 400)
+    if not sala_avisos.recebe(setor_telas.acesso()):    # quem não recebe não tem o que marcar (17/12/2026)
+        return _json({"ok": False, "ate": None})
     try:
         n = sala_avisos.marcar(current_app.config, _email(), int(ate))
     except OSError:

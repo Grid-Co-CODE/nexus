@@ -1032,7 +1032,7 @@ def _perf_do_sino() -> dict | None:
     string sem corrente que começaram hoje, um aviso por usina a cada publicação do pacote de falhas, que a pessoa ainda não
     viu; abrir o sino marca como visto (`sala-avisos.js`). Substitui o novo por usina de 16/11/2026, que acumulava até a
     pessoa abrir cada usina (Levi, 08/12: "Ficou muita notificação"; eram 84 usinas e 724 ocorrências para uma pessoa).
-    Só para quem tem a tela, e só da cópia (a leitura da plataforma corre por trás). O administrador pela senha (sem
+    Só para quem tem a tela E é do setor Performance (17/12/2026), e só da cópia (a leitura da plataforma corre por trás). O administrador pela senha (sem
     pessoa) não tem. Com zero aviso ainda volta (com `n_usinas` 0): o pop-up do canto precisa saber que a pessoa recebe.
     A falha aqui não tira o resto do sino."""
     try:
@@ -1040,6 +1040,8 @@ def _perf_do_sino() -> dict | None:
         if not (a["tudo"] or "performance/sala-de-controle" in a["telas"]):
             return None
         from ..performance import sala_avisos
+        if not sala_avisos.recebe(a):            # só o setor Performance (17/12/2026, `sala_avisos.recebe`)
+            return None
         d = sala_avisos.do_sino(current_app.config, (session.get("usuario") or {}).get("email"))
         if not d:
             return None

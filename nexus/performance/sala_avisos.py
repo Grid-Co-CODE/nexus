@@ -305,6 +305,15 @@ def item(a, hoje=None) -> dict:
 
 
 # ── o que o sino e o pop-up pedem ──────────────────────────────────────────────────────────────────────────────
+def recebe(acesso) -> bool:
+    """O sino e o pop-up do tempo real são do setor Performance (17/12/2026, Levi: "essas notificações da performance
+    estão aparecendo para todo mundo. Tem que aparecer [...] só para quem for do setor de performance"). Antes bastava ter
+    a tela da Sala de controle, que outros setores também têm, e o administrador de qualquer setor recebia. Vale o setor da
+    pessoa em Base > Acessos (`setor_telas.acesso()["setor"]`, que o administrador também tem); sem setor, não recebe."""
+    from ..cadastro import setor_ids as SID
+    return ((acesso or {}).get("setor") or {}).get("id") == SID.PERFORMANCE
+
+
 def do_sino(cfg, email, leitor=None, em_fundo=True) -> dict | None:
     """Os avisos que a pessoa ainda não viu, do mais novo ao mais antigo: {"n", "itens" (até NO_SINO), "seq"}. None = sem
     pessoa ou sem cópia."""

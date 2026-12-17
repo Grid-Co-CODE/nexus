@@ -65,8 +65,14 @@ publicação de 30 min). Aqui, `nexus/performance/sala_avisos.py`:
   atômica bastam). A 1ª vez da pessoa começa no mais novo (subir não despeja o dia). Só anda para frente.
 - **O sino** (`casca._perf_do_sino` → `do_sino`): os 8 mais novos não vistos, o tracker em amarelo, a string em vermelho, a
   volta em verde (`check-circle`); "E mais N" leva à Sala. Abrir o sino marca visto até o `data-tr-seq` da página
-  (`POST /t/performance/sala-de-controle/avisos/visto`, `sala-avisos.js`) e o número desce na hora. Quem tem a tela da Sala
-  sempre tem o sino, mesmo vazio, para o pop-up poder subir o número.
+  (`POST /t/performance/sala-de-controle/avisos/visto`, `sala-avisos.js`) e o número desce na hora. Quem recebe sempre
+  tem o sino, mesmo vazio, para o pop-up poder subir o número.
+- **Quem recebe: só o setor Performance (17/12/2026).** Levi: "essas notificações da performance estão aparecendo para
+  todo mundo. Tem que aparecer só pro setor de performance". Antes bastava ter a tela da Sala (outros setores têm) e todo
+  administrador recebia. `sala_avisos.recebe(setor_telas.acesso())`: o setor da pessoa em Base > Acessos é o Performance
+  (`SID.PERFORMANCE`; o administrador também tem o setor no `acesso()`); sem setor, não recebe. Vale no sino
+  (`casca._perf_do_sino`), no pop-up e no visto (as duas rotas respondem vazio a quem não recebe). Teste:
+  `test_so_o_setor_performance_recebe_o_sino_e_o_popup`.
 - **O pop-up** (`GET /t/performance/sala-de-controle/avisos?desde=`, `do_popup`, e `static/sala-avisos.js`): a cada 60 s, só
   na aba à vista, os "parou" depois do último que este navegador mostrou (o último fica no `localStorage`: a outra aba não
   repete). **Não some com o tempo (17/12/2026**, Levi: "eu não quero que elas sumam [...] pode dar um X, mas elas não sumam

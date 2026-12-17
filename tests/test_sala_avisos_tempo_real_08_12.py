@@ -9,6 +9,8 @@ import json
 
 import pytest
 
+from nexus.auth import setor_telas
+from nexus.cadastro import setor_ids as SID
 from nexus.performance import ponte, sala_avisos
 
 CFG = {"NEXUS_PLATAFORMA_URL": "http://plataforma.falsa:5050", "NEXUS_PLATAFORMA_TOKEN": "chave-de-teste"}
@@ -19,6 +21,17 @@ def _limpo():
     sala_avisos.limpar()
     yield
     sala_avisos.limpar()
+
+
+def _do_setor(setor_id, tudo=True):
+    return lambda: {"tudo": tudo, "telas": {"performance/sala-de-controle"},
+                    "setor": {"id": setor_id, "nome": "Setor"} if setor_id else None, "erro": ""}
+
+
+@pytest.fixture(autouse=True)
+def _performance(monkeypatch):
+    """Quem entra nestes testes é do setor Performance (desde 17/12/2026 só ele recebe o sino e o pop-up do tempo real)."""
+    monkeypatch.setattr(setor_telas, "acesso", _do_setor(SID.PERFORMANCE))
 
 
 def _av(i, tipo="parou", usina="Usina Teste 1", trk=(), strs=(), ini="2026-12-08 08:40", em="2026-12-08 09:00"):
@@ -192,3 +205,21 @@ def test_o_script_marca_visto_ao_abrir_fica_ate_o_x_e_nao_repete_entre_abas():
     assert "innerHTML" not in js                                                   # o texto da plataforma entra como texto
     css = (Path(__file__).resolve().parents[1] / "nexus" / "static" / "nexus.css").read_text(encoding="utf-8")
     assert ".tr-pilha{position:fixed;right:" in css and "prefers-reduced-motion:reduce){.tr-pop{transition-duration:.12s}" in css
+
+
+def test_so_o_setor_performance_recebe_o_sino_e_o_popup(app, monkeypatch, tmp_path):
+    # Levi, 17/12/2026: "essas notificações da performance estão aparecendo para todo mundo. Tem que aparecer só pro setor
+    # de performance". Quem tem a Sala por outro setor, o administrador de outro setor e quem não tem setor não recebem
+    app.config["NEXUS_DADOS"] = str(tmp_path)
+    monkeypatch.setattr(sala_avisos, "do_sino", lambda cfg, email, **k: DADO_SINO)
+    _pronto(monkeypatch, [_av(1), _av(2, trk=["Tracker 3"])])
+    for setor_id, tudo in ((SID.PCM, False), (SID.COS, True), (None, True)):
+        monkeypatch.setattr(setor_telas, "acesso", _do_setor(setor_id, tudo))
+        c = _entrar(app)
+        html = c.get("/").get_data(as_text=True)
+        assert 'id="tr-pilha"' not in html and "Usina Teste 1" not in html, setor_id
+        assert c.get("/t/performance/sala-de-controle/avisos?desde=0").get_json() == {"seq": None, "n_sino": 0, "avisos": []}
+        assert c.post("/t/performance/sala-de-controle/avisos/visto", data={"ate": "2"}).get_json() == {"ok": False, "ate": None}
+    monkeypatch.setattr(setor_telas, "acesso", _do_setor(SID.PERFORMANCE))
+    html = _entrar(app).get("/").get_data(as_text=True)
+    assert 'id="tr-pilha"' in html and "Usina Teste 1" in html

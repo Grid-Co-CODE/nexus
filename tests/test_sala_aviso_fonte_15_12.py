@@ -84,6 +84,7 @@ def test_o_sino_desenha_o_aviso_da_fonte(app, monkeypatch):
     dado = {"n": 1, "seq": 4, "itens": [sala_avisos.item(sala_avisos._limpo(
         _fonte(4, ["Usina Teste 1", "Usina Teste 2"])), hoje="2026-12-15")]}
     monkeypatch.setattr(sala_avisos, "do_sino", lambda cfg, email, **k: dado)
+    monkeypatch.setattr(sala_avisos, "recebe", lambda acesso: True)    # do setor Performance (só ele recebe, 17/12/2026)
     c = app.test_client()
     with c.session_transaction() as s:
         s.update(logado=True, admin=True, usuario={"email": "pessoa@exemplo.test", "nome": "Pessoa"}, casca_codigo="x")

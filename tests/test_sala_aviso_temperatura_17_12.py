@@ -83,6 +83,7 @@ def test_o_sino_desenha_o_aviso_com_o_termometro(app, monkeypatch):
     dado = {"n": 1, "seq": 4, "itens": [sala_avisos.item(sala_avisos._limpo(
         _temp(4, inv="Inversor 1.2", c=55.0, n=1)), hoje="2026-12-17")]}
     monkeypatch.setattr(sala_avisos, "do_sino", lambda cfg, email, **k: dado)
+    monkeypatch.setattr(sala_avisos, "recebe", lambda acesso: True)    # do setor Performance (só ele recebe, 17/12/2026)
     c = app.test_client()
     with c.session_transaction() as s:
         s.update(logado=True, admin=True, usuario={"email": "pessoa@exemplo.test", "nome": "Pessoa"}, casca_codigo="x")
