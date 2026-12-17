@@ -3930,3 +3930,18 @@ Engenharia, o Raio X, o card por cima das telas do Nexus.
   ticket (a OS vai para "Ticket aberto"); o da subtarefa, quando há, vence. Aqui a observação é o registro: sem o banco,
   a gravação falha e diz. A página do chamado mostra o campo do ticket também na OS sem a subtarefa.
 - **Como provar:** `tests/test_oscreator_ticket_sem_subtarefa_17_12.py`.
+
+## As OS de acompanhamento sem a etiqueta CHAMADOS (17/12/2026)
+- **O caso:** oito OS "Acompanhamento de chamado" no nome da analista de chamados (as de 30/11) não apareciam em Garantias:
+  o quadro lê só as OS com a etiqueta CHAMADOS (`api.list_chamados` e `lista_central.garantias`), e elas foram criadas sem
+  ela. O fato `fato_chamado` (o Início) as conta, porque lê toda OS Administrativa. Levi: "pode ter um KPI mostrando ali em
+  garantias as OS que estão no nome da [analista] [...] Ela abre o histórico, já vem filtrado, e ela coloca a etiqueta".
+- **A regra** (`acomp_web.falta_etiqueta`): título "Acompanhamento de chamado" + tarefa Administrativa, em processo ou em
+  verificação, sem a etiqueta CHAMADOS. O quadro continua lendo só as da etiqueta: quem põe a etiqueta é a pessoa.
+- **O número:** a faixa âmbar embaixo dos números de Garantias (`data-sem-etiqueta`, só quando há), que o `acomp.js` pede
+  depois de a tela abrir em `/os/api/acomp/sem_etiqueta`. A leitura é a do Histórico (`rotas.ler_lista`: Atribuídas a mim, a
+  janela `DIAS_BUSCA`, só os status 1 e 2), a MESMA que o link abre: o clique não lê de novo. Sem a leitura, não sai número.
+- **O Histórico filtrado:** `sem_etiqueta=1` em Atribuídas a mim mostra só essas OS, com o aviso e o "Ver todas"; o campo
+  escondido mantém o filtro no Atualizar e nos 10 min. Nas outras visões o pedido não vale. A etiqueta se põe pelo card da
+  OS (Etiquetas), e a OS entra no quadro no próximo Atualizar.
+- **Como provar:** `tests/test_oscreator_garantias_sem_etiqueta_17_12.py`.

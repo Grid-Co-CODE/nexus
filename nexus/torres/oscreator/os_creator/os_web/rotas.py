@@ -975,6 +975,13 @@ def historico():
     # conta é total − carregadas, antes da busca local; o teto só entra para saber se houve corte)
     total_srv, teto = int(info.get("total") or 0), int(info.get("cap") or 0)
     cortadas = max(0, total_srv - len(linhas)) if teto and total_srv > teto else 0
+    # só as OS de acompanhamento no meu nome sem a etiqueta CHAMADOS (17/12/2026): o link do número de Garantias
+    # (`rotas_acomp.api_sem_etiqueta`), para a analista de chamados pôr a etiqueta e a OS entrar no quadro. Só em Atribuídas
+    # a mim, que é a leitura do número; nas outras visões o pedido não vale
+    sem_etiqueta = modo == "atribuidas" and request.args.get("sem_etiqueta") == "1"
+    if sem_etiqueta:
+        from . import acomp_web
+        linhas = [l for l in linhas if acomp_web.falta_etiqueta(l)]
     if busca:                                            # a busca é local (JS); aqui só para quem está sem JS
         b = busca.lower()
         linhas = [l for l in linhas if b in " ".join(str(l.get(k) or "") for k in ("folio", "usina", "ativo", "descricao", "cliente", "status")).lower()]
@@ -1014,7 +1021,7 @@ def historico():
     if lista and sol and getattr(lista, "html", None) is not None and lista.html.get("_solicitantes") != sol.versao():
         lista.html.clear()
         lista.html["_solicitantes"] = sol.versao()
-    linhas_html = Markup(HS.html_das_linhas(lista, (modo, busca), lambda: render_template(
+    linhas_html = Markup(HS.html_das_linhas(lista, (modo, busca) + (("sem_etiqueta",) if sem_etiqueta else ()), lambda: render_template(
         "_historico_linhas.html", linhas=linhas, cols=cols_v, datas=DATAS, fmt=api.fmt_data_br))) if lista else Markup("")
     pessoa_sel = "TODOS" if id_account == "TODOS" else (str(id_account) if isinstance(id_account, int) else (str(eu) if eu is not None else ""))
     return render_template("historico.html", conta=_conta(), aba="hist", linhas=linhas, modo=modo, de=de, ate=ate, busca=busca, erro=erro,
@@ -1027,7 +1034,10 @@ def historico():
                            usinas=sorted(usina_cli), usina_cli=usina_cli, tipos_ativo=tipos_ativo,
                            tipos_tarefa=sorted(set(tarefa_sel) | {t for l in linhas for t in str(l.get("tipo_tarefa") or "").split(" / ") if t}),
                            tarefa_sel=tarefa_sel, cortadas=cortadas, total_srv=total_srv, teto=teto,
-                           responsaveis=responsaveis, solicitantes=solicitantes)
+                           responsaveis=responsaveis, solicitantes=solicitantes, sem_etiqueta=sem_etiqueta,
+                           url_sem_filtro=("/os/historico?" + urlencode([(k, v) for k, v in request.args.items(multi=True)
+                                                                         if k not in ("sem_etiqueta", "p", "nx_auto")])
+                                           if sem_etiqueta else ""))
 
 
 # quem pediu a solicitação que gerou cada OS (12/11/2026): a ponte do Nexus põe a função (`ponte._criar_clone`); o OS

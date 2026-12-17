@@ -99,6 +99,15 @@
     <div class="kpi"><div class="lbl">Finalizados</div><div class="linha"><span class="val{% if q.n.fim %} g{% endif %}">{{ q.n.fim }}</span>
       <span class="note">nos últimos 90 dias</span></div></div>
   </div>
+  {# as OS de acompanhamento no meu nome sem a etiqueta CHAMADOS (17/12/2026): o quadro lê só as da etiqueta, e elas ficam
+     de fora. O acomp.js pede o número depois de a tela abrir e só mostra a faixa quando há; o clique abre o Histórico
+     (Atribuídas a mim) já filtrado nelas, para pôr a etiqueta #}
+  <a class="kpi-etq" data-sem-etiqueta hidden>
+    <span class="val" data-etq-n></span>
+    <span class="txt"><b data-etq-titulo>OS de acompanhamento no seu nome sem a etiqueta CHAMADOS</b>
+      <span>Ficam fora deste quadro. Ponha a etiqueta CHAMADOS e elas entram no próximo Atualizar.</span></span>
+    <span class="ir">Abrir no Histórico</span>
+  </a>
   {# os filtros no modelo do Histórico (Levi, 05/11/2026: "quero que os filtros dos chamados sejam no estilo OS CREATOR WEB >
      HISTÓRICO", "algo suspenso e moderno, do jeito que está está ocupando muito espaço na tela!"): numa linha, a busca à vista
      (filtra enquanto se digita) e o botão Filtros, que abre o painel suspenso com os seis campos, todos de marcar vários e

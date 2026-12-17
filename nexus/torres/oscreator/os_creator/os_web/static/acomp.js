@@ -27,6 +27,24 @@
     }, 5000);
   })();
 
+  // As OS de acompanhamento no meu nome sem a etiqueta CHAMADOS (17/12/2026): o número vem depois de a tela abrir (a
+  // leitura é a do Histórico, Atribuídas a mim) e a faixa só aparece quando há; sem a leitura, ela fica escondida.
+  (function semEtiqueta() {
+    const a = document.querySelector("[data-sem-etiqueta]");
+    if (!a) return;
+    fetch("/os/api/acomp/sem_etiqueta", {headers: {"X-Requested-With": "fetch", "X-Nexus-Auto": "1"}, credentials: "same-origin"})
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((j) => {
+        if (!j.ok || !j.n) return;
+        a.href = j.url;
+        a.querySelector("[data-etq-n]").textContent = j.n;
+        a.title = "OS " + (j.folios || []).join(", ");
+        a.setAttribute("aria-label", j.n + " OS de acompanhamento no seu nome sem a etiqueta CHAMADOS: abrir no Histórico");
+        a.hidden = false;
+      })
+      .catch(() => { /* sem o número, a faixa fica escondida */ });
+  })();
+
   function norm(s) {
     return String(s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
   }

@@ -45,6 +45,7 @@
     <input type="hidden" name="modo" value="{{ modo }}">
     {# o ↻, o F5 e a atualização de 10 em 10 min passam por cima da memória da visão (rotas._memo) #}
     <input type="hidden" name="atualizar" id="atualizar" value="">
+    {% if sem_etiqueta %}<input type="hidden" name="sem_etiqueta" value="1">{% endif %}
     {# a barra, uma linha só (quebra no celular): a busca por texto filtra enquanto se digita, sem Aplicar; o nº abre a OS direto;
        o período e o Filtros abrem o MESMO painel; exportar e atualizar são só ícone, com os atalhos de sempre #}
     <div class="fl-barra" id="fl_barra">
@@ -143,6 +144,11 @@
     </div>
   </form>
   {% if erro %}<p class="os-erro">{{ erro }}</p>{% endif %}
+  {# o link do número de Garantias (17/12/2026): só as OS de acompanhamento no meu nome sem a etiqueta CHAMADOS #}
+  {% if sem_etiqueta %}<div class="hf-aviso-etq" data-aviso-sem-etiqueta role="status">
+    <p><b>{{ linhas|length }} OS de acompanhamento no seu nome sem a etiqueta CHAMADOS.</b> Sem ela, a OS não aparece em Garantias. Abra cada uma pelo nº, ponha a etiqueta CHAMADOS e ela entra no quadro no próximo Atualizar.</p>
+    <a class="fl-link" href="{{ url_sem_filtro }}">Ver todas</a>
+  </div>{% endif %}
   {% if cortadas %}<p class="hf-teto">O período tem {{ total_srv }} OS e a tela carrega até {{ teto }}: as {{ cortadas }} mais antigas ficaram de fora. Diminua o período para ver todas.</p>{% endif %}
   <div class="hf-tabela">
     {# o resumo da tabela: quantas OS, e (apagado) de quando é a lista e que ela se atualiza sozinha #}

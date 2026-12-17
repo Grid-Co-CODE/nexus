@@ -59,6 +59,19 @@ body.cham :focus-visible{outline:2px solid var(--gr);outline-offset:2px}
 .kpi .note{font-size:11.5px;line-height:1.35;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .kpi .note b{color:var(--tx);font-weight:600}
 @media (max-width:980px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}.kpi:nth-child(3){padding-left:0;border-left:0}}
+/* as OS de acompanhamento no meu nome sem a etiqueta CHAMADOS (17/12/2026): uma faixa embaixo dos números, só quando há;
+   o clique abre o Histórico já filtrado nelas */
+.kpi-etq{display:flex;align-items:center;gap:14px;margin:-6px 0 14px;padding:10px 16px;background:var(--am-tint);
+  border:1px solid var(--ln);border-left:3px solid var(--am);border-radius:10px;color:var(--tx);text-decoration:none}
+.kpi-etq[hidden]{display:none}
+.kpi-etq:hover{border-color:var(--am)}
+.kpi-etq:focus-visible{outline:2px solid var(--am);outline-offset:2px}
+.kpi-etq .val{font:700 22px/1 var(--font);color:var(--am-t);font-variant-numeric:tabular-nums}
+.kpi-etq .txt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.kpi-etq .txt b{font-weight:600;font-size:13px}
+.kpi-etq .txt span{font-size:11.5px;color:var(--mu)}
+.kpi-etq .ir{font-size:12.5px;font-weight:600;color:var(--am-t);white-space:nowrap}
+@media (max-width:640px){.kpi-etq{flex-wrap:wrap;gap:8px 12px}.kpi-etq .ir{flex-basis:100%}}
 
 /* os filtros (05/11/2026, Levi: "quero que os filtros dos chamados sejam no estilo OS CREATOR WEB > HISTÓRICO", "do jeito
    que está está ocupando muito espaço na tela!"): a barra, o painel suspenso e as etiquetas são os do Histórico (os.css,

@@ -124,6 +124,22 @@ def eh_os3(l: dict) -> bool:
     return bool(rid or nome) and da_equipe(l)
 
 
+ETIQUETA = "CHAMADOS"           # a do quadro: `api.list_chamados` e a lista central (`lista_central.ETIQUETA_CHAMADOS`)
+
+
+def falta_etiqueta(l: dict) -> bool:
+    """A OS de acompanhamento que o quadro não vê por falta da etiqueta CHAMADOS (17/12/2026): oito das OS de acompanhamento
+    no nome da analista de chamados (as de 30/11) foram criadas sem ela, e o quadro lê só as da etiqueta. O título
+    "Acompanhamento de chamado" + a tarefa Administrativa (a regra do `eh_os3` sem a nota, que a linha do Histórico não
+    traz), em processo ou em verificação (a concluída e a cancelada não pedem nada), sem a etiqueta. `l` é a linha do
+    Histórico (`api.list_minhas_os`: `etiquetas` = [{"id", "nome"}])."""
+    if l.get("status_id") not in (1, 2):
+        return False
+    if not ("acompanhamento de chamado" in _norm(l.get("descricao")) and "administrativa" in _norm(l.get("tipo_tarefa"))):
+        return False
+    return not any(_norm((e or {}).get("nome")) == _norm(ETIQUETA) for e in (l.get("etiquetas") or ()))
+
+
 def _perguntas() -> list:
     """Os textos de pergunta que a nota pode trazer em "Demais respostas" — do modelo em vigor e do código (a nota foi
     montada pelo App, que usa a cópia DELE do pacote). Do mais longo ao mais curto, para casar o mais específico."""

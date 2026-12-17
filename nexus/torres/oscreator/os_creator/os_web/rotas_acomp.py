@@ -21,6 +21,7 @@ import os
 import threading
 import time
 import zipfile
+from urllib.parse import urlencode
 
 import requests
 from flask import (Blueprint, has_request_context, jsonify, redirect, render_template, request, send_file, session,
@@ -984,6 +985,30 @@ def _anotar(folio, texto, tipo, det) -> str:
         return ""
     except Exception as e:                              # noqa: BLE001
         return "A anotação automática não entrou no banco da Gridco: %s" % str(e)[:160]
+
+
+@bp.route("/api/acomp/sem_etiqueta")
+@exige_sessao
+def api_sem_etiqueta():
+    """As OS de acompanhamento no nome de quem está logado sem a etiqueta CHAMADOS (17/12/2026, `aw.falta_etiqueta`): o
+    número que o quadro mostra e o link do Histórico já filtrado nelas. Levi: "Ela abre o histórico, já vem filtrado, e ela
+    coloca a etiqueta chamados [...] E aí vai aparecer para ela nas garantias." A leitura é a do Histórico (`rotas.ler_lista`:
+    Atribuídas a mim, a janela do quadro, só em processo e em verificação, filtrados no Fracttal), a MESMA que o link abre:
+    o clique não lê de novo. O quadro pede depois de abrir, e não espera por ela. Sem a leitura, não sai número (um número
+    pela metade diria "nenhuma" a quem tem)."""
+    hoje = aw.agora_brt().date()
+    de, ate = (hoje - dt.timedelta(days=DIAS_BUSCA)).isoformat(), hoje.isoformat()
+    try:
+        lista, linhas, _info, erro = rotas.ler_lista("atribuidas", None, None, de, ate, [1, 2])
+    except Exception as e:                              # noqa: BLE001 — o número é um aviso: sem ele, o quadro segue
+        lista, linhas, erro = None, [], str(e)[:160]
+    if erro or lista is None:
+        return jsonify({"ok": False, "erro": erro or "sem a lista"})
+    folios = [str(l.get("folio") or "") for l in linhas if aw.falta_etiqueta(l)]
+    url = "/os/historico?" + urlencode([("modo", "atribuidas"), ("de", de), ("ate", ate),
+                                        ("status", api.WO_STATUS[1]), ("status", api.WO_STATUS[2]),
+                                        ("sem_etiqueta", "1")])
+    return jsonify({"ok": True, "n": len(folios), "folios": folios, "url": url})
 
 
 def _ticket_nas_observacoes(folio, wid, novo, det):
