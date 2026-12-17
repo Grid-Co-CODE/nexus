@@ -296,7 +296,15 @@ def _conta_as_linhas(linhas: list[dict], curadoria: dict) -> tuple[int, int, int
     em_branco = sum(1 for l in validas if A.contado(l.get("Contado")) is None)
     na_curadoria = sum(len(i["pendentes"]) for i in contas.itens_do_lote(unicas, {}, curadoria, {})
                        if i["situacao"] == "curadoria")
-    return len(validas) - em_branco - na_curadoria, em_branco, na_curadoria
+    # o App v428 (17/12/2026): a peça contada por unidade (inversor, NCU, RSU, TCU) chega numa linha por unidade; nas contas
+    # da lista ela é UMA peça contada (10 TCUs = 1 contada, não 10). A avariada resolvida é `item` do -AV: a mesma regra
+    vistas, a_mais = set(), 0
+    for l in validas:
+        if _txt(l.get("Tipo")).lower() == "item" and _txt(l.get("Número de série")) and A.contado(l.get("Contado")) is not None:
+            chave = A.id_ou_vazio(l.get("ID do item"))
+            a_mais += chave in vistas
+            vistas.add(chave)
+    return len(validas) - em_branco - na_curadoria - a_mais, em_branco, na_curadoria
 
 
 def _motivo_nao_aprovavel(c: dict, agora: datetime) -> str:

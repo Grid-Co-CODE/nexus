@@ -1665,6 +1665,15 @@ branco não é pendência, nem a avariada sem o ID E sem o Código da peça boa 
   aparecendo"): na Curadoria, enquanto a contagem está aberta, e na etapa Contagem de cada contagem, aberta ou gravada, no
   cartão "Fotos do técnico" (`curadoria.fotos_da_contagem`, uma entrada por linha do App com foto, só para quem revisa). Até
   ali a contagem gravada não mostrava foto em tela nenhuma. Prova: `tests/test_pcm_inventario_fotos_contagem_01_12.py`.
+- **A peça contada por UNIDADE** (App v428, 17/12/2026, a reunião do inventário: "inversor, NCU, RSU e TCU: campo obrigatório
+  para serial number com foto, uma foto por ativo"). O App marca a peça pelo nome e pelo código (o nome começa com TCU/RSU/NCU e
+  o código tem CTR, ou começa com "Inversor"; 49 peças do catálogo em 17/12, as novas "Controlado por Serial" -SN inclusive) e
+  manda **uma linha `item` (ou `avariado`) por unidade**: Contado 1, o "Número de série" (obrigatório, sem repetir na peça), a
+  foto da PLAQUETA em "Fotos dos dados" (`serie:`) e a do EQUIPAMENTO, opcional, na "Foto". O contrato do livro não mudou:
+  as contas somam as linhas da mesma peça (`contas._ler`), a avariada por unidade vai ao -AV e soma do mesmo jeito, a lista
+  conta a peça UMA vez (`leitura._conta_as_linhas`: 10 TCUs = 1 contada) e o "Fotos do técnico" põe a série no título e
+  chama as fotos de "Plaqueta" e "Equipamento" (`curadoria.e_unidade`). A avariada por unidade sem o -AV no catálogo chega
+  à Curadoria como N achados de 1 (um por série). Prova: `tests/test_pcm_inventario_serie_unidade_17_12.py`.
 - **As fotos chegam pela rota assinada** `POST <raiz>/t/pcm/pecas/inventario/foto` (`fotos_app.py`, 30/10/2026; endpoint
   `torre_pcm.inventario_foto_receber`, em `auth.ROTAS_PUBLICAS`, só POST): multipart com `chave` (a mesma do livro), `ts` (segundos
   Unix), `assinatura` e o arquivo `foto`. Chave da assinatura = HMAC-SHA256(NEXUS_PESSOA_HMAC, `"nexus:pcm:fotos-inventario"`);
