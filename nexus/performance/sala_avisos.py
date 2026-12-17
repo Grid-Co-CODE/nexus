@@ -25,7 +25,8 @@ O ALARME DE TEMPERATURA (17/12/2026, tipo "temperatura"). Levi: "quero que fique
 tempo real. Caso chegue a 50 graus, manda um alarme [...] Manda notificação avisando", do inversor e do módulo. A plataforma
 solta UM aviso por usina por dia, na 1ª vez que um inversor ou o módulo da estação passa de 50 °C (`Avisos.da_temperatura`:
 {"tipo": "temperatura", "usina", "temp": {"inv", "c", "n", "mod"}, "inv"}), e aqui ele vai ao sino E ao pop-up (foi pedido
-como notificação), em vermelho, abrindo a Sala no inversor citado (só o módulo: na aba ETM).
+como notificação), em vermelho, abrindo a Sala no inversor citado (só o módulo: na aba ETM). Desde a tarde de 17/12 o
+alarme é SÓ DA ALVES LIMA ("Pode tirar de todas as outras usinas"): o recorte é da plataforma (`TEMP_AVISO_FONTES`).
 """
 import json
 import os

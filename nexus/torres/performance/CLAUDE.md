@@ -93,7 +93,10 @@ publicação de 30 min). Aqui, `nexus/performance/sala_avisos.py`:
   "Módulo a NN °C", **em vermelho**, com o ícone `thermometer`. **Vai ao sino e ao pop-up** (`NO_POPUP_TIPOS`: foi
   pedido como notificação). O link abre a Sala no inversor citado (aba Strings, onde está a coluna Temp.); só o módulo,
   na aba ETM (`sala_novas.link` aceita `aba` explícita). O Nexus sobe antes da plataforma. Prova:
-  `tests/test_sala_aviso_temperatura_17_12.py`.
+  `tests/test_sala_aviso_temperatura_17_12.py`. **Só da Alves Lima desde 17/12/2026 à tarde** (Levi, uma hora depois
+  de subir, com 23 avisos de outras usinas: "esse alarme de temperatura eu quero só para Alves Lima, tá? Pode tirar de
+  todas as outras usinas"): o recorte é da plataforma (`TEMP_AVISO_FONTES`), que também tirou do arquivo dela os já
+  soltos. A cópia daqui (`_COPIA`) só junta os novos: os já recebidos somem no reinício seguinte do Nexus.
 Prova: `tests/test_sala_avisos_tempo_real_08_12.py` e a bancada no Edge sem janela (cartões, "+2 no sino", o visto e a linha
 dos que chegaram depois).
 
