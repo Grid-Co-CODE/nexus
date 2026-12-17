@@ -82,12 +82,6 @@ TORRE = Torre(
         Tela("equipe", "Mapa de equipe", "Onde está cada técnico de campo agora, e qual a rota dele até uma usina?",
              "Posições do Nexus Field (o diário do dia e os livros nexus_equipe_*) + cadastro do Nexus",
              do_setor=(SID.COS, SID.SUPERVISOR_CONTRATO, SID.SUPERVISAO_CAMPO, SID.PCM, SID.PERFORMANCE)),
-        # os Chamados do cliente (16/12/2026; depois do Mapa de equipe porque a Usinas e o Mapa de equipe ficam logo depois
-        # da Visão do cliente, regra do test_equipe_tela; no menu do cliente segue logo depois do Comando, Levi: "eu quero também uma parte só de chamados para o cliente, para ele
-        # acompanhar [...] Tenta trazer um pouco dessa visão para o cliente", a do relatório novo das Garantias): os
-        # chamados de equipamento das usinas dele, com o histórico de status e comentários (nexus/campo/chamados_do_cliente.py)
-        Tela("chamados", "Chamados", "Como andam os chamados de equipamento das minhas usinas, e com quem está cada um?",
-             "Quadro de Garantias (Chamados) do OS Creator, pela cópia que ele guarda", do_cliente=True, so_do_cliente=True),
         # o Clima e risco veio da Performance em 24/11/2026 (Levi: "clima e risco vai para usinas 360. Mapa de risco pode
         # tirar. Já está tudo lá na parte de mapa de equipe"): a lista e a página da usina, em clima_tela.py; o mapa das
         # usinas com os alertas é o do Mapa de equipe, no botão Usinas. O nome de cada fonte por extenso, de fontes.NOMES
@@ -95,6 +89,12 @@ TORRE = Torre(
              f"Onde há aviso do {_FONTES.extenso('inmet')}, foco de queimada ou risco de fogo perto das usinas?",
              f"avisos do {_FONTES.extenso('inmet')}; focos e risco de fogo do {_FONTES.extenso('inpe')}; cruzados com as "
              "coordenadas do cadastro; só leitura"),
+        # os Chamados do cliente (16/12/2026; depois do Clima e risco porque a Usinas e o Mapa de equipe ficam logo depois da
+        # Visão do cliente (test_equipe_tela) e o Clima logo depois do Mapa de equipe (test_performance_etm); no menu do cliente segue logo depois do Comando, Levi: "eu quero também uma parte só de chamados para o cliente, para ele
+        # acompanhar [...] Tenta trazer um pouco dessa visão para o cliente", a do relatório novo das Garantias): os
+        # chamados de equipamento das usinas dele, com o histórico de status e comentários (nexus/campo/chamados_do_cliente.py)
+        Tela("chamados", "Chamados", "Como andam os chamados de equipamento das minhas usinas, e com quem está cada um?",
+             "Quadro de Garantias (Chamados) do OS Creator, pela cópia que ele guarda", do_cliente=True, so_do_cliente=True),
         # a Visão do gestor (30/11/2026; Levi: "só vai aparecer para administradores e gestores de contrato"): não há setor
         # de gestor de contrato, então a tela NÃO é de setor nenhum: o item do menu vem do gancho em
         # `setor_telas.acesso` (a pessoa é o gestor_contrato_id de uma usina mobilizada) e a rota confere de novo
