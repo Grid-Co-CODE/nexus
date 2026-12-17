@@ -132,7 +132,8 @@ def banco(app, tmp_path, monkeypatch, relogio):
 @pytest.fixture
 def setor(monkeypatch):
     """O setor de cada e-mail, como Base → Acessos → Pessoas e setores o daria; `None` = sem setor."""
-    caixa = {EMAIL[PCM]: {"id": SID.PCM, "nome": "PCM"}, OUTRO: {"id": SID.ENGENHARIA, "nome": "Engenharia"}}
+    # desde 17/12/2026 (a versão 6 do termo) quem vê a posição de todos é o COS: a pessoa dos testes de tela é do COS
+    caixa = {EMAIL[PCM]: {"id": SID.COS, "nome": "COS"}, OUTRO: {"id": SID.ENGENHARIA, "nome": "Engenharia"}}
     monkeypatch.setattr(setor_telas, "setor_da_pessoa", lambda cfg, email, base, sessao: caixa.get(email))
     return caixa
 
@@ -177,38 +178,59 @@ def _acessos(srv):
 
 
 # ── quem vê ────────────────────────────────────────────────────────────────────────────────────────────────────────
-def test_a_tela_esta_logo_depois_da_visao_do_cliente_e_e_de_todos():
-    """Até 27/11/2026 o mapa era dos cinco setores (PCM, COS, Performance, Supervisão Campo e Responsáveis UFV); desde
-    então é de todo setor da Grid (Levi: "Quero o mapa de equipe liberado para todo mundo"), `de_todos`, como a Caixa de
-    entrada. Os cinco seguem como donos (o lugar dela em Base → Acessos)."""
+def test_a_tela_esta_logo_depois_da_visao_do_cliente_e_e_dos_setores_com_nivel():
+    """De 27/11 a 17/12/2026 o mapa foi de todo setor da Grid (`de_todos`). Desde a versão 6 do termo do Nexus Field
+    (17/12/2026), só dos setores com nível (`NIVEL_DO_SETOR`): o COS e o Supervisor de Contrato, tudo; a Supervisão
+    Campo, a equipe dela; o PCM e a Performance, o resumo dos deslocamentos. O Responsável UFV saiu."""
     from nexus.torres.campo import TORRE
+    from nexus.torres.campo import equipe_tela as ET
     ids = [t.id for t in TORRE.telas]
     # a Usinas veio do Comando em 16/11/2026 e entra entre as duas (no menu da Grid, logo abaixo da Visão do responsável)
     assert ids.index("equipe") == ids.index("usinas") + 1 == ids.index("cliente") + 2
     t = TORRE.tela("equipe")
-    assert t.nome == "Mapa de equipe" and t.de_todos is True
-    assert set(t.do_setor) == {SID.PCM, SID.COS, SID.PERFORMANCE, SID.SUPERVISAO_CAMPO, SID.RESPONSAVEL_UFV}
+    assert t.nome == "Mapa de equipe" and t.de_todos is False
+    assert set(t.do_setor) == set(ET.NIVEL_DO_SETOR) == {SID.COS, SID.SUPERVISOR_CONTRATO, SID.SUPERVISAO_CAMPO,
+                                                          SID.PCM, SID.PERFORMANCE}
+    assert ET.NIVEL_DO_SETOR == {SID.COS: "tudo", SID.SUPERVISOR_CONTRATO: "tudo", SID.SUPERVISAO_CAMPO: "equipe",
+                                 SID.PCM: "resumo", SID.PERFORMANCE: "resumo"}
 
 
-def test_todo_setor_da_grid_e_o_admin_veem(app, cliente, pontos, setor, monkeypatch):
-    """27/11/2026, Levi: "Quero o mapa de equipe liberado para todo mundo". Todo setor da Grid vê o mapa e a rota; o
-    piloto segue só do administrador; quem está sem setor no Nexus, o setor que não se lê e o cliente, não."""
+def test_quem_ve_o_que_pela_versao_6_do_termo(app, cliente, pontos, setor, monkeypatch):
+    """17/12/2026, a versão 6 do termo do Nexus Field (desfaz o "liberado para todo mundo" de 27/11/2026): o COS e o
+    Supervisor de Contrato veem todos os técnicos, o mapa e a rota; o PCM e a Performance, só o resumo dos
+    deslocamentos (sem posição, sem rota, e o Usinas sim); o Responsável UFV e os outros setores, nada (nem o Usinas).
+    O piloto segue só do administrador; quem está sem setor no Nexus, o setor que não se lê e o cliente, não."""
     assert not setor_telas.ligado(app.config)                         # o portão por setor desligado, como no teste
-    for sid in (SID.PCM, SID.COS, SID.PERFORMANCE, SID.SUPERVISAO_CAMPO, SID.RESPONSAVEL_UFV, SID.ENGENHARIA,
-                SID.ZELADORIA, SID.SEGURANCA, SID.CHAMADOS):
+    for sid in (SID.COS, SID.SUPERVISOR_CONTRATO):
+        setor[EMAIL[PCM]] = {"id": sid, "nome": f"Setor {sid}"}
+        st, html = _html(_entrar(cliente, EMAIL[PCM]), query_string=TECNICOS)
+        assert st == 200 and NOME[NA_USINA] in html and NOME[SEM_POSICAO] in html, sid
+        rota = cliente.get(URL_ROTA, query_string={"tecnico": NA_USINA, "usina": USINA_B})
+        assert rota.status_code == 302 and "google" in rota.headers["Location"], sid
+        assert cliente.post(URL_PILOTO, data={"pessoa_id": FORA_DO_PILOTO, "no_piloto": "sim"}).status_code == 403
+    for sid in (SID.PCM, SID.PERFORMANCE):
+        setor[EMAIL[PCM]] = {"id": sid, "nome": f"Setor {sid}"}
+        pontos.registro.novos()
+        st, html = _html(_entrar(cliente, EMAIL[PCM]), query_string=TECNICOS)
+        assert st == 200 and "Cada deslocamento" not in html and "Por que sem o mapa" in html, sid
+        assert NOME[NA_USINA] not in html and "eq-dados" not in html and 'class="eq-p' not in html, sid
+        assert [x["acao"] for x in _acessos(pontos)] == ["abriu_resumo"], sid
+        for q in ({"tecnico": NA_USINA}, {"tv": "1"}, {"tecnico": NA_USINA, "de": "2026-11-08T06:00",
+                                                       "ate": "2026-11-08T12:00"}):
+            st, html = _html(cliente, query_string=q)
+            assert st == 200 and NOME[NA_USINA] not in html and "eq-perc-linha" not in html, (sid, q)
+        assert cliente.get(URL_ROTA, query_string={"tecnico": NA_USINA, "usina": USINA_B}).status_code == 403
+        assert _html(cliente, query_string={"ver": "usinas"})[0] == 200
+    for sid in (SID.RESPONSAVEL_UFV, SID.ENGENHARIA, SID.ZELADORIA, SID.SEGURANCA, SID.CHAMADOS):
         setor[EMAIL[PCM]] = {"id": sid, "nome": f"Setor {sid}"}
         st, html = _html(_entrar(cliente, EMAIL[PCM]))
-        assert st == 200 and NOME[NA_USINA] in html, sid
-    # de outro setor (Engenharia): o mapa e a rota, sim; o piloto, não (é do administrador)
-    _entrar(cliente, OUTRO)
-    assert _html(cliente)[0] == 200
-    rota = cliente.get(URL_ROTA, query_string={"tecnico": NA_USINA, "usina": USINA_B})      # o Abrir rota leva ao mapa
-    assert rota.status_code == 302 and "google" in rota.headers["Location"]
-    assert cliente.post(URL_PILOTO, data={"pessoa_id": FORA_DO_PILOTO, "no_piloto": "sim"}).status_code == 403
+        assert st == 403 and NOME[NA_USINA] not in html and "Os outros setores e o cliente não veem" in html, sid
+        assert _html(cliente, query_string={"ver": "usinas"})[0] == 403, sid
+        assert cliente.get(URL_ROTA, query_string={"tecnico": NA_USINA, "usina": USINA_B}).status_code == 403, sid
     # sem setor, e com o setor que não se lê
     setor.pop(EMAIL[PCM])
     st, html = _html(_entrar(cliente, EMAIL[PCM]))
-    assert st == 403 and "todos os setores da Grid" in html and "sem setor no Nexus" in html
+    assert st == 403 and "Supervisor de Contrato" in html and "sem setor no Nexus" in html
 
     def ilegivel(cfg, email, base, sessao):
         raise RuntimeError("setores ilegíveis")
@@ -288,7 +310,8 @@ def test_o_mapa_desenha_a_ultima_posicao_de_quem_tem_ponto_tambem_o_parado_fora_
     # quem não está no piloto não aparece, nem como "sem posição hoje"
     assert NOME[FORA_DO_PILOTO] not in html
     lado = html.split('class="eq-lado"', 1)[1]
-    sem_pos = lado.split("Sem posição hoje", 1)[1]
+    # a casca antiga sem ponto hoje: fora do expediente (17/12/2026, a versão 6 do termo)
+    sem_pos = lado.split("Fora do expediente", 1)[1]
     assert NOME[SEM_POSICAO] in sem_pos
 
 
@@ -449,7 +472,7 @@ def test_o_filtro_estreita_o_mapa_a_lista_e_o_resumo(cliente, pontos, setor):
     _, html = _html(cliente, query_string={"equipe": LESTE, **TECNICOS})
     assert _no_painel(html) == {SEM_PERMISSAO, SEM_POSICAO} and "tecnico=" not in _svg(html)
     resumo = html.split('class="eq-resumo"', 1)[1].split("</p>", 1)[0]
-    assert "1 sem permissão" in resumo and "1 sem posição hoje" in resumo and "na usina" not in resumo
+    assert "1 sem permissão" in resumo and "1 fora do expediente" in resumo and "na usina" not in resumo
     assert f'<option value="{LESTE}" selected>' in html
     # o link do técnico leva o filtro junto, e o "Ver todos" do painel dele volta ao filtro, não a todos
     assert f'href="/t/campo/equipe?tecnico={SEM_POSICAO}&amp;equipe={LESTE}"' in html
@@ -579,18 +602,17 @@ def manha(pontos):
     return pontos
 
 
-def test_o_ponto_de_outro_dia_vai_ao_mapa_marcado_e_sem_rota(cliente, pontos, setor):
-    """O trajeto de teste de 09/11 chegou ao banco e a tela de 10/11 não mostrou nada: o ponto de ontem era só
-    "sem posição hoje" na lista. Desde 10/11/2026 a última posição de outro dia (até 7 dias) vai ao mapa marcada (o
-    contorno), com a hora; a rota não sai dela (não é de onde o técnico sai hoje)."""
+def test_o_ponto_de_outro_dia_nao_vai_ao_mapa_fora_do_expediente(cliente, pontos, setor):
+    """De 10/11 a 17/12/2026 a última posição de outro dia (até 7 dias) ia ao mapa marcada (o contorno). Desde a versão 6
+    do termo (17/12/2026) o mapa não mostra posição fora do expediente: o técnico da casca antiga sem ponto hoje está
+    "Fora do expediente", sem ponto, sem a hora e sem rota; o percurso dos dias anteriores segue no painel."""
     _receber(pontos, SEM_POSICAO, [((-16.712468, -49.013579), 16 * 60, False)])     # ontem às 20:00 de Brasília
     pontos.registro.novos()
     _, html = _html(_entrar(cliente, EMAIL[PCM]))
-    assert re.search(rf'tecnico={SEM_POSICAO}&amp;[^"]*"[^>]*><circle class="eq-p eq-p--neutro eq-p--velho"',
-                     _svg(html))
+    assert not _no_svg(_svg(html), SEM_POSICAO)
     _, html = _html(cliente, query_string={"tecnico": SEM_POSICAO})
     lado = html.split('class="eq-lado"', 1)[1]
-    assert "Sem posição hoje" in lado and "07/11 às 20:00" in lado
+    assert "Fora do expediente" in lado and "07/11 às 20:00" not in lado and "20:00" not in lado.split('name="de"')[0]
     assert 'action="/t/campo/equipe/rota"' not in lado and 'name="de"' in lado          # sem rota, com o percurso
     assert cliente.get(URL_ROTA, query_string={"tecnico": SEM_POSICAO, "usina": USINA_A}).status_code == 404
     assert "712468" not in html and "013579" not in html
@@ -869,10 +891,8 @@ def test_o_clique_na_pessoa_no_mapa_ja_abre_o_percurso_do_dia(cliente, pontos, s
     a = re.search(rf'<a href="([^"]*tecnico={ANDANDO}[^"]*)"([^>]*)>', svg)
     assert parse_qs(urlsplit(unescape(a.group(1))).query) == {
         "tecnico": [str(ANDANDO)], "de": ["2026-11-08T06:00"], "ate": ["2026-11-08T12:00"]}
-    # o ponto de ontem abre o dia DELE, das 6h às 22h
-    ontem = re.search(rf'<a href="([^"]*tecnico={SEM_POSICAO}[^"]*)"', svg)
-    assert parse_qs(urlsplit(unescape(ontem.group(1))).query) == {
-        "tecnico": [str(SEM_POSICAO)], "de": ["2026-11-07T06:00"], "ate": ["2026-11-07T22:00"]}
+    # o ponto de ontem não vai mais ao mapa (17/12/2026, a versão 6 do termo: fora do expediente)
+    assert not re.search(rf'<a href="([^"]*tecnico={SEM_POSICAO}[^"]*)"', svg)
     # a dica: o nome, a equipe e a situação no próprio link; o título do navegador saiu (a dica o substitui)
     attrs = unescape(a.group(2))
     assert f'data-eq-nome="{NOME[ANDANDO]}"' in attrs and 'data-eq-equipe="Equipe Centro Teste"' in attrs
@@ -1236,8 +1256,32 @@ def test_ver_todos_os_tecnicos_no_alto_e_o_aviso_do_percurso_de_outro_dia(client
 
 
 def test_a_explicacao_do_mapa_diz_quem_ve_hoje(cliente, pontos, setor):
-    """A explicação do "!" do mapa diz quem vê a posição: desde 27/11/2026, todo setor da Grid e os administradores; o
-    cliente não (até ali, só os cinco setores; o texto ficou para trás e foi achado em 29/11/2026)."""
+    """A explicação do "!" do mapa diz quem vê a posição, o expediente e as guardas: desde 17/12/2026, a regra da versão
+    6 do termo (de 27/11 a 17/12, todo setor da Grid; o texto ficou para trás uma vez e foi achado em 29/11/2026)."""
     _, html = _html(_entrar(cliente, EMAIL[PCM]))
-    assert "<b>Quem vê.</b> Todos os setores da Grid e os administradores do Nexus; o cliente não vê" in html
-    assert "Os setores PCM, COS, Performance, Supervisão Campo e Responsáveis UFV, e os administradores" not in html
+    assert ("<b>Quem vê.</b> O COS e o Supervisor de Contrato veem todos os técnicos, a posição de agora e o percurso dos"
+            in html)
+    assert "Supervisão Campo, só os técnicos das equipes dela" in html and "só o resumo dos" in html
+    assert "do Iniciar expediente ao Encerrar expediente" in html and "6 meses os deslocamentos" in html
+    assert "Todos os setores da Grid" not in html and "1 ano" not in html
+
+
+def test_a_supervisao_campo_ve_so_o_guarda_chuva_dela(app, cliente, pontos, setor, monkeypatch):
+    """17/12/2026, a versão 6 do termo: a Supervisão Campo vê só os técnicos das equipes em que a pessoa é o
+    Responsável O&M de uma usina (a regra da Minha equipe, `_supervisores_por_equipe`), em toda rota que mostra técnico:
+    o mapa, a rota e o vídeo wall. Sem saber quem é a pessoa, ninguém."""
+    setor[EMAIL[PCM]] = {"id": SID.SUPERVISAO_CAMPO, "nome": "Supervisão Campo"}
+    srv = S.do_app(app)
+    monkeypatch.setattr(srv, "pessoa_do_email", lambda email: SUP_CENTRO if email == EMAIL[PCM] else None)
+    st, html = _html(_entrar(cliente, EMAIL[PCM]), query_string=TECNICOS)
+    assert st == 200 and _no_painel(html) == {NA_USINA, ANDANDO, FORA, SEM_SINAL}
+    assert NOME[SEM_PERMISSAO] not in html and NOME[SEM_POSICAO] not in html
+    # o técnico de fora do guarda-chuva: nem o painel, nem o percurso, nem a rota
+    _, html = _html(cliente, query_string={"tecnico": SEM_PERMISSAO})
+    assert NOME[SEM_PERMISSAO] not in html and "eq-det" not in html
+    assert cliente.get(URL_ROTA, query_string={"tecnico": NA_USINA, "usina": USINA_B}).status_code == 302
+    # sem saber quem é: ninguém
+    monkeypatch.setattr(srv, "pessoa_do_email", lambda email: None)
+    _, html = _html(cliente, query_string=TECNICOS)
+    assert _no_painel(html) == set()
+    assert cliente.get(URL_ROTA, query_string={"tecnico": NA_USINA, "usina": USINA_B}).status_code == 404

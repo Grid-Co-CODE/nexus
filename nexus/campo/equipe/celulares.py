@@ -46,10 +46,18 @@ _FALTA = (("termo", "termo novo"), ("localizacao", "localização precisa"), ("t
 _OPCIONAIS = ("inicioAutomatico",)      # da 1.2.3 em diante; a 1.2.2 não manda
 
 
+def _termo_em(v) -> int | None:
+    """O `termoEm` (17/12/2026, a casca 1.3.0): o instante em ms UTC da ciência; o torto vale como None."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v <= 0:
+        return None
+    return int(v) if float(v).is_integer() else None
+
+
 def ler(bruto) -> dict | None:
-    """Os `ajustes` do lote, conferidos contra o contrato; None se não seguem (o que veio do aparelho é entrada hostil)."""
+    """Os `ajustes` do lote, conferidos contra o contrato; None se não seguem (o que veio do aparelho é entrada hostil).
+    O `termoEm` (17/12/2026) é conferido à parte: o torto vale como None e não derruba os outros ajustes."""
     obrigatorias = {"termo", "localizacao", *_BOOLS}
-    if not isinstance(bruto, dict) or not obrigatorias <= set(bruto) <= obrigatorias | set(_OPCIONAIS):
+    if not isinstance(bruto, dict) or not obrigatorias <= set(bruto) <= obrigatorias | set(_OPCIONAIS) | {"termoEm"}:
         return None
     termo = bruto["termo"]
     if termo is not None and not (isinstance(termo, str) and 0 < len(termo) <= 12):
@@ -57,6 +65,8 @@ def ler(bruto) -> dict | None:
     if bruto["localizacao"] not in LOCALIZACOES or not all(isinstance(bruto[k], bool) for k in _BOOLS):
         return None
     out = {"termo": termo, "localizacao": bruto["localizacao"], **{k: bruto[k] for k in _BOOLS}}
+    if "termoEm" in bruto:
+        out["termoEm"] = _termo_em(bruto["termoEm"])
     if "inicioAutomatico" in bruto:
         if bruto["inicioAutomatico"] not in (True, False, None):
             return None
@@ -73,7 +83,9 @@ def _versao(termo):
 
 def faltas(aj: dict) -> list[str]:
     v = _versao(aj["termo"])
-    ok = {"termo": v is not None and v >= int(TERMO_ATUAL), "localizacao": aj["localizacao"] == "precisa",
+    # da casca 1.3.0 em diante (17/12/2026) o termo só vale com a ciência (`termoEm`); a de antes não manda o campo
+    ok = {"termo": v is not None and v >= int(TERMO_ATUAL) and ("termoEm" not in aj or aj["termoEm"] is not None),
+          "localizacao": aj["localizacao"] == "precisa",
           **{k: aj[k] is True for k in _BOOLS},
           "inicioAutomatico": aj.get("inicioAutomatico") is not False}     # só o false falta (null = não é Xiaomi)
     return [palavra for chave, palavra in _FALTA if not ok[chave]]

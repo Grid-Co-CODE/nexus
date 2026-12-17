@@ -75,12 +75,13 @@ TORRE = Torre(
              "Como está cada usina agora, e o que cada setor diz dela?",
              "Visão do responsável, tempo real, Nexus Insights, extintores e luvas das rondas + cadastro do Nexus"),
         # o Mapa de equipe (08/11/2026; o pedido do Levi: "identificar onde o técnico está e qual seria a melhor rota para
-        # ele"): a posição dos técnicos do piloto do Nexus Field, nas rotas de equipe_tela.py. De TODO setor da Grid desde
-        # 27/11/2026 (Levi: "Quero o mapa de equipe liberado para todo mundo"; até ali, só os cinco donos abaixo): a rota
-        # confere de novo (`_quem_ve`), e o cliente nunca vê. Os donos seguem como o lugar da tela em Base → Acessos
+        # ele"): a posição dos técnicos do piloto do Nexus Field, nas rotas de equipe_tela.py. De 27/11 a 17/12/2026 foi de
+        # todo setor da Grid (`de_todos`); desde a versão 6 do termo (17/12/2026) só dos setores com nível em
+        # `equipe_tela.NIVEL_DO_SETOR` (o COS e o Supervisor de Contrato, tudo; a Supervisão Campo, a equipe dela; o PCM
+        # e a Performance, o resumo dos deslocamentos), que a rota confere de novo (`_quem_ve`); o cliente nunca vê
         Tela("equipe", "Mapa de equipe", "Onde está cada técnico de campo agora, e qual a rota dele até uma usina?",
              "Posições do Nexus Field (o diário do dia e os livros nexus_equipe_*) + cadastro do Nexus",
-             do_setor=(SID.PCM, SID.COS, SID.PERFORMANCE, SID.SUPERVISAO_CAMPO, SID.RESPONSAVEL_UFV), de_todos=True),
+             do_setor=(SID.COS, SID.SUPERVISOR_CONTRATO, SID.SUPERVISAO_CAMPO, SID.PCM, SID.PERFORMANCE)),
         # os Chamados do cliente (16/12/2026; depois do Mapa de equipe porque a Usinas e o Mapa de equipe ficam logo depois
         # da Visão do cliente, regra do test_equipe_tela; no menu do cliente segue logo depois do Comando, Levi: "eu quero também uma parte só de chamados para o cliente, para ele
         # acompanhar [...] Tenta trazer um pouco dessa visão para o cliente", a do relatório novo das Garantias): os

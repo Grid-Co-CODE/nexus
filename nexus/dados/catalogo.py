@@ -210,9 +210,10 @@ FATOS = (
          tipo="transacao", chave=("deslocamento_id",),
          medidas=_m([("duracao_min", "min", "aditiva"), ("distancia_km", "km", "aditiva")]),
          fontes=("nexus_equipe_deslocamentos_AAAA_MM · fato_deslocamento_equipe",),
-         janela_origem="1 ano (o livro do mês some pela T.I.)",
+         janela_origem="6 meses (o livro do mês some pela T.I.; a carta da guarda de 6 meses espera o jurídico)",
          observacao="sem coordenada: só as usinas, as horas, o tempo e a distância entre elas. Um livro por mês "
-                    "(nexus_equipe_deslocamentos_AAAA_MM), guardado por 1 ano"),
+                    "(nexus_equipe_deslocamentos_AAAA_MM), guardado por 6 meses desde a versão 6 do termo (17/12/2026; "
+                    "era 1 ano)"),
     Fato("evento_aparelho", "Aparelho da equipe habilitado ou revogado", "campo",
          "nexus_equipe_aparelhos · fato_evento_aparelho",
          "1 linha = 1 evento (emitida, revogada) da chave de 1 aparelho de 1 técnico para o Mapa de equipe",
@@ -238,9 +239,20 @@ FATOS = (
          tipo="sem_medida", chave=("acesso_id",), fontes=("nexus_equipe_acessos · fato_acesso_mapa",),
          janela_origem="o Nexus é a fonte",
          observacao="trilha da LGPD: quem abriu o mapa, a rota ou o percurso (acao = abriu_mapa, abriu_rota ou "
-                    "abriu_percurso) e de quem; no percurso (10/11/2026), periodo_de e periodo_ate dizem o período visto "
-                    "(instantes UTC; vazios nas outras ações e nas linhas de antes da coluna). Só acrescenta: nada se "
-                    "edita nem se apaga"),
+                    "abriu_percurso; abriu_resumo desde 17/12/2026, o resumo dos deslocamentos do PCM e da "
+                    "Performance) e de quem; no percurso (10/11/2026), periodo_de e periodo_ate dizem o período visto "
+                    "(instantes UTC; vazios nas outras ações e nas linhas de antes da coluna). Guarda de 6 meses desde "
+                    "a versão 6 do termo (17/12/2026; a carta à T.I. espera o jurídico). Só acrescenta: nada se edita "
+                    "nem se apaga"),
+    Fato("ciencia_termo", "Ciência do termo do Nexus Field", "campo", "nexus_equipe_ciencias · fato_ciencia_termo",
+         "1 linha = 1 ciência de 1 versão do termo de LGPD do Nexus Field, de 1 técnico, em 1 aparelho",
+         _d(data=("id", "data_id (o dia de Brasília da ciência)"), pessoa=("id", "pessoa_id do técnico")),
+         tipo="sem_medida", chave=("ciencia_id",), fontes=("nexus_equipe_ciencias · fato_ciencia_termo",),
+         janela_origem="o Nexus é a fonte",
+         observacao="desde 17/12/2026 (a versão 6 do termo; o jurídico pediu a ciência guardada também no Nexus): a "
+                    "casca 1.3.0 manda em cada lote a versão (termo) e o instante da ciência (ciencia_em, UTC); uma "
+                    "linha quando o par muda, por pessoa e aparelho (o id é o hash dos quatro: o mesmo par repetido não "
+                    "vira linha nova). instante = quando chegou ao Nexus. Só acrescenta: nada se edita nem se apaga"),
     # 14/12/2026 (a aba Início > Usinas; Levi: "ainda não tá aparecendo as senhas [...] é importante a gente ter isso"):
     # quem pediu para ver cada senha do livro de acessos das usinas. Registrado antes da 1ª gravação
     Fato("senha_vista", "Senha de usina mostrada", "base", "nexus_senhas_vistas · fato_senha_vista",
@@ -2603,7 +2615,8 @@ LIVROS = (
     Livro("nexus_equipe_deslocamentos_AAAA_MM", ("fato_deslocamento_equipe",),
           "o gravador em lote, a cada 5 min, quando um deslocamento novo fecha",
           "nexus/campo/equipe/gravador.py, recalculado dos pontos de até 7 dias (pelo instante)", False,
-          "registrado em 08/11/2026 antes da 1ª gravação (regra 10): nasce no 1º deslocamento do mês; guardado 1 ano",
+          "registrado em 08/11/2026 antes da 1ª gravação (regra 10): nasce no 1º deslocamento do mês; guardado 6 "
+          "meses (era 1 ano até a versão 6 do termo, 17/12/2026)",
           so_cresce=True),
     Livro("nexus_equipe_aparelhos", ("fato_evento_aparelho",),
           "a cada chave emitida ou revogada, levada pelo gravador em lote (a cada 5 min)",
@@ -2616,6 +2629,11 @@ LIVROS = (
           "a cada abertura do mapa ou da rota, levada pelo gravador em lote (a cada 5 min)",
           "as rotas do Mapa de equipe, pelo jornal em disco e o gravador", False,
           "registrado em 08/11/2026 antes da 1ª gravação (regra 10): nasce na 1ª abertura (trilha da LGPD)",
+          so_cresce=True),
+    Livro("nexus_equipe_ciencias", ("fato_ciencia_termo",),
+          "a cada ciência nova do termo que um lote do celular traz, levada pelo gravador em lote (a cada 5 min)",
+          "a rota /t/campo/equipe/posicoes (os ajustes da casca 1.3.0), pelo jornal em disco e o gravador", False,
+          "registrado em 17/12/2026 antes da 1ª gravação (regra 10): nasce na 1ª ciência da versão 6 do termo",
           so_cresce=True),
 )
 LIVRO_POR_NOME = {l.nome: l for l in LIVROS}

@@ -55,8 +55,9 @@ def _ponto_id(pessoa_id: int, t) -> str:
     return "P" + hashlib.sha1(f"{pessoa_id}|{t}".encode("utf-8")).hexdigest()[:11]
 
 
-def aceitar(pessoa_id: int, lote: dict, agora_utc: datetime, cofre) -> list[dict]:
-    """Os pontos válidos do lote. Mais de MAX_PONTOS = ValueError (a rota responde 413). Ponto ruim sai sozinho."""
+def aceitar(pessoa_id: int, lote: dict, agora_utc: datetime, cofre, expediente: dict | None = None) -> list[dict]:
+    """Os pontos válidos do lote. Mais de MAX_PONTOS = ValueError (a rota responde 413). Ponto ruim sai sozinho. Com o
+    `expediente` do lote (17/12/2026, a casca 1.3.0; `expediente.ler`), o ponto fora de [inicio, fim] também cai."""
     pontos = lote.get("pontos") or []
     if len(pontos) > MAX_PONTOS:
         raise ValueError(f"lote com {len(pontos)} pontos (máximo {MAX_PONTOS})")
@@ -82,6 +83,9 @@ def aceitar(pessoa_id: int, lote: dict, agora_utc: datetime, cofre) -> list[dict
             continue
         hora_local = (inst + timedelta(minutes=fuso)).hour
         if not (JANELA_H[0] <= hora_local < JANELA_H[1]):
+            continue
+        if expediente is not None and not (expediente["inicio"] <= t and (expediente["fim"] is None
+                                                                          or t <= expediente["fim"])):
             continue
         pid = _ponto_id(pessoa_id, int(t))
         dado = {"lat": lat, "lon": lon, "prec_m": prec, "vel_ms": vel, "mov": mov}

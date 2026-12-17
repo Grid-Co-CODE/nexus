@@ -121,7 +121,7 @@
       </form>
       {% endif %}
       {# o mapa é a outra visão do mesmo dado (Levi, 06/10/2026: "o mapa será complementar"); ele leva de volta à lista #}
-      <a class="gc-btn gc-btn--contorno" href="{{ url_for('torre_campo.equipe', ver='usinas', clima='1') }}">Ver no Mapa de equipe</a>
+      {% if ve_mapa_equipe %}<a class="gc-btn gc-btn--contorno" href="{{ url_for('torre_campo.equipe', ver='usinas', clima='1') }}">Ver no Mapa de equipe</a>{% endif %}
       <span class="cl-atualizada">atualizada às {{ v.atualizada }}</span>
     </div>
   </header>

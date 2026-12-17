@@ -27,6 +27,7 @@ A latitude e a longitude ficam na memória do processo e só saem no clique do A
 import math
 from datetime import datetime, timedelta, timezone
 
+from nexus.campo.equipe import expediente as EX
 from nexus.campo.equipe import GUARDA_PONTOS_DIAS, RAIO_USINA_KM, SEM_SINAL_MIN
 from nexus.campo.equipe.deslocamentos import haversine_km
 from nexus.performance.clima import mapa as M
@@ -55,11 +56,13 @@ ROTULO_FRACAO = 0.04             # duas horas escritas ficam a pelo menos 4% da 
 PONTO_FRACAO = 0.012             # e dois pontos, a 1,2%
 ROTULO_AFASTA_EM = 1.1           # a hora fica a 1,1 "em" do ponto, na perpendicular do trecho (o texto não cresce com o zoom)
 
-CHAVES = ("deslocamento", "na_usina", "fora_usina", "sem_sinal", "sem_permissao", "sem_posicao")
+# "fora_expediente" (17/12/2026, a versão 6 do termo): fora do expediente o mapa não mostra a posição, só isto
+CHAVES = ("deslocamento", "na_usina", "fora_usina", "sem_sinal", "sem_permissao", "sem_posicao", "fora_expediente")
 TOM = {"deslocamento": "info", "na_usina": "ok", "fora_usina": "neutro", "sem_sinal": "alerta",
-       "sem_permissao": "critico", "sem_posicao": "neutro"}
+       "sem_permissao": "critico", "sem_posicao": "neutro", "fora_expediente": "neutro"}
 ROTULO = {"deslocamento": "Em deslocamento", "na_usina": "Na usina", "fora_usina": "Parado fora de usina",
-          "sem_sinal": "Sem sinal", "sem_permissao": "Sem permissão no celular", "sem_posicao": "Sem posição hoje"}
+          "sem_sinal": "Sem sinal", "sem_permissao": "Sem permissão no celular", "sem_posicao": "Sem posição hoje",
+          "fora_expediente": "Fora do expediente"}
 # o que pede ação é desenhado por último, por cima dos outros
 ORDEM_TOM = {"neutro": 0, "info": 1, "ok": 2, "alerta": 3, "critico": 4}
 
@@ -151,12 +154,21 @@ def situacao(estado: dict, usinas: dict, agora_utc: datetime, *, cidade=None) ->
     - `uf` e `cidade`: o estado e o município do ponto parado fora de usina (só nele: os outros estão no mapa). A cidade
       vem de `cidade(lat, lon, uf) -> nome | None` (`municipios.cidade`, a malha do IBGE no servidor); sem ela, ou com
       ela falhando, None, e o painel mostra só o estado;
-    - `ultima`: o instante do último ponto (até 7 dias), para a hora de Brasília no painel."""
+    - `ultima`: o instante do último ponto (até 7 dias), para a hora de Brasília no painel.
+
+    **Fora do expediente** (17/12/2026, a versão 6 do termo; `expediente.fora`): a chave "fora_expediente", sem ponto,
+    sem hora, sem usina perto e sem rota; o que se sabia do último ponto não sai daqui. E o ponto de outro dia não vai
+    mais ao mapa (o contorno de 10/11/2026): no mapa só o ponto de hoje; o histórico fica no Ver percurso."""
     u = estado.get("ultimo")
     inst = _instante(u.get("instante")) if u else None
     if inst is not None and inst < agora_utc - timedelta(days=GUARDA_PONTOS_DIAS):
         u, inst = None, None                    # ponto com mais de 7 dias: nem a hora dele
     de_hoje = inst is not None and inst.astimezone(_BRT).date() == agora_utc.astimezone(_BRT).date()
+    # a casca antiga, sem o expediente: dentro de quem mandou ponto hoje (ou o aviso sem permissão) até as 22h
+    if EX.fora(estado.get("expediente"), de_hoje or estado.get("permissao") == "sem", agora_utc):
+        return {"chave": "fora_expediente", "rotulo": ROTULO["fora_expediente"], "tom": TOM["fora_expediente"],
+                "idade_min": None, "usina_perto": None, "uf": None, "cidade": None, "base": None, "no_mapa": False,
+                "velho": False, "rota": False, "ultima": None, "desde": None}
     idade = max(0.0, (agora_utc - inst).total_seconds() / 60) if de_hoje else None
     base = perto = None
     if de_hoje:
@@ -175,7 +187,7 @@ def situacao(estado: dict, usinas: dict, agora_utc: datetime, *, cidade=None) ->
         chave = "sem_sinal"
     else:
         chave = base
-    no_mapa = inst is not None
+    no_mapa = de_hoje
     rota = de_hoje and chave != "sem_permissao"
     rotulo = ROTULO[chave]
     if chave == "sem_sinal":

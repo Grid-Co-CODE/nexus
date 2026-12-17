@@ -27,9 +27,9 @@ import threading
 import time
 from datetime import date, datetime, timedelta, timezone
 
-from nexus.campo.equipe import (ABA_ACESSOS, ABA_APARELHOS, ABA_DESLOC, ABA_PONTOS, CAB_ACESSOS, CAB_APARELHOS,
-                                CAB_DESLOC, CAB_PONTOS, GUARDA_PONTOS_DIAS, LIVRO_ACESSOS, LIVRO_APARELHOS,
-                                livro_deslocamentos, livro_pontos)
+from nexus.campo.equipe import (ABA_ACESSOS, ABA_APARELHOS, ABA_CIENCIAS, ABA_DESLOC, ABA_PONTOS, CAB_ACESSOS,
+                                CAB_APARELHOS, CAB_CIENCIAS, CAB_DESLOC, CAB_PONTOS, GUARDA_PONTOS_DIAS, LIVRO_ACESSOS,
+                                LIVRO_APARELHOS, LIVRO_CIENCIAS, livro_deslocamentos, livro_pontos)
 from nexus.campo.equipe import pontos as PT
 from nexus.campo.equipe.deslocamentos import deslocamentos
 
@@ -103,6 +103,7 @@ class Gravador:
                       ("deslocamentos", lambda: self._deslocamentos(agora)),
                       ("aparelhos", self._aparelhos),
                       ("acessos", self._acessos),
+                      ("ciências do termo", self._ciencias),
                       ("diário velho", lambda: self._poda(hoje, agora)))
             for nome, passo in passos:
                 try:
@@ -183,6 +184,11 @@ class Gravador:
         r = self._srv.registro
         self._acrescentar(LIVRO_ACESSOS, "Mapa de equipe · acessos", ABA_ACESSOS, CAB_ACESSOS, r.novos, r.devolver,
                           r.confirmar)
+
+    def _ciencias(self) -> None:
+        c = self._srv.ciencias
+        self._acrescentar(LIVRO_CIENCIAS, "Mapa de equipe · ciência do termo", ABA_CIENCIAS, CAB_CIENCIAS, c.novos,
+                          c.devolver, c.confirmar)
 
     def _acrescentar(self, livro, nome, aba, cab, retirar, devolver, confirmar) -> None:
         """Acrescenta por regravação: relê, junta as linhas novas (id que o banco já tem não entra de novo) e publica.

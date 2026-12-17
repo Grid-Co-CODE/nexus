@@ -19,6 +19,9 @@ SUPERVISAO_CAMPO = 6
 CHAMADOS = 7
 PCM = 9
 RESPONSAVEL_UFV = 10
+# 17/12/2026 (a versão 6 do termo do Nexus Field: o Supervisor de Contrato vê o Mapa de equipe como o COS); o 11 é a
+# Manutenção, que o código não usa
+SUPERVISOR_CONTRATO = 12
 
 # os IDs desta lista, para o teste e para quem precisa conferir
 # o setor dos CLIENTES (07/11/2026): não mora no dim_setor (não há pessoa do Fracttal nele); é quem entra pelo acesso
@@ -26,4 +29,5 @@ RESPONSAVEL_UFV = 10
 # recortam pelas usinas do cliente (`Tela.do_cliente`). Fora de TODOS de propósito: nenhuma tela é DONA dele
 CLIENTES = 900
 
-TODOS = frozenset({ENGENHARIA, PERFORMANCE, ZELADORIA, SEGURANCA, COS, SUPERVISAO_CAMPO, CHAMADOS, PCM, RESPONSAVEL_UFV})
+TODOS = frozenset({ENGENHARIA, PERFORMANCE, ZELADORIA, SEGURANCA, COS, SUPERVISAO_CAMPO, CHAMADOS, PCM, RESPONSAVEL_UFV,
+                   SUPERVISOR_CONTRATO})

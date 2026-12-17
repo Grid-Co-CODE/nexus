@@ -39,19 +39,25 @@
         {% endcall %}
         {% else %}
         {% call explica('O que é coletado, quem vê e por quanto tempo') %}
+          {# a versão 6 do termo do Nexus Field (17/12/2026): o expediente, quem vê o quê e as guardas de 6 meses #}
           <p><b>O que é coletado.</b> A posição do celular de cada técnico de campo que instalou o Nexus Field e entrou com
-          login: da primeira abertura do app no dia até as 22h na hora do técnico, a cada 2 minutos em deslocamento e mais
-          espaçado parado. Só o técnico de campo ativo do cadastro é coletado, e o administrador pode parar a coleta de
-          alguém.</p>
-          <p><b>Quem vê.</b> Todos os setores da Grid e os administradores do Nexus; o cliente não vê (desde 27/11/2026; até ali,
-          só PCM, COS, Performance, Supervisão Campo e Responsáveis UFV). Cada abertura do mapa, de cada rota e de cada percurso fica registrada (quem abriu, quando, de quem e, no
-          percurso, de que período), para responder a um pedido da LGPD.</p>
-          <p><b>Por quanto tempo.</b> 7 dias os pontos de posição; 1 ano os deslocamentos entre usinas (de onde, para onde,
-          a saída, a chegada e a duração, sem a coordenada). Ponto com mais de 7 dias nunca aparece.</p>
+          login, só no expediente: do Iniciar expediente ao Encerrar expediente no app (nunca depois das 22h na hora do
+          técnico), a cada 2 minutos em deslocamento e mais espaçado parado. Fora do expediente o mapa não mostra a
+          posição, só "Fora do expediente". Só o técnico de campo ativo do cadastro é coletado, e o administrador pode
+          parar a coleta de alguém.</p>
+          <p><b>Quem vê.</b> O COS e o Supervisor de Contrato veem todos os técnicos, a posição de agora e o percurso dos
+          últimos 7 dias; a Supervisão Campo, só os técnicos das equipes dela; o PCM e a Performance, só o resumo dos
+          deslocamentos entre usinas, sem posição. Os administradores do Nexus veem tudo. Os outros setores e o cliente
+          não veem. Cada abertura do mapa, de cada rota, de cada percurso e do resumo fica registrada (quem abriu,
+          quando, de quem e, no percurso, de que período), para responder a um pedido da LGPD.</p>
+          <p><b>Por quanto tempo.</b> 7 dias os pontos de posição; 6 meses os deslocamentos entre usinas (de onde, para
+          onde, a saída, a chegada e a duração, sem a coordenada) e o registro de quem abriu. Ponto com mais de 7 dias
+          nunca aparece.</p>
           <p><b>As situações.</b> O mapa mostra a última posição de cada técnico, onde ele estiver: em deslocamento, em azul;
           na usina (parado a até 1 km dela), em verde; parado fora de usina, em cinza; sem sinal (o último ponto há 30
           minutos ou mais), em âmbar; sem permissão no celular (sem a localização precisa ou sem a notificação fixa do Nexus
-          Field à vista), em vermelho, no último ponto de hoje. A última posição de outro dia aparece só com o contorno. O
+          Field à vista), em vermelho, no último ponto de hoje. Ponto de outro dia não vai ao mapa: ele fica no Ver
+          percurso. O
           painel diz a cidade de quem está parado fora de usina, pela malha de municípios do IBGE baixada pelo estado
           inteiro: a posição do técnico não vai ao IBGE.</p>
           <p><b>Ver percurso.</b> No painel do técnico, escolha o dia e a hora do início e do fim (dentro dos últimos 7 dias):
@@ -259,7 +265,7 @@
       {% elif usinas %}
       <p class="eq-leg"><span class="eq-leg-item"><span class="eq-leg-usina" aria-hidden="true"></span>usina em operação</span><span class="mudo">Passe o mouse para ver o nome.</span></p>
       {% else %}
-      <p class="eq-leg"><span class="cn-pill cn-info">em deslocamento</span><span class="cn-pill cn-ok">na usina, até 1 km</span><span class="cn-pill cn-neutro">parado fora de usina</span><span class="cn-pill cn-alerta">sem sinal há 30 min ou mais</span><span class="cn-pill cn-critico">sem permissão</span><span class="mudo">Só o contorno: posição de outro dia.</span><span class="eq-leg-item"><span class="eq-leg-usina eq-leg-usina--anel" aria-hidden="true"></span>usina</span></p>
+      <p class="eq-leg"><span class="cn-pill cn-info">em deslocamento</span><span class="cn-pill cn-ok">na usina, até 1 km</span><span class="cn-pill cn-neutro">parado fora de usina</span><span class="cn-pill cn-alerta">sem sinal há 30 min ou mais</span><span class="cn-pill cn-critico">sem permissão</span><span class="eq-leg-item"><span class="eq-leg-usina eq-leg-usina--anel" aria-hidden="true"></span>usina</span></p>
       {% endif %}
       {% if clima and (dm or mapa_js) %}
       <p class="eq-leg eq-leg--clima"><span class="mudo">Clima, a cor da usina:</span>{% for nivel, rot, tom, n in clima.contagem %}<span class="eq-leg-nivel eq-leg-nivel--{{ nivel }}">{{ rot }}</span>{% endfor %}<span class="eq-leg-item"><span class="eq-leg-aviso" aria-hidden="true"></span>aviso do INMET</span><span class="eq-leg-item"><span class="eq-leg-foco" aria-hidden="true"></span>foco de fogo</span></p>
@@ -281,7 +287,7 @@
         <div class="eq-det-cab"><h2 class="eq-det-nome">{{ p.nome }}</h2><span class="cn-pill cn-{{ p.agora.tom if p.agora else 'neutro' }}">{{ p.agora.rotulo if p.agora else 'Sem leitura do COS' }}</span></div>
         <p class="eq-det-eq">{% if p.agora and p.agora.motivo %}{{ p.agora.motivo }} · {% endif %}{{ p.onde }}</p>
         <div class="eq-pu-kpis">
-          <div class="eq-pu-kpi"><span>Técnico mais perto</span><b>{{ perto1.km if perto1 else '—' }}</b></div>
+          {% if not p.perto.sem_nivel %}<div class="eq-pu-kpi"><span>Técnico mais perto</span><b>{{ perto1.km if perto1 else '—' }}</b></div>{% endif %}
           <div class="eq-pu-kpi eq-pu-kpi--{{ 'neutro' if p.chuva.erro else p.chuva.tom }}"><span>Chuva agora</span><b>{{ '—' if p.chuva.erro else p.chuva.texto }}</b></div>
           <div class="eq-pu-kpi eq-pu-kpi--{{ p.aviso.tom if p.aviso else 'neutro' }}"><span>Aviso do INMET</span><b>{{ p.aviso.severidade if p.aviso else ('—' if p.clima_erro else 'Nenhum') }}</b></div>
         </div>
@@ -303,6 +309,8 @@
           {% if p.clima %}<p class="eq-nota">Clima e risco: <span class="cn-pill cn-{{ p.clima.tom }}">{{ p.clima.rotulo }}</span> {{ p.clima.motivo_curto }}</p>{% endif %}
         </section>
         {% endif %}
+        {# o PCM e a Performance (17/12/2026, a versão 6 do termo): o painel da usina sem os técnicos #}
+        {% if not p.perto.sem_nivel %}
         <section class="eq-pu-sec eq-pu-perto" aria-label="Técnicos mais perto">
           <h3>Técnicos mais perto{% if p.perto.linhas %} <span>{{ p.perto.linhas|length }}</span>{% endif %}</h3>
           {% if p.perto.linhas %}
@@ -315,6 +323,7 @@
           {% if p.perto.erro %}<p class="eq-vazio" role="status">{{ p.perto.erro }}</p>{% endif %}
           <p class="eq-nota">Em linha reta, pela última posição de hoje no Nexus Field; fica fora quem está sem permissão no celular. O clique abre o percurso do dia. Esta abertura fica registrada.</p>
         </section>
+        {% endif %}
       </section>
       {% elif usinas %}
       {# o Usinas (11/11/2026): a lista das usinas do mapa; desde 01/12/2026 agrupada pelo Agora de Comando > Usinas (o
@@ -396,7 +405,10 @@
            "o tempo todo" saiu do app, que só pede "durante o uso"); ela avisa no máximo a cada 30 min #}
         <p class="eq-nota">Sem a localização precisa ou sem a notificação fixa do Nexus Field à vista, o celular não manda a posição (o Nexus Field avisa isso no máximo a cada 30 min). Quem resolve com o técnico é o supervisor.</p>
         {% elif s.chave == 'sem_posicao' %}
-        <p class="eq-nota">O celular não mandou posição hoje: o Nexus Field não foi aberto hoje, ou a coleta não ligou.{% if s.no_mapa %} O ponto com contorno no mapa é a última posição ({{ sel.hora }}); a rota não sai dele.{% endif %}</p>
+        <p class="eq-nota">O expediente está aberto, mas o celular ainda não mandou posição hoje: a coleta não ligou, ou o celular está sem sinal desde o início.</p>
+        {% elif s.chave == 'fora_expediente' %}
+        {# 17/12/2026, a versão 6 do termo: fora do expediente o Nexus não mostra posição nem a hora da última #}
+        <p class="eq-nota">O técnico não está em expediente agora (não iniciou, já encerrou ou passou das 22h): o Nexus não mostra a posição fora do expediente. O percurso dos dias anteriores segue abaixo.</p>
         {% endif %}
         {# o Ver percurso (10/11/2026): o período em dias e horas de Brasília, dentro dos 7 dias; o filtro vai junto #}
         <form class="eq-perc-form" method="get" action="{{ url_for('torre_campo.equipe') }}">

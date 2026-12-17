@@ -36,6 +36,7 @@ RESUMO = {
     "evento_aparelho": "Cada aparelho que recebeu ou perdeu a chave do mapa de equipe",
     "decisao_piloto": "Quem entrou ou saiu do piloto do mapa de equipe, e quem decidiu",
     "acesso_mapa": "Quem abriu o mapa de equipe ou a rota de um técnico, e quando",
+    "ciencia_termo": "A ciência do técnico a cada versão do termo do Nexus Field",
     "senha_vista": "Quem pediu para ver cada senha de acesso das usinas, e quando",
     "pedido_area": "Os pedidos de retorno a cada área, com o prazo e a resposta",
     "mensagem_conversa": "As mensagens com @menção de cada insight, OS e usina",
@@ -145,7 +146,7 @@ PARA_QUE = {
                     "para o Mapa de equipe mostrar onde cada um está. A coordenada só existe cifrada (Cofre) e o livro "
                     "do dia é apagado pela T.I. depois de 7 dias; serve para a coordenação de campo acompanhar a equipe.",
     "deslocamento_equipe": "Guarda cada deslocamento fechado do técnico, da usina de saída à de chegada, com a hora, o "
-                           "tempo e a distância, sem coordenada. Fica 1 ano; serve para medir o tempo perdido na "
+                           "tempo e a distância, sem coordenada. Fica 6 meses; serve para medir o tempo perdido na "
                            "estrada e planejar melhor a rota das equipes.",
     "evento_aparelho": "Guarda cada vez que um aparelho recebeu ou perdeu a chave para mandar a posição ao Nexus, com "
                        "o dia e a hora. Serve para saber qual celular da equipe está habilitado e para revogar o que "
@@ -158,6 +159,9 @@ PARA_QUE = {
                    "de que foi vista. Serve para saber quem teve acesso a qual senha.",
     "acesso_mapa": "Guarda cada vez que alguém abriu o Mapa de equipe ou a rota de um técnico, com o dia e a hora. É a "
                    "trilha da LGPD: serve para responder quem viu a localização de quem, e quando.",
+    "ciencia_termo": "Guarda cada vez que o técnico tomou ciência de uma versão do termo de LGPD do Nexus Field, com a "
+                     "versão, o dia e a hora e o aparelho. Serve para provar ao jurídico quem foi avisado de quê, e "
+                     "quando, sem depender do celular.",
     "fechamento": "Guarda cada tarefa de manutenção que o técnico fecha no App de Campo, com a nota que o painel deu, "
                   "as fotos, as peças e o tempo gasto. Serve para acompanhar a qualidade e a produção do campo por "
                   "usina, equipe, técnico e equipamento, e para ligar o que foi feito ao que o PCM programou.",

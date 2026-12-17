@@ -12,7 +12,8 @@ from nexus.campo.equipe import CAB_ACESSOS
 from nexus.campo.equipe.jornal import Fila
 
 _BRT = timezone(timedelta(hours=-3))
-ACOES = ("abriu_mapa", "abriu_rota", "abriu_percurso")
+# "abriu_resumo" (17/12/2026, a versão 6 do termo): o PCM e a Performance abriram o resumo dos deslocamentos
+ACOES = ("abriu_mapa", "abriu_rota", "abriu_percurso", "abriu_resumo")
 _UTC = "%Y-%m-%dT%H:%M:%SZ"
 
 

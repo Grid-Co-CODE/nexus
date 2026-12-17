@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block titulo %}{{ tela.nome }}{% endblock %}
+{% block conteudo %}
+{% from "_explica.html" import explica %}
+<link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
+{# O resumo dos deslocamentos (17/12/2026, a versão 6 do termo do Nexus Field; nexus/torres/campo/equipe_tela.py,
+   `_tela_resumo`): o que o PCM e a Performance veem do Mapa de equipe. Os deslocamentos entre usinas, sem posição, sem
+   percurso e sem mapa de técnicos; o Usinas segue como no mapa. A abertura entra no registro da LGPD ("abriu_resumo"). #}
+<div class="campo-nativa">
+  <div class="cn-cab">
+    <div><p class="gc-eyebrow">{{ torre.nome }}</p>
+      <div class="gc-titulo-explica"><h1 class="cn-titulo">{{ tela.nome }}</h1>
+        {% call explica('O que este resumo mostra, e por quê') %}
+          <p><b>O resumo dos deslocamentos.</b> Cada ida de um técnico de uma usina a outra nos últimos {{ dias }} dias:
+          de onde saiu, para onde foi, a hora da saída e da chegada, o tempo e a distância em linha reta. A saída é o
+          último ponto do técnico numa usina (até 1 km dela) e a chegada, o primeiro na outra, a mesma regra do livro
+          dos deslocamentos. Só o técnico de campo do piloto do Nexus Field entra, e só no expediente dele.</p>
+          <p><b>Por que sem o mapa.</b> Pelo termo de LGPD do Nexus Field (versão 6, de 17/12/2026), o PCM e a
+          Performance veem só este resumo, sem a posição nem o percurso de ninguém. A posição é vista pelo COS e pelo
+          Supervisor de Contrato (todos os técnicos) e pela Supervisão Campo (só as equipes dela); os administradores
+          do Nexus veem tudo. Cada abertura deste resumo fica registrada (quem abriu e quando).</p>
+          <p><b>Por quanto tempo.</b> O resumo dos deslocamentos fica guardado 6 meses; esta tela mostra os últimos
+          {{ dias }} dias.</p>
+          <p>{% if agora %}Lido às <b>{{ agora }}</b> de Brasília. {% endif %}As horas são as de Brasília.</p>
+        {% endcall %}
+      </div>
+      <p class="cn-pergunta">Quanto tempo a equipe passou na estrada entre uma usina e outra?</p></div>
+  </div>
+  {% if not erro %}
+  <div class="eq-barra">
+    <nav class="cn-seg eq-ver" aria-label="O que a tela mostra"><a href="{{ url_for('torre_campo.equipe') }}" aria-current="page">Deslocamentos</a><a href="{{ url_for('torre_campo.equipe', ver='usinas') }}">Usinas</a></nav>
+    <form class="cn-filtros eq-filtros" method="get" action="{{ url_for('torre_campo.equipe') }}" data-fs>
+      <label class="gc-rotulo" for="eq-supervisor">Supervisor</label>
+      <select class="gc-campo" id="eq-supervisor" name="supervisor" onchange="this.form.submit()">
+        <option value="">Todos os supervisores</option>
+        {% for i, nome in filtro.opcoes_supervisor %}<option value="{{ i }}"{% if i == filtro.supervisor %} selected{% endif %}>{{ nome }}</option>{% endfor %}
+      </select>
+      <label class="gc-rotulo" for="eq-equipe">Equipe</label>
+      <select class="gc-campo" id="eq-equipe" name="equipe" onchange="this.form.submit()">
+        <option value="">Todas as equipes</option>
+        {% for i, nome in filtro.opcoes_equipe %}<option value="{{ i }}"{% if i == filtro.equipe %} selected{% endif %}>{{ nome }}</option>{% endfor %}
+      </select>
+      <noscript><button class="gc-btn gc-btn--contorno" type="submit">Filtrar</button></noscript>
+    </form>
+    <script src="{{ url_for('static', filename='campo-filtros.js') }}"></script>
+    {% set r = resumo_desloc %}
+    <p class="eq-resumo">{% if r.n %}<span class="cn-pill cn-neutro">{{ r.n }} {{ 'deslocamento' if r.n == 1 else 'deslocamentos' }}</span><span class="cn-pill cn-neutro">{{ r.tempo }} na estrada</span><span class="cn-pill cn-neutro">{{ r.km }}</span>{% else %}<span class="mudo">{{ 'Nenhum deslocamento neste filtro nos últimos ' ~ dias ~ ' dias.' if filtro.tem else 'Nenhum deslocamento entre usinas nos últimos ' ~ dias ~ ' dias.' }}</span>{% endif %}</p>
+  </div>
+  {% endif %}
+
+  {% if erro %}
+  <div class="cn-erro" role="alert"><b>{{ erro }}</b></div>
+  {% else %}
+  {% for a in avisos %}<div class="cn-erro" role="status">{{ a }}</div>{% endfor %}
+  {% if r.por_tecnico %}
+  <h2 class="cn-sub">Por técnico</h2>
+  <div class="cn-tab"><table class="cn-ordenavel">
+    <thead><tr><th>Técnico</th><th>Equipe</th><th data-primeiro="desc">Deslocamentos</th><th data-primeiro="desc">Na estrada</th><th data-primeiro="desc">Distância</th></tr></thead>
+    <tbody>{% for t in r.por_tecnico %}<tr><td>{{ t.nome }}</td><td>{{ t.equipe or '—' }}</td><td class="m">{{ t.n }}</td><td class="m" data-ordem="{{ '%09.1f'|format(t.min) }}">{{ t.tempo }}</td><td class="m" data-ordem="{{ '%09.2f'|format(t.km) }}">{{ t.km_txt }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <h2 class="cn-sub">Cada deslocamento</h2>
+  <div class="cn-tab"><table class="cn-ordenavel">
+    <thead><tr><th>Técnico</th><th>Equipe</th><th>Saiu de</th><th>Saída</th><th>Chegou em</th><th aria-sort="descending">Chegada</th><th data-primeiro="desc">Tempo</th><th data-primeiro="desc">Distância</th></tr></thead>
+    <tbody>{% for l in r.linhas %}<tr><td>{{ l.nome }}</td><td>{{ l.equipe or '—' }}</td><td>{{ l.de }}</td><td class="m">{{ l.saida }}</td><td>{{ l.para }}</td><td class="m" data-ordem="{{ l.chegada_utc }}">{{ l.chegada }}</td><td class="m" data-ordem="{{ '%09.1f'|format(l.min) }}">{{ l.tempo }}</td><td class="m" data-ordem="{{ '%09.2f'|format(l.km_n) }}">{{ l.km }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "campo/_ordenar.html" %}
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

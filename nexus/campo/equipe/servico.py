@@ -44,6 +44,8 @@ from nexus.campo.equipe import (ABA_APARELHOS, ABA_PILOTO, GUARDA_PONTOS_DIAS, L
 from nexus.campo.equipe import acessos as AC
 from nexus.campo.equipe import aparelhos as AP
 from nexus.campo.equipe import celulares as CE
+from nexus.campo.equipe import ciencias as CI
+from nexus.campo.equipe import expediente as EX
 from nexus.campo.equipe import pontos as PT
 from nexus.campo.equipe import token_ms as T
 from nexus.campo.equipe.jornal import Fila
@@ -209,6 +211,10 @@ class Servico:
         self.diario = PT.Diario(pasta, cofre, agora)
         # o "Celular pronto" do Piloto (10/11/2026): os ajustes que o lote traz, no disco, cifrados (celulares.py)
         self.celulares = CE.Celulares(dir_ / "celulares.json", cofre)
+        # o expediente de cada aparelho (17/12/2026, a casca 1.3.0): no disco, cifrado (expediente.py)
+        self.expedientes = EX.Expedientes(dir_ / "expedientes.json", cofre)
+        # a ciência do termo (17/12/2026, a versão 6): jornal em disco, e o gravador a leva ao banco
+        self.ciencias = CI.Ciencias(Fila(dir_ / "fila_ciencias.jsonl", cofre, "equipe/fila/ciencias"))
         self._trava = threading.Lock()
         self._ultimo: dict[int, dict] = self.diario.ultimos(agora)
         self._estado: dict[int, dict] = {}            # pessoa_id -> {"permissao", "desde"}
@@ -404,9 +410,15 @@ class Servico:
         reenvio do mesmo ponto conta, e o diário não duplica). Disco cheio sobe `OSError`: nada muda e a rota responde
         503, para a casca mandar de novo."""
         self.podar(agora)
-        pontos = PT.aceitar(pessoa_id, lote, agora, self.cofre)
+        # o expediente do lote (17/12/2026, a casca 1.3.0): o ponto fora dele cai; sem o campo, ou torto, a regra antiga
+        exp = EX.ler(lote.get("expediente"))
+        if "expediente" in lote and exp is None:
+            log.info("equipe: expediente fora do contrato num lote (vale a regra antiga)")
+        pontos = PT.aceitar(pessoa_id, lote, agora, self.cofre, expediente=exp)
         if pontos:
             self.diario.acrescentar(pontos)
+        aparelho = str(lote.get("aparelho") or "")
+        self.expedientes.anotar(pessoa_id, aparelho, exp, lote.get("fuso"))
         permissao = "sem" if lote.get("permissao") == "sem" else "ok"
         # os ajustes do celular (10/11/2026, a casca 1.2.2): sem o campo = versão antiga do app; o torto não vale e não
         # apaga o que já se sabia
@@ -414,6 +426,8 @@ class Servico:
             self.celulares.anotar(pessoa_id, None, agora)
         elif (aj := CE.ler(lote.get("ajustes"))) is not None:
             self.celulares.anotar(pessoa_id, aj, agora)
+            # a ciência do termo (17/12/2026): a versão e o instante, guardados no banco por pessoa e aparelho
+            self.ciencias.anotar(pessoa_id, aparelho, aj.get("termo"), aj.get("termoEm"), agora)
         with self._trava:
             if pontos:
                 novo = max(pontos, key=lambda p: p["instante"])
@@ -466,7 +480,9 @@ class Servico:
             u = self._ultimo.get(pessoa_id)
             e = dict(self._estado.get(pessoa_id) or {})
         return {"ultimo": dict(u) if u and u["instante"] >= corte else None,
-                "permissao": e.get("permissao", "ok"), "desde": e.get("desde")}
+                "permissao": e.get("permissao", "ok"), "desde": e.get("desde"),
+                # o expediente (17/12/2026): o da casca nova, ou None, e o fuso do último lote (expediente.fora)
+                "expediente": self.expedientes.de(pessoa_id)}
 
 
 def do_app(app) -> Servico:

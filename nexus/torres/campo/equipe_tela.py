@@ -28,6 +28,12 @@ consegue ver o percurso que aquela pessoa fez em determinado período de dias e 
 <id>&de=<AAAA-MM-DDTHH:MM>&ate=<...>` (horas de Brasília, dentro dos 7 dias) desenha no mapa a linha do percurso, com os
 pontos em ordem e a hora de cada um, projetados no servidor (`situacao.desenho_percurso`). Cada abertura do percurso vai
 ao registro da LGPD como `abriu_percurso`, com o período, antes de a página sair.
+
+**A versão 6 do termo do Nexus Field (17/12/2026; o pedido #978 do Jurídico, o parecer fora deste repositório público):**
+quem vê o quê por setor (`NIVEL_DO_SETOR`, conferido em toda rota que mostra técnico pelo `_quem_ve` e pelo recorte do
+`_equipe`): o COS e o Supervisor de Contrato, tudo; a Supervisão Campo, o guarda-chuva dela; o PCM e a Performance, o
+resumo dos deslocamentos (`_tela_resumo`, "abriu_resumo" no registro); os outros e o cliente, nada. Fora do expediente
+(o Iniciar e o Encerrar da casca 1.3.0, `nexus/campo/equipe/expediente.py`) a posição não aparece.
 """
 import json
 import logging
@@ -295,16 +301,29 @@ def equipe_revogar():
 
 # ── a tela do Mapa de equipe (Task 7) ────────────────────────────────────────────────────────────────────────────────
 _BRT = timezone(timedelta(hours=-3))
-# o nome de cada setor que vê o mapa, para a recusa dizer a regra; quem vê de verdade é o `do_setor` da Tela
-NOME_DO_SETOR = {SID.PCM: "PCM", SID.COS: "COS", SID.PERFORMANCE: "Performance",
-                 SID.SUPERVISAO_CAMPO: "Supervisão Campo", SID.RESPONSAVEL_UFV: "Responsáveis UFV"}
+# Quem vê o quê (17/12/2026, a versão 6 do termo do Nexus Field; o pedido #978 do Jurídico, o parecer fora do
+# repositório, que é público). Desfaz o "liberado para todo mundo" de 27/11/2026. O nível de cada setor, pelo id:
+# - "tudo": todos os técnicos, a posição de agora e o percurso dos 7 dias (o COS e o Supervisor de Contrato);
+# - "equipe": só os técnicos debaixo do guarda-chuva dele (a regra da Minha equipe: as equipes das usinas em que a
+#   pessoa é o Responsável O&M, `_supervisores_por_equipe`) (a Supervisão Campo);
+# - "resumo": só o resumo dos deslocamentos entre usinas, sem posição e sem percurso (o PCM e a Performance).
+# O administrador vê tudo, com o registro de cada acesso. Os outros setores (o Responsável UFV também) e o cliente: nada.
+# Vale em toda rota que mostra técnico (o mapa, o vídeo wall, a rota, o painel da usina, a Minha equipe), conferido
+# aqui no servidor e não só no menu
+NIVEL_DO_SETOR = {SID.COS: "tudo", SID.SUPERVISOR_CONTRATO: "tudo", SID.SUPERVISAO_CAMPO: "equipe",
+                  SID.PCM: "resumo", SID.PERFORMANCE: "resumo"}
+REGRA_QUEM_VE = ("A posição dos técnicos é vista pelo COS e pelo Supervisor de Contrato (todos os técnicos) e pela "
+                 "Supervisão Campo (só os técnicos das equipes dela); o PCM e a Performance veem só o resumo dos "
+                 "deslocamentos entre usinas, sem posição. Os administradores do Nexus veem tudo, e cada acesso fica "
+                 "registrado. Os outros setores e o cliente não veem.")
 NAO_HA_ROTA = ("A rota não abre para este técnico agora: ela só sai do ponto de hoje (não de quem está sem permissão "
                "no celular nem do ponto de outro dia). Volte ao Mapa de equipe e atualize a página.")
 # o resumo do topo, na ordem de quem pede atenção: (chave da situação, singular, plural)
 RESUMO = (("sem_permissao", "sem permissão", "sem permissão"), ("sem_sinal", "sem sinal", "sem sinal"),
           ("deslocamento", "em deslocamento", "em deslocamento"), ("na_usina", "na usina", "na usina"),
           ("fora_usina", "parado fora de usina", "parados fora de usina"),
-          ("sem_posicao", "sem posição hoje", "sem posição hoje"))
+          ("sem_posicao", "sem posição hoje", "sem posição hoje"),
+          ("fora_expediente", "fora do expediente", "fora do expediente"))
 PILOTO_MSG = {"ok": ("ok", "Decisão do piloto gravada: vale para o celular no próximo envio."),
               "erro": ("critico", "Não consegui gravar a decisão do piloto (o banco não respondeu): nada mudou. "
                                   "Tente de novo em instantes."),
@@ -312,20 +331,6 @@ PILOTO_MSG = {"ok": ("ok", "Decisão do piloto gravada: vale para o celular no p
                                        "do piloto não foi gravada.")}
 
 
-def _juntar(nomes: list) -> str:
-    return nomes[0] if len(nomes) == 1 else ", ".join(nomes[:-1]) + " e " + nomes[-1]
-
-
-def _setores_que_veem() -> tuple:
-    return setor_telas.donos_do_codigo(TORRE.tela("equipe"))
-
-
-def _regra() -> str:
-    # de todo setor da Grid desde 27/11/2026 (Levi: "Quero o mapa de equipe liberado para todo mundo")
-    if TORRE.tela("equipe").de_todos:
-        return "O Mapa de equipe é visto por todos os setores da Grid e pelos administradores do Nexus; o cliente não vê."
-    nomes = [NOME_DO_SETOR.get(s, f"setor {s}") for s in _setores_que_veem()]
-    return f"O Mapa de equipe é visto só pelos setores {_juntar(nomes)} e pelos administradores do Nexus."
 
 
 def _usuario() -> tuple[str, str]:
@@ -336,31 +341,48 @@ def _usuario() -> tuple[str, str]:
 
 
 def _quem_ve() -> dict:
-    """{"pode", "aviso"}: o administrador, ou quem tem setor na Grid (a tela é `de_todos` desde 27/11/2026; até ali, só
-    os setores donos). Era a regra escrita no aviso ao
-    técnico (quem vê a posição dele), conferida aqui também, e não só no portão: o portão fica desligado sem a
-    NEXUS_PESSOA_HMAC (e nos testes), e a marca de OUTRO setor em Base → Acessos abriria a tela. Sem saber o setor (sem
-    a chave HMAC, o banco que não respondeu), só o administrador; o cliente, nunca."""
-    regra = _regra()
+    """{"pode", "nivel", "email", "aviso"} pela regra de 17/12/2026 (`NIVEL_DO_SETOR`): `nivel` = "tudo" | "equipe" |
+    "resumo" | None; `pode` = vê a posição de técnico ("tudo" ou "equipe"). Quem tem nível abre a tela (o Usinas, sem
+    técnico, vale para os três); sem nível, nada. É a regra escrita no termo que o técnico lê (quem vê a posição dele),
+    conferida aqui, e não só no portão: o portão fica desligado sem a NEXUS_PESSOA_HMAC (e nos testes), e a marca de
+    OUTRO setor em Base → Acessos abriria a tela. Sem saber o setor (sem a chave HMAC, o banco que não respondeu), só o
+    administrador; o cliente, nunca."""
+    nada = {"pode": False, "nivel": None, "email": ""}
     if session.get("via") == "cliente":
-        return {"pode": False, "aviso": regra}
+        return {**nada, "aviso": REGRA_QUEM_VE}
+    email, _nome = _usuario()
     if session.get("admin"):
-        return {"pode": True, "aviso": ""}
+        return {"pode": True, "nivel": "tudo", "email": email, "aviso": ""}
     cfg = current_app.config
     if not cfg.get("NEXUS_PESSOA_HMAC"):
-        return {"pode": False, "aviso": regra + " Este Nexus ainda não sabe o setor de cada pessoa (falta a "
-                                                "NEXUS_PESSOA_HMAC no servidor): por enquanto só o administrador vê o "
-                                                "mapa."}
-    email, _nome = _usuario()
+        return {**nada, "aviso": REGRA_QUEM_VE + " Este Nexus ainda não sabe o setor de cada pessoa (falta a "
+                                                 "NEXUS_PESSOA_HMAC no servidor): por enquanto só o administrador vê o "
+                                                 "mapa."}
     try:
         setor = setor_telas.setor_da_pessoa(cfg, email, *setor_telas._banco())
     except Exception as e:      # noqa: BLE001 — sem saber o setor, fecha (e diz que é leitura, não falta de setor)
         _log.warning("equipe: não consegui ler o setor de quem abriu o mapa (%s)", type(e).__name__)
-        return {"pode": False, "aviso": regra + " Não consegui ler o seu setor agora; tente de novo em instantes."}
-    if setor and setor.get("id") and (TORRE.tela("equipe").de_todos or setor.get("id") in _setores_que_veem()):
-        return {"pode": True, "aviso": ""}
+        return {**nada, "aviso": REGRA_QUEM_VE + " Não consegui ler o seu setor agora; tente de novo em instantes."}
+    nivel = NIVEL_DO_SETOR.get(setor.get("id")) if setor else None
+    if nivel:
+        return {"pode": nivel in ("tudo", "equipe"), "nivel": nivel, "email": email, "aviso": ""}
     onde = f"Você está no setor {setor['nome']}." if setor else "Você está sem setor no Nexus."
-    return {"pode": False, "aviso": f"{regra} {onde}"}
+    return {**nada, "aviso": f"{REGRA_QUEM_VE} {onde}"}
+
+
+def _do_guarda_chuva(srv, b, tecnicos: dict, quem: dict) -> dict:
+    """Os técnicos que o nível "equipe" vê (17/12/2026): os das equipes em que quem abriu é o Responsável O&M de uma
+    usina (`_supervisores_por_equipe`, a regra da Minha equipe). Quem é a pessoa sai do e-mail exato da ficha
+    (`pessoa_do_email`); sem ler, ninguém."""
+    try:
+        pid = srv.pessoa_do_email(quem.get("email") or "") if quem.get("email") else None
+    except Exception as e:      # noqa: BLE001 — sem saber quem é, nenhum técnico (fecha)
+        _log.warning("equipe: não consegui saber quem abriu, para o guarda-chuva (%s)", type(e).__name__)
+        pid = None
+    if pid is None:
+        return {}
+    equipes = {e for e, sups in _supervisores_por_equipe(b).items() if pid in sups}
+    return {p: t for p, t in tecnicos.items() if t.get("equipe_id") in equipes}
 
 
 def _ve_adesao(srv, b) -> bool:
@@ -417,10 +439,11 @@ def _servico_da_tela():
         return None, f"O serviço do Mapa de equipe não subiu neste servidor ({type(e).__name__})."
 
 
-def _equipe(srv, agora):
+def _equipe(srv, agora, quem: dict):
     """(cadastro, técnicos de campo, piloto, aviso). Quem o mapa mostra é quem a coleta vale (`servico.coleta_vale`):
     técnico de campo ativo do cadastro E no piloto. Quem não é coletado não aparece, nem como "sem posição hoje", e
-    quem saiu do piloto sai do mapa, mesmo com ponto de hoje. O cadastro que não se lê sobe."""
+    quem saiu do piloto sai do mapa, mesmo com ponto de hoje. O cadastro que não se lê sobe. Desde 17/12/2026, só os
+    técnicos que `quem` (`_quem_ve`) vê: o nível "equipe", os do guarda-chuva dele; sem nível, ninguém."""
     from ...pcm.tecnicos_usina import pessoas_de_campo
     b = visao._Base()
     tecnicos = pessoas_de_campo(b, current_app.config)
@@ -431,7 +454,12 @@ def _equipe(srv, agora):
                      "instantes.")
     except S.AindaLendo:
         piloto, aviso = None, "O piloto está sendo lido do banco agora; atualize a página em instantes."
-    return b, _com_teste(b, tecnicos, piloto), piloto or frozenset(), aviso
+    tecnicos = _com_teste(b, tecnicos, piloto)
+    if quem.get("nivel") == "equipe":
+        tecnicos = _do_guarda_chuva(srv, b, tecnicos, quem)
+    elif not quem.get("nivel"):
+        tecnicos = {}
+    return b, tecnicos, piloto or frozenset(), aviso
 
 
 def _com_teste(b, tecnicos: dict, piloto) -> dict:
@@ -524,8 +552,9 @@ def _cidade_de():
 
 def _linhas(srv, b, tecnicos, piloto, coords, nomes_usina, agora):
     """As linhas do painel (uma por técnico do piloto, pelo nome) e os pontos do mapa [(pessoa_id, lat, lon, tom,
-    velho)]: desde 10/11/2026 a última posição de todo técnico que tem ponto nos 7 dias, também o parado fora de usina e
-    o de outro dia (`velho`). A coordenada fica aqui, na memória do processo: a página recebe o x/y do `desenho`."""
+    velho)]: a última posição de hoje de todo técnico no expediente (desde 17/12/2026, a versão 6 do termo: fora do
+    expediente, e o ponto de outro dia, não vão ao mapa; `velho` fica sempre falso). A coordenada fica aqui, na memória
+    do processo: a página recebe o x/y do `desenho`."""
     linhas, pontos, cidade = [], [], _cidade_de()
     for pid in sorted((p for p in tecnicos if p in piloto), key=lambda p: chave_texto(tecnicos[p]["nome"])):
         t = tecnicos[pid]
@@ -547,7 +576,7 @@ def _linhas(srv, b, tecnicos, piloto, coords, nomes_usina, agora):
 # os grupos do painel sem técnico escolhido, na ordem do resumo (quem pede atenção primeiro); o título no plural
 GRUPOS = (("sem_permissao", "Sem permissão no celular"), ("sem_sinal", "Sem sinal"),
           ("deslocamento", "Em deslocamento"), ("na_usina", "Na usina"), ("fora_usina", "Parados fora de usina"),
-          ("sem_posicao", "Sem posição hoje"))
+          ("sem_posicao", "Sem posição hoje"), ("fora_expediente", "Fora do expediente"))
 
 
 def _grupos(linhas: list) -> list:
@@ -828,14 +857,14 @@ def _q_do_clima(ligado: bool) -> dict:
     return q
 
 
-def _tela(contexto: dict, status: int = 200):
+def _tela(contexto: dict, status: int = 200, modelo: str = "campo/equipe.html"):
     tela = TORRE.tela("equipe")
     clima = _com_clima()
     # o Incluir clima (11/11/2026): o botão, e o `clima=1` que o Técnicos | Usinas leva de um lado para o outro
     # o link para Base > Chaves no "falta a chave" do Satélite (12/11/2026): só o administrador cola a chave
     contexto = {"clima_on": clima, "q_clima": {"clima": "1"} if clima else {}, "q_botao_clima": _q_do_clima(clima),
                 "link_chaves": bool(session.get("admin")), **contexto}
-    r = current_app.make_response((render_template("campo/equipe.html", torre=TORRE, tela=tela, **contexto), status))
+    r = current_app.make_response((render_template(modelo, torre=TORRE, tela=tela, **contexto), status))
     r.headers["Cache-Control"] = "no-store"         # a posição de pessoas não fica na cópia do navegador nem de proxy
     return r
 
@@ -1140,6 +1169,9 @@ def _chuva_da_usina(lat: float, lon: float) -> dict:
 def _perto_da_usina(uid: str, lat: float, lon: float) -> dict:
     """Os técnicos mais perto, DEPOIS do registro da LGPD ("abriu_mapa" com a usina, antes de ler qualquer posição; Levi,
     01/12/2026: "Ao abrir o painel"). Sem o registro, nenhum técnico e o porquê. {"linhas", "erro"}."""
+    quem = _quem_ve()
+    if not quem["pode"]:        # o PCM e a Performance (17/12/2026): o painel da usina sem os técnicos, e sem registro
+        return {"linhas": [], "erro": "", "sem_nivel": True}
     srv, aviso = _servico_da_tela()
     if srv is None:
         return {"linhas": [], "erro": aviso}
@@ -1147,7 +1179,7 @@ def _perto_da_usina(uid: str, lat: float, lon: float) -> dict:
     if not _registrar_acesso(srv, "abriu_mapa", None, int(uid), agora):
         return {"linhas": [], "erro": SEM_REGISTRO_PAINEL}
     try:
-        b, tecnicos, piloto, aviso_piloto = _equipe(srv, agora)
+        b, tecnicos, piloto, aviso_piloto = _equipe(srv, agora, quem)
     except Exception as e:      # noqa: BLE001 — sem o cadastro, o painel diz e o resto vale
         _log.warning("equipe: não li o cadastro para os técnicos mais perto (%s)", type(e).__name__)
         return {"linhas": [], "erro": f"Não consegui ler o cadastro do Nexus agora ({type(e).__name__})."}
@@ -1304,17 +1336,104 @@ def _tela_tv(b, coords, nomes_usina, mapa_js, filtro, agora, linhas=(), eventos=
     return r
 
 
+# o resumo dos deslocamentos (17/12/2026): os dias que o diário em disco tem (a mesma guarda dos pontos)
+RESUMO_DIAS = 7
+
+
+def _tempo_txt(minutos) -> str:
+    m = int(round(float(minutos or 0)))
+    return f"{m} min" if m < 60 else f"{m // 60} h" + (f" {m % 60:02d}" if m % 60 else "")
+
+
+def _km_txt(km) -> str:
+    return SI.km_texto(float(km or 0))
+
+
+def _deslocamentos_do_resumo(srv, vistos: dict, coords: dict, nomes_usina: dict, b, agora) -> dict:
+    """Os deslocamentos entre usinas dos últimos `RESUMO_DIAS` dias, dos técnicos `vistos`, pela MESMA regra do livro
+    `nexus_equipe_deslocamentos_*` (`deslocamentos.deslocamentos`: a saída é o último ponto numa usina, a chegada o 1º
+    na outra). Sem coordenada nenhuma: só as usinas, as horas, o tempo e a distância. {"linhas", "por_tecnico", "n",
+    "tempo", "km"}, do mais novo ao mais velho."""
+    from ...campo.equipe.deslocamentos import deslocamentos
+    from ...campo.equipe import CAB_DESLOC
+    hoje = agora.astimezone(_BRT).date()
+    corte = (agora - timedelta(days=RESUMO_DIAS)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    pontos = []
+    for k in range(RESUMO_DIAS + 1):
+        pontos += [p for p in srv.diario.do_dia(hoje - timedelta(days=k))
+                   if p["instante"] >= corte and p["pessoa_id"] in vistos]
+    nome_u = lambda uid: nomes_usina.get(str(uid)) or f"Usina {uid}"        # noqa: E731
+    linhas, por = [], {}
+    for row in deslocamentos(pontos, coords) if coords else []:
+        d = dict(zip(CAB_DESLOC, row))
+        t = vistos.get(d["pessoa_id"]) or {}
+        saida, chegada = _instante_utc(d["saida"]), _instante_utc(d["chegada"])
+        linhas.append({"pid": d["pessoa_id"], "nome": t.get("nome") or "", "chegada_utc": d["chegada"],
+                       "equipe": b.nome_equipe.get(t.get("equipe_id")) or "",
+                       "de": nome_u(d["usina_id_saida"]), "para": nome_u(d["usina_id_chegada"]),
+                       "saida": _hora(saida, agora), "chegada": _hora(chegada, agora),
+                       "tempo": _tempo_txt(d["duracao_min"]), "km": _km_txt(d["distancia_km"]),
+                       "min": float(d["duracao_min"] or 0), "km_n": float(d["distancia_km"] or 0)})
+        x = por.setdefault(d["pessoa_id"], {"nome": t.get("nome") or "", "n": 0, "min": 0.0, "km": 0.0,
+                                            "equipe": b.nome_equipe.get(t.get("equipe_id")) or ""})
+        x["n"] += 1
+        x["min"] += float(d["duracao_min"] or 0)
+        x["km"] += float(d["distancia_km"] or 0)
+    linhas.sort(key=lambda l: l["chegada_utc"], reverse=True)
+    tecs = sorted(({**x, "tempo": _tempo_txt(x["min"]), "km_txt": _km_txt(x["km"])} for x in por.values()),
+                  key=lambda x: chave_texto(x["nome"]))
+    return {"linhas": linhas, "por_tecnico": tecs, "n": len(linhas),
+            "tempo": _tempo_txt(sum(l["min"] for l in linhas)), "km": _km_txt(sum(l["km_n"] for l in linhas))}
+
+
+def _instante_utc(texto):
+    try:
+        return datetime.strptime(str(texto)[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def _tela_resumo(quem: dict):
+    """O que o PCM e a Performance veem desde 17/12/2026 (a versão 6 do termo): o resumo dos deslocamentos entre usinas
+    dos técnicos do piloto, sem posição, sem percurso e sem mapa de técnicos. O filtro por supervisor e equipe vale como
+    no Técnicos. A abertura entra no registro da LGPD ("abriu_resumo") antes de a página sair."""
+    srv, aviso = _servico_da_tela()
+    if srv is None:
+        return _tela({"erro": aviso}, modelo="campo/equipe_resumo.html")
+    agora = S._agora()
+    try:
+        b, tecnicos, piloto, aviso_piloto = _equipe(srv, agora, quem)
+    except Exception as e:      # noqa: BLE001 — sem o cadastro, a tela diz por quê
+        _log.warning("equipe: não consegui ler o cadastro para o resumo (%s)", type(e).__name__)
+        return _tela({"erro": f"Não consegui ler o cadastro do Nexus agora ({type(e).__name__}); tente de novo em "
+                              "instantes."}, modelo="campo/equipe_resumo.html")
+    filtro = _filtro(b, tecnicos, piloto)
+    filtro["tem"] = bool(filtro["q"])
+    vistos = {pid: t for pid, t in tecnicos.items()
+              if pid in piloto and not t.get("teste") and _no_filtro(b, t, filtro)}
+    if not _registrar_acesso(srv, "abriu_resumo", None, None, agora):
+        return _tela({"erro": SEM_REGISTRO}, 503, modelo="campo/equipe_resumo.html")
+    coords, erro_coords = MR.coordenadas()
+    nomes_usina = {str(uid): str(u.get("nome") or "").strip() for uid, u in b.por_id.items()}
+    avisos = [a for a in (aviso_piloto, _aviso_coordenadas(erro_coords) if erro_coords else "") if a]
+    return _tela({"resumo_desloc": _deslocamentos_do_resumo(srv, vistos, coords, nomes_usina, b, agora),
+                  "filtro": filtro, "avisos": avisos, "dias": RESUMO_DIAS, "n_tecnicos": len(vistos),
+                  "agora": f"{agora.astimezone(_BRT):%H:%M}"}, modelo="campo/equipe_resumo.html")
+
+
 @bp.route("/equipe", endpoint="equipe")
 def equipe():
     """O mapa: os técnicos do piloto com a situação de cada um, o painel ao lado e, para o administrador, o piloto. Com
     `?ver=usinas`, só as usinas (`_tela_usinas`); com `?clima=1`, o clima por usina por cima (`_clima`); com `?tv=1`, o
     vídeo wall (`_tela_tv`, só com o mapa base: sem ele, a tela de sempre)."""
     quem = _quem_ve()
-    if not quem["pode"]:
+    if not quem["nivel"]:
         return _tela({"recusa": quem["aviso"]}, 403)
     com_clima = _com_clima()
     if str(request.args.get("ver") or "").strip() == "usinas":
         return _tela_usinas(com_clima)
+    if not quem["pode"]:        # o PCM e a Performance (17/12/2026): o resumo dos deslocamentos, sem posição
+        return _tela_resumo(quem)
     # o vídeo wall (26/11/2026): a vez da Chuva mostra os avisos do INMET, então o clima vem sempre, sem ir aos links
     tv_pedido = str(request.args.get("tv") or "").strip() == "1"
     clima_lido = com_clima or tv_pedido
@@ -1323,7 +1442,7 @@ def equipe():
         return _tela({"erro": aviso})
     agora = S._agora()
     try:
-        b, tecnicos, piloto, aviso_piloto = _equipe(srv, agora)
+        b, tecnicos, piloto, aviso_piloto = _equipe(srv, agora, quem)
     except Exception as e:      # noqa: BLE001 — sem o cadastro, a tela diz por quê
         _log.warning("equipe: não consegui ler o cadastro para o mapa (%s)", type(e).__name__)
         return _tela({"erro": f"Não consegui ler o cadastro do Nexus agora ({type(e).__name__}); tente de novo em "
@@ -1457,7 +1576,7 @@ def posicoes_do_responsavel(responsavel_pid) -> dict:
         return {**vazio, "aviso": aviso}
     agora = S._agora()
     try:
-        b, tecnicos, piloto, aviso_piloto = _equipe(srv, agora)
+        b, tecnicos, piloto, aviso_piloto = _equipe(srv, agora, quem)
     except Exception as e:      # noqa: BLE001 — sem o cadastro, a coluna diz por quê
         _log.warning("equipe: não consegui ler o cadastro para a coluna da Minha equipe (%s)", type(e).__name__)
         return {**vazio, "aviso": f"Não consegui ler o cadastro do Nexus agora ({type(e).__name__}); tente de novo "
@@ -1494,7 +1613,7 @@ def equipe_mapa_base():
     mapa de ruas é nosso, servido só a quem vê o Mapa de equipe (o guia do Willian, LGPD item 2: nenhum bloco de
     terceiro vê a região que o COS está olhando). Sem o arquivo (antes da subida em Base > Mapa base), 404 e o mapa usa
     o desenho dos estados."""
-    if not _quem_ve()["pode"]:
+    if not _quem_ve()["nivel"]:     # o Usinas também usa (17/12/2026: os três níveis)
         abort(403)
     p = MB.arquivo(current_app.config)
     if p is None:
@@ -1568,7 +1687,7 @@ def _bloco_do_radar(caminho: str) -> bytes:
 def equipe_radar_lista():
     """Os quadros do radar ({"quadros": [{time, path}]}, do mais velho ao mais novo), sem o servidor de lá: o navegador
     pede cada bloco a `/t/campo/equipe/radar/<path>/256/{z}/{x}/{y}/8/1_1.png`."""
-    if not _quem_ve()["pode"]:
+    if not _quem_ve()["nivel"]:     # o Usinas também usa (17/12/2026: os três níveis)
         abort(403)
     try:
         lista = _radar_quadros()
@@ -1582,7 +1701,7 @@ def equipe_radar_lista():
 
 @bp.route("/equipe/radar/<path:caminho>", endpoint="equipe_radar_bloco")
 def equipe_radar_bloco(caminho):
-    if not _quem_ve()["pode"]:
+    if not _quem_ve()["nivel"]:     # o Usinas também usa (17/12/2026: os três níveis)
         abort(403)
     if not _RADAR_CAMINHO.fullmatch(caminho):
         abort(404)
@@ -1626,7 +1745,7 @@ def equipe_rota():
         return _texto(404, NAO_HA_ROTA)
     pid = int(pedido_t)
     try:
-        _b, tecnicos, piloto, _aviso = _equipe(srv, agora)
+        _b, tecnicos, piloto, _aviso = _equipe(srv, agora, quem)
     except Exception as e:      # noqa: BLE001
         _log.warning("equipe: não consegui ler o cadastro para a rota (%s)", type(e).__name__)
         return _texto(503, "Não consegui ler o cadastro do Nexus agora; tente de novo em instantes.")

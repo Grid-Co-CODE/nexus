@@ -48,6 +48,17 @@ def test_os_livros_do_mapa_estao_no_catalogo_antes_da_1a_gravacao():
 
 
 def test_as_reguas_do_desenho_moram_num_lugar_so():
-    assert EQ.JANELA_H == (6, 22) and EQ.GUARDA_PONTOS_DIAS == 7 and EQ.GUARDA_DESLOC_DIAS == 365
+    # a versão 6 do termo (17/12/2026): os deslocamentos e o registro de acessos, 6 meses (a carta à T.I. espera o jurídico)
+    assert EQ.JANELA_H == (6, 22) and EQ.GUARDA_PONTOS_DIAS == 7 and EQ.GUARDA_DESLOC_DIAS == 183
+    assert EQ.GUARDA_ACESSOS_DIAS == 183
     assert EQ.MAX_PONTOS == 200 and EQ.SEM_SINAL_MIN == 30 and EQ.RAIO_USINA_KM == 1.0
     assert EQ.ORIGEM_APP == "https://gridco-campo-mw.azurewebsites.net"
+
+
+def test_a_ciencia_do_termo_esta_no_catalogo_antes_de_existir():
+    """17/12/2026, a versão 6 do termo: o jurídico pediu a ciência guardada também no Nexus. O livro novo está no
+    catálogo (regra 10) e só cresce."""
+    assert EQ.LIVRO_CIENCIAS == "nexus_equipe_ciencias" and EQ.ABA_CIENCIAS == "fato_ciencia_termo"
+    assert EQ.CAB_CIENCIAS == ("ciencia_id", "instante", "data_id", "pessoa_id", "aparelho", "termo", "ciencia_em")
+    assert catalogo.LIVRO_POR_NOME[EQ.LIVRO_CIENCIAS].so_cresce == (EQ.ABA_CIENCIAS,)
+    assert any(f.livro == f"{EQ.LIVRO_CIENCIAS} · {EQ.ABA_CIENCIAS}" for f in catalogo.FATOS)

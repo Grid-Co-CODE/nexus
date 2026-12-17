@@ -619,7 +619,9 @@ def test_permissao_sem_fica_no_estado(app, cliente, banco, ms, relogio):
     r = _posicoes(cliente, chave, [], permissao="sem")
     assert r.status_code == 200 and r.get_json() == {"aceitos": 0, "coleta": True}
     srv = S.do_app(app)
-    assert srv.estado_de(TECNICO) == {"ultimo": None, "permissao": "sem", "desde": AGORA}
+    est = srv.estado_de(TECNICO)
+    assert {k: est[k] for k in ("ultimo", "permissao", "desde")} == {"ultimo": None, "permissao": "sem", "desde": AGORA}
+    assert est["expediente"]["expediente"] is None              # a casca antiga: sem o expediente (17/12/2026)
     relogio.andar(minutes=30)                                              # a casca repete o aviso a cada 30 min
     _posicoes(cliente, chave, [], permissao="sem")
     assert srv.estado_de(TECNICO)["desde"] == AGORA                        # "sem permissão desde" a 1ª vez
@@ -628,7 +630,7 @@ def test_permissao_sem_fica_no_estado(app, cliente, banco, ms, relogio):
     e = srv.estado_de(TECNICO)
     assert e["permissao"] == "ok" and e["desde"] == AGORA + timedelta(minutes=40) and e["ultimo"] is not None
     # quem nunca mandou nada
-    assert srv.estado_de(FORA_DO_PILOTO) == {"ultimo": None, "permissao": "ok", "desde": None}
+    assert srv.estado_de(FORA_DO_PILOTO) == {"ultimo": None, "permissao": "ok", "desde": None, "expediente": None}
 
 
 def test_o_ultimo_ponto_com_mais_de_7_dias_nao_e_usado(app, cliente, banco, ms):

@@ -32,8 +32,13 @@ def _ponto(lat, lon, minutos=2, dias=0, mov=False):
             "prec_m": 8.0, "vel_ms": 1.4 if mov else 0.0, "mov": mov}
 
 
-def _estado(ponto=None, permissao="ok", desde=None):
-    return {"ultimo": ponto, "permissao": permissao, "desde": desde}
+# o expediente aberto hoje (17/12/2026, a casca 1.3.0): iniciado às 07:00 de Brasília, sem fim
+ABERTO = {"expediente": {"inicio": int((AGORA - timedelta(hours=5)).timestamp() * 1000), "fim": None, "por": None},
+          "fuso": -180}
+
+
+def _estado(ponto=None, permissao="ok", desde=None, expediente=None):
+    return {"ultimo": ponto, "permissao": permissao, "desde": desde, "expediente": expediente}
 
 
 def test_a_situacao_de_cada_tecnico():
@@ -59,11 +64,14 @@ def test_a_situacao_de_cada_tecnico():
     s = SI.situacao(_estado(None, permissao="sem", desde=AGORA - timedelta(hours=2)), USINAS, AGORA)
     assert (s["chave"], s["tom"], s["no_mapa"], s["rota"]) == ("sem_permissao", "critico", False, False)
     assert s["rotulo"] == "Sem permissão no celular" and s["desde"] == AGORA - timedelta(hours=2)
-    # ponto de 8 dias: sem posição, e nem a hora nem a usina dele aparecem
-    s = SI.situacao(_estado(_ponto(*NA_USINA, dias=8)), USINAS, AGORA)
+    # ponto de 8 dias com o expediente aberto: sem posição, e nem a hora nem a usina dele aparecem
+    s = SI.situacao(_estado(_ponto(*NA_USINA, dias=8), expediente=ABERTO), USINAS, AGORA)
     assert (s["chave"], s["no_mapa"], s["rota"]) == ("sem_posicao", False, False)
     assert s["ultima"] is None and s["usina_perto"] is None and s["idade_min"] is None
     assert s["rotulo"] == "Sem posição hoje"
+    # a casca antiga sem ponto hoje (17/12/2026): fora do expediente
+    s = SI.situacao(_estado(_ponto(*NA_USINA, dias=8)), USINAS, AGORA)
+    assert (s["chave"], s["rotulo"], s["no_mapa"], s["rota"]) == ("fora_expediente", "Fora do expediente", False, False)
 
 
 def test_sem_sinal_a_partir_de_30_min():
@@ -95,15 +103,16 @@ def test_sem_permissao_nunca_tem_rota_e_o_ultimo_ponto_vai_ao_mapa():
 
 
 def test_o_ponto_de_ontem_e_sem_posicao_hoje():
-    """A coleta para às 22h e volta na 1ª abertura do App: o ponto de ontem não diz onde o técnico está hoje. A hora
-    dele (dentro dos 7 dias) aparece; a usina e o mapa, não."""
+    """O ponto de ontem não diz onde o técnico está hoje. Com o expediente aberto, a hora dele (dentro dos 7 dias)
+    aparece; a usina e o mapa, não. Desde 17/12/2026 (a versão 6 do termo) o ponto de outro dia não vai mais ao mapa
+    (o contorno de 10/11/2026), e a casca antiga sem ponto hoje está fora do expediente."""
     ontem = _ponto(*NA_USINA, minutos=14 * 60)                       # 22:00 de ontem em Brasília
-    s = SI.situacao(_estado(ontem), USINAS, AGORA)
+    s = SI.situacao(_estado(ontem, expediente=ABERTO), USINAS, AGORA)
     assert (s["chave"], s["rota"], s["usina_perto"]) == ("sem_posicao", False, None)
     assert s["ultima"] == AGORA - timedelta(hours=14)
-    # desde 10/11/2026 a última posição de outro dia (dentro dos 7) vai ao mapa, marcada `velho`, sem rota (o ponto de
-    # ontem não é de onde o técnico sai hoje): o trajeto de teste de 09/11 chegou ao banco e o mapa não mostrou nada
-    assert (s["no_mapa"], s["velho"], s["tom"]) == (True, True, "neutro")
+    assert (s["no_mapa"], s["velho"], s["tom"]) == (False, False, "neutro")
+    s = SI.situacao(_estado(ontem), USINAS, AGORA)
+    assert (s["chave"], s["no_mapa"], s["ultima"]) == ("fora_expediente", False, None)
 
 
 def test_sem_as_usinas_ninguem_esta_na_usina_e_o_parado_vai_ao_mapa_como_fora_de_usina():

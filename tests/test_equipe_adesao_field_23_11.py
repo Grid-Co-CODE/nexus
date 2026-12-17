@@ -107,9 +107,11 @@ def test_o_administrador_ve_a_barra_com_o_time_inteiro(cliente, quadro):
 
 
 def test_o_supervisor_e_o_responsavel_veem_e_os_outros_setores_nao(cliente, quadro):
-    for email in (EMAIL_SUP, EMAIL_RESP):
-        st, html = _html(_entrar(cliente, email), query_string=TECNICOS)
-        assert st == 200 and _barra(html) is not None, email
+    st, html = _html(_entrar(cliente, EMAIL_SUP), query_string=TECNICOS)
+    assert st == 200 and _barra(html) is not None
+    # o Responsável UFV não abre o Mapa de equipe desde 17/12/2026 (a versão 6 do termo): nem a barra
+    st, html = _html(_entrar(cliente, EMAIL_RESP), query_string=TECNICOS)
+    assert st == 403 and _barra(html) is None
     # o PCM vê o mapa, mas não a barra
     st, html = _html(_entrar(cliente, EMAIL[PCM]), query_string=TECNICOS)
     assert st == 200 and "eq-ad" not in html
@@ -119,7 +121,7 @@ def test_o_supervisor_e_o_responsavel_veem_e_os_outros_setores_nao(cliente, quad
 
 
 def test_a_barra_segue_o_filtro_do_mapa(cliente, quadro):
-    _entrar(cliente, EMAIL_SUP)
+    _entrar(cliente, EMAIL[ADMIN], admin=True)
     _, html = _html(cliente, query_string={"equipe": LESTE, **TECNICOS})
     b = _barra(html)
     # a Leste: a Pietra (só no livro do App) e o Paulo (nada)
@@ -127,3 +129,8 @@ def test_a_barra_segue_o_filtro_do_mapa(cliente, quadro):
     assert NOME[SEM_PERMISSAO] in b and NOME[SEM_POSICAO] in b and NOME[NA_USINA] not in b
     _, html = _html(cliente, query_string={"supervisor": SUP_CENTRO, **TECNICOS})
     assert "1 de 4 técnicos de campo" in _barra(html)
+    # o supervisor da Centro (17/12/2026, a versão 6 do termo): só o guarda-chuva dele, e a Leste não filtra
+    _entrar(cliente, EMAIL_SUP)
+    _, html = _html(cliente, query_string={"equipe": LESTE, **TECNICOS})
+    b = _barra(html)
+    assert "1 de 4 técnicos de campo" in b and NOME[SEM_PERMISSAO] not in b and NOME[SEM_POSICAO] not in b

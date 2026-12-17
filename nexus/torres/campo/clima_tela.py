@@ -28,7 +28,14 @@ def clima():
     cadastro, erro = _cadastro()
     v = visao.montar(current_app.config, cadastro=cadastro, erro_cadastro=erro, cliente=request.args.get("cliente", ""),
                      todas=request.args.get("todas") == "1")
-    return render_template("campo/clima.html", torre=TORRE, tela=TORRE.tela("clima"), v=v)
+    # o botão Ver no Mapa de equipe só para quem abre o mapa (17/12/2026, a versão 6 do termo: os setores sem nível
+    # não abrem nem o Usinas dele)
+    from . import equipe_tela
+    try:
+        ve_mapa = bool(equipe_tela._quem_ve()["nivel"])
+    except Exception:           # noqa: BLE001 — sem saber, o botão não aparece (a lista do clima vale)
+        ve_mapa = False
+    return render_template("campo/clima.html", torre=TORRE, tela=TORRE.tela("clima"), v=v, ve_mapa_equipe=ve_mapa)
 
 
 @bp.route("/clima/usina/<usina_id>")

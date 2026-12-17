@@ -55,3 +55,28 @@ Levi
   (sem ela, a localização fica no banco além dos 7 dias do aviso ao técnico).
 - Para conferir depois da primeira rodada de limpeza: listar as abas do banco e ver que nenhum
   `nexus_equipe_pontos_*` tem mais de 7 dias.
+
+---
+
+## A guarda de 6 meses (versão 6 do termo, 17/12/2026): NÃO MANDAR AINDA
+
+A versão 6 do termo do Nexus Field (o pedido #978 do Jurídico na Intranet) muda duas guardas: o resumo dos deslocamentos
+de **12 para 6 meses**, e o registro de quem abriu o mapa, a rota ou o percurso (`nexus_equipe_acessos`, até aqui sem
+prazo) passa a **6 meses**. A régua está no código (`nexus/campo/equipe/__init__.py`, `GUARDA_DESLOC_DIAS` e
+`GUARDA_ACESSOS_DIAS`, 183 dias), mas **a poda está desligada**: o Levi quer guardar uma cópia arquivada além dos 6 meses,
+e isso espera o jurídico dizer se pode, por quanto tempo e como vai no termo. Os dois livros nasceram em 08/11/2026: nada
+passa dos 6 meses antes de maio de 2027. **A poda liga quando o Levi mandar o texto abaixo à T.I.** (com o arquivamento,
+se o jurídico liberar, escrito no item 3).
+
+**Texto para a T.I. (quando liberado):**
+
+> **1. Os deslocamentos: de 12 para 6 meses.** Apaguem inteira a planilha `nexus_equipe_deslocamentos_AAAA_MM` cujo mês
+> tenha mais de 6 meses (no lugar dos 12 do pedido de 09/11).
+>
+> **2. O registro de acessos: 6 meses.** A planilha `nexus_equipe_acessos` (aba `fato_acesso_mapa`) é uma só: apaguem as
+> LINHAS cuja coluna `instante` (UTC) tenha mais de 6 meses, uma vez por mês. A planilha fica.
+>
+> **3. As cópias de segurança** seguem a mesma guarda (o item 3 do pedido de 09/11).
+
+A ciência do termo (`nexus_equipe_ciencias`, desde 17/12/2026) não entra na limpeza: é a prova de que o técnico tomou
+ciência, e o prazo dela é do jurídico.

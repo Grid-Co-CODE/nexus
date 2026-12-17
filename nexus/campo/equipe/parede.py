@@ -294,7 +294,7 @@ def visao_tecnicos(linhas: list, eventos: list, ocorrencia_de: dict, nome_de, ag
             texto = "sem a localização no celular" + (f" desde {l['desde']}" if l.get("desde") else "")
         else:
             texto = " · ".join(x for x in ((f"última posição {l['hora']}" if l.get("hora") else ""), l.get("perto")) if x)
-        if ch in ("sem_sinal", "sem_posicao"):
+        if ch in ("sem_sinal", "sem_posicao", "fora_expediente"):    # fora do expediente (17/12/2026): nem a hora
             # a marca do sinal perdido sai meia hora depois do último ponto: a hora que vale é a do último ponto, a mesma
             # do "última posição" do texto
             ev = None

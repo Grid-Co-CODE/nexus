@@ -2640,7 +2640,7 @@ percurso" abaixo), pedido do Levi pela sessão Nexus Field; sobe com o OK dele.
 
 | Peça | Onde | O que faz |
 |---|---|---|
-| Réguas e nomes | `campo/equipe/__init__.py` | a janela (6h a 22h), as guardas (7 dias, 365), o raio (1 km), o sem sinal (30 min), o teto de 200 pontos, os cabeçalhos dos livros. Um número ou nome muda aqui e só aqui |
+| Réguas e nomes | `campo/equipe/__init__.py` | a trava (6h a 22h), as guardas (7 dias os pontos; 183 dias os deslocamentos e os acessos), o raio (1 km), o sem sinal (30 min), o teto de 200 pontos, os cabeçalhos dos livros. Um número ou nome muda aqui e só aqui |
 | Conferir o login Microsoft | `campo/equipe/token_ms.py` | o ID token que a PÁGINA do App manda ao registrar o celular, pela assinatura (RS256, JWKS da Microsoft, diretório e público da Grid) |
 | Chaves dos aparelhos | `campo/equipe/aparelhos.py` | a chave própria de cada aparelho (só o hash vai ao banco), quem é coletado, o piloto |
 | Pontos | `campo/equipe/pontos.py` | valida o ponto, filtra a janela NA HORA DO TÉCNICO, cifra a coordenada (Cofre) e guarda o dia em disco cifrado |
@@ -2651,7 +2651,9 @@ percurso" abaixo), pedido do Levi pela sessão Nexus Field; sobe com o OK dele.
 | Chuva no ponto | `campo/equipe/chuva.py`, `radar_cores.csv` | o maior eco do radar a até 5 km da usina, pela tabela cor → dBZ da RainViewer, e a régua da chuva (painel da usina, 01/12/2026); puro |
 | Painel do vídeo wall | `campo/equipe/parede.py` | as ocorrências abertas da Ronda COS por grupo (a régua de Comando > Usinas), um cartão por usina, os números de cima e o rodapé; puro |
 | Eventos do dia | `campo/equipe/eventos.py` | a primeira posição, as saídas e chegadas, o sem sinal e o sem permissão de hoje, dos pontos, no formato que outra tela pode ler |
-| Registro da LGPD | `campo/equipe/acessos.py` | quem abriu o mapa, a rota ou o percurso de quem (o percurso com o período) |
+| Registro da LGPD | `campo/equipe/acessos.py` | quem abriu o mapa, a rota, o percurso (com o período) ou o resumo dos deslocamentos |
+| Expediente | `campo/equipe/expediente.py` | o expediente de cada aparelho (casca 1.3.0), o ponto fora dele, e quem está "Fora do expediente" (17/12/2026) |
+| Ciência do termo | `campo/equipe/ciencias.py` | a versão e o instante da ciência do termo, pelo jornal e o gravador ao `nexus_equipe_ciencias` (17/12/2026) |
 | Jornal das filas | `campo/equipe/jornal.py` | os eventos de chave e os acessos esperando o gravador, cifrados em disco (`equipe/fila_*.jsonl`): o reinício antes da rodada não perde nada |
 | Estado do processo | `campo/equipe/servico.py` | junta chaves, diário, piloto e cadastro por trás das rotas; nada daqui grava no banco |
 | Gravador em lote | `campo/equipe/gravador.py` | a cada 5 min leva ao banco o que está nas filas e no diário, e apara o jornal |
@@ -2685,7 +2687,7 @@ sem a sessão do Nexus) e só aceitam a chave do aparelho ou o login Microsoft c
   contrato segue compatível, e o lote nunca cai por ele (o torto não vale e não apaga o que se sabia). É o **Celular
   pronto** do Piloto da coleta (Levi, pela sessão Nexus Field: "tem como sabermos qual o técnico não aceitou tudo? no caso
   de aceitar tudo e tirar a restrição da bateria"; `campo/equipe/celulares.py`): **"Celular pronto"** com os cinco (o termo
-  na versão atual `TERMO_ATUAL` = "4", a localização precisa, o "Permitir o tempo todo", a bateria sem restrição e a
+  na versão atual `TERMO_ATUAL`, a localização precisa, o "Permitir o tempo todo", a bateria sem restrição e a
   notificação); senão **"Falta:"** e o que falta, nas palavras da casca; o lote sem o campo, **"Versão antiga do app"**;
   a chave emitida sem lote, **"Não aceitou o termo ou não abriu o app"**; sem chave, **"Nunca abriu o app"**. Mora no disco
   da pasta de dados (`equipe/celulares.json`, cifrado com a chave do cadastro, como o diário), **não no banco**: é a
@@ -2695,7 +2697,9 @@ sem a sessão do Nexus) e só aceitam a chave do aparelho ou o login Microsoft c
   pelo cabo, é o Android barrando o app depois de atualizar sem o Início automático do HyperOS. E o termo vale pela
   VERSÃO, número e não menor que o `TERMO_ATUAL` (a ordem da subida não importa). **O `TERMO_ATUAL` é "5" desde
   10/11/2026**, quando a 1.2.3 (versionCode 32) saiu: o celular ainda na 1.2.2 (termo "4") mostra "Falta: termo novo"
-  até atualizar e aceitar.
+  até atualizar e aceitar. **Desde 17/12/2026 os ajustes aceitam o `termoEm`** (a casca 1.3.0; ver "Quem vê o quê e o
+  expediente"), e o termo da 1.3.0 só vale com ele preenchido. **O `TERMO_ATUAL` passa a "6" só quando a sessão Nexus
+  Field avisar que a 1.3.0 está publicada.**
 - **Os códigos são o que a casca faz com eles.** Só o **401 apaga a chave** no celular. **Qualquer 5xx é como sem rede**: a
   fila e a chave ficam, e a casca tenta de novo. Por isso o banco fora ou o servidor sem configuração respondem **503, nunca
   401**, e nenhuma resposta é 500 (o que quebrar vira 503 e o log leva só o TIPO do erro). A casca confirmou o contrato
@@ -2709,10 +2713,12 @@ sem a sessão do Nexus) e só aceitam a chave do aparelho ou o login Microsoft c
 
 ### As regras e o caso que criou cada uma
 
-- **Janela das 6h às 22h, na hora do técnico (08/11).** O Levi: a coleta liga na primeira abertura do app no dia e vai até
-  as 22h; férias e folga, sem abrir o app, nada é coletado. Por isso o celular manda o `fuso` e o Nexus descarta o ponto
-  fora da janela na hora local (técnico em Mato Grosso tem a janela dele).
-- **7 dias os pontos, 1 ano os deslocamentos (08/11, LGPD, decisão do Levi).** O Nexus nunca usa nem mostra ponto com mais de
+- **O expediente, com as 22h só de trava (17/12/2026, a versão 6 do termo; até ali, da 1ª abertura até as 22h).** A
+  coleta vale do Iniciar expediente ao Encerrar expediente na casca 1.3.0; a janela das 6h às 22h na hora do técnico
+  (o `fuso` do lote; técnico em Mato Grosso tem a dele) segue como trava nas duas pontas. Ver "Quem vê o quê e o
+  expediente (17/12/2026)", abaixo.
+- **7 dias os pontos, 6 meses os deslocamentos e o registro de acessos (08/11, LGPD, decisão do Levi; os 6 meses desde a
+  versão 6 do termo, 17/12/2026: era 1 ano os deslocamentos e sem prazo os acessos).** O Nexus nunca usa nem mostra ponto com mais de
   7 dias, mesmo antes da limpeza. O diário em disco **se poda sozinho** (`Diario.podar`, ao carregar e na virada do dia de
   Brasília: fica hoje e os 6 dias de antes, e o ponto mais velho que sobra tem menos de 7 dias), com ou sem o gravador;
   até a revisão final de 08/11/2026 só o gravador limpava, e sem o `NEXUS_EQUIPE_GRAVA=1` a trilha ficaria para sempre.
@@ -2728,8 +2734,8 @@ sem a sessão do Nexus) e só aceitam a chave do aparelho ou o login Microsoft c
   mostra o buraco e não o esconde.
 - **Na usina = a até 1 km da coordenada (raio confirmado pelo Levi, 08/11)**, a usina mais perto se mais de uma couber.
   Está em `RAIO_USINA_KM`.
-- **"Hoje" é o dia de Brasília.** A coleta para às 22h e volta na primeira abertura; o ponto de ontem não diz onde o
-  técnico está agora e vira "sem posição hoje" (a hora dele ainda aparece).
+- **"Hoje" é o dia de Brasília.** O ponto de ontem não diz onde o técnico está agora: com o expediente aberto, "sem
+  posição hoje" (a hora dele ainda aparece); fora do expediente, "Fora do expediente", sem a hora.
 - **Deslocamento só dentro do mesmo dia de Brasília** (decisão da construção): sair de A às 17h e chegar em B às 7h do dia
   seguinte viraria uma viagem de 14 h que não existiu. Voltar à mesma usina não é deslocamento, e o id é um hash do
   trecho, então recalcular o mês não duplica linha.
@@ -2738,10 +2744,10 @@ sem a sessão do Nexus) e só aceitam a chave do aparelho ou o login Microsoft c
   dele ia em km inteiro. O Levi, pela sessão Nexus Field, depois de ver que o trajeto de teste de 09/11 chegou inteiro
   ao banco e o mapa não mostrou nada: "Isso precisa ser visual, se tem dados de localização tem
   que estar mostrando no nexus" e "mostra só o ponto de localização e caso a pessoa queira, consegue ver o percurso que
-  aquela pessoa fez em determinado período de dias e horas!". Agora (`situacao.situacao`): `no_mapa` = há um último ponto
-  dos 7 dias; o parado fora de usina no cinza (`--mudo`), o sem permissão no vermelho (o último ponto de hoje, de antes de
-  negar), o sem sinal no âmbar, qualquer que fosse a base; **o ponto de outro dia vai só com o contorno** (`velho`,
-  `.eq-p--velho`), com a hora no título. O painel sem técnico escolhido é um grupo por situação, só os que têm alguém. A
+  aquela pessoa fez em determinado período de dias e horas!". Agora (`situacao.situacao`): `no_mapa` = há um ponto de
+  HOJE no expediente; o parado fora de usina no cinza (`--mudo`), o sem permissão no vermelho (o último ponto de hoje, de antes de
+  negar), o sem sinal no âmbar, qualquer que fosse a base. **O ponto de outro dia não vai mais ao mapa (17/12/2026, a
+  versão 6 do termo; de 10/11 a 17/12 ia só com o contorno, `velho`)**: fica no Ver percurso; o `velho` segue falso. O painel sem técnico escolhido é um grupo por situação, só os que têm alguém. A
   distância volta a ter a casa decimal. O termo do Nexus Field passa à versão 2 (todos aceitam de novo), com o texto novo
   da sessão Nexus Field.
 - **O Abrir rota sai do último ponto de HOJE em qualquer situação (10/11/2026), menos do "sem permissão"**: quem negou a
@@ -2791,6 +2797,61 @@ sem a sessão do Nexus) e só aceitam a chave do aparelho ou o login Microsoft c
   ficha do e-mail, `pessoa_id` vazio e o código HMAC identifica.
 - **A pré-carga nunca abre o Mapa de equipe** (`pre_carga.SEM_PRE_CARGA`): ela abre as telas com uma sessão interna de
   administrador, e cada abertura grava uma linha na trilha da LGPD.
+
+### Quem vê o quê e o expediente (17/12/2026, a versão 6 do termo)
+
+**O pedido.** O jurídico reprovou o termo da versão 5 do Nexus Field e mandou a 6 (o pedido #978 do Jurídico, na
+Intranet). **O parecer não vem para este repositório, que é público: aqui só o comportamento.** O Levi passou a mudança
+pela sessão Nexus Field em 17/12/2026; nada sobe sem o OK dele no chat do Mapa de equipe. Desfaz o "liberado para todo
+mundo" de 27/11/2026.
+
+**Quem vê o quê** (`equipe_tela.NIVEL_DO_SETOR`, pelo id do setor; `_quem_ve` devolve o `nivel` e o `_equipe` recorta
+os técnicos em TODA rota que mostra técnico: o mapa, o vídeo wall, a rota, o percurso, o painel da usina e a coluna da
+Minha equipe; o menu é só o atalho):
+
+| Quem | Vê |
+|---|---|
+| COS (5) e Supervisor de Contrato (12, `SID.SUPERVISOR_CONTRATO`) | `tudo`: todos os técnicos, a posição de agora e o percurso dos 7 dias |
+| Supervisão Campo (6) | `equipe`: só os técnicos das equipes em que a pessoa é o Responsável O&M de uma usina (`_do_guarda_chuva`, a regra da Minha equipe); sem saber quem é, ninguém |
+| PCM (9) e Performance (2) | `resumo`: só o resumo dos deslocamentos entre usinas dos últimos 7 dias (`_tela_resumo`, `equipe_resumo.html`, "abriu_resumo" no registro), sem posição, sem percurso, sem rota; o painel da usina sem os técnicos mais perto |
+| Administrador | tudo, com o registro de cada acesso |
+| Responsável UFV, os outros setores e o cliente | nada, nem o Usinas (o botão "Ver no Mapa de equipe" do Clima some para eles) |
+
+A tela deixou de ser `de_todos`: os donos são os cinco setores com nível. O Usinas (sem técnico) vale para os três
+níveis. **Decisão que espera o Levi:** se os setores sem nível voltam a ver o Usinas.
+
+**O expediente** (`campo/equipe/expediente.py`). A coleta vale do Iniciar ao Encerrar expediente; as 22h na hora do
+técnico são só a trava. Sem encerramento por inatividade, sem intervalo, sem justificativa. O contrato da casca 1.3.0 no
+`POST /t/campo/equipe/posicoes` (combinado com a sessão Nexus Field), em TODO lote, também no aviso sem permissão e no
+de encerramento (`pontos: []`, sempre com o `fuso`):
+
+    "expediente": {"inicio": <ms UTC>, "fim": <ms UTC ou null>, "por": "tecnico" | "trava" | "sair" | null}
+    "ajustes": {..., "termoEm": <ms UTC da ciência ou null>}
+
+- O corpo antigo segue valendo (a 1.2.x não manda os campos). **O campo torto nunca vira 400** (o 400 apaga o lote na
+  casca): vale como se não tivesse vindo. O `termoEm` torto vale como null e não derruba os outros ajustes.
+- O lote fora de ordem: por pessoa e aparelho vale o `inicio` maior; no mesmo `inicio`, o que tem `fim` vence o aberto.
+- O ponto fora de [inicio, fim] cai, sem folga.
+- O estado mora no disco (`equipe/expedientes.json`, cifrado, como o `celulares.json`), não no banco.
+- **"Fora do expediente"** (`situacao`, a chave `fora_expediente`, cinza): o último expediente tem `fim`, ou é de outro
+  dia, ou passou das 22h (ou é antes das 6h) na hora do técnico; na casca antiga, sem ponto hoje. Sem ponto no mapa, sem
+  hora, sem usina perto, sem rota; o Ver percurso segue. O sem permissão com o expediente aberto continua "sem permissão".
+- **A ordem da subida: o Nexus antes da casca 1.3.0.** O `celulares.ler` de antes recusava a chave desconhecida, e o
+  `termoEm` zeraria o Celular pronto de todo mundo.
+
+**A ciência do termo** (`campo/equipe/ciencias.py`, livro `nexus_equipe_ciencias · fato_ciencia_termo`, só cresce): uma
+linha quando a versão ou o instante da ciência muda, por pessoa e aparelho (o id é o hash dos quatro; o mesmo par em
+todo lote não vira linha). Vai pelo jornal cifrado em disco e o gravador a cada 5 min.
+
+**As guardas de 6 meses** (`GUARDA_DESLOC_DIAS` e `GUARDA_ACESSOS_DIAS` = 183): a régua está no código, mas **a poda
+está desligada de propósito**: quem apaga do banco é a T.I., e a carta (`docs/mapa-equipe-pedido-ti.md`, seção "A guarda
+de 6 meses") **não foi mandada**: o Levi quer guardar uma cópia arquivada além dos 6 meses, e isso espera o jurídico.
+**Liga quando o Levi mandar a carta à T.I.** Nada passa dos 6 meses antes de maio de 2027.
+
+**Fica para depois (espera o jurídico):** o Abrir rota (o link do Google Maps em `situacao.url_da_rota`); nada mudou nele.
+
+**Prova:** `tests/test_equipe_lgpd_v6_17_12.py` (o contrato, o expediente, a ciência, a situação),
+`test_quem_ve_o_que_pela_versao_6_do_termo` e `test_a_supervisao_campo_ve_so_o_guarda_chuva_dela` (`test_equipe_tela.py`).
 
 ### O mapa de verdade (11/11/2026)
 
@@ -3397,7 +3458,7 @@ O Levi viu a tela na bancada: "Gostei bastante! ... inclua também essas melhori
   dele abre aqui com `?ver=usinas&clima=1`). `?ver=tecnicos` (o padrão; qualquer outro valor também)
   é a tela de sempre. **Nada de técnico no Usinas**: o serviço das posições nem sobe, o filtro de supervisor e equipe e
   o piloto somem, e a abertura **não grava "abriu_mapa"** na trilha da LGPD: não há dado pessoal ali. Sem o clima pedido
-  a página nem vai às fontes do clima. Quem vê é o mesmo `_quem_ve` do mapa (todo setor da Grid e os administradores), conferido
+  a página nem vai às fontes do clima. Quem vê é o mesmo `_quem_ve` do mapa (os três níveis e os administradores, desde 17/12/2026), conferido
   antes do botão. A usina é um **losango** nos três desenhos e o técnico é o círculo: com o clima os dois usam as cores
   do semáforo, e a forma é que os separa.
 - **O Incluir clima** (Levi, 11/11/2026: 'poderia ter um botão "incluir clima" se apertar vai recolher a barra lateral
