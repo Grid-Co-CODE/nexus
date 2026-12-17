@@ -92,6 +92,7 @@
 .sat-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0;margin:12px 0 18px;border-top:1px solid var(--linha);border-bottom:1px solid var(--linha)}
 /* os cinco números da consulta: 5 numa fileira quando cabem; menos que isso, 3+2 (o auto-fit dava 4+1 a 768 px, com o
    SARAH-3 x ETM GHI sozinho embaixo; rodada 2 do QA, 10/12/2026) e 2+2+1 no celular */
+#sat-c-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:1100px){#sat-c-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:480px){#sat-c-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .sat-kpi{display:flex;flex-direction:column;gap:2px;padding:12px 14px}
@@ -103,6 +104,11 @@
 .sat-graf-tit{font-size:14px;margin:0 0 6px}
 .sat-legenda{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 6px;padding:0;list-style:none;font-size:12.5px;color:var(--tinta-2)}
 .sat-legenda li{display:inline-flex;align-items:center;gap:6px}
+/* a legenda que liga e desliga a linha (17/12/2026); a desligada fica apagada */
+.sat-leg-b{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border:1px solid var(--linha);border-radius:999px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.sat-leg-b:hover{border-color:var(--linha-forte)}
+.sat-leg-b:focus-visible{outline:2px solid var(--info-a42);outline-offset:1px}
+.sat-leg-b[aria-pressed="false"]{opacity:.5}
 .sat-graf-area{width:100%;min-height:60px}
 .sat-graf-area svg{display:block}
 .sat-s{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
@@ -110,11 +116,16 @@
 .sat-s-etm-ipoa{stroke:var(--serie-poa)}
 .sat-s-sarah{stroke:var(--serie-satelite);stroke-dasharray:9 5}
 .sat-s-inpe{stroke:var(--serie-inpe);stroke-dasharray:3 4}
+/* GOES-19 e LSA SAF (17/12/2026): tracejados, como os outros satélites */
+.sat-s-goes{stroke:var(--serie-goes);stroke-dasharray:12 4 2 4}
+.sat-s-lsa{stroke:var(--serie-lsa);stroke-dasharray:6 3}
 circle.sat-ponto{stroke:var(--superficie);stroke-width:2;stroke-dasharray:none}
 circle.sat-s-etm{fill:var(--serie-ghi)}
 circle.sat-s-etm-ipoa{fill:var(--serie-poa)}
 circle.sat-s-sarah{fill:var(--serie-satelite)}
 circle.sat-s-inpe{fill:var(--serie-inpe)}
+circle.sat-s-goes{fill:var(--serie-goes)}
+circle.sat-s-lsa{fill:var(--serie-lsa)}
 /* o fio do nome no fim da linha até ela, quando o nome teve de sair da altura (10/12/2026) */
 path.sat-rot-fio{fill:none;stroke-width:1;stroke-dasharray:none;opacity:.8}
 .sat-grade{stroke:var(--linha);stroke-width:1}

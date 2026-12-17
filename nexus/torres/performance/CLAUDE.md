@@ -273,8 +273,12 @@ leitura); a conta em `nexus/performance/satelite_consulta.py`, a rota `consulta.
   satélites do Open-Meteo só três cobrem o Brasil (`MODELOS_OM` em `satelite_consulta.py`: `eumetsat_sarah3`,
   `noaa_goes19`, `eumetsat_lsa_saf_msg`; identificadores conferidos na API em 17/12, a documentação deles não lista). A
   consulta busca os dois novos pelo mesmo `open_meteo` do SARAH-3 (mesma conta do dia, coordenada com 2 casas) e devolve
-  `goes` e `lsa` em cada linha e em `fontes`. **A tabela da tela, o resumo e a régua do preenchimento NÃO mudaram**: os
-  dois entram na tela (e na lista do Simular PR da plataforma) quando ele decidir pelo veredito. Nos testes só buscam com
+  `goes` e `lsa` em cada linha, em `fontes` e no `resumo`. **Na tela desde 17/12/2026** (Levi: "quero também conseguir ver
+  pelo satélite GOES e o satélite LSA [...] tem que ter como opção também para visualizar"): um número para cada, duas
+  colunas na tabela Dia a dia (depois do INPE) e duas linhas no gráfico, que começam desligadas (seis linhas embolam) e
+  entram pelo clique na legenda. A legenda virou botões que ligam e desligam qualquer série (vale até recarregar). Cores
+  nos tokens `--serie-goes` (verde-água) e `--serie-lsa` (cinza claro), nos dois temas do `nexus.css`. A régua do
+  preenchimento segue SARAH-3 e INPE. Nos testes só buscam com
   `NEXUS_SATELITE_EXTRAS_TESTE`.
 - **O POA medido também se lê em "IPOA (kWh/m²) ETM" (17/12/2026).** As abas do BD_Performance guardam o medido nessa
   coluna (e o "IPOA (kWh/m²) DEF", que pode ser satélite, ao lado); a consulta lia só "IPOA (kWh/m²)" e as 10 usinas da

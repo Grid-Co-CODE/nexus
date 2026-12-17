@@ -24,9 +24,10 @@
           direto.</p>
         <p><b>Ver o satélite de uma usina.</b> Qualquer usina em operação com latitude e longitude no cadastro, de
           {{ inicio_consulta[8:10] }}/{{ inicio_consulta[5:7] }}/{{ inicio_consulta[:4] }} até ontem: escolha a usina e o
-          período e clique em Pesquisar. O servidor busca na hora o SARAH-3, o INPE e a ETM no banco. A última pesquisa
-          fica guardada nesta aba do navegador: trocar de aba e voltar mostra ela de novo, com a hora em que foi feita. SARAH-3 e INPE são
-          irradiação no plano horizontal (GHI): compare com o GHI da ETM; o IPOA é no plano dos módulos e sai maior.</p>
+          período e clique em Pesquisar. O servidor busca na hora o SARAH-3, o INPE, o GOES-19, o LSA SAF e a ETM no banco. A última pesquisa
+          fica guardada nesta aba do navegador: trocar de aba e voltar mostra ela de novo, com a hora em que foi feita. Os satélites são
+          irradiação no plano horizontal (GHI): compare com o GHI da ETM; o IPOA é no plano dos módulos e sai maior. GOES-19 e
+          LSA SAF (Open-Meteo, como o SARAH-3) entram no gráfico pela legenda; a escolha do satélite para o BD segue SARAH-3 e INPE.</p>
         <p><b>Como o satélite é escolhido.</b> {{ regra }}</p>
         <p><b>Os modos.</b> Os limiares de 60% e 100% são fixos. Tirar uma usina para o satélite a partir de amanhã; o
           que já foi gravado no BD fica. Modo <b>{{ modos.colunas }}</b>: a aba ganha as colunas "Satélite GHI SARAH-3" e
@@ -82,6 +83,7 @@
              quanto na tabela"); o GHI da ETM fica ao lado dos satélites, que são GHI também #}
           <thead><tr><th scope="col">Dia</th><th scope="col" class="sat-n-col">ETM IPOA</th><th scope="col" class="sat-n-col">ETM GHI</th>
             <th scope="col" class="sat-n-col">SARAH-3</th><th scope="col" class="sat-n-col">INPE</th>
+            <th scope="col" class="sat-n-col">GOES-19</th><th scope="col" class="sat-n-col">LSA SAF</th>
             <th scope="col" class="sat-n-col">SARAH-3 <span class="sat-un">x</span> ETM GHI</th></tr></thead>
           <tbody id="sat-c-linhas"></tbody>
         </table></div>
@@ -170,8 +172,16 @@
     {k: 'etm_ipoa', nome: 'ETM IPOA', cls: 'sat-s-etm-ipoa'},
     {k: 'etm_ghi', nome: 'ETM GHI', cls: 'sat-s-etm'},
     {k: 'sarah', nome: 'SARAH-3', cls: 'sat-s-sarah'},
-    {k: 'inpe', nome: 'INPE', cls: 'sat-s-inpe'}
+    {k: 'inpe', nome: 'INPE', cls: 'sat-s-inpe'},
+    // GOES-19 e LSA SAF (17/12/2026, Levi: "quero também conseguir ver pelo satélite GOES e o satélite LSA [...] tem que ter
+    // como opção também para visualizar"): nos números e na tabela sempre; no gráfico começam desligados (seis linhas
+    // embolam) e entram pelo clique na legenda, como qualquer outra série
+    {k: 'goes', nome: 'GOES-19', cls: 'sat-s-goes', off: true},
+    {k: 'lsa', nome: 'LSA SAF', cls: 'sat-s-lsa', off: true}
   ];
+  // as séries desligadas no gráfico (a legenda liga e desliga; vale até recarregar a página)
+  var OFF = {};
+  SERIES.forEach(function (s) { if (s.off) OFF[s.k] = 1; });
   var pedido = null, relogio = null;
   var ROTULOS = {};
   try { ROTULOS = JSON.parse(document.getElementById('sat-c-usinas-id').textContent || '{}'); } catch (e) { ROTULOS = {}; }
@@ -193,7 +203,7 @@
     carga.setAttribute('data-ligada', liga ? 'sim' : 'nao');
     btP.disabled = liga;
     if (!liga) return;
-    var t0 = Date.now(), base = 'Buscando no SARAH-3, no INPE e no BD…';
+    var t0 = Date.now(), base = 'Buscando no SARAH-3, no INPE, no GOES-19, no LSA SAF e no BD…';
     cargaTxt.textContent = base;
     relogio = setInterval(function () {
       var s = Math.round((Date.now() - t0) / 1000);
@@ -236,6 +246,7 @@
     var semSaida = ' O servidor do Nexus precisa de saída liberada para esta fonte (pedido à T.I.).';
     if (!F.sarah.ok) aviso('SARAH-3 fora: ' + F.sarah.erro + '.' + (/sem resposta/.test(F.sarah.erro) ? semSaida : ''));
     if (!F.inpe.ok) aviso('INPE fora: ' + F.inpe.erro + '.' + (/sem resposta/.test(F.inpe.erro) ? semSaida : ''));
+    [['goes', 'GOES-19'], ['lsa', 'LSA SAF']].forEach(function (o) { if (F[o[0]] && !F[o[0]].ok) aviso(o[1] + ' fora: ' + F[o[0]].erro + '.'); });
     if (!F.etm.ok) aviso('Não li a ETM no banco agora (' + F.etm.erro + '): mostrando só o satélite.');
     else if (!F.etm.abas.length) aviso('Esta usina não tem aba do BD ligada no de-para (Base › Ligações): sem ETM para comparar.');
     else if (!R.etm_ghi.dias && !R.etm_ipoa.dias) aviso('A ETM (' + F.etm.abas.join(', ') + ') não tem medição neste período.');
@@ -254,6 +265,8 @@
     }
     kpi('ETM IPOA', R.etm_ipoa); kpi('ETM GHI', R.etm_ghi);
     kpi('SARAH-3', R.sarah); kpi('INPE', R.inpe);
+    if (R.goes) kpi('GOES-19', R.goes);
+    if (R.lsa) kpi('LSA SAF', R.lsa);
     var d = el('div', 'sat-kpi');
     d.appendChild(el('span', 'sat-kpi-rot', 'SARAH-3 x ETM GHI'));
     d.appendChild(el('b', 'sat-kpi-v', pct(R.sarah_x_etm)));
@@ -276,6 +289,8 @@
       tr.appendChild(el('td', 'sat-n-col', num(x.etm_ghi, 2)));
       tr.appendChild(el('td', 'sat-n-col', num(x.sarah, 2)));
       var ti = el('td', 'sat-n-col', num(x.inpe, 2)); if (x.inpe == null && x.inpe_motivo) ti.title = x.inpe_motivo; tr.appendChild(ti);
+      tr.appendChild(el('td', 'sat-n-col', num(x.goes, 2)));
+      tr.appendChild(el('td', 'sat-n-col', num(x.lsa, 2)));
       tr.appendChild(el('td', 'sat-n-col', pct(x.dif_sarah_ghi)));
       tb.appendChild(tr);
     });
@@ -297,11 +312,19 @@
     L = dados;
     var area = document.getElementById('sat-c-graf'), leg = document.getElementById('sat-c-legenda');
     area.innerHTML = ''; leg.innerHTML = '';
-    var tem = SERIES.filter(function (s) { return L.some(function (x) { return x[s.k] != null; }); });
-    tem.forEach(function (s) {
-      var li = el('li'); li.appendChild(amostra(s.cls, 22)); li.appendChild(document.createTextNode(s.nome)); leg.appendChild(li);
+    var comDado = SERIES.filter(function (s) { return L.some(function (x) { return x[s.k] != null; }); });
+    // a legenda liga e desliga a linha (17/12/2026): um botão por série com dado, aria-pressed
+    comDado.forEach(function (s) {
+      var li = el('li'), b = el('button', 'sat-leg-b');
+      b.type = 'button'; b.setAttribute('aria-pressed', OFF[s.k] ? 'false' : 'true');
+      b.title = OFF[s.k] ? 'Mostrar ' + s.nome + ' no gráfico' : 'Esconder ' + s.nome + ' do gráfico';
+      b.appendChild(amostra(s.cls, 22)); b.appendChild(document.createTextNode(s.nome));
+      b.addEventListener('click', function () { if (OFF[s.k]) delete OFF[s.k]; else OFF[s.k] = 1; desenhar(); });
+      li.appendChild(b); leg.appendChild(li);
     });
-    if (!tem.length) { area.appendChild(el('p', 'mudo', 'Nenhuma fonte tem dado neste período.')); return; }
+    var tem = comDado.filter(function (s) { return !OFF[s.k]; });
+    if (!comDado.length) { area.appendChild(el('p', 'mudo', 'Nenhuma fonte tem dado neste período.')); return; }
+    if (!tem.length) { area.appendChild(el('p', 'mudo', 'Todas as linhas estão desligadas: clique numa fonte da legenda.')); return; }
     var W = Math.max(320, area.clientWidth), H = 260, m = {e: 40, d: 70, t: 12, b: 28};
     var max = 0;
     L.forEach(function (x) { tem.forEach(function (s) { if (x[s.k] != null && x[s.k] > max) max = x[s.k]; }); });

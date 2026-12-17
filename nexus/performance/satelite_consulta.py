@@ -370,10 +370,15 @@ def montar(dias_sarah: dict, dias_inpe: dict, medida: dict, preenchido_desde: st
 def resumo(linhas: list[dict]) -> dict:
     """Quantos dias cada fonte tem, o total do período e, nos dias com os dois, o SARAH-3 contra o GHI da ETM."""
     def soma(k):
-        v = [x[k] for x in linhas if x[k] is not None]
+        v = [x.get(k) for x in linhas if x.get(k) is not None]
         return {"dias": len(v), "total": round(sum(v), 1) if v else None}
     par = [(x["sarah"], x["etm_ghi"]) for x in linhas if x["sarah"] and x["etm_ghi"]]
-    return {"sarah": soma("sarah"), "inpe": soma("inpe"), "etm_ghi": soma("etm_ghi"), "etm_ipoa": soma("etm_ipoa"),
+    out = {"sarah": soma("sarah"), "inpe": soma("inpe"), "etm_ghi": soma("etm_ghi"), "etm_ipoa": soma("etm_ipoa"),
             "dias": len(linhas), "preenchidos": sum(1 for x in linhas if x["preenchido_por_satelite"]),
             "sarah_x_etm": round(sum(a for a, _ in par) / sum(b for _, b in par) - 1, 4) if par else None,
             "dias_sarah_x_etm": len(par)}
+    # GOES-19 e LSA SAF (17/12/2026), só quando a consulta os trouxe (as linhas têm a chave)
+    for k in ("goes", "lsa"):
+        if linhas and k in linhas[0]:
+            out[k] = soma(k)
+    return out

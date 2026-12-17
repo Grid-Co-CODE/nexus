@@ -64,7 +64,7 @@ def test_a_consulta_vem_primeiro_e_a_lista_embaixo_recolhida(pagina):
 def test_a_consulta_busca_no_pesquisar_com_a_barra(pagina):
     form = pagina.split('id="sat-cons-form"')[1].split("</form>")[0]
     assert 'type="submit"' in form and "Pesquisar" in form and 'id="sat-c-pesquisar"' in form
-    assert 'id="sat-c-carga"' in pagina and "Buscando no SARAH-3, no INPE e no BD" in pagina
+    assert 'id="sat-c-carga"' in pagina and "Buscando no SARAH-3, no INPE, no GOES-19, no LSA SAF e no BD" in pagina
     # mexer na usina ou no período não busca sozinho: só o envio do formulário
     js = pagina.split("var URL_CONS")[1].split("})();")[0]
     assert "addEventListener('submit'" in js and "addEventListener('input', talvez)" not in js and "talvez" not in js

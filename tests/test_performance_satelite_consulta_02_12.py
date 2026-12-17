@@ -320,6 +320,22 @@ def test_a_consulta_junta_as_fontes_e_cada_uma_que_falha_diz_por_si(app, logado,
     _sem_coordenada(r.get_data(as_text=True))
 
 
+def test_a_tela_mostra_o_goes19_e_o_lsa_saf_e_a_legenda_liga_e_desliga(app, logado, cadastro):
+    # Levi, 17/12/2026: "quero também conseguir ver pelo satélite GOES e o satélite LSA [...] tem que ter como opção também
+    # para visualizar"
+    html = logado.get(URL).get_data(as_text=True)
+    assert '<th scope="col" class="sat-n-col">GOES-19</th><th scope="col" class="sat-n-col">LSA SAF</th>' in html
+    assert "{k: 'goes', nome: 'GOES-19', cls: 'sat-s-goes', off: true}" in html and "{k: 'lsa', nome: 'LSA SAF', cls: 'sat-s-lsa', off: true}" in html
+    assert "kpi('GOES-19', R.goes)" in html and "num(x.goes, 2)" in html and "b.setAttribute('aria-pressed'" in html
+    import os
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    css = open(os.path.join(raiz, "nexus", "static", "etm_satelite.css"), encoding="utf-8").read()
+    nx = open(os.path.join(raiz, "nexus", "static", "nexus.css"), encoding="utf-8").read()
+    assert ".sat-s-goes{stroke:var(--serie-goes)" in css and ".sat-leg-b[aria-pressed=\"false\"]" in css
+    assert nx.count("--serie-goes:") == 2 and nx.count("--serie-lsa:") == 2          # os dois temas
+    _sem_coordenada(html)
+
+
 def test_a_consulta_leva_o_goes19_e_o_lsa_saf_e_o_que_falha_diz_por_si(app, logado, cadastro, monkeypatch):
     pedidos = []
 
@@ -344,6 +360,7 @@ def test_a_consulta_leva_o_goes19_e_o_lsa_saf_e_o_que_falha_diz_por_si(app, loga
     assert [x["goes"] for x in j["linhas"]] == [6.4, None] and [x["lsa"] for x in j["linhas"]] == [None, None]
     assert j["fontes"]["goes"] == {"ok": True, "erro": "", "ultimo": "2026-11-01T23:00"}
     assert j["fontes"]["lsa"]["ok"] is False and "HTTP 429" in j["fontes"]["lsa"]["erro"]
+    assert j["resumo"]["goes"] == {"dias": 1, "total": 6.4} and j["resumo"]["lsa"] == {"dias": 0, "total": None}
     # o que a tela e o Simular PR da plataforma já liam segue igual
     assert j["linhas"][0]["sarah"] == 6.0 and set(j["linhas"][0]) >= {"dia", "sarah", "inpe", "etm_ghi", "etm_ipoa", "dif_sarah_ghi"}
     _sem_coordenada(r.get_data(as_text=True))
