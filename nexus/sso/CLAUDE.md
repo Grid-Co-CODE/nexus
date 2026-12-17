@@ -250,12 +250,11 @@ Contagens da exportação de 12/11/2026: sessões 1, visualizações 52, presen�
 
 ## O que falta
 
-- **O vídeo da integração** no Nexus: o arquivo da sessão ativa (`integracao-zeladoria.mp4`) nunca chegou ao servidor, e
-  desde 12/11/2026 nenhuma presença nova foi registrada (a integração não passa do vídeo; a conta da empresa só libera a
-  APR com a integração aprovada). Até 15/12/2026 o `/video/...` respondia 500 nesse caso; agora diz 404 com a frase. A
-  gravação original da integração (01/09/2026, 31 min, 210 MB: acima do teto de 200 MB) foi comprimida para 720p, 31 MB,
-  com o mesmo conteúdo; o administrador envia em `/t/sso/admin`, tabela do vídeo, botão Enviar. Depois, conferir o
-  `/video/...` com 206 e a 1ª presença nova.
+- **A 1ª presença nova da integração:** de 12/11 a 15/12/2026 o arquivo do vídeo da sessão ativa
+  (`integracao-zeladoria.mp4`) não estava no servidor, e a integração não passava do vídeo (o `/video/...` dava 500; hoje,
+  sem o arquivo, 404 com a frase). Em 15/12/2026 o administrador enviou em `/t/sso/admin` a gravação original (01/09/2026,
+  31 min, 210 MB, acima do teto de 200 MB) comprimida para 720p, 31 MB, e o `/video/...` respondeu 206. Falta ver a 1ª
+  presença nova no livro.
 - **Os gestores entrarem no Nexus:** o login é o do Fracttal (ou a conta Microsoft, quando a T.I. ligar); quem não tem
   conta lá não chega à Gestão.
 - **Os arquivos antigos:** resgatar se o Storage do Supabase voltar, pelo inventário.

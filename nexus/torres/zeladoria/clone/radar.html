@@ -912,6 +912,11 @@ body { font-family: var(--font-sans); }
 .zel-falta li{display:inline-flex;align-items:center;gap:calc(7px*var(--k));font-size:calc(12.5px*var(--k));line-height:1.5;letter-spacing:.01em;color:var(--tinta-2);cursor:help}
 .zel-falta li::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--alerta)}
 .zel-falta--critico::before{background:var(--critico) !important}
+.zel-falta--ok::before{background:var(--ok) !important}
+.zel-falta--info::before{background:var(--info) !important}
+.zel-app-codigo{font:700 calc(13px*var(--k))/1.4 var(--font-sans);color:var(--accent-strong);text-decoration:none;white-space:nowrap}
+.zel-app-codigo:hover,.zel-app-codigo:focus-visible{text-decoration:underline}
+.zel-app-acao{display:flex;justify-content:flex-end;margin-top:calc(10px*var(--k))}
 .zel-falta--mais{color:var(--mudo) !important}
 .zel-falta--mais::before{display:none}
 .zel-aviso-critico{font-size:calc(12px*var(--k));color:var(--critico)}
@@ -3757,7 +3762,7 @@ function andamentoPrevisto(a, key){
   var o = a.cotacao, p = etapaPrevisto(o, key); if (p) return p;
   var ag = o.etapas && o.etapas.agendamento;
   if (key === 'execucaoInicio') return (ag && ag.feito && ag.dataInicio) || (a.rota && a.rota.dataInicio) || (a.planejado && a.planejado.inicio) || o.dataPrevista || null;
-  if (key === 'execucaoFim') return (ag && ag.feito && ag.dataFim) || (a.rota && a.rota.dataFim) || (a.planejado && (a.planejado.fim || a.planejado.inicio)) || null;
+  if (key === 'execucaoFim') return (ag && ag.feito && ag.dataFim) || (a.rota && a.rota.dataFim) || (a.planejado && (a.planejado.fim || a.planejado.inicio)) || (a.servicoApp && a.servicoApp.fim) || null;
   return null;
 }
 function andamentoFaltas(a){
@@ -3873,6 +3878,44 @@ function andamentoCartaoPlanejadoHtml(a){
     linha: osInputHtml(a.cotacao),
     mais: pode ? [itemMais('Editar', 'data-plan-editar', p.id, 'Mudar datas, serviço ou situação'), itemMais('Excluir', 'data-plan-excluir', p.id, 'Excluir este serviço planejado', true)] : []
   });
+}
+/* O serviço do App (S<n>: criado em Fornecedores › Serviços do App, o terceiro faz pelo link) em Em andamento (16/12/2026,
+   Levi: "pode colocar aí para em andamento. Tá liberado"). Vem do Nexus (`/api/servicos-app`, só leitura, `os_campo.py`):
+   o início é a 1ª APR do link, o fim o último RDO quando o terceiro finaliza; as etapas não se marcam aqui (vêm do link),
+   e o Revisar leva à página do Nexus. */
+var _servicosApp = null, _servicosAppCarregando = false;
+function carregarServicosApp(){
+  if (_servicosApp || _servicosAppCarregando || !window.ZELADORIA || !window.ZELADORIA.api) return;
+  _servicosAppCarregando = true;
+  fetch(window.ZELADORIA.api + '/servicos-app', { credentials: 'same-origin' }).then(function(r){ return r.json(); })
+    .then(function(corpo){ _servicosApp = (corpo && corpo.servicos) || []; render(); })
+    .catch(function(){ _servicosApp = []; render(); });
+}
+function servicosAppEmAndamento(){ carregarServicosApp(); return (_servicosApp || []).map(andamentoDoServicoApp); }
+function andamentoDoServicoApp(s){
+  var u = s.usina_id ? usinaById(s.usina_id) : null;
+  return { servicoApp: s, grupo: { usina: u ? u.usina : (s.usina || '—'), servico: s.servico },
+    cotacao: { id: 'app:' + s.codigo, dataPrevista: s.inicio, dataExecucaoInicio: s.primeira_apr || null,
+      dataExecucaoFim: s.status === 'finalizado' ? (s.ultimo_rdo || s.fim) : null, etapas: {} },
+    etapas: [], fases: [], faseAtualIdx: -1, concluido: false };
+}
+function andamentoCartaoAppHtml(a){
+  var s = a.servicoApp, d = s.dias || {}, estado = andamentoEstado(a, []), revisar = s.status === 'finalizado', dias = [];
+  if (d.completos) dias.push('<li class="zel-falta--ok" title="Dia com APR e RDO">' + zelPlural(d.completos, 'dia completo', 'dias completos') + '</li>');
+  if (d.justificados) dias.push('<li class="zel-falta--info" title="Dia sem trabalho, com o motivo">' + zelPlural(d.justificados, 'dia justificado', 'dias justificados') + '</li>');
+  if (d.vazios) dias.push('<li class="zel-falta--critico" title="Dia do período sem APR, sem RDO e sem justificativa">' + zelPlural(d.vazios, 'dia sem nada', 'dias sem nada') + '</li>');
+  var titulo = s.servico === 'OUTRO' ? (s.descricao || 'Outro') : s.servico;
+  var html = '<article class="zel-cartao" data-app-andamento="' + esc(s.codigo) + '">';
+  html += '<div class="zel-cartao-topo"><div><h4 class="zel-cartao-servico">' + esc(zelFrase(titulo)) + '</h4>' +
+    '<div class="zel-cartao-sub"><span class="zel-cartao-o-que">' + esc(s.empresa || 'Empresa a definir') + '</span>' +
+    '<span class="pill pill-neutral" title="Criado em Fornecedores › Serviços do App: a empresa faz a APR, o EPI e o RDO pelo link">Serviço do App</span>' +
+    (revisar ? '<span class="pill pill-warn" title="A empresa finalizou: a zeladoria revisa e aprova (o Aprovar cria a OS no Fracttal)">Aguardando revisão</span>' : '') +
+    '</div></div><div class="zel-cartao-lado"><a class="zel-app-codigo" href="' + esc(s.tela) + '" target="_top" title="Abrir em Fornecedores › Serviços do App: o link, o prazo e a remarcação">' + esc(s.codigo) + '</a></div></div>';
+  html += '<div class="zel-cartao-corpo"><div class="zel-cartao-situacao"><div class="zel-cartao-estado">' + andamentoAtrasoHtml(estado, []) +
+    '<span>' + esc(estado.texto) + '</span></div></div><div><div class="zel-rot">Pelo link</div><ul class="zel-falta">' +
+    (dias.length ? dias.join('') : '<li class="zel-falta--mais">Nada enviado ainda</li>') + '</ul></div></div>';
+  if (revisar) html += '<div class="zel-app-acao"><a class="btn btn-primary btn-sm" href="' + esc(s.revisar) + '" target="_top" title="Ver os dias, o texto final e o checklist da empresa, e aprovar, devolver ou cancelar">Revisar</a></div>';
+  return html + '</article>';
 }
 /* Os cartões em grade, o que está atrasado primeiro, e a mesma usina lado a lado */
 function andamentoGradeHtml(itens){
@@ -4623,6 +4666,7 @@ var KANBAN_SITUACOES = [
 function andamentoSituacao(a){ var o = a.cotacao || {}; return o.dataExecucaoFim ? 'fechar' : (o.dataExecucaoInicio ? 'execucao' : 'comecar'); }
 /* a chave do cartão da Lista: o tipo e o id que cada cartão leva no atributo dele */
 function andamentoChave(a){
+  if (a.servicoApp) return 'app:' + a.servicoApp.codigo;
   if (a.planejado) return 'plan:' + a.planejado.id;
   if (a.rota) return 'rota:' + a.rota.id;
   if (a.os) return 'os:' + a.os.id;
@@ -4630,6 +4674,7 @@ function andamentoChave(a){
 }
 /* [quem faz, de onde veio o serviço] */
 function andamentoQuem(a){
+  if (a.servicoApp) return [a.servicoApp.empresa || 'A definir', 'Serviço do App'];
   if (a.planejado) return [a.planejado.executor || 'A definir', 'Planejado'];
   if (a.rota) return [fornecedorDoObjetoEtapa(a.cotacao), 'Rota da Equipe'];
   if (a.os) return [fornecedorDaOS(a.os), 'Contrato anual'];
@@ -4681,8 +4726,9 @@ function renderAndamento(){
   var todosAndamento = andamentosAtivos().filter(function(a){ if (!a.cotacao) return false; var u = usinaPorNome(a.grupo.usina); return !paradaQueDuplicaCotacao(a.cotacao, u ? u.id : null, a.grupo.servico); });
   var rotaAbertas = rotaEquipeAtiva().filter(function(r){ return !rotaFinalizada(r); });
   var planAbertos = planejadosEmAndamento();
+  var appAbertos = servicosAppEmAndamento();
   if (ui.andamentoView === 'os') return andamentoBotoesVisaoHtml() + renderOSKanban();
-  if (todosAndamento.length === 0 && rotaAbertas.length === 0 && planAbertos.length === 0 && ui.andamentoView !== 'timeline') return '<div style="margin-bottom:10px;"><button class="btn btn-ghost btn-sm" data-andamento-view="timeline">Ver linha do tempo</button></div><div class="empty-note">Nada em andamento no momento. Assim que uma usina entrar em cotação, ela aparece aqui até o serviço todo ser concluído (aí passa a viver só no Histórico).</div>';
+  if (todosAndamento.length === 0 && rotaAbertas.length === 0 && planAbertos.length === 0 && appAbertos.length === 0 && ui.andamentoView !== 'timeline') return '<div style="margin-bottom:10px;"><button class="btn btn-ghost btn-sm" data-andamento-view="timeline">Ver linha do tempo</button></div><div class="empty-note">Nada em andamento no momento. Assim que uma usina entrar em cotação, ela aparece aqui até o serviço todo ser concluído (aí passa a viver só no Histórico).</div>';
   var termoAndamento = (ui.andamentoUsina || '').trim().toLowerCase();
   /* Filtros de Serviço/Fornecedor (pedido pontual, 2026-09, Lote E), somados à busca por usina
      que já existia — valem tanto pra Lista quanto pro Kanban (mesma lista `ativos` alimenta os
@@ -4691,6 +4737,7 @@ function renderAndamento(){
   todosAndamento.forEach(function(a){ if (a.cotacao) fornecedoresSet[fornecedorDoAndamento(a)] = true; });
   rotaAbertas.forEach(function(r){ var eq = equipeDaParada(r); fornecedoresSet[eq ? eq.nome : 'Rota da Equipe'] = true; });
   planAbertos.forEach(function(a){ fornecedoresSet[a.planejado.executor || 'A definir'] = true; });
+  appAbertos.forEach(function(a){ fornecedoresSet[a.servicoApp.empresa || 'A definir'] = true; });
   var fornecedoresList = Object.keys(fornecedoresSet).sort(function(a,b){ return a.localeCompare(b,'pt-BR'); });
   var ativos = todosAndamento.filter(function(a){
     if (termoAndamento && (a.grupo.usina||'').toLowerCase().indexOf(termoAndamento) === -1) return false;
@@ -4720,17 +4767,25 @@ function renderAndamento(){
     if (!msfTodos(ui.andamentoFornecedor) && !msfMatches(ui.andamentoFornecedor, p.executor || 'A definir')) return false;
     return true;
   });
-  if (ativos.length === 0 && rotaVisiveis.length === 0 && planVisiveis.length === 0) return html + '<div class="empty-note">Nenhum serviço em andamento encontrado com esse filtro.</div>';
+  var appVisiveis = appAbertos.filter(function(a){
+    var s = a.servicoApp;
+    if (termoAndamento && (a.grupo.usina + ' ' + (s.empresa || '')).toLowerCase().indexOf(termoAndamento) === -1) return false;
+    if (!msfTodos(ui.andamentoServico) && !msfMatches(ui.andamentoServico, a.grupo.servico)) return false;
+    if (!msfTodos(ui.andamentoFornecedor) && !msfMatches(ui.andamentoFornecedor, s.empresa || 'A definir')) return false;
+    return true;
+  });
+  if (ativos.length === 0 && rotaVisiveis.length === 0 && planVisiveis.length === 0 && appVisiveis.length === 0) return html + '<div class="empty-note">Nenhum serviço em andamento encontrado com esse filtro.</div>';
   var rotaItensPorId = {};
   rotaVisiveis.forEach(function(r){ rotaItensPorId[r.id] = servicosDaRota(r).map(function(sv){ return andamentoDaRotaServico(r, sv); }).filter(function(x){ return !x.concluido && (msfTodos(ui.andamentoServico) || msfMatches(ui.andamentoServico, x.grupo.servico)); }); });
   rotaVisiveis = rotaVisiveis.filter(function(r){ return rotaItensPorId[r.id].length; });
-  if (ui.andamentoView === 'kanban') return html + renderAndamentoKanban(ativos.concat([].concat.apply([], rotaVisiveis.map(function(r){ return rotaItensPorId[r.id]; }))).concat(planVisiveis));
+  if (ui.andamentoView === 'kanban') return html + renderAndamentoKanban(ativos.concat([].concat.apply([], rotaVisiveis.map(function(r){ return rotaItensPorId[r.id]; }))).concat(planVisiveis).concat(appVisiveis));
   /* um cartão por usina e serviço (10/12/2026, Levi: "os serviços lado a lado"), da cotação, do contrato anual, da Rota da
      Equipe e do Planejamento, na mesma grade */
   var cartoes = [];
   rotaVisiveis.forEach(function(r){ var u = usinaById(r.usinaId); rotaItensPorId[r.id].forEach(function(a){ cartoes.push({ a: a, usina: u ? u.usina : '', html: function(){ return andamentoCartaoRotaHtml(r, a); } }); }); });
   planVisiveis.forEach(function(a){ var p = a.planejado, u = p.usinaId ? usinaById(p.usinaId) : null; cartoes.push({ a: a, usina: u ? u.usina : (p.usinaNome || ''), html: function(){ return andamentoCartaoPlanejadoHtml(a); } }); });
   ativos.forEach(function(a){ cartoes.push({ a: a, usina: a.grupo.usina, html: function(){ return a.os ? andamentoCartaoOSHtml(a) : andamentoCartaoCotacaoHtml(a); } }); });
+  appVisiveis.forEach(function(a){ cartoes.push({ a: a, usina: a.grupo.usina, html: function(){ return andamentoCartaoAppHtml(a); } }); });
   return html + andamentoGradeHtml(cartoes);
 }
 
@@ -18487,7 +18542,7 @@ function bindEvents(){
   app.querySelectorAll('[data-kb-ir]').forEach(function(b){ b.addEventListener('click', function(){ ui.andamentoView = 'lista'; ui.andamentoAlvo = b.getAttribute('data-kb-ir'); render(); }); });
   if (ui.andamentoAlvo && (ui.andamentoView || 'lista') === 'lista') {
     var kbAlvo = ui.andamentoAlvo.split(':'); ui.andamentoAlvo = null;
-    var kbAtr = { cot: 'data-andamento-cot', os: 'data-andamento-os', rota: 'data-rota-andamento', plan: 'data-plan-andamento' }[kbAlvo[0]];
+    var kbAtr = { cot: 'data-andamento-cot', os: 'data-andamento-os', rota: 'data-rota-andamento', plan: 'data-plan-andamento', app: 'data-app-andamento' }[kbAlvo[0]];
     var kbEl = kbAtr ? Array.prototype.filter.call(app.querySelectorAll('[' + kbAtr + ']'), function(e){ return e.getAttribute(kbAtr) === kbAlvo.slice(1).join(':'); })[0] : null;
     if (kbEl) { kbEl.scrollIntoView({ block: 'center' }); kbEl.classList.add('zel-cartao--alvo'); setTimeout(function(){ kbEl.classList.remove('zel-cartao--alvo'); }, 2600); }
   }

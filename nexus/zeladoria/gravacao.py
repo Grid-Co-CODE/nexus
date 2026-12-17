@@ -670,9 +670,21 @@ def uma_volta_dos_clientes(g: Gravador) -> dict:
     return r
 
 
+def uma_volta_dos_fornecedores(g: Gravador) -> dict:
+    """O fornecedor das OS com o nome do cadastro de Fornecedores (`fornecedores_das_os`, 16/12/2026): sem isso, a OS
+    escrita com o nome curto não aparece no link da empresa."""
+    from . import fornecedores_das_os
+    r = fornecedores_das_os.sincronizar(g)
+    for de, para, n in r.get("trocas") or []:
+        log.info("zeladoria: o fornecedor das OS pelo cadastro: %r -> %r (%s OS)", de, para, n)
+    if r.get("sem_par"):
+        log.info("zeladoria: %s OS com fornecedor fora do cadastro de Fornecedores", sum(r["sem_par"].values()))
+    return r
+
+
 def _ligar_clientes(g: Gravador) -> None:
-    """A volta do cliente pelo Registro mestre, no servidor com a gravação ligada: a base da Zeladoria não volta a ter
-    nomenclatura própria de cliente."""
+    """A volta do cliente pelo Registro mestre e do fornecedor das OS pelo cadastro, no servidor com a gravação ligada:
+    a base da Zeladoria não volta a ter nomenclatura própria de cliente nem de fornecedor."""
     def laco():
         time.sleep(90)                                  # a subida termina antes
         while True:
@@ -680,6 +692,10 @@ def _ligar_clientes(g: Gravador) -> None:
                 uma_volta_dos_clientes(g)
             except Exception:  # noqa: BLE001 — a volta seguinte tenta de novo
                 log.exception("zeladoria: a volta do cliente pelo Registro mestre falhou")
+            try:
+                uma_volta_dos_fornecedores(g)
+            except Exception:  # noqa: BLE001 — a volta seguinte tenta de novo
+                log.exception("zeladoria: a volta do fornecedor das OS falhou")
             time.sleep(CLIENTES_A_CADA_S)
 
     threading.Thread(target=laco, daemon=True, name="nexus-zeladoria-clientes").start()

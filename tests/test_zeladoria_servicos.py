@@ -151,3 +151,27 @@ def test_aprovar_sem_sessao_do_fracttal_pede_o_login(zs, logado, monkeypatch):
     r = logado.post("/os/_nexus/servico/S1/aprovar", headers=MESMO, json={})
     assert r.status_code == 401 and "/os/login" in r.get_json()["login"]
     assert logado.post("/os/_nexus/servico/S1/aprovar", headers={"Origin": "https://x.test"}, json={}).status_code == 403
+
+
+# ── o serviço do App em Serviços › Em andamento (16/12/2026, Levi: "pode colocar aí para em andamento. Tá liberado") ──
+def test_em_andamento_le_o_servico_do_app(zs, logado):
+    """O clone pede os serviços em campo e os que esperam a revisão: a usina pelo id do Radar, a atividade no nome do
+    Radar (o filtro de Serviço da tela), o período combinado, a 1ª APR do link e os dias do mural."""
+    from tests.test_zeladoria_seguranca_os import _apr_linha, _inserir
+    S.criar(zs.g, O._radar(), NOVO, "z", hoje=date(2026, 12, 8))
+    _inserir(zs, "apr_submissoes", _apr_linha("2026-12-08", numero_os="S1", os_link="S1"))
+    corpo = logado.get("/t/zeladoria/api/servicos-app").get_json()
+    assert [s["codigo"] for s in corpo["servicos"]] == ["S1"]
+    s = corpo["servicos"][0]
+    assert (s["usina_id"], s["servico"], s["status"], s["inicio"], s["fim"]) == \
+        ("u1", "ROÇAGEM", "em_campo", "2026-12-08", "2026-12-12")
+    assert s["empresa"] and s["primeira_apr"] == "2026-12-08" and s["ultimo_rdo"] is None
+    assert set(s["dias"]) == {"completos", "justificados", "vazios"}
+    assert s["tela"].endswith("/t/zeladoria/os-campo?q=S1") and s["revisar"].endswith("/t/zeladoria/os-campo/servico/S1")
+
+
+def test_em_andamento_fica_o_que_espera_revisao_e_sai_o_cancelado(zs, logado):
+    _finalizado(zs)
+    assert [s["status"] for s in logado.get("/t/zeladoria/api/servicos-app").get_json()["servicos"]] == ["finalizado"]
+    S.cancelar(zs.g, "S1", "teste", "z")
+    assert logado.get("/t/zeladoria/api/servicos-app").get_json()["servicos"] == []

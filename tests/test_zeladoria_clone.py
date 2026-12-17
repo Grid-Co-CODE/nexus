@@ -895,3 +895,41 @@ def test_o_financeiro_no_desenho_em_linha(html):
     for nav in ("[data-fin-secao]", "[data-fin-mais]", "[data-fin-cen-abrir]", "[data-fin-hist]"):
         assert nav in so_leitura, nav
     assert "function zelZoomDe(" in html and "zelZoomDe(d)" in _funcao(html, "zelPosicionarMenu")
+
+
+# ── o serviço do App (S<n>) em Em andamento (16/12/2026) ──
+_APP = r"""
+state = { usinas: [{id: 'u1', usina: 'Usina Um'}], fornecedores: [] };
+function sv(codigo, extra){ return Object.assign({codigo: codigo, usina_id: 'u1', usina: 'Usina Um', servico: 'ROÇAGEM',
+  descricao: '', empresa: 'Empresa Um', status: 'em_campo', inicio: '2026-12-08', fim: '2026-12-12', primeira_apr: null,
+  ultimo_rdo: null, dias: {completos: 0, justificados: 0, vazios: 0}, tela: '/t/zeladoria/os-campo?q=' + codigo,
+  revisar: '/t/zeladoria/os-campo/servico/' + codigo}, extra || {}); }
+var lista = [sv('S1'), sv('S2', {primeira_apr: '2026-12-01', fim: '2026-12-05', dias: {completos: 3, justificados: 1, vazios: 2}}),
+  sv('S3', {status: 'finalizado', primeira_apr: '2026-12-01', ultimo_rdo: '2026-12-04', dias: {completos: 4, justificados: 0, vazios: 0}})
+].map(andamentoDoServicoApp);
+"""
+
+
+def test_o_servico_do_app_entra_em_andamento(html, tmp_path):
+    """Levi, 16/12/2026: "se serviços aparecer para em andamento, pode colocar aí para em andamento. Tá liberado". O
+    serviço do App (criado em Fornecedores › Serviços do App) ganha cartão na Lista e lugar no Kanban, com o estado pela
+    1ª APR e pelo último RDO do link; nada se marca à mão nele (vem do link), e o Revisar leva à página do Nexus."""
+    situacoes = re.search(r"\nvar KANBAN_SITUACOES = \[.*?\n\];", html, re.S).group(0)
+    saida = _rodar_no_node(html, tmp_path, situacoes + _APP + r"""
+console.log(JSON.stringify({ sit: lista.map(andamentoSituacao), cartoes: lista.map(andamentoCartaoAppHtml),
+  kb: renderAndamentoKanban(lista), chave: lista.map(andamentoChave), quem: andamentoQuem(lista[0]),
+  usina: lista[0].grupo.usina }));
+""", extras=("zelFrase", "zelPlural", "etapaPrevisto", "andamentoPrevisto", "andamentoFaltas", "faseCurta",
+             "andamentoEstado", "andamentoAtrasoHtml", "andamentoSituacao", "andamentoChave", "andamentoQuem",
+             "andamentoKanbanCardHtml", "renderAndamentoKanban", "andamentoDoServicoApp", "andamentoCartaoAppHtml"))
+    r = json.loads(saida)
+    assert r["sit"] == ["comecar", "execucao", "fechar"] and r["usina"] == "Usina Um"
+    assert r["chave"] == ["app:S1", "app:S2", "app:S3"] and r["quem"] == ["Empresa Um", "Serviço do App"]
+    c1, c2, c3 = r["cartoes"]
+    assert 'data-app-andamento="S1"' in c1 and "Começa em 08/12" in c1 and "Serviço do App" in c1
+    assert "Empresa Um" in c1 and "Nada enviado ainda" in c1 and ">Revisar</a>" not in c1
+    assert "Em execução desde 01/12" in c2 and "devia terminar em 05/12" in c2 and "Atrasado" in c2
+    assert "3 dias completos" in c2 and "1 dia justificado" in c2 and "zel-falta--critico" in c2 and "2 dias sem nada" in c2
+    assert "Executado em 04/12" in c3 and "Aguardando revisão" in c3 and ">Revisar</a>" in c3
+    assert 'href="/t/zeladoria/os-campo/servico/S3" target="_top"' in c3 and "data-etapa" not in c3
+    assert 'data-kb-ir="app:S3"' in r["kb"] and "font-size" not in "".join(r["cartoes"])

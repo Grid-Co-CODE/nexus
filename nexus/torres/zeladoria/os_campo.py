@@ -21,7 +21,7 @@ import uuid
 from datetime import date
 from urllib.parse import quote
 
-from flask import abort, current_app, redirect, render_template, request, session, url_for
+from flask import abort, current_app, jsonify, redirect, render_template, request, session, url_for
 
 from ...auth.origem import de_outro_site
 from ...sso import contas as SC
@@ -231,3 +231,47 @@ def gravar_evento(linha: dict, g=None) -> tuple[str, int] | None:
         log.exception("Zeladoria: o diário do SSO não gravou o evento %s", linha.get("evento"))
         return "O Nexus não conseguiu guardar agora. Tente de novo em instantes.", 503
     return None
+
+
+# ── o serviço do App em Serviços › Em andamento (16/12/2026) ────────────────────────────────────────────────────────
+# a atividade do serviço no nome que o Radar usa (o filtro de Serviço de Em andamento); a que não está aqui é "OUTRO"
+ATIVIDADE_DO_RADAR = {"rocagem": "ROÇAGEM", "limpeza_modulos": "LIMPEZA DE MÓDULOS", "poda_quimica": "PODA QUÍMICA"}
+
+
+def _iso(d) -> str | None:
+    return d.isoformat() if d else None
+
+
+def em_andamento(abas_sso: dict, hoje: date) -> list[dict]:
+    """Os serviços do App (`S<n>`) em campo e os que esperam a revisão, para Serviços › Em andamento do clone (Levi,
+    16/12/2026: "pode colocar aí para em andamento. Tá liberado"). O estado sai do link: a 1ª APR é o início e o
+    último RDO, o fim; os dias são os do mural. O cancelado e o aprovado saem (o aprovado vira OS no Fracttal)."""
+    out = []
+    for o in S.todos(abas_sso):
+        if not o["na_tela"]:
+            continue
+        reg = osg.registros(abas_sso, o["numero"])
+        ds = osg.dias(o, reg["apr"], reg["rdo"], reg["epi"], reg["eventos"], hoje)
+        c = osg.contagens(ds, reg["eventos"])
+        rdos = [d["data"] for d in ds if d.get("rdo")]
+        out.append({"codigo": o["numero"], "usina_id": o["usina_id"], "usina": o["usina"],
+                    "servico": ATIVIDADE_DO_RADAR.get(o["servico_chave"], "OUTRO"), "descricao": o["descricao"],
+                    "empresa": o["empresa"], "status": o["status"], "inicio": _iso(o["inicio"]), "fim": _iso(o["fim"]),
+                    "primeira_apr": _iso(min(reg["dias_apr"])) if reg["dias_apr"] else None,
+                    "ultimo_rdo": _iso(max(rdos)) if rdos else None,
+                    "dias": {k: c[k] for k in ("completos", "justificados", "vazios")},
+                    "tela": url_for(".os_campo", q=o["numero"]), "revisar": url_for(".os_campo_servico", codigo=o["numero"])})
+    return out
+
+
+@bp.route("/api/servicos-app")
+def api_servicos_app():
+    """Só leitura, como o `/api/cadastro/pessoas`: o SSO fora do ar deixa Em andamento sem os serviços do App, com o
+    aviso, e não derruba a tela."""
+    _radar, sso, erro_radar, aviso_sso = _ler()
+    if erro_radar:
+        return jsonify(servicos=[], erro=erro_radar), 503
+    if sso is None:
+        return jsonify(servicos=[], erro=aviso_sso)
+    return jsonify(servicos=em_andamento(sso, osg_rotas._agora().date()))
+

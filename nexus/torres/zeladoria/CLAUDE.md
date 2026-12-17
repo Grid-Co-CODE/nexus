@@ -329,7 +329,11 @@ Serviços em Andamento "confusos". As cinco telas viraram duas, com sub-abas den
     da largura de até 3 cartões e cresce até 1,5 vez isso para fechar a linha; o bloco com atraso vem primeiro. No
     cartão, o serviço é o título ("uma ênfase maior no serviço"), embaixo quem faz e a linha de apoio; depois o estado
     real ("Executado em 17/10 · faltam 4"), a barra das fases, "O que falta" e as etapas inteiras num "Ver as etapas".
-    Os serviços do App (`S<n>`) ainda não entram (decisão do Levi: depois).
+    **O serviço do App** (`S<n>`, 16/12/2026, Levi: "pode colocar aí para em andamento. Tá liberado") entra na Lista
+    e no Kanban, em campo ou esperando a revisão, pelo `/t/zeladoria/api/servicos-app` (só leitura,
+    `os_campo.em_andamento`): começa na 1ª APR do link, termina no último RDO quando a empresa finaliza, e o cartão
+    mostra os dias do mural (completos, justificados, sem nada), o código que abre Serviços do App e o Revisar. Nada
+    se marca à mão nele (vem do link). A Linha do tempo ainda não o mostra.
   - **As quatro visões de Em andamento** (Lista, Kanban, Linha do tempo e OS (Kanban); a dica de cada botão diz o que
     ela mostra). **O Kanban é por situação** (Levi, 11/12/2026: "muito pequeno" e "não entendi muito bem esse Kanban"):
     as colunas eram as quatro fases pela 1ª etapa aberta, e os 132 serviços caíam todos em "Preparação", com letra de 7
@@ -810,6 +814,13 @@ aba Pontos dos Contratos deixa de listar cliente do Radar sem contrato, e o regi
 
 ## O que falta
 
+- **O fornecedor da OS fora do cadastro** (16/12/2026): a OS antiga casa com a conta da empresa pelo nome sem acento,
+  caixa nem espaço (`conta_da_empresa`). A volta do servidor `nexus/zeladoria/fornecedores_das_os.py` (na mesma
+  hora da do cliente, `gravacao._ligar_clientes`) troca o texto da OS pelo nome do cadastro quando um só fornecedor
+  casa por um nome conter o outro (pedaço de 5 letras ou mais), com uma linha no `log`. No ensaio com o dado real,
+  33 das 131 OS em campo (o "SOLAR" a menos, a razão antiga entre parênteses, o MEI só com o primeiro nome). Ficam
+  21, das equipes próprias escritas de vários jeitos e do "TERCEIRO": as equipes próprias não usam o link. Falta:
+  90 das 131 sem telefone (só tira o botão do WhatsApp; o link se copia) e nenhuma empresa com conta ainda.
 - **Usinas ligadas ao cadastro por ID** (a etapa 6 do desenho, de verdade): hoje o casamento com o cadastro central
   (acima) é por nome/cidade/UF a cada pedido, só para mostrar Supervisor/Técnico; ligar pelo ID de vez (gravado)
   é o que falta, e destravaria outras contas que anos pedem casar a mesma usina duas vezes.
