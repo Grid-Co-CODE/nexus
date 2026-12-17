@@ -3610,6 +3610,19 @@ dia por este pedido.
   (`tipo_da_pista`, sem as genéricas "estrutura", "sistema"). Provado no catálogo de verdade: "INV 2.2" de CPP100, "ETM",
   "DJ do INV 1.1", "TRK 15" de IBI100, TIM100 e TIM200, "trk3" (o 03.200). Sigla nova: uma linha em `SIGLAS` e um caso em
   `tests/test_oscreator_pedir_com_ia_siglas_16_12.py`.
+- **A OS pai do pedido (17/12/2026**, Levi: "não está marcando a OS pai automaticamente", num pedido do PCM com "OS pai
+  22496"): só no PCM, a única tela com o campo. A IA devolve o número (`os_pai`) e, sem ele, vale o "OS pai <nº>" ou "OS
+  mãe <nº>" escrito (`solic_ia.os_pai_do_pedido`). Quem acha a OS é a rota, pela mesma busca do campo
+  (`api.buscar_os_pai`, só o número igual: o "like" traz o 122496 junto do 22496): o id vem do Fracttal, nunca do texto,
+  e a tela a marca como se a pessoa a escolhesse na lista. A que o Fracttal não acha vira aviso e o campo fica como estava;
+  a que a tela já tem (o `estado()` leva a `os_pai`) não é buscada de novo.
+- **O skid é a cabine (17/12/2026**, Levi: "quando alguém citar skid, se tiver o ativo cabine, prioriza o ativo cabine. Se
+  não tiver cabine, aí seleciona skid"): no Fracttal os dois são irmãos pelo código (`CPP100-SKID1` e `CPP100-CABN1`), e o
+  skid achado vira a cabine de mesmo número da usina (`solic_ia.cabine_do_skid`); sem ela, fica o skid (a MAB100 tem os
+  SKID 1 a 5 e só a Cabine 1). A IA põe o skid como ativo quando o pedido é do skid inteiro ou de mais de um equipamento
+  dele ("transformadores 1 e 2 do skid 1"); um equipamento só ("inversor 3 do skid 2") é o próprio. Provado no catálogo:
+  CPP100 skid 1 e 7, MAB100 skid 1 (cabine) e 3 (skid), TIM200 skid 2. Prova:
+  `tests/test_oscreator_pedir_com_ia_os_pai_skid_17_12.py`.
 - **Na Engenharia e na Performance, só o que a tela tem:** sem tema e sem subtarefas (`SETORES[...]["subtarefas"]`); a
   lista de temas nem vai à IA. Levi, 15/11/2026: "quando vou para performance ou engenharia e escrevo um prompt ele abre
   subtarefa do nada, se não tem a opção acho que ele não deveria inventar" (a 1ª versão da barra punha ali um cartão de

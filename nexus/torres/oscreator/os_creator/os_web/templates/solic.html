@@ -540,7 +540,7 @@
       var m = marcadosLista();
       return {cliente: cbCli.value, usina: cbUsi.value, tipo: cbTipo.value,
               ativo: m.map(function (a) { return a.curto || a.label; }).join("; "), titulo: edDesc.value, descricao: edObs.value,
-              tema: cbTema.value, classif1: txt(cbC1), pop: popAtual,
+              tema: cbTema.value, classif1: txt(cbC1), pop: popAtual, os_pai: pai ? String(pai.folio) : "",
               subtarefas: subs.filter(function (s) { return String(s.desc || "").trim(); }).map(function (s) { return {desc: s.desc, tipo: s.tipo}; })};
     },
     preencher: function (f) {
@@ -577,6 +577,11 @@
         if (f.descricao) edObs.value = f.descricao;
         if (f.classif1 && f.classif1.id != null && temOpcao(cbC1, f.classif1.id)) cbC1.value = String(f.classif1.id);
         if (f.programada_iso) dtSug.value = f.programada_iso.replace(" ", "T");
+        // a OS pai que o pedido citou, já achada no Fracttal pelo servidor (17/12/2026): como se a pessoa a escolhesse na lista
+        if (f.os_pai && f.os_pai.id) {
+          pai = {id: Number(f.os_pai.id), folio: String(f.os_pai.folio)}; edPai.value = pai.folio;
+          avisoPai(""); paiLista.hidden = true;
+        }
         previaTitulo(); dicaTema();
       });
     },

@@ -152,10 +152,27 @@ def preencher():
                  pessoas=_equipe(setor), anterior=anterior, pops=pops, texto=texto)
     if setor == "pcm":
         _com_c1(f, opcoes_c1, pista=str(lido.get("classif1") or ""))
+        _com_os_pai(f, anterior)
     f["anterior"] = IA.resumo(f)
     # o que respondeu, em quanto tempo e quantos tokens (os lidos do cache também): a medida do esforço do raciocínio
     f["ia_info"] = {"modelo": res.get("modelo") or "", "segundos": res.get("segundos"), "tokens": res.get("tokens") or {}}
     return jsonify(f)
+
+
+def _com_os_pai(f: dict, anterior: dict | None) -> None:
+    """A OS pai que o pedido citou vira a do campo OS pai (Levi, 17/12/2026: "não está marcando a OS pai
+    automaticamente"), achada pela mesma busca do campo (`/os/api/pcm/os-pai`): o id que vai na criação vem do Fracttal,
+    nunca do texto. A mesma que a tela já tem não é buscada de novo; a que o Fracttal não acha vira aviso, e o campo fica
+    como estava (uma OS pai errada ligaria a OS a outra, e a API do Fracttal não desfaz)."""
+    folio = str(f.get("os_pai_folio") or "")
+    if not folio or folio == str((anterior or {}).get("os_pai") or "").strip():
+        return
+    achada = next((x for x in api.buscar_os_pai(folio, limit=20) or [] if str(x.get("folio") or "") == folio), None)
+    if achada:
+        f["os_pai"] = {"id": achada["id"], "folio": folio}
+    else:
+        f.setdefault("avisos", []).append("A OS pai %s não foi achada no Fracttal: confira o número no campo OS pai."
+                                          % folio)
 
 
 @bp.route("/api/solic/ia/pop")
