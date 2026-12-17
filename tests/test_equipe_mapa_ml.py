@@ -224,10 +224,12 @@ def test_so_o_brasil_a_mascara_cobre_o_resto_por_inteiro():
 
 def test_sem_o_anel_vermelho_em_volta_da_usina():
     """Levi, 12/11/2026: "TIRE ESSA BORDA ENORME DAS UFVs em vermelho!" (o anel que pulsava em volta da usina crítica e
-    da de clima "agir"). A cor do losango continua; a divisa do Brasil segue pulsando."""
+    da de clima "agir"). A cor da usina continua. Desde 17/12/2026 a divisa do Brasil pulsa só no vídeo wall: na tela o
+    litoral brilha parado, como no mapa do COS."""
     js = (Path(__file__).resolve().parent.parent / "nexus" / "static" / "campo-mapa.js").read_text(encoding="utf-8")
     assert "usinas-pulso" not in js and "pulso:" not in js
     assert "brasil-borda" in js
+    assert 'if (P.cos || !mapa.getLayer("brasil-borda")) return;' in js
 
 
 def test_as_cores_de_cada_foco():
@@ -275,23 +277,60 @@ def test_a_usina_arredondada_e_o_roxo_forte_da_sem_comunicacao():
     (`--semcom-cheio`, nos dois temas), não com o roxo de texto das etiquetas."""
     raiz = Path(__file__).resolve().parent.parent / "nexus" / "static"
     js = (raiz / "campo-mapa.js").read_text(encoding="utf-8")
-    los = js[js.index("function losango("):js.index("function corDaUsina(")]
-    assert "arcTo" in los and 'lineJoin = "round"' in los
+    # desde 17/12/2026 a usina é o ponto do COS (redondo) e não mais o losango: test_os_pontos_do_cos_na_usina
     assert 'a_semcom: P.t["--semcom-cheio"]' in js and '"--semcom-cheio"' in js
     nexus = (raiz / "nexus.css").read_text(encoding="utf-8")
     assert nexus.count("--semcom-cheio:") == 2
+
+
+def test_a_tela_sempre_abre_no_mapa_e_no_foco_tecnico():
+    """Levi, 17/12/2026: "deixa esse estilo padrão e com opção de mudar para satélite, sempre abrir focado nos técnicos".
+    Até ali a tela lembrava no navegador o último fundo (desde 15/11) e o último foco; agora sempre abre no Mapa (o
+    visual do COS) e no Foco técnico, e o clique vale até a próxima abertura. O vídeo wall segue como era: o "auto" (o
+    satélite de perto, desde 27/11, test_equipe_tv_e_percurso_27_11) e o foco dele guardado."""
+    js = (Path(__file__).resolve().parent.parent / "nexus" / "static" / "campo-mapa.js").read_text(encoding="utf-8")
+    assert 'var fundoBase = D.satelite ? (D.tv ? "auto" : "mapa") : "mapa";' in js
+    assert 'var foco = D.modo === "tecnicos" ? (D.tv ? guardado("nexus.equipe.foco.tv", "usina") : "tecnico") : "usina";' in js
+    assert '"nexus.equipe.base"' not in js and '"nexus.equipe.foco"' not in js
+    clique = js[js.index('closest("[data-eq-foco]")'):]
+    clique = clique[:clique.index("aplicarBase(); return;")]
+    assert 'if (D.tv) guardar("nexus.equipe.foco.tv", foco);' in clique
+
+
+def test_o_visual_do_mapa_do_cos():
+    """Levi, 17/12/2026, no mapa do Monitoramento do COS: "Esse estilo de mapa também ficou bem legal vamos usar ele e
+    satélite, só to achando meio pesado". A tela tem o visual de lá montado no MapLibre (o Brasil num verde leve sobre o
+    fundo, o litoral que brilha em três faixas por baixo da linha firme, a grade de 5 graus, a divisa cheia e a sigla do
+    estado, sem a mata e sem o casco das vias), tudo parado: o mapa só redesenha quando algo muda (o do COS redesenha
+    60 vezes por segundo, e o Mapa de equipe ficava redesenhando pelo pulso da divisa)."""
+    js = (Path(__file__).resolve().parent.parent / "nexus" / "static" / "campo-mapa.js").read_text(encoding="utf-8")
+    assert "cos: true," in js and 'mistura(t["--fundo"], t["--verde"], claro ? 0.1 : 0.075)' in js
+    assert '"brasil-brilho-" + i' in js and "[[16, 0.035, 8], [9, 0.07, 4], [4.5, 0.16, 1.5]]" in js
+    assert 'if (P.cos) add("grade", gradeGeo());' in js and "x += 5" in js and "y += 5" in js
+    assert '"text-field": siglaUf()' in js and '"São Paulo", "SP"' in js and js.count('", "') >= 54
+    assert '], P.cos ? [] : [\n        { id: "mata-baixa"' in js
+    # a pausa do pulso: a transição de 1,3 s fica só fora do visual do COS (no vídeo wall)
+    borda = js[js.index('{ id: "brasil-borda"'):]
+    borda = borda[:borda.index("} },")]
+    assert borda.index("P.cos ?") < borda.index("line-opacity-transition")
+    # no satélite a grade sai junto com a terra
+    assert 'if (mapa.getLayer("grade")) mapa.setLayoutProperty("grade", "visibility", sat ? "none" : "visible");' in js
+
+
+def test_os_pontos_do_cos_na_usina():
+    """Levi, 17/12/2026: "gostei muito do estilo dos pontos de usinas, vamos usar! [...] quando mudar para usina vai ter
+    esses pontos". O ícone da usina é o ponto do mapa do COS, com os mesmos nomes de antes (u-<cor> e u-<cor>-!): o ponto
+    com o brilho e o miolo vazado; o ponto com o "!" ao lado na atenção; o losango vermelho com "!" e brilho na parada;
+    o aro na sem leitura. Sem pulso e sem flutuação. A legenda é o mesmo ponto."""
+    raiz = Path(__file__).resolve().parent.parent / "nexus" / "static"
+    js = (raiz / "campo-mapa.js").read_text(encoding="utf-8")
+    assert "function losango(" not in js
+    pt = js[js.index("function pontoCos("):js.index("function corDaUsina(")]
+    assert "createRadialGradient" in pt and "rr * 3.2" in pt and "rr * 0.36" in pt          # o brilho e o miolo vazado
+    assert "g.rotate(Math.PI / 4)" in pt and "shadowBlur = 12" in pt                         # a parada: o losango que brilha
+    assert pt.count('fillText("!"') == 2 and "Math.max(3.4, rr * 0.62)" in pt                # o "!" da parada e o do selo
+    assert "requestAnimationFrame" not in pt and "setInterval" not in pt                    # parado: sem pulso
+    assert 'mapa.addImage(id, pontoCos(k, fill[k], comSelo), { pixelRatio: 2 });' in js
     css = (raiz / "campo.css").read_text(encoding="utf-8")
     leg = re.search(r"(?m)^\.eq-leg-usina\{([^}]*)\}", css).group(1)
-    assert "border-radius:3px" in leg and "rotate(45deg)" in leg
-
-
-def test_fora_do_video_wall_a_escolha_do_fundo_fica_guardada():
-    """Levi, 15/11/2026, a opção A: no vídeo wall o Satélite valia só até a próxima recarga, pela cota grátis da Esri.
-    Desde 27/11/2026 o vídeo wall é fixo no satélite ("Deixa fixo em modo satélite") e se relê no lugar, sem recarregar
-    a página (test_equipe_tv_e_percurso_27_11). Fora do vídeo wall a escolha segue guardada no navegador; no vídeo wall
-    ela não é gravada."""
-    js = (Path(__file__).resolve().parent.parent / "nexus" / "static" / "campo-mapa.js").read_text(encoding="utf-8")
-    assert re.search(r'var fundoBase = D\.satelite \? \(D\.tv \? "auto" : guardado\("nexus\.equipe\.base", "mapa"\)\) : "mapa";', js)
-    clique = js[js.index('closest("[data-eq-base]")'):]
-    clique = clique[:clique.index("aplicarBase(); return;")]
-    assert re.search(r'if \(!D\.tv\) guardar\("nexus\.equipe\.base", fundoBase\)', clique)
+    assert "border-radius:50%" in leg and "radial-gradient" in leg and "rotate(45deg)" not in leg

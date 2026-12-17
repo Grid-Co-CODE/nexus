@@ -2818,8 +2818,8 @@ e não foram feitas.
 - **Só o Brasil**: o recorte só tem o Brasil, a câmera não sai dele (`maxBounds`) e o resto do mundo fica coberto pela
   máscara (um retângulo do mundo com o contorno do IBGE como buraco), **opaca, na cor do fundo** (12/11/2026, Levi: "tem
   como mostrar só Brasil?"; com 90% o satélite do mundo e os vizinhos do recorte apareciam apagados por baixo; o mar
-  de fora do contorno também some); a divisa do Brasil em verde Grid pulsa de leve (o
-  pedido de 11/11 das divisas pulsando, mantido com os efeitos de animação do Windows desligados).
+  de fora do contorno também some). A divisa do Brasil pulsa de leve em verde Grid **só no vídeo wall** (o pedido de
+  11/11); na tela o litoral brilha parado, no visual do COS (abaixo).
 - **Sem 3D**: sem inclinação, sem giro, sem terreno e sem prédio em pé (`maxPitch: 0`, `dragRotate: false`).
 - **Mapa | Satélite (12/11/2026**, Levi: "Quero a visão de mapa e satélite"; a escolha dele entre as fontes: "Esri
   (ArcGIS)"). A imagem é o World Imagery da Esri (`ibasemaps-api.arcgis.com`, blocos raster de 256 px até o zoom 19,
@@ -2832,14 +2832,26 @@ e não foram feitas.
   Chaves). O zoom fica à esquerda e os focos e o fundo à direita numa faixa só (`eq-topo-mapa`), que quebra de linha
   em vez de se cobrir no mapa estreito. No satélite saem os preenchimentos do nosso mapa (terra, mata, uso,
   água, prédio) e as rodovias ficam finas; a máscara fora do Brasil, as divisas, os nomes, as usinas e os técnicos
-  continuam. A escolha fica no navegador (`localStorage` `nexus.equipe.base`). LGPD: a Esri recebe o bloco da região
-  olhada, não a posição de técnico (o mapa base nosso segue sendo o padrão).
+  continuam, e a grade de 5 graus sai. **A tela sempre abre no Mapa** (17/12/2026, Levi: "deixa esse estilo padrão e com
+  opção de mudar para satélite"; de 15/11 a 17/12 a escolha ficava no navegador, `nexus.equipe.base`): o clique no
+  Satélite vale até a próxima abertura. LGPD: a Esri recebe o bloco da região olhada, não a posição de técnico.
 - **Estilo Nexus**: o estilo do mapa é montado no navegador a partir dos tokens do `nexus.css` (`campo-mapa.js`, `paleta`),
   sem cor escrita no script (o teste procura hex e rgb no código), nos dois temas; a troca de tema refaz o estilo (a que
-  acontece no meio do carregamento fica para o fim dele). Água e terra navy, as rodovias puxadas para o verde, as
-  divisas dos estados tracejadas em verde.
+  acontece no meio do carregamento fica para o fim dele). O vídeo wall tem a paleta neutra dele (`D.tv`).
+- **O visual do mapa do Monitoramento do COS (17/12/2026**, Levi, no mapa de `/t/cos/monitoramento`: "Esse estilo de
+  mapa também ficou bem legal vamos usar ele e satélite, só to achando meio pesado, veja se tem como otimizar"). O de lá
+  é um canvas desenhado à mão (`static/cos/monitoramento-v4-mapa.js`); aqui o mesmo visual é montado no MapLibre
+  (`paleta` com `cos: true`, fora do vídeo wall): o Brasil num verde bem leve sobre o `--fundo` (`mistura(fundo, verde,
+  0,075)`, 0,1 no claro), a água quase da cor da terra, **sem a mata e sem o casco das vias**; o litoral que brilha em três
+  faixas largas e apagadas (`brasil-brilho-0..2`, com `line-blur`) por baixo da linha firme de 2,2 px (`brasil-borda`); a
+  grade de 5 em 5 graus (`grade`, um GeoJSON feito no navegador); a divisa dos estados cheia e fina na cor do texto
+  apagada; a **sigla** do estado (`siglaUf`, o nome do mapa base trocado pela sigla) do zoom 3 ao 7; as rodovias a
+  partir do zoom 5 e as cidades do 6, discretas. **Leve**: parado, o mapa não redesenha nada. Medido na bancada (Edge
+  sem janela, 10 s parado, 17/12/2026): o mapa do COS gasta 320 a 480 ms de CPU por segundo (redesenha 60 vezes por
+  segundo, o tempo todo); o Mapa de equipe de antes gastava ~300 ms/s (o pulso da divisa, uma transição de 1,3 s a cada
+  1,3 s, o fazia redesenhar sem parar: 60 quadros/s); o de agora, ~16 ms/s e 0 quadro parado.
 - **O que o mapa mostra** (tudo do servidor, no JSON `#eq-dados` de `equipe_tela._dados_do_mapa`): as usinas uma a uma
-  (nunca agrupadas), em losango que cresce com o zoom, e os técnicos no último ponto, na cor da situação (o de outro dia
+  (nunca agrupadas), no ponto do COS que cresce com o zoom, e os técnicos no último ponto, na cor da situação (o de outro dia
   só no contorno; o escolhido com o anel branco e o halo escuro); o clique no técnico abre o percurso do dia. O clima em
   coordenadas (`clima.mapa.montar(geo=True)`: a área do aviso do INMET, o tracejado do que vai começar, os focos e o anel
   no foco a até 5 km de uma usina). A dica do mouse diz o nome, a equipe ou o cliente, a situação, o Agora do COS e o
@@ -2852,8 +2864,8 @@ e não foram feitas.
   skid, QGBT, proteção, concessionária ou rede = crítico; inversor = atenção; comunicação = sem comunicação; sem OS =
   normal; a usina que a fotografia não trouxe = sem leitura) no tom de lá: normal verde, atenção amarelo, crítico
   vermelho, sem comunicação cinza, sem leitura só o contorno. **Sem anel em volta** (Levi, 12/11/2026: "TIRE ESSA
-  BORDA ENORME DAS UFVs em vermelho!": o anel vermelho que pulsava em volta da crítica e da de clima "agir" saiu; só a
-  divisa do Brasil pulsa). Sem a fonte do Andamento ligada, a usina fica sem
+  BORDA ENORME DAS UFVs em vermelho!": o anel vermelho que pulsava em volta da crítica e da de clima "agir" saiu).
+  Sem a fonte do Andamento ligada, a usina fica sem
   cor (nunca "normal"). Mudou a régua em Comando > Usinas, muda aqui sozinha (é a mesma função). Com o Incluir clima, a
   cor é o nível do alerta de clima, e o selo "!" diz que o COS tem crítico ou atenção. O Usinas sem o COS segue cheio no
   verde.
@@ -2865,7 +2877,9 @@ e não foram feitas.
   9,5; o nível do clima, quando o Incluir clima está ligado, fica (foi pedido de propósito). Foco usina: as usinas na cor
   do Agora, 1,25 vez maiores e com o nome a partir do zoom 6,5; **os técnicos cinza**, pequenos, meio apagados e sem as
   iniciais. A conta é pura (`corNoFoco`, testada no node): cada usina leva os dois ícones (`icone` e `icone_t`) e o foco
-  só troca qual vale. A escolha fica no navegador (`nexus.equipe.foco`). Nada muda no servidor.
+  só troca qual vale. **A tela sempre abre no Foco técnico** (17/12/2026, Levi: "sempre abrir focado nos técnicos mas
+  quando mudar para usina vai ter esses pontos"; até ali o último foco ficava no navegador); o vídeo wall guarda o dele
+  (`nexus.equipe.foco.tv`). Nada muda no servidor.
 - **O círculo do técnico é maior e as iniciais aparecem sempre (12/11/2026**, Levi: "o nome dos técnicos não aparece
   pq os cards estão muito pequenos, aumente um pouco o tamanho do circulo dos técnicos"): raio de 10 px no Brasil
   inteiro a 14 px de perto, as iniciais em 11 px em todo zoom.
@@ -2880,9 +2894,14 @@ e não foram feitas.
   tempo (arrastar volta o percurso até aquela hora, com o ponto "agora" e a hora no mapa) e a velocidade (×120, ×480,
   ×1200). Cada ponto vai com o instante (`t`, segundos UTC) no JSON do percurso. Os marcos de
   `eventos.do_percurso` seguem no mapa com a hora ("16:50 · Saiu da UFV Altair").
-- **A usina arredondada, o roxo forte e a gaveta (13/11/2026**, Levi): o losango da usina tem os cantos arredondados no
-  mapa (`losango` com `arcTo`) e na legenda ("No foco usina, eu quero as formas arredondadas [...] no rodapé, fica com o
-  símbolo da usina arredondada"); a sem comunicação pinta com o roxo CHEIO (`--semcom-cheio`, token novo nos dois temas;
+- **A usina é o ponto do COS (17/12/2026**, Levi, no mapa do Monitoramento do COS: "gostei muito do estilo dos pontos de
+  usinas, vamos usar!"; de 11/11 a 17/12 era o losango arredondado): `pontoCos` desenha os ícones `u-<cor>` e
+  `u-<cor>-!` (os mesmos nomes, então as camadas e os cliques não mudaram). A que está bem: o ponto com o brilho em
+  volta (raio × 3,2) e o miolo vazado; a de atenção, a sem comunicação (o roxo cheio) e o clima "atenção": o ponto com o
+  "!" ao lado; a crítica e o clima "agir": o losango vermelho com o "!" branco e o brilho; a sem leitura e a neutra: só o
+  aro; o cinza do Foco técnico: o ponto pequeno. O selo "!" do COS (com o clima) é o "!" vermelho ao lado. **Sem o pulso e
+  sem a flutuação de lá.** A legenda (`.eq-leg-usina`) é o mesmo ponto.
+- **O roxo forte e a gaveta (13/11/2026**, Levi): a sem comunicação pinta com o roxo CHEIO (`--semcom-cheio`, token novo nos dois temas;
   "um roxo mais forte"; o `--semcom` segue sendo o do texto das etiquetas), também na faixa do cartão do vídeo wall; o
   **Ver todos os técnicos** fica no ALTO da gaveta, antes do nome ("não precisa ficar rolando para acessar"); e o percurso
   que não é de hoje diz de que dia é ("Percurso de 11/11, não de hoje: é o último dia com posição"): o clique na pessoa

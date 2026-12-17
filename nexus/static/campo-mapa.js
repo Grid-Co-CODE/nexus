@@ -9,8 +9,12 @@
    - Sem 3D: sem inclinação, sem giro, sem terreno e sem prédio em pé (maxPitch: 0, dragRotate: false).
    - Estilo Nexus: o estilo é montado aqui a partir dos tokens do nexus.css (os dois temas), sem cor escrita no script;
      a troca de tema refaz o estilo.
-   - As divisas do Brasil pulsam de leve em verde Grid (o pedido do Levi de 11/11/2026, mantido com os efeitos de animação
-     do Windows desligados); a usina com ocorrência crítica pulsa (parada, com os efeitos desligados).
+   - O visual do mapa do Monitoramento do COS (17/12/2026, Levi: "Esse estilo de mapa também ficou bem legal vamos usar
+     ele e satélite [...] deixa esse estilo padrão e com opção de mudar para satélite"): o Brasil num verde bem leve sobre
+     o fundo do Nexus, o litoral brilhando em verde Grid, as divisas finas, a sigla de cada estado e a grade de 5 em 5
+     graus; as ruas e as cidades só de perto. A usina com os pontos de lá ("gostei muito do estilo dos pontos de usinas").
+   - Leve: parado, o mapa não redesenha nada. Até 17/12 a divisa do Brasil pulsava (a cada 1,3 s, com uma transição de
+     1,3 s): o mapa ficava redesenhando o tempo todo. O pulso segue só no vídeo wall, que tem o mapa dele.
    O servidor manda tudo pronto no JSON #eq-dados (equipe_tela._dados_do_mapa), depois do registro da LGPD e só com a
    coordenada de quem o mapa mostra. A regra (situação, eventos, percurso, clima) é toda do servidor. */
 (function () {
@@ -115,7 +119,6 @@
     var cs = getComputedStyle(raiz), t = {};
     TOKENS.forEach(function (n) { t[n] = cs.getPropertyValue(n).trim(); });
     var claro = raiz.getAttribute("data-tema") === "claro";
-    var terra = mistura(t["--superficie"], t["--verde"], claro ? 0.04 : 0.025);
     // o vídeo wall NEUTRO (01/12/2026, Levi: "O mapa todo verde. [...] essa visão de satélite a gente pode ter quando
     // for dar zoom. Mas quando não for dar zoom, fica uma cor neutra, [...] pra dar um contraste legal"): a terra cinza,
     // sem a mata verde, a água mais escura e as vias e divisas cinza; o verde fica só para a borda do Brasil
@@ -133,24 +136,26 @@
         rotuloAgua: mistura(t["--tinta-2"], t["--fundo"], 0.3)
       };
     }
+    // o visual do mapa do Monitoramento do COS (17/12/2026, Levi: "Esse estilo de mapa também ficou bem legal vamos
+    // usar ele"): o fundo do Nexus fora, o Brasil num verde bem leve, a água no fundo, sem a mata e sem o casco das vias;
+    // as vias e a cidade só de perto e discretas (o técnico precisa delas no zoom)
+    var terraCos = mistura(t["--fundo"], t["--verde"], claro ? 0.1 : 0.075);
     return {
-      t: t, claro: claro, terra: terra,
-      agua: mistura(t["--fundo"], t["--info-cheio"], claro ? 0.22 : 0.16),
-      mata: mistura(terra, t["--verde"], claro ? 0.13 : 0.07),
-      urbano: mistura(terra, t["--tinta"], claro ? 0.07 : 0.06),
-      predio: mistura(terra, t["--tinta"], claro ? 0.14 : 0.12),
-      casco: mistura(t["--fundo"], t["--tinta"], claro ? 0.12 : 0.0),
-      viaRodovia: mistura(t["--tinta-2"], t["--verde"], claro ? 0.35 : 0.42),
-      viaMaior: mistura(terra, t["--tinta-2"], claro ? 0.6 : 0.5),
-      viaMedia: mistura(terra, t["--tinta-2"], claro ? 0.45 : 0.34),
-      viaMenor: mistura(terra, t["--tinta-2"], claro ? 0.3 : 0.2),
-      limiteUf: mistura(t["--linha-forte"], t["--verde"], claro ? 0.45 : 0.4),
+      t: t, claro: claro, cos: true, terra: terraCos, agua: mistura(terraCos, t["--fundo"], 0.55), mata: terraCos,
+      urbano: mistura(terraCos, t["--tinta"], claro ? 0.06 : 0.05),
+      predio: mistura(terraCos, t["--tinta"], claro ? 0.12 : 0.1),
+      casco: t["--fundo"],
+      viaRodovia: mistura(terraCos, t["--tinta-2"], claro ? 0.4 : 0.3),
+      viaMaior: mistura(terraCos, t["--tinta-2"], claro ? 0.3 : 0.22),
+      viaMedia: mistura(terraCos, t["--tinta-2"], claro ? 0.22 : 0.15),
+      viaMenor: mistura(terraCos, t["--tinta-2"], claro ? 0.15 : 0.1),
+      // as linhas do COS: a divisa fina, a grade e a sigla do estado, na cor do texto bem apagada
+      limiteUf: comAlfa(t["--tinta"], claro ? 0.22 : 0.15), grade: comAlfa(t["--tinta"], claro ? 0.06 : 0.04),
+      siglaUf: comAlfa(t["--tinta"], claro ? 0.3 : 0.22),
       verde: t["--verde"], rotulo: t["--tinta-2"], forte: t["--tinta"], fraco: t["--mudo"],
-      halo: claro ? t["--superficie"] : t["--fundo"],
-      // só o Brasil (Levi, 12/11/2026: "tem como mostrar só Brasil?"): a máscara de fora é o fundo, cheio; com 90% o
-      // satélite do mundo e os vizinhos do recorte apareciam apagados por baixo
+      halo: t["--fundo"],
       fora: t["--fundo"],
-      rotuloAgua: mistura(t["--info-cheio"], t["--tinta-2"], 0.35)
+      rotuloAgua: mistura(t["--tinta-2"], t["--fundo"], 0.3)
     };
   }
   var P = paleta();
@@ -164,6 +169,22 @@
   };
   var nome = ["coalesce", ["get", "name:pt"], ["get", "name"]];
   var z = function (pares) { return ["interpolate", ["exponential", 1.5], ["zoom"]].concat([].concat.apply([], pares)); };
+
+  // a sigla de cada estado (o mapa base traz o nome inteiro, em português)
+  var SIGLAS = ["Acre", "AC", "Alagoas", "AL", "Amapá", "AP", "Amazonas", "AM", "Bahia", "BA", "Ceará", "CE",
+                "Distrito Federal", "DF", "Espírito Santo", "ES", "Goiás", "GO", "Maranhão", "MA", "Mato Grosso", "MT",
+                "Mato Grosso do Sul", "MS", "Minas Gerais", "MG", "Pará", "PA", "Paraíba", "PB", "Paraná", "PR",
+                "Pernambuco", "PE", "Piauí", "PI", "Rio de Janeiro", "RJ", "Rio Grande do Norte", "RN",
+                "Rio Grande do Sul", "RS", "Rondônia", "RO", "Roraima", "RR", "Santa Catarina", "SC", "São Paulo", "SP",
+                "Sergipe", "SE", "Tocantins", "TO"];
+  function siglaUf() { return ["match", nome].concat(SIGLAS, [nome]); }
+  // a grade de 5 em 5 graus do mapa do COS (as retas do Mercator: dois pontos bastam)
+  function gradeGeo() {
+    var f = [], x, y;
+    for (x = -85; x <= -25; x += 5) f.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[x, -60], [x, 20]] } });
+    for (y = -45; y <= 15; y += 5) f.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[-100, y], [-12, y]] } });
+    return fc(f);
+  }
 
   // ── o estilo do mapa base (o esquema do Protomaps v4) ───────────────────────────────────────────────────────────
   function estilo() {
@@ -179,10 +200,10 @@
     };
     var k = function (v) { return ["==", ["get", "kind"], v]; };
     var vias = [].concat(
-      via("menor", ["in", ["get", "kind"], ["literal", ["minor_road", "other"]]], P.viaMenor, [[12, 0.4], [14, 1.6], [17, 7]], 12, true),
-      via("media", k("medium_road"), P.viaMedia, [[9, 0.4], [12, 1.1], [15, 3.4], [18, 12]], 9, true),
-      via("maior", k("major_road"), P.viaMaior, [[6.5, 0.5], [10, 1.3], [14, 4.2], [18, 16]], 6, true),
-      via("rodovia", k("highway"), P.viaRodovia, [[4.5, 0.6], [9, 1.6], [13, 4.4], [18, 20]], 4, true));
+      via("menor", ["in", ["get", "kind"], ["literal", ["minor_road", "other"]]], P.viaMenor, [[12, 0.4], [14, 1.6], [17, 7]], 12, !P.cos),
+      via("media", k("medium_road"), P.viaMedia, [[9, 0.4], [12, 1.1], [15, 3.4], [18, 12]], 9, !P.cos),
+      via("maior", k("major_road"), P.viaMaior, [[6.5, 0.5], [10, 1.3], [14, 4.2], [18, 16]], 6, !P.cos),
+      via("rodovia", k("highway"), P.viaRodovia, [[4.5, 0.6], [9, 1.6], [13, 4.4], [18, 20]], P.cos ? 5 : 4, !P.cos));
     return {
       version: 8,
       glyphs: new URL(D.fontes.replace("{fontstack}", "FONTSTACK").replace("{range}", "RANGE"), location.href).href
@@ -196,12 +217,14 @@
         { id: "fundo", type: "background", paint: { "background-color": P.agua } }
       ].concat(D.satelite ? [{ id: "satelite", type: "raster", source: "satelite", layout: { visibility: "none" },
                                paint: { "raster-fade-duration": 150 } }] : [], [
-        { id: "terra", type: "fill", source: "base", "source-layer": "earth", paint: { "fill-color": P.terra } },
+        { id: "terra", type: "fill", source: "base", "source-layer": "earth", paint: { "fill-color": P.terra } }
+      ], P.cos ? [] : [
         { id: "mata-baixa", type: "fill", source: "base", "source-layer": "landcover", filter: ["in", ["get", "kind"], ["literal", ["forest", "scrub", "grassland"]]],
           paint: { "fill-color": P.mata, "fill-opacity": 0.6 } },
         { id: "uso-verde", type: "fill", source: "base", "source-layer": "landuse",
           filter: ["in", ["get", "kind"], ["literal", ["park", "national_park", "nature_reserve", "protected_area", "forest", "wood", "grass", "meadow", "scrub", "garden"]]],
-          paint: { "fill-color": P.mata, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0.5, 12, 0.9] } },
+          paint: { "fill-color": P.mata, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0.5, 12, 0.9] } }
+      ], [
         { id: "uso-urbano", type: "fill", source: "base", "source-layer": "landuse",
           filter: ["in", ["get", "kind"], ["literal", ["residential", "commercial", "industrial", "retail", "neighbourhood", "urban_area", "railway"]]],
           paint: { "fill-color": P.urbano } },
@@ -214,7 +237,8 @@
         { id: "predio", type: "fill", source: "base", "source-layer": "buildings", minzoom: 13.5,
           paint: { "fill-color": P.predio, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13.5, 0, 14.5, 1] } },
         { id: "limite-uf", type: "line", source: "base", "source-layer": "boundaries", filter: k("region"),
-          paint: { "line-color": P.limiteUf, "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.7, 10, 1.5], "line-dasharray": [3, 2] } }
+          paint: P.cos ? { "line-color": P.limiteUf, "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.8, 10, 1.4] }
+                       : { "line-color": P.limiteUf, "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.7, 10, 1.5], "line-dasharray": [3, 2] } }
       ], vias, [
         { id: "trilho", type: "line", source: "base", "source-layer": "roads", minzoom: 10, filter: k("rail"),
           paint: { "line-color": P.viaMenor, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.6, 16, 2], "line-dasharray": [3, 3] } },
@@ -235,37 +259,67 @@
           filter: ["in", ["get", "kind"], ["literal", ["neighbourhood", "macrohood"]]],
           layout: { "text-field": nome, "text-font": FONTE, "text-size": 11, "text-letter-spacing": 0.04 },
           paint: { "text-color": P.fraco, "text-halo-color": P.halo, "text-halo-width": 1.4 } },
-        { id: "nome-cidade", type: "symbol", source: "base", "source-layer": "places", minzoom: 5,
+        { id: "nome-cidade", type: "symbol", source: "base", "source-layer": "places", minzoom: P.cos ? 6 : 5,
           filter: k("locality"),
           layout: { "text-field": nome, "text-font": FONTE_M,
                     "text-size": ["interpolate", ["linear"], ["zoom"], 5, 10.5, 10, 13, 14, 15],
                     "symbol-sort-key": ["coalesce", ["get", "min_zoom"], 20] },
           paint: { "text-color": P.rotulo, "text-halo-color": P.halo, "text-halo-width": 1.6 } },
-        { id: "nome-uf", type: "symbol", source: "base", "source-layer": "places", minzoom: 3.5, maxzoom: 7, filter: k("region"),
+        P.cos ? { id: "nome-uf", type: "symbol", source: "base", "source-layer": "places", minzoom: 3, maxzoom: 7, filter: k("region"),
+          // a sigla do estado, bem discreta, como no mapa do COS
+          layout: { "text-field": siglaUf(), "text-font": FONTE_M, "text-size": ["interpolate", ["linear"], ["zoom"], 3, 10, 6, 14],
+                    "text-letter-spacing": 0.04 },
+          paint: { "text-color": P.siglaUf } }
+        : { id: "nome-uf", type: "symbol", source: "base", "source-layer": "places", minzoom: 3.5, maxzoom: 7, filter: k("region"),
           layout: { "text-field": nome, "text-font": FONTE_M, "text-size": 11, "text-transform": "uppercase", "text-letter-spacing": 0.14 },
           paint: { "text-color": mistura(P.fraco, P.verde, 0.35), "text-halo-color": P.halo, "text-halo-width": 1.2 } }
       ])
     };
   }
 
-  // ── os ícones: a usina é um losango (o técnico é o círculo), na cor do dado ─────────────────────────────────────
-  // com os cantos arredondados (Levi, 13/11/2026: "No foco usina, eu quero as formas arredondadas"); a legenda também
-  function losango(fundo, borda, selo) {
-    var px = 2, L = 26, R = 3.2, cv = document.createElement("canvas");
+  // ── os ícones: a usina é o ponto do mapa do COS (o técnico é o círculo com as iniciais), na cor do dado ──────────
+  // (17/12/2026, Levi, no mapa do Monitoramento do COS: "gostei muito do estilo dos pontos de usinas, vamos usar!"; até
+  // ali era o losango de 11/11): a que está bem é o ponto com o brilho em volta e o miolo vazado; a de atenção (e a sem
+  // comunicação) é o ponto com o "!" ao lado; a crítica é o losango vermelho com o "!" e o brilho. Sem o pulso e sem a
+  // flutuação do COS (o anel que pulsava saiu a pedido do Levi em 12/11). A sem leitura do COS fica só no aro
+  var GRAVE = { a_critico: 1, agir: 1 }, ATENCAO = { a_alerta: 1, atencao: 1, a_semcom: 1 };
+  var ARO = { neutra: 1, sem_leitura: 1 }, APAGADA = { cinza: 1, a_neutro: 1, nx: 1 };
+  function pontoCos(k, cor, selo) {
+    var px = 2, L = 44, m = L / 2, rr = 5.2, cv = document.createElement("canvas");
     cv.width = cv.height = L * px;
-    var g = cv.getContext("2d");
+    var g = cv.getContext("2d"), fundo = P.t["--fundo"], letra = getComputedStyle(document.body).fontFamily || "sans-serif";
     g.scale(px, px);
-    g.beginPath(); g.moveTo(7.75, 7.75);
-    g.arcTo(13, 2.5, 23.5, 13, R); g.arcTo(23.5, 13, 13, 23.5, R); g.arcTo(13, 23.5, 2.5, 13, R); g.arcTo(2.5, 13, 13, 2.5, R);
-    g.closePath();
-    g.lineJoin = "round";
-    g.fillStyle = fundo; g.fill(); g.lineWidth = 2; g.strokeStyle = borda; g.stroke();
-    if (selo) {
-      g.beginPath(); g.arc(20, 6, 5, 0, Math.PI * 2); g.fillStyle = selo; g.fill();
-      g.lineWidth = 1.4; g.strokeStyle = P.t["--fundo"]; g.stroke();
-      g.strokeStyle = P.t["--fundo"]; g.lineWidth = 1.6; g.lineCap = "round";
-      g.beginPath(); g.moveTo(20, 3.6); g.lineTo(20, 6.6); g.moveTo(20, 8.4); g.lineTo(20, 8.5); g.stroke();
+    g.textAlign = "center"; g.textBaseline = "middle";
+    function exclama(x, y, r, corFundo, corLetra) {
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = corFundo; g.fill();
+      g.lineWidth = 1; g.strokeStyle = fundo; g.stroke();
+      g.fillStyle = corLetra; g.font = "bold " + Math.round(r * 1.6) + "px " + letra; g.fillText("!", x, y + 0.5);
     }
+    if (GRAVE[k]) {
+      var r = 8.6;
+      g.save(); g.translate(m, m); g.rotate(Math.PI / 4);
+      g.shadowColor = cor; g.shadowBlur = 12; g.fillStyle = cor; g.fillRect(-r * 0.72, -r * 0.72, r * 1.44, r * 1.44);
+      g.restore();
+      g.fillStyle = P.t["--papel"]; g.font = "bold " + Math.round(r * 1.15) + "px " + letra; g.fillText("!", m, m + 0.5);
+      return g.getImageData(0, 0, cv.width, cv.height);
+    }
+    if (ARO[k]) {
+      g.beginPath(); g.arc(m, m, rr * 0.85, 0, Math.PI * 2); g.fillStyle = fundo; g.fill();
+      g.lineWidth = 1.4; g.strokeStyle = k === "neutra" ? P.verde : P.t["--mudo"]; g.stroke();
+    } else if (APAGADA[k]) {
+      g.beginPath(); g.arc(m, m, rr * 0.8, 0, Math.PI * 2); g.fillStyle = cor; g.fill();
+      g.lineWidth = 1; g.strokeStyle = fundo; g.stroke();
+    } else {
+      var brilho = g.createRadialGradient(m, m, 0, m, m, rr * 3.2);
+      brilho.addColorStop(0, comAlfa(cor, 0.26)); brilho.addColorStop(1, comAlfa(cor, 0));
+      g.beginPath(); g.arc(m, m, rr * 3.2, 0, Math.PI * 2); g.fillStyle = brilho; g.fill();
+      g.beginPath(); g.arc(m, m, rr, 0, Math.PI * 2); g.fillStyle = cor; g.fill();
+      g.lineWidth = 1; g.strokeStyle = fundo; g.stroke();
+      g.beginPath(); g.arc(m, m, rr * 0.36, 0, Math.PI * 2); g.fillStyle = fundo; g.fill();
+    }
+    var br = Math.max(3.4, rr * 0.62), amarelo = k === "a_alerta" || k === "atencao";
+    if (selo) exclama(m + rr * 0.9, m - rr * 0.9, br, P.t["--critico"], P.t["--papel"]);
+    else if (ATENCAO[k]) exclama(m + rr * 0.9, m - rr * 0.9, br, cor, amarelo ? P.t["--papel-tinta"] : P.t["--papel"]);
     return g.getImageData(0, 0, cv.width, cv.height);
   }
   // a cor da usina (12/11/2026, Levi: "Quero as cores das usinas de acordo com o tempo real, OS Abertas do setor COS, as
@@ -285,11 +339,10 @@
                  cinza: mistura(P.terra, P.t["--mudo"], 0.7) };
     Object.keys(cores).forEach(function (k) { fill[k] = cores[k]; });
     Object.keys(fill).forEach(function (k) {
-      var borda = k === "neutra" ? P.verde : k === "sem_leitura" ? P.t["--mudo"] : P.t["--fundo"];
       [false, true].forEach(function (comSelo) {
         var id = "u-" + k + (comSelo ? "-!" : "");
         if (mapa.hasImage(id)) mapa.removeImage(id);
-        mapa.addImage(id, losango(fill[k], borda, comSelo ? P.t["--critico"] : null), { pixelRatio: 2 });
+        mapa.addImage(id, pontoCos(k, fill[k], comSelo), { pixelRatio: 2 });
       });
     });
     // a seta do sentido do percurso
@@ -401,14 +454,17 @@
   }
   function guardar(chave, v) { try { localStorage.setItem(chave, v); } catch (e) { /* sem armazenamento */ } }
   // no vídeo wall (12/11/2026) o foco começa na usina: o painel ao lado é das usinas com problema, e a cor delas é a dele
-  var foco = D.modo === "tecnicos" ? guardado(D.tv ? "nexus.equipe.foco.tv" : "nexus.equipe.foco", D.tv ? "usina" : "tecnico")
-                                   : "usina";
+  // a tela sempre abre no foco técnico (17/12/2026, Levi: "sempre abrir focado nos técnicos mas quando mudar para usina
+  // vai ter esses pontos"); até ali ela lembrava o último foco
+  var foco = D.modo === "tecnicos" ? (D.tv ? guardado("nexus.equipe.foco.tv", "usina") : "tecnico") : "usina";
   // no vídeo wall o satélite é fixo (27/11/2026, Levi: "Deixa fixo em modo satélite"; até ali valia só até a próxima
   // recarga, a opção A de 15/11). A cota grátis da Esri (2 milhões de imagens por mês) aguenta porque a TV não recarrega
   // mais a página a cada 2 min: ela se relê no lugar (campo-videowall.js) e o satélite baixa uma vez por hora
   // desde 01/12/2026 o vídeo wall é "auto": o mapa neutro no Brasil inteiro e o satélite entrando com o zoom (a partir do
   // 8, inteiro no 9,5), pedido do Levi; abaixo do 8 o satélite nem pede bloco (a cota da Esri agradece)
-  var fundoBase = D.satelite ? (D.tv ? "auto" : guardado("nexus.equipe.base", "mapa")) : "mapa";
+  // e a tela sempre abre no Mapa, o visual do COS (17/12/2026, Levi: "deixa esse estilo padrão e com opção de mudar para
+  // satélite"); até ali ela lembrava o Satélite
+  var fundoBase = D.satelite ? (D.tv ? "auto" : "mapa") : "mapa";
 
   var brasilGeo = null;
   function nossas() {
@@ -418,6 +474,7 @@
       if (!mapa.getSource(id)) mapa.addSource(id, Object.assign({ type: "geojson", data: data }, extra || {}));
     };
     add("fora", brasilGeo ? fc([mascara(brasilGeo)]) : vazio);
+    if (P.cos) add("grade", gradeGeo());
     add("brasil", brasilGeo || vazio);
     add("avisos", D.clima ? D.clima.avisos : vazio);
     add("focos", fc(D.clima ? D.clima.focos.map(function (c) { return ponto(c); }) : []));
@@ -449,10 +506,19 @@
       { id: "focos", type: "circle", source: "focos", paint: { "circle-color": P.t["--severo"], "circle-opacity": 0.8, "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 1.6, 10, 3.2] } },
       { id: "aneis", type: "circle", source: "aneis", paint: { "circle-color": comAlfa(P.t["--critico"], 0.12), "circle-stroke-color": P.t["--critico"], "circle-stroke-width": 2, "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 6, 12, 14] } },
       // só o Brasil: o resto do mundo coberto, e o contorno do país em verde Grid (pulsa de leve)
-      { id: "fora", type: "fill", source: "fora", paint: { "fill-color": P.fora } },
+      { id: "fora", type: "fill", source: "fora", paint: { "fill-color": P.fora } }
+    ].concat(P.cos ? [
+      // a grade de 5 em 5 graus e o litoral que brilha (17/12/2026, o visual do mapa do COS): três faixas largas e
+      // apagadas por baixo da linha firme, tudo parado
+      { id: "grade", type: "line", source: "grade", paint: { "line-color": P.grade, "line-width": 1 } }
+    ].concat([[16, 0.035, 8], [9, 0.07, 4], [4.5, 0.16, 1.5]].map(function (b, i) {
+      return { id: "brasil-brilho-" + i, type: "line", source: "brasil", layout: { "line-join": "round" },
+               paint: { "line-color": P.verde, "line-width": b[0], "line-opacity": b[1], "line-blur": b[2] } };
+    })) : [], [
       { id: "brasil-borda", type: "line", source: "brasil", layout: { "line-join": "round" },
-        paint: { "line-color": P.verde, "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1.2, 10, 2.4], "line-opacity": 0.85,
-                 "line-opacity-transition": { duration: 1300, delay: 0 } } },
+        paint: P.cos ? { "line-color": P.verde, "line-width": 2.2, "line-opacity": P.claro ? 0.9 : 0.8 }
+                     : { "line-color": P.verde, "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1.2, 10, 2.4], "line-opacity": 0.85,
+                         "line-opacity-transition": { duration: 1300, delay: 0 } } },
       { id: "rotas", type: "line", source: "rotas", paint: { "line-color": P.t["--info-cheio"], "line-width": 2.2, "line-dasharray": [2, 2] } },
       { id: "rotas-rot", type: "symbol", source: "rotas", layout: { "symbol-placement": "line-center", "text-field": ["get", "rot"], "text-font": FONTE_M, "text-size": 12 },
         paint: { "text-color": P.t["--info-cheio"], "text-halo-color": P.halo, "text-halo-width": 2 } },
@@ -466,10 +532,11 @@
       { id: "perc-setas", type: "symbol", source: "perc-linha", minzoom: 7, layout: { "symbol-placement": "line", "symbol-spacing": 90, "icon-image": "seta", "icon-size": ["interpolate", ["linear"], ["zoom"], 8, 0.75, 15, 1.05], "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-rotation-alignment": "map" } },
       { id: "perc-pontos", type: "circle", source: "perc-pontos", minzoom: 9, filter: ["!", ["get", "ponta"]], paint: { "circle-color": ["get", "cor"], "circle-radius": 3.6, "circle-stroke-color": P.t["--superficie"], "circle-stroke-width": 1.2 } },
       { id: "perc-pontas", type: "circle", source: "perc-pontos", filter: ["get", "ponta"], paint: { "circle-color": ["get", "cor"], "circle-radius": 7, "circle-stroke-color": P.forte, "circle-stroke-width": 2.4 } },
-      // a usina: o losango que cresce com o zoom (Levi, 11/11/2026), uma a uma (nunca agrupada). O anel vermelho que
-      // pulsava em volta da crítica saiu (Levi, 12/11/2026: "TIRE ESSA BORDA ENORME DAS UFVs em vermelho!")
+      // a usina: o ponto do COS (desde 17/12/2026; o losango até ali) que cresce com o zoom (Levi, 11/11/2026), uma a
+      // uma (nunca agrupada). O anel vermelho que pulsava em volta da crítica saiu (Levi, 12/11/2026: "TIRE ESSA BORDA
+      // ENORME DAS UFVs em vermelho!")
       // a usina escolhida no Usinas (01/12/2026, o painel da usina): o anel claro com o halo escuro, como o técnico
-      // escolhido (o anel branco), por baixo do losango
+      // escolhido (o anel branco), por baixo do ponto
       { id: "usinas-sel-halo", type: "circle", source: "usinas", filter: ["get", "sel"], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 15, 10, 21, 15, 30], "circle-color": P.t["--papel-tinta"], "circle-opacity": 0.55 } },
       { id: "usinas-sel", type: "circle", source: "usinas", filter: ["get", "sel"], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 12, 10, 17, 15, 25], "circle-color": "transparent", "circle-stroke-color": P.t["--papel"], "circle-stroke-width": 3 } },
       { id: "usinas", type: "symbol", source: "usinas", layout: { "icon-image": ["get", "icone"], "icon-size": tamanhoUsina(1),
@@ -504,7 +571,7 @@
         "circle-stroke-width": ["case", ["get", "sel"], 3.2, ["get", "velho"], 2.6, 1.8] } },
       { id: "tecnicos-ini", type: "symbol", source: "tecnicos", layout: { "text-field": ["get", "ini"], "text-font": FONTE_M, "text-size": 11, "text-allow-overlap": true, "text-ignore-placement": true },
         paint: { "text-color": ["case", ["get", "velho"], P.fraco, P.t["--fundo"]] } }
-    ];
+    ]);
     L.forEach(function (l) { if (!mapa.getLayer(l.id)) mapa.addLayer(l); });
     if (D.tv) mapa.setLayoutProperty("usinas", "visibility", "none");      // no vídeo wall, a bolinha no lugar do losango
     aplicarFoco();
@@ -563,6 +630,7 @@
     }
     var sat = fundoBase === "satelite";
     mapa.setLayoutProperty("satelite", "visibility", sat ? "visible" : "none");
+    if (mapa.getLayer("grade")) mapa.setLayoutProperty("grade", "visibility", sat ? "none" : "visible");
     SO_MAPA.forEach(function (id) { if (mapa.getLayer(id)) mapa.setLayoutProperty(id, "visibility", sat ? "none" : "visible"); });
     ["menor", "media", "maior", "rodovia"].forEach(function (v) {
       if (mapa.getLayer("via-" + v)) mapa.setPaintProperty("via-" + v, "line-opacity", sat ? (v === "menor" ? 0 : 0.55) : 1);
@@ -573,10 +641,12 @@
     });
   }
 
-  // o pulso das divisas do Brasil (sempre, pedido do Levi)
+  // o pulso das divisas do Brasil (o pedido do Levi de 11/11/2026), desde 17/12/2026 só no vídeo wall: na tela o litoral
+  // brilha parado, como no mapa do COS, e o mapa não fica redesenhando à toa (a transição de 1,3 s a cada 1,3 s o
+  // mantinha redesenhando o tempo todo)
   var fase = false;
   setInterval(function () {
-    if (!mapa.getLayer("brasil-borda")) return;
+    if (P.cos || !mapa.getLayer("brasil-borda")) return;
     fase = !fase;
     mapa.setPaintProperty("brasil-borda", "line-opacity", fase ? 0.35 : 0.95);
   }, 1300);
@@ -768,7 +838,7 @@
     var rt = e.target.closest("[data-eq-radar-tocar]");
     if (rt) { if (RAD.timer) radarParar(); else radarTocar(); return; }
     var f = e.target.closest("[data-eq-foco]");
-    if (f) { foco = f.getAttribute("data-eq-foco"); guardar(D.tv ? "nexus.equipe.foco.tv" : "nexus.equipe.foco", foco); aplicarFoco(); return; }
+    if (f) { foco = f.getAttribute("data-eq-foco"); if (D.tv) guardar("nexus.equipe.foco.tv", foco); aplicarFoco(); return; }
     var bb = e.target.closest("[data-eq-base]");
     if (bb && bb.hasAttribute("data-eq-sem-chave")) {
       // sem a chave da Esri: o botão diz o que falta (Levi, 12/11/2026: "CADÊ A OPÇÃO MAPA/SATÉLITE??")
@@ -776,7 +846,7 @@
       if (falta) { falta.hidden = !falta.hidden; bb.setAttribute("aria-expanded", String(!falta.hidden)); }
       return;
     }
-    if (bb) { fundoBase = bb.getAttribute("data-eq-base"); if (!D.tv) guardar("nexus.equipe.base", fundoBase); aplicarBase(); return; }
+    if (bb) { fundoBase = bb.getAttribute("data-eq-base"); aplicarBase(); return; }
     var b = e.target.closest("[data-eq-zoom]");
     if (!b) return;
     var q = b.getAttribute("data-eq-zoom"), dur = REDUZIDO ? 200 : 450;

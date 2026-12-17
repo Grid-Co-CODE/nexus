@@ -2128,9 +2128,12 @@ a.cli-kb-c[hidden]{display:none}
 .eq-leg-item .eq-leg-usina{margin:0 2px}
 .eq-leg-aviso{width:14px;height:10px;border-radius:2px;background:var(--alerta-cheio);opacity:.5}
 .eq-leg-foco{width:6px;height:6px;border-radius:50%;background:var(--severo)}
-.eq-leg-usina{display:inline-block;width:9px;height:9px;margin:0 7px 0 3px;border-radius:3px;background:var(--eq-verde);
-  transform:rotate(45deg)}
-.eq-leg-usina--anel{background:var(--superficie);border:1.5px solid var(--eq-verde)}
+/* a usina é o ponto do mapa do Monitoramento do COS (17/12/2026, Levi: "gostei muito do estilo dos pontos de usinas,
+   vamos usar!"): o ponto verde com o miolo vazado e o brilho em volta; o aro é a usina do percurso */
+.eq-leg-usina{display:inline-block;width:9px;height:9px;margin:0 7px 0 3px;border-radius:50%;
+  background:radial-gradient(circle,var(--superficie) 0 1.6px,var(--eq-verde) 2.1px);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--eq-verde) 22%,transparent)}
+.eq-leg-usina--anel{background:var(--superficie);border:1.5px solid var(--eq-verde);box-shadow:none}
 .eq-leg-nivel{display:inline-flex;align-items:center;gap:5px;color:var(--tinta-2)}
 .eq-leg-nivel::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--mudo)}
 .eq-leg-nivel--agir::before{background:var(--critico)}

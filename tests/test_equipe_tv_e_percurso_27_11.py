@@ -31,9 +31,10 @@ def _funcao(js: str, nome: str) -> str:
 
 
 def test_no_video_wall_o_satelite_e_fixo():
-    """O vídeo wall abre e fica no satélite (sem o botão Mapa | Satélite); fora dele, a escolha segue guardada."""
+    """O vídeo wall abre e fica no satélite (sem o botão Mapa | Satélite); fora dele, desde 17/12/2026 a tela sempre abre
+    no Mapa (test_equipe_mapa_ml::test_a_tela_sempre_abre_no_mapa_e_no_foco_tecnico)."""
     js = _js("campo-mapa.js")
-    assert re.search(r'var fundoBase = D\.satelite \? \(D\.tv \? "auto" : guardado\("nexus\.equipe\.base", "mapa"\)\) : "mapa";', js)
+    assert 'var fundoBase = D.satelite ? (D.tv ? "auto" : "mapa") : "mapa";' in js
     tpl = (RAIZ.parent / "torres" / "campo" / "templates" / "campo" / "_equipe_mapa_ml.html").read_text(encoding="utf-8")
     seg = tpl[tpl.index('aria-label="Fundo do mapa"') - 200:tpl.index('aria-label="Fundo do mapa"')]
     assert "{% if not mapa_js.tv %}" in seg, "no vídeo wall o Mapa | Satélite não aparece: o satélite é fixo"
