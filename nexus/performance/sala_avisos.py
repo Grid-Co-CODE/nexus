@@ -20,6 +20,12 @@ e elas saíram da Sala sem aviso; só se percebeu 4 dias depois. A plataforma pa
 (`Avisos.da_fonte`: {"tipo": "fonte", "usina" (a 1ª), "fonte", "usinas"}), e aqui ele entra no SINO (uma usina: o nome
 dela e "<fonte> deixou de listar esta usina", abrindo a Sala nela; várias: o título é a fonte, "Deixou de listar N
 usinas" e os nomes). No pop-up do canto não entra: o Levi escolheu ali só tracker e string.
+
+O ALARME DE TEMPERATURA (17/12/2026, tipo "temperatura"). Levi: "quero que fique mostrando o sensor de temperatura em
+tempo real. Caso chegue a 50 graus, manda um alarme [...] Manda notificação avisando", do inversor e do módulo. A plataforma
+solta UM aviso por usina por dia, na 1ª vez que um inversor ou o módulo da estação passa de 50 °C (`Avisos.da_temperatura`:
+{"tipo": "temperatura", "usina", "temp": {"inv", "c", "n", "mod"}, "inv"}), e aqui ele vai ao sino E ao pop-up (foi pedido
+como notificação), em vermelho, abrindo a Sala no inversor citado (só o módulo: na aba ETM).
 """
 import json
 import os
@@ -36,7 +42,8 @@ GUARDA = 600                    # avisos na cópia (a plataforma guarda 3 dias: 
 NO_SINO = 8
 NO_POPUP = 20
 LISTA_CURTA = 5                 # nomes que cabem numa linha; o resto vira "e mais N"
-TIPOS = ("parou", "voltou", "fonte")       # "fonte" = a fonte deixou de listar a usina (15/12/2026): só no sino
+TIPOS = ("parou", "voltou", "fonte", "temperatura")   # "fonte" (15/12/2026): só no sino; "temperatura" (17/12/2026)
+NO_POPUP_TIPOS = ("parou", "temperatura")
 
 _COPIA = {"t": 0.0, "seq": None, "avisos": [], "falhou": False}
 _EM_CURSO = [False]
@@ -69,7 +76,20 @@ def _limpo(a) -> dict | None:
              "strings": [x for x in strings if x["strings"]], "inv": _lista(a.get("inv")), "trk": _lista(a.get("trk"))}
     if a["tipo"] == "fonte":
         limpo.update(fonte=str(a.get("fonte") or "")[:80], usinas=_lista(a.get("usinas")) or [limpo["usina"][:80]])
+    if a["tipo"] == "temperatura":
+        t = a.get("temp") if isinstance(a.get("temp"), dict) else {}
+        limpo["temp"] = {"inv": str(t.get("inv") or "")[:80], "c": _graus(t.get("c")), "n": _inteiro(t.get("n")),
+                         "mod": _graus(t.get("mod"))}
     return limpo
+
+
+def _graus(v):
+    """°C de um aviso de temperatura, ou None (o que não é número sai)."""
+    return round(float(v), 1) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def _inteiro(v) -> int:
+    return int(v) if isinstance(v, int) and not isinstance(v, bool) and v > 0 else 0
 
 
 def ler(cfg, desde=None) -> dict | None:
@@ -221,6 +241,15 @@ def partes(a) -> tuple[list, str]:
         if len(us) == 1:
             return [((a.get("fonte") or "A fonte") + " deixou de listar esta usina", "alerta")], ""
         return [(f"Deixou de listar {len(us)} usinas", "alerta")], _curta(us)
+    if a["tipo"] == "temperatura":              # em vermelho: é o alarme que o Levi pediu, a 50 °C
+        t, out = a.get("temp") or {}, []
+        if t.get("c") is not None:
+            quem = t.get("inv") or "Inversor"
+            out.append((f"{quem} a {t['c']:.0f} °C" + (f" · {t['n']} inversores em 50 °C ou mais" if t.get("n", 0) > 1 else ""),
+                        "critico"))
+        if t.get("mod") is not None:
+            out.append((f"Módulo a {t['mod']:.0f} °C", "critico"))
+        return out or [("Temperatura em 50 °C ou mais", "critico")], ""
     voltou = a["tipo"] == "voltou"
     out, quais = [], []
     t = a["trackers"]
@@ -267,6 +296,9 @@ def item(a, hoje=None) -> dict:
         return {"id": a["id"], "tipo": "fonte", "usina": (a.get("fonte") or us[0]) if varias else us[0],
                 "hora": _hora(a, hoje), "partes": p, "quais": q, "link": _link_sala({} if varias else {"usina": us[0]})}
     ns = sum(len(x["strings"]) for x in a["strings"])
+    if a["tipo"] == "temperatura":              # o inversor citado na aba Strings; só o módulo, a aba ETM
+        return {"id": a["id"], "tipo": a["tipo"], "usina": a["usina"], "hora": _hora(a, hoje), "partes": p, "quais": q,
+                "link": _link_sala({"usina": a["usina"], "inv": a["inv"], "aba": "str" if a["inv"] else "etm"})}
     return {"id": a["id"], "tipo": a["tipo"], "usina": a["usina"], "hora": _hora(a, hoje), "partes": p, "quais": q,
             "link": _link_sala({"usina": a["usina"], "strings": ns, "inv": a["inv"], "trk": a["trk"]})}
 
@@ -286,8 +318,9 @@ def do_sino(cfg, email, leitor=None, em_fundo=True) -> dict | None:
 
 
 def do_popup(cfg, email, desde=None, leitor=None, em_fundo=True) -> dict | None:
-    """O pop-up: os avisos de PAROU depois de `desde` (o último que este navegador já mostrou) que a pessoa ainda não viu
-    no sino; a volta fica só no sino (escolha do Levi). {"seq", "n_sino", "avisos"} (do mais antigo ao mais novo)."""
+    """O pop-up: os avisos de PAROU e de TEMPERATURA (17/12/2026) depois de `desde` (o último que este navegador já
+    mostrou) que a pessoa ainda não viu no sino; a volta fica só no sino (escolha do Levi). {"seq", "n_sino", "avisos"}
+    (do mais antigo ao mais novo)."""
     if not _pessoa(email):
         return None
     c = copia(cfg, leitor, em_fundo)
@@ -297,4 +330,4 @@ def do_popup(cfg, email, desde=None, leitor=None, em_fundo=True) -> dict | None:
     corte = max(visto, desde if desde is not None else c["seq"])
     novos = [a for a in c["avisos"] if a["id"] > visto]
     return {"seq": c["seq"], "n_sino": len(novos),
-            "avisos": [item(a) for a in novos if a["id"] > corte and a["tipo"] == "parou"][-NO_POPUP:]}
+            "avisos": [item(a) for a in novos if a["id"] > corte and a["tipo"] in NO_POPUP_TIPOS][-NO_POPUP:]}

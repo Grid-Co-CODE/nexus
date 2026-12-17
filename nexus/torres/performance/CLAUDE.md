@@ -86,6 +86,14 @@ publicação de 30 min). Aqui, `nexus/performance/sala_avisos.py`:
   usinas" + os nomes (abre a Sala). **Não vai ao pop-up** (o Levi escolheu ali só tracker e string). Ordem de subida:
   o Nexus antes da plataforma (o tipo que o Nexus não conhece é descartado e a cópia anda para frente sem ele).
   Prova: `tests/test_sala_aviso_fonte_15_12.py`.
+- **O alarme de TEMPERATURA** (17/12/2026, tipo `temperatura`). Levi: "Caso chegue a 50 graus, manda um alarme [...]
+  Manda notificação avisando", do inversor e do módulo; um aviso por usina por dia (a regra mora na plataforma,
+  `Avisos.da_temperatura`: `{"tipo": "temperatura", "usina", "temp": {inv, c, n, mod}, "inv"}`). Aqui: `TIPOS` aceita,
+  `_limpo` guarda só número em `temp`, a frase é "<inversor> a NN °C" (+ " · N inversores em 50 °C ou mais") e/ou
+  "Módulo a NN °C", **em vermelho**, com o ícone `thermometer`. **Vai ao sino e ao pop-up** (`NO_POPUP_TIPOS`: foi
+  pedido como notificação). O link abre a Sala no inversor citado (aba Strings, onde está a coluna Temp.); só o módulo,
+  na aba ETM (`sala_novas.link` aceita `aba` explícita). O Nexus sobe antes da plataforma. Prova:
+  `tests/test_sala_aviso_temperatura_17_12.py`.
 Prova: `tests/test_sala_avisos_tempo_real_08_12.py` e a bancada no Edge sem janela (cartões, "+2 no sino", o visto e a linha
 dos que chegaram depois).
 

@@ -152,7 +152,7 @@
         {# os avisos do tempo real da Sala de controle (casca._perf_do_sino, 08/12/2026): o tracker que parou e a string sem
            corrente que a pessoa ainda não viu, um por usina a cada publicação; abrir o sino marca como visto (sala-avisos.js).
            Desde 15/12/2026 também a usina que a FONTE deixou de listar (tipo "fonte", um aviso por fonte, ícone próprio) #}
-        {% if sino %}{% for u in sino.perf %}{{ aviso_nt(u.link, 'check-circle' if u.tipo == 'voltou' else ('plugs' if u.tipo == 'fonte' else 'solar-panel'), u.usina, '', tres={'os_txt': '', 'acao': u.usina, 'quando_txt': u.hora, 'l2': u.partes, 'ativo': '', 'atividade': u.quais}) }}{% endfor %}
+        {% if sino %}{% for u in sino.perf %}{{ aviso_nt(u.link, 'check-circle' if u.tipo == 'voltou' else ('plugs' if u.tipo == 'fonte' else ('thermometer' if u.tipo == 'temperatura' else 'solar-panel')), u.usina, '', tres={'os_txt': '', 'acao': u.usina, 'quando_txt': u.hora, 'l2': u.partes, 'ativo': '', 'atividade': u.quais}) }}{% endfor %}
         {% if sino.n_perf > sino.perf|length %}<li class="nt-mais"><a href="{{ raiz }}/t/performance/sala-de-controle">E mais {{ sino.n_perf - sino.perf|length }} {{ 'aviso' if sino.n_perf - sino.perf|length == 1 else 'avisos' }} do tempo real: veja na Sala de controle</a></li>{% endif %}{% endif %}
         {# os avisos só do administrador (casca._sino_admin): as tarefas da semana sem usina do cadastro, que se ligam em
            Base → Ligações (sai sozinho quando a contagem zera); a análise diária da intranet com o que aprovar e a cópia

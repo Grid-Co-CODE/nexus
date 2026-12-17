@@ -69,7 +69,9 @@ def link(u) -> str:
     nome = str((u or {}).get("usina") or "").strip()
     if not nome:
         return SALA
-    base = [("usina", nome), ("aba", "str" if int(u.get("strings") or 0) or not u.get("trk") else "trk")]
+    # `aba` explícita (17/12/2026): o aviso de temperatura só do módulo abre a estação ("etm")
+    aba = u.get("aba") if u.get("aba") in ("str", "trk", "etm") else None
+    base = [("usina", nome), ("aba", aba or ("str" if int(u.get("strings") or 0) or not u.get("trk") else "trk"))]
     inv = [("inv", x) for x in _lista(u.get("inv"))]
     trk = [("trk", x) for x in _lista(u.get("trk"))]
     for extra in (inv + trk, inv, []):
