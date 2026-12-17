@@ -29,6 +29,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
 from . import comparar as C, geracao, historico_banco as HB, insumos as I, observacoes as O, publicar as PB
+from . import retiradas as R
 from .semana import _norm
 
 _BRT = timezone(timedelta(hours=-3))
@@ -877,11 +878,15 @@ def montar(sem: dict, publicadas: list[dict], filtros: dict, todos: bool = False
 
 
 # ── a fila que volta da página ──────────────────────────────────────────────────────────────────────────────
-def linhas_da_fila(sem: dict, itens: list) -> tuple[list[str], list[str]]:
+def linhas_da_fila(sem: dict, itens: list, voltam: dict | None = None) -> tuple[list[str], list[str]]:
     """(linhas, problemas) dos itens da fila que a página mandou: {os, tarefa, dia, turno}. O tipo e a tarefa vêm da
     SEMANA, não da página: só entra OS e tarefa que a semana tem (agenda ou pendentes), e nenhum texto livre chega ao
     arquivo que o motor e o robô do PCM leem. Dia "sem" = tirar da semana só aquela tarefa (pede a tarefa). As linhas
-    saem já mescladas entre si (`mesclar`): as tarefas tiradas da mesma OS numa linha só."""
+    saem já mescladas entre si (`mesclar`): as tarefas tiradas da mesma OS numa linha só.
+
+    `voltam` (17/12/2026, Tarefas e OS): {OS: item} das retiradas na criação da semana que podem voltar
+    (`retiradas.por_os`). O item da fila com `volta` traz a retirada de volta num dia: a OS e as tarefas vêm do item
+    das observações, não da página (`retiradas.linhas_de_volta`)."""
     tarefas: dict[str, dict[str, str]] = {}
     cods: dict[tuple[str, str], set] = {}            # os, tarefa -> os ativos dela na semana (a subtarefa, 19/10/2026)
     for r in (sem.get("rows") or []) + (sem.get("pendentes") or []):
@@ -897,6 +902,19 @@ def linhas_da_fila(sem: dict, itens: list) -> tuple[list[str], list[str]]:
         tur = str(it.get("turno") or "").strip()
         tarefa = str(it.get("tarefa") or "")
         codigo = str(it.get("codigo") or "").strip()
+        if it.get("volta"):
+            v = (voltam or {}).get(os_s)
+            if v is None:
+                problemas.append(f"OS {os_s[:12] or '(vazia)'}: não está entre as retiradas desta semana que podem voltar")
+            elif dia not in DIAS_REPROGRAMAR:
+                problemas.append(f"OS {os_s}: dia inválido ({dia[:12] or 'vazio'}); use segunda a sexta")
+            elif tur and tur not in TURNOS and tur != "manha":
+                problemas.append(f"OS {os_s}: turno inválido")
+            else:
+                for l in R.linhas_de_volta(v, dia, {"manha": "manhã"}.get(tur, tur)):
+                    if l not in linhas:
+                        linhas.append(l)
+            continue
         if not os_s.isdigit() or os_s not in tarefas:
             problemas.append(f"OS {os_s[:12] or '(vazia)'}: não está nesta semana")
             continue

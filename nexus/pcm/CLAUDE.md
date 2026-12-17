@@ -65,6 +65,7 @@ porquê em código (`fato_pendente_programacao`), para quem compara o publicado 
 | `gestao_confiab.py` | a Confiabilidade por ativo e o MTTR por equipe cluster da Gestão PCM, sobre a conta da Engenharia (a cópia de 5 min da torre de lá) |
 | `prova_gestao.py` + `.js` | a prova de que a Gestão PCM bate célula a célula com o painel (roda o JS dele no node) |
 | `semana.py` | as regras da semana que as telas Tarefas e OS, Quadro e Gerar usam: achar a semana, dia, situação, fora da jornada, a lista das tarefas (a tela Semana saiu em 12/10/2026) |
+| `retiradas.py` | As OS retiradas na criação da semana (o `não` e o `sem:` das observações) e as linhas do Voltar à programação (17/12/2026) |
 | `tarefas_tela.py` | **Tarefas e OS** (17/12/2026; seção própria abaixo): o atraso em três níveis, a data de cada tarefa e os filtros no modelo A do Histórico de OS |
 | `geracao.py` | roda o motor numa pasta por rodada, num subprocesso, a 1 pedido por segundo ao Fracttal; depois do motor, tira da planilha as tarefas do `sem:` das observações (`aplicar_sem`, 15/10/2026: o motor só o aplica nas OS de plano; seção do Quadro); `gerar_com_foto`, o mesmo com a FOTO do Fracttal e sem credencial (a prova) |
 | `insumos.py` | os insumos do motor guardados no Nexus, escritos na rodada no formato que o motor lê |
@@ -2048,6 +2049,23 @@ situação", "pode deixar os filtros suspensos".
   14/12"), não o valor ("seg"). O `horario=fora` (a jornada) ainda vale pela URL.
 - Prova: `tests/test_pcm_tarefas_os_17_12.py` (as regras, a tela e o painel no node pelo arnês do Quadro).
 
+
+### As retiradas na criação e o Voltar à programação (`retiradas.py`, 17/12/2026)
+
+O PCM tira OS ao gerar a semana (`OS; não` a inteira, `sem:` só umas tarefas; a W51 saiu com 60 e 5), o supervisor pede
+uma de volta e não havia como: o pin `OS; dia` no `Observacoes_Semana_Atual.txt` só mexe em linha que a planilha tem, e a
+fila do Quadro recusava OS fora da semana. O bloco "Retiradas na criação da semana" (no alto de Tarefas e OS, fechado)
+lista as das observações da semana no Nexus (`insumos.observacoes`), com a usina, o tipo e as abertas da Gestão PCM (a
+cópia da memória, sem esperar o download), a linha das observações no passar do mouse e, à parte, as linhas que o robô
+não leu (`observacoes.ler_linha` com problema). A que já voltou à semana pelo Fracttal ou já acabou não tem Voltar.
+- **Voltar** manda à fila do Quadro (`/t/pcm/quadro/reprogramar` com `de=tarefas` e o item `volta`): a OS e as tarefas
+  vêm das observações no servidor (`retiradas.por_os`, `linhas_de_volta`), nunca da página. A OS inteira vira
+  `OS; dia; ; turno`; o `sem:` vira `OS; dia; ; turno; só: tarefas` (partido em linhas de até 300 caracteres). Mesma
+  confirmação, mesmo registro, e volta a Tarefas e OS com o aviso. Gravar é do PCM (`pode_programar`).
+- **Na semana em curso quem traz a OS é o robô do PCM** (STEP A2a do `atualizacao_semanal.py`, 17/12/2026): o pin com dia
+  de uma OS que a planilha não tem puxa as tarefas dela do Fracttal com a data do pin, e ela entra como Reprogramada.
+  Sem esse passo no repositório do PCM, a linha grava e não faz nada.
+- Prova: `tests/test_pcm_retiradas_17_12.py`; com dados reais, a W51 deu 58 que podem voltar e 7 que já voltaram ou acabaram.
 ## Filtros em cascata (todas as telas do PCM com filtro; 09/10/2026)
 
 **O filtro na própria página** (Levi, 17/10/2026: "sempre que vou puxar um filtro ele carrega o site de novo, deveria só

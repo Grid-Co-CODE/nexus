@@ -26,7 +26,7 @@ from ..cadastro import setor_ids as SID
 from . import atribuicoes as AT, tecnicos_usina as TU
 from . import fama_quadro as FQ
 from . import copias_pcm as CP
-from . import nota_os as NO, publicar as PB, quadro as Q, semana as S, tarefas_tela as TT
+from . import nota_os as NO, publicar as PB, quadro as Q, retiradas as RT, semana as S, tarefas_tela as TT
 from ..auth import setor_telas as ST
 from ..prefixo import na_raiz
 from ..auth.origem import de_outro_site as _de_outro_site
@@ -397,6 +397,11 @@ def tarefas():
             etiquetas.append({"campo": campo, "rot": rot, "texto": txt[0] if len(txt) == 1 else f"{len(txt)} {plural}",
                               "todos": ", ".join(txt),
                               "href": "/t/pcm/tarefas?" + urlencode([kv for kv in sel_qs if kv[0] != campo])})
+    # as OS retiradas na criação da semana e o Voltar à programação (17/12/2026): pela fila do Quadro
+    dest = Q.destino(sem["week"], "publicada", Q.nexus_gera(current_app.config, sem["week"]), Q.hoje())
+    retiradas = _retiradas(current_app.config, sem, esperar=False)
+    aviso = {"aplicado": "Gravado nos ajustes da semana em curso: o robô do PCM traz a OS na próxima rodada (15 a 30 min).",
+             "salvo": "Gravado nas observações desta semana no Nexus: vale na próxima geração."}.get(a.get("feito") or "")
     datas = {d: dm for d, dm in ((r["_d"], r["_dm"]) for r in todas_semana) if d}
     rotulos = {"dia": {d: f"{S.NOMES_DIA[d]} · {datas[d]}" if d in datas else S.NOMES_DIA[d] for d in S.DIAS}}
     return render_template("pcm/tarefas.html", sem=sem, semanas=S.semanas(leitura.dados), linhas=linhas,
@@ -404,7 +409,10 @@ def tarefas():
                            filtros=filtros, horario=horario, campos_painel=TT.CAMPOS, painel=TT.painel(base, filtros),
                            contas=TT.contas(base, filtros), rotulos=rotulos, etiquetas=etiquetas,
                            url_limpar="/t/pcm/tarefas?" + urlencode([("semana", sem["week"])]),
-                           url_pagina=lambda n: "?" + urlencode(sel_qs + [("pagina", n)]), **ctx)
+                           url_pagina=lambda n: "?" + urlencode(sel_qs + [("pagina", n)]), retiradas=retiradas,
+                           destino=dest, pode=pode_programar(), dias_rp=[(d, Q.NOMES_DIA[d]) for d in Q.DIAS_REPROGRAMAR],
+                           turnos=Q.TURNOS, ret_aviso=aviso, ret_erro=str(a.get("erro") or "")[:300],
+                           ret_aberto=bool(aviso or a.get("erro")), **ctx)
 
 
 def gestao():
@@ -510,15 +518,22 @@ def quadro_reprogramar():
         itens = json.loads(f.get("itens") or "[]")
     except ValueError:
         itens = []
-    linhas, problemas = Q.linhas_da_fila(sem, itens)
+    # a retirada na criação que volta (17/12/2026, Tarefas e OS): só quando a fila traz uma
+    voltam = RT.por_os(_retiradas(cfg, sem)) if any(isinstance(i, dict) and i.get("volta") for i in
+                                                    (itens if isinstance(itens, list) else [])) else None
+    linhas, problemas = Q.linhas_da_fila(sem, itens, voltam)
     dest = _destino_quadro(cfg, base)
     quem = _quem()
     volta = {"semana": sem["week"]}
     if base["rodada"]:
         volta["rodada"] = base["rodada"]
     volta_equipe = _volta_equipe(f)
+    de_tarefas = f.get("de") == "tarefas"
 
     def _depois(**q):
+        if de_tarefas:
+            return redirect(na_raiz("/t/pcm/tarefas?") + urlencode(dict(semana=sem["week"], **q)) + "#retiradas",
+                            code=303)
         if volta_equipe:
             return redirect(na_raiz(_url_da_equipe(volta_equipe, volta, **q)), code=303)
         return redirect(na_raiz("/t/pcm/quadro?") + urlencode(dict(volta, **q)), code=303)
@@ -526,35 +541,40 @@ def quadro_reprogramar():
     volta.update({k: str(f.get("f_" + k))[:160] for k in Q.FILTROS if f.get("f_" + k)})
     if dest["id"] == "nexus":
         if problemas or not linhas:
-            ctx = _ctx_quadro(cfg, volta, erro="Nada foi gravado: " + ("; ".join(problemas) if problemas
-                                                                          else "a fila está vazia") + ".")
+            msg = "Nada foi gravado: " + ("; ".join(problemas) if problemas else "a fila está vazia") + "."
+            if de_tarefas:
+                return _depois(erro=msg[:300])
+            ctx = _ctx_quadro(cfg, volta, erro=msg)
             return render_template("pcm/quadro.html", **ctx), 400
         Q.salvar_no_nexus(cfg, sem["week"], linhas, quem, Q.tarefas_por_os(sem))
         return _depois(feito="salvo", n=len(linhas))
     if dest["id"] != "atual":
+        if de_tarefas:
+            return _depois(erro=("Esta semana não aceita gravar reprogramação: " + dest["texto"])[:300])
         ctx = _ctx_quadro(cfg, volta, erro="Esta semana não aceita gravar reprogramação: " + dest["texto"])
         return render_template("pcm/quadro.html", **ctx), 400
     itens_json = json.dumps(itens if isinstance(itens, list) else [], ensure_ascii=False)
     if not f.get("confirmo"):
         return render_template("pcm/reprogramar.html", **_ctx_reprogramar(cfg, sem["week"], linhas, problemas,
                                                                           itens_json,
-                                                                          volta_equipe=volta_equipe, volta=volta))
+                                                                          volta_equipe=volta_equipe, volta=volta,
+                                                                          de_tarefas=de_tarefas))
     if problemas or not linhas:
         return render_template("pcm/reprogramar.html", **_ctx_reprogramar(
             cfg, sem["week"], linhas, problemas, itens_json, erro="Nada foi gravado.",
-            volta_equipe=volta_equipe, volta=volta)), 400
+            volta_equipe=volta_equipe, volta=volta, de_tarefas=de_tarefas)), 400
     try:
         res = Q.aplicar_na_semana_em_curso(cfg, sem["week"], linhas, quem, f.get("sha_visto") or "",
                                            apagar_sem_semana=f.get("apagar") == "1", ativos=Q.tarefas_por_os(sem))
     except (Q.QuadroErro, PB.PublicacaoErro) as ex:
         return render_template("pcm/reprogramar.html", **_ctx_reprogramar(
             cfg, sem["week"], linhas, problemas, itens_json, erro=f"Não gravei: {ex}.",
-            volta_equipe=volta_equipe, volta=volta)), 409
+            volta_equipe=volta_equipe, volta=volta, de_tarefas=de_tarefas)), 409
     except Exception as ex:      # noqa: BLE001 — rede, GitHub fora: a tela diz e nada muda
         return render_template("pcm/reprogramar.html", **_ctx_reprogramar(
             cfg, sem["week"], linhas, problemas, itens_json,
             erro=f"O GitHub não respondeu ({type(ex).__name__}): confira o repositório antes de tentar de novo.",
-            volta_equipe=volta_equipe, volta=volta)), 502
+            volta_equipe=volta_equipe, volta=volta, de_tarefas=de_tarefas)), 502
     return _depois(feito="aplicado", n=len(linhas), commit=res.get("commit") or "")
 
 
@@ -1655,7 +1675,7 @@ def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], di
 
 
 def _ctx_reprogramar(cfg, semana: str, linhas: list, problemas: list, itens_json: str, erro: str | None = None,
-                    volta_equipe: str = "", volta: dict | None = None) -> dict:
+                    volta_equipe: str = "", volta: dict | None = None, de_tarefas: bool = False) -> dict:
     atual = Q.ler_atual(cfg)
     novo, res = ("", {"saem": [], "saem_outra_semana": []})
     if not atual["erro"] and linhas:
@@ -1666,7 +1686,21 @@ def _ctx_reprogramar(cfg, semana: str, linhas: list, problemas: list, itens_json
     filtros_volta = {k: volta[k] for k in _FILTROS_DA_EQUIPE if volta.get(k)} if volta_equipe else {}
     return {"semana": semana, "linhas": linhas, "problemas": problemas, "itens_json": itens_json, "atual": atual,
             "novo": novo, "res": res, "erro": erro, "volta_equipe": volta_equipe, "filtros_volta": filtros_volta,
-            "url_volta": _url_da_equipe(volta_equipe, volta) if volta_equipe else ""}
+            "url_volta": _url_da_equipe(volta_equipe, volta) if volta_equipe else "", "de_tarefas": de_tarefas}
+
+
+def _retiradas(cfg, sem: dict, esperar: bool = True) -> dict:
+    """As OS retiradas na criação da semana (`retiradas.da_semana`): as observações da semana no Nexus e as tarefas do
+    Fracttal da Gestão PCM (fora do ar: a lista sai sem usina e sem as abertas, e todas podem voltar). A tela não espera
+    o download da Gestão PCM (`esperar=False`, a cópia da memória: até 30 s depois de um reinício); o Gravar espera."""
+    texto = I.observacoes(geracao.pasta_trabalho(cfg), sem["week"])
+    tarefas = None
+    try:
+        lei = fonte.ler_gestao(cfg) if esperar else fonte.ler_gestao_sem_esperar(cfg)
+        tarefas = ((lei.dados if lei is not None else None) or {}).get("tarefas")
+    except Exception:      # noqa: BLE001 — a Gestão PCM fora do ar não derruba a lista
+        log.warning("retiradas: Gestão PCM fora do ar", exc_info=True)
+    return RT.da_semana(texto, sem, tarefas)
 
 
 # ── as reprogramações da semana em curso (19/10/2026, `quadro_reprogramacoes`) ─────────────────────────────────────
