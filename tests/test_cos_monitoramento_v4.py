@@ -228,17 +228,19 @@ def test_o_v4_so_entra_na_aba_monitoramento(tela):
 def _seletores(css: str) -> list:
     """Os seletores de cada regra do CSS (sem os comentários e sem o corpo das regras, @keyframes inclusive)."""
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
-    saida, nivel, atual = [], 0, ""
+    saida, pilha, atual = [], [], ""                       # a pilha: o seletor de cada bloco aberto
     for ch in css:
         if ch == "{":
-            if nivel == 0:
-                saida.append(atual.strip())
-            nivel += 1
+            sel = atual.strip()
+            if not pilha or pilha[-1].startswith("@media"):  # a regra de fora e a de dentro de um @media
+                saida.append(sel)
+            pilha.append(sel)
             atual = ""
         elif ch == "}":
-            nivel -= 1
+            if pilha:
+                pilha.pop()
             atual = ""
-        elif nivel == 0 or (nivel == 1 and saida and saida[-1].startswith("@media")):
+        elif not pilha or pilha[-1].startswith("@media"):
             atual += ch
     return [s for s in saida if s and not s.startswith("@keyframes")]
 
@@ -301,6 +303,26 @@ def test_o_verde_da_volta_aparece_mesmo_com_usina_parada_na_grade():
     assert 'if (temVermelho()) { pintarFundo("red"); }' not in troca
     assert "if (!mud.length && !fundoTimer)" in troca and "PESO_DA_COR" in troca and ".forEach(anunciar)" in troca
     assert 'c === "grn" ? 8000 : 4000' in js and "PESO_DA_COR = { grn: 0, amb: 1, red: 2 }" in js
+
+
+def test_a_janela_nao_prende_a_caixa_da_curva():
+    """A caixa da curva (`#cos-inv-dica`) é fixa e posicionada pelo mouse na tela, dentro da janela. Um backdrop-filter (ou
+    transform, filter, perspective, contain, will-change) na própria janela a prendia à janela: ela ia parar à direita do
+    mouse e era cortada pela borda (o dono, 17/12/2026: "fica sumindo conforme vou passando na curva")."""
+    proibidos = ("backdrop-filter", "transform", "filter", "perspective", "contain", "will-change")
+    for nome in ("monitoramento-v4.css", "inversores.css"):
+        css = re.sub(r"/\*.*?\*/", "", (STATIC / "cos" / nome).read_text(encoding="utf-8"), flags=re.S)   # o comentário não é seletor
+        achou = 0
+        for bloco in css.split("}"):                      # cada regra, inclusive a de dentro de um @media
+            if "{" not in bloco:
+                continue
+            seletores, corpo = bloco.rsplit("{", 1)
+            alvos = [x.strip() for x in seletores.split(",")]
+            if any(re.fullmatch(r"(\.cos-inv-dlg|#cos-inv-dlg)(\[open\])?", x) for x in alvos):
+                props = [d.split(":", 1)[0].strip() for d in corpo.split(";") if ":" in d]
+                assert not set(props) & set(proibidos), (nome, seletores, props)
+                achou += 1
+        assert achou, nome                                  # a regra da janela existe nos dois arquivos: o teste não é cego
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="sem node nesta máquina")

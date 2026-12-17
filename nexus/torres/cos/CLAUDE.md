@@ -726,7 +726,10 @@ Ignora esse monitoramento que já existe no nexus" (a Performance › Tempo real
     logo depois do anúncio, e o verde nunca aparecia).
   - **A janela no padrão da ficha**: o cabeçalho, a faixa (Potência agora, Máxima do dia, Energia hoje, Inversores online,
     "vs. ontem até esta hora") e a tabela dos inversores (carga e temperatura) são as peças da janela MOVIDAS, nunca
-    refeitas: os ouvintes continuam. Os números saem do que o `inversores.js` já leu (`window.NexusCosJanela`: o cartão ao
+    refeitas: os ouvintes continuam. **A janela não leva backdrop-filter, transform, filter, perspective, contain nem
+    will-change** (17/12/2026): qualquer um deles a torna a referência do `position:fixed` da caixa da curva
+    (`#cos-inv-dica`), que ia parar longe do mouse e era cortada pela borda da janela; o teste
+    `test_a_janela_nao_prende_a_caixa_da_curva` cobra. Os números saem do que o `inversores.js` já leu (`window.NexusCosJanela`: o cartão ao
     vivo, a curva de um dia, o dia à vista), sem pedido próprio.
   - **O mapa (Grade | Mapa, a etapa 2, no mesmo dia).** Cada usina no seu lugar, na cor do cartão, ligada ao COS
     (Fortaleza); as sub-usinas do mesmo lugar abrem numa espiral em volta dele; o painel de alertas, por grupo, ordena
