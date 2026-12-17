@@ -2825,12 +2825,17 @@ técnico são só a trava. Sem encerramento por inatividade, sem intervalo, sem 
 `POST /t/campo/equipe/posicoes` (combinado com a sessão Nexus Field), em TODO lote, também no aviso sem permissão e no
 de encerramento (`pontos: []`, sempre com o `fuso`):
 
-    "expediente": {"inicio": <ms UTC>, "fim": <ms UTC ou null>, "por": "tecnico" | "trava" | "sair" | null}
+    "expediente": {"n": <inteiro >= 1>, "inicio": <ms UTC>, "fim": <ms UTC ou null>, "por": "tecnico" | "trava" | "sair" | null}
     "ajustes": {..., "termoEm": <ms UTC da ciência ou null>}
 
 - O corpo antigo segue valendo (a 1.2.x não manda os campos). **O campo torto nunca vira 400** (o 400 apaga o lote na
   casca): vale como se não tivesse vindo. O `termoEm` torto vale como null e não derruba os outros ajustes.
-- O lote fora de ordem: por pessoa e aparelho vale o `inicio` maior; no mesmo `inicio`, o que tem `fim` vence o aberto.
+- O lote fora de ordem: por pessoa e aparelho vale o `n` maior (o número do aparelho, que sobe a cada Iniciar e nunca
+  volta); no mesmo `n`, o que tem `fim` vence o aberto. **Pelo `n`, não pelo `inicio`**: depois de a rede acertar o
+  relógio do celular, o expediente mais novo pode ter o `inicio` menor (o caso da sessão Nexus Field, 17/12/2026: o A
+  "às 14:00" com o relógio 4 h adiantado, fechado pela casca, e o C às 10:21). Sem o `n` (ausente ou torto, nunca 400),
+  pelo `inicio`; entre aparelhos da mesma pessoa, também pelo `inicio`. O lote de `n` menor não mexe no estado, e os
+  pontos dele valem. O `fim` pode passar um pouco das 22h; a régua das 6h às 22h segue sobre cada ponto.
 - O ponto fora de [inicio, fim] cai, sem folga.
 - O que a casca faz (a sessão Nexus Field, 17/12/2026, com os cinco corpos de exemplo gerados pelo código dela, que são
   a prova em `test_equipe_lgpd_v6_17_12.py`): `"expediente": null` = a conta que nunca iniciou um expediente (o aviso

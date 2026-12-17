@@ -298,6 +298,48 @@ def test_4_o_fim_igual_ao_inicio_vale(app, cliente, banco, ms, relogio):
     assert SI.situacao(est, USINAS, AGORA)["chave"] == "fora_expediente"
 
 
+# ── a ordem pelo número do expediente (a sessão Nexus Field, 17/12/2026) ──────────────────────────────────────────────
+# O relógio do celular 4 h adiantado: o A começa "às 14:00", a rede acerta o relógio, a casca fecha o A "às 14:20" e o
+# técnico inicia o C às 10:21, com o início MENOR que o do A. Pelo início, o A encerrado valeria o dia todo.
+A_ADIANTADO = {"n": 2, "inicio": _ms(AGORA + timedelta(hours=2)), "fim": _ms(AGORA + timedelta(hours=2, minutes=20)),
+               "por": "trava"}
+C_ACERTADO = {"n": 3, "inicio": _ms(AGORA - timedelta(minutes=99)), "fim": None, "por": None}
+
+
+def _sem_n(e):
+    return {k: v for k, v in e.items() if k != "n"}
+
+
+def test_vale_o_expediente_de_numero_maior():
+    assert EX.ler(A_ADIANTADO) == A_ADIANTADO and EX.ler(C_ACERTADO) == C_ACERTADO
+    assert EX.vence(A_ADIANTADO, C_ACERTADO) and not EX.vence(C_ACERTADO, A_ADIANTADO)
+    assert EX.vence(C_ACERTADO, {**C_ACERTADO, "fim": _ms(AGORA), "por": "tecnico"})        # o mesmo n, encerrado
+    assert not EX.vence({**C_ACERTADO, "fim": _ms(AGORA), "por": "tecnico"}, C_ACERTADO)
+    # o n torto vale como sem o número: o expediente continua valendo, pela regra do início
+    for torto in (0, -1, True, 1.5, "2", None, float("nan"), float("inf")):
+        assert EX.ler({**C_ACERTADO, "n": torto}) == _sem_n(C_ACERTADO), torto
+    assert EX.vence(_sem_n(C_ACERTADO), _sem_n(A_ADIANTADO))                                 # sem o n, o início
+    assert EX.vence(A_ADIANTADO, _sem_n(C_ACERTADO)) is False                                # só um com o n: o início
+    assert EX.vence(C_ACERTADO, A_ADIANTADO, por_n=False)                                     # entre aparelhos
+
+
+def test_o_relogio_acertado_nao_tira_o_tecnico_do_mapa(app, cliente, banco, ms, relogio):
+    chave = _chave(cliente)
+    srv = S.do_app(app)
+    assert _posicoes(cliente, chave, [], expediente=A_ADIANTADO).status_code == 200
+    assert _posicoes(cliente, chave, [_ponto(5)], expediente=C_ACERTADO).get_json()["aceitos"] == 1
+    est = srv.estado_de(TECNICO)
+    assert est["expediente"]["expediente"] == C_ACERTADO
+    s = SI.situacao(est, USINAS, AGORA)
+    assert s["chave"] != "fora_expediente" and s["no_mapa"]
+    # a repetição do encerramento do A (n menor) não mexe no estado; o ponto do lote de n menor vale pelo próprio lote
+    assert _posicoes(cliente, chave, [], expediente=A_ADIANTADO).status_code == 200
+    assert srv.estado_de(TECNICO)["expediente"]["expediente"] == C_ACERTADO
+    antigo = {"n": 1, "inicio": _ms(AGORA - timedelta(hours=4)), "fim": _ms(AGORA - timedelta(hours=3)), "por": "tecnico"}
+    assert _posicoes(cliente, chave, [_ponto(200)], expediente=antigo).get_json()["aceitos"] == 1
+    assert srv.estado_de(TECNICO)["expediente"]["expediente"] == C_ACERTADO
+
+
 def test_o_expediente_sobrevive_ao_reinicio(app, cliente, banco, ms, relogio):
     chave = _chave(cliente)
     _posicoes(cliente, chave, [_ponto(0)], expediente=ABERTO)

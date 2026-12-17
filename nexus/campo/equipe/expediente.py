@@ -10,7 +10,7 @@ continua no mapa.
 O contrato da casca 1.3.0 no `POST /t/campo/equipe/posicoes` (combinado com a sessão Nexus Field em 17/12/2026): todo lote
 leva
 
-    "expediente": {"inicio": <ms UTC>, "fim": <ms UTC ou null>, "por": "tecnico" | "trava" | "sair" | null}
+    "expediente": {"n": <inteiro >= 1>, "inicio": <ms UTC>, "fim": <ms UTC ou null>, "por": "tecnico" | "trava" | "sair" | null}
 
 - `fim` preenchido = o expediente acabou (o lote pode vir com `pontos: []`, e a casca o reenvia até o 200); `por` só vem
   junto com o `fim`;
@@ -28,8 +28,15 @@ leva
 - o `fim` igual ao `inicio` vale: a trava fecha assim o expediente que ficou aberto com a data errada (o relógio do
   celular adiantado e depois corrigido);
 - o campo torto nunca vira 400 (o 400 apaga o lote na casca): vale como se não tivesse vindo (`ler` devolve None);
-- o lote fora de ordem: por pessoa e aparelho vale o expediente de `inicio` maior; no mesmo `inicio`, o que tem `fim`
-  vence o que não tem (o lote atrasado não reabre o expediente encerrado);
+- o lote fora de ordem: por pessoa e aparelho vale o expediente de `n` maior (o número do aparelho, que sobe 1 a cada
+  Iniciar e nunca volta); no mesmo `n`, o que tem `fim` vence o que não tem (o lote atrasado não reabre o expediente
+  encerrado). Pelo `n` e não pelo `inicio` porque, depois de a rede acertar o relógio do celular, o expediente mais novo
+  pode ter o `inicio` MENOR (a sessão Nexus Field, 17/12/2026: o A começou "às 14:00" com o relógio 4 h adiantado, a
+  casca o fechou, e o C começou às 10:21; pelo `inicio`, o A encerrado ficaria valendo o dia todo e o técnico sumiria
+  do mapa). Sem o `n` (ausente ou torto, que nunca vira 400), a regra pelo `inicio`; entre aparelhos da mesma pessoa,
+  também pelo `inicio` (o `n` é de cada aparelho). O lote de `n` menor não mexe no estado, e os pontos dele valem;
+- o `fim` pode passar um pouco das 22h (a casca não deixa o fim antes do último ponto); a régua das 6h às 22h segue
+  sobre cada ponto;
 - o ponto fora de [inicio, fim] cai sem erro, sem folga (as duas horas são do mesmo relógio do celular). A janela das 6h às
   22h na hora do técnico segue como trava nas duas pontas (`JANELA_H`).
 
@@ -65,8 +72,24 @@ def _ms(v) -> int | None:
     return int(v)
 
 
+def _n(v) -> int | None:
+    """O número do expediente no aparelho: inteiro >= 1 (o JSON 1.0 também); o torto vale como sem o número."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v < 1:
+        return None
+    if isinstance(v, float) and not v.is_integer():
+        return None
+    return int(v)
+
+
 def ler(bruto) -> dict | None:
-    """O `expediente` do lote conferido contra o contrato, ou None (sem o campo ou torto: vale a regra antiga)."""
+    """O `expediente` do lote conferido contra o contrato, ou None (sem o campo ou torto: vale a regra antiga). O `n`
+    entra só quando vem certo; torto, o expediente vale sem ele."""
+    exp = _ler(bruto)
+    n = _n(bruto.get("n")) if exp is not None else None
+    return exp if n is None else {"n": n, **exp}
+
+
+def _ler(bruto) -> dict | None:
     if not isinstance(bruto, dict) or not {"inicio", "fim", "por"} <= set(bruto):
         return None
     inicio, por = _ms(bruto["inicio"]), bruto["por"]
@@ -80,11 +103,17 @@ def ler(bruto) -> dict | None:
     return {"inicio": inicio, "fim": fim, "por": por}
 
 
-def vence(atual: dict | None, novo: dict) -> bool:
-    """O `novo` toma o lugar do `atual`: o de `inicio` maior; no mesmo `inicio`, o encerrado vence o aberto."""
-    if atual is None or novo["inicio"] > atual["inicio"]:
+def vence(atual: dict | None, novo: dict, por_n: bool = True) -> bool:
+    """O `novo` toma o lugar do `atual`: o de `n` maior (os dois com o `n`, e `por_n`) ou, sem ele, o de `inicio`
+    maior; no mesmo, o encerrado vence o aberto."""
+    if atual is None:
         return True
-    return novo["inicio"] == atual["inicio"] and atual.get("fim") is None and novo["fim"] is not None
+    if por_n and atual.get("n") is not None and novo.get("n") is not None:
+        if novo["n"] != atual["n"]:
+            return novo["n"] > atual["n"]
+    elif novo["inicio"] != atual["inicio"]:
+        return novo["inicio"] > atual["inicio"]
+    return atual.get("fim") is None and novo["fim"] is not None
 
 
 def dentro(t_ms: int, exp: dict) -> bool:
@@ -133,8 +162,8 @@ class Expedientes:
                 log.warning("equipe: o arquivo dos expedientes não abriu (%s)", type(e).__name__)
 
     def de(self, pessoa_id) -> dict | None:
-        """{"expediente": o de `inicio` maior entre os aparelhos da pessoa (ou None: a casca antiga, ou a nova que nunca
-        iniciou), "fuso", "nova"}, ou None (nunca veio lote)."""
+        """{"expediente": o de agora de cada aparelho e, entre os aparelhos da pessoa, o de `inicio` maior (o `n` é de
+        cada aparelho; None: a casca antiga, ou a nova que nunca iniciou), "fuso", "nova"}, ou None (nunca veio lote)."""
         with self._trava:
             r = self._por_pessoa.get(pessoa_id)
             if not r:
@@ -142,7 +171,7 @@ class Expedientes:
             exps = [e for e in (r.get("por_aparelho") or {}).values() if e]
             melhor = None
             for e in exps:
-                if vence(melhor, e):
+                if vence(melhor, e, por_n=False):
                     melhor = e
             return {"expediente": dict(melhor) if melhor else None, "fuso": r.get("fuso"), "nova": bool(r.get("nova"))}
 
@@ -157,7 +186,7 @@ class Expedientes:
             r = self._por_pessoa.setdefault(pessoa_id, {"fuso": None, "por_aparelho": {}})
             mudou = False
             guardado = (r["por_aparelho"] or {}).get(aparelho)
-            atrasado = exp is not None and guardado is not None and exp["inicio"] < guardado["inicio"]
+            atrasado = exp is not None and guardado is not None and vence(exp, guardado)
             if not atrasado and fuso is not None and r.get("fuso") != fuso:
                 r["fuso"], mudou = fuso, True
             if not atrasado and bool(r.get("nova")) != bool(nova):
