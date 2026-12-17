@@ -179,16 +179,16 @@ def _acessos(srv):
 
 # ── quem vê ────────────────────────────────────────────────────────────────────────────────────────────────────────
 def test_a_tela_esta_logo_depois_da_visao_do_cliente_e_e_dos_setores_com_nivel():
-    """De 27/11 a 17/12/2026 o mapa foi de todo setor da Grid (`de_todos`). Desde a versão 6 do termo do Nexus Field
-    (17/12/2026), só dos setores com nível (`NIVEL_DO_SETOR`): o COS e o Supervisor de Contrato, tudo; a Supervisão
-    Campo, a equipe dela; o PCM e a Performance, o resumo dos deslocamentos. O Responsável UFV saiu."""
+    """O mapa é de todo setor da Grid (`de_todos`, desde 27/11/2026); o que cada um vê é da rota, pela versão 6 do termo
+    do Nexus Field (17/12/2026, `NIVEL_DO_SETOR`): o COS e o Supervisor de Contrato, tudo; a Supervisão Campo, a equipe
+    dela; o PCM e a Performance, o resumo dos deslocamentos; os outros, só as usinas. Os donos são esses cinco."""
     from nexus.torres.campo import TORRE
     from nexus.torres.campo import equipe_tela as ET
     ids = [t.id for t in TORRE.telas]
     # a Usinas veio do Comando em 16/11/2026 e entra entre as duas (no menu da Grid, logo abaixo da Visão do responsável)
     assert ids.index("equipe") == ids.index("usinas") + 1 == ids.index("cliente") + 2
     t = TORRE.tela("equipe")
-    assert t.nome == "Mapa de equipe" and t.de_todos is False
+    assert t.nome == "Mapa de equipe" and t.de_todos is True
     assert set(t.do_setor) == set(ET.NIVEL_DO_SETOR) == {SID.COS, SID.SUPERVISOR_CONTRATO, SID.SUPERVISAO_CAMPO,
                                                           SID.PCM, SID.PERFORMANCE}
     assert ET.NIVEL_DO_SETOR == {SID.COS: "tudo", SID.SUPERVISOR_CONTRATO: "tudo", SID.SUPERVISAO_CAMPO: "equipe",
@@ -198,8 +198,9 @@ def test_a_tela_esta_logo_depois_da_visao_do_cliente_e_e_dos_setores_com_nivel()
 def test_quem_ve_o_que_pela_versao_6_do_termo(app, cliente, pontos, setor, monkeypatch):
     """17/12/2026, a versão 6 do termo do Nexus Field (desfaz o "liberado para todo mundo" de 27/11/2026): o COS e o
     Supervisor de Contrato veem todos os técnicos, o mapa e a rota; o PCM e a Performance, só o resumo dos
-    deslocamentos (sem posição, sem rota, e o Usinas sim); o Responsável UFV e os outros setores, nada (nem o Usinas).
-    O piloto segue só do administrador; quem está sem setor no Nexus, o setor que não se lê e o cliente, não."""
+    deslocamentos (sem posição, sem rota, e o Usinas sim); os outros setores, só as usinas, sem técnico (o Levi, no
+    mesmo dia: "Agora o resto só fica vendo as usinas mesmo, não vê técnico não"). O piloto segue só do administrador;
+    quem está sem setor no Nexus, o setor que não se lê e o cliente, nada."""
     assert not setor_telas.ligado(app.config)                         # o portão por setor desligado, como no teste
     for sid in (SID.COS, SID.SUPERVISOR_CONTRATO):
         setor[EMAIL[PCM]] = {"id": sid, "nome": f"Setor {sid}"}
@@ -221,11 +222,17 @@ def test_quem_ve_o_que_pela_versao_6_do_termo(app, cliente, pontos, setor, monke
             assert st == 200 and NOME[NA_USINA] not in html and "eq-perc-linha" not in html, (sid, q)
         assert cliente.get(URL_ROTA, query_string={"tecnico": NA_USINA, "usina": USINA_B}).status_code == 403
         assert _html(cliente, query_string={"ver": "usinas"})[0] == 200
-    for sid in (SID.RESPONSAVEL_UFV, SID.ENGENHARIA, SID.ZELADORIA, SID.SEGURANCA, SID.CHAMADOS):
+    for sid in (SID.RESPONSAVEL_UFV, SID.ENGENHARIA, SID.ZELADORIA, SID.SEGURANCA, SID.CHAMADOS, 11):  # 11 = Manutenção, no ar
         setor[EMAIL[PCM]] = {"id": sid, "nome": f"Setor {sid}"}
-        st, html = _html(_entrar(cliente, EMAIL[PCM]))
-        assert st == 403 and NOME[NA_USINA] not in html and "Os outros setores e o cliente não veem" in html, sid
-        assert _html(cliente, query_string={"ver": "usinas"})[0] == 403, sid
+        pontos.registro.novos()
+        for q in (TECNICOS, {}, {"ver": "usinas"}, {"tecnico": NA_USINA}, {"tv": "1"},
+                  {"tecnico": NA_USINA, "de": "2026-11-08T06:00", "ate": "2026-11-08T12:00"}):
+            st, html = _html(_entrar(cliente, EMAIL[PCM]), query_string=q)
+            assert st == 200 and "eq-usinas" in html, (sid, q)
+            assert "Os outros setores veem só as usinas, sem técnico" in " ".join(html.split()), (sid, q)
+            assert NOME[NA_USINA] not in html and "eq-perc-linha" not in html and 'class="cn-seg eq-ver"' not in html, \
+                (sid, q)
+        assert _acessos(pontos) == [], sid                          # sem técnico, sem dado pessoal: nada a registrar
         assert cliente.get(URL_ROTA, query_string={"tecnico": NA_USINA, "usina": USINA_B}).status_code == 403, sid
     # sem setor, e com o setor que não se lê
     setor.pop(EMAIL[PCM])

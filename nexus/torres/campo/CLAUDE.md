@@ -2815,10 +2815,14 @@ Minha equipe; o menu é só o atalho):
 | Supervisão Campo (6) | `equipe`: só os técnicos das equipes em que a pessoa é o Responsável O&M de uma usina (`_do_guarda_chuva`, a regra da Minha equipe); sem saber quem é, ninguém |
 | PCM (9) e Performance (2) | `resumo`: só o resumo dos deslocamentos entre usinas dos últimos 7 dias (`_tela_resumo`, `equipe_resumo.html`, "abriu_resumo" no registro), sem posição, sem percurso, sem rota; o painel da usina sem os técnicos mais perto |
 | Administrador | tudo, com o registro de cada acesso |
-| Responsável UFV, os outros setores e o cliente | nada, nem o Usinas (o botão "Ver no Mapa de equipe" do Clima some para eles) |
+| Os outros setores da Grid (Engenharia, Zeladoria, Segurança, Manutenção, Chamados...) | `usinas`: só o Usinas, sem técnico (Levi, 17/12/2026: "Agora o resto só fica vendo as usinas mesmo, não vê técnico não"); a tela abre direto nele, sem o botão Técnicos; o painel da usina sem os técnicos mais perto; nada vai ao registro (não há dado pessoal) |
+| Sem setor no Nexus, o setor que não se lê e o cliente | nada (403) |
 
-A tela deixou de ser `de_todos`: os donos são os cinco setores com nível. O Usinas (sem técnico) vale para os três
-níveis. **Decisão que espera o Levi:** se os setores sem nível voltam a ver o Usinas.
+A tela segue `de_todos` (o menu é de todo setor da Grid); o que cada um vê é da rota. Os donos (`do_setor`) são os
+cinco setores com nível. O setor "Responsáveis UFV" (10) não existe mais no ar (conferido em 17/12/2026 em Base ›
+Acessos: nenhuma pessoa): quem responde por usina está na Supervisão Campo, e o guarda-chuva dela é justamente o
+Responsável O&M da ficha. Os rótulos "Responsável UFV" das outras telas (Central de atenção, PT, HSEQ, e-mails,
+planilhas; 62 arquivos) são o campo da ficha da usina e ficaram como estão.
 
 **O expediente** (`campo/equipe/expediente.py`). A coleta vale do Iniciar ao Encerrar expediente; as 22h na hora do
 técnico são só a trava. Sem encerramento por inatividade, sem intervalo, sem justificativa. O contrato da casca 1.3.0 no

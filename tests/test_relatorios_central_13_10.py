@@ -106,9 +106,8 @@ def test_a_performance_ve_os_tres_relatorios_sem_marcar_nada(app, setores):
                                                           "base/equipamentos", "base/metas"}
         # a Recoleta pelas fontes é do setor Performance desde 17/11/2026 (Levi: "so quem e do setor Performance")
         # e as Limitações de potência, desde 19/11/2026 (mudaram para a Performance e ganharam a tela de painel)
-        # a Caixa é de todos (03/11); o Quadro da equipe da Performance (04/11); o Mapa de equipe (08/11/2026) é, desde
-        # a versão 6 do termo (17/12/2026), do COS, do Supervisor de Contrato, da Supervisão Campo, do PCM e da
-        # Performance (os dois últimos, só o resumo dos deslocamentos); o Responsável UFV saiu
+        # a Caixa é de todos (03/11); o Quadro da equipe da Performance (04/11); o Mapa de equipe (08/11/2026) é de
+        # todos (27/11/2026), e o que cada setor vê é da rota (a versão 6 do termo, 17/12/2026)
         # os do PCM (14/10/2026) são do setor PCM: os relatórios (nexus/pcm/relatorios, tests/test_relatorios_pcm.py) e o
         # Acompanhamento (nexus/pcm/acompanhamento, tests/test_pcm_acompanhamento.py)
         # e, desde 16/10/2026, o Gerar a semana e o Quadro da semana (Levi: "administradores e pessoas do setor de PCM
@@ -128,7 +127,7 @@ def test_a_performance_ve_os_tres_relatorios_sem_marcar_nada(app, setores):
         # (as Ocorrências do Campo, de 18/10/2026, saíram em 15/11/2026: o caminho é a Caixa de entrada do Comando)
         assert ST.das_do_setor(SID.RESPONSAVEL_UFV) == ST.das_do_setor({"id": SID.RESPONSAVEL_UFV, "nome": "Responsável UFV"}) == {
             "pcm/gerar", "pcm/quadro", "pcm/fora-da-programacao", "pcm/tecnicos-por-usina",
-            "comando/caixa-de-entrada", "comando/contratos",
+            "comando/caixa-de-entrada", "comando/contratos", "campo/equipe",
             "campo/verificacao-os"}                 # a Verificação de OS (11/12/2026): PCM, Supervisão de Campo e Responsável UFV
         assert ST.das_do_setor(None) == set() and ST.das_do_setor({"nome": "PCM"}) == set()
 

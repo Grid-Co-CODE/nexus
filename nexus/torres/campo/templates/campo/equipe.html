@@ -24,6 +24,10 @@
         {% call explica('O que este mapa mostra') %}
           <p><b>Usinas.</b> As usinas em operação com coordenada no cadastro do Nexus, no mesmo mapa do Técnicos e sem
           técnico nenhum: esta visão não lê a posição de ninguém e não grava nada na trilha de acessos.</p>
+          {# o nível "usinas" (Levi, 17/12/2026: "Agora o resto só fica vendo as usinas mesmo, não vê técnico não") #}
+          <p><b>Quem vê.</b> As usinas, todo setor da Grid. Os técnicos, o COS e o Supervisor de Contrato (todos), a
+          Supervisão Campo (os das equipes dela) e, só no resumo dos deslocamentos, o PCM e a Performance. Os outros
+          setores veem só as usinas, sem técnico; o cliente não vê.</p>
           <p><b>Incluir clima.</b> O botão põe no mapa os alertas de clima POR USINA, pela mesma regra e pelas mesmas
           fontes do Mapa de risco da Performance (os avisos do INMET, os focos do INPE, o risco de fogo e o fogo das
           últimas 24 h da NASA): a cor da usina é o nível do alerta, a mancha é a área do aviso e o ponto laranja é o
@@ -47,8 +51,8 @@
           parar a coleta de alguém.</p>
           <p><b>Quem vê.</b> O COS e o Supervisor de Contrato veem todos os técnicos, a posição de agora e o percurso dos
           últimos 7 dias; a Supervisão Campo, só os técnicos das equipes dela; o PCM e a Performance, só o resumo dos
-          deslocamentos entre usinas, sem posição. Os administradores do Nexus veem tudo. Os outros setores e o cliente
-          não veem. Cada abertura do mapa, de cada rota, de cada percurso e do resumo fica registrada (quem abriu,
+          deslocamentos entre usinas, sem posição. Os administradores do Nexus veem tudo. Os outros setores veem só as
+          usinas, sem técnico; o cliente não vê. Cada abertura do mapa, de cada rota, de cada percurso e do resumo fica registrada (quem abriu,
           quando, de quem e, no percurso, de que período), para responder a um pedido da LGPD.</p>
           <p><b>Por quanto tempo.</b> 7 dias os pontos de posição; 6 meses os deslocamentos entre usinas (de onde, para
           onde, a saída, a chegada e a duração, sem a coordenada) e o registro de quem abriu. Ponto com mais de 7 dias
@@ -96,7 +100,7 @@
   {# uma linha só (Levi, 10/11/2026: "Filtros pode ficar do lado dos botões de técnico e usina, pense que precisamos
      aproveitar ao máximo o espaço na tela"): o Técnicos | Usinas, os filtros (com as etiquetas) e o resumo #}
   <div class="eq-barra">
-    <nav class="cn-seg eq-ver" aria-label="O que o mapa mostra"><a href="{{ url_for('torre_campo.equipe', **q_clima) }}"{% if not usinas %} aria-current="page"{% endif %}>Técnicos</a><a href="{{ url_for('torre_campo.equipe', ver='usinas', **q_clima) }}"{% if usinas %} aria-current="page"{% endif %}>Usinas</a></nav>
+    {% if not so_usinas %}<nav class="cn-seg eq-ver" aria-label="O que o mapa mostra"><a href="{{ url_for('torre_campo.equipe', **q_clima) }}"{% if not usinas %} aria-current="page"{% endif %}>{{ rotulo_tecnicos or 'Técnicos' }}</a><a href="{{ url_for('torre_campo.equipe', ver='usinas', **q_clima) }}"{% if usinas %} aria-current="page"{% endif %}>Usinas</a></nav>{% endif %}
     {# o Incluir clima (Levi, 11/11/2026: 'poderia ter um botão "incluir clima" se apertar vai recolher a barra lateral
        esquerda e vai mostrar os climas os alertas, tanto por usina ou por técnico'): liga e desliga o `?clima=1`, e
        guarda o que está aberto (o técnico, o percurso, o filtro) #}
@@ -330,7 +334,7 @@
          crítico primeiro, como no protótipo do redesenho), e o clique abre o painel da usina; sem o COS, pelo nome #}
       {% macro item_usina(u) %}{% set c = clima.por_id.get(u.id) if clima else none %}<li><a href="{{ url_for('torre_campo.equipe', ver='usinas', usina=u.id, **q_clima) }}"><span class="eq-lin"><b>{{ u.nome }}</b><small>{% if u.agora and u.agora.motivo and u.agora.estado != 'normal' %}{{ u.agora.motivo }} · {% endif %}{{ u.onde }}</small></span>{% if c %}<span class="cn-pill cn-{{ c.tom }}">{{ c.rotulo }}</span>{% endif %}</a></li>{% endmacro %}
       <div class="eq-usinas-cab"><h2>Usinas no mapa <span>{{ usinas_lista|length }} usina{{ 's' if usinas_lista|length != 1 }}</span></h2>
-        {% if usinas_lista %}<p class="eq-nota">Clique numa usina para ver as ocorrências, a chuva e os técnicos mais perto.</p>{% endif %}</div>
+        {% if usinas_lista %}<p class="eq-nota">Clique numa usina para ver as ocorrências{{ ' e a chuva.' if so_usinas or rotulo_tecnicos == 'Deslocamentos' else ', a chuva e os técnicos mais perto.' }}</p>{% endif %}</div>
       {% if usinas_grupos %}
       {% for _e, titulo, tom, us in usinas_grupos %}
       <section class="eq-grupo eq-usinas-lista">
@@ -507,7 +511,7 @@
     <p class="eq-vazio">Nenhum técnico de campo ativo{{ ' neste filtro' if filtro.tem }}.</p>
     {% endif %}
     {% if not a.livro_lido %}<p class="eq-nota">O livro do App com quem instalou não veio agora: a conta vai pelas chaves dos aparelhos e pelos ajustes que os celulares mandaram.</p>{% endif %}
-    <p class="eq-nota">Celular pronto: o termo novo aceito, a localização precisa, o "Permitir o tempo todo", a bateria sem restrição, a notificação e, no Xiaomi, o Início automático. Esta barra é vista só por administradores, supervisores de campo e responsáveis O&amp;M.</p>
+    <p class="eq-nota">Celular pronto: o termo novo aceito, a localização precisa, o "Permitir o tempo todo", a bateria sem restrição, a notificação e, no Xiaomi, o Início automático. Esta barra é vista só pelos administradores e pela Supervisão Campo.</p>
   </section>
   {% endif %}
 

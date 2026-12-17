@@ -75,13 +75,14 @@ TORRE = Torre(
              "Como está cada usina agora, e o que cada setor diz dela?",
              "Visão do responsável, tempo real, Nexus Insights, extintores e luvas das rondas + cadastro do Nexus"),
         # o Mapa de equipe (08/11/2026; o pedido do Levi: "identificar onde o técnico está e qual seria a melhor rota para
-        # ele"): a posição dos técnicos do piloto do Nexus Field, nas rotas de equipe_tela.py. De 27/11 a 17/12/2026 foi de
-        # todo setor da Grid (`de_todos`); desde a versão 6 do termo (17/12/2026) só dos setores com nível em
-        # `equipe_tela.NIVEL_DO_SETOR` (o COS e o Supervisor de Contrato, tudo; a Supervisão Campo, a equipe dela; o PCM
-        # e a Performance, o resumo dos deslocamentos), que a rota confere de novo (`_quem_ve`); o cliente nunca vê
+        # ele"): a posição dos técnicos do piloto do Nexus Field, nas rotas de equipe_tela.py. De todo setor da Grid
+        # (`de_todos`, desde 27/11/2026); o que cada um vê é da rota (`equipe_tela._quem_ve`, a versão 6 do termo,
+        # 17/12/2026): o COS e o Supervisor de Contrato, tudo; a Supervisão Campo, a equipe dela; o PCM e a Performance, o
+        # resumo dos deslocamentos; os outros setores, só as usinas (sem técnico). Os donos abaixo são o lugar da tela em
+        # Base → Acessos; o cliente nunca vê
         Tela("equipe", "Mapa de equipe", "Onde está cada técnico de campo agora, e qual a rota dele até uma usina?",
              "Posições do Nexus Field (o diário do dia e os livros nexus_equipe_*) + cadastro do Nexus",
-             do_setor=(SID.COS, SID.SUPERVISOR_CONTRATO, SID.SUPERVISAO_CAMPO, SID.PCM, SID.PERFORMANCE)),
+             do_setor=(SID.COS, SID.SUPERVISOR_CONTRATO, SID.SUPERVISAO_CAMPO, SID.PCM, SID.PERFORMANCE), de_todos=True),
         # o Clima e risco veio da Performance em 24/11/2026 (Levi: "clima e risco vai para usinas 360. Mapa de risco pode
         # tirar. Já está tudo lá na parte de mapa de equipe"): a lista e a página da usina, em clima_tela.py; o mapa das
         # usinas com os alertas é o do Mapa de equipe, no botão Usinas. O nome de cada fonte por extenso, de fontes.NOMES

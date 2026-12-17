@@ -307,7 +307,9 @@ _BRT = timezone(timedelta(hours=-3))
 # - "equipe": só os técnicos debaixo do guarda-chuva dele (a regra da Minha equipe: as equipes das usinas em que a
 #   pessoa é o Responsável O&M, `_supervisores_por_equipe`) (a Supervisão Campo);
 # - "resumo": só o resumo dos deslocamentos entre usinas, sem posição e sem percurso (o PCM e a Performance).
-# O administrador vê tudo, com o registro de cada acesso. Os outros setores (o Responsável UFV também) e o cliente: nada.
+# O administrador vê tudo, com o registro de cada acesso. Os outros setores da Grid veem só as usinas (o nível
+# "usinas", Levi, 17/12/2026: "Agora o resto só fica vendo as usinas mesmo, não vê técnico não"): o botão Usinas, sem
+# técnico nenhum (o painel da usina sem os técnicos mais perto). O cliente: nada.
 # Vale em toda rota que mostra técnico (o mapa, o vídeo wall, a rota, o painel da usina, a Minha equipe), conferido
 # aqui no servidor e não só no menu
 NIVEL_DO_SETOR = {SID.COS: "tudo", SID.SUPERVISOR_CONTRATO: "tudo", SID.SUPERVISAO_CAMPO: "equipe",
@@ -315,7 +317,7 @@ NIVEL_DO_SETOR = {SID.COS: "tudo", SID.SUPERVISOR_CONTRATO: "tudo", SID.SUPERVIS
 REGRA_QUEM_VE = ("A posição dos técnicos é vista pelo COS e pelo Supervisor de Contrato (todos os técnicos) e pela "
                  "Supervisão Campo (só os técnicos das equipes dela); o PCM e a Performance veem só o resumo dos "
                  "deslocamentos entre usinas, sem posição. Os administradores do Nexus veem tudo, e cada acesso fica "
-                 "registrado. Os outros setores e o cliente não veem.")
+                 "registrado. Os outros setores veem só as usinas, sem técnico; o cliente não vê.")
 NAO_HA_ROTA = ("A rota não abre para este técnico agora: ela só sai do ponto de hoje (não de quem está sem permissão "
                "no celular nem do ponto de outro dia). Volte ao Mapa de equipe e atualize a página.")
 # o resumo do topo, na ordem de quem pede atenção: (chave da situação, singular, plural)
@@ -342,8 +344,8 @@ def _usuario() -> tuple[str, str]:
 
 def _quem_ve() -> dict:
     """{"pode", "nivel", "email", "aviso"} pela regra de 17/12/2026 (`NIVEL_DO_SETOR`): `nivel` = "tudo" | "equipe" |
-    "resumo" | None; `pode` = vê a posição de técnico ("tudo" ou "equipe"). Quem tem nível abre a tela (o Usinas, sem
-    técnico, vale para os três); sem nível, nada. É a regra escrita no termo que o técnico lê (quem vê a posição dele),
+    "resumo" | "usinas" | None; `pode` = vê a posição de técnico ("tudo" ou "equipe"). Quem tem nível abre a tela (o
+    Usinas, sem técnico, vale para todos); o setor da Grid fora de `NIVEL_DO_SETOR`, só o Usinas; sem setor, nada. É a regra escrita no termo que o técnico lê (quem vê a posição dele),
     conferida aqui, e não só no portão: o portão fica desligado sem a NEXUS_PESSOA_HMAC (e nos testes), e a marca de
     OUTRO setor em Base → Acessos abriria a tela. Sem saber o setor (sem a chave HMAC, o banco que não respondeu), só o
     administrador; o cliente, nunca."""
@@ -363,11 +365,10 @@ def _quem_ve() -> dict:
     except Exception as e:      # noqa: BLE001 — sem saber o setor, fecha (e diz que é leitura, não falta de setor)
         _log.warning("equipe: não consegui ler o setor de quem abriu o mapa (%s)", type(e).__name__)
         return {**nada, "aviso": REGRA_QUEM_VE + " Não consegui ler o seu setor agora; tente de novo em instantes."}
-    nivel = NIVEL_DO_SETOR.get(setor.get("id")) if setor else None
-    if nivel:
-        return {"pode": nivel in ("tudo", "equipe"), "nivel": nivel, "email": email, "aviso": ""}
-    onde = f"Você está no setor {setor['nome']}." if setor else "Você está sem setor no Nexus."
-    return {**nada, "aviso": f"{REGRA_QUEM_VE} {onde}"}
+    if not setor:
+        return {**nada, "aviso": f"{REGRA_QUEM_VE} Você está sem setor no Nexus."}
+    nivel = NIVEL_DO_SETOR.get(setor.get("id")) or "usinas"
+    return {"pode": nivel in ("tudo", "equipe"), "nivel": nivel, "email": email, "aviso": ""}
 
 
 def _do_guarda_chuva(srv, b, tecnicos: dict, quem: dict) -> dict:
@@ -457,7 +458,7 @@ def _equipe(srv, agora, quem: dict):
     tecnicos = _com_teste(b, tecnicos, piloto)
     if quem.get("nivel") == "equipe":
         tecnicos = _do_guarda_chuva(srv, b, tecnicos, quem)
-    elif not quem.get("nivel"):
+    elif quem.get("nivel") in (None, "usinas"):
         tecnicos = {}
     return b, tecnicos, piloto or frozenset(), aviso
 
@@ -1026,7 +1027,7 @@ def _clima_no_desenho(desenho: dict | None, clima: dict | None) -> None:
                                    key=lambda u: RISCO.ORDEM_DE_DESENHO.get(nivel.get(str(u["usina_id"])), 0))
 
 
-def _tela_usinas(com_clima: bool):
+def _tela_usinas(com_clima: bool, nivel: str | None = None):
     """O botão Usinas (Levi, 11/11/2026: "esse botão usinas poderia mostrar só as usinas no mapa"): o MESMO mapa do
     Técnicos, só com as usinas em operação do cadastro (em destaque, com o nome na dica) e a lista delas ao lado. De
     08/11 a 10/11/2026 este botão trazia a tela inteira do Mapa de risco da Performance para dentro desta; o clima
@@ -1073,7 +1074,10 @@ def _tela_usinas(com_clima: bool):
         mapa_js = _dados_do_mapa("usinas", coords, lambda uid: usina_de[str(uid)]["nome"],
                                  lambda uid: usina_de[str(uid)]["onde"], clima=clima, b=b, agora_de=agora_de)
         mapa_js["usina_sel"] = usina_sel["id"] if usina_sel else None
-    return _tela({"ver": "usinas", "mapa": mapa, "usinas_lista": lista, "usina_de": usina_de,
+    # o nível "usinas" (17/12/2026) não tem o Técnicos; o PCM e a Performance chegam por ele ao resumo dos deslocamentos
+    return _tela({"ver": "usinas", "so_usinas": nivel == "usinas",
+                  "rotulo_tecnicos": "Deslocamentos" if nivel == "resumo" else "Técnicos",
+                  "mapa": mapa, "usinas_lista": lista, "usina_de": usina_de,
                   "usinas_grupos": _grupos_pelo_agora(lista, agora_de), "usina_sel": usina_sel, "q_clima": q_clima,
                   "erro_usinas": erro, "clima": clima, "avisos": avisos, "perc": None, "sel": None,
                   "painel_ev": False, "admin": False, "piloto_msg": None, "mapa_js": mapa_js})
@@ -1170,7 +1174,7 @@ def _perto_da_usina(uid: str, lat: float, lon: float) -> dict:
     """Os técnicos mais perto, DEPOIS do registro da LGPD ("abriu_mapa" com a usina, antes de ler qualquer posição; Levi,
     01/12/2026: "Ao abrir o painel"). Sem o registro, nenhum técnico e o porquê. {"linhas", "erro"}."""
     quem = _quem_ve()
-    if not quem["pode"]:        # o PCM e a Performance (17/12/2026): o painel da usina sem os técnicos, e sem registro
+    if not quem["pode"]:        # o PCM, a Performance e os outros setores (17/12/2026): sem os técnicos e sem registro
         return {"linhas": [], "erro": "", "sem_nivel": True}
     srv, aviso = _servico_da_tela()
     if srv is None:
@@ -1430,8 +1434,8 @@ def equipe():
     if not quem["nivel"]:
         return _tela({"recusa": quem["aviso"]}, 403)
     com_clima = _com_clima()
-    if str(request.args.get("ver") or "").strip() == "usinas":
-        return _tela_usinas(com_clima)
+    if str(request.args.get("ver") or "").strip() == "usinas" or quem["nivel"] == "usinas":
+        return _tela_usinas(com_clima, quem["nivel"])
     if not quem["pode"]:        # o PCM e a Performance (17/12/2026): o resumo dos deslocamentos, sem posição
         return _tela_resumo(quem)
     # o vídeo wall (26/11/2026): a vez da Chuva mostra os avisos do INMET, então o clima vem sempre, sem ir aos links
@@ -1613,7 +1617,7 @@ def equipe_mapa_base():
     mapa de ruas é nosso, servido só a quem vê o Mapa de equipe (o guia do Willian, LGPD item 2: nenhum bloco de
     terceiro vê a região que o COS está olhando). Sem o arquivo (antes da subida em Base > Mapa base), 404 e o mapa usa
     o desenho dos estados."""
-    if not _quem_ve()["nivel"]:     # o Usinas também usa (17/12/2026: os três níveis)
+    if not _quem_ve()["nivel"]:     # o Usinas também usa (17/12/2026: todos os níveis)
         abort(403)
     p = MB.arquivo(current_app.config)
     if p is None:
@@ -1687,7 +1691,7 @@ def _bloco_do_radar(caminho: str) -> bytes:
 def equipe_radar_lista():
     """Os quadros do radar ({"quadros": [{time, path}]}, do mais velho ao mais novo), sem o servidor de lá: o navegador
     pede cada bloco a `/t/campo/equipe/radar/<path>/256/{z}/{x}/{y}/8/1_1.png`."""
-    if not _quem_ve()["nivel"]:     # o Usinas também usa (17/12/2026: os três níveis)
+    if not _quem_ve()["nivel"]:     # o Usinas também usa (17/12/2026: todos os níveis)
         abort(403)
     try:
         lista = _radar_quadros()
@@ -1701,7 +1705,7 @@ def equipe_radar_lista():
 
 @bp.route("/equipe/radar/<path:caminho>", endpoint="equipe_radar_bloco")
 def equipe_radar_bloco(caminho):
-    if not _quem_ve()["nivel"]:     # o Usinas também usa (17/12/2026: os três níveis)
+    if not _quem_ve()["nivel"]:     # o Usinas também usa (17/12/2026: todos os níveis)
         abort(403)
     if not _RADAR_CAMINHO.fullmatch(caminho):
         abort(404)

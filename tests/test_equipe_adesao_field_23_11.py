@@ -109,9 +109,9 @@ def test_o_administrador_ve_a_barra_com_o_time_inteiro(cliente, quadro):
 def test_o_supervisor_e_o_responsavel_veem_e_os_outros_setores_nao(cliente, quadro):
     st, html = _html(_entrar(cliente, EMAIL_SUP), query_string=TECNICOS)
     assert st == 200 and _barra(html) is not None
-    # o Responsável UFV não abre o Mapa de equipe desde 17/12/2026 (a versão 6 do termo): nem a barra
+    # o Responsável UFV vê só as usinas desde 17/12/2026 (a versão 6 do termo): sem técnico e sem a barra
     st, html = _html(_entrar(cliente, EMAIL_RESP), query_string=TECNICOS)
-    assert st == 403 and _barra(html) is None
+    assert st == 200 and _barra(html) is None and NOME[NA_USINA] not in html
     # o PCM vê o mapa, mas não a barra
     st, html = _html(_entrar(cliente, EMAIL[PCM]), query_string=TECNICOS)
     assert st == 200 and "eq-ad" not in html
