@@ -519,9 +519,15 @@ def precisa_ticket(l: dict, hoje: dt.datetime) -> bool:
 
 
 def montar_quadro(linhas, tickets: dict, ultimas: dict, hoje: dt.datetime, fins: dict = None,
-                  obs_lidas: bool = True, status: dict = None) -> dict:
-    fins, status = fins or {}, status or {}
-    cards = [cartao(l, tickets.get(l.get("id"), ""), (ultimas or {}).get(str(l.get("folio") or ""), ""), hoje,
+                  obs_lidas: bool = True, status: dict = None, tickets_obs: dict = None) -> dict:
+    """`tickets_obs` = {nº: o ticket das observações} (17/12/2026): o da OS sem a subtarefa do ticket, que a tela grava
+    numa observação (`chamados_obs_store.ticket_das_obs`). Vale só quando a subtarefa não diz nada."""
+    fins, status, tickets_obs = fins or {}, status or {}, tickets_obs or {}
+
+    def _ticket(l):
+        tk = tickets.get(l.get("id"), "")
+        return tk if str(tk or "").strip() else (tickets_obs.get(str(l.get("folio") or "")) or tk)
+    cards = [cartao(l, _ticket(l), (ultimas or {}).get(str(l.get("folio") or ""), ""), hoje,
                     fins.get(str(l.get("folio") or ""), ""), obs_lidas, status.get(str(l.get("folio") or "")))
              for l in (linhas or []) if eh_os3(l)]
     col = {"chegou": [], "ticket": [], "fim": []}

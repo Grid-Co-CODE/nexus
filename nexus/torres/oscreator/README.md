@@ -3919,3 +3919,14 @@ Engenharia, o Raio X, o card por cima das telas do Nexus.
   as 55 antigas voltariam. Ao vivo, em 14/12: das 593 OS com a etiqueta, 411 entravam e entram 2 a mais (uma solicitação
   de chamado de garantia aberta, de 30/11, e uma cancelada, que o quadro não mostra).
 - **Como provar:** `tests/test_oscreator_garantias_equipe_14_12.py`.
+
+## O ticket da OS sem a subtarefa do ticket (17/12/2026)
+- **O caso:** a analista de chamados escreveu o ticket da OS 20960 no Raio X e levou "não tem a subtarefa do nº do ticket
+  — ela não é uma OS de acompanhamento": a OS foi criada à mão no Fracttal, sem a subtarefa do modelo. Levi: "Se não tiver
+  subtarefa, vai entrar como observação, mas tem que entrar de alguma forma."
+- **A regra** (`rotas_acomp._ticket_nas_observacoes`, `chamados_obs_store.ticket_das_obs`): sem a subtarefa, o nº vai
+  numa observação do tipo ticket no banco da Gridco, com ele em `extra.ticket` (e `sem_subtarefa`); a troca diz o antigo,
+  como a da subtarefa. O quadro (`montar_quadro(tickets_obs=...)`), a página do chamado e o Raio X mostram esse nº como o
+  ticket (a OS vai para "Ticket aberto"); o da subtarefa, quando há, vence. Aqui a observação é o registro: sem o banco,
+  a gravação falha e diz. A página do chamado mostra o campo do ticket também na OS sem a subtarefa.
+- **Como provar:** `tests/test_oscreator_ticket_sem_subtarefa_17_12.py`.

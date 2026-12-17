@@ -96,16 +96,14 @@
     <aside>
       <section class="bloco">
         <div class="bloco-h"><h2>Ticket no fornecedor</h2></div>
-        {% if item %}
         <div class="linha-tk">
           <input class="campo-tk" id="ticket" value="{{ c.ticket }}" placeholder="nº do ticket ou protocolo" maxlength="120"{% if c.col not in ('chegou', 'ticket') %} disabled{% endif %}>
           <button type="button" class="btn btn-g" id="b_ticket"{% if c.col not in ('chegou', 'ticket') %} disabled{% endif %}>Salvar</button>
         </div>
-        <p class="dica">Grava na subtarefa da OS {{ c.folio }} no Fracttal ("{{ item.descricao }}") e entra sozinho nas observações.</p>
+        {# a OS sem a subtarefa do ticket (17/12/2026): o nº fica nas observações, e o quadro o mostra igual #}
+        {% if item %}<p class="dica">Grava na subtarefa da OS {{ c.folio }} no Fracttal ("{{ item.descricao }}") e entra sozinho nas observações.</p>
+        {% else %}<p class="dica">Esta OS não tem a subtarefa do nº do ticket no Fracttal: o nº fica nas observações do Nexus, e o quadro o mostra como o ticket.</p>{% endif %}
         <div class="msg" id="msg_ticket"></div>
-        {% else %}
-        <p class="dica">Esta OS não tem a subtarefa do nº do ticket.</p>
-        {% endif %}
       </section>
       {# o status do chamado (27/10/2026, Levi: "Gostaria de poder mudar os status, pode ter essas opções"): no banco da
          Gridco, como as observações; a troca entra sozinha nas observações, com o nome e a hora. Só no chamado aberto. #}

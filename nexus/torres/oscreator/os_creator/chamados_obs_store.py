@@ -207,6 +207,25 @@ def status_por_os() -> dict:
     return out
 
 
+def ticket_das_obs(obs) -> str:
+    """O nº do ticket que mora nas observações ("" sem nenhum): o da última entrada do tipo ticket com o nº em
+    `extra.ticket`, a que a tela grava quando a OS não tem a subtarefa do ticket no Fracttal (17/12/2026, a OS 20960, criada
+    à mão sem o modelo; Levi: "Se não tiver subtarefa, vai entrar como observação, mas tem que entrar de alguma forma"). A
+    anotação do ticket gravado na subtarefa não traz o nº no `extra`: ali quem diz é o Fracttal."""
+    return next((str(x["extra"]["ticket"]).strip() for x in sorted(obs or (), key=lambda x: x.get("quando") or "",
+                                                                    reverse=True)
+                 if x.get("tipo") == "ticket" and str((x.get("extra") or {}).get("ticket") or "").strip()), "")
+
+
+def ticket_por_os() -> dict:
+    """{nº da OS: o ticket das observações} (`ticket_das_obs`), para o quadro usar quando a subtarefa não diz."""
+    por_os = {}
+    for x in listar():
+        if x["tipo"] == "ticket" and str((x.get("extra") or {}).get("ticket") or "").strip():
+            por_os.setdefault(x["os"], []).append(x)
+    return {k: ticket_das_obs(v) for k, v in por_os.items()}
+
+
 def adicionar(os_folio, texto: str, tipo: str = "obs", ativo: str = "", quem: str = "", email: str = "",
               extra: dict = None, agora: dt.datetime = None, id_: str = "") -> dict:
     """Grava UMA observação, com a data e a hora do servidor. → o registro gravado."""

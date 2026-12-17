@@ -518,13 +518,15 @@ def _de_fundo(nome: str, fn):
 
 
 def _ultimas(forcar: bool = False) -> tuple:
-    """({nº: última observação}, {nº: quando foi finalizada}, {nº: status da última troca}, erro)."""
+    """({nº: última observação}, {nº: quando foi finalizada}, {nº: status da última troca}, {nº: o ticket das
+    observações, o da OS sem a subtarefa do ticket}, erro)."""
     try:
         if forcar:
             obs_store.listar(forcar=True)
-        return obs_store.ultima_por_os(), obs_store.finalizado_por_os(), obs_store.status_por_os(), ""
+        return (obs_store.ultima_por_os(), obs_store.finalizado_por_os(), obs_store.status_por_os(),
+                obs_store.ticket_por_os(), "")
     except Exception as e:                              # noqa: BLE001 — sem o banco, o quadro sai; só o "dias sem" usa a chegada
-        return {}, {}, {}, "Não consegui ler as observações no banco da Gridco (%s)." % str(e)[:120]
+        return {}, {}, {}, {}, "Não consegui ler as observações no banco da Gridco (%s)." % str(e)[:120]
 
 
 def _ler_quadro(forcar: bool = False, dono=None) -> tuple:
@@ -612,9 +614,9 @@ def _montar(forcar: bool = False) -> dict:
             _renovar_por_tras(dono)
         else:
             d, erro = _ler_quadro(forcar, dono)
-        ultimas, fins, status, erro_obs = f_obs.result()
+        ultimas, fins, status, tickets_obs, erro_obs = f_obs.result()
     q = aw.montar_quadro(d["linhas"], d["tickets"], ultimas, aw.agora_brt(), fins, obs_lidas=not erro_obs,
-                         status=status)
+                         status=status, tickets_obs=tickets_obs)
     _com_responsavel_ufv(q)
     _andar_junto()
     return {"q": q, "d": d, "erro": erro, "erro_obs": erro_obs, "por_tras": por_tras}
@@ -894,7 +896,8 @@ def detalhe(folio):
         obs, erro_obs = f_obs.result()
     nota = _nota_da_os(det, linha)
     item = aw.item_do_ticket(det.get("subtarefas"))
-    ticket = str((item or {}).get("resposta") or "").strip()
+    # sem a subtarefa (ou com ela vazia), vale o ticket que a tela gravou nas observações (17/12/2026)
+    ticket = str((item or {}).get("resposta") or "").strip() or obs_store.ticket_das_obs(obs)
     if linha is None:                                  # fora da lista (mais velha que DIAS_BUSCA): o mínimo do detalhe
         linha = {"id": wid, "folio": folio, "note": nota, "descricao": det.get("descricao"), "ativo": det.get("ativo"),
                  "status_id": 3 if det.get("data_fim") else 1, "atribuido_a": det.get("responsavel")}
@@ -983,6 +986,32 @@ def _anotar(folio, texto, tipo, det) -> str:
         return "A anotação automática não entrou no banco da Gridco: %s" % str(e)[:160]
 
 
+def _ticket_nas_observacoes(folio, wid, novo, det):
+    """A OS sem a subtarefa do ticket no Fracttal (17/12/2026, a OS 20960, criada à mão sem o modelo; até aqui a gravação
+    parava em "não tem a subtarefa do nº do ticket"). Levi: "Se não tiver subtarefa, vai entrar como observação, mas tem
+    que entrar de alguma forma." O nº fica numa observação do tipo ticket no banco da Gridco, com ele em `extra.ticket`, e
+    o quadro, a página do chamado e o Raio X o leem de lá (`obs_store.ticket_das_obs`). Aqui a observação É o registro:
+    sem o banco, a gravação falha e diz."""
+    obs, erro = _obs_do_os(folio)
+    if erro:
+        return _erro(erro, 502)
+    antigo = obs_store.ticket_das_obs(obs)
+    if antigo == novo:
+        return jsonify({"ok": True, "ticket": novo, "mensagem": "O ticket já era este.", "aviso": ""})
+    nome, email = _quem()
+    try:
+        obs_store.adicionar(folio, aw.texto_ticket(novo, antigo), "ticket", ativo=(det or {}).get("code") or "",
+                            quem=nome, email=email, extra={"ticket": novo, "sem_subtarefa": True})
+    except ga.SemCredencial as e:
+        return _erro(e, 403)
+    except (requests.RequestException, ValueError) as e:
+        return _erro("O ticket não entrou no banco da Gridco: %s" % str(e)[:160], 502)
+    _ajustar(wid, ticket=novo)
+    return jsonify({"ok": True, "ticket": novo, "aviso": "",
+                    "mensagem": "Ticket gravado nas observações da OS %s (ela não tem a subtarefa do ticket no "
+                                "Fracttal)." % folio})
+
+
 @bp.route("/api/acomp/<int:folio>/ticket", methods=["POST"])
 @exige_sessao
 def api_ticket(folio):
@@ -997,7 +1026,7 @@ def api_ticket(folio):
         return _erro("Não achei a OS %s no Fracttal." % folio, 404)
     item = aw.item_do_ticket(det.get("subtarefas"))
     if not item or not item.get("id_form_item") or not item.get("id_tarefa"):
-        return _erro("A OS %s não tem a subtarefa do nº do ticket — ela não é uma OS de acompanhamento." % folio)
+        return _ticket_nas_observacoes(folio, wid, novo, det)
     antigo = str(item.get("resposta") or "").strip()
     if antigo == novo:
         return jsonify({"ok": True, "ticket": novo, "mensagem": "O ticket já era este.", "aviso": ""})

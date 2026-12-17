@@ -31,7 +31,7 @@
       <input class="eg-ac-campo" data-ch-ticket value="{{ ch.ticket }}" maxlength="120" placeholder="nº do ticket ou protocolo"{% if not ch.aberto %} disabled{% endif %}></label>
     <button type="button" class="eg-ac-btn eg-ac-btn--g" data-ch-acao="ticket"{% if not ch.aberto %} disabled{% endif %}>Salvar</button>
   </div>
-  <p class="eg-dica">Grava na subtarefa do ticket da OS {{ o.os }} no Fracttal e entra nas observações.</p>
+  <p class="eg-dica">Grava na subtarefa do ticket da OS {{ o.os }} no Fracttal e entra nas observações. Sem essa subtarefa, o nº fica só nas observações do Nexus.</p>
   <p class="eg-os-msg" role="status" hidden></p>
 </section>
 {% if ch.canal %}<section class="eg-bloco">

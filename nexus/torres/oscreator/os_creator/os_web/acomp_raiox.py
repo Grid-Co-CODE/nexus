@@ -72,6 +72,8 @@ def blocos(folio, o: dict, ticket: str | None = None, obs=None, erro_obs: str = 
         linha.update(atribuido_a=resp, id_atribuido=None)
     if ticket is None:
         ticket = next((c.get("ticket") or "" for c in todos if c.get("folio") == folio), "")
+    # a OS sem a subtarefa do ticket (17/12/2026): o nº que a tela gravou nas observações
+    ticket = ticket or obs_store.ticket_das_obs(obs)
     fim_tela = max((x["quando"] for x in obs if x["tipo"] == "finalizado"), default="")
     status = next((str((x.get("extra") or {}).get("status") or "").strip() for x in reversed(obs)
                    if x.get("tipo") == "status"), None)
