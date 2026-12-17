@@ -261,6 +261,10 @@ leitura); a conta em `nexus/performance/satelite_consulta.py`, a rota `consulta.
   `goes` e `lsa` em cada linha e em `fontes`. **A tabela da tela, o resumo e a régua do preenchimento NÃO mudaram**: os
   dois entram na tela (e na lista do Simular PR da plataforma) quando ele decidir pelo veredito. Nos testes só buscam com
   `NEXUS_SATELITE_EXTRAS_TESTE`.
+- **O POA medido também se lê em "IPOA (kWh/m²) ETM" (17/12/2026).** As abas do BD_Performance guardam o medido nessa
+  coluna (e o "IPOA (kWh/m²) DEF", que pode ser satélite, ao lado); a consulta lia só "IPOA (kWh/m²)" e as 10 usinas da
+  Athon saíam sem IPOA. Levi: "lê o IPOA para consultar [...] só para fim de consulta mesmo": vale para a consulta (e para
+  quem a lê); a régua do preenchimento não mudou.
 - **Quem lê o `consulta.json` de fora (17/12/2026)**: o **Simular PR** do Dia a dia da Análise das usinas (plataforma,
   `plataforma/templates/analise_usinas.html`, `lerSim`), do navegador, com a sessão do Nexus. Ele usa `linhas[].dia`,
   `etm_ghi`, `sarah`, `inpe`, `fontes` e `usina.nome`: mudar o nome de um desses campos aqui quebra a tela de lá.

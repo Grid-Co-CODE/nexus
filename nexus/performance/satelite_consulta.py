@@ -309,7 +309,10 @@ def etm(base: str, sessao, de_para: list[dict], usina_id: int, ini: date, fim: d
                 ds = str(v.get("Data") or "")[:10]
                 if not ds or not (ini.isoformat() <= ds <= fim.isoformat()):
                     continue
-                ip, gh = _num(v.get("IPOA (kWh/m²)")), _num(v.get("GHI (kWh/m²)"))
+                # as abas do BD_Performance guardam o POA medido em "IPOA (kWh/m²) ETM" (17/12/2026: as 10 usinas da
+                # Athon saíam sem IPOA na consulta). É o medido, como o "IPOA (kWh/m²)" das outras pastas; o DEF segue fora.
+                ip = _num(v.get("IPOA (kWh/m²)")) or _num(v.get("IPOA (kWh/m²) ETM"))
+                gh = _num(v.get("GHI (kWh/m²)"))
                 m = dias.setdefault(ds, {"ipoa": None, "ghi": None})
                 if m["ipoa"] is None and ip and ip > 0:
                     m["ipoa"] = round(ip, 2)

@@ -218,6 +218,19 @@ def test_a_etm_e_o_ipoa_e_o_ghi_crus_nunca_o_ipoa_def():
     assert r["dias"] == {"2026-10-01": {"ipoa": 6.51, "ghi": None}, "2026-10-02": {"ipoa": None, "ghi": 5.4}}
 
 
+def test_a_aba_que_guarda_o_poa_medido_como_ipoa_etm_tambem_entra():
+    # as abas da Athon no BD_Performance (17/12/2026): "IPOA (kWh/m²) ETM" é o medido; o DEF (que pode ser satélite) não
+    cab = ["Data", "IPOA (kWh/m²) ETM", "GHI (kWh/m²)", "IPOA (kWh/m²) DEF"]
+
+    def responde(url, p, h):
+        if url.endswith("/api/sheets"):
+            return _Resp(200, [{"id": 1, "workbook_key": "bd_performance", "sheet_name": "Usina A"}])
+        return _Resp(200, {"rows": [{"headers": cab, "values": ["2026-10-01", 8.862, 7.167, 8.862]},
+                                    {"headers": cab, "values": ["2026-10-02", None, 6.178, 6.91]}]})
+    r = SQ.etm("http://banco", _Sessao(responde), DE_PARA, 7, date(2026, 10, 1), date(2026, 10, 2))
+    assert r["dias"] == {"2026-10-01": {"ipoa": 8.86, "ghi": 7.17}, "2026-10-02": {"ipoa": None, "ghi": 6.18}}
+
+
 # ── o período e as linhas ────────────────────────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("ini, fim, motivo", [
     ("2026-09-30", "2026-10-05", "começa em 01/10/2026"),
