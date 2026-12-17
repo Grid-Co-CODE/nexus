@@ -1210,6 +1210,11 @@ atualizações dos commits e o que mudou! Ao clicar em versão no ar já leva pa
 
 ## A aba Usinas no Início (14/12/2026)
 
+**O atalho no topo (17/12/2026)**, Levi: "entre a notificação ali do capacete com o nome do usuário, ficasse um botão
+escrito usinas [...] abrir uma nova aba [...] porque muitas vezes a pessoa está com a tela travada criando um OS". O
+`a.topo-usinas` do `base.html` leva a `/?aba=usinas` com `target="_blank"`, entre o capacete e a conta (no celular, só o
+ícone). Só para quem entrou e não é cliente nem está no Modo cliente (`vista_cliente`): o cliente não chega à aba.
+
 `/?aba=usinas`, entre Visão geral e Atualizações (`_inicio_abas.html`; o despacho é o `inicio()`, função `_usinas`). É o
 2º lugar da raiz que aceita POST (o 1º são as Sugestões): `acao=mostrar` devolve em JSON a senha de UM acesso (de todo
 mundo que não é cliente; mesma origem + o código do formulário; a resposta não fica em cache) e `acao=conferir|gravar`

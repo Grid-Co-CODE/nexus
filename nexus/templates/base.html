@@ -250,6 +250,11 @@
       });
     })();
   </script>{% endif %}
+  {# o atalho das Usinas (17/12/2026, Levi: "entre a notificação ali do capacete com o nome do usuário, ficasse um botão
+     escrito usinas [...] abrir uma nova aba [...] porque muitas vezes a pessoa está com a tela travada criando um OS"):
+     a aba Usinas do Início (/?aba=usinas) numa aba NOVA, sem tirar a pessoa do que está fazendo. Só de quem é da Grid: o
+     cliente (e o Modo cliente) não chega à aba Usinas (o portão), e o botão não aparece para ele #}
+  {% if (session.usuario or session.admin) and not vista_cliente %}<a class="gc-btn gc-btn--ui gc-btn--contorno topo-usinas" href="{{ raiz }}/?aba=usinas" target="_blank" rel="noopener" title="As usinas numa aba nova"><i class="ph ph-solar-panel" aria-hidden="true"></i><span>Usinas</span><span class="sr-only"> (abre numa aba nova)</span></a>{% endif %}
   <label for="abre-menu" class="gc-btn gc-btn--ui gc-btn--contorno botao-menu"><i class="ph ph-list"></i> Menu</label>
   {# O menu da conta (03/11/2026, Levi: "esse negócio de tema e setor fique oculto nessa barra inicial, que só apareça
      quando clica no nome; aí vai ter: Setor, tema e sair"): no topo fica só quem entrou; o clique abre o Setor, o Tema e o
