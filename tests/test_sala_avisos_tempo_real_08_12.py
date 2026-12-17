@@ -2,7 +2,7 @@
 
 Levi: "Ficou muita notificação [...] a minha ideia é mais ter ali o tempo real [...] conforme fosse vendo [...] só ia
 aparecendo as novas [...] um pop-up [...] tal tracker parou". Escolhas dele: só tracker parado e string sem corrente, o
-pop-up some em 10 s, a volta só no sino. A regra do aviso é da plataforma (`/api/sala/avisos`); o Nexus guarda a cópia e
+pop-up some em 10 s (desde 17/12/2026, fica até o X: ver o teste do script), a volta só no sino. A regra do aviso é da plataforma (`/api/sala/avisos`); o Nexus guarda a cópia e
 até onde cada pessoa viu. Nenhum teste vai à rede; pessoas e usinas são de mentira.
 """
 import json
@@ -178,10 +178,15 @@ def test_as_rotas_do_popup_e_do_visto(app, monkeypatch, tmp_path):
     assert c.post("/t/performance/sala-de-controle/avisos/visto", data={"ate": "x"}).status_code == 400
 
 
-def test_o_script_marca_visto_ao_abrir_some_em_10s_e_nao_repete_entre_abas():
+def test_o_script_marca_visto_ao_abrir_fica_ate_o_x_e_nao_repete_entre_abas():
+    """Desde 17/12/2026 o pop-up NÃO some com o tempo (Levi: "eu não quero que elas sumam [...] pode dar um X, mas elas
+    não sumam com o tempo, para ter tempo de analisar um a um"): nem o relógio de 10 s nem o 4º aviso derrubando o mais
+    antigo. Na tela, os 3 mais antigos; o resto espera na fila e entra quando um fecha; os abertos ficam no localStorage."""
     from pathlib import Path
     js = (Path(__file__).resolve().parents[1] / "nexus" / "static" / "sala-avisos.js").read_text(encoding="utf-8")
-    assert "DURA = 10000" in js and "MAX = 3" in js
+    assert "MAX = 3" in js and "DURA" not in js and "relogio" not in js, "nada fecha o aviso sozinho"
+    assert "'nexus.sala.avisos.abertos'" in js and "na fila" in js and "abertos.slice(0, MAX)" in js
+    assert "x.addEventListener('click', function () { fechar(el); })" in js, "só o X fecha"
     assert "'toggle'" in js and "data-tr-n" in js and "VISTO" in js
     assert "localStorage" in js and "'storage'" in js and "visibilityState" in js
     assert "innerHTML" not in js                                                   # o texto da plataforma entra como texto

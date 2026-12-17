@@ -69,8 +69,12 @@ publicação de 30 min). Aqui, `nexus/performance/sala_avisos.py`:
   sempre tem o sino, mesmo vazio, para o pop-up poder subir o número.
 - **O pop-up** (`GET /t/performance/sala-de-controle/avisos?desde=`, `do_popup`, e `static/sala-avisos.js`): a cada 60 s, só
   na aba à vista, os "parou" depois do último que este navegador mostrou (o último fica no `localStorage`: a outra aba não
-  repete). No máximo 3 cartões, o resto vira "+N no sino"; some em 10 s, o mouse ou o foco em cima seguram; "Abrir na Sala"
-  abre na usina e nos equipamentos (`sala_novas.link`). O que chegou depois da página aberta não está na lista do sino: o
+  repete). **Não some com o tempo (17/12/2026**, Levi: "eu não quero que elas sumam [...] pode dar um X, mas elas não sumam
+  com o tempo, para ter tempo de analisar um a um"; antes sumia em 10 s e o 4º aviso derrubava o mais antigo): só o X
+  fecha. Na tela, os 3 mais antigos dos abertos; o resto espera em "+N avisos na fila" e entra quando um fecha. Os abertos
+  ficam no `localStorage` (`nexus.sala.avisos.abertos`, até 200; acima disso os mais antigos ficam só no sino): trocar de
+  página não os perde, e o X numa aba fecha nas outras. "Abrir na Sala" abre na usina e nos equipamentos
+  (`sala_novas.link`) e o aviso fica até o X. O que chegou depois da página aberta não está na lista do sino: o
   número sobe e, ao abrir, a 1ª linha diz quantos são e recarrega (achado na bancada de 09/12: o sino aberto seguia com 5
   sem nada que explicasse). Cartão montado com `textContent` (nada de HTML vindo de fora).
 - **A usina que a FONTE deixou de listar** (15/12/2026, tipo `fonte`). Caso: em 11/12 a API PV deixou de listar 17

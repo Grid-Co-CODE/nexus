@@ -3,14 +3,18 @@
 // tempo real que deu, tal tracker parou [...] para a gente poder tratar o mais rápido possível". Duas coisas:
 // (1) abrir o sino marca como visto até o aviso mais novo que ele mostra, e o número desce na hora;
 // (2) o pop-up: a cada minuto, só na aba que está à vista, pergunta ao Nexus os avisos de "parou" depois do último que este
-//     navegador já mostrou. Some em 10 s (escolha do Levi; o mouse ou o foco em cima seguram); a volta fica só no sino.
-//     O último mostrado fica no localStorage: a outra aba do mesmo navegador não repete o aviso.
+//     navegador já mostrou. O último mostrado fica no localStorage: a outra aba do mesmo navegador não repete o aviso.
+//     NÃO SOME COM O TEMPO (17/12/2026, Levi: "as notificações que aparecem na tela de tempo real da sala de controle, eu
+//     não quero que elas sumam [...] pode dar um X, mas elas não sumam com o tempo, para ter tempo de analisar um a um").
+//     Antes sumia em 10 s, e o 4º aviso derrubava o mais antigo. Agora só o X fecha; na tela ficam os MAX mais antigos e
+//     os outros esperam na fila (fechou um, entra o próximo). Os abertos ficam no localStorage: trocar de página no Nexus
+//     não os perde, e o X numa aba fecha nas outras.
 (function () {
   'use strict';
   var pilha = document.getElementById('tr-pilha');
   if (!pilha || !window.fetch || !window.FormData) return;
   var URL_ = pilha.getAttribute('data-url'), VISTO = pilha.getAttribute('data-visto'), RAIZ = pilha.getAttribute('data-raiz') || '';
-  var CHAVE = 'nexus.sala.avisos.ultimo', PASSO = 60000, DURA = 10000, MAX = 3;
+  var CHAVE = 'nexus.sala.avisos.ultimo', ABERTOS = 'nexus.sala.avisos.abertos', PASSO = 60000, MAX = 3, TETO = 200;
   var seqPagina = parseInt(pilha.getAttribute('data-seq'), 10) || 0;
 
   function lerUlt() {
@@ -71,25 +75,37 @@
     numero(-n);
   });
 
-  // (2) o pop-up
+  // (2) o pop-up: os avisos abertos (os que ninguém fechou no X), do mais antigo ao mais novo. Acima de TETO, os mais antigos
+  // ficam só no sino (um dia de muita parada não enche o armazenamento do navegador).
+  function lerAbertos() {
+    try {
+      var v = JSON.parse(localStorage.getItem(ABERTOS) || '[]');
+      return Array.isArray(v) ? v.filter(function (a) { return a && a.id != null && a.usina; }) : [];
+    } catch (e) { return []; }
+  }
+  var abertos = lerAbertos();
+  function gravarAbertos() {
+    abertos = abertos.slice(-TETO);
+    try { localStorage.setItem(ABERTOS, JSON.stringify(abertos)); } catch (e) { /* sem armazenamento: só esta página */ }
+  }
+  window.addEventListener('storage', function (ev) {          // o X (ou o aviso novo) de outra aba vale aqui também
+    if (ev.key !== ABERTOS) return;
+    abertos = lerAbertos(); desenhar();
+  });
   function fechar(el) {
     if (!el || el.classList.contains('sai')) return;
+    var id = el.getAttribute('data-id');
+    abertos = abertos.filter(function (a) { return String(a.id) !== id; });
+    gravarAbertos();
     el.classList.add('sai');
-    setTimeout(function () { el.remove(); if (!pilha.querySelector('.tr-pop')) { var m = pilha.querySelector('.tr-mais'); if (m) m.remove(); mais = 0; pilha.hidden = true; } }, 220);
-  }
-  function relogio(el) {
-    var t = setTimeout(function () { fechar(el); }, DURA);
-    function segura() { clearTimeout(t); }
-    function solta() { clearTimeout(t); t = setTimeout(function () { fechar(el); }, DURA); }
-    el.addEventListener('mouseenter', segura); el.addEventListener('focusin', segura);
-    el.addEventListener('mouseleave', solta); el.addEventListener('focusout', solta);
+    setTimeout(function () { el.remove(); desenhar(); }, 220);
   }
   function txt(tag, cls, s) { var e = document.createElement(tag); e.className = cls; e.textContent = s; return e; }
   function cartao(a) {
     var p = a.partes || [], tom = (p[0] && p[0][1]) || 'alerta';
     var el = document.createElement('div');
     el.className = 'tr-pop tr-pop--' + (tom === 'critico' ? 'critico' : 'alerta') + ' entra';
-    el.setAttribute('role', 'status');
+    el.setAttribute('role', 'status'); el.setAttribute('data-id', String(a.id));
     var corpo = document.createElement('div'); corpo.className = 'tr-pop-txt';
     corpo.appendChild(txt('b', 'tr-pop-t', a.usina + (p[0] ? ' · ' + p[0][0] : '')));
     var meta = [a.hora].concat(p.slice(1).map(function (x) { return x[0]; }));
@@ -106,25 +122,36 @@
     el.appendChild(corpo); el.appendChild(x);
     return el;
   }
-  var mais = 0;                                   // os que chegaram junto e não couberam: ficam contados no "+N no sino"
-  function mostrar(l) {
-    var vis = l.slice(-MAX);
-    mais += l.length - vis.length;
-    pilha.hidden = false;
+  // na tela, os MAX mais antigos dos abertos; o resto espera na fila ("+N avisos na fila") e entra quando um fecha
+  function desenhar() {
+    var vis = abertos.slice(0, MAX), ids = {};
+    vis.forEach(function (a) { ids[String(a.id)] = true; });
+    var na = {};
+    Array.prototype.forEach.call(pilha.querySelectorAll('.tr-pop:not(.sai)'), function (el) {
+      var id = el.getAttribute('data-id');
+      if (ids[id]) na[id] = true; else el.remove();
+    });
     vis.forEach(function (a) {
+      if (na[String(a.id)]) return;
       var el = cartao(a);
       pilha.insertBefore(el, pilha.querySelector('.tr-mais'));
       requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.remove('entra'); }); });
-      relogio(el);
     });
-    var cartoes = pilha.querySelectorAll('.tr-pop:not(.sai)');
-    for (var i = 0; i < cartoes.length - MAX; i++) fechar(cartoes[i]);          // no máximo MAX na tela: sai o mais antigo
-    var m = pilha.querySelector('.tr-mais');
-    if (mais > 0) {
+    var resto = abertos.length - vis.length, m = pilha.querySelector('.tr-mais');
+    if (resto > 0) {
       if (!m) { m = txt('span', 'tr-mais', ''); pilha.appendChild(m); }
-      m.textContent = '+' + mais + ' no sino';
-    }
+      m.textContent = '+' + resto + (resto === 1 ? ' aviso na fila' : ' avisos na fila');
+    } else if (m) m.remove();
+    pilha.hidden = !abertos.length && !pilha.querySelector('.tr-pop');
   }
+  function mostrar(l) {
+    var ja = {};
+    abertos.forEach(function (a) { ja[String(a.id)] = true; });
+    l.forEach(function (a) { if (!ja[String(a.id)]) abertos.push(a); });
+    gravarAbertos();
+    desenhar();
+  }
+  desenhar();                                     // os que ficaram abertos na página de antes voltam na tela
   var indo = false;
   function perguntar() {
     if (indo || document.visibilityState !== 'visible') return;
