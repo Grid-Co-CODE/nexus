@@ -57,7 +57,7 @@
   // as usinas que as notas da Thopen de 07/10 dão como sem IPOA/GHI (§8.3 do documento da analista)
   var SEM_IPOA = { ceuazul: 1, guatambu: 1, indaiatuba: 1, ipixuna1: 1, ipixuna2: 1, brodowski: 1, vargemgrande1: 1 };
   var ESTADO = { o: "coletado", v: "vazio", x: "linha do dia ausente", z: "zerado com os outros gerando", p: "usina sem geração no dia",
-    a: "valor anômalo (muito acima do padrão: coleta equivocada)", d: "IPOA só no valor estimado (DEF)", w: "pendente de carga", e: "ausência esperada" };
+    a: "valor anômalo (muito acima do padrão: coleta equivocada)", d: "IPOA só no valor estimado (DEF)", w: "fora do período escolhido", e: "ausência esperada" };
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -241,6 +241,26 @@
     return PC.v;
   };
   var fmtD = function (d) { return pad(d) + "/" + MONTH.split("-")[1]; };
+  // O período dentro do mês (Levi, 17/12/2026: "selecionar o período que a pessoa vai analisar os furos de coleta [...] Sempre
+  // selecionado todos os dias do mês, porém se a pessoa quiser ver o dia 15, ela consegue"). 0 = a ponta do mês. O dia fora
+  // do período vira "w" (não avaliado) no applyOS: a lista, os números, o peso por cliente e a exportação contam só o
+  // período, sem outra conta. Não fica guardado: a tela abre sempre com o mês inteiro.
+  var PER = { de: 0, ate: 0 };
+  function ultimoDia(mes) { var a = mes.split("-"); return new Date(+a[0], +a[1], 0).getDate(); }
+  function periodoDe(per, ultimo) {
+    var a = Math.min(Math.max(per.de || 1, 1), ultimo), b = Math.min(Math.max(per.ate || ultimo, 1), ultimo);
+    return a <= b ? [a, b] : [b, a];
+  }
+  function foraDoPeriodo(st, days, per) {
+    return st.split("").map(function (c, k) { return days[k] < per[0] || days[k] > per[1] ? "w" : c; }).join("");
+  }
+  var periodo = function () { return periodoDe(PER, ultimoDia(MONTH)); };
+  var periodoCheio = function () { var p = periodo(); return p[0] === 1 && p[1] === ultimoDia(MONTH); };
+  // o trecho que a tela diz ter verificado: o período, até o último dia avaliado do mês
+  var trecho = function () { var p = periodo(); return [p[0], Math.max(p[0], Math.min(p[1], M().end))]; };
+  var isoDia = function (d) { return MONTH + "-" + pad(d); };
+  // "05/12 a 10/12", ou só "15/12" quando o período é um dia
+  var trechoTxt = function () { var p = trecho(); return p[0] === p[1] ? fmtD(p[0]) : fmtD(p[0]) + " a " + fmtD(p[1]); };
   function nat(n) { return n.split(/[^0-9]+/).filter(Boolean).map(Number); }
   function cmpN(a, b) {
     var x = nat(a.nome), y = nat(b.nome);
@@ -337,8 +357,10 @@
     //   k = o furo da geração está só nos inversores que o COS registrou com falha de comunicação (24/11/2026).
     // Sem furo pendente, a queda que pegou só parte da usina, com o resto da geração com dado, é dia completo (`jp`).
     var t0 = tempos(p), oc = p.oc || [], dia = [], ocd = [], com = [], comI = [], dd = 0, du = 0, dCom = 0, dComI = 0, dSem = 0, dSemT = 0, dSemP = 0, dEtm = 0,
-      dQ = 0, dJ = 0, dJp = 0, dV = 0, cosF = 0, ocF = {}, nGen = p.eqs.filter(isGen).length;
+      dQ = 0, dJ = 0, dJp = 0, dV = 0, cosF = 0, ocF = {}, nGen = p.eqs.filter(isGen).length, per = periodo();
     p.days.forEach(function (d, k) {
+      // o dia fora do período escolhido: fica na tira, apagado, e não entra em nenhuma contagem
+      if (d < per[0] || d > per[1]) { dia.push({ s: "o", f: 1 }); ocd.push([]); com.push(false); comI.push({}); return; }
       var tem = false, pu = false, pg = 0, pe = false, pgN = [];
       items.forEach(function (t) {
         if (t.idx.indexOf(k) < 0) return;
@@ -386,21 +408,21 @@
   // `DB.etm` vem do servidor à parte da conta (`furos_etm.cruzar`, no formato do `cv`), entra em `e.ec` e na mesma chave
   // "Parada do COS, OS, ticket ou caso de ETM"; o furo continua no mapa, na cor do explicado, com o motivo no title
   function applyOS() {
-    var on = opt("paradas") !== "0";
+    var on = opt("paradas") !== "0", per = MONTH && !periodoCheio() ? periodo() : null;
     Object.keys(DB.months).forEach(function (m) {
-      var em = (DB.etm || {})[m] || {};
+      var em = (DB.etm || {})[m] || {}, corte = m === MONTH ? per : null;
       DB.months[m].plants.forEach(function (p) {
         var x = em[p.src + "|" + p.usina] || null;
         p.ec = x ? x.casos || [] : [];
         p.eqs.forEach(function (e) {
           if (e.st0 === undefined) e.st0 = e.st;
           e.ec = x && x.eqs ? x.eqs[e.nome] || null : null;
-          if ((!e.cv && !e.ec) || !on) { e.st = e.st0; return; }
+          if ((!e.cv && !e.ec) || !on) { e.st = corte ? foraDoPeriodo(e.st0, p.days, corte) : e.st0; return; }
           var a = e.st0.split("");
           // a parada do COS explica "vxzpd"; o caso de ETM também o anômalo (Levi, 07/12/2026: "Explica também": o sensor
           // com defeito dá buraco e valor absurdo, e o caso já diz que o problema está ali). O servidor já manda só esses dias
           [[e.cv, "vxzpd"], [e.ec, "vxzpda"]].forEach(function (c) { if (c[0]) Object.keys(c[0]).forEach(function (k) { if (c[1].indexOf(a[k]) >= 0) a[k] = "e"; }); });
-          e.st = a.join("");
+          e.st = corte ? foraDoPeriodo(a.join(""), p.days, corte) : a.join("");
         });
       });
     });
@@ -510,6 +532,10 @@
       '<label class="fr-mes"><select name="mes" class="fr-mes-sel" aria-label="Mês" data-fo-fora>' + MKEYS.slice().reverse().map(function (k) {
         return '<option value="' + k + '"' + (k === MONTH ? " selected" : "") + ">" + mlabel(k) + "</option>";
       }).join("") + "</select></label>" +
+      // o período ao lado do mês, digitável (a regra dos filtros): abre no mês inteiro
+      '<span class="fr-per"><input type="date" name="de" class="fr-per-dia" aria-label="Período: do dia" min="' + isoDia(1) + '" max="' + isoDia(ultimoDia(MONTH)) +
+      '" value="' + isoDia(periodo()[0]) + '" required><span class="mudo" aria-hidden="true">a</span><input type="date" name="ate" class="fr-per-dia" aria-label="Período: até o dia" min="' +
+      isoDia(1) + '" max="' + isoDia(ultimoDia(MONTH)) + '" value="' + isoDia(periodo()[1]) + '" required></span>' +
       lista("sit", "Situação", SITS, antes.sit) +
       '<label><span class="gc-rotulo">Tipo de furo</span><select name="tipo"><option value="">Todos</option>' +
       [["ger", "Geração (com ou sem ETM)"], ["etm", "ETM (com ou sem Geração)"], ["ambos", "Geração e ETM juntos"]].map(function (o) {
@@ -525,7 +551,15 @@
     [].slice.call(caixa.querySelectorAll(".fo-etiquetas")).forEach(function (x) { x.remove(); });
     caixa.replaceChild(f, $("fr-filtros"));
     f.addEventListener("change", function (e) {
-      if (e.target.name === "mes") { MONTH = e.target.value; fecharGaveta(); ABERTAS.clear(); TODOS.clear(); OCTODAS.clear(); SEL = {}; montarFiltros(); render(); return; }
+      if (e.target.name === "mes") { MONTH = e.target.value; PER = { de: 0, ate: 0 }; applyOS(); fecharGaveta(); ABERTAS.clear(); TODOS.clear(); OCTODAS.clear(); SEL = {}; montarFiltros(); render(); return; }
+      if (e.target.name === "de" || e.target.name === "ate") {
+        // data apagada ou de outro mês volta para a ponta do mês; "de" depois do "até" troca os dois
+        var dv = e.target.value.slice(0, 7) === MONTH ? +e.target.value.slice(8, 10) : 0;
+        PER[e.target.name] = dv;
+        var pr = periodo();
+        f.elements.de.value = isoDia(pr[0]); f.elements.ate.value = isoDia(pr[1]);
+        applyOS(); fecharGaveta(); SEL = {}; render(); return;
+      }
       if (e.target.name === "paradas") applyOS();
       render();
     });
@@ -590,11 +624,11 @@
         (dias === 1 ? " dia" : " dias") + " em " + us + (us === 1 ? " usina" : " usinas") + (on ? ". Clique de novo para voltar." : ". Clique para filtrar.") + '">' +
         sw + c[2] + ' <b class="gc-num">' + dias + '</b><span class="mudo">' + (dias === 1 ? " dia" : " dias") + "</span></button>";
     }).join("") + "</span>";
-    $("fr-completude").textContent = cT ? "Completude de " + ((1 - cP / cT) * 100).toFixed(1).replace(".", ",") + "% das células esperadas até " + fmtD(M().end) + ". " : "";
+    $("fr-completude").textContent = cT ? "Completude de " + ((1 - cP / cT) * 100).toFixed(1).replace(".", ",") + "% das células esperadas " + (periodoCheio() ? "até " + fmtD(M().end) : (trecho()[0] === trecho()[1] ? "em " : "de ") + trechoTxt()) + ". " : "";
   }
   function desenharFontes() {
     var f = DB.fontes || {}, s = DB.stats || {}, bd = f.bd || {}, partes = [];
-    partes.push("Verificação de 01/" + MONTH.split("-")[1] + " a " + fmtD(M().end) + "/" + MONTH.split("-")[0] + ", " + P().length + (P().length === 1 ? " usina" : " usinas"));
+    partes.push("Verificação de " + trechoTxt() + "/" + MONTH.split("-")[0] + ", " + P().length + (P().length === 1 ? " usina" : " usinas"));
     partes.push("banco: " + ["BD_Performance", "BD_Thopen"].map(function (k) { return k + " de " + (bd[k] ? bd[k].slice(0, 5) + " " + bd[k].slice(11) : "sem hora"); }).join(", "));
     if (f.cos && f.cos.ligado) partes.push("COS: " + (s.cos_ocorrencias != null ? s.cos_ocorrencias + (s.cos_ocorrencias === 1 ? " ocorrência nas usinas" : " ocorrências nas usinas") : (s.cos_registros || 0) + " paradas com geração parada"));
     partes.push("conta de " + (DB.gen || "").slice(0, 5) + " " + (DB.gen || "").slice(11));
@@ -661,12 +695,13 @@
   var DIA_T = { m: "furo com falha de comunicação da usina no COS", k: "furo com falha de comunicação no inversor, no COS (o resto da geração tem dado)", s: "furo sem justificativa no COS: a usina toda sem dado",
     p: "furo sem justificativa no COS: parte dos inversores sem dado", c: "furo validado pela equipe",
     e: "justificado por queda da usina toda (parada do COS de 6 h ou mais)", n: "usina sem geração no dia", o: "completo: todo o dado no dia (validado automático)" };
-  function classeDia(x) { return "fr-q fr-q--" + x.s + (x.t ? " fr-q--t" : "") + (x.q ? " fr-q--qc" : ""); }
+  function classeDia(x) { return "fr-q fr-q--" + x.s + (x.t ? " fr-q--t" : "") + (x.q ? " fr-q--qc" : "") + (x.f ? " fr-q--fora" : ""); }
   function tira(p, m) {
     return '<span class="fr-tira">' + m.dia.map(function (x, k) {
       var js = m.ocd[k], d = p.days[k];
       // o dia completo cujo único explicado é o do caso de ETM diz só isso: "justificado por caso de ETM: GHI (OS 18401)"
       var soCaso = x.je && x.s === "o" && !x.jp;
+      if (x.f) return '<i class="' + classeDia(x) + '" title="' + fmtD(d) + ': fora do período escolhido"></i>';
       return '<i class="' + classeDia(x) + '" title="' + fmtD(d) + ": " + (x.t ? (x.s === "m" ? "furo com falha de comunicação da usina no COS: falta só o IPOA ou o GHI" : "furo sem justificativa no COS: falta só o IPOA ou o GHI") : soCaso ? "" : DIA_T[x.s]) +
         (x.ki ? ": " + esc(listaEq(x.ki)) : "") + (x.jp ? "; justificado por queda: " + esc(listaEq(x.jp)) : "") +
         (x.je ? (soCaso ? "" : "; ") + "justificado por caso de ETM: " + esc(x.je.join("; ")) : "") +
@@ -704,7 +739,7 @@
   function desenharTabela(rows) {
     var tb = $("fr-tabela");
     tb.tHead.innerHTML = "<tr>" + COLS.map(function (c) {
-      if (c[0] === "dia") return '<th scope="col" class="fr-th-tira"><span>' + c[1] + ' <span class="fr-th-nota">' + fmtD(1) + " a " + fmtD(M().end) + "</span></span></th>";
+      if (c[0] === "dia") return '<th scope="col" class="fr-th-tira"><span>' + c[1] + ' <span class="fr-th-nota">' + trechoTxt() + "</span></span></th>";
       return '<th scope="col" class="' + (c[2] ? "n" : "") + '" data-k="' + c[0] + '"' + (ORD.k === c[0] ? ' aria-sort="' + (ORD.d > 0 ? "ascending" : "descending") + '"' : "") + '><button type="button">' + c[1] +
         (ORD.k === c[0] ? '<i class="ph ph-caret-' + (ORD.d > 0 ? "up" : "down") + '" aria-hidden="true"></i>' : "") + "</button></th>";
     }).join("") + "</tr>";

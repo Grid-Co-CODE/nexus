@@ -35,6 +35,10 @@ MEDIANA_DESDE = (2026, 9)       # a régua da Ultragaz olha de setembro em diant
 COS_DESDE = "2026-11"           # outubro: paradas congeladas; de novembro em diante, o COS (§6.6-6.7)
 LAG = 0                         # sem tolerância de dias em branco (§3): o estado "w" fica desligado
 IGN = frozenset({"16493"})      # a OS errada, sempre fora (§10, out/26)
+# cliente que não entra nos Furos de coleta, pelo nome do cadastro já normalizado (`norm`). Levi, 17/12/2026: "remova da
+# parte de furos de coleta [...] o cliente Sal Energia. Pode tirar" (eram 5 usinas do BD_Performance). As usinas dele saem
+# da lista, do peso por cliente, dos filtros e do resumo do Início, que contam a partir daqui.
+CLIENTES_FORA = frozenset({"salenergia"})
 THR = 6.0                       # horas da janela solar 06-18 h para o dia contar como coberto (§6.2)
 ULTRAGAZ_X = 5.0
 ULTRAGAZ_MIN = 10
@@ -231,6 +235,8 @@ def estados(planilhas, cad, hoje, desde=DESDE):
             meta = _lookup(cad, p["sheet"])
             code = (meta or {}).get("codigo")
             cli = (meta or {}).get("cliente") or ("Thopen" if p["src"] == "BD_Thopen" else "—")
+            if norm(cli) in CLIENTES_FORA:
+                continue
             cart = (meta or {}).get("carteira") or "—"
             st = cad["base"].get(norm(str(code).split("-")[-1]) if code else "", None)
             gen = p["inv"] if p["inv"] else p["en"]

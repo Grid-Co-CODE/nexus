@@ -366,6 +366,19 @@ explica o furo do MESMO canal na MESMA usina:
   queda: ..."; o `x.s = "e"` da tira e o filtro "Com dia justificado por queda" ficam só para a parada do COS. A gaveta
   da usina ganha, acima do "ETM com problema", o bloco do caso (o resumo, "desde dd/mm, em aberto" ou "até dd/mm" e
   "Abrir o caso"). A chave do alto virou "Parada do COS, OS, ticket ou caso de ETM".
+- **O período dentro do mês (17/12/2026).** Levi: "selecionar o período que a pessoa vai analisar os furos de coleta [...]
+  Sempre selecionado todos os dias do mês, porém se a pessoa quiser ver o dia 15, ela consegue". Dois campos de data ao
+  lado do mês (digitáveis, presos ao mês; data apagada volta para a ponta; "de" depois do "até" troca os dois). Não fica
+  guardado: a tela abre sempre no mês inteiro, e trocar o mês volta ao mês inteiro. **Como conta:** o `applyOS` troca o
+  estado do dia fora do período por "w" (não avaliado; o servidor não manda mais "w", `LAG = 0`), e daí a lista, a
+  legenda, a completude, o peso por cliente e a exportação contam só o período, sem outra conta. Na tira o dia de fora
+  fica apagado (`fr-q--fora`). A conta do servidor e o resumo do Início não mudam. Prova: `test_o_periodo_abre_no_mes_
+  inteiro_e_o_dia_fora_dele_nao_conta` (node) e a bancada com o dado da produção (dez/2026, BD_Performance: mês inteiro
+  83,9% de completude; só o dia 15, 75,6%; de 05 a 10, 88,0%).
+- **Cliente fora dos Furos de coleta: Sal Energia (17/12/2026).** Levi: "remova da parte de furos de coleta, na parte de
+  validação de dados da performance, o cliente Sal Energia. Pode tirar". `furos_r01.CLIENTES_FORA` (o nome do cadastro
+  normalizado): as usinas do cliente não entram em `estados()`, então somem da lista, do peso por cliente, dos filtros e
+  do resumo do Início. O dado e as validações já gravadas ficam como estão; para voltar, é tirar o nome da lista.
 - Prova: `tests/test_coletas_furos_etm.py` (antes, dentro e depois da janela, o ciclo aberto até hoje, nada apontado, a
   Temperatura não toca o furo do GHI, a usina de nome parecido, o anômalo explicado, o reaberto com a mesma OS religada
   e o descartado, a rota com e sem prefixo, os avisos de falha, a cópia do Fracttal ainda não lida, o cadastro que

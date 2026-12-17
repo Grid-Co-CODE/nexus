@@ -18,6 +18,12 @@
 .fr-mes-sel{height:36px;min-width:170px;padding:0 30px 0 12px;border-radius:10px;border:1px solid var(--linha-forte);background-color:var(--barra);
   color:var(--tinta);font:500 13px/1 var(--font-sans);cursor:pointer}
 .fr-mes-sel:hover{border-color:var(--mudo)}
+/* o período dentro do mês, ao lado do mês e na mesma altura (17/12/2026) */
+.fr-filtros .fr-per{display:flex;align-items:center;gap:6px}
+.fr-per-dia{height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--linha-forte);background-color:var(--barra);color:var(--texto);font:inherit}
+.fr-per-dia:hover{border-color:var(--mudo)}
+.fr-per-dia:focus-visible{outline:none;border-color:var(--info-a42);box-shadow:0 0 0 3px var(--info-a10)}
+.fr-q--fora{opacity:.22}
 .fr-mes-sel:focus-visible{outline:none;border-color:var(--info-a42);box-shadow:0 0 0 3px var(--info-a10)}
 .fr-acoes{display:flex;align-items:center;gap:8px;margin-left:auto;position:relative}
 .fr-menu{position:relative}

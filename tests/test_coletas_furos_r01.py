@@ -81,6 +81,15 @@ def test_estados_d1_linhas_soltas_e_data_repetida():
     assert res["stats"]["linhas_ignoradas"] == 2             # a data repetida e a linha sem Usina
 
 
+def test_o_cliente_tirado_dos_furos_nao_entra_na_lista():
+    # Levi, 17/12/2026: "remova da parte de furos de coleta [...] o cliente Sal Energia"
+    abas = [("U", CAB, linhas_u()), ("Quixadá 1", CAB, [linha(d, None, None, None, 10, 11, 12, usina="Quixadá 1") for d in range(1, 9)])]
+    infos = [info("U", "CLI-U100", "Cliente X"), info("Quixadá 1", "SAL-QX100", "Sal Energia")]
+    res = gerar(abas, infos=infos)
+    assert [p["usina"] for p in res["months"]["2026-11"]["plants"]] == ["U"]
+    assert R.CLIENTES_FORA == {"salenergia"} and R.norm("SAL  Energia") in R.CLIENTES_FORA
+
+
 def test_a_verificacao_vai_ate_ontem_d1():
     """30/11/2026 (Levi, "troca para d-1"): a tela parava no dia 28 com o banco já até o 29 ("por que a parte dos furos
     [...] está até o dia 28, se a gente tem dados até o dia 29?"). A regra era a d-2 da analista (12/11); agora é ontem."""
@@ -928,3 +937,43 @@ def test_no_servidor_a_conta_le_o_cos_dizendo_se_veio_inteiro_e_a_tela_pergunta_
     js = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "nexus", "static", "coletas-furos.js"),
               encoding="utf-8").read()
     assert "else if (d.de_novo_em) setTimeout(carregar, (d.de_novo_em + 5) * 1000);" in js
+
+
+# ── o período dentro do mês (17/12/2026) ────────────────────────────────────────────────
+def _trecho_js(js, nome):
+    """O corpo de uma `function nome(...) {...}` do coletas-furos.js, pelas chaves."""
+    i = js.index("function " + nome + "(")
+    k = js.index("{", i)
+    n = 0
+    for j in range(k, len(js)):
+        n += {"{": 1, "}": -1}.get(js[j], 0)
+        if n == 0:
+            return js[i:j + 1]
+    raise AssertionError(nome)
+
+
+def test_o_periodo_abre_no_mes_inteiro_e_o_dia_fora_dele_nao_conta():
+    """Levi, 17/12/2026: "selecionar o período que a pessoa vai analisar os furos de coleta [...] Sempre selecionado todos os
+    dias do mês, porém se a pessoa quiser ver o dia 15, ela consegue"."""
+    import json, os, shutil, subprocess
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    js = open(os.path.join(raiz, "nexus", "static", "coletas-furos.js"), encoding="utf-8").read()
+    # os dois campos de data ao lado do mês, digitáveis, presos ao mês; nada guardado (abre sempre no mês inteiro)
+    assert 'type="date" name="de"' in js and 'name="ate"' in js and "var PER = { de: 0, ate: 0 };" in js
+    assert 'MONTH = e.target.value; PER = { de: 0, ate: 0 }; applyOS();' in js          # trocar o mês volta ao mês inteiro
+    assert "localStorage" not in _trecho_js(js, "periodoDe") and "fr-q--fora" in js
+    css = open(os.path.join(raiz, "nexus", "static", "coletas-furos.css"), encoding="utf-8").read()
+    assert ".fr-per-dia{height:36px" in css and ".fr-q--fora{" in css
+    if not shutil.which("node"):
+        pytest.skip("sem node nesta máquina")
+    script = "\n".join(_trecho_js(js, n) for n in ("ultimoDia", "periodoDe", "foraDoPeriodo")) + """
+    const dias = [1, 2, 3, 4, 5];
+    process.stdout.write(JSON.stringify([
+      ultimoDia("2026-12"), ultimoDia("2026-11"), ultimoDia("2028-02"),
+      periodoDe({de: 0, ate: 0}, 31), periodoDe({de: 15, ate: 15}, 31), periodoDe({de: 10, ate: 5}, 31), periodoDe({de: 0, ate: 40}, 30),
+      foraDoPeriodo("vxoza", dias, [1, 31]), foraDoPeriodo("vxoza", dias, [3, 3]), foraDoPeriodo("vxoza", dias, [2, 4]),
+    ]));
+    """
+    r = subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [31, 30, 29, [1, 31], [15, 15], [5, 10], [1, 30], "vxoza", "wwoww", "wxozw"]
