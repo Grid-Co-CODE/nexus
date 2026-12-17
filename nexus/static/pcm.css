@@ -2058,3 +2058,25 @@ details.inv-card:not([open])>summary{border-bottom:0}
 /* o filtro por usina da lista do Inventário (03/12/2026) */
 .inv-filtro{display:flex;align-items:center;gap:8px;padding:8px 16px;flex-wrap:wrap}
 .inv-filtro .gc-campo{max-width:320px}
+
+/* Tarefas e OS (17/12/2026, Levi): a tabela rola por dentro, com o cabeçalho e a coluna Dia · hora presos; o atraso em
+   três níveis por cor e palavra (Atrasada no amarelo do alerta, alarmante no laranja do severo, Crítica no vermelho);
+   a etiqueta do Fracttal ao lado da tarefa. Os filtros são os do Quadro (.qf-*, acima). */
+.tt-rolagem{max-height:min(68vh,720px);overflow:auto;overscroll-behavior:contain}
+.tt-rolagem:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.tt-tabela th{z-index:2}
+.tt-tabela .tt-fixa{position:sticky;left:0;z-index:1;background:var(--fundo);box-shadow:1px 0 0 var(--linha)}
+.tt-tabela th.tt-fixa{z-index:3;background:var(--superficie-2)}
+.tt-tabela td.tt-fixa{white-space:nowrap;cursor:default}
+.tt-data{font-weight:700;color:var(--tinta)}
+.tt-tabela .tt-curta{white-space:nowrap}
+.tt-tabela .tt-usina{min-width:170px}
+.tt-tabela td:nth-child(5){min-width:240px}
+.tt-etq{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:var(--raio-tag);background:var(--superficie-2);
+  color:var(--mudo);font:600 10.5px/15px var(--font-sans);white-space:nowrap}
+.pcm-sit small{font-weight:500;opacity:.85}
+.pcm-sit--nao_iniciada{color:var(--mudo);background:var(--superficie-2)}
+.pcm-sit--atrasada{color:var(--alerta);background:var(--alerta-suave)}
+.pcm-sit--alarmante{color:var(--severo);background:var(--severo-suave)}
+.pcm-sit--critica{color:var(--critico);background:var(--critico-suave)}
+@media (max-width:639px){.tt-rolagem{max-height:70vh}}

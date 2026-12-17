@@ -26,7 +26,7 @@ from ..cadastro import setor_ids as SID
 from . import atribuicoes as AT, tecnicos_usina as TU
 from . import fama_quadro as FQ
 from . import copias_pcm as CP
-from . import nota_os as NO, publicar as PB, quadro as Q, semana as S
+from . import nota_os as NO, publicar as PB, quadro as Q, semana as S, tarefas_tela as TT
 from ..auth import setor_telas as ST
 from ..prefixo import na_raiz
 from ..auth.origem import de_outro_site as _de_outro_site
@@ -79,7 +79,6 @@ def _usuario() -> dict | None:
 def _quem() -> str:
     return (session.get("usuario") or {}).get("email") or "administrador (senha)"
 _BRT = timezone(timedelta(hours=-3))
-SITUACOES = [("feita", "Finalizada"), ("andamento", "Em andamento"), ("nao_iniciada", "Não iniciada")]
 
 
 def _h(v) -> str:
@@ -356,6 +355,9 @@ def gerar_estado():
 
 
 def tarefas():
+    """Tarefas e OS (17/12/2026, Levi): a lista da semana com os filtros no modelo A do Histórico de OS (o painel do
+    Quadro, vários valores por campo, em cascata), o atraso em três níveis e o dia da semana no passar do mouse. As
+    regras estão em `tarefas_tela.py`."""
     leitura = fonte.ler(current_app.config)
     ctx = _contexto_fonte(leitura)
     if leitura.dados is None:
@@ -365,38 +367,44 @@ def tarefas():
     if sem is None:
         abort(404)
     sem = _tipo_do_fracttal(current_app.config, sem)
-    filtros = {"equipe": a.get("equipe") or None, "dia": a.get("dia") or None, "status": a.get("status") or None,
-               "tipo": a.get("tipo") or None, "busca": a.get("q") or None,
-               "horario": "fora" if a.get("horario") == "fora" else None}
-    todas = S.tarefas(sem, **filtros)
+
+    def _valores(k):
+        lista = a.getlist(k)
+        if k == "q":
+            return str(lista[0] if lista else "").strip()[:160]
+        return Q.SEP.join(sorted({x for v in lista for x in Q.varios(v)}))[:400]
+    filtros = {k: _valores(k) for k in TT.FILTROS}
+    horario = "fora" if a.get("horario") == "fora" else None
+    todas_semana = TT.linhas(sem, Q.hoje())
+    base = [r for r in todas_semana if S.fora_do_horario(r)] if horario else todas_semana
+    todas = TT.filtrar(base, filtros)
     try:
         pagina = max(1, int(a.get("pagina") or 1))
     except ValueError:
         pagina = 1
     paginas = max(1, -(-len(todas) // POR_PAGINA))
     pagina = min(pagina, paginas)
-    linhas = []
-    for r in todas[(pagina - 1) * POR_PAGINA: pagina * POR_PAGINA]:
-        d = S.dia_curto(r.get("dia"))
-        linhas.append(dict(r, _dia=S.NOMES_DIA.get(d, r.get("dia") or ""), _situacao=S.situacao(r),
-                           _duracao=_h(r.get("duracao"))))
-    rows = sem.get("rows") or []
-    # as opções de cada filtro com os OUTROS aplicados, e quantas tarefas cada uma tem (09/10/2026)
-    fac = S.facetas(sem, filtros)
-
-    def _com(lista, campo):
-        return [x for x in lista if fac[campo].get(x[0]) or x[0] == filtros.get(campo)]
-
-    opcoes = {
-        "equipes": _com([(e, fac["equipe"][e]) for e in sorted(set(fac["equipe"]) | {filtros["equipe"]} - {None})],
-                        "equipe"),
-        "tipos": _com([(t, fac["tipo"][t]) for t in sorted(set(fac["tipo"]) | {filtros["tipo"]} - {None})], "tipo"),
-        "dias": _com([(d, S.NOMES_DIA[d], fac["dia"][d]) for d in S.DIAS], "dia"),
-        "situacoes": _com([(v, rot, fac["status"][v]) for v, rot in SITUACOES], "status"),
-    }
+    linhas = [dict(r, _duracao=_h(r.get("duracao"))) for r in todas[(pagina - 1) * POR_PAGINA: pagina * POR_PAGINA]]
+    # o que a URL leva (vários valores repetidos, `dia=seg&dia=qua`), para as etiquetas e a paginação
+    sel_qs = [("semana", sem["week"])] + ([("horario", "fora")] if horario else []) + \
+        ([("q", filtros["q"])] if filtros["q"] else []) + \
+        [(c, v) for c, *_ in TT.CAMPOS for v in sorted(Q.varios(filtros[c]))]
+    etiquetas = []
+    for campo, rot, _todos, plural in TT.CAMPOS:
+        vs = sorted(Q.varios(filtros[campo]), key=lambda v: v.lower())
+        if vs:
+            txt = [TT.rotulo(campo, v) for v in vs]
+            etiquetas.append({"campo": campo, "rot": rot, "texto": txt[0] if len(txt) == 1 else f"{len(txt)} {plural}",
+                              "todos": ", ".join(txt),
+                              "href": "/t/pcm/tarefas?" + urlencode([kv for kv in sel_qs if kv[0] != campo])})
+    datas = {d: dm for d, dm in ((r["_d"], r["_dm"]) for r in todas_semana) if d}
+    rotulos = {"dia": {d: f"{S.NOMES_DIA[d]} · {datas[d]}" if d in datas else S.NOMES_DIA[d] for d in S.DIAS}}
     return render_template("pcm/tarefas.html", sem=sem, semanas=S.semanas(leitura.dados), linhas=linhas,
-                           total=len(todas), total_semana=len(rows), pagina=pagina, paginas=paginas,
-                           filtros=filtros, q=a.get("q") or "", opcoes=opcoes, **ctx)
+                           total=len(todas), total_semana=len(sem.get("rows") or []), pagina=pagina, paginas=paginas,
+                           filtros=filtros, horario=horario, campos_painel=TT.CAMPOS, painel=TT.painel(base, filtros),
+                           contas=TT.contas(base, filtros), rotulos=rotulos, etiquetas=etiquetas,
+                           url_limpar="/t/pcm/tarefas?" + urlencode([("semana", sem["week"])]),
+                           url_pagina=lambda n: "?" + urlencode(sel_qs + [("pagina", n)]), **ctx)
 
 
 def gestao():

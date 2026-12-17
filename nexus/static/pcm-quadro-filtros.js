@@ -50,13 +50,24 @@
       return idx;
     });
     // a linha que passa por todos os campos conta em todos; a que falha num só conta só nele (o campo não filtra a si mesmo)
+    // um campo pode vir como LISTA de índices (17/12/2026, a etiqueta das Tarefas e OS: uma tarefa com várias): passa se
+    // um deles foi marcado, e conta em cada um
+    function passa(k, v) {
+      if (!quer[k]) return true;
+      if (Array.isArray(v)) return v.some(function (i) { return quer[k][i]; });
+      return !!quer[k][v];
+    }
+    function soma(c, v) {
+      if (Array.isArray(v)) v.forEach(function (i) { c[i] = (c[i] || 0) + 1; });
+      else c[v] = (c[v] || 0) + 1;
+    }
     function contar(linhas) {
       var contas = CAMPOS.map(function () { return {}; });
       (linhas || []).forEach(function (l) {
         var falhas = 0, onde = -1;
-        for (var k = 0; k < CAMPOS.length && falhas < 2; k++) if (quer[k] && !quer[k][l[k]]) { falhas++; onde = k; }
-        if (falhas === 0) for (var j = 0; j < CAMPOS.length; j++) contas[j][l[j]] = (contas[j][l[j]] || 0) + 1;
-        else if (falhas === 1) contas[onde][l[onde]] = (contas[onde][l[onde]] || 0) + 1;
+        for (var k = 0; k < CAMPOS.length && falhas < 2; k++) if (!passa(k, l[k])) { falhas++; onde = k; }
+        if (falhas === 0) for (var j = 0; j < CAMPOS.length; j++) soma(contas[j], l[j]);
+        else if (falhas === 1) soma(contas[onde], l[onde]);
       });
       return contas;
     }
@@ -87,7 +98,9 @@
   // ── o texto de cada campo, o ponto do que mudou e o Aplicar ──
   function resumo(campo) {
     var d = lista(campo); if (!d) return;
-    var txt = d.querySelector(".qf-multi-txt"), m = marcados(campo);
+    // o texto é o da opção (o dia "seg" aparece "Segunda · 14/12"); no Quadro, o texto e o valor são o mesmo
+    var txt = d.querySelector(".qf-multi-txt"), m = caixas(campo).filter(function (c) { return c.checked; }).map(function (c) {
+      var s = c.parentNode && c.parentNode.querySelector("span"); return s ? s.textContent : c.value; });
     txt.textContent = !m.length ? txt.getAttribute("data-todos") : (m.length === 1 ? m[0] : m.length + " " + txt.getAttribute("data-plural"));
     d.title = m.join("\n");
     d.classList.toggle("qf-tem", m.length > 0);

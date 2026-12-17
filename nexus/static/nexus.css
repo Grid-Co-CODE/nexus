@@ -265,6 +265,7 @@ a{color:inherit}
 .gc-ponto::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
 .gc-ponto--critico{color:var(--critico)}
 .gc-ponto--alerta{color:var(--alerta)}
+.gc-ponto--severo{color:var(--severo)}
 .gc-ponto--info{color:var(--info)}
 .gc-ponto--ok{color:var(--ok)}
 .gc-ponto--neutro{color:var(--mudo)}

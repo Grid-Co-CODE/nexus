@@ -430,7 +430,8 @@ def test_tela_quadro_mostra_o_tipo_do_fracttal(app, logado, tmp_path, monkeypatc
     # Tarefas e OS, da mesma semana: a linha e o filtro de tipo
     html = logado.get("/t/pcm/tarefas?tipo=Zeladoria").get_data(as_text=True)
     assert "Supressão Vegetal" in html and "troca de módulos danificados" not in html
-    assert '<option value="Corretiva"' in html and "Corretiva (1)" in html
+    tipo = html.split('data-nome="tipo"', 1)[1].split("</details>", 1)[0]     # o painel de filtros (17/12/2026)
+    assert 'value="Corretiva"' in tipo and '<span>Corretiva</span><small class="gc-num">1</small>' in tipo
     # a Gestão PCM fora do ar: o quadro abre do mesmo jeito, com o tipo da planilha
     app.config.update(NEXUS_PCM_GESTAO_FONTE=str(tmp_path / "nao_existe.json"))
     html = logado.get("/t/pcm/quadro").get_data(as_text=True)

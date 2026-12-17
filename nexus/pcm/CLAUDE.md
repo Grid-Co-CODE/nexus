@@ -64,7 +64,8 @@ porquê em código (`fato_pendente_programacao`), para quem compara o publicado 
 | `gestao.py` | as contas da Gestão PCM (o Plano & Fila, do `js/preventivas.js` do painel; os filtros de cima, os números do alto, as árvores e o Só atrasadas, do `js/app.js`) |
 | `gestao_confiab.py` | a Confiabilidade por ativo e o MTTR por equipe cluster da Gestão PCM, sobre a conta da Engenharia (a cópia de 5 min da torre de lá) |
 | `prova_gestao.py` + `.js` | a prova de que a Gestão PCM bate célula a célula com o painel (roda o JS dele no node) |
-| `semana.py` | as regras da semana que as telas Tarefas e OS, Quadro e Gerar usam: achar a semana, dia, situação, fora da jornada, filtros (a tela Semana saiu em 12/10/2026) |
+| `semana.py` | as regras da semana que as telas Tarefas e OS, Quadro e Gerar usam: achar a semana, dia, situação, fora da jornada, a lista das tarefas (a tela Semana saiu em 12/10/2026) |
+| `tarefas_tela.py` | **Tarefas e OS** (17/12/2026; seção própria abaixo): o atraso em três níveis, a data de cada tarefa e os filtros no modelo A do Histórico de OS |
 | `geracao.py` | roda o motor numa pasta por rodada, num subprocesso, a 1 pedido por segundo ao Fracttal; depois do motor, tira da planilha as tarefas do `sem:` das observações (`aplicar_sem`, 15/10/2026: o motor só o aplica nas OS de plano; seção do Quadro); `gerar_com_foto`, o mesmo com a FOTO do Fracttal e sem credencial (a prova) |
 | `insumos.py` | os insumos do motor guardados no Nexus, escritos na rodada no formato que o motor lê |
 | `historico_banco.py` | o histórico das programações que o motor lê, montado do `fato_programacao` do banco (desde 08/10/2026); o plano publicado da semana em andamento vem da reserva, do REPOSITÓRIO do PCM ou da pasta do PCM |
@@ -2025,6 +2026,28 @@ O desenho (4.6): uma linha por evento, que nunca muda, e o histórico com que o 
   (tirar o `pode` do `quem` escapa de propósito: a coluna também só existe para o PCM, defesa em dobro). As quatro abas juntas:
   `test_as_abas_do_inventario_ficam_juntas`.
 
+## Tarefas e OS (`tarefas_tela.py`, `templates/pcm/tarefas.html`, `/t/pcm/tarefas`; 17/12/2026)
+
+A lista das tarefas da semana do App (o `banco_dados.json`), de 150 em 150. Levi, 17/12/2026: "tem que ter uma coluna de
+rolagem na parte de dia e hora, tá feio demais; tira o dia da semana, quando a pessoa passa o mouse em cima da data
+aparece o dia da semana", "de 1 a 3 -> atrasado, 4 e 6 -> atrasado alarmante, de 7 em diante -> crítico", "incluir filtro
+do responsável", "filtros de acordo com o estilo dos filtros de Histórico de OS do OS Creator [...] filtro de etiquetas,
+situação", "pode deixar os filtros suspensos".
+- **Dia · hora**: "15/12 07:30–09:00"; o dia da semana vai no `title`. A data sai da semana ISO + o dia da linha
+  (`segunda_da_semana`), não do texto do `dia`. A tabela rola por dentro (`.tt-rolagem`, até 68vh), com o cabeçalho e a
+  coluna Dia · hora presos (também a 375 px).
+- **O atraso** (`nivel`, `linhas`): a tarefa não finalizada cujo dia passou, em dias corridos até hoje
+  (`quadro.hoje`, Brasília): 1 a 3 Atrasada (amarelo do alerta), 4 a 6 Atrasada alarmante (laranja do severo), 7 ou mais
+  Crítica (vermelho). A de hoje não atrasa; a em andamento ou pausada de um dia que passou, sim. O nível vale como a
+  Situação (no filtro e na tabela, com "· há N dias"); a regra está no "!" do título.
+- **Os filtros**: o painel do Quadro (o modelo A, `static/pcm-quadro-filtros.js`, o mesmo arquivo) com Equipe,
+  Responsável, Dia, Situação, Tipo e Etiquetas, vários valores por campo (`dia=seg&dia=qua`), em cascata, toda lista
+  digitável. A **etiqueta** (as do Fracttal, `quadro._etiquetas`) é a única com vários valores por tarefa: no `#qf_dados`
+  ela vai como LISTA de índices, e o script passa a tarefa se um deles foi marcado e conta em cada um (`passa`/`soma`,
+  17/12/2026; o Quadro e as ETMs mandam números e seguem iguais). O resumo do campo mostra o texto da opção ("Segunda ·
+  14/12"), não o valor ("seg"). O `horario=fora` (a jornada) ainda vale pela URL.
+- Prova: `tests/test_pcm_tarefas_os_17_12.py` (as regras, a tela e o painel no node pelo arnês do Quadro).
+
 ## Filtros em cascata (todas as telas do PCM com filtro; 09/10/2026)
 
 **O filtro na própria página** (Levi, 17/10/2026: "sempre que vou puxar um filtro ele carrega o site de novo, deveria só
@@ -2041,9 +2064,9 @@ uma string". Cada filtro lista só o que existe com os OUTROS filtros aplicados 
 Cliente só listam os dela); o filtro não restringe a si mesmo (dá para trocar de equipe sem limpar o resto); a opção
 escolhida fica na lista mesmo quando a combinação não tem nada (a tela não esconde o filtro que está valendo). Vale para:
 Quadro da semana (`quadro.opcoes`, com quantas tarefas cada opção tem, e recontada no painel enquanto se marca pelo
-`quadro.painel_filtros`), Tarefas e OS (`semana.facetas`, com as contas) e
+`quadro.painel_filtros`), Tarefas e OS (`tarefas_tela.contas` e `.painel`, no mesmo painel do Quadro) e
 as 7 listas de cima da Gestão PCM (`gestao.recortar(tarefas, filtros).escolhas`, sem contas: o número da matriz diz o
-resto; OS, Solicitação e período também restringem as listas). Testes: `test_filtros_de_tarefas_em_cascata`,
+resto; OS, Solicitação e período também restringem as listas). Testes: `test_painel_conta_a_cascata_e_a_etiqueta_e_lista`,
 `test_filtros_do_quadro_em_cascata`, `test_filtros_de_cima_em_cascata` e
 `test_listas_em_cascata_com_a_grafia_mais_frequente_e_o_escolhido_sempre_na_lista`.
 
