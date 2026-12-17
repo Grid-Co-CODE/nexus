@@ -8,6 +8,9 @@
   var corpo = document.getElementById('us-linhas'), campo = document.getElementById('us-q');
   var selCli = document.getElementById('us-cliente'), selUs = document.getElementById('us-usina');
   var conta = document.getElementById('us-conta'), vazio = document.getElementById('us-vazio');
+  // os filtros de quem cuida (17/12/2026): Supervisor de campo (u.r), Gestor de contrato (u.g) e Equipe (u.eq); a usina
+  // sem o nome casa com a opção "Sem ..." (data-sem)
+  var selPessoas = Array.prototype.slice.call(document.querySelectorAll('select[data-us-pessoa]'));
   var temLivro = raiz.getAttribute('data-livro') === 'ok';
   var aberta = null;
   function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
@@ -88,6 +91,12 @@
     var lista = U.filter(function (u) {
       if (cs.length && cs.indexOf(u.cl || 'Sem cliente') < 0) return false;
       if (us.length && us.indexOf(String(u.id)) < 0) return false;
+      for (var i = 0; i < selPessoas.length; i++) {
+        var s = selPessoas[i], ms = marcados(s);
+        var v = String(u[s.getAttribute('data-us-pessoa')] || '');
+        if (/^sem /i.test(v)) v = '';                      // "Sem responsável O&M" do cadastro = sem o nome (usinas.nome_de)
+        if (ms.length && ms.indexOf(v || s.getAttribute('data-sem')) < 0) return false;
+      }
       return termos.every(function (t) { return u.busca.indexOf(t) >= 0; });
     });
     if (lista.length === 1) aberta = lista[0].id;
@@ -163,6 +172,7 @@
     aberta = null; desenha(); pintaCards();
   });
   selUs.addEventListener('change', function () { aberta = null; desenha(); });
+  selPessoas.forEach(function (s) { s.addEventListener('change', function () { aberta = null; desenha(); }); });
   // os cards de cliente: o clique troca o cliente (o mesmo filtro Cliente do painel; os dois andam juntos); o clique no
   // que já está marcado, ou no Todos, tira o filtro
   var cards = document.getElementById('us-clientes');

@@ -42,6 +42,12 @@
   <label class="atu-filtro"><span class="gc-rotulo">Usina</span>
     <select class="gc-campo" name="usina" id="us-usina" multiple data-todos="Todas as usinas">
       {% for u in us.usinas %}<option value="{{ u.id }}" data-cli="{{ u.cl or 'Sem cliente' }}">{{ u.n }}</option>{% endfor %}</select></label>
+  {# quem cuida (17/12/2026, Levi: "filtrar por supervisor de campo, gestor de contrato ou equipe"): os nomes das colunas #}
+  {% for campo, rotulo, todos in [('r', 'Supervisor de campo', 'Todos os supervisores'), ('g', 'Gestor de contrato', 'Todos os gestores'), ('eq', 'Equipe', 'Todas as equipes')] %}
+  <label class="atu-filtro"><span class="gc-rotulo">{{ rotulo }}</span>
+    <select class="gc-campo" name="{{ campo }}" id="us-p-{{ campo }}" data-us-pessoa="{{ campo }}" data-sem="{{ us.pessoas_sem[campo] }}" multiple data-todos="{{ todos }}">
+      {% for nome, n in us.pessoas[campo] %}<option value="{{ nome }}">{{ nome }} ({{ n }})</option>{% endfor %}</select></label>
+  {% endfor %}
   <span class="us-conta" id="us-conta"></span>
 </form>
 <script src="{{ url_for('static', filename='filtros-os.js') }}"></script>

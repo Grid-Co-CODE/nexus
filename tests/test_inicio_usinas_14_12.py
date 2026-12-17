@@ -359,6 +359,25 @@ def test_a_aba_aparece_nas_abas_do_inicio_e_a_pagina_nao_traz_senha(app, banco, 
     assert 'name="arquivo"' not in html and "Quem viu senhas" not in html and "Acessos sem usina ligada" in html
 
 
+def test_filtra_por_supervisor_de_campo_gestor_de_contrato_e_equipe(app, banco, dados):
+    """17/12/2026, Levi: "tem que ter como filtrar por supervisor de campo, gestor de contrato ou equipe". Cada filtro traz
+    os nomes da coluna dele com a conta de usinas, digitável (o padrão do Nexus); a usina sem o nome cai em "Sem ..."."""
+    import collections
+    import html as H
+    _gravado(app)
+    html = _cliente(app).get(URL).get_data(as_text=True)
+    d = _dados_da_pagina(html)
+    for campo, rotulo, sem in (("r", "Supervisor de campo", "Sem supervisor"), ("g", "Gestor de contrato", "Sem gestor"),
+                               ("eq", "Equipe", "Sem equipe")):
+        sel = html.split(f'id="us-p-{campo}"', 1)[1].split("</select>", 1)[0]
+        assert f'>{rotulo}</span>' in html and f'data-us-pessoa="{campo}" data-sem="{sem}" multiple' in sel
+        esperado = collections.Counter(("" if (u[campo] or "").lower().startswith("sem ") else u[campo]) or sem
+                                       for u in d["usinas"])
+        opcoes = [(H.unescape(v), int(n)) for v, n in __import__("re").findall(r'<option value="[^"]*">(.*?) \((\d+)\)</option>', sel)]
+        assert dict(opcoes) == dict(esperado), campo
+        assert all(nome != sem for nome, _n in opcoes[:-1])                # o "Sem ..." só no fim
+
+
 def test_sem_a_copia_a_pagina_diz_que_esta_lendo_e_nao_espera(app, banco, dados):
     html = _cliente(app).get(URL).get_data(as_text=True)
     assert "Lendo as usinas" in html and "us-dados" not in html and "location.reload" in html
@@ -505,8 +524,9 @@ def test_a_tela_segue_o_que_o_levi_aprovou():
     # o recado ao lado do título, e nenhum parágrafo em cima do filtro (Levi: "aqui menos é mais")
     assert 'class="us-topo"><h1 class="titulo-pagina">Início</h1>' in html and 'class="lead"' not in html
     assert html.index("us-recado") < html.index("_inicio_abas.html") < html.index("us-clientes") < html.index("us-filtros")
-    # o filtro padrão do Nexus, digitável, com o Cliente e a Usina
-    assert 'data-fo="local"' in html and html.count("multiple data-todos=") == 2
+    # o filtro padrão do Nexus, digitável, com o Cliente, a Usina e (17/12/2026) quem cuida: supervisor de campo, gestor
+    # de contrato e equipe, num laço só do template
+    assert 'data-fo="local"' in html and html.count("multiple data-todos=") == 3 and "data-us-pessoa" in js
     # as colunas, na ordem aprovada, todas no centro e com a fonte de 9 px
     colunas = ["Usina", "Fracttal", "Cliente", "MWp", "Inversores", "Equipe", "Técnicos", "Supervisor de campo",
                "Gestor de contrato"]

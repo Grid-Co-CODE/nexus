@@ -157,6 +157,26 @@ def renovar_acessos(app) -> None:
     _C.atualizar(app, {"acessos": _acessos})
 
 
+# o filtro de quem cuida: o campo da linha (o mesmo da coluna) e o nome da opção da usina sem ele
+VAZIO_DE = {"r": "Sem supervisor", "g": "Sem gestor", "eq": "Sem equipe"}
+
+
+def nome_de(u: dict, campo: str) -> str:
+    """O nome da coluna `campo` da usina; "" quando falta ("Sem ..." do cadastro também é falta)."""
+    v = _txt(u.get(campo))
+    return "" if v.lower().startswith("sem ") else v
+
+
+def _lista(usinas: list[dict], campo: str, sem: str) -> list[tuple[str, int]]:
+    """[(nome, usinas)] em ordem de nome (pt-BR, sem acento), com o "Sem ..." no fim quando há usina sem o nome. O
+    cadastro escreve a falta por extenso ("Sem responsável O&M", visto na prova de 17/12/2026): vale como vazio, senão
+    viraria um nome na lista (o mesmo do inicio-usinas.js)."""
+    from ..campo.responsaveis import norm_nome
+    conta = collections.Counter(nome_de(u, campo) or sem for u in usinas)
+    nomes = sorted((k for k in conta if k != sem), key=norm_nome)
+    return [(k, conta[k]) for k in nomes] + ([(sem, conta[sem])] if conta.get(sem) else [])
+
+
 def pagina(app) -> dict:
     """O que o `inicio_usinas.html` desenha, sem esperar ninguém: {"lido", "usinas", "clientes", "do_cliente", "soltos",
     "livro", "avisos", "renovando"}. `lido` False = a cópia ainda não foi lida (logo depois de subir) ou o cadastro não
@@ -175,6 +195,10 @@ def pagina(app) -> dict:
                            ac=por_usina.get(u["id"]) or []))
     conta = collections.Counter(u["cl"] or "Sem cliente" for u in usinas)
     return {"lido": True, "usinas": usinas, "clientes": sorted(conta.items(), key=lambda kv: (-kv[1], kv[0])),
+            # os filtros de quem cuida (17/12/2026, Levi: "tem que ter como filtrar por supervisor de campo, gestor de
+            # contrato ou equipe"): os nomes das colunas da tabela, com a conta; a usina sem o nome entra em "Sem ..."
+            "pessoas": {campo: _lista(usinas, campo, sem) for campo, sem in VAZIO_DE.items()},
+            "pessoas_sem": VAZIO_DE,
             "do_cliente": ac.get("por_cliente") or {}, "soltos": ac.get("soltos") or [],
             "livro": {k: ac.get(k) for k in ("ok", "total", "com_senha", "pacotes", "atualizado_em", "vazio")},
             "avisos": avisos, "renovando": c["renovando"], "lido_em": c["lido_em"]}

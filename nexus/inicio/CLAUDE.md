@@ -401,6 +401,10 @@ não vê (o portão; e o Modo cliente do administrador leva 403).
   do painel (a etiqueta "Cliente:" do padrão não aparece aqui, porque repetiria o card);
 - "a lista seja no estilo Nexus e seja digitável": o filtro é o `filtros-os.js` em modo local (busca na barra; Cliente
   e Usina digitáveis no painel, a Usina só com as do cliente escolhido);
+- "tem que ter como filtrar por supervisor de campo, gestor de contrato ou equipe" (17/12/2026): mais três listas
+  digitáveis no mesmo painel, com os nomes das colunas (`r`, `g`, `eq`) e a conta de usinas de cada um
+  (`usinas._lista`); a usina sem o nome cai em "Sem supervisor/gestor/equipe", no fim da lista. O atalho do topo que
+  abre esta aba numa aba nova está em `nexus/casca/CLAUDE.md`;
 - "diminuir em 30% o tamanho da fonte, para a linha ficar um pouquinho mais baixa, para caber o máximo de usinas": a
   tabela em 9 px (27 usinas à vista em 1536 x 1000, eram 14);
 - "ao expandir [...] as palavras parece que vão se chocar, não tem nenhuma hierarquia visual": na ficha, rótulo pequeno
