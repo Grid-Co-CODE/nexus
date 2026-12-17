@@ -15,6 +15,13 @@ def gravando(app, copiado, tmp_path):  # noqa: F811
     gravacao.esquecer()
 
 
+def _sem_o_setor(monkeypatch):
+    """No teste o portão por setor fica desligado (vale tudo), e desde 17/12/2026 quem tem a Zeladoria pelo setor entra
+    aprovado. Aqui a pessoa chega à torre sem o setor, para provar a régua do servidor com quem não está aprovado."""
+    import nexus.torres.zeladoria as Z
+    monkeypatch.setattr(Z, "_do_setor", lambda: False)
+
+
 def _salvar(c, ops, versao=0, **headers):
     return c.post("/t/zeladoria/api/gravar", json={"ops": ops, "versao": versao}, headers=headers)
 
@@ -48,7 +55,8 @@ def test_o_aprovado_salva_e_o_banco_recebe_depois(cliente, gravando, app):
     assert c.get("/t/zeladoria/api/situacao").get_json()["pendente"] is False
 
 
-def test_pendente_nao_grava_e_pessoa_nova_espera_o_head(cliente, logado, gravando):
+def test_pendente_nao_grava_e_pessoa_nova_espera_o_head(cliente, logado, gravando, monkeypatch):
+    _sem_o_setor(monkeypatch)
     p = _entrar_como(cliente, "beltrano@exemplo.com")
     r = _salvar(p, FORN)
     assert r.status_code == 403 and "aprovado" in r.get_json()["erro"]

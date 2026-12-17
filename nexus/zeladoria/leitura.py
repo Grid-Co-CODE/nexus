@@ -116,17 +116,30 @@ def _email(v) -> str:
     return str(v or "").strip().lower()
 
 
-def quem_sou(est: dict, usuario: dict | None, admin: bool) -> dict:
-    """{"id", "email", "papel", "status"} da pessoa do login do Nexus, no `perfis` do Radar."""
+# o papel de quem entra pelo setor Zeladoria do Nexus sem estar aprovado no `perfis`: o do time (o HEAD continua sendo
+# dado pelo HEAD, na tela Usuários)
+PAPEL_DO_SETOR = "ANALISTA"
+
+
+def quem_sou(est: dict, usuario: dict | None, admin: bool, do_setor: bool = False) -> dict:
+    """{"id", "email", "papel", "status"} da pessoa do login do Nexus, no `perfis` do Radar.
+
+    `do_setor`: a pessoa tem a Zeladoria pelo acesso do Nexus (Base → Acessos). Desde 17/12/2026 isso basta (Levi: "como
+    a zeladoria agora faz parte do Nexus, quem tem acesso ao setor zeladoria não precisa de outra autorização"; uma pessoa
+    do time abriu a Visão Geral e parou em "Aguardando aprovação" do Radar): sem linha aprovada no `perfis`, vale como
+    aprovada, com o papel do time. A linha aprovada continua mandando no papel (o HEAD), e o administrador vale HEAD."""
     email_login = str((usuario or {}).get("email") or "").strip()
     alvo = _email(email_login)
     for p in est["abas"].get("perfis", []):
         if alvo and _email(p.get("email")) == alvo:
-            return {"id": p.get("user_id"), "email": p.get("email"), "papel": p.get("papel"), "status": p.get("status")}
+            q = {"id": p.get("user_id"), "email": p.get("email"), "papel": p.get("papel"), "status": p.get("status")}
+            if q["status"] != "aprovado" and (admin or do_setor):
+                q.update(status="aprovado", papel="HEAD" if admin else PAPEL_DO_SETOR)
+            return q
     if admin:
         return {"id": ADMIN_ID, "email": email_login or "administrador", "papel": "HEAD", "status": "aprovado"}
-    return {"id": "nexus:" + hashlib.sha1(alvo.encode()).hexdigest()[:12], "email": email_login, "papel": None,
-            "status": "pendente"}
+    return {"id": "nexus:" + hashlib.sha1(alvo.encode()).hexdigest()[:12], "email": email_login,
+            "papel": PAPEL_DO_SETOR if do_setor else None, "status": "aprovado" if do_setor else "pendente"}
 
 
 def _igual(a, b) -> bool:
@@ -140,8 +153,14 @@ def linhas(est: dict, view: str, filtros: list, ordem: tuple | None, quem: dict)
     aprovado = quem.get("status") == "aprovado"
     if aba == "perfis":
         base = [dict(p) for p in est["abas"].get("perfis", [])]
-        if quem.get("id") == ADMIN_ID:
-            base.append({"user_id": ADMIN_ID, "email": quem.get("email"), "papel": "HEAD", "status": "aprovado"})
+        # a própria linha como a pessoa vale agora (o administrador e quem entra pelo setor, 17/12/2026): é por ela que o
+        # app decide se entra ou mostra "Aguardando aprovação"
+        minha = next((p for p in base if _igual(p.get("user_id"), quem.get("id"))), None)
+        if aprovado and minha is None:
+            base.append({"user_id": quem.get("id"), "email": quem.get("email"), "papel": quem.get("papel"),
+                         "status": "aprovado"})
+        elif aprovado:
+            minha.update(papel=quem.get("papel"), status="aprovado")
         # a lista inteira (com o e-mail de todos) é da tela Usuários, que é só do HEAD; os demais veem a própria linha
         # (revisão final de 03/11/2026)
         if not (aprovado and quem.get("papel") == "HEAD"):

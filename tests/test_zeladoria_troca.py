@@ -104,6 +104,40 @@ def test_aprovado_no_radar_com_outro_setor_ganha_a_zeladoria(app, setores, monke
     assert "Setor: <b>Performance</b>" in html and 'data-torre="zeladoria"' in html
 
 
+# ── quem tem o setor Zeladoria entra sem a aprovação do HEAD (17/12/2026) ───────────────────────────────────────────
+
+
+def test_quem_tem_o_setor_zeladoria_entra_sem_a_aprovacao_do_head(app, setores, monkeypatch):
+    from test_setor_telas import BASE
+    from nexus.cadastro import setor_ids as SID
+    from nexus.cadastro import setores as S
+    S.definir([{"id": 703, "email": CAIO, "ficha": None, "por": ""}], SID.ZELADORIA, app.config, BASE, setores)
+    monkeypatch.setattr(leitura, "estado", lambda cfg: leitura._CACHE["estado"])
+    _copia_em_memoria([{"user_id": "u1", "email": CAIO, "papel": None, "status": "pendente"}])
+    c = _como(app, CAIO)
+    assert c.get("/t/zeladoria/api/eu").get_json()["user"]["id"] == "u1"
+    # a própria linha volta aprovada: é por ela que o app sai do "Aguardando aprovação"
+    assert c.get("/t/zeladoria/api/rf/rf_perfis").get_json() == [
+        {"user_id": "u1", "email": CAIO, "papel": leitura.PAPEL_DO_SETOR, "status": "aprovado"}]
+    # sem linha nenhuma no `perfis`, também
+    _copia_em_memoria([])
+    eu = _como(app, CAIO).get("/t/zeladoria/api/eu").get_json()["user"]
+    assert _como(app, CAIO).get("/t/zeladoria/api/rf/rf_perfis").get_json() == [
+        {"user_id": eu["id"], "email": CAIO, "papel": leitura.PAPEL_DO_SETOR, "status": "aprovado"}]
+    # quem não tem o setor nem a aprovação continua fora da torre
+    assert _como(app, ANA).get("/t/zeladoria/api/eu").status_code == 403
+
+
+def test_o_setor_nao_tira_o_head_de_quem_ja_e_e_sem_o_setor_continua_pendente():
+    est = _estado([{"user_id": "h", "email": "head@exemplo.test", "papel": "HEAD", "status": "aprovado"},
+                   {"user_id": "p", "email": "pend@exemplo.test", "papel": None, "status": "pendente"}])
+    assert leitura.quem_sou(est, {"email": "head@exemplo.test"}, False, True)["papel"] == "HEAD"
+    assert leitura.quem_sou(est, {"email": "pend@exemplo.test"}, False, False)["status"] == "pendente"
+    assert leitura.quem_sou(est, {"email": "pend@exemplo.test"}, True, False) == {
+        "id": "p", "email": "pend@exemplo.test", "papel": "HEAD", "status": "aprovado"}
+    assert leitura.quem_sou(est, {"email": "nova@exemplo.test"}, False, False)["status"] == "pendente"
+
+
 def test_sem_a_copia_em_memoria_ninguem_espera_o_banco(app):
     with app.app_context():
         assert ZA.aprovado(app, CAIO) is False                    # no teste a carga por trás nem sai

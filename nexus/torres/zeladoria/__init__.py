@@ -253,8 +253,15 @@ def app_radar():
     return Response(html, mimetype="text/html", headers=cab)
 
 
+def _do_setor() -> bool:
+    """A pessoa tem a Zeladoria pelo acesso do Nexus (o portão por setor desligado vale tudo)."""
+    from ...auth import setor_telas
+    a = setor_telas.acesso()
+    return bool(a["tudo"] or any(t.startswith("zeladoria/") for t in a["telas"]))
+
+
 def _quem(est):
-    return leitura.quem_sou(est, session.get("usuario"), bool(session.get("admin")))
+    return leitura.quem_sou(est, session.get("usuario"), bool(session.get("admin")), _do_setor())
 
 
 def _grava() -> bool:

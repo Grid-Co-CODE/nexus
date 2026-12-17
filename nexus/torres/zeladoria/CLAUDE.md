@@ -34,8 +34,12 @@ Plano e registro: `docs/superpowers/plans/2026-11-03-zeladoria-etapas-1-e-2.md`.
   - Livro, aba ou contagem faltando: a tela diz que a cópia não foi feita (`CopiaAusente`).
   - Banco que não responde: a tela diz isso e pede para recarregar (`BancoFora`). Caso: em 03/11/2026 a API da T.I. deu
     502 em dois de cada três pedidos, e a tela caía em erro 500.
-  - Quem não está aprovado no `perfis` do Radar só vê a própria linha. A pessoa é casada pelo e-mail do login do
-    Nexus, e o administrador sem linha vale HEAD.
+  - **Quem tem a Zeladoria pelo acesso do Nexus entra** (17/12/2026, Levi: "quem tem acesso ao setor zeladoria não
+    precisa de outra autorização"; uma pessoa do time abriu a Visão Geral e parou no "Aguardando aprovação" do Radar):
+    o setor (Base → Acessos) vale como aprovado, com o papel do time (`leitura.PAPEL_DO_SETOR`, Analista), e a
+    própria linha do `perfis` volta aprovada na leitura, sem gravar nada. A linha aprovada continua mandando no papel
+    (o HEAD é dado pelo HEAD em Usuários), e o administrador vale HEAD. A pessoa é casada pelo e-mail do login. Só quem
+    chega à torre sem o acesso (não há caminho hoje) fica pendente, vendo a própria linha.
 - **As fotos da ronda** vêm do Fracttal, no clique, pelo `nexus/campo/ronda_fotos.py`: o link assinado fica no
   servidor, e nada vai para o bucket do Supabase. O `storage` da ponte devolve o arquivo `rondas-fotos` vazio, e o Radar
   oferece buscar no Fracttal.
@@ -96,8 +100,9 @@ máquina grava; dois Nexus com estados diferentes apagariam um ao outro. Levi es
 - **Conflito simples:** a mudança de outra pessoa numa linha que você não mexeu fica. Na linha que os dois mexeram, vale
   a última, e o aviso aparece no `showToast` do Radar ("Você e outra pessoa mudaram o mesmo registro"). A versão base é
   a da página aberta (de `/api/eu`).
-- **Quem grava:** só quem está aprovado no `perfis`, como no RLS do Supabase. O `perfis` e as `fin_*`, só o HEAD; o
-  administrador do Nexus sem linha vale HEAD. A pessoa nova que abre a torre ganha a linha "pendente" (`garantir_perfil`).
+- **Quem grava:** quem está aprovado (no `perfis` ou pelo setor, acima), como no RLS do Supabase. O `perfis` e as
+  `fin_*`, só o HEAD; o administrador do Nexus sem linha vale HEAD. A linha "pendente" (`garantir_perfil`) só nasce para
+  quem chega sem o acesso.
   POST de outro site, 403 (a régua `de_outro_site` de `nexus/auth/origem.py`, que morava na moldura até 08/11/2026).
 - **Como o Postgres do Radar:** coluna que a tabela não tem e valor fora do tipo (texto em número, "8.5" em bigint) são
   recusados. Sem isso, a coluna sumia calada no lote, e o texto em número derrubava a leitura no boot seguinte.
@@ -826,5 +831,5 @@ aba Pontos dos Contratos deixa de listar cliente do Radar sem contrato, e o regi
   é o que falta, e destravaria outras contas que anos pedem casar a mesma usina duas vezes.
 - **O endereço antigo:** `zeladoria.gridco.com.br` ainda serve o Radar, que não entra mais. Quem cuida da hospedagem dele
   (o HEAD da zeladoria) troca a página por um redirecionamento para `app.gridco.com.br/t/zeladoria/visao-geral`.
-- **Pessoa nova do time:** quem nunca abriu a Zeladoria não está no `perfis`; sem setor no Nexus, não chega à torre para
-  pedir acesso. Por enquanto o administrador põe o setor Zeladoria em Base → Acessos.
+- **Pessoa nova do time:** o administrador põe o setor Zeladoria em Base → Acessos, e ela entra direto, sem a aprovação
+  do HEAD (17/12/2026).

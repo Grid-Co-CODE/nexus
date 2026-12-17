@@ -66,8 +66,11 @@ def id_do_email(email: str) -> str:
 FORNECEDOR = {"id": None, "email": None, "status": "fornecedor", "papel": "fornecedor"}
 
 
-def quem_sou(est: dict, passe: dict | None) -> dict:
-    """{"id", "email", "status", "papel"}: papel "fornecedor" (sem passe), "pendente" ou "gestao" (aprovada)."""
+def quem_sou(est: dict, passe: dict | None, da_zeladoria: bool = False) -> dict:
+    """{"id", "email", "status", "papel"}: papel "fornecedor" (sem passe), "pendente" ou "gestao" (aprovada).
+
+    `da_zeladoria`: a pessoa do passe tem a Zeladoria pelo acesso do Nexus. Desde 17/12/2026 isso basta para a Gestão
+    (Levi: "quem tem acesso ao setor zeladoria não precisa de outra autorização"), como na torre da Zeladoria."""
     if not passe:
         return dict(FORNECEDOR)
     email, admin = passe["email"], passe["admin"]
@@ -80,9 +83,11 @@ def quem_sou(est: dict, passe: dict | None) -> dict:
         if linha is None:
             return {"id": meu, "email": email or "administrador", "status": "aprovado", "papel": "gestao"}
     if linha is not None:
-        st = "aprovado" if admin else (linha.get("status") or "pendente")
+        st = "aprovado" if (admin or da_zeladoria) else (linha.get("status") or "pendente")
         return {"id": linha.get("user_id"), "email": linha.get("email"), "status": st,
                 "papel": "gestao" if st == "aprovado" else "pendente"}
+    if da_zeladoria:
+        return {"id": id_do_email(email), "email": email, "status": "aprovado", "papel": "gestao"}
     return {"id": id_do_email(email), "email": email, "status": "pendente", "papel": "pendente"}
 
 
@@ -108,6 +113,14 @@ def ler(est: dict, view: str, *, filtros: list, ordem: list, limite: int | None,
     aba = E.aba_da_view(view)
     papel = quem["papel"]
     base = [dict(l) for l in est["abas"].get(aba, [])]
+    if aba == "iv_perfis" and quem.get("status") == "aprovado" and quem.get("id"):
+        # a própria linha como a pessoa vale agora (quem entra pela Zeladoria do Nexus, 17/12/2026): é por ela que o site
+        # decide se abre a Gestão ou mostra a espera
+        minha = next((l for l in base if _igual(l.get("user_id"), quem["id"])), None)
+        if minha is None:
+            base.append({"user_id": quem["id"], "email": quem.get("email"), "status": "aprovado"})
+        else:
+            minha["status"] = "aprovado"
     if aba == "iv_perfis" and papel != "gestao":
         base = [l for l in base if quem.get("id") and _igual(l.get("user_id"), quem["id"])]
     elif papel != "gestao":

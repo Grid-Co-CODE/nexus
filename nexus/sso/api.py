@@ -163,8 +163,25 @@ def _gravador():
         return None, _erro(str(e), 503)
 
 
+def _da_zeladoria(passe) -> bool:
+    """A pessoa do passe tem a Zeladoria pelo acesso do Nexus (o setor, em Base → Acessos, ou aprovada no Radar). Banco
+    que não responde: não (vale o `iv_perfis`, como antes)."""
+    if not passe or passe["admin"] or not passe["email"]:
+        return False
+    from ..auth import setor_telas as ST
+    from ..zeladoria import acesso as ZA
+    app = current_app._get_current_object()
+    try:
+        return ZA.aprovado(app, passe["email"]) or any(
+            t.startswith("zeladoria/") for t in ST.telas_do_email(app.config, passe["email"]))
+    except Exception as e:   # noqa: BLE001 — só o tipo no log (o e-mail é dado pessoal)
+        current_app.logger.warning("sso: o setor da pessoa do passe não foi lido (%s)", type(e).__name__)
+        return False
+
+
 def _quem(g):
-    return R.quem_sou(g.estado, _passe())
+    passe = _passe()
+    return R.quem_sou(g.estado, passe, _da_zeladoria(passe))
 
 
 def _para_o_app(g, quem, linhas):

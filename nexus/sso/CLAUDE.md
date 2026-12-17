@@ -44,7 +44,11 @@ Code (o HEAD da zeladoria) tem o roteiro em `ROTEIRO_CLAUDE_CODE.md`, nesta past
   e o caminho `/gestao`.
 - **O perfil:** a pessoa é casada pelo e-mail do login com o `iv_perfis` (como a Zeladoria com o `perfis` do Radar); sem
   linha, o id é um uuid fixo do e-mail, e o app cria a linha "pendente" (o servidor força o pendente e o próprio id). O
-  administrador do Nexus ganha a linha aprovada no 1º acesso (`/api/eu`), com ou sem e-mail.
+  administrador do Nexus ganha a linha aprovada no 1º acesso (`/api/eu`), com ou sem e-mail. **Quem tem a Zeladoria
+  pelo acesso do Nexus é da Gestão** (17/12/2026, Levi: "quem tem acesso ao setor zeladoria não precisa de outra
+  autorização"): o setor da pessoa do passe, lido a cada pedido sem a sessão (`setor_telas.telas_do_email`), ou a
+  aprovação no Radar, vale como aprovado, e a própria linha do `iv_perfis` volta aprovada na leitura, sem gravar. Com o
+  portão por setor desligado ou o banco sem responder, vale só o `iv_perfis`.
 
 ## Quem pode o quê (o RLS da seção 7.2 do pacote, `esquema.py`)
 

@@ -258,6 +258,38 @@ def test_pendente_so_ve_o_proprio_perfil(sso):
     assert r.status_code == 403
 
 
+def test_quem_tem_a_zeladoria_no_nexus_entra_na_gestao_sem_aprovacao(sso, monkeypatch):
+    """17/12/2026, Levi: "quem tem acesso ao setor zeladoria não precisa de outra autorização"."""
+    from nexus.auth import setor_telas as ST
+    monkeypatch.setattr(ST, "telas_do_email",
+                        lambda cfg, e: {"zeladoria/visao-geral"} if e in ("pendente@exemplo.test", "nova@exemplo.test")
+                        else {"cos/mesa"})
+    cli = sso.test_client()
+    cab = _cab(sso, "pendente@exemplo.test")
+    eu = cli.get("/t/sso/api/eu", headers=cab).get_json()
+    assert (eu["status"], eu["papel"]) == ("aprovado", "gestao")
+    # a própria linha volta aprovada (é por ela que o site sai da espera), e a Gestão lê tudo
+    perfis = {p["user_id"]: p["status"] for p in cli.get("/t/sso/api/v/iv_perfis", headers=cab).get_json()}
+    assert perfis[U_PEND] == "aprovado" and len(perfis) > 1
+    assert cli.get("/t/sso/api/v/iv_presencas", headers=cab).get_json() != []
+    # sem linha nenhuma, também; e o banco não muda
+    nova = cli.get("/t/sso/api/eu", headers=_cab(sso, "nova@exemplo.test")).get_json()
+    assert nova["papel"] == "gestao" and G.do_app(sso.config).linha("iv_perfis", nova["user"]["id"]) is None
+    assert G.do_app(sso.config).linha("iv_perfis", U_PEND)["status"] == "pendente"
+    # outro setor continua pendente
+    assert cli.get("/t/sso/api/eu", headers=_cab(sso, "outra@exemplo.test")).get_json()["papel"] == "pendente"
+
+
+def test_sem_ler_o_setor_vale_o_perfil_do_sso(sso, monkeypatch):
+    from nexus.auth import setor_telas as ST
+
+    def falha(cfg, e):
+        raise RuntimeError("banco fora")
+    monkeypatch.setattr(ST, "telas_do_email", falha)
+    cab = _cab(sso, "pendente@exemplo.test")
+    assert sso.test_client().get("/t/sso/api/eu", headers=cab).get_json()["papel"] == "pendente"
+
+
 def test_pessoa_nova_cria_a_propria_linha_sempre_pendente(sso):
     cli = sso.test_client()
     cab = _cab(sso, "nova@exemplo.test")

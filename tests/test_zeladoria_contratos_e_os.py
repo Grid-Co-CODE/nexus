@@ -6,7 +6,7 @@ import pytest
 from nexus.cadastro.cifra import Cofre
 from nexus.zeladoria import contratos_pdf, copia, fracttal_os, leitura
 from tests.test_zeladoria_copia import AGORA, DE_PARA
-from tests.test_zeladoria_torre import CHAVE, _entrar_como, _exp, banco  # noqa: F401 — as fixtures
+from tests.test_zeladoria_torre import CHAVE, _entrar_como, _exp, _sem_o_setor, banco  # noqa: F401 — as fixtures
 
 PDF = b"%PDF-1.4\n% contrato de teste\n"
 
@@ -57,10 +57,11 @@ def test_o_admin_envia_e_o_aprovado_abre(cliente, logado, com_contratos):
     assert logado.post("/t/zeladoria/api/contratos/enviar", data={"caminho": "outro/x.pdf"}).status_code == 400
 
 
-def test_so_o_admin_envia(cliente, com_contratos):
+def test_so_o_admin_envia(cliente, com_contratos, monkeypatch):
     c = _entrar_como(cliente, "fulano@exemplo.com")              # aprovado, mas não administrador do Nexus
     assert c.get("/t/zeladoria/contratos-pdf").status_code == 403
     assert c.post("/t/zeladoria/api/contratos/enviar", data={"caminho": "cliente-a/contrato.pdf"}).status_code == 403
+    _sem_o_setor(monkeypatch)
     pendente = _entrar_como(cliente, "beltrano@exemplo.com")
     assert pendente.get("/t/zeladoria/api/contrato-pdf?caminho=cliente-a/contrato.pdf").status_code == 403
 
@@ -93,6 +94,7 @@ def test_a_rota_da_os_e_o_limite_da_cota(cliente, com_contratos, monkeypatch):
     assert [o["folio"] for o in r["os"]] == ["1", "2"] and r["limite"] is True and vistos == ["1", "2", "3"]
     assert c.post("/t/zeladoria/api/funcao/fracttal-os", json={"folios": ["x"]}).status_code == 400
     assert c.post("/t/zeladoria/api/funcao/fracttal-os", json={"folios": [str(i) for i in range(11)]}).status_code == 400
+    _sem_o_setor(monkeypatch)
     pendente = _entrar_como(cliente, "beltrano@exemplo.com")
     assert pendente.post("/t/zeladoria/api/funcao/fracttal-os", json={"folios": ["1"]}).status_code == 403
 

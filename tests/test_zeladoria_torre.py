@@ -16,6 +16,13 @@ from tests.test_zeladoria_copia import AGORA, DE_PARA, _exportacao
 CHAVE = gerar_chave()
 
 
+def _sem_o_setor(monkeypatch):
+    """No teste o portão por setor fica desligado (vale tudo), e desde 17/12/2026 quem tem a Zeladoria pelo setor entra
+    aprovado. Aqui a pessoa chega à torre sem o setor, para provar a régua do servidor com quem não está aprovado."""
+    import nexus.torres.zeladoria as Z
+    monkeypatch.setattr(Z, "_do_setor", lambda: False)
+
+
 def _exp():
     exp = _exportacao()
     exp["tipos"]["perfis"] = [["user_id", "uuid"], ["email", "text"], ["papel", "text"], ["status", "text"]]
@@ -90,7 +97,8 @@ def test_filtros(logado, copiado):
     assert logado.get("/t/zeladoria/api/rf/rf_nao_existe").status_code == 404
 
 
-def test_pendente_so_ve_a_propria_linha(cliente, copiado):
+def test_pendente_so_ve_a_propria_linha(cliente, copiado, monkeypatch):
+    _sem_o_setor(monkeypatch)
     c = _entrar_como(cliente, "beltrano@exemplo.com")
     assert c.get("/t/zeladoria/api/rf/rf_fornecedores").get_json() == []
     assert [p["user_id"] for p in c.get("/t/zeladoria/api/rf/rf_perfis").get_json()] == ["u-2"]
@@ -160,6 +168,7 @@ def test_so_o_head_ve_todos_os_perfis(cliente, copiado):
 
 
 def test_foto_so_de_ronda_da_copia_e_so_para_aprovado(cliente, logado, copiado, monkeypatch):
+    _sem_o_setor(monkeypatch)
     from nexus.campo import ronda_fotos
     monkeypatch.setattr(ronda_fotos, "tela", lambda folio, i, ler=None: (b"jpg", "image/jpeg"))
     assert logado.get("/t/zeladoria/foto/2/0").status_code == 200          # a OS 2 é ronda da cópia

@@ -1008,7 +1008,9 @@ que só reordenava o menu) saiu: no lugar dela o topo mostra "Setor: X". O códi
   setor grava; nome e e-mail nunca vão ao banco (regra 8). **Exceção da Zeladoria** (11/11/2026, Levi: "Aprovado no Radar
   entra"): quem está aprovado no `perfis` do Radar (a cópia em memória; `nexus/zeladoria/acesso.py`) e não tem setor
   vale como do setor Zeladoria; com outro setor, ganha as telas da Zeladoria. O portão nunca espera o banco por isso: sem
-  a cópia em memória, responde "não" e a carrega por trás.
+  a cópia em memória, responde "não" e a carrega por trás. E ao contrário (17/12/2026): quem tem a Zeladoria pelo setor
+  entra na torre e na Gestão do SSO sem a aprovação do HEAD; para o SSO, que chega de fora sem a sessão, o setor se lê
+  pelo e-mail do passe (`telas_do_email`).
   **Gancho da Visão do gestor** (30/11/2026, Levi: "só vai aparecer para administradores e gestores de contrato"): quem tem
   o e-mail da ficha de `gestor_contrato_id` de uma usina mobilizada ganha `campo/gestor` em `acesso()["telas"]`, com ou
   sem setor; a marca de setor nessa tela é descartada; a conta é uma lista pronta na memória (`campo/gestores.py`, sem

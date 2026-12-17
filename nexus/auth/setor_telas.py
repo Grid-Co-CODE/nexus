@@ -482,6 +482,20 @@ def com_as_de_fora(telas: set[str]) -> set[str]:
     return out
 
 
+def telas_do_email(cfg, email: str) -> set[str]:
+    """As telas que o setor da pessoa de `email` dá, sem a sessão: para o pedido que chega de um site de fora com o passe
+    do Nexus (a Gestão do SSO da zeladoria, 17/12/2026). Portão desligado, sem e-mail ou sem setor: vazio (no SSO, sem o
+    portão ninguém ganha a Gestão pelo setor). Banco ilegível levanta erro."""
+    if not ligado(cfg) or not email:
+        return set()
+    base, sessao = _banco()
+    setor = setor_da_pessoa(cfg, email, base, sessao)
+    if not setor:
+        return set()
+    d = _telas_no_clique(base, sessao)
+    return com_as_de_fora(vigentes(d["decisoes"]).get(setor["id"], set()) | das_do_setor(setor))
+
+
 def liberadas_do_menu() -> set[str] | None:
     """O que o menu mostra: None = tudo; senão o conjunto de `torre/tela` liberadas."""
     a = acesso()
