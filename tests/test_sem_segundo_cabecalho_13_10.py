@@ -84,11 +84,14 @@ def test_no_celular_fica_so_o_avatar_ao_lado_do_sino():
     # desde 12/11/2026 o sininho das demandas (a bandeja) vem antes do botão do OS Creator, na mesma linha, e desde
     # 16/11/2026 o aviso do Fora da programação vem depois dele, antes do avatar
     # desde 21/11/2026 as demandas, as contestações e o Fora da programação são um sino só ("Una o 1 e o 3")
-    assert "grid-template-columns:minmax(0,1fr) auto auto auto;" in celular
+    # desde 17/12/2026 os atalhos Usinas e Ativos (só o ícone) entre o capacete e o avatar
+    assert "grid-template-columns:minmax(0,1fr) auto auto auto auto auto;" in celular
     assert ".sino-topo.sino-dem{grid-column:2;grid-row:2}" in celular and ".sino-topo{grid-column:3;grid-row:2}" in celular
+    assert ".topo-usinas{grid-column:4;grid-row:2}" in celular and ".topo-ativos{grid-column:5;grid-row:2}" in celular
+    assert ".topo-usinas>span:not(.sr-only){display:none}" in celular
     assert "sino-fora" not in celular
-    assert ".conta-topo{grid-column:4;grid-row:2}" in celular
-    assert ".botao-menu{display:inline-flex;grid-column:2 / 5;grid-row:1;justify-self:end}" in celular
+    assert ".conta-topo{grid-column:6;grid-row:2}" in celular
+    assert ".botao-menu{display:inline-flex;grid-column:2 / 7;grid-row:1;justify-self:end}" in celular
     assert "troca-tema" not in celular and ".sair{" not in celular
     # e lá dentro o rótulo do Tema e o do Sair ficam sempre à vista (eram escondidos na barra estreita)
     assert ".rotulo-tema{display:none}" not in CSS and ".rotulo-sair{display:none}" not in CSS
