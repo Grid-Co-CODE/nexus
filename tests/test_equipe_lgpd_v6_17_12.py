@@ -204,6 +204,20 @@ def test_1_a_conta_que_nunca_iniciou_manda_o_expediente_nulo(app, cliente, banco
     assert SI.situacao(est, USINAS, AGORA)["chave"] == "sem_permissao"
 
 
+def test_a_fila_da_1_2_sobe_com_o_expediente_nulo_e_os_pontos_valem(app, cliente, banco, ms, relogio):
+    """A atualização para a 1.3.0 com pontos na fila do celular (pergunta da sessão Nexus Field, 17/12/2026): a casca
+    manda primeiro o lote antigo com `"expediente": null` e os pontos dentro. Os pontos valem pela regra antiga (são da
+    1.2.x, coletados antes do termo 6), mesmo os de antes do Iniciar; o lote seguinte, com o expediente, põe o técnico de
+    volta no mapa."""
+    chave = _chave(cliente)
+    srv = S.do_app(app)
+    r = _posicoes(cliente, chave, [_ponto(300), _ponto(280)], expediente=None)        # 07:00, antes do Iniciar das 08:00
+    assert r.status_code == 200 and r.get_json()["aceitos"] == 2
+    assert SI.situacao(srv.estado_de(TECNICO), USINAS, AGORA)["chave"] == "fora_expediente"   # até o próximo lote
+    assert _posicoes(cliente, chave, [_ponto(40)], expediente=ABERTO).get_json()["aceitos"] == 1
+    assert SI.situacao(srv.estado_de(TECNICO), USINAS, AGORA)["chave"] != "fora_expediente"
+
+
 def test_2_depois_de_encerrado_os_lotes_levam_o_mesmo_expediente(app, cliente, banco, ms, relogio):
     chave = _chave(cliente)
     srv = S.do_app(app)
