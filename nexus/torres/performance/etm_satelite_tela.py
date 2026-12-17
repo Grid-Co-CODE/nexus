@@ -213,7 +213,8 @@ def etm_satelite_consulta():
         return jsonify({"ok": False, "texto": erro_cad and f"Sem o cadastro agora ({erro_cad})."
                         or "Escolha a usina da lista (só as que têm latitude e longitude no cadastro)."}), 400
     fontes = {"sarah": {"ok": True, "erro": "", "ultimo": None}, "inpe": {"ok": True, "erro": ""},
-              "etm": {"ok": True, "erro": "", "abas": []}}
+              "etm": {"ok": True, "erro": "", "abas": []},
+              "goes": {"ok": True, "erro": "", "ultimo": None}, "lsa": {"ok": True, "erro": "", "ultimo": None}}
 
     def _sarah():
         try:
@@ -222,6 +223,18 @@ def etm_satelite_consulta():
             return r["dias"]
         except SQ.ForaDoAr as e:
             fontes["sarah"].update(ok=False, erro=str(e))
+            return {}
+
+    def _outro(fonte):
+        # GOES-19 e LSA SAF (17/12/2026), pelo mesmo Open-Meteo do SARAH-3; nos testes só com a chave ligada, como a ETM
+        if cfg.get("TESTING") and not cfg.get("NEXUS_SATELITE_EXTRAS_TESTE"):
+            return {}
+        try:
+            r = SQ.open_meteo(cfg, u.lat, u.lon, ini, fim, fonte)
+            fontes[fonte]["ultimo"] = r["ultimo"]
+            return r["dias"]
+        except SQ.ForaDoAr as e:
+            fontes[fonte].update(ok=False, erro=str(e))
             return {}
 
     def _inpe():
@@ -242,12 +255,13 @@ def etm_satelite_consulta():
         except Exception as e:      # noqa: BLE001 — banco fora: a tela diz e segue com o satélite
             fontes["etm"].update(ok=False, erro=type(e).__name__)
             return {}
-    with ThreadPoolExecutor(max_workers=3) as ex:
+    with ThreadPoolExecutor(max_workers=5) as ex:
         fs, fi, fe = ex.submit(_sarah), ex.submit(_inpe), ex.submit(_etm)
-        d_sarah, d_inpe, d_etm = fs.result(), fi.result(), fe.result()
+        fg, fl = ex.submit(_outro, "goes"), ex.submit(_outro, "lsa")
+        d_sarah, d_inpe, d_etm, d_goes, d_lsa = fs.result(), fi.result(), fe.result(), fg.result(), fl.result()
     preenchido = next((v["desde"] for v in SC.vigentes(SC.ler(cfg)["decisoes"])
                        if v["usina_id"] == usina_id and v["modo"] == "ipoa"), None)
-    linhas = SQ.montar(d_sarah, d_inpe, d_etm, preenchido, ini, fim)
+    linhas = SQ.montar(d_sarah, d_inpe, d_etm, preenchido, ini, fim, extras={"goes": d_goes, "lsa": d_lsa})
     return jsonify({"ok": True, "usina": {"id": usina_id, "nome": u.nome, "cliente": u.cliente},
                     "ini": ini.isoformat(), "fim": fim.isoformat(), "linhas": linhas, "resumo": SQ.resumo(linhas),
                     "fontes": fontes, "preenchido_desde": preenchido})

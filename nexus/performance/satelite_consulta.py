@@ -11,6 +11,13 @@ As três colunas de um dia, todas em kWh/m²:
   30/11 18:00). Hora que falta entre duas vizinhas = a média delas; buraco no meio do dia (8h-16h) sem vizinha = dia vazio.
   Sem a chave do plano comercial (`NEXUS_SATELITE_OPENMETEO_CHAVE`, Base › Chaves) vai pelo endereço grátis, que é só para
   uso não comercial (decisão de licença do Levi pendente desde 06/10/2026).
+- **GOES-19 e LSA SAF** (17/12/2026, também pelo Open-Meteo, mesma conta do dia do SARAH-3): o Levi, com o link do
+  Open-Meteo que veio da Thopen: "das medidas da ETM com o SARAH-3, GOES-19 e LSA. Comparativo com o POA, GHI e
+  o veredito do que tem menos diferença". Dos 7 satélites do Open-Meteo só três cobrem o Brasil (`MODELOS_OM`): o
+  SARAH-3 (Meteosat, fecha o dia 1 a 2 dias depois), o GOES-19 da NOAA (2 km, a cada 10 min, sobre as Américas; é o
+  mesmo satélite do INPE, por outro processamento) e o LSA SAF da EUMETSAT (Meteosat, só em terra, 2 h de atraso). Os dois
+  novos saem só no JSON da consulta (`goes`, `lsa`), para a comparação; a tabela da tela e a régua do preenchimento
+  seguem com SARAH-3 e INPE até ele decidir.
 - **INPE** (DSA/CPTEC, GOES-19, modelo GL): o binário diário `irradiancia_glb_media_diaria_bin` (medido em 02/12/2026):
   grade 1800 × 1800 de inteiros de 16 bits little-endian, a 1ª linha ao NORTE (lat 21,96) e a última ao sul (lat -50), a
   1ª coluna em lon -100, passo 0,04°. O valor é W/m² × 10 médio de 24 h (× 0,0024 = kWh/m²; bate com o NetCDF do mesmo dia
@@ -100,9 +107,25 @@ def dia_de_horas(horas: list[tuple[int, float | None]]) -> float | None:
     return round(tot / 1000, 2)
 
 
+# os satélites do Open-Meteo que cobrem o Brasil: a chave da consulta → (o `models` do pedido, o nome na mensagem). Os
+# identificadores foram conferidos em 17/12/2026 com um ponto público de Brasília (a página de documentação deles não
+# lista os valores): os três respondem no mesmo endereço e na mesma unidade.
+MODELOS_OM = {"sarah": ("eumetsat_sarah3", "SARAH-3"), "goes": ("noaa_goes19", "GOES-19"),
+              "lsa": ("eumetsat_lsa_saf_msg", "LSA SAF")}
+
+
 def sarah(cfg, lat: float, lon: float, ini: date, fim: date, sessao=None) -> dict:
     """{"dias": {AAAA-MM-DD: kWh/m² | None}, "ultimo": "AAAA-MM-DDTHH:MM" | None}. ForaDoAr quando a fonte não responde."""
+    return open_meteo(cfg, lat, lon, ini, fim, "sarah", sessao=sessao)
+
+
+def open_meteo(cfg, lat: float, lon: float, ini: date, fim: date, fonte: str = "sarah", sessao=None) -> dict:
+    """Um satélite do Open-Meteo (`fonte` em `MODELOS_OM`) no mesmo formato do SARAH-3: {"dias", "ultimo"}. A conta do dia
+    é a mesma para os três (média da hora anterior em W/m², o dia só vale publicado inteiro)."""
+    modelo, nome = MODELOS_OM[fonte]
     k = (round(lat, 2), round(lon, 2), ini.isoformat(), fim.isoformat())
+    if fonte != "sarah":
+        k = (fonte,) + k
     g = _SARAH.get(k)
     if g and time.time() - g["em"] < TTL_SARAH_S:
         return g["v"]
@@ -110,24 +133,24 @@ def sarah(cfg, lat: float, lon: float, ini: date, fim: date, sessao=None) -> dic
     url = (cfg.get("NEXUS_SATELITE_OPENMETEO_URL") or (OM_PAGO if chave else OM_GRATIS))
     p = {"latitude": round(lat, 2), "longitude": round(lon, 2), "start_date": ini.isoformat(),
          "end_date": min(fim + timedelta(days=1), date.today()).isoformat(), "hourly": "shortwave_radiation",
-         "models": "eumetsat_sarah3", "timezone": "auto"}
+         "models": modelo, "timezone": "auto"}
     if chave:
         p["apikey"] = chave
     s = sessao or _sessao()
     try:
         r = s.get(url, params=p, timeout=(CONECTA_S, 60))
     except Exception as e:      # noqa: BLE001 — sem saída do servidor, rede
-        raise ForaDoAr(f"SARAH-3 (Open-Meteo) sem resposta ({type(e).__name__})") from None
+        raise ForaDoAr(f"{nome} (Open-Meteo) sem resposta ({type(e).__name__})") from None
     if r.status_code != 200:
-        raise ForaDoAr(f"SARAH-3 (Open-Meteo) recusou: HTTP {r.status_code}")
+        raise ForaDoAr(f"{nome} (Open-Meteo) recusou: HTTP {r.status_code}")
     try:
         h = r.json()["hourly"]
         tempos, vals = h["time"], h["shortwave_radiation"]
         unid = (r.json().get("hourly_units") or {}).get("shortwave_radiation", "W/m²")
     except Exception:      # noqa: BLE001
-        raise ForaDoAr("SARAH-3 (Open-Meteo) mudou o formato da resposta") from None
+        raise ForaDoAr(f"{nome} (Open-Meteo) mudou o formato da resposta") from None
     if unid not in ("W/m²", "W/m2"):
-        raise ForaDoAr(f"SARAH-3 (Open-Meteo) mandou outra unidade: {unid}")
+        raise ForaDoAr(f"{nome} (Open-Meteo) mandou outra unidade: {unid}")
     validos = [t for t, x in zip(tempos, vals) if x is not None]
     ultimo = max(validos) if validos else None
     por_dia: dict = {}
@@ -315,10 +338,12 @@ def periodo(ini_txt: str, fim_txt: str, hoje: date | None = None) -> tuple[date,
     return ini, fim
 
 
-def montar(dias_sarah: dict, dias_inpe: dict, medida: dict, preenchido_desde: str | None, ini: date, fim: date) -> list[dict]:
+def montar(dias_sarah: dict, dias_inpe: dict, medida: dict, preenchido_desde: str | None, ini: date, fim: date,
+           extras: dict | None = None) -> list[dict]:
     """As linhas da tabela, uma por dia: SARAH-3, INPE, a ETM (GHI e IPOA) e a diferença do SARAH-3 para o GHI da ETM.
     `preenchido_desde`: na usina com a estação parada (modo `ipoa` da lista), o IPOA igual ao satélite a partir dessa data
-    foi preenchido pelo satélite e sai como tal."""
+    foi preenchido pelo satélite e sai como tal. `extras`: {chave: {dia: kWh/m²}} dos outros satélites (GOES-19, LSA SAF),
+    que entram como colunas a mais e não mexem na régua do preenchimento."""
     out = []
     d = ini
     while d <= fim:
@@ -333,6 +358,8 @@ def montar(dias_sarah: dict, dias_inpe: dict, medida: dict, preenchido_desde: st
         out.append({"dia": ds, "sarah": s, "inpe": i, "inpe_motivo": (dias_inpe.get(ds) or {}).get("motivo", ""),
                     "etm_ghi": gh, "etm_ipoa": ip, "preenchido_por_satelite": preenchido,
                     "dif_sarah_ghi": round(s / gh - 1, 4) if s and gh else None})
+        for chave, dias in (extras or {}).items():
+            out[-1][chave] = dias.get(ds)
         d += timedelta(days=1)
     return out
 

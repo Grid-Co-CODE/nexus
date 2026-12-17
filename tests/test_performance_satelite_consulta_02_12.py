@@ -112,6 +112,34 @@ def test_o_sarah3_fora_do_ar_diz_por_que(app, resp, motivo):
         SQ.sarah(app.config, LAT, LON, date(2026, 11, 1), date(2026, 11, 2), sessao=_Sessao(resp))
 
 
+# ── GOES-19 e LSA SAF, pelo mesmo Open-Meteo (17/12/2026) ───────────────────────────────────────
+@pytest.mark.parametrize("fonte, modelo, nome", [("goes", "noaa_goes19", "GOES-19"), ("lsa", "eumetsat_lsa_saf_msg", "LSA SAF")])
+def test_o_goes19_e_o_lsa_saf_vao_pelo_mesmo_open_meteo_com_a_conta_do_sarah3(app, fonte, modelo, nome):
+    ini = date(2026, 11, 28)
+    s = _Sessao(lambda u, p, h: _Resp(200, _horas(ini, 4, "2026-11-30T18:00")))
+    with app.app_context():
+        r = SQ.open_meteo(app.config, LAT, LON, ini, date(2026, 11, 30), fonte, sessao=s)
+        # a cópia em memória é por satélite: o SARAH-3 do mesmo ponto e período busca de novo, e cada um repete da cópia
+        SQ.sarah(app.config, LAT, LON, ini, date(2026, 11, 30), sessao=s)
+        SQ.open_meteo(app.config, LAT, LON, ini, date(2026, 11, 30), fonte, sessao=s)
+    assert r["dias"] == {"2026-11-28": 6.5, "2026-11-29": 6.5, "2026-11-30": None} and r["ultimo"] == "2026-11-30T18:00"
+    assert [p["models"] for _, p, _ in s.pedidos] == [modelo, "eumetsat_sarah3"]
+    url, p, _ = s.pedidos[0]
+    assert url == SQ.OM_GRATIS and (p["latitude"], p["longitude"]) == (-10.12, -45.99)     # 2 casas, como o SARAH-3
+    with app.app_context(), pytest.raises(SQ.ForaDoAr, match=f"{nome} .Open-Meteo. recusou: HTTP 429"):
+        SQ.open_meteo(app.config, LAT, LON, date(2026, 11, 1), date(2026, 11, 2), fonte, sessao=_Sessao(lambda u, p, h: _Resp(429, {})))
+
+
+def test_os_outros_satelites_entram_como_colunas_e_nao_mexem_no_preenchimento():
+    ini = fim = date(2026, 11, 1)
+    medida = {"2026-11-01": {"ipoa": 6.1, "ghi": 5.9}}
+    base = SQ.montar({"2026-11-01": 6.0}, {}, medida, "2026-11-01", ini, fim)
+    com = SQ.montar({"2026-11-01": 6.0}, {}, medida, "2026-11-01", ini, fim, extras={"goes": {"2026-11-01": 6.1}, "lsa": {}})
+    # o IPOA igual ao GOES-19 NÃO vira "preenchido pelo satélite": a régua segue só com SARAH-3 e INPE
+    assert com[0]["goes"] == 6.1 and com[0]["lsa"] is None and com[0]["etm_ipoa"] == 6.1 and not com[0]["preenchido_por_satelite"]
+    assert {k: v for k, v in com[0].items() if k not in ("goes", "lsa")} == base[0] and "goes" not in base[0]
+
+
 # ── INPE ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 def test_o_pixel_do_inpe_conta_a_1a_linha_ao_norte():
     assert SQ.pixel(21.96, -100.0) == (0, 0)
@@ -276,6 +304,35 @@ def test_a_consulta_junta_as_fontes_e_cada_uma_que_falha_diz_por_si(app, logado,
     assert j["fontes"]["sarah"]["ok"] is False and "sem resposta" in j["fontes"]["sarah"]["erro"]
     assert j["fontes"]["inpe"]["ok"] is True
     assert [x["inpe"] for x in j["linhas"]] == [6.2, None] and j["usina"]["nome"] == "Usina Teste Norte"
+    _sem_coordenada(r.get_data(as_text=True))
+
+
+def test_a_consulta_leva_o_goes19_e_o_lsa_saf_e_o_que_falha_diz_por_si(app, logado, cadastro, monkeypatch):
+    pedidos = []
+
+    def om(cfg, lat, lon, ini, fim, fonte="sarah", sessao=None):
+        pedidos.append((fonte, lat, lon))
+        if fonte == "lsa":
+            raise SQ.ForaDoAr("LSA SAF (Open-Meteo) recusou: HTTP 429")
+        return {"dias": {"2026-11-01": 6.4, "2026-11-02": None}, "ultimo": "2026-11-01T23:00"}
+    monkeypatch.setattr(SQ, "sarah", lambda cfg, lat, lon, ini, fim: {"dias": {"2026-11-01": 6.0}, "ultimo": "2026-11-01T23:00"})
+    monkeypatch.setattr(SQ, "inpe", lambda cfg, lat, lon, ini, fim: {})
+    monkeypatch.setattr(SQ, "open_meteo", om)
+    # sem a chave de teste a consulta não busca os dois (os testes antigos não vão à rede)
+    j = logado.get(URL + "/consulta.json?usina_id=42&ini=2026-11-01&fim=2026-11-02").get_json()
+    assert pedidos == [] and [x["goes"] for x in j["linhas"]] == [None, None] and j["fontes"]["goes"]["ok"] is True
+    app.config["NEXUS_SATELITE_EXTRAS_TESTE"] = True
+    try:
+        r = logado.get(URL + "/consulta.json?usina_id=42&ini=2026-11-01&fim=2026-11-02")
+    finally:
+        app.config.pop("NEXUS_SATELITE_EXTRAS_TESTE", None)
+    j = r.get_json()
+    assert sorted(pedidos) == [("goes", LAT, LON), ("lsa", LAT, LON)]
+    assert [x["goes"] for x in j["linhas"]] == [6.4, None] and [x["lsa"] for x in j["linhas"]] == [None, None]
+    assert j["fontes"]["goes"] == {"ok": True, "erro": "", "ultimo": "2026-11-01T23:00"}
+    assert j["fontes"]["lsa"]["ok"] is False and "HTTP 429" in j["fontes"]["lsa"]["erro"]
+    # o que a tela e o Simular PR da plataforma já liam segue igual
+    assert j["linhas"][0]["sarah"] == 6.0 and set(j["linhas"][0]) >= {"dia", "sarah", "inpe", "etm_ghi", "etm_ipoa", "dif_sarah_ghi"}
     _sem_coordenada(r.get_data(as_text=True))
 
 

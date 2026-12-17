@@ -253,6 +253,17 @@ leitura); a conta em `nexus/performance/satelite_consulta.py`, a rota `consulta.
   página recebe só id, nome e cliente; a coordenada fica no servidor (teste `_sem_coordenada`). Filtro digitável (a lista
   do Nexus, `lista-sugestoes.js`; o datalist do navegador saiu em 09/12/2026), De e Até sem valor inicial. Desde 09/12/2026
   busca **no Pesquisar** (ou Enter), com a barra de carregamento e os segundos; antes buscava sozinha com os três campos.
+- **GOES-19 e LSA SAF no JSON da consulta (17/12/2026).** Levi, com o link do Open-Meteo que veio da Thopen: "das
+  medidas da ETM com o SARAH-3, GOES-19 e LSA. Comparativo com o POA, GHI e o veredito do que tem menos diferença". Dos 7
+  satélites do Open-Meteo só três cobrem o Brasil (`MODELOS_OM` em `satelite_consulta.py`: `eumetsat_sarah3`,
+  `noaa_goes19`, `eumetsat_lsa_saf_msg`; identificadores conferidos na API em 17/12, a documentação deles não lista). A
+  consulta busca os dois novos pelo mesmo `open_meteo` do SARAH-3 (mesma conta do dia, coordenada com 2 casas) e devolve
+  `goes` e `lsa` em cada linha e em `fontes`. **A tabela da tela, o resumo e a régua do preenchimento NÃO mudaram**: os
+  dois entram na tela (e na lista do Simular PR da plataforma) quando ele decidir pelo veredito. Nos testes só buscam com
+  `NEXUS_SATELITE_EXTRAS_TESTE`.
+- **Quem lê o `consulta.json` de fora (17/12/2026)**: o **Simular PR** do Dia a dia da Análise das usinas (plataforma,
+  `plataforma/templates/analise_usinas.html`, `lerSim`), do navegador, com a sessão do Nexus. Ele usa `linhas[].dia`,
+  `etm_ghi`, `sarah`, `inpe`, `fontes` e `usina.nome`: mudar o nome de um desses campos aqui quebra a tela de lá.
 - **As três fontes, em paralelo, cada uma falha por si** (a tela diz qual e mostra as outras): SARAH-3 (Open-Meteo, horário
   → dia, só o dia publicado inteiro, ~2 dias de atraso), INPE (o binário diário GOES-19, 2 bytes do pixel por dia, cópia em
   disco em `NEXUS_DADOS/satelite/inpe_pixels.json`, só do que não muda mais) e a ETM (IPOA e GHI CRUS das abas que o de-para
