@@ -124,6 +124,15 @@ TIPOS_ABERTA_QUE_PARA = frozenset({"ATUACAO_PROTECAO", "FALHA_CONCESSIONARIA"})
 # `furto`, com o que foi furtado (`furto_dos_textos`). Novembro ficou com os textos escritos à mão na Plataforma (o
 # `comentarios_pv` do PerformancePainel, publicado em 30/11): o furto entra a partir de `FURTO_NO_COMENTARIO_DESDE`.
 FURTO_NO_COMENTARIO_DESDE = datetime(2026, 12, 1, tzinfo=timezone(timedelta(hours=-3))).date()
+# O TEXTO DA RONDA COS NA ABERTA (17/12/2026). A Thopen (Fernando, nas Polaris = Ibaté 1 e 2) reclamou de novo do
+# comentário "genérico e sem as proteções": a usina aberta desde 15/12 (OS 22371) saía no painel só com "Usina desligada
+# desde 15/12 às 10:17, em atendimento pelo COS", e a Ronda COS já tinha o trip 27/47, a falta de tensão na fase B, os
+# chamados com a CPFL e a troca das muflas agendada. O dono: "isso de atendimento pelo COS não é valido". Agora, nos dias
+# a partir de `TEXTO_DO_COS_NA_ABERTA_DESDE`, a aberta leva o texto da API das normalizações (`relato_cliente` no 1º
+# dia, `relato_continuacao` nos seguintes) — o do Haiku da Ronda COS escrito pelas notas, ou o "em andamento" de regras.
+# Sem texto, o fixo termina em "em andamento". Novembro fica como está: a Plataforma troca aquelas linhas EXATAS
+# (`comentarios_pv` do PerformancePainel).
+TEXTO_DO_COS_NA_ABERTA_DESDE = datetime(2026, 12, 1, tzinfo=timezone(timedelta(hours=-3))).date()
 _FURTO = re.compile(r"\b(?:furt|roub)\w*", re.IGNORECASE)
 # "não houve furto", "sem furto", "suspeita de furto", "possível furto", "indícios de furto": não é furto constatado
 _FURTO_NEGADO = re.compile(r"\b(?:n[aã]o|sem|nenhum\w*|descart\w*|suspeit\w*|poss[ií]ve\w*|ind[ií]cio\w*)\b[^.;:!?]{0,30}$",
@@ -551,7 +560,20 @@ def _dias_no_sol(inicio: datetime, fim: datetime, desde: datetime) -> list:
     return dias
 
 
-def comentarios_do_dia(fato_linhas, abertas_linhas, agora: datetime, desde: datetime) -> list:
+def textos_das_abertas(abertas_api) -> dict:
+    """registro → (relato, continuação) das abertas da API das normalizações (`dados["abertas"]`), só as do cliente e
+    só com texto (17/12/2026, `TEXTO_DO_COS_NA_ABERTA_DESDE`). Sem a continuação, o relato vale para os dois."""
+    out = {}
+    for n in abertas_api or ():
+        if not isinstance(n, dict) or n.get("aberta") is not True or not n.get("registro") or not _do_cliente(n):
+            continue
+        relato = " ".join(str(n.get("relato_cliente") or "").split())
+        if relato:
+            out[str(n["registro"])] = (relato, " ".join(str(n.get("relato_continuacao") or "").split()) or relato)
+    return out
+
+
+def comentarios_do_dia(fato_linhas, abertas_linhas, agora: datetime, desde: datetime, textos_abertas=None) -> list:
     """O COMENTÁRIO DE CADA DIA para a Plataforma de Performance (09/11/2026). O dono: "Eu só preciso que os comentários
     cheguem ao cliente pra explicar corretamente porque a disponibilidade está baixa naquele dia". A Plataforma montava
     o comentário só com o tipo, as horas, a proteção e a OS ("Desligamento Usina de 25/10 às 12:41h a 27/10 às 11:25h;
@@ -564,6 +586,9 @@ def comentarios_do_dia(fato_linhas, abertas_linhas, agora: datetime, desde: date
       comentário do Nexus, e a Plataforma usa a linha dela.
     - A ocorrência ainda aberta entra com "<evento> desde <início>, em atendimento pelo COS". A de furto (30/11/2026),
       nos dias a partir de `FURTO_NO_COMENTARIO_DESDE`, diz o furto (`_evento_furto`), mesmo a de string.
+    - Desde `TEXTO_DO_COS_NA_ABERTA_DESDE` (17/12/2026), a aberta leva o texto da Ronda COS (`textos_abertas`, de
+      `textos_das_abertas`): o relato no 1º dia e a continuação nos seguintes. A de furto, só se o texto diz o furto.
+      Sem texto, o fixo termina em "em andamento".
     - Várias no mesmo dia: uma por linha, pela hora de início. Só a partir de `desde` (o que a memória guarda)."""
     por_dia: dict = {}
 
@@ -591,6 +616,9 @@ def comentarios_do_dia(fato_linhas, abertas_linhas, agora: datetime, desde: date
             continue
         para, furto = _aberta_que_para(r), bool(r.get("furto"))
         quando = f"{ini.strftime('%d/%m')} às {ini.strftime('%H:%M')}"
+        cos = (textos_abertas or {}).get(str(r.get("registro") or ""))
+        if cos and furto and not _FURTO.search(cos[0]):
+            cos = None          # o texto que não diz o furto perde para o fixo do furto
         for i, d in enumerate(_dias_no_sol(ini, agora, desde)):
             if furto and d >= FURTO_NO_COMENTARIO_DESDE:
                 evento = _evento_furto(r)
@@ -598,8 +626,14 @@ def comentarios_do_dia(fato_linhas, abertas_linhas, agora: datetime, desde: date
                 evento = _evento_aberto(r)
             else:
                 continue
-            texto = (f"{evento} desde {quando}, em atendimento pelo COS." if i == 0
-                     else f"Continuação: {evento} desde {quando}, em atendimento pelo COS.")
+            if d < TEXTO_DO_COS_NA_ABERTA_DESDE:
+                fim = "em atendimento pelo COS"
+            elif cos:
+                junta(r, d, cos[0] if i == 0 else cos[1], ini)
+                continue
+            else:
+                fim = "em andamento"
+            texto = (f"{evento} desde {quando}, {fim}." if i == 0 else f"Continuação: {evento} desde {quando}, {fim}.")
             junta(r, d, texto, ini)
     linhas = []
     for (cod, d), g in sorted(por_dia.items(), key=lambda kv: (kv[0][0], kv[0][1])):
@@ -709,7 +743,7 @@ def publicar(config, sessao=None, *, agora=None, forcar=False, leitura=None, abe
         ab_em = next((str(r.get("abertas_em") or "") for r in livros.ler(base, s, LIVRO, "atualizacao")), "")
     comentarios = comentarios_do_dia([l for l in todas if entra_no_comentario(l)],
                                      [l for l in ab if aberta_entra_no_comentario(l)], agora,
-                                     max(desde, COMENTARIOS_DESDE))
+                                     max(desde, COMENTARIOS_DESDE), textos_das_abertas(leitura.dados.get("abertas")))
     rel["comentarios_dias"] = len(comentarios)
     atu = [agora.isoformat(timespec="seconds"), len(todas), desde.date().isoformat(), rel["ligadas"] + sum(
         1 for l in antes if l[5]), ab_em, len(ab)]
