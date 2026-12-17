@@ -412,13 +412,15 @@ class Servico:
         self.podar(agora)
         # o expediente do lote (17/12/2026, a casca 1.3.0): o ponto fora dele cai; sem o campo, ou torto, a regra antiga
         exp = EX.ler(lote.get("expediente"))
-        if "expediente" in lote and exp is None:
+        if lote.get("expediente") is not None and exp is None:
             log.info("equipe: expediente fora do contrato num lote (vale a regra antiga)")
+        # a casca nova: o campo veio, válido ou nulo (o nulo = a conta que nunca iniciou um expediente: fora)
+        nova = "expediente" in lote and (lote["expediente"] is None or exp is not None)
         pontos = PT.aceitar(pessoa_id, lote, agora, self.cofre, expediente=exp)
         if pontos:
             self.diario.acrescentar(pontos)
         aparelho = str(lote.get("aparelho") or "")
-        self.expedientes.anotar(pessoa_id, aparelho, exp, lote.get("fuso"))
+        atrasado = self.expedientes.anotar(pessoa_id, aparelho, exp, lote.get("fuso"), nova=nova)
         permissao = "sem" if lote.get("permissao") == "sem" else "ok"
         # os ajustes do celular (10/11/2026, a casca 1.2.2): sem o campo = versão antiga do app; o torto não vale e não
         # apaga o que já se sabia
@@ -435,7 +437,8 @@ class Servico:
                 if atual is None or novo["instante"] > atual["instante"]:
                     self._ultimo[pessoa_id] = novo
             e = self._estado.get(pessoa_id)
-            if e is None or e["permissao"] != permissao:
+            # o encerramento atrasado ou repetido (17/12/2026, a casca 1.3.0) não muda a permissão de agora
+            if (e is None or e["permissao"] != permissao) and not atrasado:
                 self._estado[pessoa_id] = {"permissao": permissao, "desde": agora}
         return len(pontos)
 

@@ -2832,9 +2832,21 @@ de encerramento (`pontos: []`, sempre com o `fuso`):
   casca): vale como se não tivesse vindo. O `termoEm` torto vale como null e não derruba os outros ajustes.
 - O lote fora de ordem: por pessoa e aparelho vale o `inicio` maior; no mesmo `inicio`, o que tem `fim` vence o aberto.
 - O ponto fora de [inicio, fim] cai, sem folga.
+- O que a casca faz (a sessão Nexus Field, 17/12/2026, com os cinco corpos de exemplo gerados pelo código dela, que são
+  a prova em `test_equipe_lgpd_v6_17_12.py`): `"expediente": null` = a conta que nunca iniciou um expediente (o aviso
+  "sem" antes do primeiro Iniciar): o lote vale como sem o campo, e o técnico está fora (a marca `nova` do
+  `Expedientes`: o último lote veio da casca nova). Depois do Encerrar, os lotes seguintes levam o mesmo expediente com
+  o `fim`; o encerramento com mais de 200 pontos vem em vários lotes com o mesmo `fim`. Os encerramentos por enviar (até
+  10 na casca) chegam antes dos lotes do expediente novo, um lote por expediente, do mais antigo ao mais novo, cada um
+  com o SEU expediente: **o ponto confere contra o expediente do próprio lote**, nunca contra o último guardado (o dia
+  sem sinal com manhã e tarde chega junto, e a manhã não cai pela tarde). A repetição de um encerramento antigo depois
+  do novo (o 200 que se perdeu) não reabre, não volta o último ponto e não muda a permissão (`Expedientes.anotar`
+  devolve "atrasado"). O `fim` igual ao `inicio` vale (a trava fechando o expediente aberto com a data errada). O
+  Iniciar só existe das 6h às 22h na hora do celular: nenhum `inicio` vem antes das 6h.
 - O estado mora no disco (`equipe/expedientes.json`, cifrado, como o `celulares.json`), não no banco.
 - **"Fora do expediente"** (`situacao`, a chave `fora_expediente`, cinza): o último expediente tem `fim`, ou é de outro
-  dia, ou passou das 22h (ou é antes das 6h) na hora do técnico; na casca antiga, sem ponto hoje. Sem ponto no mapa, sem
+  dia, ou passou das 22h (ou é antes das 6h) na hora do técnico, ou a casca nova nunca iniciou; na casca antiga, sem
+  ponto hoje. Sem ponto no mapa, sem
   hora, sem usina perto, sem rota; o Ver percurso segue. O sem permissão com o expediente aberto continua "sem permissão".
 - **A ordem da subida: o Nexus antes da casca 1.3.0.** O `celulares.ler` de antes recusava a chave desconhecida, e o
   `termoEm` zeraria o Celular pronto de todo mundo.

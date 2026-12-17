@@ -8,11 +8,13 @@ repositório, que é público: aqui só o comportamento). O Levi passou a mudan�
 - a ciência do termo guardada também no Nexus (o livro `nexus_equipe_ciencias`);
 - as guardas de 6 meses (a régua no código, a poda desligada: a carta à T.I. espera o jurídico).
 Quem vê o quê por setor tem a prova em `test_equipe_tela.py`. Pessoas e aparelhos de mentira; nada vai à rede."""
+import json
+import logging
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from test_equipe_rotas import (AGORA, TECNICO, _chave, _ponto, _posicoes, _reiniciar, banco,  # noqa: F401
-                               ms, relogio)
+from test_equipe_rotas import (AGORA, LAT, LON, TECNICO, URL_POSICOES, _chave, _ponto, _posicoes,  # noqa: F401
+                               _reiniciar, banco, ms, relogio)
 
 from nexus.campo import equipe as EQ
 from nexus.campo.equipe import TERMO_ATUAL
@@ -110,7 +112,7 @@ def test_o_corpo_novo_e_o_antigo_valem_e_o_torto_nunca_e_400(app, cliente, banco
     srv = S.do_app(app)
     r = _posicoes(cliente, chave, [_ponto(0), _ponto(5 * 60)], expediente=ABERTO, ajustes=PRONTO)
     assert r.status_code == 200 and r.get_json() == {"aceitos": 1, "coleta": True}        # o das 07:00 caiu
-    assert srv.estado_de(TECNICO)["expediente"] == {"expediente": ABERTO, "fuso": -180}
+    assert srv.estado_de(TECNICO)["expediente"] == {"expediente": ABERTO, "fuso": -180, "nova": True}
     for torto in ({"inicio": "x"}, "aberto", 3, None):
         r = _posicoes(cliente, chave, [_ponto(1)], expediente=torto)
         assert r.status_code == 200 and r.get_json()["aceitos"] == 1, torto                 # vale a regra antiga
@@ -127,11 +129,180 @@ def test_o_corpo_novo_e_o_antigo_valem_e_o_torto_nunca_e_400(app, cliente, banco
     assert srv.estado_de(TECNICO)["expediente"]["expediente"] == fechado
 
 
+# ── os corpos de exemplo da casca 1.3.0 ───────────────────────────────────────────────────────────────────────────────
+# Gerados pelo código da casca e mandados pela sessão Nexus Field (17/12/2026); aparelho, chave e coordenadas falsos, o
+# termo ainda "5". Os instantes são os de lá (14 a 16/12/2026), trazidos para perto do AGORA dos testes por `_trazer`.
+def _p(t):
+    return {"t": t, "lat": -15.6, "lon": -56.1, "prec": 8, "vel": 0, "mov": False}
+
+
+EXEMPLOS = {
+    "lote-no-meio-do-expediente": {
+        "expediente": {"inicio": 1797246000000, "fim": None, "por": None}, "pontos": [_p(1797251400000)]},
+    "encerramento-pelo-tecnico": {
+        "expediente": {"inicio": 1797246000000, "fim": 1797278400000, "por": "tecnico"}, "pontos": [_p(1797278280000)]},
+    "encerramento-pela-trava": {
+        "expediente": {"inicio": 1797332400000, "fim": 1797382800000, "por": "trava"}, "pontos": [_p(1797382740000)]},
+    "encerramento-pelo-sair": {
+        "expediente": {"inicio": 1797418800000, "fim": 1797429600000, "por": "sair"}, "pontos": []},
+    "aviso-sem-permissao-com-o-expediente-aberto": {
+        "expediente": {"inicio": 1797246000000, "fim": None, "por": None}, "permissao": "sem", "pontos": []},
+}
+AJUSTES_DO_EXEMPLO = {"termo": "5", "termoEm": 1797245700000, "localizacao": "sem", "tempoTodo": False,
+                      "bateriaSemRestricao": False, "notificacao": False, "inicioAutomatico": None}
+
+
+def _trazer(nome) -> dict:
+    """O corpo do exemplo no aparelho dos testes, com todos os instantes andados juntos até o mais novo cair 1 min antes
+    do AGORA (o ponto do futuro e o de dias atrás teriam outras regras)."""
+    c = json.loads(json.dumps({"aparelho": "aparelho-1", "fuso": -180, **EXEMPLOS[nome],
+                               "ajustes": AJUSTES_DO_EXEMPLO}))
+    exp = c["expediente"]
+    passo = _ms(AGORA - timedelta(minutes=1)) - max([exp["inicio"], exp["fim"] or 0, *(p["t"] for p in c["pontos"])])
+    exp["inicio"] += passo
+    exp["fim"] = exp["fim"] and exp["fim"] + passo
+    for p in c["pontos"]:
+        p["t"] += passo
+    c["ajustes"]["termoEm"] += passo
+    return c
+
+
+@pytest.mark.parametrize("nome", list(EXEMPLOS))
+def test_os_corpos_de_exemplo_da_casca_1_3_0(app, cliente, banco, ms, relogio, caplog, nome):
+    chave = _chave(cliente)
+    corpo = _trazer(nome)
+    with caplog.at_level(logging.INFO):
+        r = cliente.post(URL_POSICOES, json=corpo, headers={"Authorization": f"Bearer {chave}"})
+    assert r.status_code == 200 and r.get_json() == {"aceitos": len(corpo["pontos"]), "coleta": True}
+    assert "fora do contrato" not in caplog.text
+    est = S.do_app(app).estado_de(TECNICO)
+    assert est["expediente"] == {"expediente": corpo["expediente"], "fuso": -180, "nova": True}
+    chave_situacao = SI.situacao(est, USINAS, AGORA)["chave"]
+    if corpo["expediente"]["fim"] is not None:
+        assert chave_situacao == "fora_expediente"
+    elif corpo.get("permissao") == "sem":
+        assert chave_situacao == "sem_permissao"
+    else:
+        assert chave_situacao not in ("fora_expediente", "sem_permissao", "sem_posicao")
+
+
+# ── os quatro comportamentos da casca 1.3.0 (a sessão Nexus Field, 17/12/2026) ────────────────────────────────────────
+def test_1_a_conta_que_nunca_iniciou_manda_o_expediente_nulo(app, cliente, banco, ms, relogio, caplog):
+    """O aviso "sem permissão" antes do primeiro Iniciar leva `"expediente": null`: o lote vale como sem o campo (200, sem
+    aviso de contrato), e o técnico fica fora do expediente; a casca antiga, sem o campo, segue a regra antiga."""
+    chave = _chave(cliente)
+    srv = S.do_app(app)
+    with caplog.at_level(logging.INFO):
+        r = _posicoes(cliente, chave, [], expediente=None, permissao="sem", ajustes=PRONTO)
+    assert r.status_code == 200 and "fora do contrato" not in caplog.text
+    est = srv.estado_de(TECNICO)
+    assert est["expediente"] == {"expediente": None, "fuso": -180, "nova": True} and est["permissao"] == "sem"
+    assert SI.situacao(est, USINAS, AGORA)["chave"] == "fora_expediente"
+    _posicoes(cliente, chave, [], permissao="sem")
+    est = srv.estado_de(TECNICO)
+    assert est["expediente"]["nova"] is False
+    assert SI.situacao(est, USINAS, AGORA)["chave"] == "sem_permissao"
+
+
+def test_2_depois_de_encerrado_os_lotes_levam_o_mesmo_expediente(app, cliente, banco, ms, relogio):
+    chave = _chave(cliente)
+    srv = S.do_app(app)
+    fechado = {**ABERTO, "fim": _ms(AGORA - timedelta(minutes=30)), "por": "tecnico"}
+    assert _posicoes(cliente, chave, [_ponto(40)], expediente=ABERTO).get_json()["aceitos"] == 1
+    assert _posicoes(cliente, chave, [_ponto(31)], expediente=fechado).get_json()["aceitos"] == 1
+    r = _posicoes(cliente, chave, [], expediente=fechado, permissao="sem")          # o aviso depois do Encerrar
+    assert r.status_code == 200
+    est = srv.estado_de(TECNICO)
+    assert est["expediente"]["expediente"] == fechado and est["permissao"] == "sem"
+    assert SI.situacao(est, USINAS, AGORA)["chave"] == "fora_expediente"
+
+
+def test_3_o_encerramento_em_mais_de_um_lote(app, cliente, banco, ms, relogio):
+    """Mais de 200 pontos na fila (o dia sem sinal): todos os lotes daquele expediente levam o mesmo `fim`; o ponto no
+    próprio instante do fim vale."""
+    chave = _chave(cliente)
+    fim = AGORA - timedelta(minutes=1)
+    fechado = {**ABERTO, "fim": _ms(fim), "por": "trava"}
+    pontos = [{"t": _ms(fim - timedelta(seconds=30 * i)), "lat": LAT, "lon": LON, "prec": 8.0, "vel": 0.0,
+               "mov": False} for i in range(250)][::-1]
+    r1 = _posicoes(cliente, chave, pontos[:PT.MAX_PONTOS], expediente=fechado)
+    r2 = _posicoes(cliente, chave, pontos[PT.MAX_PONTOS:], expediente=fechado)
+    assert (r1.status_code, r2.status_code) == (200, 200)
+    assert (r1.get_json()["aceitos"], r2.get_json()["aceitos"]) == (PT.MAX_PONTOS, 250 - PT.MAX_PONTOS)
+    assert S.do_app(app).estado_de(TECNICO)["expediente"]["expediente"] == fechado
+
+
+def test_4_o_encerramento_atrasado_chega_antes_do_expediente_novo(app, cliente, banco, ms, relogio):
+    """O técnico encerra e inicia de novo antes de o encerramento subir: o lote do encerramento antigo chega antes dos
+    lotes do expediente novo, e cada um vale com o seu expediente."""
+    chave = _chave(cliente)
+    srv = S.do_app(app)
+    a = {"inicio": _ms(AGORA - timedelta(hours=4)), "fim": None, "por": None}
+    a_fim = {**a, "fim": _ms(AGORA - timedelta(hours=2)), "por": "tecnico"}
+    b = {"inicio": _ms(AGORA - timedelta(hours=1)), "fim": None, "por": None}
+    assert _posicoes(cliente, chave, [_ponto(200)], expediente=a).get_json()["aceitos"] == 1
+    assert _posicoes(cliente, chave, [_ponto(130)], expediente=a_fim).get_json()["aceitos"] == 1
+    assert srv.estado_de(TECNICO)["expediente"]["expediente"] == a_fim
+    assert _posicoes(cliente, chave, [_ponto(5)], expediente=b).get_json()["aceitos"] == 1
+    est = srv.estado_de(TECNICO)
+    assert est["expediente"]["expediente"] == b
+    s = SI.situacao(est, USINAS, AGORA)
+    assert s["chave"] != "fora_expediente" and s["no_mapa"]
+
+
+def test_4_dois_expedientes_encerrados_chegam_juntos(app, cliente, banco, ms, relogio):
+    """O dia sem sinal com dois expedientes (a manhã e a tarde; a casca guarda até 10 encerramentos): chegam juntos, do
+    mais antigo ao mais novo, um lote por expediente com os pontos dele. O ponto confere contra o expediente do PRÓPRIO
+    lote: os da manhã não caem pelo expediente da tarde."""
+    chave = _chave(cliente)
+    srv = S.do_app(app)
+    manha = {"inicio": _ms(AGORA - timedelta(hours=5)), "fim": _ms(AGORA - timedelta(hours=3)), "por": "tecnico"}
+    tarde = {"inicio": _ms(AGORA - timedelta(hours=2)), "fim": _ms(AGORA - timedelta(minutes=30)), "por": "tecnico"}
+    assert _posicoes(cliente, chave, [_ponto(240), _ponto(190)], expediente=manha).get_json()["aceitos"] == 2
+    assert _posicoes(cliente, chave, [_ponto(60), _ponto(40)], expediente=tarde).get_json()["aceitos"] == 2
+    est = srv.estado_de(TECNICO)
+    assert est["expediente"]["expediente"] == tarde
+    assert SI.situacao(est, USINAS, AGORA)["chave"] == "fora_expediente"
+
+
+def test_4_a_repeticao_do_encerramento_antigo_nao_derruba_o_novo(app, cliente, banco, ms, relogio):
+    """Depois de um lote do expediente novo, chega a repetição do encerramento do antigo (o 200 que se perdeu): não
+    reabre, não volta o último ponto e não muda a permissão de agora."""
+    chave = _chave(cliente)
+    srv = S.do_app(app)
+    a = {"inicio": _ms(AGORA - timedelta(hours=4)), "fim": _ms(AGORA - timedelta(hours=2)), "por": "tecnico"}
+    b = {"inicio": _ms(AGORA - timedelta(hours=1)), "fim": None, "por": None}
+    assert _posicoes(cliente, chave, [_ponto(200)], expediente=a).get_json()["aceitos"] == 1
+    assert _posicoes(cliente, chave, [_ponto(5)], expediente=b).get_json()["aceitos"] == 1
+    assert _posicoes(cliente, chave, [], expediente=b, permissao="sem").status_code == 200
+    antes = srv.estado_de(TECNICO)
+    assert _posicoes(cliente, chave, [_ponto(200)], expediente=a).status_code == 200        # a repetição
+    depois = srv.estado_de(TECNICO)
+    assert depois["expediente"]["expediente"] == b
+    assert depois["ultimo"]["instante"] == antes["ultimo"]["instante"]
+    assert depois["permissao"] == "sem"
+    assert SI.situacao(depois, USINAS, AGORA)["chave"] == "sem_permissao"
+
+
+def test_4_o_fim_igual_ao_inicio_vale(app, cliente, banco, ms, relogio):
+    """A trava fecha com o `fim` igual ao `inicio` o expediente que ficou aberto com a data errada (o relógio do celular
+    adiantado e depois corrigido)."""
+    t = _ms(AGORA - timedelta(hours=3))
+    zero = {"inicio": t, "fim": t, "por": "trava"}
+    assert EX.ler(zero) == zero
+    chave = _chave(cliente)
+    r = _posicoes(cliente, chave, [], expediente=zero)
+    assert r.status_code == 200
+    est = S.do_app(app).estado_de(TECNICO)
+    assert est["expediente"]["expediente"] == zero
+    assert SI.situacao(est, USINAS, AGORA)["chave"] == "fora_expediente"
+
+
 def test_o_expediente_sobrevive_ao_reinicio(app, cliente, banco, ms, relogio):
     chave = _chave(cliente)
     _posicoes(cliente, chave, [_ponto(0)], expediente=ABERTO)
     _reiniciar(app)
-    assert S.do_app(app).estado_de(TECNICO)["expediente"] == {"expediente": ABERTO, "fuso": -180}
+    assert S.do_app(app).estado_de(TECNICO)["expediente"] == {"expediente": ABERTO, "fuso": -180, "nova": True}
 
 
 def test_a_ciencia_do_termo_vai_ao_jornal_uma_vez_por_versao(app, cliente, banco, ms, relogio):

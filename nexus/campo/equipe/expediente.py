@@ -15,6 +15,18 @@ leva
 - `fim` preenchido = o expediente acabou (o lote pode vir com `pontos: []`, e a casca o reenvia até o 200); `por` só vem
   junto com o `fim`;
 - a 1.2.8 e as de antes não mandam o campo: valem pela regra antiga (a reserva abaixo);
+- `"expediente": null` = a casca nova na conta que nunca iniciou um expediente (o aviso "sem permissão" antes do
+  primeiro Iniciar): o lote vale como sem o campo, e o técnico está fora (a casca nova sem expediente não trabalha);
+- depois de encerrado, os lotes seguintes levam o mesmo expediente com o `fim` (o aviso "sem" depois do Encerrar), e o
+  encerramento com mais de 200 pontos na fila vem em vários lotes, todos com o mesmo `fim`;
+- os encerramentos por enviar (até 10 na casca) chegam antes dos lotes do expediente novo, um lote por expediente, do
+  mais antigo ao mais novo, cada um com o SEU expediente e só os seus pontos (no Sair, todos antes do revogar): o ponto
+  confere contra o expediente do próprio lote, nunca contra o último guardado (o dia sem sinal com 7h-12h e 13h-18h
+  chega à noite, e os da manhã não caem pelo da tarde). A repetição de um encerramento antigo (o 200 que se perdeu)
+  depois do expediente novo não reabre nada, não volta o último ponto e não muda a permissão (`anotar` diz que o lote
+  é atrasado);
+- o `fim` igual ao `inicio` vale: a trava fecha assim o expediente que ficou aberto com a data errada (o relógio do
+  celular adiantado e depois corrigido);
 - o campo torto nunca vira 400 (o 400 apaga o lote na casca): vale como se não tivesse vindo (`ler` devolve None);
 - o lote fora de ordem: por pessoa e aparelho vale o expediente de `inicio` maior; no mesmo `inicio`, o que tem `fim`
   vence o que não tem (o lote atrasado não reabre o expediente encerrado);
@@ -96,6 +108,8 @@ def fora(registro: dict | None, ponto_de_hoje: bool, agora_utc: datetime) -> boo
         return True                                     # a trava das 22h (e antes das 6h) na hora do técnico
     exp = reg.get("expediente")
     if exp is None:
+        if reg.get("nova"):
+            return True                                 # a casca nova que nunca iniciou um expediente
         return not ponto_de_hoje                        # a casca antiga: da primeira abertura (o 1º ponto) até as 22h
     if exp.get("fim") is not None:
         return True
@@ -104,7 +118,8 @@ def fora(registro: dict | None, ponto_de_hoje: bool, agora_utc: datetime) -> boo
 
 
 class Expedientes:
-    """{pessoa_id: {"fuso": minutos, "por_aparelho": {aparelho: expediente}}} na memória e no disco (cifrado)."""
+    """{pessoa_id: {"fuso": minutos, "nova": o último lote veio da casca nova (com o campo), "por_aparelho":
+    {aparelho: expediente}}} na memória e no disco (cifrado)."""
 
     def __init__(self, arquivo: Path | None, cofre):
         self._arquivo, self._cofre = arquivo, cofre
@@ -118,8 +133,8 @@ class Expedientes:
                 log.warning("equipe: o arquivo dos expedientes não abriu (%s)", type(e).__name__)
 
     def de(self, pessoa_id) -> dict | None:
-        """{"expediente": o de `inicio` maior entre os aparelhos da pessoa (ou None: a casca antiga), "fuso"}, ou None
-        (nunca veio lote)."""
+        """{"expediente": o de `inicio` maior entre os aparelhos da pessoa (ou None: a casca antiga, ou a nova que nunca
+        iniciou), "fuso", "nova"}, ou None (nunca veio lote)."""
         with self._trava:
             r = self._por_pessoa.get(pessoa_id)
             if not r:
@@ -129,22 +144,28 @@ class Expedientes:
             for e in exps:
                 if vence(melhor, e):
                     melhor = e
-            return {"expediente": dict(melhor) if melhor else None, "fuso": r.get("fuso")}
+            return {"expediente": dict(melhor) if melhor else None, "fuso": r.get("fuso"), "nova": bool(r.get("nova"))}
 
-    def anotar(self, pessoa_id: int, aparelho: str, exp: dict | None, fuso) -> None:
-        """O que o lote disse: o expediente (já lido; None = sem o campo, que não apaga o que se sabia) e o fuso. Grava
-        só quando muda; o disco que falha vai ao log e não derruba o lote."""
+    def anotar(self, pessoa_id: int, aparelho: str, exp: dict | None, fuso, nova: bool = False) -> bool:
+        """O que o lote disse: o expediente (já lido; None = sem o campo, ou nulo, que não apaga o que se sabia), o fuso e
+        se veio da casca nova (`nova`: o campo veio, válido ou nulo). Devolve True quando o lote é de um expediente mais
+        velho que o guardado do aparelho (o encerramento atrasado ou repetido: não muda o estado de agora). Grava só
+        quando muda; o disco que falha vai ao log e não derruba o lote."""
         fuso = int(fuso) if isinstance(fuso, (int, float)) and not isinstance(fuso, bool) and abs(fuso) <= _FUSO_MAX_MIN \
             else None
         with self._trava:
             r = self._por_pessoa.setdefault(pessoa_id, {"fuso": None, "por_aparelho": {}})
             mudou = False
-            if fuso is not None and r.get("fuso") != fuso:
+            guardado = (r["por_aparelho"] or {}).get(aparelho)
+            atrasado = exp is not None and guardado is not None and exp["inicio"] < guardado["inicio"]
+            if not atrasado and fuso is not None and r.get("fuso") != fuso:
                 r["fuso"], mudou = fuso, True
+            if not atrasado and bool(r.get("nova")) != bool(nova):
+                r["nova"], mudou = bool(nova), True
             if exp is not None and vence((r["por_aparelho"] or {}).get(aparelho), exp):
                 r["por_aparelho"][aparelho], mudou = dict(exp), True
             if not mudou or self._arquivo is None:
-                return
+                return atrasado
             texto = json.dumps({str(k): v for k, v in self._por_pessoa.items()}, separators=(",", ":"))
             try:
                 self._arquivo.parent.mkdir(parents=True, exist_ok=True)
@@ -153,3 +174,4 @@ class Expedientes:
                 tmp.replace(self._arquivo)
             except OSError as e:
                 log.warning("equipe: o arquivo dos expedientes não foi gravado (%s)", type(e).__name__)
+            return atrasado
