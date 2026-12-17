@@ -16,6 +16,9 @@ def test_quem_e_da_grid_ve_o_atalho_das_usinas_antes_da_conta(logado):
     assert topo.index("topo-usinas") < topo.index('class="conta-topo"')
     # o destino abre para quem é da Grid
     assert logado.get("/?aba=usinas").status_code == 200
+    # à direita, o Ativos do Fracttal (OS Creator), também numa aba nova
+    assert ('topo-ativos" href="/t/os/ativos" target="_blank" rel="noopener"' in topo and ">Ativos</span>" in topo)
+    assert topo.index("topo-usinas") < topo.index("topo-ativos") < topo.index('class="conta-topo"')
 
 
 def test_sem_login_nao_ha_atalho(app):
@@ -24,4 +27,19 @@ def test_sem_login_nao_ha_atalho(app):
 
 def test_o_cliente_nao_ve_o_atalho(cliente_tela, modo_cliente):
     html = modo_cliente.get("/t/campo/cliente").get_data(as_text=True)
-    assert "Modo cliente" in html and "topo-usinas" not in html
+    assert "Modo cliente" in html and "topo-usinas" not in html and "topo-ativos" not in html
+
+
+def test_sem_a_tela_de_ativos_no_menu_nao_ha_o_botao(app, logado, monkeypatch):
+    """O botão segue o acesso: quem não tem a tela Ativos Fracttal no menu (Base › Acessos) não vê o atalho."""
+    from nexus import casca
+    original = casca.montar_menu
+
+    def sem_ativos(*a, **k):
+        menu = original(*a, **k)
+        for t in menu:
+            t["telas"] = [s for s in t["telas"] if not (t["id"] == "os" and s["id"] == "ativos")]
+        return menu
+    monkeypatch.setattr(casca, "montar_menu", sem_ativos)
+    html = logado.get("/t/campo/responsaveis").get_data(as_text=True)
+    assert "topo-usinas" in html and "topo-ativos" not in html

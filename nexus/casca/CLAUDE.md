@@ -1214,6 +1214,9 @@ atualizações dos commits e o que mudou! Ao clicar em versão no ar já leva pa
 escrito usinas [...] abrir uma nova aba [...] porque muitas vezes a pessoa está com a tela travada criando um OS". O
 `a.topo-usinas` do `base.html` leva a `/?aba=usinas` com `target="_blank"`, entre o capacete e a conta (no celular, só o
 ícone). Só para quem entrou e não é cliente nem está no Modo cliente (`vista_cliente`): o cliente não chega à aba.
+À direita dele, o **Ativos** (`a.topo-ativos`, o mesmo dia: "do lado direito de usinas vai ter um botão de ativos [...]
+vai levar para os ativos do Fracttal do OS Creator"): a tela Ativos Fracttal (`/t/os/ativos`), numa aba nova, só
+quando a tela está no `menu` da pessoa (o acesso de Base › Acessos decide; quem não tem, não vê o botão).
 
 `/?aba=usinas`, entre Visão geral e Atualizações (`_inicio_abas.html`; o despacho é o `inicio()`, função `_usinas`). É o
 2º lugar da raiz que aceita POST (o 1º são as Sugestões): `acao=mostrar` devolve em JSON a senha de UM acesso (de todo
