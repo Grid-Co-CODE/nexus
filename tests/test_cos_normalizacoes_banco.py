@@ -594,8 +594,9 @@ def test_a_gravacao_leva_o_comentario_do_dia(app, banco, monkeypatch):
 def _aberta_api(registro, **kw):
     """A aberta como a API das normalizações manda com `abertas=sim`: o formato da normalização, `aberta: true` e sem a
     volta."""
+    kw.setdefault("relato_cliente", "em andamento")
     return _n(registro, aberta=True, normalizada=False, normalizado_em=None, fora_min=None, hora_real=False,
-              estado="EM_CAMPO", relato_cliente="em andamento", **kw)
+              estado="EM_CAMPO", **kw)
 
 
 def test_a_aberta_da_api_vence_a_fotografia_nas_tags_no_tipo_e_no_inicio():
@@ -700,9 +701,10 @@ def test_a_aberta_com_furto_entra_de_dezembro_em_diante_e_diz_o_furto():
     d = _por_dia(NB.comentarios_do_dia([], [string, deslig], agora, DESDE))
     assert d["2026-11-20"]["relato_do_dia"] == "Inversor 1.2 desligado desde 20/11 às 06:00, em atendimento pelo COS."
     assert d["2026-11-20"]["registros"] == "a2"                         # a de string não entra em novembro
+    # de dezembro em diante, sem o texto da Ronda COS, o fixo termina em "em andamento" (17/12/2026)
     assert d["2026-12-01"]["relato_do_dia"] == (
-        "Continuação: Furto de cabos de strings nos inversores 1.4, 1.5 e 1.8 desde 17/11 às 13:13, em atendimento pelo COS.\n"
-        "Continuação: Inversor 1.2 desligado por furto de cabos de strings desde 20/11 às 06:00, em atendimento pelo COS.")
+        "Continuação: Furto de cabos de strings nos inversores 1.4, 1.5 e 1.8 desde 17/11 às 13:13, em andamento.\n"
+        "Continuação: Inversor 1.2 desligado por furto de cabos de strings desde 20/11 às 06:00, em andamento.")
     assert d["2026-12-02"]["registros"] == "a1;a2"
     assert "2026-11-17" not in d
 
@@ -715,3 +717,75 @@ def test_o_evento_do_furto_pelo_equipamento():
     assert ev(tipo_falha="DESLIGAMENTO_USINA", furto="FURTO_CABOS") == "Usina desligada por furto de cabos"
     assert ev(tipo_falha="FALHA_COMUNICACAO", furto="FURTO") == "Perda de comunicação com a usina por furto"
     assert ev(tipo_falha="ANORMALIDADE_VENTILADOR", furto="FURTO", equipamentos_citados="CAB2") == "Furto em Cabine 2"
+
+
+# ── o texto da Ronda COS na aberta (17/12/2026) ──────────────────────────────────────────────────────────────────────
+COS_REL = ("Usina desligada desde 15/12 às 10:17. Causa: falta de tensão na fase B da rede da concessionária, com atuação "
+           "da proteção de subtensão (27) e sequência de fase (47) no relé. OS 22371.")
+COS_CONT = "Continuação: Usina desligada desde 15/12 às 10:17, aguardando a troca das muflas, agendada para 17/12. OS 22371."
+
+
+def _ab_em(registro, inicio, **kw):
+    linha = _aberta_linha(registro, **kw)
+    linha[NB.CAB_ABERTA.index("inicio")] = inicio
+    return linha
+
+
+def test_a_aberta_de_dezembro_leva_o_texto_da_ronda_cos():
+    """As Polaris (Ibaté 2, OS 22371): a usina aberta desde 15/12 saía "em atendimento pelo COS" e a Ronda COS tinha o
+    trip, a causa e a troca das muflas. Agora o 1º dia leva o relato e os seguintes, a continuação."""
+    assert NB.TEXTO_DO_COS_NA_ABERTA_DESDE.isoformat() == "2026-12-01"
+    ab = _ab_em("a1", "2026-12-15T10:17:00-03:00", os="22371", tipo_falha="DESLIGAMENTO_USINA")
+    agora = datetime(2026, 12, 16, 12, 0, tzinfo=NB._BRT)
+    d = _por_dia(NB.comentarios_do_dia([], [ab], agora, DESDE, {"a1": (COS_REL, COS_CONT)}))
+    assert d["2026-12-15"]["relato_do_dia"] == COS_REL
+    assert d["2026-12-16"]["relato_do_dia"] == COS_CONT
+    assert "em atendimento pelo COS" not in " ".join(x["relato_do_dia"] for x in d.values())
+    # sem o texto: o fixo, terminando em "em andamento"
+    d = _por_dia(NB.comentarios_do_dia([], [ab], agora, DESDE, {}))
+    assert d["2026-12-15"]["relato_do_dia"] == "Usina desligada desde 15/12 às 10:17, em andamento."
+    assert d["2026-12-16"]["relato_do_dia"] == "Continuação: Usina desligada desde 15/12 às 10:17, em andamento."
+
+
+def test_a_aberta_que_vem_de_novembro_fica_com_o_fixo_em_novembro():
+    """Novembro não muda: a Plataforma troca aquelas linhas exatas (`comentarios_pv`). Dezembro leva a continuação."""
+    ab = _ab_em("a1", "2026-11-29T09:00:00-03:00", tipo_falha="DESLIGAMENTO_INVERSOR", equipamentos_codigos="TSTE-AAA100-INVR1.6")
+    agora = datetime(2026, 12, 1, 12, 0, tzinfo=NB._BRT)
+    d = _por_dia(NB.comentarios_do_dia([], [ab], agora, DESDE, {"a1": ("Relato do COS.", "Continuação: do COS.")}))
+    assert d["2026-11-29"]["relato_do_dia"] == "Inversor 1.6 desligado desde 29/11 às 09:00, em atendimento pelo COS."
+    assert d["2026-11-30"]["relato_do_dia"] == "Continuação: Inversor 1.6 desligado desde 29/11 às 09:00, em atendimento pelo COS."
+    assert d["2026-12-01"]["relato_do_dia"] == "Continuação: do COS."
+
+
+def test_a_aberta_de_furto_so_leva_o_texto_que_diz_o_furto():
+    ab = _ab_em("a1", "2026-12-10T08:00:00-03:00", tipo_falha="INVERSOR_FALHA_STRING", furto="FURTO_STRINGS",
+                equipamentos_codigos="TSTE-AAA100-INVR1.3")
+    agora = datetime(2026, 12, 10, 15, 0, tzinfo=NB._BRT)
+    sem = _por_dia(NB.comentarios_do_dia([], [ab], agora, DESDE, {"a1": ("String 3 do Inversor 1.3 com falha desde 10/12 às 08:00, em andamento.", "x")}))
+    assert sem["2026-12-10"]["relato_do_dia"] == "Furto de cabos de strings no inversor 1.3 desde 10/12 às 08:00, em andamento."
+    com = _por_dia(NB.comentarios_do_dia([], [ab], agora, DESDE, {"a1": ("Furto de cabos de 3 strings do Inversor 1.3 desde 10/12 às 08:00.", "x")}))
+    assert com["2026-12-10"]["relato_do_dia"] == "Furto de cabos de 3 strings do Inversor 1.3 desde 10/12 às 08:00."
+
+
+def test_os_textos_das_abertas_so_do_cliente_e_com_texto():
+    api = [_aberta_api("a1", relato_cliente="  Relato   do COS. ", relato_continuacao="Continuação: do COS."),
+           _aberta_api("a2", relato_cliente="Só o relato."),
+           _aberta_api("a2b", relato_cliente=""),
+           _aberta_api("a3", cliente="OUTRO", relato_cliente="De outro cliente."),
+           _n("r1", relato_cliente="Fechada.")]
+    assert NB.textos_das_abertas(api) == {"a1": ("Relato do COS.", "Continuação: do COS."),
+                                          "a2": ("Só o relato.", "Só o relato.")}
+    assert NB.textos_das_abertas(None) == {}
+
+
+def test_a_gravacao_leva_o_texto_da_ronda_cos_da_aberta(app, banco):
+    """Na gravação, o texto vem das abertas da leitura da API (`dados["abertas"]`)."""
+    agora = datetime(2026, 12, 16, 12, 0, tzinfo=NB._BRT)
+    ab = [_ab_em("a1", "2026-12-15T10:17:00-03:00", tipo_falha="DESLIGAMENTO_USINA")]
+    leitura = AND.Leitura("", {"itens": [_n("r1", inicio="2026-12-10T09:00:00-03:00", normalizado_em="2026-12-10T10:00:00-03:00")],
+                               "abertas": [_aberta_api("a1", relato_cliente=COS_REL, relato_continuacao=COS_CONT)],
+                               "carregando": False})
+    with app.app_context():
+        NB.publicar(app.config, banco, agora=agora, forcar=True, leitura=leitura, abertas_lidas=(ab, "2026-12-16T11:59:00-03:00", {}))
+    gravadas = {g["dia"]: g["relato_do_dia"] for g in banco.linhas(NB.LIVRO, NB.ABA_COMENTARIOS) if g["registros"] == "a1"}
+    assert gravadas == {"2026-12-15": COS_REL, "2026-12-16": COS_CONT}
