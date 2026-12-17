@@ -55,6 +55,9 @@ SITUACAO = {"finalizada": ("Finalizada", "ok"), "em_progresso": ("Iniciada", "an
 # o tipo da subtarefa (`id_task_form_item_type`, o de-para medido em 11/12/2026, DEPARA_VERIFICACAO_OS.md)
 TIPO_SUBTAREFA = {1: "Texto", 2: "Sim/Não", 3: "Número", 4: "Verificação", 6: "Localização", 7: "Lista", 9: "Foto"}
 _VERIFICACAO = {"1": "Aprovado", "2": "Alerta", "3": "Falha"}
+# a criticidade vem do REST em inglês (16/12/2026, a OS 19483 no ar mostrava "VERY_HIGH"): o mesmo de-para da Engenharia
+# (`torres/engenharia.PRIORIDADE_FRACTTAL`); a que vier fora dele segue como veio
+CRITICIDADE = {"VERY_HIGH": "Muito alta", "HIGH": "Alta", "MEDIUM": "Média", "LOW": "Baixa", "VERY_LOW": "Muito baixa"}
 _IMAGEM = re.compile(r"\.(jpe?g|png|gif|webp|bmp|heic)(\?|$)", re.I)
 _COR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -270,7 +273,8 @@ def montar(folio: int, tarefas: list, subtarefas: list, anexos: list, nomes_usin
             "n_anexos_os": sum(1 for a in lista_anexos if not a["da_sub"]),
             "registro": [("Tipo de tarefa", " · ".join(_unicos(lambda w: _nome(w.get("tasks_log_task_type_main")))) or "—"),
                          ("Classificação", " · ".join(_unicos(lambda w: _nome(w.get("tasks_log_types_description")))) or "—"),
-                         ("Criticidade", " · ".join(_unicos(lambda w: _nome(w.get("priorities_description")))) or "—")],
+                         ("Criticidade", " · ".join(_unicos(lambda w: CRITICIDADE.get(_nome(w.get("priorities_description")).upper(),
+                                                                            _nome(w.get("priorities_description"))))) or "—")],
             "cancelamento": cancelamento,
             "_evento_dt": evento, "_fim_dt": fim}
 

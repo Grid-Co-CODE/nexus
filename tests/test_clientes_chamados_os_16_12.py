@@ -127,7 +127,7 @@ def _tarefa(tid, site, codigo, estado="DONE", ativo="Inversor 1 {THPN-ALT100-INV
          "groups_1_description": site, "code": codigo, "items_log_description": ativo, "task_status": estado,
          "description": "Preventiva semestral", "note": "Trocar o filtro na próxima visita.",
          "tasks_log_task_type_main": "Preventiva", "tasks_log_types_description": "Elétrica",
-         "priorities_description": "Média", "created_by": "  Pessoa   Criadora ", "creation_date": "2026-12-01T12:00:00+00:00",
+         "priorities_description": "VERY_HIGH", "created_by": "  Pessoa   Criadora ", "creation_date": "2026-12-01T12:00:00+00:00",
          "personnel_description": "Pessoa Técnica ", "initial_date": "2026-12-02T11:00:00+00:00",
          "final_date": "2026-12-02T13:30:00+00:00", "date_maintenance": "2026-12-02T00:00:00+00:00",
          "real_duration": 5400, "labels": [{"description": "PREVENTIVA", "color": "#4A9EF5"},
@@ -167,7 +167,7 @@ def test_o_card_monta_como_o_do_os_creator_sem_o_gps():
     # a cor da etiqueta só vai ao style quando é um hexadecimal de verdade
     assert c["etiquetas"] == [{"nome": "PREVENTIVA", "cor": "#4A9EF5"}, {"nome": "CAMPO", "cor": ""}]
     assert c["ativos"] == ["Inversor 1", "Inversor 2"] and c["varias"]
-    assert c["registro"] == [("Tipo de tarefa", "Preventiva"), ("Classificação", "Elétrica"), ("Criticidade", "Média")]
+    assert c["registro"] == [("Tipo de tarefa", "Preventiva"), ("Classificação", "Elétrica"), ("Criticidade", "Muito alta")]
     g1, g2 = c["tarefas"]                                                   # na ordem das tarefas do Fracttal
     assert (g1["n"], g1["ativo"], g1["situacao"], g1["sit"], g1["tempo"], g1["execucao"], g1["programada"]) == (
         1, "Inversor 1", "Finalizada", "ok", "1h 30m", "02/12 08:00 → 02/12 10:30", "01/12")
