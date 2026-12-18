@@ -2070,8 +2070,25 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .tt-tabela td.tt-fixa{white-space:nowrap;cursor:default}
 .tt-data{font-weight:700;color:var(--tinta)}
 .tt-tabela .tt-curta,.tt-ret-tabela .tt-curta{white-space:nowrap}
-.tt-tabela .tt-usina{min-width:170px}
-.tt-tabela td:nth-child(5){min-width:240px}
+.tt-tabela .tt-usina{white-space:nowrap}
+/* Página refeita (18/12/2026, Levi): tudo centrado menos a Tarefa, que fica com o espaço; a situação é a cor à esquerda
+   da data (o nome no passar do mouse); a data em cima e a hora embaixo, 20% menores que o corpo da tabela */
+.tt-tabela th,.tt-tabela td{text-align:center;vertical-align:middle}
+.tt-tabela td.tt-tarefa{text-align:left;min-width:300px}
+.tt-tabela td.tt-fixa{position:sticky;padding-left:16px}
+.tt-cor{position:absolute;left:0;top:0;bottom:0;width:6px;cursor:help;background:var(--linha)}
+.tt-cor::after{content:"";position:absolute;inset:0 -6px 0 0}
+.tt-cor--nao_iniciada{background:var(--mudo)}
+.tt-cor--andamento{background:var(--info)}
+.tt-cor--feita{background:var(--verde)}
+.tt-cor--atrasada{background:var(--alerta)}
+.tt-cor--alarmante{background:var(--severo)}
+.tt-cor--critica{background:var(--critico)}
+.tt-dh{display:inline-flex;flex-direction:column;align-items:center;line-height:1.25;font-size:.8em}
+.tt-hora{color:var(--mudo)}
+/* a contagem à esquerda, a busca e os Filtros à direita, numa linha só */
+.tt-barra .tt-conta{margin:0 auto 0 0;white-space:nowrap}
+.tt-barra .qf-busca{flex:0 1 340px}
 .tt-etq{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:var(--raio-tag);background:var(--superficie-2);
   color:var(--mudo);font:600 10.5px/15px var(--font-sans);white-space:nowrap}
 .pcm-sit small{font-weight:500;opacity:.85}
@@ -2093,7 +2110,8 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .tt-ret[open] .tt-ret-seta{transform:rotate(180deg)}
 .tt-ret>.pcm-aviso{margin:0 14px 10px}
 .tt-ret-rolagem{margin:0 14px 14px;max-height:min(50vh,460px);overflow:auto}
-.tt-ret-tabela td{vertical-align:middle}
+.tt-ret-tabela th,.tt-ret-tabela td{text-align:center;vertical-align:middle}
+.tt-ret-tabela td.tt-ret-oque{text-align:left}
 .tt-ret-tabela .tt-usina{min-width:150px}
 .tt-ret-oque{min-width:180px}
 .tt-ret-fora td{opacity:.6}
@@ -2102,7 +2120,7 @@ details.inv-card:not([open])>summary{border-bottom:0}
   margin:0 4px 2px 0;padding:1px 7px;border-radius:var(--raio-tag);background:var(--superficie-2);font-size:11.5px}
 .tt-ret-mais{font:600 11.5px var(--font-sans);color:var(--mudo);cursor:help}
 .tt-ret-lin{color:var(--mudo);font-size:11px;white-space:nowrap}
-.tt-volta{display:flex;gap:6px;align-items:center}
+.tt-volta{display:flex;gap:6px;align-items:center;justify-content:center}
 .tt-volta .gc-campo{height:32px;padding:0 8px;min-width:0;width:auto}
 .tt-volta .gc-btn{height:32px}
 .tt-ret-h{margin:4px 14px 6px;font:700 12px var(--font-sans);color:var(--alerta)}

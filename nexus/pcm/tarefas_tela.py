@@ -10,6 +10,7 @@ modelo A do Histórico de OS (o painel do Quadro, `static/pcm-quadro-filtros.js`
   `quadro.varios`), em cascata (cada campo conta com os OUTROS aplicados). A etiqueta é a única lista por linha (uma
   tarefa pode ter várias no Fracttal): no painel ela vai como lista de índices, e o script conta a tarefa em cada uma.
 """
+import re
 from collections import Counter
 from datetime import date, timedelta
 
@@ -35,6 +36,17 @@ def nivel(dias: int) -> str:
     if dias <= 0:
         return ""
     return "Atrasada" if dias <= 3 else ("Atrasada alarmante" if dias <= 6 else "Crítica")
+
+
+def usina_nome(u) -> str:
+    """ "Axis - Petrolina 3 - PE" -> "Petrolina 3": sem o cliente na frente e sem o estado no fim (18/12/2026, Levi: "bota
+    só o nome da usina limpo e seco"; o nome inteiro vai no passar do mouse e a busca continua achando pelo cliente)."""
+    p = [x.strip() for x in str(u or "").split(" - ")]
+    if len(p) > 1:
+        p = p[1:]
+    if len(p) > 1 and re.fullmatch(r"[A-Z]{2}", p[-1]):
+        p = p[:-1]
+    return " - ".join(p)
 
 
 def segunda_da_semana(week: str) -> date | None:
@@ -70,7 +82,8 @@ def linhas(sem: dict, hoje: date) -> list[dict]:
                                 "nao_iniciada": "Não iniciada"}.get(base, str(r.get("status") or "").strip() or "Outra")
         out.append(dict(r, _d=d, _data=data, _dm=data.strftime("%d/%m") if data else "",
                         _dia_semana=NOMES_DIA_LONGO.get(d, str(r.get("dia") or "")), _atraso=atraso, _sit=sit,
-                        _sit_cls=CLASSE.get(sit, "outra"), _etq=etiquetas(r)))
+                        _sit_cls=CLASSE.get(sit, "outra"), _etq=etiquetas(r),
+                        _usina=usina_nome(r.get("usina"))))
     return out
 
 

@@ -2050,6 +2050,12 @@ situação", "pode deixar os filtros suspensos".
 - Prova: `tests/test_pcm_tarefas_os_17_12.py` (as regras, a tela e o painel no node pelo arnês do Quadro).
 
 
+**A página refeita (18/12/2026, Levi: "refaz essa página aí").** O "lê a programação que está valendo" foi para o "!" (o
+aviso só aparece na tela quando a leitura falha ou está velha); a contagem fica na linha da busca e dos Filtros; a data em
+cima e a hora embaixo, 20% menores; a usina só com o nome (`usina_nome`: sem o cliente e sem o estado, o inteiro no mouse);
+tudo centrado menos a Tarefa; a Situação saiu como coluna e virou a cor à esquerda da data, na coluna que fica presa ao
+rolar (o nome e os dias de atraso no passar do mouse; as seis cores no "!"). O filtro de Situação continua.
+
 ### As retiradas na criação e o Voltar à programação (`retiradas.py`, 17/12/2026)
 
 O PCM tira OS ao gerar a semana (`OS; não` a inteira, `sem:` só umas tarefas; a W51 saiu com 60 e 5), o supervisor pede

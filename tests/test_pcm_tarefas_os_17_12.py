@@ -109,7 +109,8 @@ def test_tela_tem_o_painel_de_filtros_e_o_atraso(logado, fonte):
     for rot in ("Equipe", "Responsável", "Dia", "Situação", "Tipo", "Etiquetas"):
         assert f">{rot}</span>" in html
     assert 'class="qf-chip"' in html and "Crítica" in html          # o filtro aplicado vira etiqueta com o ×
-    assert "pcm-sit--critica" in corpo and "há 7 dias" in corpo
+    assert 'tt-cor--critica' in corpo and 'title="Crítica · há 7 dias"' in corpo   # a cor à esquerda, o texto no mouse
+    assert "pcm-sit" not in corpo
     assert 'id="f-equipe"' not in html                               # os selects de antes saíram
 
 
@@ -169,3 +170,22 @@ def test_no_node_a_tarefa_com_duas_etiquetas_conta_nas_duas(app, logado, fonte):
                                      return {etq: opcoes("etiqueta"), sit: opcoes("situacao")}; }""")
     assert r["etq"] == [["Cliente pediu", "1"], ["Garantia", "2"]]  # o campo não filtra a si mesmo
     assert r["sit"] == [["Crítica", "1"]]
+
+
+# ── a página refeita (18/12/2026, Levi: "refaz essa página aí") ───────────────────────────────────────────────────────
+def test_usina_so_com_o_nome():
+    assert T.usina_nome("Axis - Petrolina 3 - PE") == "Petrolina 3"
+    assert T.usina_nome("Thopen - Santana do Ipanema 1 - AL") == "Santana do Ipanema 1"
+    assert T.usina_nome("3C - Tupi Paulista I e 2 - SP") == "Tupi Paulista I e 2"
+    assert T.usina_nome("Usina Teste") == "Usina Teste" and T.usina_nome("") == ""
+
+
+def test_tela_refeita(logado, fonte):
+    html = logado.get("/t/pcm/tarefas?semana=2026-W40").get_data(as_text=True)
+    assert 'class="pcm-fonte"' not in html                            # o "lê a programação" foi para o "!"
+    assert "banco_dados.json" in html.split('class="gc-explica"', 1)[1].split("</details>", 1)[0]
+    barra = html.split('id="qf_barra"', 1)[1].split('id="qf_painel"', 1)[0]
+    assert 'class="pcm-conta' in barra                                 # a contagem na mesma linha dos filtros
+    corpo = html.split("<tbody>", 1)[1].split("</tbody>", 1)[0]
+    assert '<span class="tt-data">28/09</span><span class="tt-hora gc-dado">' in corpo   # a data em cima, a hora embaixo
+    assert "<th>Situação</th>" not in html and "tt-cor--" in corpo

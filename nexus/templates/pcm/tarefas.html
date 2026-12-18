@@ -7,12 +7,15 @@
 <div class="pcm-topo">
   <div>
     <div class="gc-titulo-explica"><h1 class="titulo-pagina">Tarefas e OS</h1>
-      {% call explica('Como se conta o atraso', 'Dias corridos do dia programado até hoje. A tarefa de hoje ainda não está atrasada; a em andamento ou pausada de um dia que passou, está. O dia da semana aparece ao passar o mouse na data.', termos=True) %}
+      {% call explica('Entenda esta tela', 'A cor à esquerda da data é a situação da tarefa; o nome dela aparece ao passar o mouse na cor, e o dia da semana, na data. O atraso conta em dias corridos do dia programado até hoje: a tarefa de hoje ainda não atrasou.', termos=True) %}
+        {{ termo('Não iniciada', 'neutro') }}<dd>Ainda não começou, e o dia dela não passou.</dd>
+        {{ termo('Em andamento', 'info') }}<dd>Em progresso ou pausada, no dia dela.</dd>
+        {{ termo('Finalizada', 'ok') }}<dd>Finalizada no Fracttal: não atrasa.</dd>
         {{ termo('Atrasada', 'alerta') }}<dd>De 1 a 3 dias sem finalizar.</dd>
         {{ termo('Atrasada alarmante', 'severo') }}<dd>De 4 a 6 dias.</dd>
         {{ termo('Crítica', 'critico') }}<dd>7 dias ou mais.</dd>
-        {{ termo('Finalizada', 'ok') }}<dd>Finalizada no Fracttal: não atrasa.</dd>
-        {{ termo('Retiradas na criação', 'info') }}<dd>As OS que as observações da semana tiraram ao gerar ("não" a OS inteira, "sem:" só umas tarefas) e as linhas que o robô não entendeu. "Voltar à programação" grava pela fila do Quadro: na semana em curso o robô traz a OS do Fracttal e ela entra como Reprogramada; na semana que o Nexus gera, a linha substitui o "não". Gravar é do PCM.</dd>
+        {{ termo('Retiradas na criação') }}<dd>As OS que as observações da semana tiraram ao gerar ("não" a OS inteira, "sem:" só umas tarefas) e as linhas que o robô não entendeu. "Voltar à programação" grava pela fila do Quadro: na semana em curso o robô traz do Fracttal as tarefas ainda abertas da OS, e elas entram como Reprogramada; na semana que o Nexus gera, a linha substitui o "não". Gravar é do PCM.</dd>
+        {{ termo('De onde vem') }}<dd>A programação que está valendo: o banco_dados.json do repositório do PCM, o mesmo que o App de Campo e o painel do PCM leem{% if fonte_gerada %}, regravado pelo robô do PCM em {{ fonte_gerada }}{% endif %}. Nada nesta tela altera a programação; só o Voltar das retiradas, que é do PCM.</dd>
       {% endcall %}</div>
     {% if sem %}<p class="pcm-sub">{{ sem.label }}</p>{% endif %}
   </div>
@@ -23,7 +26,7 @@
   {% endif %}
 </div>
 
-{% include "pcm/_fonte.html" %}
+{% if fonte_erro or fonte_velha %}{% include "pcm/_fonte.html" %}{% endif %}
 
 {% if sem %}
 {# Os filtros no modelo A do Histórico de OS (17/12/2026, Levi: "filtros de acordo com o estilo dos filtros de Histórico de
@@ -33,7 +36,9 @@
 <form class="q-barra" method="get" action="{{ raiz }}/t/pcm/tarefas" data-q-barra>
   <input type="hidden" name="semana" value="{{ sem.week }}">
   {% if horario %}<input type="hidden" name="horario" value="{{ horario }}">{% endif %}
-  <div class="qf-barra" id="qf_barra">
+  <div class="qf-barra tt-barra" id="qf_barra">
+    <p class="pcm-conta tt-conta"><b class="gc-num">{{ total }}</b>{% if total != total_semana %} de <span class="gc-num">{{ total_semana }}</span>{% endif %} tarefas
+      {%- if paginas > 1 %} · página {{ pagina }} de {{ paginas }}{% endif %}</p>
     <label class="q-busca qf-busca"><i class="ph ph-magnifying-glass" aria-hidden="true"></i>
       <input id="q" name="q" value="{{ filtros.q or '' }}" placeholder="Buscar OS, usina, tarefa, responsável…" autocomplete="off"
              aria-label="Buscar" enterkeyhint="search"></label>
@@ -77,8 +82,6 @@
     {% for e in etiquetas %}<span class="qf-chip" data-filtro="{{ e.campo }}"><i>{{ e.rot }}</i> <span class="qf-chip-v" title="{{ e.todos }}">{{ e.texto }}</span><a class="qf-chip-x" href="{{ (e.href)|na_raiz }}" aria-label="Tirar o filtro {{ e.rot }}: {{ e.texto }}"><i class="ph ph-x" aria-hidden="true"></i></a></span>
     {% endfor %}<a class="qf-link" id="qf_limpar_tudo" href="{{ (url_limpar)|na_raiz }}">Limpar tudo</a>
   </div>
-  <p class="pcm-conta"><b class="gc-num">{{ total }}</b>{% if total != total_semana %} de <span class="gc-num">{{ total_semana }}</span>{% endif %} tarefas
-    {%- if paginas > 1 %} · página {{ pagina }} de {{ paginas }}{% endif %}</p>
 </form>
 <script type="application/json" id="qf_dados">{{ painel|tojson }}</script>
 <script src="{{ url_for('static', filename='pcm-quadro-filtros.js') }}"></script>
@@ -154,24 +157,24 @@
 <div class="pcm-rolagem tt-rolagem" tabindex="0" aria-label="Tarefas da semana">
   <table class="pcm-tabela tt-tabela">
     <thead><tr>
-      <th class="tt-fixa">Dia · hora</th><th>Equipe</th><th>Usina</th><th>OS</th><th>Tarefa</th><th>Tipo</th>
-      <th class="num">Duração</th><th>Situação</th><th>Responsável</th>
+      <th class="tt-fixa">Dia · hora</th><th>Equipe</th><th>Usina</th><th>OS</th><th class="tt-tarefa">Tarefa</th><th>Tipo</th>
+      <th>Duração</th><th>Responsável</th>
     </tr></thead>
     <tbody>
     {% for r in linhas %}
       <tr>
-        <td class="pcm-hora tt-fixa" title="{{ r._dia_semana }}"><span class="tt-data">{{ r._dm or r._dia_semana }}</span> <span class="gc-dado">{{ r.h_ini }}–{{ r.h_fim }}</span></td>
+        <td class="pcm-hora tt-fixa"><span class="tt-cor tt-cor--{{ r._sit_cls }}" title="{{ r._sit }}{% if r._atraso %} · há {{ r._atraso }} {{ 'dia' if r._atraso == 1 else 'dias' }}{% endif %}"></span>
+          <span class="tt-dh" title="{{ r._dia_semana }}"><span class="tt-data">{{ r._dm or r._dia_semana }}</span><span class="tt-hora gc-dado">{{ r.h_ini }}–{{ r.h_fim }}</span></span></td>
         <td class="tt-curta">{{ r.cluster }}</td>
-        <td class="tt-usina">{{ r.usina }}</td>
+        <td class="tt-usina" title="{{ r.usina }}">{{ r._usina }}</td>
         <td class="gc-dado">{{ r.os_id }}</td>
-        <td>{{ r.tarefa }}{% for e in r._etq %} <span class="tt-etq" title="Etiqueta do Fracttal">{{ e }}</span>{% endfor %}</td>
-        <td>{{ r.tipo }}</td>
-        <td class="num tt-curta">{{ r._duracao }}</td>
-        <td><span class="pcm-sit pcm-sit--{{ r._sit_cls }}"{% if r._atraso %} title="Atrasada há {{ r._atraso }} {{ 'dia' if r._atraso == 1 else 'dias' }} (o dia programado era {{ r._dm }})"{% endif %}>{{ r._sit }}{% if r._atraso %} <small>· há {{ r._atraso }} {{ 'dia' if r._atraso == 1 else 'dias' }}</small>{% endif %}</span></td>
+        <td class="tt-tarefa">{{ r.tarefa }}{% for e in r._etq %} <span class="tt-etq" title="Etiqueta do Fracttal">{{ e }}</span>{% endfor %}</td>
+        <td class="tt-curta">{{ r.tipo }}</td>
+        <td class="tt-curta gc-num">{{ r._duracao }}</td>
         <td class="tt-curta">{{ r.responsavel }}</td>
       </tr>
     {% else %}
-      <tr><td colspan="9" class="pcm-mudo">Nenhuma tarefa com esses filtros.</td></tr>
+      <tr><td colspan="8" class="pcm-mudo">Nenhuma tarefa com esses filtros.</td></tr>
     {% endfor %}
     </tbody>
   </table>
