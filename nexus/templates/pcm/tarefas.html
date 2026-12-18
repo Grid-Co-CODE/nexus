@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='pcm.css') }}">
 {% from "_explica.html" import explica, termo %}
 <p class="gc-eyebrow">PCM · Programação semanal</p>
-<div class="pcm-topo">
+<div class="pcm-topo" id="tt-topo">
   <div>
     <div class="gc-titulo-explica"><h1 class="titulo-pagina">Tarefas e OS</h1>
       {% call explica('Entenda esta tela', 'A cor à esquerda da data é a situação da tarefa; o nome dela aparece ao passar o mouse na cor, e o dia da semana, na data. O atraso conta em dias corridos do dia programado até hoje: a tarefa de hoje ainda não atrasou.', termos=True) %}
@@ -39,6 +39,9 @@
   {% endif %}
 </div>
 
+{# O miolo que filtra sem recarregar (18/12/2026): o pcm-tarefas-vivo.js troca o #tt-topo e o #tt-corpo pela mesma página
+   buscada por trás; os scripts ficam fora dele e são carregados uma vez só. #}
+<div id="tt-corpo">
 {% if fonte_erro or fonte_velha %}{% include "pcm/_fonte.html" %}{% endif %}
 
 {% if sem %}
@@ -46,7 +49,7 @@
    OS do OS Creator -> todos os filtros digitáveis e a lista no estilo Nexus", "pode deixar os filtros suspensos"): o
    mesmo painel e o mesmo script do Quadro da semana (static/pcm-quadro-filtros.js), com os campos de
    `tarefas_tela.CAMPOS`. Nada filtra antes do Aplicar; a cascata é recontada na página pelas linhas de `painel`. #}
-<form class="q-barra" method="get" action="{{ raiz }}/t/pcm/tarefas" data-q-barra>
+<form class="q-barra" method="get" action="{{ raiz }}/t/pcm/tarefas" data-q-barra data-q-vivo>
   <input type="hidden" name="semana" value="{{ sem.week }}">
   {% if horario %}<input type="hidden" name="horario" value="{{ horario }}">{% endif %}
   <div class="qf-barra tt-barra" id="qf_barra">
@@ -97,7 +100,6 @@
   </div>
 </form>
 <script type="application/json" id="qf_dados">{{ painel|tojson }}</script>
-<script src="{{ url_for('static', filename='pcm-quadro-filtros.js') }}"></script>
 
 {# As OS retiradas na criação da semana (17/12/2026; o PCM, pelo Levi: "ele marca que não vai ter a OS X mas o supervisor
    quer incluir na programação, porém o PCM não consegue voltar"): `retiradas.da_semana`. O Voltar à programação manda
@@ -157,7 +159,6 @@
   <ul class="tt-ret-nl">{% for x in rn %}<li><small class="tt-ret-lin">linha {{ x.linha }}</small> <code>{{ x.bruta[:160] }}</code> <span class="tt-ret-prob">{{ x.problema }}</span></li>{% endfor %}</ul>
   {% endif %}
 </details>
-<script src="{{ url_for('static', filename='pcm-retiradas.js') }}"></script>
 {% endif %}
 
 {% if horario %}
@@ -203,4 +204,8 @@
 </nav>
 {% endif %}
 {% endif %}
+</div>
+<script src="{{ url_for('static', filename='pcm-quadro-filtros.js') }}"></script>
+<script src="{{ url_for('static', filename='pcm-retiradas.js') }}"></script>
+<script src="{{ url_for('static', filename='pcm-tarefas-vivo.js') }}"></script>
 {% endblock %}

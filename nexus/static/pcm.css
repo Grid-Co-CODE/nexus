@@ -2152,3 +2152,5 @@ a.tt-kpi-n:focus-visible{outline:2px solid var(--foco);outline-offset:2px;border
 .tt-ret-nl code{font-size:11.5px;color:var(--tinta)}
 .tt-ret-prob{color:var(--alerta)}
 @media (max-width:639px){.tt-ret-rolagem{margin:0 8px 10px}.tt-ret-tar{max-width:160px}}
+/* Filtrando sem recarregar (18/12/2026): enquanto a lista nova vem, a de agora esmaece */
+#tt-corpo[aria-busy="true"] .tt-rolagem,#tt-topo[aria-busy="true"] .tt-kpis{opacity:.5;transition:opacity .15s}

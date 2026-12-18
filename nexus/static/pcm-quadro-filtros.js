@@ -15,10 +15,28 @@
 //  - `padrao` (opcional, 03/12/2026): o que vale na cascata num campo sem marca. A Lista das ETMs esconde o Descartado
 //    sem o filtro de Estado: o Estado sem marca vale "todos menos o Descartado", e a opção Descartado conta só os
 //    dela até ser marcada (sem isso o Cliente contava o descartado que a Lista não mostra). O Quadro do PCM não manda.
+//  - Sem recarregar (18/12/2026, Tarefas e OS, Levi: "quando eu clico no KPI ou no filtro, ele atualiza a página. Eu quero
+//    que ele só filtre"): com `data-q-vivo` no formulário, o Aplicar e o Enter não mandam o formulário; avisam a página
+//    (evento "qf:enviar" com o endereço), que troca o miolo no lugar e chama `window.qfIniciar()` de novo. Os ouvintes do
+//    document da vez anterior saem pelo AbortController. Sem o atributo (Quadro, ETMs), manda o formulário, como sempre.
 (function () {
   "use strict";
+  var anterior = null;
+  function iniciar() {
+  if (anterior) anterior.abort();
+  var ac = typeof AbortController === "function" ? new AbortController() : null;
+  anterior = ac;
+  var ouve = function (captura) { return ac ? {capture: !!captura, signal: ac.signal} : !!captura; };
   var form = document.querySelector("[data-q-barra]"), painel = document.getElementById("qf_painel");
   if (!form || !painel) return;
+  function enviar() {
+    if (!form.hasAttribute("data-q-vivo") || typeof URLSearchParams !== "function" || typeof FormData !== "function") {
+      form.submit(); return;
+    }
+    var q = new URLSearchParams(new FormData(form)), limpo = new URLSearchParams();
+    q.forEach(function (v, k) { if (v !== "") limpo.append(k, v); });
+    form.dispatchEvent(new CustomEvent("qf:enviar", {bubbles: true, detail: {url: form.getAttribute("action") + "?" + limpo.toString()}}));
+  }
   var dadosEl = document.getElementById("qf_dados");
   var D = {};
   try { D = JSON.parse((dadosEl && dadosEl.textContent) || "{}"); } catch (e) { D = {}; }
@@ -174,7 +192,7 @@
   // o clique fora de uma lista aberta a fecha (dentro do painel também: a lista do lado)
   document.addEventListener("click", function (e) {
     todos(form, "details.qf-multi[open]").forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
-  });
+  }, ouve(false));
 
   // ── o painel ──
   function celular() { return !!(window.matchMedia && window.matchMedia("(max-width: 639px)").matches); }
@@ -207,27 +225,30 @@
   // o clique fora descarta ANTES de qualquer outro clique da página agir (captura): o × de uma etiqueta, uma semana, um cartão
   document.addEventListener("click", function (e) {
     if (aberto && !painel.contains(e.target) && !botao.contains(e.target)) fecha(true);
-  }, true);
+  }, ouve(true));
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape" || !aberto) return;
     var l = painel.querySelector("details[open]");                  // o Esc fecha só a lista; com ela fechada, o painel
     if (l) { l.open = false; var s = l.querySelector("summary"); if (s) s.focus(); return; }
     fecha(true); botao.focus();
-  });
+  }, ouve(false));
   document.getElementById("qf_limpar").addEventListener("click", function () {   // zera o painel e espera o Aplicar
     poe({}); tudo();
   });
   bAplicar.addEventListener("click", function () {
     fecha(false);
-    form.submit();
+    enviar();
   });
   // o Enter na busca manda o que está aplicado: o que o painel tinha escolhido sem Aplicar volta antes
   if (busca) busca.addEventListener("keydown", function (e) {
     if (e.key !== "Enter") return;
     e.preventDefault();
     fecha(true);
-    form.submit();
+    enviar();
   });
 
   tudo();
+  }
+  window.qfIniciar = iniciar;
+  iniciar();
 })();

@@ -242,3 +242,16 @@ def test_kpis_da_semana(app, logado, fonte):
     k = k.split('class="tt-kpis"', 1)[1].split("</section>", 1)[0]
     assert 'href="?semana=2026-W40&amp;equipe=SP+Leste+02&amp;rol=4"' in k
     assert html.index('class="tt-kpis"') < html.index('class="pcm-semanas"')           # em cima dos botões de semana
+
+
+def test_filtra_sem_recarregar(logado, fonte):
+    """Levi, 18/12/2026: "quando eu clico no KPI ou no filtro, ele atualiza a página. Eu quero que ele só filtre". A página
+    marca o topo e o miolo que o pcm-tarefas-vivo.js troca, o formulário avisa em vez de mandar (data-q-vivo), e os
+    scripts ficam fora do miolo (carregados uma vez)."""
+    html = logado.get("/t/pcm/tarefas?semana=2026-W40").get_data(as_text=True)
+    assert 'id="tt-topo"' in html and 'id="tt-corpo"' in html and "data-q-vivo" in html
+    corpo = html.split('id="tt-corpo"', 1)[1]
+    assert html.count("pcm-tarefas-vivo.js") == 1 and html.count("pcm-quadro-filtros.js") == 1
+    miolo = corpo.split("pcm-quadro-filtros.js", 1)[0]
+    assert 'class="tt-kpis"' not in miolo and 'id="qf_dados"' in miolo and "<tbody>" in miolo
+    assert html.index('class="tt-kpis"') < html.index('id="tt-corpo"')       # os KPIs estão no topo trocado
