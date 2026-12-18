@@ -1023,7 +1023,9 @@ body { font-family: var(--font-sans); }
   font:600 calc(10.5px*var(--k,1))/1.6 var(--font-sans);letter-spacing:.02em}
 .tl-res-tag{background:var(--alerta-suave);color:var(--alerta)}
 .tl-res-atraso{background:var(--critico-suave);color:var(--critico)}
-.tl-res-standby{color:var(--alerta);font-weight:700}
+.tl-res-standby{color:var(--laranja);font-weight:700}
+.tl-res-standby-obs{flex:1 1 100%;background:var(--laranja-a16);color:var(--laranja);font:600 calc(11px*var(--k,1))/1.4 var(--font-sans);
+  padding:2px calc(7px*var(--k,1));border-radius:var(--raio-tag);white-space:normal}
 /* a situação com duas etiquetas (atrasado e o aviso de conflito) desce de linha em vez de cortar */
 .tl-resumo .tl-resumo-tabela td.tl-res-sit{white-space:normal}
 .tl-res-sit-in{display:flex;flex-wrap:wrap;align-items:center;gap:calc(3px*var(--k,1)) calc(7px*var(--k,1))}
@@ -10676,7 +10678,7 @@ function renderLinhaDoTempo(contexto){
       var rotuloDatas = (i.partes && i.partes.length ? i.partes : [[i.planIni, i.planFim]]).map(function(t){ return fmtDate(t[0]).slice(0, 5) + '–' + fmtDate(t[1]).slice(0, 5); }).join(' · ');
       var rotuloReal = i.realIni ? ('real ' + fmtDate(i.realIni).slice(0, 5) + '–' + (i.realFim ? fmtDate(i.realFim).slice(0, 5) : '…')) : '';
       var tip = i.usinaNome + ' — ' + i.servico + ' · ' + i.fonteLabel + ' · ' + situacaoPlanoRealTexto(i) + ' · planejado ' + rotuloDatas + (rotuloReal ? ' · ' + rotuloReal : '') + (i.emergencial ? ' · emergencial' : '') + (i.conflito ? ' · ' + i.conflito : '') + ' · clique para lançar o início/fim real';
-      if (i.status === 'standby' && i.obs) borda = '2px dashed var(--warn)';
+      if (i.status === 'standby' && i.obs) borda = '2px dashed var(--laranja)';
       var top = 3 + i.faixa * LANE;
       trechos.forEach(function(t, n){
         var a = Math.max(0, analiseDiasEntre(ini, t[0])), b = Math.min(dias, analiseDiasEntre(ini, t[1]) + 1);
@@ -10739,7 +10741,7 @@ function resumoLinhaDoTempoHtml(itens, contexto, todoHistorico){
           '<td class="tl-res-data">' + plano + '</td>' +
           '<td class="tl-res-data">' + real + '</td>' +
           '<td><span class="tl-res-forn"><span title="' + esc(quem) + '">' + esc(quem) + '</span>' + (i.emergencial ? '<span class="tl-res-tag" title="Antecipação fora do contrato">emergencial</span>' : '') + '</span></td>' +
-          '<td class="tl-res-sit"><span class="tl-res-sit-in"><span' + (i.status === 'standby' ? ' class="tl-res-standby"' : '') + ' title="' + esc(sitTitulo) + '">' + esc(i.status === 'proposto' ? 'A confirmar' : (TL_STATUS_LABEL[i.status] || i.status || '')) + '</span>' + (i.atrasado && i.status !== 'standby' ? '<span class="tl-res-atraso">Atrasado</span>' : '') + (i.conflito ? '<span class="tl-res-atraso" title="' + esc(i.conflito) + '">Atenção</span>' : '') + '</span></td></tr>';
+          '<td class="tl-res-sit"><span class="tl-res-sit-in"><span' + (i.status === 'standby' ? ' class="tl-res-standby"' : '') + ' title="' + esc(sitTitulo) + '">' + esc(i.status === 'proposto' ? 'A confirmar' : (TL_STATUS_LABEL[i.status] || i.status || '')) + '</span>' + (i.atrasado && i.status !== 'standby' ? '<span class="tl-res-atraso">Atrasado</span>' : '') + (i.conflito ? '<span class="tl-res-atraso" title="' + esc(i.conflito) + '">Atenção</span>' : '') + (i.status === 'standby' && i.obs ? '<span class="tl-res-standby-obs">' + esc(i.obs) + '</span>' : '') + '</span></td></tr>';
       }).join('') + '</tbody></table>';
   }
   var cabemDuas = lista.length > 8 && window.innerWidth >= (ui.familia ? 1500 : 1120);
