@@ -2054,7 +2054,7 @@ situação", "pode deixar os filtros suspensos".
 aviso só aparece na tela quando a leitura falha ou está velha); a contagem fica na linha da busca e dos Filtros; a data em
 cima e a hora embaixo, 20% menores; a usina só com o nome (`usina_nome`: sem o cliente e sem o estado, o inteiro no mouse);
 tudo centrado menos a Tarefa; a Situação saiu como coluna e virou a cor à esquerda da data, na coluna que fica presa ao
-rolar (o nome e os dias de atraso no passar do mouse; as seis cores no "!"). O filtro de Situação continua. A coluna **Rolagem** (Levi: "é quantas vezes aquela tarefa entrou na programação de novo") é o `Nº vezes programada` do cartão do Quadro ("3ª sem", vermelho a partir da 3ª, as semanas no mouse).
+rolar (o nome e os dias de atraso no passar do mouse; as seis cores no "!"). O filtro de Situação continua. A coluna **Rolagem** (Levi: "é quantas vezes aquela tarefa entrou na programação de novo") é o `Nº vezes programada` do cartão do Quadro ("3ª sem", vermelho a partir da 3ª, as semanas no mouse), com fundo mais claro e o filtro **Rolagem** no painel (1ª, 2ª... semana, em ordem de número). Acima dos botões de semana, os **KPIs** no molde da faixa de Garantias (`tarefas_tela.kpis`): Finalizadas (com a %), Atrasadas, Alarmantes, Críticas e Rolando 3+ semanas; contam com os filtros de agora menos Situação e Rolagem, e o número leva à lista filtrada.
 
 ### As retiradas na criação e o Voltar à programação (`retiradas.py`, 17/12/2026)
 

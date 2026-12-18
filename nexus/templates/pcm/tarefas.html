@@ -21,9 +21,21 @@
     {% if sem %}<p class="pcm-sub">{{ sem.label }}</p>{% endif %}
   </div>
   {% if sem %}
+  <div class="tt-topo-dir">
+  {# Os KPIs da semana (18/12/2026, Levi: "em cima desses botões de semana, uns KPIs mostrando quais são severos,
+     críticos"): o molde da faixa de Garantias; contam com os filtros de agora, menos Situação e Rolagem, e o número
+     leva à lista filtrada (`tarefas_tela.kpis`). #}
+  <section class="tt-kpis" aria-label="Números da semana">
+    {% for k in kpis %}
+    <div class="tt-kpi"><span class="tt-kpi-rot">{{ k.rot }}</span>
+      <span class="tt-kpi-linha">{% if k.href and k.n %}<a class="tt-kpi-n{% if k.cor %} tt-kpi-n--{{ k.cor }}{% endif %}" href="{{ k.href }}" title="Ver as {{ k.n }} na lista">{{ k.n }}</a>{% else %}<span class="tt-kpi-n">{{ k.n }}</span>{% endif %}
+      <small class="tt-kpi-nota">{{ k.nota }}</small></span></div>
+    {% endfor %}
+  </section>
   <nav class="pcm-semanas" aria-label="Semanas">
     {% for s in semanas %}<a href="?semana={{ s.week }}"{% if s.week == sem.week %} aria-current="page"{% endif %}>Semana {{ s.num }}{% if s.ativa %} · valendo{% endif %}</a>{% endfor %}
   </nav>
+  </div>
   {% endif %}
 </div>
 
@@ -172,7 +184,7 @@
         <td class="gc-dado">{{ r.os_id }}</td>
         <td class="tt-tarefa">{{ r.tarefa }}{% for e in r._etq %} <span class="tt-etq" title="Etiqueta do Fracttal">{{ e }}</span>{% endfor %}</td>
         <td class="tt-curta">{{ r.tipo }}</td>
-        {% set rol = (r.vezes or 1)|int %}<td class="tt-rol{% if rol >= 3 %} q-mal{% endif %}"{% if r.rolagem %} title="{{ r.rolagem }}"{% endif %}>{{ rol }}ª sem</td>
+        <td class="tt-rol{% if r._rol >= 3 %} q-mal{% endif %}"{% if r.rolagem %} title="{{ r.rolagem }}"{% endif %}>{{ r._rol }}ª sem</td>
         <td class="tt-curta gc-num">{{ r._duracao }}</td>
         <td class="tt-curta">{{ r.responsavel }}</td>
       </tr>

@@ -404,10 +404,12 @@ def tarefas():
              "salvo": "Gravado nas observações desta semana no Nexus: vale na próxima geração."}.get(a.get("feito") or "")
     datas = {d: dm for d, dm in ((r["_d"], r["_dm"]) for r in todas_semana) if d}
     rotulos = {"dia": {d: f"{S.NOMES_DIA[d]} · {datas[d]}" if d in datas else S.NOMES_DIA[d] for d in S.DIAS}}
+    rotulos["rol"] = {v: TT.rotulo("rol", v) for v in {str(r["_rol"]) for r in todas_semana}}
+    kpis = TT.kpis(base, filtros, sem["week"], horario)
     return render_template("pcm/tarefas.html", sem=sem, semanas=S.semanas(leitura.dados), linhas=linhas,
                            total=len(todas), total_semana=len(sem.get("rows") or []), pagina=pagina, paginas=paginas,
                            filtros=filtros, horario=horario, campos_painel=TT.CAMPOS, painel=TT.painel(base, filtros),
-                           contas=TT.contas(base, filtros), rotulos=rotulos, etiquetas=etiquetas,
+                           contas=TT.contas(base, filtros), rotulos=rotulos, etiquetas=etiquetas, kpis=kpis,
                            url_limpar="/t/pcm/tarefas?" + urlencode([("semana", sem["week"])]),
                            url_pagina=lambda n: "?" + urlencode(sel_qs + [("pagina", n)]), retiradas=retiradas,
                            destino=dest, pode=pode_programar(), dias_rp=[(d, Q.NOMES_DIA[d]) for d in Q.DIAS_REPROGRAMAR],

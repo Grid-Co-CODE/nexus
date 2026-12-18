@@ -74,7 +74,7 @@ def test_filtra_por_varios_valores_responsavel_e_etiqueta():
 def test_painel_conta_a_cascata_e_a_etiqueta_e_lista():
     L = T.linhas(_sem(), date(2026, 10, 5))
     p = T.painel(L, {})
-    assert p["campos"] == ["equipe", "resp", "dia", "situacao", "tipo", "etiqueta"]
+    assert p["campos"] == ["equipe", "resp", "dia", "situacao", "rol", "tipo", "etiqueta"]
     assert p["valores"]["situacao"] == ["Finalizada", "Atrasada alarmante", "Crítica"]   # a ordem fixa, não a alfabética
     assert T.painel(T.linhas(_sem(), date(2026, 9, 28)), {})["valores"]["situacao"] == [
         "Não iniciada", "Em andamento", "Finalizada"]
@@ -206,3 +206,39 @@ def test_coluna_rolagem(app, logado, fonte):
     assert 'class="tt-rol q-mal"' in linha and "4ª sem" in linha and 'title="W37, W38, W39, W40"' in linha
     outra = next(l for l in corpo.split("<tr>") if "15020" in l)
     assert "1ª sem" in outra and "q-mal" not in outra
+
+
+# ── Rolagem no filtro e os KPIs (18/12/2026, Levi: "incluir esses status de rolagem aí nos filtros"; "em cima desses botões
+#    de semana poderia ter uns KPIs mostrando quais são severos, críticos") ───────────────────────────────────────────────
+def _com_rolagem(fonte):
+    dados = json.loads(fonte.read_text(encoding="utf-8"))
+    for r in dados["semanas"][0]["rows"]:
+        r["vezes"] = {"15021": 4, "15023": 2, "15033": 12}.get(r["os_id"], 1)
+    fonte.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+
+
+def test_filtro_de_rolagem(app, logado, fonte):
+    _com_rolagem(fonte)
+    html = logado.get("/t/pcm/tarefas?semana=2026-W40&rol=4&rol=12").get_data(as_text=True)
+    corpo = html.split("<tbody>", 1)[1].split("</tbody>", 1)[0]
+    assert "15021" in corpo and "15033" in corpo and "15023" not in corpo and "15020" not in corpo
+    painel = html.split('data-nome="rol"', 1)[1].split("</details>", 1)[0]
+    assert painel.index(">2ª semana<") < painel.index(">4ª semana<") < painel.index(">12ª semana<")   # ordem numérica
+    assert ">Rolagem</span>" in html
+
+
+def test_kpis_da_semana(app, logado, fonte):
+    _com_rolagem(fonte)                                         # hoje é 05/10: 1 crítica (15021), 4 alarmantes
+    html = logado.get("/t/pcm/tarefas?semana=2026-W40").get_data(as_text=True)
+    k = html.split('class="tt-kpis"', 1)[1].split("</section>", 1)[0]
+    for rot in ("Finalizadas", "Atrasadas", "Alarmantes", "Críticas", "Rolando 3+ semanas"):
+        assert rot in k
+    assert 'href="?semana=2026-W40&amp;situacao=Cr%C3%ADtica"' in k                    # o número leva ao filtro
+    assert 'href="?semana=2026-W40&amp;rol=4&amp;rol=12"' in k
+    num = lambda rot: k.split(rot, 1)[1].split('class="tt-kpi-n', 1)[1].split(">", 1)[1].split("<", 1)[0]
+    assert (num("Críticas"), num("Alarmantes"), num("Rolando 3+ semanas")) == ("1", "4", "2")
+    # com a equipe escolhida, os KPIs contam só a equipe e o link guarda o filtro dela
+    k = logado.get("/t/pcm/tarefas?semana=2026-W40&equipe=SP+Leste+02").get_data(as_text=True)
+    k = k.split('class="tt-kpis"', 1)[1].split("</section>", 1)[0]
+    assert 'href="?semana=2026-W40&amp;equipe=SP+Leste+02&amp;rol=4"' in k
+    assert html.index('class="tt-kpis"') < html.index('class="pcm-semanas"')           # em cima dos botões de semana

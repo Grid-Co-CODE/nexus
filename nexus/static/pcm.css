@@ -2086,7 +2086,29 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .tt-cor--critica{background:var(--critico)}
 .tt-dh{display:inline-flex;flex-direction:column;align-items:center;line-height:1.25;font-size:.8em}
 .tt-hora{color:var(--mudo)}
-.tt-tabela td.tt-rol{white-space:nowrap}
+.tt-tabela td.tt-rol{white-space:nowrap;background:var(--superficie-2);font-weight:700;color:var(--tinta)}
+.tt-tabela td.tt-rol.q-mal{color:var(--critico)}
+/* Os KPIs da semana acima dos botões de semana (18/12/2026): o molde da faixa de Garantias, baixa, rótulo pequeno em
+   caixa alta, número de 24 px e a nota ao lado; cor só no número que pede ação */
+.tt-topo-dir{display:flex;flex-direction:column;align-items:flex-end;gap:10px;min-width:0}
+.tt-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,auto));background:var(--superficie);border:1px solid var(--linha);
+  border-radius:var(--raio-md);padding:10px 4px}
+.tt-kpi{padding:0 16px;border-left:1px solid var(--linha);min-width:0}
+.tt-kpi:first-child{border-left:0}
+.tt-kpi-rot{display:block;font:600 10.5px/1 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--mudo);
+  margin-bottom:6px;white-space:nowrap}
+.tt-kpi-linha{display:flex;align-items:baseline;gap:8px}
+.tt-kpi-n{font:700 24px/1 var(--font-sans);color:var(--tinta);font-variant-numeric:tabular-nums;text-decoration:none}
+a.tt-kpi-n:hover{text-decoration:underline}
+a.tt-kpi-n:focus-visible{outline:2px solid var(--foco);outline-offset:2px;border-radius:4px}
+.tt-kpi-n--alerta{color:var(--alerta)}
+.tt-kpi-n--severo{color:var(--severo)}
+.tt-kpi-n--critico{color:var(--critico)}
+.tt-kpi-nota{font-size:11.5px;color:var(--mudo);white-space:nowrap}
+@media (max-width:1100px){.tt-topo-dir{align-items:stretch;width:100%}.tt-kpis{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}
+  .tt-kpi:nth-child(4){border-left:0}}
+@media (max-width:639px){.tt-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.tt-kpi:nth-child(odd){border-left:0}
+  .tt-kpi:nth-child(4){border-left:1px solid var(--linha)}.tt-kpi{padding:0 12px}}
 .tt-tabela td.tt-rol[title]{cursor:help}
 /* a contagem à esquerda, a busca e os Filtros à direita, numa linha só */
 .tt-barra .tt-conta{margin:0 auto 0 0;white-space:nowrap}

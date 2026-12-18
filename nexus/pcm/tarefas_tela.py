@@ -12,6 +12,7 @@ modelo A do Histórico de OS (o painel do Quadro, `static/pcm-quadro-filtros.js`
 """
 import re
 from collections import Counter
+from urllib.parse import urlencode
 from datetime import date, timedelta
 
 from nexus.pcm import quadro as Q
@@ -27,6 +28,7 @@ NOMES_DIA_LONGO = {"seg": "Segunda-feira", "ter": "Terça-feira", "qua": "Quarta
 # (campo, rótulo, o "todos" e o plural do "N selecionad..."), na ordem do painel
 CAMPOS = (("equipe", "Equipe", "Todas", "selecionadas"), ("resp", "Responsável", "Todos", "selecionados"),
           ("dia", "Dia", "Todos", "selecionados"), ("situacao", "Situação", "Todas", "selecionadas"),
+          ("rol", "Rolagem", "Todas", "selecionadas"),
           ("tipo", "Tipo", "Todos", "selecionados"), ("etiqueta", "Etiquetas", "Todas", "selecionadas"))
 FILTROS = tuple(c[0] for c in CAMPOS) + ("q",)
 
@@ -47,6 +49,14 @@ def usina_nome(u) -> str:
     if len(p) > 1 and re.fullmatch(r"[A-Z]{2}", p[-1]):
         p = p[:-1]
     return " - ".join(p)
+
+
+def _rolagem(r) -> int:
+    """Em quantas semanas a tarefa já entrou na programação (o `Nº vezes programada` do robô, o "3ª sem" do Quadro)."""
+    try:
+        return max(1, int(float(r.get("vezes") or 1)))
+    except (ValueError, TypeError):
+        return 1
 
 
 def segunda_da_semana(week: str) -> date | None:
@@ -83,7 +93,7 @@ def linhas(sem: dict, hoje: date) -> list[dict]:
         out.append(dict(r, _d=d, _data=data, _dm=data.strftime("%d/%m") if data else "",
                         _dia_semana=NOMES_DIA_LONGO.get(d, str(r.get("dia") or "")), _atraso=atraso, _sit=sit,
                         _sit_cls=CLASSE.get(sit, "outra"), _etq=etiquetas(r),
-                        _usina=usina_nome(r.get("usina"))))
+                        _usina=usina_nome(r.get("usina")), _rol=_rolagem(r)))
     return out
 
 
@@ -91,6 +101,7 @@ _VALOR = {"equipe": lambda r: str(r.get("cluster") or "").strip(),
           "resp": lambda r: str(r.get("responsavel") or "").strip(),
           "dia": lambda r: r["_d"],
           "situacao": lambda r: r["_sit"],
+          "rol": lambda r: str(r["_rol"]),
           "tipo": lambda r: str(r.get("tipo") or "").strip(),
           "etiqueta": lambda r: r["_etq"]}
 
@@ -137,6 +148,8 @@ def _ordem(campo, tem: set) -> list[str]:
         return [d for d in S.DIAS if d in tem]
     if campo == "situacao":
         return [s for s in SITUACOES if s in tem] + sorted(tem - set(SITUACOES), key=S._norm)
+    if campo == "rol":
+        return sorted(tem, key=lambda v: int(v) if v.isdigit() else 0)
     return sorted(tem, key=S._norm)
 
 
@@ -168,4 +181,38 @@ def painel(linhas_: list[dict], f: dict) -> dict:
 
 def rotulo(campo: str, valor: str) -> str:
     """O texto de um valor no painel e na etiqueta do filtro aplicado: o dia por extenso, o resto como vem."""
+    if campo == "rol":
+        return f"{valor}ª semana"
     return S.NOMES_DIA.get(valor, valor) if campo == "dia" else valor
+
+
+ROLAGEM_ALTA = 3      # a partir da 3ª semana na programação, em vermelho, como no cartão do Quadro (`q-mal`)
+
+
+def kpis(base: list[dict], f: dict, semana: str, horario: str | None = None) -> list[dict]:
+    """A faixa de números acima das semanas (18/12/2026, Levi: "uns KPIs mostrando quais são severos, críticos"): conta
+    as tarefas com os filtros de agora, menos a Situação e a Rolagem (o próprio KPI é o filtro); o número leva à lista
+    filtrada por ele, guardando os outros filtros. Cor só no número que pede ação e não é zero."""
+    sem_os_dois = {k: v for k, v in f.items() if k not in ("situacao", "rol")}
+    linhas_ = filtrar(base, sem_os_dois)
+    conta = Counter(r["_sit"] for r in linhas_)
+    altas = sorted({r["_rol"] for r in linhas_ if r["_rol"] >= ROLAGEM_ALTA})
+    rolando = sum(1 for r in linhas_ if r["_rol"] >= ROLAGEM_ALTA)
+    fixos = [("semana", semana)] + ([("horario", horario)] if horario else []) + [(k, v) for k in FILTROS if k not in ("situacao", "rol")
+                                    for v in (Q.varios(f.get(k)) if k != "q" else [f.get(k)]) if v]
+    def href(extra):
+        return "?" + urlencode(fixos + extra)
+    total = len(linhas_)
+    fin = conta.get("Finalizada", 0)
+    return [
+        {"rot": "Finalizadas", "n": fin, "nota": f"{round(100 * fin / total) if total else 0}% de {total}", "cor": "",
+         "href": href([("situacao", "Finalizada")])},
+        {"rot": "Atrasadas", "n": conta.get("Atrasada", 0), "nota": "1 a 3 dias", "cor": "alerta",
+         "href": href([("situacao", "Atrasada")])},
+        {"rot": "Alarmantes", "n": conta.get("Atrasada alarmante", 0), "nota": "4 a 6 dias", "cor": "severo",
+         "href": href([("situacao", "Atrasada alarmante")])},
+        {"rot": "Críticas", "n": conta.get("Crítica", 0), "nota": "7 dias ou mais", "cor": "critico",
+         "href": href([("situacao", "Crítica")])},
+        {"rot": "Rolando 3+ semanas", "n": rolando, "nota": "3ª semana ou mais", "cor": "critico",
+         "href": href([("rol", str(v)) for v in altas]) if altas else ""},
+    ]
