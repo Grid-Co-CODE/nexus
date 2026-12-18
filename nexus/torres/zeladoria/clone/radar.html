@@ -10394,7 +10394,8 @@ function modalOSContrato(){
       '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.04em;font-weight:700;color:var(--ink-muted);margin:10px 0 6px;border-top:1px solid var(--border);padding-top:10px;">Cronograma (datas previstas)</div>' +
       '<div class="field-row">' + field('osc-prev-inicio', 'Início previsto', 'date') + field('osc-prev-fim', 'Término previsto', 'date') + '</div>' +
       '<label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin:-2px 0 8px;"><input type="checkbox" id="osc-confirmado" style="width:auto;"> Confirmado com o fornecedor (marca a etapa "Agendamento" com essas datas)</label>' +
-      field('osc-obs', 'Observação', 'text') +
+      '<label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin:-2px 0 8px;"><input type="checkbox" id="osc-standby" style="width:auto;"> Standby (parado — ex.: fornecedor sem pagamento avisou que ia parar)</label>' +
+      field('osc-obs', 'Observação (em Standby, obrigatória — o motivo de ter parado)', 'text') +
       '<div class="modal-actions"><button class="btn btn-ghost" data-close="overlay-os-contrato">Cancelar</button><button class="btn btn-primary" id="btn-salvar-os-contrato">' + (o ? 'Salvar' : 'Criar') + '</button></div>' +
     '</div></div></div>';
 }
@@ -10420,6 +10421,7 @@ function openEditarOSContrato(id){
   document.getElementById('osc-data-acionamento').value = o.dataAcionamento || '';
   document.getElementById('osc-numero').value = o.numeroOs || '';
   document.getElementById('osc-obs').value = o.observacao || '';
+  document.getElementById('osc-standby').checked = !!(o.etapas && o.etapas.standby);
   var ag = o.etapas && o.etapas.agendamento && o.etapas.agendamento.feito ? o.etapas.agendamento : null;
   document.getElementById('osc-prev-inicio').value = etapaPrevisto(o, 'execucaoInicio') || (ag && ag.dataInicio) || '';
   document.getElementById('osc-prev-fim').value = etapaPrevisto(o, 'execucaoFim') || (ag && ag.dataFim) || '';
@@ -10441,13 +10443,16 @@ function onSalvarOSContrato(){
   var pi = document.getElementById('osc-prev-inicio').value || null, pf = document.getElementById('osc-prev-fim').value || null, conf = document.getElementById('osc-confirmado').checked;
   if (pi && pf && pf < pi) { showToast('O término previsto não pode ser antes do início.'); return; }
   if (conf && !pi && !pf) { showToast('Informe as datas previstas pra marcar como confirmado.'); return; }
+  var standby = document.getElementById('osc-standby').checked, obsVal = document.getElementById('osc-obs').value.trim();
+  if (standby && !obsVal) { showToast('Em Standby, informe o motivo na Observação.'); return; }
   var etapas = Object.assign({}, o ? o.etapas : {});
   if (!(o && o.dataExecucaoInicio)) etapas.execucaoInicio = { previsto: pi };
   if (!(o && o.dataExecucaoFim)) etapas.execucaoFim = { previsto: pf };
   if (conf) etapas.agendamento = { feito: true, dataInicio: pi || pf, dataFim: pf || pi };
   else if (etapas.agendamento && etapas.agendamento.feito) etapas.agendamento = { feito: false, previsto: null };
+  if (standby) etapas.standby = true; else delete etapas.standby;
   var dados = { contratoId: c.id, usinaId: usinaId, usinaNome: usinaNome, servico: document.getElementById('osc-servico').value, origem: origem, dataAcionamento: dataAc, etapas: etapas,
-    numeroOs: document.getElementById('osc-numero').value.trim() || null, observacao: document.getElementById('osc-obs').value.trim() || null, atualizadoEm: new Date().toISOString(), atualizadoPor: whoami() };
+    numeroOs: document.getElementById('osc-numero').value.trim() || null, observacao: obsVal || null, atualizadoEm: new Date().toISOString(), atualizadoPor: whoami() };
   if (!state.contratoOS) state.contratoOS = [];
   if (o) { Object.assign(o, dados); showToast('OS atualizada.'); }
   else {
@@ -10510,8 +10515,12 @@ function itensLinhaDoTempo(){
   var out = [];
   contratoOSAtivas().forEach(function(o){
     var c = contratoDaOS(o), pl = planoDoObjetoServico(o);
-    out.push(montarPlanoReal({ chave: 'os:' + o.id, fonte: 'contrato', fonteChave: 'ctr:' + o.contratoId, fonteLabel: c ? contratoFornecedorNome(c) : 'Contrato', usinaId: o.usinaId, usinaNome: usinaNomeDaOS(o),
-      servico: o.servico, osId: o.id, origem: o.origem, obs: o.observacao, confirmado: pl.conf }, pl.ini, pl.fim, o.dataExecucaoInicio, o.dataExecucaoFim, false));
+    var item = montarPlanoReal({ chave: 'os:' + o.id, fonte: 'contrato', fonteChave: 'ctr:' + o.contratoId, fonteLabel: c ? contratoFornecedorNome(c) : 'Contrato', usinaId: o.usinaId, usinaNome: usinaNomeDaOS(o),
+      servico: o.servico, osId: o.id, origem: o.origem, obs: o.observacao, confirmado: pl.conf }, pl.ini, pl.fim, o.dataExecucaoInicio, o.dataExecucaoFim, false);
+    /* Standby (serviço parado) é um status à parte, não calculado por data — guardado dentro de
+       `etapas` (sem precisar de coluna nova) e sobreposto depois, igual no "+ Planejado". */
+    if (o.etapas && o.etapas.standby) item.status = 'standby';
+    out.push(item);
   });
   grupos().forEach(function(g){
     var a = andamentoDoGrupo(g); if (!a.cotacao) return;
