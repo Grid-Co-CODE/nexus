@@ -2058,6 +2058,8 @@ rolar (o nome e os dias de atraso no passar do mouse; as seis cores no "!"). O f
 
 ### As retiradas na criação e o Voltar à programação (`retiradas.py`, 17/12/2026)
 
+O mesmo bloco aparece no **Quadro da semana**, abaixo do quadro (18/12/2026, Levi: "essas mesmas OS aí, para o cara poder analisar"): `templates/pcm/_retiradas.html`, com `de_tela='tarefas'` só em Tarefas e OS (o Gravar volta para lá); no Quadro o Voltar grava pela mesma fila e volta ao Quadro. Na Minha equipe (`recorte`) não aparece.
+
 O PCM tira OS ao gerar a semana (`OS; não` a inteira, `sem:` só umas tarefas; a W51 saiu com 60 e 5), o supervisor pede
 uma de volta e não havia como: o pin `OS; dia` no `Observacoes_Semana_Atual.txt` só mexe em linha que a planilha tem, e a
 fila do Quadro recusava OS fora da semana. O bloco "Retiradas na criação da semana" (no alto de Tarefas e OS, fechado)

@@ -1661,8 +1661,11 @@ def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], di
             etiquetas.append({"campo": campo, "rot": rot, "texto": vs[0] if len(vs) == 1 else f"{len(vs)} {plural}",
                               "todos": ", ".join(vs),
                               "href": "/t/pcm/quadro?" + urlencode({k: v for k, v in sel_qs.items() if k != campo})})
+    # as OS retiradas na criação da semana também no Quadro (18/12/2026, Levi: "essas mesmas OS aí, para o cara poder
+    # analisar"); na Minha equipe (`recorte`) não: ela mostra só as usinas do responsável, e a lista é da semana toda
+    retiradas = _retiradas(cfg, sem, esperar=False) if recorte is None else {"itens": [], "nao_lidas": []}
     return dict(ctx, sem=sem, q=q, filtros=filtros, filtro_gestor=filtro_gestor, destino=dest, pode=pode,
-                campos_painel=Q.CAMPOS_PAINEL, etiquetas=etiquetas,
+                campos_painel=Q.CAMPOS_PAINEL, etiquetas=etiquetas, retiradas=retiradas,
                 rodada=base["rodada"], chips=_chips_quadro(base, extra), origem_txt=origem_txt, dados=dados,
                 tem_filtro=any(filtros.values()),
                 url_limpar="/t/pcm/quadro?" + urlencode({k: v for k, v in sel_qs.items() if k in ("semana", "rodada")}),

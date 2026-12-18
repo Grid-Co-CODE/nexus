@@ -115,3 +115,23 @@ def test_voltar_o_que_nao_foi_retirado_nao_grava(app, logado, tmp_path, monkeypa
     html = r.get_data(as_text=True)                                     # a confirmação mostra o porquê e não deixa gravar
     assert not gh.commits and 'name="confirmo"' not in html and "Voltar a Tarefas e OS" in html
     assert "não está entre as retiradas" in html
+
+
+def test_o_quadro_mostra_as_mesmas_retiradas(app, logado, tmp_path, monkeypatch):
+    """Levi, 18/12/2026: "essas OS que foram tiradas na criação da semana, elas também tem no quadro da semana? ... para
+    o cara poder analisar". O mesmo bloco de Tarefas e OS, abaixo do quadro; o Voltar dele grava pela fila e volta ao
+    Quadro (sem o `de=tarefas`)."""
+    _semana_em_curso(app, tmp_path, monkeypatch)
+    html = logado.get("/t/pcm/quadro?semana=2026-W41").get_data(as_text=True)
+    bloco = html.split('id="retiradas"', 1)[1].split("</details>", 1)[0]
+    assert "Retiradas na criação da semana" in bloco and "15448" in bloco and "A OS inteira" in bloco
+    assert "O robô não leu" in bloco and 'data-volta data-os="15448"' in bloco
+    assert 'name="de"' not in bloco and "pcm-retiradas.js" in html
+    gh = _com_github(app.config, GitHubFalso({"Observacoes_Semana_Atual.txt": b""}))
+    itens = json.dumps([{"os": "15448", "dia": "ter", "turno": "tarde", "volta": 1}])
+    r = logado.post("/t/pcm/quadro/reprogramar", data={"semana": "2026-W41", "itens": itens})
+    sha = r.get_data(as_text=True).split('name="sha_visto" value="', 1)[1].split('"', 1)[0]
+    r = logado.post("/t/pcm/quadro/reprogramar", data={"semana": "2026-W41", "itens": itens, "confirmo": "1",
+                                                       "sha_visto": sha})
+    assert r.status_code == 303 and "/t/pcm/quadro?" in r.headers["Location"]
+    assert "15448; ter; ; tarde" in gh.arquivos["Observacoes_Semana_Atual.txt"].decode("utf-8")

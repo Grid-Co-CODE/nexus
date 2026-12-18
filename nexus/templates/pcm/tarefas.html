@@ -101,65 +101,7 @@
 </form>
 <script type="application/json" id="qf_dados">{{ painel|tojson }}</script>
 
-{# As OS retiradas na criação da semana (17/12/2026; o PCM, pelo Levi: "ele marca que não vai ter a OS X mas o supervisor
-   quer incluir na programação, porém o PCM não consegue voltar"): `retiradas.da_semana`. O Voltar à programação manda
-   a fila ao POST do Quadro (`/t/pcm/quadro/reprogramar`, com `de=tarefas`), a mesma confirmação e o mesmo registro;
-   o static/pcm-retiradas.js monta o item da fila com o dia e o turno escolhidos. #}
-{% set ri = retiradas.itens %}{% set rn = retiradas.nao_lidas %}
-{% if ri or rn %}
-<details class="tt-ret" id="retiradas"{% if ret_aberto %} open{% endif %}>
-  <summary><i class="ph ph-arrow-u-up-left" aria-hidden="true"></i> Retiradas na criação da semana
-    <b class="gc-num">{{ ri|selectattr('pode_voltar')|list|length }}</b> <span class="tt-ret-un">podem voltar</span>
-    {% if ri|rejectattr('pode_voltar')|list %}<span class="tt-ret-un">· {{ ri|rejectattr('pode_voltar')|list|length }} já voltaram ou acabaram</span>{% endif %}
-    {% if rn %}<span class="tt-ret-un tt-ret-un--alerta">· {{ rn|length }} {{ 'linha' if rn|length == 1 else 'linhas' }} que o robô não leu</span>{% endif %}
-    <i class="ph ph-caret-down tt-ret-seta" aria-hidden="true"></i></summary>
-  {% if ret_aviso %}<div class="pcm-aviso pcm-aviso--ok"><i class="ph ph-check-circle"></i><div>{{ ret_aviso }}</div></div>{% endif %}
-  {% if ret_erro %}<div class="pcm-aviso pcm-aviso--alerta"><i class="ph ph-warning"></i><div>{{ ret_erro }}</div></div>{% endif %}
-  {% if ri %}
-  <div class="pcm-rolagem tt-ret-rolagem">
-    <table class="pcm-tabela tt-ret-tabela">
-      <thead><tr><th>OS</th><th>Usina</th><th>O que saiu</th><th>Por quê</th><th>No Fracttal</th><th>Voltar à programação</th></tr></thead>
-      <tbody>
-      {% for it in ri %}
-        <tr{% if not it.pode_voltar %} class="tt-ret-fora"{% endif %}>
-          <td class="gc-dado">{{ it.os }}</td>
-          <td class="tt-usina">{{ it.usina or '—' }}{% if it.tipo %}<small class="tt-ret-tipo">{{ it.tipo }}</small>{% endif %}</td>
-          <td class="tt-ret-oque">{% if it.como == 'inteira' %}A OS inteira{% else %}
-            {% for n in it.nomes[:2] %}<span class="tt-ret-tar" title="{{ n }}">{{ n }}</span>{% endfor %}
-            {% if it.nomes|length > 2 %}<span class="tt-ret-mais" title="{{ it.nomes[2:]|join('\n') }}">+{{ it.nomes|length - 2 }}</span>{% endif %}{% endif %}</td>
-          <td class="tt-curta"><span title="{{ it.bruta[:400] }}">{{ it.porque }}</span><small class="tt-ret-tipo">linha {{ it.linha }}</small></td>
-          <td class="tt-curta">{% if it.na_semana %}<span class="pcm-sit pcm-sit--feita">Já voltou à semana</span>
-            {% elif it.total and not it.abertas %}<span class="pcm-sit">Finalizada</span>
-            {% elif it.total %}<b class="gc-num">{{ it.abertas }}</b> de {{ it.total }} {{ 'aberta' if it.abertas == 1 else 'abertas' }}
-            {% else %}<span class="pcm-mudo">sem leitura</span>{% endif %}</td>
-          <td class="tt-curta">
-          {% if not it.pode_voltar %}<span class="pcm-mudo">—</span>
-          {% elif pode and destino.id in ('atual', 'nexus') %}
-            <form class="tt-volta" method="post" action="{{ raiz }}/t/pcm/quadro/reprogramar" data-volta data-os="{{ it.os }}">
-              <input type="hidden" name="semana" value="{{ sem.week }}"><input type="hidden" name="de" value="tarefas">
-              <input type="hidden" name="itens" value="">
-              <select class="gc-campo" name="dia" aria-label="Dia da OS {{ it.os }}" required>
-                <option value="">Dia</option>{% for d, nome in dias_rp %}<option value="{{ d }}">{{ nome }}</option>{% endfor %}</select>
-              <select class="gc-campo" name="turno" aria-label="Turno da OS {{ it.os }}">
-                <option value="">Turno</option>{% for t in turnos %}<option value="{{ t }}">{{ t|capitalize }}</option>{% endfor %}</select>
-              <button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit"
-                      title="{% if destino.id == 'atual' %}Grava nos ajustes da semana em curso, depois da confirmação: o robô traz a OS como Reprogramada{% else %}Grava nas observações da semana: a linha substitui a que tirou a OS{% endif %}">Voltar</button>
-            </form>
-          {% elif not pode %}<span class="pcm-mudo" title="Gravar a reprogramação é do PCM">Peça ao PCM</span>
-          {% else %}<span class="pcm-mudo" title="{{ destino.texto }}">Só consulta</span>{% endif %}
-          </td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% endif %}
-  {% if rn %}
-  <h3 class="tt-ret-h">O robô não leu</h3>
-  <ul class="tt-ret-nl">{% for x in rn %}<li><small class="tt-ret-lin">linha {{ x.linha }}</small> <code>{{ x.bruta[:160] }}</code> <span class="tt-ret-prob">{{ x.problema }}</span></li>{% endfor %}</ul>
-  {% endif %}
-</details>
-{% endif %}
+{% with de_tela = 'tarefas' %}{% include "pcm/_retiradas.html" %}{% endwith %}
 
 {% if horario %}
 <div class="pcm-aviso pcm-aviso--alerta"><i class="ph ph-moon"></i><div><strong>Só as que começam fora da jornada (antes das 07:00

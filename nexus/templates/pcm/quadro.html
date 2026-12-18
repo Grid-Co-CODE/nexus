@@ -27,6 +27,7 @@
       {% if q %}
       {{ termo('A semana do PCM') }}<dd>Vai do sábado {{ q.janela[0].strftime('%d/%m') }} 00:00 à sexta
         {{ q.janela[1].strftime('%d/%m') }}: o plano fecha no fim da sexta anterior.</dd>
+      {{ termo('Retiradas na criação') }}<dd>As OS que as observações da semana tiraram ao gerar ("não" a OS inteira, "sem:" só umas tarefas), as mesmas de Tarefas e OS, abaixo do quadro. "Voltar à programação" entra na fila como a reprogramação: na semana em curso o robô traz do Fracttal as tarefas ainda abertas da OS, como Reprogramada; na semana que o Nexus gera, a linha substitui o "não".</dd>
       {{ termo('Criadas após o plano') }}<dd>As OS criadas nesse intervalo, depois que o plano fechou.{% if q.novas is none %}
         Esta semana ainda não tem a data de criação das OS (o rascunho sai da planilha gerada; a criação vem quando o robô do
         PCM publica).{% endif %}</dd>
@@ -155,6 +156,8 @@
 
 {% include "pcm/_quadro_kanban.html" %}
 
+{% include "pcm/_retiradas.html" %}
+
 {% if q.pend_total %}
 <details class="q-pend" id="pendentes"{% if abrir_pendentes %} open{% endif %}>
   <summary><i class="ph ph-caret-right q-seta"></i> Não couberam na semana <b class="gc-num">{{ q.pend_sel }}</b>
@@ -220,5 +223,6 @@
 <script type="application/json" id="q-dados">{{ dados|tojson }}</script>
 <script src="{{ url_for('static', filename='pcm-quadro.js') }}"></script>
 <script src="{{ url_for('static', filename='pcm-reprogramacoes.js') }}"></script>
+<script src="{{ url_for('static', filename='pcm-retiradas.js') }}"></script>
 {% endif %}
 {% endblock %}
