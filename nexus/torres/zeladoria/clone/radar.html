@@ -10668,28 +10668,29 @@ function renderLinhaDoTempo(contexto){
     linha.itens.forEach(function(i){
       var rgb = TL_COR[i.servico] || [120,120,120];
       if (i.problema && (i.conflito || '').indexOf('Problema:') < 0) i.conflito = (i.conflito ? i.conflito + ' · ' : '') + 'Problema: ' + i.problema;
+      var ehStandby = i.status === 'standby' && !!i.obs;
       var borda = i.conflito ? '2px solid var(--critical)' : (i.emergencial ? '2px dashed var(--warn)' : (i.status === 'proposto' ? '1.5px dashed rgba(' + rgb.join(',') + ',0.8)' : '1px solid rgba(' + rgb.join(',') + ',0.6)'));
-      var cor = i.status === 'feito' && !i.atrasado ? 'var(--zel-sobre-cor)' : 'var(--ink)';
+      var cor = (i.status === 'feito' && !i.atrasado) || ehStandby ? 'var(--zel-sobre-cor)' : 'var(--ink)';
       var sombra = cor === 'var(--zel-sobre-cor)' ? '' : 'text-shadow:0 0 3px var(--surface),0 0 2px var(--surface);';
       var curto = i.fonte === 'rota' ? 'Equipe' : (function(n){ var w = String(n || '').trim().split(/\s+/)[0] || ''; return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); })(i.fonteLabel);
-      var txt = (i.emergencial ? '' : '') + (i.servico === 'LIMPEZA DE MÓDULOS' ? 'L' : (i.servico === 'PODA QUÍMICA' ? 'P' : 'R')) + ' · ' + curto;
+      var txt = ehStandby ? 'STANDBY' : ((i.emergencial ? '' : '') + (i.servico === 'LIMPEZA DE MÓDULOS' ? 'L' : (i.servico === 'PODA QUÍMICA' ? 'P' : 'R')) + ' · ' + curto);
       var soPlano = i.partes && i.partes.length && !i.realIni;
       var trechos = soPlano ? i.partes : [[i.inicio, i.fim]];
       var rotuloDatas = (i.partes && i.partes.length ? i.partes : [[i.planIni, i.planFim]]).map(function(t){ return fmtDate(t[0]).slice(0, 5) + '–' + fmtDate(t[1]).slice(0, 5); }).join(' · ');
       var rotuloReal = i.realIni ? ('real ' + fmtDate(i.realIni).slice(0, 5) + '–' + (i.realFim ? fmtDate(i.realFim).slice(0, 5) : '…')) : '';
       var tip = i.usinaNome + ' — ' + i.servico + ' · ' + i.fonteLabel + ' · ' + situacaoPlanoRealTexto(i) + ' · planejado ' + rotuloDatas + (rotuloReal ? ' · ' + rotuloReal : '') + (i.emergencial ? ' · emergencial' : '') + (i.conflito ? ' · ' + i.conflito : '') + ' · clique para lançar o início/fim real';
-      if (i.status === 'standby' && i.obs) borda = '2px dashed var(--laranja)';
+      if (ehStandby) borda = '1px solid var(--laranja)';
       var top = 3 + i.faixa * LANE;
       trechos.forEach(function(t, n){
         var a = Math.max(0, analiseDiasEntre(ini, t[0])), b = Math.min(dias, analiseDiasEntre(ini, t[1]) + 1);
         if (b <= 0 || a >= dias) return;
         var segs = soPlano ? [{ de: t[0], ate: t[1], tipo: i.segmentos.length && i.segmentos[0].tipo === 'atraso' && t[1] < hoje() ? 'atraso' : 'plan' }] : i.segmentos;
-        var filhos = segs.map(function(sg){
+        var filhos = ehStandby ? '' : segs.map(function(sg){
           var sa = Math.max(a, analiseDiasEntre(ini, sg.de)), sb = Math.min(b, analiseDiasEntre(ini, sg.ate) + 1);
           if (sb <= sa) return '';
           return '<div class="tl-seg" data-tl-seg="' + sg.tipo + '" style="position:absolute;top:0;bottom:0;left:' + ((sa - a) / (b - a) * 100) + '%;width:' + ((sb - sa) / (b - a) * 100) + '%;' + estiloSegmentoTL(sg.tipo, rgb) + '"></div>';
         }).join('');
-        html += '<div class="tl-barra" data-tl-item="' + esc(i.chave) + '" data-tl-status="' + i.status + '"' + (i.atrasado ? ' data-tl-atraso="1"' : '') + (i.conflito ? ' data-tl-conflito="1"' : '') + (i.emergencial ? ' data-tl-emergencial="1"' : '') + (n ? ' data-tl-trecho="' + n + '"' : '') + ' title="' + esc(tip) + '" style="position:absolute;left:' + (a / dias * 100) + '%;width:calc(' + (Math.max(1, b - a) / dias * 100) + '% - 2px);top:' + top + 'px;height:19px;border-radius:5px;background:var(--surface);border:' + borda + ';box-sizing:border-box;overflow:hidden;cursor:pointer;">' +
+        html += '<div class="tl-barra" data-tl-item="' + esc(i.chave) + '" data-tl-status="' + i.status + '"' + (i.atrasado ? ' data-tl-atraso="1"' : '') + (i.conflito ? ' data-tl-conflito="1"' : '') + (i.emergencial ? ' data-tl-emergencial="1"' : '') + (n ? ' data-tl-trecho="' + n + '"' : '') + ' title="' + esc(tip) + '" style="position:absolute;left:' + (a / dias * 100) + '%;width:calc(' + (Math.max(1, b - a) / dias * 100) + '% - 2px);top:' + top + 'px;height:19px;border-radius:5px;background:' + (ehStandby ? 'var(--laranja)' : 'var(--surface)') + ';border:' + borda + ';box-sizing:border-box;overflow:hidden;cursor:pointer;">' +
           filhos + '<span style="position:relative;display:block;color:' + cor + ';' + sombra + 'font-size:10.5px;font-weight:600;padding:1px 5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">' + (i.conflito ? '' : '') + (n ? '' : esc(txt)) + '</span></div>';
       });
       /* datas escritas ao lado da barra (depois do último trecho; à esquerda se não couber) */
