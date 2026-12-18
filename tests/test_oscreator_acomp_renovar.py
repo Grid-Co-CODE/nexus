@@ -111,7 +111,8 @@ def test_quadro_vencido_abre_na_hora_e_rele_por_tras(fracttal, fila):
     assert "TK-1" in h and "data-renovando" in h and "· atualizando" in h  # o quadro anterior, dizendo que relê
     assert len(fila) == 1
     _rodar_fora_da_requisicao(fila.pop())
-    assert fracttal["listas"] == 2 and fracttal["tickets"] == 2
+    # a lista é relida; os tickets já lidos não (só depois de `TTL_TICKET_COM`, 18/12/2026)
+    assert fracttal["listas"] == 2 and fracttal["tickets"] == 1
     assert fracttal["jwt"][-1] == JWT                                     # com a sessão DELA no Fracttal
     h = cli.get(URL).get_data(as_text=True)                               # a próxima visita já tem a leitura nova
     assert "data-renovando" not in h and fracttal["listas"] == 2 and not fila
@@ -128,7 +129,7 @@ def test_a_releitura_por_tras_e_fundo_declarado_no_porteiro(fracttal, fila, monk
     def tickets(ids):
         m = fracttal_conta._marca_atual.get()
         vistas.append((m.nome, m.declarada) if m else None)
-        return {i: "TK-%d" % i for i in ids}
+        return {i: "TK-1" if i == 1 else "" for i in ids}     # a OS sem ticket é relida a cada releitura
     monkeypatch.setattr(api, "tickets_os3_em_massa", tickets)
     cli = _cliente()
     cli.get(URL)

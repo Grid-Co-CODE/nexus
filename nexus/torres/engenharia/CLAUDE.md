@@ -356,7 +356,8 @@ resposta de "Descreva a atividade realizada" da OS filha. Desenho em
   "Solicitar OS" e o "Criar OS"; e a faixa dos quatro números no desenho da de lá (o valor de texto comprido quebra, em vez de cobrir o
   vizinho). Os quatro números: Status e Prioridade da engenharia ("—" sem escolha: não há padrão),
   Programada (atrasada, vence ou abre em) e Última atualização (o mais novo entre o registro da engenharia, o início e o
-  fim das tarefas no Fracttal e a criação; laranja a partir de 7 dias, a mesma conta do pulso). O corpo também é o da tela do chamado (`.ac-det`, `.bloco`, `ol.cadeia`, `dl.dados`, `.tl`,
+  fim das tarefas no Fracttal e a criação, e, na OS de chamado, a última observação do chamado desde 18/12/2026; laranja a
+  partir de 7 dias, a mesma conta do pulso). O corpo também é o da tela do chamado (`.ac-det`, `.bloco`, `ol.cadeia`, `dl.dados`, `.tl`,
   copiados em `eg-ac-det`, `eg-bloco`, `eg-cadeia`, `eg-ac-dados`, `eg-tl`): à esquerda, em 310 px, o que a engenharia
   faz (Status e prioridade; A cadeia da OS; Dados, só ativo, usina, responsável, quem criou a OS no Fracttal, o
   `created_by`, desde 27/10/2026, criação e etiquetas); à direita o que

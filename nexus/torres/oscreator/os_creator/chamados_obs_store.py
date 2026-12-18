@@ -226,6 +226,41 @@ def ticket_por_os() -> dict:
     return {k: ticket_das_obs(v) for k, v in por_os.items()}
 
 
+def _ticket_da_entrada(x: dict) -> str:
+    """O nº que uma entrada do tipo ticket registrou: o `extra.ticket` (a OS sem a subtarefa, 17/12/2026) ou o do texto
+    que a tela escreve (`acomp_web.texto_ticket`: "Ticket registrado: X" ou "Ticket alterado: A → X")."""
+    e = str((x.get("extra") or {}).get("ticket") or "").strip()
+    if e:
+        return e
+    t = str(x.get("texto") or "").strip()
+    if t.startswith("Ticket alterado:") and " → " in t:
+        return t.rsplit(" → ", 1)[1].strip()
+    if t.startswith("Ticket registrado:"):
+        return t.split(":", 1)[1].strip()
+    return ""
+
+
+def ticket_registrado(obs) -> str:
+    """O último nº de ticket que o Nexus registrou nas entradas `obs` de UMA OS ("" sem nenhum). É o que o quadro mostra
+    quando o Fracttal recusa a leitura da subtarefa e o quadro nunca leu o ticket dela (18/12/2026: a 17480, com o ticket
+    gravado pelo Nexus em 27/10, aparecia "Sem ticket"). Lido e vazio no Fracttal, vale o Fracttal (`montar_quadro`)."""
+    for x in sorted(obs or (), key=lambda x: x.get("quando") or "", reverse=True):
+        if x.get("tipo") == "ticket":
+            t = _ticket_da_entrada(x)
+            if t:
+                return t
+    return ""
+
+
+def ticket_registrado_por_os() -> dict:
+    """{nº da OS: `ticket_registrado`}, para o quadro."""
+    por_os = {}
+    for x in listar():
+        if x["tipo"] == "ticket":
+            por_os.setdefault(x["os"], []).append(x)
+    return {k: t for k, t in ((k, ticket_registrado(v)) for k, v in por_os.items()) if t}
+
+
 def adicionar(os_folio, texto: str, tipo: str = "obs", ativo: str = "", quem: str = "", email: str = "",
               extra: dict = None, agora: dt.datetime = None, id_: str = "") -> dict:
     """Grava UMA observação, com a data e a hora do servidor. → o registro gravado."""

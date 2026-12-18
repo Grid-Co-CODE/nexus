@@ -535,14 +535,22 @@ def precisa_ticket(l: dict, hoje: dt.datetime) -> bool:
 
 
 def montar_quadro(linhas, tickets: dict, ultimas: dict, hoje: dt.datetime, fins: dict = None,
-                  obs_lidas: bool = True, status: dict = None, tickets_obs: dict = None) -> dict:
+                  obs_lidas: bool = True, status: dict = None, tickets_obs: dict = None,
+                  tickets_reg: dict = None) -> dict:
     """`tickets_obs` = {nº: o ticket das observações} (17/12/2026): o da OS sem a subtarefa do ticket, que a tela grava
-    numa observação (`chamados_obs_store.ticket_das_obs`). Vale só quando a subtarefa não diz nada."""
-    fins, status, tickets_obs = fins or {}, status or {}, tickets_obs or {}
+    numa observação (`chamados_obs_store.ticket_das_obs`). Vale só quando a subtarefa não diz nada.
+    `tickets_reg` = {nº: o último ticket que o Nexus registrou} (`chamados_obs_store.ticket_registrado`, 18/12/2026): vale
+    só quando o ticket NÃO foi lido (None: o Fracttal recusou e o quadro nunca o leu); lido e vazio, vale o Fracttal."""
+    fins, status, tickets_obs, tickets_reg = fins or {}, status or {}, tickets_obs or {}, tickets_reg or {}
 
     def _ticket(l):
         tk = tickets.get(l.get("id"), "")
-        return tk if str(tk or "").strip() else (tickets_obs.get(str(l.get("folio") or "")) or tk)
+        if str(tk or "").strip():
+            return tk
+        f = str(l.get("folio") or "")
+        if tk is None and tickets_reg.get(f):
+            return tickets_reg[f]
+        return tickets_obs.get(f) or tk
     cards = [cartao(l, _ticket(l), (ultimas or {}).get(str(l.get("folio") or ""), ""), hoje,
                     fins.get(str(l.get("folio") or ""), ""), obs_lidas, status.get(str(l.get("folio") or "")))
              for l in (linhas or []) if eh_os3(l)]

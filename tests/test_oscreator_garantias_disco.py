@@ -154,8 +154,9 @@ def test_o_ticket_da_concluida_e_lido_uma_vez_e_sobrevive_ao_reinicio(fracttal, 
     cli.get(URL)
     assert fracttal["tickets"] == [[1, 2]]
     _reiniciar()
-    _cliente().get(URL + "?atualizar=1")                                  # o Atualizar relê a lista e as abertas
-    assert fracttal["listas"] == 2 and fracttal["tickets"][-1] == [1]     # a concluída veio do disco
+    _cliente().get(URL + "?atualizar=1")                                  # o Atualizar relê a lista
+    # a concluída e a aberta com ticket vieram do disco (a aberta com ticket só é relida depois de 6 h, 18/12/2026)
+    assert fracttal["listas"] == 2 and fracttal["tickets"] == [[1, 2]]
 
 
 def test_a_concluida_que_reabriu_tem_o_ticket_lido_de_novo(fracttal, fila, disco):

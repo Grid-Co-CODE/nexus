@@ -54,6 +54,12 @@ DIAS_BUSCA = 365          # a primeira OS de acompanhamento é de ago/2026; um a
 # até 03/11/2026, e cada releitura pedia de novo o ticket de todas as concluídas dos últimos 90 dias; concluída não volta e o
 # Fracttal não aceita mais editar, e a que reabre sai das concluídas e é lida de novo (`fechadas` em `_tickets`)
 TTL_TICKET_FIM = (aw.DIAS_FINALIZADOS + 1) * 86400
+# s: o ticket já lido de OS aberta (18/12/2026). Até aqui o quadro pedia ao Fracttal, a cada releitura, o ticket de TODAS as
+# abertas (umas 200, 8 de cada vez, na cota de 200/min da empresa); a OS cuja leitura o Fracttal recusava ficava "Sem
+# ticket" por 30 min (a analista de chamados viu quatro assim, com o ticket na página de cada uma). Agora o ticket lido
+# fica guardado (memória e disco) e só é relido depois disto; a OS sem ticket, a cada releitura. Quem grava o ticket pela
+# tela, abre a página da OS ou o Raio X põe o ticket no quadro na hora (`_ajustar`, `_lembrar_ticket`)
+TTL_TICKET_COM = 6 * 3600
 # Passados os 30 min, o quadro abre NA HORA com a leitura anterior e relê o Fracttal por trás, com a sessão da pessoa
 # (Levi, 09/10/2026: "teria como utilizarmos essas requisições de forma mais inteligente?"): até então, quadro vencido
 # era a tela esperando o Fracttal na frente de quem abriu. Mais velha que VELHA_MAX, a tela de um chamado espera a leitura
@@ -304,31 +310,65 @@ def _fechadas_ja_lidas(dono) -> dict:
 
 
 def _tickets(linhas, hoje) -> dict:
-    """{id: ticket} das OS que o quadro mostra (`aw.precisa_ticket`). O das concluídas sai de ("acomp_tk", "TODOS")
-    quando lido há menos de 30 min (o ticket é da OS: o mesmo para todos, e cada um só pede o das OS da lista que vê);
-    o resto vai ao Fracttal (8 de cada vez, `api.tickets_os3_em_massa`). None = não li: não é guardado."""
+    """{id: ticket} das OS que o quadro mostra (`aw.precisa_ticket`). O ticket é da OS (o mesmo para todos): o lido fica em
+    ("acomp_tk", "TODOS"), na memória e no disco, e vale sem ir ao Fracttal o da concluída por TTL_TICKET_FIM e o da aberta
+    com ticket por TTL_TICKET_COM; o resto vai ao Fracttal (8 de cada vez, `api.tickets_os3_em_massa`). A leitura que o
+    Fracttal recusa fica com o último ticket lido (18/12/2026); sem nenhum, None = não li (o quadro tenta o que o Nexus
+    registrou nas observações, `aw.montar_quadro`)."""
     _carregar_disco()
     ids = [l.get("id") for l in linhas if aw.precisa_ticket(l, hoje)]
     if not ids:
         return {}
     fechadas = {l.get("id") for l in linhas if l.get("status_id") == 3}
     chave, agora = ("acomp_tk", "TODOS"), time.monotonic()
+
+    def vale(x, i):
+        if i in fechadas:
+            return agora - x[0] < TTL_TICKET_FIM
+        return bool(str(x[1] or "").strip()) and agora - x[0] < TTL_TICKET_COM
     with rotas._MEMO_LOCK:
         v = rotas._MEMO.get(chave)
-        meus = v[1] if v and isinstance(v[1], dict) else {}
-        prontos = {i: meus[i][1] for i in ids if i in fechadas and i in meus and agora - meus[i][0] < TTL_TICKET_FIM}
+        antes = dict(v[1]) if v and isinstance(v[1], dict) else {}
+    prontos = {i: antes[i][1] for i in ids if i in antes and vale(antes[i], i)}
     faltam = [i for i in ids if i not in prontos]
     lidos = api.tickets_os3_em_massa(faltam) if faltam else {}
     with rotas._MEMO_LOCK:
         v = rotas._MEMO.get(chave)
         meus = {k: x for k, x in (v[1] if v and isinstance(v[1], dict) else {}).items() if agora - x[0] < TTL_TICKET_FIM}
-        meus.update({i: (agora, t) for i, t in lidos.items() if i in fechadas and t is not None})
+        meus.update({i: (agora, t) for i, t in lidos.items() if t is not None})
         rotas._MEMO[chave] = (agora, meus)
-    if any(i in fechadas and t is not None for i, t in lidos.items()):
+    if any(t is not None for t in lidos.values()):
         _gravar_disco("acomp_tk")
     out = dict(lidos)
+    for i, t in lidos.items():                          # recusada: o último ticket lido desta OS, se havia um
+        if t is None and i in antes and str(antes[i][1] or "").strip():
+            out[i] = antes[i][1]
     out.update(prontos)
     return out
+
+
+def _lembrar_ticket(wid, ticket) -> None:
+    """O ticket que a página da OS ou o Raio X acabou de ler no Fracttal (18/12/2026): fica guardado como uma leitura do
+    quadro e, se o quadro guardado mostra outro, entra nele na hora (`_ajustar`), sem ir ao Fracttal. None = não leu."""
+    if ticket is None or not wid:
+        return
+    t, i = str(ticket).strip(), _id(wid)
+    _carregar_disco()
+    agora = time.monotonic()
+    with rotas._MEMO_LOCK:
+        v = rotas._MEMO.get(("acomp_tk", "TODOS"))
+        meus = dict(v[1]) if v and isinstance(v[1], dict) else {}
+        antes = meus.get(i)
+        meus[i] = (agora, t)
+        rotas._MEMO[("acomp_tk", "TODOS")] = (agora, meus)
+        outro = any(isinstance(k, tuple) and k and k[0] == "acomp" and isinstance(x, dict)
+                    and any(str(l.get("id")) == str(i) for l in x.get("linhas") or ())
+                    and str((x.get("tickets") or {}).get(i) or "").strip() != t
+                    for k, (_q, x) in rotas._MEMO.items())
+    if outro:
+        _ajustar(i, ticket=t)
+    elif antes is None or antes[1] != t:
+        _gravar_disco("acomp_tk")
 
 
 def _dados(forcar: bool = False, pessoa=None) -> dict:
@@ -397,7 +437,11 @@ def _ajustar(wid, campos=None, ticket=None) -> bool:
                     rotas._MEMO[k] = (q, novo)                       # a idade fica: o ajuste não é uma leitura nova
                     achou = True
             elif k[0] == "acomp_tk":
-                v.pop(wid, None)
+                # o ticket gravado (ou lido agora) fica como a última leitura dele; sem ticket, a OS é lida de novo
+                if ticket is not None:
+                    v[_id(wid)] = (time.monotonic(), str(ticket).strip())
+                else:
+                    v.pop(_id(wid), None)
     _gravar_disco(*NO_DISCO)
     rotas._esquecer_preparo(wid)            # o detalhe lido antes da gravação (o mouse parado no cartão) também sai
     return achou
@@ -525,9 +569,9 @@ def _ultimas(forcar: bool = False) -> tuple:
         if forcar:
             obs_store.listar(forcar=True)
         return (obs_store.ultima_por_os(), obs_store.finalizado_por_os(), obs_store.status_por_os(),
-                obs_store.ticket_por_os(), "")
+                obs_store.ticket_por_os(), obs_store.ticket_registrado_por_os(), "")
     except Exception as e:                              # noqa: BLE001 — sem o banco, o quadro sai; só o "dias sem" usa a chegada
-        return {}, {}, {}, {}, "Não consegui ler as observações no banco da Gridco (%s)." % str(e)[:120]
+        return {}, {}, {}, {}, {}, "Não consegui ler as observações no banco da Gridco (%s)." % str(e)[:120]
 
 
 def _ler_quadro(forcar: bool = False, dono=None) -> tuple:
@@ -615,9 +659,9 @@ def _montar(forcar: bool = False) -> dict:
             _renovar_por_tras(dono)
         else:
             d, erro = _ler_quadro(forcar, dono)
-        ultimas, fins, status, tickets_obs, erro_obs = f_obs.result()
+        ultimas, fins, status, tickets_obs, tickets_reg, erro_obs = f_obs.result()
     q = aw.montar_quadro(d["linhas"], d["tickets"], ultimas, aw.agora_brt(), fins, obs_lidas=not erro_obs,
-                         status=status, tickets_obs=tickets_obs)
+                         status=status, tickets_obs=tickets_obs, tickets_reg=tickets_reg)
     _com_responsavel_ufv(q)
     _andar_junto()
     return {"q": q, "d": d, "erro": erro, "erro_obs": erro_obs, "por_tras": por_tras}
@@ -897,6 +941,8 @@ def detalhe(folio):
         obs, erro_obs = f_obs.result()
     nota = _nota_da_os(det, linha)
     item = aw.item_do_ticket(det.get("subtarefas"))
+    if item is not None:                    # o ticket lido agora vai ao quadro guardado (18/12/2026)
+        _lembrar_ticket(wid, str(item.get("resposta") or "").strip())
     # sem a subtarefa (ou com ela vazia), vale o ticket que a tela gravou nas observações (17/12/2026)
     ticket = str((item or {}).get("resposta") or "").strip() or obs_store.ticket_das_obs(obs)
     if linha is None:                                  # fora da lista (mais velha que DIAS_BUSCA): o mínimo do detalhe

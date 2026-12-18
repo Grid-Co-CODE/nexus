@@ -71,8 +71,10 @@ def _quadro(app) -> dict:
         return {"ok": False, "motivo": "O quadro de Garantias ainda não foi lido neste servidor. Ele aparece aqui depois "
                                        "que alguém abre Chamados › Garantias."}
     lista, ultimas, fins, status, erro_obs = _observacoes(app, obs_store)
+    # o ticket que o Nexus guardou nas observações, como a tela (17/12 e 18/12/2026): o mesmo cartão nos dois lugares
+    tk_obs, tk_reg = ({}, {}) if erro_obs else (obs_store.ticket_por_os(), obs_store.ticket_registrado_por_os())
     q = aw.montar_quadro(d.get("linhas") or [], d.get("tickets") or {}, ultimas, aw.agora_brt(), fins,
-                         obs_lidas=not erro_obs, status=status)
+                         obs_lidas=not erro_obs, status=status, tickets_obs=tk_obs, tickets_reg=tk_reg)
     # o local da falha escolhido na tela, pela função dela (`acomp_local.escolhido`, a última escolha de cada OS)
     por_os: dict[str, list] = {}
     for x in lista:

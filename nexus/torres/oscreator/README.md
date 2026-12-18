@@ -3033,7 +3033,8 @@ cada push na `main`, e a 1ª pessoa depois dele esperava a leitura inteira (p95 
   sempre: a recente abre direto, a vencida abre e relê por trás, e quem vê outro total no Fracttal lê a dele. A cópia de uma
   pessoa só (a visão restrita) fica só na memória. Gravar nesta tela atualiza o disco; o `_esquecer` o apaga.
 - **O ticket da OS concluída é lido uma vez** (`TTL_TICKET_FIM`, os 90 dias em que ela aparece, mais 1; era 30 min): concluída
-  não volta e o Fracttal não aceita mais editar, e a que reabre é lida de novo.
+  não volta e o Fracttal não aceita mais editar, e a que reabre é lida de novo. O da aberta, desde 18/12/2026, ver "O ticket
+  lido não some do quadro".
 - A lista das OS vem da lista central quando ela cobre os 365 dias (a 1ª noite depois do deploy lê a janela inteira); até lá,
   ao vivo. Prova: `tests/test_oscreator_garantias_disco.py`.
 
@@ -3919,6 +3920,27 @@ Engenharia, o Raio X, o card por cima das telas do Nexus.
   as 55 antigas voltariam. Ao vivo, em 14/12: das 593 OS com a etiqueta, 411 entravam e entram 2 a mais (uma solicitação
   de chamado de garantia aberta, de 30/11, e uma cancelada, que o quadro não mostra).
 - **Como provar:** `tests/test_oscreator_garantias_equipe_14_12.py`.
+
+## O ticket lido não some do quadro (18/12/2026)
+
+A analista de chamados viu no quadro (a Tabela, um cliente filtrado) quatro OS "Sem ticket · 56 d", e a página de cada uma
+mostrava o ticket e observações da semana; a 17480 tinha o ticket gravado pelo Nexus em 27/10. O quadro pedia ao Fracttal,
+a cada releitura, o ticket de todas as abertas (umas 200, 8 de cada vez, na cota de 200/min da empresa), e a OS cuja
+leitura o Fracttal recusava ficava sem ticket por 30 min. Levi escolheu a "Opção 1 completa":
+- **O ticket lido fica guardado** em ("acomp_tk", "TODOS"), na memória e no disco, de toda OS (antes, só das concluídas).
+  A aberta com ticket só volta ao Fracttal depois de `TTL_TICKET_COM` (6 h), nem no Atualizar; a sem ticket, a cada
+  releitura. A leitura recusada fica com o último ticket lido (`rotas_acomp._tickets`).
+- **Sem leitura nenhuma, vale o ticket que o Nexus registrou** (`chamados_obs_store.ticket_registrado`: o `extra.ticket` ou
+  o texto "Ticket registrado: X" / "Ticket alterado: A → X"). Lido e vazio no Fracttal, vale o Fracttal
+  (`acomp_web.montar_quadro`, `tickets_reg`). O Início de Chamados usa o mesmo.
+- **Abrir a OS põe o ticket no quadro na hora** (`rotas_acomp._lembrar_ticket`): a página do chamado e o Raio X leem a
+  subtarefa e, se o quadro guardado mostra outro, ajustam a cópia sem ir ao Fracttal. O ticket trocado direto no Fracttal
+  aparece assim, ou em até 6 h.
+- **O Raio X da OS de chamado conta a última observação do chamado na "Última atualização"** e na pílula do topo
+  (`acomp_raiox.blocos` devolve `ultima_obs`; `engenharia._faixa_da_os(..., extra=)`): a 20751 dizia "há 14 dias" com
+  observação do dia anterior.
+- O "Sem ticket · N d" da Tabela conta os dias desde a chegada da OS; com o ticket, a OS passa a "Com o fornecedor · N d",
+  os dias sem atualização. Prova: `tests/test_oscreator_ticket_guardado_18_12.py`.
 
 ## O ticket da OS sem a subtarefa do ticket (17/12/2026)
 - **O caso:** a analista de chamados escreveu o ticket da OS 20960 no Raio X e levou "não tem a subtarefa do nº do ticket

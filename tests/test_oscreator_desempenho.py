@@ -180,12 +180,13 @@ def test_atualizar_o_quadro_nao_rele_o_ticket_da_concluida(quadro):
     assert cli.get("/os/chamados/acompanhamento").status_code == 200
     assert quadro["tickets"] == [[1, 2, 3]]
     h = cli.get("/os/chamados/acompanhamento?atualizar=1").get_data(as_text=True)
-    assert quadro["listas"] == 2 and quadro["tickets"][-1] == [1, 2]     # a concluída (3) veio da memória
+    # a concluída (3) veio da memória, e as abertas com ticket também (relidas só depois de 6 h, 18/12/2026)
+    assert quadro["listas"] == 2 and quadro["tickets"] == [[1, 2, 3]]
     assert "TK-3" in h                                                    # e continua no quadro
     # outro login com a mesma visão no Fracttal abre a mesma cópia: nada de novo no Fracttal (até 19/10/2026 era por
     # pessoa, e ele lia tudo de novo; Levi: "quebre essa regra")
     h = _cliente(OUTRO_JWT, "outra@exemplo.invalid").get("/os/chamados/acompanhamento").get_data(as_text=True)
-    assert quadro["listas"] == 2 and len(quadro["tickets"]) == 2 and "TK-3" in h
+    assert quadro["listas"] == 2 and len(quadro["tickets"]) == 1 and "TK-3" in h
 
 
 def test_outro_login_com_outra_visao_le_a_lista_dele(quadro):
@@ -194,7 +195,7 @@ def test_outro_login_com_outra_visao_le_a_lista_dele(quadro):
     _cliente().get("/os/chamados/acompanhamento")
     quadro["total"] = 40
     _cliente(OUTRO_JWT, "outra@exemplo.invalid").get("/os/chamados/acompanhamento")
-    assert quadro["listas"] == 2 and quadro["tickets"] == [[1, 2, 3], [1, 2]]
+    assert quadro["listas"] == 2 and quadro["tickets"] == [[1, 2, 3]]   # o ticket de todas já estava na memória
 
 
 def test_gravar_o_ticket_tira_a_os_da_memoria(quadro):
@@ -202,7 +203,7 @@ def test_gravar_o_ticket_tira_a_os_da_memoria(quadro):
     cli.get("/os/chamados/acompanhamento")
     rotas_acomp._esquecer(3)
     cli.get("/os/chamados/acompanhamento")
-    assert quadro["listas"] == 2 and quadro["tickets"][-1] == [1, 2, 3]
+    assert quadro["listas"] == 2 and quadro["tickets"][-1] == [3]       # só a esquecida volta ao Fracttal
 
 
 def test_a_tela_de_um_chamado_com_o_quadro_vencido_nao_rele_os_tickets(quadro, monkeypatch):

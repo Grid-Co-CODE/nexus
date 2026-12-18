@@ -910,21 +910,23 @@ def _iso(v):
     return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).astimezone(BRT)
 
 
-def _ultima_da_os(o: dict, est: dict) -> tuple:
+def _ultima_da_os(o: dict, est: dict, extra=()) -> tuple:
     """(a última atualização, de onde ela veio): o mais novo entre o registro da Engenharia, a mexida nas tarefas no
-    Fracttal e a criação da OS (a mesma conta do pulso do quadro)."""
+    Fracttal e a criação da OS (a mesma conta do pulso do quadro), e as fontes `extra` [(data, de onde)] da página: na OS
+    de chamado, a última observação do chamado (18/12/2026: a 20751 dizia "há 14 dias" com observação do dia anterior)."""
     from ...engenharia import os_acompanhamento as O
     fontes = [(est.get("ultimo"), "o último registro da Engenharia"),
               (_iso(o.get("atividade_iso")), "a última mexida nas tarefas no Fracttal"),
-              (_iso(o.get("criada_iso")), "a criação da OS")]
+              (_iso(o.get("criada_iso")), "a criação da OS")] + [x for x in extra if x[0]]
     ultima = O.ultima_atualizacao([d for d, _ in fontes])
     return ultima, next((q for d, q in fontes if d and d == ultima), "")
 
 
-def _faixa_da_os(o: dict, est: dict, agora, sem_livro: bool = False) -> list[dict]:
+def _faixa_da_os(o: dict, est: dict, agora, sem_livro: bool = False, extra=()) -> list[dict]:
     """Os quatro números da OS, no modelo da faixa do Acompanhamento de chamados: Status e Prioridade da engenharia,
     Programada e Última atualização. Sem escolha, "—" (nunca um padrão chutado); sem ler o livro, a última atualização
-    também é "—" (só as datas do Fracttal chutariam uma OS parada, o que o quadro já não faz)."""
+    também é "—" (só as datas do Fracttal chutariam uma OS parada, o que o quadro já não faz), menos quando a página traz
+    uma fonte do Nexus em `extra` (a observação do chamado, `_ultima_da_os`)."""
     from ...engenharia import os_acompanhamento as O
     st, pr = est.get("status_id"), est.get("prioridade_id")
     ult = next((e for e in est.get("eventos") or [] if e["evento"] == "status"), None)
@@ -949,8 +951,8 @@ def _faixa_da_os(o: dict, est: dict, agora, sem_livro: bool = False) -> list[dic
         g3, n3 = "alerta", [("vence em ", False), (_dias(dias), True)]
     else:
         n3 = [("abre em " if col == "fazer" else "vence em ", False), (_dias(dias), True)]
-    ultima, de_onde = _ultima_da_os(o, est)
-    if sem_livro:
+    ultima, de_onde = _ultima_da_os(o, {} if sem_livro else est, extra)
+    if sem_livro and not any(d for d, _ in extra):
         v4, g4, n4 = "—", "", [("sem ler o registro da engenharia", False)]
     elif ultima:
         d = max(0, (agora - ultima).days)
@@ -966,7 +968,7 @@ def _faixa_da_os(o: dict, est: dict, agora, sem_livro: bool = False) -> list[dic
             {"rotulo": "Última atualização", "valor": v4, "grav": g4, "nota": n4}]
 
 
-def _topo_da_os(o: dict, est: dict, agora, sem_livro: bool = False) -> dict:
+def _topo_da_os(o: dict, est: dict, agora, sem_livro: bool = False, extra=()) -> dict:
     """A pílula e o local do topo, no desenho da tela do chamado da Garantia (Levi, 24/10/2026: "quero quase idêntico na
     estrutura mesmo"): a cor diz o estado como o semáforo de lá (vermelho = atrasada, âmbar = aberta, verde = concluída,
     apagada = cancelada) e o texto diz o que pede atenção, como o "COM O FORNECEDOR · HÁ 39 DIAS SEM ATUALIZAÇÃO" de lá.
@@ -984,8 +986,8 @@ def _topo_da_os(o: dict, est: dict, agora, sem_livro: bool = False) -> dict:
     elif o.get("prazo") == "atrasada" and o.get("dias") is not None:
         cor = "r"
         texto += " · atrasada há " + _dias(-o["dias"])
-    elif not sem_livro:
-        ultima, _de = _ultima_da_os(o, est)
+    elif not sem_livro or any(d for d, _ in extra):
+        ultima, _de = _ultima_da_os(o, {} if sem_livro else est, extra)
         if ultima and O.parada(col, ultima, agora):
             texto += " · há " + _dias((agora - ultima).days) + " sem atualização"
     # o local como o da tela do chamado ("Athon · Santa Maria do Pará 1"): o cliente e a usina do grupo do Fracttal
@@ -1298,7 +1300,7 @@ def _pagina_da_os(folio: int, tela_id: str):
     # chamado entram na própria página, montados aqui (`_chamado_no_raiox`), e o status do chamado vira o 1º número. De
     # 11/11 a 16/11 era a tela do chamado do OS Creator numa moldura. É chamado quem veio de Garantias ou a OS que o livro
     # dos chamados tem
-    chamado = None
+    chamado, extra_ult = None, []
     if _e_chamado(o["os"], request.args.get("de")):
         chamado = _chamado_no_raiox(o)
         if not chamado.get("erro"):
@@ -1306,6 +1308,10 @@ def _pagina_da_os(folio: int, tela_id: str):
             kd = _kpi_das_demandas(chamado)
             if kd:
                 kpis[1] = kd
+            # a última observação do chamado também é atualização (18/12/2026), no número e na pílula do topo
+            if not eh_etm and _iso(chamado.get("ultima_obs")):
+                extra_ult = [(_iso(chamado["ultima_obs"]), "a última observação do chamado")]
+                kpis[3] = _faixa_da_os(o, est, datetime.now(BRT), sem_livro=bool(erro_livro), extra=extra_ult)[3]
     # a cadeia do Raio X da OS (11/11/2026): as OS incluídas à mão, depois das filhas
     from ...engenharia import cadeia_os as C
     incluidas, erro_cadeia = C.do_banco(o["wid"])
@@ -1328,7 +1334,7 @@ def _pagina_da_os(folio: int, tela_id: str):
         solicitante_url=na_raiz(f"/os/api/os/{o['wid']}/solicitacao"),
         velha_em=datetime.fromtimestamp(lido["lido_em"], BRT).strftime("%H:%M") if lido.get("velha") else "",
         kpis=kpis, pode=pode and not erro_livro, **extra,
-        topo=_topo_da_os(o, est, datetime.now(BRT), sem_livro=bool(erro_livro)),
+        topo=_topo_da_os(o, est, datetime.now(BRT), sem_livro=bool(erro_livro), extra=extra_ult),
         status=O.STATUS,
         prioridades=O.PRIORIDADES, nome_status=O.nome_status, nome_prioridade=O.nome_prioridade,
         prioridade_fracttal=PRIORIDADE_FRACTTAL.get(o.get("prioridade_fracttal") or "",

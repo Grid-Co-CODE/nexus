@@ -15,12 +15,15 @@ comentário, quem edita e exclui, o Finalizar que encerra a atividade)."""
 from __future__ import annotations
 
 import datetime as dt
+import logging
 
 import chamado_spec as cs
 import chamados_obs_store as obs_store
 import gridco_abas as ga
 
 from . import acomp_web as aw
+
+log = logging.getLogger(__name__)
 
 # a coluna do Raio X → o status do Fracttal que o cartão do chamado entende
 STATUS_DA_COLUNA = {"fazer": 1, "execucao": 1, "verificacao": 2, "concluida": 3, "cancelada": 4}
@@ -70,6 +73,13 @@ def blocos(folio, o: dict, ticket: str | None = None, obs=None, erro_obs: str = 
     resp = " ".join(str(o.get("pessoa") or "").split())
     if resp and resp != " ".join(str(linha.get("atribuido_a") or "").split()):
         linha.update(atribuido_a=resp, id_atribuido=None)
+    if ticket is not None and o.get("wid"):
+        # o ticket que o Raio X acabou de ler vai ao quadro de Garantias guardado (18/12/2026)
+        try:
+            from . import rotas_acomp
+            rotas_acomp._lembrar_ticket(o.get("wid"), ticket)
+        except Exception:                               # noqa: BLE001 — o quadro relê sozinho; a página segue
+            log.exception("Raio X: o ticket da OS %s não foi ao quadro", folio)
     if ticket is None:
         ticket = next((c.get("ticket") or "" for c in todos if c.get("folio") == folio), "")
     # a OS sem a subtarefa do ticket (17/12/2026): o nº que a tela gravou nas observações
@@ -93,4 +103,6 @@ def blocos(folio, o: dict, ticket: str | None = None, obs=None, erro_obs: str = 
             "outros": aw.outros(c, todos) if todos else {"ativo": [], "campo": []}, "canal": cs.CANAL.get(c["marca"], ""),
             "menos7": aw.menos_7d(n["data_falha"], hoje), "copiar": aw.copiar_tudo(n["campos"]),
             "erro_obs": erro_obs, "pode_gravar": ga.pode_gravar(), "opcoes_status": aw.STATUS_CHAMADO,
-            "status_geral": aw.status_geral(c["status_ch"]), "ticket": c["ticket"]}
+            "status_geral": aw.status_geral(c["status_ch"]), "ticket": c["ticket"],
+            # a última atualização do chamado (18/12/2026): a "Última atualização" do Raio X conta as observações dele
+            "ultima_obs": obs_store.ultima_atualizacao(obs)}
