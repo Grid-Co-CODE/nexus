@@ -2086,6 +2086,8 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .tt-cor--critica{background:var(--critico)}
 .tt-dh{display:inline-flex;flex-direction:column;align-items:center;line-height:1.25;font-size:.8em}
 .tt-hora{color:var(--mudo)}
+.tt-tabela td.tt-rol{white-space:nowrap}
+.tt-tabela td.tt-rol[title]{cursor:help}
 /* a contagem à esquerda, a busca e os Filtros à direita, numa linha só */
 .tt-barra .tt-conta{margin:0 auto 0 0;white-space:nowrap}
 .tt-barra .qf-busca{flex:0 1 340px}

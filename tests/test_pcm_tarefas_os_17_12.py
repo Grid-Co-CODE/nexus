@@ -189,3 +189,20 @@ def test_tela_refeita(logado, fonte):
     corpo = html.split("<tbody>", 1)[1].split("</tbody>", 1)[0]
     assert '<span class="tt-data">28/09</span><span class="tt-hora gc-dado">' in corpo   # a data em cima, a hora embaixo
     assert "<th>Situação</th>" not in html and "tt-cor--" in corpo
+
+
+def test_coluna_rolagem(app, logado, fonte):
+    """Levi, 18/12/2026: "a coluna de rolagem é quantas vezes aquela tarefa entrou na programação de novo ... isso daí a
+    gente já tem no quadro da semana". O mesmo número do cartão do Quadro (`Nº vezes programada`, "3ª sem")."""
+    dados = json.loads(fonte.read_text(encoding="utf-8"))
+    for r in dados["semanas"][0]["rows"]:
+        if r["os_id"] == "15021":
+            r["vezes"], r["rolagem"] = 4, "W37, W38, W39, W40"
+    fonte.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+    html = logado.get("/t/pcm/tarefas?semana=2026-W40").get_data(as_text=True)
+    assert "<th>Rolagem</th>" in html
+    corpo = html.split("<tbody>", 1)[1].split("</tbody>", 1)[0]
+    linha = next(l for l in corpo.split("<tr>") if "15021" in l)
+    assert 'class="tt-rol q-mal"' in linha and "4ª sem" in linha and 'title="W37, W38, W39, W40"' in linha
+    outra = next(l for l in corpo.split("<tr>") if "15020" in l)
+    assert "1ª sem" in outra and "q-mal" not in outra
