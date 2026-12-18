@@ -1023,6 +1023,7 @@ body { font-family: var(--font-sans); }
   font:600 calc(10.5px*var(--k,1))/1.6 var(--font-sans);letter-spacing:.02em}
 .tl-res-tag{background:var(--alerta-suave);color:var(--alerta)}
 .tl-res-atraso{background:var(--critico-suave);color:var(--critico)}
+.tl-res-standby{color:var(--alerta);font-weight:700}
 /* a situação com duas etiquetas (atrasado e o aviso de conflito) desce de linha em vez de cortar */
 .tl-resumo .tl-resumo-tabela td.tl-res-sit{white-space:normal}
 .tl-res-sit-in{display:flex;flex-wrap:wrap;align-items:center;gap:calc(3px*var(--k,1)) calc(7px*var(--k,1))}
@@ -3521,7 +3522,7 @@ var TELA_EXPLICA = {
   analiseServicos: '<p>Cada usina em operação recebeu a roçagem e a lavagem que o contrato pede? O período conta da data de mobilização da usina (12 ou 6 meses, nos filtros), e a roçagem e a lavagem são conferidas separadamente.</p>' +
     '<p><b>No prazo</b>: feita dentro do período. <b>Fora do prazo</b>: só feita antes da mobilização ou depois do período. <b>Vencida, não feita</b>: o período acabou sem o serviço. <b>Pendente</b>: ainda dá tempo.</p>' +
     '<p><b>Todo número filtra a lista</b>: clique para ver só aquelas usinas, e de novo para voltar. "Sem fazer há +30, +60 e +90 d" conta os dias desde o último serviço feito (ou desde a mobilização, se nunca foi feito) e não depende do prazo do contrato.</p>' +
-    '<p><b>A lista</b> vem por cliente, e o cliente diz a regra uma vez. O cliente sem regra de contrato cadastrada (hoje só a Zlcliente01 tem) nasce fechado e mostra só há quanto tempo foi o último serviço. Clique na usina para ver os dados dela, cada serviço registrado e lançar um novo.</p>' +
+    '<p><b>A lista</b> vem por cliente, e o cliente diz a regra uma vez. O cliente sem regra de contrato cadastrada (hoje só a Zlcliente01 tem) usa, usina por usina, a meta da tabela "Zeladoria Contratual por Cliente" da Visão Geral quando ela existe (2026-12-16); sem nenhuma das duas, a usina mostra só há quanto tempo foi o último serviço. Clique na usina para ver os dados dela, cada serviço registrado e lançar um novo.</p>' +
     '<p><b>O que conta como feito</b>: o serviço lançado aqui, o da planilha histórica, a cotação com a execução terminada, a rota da equipe, o planejado com fim real e a OS de contrato anual com fim de execução. Sem data de término conta em "qualquer data", não no período. A poda química é registrada e não entra na meta.</p>' +
     '<p><b>Quem fica de fora</b>: só entram as usinas com status "OPERAÇÃO" no cadastro. A usina marcada como responsabilidade do cliente sai dos números (abra a usina para marcar ou desmarcar), e a planilha histórica já veio sem os serviços feitos pelo cliente.</p>',
   contratos: '<p>Os contratos anuais de zeladoria: o fornecedor cuida de usinas fixas, com roçagem contínua e lavagens por solicitação, e recebe em parcelas mensais.</p>' +
@@ -4789,9 +4790,14 @@ function renderAndamento(){
   return html + andamentoGradeHtml(cartoes);
 }
 
-/* ---------- Farol Contratual (Zlcliente01 — compromisso do 1º ano de zeladoria) ----------
+/* ---------- Farol Contratual (compromisso do 1º ano de zeladoria) ----------
    Verifica, por usina em OPERAÇÃO, se roçagem (Supressão Vegetal) e lavagem (Limpeza de
-   Módulos) foram feitas dentro da janela contratual contada a partir da data de mobilização.
+   Módulos) foram feitas, na QUANTIDADE mínima do contrato, dentro da janela contratual contada
+   a partir da data de mobilização. A meta por usina vem da regra do cliente (`regrasCliente`,
+   hoje só a Zlcliente01 tem) ou, sem ela, da tabela "Zeladoria Contratual por Cliente" da Visão
+   Geral (`zcMetaUsina`, 2026-12-14: antes bastava fazer 1 vez qualquer, mesmo quando o contrato
+   pedia mais — ex.: o 2C pede 4 roçagens/ano na Araputanga e 2/ano nas demais, e todas apareciam
+   como se a meta fosse igual).
    Poda química é rastreada mas não entra na meta. Três origens de serviço, mescladas com
    prioridade app > manual > planilha_historica (mesma usina+tipo+data = mesmo serviço):
    - "app": nunca gravada no banco — calculada ao vivo a partir de `state.cotacoes` sempre que
@@ -4816,6 +4822,59 @@ function linhaParaRegraCliente(r){
 }
 function usinasEmOperacao(){ return usinasAtivas().filter(function(u){ return u.status === 'OPERAÇÃO'; }); }
 function regraCliente(cliente){ return (state.regrasCliente||[]).find(function(r){ return r.cliente === cliente; }) || null; }
+/* Meta real de roçagem/lavagem por usina, da tabela "Zeladoria Contratual por Cliente" (painel da Visão Geral,
+   já carregada em state.zelContratual) — usada no Farol Contratual só quando o cliente não tem uma regra própria
+   em `regrasCliente` (hoje só a Zlcliente01 tem). Nunca inventa: usina sem linha (ou com mais de uma candidata
+   ambígua) fica sem meta, igual uma usina sem contrato — "ligação errada é pior que ligação faltando". O nome do
+   cliente aqui às vezes vem mais completo do que nas usinas ("2C Energia" x "2C") — compara sem um sufixo comum
+   (Energia/Energy/Group/Ltda) antes de desistir. */
+var ZC_SUFIXOS_CLIENTE = [' energia', ' energias', ' energy', ' group', ' ltda', ' s.a.', ' sa'];
+function zcClienteBase(nome){
+  var s = semAcentoLower(nome);
+  for (var i = 0; i < ZC_SUFIXOS_CLIENTE.length; i++) {
+    var suf = ZC_SUFIXOS_CLIENTE[i];
+    if (s.length > suf.length && s.slice(-suf.length) === suf) return s.slice(0, -suf.length).trim();
+  }
+  return s;
+}
+function zcClienteCompativel(a, b){
+  if (semAcentoLower(a) === semAcentoLower(b)) return true;
+  var ba = zcClienteBase(a), bb = zcClienteBase(b);
+  return !!ba && !!bb && ba === bb;
+}
+var ZC_ROMANOS = {i:'1', ii:'2', iii:'3', iv:'4', v:'5', vi:'6', vii:'7', viii:'8', ix:'9', x:'10'};
+/* Sem acento/caixa, pontuação vira espaço e romano vira número ("União I e II" = "uniao 1 e 2"). */
+function zcNomeNorm(s){
+  return semAcentoLower(s).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
+    .map(function(t){ return ZC_ROMANOS[t] || t; }).join(' ');
+}
+/* Tira o ÚLTIMO número do nome normalizado (o número da usina, "1", "2"…), só quando sobra algo antes — a
+   planilha de contrato costuma escrever a usina sem esse número ("Araputanga" em vez de "Araputanga 1"). */
+function zcSemNumeroFinal(nomeNorm){
+  var partes = nomeNorm.split(' '), ultima = partes[partes.length - 1];
+  return (partes.length > 1 && /^\d+$/.test(ultima)) ? partes.slice(0, -1).join(' ') : nomeNorm;
+}
+function zcMetaUsina(usina){
+  var doCliente = (state.zelContratual || []).filter(function(r){ return zcClienteCompativel(r.cliente, usina.cliente); });
+  if (!doCliente.length) return null;
+  var alvo = zcNomeNorm(usina.usina), alvoSemNum = zcSemNumeroFinal(alvo);
+  var especificas = doCliente.filter(zcEhUfv);
+  var r = especificas.filter(function(x){ return zcNomeNorm(x.ufv) === alvo; });
+  r = r.length === 1 ? r[0] : null;
+  if (!r) {
+    var porSemNumero = especificas.filter(function(x){ return zcSemNumeroFinal(zcNomeNorm(x.ufv)) === alvoSemNum; });
+    r = porSemNumero.length === 1 ? porSemNumero[0] : null;
+  }
+  if (!r) {
+    // linha de portfólio ("82 UFVs", "Todas as SGDs…"): vale para quem não tem linha própria, igual ao painel da
+    // Visão Geral — só quando existe exatamente uma assim pra esse cliente (nunca soma nem escolhe entre várias).
+    var portfolio = doCliente.filter(function(x){ return !zcEhUfv(x); });
+    r = portfolio.length === 1 ? portfolio[0] : null;
+  }
+  if (!r) return null;
+  return { rocagens: r.rocagensTipo === 'fixo' ? r.rocagens : null, rocagensTipo: r.rocagensTipo,
+           lavagens: r.lavagensTipo === 'fixo' ? r.lavagens : null, lavagensTipo: r.lavagensTipo };
+}
 /* Soma meses a uma data 'YYYY-MM-DD' preservando o dia (com clamp pro último dia do mês
    destino, ex.: 31/01 + 1 mês = 28ou29/02) — mesma lógica do painel de referência já validado
    pelo Analista. */
@@ -4890,8 +4949,14 @@ var ANALISE_SITUACAO = {
 var ANALISE_SITUACAO_ORDEM = ['feito_periodo','so_fora_prazo','nao_feita_vencido','pendente_prazo','sem_mobilizacao','regra_indefinida'];
 function analiseUsinaInfo(usina, timeline, periodoMeses){
   var regra = regraCliente(usina.cliente);
+  /* Sem regra por cliente (hoje só a Zlcliente01 tem), tenta a meta real por usina da tabela "Zeladoria
+     Contratual por Cliente" (2026-12-14) — nunca os dois juntos, pra não misturar duas fontes na mesma usina. */
+  var zc = regra ? null : zcMetaUsina(usina);
+  var minRocagens = regra ? (regra.minRocagens || 1) : (zc && zc.rocagens != null ? zc.rocagens : null);
+  var minLavagens = regra ? (regra.minLavagens || 1) : (zc && zc.lavagens != null ? zc.lavagens : null);
+  var temRegraSv = !!regra || minRocagens != null, temRegraLm = !!regra || minLavagens != null;
   var mob = usina.dataMobilizacao;
-  var lim = (regra && mob) ? analiseAddMeses(mob, periodoMeses || regra.periodoMeses) : null;
+  var lim = ((temRegraSv || temRegraLm) && mob) ? analiseAddMeses(mob, periodoMeses || (regra && regra.periodoMeses) || 12) : null;
   var porTipo = function(tipo){ return timeline.filter(function(s){ return s.tipo === tipo; }); };
   var svLista = porTipo('ROÇAGEM'), lmLista = porTipo('LIMPEZA DE MÓDULOS'), pqLista = porTipo('PODA QUÍMICA');
   var dentroJanela = function(s){ return !!(mob && lim && s.data && s.data >= mob && s.data <= lim); };
@@ -4899,10 +4964,12 @@ function analiseUsinaInfo(usina, timeline, periodoMeses){
   var ultimaData = function(lista){ var datas = lista.filter(function(s){ return s.data; }).map(function(s){ return s.data; }).sort(); return datas.length ? datas[datas.length-1] : null; };
   var left = lim ? analiseDiasEntre(hoje(), lim) : null;
   var exp = left != null && left < 0;
-  var statusServico = function(feitoNoPeriodo, totalQualquerData){
-    if (!regra) return 'regra_indefinida';
+  /* Feita no período agora exige a QUANTIDADE mínima do contrato (antes bastava 1 vez, mesmo quando o
+     contrato pedia mais) — com `regra` a Zlcliente01 pede 1, então o resultado dela não muda. */
+  var statusServico = function(temRegraServico, minimo, feitasNoPeriodo, totalQualquerData){
+    if (!temRegraServico) return 'regra_indefinida';
     if (!mob) return 'sem_mobilizacao';
-    if (feitoNoPeriodo) return 'feito_periodo';
+    if (feitasNoPeriodo >= (minimo || 1)) return 'feito_periodo';
     if (exp) return totalQualquerData ? 'so_fora_prazo' : 'nao_feita_vencido';
     return 'pendente_prazo';
   };
@@ -4916,11 +4983,13 @@ function analiseUsinaInfo(usina, timeline, periodoMeses){
   var diasSemSv = svTotal > 0 ? analiseDiasEntre(ultimaSv, hoje()) : (mob ? analiseDiasEntre(mob, hoje()) : null);
   var diasSemLm = lmTotal > 0 ? analiseDiasEntre(ultimaLm, hoje()) : (mob ? analiseDiasEntre(mob, hoje()) : null);
   return {
-    usina: usina, regra: regra, mob: mob, lim: lim, left: left, exp: exp,
+    usina: usina, regra: regra, zcMeta: zc, minRocagens: minRocagens, minLavagens: minLavagens,
+    temMeta: temRegraSv || temRegraLm,
+    mob: mob, lim: lim, left: left, exp: exp,
     mobilizada: !!mob && mob <= hoje(),
     sv1: sv1, lm1: lm1, svTotal: svTotal, lmTotal: lmTotal, pqTotal: pqLista.length,
     ultimaSv: ultimaSv, ultimaLm: ultimaLm, diasSemSv: diasSemSv, diasSemLm: diasSemLm,
-    situacaoSv: statusServico(sv1 > 0, svTotal > 0), situacaoLm: statusServico(lm1 > 0, lmTotal > 0),
+    situacaoSv: statusServico(temRegraSv, minRocagens, sv1, svTotal), situacaoLm: statusServico(temRegraLm, minLavagens, lm1, lmTotal),
     nadaFeito: svTotal === 0 && lmTotal === 0,
     responsabilidadeCliente: !!usina.responsabilidadeCliente,
     timeline: timeline
@@ -4991,13 +5060,15 @@ function farolServicoHtml(i, qual){
     : { um: 'roçagem', varios: 'roçagens', total: i.svTotal, no: i.sv1, ult: i.ultimaSv, dias: i.diasSemSv, sit: i.situacaoSv };
   var s = farolSituacao(p.sit);
   var quando = p.total ? (p.ult && p.dias != null ? 'há ' + p.dias + ' d' : 'sem data') : (i.mob ? 'nunca feita' : '');
-  var dica = p.total ? zelPlural(p.total, p.um, p.varios) + ' no total' + (i.regra && i.mob ? ', ' + p.no + ' no período do contrato' : '') + (p.ult ? ' · a última em ' + fmtDate(p.ult) : '')
+  var dica = p.total ? zelPlural(p.total, p.um, p.varios) + ' no total' + (i.lim && i.mob ? ', ' + p.no + ' no período do contrato' : '') + (p.ult ? ' · a última em ' + fmtDate(p.ult) : '')
     : 'Nenhuma ' + p.um + ' registrada' + (i.mob && p.dias != null ? ' · ' + p.dias + ' dias desde a mobilização' : '');
   return '<span class="zel-farol-serv" data-rot="' + (lav ? 'Lavagem' : 'Roçagem') + '" title="' + esc(dica) + '">' +
     (s ? '<b' + (s.tom ? ' class="zel-tom-' + s.tom + '"' : '') + '>' + s.rot + '</b>' : '') + (quando ? '<i>' + quando + '</i>' : (s ? '' : '<i>—</i>')) + '</span>';
 }
+/* O prazo usa i.temMeta, não i.regra: sem regra por cliente, a meta por usina (zcMetaUsina) ainda calcula um
+   prazo válido (2026-12-16, correção do 2C) — só fica "sem regra" quando NENHUMA das duas fontes resolveu. */
 function farolPrazoHtml(i){
-  if (!i.regra) return '<span class="zel-farol-prazo zel-tom-mudo" data-rot="Prazo" title="O cliente não tem regra de contrato cadastrada: não há prazo para conferir.">sem regra</span>';
+  if (!i.temMeta) return '<span class="zel-farol-prazo zel-tom-mudo" data-rot="Prazo" title="Sem regra do cliente nem meta por usina cadastrada: não há prazo para conferir.">sem regra</span>';
   if (!i.mob) return '<span class="zel-farol-prazo zel-tom-mudo" data-rot="Prazo" title="A usina não tem data de mobilização no cadastro: o prazo não começa a contar.">sem mobilização</span>';
   var txt = i.left < 0 ? 'venceu há ' + (-i.left) + ' d' : (i.left === 0 ? 'vence hoje' : 'faltam ' + i.left + ' d');
   return '<span class="zel-farol-prazo" data-rot="Prazo" title="Mobilização em ' + fmtDate(i.mob) + '. O período do contrato vai até ' + fmtDate(i.lim) + '.">' + fmtDate(i.lim) + '<i>' + txt + '</i></span>';
@@ -5045,9 +5116,10 @@ function farolGruposDe(lista, porResp){
   var mapa = {}, ordem = [];
   lista.forEach(function(i){
     var k = porResp ? (i.usina.responsavelOM || 'Sem responsável') : (i.usina.cliente || 'Sem cliente');
-    if (!mapa[k]) { mapa[k] = { chave: k, itens: [], regra: null }; ordem.push(mapa[k]); }
+    if (!mapa[k]) { mapa[k] = { chave: k, itens: [], regra: null, temAlgumaMeta: false }; ordem.push(mapa[k]); }
     mapa[k].itens.push(i);
     if (i.regra) mapa[k].regra = i.regra;
+    if (i.temMeta) mapa[k].temAlgumaMeta = true;
   });
   return ordem.sort(function(a, b){ return (b.regra ? 1 : 0) - (a.regra ? 1 : 0) || b.itens.length - a.itens.length || a.chave.localeCompare(b.chave, 'pt-BR'); });
 }
@@ -5060,13 +5132,15 @@ function farolBarraHtml(lista, campo){
 }
 function farolGrupoHtml(g, aberto, porResp, meses){
   var n = g.itens.length;
+  /* Mini-barra de progresso: além da regra por cliente, conta também quando a meta vem por usina
+     (zcMetaUsina, sem regra única do grupo pra citar — 2026-12-16, correção do 2C). */
   var mini = function(campo, nome){
-    if (!g.regra) return '<span></span>';
+    if (!g.regra && !g.temAlgumaMeta) return '<span></span>';
     var ok = g.itens.filter(function(i){ return i[campo] === 'feito_periodo'; }).length;
     return '<span class="zel-farol-mini" title="' + nome + ': ' + ok + ' de ' + n + ' no prazo">' + farolBarraHtml(g.itens, campo) + '<i>' + ok + ' de ' + n + '</i></span>';
   };
   var nota = g.regra ? zelPlural(g.regra.minRocagens || 0, 'roçagem', 'roçagens') + ' e ' + zelPlural(g.regra.minLavagens || 0, 'lavagem', 'lavagens') + ' em ' + meses + ' meses'
-    : (porResp ? '' : 'Sem regra de contrato cadastrada');
+    : (porResp ? '' : (g.temAlgumaMeta ? 'Meta por usina (sem regra única do cliente)' : 'Sem regra de contrato cadastrada'));
   return '<button type="button" class="zel-lst-grupo" data-farol-grupo="' + esc(g.chave) + '" aria-expanded="' + (aberto ? 'true' : 'false') + '">' +
     '<span class="zel-seta">' + (aberto ? '▾' : '▸') + '</span>' +
     '<span class="zel-lst-grupo-tit"><b>' + esc(g.chave) + '</b><span>' + zelPlural(n, 'usina', 'usinas') + '</span>' +
@@ -5147,7 +5221,7 @@ function renderAnaliseServicos(){
   else {
     html += '<div class="zel-lst zel-lst--farol"><div class="zel-lst-cab"><span></span><span>Usina</span><span>Prazo do contrato</span><span>Roçagem</span><span>Lavagem</span></div>';
     farolGruposDe(rows, porResp).forEach(function(g){
-      var aberto = ui.farolGrupos[g.chave] != null ? ui.farolGrupos[g.chave] : (filtrando || !!g.regra);
+      var aberto = ui.farolGrupos[g.chave] != null ? ui.farolGrupos[g.chave] : (filtrando || !!g.regra || !!g.temAlgumaMeta);
       html += farolGrupoHtml(g, aberto, porResp, meses);
       if (aberto) g.itens.forEach(function(i){ html += farolLinhaHtml(i, !!ui.analiseAbertos[i.usina.id]); });
     });
@@ -10602,6 +10676,7 @@ function renderLinhaDoTempo(contexto){
       var rotuloDatas = (i.partes && i.partes.length ? i.partes : [[i.planIni, i.planFim]]).map(function(t){ return fmtDate(t[0]).slice(0, 5) + '–' + fmtDate(t[1]).slice(0, 5); }).join(' · ');
       var rotuloReal = i.realIni ? ('real ' + fmtDate(i.realIni).slice(0, 5) + '–' + (i.realFim ? fmtDate(i.realFim).slice(0, 5) : '…')) : '';
       var tip = i.usinaNome + ' — ' + i.servico + ' · ' + i.fonteLabel + ' · ' + situacaoPlanoRealTexto(i) + ' · planejado ' + rotuloDatas + (rotuloReal ? ' · ' + rotuloReal : '') + (i.emergencial ? ' · emergencial' : '') + (i.conflito ? ' · ' + i.conflito : '') + ' · clique para lançar o início/fim real';
+      if (i.status === 'standby' && i.obs) borda = '2px dashed var(--warn)';
       var top = 3 + i.faixa * LANE;
       trechos.forEach(function(t, n){
         var a = Math.max(0, analiseDiasEntre(ini, t[0])), b = Math.min(dias, analiseDiasEntre(ini, t[1]) + 1);
@@ -10657,13 +10732,14 @@ function resumoLinhaDoTempoHtml(itens, contexto, todoHistorico){
         var rgb = TL_COR[i.servico] || [120,120,120], quem = i.fonte === 'rota' ? 'Rota da Equipe' : (i.fonteLabel || '');
         var plano = i.partes && i.partes.length ? i.partes.map(function(t){ return per(t[0], t[1]); }).join('') : per(i.planIni, i.planFim);
         var real = i.realIni ? (i.realFim ? per(i.realIni, i.realFim) : '<span class="tl-res-per" title="Começou e ainda não tem o fim real">desde ' + dm(i.realIni) + '</span>') : '<span class="tl-res-vazio">—</span>';
+        var sitTitulo = (TL_STATUS_LABEL[i.status] || i.status || '') + (i.status === 'standby' && i.obs ? ' — ' + i.obs : '');
         return '<tr data-tl-resumo-item="' + esc(i.chave) + '" tabindex="0" title="Clique para lançar o início e o fim real">' +
           '<td class="tl-res-usina" title="' + esc(i.usinaNome) + '">' + esc(i.usinaNome) + '</td>' +
           '<td title="' + esc(nomeServicoCurto(i.servico)) + '"><span class="tl-res-serv"><span class="tl-res-cor" style="background:rgb(' + rgb.join(',') + ');"></span>' + esc(nomeServicoCurto(i.servico)) + '</span></td>' +
           '<td class="tl-res-data">' + plano + '</td>' +
           '<td class="tl-res-data">' + real + '</td>' +
           '<td><span class="tl-res-forn"><span title="' + esc(quem) + '">' + esc(quem) + '</span>' + (i.emergencial ? '<span class="tl-res-tag" title="Antecipação fora do contrato">emergencial</span>' : '') + '</span></td>' +
-          '<td class="tl-res-sit"><span class="tl-res-sit-in"><span title="' + esc(TL_STATUS_LABEL[i.status] || i.status || '') + '">' + esc(i.status === 'proposto' ? 'A confirmar' : (TL_STATUS_LABEL[i.status] || i.status || '')) + '</span>' + (i.atrasado ? '<span class="tl-res-atraso">Atrasado</span>' : '') + (i.conflito ? '<span class="tl-res-atraso" title="' + esc(i.conflito) + '">Atenção</span>' : '') + '</span></td></tr>';
+          '<td class="tl-res-sit"><span class="tl-res-sit-in"><span' + (i.status === 'standby' ? ' class="tl-res-standby"' : '') + ' title="' + esc(sitTitulo) + '">' + esc(i.status === 'proposto' ? 'A confirmar' : (TL_STATUS_LABEL[i.status] || i.status || '')) + '</span>' + (i.atrasado && i.status !== 'standby' ? '<span class="tl-res-atraso">Atrasado</span>' : '') + (i.conflito ? '<span class="tl-res-atraso" title="' + esc(i.conflito) + '">Atenção</span>' : '') + '</span></td></tr>';
       }).join('') + '</tbody></table>';
   }
   var cabemDuas = lista.length > 8 && window.innerWidth >= (ui.familia ? 1500 : 1120);
@@ -14146,9 +14222,13 @@ function itensPlanejadosLinhaDoTempo(){
   return planejadosAtivos().map(function(p){
     var partes = Array.isArray(p.partes) && p.partes.length ? p.partes : null;
     var ini = partes ? partes[0][0] : p.inicio, fim = partes ? partes[partes.length - 1][1] : (p.fim || p.inicio);
-    return montarPlanoReal({ chave: 'plan:' + p.id, fonte: 'planejado', fonteChave: 'planejado', fonteLabel: p.executor || 'A definir', usinaId: p.usinaId || null, usinaNome: p.usinaNome || '—',
+    var item = montarPlanoReal({ chave: 'plan:' + p.id, fonte: 'planejado', fonteChave: 'planejado', fonteLabel: p.executor || 'A definir', usinaId: p.usinaId || null, usinaNome: p.usinaNome || '—',
       servico: p.servico, partes: partes, emergencial: !!p.emergencial, planId: p.id, obs: p.obs || null, confirmado: p.status === 'confirmado' || p.status === 'feito' },
       ini || null, fim || null, p.inicioReal || null, p.fimReal || null, p.status === 'feito');
+    /* Standby (serviço parado, ex.: fornecedor sem pagamento avisou que ia parar) é um status à
+       parte, não calculado por data — montarPlanoReal não sabe dele, então sobrepõe depois. */
+    if (p.status === 'standby') item.status = 'standby';
+    return item;
   });
 }
 /* editor do planejado */
@@ -14161,12 +14241,12 @@ function modalPlanejado(){
     '<div class="modal-body"><datalist id="pln-usinas">' + usinasOpts + '</datalist>' +
       '<div class="field"><label for="pln-usina">Usina *</label><input id="pln-usina" list="pln-usinas" placeholder="Escolha do cadastro"' + (p ? ' disabled' : '') + '></div>' +
       '<div class="field-row"><div class="field"><label for="pln-servico">Serviço</label><select id="pln-servico"><option value="ROÇAGEM">Roçagem</option><option value="LIMPEZA DE MÓDULOS">Lavagem</option><option value="PODA QUÍMICA">Poda química</option></select></div>' +
-      '<div class="field"><label for="pln-status">Situação</label><select id="pln-status"><option value="proposto">Proposto</option><option value="confirmado">Confirmado</option><option value="feito">Feito</option></select></div></div>' +
+      '<div class="field"><label for="pln-status">Situação</label><select id="pln-status"><option value="proposto">Proposto</option><option value="confirmado">Confirmado</option><option value="feito">Feito</option><option value="standby">Standby (parado)</option></select></div></div>' +
       '<div class="field-row">' + field('pln-inicio', 'Início *', 'date') + field('pln-fim', 'Fim *', 'date') + '</div>' +
       '<div id="pln-partes-aviso" class="cell-muted" style="font-size:11.5px;margin:-4px 0 8px;"></div>' +
       field('pln-executor', 'Executor (diarista, técnico, fornecedor…) *', 'text') +
       '<label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin:4px 0 8px;"><input type="checkbox" id="pln-emergencial" style="width:auto;"> Emergencial / esporádico (antecipar fora do contrato)</label>' +
-      field('pln-obs', 'Observação', 'text') +
+      field('pln-obs', 'Observação' + ' (em Standby, obrigatória — o motivo de ter parado)', 'text') +
       '<div class="modal-actions">' + (p ? '<button class="btn btn-ghost" id="btn-excluir-planejado" style="margin-right:auto;">Excluir</button>' : '') + '<button class="btn btn-ghost" data-close="overlay-planejado">Cancelar</button><button class="btn btn-primary" id="btn-salvar-planejado">Salvar</button></div>' +
     '</div></div></div>';
 }
@@ -14194,8 +14274,10 @@ function onSalvarPlanejado(){
   if (!ini) { showToast('Informe o início.'); return; }
   if (fim < ini) { showToast('O fim não pode ser antes do início.'); return; }
   if (!executor) { showToast('Informe quem vai executar.'); return; }
-  var dados = { servico: document.getElementById('pln-servico').value, status: document.getElementById('pln-status').value, executor: executor,
-    emergencial: document.getElementById('pln-emergencial').checked, obs: document.getElementById('pln-obs').value.trim() || null, atualizadoEm: new Date().toISOString(), atualizadoPor: whoami() };
+  var statusSel = document.getElementById('pln-status').value, obsVal = document.getElementById('pln-obs').value.trim();
+  if (statusSel === 'standby' && !obsVal) { showToast('Em Standby, informe o motivo na Observação.'); return; }
+  var dados = { servico: document.getElementById('pln-servico').value, status: statusSel, executor: executor,
+    emergencial: document.getElementById('pln-emergencial').checked, obs: obsVal || null, atualizadoEm: new Date().toISOString(), atualizadoPor: whoami() };
   if (p) {
     var partes = Array.isArray(p.partes) && p.partes.length ? p.partes : null;
     var mudouDatas = !partes ? (ini !== p.inicio || fim !== p.fim) : (ini !== partes[0][0] || fim !== partes[partes.length - 1][1]);
@@ -14987,7 +15069,7 @@ function bindEventsHistoricoFinanceiro(app){
    O status antigo continua para o resto do app: feito (fim real) / execucao (início real) /
    confirmado / proposto. Na rota, "em andamento" agora só existe com início real lançado; antes
    bastava a data. */
-var TL_STATUS_LABEL = { feito: 'Finalizado', execucao: 'Em andamento', confirmado: 'Planejado', proposto: 'Planejado (a confirmar)' };
+var TL_STATUS_LABEL = { feito: 'Finalizado', execucao: 'Em andamento', confirmado: 'Planejado', proposto: 'Planejado (a confirmar)', standby: 'Standby' };
 function segmentosPlanoReal(PI, PF, RI, RF, T){
   var segs = [];
   function add(de, ate, tipo){ if (de && ate && de <= ate) segs.push({ de: de, ate: ate, tipo: tipo }); }
@@ -15043,7 +15125,7 @@ function tlPassaSituacao(i, sit){
   if (sit === 'atrasado') return i.status !== 'feito' && !!i.atrasado;
   return i.status !== 'feito' && i.status !== 'execucao';
 }
-function situacaoPlanoRealTexto(i){ return (TL_STATUS_LABEL[i.status] || i.status || '') + (i.atrasado ? ' · atrasado' : ''); }
+function situacaoPlanoRealTexto(i){ return (TL_STATUS_LABEL[i.status] || i.status || '') + (i.atrasado && i.status !== 'standby' ? ' · atrasado' : '') + (i.status === 'standby' && i.obs ? ' — ' + i.obs : ''); }
 /* Estilo de cada pedaço da barra */
 function estiloSegmentoTL(tipo, rgb){
   var c = rgb.join(',');
@@ -16178,7 +16260,7 @@ function renderShell(){
     cotacoes: '<button class="btn btn-primary" id="btn-nova-cot">+ Nova cotação</button>',
     aprovacao: '<button class="btn btn-ghost" id="btn-exportar-aprovacao" title="Exportar (.csv) as cotações que estão na Fila de Aprovação agora, com os filtros atuais">Exportar (.csv)</button><button class="btn btn-ghost" id="btn-simular-aprovacao" title="Simular o impacto de uma ou mais cotações no orçamento mensal antes de aprovar de verdade">Simular impacto</button><button class="btn btn-primary" id="btn-nova-cot">+ Nova cotação</button>',
     prioridades: '<button class="btn btn-primary" id="btn-nova-prioridade">+ Nova prioridade</button>',
-    usinas: '<button class="btn btn-ghost" id="btn-importar-usinas">Importar planilha (.xlsx)</button><input type="file" id="usinas-import-file" accept=".xlsx" style="display:none;"><button class="btn btn-primary" id="btn-nova-usina">+ Nova usina</button>',
+    usinas: '<button class="btn btn-ghost" id="btn-exportar-usinas">Exportar planilha (.xlsx)</button><button class="btn btn-ghost" id="btn-importar-usinas">Importar planilha (.xlsx)</button><input type="file" id="usinas-import-file" accept=".xlsx" style="display:none;"><button class="btn btn-primary" id="btn-nova-usina">+ Nova usina</button>',
     rodadas: '<button class="btn btn-primary" id="btn-nova-rodada">+ Nova rodada</button>',
     planejamento: '<button class="btn btn-ghost" id="btn-importar-cronograma-contratos" title="Resumo Zeladoria (.xlsx, aba Cronograma) ou Cronograma executivo (.html)">Importar cronograma (.xlsx / .html)</button><input type="file" id="cronograma-contratos-file" accept=".xlsx,.html,.htm" style="display:none;">',
     contratos: '<button class="btn btn-ghost" id="btn-importar-escopo-contratos" title="Resumo Zeladoria — aba Valores por Usina">Importar escopo (.xlsx)</button><input type="file" id="escopo-contratos-file" accept=".xlsx" style="display:none;"><button class="btn btn-primary" id="btn-novo-contrato">+ Novo contrato</button>',
@@ -18282,6 +18364,7 @@ function bindEvents(){
     var row = btn.closest('.usina-extra-row');
     if (row) row.remove();
   });
+  var btnExportarUsinas = document.getElementById('btn-exportar-usinas'); if (btnExportarUsinas) btnExportarUsinas.addEventListener('click', exportarUsinasPlanilha);
   var btnImportarUsinas = document.getElementById('btn-importar-usinas'); if (btnImportarUsinas) btnImportarUsinas.addEventListener('click', iniciarImportacaoUsinas);
   var usinasImportFile = document.getElementById('usinas-import-file'); if (usinasImportFile) usinasImportFile.addEventListener('change', onArquivoUsinasSelecionado);
   var btnImportarFinanceiro = document.getElementById('btn-importar-financeiro'); if (btnImportarFinanceiro) btnImportarFinanceiro.addEventListener('click', iniciarImportacaoFinanceiro);
@@ -19812,6 +19895,32 @@ function onArquivoUsinasSelecionado(ev){
       ev.target.value = '';
     };
     reader.readAsArrayBuffer(file);
+  });
+}
+/* Exportar planilha das usinas (mesmas colunas do Importar, na mesma ordem — a coluna ID
+   sai com o id já cadastrado (ex.: USN-003), então reimportar esse mesmo arquivo depois
+   atualiza as usinas no lugar em vez de duplicar). */
+function exportarUsinasPlanilha(){
+  var linhas = usinasAtivas();
+  if (!linhas.length) { showToast('Nenhuma usina para exportar.'); return; }
+  carregarSheetJS(function(){
+    var cab = Object.keys(USINA_HEADER_MAP);
+    var corpo = linhas.map(function(u){
+      return cab.map(function(h){
+        var campo = USINA_HEADER_MAP[h];
+        if (campo === '_idPlanilha') return u.id || '';
+        var v = u[campo];
+        return v == null ? '' : v;
+      });
+    });
+    var ws = XLSX.utils.aoa_to_sheet([cab].concat(corpo));
+    ws['!cols'] = cab.map(function(){ return { wch: 18 }; });
+    ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: corpo.length, c: cab.length - 1 } }) };
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'DADOS USINAS');
+    var arquivo = 'usinas_' + hoje() + '.xlsx';
+    XLSX.writeFile(wb, arquivo);
+    showToast('Planilha baixada: ' + arquivo);
   });
 }
 /* ---------- importação da planilha semanal de Financeiro (.xlsx, aba BD_Financeiro) ----------
