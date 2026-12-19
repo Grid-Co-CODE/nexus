@@ -70,8 +70,8 @@ def _token() -> str:
     cred = _credencial()
     if cred is None:
         raise Recusado("sem a credencial do Fracttal (a do OS Creator)")
-    import requests
-    r = requests.post(f"{BASE}/oauth/token", timeout=20, data={
+    from ..casca import fracttal_http
+    r = fracttal_http.post(f"{BASE}/oauth/token", timeout=20, data={
         "grant_type": "client_credentials", "client_id": cred.client_id, "client_secret": cred.client_secret})
     r.raise_for_status()
     j = r.json()
@@ -90,8 +90,7 @@ def ler(path: str, method: str = "GET", body=None):
         raise Recusado("o Nexus não escreve no Fracttal")
     if _FORNECEDOR is not None:
         return _FORNECEDOR(path)
-    import requests
-    from ..casca import fracttal_conta
+    from ..casca import fracttal_conta, fracttal_http
     token = _token()
     esperas = () if has_request_context() else ESPERAS_RECUSA_S
     for tentativa in range(len(esperas) + 1):
@@ -107,7 +106,8 @@ def ler(path: str, method: str = "GET", body=None):
             # A reserva vale para o 1º salto: se o Fracttal redirecionar um destes caminhos (o requests segue sozinho), o 2º
             # salto sai sem ela e espera a vez com a vaga na mão. Ficou só o aviso, sem `allow_redirects=False`: ninguém
             # conferiu, sem ir ao Fracttal, se algum caminho redireciona, e o False faria essa leitura falhar
-            r = requests.get(f"{BASE}/api/{path.lstrip('/')}", timeout=30,
+            # pela conexão reaproveitada (19/12/2026, `casca/fracttal_http.py`): a que não abre tenta de novo em 5 s
+            r = fracttal_http.get(f"{BASE}/api/{path.lstrip('/')}", timeout=30,
                              headers={"Authorization": "Bearer " + token, "Accept": "application/json"})
         if r.status_code not in (406, 429):
             break

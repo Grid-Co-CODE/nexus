@@ -26,7 +26,10 @@ def _sem_a_rede_do_fracttal(monkeypatch):
         if (urlsplit(request.url).hostname or "").lower().endswith("fracttal.com"):
             raise requests.ConnectionError(BLOQUEIO_DO_FRACTTAL, request=request)
         return enviar(self, request, **kwargs)
-    monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", send)
+    # num monkeypatch PRÓPRIO (19/12/2026): o `monkeypatch.undo()` do meio de um teste (`test_oscreator_solic_pcm`) tirava
+    # o bloqueio junto, e o pedido seguinte foi ao Fracttal de verdade (403 com o JWT falso, nada gravado)
+    proprio = pytest.MonkeyPatch()
+    proprio.setattr(requests.adapters.HTTPAdapter, "send", send)
     # a leitura do OS Creator que cai tenta de novo depois de uma pausa (14/12/2026); o bloqueio acima é uma queda, e com a
     # pausa de verdade a suíte passou dos 55 min: nos testes, a 2ª tentativa sai na hora
     api = sys.modules.get("api")
@@ -35,6 +38,21 @@ def _sem_a_rede_do_fracttal(monkeypatch):
     # o link de cada foto fica guardado 1 h (15/12/2026): o de um teste não vale no seguinte
     if api is not None and hasattr(api, "esquecer_links"):
         api.esquecer_links()
+    yield
+    proprio.undo()
+
+
+@pytest.fixture(autouse=True)
+def _conexao_do_fracttal_pelo_requests():
+    """A conexão reaproveitada com o Fracttal (`nexus/casca/fracttal_http.py`, 19/12/2026) vira o próprio módulo `requests`
+    nos testes: os que já trocam o `requests.post`, o `get` ou o `request` seguem valendo sem saber dela, e o bloqueio de
+    cima continua no adaptador. Quem testa a conexão de verdade pede `fracttal_http._nova()` (ver
+    `tests/test_casca_fracttal_http_19_12.py`). Num monkeypatch PRÓPRIO: o teste que chama `monkeypatch.undo()` no meio
+    (`test_oscreator_solic_pcm`) desfazia junto este calço, e o pedido seguinte saía pela sessão de verdade."""
+    from nexus.casca import fracttal_http
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(fracttal_http, "sessao", lambda: requests)
+        yield
 
 
 @pytest.fixture(autouse=True)

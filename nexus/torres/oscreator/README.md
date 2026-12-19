@@ -3953,6 +3953,31 @@ leitura o Fracttal recusava ficava sem ticket por 30 min. Levi escolheu a "Opç�
   a gravação falha e diz. A página do chamado mostra o campo do ticket também na OS sem a subtarefa.
 - **Como provar:** `tests/test_oscreator_ticket_sem_subtarefa_17_12.py`.
 
+## O Fracttal fora do alcance do servidor (19/12/2026)
+- **O caso:** em 17 e 18/12/2026 o Status do chamado e o Ticket no fornecedor (a página do chamado, aberta também pela
+  Engenharia) não gravaram, com "Failed to establish a new connection: [Errno 101] Network is unreachable": o servidor
+  não abria a conexão com o Fracttal, e o PC e o App de Campo abriam. O COS tinha medido o mesmo em 16/12 (as conexões
+  NOVAS do servidor perdiam o aperto de mão em ~50% das vezes).
+- **A conexão reaproveitada** (`nexus/casca/fracttal_http.py`): todo pedido do clone ao Fracttal (o RPC, o REST, o token
+  e a criação de OS; não o login, a renovação, o S3 da Amazon nem o download de imagem) e o REST do
+  `campo/fracttal.py` saem por UMA sessão do processo, com a conexão guardada (até 16 por endereço). A que não abre em 5 s
+  tenta mais 2 vezes, na leitura e na gravação (nada saiu, nada foi gravado); a resposta que não vem não se repete ali.
+  Sem cookie: quem fala com o Fracttal é a pessoa, pelo cabeçalho.
+- **`api.SemConexao`** (filho do `FracttalError`, não do `ConexaoCaiu`): a conexão nem abriu. O `_rpc_chamar` não a
+  relê (as tentativas já foram) e a mensagem começa com "Erro de conexão (RPC ...)" e diz que nada foi gravado.
+- **O Status e o Local da falha** gravam só no banco da Gridco: com o Fracttal fora (`_sem_rede`: o `SemConexao`, o
+  `ConexaoCaiu` e o "Erro de conexão"), a OS é conferida pela lista central guardada (`_os_da_copia`: o mesmo id, a
+  situação, o código do ativo e a nota) e a mensagem diz isso. A OS fora da lista, ou com outro id, dá o erro de antes.
+- **O Ticket no fornecedor** com o Fracttal fora (na conferência ou na gravação da subtarefa) fica numa observação do
+  tipo ticket com `extra.pendente_fracttal` (`_ticket_pendente`). Enquanto for a ÚLTIMA entrada de ticket da OS
+  (`chamados_obs_store.ticket_pendente`), o quadro (`montar_quadro(tickets_pend=...)`), a página e o Raio X a mostram por
+  cima da subtarefa. A próxima abertura do chamado a leva à subtarefa (`_levar_ticket_pendente`, só com pendente: a
+  abertura de sempre não faz pedido a mais) e grava a entrada `levado_ao_fracttal`; falhou, fica para a próxima. Gravar o
+  mesmo valor de novo é seguro (a gravação que chegou e perdeu a resposta).
+- **Como provar:** `tests/test_casca_fracttal_http_19_12.py` (a sessão de verdade contra um servidor local: as tentativas,
+  os 5 s, uma conexão para três pedidos, nenhum cookie; o status pela cópia; o ticket pendente, no quadro e levado na
+  abertura). Nos outros testes a sessão é o próprio `requests` (o `conftest`).
+
 ## As OS de acompanhamento sem a etiqueta CHAMADOS (17/12/2026)
 - **O caso:** oito OS "Acompanhamento de chamado" no nome da analista de chamados (as de 30/11) não apareciam em Garantias:
   o quadro lê só as OS com a etiqueta CHAMADOS (`api.list_chamados` e `lista_central.garantias`), e elas foram criadas sem

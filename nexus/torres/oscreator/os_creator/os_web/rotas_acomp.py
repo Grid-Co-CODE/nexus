@@ -660,8 +660,12 @@ def _montar(forcar: bool = False) -> dict:
         else:
             d, erro = _ler_quadro(forcar, dono)
         ultimas, fins, status, tickets_obs, tickets_reg, erro_obs = f_obs.result()
+    try:
+        tickets_pend = obs_store.ticket_pendente_por_os() if not erro_obs else {}
+    except Exception:                                   # noqa: BLE001 — sem ele, o quadro mostra o da subtarefa
+        tickets_pend = {}
     q = aw.montar_quadro(d["linhas"], d["tickets"], ultimas, aw.agora_brt(), fins, obs_lidas=not erro_obs,
-                         status=status, tickets_obs=tickets_obs, tickets_reg=tickets_reg)
+                         status=status, tickets_obs=tickets_obs, tickets_reg=tickets_reg, tickets_pend=tickets_pend)
     _com_responsavel_ufv(q)
     _andar_junto()
     return {"q": q, "d": d, "erro": erro, "erro_obs": erro_obs, "por_tras": por_tras}
@@ -943,8 +947,12 @@ def detalhe(folio):
     item = aw.item_do_ticket(det.get("subtarefas"))
     if item is not None:                    # o ticket lido agora vai ao quadro guardado (18/12/2026)
         _lembrar_ticket(wid, str(item.get("resposta") or "").strip())
+    # o ticket gravado com o Fracttal fora (19/12/2026) vai à subtarefa agora, e até lá vale mais que ela
+    pendente = obs_store.ticket_pendente(obs) if not erro_obs else ""
+    if pendente:
+        _levar_ticket_pendente(folio, wid, obs, item)
     # sem a subtarefa (ou com ela vazia), vale o ticket que a tela gravou nas observações (17/12/2026)
-    ticket = str((item or {}).get("resposta") or "").strip() or obs_store.ticket_das_obs(obs)
+    ticket = pendente or str((item or {}).get("resposta") or "").strip() or obs_store.ticket_das_obs(obs)
     if linha is None:                                  # fora da lista (mais velha que DIAS_BUSCA): o mínimo do detalhe
         linha = {"id": wid, "folio": folio, "note": nota, "descricao": det.get("descricao"), "ativo": det.get("ativo"),
                  "status_id": 3 if det.get("data_fim") else 1, "atribuido_a": det.get("responsavel")}
@@ -1007,20 +1015,111 @@ def _erro(msg, status=400):
     return jsonify({"erro": str(msg)}), status
 
 
-def _os_conferida(folio: int, wid) -> tuple:
+def _sem_rede(e) -> bool:
+    """O Fracttal fora do alcance do servidor: a conexão que nem abriu, a que caiu, o tempo esgotado. Não é a sessão vencida
+    nem o Fracttal que respondeu recusando."""
+    if isinstance(e, api.SessionExpired):
+        return False
+    return isinstance(e, (api.SemConexao, api.ConexaoCaiu)) or str(e).startswith("Erro de conexão")
+
+
+def _os_da_copia(folio, wid) -> tuple:
+    """(wid, detalhe mínimo) da OS pela lista central de OS guardada no servidor, sem pedido ao Fracttal; (None, None) se ela
+    não tem a OS, ou tem com outro id. O detalhe traz só o que o status e o local conferem: o nº, a situação, o código do
+    ativo e a nota (`da_copia`: a tela diz que a conferência foi pela cópia)."""
+    import os_central
+    r = os_central.atual().por_folio.get(str(folio))
+    if r is None or (wid and int(r.id) != int(wid)):
+        return None, None
+    return int(r.id), {"folio": str(r.folio), "status_id": r.status_id, "code": r.code or "",
+                       "notas": r.note or "", "da_copia": True}
+
+
+def _os_conferida(folio: int, wid, copia_sem_rede: bool = False) -> tuple:
     """(wid, detalhe) — o id que o navegador mandou tem de ser o DESTA OS. Sem conferir, um id trocado gravaria o ticket
-    na OS de outro chamado."""
+    na OS de outro chamado.
+
+    `copia_sem_rede` (19/12/2026, o print do Status do chamado com "[Errno 101] Network is unreachable"): para o que grava SÓ
+    no banco da Gridco (o status, o local da falha), o Fracttal fora do alcance não impede a gravação: a OS é conferida pela
+    lista central guardada (`_os_da_copia`). Sem a OS nela, vale o erro do Fracttal."""
     try:
         wid = int(wid or 0)
     except (TypeError, ValueError):
         wid = 0
-    wid = wid or api._wo_id_por_folio(folio)
-    if not wid:
-        return None, None
-    det = _detalhe_enxuto(wid)                         # a conferência não usa a solicitação nem a OS pai
+    try:
+        wid = wid or api._wo_id_por_folio(folio)
+        if not wid:
+            return None, None
+        det = _detalhe_enxuto(wid)                     # a conferência não usa a solicitação nem a OS pai
+    except api.FracttalError as e:
+        if not (copia_sem_rede and _sem_rede(e)):
+            raise
+        achado = _os_da_copia(folio, wid)
+        if achado[0] is None:
+            raise
+        log.warning("Fracttal fora do alcance (%s): a OS %s foi conferida pela lista guardada", str(e)[:120], folio)
+        return achado
     if str(det.get("folio") or "") != str(folio):
         return None, None
     return wid, det
+
+
+AVISO_DA_COPIA = " O Fracttal não respondeu agora: conferi a OS pela lista guardada no Nexus."
+TICKET_PENDENTE = ("O Fracttal não respondeu agora: o ticket ficou gravado nas observações do Nexus, já aparece no quadro e "
+                   "vai para a subtarefa da OS %s no Fracttal sozinho, na próxima vez que alguém abrir este chamado.")
+
+
+def _ticket_pendente(folio, wid, novo, det=None):
+    """O ticket gravado com o Fracttal fora do alcance (19/12/2026): uma observação do tipo ticket com o nº e a marca
+    `pendente_fracttal` no banco da Gridco. O quadro, a página e o Raio X o mostram por cima da subtarefa
+    (`obs_store.ticket_pendente`), e a próxima abertura do chamado o leva ao Fracttal (`_levar_ticket_pendente`)."""
+    obs, erro = _obs_do_os(folio)
+    if erro:
+        return _erro(erro + " O Fracttal também não respondeu: o ticket não foi gravado.", 502)
+    antigo = obs_store.ticket_pendente(obs) or obs_store.ticket_registrado(obs)
+    if antigo == novo and obs_store.ticket_pendente(obs):
+        return jsonify({"ok": True, "ticket": novo, "mensagem": "O ticket já era este.", "aviso": ""})
+    if not wid or not det:
+        wid, det = _os_da_copia(folio, wid)
+    nome, email = _quem()
+    try:
+        obs_store.adicionar(folio, aw.texto_ticket(novo, antigo), "ticket", ativo=(det or {}).get("code") or "",
+                            quem=nome, email=email, extra={"ticket": novo, "pendente_fracttal": True})
+    except ga.SemCredencial as e:
+        return _erro(e, 403)
+    except (requests.RequestException, ValueError) as e:
+        return _erro("O Fracttal não respondeu e o ticket não entrou no banco da Gridco: %s" % str(e)[:160], 502)
+    if wid:
+        _ajustar(wid, ticket=novo)
+    return jsonify({"ok": True, "ticket": novo, "aviso": "", "pendente": True, "mensagem": TICKET_PENDENTE % folio})
+
+
+def _levar_ticket_pendente(folio, wid, obs, item=None) -> str:
+    """Leva ao Fracttal o ticket gravado com ele fora (`_ticket_pendente`), quando o chamado é aberto e o Fracttal responde.
+    Devolve o nº levado, ou "" (nada pendente, ou não deu: fica para a próxima abertura). Só lê o Fracttal se HÁ pendente:
+    a abertura de sempre não faz pedido a mais. A OS sem a subtarefa do ticket fecha a pendência só no banco (o nº já mora
+    nas observações, como na `_ticket_nas_observacoes`). Gravar o mesmo valor de novo não muda nada no Fracttal: se a 1ª
+    gravação chegou lá e só a resposta se perdeu, levar de novo é seguro."""
+    pend = obs_store.ticket_pendente(obs)
+    if not pend or not wid:
+        return ""
+    try:
+        if item is None:
+            item = aw.item_do_ticket((_detalhe_enxuto(wid) or {}).get("subtarefas"))
+        com_subtarefa = bool(item and item.get("id_form_item") and item.get("id_tarefa"))
+        if com_subtarefa and str(item.get("resposta") or "").strip() != pend:
+            api.salvar_subtarefas(wid, item["id_tarefa"], [{"id_form_item": item["id_form_item"], "valor": pend,
+                                                           "tipo": item.get("tipo_id") or 1}])
+        nome, email = _quem()
+        texto = ("Ticket %s levado ao Fracttal (gravado antes com o Fracttal fora do alcance)." % pend if com_subtarefa
+                 else "Ticket %s fica nas observações (a OS não tem a subtarefa do ticket no Fracttal)." % pend)
+        obs_store.adicionar(folio, texto, "ticket", quem=nome, email=email,
+                            extra={"ticket": pend, "levado_ao_fracttal": com_subtarefa})
+        _lembrar_ticket(wid, pend)
+        return pend
+    except Exception:                                   # noqa: BLE001 — a página abre; a próxima abertura tenta de novo
+        log.warning("o ticket pendente da OS %s não foi ao Fracttal agora", folio, exc_info=True)
+        return ""
 
 
 def _anotar(folio, texto, tipo, det) -> str:
@@ -1092,7 +1191,14 @@ def api_ticket(folio):
         return _erro("Escreva o nº do ticket ou do protocolo.")
     if len(novo) > 120:
         return _erro("O nº do ticket passa de 120 caracteres.")
-    wid, det = _os_conferida(folio, c.get("wid"))
+    # O Fracttal fora do alcance (19/12/2026, o print com "[Errno 101] Network is unreachable"): o ticket fica no banco da
+    # Gridco, pendente, e vai à subtarefa na próxima abertura do chamado (`_ticket_pendente`, `_levar_ticket_pendente`).
+    try:
+        wid, det = _os_conferida(folio, c.get("wid"))
+    except api.FracttalError as e:
+        if not _sem_rede(e):
+            raise
+        return _ticket_pendente(folio, c.get("wid"), novo)
     if not wid:
         return _erro("Não achei a OS %s no Fracttal." % folio, 404)
     item = aw.item_do_ticket(det.get("subtarefas"))
@@ -1101,8 +1207,13 @@ def api_ticket(folio):
     antigo = str(item.get("resposta") or "").strip()
     if antigo == novo:
         return jsonify({"ok": True, "ticket": novo, "mensagem": "O ticket já era este.", "aviso": ""})
-    api.salvar_subtarefas(wid, item["id_tarefa"], [{"id_form_item": item["id_form_item"], "valor": novo,
-                                                   "tipo": item.get("tipo_id") or 1}])
+    try:
+        api.salvar_subtarefas(wid, item["id_tarefa"], [{"id_form_item": item["id_form_item"], "valor": novo,
+                                                       "tipo": item.get("tipo_id") or 1}])
+    except api.FracttalError as e:
+        if not _sem_rede(e):
+            raise
+        return _ticket_pendente(folio, wid, novo, det)
     _ajustar(wid, ticket=novo)                  # a volta ao quadro mostra o ticket sem reler o Fracttal (20/10/2026)
     aviso = _anotar(folio, aw.texto_ticket(novo, antigo), "ticket", det)
     return jsonify({"ok": True, "ticket": novo, "mensagem": "Ticket gravado na OS %s." % folio, "aviso": aviso})
@@ -1118,7 +1229,7 @@ def api_status(folio):
     novo = " ".join(str(c.get("status") or "").split())
     if novo and novo not in aw.STATUS_CHAMADO:
         return _erro("Status fora da lista: %s." % novo)
-    wid, det = _os_conferida(folio, c.get("wid"))
+    wid, det = _os_conferida(folio, c.get("wid"), copia_sem_rede=True)   # grava só no banco: o Fracttal fora não impede
     if not wid:
         return _erro("Não achei a OS %s no Fracttal." % folio, 404)
     if det.get("status_id") in (2, 3, 4):
@@ -1137,7 +1248,8 @@ def api_status(folio):
         return _erro(e, 403)
     except requests.RequestException as e:
         return _erro("O banco da Gridco não respondeu: %s" % str(e)[:160], 502)
-    return jsonify({"ok": True, "status": novo, "mensagem": "Status gravado."})
+    return jsonify({"ok": True, "status": novo,
+                    "mensagem": "Status gravado." + (AVISO_DA_COPIA if det.get("da_copia") else "")})
 
 
 @bp.route("/api/acomp/<int:folio>/local", methods=["POST"])
@@ -1152,7 +1264,7 @@ def api_local(folio):
         locais, outro = al.limpar(c.get("locais") if isinstance(c.get("locais"), list) else [], c.get("outro"))
     except ValueError as e:
         return _erro(e)
-    wid, det = _os_conferida(folio, c.get("wid"))
+    wid, det = _os_conferida(folio, c.get("wid"), copia_sem_rede=True)   # grava só no banco, como o status
     if not wid:
         return _erro("Não achei a OS %s no Fracttal." % folio, 404)
     if _status_int(det.get("status_id")) == 4:
@@ -1174,7 +1286,8 @@ def api_local(folio):
         return _erro(e, 403)
     except requests.RequestException as e:
         return _erro("O banco da Gridco não respondeu: %s" % str(e)[:160], 502)
-    return jsonify({"ok": True, "texto": txt, "mensagem": "Local da falha gravado."})
+    return jsonify({"ok": True, "texto": txt,
+                    "mensagem": "Local da falha gravado." + (AVISO_DA_COPIA if det.get("da_copia") else "")})
 
 
 # Quem pode editar e excluir as observações (29/10/2026, Levi: "qualquer um que é ADM ou do setor de chamados"): o

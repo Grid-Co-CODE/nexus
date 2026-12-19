@@ -252,6 +252,28 @@ def ticket_registrado(obs) -> str:
     return ""
 
 
+def ticket_pendente(obs) -> str:
+    """O nº gravado com o Fracttal fora do alcance que ainda não foi à subtarefa da OS ("" sem nenhum; 19/12/2026, o print do
+    Ticket no fornecedor com "[Errno 101] Network is unreachable"). É pendente enquanto a ÚLTIMA entrada do tipo ticket da OS
+    for a que a tela gravou sem o Fracttal (`extra.pendente_fracttal`): levar ao Fracttal (`levado_ao_fracttal`) ou gravar
+    outro ticket por lá depois fecha a pendência. Enquanto pendente, ele vale mais que o da subtarefa, que é o de antes."""
+    ultima = None
+    for i, x in enumerate(obs or ()):
+        if x.get("tipo") == "ticket" and (ultima is None or (x.get("quando") or "", i) >= ultima[0]):
+            ultima = ((x.get("quando") or "", i), x)
+    extra = (ultima[1].get("extra") or {}) if ultima else {}
+    return str(extra.get("ticket") or "").strip() if extra.get("pendente_fracttal") else ""
+
+
+def ticket_pendente_por_os() -> dict:
+    """{nº da OS: `ticket_pendente`}, só as que têm, para o quadro."""
+    por_os = {}
+    for x in listar():
+        if x["tipo"] == "ticket":
+            por_os.setdefault(x["os"], []).append(x)
+    return {k: t for k, t in ((k, ticket_pendente(v)) for k, v in por_os.items()) if t}
+
+
 def ticket_registrado_por_os() -> dict:
     """{nº da OS: `ticket_registrado`}, para o quadro."""
     por_os = {}

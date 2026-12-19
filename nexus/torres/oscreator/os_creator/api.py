@@ -30,6 +30,7 @@ import hashlib
 import threading
 import requests
 from datetime import datetime, timedelta, timezone
+from nexus.casca import fracttal_http as _http      # a conexão com o Fracttal, reaproveitada (19/12/2026)
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import collections
 import contextlib
@@ -174,7 +175,7 @@ COMPANY_DESC = os.environ.get("FRACTTAL_COMPANY_DESC", "GRID CO. LTDA")
 
 # Os dois erros moram em `fracttal_erro.py` (31/10/2026, etapa 5.3): os módulos que saíram deste arquivo precisam deles e não
 # podem importar o `api` ao carregar. `api.FracttalError` e `api.SessionExpired` são os mesmos objetos de sempre.
-from fracttal_erro import ConexaoCaiu, FracttalError, SessionExpired                 # noqa: E402,F401
+from fracttal_erro import ConexaoCaiu, FracttalError, SemConexao, SessionExpired     # noqa: E402,F401
 
 
 # ── Autenticação ──────────────────────────────────────────────────────────────
@@ -192,7 +193,7 @@ def _get_token() -> str:
             raise FracttalError("Sem credenciais no .env — defina FRACTTAL_CLIENT_ID e "
                                 "FRACTTAL_CLIENT_SECRET (ou FRACTTAL_TOKEN).")
         try:
-            r = requests.post(f"{BASE}/oauth/token",
+            r = _http.post(f"{BASE}/oauth/token",
                               data={"grant_type": "client_credentials",
                                     "client_id": CLIENT_ID, "client_secret": CLIENT_SECRET},
                               timeout=20)
@@ -216,10 +217,10 @@ def _req(method: str, ep: str, **kw):
     url = f"{BASE}/api/{ep.lstrip('/')}"
     timeout = kw.pop("timeout", 30)
     try:
-        r = requests.request(method, url, headers=_headers(), timeout=timeout, **kw)
+        r = _http.request(method, url, headers=_headers(), timeout=timeout, **kw)
         if r.status_code == 401 and not STATIC_TOKEN:      # token expirou → renova 1x
             _tok["token"] = ""
-            r = requests.request(method, url, headers=_headers(), timeout=timeout, **kw)
+            r = _http.request(method, url, headers=_headers(), timeout=timeout, **kw)
         if r.status_code in (406, 429):                    # rate limit → espera e tenta 1x
             # espera de no máximo 5 s: o valor vem do Fracttal sem teto (120 segurava a thread do pedido por 120 s), e uma
             # data no lugar do número dava ValueError e 500 (auditoria de 08/11/2026)
@@ -228,9 +229,9 @@ def _req(method: str, ep: str, **kw):
             except ValueError:
                 espera = 3.0
             time.sleep(min(max(espera, 0.0), 5.0))
-            r = requests.request(method, url, headers=_headers(), timeout=timeout, **kw)
+            r = _http.request(method, url, headers=_headers(), timeout=timeout, **kw)
     except requests.RequestException as e:
-        raise FracttalError(f"Erro de conexão com o Fracttal: {e}")
+        raise _erro_de_rede(e, "Erro de conexão com o Fracttal")
     if r.status_code >= 400:
         raise FracttalError(f"HTTP {r.status_code} — {_extract_error(r)}")
     try:
@@ -798,9 +799,9 @@ def create_os_rpc(asset: dict, description: str, task_type: str, subtasks: list,
         params["id_assigned_user"] = fin["id_assigned_user"]   # responsável da WO concluída
     body = [{"id": str(uuid.uuid4()), "jsonrpc": "2.0", "method": RPC_METHOD, "params": params}]
     try:
-        r = requests.post(RPC_PROXY_URL, headers=_rpc_headers(), json=body, timeout=45)
+        r = _http.post(RPC_PROXY_URL, headers=_rpc_headers(), json=body, timeout=45)
     except requests.RequestException as e:
-        raise FracttalError(f"Erro de conexão com o RPC do Fracttal: {e}")
+        raise _erro_de_rede(e, "Erro de conexão com o RPC do Fracttal")
     if r.status_code in (401, 403):
         raise FracttalError("Login recusado (HTTP %d) — o JWT do Fracttal venceu/é inválido. "
                             "Cole um novo em fracttal_login.txt." % r.status_code)
@@ -936,15 +937,28 @@ def _rpc_call(method: str, params: dict, timeout: int = 45):
 # ativos criou só um. A LEITURA tenta de novo uma vez, depois desta pausa; a gravação não (repetir às cegas grava duas
 # vezes: quem grava confere antes, como a solicitação), nem o tempo esgotado (seriam 45 s duas vezes).
 ESPERA_RECONEXAO_S = 1.0
+# A conexão que nem abriu (19/12/2026, o print do Status do chamado e do Ticket com "[Errno 101] Network is unreachable"): a
+# frase da tela, no lugar do texto do urllib3. A conexão reaproveitada já tentou de novo antes de chegar aqui.
+SEM_CONEXAO = ("o servidor do Nexus não conseguiu abrir a conexão com o Fracttal agora (tentou 3 vezes). O pedido não "
+               "chegou ao Fracttal: nada foi gravado lá. Tente de novo em instantes.")
+
+
+def _erro_de_rede(e, onde: str) -> FracttalError:
+    """O erro da tela para a falha de rede de um pedido ao Fracttal: a conexão que nem abriu diz que nada chegou lá."""
+    if _http.nao_conectou(e):
+        return SemConexao(f"{onde}: {SEM_CONEXAO}")
+    return FracttalError(f"{onde}: {e}")
 
 
 def _rpc_chamar(method: str, params: dict, timeout: int = 45):
     body = [{"id": str(uuid.uuid4()), "jsonrpc": "2.0", "method": method, "params": params}]
     for tentativa in (1, 2):
         try:
-            r = requests.post(RPC_PROXY_URL, headers=_rpc_headers(), json=body, timeout=timeout)
+            r = _http.post(RPC_PROXY_URL, headers=_rpc_headers(), json=body, timeout=timeout)
             break
         except requests.ConnectionError as e:
+            if _http.nao_conectou(e):           # nem saiu: a conexão já tentou de novo (fracttal_http), e nada foi gravado
+                raise SemConexao(f"Erro de conexão (RPC {method}): {SEM_CONEXAO}")
             if isinstance(e, requests.Timeout):
                 raise FracttalError(f"Erro de conexão (RPC {method}): {e}")
             if tentativa == 2 or not _eh_leitura(method):
@@ -1097,7 +1111,7 @@ def _s3_pedir_link(name):
     body = [{"id": str(uuid.uuid4()), "jsonrpc": "2.0", "method": "companies.s3_object_get",
              "params": {"name": name}}]
     try:
-        r = requests.post(RPC_PROXY_URL, headers=_rpc_headers(), json=body, timeout=30)
+        r = _http.post(RPC_PROXY_URL, headers=_rpc_headers(), json=body, timeout=30)
         j = r.json()
     except Exception:
         return None
@@ -1135,9 +1149,9 @@ def baixar_imagem(url) -> bytes:
 def _react_insert_post(body: list) -> dict:
     """POST do tasks_noscheduled_react_insert + parse da resposta (id_work_order/wo_folio/id_task)."""
     try:
-        r = requests.post(RPC_PROXY_URL, headers=_rpc_headers(), json=body, timeout=45)
+        r = _http.post(RPC_PROXY_URL, headers=_rpc_headers(), json=body, timeout=45)
     except requests.RequestException as e:
-        raise FracttalError(f"Erro de conexão com o RPC do Fracttal: {e}")
+        raise _erro_de_rede(e, "Erro de conexão com o RPC do Fracttal")
     if r.status_code in (401, 403):
         raise SessionExpired("Login recusado — sua sessão do Fracttal venceu. Relogue.")
     if r.status_code >= 400:
@@ -1204,7 +1218,7 @@ def _s3_object_post(nome_s3: str, size: int, checksum_hex: str):
     body = [{"id": str(uuid.uuid4()), "jsonrpc": "2.0", "method": "companies.s3_object_post",
              "params": {"name": nome_s3, "size": size, "action": "edit",
                         "checksum": {"hash_algorithm": "SHA256", "hex": checksum_hex}}}]
-    r = requests.post(RPC_PROXY_URL, headers=_rpc_headers(), json=body, timeout=45)
+    r = _http.post(RPC_PROXY_URL, headers=_rpc_headers(), json=body, timeout=45)
     if r.status_code in (401, 403):
         raise SessionExpired("Sessão do Fracttal venceu. Relogue.")
     if r.status_code >= 400:
@@ -1293,7 +1307,7 @@ def attach_imagem_os(id_work_order, id_work_order_task, data_bytes: bytes, filen
                         "link_attachment": False, "value": nome_s3, "description": "", "type": 1, "typeRender": "",
                         "link": "", "can_edit": True}]}]
     esquecer_os(id_work_order)                    # o anexo novo muda o que a contagem do card leria
-    r2 = requests.post(RPC_PROXY_URL, headers=_rpc_headers(), json=reg, timeout=45)
+    r2 = _http.post(RPC_PROXY_URL, headers=_rpc_headers(), json=reg, timeout=45)
     if r2.status_code >= 400:
         raise FracttalError(f"files_insert HTTP {r2.status_code}: {(r2.text or '')[:200]}")
     return {"ok": True, "value": nome_s3}

@@ -536,14 +536,19 @@ def precisa_ticket(l: dict, hoje: dt.datetime) -> bool:
 
 def montar_quadro(linhas, tickets: dict, ultimas: dict, hoje: dt.datetime, fins: dict = None,
                   obs_lidas: bool = True, status: dict = None, tickets_obs: dict = None,
-                  tickets_reg: dict = None) -> dict:
+                  tickets_reg: dict = None, tickets_pend: dict = None) -> dict:
     """`tickets_obs` = {nº: o ticket das observações} (17/12/2026): o da OS sem a subtarefa do ticket, que a tela grava
     numa observação (`chamados_obs_store.ticket_das_obs`). Vale só quando a subtarefa não diz nada.
+    `tickets_pend` = {nº: o ticket gravado com o Fracttal fora, que ainda não foi à subtarefa}
+    (`chamados_obs_store.ticket_pendente`, 19/12/2026): vale mais que todos.
     `tickets_reg` = {nº: o último ticket que o Nexus registrou} (`chamados_obs_store.ticket_registrado`, 18/12/2026): vale
     só quando o ticket NÃO foi lido (None: o Fracttal recusou e o quadro nunca o leu); lido e vazio, vale o Fracttal."""
     fins, status, tickets_obs, tickets_reg = fins or {}, status or {}, tickets_obs or {}, tickets_reg or {}
+    tickets_pend = tickets_pend or {}
 
     def _ticket(l):
+        if tickets_pend.get(str(l.get("folio") or "")):   # gravado com o Fracttal fora: vale mais que o da subtarefa
+            return tickets_pend[str(l.get("folio") or "")]
         tk = tickets.get(l.get("id"), "")
         if str(tk or "").strip():
             return tk

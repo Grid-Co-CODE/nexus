@@ -16,6 +16,13 @@ class ConexaoCaiu(FracttalError):
     (a solicitação confere: `os_solicitacoes.create_solicitacao`, 14/12/2026)."""
 
 
+class SemConexao(FracttalError):
+    """A conexão com o Fracttal nem abriu (19/12/2026): sem rota, recusada ou o aperto de mão sem volta, depois das tentativas
+    da conexão reaproveitada (`nexus/casca/fracttal_http.py`). O pedido não saiu, então o Fracttal não gravou nada: quem grava
+    pode dizer "nada foi gravado" sem conferir, e a tela que só confere um dado guardado pode seguir pela cópia. Não é um
+    `ConexaoCaiu` de propósito: aquele é o que caiu DEPOIS de sair, e pede conferência."""
+
+
 class SessionExpired(FracttalError):
     """Sessão do Fracttal morta (token rotacionado/expirado). O app detecta e força novo login."""
     session_expired = True       # marcador lido pelo ApiWorker (sem precisar importar a classe)
