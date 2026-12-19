@@ -1649,6 +1649,8 @@ usinas mobilizadas, para quem abre a Visão (sem o filtro de responsável, de cl
 
 ### A Minha equipe (30/11/2026)
 
+As **Retiradas na criação da semana** (19/12/2026): o bloco do Quadro do PCM (`pcm/_retiradas.html`), abaixo do kanban (a área `ret` da `.me-grade`), só com as OS das usinas do responsável (`ME.retiradas_dele`); o Voltar grava pela fila do Quadro e volta para cá. A regra está em `nexus/pcm/CLAUDE.md`, "As retiradas na criação".
+
 Levi, 30/11/2026: "Kanban da programação semanal do quadro da semana do PCM [...] vai estar escrito ali qual é a equipe
 [...] a pessoa pode filtrar por equipe. E embaixo desse Kanban aí pode ter OS pausadas, últimas rondas, backlog,
 pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"; "clicando ali no onde a equipe está agora

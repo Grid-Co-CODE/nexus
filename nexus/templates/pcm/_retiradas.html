@@ -1,5 +1,6 @@
 {# As OS retiradas na criação da semana, em Tarefas e OS e no Quadro da semana (18/12/2026, Levi: "essas mesmas OS aí, para
-   o cara poder analisar"), com `de_tela`: 'tarefas' volta a Tarefas e OS depois do Gravar; sem ele, o Quadro. (17/12/2026; o PCM, pelo Levi: "ele marca que não vai ter a OS X mas o supervisor
+   o cara poder analisar"), com `de_tela`: 'tarefas' volta a Tarefas e OS depois do Gravar; com `volta_equipe` (a Minha equipe, 19/12/2026, só
+   as das usinas do responsável), volta à Minha equipe; sem nenhum, ao Quadro. (17/12/2026; o PCM, pelo Levi: "ele marca que não vai ter a OS X mas o supervisor
    quer incluir na programação, porém o PCM não consegue voltar"): `retiradas.da_semana`. O Voltar à programação manda
    a fila ao POST do Quadro (`/t/pcm/quadro/reprogramar`, com `de=tarefas`), a mesma confirmação e o mesmo registro;
    o static/pcm-retiradas.js monta o item da fila com o dia e o turno escolhidos. #}
@@ -34,7 +35,8 @@
           {% if not it.pode_voltar %}<span class="pcm-mudo">—</span>
           {% elif pode and destino.id in ('atual', 'nexus') %}
             <form class="tt-volta" method="post" action="{{ raiz }}/t/pcm/quadro/reprogramar" data-volta data-os="{{ it.os }}">
-              <input type="hidden" name="semana" value="{{ sem.week }}">{% if de_tela == 'tarefas' %}<input type="hidden" name="de" value="tarefas">{% endif %}
+              <input type="hidden" name="semana" value="{{ sem.week }}">{% if de_tela == 'tarefas' %}<input type="hidden" name="de" value="tarefas">{% endif %}{% if rodada %}<input type="hidden" name="rodada" value="{{ rodada }}">{% endif %}
+              {% if volta_equipe %}<input type="hidden" name="volta_equipe" value="{{ volta_equipe }}">{% for k, v in (filtros or {}).items() if v %}<input type="hidden" name="f_{{ k }}" value="{{ v }}">{% endfor %}{% endif %}
               <input type="hidden" name="itens" value="">
               <select class="gc-campo" name="dia" aria-label="Dia da OS {{ it.os }}" required>
                 <option value="">Dia</option>{% for d, nome in dias_rp %}<option value="{{ d }}">{{ nome }}</option>{% endfor %}</select>

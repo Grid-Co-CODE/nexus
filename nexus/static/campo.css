@@ -2739,11 +2739,13 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .me-pagina [hidden]{display:none !important}
 .me-pagina .q-col-dia{line-height:18px}
 .me-pagina .q-col-h,.me-pagina .q-col-novas{line-height:16px}
-.me-grade{display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:"topo ." "kanban lado" "nc lado" "blocos lado";
+.me-grade{display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:"topo ." "kanban lado" "ret lado" "nc lado" "blocos lado";
   column-gap:var(--me-vao);row-gap:0;margin-top:16px;align-items:start}
 .me-topo{grid-area:topo;min-width:0}
 .me-topo > :last-child{margin-bottom:var(--me-vao)}
 .me-kanban{grid-area:kanban;min-width:0}
+/* as OS retiradas na criação da semana (19/12/2026, pcm/_retiradas.html), logo abaixo do kanban, na largura dele */
+.me-pagina .tt-ret{grid-area:ret;min-width:0;margin:var(--me-vao) 0 0}
 /* os dias fixos na rolagem (rodada 4; Levi: "eu queria que ficasse fixo o cabeçalho ali da semana [...] segunda, terça,
    quarta, quinta e sexta, fica fixo e o cara vai scrollando, ele pelo menos vê quantas tarefas são"): o cabeçalho do dia
    gruda logo abaixo da barra do Nexus enquanto a coluna dele passa. O `overflow-x:auto` do `.q-rolo` (o rolo de lado do
@@ -2967,7 +2969,7 @@ a.me-onde-ico{cursor:pointer}
 .me-fora-acoes{display:flex;justify-content:flex-end;align-items:center;gap:6px}
 .me-voltar{white-space:nowrap;font-size:12px;padding:4px 10px}
 @media (max-width:1180px){.me-blocos{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:1100px){.me-grade{grid-template-columns:minmax(0,1fr);grid-template-areas:"topo" "kanban" "nc" "blocos" "lado"}
+@media (max-width:1100px){.me-grade{grid-template-columns:minmax(0,1fr);grid-template-areas:"topo" "kanban" "ret" "nc" "blocos" "lado"}
   .me-lado{position:static;margin-top:var(--me-vao);max-height:none}.me-lado-corpo{overflow:visible}
   .me-voltar{white-space:normal;text-align:left}.me-fora-acoes{flex-wrap:wrap}}
 /* a tabela do Fora na tela estreita: a Usina e o Desde vão para debaixo da Tarefa (as linhas seguem sem rolar de lado) */

@@ -2058,7 +2058,7 @@ rolar (o nome e os dias de atraso no passar do mouse; as seis cores no "!"). O f
 
 ### As retiradas na criação e o Voltar à programação (`retiradas.py`, 17/12/2026)
 
-O mesmo bloco aparece no **Quadro da semana**, abaixo do quadro (18/12/2026, Levi: "essas mesmas OS aí, para o cara poder analisar"): `templates/pcm/_retiradas.html`, com `de_tela='tarefas'` só em Tarefas e OS (o Gravar volta para lá); no Quadro o Voltar grava pela mesma fila e volta ao Quadro. Na Minha equipe (`recorte`) não aparece.
+O mesmo bloco aparece no **Quadro da semana**, abaixo do quadro (18/12/2026, Levi: "essas mesmas OS aí, para o cara poder analisar"): `templates/pcm/_retiradas.html`, com `de_tela='tarefas'` só em Tarefas e OS (o Gravar volta para lá); no Quadro o Voltar grava pela mesma fila e volta ao Quadro. Na **Minha equipe** (19/12/2026) aparece só com as das usinas do responsável (`campo.minha_equipe.retiradas_dele`: a usina da OS no Fracttal ligada ao cadastro; a sem usina e as linhas que o robô não leu ficam só no Quadro do PCM), abaixo do kanban, e o Voltar volta à Minha equipe (`volta_equipe`). No sábado e no domingo a semana não está em curso: o Voltar vira "Só consulta", como a fila do Quadro.
 
 O PCM tira OS ao gerar a semana (`OS; não` a inteira, `sem:` só umas tarefas; a W51 saiu com 60 e 5), o supervisor pede
 uma de volta e não havia como: o pin `OS; dia` no `Observacoes_Semana_Atual.txt` só mexe em linha que a planilha tem, e a

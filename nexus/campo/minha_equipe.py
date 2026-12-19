@@ -109,6 +109,15 @@ def recortar_semana(sem: dict, uids: set[int], usina_de: Callable[[str, str], in
     return novo, fora
 
 
+
+def retiradas_dele(retiradas: dict, uids: set[int], usina_de: Callable[[str, str], int | None]) -> dict:
+    """As OS retiradas na criação da semana (`pcm.retiradas.da_semana`) só das usinas `uids` (19/12/2026): pela usina da
+    OS no Fracttal ligada ao cadastro, como o `recortar_semana`. A sem usina (a Gestão PCM fora do ar, a OS que o Fracttal
+    não tem) não é de ninguém e fica só no Quadro do PCM; as linhas que o robô não leu também (não têm usina)."""
+    itens = [i for i in (retiradas or {}).get("itens") or () if i.get("usina") and usina_de(i["usina"], "") in uids]
+    return {"itens": itens, "nao_lidas": []}
+
+
 def _por_dias(itens: list[dict], desempate: str) -> list[dict]:
     """O mais antigo em cima; sem número de dias por último."""
     return sorted(itens, key=lambda x: (x["dias"] is None, -(x["dias"] or 0), x.get(desempate) or ""))

@@ -452,6 +452,14 @@ def montar(pedaco: bool = False):
     qctx = _fonte("quadro", lambda: PT._ctx_quadro(cfg, args_quadro, recorte=recorte), avisos) if b else None
     sem = (qctx or {}).get("sem")
     rows = (sem or {}).get("rows") or []
+    # as OS retiradas na criação da semana, só as das usinas dele (19/12/2026; o mesmo bloco do Quadro e de Tarefas e OS,
+    # `pcm/_retiradas.html`): na página inteira e na leve, não no pedaço (o bloco fica no alto, perto do kanban)
+    if qctx and sem and not pedaco:
+        try:
+            qctx["retiradas"] = ME.retiradas_dele(PT._retiradas(cfg, sem, esperar=False), uids,
+                                                  lambda t, c: b.lig.usina(t, c)[0])
+        except Exception:      # noqa: BLE001 — a lista que não abriu não derruba a página: o bloco só não aparece
+            _log.warning("minha equipe: retiradas não abriram", exc_info=True)
     # as equipes dele: as da semana recortada e as do cadastro das usinas dele
     equipes = ME.equipes(conta["dele"], minhas)
     # a equipe pedida que não é dele sai do filtro, com o aviso. Sem a semana do PCM a lista dele é só a do cadastro, e o

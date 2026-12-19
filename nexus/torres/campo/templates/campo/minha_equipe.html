@@ -146,6 +146,8 @@
 
     {# Não couberam na semana: campo/_minha_equipe_nc.html (desde 11/12/2026 vem no pedaço; aqui, na página leve, só o
        título e o "Carregando…") #}
+    {# As OS retiradas na criação da semana, só as das usinas dele (19/12/2026): o bloco do Quadro do PCM (pcm/_retiradas.html) #}
+    {% if retiradas %}{% include "pcm/_retiradas.html" %}{% endif %}
     {% include "campo/_minha_equipe_nc.html" %}
 
       {# os três blocos (OS pausadas, Tarefas atrasadas e Backlog): campo/_minha_equipe_blocos.html; na página leve, o
@@ -199,6 +201,7 @@
    (que chegam com o pedaço): `minha_equipe.itens_compactos`; o pcm-quadro.js decodifica (`QuadroLinha.itensDe`) #}
 <script type="application/json" id="q-dados">{% if me_leve %}{{ q_dados_leve }}{% else %}{{ dados|tojson }}{% endif %}</script>
 <script src="{{ url_for('static', filename='pcm-quadro.js') }}"></script>
+<script src="{{ url_for('static', filename='pcm-retiradas.js') }}"></script>
 {% endif %}
 {% include "oscreator/card_os_abrir.html" %}
 <script src="{{ url_for('static', filename='lista-sugestoes.js') }}"></script>
