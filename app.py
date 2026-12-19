@@ -57,6 +57,10 @@ if __name__ == "__main__":
     # onde a chave do Andamento está, o servidor; NEXUS_NORMALIZACOES_PUBLICAR=0 desliga)
     from nexus.cos import normalizacoes_banco
     normalizacoes_banco.ligar(app)
+    # o retrato do COS para a plataforma, de 120 em 120 s (18/12/2026): no PC fica inerte (a NEXUS_PLATAFORMA_URL vazia e
+    # sem a chave do Andamento); NEXUS_COS_RETRATO=0 desliga
+    from nexus.performance import cos_retrato
+    cos_retrato.ligar(app)
     # o PR e a disponibilidade de cada usina e mês, com e sem o expurgo, no banco, para a aba Indicadores dos contratos
     # (27/11/2026; NEXUS_KPI_PUBLICAR=0 desliga)
     from nexus.comando import kpi_mes

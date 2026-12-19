@@ -82,6 +82,12 @@ if __name__ == "__main__":
     # onde a chave do Andamento está, o servidor; NEXUS_NORMALIZACOES_PUBLICAR=0 desliga)
     from nexus.cos import normalizacoes_banco
     normalizacoes_banco.ligar(app)
+    # o retrato do COS para a plataforma, de 120 em 120 s (18/12/2026, Levi: "Por que tantas usinas estão como sem
+    # comunicação, sendo que a gente tem elas [...] no COS também?"): a mesma cópia da geração que o Monitoramento lê, sem
+    # leitura nova do Andamento; inerte sem a chave dele, a NEXUS_SSO_CHAVE ou a NEXUS_PLATAFORMA_URL (NEXUS_COS_RETRATO=0
+    # desliga). Um laço por processo, e o Nexus é um processo só (deploy/nexus.service)
+    from nexus.performance import cos_retrato
+    cos_retrato.ligar(app)
     # o PR e a disponibilidade de cada usina e mês, com e sem o expurgo, no banco, para a aba Indicadores dos contratos
     # (27/11/2026; NEXUS_KPI_PUBLICAR=0 desliga)
     from nexus.comando import kpi_mes

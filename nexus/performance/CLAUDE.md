@@ -311,6 +311,53 @@ da Sala de controle (`/api/sala/avisos`, desde 08/12/2026; antes `/api/sala/nova
   da página (`onclick`, `onchange` ou `oninput`; confira no HTML da plataforma) e só o controle, nunca um contêiner de
   dado. Mesmo sem isso, o guarda não deixa gravar.
 
+## O retrato do COS para a plataforma (18/12/2026): `cos_retrato.py`
+
+Levi, 18/12/2026: "Por que tantas usinas estão como sem comunicação, sendo que a gente tem elas na porra do COS também?
+[...] Só resolve essa porra aí." A plataforma decidia "sem comunicação" só pela API PV (que estava lenta) e nunca lia o
+COS; só a Sala de controle lia, pelo Nexus (`/t/performance/sala-de-controle/cos/usinas`), e só com a tela aberta. Agora
+o Nexus manda à plataforma, sozinho, o que o COS está lendo.
+
+- **O que faz:** um laço (`cos_retrato.ligar`, no `servir.py` e no `app.py`, logo depois do `normalizacoes_banco.ligar`)
+  faz, a cada `INTERVALO_S` (120 s; a 1ª volta 30 s depois de subir), `POST <NEXUS_PLATAFORMA_URL>/api/cos/retrato` com
+  o retrato das usinas do COS. A régua de "sem comunicação" é da plataforma (`plataforma/cos_retrato.py` e o
+  `plataforma/CLAUDE.md` de lá); daqui sai o cartão da Ronda COS como o Monitoramento o mostra.
+- **Nenhuma leitura nova do Andamento:** a volta chama `andamento.ler_geracao`, a MESMA cópia de 20 s (`TTL_GERACAO_S`)
+  do Monitoramento do COS, da Sala e do vídeo wall: no máximo uma leitura por volta, e nenhuma com o Monitoramento aberto.
+  A cópia vencida há pouco vem na hora e a leitura nova sai por trás: com ninguém olhando o Monitoramento, o retrato leva
+  a cópia que a volta anterior pediu (~2 min), e a idade dela vai em `copia_lida_em`.
+- **O contrato** (idêntico em `plataforma/cos_retrato.py`; mudou um lado, muda o outro e o teste dos dois): rótulo
+  `nexus/cos/retrato/v1`, versão 1; `X-Cos-Chave` = HMAC-SHA256(`NEXUS_SSO_CHAVE`, rótulo) em hexadecimal, o mesmo padrão
+  da chave da recoleta (`coletas/servico.chave_recoleta`): nada novo no `.env`, e sem a `NEXUS_SSO_CHAVE` ou com menos de
+  32 caracteres ela não existe. Corpo `{versao, gerado_em, copia_lida_em, velha, erro, usinas}`, horários de Brasília
+  sem fuso ("2026-12-18T14:05:00"); a linha é a `monitoramento._linha` sem `curva`, `kw_txt`, `lido` e `tem_curva`, mais
+  `situacao_chave` (a chave crua do Andamento: GERANDO, PAROU, SEM_COMUNICACAO, SEM_INVERSOR, STANDBY) e `lido_em`.
+  A plataforma confere cada linha e recusa o retrato INTEIRO (400) por uma só fora do contrato; por isso a chave que o
+  Nexus não conhece (`monitoramento.SITUACOES`) vai vazia, como o Monitoramento a trata (grupo "outras", com o texto da
+  Ronda COS), e o cartão sem `id` fica de fora (a plataforma liga pelo id do logger).
+  Não leva o `X-Nexus-Leitura` (não é a ponte de leitura) e não segue salto (a chave iria a quem a resposta apontasse).
+  Limites da plataforma: 600 usinas e 1 MB; aqui o grande demais nem sai. Respostas: 200 `{ok, usinas}`; 401, 400, 413
+  e o resto = `recusado`; **404 = a plataforma sem a chave** (inerte lá): `inerte_na_plataforma`, só anotado.
+- **Só manda com dado:** sem leitura do Andamento, ou com a lista de usinas vazia, nada sai e a plataforma fica com o
+  retrato de antes (a regra "0 nunca por cima de dado"). A volta nunca levanta: rede, HTTP e a linha que não se monta
+  ficam em `estado()` (`status`, `erro`, `ultimo_envio`, `ultimo_ok`, `http`, `usinas`, `voltas`) e no log
+  `nexus.performance`, só quando o resultado muda (de 2 em 2 min a mesma linha encheria o journal). Não há tela nem rota
+  para isso: o `/saude` é público e só diz o commit.
+- **Inerte:** com `TESTING`, `NEXUS_COS_RETRATO=0`, sem a `NEXUS_SSO_CHAVE` válida ou sem a `NEXUS_PLATAFORMA_URL` (o PC,
+  onde ela é vazia) o laço nem liga, e o motivo fica no `estado()`; sem a chave do Andamento (que pode chegar depois,
+  pela tela de Chaves) cada volta só pula. A URL passa pelas duas leituras da casa (`porta.base_da_plataforma` e
+  `ponte.origem_configurada`): http só na própria máquina. No servidor a `NEXUS_PLATAFORMA_URL` é
+  `https://app.gridco.com.br`, e o Caddy manda `/api/...` à plataforma (do Nexus são só `t`, `entrar`, `sair`, `saude`,
+  `tema`, `os` e `static`: `ferramentas/porta_local.SEGMENTOS_NEXUS`).
+- **Um retrato por volta, não N:** o Nexus é UM processo do waitress, com threads (`deploy/nexus.service`), e o `ligar`
+  abre um laço por processo (o 2º chamado não abre outro). O `deploy/conferir_boot.py` não liga laço nenhum, e a cópia de
+  prova (`ferramentas/subir_copia_de_prova.py`) não chama o `ligar`.
+- **Como provar:** `python -m pytest tests/test_cos_retrato_plataforma.py -q` (com `PLATAFORMA_REPO=<clone do
+  PerformancePainel>`, confere rótulo, versão, limites, rota e cabeçalho contra `plataforma/cos_retrato.py`, a mesma chave
+  dos dois lados e que o corpo montado aqui passa no `validar` de lá). No ar: na plataforma,
+  `GET /api/sala/cos/retrato` com o `gerado_em` de até ~2 min e as usinas do COS; se não vier, o log do Nexus diz o
+  `status` (`journalctl -u nexus | grep "retrato do COS"`).
+
 ## Risco da mesma origem: saiu com a rota (03/12/2026)
 
 Enquanto a rota da ponte servia o HTML da plataforma na origem do Nexus, com a sessão do administrador, um script injetado

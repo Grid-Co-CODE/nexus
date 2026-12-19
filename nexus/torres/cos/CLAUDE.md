@@ -743,6 +743,12 @@ Ignora esse monitoramento que já existe no nexus" (a Performance › Tempo real
     cadastro (a chave, o armazém, o teste), o mapa não entra e a grade fica igual; a usina sem coordenada fica só na
     grade, e o mapa diz quantas. O videowall não tem mapa. `test_cos_monitoramento_mapa.py` cobra a posição, a ausência
     de coordenada (casas incomuns, como o do Mapa de equipe) e o escopo.
+- **A plataforma também lê esta linha** (18/12/2026; o dono: *"Por que tantas usinas estão como sem comunicação, sendo
+  que a gente tem elas [...] no COS também?"*). O retrato do COS (`nexus/performance/cos_retrato.py`, regra no
+  `nexus/performance/CLAUDE.md`) manda à Plataforma de Performance, de 120 em 120 s, a `monitoramento._linha` de cada
+  usina (sem o que é só da tela), pela MESMA cópia do `ler_geracao`: nenhuma leitura nova do Andamento. ⚠ Campo do
+  `_linha` que muda de nome ou sai muda o contrato com a plataforma: mude o `plataforma/cos_retrato.py` junto, e o
+  `tests/test_cos_retrato_plataforma.py` cobra.
 ## Console e Conferência de OS: a Ronda COS dentro do Nexus (12/11/2026)
 
 O dono, no protótipo do COS: as duas telas da Ronda COS no menu do COS, dentro do Nexus. **Só a moldura**
