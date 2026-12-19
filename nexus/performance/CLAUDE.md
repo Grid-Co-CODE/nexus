@@ -332,17 +332,30 @@ o Nexus manda à plataforma, sozinho, o que o COS está lendo.
   32 caracteres ela não existe. Corpo `{versao, gerado_em, copia_lida_em, velha, erro, usinas}`, horários de Brasília
   sem fuso ("2026-12-18T14:05:00"); a linha é a `monitoramento._linha` sem `curva`, `kw_txt`, `lido` e `tem_curva`, mais
   `situacao_chave` (a chave crua do Andamento: GERANDO, PAROU, SEM_COMUNICACAO, SEM_INVERSOR, STANDBY) e `lido_em`.
-  A plataforma confere cada linha e recusa o retrato INTEIRO (400) por uma só fora do contrato; por isso a chave que o
-  Nexus não conhece (`monitoramento.SITUACOES`) vai vazia, como o Monitoramento a trata (grupo "outras", com o texto da
-  Ronda COS), e o cartão sem `id` fica de fora (a plataforma liga pelo id do logger).
+  A plataforma confere cada linha; desde 19/12/2026 a linha fora do contrato é DESCARTADA lá (e a com `lido_em` no
+  futuro fica sem a hora), e só o que é do retrato inteiro (forma, versão, `gerado_em` mais de 5 min no futuro) recusa
+  tudo (400). Mesmo assim a chave que o Nexus não conhece (`monitoramento.SITUACOES`) vai vazia, como o Monitoramento a
+  trata (grupo "outras", com o texto da Ronda COS), e o cartão sem `id` fica de fora (a plataforma liga pelo id do
+  logger): assim nenhuma usina daqui se perde lá.
   Não leva o `X-Nexus-Leitura` (não é a ponte de leitura) e não segue salto (a chave iria a quem a resposta apontasse).
-  Limites da plataforma: 600 usinas e 1 MB; aqui o grande demais nem sai. Respostas: 200 `{ok, usinas}`; 401, 400, 413
-  e o resto = `recusado`; **404 = a plataforma sem a chave** (inerte lá): `inerte_na_plataforma`, só anotado.
+  Limites da plataforma: 600 usinas e 1 MB; aqui o grande demais nem sai. Respostas: 200 `{ok, usinas (as aceitas),
+  descartadas}`, mais `descartada_motivo` (o da 1ª) e `sem_hora` quando há; o erro vem como `{ok: false, motivo}`
+  (`motivo` é o que se lê; `erro`/`error` só de reserva, para outro servidor no caminho): 401, 400, 413 e o resto =
+  `recusado`; **404 = a plataforma sem a chave** (inerte lá): `inerte_na_plataforma`, só anotado.
 - **Só manda com dado:** sem leitura do Andamento, ou com a lista de usinas vazia, nada sai e a plataforma fica com o
   retrato de antes (a regra "0 nunca por cima de dado"). A volta nunca levanta: rede, HTTP e a linha que não se monta
-  ficam em `estado()` (`status`, `erro`, `ultimo_envio`, `ultimo_ok`, `http`, `usinas`, `voltas`) e no log
-  `nexus.performance`, só quando o resultado muda (de 2 em 2 min a mesma linha encheria o journal). Não há tela nem rota
-  para isso: o `/saude` é público e só diz o commit.
+  ficam em `estado()` (`status`, `erro`, `ultimo_envio`, `ultimo_ok`, `http`, `usinas`, `voltas`, e o que a plataforma
+  disse: `motivo`, `descartadas`, `sem_hora`) e no log `nexus.performance`, só quando o TIPO do resultado muda (o status
+  e a classe da exceção ou o código HTTP; o 200 com descarte é um tipo, em WARNING). Nunca pelo texto: o do
+  `ConnectionError` traz o endereço do objeto na memória e muda a cada volta, e com a plataforma fora o journal levava
+  uma linha de 2 em 2 min (o QI de 19/12/2026). O texto inteiro fica no `estado()`. Não há tela nem rota para isso: o
+  `/saude` é público e só diz o commit.
+- **De noite não manda:** das 20:00 às 04:30 de Brasília (`NOITE_DE`, `NOITE_ATE`) a volta não lê o Andamento nem faz
+  o POST (`status` "noite", uma linha de log por noite): 465 POSTs por dia em vez de 720. A plataforma só usa o retrato
+  de dia: o `_macro_item` e o guarda da telemetria dela só trocam o "sem comunicação" pelo COS fora do sol baixo
+  (`_macro_sol_baixo`: das 07 às 18 h e o sol acima de 8° no estado), a usina que calou com o sol (`_calou_com_o_sol`)
+  sai do "sem comunicação" sem o COS, e a Sala, sem retrato de até 30 min, pede ao Nexus como antes. A janela fica
+  dentro da noite de lá (18 às 07 h) com folga; se a plataforma passar a usar o retrato de noite, a janela muda aqui.
 - **Inerte:** com `TESTING`, `NEXUS_COS_RETRATO=0`, sem a `NEXUS_SSO_CHAVE` válida ou sem a `NEXUS_PLATAFORMA_URL` (o PC,
   onde ela é vazia) o laço nem liga, e o motivo fica no `estado()`; sem a chave do Andamento (que pode chegar depois,
   pela tela de Chaves) cada volta só pula. A URL passa pelas duas leituras da casa (`porta.base_da_plataforma` e
@@ -354,9 +367,11 @@ o Nexus manda à plataforma, sozinho, o que o COS está lendo.
   prova (`ferramentas/subir_copia_de_prova.py`) não chama o `ligar`.
 - **Como provar:** `python -m pytest tests/test_cos_retrato_plataforma.py -q` (com `PLATAFORMA_REPO=<clone do
   PerformancePainel>`, confere rótulo, versão, limites, rota e cabeçalho contra `plataforma/cos_retrato.py`, a mesma chave
-  dos dois lados e que o corpo montado aqui passa no `validar` de lá). No ar: na plataforma,
-  `GET /api/sala/cos/retrato` com o `gerado_em` de até ~2 min e as usinas do COS; se não vier, o log do Nexus diz o
-  `status` (`journalctl -u nexus | grep "retrato do COS"`).
+  dos dois lados, que o corpo montado aqui passa no `validar` de lá sem descarte, que a rota de lá responde todo erro em
+  `motivo` (lida pela árvore do Python, sem importar o app.py) e que a recusa e o descarte do `validar` de verdade chegam
+  ao `estado()`). No ar, de dia (das 04:30 às 20:00): na plataforma, `GET /api/sala/cos/retrato` com o `gerado_em` de
+  até ~2 min e as usinas do COS; se não vier, o log do Nexus diz o `status` (`journalctl -u nexus | grep "retrato do
+  COS"`).
 
 ## Risco da mesma origem: saiu com a rota (03/12/2026)
 

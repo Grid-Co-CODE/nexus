@@ -10,7 +10,7 @@ import io
 import json
 import os
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -34,8 +34,7 @@ def _limpo(monkeypatch):
     """Cada teste começa sem cópia do Andamento, com o estado e o laço do retrato zerados."""
     AND.limpar_cache()
     monkeypatch.setattr(CR, "_LACO", {"thread": None, "parar": threading.Event()})
-    monkeypatch.setattr(CR, "_ESTADO", {"ligado": False, "status": "", "erro": None, "ultimo_envio": None,
-                                        "ultimo_ok": None, "http": None, "usinas": None, "voltas": 0})
+    monkeypatch.setattr(CR, "_ESTADO", dict({k: None for k in CR._ESTADO}, ligado=False, status="", voltas=0))
     monkeypatch.setattr(CR, "_LOGADO", {"ultimo": None})
     yield
     AND.limpar_cache()
@@ -176,8 +175,8 @@ def test_a_linha_e_a_do_monitoramento_sem_o_que_e_so_da_tela():
 
 
 def test_a_situacao_nova_da_ronda_cos_vai_vazia_e_o_cartao_sem_id_fica_de_fora():
-    # a chave que o Nexus não conhece: "outras" no Monitoramento, e vazia no retrato (a plataforma recusaria o retrato
-    # inteiro por uma chave fora da lista do contrato)
+    # a chave que o Nexus não conhece: "outras" no Monitoramento, e vazia no retrato (a plataforma descartaria a usina
+    # por uma chave fora da lista do contrato; até 19/12/2026, recusava o retrato inteiro)
     usinas = [_u("scada-a1", "EX-UM100", "Um", "A", chave="MANUTENCAO", texto="Em manutenção"),
               _u("", "EX-SEMID", "Sem id", "A"), _u(None, "EX-NULO", "Id nulo", "A"), _u("  ", "EX-BRANCO", "Branco", "A")]
     c = CR.montar(_leitura(_geracao(usinas)), AGORA)
@@ -245,20 +244,60 @@ def test_o_post_leva_a_chave_o_json_e_nao_segue_salto():
     assert CR.estado()["ultimo_envio"] == "2026-12-18T14:05:00"
 
 
-@pytest.mark.parametrize("resposta, status, http", [
-    (_Resposta(404, {"erro": "sem a chave"}), "inerte_na_plataforma", 404),
-    (_Resposta(401, {"ok": False, "erro": "chave errada"}), "recusado", 401),
-    (_Resposta(400, {"ok": False, "erro": "fora do contrato"}), "recusado", 400),
-    (_Resposta(413, None), "recusado", 413),
-    (_Resposta(500, None), "recusado", 500),
-    (_Resposta(302, None), "recusado", 302),                                   # o salto (o login dela) não é seguido
-    (_Resposta(200, {"ok": False}), "recusado", 200),
-    (_Resposta(200, None), "recusado", 200),                                   # 200 sem o JSON do contrato
+# as respostas de erro no formato da rota de lá (`{"ok": false, "motivo": ...}`, plataforma/app.py `api_cos_retrato`)
+@pytest.mark.parametrize("resposta, status, http, motivo", [
+    (_Resposta(404, {"ok": False, "motivo": "não encontrado"}), "inerte_na_plataforma", 404, None),
+    (_Resposta(401, {"ok": False, "motivo": "a chave do retrato do COS não confere"}), "recusado", 401,
+     "a chave do retrato do COS não confere"),
+    (_Resposta(400, {"ok": False, "motivo": "gerado_em: AAAA-MM-DDTHH:MM:SS (Brasília)"}), "recusado", 400,
+     "gerado_em: AAAA-MM-DDTHH:MM:SS (Brasília)"),
+    (_Resposta(413, {"ok": False, "motivo": "o corpo passa de 1000000 bytes"}), "recusado", 413,
+     "o corpo passa de 1000000 bytes"),
+    # `erro` e `error` de reserva (outro servidor no caminho); sem corpo, só o código
+    (_Resposta(400, {"erro": "fora do contrato"}), "recusado", 400, "fora do contrato"),
+    (_Resposta(502, {"error": "bad gateway"}), "recusado", 502, "bad gateway"),
+    (_Resposta(413, None), "recusado", 413, None),
+    (_Resposta(500, None), "recusado", 500, None),
+    (_Resposta(302, None), "recusado", 302, None),                             # o salto (o login dela) não é seguido
+    (_Resposta(200, {"ok": False}), "recusado", 200, None),
+    (_Resposta(200, None), "recusado", 200, None),                             # 200 sem o JSON do contrato
 ])
-def test_a_resposta_que_nao_e_ok_fica_anotada(resposta, status, http):
+def test_a_resposta_que_nao_e_ok_fica_anotada_com_o_motivo_de_la(pronta, monkeypatch, resposta, status, http, motivo):
     r = CR.enviar(CFG, CR.montar(_leitura(_geracao()), AGORA), _Sessao(resposta))
     assert r["status"] == status and r["http"] == http and r["erro"]
+    assert r.get("motivo") == motivo and (motivo is None or motivo in r["erro"])
     assert SSO not in r["erro"] and VETOR not in r["erro"]
+    # e pela volta, no estado
+    _andamento(monkeypatch, _geracao())
+    CR.volta(pronta.config, sessao=_Sessao(resposta), agora=AGORA)
+    e = CR.estado()
+    assert e["status"] == status and e["http"] == http and e["motivo"] == motivo and e["erro"] == r["erro"]
+
+
+def test_o_200_com_linhas_descartadas_fica_no_estado(pronta, monkeypatch, caplog):
+    """Desde 19/12/2026 a plataforma descarta a LINHA ruim e guarda as outras: o 200 diz quantas e o motivo da 1ª."""
+    _andamento(monkeypatch, _geracao())
+    de_la = {"ok": True, "usinas": 4, "descartadas": 1, "descartada_motivo": "usinas[2].kw: número ou null",
+             "sem_hora": 1}
+    sessao = _Sessao(_Resposta(200, de_la), _Resposta(200, de_la), _ok())
+    with caplog.at_level("INFO", logger="nexus.performance"):
+        r = CR.volta(pronta.config, sessao=sessao, agora=AGORA)
+        assert r["status"] == "ok" and r["usinas"] == 4 and r["descartadas"] == 1 and r["sem_hora"] == 1
+        e = CR.estado()
+        assert (e["status"], e["usinas"], e["descartadas"], e["sem_hora"]) == ("ok", 4, 1, 1)
+        assert e["motivo"] == "usinas[2].kw: número ou null" and e["ultimo_ok"] == "2026-12-18T14:05:00"
+        CR.volta(pronta.config, sessao=sessao, agora=AGORA)              # o mesmo descarte: o log não repete
+        CR.volta(pronta.config, sessao=sessao, agora=AGORA)              # limpo de novo: volta ao ok, uma linha
+    assert CR.estado()["descartadas"] is None and CR.estado()["motivo"] is None
+    linhas = [x for x in caplog.records if "retrato do COS" in x.getMessage()]
+    assert [x.levelname for x in linhas] == ["WARNING", "INFO"]
+    assert "1 descartada(s)" in linhas[0].getMessage() and "usinas[2].kw" in linhas[0].getMessage()
+    # o 200 sem `descartadas` (a plataforma de antes) é o ok de sempre
+    assert CR.enviar(CFG, CR.montar(_leitura(_geracao()), AGORA), _Sessao(_ok())) == {
+        "status": "ok", "http": 200, "usinas": 5, "erro": None}
+    zero = _Resposta(200, {"ok": True, "usinas": 5, "descartadas": 0, "sem_hora": 0})
+    r = CR.enviar(CFG, CR.montar(_leitura(_geracao()), AGORA), _Sessao(zero))
+    assert r["descartadas"] == 0 and "tipo" not in r and "motivo" not in r
 
 
 @pytest.mark.parametrize("erro", [requests.ConnectionError("rede fora"), requests.Timeout("lenta"),
@@ -396,6 +435,61 @@ def test_o_log_so_quando_o_resultado_muda(pronta, monkeypatch, caplog):
     assert all(SSO not in m and VETOR not in m for m in caplog.messages)
 
 
+def test_o_log_e_pelo_tipo_da_falha_e_nao_pelo_texto(pronta, monkeypatch, caplog):
+    """Com a plataforma fora, o texto do `ConnectionError` muda a cada volta (o endereço do objeto na memória): o log é
+    pela classe da exceção e pelo código HTTP, e o texto inteiro fica no estado (revisão de 19/12/2026)."""
+    _andamento(monkeypatch, _geracao())
+    fora = [requests.ConnectionError(f"HTTPSConnectionPool(host='plataforma.exemplo.test', port=443): Max retries "
+                                     f"(<urllib3.connection.HTTPSConnection object at 0x7f{i:010x}>: Failed to "
+                                     f"establish a new connection)") for i in range(5)]
+    recusas = [_Resposta(400, {"ok": False, "motivo": f"gerado_em no futuro (2026-12-18T14:{i:02d}:00): o relógio"})
+               for i in range(3)]
+    sessao = _Sessao(*fora, requests.Timeout("lenta"), requests.Timeout("lenta de novo"), *recusas, _ok())
+    with caplog.at_level("INFO", logger="nexus.performance"):
+        for _ in range(5):
+            CR.volta(pronta.config, sessao=sessao, agora=AGORA)
+        assert CR.estado()["erro"].endswith("Failed to establish a new connection)") and "0x7f0000000004" in \
+            CR.estado()["erro"]                                    # o estado guarda o texto da última, inteiro
+        for _ in range(2 + 3 + 1):
+            CR.volta(pronta.config, sessao=sessao, agora=AGORA)
+    linhas = [x.getMessage() for x in caplog.records if "retrato do COS" in x.getMessage()]
+    assert len(linhas) == 4, linhas                   # ConnectionError, Timeout, 400 e a volta ao ok: uma linha cada
+    assert "ConnectionError" in linhas[0] and "Timeout" in linhas[1] and "respondeu 400" in linhas[2]
+    assert "gerado_em no futuro" in linhas[2] and linhas[3].startswith("retrato do COS para a plataforma: ok")
+    assert CR.estado()["voltas"] == 11
+
+
+# ── a noite ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("hora", ["20:00", "21:37", "23:59", "00:00", "03:10", "04:29"])
+def test_de_noite_nao_le_o_andamento_nem_manda(pronta, monkeypatch, caplog, hora):
+    pedidos = _andamento(monkeypatch, _geracao())
+    sessao = _Sessao()
+    agora = AND.instante(f"2026-12-18T{hora}:00-03:00")
+    with caplog.at_level("INFO", logger="nexus.performance"):
+        r = CR.volta(pronta.config, sessao=sessao, agora=agora)
+        CR.volta(pronta.config, sessao=sessao, agora=agora)
+    assert r["status"] == "noite" and "20:00" in r["erro"] and "04:30" in r["erro"]
+    assert not pedidos and not sessao.posts and CR.estado()["ultimo_envio"] is None
+    assert sum("retrato do COS" in m for m in caplog.messages) == 1          # a noite inteira: uma linha
+    assert all(x.levelname == "INFO" for x in caplog.records)
+
+
+@pytest.mark.parametrize("hora", ["04:30", "07:00", "12:00", "18:30", "19:59"])
+def test_de_dia_manda(pronta, monkeypatch, hora):
+    pedidos = _andamento(monkeypatch, _geracao())
+    sessao = _Sessao(_ok())
+    assert CR.volta(pronta.config, sessao=sessao, agora=AND.instante(f"2026-12-18T{hora}:00-03:00"))["status"] == "ok"
+    assert pedidos == ["/api/nexus/geracao"] and len(sessao.posts) == 1
+
+
+def test_a_noite_e_a_de_brasilia_qualquer_que_seja_o_fuso_do_relogio():
+    assert CR.de_noite(AND.instante("2026-12-18T23:30:00Z"))                 # 20:30 em Brasília
+    assert not CR.de_noite(AND.instante("2026-12-18T07:30:00Z"))             # 04:30 em Brasília
+    assert CR.de_noite(datetime(2026, 12, 18, 20, 0)) and not CR.de_noite(datetime(2026, 12, 18, 19, 59, 59))
+    # a janela fica dentro da noite da plataforma (`_macro_sol_baixo`: fora das 07 às 18 h ninguém é julgado ao vivo)
+    assert CR.NOITE_DE >= (18, 0) and CR.NOITE_ATE <= (7, 0)
+
+
 # ── o laço ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 def test_o_laco_nao_liga_nos_testes(pronta):
     assert CR.ligar(pronta) is False and CR._LACO["thread"] is None
@@ -479,9 +573,8 @@ def test_com_o_clone_da_plataforma_o_contrato_e_o_mesmo():
     assert CR.CAMINHO in fontes and "x-cos-chave" in fontes.lower()
 
 
-def test_com_o_clone_da_plataforma_o_retrato_daqui_passa_no_validar_de_la():
-    """O corpo que este lado monta (com alarme, sem comunicação, SunOP, SolarEdge, a assistida e a situação nova) passa
-    no `validar` de verdade da plataforma, e a chave dos dois lados é a mesma. Só se o módulo de lá importar sozinho."""
+def _modulo_da_plataforma():
+    """O `plataforma/cos_retrato.py` do clone, importado sozinho (ele não puxa o app.py); pula sem o clone."""
     _consts, pasta = _constantes_da_plataforma()
     import importlib.util
     spec = importlib.util.spec_from_file_location("cos_retrato_da_plataforma", pasta / "cos_retrato.py")
@@ -490,6 +583,13 @@ def test_com_o_clone_da_plataforma_o_retrato_daqui_passa_no_validar_de_la():
         spec.loader.exec_module(pr)
     except ImportError as e:
         pytest.skip(f"o cos_retrato da plataforma não importa sozinho: {e}")
+    return pr
+
+
+def test_com_o_clone_da_plataforma_o_retrato_daqui_passa_no_validar_de_la():
+    """O corpo que este lado monta (com alarme, sem comunicação, SunOP, SolarEdge, a assistida e a situação nova) passa
+    no `validar` de verdade da plataforma, e a chave dos dois lados é a mesma. Só se o módulo de lá importar sozinho."""
+    pr = _modulo_da_plataforma()
     if hasattr(pr, "chave"):
         assert pr.chave(SSO) == CR.chave({"NEXUS_SSO_CHAVE": SSO}) == VETOR
         assert pr.chave("c" * 31) == "" == CR.chave({"NEXUS_SSO_CHAVE": "c" * 31})
@@ -503,3 +603,85 @@ def test_com_o_clone_da_plataforma_o_retrato_daqui_passa_no_validar_de_la():
     assert [x["situacao_chave"] for x in limpo["usinas"]] == [x["situacao_chave"] for x in corpo["usinas"]]
     assert [x["lido_em"] for x in limpo["usinas"]] == [x["lido_em"] for x in corpo["usinas"]]
     assert limpo["usinas"][0]["alarme"] == corpo["usinas"][0]["alarme"]
+    assert not limpo.get("descartadas")                       # nenhuma linha daqui fica de fora lá
+
+
+def _rota_da_plataforma(app_py: Path):
+    """A função da rota `POST /api/cos/retrato` no app.py da plataforma, pela árvore do Python: importar o app.py
+    subiria a plataforma inteira (o worker, os caches, as fontes)."""
+    for no in ast.walk(ast.parse(app_py.read_text(encoding="utf-8-sig"))):          # o app.py de lá tem BOM
+        if isinstance(no, ast.FunctionDef):
+            for d in no.decorator_list:
+                if isinstance(d, ast.Call) and any(isinstance(a, ast.Constant) and a.value == CR.CAMINHO
+                                                   for a in d.args):
+                    return no
+    return None
+
+
+def test_com_o_clone_da_plataforma_a_rota_responde_o_erro_em_motivo():
+    """Todo erro da rota de lá sai como {"ok": false, "motivo": ...} (é o `motivo` que este lado lê; o QI de 19/12/2026
+    achou o Nexus lendo `erro`, que a plataforma nunca manda)."""
+    _consts, pasta = _constantes_da_plataforma()
+    if not (pasta / "app.py").is_file():
+        pytest.skip("o clone não tem plataforma/app.py")
+    rota = _rota_da_plataforma(pasta / "app.py")
+    assert rota is not None, "a rota POST /api/cos/retrato não está no app.py da plataforma"
+    erros = []
+    for no in ast.walk(rota):
+        if isinstance(no, ast.Dict):
+            chaves = {k.value for k in no.keys if isinstance(k, ast.Constant)}
+            ok = next((v for k, v in zip(no.keys, no.values) if isinstance(k, ast.Constant) and k.value == "ok"), None)
+            if isinstance(ok, ast.Constant) and ok.value is False:
+                erros.append(chaves)
+    assert erros and all("motivo" in c and not c & {"erro", "error"} for c in erros), erros
+
+
+class _PlataformaDeVerdade(_Sessao):
+    """O que a rota de lá faz com o corpo, na mesma ordem (`api_cos_retrato`): o `validar` de verdade; a `Recusa` vira
+    {"ok": false, "motivo"} com o status dela; o 200 leva as aceitas e o que o `validar` disse das descartadas.
+    `estragar` muda o corpo recebido antes do `validar` (a linha que a plataforma não aceita)."""
+
+    def __init__(self, pr, agora, estragar=None):
+        super().__init__()
+        self.pr, self.agora, self.estragar = pr, agora, estragar
+
+    def post(self, url, **kw):
+        self.posts.append(dict(kw, url=url))
+        corpo = json.loads(kw["data"].decode("utf-8"))
+        if self.estragar:
+            self.estragar(corpo)
+        try:
+            limpo = self.pr.validar(corpo, self.agora)
+        except self.pr.Recusa as e:
+            return _Resposta(e.status, {"ok": False, "motivo": e.motivo})
+        out = {"ok": True, "usinas": len(limpo["usinas"])}
+        for k in ("descartadas", "descartada_motivo", "sem_hora"):
+            if k in limpo and limpo[k] is not None:
+                out[k] = limpo[k]
+        return _Resposta(200, out)
+
+
+def test_com_o_clone_da_plataforma_a_recusa_e_o_descarte_de_la_chegam_ao_estado(pronta, monkeypatch):
+    pr = _modulo_da_plataforma()
+    if not hasattr(pr, "validar") or not hasattr(pr, "Recusa"):
+        pytest.skip("a plataforma ainda não tem o validar")
+    _andamento(monkeypatch, _geracao())
+    la = datetime(2026, 12, 18, 14, 5)
+    # o relógio daqui 10 min à frente do de lá: o retrato inteiro é recusado (400) e o motivo de lá chega ao estado
+    r = CR.volta(pronta.config, sessao=_PlataformaDeVerdade(pr, la), agora=AGORA + timedelta(minutes=10))
+    e = CR.estado()
+    assert r["status"] == e["status"] == "recusado" and e["http"] == 400
+    assert e["motivo"] and e["motivo"].startswith("gerado_em no futuro") and e["motivo"] in e["erro"]
+    # o mesmo corpo, no relógio certo: aceito inteiro
+    r = CR.volta(pronta.config, sessao=_PlataformaDeVerdade(pr, la), agora=AGORA)
+    assert r["status"] == "ok" and r["usinas"] == 5 and not CR.estado()["descartadas"] and CR.estado()["motivo"] is None
+    # uma linha que a plataforma não aceita: com o descarte de lá (19/12/2026), as outras ficam e o estado diz qual saiu
+
+    def estragar(corpo):
+        corpo["usinas"][1]["kw"] = "texto"
+    r = CR.volta(pronta.config, sessao=_PlataformaDeVerdade(pr, la, estragar), agora=AGORA)
+    if r["status"] == "recusado":
+        pytest.skip(f"a plataforma do clone ainda recusa o retrato inteiro por uma linha: {r['erro']}")
+    e = CR.estado()
+    assert r["status"] == e["status"] == "ok" and e["usinas"] == 4 and e["descartadas"] == 1
+    assert e["motivo"] and "usinas[1]" in e["motivo"]
