@@ -95,7 +95,7 @@ def test_o_cartao_da_equipe_como_na_intranet(app, banco, dados):
     css = (STATIC / "inicio-usinas.css").read_text(encoding="utf-8")
     eq = js.split("function equipe(u)", 1)[1].split("\n  }\n", 1)[0]
     # o cabeçalho com a base e o Ver a equipe; cada pessoa com o cargo, o Desligado e os dois celulares; a Mesma equipe
-    for trecho in ("'Equipe ' + esc(u.eq)", "' · base ' + esc(u.eb)", "data-equipe", ">Ver a equipe</a>",
+    for trecho in ("'Equipe ' + esc(u.eq)", "'· base ' + esc(u.eb)", "' <span>'", "data-equipe", ">Ver a equipe</a>",
                    "us-desligado", "Sem celular corporativo registrado", "fone('corporativo', t.tc)",
                    "fone('pessoal', t.tp)", "Mesma equipe:", "data-abre=\"", "o.ei === u.ei && o.id !== u.id"):
         assert trecho in eq, trecho
@@ -138,4 +138,7 @@ def test_os_acessos_destacam_a_linha_e_a_busca_filtra():
     assert all(c in busca for c in ("a.s", "a.o", "a.a", "a.e", "a.u")) and not any(c in busca for c in ("a.p", "a.r", "senha", "nota"))
     filtra = js.split("function filtraAcessos(", 1)[1].split("\n  }", 1)[0]
     assert "Nenhum acesso com esse texto." in js and "vistos + ' de ' + n" in filtra and "det.open = true" in filtra
+    # a ficha mora dentro do <tbody> da tabela das usinas: "tbody tr" solto pegava o cabeçalho da tabela de acessos (a
+    # tabela do cliente sem nenhuma linha ficava com o cabeçalho à vista, na foto de 21/12); só as linhas da própria tabela
+    assert "table.us-ac>tbody>tr" in filtra and "'tbody tr" not in filtra
     assert "e.key === 'Escape'" in js and "closest('.us-ac-busca')" in js

@@ -406,23 +406,45 @@ não vê (o portão; e o Modo cliente do administrador leva 403).
   (`usinas._lista`); a usina sem o nome cai em "Sem supervisor/gestor/equipe", no fim da lista. O atalho do topo que
   abre esta aba numa aba nova está em `nexus/casca/CLAUDE.md`;
 - "diminuir em 30% o tamanho da fonte, para a linha ficar um pouquinho mais baixa, para caber o máximo de usinas": a
-  tabela em 9 px (27 usinas à vista em 1536 x 1000, eram 14);
+  tabela em 9 px (27 usinas à vista em 1536 x 1000, eram 14). Em 21/12/2026 ("aumenta um pouquinho mais a fonte [...]
+  Megawatt pico, inversores e cliente pode deixar no tamanho pequeno mesmo e equipe"; o Fracttal menor): 11 px em
+  Usina, Técnicos, Supervisor de campo e Gestor de contrato; 9 px (`us-pq`) em Cliente, MWp, Inversores e Equipe; 7,5 px
+  no código do Fracttal; os cabeçalhos e o miolo da ficha aberta seguem como eram;
 - "ao expandir [...] as palavras parece que vão se chocar, não tem nenhuma hierarquia visual": na ficha, rótulo pequeno
   em cima e valor forte embaixo;
 - "quando abrisse o card da usina, separasse em blocos [...] quem cuida, e aí destaca um pouco esse bloco [...] dando
   uma ênfase um pouquinho maior nos técnicos. Equipamentos, também [...] num bloquinho" (21/12/2026): cada assunto é um
   bloco de contorno (`.us-bloco`, só o clarão neutro de 4% por cima da tabela, nada de navy sobre navy); o Quem cuida
-  se destaca com a faixa e o contorno verdes (`.us-bloco--quem`), Gestor de contrato, Supervisor de campo e Equipe numa
-  linha e, embaixo, os técnicos com a sigla, o nome maior e o cargo. A régua verde à esquerda saiu (os blocos já prendem
+  se destaca com a faixa e o contorno verdes (`.us-bloco--quem`), com o Gestor de contrato e o Supervisor de campo numa
+  linha e, embaixo, a equipe (abaixo). A régua verde à esquerda saiu (os blocos já prendem
   a ficha à linha). A usina que recebe acesso de mais de um nome da planilha diz de qual veio cada um (a Boa Esperança
   do Sul 1 e 2 recebe o "IA" e o "IB"). Com o livro vazio, a ficha diz que a planilha ainda não foi enviada (antes dizia
   que a planilha não tinha nada da usina: foi o que o Levi viu em 21/12/2026, com o livro do ar nunca enviado);
-- "a parte de quem cuida, equipamentos e projetos e documentos fica em cima do senhas e acessos": essa é a ordem.
+- "a parte de quem cuida, equipamentos e projetos e documentos fica em cima do senhas e acessos": essa é a ordem;
+- "Queria uma visão parecida com essa [o cartão de equipe da intranet], mostrando se o cara foi desligado ou não"
+  (21/12/2026): a equipe vira o cartão da intranet, "Equipe X · base Cidade/UF" com o "Ver a equipe" (a ficha em Base ›
+  Equipes), cada pessoa de campo com o cargo e os dois celulares (o selo "Sem celular corporativo registrado" quando
+  falta; o número é link `tel:`), o desligado POR ÚLTIMO com "Desligado" em vermelho (`--critico`, a única cor do
+  bloco: pede correção no cadastro) e, no pé, "Mesma equipe:" com as outras usinas da equipe, que abrem a ficha delas
+  (o filtro que a esconde sai). O Gestor e o Supervisor desligados também vêm marcados. A coluna Técnicos da tabela só
+  traz quem está ativo; a busca acha o desligado. A sigla e o Cluster saíram com esse cartão. Medido em 21/12: 87
+  pessoas de campo nas equipes das mobilizadas, 1 desligada ainda na equipe (2 usinas), 28 com o corporativo e 65 com
+  o pessoal;
+- "como é um tabelão [...] ao passar o mouse em cima, destacasse a linha [...] É muito importante isso. E que tenha na
+  mesma linha do título acesso de senhas [...] uma barra para pesquisar" (21/12/2026): a linha sob o mouse ganha o
+  destaque das tabelas do Nexus (`--superficie-2`), e a busca fica na linha do título, FORA do `<summary>` (posta sobre
+  a vaga `us-ac-vaga` que ele guarda; dentro dele, digitar abriria e fecharia o bloco). Ela filtra as duas tabelas pelo
+  acesso, a origem, o endereço e o usuário (`data-busca`; a senha e a nota nunca), diz "N de M acessos", "Nenhum acesso
+  com esse texto." quando nada casa, some com a tabela vazia e abre o bloco fechado (que pede as senhas como no clique).
+  Cuidado: a ficha mora no `<tbody>` da tabela das usinas, então seletor de linha é `table.us-ac>tbody>tr`, nunca
+  `tbody tr` solto (pegava o cabeçalho; foi o que a foto de 21/12 mostrou).
 
 **De onde vem cada coisa** (nenhuma conta nova; `usinas.py`, três fontes numa `Copia` de 5 min, aquecida pela ronda do
 `quente.py` em `ABAS`):
-- `cadastro`: as mobilizadas do `campo/visao._Base` (a lista das telas de campo), com cliente, cidade, equipe, os
-  técnicos da equipe (a regra do `_time`: vínculo de campo, não desligado), Gestor de contrato e Responsável O&M; os
+- `cadastro`: as mobilizadas do `campo/visao._Base` (a lista das telas de campo), com cliente, cidade, equipe, as
+  pessoas de campo da equipe (`tn`, com o desligado `d` e os celulares `tc`/`tp`, decifrados da ficha: o telefone é dado
+  sensível, só cifrado no banco; sem a chave, vazios), a equipe (`ei`) e a base (`eb`: a `base_equipe` da usina, e sem
+  ela a base da região de campo), Gestor de contrato e Responsável O&M (`gd`/`rd` = desligado); os
   inversores, cabines e strings da estrutura do Nexus (`cadastro/estrutura_usina.resumo`), e sem ela o número da ficha;
 - `fracttal`: os trackers (família ETKR com a descrição "Tracker...") e a estação (ESTM) dos ativos que o Nexus já
   guarda (`estrutura_usina.dimensao`; nenhum pedido ao Fracttal). Quando o cadastro diz outro número de trackers, a
@@ -446,5 +468,7 @@ nada some); e, só para o administrador, "Livro de acessos" (o envio da planilha
 **O que falta e está dito na tela**: a pasta de projetos de cada usina ("nenhuma ligada": o Nexus ainda não guarda o
 link); o número oficial de trackers (a ficha mostra o do Fracttal e avisa a diferença).
 
-**Como provar**: `python -m pytest tests/test_inicio_usinas_14_12.py tests/test_usinas_ficha_blocos_21_12.py -q`
-(planilha e valores inventados).
+**Como provar**: `python -m pytest tests/test_inicio_usinas_14_12.py tests/test_usinas_ficha_blocos_21_12.py
+tests/test_usinas_equipe_21_12.py -q` (planilha, nomes e telefones inventados). A tela com o dado real, só leitura:
+montar a página com o cadastro do banco e o livro na memória e fotografar no Edge sem janela, trocando as senhas por
+"exemplo-N" no arquivo da foto (foi a prova de 21/12/2026).

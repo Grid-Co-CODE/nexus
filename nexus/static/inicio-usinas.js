@@ -56,7 +56,7 @@
   function equipe(u) {
     if (!u.eq) return '<div class="us-eqp"><p class="us-tec-falta">' + falta('sem equipe') + '</p></div>';
     var cab = '<div class="us-eqp-cab"><p class="us-eqp-t"><i class="ph ph-users" aria-hidden="true"></i><b>' + 'Equipe ' + esc(u.eq) + '</b>' +
-      (u.eb ? '<span>' + ' · base ' + esc(u.eb) + '</span>' : '') + '</p>' +
+      (u.eb ? ' <span>' + '· base ' + esc(u.eb) + '</span>' : '') + '</p>' +
       (u.ei ? '<a class="us-eqp-ver" href="' + esc(raiz.getAttribute('data-equipe')) + u.ei + '">Ver a equipe</a>' : '') + '</div>';
     var gente = u.tn.length ? '<ul class="us-tecs">' + u.tn.map(function (t) {
       return '<li class="us-tec' + (t.d ? ' us-tec--fora' : '') + '"><p class="us-tec-l"><b>' + esc(t.n) + '</b>' +
@@ -114,14 +114,15 @@
   function filtraAcessos(caixa, texto) {
     var det = caixa.querySelector('details'), termos = norm(texto).split(/\s+/).filter(Boolean), n = Number(caixa.getAttribute('data-n')), vistos = 0;
     if (termos.length && !det.open) det.open = true;
-    Array.prototype.forEach.call(det.querySelectorAll('table.us-ac tbody tr'), function (tr) {
+    Array.prototype.forEach.call(det.querySelectorAll('table.us-ac>tbody>tr'), function (tr) {
       var busca = tr.getAttribute('data-busca') || '';
       var ok = termos.every(function (t) { return busca.indexOf(t) >= 0; });
       tr.hidden = !ok;
       if (ok) vistos++;
     });
-    // a tabela (desta usina ou do cliente) sem nenhuma linha à vista sai com o título dela
-    Array.prototype.forEach.call(det.querySelectorAll('.us-ac2>div'), function (d) { d.hidden = !d.querySelector('tbody tr:not([hidden])'); });
+    // a tabela (desta usina ou do cliente) sem nenhuma linha à vista sai com o título dela. Só as linhas da própria
+    // tabela: a ficha mora no <tbody> da tabela das usinas, e um "tbody tr" solto pegava o cabeçalho
+    Array.prototype.forEach.call(det.querySelectorAll('.us-ac2>div'), function (d) { d.hidden = !d.querySelector('table.us-ac>tbody>tr:not([hidden])'); });
     var conta = det.querySelector('.us-ac-n');
     if (conta) conta.textContent = termos.length ? vistos + ' de ' + n + (n === 1 ? ' acesso' : ' acessos') : contaDeAcessos(n);
     det.querySelector('.us-ac-vazio').hidden = !(termos.length && !vistos);

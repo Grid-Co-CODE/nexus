@@ -63,9 +63,10 @@
    correção no cadastro */
 .us-eqp{border-top:1px solid var(--verde-a16);margin-top:14px;padding-top:12px}
 .us-eqp-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}
-.us-eqp-t{margin:0;display:flex;align-items:center;gap:6px;min-width:0;font:400 12px/17px var(--font-sans);color:var(--mudo)}
-.us-eqp-t i{color:var(--verde);font-size:15px}
-.us-eqp-t b{font-weight:600;color:var(--tinta)}
+.us-eqp-t{flex:1 1 auto;margin:0;min-width:0;font:400 12px/17px var(--font-sans);color:var(--mudo)}
+.us-eqp-t i{color:var(--verde);font-size:15px;vertical-align:-3px;margin-right:6px}
+.us-eqp-t b{font-weight:600;color:var(--tinta);white-space:nowrap}
+.us-eqp-t span{white-space:nowrap}
 .us-eqp-ver{flex:none;font:600 10.5px/1 var(--font-sans);color:var(--tinta-2);text-decoration:none;border:1px solid var(--linha-forte);
   border-radius:7px;padding:6px 10px}
 .us-eqp-ver:hover{border-color:var(--verde-a42);color:var(--tinta)}
