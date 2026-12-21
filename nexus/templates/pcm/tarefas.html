@@ -28,7 +28,7 @@
   <section class="tt-kpis" aria-label="Números da semana">
     {% for k in kpis %}
     <div class="tt-kpi"><span class="tt-kpi-rot">{{ k.rot }}</span>
-      <span class="tt-kpi-linha">{% if k.href and k.n %}<a class="tt-kpi-n{% if k.cor %} tt-kpi-n--{{ k.cor }}{% endif %}" href="{{ k.href }}" title="Ver as {{ k.n }} na lista">{{ k.n }}</a>{% else %}<span class="tt-kpi-n">{{ k.n }}</span>{% endif %}
+      <span class="tt-kpi-linha">{% if k.href and k.n %}<a class="tt-kpi-n{% if k.cor %} tt-kpi-n--{{ k.cor }}{% endif %}" href="{{ (k.href)|na_raiz }}" title="Ver as {{ k.n }} na lista">{{ k.n }}</a>{% else %}<span class="tt-kpi-n">{{ k.n }}</span>{% endif %}
       <small class="tt-kpi-nota">{{ k.nota }}</small></span></div>
     {% endfor %}
   </section>
@@ -140,9 +140,9 @@
 
 {% if paginas > 1 %}
 <nav class="pcm-paginas" aria-label="Páginas">
-  {% if pagina > 1 %}<a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ url_pagina(pagina - 1) }}">Anterior</a>{% endif %}
+  {% if pagina > 1 %}<a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ (url_pagina(pagina - 1))|na_raiz }}">Anterior</a>{% endif %}
   <span class="pcm-conta">Página {{ pagina }} de {{ paginas }}</span>
-  {% if pagina < paginas %}<a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ url_pagina(pagina + 1) }}">Próxima</a>{% endif %}
+  {% if pagina < paginas %}<a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ (url_pagina(pagina + 1))|na_raiz }}">Próxima</a>{% endif %}
 </nav>
 {% endif %}
 {% endif %}

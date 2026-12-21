@@ -152,7 +152,7 @@ form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .obs-sp-dia--feriado{cursor:default;border-style:dashed}
 .obs-sp-dia--feriado .obs-sp-est{color:var(--mudo)}
 .obs-sp-res{margin-top:10px}
-@media (max-width:760px){.obs-sp-dias{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:820px){.obs-sp-dias{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .obs-bloco--usinas>summary{list-style:none;cursor:pointer;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--linha);
   border-radius:var(--raio-controle);background:var(--superficie)}
 .obs-bloco--usinas>summary::-webkit-details-marker{display:none}

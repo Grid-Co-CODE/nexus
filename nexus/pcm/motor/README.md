@@ -21,10 +21,18 @@ que o achou atrás do PCM. Conferido pelo hash (SHA-256 da cópia com CRLF):
 
 | Arquivo | Hash |
 |---|---|
-| `programacao_v7.py` | `e277e7a77add…` (30/11/2026: a zeladoria fora da grade e nenhuma tarefa forçada acima do dia) |
+| `programacao_v7.py` | `ada3655531b1…` (20/12/2026: os dias sem programação das observações) |
 | `fonte_bd_api.py` | `b81d2c394d67…` |
 | `gerar_bd_via_api.py` | `9ba396a7874d…` (do `31aa38f`, 09/11/2026) |
 | `fora_da_programacao.py` | `91f9a81140c0…` |
+
+## Os dias sem programação (20/12/2026)
+
+`@sem programação qui = motivo` nas observações da semana (o programador do PCM, para o 24/12 coletivo): o
+`_carregar_pins` enche `DIAS_SEM_PROGRAMACAO` ({dia 0..4: motivo}) e o `_is_feriado_para_equipe` devolve True para o
+dia, como um feriado nacional: nenhuma equipe programa nele, e o resto do motor já respeita o `is_holiday`. Entra no
+`OBS_ENTENDIDAS`; dia que não se reconhece vai ao `OBS_PROBLEMAS`. Aceita "programacao" sem acento. A mesma mudança vai ao
+repositório do PCM. Prova: `tests/test_pcm_dias_sem_programacao_20_12.py`.
 
 ## Nenhuma tarefa forçada acima do dia (30/11/2026)
 

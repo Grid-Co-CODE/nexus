@@ -2580,6 +2580,19 @@ Desde 05/10/2026 (Levi: "está confuso, separe por blocos"), em quatro blocos nu
 que o motor precisa (insumos, em duas colunas, e "Importar da pasta do PCM"), **2** observações da semana (dias por
 usina, OS fora, OS com dia fixo), **3** gerar em sombra, **4** últimas gerações. A semana se escolhe uma vez, no topo.
 
+- **Dias sem programação** (20/12/2026; o programador do PCM: "alguns feriados coletivos como esse do dia 24/12 não se
+  aplicam na programação"; Levi: "tem como dar a opção de descartar um dia específico na programação?"). No bloco 2,
+  acima dos dias por usina, um quadro por dia da semana com a data: clicado, vira "Sem programação" com o campo do
+  motivo, e grava a linha `@sem programação qui = Véspera de Natal`. O motor trata o dia como **feriado nacional**
+  (`DIAS_SEM_PROGRAMACAO` no `_is_feriado_para_equipe`): nenhuma equipe recebe tarefa; o que caberia nele vai aos
+  outros dias ou à `_Pendentes`. Vale no Gerar do servidor e no Gerar no PC (a mesma cópia do motor). O feriado
+  nacional da planilha de feriados aparece travado e tracejado (`insumos.feriados_nacionais`), só para informar. **Não
+  passa** à semana seguinte (como OS fora e dia fixo; só o `@usina` passa). O Quadro da semana diz "Sem programação ·
+  motivo" no cabeçalho do dia e, com a coluna vazia, a coluna listrada com o motivo (`quadro.montar(sem_prog=...)`: o
+  dia aparece mesmo sem tarefa). Semana já publicada **não muda sozinha**: regenere, ou tire as tarefas pelo
+  reprogramar do Quadro. O robô da semana em curso não lê a linha (o Quadro já avisa que ele só lê linha de OS).
+  Prova: `tests/test_pcm_dias_sem_programacao_20_12.py`.
+
 - **Dia de atendimento é verde SUAVE.** Tinta verde clara com texto verde = atende; contorno apagado = não atende.
   Até 05/10 o "atende" sem regra era cinza e a lista parecia desligada ("está tudo cinza"); o verde cheio que entrou
   no lugar, com borda e faixa verdes em toda usina, acendeu a lista inteira ("muito estourado, suavize"). Sem borda
