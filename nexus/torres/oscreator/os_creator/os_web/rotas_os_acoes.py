@@ -462,10 +462,25 @@ def _montar_pdf(pdf, m, *, wid, folio, email, quem):
         inicio = time.monotonic()
 
         def _foto(f):
+            # a que falha no download tenta mais uma vez, com um link novo (21/12/2026): na prova no ar a mesma OS saiu
+            # com 143 de 144 fotos e, gerada de novo, com 144; a que faltou, uma imagem grande dos anexos da OS, tinha
+            # passado dos 30 s do `baixar_imagem`. Só duas: a 3ª seria um laço gastando a fila das fotos de todos
+            item = f["item"]
             try:
-                if time.monotonic() - inicio > PRAZO_FOTOS_S:   # passou do prazo (o S3 lento também): sai como "não veio"
-                    return None
-                return os_pdf.reduzir_guardada(_baixar_anexo(f["item"]), pasta_fotos)
+                for tentativa in (1, 2):
+                    if time.monotonic() - inicio > PRAZO_FOTOS_S:   # passou do prazo (o S3 lento também): "não veio"
+                        return None
+                    try:
+                        dados = _baixar_anexo(item)
+                    except api.SessionExpired:
+                        return None
+                    except api.FracttalError:
+                        if tentativa == 2 or not item.get("value"):
+                            return None
+                        api.esquecer_link(item.get("value"))
+                        item = {"url": None, "value": item.get("value")}
+                        continue
+                    return os_pdf.reduzir_guardada(dados, pasta_fotos)   # o que não é foto não tenta de novo
             except Exception:                               # noqa: BLE001 — a que não vem sai no PDF dizendo isso
                 return None
             finally:

@@ -4003,6 +4003,10 @@ fila inteira (o caminho até o servidor desiste antes: o "servidor não responde
   `PDF_ESPERA_S` (40 s). Pronto até ali, responde como antes (`url`, `fotos`, `falhas`); senão, 202 com `andando`,
   `feitas`, `total` e o `aviso` ("Montando o PDF: 12 de 80 fotos..."). As fotos têm `PRAZO_FOTOS_S` (10 min) na fila:
   as 200 do teto (`os_pdf.FOTOS_MAX`) a 60 por minuto são ~3,5 min. Só a que passar disso sai como "não veio".
+- **A foto que falha no download tenta mais uma vez**, com um link novo (`_foto` em `_montar_pdf`). Na prova no ar, uma OS
+  de 144 fotos saiu com 143 na 1ª vez: uma imagem grande dos anexos da OS passou dos 30 s do `api.baixar_imagem`, e na 2ª
+  vez veio. São só duas tentativas (a 3ª seria um laço gastando a fila das fotos de todos). O arquivo que não é foto e a
+  sessão vencida não tentam de novo.
 - **A tela pergunta de novo** com o mesmo POST a cada 3 s enquanto vier `andando`: o card do OS Creator
   (`os_acoes.js`), a página da OS da Engenharia (`engenharia-os.js`), a Aprovação de OS e a Verificação do responsável da
   Usinas 360 (`pedirPdf` em `aprovacao.html` e `responsaveis.html`). A pergunta seguinte espera até
@@ -4011,5 +4015,6 @@ fila inteira (o caminho até o servidor desiste antes: o "servidor não responde
   ninguém buscou vale 1 min (`_PDF_PRONTO_TTL`: quem fechou a tela e mexeu na OS recebe um novo), e o que ficou montando
   sai em 15 min. O arquivo segue o de sempre: 10 min, só para quem pediu.
 - **Como provar:** `tests/test_oscreator_pdf_todas_as_fotos_21_12.py` (a fila em escala, uma vez a cada 0,05 s: 30 fotos
-  em ~1,5 s, o pedido responde 202 sem esperar e o PDF sai com as 30). No ar: o PDF de uma OS com mais de 60 fotos sai sem
+  em ~1,5 s, o pedido responde 202 sem esperar e o PDF sai com as 30; a foto que falha uma vez vem na 2ª, e a que falha
+  duas sai como "não veio" sem 3ª). No ar: o PDF de uma OS com mais de 60 fotos sai sem
   "não veio", e o card mostra "Montando o PDF: X de N fotos" enquanto a fila anda.

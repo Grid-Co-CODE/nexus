@@ -124,3 +124,34 @@ def test_o_pdf_pronto_que_ninguem_buscou_vale_so_1_minuto(os_de_30_fotos, monkey
     time.sleep(0.01)
     r = cli.post("/os/api/os/pdf", json={"folio": "9102"})
     assert r.status_code == 200 and next(iter(rotas_os_acoes._PDFS.values()), None) is not pdf
+
+
+# A foto que falha no download ganha uma 2ª tentativa, com um link novo (21/12/2026). O caso: na prova no ar, a mesma OS
+# saiu com 143 de 144 fotos na 1ª vez e com 144 na 2ª; a que faltou era uma imagem grande dos anexos da OS, que passou dos
+# 30 s do download (`api.baixar_imagem`). Falha de rede é de momento: tentar de novo na hora resolve.
+
+def _download_que_falha(monkeypatch, quantas_vezes):
+    from test_oscreator_os_pdf import _jpeg as jpeg
+    foto, pedidos = jpeg(), []
+
+    def baixar(url):
+        pedidos.append(url)
+        if url.endswith("foto07.jpg") and sum(1 for u in pedidos if u.endswith("foto07.jpg")) <= quantas_vezes:
+            raise api.FracttalError("Erro ao baixar a imagem: Read timed out. (read timeout=30)")
+        return foto
+    monkeypatch.setattr(api, "baixar_imagem", baixar)
+    return pedidos
+
+
+def test_a_foto_que_falha_no_download_tenta_de_novo_e_o_pdf_sai_completo(os_de_30_fotos, monkeypatch):
+    pedidos = _download_que_falha(monkeypatch, quantas_vezes=1)
+    status, fim = _ate_ficar_pronto(os_de_30_fotos, {"folio": "9102"})[-1]
+    assert status == 200 and (fim["fotos"], fim["falhas"]) == (30, 0)
+    assert sum(1 for u in pedidos if u.endswith("foto07.jpg")) == 2
+
+
+def test_a_foto_que_falha_duas_vezes_sai_dizendo_que_nao_veio_sem_terceira_tentativa(os_de_30_fotos, monkeypatch):
+    pedidos = _download_que_falha(monkeypatch, quantas_vezes=99)
+    status, fim = _ate_ficar_pronto(os_de_30_fotos, {"folio": "9102"})[-1]
+    assert status == 200 and (fim["fotos"], fim["falhas"]) == (29, 1)
+    assert sum(1 for u in pedidos if u.endswith("foto07.jpg")) == 2   # duas tentativas, não um laço na fila das fotos
