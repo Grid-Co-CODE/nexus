@@ -749,7 +749,15 @@
     const folio = b.getAttribute('data-os-pdf');
     b.setAttribute('aria-busy', 'true'); dizer('');
     try {
-      const j = await pedir('/os/api/os/pdf', {folio: folio, wid: b.getAttribute('data-wid') || ''}, 'Montando o PDF da OS ' + folio + '…');
+      // o PDF com muitas fotos segue montando por trás (21/12/2026: a fila das fotos é de 60 por minuto): enquanto o
+      // Nexus diz "andando", o mesmo pedido vai de novo e a mensagem diz quantas fotos já vieram
+      const corpo = {folio: folio, wid: b.getAttribute('data-wid') || ''};
+      let j = await pedir('/os/api/os/pdf', corpo, 'Montando o PDF da OS ' + folio + '…');
+      while (j.andando) {
+        dizer(j.aviso, false);
+        await new Promise((ok) => setTimeout(ok, 3000));
+        j = await pedir('/os/api/os/pdf', corpo, j.aviso);
+      }
       const a = document.createElement('a');
       a.href = j.url; a.download = j.nome || '';
       document.body.appendChild(a); a.click(); a.remove();

@@ -36,10 +36,19 @@ window.egJanelaDoLogin = function () {
       msg.hidden = !texto; msg.classList.toggle('eg-os-msg--ruim', !!ruim);
     }
     b.setAttribute('aria-busy', 'true'); dizer('Montando o PDF da OS ' + folio + '…');
-    fetch(nexusRota('/os/api/os/pdf'), {method: 'POST', credentials: 'same-origin',
-      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-      body: JSON.stringify({folio: folio, wid: b.getAttribute('data-wid') || ''})})
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return {r: r, j: j}; }); })
+    // o PDF com muitas fotos segue montando por trás (21/12/2026): enquanto o Nexus diz "andando", o mesmo pedido vai de novo
+    var corpo = JSON.stringify({folio: folio, wid: b.getAttribute('data-wid') || ''});
+    function pedirPdf() {
+      return fetch(nexusRota('/os/api/os/pdf'), {method: 'POST', credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'}, body: corpo})
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return {r: r, j: j}; }); })
+        .then(function (x) {
+          if (!(x.r.ok && x.j.andando)) { return x; }
+          dizer(x.j.aviso);
+          return new Promise(function (ok) { setTimeout(ok, 3000); }).then(pedirPdf);
+        });
+    }
+    pedirPdf()
       .then(function (x) {
         if (x.r.ok && x.j.url) {
           var a = document.createElement('a');

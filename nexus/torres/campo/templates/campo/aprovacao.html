@@ -205,6 +205,15 @@
           });
         });
     }
+    // o PDF com muitas fotos segue montando por trás (21/12/2026: a fila das fotos é de 60 por minuto): enquanto o Nexus
+    // diz "andando", o mesmo pedido vai de novo a cada 3 s, e `aoAndar` recebe quantas fotos já vieram
+    function pedirPdf(url, corpo, aoAndar) {
+      return pedir(url, corpo).then(function (r) {
+        if (!(r.ok && r.j.andando)) { return r; }
+        aoAndar(r.j);
+        return new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () { return pedirPdf(url, corpo, aoAndar); });
+      });
+    }
     function marcadas() {
       return Array.prototype.slice.call(document.querySelectorAll('.apq-cartao:not([hidden]) [data-apq-marcar]:checked'));
     }
@@ -415,7 +424,9 @@
           if (html) { gm.innerHTML = txt; } else { gm.textContent = txt; }
         }
         pdf.disabled = true; pdf.textContent = 'Gerando o PDF…'; dizer('');
-        pedir(nexusRota('/os/api/os/pdf'), {wid: pdf.getAttribute('data-apq-pdf'), folio: folioPdf}).then(function (r) {
+        pedirPdf(nexusRota('/os/api/os/pdf'), {wid: pdf.getAttribute('data-apq-pdf'), folio: folioPdf}, function (j) {
+          pdf.textContent = 'Gerando o PDF: ' + j.feitas + ' de ' + j.total + ' fotos…';
+        }).then(function (r) {
           pdf.disabled = false; pdf.innerHTML = rotPdf;
           if (r.ok && !r.redirected && r.j.url) { location.href = nexusRota(r.j.url); return; }
           if (r.status === 401) { dizer(ENTRAR, true); return; }

@@ -370,11 +370,26 @@ def _recursos_ou_none(wid):
         return None
 
 
-# as fotos do PDF têm prazo (09/11/2026, OS 8159: "Não consegui montar o PDF... O servidor não respondeu"): a OS com muitas
-# fotos baixava todas, 6 de cada vez e até 30 s cada, e o pedido passava do tempo que o caminho até o servidor espera; a
-# tela recebia a página de erro do caminho, e não a resposta. Passado o prazo, as fotos que faltam saem no PDF dizendo que
-# não vieram (como a foto que o Fracttal não entrega), e o PDF chega
-PRAZO_FOTOS_S = 45
+# O PDF por trás (21/12/2026). O caso: uma OS de preventiva baixada pelo Nexus para mandar ao cliente veio com fotos
+# faltando, e o PDF do Fracttal vinha completo. Desde a fila das fotos (15/12/2026) o link de cada foto sai a 60 por minuto,
+# e o PDF só esperava 45 s dentro do pedido: a OS com mais fotos saía com o resto como "não veio". E o pedido não pode
+# esperar a fila inteira (09/11/2026, OS 8159: "Não consegui montar o PDF... O servidor não respondeu": o caminho até o
+# servidor desiste antes). Agora o pedido lê a OS, começa o PDF e espera até PDF_ESPERA_S; o PDF segue por trás, na fila,
+# até ter todas as fotos (ou PRAZO_FOTOS_S), e a tela pergunta de novo (o mesmo POST) até ele ficar pronto. Um PDF por
+# pessoa e OS: a pergunta seguinte acha o que está em andamento e diz quantas fotos já vieram.
+PDF_ESPERA_S = 40                 # o pedido espera o PDF até aqui; depois responde 202, "andando"
+PDF_ESPERA_DE_NOVO_S = 5          # a pergunta seguinte da tela
+PRAZO_FOTOS_S = 600               # as fotos na fila: as 200 do teto (FOTOS_MAX) a 60 por minuto são ~3,5 min
+_PDF_TTL = 900                    # o PDF que ninguém veio buscar sai da memória
+_PDF_PRONTO_TTL = 60              # o pronto que ninguém buscou serve à pergunta seguinte só por 1 min (a OS pode mudar)
+_PDFS: dict = {}                  # (e-mail, wid, nº) → o PDF em andamento ou pronto
+_PDFS_LOCK = threading.Lock()
+
+
+def _por_tras(fn):
+    """Onde o PDF é montado: uma thread solta, com o contexto do pedido (a sessão do Fracttal de quem pediu)."""
+    import contextvars
+    threading.Thread(target=contextvars.copy_context().run, args=(fn,), daemon=True, name="os-web-pdf").start()
 
 
 @bp.route("/api/os/pdf", methods=["POST"])
@@ -382,7 +397,8 @@ PRAZO_FOTOS_S = 45
 def api_os_pdf():
     """O PDF de UMA OS: pelo `wid` quando a tela já o sabe, senão pelo nº (`folio`, a OS de campo e a inspeção da
     cadeia do chamado). O erro responde sempre em JSON, com o motivo (09/11/2026: o erro sem JSON virava, na tela, "o
-    servidor não respondeu, a gravação pode ter sido feita" no card e "a sua sessão do Nexus acabou" na Aprovação de OS)."""
+    servidor não respondeu, a gravação pode ter sido feita" no card e "a sua sessão do Nexus acabou" na Aprovação de OS).
+    Ainda montando: 202 com `andando`, as fotos que já vieram e o `aviso`; a tela manda o mesmo pedido de novo."""
     try:
         return _os_pdf()
     except api.FracttalError:
@@ -393,13 +409,20 @@ def api_os_pdf():
 
 
 def _os_pdf():
-    from datetime import datetime
-
     from . import os_pdf
     c = _corpo()
     folio = "".join(ch for ch in str(c.get("folio") or "") if ch.isdigit())[:12]
     wid = str(c.get("wid") or "").strip()
     wid = int(wid) if wid.isdigit() else None
+    chave = (_email(), wid, folio)
+    agora = time.time()
+    with _PDFS_LOCK:
+        for k, p in list(_PDFS.items()):
+            if agora - p["criado"] > _PDF_TTL or (p["pronto"].is_set() and agora - p["pronto_em"] > _PDF_PRONTO_TTL):
+                _PDFS.pop(k, None)
+        pdf = _PDFS.get(chave)
+    if pdf is not None:                                     # a tela perguntando de novo
+        return _resposta_do_pdf(chave, pdf, PDF_ESPERA_DE_NOVO_S)
     if not wid:
         if not folio:
             return _erro("Qual OS? Falta o número.")
@@ -420,36 +443,74 @@ def _os_pdf():
     cat = ativos_central.atual()
     local = cat.local_por_codigo.get(str(d.get("code") or "")) if cat is not None else None
     m = os_pdf.modelo(d, recursos=recursos, anexos_sub=subs, anexos_os=oss, local=local)
-    pasta_fotos = os.path.join(api._data_dir(), "os_pdf_fotos")    # a cópia reduzida de cada foto (os_pdf)
-    inicio = time.monotonic()
+    pdf = {"pronto": threading.Event(), "pronto_em": 0.0, "resposta": None, "total": len(m["fotos"]), "feitas": 0,
+           "criado": agora, "trava": threading.Lock()}
+    with _PDFS_LOCK:
+        _PDFS[chave] = pdf
+    email, quem = _email(), str((session.get("conta") or {}).get("nome") or "").strip()
+    _por_tras(lambda: _montar_pdf(pdf, m, wid=wid, folio=folio, email=email, quem=quem))
+    return _resposta_do_pdf(chave, pdf, PDF_ESPERA_S)
 
-    def _foto(f):
-        if time.monotonic() - inicio > PRAZO_FOTOS_S:      # passou do prazo: esta sai no PDF como "não veio"
-            return None
-        try:
-            return os_pdf.reduzir_guardada(_baixar_anexo(f["item"]), pasta_fotos)
-        except Exception:                                   # noqa: BLE001 — a que não vem sai no PDF dizendo isso
-            return None
-    # a foto sem o link pede a vez na fila das fotos (15/12/2026) dentro do prazo do PDF: sem ela, sai como "não veio"
-    with api.prazo_dos_links(PRAZO_FOTOS_S), api._ExecutorComContexto(max_workers=6) as ex:
-        fotos = list(ex.map(_foto, m["fotos"]))
-    os_pdf.varrer_guardadas(pasta_fotos)
-    conta = session.get("conta") or {}
-    logo = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "grid-logo.png")
-    dados = os_pdf.gerar(m, fotos=fotos, gerado_em=datetime.now(api._BR_TZ).strftime("%d/%m/%Y %H:%M"),
-                         quem=str(conta.get("nome") or "").strip(), logo=logo if os.path.exists(logo) else None)
-    agora = time.time()
-    _varrer_zips(agora)
-    token = secrets.token_urlsafe(18)
-    caminho = os.path.join(_pasta_zips(), token + ".pdf")
-    with open(caminho, "wb") as fh:
-        fh.write(dados)
-    nome = "OS %s.pdf" % (m["folio"] or folio or wid)
-    with _ZIPS_LOCK:
-        _ZIPS[token] = {"caminho": caminho, "nome": nome, "wid": int(wid), "email": _email(), "criado": agora, "pdf": True}
-    falhas = sum(1 for f in fotos if not f)
-    return jsonify({"ok": True, "nome": nome, "url": "/os/api/os/pdf/%s" % token, "bytes": len(dados),
-                    "fotos": len(fotos) - falhas, "falhas": falhas})
+
+def _montar_pdf(pdf, m, *, wid, folio, email, quem):
+    """Por trás: as fotos na fila (até PRAZO_FOTOS_S), o PDF no disco e a resposta que a tela vai buscar."""
+    from datetime import datetime
+
+    from . import os_pdf
+    try:
+        pasta_fotos = os.path.join(api._data_dir(), "os_pdf_fotos")    # a cópia reduzida de cada foto (os_pdf)
+        inicio = time.monotonic()
+
+        def _foto(f):
+            try:
+                if time.monotonic() - inicio > PRAZO_FOTOS_S:   # passou do prazo (o S3 lento também): sai como "não veio"
+                    return None
+                return os_pdf.reduzir_guardada(_baixar_anexo(f["item"]), pasta_fotos)
+            except Exception:                               # noqa: BLE001 — a que não vem sai no PDF dizendo isso
+                return None
+            finally:
+                with pdf["trava"]:
+                    pdf["feitas"] += 1
+        # a foto sem o link pede a vez na fila das fotos (15/12/2026) dentro do prazo: sem ela, sai como "não veio"
+        with api.prazo_dos_links(PRAZO_FOTOS_S), api._ExecutorComContexto(max_workers=6) as ex:
+            fotos = list(ex.map(_foto, m["fotos"]))
+        os_pdf.varrer_guardadas(pasta_fotos)
+        logo = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "grid-logo.png")
+        dados = os_pdf.gerar(m, fotos=fotos, gerado_em=datetime.now(api._BR_TZ).strftime("%d/%m/%Y %H:%M"),
+                             quem=quem, logo=logo if os.path.exists(logo) else None)
+        agora = time.time()
+        _varrer_zips(agora)
+        token = secrets.token_urlsafe(18)
+        caminho = os.path.join(_pasta_zips(), token + ".pdf")
+        with open(caminho, "wb") as fh:
+            fh.write(dados)
+        nome = "OS %s.pdf" % (m["folio"] or folio or wid)
+        with _ZIPS_LOCK:
+            _ZIPS[token] = {"caminho": caminho, "nome": nome, "wid": int(wid), "email": email, "criado": agora, "pdf": True}
+        falhas = sum(1 for f in fotos if not f)
+        pdf["resposta"] = ({"ok": True, "nome": nome, "url": "/os/api/os/pdf/%s" % token, "bytes": len(dados),
+                            "fotos": len(fotos) - falhas, "falhas": falhas}, 200)
+    except Exception as e:                                  # noqa: BLE001 — o motivo vai à tela e a pilha ao log
+        log.exception("PDF da OS: não montou")
+        pdf["resposta"] = ({"erro": "Não consegui montar o PDF desta OS (%s): tente de novo em instantes."
+                                    % type(e).__name__}, 500)
+    finally:
+        pdf["pronto_em"] = time.time()
+        pdf["pronto"].set()
+
+
+def _resposta_do_pdf(chave, pdf, espera_s):
+    """O PDF pronto (e entregue: o próximo clique monta de novo, a OS pode ter mudado) ou 202 com quantas fotos vieram."""
+    if not pdf["pronto"].wait(espera_s):
+        feitas, total = pdf["feitas"], pdf["total"]
+        return jsonify({"ok": False, "andando": True, "feitas": feitas, "total": total,
+                        "aviso": "Montando o PDF: %d de %d fotos. O Fracttal entrega 60 fotos por minuto; o PDF sai "
+                                 "com todas." % (feitas, total)}), 202
+    with _PDFS_LOCK:
+        if _PDFS.get(chave) is pdf:
+            _PDFS.pop(chave, None)
+    corpo, status = pdf["resposta"]
+    return jsonify(corpo), status
 
 
 @bp.route("/api/os/pdf/<token>")

@@ -480,7 +480,8 @@ resposta de "Descreva a atividade realizada" da OS filha. Desenho em
 - **A cadeia da OS e Demais respostas do técnico:** a OS da engenharia é a 1ª da cadeia e as OS de campo que nascem dela
   pelo Solicitar OS ou pelo Criar OS vêm depois (Levi: "o ideal é que essa OS da engenharia se torne OS pai de OSs de campo
   futuramente"), cada uma com o nº e a seta do PDF da cadeia do chamado (o `/os/api/os/pdf` do OS Creator, com as
-  fotos; sem a sessão do Fracttal, o aviso traz o login dele, que volta para a página). O REST filtra as filhas por
+  fotos; sem a sessão do Fracttal, o aviso traz o login dele, que volta para a página; a OS com muitas fotos responde
+  "andando" e a página pergunta de novo a cada 3 s, desde 21/12/2026: README do OS Creator, "O PDF com todas as fotos"). O REST filtra as filhas por
   `id_parent_wo` (medido em 24/10/2026; a leitura para em 3 páginas, para um filtro ignorado não virar o Fracttal
   inteiro), e de cada filha a resposta de "Descreva a atividade realizada" (`work_orders_subtasks`; toda OS que nasce
   de solicitação tem a subtarefa; a da filha concluída fica guardada 10 min, a aberta é relida).

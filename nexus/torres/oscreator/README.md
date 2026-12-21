@@ -2913,8 +2913,8 @@ Nexus acabou".
 - **O Abrir que falha** (`rotas_os_acoes._falha_anexo`): aberto na aba, a página de aviso do OS Creator com o motivo ("O
   arquivo X não está mais no Fracttal"); pedido em JSON, o JSON. **O Baixar** (`os_acoes.baixarArquivo`) pede o arquivo pela
   tela e só salva quando veio o arquivo; o erro vira a frase no rodapé dos anexos. A pré-assinada do S3 segue direto.
-- **O PDF responde sempre em JSON**, inclusive o erro inesperado (o motivo à tela, a pilha ao log), e **as fotos têm prazo**
-  (`PRAZO_FOTOS_S`, 45 s): passado o prazo, as que faltam saem no PDF como "não veio".
+- **O PDF responde sempre em JSON**, inclusive o erro inesperado (o motivo à tela, a pilha ao log). O pedido não espera
+  todas as fotos: desde 21/12/2026 o PDF é montado por trás ("O PDF com todas as fotos", mais abaixo).
 - **A causa da OS 8159 era o `LayoutError`** (o JSON novo a mostrou: "Não consegui montar o PDF desta OS (LayoutError)"):
   um bloco maior que uma página derruba o PDF inteiro no reportlab, e ele não quebra linha de tabela entre páginas.
   Reproduzido com a resposta longa de uma subtarefa e com a legenda longa de uma foto. Agora as tabelas quebram a linha
@@ -3753,9 +3753,8 @@ a cota, o Fracttal recusa e fica lento para todos, e a gravação da OS espera.
   pelo App de Campo). O PDF logo depois da lista e o card aberto de novo não pedem nada. O link que falha ao baixar é
   esquecido antes de renovar (`api.esquecer_link`, no `_baixar_anexo` e no Abrir/Baixar).
 - **Quem pode ficar sem o link pede dentro de um prazo** (`api.prazo_dos_links(s)`): a lista de anexos em
-  `PRAZO_DOS_LINKS_S` (20 s), o PDF em `PRAZO_FOTOS_S`. A foto sem a vez vai na lista com o link que renova
-  (`os_acoes_web._item`, `&abrir=1`), e no PDF sai como "não veio" (o PDF de novo, minutos depois, já acha os links
-  guardados).
+  `PRAZO_DOS_LINKS_S` (20 s), o PDF em `PRAZO_FOTOS_S` (10 min, por trás: "O PDF com todas as fotos"). A foto sem a
+  vez vai na lista com o link que renova (`os_acoes_web._item`, `&abrir=1`).
 - **A foto da galeria que veio sem o link:** o `<img loading="lazy">` a pede à rota que renova quando ela aparece na tela.
   A rota não espera a vez para o `<img>` (`Sec-Fetch-Dest: image`), porque a espera prenderia uma das 16 vagas do OS
   Creator: sem a vez, responde 429 na hora, e a galeria tenta de novo sozinha, cada vez mais devagar, por uns 4 min
@@ -3992,3 +3991,25 @@ leitura o Fracttal recusava ficava sem ticket por 30 min. Levi escolheu a "Opç�
   escondido mantém o filtro no Atualizar e nos 10 min. Nas outras visões o pedido não vale. A etiqueta se põe pelo card da
   OS (Etiquetas), e a OS entra no quadro no próximo Atualizar.
 - **Como provar:** `tests/test_oscreator_garantias_sem_etiqueta_17_12.py`.
+
+## O PDF com todas as fotos (21/12/2026)
+
+O caso: uma OS de preventiva baixada pelo Nexus para mandar ao cliente veio com fotos faltando, e o PDF do Fracttal vinha
+completo. Com a fila das fotos (15/12/2026) o link de cada foto sai a 60 por minuto, e o PDF só esperava 45 s dentro do
+pedido: a OS com mais de ~60 fotos saía com o resto como "A foto não veio do Fracttal". O pedido também não pode esperar a
+fila inteira (o caminho até o servidor desiste antes: o "servidor não respondeu" da OS 8159, 09/11/2026).
+- **O pedido começa, o PDF segue por trás** (`rotas_os_acoes._os_pdf` e `_montar_pdf`): o POST lê a OS (o detalhe, os
+  anexos, os recursos), põe as fotos e o PDF numa thread com a sessão do Fracttal de quem pediu e espera até
+  `PDF_ESPERA_S` (40 s). Pronto até ali, responde como antes (`url`, `fotos`, `falhas`); senão, 202 com `andando`,
+  `feitas`, `total` e o `aviso` ("Montando o PDF: 12 de 80 fotos..."). As fotos têm `PRAZO_FOTOS_S` (10 min) na fila:
+  as 200 do teto (`os_pdf.FOTOS_MAX`) a 60 por minuto são ~3,5 min. Só a que passar disso sai como "não veio".
+- **A tela pergunta de novo** com o mesmo POST a cada 3 s enquanto vier `andando`: o card do OS Creator
+  (`os_acoes.js`), a página da OS da Engenharia (`engenharia-os.js`), a Aprovação de OS e a Verificação do responsável da
+  Usinas 360 (`pedirPdf` em `aprovacao.html` e `responsaveis.html`). A pergunta seguinte espera até
+  `PDF_ESPERA_DE_NOVO_S` (5 s) e não lê o Fracttal.
+- **Um PDF por pessoa e OS** (`_PDFS`, pelo e-mail, `wid` e nº): o pronto sai da memória quando é entregue; o pronto que
+  ninguém buscou vale 1 min (`_PDF_PRONTO_TTL`: quem fechou a tela e mexeu na OS recebe um novo), e o que ficou montando
+  sai em 15 min. O arquivo segue o de sempre: 10 min, só para quem pediu.
+- **Como provar:** `tests/test_oscreator_pdf_todas_as_fotos_21_12.py` (a fila em escala, uma vez a cada 0,05 s: 30 fotos
+  em ~1,5 s, o pedido responde 202 sem esperar e o PDF sai com as 30). No ar: o PDF de uma OS com mais de 60 fotos sai sem
+  "não veio", e o card mostra "Montando o PDF: X de N fotos" enquanto a fila anda.
