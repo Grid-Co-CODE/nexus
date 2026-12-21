@@ -121,7 +121,7 @@ def test_kpis_e_reposicao(app, almox, monkeypatch):
     assert [(r["codigo"], r["situacao"]) for r in rep] == [("SP-1", "abaixo"), ("SP-2", "no_limite")]
     assert rep[0]["falta"] == 2 and rep[0]["usina"] == "Altair"
     html = _abrir(app, monkeypatch).get_data(as_text=True)
-    assert "Reposição" in html and "Fusível 10A" in html and "saldo do Fracttal de 25/10, 00:29" in html
+    assert "Reposição" in html and "Fusível 10A" in html and "Saldo do Fracttal de <b>25/10, 00:29</b>" in html
 
 
 def test_usina_nao_ligada(app, almox, monkeypatch):
@@ -494,7 +494,7 @@ def test_kpi_avariadas_conta_com_saldo(app, almox, monkeypatch):
     d = _dados()
     assert sum(1 for c in d["catalogo"] if c["avariado"]) == 3 and d["kpis"]["avariadas"] == 1
     html = _abrir(app, monkeypatch).get_data(as_text=True)
-    assert ">com saldo</span>" in html and "Avariadas (1)" in html
+    assert ">com saldo</span>" in html and 'Avariadas <i class="alm-sub-n">1</i>' in html
     assert len(re.findall(r'data-aba="avariadas"', html)) == 2                  # o cartão do alto e a aba
 
 
@@ -817,7 +817,8 @@ def test_cartao_inventario_nao_leu(app, almox, monkeypatch):
 def test_a_tela_le_o_inventario_uma_vez_por_abertura(app, inventario, monkeypatch):
     """O número da aba Inventário e a última contagem saem de UMA leitura por abertura (`revisao.resumo`). A falha não fica
     guardada (o `visao._calcular` não guarda erro), então duas leituras por abertura dobrariam o custo justo quando o banco está
-    ruim: com o livro falhando, 1 por abertura; com o livro bom, 1 na primeira e nenhuma enquanto a cópia de 5 min vale."""
+    ruim: com o livro falhando, 1 por abertura; com o livro bom, 2 na primeira (o `resumo` e, desde 21/12/2026, as pendências
+    da curadoria da Minha fila, que leem também o almoxarifado de teste) e nenhuma enquanto as cópias de 5 min valem."""
     from nexus.dados import fato_inventario as F
     from nexus.pcm.inventario import leitura as L
     from nexus.pcm.inventario import revisao as R
@@ -844,7 +845,7 @@ def test_a_tela_le_o_inventario_uma_vez_por_abertura(app, inventario, monkeypatc
     chamadas.clear()
     for _ in range(3):
         assert _abrir(app, monkeypatch).status_code == 200
-    assert len(chamadas) == 1 and R.a_revisar(app.config) == 0
+    assert len(chamadas) == 2 and R.a_revisar(app.config) == 0
 
 
 def test_a_data_da_ultima_contagem_e_a_de_brasilia(app, inventario, monkeypatch):
@@ -955,7 +956,8 @@ def test_o_almoxarifado_que_so_tem_contagem_aparece(app, almox, monkeypatch):
     cartao = _cartao(html, "Almoxarifado 30")
     assert "Contagem enviada em 25/10/2026" in cartao and "o saldo vem no próximo ciclo do App" in cartao
     assert "Ver peças" not in cartao and "peças</span>" not in cartao and "alm-barra" not in cartao
-    assert "Por almoxarifado (3)" in html and "1 sem saldo ainda" in html
+    assert re.search(r'Almoxarifados</span>\s*<span class="kb-kpi-linha"><b class="kb-kpi-v">3</b>', html)
+    assert "1 sem saldo ainda" in html
 
 
 def test_o_almoxarifado_do_historico_sem_peca_vai_para_vistos_antes(app, almox, monkeypatch):

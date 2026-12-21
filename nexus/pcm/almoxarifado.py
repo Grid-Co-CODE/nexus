@@ -633,10 +633,15 @@ def registrar(bp) -> None:
         # almoxarifado; fora da conta guardada de 5 min, porque o estado vem dos eventos e muda a cada revisão. UMA chamada ao
         # `revisao.resumo` por abertura: a falha de leitura não fica guardada, e duas chamadas leriam o livro duas vezes justo
         # quando o banco está ruim. Sem ler o livro, a aba segue sem número e o cartão sem a linha
-        r = revisao.resumo(current_app.config)
+        cfg = current_app.config
+        r = revisao.resumo(cfg)
+        # a Minha fila (21/12/2026): o que espera o PCM, das contas que já existem (`almox_fila`); nada lê o Fracttal aqui
+        from . import almox_fila
+        from .inventario import requisicoes
+        fila = almox_fila.montar(d, r, almox_fila.contas(cfg, inventario_lido=r is not None), requisicoes.fila_lembrada())
         return render_template("pcm/almoxarifado.html", d=d, erro=g.erro,
                                inventario_a_revisar=None if r is None else r["n"],
-                               cartoes=_cartoes(d, r))
+                               cartoes=_cartoes(d, r), fila=fila)
 
     @bp.route(f"/{TELA}/almox/<id_almox>", endpoint="pecas_almox")
     def pecas_almox(id_almox):

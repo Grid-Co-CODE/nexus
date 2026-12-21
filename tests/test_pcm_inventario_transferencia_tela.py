@@ -26,10 +26,13 @@ def test_a_tela_do_pcm(tr, monkeypatch):
     explica = html.split("gc-explica-caixa")[1].split("</section>")[0]
     assert "instalada" in explica and "empréstimo" in explica and "mínimo e máximo 0" in explica
     assert "Últimas transferências" in html and "Nenhuma transferência pelo Nexus ainda." in html
+    # o grupo Ações marcado em cima e a parte de agora na fila de baixo (a navegação em 4 grupos, 21/12/2026)
     nav = html.split('class="alm-abas"')[1].split("</nav>")[0]
-    assert re.search(r'aria-selected="true"[^>]*href="/t/pcm/pecas/transferir"', nav)
-    # a aba também está na tela principal do Almoxarifado
-    assert 'href="/t/pcm/pecas/transferir">Transferir</a>' in _pessoa_ms(tr).get("/t/pcm/pecas").get_data(as_text=True)
+    assert re.search(r'aria-selected="true"[^>]*href="/t/pcm/pecas/requisicoes"[^>]*>.*?Ações', nav, re.S)
+    sub = html.split('class="pg-seg alm-sub"')[1].split("</nav>")[0]
+    assert re.search(r'href="/t/pcm/pecas/transferir" aria-current="page"', sub)
+    # da tela principal chega-se a ela pelo grupo Ações (que abre nas Requisições, com o Transferir ao lado)
+    assert re.search(r'href="/t/pcm/pecas/requisicoes"[^>]*>.*?Ações', _pessoa_ms(tr).get("/t/pcm/pecas").get_data(as_text=True), re.S)
 
 
 def test_a_senha_de_administrador_nao_transfere(tr, logado):

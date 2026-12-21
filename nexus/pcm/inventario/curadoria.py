@@ -423,6 +423,14 @@ def contagens_abertas(cfg) -> dict[str, list[dict]]:
     return {cid: C._unicas(ls) for cid, ls in por.items() if estado[cid] == "aberta"}
 
 
+def quantas_pendem(cfg) -> int:
+    """Quantas linhas pedem decisão e ainda não têm (o número da Minha fila do Almoxarifado, 21/12/2026): a mesma regra das
+    `pendencias`, sem montar os cartões (as fotos, as sugestões e o índice do catálogo, que só a tela da curadoria usa)."""
+    decididas = _decisoes_do_livro(F.ler(cfg)[F.ABA_CURADORIA])
+    return sum(1 for cid, linhas in contagens_abertas(cfg).items() for l in linhas
+               if _eh_pendencia(l) and (cid, _id(l.get("ID da linha"))) not in decididas)
+
+
 def _eh_pendencia(l: dict) -> bool:
     """A linha pede decisão: é do campo `fora_do_catalogo`, `identificar` ou `avariado` (a avariada que a leitura não levou ao
     -AV: a resolvida já chega como `item`), tem "ID da linha" e foi CONTADA (em branco, não há o que decidir: o achado em branco

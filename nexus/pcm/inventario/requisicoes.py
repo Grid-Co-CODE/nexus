@@ -385,6 +385,26 @@ def montar(cfg, estoque, ctx: dict, agora: datetime | None = None) -> dict:
             "auto_ligado": auto_ligado()}
 
 
+# ── a Minha fila do Almoxarifado (21/12/2026) ────────────────────────────────────────────────────────────────────────
+# A fila das requisições só se lê pelo login do Fracttal de uma pessoa (a ponte /os), e a Minha fila é uma página de /t/pcm:
+# ela mostra o número da ÚLTIMA leitura que alguém fez pela aba Requisições, com a hora, em vez de ler o Fracttal a cada
+# abertura do Almoxarifado (a cota de 200 pedidos por minuto é da empresa inteira). Na memória: some ao reiniciar, e então a
+# fila diz "abra para ver".
+_FILA_LEMBRADA: dict = {}
+
+
+def lembrar_fila(d: dict, agora: datetime | None = None) -> None:
+    """Guarda as contagens da fila que a ponte acabou de montar (`montar`)."""
+    agora = agora or _agora()
+    _FILA_LEMBRADA.update(para_pcm=len(d.get("para_pcm") or []), falhas=len(d.get("falhas") or []),
+                          quando=agora.astimezone(_BRT).strftime("%d/%m %H:%M"))
+
+
+def fila_lembrada() -> dict | None:
+    """`{"para_pcm", "falhas", "quando"}` da última leitura, ou None se ninguém leu desde que o Nexus subiu."""
+    return dict(_FILA_LEMBRADA) if _FILA_LEMBRADA else None
+
+
 # ── o dono: a conta e o responsável no Fracttal ─────────────────────────────────────────────────────────────────────────
 _RESPONSAVEIS: dict = {}
 _TRAVA_RESP = threading.Lock()

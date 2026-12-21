@@ -25,7 +25,7 @@ Quatro regras que a tela segue:
 from __future__ import annotations
 
 import re
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 from ...campo import visao
 from ...cadastro.ligacao_campo import codigo_da_pessoa, mapas_de
@@ -226,6 +226,9 @@ def _recontagem_de(c: dict, contagens: list[dict]) -> str:
     return f"recontagem da contagem de {_hora(o['contada_em'])}" if o else f"recontagem da contagem {de}"
 
 
+AJUSTES_DIAS = 30         # por quantos dias o "Cadastro errado?" do campo fica na Minha fila do Almoxarifado
+
+
 def resumo(cfg) -> dict | None:
     """O que a tela principal do Almoxarifado pede ao inventário, de UMA leitura das contagens (30/10/2026): `{"n": quantas
     esperam o PCM (o número da aba Inventário), "ultimas": {id do almoxarifado: "dd/mm/aaaa"} ou None}`. `ultimas` é o dia
@@ -269,7 +272,25 @@ def resumo(cfg) -> dict | None:
                     continue
                 if aid not in gravadas or quando > gravadas[aid][0]:
                     gravadas[aid] = (quando, A._txt(e.get("quando")))
-        return {"n": sum(1 for c in cs if c["aprovavel"]),
+        # as que esperam o PCM, a mais nova primeiro, para a Minha fila dizer quais são (21/12/2026): o almoxarifado e o dia
+        esperando = []
+        for c in sorted((c for c in cs if c["aprovavel"]), key=lambda c: A._txt(c.get("contada_em")), reverse=True):
+            try:
+                dia = instante(c["contada_em"]).astimezone(_BRT).strftime("%d/%m")
+            except ValueError:
+                dia = ""
+            esperando.append({"almox": A._txt(c.get("almox")), "dia": dia})
+        # os "Cadastro errado?" do campo nos últimos AJUSTES_DIAS dias (a Minha fila): o pedido não tem "resolvido" (o PCM
+        # corrige no Fracttal), e depois desse prazo sai da fila
+        corte, ajustes = datetime.now(timezone.utc) - timedelta(days=AJUSTES_DIAS), 0
+        for c in cs:
+            try:
+                recente = instante(c.get("enviada_em")) >= corte
+            except ValueError:
+                recente = False
+            if recente:
+                ajustes += sum(1 for a in leitura.ajustes_da_contagem(c).values() if a["ajuste"])
+        return {"n": sum(1 for c in cs if c["aprovavel"]), "esperando": esperando, "ajustes": ajustes,
                 "ultimas": {a: dia for a, (_, dia) in ultimas.items()} if d["livro_existe"] else None,
                 "gravadas_em": {a: iso for a, (_, iso) in gravadas.items()} if d["livro_existe"] else None}
     g = visao._ler(("pcm_inventario_resumo",), contar)

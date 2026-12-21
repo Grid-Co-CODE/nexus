@@ -21,7 +21,13 @@
 <div class="pg alm">
 <p class="gc-eyebrow">PCM · Almoxarifado</p>
 <div class="gc-titulo-explica"><h1 class="titulo-pagina">Almoxarifado</h1>
-{% call explica('Entenda esta tela') %}<p><b>Por almoxarifado.</b> Cada linha é um almoxarifado do Fracttal; o "Ver peças" abre as
+{% call explica('Entenda esta tela') %}<p><b>Minha fila.</b> A entrada do Almoxarifado: junta o que espera o PCM e leva
+  à tela de cada coisa. Nada se faz na fila. A linha com "–" é a que não deu para ler agora; as requisições mostram a
+  última leitura feita pela tela delas, com a hora.</p>
+<p><b>O saldo.</b> É o do Fracttal, pela varredura diária do App de Campo. Abaixo do mínimo: o saldo é menor que o
+  mínimo cadastrado. No limite: o saldo é o mínimo, e a próxima saída já fica abaixo. O saldo 1 com mínimo 1 fica à
+  parte, em Saldo unitário.</p>
+<p><b>Por almoxarifado.</b> Cada linha é um almoxarifado do Fracttal; o "Ver peças" abre as
   peças dele logo abaixo. Na Reposição, o almoxarifado de cada peça leva à linha dele aqui. A barra ao lado das peças é a parte
   acima do mínimo. A última contagem gravada é a do inventário (a mais nova entre as gravadas no Fracttal). O valor em
   estoque é o saldo vezes o custo unitário do Fracttal, somado por Curva ABC do cadastro da peça; a peça com saldo e sem custo
@@ -35,6 +41,7 @@
   conta no número do alto.</p>{% endcall %}</div>
 {% if erro %}<div class="cn-erro" role="alert">Uma fonte não respondeu agora: {{ erro }}</div>{% endif %}
 
+{% if d.estado != 'ok' %}{% set aba_inventario = 'nenhuma' %}{% set a_revisar = inventario_a_revisar %}{% include "pcm/_almox_abas.html" %}{% endif %}
 {% if d.estado == 'sem_livro' %}
 <p class="pcm-sub alm-vazio">O App ainda não publica o almoxarifado. Quando a varredura diária do inventário do Fracttal
   chegar ao banco, o saldo de cada peça aparece aqui.</p>
@@ -44,44 +51,52 @@
 
 {% elif d.estado == 'ok' %}
 {% set k = d.kpis %}
-<p class="pcm-sub">O saldo do Fracttal de {{ d.ciclo.fim }} ({{ d.ciclo.lidos }} de {{ d.ciclo.total }} itens lidos), pela
-  varredura diária do App de Campo. Abaixo do mínimo: o saldo é menor que o mínimo cadastrado. No limite: o saldo é o
-  mínimo, e a próxima saída já fica abaixo. O saldo 1 com mínimo 1 fica à parte, em Saldo unitário.</p>
+{# "Atualizado" no alto (21/12/2026, o mockup do PCM): o fim do ciclo do App que a tela mostra; o que é "abaixo" e "no limite"
+   foi para o "!" do título #}
+<p class="alm-atual">Saldo do Fracttal de <b>{{ d.ciclo.fim }}</b> · {{ d.ciclo.lidos }} de {{ d.ciclo.total }} itens lidos</p>
 {% if d.aviso %}<div class="cn-erro cn-aviso" role="status">{{ d.aviso }}</div>{% endif %}
 
-<section class="kb-kpis alm-kpis" aria-label="Resumo do almoxarifado">
-  <div class="kb-kpi" data-alm-kpi><span class="kb-kpi-rot">Almoxarifados</span>
-    <div class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.almoxarifados }}</b><span class="kb-kpi-nota">nas usinas{% if k.sem_saldo %}, {{ k.sem_saldo }} sem saldo ainda{% endif %}</span></div></div>
-  <div class="kb-kpi" data-alm-kpi><span class="kb-kpi-rot">Peças com saldo</span>
-    <div class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.com_saldo }}</b><span class="kb-kpi-nota">em algum almoxarifado</span></div></div>
-  <div class="kb-kpi" data-alm-kpi><span class="kb-kpi-rot">Abaixo do mínimo</span>
-    <div class="kb-kpi-linha"><b class="kb-kpi-v{% if k.abaixo %} kb-kpi-v--critico{% elif k.no_limite %} kb-kpi-v--alerta{% endif %}">{{ k.abaixo }}</b>
-      <span class="kb-kpi-nota">e <b>{{ k.no_limite }}</b> no limite{% if k.saldo_unitario %} (+{{ k.saldo_unitario }} de saldo unitário){% endif %}</span></div></div>
-  <div class="kb-kpi" data-alm-kpi><span class="kb-kpi-rot">Sem mínimo</span>
-    <div class="kb-kpi-linha"><b class="kb-kpi-v{% if k.sem_minimo %} kb-kpi-v--alerta{% endif %}">{{ k.sem_minimo }}</b><span class="kb-kpi-nota">peça × almoxarifado</span></div></div>
-  {# o número é o que a aba Avariadas lista (peça × almoxarifado com saldo), e o cartão leva a ela; botão, então só texto dentro #}
-  <button type="button" class="kb-kpi alm-kpi-ir" data-alm-kpi data-aba="avariadas" title="Abrir a aba Avariadas"><span class="kb-kpi-rot">Avariadas</span>
-    <span class="kb-kpi-linha"><b class="kb-kpi-v{% if k.avariadas %} kb-kpi-v--alerta{% endif %}">{{ k.avariadas }}</b><span class="kb-kpi-nota">com saldo</span></span></button>
-  <div class="kb-kpi" data-alm-kpi><span class="kb-kpi-rot">Lançadas pelo App</span>
-    <div class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.lancadas }}</b><span class="kb-kpi-nota"><b{% if k.recusadas %} class="alm-ruim"{% endif %}>{{ k.recusadas }}</b> recusadas{% if k.de_outro_almox %} · <b>{{ k.de_outro_almox }}</b> de outro almoxarifado{% endif %}</span></div></div>
-</section>
+{% set aba_inventario = 'principal' %}{% set a_revisar = inventario_a_revisar %}
+{% set alm_n = {'reposicao': k.abaixo, 'avariadas': k.avariadas} %}
+{% include "pcm/_almox_abas.html" %}
 
-<nav class="alm-abas" role="tablist" aria-label="Partes do almoxarifado">
-  <button class="alm-aba" role="tab" aria-selected="true" data-aba="reposicao">Reposição ({{ k.abaixo }} + {{ k.no_limite }} no limite)</button>
-  <button class="alm-aba" role="tab" aria-selected="false" data-aba="almoxarifados">Por almoxarifado ({{ k.almoxarifados }})</button>
-  <button class="alm-aba" role="tab" aria-selected="false" data-aba="catalogo">Catálogo e saldo ({{ d.catalogo|length }})</button>
-  <button class="alm-aba" role="tab" aria-selected="false" data-aba="avariadas">Avariadas ({{ k.avariadas }})</button>
-  {# as quatro partes do inventário (26/10/2026) são OUTRAS páginas: links na fila das abas, juntas (o Inventário com quantas
-     contagens esperam o PCM), as mesmas do pcm/_almox_abas.html das páginas do inventário #}
-  <a class="alm-aba" role="tab" aria-selected="false" href="{{ raiz }}/t/pcm/pecas/inventario">Inventário{% if inventario_a_revisar %} ({{ inventario_a_revisar }}){% endif %}</a>
-  <a class="alm-aba" role="tab" aria-selected="false" href="{{ raiz }}/t/pcm/pecas/inventario/regua">Mínimo e máximo</a>
-  <a class="alm-aba" role="tab" aria-selected="false" href="{{ raiz }}/t/pcm/pecas/inventario/curadoria">Curadoria</a>
-  <a class="alm-aba" role="tab" aria-selected="false" href="{{ raiz }}/t/pcm/pecas/inventario/auditoria">Auditoria</a>
-  <a class="alm-aba" role="tab" aria-selected="false" href="{{ raiz }}/t/pcm/pecas/requisicoes">Requisições</a>
-  <a class="alm-aba" role="tab" aria-selected="false" href="{{ raiz }}/t/pcm/pecas/usinas">Usinas e almoxarifados</a>
-  <a class="alm-aba" role="tab" aria-selected="false" href="{{ raiz }}/t/pcm/pecas/transferir">Transferir</a>
-  <a class="alm-aba" role="tab" aria-selected="false" href="{{ raiz }}/t/pcm/pecas/ligar">Ligar peças</a>
-</nav>
+{# Minha fila (21/12/2026): a entrada do Almoxarifado. Só junta o que espera o PCM e leva à tela certa (`almox_fila.montar`) #}
+<section class="alm-painel" data-painel="fila">
+  <div class="inv-card">
+    <div class="inv-card-cab"><h3>O que espera o PCM hoje</h3></div>
+    {% if fila %}
+    <ul class="alm-fila">
+      {% for f in fila %}
+      <li>
+        <b class="alm-fila-n{% if f.n is none %} alm-fila-n--sem{% endif %}"{% if f.n is none %} title="Não deu para ler agora"{% endif %}>{{ f.n if f.n is not none else '–' }}</b>
+        <span class="alm-fila-t">{{ f.titulo }}{% if f.nota %}<small>{{ f.nota }}</small>{% endif %}</span>
+        <span class="alm-fila-onde">{{ f.onde }}</span>
+        {% if f.aba %}<a class="gc-btn gc-btn--ui gc-btn--primario" href="?aba={{ f.aba }}" data-aba="{{ f.aba }}">{{ f.acao }}</a>
+        {% else %}<a class="gc-btn gc-btn--ui gc-btn--primario" href="{{ raiz }}/t/pcm/pecas{{ f.caminho }}">{{ f.acao }}</a>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="inv-card-corpo mudo">Nada esperando o PCM agora.</p>{% endif %}
+  </div>
+
+  {# os números gerais: a faixa compacta, e cada um abre a lista dele #}
+  <section class="kb-kpis alm-kpis" aria-label="Números do almoxarifado">
+    <button type="button" class="kb-kpi alm-kpi-ir" data-alm-kpi data-aba="almoxarifados" title="Abrir Por almoxarifado"><span class="kb-kpi-rot">Almoxarifados</span>
+      <span class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.almoxarifados }}</b><span class="kb-kpi-nota">nas usinas{% if k.sem_saldo %}, {{ k.sem_saldo }} sem saldo ainda{% endif %}</span></span></button>
+    <button type="button" class="kb-kpi alm-kpi-ir" data-alm-kpi data-aba="catalogo" title="Abrir o Catálogo"><span class="kb-kpi-rot">Peças com saldo</span>
+      <span class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.com_saldo }}</b><span class="kb-kpi-nota">em algum almoxarifado</span></span></button>
+    <button type="button" class="kb-kpi alm-kpi-ir" data-alm-kpi data-aba="reposicao" title="Abrir a Reposição"><span class="kb-kpi-rot">Abaixo do mínimo</span>
+      <span class="kb-kpi-linha"><b class="kb-kpi-v{% if k.abaixo %} kb-kpi-v--critico{% elif k.no_limite %} kb-kpi-v--alerta{% endif %}">{{ k.abaixo }}</b>
+        <span class="kb-kpi-nota">e <b>{{ k.no_limite }}</b> no limite{% if k.saldo_unitario %} (+{{ k.saldo_unitario }} de saldo unitário){% endif %}</span></span></button>
+    <button type="button" class="kb-kpi alm-kpi-ir" data-alm-kpi data-aba="almoxarifados" title="Abrir Por almoxarifado"><span class="kb-kpi-rot">Sem mínimo</span>
+      <span class="kb-kpi-linha"><b class="kb-kpi-v{% if k.sem_minimo %} kb-kpi-v--alerta{% endif %}">{{ k.sem_minimo }}</b><span class="kb-kpi-nota">peça × almoxarifado</span></span></button>
+    {# o número é o que a aba Avariadas lista (peça × almoxarifado com saldo), e o cartão leva a ela; botão, então só texto dentro #}
+    <button type="button" class="kb-kpi alm-kpi-ir" data-alm-kpi data-aba="avariadas" title="Abrir as Avariadas"><span class="kb-kpi-rot">Avariadas</span>
+      <span class="kb-kpi-linha"><b class="kb-kpi-v{% if k.avariadas %} kb-kpi-v--alerta{% endif %}">{{ k.avariadas }}</b><span class="kb-kpi-nota">com saldo</span></span></button>
+    <div class="kb-kpi" data-alm-kpi><span class="kb-kpi-rot">Lançadas pelo App</span>
+      <div class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.lancadas }}</b><span class="kb-kpi-nota"><b{% if k.recusadas %} class="alm-ruim"{% endif %}>{{ k.recusadas }}</b> recusadas{% if k.de_outro_almox %} · <b>{{ k.de_outro_almox }}</b> de outro almoxarifado{% endif %}</span></div></div>
+  </section>
+</section>
 
 <form class="cn-filtros alm-filtros" method="get" id="alm-f" data-filtro-local data-alm-filtro>
   <label class="gc-rotulo" for="f-almox">Almoxarifado</label>
@@ -276,7 +291,12 @@
   // disparava um `input` no formulário, que o filtro-local.js não escuta (ele ouve o `change` dos select e o `input` do
   // campo de texto), e as opções ficavam com os números da aba anterior (30/10/2026)
   (function () {
-    var abas = Array.prototype.slice.call(document.querySelectorAll('.alm-aba[data-aba]'));
+    // as partes que trocam no lugar: a fila (o botão do grupo) e as quatro do estoque (os links da fila de baixo)
+    var ESTOQUE = ['almoxarifados', 'reposicao', 'catalogo', 'avariadas'];
+    var grupos = Array.prototype.slice.call(document.querySelectorAll('[data-alm-grupos] [data-grupo]'));
+    var sub = document.querySelector('[data-alm-sub="estoque"]');
+    var abas = sub ? Array.prototype.slice.call(sub.querySelectorAll('[data-aba]')) : [];
+    var ultima = 'almoxarifados';                          // a parte do estoque que o botão Estoque reabre
     var paineis = Array.prototype.slice.call(document.querySelectorAll('[data-painel]'));
     var filtro = document.querySelector('[data-alm-filtro]');
     // quem abre uma aba: as abas e o cartão das avariadas (o `aria-selected` fica só nas abas)
@@ -287,8 +307,14 @@
       if (aba && aba.scrollIntoView) aba.scrollIntoView({block: 'nearest', inline: 'center'});
     }
     function abrir(nome) {
-      if (!abas.some(function (b) { return b.dataset.aba === nome; })) nome = 'reposicao';
-      abas.forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.aba === nome)); });
+      if (nome !== 'fila' && ESTOQUE.indexOf(nome) < 0) nome = 'fila';
+      var grupo = nome === 'fila' ? 'fila' : 'estoque';
+      if (grupo === 'estoque') ultima = nome;
+      grupos.forEach(function (g) { g.setAttribute('aria-selected', String(g.dataset.grupo === grupo)); });
+      if (sub) sub.hidden = grupo !== 'estoque';
+      abas.forEach(function (b) {
+        if (b.dataset.aba === nome) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      });
       centrar(abas.filter(function (b) { return b.dataset.aba === nome; })[0]);
       paineis.forEach(function (p) { p.hidden = p.dataset.painel !== nome; });
       var painel = paineis.filter(function (p) { return p.dataset.painel === nome; })[0];
@@ -297,8 +323,14 @@
       // o filtro-local.js carrega DEPOIS deste script e se aplica sozinho ao carregar; daí em diante é aqui
       if (window.FiltroLocal && FiltroLocal['alm-f']) FiltroLocal['alm-f'].aplicar();
     }
-    gatilhos.forEach(function (b) { b.addEventListener('click', function () { abrir(b.dataset.aba); }); });
-    abrir(new URL(location.href).searchParams.get('aba') || 'reposicao');
+    // os links das partes são endereços de verdade (`?aba=`): o clique troca no lugar, e aberto numa aba nova o endereço vale
+    gatilhos.forEach(function (b) {
+      b.addEventListener('click', function (ev) { ev.preventDefault(); abrir(b.dataset.aba); window.scrollTo(0, 0); });
+    });
+    grupos.forEach(function (g) {
+      if (g.dataset.grupo === 'estoque') g.addEventListener('click', function () { abrir(ultima); });
+    });
+    abrir(new URL(location.href).searchParams.get('aba') || 'fila');
     // da Reposição à linha do almoxarifado (16/11/2026): troca a aba, desce até a linha, destaca e abre as peças. O link é um
     // endereço de verdade (?aba=almoxarifados#almox-<ID>): aberto numa aba nova, a âncora do endereço faz o mesmo ao carregar
     function irAoAlmox(id) {
@@ -328,7 +360,7 @@
     window.addEventListener('hashchange', daAncora);
     // a fonte chega depois e alarga as abas: a aba aberta volta para o meio
     window.addEventListener('load', function () {
-      centrar(abas.filter(function (b) { return b.getAttribute('aria-selected') === 'true'; })[0]);
+      centrar(abas.filter(function (b) { return b.hasAttribute('aria-current'); })[0]);
     });
   })();
 </script>

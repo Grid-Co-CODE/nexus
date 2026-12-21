@@ -1,37 +1,60 @@
-{# As abas do Almoxarifado nas telas que são OUTRA página (o inventário, 26/10/2026): as quatro da tela principal (a das
-   Avariadas desde 30/10/2026; o Consumo nas OS e o Cadastro a corrigir saíram em 11/11/2026, a pedido do PCM) voltam a ela,
-   na aba delas (`?aba=`), e as quatro do inventário (Inventário, Mínimo e máximo, Curadoria, Auditoria) ficam juntas logo
-   depois, com a de agora marcada (`aba_inventario`, que a página põe antes de incluir; sem ela, o Inventário). A tela
-   principal (almoxarifado.html) troca as suas quatro no lugar, por JavaScript, e põe as do inventário como link. A das
-   Requisições, a das Usinas e almoxarifados, a do Transferir (12/11/2026) e a do Ligar peças (01/12/2026) vêm por último, também como link. `a_revisar`:
-   quantas contagens esperam o PCM (a lista do Inventário). #}
+{# A navegação do Almoxarifado, uma só para todas as páginas dele (21/12/2026, o layout pedido pelo PCM: "interface atual
+   sobrecarregada"; no mockup, "11 abas viram 4"). Dois andares: os QUATRO GRUPOS (Minha fila, Estoque, Inventário, Ações) e,
+   embaixo, as partes do grupo de agora. Os endereços de cada tela são os de sempre: só a navegação mudou.
+   - Minha fila: a entrada (`/t/pcm/pecas`), o que espera o PCM hoje.
+   - Estoque: Por almoxarifado, Reposição, Catálogo e Avariadas, as quatro da tela principal (`?aba=`).
+   - Inventário: Contagens, Curadoria e Auditoria (o Andamento entra com a tela dele). O Mínimo e máximo saiu da navegação em 21/12/2026 (Levi: "pode
+     tirar o max e min"): a régua vai sozinha ao Fracttal depois de cada contagem gravada (`regua.gravar_acordados`).
+   - Ações: Requisições, Usinas e almoxarifados, Transferir e Ligar peças.
+   A página diz qual é a parte dela em `aba_inventario` antes de incluir (sem ela, as Contagens do inventário); a tela
+   principal diz 'principal' e troca a fila e as quatro do estoque no lugar, por JavaScript (`data-aba`). `a_revisar`: quantas
+   contagens esperam o PCM. 'nenhuma' (a tela principal sem o saldo do App) não marca grupo. `alm_filtro`: o "cliente=...&usina=..." que acompanha os links (o filtro do topo). #}
 {% set _aba = aba_inventario or 'inventario' %}
-<nav class="alm-abas" role="tablist" aria-label="Partes do almoxarifado">
-  {% for chave, rotulo in (('reposicao', 'Reposição'), ('almoxarifados', 'Por almoxarifado'), ('catalogo', 'Catálogo e saldo'), ('avariadas', 'Avariadas')) %}
-  <a class="alm-aba" role="tab" aria-selected="false" href="{{ raiz }}/t/pcm/pecas?aba={{ chave }}">{{ rotulo }}</a>
-  {% endfor %}
-  <a class="alm-aba" role="tab" aria-selected="{{ 'true' if _aba == 'inventario' else 'false' }}" href="{{ raiz }}/t/pcm/pecas/inventario">Inventário{% if a_revisar %} ({{ a_revisar }}){% endif %}</a>
-  {% for chave, rotulo in (('regua', 'Mínimo e máximo'), ('curadoria', 'Curadoria'), ('auditoria', 'Auditoria')) %}
-  <a class="alm-aba" role="tab" aria-selected="{{ 'true' if _aba == chave else 'false' }}" href="{{ raiz }}/t/pcm/pecas/inventario/{{ chave }}">{{ rotulo }}</a>
-  {% endfor %}
-  {# as requisições de material (12/11/2026, item 6 da 2ª rodada): o Aceitar pelo Nexus; fora do inventário, por último #}
-  <a class="alm-aba" role="tab" aria-selected="{{ 'true' if _aba == 'requisicoes' else 'false' }}" href="{{ raiz }}/t/pcm/pecas/requisicoes">Requisições</a>
-  {# as usinas e os almoxarifados (12/11/2026): sem almoxarifado, compartilha ou próprio, para o App de Campo #}
-  <a class="alm-aba" role="tab" aria-selected="{{ 'true' if _aba == 'usinas' else 'false' }}" href="{{ raiz }}/t/pcm/pecas/usinas">Usinas e almoxarifados</a>
-  {# transferir peça entre almoxarifados do mesmo cliente (12/11/2026): a peça guardada que muda de lugar #}
-  <a class="alm-aba" role="tab" aria-selected="{{ 'true' if _aba == 'transferir' else 'false' }}" href="{{ raiz }}/t/pcm/pecas/transferir">Transferir</a>
-  {# ligar peças do catálogo a um almoxarifado (01/12/2026): o almoxarifado novo nasce vazio no Fracttal #}
-  <a class="alm-aba" role="tab" aria-selected="{{ 'true' if _aba == 'ligar' else 'false' }}" href="{{ raiz }}/t/pcm/pecas/ligar">Ligar peças</a>
+{% set _principal = _aba == 'principal' %}
+{% set _grupo = 'estoque' if _principal else ('nenhum' if _aba == 'nenhuma' else ('inventario' if _aba in ('inventario', 'curadoria', 'auditoria', 'andamento', 'regua') else 'acoes')) %}
+{% set _q = ('?' ~ alm_filtro) if alm_filtro else '' %}
+{% set _e = ('&' ~ alm_filtro) if alm_filtro else '' %}
+<nav class="alm-abas" role="tablist" aria-label="Partes do almoxarifado" data-alm-grupos>
+  {% if _principal %}
+  <button type="button" class="alm-aba" role="tab" aria-selected="false" data-grupo="fila" data-aba="fila"><i class="ph ph-tray" aria-hidden="true"></i> Minha fila</button>
+  <button type="button" class="alm-aba" role="tab" aria-selected="false" data-grupo="estoque"><i class="ph ph-package" aria-hidden="true"></i> Estoque</button>
+  {% else %}
+  <a class="alm-aba" role="tab" aria-selected="false" href="{{ raiz }}/t/pcm/pecas?aba=fila{{ _e }}"><i class="ph ph-tray" aria-hidden="true"></i> Minha fila</a>
+  <a class="alm-aba" role="tab" aria-selected="false" href="{{ raiz }}/t/pcm/pecas?aba=almoxarifados{{ _e }}"><i class="ph ph-package" aria-hidden="true"></i> Estoque</a>
+  {% endif %}
+  <a class="alm-aba" role="tab" aria-selected="{{ 'true' if _grupo == 'inventario' else 'false' }}" href="{{ raiz }}/t/pcm/pecas/inventario{{ _q }}"><i class="ph ph-clipboard-text" aria-hidden="true"></i> Inventário{% if a_revisar %} ({{ a_revisar }}){% endif %}</a>
+  <a class="alm-aba" role="tab" aria-selected="{{ 'true' if _grupo == 'acoes' else 'false' }}" href="{{ raiz }}/t/pcm/pecas/requisicoes{{ _q }}"><i class="ph ph-gear-six" aria-hidden="true"></i> Ações</a>
 </nav>
+{% if _principal %}
+{# as quatro do estoque: links de verdade (`?aba=`), que a tela principal troca no lugar; escondidas enquanto a fila está aberta #}
+<nav class="pg-seg alm-sub" aria-label="Partes do estoque" data-alm-sub="estoque" hidden>
+  {% for chave, rotulo in (('almoxarifados', 'Por almoxarifado'), ('reposicao', 'Reposição'), ('catalogo', 'Catálogo'), ('avariadas', 'Avariadas')) %}
+  <a class="alm-suba" href="?aba={{ chave }}{{ _e }}" data-aba="{{ chave }}">{{ rotulo }}{% if alm_n and alm_n.get(chave) is not none %} <i class="alm-sub-n">{{ alm_n[chave] }}</i>{% endif %}</a>
+  {% endfor %}
+</nav>
+{% elif _grupo == 'inventario' %}
+<nav class="pg-seg alm-sub" aria-label="Partes do inventário">
+  <a class="alm-suba" href="{{ raiz }}/t/pcm/pecas/inventario{{ _q }}"{% if _aba == 'inventario' %} aria-current="page"{% endif %}>Contagens{% if a_revisar %} <i class="alm-sub-n">{{ a_revisar }}</i>{% endif %}</a>
+  {% for chave, rotulo in (('curadoria', 'Curadoria'), ('auditoria', 'Auditoria')) %}
+  <a class="alm-suba" href="{{ raiz }}/t/pcm/pecas/inventario/{{ chave }}{{ _q }}"{% if _aba == chave %} aria-current="page"{% endif %}>{{ rotulo }}</a>
+  {% endfor %}
+</nav>
+{% elif _grupo == 'acoes' %}
+<nav class="pg-seg alm-sub" aria-label="Ações do almoxarifado">
+  {% for chave, rotulo in (('requisicoes', 'Requisições'), ('usinas', 'Usinas e almoxarifados'), ('transferir', 'Transferir'), ('ligar', 'Ligar peças')) %}
+  <a class="alm-suba" href="{{ raiz }}/t/pcm/pecas/{{ chave }}{{ _q }}"{% if _aba == chave %} aria-current="page"{% endif %}>{{ rotulo }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
 <script>
-  // no celular a fila das onze abas rola por dentro e a de agora (o Inventário é a 5ª, o Transferir a 11ª) ficava fora da tela:
-  // ela vem para o meio da fila ao abrir a página, e de novo quando a fonte chega (as abas alargam e a empurravam para fora)
+  // no celular a fila das partes rola por dentro: a de agora vem para o meio ao abrir a página, e de novo quando a fonte
+  // chega (as partes alargam e a empurravam para fora)
   (function () {
-    var fila = document.currentScript.previousElementSibling, aba = fila && fila.querySelector('[aria-selected="true"]');
+    var sub = document.currentScript.previousElementSibling, aba = sub && sub.querySelector('[aria-current]');
     if (!aba) return;
     function centrar() {
-      if (fila.scrollWidth <= fila.clientWidth) return;
-      fila.scrollLeft += aba.getBoundingClientRect().left - fila.getBoundingClientRect().left - (fila.clientWidth - aba.offsetWidth) / 2;
+      if (sub.scrollWidth <= sub.clientWidth) return;
+      sub.scrollLeft += aba.getBoundingClientRect().left - sub.getBoundingClientRect().left - (sub.clientWidth - aba.offsetWidth) / 2;
     }
     centrar();
     window.addEventListener('load', centrar);

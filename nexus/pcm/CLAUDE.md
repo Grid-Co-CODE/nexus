@@ -635,6 +635,30 @@ campo, com o "Mostrar todos"; veem o PCM e a Supervisão Campo (`do_setor`) e os
 
 ## Almoxarifado (`almoxarifado.py`, `templates/pcm/almoxarifado.html`, `/t/pcm/pecas`; 25/10/2026)
 
+**A navegação em 4 grupos e a Minha fila (21/12/2026).** Pedido do PCM, com um mockup da analista que usa a tela todo dia:
+"interface atual sobrecarregada"; "layout mais limpo, com fila de tarefas do dia em destaque"; no mockup, "11 abas viram 4".
+- **Uma navegação só** (`templates/pcm/_almox_abas.html`, incluída por TODAS as páginas do Almoxarifado, a principal
+  inclusive): em cima os grupos **Minha fila, Estoque, Inventário, Ações**; embaixo, as partes do grupo de agora (o
+  segmentado `.pg-seg.alm-sub`). Estoque: Por almoxarifado, Reposição, Catálogo, Avariadas. Inventário: Contagens, Curadoria,
+  Auditoria (o Andamento entra com a tela dele). Ações: Requisições, Usinas e almoxarifados, Transferir, Ligar peças. **Os endereços das telas não
+  mudaram**: só a navegação. A página diz a parte dela em `aba_inventario` antes de incluir; a principal diz `principal` e
+  troca a fila e as quatro do estoque no lugar (`data-aba`, os links são endereços `?aba=` de verdade).
+- **Minha fila** (`almox_fila.py`) é a entrada (`/t/pcm/pecas` sem `?aba=`): junta o que espera o PCM e leva à tela de cada
+  coisa; nada se faz nela. As linhas: contagens esperando aprovação (com o almoxarifado e o dia das três mais novas) e os
+  ajustes de cadastro dos últimos 30 dias, do `revisao.resumo`; itens da curadoria (`curadoria.quantas_pendem`); requisições
+  (a ÚLTIMA leitura feita pela aba delas, com a hora: `requisicoes.fila_lembrada`, na memória; a lista só se lê pelo login
+  do Fracttal, e a fila não gasta a cota a cada abertura); peças abaixo do mínimo; usinas sem marcação. Linha com zero não
+  aparece; linha que não deu para ler aparece com "–". Embaixo, a faixa dos seis números, cada um abrindo a lista dele.
+- **Uma leitura do inventário por abertura quando o banco está ruim** (a regra de 30/10): se o `resumo` não leu, a fila nem
+  tenta a curadoria (`contas(inventario_lido=False)`). Com o livro bom, a 1ª abertura lê duas vezes (o `resumo` e as
+  pendências da curadoria, que incluem o almoxarifado de teste) e depois nenhuma, enquanto as cópias de 5 min valem.
+- **O Mínimo e máximo saiu da navegação** (Levi, 21/12/2026: "pode tirar o max e min"): a régua vai sozinha (seção da régua,
+  "A régua automática"). A página segue no endereço dela, sem link.
+- Falta desta entrega (o plano de 21/12): o filtro de cliente e usina que vale em todas, a Reposição agrupada por peça, o
+  Andamento do inventário, o destino da avariada e o Excel.
+- Provar: `tests/test_pcm_inventario_telas.py` (`test_os_quatro_grupos_e_a_fila_na_entrada`,
+  `test_as_partes_do_inventario_ficam_juntas`) e a tela numa cópia de prova (computador e 375 px).
+
 Levi, 25/10/2026: "No fractall temos almoxarifado, gostaria de uma visão para a gestão desse almoxarifado na parte de
 PCM"; a prévia com os dados reais foi aprovada no mesmo dia. Desenho e plano: `docs/superpowers/specs/` e
 `docs/superpowers/plans/2026-10-25-almoxarifado*`. Do setor PCM (outros pela marca em Base → Acessos).
@@ -1431,6 +1455,23 @@ para usar:
   independente, o retroativo e o banco sem a chave).
 
 ## Inventário do almoxarifado: a régua de mínimo e máximo (`inventario/regua.py`; 26/10/2026)
+
+**A régua automática (21/12/2026).** O PCM pediu para tirar a tela ("pode ser removido, [o Nexus] já aplica a régua
+diretamente"; Levi: "pode tirar o max e min"). Sem a tela ninguém registra o acordado peça a peça, então, no fim da gravação
+de cada contagem (`gravacao.regua_acordada`, `gravar_acordados(automatica=True)`), a peça do almoxarifado que **não tem
+acordado e não tem régua no Fracttal** (mínimo e máximo vazios ou zero) ganha a régua de 14/10 pelo saldo que o Fracttal
+acabou de dizer: mínimo 20% (para cima), máximo 2x; a avariada, mínimo 0 e máximo 3x (`_automaticos`).
+- **Só preenche o que está vazio.** A peça que já tem mínimo ou máximo no Fracttal (posto à mão ou acordado antes) nunca é
+  mexida: recalcular a cada contagem faria o mínimo cair junto com o saldo, o contrário de um ponto de reposição. O acordado
+  já registrado segue valendo e indo. Saldo zero ou não informado não tem régua a propor.
+- **No livro** entra como acordado (o retrato de sempre, no nome de quem aprovou a contagem), ANTES de ir ao Fracttal; o
+  evento `regua_gravada` dela leva o motivo `AUTOMATICA` (a Auditoria diz que foi a régua, e não uma pessoa). O livro que
+  recusa o registro não manda nada (a próxima contagem tenta de novo).
+- **Custo:** uma leitura do almoxarifado a mais no fim de toda gravação (antes, só quando havia acordado registrado).
+- A tela `/t/pcm/pecas/inventario/regua` e os botões dela seguem no endereço, sem link na navegação; o que se descreve abaixo
+  vale para quem a abrir pelo endereço e para o acordado registrado antes de 21/12.
+- Provar: `tests/test_pcm_inventario_gravacao.py::test_sem_acordado_a_regua_automatica_preenche_o_que_esta_vazio`. **Falta a
+  prova no Fracttal de verdade** (o almoxarifado de teste, lendo de volta), que pede o login do Fracttal.
 
 Levi, 26/10/2026: a régua é "sugestão ajustável": o Nexus propõe pela régua de 14/10 e o PCM muda peça a peça. Tela
 `/t/pcm/pecas/inventario/regua?almox=<id>` (a tela dona é o `pecas`, do setor PCM; quem a vê por outro setor só lê). Por peça de

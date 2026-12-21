@@ -572,6 +572,9 @@ _ANDANDO: dict = {}          # almoxarifado -> a thread do lote do botão (`inic
 def _texto_do_lote(r: dict, prefixo: str = "Acordados deste almoxarifado") -> str:
     """O que a tela (o resultado do lote; a etapa Gravação da contagem, com o `prefixo` "Régua acordada") diz do lote."""
     if not r["total"]:
+        if r.get("com_automatica"):
+            return ("Régua: nenhuma peça sem mínimo nem máximo para preencher e nenhum acordado a mandar. Nada foi ao "
+                    "Fracttal.")
         return "Nenhuma peça deste almoxarifado tem o acordado registrado: nada foi ao Fracttal."
 
     def n(k, um, varios):
@@ -591,6 +594,9 @@ def _texto_do_lote(r: dict, prefixo: str = "Acordados deste almoxarifado") -> st
     if r["nao_enviadas"]:
         partes.append(n("nao_enviadas", "não foi mandado", "não foram mandados") + f" ({r['parou']}: grave de novo)")
     texto = f"{prefixo}: " + ", ".join(partes) + "."
+    if r.get("automaticas"):
+        texto += (f" {r['automaticas']} pela régua automática (" + ("a peça não tinha" if r["automaticas"] == 1 else
+                  "as peças não tinham") + " mínimo nem máximo).")
     if r.get("sem_livro"):
         texto += (f" O Fracttal recebeu, mas não consegui anotar no livro do inventário ({r['sem_livro']}): grave de novo, é o "
                   "mesmo número.")
@@ -612,7 +618,7 @@ def lote_andando(id_almox: str) -> bool:
 
 
 def gravar_acordados(cfg, id_almox: str, estoque: E.Estoque, quem_: dict, *, contagem_id: str | None = None, dormir=None,
-                     agora=None, ao_andar=None) -> dict:
+                     agora=None, ao_andar=None, automatica: bool = False) -> dict:
     """Manda ao Fracttal a régua ACORDADA de cada peça do almoxarifado cujo acordado difere do que o Fracttal tem (o recomendado e
     a sugestão nunca vão; a peça sem acordado não muda), relê e só então anota: o evento `regua_gravada` (o mínimo de -> para) e o
     retrato `gravado_fracttal`, como `gravar_acordado`, mas de uma leitura, um pedido por peça mandada e uma releitura por lote de
@@ -635,14 +641,18 @@ def gravar_acordados(cfg, id_almox: str, estoque: E.Estoque, quem_: dict, *, con
     `Limite`, `SemLogin` e `ErroFracttal` da PRIMEIRA leitura sobem (nada foi mandado); o resto vira o resumo: `{"total", "a_mandar",
     "feitas", "gravadas", "iguais", "falhas", "sem_ligacao", "incompletas", "nao_enviadas", "parou", "sem_livro", "lido_em",
     "texto"}`. `feitas` conta as peças que andaram (mandadas, recusadas, reavaliadas), nunca a que o lote parou antes de mandar.
-    `ao_andar(resumo)` a cada peça (o controle do lote e a etapa Gravação mostram o andamento)."""
+    `ao_andar(resumo)` a cada peça (o controle do lote e a etapa Gravação mostram o andamento).
+
+    `automatica` (21/12/2026, o fim da gravação da contagem): a peça SEM acordado e sem mínimo nem máximo no Fracttal ganha antes
+    o acordado da régua de 14/10 pelo saldo que o Fracttal acabou de dizer (`_automaticos`), e vai no mesmo lote; o resumo ganha
+    `automaticas`. Com ela, a leitura vai ao Fracttal mesmo sem nenhum acordado registrado."""
     almox = _id(id_almox)
     trava = _LOTE.de(almox)
     if not trava.acquire(blocking=False):
         raise Conflito(JA_ANDANDO)
     try:
         return _gravar_acordados(cfg, almox, estoque, quem_, contagem_id, dormir or time.sleep,
-                                 agora or (lambda: datetime.now(timezone.utc)), ao_andar)
+                                 agora or (lambda: datetime.now(timezone.utc)), ao_andar, automatica)
     finally:
         trava.release()
 
@@ -664,13 +674,51 @@ def _classificar(v: dict, peca: dict | None) -> str:
     return "mandar"
 
 
-def _gravar_acordados(cfg, almox, estoque, quem_, contagem_id, dormir, agora, ao_andar) -> dict:
+# ── a régua automática (21/12/2026) ─────────────────────────────────────────────────────────────────────────────────────
+# O PCM pediu para tirar a tela Mínimo e máximo ("pode ser removido, [o Nexus] já aplica a régua diretamente"; Levi: "pode tirar
+# o max e min"). Sem a tela ninguém registra o acordado peça a peça, então no fim da gravação de cada contagem a peça que NÃO
+# tem acordado e NÃO tem régua no Fracttal (mínimo e máximo vazios ou zero) ganha a régua de 14/10 pelo saldo que o Fracttal
+# acabou de dizer (mínimo 20%, máximo 2x; a avariada, mínimo 0 e máximo 3x). Só PREENCHE o que está vazio:
+# - a peça que já tem mínimo ou máximo no Fracttal (posto à mão ou acordado antes) nunca é mexida: recalcular a cada contagem
+#   faria o mínimo cair junto com o saldo, que é o contrário de um ponto de reposição;
+# - o acordado já registrado segue valendo e indo, como antes;
+# - saldo zero ou não informado não tem régua a propor.
+# A decisão entra no livro como acordado (o retrato de sempre, no nome de quem aprovou a contagem), e o evento `regua_gravada`
+# dela leva o motivo `AUTOMATICA`: a Auditoria diz que foi a régua, e não uma pessoa.
+AUTOMATICA = "régua automática: a peça não tinha mínimo nem máximo no Fracttal nem acordado no Nexus"
+
+
+def _usina_do_almox(eventos: list[dict], almox: str):
+    """A usina do almoxarifado pelo `peca_gravada` mais novo dele (a contagem que acabou de gravar tem)."""
+    do_almox = [g for (a, _), g in _gravadas(eventos).items() if a == almox and g["usina_id"]]
+    return max(do_almox, key=lambda g: g["quando"])["usina_id"] if do_almox else None
+
+
+def _automaticos(almox: str, antes: dict, vig: dict, eventos: list[dict]) -> dict:
+    """`{peça: o retrato do acordado que a régua propõe}` das peças do almoxarifado sem acordado e sem régua no Fracttal
+    (`antes`: a leitura do almoxarifado; `vig`: os vigentes do livro; `eventos`: os do livro, de onde sai a usina)."""
+    usina, out = _usina_do_almox(eventos, almox), {}
+    for item, peca in antes.items():
+        v = vig.get((almox, item)) or {}
+        if v.get("acordado", (None, None)) != (None, None) or peca.get("minimo") or peca.get("maximo"):
+            continue
+        sug = sugestao(peca.get("saldo"), avariada(peca.get("codigo")), decimal(peca.get("unidade")))
+        if not sug[1]:                            # saldo não informado ou zero: a régua não tem o que propor
+            continue
+        out[item] = {"codigo": A._txt(peca.get("codigo")) or v.get("codigo", ""), "usina_id": v.get("usina_id") or usina,
+                     "usina_ligada_por": LIGADA if (v.get("usina_id") or usina) else "", "sugestao": sug,
+                     "recomendado": v.get("recomendado", (None, None)), "acordado": (sug[0] or 0, sug[1]), "gravado": False}
+    return out
+
+
+def _gravar_acordados(cfg, almox, estoque, quem_, contagem_id, dormir, agora, ao_andar, automatica=False) -> dict:
     r = {"total": 0, "a_mandar": 0, "feitas": 0, "gravadas": 0, "iguais": 0, "falhas": 0, "sem_ligacao": 0, "incompletas": 0,
-         "nao_enviadas": 0, "parou": "", "sem_livro": "", "lido_em": ""}
-    acordados = {item: v for (a, item), v in _vigentes(F.ler(cfg, forcar=True)[F.ABA_REGUA]).items()
-                 if a == almox and v["acordado"] != (None, None)}
+         "nao_enviadas": 0, "parou": "", "sem_livro": "", "lido_em": "", "automaticas": 0, "com_automatica": automatica}
+    livro = F.ler(cfg, forcar=True)
+    vig = _vigentes(livro[F.ABA_REGUA])
+    acordados = {item: v for (a, item), v in vig.items() if a == almox and v["acordado"] != (None, None)}
     r["total"] = len(acordados)
-    if not acordados:                             # nem a leitura vai ao Fracttal: a cota é da empresa
+    if not acordados and not automatica:          # nem a leitura vai ao Fracttal: a cota é da empresa
         return dict(r, texto=_texto_do_lote(r))
 
     def chamar(f, *args):
@@ -688,6 +736,25 @@ def _gravar_acordados(cfg, almox, estoque, quem_, contagem_id, dormir, agora, ao
     except _LimiteDeNovo:
         raise E.Limite("o Fracttal pediu uma pausa de novo depois de 62 s") from None
     lido, lido_em = antes, agora()
+    automaticas: set = set()
+    if automatica:
+        novos = _automaticos(almox, antes, vig, livro[F.ABA_EVENTO])
+        if novos:
+            try:
+                # o acordado entra no livro ANTES de ir ao Fracttal, como o que uma pessoa registra: o que o livro não
+                # guardou não vai (a próxima contagem tenta de novo)
+                F.acrescentar(cfg, F.ABA_REGUA, [_retrato(almox, item, v["codigo"], v["usina_id"], v["sugestao"], v["recomendado"],
+                                                          v["acordado"], False, quem_) for item, v in sorted(novos.items())])
+            except (F.Recusada, OSError) as ex:
+                logging.warning("régua: a automática do almoxarifado %s não entrou no livro (%s)", almox, type(ex).__name__)
+                novos = {}
+            acordados.update(novos)
+            automaticas = set(novos)
+            r["total"], r["automaticas"] = len(acordados), len(novos)
+        if not acordados:
+            guardar_lida(cfg, almox, lido, lido_em)
+            r["lido_em"] = E.instante(lido_em).isoformat()
+            return dict(r, texto=_texto_do_lote(r))
 
     def base(item, v) -> dict:
         b = {"id_almoxarifado": almox, "id_item": item, "codigo": v["codigo"] or None, "usina_id": v["usina_id"],
@@ -790,7 +857,8 @@ def _gravar_acordados(cfg, almox, estoque, quem_, contagem_id, dormir, agora, ao
                                                    "do Fracttal"))
             elif _igual(agora_.get("minimo"), mn) and _igual(agora_.get("maximo"), mx):
                 r["gravadas"] += 1
-                eventos.append(dict(base(item, v), tipo="regua_gravada", de_qtd=peca.get("minimo"), para_qtd=mn))
+                eventos.append(dict(base(item, v), tipo="regua_gravada", de_qtd=peca.get("minimo"), para_qtd=mn,
+                                    **({"dados": {"motivo": AUTOMATICA}} if item in automaticas else {})))
                 ficam_gravados.append((item, v["acordado"]))
             else:
                 r["falhas"] += 1

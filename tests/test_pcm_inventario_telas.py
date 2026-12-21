@@ -1307,44 +1307,58 @@ def test_sem_login_a_tela_manda_entrar(app, inv, falso):
 
 
 # ── a aba no Almoxarifado ────────────────────────────────────────────────────────────────────────────────────────────────
-def test_a_aba_inventario_ao_lado_das_quatro(app, inv, falso, monkeypatch):
-    """A aba Inventário fica depois das quatro da tela principal (a das Avariadas desde 30/10/2026; o Consumo nas OS e o
-    Cadastro a corrigir saíram em 11/11/2026), com quantas contagens esperam o PCM; da tela do inventário cada uma das quatro
-    volta à aba dela."""
+def _rotulos(pedacos) -> list[str]:
+    """O texto de cada aba, sem o ícone nem o número."""
+    sem_numero = (re.sub(r'<i class="alm-sub-n">.*?</i>', "", a) for a in pedacos)
+    return [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", a)).split(" (")[0].strip() for a in sem_numero]
+
+
+def test_os_quatro_grupos_e_a_fila_na_entrada(app, inv, falso, monkeypatch):
+    """A navegação do Almoxarifado em 4 grupos (21/12/2026, o layout pedido pelo PCM: "11 abas viram 4"): Minha fila, Estoque,
+    Inventário (com quantas contagens esperam o PCM) e Ações. Na tela principal a fila e as quatro do estoque trocam no lugar
+    (`data-aba`), e a fila diz o que espera o PCM; das outras páginas, cada parte do estoque é um endereço (`?aba=`)."""
     _semear_almox(inv)
     _publicar(inv, _linha("C-1", "L1", "501", "3"))
     c = _pcm(app, monkeypatch)
     html = c.get("/t/pcm/pecas").get_data(as_text=True)
-    abas = re.findall(r'<(?:button|a)[^>]*class="alm-aba"[^>]*>(.*?)</(?:button|a)>', html, re.S)
-    assert [re.sub(r"\s+", " ", a).split(" (")[0].strip() for a in abas] == ABAS
-    assert re.search(r'<a[^>]*href="/t/pcm/pecas/inventario"[^>]*>\s*Inventário \(1\)', html)
+    nav = html.split('class="alm-abas"')[1].split("</nav>")[0]
+    assert _rotulos(re.findall(r'<(?:button|a)[^>]*class="alm-aba"[^>]*>(.*?)</(?:button|a)>', nav, re.S)) == GRUPOS
+    assert re.search(r'<a[^>]*href="/t/pcm/pecas/inventario"[^>]*>.*?Inventário \(1\)', nav, re.S)
+    sub = html.split('data-alm-sub="estoque"')[1].split("</nav>")[0]
+    assert re.findall(r'data-aba="([a-z]+)"', sub) == ["almoxarifados", "reposicao", "catalogo", "avariadas"]
+    # a Minha fila é a entrada, e a contagem que espera aparece nela, com o botão que leva ao Inventário
+    fila = html.split('data-painel="fila"')[1].split("</section>")[0]
+    assert "Contagens esperando aprovação" in fila and 'href="/t/pcm/pecas/inventario"' in fila
+    assert re.search(r'class="alm-fila-n">1</b>', fila)
+    assert "searchParams.get('aba') || 'fila'" in html
+    # o Mínimo e máximo saiu da navegação (Levi, 21/12/2026: "pode tirar o max e min")
+    assert "Mínimo e máximo" not in nav and "/inventario/regua" not in html
     pagina = c.get(LISTA).get_data(as_text=True)
-    for aba in ("reposicao", "almoxarifados", "catalogo", "avariadas"):
-        assert f'href="/t/pcm/pecas?aba={aba}"' in pagina
+    assert 'href="/t/pcm/pecas?aba=fila"' in pagina and 'href="/t/pcm/pecas?aba=almoxarifados"' in pagina
     assert "aba=consumo" not in pagina and "aba=cadastro" not in pagina
-    assert re.search(r'aria-selected="true"[^>]*href="/t/pcm/pecas/inventario"|href="/t/pcm/pecas/inventario"[^>]*aria-selected="true"', pagina)
+    assert re.search(r'aria-selected="true"[^>]*href="/t/pcm/pecas/inventario"', pagina)
 
 
-ABAS = ["Reposição", "Por almoxarifado", "Catálogo e saldo", "Avariadas", "Inventário", "Mínimo e máximo", "Curadoria",
-        "Auditoria", "Requisições", "Usinas e almoxarifados", "Transferir",
-        "Ligar peças"]    # as três de 12/11/2026 e a de 01/12/2026 por último
+GRUPOS = ["Minha fila", "Estoque", "Inventário", "Ações"]
+PARTES_DO_INVENTARIO = ["Contagens", "Curadoria", "Auditoria"]
 
 
-def test_as_abas_do_inventario_ficam_juntas(app, inv, falso, monkeypatch):
-    """As quatro partes do inventário (Inventário, Mínimo e máximo, Curadoria, Auditoria) ficam juntas na fila das abas do
-    Almoxarifado, em toda página delas, com a de agora marcada; o menu próprio da régua e da curadoria saiu."""
+def test_as_partes_do_inventario_ficam_juntas(app, inv, falso, monkeypatch):
+    """As partes do inventário (Contagens, Curadoria e Auditoria) ficam juntas na fila de baixo, em toda página
+    delas, com a de agora marcada e o grupo Inventário marcado em cima. A página da régua, que saiu da navegação em 21/12/2026,
+    segue no endereço dela, com o grupo marcado e nenhuma parte."""
     _semear_almox(inv)
     _cenario(inv)
     c = _pcm(app, monkeypatch)
-    for caminho, marcada in ((LISTA, "inventario"), (f"{LISTA}/C-1", "inventario"), (f"{LISTA}/regua", "regua"),
-                             (f"{LISTA}/curadoria", "curadoria"), (f"{LISTA}/auditoria", "auditoria")):
+    for caminho, marcada in ((LISTA, LISTA), (f"{LISTA}/C-1", LISTA), (f"{LISTA}/regua", None),
+                             (f"{LISTA}/curadoria", f"{LISTA}/curadoria"), (f"{LISTA}/auditoria", f"{LISTA}/auditoria")):
         html = c.get(caminho).get_data(as_text=True)
         nav = re.search(r'<nav class="alm-abas".*?</nav>', html, re.S).group(0)
-        abas = re.findall(r'<a[^>]*class="alm-aba"[^>]*>(.*?)</a>', nav, re.S)
-        assert [re.sub(r"\s+", " ", a).split(" (")[0].strip() for a in abas] == ABAS, caminho
-        sel = re.findall(r'<a[^>]*aria-selected="true"[^>]*href="([^"]+)"', nav)
-        destino = LISTA if marcada == "inventario" else f"{LISTA}/{marcada}"
-        assert sel == [destino], caminho
+        assert _rotulos(re.findall(r'<a[^>]*class="alm-aba"[^>]*>(.*?)</a>', nav, re.S)) == GRUPOS, caminho
+        assert re.findall(r'<a[^>]*aria-selected="true"[^>]*href="([^"]+)"', nav) == [LISTA], caminho
+        sub = re.search(r'<nav class="pg-seg alm-sub".*?</nav>', html, re.S).group(0)
+        assert _rotulos(re.findall(r'<a[^>]*class="alm-suba"[^>]*>(.*?)</a>', sub, re.S)) == PARTES_DO_INVENTARIO, caminho
+        assert re.findall(r'href="([^"]+)" aria-current="page"', sub) == ([marcada] if marcada else []), caminho
         assert "rg-nav" not in html, caminho
 
 

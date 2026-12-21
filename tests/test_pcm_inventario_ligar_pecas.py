@@ -134,6 +134,6 @@ def test_a_tela_tem_a_aba_e_o_formulario(tr, monkeypatch):
     c = _pcm(tr, monkeypatch, _falso())
     _ligar(tr, _falso(), "60", ["4"])
     html = c.get("/t/pcm/pecas/ligar").get_data(as_text=True)
-    assert 'href="/t/pcm/pecas/ligar">Ligar peças</a>' in html
+    assert 'href="/t/pcm/pecas/ligar" aria-current="page">Ligar peças</a>' in html      # a parte de agora, no grupo Ações
     assert "data-lg-form" in html and "/os/_nexus/inventario/ligar/pecas" in html
     assert "Últimas ligações" in html and "SP-4" in html

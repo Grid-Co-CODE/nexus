@@ -264,6 +264,7 @@ def requisicoes_lista():
     r = _com_o_fracttal(REQUISICOES, lambda est: {"d": RQ.montar(cfg, est, RQ.contexto(cfg, CL.mapa_guardado(est)))})
     if not isinstance(r, dict):
         return r
+    RQ.lembrar_fila(r["d"])              # o número da Minha fila do Almoxarifado (a última leitura, com a hora)
     from .. import telas as T
     return _sem_cache(current_app.make_response(render_template(
         "pcm/_requisicoes.html", d=r["d"], auto=RQ.estado_automatico(cfg), andando=RQ.andando(),

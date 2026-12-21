@@ -571,8 +571,11 @@ def test_a_tela(rq, monkeypatch, logado):
     # a cópia de 1 h no login de quem a pediu por último (não "o seu"), o código em conflito e a janela (a re-revisão, N5)
     assert "lida com o seu" not in explica and "cópia de até 1 hora" in explica
     assert "Classificações 2 diferentes" in explica and "7 dias antes da requisição" in explica
+    # o grupo Ações marcado em cima e a parte de agora na fila de baixo (a navegação em 4 grupos, 21/12/2026)
     nav = html.split('class="alm-abas"')[1].split("</nav>")[0]
-    assert re.search(r'aria-selected="true"[^>]*href="/t/pcm/pecas/requisicoes"', nav)
+    assert re.search(r'aria-selected="true"[^>]*href="/t/pcm/pecas/requisicoes"[^>]*>.*?Ações', nav, re.S)
+    sub = html.split('class="pg-seg alm-sub"')[1].split("</nav>")[0]
+    assert re.search(r'href="/t/pcm/pecas/requisicoes" aria-current="page"', sub)
     # a senha de administrador: a tela diz que precisa entrar pelo Fracttal, e nem pede a lista
     html = logado.get(TELA).get_data(as_text=True)
     assert "entre no Nexus pelo Fracttal" in html and "data-rq-lista" not in html and "pcm-requisicoes.js" not in html

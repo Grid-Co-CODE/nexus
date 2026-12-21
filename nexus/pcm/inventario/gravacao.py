@@ -72,7 +72,11 @@ almoxarifado já fora do ajuste, o Nexus manda a régua acordada de cada peça d
 Fracttal tem (`regua.gravar_acordados`; a peça que esta gravação ligou entra com 0 e 0, e recebe o dela). O controle segue
 "gravando" enquanto isso (o deploy espera, e a vez do almoxarifado só se solta no fim), e o resultado fica no controle
 (`regua`), que a etapa Gravação mostra. A falha da régua nunca desfaz o saldo gravado: a contagem termina "concluída" do mesmo
-jeito, e o PCM grava pela tela Mínimo e máximo.
+jeito, e a régua vai de novo no fim da próxima contagem gravada do almoxarifado.
+
+**A régua automática** (21/12/2026; o PCM tirou a tela Mínimo e máximo, e o Levi: "pode tirar o max e min"): no mesmo passo, a
+peça SEM acordado e sem mínimo nem máximo no Fracttal ganha a régua de 14/10 pelo saldo que o Fracttal acabou de dizer
+(`regua.gravar_acordados(automatica=True)`, `regua._automaticos`). Só preenche o que está vazio.
 """
 from __future__ import annotations
 
@@ -852,8 +856,9 @@ class _Trabalho:
             self.c["regua"] = {"estado": "gravando", "a_mandar": r["a_mandar"], "feitas": r["feitas"]}
             self._salvar_sem_parar()
         try:
+            # `automatica` (21/12/2026): a peça sem acordado e sem régua no Fracttal ganha a régua de 14/10 pelo saldo
             r = regua.gravar_acordados(self.cfg, self.almox, self.e, quem_, contagem_id=self.c["contagem_id"],
-                                       dormir=self._dormir, agora=self._agora, ao_andar=andou)
+                                       dormir=self._dormir, agora=self._agora, ao_andar=andou, automatica=True)
             self.c["regua"] = {"estado": "feita", "fim": _iso(self._agora()),
                                **{k: r[k] for k in ("total", "gravadas", "iguais", "falhas", "nao_enviadas")},
                                "texto": regua._texto_do_lote(r, "Régua acordada")}
@@ -1458,8 +1463,8 @@ def _registro(ctrl: dict, situacao: str, motivo: str) -> list[dict]:
                     "texto": rg.get("texto") or ""})
     elif rg.get("estado") == "falhou":
         out.append({"hora": _hora_curta(rg.get("fim")), "tom": "critico",
-                    "texto": f"A régua acordada não foi ao Fracttal ({rg.get('motivo') or 'erro'}): grave pela tela Mínimo e "
-                             "máximo."})
+                    "texto": f"A régua não foi ao Fracttal ({rg.get('motivo') or 'erro'}): ela vai de novo no fim da "
+                             "próxima contagem gravada deste almoxarifado."})
     if situacao in ("parada", "concluida", "encerrada") and ctrl.get("fim"):
         fim = {"concluida": ("ok", "Gravação concluída."), "encerrada": ("", f"Gravação {motivo}."),
                "parada": ("critico", f"Gravação parada: {motivo}.")}[situacao]

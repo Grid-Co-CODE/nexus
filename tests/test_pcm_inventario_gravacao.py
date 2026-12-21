@@ -121,8 +121,11 @@ def test_grava_e_confirma(app, grav):
     falso = _falso(agora=grav["relogio"])
     d = _iniciar(grav, falso)
     assert d["estado"] == "gravando" and d["total"] == 3
+    # no fim, a régua automática (21/12/2026): relê o almoxarifado, preenche a 501 e a 502 (sem mínimo nem máximo; a 503
+    # zerou, e saldo zero não tem régua) e relê para conferir
     assert falso.chamadas == ["modo", "mexidas_desde", "ler", "modo", "ultimo_movimento", "abrir_ajuste", "ler", "gravar_saldo",
-                              "gravar_saldo", "gravar_saldo", "fechar_ajuste", "voltar_ao_normal", "achar_movimento", "ler"]
+                              "gravar_saldo", "gravar_saldo", "fechar_ajuste", "voltar_ao_normal", "achar_movimento", "ler",
+                              "ler", "definir_regua", "definir_regua", "ler"]
     assert _saldos(falso) == {"501": 12, "502": 3, "503": 0} and falso.modo("10") == 0
     assert _pares(falso) == {"501": ["saida", "entrada"], "502": ["saida", "entrada"], "503": ["saida", "entrada"]}
     assert {m["referencia"] for m in falso.movimentos} == {f"{REF}-L1"}
@@ -460,7 +463,9 @@ def test_releitura_que_nao_bate_vira_erro_e_o_continuar_decide(app, grav):
     falso.fechar_ajuste = fechar
     _continuar(grav, falso)
     assert G.estado(app.config, "C-1")["estado"] == "concluida"
-    assert [e["id_item"] for e in _eventos(app, "conflito")] == ["502"] and falso.chamadas[14:] == ["ler"]   # só relê
+    # só relê o saldo (nenhum saldo é gravado de novo); depois dele vem a régua automática do fim da gravação
+    assert [e["id_item"] for e in _eventos(app, "conflito")] == ["502"] and falso.chamadas[14] == "ler"
+    assert not {"gravar_saldo", "abrir_ajuste", "fechar_ajuste"} & set(falso.chamadas[14:])
     assert L.estado_dos_eventos(_eventos(app)) == "gravada_com_conflitos"
 
 
@@ -485,7 +490,8 @@ def test_o_livro_que_falha_depois_de_gravar_nao_duplica_a_auditoria(app, grav, m
     _continuar(grav, falso)
     assert G.estado(app.config, "C-1")["estado"] == "concluida"
     assert len(_eventos(app, "peca_gravada")) == 3 and len(_eventos(app, "aprovada")) == 3
-    assert falso.chamadas[n:] == []                          # o Fracttal nem foi chamado: só faltava o registro
+    # nenhum saldo vai ao Fracttal de novo: só faltava o registro (o que vem depois é a régua automática do fim)
+    assert not {"gravar_saldo", "abrir_ajuste", "fechar_ajuste"} & set(falso.chamadas[n:])
 
 
 def test_o_disco_que_falha_nao_deixa_o_almoxarifado_travado(app, grav, monkeypatch):
@@ -1283,17 +1289,33 @@ def test_a_peca_recem_ligada_entra_com_0_e_0_e_recebe_o_acordado(app, grav):
     _iniciar(grav, falso, {"501": 12, "508": 3})
     lido = falso.ler("10")["508"]
     assert (lido["saldo"], lido["minimo"], lido["maximo"]) == (3.0, 1.0, 4.0)
-    assert [(e["id_item"], float(e["de_qtd"]), float(e["para_qtd"])) for e in _eventos(app, "regua_gravada")] == \
-        [("508", 0.0, 1.0)]
+    assert [(e["id_item"], float(e["de_qtd"]), float(e["para_qtd"])) for e in _eventos(app, "regua_gravada")
+            if e["id_item"] == "508"] == [("508", 0.0, 1.0)]
 
 
-def test_sem_acordado_a_gravacao_nao_chama_o_fracttal_de_novo(app, grav):
-    """Sem acordado registrado no almoxarifado, o fim da gravação não faz pedido nenhum a mais (a cota é da empresa) e não diz
-    nada na etapa Gravação."""
-    falso = _falso(agora=grav["relogio"])
-    _iniciar(grav, falso)
-    assert "definir_regua" not in falso.chamadas and falso.chamadas[-1] == "ler" and falso.chamadas.count("ler") == 3
-    assert not any("Régua" in r["texto"] for r in G.estado(app.config, "C-1")["registro"])
+def test_sem_acordado_a_regua_automatica_preenche_o_que_esta_vazio(app, grav):
+    """21/12/2026 (o PCM tirou a tela Mínimo e máximo; Levi: "pode tirar o max e min"): no fim da gravação, a peça sem acordado
+    e sem mínimo nem máximo no Fracttal ganha a régua de 14/10 pelo saldo que acabou de ser gravado (mínimo 20% para cima,
+    máximo 2x), no nome de quem aprovou e com o motivo na Auditoria. A peça zerada não tem régua a propor, e a que já tem
+    mínimo ou máximo no Fracttal (posto à mão) não é mexida."""
+    from nexus.pcm.inventario import regua as RG
+    falso = _falso({"501": 10, "502": {"saldo": 5, "minimo": 2, "maximo": 9}, "503": 4}, agora=grav["relogio"])
+    _iniciar(grav, falso)                                   # a contagem padrão: 501 = 12, 502 = 3, 503 = 0
+    lido = falso.ler("10")
+    assert (lido["501"]["minimo"], lido["501"]["maximo"]) == (3.0, 24.0)       # 20% de 12 para cima, e 2x
+    assert (lido["502"]["minimo"], lido["502"]["maximo"]) == (2.0, 9.0)        # já tinha régua: não muda
+    assert not lido["503"]["minimo"] and not lido["503"]["maximo"]             # zerou: sem régua a propor
+    ev = _eventos(app, "regua_gravada")
+    assert [(e["id_item"], float(e["para_qtd"]), e["pessoa_hmac"]) for e in ev] == [("501", 3.0, APROVADOR["pessoa_hmac"])]
+    assert F.decifrar(app.config, F.ABA_EVENTO, ev[0]).get("motivo") == RG.AUTOMATICA      # a Auditoria diz que foi a régua
+    regua_ = [r for r in F.ler(app.config, forcar=True)[F.ABA_REGUA] if r["id_item"] == "501"]
+    assert (float(regua_[-1]["acordado_min_qtd"]), float(regua_[-1]["acordado_max_qtd"])) == (3.0, 24.0)
+    assert str(regua_[-1]["gravado_fracttal"]) in ("1", "1.0", "True")
+    assert any("régua automática" in r["texto"] for r in G.estado(app.config, "C-1")["registro"])
+    # de novo: a 501 já tem régua e nada mais vai
+    n = len(falso.chamadas)
+    r = RG.gravar_acordados(app.config, "10", falso, {"pessoa_hmac": APROVADOR["pessoa_hmac"]}, automatica=True)
+    assert "definir_regua" not in falso.chamadas[n:] and r["automaticas"] == 0 and r["iguais"] == 1
 
 
 def test_a_falha_da_regua_nao_desfaz_o_saldo(app, grav):
@@ -1313,16 +1335,17 @@ def test_a_falha_da_regua_nao_desfaz_o_saldo(app, grav):
 
 
 def test_o_login_que_expira_na_regua_nao_para_a_gravacao(app, grav):
-    """O login do Fracttal que expira logo depois da última peça gravada: a régua não vai, a etapa Gravação diz por quê e manda
-    gravar pela tela Mínimo e máximo, e a contagem termina "gravada" do mesmo jeito (a vez do almoxarifado é solta)."""
+    """O login do Fracttal que expira logo depois da última peça gravada: a régua não vai, a etapa Gravação diz por quê e que
+    ela vai de novo na próxima contagem gravada (a tela Mínimo e máximo saiu em 21/12/2026), e a contagem termina "gravada" do
+    mesmo jeito (a vez do almoxarifado é solta)."""
     _acordo(app, ("501", (2, 20)))
     falso = _falso(expirar_em=15, agora=grav["relogio"])                   # os 14 pedidos da gravação passam
     _iniciar(grav, falso)
     assert {e["id_item"] for e in _eventos(app, "peca_gravada")} == {"501", "502", "503"}   # o saldo ficou gravado
     est = G.estado(app.config, "C-1")
     assert est["estado"] == "concluida" and L.estado_dos_eventos(_da_c1(app)) == "gravada"
-    assert est["registro"][-2]["texto"] == (f"A régua acordada não foi ao Fracttal ({G.LOGIN}): grave pela tela Mínimo e "
-                                            "máximo.")
+    assert est["registro"][-2]["texto"] == (f"A régua não foi ao Fracttal ({G.LOGIN}): ela vai de novo no fim da próxima "
+                                            "contagem gravada deste almoxarifado.")
     assert not list(grav_pasta(app).glob("trava-*"))
 
 

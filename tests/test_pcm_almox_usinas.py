@@ -225,8 +225,11 @@ def test_a_tela(au, monkeypatch):
     assert "o técnico vê e conta o almoxarifado da usina dona" in explica_ and "deixa de ser cobrado" in explica_
     assert "o par antigo dela segue" in explica_ and "anula o par" in explica_
     # a aba marcada na fila do Almoxarifado
+    # o grupo Ações marcado em cima e a parte de agora na fila de baixo (a navegação em 4 grupos, 21/12/2026)
     nav = html.split('class="alm-abas"')[1].split("</nav>")[0]
-    assert re.search(r'aria-selected="true"[^>]*href="/t/pcm/pecas/usinas"', nav)
+    assert re.search(r'aria-selected="true"[^>]*href="/t/pcm/pecas/requisicoes"[^>]*>.*?Ações', nav, re.S)
+    sub = html.split('class="pg-seg alm-sub"')[1].split("</nav>")[0]
+    assert re.search(r'href="/t/pcm/pecas/usinas" aria-current="page"', sub)
     # os filtros de cliente e de situação
     so_beta = c.get(f"{TELA}?cliente=Cliente+Beta").get_data(as_text=True)
     assert re.findall(r'id="u-(\d+)"', so_beta) == ["3"]

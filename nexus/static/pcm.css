@@ -2191,3 +2191,35 @@ a.tt-kpi-n:focus-visible{outline:2px solid var(--foco);outline-offset:2px;border
 .q-vazio.q-vazio--semprog{padding:18px 10px;border-radius:6px;text-align:center;color:var(--mudo);
   background:repeating-linear-gradient(135deg,var(--superficie-2) 0 8px,transparent 8px 16px)}
 .q-vazio--semprog b{color:var(--tinta)}
+
+/* ── O Almoxarifado em 4 grupos e a Minha fila (21/12/2026, o layout pedido pelo PCM: "interface atual sobrecarregada";
+   "layout mais limpo, com fila de tarefas do dia em destaque"). Em cima, os grupos (`.alm-abas`, que já existia); embaixo, as
+   partes do grupo (`.alm-sub`, o segmentado `.pg-seg`). A fila é uma lista: o número, o que é, onde se resolve e o botão
+   que leva lá. Cor só no número (o que espera) e no botão. ── */
+.alm-atual{margin:6px 0 0;font-size:12.5px;color:var(--mudo)}
+.alm-atual b{color:var(--tinta);font-weight:600}
+.alm-aba>i{font-size:15px;vertical-align:-2px;margin-right:2px}
+.alm-sub{margin-top:12px}
+.alm-sub[hidden]{display:none}
+.alm-sub-n{font-style:normal;font-weight:700;font-size:11px;padding:0 6px;border-radius:999px;background:var(--superficie-3);
+  color:var(--mudo)}
+.alm-suba[aria-current] .alm-sub-n{background:transparent;color:inherit}
+/* a fila não é um cartão dentro de outro: o painel dela fica sem moldura, e os dois blocos (a fila e os números) são os cartões */
+.alm-painel[data-painel="fila"]{margin-top:14px;padding:0;background:none;border:0}
+.alm-painel[data-painel="fila"] .alm-kpis{margin-top:12px}
+.alm-fila{list-style:none;margin:0;padding:0}
+.alm-fila li{display:grid;grid-template-columns:56px minmax(0,1fr) auto auto;gap:6px 14px;align-items:center;padding:10px 14px;
+  border-bottom:1px solid var(--linha)}
+.alm-fila li:last-child{border-bottom:0}
+.alm-fila-n{font:700 20px/24px var(--font-sans);font-variant-numeric:tabular-nums;color:var(--alerta);text-align:right}
+.alm-fila-n--sem{color:var(--fraco)}
+.alm-fila-t{min-width:0;font:600 13.5px/19px var(--font-sans);color:var(--tinta)}
+.alm-fila-t small{display:block;font:400 12px/17px var(--font-sans);color:var(--mudo);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+.alm-fila-onde{font-size:12px;color:var(--mudo);white-space:nowrap}
+.alm-fila .gc-btn{min-width:84px;justify-content:center}
+@media (max-width:640px){
+  .alm-fila li{grid-template-columns:44px minmax(0,1fr) auto}
+  .alm-fila-onde{display:none}
+  .alm-fila-t small{white-space:normal}
+}
