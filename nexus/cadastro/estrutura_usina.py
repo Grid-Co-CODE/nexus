@@ -1232,6 +1232,23 @@ def _regra_da_tela(g, kwp) -> str:
     return "informada" if kwp is not None else ""
 
 
+def _sem_chave_para_a_unica(est: dict, usina_id: int, agora: str, quem) -> tuple[int, str]:
+    """A usina com UMA chave ativa põe nela os inversores sem chave, gravados (21/12/2026). A regra era só do rascunho da
+    tela (17/11/2026, `chaveSozinha` do `cadastro-equipamentos.js`), e o banco ficava diferente da tela: na União 1 e 2,
+    de 10/12 (o Desligar da UNI deixou os 12 sem chave) a 21/12, a chave dizia "0 inversores na estrutura" enquanto a
+    tabela os mostrava nela, e o Levi ligou a "União" da aba antiga achando que faltava chave. Com duas ou mais chaves, a
+    escolha é da pessoa (a Altair tem seis). (quantos passaram, a chave)."""
+    ativas = [s for s in est["supervisorios"] if s["usina_id"] == usina_id and not s["excluido"]]
+    if len(ativas) != 1:
+        return 0, ""
+    unica, n = ativas[0], 0
+    for i in est["inversores"]:
+        if i["usina_id"] == usina_id and not i["excluido"] and not i["supervisorio_id"]:
+            i.update(supervisorio_id=unica["supervisorio_id"], alterado_em=agora, alterado_por_hmac=quem)
+            n += 1
+    return n, (unica["usina_supervisorio"] if n else "")
+
+
 def ligar_supervisorio(usina_id: int, chave: str, cfg, base, sessao, quem_email: str = "", exibicao_aba: str = "",
                        info: dict | None = None) -> dict:
     """Liga uma chave do supervisório à usina do Registro mestre. Chave ligada a OUTRA usina é recusada (uma chave, uma
@@ -1250,14 +1267,18 @@ def ligar_supervisorio(usina_id: int, chave: str, cfg, base, sessao, quem_email:
             raise Recusada(f"A chave “{chave}” já está ligada a outra usina (id {ativa['usina_id']}): desligue lá "
                            "antes. Nada foi gravado.")
         if ativa:
-            return {"supervisorio_id": ativa["supervisorio_id"], "novo": False, "log": "a chave já estava ligada"}
+            return {"supervisorio_id": ativa["supervisorio_id"], "novo": False, "log": "a chave já estava ligada",
+                    "passaram": 0, "passaram_para": ""}
         sid = _proximo(est["supervisorios"], "supervisorio_id")
         tem_principal = any(s["usina_id"] == usina_id and s["principal"] and not s["excluido"] for s in est["supervisorios"])
         est["supervisorios"].append({"supervisorio_id": sid, "usina_id": usina_id, "usina_supervisorio": chave,
                                      "usina_exibicao": texto(exibicao_aba), "principal": not tem_principal,
                                      "full_om": False, "string_box": False, "substitui_aba": False, "criado_em": agora,
                                      "alterado_em": agora, "alterado_por_hmac": quem, "excluido": False})
-        return {"supervisorio_id": sid, "novo": True, "log": f"ligou a chave {chave} à usina {usina_id}"}
+        n, para = _sem_chave_para_a_unica(est, usina_id, agora, quem)      # a 1ª chave da usina: os sem chave entram
+        return {"supervisorio_id": sid, "novo": True, "passaram": n, "passaram_para": para,
+                "log": f"ligou a chave {chave} à usina {usina_id}"
+                       + (f" ({n} inversor(es) sem chave passaram para ela)" if n else "")}
     return _gravar(mudar, cfg, base, sessao, quem_email, info)
 
 
@@ -1289,10 +1310,17 @@ def desligar_supervisorio(supervisorio_id: int, usina_id: int, cfg, base, sessao
             if restam:
                 nova = restam[0]
                 nova.update(principal=True, alterado_em=agora, alterado_por_hmac=quem)
-        return {"chave": s["usina_supervisorio"], "usina_id": s["usina_id"], "inversores_sem_chave": soltos,
-                "nova_principal": nova["usina_supervisorio"] if nova else "",
-                "log": f"desligou a chave {s['usina_supervisorio']} da usina {s['usina_id']} ({soltos} inversor(es) "
-                       "ficaram sem chave e sem o nome no supervisório)"}
+        # sobrou UMA chave: os soltos (e os que já estavam sem chave) vão para ela, gravados, e não só no rascunho da
+        # tela (21/12/2026, a União 1 e 2: "0 inversores na estrutura" por 11 dias, com a tabela mostrando os 12 nela)
+        passaram, para = _sem_chave_para_a_unica(est, usina_id, agora, quem)
+        sem = 0 if passaram else soltos                     # passou alguém: a usina não tem mais inversor sem chave
+        return {"chave": s["usina_supervisorio"], "usina_id": s["usina_id"], "inversores_sem_chave": sem,
+                "nova_principal": nova["usina_supervisorio"] if nova else "", "passaram": passaram,
+                "passaram_para": para,
+                "log": f"desligou a chave {s['usina_supervisorio']} da usina {s['usina_id']} ("
+                       + (f"{passaram} inversor(es) passaram para a chave {para}, sem o nome no supervisório"
+                          if passaram else f"{soltos} inversor(es) ficaram sem chave e sem o nome no supervisório")
+                       + ")"}
     return _gravar(mudar, cfg, base, sessao, quem_email, info)
 
 

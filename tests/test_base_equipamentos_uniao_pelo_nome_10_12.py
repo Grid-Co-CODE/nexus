@@ -33,9 +33,10 @@ def test_desligar_a_chave_tira_o_nome_da_fonte_dos_inversores(cfg, banco):
         {"nome": "Inversor 2.1", "chave": outra, "equipamento_supervisorio": "UG2 INVERSOR01"}]},
         E.selo(_editor(cfg, banco, 1)), cfg, BASE, banco)
     r = E.desligar_supervisorio(sid, 1, cfg, BASE, banco)
-    assert r["inversores_sem_chave"] == 1 and "sem o nome no supervisório" in r["log"]
+    # a "União 1 e 2" é a única chave que fica: o inversor passa para ela (21/12/2026), sem o nome da fonte desligada
+    assert r["inversores_sem_chave"] == 0 and r["passaram"] == 1 and "sem o nome no supervisório" in r["log"]
     inv = {i["nome"]: i for i in _estado(banco)["inv"]}
-    assert inv["Inversor 1.1"]["supervisorio_id"] is None and inv["Inversor 1.1"]["equipamento_supervisorio"] in ("", None)
+    assert inv["Inversor 1.1"]["supervisorio_id"] == outra and inv["Inversor 1.1"]["equipamento_supervisorio"] in ("", None)
     # o inversor da outra chave não muda
     assert inv["Inversor 2.1"]["supervisorio_id"] == outra and inv["Inversor 2.1"]["equipamento_supervisorio"] == "UG2 INVERSOR01"
 

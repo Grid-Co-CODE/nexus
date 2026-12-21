@@ -649,7 +649,7 @@ Essa é a regra."
 - **Desligar a chave tira o nome da fonte; a usina nova escolhe o nome que a fonte manda (10/12/2026).** Levi, na
   União 1 e 2: "Apaguei a fonte de dados UNI, NÃO DESFEZ AS CONEXÕES DE INVERSORES [...] o certo seria eu conseguir
   fazer tudo pela tela de Equipamentos". O `desligar_supervisorio` limpa o Equipamento Supervisório dos inversores que
-  ficam sem chave (o "UNI_Inv_1.1" era o nome da fonte desligada). E a fonte que liga por inversor e manda o NOME
+  chegavam pela chave desligada (o "UNI_Inv_1.1" era o nome da fonte desligada). E a fonte que liga por inversor e manda o NOME
   numa usina que a plataforma ainda não conhece (sem alvo: a chave nova, ainda com a aba) deixou de ser "fora do
   cadastro da plataforma": a coluna Na fonte lista os nomes da fonte (`EqLigacao.nomesDaFonte`, `opcoesPeloNome`, com o nome
   gravado que não chega dela e "já no Inversor 1.2"), e o escolhido vai ao Equipamento Supervisório do Nexus pelo
@@ -899,9 +899,15 @@ Levi, com as fotos da Rio do Peixe I e II, pediu sete coisas, e cada uma virou u
        grava. A ponte (a chave de leitura) segue só de leitura. Escolher o inversor da fonte que estava noutro o tira de
        lá; o que perde uma ligação decidida na tela manda "" (desfaz); a do código ou do nome não se desfaz por lá.
        Depois de gravar os cartões se releem (`eq-fontes-reler`) e mostram como a plataforma ficou;
-     - **a Usina Supervisório se preenche sozinha**: com UMA chave na usina, o inversor sem chave entra nela no rascunho
-       (aviso na tela; o Salvar grava). Caso: os 20 inversores da Rio do Peixe nasceram antes de a chave ser ligada
-       pelas Fontes de dados, todos sem chave; era escolher linha a linha. Com duas ou mais chaves, a pessoa escolhe.
+     - **a Usina Supervisório se preenche sozinha**: com UMA chave na usina, o inversor sem chave entra nela. Desde
+       21/12/2026 é o SERVIDOR que grava (`_sem_chave_para_a_unica`, no Ligar da 1ª chave e no Desligar que deixa uma
+       só); o rascunho da tela (`chaveSozinha`) segue para o caso que escapar. Casos: os 20 inversores da Rio do Peixe
+       nasceram antes de a chave ser ligada, todos sem chave (17/11); e a União 1 e 2 (21/12): o Desligar da UNI em 10/12
+       deixou os 12 sem chave no banco, a chave "União 1 e 2" dizia "0 inversores na estrutura" por 11 dias enquanto a
+       tabela os mostrava nela (só no rascunho), e o Levi ligou a "União" da aba antiga ("nome parecido (12 inv.)": os 12
+       são DA ABA, não da estrutura) achando que faltava chave. Com duas ou mais chaves, a pessoa escolhe, e a faixa
+       "Faltam" diz "N inversores sem chave do supervisório" (`faltas_da_usina`, crítico, leva à estrutura).
+       Prova: `tests/test_base_chave_unica_21_12.py`.
      - **o "Desconsiderar" (10/12/2026)**, Levi, com os prints da Segredo: "Quando tiver inversores sem par deve ter a
        opção de ignorar" e "Inversor 3.4 tem dois na fonte porém eu não consigo escolher qual eu quero visualizar, acaba
        ficando ligado em dois". A API PV lista o inversor substituído (nº de série com "@") ao lado do novo, de mesmo
@@ -1048,7 +1054,8 @@ de entender para você, quando eu for fazer não vou entender nada".
 - **Chaves do supervisório:** a "Usina Supervisório" da aba Equipamentos (`bd_performance · Equipamentos`), a chave que
   a plataforma usa por dentro. Uma usina pode ter várias; **uma chave serve a uma usina só** (a de outra usina é
   recusada). As opções vêm ordenadas, com o porquê escrito ("nome parecido"), nenhuma escolhida. Chave digitada que não está na aba liga, com aviso para conferir o nome exato. **Desligar a chave nunca
-  apaga inversor:** os que chegavam por ela ficam na usina sem chave, à vista para ganhar outra.
+  apaga inversor:** os que chegavam por ela ficam na usina; com UMA chave que sobra, passam para ela, gravados (21/12/2026,
+  a União 1 e 2); com duas ou mais, ficam sem chave, e a faixa "Faltam" os conta até ganharem outra.
 - **Equipamentos, nas colunas da aba** (editor em JavaScript sobre um rascunho; só o Salvar grava, de uma vez, por
   fetch com JSON, e recebe de volta o estado gravado com os IDs novos, sem recarregar). As tabelas usam os nomes da aba:
   Cabines (UG): Equipamento, Potência (kWp), N de Inversores; Inversores: Usina Supervisório, Equipamento, Equipamento

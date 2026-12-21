@@ -329,6 +329,13 @@ def faltas_da_usina(x: dict, painel: dict, dp_erro: str = "") -> list[dict]:
                     "tom": "critico"})
     if not r["chaves"]:
         out.append({"texto": "Sem chave do supervisório", "onde": "passo-chave", "tom": "critico"})
+    if r["chaves"] and r.get("sem_chave"):
+        # o inversor sem chave não chega de fonte nenhuma (21/12/2026, a União 1 e 2: 12 sem chave por 11 dias, e a
+        # tela não dizia). Com uma chave só o servidor já os põe nela; sobra o caso das duas ou mais, que é escolha
+        n = r["sem_chave"]
+        out.append({"texto": f"{n} inversor{'es' if n != 1 else ''} sem chave do supervisório: escolha a Usina "
+                             f"Supervisório {'deles' if n != 1 else 'dele'} na estrutura e salve",
+                    "onde": "passo-estrutura", "tom": "critico"})
     if not r["inversores"]:
         out.append({"texto": "Nenhum inversor na estrutura", "onde": "passo-estrutura",
                     "tom": "critico" if r["chaves"] else "alerta"})
@@ -732,12 +739,16 @@ def _chave(srv):
                                      exibicao_aba=(grupo or {}).get("usina", ""), info=info)
             na_aba = grupo is not None
             texto = (f"Chave “{E.texto(chave)}” {'ligada' if r['novo'] else 'já estava ligada'} a esta usina."
+                     + (f" {r['passaram']} inversor(es) sem chave entraram nela." if r.get("passaram") else "")
                      + ("" if na_aba else " Ela não está na aba Equipamentos: confira se é o nome exato que o "
                                           "supervisório usa."))
         elif acao == "desligar":
             r = E.desligar_supervisorio(D._id(f.get("supervisorio_id")), uid, cfg, base, sessao,
                                         quem_email=_meu_email(), info=info)
             texto = (f"Chave “{r['chave']}” desligada."
+                     + (f" {r['passaram']} inversor(es) passaram para a “{r['passaram_para']}”, a única chave que ficou, "
+                        "sem o nome no supervisório (o da fonte desligada): escolha na estrutura o inversor da fonte "
+                        "para cada um e salve." if r.get("passaram") else "")
                      + (f" {r['inversores_sem_chave']} inversor(es) ficaram sem chave e sem o nome no supervisório "
                         "(o da fonte desligada): escolha a chave e o inversor da fonte nova para eles na estrutura e "
                         "salve." if r["inversores_sem_chave"] else "")

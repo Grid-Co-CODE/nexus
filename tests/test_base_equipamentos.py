@@ -375,8 +375,14 @@ def test_ligar_chave_e_salvar_a_estrutura_pela_tela(cli, banco):
     r = cli.post("/t/base/equipamentos/salvar", json=dict(corpo, selo=j["editor"]["selo"]),
                  headers=dict(JSON_, **{"Sec-Fetch-Site": "cross-site"}))
     assert r.status_code == 403
-    # desligar a chave pela tela: o inversor fica, sem chave
+    # desligar a chave pela tela: o inversor fica e, com UMA chave que sobra, passa para ela (21/12/2026, a União 1 e 2)
     r = cli.post("/t/base/equipamentos/chave", data={"usina": 1, "acao": "desligar", "supervisorio_id": sid})
+    assert ("1 inversor(es) passaram para a “Brodowski Nova”, a única chave que ficou"
+            in cli.get(r.headers["Location"]).get_data(as_text=True))
+    nova = next(s["supervisorio_id"] for s in _estado(banco)["sup"] if s["usina_supervisorio"] == "Brodowski Nova")
+    assert _estado(banco)["inv"][0]["supervisorio_id"] == nova
+    # a última chave: o inversor fica, sem chave
+    r = cli.post("/t/base/equipamentos/chave", data={"usina": 1, "acao": "desligar", "supervisorio_id": nova})
     assert "1 inversor(es) ficaram sem chave" in cli.get(r.headers["Location"]).get_data(as_text=True)
     assert _estado(banco)["inv"][0]["supervisorio_id"] is None
 
