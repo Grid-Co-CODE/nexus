@@ -39,6 +39,16 @@ IGN = frozenset({"16493"})      # a OS errada, sempre fora (§10, out/26)
 # parte de furos de coleta [...] o cliente Sal Energia. Pode tirar" (eram 5 usinas do BD_Performance). As usinas dele saem
 # da lista, do peso por cliente, dos filtros e do resumo do Início, que contam a partir daqui.
 CLIENTES_FORA = frozenset({"salenergia"})
+# usina que mudou de cliente e passou a ter aba no BD_Performance com o MESMO nome da aba antiga do BD_Thopen. Levi,
+# 21/12/2026: "não pode aparecer as usinas que agora são da CGC [...] tem que ser cobrado no nome do cliente CGC, que os
+# dados estão todos lá no BD Performance". As 9 abas da Solar 39 saíram da Thopen (aviso de 15/12/2026) e têm aba no
+# BD_Performance desde 01/12/2026; a do BD_Thopen fica só com o histórico. A troca da aba é pelo dado (`estados`: no mês
+# em que o BD_Performance tem a aba, a do BD_Thopen sai); o NOME do cliente vem daqui porque o registro mestre (Info
+# Geral, Base UFV e o cadastro do Nexus publicado em 16/12/2026) ainda diz Thopen e não tem a CGC Energia. Quando o
+# cadastro disser outro cliente que não a Thopen, vale o cadastro.
+CLIENTE_NOVO = {"cliente": "CGC Energia", "desde": (2026, 12),
+                "abas": frozenset({"pharmaii", "pharmaiii", "pharmaiv", "santoantoniodoplatina", "sarandi", "segredo",
+                                   "alvaresmachado", "cipoguacu", "santoanastacio"})}
 THR = 6.0                       # horas da janela solar 06-18 h para o dia contar como coberto (§6.2)
 ULTRAGAZ_X = 5.0
 ULTRAGAZ_MIN = 10
@@ -196,6 +206,15 @@ def _lookup(cad, nome):
     return cad["code2"].get(n)
 
 
+def cliente_novo(p, ym, cli):
+    """O cliente da aba no mês `ym`: o do cadastro, ou o de CLIENTE_NOVO na aba nova do BD_Performance enquanto o
+    cadastro ainda diz Thopen (ou nada)."""
+    c = CLIENTE_NOVO
+    if p["src"] == "BD_Performance" and ym >= c["desde"] and norm(p["sheet"]) in c["abas"] and norm(cli) in ("thopen", ""):
+        return c["cliente"]
+    return cli
+
+
 def d1_de(hoje):
     """Até onde a verificação vai: ONTEM (Brasília). Era a regra d-2 da analista (12/11/2026, dois dias antes de hoje);
     em 30/11/2026 a tela parava no dia 28 com o banco já até o 29 (Levi: "por que [...] está até o dia 28, se a gente
@@ -227,14 +246,18 @@ def estados(planilhas, cad, hoje, desde=DESDE):
             END = min(END, d1.day)
         elif (Y, MO) > (d1.year, d1.month):
             END = 0
+        # a usina que mudou de cliente e tem, no mês, aba de mesmo nome no BD_Performance vale por ela (CLIENTE_NOVO)
+        na_perf = {norm(p["sheet"]) for p in planilhas if p["src"] == "BD_Performance" and p["sr"].get((Y, MO))}
         plants = []
         for p in planilhas:
             rows = p["sr"].get((Y, MO))
             if not rows:
                 continue
+            if p["src"] == "BD_Thopen" and norm(p["sheet"]) in na_perf:
+                continue
             meta = _lookup(cad, p["sheet"])
             code = (meta or {}).get("codigo")
-            cli = (meta or {}).get("cliente") or ("Thopen" if p["src"] == "BD_Thopen" else "—")
+            cli = cliente_novo(p, (Y, MO), (meta or {}).get("cliente") or ("Thopen" if p["src"] == "BD_Thopen" else "—"))
             if norm(cli) in CLIENTES_FORA:
                 continue
             cart = (meta or {}).get("carteira") or "—"
@@ -371,6 +394,80 @@ def _casa_equip(q, n, e):
                                    (q.startswith("Inversor") and nat(e["nome"]) == n))
 
 
+# ── a usina do COS que vive na aba de outra, repartida em abas ou com outra numeração (21/12/2026) ─────────────────
+# Levi: "não está reconhecendo ocorrências em usinas [...] na BD Thopen o nome do inversor é 2.2, por exemplo, Nova
+# Londrina. [...] no Fracttal está diferenciado entre Nova Londrina 1 e Nova Londrina 2. Aí o Nova Londrina 2 está
+# escrito inversor 1.1. Porém, na verdade, é o 2.1 ali da BD Thopen". O COS e o Fracttal numeram cada usina do jeito
+# dele ("THPN-NVL200-INVR1.1"); o BD, do dele. Os casos de 21/12/2026: a Nova Londrina 2 mora na aba "Nova Londrina 1"
+# com o prefixo 2 (o COS dela caía inteiro em "sem aba"); a Primavera 2 achava a aba "Primavera" pelo prefixo e cobria os
+# inversores 1.x, da Primavera 1; a Tucano 2 tem aba própria com 2.x e o "Inversor 1.1" do COS não casava com nada; a
+# Ouro Branco é uma usina no COS (Inversor 1.1 a 5.4) e cinco abas no BD ("Ouro Branco 3" = o grupo 3, com os
+# inversores 1.x; 50 paradas sem aba); e o nome do COS que só o de-para do cadastro liga à aba ("São Bento do Una" =
+# "Bento da Una"). `sub` (do cadastro do Nexus e da estrutura das usinas: `furos_fonte.ler_subusinas`) = {nome ou
+# código do COS normalizado: {"grupos": [[aba, prefixo], ...] (um por grupo de inversores da usina, na ordem), "abas":
+# [as abas], "propria": as abas são só dela, "so_sem_aba": vale só quando o nome do COS não acha aba}}; também pelo
+# código sem o cliente, quando único (a usina que mudou de cliente ganha código novo no COS: "CGC-SAP100").
+def _sub_de(sub, r, achou):
+    if not sub:
+        return None
+    cod = _txt(_val(r, "Código da usina"))
+    s = sub.get(norm(cod)) or sub.get(norm(_txt(_val(r, "Usina")))) or (sub.get(norm(cod.split("-")[-1])) if "-" in cod else None)
+    return None if (s and s.get("so_sem_aba") and achou) else s
+
+
+def _sheets_do_sub(s, resolve):
+    return [resolve.sheets[norm(a)] for a in s["abas"] if norm(a) in resolve.sheets]
+
+
+def _pref_na_aba(eqs, p):
+    """O prefixo do grupo na aba: o do cadastro, se a aba o tem; senão o único que a aba tem (Ouro Branco 3 = 1.x)."""
+    ps = {nat(e["nome"])[0] for e in eqs if e["tipo"] == "inv" and nat(e["nome"])}
+    return p if (p in ps or len(ps) != 1) else next(iter(ps))
+
+
+def _traduz(q, s, resolve, EQS):
+    """O equipamento do COS ("UFV", "UG n", "Inversor n.m") -> [(aba ou None, o equipamento na numeração do BD)]. O grupo
+    é o de prefixo igual (o COS já na numeração do BD) ou o n-ésimo da usina. A usina toda numa aba que ela divide com
+    outra são só os inversores dela (UG do prefixo), nunca a aba inteira (nem a estação)."""
+    def aba(t):
+        return resolve.sheets.get(norm(t))
+    if q == "UFV":
+        if s["propria"]:
+            return [(aba(t), "UFV") for t in s["abas"] if aba(t)]
+        return [(aba(t), "UG %d" % _pref_na_aba(EQS.get(aba(t), []), p)) for t, p in s["grupos"] if aba(t)]
+    n = nat(q)
+    gs = s["grupos"]
+    g = next((g for g in gs if n and g[1] == n[0]), None) or (gs[n[0] - 1] if n and 1 <= n[0] <= len(gs) else None)
+    if not g or not aba(g[0]):
+        return [(None, q)]
+    t = aba(g[0])
+    p = _pref_na_aba(EQS.get(t, []), g[1])
+    return [(t, "%s %s" % (re.match(r"[^\d\s]+", q).group(0), ".".join(str(x) for x in [p] + n[1:])))]
+
+
+_RX_EQ_TXT = re.compile(r"(Inversor|Cabine|Skid|QGBT)\s*(\d+(?:\.\d+)?)", re.I)
+
+
+def _traduz_txt(txt, s, usina, resolve, EQS):
+    """O texto dos equipamentos para a tela, na numeração do BD (com a do COS entre parênteses quando muda), e as abas
+    em que a ocorrência cai."""
+    if not _RX_EQ_TXT.search(txt or ""):
+        pares = _traduz("UFV", s, resolve, EQS)
+        rot = "" if s["propria"] else "%s (%s)" % (usina, ", ".join(q for _, q in pares))
+        return ((txt + " " + rot).strip() if rot else txt), [t for t, _ in pares]
+    abas = []
+
+    def troca(m):
+        k = m.group(1).lower()
+        q = ("Inversor " if k == "inversor" else "UG ") + m.group(2)
+        t, novo = _traduz(q, s, resolve, EQS)[0]
+        if t:
+            abas.append(t)
+        return novo if (t and novo != q) else m.group(0)
+    novo = _RX_EQ_TXT.sub(troca, txt)
+    return (novo if novo == txt else "%s (no COS: %s)" % (novo, txt)), list(dict.fromkeys(abas))
+
+
 def _val(r, k):
     x = r.get(k)
     return None if x is None or (isinstance(x, str) and x.strip() == "") else x
@@ -403,7 +500,7 @@ def _fora_do_escopo(r, osn):
     return "E1 fora do escopo" if cl == "e1" or cl.startswith("e1energia") else ""
 
 
-def registros_cos(linhas, plants, cad, agora):
+def registros_cos(linhas, plants, cad, agora, sub=None):
     """As paradas do COS de novembro em diante. `linhas` = dicts com as colunas do CSV da tela Ocorrências ("OS",
     "Início", "Normalização", "Cliente", "Código da usina", "Usina", "Falha", "Equipamentos", "Geração parou"); `plants`
     = as usinas do mês mais novo (os nomes das abas e os inversores de cada uma). -> (registros, rejeitados, sem aba)."""
@@ -418,6 +515,11 @@ def registros_cos(linhas, plants, cad, agora):
         rej[w] = rej.get(w, 0) + 1
     for r, ini, fim, osn in d:
         shs = resolve(_txt(v(r, "Usina")))
+        s = _sub_de(sub, r, bool(shs))
+        if s and _sheets_do_sub(s, resolve):
+            shs = _sheets_do_sub(s, resolve)
+        else:
+            s = None
         if not shs:
             k = (_txt(v(r, "Cliente")), _txt(v(r, "Usina")))
             unm[k] = unm.get(k, 0) + 1
@@ -448,6 +550,7 @@ def registros_cos(linhas, plants, cad, agora):
         if not eqs:
             rj("equipamento não identificado")
             continue
+        pares = [x for q in eqs for x in (_traduz(q, s, resolve, EQS) if s else [(None, q)])]
         if ini is None:
             rj("sem início")
             continue
@@ -457,9 +560,9 @@ def registros_cos(linhas, plants, cad, agora):
         if fim < ini:
             rj("fim<início")
             continue
-        for q in eqs:
-            shq = shs
-            if len(shs) > 1 and q != "UFV":
+        for fixa, q in pares:
+            shq = [fixa] if fixa else shs
+            if not fixa and len(shs) > 1 and q != "UFV":
                 # usina agrupada + equipamento específico: só onde o equipamento existe, e se existir numa só (§6.7.7)
                 n = nat(q)
                 c = [sh for sh in shs if any(_casa_equip(q, n, e) for e in EQS.get(sh, []))]
@@ -616,7 +719,7 @@ def cruzar(meses, recs_cos, congelado, cad):
 
 
 # ── 4b. o que o COS registrou no mês, para a tela (não entra na conta) ────────────────────────────────────────────────
-def ocorrencias_cos(linhas, meses, cad, agora):
+def ocorrencias_cos(linhas, meses, cad, agora, sub=None):
     """Todas as ocorrências do COS de cada usina no mês, normalizadas e em aberto, com a hora de início e de fim: o
     contexto do furo na tela (Levi, 19/11/2026: "linka com as ocorrências de normalizações ou que está em aberto [...]
     se naquele dia teve desligamento, foi de que horas até que horas, e aí ficar mais óbvio").
@@ -642,10 +745,18 @@ def ocorrencias_cos(linhas, meses, cad, agora):
         if ini is None or _fora_do_escopo(r, osn):
             continue
         shs = resolve(_txt(v(r, "Usina")))
+        s = _sub_de(sub, r, bool(shs))
+        if s and _sheets_do_sub(s, resolve):
+            shs = _sheets_do_sub(s, resolve)
+        else:
+            s = None
         if not shs:
             continue
         eqtxt = v(r, "Equipamentos") if isinstance(v(r, "Equipamentos"), str) else ""
-        if len(shs) > 1:
+        if s:
+            eqtxt, abas_oc = _traduz_txt(eqtxt, s, _txt(v(r, "Usina")), resolve, EQS)
+            shs = abas_oc or shs
+        elif len(shs) > 1:
             # usina agrupada (Coração 1 e 2): a ocorrência de um inversor vai só para a aba onde ele existe (§6.7.7)
             invs = re.findall(r"Inversor\s*\d+(?:\.\d+)?", eqtxt)
             c = [sh for sh in shs if any(_casa_equip(q, nat(q), e) for q in invs for e in EQS.get(sh, []))]
@@ -690,14 +801,15 @@ def gerar(livros, info_geral, base_ufv, cos_linhas, congelado, hoje, agora, desd
     return gerar_de(planilhas, cadastro(info_geral, base_ufv), cos_linhas, congelado, hoje, agora, desde, len(log))
 
 
-def gerar_de(planilhas, cad, cos_linhas, congelado, hoje, agora, desde=DESDE, ignoradas=0):
-    """O mesmo `gerar`, das planilhas já lidas (o serviço guarda a leitura do banco até a próxima subida)."""
+def gerar_de(planilhas, cad, cos_linhas, congelado, hoje, agora, desde=DESDE, ignoradas=0, sub=None):
+    """O mesmo `gerar`, das planilhas já lidas (o serviço guarda a leitura do banco até a próxima subida). `sub`: ver
+    `_sub_de` (a usina do COS dentro da aba de outra)."""
     meses = estados(planilhas, cad, hoje, desde)
     ult = meses[max(meses)]["plants"] if meses else []
-    recs, rej, unm = registros_cos(cos_linhas or [], ult, cad, agora)
+    recs, rej, unm = registros_cos(cos_linhas or [], ult, cad, agora, sub)
     st = cruzar(meses, recs, congelado, cad)
     usados = len(recs)
-    oc = ocorrencias_cos(cos_linhas or [], meses, cad, agora)
+    oc = ocorrencias_cos(cos_linhas or [], meses, cad, agora, sub)
     return {"months": meses, "rev": REV, "gen": agora.strftime("%d/%m/%Y %H:%M"),
             "stats": dict(st, cos_registros=usados, cos_ocorrencias=oc, cos_rejeitados=rej,
                           cos_sem_aba=sorted([[c, u, n] for (c, u), n in unm.items()], key=lambda x: -x[2]),

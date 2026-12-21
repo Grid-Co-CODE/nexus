@@ -36,6 +36,7 @@ import datetime as dt
 import json
 import logging
 import os
+import re
 import threading
 import time
 import types
@@ -167,6 +168,103 @@ def ler_cadastro(banco):
         fr = fracttal.get(uid, "")
         out[k] = {"uid": uid, "codigo": str(u.get("codigo") or "").strip(), "fracttal": fr,
                   "usina_fr": usina_do_grupo(fr), "nome": str(u.get("nome") or "").strip()}
+    return out
+
+
+# ── a usina do COS na aba de outra, repartida em abas ou com outra numeração (21/12/2026; ver `furos_r01._sub_de`) ─
+# Do cadastro publicado (`cadastro_nexus`: usinas e de_para) e da estrutura das usinas (`nexus_estrutura_usina`:
+# dim_inversor, os grupos de inversores de cada usina, e dim_supervisorio). Três jeitos, nesta ordem:
+#   1. a aba da usina pelo de-para ("BD_* · aba"); sem aba própria (a Nova Londrina 2), a da outra usina do mesmo grupo
+#      dos Dados Gerais do BD_Thopen ("Nova Londrina" = Nova Londrina 1 + 2). Cada grupo de inversores = um prefixo
+#      dessa aba. Se a aba é só dela e começa no 1, vale só quando o nome do COS não acha aba ("so_sem_aba");
+#   2. sem aba nenhuma no de-para (a Ouro Branco): cada grupo de inversores no supervisório dele, e o supervisório sem o
+#      "(579)" do fim é o nome da aba ("Ouro Branco 3 (774)" = a aba "Ouro Branco 3"), uma aba por grupo.
+# Aba ambígua (a usina ligada a duas abas, o grupo em dois supervisórios) não entra: o COS dela segue como antes.
+LIVRO_ESTRUTURA = "nexus_estrutura_usina"
+SISTEMA_GRUPO = "BD_Thopen · Dados Gerais Usinas"
+LIVROS_BD = ("bd_thopen", "bd_performance")
+
+
+def _sup_nome(n):
+    return re.sub(r"^\(\d+\)\s*|\s*\(\d+\)$", "", str(n or "")).strip()
+
+
+def ler_subusinas(banco):
+    """{nome ou código da usina normalizado: {"grupos", "abas", "propria", "so_sem_aba"}} (o `sub` do `furos_r01`);
+    {} sem os livros."""
+    todas = banco.abas() or {}
+    cad, est = todas.get(LIVRO_CADASTRO) or {}, todas.get(LIVRO_ESTRUTURA) or {}
+    abas_bd = {R.norm(n): n for lk in LIVROS_BD for n in (todas.get(lk) or {})}
+
+    def dicts(sh, nome):
+        x = sh.get(nome)
+        return [dict(zip(r.get("headers") or [], r.get("values") or [])) for r in banco.linhas(x["id"])] if x else []
+
+    def vivo(r):
+        return str(r.get("excluido") or "").strip().lower() not in ("sim", "1", "true")
+    usinas, de_para = dicts(cad, "usinas"), dicts(cad, "de_para")
+    invs, sups = dicts(est, "dim_inversor"), dicts(est, "dim_supervisorio")
+    sup_nome = {_int(x.get("supervisorio_id")): _sup_nome(x.get("usina_supervisorio")) for x in sups if vivo(x)}
+    pref = {}                                            # usina -> {prefixo: {supervisórios}}
+    for r in invs:
+        m = re.match(r"\s*Inversor\s*(\d+)\.", str(r.get("nome") or ""))
+        if m and vivo(r):
+            pref.setdefault(_int(r.get("usina_id")), {}).setdefault(int(m.group(1)), set()).add(_int(r.get("supervisorio_id")))
+    aba, donos, grupo, membros = {}, {}, {}, {}
+    for d in de_para:
+        uid, sis, chave = _int(d.get("usina_id")), str(d.get("sistema") or ""), str(d.get("chave_externa") or "").strip()
+        if not uid or not chave:
+            continue
+        if sis in SISTEMA_ABA.values():
+            aba.setdefault(uid, set()).add(chave)
+            donos.setdefault(chave, set()).add(uid)
+        elif sis == SISTEMA_GRUPO:
+            grupo.setdefault(uid, set()).add(chave)
+            membros.setdefault(chave, set()).add(uid)
+    por_id = {_int(u.get("usina_id")): u for u in usinas if _int(u.get("usina_id"))}
+    grupos = {}
+    for uid in por_id:
+        ps = pref.get(uid) or {1: set()}                 # usina sem a estrutura dos inversores: o nome, pelo de-para
+        minhas = aba.get(uid) or set()
+        if len(minhas) == 1:
+            tab = next(iter(minhas))
+        elif not minhas:
+            tab = {t for g in grupo.get(uid, ()) for v in membros.get(g, ()) if v != uid for t in aba.get(v, ())}
+            tab = next(iter(tab)) if len(tab) == 1 else None
+        else:
+            continue
+        if tab:
+            grupos[uid] = [[tab, k] for k in sorted(ps)]
+        elif not minhas and len(ps) > 1:
+            gs = []
+            for k in sorted(ps):
+                ts = {abas_bd.get(R.norm(sup_nome.get(sid))) for sid in ps[k]} - {None}
+                if len(ts) != 1:
+                    break
+                gs.append([ts.pop(), k])
+            else:
+                if len({t for t, _ in gs}) == len(gs):
+                    grupos[uid] = gs
+    usam = {}
+    for uid, gs in grupos.items():
+        for t, _ in gs:
+            usam.setdefault(t, set()).add(uid)
+    out, sufixos = {}, {}
+    for u in por_id.values():
+        suf = R.norm(str(u.get("codigo") or "").split("-")[-1])
+        sufixos[suf] = sufixos.get(suf, 0) + 1
+    for uid, gs in grupos.items():
+        abas = list(dict.fromkeys(t for t, _ in gs))
+        propria = all(usam[t] == {uid} and donos.get(t, {uid}) <= {uid} for t in abas)
+        s = {"grupos": gs, "abas": abas, "propria": propria,
+             "so_sem_aba": propria and len(abas) == 1 and gs[0][1] == 1}
+        cod = str(por_id[uid].get("codigo") or "")
+        # o código sem o cliente vale quando é único: a usina que mudou de cliente ganhou código novo no COS
+        # ("CGC-SAP100", a antiga "THPN-SAP100", 21/12/2026)
+        suf = cod.split("-")[-1] if "-" in cod and sufixos.get(R.norm(cod.split("-")[-1])) == 1 else None
+        for k in (cod, por_id[uid].get("nome"), suf):
+            if k and str(k).strip():
+                out.setdefault(R.norm(k), s)
     return out
 
 
@@ -336,7 +434,14 @@ class Servico:
                 aviso += ("; a conta se refaz em 1 minuto" if cos is None else
                           ": a parada que ainda não veio aparece como furo sem justificativa, e a conta se refaz em 1 minuto")
             cong = Congeladas(self.pasta)
-            res = R.gerar_de(self._bd["planilhas"], self._bd["cad"], cos, cong.meses(), agora.date(), agora)
+            sub_aviso = ""
+            try:
+                sub = ler_subusinas(banco)
+            except Exception as e:                           # noqa: BLE001 — sem ele, o COS dessas usinas fica como antes
+                logging.getLogger(__name__).warning("furos: a estrutura das usinas não veio", exc_info=True)
+                sub, sub_aviso = {}, (f"A estrutura das usinas não respondeu ({type(e).__name__}): o COS da usina que vive "
+                                      "na aba de outra (Nova Londrina 2, Primavera 2) não explica furo nesta conta.")
+            res = R.gerar_de(self._bd["planilhas"], self._bd["cad"], cos, cong.meses(), agora.date(), agora, sub=sub)
             cad_aviso = ""
             try:
                 anotar_cadastro(res, ler_cadastro(banco))
@@ -355,7 +460,7 @@ class Servico:
             atrasado = [s for s, d in self._bd["subidas"].items() if subida_atrasada(d, d1)]
             res["fontes"] = dict(bd=subidas, bd_atrasado=atrasado, velhas=self._bd["velhas"],
                                  cos=dict(ligado=cos is not None, linhas=len(cos or []), aviso=aviso),
-                                 congelado=info_cong, cadastro=dict(aviso=cad_aviso))
+                                 congelado=info_cong, cadastro=dict(aviso=" ".join(x for x in (cad_aviso, sub_aviso) if x)))
             res["_dia"], res["_feito"] = agora.date().isoformat(), time.time()
             if falta:                                        # esta não segura o lugar de ninguém, e se refaz logo
                 res["_cos_incompleta"] = res["_cos_falta"] = True

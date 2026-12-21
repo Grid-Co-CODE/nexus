@@ -379,6 +379,30 @@ explica o furo do MESMO canal na MESMA usina:
   validação de dados da performance, o cliente Sal Energia. Pode tirar". `furos_r01.CLIENTES_FORA` (o nome do cadastro
   normalizado): as usinas do cliente não entram em `estados()`, então somem da lista, do peso por cliente, dos filtros e
   do resumo do Início. O dado e as validações já gravadas ficam como estão; para voltar, é tirar o nome da lista.
+- **As usinas que foram para a CGC Energia (21/12/2026).** Levi: "não pode aparecer as usinas que agora são da CGC [...]
+  tem que ser cobrado no nome do cliente CGC, que os dados estão todos lá no BD Performance". As 9 da Solar 39 têm aba no
+  BD_Performance desde 01/12/2026 com o mesmo nome da aba antiga do BD_Thopen (que fica só com o histórico). Em
+  `estados()`, no mês em que o BD_Performance tem a aba, a do BD_Thopen de mesmo nome sai; até novembro a do BD_Thopen
+  segue, como Thopen. O nome do cliente vem de `furos_r01.CLIENTE_NOVO` porque o registro mestre (Info Geral, Base UFV e
+  o cadastro do Nexus publicado em 16/12/2026) ainda diz Thopen e não tem a CGC Energia; quando o cadastro disser outro
+  cliente que não a Thopen, vale o cadastro. Prova: `test_a_usina_que_foi_para_a_cgc_sai_da_thopen_e_vale_pela_aba_do_
+  bd_performance` e a bancada de 21/12 (dez/2026: as 9 só pelo BD_Performance, cliente CGC Energia; nov/2026 igual).
+- **O COS na numeração do BD (21/12/2026).** Levi: "o Nova Londrina 2 está escrito inversor 1.1. Porém, na verdade, é o
+  2.1 ali da BD Thopen [...] corrija esse ponto para a gente pegar mais ocorrências que não estão sendo pegas". O COS e o
+  Fracttal numeram cada usina do jeito deles; o BD, do dele. `furos_fonte.ler_subusinas` monta, do cadastro publicado
+  (`cadastro_nexus`: usinas e de_para) e da estrutura (`nexus_estrutura_usina`: dim_inversor e dim_supervisorio), o
+  `sub` que `furos_r01` usa antes do resolvedor por nome: (1) a aba da usina pelo de-para "BD_* · aba", ou, sem aba
+  própria, a da outra usina do grupo "BD_Thopen · Dados Gerais Usinas" (a Nova Londrina 2 na aba "Nova Londrina 1"), e
+  cada grupo de inversores = um prefixo da aba (o 1.1 do COS da Nova Londrina 2 é o 2.1; a Tucano 2 e a Primavera 2,
+  igual); (2) sem aba no de-para, o supervisório de cada grupo dá a aba ("Ouro Branco 3 (774)" = a aba "Ouro Branco 3",
+  onde os inversores são 1.x). A usina toda numa aba dividida = só a UG dela (nunca a estação). A usina de aba própria
+  que começa no 1 só entra quando o nome do COS não acha aba ("São Bento do Una" = "Bento da Una"); vale também o código
+  sem o cliente, se único ("CGC-SAP100" = THPN-SAP100). Na tela, o equipamento sai na numeração do BD com a do COS entre
+  parênteses. Sem os livros, o aviso do cadastro diz e a conta segue como antes. Prova: os testes `test_a_usina_do_cos_
+  dentro_da_aba_de_outra_*`, `test_tucano_2_*`, `test_a_usina_repartida_em_abas_*`, `test_o_de_para_das_usinas_*` e a
+  bancada de 21/12 (BD e COS de produção, ago-dez): COS sem aba de 119 para 10 (os 10 da Sal Energia, fora dos furos),
+  +153 paradas usadas, +106 células explicadas, 0 perdida; 2 da Ouro Branco ficam "ambíguas" (citam um equipamento que
+  não é grupo de inversor).
 - Prova: `tests/test_coletas_furos_etm.py` (antes, dentro e depois da janela, o ciclo aberto até hoje, nada apontado, a
   Temperatura não toca o furo do GHI, a usina de nome parecido, o anômalo explicado, o reaberto com a mesma OS religada
   e o descartado, a rota com e sem prefixo, os avisos de falha, a cópia do Fracttal ainda não lida, o cadastro que

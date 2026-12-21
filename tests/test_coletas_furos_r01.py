@@ -191,6 +191,162 @@ def test_usina_agrupada_so_aplica_o_equipamento_que_existe_numa_so():
     assert res["stats"]["cos_rejeitados"]["usina agrupada: equipamento ambíguo"] == 1
 
 
+def _nova_londrina():
+    cab = ["Usina", "Data", "IPOA", "Inversor 1.1", "Inversor 1.2", "Inversor 2.1", "Inversor 2.2"]
+    ls = [["Nova Londrina", dt.datetime(2026, 11, d), None, None, None, None, None] for d in range(1, 9)]
+    ls.append(["Nova Londrina", dt.datetime(2026, 11, 9), 1, 1, 1, 1, 1])
+    planilhas, _ = R.ler_abas("BD_Thopen", [("Nova Londrina 1", cab, ls)])
+    cad = R.cadastro([info("Nova Londrina 1", "NVL100", "Thopen")], [])
+    linhas = [
+        cos(os="1", ini="02/11/2026 06:00", fim="02/11/2026 18:00", usina="Nova Londrina 2", cod="THPN-NVL200",
+            falha="Desligamento de inversor", eq="Inversor 1.1"),
+        cos(os="2", ini="03/11/2026 06:00", fim="03/11/2026 18:00", usina="Nova Londrina 2", cod="THPN-NVL200",
+            falha="Desligamento de usina"),
+        cos(os="3", ini="04/11/2026 06:00", fim="04/11/2026 18:00", usina="Nova Londrina 1", cod="THPN-NVL100",
+            falha="Desligamento de usina"),
+    ]
+    return planilhas, cad, linhas
+
+
+def test_a_usina_do_cos_dentro_da_aba_de_outra_usa_a_numeracao_do_bd():
+    # Levi, 21/12/2026: "o Nova Londrina 2 está escrito inversor 1.1. Porém, na verdade, é o 2.1 ali da BD Thopen"
+    nl1 = {"grupos": [["Nova Londrina 1", 1]], "abas": ["Nova Londrina 1"], "propria": False, "so_sem_aba": False}
+    nl2 = {"grupos": [["Nova Londrina 1", 2]], "abas": ["Nova Londrina 1"], "propria": False, "so_sem_aba": False}
+    sub = {R.norm("THPN-NVL100"): nl1, R.norm("Nova Londrina 1"): nl1, R.norm("THPN-NVL200"): nl2,
+           R.norm("Nova Londrina 2"): nl2}
+    planilhas, cad, linhas = _nova_londrina()
+    res = R.gerar_de(planilhas, cad, linhas, None, HOJE, AGORA, sub=sub)
+    p, e = st(res, usina="Nova Londrina 1")
+    assert set(e["Inversor 2.1"]["cv"]) == {"1", "2"} and set(e["Inversor 2.2"]["cv"]) == {"2"}
+    assert set(e["Inversor 1.1"]["cv"]) == {"3"} and set(e["Inversor 1.2"]["cv"]) == {"3"}   # a NL1 toda é só a UG 1
+    assert "cv" not in e["IPOA"]                       # a usina de dentro da aba nunca cobre a estação da aba
+    assert [o[2] for o in p["os"]] == ["Inversor 2.1", "UG 2", "UG 1"] and res["stats"]["cos_sem_aba"] == []
+    assert [o[3] for o in p["oc"]] == ["Inversor 2.1 (no COS: Inversor 1.1)", "Nova Londrina 2 (UG 2)",
+                                       "Nova Londrina 1 (UG 1)"]
+    # sem o de-para (como era): a NL2 caía inteira em "sem aba" e a NL1 toda cobria os inversores da NL2
+    res = R.gerar_de(*_nova_londrina(), None, HOJE, AGORA)
+    p, e = st(res, usina="Nova Londrina 1")
+    assert res["stats"]["cos_sem_aba"] == [["Cliente X", "Nova Londrina 2", 2]] and set(e["Inversor 2.1"]["cv"]) == {"3"}
+
+
+def test_tucano_2_tem_aba_propria_com_2x_e_o_cos_chama_de_1x():
+    cab = ["Usina", "Data", "IPOA", "Inversor 2.1", "Inversor 2.2"]
+    ls = [["Tucano 2", dt.datetime(2026, 11, d), None, None, None] for d in range(1, 9)] + \
+        [["Tucano 2", dt.datetime(2026, 11, 9), 1, 1, 1]]
+    planilhas, _ = R.ler_abas("BD_Performance", [("Tucano 2", cab, ls)])
+    t2 = {"grupos": [["Tucano 2", 2]], "abas": ["Tucano 2"], "propria": True, "so_sem_aba": False}
+    res = R.gerar_de(planilhas, R.cadastro([info("Tucano 2", "TCN200", "SEMP")], []), [
+        cos(os="1", ini="02/11/2026 06:00", fim="02/11/2026 18:00", usina="Tucano 2", cod="SEMP-TCN200",
+            falha="Desligamento de inversor", eq="Inversor 1.2"),
+        cos(os="2", ini="03/11/2026 06:00", fim="03/11/2026 18:00", usina="Tucano 2", cod="SEMP-TCN200",
+            falha="Desligamento de usina"),
+    ], None, HOJE, AGORA, sub={R.norm("SEMP-TCN200"): t2, R.norm("Tucano 2"): t2})
+    p, e = st(res, usina="Tucano 2")
+    assert set(e["Inversor 2.2"]["cv"]) == {"1", "2"} and set(e["Inversor 2.1"]["cv"]) == {"2"}
+    assert set(e["IPOA"]["cv"]) == {"2"}               # a aba é só dela: a usina toda cobre a estação, como sempre
+
+
+def test_a_usina_que_foi_para_a_cgc_sai_da_thopen_e_vale_pela_aba_do_bd_performance():
+    # Levi, 21/12/2026: "as usinas que foram para a CGC Energia tem que ser cobrado no nome do cliente CGC, que os dados
+    # estão todos lá no BD Performance"
+    cab = ["Usina", "Data", "IPOA", "Inversor 1.1"]
+    nov = [["Segredo", dt.datetime(2026, 11, d), 5, 10] for d in range(1, 31)]
+    dez_t = [["Segredo", dt.datetime(2026, 12, d), 5, None] for d in range(1, 10)]
+    dez_p = [["Segredo", dt.datetime(2026, 12, d), 5, 10] for d in range(1, 10)]
+    pt, _ = R.ler_abas("BD_Thopen", [("Segredo", cab, nov + dez_t)])
+    pp, _ = R.ler_abas("BD_Performance", [("Segredo", cab, dez_p)])
+    res = R.gerar_de(pt + pp, R.cadastro([info("Segredo", "SGD100", "Thopen")], []), None, None, dt.date(2026, 12, 10),
+                     dt.datetime(2026, 12, 10, 8))
+    assert [(p["src"], p["cliente"]) for p in res["months"]["2026-11"]["plants"]] == [("BD_Thopen", "Thopen")]
+    assert [(p["src"], p["cliente"]) for p in res["months"]["2026-12"]["plants"]] == [("BD_Performance", "CGC Energia")]
+    assert R.CLIENTE_NOVO["desde"] == (2026, 12) and len(R.CLIENTE_NOVO["abas"]) == 9
+    # quando o cadastro disser o cliente novo, vale o cadastro
+    res = R.gerar_de(pt + pp, R.cadastro([info("Segredo", "SGD100", "CGC Energia SPE")], []), None, None,
+                     dt.date(2026, 12, 10), dt.datetime(2026, 12, 10, 8))
+    assert [p["cliente"] for p in res["months"]["2026-12"]["plants"]] == ["CGC Energia SPE"]
+
+
+def test_a_usina_repartida_em_abas_no_bd_e_o_nome_que_so_o_de_para_liga():
+    # Ouro Branco: uma usina no COS (Inversor 1.1 a 5.4), uma aba por grupo no BD, cada uma com 1.x; "São Bento do Una"
+    # do COS é a aba "Bento da Una" (só o de-para do cadastro sabe)
+    cab = ["Usina", "Data", "IPOA", "Inversor 1.1", "Inversor 1.2"]
+    def ls(u):
+        return [[u, dt.datetime(2026, 11, d), None, None, None] for d in range(1, 9)] + [[u, dt.datetime(2026, 11, 9), 1, 1, 1]]
+    abas = [("Ouro Branco %d" % k, cab, ls("Ouro Branco %d" % k)) for k in (1, 2, 3)] + [("Bento da Una", cab, ls("Bento da Una"))]
+    planilhas, _ = R.ler_abas("BD_Thopen", abas)
+    ob = {"grupos": [["Ouro Branco %d" % k, k] for k in (1, 2, 3)], "abas": ["Ouro Branco %d" % k for k in (1, 2, 3)],
+          "propria": True, "so_sem_aba": False}
+    sbu = {"grupos": [["Bento da Una", 1]], "abas": ["Bento da Una"], "propria": True, "so_sem_aba": True}
+    sub = {R.norm("THPN-ORB100"): ob, R.norm("Ouro Branco"): ob, R.norm("THPN-SBU100"): sbu, R.norm("SBU100"): sbu}
+    linhas = [
+        cos(os="1", ini="02/11/2026 06:00", fim="02/11/2026 18:00", usina="Ouro Branco", cod="THPN-ORB100",
+            falha="Desligamento de inversor", eq="Inversor 3.2"),
+        cos(os="2", ini="03/11/2026 06:00", fim="03/11/2026 18:00", usina="Ouro Branco", cod="THPN-ORB100",
+            falha="Desligamento de cabine", eq="Cabine 2"),
+        cos(os="3", ini="04/11/2026 06:00", fim="04/11/2026 18:00", usina="Ouro Branco", cod="THPN-ORB100",
+            falha="Desligamento de usina"),
+        cos(os="4", ini="05/11/2026 06:00", fim="05/11/2026 18:00", usina="São Bento do Una", cod="CGC-SBU100",
+            falha="Desligamento de inversor", eq="Inversor 1.2"),
+    ]
+    res = R.gerar_de(planilhas, R.cadastro([], []), linhas, None, HOJE, AGORA, sub=sub)
+    _, e3 = st(res, usina="Ouro Branco 3")
+    _, e2 = st(res, usina="Ouro Branco 2")
+    p1, e1 = st(res, usina="Ouro Branco 1")
+    assert set(e3["Inversor 1.2"]["cv"]) == {"1", "3"} and set(e3["Inversor 1.1"]["cv"]) == {"3"}
+    assert set(e2["Inversor 1.1"]["cv"]) == set(e2["Inversor 1.2"]["cv"]) == {"2", "3"}
+    assert set(e1["Inversor 1.1"]["cv"]) == {"3"} and set(e1["IPOA"]["cv"]) == {"3"}   # a usina toda: as três abas
+    pb, eb = st(res, usina="Bento da Una")
+    assert set(eb["Inversor 1.2"]["cv"]) == {"4"} and res["stats"]["cos_sem_aba"] == []
+    p3, _ = st(res, usina="Ouro Branco 3")
+    assert [o[3] for o in p3["oc"]] == ["Inversor 1.2 (no COS: Inversor 3.2)", ""]
+    assert [o[3] for o in st(res, usina="Ouro Branco 2")[0]["oc"]] == ["UG 1 (no COS: Cabine 2)", ""]
+    # sem o de-para (como era): o inversor e a cabine da Ouro Branco não casam com aba nenhuma (com as 5 abas de verdade,
+    # o prefixo nem acha a usina: 50 paradas sem aba em dezembro) e a São Bento do Una fica sem aba
+    res = R.gerar_de(planilhas, R.cadastro([], []), linhas, None, HOJE, AGORA)
+    assert res["stats"]["cos_rejeitados"]["usina agrupada: equipamento ambíguo"] == 2
+    assert [x[1] for x in res["stats"]["cos_sem_aba"]] == ["São Bento do Una"]
+
+
+class _BancoSub:
+    def __init__(self, tabelas, bd=()):
+        self.t, self.bd = tabelas, bd
+
+    def abas(self):
+        return {"cadastro_nexus": {"usinas": {"id": 1}, "de_para": {"id": 2}},
+                "nexus_estrutura_usina": {"dim_inversor": {"id": 3}, "dim_supervisorio": {"id": 4}},
+                "bd_thopen": {n: {"id": 100 + i} for i, n in enumerate(self.bd)}}
+
+    def linhas(self, sid):
+        cab, rows = self.t[sid]
+        return [{"headers": cab, "values": v} for v in rows]
+
+
+def test_o_de_para_das_usinas_sai_do_cadastro_e_da_estrutura():
+    from nexus.performance.coletas import furos_fonte as F
+    b = _BancoSub({
+        1: (["usina_id", "nome", "codigo"], [[101, "Nova Londrina 1", "THPN-NVL100"], [103, "Nova Londrina 2", "THPN-NVL200"],
+                                            [9, "Tucano 2", "SEMP-TCN200"], [5, "Outra", "X-OUT100"],
+                                            [105, "Ouro Branco", "THPN-ORB100"], [7, "Sem estrutura", "X-SEM100"]]),
+        2: (["usina_id", "sistema", "chave_externa"], [
+            [101, "BD_Thopen · aba", "Nova Londrina 1"], [101, "BD_Thopen · Dados Gerais Usinas", "Nova Londrina"],
+            [103, "BD_Thopen · Dados Gerais Usinas", "Nova Londrina"], [9, "BD_Performance · aba", "Tucano 2"],
+            [5, "BD_Thopen · aba", "Outra"], [7, "BD_Thopen · aba", "Sem Estrutura"]]),
+        3: (["usina_id", "supervisorio_id", "nome", "excluido"], [
+            [101, 1, "Inversor 1.1", None], [103, 2, "Inversor 2.1", None], [103, 2, "Inversor 3.1", "sim"],
+            [9, 3, "Inversor 2.1", None], [5, 4, "Inversor 1.1", None],
+            [105, 11, "Inversor 1.1", None], [105, 12, "Inversor 2.1", None], [105, 12, "Inversor 2.2", None]]),
+        4: (["supervisorio_id", "usina_supervisorio", "excluido"], [[11, "Ouro Branco 1 (579)", None], [12, "Ouro Branco 2 (640)", None]]),
+    }, bd=["Ouro Branco 1", "Ouro Branco 2"])
+    sub = F.ler_subusinas(b)
+    assert sub[R.norm("THPN-NVL200")] is sub[R.norm("Nova Londrina 2")]
+    assert sub[R.norm("NVL200")] == {"grupos": [["Nova Londrina 1", 2]], "abas": ["Nova Londrina 1"], "propria": False,
+                                     "so_sem_aba": False}
+    assert sub[R.norm("Nova Londrina 1")]["grupos"] == [["Nova Londrina 1", 1]] and not sub[R.norm("Nova Londrina 1")]["propria"]
+    assert sub[R.norm("Tucano 2")] == {"grupos": [["Tucano 2", 2]], "abas": ["Tucano 2"], "propria": True, "so_sem_aba": False}
+    assert sub[R.norm("Ouro Branco")]["grupos"] == [["Ouro Branco 1", 1], ["Ouro Branco 2", 2]]
+    assert sub[R.norm("Outra")]["so_sem_aba"] and sub[R.norm("X-SEM100")]["abas"] == ["Sem Estrutura"]
+
+
 def test_o_cos_inteiro_do_mes_vai_para_a_tela_com_as_horas_sem_mexer_na_conta(monkeypatch):
     """Levi, 19/11/2026: "linka com as ocorrências [...] do COS para responder [...] se naquele dia teve desligamento, foi
     de que horas até que horas". Toda ocorrência do mês vai para `oc` (a de menos de 6 h, a de geração que seguiu, a em
