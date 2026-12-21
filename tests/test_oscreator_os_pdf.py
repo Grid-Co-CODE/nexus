@@ -92,7 +92,8 @@ def test_o_modelo_tem_o_que_o_fracttal_junta():
     dados = dict(m["dados"])
     assert dados["Ativo"] == "Inversor 1.1" and dados["Cliente"] == "Cliente Teste" and dados["Usina"] == "Usina Teste 1"
     assert dados["Responsável"] == "Técnico Teste" and dados["Data do evento"] == "01/10/2026 09:00"   # Brasília
-    assert dados["Data fim"] == "01/10/2026 12:30" and dados["Duração total"] == "3h 30m"
+    assert dados["Data fim"] == "01/10/2026 12:30" and dados["Duração da ocorrência"] == "3h 30m"
+    assert dados["Duração da atividade"] == "Em execução"            # a 2ª tarefa não começou (21/12/2026)
     assert dados["OS pai"] == "9101" and dados["Etiquetas"] == "CHAMADOS"
     assert "Solicitação" not in dados and "Motivo do cancelamento" not in dados        # vazio não ocupa linha
     # as tarefas na ordem do card, cada uma com as subtarefas dela

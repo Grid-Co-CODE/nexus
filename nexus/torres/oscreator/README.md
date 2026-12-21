@@ -3009,11 +3009,16 @@ direito de duração total" e "a barra tente colocar em outro canto, pode ser de
   a porcentagem e o "X de Y subtarefas": as subtarefas concluídas, a mesma conta da barra das subtarefas. O recheio é o
   da barra (`det-prog-f`, verde completa e laranja em andamento, nos dois temas); vazia sem nada feito e tracejada, com
   "—", na OS sem subtarefas.
-- **O card da duração** em dois quadrados e um retângulo: a duração e, ao lado direito, a data de criação (`criada`: o
-  `creation_date` do cabeçalho da OS, ou da 1ª tarefa, em Brasília: o dia grande e "às HH:MM" embaixo), cada uma no meio
-  do seu quadrado, e a etiqueta embaixo das duas. A 1ª pintura do card (`_os_previa.html`) mostra a usina e a data de
-  criação pela linha da lista central (`usina` e `data`).
-- Prova: `tests/test_oscreator_card_usina_criacao_05_11.py`; conferido na bancada (desktop e 375 px).
+- **O card das durações** (`det-tempos`, desde 21/12/2026; Levi: "eu queria 2 tipos de duração", "Duração da ocorrência e
+  duração da atividade", a data de criação "do mesmo tamanho ali do card da esquerda"): em linhas, como o card da esquerda.
+  A **ocorrência** vai da data do evento à data fim (a "Duração total" de antes, em número grande); a **atividade**, do
+  primeiro início ao último fim do registro de execução das tarefas (`os_acoes_web.duracao_atividade`: o cronômetro do
+  App, o Fazer OS do card; sem o início ou o fim de alguma tarefa, a palavra "Não iniciada" ou "Em execução" no lugar do
+  número). Depois a data de criação (`criada`: o `creation_date` do cabeçalho da OS, ou da 1ª tarefa, em Brasília) e a
+  etiqueta. O PDF da OS leva as duas durações com os mesmos nomes. A 1ª pintura do card (`_os_previa.html`) mostra a
+  usina e a data de criação pela linha da lista central (`usina` e `data`).
+- Prova: `tests/test_oscreator_card_usina_criacao_05_11.py` e `tests/test_oscreator_card_duracoes_21_12.py`; conferido
+  numa cópia estática do card (desktop e 375 px).
 
 ## A solicitação aprovada avisa quem pediu (04/11/2026)
 

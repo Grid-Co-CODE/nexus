@@ -380,6 +380,36 @@ def situacao_tarefa(t: dict) -> tuple:
     return "Não iniciada", "nao"
 
 
+def duracao_atividade(tarefas) -> dict:
+    """{'texto', 'situacao'}: a duração da ATIVIDADE (Levi, 21/12/2026: "duração da ocorrência e duração da atividade"), do
+    primeiro início ao último fim do registro de execução das tarefas (o cronômetro do App, o Fazer OS do card), as datas
+    que o card já lê. A da ocorrência é a outra, do evento ao fim. Com tarefa sem início ou sem fim a atividade não acabou:
+    sem número, com a situação, a mesma palavra da tarefa ("Não iniciada") ou "Em execução"."""
+    from datetime import datetime
+
+    def _data(v):
+        s = str(v or "").strip().replace(" ", "T")[:19]
+        try:
+            return datetime.strptime(s, "%Y-%m-%dT%H:%M:%S")
+        except ValueError:
+            return None
+    ts = [t for t in (tarefas or []) if isinstance(t, dict)]
+    if not ts:
+        return {"texto": "", "situacao": "Sem tarefas"}
+    inicios, fins = [_data(t.get("inicio")) for t in ts], [_data(t.get("fim")) for t in ts]
+    if not any(inicios):
+        return {"texto": "", "situacao": "Não iniciada"}
+    if not all(inicios) or not all(fins):
+        return {"texto": "", "situacao": "Em execução"}
+    segs = int((max(fins) - min(inicios)).total_seconds())
+    if segs < 0:
+        return {"texto": "", "situacao": "Datas sem intervalo válido"}
+    d, r = divmod(segs, 86400)
+    h, r = divmod(r, 3600)
+    texto = " ".join(([f"{d}d"] if d else []) + ([f"{h}h"] if h or d else []) + [f"{r // 60}m"])   # o molde do `duracao_os`
+    return {"texto": texto, "situacao": ""}
+
+
 def rotulos_tarefas(tarefas) -> dict:
     """{id da tarefa: o nome que a distingue das outras da MESMA OS}. É o título; quando o título se repete (o mesmo plano
     em vários ativos: 8 tarefas "Coleta de dados de geração"), leva o ativo junto — o seletor do app põe o ativo pelo

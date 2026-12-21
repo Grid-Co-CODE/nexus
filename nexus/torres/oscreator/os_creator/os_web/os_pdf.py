@@ -84,6 +84,12 @@ def dinheiro(v) -> str:
     return ("-" if x < 0 else "") + "R$ %s,%s" % ("{:,}".format(int(inteiro)).replace(",", "."), dec)
 
 
+def _atividade(tarefas) -> str:
+    """A duração da atividade como o card diz: o tempo, ou a situação sem ele ("Em execução", "Não iniciada")."""
+    a = regra.duracao_atividade(tarefas)
+    return a["texto"] or a["situacao"]
+
+
 def modelo(d: dict, *, recursos=None, anexos_sub=(), anexos_os=(), local=None) -> dict:
     """O conteúdo do PDF, sem desenhar. `d` = `api.get_os_detalhes`; `recursos` = `api.get_os_recursos` (None = não deu
     para ler); `anexos_sub`/`anexos_os` = as duas listas dos anexos do card; `local` = (cliente, usina, tipo) do ativo."""
@@ -96,7 +102,9 @@ def modelo(d: dict, *, recursos=None, anexos_sub=(), anexos_os=(), local=None) -
              ("Criticidade", d.get("criticidade")), ("Responsável", d.get("responsavel")),
              ("Criado por", d.get("criado_por")), ("Data do evento", _data(d.get("event_date"))),
              ("Data fim", _data(d.get("data_fim"))),
-             ("Duração total", api.duracao_os(d.get("event_date"), d.get("data_fim"))),
+             # as duas durações do card (21/12/2026): do evento ao fim, e do início ao fim da execução das tarefas
+             ("Duração da ocorrência", api.duracao_os(d.get("event_date"), d.get("data_fim"))),
+             ("Duração da atividade", _atividade(d.get("tarefas"))),
              ("Solicitação", d.get("solicitacao")), ("OS pai", d.get("os_pai")), ("Etiquetas", etiquetas),
              ("Motivo do cancelamento", d.get("cancel_motivo")), ("Nota do cancelamento", d.get("cancel_nota"))]
     dados = [(k, "—" if _vazio(v) else str(v).strip()) for k, v in dados if k in SEMPRE or not _vazio(v)]

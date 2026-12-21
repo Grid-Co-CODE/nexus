@@ -100,23 +100,21 @@
         <div class="det-row">{{ icone('userplus', '#8A93A8', 18) }}<span class="det-k">Criado por</span>
           <span class="det-pessoa">{% if d.criado_por %}<span class="det-av">{{ d.criado_por|iniciais }}</span>{% endif %}<b>{{ d.criado_por or '—' }}</b></span></div>
       </div>
-      {# dois quadrados e um retângulo (Levi, 05/11/2026): a duração e, ao lado direito, a data de criação ("separe data de
-         criação, deixe ao lado direito de duração total"), cada uma no meio do seu quadrado, e a etiqueta embaixo das duas #}
+      {# as duas durações em linhas, como o card da esquerda (Levi, 21/12/2026: "eu queria 2 tipos de duração"; "Duração da
+         ocorrência e duração da atividade"; a data de criação "do mesmo tamanho ali do card da esquerda"). Eram a DURAÇÃO
+         TOTAL e a data de criação em número grande (05/11/2026). A ocorrência vai do evento ao fim; a atividade, do primeiro
+         início ao último fim da execução das tarefas (`acoes_atividade`); sem o número, a palavra do porquê, apagada #}
       {% set criada = fmt(d.criada) if d.criada else '' %}
-      <div class="det-card det-dur com-bat">
-          <div class="det-dur-txt">
-            <div class="det-sec-h"><span class="det-ico-round s">{{ icone('clock', '#A6E22E', 16) }}</span><span class="det-sec">DURAÇÃO TOTAL</span></div>
-            <div class="det-dur-v">{{ dur or '—' }}</div>
-            <div class="det-ajuda">{% if dur %}do evento ao fim{% elif not d.data_fim %}OS ainda sem data de fim{% else %}datas sem intervalo válido{% endif %}</div>
-          </div>
-          <div class="det-dur-txt det-criada" data-criada>
-            <div class="det-sec-h"><span class="det-ico-round s">{{ icone('calendar', '#A6E22E', 16) }}</span><span class="det-sec">Data de criação</span></div>
-            <div class="det-dur-v">{{ criada[:10] or '—' }}</div>
-            <div class="det-ajuda">{% if criada[11:] %}às {{ criada[11:] }}{% else %}sem a data no Fracttal{% endif %}</div>
-          </div>
-        <div class="det-etq-l"><span class="det-sec">ETIQUETA</span>
-          {% for e in d.etiquetas %}{% set c = e.cor or '#A6A6A6' %}<span class="det-chip" data-id="{{ e.id }}" style="color:{{ c }};border-color:{{ c }};background:{{ c }}22">{{ e.nome }}</span>{% else %}<span class="det-ajuda">nenhuma</span>{% endfor %}
-          <span class="det-dot">·</span><button type="button" class="det-link" data-acao="etiquetas">{% if d.etiquetas %}editar{% else %}definir{% endif %}</button></div>
+      {% set ativ = acoes_atividade(d) if acoes_atividade is defined else {'texto': '', 'situacao': ''} %}
+      <div class="det-card det-rows det-tempos">
+        <div class="det-row" title="Da data do evento até a data fim">{{ icone('clock', '#8A93A8', 18) }}<span class="det-k">Duração da ocorrência</span>
+          {% if dur %}<span class="det-v">{{ dur }}</span>{% else %}<span class="det-ajuda">{{ 'Sem data fim' if not d.data_fim else 'Datas sem intervalo válido' }}</span>{% endif %}</div>
+        <div class="det-row" title="Do primeiro início ao último fim da execução das tarefas, o registro no Fracttal">{{ icone('clock', '#8A93A8', 18) }}<span class="det-k">Duração da atividade</span>
+          {% if ativ.texto %}<span class="det-v">{{ ativ.texto }}</span>{% else %}<span class="det-ajuda">{{ ativ.situacao or '—' }}</span>{% endif %}</div>
+        <div class="det-row" data-criada>{{ icone('calendar', '#8A93A8', 18) }}<span class="det-k">Data de criação</span><span class="det-v">{{ criada or '—' }}</span></div>
+        <div class="det-row det-etq-row">{{ icone('tag', '#8A93A8', 18) }}<span class="det-k">Etiqueta</span>
+          <span class="det-etq-v">{% for e in d.etiquetas %}{% set c = e.cor or '#A6A6A6' %}<span class="det-chip" data-id="{{ e.id }}" style="color:{{ c }};border-color:{{ c }};background:{{ c }}22">{{ e.nome }}</span>{% else %}<span class="det-ajuda">nenhuma</span>{% endfor %}
+          <span class="det-dot">·</span><button type="button" class="det-link" data-acao="etiquetas">{% if d.etiquetas %}editar{% else %}definir{% endif %}</button></span></div>
       </div>
     </div>
 

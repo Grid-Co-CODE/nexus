@@ -199,14 +199,9 @@ body.os-modal-aberto{overflow:hidden}
 .det-ativos-chev{color:var(--f-muted);font-size:16px;line-height:1;transition:transform .15s}
 .det-banner-ativos[open] .det-ativos-chev{transform:rotate(90deg)}
 .det-banner-ativos[open]>.det-ativos{margin-top:8px}
-/* o card da duração em dois quadrados e um retângulo (05/11/2026): a duração e, à direita, a data de criação, cada uma no
-   meio do seu quadrado, separadas por um traço, e a etiqueta embaixo das duas */
-.det-dur.com-bat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr auto;
-  grid-template-areas:"txt cri" "etq etq";column-gap:18px;row-gap:10px}
-.det-dur-txt{grid-area:txt;display:flex;flex-direction:column;gap:10px;min-width:0}
-.det-dur.com-bat .det-dur-txt{align-items:center;justify-content:center;text-align:center}
-.det-dur.com-bat .det-criada{grid-area:cri;padding-left:18px;border-left:1px solid var(--f-border)}
-.det-dur.com-bat .det-etq-l{grid-area:etq;align-self:end}
+/* as duas durações em linhas, como o card da esquerda (21/12/2026: "Duração da ocorrência e duração da atividade"; a
+   data de criação "do mesmo tamanho ali do card da esquerda"): a etiqueta é a última linha, com os chips à direita */
+.det-etq-v{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 /* o Feito, deitado, no fim do banner (05/11/2026: "pode ser deitada horizontal mesmo"): a barra com os segmentos inclinados
    de uma barra de carga (a máscara corta o recheio em faixas: ela só recorta, a cor é o currentColor, opaco nos
    dois temas); o recheio é o da barra das subtarefas (`det-prog-f`, verde e
@@ -234,13 +229,9 @@ body.os-modal-aberto{overflow:hidden}
 .det-pessoa{display:inline-flex;align-items:center;gap:8px;color:#fff;font-weight:600}
 .det-av{width:24px;height:24px;border-radius:12px;background:rgba(166,226,46,.16);color:var(--f-green);font-size:10.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
 .det-mini{background:transparent;border:1px solid var(--f-border);border-radius:8px;color:#c4cbdb;font-size:12px;font-weight:600;padding:4px 10px;cursor:not-allowed}
-.det-dur{padding:18px 20px;display:flex;flex-direction:column;gap:10px}
-.det-sec-h{display:flex;align-items:center;gap:10px}
 .det-sec{font-size:11px;font-weight:700;letter-spacing:1.3px;color:var(--f-muted);text-transform:uppercase}
 .det-sec-line{display:flex;align-items:center;gap:12px}
-.det-dur-v{font-size:22px;font-weight:700;color:#fff}
 .det-ajuda{color:var(--f-muted);font-size:12.5px}
-.det-etq-l{display:flex;align-items:center;gap:10px;margin-top:auto;padding-top:8px;flex-wrap:wrap}
 .det-chip{display:inline-flex;align-items:center;height:36px;padding:0 14px;border:1px solid;border-radius:8px;font-size:12.5px;font-weight:700}
 .det-dot{color:var(--f-muted)}
 .det-link{background:transparent;border:none;color:var(--f-green);font-weight:700;font-size:13px;padding:0;cursor:not-allowed}
@@ -923,7 +914,7 @@ html[data-tema="claro"]{
 :where(html[data-tema="claro"]) .os-modal-fundo{background:var(--osc-veu)}
 :where(html[data-tema="claro"]) .os-modal-card{box-shadow:0 26px 70px var(--osc-sombra-alta)}
 :where(html[data-tema="claro"]) .det,:where(html[data-tema="claro"]) .det-os,:where(html[data-tema="claro"]) .det-banner-t,:where(html[data-tema="claro"]) .det-v,
-:where(html[data-tema="claro"]) .det-pessoa,:where(html[data-tema="claro"]) .det-dur-v,:where(html[data-tema="claro"]) .det-box-t,
+:where(html[data-tema="claro"]) .det-pessoa,:where(html[data-tema="claro"]) .det-box-t,
 :where(html[data-tema="claro"]) .det-sub summary,:where(html[data-tema="claro"]) .det-tarefa>summary,:where(html[data-tema="claro"]) .det-tarefa-t b,
 :where(html[data-tema="claro"]) .det-anexo-t b{color:var(--osc-texto)}
 :where(html[data-tema="claro"]) .det-top{border-bottom:1px solid var(--osc-linha)}

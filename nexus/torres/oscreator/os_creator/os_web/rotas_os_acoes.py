@@ -51,6 +51,12 @@ def _tg_sem_registro(d):
     return regra.tarefas_sem_registro((d or {}).get("tarefas"))
 
 
+@bp.app_template_global("acoes_atividade")
+def _tg_atividade(d):
+    """A duração da atividade do card (21/12/2026): do primeiro início ao último fim da execução das tarefas."""
+    return regra.duracao_atividade((d or {}).get("tarefas"))
+
+
 @bp.app_template_global("acoes_tarefas_pendentes")
 def _tg_tarefas_pendentes(d):
     """As tarefas da OS com subtarefa em branco — é por elas que o "fazer a tarefa" é oferecido."""

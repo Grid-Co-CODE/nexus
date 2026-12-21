@@ -40,7 +40,7 @@ def test_o_card_diz_a_usina_e_a_data_de_criacao(monkeypatch):
     assert b.index("Usina Alfa") < b.index("Inversor 1.1")                       # a usina em cima do ativo
     assert '<span class="det-banner-ativo">Inversor 1.1</span>' in b and 'class="det-banner-code">TST-INV1.1<' in b
     linha = html[html.index("data-criada"):][:1200]
-    assert "Data de criação" in linha and "29/10/2026" in linha and "às 17:40" in linha   # 20:40 UTC = 17:40 em Brasília
+    assert "Data de criação" in linha and "29/10/2026 17:40" in linha             # 20:40 UTC = 17:40 em Brasília
 
 
 def test_a_os_de_varios_ativos_diz_cada_usina_uma_vez(monkeypatch):
@@ -87,7 +87,7 @@ def test_a_primeira_pintura_tambem_diz(monkeypatch):
 
 def _bateria(html):
     caixa = html[html.index("data-bateria="):]
-    caixa = caixa[:caixa.index('<div class="det-etq-l">')]
+    caixa = caixa[:caixa.index('class="det-cols"')]
     estado = re.match(r'data-bateria="([a-z]+)"', caixa).group(1)
     recheio = re.search(r'class="det-prog-f( parcial)?" style="width:(\d+)%"', caixa)
     return estado, recheio and (recheio.group(2), bool(recheio.group(1))), re.sub(r"<[^>]+>|\s+", " ", caixa)
@@ -119,8 +119,8 @@ def test_os_ativos_vem_recolhidos_e_o_banner_sem_icone(monkeypatch):
     b = _banner(html)
     assert '<details class="det-banner-campo det-banner-ativos"><summary><span class="det-sec">Ativos (3)</span>' in b    # fechado: sem open
     assert "det-ico-sq" not in b
-    dur = html[html.index('class="det-card det-dur'):]
-    assert dur.index("DURAÇÃO TOTAL") < dur.index("data-criada")                   # ao lado direito da duração
+    dur = html[html.index('class="det-card det-rows det-tempos'):]
+    assert dur.index("Duração da atividade") < dur.index("data-criada")            # embaixo das durações (21/12/2026)
     assert 'class="det-banner-campo det-feito' in b                                # a barra deitada, no banner
-    linhas = html[html.index('class="det-card det-rows"'):html.index('class="det-card det-dur')]
+    linhas = html[html.index('class="det-card det-rows"'):html.index('class="det-card det-rows det-tempos')]
     assert "Data de criação" not in linhas
