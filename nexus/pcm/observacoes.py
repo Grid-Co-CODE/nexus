@@ -5,6 +5,7 @@ O motor (programacao_v7.py, linhas 452-580) continua lendo o MESMO texto de semp
 só lê esse texto para a tela mostrar e editar, e escreve de volta na gramática do motor:
 
     @usina Nome = seg, qua        dias de atendimento da usina
+    @sem programação qui = motivo nenhuma equipe programa no dia, como num feriado nacional (20/12/2026)
     13480; não                    a OS fica fora da semana
     10369; qua; tarefas; manhã    a OS vai no dia (e, se quiser, só nas tarefas e no turno), com "só:" e "sem:"
     # texto                       comentário
@@ -36,6 +37,10 @@ def _ordenar(dias) -> list[str]:
     return [d for d in DIAS if d in tem]
 
 
+# a regra dos dias sem programação (20/12/2026), com e sem acento: a mesma do motor (`_RE_SEM_PROG`)
+_RE_SEM_PROG = re.compile(r"^@\s*sem\s+programa[cç][aã]o\b", re.I)
+
+
 def ler_linha(bruta: str) -> dict:
     """Uma linha do arquivo como regra. Espelha as decisões do motor sobre a mesma linha."""
     s = (bruta or "").strip()
@@ -44,6 +49,17 @@ def ler_linha(bruta: str) -> dict:
         return dict(base, tipo="vazia")
     if s.startswith("#"):
         return dict(base, tipo="comentario", texto=s[1:].strip())
+    m = _RE_SEM_PROG.match(s)
+    if m:
+        dias_s, _, motivo = s[m.end():].partition("=")
+        toks = [t for t in re.split(r"[,\s]+", dias_s.strip()) if t]
+        dias = _ordenar(d for d in (dia(t) for t in toks) if d)
+        r = dict(base, tipo="sem_prog", dias=dias, motivo=motivo.strip())
+        if not dias:
+            r["problema"] = "nenhum dia reconhecido — use: @sem programação qui = motivo"
+        elif len(dias) < len(toks):
+            r["problema"] = f"ignorado: {', '.join(t for t in toks if not dia(t))}"
+        return r
     if s.lower().startswith("@usina"):
         corpo = s[6:]
         if "=" not in corpo:
@@ -103,6 +119,9 @@ def escrever_regra(r: dict) -> str:
     t = r.get("tipo")
     if t == "usina":
         return f"@usina {r['usina'].strip()} = {', '.join(_ordenar(r.get('dias') or []))}"
+    if t == "sem_prog":
+        motivo = " ".join(str(r.get("motivo") or "").split())
+        return f"@sem programação {', '.join(_ordenar(r.get('dias') or []))}" + (f" = {motivo}" if motivo else "")
     if t == "fora":
         return f"{int(r['os'])}; não"
     if t == "fixar":
@@ -125,10 +144,23 @@ def resumo(regras: list[dict]) -> dict:
     return {"usinas": len(usinas),
             # quantas usinas atendem em cada dia: o resumo de uma linha do bloco recolhido
             "por_dia": {d: sum(1 for r in usinas if d in r.get("dias", [])) for d in DIAS},
+            # os dias sem programação (20/12/2026): quantos dias, não quantas linhas
+            "sem_prog": len({d for r in regras if r["tipo"] == "sem_prog" for d in r.get("dias") or []}),
             "fora": sum(1 for r in regras if r["tipo"] == "fora"),
             "fixar": sum(1 for r in regras if r["tipo"] == "fixar"),
             "notas": sum(1 for r in regras if r["tipo"] in ("nota", "comentario")),
             "problemas": sum(1 for r in regras if r.get("problema"))}
+
+
+def dias_sem_programacao(texto: str) -> dict[str, str]:
+    """{dia: motivo} dos dias sem programação das observações (se dois falam do mesmo dia, vale o
+    último, como no motor). Para a tela do Gerar e para o Quadro da semana dizer o motivo na coluna do dia."""
+    out: dict[str, str] = {}
+    for r in ler(texto):
+        if r["tipo"] == "sem_prog":
+            for d in r.get("dias") or []:
+                out[d] = r.get("motivo") or ""
+    return out
 
 
 # ── as usinas do Fracttal e qual regra vale para cada uma (01/10/2026) ───────────────────────────────────────────

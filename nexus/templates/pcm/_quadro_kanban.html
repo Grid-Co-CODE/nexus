@@ -44,6 +44,8 @@
          de "horas programadas" e na cor do texto principal (`.q-col-un`); vale para o Quadro do PCM também #}
       <header class="q-col-cab">
         <div class="q-col-dia">{{ c.nome }} <span>{{ c.data }}</span></div>
+        {# o dia sem programação das observações (20/12/2026, "@sem programação qui = Véspera de Natal") #}
+        {% if c.sem_prog %}<div class="q-col-semprog" title="Dia tirado da programação nas observações da semana (Gerar a semana, bloco 2)"><i class="ph ph-prohibit" aria-hidden="true"></i> Sem programação{% if c.sem_mot %} · {{ c.sem_mot }}{% endif %}</div>{% endif %}
         <div class="q-col-n"><b class="gc-num">{{ c.n }}</b> <span class="q-col-un">{{ 'tarefa' if c.n == 1 else 'tarefas' }}</span></div>
         <div class="q-col-h">{{ c.horas }} programadas</div>
         {% if c.novas is not none %}
@@ -87,7 +89,8 @@
           </div>
         </div>
       {% else %}
-        {% if not c.fama_n and not me_filtro_local %}<p class="q-vazio">Nenhuma tarefa com esses filtros.</p>{% endif %}
+        {% if c.sem_prog and not c.fama_n %}<p class="q-vazio q-vazio--semprog"><b>Sem programação</b>{% if c.sem_mot %}<br>{{ c.sem_mot }}{% endif %}</p>
+        {% elif not c.fama_n and not me_filtro_local %}<p class="q-vazio">Nenhuma tarefa com esses filtros.</p>{% endif %}
       {% endfor %}
       {%- if me_filtro_local %}<p class="q-vazio" data-me-col-vazio{% if c.n %} hidden{% endif %}>Nenhuma tarefa com esses filtros.</p>{% endif %}
       {% if c.ocultos or me_filtro_local %}<a class="q-mais"{% if me_filtro_local %} data-me-mais{% if not c.ocultos %} hidden{% endif %}{% endif %} href="{{ (url_todos)|na_raiz }}">+{{ c.ocultos }} {{ 'tarefa não exibida' if c.ocultos == 1 else 'tarefas não exibidas' }} · mostrar todas</a>{% endif %}

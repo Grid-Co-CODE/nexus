@@ -12,7 +12,7 @@ import logging
 import re
 from collections import Counter
 from collections.abc import Callable
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlencode
 
 from markupsafe import Markup, escape
@@ -149,6 +149,7 @@ def _ctx_gerar(cfg, rodada=None, erro=None, semana=None, ok=None) -> dict:
             "log": geracao.log(cfg, sel["id"], 40) if sel else "", "semana_sugerida": semana,
             "observacoes": texto_obs, "herdada_de": herdada_de,
             "regras": list(enumerate(regras)), "obs_resumo": O.resumo(regras),
+            "dias_sp": _dias_sem_programacao(trab, semana, texto_obs),
             "dias": O.DIAS, "nomes_dia": O.NOMES_DIA, "turnos": O.TURNOS,
             "semana_anterior": anterior, "tem_anterior": bool(I.observacoes(trab, anterior).strip()),
             "usinas": usinas, "clientes": sorted(clientes.values(), key=lambda c: (-c["usinas"], c["nome"])),
@@ -1563,6 +1564,22 @@ def _tipo_do_fracttal(cfg, sem: dict, sem_esperar: bool = False) -> dict:
         return sem
 
 
+def _dias_sem_programacao(trab, semana: str, texto_obs: str) -> list[dict]:
+    """Os cinco dias da semana para o bloco "Dias sem programação" do Gerar (20/12/2026): a data, o motivo da regra
+    `@sem programação` que tira o dia e o feriado nacional da planilha de feriados (o motor já não programa nele: a tela
+    o mostra travado). Semana que não se lê (texto solto no endereço): sem datas."""
+    try:
+        seg = date.fromisocalendar(int(semana[:4]), int(semana[-2:]), 1)
+    except (ValueError, TypeError):
+        seg = None
+    datas = [seg + timedelta(days=i) for i in range(5)] if seg else []
+    fer = I.feriados_nacionais(trab, datas) if datas else {}
+    sem = O.dias_sem_programacao(texto_obs)
+    return [{"d": d, "nome": O.NOMES_DIA[d], "data": datas[i].strftime("%d/%m") if datas else "",
+             "feriado": fer.get(datas[i], "") if datas else "", "sem": d in sem, "motivo": sem.get(d, "")}
+            for i, d in enumerate(O.DIAS)]
+
+
 def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], dict] | None = None) -> dict | None:
     """O contexto do Quadro da semana. `recorte(sem) -> sem` (30/11/2026, a Minha equipe da Visão do responsável; Levi:
     "Kanban da programação semanal do quadro da semana do PCM [...] só as usinas dele"): a semana passa por ele antes de
@@ -1604,8 +1621,14 @@ def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], di
     from . import supervisores
     supervisores.aplicar(fama, supervisores.mapa())   # o supervisor das linhas da FAMA pelo cadastro, como o das outras
     sem = FQ.marcar_repeticao(sem, fama)
+    # os dias sem programação das observações da semana (20/12/2026): a coluna aparece, vazia, com o motivo
+    try:
+        sem_prog = O.dias_sem_programacao(I.observacoes(geracao.pasta_trabalho(cfg), sem["week"]))
+    except Exception:      # noqa: BLE001 — sem ler as observações a coluna só não diz o motivo
+        log.warning("quadro: observações da semana não abriram", exc_info=True)
+        sem_prog = {}
     q = Q.montar(sem, base["publicadas"], filtros, todos=todos, mostrar_pendentes=True if args.get("pend") == "1" else None,
-                 outras_opcoes=fama["linhas"])
+                 outras_opcoes=fama["linhas"], sem_prog=sem_prog)
     FQ.no_quadro(q, sem, fama, filtros, todos=todos)
     mot = _motivos_no_quadro(cfg, q)
     dest = _destino_quadro(cfg, base)

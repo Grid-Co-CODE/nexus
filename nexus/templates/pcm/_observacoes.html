@@ -12,6 +12,7 @@
         <span><b class="gc-num">{{ r.usinas }}</b> usinas com dia</span>
         <span><b class="gc-num">{{ r.fora }}</b> OS fora</span>
         <span><b class="gc-num">{{ r.fixar }}</b> OS com dia fixo</span>
+        {% if r.sem_prog %}<span><b class="gc-num">{{ r.sem_prog }}</b> {{ 'dia' if r.sem_prog == 1 else 'dias' }} sem programação</span>{% endif %}
         {% if r.notas %}<span><b class="gc-num">{{ r.notas }}</b> notas</span>{% endif %}
         {% if r.problemas %}<span class="obs-resumo-ruim"><i class="ph ph-warning"></i> {{ r.problemas }} {{ 'linha' if r.problemas == 1 else 'linhas' }} com problema</span>{% endif %}
       </p>
@@ -34,6 +35,36 @@
   <form id="obs-form" method="post" action="{{ raiz }}/t/pcm/gerar/observacoes">
     <input type="hidden" name="semana" value="{{ semana_sugerida }}">
     <textarea name="texto" id="obs-saida" hidden>{{ observacoes }}</textarea>
+
+    {# ── dias sem programação (20/12/2026; o PCM: "alguns feriados coletivos como esse do dia 24/12 não se aplicam na
+       programação") ── o dia marcado vira a linha "@sem programação qui = motivo", que o motor trata como feriado
+       nacional: nenhuma equipe recebe tarefa. O feriado nacional da planilha aparece travado, só para informar. As
+       regras ficam escondidas (data-ordem), como as das usinas; o quadro do dia só as edita (script abaixo). #}
+    <div class="obs-sec obs-sp">
+      <div class="obs-bloco-cab"><span class="obs-sec-tit">Dias sem programação</span>
+        <span class="gc-ajuda">Nenhuma equipe recebe tarefa no dia marcado, como num feriado nacional</span></div>
+      <div class="obs-sp-dias" role="group" aria-label="Dias sem programação da semana {{ semana_sugerida }}">
+      {% for x in dias_sp %}
+        {% if x.feriado and not x.sem %}
+        <div class="obs-sp-dia obs-sp-dia--feriado" title="Feriado nacional na planilha de feriados: o motor já não programa neste dia">
+          <span class="obs-sp-cab"><span class="obs-sp-nome">{{ x.nome }}</span><span class="obs-sp-data">{{ x.data }}</span></span>
+          <span class="obs-sp-est"><i class="ph ph-lock-simple" aria-hidden="true"></i> Feriado nacional · {{ x.feriado }}</span>
+        </div>
+        {% else %}
+        <div class="obs-sp-dia" data-sp-dia="{{ x.d }}" role="button" tabindex="0" aria-pressed="{{ 'true' if x.sem else 'false' }}"
+             title="{{ 'Clique para voltar a programar' if x.sem else 'Clique para tirar' }} {{ x.nome|lower }} da programação">
+          <span class="obs-sp-cab"><span class="obs-sp-nome">{{ x.nome }}</span><span class="obs-sp-data">{{ x.data }}</span></span>
+          <span class="obs-sp-est"><i class="ph {{ 'ph-prohibit' if x.sem else 'ph-check-circle' }}" aria-hidden="true"></i>
+            <span data-sp-txt>{{ 'Sem programação' if x.sem else 'Programa' }}</span></span>
+          <span class="obs-sp-mot"><input class="gc-campo" data-sp-motivo maxlength="80" placeholder="Motivo (opcional)"
+                 value="{{ x.motivo }}" aria-label="Motivo de {{ x.nome|lower }} sem programação"></span>
+        </div>
+        {% endif %}
+      {% endfor %}
+      </div>
+      {% for i, x in regras if x.tipo == 'sem_prog' %}<span hidden data-ordem="{{ i }}" data-tipo="sem_prog" data-bruta="{{ x.bruta }}" data-dias="{{ x.dias|join(',') }}" data-motivo="{{ x.motivo }}"></span>{% endfor %}
+      <p class="gc-ajuda obs-sp-res" data-sp-res>O que caberia no dia tirado vai para os outros dias ou para "Não couberam". Vale só para esta semana.</p>
+    </div>
 
     {# ── usinas ── #}
     <div class="obs-sec">
@@ -245,6 +276,10 @@
   function escrever(el) {
     var t = el.dataset.tipo;
     if (t === "usina") return "@usina " + el.dataset.usina + " = " + diasDe(el).join(", ");
+    if (t === "sem_prog") {
+      var mot = String(el.dataset.motivo || "").replace(/\s+/g, " ").trim();
+      return "@sem programação " + diasDe(el).join(", ") + (mot ? " = " + mot : "");
+    }
     if (t === "fora") return el.dataset.os + "; não";
     if (t === "fixar") {
       var v = function (c) { var i = el.querySelector('[data-campo="' + c + '"]'); return i ? i.value.trim() : ""; };
@@ -416,6 +451,50 @@
     document.querySelector("#obs-fixar tbody").appendChild(novo(tr));
     mexeu(tr); tr.querySelector("input").focus();
   });
+  // ── dias sem programação (20/12/2026): o quadro do dia liga e desliga a regra escondida dele ──
+  function regraSp(dia) {
+    return Array.prototype.slice.call(form.querySelectorAll('[data-tipo="sem_prog"][data-ordem]')).filter(function (el) {
+      return !el.dataset.removido && diasDe(el).indexOf(dia) >= 0;
+    })[0] || null;
+  }
+  function pintarSp(card, on) {
+    card.setAttribute("aria-pressed", on ? "true" : "false");
+    card.querySelector("[data-sp-txt]").textContent = on ? "Sem programação" : "Programa";
+    card.querySelector(".obs-sp-est i").className = "ph " + (on ? "ph-prohibit" : "ph-check-circle");
+    card.title = (on ? "Clique para voltar a programar " : "Clique para tirar ") + card.querySelector(".obs-sp-nome").textContent.toLowerCase() + " da programação";
+  }
+  function trocarSp(card) {
+    var dia = card.dataset.spDia, regra = regraSp(dia), mot = card.querySelector("[data-sp-motivo]");
+    if (regra) {                                                     // tira o dia da regra; a regra sem dia sai
+      var resto = diasDe(regra).filter(function (d) { return d !== dia; });
+      regra.dataset.dias = resto.join(",");
+      if (resto.length) mexeu(regra); else { regra.dataset.removido = "1"; mexeu(null); }
+      pintarSp(card, false);
+    } else {
+      var el = document.createElement("span");
+      el.hidden = true; el.dataset.tipo = "sem_prog"; el.dataset.bruta = ""; el.dataset.dias = dia;
+      el.dataset.motivo = mot ? mot.value : "";
+      card.closest(".obs-sp").appendChild(novo(el));
+      mexeu(el);
+      pintarSp(card, true);
+      if (mot) mot.focus();
+    }
+  }
+  form.querySelectorAll("[data-sp-dia]").forEach(function (card) {
+    card.addEventListener("click", function (e) { if (!e.target.closest("[data-sp-motivo]")) trocarSp(card); });
+    card.addEventListener("keydown", function (e) {
+      if (e.target === card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); trocarSp(card); }
+    });
+    var mot = card.querySelector("[data-sp-motivo]");
+    if (mot) {
+      mot.addEventListener("input", function () {
+        var regra = regraSp(card.dataset.spDia);
+        if (regra) { regra.dataset.motivo = mot.value; mexeu(regra); }
+      });
+      mot.addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); });
+    }
+  });
+
   form.addEventListener("submit", montar);
   window.addEventListener("beforeunload", function (e) {
     if (estado.classList.contains("obs-estado--pendente") && !form.dataset.enviando) { e.preventDefault(); e.returnValue = ""; }

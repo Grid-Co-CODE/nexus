@@ -133,6 +133,26 @@ form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .obs-topo-acoes{margin-left:auto}
 .obs-bloco{margin-top:14px}
 .obs-bloco-cab{display:flex;gap:10px;align-items:baseline;margin-bottom:6px}
+/* Dias sem programação (20/12/2026): um quadro por dia; marcado, a borda e o estado em alerta e o campo do motivo */
+.obs-sp{margin-top:6px;padding-top:0;border-top:0}
+.obs-sp-dias{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:10px}
+.obs-sp-dia{display:flex;flex-direction:column;gap:6px;padding:12px 12px 10px;border:1px solid var(--linha);border-radius:var(--raio-md);
+  background:var(--superficie-2);color:var(--tinta);cursor:pointer;min-width:0}
+.obs-sp-dia:hover{border-color:var(--linha-forte)}
+.obs-sp-dia:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.obs-sp-cab{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.obs-sp-nome{font:600 14px/20px var(--font-sans)}
+.obs-sp-data{font:500 12px/16px var(--font-mono);color:var(--mudo)}
+.obs-sp-est{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--verde-texto)}
+.obs-sp-mot{display:none}
+.obs-sp-mot input{width:100%;box-sizing:border-box;font-size:12.5px;padding:5px 8px}
+.obs-sp-dia[aria-pressed="true"]{border-color:var(--alerta);background:var(--superficie)}
+.obs-sp-dia[aria-pressed="true"] .obs-sp-est{color:var(--alerta)}
+.obs-sp-dia[aria-pressed="true"] .obs-sp-mot{display:block}
+.obs-sp-dia--feriado{cursor:default;border-style:dashed}
+.obs-sp-dia--feriado .obs-sp-est{color:var(--mudo)}
+.obs-sp-res{margin-top:10px}
+@media (max-width:760px){.obs-sp-dias{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .obs-bloco--usinas>summary{list-style:none;cursor:pointer;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--linha);
   border-radius:var(--raio-controle);background:var(--superficie)}
 .obs-bloco--usinas>summary::-webkit-details-marker{display:none}
@@ -2154,3 +2174,9 @@ a.tt-kpi-n:focus-visible{outline:2px solid var(--foco);outline-offset:2px;border
 @media (max-width:639px){.tt-ret-rolagem{margin:0 8px 10px}.tt-ret-tar{max-width:160px}}
 /* Filtrando sem recarregar (18/12/2026): enquanto a lista nova vem, a de agora esmaece */
 #tt-corpo[aria-busy="true"] .tt-rolagem,#tt-topo[aria-busy="true"] .tt-kpis{opacity:.5;transition:opacity .15s}
+
+/* O dia sem programação no Quadro (20/12/2026): o aviso no cabeçalho da coluna e a coluna vazia com o motivo */
+.q-col-semprog{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:12px;font-weight:600;color:var(--alerta)}
+.q-vazio.q-vazio--semprog{padding:18px 10px;border-radius:6px;text-align:center;color:var(--mudo);
+  background:repeating-linear-gradient(135deg,var(--superficie-2) 0 8px,transparent 8px 16px)}
+.q-vazio--semprog b{color:var(--tinta)}

@@ -353,6 +353,22 @@ def com_feriados_ate(fer: dict, ano_final: int) -> tuple[dict, list[int]]:
     return out, projetados
 
 
+def feriados_nacionais(pasta_trabalho: Path, dias: list) -> dict:
+    """{data: nome} dos feriados nacionais da planilha de feriados que caem nestes `dias` (20/12/2026): a tela dos dias
+    sem programação mostra o dia que o motor já não programa. Sem a planilha, nenhum (a tela só não avisa)."""
+    fer = carregar(pasta_trabalho).get("feriados") or {}
+    if not dias or not fer:
+        return {}
+    fer, _ = com_feriados_ate(fer, max(d.year for d in dias))
+    quer = set(dias)
+    out = {}
+    for r in fer.get("gerais") or []:
+        d = _data(r.get("data"))
+        if d in quer and str(r.get("tipo") or "").strip().upper() == "NACIONAL":
+            out[d] = str(r.get("feriado") or "").strip() or "Feriado nacional"
+    return out
+
+
 def observacoes(pasta_trabalho: Path, semana: str) -> str:
     return (carregar(pasta_trabalho)["observacoes"].get(semana) or {}).get("texto", "")
 
