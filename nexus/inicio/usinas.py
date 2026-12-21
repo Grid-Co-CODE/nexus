@@ -8,8 +8,8 @@ pesquisar a usina já venha em lista, a pessoa possa filtrar por cliente e a lis
 
 Nenhuma conta nova: cada número é o da tela dona.
 - as usinas são as MOBILIZADAS do cadastro (`campo/visao._Base`, a mesma lista das telas de campo), com o cliente, a
-  cidade, a equipe, os técnicos da equipe (a regra do `_time`: vínculo de campo, não desligado), o Gestor de contrato e
-  o Responsável O&M. A coluna "Supervisor de campo" é o Responsável O&M da usina (Levi, 14/12/2026: "acho que é
+  cidade, a equipe, as pessoas de campo da equipe (desde 21/12/2026 com o desligado, marcado e por último, e os dois
+  celulares, como o cartão de equipe da intranet), a base da equipe, o Gestor de contrato e o Responsável O&M. A coluna "Supervisor de campo" é o Responsável O&M da usina (Levi, 14/12/2026: "acho que é
   responsável O&M, né? Supervisor de campo"); o supervisor da região de campo está vago nas 8 regiões;
 - os inversores, as cabines e as strings vêm da estrutura do Nexus (`cadastro/estrutura_usina`, Base › Equipamentos);
   sem ela, o número da ficha da usina no cadastro;
@@ -57,6 +57,41 @@ def _mwp(u: dict):
     return None
 
 
+def _telefone(v) -> str:
+    """O celular como a ficha do cadastro mostra ("(11) 91234-5678"), pelos dígitos; o que não é número de telefone
+    (um ramal, um texto) vai como veio."""
+    from ..cadastro import tipos
+    txt = " ".join(str(v or "").split())
+    d = re.sub(r"\D", "", txt)
+    if tipos._telefone_valido(d):
+        return tipos.exibir("telefone", d)
+    return txt
+
+
+def _celulares(pessoas, ids) -> dict:
+    """{pessoa_id: (corporativo, pessoal)} das pessoas pedidas, decifrados da ficha (o telefone é dado sensível, só
+    cifrado no banco). Sem a chave do cadastro, vazio: a ficha mostra "Sem celular corporativo registrado"."""
+    import json
+
+    from flask import current_app
+
+    from ..campo.visao import D
+    chave = current_app.config.get("NEXUS_CHAVE_CADASTRO")
+    if not chave or not ids:
+        return {}
+    from ..cadastro.cifra import CifraErro, Cofre
+    cofre, out = Cofre(chave), {}
+    for p in pessoas:
+        pid = D._id(p.get("pessoa_id"))
+        if pid in ids and p.get("sensivel_cifrado"):
+            try:
+                s = json.loads(cofre.decifrar(p["sensivel_cifrado"], f"banco/pessoas/{pid}"))
+            except (CifraErro, ValueError):
+                continue
+            out[pid] = (_telefone(s.get("telefone_corporativo")), _telefone(s.get("telefone_pessoal")))
+    return out
+
+
 def _cadastro(app) -> dict:
     from ..cadastro import estrutura_usina as EU
     from ..campo import visao as V
@@ -67,16 +102,22 @@ def _cadastro(app) -> dict:
         return {"ok": False, "motivo": "O cadastro das usinas não foi lido agora."}
     base, sessao = banco()
     est = EU.ler(base, sessao)
+    # a equipe inteira, com o desligado (21/12/2026, Levi, com o cartão de equipe da intranet: "mostrando se o cara foi
+    # desligado ou não"): antes a regra do `_time` o tirava, e quem seguia na equipe depois de sair sumia sem aviso
     por_equipe = collections.defaultdict(list)
+    desligado = set()
     for p in b.pessoas:
+        pid = D._id(p.get("pessoa_id"))
+        if str(p.get("status") or "").strip().lower() == "desligado":
+            desligado.add(pid)
         eid = D._id(p.get("equipe_id"))
         if (not eid or str(p.get("vinculo") or "").strip() != V.CAMPO
-                or str(p.get("status") or "").strip().lower() == "desligado"
                 or str(p.get("excluido") or "").strip().lower() == "sim"):
             continue
-        por_equipe[eid].append((D._id(p.get("pessoa_id")), str(p.get("cargo") or "").strip()))
+        por_equipe[eid].append((pid, str(p.get("cargo") or "").strip()))
     # os nomes decifrados de uma vez (técnicos, gestores e responsáveis)
     ids = {pid for lst in por_equipe.values() for pid, _c in lst}
+    celulares = _celulares(b.pessoas, ids)
     for u in b.mobilizadas.values():
         ids |= {D._id(u.get("gestor_contrato_id")), D._id(u.get("responsavel_om_id"))}
     b.nomes(ids - {None})
@@ -89,14 +130,19 @@ def _cadastro(app) -> dict:
     for uid, u in b.mobilizadas.items():
         onde = b.onde(uid)
         res = EU.resumo(EU.da_usina(est, uid))
-        tecs = sorted(({"n": b.nome_da_pessoa(pid, "Técnico"), "c": cargo}
-                       for pid, cargo in por_equipe.get(D._id(u.get("equipe_id")), [])), key=lambda t: t["n"])
+        eid = D._id(u.get("equipe_id"))
+        tecs = sorted(({"n": b.nome_da_pessoa(pid, "Técnico"), "c": cargo, "d": pid in desligado,
+                        "tc": celulares.get(pid, ("", ""))[0], "tp": celulares.get(pid, ("", ""))[1]}
+                       for pid, cargo in por_equipe.get(eid, [])), key=lambda t: (t["d"], norm_nome(t["n"])))
         nome = onde["usina"]
         usinas.append({
             "id": uid, "n": nome, "c": _txt(u.get("codigo")), "cl": onde["cliente"], "ci": onde["cidade"],
             "uf": onde["uf"], "k": onde["cluster"],
             "eq": "" if onde["equipe"].lower().startswith("sem ") else onde["equipe"],
             "g": onde["gestor"], "r": onde["responsavel"], "tn": tecs, "mw": _mwp(u),
+            "gd": D._id(u.get("gestor_contrato_id")) in desligado, "rd": D._id(u.get("responsavel_om_id")) in desligado,
+            "ei": eid if eid in b.nome_equipe else None,
+            "eb": _txt(u.get("base_equipe")) or b.info_regiao(b.regiao_da_usina(uid)).get("base", ""),
             "inv": _num(res.get("inversores")) or _num(u.get("n_inversores")),
             "fi": _txt(u.get("fabricante_inversores")), "mi": _txt(u.get("modelo_inversores")),
             "st": _num(res.get("strings")), "trc": _num(u.get("qtd_tcu_motor")),
