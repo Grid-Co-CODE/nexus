@@ -120,3 +120,22 @@ def test_a_fonte_da_tabela(app, banco, dados):
     for classe in ("us-some us-pq", "us-forte us-pq", "us-eq us-pq"):
         assert f"'<td class=\"{classe}\">'" in linha, classe
     assert linha.count("us-pq") == 4                      # cliente, MWp, inversores e equipe
+
+
+# ── Task 3: acessos, destaque da linha e busca ──────────────────────────────────────────────────────────────────────
+def test_os_acessos_destacam_a_linha_e_a_busca_filtra():
+    """Levi: "ao passar o mouse em cima, destacasse a linha [...] É muito importante isso. E que tenha na mesma linha do
+    título acesso de senhas [...] uma barra para pesquisar [...] como se estivesse filtrando mesmo a tabela"."""
+    js = (STATIC / "inicio-usinas.js").read_text(encoding="utf-8")
+    css = (STATIC / "inicio-usinas.css").read_text(encoding="utf-8")
+    assert "table.us-ac tbody tr:hover>td{background:var(--superficie-2)" in css     # o padrão das tabelas do Nexus
+    bloco = js.split("function blocoDeAcessos(", 1)[1].split("\n  }", 1)[0]
+    # a busca fica FORA do summary (digitar não abre nem fecha o bloco), na linha do título
+    assert bloco.index("</details>") < bloco.index('class="us-ac-busca"') and "us-ac-vaga" in bloco
+    # cada linha leva o texto buscável: o acesso, a origem, o endereço e o usuário; a senha e a nota nunca
+    linha = js.split("function acessos(lista, origem)", 1)[1].split("\n  }", 1)[0]
+    busca = linha.split('data-busca="', 1)[1].split("'\"", 1)[0]
+    assert all(c in busca for c in ("a.s", "a.o", "a.a", "a.e", "a.u")) and not any(c in busca for c in ("a.p", "a.r", "senha", "nota"))
+    filtra = js.split("function filtraAcessos(", 1)[1].split("\n  }", 1)[0]
+    assert "Nenhum acesso com esse texto." in js and "vistos + ' de ' + n" in filtra and "det.open = true" in filtra
+    assert "e.key === 'Escape'" in js and "closest('.us-ac-busca')" in js

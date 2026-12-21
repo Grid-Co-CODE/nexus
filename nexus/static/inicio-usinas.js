@@ -91,16 +91,40 @@
     return '<table class="us-ac"><thead><tr><th>Acesso</th><th>ID ou endereço</th><th>Usuário</th><th>Senha</th></tr></thead><tbody>' +
       lista.map(function (a) {
         var de = origem === 'nome' ? esc(a.o) : origem ? junta([esc(a.a), esc(a.o)]) : '';
-        return '<tr><td><span class="us-an">' + esc(a.s) + '</span>' + (de ? '<small>' + de + '</small>' : '') + '</td><td class="us-mono"><span class="us-cel">' + endereco(a.e) + copiar(a.e) +
+        // o texto que a busca do bloco procura: o acesso, de onde veio, o endereço e o usuário (a senha e a nota, nunca)
+        return '<tr data-busca="' + esc(norm([a.s, a.o, a.a, a.e, a.u].join(' '))) + '"><td><span class="us-an">' + esc(a.s) + '</span>' + (de ? '<small>' + de + '</small>' : '') + '</td><td class="us-mono"><span class="us-cel">' + endereco(a.e) + copiar(a.e) +
           '</span></td><td class="us-mono"><span class="us-cel">' + (a.u ? '<span title="' + esc(a.u) + '">' + esc(a.u) + '</span>' + copiar(a.u) : '<span class="us-zero">—</span>') + '</span></td><td class="us-s">' + senha(a) + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
   // o bloco Acessos e senhas abre fechado; aberto, já mostra as senhas (Levi: "deixa recolhido. Se a pessoa quiser,
-  // ela expande e já mostra")
+  // ela expande e já mostra"). A busca (21/12/2026, Levi: "na mesma linha do título [...] uma barra para pesquisar
+  // [...] como se estivesse filtrando mesmo a tabela") fica FORA do summary, posta sobre a vaga que ele guarda à direita:
+  // dentro dele, digitar abriria e fecharia o bloco
+  function contaDeAcessos(n) { return n + (n === 1 ? ' acesso' : ' acessos'); }
   function blocoDeAcessos(id, n, miolo) {
-    return '<details class="us-sec us-bloco us-bloco--ac" data-usina="' + id + '"><summary class="us-sec-t"><i class="ph ph-key" aria-hidden="true"></i>Acessos e senhas' +
-      '<small>da planilha de senhas do COS' + (n ? ' · ' + n + (n === 1 ? ' acesso' : ' acessos') + '<span class="us-dica"> · abra para ver as senhas</span>' : '') + '</small>' +
-      '<i class="ph ph-caret-down us-abre" aria-hidden="true"></i></summary><div class="us-ac-miolo">' + miolo + '</div></details>';
+    return '<div class="us-ac-caixa' + (n ? ' us-ac-caixa--busca' : '') + '" data-n="' + n + '"><details class="us-sec us-bloco us-bloco--ac" data-usina="' + id + '"><summary class="us-sec-t"><i class="ph ph-key" aria-hidden="true"></i>Acessos e senhas' +
+      '<small>da planilha de senhas do COS' + (n ? ' · <span class="us-ac-n">' + contaDeAcessos(n) + '</span><span class="us-dica"> · abra para ver as senhas</span>' : '') + '</small>' +
+      (n ? '<span class="us-ac-vaga" aria-hidden="true"></span>' : '') +
+      '<i class="ph ph-caret-down us-abre" aria-hidden="true"></i></summary><div class="us-ac-miolo">' +
+      (n ? '<p class="us-nada us-ac-vazio" hidden>Nenhum acesso com esse texto.</p>' : '') + miolo + '</div></details>' +
+      (n ? '<input class="us-ac-busca" type="search" placeholder="Buscar acesso, endereço ou usuário" aria-label="Buscar nos acessos desta usina" autocomplete="off" spellcheck="false">' : '') +
+      '</div>';
+  }
+  // filtra as linhas das tabelas do bloco; com o bloco fechado, abre (o toggle pede as senhas, como no clique)
+  function filtraAcessos(caixa, texto) {
+    var det = caixa.querySelector('details'), termos = norm(texto).split(/\s+/).filter(Boolean), n = Number(caixa.getAttribute('data-n')), vistos = 0;
+    if (termos.length && !det.open) det.open = true;
+    Array.prototype.forEach.call(det.querySelectorAll('table.us-ac tbody tr'), function (tr) {
+      var busca = tr.getAttribute('data-busca') || '';
+      var ok = termos.every(function (t) { return busca.indexOf(t) >= 0; });
+      tr.hidden = !ok;
+      if (ok) vistos++;
+    });
+    // a tabela (desta usina ou do cliente) sem nenhuma linha à vista sai com o título dela
+    Array.prototype.forEach.call(det.querySelectorAll('.us-ac2>div'), function (d) { d.hidden = !d.querySelector('tbody tr:not([hidden])'); });
+    var conta = det.querySelector('.us-ac-n');
+    if (conta) conta.textContent = termos.length ? vistos + ' de ' + n + (n === 1 ? ' acesso' : ' acessos') : contaDeAcessos(n);
+    det.querySelector('.us-ac-vazio').hidden = !(termos.length && !vistos);
   }
   function ficha(u) {
     var doCli = DO_CLIENTE[u.cl] || [];
@@ -248,7 +272,13 @@
     if (c.classList && c.classList.contains('us-bloco--ac') && c.open) revelar(c, aberta);
   }, true);
   corpo.addEventListener('keydown', function (e) {
+    var b = e.target.closest('.us-ac-busca');
+    if (b && e.key === 'Escape') { b.value = ''; filtraAcessos(b.closest('.us-ac-caixa'), ''); return; }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('us-l')) { e.preventDefault(); e.target.click(); }
+  });
+  corpo.addEventListener('input', function (e) {
+    var b = e.target.closest('.us-ac-busca');
+    if (b) filtraAcessos(b.closest('.us-ac-caixa'), b.value);
   });
   campo.addEventListener('input', function () { aberta = null; desenha(); });
   // a cascata: escolhido o cliente, a lista de Usina só oferece as dele (o filtros-os.js refaz a lista a cada abertura)
