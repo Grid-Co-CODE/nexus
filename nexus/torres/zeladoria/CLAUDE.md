@@ -754,7 +754,8 @@ Segurança · HSEQ tem programador próprio e não muda).
 O HEAD da zeladoria (quem criou o Radar) programa a Zeladoria no Nexus desde 11/11/2026, com o papel **admin** no
 GitHub, por decisão do Levi ("Direto na main"): sobe direto na `main`, sem pull request, e a `main` vai para produção
 sozinha em ~2 min, com o servidor reiniciando. O passo a passo no Windows (instalar, baixar, rodar a cópia de prova,
-subir, desfazer) está em `GUIA_GITHUB.md`, nesta pasta. Antes de subir:
+subir, desfazer) está em `GUIA_GITHUB.md`, nesta pasta. **O que ele faz sozinho e a linha que não cruza** (21/12/2026,
+Levi: autonomia, sem pedir a cada mudança): `AUTONOMIA.md`, nesta pasta. Antes de subir:
 1. Leia este `CLAUDE.md` e o `CLAUDE.md` da raiz (as regras do Nexus inteiro).
 2. `python -m pytest tests/test_zeladoria_*.py -q` passando (com o `.env`, para a trava de nomes rodar junto), e a tela
    conferida no navegador, no computador e a 375 px.
@@ -762,8 +763,16 @@ subir, desfazer) está em `GUIA_GITHUB.md`, nesta pasta. Antes de subir:
    papel: "o HEAD", "o supervisor da equipe"); cor só por token; sem emoji; tudo em pt-BR.
    Nome de cliente, de fornecedor e valor de contrato entram como ficha, com o texto no banco (a seção acima).
 4. O clone (`clone/radar.html`) agora se edita direto. O dado mora no banco do Nexus (os três livros `nexus_zeladoria_*`,
-   pelo gravador): nada de Supabase, planilha ou JSON como banco. Tabela nova entra em `nexus/zeladoria/tabelas.py` e no
-   catálogo antes da 1ª gravação (`nexus/dados/CLAUDE.md`).
+   pelo gravador): nada de Supabase, planilha ou JSON como banco. **Tabela nova** entra na tupla do livro e em
+   `tabelas.TABELAS_NOVAS` (chave e colunas): nasce vazia ao ler e a 1ª gravação a cria no banco; o catálogo a conhece
+   pelo mapa de `tabelas.py` (prova: `test_tabela_nova_nasce_vazia_grava_e_volta_sem_mexer_no_banco`). Antes de
+   21/12/2026, a tabela no mapa sem a aba no banco derrubava a leitura inteira ("a cópia está incompleta"). **Coluna nova** numa tabela que já existe entra em
+   `tabelas.COLUNAS_NOVAS` (nome e tipo do Postgres, sempre no fim): a leitura a põe nos tipos e a 1ª gravação do livro
+   a escreve na `atualizacao`; sem isso o gravador recusa ("a coluna não existe"). Não precisa de acesso ao banco: sobe
+   o Python primeiro, e o `radar.html` que usa a coluna depois. Texto vai cifrado; número e data, em claro (o
+   `coluna_cifrada`). Caso: em 21/12/2026, o `valor_pago_parcial` (numeric) e o `novo_prazo_financeiro` (date) do
+   `financeiro_parcelas`, o pagamento parcial e o prazo renegociado, que não entram na Situação (ela segue pela
+   `data_previsto_pagamento`). Prova: `test_as_colunas_novas_das_parcelas_gravam_e_voltam`.
 
 ## Usinas × cadastro central: Supervisor de contrato, Supervisor de Campo e Técnico (08/12/2026)
 

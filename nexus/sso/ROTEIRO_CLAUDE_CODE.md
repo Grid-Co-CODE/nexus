@@ -57,7 +57,8 @@ Mudança só de tela, que não muda o que é gravado, é só no site: não preci
    - **Todo texto que o fornecedor escreve vai cifrado.** Em claro, só lista fechada e conferida (o estado, a fase da
      vistoria). Foi assim que um nome de pessoa digitado como usina parou em claro no banco, que tem leitura aberta.
    - **O fornecedor só envia:** nada de rota que deixe o anônimo ler presença, APR ou qualquer outro formulário.
-   - **Rota pública nova** entra em `ROTAS_PUBLICAS` (`nexus/auth/__init__.py`) com o motivo escrito, e com limite.
+   - **Rota pública nova** entra em `nexus/sso/publicas.py` com o motivo escrito, e com limite (o portão do Nexus lê
+     essa lista; não se mexe em `nexus/auth/`).
    - **O gravador é o mesmo da Zeladoria** (`nexus/zeladoria/gravacao.py`). Mexeu nele, rode também os testes da
      Zeladoria.
 4. **Rodar os testes** (com o `.env` no lugar):

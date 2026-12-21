@@ -92,3 +92,63 @@ def test_pedido_torto_e_recusado(cliente, gravando):
     assert c.post("/t/zeladoria/api/gravar", json={"ops": "x"}).status_code == 403
     assert _salvar(c, [{"op": "drop", "view": "rf_fornecedores"}]).status_code == 403
     assert _salvar(c, [{"op": "upsert", "view": "rf_inexistente", "linhas": []}]).status_code in (403, 404)
+
+
+def test_as_colunas_novas_das_parcelas_gravam_e_voltam(logado, gravando, app):
+    """21/12/2026, pedido do HEAD da zeladoria: o pagamento parcial e o novo prazo do financeiro em
+    `financeiro_parcelas`, sem mexer na Situação. A cópia do banco não tem as duas colunas: elas entram nos tipos ao ler,
+    no fim, e a 1ª gravação as escreve na `atualizacao` do livro."""
+    PARC = [{"op": "upsert", "view": "rf_financeiro_parcelas",
+             "linhas": [{"id": "P1", "valor_pago_parcial": "350.5", "novo_prazo_financeiro": "2027-01-15"}]}]
+    r = _salvar(logado, PARC)
+    assert r.status_code == 200, r.get_json()
+    gravacao.do_app(app.config).persistir()
+    est = leitura.ler_banco("http://pg.falso", gravando, Cofre(CHAVE))
+    assert list(est["tipos"]["financeiro_parcelas"])[-2:] == ["valor_pago_parcial", "novo_prazo_financeiro"]
+    assert est["tipos"]["financeiro_parcelas"]["valor_pago_parcial"] == "numeric"
+    assert est["tipos"]["financeiro_parcelas"]["novo_prazo_financeiro"] == "date"
+    p1 = next(l for l in est["abas"]["financeiro_parcelas"] if l["id"] == "P1")
+    assert (p1["valor_pago_parcial"], p1["novo_prazo_financeiro"]) == (350.5, "2027-01-15")
+    # número e data ficam em claro no livro, como o `valor_parcela` e a `data_previsto_pagamento`
+    from nexus.zeladoria import tabelas as T
+    assert not any(T.coluna_cifrada("financeiro_parcelas", c, t) for c, t in T.COLUNAS_NOVAS["financeiro_parcelas"])
+    # o clone manda as duas em toda parcela, vazias como nulo (`radar.html`, bc9b3d0a): o nulo passa
+    vazio = [{"op": "upsert", "view": "rf_financeiro_parcelas",
+              "linhas": [{"id": "P3", "valor_pago_parcial": None, "novo_prazo_financeiro": None}]}]
+    assert _salvar(logado, vazio, versao=1).status_code == 200
+    # o tipo vale como no Postgres
+    ruim = [{"op": "upsert", "view": "rf_financeiro_parcelas", "linhas": [{"id": "P2", "valor_pago_parcial": "abc"}]}]
+    assert _salvar(logado, ruim, versao=2).status_code == 403
+
+
+def test_tabela_nova_nasce_vazia_grava_e_volta_sem_mexer_no_banco(logado, gravando, app, monkeypatch):
+    """21/12/2026, Levi: o HEAD da zeladoria cria tabela sem pedir acesso ao banco. A tabela declarada em
+    `TABELAS_NOVAS` nasce vazia ao ler (sem ela, "a cópia está incompleta" derrubava a Zeladoria inteira), e a 1ª
+    gravação do livro a cria no banco."""
+    from nexus.zeladoria import tabelas as T
+    monkeypatch.setitem(T.TABELAS, "teste_nova", T.LIVRO_APP)
+    monkeypatch.setitem(T.TABELAS_NOVAS, "teste_nova",
+                        {"chave": "id", "colunas": [("id", "text"), ("nome", "text"), ("valor", "numeric")]})
+    assert logado.get("/t/zeladoria/api/rf/rf_teste_nova").get_json() == []
+    ops = [{"op": "upsert", "view": "rf_teste_nova", "linhas": [{"id": "N1", "nome": "Usina Ficticia", "valor": 10}]}]
+    assert _salvar(logado, ops).status_code == 200
+    gravacao.do_app(app.config).persistir()
+    est = leitura.ler_banco("http://pg.falso", gravando, Cofre(CHAVE))
+    assert est["abas"]["teste_nova"] == [{"id": "N1", "nome": "Usina Ficticia", "valor": 10}]
+    assert est["chaves"]["teste_nova"] == "id" and list(est["tipos"]["teste_nova"]) == ["id", "nome", "valor"]
+    # o texto vai cifrado no livro, pela regra de sempre
+    assert T.coluna_cifrada("teste_nova", "nome", "text") and not T.coluna_cifrada("teste_nova", "valor", "numeric")
+
+
+def test_as_declaracoes_de_tabela_e_coluna_nova_estao_em_ordem():
+    """O que o HEAD da zeladoria declara sozinho (`nexus/torres/zeladoria/AUTONOMIA.md`) tem de casar com o mapa."""
+    from nexus.zeladoria import tabelas as T
+    tipos_ok = {"text", "numeric", "integer", "bigint", "boolean", "date", "timestamp with time zone", "jsonb"}
+    for aba, d in T.TABELAS_NOVAS.items():
+        assert aba in T.TABELAS and T.TABELAS[aba] != T.LIVRO_FRACTTAL, aba
+        nomes = [c for c, _t in d["colunas"]]
+        assert d["chave"] in nomes and len(nomes) == len(set(nomes)), aba
+        assert all(t in tipos_ok for _c, t in d["colunas"]), aba
+    for aba, cols in T.COLUNAS_NOVAS.items():
+        assert aba in T.TABELAS and aba not in T.TABELAS_NOVAS, aba
+        assert all(t in tipos_ok for _c, t in cols), aba

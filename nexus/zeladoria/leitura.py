@@ -80,8 +80,17 @@ def ler_banco(base: str, sessao, cofre: Cofre) -> dict:
             copiado_em, exportado_em = l.get("copiado_em") or copiado_em, l.get("exportado_em") or exportado_em
             versoes[livro] = max(versoes.get(livro, 0), int(float(l.get("versao") or 0)))
         for aba in (a for a, lv in T.TABELAS.items() if lv == livro):
+            nova = T.TABELAS_NOVAS.get(aba)
+            if nova and (aba not in tipos or (aba not in ids and not origem.get(aba))):
+                # a tabela declarada no código e ainda sem linha no banco: nasce vazia (21/12/2026)
+                tipos[aba] = {**dict(nova["colunas"]), **tipos.get(aba, {})}
+                chaves[aba] = nova["chave"]
+                abas_lidas[aba] = []
+                continue
             if aba not in ids or aba not in tipos:
                 raise CopiaAusente(f"a cópia do Radar está incompleta: falta {aba}")
+            for c, t in T.COLUNAS_NOVAS.get(aba, ()):
+                tipos[aba].setdefault(c, t)
             linhas = livros._linhas(base, sessao, ids[aba])
             if len(linhas) != origem[aba]:
                 raise CopiaAusente(f"a cópia do Radar está pela metade: {aba} tem {len(linhas)} de {origem[aba]}")

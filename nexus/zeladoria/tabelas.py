@@ -46,6 +46,21 @@ _FRACTTAL = ("fracttal_rondas", "fracttal_fotos", "fracttal_sync", "fracttal_ult
 # o que só cresce: o registro de ações, as alterações das parcelas e das provisões e as remarcações do cronograma
 HISTORICO = ("log", "financeiro_historico", "fin_provisao_historico", "cronograma_alteracoes")
 
+# as colunas que o Nexus acrescenta às tabelas do Radar, sempre no fim (a ordem da `atualizacao` é a do livro). Entram nos
+# tipos ao ler (`leitura.ler_banco`) até a 1ª gravação do livro as escrever na `atualizacao`; sem isso o gravador recusa
+# a coluna ("não existe"). Só coluna nova: chave e coluna antiga não mudam.
+COLUNAS_NOVAS = {
+    # 21/12/2026, pedido do HEAD da zeladoria: o pagamento parcial e a renegociação de prazo da parcela, sem mexer na
+    # Situação (que segue só pela `data_previsto_pagamento`); número e data, em claro como o `valor_parcela`
+    "financeiro_parcelas": [("valor_pago_parcial", "numeric"), ("novo_prazo_financeiro", "date")],
+}
+
+# as tabelas que o Nexus acrescenta (21/12/2026, Levi: autonomia ao HEAD da zeladoria, sem pedir acesso ao banco). O
+# nome entra também na tupla do livro (`_APP` ou `HISTORICO`); aqui vão a chave e as colunas, na ordem. Ao ler, a tabela
+# que o livro ainda não tem nasce vazia, e a 1ª gravação do livro a cria no banco. Regras em
+# `nexus/torres/zeladoria/AUTONOMIA.md`.
+TABELAS_NOVAS: dict = {}
+
 TABELAS = {**{a: LIVRO_APP for a in _APP}, **{a: LIVRO_FRACTTAL for a in _FRACTTAL},
            **{a: LIVRO_HISTORICO for a in HISTORICO}}
 

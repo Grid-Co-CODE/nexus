@@ -23,7 +23,9 @@ Code (o HEAD da zeladoria) tem o roteiro em `ROTEIRO_CLAUDE_CODE.md`, nesta past
   `/api/rpc/atualizar_progresso`; as duas funções do Supabase no mesmo caminho (`/functions/v1/iv-upload-arquivo`,
   `/functions/v1/iv-presenca-assinatura`) e os arquivos em `/storage/v1/object/public/<bucket>/<caminho>`, porque o JS do
   site monta esses endereços sozinho a partir do `IV_SUPABASE_URL`. O vídeo da sessão ativa sai em `/video/...`.
-- **Rotas públicas, conscientes** (`auth.ROTAS_PUBLICAS`, a lista `api.PUBLICAS`; o teste cobra): o fornecedor não tem
+- **Rotas públicas, conscientes** (a lista `nexus/sso/publicas.py`, que o portão lê desde 21/12/2026: quem programa a
+  Zeladoria mexe no acesso dos terceiros sem tocar no do Nexus; o portão só aceita dela rota `sso.*` fora da Gestão, e
+  `tests/test_sso_publicas.py` cobra): o fornecedor não tem
   conta. Cada uma confere o passe ou cai na regra do anônimo, com o limite por IP (`limite.py`: largo, porque a equipe
   de uma usina sai pelo mesmo IP da operadora), o teto de tamanho e o `Origin` do site (`NEXUS_SSO_ORIGENS`, padrão
   `https://sso-zeladoria.gridco.com.br`; a resposta leva o CORS só para ele).

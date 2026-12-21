@@ -53,7 +53,23 @@ log = logging.getLogger(__name__)
 # App, como a marca do técnico.
 # O SSO da zeladoria (12/11/2026, `nexus/sso/api.py`): o site dele fica fora do Nexus e fala com a API pelo passe da
 # Gestão (tirado do login do Nexus no `sso.voltar`, que não é público) ou, sem passe, como o fornecedor, que só envia
-# (a regra do anônimo do RLS do Supabase, com limite por IP); os arquivos abrem só com o link assinado
+# (a regra do anônimo do RLS do Supabase, com limite por IP); os arquivos abrem só com o link assinado. As rotas dos
+# terceiros moram na lista do próprio SSO desde 21/12/2026 (`nexus/sso/publicas.py`; Levi: quem programa a Zeladoria
+# mexe no acesso dos terceiros, nunca no do Nexus): daqui, só se aceita dela rota `sso.*` fora da Gestão.
+_GESTAO_DO_SSO = frozenset({"sso.voltar", "sso.admin"})
+
+
+def _publicas_do_sso(pedidas) -> set:
+    """O que a lista do SSO pode abrir sem login: só rota do SSO, e nunca as da Gestão, que nascem do login do Nexus.
+    Nome de outra área fica fechado (e o `tests/test_sso_publicas.py` reprova), nunca derruba o servidor ao subir."""
+    return {r for r in pedidas if str(r).startswith("sso.") and len(str(r)) > 4 and r not in _GESTAO_DO_SSO}
+
+
+def _rotas_dos_terceiros() -> set:
+    from ..sso.publicas import ROTAS
+    return _publicas_do_sso(ROTAS)
+
+
 ROTAS_PUBLICAS = {"auth.entrar", "casca.saude", "static", "torre_hseq.extintores_foto_receber",
                   "torre_hseq.extintores_info_receber", "torre_pcm.motivo_do_app", "torre_pcm.inventario_foto_receber",
                   # o aplicativo "Nexus PCM" (Gerar no PC, 27/11/2026): a chave do computador ligado protege cada uma
@@ -63,14 +79,7 @@ ROTAS_PUBLICAS = {"auth.entrar", "casca.saude", "static", "torre_hseq.extintores
                   "torre_campo.equipe_revogar", "torre_base.emails_evento_app",
                   # a Performance no App de Campo (11/12/2026): o ID token da Microsoft conferido, como no registro do aparelho
                   "torre_campo.perf_usinas", "torre_campo.perf_usina", "torre_campo.perf_conferir",
-                  "sso.preflight", "sso.eu", "sso.ler", "sso.gravar", "sso.progresso", "sso.arquivo_enviar",
-                  "sso.funcao_upload", "sso.funcao_assinatura", "sso.arquivo_abrir", "sso.video",
-                  # o link da OS da zeladoria para o terceiro (06/12/2026): o selo do link e o passe da conta conferem
-                  "sso.osg_pagina", "sso.osg_entrar", "sso.osg_dia", "sso.osg_apr", "sso.osg_epi", "sso.osg_rdo",
-                  "sso.osg_justificar", "sso.osg_finalizar", "sso.osg_checklist",
-                  # a conta da empresa terceira (07/12/2026): o link de senha assinado e o passe da conta conferem
-                  "sso.conta_pagina", "sso.conta_criar", "sso.terceiro_pagina", "sso.terceiro_entrar",
-                  "sso.terceiro_oss"}
+                  } | _rotas_dos_terceiros()
 
 # Limite de tentativas do Entrar (auditoria A2 da porta única e revisão adversarial, 10/10/2026). Até a A2 era por IP: 5
 # erros de QUALQUER pessoa no mesmo IP trancavam o Entrar de todos por 15 min, inclusive a senha de administrador, e até o

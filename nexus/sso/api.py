@@ -24,6 +24,7 @@ from . import arquivos as A
 from . import esquema as E
 from . import gravacao as G
 from . import limite
+from .publicas import ROTAS as ROTAS_PUBLICAS_DO_SSO
 from . import regras as R
 from .esquema import Recusa
 
@@ -32,15 +33,9 @@ ORIGENS_PADRAO = ("https://sso-zeladoria.gridco.com.br",)
 CABECALHOS = "authorization, content-type, apikey, x-client-info, prefer"
 MAX_JSON = 10 * E.MB                # o lote da Gestão (a planilha de presenças, a linha editada com as assinaturas)
 MAX_JSON_FORNECEDOR = 2 * E.MB      # o formulário do fornecedor (a maior linha real, 130 KB; o teto por linha, 1 MB)
-# as rotas públicas (sem login do Nexus): o passe ou a regra do anônimo decide
-PUBLICAS = frozenset({"sso.preflight", "sso.eu", "sso.ler", "sso.gravar", "sso.progresso", "sso.arquivo_enviar",
-                      "sso.funcao_upload", "sso.funcao_assinatura", "sso.arquivo_abrir", "sso.video",
-                      # o link da OS para o terceiro (06/12/2026, `osg_rotas.py`): o selo do link e o passe do CPF
-                      "sso.osg_pagina", "sso.osg_entrar", "sso.osg_dia", "sso.osg_apr", "sso.osg_epi", "sso.osg_rdo",
-                      "sso.osg_justificar", "sso.osg_finalizar", "sso.osg_checklist",
-                      # a conta da empresa terceira (07/12/2026, `conta_rotas.py`): o link de senha e a lista das OS
-                      "sso.conta_pagina", "sso.conta_criar", "sso.terceiro_pagina", "sso.terceiro_entrar",
-                      "sso.terceiro_oss"})
+# as rotas públicas (sem login do Nexus): o passe ou a regra do anônimo decide. A lista mora em `publicas.py`, que o
+# portão lê (21/12/2026)
+PUBLICAS = ROTAS_PUBLICAS_DO_SSO
 
 
 def aquecer_ao_subir(app) -> None:
