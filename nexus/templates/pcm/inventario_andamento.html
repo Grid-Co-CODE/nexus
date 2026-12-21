@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block titulo %}Andamento do inventário · Almoxarifado{% endblock %}
+{% block conteudo %}
+<link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='engenharia.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='pcm.css') }}">
+{# PCM → Almoxarifado → Inventário → Andamento (21/12/2026; o PCM, com o mockup de 18/12: "Andamento do inventário por
+   cliente", que só existia na planilha de Status): a auditoria do mês, uma barra por cliente com um quadrado por usina, e a
+   lista das usinas. A conta é a do nexus/pcm/inventario/andamento.py, a MESMA do selo do Por almoxarifado e da tela do
+   supervisor. Só leitura. Os filtros (cliente e situação) vêm no endereço: a página filtrada se manda por link. #}
+{% from "_explica.html" import explica %}
+{# o endereço de cada filtro: a página (escrita em cada link, a partir de `raiz`) mais o que este macro devolve, o "?..." #}
+{% macro q(cliente, situacao) %}{% if cliente or situacao %}?{% endif %}{% if cliente %}cliente={{ cliente|urlencode }}{% endif %}{% if cliente and situacao %}&amp;{% endif %}{% if situacao %}situacao={{ situacao }}{% endif %}{% endmacro %}
+<div class="pg alm inv">
+<p class="gc-eyebrow">PCM · Almoxarifado · Inventário</p>
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">Almoxarifado</h1>
+{% call explica('Como se conta o andamento') %}
+  <p><b>Auditada.</b> O técnico contou o almoxarifado inteiro neste mês e o PCM gravou. A contagem do mês que o PCM mandou
+    recontar inteira também conta: o técnico foi lá, e a recontagem fica como pendência.</p>
+  <p><b>Em andamento.</b> O técnico contou neste mês e o PCM ainda revisa ou grava.</p>
+  <p><b>A refazer.</b> Existe contagem, mas a última é de outro mês.</p>
+  <p><b>Nunca auditada.</b> Nenhuma contagem chegou pelo App de Campo.</p>
+  <p><b>Fora da conta.</b> A usina marcada como sem almoxarifado ou que guarda no de outra, e a que não tem almoxarifado
+    ligado no Fracttal nem marcação (marque em Ações, Usinas e almoxarifados).</p>
+  <p><b>Usina com mais de um almoxarifado.</b> Vale a pior situação: só está auditada com todos contados.</p>
+  <p><b>O dia.</b> É o da contagem do técnico, não o da gravação do PCM. A recontagem só de algumas peças não audita.</p>
+{% endcall %}</div>
+{% set aba_inventario = 'andamento' %}
+{% include "pcm/_almox_abas.html" %}
+
+{% if erro %}
+<div class="cn-erro" role="alert">Não consegui ler o inventário agora: {{ erro }}</div>
+{% else %}
+{% set c = contas %}
+<section class="kb-kpis" aria-label="Auditoria de {{ mes }}">
+  <a class="kb-kpi alm-and-kpi" href="{{ raiz }}/t/pcm/pecas/inventario/andamento{{ q(filtro.cliente, 'auditada') }}"><span class="kb-kpi-rot">Auditadas em {{ mes }}</span>
+    <span class="kb-kpi-linha"><b class="kb-kpi-v kb-kpi-v--ok">{% if c.pct is none %}–{% else %}{{ c.pct }}%{% endif %}</b>
+      <span class="kb-kpi-nota">{{ c.auditada }} de {{ c.total }} usinas</span></span></a>
+  <a class="kb-kpi alm-and-kpi" href="{{ raiz }}/t/pcm/pecas/inventario/andamento{{ q(filtro.cliente, 'andamento') }}"><span class="kb-kpi-rot">Em andamento</span>
+    <span class="kb-kpi-linha"><b class="kb-kpi-v">{{ c.andamento }}</b><span class="kb-kpi-nota">com o PCM</span></span></a>
+  <a class="kb-kpi alm-and-kpi" href="{{ raiz }}/t/pcm/pecas/inventario/andamento{{ q(filtro.cliente, 'refazer') }}"><span class="kb-kpi-rot">A refazer</span>
+    <span class="kb-kpi-linha"><b class="kb-kpi-v{% if c.refazer %} kb-kpi-v--alerta{% endif %}">{{ c.refazer }}</b><span class="kb-kpi-nota">última de outro mês</span></span></a>
+  <a class="kb-kpi alm-and-kpi" href="{{ raiz }}/t/pcm/pecas/inventario/andamento{{ q(filtro.cliente, 'nunca') }}"><span class="kb-kpi-rot">Nunca auditadas</span>
+    <span class="kb-kpi-linha"><b class="kb-kpi-v{% if c.nunca %} kb-kpi-v--critico{% endif %}">{{ c.nunca }}</b><span class="kb-kpi-nota">sem contagem</span></span></a>
+  <div class="kb-kpi"><span class="kb-kpi-rot">Mês a mês</span>
+    <span class="kb-kpi-linha alm-and-meses">{% for m in meses %}<span><b>{% if m.pct is none %}–{% else %}{{ m.pct }}%{% endif %}</b> {{ m.rotulo }}</span>{% endfor %}</span></div>
+</section>
+{% if not almox_lido or not marcacoes_lidas %}
+<p class="alm-and-aviso" role="status">{% if not almox_lido %}O saldo do Fracttal não foi lido agora: a ligação da usina com o almoxarifado pode estar incompleta. {% endif %}{% if not marcacoes_lidas %}As marcações de Usinas e almoxarifados não foram lidas agora.{% endif %}</p>
+{% endif %}
+
+<section class="inv-card alm-and-card">
+  <div class="alm-and-cab"><h2>Por cliente</h2>
+    {% if filtro.cliente %}<a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ raiz }}/t/pcm/pecas/inventario/andamento{{ q('', filtro.situacao) }}">Todos os clientes</a>{% endif %}</div>
+  <ul class="alm-and-clientes">
+  {% for g in clientes %}
+    <li class="alm-and-cli{% if filtro.cliente == g.cliente %} alm-and-cli--atual{% endif %}">
+      <a class="alm-and-cli-nome" href="{{ raiz }}/t/pcm/pecas/inventario/andamento{{ q(g.cliente, filtro.situacao) }}" title="Ver só {{ g.cliente }}">{{ g.cliente }}</a>
+      <span class="alm-and-barra" role="img" aria-label="{{ g.auditada }} de {{ g.total }} auditadas"><i style="width:{{ g.pct or 0 }}%"></i></span>
+      <b class="alm-and-cli-n"{% if not g.total %} title="Nenhuma usina deste cliente entra na conta"{% endif %}>{% if g.total %}{{ g.auditada }}/{{ g.total }}{% else %}–{% endif %}</b>
+      <span class="alm-and-quadros">{% for u in g.usinas %}<i class="alm-and-q alm-and-q--{{ u.tom }}" title="{{ u.nome }}: {{ u.rotulo }}{% if u.nota %} ({{ u.nota }}){% endif %}"></i>{% endfor %}</span>
+    </li>
+  {% else %}
+    <li class="alm-and-vazio">Nenhuma usina com local no Fracttal no cadastro.</li>
+  {% endfor %}
+  </ul>
+  <p class="alm-and-legenda"><span><i class="alm-and-q alm-and-q--ok"></i>auditada</span><span><i class="alm-and-q alm-and-q--info"></i>em andamento</span><span><i class="alm-and-q alm-and-q--alerta"></i>a refazer</span><span><i class="alm-and-q alm-and-q--critico"></i>nunca auditada</span><span><i class="alm-and-q alm-and-q--neutro"></i>fora da conta</span></p>
+</section>
+
+<section class="inv-card alm-and-card">
+  <div class="alm-and-cab"><h2>Usinas{% if filtro.cliente %} · {{ filtro.cliente }}{% endif %}</h2>
+    <nav class="alm-and-chips" aria-label="Situação">
+      <a class="gc-chip" href="{{ raiz }}/t/pcm/pecas/inventario/andamento{{ q(filtro.cliente, '') }}"{% if not filtro.situacao %} aria-pressed="true"{% endif %}>Todas</a>
+      {% for s in ('auditada', 'andamento', 'refazer', 'nunca', 'fora') %}
+      <a class="gc-chip" href="{{ raiz }}/t/pcm/pecas/inventario/andamento{{ q(filtro.cliente, s) }}"{% if filtro.situacao == s %} aria-pressed="true"{% endif %}>{{ rotulo[s] }} ({{ c[s] }})</a>
+      {% endfor %}
+    </nav></div>
+  <div class="alm-and-rola">
+  <table class="alm-t alm-and-t">
+    <thead><tr><th>Usina</th><th>Cliente</th><th>Situação</th><th>Última contagem</th><th>Almoxarifado</th></tr></thead>
+    <tbody>
+    {% for u in linhas %}
+      <tr{% if u.situacao == 'fora' %} class="alm-and-fora"{% endif %}>
+        <td><b>{{ u.nome }}</b></td>
+        <td>{{ u.cliente or '–' }}</td>
+        <td><span class="inv-selo{% if u.tom != 'neutro' %} inv-selo--{{ u.tom }}{% endif %}">{{ u.rotulo }}{% if u.recontagem and u.situacao == 'auditada' %} (recontagem pedida){% endif %}</span>
+          {% if u.nota %}<small class="alm-and-nota">{{ u.nota }}</small>{% endif %}</td>
+        <td>{{ u.ultima or '–' }}</td>
+        <td>{% for a in u.almoxarifados %}{{ a.nome }}{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="alm-and-vazio">Nenhuma usina neste filtro.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+</div>
+{% endblock %}

@@ -48,6 +48,25 @@ class Relogio:
         return self.t
 
 
+@pytest.fixture(autouse=True)
+def _regua_automatica_ligada(monkeypatch):
+    """Os testes daqui provam a régua automática LIGADA (como fica depois da prova no Fracttal de teste); a trava que a
+    segura até lá tem o teste dela (`test_a_regua_automatica_so_no_teste_ate_a_prova`)."""
+    from nexus.pcm.inventario import regua
+    monkeypatch.setattr(regua, "AUTOMATICA_SO_NO_TESTE", False)
+
+
+def test_a_regua_automatica_so_no_teste_ate_a_prova(app, monkeypatch):
+    """O que grava no Fracttal só vale depois da prova no almoxarifado de teste: até lá, a régua automática não roda nos
+    almoxarifados das usinas."""
+    from nexus.pcm.inventario import regua
+    monkeypatch.setattr(regua, "AUTOMATICA_SO_NO_TESTE", True)
+    monkeypatch.setitem(app.config, "NEXUS_ALMOX_TESTE_IDS", "777")
+    assert regua.automatica_vale(app.config, "777") and not regua.automatica_vale(app.config, "10")
+    monkeypatch.setattr(regua, "AUTOMATICA_SO_NO_TESTE", False)
+    assert regua.automatica_vale(app.config, "10")
+
+
 @pytest.fixture
 def grav(app, inv, tmp_path):  # noqa: F811
     """A pasta de dados no tmp_path, as esperas anotadas (nunca dormidas) e o relógio de mentira. Ao fim, nenhuma

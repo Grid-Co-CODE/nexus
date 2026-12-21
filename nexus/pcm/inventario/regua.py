@@ -686,6 +686,16 @@ def _classificar(v: dict, peca: dict | None) -> str:
 # A decisão entra no livro como acordado (o retrato de sempre, no nome de quem aprovou a contagem), e o evento `regua_gravada`
 # dela leva o motivo `AUTOMATICA`: a Auditoria diz que foi a régua, e não uma pessoa.
 AUTOMATICA = "régua automática: a peça não tinha mínimo nem máximo no Fracttal nem acordado no Nexus"
+# Até a prova no Fracttal de verdade (uma contagem gravada no almoxarifado de teste, lendo o mínimo e o máximo de volta), a
+# régua automática só roda no almoxarifado de teste (`A.ids_de_teste`): é a regra da casa para tudo que grava no Fracttal
+# (a OS pai, 04/11/2026). Nos almoxarifados das usinas a régua do fim da gravação segue como era, só com os acordados.
+# Provada, esta linha vira False (e o teste `test_a_regua_automatica_so_no_teste_ate_a_prova` sai junto).
+AUTOMATICA_SO_NO_TESTE = True
+
+
+def automatica_vale(cfg, almox) -> bool:
+    """A régua automática roda neste almoxarifado? (`AUTOMATICA_SO_NO_TESTE`.)"""
+    return not AUTOMATICA_SO_NO_TESTE or A.id_ou_vazio(almox) in A.ids_de_teste(cfg)
 
 
 def _usina_do_almox(eventos: list[dict], almox: str):

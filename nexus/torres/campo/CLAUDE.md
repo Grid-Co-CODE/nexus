@@ -42,6 +42,7 @@ o login do Fracttal de quem clica, como no OS Creator Web; ver "Aprovação de O
 | Central de atenção | `fato_ronda` e `fato_pt` (passo 4, ver "De onde vem o dado") + cadastro do Nexus | `visao.atencao` (conta nossa) |
 | Aprovação de OS (quadro por fatos desde 05/11/2026) | fila de verificação do Fracttal INTEIRA (só GET) + nota e fechamento do livro do App + os anexos das OS (1 GET por OS, lido por trás, e as fotos pelo S3) + as respostas e o GPS de cada foto (a leitura rápida: 2 GET por OS, sem baixar foto) + o tempo de execução da tarefa (`real_duration`, na própria fila) + o Responsável O&M da usina (cadastro); aprovar é o Concluir do OS Creator, no cartão ou em lote | `campo/prefiltro.py` (as colunas) sobre a conta pronta das regras copiadas do App; `campo/prefiltro_fundo.py` (as fotos e a leitura rápida) |
 | **Verificação de OS** (11/12/2026, logo depois da Aprovação) | a MESMA fila de revisão da Aprovação (status 2, `regras_app._FILA_CACHE`, sem pedido novo) + 3 GET por OS lidos por trás (anexos, subtarefas, recursos) + o cadastro (usina, cluster, cliente, Responsável UFV, gestor de contrato) + o livro `nexus_verificacao_os` (decisões e pendências) | **as regras da página de verificação, copiadas como estão** (`static/campo-verificacao-os-regras.js`, no navegador); `campo/verificacao_os.py` (a leitura), `campo/verificacao_os_registro.py` (o livro), `campo/verificacao_os_ia.py` (a IA). Ver "Verificação de OS" abaixo |
+| **Almoxarifado das minhas usinas** (21/12/2026, logo depois da Verificação) | o andamento do inventário do PCM (`pcm/inventario/andamento.py`) + o saldo do Almoxarifado do PCM (`pcm/almoxarifado.montar`) + o cadastro (de quem é cada usina e o técnico) | nenhuma conta nova: `torres/campo/almox_supervisor.py` só recorta. Ver "Almoxarifado das minhas usinas" abaixo |
 | Permissões de trabalho → **em Segurança · HSEQ > APR e PT desde 09/10/2026** (`/t/hseq/apr-pt`; `/t/campo/pt` leva para lá). O código continua aqui (`pagina_pt`, a aprovação `/t/campo/pt/<número>`, os PDFs da PT e da APR); a regra de lá está em `nexus/torres/hseq/CLAUDE.md` | `fato_pt` (+ `pt_app_campo` para o texto) | `visao.pts` (conta nossa) |
 | Rondas | `fato_ronda` (App, checklist da carga única, avulsa) + usinas mobilizadas do cadastro + `fato_fechamento` (última OS da usina) + a validação por foto (só sujidade e vegetação) | `visao.rondas` (conta nossa) |
 | Ronda avulsa (`/t/campo/rondas/avulsa`) | lançada à mão no Nexus, com o login do Fracttal | `campo/ronda_avulsa.py` |
@@ -4582,3 +4583,38 @@ Levi: "o back-end tem que ser muito bem feito", todo o cálculo no Nexus, "bem l
   um técnico tem até 1,2 KB (6 usinas), a do administrador 24 KB (146), e montar a lista leva menos de 1 ms.
 - **Prova:** `tests/test_campo_perf_app.py` (o cálculo e as rotas). O lado do App: `test_perf_minhas_usinas.py` na pasta
   do App de Campo.
+
+## Almoxarifado das minhas usinas (21/12/2026; `torres/campo/almox_supervisor.py`, `campo/almox_supervisor.html`)
+
+Pedido do PCM (21/12/2026, com o mockup de 18/12): o Supervisor de Contrato e o Supervisor de Campo veem o inventário e as
+peças das usinas DELES sem abrir o Almoxarifado do PCM. **Só leitura**: mínimo, máximo, cadastro e saldo quem muda é o PCM,
+na tela dele. Nada grava no banco nem no Fracttal.
+
+- **De onde vem (nenhuma conta nova):** a auditoria é a do `pcm/inventario/andamento.py` (a conta ÚNICA, a mesma do PCM:
+  se a tela contasse do seu jeito, o número do supervisor não bateria com o do PCM), recortada pelas usinas da pessoa com
+  `andamento.contas` e `andamento.pct_do_mes(..., so=)`; as peças são o `pcm/almoxarifado.montar()` (a cópia de 5 min do
+  PCM), com os rótulos de situação da tela do PCM. O andamento e o cadastro ficam na `visao._ler` (cópia de 5 min,
+  `CHAVE = ("campo_almox_supervisor", ...)`). A `fato_inventario.Recusada` vira a frase do erro na aba Auditorias, nunca
+  número pela metade; sem as peças, a auditoria segue e as colunas das peças ficam com "–".
+- **De quem é a usina:** o cadastro. `gestor_contrato_id` = Supervisor de Contrato, `responsavel_om_id` = Supervisor de
+  Campo (Responsável O&M), `tecnico_om_id` = o técnico (o nome decifrado só na memória, na tela). "Minhas usinas" = as
+  usinas em que a pessoa logada é uma das duas primeiras. A pessoa logada sai como no resto do Campo
+  (`_responsavel_do_login`): o papel do login do Fracttal e, sem ele, `visao.pessoa_do_login`; guardada na sessão
+  (`amx_pessoa_id`).
+- **Quem vê o quê:** a tela é dos setores PCM, Supervisão de Campo, Responsável UFV e Supervisor de Contrato
+  (`Tela.do_setor`) e do administrador. O administrador e o PCM veem todas as usinas, com o filtro "Supervisor" (digitável,
+  pelo nome; o nome de duas pessoas junta as duas carteiras); os supervisores, só as deles, e sem nenhuma, a frase "Nenhuma
+  usina no seu nome no Registro mestre". Outro setor que a tenha marcada em Base → Acessos leva 403 com a regra, a não ser que
+  a pessoa seja dona de usina. Com o portão por setor desligado (setor desconhecido) vale a carteira. O cliente nunca vê.
+- **A tela:** duas abas na mesma página (`?aba=pecas`; a troca no `static/campo-almoxarifado.js`, sem recarregar).
+  Auditorias: a faixa `kb-kpis` (clicar num número filtra a tabela), o mês a mês dos 3 meses, a tabela (a pior situação
+  primeiro, a de fora da conta no fim, apagada, com a nota), as Recontagens pendentes e o Por técnico; o "Copiar cobrança"
+  só na usina a refazer, nunca auditada ou com recontagem (a mensagem pronta, sem telefone nem WhatsApp). Peças: os números,
+  a tabela peça × usina com as peças com saldo e as abaixo do mínimo (a zerada sem mínimo é ruído para o supervisor: fica
+  na tela do PCM), com o filtro de usina e a busca. O CSS reusa o do PCM (`pcm.css`, só carregado) e o `kb-kpis` do
+  `engenharia.css`; o que é só desta tela, no `static/campo-almoxarifado.css` (prefixo `amx-`).
+- **Não tem (ainda):** a coluna Máximo (as linhas do saldo não trazem o máximo), os pedidos de peça das OS (dependem da
+  fila do Fracttal) e o "destino da avariada / parada há" (não há esse dado).
+- **Prova:** `tests/test_campo_almox_supervisor.py` (o recorte por pessoa, as contas, o vazio, a leitura recusada, quem
+  abre). Medido em 21/12/2026 numa cópia de prova com o banco de verdade, como administrador: 235 usinas, 951 linhas de
+  peças, a 1ª abertura em 5,4 s e a seguinte em 0,1 s; sem rolagem lateral a 375 px.

@@ -110,6 +110,13 @@ def fora_da_lista(b, usinas: dict, marcadas: dict) -> list[dict]:
 def almoxarifados_por_usina(b) -> tuple[dict, bool]:
     """({usina_id: [nomes dos almoxarifados]}, lido): o que o Fracttal liga a cada usina, pela mesma conta da tela do
     Almoxarifado (a de-para do local do almoxarifado). Sem o ciclo do App lido agora, ({}, False): a tela diz que não leu."""
+    por, lido = almox_ids_por_usina(b)
+    return {uid: sorted(set(a.values())) for uid, a in por.items()}, lido
+
+
+def almox_ids_por_usina(b) -> tuple[dict, bool]:
+    """({usina_id: {id do almoxarifado: nome}}, lido): a mesma ligação da `almoxarifados_por_usina`, com o ID de cada
+    almoxarifado (21/12/2026: o Andamento do inventário cruza a contagem, que vem pelo ID, com a usina)."""
     from . import almoxarifado
     try:
         d = almoxarifado.montar().dados or {}
@@ -130,7 +137,7 @@ def almoxarifados_por_usina(b) -> tuple[dict, bool]:
         donos = por_nome.get(_norm(c.get("usina"))) or []
         if str(c.get("id")) not in vistos and len(donos) == 1:      # o cartão sem saldo, pelo nome da usina (só o único)
             por.setdefault(donos[0], {})[str(c["id"])] = _txt(c.get("nome"))
-    return {uid: sorted(set(a.values())) for uid, a in por.items()}, True
+    return por, True
 
 
 def _quando(iso) -> str:

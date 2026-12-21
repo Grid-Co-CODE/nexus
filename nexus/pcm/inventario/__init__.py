@@ -69,6 +69,25 @@ def registrar(bp) -> None:
                                **R.montar_auditoria(current_app.config, telas.pode_programar(), str(a.get("tipo") or ""),
                                                     str(a.get("busca") or "")))
 
+    @bp.route("/pecas/inventario/andamento", endpoint="inventario_andamento")
+    def inventario_andamento():
+        """A parte Andamento (21/12/2026): a auditoria do mês por cliente e por usina, a conta do `andamento.py` (a mesma do
+        selo do Por almoxarifado e da tela do supervisor). Só leitura; os filtros de cliente e de situação vêm no endereço."""
+        from . import andamento as AN
+        d, erro = AN.lido(current_app.config)
+        f_cli, f_sit = str(request.args.get("cliente") or "").strip(), str(request.args.get("situacao") or "").strip()
+        if f_sit not in AN.ROTULO:
+            f_sit = ""
+        ctx = {"erro": erro, "filtro": {"cliente": f_cli, "situacao": f_sit}, "rotulo": AN.ROTULO, "tom": AN.TOM}
+        if d:
+            do_cliente = [x for x in d["linhas"] if not f_cli or x["cliente"] == f_cli]
+            ctx.update(clientes=d["clientes"], contas=AN.contas(do_cliente), mes=d["mes"],
+                       linhas=[x for x in do_cliente if not f_sit or x["situacao"] == f_sit],
+                       meses=[{"rotulo": m["rotulo"],
+                               "pct": AN.pct_do_mes(m["ids"], {x["id"] for x in do_cliente})} for m in d["meses"]],
+                       almox_lido=d["almox_lido"], marcacoes_lidas=d["marcacoes_lidas"])
+        return render_template("pcm/inventario_andamento.html", a_revisar=R.a_revisar(current_app.config), **ctx)
+
     @bp.route("/pecas/inventario/<contagem_id>", endpoint="inventario_contagem")
     def inventario_contagem(contagem_id):
         """A contagem aberta, SEM o Fracttal: o login dele não chega a `/t/pcm` (o cookie vale só em /os). O Sistema, o Δ e os seis

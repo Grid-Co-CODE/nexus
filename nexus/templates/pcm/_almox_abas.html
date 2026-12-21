@@ -2,8 +2,9 @@
    sobrecarregada"; no mockup, "11 abas viram 4"). Dois andares: os QUATRO GRUPOS (Minha fila, Estoque, Inventário, Ações) e,
    embaixo, as partes do grupo de agora. Os endereços de cada tela são os de sempre: só a navegação mudou.
    - Minha fila: a entrada (`/t/pcm/pecas`), o que espera o PCM hoje.
-   - Estoque: Por almoxarifado, Reposição, Catálogo e Avariadas, as quatro da tela principal (`?aba=`).
-   - Inventário: Contagens, Curadoria e Auditoria (o Andamento entra com a tela dele). O Mínimo e máximo saiu da navegação em 21/12/2026 (Levi: "pode
+   - Estoque: Por almoxarifado, Reposição, Catálogo e Avariadas, as quatro da tela principal (`?aba=`), e o Nº de série,
+     uma página à parte (`/t/pcm/pecas/serie`, as unidades com série que o App de Campo manda).
+   - Inventário: Contagens, Curadoria, Auditoria e Andamento. O Mínimo e máximo saiu da navegação em 21/12/2026 (Levi: "pode
      tirar o max e min"): a régua vai sozinha ao Fracttal depois de cada contagem gravada (`regua.gravar_acordados`).
    - Ações: Requisições, Usinas e almoxarifados, Transferir e Ligar peças.
    A página diz qual é a parte dela em `aba_inventario` antes de incluir (sem ela, as Contagens do inventário); a tela
@@ -11,7 +12,7 @@
    contagens esperam o PCM. 'nenhuma' (a tela principal sem o saldo do App) não marca grupo. `alm_filtro`: o "cliente=...&usina=..." que acompanha os links (o filtro do topo). #}
 {% set _aba = aba_inventario or 'inventario' %}
 {% set _principal = _aba == 'principal' %}
-{% set _grupo = 'estoque' if _principal else ('nenhum' if _aba == 'nenhuma' else ('inventario' if _aba in ('inventario', 'curadoria', 'auditoria', 'andamento', 'regua') else 'acoes')) %}
+{% set _grupo = 'estoque' if (_principal or _aba == 'serie') else ('nenhum' if _aba == 'nenhuma' else ('inventario' if _aba in ('inventario', 'curadoria', 'auditoria', 'andamento', 'regua') else 'acoes')) %}
 {% set _q = ('?' ~ alm_filtro) if alm_filtro else '' %}
 {% set _e = ('&' ~ alm_filtro) if alm_filtro else '' %}
 <nav class="alm-abas" role="tablist" aria-label="Partes do almoxarifado" data-alm-grupos>
@@ -20,7 +21,7 @@
   <button type="button" class="alm-aba" role="tab" aria-selected="false" data-grupo="estoque"><i class="ph ph-package" aria-hidden="true"></i> Estoque</button>
   {% else %}
   <a class="alm-aba" role="tab" aria-selected="false" href="{{ raiz }}/t/pcm/pecas?aba=fila{{ _e }}"><i class="ph ph-tray" aria-hidden="true"></i> Minha fila</a>
-  <a class="alm-aba" role="tab" aria-selected="false" href="{{ raiz }}/t/pcm/pecas?aba=almoxarifados{{ _e }}"><i class="ph ph-package" aria-hidden="true"></i> Estoque</a>
+  <a class="alm-aba" role="tab" aria-selected="{{ 'true' if _grupo == 'estoque' else 'false' }}" href="{{ raiz }}/t/pcm/pecas?aba=almoxarifados{{ _e }}"><i class="ph ph-package" aria-hidden="true"></i> Estoque</a>
   {% endif %}
   <a class="alm-aba" role="tab" aria-selected="{{ 'true' if _grupo == 'inventario' else 'false' }}" href="{{ raiz }}/t/pcm/pecas/inventario{{ _q }}"><i class="ph ph-clipboard-text" aria-hidden="true"></i> Inventário{% if a_revisar %} ({{ a_revisar }}){% endif %}</a>
   <a class="alm-aba" role="tab" aria-selected="{{ 'true' if _grupo == 'acoes' else 'false' }}" href="{{ raiz }}/t/pcm/pecas/requisicoes{{ _q }}"><i class="ph ph-gear-six" aria-hidden="true"></i> Ações</a>
@@ -31,11 +32,20 @@
   {% for chave, rotulo in (('almoxarifados', 'Por almoxarifado'), ('reposicao', 'Reposição'), ('catalogo', 'Catálogo'), ('avariadas', 'Avariadas')) %}
   <a class="alm-suba" href="?aba={{ chave }}{{ _e }}" data-aba="{{ chave }}">{{ rotulo }}{% if alm_n and alm_n.get(chave) is not none %} <i class="alm-sub-n">{{ alm_n[chave] }}</i>{% endif %}</a>
   {% endfor %}
+  <a class="alm-suba" href="{{ raiz }}/t/pcm/pecas/serie{{ _q }}">Nº de série</a>
+</nav>
+{% elif _aba == 'serie' %}
+{# o Nº de série é uma página à parte (as unidades que o App manda): as quatro do estoque viram links para a tela principal #}
+<nav class="pg-seg alm-sub" aria-label="Partes do estoque">
+  {% for chave, rotulo in (('almoxarifados', 'Por almoxarifado'), ('reposicao', 'Reposição'), ('catalogo', 'Catálogo'), ('avariadas', 'Avariadas')) %}
+  <a class="alm-suba" href="{{ raiz }}/t/pcm/pecas?aba={{ chave }}{{ _e }}">{{ rotulo }}</a>
+  {% endfor %}
+  <a class="alm-suba" href="{{ raiz }}/t/pcm/pecas/serie{{ _q }}" aria-current="page">Nº de série</a>
 </nav>
 {% elif _grupo == 'inventario' %}
 <nav class="pg-seg alm-sub" aria-label="Partes do inventário">
   <a class="alm-suba" href="{{ raiz }}/t/pcm/pecas/inventario{{ _q }}"{% if _aba == 'inventario' %} aria-current="page"{% endif %}>Contagens{% if a_revisar %} <i class="alm-sub-n">{{ a_revisar }}</i>{% endif %}</a>
-  {% for chave, rotulo in (('curadoria', 'Curadoria'), ('auditoria', 'Auditoria')) %}
+  {% for chave, rotulo in (('curadoria', 'Curadoria'), ('auditoria', 'Auditoria'), ('andamento', 'Andamento')) %}
   <a class="alm-suba" href="{{ raiz }}/t/pcm/pecas/inventario/{{ chave }}{{ _q }}"{% if _aba == chave %} aria-current="page"{% endif %}>{{ rotulo }}</a>
   {% endfor %}
 </nav>

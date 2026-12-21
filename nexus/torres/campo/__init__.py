@@ -118,6 +118,15 @@ TORRE = Torre(
              "Fila de verificação do Fracttal (subtarefas, anexos e recursos lidos por trás) + o livro "
              "nexus_verificacao_os",
              do_setor=(SID.PCM, SID.SUPERVISAO_CAMPO, SID.RESPONSAVEL_UFV)),
+        # o Almoxarifado das minhas usinas (21/12/2026, pedido do PCM com o mockup de 18/12): o inventário e as peças das
+        # usinas do supervisor, só leitura (só o PCM edita, no Almoxarifado dele). O recorte por pessoa (as usinas em que
+        # ela é o Supervisor de Contrato ou o de Campo; o PCM e o administrador veem todas) é conferido na rota
+        # (almox_supervisor.py)
+        Tela("almoxarifado", "Almoxarifado das minhas usinas",
+             "Nas minhas usinas, o inventário do mês foi feito, e quais peças estão abaixo do mínimo ou avariadas?",
+             "Andamento do inventário e saldo do almoxarifado do PCM (o livro do App e o do inventário) + cadastro do "
+             "Nexus; só leitura",
+             do_setor=(SID.PCM, SID.SUPERVISAO_CAMPO, SID.RESPONSAVEL_UFV, SID.SUPERVISOR_CONTRATO)),
         # As Permissões de trabalho foram para Segurança · HSEQ > APR e PT em 09/10/2026 (Levi: "quero que esse visual e
         # caminho vá para APR e PT de Segurança · HSEQ"): o código continua aqui (`pagina_pt`, a aprovação, os PDFs), a
         # tela mora lá e o endereço antigo leva para lá.
@@ -2441,3 +2450,5 @@ from . import insights_tela  # noqa: E402,F401
 from . import verificacao_os_tela  # noqa: E402,F401
 # a Performance no App de Campo (11/12/2026): as três rotas públicas de "Minhas usinas", em perf_tela.py
 from . import perf_tela  # noqa: E402,F401
+# o Almoxarifado das minhas usinas (21/12/2026): o inventário e as peças das usinas do supervisor, só leitura
+from . import almox_supervisor  # noqa: E402,F401

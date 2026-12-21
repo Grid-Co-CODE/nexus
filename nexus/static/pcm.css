@@ -1288,6 +1288,9 @@ details.pgc-clu--sem{border-style:dashed}
 /* a barra some nas abas sem tabela para filtrar (Por almoxarifado, Cadastro a corrigir): o `.cn-filtros{display:flex}` da casa
    vence o [hidden] do navegador, então o atributo sozinho não esconderia (30/10/2026) */
 .alm-filtros[hidden]{display:none}
+/* cada rótulo anda com o campo dele (21/12/2026: com quatro campos, na quebra de linha o rótulo ficava longe do campo) */
+.alm-campo{display:flex;align-items:center;gap:8px;flex:1 1 200px;min-width:0}
+.alm-campo .gc-rotulo{flex:none}
 .alm-curva{font:700 12.5px var(--font-mono);color:var(--tinta)}
 /* o cartão das Avariadas é um botão que abre a aba (30/10/2026): a mesma aparência dos outros números, sem a caixa do botão. O
    recuo e o filete vêm do .kb-kpi (e das regras de 2 colunas, que têm mais peso e seguem valendo) */
@@ -2223,3 +2226,71 @@ a.tt-kpi-n:focus-visible{outline:2px solid var(--foco);outline-offset:2px;border
   .alm-fila-onde{display:none}
   .alm-fila-t small{white-space:normal}
 }
+
+/* ── Andamento do inventário (21/12/2026; nexus/templates/pcm/inventario_andamento.html): a barra por cliente com um quadrado
+   por usina, e a lista. As cores são as dos selos (ok, info, alerta, crítico), iguais nas telas do PCM e na do supervisor */
+.alm-and-kpi{display:block;text-decoration:none;color:inherit}
+.alm-and-kpi:hover .kb-kpi-rot{color:var(--tinta)}
+.alm-and-meses{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:12px;color:var(--mudo)}
+.alm-and-meses>span{white-space:nowrap}
+.alm-and-meses b{font-size:14px;color:var(--tinta)}
+.alm-and-aviso{margin:10px 0 0;font-size:12.5px;color:var(--alerta)}
+.alm-and-card{margin-top:14px;padding:14px 16px}
+.alm-and-cab{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;margin-bottom:10px}
+.alm-and-cab h2{margin:0;font:700 15px/20px var(--font-sans)}
+.alm-and-chips{display:flex;gap:6px;flex-wrap:wrap}
+.alm-and-chips .gc-chip{text-decoration:none;color:var(--tinta-2)}
+.alm-and-clientes{list-style:none;margin:0;padding:0}
+.alm-and-cli{display:grid;grid-template-columns:minmax(120px,200px) minmax(80px,180px) 52px minmax(0,1fr);gap:6px 12px;align-items:center;
+  padding:8px 0;border-top:1px solid var(--linha)}
+.alm-and-cli:first-child{border-top:0}
+.alm-and-cli-nome{font-weight:600;color:var(--tinta);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alm-and-cli-nome:hover,.alm-and-cli--atual .alm-and-cli-nome{color:var(--verde)}
+.alm-and-barra{display:block;height:8px;border-radius:999px;background:var(--superficie-3);overflow:hidden}
+.alm-and-barra>i{display:block;height:100%;border-radius:999px;background:var(--ok)}
+.alm-and-cli-n{font:700 12.5px/16px var(--font-sans);color:var(--tinta-2);text-align:right;font-variant-numeric:tabular-nums}
+.alm-and-quadros{display:flex;gap:3px;flex-wrap:wrap}
+.alm-and-q{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--superficie-3);border:1px solid var(--linha-forte)}
+.alm-and-q--ok{background:var(--ok);border-color:var(--ok)}
+.alm-and-q--info{background:var(--info);border-color:var(--info)}
+.alm-and-q--alerta{background:var(--alerta);border-color:var(--alerta)}
+.alm-and-q--critico{background:var(--critico);border-color:var(--critico)}
+.alm-and-legenda{display:flex;gap:6px 16px;flex-wrap:wrap;margin:12px 0 0;font-size:12px;color:var(--mudo)}
+.alm-and-legenda span{display:inline-flex;align-items:center;gap:6px}
+.alm-and-rola{overflow-x:auto}
+.alm-and-t{width:100%;min-width:620px}
+.alm-and-t th,.alm-and-t td{text-align:center}
+.alm-and-t th:first-child,.alm-and-t td:first-child{text-align:left}
+.alm-and-fora td{color:var(--fraco)}
+.alm-and-nota{display:block;margin-top:2px;font-size:11.5px;color:var(--mudo)}
+.alm-and-vazio{padding:14px 0;color:var(--mudo);text-align:center}
+@media (max-width:640px){
+  .alm-and-cli{grid-template-columns:minmax(0,1fr) 52px}
+  .alm-and-barra{grid-column:1 / -1;grid-row:2}
+  .alm-and-quadros{grid-column:1 / -1}
+}
+/* o Por almoxarifado dentro do filtro (21/12/2026): a linha dos números some pelo filtro, e a das peças (aberta embaixo) com ela */
+.alm-lista .alm-linha>tr[hidden]~tr{display:none}
+.alm-selo-aud{margin-right:4px}
+/* a Reposição por peça (21/12/2026): o botão que troca a tabela e a lista dos almoxarifados em que a peça falta */
+.alm-rep-vistas{margin:4px 0 10px}
+.alm-rep-onde summary{cursor:pointer;color:var(--tinta-2)}
+.alm-rep-onde ul{margin:6px 0 2px;padding:0 0 0 16px;font-size:12.5px;line-height:1.6}
+.alm-rep-peca td[data-r="Onde falta"]{text-align:left}
+
+/* PCM → Almoxarifado → Estoque → Nº de série (21/12/2026, pcm/inventario_series.html): o cartão da lista, os chips colados ao
+   cabeçalho dele, o número "Pedem atenção" que é link (sem o sublinhado do <a>), a série e o código sem partir no hífen e as
+   miniaturas das fotos lado a lado */
+.sr-card{margin-top:16px}
+.sr-chips{margin:0;padding:10px 14px 4px}
+.sr-kpi-ir{text-decoration:none;color:inherit}
+.sr-kpi-ir:hover .kb-kpi-rot,.sr-kpi-ir[aria-current] .kb-kpi-rot{color:var(--tinta)}
+.sr-serie{white-space:nowrap}
+/* o que o técnico digitou no campo da série com 30 e tantos caracteres (o caso de 21/12/2026: 39) alargava a tabela além do
+   cartão; a série comprida quebra, a de tamanho normal segue inteira */
+.sr-serie--longa{display:inline-block;max-width:24ch;white-space:normal;overflow-wrap:anywhere}
+.sr-fotos{display:flex;flex-wrap:wrap;gap:6px}
+.sr-fotos .alm-det{white-space:nowrap}
+/* no celular a linha vira cartão: a série comprida (20 e tantos caracteres) inteira alargava a tabela além da tela e
+   cortava a direita de todos os cartões; ali ela quebra onde couber */
+@media (max-width:640px){.sr-fotos{justify-content:flex-end}.sr-serie{white-space:normal;overflow-wrap:anywhere;text-align:right}}

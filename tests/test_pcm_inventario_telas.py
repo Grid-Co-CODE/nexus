@@ -1340,11 +1340,11 @@ def test_os_quatro_grupos_e_a_fila_na_entrada(app, inv, falso, monkeypatch):
 
 
 GRUPOS = ["Minha fila", "Estoque", "Inventário", "Ações"]
-PARTES_DO_INVENTARIO = ["Contagens", "Curadoria", "Auditoria"]
+PARTES_DO_INVENTARIO = ["Contagens", "Curadoria", "Auditoria", "Andamento"]
 
 
 def test_as_partes_do_inventario_ficam_juntas(app, inv, falso, monkeypatch):
-    """As partes do inventário (Contagens, Curadoria e Auditoria) ficam juntas na fila de baixo, em toda página
+    """As partes do inventário (Contagens, Curadoria, Auditoria e Andamento) ficam juntas na fila de baixo, em toda página
     delas, com a de agora marcada e o grupo Inventário marcado em cima. A página da régua, que saiu da navegação em 21/12/2026,
     segue no endereço dela, com o grupo marcado e nenhuma parte."""
     _semear_almox(inv)
@@ -1548,3 +1548,33 @@ def test_o_filtro_por_usina(app, inv, falso, monkeypatch):
     assert "Contagens recebidas (1)" in so and '<option value="Altair" selected>Altair</option>' in so
     outra = c.get(LISTA, query_string={"usina": "Outra usina"}).get_data(as_text=True)
     assert "Contagens recebidas (0)" in outra and f"{LISTA}/C-1" not in outra
+
+
+def test_o_andamento_abre_no_grupo_inventario_com_a_conta_do_mes(app, inv, falso, monkeypatch):
+    """Inventário → Andamento (21/12/2026): a auditoria do mês por cliente e por usina, só leitura. A conta é a do
+    `andamento.py` (provada em tests/test_pcm_inventario_andamento.py); aqui, que a página abre, marca a parte dela e traz os
+    números e a lista, e que o filtro de situação que não existe é ignorado."""
+    _semear_almox(inv)
+    _publicar(inv, _linha("C-1", "L1", "501", "3"))
+    c = _pcm(app, monkeypatch)
+    r = c.get("/t/pcm/pecas/inventario/andamento")
+    assert r.status_code == 200
+    html = r.get_data(as_text=True)
+    sub = html.split('aria-label="Partes do inventário"')[1].split("</nav>")[0]
+    assert re.search(r'href="/t/pcm/pecas/inventario/andamento" aria-current="page">Andamento', sub)
+    for texto in ("Auditadas em", "Em andamento", "A refazer", "Nunca auditadas", "Mês a mês", "Por cliente"):
+        assert texto in html
+    assert c.get("/t/pcm/pecas/inventario/andamento?situacao=inventada").status_code == 200
+
+
+def test_o_estoque_filtra_por_cliente_e_usina(app, inv, falso, monkeypatch):
+    """O filtro de cliente e de usina do Estoque (21/12/2026, o PCM: "filtro por cliente e por usina na tela principal"): os
+    dois campos no filtro da página, e o Por almoxarifado dentro do filtro (a linha de cada almoxarifado diz o cliente e a
+    usina dela)."""
+    _semear_almox(inv)
+    c = _pcm(app, monkeypatch)
+    html = c.get("/t/pcm/pecas").get_data(as_text=True)
+    filtro = html.split('data-alm-filtro')[1].split("</form>")[0]
+    assert 'name="cliente"' in filtro and 'name="usina"' in filtro and 'name="almox"' in filtro
+    lista = html.split('data-fl-nome="alm-lista"')[1].split("</table>")[0]
+    assert re.search(r'<tr data-fl-linha data-f-almox="[^"]+" data-f-cliente="[^"]*" data-f-usina="[^"]*"', lista)

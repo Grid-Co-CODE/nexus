@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block titulo %}{{ tela.nome }}{% endblock %}
+{% block conteudo %}
+<link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='engenharia.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='pcm.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='campo-almoxarifado.css') }}">
+{# Almoxarifado das minhas usinas (Usinas 360°, 21/12/2026, pedido do PCM com o mockup de 18/12): o inventário e as peças
+   das usinas do supervisor, só leitura. A montagem e o recorte por pessoa: nexus/torres/campo/almox_supervisor.py; a conta
+   da auditoria é a do PCM (nexus/pcm/inventario/andamento.py) e a das peças, a do Almoxarifado do PCM. As classes inv-*,
+   alm-* e pg-seg vêm do pcm.css (sem mexer nele); kb-kpis, do engenharia.css; as amx-*, do campo-almoxarifado.css. A troca
+   de aba, o filtro dos números e o Copiar cobrança: static/campo-almoxarifado.js. #}
+{% from "_explica.html" import explica %}
+{% macro qtd(v) %}{% if v is none %}<span class="mudo">–</span>{% else %}{{ '%g'|format(v) }}{% endif %}{% endmacro %}
+<div class="pg amx" data-amx>
+<p class="gc-eyebrow">Usinas 360°</p>
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">{{ tela.nome }}</h1>
+{% call explica('Entenda esta tela') %}<p><b>De onde vem.</b> A auditoria é a mesma conta do Almoxarifado do PCM (o
+  andamento do inventário): o que o técnico contou pelo App de Campo e o PCM gravou no Fracttal. As peças são o saldo do
+  Fracttal pela varredura diária do App, o mesmo da tela do PCM. As usinas são as do Registro mestre em que você é o
+  Supervisor de Contrato ou o Supervisor de Campo; o PCM e os administradores veem todas e escolhem um supervisor.</p>
+<p><b>Como se conta.</b> Auditada: o inventário inteiro foi contado neste mês e gravado pelo PCM. Em andamento: o técnico
+  contou e o PCM ainda revisa. A refazer: a última contagem é de outro mês. Nunca auditada: nenhuma contagem conhecida. A
+  usina com dois almoxarifados fica com a pior situação deles. A usina sem almoxarifado, ou que guarda no de outra, fica fora
+  da conta, no fim da tabela. O % do mês é das usinas que contam.</p>
+<p><b>Como ler.</b> Clique num número do alto para ver só aquelas usinas; clique de novo para ver todas. O Copiar cobrança
+  copia uma mensagem pronta para você colar onde quiser. Na aba Peças entram as peças com saldo e as abaixo do mínimo; a
+  zerada sem mínimo fica só na tela do PCM.</p>{% endcall %}</div>
+<p class="lead">Nas minhas usinas, o inventário do mês foi feito, e quais peças estão abaixo do mínimo ou avariadas?</p>
+
+{% if not pode %}
+<p class="aviso" role="alert">{{ regra }}</p>
+{% else %}
+
+{% if todas %}
+{# o filtro "Supervisor" do PCM e do administrador: digitável (lista-sugestoes.js), escolher na lista envia #}
+<form class="amx-filtros" method="get" action="{{ url_for('torre_campo.almoxarifado') }}" data-amx-form>
+  <label class="gc-rotulo" for="amx-sup">Supervisor</label>
+  <input class="gc-campo" id="amx-sup" name="supervisor" value="{{ escolhido }}" data-lista="amx-sups" autocomplete="off"
+         spellcheck="false" placeholder="Todas as usinas (digite um nome)">
+  <input type="hidden" name="aba" value="{{ aba }}" data-amx-aba-campo>
+  <button class="gc-btn gc-btn--contorno" type="submit" title="Mostra só as usinas deste supervisor">Filtrar</button>
+  {% if escolhido %}<a class="gc-btn gc-btn--fantasma" href="{{ url_for('torre_campo.almoxarifado', aba=aba) }}" title="Volta a todas as usinas">Todas</a>{% endif %}
+</form>
+<script type="application/json" id="amx-sups">{{ supervisores|map(attribute='nome')|unique|list|tojson }}</script>
+{% endif %}
+{% if cadastro_erro %}<p class="aviso" role="status">O cadastro das usinas não foi lido agora ({{ cadastro_erro }}): sem ele não se sabe de quem é cada usina.</p>{% endif %}
+
+{% if d.vazio %}
+<p class="aviso" role="status">{{ vazio_frase }}</p>
+{% else %}
+
+<nav class="pg-seg amx-abas" aria-label="Abas">
+  <a href="?{{ {'aba': 'auditorias', 'supervisor': escolhido}|urlencode }}" data-amx-aba="auditorias"{% if aba == 'auditorias' %} aria-current="page"{% endif %}>Auditorias</a>
+  <a href="?{{ {'aba': 'pecas', 'supervisor': escolhido}|urlencode }}" data-amx-aba="pecas"{% if aba == 'pecas' %} aria-current="page"{% endif %}>Peças</a>
+</nav>
+
+{# ── Auditorias ── #}
+<section class="amx-painel" data-amx-painel="auditorias"{% if aba != 'auditorias' %} hidden{% endif %}>
+{% if d.and_erro %}
+  <p class="aviso" role="alert">{{ d.and_erro }}</p>
+{% else %}
+  {% set c = d.contas %}
+  <section class="kb-kpis amx-kpis" aria-label="A auditoria do mês">
+    <button type="button" class="kb-kpi alm-kpi-ir" data-amx-filtro="auditada" aria-pressed="false" title="Ver só as auditadas"><span class="kb-kpi-rot">Auditadas em {{ d.mes }}</span>
+      <span class="kb-kpi-linha"><b class="kb-kpi-v{% if c.pct is not none and c.pct == 100 %} kb-kpi-v--ok{% endif %}">{{ '–' if c.pct is none else c.pct ~ '%' }}</b><span class="kb-kpi-nota"><b>{{ c.auditada }}</b> de {{ c.total }} usinas</span></span></button>
+    <button type="button" class="kb-kpi alm-kpi-ir" data-amx-filtro="andamento" aria-pressed="false" title="Ver só as em andamento"><span class="kb-kpi-rot">Em andamento</span>
+      <span class="kb-kpi-linha"><b class="kb-kpi-v">{{ c.andamento }}</b><span class="kb-kpi-nota">o PCM revisa</span></span></button>
+    <button type="button" class="kb-kpi alm-kpi-ir" data-amx-filtro="refazer" aria-pressed="false" title="Ver só as a refazer"><span class="kb-kpi-rot">A refazer</span>
+      <span class="kb-kpi-linha"><b class="kb-kpi-v{% if c.refazer %} kb-kpi-v--alerta{% endif %}">{{ c.refazer }}</b><span class="kb-kpi-nota">contagem de outro mês</span></span></button>
+    <button type="button" class="kb-kpi alm-kpi-ir" data-amx-filtro="nunca" aria-pressed="false" title="Ver só as nunca auditadas"><span class="kb-kpi-rot">Nunca auditadas</span>
+      <span class="kb-kpi-linha"><b class="kb-kpi-v{% if c.nunca %} kb-kpi-v--critico{% endif %}">{{ c.nunca }}</b><span class="kb-kpi-nota">sem contagem</span></span></button>
+    <div class="kb-kpi"><span class="kb-kpi-rot">Mês a mês</span>
+      <div class="kb-kpi-linha amx-meses">{% for m in d.meses %}<span>{{ m.rotulo }} <b>{{ '–' if m.pct is none else m.pct ~ '%' }}</b></span>{% endfor %}</div></div>
+  </section>
+
+  <div class="inv-card amx-tabela">
+    <div class="inv-card-cab"><h3>Minhas usinas</h3><span class="inv-card-nota" data-amx-conta>{{ d.linhas|length }} usinas</span></div>
+    {% if d.pecas_aviso %}<p class="inv-card-corpo mudo">{{ d.pecas_aviso }} As colunas das peças ficam com "–".</p>{% endif %}
+    {% if d.linhas %}
+    <div class="amx-rola">
+    <table class="alm-t">
+      <thead><tr><th>Usina</th><th>Técnico</th><th>Situação da auditoria</th><th>Última contagem</th>
+        <th class="num">Peças</th><th class="num">Abaixo do mín.</th><th class="num">Avariadas</th><th><span class="sr-only">Ação</span></th></tr></thead>
+      <tbody>
+      {% for l in d.linhas %}
+      <tr data-sit="{{ l.situacao }}"{% if l.situacao == 'fora' %} class="amx-fora"{% endif %}>
+        <td data-r="Usina"><span class="alm-v"><b>{{ l.nome }}</b>{% if l.cliente %}<span class="alm-det">{{ l.cliente }}</span>{% endif %}</span></td>
+        <td data-r="Técnico"><span class="alm-v">{{ l.tecnico or '–' }}</span></td>
+        <td data-r="Situação"><span class="alm-v">{% if l.situacao == 'fora' %}<span class="inv-selo">{{ l.rotulo }}</span><span class="alm-det">{{ l.nota }}</span>
+          {% else %}<span class="inv-selo inv-selo--{{ l.tom }}">{{ l.rotulo }}</span>{% endif %}</span></td>
+        <td data-r="Última contagem"><span class="alm-v">{{ l.ultima or '–' }}</span></td>
+        {% set p = l.pecas %}
+        <td data-r="Peças" class="num"><span class="alm-v">{{ qtd(p.pecas if p else none) }}</span></td>
+        <td data-r="Abaixo do mín." class="num"><span class="alm-v{% if p and p.abaixo %} alm-falta{% endif %}">{{ qtd(p.abaixo if p else none) }}</span></td>
+        <td data-r="Avariadas" class="num"><span class="alm-v{% if p and p.avariadas %} alm-aviso{% endif %}">{{ qtd(p.avariadas if p else none) }}</span></td>
+        <td class="alm-acao">{% if l.cobranca %}<button type="button" class="gc-btn gc-btn--contorno amx-copiar" data-amx-copiar="{{ l.cobranca }}" title="Copia a mensagem pronta para colar onde quiser">Copiar cobrança</button>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="inv-card-corpo mudo" data-amx-nenhuma hidden>Nenhuma usina nesta situação.</p>
+    {% else %}<p class="inv-card-corpo mudo">Nenhuma destas usinas tem local no Fracttal para contar.</p>{% endif %}
+  </div>
+
+  <div class="amx-lado">
+    {% if d.recontagens %}
+    <div class="inv-card">
+      <div class="inv-card-cab"><h3>Recontagens pendentes</h3><span class="inv-card-nota">o PCM pediu, o técnico ainda não recontou</span></div>
+      <table class="alm-t">
+        <thead><tr><th>Usina</th><th>O que recontar</th><th>Pedida em</th></tr></thead>
+        <tbody>{% for r in d.recontagens %}
+          <tr><td data-r="Usina"><span class="alm-v">{{ r.usina }}</span></td><td data-r="O que"><span class="alm-v">{{ r.o_que }}</span></td>
+            <td data-r="Pedida em"><span class="alm-v">{{ r.pedida }}<span class="alm-det">há {{ r.dias }} {{ 'dia' if r.dias == 1 else 'dias' }}</span></span></td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+    {% endif %}
+    {% if d.tecnicos %}
+    <div class="inv-card">
+      <div class="inv-card-cab"><h3>Por técnico</h3><span class="inv-card-nota">auditadas no mês / usinas do técnico</span></div>
+      <ul class="amx-tecs">{% for t in d.tecnicos %}
+        <li><span{% if t.sem %} class="mudo"{% endif %}>{{ t.nome }}</span><b class="{{ 'alm-ok' if t.auditadas == t.usinas else 'alm-aviso' if t.auditadas else 'alm-falta' }}">{{ t.auditadas }} / {{ t.usinas }}</b></li>
+      {% endfor %}</ul>
+    </div>
+    {% endif %}
+  </div>
+{% endif %}
+</section>
+
+{# ── Peças ── #}
+<section class="amx-painel" data-amx-painel="pecas"{% if aba != 'pecas' %} hidden{% endif %}>
+{% if not d.pecas_ok %}
+  <p class="aviso" role="alert">{{ d.pecas_aviso }}</p>
+{% else %}
+  {% set k = d.pecas_contas %}
+  <section class="kb-kpis amx-kpis amx-kpis--4" aria-label="As peças das minhas usinas">
+    <div class="kb-kpi"><span class="kb-kpi-rot">Peças com saldo</span>
+      <div class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.com_saldo }}</b><span class="kb-kpi-nota">peça × almoxarifado</span></div></div>
+    <div class="kb-kpi"><span class="kb-kpi-rot">Abaixo do mínimo</span>
+      <div class="kb-kpi-linha"><b class="kb-kpi-v{% if k.abaixo %} kb-kpi-v--critico{% endif %}">{{ k.abaixo }}</b><span class="kb-kpi-nota">a repor</span></div></div>
+    <div class="kb-kpi"><span class="kb-kpi-rot">Avariadas guardadas</span>
+      <div class="kb-kpi-linha"><b class="kb-kpi-v{% if k.avariadas %} kb-kpi-v--alerta{% endif %}">{{ k.avariadas }}</b><span class="kb-kpi-nota">com saldo</span></div></div>
+    <div class="kb-kpi"><span class="kb-kpi-rot">Usinas</span>
+      <div class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.usinas }}</b><span class="kb-kpi-nota">com peça no Fracttal</span></div></div>
+  </section>
+  <p class="mudo amx-so-leitura">Só leitura: mínimo, máximo, cadastro e saldo quem muda é o PCM.</p>
+
+  <div class="inv-card">
+    <div class="amx-filtros amx-filtros--pecas">
+      <label class="gc-rotulo" for="amx-usina">Usina</label>
+      <input class="gc-campo" id="amx-usina" data-lista="amx-usinas" data-amx-usina autocomplete="off" spellcheck="false" placeholder="Todas as usinas">
+      <label class="gc-rotulo" for="amx-busca">Peça</label>
+      <input class="gc-campo" id="amx-busca" type="search" data-amx-busca placeholder="código ou nome" enterkeyhint="search">
+      <span class="inv-card-nota" data-amx-conta-pecas>{{ d.pecas|length }} linhas</span>
+    </div>
+    <script type="application/json" id="amx-usinas">{{ d.usinas_pecas|tojson }}</script>
+    {% if d.pecas %}
+    <div class="amx-rola">
+    <table class="alm-t">
+      <thead><tr><th>Usina</th><th>Peça</th><th class="num">Saldo</th><th class="num">Mín.</th><th>Situação</th></tr></thead>
+      <tbody>
+      {% for x in d.pecas %}
+      <tr data-amx-peca data-usina="{{ x.usina or 'Sem usina' }}" data-busca="{{ (x.codigo ~ ' ' ~ x.nome)|lower }}">
+        <td data-r="Usina"><span class="alm-v">{{ x.usina or '–' }}<span class="alm-det">{{ x.almox }}</span></span></td>
+        <td data-r="Peça"><span class="alm-v"><b>{{ x.codigo }}</b><span class="alm-det">{{ x.nome }}</span></span></td>
+        <td data-r="Saldo" class="num"><span class="alm-v">{{ qtd(x.saldo) }} <span class="alm-un">{{ x.unidade }}</span></span></td>
+        <td data-r="Mín." class="num"><span class="alm-v">{{ qtd(x.minimo) }}</span></td>
+        <td data-r="Situação"><span class="alm-v">
+          {#- a avariada não tem mínimo por regra (mínimo 0): "sem mínimo" ao lado de "avariada" era ruído; diz só "avariada" -#}
+          {%- if x.avariada and x.situacao in ('sem_minimo', 'zerada') %}<span class="alm-aviso">avariada</span>
+          {%- elif x.situacao == 'abaixo' %}<b class="alm-falta">{{ x.rotulo }}</b><span class="alm-det">falta {{ '%g'|format(x.falta or 0) }} {{ x.unidade }}</span>
+          {%- elif x.situacao in ('no_limite', 'saldo_unitario') %}<span class="alm-limite">{{ x.rotulo }}</span>
+          {%- elif x.situacao in ('sem_minimo', 'zerada') %}<span class="alm-aviso">{{ x.rotulo }}</span>
+          {%- elif x.situacao == 'nao_informado' %}<span class="mudo">{{ x.rotulo }}</span>
+          {%- else %}<span class="alm-ok">{{ x.rotulo }}</span>{% endif -%}
+          {%- if x.avariada and x.situacao not in ('sem_minimo', 'zerada') %}<span class="alm-det alm-aviso">avariada</span>{% endif -%}
+        </span></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="inv-card-corpo mudo" data-amx-nenhuma-peca hidden>Nenhuma peça com este filtro.</p>
+    {% else %}<p class="inv-card-corpo mudo">Nenhuma peça com saldo nestas usinas.</p>{% endif %}
+  </div>
+{% endif %}
+</section>
+{% endif %}
+{% endif %}
+</div>
+<script src="{{ url_for('static', filename='lista-sugestoes.js') }}"></script>
+<script src="{{ url_for('static', filename='campo-almoxarifado.js') }}"></script>
+{% endblock %}

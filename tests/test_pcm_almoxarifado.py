@@ -1099,3 +1099,20 @@ def test_a_peca_leva_o_nome_inteiro_quando_o_app_manda_a_descricao(app, almox, m
     assert 'data-f-busca="sp-1 fusivel 10a nh00 retardado"' in rep
     pecas = _pecas(app, monkeypatch).get_data(as_text=True)
     assert "Fusível 10A NH00 retardado" in pecas and "Cabo 6 mm · Cabo flexível preto 1 kV" in pecas
+
+
+def test_a_reposicao_por_peca_junta_os_almoxarifados():
+    """A Reposição agrupada por peça (21/12/2026; o PCM: "a mesma peça que falta em várias usinas aparece uma vez, bom para
+    compra em lote"): a peça uma vez, com os almoxarifados dela, a falta somada e em quantos está abaixo; as que têm algum
+    abaixo primeiro, depois a criticidade."""
+    from nexus.pcm import almoxarifado as M
+    base = {"nome": "Fusível", "familia": "Elétrica", "unidade": "un", "busca": "sp-1 fusivel", "crit_n": 2, "crit_nivel": 2,
+            "crit_nome": "2.Alto", "criticidade": "2", "curva": "A", "cliente": "Cliente X"}
+    ls = [dict(base, id_item="1", codigo="SP-1", almox="A", usina="Usina A", falta=2, situacao="abaixo"),
+          dict(base, id_item="1", codigo="SP-1", almox="B", usina="Usina B", falta=0, situacao="no_limite"),
+          dict(base, id_item="3", codigo="SP-3", almox="B", usina="Usina B", falta=0, situacao="no_limite", crit_n=1),
+          dict(base, id_item="2", codigo="SP-2", almox="A", usina="Usina A", falta=5, situacao="abaixo", crit_n=3)]
+    g = M._por_peca(ls)
+    assert [(x["codigo"], x["falta"], x["abaixo"], len(x["onde"])) for x in g] == [("SP-1", 2, 1, 2), ("SP-2", 5, 1, 1),
+                                                                                   ("SP-3", 0, 0, 1)]
+    assert g[0]["almoxes"] == ["A", "B"] and g[0]["usinas"] == ["Usina A", "Usina B"] and g[0]["clientes"] == ["Cliente X"]

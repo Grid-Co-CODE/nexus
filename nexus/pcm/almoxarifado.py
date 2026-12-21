@@ -143,6 +143,35 @@ def _usina(b, uid) -> str | None:
     return _txt(u.get("nome")) if u else None
 
 
+def _cliente(b, uid) -> str:
+    """O cliente da usina, pelo cadastro (o filtro de cliente do Estoque, 21/12/2026); "" na usina não ligada ou sem cliente."""
+    from ..dados import fatos as D
+    u = b.por_id.get(uid) if uid else None
+    cid = D._id(u.get("cliente_id")) if u else None
+    return _txt((getattr(b, "nome_cliente", None) or {}).get(cid)) if cid else ""
+
+
+def _por_peca(linhas: list[dict]) -> list[dict]:
+    """A Reposição agrupada por peça (21/12/2026; o PCM, no mockup de 18/12: "a mesma peça que falta em várias usinas aparece
+    uma vez (abre e mostra as usinas), bom para compra em lote"). `linhas`: as abaixo do mínimo e as no limite. Cada grupo: a
+    peça, `onde` (as linhas dela, uma por almoxarifado), `falta` (a soma, o que comprar) e `abaixo` (em quantos está abaixo).
+    Ordem: as que têm algum almoxarifado abaixo primeiro; depois a criticidade, a curva e a maior falta."""
+    grupos: dict = {}
+    for x in linhas:
+        g = grupos.setdefault(x["id_item"], {k: x.get(k) for k in ("id_item", "codigo", "nome", "familia", "unidade", "busca",
+                                                                  "crit_n", "crit_nivel", "crit_nome", "criticidade", "curva")}
+                              | {"onde": [], "falta": 0, "abaixo": 0})
+        g["onde"].append(x)
+        g["falta"] += x["falta"]
+        g["abaixo"] += x["situacao"] == "abaixo"
+    for g in grupos.values():
+        g["almoxes"] = [x["almox"] for x in g["onde"]]
+        g["clientes"] = sorted({x["cliente"] for x in g["onde"] if x.get("cliente")})
+        g["usinas"] = sorted({x["usina"] for x in g["onde"] if x.get("usina")})
+    return sorted(grupos.values(), key=lambda g: (0 if g["abaixo"] else 1, g["crit_n"] or 99, _CURVA_N.get(g["curva"], 3),
+                                                  -g["falta"], g["codigo"] or ""))
+
+
 def _situacao(saldo, minimo) -> str:
     """A situação de uma peça num almoxarifado, na tela: a `A.situacao` (que o histórico também usa e não muda) com o
     SALDO UNITÁRIO separado do "no limite" (Levi, 30/10/2026). Mínimo 1 e saldo 1 é quase todo o "no limite" (a peça que
@@ -203,7 +232,7 @@ def _partes(fonte: dict, b) -> dict:
                         # tela (a marca OU o código -AV, `regua.avariada`). A aba, o número do alto e o valor usam SEMPRE a
                         # `avariada`: a peça "SP-3-AV" sem a marca no Fracttal é avariada e `avariado` diria que não
                         avariado=i.get("avariado", False), avariada=regua.avariada(cod, i.get("avariado", False)),
-                        situacao=sit, usina=_usina(b, l["usina_id"]),
+                        situacao=sit, usina=_usina(b, l["usina_id"]), cliente=_cliente(b, l["usina_id"]),
                         falta=max((l["minimo"] or 0) - l["saldo"], 0) if l["saldo"] is not None else 0,
                         busca=norm(f"{cod} {nome}"), criticidade=i.get("criticidade", ""), crit_n=crit_n,
                         crit_nome=crit_nome, crit_nivel=min(crit_n, 4) if crit_n else None, curva=i.get("curva", ""),
@@ -216,7 +245,8 @@ def _partes(fonte: dict, b) -> dict:
     cards, do_almox = {}, {}
     for x in out:
         do_almox.setdefault(x["id_almox"], []).append(x)
-        c = cards.setdefault(x["id_almox"], {"id": x["id_almox"], "nome": x["almox"], "usina": x["usina"], "pecas": 0,
+        c = cards.setdefault(x["id_almox"], {"id": x["id_almox"], "nome": x["almox"], "usina": x["usina"],
+                                             "cliente": x["cliente"], "busca": norm(f"{x['almox']} {x['usina'] or ''}"), "pecas": 0,
                                              "abaixo": 0, "no_limite": 0, "saldo_unitario": 0, "sem_minimo": 0,
                                              "zeradas": 0, "ok": 0, "nao_informado": 0})
         c["pecas"] += 1
@@ -236,6 +266,8 @@ def _partes(fonte: dict, b) -> dict:
         onde = [x for x in out if x["id_item"] == iid and (x["saldo"] or 0) > 0]
         catalogo.append(dict(i, id=iid, avariado=regua.avariada(i.get("codigo") or iid, i.get("avariado", False)),
                              total=sum(x["saldo"] for x in onde), almoxes=[x["almox"] for x in onde],
+                             clientes=sorted({x["cliente"] for x in onde if x["cliente"]}),
+                             usinas=sorted({x["usina"] for x in onde if x["usina"]}),
                              onde=[f"{x['almox']}: {x['saldo']:g}" for x in onde],
                              busca=norm(f"{i.get('codigo', '')} {i.get('nome', '')}")))
     catalogo.sort(key=lambda c: (c["familia"], c["codigo"]))
@@ -254,7 +286,11 @@ def _partes(fonte: dict, b) -> dict:
             "abaixo": len(abaixo), "no_limite": len(limite), "saldo_unitario": len(unitario),
             "sem_minimo": sum(sem_min.values())}      # as avariadas (peça × almoxarifado com saldo) são contadas em `_avariadas`
     # `cadastro` é a conta da aba Cadastro a corrigir, que saiu da tela em 11/11/2026 (a pedido do PCM); a conta ficou
-    return {"kpis": kpis, "reposicao": abaixo + limite, "saldo_unitario": unitario, "linhas": out,
+    return {"kpis": kpis, "reposicao": abaixo + limite, "reposicao_por_peca": _por_peca(abaixo + limite),
+            "saldo_unitario": unitario, "linhas": out,
+            # o filtro de cliente e de usina do Estoque (21/12/2026): só os que têm peça em algum almoxarifado
+            "clientes": sorted({x["cliente"] for x in out if x["cliente"]}, key=norm),
+            "usinas": sorted({x["usina"] for x in out if x["usina"]}, key=norm),
             "por_almoxarifado": sorted(cards.values(), key=lambda c: c["nome"]), "catalogo": catalogo,
             "tem_criticidade": fonte.get("tem_criticidade", False), "tem_curva": fonte.get("tem_curva", False),
             "tem_custo": fonte.get("tem_custo", False),
@@ -323,6 +359,7 @@ def _avariadas(linhas: list[dict], tem_custo: bool, hoje) -> list[dict]:
         valor = round(x["saldo"] * x["custo"], 2) if tem_custo and x["custo"] is not None else None
         out.append({"id_item": x["id_item"], "id_almox": x["id_almox"], "codigo": x["codigo"], "nome": x["nome"],
                     "familia": x["familia"], "unidade": x["unidade"], "almox": x["almox"], "usina": x["usina"],
+                    "cliente": x.get("cliente", ""),
                     "saldo": x["saldo"], "custo": x["custo"], "valor": valor,
                     "valor_txt": exibir("moeda", valor) if valor is not None else "", "busca": x["busca"],
                     "dias": p.get("dias"), "desde": p.get("desde", ""), "pelo_menos": p.get("pelo_menos", False),
@@ -604,11 +641,18 @@ def _cartoes(d: dict, r: dict | None) -> list[dict]:
     ou o App ainda não publica o livro (a linha não aparece). Ela vem de fora da conta de 5 min, como o número da aba Inventário:
     o estado das contagens muda a cada gravação. `r`: o `revisao.resumo` (ou None). O cartão sem saldo (item 4 de 11/11/2026)
     ganha o `porque` (`_porque_sem_saldo`). Cópias: a conta guardada é de todos."""
+    from .inventario import andamento as AN
     ultimas = None if r is None else r.get("ultimas")
     gravadas = (r or {}).get("gravadas_em") or {}
+    auditoria = (r or {}).get("auditoria")       # None: o inventário não foi lido (a linha fica sem o selo)
     out = []
     for c in d.get("por_almoxarifado", []):
         c = dict(c, ultima_contagem=None if ultimas is None else ultimas.get(c["id"], ""))
+        if auditoria is not None:
+            # o selo da auditoria do mês (21/12/2026), a mesma conta do Andamento; fora do livro lido é "nunca auditada"
+            sit = (auditoria.get(str(c["id"])) or {}).get("situacao", AN.NUNCA)
+            c["auditoria"] = {"situacao": sit, "rotulo": AN.ROTULO[sit], "tom": AN.TOM[sit],
+                              "recontagem": bool((auditoria.get(str(c["id"])) or {}).get("recontagem"))}
         if c.get("sem_saldo"):
             c["porque"] = _porque_sem_saldo(c, d, gravadas.get(c["id"]))
         out.append(c)

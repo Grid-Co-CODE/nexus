@@ -99,23 +99,35 @@
 </section>
 
 <form class="cn-filtros alm-filtros" method="get" id="alm-f" data-filtro-local data-alm-filtro>
-  <label class="gc-rotulo" for="f-almox">Almoxarifado</label>
+  {# cliente e usina (21/12/2026, o PCM: "filtro por cliente e por usina na tela principal"): valem nas quatro partes do
+     Estoque e seguem de uma para a outra (o filtro é um só, no endereço) #}
+  <span class="alm-campo"><label class="gc-rotulo" for="f-cliente">Cliente</label>
+  <select id="f-cliente" name="cliente" class="gc-campo" data-fl>
+    <option value="">Todos</option>
+    {% for c in d.clientes %}<option value="{{ c }}" data-rotulo="{{ c }}">{{ c }}</option>{% endfor %}
+  </select></span>
+  <span class="alm-campo"><label class="gc-rotulo" for="f-usina">Usina</label>
+  <select id="f-usina" name="usina" class="gc-campo" data-fl>
+    <option value="">Todas</option>
+    {% for u in d.usinas %}<option value="{{ u }}" data-rotulo="{{ u }}">{{ u }}</option>{% endfor %}
+  </select></span>
+  <span class="alm-campo"><label class="gc-rotulo" for="f-almox">Almoxarifado</label>
   <select id="f-almox" name="almox" class="gc-campo" data-fl>
     <option value="">Todos</option>
     {% for a in d.almoxarifados %}<option value="{{ a }}" data-rotulo="{{ a }}">{{ a }} ({{ d.linhas|selectattr('almox', 'equalto', a)|list|length }})</option>{% endfor %}
-  </select>
-  <label class="gc-rotulo" for="f-familia">Família</label>
+  </select></span>
+  <span class="alm-campo"><label class="gc-rotulo" for="f-familia">Família</label>
   <select id="f-familia" name="familia" class="gc-campo" data-fl>
     <option value="">Todas</option>
     {% for f in d.familias %}<option value="{{ f }}" data-rotulo="{{ f }}">{{ f }} ({{ d.linhas|selectattr('familia', 'equalto', f)|list|length }})</option>{% endfor %}
-  </select>
+  </select></span>
   <input id="f-busca" name="busca" class="gc-campo" type="search" placeholder="Buscar peça por código ou nome"
          aria-label="Buscar peça" autocomplete="off" data-fl-texto="contem">
   <a class="cn-filtro-ativo" href="?" data-fl-limpar hidden>Limpar</a>
 </form>
 
 {% from "pcm/_almox_celulas.html" import crit, curva %}
-{% macro filtro(almox, familia, busca) %} data-fl-linha data-f-almox="{{ almox }}" data-f-familia="{{ familia }}" data-f-busca="{{ busca }}"{% endmacro %}
+{% macro filtro(almox, familia, busca, cliente='', usina='') %} data-fl-linha data-f-almox="{{ almox }}" data-f-familia="{{ familia }}" data-f-busca="{{ busca }}" data-f-cliente="{{ cliente }}" data-f-usina="{{ usina or '' }}"{% endmacro %}
 
 {# a tabela da Reposição, a mesma para os grupos "abaixo e no limite" e "saldo unitário" (o mesmo data-fl-grupo: o filtro
    conta as duas, mesmo com a segunda fechada); `nome` é o data-fl-nome de cada uma, que acende o "nenhuma peça" #}
@@ -124,7 +136,7 @@
     <thead><tr><th>Almoxarifado</th><th>Peça</th><th>Família</th><th>Crit.</th><th>Curva</th><th class="num">Saldo</th><th class="num">Mínimo</th><th class="num">Falta</th></tr></thead>
     <tbody>
     {% for x in lista %}
-    <tr{{ filtro(x.almox, x.familia, x.busca) }}>
+    <tr{{ filtro(x.almox, x.familia, x.busca, x.cliente, x.usina) }}>
       {# o almoxarifado leva à linha dele no Por almoxarifado (16/11/2026, o PCM: "no de reposição quando a gente apertasse na
          usina já fosse pra essa por almoxarifado"): a aba e a âncora no endereço, e o script abaixo troca a aba sem recarregar #}
       <td data-r="Almoxarifado"><span class="alm-v"><a class="alm-ir" href="?aba=almoxarifados#almox-{{ x.id_almox }}" data-ir-almox="{{ x.id_almox }}">{{ x.almox }}{% if x.usina %}<span class="alm-det">{{ x.usina }}</span>{% endif %}</a></span></td>
@@ -151,7 +163,39 @@
     no Fracttal.{% if not (d.tem_criticidade or d.tem_curva) %} O App ainda não traz a criticidade nem a curva: por
     enquanto a ordem é só a falta.{% elif not d.tem_criticidade %} O App ainda não traz a criticidade: a ordem usa a curva
     e a falta.{% elif not d.tem_curva %} O App ainda não traz a curva: a ordem usa a criticidade e a falta.{% endif %}</p>
-  {% if d.reposicao %}{{ tabela_reposicao(d.reposicao, 'alm-rep', d) }}
+  {% if d.reposicao %}
+  {# por peça ou por almoxarifado (21/12/2026; o PCM: "a mesma peça que falta em várias usinas aparece uma vez, bom para
+     compra em lote"): as duas tabelas estão na página e o botão troca qual aparece; o filtro só conta a que está à vista #}
+  <nav class="pg-seg alm-rep-vistas" aria-label="Como agrupar a reposição" data-rep-vistas>
+    <a href="?aba=reposicao" role="button" data-rep-vista="peca" aria-current="true" title="Cada peça uma vez, com os almoxarifados em que falta">Por peça</a>
+    <a href="?aba=reposicao" role="button" data-rep-vista="almox" title="Uma linha por peça em cada almoxarifado">Por almoxarifado</a>
+  </nav>
+  <div data-rep-painel="peca">
+  <table class="alm-t alm-rep-peca" data-fl-grupo="alm-f" data-fl-nome="alm-rep-peca">
+    <thead><tr><th>Peça</th><th>Família</th><th>Crit.</th><th>Curva</th><th>Onde falta</th><th class="num">Falta no total</th></tr></thead>
+    <tbody>
+    {% for g in d.reposicao_por_peca %}
+    <tr{{ filtro(g.almoxes|join('|'), g.familia, g.busca, g.clientes|join('|'), g.usinas|join('|')) }}>
+      <td data-r="Peça"><span class="alm-v"><span class="alm-cod">{{ g.codigo }}</span> {{ g.nome }}</span></td>
+      <td data-r="Família"><span class="alm-v">{{ g.familia }}</span></td>
+      <td data-r="Crit.">{{ crit(g, d.tem_criticidade) }}</td>
+      <td data-r="Curva">{{ curva(g, d.tem_curva) }}</td>
+      <td data-r="Onde falta"><span class="alm-v">
+        {# num almoxarifado só, o nome já basta (sem clique); em vários, a lista abre #}
+        {% if g.onde|length == 1 %}{% set x = g.onde[0] %}<a class="alm-ir" href="?aba=almoxarifados#almox-{{ x.id_almox }}" data-ir-almox="{{ x.id_almox }}">{{ x.almox }}</a>
+        {% else %}
+        <details class="alm-rep-onde"><summary>{{ g.onde|length }} almoxarifado{{ 's' if g.onde|length != 1 }}{% if g.abaixo and g.abaixo != g.onde|length %} · {{ g.abaixo }} abaixo do mínimo{% endif %}</summary>
+          <ul>{% for x in g.onde %}<li><a class="alm-ir" href="?aba=almoxarifados#almox-{{ x.id_almox }}" data-ir-almox="{{ x.id_almox }}">{{ x.almox }}</a>{% if x.usina %} <span class="alm-det">{{ x.usina }}</span>{% endif %}:
+            saldo {{ '%g'|format(x.saldo) }}, mínimo {{ '%g'|format(x.minimo) }}{% if x.situacao == 'abaixo' %}, <b class="alm-falta">falta {{ '%g'|format(x.falta) }}</b>{% else %}, <span class="alm-limite">no limite</span>{% endif %}</li>{% endfor %}</ul>
+        </details>{% endif %}</span></td>
+      <td data-r="Falta no total" class="num"><span class="alm-v">{% if g.falta %}<b class="alm-falta">{{ '%g'|format(g.falta) }}</b> {{ g.unidade }}{% else %}<span class="alm-limite">no limite</span>{% endif %}</span></td>
+    </tr>
+    {% endfor %}
+    <tr data-fl-vazio="alm-rep-peca" hidden><td colspan="6" class="mudo">Nenhuma peça com esses filtros.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div data-rep-painel="almox" hidden>{{ tabela_reposicao(d.reposicao, 'alm-rep', d) }}</div>
   {% else %}<p class="mudo">Nenhuma peça abaixo do mínimo nem no limite.</p>{% endif %}
   {% if d.saldo_unitario %}
   {# fechado por padrão: a peça de uma unidade e mínimo 1 é quase todo o "no limite" e escondia as que estão no limite de verdade #}
@@ -170,8 +214,10 @@
   {# a lista (16/11/2026, o PCM: "pediu pra essa parte ser em lista e não em cards"; eram cartões desde 25/10): um
      almoxarifado por linha, cada um no seu `<tbody>` (a linha dos números e a das peças, que abre embaixo dela). O `id`
      almox-<ID> é o endereço que a Reposição usa para trazer o PCM até a linha. Abaixo de 640 px cada linha vira cartão, pelo
-     `data-r` (a regra `.alm-t`). Sem `data-fl-grupo`: a barra do filtro some nesta aba, como antes #}
-  <table class="alm-t alm-lista">
+     `data-r` (a regra `.alm-t`). Desde 21/12/2026 a lista entra no filtro (`data-fl-grupo`), por cliente, usina e
+     almoxarifado: a 1ª linha de cada `<tbody>` é a que o filtro esconde, e a das peças some com ela (pcm.css). A família
+     não vale aqui (a linha não a tem, e o filtro deixa passar) #}
+  <table class="alm-t alm-lista" data-fl-grupo="alm-f" data-fl-nome="alm-lista">
     <thead><tr><th>Almoxarifado</th><th class="num">Peças</th><th class="num">Abaixo</th><th class="num">No limite</th>
       <th class="num">Sem mínimo</th><th class="num">Zeradas</th><th>Última contagem gravada</th>
       {%- if d.tem_custo %}<th class="num">Valor em estoque</th>{% endif %}
@@ -179,7 +225,7 @@
   {% set ncol = 9 if d.tem_custo else 8 %}
   {% for c in cartoes %}
     <tbody class="alm-linha{% if c.sem_saldo %} alm-linha--sem-saldo{% endif %}" id="almox-{{ c.id }}">
-    <tr>
+    <tr data-fl-linha data-f-almox="{{ c.nome }}" data-f-cliente="{{ c.cliente or '' }}" data-f-usina="{{ c.usina or '' }}" data-f-busca="{{ c.busca or '' }}">
       <td data-r="Almoxarifado"><span class="alm-v"><b class="alm-nome">{{ c.nome }}</b>
         <span class="alm-det">{% if c.usina %}{{ c.usina }}{% else %}<span class="alm-ruim">usina não ligada</span> (ligar em Base → Ligações){% if c.sem_saldo and c.local %} · no Fracttal: {{ c.local }}{% endif %}{% endif %}</span></span></td>
     {% if c.sem_saldo %}
@@ -198,7 +244,7 @@
       {# None = o inventário não deu para ler agora, ou o App ainda não publica o livro das contagens: "–". "" = o livro foi lido
          e não tem uma gravada deste almoxarifado: o livro do App é uma janela que anda, e "nunca contado" diria mais do que se
          sabe #}
-      <td data-r="Última contagem gravada"><span class="alm-v">{% if c.ultima_contagem %}<b>{{ c.ultima_contagem }}</b>{% elif c.ultima_contagem is not none %}<span class="mudo">sem contagem gravada na janela lida</span>{% else %}<span class="mudo" title="o inventário não foi lido agora">–</span>{% endif %}</span></td>
+      <td data-r="Última contagem gravada"><span class="alm-v">{% if c.auditoria %}<span class="inv-selo{% if c.auditoria.tom != 'neutro' %} inv-selo--{{ c.auditoria.tom }}{% endif %} alm-selo-aud" title="A auditoria deste mês, a mesma conta do Andamento">{{ c.auditoria.rotulo }}{% if c.auditoria.recontagem and c.auditoria.situacao == 'auditada' %} (recontagem pedida){% endif %}</span> {% endif %}{% if c.ultima_contagem %}<b>{{ c.ultima_contagem }}</b>{% elif c.ultima_contagem is not none %}<span class="mudo">sem contagem gravada na janela lida</span>{% else %}<span class="mudo" title="o inventário não foi lido agora">–</span>{% endif %}</span></td>
       {# sem a coluna de custo no livro (o App de antes) não há valor nem cobrança; com ela, a soma pela metade AVISA. Nenhuma
          peça na conta (todas sem saldo informado, ou sem o custo): "–", nunca um "R$ 0,00" inventado (a revisão final de
          04/11/2026: o almoxarifado em que o Fracttal não deu saldo nenhum aparecia valendo zero) #}
@@ -247,7 +293,7 @@
     <thead><tr><th>Peça</th><th>Família</th><th class="num">Saldo total</th><th>Onde tem</th></tr></thead>
     <tbody>
     {% for c in d.catalogo %}
-    <tr{{ filtro(c.almoxes|join('|'), c.familia, c.busca) }}>
+    <tr{{ filtro(c.almoxes|join('|'), c.familia, c.busca, c.clientes|join('|'), c.usinas|join('|')) }}>
       <td data-r="Peça"><span class="alm-v"><span class="alm-cod">{{ c.codigo }}</span> {{ c.nome }}{% if c.avariado %} <span class="alm-aviso">avariada</span>{% endif %}</span></td>
       <td data-r="Família"><span class="alm-v">{{ c.familia }}</span></td>
       <td data-r="Saldo total" class="num"><span class="alm-v">{% if c.nao_lido %}<span class="alm-aviso">não lido neste ciclo</span>{% else %}{{ '%g'|format(c.total) }} {{ c.unidade|lower }}{% endif %}</span></td>
@@ -271,7 +317,7 @@
     <thead><tr><th>Almoxarifado</th><th>Peça</th><th class="num">Saldo</th><th>Parada</th>{% if d.tem_custo %}<th class="num">Valor</th>{% endif %}</tr></thead>
     <tbody>
     {% for x in d.avariadas %}
-    <tr{{ filtro(x.almox, x.familia, x.busca) }}>
+    <tr{{ filtro(x.almox, x.familia, x.busca, x.cliente, x.usina) }}>
       <td data-r="Almoxarifado"><span class="alm-v">{{ x.almox }}{% if x.usina %}<span class="alm-det">{{ x.usina }}</span>{% endif %}</span></td>
       <td data-r="Peça"><span class="alm-v"><span class="alm-cod">{{ x.codigo }}</span> {{ x.nome }}</span></td>
       <td data-r="Saldo" class="num"><span class="alm-v">{{ '%g'|format(x.saldo) }} {{ x.unidade }}</span></td>
@@ -331,6 +377,16 @@
       if (g.dataset.grupo === 'estoque') g.addEventListener('click', function () { abrir(ultima); });
     });
     abrir(new URL(location.href).searchParams.get('aba') || 'fila');
+    // a Reposição por peça ou por almoxarifado: troca qual tabela aparece, e o filtro reconta só a que está à vista
+    var vistas = Array.prototype.slice.call(document.querySelectorAll('[data-rep-vista]'));
+    vistas.forEach(function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        vistas.forEach(function (o) { if (o === b) o.setAttribute('aria-current', 'true'); else o.removeAttribute('aria-current'); });
+        document.querySelectorAll('[data-rep-painel]').forEach(function (p) { p.hidden = p.dataset.repPainel !== b.dataset.repVista; });
+        if (window.FiltroLocal && FiltroLocal['alm-f']) FiltroLocal['alm-f'].aplicar();
+      });
+    });
     // da Reposição à linha do almoxarifado (16/11/2026): troca a aba, desce até a linha, destaca e abre as peças. O link é um
     // endereço de verdade (?aba=almoxarifados#almox-<ID>): aberto numa aba nova, a âncora do endereço faz o mesmo ao carregar
     function irAoAlmox(id) {

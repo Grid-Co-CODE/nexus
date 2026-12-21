@@ -639,8 +639,8 @@ campo, com o "Mostrar todos"; veem o PCM e a Supervisão Campo (`do_setor`) e os
 "interface atual sobrecarregada"; "layout mais limpo, com fila de tarefas do dia em destaque"; no mockup, "11 abas viram 4".
 - **Uma navegação só** (`templates/pcm/_almox_abas.html`, incluída por TODAS as páginas do Almoxarifado, a principal
   inclusive): em cima os grupos **Minha fila, Estoque, Inventário, Ações**; embaixo, as partes do grupo de agora (o
-  segmentado `.pg-seg.alm-sub`). Estoque: Por almoxarifado, Reposição, Catálogo, Avariadas. Inventário: Contagens, Curadoria,
-  Auditoria (o Andamento entra com a tela dele). Ações: Requisições, Usinas e almoxarifados, Transferir, Ligar peças. **Os endereços das telas não
+  segmentado `.pg-seg.alm-sub`). Estoque: Por almoxarifado, Reposição, Catálogo, Avariadas, Nº de série. Inventário: Contagens,
+  Curadoria, Auditoria, Andamento. Ações: Requisições, Usinas e almoxarifados, Transferir, Ligar peças. **Os endereços das telas não
   mudaram**: só a navegação. A página diz a parte dela em `aba_inventario` antes de incluir; a principal diz `principal` e
   troca a fila e as quatro do estoque no lugar (`data-aba`, os links são endereços `?aba=` de verdade).
 - **Minha fila** (`almox_fila.py`) é a entrada (`/t/pcm/pecas` sem `?aba=`): junta o que espera o PCM e leva à tela de cada
@@ -654,10 +654,47 @@ campo, com o "Mostrar todos"; veem o PCM e a Supervisão Campo (`do_setor`) e os
   pendências da curadoria, que incluem o almoxarifado de teste) e depois nenhuma, enquanto as cópias de 5 min valem.
 - **O Mínimo e máximo saiu da navegação** (Levi, 21/12/2026: "pode tirar o max e min"): a régua vai sozinha (seção da régua,
   "A régua automática"). A página segue no endereço dela, sem link.
-- Falta desta entrega (o plano de 21/12): o filtro de cliente e usina que vale em todas, a Reposição agrupada por peça, o
-  Andamento do inventário, o destino da avariada e o Excel.
+- **O filtro de cliente e de usina** (o PCM: "filtro por cliente e por usina na tela principal") entrou no filtro da própria
+  página (`filtro-local.js`, o formulário `alm-f`): cada linha diz o cliente e a usina dela (`data-f-cliente`,
+  `data-f-usina`; o cliente vem do cadastro da usina, `almoxarifado._cliente`), e o filtro vale nas quatro partes do Estoque
+  e segue de uma para a outra. O Por almoxarifado entrou no filtro (a 1ª linha de cada `<tbody>` é a que some; a das peças
+  some com ela, pelo CSS); a família não vale nele (a linha não a tem, e o filtro deixa passar). O filtro NÃO muda a Minha
+  fila nem os números do alto, que são de todos.
+- **A Reposição por peça** (`almoxarifado._por_peca`; o PCM: "a mesma peça que falta em várias usinas aparece uma vez, bom
+  para compra em lote"): a peça uma vez, a falta somada e os almoxarifados em que falta (um só: o nome; vários: a lista
+  abre). O botão "Por almoxarifado" traz a tabela de antes. As duas estão na página, e o filtro conta só a que aparece.
+- **O selo da auditoria no Por almoxarifado**: a situação do mês de cada almoxarifado (a conta do Andamento, abaixo), que
+  o `revisao.resumo` calcula sobre as contagens e os eventos que já leu (nenhuma leitura a mais).
+- **Andamento do inventário** (`inventario/andamento.py`, `/t/pcm/pecas/inventario/andamento`; "Andamento do inventário por
+  cliente", que só existia na planilha de Status): a auditoria do mês, uma barra por cliente com um quadrado por usina, e a
+  lista. É a conta ÚNICA da auditoria (o docstring do módulo tem a regra inteira): auditada (contagem inteira do mês,
+  gravada; a recusada inteira também, com a marca de recontagem), em andamento, a refazer (a última é de outro mês), nunca
+  auditada e fora da conta (marcada sem almoxarifado ou compartilha, ou sem almoxarifado no Fracttal e sem marcação). A
+  usina com dois almoxarifados fica com a pior. A tela do supervisor (`nexus/torres/campo/`) lê a mesma cópia
+  (`andamento.lido`): o número de um bate com o do outro. Caso real de 21/12/2026: 52 de 137 usinas auditadas; das 77 "nunca
+  auditadas", 68 estavam marcadas Próprio sem almoxarifado no saldo do Fracttal (a linha diz isso na nota).
+- **Nº de série** (Estoque → Nº de série, `/t/pcm/pecas/serie`, `inventario/series.py`): junta numa lista os números de
+  série que o técnico manda pelo App de Campo. Desde a v428 ele conta inversor, NCU, RSU e TCU por unidade, cada uma com a
+  série e a foto da plaqueta; o pedido do PCM foi que esses dados caíssem direto num módulo de número de série do Nexus,
+  em vez de ficarem escondidos em cada contagem. **De onde vem:** só de `leitura.ler`, sem o almoxarifado de teste e com as
+  avariadas já levadas ao -AV. É só leitura: nada vai ao Fracttal nem grava no banco (pôr a peça em controle por série no
+  Fracttal é a etapa seguinte, e depende da prova da entrada com série pela API). **A regra:** uma linha por unidade, que é
+  a série (sem espaço nas pontas, em maiúscula) mais o código da peça boa; a avariada conta pela peça boa. A mesma série em
+  várias contagens é uma unidade só, no almoxarifado e na usina da contagem mais nova, com "N contagens" e a primeira e a
+  última data. Ficam de fora a contagem cancelada, a série vazia e o "n/a". A peça fora do catálogo e o genérico com série
+  entram "na curadoria" (o número do alto e o filtro delas: em 21/12/2026 eram as 67 de 67 do banco, e a "peça" que o
+  técnico escreveu, às vezes um parágrafo, vai só com o começo). Três alertas: **em dois lugares** (a última contagem de dois almoxarifados que contaram a peça
+  traz a série), **mudou de almoxarifado** (o almoxarifado antigo contou a peça de novo sem ela; a linha diz de onde veio)
+  e **em peças diferentes** (a mesma série em dois códigos, fora a curadoria). A conta fica na cópia de 5 min
+  (`visao._ler`); as fotos (plaqueta e equipamento, pela rota da curadoria) só aparecem para quem `pode_programar`.
+  Provar: `tests/test_pcm_inventario_series.py`.
+- Ficou fora (o plano de 21/12): o destino da avariada, a busca por sigla e tipo no Catálogo, o saldo na Requisição, o
+  Salvar tudo das Usinas e almoxarifados e o Excel.
 - Provar: `tests/test_pcm_inventario_telas.py` (`test_os_quatro_grupos_e_a_fila_na_entrada`,
-  `test_as_partes_do_inventario_ficam_juntas`) e a tela numa cópia de prova (computador e 375 px).
+  `test_as_partes_do_inventario_ficam_juntas`, `test_o_andamento_abre_no_grupo_inventario_com_a_conta_do_mes`,
+  `test_o_estoque_filtra_por_cliente_e_usina`), `tests/test_pcm_inventario_andamento.py` (a conta),
+  `tests/test_pcm_almoxarifado.py::test_a_reposicao_por_peca_junta_os_almoxarifados` e a tela numa cópia de prova
+  (computador e 375 px).
 
 Levi, 25/10/2026: "No fractall temos almoxarifado, gostaria de uma visão para a gestão desse almoxarifado na parte de
 PCM"; a prévia com os dados reais foi aprovada no mesmo dia. Desenho e plano: `docs/superpowers/specs/` e
@@ -1468,6 +1505,10 @@ acabou de dizer: mínimo 20% (para cima), máximo 2x; a avariada, mínimo 0 e m�
   evento `regua_gravada` dela leva o motivo `AUTOMATICA` (a Auditoria diz que foi a régua, e não uma pessoa). O livro que
   recusa o registro não manda nada (a próxima contagem tenta de novo).
 - **Custo:** uma leitura do almoxarifado a mais no fim de toda gravação (antes, só quando havia acordado registrado).
+- **Só no almoxarifado de teste até a prova** (`regua.AUTOMATICA_SO_NO_TESTE`, `automatica_vale`): o que grava no Fracttal
+  só vale depois da prova no Fracttal de verdade (a regra da OS pai, 04/11). Nos almoxarifados das usinas o fim da gravação
+  segue como era, só com os acordados. Provada (uma contagem gravada no almoxarifado de teste, lendo o mínimo e o máximo de
+  volta), a constante vira False.
 - A tela `/t/pcm/pecas/inventario/regua` e os botões dela seguem no endereço, sem link na navegação; o que se descreve abaixo
   vale para quem a abrir pelo endereço e para o acordado registrado antes de 21/12.
 - Provar: `tests/test_pcm_inventario_gravacao.py::test_sem_acordado_a_regua_automatica_preenche_o_que_esta_vazio`. **Falta a

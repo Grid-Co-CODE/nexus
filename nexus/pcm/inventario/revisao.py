@@ -279,7 +279,12 @@ def resumo(cfg) -> dict | None:
                 dia = instante(c["contada_em"]).astimezone(_BRT).strftime("%d/%m")
             except ValueError:
                 dia = ""
-            esperando.append({"almox": A._txt(c.get("almox")), "dia": dia})
+            # o almoxarifado novo ainda sem saldo chega sem nome ("Almoxarifado <ID>"): aí vale o nome da usina, que o PCM
+            # reconhece (o caso de 21/12/2026: a fila dizia "Almoxarifado 139516")
+            nome = A._txt(c.get("almox"))
+            if (not nome or nome == f"Almoxarifado {c.get('id_almox')}") and A._txt(c.get("usina")):
+                nome = A._txt(c.get("usina"))
+            esperando.append({"almox": nome, "dia": dia})
         # os "Cadastro errado?" do campo nos últimos AJUSTES_DIAS dias (a Minha fila): o pedido não tem "resolvido" (o PCM
         # corrige no Fracttal), e depois desse prazo sai da fila
         corte, ajustes = datetime.now(timezone.utc) - timedelta(days=AJUSTES_DIAS), 0
@@ -290,7 +295,15 @@ def resumo(cfg) -> dict | None:
                 recente = False
             if recente:
                 ajustes += sum(1 for a in leitura.ajustes_da_contagem(c).values() if a["ajuste"])
-        return {"n": sum(1 for c in cs if c["aprovavel"]), "esperando": esperando, "ajustes": ajustes,
+        # a auditoria do mês de cada almoxarifado (21/12/2026, o selo do Por almoxarifado): a conta do `andamento`, sobre as
+        # mesmas contagens e eventos que esta leitura já trouxe (nenhuma leitura a mais)
+        from . import andamento
+        auditoria = None
+        if d["livro_existe"]:
+            do_mes = andamento.por_almoxarifado(cs, F.ler(cfg)[F.ABA_EVENTO], andamento.mes_de(datetime.now(timezone.utc)),
+                                                A.ids_de_teste(cfg))
+            auditoria = {a: {"situacao": o["situacao"], "recontagem": o["recontagem"]} for a, o in do_mes.items()}
+        return {"n": sum(1 for c in cs if c["aprovavel"]), "esperando": esperando, "ajustes": ajustes, "auditoria": auditoria,
                 "ultimas": {a: dia for a, (_, dia) in ultimas.items()} if d["livro_existe"] else None,
                 "gravadas_em": {a: iso for a, (_, iso) in gravadas.items()} if d["livro_existe"] else None}
     g = visao._ler(("pcm_inventario_resumo",), contar)
