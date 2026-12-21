@@ -5639,10 +5639,10 @@ function salvarCampoAcomp(el){
         if (irmao.id !== f.id && irmao.grupoOrcamentoId === f.grupoOrcamentoId) irmao.statusManual = f.statusManual;
       });
     }
-  } else if (campo === 'parcela' || campo === 'numeroParcelas' || campo === 'valorParcela' || campo === 'valorPrevistoTotal') {
+  } else if (campo === 'parcela' || campo === 'numeroParcelas' || campo === 'valorParcela' || campo === 'valorPrevistoTotal' || campo === 'valorPagoParcial') {
     var n = el.value === '' ? null : parseFloat(el.value);
     f[campo] = (n == null || isNaN(n)) ? null : n;
-  } else if (campo === 'dataPrevistoPagamento' || campo === 'dataRealizadoPagamento') {
+  } else if (campo === 'dataPrevistoPagamento' || campo === 'dataRealizadoPagamento' || campo === 'novoPrazoFinanceiro') {
     f[campo] = el.value || null;
   } else {
     f[campo] = el.value.trim() || null;
@@ -5717,8 +5717,8 @@ function renderFinanceiroAcompanhamento(ativos, filtroLocalHtml){
   var pag = finPagina('acomp', filtrados, 'parcelas');
   html += '<div class="zel-lst-topo"><b>' + filtrados.length + '</b> de ' + ativosDoMes.length + ' parcelas · dois cliques na célula para editar</div>';
   html += '<div class="table-wrap zel-fin-tab zel-fin-tab--edita">';
-  html += '<table><thead><tr><th>Usina (UFV)</th><th>Cliente</th><th>Fornecedor</th><th>Serviço</th><th>Via</th><th>Parcela</th><th>Nº parcelas</th><th>Valor parcela</th><th>Valor total</th><th>Data prevista</th><th>Data realizada</th><th>Situação</th><th>Observação</th><th></th></tr></thead><tbody>';
-  if (filtrados.length === 0) html += '<tr><td colspan="14"><div class="empty-note">Nenhuma parcela encontrada com esses filtros.</div></td></tr>';
+  html += '<table><thead><tr><th>Usina (UFV)</th><th>Cliente</th><th>Fornecedor</th><th>Serviço</th><th>Via</th><th>Parcela</th><th>Nº parcelas</th><th>Valor parcela</th><th>Valor total</th><th title="Soma do que já foi pago, quando o pagamento é feito aos poucos">Valor pago (parcial)</th><th title="A data prevista continua mandando na Situação/atraso">Data prevista</th><th title="Prazo renegociado pelo Financeiro — só para referência, não muda a Situação">Novo prazo</th><th>Data realizada</th><th>Situação</th><th>Observação</th><th></th></tr></thead><tbody>';
+  if (filtrados.length === 0) html += '<tr><td colspan="16"><div class="empty-note">Nenhuma parcela encontrada com esses filtros.</div></td></tr>';
   pag.itens.forEach(function(f){
     html += '<tr>';
     html += '<td>' + (usinasDaParcelaFin(f).length > 1 ? '<div style="display:flex;align-items:center;gap:4px;"><span style="font-size:12px;">' + rotuloUsinasParcelaHtml(f) + '</span>' : '<div style="display:flex;align-items:center;gap:4px;">' + acompCelula(f, 'ufv', 'texto', '170px')) + '<button type="button" class="btn btn-ghost btn-sm" data-fin-usinas-editar="' + esc(f.id) + '" title="Escolher a(s) usina(s) desta parcela — contrato que cobre várias usinas" style="padding:2px 6px;">⊕</button></div></td>';
@@ -5730,7 +5730,9 @@ function renderFinanceiroAcompanhamento(ativos, filtroLocalHtml){
     html += '<td>' + acompCelula(f, 'numeroParcelas', 'numero', '46px') + '</td>';
     html += '<td>' + acompCelula(f, 'valorParcela', 'moeda', '92px') + '</td>';
     html += '<td>' + acompCelula(f, 'valorPrevistoTotal', 'moeda', '92px') + '</td>';
+    html += '<td>' + acompCelula(f, 'valorPagoParcial', 'moeda', '92px') + '</td>';
     html += '<td>' + acompCelula(f, 'dataPrevistoPagamento', 'data', '128px') + '</td>';
+    html += '<td>' + acompCelula(f, 'novoPrazoFinanceiro', 'data', '128px') + '</td>';
     html += '<td>' + acompCelula(f, 'dataRealizadoPagamento', 'data', '128px') + '</td>';
     html += '<td>' + acompCelula(f, 'situacao', 'situacao', '210px') + '</td>';
     html += '<td>' + acompCelula(f, 'observacao', 'texto', '140px') + '</td>';
@@ -14894,7 +14896,7 @@ function modalDuplicarParcela(){
     '<div class="modal-head"><h3>⧉ Duplicar parcela</h3><button class="modal-close" id="btn-dup-parcela-fechar">&times;</button></div>' +
     '<div class="modal-body">' +
       '<div class="cell-muted" style="font-size:12.5px;margin:-4px 0 10px;">' + esc(f.fornecedor || '—') + ' · ' + esc(f.ufv || '') + ' · parcela ' + (f.parcela || '?') + '/' + (f.numeroParcelas || '?') + ' · ' + fmtMoney(f.valorParcela) + '</div>' +
-      '<p class="cell-muted" style="font-size:12px;margin:0 0 10px;">A nova parcela fica com os mesmos dados desta (cliente, usinas, fornecedor, serviço, via, situação, observação). Só muda a data e o valor. Nasce sem pagamento e sem NF.</p>' +
+      '<p class="cell-muted" style="font-size:12px;margin:0 0 10px;">A nova parcela fica com os mesmos dados desta (cliente, usinas, fornecedor, serviço, via, situação, observação). Só muda a data e o valor. Nasce sem pagamento, sem NF, sem valor pago parcial e sem novo prazo.</p>' +
       '<div class="field-row"><div class="field"><label for="dup-parcela-data">Data prevista *</label><input type="date" id="dup-parcela-data" value="' + esc(sugestao) + '"></div>' +
       '<div class="field"><label for="dup-parcela-valor">Valor da parcela (R$) *</label><input type="number" step="0.01" id="dup-parcela-valor" value="' + esc(f.valorParcela == null ? '' : f.valorParcela) + '"></div></div>' +
       (grupo ? '<p class="cell-muted" style="font-size:12px;margin:2px 0 8px;">É do contrato: vira a <b>parcela ' + proxNum + ' de ' + proxNum + '</b>, e as outras ' + grupo.length + ' passam a mostrar "' + proxNum + '" em Nº parcelas.</p>' : '') +
@@ -14911,7 +14913,7 @@ function onSalvarDuplicarParcela(){
   var novoId = 'FIN-' + String((nums.length ? Math.max.apply(null, nums) : 0) + 1).padStart(4, '0');
   var copia = JSON.parse(JSON.stringify(f));
   Object.assign(copia, { id: novoId, criadoEm: null, dataPrevistoPagamento: data, valorParcela: valor, dataRealizadoPagamento: null, status: null, numeroNotaFiscal: null,
-    motivoRetirada: null, excluido: false, excluidoEm: null, excluidoPor: null,
+    motivoRetirada: null, excluido: false, excluidoEm: null, excluidoPor: null, valorPagoParcial: null, novoPrazoFinanceiro: null,
     statusManual: f.dataRealizadoPagamento ? STATUS_MANUAL_PROVISIONAMENTO : (f.statusManual || null) });
   if (f.grupoOrcamentoId) {
     var grupo = parcelasDoMesmoContrato(f);
@@ -17496,7 +17498,8 @@ function linhaParaFinanceiro(r){
     status:r.status, codigo:r.codigo, classeContabil:r.classe_contabil, numeroNotaFiscal:r.numero_nota_fiscal,
     motivoRetirada:r.motivo_retirada, excluido: !!r.excluido, excluidoEm:r.excluido_em, excluidoPor:r.excluido_por,
     via: r.via || 'Grid', statusManual: r.status_manual||null, observacao: r.observacao||null,
-    grupoOrcamentoId: r.grupo_orcamento_id||null, usinas: Array.isArray(r.usinas) ? r.usinas : [] };
+    grupoOrcamentoId: r.grupo_orcamento_id||null, usinas: Array.isArray(r.usinas) ? r.usinas : [],
+    valorPagoParcial: r.valor_pago_parcial==null?null:Number(r.valor_pago_parcial), novoPrazoFinanceiro: r.novo_prazo_financeiro||null };
 }
 function financeiroParaLinha(f){
   return { id:f.id, cliente:f.cliente||null, ufv:f.ufv||null, equipe_cluster:f.equipeCluster||null, mwp: f.mwp==null?null:f.mwp,
@@ -17507,7 +17510,8 @@ function financeiroParaLinha(f){
     status:f.status||null, codigo:f.codigo||null, classe_contabil:f.classeContabil||null, numero_nota_fiscal:f.numeroNotaFiscal||null,
     motivo_retirada:f.motivoRetirada||null, excluido: !!f.excluido, excluido_em:f.excluidoEm||null, excluido_por:f.excluidoPor||null,
     via: f.via || 'Grid', status_manual: f.statusManual||null, observacao: f.observacao||null,
-    grupo_orcamento_id: f.grupoOrcamentoId||null, usinas: f.usinas || [] };
+    grupo_orcamento_id: f.grupoOrcamentoId||null, usinas: f.usinas || [],
+    valor_pago_parcial: f.valorPagoParcial==null?null:f.valorPagoParcial, novo_prazo_financeiro: f.novoPrazoFinanceiro||null };
 }
 function linhaParaCriticidade(r){
   return { id:r.id, usina:r.usina, regiao:r.regiao, sinais:r.sinais,
