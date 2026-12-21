@@ -1,6 +1,7 @@
 /* A aba Usinas do Início (14/12/2026): a tabela das usinas, os cards de cliente, o filtro no padrão do Nexus
-   (filtros-os.js, modo local) e a ficha no clique. A página traz os dados SEM senha: o "Mostrar" pede a senha de um
-   acesso ao servidor (que registra quem viu) e a tira da tela no "Ocultar" ou em qualquer novo desenho da tabela. */
+   (filtros-os.js, modo local) e a ficha no clique. A página traz os dados SEM senha: o bloco Acessos e senhas abre
+   fechado e, aberto, pede ao servidor as senhas da ficha de uma vez (o servidor registra quem viu) e as mostra com o
+   botão de copiar (21/12/2026; antes era um "Mostrar" por senha). Qualquer novo desenho da tabela as tira da tela. */
 (function () {
   var raiz = document.getElementById('us'), bruto = document.getElementById('us-dados');
   if (!raiz || !bruto) return;
@@ -11,7 +12,7 @@
   // os filtros de quem cuida (17/12/2026): Supervisor de campo (u.r), Gestor de contrato (u.g) e Equipe (u.eq); a usina
   // sem o nome casa com a opção "Sem ..." (data-sem)
   var selPessoas = Array.prototype.slice.call(document.querySelectorAll('select[data-us-pessoa]'));
-  var temLivro = raiz.getAttribute('data-livro') === 'ok';
+  var temLivro = raiz.getAttribute('data-livro') === 'ok', livroVazio = raiz.hasAttribute('data-livro-vazio');
   var aberta = null;
   function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
@@ -29,12 +30,32 @@
     return '<div class="us-cp' + (larga ? ' us-cp--larga' : '') + '"><div class="us-cp-r">' + rotulo + '</div><div class="us-cp-v">' + valor + '</div>' +
       (nota ? '<div class="us-cp-n' + (pede ? ' us-pede' : '') + '">' + nota + '</div>' : '') + '</div>';
   }
-  function secao(icone, titulo, extra, miolo) {
-    return '<section class="us-sec"><h3 class="us-sec-t"><i class="ph ph-' + icone + '" aria-hidden="true"></i>' + titulo +
+  // cada assunto da ficha é um bloco (21/12/2026, Levi: "separasse em blocos [...] o quem cuida [...] destaca um pouco
+  // esse bloco"); `classe` = o bloco que se destaca
+  function secao(icone, titulo, extra, miolo, classe) {
+    return '<section class="us-sec us-bloco' + (classe ? ' ' + classe : '') + '"><h3 class="us-sec-t"><i class="ph ph-' + icone + '" aria-hidden="true"></i>' + titulo +
       (extra ? '<small>' + extra + '</small>' : '') + '</h3>' + miolo + '</section>';
   }
+  function iniciais(nome) {
+    var p = String(nome || '').trim().split(/\s+/).filter(function (x) { return x.length > 2 || /^[A-ZÀ-Ý]/.test(x); });
+    return ((p[0] || '').charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase();
+  }
+  // os técnicos com mais ênfase (Levi: "técnicos, muito importante, dando uma ênfase um pouquinho maior"): a sigla, o
+  // nome grande e o cargo embaixo
+  function tecnicos(lista) {
+    if (!lista.length) return '<p class="us-tec-falta">' + falta('Nenhum técnico na equipe desta usina.') + '</p>';
+    return '<ul class="us-tecs">' + lista.map(function (t) {
+      return '<li class="us-tec"><span class="us-tec-sigla" aria-hidden="true">' + esc(iniciais(t.n)) + '</span><span class="us-tec-txt"><b>' + esc(t.n) + '</b>' +
+        (t.c ? '<small>' + esc(t.c) + '</small>' : '') + '</span></li>';
+    }).join('') + '</ul>';
+  }
+  // o botão de copiar (Levi, 21/12/2026: "bota botões de copiar"): no ID ou endereço, no usuário, na senha e na nota
+  function copiar(v) {
+    return v ? '<button type="button" class="us-copiar" data-copia="' + esc(v) + '" title="Copiar" aria-label="Copiar"><i class="ph ph-copy" aria-hidden="true"></i></button>' : '';
+  }
+  // a senha chega quando o bloco abre; até lá, os pontos (e o que não tem senha nem nota, o traço)
   function senha(a) {
-    return a.p ? '<span class="us-senha">••••••••</span><button type="button" class="us-ver" data-r="' + esc(a.r) + '">Mostrar</button>' : '<span class="us-zero">—</span>';
+    return a.p ? '<span class="us-senha" data-r="' + esc(a.r) + '">••••••••</span>' : '<span class="us-zero">—</span>';
   }
   // o endereço que é um site abre noutra aba (só http/https: o texto vem de uma planilha); à vista fica o servidor
   function endereco(e) {
@@ -43,29 +64,38 @@
     return m ? '<a class="us-site" href="' + esc(e) + '" target="_blank" rel="noopener noreferrer" title="' + esc(e) + '">' + esc(m[1]) + '</a>'
       : '<span title="' + esc(e) + '">' + esc(e) + '</span>';
   }
-  // `origem`: o acesso do cliente e o solto dizem de onde vieram na planilha (o rótulo; no solto, também a aba)
+  // `origem`: o acesso do cliente e o solto dizem de onde vieram na planilha (o rótulo; no solto, também a aba); o da
+  // usina diz o nome da planilha quando veio de mais de um ('nome': a Boa Esperança do Sul 1 e 2 recebe o "IA" e o "IB")
   function acessos(lista, origem) {
     return '<table class="us-ac"><thead><tr><th>Acesso</th><th>ID ou endereço</th><th>Usuário</th><th>Senha</th></tr></thead><tbody>' +
       lista.map(function (a) {
-        var de = origem ? junta([esc(a.a), esc(a.o)]) : '';
-        return '<tr><td><span class="us-an">' + esc(a.s) + '</span>' + (de ? '<small>' + de + '</small>' : '') + '</td><td class="us-mono">' + endereco(a.e) +
-          '</td><td class="us-mono"' + (a.u ? ' title="' + esc(a.u) + '">' + esc(a.u) : '><span class="us-zero">—</span>') + '</td><td class="us-s">' + senha(a) + '</td></tr>';
+        var de = origem === 'nome' ? esc(a.o) : origem ? junta([esc(a.a), esc(a.o)]) : '';
+        return '<tr><td><span class="us-an">' + esc(a.s) + '</span>' + (de ? '<small>' + de + '</small>' : '') + '</td><td class="us-mono"><span class="us-cel">' + endereco(a.e) + copiar(a.e) +
+          '</span></td><td class="us-mono"><span class="us-cel">' + (a.u ? '<span title="' + esc(a.u) + '">' + esc(a.u) + '</span>' + copiar(a.u) : '<span class="us-zero">—</span>') + '</span></td><td class="us-s">' + senha(a) + '</td></tr>';
       }).join('') + '</tbody></table>';
+  }
+  // o bloco Acessos e senhas abre fechado; aberto, já mostra as senhas (Levi: "deixa recolhido. Se a pessoa quiser,
+  // ela expande e já mostra")
+  function blocoDeAcessos(id, n, miolo) {
+    return '<details class="us-sec us-bloco us-bloco--ac" data-usina="' + id + '"><summary class="us-sec-t"><i class="ph ph-key" aria-hidden="true"></i>Acessos e senhas' +
+      '<small>da planilha de senhas do COS' + (n ? ' · ' + n + (n === 1 ? ' acesso' : ' acessos') + '<span class="us-dica"> · abra para ver as senhas</span>' : '') + '</small>' +
+      '<i class="ph ph-caret-down us-abre" aria-hidden="true"></i></summary><div class="us-ac-miolo">' + miolo + '</div></details>';
   }
   function ficha(u) {
     var doCli = DO_CLIENTE[u.cl] || [];
-    var daUsina = u.ac.length ? '<div><p class="us-sub">Desta usina</p>' + acessos(u.ac, false) + '</div>' : '';
+    var nomesDaPlanilha = u.ac.reduce(function (s, a) { if (s.indexOf(a.o) < 0) s.push(a.o); return s; }, []);
+    var daUsina = u.ac.length ? '<div><p class="us-sub">Desta usina</p>' + acessos(u.ac, nomesDaPlanilha.length > 1 ? 'nome' : false) + '</div>' : '';
     var doCliente = doCli.length ? '<div><p class="us-sub">Do cliente ' + esc(u.cl) + '<span>valem para todas as usinas dele</span></p>' + acessos(doCli, true) + '</div>' : '';
     var ac = !temLivro ? '<p class="us-nada">O livro de acessos não foi lido agora.</p>'
+      : livroVazio ? '<p class="us-nada">A planilha de senhas do COS ainda não foi enviada ao Nexus: o livro de acessos está vazio. O administrador envia em Livro de acessos, no pé da página.</p>'
       : daUsina || doCliente
         ? '<div class="us-ac2' + (daUsina && doCliente ? '' : ' us-ac2--uma') + '">' + daUsina + doCliente + '</div>' +
           (daUsina ? '' : '<p class="us-nada us-nada--abaixo">A planilha não tem acesso próprio desta usina, só os do cliente.</p>')
         : '<p class="us-nada">A planilha de senhas do COS não tem nenhum acesso desta usina nem do cliente ' + esc(u.cl) + '.</p>';
-    var tecs = u.tn.map(function (t) { return esc(t.n) + (t.c ? '<span class="us-cargo">' + esc(t.c) + '</span>' : ''); }).join('<br>');
-    var quem = '<div class="us-cps us-cps--2">' +
+    var quem = '<div class="us-cps us-cps--3">' +
       cp('Gestor de contrato', esc(u.g)) + cp('Supervisor de campo', esc(u.r)) +
-      cp('Equipe', u.eq ? esc(u.eq) : falta('sem equipe'), u.k ? 'Cluster ' + esc(u.k) : '') +
-      cp('Técnicos', tecs || falta('sem técnico'), '', false, true) + '</div>';
+      cp('Equipe', u.eq ? esc(u.eq) : falta('sem equipe'), u.k ? 'Cluster ' + esc(u.k) : '') + '</div>' +
+      '<div class="us-tec-bloco"><p class="us-cp-r">Técnicos' + (u.tn.length ? ' <span class="us-tec-n">' + u.tn.length + '</span>' : '') + '</p>' + tecnicos(u.tn) + '</div>';
     var trNota = '', trPede = false;
     if (u.trf && u.trc && u.trf !== u.trc) { trNota = 'O cadastro diz ' + milhar(u.trc) + '; o Fracttal tem ' + milhar(u.trf); trPede = true; }
     else if (u.tr) { trNota = junta([esc(u.ft), esc(u.mt)]); }
@@ -81,8 +111,8 @@
     if (equip === '<div class="us-cps"></div>') equip = '<p class="us-nada">Sem equipamento no cadastro desta usina.</p>';
     var proj = '<div class="us-cps us-cps--2">' + cp('Databook', esc(u.db) || nada('sem registro')) + cp('Pasta de projetos', nada('nenhuma ligada'), 'O Nexus ainda não guarda o link.') + '</div>';
     return '<div class="us-f">' +
-      '<div class="us-tres">' + secao('users-three', 'Quem cuida', '', quem) + secao('cpu', 'Equipamentos', '', equip) + secao('folder-open', 'Projetos e documentos', '', proj) + '</div>' +
-      secao('key', 'Acessos e senhas', 'da planilha de senhas do COS', ac) +
+      '<div class="us-tres">' + secao('users-three', 'Quem cuida', '', quem, 'us-bloco--quem') + secao('cpu', 'Equipamentos', '', equip) + secao('folder-open', 'Projetos e documentos', '', proj) + '</div>' +
+      blocoDeAcessos(u.id, u.ac.length + doCli.length, ac) +
       '<p class="us-pe"><span>' + junta([esc(u.ci) + (u.uf ? ', ' + esc(u.uf) : ''), u.ap.length ? 'Também conhecida como ' + esc(u.ap.slice(0, 5).join(', ')) : '']) + '</span>' +
       '<a href="' + esc(raiz.getAttribute('data-prontuario')) + u.id + '">Abrir no Usinas 360°</a></p></div>';
   }
@@ -117,40 +147,54 @@
         (ab ? '<tr class="us-ficha"><td colspan="9">' + ficha(u) + '</td></tr>' : '');
     }).join('');
   }
-  // o "Mostrar": pede a senha de UM acesso; o "Ocultar" a tira da tela. `usina` = a ficha aberta (vai ao registro)
-  function recado(td, texto) {
-    var e = td.querySelector('.us-erro');
+  // o bloco aberto pede as senhas dele de uma vez; `usina` = a ficha aberta (vai ao registro de quem viu)
+  function recado(caixa, texto) {
+    var e = caixa.querySelector('.us-erro');
     if (!texto) { if (e) e.remove(); return; }
-    if (!e) { e = document.createElement('span'); e.className = 'us-erro'; e.setAttribute('role', 'alert'); td.appendChild(e); }
+    if (!e) { e = document.createElement('p'); e.className = 'us-erro'; e.setAttribute('role', 'alert'); caixa.insertBefore(e, caixa.children[1] || null); }
     e.textContent = texto;
   }
-  function ocultar(btn) {
-    var td = btn.parentNode, s = td.querySelector('.us-senha'), nota = td.querySelector('.us-nota');
-    s.textContent = '••••••••'; s.classList.remove('us-senha--vista');
-    if (nota) nota.remove();
-    btn.textContent = 'Mostrar'; btn.removeAttribute('data-vista');
+  function preenche(s, i) {
+    var td = s.parentNode;
+    s.textContent = i.senha || '—';
+    s.classList.add('us-senha--vista');
+    s.removeAttribute('data-r');
+    if (i.senha) s.insertAdjacentHTML('afterend', copiar(i.senha));
+    if (i.nota) td.insertAdjacentHTML('beforeend', '<div class="us-nota"><span>' + esc(i.nota) + '</span>' + copiar(i.nota) + '</div>');
   }
-  function mostrar(btn, usina) {
-    var td = btn.parentNode;
-    if (btn.getAttribute('data-vista')) { ocultar(btn); return; }
-    btn.disabled = true; recado(td, '');
-    var pedido = 'codigo=' + encodeURIComponent(raiz.getAttribute('data-codigo')) + '&ref=' + encodeURIComponent(btn.getAttribute('data-r')) + '&usina=' + (usina || '');
+  function revelar(caixa, usina) {
+    var pontos = caixa.querySelectorAll('.us-senha[data-r]');
+    if (!pontos.length || caixa.getAttribute('data-pedindo')) return;
+    caixa.setAttribute('data-pedindo', '1'); recado(caixa, '');
+    var pedido = 'codigo=' + encodeURIComponent(raiz.getAttribute('data-codigo')) + '&usina=' + (usina || '') +
+      Array.prototype.map.call(pontos, function (s) { return '&ref=' + encodeURIComponent(s.getAttribute('data-r')); }).join('');
     fetch(raiz.getAttribute('data-mostrar'), {method: 'POST', credentials: 'same-origin',
       headers: {'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json'}, body: pedido})
       .then(function (r) { return r.json().catch(function () { return {ok: false, erro: 'A sessão venceu: recarregue a página.'}; }); })
       .then(function (j) {
-        btn.disabled = false;
-        if (!j.ok) { recado(td, j.erro || 'A senha não veio. Tente de novo.'); return; }
-        var s = td.querySelector('.us-senha');
-        s.textContent = j.senha || 'sem senha: veja a observação'; s.classList.toggle('us-senha--vista', Boolean(j.senha));
-        if (j.nota) { var nota = document.createElement('div'); nota.className = 'us-nota'; nota.textContent = j.nota; td.appendChild(nota); }
-        btn.textContent = 'Ocultar'; btn.setAttribute('data-vista', '1');
+        caixa.removeAttribute('data-pedindo');
+        if (!j.ok) { recado(caixa, j.erro || 'As senhas não vieram. Feche e abra de novo.'); return; }
+        var por = {};
+        (j.itens || []).forEach(function (i) { por[i.ref] = i; });
+        Array.prototype.forEach.call(pontos, function (s) { var i = por[s.getAttribute('data-r')]; if (i) preenche(s, i); });
       })
-      .catch(function () { btn.disabled = false; recado(td, 'Sem resposta do servidor. Tente de novo.'); });
+      .catch(function () { caixa.removeAttribute('data-pedindo'); recado(caixa, 'Sem resposta do servidor. Feche e abra de novo.'); });
+  }
+  // copiar: o valor vai à área de transferência e o botão confirma por um instante
+  function copia(btn) {
+    var v = btn.getAttribute('data-copia') || '', feito = function () {
+      btn.classList.add('us-copiado'); btn.title = 'Copiado';
+      setTimeout(function () { btn.classList.remove('us-copiado'); btn.title = 'Copiar'; }, 1400);
+    };
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(v).then(feito, function () {}); return; }
+    var t = document.createElement('textarea'); t.value = v; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    try { document.execCommand('copy'); feito(); } catch (e) { /* sem a área de transferência: o texto segue à vista */ }
+    t.remove();
   }
   corpo.addEventListener('click', function (e) {
-    var ver = e.target.closest('.us-ver');
-    if (ver) { mostrar(ver, aberta); return; }
+    var cp = e.target.closest('.us-copiar');
+    if (cp) { copia(cp); return; }
     if (e.target.closest('.us-ficha')) return;
     var tr = e.target.closest('.us-l');
     if (!tr) return;
@@ -158,6 +202,11 @@
     aberta = aberta === id ? null : id;
     desenha();
   });
+  // o toggle não sobe: escuta na descida. O bloco aberto pede as senhas dele
+  corpo.addEventListener('toggle', function (e) {
+    var c = e.target;
+    if (c.classList && c.classList.contains('us-bloco--ac') && c.open) revelar(c, aberta);
+  }, true);
   corpo.addEventListener('keydown', function (e) {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('us-l')) { e.preventDefault(); e.target.click(); }
   });
@@ -203,11 +252,13 @@
     Array.prototype.forEach.call(selCli.options, function (o) { o.selected = !tira && o.value === c; });
     selCli.dispatchEvent(new Event('change', {bubbles: true}));
   });
-  // o pé: os acessos que a planilha traz e não ligaram a usina nenhuma, com o mesmo "Mostrar"
+  // o pé: os acessos que a planilha traz e não ligaram a usina nenhuma; aberto, mostra as senhas como o bloco da ficha
   var soltos = document.getElementById('us-soltos');
   if (soltos) {
     soltos.innerHTML = acessos(SOLTOS, true);
-    soltos.addEventListener('click', function (e) { var ver = e.target.closest('.us-ver'); if (ver) mostrar(ver, ''); });
+    var dobra = soltos.closest('details');
+    dobra.addEventListener('toggle', function () { if (dobra.open) revelar(dobra, ''); });
+    soltos.addEventListener('click', function (e) { var cp = e.target.closest('.us-copiar'); if (cp) copia(cp); });
   }
   // o endereço pode trazer a busca e a usina aberta: /?aba=usinas#q=texto&cliente=Nome&abre=id
   var p = new URLSearchParams(location.hash.slice(1));

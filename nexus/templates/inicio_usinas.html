@@ -27,7 +27,7 @@
 </div>
 {% else %}
 <div class="us" id="us" data-mostrar="{{ url_for('casca.inicio', aba='usinas', acao='mostrar') }}" data-codigo="{{ codigo }}"
-     data-prontuario="{{ '/t/campo/usinas/'|na_raiz }}" data-livro="{{ 'ok' if us.livro.ok else '' }}">
+     data-prontuario="{{ '/t/campo/usinas/'|na_raiz }}" data-livro="{{ 'ok' if us.livro.ok else '' }}"{% if us.livro.ok and us.livro.vazio %} data-livro-vazio="1"{% endif %}>
 <div class="us-clientes" id="us-clientes" role="group" aria-label="Filtrar por cliente">
   <button type="button" class="us-cli" data-cli="" aria-pressed="true">Todos <b>{{ us.usinas|length }}</b></button>
   {%- for nome, n in us.clientes %}<button type="button" class="us-cli" data-cli="{{ nome }}" aria-pressed="false">{{ nome }} <b>{{ n }}</b></button>{% endfor %}

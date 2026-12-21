@@ -25,11 +25,22 @@ A ligação com a usina é pelo NOME que a planilha escreve, na hora de ler (`No
 no cadastro ou no de-para, o acesso liga sozinho, sem novo envio. "Guatambu 1, 2, 3 e 4" liga às quatro. O acesso do
 bloco de portais que não é de uma usina vale para o cliente da aba; o do bloco por usina que não ligou não some: fica na
 lista "sem usina ligada", no pé da aba.
+
+Desde 21/12/2026 a ligação faz os paralelos que o nome escrito à mão pede (Levi, com a ficha da Boa Esperança do Sul aberta
+e o aviso de que a planilha não tinha nada dela: "muitas vezes o nome vai estar diferente [...] fazendo adaptações dá
+para fazer de-para bonitinho"). Entre as usinas do cliente da aba, pelo nome do cadastro E pelos apelidos do de-para:
+a letra do bloco ("Santarém IA" e "IB" são da Santarem 1 e 2, a única Santarém), o equipamento no fim ("Ibirapuã 1
+CFTV"), o nome sem espaço ("PE II" é o "PEII" da Petrolina 2; "Dermeval Lobão", o "dermeval_lobao" da Demerval Lobão 1),
+a abreviação ("Assis CH 1,2,3,4 e 5" é a Assis Chateaubriand, a dos 5 plant_id) e o nome da usina dentro do texto ("ABC
+Morada Nova"). A aba sem cliente cujo portal diz os clientes ("Mesa Operacional 1 (Athon, 2C, Axis, Greenyellow e
+Ultragás)") vale para cada um deles. Medido com a planilha de 21/12/2026: de 106 para 113 usinas com acesso próprio, e
+os 4 acessos da OmniSmart deixam de ficar soltos. Sempre um candidato só: dois que servem = nenhum.
 """
 from __future__ import annotations
 
 import base64
 import collections
+import difflib
 import hashlib
 import json
 import re
@@ -83,8 +94,9 @@ def _int(v) -> int | None:
 
 
 def _norm(s) -> str:
-    """Para casar o nome da aba com o do cliente: sem acento, sem caixa, a pontuação vira espaço."""
-    t = unicodedata.normalize("NFD", _txt(s)).encode("ascii", "ignore").decode().lower()
+    """Para casar o nome da aba com o do cliente: sem acento, sem caixa, a pontuação vira espaço. O espaço que não é o
+    comum vira espaço antes de tirar o acento (o cadastro escreve "Assis\xa0Chateaubriand": sem isso virava uma palavra)."""
+    t = unicodedata.normalize("NFD", re.sub(r"\s", " ", _txt(s))).encode("ascii", "ignore").decode().lower()
     return " ".join(re.sub(r"[^a-z0-9]+", " ", t).split())
 
 
@@ -220,40 +232,133 @@ def _chave(nome: str) -> tuple[str, frozenset]:
     return " ".join(w for w in _norm(base).split() if w not in _PARADA), frozenset(nums)
 
 
+# o que vem depois do nome da usina e não é usina: o equipamento ("Ibirapuã 1 CFTV"; o " - trackers" já sai no _sem_resto)
+_EQUIPAMENTO = ("cftv", "camera", "cameras", "câmera", "câmeras", "tracker", "trackers", "logger", "scada", "ncu", "tcu",
+                "nvr", "dvr", "vpn")
+# os apelidos do de-para que são NOME (os do cadastro de nomes e o plant_id da Plataforma, que é como o portal escreve:
+# "dermeval_lobao", "pe_ii"); o do Fracttal não ("Thopen - Altair - SP" sem o resto é "Thopen": casaria com tudo)
+SISTEMAS_APELIDO = ("BD_Thopen · aba", "BD_Performance · aba", "BD_Thopen · Dados Gerais Usinas", "Plataforma · plant_id")
+_CODIGO = re.compile(r"^(?:[\d\W_]+|[A-Z]{2,5}-[A-Z0-9]{3,})$")     # "21", "UFV-011", "THPN-BES100": código, não nome
+PARECIDO = 0.85                  # o nome do cliente escrito com erro ("Ultragás" é a Ultragaz: 0,875)
+
+
+def _compacto(nome: str) -> str:
+    """O nome sem espaço nem pontuação: "PE II" e "PEII", "Dermeval Lobão" e "dermeval_lobao" ficam iguais."""
+    return _norm(nome).replace(" ", "")
+
+
+def _variantes(nome: str) -> list[str]:
+    """O nome da planilha sem o resto (" - ...", parênteses) e, se mudar, também sem o equipamento no fim."""
+    v = _sem_resto(nome)
+    sem_eq = re.sub(r"(?:\s+(?:%s))+$" % "|".join(_EQUIPAMENTO), "", v, flags=re.I).strip()
+    return [v] + ([sem_eq] if sem_eq and sem_eq != v else [])
+
+
+def _sem_letra(nome: str) -> str:
+    """"Santarém IA" -> "Santarém I"; o nome sem a letra do bloco no número, ou "" se não tem."""
+    sem = re.sub(r"(?<=\s)(\d+|[IVX]+)[A-H]$", r"\1", nome)
+    return sem if sem != nome else ""
+
+
+def _abrevia(base: str, outra: str) -> bool:
+    """"assis ch" abrevia "assis chateaubriand": as mesmas palavras, a 1ª inteira, cada uma o começo da outra (2 letras
+    ao menos) e uma delas encurtada."""
+    a, b = base.split(), outra.split()
+    return (len(a) == len(b) > 1 and a[0] == b[0] and a != b
+            and all(len(x) >= 2 and y.startswith(x) for x, y in zip(a, b)))
+
+
+def _contem(texto: str, nome: str) -> bool:
+    """O nome inteiro da usina dentro do texto, palavra a palavra ("ABC Morada Nova"). Nome curto (uma palavra de menos
+    de 8 letras) não vale: "Assis" está em muito texto."""
+    n = _norm(nome)
+    if not n or (" " not in n and len(n) < 8) or _CODIGO.match(_txt(nome)):
+        return False
+    return f" {n} " in f" {_norm(texto)} "
+
+
+def _no_cliente(nome: str, cands: dict) -> list[int]:
+    """As usinas do cliente (`cands` = {usina_id: [nome, apelidos...]}) de um nome que não ligou pela regra do cadastro."""
+    base, nums = _chave(nome)
+    if not base:
+        return []
+    comp = _compacto(nome)
+    iguais = {uid for uid, ns in cands.items() if any(_compacto(n) == comp for n in ns)}
+    if len(iguais) == 1:
+        return list(iguais)
+    chaves = {uid: [_chave(n) for n in ns] for uid, ns in cands.items()}
+
+    def bate(nu):
+        return not nums or not nu or bool(nums & nu)
+    iguais = [uid for uid, ks in chaves.items() if any(bu == base and bate(nu) for bu, nu in ks)]
+    if iguais:
+        return iguais if len(iguais) <= PARTES_MAX else []
+    for regra in (lambda bu: bu.startswith(base + " "), lambda bu: _abrevia(base, bu)):
+        achou = [uid for uid, ks in chaves.items() if any(regra(bu) and bate(nu) for bu, nu in ks)]
+        if len(achou) == 1:
+            return achou
+    dentro = [uid for uid, ns in cands.items() if any(_contem(nome, n) for n in ns)]
+    return dentro if len(dentro) == 1 else []
+
+
 def ligar(nomes, validas, nome: str, do_cliente: dict | None = None) -> list[int]:
     """As usinas (entre as `validas`, as mobilizadas) de um nome da planilha:
-    1. o nome inteiro pela regra do cadastro (`Nomes.usina`: o de-para e o nome do cadastro), e sem o resto (" - ...");
+    1. o nome inteiro pela regra do cadastro (`Nomes.usina`: o de-para e o nome do cadastro), sem o resto (" - ...") e
+       sem o equipamento no fim ("Ibirapuã 1 CFTV");
     2. a lista no fim do nome, parte a parte ("Nova Londrina 1 e 2" liga às duas);
-    3. entre as usinas do CLIENTE da aba (`do_cliente` = {usina_id: nome}): a de mesma base cujo número bate, ou sem
-       número num dos lados ("Tucano" são a Tucano 1 e a 2; "Guatambu 1,2,3 e 4" é a "Guatambu 1 a 4" do cadastro;
-       "Junco 1" é a "Junco"); sem nenhuma, a ÚNICA cujo nome começa pela base ("Ipixuna" é a "Ipixuna do Pará 1").
+    3. entre as usinas do CLIENTE da aba (`do_cliente` = {usina_id: nome ou [nome, apelidos...]}), em `_no_cliente`: o
+       mesmo nome sem espaço ("PE II" = "PEII"); a de mesma base cujo número bate, ou sem número num dos lados ("Tucano"
+       são a Tucano 1 e a 2; "Guatambu 1,2,3 e 4" é a "Guatambu 1 a 4" do cadastro; "Junco 1" é a "Junco"); sem nenhuma,
+       a ÚNICA cujo nome começa pela base ("Ipixuna" é a "Ipixuna do Pará 1"), a única que o nome abrevia ("Assis CH") ou
+       a única cujo nome está no texto ("ABC Morada Nova");
+    4. com a letra do bloco no número ("Santarém IA"), a ÚNICA usina do cliente com essa base: se o cadastro tiver a
+       Santarém 1 e a 2 separadas, não liga (não dá para saber de qual é o "IB").
     Nome que não liga = lista vazia (nada de chutar): o acesso fica à vista no pé da aba."""
     nome = _txt(nome)
     if not nome:
         return []
-    for tentativa in (nome, _sem_resto(nome)):
+    variantes = _variantes(nome)
+    for tentativa in [nome] + variantes:
         uid = nomes.usina(tentativa)[0]
         if uid in validas:
             return [uid]
     out = []
-    for parte in _partes(_sem_resto(nome)):
+    for parte in _partes(variantes[-1]):
         uid = nomes.usina(parte)[0]
         if uid in validas and uid not in out:
             out.append(uid)
     if out or not do_cliente:
         return out
-    base, nums = _chave(nome)
-    if not base:
+    cands = {uid: [n] if isinstance(n, str) else [x for x in n if x] for uid, n in do_cliente.items() if uid in validas}
+    for v in variantes:
+        achou = _no_cliente(v, cands)
+        if achou:
+            return achou
+    letra = _sem_letra(variantes[-1])
+    if not letra:
         return []
-    chaves = {uid: _chave(n) for uid, n in do_cliente.items() if uid in validas}
+    base = _chave(letra)[0]
+    mesmas = {uid for uid, ns in cands.items() if any(_chave(n)[0] == base for n in ns)}
+    return list(mesmas) if len(mesmas) == 1 else []
 
-    def bate(nu):
-        return not nums or not nu or bool(nums & nu)
-    iguais = [uid for uid, (bu, nu) in chaves.items() if bu == base and bate(nu)]
-    if iguais:
-        return iguais if len(iguais) <= PARTES_MAX else []
-    comecam = [uid for uid, (bu, nu) in chaves.items() if bu.startswith(base + " ") and bate(nu)]
-    return comecam if len(comecam) == 1 else []
+
+def clientes_do_texto(nome_cliente: dict, texto: str) -> list[str]:
+    """Os clientes que o rótulo de um portal enumera, entre parênteses ou não: "Mesa Operacional 1 (Athon, 2C, Axis,
+    Greenyellow e Ultragás)" -> Athon, 2C, Axis, GreenYellow, Ultragaz. Cada pedaço vale para UM cliente: o de nome igual
+    sem espaço, o cujo nome começa o pedaço ("Thopen Supervisório" é a Thopen) ou o parecido ("Ultragás", 0,875)."""
+    m = re.search(r"\(([^)]*)\)", _txt(texto))
+    pedacos = re.split(r",|;|/|\||\be\b", m.group(1) if m else _txt(texto))
+    nomes = {cid: _compacto(n) for cid, n in nome_cliente.items() if cid and len(_compacto(n)) >= 2}
+    out = []
+    for p in pedacos:
+        c = _compacto(p)
+        if not c:
+            continue
+        achou = {cid for cid, n in nomes.items() if c == n} or {cid for cid, n in nomes.items() if c.startswith(n)} \
+            or {cid for cid, n in nomes.items() if difflib.SequenceMatcher(None, c, n).ratio() >= PARECIDO}
+        if len(achou) == 1 and nome_cliente[next(iter(achou))] not in out:
+            out.append(nome_cliente[next(iter(achou))])
+    return out
 
 
 def _cliente_da_aba(nome_cliente: dict, aba: str, titulo: str) -> int | None:
@@ -282,9 +387,15 @@ def _distribuir(pacotes: list[dict], b) -> dict:
     e fica solto, à vista (prova de 14/12/2026 com a planilha real: os 5 portais da Sal Energia sumiam da tela)."""
     from ..campo.responsaveis import Nomes
     nomes, validas = Nomes(b), b.mobilizadas
+    apelidos = collections.defaultdict(list)
+    for d in getattr(b, "de_para", ()):
+        uid, ch = _int(d.get("usina_id")), _txt(d.get("chave_externa"))
+        if uid in validas and ch and _txt(d.get("sistema")) in SISTEMAS_APELIDO and not _CODIGO.match(ch):
+            apelidos[uid].append(ch)
     do_cliente = collections.defaultdict(dict)
     for uid, u in validas.items():
-        do_cliente[_int(u.get("cliente_id"))][uid] = _txt(u.get("nome"))
+        do_cliente[_int(u.get("cliente_id"))][uid] = [_txt(u.get("nome"))] + apelidos.get(uid, [])
+    com_usina = {b.nome_cliente.get(cid) for cid, us in do_cliente.items() if cid and us}
     por_usina, por_cliente, soltos = collections.defaultdict(list), collections.defaultdict(list), []
     for p in pacotes:
         cliente = b.nome_cliente.get(p["cliente_id"], "") if p["cliente_id"] else ""
@@ -302,6 +413,11 @@ def _distribuir(pacotes: list[dict], b) -> dict:
                     por_usina[uid].append(pub)
             elif item["bloco"] == PL.PORTAL and cliente and do_cliente.get(p["cliente_id"]):
                 por_cliente[cliente].append(pub)
+            elif item["bloco"] == PL.PORTAL and not cliente and (
+                    varios := [c for c in clientes_do_texto(b.nome_cliente, item["nome"]) if c in com_usina]):
+                # a aba sem cliente (a OmniSmart) cujo portal diz para quais clientes é: vale para cada um, com a origem
+                for c in varios:
+                    por_cliente[c].append(dict(pub, a=p["aba"]))
             else:
                 soltos.append(dict(pub, a=p["aba"]))
     return {"por_usina": dict(por_usina), "por_cliente": dict(por_cliente), "soltos": soltos}

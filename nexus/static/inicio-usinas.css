@@ -38,22 +38,36 @@
 .us-zero{color:var(--mudo)}
 .us-falta{color:var(--alerta)}
 .us-aberta>td{border-bottom-color:transparent}
-/* a ficha: uma régua verde à esquerda prende a ficha à linha da usina; nada de caixa dentro de caixa */
-.us-t tr.us-ficha>td{padding:6px 16px 18px 12px;cursor:default;text-align:left}
-.us-f{border-left:2px solid var(--verde);padding:4px 0 2px 22px;display:grid;gap:22px}
+/* a ficha em blocos (21/12/2026, Levi: "separasse em blocos [...] destaca um pouco esse bloco [o Quem cuida]"): cada
+   assunto num bloco de contorno, sem fundo navy por cima do navy da tabela (só o clarão neutro de 4%); o Quem cuida é o
+   que se destaca, com a faixa e o contorno verdes, e os técnicos ganham a sigla e o nome maior */
+.us-t tr.us-ficha>td{padding:4px 14px 16px;cursor:default;text-align:left}
+.us-f{display:grid;gap:12px}
 .us-sec{min-width:0}
+.us-bloco{background:var(--clarao-a04);border:1px solid var(--linha);border-radius:10px;padding:13px 16px 15px}
+.us-bloco--quem{background:var(--faixa-verde);border-color:var(--verde-a42)}
 .us-sec-t{display:flex;align-items:center;gap:8px;margin:0 0 12px;font:700 10px/14px var(--font-sans);letter-spacing:.1em;
   text-transform:uppercase;color:var(--tinta)}
 .us-sec-t i{color:var(--verde);font-size:15px}
 .us-sec-t small{font:400 10px/14px var(--font-sans);letter-spacing:0;text-transform:none;color:var(--mudo);margin-left:4px}
-.us-tres{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2.6fr) minmax(200px,.9fr);gap:22px 48px}
-.us-cps{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:16px 28px}
+.us-tres{display:grid;grid-template-columns:minmax(300px,1.35fr) minmax(0,2fr) minmax(200px,.8fr);gap:12px;align-items:stretch}
+.us-cps{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:14px 22px}
 .us-cps--2{grid-template-columns:1fr 1fr}
+.us-cps--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.us-tec-bloco{border-top:1px solid var(--verde-a16);margin-top:14px;padding-top:12px}
+.us-tec-n{font-weight:600;color:var(--verde);margin-left:4px;letter-spacing:0}
+.us-tecs{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 16px}
+.us-tec{display:flex;align-items:center;gap:10px;min-width:0}
+.us-tec-sigla{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--verde-a16);
+  color:var(--verde);font:700 11px/1 var(--font-sans);letter-spacing:.02em}
+.us-tec-txt{min-width:0;display:flex;flex-direction:column}
+.us-tec-txt b{font:600 13.5px/18px var(--font-sans);color:var(--tinta);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.us-tec-txt small{font:400 10px/14px var(--font-sans);color:var(--mudo)}
+.us-tec-falta{margin:6px 0 0;font-size:11px}
 .us-cp{min-width:0}
 .us-cp--larga{grid-column:1/-1}
 .us-cp-r{font:600 8px/12px var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--mudo);margin:0 0 4px}
 .us-cp-v{font:600 12px/17px var(--font-sans);color:var(--tinta)}
-.us-cp-v span.us-cargo{font-weight:400;font-size:10px;color:var(--mudo);margin-left:6px}
 .us-cp-v .us-zero{font-weight:400;font-size:10.5px}
 .us-cp-n{font:400 9.5px/14px var(--font-sans);color:var(--mudo);margin-top:3px}
 .us-cp-n.us-pede{color:var(--alerta)}
@@ -70,21 +84,33 @@ table.us-ac td{padding:7px 16px 7px 0;border-bottom:1px solid var(--linha);color
 table.us-ac tr:last-child td{border-bottom:0}
 table.us-ac td:first-child{color:var(--tinta);font-weight:600}
 table.us-ac td:first-child small{display:block;font:400 9.5px/13px var(--font-sans);color:var(--mudo);max-width:190px}
-table.us-ac td.us-mono{font:500 10.5px/15px var(--font-mono);color:var(--tinta);white-space:nowrap;max-width:168px;overflow:hidden;
+table.us-ac td.us-mono{font:500 10.5px/15px var(--font-mono);color:var(--tinta);white-space:nowrap;max-width:210px;overflow:hidden;
   text-overflow:ellipsis}
 .us-an{white-space:nowrap}
 table.us-ac td.us-s{white-space:nowrap;padding-right:0;width:1%}
 .us-senha{font:500 10.5px/15px var(--font-mono);letter-spacing:.16em;color:var(--mudo)}
 .us-senha--vista{letter-spacing:0;color:var(--tinta);user-select:all}
-.us-ver{font:600 9.5px/15px var(--font-sans);color:var(--verde);background:none;border:1px solid var(--linha-forte);border-radius:6px;
-  padding:1px 9px;cursor:pointer;margin-left:10px;white-space:nowrap}
-.us-ver:hover{border-color:var(--verde)}
+/* o bloco Acessos e senhas fecha e abre pelo título (21/12/2026): aberto, as senhas já vêm, cada valor com o copiar */
+details.us-bloco--ac>summary{list-style:none;cursor:pointer;margin:0}
+details.us-bloco--ac>summary::-webkit-details-marker{display:none}
+details.us-bloco--ac[open]>summary{margin-bottom:12px}
+details.us-bloco--ac>summary:focus-visible{outline:2px solid var(--foco);outline-offset:4px;border-radius:4px}
+.us-abre{margin-left:auto;color:var(--mudo);font-size:14px}
+details[open]>summary>.us-abre{transform:rotate(180deg)}
+details[open]>summary .us-dica{display:none}
+.us-cel{display:flex;align-items:center;gap:6px;max-width:100%;min-width:0}
+.us-cel>span,.us-cel>a{overflow:hidden;text-overflow:ellipsis}
+.us-copiar{flex:none;display:inline-grid;place-items:center;width:20px;height:20px;padding:0;margin-left:6px;background:none;
+  border:1px solid var(--linha);border-radius:5px;color:var(--mudo);cursor:pointer;font-size:11px;vertical-align:middle}
+.us-cel .us-copiar{margin-left:0}
+.us-copiar:hover{color:var(--verde);border-color:var(--verde-a42)}
+.us-copiar:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.us-copiado{color:var(--verde);border-color:var(--verde)}
 .us-site{color:var(--tinta);text-decoration:underline;text-decoration-color:var(--linha-forte);text-underline-offset:2px}
 .us-site:hover{color:var(--verde);text-decoration-color:var(--verde)}
-.us-ver:disabled{opacity:.55;cursor:default}
-.us-ver:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
-.us-nota{font:400 10.5px/15px var(--font-sans);color:var(--tinta-2);white-space:normal;margin-top:4px;max-width:420px;user-select:text}
-.us-erro{display:block;font:400 10px/14px var(--font-sans);color:var(--alerta);white-space:normal;margin-top:4px;max-width:320px}
+.us-nota{display:flex;align-items:flex-start;gap:6px;font:400 10.5px/15px var(--font-sans);color:var(--tinta-2);white-space:normal;
+  margin-top:4px;max-width:420px;user-select:text}
+.us-erro{display:block;font:400 10.5px/15px var(--font-sans);color:var(--alerta);white-space:normal;margin:0 0 10px}
 .us-nada{font-size:10.5px;color:var(--mudo);line-height:1.5;margin:0}
 .us-nada--abaixo{margin-top:10px}
 .us-pe{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:9.5px;color:var(--mudo);margin:0}
@@ -103,6 +129,6 @@ table.us-ac td.us-s{white-space:nowrap;padding-right:0;width:1%}
 .us-conf b{color:var(--tinta)}
 .us-conf--erro{color:var(--alerta)}
 .us-ac--conf{max-width:760px}
-@media (max-width:1180px){.us-tres{grid-template-columns:1fr 1fr}.us-tres>.us-sec:nth-child(2){grid-row:2;grid-column:1/-1}
+@media (max-width:1180px){.us-tres{grid-template-columns:1fr 1fr}.us-cps--3{grid-template-columns:1fr 1fr}.us-tres>.us-sec:nth-child(2){grid-row:2;grid-column:1/-1}
   .us-ac2{grid-template-columns:1fr}.us-t .us-some2{display:none}}
 @media (max-width:820px){.us-t .us-some{display:none}.us-tres{grid-template-columns:1fr}.us-tres>.us-sec:nth-child(2){grid-row:auto}}

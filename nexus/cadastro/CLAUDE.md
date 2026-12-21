@@ -1535,15 +1535,38 @@ nome no cadastro ou no de-para, o acesso liga sozinho, sem novo envio):
    usinas do CLIENTE da aba, a de mesma base cujo número bate ou falta num dos lados ("Tucano" são a Tucano 1 e a 2;
    "Guatambu 1,2,3 e 4" é a "Guatambu 1 a 4" do cadastro; "Córrego do Sapucaia 1 e 2" é a "Córrego de Sapucaia"), ou a
    ÚNICA cujo nome começa pela base ("Ipixuna" é a "Ipixuna do Pará 1");
+   **os paralelos (21/12/2026)**, porque a ficha da Boa Esperança do Sul dizia que a planilha não tinha nada dela e a
+   planilha escreve "Boa Esperança do Sul IA" e "IB" (Levi: "muitas vezes o nome vai estar diferente [...] fazendo
+   adaptações dá para fazer de-para bonitinho"). Entre as usinas do cliente, comparando com o nome do cadastro E os
+   apelidos do de-para (`SISTEMAS_APELIDO`: as abas e os nomes dos BDs e o plant_id da Plataforma; o do Fracttal não,
+   "Thopen - X - UF" sem o resto é "Thopen" e casaria com tudo; código como "UFV-011" não conta), sempre UM candidato:
+   o equipamento no fim sai ("Ibirapuã 1 CFTV"); o nome sem espaço ("PE II" é o "PEII" da Petrolina 2; "Dermeval Lobão"
+   é o plant_id "dermeval_lobao" da Demerval Lobão 1); a abreviação ("Assis CH 1,2,3,4 e 5" é a Assis Chateaubriand, a
+   dos 5 plant_id); o nome da usina dentro do texto, com duas palavras ou 8 letras ao menos ("ABC Morada Nova"); e a
+   letra do bloco ("Santarém IA") só quando o cliente tem UMA usina com essa base (com a Santarém 1 e a 2 separadas no
+   cadastro, não dá para saber de qual é o "IB", e não liga). O espaço que não é o comum (o cadastro escreve
+   "Assis\xa0Chateaubriand") vira espaço no `_norm`;
 2. não ligou, é do bloco de portais e a aba tem cliente (o nome do cliente está no nome ou no título da aba) → é do
    cliente, e aparece na ficha de todas as usinas dele. O cliente sem usina mobilizada não tem ficha onde aparecer, e os
-   portais dele ficam soltos (a Sal Energia, com 5, na prova de 14/12/2026 com a planilha real);
+   portais dele ficam soltos (a Sal Energia, com 5, na prova de 14/12/2026 com a planilha real). Na aba SEM cliente (a
+   OmniSmart), o portal que diz os clientes ("Mesa Operacional 1 (Athon, 2C, Axis, Greenyellow e Ultragás)") vale para
+   cada um deles (`clientes_do_texto`: o nome igual, o que começa o pedaço, ou o parecido, 0,85: "Ultragás" é a Ultragaz),
+   com a aba e o rótulo de origem;
 3. o resto fica SOLTO, à vista no pé da aba ("Acessos sem usina ligada"): nada some e nada é chutado. Em 14/12/2026:
    dos 363 acessos, 283 em usina (106 das 146 usinas com acesso próprio), 41 de cliente e 39 soltos (usina ainda não
-   mobilizada, nome com erro de digitação como "Dermeval", as mesas do OmniSmart, os portais da Sal Energia). A prova
-   confere que os três somam o total, sem acesso em dois lugares.
+   mobilizada, nome com erro de digitação como "Dermeval", as mesas do OmniSmart, os portais da Sal Energia). Com os
+   paralelos, medido com a planilha de 21/12/2026 (368 acessos): de 106 para 111 usinas com acesso próprio (a Boa
+   Esperança do Sul, a Santarem, a Assis Chateaubriand, a Demerval Lobão 1 e a Morada Nova; a Petrolina 2 e 3 e as
+   Ibirapuã ganharam os que faltavam), 310 → 340 acessos em usina e 43 → 20 soltos; os 20 são de usina não mobilizada
+   (Aruanã, Pacaembu, Nova Iguaçu, Colares), da SUP e da Sal Energia. Nenhuma usina perdeu acesso. A prova confere que
+   os três somam o total, sem acesso em dois lugares.
 
-**O "Mostrar"** (`revelar` + `registrar_vista`): a referência do acesso é `pacote.posição.marca`; a marca é a impressão
+**O "Mostrar"** (`revelar` + `registrar_vista`). Desde 21/12/2026 não há mais um botão por senha: o bloco Acessos e
+senhas da ficha abre fechado e, aberto, pede TODAS as dele num pedido só (vários `ref`, até 200), cada uma com o botão de
+copiar (Levi: "deixa recolhido. Se a pessoa quiser, ela expande e já mostra. E aí é possível copiar [...] como são
+acessos de planilhas públicas que a empresa toda tem [...] que não fique exposto no GitHub público"). O livro segue só
+cifrado no banco (nada da planilha no repositório, nem nos testes) e cada senha mostrada segue com a sua linha de quem
+viu; uma referência torta recusa o pedido inteiro. A referência do acesso é `pacote.posição.marca`; a marca é a impressão
 do acesso sem a senha, e a página aberta antes de um envio que mudou a aba é recusada ("recarregue"), em vez de receber a
 senha de outro acesso. A linha de quem viu vai a um jornal cifrado no disco (`<dados>/acessos/fila_senhas_vistas.jsonl`,
 a `Fila` do Mapa de equipe) ANTES de a senha sair: o disco que falha = 503 e a senha não sai. Do jornal ao banco vai em

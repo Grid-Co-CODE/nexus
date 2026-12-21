@@ -412,7 +412,8 @@ def test_o_mostrar_registra_quem_viu_antes_e_a_linha_vai_cifrada_ao_banco(app, b
     with app.app_context():
         assert A._fila(app).pendentes() == []
     r = c.post(URL + "&acao=mostrar", data={"codigo": codigo, "ref": ref, "usina": "1"})
-    assert r.status_code == 200 and r.get_json() == {"ok": True, "senha": "any-altair", "nota": ""}
+    assert r.status_code == 200 and r.get_json() == {"ok": True, "senha": "any-altair", "nota": "",
+                                                     "itens": [{"ref": ref, "senha": "any-altair", "nota": ""}]}
     assert "no-store" in r.headers["Cache-Control"]
     with app.app_context():
         fila = A._fila(app).pendentes()
@@ -535,6 +536,8 @@ def test_a_tela_segue_o_que_o_levi_aprovou():
     assert ".us-t{width:100%;border-collapse:collapse;font-size:9px}" in css and "text-align:center" in css
     # na ficha, quem cuida, equipamentos e projetos em cima dos acessos e senhas
     f = js.split("return '<div class=\"us-f\">'", 1)[1]
-    assert f.index("Quem cuida") < f.index("Equipamentos") < f.index("Projetos e documentos") < f.index("Acessos e senhas")
-    # a senha nunca vem na página: o script a pede, e a tira da tela
-    assert "data-mostrar" in html and "fetch(raiz.getAttribute('data-mostrar')" in js and "function ocultar" in js
+    assert f.index("Quem cuida") < f.index("Equipamentos") < f.index("Projetos e documentos") < f.index("blocoDeAcessos(")
+    # a senha nunca vem na página: o bloco Acessos e senhas abre fechado e, aberto, o script as pede (21/12/2026: antes,
+    # um "Mostrar" por senha, com o "Ocultar"); o novo desenho da tabela as tira da tela
+    assert "data-mostrar" in html and "fetch(raiz.getAttribute('data-mostrar')" in js and "function revelar(caixa, usina)" in js
+    assert "<details class=\"us-sec us-bloco us-bloco--ac\"" in js and "Mostrar</button>" not in js

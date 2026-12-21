@@ -408,7 +408,15 @@ não vê (o portão; e o Modo cliente do administrador leva 403).
 - "diminuir em 30% o tamanho da fonte, para a linha ficar um pouquinho mais baixa, para caber o máximo de usinas": a
   tabela em 9 px (27 usinas à vista em 1536 x 1000, eram 14);
 - "ao expandir [...] as palavras parece que vão se chocar, não tem nenhuma hierarquia visual": na ficha, rótulo pequeno
-  em cima e valor forte embaixo; uma régua verde prende a ficha à linha (nada de caixa dentro de caixa);
+  em cima e valor forte embaixo;
+- "quando abrisse o card da usina, separasse em blocos [...] quem cuida, e aí destaca um pouco esse bloco [...] dando
+  uma ênfase um pouquinho maior nos técnicos. Equipamentos, também [...] num bloquinho" (21/12/2026): cada assunto é um
+  bloco de contorno (`.us-bloco`, só o clarão neutro de 4% por cima da tabela, nada de navy sobre navy); o Quem cuida
+  se destaca com a faixa e o contorno verdes (`.us-bloco--quem`), Gestor de contrato, Supervisor de campo e Equipe numa
+  linha e, embaixo, os técnicos com a sigla, o nome maior e o cargo. A régua verde à esquerda saiu (os blocos já prendem
+  a ficha à linha). A usina que recebe acesso de mais de um nome da planilha diz de qual veio cada um (a Boa Esperança
+  do Sul 1 e 2 recebe o "IA" e o "IB"). Com o livro vazio, a ficha diz que a planilha ainda não foi enviada (antes dizia
+  que a planilha não tinha nada da usina: foi o que o Levi viu em 21/12/2026, com o livro do ar nunca enviado);
 - "a parte de quem cuida, equipamentos e projetos e documentos fica em cima do senhas e acessos": essa é a ordem.
 
 **De onde vem cada coisa** (nenhuma conta nova; `usinas.py`, três fontes numa `Copia` de 5 min, aquecida pela ronda do
@@ -424,10 +432,13 @@ não vê (o portão; e o Modo cliente do administrador leva 403).
 A parte que não veio é dita ao lado do título e as outras seguem; sem o cadastro a tela diz "Lendo as usinas" e se busca
 de novo (logo depois de subir), ou mostra o motivo com o "Tentar de novo".
 
-**A senha nunca vem na página.** O JSON da página só sabe que a senha existe (`p`) e leva a referência do acesso (`r`). O
-"Mostrar" faz `POST /?aba=usinas&acao=mostrar` (mesma origem + o código do formulário da sessão), o servidor registra
-quem viu ANTES de responder e devolve a senha e a nota daquele acesso, sem cache; o "Ocultar" e qualquer novo desenho da
-tabela a tiram da tela.
+**A senha nunca vem na página.** O JSON da página só sabe que a senha existe (`p`) e leva a referência do acesso (`r`).
+O bloco Acessos e senhas abre FECHADO; aberto, faz `POST /?aba=usinas&acao=mostrar` com todas as referências dele (mesma
+origem + o código do formulário da sessão), o servidor registra quem viu cada uma ANTES de responder e devolve as senhas
+e as notas, sem cache; cada valor (ID ou endereço, usuário, senha, nota) tem o botão de copiar. Até 21/12/2026 era um
+"Mostrar" por senha, com o "Ocultar" (Levi: "deixa recolhido. Se a pessoa quiser, ela expande e já mostra. E aí é
+possível copiar [...] bota botões de copiar"). O pé "Acessos sem usina ligada" faz o mesmo ao abrir. Qualquer novo
+desenho da tabela as tira da tela.
 
 **O pé da aba** (fechado): "Acessos sem usina ligada" (o que a planilha traz e não ligou a usina mobilizada nenhuma:
 nada some); e, só para o administrador, "Livro de acessos" (o envio da planilha: Conferir e Gravar) e "Quem viu senhas".
@@ -435,4 +446,5 @@ nada some); e, só para o administrador, "Livro de acessos" (o envio da planilha
 **O que falta e está dito na tela**: a pasta de projetos de cada usina ("nenhuma ligada": o Nexus ainda não guarda o
 link); o número oficial de trackers (a ficha mostra o do Fracttal e avisa a diferença).
 
-**Como provar**: `python -m pytest tests/test_inicio_usinas_14_12.py -q` (planilha e valores inventados).
+**Como provar**: `python -m pytest tests/test_inicio_usinas_14_12.py tests/test_usinas_ficha_blocos_21_12.py -q`
+(planilha e valores inventados).

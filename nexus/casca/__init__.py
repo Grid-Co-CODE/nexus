@@ -536,9 +536,14 @@ def _codigo_confere() -> bool:
     return bool(certo) and hmac.compare_digest(enviado.encode(), certo.encode())
 
 
+SENHAS_POR_PEDIDO = 200      # uma ficha aberta pede as dela de uma vez (a da Thopen: 4 da usina + 13 do cliente)
+
+
 def _mostrar_senha(app):
-    """`POST /?aba=usinas&acao=mostrar`: a senha (e a nota) de UM acesso. A linha de quem viu vai ao disco antes; sem
-    ela, a senha não sai. A resposta não fica em cache nenhum."""
+    """`POST /?aba=usinas&acao=mostrar`: a senha (e a nota) dos acessos pedidos (`ref`, um ou vários). Desde 21/12/2026
+    o bloco Acessos e senhas abre fechado e, aberto, já mostra todas as da ficha num pedido só (Levi: "deixa recolhido.
+    Se a pessoa quiser, ela expande e já mostra. E aí é possível copiar"). A linha de quem viu cada uma vai ao disco
+    antes; sem ela, nenhuma sai. A resposta não fica em cache nenhum."""
     from ..auth.origem import de_outro_site as _de_outro_site
     from ..cadastro import acessos_usina as A
     if _de_outro_site():
@@ -546,10 +551,12 @@ def _mostrar_senha(app):
     if not _codigo_confere():
         return jsonify(ok=False, erro="A página venceu (a sessão mudou desde que ela abriu): recarregue."), 400
     try:
-        item = A.revelar(request.form.get("ref"))
+        refs = [r for r in request.form.getlist("ref") if r][:SENHAS_POR_PEDIDO] or [""]
+        itens = [(r, A.revelar(r)) for r in refs]
         usina = request.form.get("usina") or ""
-        A.registrar_vista(app, session.get("usuario") if isinstance(session.get("usuario"), dict) else {},
-                          int(usina) if usina.isdigit() else None, item)
+        quem = session.get("usuario") if isinstance(session.get("usuario"), dict) else {}
+        for _r, item in itens:
+            A.registrar_vista(app, quem, int(usina) if usina.isdigit() else None, item)
     except A.Recusada as ex:
         return jsonify(ok=False, erro=str(ex)), 409
     except OSError as ex:
@@ -557,7 +564,9 @@ def _mostrar_senha(app):
         return jsonify(ok=False, erro="Não consegui gravar o registro de quem viu a senha: sem ele a senha não "
                                       "aparece. Tente de novo em instantes."), 503
     A.agendar(app)
-    resp = jsonify(ok=True, senha=item["senha"], nota=item["nota"])
+    um = itens[0][1]
+    resp = jsonify(ok=True, senha=um["senha"], nota=um["nota"],
+                   itens=[{"ref": r, "senha": i["senha"], "nota": i["nota"]} for r, i in itens])
     resp.headers["Cache-Control"] = "private, no-store"
     return resp
 
