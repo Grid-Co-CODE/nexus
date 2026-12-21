@@ -135,7 +135,7 @@ form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .obs-bloco-cab{display:flex;gap:10px;align-items:baseline;margin-bottom:6px}
 /* Dias sem programação (20/12/2026): um quadro por dia; marcado, a borda e o estado em alerta e o campo do motivo */
 .obs-sp{margin-top:6px;padding-top:0;border-top:0}
-.obs-sp-dias{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:10px}
+.obs-sp-dias{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
 .obs-sp-dia{display:flex;flex-direction:column;gap:6px;padding:12px 12px 10px;border:1px solid var(--linha);border-radius:var(--raio-md);
   background:var(--superficie-2);color:var(--tinta);cursor:pointer;min-width:0}
 .obs-sp-dia:hover{border-color:var(--linha-forte)}
@@ -149,10 +149,21 @@ form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .obs-sp-dia[aria-pressed="true"]{border-color:var(--alerta);background:var(--superficie)}
 .obs-sp-dia[aria-pressed="true"] .obs-sp-est{color:var(--alerta)}
 .obs-sp-dia[aria-pressed="true"] .obs-sp-mot{display:block}
+/* para quem vale o dia (21/12/2026): "Todos os responsáveis" ou os nomes, um por etiqueta */
+.obs-sp-quem{display:none;flex-direction:column;gap:6px;min-width:0}
+.obs-sp-dia[aria-pressed="true"] .obs-sp-quem{display:flex}
+.obs-sp-quem select{width:100%;box-sizing:border-box;font-size:12.5px;padding:5px 8px}
+.obs-sp-chips{display:flex;flex-wrap:wrap;gap:4px}
+.obs-sp-chips:empty{display:none}
+.obs-sp-chip{display:inline-flex;align-items:center;gap:2px;max-width:100%;padding:1px 2px 1px 8px;border:1px solid var(--alerta);
+  border-radius:999px;background:var(--alerta-a08);color:var(--tinta);font-size:12px;line-height:18px;overflow-wrap:anywhere}
+.obs-sp-x{flex:none;width:20px;height:20px;border:0;border-radius:999px;background:transparent;color:var(--mudo);font-size:14px;
+  line-height:1;cursor:pointer}
+.obs-sp-x:hover{color:var(--tinta)}
+.obs-sp-x:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
 .obs-sp-dia--feriado{cursor:default;border-style:dashed}
 .obs-sp-dia--feriado .obs-sp-est{color:var(--mudo)}
 .obs-sp-res{margin-top:10px}
-@media (max-width:820px){.obs-sp-dias{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .obs-bloco--usinas>summary{list-style:none;cursor:pointer;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--linha);
   border-radius:var(--raio-controle);background:var(--superficie)}
 .obs-bloco--usinas>summary::-webkit-details-marker{display:none}

@@ -768,7 +768,7 @@ TETO_PENDENTES = 150         # acima disso a lista de pendentes só abre a pedid
 
 def montar(sem: dict, publicadas: list[dict], filtros: dict, todos: bool = False,
            mostrar_pendentes: bool | None = None, outras_opcoes: list[dict] | None = None,
-           sem_prog: dict | None = None) -> dict:
+           sem_prog: dict | None = None, folgas: dict | None = None) -> dict:
     """O quadro de uma semana. `sem`: {week, rows, pendentes, dates, ...}; `publicadas`: as semanas do arquivo do App
     (para a trajetória). As contas do cabeçalho de cada dia saem do conjunto FILTRADO, como no painel (senão o
     cabeçalho diria 289 com 4 cartões na coluna); as colunas, dos dias que a semana inteira tem. As pendentes vão
@@ -776,7 +776,8 @@ def montar(sem: dict, publicadas: list[dict], filtros: dict, todos: bool = False
     (N tarefas)" da janela) vão uma vez por OS, em `oss`, e não em cada cartão. `outras_opcoes`: linhas que não são da
     programação mas aparecem no quadro e passam pelos mesmos filtros (as OS da FAMA, `fama_quadro`): entram só nas
     listas dos filtros, com a conta delas à parte (`opcoes_fora`), nunca nas contas das tarefas. `sem_prog`: {dia:
-    motivo} dos dias sem programação das observações (20/12/2026): o dia aparece mesmo vazio, com o motivo."""
+    motivo} dos dias sem programação das observações (20/12/2026): o dia aparece mesmo vazio, com o motivo. `folgas`:
+    {dia: [{nome, motivo}]} das folgas de responsável (21/12/2026): o cabeçalho do dia diz quem está de folga."""
     rows = sem.get("rows") or []
     week = sem["week"]
     janela = janela_do_plano(week)
@@ -855,7 +856,8 @@ def montar(sem: dict, publicadas: list[dict], filtros: dict, todos: bool = False
                         "novas": sum(1 for r in todos_d if criada_apos_o_plano(r, janela)) if tem_criacao else None,
                         "carga": round(100.0 * n / mx, 1), "pico": n == mx and n > 0, "cartoes": cartoes,
                         "ocultos": n - len(mostra),
-                        "sem_prog": d in (sem_prog or {}), "sem_mot": (sem_prog or {}).get(d, "")})
+                        "sem_prog": d in (sem_prog or {}), "sem_mot": (sem_prog or {}).get(d, ""),
+                        "folgas": (folgas or {}).get(d, [])})
 
     mostra_pend = (len(pend) <= TETO_PENDENTES) if mostrar_pendentes is None else mostrar_pendentes
     grupos: dict[str, list[dict]] = {}

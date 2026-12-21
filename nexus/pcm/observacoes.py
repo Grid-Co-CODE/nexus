@@ -39,6 +39,13 @@ def _ordenar(dias) -> list[str]:
 
 # a regra dos dias sem programação (20/12/2026), com e sem acento: a mesma do motor (`_RE_SEM_PROG`)
 _RE_SEM_PROG = re.compile(r"^@\s*sem\s+programa[cç][aã]o\b", re.I)
+_TODOS = ("todos", "todas", "all")
+
+
+def norm_resp(s) -> str:
+    """O nome do responsável para comparar, como o motor (`_norm_resp`): sem acento, sem caixa, um espaço só."""
+    s = "".join(c for c in unicodedata.normalize("NFD", str(s or "").lower()) if unicodedata.category(c) != "Mn")
+    return " ".join(s.split())
 
 
 def ler_linha(bruta: str) -> dict:
@@ -52,9 +59,14 @@ def ler_linha(bruta: str) -> dict:
     m = _RE_SEM_PROG.match(s)
     if m:
         dias_s, _, motivo = s[m.end():].partition("=")
+        # com nome depois do dia (21/12/2026), a folga é só das usinas daquele responsável; sem nome, ou com @todos
+        # (o "@all" do pedido do PCM), vale para todos: `quem` vazio
+        dias_s, _, quem_s = dias_s.partition("@")
+        quem = [q for q in (" ".join(x.strip(" ,;").split()) for x in quem_s.split("@")) if q]
+        quem = [q for q in quem if norm_resp(q) not in _TODOS]
         toks = [t for t in re.split(r"[,\s]+", dias_s.strip()) if t]
         dias = _ordenar(d for d in (dia(t) for t in toks) if d)
-        r = dict(base, tipo="sem_prog", dias=dias, motivo=motivo.strip())
+        r = dict(base, tipo="sem_prog", dias=dias, motivo=motivo.strip(), quem=quem)
         if not dias:
             r["problema"] = "nenhum dia reconhecido — use: @sem programação qui = motivo"
         elif len(dias) < len(toks):
@@ -121,7 +133,8 @@ def escrever_regra(r: dict) -> str:
         return f"@usina {r['usina'].strip()} = {', '.join(_ordenar(r.get('dias') or []))}"
     if t == "sem_prog":
         motivo = " ".join(str(r.get("motivo") or "").split())
-        return f"@sem programação {', '.join(_ordenar(r.get('dias') or []))}" + (f" = {motivo}" if motivo else "")
+        quem = "".join(f"{' ' if i == 0 else ', '}@{' '.join(str(q).split())}" for i, q in enumerate(r.get("quem") or []))
+        return f"@sem programação {', '.join(_ordenar(r.get('dias') or []))}{quem}" + (f" = {motivo}" if motivo else "")
     if t == "fora":
         return f"{int(r['os'])}; não"
     if t == "fixar":
@@ -145,7 +158,11 @@ def resumo(regras: list[dict]) -> dict:
             # quantas usinas atendem em cada dia: o resumo de uma linha do bloco recolhido
             "por_dia": {d: sum(1 for r in usinas if d in r.get("dias", [])) for d in DIAS},
             # os dias sem programação (20/12/2026): quantos dias, não quantas linhas
-            "sem_prog": len({d for r in regras if r["tipo"] == "sem_prog" for d in r.get("dias") or []}),
+            # os de todos; a folga de um responsável (21/12/2026) conta à parte, em pessoas
+            "sem_prog": len({d for r in regras if r["tipo"] == "sem_prog" and not r.get("quem")
+                             for d in r.get("dias") or []}),
+            "folgas": len({norm_resp(q) for r in regras if r["tipo"] == "sem_prog" and r.get("dias")
+                           for q in r.get("quem") or []}),
             "fora": sum(1 for r in regras if r["tipo"] == "fora"),
             "fixar": sum(1 for r in regras if r["tipo"] == "fixar"),
             "notas": sum(1 for r in regras if r["tipo"] in ("nota", "comentario")),
@@ -153,14 +170,31 @@ def resumo(regras: list[dict]) -> dict:
 
 
 def dias_sem_programacao(texto: str) -> dict[str, str]:
-    """{dia: motivo} dos dias sem programação das observações (se dois falam do mesmo dia, vale o
-    último, como no motor). Para a tela do Gerar e para o Quadro da semana dizer o motivo na coluna do dia."""
+    """{dia: motivo} dos dias sem programação PARA TODOS das observações (se dois falam do mesmo dia, vale o
+    último, como no motor). Para a tela do Gerar e para o Quadro da semana dizer o motivo na coluna do dia. A linha com
+    responsável não entra aqui: é a `folgas_de_responsavel`."""
     out: dict[str, str] = {}
     for r in ler(texto):
-        if r["tipo"] == "sem_prog":
+        if r["tipo"] == "sem_prog" and not r.get("quem"):
             for d in r.get("dias") or []:
                 out[d] = r.get("motivo") or ""
     return out
+
+
+def folgas_de_responsavel(texto: str) -> dict[str, list[dict]]:
+    """{dia: [{nome, motivo}]} das folgas de responsável (21/12/2026), na ordem do arquivo; o mesmo nome duas vezes no
+    dia fica com o último motivo, como no motor. O dia que já saiu para todos não entra: ali ninguém programa."""
+    de_todos = dias_sem_programacao(texto)
+    out: dict[str, dict] = {}
+    for r in ler(texto):
+        if r["tipo"] != "sem_prog" or not r.get("quem"):
+            continue
+        for d in r.get("dias") or []:
+            if d in de_todos:
+                continue
+            for q in r["quem"]:
+                out.setdefault(d, {})[norm_resp(q)] = {"nome": q, "motivo": r.get("motivo") or ""}
+    return {d: list(v.values()) for d, v in out.items()}
 
 
 # ── as usinas do Fracttal e qual regra vale para cada uma (01/10/2026) ───────────────────────────────────────────

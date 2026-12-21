@@ -2592,6 +2592,24 @@ usina, OS fora, OS com dia fixo), **3** gerar em sombra, **4** últimas geraçõ
   dia aparece mesmo sem tarefa). Semana já publicada **não muda sozinha**: regenere, ou tire as tarefas pelo
   reprogramar do Quadro. O robô da semana em curso não lê a linha (o Quadro já avisa que ele só lê linha de OS).
   Prova: `tests/test_pcm_dias_sem_programacao_20_12.py`.
+- **A folga de um responsável** (21/12/2026; o programador do PCM: "excluir dias da programação para todos ou para um
+  responsável específico [...] às vezes o pessoal tem dias que vai precisar ficar livre"; Levi: "por padrão, ficaria
+  todos [...] se o cara quiser, ele pode fazer para um responsável específico"). No mesmo quadro do dia, o "Para quem":
+  nasce em **Todos os responsáveis**; trocado por um nome (um ou mais, cada um numa etiqueta), o dia vira "Folga de N
+  responsáveis" e a linha leva o nome depois do dia: `@sem programação ter @Nome, @Outro Nome = motivo` (`@todos` e
+  `@all` são o padrão, todos). O **responsável** é o da coluna Responsável da programação, o Gestor de Contrato do
+  cadastro (`telas._responsaveis_da_folga`, pela mesma `auxiliar.linhas` que o motor lê; sem o cadastro na máquina a
+  tela só oferece Todos). O motor (`RESP_SEM_PROGRAMACAO`, `_resp_de_folga`) tira o dia só das usinas dele, de dia
+  (`_usina_pode_no_dia`: o dia da usina e o passe de preenchimento), na MPA da noite e na coleta de geração; as outras
+  usinas e equipes programam. **A OS com dia fixo pelo PCM (o pin) continua mandando**: é uma decisão de OS, mais
+  específica que a folga. Nome que não está no cadastro vai às linhas não aplicadas da geração
+  (`_conferir_responsaveis_da_folga`). Na tela cada dia é dono de uma regra só (`card._sp`, no script do
+  `_observacoes.html`): mexer no dia tira-o das regras que vieram do arquivo e escreve a dele. As leituras são duas e
+  separadas: `observacoes.dias_sem_programacao` (só os de todos) e `observacoes.folgas_de_responsavel` (o dia que já
+  saiu para todos não entra); o resumo conta dias de um lado e pessoas do outro. O Quadro diz "Folga · nome (motivo)"
+  no cabeçalho do dia (`quadro.montar(folgas=...)`); a coluna só aparece vazia e listrada quando o dia saiu para
+  todos. Não passa à semana seguinte. Os dias do quadro se ajustam à largura (`auto-fit`, 150 px por dia). Prova:
+  `tests/test_pcm_folga_responsavel_21_12.py`.
 
 - **Dia de atendimento é verde SUAVE.** Tinta verde clara com texto verde = atende; contorno apagado = não atende.
   Até 05/10 o "atende" sem regra era cinza e a lista parecia desligada ("está tudo cinza"); o verde cheio que entrou

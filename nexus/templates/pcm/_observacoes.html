@@ -13,6 +13,7 @@
         <span><b class="gc-num">{{ r.fora }}</b> OS fora</span>
         <span><b class="gc-num">{{ r.fixar }}</b> OS com dia fixo</span>
         {% if r.sem_prog %}<span><b class="gc-num">{{ r.sem_prog }}</b> {{ 'dia' if r.sem_prog == 1 else 'dias' }} sem programação</span>{% endif %}
+        {% if r.folgas %}<span><b class="gc-num">{{ r.folgas }}</b> {{ 'responsável' if r.folgas == 1 else 'responsáveis' }} com folga</span>{% endif %}
         {% if r.notas %}<span><b class="gc-num">{{ r.notas }}</b> notas</span>{% endif %}
         {% if r.problemas %}<span class="obs-resumo-ruim"><i class="ph ph-warning"></i> {{ r.problemas }} {{ 'linha' if r.problemas == 1 else 'linhas' }} com problema</span>{% endif %}
       </p>
@@ -42,7 +43,7 @@
        regras ficam escondidas (data-ordem), como as das usinas; o quadro do dia só as edita (script abaixo). #}
     <div class="obs-sec obs-sp">
       <div class="obs-bloco-cab"><span class="obs-sec-tit">Dias sem programação</span>
-        <span class="gc-ajuda">Nenhuma equipe recebe tarefa no dia marcado, como num feriado nacional</span></div>
+        <span class="gc-ajuda">No dia marcado ninguém recebe tarefa. Para a folga de uma pessoa, troque "Todos os responsáveis" pelo nome dela</span></div>
       <div class="obs-sp-dias" role="group" aria-label="Dias sem programação da semana {{ semana_sugerida }}">
       {% for x in dias_sp %}
         {% if x.feriado and not x.sem %}
@@ -54,15 +55,27 @@
         <div class="obs-sp-dia" data-sp-dia="{{ x.d }}" role="button" tabindex="0" aria-pressed="{{ 'true' if x.sem else 'false' }}"
              title="{{ 'Clique para voltar a programar' if x.sem else 'Clique para tirar' }} {{ x.nome|lower }} da programação">
           <span class="obs-sp-cab"><span class="obs-sp-nome">{{ x.nome }}</span><span class="obs-sp-data">{{ x.data }}</span></span>
-          <span class="obs-sp-est"><i class="ph {{ 'ph-prohibit' if x.sem else 'ph-check-circle' }}" aria-hidden="true"></i>
-            <span data-sp-txt>{{ 'Sem programação' if x.sem else 'Programa' }}</span></span>
+          <span class="obs-sp-est"><i class="ph {{ 'ph-user-minus' if x.quem else 'ph-prohibit' if x.sem else 'ph-check-circle' }}" aria-hidden="true"></i>
+            <span data-sp-txt>{% if x.quem %}Folga de {{ x.quem|length }} {{ 'responsável' if x.quem|length == 1 else 'responsáveis' }}{% else %}{{ 'Sem programação' if x.sem else 'Programa' }}{% endif %}</span></span>
           <span class="obs-sp-mot"><input class="gc-campo" data-sp-motivo maxlength="80" placeholder="Motivo (opcional)"
                  value="{{ x.motivo }}" aria-label="Motivo de {{ x.nome|lower }} sem programação"></span>
+          {# para quem vale (21/12/2026): por padrão todos; com nome, só as usinas daquele responsável ficam sem tarefa #}
+          {% if resp_sp or x.quem %}
+          <span class="obs-sp-quem" data-sp-quem>
+            <span class="obs-sp-chips" data-sp-chips>{% for q in x.quem %}<span class="obs-sp-chip" data-sp-chip="{{ q }}">{{ q }}<button type="button" class="obs-sp-x" data-sp-x title="Tirar a folga de {{ q }}" aria-label="Tirar a folga de {{ q }}">&times;</button></span>{% endfor %}</span>
+            <select class="gc-campo" data-sp-sel aria-label="Para quem vale {{ x.nome|lower }} sem programação"
+                    title="Todos os responsáveis: ninguém programa no dia. Com um nome: só as usinas dele ficam sem tarefa">
+              <option value="*"{% if not x.quem %} selected{% endif %}>Todos os responsáveis</option>
+              <option value="" disabled hidden{% if x.quem %} selected{% endif %}>Adicionar outro responsável</option>
+              {% for p in resp_sp %}<option value="{{ p.nome }}"{% if p.nome in x.quem %} disabled{% endif %}>{{ p.nome }} · {{ p.usinas }} {{ 'usina' if p.usinas == 1 else 'usinas' }}</option>{% endfor %}
+            </select>
+          </span>
+          {% endif %}
         </div>
         {% endif %}
       {% endfor %}
       </div>
-      {% for i, x in regras if x.tipo == 'sem_prog' %}<span hidden data-ordem="{{ i }}" data-tipo="sem_prog" data-bruta="{{ x.bruta }}" data-dias="{{ x.dias|join(',') }}" data-motivo="{{ x.motivo }}"></span>{% endfor %}
+      {% for i, x in regras if x.tipo == 'sem_prog' %}<span hidden data-ordem="{{ i }}" data-tipo="sem_prog" data-bruta="{{ x.bruta }}" data-dias="{{ x.dias|join(',') }}" data-motivo="{{ x.motivo }}" data-quem="{{ x.quem|join('|') }}"></span>{% endfor %}
       <p class="gc-ajuda obs-sp-res" data-sp-res>O que caberia no dia tirado vai para os outros dias ou para "Não couberam". Vale só para esta semana.</p>
     </div>
 
@@ -278,7 +291,8 @@
     if (t === "usina") return "@usina " + el.dataset.usina + " = " + diasDe(el).join(", ");
     if (t === "sem_prog") {
       var mot = String(el.dataset.motivo || "").replace(/\s+/g, " ").trim();
-      return "@sem programação " + diasDe(el).join(", ") + (mot ? " = " + mot : "");
+      var quem = String(el.dataset.quem || "").split("|").map(function (q) { return q.replace(/\s+/g, " ").trim(); }).filter(Boolean);
+      return "@sem programação " + diasDe(el).join(", ") + (quem.length ? " @" + quem.join(", @") : "") + (mot ? " = " + mot : "");
     }
     if (t === "fora") return el.dataset.os + "; não";
     if (t === "fixar") {
@@ -451,48 +465,90 @@
     document.querySelector("#obs-fixar tbody").appendChild(novo(tr));
     mexeu(tr); tr.querySelector("input").focus();
   });
-  // ── dias sem programação (20/12/2026): o quadro do dia liga e desliga a regra escondida dele ──
-  function regraSp(dia) {
+  // ── dias sem programação (20/12/2026) e a folga de um responsável (21/12/2026) ──
+  // O quadro do dia é dono de UMA regra escondida, só daquele dia (`card._sp`): dia, motivo e para quem. Mexer no dia
+  // tira-o das regras que vieram do arquivo (a que fica sem dia sai) e escreve a dele. Sem nome, vale para todos.
+  function regrasSp(dia) {
     return Array.prototype.slice.call(form.querySelectorAll('[data-tipo="sem_prog"][data-ordem]')).filter(function (el) {
       return !el.dataset.removido && diasDe(el).indexOf(dia) >= 0;
-    })[0] || null;
+    });
+  }
+  function quemSp(card) {
+    return Array.prototype.map.call(card.querySelectorAll("[data-sp-chip]"), function (c) { return c.dataset.spChip; });
   }
   function pintarSp(card, on) {
+    var quem = on ? quemSp(card) : [], nome = card.querySelector(".obs-sp-nome").textContent.toLowerCase();
     card.setAttribute("aria-pressed", on ? "true" : "false");
-    card.querySelector("[data-sp-txt]").textContent = on ? "Sem programação" : "Programa";
-    card.querySelector(".obs-sp-est i").className = "ph " + (on ? "ph-prohibit" : "ph-check-circle");
-    card.title = (on ? "Clique para voltar a programar " : "Clique para tirar ") + card.querySelector(".obs-sp-nome").textContent.toLowerCase() + " da programação";
+    card.querySelector("[data-sp-txt]").textContent = !on ? "Programa"
+      : quem.length ? "Folga de " + quem.length + (quem.length === 1 ? " responsável" : " responsáveis") : "Sem programação";
+    card.querySelector(".obs-sp-est i").className = "ph " + (!on ? "ph-check-circle" : quem.length ? "ph-user-minus" : "ph-prohibit");
+    card.title = (on ? "Clique para voltar a programar " : "Clique para tirar ") + nome + " da programação";
+    var sel = card.querySelector("[data-sp-sel]");
+    if (sel) {
+      Array.prototype.forEach.call(sel.options, function (o) { if (o.value && o.value !== "*") o.disabled = quem.indexOf(o.value) >= 0; });
+      sel.value = quem.length ? "" : "*";
+    }
   }
-  function trocarSp(card) {
-    var dia = card.dataset.spDia, regra = regraSp(dia), mot = card.querySelector("[data-sp-motivo]");
-    if (regra) {                                                     // tira o dia da regra; a regra sem dia sai
+  function soltarSp(dia) {                                           // o dia sai de toda regra; a regra sem dia sai
+    regrasSp(dia).forEach(function (regra) {
       var resto = diasDe(regra).filter(function (d) { return d !== dia; });
       regra.dataset.dias = resto.join(",");
       if (resto.length) mexeu(regra); else { regra.dataset.removido = "1"; mexeu(null); }
+    });
+  }
+  function gravarSp(card) {                                          // a regra do dia fica como o quadro mostra
+    var mot = card.querySelector("[data-sp-motivo]"), el = card._sp;
+    if (!el || el.dataset.removido) {
+      soltarSp(card.dataset.spDia);
+      el = document.createElement("span");
+      el.hidden = true; el.dataset.tipo = "sem_prog"; el.dataset.bruta = ""; el.dataset.dias = card.dataset.spDia;
+      card.closest(".obs-sp").appendChild(novo(el));
+      card._sp = el;
+    }
+    el.dataset.motivo = mot ? mot.value : "";
+    el.dataset.quem = quemSp(card).join("|");
+    mexeu(el);
+  }
+  function limparChipsSp(card) { card.querySelectorAll("[data-sp-chip]").forEach(function (c) { c.remove(); }); }
+  function trocarSp(card) {
+    var mot = card.querySelector("[data-sp-motivo]");
+    limparChipsSp(card);                                             // ligar de novo começa em "Todos os responsáveis"
+    if (card.getAttribute("aria-pressed") === "true") {
+      soltarSp(card.dataset.spDia); card._sp = null;
       pintarSp(card, false);
     } else {
-      var el = document.createElement("span");
-      el.hidden = true; el.dataset.tipo = "sem_prog"; el.dataset.bruta = ""; el.dataset.dias = dia;
-      el.dataset.motivo = mot ? mot.value : "";
-      card.closest(".obs-sp").appendChild(novo(el));
-      mexeu(el);
+      gravarSp(card);
       pintarSp(card, true);
       if (mot) mot.focus();
     }
   }
   form.querySelectorAll("[data-sp-dia]").forEach(function (card) {
-    card.addEventListener("click", function (e) { if (!e.target.closest("[data-sp-motivo]")) trocarSp(card); });
+    card.addEventListener("click", function (e) {
+      var x = e.target.closest("[data-sp-x]");
+      if (x) { x.closest("[data-sp-chip]").remove(); gravarSp(card); pintarSp(card, true); return; }
+      if (!e.target.closest("[data-sp-motivo], [data-sp-quem]")) trocarSp(card);
+    });
     card.addEventListener("keydown", function (e) {
       if (e.target === card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); trocarSp(card); }
     });
     var mot = card.querySelector("[data-sp-motivo]");
     if (mot) {
-      mot.addEventListener("input", function () {
-        var regra = regraSp(card.dataset.spDia);
-        if (regra) { regra.dataset.motivo = mot.value; mexeu(regra); }
-      });
+      mot.addEventListener("input", function () { if (card.getAttribute("aria-pressed") === "true") gravarSp(card); });
       mot.addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); });
     }
+    var sel = card.querySelector("[data-sp-sel]");
+    if (sel) sel.addEventListener("change", function () {
+      if (sel.value === "*") limparChipsSp(card);
+      else if (sel.value) {
+        var chip = document.createElement("span"), x = document.createElement("button");
+        chip.className = "obs-sp-chip"; chip.dataset.spChip = sel.value; chip.textContent = sel.value;
+        x.type = "button"; x.className = "obs-sp-x"; x.dataset.spX = ""; x.innerHTML = "&times;";
+        x.title = "Tirar a folga de " + sel.value; x.setAttribute("aria-label", x.title);
+        chip.appendChild(x);
+        card.querySelector("[data-sp-chips]").appendChild(chip);
+      }
+      gravarSp(card); pintarSp(card, true);
+    });
   });
 
   form.addEventListener("submit", montar);

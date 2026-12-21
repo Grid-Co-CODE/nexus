@@ -21,7 +21,7 @@ que o achou atrás do PCM. Conferido pelo hash (SHA-256 da cópia com CRLF):
 
 | Arquivo | Hash |
 |---|---|
-| `programacao_v7.py` | `ada3655531b1…` (20/12/2026: os dias sem programação das observações) |
+| `programacao_v7.py` | `81cc21e0ab00…` (21/12/2026: a folga de um responsável nas observações) |
 | `fonte_bd_api.py` | `b81d2c394d67…` |
 | `gerar_bd_via_api.py` | `9ba396a7874d…` (do `31aa38f`, 09/11/2026) |
 | `fora_da_programacao.py` | `91f9a81140c0…` |
@@ -33,6 +33,15 @@ que o achou atrás do PCM. Conferido pelo hash (SHA-256 da cópia com CRLF):
 dia, como um feriado nacional: nenhuma equipe programa nele, e o resto do motor já respeita o `is_holiday`. Entra no
 `OBS_ENTENDIDAS`; dia que não se reconhece vai ao `OBS_PROBLEMAS`. Aceita "programacao" sem acento. A mesma mudança vai ao
 repositório do PCM. Prova: `tests/test_pcm_dias_sem_programacao_20_12.py`.
+
+**A folga de um responsável (21/12/2026):** a mesma linha com o nome depois do dia,
+`@sem programação ter @Nome, @Outro = motivo` (sem nome, ou com `@todos`/`@all`, vale para todos, como acima). O
+`_carregar_pins` enche `RESP_SEM_PROGRAMACAO` ({responsável normalizado: {dia: motivo}}) e o `_resp_de_folga(usina, dia)`
+compara com o `_resolver_responsavel` da usina (a coluna Responsável da planilha). Quem o consulta: o
+`_usina_pode_no_dia` (o dia da usina na `assign_days_to_usinas` e o passe de preenchimento), a MPA noturna (sem dia útil
+fora da folga, pendência com o motivo) e a coleta de geração. O pin do PCM (OS com dia fixo) não é barrado. Depois de o
+cadastro carregar, o `_conferir_responsaveis_da_folga` põe no `OBS_PROBLEMAS` o nome que não existe na coluna
+Responsável. Prova: `tests/test_pcm_folga_responsavel_21_12.py`.
 
 ## Nenhuma tarefa forçada acima do dia (30/11/2026)
 

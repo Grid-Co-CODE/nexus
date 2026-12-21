@@ -150,6 +150,7 @@ def _ctx_gerar(cfg, rodada=None, erro=None, semana=None, ok=None) -> dict:
             "observacoes": texto_obs, "herdada_de": herdada_de,
             "regras": list(enumerate(regras)), "obs_resumo": O.resumo(regras),
             "dias_sp": _dias_sem_programacao(trab, semana, texto_obs),
+            "resp_sp": _responsaveis_da_folga(cfg),
             "dias": O.DIAS, "nomes_dia": O.NOMES_DIA, "turnos": O.TURNOS,
             "semana_anterior": anterior, "tem_anterior": bool(I.observacoes(trab, anterior).strip()),
             "usinas": usinas, "clientes": sorted(clientes.values(), key=lambda c: (-c["usinas"], c["nome"])),
@@ -1575,9 +1576,30 @@ def _dias_sem_programacao(trab, semana: str, texto_obs: str) -> list[dict]:
     datas = [seg + timedelta(days=i) for i in range(5)] if seg else []
     fer = I.feriados_nacionais(trab, datas) if datas else {}
     sem = O.dias_sem_programacao(texto_obs)
+    # a folga de um responsável (21/12/2026): o dia fica marcado com os nomes; sem nome, vale para todos
+    folgas = O.folgas_de_responsavel(texto_obs)
     return [{"d": d, "nome": O.NOMES_DIA[d], "data": datas[i].strftime("%d/%m") if datas else "",
-             "feriado": fer.get(datas[i], "") if datas else "", "sem": d in sem, "motivo": sem.get(d, "")}
+             "feriado": fer.get(datas[i], "") if datas else "", "sem": d in sem or d in folgas,
+             "quem": [f["nome"] for f in folgas.get(d, [])],
+             "motivo": sem[d] if d in sem else (folgas[d][-1]["motivo"] if d in folgas else "")}
             for i, d in enumerate(O.DIAS)]
+
+
+def _responsaveis_da_folga(cfg) -> list[dict]:
+    """Os responsáveis que o "Para quem" do dia sem programação oferece (21/12/2026), com as usinas de cada um: a
+    coluna que o motor lê como Responsável (`auxiliar.linhas`, o Gestor de Contrato do cadastro). Sem o cadastro
+    nesta máquina, lista vazia: a tela só oferece "Todos os responsáveis"."""
+    from . import auxiliar as A
+    try:
+        ls = A.linhas(A.servico(cfg))
+    except Exception:      # noqa: BLE001 — sem o cadastro a tela segue, só sem a lista de nomes
+        return []
+    conta: dict[str, int] = {}
+    for r in ls:
+        nome = " ".join(str(r.get("Gestor de Contrato") or "").split())
+        if nome:
+            conta[nome] = conta.get(nome, 0) + 1
+    return [{"nome": n, "usinas": q} for n, q in sorted(conta.items(), key=lambda x: O.norm_resp(x[0]))]
 
 
 def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], dict] | None = None) -> dict | None:
@@ -1623,12 +1645,13 @@ def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], di
     sem = FQ.marcar_repeticao(sem, fama)
     # os dias sem programação das observações da semana (20/12/2026): a coluna aparece, vazia, com o motivo
     try:
-        sem_prog = O.dias_sem_programacao(I.observacoes(geracao.pasta_trabalho(cfg), sem["week"]))
+        _obs_sem = I.observacoes(geracao.pasta_trabalho(cfg), sem["week"])
+        sem_prog, folgas = O.dias_sem_programacao(_obs_sem), O.folgas_de_responsavel(_obs_sem)
     except Exception:      # noqa: BLE001 — sem ler as observações a coluna só não diz o motivo
         log.warning("quadro: observações da semana não abriram", exc_info=True)
-        sem_prog = {}
+        sem_prog, folgas = {}, {}
     q = Q.montar(sem, base["publicadas"], filtros, todos=todos, mostrar_pendentes=True if args.get("pend") == "1" else None,
-                 outras_opcoes=fama["linhas"], sem_prog=sem_prog)
+                 outras_opcoes=fama["linhas"], sem_prog=sem_prog, folgas=folgas)
     FQ.no_quadro(q, sem, fama, filtros, todos=todos)
     mot = _motivos_no_quadro(cfg, q)
     dest = _destino_quadro(cfg, base)

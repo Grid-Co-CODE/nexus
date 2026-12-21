@@ -29,7 +29,7 @@ MOTOR = Path(__file__).resolve().parents[1] / "nexus" / "pcm" / "motor" / "progr
 FUNCOES = {"DayCapacity", "alloc_diurno", "commit_diurno", "alloc_noturno", "agendar_mpa_janela", "commit_noturno",
            "distribute_days", "assign_days_to_usinas", "schedule_team", "_row", "_pend", "t", "norm",
            "haversine_km", "_usina_match", "_norm_usina", "_usina_pode_no_dia", "_os_eh_multi", "_casa_tarefa",
-           "_tarefa_excluida"}
+           "_tarefa_excluida", "_norm_resp", "_resp_de_folga"}
 CONSTANTES = re.compile(r"^(WORK_|FIRST_OS|LUNCH_|PCM_END|NIGHT_|TERMO_|GAP_|TRAVEL_|DESLOC_|CARGA_MAX|USEFUL_|MPA_|TIER_"
                         r"|PREVENTIVA_ORDER|DIA_SIGLA)")
 
@@ -47,7 +47,9 @@ def _escalonador(semana_inicio: date):
     ns = {"math": math, "re": re, "os": os, "unicodedata": unicodedata, "pd": pd, "DAYS": dias,
           "DAY_NAMES": ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira"],
           "ULTIMA_SEMANA_MES": any(d.day >= 30 for d in dias), "OS_PINS": {}, "USINA_DIAS": {}, "historico": {},
-          "AGING_DIAS": 10, "_is_feriado_para_equipe": lambda d, e: False, "_mun_dias_bloqueados": lambda u: set()}
+          "AGING_DIAS": 10, "_is_feriado_para_equipe": lambda d, e: False, "_mun_dias_bloqueados": lambda u: set(),
+          # a folga de um responsável (21/12/2026): sem regra e sem cadastro, ninguém está de folga
+          "RESP_SEM_PROGRAMACAO": {}, "_resolver_responsavel": lambda u: ""}
     exec(compile(ast.Module(body=nos, type_ignores=[]), str(MOTOR), "exec"), ns)   # noqa: S102 — o código do motor
     ns["DESLOC_CALCULA"] = ns["DESLOC_CONSOME"] = False    # sem coordenada no teste: o deslocamento não entra
     return ns
