@@ -36,18 +36,39 @@
     return '<section class="us-sec us-bloco' + (classe ? ' ' + classe : '') + '"><h3 class="us-sec-t"><i class="ph ph-' + icone + '" aria-hidden="true"></i>' + titulo +
       (extra ? '<small>' + extra + '</small>' : '') + '</h3>' + miolo + '</section>';
   }
-  function iniciais(nome) {
-    var p = String(nome || '').trim().split(/\s+/).filter(function (x) { return x.length > 2 || /^[A-ZÀ-Ý]/.test(x); });
-    return ((p[0] || '').charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase();
+  // o link de discar: só os dígitos, com o 55 do Brasil quando vem sem ele (como o `numero_para_discar` do COS)
+  function discar(tel) {
+    var d = String(tel || '').replace(/\D/g, '');
+    if (d.length < 10) return '';
+    return 'tel:+' + (d.indexOf('55') === 0 && d.length > 11 ? d : '55' + d);
   }
-  // os técnicos com mais ênfase (Levi: "técnicos, muito importante, dando uma ênfase um pouquinho maior"): a sigla, o
-  // nome grande e o cargo embaixo
-  function tecnicos(lista) {
-    if (!lista.length) return '<p class="us-tec-falta">' + falta('Nenhum técnico na equipe desta usina.') + '</p>';
-    return '<ul class="us-tecs">' + lista.map(function (t) {
-      return '<li class="us-tec"><span class="us-tec-sigla" aria-hidden="true">' + esc(iniciais(t.n)) + '</span><span class="us-tec-txt"><b>' + esc(t.n) + '</b>' +
-        (t.c ? '<small>' + esc(t.c) + '</small>' : '') + '</span></li>';
-    }).join('') + '</ul>';
+  function fone(rotulo, tel) {
+    var h = discar(tel);
+    return '<span class="us-fone">' + rotulo + ' ' + (h ? '<a href="' + h + '">' + esc(tel) + '</a>' : esc(tel)) + '</span>';
+  }
+  // o nome com a marca de desligado (a única cor do bloco: pede correção no cadastro)
+  function pessoa(nome, desligado) {
+    return nome ? esc(nome) + (desligado ? '<span class="us-desligado"> · Desligado</span>' : '') : '';
+  }
+  // a equipe como o cartão da intranet (21/12/2026, Levi: "Queria uma visão parecida com essa, mostrando se o cara foi
+  // desligado ou não"): o nome e a base, o Ver a equipe, cada pessoa com o cargo e os dois celulares (o desligado por
+  // último, marcado) e as outras usinas da mesma equipe, que abrem a ficha delas
+  function equipe(u) {
+    if (!u.eq) return '<div class="us-eqp"><p class="us-tec-falta">' + falta('sem equipe') + '</p></div>';
+    var cab = '<div class="us-eqp-cab"><p class="us-eqp-t"><i class="ph ph-users" aria-hidden="true"></i><b>' + 'Equipe ' + esc(u.eq) + '</b>' +
+      (u.eb ? '<span>' + ' · base ' + esc(u.eb) + '</span>' : '') + '</p>' +
+      (u.ei ? '<a class="us-eqp-ver" href="' + esc(raiz.getAttribute('data-equipe')) + u.ei + '">Ver a equipe</a>' : '') + '</div>';
+    var gente = u.tn.length ? '<ul class="us-tecs">' + u.tn.map(function (t) {
+      return '<li class="us-tec' + (t.d ? ' us-tec--fora' : '') + '"><p class="us-tec-l"><b>' + esc(t.n) + '</b>' +
+        (t.c ? '<span> · ' + esc(t.c) + '</span>' : '') + (t.d ? '<span class="us-desligado"> · Desligado</span>' : '') + '</p>' +
+        '<p class="us-tec-f">' + (t.tc ? fone('corporativo', t.tc) : '<span class="us-selo">Sem celular corporativo registrado</span>') +
+        (t.tp ? fone('pessoal', t.tp) : '') + '</p></li>';
+    }).join('') + '</ul>' : '<p class="us-tec-falta">' + falta('Nenhum técnico na equipe desta usina.') + '</p>';
+    var mesma = u.ei ? U.filter(function (o) { return o.ei === u.ei && o.id !== u.id; }) : [];
+    var pe = mesma.length ? '<p class="us-mesma"><span>Mesma equipe:</span>' + mesma.map(function (o) {
+      return '<button type="button" class="us-mesma-u" data-abre="' + o.id + '">' + esc(o.n) + '</button>';
+    }).join('') + '</p>' : '';
+    return '<div class="us-eqp">' + cab + gente + pe + '</div>';
   }
   // o botão de copiar (Levi, 21/12/2026: "bota botões de copiar"): no ID ou endereço, no usuário, na senha e na nota
   function copiar(v) {
@@ -92,10 +113,8 @@
         ? '<div class="us-ac2' + (daUsina && doCliente ? '' : ' us-ac2--uma') + '">' + daUsina + doCliente + '</div>' +
           (daUsina ? '' : '<p class="us-nada us-nada--abaixo">A planilha não tem acesso próprio desta usina, só os do cliente.</p>')
         : '<p class="us-nada">A planilha de senhas do COS não tem nenhum acesso desta usina nem do cliente ' + esc(u.cl) + '.</p>';
-    var quem = '<div class="us-cps us-cps--3">' +
-      cp('Gestor de contrato', esc(u.g)) + cp('Supervisor de campo', esc(u.r)) +
-      cp('Equipe', u.eq ? esc(u.eq) : falta('sem equipe'), u.k ? 'Cluster ' + esc(u.k) : '') + '</div>' +
-      '<div class="us-tec-bloco"><p class="us-cp-r">Técnicos' + (u.tn.length ? ' <span class="us-tec-n">' + u.tn.length + '</span>' : '') + '</p>' + tecnicos(u.tn) + '</div>';
+    var quem = '<div class="us-cps us-cps--2">' +
+      cp('Gestor de contrato', pessoa(u.g, u.gd)) + cp('Supervisor de campo', pessoa(u.r, u.rd)) + '</div>' + equipe(u);
     var trNota = '', trPede = false;
     if (u.trf && u.trc && u.trf !== u.trc) { trNota = 'O cadastro diz ' + milhar(u.trc) + '; o Fracttal tem ' + milhar(u.trf); trPede = true; }
     else if (u.tr) { trNota = junta([esc(u.ft), esc(u.mt)]); }
@@ -116,33 +135,52 @@
       '<p class="us-pe"><span>' + junta([esc(u.ci) + (u.uf ? ', ' + esc(u.uf) : ''), u.ap.length ? 'Também conhecida como ' + esc(u.ap.slice(0, 5).join(', ')) : '']) + '</span>' +
       '<a href="' + esc(raiz.getAttribute('data-prontuario')) + u.id + '">Abrir no Usinas 360°</a></p></div>';
   }
-  function desenha() {
+  // a usina passa pelos filtros e pela busca de agora?
+  function passa(u) {
     var termos = norm(campo.value).split(/\s+/).filter(Boolean), cs = marcados(selCli), us = marcados(selUs);
-    var lista = U.filter(function (u) {
-      if (cs.length && cs.indexOf(u.cl || 'Sem cliente') < 0) return false;
-      if (us.length && us.indexOf(String(u.id)) < 0) return false;
-      for (var i = 0; i < selPessoas.length; i++) {
-        var s = selPessoas[i], ms = marcados(s);
-        var v = String(u[s.getAttribute('data-us-pessoa')] || '');
-        if (/^sem /i.test(v)) v = '';                      // "Sem responsável O&M" do cadastro = sem o nome (usinas.nome_de)
-        if (ms.length && ms.indexOf(v || s.getAttribute('data-sem')) < 0) return false;
-      }
-      return termos.every(function (t) { return u.busca.indexOf(t) >= 0; });
-    });
+    if (cs.length && cs.indexOf(u.cl || 'Sem cliente') < 0) return false;
+    if (us.length && us.indexOf(String(u.id)) < 0) return false;
+    for (var i = 0; i < selPessoas.length; i++) {
+      var s = selPessoas[i], ms = marcados(s);
+      var v = String(u[s.getAttribute('data-us-pessoa')] || '');
+      if (/^sem /i.test(v)) v = '';                        // "Sem responsável O&M" do cadastro = sem o nome (usinas.nome_de)
+      if (ms.length && ms.indexOf(v || s.getAttribute('data-sem')) < 0) return false;
+    }
+    return termos.every(function (t) { return u.busca.indexOf(t) >= 0; });
+  }
+  // a Mesma equipe abre a ficha da outra usina; se um filtro a esconde, os filtros e a busca saem
+  function abrirUsina(id) {
+    var u = U.filter(function (x) { return x.id === id; })[0];
+    if (!u) return;
+    if (!passa(u)) {
+      campo.value = '';
+      [selCli, selUs].concat(selPessoas).forEach(function (s) {
+        if (!marcados(s).length) return;
+        Array.prototype.forEach.call(s.options, function (o) { o.selected = false; });
+        s.dispatchEvent(new Event('change', {bubbles: true}));
+      });
+    }
+    aberta = id;
+    desenha();
+    var tr = corpo.querySelector('tr.us-l[data-id="' + id + '"]');
+    if (tr) tr.scrollIntoView({block: 'start'});
+  }
+  function desenha() {
+    var lista = U.filter(passa);
     if (lista.length === 1) aberta = lista[0].id;
     conta.innerHTML = lista.length === U.length ? '<b>' + U.length + '</b> usinas' : '<b>' + lista.length + '</b> de ' + U.length + ' usinas';
     vazio.hidden = lista.length > 0;
     vazio.textContent = lista.length ? '' : 'Nenhuma usina com esse filtro. Tire um filtro ou mude a busca.';
     corpo.innerHTML = lista.map(function (u) {
-      var ab = u.id === aberta;
+      var ab = u.id === aberta, ativos = u.tn.filter(function (t) { return !t.d; });
       return '<tr class="us-l' + (ab ? ' us-aberta' : '') + '" data-id="' + u.id + '" tabindex="0" aria-expanded="' + ab + '">' +
         '<td class="us-u"><i class="us-seta ph ph-caret-' + (ab ? 'down' : 'right') + '" aria-hidden="true"></i><span class="us-nome">' + esc(u.n) + '</span></td>' +
         '<td class="us-some2">' + (u.c ? '<span class="us-cod">' + esc(u.c) + '</span>' : nada('—')) + '</td>' +
-        '<td class="us-some">' + esc(u.cl) + '</td>' +
-        '<td class="us-forte">' + (u.mw ? '<span class="us-n">' + String(u.mw.toFixed(2)).replace('.', ',') + '</span>' : '<span class="us-zero">—</span>') + '</td>' +
-        '<td class="us-forte">' + n(u.inv) + '</td>' +
-        '<td class="us-eq">' + (u.eq ? esc(u.eq) : falta('sem equipe')) + '</td>' +
-        '<td>' + (u.tn.length ? esc(u.tn.map(function (t) { return t.n; }).join(', ')) : falta('sem técnico')) + '</td>' +
+        '<td class="us-some us-pq">' + esc(u.cl) + '</td>' +
+        '<td class="us-forte us-pq">' + (u.mw ? '<span class="us-n">' + String(u.mw.toFixed(2)).replace('.', ',') + '</span>' : '<span class="us-zero">—</span>') + '</td>' +
+        '<td class="us-forte us-pq">' + n(u.inv) + '</td>' +
+        '<td class="us-eq us-pq">' + (u.eq ? esc(u.eq) : falta('sem equipe')) + '</td>' +
+        '<td>' + (ativos.length ? esc(ativos.map(function (t) { return t.n; }).join(', ')) : falta('sem técnico')) + '</td>' +
         '<td>' + esc(u.r) + '</td><td>' + esc(u.g) + '</td></tr>' +
         (ab ? '<tr class="us-ficha"><td colspan="9">' + ficha(u) + '</td></tr>' : '');
     }).join('');
@@ -195,6 +233,8 @@
   corpo.addEventListener('click', function (e) {
     var cp = e.target.closest('.us-copiar');
     if (cp) { copia(cp); return; }
+    var outra = e.target.closest('[data-abre]');
+    if (outra) { abrirUsina(Number(outra.getAttribute('data-abre'))); return; }
     if (e.target.closest('.us-ficha')) return;
     var tr = e.target.closest('.us-l');
     if (!tr) return;

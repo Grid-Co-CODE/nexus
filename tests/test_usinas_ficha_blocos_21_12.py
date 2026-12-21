@@ -92,9 +92,10 @@ def test_a_ficha_em_blocos_com_o_quem_cuida_destacado():
     assert f.index("'Quem cuida', '', quem, 'us-bloco--quem')") < f.index("'Equipamentos'") < \
         f.index("'Projetos e documentos'") < f.index("blocoDeAcessos(u.id")
     assert ".us-bloco{" in css and ".us-bloco--quem{background:var(--faixa-verde);border-color:var(--verde-a42)}" in css
-    # gestor, supervisor e equipe numa linha; os técnicos embaixo, com a sigla e o nome maior
-    assert "cp('Gestor de contrato'" in js and "us-cps--3" in js and "function tecnicos(lista)" in js
-    assert ".us-tec-sigla{" in css and ".us-tec-txt b{font:600 13.5px" in css
+    # gestor e supervisor numa linha; a equipe embaixo, como o cartão da intranet (21/12/2026: a sigla saiu com ele;
+    # o cartão em si, em test_usinas_equipe_21_12)
+    assert "cp('Gestor de contrato'" in js and "us-cps--2" in js and "function equipe(u)" in js
+    assert ".us-eqp{" in css and ".us-tec-l b{font-weight:600;font-size:13px" in css
     # a usina que recebe acesso de mais de um nome da planilha diz de qual veio cada um
     assert "nomesDaPlanilha.length > 1 ? 'nome' : false" in js
 

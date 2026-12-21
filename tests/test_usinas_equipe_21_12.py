@@ -87,3 +87,36 @@ def test_sem_a_chave_do_cadastro_o_nome_e_o_papel_e_nao_ha_celular(app, banco, d
     alt = {u["n"]: u for u in _dados_da_pagina(_cliente(app).get(URL).get_data(as_text=True))["usinas"]}["Altair"]
     assert [(t["n"], t["tc"], t["tp"]) for t in alt["tn"][:2]] == [("Técnico 1", "", ""), ("Técnico 2", "", "")]
     assert alt["tn"][-1]["d"] is True
+
+
+# ── Task 2: o cartão Quem cuida e a fonte da tabela ─────────────────────────────────────────────────────────────────
+def test_o_cartao_da_equipe_como_na_intranet(app, banco, dados):
+    js = (STATIC / "inicio-usinas.js").read_text(encoding="utf-8")
+    css = (STATIC / "inicio-usinas.css").read_text(encoding="utf-8")
+    eq = js.split("function equipe(u)", 1)[1].split("\n  }\n", 1)[0]
+    # o cabeçalho com a base e o Ver a equipe; cada pessoa com o cargo, o Desligado e os dois celulares; a Mesma equipe
+    for trecho in ("'Equipe ' + esc(u.eq)", "' · base ' + esc(u.eb)", "data-equipe", ">Ver a equipe</a>",
+                   "us-desligado", "Sem celular corporativo registrado", "fone('corporativo', t.tc)",
+                   "fone('pessoal', t.tp)", "Mesma equipe:", "data-abre=\"", "o.ei === u.ei && o.id !== u.id"):
+        assert trecho in eq, trecho
+    assert "'tel:+'" in js and "function abrirUsina(id)" in js and "e.target.closest('[data-abre]')" in js
+    # o gestor e o supervisor desligados também vêm marcados; a coluna Técnicos da tabela só traz quem está ativo
+    assert "cp('Gestor de contrato', pessoa(u.g, u.gd))" in js and "cp('Supervisor de campo', pessoa(u.r, u.rd))" in js
+    assert ".filter(function (t) { return !t.d; })" in js.split("corpo.innerHTML = lista.map", 1)[1]
+    assert ".us-desligado{color:var(--critico)" in css
+    # o endereço da ficha da equipe vem do template (Base › Equipes)
+    _aba(banco, "cadastro_nexus", "pessoas", _pessoas())
+    U._C.atualizar(app)
+    assert 'data-equipe="/t/base/equipe/"' in _cliente(app).get(URL).get_data(as_text=True)
+
+
+def test_a_fonte_da_tabela(app, banco, dados):
+    """Levi: "o resto aumenta um pouquinho"; Fracttal menor; MWp, inversores, cliente e equipe no tamanho pequeno."""
+    js = (STATIC / "inicio-usinas.js").read_text(encoding="utf-8")
+    css = (STATIC / "inicio-usinas.css").read_text(encoding="utf-8")
+    td = css.split(".us-t td{", 1)[1].split("}", 1)[0]
+    assert "font-size:11px" in td and ".us-t td.us-pq{font-size:9px}" in css and ".us-cod{font:500 7.5px/12px" in css
+    linha = js.split("corpo.innerHTML = lista.map", 1)[1].split(".join('')", 1)[0]
+    for classe in ("us-some us-pq", "us-forte us-pq", "us-eq us-pq"):
+        assert f"'<td class=\"{classe}\">'" in linha, classe
+    assert linha.count("us-pq") == 4                      # cliente, MWp, inversores e equipe

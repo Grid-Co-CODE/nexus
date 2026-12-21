@@ -23,7 +23,12 @@
 .us-t{width:100%;border-collapse:collapse;font-size:9px}
 .us-t th{text-align:center;font:700 8px/12px var(--font-sans);letter-spacing:.07em;text-transform:uppercase;color:var(--mudo);
   padding:7px 10px;border-bottom:1px solid var(--linha);white-space:nowrap}
-.us-t td{padding:5px 10px;border-bottom:1px solid var(--linha);vertical-align:middle;text-align:center;color:var(--tinta-2);line-height:1.4}
+/* a fonte da tabela (21/12/2026, Levi: "aumenta um pouquinho mais a fonte [...] Megawatt pico, inversores e cliente pode
+   deixar no tamanho pequeno mesmo e equipe"; o Fracttal menor): 11 px em usina, técnicos, supervisor e gestor; 9 px
+   (us-pq) no resto; a ficha aberta guarda a base de 9 px de antes */
+.us-t td{padding:5px 10px;border-bottom:1px solid var(--linha);vertical-align:middle;text-align:center;color:var(--tinta-2);line-height:1.4;
+  font-size:11px}
+.us-t td.us-pq{font-size:9px}
 .us-t tbody tr:last-child>td{border-bottom:0}
 .us-t td.us-forte{color:var(--tinta);font-weight:600}
 .us-t td.us-eq{color:var(--tinta)}
@@ -33,7 +38,7 @@
 .us-l:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
 .us-seta{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mudo);font-size:10px}
 .us-nome{color:var(--verde);font-weight:600}
-.us-cod{font:500 8.5px/12px var(--font-mono);color:var(--mudo);white-space:nowrap}
+.us-cod{font:500 7.5px/12px var(--font-mono);color:var(--mudo);white-space:nowrap}
 .us-n{font-variant-numeric:tabular-nums}
 .us-zero{color:var(--mudo)}
 .us-falta{color:var(--alerta)}
@@ -41,7 +46,7 @@
 /* a ficha em blocos (21/12/2026, Levi: "separasse em blocos [...] destaca um pouco esse bloco [o Quem cuida]"): cada
    assunto num bloco de contorno, sem fundo navy por cima do navy da tabela (só o clarão neutro de 4%); o Quem cuida é o
    que se destaca, com a faixa e o contorno verdes, e os técnicos ganham a sigla e o nome maior */
-.us-t tr.us-ficha>td{padding:4px 14px 16px;cursor:default;text-align:left}
+.us-t tr.us-ficha>td{padding:4px 14px 16px;cursor:default;text-align:left;font-size:9px}
 .us-f{display:grid;gap:12px}
 .us-sec{min-width:0}
 .us-bloco{background:var(--clarao-a04);border:1px solid var(--linha);border-radius:10px;padding:13px 16px 15px}
@@ -53,16 +58,31 @@
 .us-tres{display:grid;grid-template-columns:minmax(300px,1.35fr) minmax(0,2fr) minmax(200px,.8fr);gap:12px;align-items:stretch}
 .us-cps{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:14px 22px}
 .us-cps--2{grid-template-columns:1fr 1fr}
-.us-cps--3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.us-tec-bloco{border-top:1px solid var(--verde-a16);margin-top:14px;padding-top:12px}
-.us-tec-n{font-weight:600;color:var(--verde);margin-left:4px;letter-spacing:0}
-.us-tecs{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 16px}
-.us-tec{display:flex;align-items:center;gap:10px;min-width:0}
-.us-tec-sigla{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--verde-a16);
-  color:var(--verde);font:700 11px/1 var(--font-sans);letter-spacing:.02em}
-.us-tec-txt{min-width:0;display:flex;flex-direction:column}
-.us-tec-txt b{font:600 13.5px/18px var(--font-sans);color:var(--tinta);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.us-tec-txt small{font:400 10px/14px var(--font-sans);color:var(--mudo)}
+/* a equipe como o cartão da intranet (21/12/2026, Levi: "mostrando se o cara foi desligado ou não"): o nome e a base, o
+   Ver a equipe, cada pessoa com o cargo e os dois celulares, e a Mesma equipe. A única cor é o Desligado, que pede
+   correção no cadastro */
+.us-eqp{border-top:1px solid var(--verde-a16);margin-top:14px;padding-top:12px}
+.us-eqp-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}
+.us-eqp-t{margin:0;display:flex;align-items:center;gap:6px;min-width:0;font:400 12px/17px var(--font-sans);color:var(--mudo)}
+.us-eqp-t i{color:var(--verde);font-size:15px}
+.us-eqp-t b{font-weight:600;color:var(--tinta)}
+.us-eqp-ver{flex:none;font:600 10.5px/1 var(--font-sans);color:var(--tinta-2);text-decoration:none;border:1px solid var(--linha-forte);
+  border-radius:7px;padding:6px 10px}
+.us-eqp-ver:hover{border-color:var(--verde-a42);color:var(--tinta)}
+.us-tecs{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.us-tec{min-width:0}
+.us-tec-l{margin:0;font:400 12px/17px var(--font-sans);color:var(--mudo);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.us-tec-l b{font-weight:600;font-size:13px;color:var(--tinta)}
+.us-tec-f{margin:3px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font:400 10.5px/15px var(--font-sans);color:var(--mudo)}
+.us-fone a{color:var(--tinta-2);text-decoration:none;font-variant-numeric:tabular-nums}
+.us-fone a:hover{color:var(--verde);text-decoration:underline}
+.us-selo{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--clarao-a08);color:var(--tinta-2);font-weight:600;font-size:10px}
+.us-desligado{color:var(--critico);font-weight:600}
+.us-mesma{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0 0;font:400 10.5px/15px var(--font-sans);color:var(--mudo)}
+.us-mesma-u{font:500 10.5px/15px var(--font-sans);color:var(--tinta-2);background:var(--clarao-a08);border:0;border-radius:6px;padding:2px 8px;
+  cursor:pointer}
+.us-mesma-u:hover{color:var(--tinta);background:var(--verde-a16)}
+.us-mesma-u:focus-visible,.us-eqp-ver:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
 .us-tec-falta{margin:6px 0 0;font-size:11px}
 .us-cp{min-width:0}
 .us-cp--larga{grid-column:1/-1}
