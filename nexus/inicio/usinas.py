@@ -62,6 +62,8 @@ def _telefone(v) -> str:
     (um ramal, um texto) vai como veio."""
     from ..cadastro import tipos
     txt = " ".join(str(v or "").split())
+    if not txt or tipos.marcador(txt):                 # N/A, N/I e "-" do cadastro: sem número
+        return ""
     d = re.sub(r"\D", "", txt)
     if tipos._telefone_valido(d):
         return tipos.exibir("telefone", d)
@@ -108,7 +110,7 @@ def _cadastro(app) -> dict:
     desligado = set()
     for p in b.pessoas:
         pid = D._id(p.get("pessoa_id"))
-        if str(p.get("status") or "").strip().lower() == "desligado":
+        if pid and str(p.get("status") or "").strip().lower() == "desligado":
             desligado.add(pid)
         eid = D._id(p.get("equipe_id"))
         if (not eid or str(p.get("vinculo") or "").strip() != V.CAMPO

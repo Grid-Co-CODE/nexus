@@ -95,7 +95,7 @@ def test_o_cartao_da_equipe_como_na_intranet(app, banco, dados):
     css = (STATIC / "inicio-usinas.css").read_text(encoding="utf-8")
     eq = js.split("function equipe(u)", 1)[1].split("\n  }\n", 1)[0]
     # o cabeçalho com a base e o Ver a equipe; cada pessoa com o cargo, o Desligado e os dois celulares; a Mesma equipe
-    for trecho in ("'Equipe ' + esc(u.eq)", "'· base ' + esc(u.eb)", "' <span>'", "data-equipe", ">Ver a equipe</a>",
+    for trecho in ("'Equipe ' + esc(u.eq)", "'· base ' + esc(u.eb)", "' <span>'", "verEquipe", ">Ver a equipe</a>",
                    "us-desligado", "Sem celular corporativo registrado", "fone('corporativo', t.tc)",
                    "fone('pessoal', t.tp)", "Mesma equipe:", "data-abre=\"", "o.ei === u.ei && o.id !== u.id"):
         assert trecho in eq, trecho
@@ -104,10 +104,6 @@ def test_o_cartao_da_equipe_como_na_intranet(app, banco, dados):
     assert "cp('Gestor de contrato', pessoa(u.g, u.gd))" in js and "cp('Supervisor de campo', pessoa(u.r, u.rd))" in js
     assert ".filter(function (t) { return !t.d; })" in js.split("corpo.innerHTML = lista.map", 1)[1]
     assert ".us-desligado{color:var(--critico)" in css
-    # o endereço da ficha da equipe vem do template (Base › Equipes)
-    _aba(banco, "cadastro_nexus", "pessoas", _pessoas())
-    U._C.atualizar(app)
-    assert 'data-equipe="/t/base/equipe/"' in _cliente(app).get(URL).get_data(as_text=True)
 
 
 def test_a_fonte_da_tabela(app, banco, dados):
@@ -128,7 +124,7 @@ def test_os_acessos_destacam_a_linha_e_a_busca_filtra():
     título acesso de senhas [...] uma barra para pesquisar [...] como se estivesse filtrando mesmo a tabela"."""
     js = (STATIC / "inicio-usinas.js").read_text(encoding="utf-8")
     css = (STATIC / "inicio-usinas.css").read_text(encoding="utf-8")
-    assert "table.us-ac tbody tr:hover>td{background:var(--superficie-2)" in css     # o padrão das tabelas do Nexus
+    assert "table.us-ac tbody tr:hover>td{background:" in css      # o tom: test_o_desligado_nao_e_cortado...
     bloco = js.split("function blocoDeAcessos(", 1)[1].split("\n  }", 1)[0]
     # a busca fica FORA do summary (digitar não abre nem fecha o bloco), na linha do título
     assert bloco.index("</details>") < bloco.index('class="us-ac-busca"') and "us-ac-vaga" in bloco
@@ -142,3 +138,46 @@ def test_os_acessos_destacam_a_linha_e_a_busca_filtra():
     # tabela do cliente sem nenhuma linha ficava com o cabeçalho à vista, na foto de 21/12); só as linhas da própria tabela
     assert "table.us-ac>tbody>tr" in filtra and "'tbody tr" not in filtra
     assert "e.key === 'Escape'" in js and "closest('.us-ac-busca')" in js
+
+
+# ── a revisão de 21/12 ──────────────────────────────────────────────────────────────────────────────────────────────
+def test_o_marcador_do_cadastro_no_telefone_e_vazio():
+    """O telefone aceita os marcadores do cadastro (N/A, N/I, -): eles são "sem número", e a ficha mostra o selo."""
+    for v in ("N/I", "n/a", "-", " - ", None, ""):
+        assert U._telefone(v) == "", v
+
+
+def test_a_pessoa_sem_numero_no_cadastro_nao_marca_ninguem_de_desligado(app, banco, dados):
+    """Uma linha de pessoa sem `pessoa_id` e Desligada punha o "None" entre os desligados: toda usina sem gestor ou sem
+    responsável viraria "Desligado"."""
+    linhas = _pessoas() + [{"pessoa_id": None, "vinculo": "Colaborador de campo", "cargo": "Técnico O&M",
+                            "equipe_id": 20, "status": "Desligado", "supervisor_id": None, "excluido": "não",
+                            "sensivel_cifrado": None}]
+    _aba(banco, "cadastro_nexus", "pessoas", linhas)
+    visao.limpar()
+    U._C.atualizar(app)
+    us = _dados_da_pagina(_cliente(app).get(URL).get_data(as_text=True))["usinas"]
+    assert not any(u["rd"] or u["gd"] for u in us)              # nenhuma usina tem responsável O&M; gestores ativos
+
+
+def test_o_desligado_nao_e_cortado_e_a_linha_sob_o_mouse_aparece():
+    js = (STATIC / "inicio-usinas.js").read_text(encoding="utf-8")
+    css = (STATIC / "inicio-usinas.css").read_text(encoding="utf-8")
+    # o Desligado fica fora do trecho que encolhe com reticências (cortado nas telas de notebook, medido na revisão)
+    eq = js.split("function equipe(u)", 1)[1].split("\n  }\n", 1)[0]
+    assert "<span class=\"us-tec-nc\">" in eq and eq.index("us-tec-nc") < eq.index("us-desligado")
+    assert ".us-tec-l{display:flex" in css and ".us-tec-nc{" in css and ".us-tec-l .us-desligado{flex:none" in css
+    # o destaque da linha: o clarão de 8% (o --superficie-2 por cima do bloco tinha contraste 1,004: não se via)
+    assert "table.us-ac tbody tr:hover>td{background:var(--clarao-a08)" in css
+    # a Mesma equipe rola a linha da usina para baixo da barra do topo, não para debaixo dela
+    assert ".us-l{cursor:pointer;scroll-margin-top:calc(var(--topo) + 8px)}" in css
+
+
+def test_o_ver_a_equipe_so_para_quem_abre_a_base(app, banco, dados):
+    """A ficha da equipe (Base › Equipes) é só do administrador: para os outros, o botão levava a um "sem acesso"."""
+    from test_inicio_usinas_14_12 import CHEFE
+    U._C.atualizar(app)
+    assert "data-equipe=" not in _cliente(app).get(URL).get_data(as_text=True)
+    assert 'data-equipe="/t/base/equipe/"' in _cliente(app, admin=True, usuario=CHEFE).get(URL).get_data(as_text=True)
+    js = (STATIC / "inicio-usinas.js").read_text(encoding="utf-8")
+    assert "u.ei && verEquipe ?" in js

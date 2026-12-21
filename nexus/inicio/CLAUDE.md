@@ -423,16 +423,17 @@ não vê (o portão; e o Modo cliente do administrador leva 403).
 - "a parte de quem cuida, equipamentos e projetos e documentos fica em cima do senhas e acessos": essa é a ordem;
 - "Queria uma visão parecida com essa [o cartão de equipe da intranet], mostrando se o cara foi desligado ou não"
   (21/12/2026): a equipe vira o cartão da intranet, "Equipe X · base Cidade/UF" com o "Ver a equipe" (a ficha em Base ›
-  Equipes), cada pessoa de campo com o cargo e os dois celulares (o selo "Sem celular corporativo registrado" quando
+  Equipes, que só abre para o administrador: para os outros o botão não aparece), cada pessoa de campo com o cargo e os dois celulares (o selo "Sem celular corporativo registrado" quando
   falta; o número é link `tel:`), o desligado POR ÚLTIMO com "Desligado" em vermelho (`--critico`, a única cor do
-  bloco: pede correção no cadastro) e, no pé, "Mesma equipe:" com as outras usinas da equipe, que abrem a ficha delas
+  bloco: pede correção no cadastro; fica fora das reticências do nome e do cargo) e, no pé, "Mesma equipe:" com as outras usinas da equipe, que abrem a ficha delas
   (o filtro que a esconde sai). O Gestor e o Supervisor desligados também vêm marcados. A coluna Técnicos da tabela só
   traz quem está ativo; a busca acha o desligado. A sigla e o Cluster saíram com esse cartão. Medido em 21/12: 87
   pessoas de campo nas equipes das mobilizadas, 1 desligada ainda na equipe (2 usinas), 28 com o corporativo e 65 com
   o pessoal;
 - "como é um tabelão [...] ao passar o mouse em cima, destacasse a linha [...] É muito importante isso. E que tenha na
   mesma linha do título acesso de senhas [...] uma barra para pesquisar" (21/12/2026): a linha sob o mouse ganha o
-  destaque das tabelas do Nexus (`--superficie-2`), e a busca fica na linha do título, FORA do `<summary>` (posta sobre
+  destaque do clarão de 8% (`--clarao-a08`; o `--superficie-2` das outras tabelas, por cima do clarão do bloco, tinha
+  contraste 1,004 e não se via), e a busca fica na linha do título, FORA do `<summary>` (posta sobre
   a vaga `us-ac-vaga` que ele guarda; dentro dele, digitar abriria e fecharia o bloco). Ela filtra as duas tabelas pelo
   acesso, a origem, o endereço e o usuário (`data-busca`; a senha e a nota nunca), diz "N de M acessos", "Nenhum acesso
   com esse texto." quando nada casa, some com a tabela vazia e abre o bloco fechado (que pede as senhas como no clique).
