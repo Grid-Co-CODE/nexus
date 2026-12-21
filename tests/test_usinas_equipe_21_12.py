@@ -181,3 +181,12 @@ def test_o_ver_a_equipe_so_para_quem_abre_a_base(app, banco, dados):
     assert 'data-equipe="/t/base/equipe/"' in _cliente(app, admin=True, usuario=CHEFE).get(URL).get_data(as_text=True)
     js = (STATIC / "inicio-usinas.js").read_text(encoding="utf-8")
     assert "u.ei && verEquipe ?" in js
+
+
+def test_a_coluna_do_cliente_cabe_no_notebook():
+    """Em 1366 px as duas colunas de 487 px faziam a tabela do cliente (565 px no dado real de 21/12) rolar para o lado e
+    esconder a senha: cada coluna tem pelo menos o que a tabela dela pede, e o resto se divide. Abaixo de 1280 px, uma
+    embaixo da outra (as duas juntas não cabem)."""
+    css = (STATIC / "inicio-usinas.css").read_text(encoding="utf-8")
+    assert ".us-ac2{display:grid;grid-template-columns:minmax(min-content,1fr) minmax(min-content,1fr);" in css
+    assert "@media (max-width:1280px){.us-ac2{grid-template-columns:1fr}}" in css
