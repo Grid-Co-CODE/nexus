@@ -638,7 +638,7 @@ _FAROL = """
 var ui = { analiseIndicador: '', analiseAbertos: {} };
 function critEtiquetasHtml(){ return ''; } function linkSeguroHtml(){ return ''; }
 function info(id, cliente, regra, extra){ return Object.assign({ usina: {id: id, usina: 'Usina ' + id, cliente: cliente, receitaMensal: 100},
-  regra: regra, mob: '2026-01-01', lim: '2027-01-01', left: 25, exp: false, mobilizada: true, sv1: 0, lm1: 0, svTotal: 0, lmTotal: 0,
+  regra: regra, temMeta: !!regra, mob: '2026-01-01', lim: '2027-01-01', left: 25, exp: false, mobilizada: true, sv1: 0, lm1: 0, svTotal: 0, lmTotal: 0,
   pqTotal: 0, ultimaSv: null, ultimaLm: null, diasSemSv: 340, diasSemLm: 340, situacaoSv: 'pendente_prazo',
   situacaoLm: 'pendente_prazo', nadaFeito: true, responsabilidadeCliente: false, timeline: [] }, extra || {}); }
 var R = {periodoMeses: 12, minRocagens: 1, minLavagens: 1};
