@@ -6,7 +6,9 @@ cliente da sessão (`setor_telas.usinas_do_cliente`) e no mês escolhido (`setor
 mockup da Visão do cliente tira dele: nome e telefone de técnico, supervisor, gestor, custo, horas, comentário interno e
 a causa da falha antes da Engenharia. As funções são puras (recebem o dado já lido), para o teste provar o recorte.
 """
+import hashlib
 from datetime import date, datetime, timedelta
+from statistics import median
 
 
 def _no_mes(iso: str | None, mes: date) -> bool:
@@ -25,7 +27,15 @@ def _nivel(v):
     return n if 1 <= n <= 5 else None
 
 
-def rondas(dados: dict, usinas: set[int], mes: date, respostas: dict | None = None, hoje: date | None = None) -> dict:
+def chave_da_ronda(r: dict) -> str:
+    """O endereço de uma ronda na versão do cliente (22/12/2026): um código curto e opaco, estável enquanto a ronda não
+    muda. A usina vai à parte na rota, e é ela que o cliente tem de poder ver."""
+    return hashlib.sha1("|".join(str(r.get(k) or "") for k in ("usina_id", "data", "os", "inicio", "fim")).encode())\
+        .hexdigest()[:12]
+
+
+def rondas(dados: dict, usinas: set[int], mes: date, respostas: dict | None = None, hoje: date | None = None,
+           luvas: dict | None = None) -> dict:
     """As Rondas do cliente POR USINA (16/12/2026, Levi: "agrupa por usina, mostra só a última ronda aí. Se o cliente
     clicar, ele vai ver todas as rondas [...] Não precisa ter essa obrigatoriedade por OS, se foi concluída, se não foi.
     Mostra sempre a última concluída [...] E aí as notas, sujidade, vegetação, se teve alguma observação"): uma linha
@@ -34,9 +44,12 @@ def rondas(dados: dict, usinas: set[int], mes: date, respostas: dict | None = No
     sem a nota de qualidade da ronda (que avalia o técnico), sem duração e sem a situação da OS.
     Os números: as rondas do mês escolhido no topo e as usinas visitadas nele; "sem ronda há 7 dias ou mais" é só das
     usinas de ronda cobrada (`dados["cobertura"]`; a E1 não tem, 11/12/2026); "pedem atenção" = a última ronda com
-    sujidade ou vegetação acima de 3 (o alerta do `ronda_checklist`)."""
+    sujidade ou vegetação acima de 3 (o alerta do `ronda_checklist`).
+    `luvas` (22/12/2026, Levi: "EPI e EPC pode entrar na parte de rondas com o sim ou não direto!"): {(usina_id, início da
+    ronda): True/False}, a resposta do item das luvas isolantes no checklist de cada ronda (`hseq.epi.luvas`). A linha da
+    usina leva a última resposta que há, com o dia dela quando não é o da última ronda."""
     from . import visao
-    respostas = respostas or {}
+    respostas, luvas = respostas or {}, luvas or {}
     hoje = hoje or date.today()
     por_usina: dict[int, list[dict]] = {}
     nomes: dict[int, str] = {}
@@ -48,6 +61,7 @@ def rondas(dados: dict, usinas: set[int], mes: date, respostas: dict | None = No
         nomes[uid] = r.get("usina") or nomes.get(uid, "")
         resp = visao.resposta_da_ronda(r, respostas)
         por_usina.setdefault(uid, []).append({
+            "chave": chave_da_ronda(r), "ini_hm": r.get("ini_hm") or "", "luvas": luvas.get((uid, r.get("inicio") or "")),
             "data": str(r.get("data") or "")[:10], "fim": r.get("fim") or "", "tipo": r.get("tipo") or "Ronda",
             "os": r.get("os") if not r.get("sem_os") else None, "lida": bool(resp),
             "sujidade": _nivel(resp.get("sujidade")), "vegetacao": _nivel(resp.get("vegetacao")),
@@ -69,7 +83,8 @@ def rondas(dados: dict, usinas: set[int], mes: date, respostas: dict | None = No
         atrasada = uid in cobrada and (dias is None or dias >= 7)
         atencao = bool(ultima and ((ultima["sujidade"] or 0) > 3 or (ultima["vegetacao"] or 0) > 3))
         linhas.append({"usina_id": uid, "usina": nome, "ultima": ultima, "dias": dias, "atrasada": atrasada,
-                       "atencao": atencao, "hist": hist})
+                       "atencao": atencao, "hist": hist,
+                       "luvas": next((h for h in hist if h["luvas"] is not None), None)})
     # quem está há mais tempo sem ronda primeiro (a que nunca teve, no alto); empate pelo nome
     linhas.sort(key=lambda x: (-(x["dias"] if x["dias"] is not None else 99999), x["usina"]))
     return {"linhas": linhas, "n": n_mes, "visitadas": len(no_mes), "total": len(linhas),
@@ -298,33 +313,6 @@ def extintores(lista: list[dict], usinas: set[int], mes: date) -> dict:
             "conferidos_mes": sum(1 for x in meus if _no_mes(x.get("conferencia"), mes)), "vencem_mes": vencem}
 
 
-# ── EPI e EPC (HSEQ) ─────────────────────────────────────────────────────────────────────────────────────────────────
-def epi(linhas_epi: list[dict], usinas: set[int], mes: date) -> dict:
-    """As luvas isolantes das usinas do cliente pela ronda diária (10/11/2026, entrega 2). `linhas_epi`: as linhas de
-    `hseq.epi.luvas` (uma por usina). A situação e a última verificação são as de agora; o mês do topo conta as
-    verificações feitas nele (`por_mes`, todas as respostas da janela do livro, não só as 8 da linha). Sem o técnico, o
-    responsável, a equipe nem as fotos da ronda."""
-    from ..hseq import epi as EPI
-    chave_mes = f"{mes.year}-{mes.month:02d}"
-    out = []
-    for x in linhas_epi or []:
-        if x.get("usina_id") not in usinas:
-            continue
-        rot, tom = EPI.SITUACOES.get(x.get("situacao"), ("", "neutro"))
-        ult = x.get("ultima") or {}
-        m = (x.get("por_mes") or {}).get(chave_mes) or {}
-        out.append({"usina": x.get("usina") or "", "situacao": rot, "tom": tom, "chave": x.get("situacao") or "",
-                    "ultima": ult.get("dia"), "luvas": ult.get("luvas"), "os": ult.get("os"),
-                    "desde": x.get("desde"), "mes_n": m.get("n", 0), "mes_nao": m.get("nao", 0)})
-    rank = {s: i for i, s in enumerate(EPI.SITUACOES)}
-    out.sort(key=lambda u: (rank.get(u["chave"], 9), u["usina"]))
-    return {"linhas": out, "usinas": len(out),
-            "com_luvas": sum(1 for u in out if u["chave"] == "com_luvas"),
-            "sem_luvas": sum(1 for u in out if u["chave"] == "sem_luvas"),
-            "sem_verificacao": sum(1 for u in out if u["chave"] == "sem_verificacao"),
-            "verificacoes_mes": sum(u["mes_n"] for u in out)}
-
-
 # ── Almoxarifado (PCM) ───────────────────────────────────────────────────────────────────────────────────────────────
 _SIT_PECA = {"abaixo": ("abaixo do mínimo", "critico", 0), "no_limite": ("no limite", "alerta", 1),
              "saldo_unitario": ("saldo unitário", "alerta", 2), "zerada": ("zerada", "neutro", 3),
@@ -372,3 +360,62 @@ def _iso_do_id(v) -> str:
     """20261012 -> "2026-10-12" (vazio se não for uma data)."""
     s = str(v or "").strip()
     return f"{s[:4]}-{s[4:6]}-{s[6:8]}" if len(s) == 8 and s.isdigit() else ""
+
+
+# ── Ocorrências (COS) ────────────────────────────────────────────────────────────────────────────────────────────────
+_GERACAO = {"sim": ("Sim", "critico"), "conferir": ("a confirmar", "alerta")}
+
+
+def usina_do_cos(b, catalogo) -> tuple:
+    """(`usina_de(código do COS)` -> usina_id ou None, {as usinas que o COS consegue ligar}). Primeiro o código do cadastro,
+    pela regra da casa (`dados.equipamento.usina_do_codigo`). Sem ele, o item-raiz da usina no catálogo do Fracttal: o COS
+    escreve o código dele ("BETA-SRZ100"), e a descrição é o nome inteiro ("Beta - Serra Azul - MT"), que o de-para do
+    cadastro já liga. Medido em 22/12/2026: 21 usinas mobilizadas estão sem código no cadastro (as 4 da Apolo e 12 da E1
+    entre elas), e com isto 17 ligam; só pelo código, a tela da Apolo diria "nenhuma ocorrência" com 41 no banco. É a
+    DESCRIÇÃO do item, e não a `usina` dele, que o catálogo tira do fim do código (o mesmo em dois clientes)."""
+    from ..dados import equipamento as EQ
+    idx = EQ.IndiceUsinas(b.usinas)
+    raiz = {}
+    for a in getattr(catalogo, "lista", None) or ():
+        if a.get("tipo") == "Usina" and a.get("code"):
+            uid = b.lig.usina_do_fracttal(str(a.get("description") or "").split("{")[0].strip())
+            if uid:
+                raiz.setdefault(EQ.canon(a["code"]), set()).add(uid)
+    raiz = {c: next(iter(ids)) for c, ids in raiz.items() if len(ids) == 1}
+
+    def usina_de(cod):
+        return EQ.usina_do_codigo(cod, idx)[0] or raiz.get(EQ.canon(cod))
+    com_codigo = {u.get("usina_id") for u in b.usinas if usina_de(u.get("codigo")) == u.get("usina_id")}
+    return usina_de, com_codigo | set(raiz.values())
+
+
+def ocorrencias(itens: list[dict], usina_de, usinas: set[int], nomes: dict) -> dict:
+    """As Ocorrências do cliente (22/12/2026, Levi: "Pode seguir com as ocorrências"), no formato da tela do COS: as em
+    andamento no alto e as normalizadas do mês, na ordem em que o painel as dá. `itens`: os do `cos.normalizacoes.painel`;
+    `usina_de(código)`: o usina_id do cadastro (`usina_do_cos`: código de duas usinas não liga, e a ocorrência fica de
+    fora, em vez de aparecer para o cliente errado); `nomes`: o nome do cadastro. Fica de fora o que é
+    da Grid: operador, técnico, o texto livre do turno (ação, descrição, notas e resumo), quem registrou a volta, o estado
+    da OS no Fracttal e a conferência."""
+    linhas = []
+    for i in itens or []:
+        uid = usina_de(i.get("usina_codigo"))
+        if uid not in usinas:
+            continue
+        aberta = i.get("situacao") == "andamento"
+        if aberta:
+            ger = _GERACAO.get(i.get("geracao"))
+        else:
+            ger = {True: ("Sim", "critico"), False: ("Não", "ok")}.get(i.get("geracao_parou"))
+        eq = i.get("equipamentos") or []
+        linhas.append({"usina": nomes.get(uid) or i.get("usina") or "", "os": i.get("os") or "", "andamento": aberta,
+                       "tempo": i.get("fora_txt") or "—", "hora_real": aberta or bool(i.get("hora_real")),
+                       "inicio": i.get("inicio"), "volta": i.get("volta"),
+                       "etapa": (i.get("etapa") or "") if aberta else "", "falha": i.get("falha") or "",
+                       "equipamentos": ", ".join(eq[:2]) + (f" e mais {len(eq) - 2}" if len(eq) > 2 else ""),
+                       "protecoes": ", ".join(i.get("protecoes") or []), "geracao": ger, "fora": i.get("fora")})
+    fechadas = [x for x in linhas if not x["andamento"]]
+    tempos = [x["fora"] for x in fechadas if x["hora_real"] and x["fora"] is not None]
+    from ..cos.normalizacoes import duracao
+    return {"linhas": linhas, "andamento": len(linhas) - len(fechadas), "normalizadas": len(fechadas),
+            "mediana": duracao(median(tempos)) if tempos else "—",
+            "usinas": len({x["usina"] for x in linhas})}

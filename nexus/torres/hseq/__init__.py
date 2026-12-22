@@ -73,9 +73,8 @@ TORRE = Torre(
              do_cliente=True),
         Tela("epi", "EPI e EPC",
              "Que usina está sem as luvas isolantes, segundo a última ronda diária?",
-             "Rondas diárias do App de Campo (o item das luvas isolantes do checklist) + cadastro do Nexus",
-             # do_cliente (10/11/2026): o cliente vê a versão dele (campo/versao_cliente.epi)
-             do_cliente=True),
+             # o cliente vê a resposta das luvas nas Rondas (22/12/2026), e não uma tela à parte
+             "Rondas diárias do App de Campo (o item das luvas isolantes do checklist) + cadastro do Nexus"),
         Tela("riscos", "Riscos da semana",
              "Que atividade da semana está liberada, condicionada ou bloqueada?",
              "Programação do PCM + Semanal de Segurança"),
@@ -436,20 +435,14 @@ def _extintores_do_cliente():
     d = leitura.dados or {}
     todas, _seguem, _excluidos = DEC.separar(d.get("extintores") or [], d.get("nao_reconhecidos") or [], _decisoes())
     mes = setor_telas.mes_do_cliente()
-    return render_template("hseq/extintores_cliente.html",
-                           r=VCL.extintores(todas, setor_telas.usinas_do_cliente() or set(), mes),
+    r = VCL.extintores(todas, setor_telas.usinas_do_cliente() or set(), mes)
+    if request.args.get("formato"):
+        # o Excel e o PDF de uma usina (22/12/2026, Levi), no mesmo endereço da tela: o portão do cliente só abre o exato
+        from ...campo import cliente_relatorio as CR
+        u = next((x for x in r["linhas"] if str(x["uid"]) == request.args.get("usina")), None)
+        return CR.resposta("extintores", u, request.args["formato"], mes_nome=setor_telas.nome_do_mes(mes))
+    return render_template("hseq/extintores_cliente.html", r=r,
                            mes_nome=setor_telas.nome_do_mes(mes), erro=bool(leitura.erro))
-
-
-def _epi_do_cliente():
-    """O EPI e EPC na versão do cliente (10/11/2026, entrega 2): as luvas isolantes das usinas dele pela ronda diária,
-    com as verificações do mês do topo (`campo.versao_cliente.epi`). Sem técnico, responsável nem as fotos da ronda."""
-    from ...campo import versao_cliente as VCL
-    leitura = EPI.luvas()
-    mes = setor_telas.mes_do_cliente()
-    linhas = (leitura.dados or {}).get("usinas") or []
-    return render_template("hseq/epi_cliente.html", r=VCL.epi(linhas, setor_telas.usinas_do_cliente() or set(), mes),
-                           mes_nome=setor_telas.nome_do_mes(mes), erro=bool(leitura.erro), pergunta=EPI.PERGUNTA)
 
 
 @bp.route("/extintores")
@@ -936,8 +929,6 @@ def epi():
     usinas dele (24/10/2026: "tem que ser por responsável da usina, aí mostra as usinas"; até ali, por região de campo e
     por gestor de contrato) e em tabela. Filtros: região do Brasil, cliente, responsável UFV e busca; ninguém abre
     filtrado pelo login. A faixa de números filtra a tabela."""
-    if setor_telas.visao_de_cliente():
-        return _epi_do_cliente()
     leitura, d, todas, base, f = _epi_filtrado()
     regiao, cliente = request.args.get("regiao", ""), request.args.get("cliente", "")
     resp = request.args.get("responsavel", "").strip()

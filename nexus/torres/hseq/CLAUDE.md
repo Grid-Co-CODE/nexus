@@ -549,16 +549,16 @@ os cartões por responsável com as usinas, os filtros, a tabela com o botão de
 três pontos com o relatório do cliente e da usina, com o filtro da faixa, e a foto das luvas: só a OS da última ronda vai
 ao Fracttal, a imagem no PDF, e a foto não anexada e o Fracttal recusando sem derrubar o relatório).
 
-## A versão do cliente de Extintores e EPI e EPC (10/11/2026)
+## A versão do cliente de Extintores (10/11/2026) e as luvas nas Rondas dele (22/12/2026)
 
-O setor Clientes (o cliente logado, ou o administrador no Modo cliente) abre `/t/hseq/extintores` e `/t/hseq/epi` na
-versão dele (`do_cliente=True`; `_extintores_do_cliente` e `_epi_do_cliente` no `__init__`, templates
-`extintores_cliente.html` e `epi_cliente.html`; desde 16/12/2026 a linha de cada usina dos Extintores é uma grade alinhada
+O setor Clientes (o cliente logado, ou o administrador no Modo cliente) abre `/t/hseq/extintores` na versão dele
+(`do_cliente=True`; `_extintores_do_cliente` no `__init__`, template `extintores_cliente.html`, com o Excel e o PDF de
+cada usina por `?formato=xlsx|pdf&usina=<id>` desde 22/12/2026; desde 16/12/2026 a linha de cada usina dos Extintores é uma grade alinhada
 a um cabeçalho, usina, quantidade, situação e última conferência, `.cli-us-cab` no `campo.css`: Levi, "está tudo muito
-junto"). A conta é de `nexus/campo/versao_cliente.py` (`extintores` e `epi`),
+junto"). A tela EPI e EPC saiu do cliente em 22/12/2026: ele lê as luvas nas Rondas, pelo `por_ronda` de `epi.luvas`
+({(usina, início da ronda): sim ou não}). A conta é de `nexus/campo/versao_cliente.py` (`extintores`),
 fora da área da Segurança, com as regras na seção "O cliente olhando a tela" de `nexus/torres/campo/CLAUDE.md`: só as
-usinas do cliente, a situação de agora e o mês do topo (conferências e validades que vencem; verificações das luvas
-pelo `por_mes` de `epi.luvas`), sem quem conferiu, técnico, responsável, a informação do técnico, fotos, relatórios,
+usinas do cliente, a situação de agora e o mês do topo (conferências e validades que vencem), sem quem conferiu, técnico, responsável, a informação do técnico, fotos, relatórios,
 não reconhecidos, edições nem botões. As sub-rotas (a usina, a foto, a informação, os relatórios) continuam da Grid: o
 portão do cliente só abre o endereço exato. Mudou a linha de `extintores.linha` ou de `epi.luvas`? A versão do cliente
 muda junto (`tests/test_clientes_versoes_entrega2.py`).

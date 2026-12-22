@@ -32,9 +32,13 @@
       if (ativa) ativa.classList.remove('rd-linha--ativa');
       ativa = tr; tr.classList.add('rd-linha--ativa');
       gaveta.hidden = false; document.body.classList.add('rd-com-gaveta');
+      carrega(tr.dataset.detalhe);
+    }
+    function carrega(url) {
+      clearInterval(espera);
       corpo.innerHTML = '<p class="mudo">Abrindo a ronda…</p>';
       var meu = ++pedido;
-      fetch(tr.dataset.detalhe, {credentials: 'same-origin'}).then(function (r) { return r.text(); }).then(function (html) {
+      fetch(url, {credentials: 'same-origin'}).then(function (r) { return r.text(); }).then(function (html) {
         if (meu !== pedido) return;                       // outra linha foi clicada no meio
         corpo.innerHTML = html; corpo.scrollTop = 0;
         var lugar = corpo.querySelector('[data-fotos-url]');
@@ -45,7 +49,11 @@
       clearInterval(espera); gaveta.hidden = true; document.body.classList.remove('rd-com-gaveta');
       if (ativa) { ativa.classList.remove('rd-linha--ativa'); ativa.focus(); ativa = null; }
     }
+    // as outras rondas da mesma usina, sem fechar a barra (a versão do cliente, 22/12/2026)
+    corpo.addEventListener('change', function (ev) { if (ev.target.matches('select[data-rg-ir]')) carrega(ev.target.value); });
     document.addEventListener('click', function (ev) {
+      var ir = ev.target.closest && ev.target.closest('.rd-gaveta button[data-rg-ir]');
+      if (ir) { carrega(ir.getAttribute('data-rg-ir')); return; }
       var t = ev.target.closest && ev.target.closest('.rd-gaveta .cn-bt-tentar');
       if (t) { var l = corpo.querySelector('[data-fotos-url]'); if (l) fotos(l); return; }
       // a OS abre o card do OS Creator por cima da barra (03/11/2026: "quero que a OS seja clicável"); a barra fica
@@ -61,9 +69,10 @@
       if (tr && (ev.key === 'Enter' || ev.key === ' ') && ev.target === tr) { ev.preventDefault(); abre(tr); return; }
       // com o card da OS aberto, o Esc fecha só o card: este ouvinte vem antes do dele (o card é incluído abaixo)
       var caixa = document.querySelector('.cn-caixa-foto');
-      if (ev.key === 'Escape' && !gaveta.hidden && (!caixa || caixa.hidden) && !document.querySelector('.nexus-card-os')) fecha();
+      if (ev.key === 'Escape' && !gaveta.hidden && (!caixa || caixa.hidden) && !document.querySelector('.nexus-card-os, .os-modal:not([hidden])')) fecha();
     });
     gaveta.querySelector('[data-rg-fechar]').addEventListener('click', fecha);
   })();
 </script>
-{% include "oscreator/card_os_abrir.html" %}
+{# o cliente abre a OS no card só leitura (static/cliente-os.js), e não no do OS Creator, que tem as ações #}
+{% if not do_cliente %}{% include "oscreator/card_os_abrir.html" %}{% endif %}

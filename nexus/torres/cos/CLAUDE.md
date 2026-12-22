@@ -397,6 +397,11 @@ PerformancePainel). Medido em 30/11: 5 das 79 abertas da Thopen (Aparecida 3 e G
   com os atributos e as de fora escondidas; 7 mutações pegas) e `tests/test_cos_normalizacoes.py` (o upsert pelo registro, a paginação que continua, a pausa de 1 min depois
   da falha e a desfeita fora: mutados, vermelhos; os filtros, as colunas, a Indisp., o operador e o técnico e o CSV).
 
+**A versão do cliente (22/12/2026).** O cliente (e o administrador no Modo cliente) abre o mesmo endereço na versão dele
+(`_ocorrencias_do_cliente`, `cos/ocorrencias_cliente.html`): as usinas dele no mês do topo, sem pessoas, texto do turno,
+conferência, filtros do endereço nem CSV. Mudou o item do `normalizacoes.painel`? `campo/versao_cliente.ocorrencias` muda
+junto. A ligação da usina sem código no cadastro está em "Os nove pedidos" de `nexus/torres/campo/CLAUDE.md`.
+
 ## Mesa do operador e Desempenho da equipe: as mesas da R04 (05/11/2026)
 
 Spec R04: "cada operador tem uma carteira de clientes, e o líder enxerga todas" e "Desempenho por mesa: MTTA, informado no

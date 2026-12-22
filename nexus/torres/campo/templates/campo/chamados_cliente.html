@@ -11,8 +11,11 @@
   {% set com_nome = {'Fabricante': 'com o fabricante', 'Grid': 'com a Grid', 'Cliente': 'com você', 'Standby': 'em espera', 'Sem status': 'recebido'} %}
   {% for x in lista %}
   <tbody class="cli-ch-u" data-aba="{{ aba }}" data-busca="{{ (x.os ~ ' ' ~ x.usina ~ ' ' ~ x.ativo ~ ' ' ~ x.forn ~ ' ' ~ x.st ~ ' ' ~ x.tipo)|lower }}">
-    <tr>
-      <td><button type="button" class="cli-ronda-abre" aria-expanded="false" aria-controls="cli-ch-{{ x.os }}"><i class="ph ph-caret-right" aria-hidden="true"></i><b>OS {{ x.os }}</b></button></td>
+    {# o clique em qualquer lugar da linha abre os comentários, e o número abre o card da OS (22/12/2026, Levi: "só de
+       clicar na linha já expande os comentários"; "o número da OS seja clicável e abra o card da OS da mesma forma que
+       abre em rondas"); a seta fica para o teclado #}
+    <tr class="cli-ch-l" data-ch="{{ x.os }}">
+      <td><span class="cli-ch-os"><button type="button" class="cli-ronda-abre" aria-expanded="false" aria-controls="cli-ch-{{ x.os }}" aria-label="Comentários do chamado {{ x.os }}"><i class="ph ph-caret-right" aria-hidden="true"></i></button><a class="vc-os" href="{{ raiz }}/t/campo/cliente/os/{{ x.os }}?volta=/t/campo/chamados">OS {{ x.os }}</a></span></td>
       <td>{{ x.usina }}</td>
       <td>{{ x.ativo or '—' }}{% if x.tipo %}<span class="det">{{ x.tipo }}</span>{% endif %}</td>
       <td>{{ x.forn }}</td>
@@ -23,7 +26,9 @@
     </tr>
     <tr class="cli-ronda-hist" id="cli-ch-{{ x.os }}" hidden><td colspan="8">
       {% if x.ticket or x.osc or x.insp %}<p class="cli-ch-cadeia">{% if x.ticket %}<span>Ticket do fornecedor <b>{{ x.ticket }}</b></span>{% endif %}{% if x.osc %}<span>OS de campo <a class="vc-os" href="{{ raiz }}/t/campo/cliente/os/{{ x.osc }}?volta=/t/campo/chamados">{{ x.osc }}</a></span>{% endif %}{% if x.insp %}<span>Inspeção <a class="vc-os" href="{{ raiz }}/t/campo/cliente/os/{{ x.insp }}?volta=/t/campo/chamados">{{ x.insp }}</a></span>{% endif %}</p>{% endif %}
-      <ol class="cli-ch-hist">{% for h in x.hist %}<li><span class="cli-ch-d">{{ h.d or '—' }}</span><span>{{ h.t }}</span></li>{% endfor %}</ol>
+      {# do mais antigo ao mais novo (22/12/2026, Levi: "Os comentários quero em ordem crescente"); o `relatorio_chamados`
+         os dá do mais novo ao mais antigo, a ordem do e-mail das Garantias #}
+      <ol class="cli-ch-hist">{% for h in x.hist|reverse %}<li><span class="cli-ch-d">{{ h.d or '—' }}</span><span>{{ h.t }}</span></li>{% endfor %}</ol>
     </td></tr>
   </tbody>
   {% endfor %}
@@ -31,7 +36,7 @@
 <div class="campo-nativa">
   <div class="cn-cab"><div><p class="gc-eyebrow">Chamados</p>
     <h1 class="cn-titulo">Chamados de equipamento</h1>
-    <p class="cn-pergunta">Os chamados de garantia das suas usinas, com quem está cada um e tudo o que já aconteceu. Clique no chamado para ver o histórico.</p></div></div>
+    <p class="cn-pergunta">Os chamados de garantia das suas usinas, com quem está cada um e tudo o que já aconteceu. Clique na linha para ver os comentários, e no número para abrir a OS.</p></div></div>
   {% if erro or d is none %}<div class="cn-erro cn-aviso" role="status">Os chamados não carregaram agora. Tente de novo em instantes.</div>
   {% else %}{% set c = d.com_quem %}
   <div class="vc-numeros">
@@ -92,8 +97,12 @@
     h.hidden = !sim;
     b.setAttribute('aria-expanded', sim ? 'true' : 'false');
   }
-  document.querySelectorAll('.cli-ch-u .cli-ronda-abre').forEach(function (b) {
-    b.addEventListener('click', function () { abre(b, b.getAttribute('aria-expanded') !== 'true'); });
+  document.querySelectorAll('.cli-ch-l').forEach(function (tr) {
+    var b = tr.querySelector('.cli-ronda-abre');
+    tr.addEventListener('click', function (ev) {
+      if (ev.target.closest('a') || String(window.getSelection())) return;      // o link da OS, e quem está copiando um texto
+      abre(b, b.getAttribute('aria-expanded') !== 'true');
+    });
   });
   /* vindo do Comando (?os=): a aba do chamado, com o histórico aberto */
   var alvo = {{ aberta|tojson }};

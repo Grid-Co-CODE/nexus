@@ -317,6 +317,7 @@
         <button type="submit" class="item-inicio modo-cliente-sair" title="Sair do modo cliente"><i class="ph ph-sign-out" aria-hidden="true"></i><span>Sair do modo cliente</span></button>
       </form>{% endif %}
     </div>
+    <div class="cli-itens">
     {% for x in vista_cliente.itens %}
     {% if x.tipo == 'item' %}
     <a class="item-inicio cli-menu-item" href="{{ raiz }}{{ x.url }}" {% if caminho == x.url or caminho in x.filhas %}aria-current="page"{% endif %} title="{{ x.nome }}">
@@ -329,6 +330,7 @@
     </details>
     {% endif %}
     {% endfor %}
+    </div>
     {% else %}
     {# A busca do menu (14/11/2026, Levi: "um campo de busca para a pessoa digitar palavras-chave e aí já aparece tudo.
        Tudo que tem relação, já aparece expandido"): filtra na página pelo nome da área e o da tela, sem acento; a

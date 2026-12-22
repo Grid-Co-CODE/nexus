@@ -1461,6 +1461,16 @@ def _ordem_sem_ronda(c):
     return (-c["dias"], (c.get("ultima_os") or {}).get("data") or "", c["usina"])
 
 
+def luvas_por_ronda() -> dict:
+    """{(usina_id, início da ronda): há luvas isolantes?}, para as Rondas do cliente; sem a leitura, vazio (a coluna diz
+    "—", e nunca "Não")."""
+    from ...hseq import epi as EPI
+    try:
+        return (EPI.luvas().dados or {}).get("por_ronda") or {}
+    except Exception:      # noqa: BLE001 — sem as luvas, as rondas valem
+        return {}
+
+
 @bp.route("/rondas")
 def rondas():
     """Cobertura, duração e qualidade da ronda (Levi, 05/10: o estilo do painel de rondas, no tema do Nexus): sete
@@ -1477,7 +1487,8 @@ def rondas():
         mes = setor_telas.mes_do_cliente()
         return render_template("campo/rondas_cliente.html", torre=TORRE, tela=TORRE.tela("rondas"),
                                r=VCL.rondas(leitura.dados or {}, setor_telas.usinas_do_cliente() or set(), mes,
-                                            respostas=ronda_checklist.respostas(), hoje=visao._agora().date()),
+                                            respostas=ronda_checklist.respostas(), hoje=visao._agora().date(),
+                                            luvas=luvas_por_ronda()),
                                mes_nome=setor_telas.nome_do_mes(mes), erro=bool(leitura.erro))
     d = leitura.dados
     regiao, regiao_campo, gestor = request.args.get("regiao", ""), _regiao_campo(), _gestor()

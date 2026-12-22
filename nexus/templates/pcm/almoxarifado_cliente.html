@@ -26,6 +26,10 @@
         <span class="cli-us-st">{% if a.abaixo %}<span class="cn-pill cn-critico">{{ a.abaixo }} abaixo do mínimo</span>{% endif %}
         {% if a.no_limite %}<span class="cn-pill cn-alerta">{{ a.no_limite }} no limite</span>{% endif %}{% if not a.abaixo and not a.no_limite %}<span class="mudo">—</span>{% endif %}</span>
         <span class="mudo cli-us-prox">{{ a.saidas|length }} {{ 'saída' if a.saidas|length == 1 else 'saídas' }}</span></summary>
+      {# o Excel e o PDF desta usina (22/12/2026, Levi: "ao expandir a tabela quero a opção de baixar excel ou baixar PDF,
+         quero ambos no estilo grid. Extintores também!"); campo/cliente_relatorio.py #}
+      <p class="cli-baixar"><a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ raiz }}/t/pcm/pecas?formato=xlsx&amp;almox={{ a.id|urlencode }}" download><i class="ph ph-file-xls" aria-hidden="true"></i>Baixar Excel</a>
+        <a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ raiz }}/t/pcm/pecas?formato=pdf&amp;almox={{ a.id|urlencode }}" download><i class="ph ph-file-pdf" aria-hidden="true"></i>Baixar PDF</a></p>
       <div class="cn-tab"><table>
         <thead><tr><th>Código</th><th>Peça</th><th>Unidade</th><th>Saldo</th><th>Mínimo</th><th>Situação</th></tr></thead>
         <tbody>{% for p in a.pecas %}

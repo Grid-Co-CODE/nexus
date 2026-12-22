@@ -299,8 +299,11 @@ def test_os_chamados_abrem_com_o_comando_do_cliente_ate_alguem_decidir():
 
     def d(tela, liberada, quando, setor=SID.CLIENTES):
         return {"setor_id": setor, "tela": tela, "liberada": liberada, "decidida_em": quando}
-    assert ST.vigentes([d("campo/cliente", True, 1)])[SID.CLIENTES] == {"campo/cliente", "campo/chamados"}
-    assert ST.vigentes([d("campo/cliente", True, 1), d("campo/chamados", False, 2)])[SID.CLIENTES] == {"campo/cliente"}
+    # e as Ocorrências pela mesma regra, desde 22/12/2026
+    assert ST.vigentes([d("campo/cliente", True, 1)])[SID.CLIENTES] == {"campo/cliente", "campo/chamados",
+                                                                        "cos/normalizacoes"}
+    assert ST.vigentes([d("campo/cliente", True, 1), d("campo/chamados", False, 2),
+                        d("cos/normalizacoes", False, 2)])[SID.CLIENTES] == {"campo/cliente"}
     assert SID.CLIENTES not in ST.vigentes([d("campo/cliente", False, 1)])
     assert ST.vigentes([d("campo/cliente", True, 1, setor=SID.PCM)]) == {SID.PCM: {"campo/cliente"}}
 

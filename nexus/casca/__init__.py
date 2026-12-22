@@ -639,7 +639,10 @@ def paleta():
 # o ícone de cada tela no menu do cliente, que é uma lista só (16/12/2026): o da torre servia ao grupo, e duas telas da
 # mesma torre ficariam com o mesmo ícone lado a lado
 _ICONE_DO_CLIENTE = {"/t/campo/rondas": "path", "/t/campo/chamados": "headset", "/t/pcm/quadro": "kanban", "/t/pcm/pecas": "package",
-                     "/t/hseq/extintores": "fire-extinguisher", "/t/hseq/epi": "hand"}
+                     "/t/hseq/extintores": "fire-extinguisher", "/t/cos/normalizacoes": "warning-diamond"}
+# as telas do cliente que vêm logo depois do Comando, fora da ordem das torres (22/12/2026): as Ocorrências são a segunda
+# pergunta de quem abre o Comando
+_DEPOIS_DO_COMANDO = ("/t/cos/normalizacoes",)
 
 
 def _vista_cliente(menu: list[dict]) -> dict | None:
@@ -666,6 +669,7 @@ def _vista_cliente(menu: list[dict]) -> dict | None:
         for s in telas:
             itens.append({"tipo": "item", "nome": s["nome"], "url": s["url"], "filhas": s["filhas"],
                           "icone": _ICONE_DO_CLIENTE.get(f"/t/{t['id']}/{s['id']}", t["icone"])})
+    itens.sort(key=lambda x: x["url"] not in _DEPOIS_DO_COMANDO)      # o resto segue a ordem das torres
     mes = setor_telas.mes_do_cliente()
     return {"nome": nome or "Cliente", "modo": modo, "itens": ([comando] if comando else []) + itens,
             "mes": f"{mes:%Y-%m}", "meses": setor_telas.meses_do_cliente()}

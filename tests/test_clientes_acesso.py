@@ -107,7 +107,7 @@ def test_o_cliente_ve_so_as_usinas_dele(app, dados, cliente_tela, logado):
     menu = re.findall(r'href="(/t/[^"]+)"', html.split('<nav class="menu"', 1)[1].split("</nav>", 1)[0])
     # os Chamados do cliente abrem junto com o Comando enquanto ninguém decidir a tela deles (16/12/2026, Levi: "Tem que
     # incluir"; setor_telas.JUNTO_DE_NO_CLIENTE)
-    assert set(menu) == {"/t/campo/cliente", "/t/campo/chamados"}
+    assert set(menu) == {"/t/campo/cliente", "/t/campo/chamados", "/t/cos/normalizacoes"}
     # a OS só leitura (08/11/2026): a do cliente abre, do banco; a de outro cliente não
     assert 'href="/t/campo/cliente/os/901"' in html
     card = c.get("/t/campo/cliente/os/901")
@@ -260,7 +260,8 @@ def test_as_rondas_na_versao_do_cliente(app, dados, cliente_tela, monkeypatch):
     html = c.get("/t/campo/rondas?cliente=Outro%20Cliente").get_data(as_text=True)
     assert "Rondas nas suas usinas" in html and "Altair" in html and "Coração 1" not in html
     assert "Técnico Secreto" not in html and 'href="/t/campo/cliente/os/7001?volta=/t/campo/rondas"' in html
-    assert 'aria-controls="cli-hist-1"' in html and 'id="cli-hist-1" hidden' in html
+    # a linha abre a barra lateral da ronda (22/12/2026), no lugar do histórico que repetia a linha
+    assert f'data-detalhe="/t/campo/cliente/ronda/1/{alt["ultima"]["chave"]}"' in html and "cli-hist-1" not in html
     menu = html.split('<nav class="menu"', 1)[1].split("</nav>", 1)[0]
     assert ">Rondas</span>" in menu
     assert c.get("/t/campo/rondas/usina/1").status_code == 403         # a página da usina é da Grid

@@ -155,4 +155,4 @@ def test_a_os_da_barra_abre_o_card_da_os(banco, logado, monkeypatch):
     for url in ("/t/campo/rondas", "/t/campo/rondas/usina/1"):
         h = logado.get(url).get_data(as_text=True)
         assert "window.NexusOsCard" in h and "NexusOsCard.abrirFolio(os.getAttribute('data-rg-os')" in h, url
-        assert h.index("!document.querySelector('.nexus-card-os')") < h.index("window.NexusOsCard = window.NexusOsCard"), url
+        assert h.index("!document.querySelector('.nexus-card-os, .os-modal:not([hidden])')") < h.index("window.NexusOsCard = window.NexusOsCard"), url

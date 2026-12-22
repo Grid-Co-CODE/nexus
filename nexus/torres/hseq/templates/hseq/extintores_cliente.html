@@ -28,6 +28,10 @@
         {% if u.sem_validade %}<span class="cn-pill cn-neutro">{{ u.sem_validade }} sem validade</span>{% endif %}
         {% if not u.atrasados and not u.perto and not u.sem_validade %}<span class="cn-pill cn-ok">em dia</span>{% endif %}</span>
         <span class="mudo cli-us-prox">{% if u.ultima %}{{ u.ultima.strftime('%d/%m/%Y') }}{% else %}sem conferência registrada{% endif %}</span></summary>
+      {# o Excel e o PDF desta usina (22/12/2026, Levi: "ao expandir a tabela quero a opção de baixar excel ou baixar PDF,
+         quero ambos no estilo grid. Extintores também!"); campo/cliente_relatorio.py #}
+      <p class="cli-baixar"><a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ raiz }}/t/hseq/extintores?formato=xlsx&amp;usina={{ u.uid }}" download><i class="ph ph-file-xls" aria-hidden="true"></i>Baixar Excel</a>
+        <a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ raiz }}/t/hseq/extintores?formato=pdf&amp;usina={{ u.uid }}" download><i class="ph ph-file-pdf" aria-hidden="true"></i>Baixar PDF</a></p>
       <div class="cn-tab"><table>
         <thead><tr><th>Extintor</th><th>Local</th><th>Classe</th><th>Peso</th><th>Recarga até</th><th>Hidrostático até</th><th>Última conferência</th><th>Validade</th><th>Resultado da conferência</th></tr></thead>
         <tbody>{% for i in u.itens %}

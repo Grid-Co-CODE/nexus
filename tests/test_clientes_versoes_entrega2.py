@@ -175,24 +175,22 @@ def test_os_extintores_do_cliente(app, dados, com_cadastro):
 # ── EPI e EPC ────────────────────────────────────────────────────────────────────────────────────────────────────────
 def test_as_luvas_do_cliente(app, dados, luvas):
     """O banco do test_hseq_epi: Altair respondeu Sim há 3 dias e Não ontem; Brodowski 1, Sim anteontem; Coração 1 é do
-    outro cliente."""
+    outro cliente. Desde 22/12/2026 a resposta vem nas Rondas, uma por ronda, e a tela EPI e EPC é só da Grid."""
+    from nexus.campo import visao
     from nexus.hseq import epi as EPI
     with app.test_request_context():
-        linhas = EPI.luvas().dados["usinas"]
-    alt = next(x for x in linhas if x["usina"] == "Altair")
-    # o mês de cada resposta, de TODAS as respostas (não só as 8 do histórico)
-    assert sum(m["n"] for m in alt["por_mes"].values()) == 2 and sum(m["nao"] for m in alt["por_mes"].values()) == 1
-    ontem = date.fromisoformat(_dia(1))
-    r = VCL.epi(linhas, {1, 2}, ontem.replace(day=1))
-    assert [u["usina"] for u in r["linhas"]] == ["Altair", "Brodowski 1"]           # o mais grave primeiro
-    assert (r["sem_luvas"], r["com_luvas"], r["usinas"]) == (1, 1, 2)
-    assert r["linhas"][0]["luvas"] is False and r["linhas"][0]["mes_nao"] == 1
-    assert "Fulano" not in str(r)
-    c = _cliente(app, dados, ["campo/cliente", "hseq/epi"])
-    html = c.get("/t/hseq/epi?responsavel=x").get_data(as_text=True)
-    assert "Luvas isolantes nas suas usinas" in html and "Brodowski 1" in html and "Coração 1" not in html
-    assert "Fulano" not in html and "/fotos" not in html
-    assert 'href="/t/campo/cliente/os/500?volta=/t/hseq/epi"' in html
+        por_ronda = EPI.luvas().dados["por_ronda"]
+        d = visao.rondas().dados
+    assert sorted((uid, sim) for (uid, _ini), sim in por_ronda.items()) == [(1, False), (1, True), (2, True)]
+    r = VCL.rondas(d, {1, 2}, date.fromisoformat(_dia(1)).replace(day=1), luvas=por_ronda)
+    x = {u["usina"]: u for u in r["linhas"]}
+    assert [h["luvas"] for h in x["Altair"]["hist"]] == [False, True] and x["Altair"]["luvas"]["luvas"] is False
+    assert x["Brodowski 1"]["luvas"]["luvas"] is True and "Fulano" not in str(r)
+    # a última ronda sem a resposta: vale a de antes, com o dia dela
+    ultima = x["Altair"]["hist"][0]["data"]
+    so_a_antiga = {k: v for k, v in por_ronda.items() if v and k[0] == 1}
+    alt = VCL.rondas(d, {1}, date.fromisoformat(_dia(1)).replace(day=1), luvas=so_a_antiga)["linhas"][0]
+    assert alt["ultima"]["luvas"] is None and alt["luvas"]["luvas"] is True and alt["luvas"]["data"] < ultima
 
 
 # ── Almoxarifado ─────────────────────────────────────────────────────────────────────────────────────────────────────

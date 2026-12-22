@@ -225,7 +225,10 @@ avulso"):** a 5ª aba, **Clientes** (`?aba=clientes`, `auth/clientes.py`). Decid
   template próprio, sem nome de técnico, nota, duração, filtro interno nem exportação. Prontas: Visão do cliente (o mês
   muda a performance; o resto é de agora, e a tela diz) e **Rondas**. **A OS só leitura**: toda OS do cliente abre
   `/t/campo/cliente/os/<n>` (`campo/os_do_cliente.py`), do banco (`fato_tarefa_os`), nunca do Fracttal; OS de outro
-  cliente = 404. O portão do cliente abre só o endereço EXATO da tela (e o cartão da OS): as sub-rotas são da Grid.
+  cliente = 404. O portão do cliente abre só o endereço EXATO da tela, o cartão da OS e, com as Rondas marcadas, a barra
+  lateral da ronda (`/t/campo/cliente/ronda/...`, 22/12/2026): as outras sub-rotas são da Grid. Desde 22/12/2026 o menu
+  tem **Ocorrências** logo depois do Comando e não tem mais EPI e EPC (virou coluna das Rondas); o item aberto leva só um
+  fundo discreto (`.cli-itens` no `nexus.css`). Ver "Os nove pedidos" em `nexus/torres/campo/CLAUDE.md`.
 - **Login:** "Sou cliente" na tela de entrar (`/entrar?cliente=1`), e-mail e senha, com as travas do Entrar
   (5 erradas por e-mail e rede, 20 por e-mail, 50 por IP). Prova: `tests/test_clientes_acesso.py`.
 

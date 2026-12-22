@@ -136,7 +136,10 @@ TORRE = Torre(
         Tela("normalizacoes", "Ocorrências",
              "Quais ocorrências seguem em andamento, quando cada usina voltou, e a OS dela já fechou no Fracttal?",
              "Andamento da Ronda COS (as ocorrências abertas agora e as normalizações, com a hora da volta registrada "
-             "pelo COS)"),
+             "pelo COS)",
+             # do_cliente (22/12/2026, Levi: "Pode seguir com as ocorrências"): o cliente vê a versão dele, no mesmo
+             # formato de linha (campo/versao_cliente.ocorrencias, cos/ocorrencias_cliente.html)
+             do_cliente=True),
     ],
 )
 # A ordem do menu (12/11/2026, a reorganização do COS pelo dono): o que se usa no turno (Monitoramento, Passagem de turno,
@@ -551,6 +554,42 @@ def _andamento_cos(cfg, agora, leitura=None):
     return itens, [x for _c, x in fotos] + ciclos + [panorama], erros
 
 
+def _ocorrencias_do_cliente():
+    """As Ocorrências na versão do cliente (22/12/2026, Levi: "Pode seguir com as ocorrências"): as usinas dele, no mês do
+    topo, no mesmo formato de linha (`campo.versao_cliente.ocorrencias`). Nada do endereço vale aqui: nem os filtros, nem
+    o CSV, que leva os nomes. O aviso não diz qual fonte falhou, porque o texto dela traz o nome de outros clientes."""
+    from ...campo import chamados_do_cliente as CDC
+    from ...campo import versao_cliente as VCL
+    from ...campo import visao
+    cfg, agora, mes = current_app.config, AND.agora(), ST.mes_do_cliente()
+    fonte, chave = AND.fonte(cfg), f"{mes:%Y-%m}"
+    antes = chave not in {m[0] for m in NO.meses(agora)}
+    r, falta, carregando, sem_leitura, minhas = None, False, False, [], set()
+    if fonte.ligada and not antes:
+        try:
+            leitura = NO.ler(cfg, agora)
+            andamento = None
+            if chave == NO.meses(agora)[0][0]:
+                andamento, _l, erros = _andamento_cos(cfg, agora, leitura)
+                falta = bool(erros)
+            p = NO.painel(leitura, agora, chave, andamento=andamento)
+            if p:
+                b = visao._Base()
+                nomes = {uid: str(u.get("nome") or "") for uid, u in b.por_id.items()}
+                minhas = ST.usinas_do_cliente() or set()
+                usina_de, ligadas = VCL.usina_do_cos(b, CDC._catalogo())
+                r = VCL.ocorrencias(p.itens, usina_de, minhas, nomes)
+                # a usina que o COS não tem como ligar não é "sem ocorrência": sai dita pelo nome
+                sem_leitura = sorted(nomes.get(uid, "") for uid in minhas - ligadas)
+                carregando = p.carregando
+        except Exception as e:      # noqa: BLE001 — a tela abre com o aviso, como as outras do cliente
+            _log.warning("Ocorrências do cliente: não consegui montar (%s)", type(e).__name__)
+            r = None
+    return render_template("cos/ocorrencias_cliente.html", torre=TORRE, tela=TORRE.tela("normalizacoes"), r=r,
+                           antes=antes, falta=falta, carregando=carregando, sem_leitura=sem_leitura, n_usinas=len(minhas),
+                           mes_nome=ST.nome_do_mes(mes), inicio=ST.nome_do_mes(datetime(*NO.PRIMEIRO_MES, 1)))
+
+
 @bp.route("/normalizacoes")
 def normalizacoes():
     """Ocorrências (até 12/11/2026, Normalizações): no mês corrente, as em andamento no topo e as normalizadas do mês, com o
@@ -558,6 +597,8 @@ def normalizacoes():
     registrada pelo COS, e se a OS segue aberta no Fracttal. As normalizações vêm do Andamento (guardadas em memória pelo
     cursor, nexus/cos/normalizacoes.py); os filtros e as contas são daqui. Só lê: a OS abre no card do Fracttal.
     `?formato=csv` baixa a lista com os filtros."""
+    if ST.visao_de_cliente():
+        return _ocorrencias_do_cliente()
     cfg = current_app.config
     fonte = AND.fonte(cfg)
     agora = AND.agora()

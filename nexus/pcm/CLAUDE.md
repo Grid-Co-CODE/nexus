@@ -916,6 +916,8 @@ reprogramação, motivos, custo, valor, criticidade, curva, avariadas, recusas n
 telas (a reprogramação, os motivos, o "Ver peças", o Inventário) continuam da Grid: o portão do cliente só abre o
 endereço exato. Mudou o formato do `banco_dados.json` (`rows`: usina, os_id, dia, tipo, tarefa, codigo, status_bd) ou o
 da conta do Almoxarifado (`linhas`, `consumo`)? A versão do cliente muda junto (`tests/test_clientes_versoes_entrega2.py`).
+Desde 22/12/2026 o cliente baixa o Excel e o PDF de cada almoxarifado, no estilo Grid (`?formato=xlsx|pdf&almox=<id>` na
+própria tela, `campo/cliente_relatorio.py`): só o que a tela mostra a ele, e almoxarifado de outro cliente dá 404.
 
 ## Inventário do almoxarifado: o fluxo, as regras, a chave de teste e como provar (`inventario/`; 26/10/2026)
 

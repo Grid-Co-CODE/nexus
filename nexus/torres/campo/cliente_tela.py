@@ -7,7 +7,7 @@ dele. Cada fonte que não responde fica "sem leitura" na tela, com o aviso, e o 
 import logging
 from datetime import timedelta
 
-from flask import current_app, redirect, render_template, request, session  # noqa: F401  (session: o modo do cliente)
+from flask import current_app, redirect, render_template, request, session, url_for  # noqa: F401  (session: o modo do cliente)
 
 from ...campo import responsaveis as campo_resp
 from ...campo import visao
@@ -70,6 +70,55 @@ def _fontes(b, uids: set, hoje) -> tuple[dict, dict]:
     return fontes, erros
 
 
+# a ordem da legenda do mapa: a pior primeiro
+_TONS_DO_MAPA = ("critico", "alerta", "ok", "neutro")
+
+
+def _fora_do_estado(lat: float, lon: float, uf: str) -> bool:
+    """A coordenada do cadastro cai em outro estado, longe da divisa do dela? (22/12/2026: a Goytacazes 1, do RJ, tem uma
+    coordenada do Ceará; 1 de 175 usinas.) Sem o contorno, ou sem o estado no cadastro, não há como dizer: não."""
+    from ...performance.clima import mapa as ME
+    from ...campo.equipe import situacao as SI
+    achada = SI.uf_do_ponto(lat, lon)
+    if not uf or achada in (None, uf):
+        return False
+    dela = next((e for e in ME.estados() if e.sigla == uf), None)
+    return dela is not None and min(SI.km_da_borda(lon, lat, p) for p in dela.poligonos) > SI.FOLGA_UF_KM
+
+
+def _mapa(linhas: list[dict]) -> dict | None:
+    """O mapa das usinas do cliente (22/12/2026): {"pontos", "legenda", "fora"}, ou None sem nenhuma posição. O ponto leva
+    a posição já no plano do desenho do COS (`cos.mapa.plano`, uma casa), nunca a latitude e a longitude; a usina sem
+    coordenada no cadastro, ou com a de outro estado, vai em `fora`, pelo nome, para a tela dizer que ela falta no desenho
+    e não na carteira."""
+    from ...cos import mapa as MC
+    from ...campo import mapa_responsaveis as MR
+    try:
+        onde, _erro = MR.coordenadas()
+    except Exception as e:      # noqa: BLE001 — sem as posições o Comando abre sem o mapa
+        _log.warning("mapa do cliente: sem as posições (%s)", type(e).__name__)
+        onde = {}
+    pontos, fora, rotulos = [], [], {}
+    for x in linhas:
+        c = onde.get(str(x["usina_id"]))
+        if c and _fora_do_estado(*c[:3]):
+            _log.warning("mapa do cliente: a coordenada da usina %s no cadastro cai fora do estado dela", x["usina_id"])
+            c = None
+        if not c:
+            fora.append(x["usina"])
+            continue
+        px, py = MC.plano(c[0], c[1])
+        st = x["status"]
+        rotulos.setdefault(st["tom"], []).append(st["rotulo"])
+        perf = f"{x['perf']['pct']:.1f}%".replace(".", ",") if x.get("perf") else ""
+        pontos.append({"id": x["usina_id"], "n": x["usina"], "uf": c[2], "x": px, "y": py, "tom": st["tom"],
+                       "st": st["rotulo"], "perf": perf})
+    if not pontos:
+        return None
+    legenda = [(t, " ou ".join(dict.fromkeys(rotulos[t]))) for t in _TONS_DO_MAPA if t in rotulos]
+    return {"pontos": pontos, "legenda": legenda, "fora": sorted(fora)}
+
+
 @bp.route("/cliente")
 def cliente():
     """A Visão do cliente: a escolha do cliente e, com um escolhido, os 5 números e a tabela das usinas dele."""
@@ -122,6 +171,7 @@ def cliente():
                            erro_visao=erro_visao, lido_tr=ts, fontes_nome=FONTES_NOME, sel=sel,
                            modo_cliente=modo_cliente, saudacao=_saudacao(), mes_outro=mes_outro,
                            cheq=(fontes.get("chamados_eq") if cid else None),
+                           mapa=_mapa(sintese["linhas"] + sintese["normais"]) if sintese else None,
                            mes_nome=setor_telas.nome_do_mes(mes) if mes else "")
 
 
@@ -157,6 +207,102 @@ def _saudacao() -> str:
     """Bom dia, boa tarde ou boa noite, pela hora de Brasília (o cabeçalho do próprio cliente, 08/11/2026)."""
     h = visao._agora().hour
     return "Bom dia" if 5 <= h < 12 else "Boa tarde" if 12 <= h < 18 else "Boa noite"
+
+
+def _ronda_do_cliente(usina_id: int, chave: str) -> tuple[dict, dict]:
+    """(a ronda do livro, a linha da usina na versão do cliente), ou 404. Só no Modo cliente ou na conta do cliente, só de
+    usina dele, e só a ronda que é daquela usina."""
+    from flask import abort
+    from ...auth import setor_telas
+    from ...campo import ronda_checklist
+    from ...campo import versao_cliente as VCL
+    from . import luvas_por_ronda
+    usinas = setor_telas.usinas_do_cliente()
+    if not usinas or usina_id not in usinas:
+        abort(404)
+    d = visao.rondas().dados or {}
+    crua = next((r for r in d.get("todas") or [] if r.get("usina_id") == usina_id
+                 and VCL.chave_da_ronda(r) == chave), None)
+    if crua is None:
+        abort(404)
+    linhas = VCL.rondas(d, {usina_id}, setor_telas.mes_do_cliente(), respostas=ronda_checklist.respostas(),
+                        hoje=visao._agora().date(), luvas=luvas_por_ronda())["linhas"]
+    return crua, linhas[0]
+
+
+def _fotos_da_ronda(crua: dict):
+    """O que o `ronda_fotos` lê: o número da OS, a `RondaApp` da ronda sem OS, ou None (sem fotos ao alcance). A mesma
+    escolha da barra lateral da Grid (`_ronda_detalhe.html`)."""
+    from ...campo import ronda_fotos
+    if crua.get("os") and not crua.get("sem_os"):
+        return crua["os"]
+    if crua.get("fotos_ref"):
+        ronda_fotos.configurar_app(current_app.config)
+        if ronda_fotos.app_ligado():
+            return ronda_fotos.RondaApp(crua["fotos_ref"], crua["fotos_data"], tuple(crua["fotos_rotulos"]))
+    return None
+
+
+def _grupos_do_cliente(alvo) -> list[dict]:
+    """As fotos sem a capa da ronda: a descrição dela traz a nota de qualidade, que avalia o técnico."""
+    from ...campo import ronda_fotos
+    gs = ronda_fotos.grupos(alvo)
+    for g in gs:
+        g["fotos"] = [f for f in g["fotos"] if f["tipo"] != "capa"]
+    gs[2]["tipos"] = [tp for tp in gs[2]["tipos"] if tp["chave"] != "capa"]
+    return gs
+
+
+@bp.route("/cliente/ronda/<int:usina_id>/<chave>")
+def cliente_ronda(usina_id, chave):
+    """A ronda na barra lateral do cliente (22/12/2026, Levi: "seria melhor aparecer a mesma barra lateral das rondas
+    tradicionais do nexus com informações e fotos direto!"): o checklist, as luvas e as fotos, e as outras rondas da usina
+    a um clique. Sem técnico, qualidade, veredito, duração nem as pendências internas."""
+    crua, linha = _ronda_do_cliente(usina_id, chave)
+    i = next(n for n, h in enumerate(linha["hist"]) if h["chave"] == chave)
+    return render_template("campo/_ronda_detalhe_cliente.html", x=linha, r=linha["hist"][i], i=i, usina_id=usina_id,
+                           com_fotos=_fotos_da_ronda(crua) is not None)
+
+
+@bp.route("/cliente/ronda/<int:usina_id>/<chave>/fotos")
+def cliente_ronda_fotos(usina_id, chave):
+    from ...campo import ronda_checklist, ronda_fotos
+    crua, _linha = _ronda_do_cliente(usina_id, chave)
+    alvo, gs, erro = _fotos_da_ronda(crua), [], ""
+    if alvo is not None:
+        try:
+            gs = _grupos_do_cliente(alvo)
+            ronda_fotos.preparar(alvo, ronda_checklist.em_segundo_plano)      # nos testes, na hora
+        except Exception as e:      # noqa: BLE001 — a fonte das fotos fora: o pedaço diz, a barra tenta de novo
+            _log.warning("fotos da ronda do cliente: %s", type(e).__name__)
+            gs, erro = [], "As fotos não carregaram agora."
+    return render_template("campo/_ronda_fotos.html", os_=None, app=None, grupos=gs, erro=erro,
+                           total=sum(len(g["fotos"]) for g in gs),
+                           base=url_for("torre_campo.cliente_ronda", usina_id=usina_id, chave=chave))
+
+
+@bp.route("/cliente/ronda/<int:usina_id>/<chave>/foto/<int:i>")
+def cliente_ronda_foto(usina_id, chave, i):
+    """Uma foto da ronda (a miniatura com ?mini=1, senão a de tela), baixada pelo Nexus. A capa não sai nem pelo número."""
+    from flask import Response, abort
+    from ...campo import ronda_fotos
+    crua, _linha = _ronda_do_cliente(usina_id, chave)
+    alvo = _fotos_da_ronda(crua)
+    if alvo is None:
+        abort(404)
+    try:
+        if i not in {f["i"] for g in _grupos_do_cliente(alvo) for f in g["fotos"]}:
+            abort(404)
+        corpo, mime = (ronda_fotos.miniatura if request.args.get("mini") else ronda_fotos.tela)(alvo, i)
+    except ronda_fotos.SemFoto:
+        abort(404)
+    except Exception as e:      # noqa: BLE001
+        if getattr(e, "code", None) == 404:
+            raise
+        _log.warning("foto da ronda do cliente: %s", type(e).__name__)
+        abort(502)
+    guarda = "private, max-age=604800, immutable" if request.args.get("v") else "private, max-age=3600"
+    return Response(corpo, mimetype=mime, headers={"Cache-Control": guarda, "X-Content-Type-Options": "nosniff"})
 
 
 @bp.route("/cliente/os/<int:numero>")

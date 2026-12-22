@@ -173,7 +173,8 @@ def ler(base: str, sessao, forcar: bool = False) -> dict:
 # a tela do cliente que nasce aberta junto de outra (16/12/2026, Levi, no Modo cliente sem a aba nova: "Também não incluiu
 # a parte de chamados. Tem que incluir"): os Chamados do cliente abrem com o Comando dele enquanto ninguém decidir a tela
 # deles em Base › Acessos; desmarcar lá grava a decisão, e ela vale
-JUNTO_DE_NO_CLIENTE = {"campo/chamados": "campo/cliente"}
+# (e as Ocorrências, 22/12/2026, o "Pode seguir com as ocorrências" dele, pela mesma regra)
+JUNTO_DE_NO_CLIENTE = {"campo/chamados": "campo/cliente", "cos/normalizacoes": "campo/cliente"}
 
 
 def vigentes(decisoes: list[dict]) -> dict[int, set[str]]:
@@ -671,6 +672,11 @@ def portao_cliente():
     exato = request.path.rstrip("/") == f"/t/{tela}" or (tela == "campo/cliente"
                                                           and request.path.startswith("/t/campo/cliente/os/"))
     if tela and exato and tela in a["telas"] and request.method in ("GET", "HEAD"):
+        return None
+    # a barra lateral da ronda e as fotos dela (22/12/2026) moram debaixo da Visão do cliente e valem com as Rondas; a rota
+    # confere a usina (cliente_tela._ronda_do_cliente)
+    if (request.path.startswith("/t/campo/cliente/ronda/") and "campo/rondas" in a["telas"]
+            and request.method in ("GET", "HEAD")):
         return None
     if not _quer_pagina():
         return jsonify(ok=False, erro="Fora do seu acesso."), 403

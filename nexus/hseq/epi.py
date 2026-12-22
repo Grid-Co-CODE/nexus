@@ -61,17 +61,6 @@ def _situacao(verifs, hoje) -> dict:
             "desde": None}
 
 
-def por_mes(verifs) -> dict:
-    """{"AAAA-MM": {"n": verificações, "nao": com Não}} de TODAS as respostas da janela do livro: a versão do cliente
-    (10/11/2026) conta as do mês do topo, e o histórico da linha só leva as 8 últimas."""
-    out: dict[str, dict] = {}
-    for v in verifs:
-        m = out.setdefault(f"{v['dia'].year}-{v['dia'].month:02d}", {"n": 0, "nao": 0})
-        m["n"] += 1
-        m["nao"] += v["luvas"] is False
-    return out
-
-
 def luvas() -> leitura.Leitura:
     """Uma linha por usina mobilizada (e por usina com resposta, mesmo fora dela), com a situação das luvas, a última
     verificação e o histórico das últimas respostas. Cópia de 5 min, renovada em segundo plano (`visao._ler`)."""
@@ -80,7 +69,7 @@ def luvas() -> leitura.Leitura:
         hoje = visao._agora().date()
         cru = {D._txt(r.get("Início")): r for r in visao._livro(*C.ORIGEM_RONDAS)}
         com_checklist = sum(1 for r in cru.values() if D._txt(r.get("Checklist da ronda")))
-        por_usina = {}
+        por_usina, por_ronda = {}, {}
         for r in visao._rondas_ligadas(b):
             if r.get("avulsa") or not r.get("data"):
                 continue
@@ -88,6 +77,8 @@ def luvas() -> leitura.Leitura:
             luv = resposta(raw.get("Checklist da ronda"))
             if luv is None:
                 continue
+            # a resposta de cada ronda, para as Rondas na versão do cliente (22/12/2026): o histórico só leva as 8 últimas
+            por_ronda[(r.get("usina_id"), r.get("inicio") or "")] = luv
             chave = r.get("usina_id") or ("nome", r.get("usina"))
             por_usina.setdefault(chave, {"onde": r, "verifs": []})["verifs"].append({
                 "dia": date.fromisoformat(r["data"]), "inicio": r.get("inicio") or "", "luvas": luv,
@@ -104,11 +95,11 @@ def luvas() -> leitura.Leitura:
                            **{k: o.get(k, "") for k in visao._PAPEIS},
                            "mobilizada": o.get("usina_id") in b.mobilizadas, **_situacao(verifs, hoje),
                            "historico": verifs[:HISTORICO], "verificacoes": len(verifs),
-                           "nao": sum(1 for v in verifs if v["luvas"] is False), "por_mes": por_mes(verifs)})
+                           "nao": sum(1 for v in verifs if v["luvas"] is False)})
         rank = {s: i for i, s in enumerate(SITUACOES)}
         linhas.sort(key=lambda x: (rank[x["situacao"]], x["desde"] or hoje, -(x["dias"] if x["dias"] is not None
                                                                                else 10 ** 6), x["usina"]))
-        return {"usinas": linhas, "hoje": hoje, "rondas_com_checklist": com_checklist,
+        return {"usinas": linhas, "por_ronda": por_ronda, "hoje": hoje, "rondas_com_checklist": com_checklist,
                 "respostas": sum(x["verificacoes"] for x in linhas), "times": b.times(), **visao._estrutura(b),
                 "fatos": visao._avisos("ronda")}
     return visao._ler(("hseq_epi_luvas",), calcular)

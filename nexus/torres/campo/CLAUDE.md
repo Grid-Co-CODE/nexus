@@ -2561,13 +2561,13 @@ todas**; as telas sensíveis (Mapa de equipe, FMEA, Incidentes) ganham **versão
   todas as rondas [...] Não precisa ter essa obrigatoriedade por OS, se foi concluída, se não foi. Mostra sempre a
   última concluída [...] E aí as notas, sujidade, vegetação, se teve alguma observação"): uma linha por usina com a
   última ronda feita, há quantos dias, a sujidade e a vegetação (1 a 5), as observações (vala e sensores sujos) e a OS;
-  o clique na usina abre na própria tabela as rondas dos 90 dias do livro. O checklist é o da OS no Fracttal
+  o clique na usina abre a barra lateral da ronda (22/12/2026, ver "Os nove pedidos"). O checklist é o da OS no Fracttal
   (`visao.resposta_da_ronda` + `ronda_checklist.respostas()`, os mesmos do histórico da usina da Grid); sem ele a
   célula diz "checklist não lido", nunca um nível inventado. A situação da OS (pendente ou não) saiu. Números: rondas
   no mês do topo (e quantas usinas visitadas), sem ronda há 7 dias ou mais (só as de ronda cobrada) e sujidade ou
   vegetação acima de 3 na última ronda, com o nome das usinas na nota. Sem técnico, nota de qualidade, duração,
-  filtros nem Excel. As sub-rotas das Rondas (`/t/campo/rondas/usina/...`) são da Grid: o portão do cliente abre só o
-  endereço exato da tela, e por isso o histórico vem junto, no HTML.
+  filtros nem Excel. As sub-rotas das Rondas (`/t/campo/rondas/usina/...`) são da Grid; as do cliente são
+  `/t/campo/cliente/ronda/...`, que o portão só abre com a tela Rondas marcada para ele.
 
 Prova: `tests/test_clientes_acesso.py` (o cartão da OS 901 abre e o da 902, de outro cliente, dá 404; o mês escolhido
 no topo; as Rondas só das usinas dele e a sub-rota 403) e a prévia local na porta 5215.
@@ -2594,9 +2594,9 @@ exato da tela (as sub-rotas que o JS das telas da Grid busca dão 403).
   cada usina (local, classe, peso, validades, última conferência, a situação e o status da TST de agora). O mês conta as
   conferências feitas nele e as validades que vencem nele (o livro guarda só a última conferência de cada extintor).
   Fora: quem conferiu, técnicos, responsável, a informação do técnico, fotos, relatórios, não reconhecidos e botões.
-- **EPI e EPC** (`/t/hseq/epi`, `hseq/epi_cliente.html`, `versao_cliente.epi`): as luvas isolantes de cada usina (a
-  situação e a última resposta de agora, com a OS da ronda) e as verificações do mês, pelo `por_mes` que o
-  `hseq.epi.luvas` passou a dar (todas as respostas da janela do livro; o histórico da linha só leva 8).
+- **EPI e EPC**: deixou de ser tela do cliente em 22/12/2026 (Levi: "EPI e EPC pode entrar na parte de rondas com o sim
+  ou não direto!"). As luvas isolantes são uma coluna das Rondas e um dado da barra lateral de cada ronda, pelo
+  `por_ronda` de `hseq.epi.luvas`. O endereço antigo dá 403 ao cliente.
 - **Almoxarifado** (`/t/pcm/pecas`, `pcm/almoxarifado_cliente.html`, `versao_cliente.almoxarifado`): o saldo de agora
   das peças no almoxarifado de cada usina (1 almoxarifado = 1 usina no Fracttal) e as saídas lançadas nas OS no mês.
   Fora: custo, valor, criticidade, curva, avariadas, recusas e o inventário.
@@ -2605,6 +2605,33 @@ exato da tela (as sub-rotas que o JS das telas da Grid busca dão 403).
 
 Prova: `tests/test_clientes_versoes_entrega2.py` (a conta de cada uma, a tela logado como cliente sem os campos da Grid
 e as sub-rotas 403) e a prévia local na porta 5216.
+
+### Os nove pedidos do Modo cliente (22/12/2026)
+
+Levi, com a foto do menu da Apolo. O esboço aprovado é local (`docs/mockups/modo-cliente-22-12/` do Projeto API PV).
+
+- **Ocorrências** (`/t/cos/normalizacoes`, `cos/ocorrencias_cliente.html`, `versao_cliente.ocorrencias`): o formato da tela
+  do COS, com as em andamento no alto. Abre junto com o Comando (`setor_telas.JUNTO_DE_NO_CLIENTE`) até alguém decidir em
+  Base > Acessos. Sem operador, técnico, texto do turno, conferência nem CSV; o aviso de fonte fora não diz qual cliente.
+  - **A ligação** é `versao_cliente.usina_do_cos`: o código do cadastro e, sem ele, o item-raiz da usina no catálogo do
+    Fracttal. **O caso que criou a regra:** as 4 usinas da Apolo não têm código no cadastro (21 das mobilizadas não têm), e a
+    tela dizia "nenhuma ocorrência" com 41 no banco. Usa a DESCRIÇÃO do item-raiz: a `usina` dele sai do fim do código, que
+    dois clientes repetem (`E1EN-PCN100` e `THPN-PCN100`).
+  - A usina que não liga por nenhum dos dois sai pelo nome em "Sem leitura das ocorrências", nunca como sem ocorrência.
+- **Comando:** todas as usinas numa tabela só, quem precisa de atenção primeiro; e o **mapa** (`static/cliente-mapa.js`,
+  `cliente_tela._mapa`), com a posição já no plano do desenho, nunca a latitude e a longitude. A usina sem coordenada, ou com
+  a de outro estado (a Goytacazes 1, do RJ, tem no cadastro uma do Ceará: 1 de 175), fica fora do desenho e é dita embaixo.
+  A leitura que falhou não diz mais "não há usina ligada ao seu acesso".
+- **Chamados:** o clique na linha abre os comentários, do mais antigo ao mais novo; o número da OS abre o card.
+- **Rondas:** o clique na usina abre a barra lateral das Rondas da Grid (`_ronda_gaveta.html` com `do_cliente`), com o
+  checklist, as luvas, as fotos e as outras rondas da usina. Rotas `/cliente/ronda/<usina>/<chave>` (e `/fotos`,
+  `/foto/<i>`): a usina é conferida contra a sessão, a chave é opaca, e a capa da ronda não vai, porque a descrição dela
+  traz a nota de qualidade, que avalia o técnico.
+- **Almoxarifado e Extintores:** Excel e PDF de cada usina (`campo/cliente_relatorio.py`, `?formato=xlsx|pdf` na própria
+  tela, que é o endereço que o portão abre). A letra do PDF só tem o cp1252: o "CO₂" da classe vai como "CO2".
+- **Menu lateral:** fundo discreto no item aberto (o Levi recusou o desenho de placa solar e escolheu este).
+
+Prova: `tests/test_clientes_nove_pedidos_22_12.py`.
 
 ## Mapa de equipe (08/11/2026)
 

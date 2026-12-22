@@ -59,7 +59,8 @@
   {% endif %}
 
   {% if not cid and modo_cliente %}
-  <p class="mudo vc-vazio">Ainda não há usina ligada ao seu acesso. Fale com a Grid Co.</p>
+  {# a leitura que falhou não é "sem usina": o aviso de cima já diz (22/12/2026) #}
+  {% if not erro_visao %}<p class="mudo vc-vazio">Ainda não há usina ligada ao seu acesso. Fale com a Grid Co.</p>{% endif %}
   {% elif not cid %}
   <p class="mudo vc-vazio">Escolha um cliente para ver a síntese das usinas dele: o status agora, a performance do mês, os
     chamados de equipamento, as OS em aberto e a próxima visita.</p>
@@ -115,26 +116,33 @@
       </tr>
   {% endmacro %}
   <div class="vc-corpo">
+  <div class="cli-col">
+  {# o mapa (22/12/2026, Levi: "o mapa refaça e me mostre um esboço"; "Gostei do estilo dos mapas"): cada usina é um módulo
+     na cor do status, no desenho do Brasil do COS. Só a posição no desenho vem à página, nunca a coordenada #}
+  {% if mapa %}
+  <section class="vc-q cli-mapa-q" aria-labelledby="cli-mapa-t">
+    <header class="vc-q-cab"><h2 id="cli-mapa-t">Onde estão as usinas</h2>
+      <p class="cli-mapa-leg">{% for tom, rot in mapa.legenda %}<span><i class="cli-mod cli-mod--{{ tom }}" aria-hidden="true"></i>{{ rot }}</span>{% endfor %}</p></header>
+    <div class="cli-mapa" id="cli-mapa" data-geo="{{ url_for('static', filename='cos/mapa-brasil.json') }}"></div>
+    {% if mapa.fora %}<p class="mudo cli-mapa-fora">{% if mapa.fora|length <= 8 %}Ainda sem posição no mapa: {{ mapa.fora|join(', ') }}.{% else %}{{ mapa.fora|length }} usinas ainda sem posição no mapa.{% endif %}</p>{% endif %}
+    <script type="application/json" id="cli-mapa-dados">{{ mapa.pontos|tojson }}</script>
+    <script src="{{ url_for('static', filename='cliente-mapa.js') }}" defer></script>
+  </section>
+  {% endif %}
   <section class="vc-q" aria-labelledby="vc-usinas">
     <header class="vc-q-cab"><h2 id="vc-usinas">Usinas</h2><p class="mudo">quem precisa de atenção vem primeiro · clique para o detalhe</p></header>
     {% if s.linhas or s.normais %}
     <div class="cn-tab vc-tab"><table>
       <thead><tr><th class="vc-esq">Usina</th><th>Status</th><th>Performance do mês</th><th>Chamados</th><th>OS em aberto</th><th>Próxima visita</th></tr></thead>
       <tbody>
-        {% for x in s.linhas %}{{ linha(x) }}{% endfor %}
+        {# todas de uma vez (22/12/2026, Levi: "Em comando quero que apareça todas as usinas de uma vez"): as sem
+           pendência ficavam num recolhido no fim #}
+        {% for x in s.linhas + s.normais %}{{ linha(x) }}{% endfor %}
       </tbody>
     </table></div>
-    {% if s.normais %}
-    <details class="vc-normais"{% if not s.linhas %} open{% endif %}>
-      <summary>+ {{ s.normais|length }} usina{{ 's' if s.normais|length != 1 }} sem pendência</summary>
-      <div class="cn-tab vc-tab"><table>
-        <thead><tr><th class="vc-esq">Usina</th><th>Status</th><th>Performance do mês</th><th>Chamados</th><th>OS em aberto</th><th>Próxima visita</th></tr></thead>
-        <tbody>{% for x in s.normais %}{{ linha(x) }}{% endfor %}</tbody>
-      </table></div>
-    </details>
-    {% endif %}
     {% else %}<p class="mudo vc-vazio">Nenhuma usina em operação deste cliente no cadastro.</p>{% endif %}
   </section>
+  </div>
   {% if s.linhas or s.normais %}
   <aside class="vc-det" aria-label="Detalhe da usina">
     {% for x in s.linhas + s.normais %}
@@ -185,6 +193,7 @@
     document.querySelectorAll('.vc-linha').forEach(function (tr) {
       tr.classList.toggle('vc-sel', tr.getAttribute('data-vc') === String(id));
     });
+    document.dispatchEvent(new CustomEvent('cliente:usina', {detail: String(id)}));      // o mapa acende a mesma
     var u = new URL(location.href);
     u.searchParams.set('usina', id);
     history.replaceState(null, '', u);

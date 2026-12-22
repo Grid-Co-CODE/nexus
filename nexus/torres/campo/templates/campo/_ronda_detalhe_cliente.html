@@ -1,0 +1,33 @@
+{# A ronda na barra lateral do CLIENTE (22/12/2026, Levi: "seria melhor aparecer a mesma barra lateral das rondas
+   tradicionais do nexus com informações e fotos direto!"): o desenho do `_ronda_detalhe.html`, sem o que é da Grid (quem
+   fez, a qualidade, o veredito, a duração, a equipe e as pendências) e com as outras rondas da usina num clique. A barra é
+   a mesma (`_ronda_gaveta.html`); as fotos vêm depois, do `data-fotos-url`. #}
+{% macro nivel(n) %}{% if n is none %}<span class="mudo">—</span>{% else %}<b class="cn-nivel-txt cn-nivel-txt--{{ n }}">{{ n }}</b>{% endif %}{% endmacro %}
+{% macro dia(d) %}{{ d[8:10] }}/{{ d[5:7] }}/{{ d[:4] }}{% endmacro %}
+{% macro ronda(h) %}{{ url_for('torre_campo.cliente_ronda', usina_id=usina_id, chave=h.chave) }}{% endmacro %}
+<header class="rg-cab">
+  <p class="gc-eyebrow">Ronda{% if r.tipo and r.tipo != 'Ronda' %} {{ r.tipo }}{% endif %} · {{ dia(r.data) }}{% if r.ini_hm %} às {{ r.ini_hm }}{% endif %}</p>
+  <h2 id="rg-titulo">{{ x.usina }}</h2>
+</header>
+{% if x.hist|length > 1 %}
+<div class="rg-outras">
+  <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno"{% if i + 1 < x.hist|length %} data-rg-ir="{{ ronda(x.hist[i + 1]) }}"{% else %} disabled{% endif %} aria-label="Ronda anterior" title="Ronda anterior"><i class="ph ph-caret-left" aria-hidden="true"></i></button>
+  <select class="gc-campo" data-rg-ir aria-label="Rondas desta usina">{% for h in x.hist %}<option value="{{ ronda(h) }}"{% if h.chave == r.chave %} selected{% endif %}>{{ dia(h.data) }}{% if h.ini_hm %} às {{ h.ini_hm }}{% endif %}</option>{% endfor %}</select>
+  <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno"{% if i > 0 %} data-rg-ir="{{ ronda(x.hist[i - 1]) }}"{% else %} disabled{% endif %} aria-label="Ronda seguinte" title="Ronda seguinte"><i class="ph ph-caret-right" aria-hidden="true"></i></button>
+  <span class="mudo">{{ x.hist|length }} rondas em 90 dias</span>
+</div>
+{% endif %}
+<dl class="rg-grade">
+  <div><dt>Luvas isolantes</dt><dd>{% if r.luvas is none %}<span class="mudo">sem resposta</span>{% else %}<span class="cn-pill cn-{{ 'ok' if r.luvas else 'critico' }}">{{ 'Sim' if r.luvas else 'Não' }}</span>{% endif %}</dd></div>
+  <div><dt>OS</dt><dd>{% if r.os %}<a class="vc-os" href="{{ raiz }}/t/campo/cliente/os/{{ r.os }}?volta=/t/campo/rondas">OS {{ r.os }}</a>{% else %}<span class="mudo">—</span>{% endif %}</dd></div>
+</dl>
+{% if r.lida %}
+<dl class="rg-check" aria-label="Checklist">
+  <div><dt>Sujidade</dt><dd>{{ nivel(r.sujidade) }}</dd></div>
+  <div><dt>Vegetação</dt><dd>{{ nivel(r.vegetacao) }}</dd></div>
+  <div><dt>Vala de drenagem</dt><dd>{{ r.vala or '—' }}</dd></div>
+  <div><dt>Sensores</dt><dd>{% if r.sensores_sujos %}<span class="cn-t-alerta">{{ r.sensores_sujos|join(', ') }} sujo{{ 's' if r.sensores_sujos|length != 1 }}</span>{% else %}limpos{% endif %}</dd></div>
+</dl>
+{% else %}<p class="rg-nota mudo">O checklist desta ronda ainda não foi lido.</p>{% endif %}
+{% if com_fotos %}<div class="rg-fotos" data-fotos-url="{{ ronda(r) }}/fotos"><p class="mudo">Buscando as fotos da ronda…</p></div>
+{% else %}<p class="rg-nota mudo">Esta ronda não tem fotos.</p>{% endif %}

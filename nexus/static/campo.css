@@ -1908,15 +1908,14 @@ tr.rd-linha--ativa td{background:var(--verde-suave)}
 .vc-uf{margin-left:6px;font:500 11.5px var(--font-sans);color:var(--fraco)}
 /* as Rondas do cliente por usina (16/12/2026): a linha da usina abre o histórico dela logo abaixo */
 .cli-ronda-tb td .det{display:block;margin-top:2px;font-size:12px;color:var(--mudo)}
-.cli-ronda-tb th:first-child,.cli-ronda-tb td:first-child,.cli-ronda-tb th:nth-child(5),.cli-ronda-tb td:nth-child(5){text-align:left}
-.cli-ronda-hist>td{text-align:left}
+.cli-ronda-tb th:first-child,.cli-ronda-tb td:first-child,.cli-ronda-tb .cli-esq{text-align:left}
 .cli-ronda-abre{display:inline-flex;align-items:center;gap:8px;padding:0;border:0;background:none;color:var(--tinta);font:inherit;cursor:pointer;text-align:left}
 .cli-ronda-abre:disabled{cursor:default}
 .cli-ronda-abre .ph{font-size:13px;color:var(--mudo);transition:transform .15s}
 .cli-ronda-abre:disabled .ph{visibility:hidden}
 .cli-ronda-abre[aria-expanded="true"] .ph{transform:rotate(90deg)}
 .cli-ronda-abre:focus-visible{outline:2px solid var(--verde-texto);outline-offset:3px;border-radius:4px}
-.cli-ronda-hist>td{padding:4px 14px 14px 34px;background:var(--superficie-2)}
+.cli-ronda-hist>td{text-align:left;padding:4px 14px 14px 34px;background:var(--superficie-2)}
 .cli-ronda-hist table{width:100%;font-size:12.5px}
 .cli-ronda-hist th{font-size:10.5px}
 @media (prefers-reduced-motion:reduce){.cli-ronda-abre .ph{transition:none}}
@@ -1942,6 +1941,11 @@ a.cli-kb-c[hidden]{display:none}
 .cli-ch-abas ~ .cli-kb-filtro{min-width:280px}
 .cli-ch-tb th,.cli-ch-tb td{text-align:left}
 .cli-ch-ult{max-width:340px}
+.cli-ch-l{cursor:pointer}
+.cli-ch-l:hover>td{background:var(--superficie-2)}
+.cli-ch-os{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.cli-ch-os .cli-ronda-abre{padding:4px;margin:-4px}
+.cli-ch-os .vc-os{font-weight:600}
 .cli-ch-cadeia{display:flex;flex-wrap:wrap;gap:6px 22px;margin:8px 0 10px;font-size:12.5px;color:var(--mudo)}
 .cli-ch-cadeia b{color:var(--tinta);font-weight:600}
 .cli-ch-hist{margin:0;padding:0;list-style:none;border-left:2px solid var(--linha)}
@@ -1964,9 +1968,6 @@ a.cli-kb-c[hidden]{display:none}
 .vc-barra i.vc-barra--ok{background:var(--ok)}
 .vc-barra i.vc-barra--alerta{background:var(--alerta)}
 .vc-barra i.vc-barra--critico{background:var(--critico)}
-.vc-normais{margin-top:6px}
-.vc-normais summary{cursor:pointer;padding:10px 0;text-align:center;font:600 13px var(--font-sans);color:var(--tinta-2)}
-.vc-normais summary:hover{color:var(--verde-texto)}
 /* o detalhe da usina (entrega 2): ao lado da tabela na tela larga, como no mockup; abaixo dela na estreita. Um nível
    de superfície só: o painel é um quadro como o da tabela, e por dentro só linhas e pílulas */
 .vc-corpo{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
@@ -3232,3 +3233,57 @@ button.vg-al[aria-expanded="true"] .ph{transform:rotate(180deg)}
 .eqtv--seis .eqtv-bar-grade{grid-template-columns:repeat(auto-fill,minmax(9.2em,1fr));gap:.5vh .4vw}
 .eqtv--seis .eqtv-barras{height:2.1em}
 .eqtv-mon-continua{margin:0 0 -.4vh;color:var(--tinta-2);font:700 .85em/1.2 var(--font-display)}
+
+/* ===== o mapa das usinas do cliente (22/12/2026, static/cliente-mapa.js), em cima da tabela do Comando ===== */
+.cli-mapa{position:relative;height:clamp(320px,46vh,440px);border-radius:0 0 var(--raio-md) var(--raio-md);overflow:hidden;cursor:grab;
+  touch-action:none;user-select:none}
+.cli-mapa.cli-mapa--arrasta{cursor:grabbing}
+.cli-mapa svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cli-mapa .viz{fill:var(--cli-mapa-terra);opacity:.38}
+.cli-mapa .uf{fill:var(--cli-mapa-terra);stroke:var(--cli-mapa-divisa);stroke-width:1;vector-effect:non-scaling-stroke}
+.cli-mapa .uf-c{fill:var(--cli-mapa-area);stroke:var(--cli-mapa-contorno);stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.cli-mapa .cel{fill:url(#cli-celulas);pointer-events:none}
+.cli-mapa-uf{position:absolute;transform:translate(-50%,-50%);font:600 12px/1 var(--font-sans);color:var(--mudo);opacity:.75;pointer-events:none;white-space:nowrap}
+.cli-mapa-uf--c{color:var(--tinta-2);opacity:.95;font-size:13px}
+/* cada usina é um módulo; as do mesmo lugar ficam lado a lado, como uma mesa de módulos: nenhuma some num número */
+.cli-mesa{position:absolute;display:grid;gap:2px;transform:translate(-50%,-50%)}
+.cli-mod{width:19px;height:13px;padding:0;border:1.5px solid var(--cli-modulo-borda);border-radius:2px;cursor:pointer;background:
+  linear-gradient(90deg,transparent 0 4.4px,var(--cli-modulo-celula) 4.4px 5.4px,transparent 5.4px) 0 0/5.4px 100%,
+  linear-gradient(transparent 0 4.5px,var(--cli-modulo-celula) 4.5px 5.5px,transparent 5.5px),var(--cor);box-shadow:0 1px 5px var(--sombra)}
+.cli-mod--ok{--cor:var(--ok)}.cli-mod--alerta{--cor:var(--alerta)}.cli-mod--critico{--cor:var(--critico)}.cli-mod--neutro{--cor:var(--mudo)}
+.cli-mod:hover,.cli-mod.aceso{outline:2px solid var(--tinta);outline-offset:2px;z-index:2}
+.cli-mod.sel{outline:2px solid var(--verde);outline-offset:2px;box-shadow:0 0 16px var(--verde-a60);z-index:3}
+.cli-mod:focus-visible{outline:2px solid var(--verde);outline-offset:3px}
+.cli-rot{position:absolute;pointer-events:none;white-space:nowrap;font:600 12.5px/16px var(--font-sans);color:var(--tinta);
+  text-shadow:0 0 3px var(--cli-mapa-halo),0 0 3px var(--cli-mapa-halo),0 0 6px var(--cli-mapa-halo),0 0 8px var(--cli-mapa-halo)}
+.cli-rot span{font-weight:500;color:var(--tinta-2)}
+.cli-rot-b{pointer-events:auto;padding:0;border:0;background:none;color:inherit;font:inherit;text-shadow:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:var(--verde);text-underline-offset:3px}
+.cli-mapa-dica{position:absolute;z-index:6;pointer-events:none;padding:7px 11px;border-radius:var(--raio-controle);background:var(--superficie);
+  border:1px solid var(--linha-forte);font:500 12.5px/17px var(--font-sans);color:var(--tinta-2);white-space:nowrap;box-shadow:0 6px 18px var(--sombra)}
+.cli-mapa-dica b{display:block;color:var(--tinta);font-size:13px}
+.cli-mapa-dica[hidden]{display:none}
+.cli-mapa-zoom{position:absolute;right:12px;top:12px;z-index:5;display:grid;gap:5px}
+.cli-mapa-zoom button{width:32px;height:32px;border-radius:var(--raio-controle);border:1px solid var(--linha-forte);background:var(--superficie);
+  color:var(--tinta);cursor:pointer;display:grid;place-items:center;font-size:15px}
+.cli-mapa-zoom button:hover{border-color:var(--verde)}
+.cli-mapa-leg{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:0;font-size:12.5px;color:var(--mudo)}
+.cli-mapa-leg span{display:inline-flex;align-items:center;gap:7px}
+.cli-mapa-leg .cli-mod{width:15px;height:10px;cursor:default;box-shadow:none;border-width:1px}
+.vc-corpo .cli-mapa-q{padding:0;overflow:hidden}
+.cli-mapa-q .vc-q-cab{padding:14px 18px 12px;margin:0}
+.cli-col{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}.cli-col>.vc-q{margin-top:0}
+.cli-mapa-fora{margin:0;padding:10px 18px;font-size:12.5px}
+/* as outras rondas da usina, na barra lateral do cliente (22/12/2026) */
+.rg-outras{display:flex;align-items:center;gap:6px;margin:12px 0 0}
+.rg-outras .gc-campo{min-width:0;flex:0 1 190px}
+.rg-outras .mudo{margin-left:6px;font-size:12px}
+/* o Excel e o PDF de cada almoxarifado e de cada usina dos extintores (22/12/2026) */
+.cli-baixar{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:2px 4px 10px}
+/* as Ocorrências do cliente (22/12/2026): a linha com OS abre o card */
+.cli-oc-tb td{vertical-align:top}
+.cli-oc-tb th,.cli-oc-tb td{text-align:left}
+.cli-oc-l{cursor:pointer}
+.cli-oc-l:hover>td{background:var(--superficie-2)}
+.cli-oc-u{font-weight:600}
+.cli-oc-tb .det{display:block;margin-top:2px;font-size:12px;color:var(--mudo)}
+.cli-oc-tb .cli-oc-onde{min-width:210px;white-space:normal}

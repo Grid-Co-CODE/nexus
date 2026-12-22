@@ -677,8 +677,15 @@ def registrar(bp) -> None:
             from ..campo import versao_cliente as VCL
             mes = ST.mes_do_cliente()
             ok = d.get("estado") == "ok"
-            return render_template("pcm/almoxarifado_cliente.html",
-                                   r=VCL.almoxarifado(d if ok else {}, ST.usinas_do_cliente() or set(), mes),
+            r = VCL.almoxarifado(d if ok else {}, ST.usinas_do_cliente() or set(), mes)
+            if request.args.get("formato"):
+                # o Excel e o PDF de um almoxarifado (22/12/2026, Levi), no mesmo endereço da tela: o portão do cliente só
+                # abre o exato
+                from ..campo import cliente_relatorio as CR
+                a = next((x for x in r["almoxarifados"] if str(x["id"]) == request.args.get("almox")), None)
+                return CR.resposta("almoxarifado", a, request.args["formato"], mes_nome=ST.nome_do_mes(mes),
+                                   saldo_de=r["saldo_de"])
+            return render_template("pcm/almoxarifado_cliente.html", r=r,
                                    mes_nome=ST.nome_do_mes(mes), erro=bool(g.erro) or not ok)
         # quantas contagens do inventário esperam o PCM (o número da aba Inventário) e a última contagem gravada de cada
         # almoxarifado; fora da conta guardada de 5 min, porque o estado vem dos eventos e muda a cada revisão. UMA chamada ao
