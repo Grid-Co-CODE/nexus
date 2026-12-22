@@ -858,11 +858,10 @@ class _Trabalho:
             self.c["regua"] = {"estado": "gravando", "a_mandar": r["a_mandar"], "feitas": r["feitas"]}
             self._salvar_sem_parar()
         try:
-            # `automatica` (21/12/2026): a peça sem acordado e sem régua no Fracttal ganha a régua de 14/10 pelo saldo;
-            # até a prova no Fracttal de verdade, só no almoxarifado de teste (`regua.automatica_vale`)
+            # `automatica` (21/12/2026): a peça sem acordado e sem régua no Fracttal ganha a régua de 14/10 pelo saldo
             r = regua.gravar_acordados(self.cfg, self.almox, self.e, quem_, contagem_id=self.c["contagem_id"],
                                        dormir=self._dormir, agora=self._agora, ao_andar=andou,
-                                       automatica=regua.automatica_vale(self.cfg, self.almox))
+                                       automatica=True)
             self.c["regua"] = {"estado": "feita", "fim": _iso(self._agora()),
                                **{k: r[k] for k in ("total", "gravadas", "iguais", "falhas", "nao_enviadas")},
                                "texto": regua._texto_do_lote(r, "Régua acordada")}

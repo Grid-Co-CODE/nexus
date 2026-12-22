@@ -1514,14 +1514,14 @@ acabou de dizer: mínimo 20% (para cima), máximo 2x; a avariada, mínimo 0 e m�
   evento `regua_gravada` dela leva o motivo `AUTOMATICA` (a Auditoria diz que foi a régua, e não uma pessoa). O livro que
   recusa o registro não manda nada (a próxima contagem tenta de novo).
 - **Custo:** uma leitura do almoxarifado a mais no fim de toda gravação (antes, só quando havia acordado registrado).
-- **Só no almoxarifado de teste até a prova** (`regua.AUTOMATICA_SO_NO_TESTE`, `automatica_vale`): o que grava no Fracttal
-  só vale depois da prova no Fracttal de verdade (a regra da OS pai, 04/11). Nos almoxarifados das usinas o fim da gravação
-  segue como era, só com os acordados. Provada (uma contagem gravada no almoxarifado de teste, lendo o mínimo e o máximo de
-  volta), a constante vira False.
+- **A thread da gravação leva o contexto do Nexus** (`gravacao._no_contexto`, 22/12/2026): a automática lê o catálogo do App
+  para saber da avariada, e ele precisa do `current_app`. Sem o contexto ela nunca ia, e só o log dizia. O catálogo que falha
+  adia a automática para a próxima contagem; o acordado que uma pessoa registrou vai do mesmo jeito.
+- **Provada no Fracttal de verdade em 22/12/2026** (o almoxarifado de teste, o login do Levi, lendo de volta): contado 5 com 1
+  e 4 postos à mão, fica 1 e 4; contado 7 sem régua, ganha 2 e 14; contado 3 depois disso, fica 2 e 14. Tudo desfeito.
 - A tela `/t/pcm/pecas/inventario/regua` e os botões dela seguem no endereço, sem link na navegação; o que se descreve abaixo
   vale para quem a abrir pelo endereço e para o acordado registrado antes de 21/12.
-- Provar: `tests/test_pcm_inventario_gravacao.py::test_sem_acordado_a_regua_automatica_preenche_o_que_esta_vazio`. **Falta a
-  prova no Fracttal de verdade** (o almoxarifado de teste, lendo de volta), que pede o login do Fracttal.
+- Provar: `tests/test_pcm_inventario_gravacao.py`, os testes com `regua_automatica`, `contexto_do_nexus` e `catalogo`.
 
 Levi, 26/10/2026: a régua é "sugestão ajustável": o Nexus propõe pela régua de 14/10 e o PCM muda peça a peça. Tela
 `/t/pcm/pecas/inventario/regua?almox=<id>` (a tela dona é o `pecas`, do setor PCM; quem a vê por outro setor só lê). Por peça de
