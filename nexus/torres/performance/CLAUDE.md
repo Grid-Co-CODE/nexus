@@ -13,13 +13,18 @@
 
 | Coletas (aba da Validação de dados desde 09/12/2026) | desde 11/11/2026: o Conversor Grid Co. do backoffice (o .exe) dentro do Nexus: Arquivos, Resultado e Furos de coleta. O BD vem do banco com o mapa de fórmulas que a coleta sobe (livro `bd_formulas`); sem ele, o BD em Excel solto junto. A saída é a planilha para colar, nada vai ao BD. Desde 16/11/2026 tem a sub-aba **Furos de coleta** (`/coletas/furos-de-coleta`): o relatório R01 da analista calculado pelo Nexus (banco + COS), com a validação de todos no servidor | `coletas_tela.py` e `furos_tela.py` (rotas), `performance/coletas_furos.html` com `static/coletas-furos.js` (a aba dos furos), `performance/coletas.html` (a casca com o "!") e `performance/coletas_app.html` (GERADO da tela do .exe por `ferramentas/portar_tela_conversor.py`), `nexus/static/coletas/furos.js` (gerado): leia `nexus/performance/coletas/CLAUDE.md` |
 
+**A ordem do menu** (22/12/2026, a lista do dono: "Refaz a ordem no nexus"): Sala de controle, Análise das usinas, Análise
+de inversores, Visão gerencial, Validação de dados, Limitações de potência, Rondas de Trackers, Comentários e Quadro da
+equipe. Mora na `_ORDEM_DO_MENU` de `__init__.py` (o mesmo jeito da torre COS), separada do mapa da porta única, cuja ordem
+entra na assinatura e não se mexe. Tela nova sem lugar na lista cai no fim. Prova: `tests/test_performance_ordem_do_menu_22_12.py`.
+
 A regra mora em `nexus/performance/`; aqui ficam as rotas e os templates. As molduras seguem o padrão do OS Creator (`.conteudo--moldura`), com as classes `.porta-*` no `nexus.css` (as `.ponte-*` saíram com a reserva do Tempo real em 03/12/2026). Os ids das telas que já existiam não mudaram (viraram endereço e favorito); Acompanhamento COS (torre COS) e Chaves das fontes (torre Base, só admin) usam a mesma moldura. A moldura em si (o passe, o iframe e o `porta.js`) fica em `_porta.html` desde 14/10/2026, porque também entra na coluna da direita da Central de emissão (`relatorios/moldura.html`); e `registrar_molduras(..., abas=...)` põe abas acima dela, a da plataforma e páginas do Nexus ao lado (Chaves das fontes → Fontes da Performance | Nexus).
 
 O Vincular OS (20/10/2026, nasceu em Strings e trackers, que foi para a Sala de controle em 03/12/2026) grava no banco do Nexus: a OS ligada a cada falha de string ou tracker vai ao livro `nexus_falhas · fato_decisao_vinculo_os`, gravado e lido pela própria plataforma. O Nexus só o cataloga: grão, colunas e regras em `nexus/dados/CLAUDE.md` ("Vínculo de OS às falhas").
 
 **Análise das usinas** (25/11/2026; o dono: "aquela nova visão que vai substituir painel NOC, histórico de PR,
 disponibilidade, vai trazer os expurgos" e "a gente vai chamar de análise das usinas"): tela da Plataforma de Performance
-na moldura (`/painel/analise-das-usinas`), a PRIMEIRA do menu da Performance. O mapa da porta única ganhou a linha nos dois
+na moldura (`/painel/analise-das-usinas`), a segunda do menu da Performance, depois da Sala de controle (a ordem de 22/12/2026, acima). O mapa da porta única ganhou a linha nos dois
 lados no mesmo trabalho (`nexus/performance/porta.py` e `plataforma/porta_nexus.py`). O desenho, as regras e as entregas
 estão no repositório da plataforma, em `docs/analise-das-usinas.md`. Com o OK dele (03/12/2026), o Painel NOC, o
 Diagnóstico e a Disponibilidade saíram e levam a ela; o mapa ficou com 12 telas (assinatura `a367b456b4b85a40`).
@@ -38,8 +43,8 @@ Performance (quem é do setor vê sem marcar). O mapa foi para 13 telas (assinat
 regras e as fontes estão na plataforma, em `docs/analise-de-inversores.md`.
 
 **Sala de controle** (16/11/2026; o dono: "uma visão parecida com essa para performance", a partir do Control room de um
-portal de fora): mais uma tela da Plataforma de Performance na moldura (`/painel/sala-de-controle`), logo depois da Análise
-das usinas no menu; desde 03/12/2026 o Tempo real, Strings e trackers e o Gêmeo digital levam a ela. A fonte do tempo real na lateral, o que falta acompanhar na frente, e a usina com as strings, os trackers e a
+portal de fora): mais uma tela da Plataforma de Performance na moldura (`/painel/sala-de-controle`), a PRIMEIRA
+do menu desde 22/12/2026; desde 03/12/2026 o Tempo real, Strings e trackers e o Gêmeo digital levam a ela. A fonte do tempo real na lateral, o que falta acompanhar na frente, e a usina com as strings, os trackers e a
 estação. Nesta 1ª entrega ela só lê. A tela, as regras do dono e as próximas entregas estão na plataforma:
 `docs/sala-de-controle.md` e `plataforma/CLAUDE.md` (seção "Sala de controle da Performance"). Quem a vê: marcar em
 Base → Acessos, como as outras (quem tinha o Tempo real, Strings e trackers ou o Gêmeo marcado ganhou a Sala).
