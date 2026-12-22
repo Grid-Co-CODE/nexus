@@ -9,6 +9,7 @@ from datetime import timedelta
 
 from flask import current_app, redirect, render_template, request, session, url_for  # noqa: F401  (session: o modo do cliente)
 
+from ...campo import disponibilidade_cliente as DC
 from ...campo import responsaveis as campo_resp
 from ...campo import visao
 from ...campo import visao_cliente as VC
@@ -19,8 +20,9 @@ from . import TORRE, bp
 _log = logging.getLogger("nexus.campo")
 
 
-def _fontes(b, uids: set, hoje) -> tuple[dict, dict]:
-    """As quatro fontes da síntese, cada uma por conta própria: {nome: dado por usina, ou None} e {nome: o erro}."""
+def _fontes(b, uids: set, hoje, mes=None, cliente="") -> tuple[dict, dict]:
+    """As fontes da síntese, cada uma por conta própria: {nome: dado por usina, ou None} e {nome: o erro}. `mes` = o do topo
+    (o 1º dia; sem ele, o corrente), que só a disponibilidade usa: o resto é de agora."""
     cfg = current_app.config
     fontes, erros = {}, {}
     # o tempo real (a ponte só de leitura)
@@ -67,6 +69,14 @@ def _fontes(b, uids: set, hoje) -> tuple[dict, dict]:
                             if uid in uids}
     except Exception as e:      # noqa: BLE001
         fontes["visitas"], fontes["agenda"], erros["visitas"] = None, None, str(e)[:160]
+    # a disponibilidade do mês, das ocorrências do COS (22/12/2026, Levi: "Uma coluna de disponibilidade")
+    try:
+        fontes["disp"], erro = DC.para_o_comando(cfg, b, uids, mes or hoje.replace(day=1), visao._agora(), cliente)
+        if erro:
+            erros["disp"] = erro
+    except Exception as e:      # noqa: BLE001
+        _log.warning("disponibilidade do cliente: não consegui montar (%s: %s)", type(e).__name__, str(e)[:160])
+        fontes["disp"], erros["disp"] = None, type(e).__name__
     return fontes, erros
 
 
@@ -157,10 +167,10 @@ def cliente():
         if mes_outro:
             met, _info = campo_resp.metas(campo_resp.Nomes(b), mes.year * 100 + mes.month)
             usinas = [dict(u, meta=met.get(u["usina_id"]) or {}) for u in usinas]
-        fontes, erros = _fontes(b, {u["usina_id"] for u in usinas}, hoje)
+        fontes, erros = _fontes(b, {u["usina_id"] for u in usinas}, hoje, mes, b.nome_cliente.get(cid) or "")
         ts = fontes.get("tempo_real_ts") or ""
         sintese = VC.montar(usinas, fontes["tempo_real"], fontes["chamados"], fontes["os"], fontes["visitas"], hoje,
-                            agenda=fontes.get("agenda"))
+                            agenda=fontes.get("agenda"), disp=fontes.get("disp"))
         # o detalhe aberto: a usina do endereço, se for DESTE cliente; senão a primeira que pede atenção
         ids = [x["usina_id"] for x in sintese["linhas"] + sintese["normais"]]
         sel = D._id(request.args.get("usina"))
@@ -384,4 +394,4 @@ def cliente_os_anexo(numero, i):
 
 
 FONTES_NOME = {"tempo_real": "o status do tempo real", "chamados_eq": "os chamados de equipamento",
-               "os": "as OS do Fracttal", "visitas": "a programação do PCM"}
+               "os": "as OS do Fracttal", "visitas": "a programação do PCM", "disp": "a disponibilidade"}

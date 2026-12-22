@@ -109,6 +109,9 @@
         <td><span class="cn-pill cn-{{ x.status.tom }}">{{ x.status.rotulo }}</span>{% if x.status.lido and x.status.chave not in ('gerando', 'sem_sol') %}<span class="det">última leitura {{ x.status.lido }}</span>{% endif %}</td>
         <td class="vc-perf">{% if x.perf %}<span class="cn-t-{{ x.perf.tom }}">{{ ('%.1f'|format(x.perf.pct))|replace('.', ',') }}%</span>
           <span class="vc-barra" aria-hidden="true"><i class="vc-barra--{{ x.perf.tom }}" style="width: {{ [x.perf.pct, 100]|min|round|int }}%"></i></span>{% else %}<span class="mudo">sem meta</span>{% endif %}</td>
+        {# das ocorrências do COS (22/12/2026, Levi: "Uma coluna de disponibilidade"); campo/disponibilidade_cliente.py #}
+        <td class="vc-disp">{% if x.disp %}<span class="cn-t-{{ x.disp.tom }}">{{ ('%.1f'|format(x.disp.pct))|replace('.', ',') }}%</span>
+          <span class="vc-barra" aria-hidden="true"><i class="vc-barra--{{ x.disp.tom }}" style="width: {{ x.disp.pct|round|int }}%"></i></span>{% else %}<span class="mudo">sem leitura</span>{% endif %}</td>
         {% set ch = cheq.por_usina.get(x.usina_id, []) if cheq else none %}
         <td>{% if ch is none %}<span class="mudo">sem leitura</span>{% elif ch %}{% set fab = ch|selectattr('com', 'equalto', 'Fabricante')|list|length %}{{ ch|length }} em andamento{% if fab %}<span class="det">{{ fab }} com o fabricante</span>{% endif %}{% else %}<span class="mudo">—</span>{% endif %}</td>
         <td>{% if x.os is none %}<span class="mudo">sem leitura</span>{% else %}{{ x.os_abertas }}{% endif %}</td>
@@ -133,7 +136,7 @@
     <header class="vc-q-cab"><h2 id="vc-usinas">Usinas</h2><p class="mudo">quem precisa de atenção vem primeiro · clique para o detalhe</p></header>
     {% if s.linhas or s.normais %}
     <div class="cn-tab vc-tab"><table>
-      <thead><tr><th class="vc-esq">Usina</th><th>Status</th><th>Performance do mês</th><th>Chamados</th><th>OS em aberto</th><th>Próxima visita</th></tr></thead>
+      <thead><tr><th>Usina</th><th>Status</th><th>Performance do mês</th><th title="Horas de sol em que a usina esteve pronta para gerar, pelas ocorrências do COS, até ontem. Falha da distribuidora não conta.">Disponibilidade</th><th>Chamados</th><th>OS em aberto</th><th>Próxima visita</th></tr></thead>
       <tbody>
         {# todas de uma vez (22/12/2026, Levi: "Em comando quero que apareça todas as usinas de uma vez"): as sem
            pendência ficavam num recolhido no fim #}

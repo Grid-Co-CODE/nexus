@@ -2633,6 +2633,38 @@ Levi, com a foto do menu da Apolo. O esboço aprovado é local (`docs/mockups/mo
 
 Prova: `tests/test_clientes_nove_pedidos_22_12.py`.
 
+### A disponibilidade e os filtros das Ocorrências do cliente (22/12/2026)
+
+Levi, no mesmo dia: "traz um gráfico de disponibilidade. Uma coluna de disponibilidade. Em ocorrências, aí traz o gráfico
+da disponibilidade, baseado nas ocorrências"; "quero mais filtros"; "que seja possível exportar para Excel".
+
+- **A conta** (`campo/disponibilidade_cliente.py`) é a do relatório de KPIs (`comando/relatorio_kpi`), só que com as
+  ocorrências abertas dentro: horas de sol (Thopen 7h30 às 17h30, os outros 6h às 18h) menos as paradas, pesadas pela
+  potência do que parou, sem a falha da distribuidora, até ontem. Medida em nov/2026: 118 de 134 usinas iguais ao livro dos
+  KPIs (0,1 ponto) e 114 de 134 a 1 ponto do Gerencial; onde difere do livro, bate com o Gerencial.
+- **O peso.** A usina que junta plantas da planilha (Ipixuna 1 e 2, Santarém 1 e 2) soma a potência de todas; com a 1ª só, o
+  inversor pesava o dobro (o relatório ainda tem isso). A cabine que a `Equipamentos` não traz é a soma dos inversores dela,
+  e o "Inversor 2" de quem não numera por cabine é o 1.2 do COS (Aparecida 3). A parada que continua sem potência fica fora
+  da conta, e quantas são só a Grid lê, no Modo cliente: quem completa o cadastro é ela.
+- **O Comando** mostra o número do relatório emitido, quando o mês tem um; sem ele, o das ocorrências (de outubro/2026 em
+  diante) e, antes, o livro dos KPIs. **O gráfico das Ocorrências é sempre calculado** e diz isso no mês emitido: em
+  out/2026, 65 de 131 usinas diferem mais de 1 ponto do emitido.
+- **A tela** (`static/cliente-ocorrencias.js`): os filtros são da página, e a regra é a mesma do servidor
+  (`versao_cliente.filtrar_ocorrencias`, que faz o Excel): mudou uma, muda a outra. O filtro da usina vale também para o
+  gráfico; os outros, só para a lista.
+- **O gráfico abre por usina**, da pior para a melhor, e o clique numa delas mostra os dias, com o valor em todos (Levi: "se
+  a pessoa clica na usina aí sim aparece por dia"). O clique É o filtro da usina: a lista, os números e o Excel vão junto, e
+  por isso o filtro tem também a usina sem ocorrência no mês. O clique num dia mostra as ocorrências abertas nele.
+- **A cor do gráfico** é um verde da marca escurecido (`--cli-disp-pronta`), que se separa do vermelho para quem tem
+  daltonismo. A régua do Gerencial (99% e 80%) pintava o mês inteiro de âmbar na média de 90 usinas.
+- **A usina em operação assistida** (todas as ocorrências com `fora_do_escopo_oem`) fica sem número, e a tela diz o nome
+  dela. O caso: a Nova Iguaçu saía com 100% num mês com 10 dias desligada. O relatório também não dá número a ela.
+- **A ocorrência do grupo Pharmas** (`THPN-PHS100`, que não é usina no cadastro) vale para as Pharmas 2, 3 e 4.
+- **Número da OS** (`.vc-os`) em verde Grid, sem sublinhado, em todas as telas do cliente; **tabelas centralizadas**, menos a
+  coluna Usina das Ocorrências.
+
+Prova: `tests/test_clientes_disponibilidade_22_12.py`.
+
 ## Mapa de equipe (08/11/2026)
 
 **O que é e quem pediu.** Ver onde está cada técnico que tem o Nexus Field e abrir a rota dele até uma usina. Pedido do

@@ -83,6 +83,7 @@
   --cli-mapa-terra:#1d2a47; --cli-mapa-area:#17315f; --cli-mapa-celula:rgba(170,195,240,.20);
   --cli-mapa-divisa:rgba(180,200,235,.26); --cli-mapa-contorno:rgba(196,231,85,.75); --cli-mapa-halo:#0d1527;
   --cli-modulo-borda:rgba(255,255,255,.92); --cli-modulo-celula:rgba(6,12,26,.55);
+  --cli-disp-pronta:#758a32;
   /* a chuva do radar (29/11/2026), igual nos dois temas: a escala do RainViewer, a cor que a camada do mapa pinta */
   --radar-1:#7fd3ff; --radar-2:#2a8cff; --radar-3:#1749d6; --radar-4:#ffd23f; --radar-5:#ff8a1f; --radar-6:#ff3b3b;
   --radar-7:#c2185b;
@@ -156,6 +157,7 @@ html[data-tema="claro"]{color-scheme:light}
   --cli-mapa-terra:#d6dde8; --cli-mapa-area:#a9c1e6; --cli-mapa-celula:rgba(255,255,255,.55);
   --cli-mapa-divisa:rgba(40,60,100,.25); --cli-mapa-contorno:#5f7f00; --cli-mapa-halo:#eef2f8;
   --cli-modulo-borda:rgba(255,255,255,.92); --cli-modulo-celula:rgba(6,12,26,.55);
+  --cli-disp-pronta:#6d8a18;
   /* a chuva do radar (29/11/2026), igual nos dois temas: a escala do RainViewer, a cor que a camada do mapa pinta */
   --radar-1:#7fd3ff; --radar-2:#2a8cff; --radar-3:#1749d6; --radar-4:#ffd23f; --radar-5:#ff8a1f; --radar-6:#ff3b3b;
   --radar-7:#c2185b;

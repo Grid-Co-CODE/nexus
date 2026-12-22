@@ -7,6 +7,7 @@ mockup da Visão do cliente tira dele: nome e telefone de técnico, supervisor, 
 a causa da falha antes da Engenharia. As funções são puras (recebem o dado já lido), para o teste provar o recorte.
 """
 import hashlib
+from collections import defaultdict
 from datetime import date, datetime, timedelta
 from statistics import median
 
@@ -398,8 +399,8 @@ def ocorrencias(itens: list[dict], usina_de, usinas: set[int], nomes: dict) -> d
     da OS no Fracttal e a conferência."""
     linhas = []
     for i in itens or []:
-        uid = usina_de(i.get("usina_codigo"))
-        if uid not in usinas:
+        delas = [u for u in _usinas_da_ocorrencia(i, usina_de) if u in usinas]
+        if not delas:
             continue
         aberta = i.get("situacao") == "andamento"
         if aberta:
@@ -407,15 +408,90 @@ def ocorrencias(itens: list[dict], usina_de, usinas: set[int], nomes: dict) -> d
         else:
             ger = {True: ("Sim", "critico"), False: ("Não", "ok")}.get(i.get("geracao_parou"))
         eq = i.get("equipamentos") or []
-        linhas.append({"usina": nomes.get(uid) or i.get("usina") or "", "os": i.get("os") or "", "andamento": aberta,
+        linhas.append({"usina": ", ".join(nomes.get(u) or i.get("usina") or "" for u in delas), "usinas": delas,
+                       "os": i.get("os") or "", "andamento": aberta,
                        "tempo": i.get("fora_txt") or "—", "hora_real": aberta or bool(i.get("hora_real")),
                        "inicio": i.get("inicio"), "volta": i.get("volta"),
                        "etapa": (i.get("etapa") or "") if aberta else "", "falha": i.get("falha") or "",
                        "equipamentos": ", ".join(eq[:2]) + (f" e mais {len(eq) - 2}" if len(eq) > 2 else ""),
-                       "protecoes": ", ".join(i.get("protecoes") or []), "geracao": ger, "fora": i.get("fora")})
+                       "equip_todos": ", ".join(eq), "protecoes": ", ".join(i.get("protecoes") or []),
+                       "lista_protecoes": list(i.get("protecoes") or []), "geracao": ger, "fora": i.get("fora")})
+    return resumo_das_ocorrencias(linhas)
+
+
+def resumo_das_ocorrencias(linhas: list[dict]) -> dict:
     fechadas = [x for x in linhas if not x["andamento"]]
     tempos = [x["fora"] for x in fechadas if x["hora_real"] and x["fora"] is not None]
     from ..cos.normalizacoes import duracao
     return {"linhas": linhas, "andamento": len(linhas) - len(fechadas), "normalizadas": len(fechadas),
             "mediana": duracao(median(tempos)) if tempos else "—",
-            "usinas": len({x["usina"] for x in linhas})}
+            "usinas": len({u for x in linhas for u in x["usinas"]})}
+
+
+def _usinas_da_ocorrencia(i: dict, usina_de) -> list:
+    """As usinas da ocorrência: a do código ou, no código que o COS usa para um grupo (`normalizacoes_banco.CONJUNTOS`, as
+    Pharmas), as do grupo, pela cabine quando ela veio. Medido em 22/12/2026: o código do grupo não é de nenhuma usina no
+    cadastro, e as ocorrências dele não apareciam para o cliente."""
+    from ..cos import normalizacoes_banco as NB
+    from ..dados import equipamento as EQ
+    cod = EQ.canon(i.get("usina_codigo"))
+    partes = NB.CONJUNTOS.get(cod)
+    if not partes:
+        return [usina_de(i.get("usina_codigo"))]
+    citadas = {NB._na_usina(cod, e, partes)[0] for e in i.get("equipamentos_codigos") or ()}
+    return [usina_de(partes[n]) for n in sorted(partes) if not citadas or None in citadas or n in citadas]
+
+
+# os filtros da tela (22/12/2026, Levi: "Eu quero mais filtros nas partes de ocorrências"): (o nome no endereço, o rótulo,
+# "sem filtro", se marca vários). A conta é a mesma no static/cliente-ocorrencias.js; aqui, para o Excel
+FILTROS_OCORRENCIAS = (("situacao", "Situação", "Todas", False), ("usina", "Usina", "Todas", True),
+                       ("falha", "Tipo de falha", "Todos", True), ("protecao", "Proteção", "Todas", True),
+                       ("geracao", "Geração parou", "Todas", False))
+_SITUACAO = {"andamento": "Em andamento", "normalizada": "Normalizada"}
+
+
+def chaves_da_ocorrencia(x: dict) -> dict:
+    """O que cada filtro olha na linha, em texto (a tela leva em `data-<filtro>`, separado por "|")."""
+    return {"situacao": ["andamento" if x["andamento"] else "normalizada"], "usina": [str(u) for u in x["usinas"]],
+            "falha": [x["falha"]] if x["falha"] else [], "protecao": x["lista_protecoes"],
+            "geracao": [x["geracao"][0]] if x["geracao"] else []}
+
+
+def opcoes_das_ocorrencias(linhas: list[dict], nomes: dict, usinas=()) -> dict:
+    """{filtro: [(valor, rótulo, quantas)]} com o que existe na lista, em ordem alfabética. `usinas`: as do gráfico, que
+    entram mesmo sem ocorrência, porque o clique nele é o filtro da usina."""
+    out = {}
+    for chave, *_ in FILTROS_OCORRENCIAS:
+        n = defaultdict(int)
+        for x in linhas:
+            for v in chaves_da_ocorrencia(x)[chave]:
+                n[v] += 1
+        if chave == "usina":
+            for u in usinas:
+                n[str(u)] += 0
+        rot = {"situacao": lambda v: _SITUACAO[v], "usina": lambda v: nomes.get(int(v)) or v}.get(chave, str)
+        out[chave] = sorted(((v, rot(v), q) for v, q in n.items()), key=lambda o: _norm(o[1]))
+    return out
+
+
+def _norm(s) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFKD", str(s or "")) if not unicodedata.combining(c)).lower().strip()
+
+
+def busca_da_ocorrencia(x: dict) -> str:
+    return _norm(" ".join([x["usina"], x["falha"], x["equip_todos"], x["protecoes"], x["os"]]))
+
+
+def filtrar_ocorrencias(linhas: list[dict], pedido: dict, dia: str = "", busca: str = "") -> list[dict]:
+    """As linhas que passam nos filtros `pedido` ({filtro: [valores]}, vazio = todos), no texto e no `dia` (AAAA-MM-DD: a
+    ocorrência que estava aberta em algum momento dele)."""
+    q, out = _norm(busca), []
+    for x in linhas:
+        tem = chaves_da_ocorrencia(x)
+        if any(v and not set(v) & set(tem[k]) for k, v in pedido.items()) or (q and q not in busca_da_ocorrencia(x)):
+            continue
+        if dia and not (x["inicio"] and f"{x['inicio']:%Y-%m-%d}" <= dia and (not x["volta"] or dia <= f"{x['volta']:%Y-%m-%d}")):
+            continue
+        out.append(x)
+    return out

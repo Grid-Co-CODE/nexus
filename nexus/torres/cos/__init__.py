@@ -556,15 +556,21 @@ def _andamento_cos(cfg, agora, leitura=None):
 
 def _ocorrencias_do_cliente():
     """As Ocorrências na versão do cliente (22/12/2026, Levi: "Pode seguir com as ocorrências"): as usinas dele, no mês do
-    topo, no mesmo formato de linha (`campo.versao_cliente.ocorrencias`). Nada do endereço vale aqui: nem os filtros, nem
-    o CSV, que leva os nomes. O aviso não diz qual fonte falhou, porque o texto dela traz o nome de outros clientes."""
+    topo, no mesmo formato de linha (`campo.versao_cliente.ocorrencias`), com o gráfico da disponibilidade que sai delas
+    (`campo.disponibilidade_cliente`). Do endereço só valem os filtros desta tela, sempre dentro das usinas dele, e o
+    `?formato=xlsx` com eles; o CSV da Grid, que leva os nomes, não. O aviso não diz qual fonte falhou, porque o texto dela
+    traz o nome de outros clientes."""
     from ...campo import chamados_do_cliente as CDC
+    from ...campo import cliente_relatorio as CR
+    from ...campo import disponibilidade_cliente as DC
     from ...campo import versao_cliente as VCL
     from ...campo import visao
     cfg, agora, mes = current_app.config, AND.agora(), ST.mes_do_cliente()
     fonte, chave = AND.fonte(cfg), f"{mes:%Y-%m}"
     antes = chave not in {m[0] for m in NO.meses(agora)}
     r, falta, carregando, sem_leitura, minhas = None, False, False, [], set()
+    disp, emitido, nomes = None, False, {}
+    cliente = str((session.get("modo_cliente") or session.get("usuario") or {}).get("nome") or "")
     if fonte.ligada and not antes:
         try:
             leitura = NO.ler(cfg, agora)
@@ -585,7 +591,30 @@ def _ocorrencias_do_cliente():
         except Exception as e:      # noqa: BLE001 — a tela abre com o aviso, como as outras do cliente
             _log.warning("Ocorrências do cliente: não consegui montar (%s)", type(e).__name__)
             r = None
+        if r:
+            try:
+                nome = b.nome_cliente.get(ST.cliente_da_sessao()) or cliente
+                disp = DC.das_ocorrencias(leitura.dados, b, usina_de, minhas, mes, agora.astimezone(AND._BRT), nome)
+                emitido = bool(DC.emitidas(cfg, minhas, mes))
+            except Exception as e:      # noqa: BLE001 — sem a conta, a lista continua
+                _log.warning("Disponibilidade das ocorrências: não consegui montar (%s)", type(e).__name__)
+    pedido = {k: request.args.getlist(k) for k, *_ in VCL.FILTROS_OCORRENCIAS}
+    dia, busca = str(request.args.get("dia") or "")[:10], str(request.args.get("q") or "")[:NO.BUSCA_MAX]
+    if request.args.get("formato") == "xlsx":
+        if not r:
+            abort(503)
+        alvo = {"cliente": cliente, "linhas": VCL.filtrar_ocorrencias(r["linhas"], pedido, dia, busca), "disp": disp,
+                "usinas": {int(u) for u in pedido["usina"] if u.isdigit()}, "nomes": nomes}
+        return CR.resposta("ocorrencias", alvo, "xlsx", mes_nome=ST.nome_do_mes(mes))
     return render_template("cos/ocorrencias_cliente.html", torre=TORRE, tela=TORRE.tela("normalizacoes"), r=r,
+                           filtros=VCL.FILTROS_OCORRENCIAS, pedido=pedido, dia=dia, busca=busca,
+                           opcoes=VCL.opcoes_das_ocorrencias(r["linhas"], nomes, disp["usinas"] if disp else ()) if r else {},
+                           chaves=VCL.chaves_da_ocorrencia, texto_da_busca=VCL.busca_da_ocorrencia,
+                           grafico=DC.para_o_grafico(disp, nomes, mes) if disp else None, emitido=emitido,
+                           disp_mes=DC.media(disp)[1] if disp else None,
+                           assistidas=sorted(nomes.get(u) or "" for u in disp["assistidas"]) if disp else [],
+                           janela=DC.janela_txt(disp["janela"]) if disp else "", 
+                           sem_peso=disp["sem_peso"] if disp and session.get("via") != "cliente" else 0,
                            antes=antes, falta=falta, carregando=carregando, sem_leitura=sem_leitura, n_usinas=len(minhas),
                            mes_nome=ST.nome_do_mes(mes), inicio=ST.nome_do_mes(datetime(*NO.PRIMEIRO_MES, 1)))
 

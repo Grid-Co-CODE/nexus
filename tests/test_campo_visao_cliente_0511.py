@@ -462,8 +462,8 @@ def test_o_painel_mostra_os_chamados_de_equipamento_da_usina(cliente_tela, modo_
     from nexus.torres.campo import cliente_tela as CT
     original = CT._fontes
 
-    def _com_chamados(b, uids, hoje):
-        f, e = original(b, uids, hoje)
+    def _com_chamados(b, uids, hoje, *a, **k):
+        f, e = original(b, uids, hoje, *a, **k)
         f["chamados_eq"] = {"por_usina": {1: [{"os": "7001", "ativo": "Inversor 3", "marca": "Fabricante X",
                                                "status": "Aguardando peça", "com": "Fabricante", "dias": 12}]},
                             "numeros": {"n": 1, "fabricante": 1, "concluidos": 2}}

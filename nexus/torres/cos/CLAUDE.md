@@ -399,7 +399,7 @@ PerformancePainel). Medido em 30/11: 5 das 79 abertas da Thopen (Aparecida 3 e G
 
 **A versão do cliente (22/12/2026).** O cliente (e o administrador no Modo cliente) abre o mesmo endereço na versão dele
 (`_ocorrencias_do_cliente`, `cos/ocorrencias_cliente.html`): as usinas dele no mês do topo, sem pessoas, texto do turno,
-conferência, filtros do endereço nem CSV. Mudou o item do `normalizacoes.painel`? `campo/versao_cliente.ocorrencias` muda
+conferência nem CSV, com a disponibilidade por dia, filtros próprios e Excel. Mudou o item do `normalizacoes.painel`? `campo/versao_cliente.ocorrencias` muda
 junto. A ligação da usina sem código no cadastro está em "Os nove pedidos" de `nexus/torres/campo/CLAUDE.md`.
 
 ## Mesa do operador e Desempenho da equipe: as mesas da R04 (05/11/2026)

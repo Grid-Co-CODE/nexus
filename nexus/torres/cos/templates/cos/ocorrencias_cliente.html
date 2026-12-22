@@ -4,7 +4,10 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
 {# As Ocorrências na versão do cliente (22/12/2026, Levi: "Pode seguir com as ocorrências"), no formato da tela do COS
    (cos/normalizacoes.html): as em andamento no alto e as normalizadas do mês do topo, e a linha abre o card da OS. Sem
-   operador, técnico, o texto do turno, o estado da OS no Fracttal nem a conferência (campo/versao_cliente.ocorrencias). #}
+   operador, técnico, o texto do turno, o estado da OS no Fracttal nem a conferência (campo/versao_cliente.ocorrencias).
+   No mesmo dia ("traz o gráfico da disponibilidade, baseado nas ocorrências", "mais filtros", "exportar para Excel"): o
+   gráfico de campo/disponibilidade_cliente.py, os filtros no padrão do Nexus e o Excel com o que está filtrado. #}
+{% macro pct(v) %}{{ ('%.1f'|format(v))|replace('.', ',') }}%{% endmacro %}
 <div class="campo-nativa">
   <div class="cn-cab"><div><p class="gc-eyebrow">Ocorrências · {{ mes_nome }}</p>
     <h1 class="cn-titulo">Ocorrências nas suas usinas</h1>
@@ -15,54 +18,61 @@
   {% else %}
   {% if falta %}<div class="cn-erro cn-aviso" role="status"><span>Parte das ocorrências em andamento não carregou agora. Tente de novo em instantes.</span></div>{% endif %}
   {% if carregando %}<div class="cn-erro cn-aviso" role="status"><span>O histórico ainda está carregando. Recarregue em instantes para ver tudo.</span></div>{% endif %}
+  {% if not grafico %}<div class="cn-erro cn-aviso" role="status"><span>A disponibilidade não carregou agora. Tente de novo em instantes.</span></div>{% endif %}
+  {% set com_grafico = grafico and grafico.usinas and grafico.dias %}
   <div class="vc-numeros">
-    <section class="vc-num"><p class="vc-num-t">Em andamento</p><p class="vc-num-v"><b>{{ r.andamento }}</b></p><p class="vc-num-d">abertas agora, de qualquer data</p></section>
-    <section class="vc-num"><p class="vc-num-t">Normalizadas em {{ mes_nome }}</p><p class="vc-num-v"><b>{{ r.normalizadas }}</b></p><p class="vc-num-d">a usina voltou</p></section>
-    <section class="vc-num"><p class="vc-num-t">Tempo indisponível</p><p class="vc-num-v"><b>{{ r.mediana }}</b></p><p class="vc-num-d">mediana, do início à volta</p></section>
+    {% if com_grafico %}<section class="vc-num"><p class="vc-num-t">Disponibilidade</p><p class="vc-num-v"><b data-cli-n="disp">{{ pct(disp_mes) }}</b></p><p class="vc-num-d">de {{ mes_nome }}{% if grafico.dias|length < grafico.n %}, até {{ grafico.dias[-1][8:10] }}/{{ grafico.dias[-1][5:7] }}{% endif %}</p></section>{% endif %}
+    <section class="vc-num"><p class="vc-num-t">Em andamento</p><p class="vc-num-v"><b data-cli-n="andamento">{{ r.andamento }}</b></p><p class="vc-num-d">abertas agora, de qualquer data</p></section>
+    <section class="vc-num"><p class="vc-num-t">Normalizadas em {{ mes_nome }}</p><p class="vc-num-v"><b data-cli-n="normalizadas">{{ r.normalizadas }}</b></p><p class="vc-num-d">a usina voltou</p></section>
+    <section class="vc-num"><p class="vc-num-t">Tempo indisponível</p><p class="vc-num-v"><b data-cli-n="mediana">{{ r.mediana }}</b></p><p class="vc-num-d">mediana, do início à volta</p></section>
   </div>
   {# a usina que o COS não liga é "sem leitura", nunca "sem ocorrência" (22/12/2026) #}
   {% if sem_leitura %}<p class="mudo vc-vazio">Sem leitura das ocorrências: {{ sem_leitura|join(', ') }}.</p>{% endif %}
   {% if r.linhas %}
-  <div class="cli-kb-barra">
-    <label class="cli-kb-filtro"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><input id="cli-oc-f" type="search" placeholder="Usina, equipamento ou OS" autocomplete="off" aria-label="Buscar nas ocorrências"></label>
-  </div>
+  {# o filtro é da página (static/cliente-ocorrencias.js): as linhas vêm todas, e o endereço acompanha o que foi escolhido #}
+  <form class="cn-filtros cli-oc-filtros" method="get" id="cli-oc-filtros" data-fo="local">
+    {% for chave, rotulo, todos, varios in filtros %}
+    <label class="cn-filtro-par"><span class="gc-rotulo">{{ rotulo }}</span>
+    <select class="gc-campo" name="{{ chave }}"{% if varios %} multiple data-todos="{{ todos }}"{% endif %}>
+      {% if not varios %}<option value="">{{ todos }}</option>{% endif %}{% for v, rot, n in opcoes[chave] %}<option value="{{ v }}"{% if v in pedido[chave] %} selected{% endif %}>{{ rot }} ({{ n }})</option>{% endfor %}
+    </select></label>
+    {% endfor %}
+    <input class="gc-campo" type="search" name="q" value="{{ busca }}" placeholder="Usina, equipamento, falha ou OS" autocomplete="off" aria-label="Buscar nas ocorrências">
+    <a class="gc-btn gc-btn--ui gc-btn--contorno cli-oc-xlsx" href="{{ raiz }}/t/cos/normalizacoes?formato=xlsx" data-cli-xlsx download><i class="ph ph-file-xls" aria-hidden="true"></i>Baixar Excel</a>
+  </form>
+  <script src="{{ url_for('static', filename='filtros-os.js') }}"></script>
+  {% endif %}
+  {% if com_grafico %}
+  <section class="vc-q cli-disp" aria-labelledby="cli-disp-t">
+    <div class="vc-q-cab"><h2 id="cli-disp-t">Disponibilidade por usina</h2>
+      <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno cli-disp-volta" data-cli-disp-volta hidden><i class="ph ph-arrow-left" aria-hidden="true"></i>Voltar às usinas</button>
+      <p class="cli-disp-leg"><span><i class="cli-disp--ok" aria-hidden="true"></i>pronta para gerar</span><span><i class="cli-disp--fora" aria-hidden="true"></i>parada</span></p></div>
+    <div class="cli-disp-g" id="cli-disp" role="group" aria-labelledby="cli-disp-t"></div>
+    <p class="mudo cli-disp-nota">Horas de sol, {{ janela }}, pesadas pela potência do que parou. Falha da distribuidora não conta.<span data-cli-nota="usina"> Clique numa usina para ver por dia.{% if assistidas %} Em operação assistida, sem número: {{ assistidas|join(', ') }}.{% endif %}{# só para a Grid, no Modo cliente: é ela quem completa o cadastro #}{% if sem_peso %} Só para a Grid: {{ sem_peso }} {{ 'parada ficou' if sem_peso == 1 else 'paradas ficaram' }} fora da conta, sem a potência do equipamento no cadastro.{% endif %}</span><span data-cli-nota="dia" hidden>{% if r.linhas %} Clique num dia para ver as ocorrências dele.{% endif %}</span>{% if emitido %} O número oficial de {{ mes_nome }} é o do relatório emitido, que está no Comando.{% endif %}</p>
+    <script type="application/json" id="cli-disp-dados">{{ grafico|tojson }}</script>
+  </section>
+  {% endif %}
+  {% if r.linhas %}
   <section class="vc-q cli-tab" aria-labelledby="cli-oc-t">
-    <div class="vc-q-cab"><h2 id="cli-oc-t">Ocorrências</h2><span class="mudo">as em andamento no alto</span></div>
-    <div class="cn-tab"><table class="cli-oc-tb">
-      <thead><tr><th>OS</th><th>Indisponível</th><th>Início</th><th>Normalização</th><th>Usina</th><th>Proteções</th><th>Geração parou</th></tr></thead>
-      <tbody>{% for x in r.linhas %}
-        <tr{% if x.os %} class="cli-oc-l"{% endif %} data-busca="{{ x.usina }} {{ x.falha }} {{ x.equipamentos }} {{ x.protecoes }} {{ x.os }}">
+    <div class="vc-q-cab"><h2 id="cli-oc-t">Ocorrências</h2><span class="mudo" data-cli-sem-dia>as em andamento no alto</span>
+      <span class="fo-chip" data-cli-dia hidden><i>Dia:</i><span class="fo-chip-v"></span><button type="button" class="fo-chip-x" aria-label="Ver todos os dias" title="Ver todos os dias">×</button></span></div>
+    <div class="cn-tab"><table class="cli-oc-tb" data-dia="{{ dia }}">
+      <thead><tr><th>OS</th><th>Indisponível</th><th>Início</th><th>Normalização</th><th class="cli-oc-onde">Usina</th><th>Proteções</th><th>Geração parou</th></tr></thead>
+      <tbody>{% for x in r.linhas %}{% set c = chaves(x) %}
+        <tr{% if x.os %} class="cli-oc-l"{% endif %} data-busca="{{ texto_da_busca(x) }}"{% for k, v in c.items() %} data-{{ k }}="{{ v|join('|') }}"{% endfor %} data-ini="{{ x.inicio.strftime('%Y-%m-%d') if x.inicio else '' }}" data-fim="{{ x.volta.strftime('%Y-%m-%d') if x.volta else '' }}"{% if not x.andamento and x.hora_real and x.fora is not none %} data-min="{{ x.fora }}"{% endif %}>
           <td>{% if x.os %}<a class="vc-os" href="{{ raiz }}/t/campo/cliente/os/{{ x.os }}?volta=/t/cos/normalizacoes">OS {{ x.os }}</a>{% else %}<span class="mudo">sem OS</span>{% endif %}</td>
           <td>{% if x.hora_real %}<b>{{ x.tempo }}</b>{% if x.andamento %}<span class="det">e contando</span>{% endif %}{% else %}<span class="cn-pill cn-neutro">sem hora real</span>{% endif %}</td>
-          <td>{{ x.inicio.strftime('%d/%m %H:%M') if x.inicio else '—' }}</td>
+          <td class="cli-oc-h">{{ x.inicio.strftime('%d/%m %H:%M') if x.inicio else '—' }}</td>
           <td>{% if x.andamento %}<span class="cn-pill cn-info">Em andamento</span>{% if x.etapa %}<span class="det">{{ x.etapa }}</span>{% endif %}{% else %}<b>{{ x.volta.strftime('%d/%m %H:%M') if x.volta else '—' }}</b>{% endif %}</td>
           <td class="cli-oc-onde"><span class="cli-oc-u">{{ x.usina }}</span><span class="det">{{ x.falha }}{% if x.equipamentos %} · {{ x.equipamentos }}{% endif %}</span></td>
           <td>{{ x.protecoes or '—' }}</td>
           <td>{% if x.geracao %}<span class="cn-pill cn-{{ x.geracao[1] }}">{{ x.geracao[0] }}</span>{% else %}<span class="mudo">—</span>{% endif %}</td>
         </tr>{% endfor %}</tbody>
     </table></div>
-    <p class="mudo vc-vazio" id="cli-oc-nada" hidden>Nenhuma ocorrência com essa busca.</p>
+    <p class="mudo vc-vazio" id="cli-oc-nada" hidden></p>
   </section>
-  <script>
-  (function () {
-    var f = document.getElementById('cli-oc-f'), nada = document.getElementById('cli-oc-nada');
-    var linhas = document.querySelectorAll('.cli-oc-tb tbody tr');
-    function norm(s) { return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
-    f.addEventListener('input', function () {
-      var q = norm(f.value).trim(), n = 0;
-      linhas.forEach(function (l) { var ve = !q || norm(l.dataset.busca).indexOf(q) >= 0; l.hidden = !ve; if (ve) n++; });
-      nada.hidden = n > 0;
-    });
-    // a linha inteira abre o card; o número continua sendo o link (static/cliente-os.js o abre na janela)
-    linhas.forEach(function (l) {
-      l.addEventListener('click', function (e) {
-        var a = l.querySelector('.vc-os');
-        if (a && !e.target.closest('a') && !String(window.getSelection())) a.click();
-      });
-    });
-  })();
-  </script>
   {% else %}<p class="mudo vc-vazio">Nenhuma ocorrência nas {{ 'outras' if sem_leitura else 'suas' }} usinas em {{ mes_nome }}.</p>{% endif %}
+  <script src="{{ url_for('static', filename='cliente-ocorrencias.js') }}"></script>
   {% endif %}
 </div>
 {% endblock %}

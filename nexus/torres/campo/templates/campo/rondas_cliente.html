@@ -26,7 +26,7 @@
     <div class="vc-q-cab"><h2 id="cli-rondas-t">Última ronda de cada usina</h2><span class="mudo">sujidade e vegetação de 1 a 5</span></div>
     {% if r.linhas %}
     <div class="cn-tab"><table class="cli-ronda-tb">
-      <thead><tr><th>Usina</th><th>Última ronda</th><th>Sujidade</th><th>Vegetação</th><th>Luvas isolantes</th><th class="cli-esq">Observações</th><th>OS</th></tr></thead>
+      <thead><tr><th>Usina</th><th>Última ronda</th><th>Sujidade</th><th>Vegetação</th><th>Luvas isolantes</th><th>Observações</th><th>OS</th></tr></thead>
       <tbody>
       {% for x in r.linhas %}{% set u = x.ultima %}
         <tr class="cli-ronda-l{% if u %} rd-linha{% endif %}"{% if u %} tabindex="0" title="Ver a ronda" data-detalhe="{{ url_for('torre_campo.cliente_ronda', usina_id=x.usina_id, chave=u.chave) }}"{% endif %}>
@@ -34,7 +34,7 @@
           <td>{% if u %}{{ dia(u.data) }}<span class="det{% if x.atrasada %} cn-t-alerta{% endif %}">{{ 'hoje' if x.dias == 0 else ('há ' ~ x.dias ~ (' dia' if x.dias == 1 else ' dias')) }}</span>{% else %}<span class="{{ 'cn-t-alerta' if x.atrasada else 'mudo' }}">nenhuma registrada</span>{% endif %}</td>
           <td>{{ nivel(u.sujidade if u else none) }}</td><td>{{ nivel(u.vegetacao if u else none) }}</td>
           <td>{% if x.luvas %}<span class="cn-pill cn-{{ 'ok' if x.luvas.luvas else 'critico' }}">{{ 'Sim' if x.luvas.luvas else 'Não' }}</span>{% if x.luvas.data != u.data %}<span class="det">em {{ dia(x.luvas.data) }}</span>{% endif %}{% else %}<span class="mudo">—</span>{% endif %}</td>
-          <td class="cli-esq">{% if u %}{{ achados(u) }}{% else %}<span class="mudo">—</span>{% endif %}</td>
+          <td>{% if u %}{{ achados(u) }}{% else %}<span class="mudo">—</span>{% endif %}</td>
           <td>{% if u %}{{ os_(u) }}{% else %}<span class="mudo">—</span>{% endif %}</td>
         </tr>
       {% endfor %}

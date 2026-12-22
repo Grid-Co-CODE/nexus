@@ -83,7 +83,7 @@
           <td class="gc-num">{{ pct(x.atingimento) }}</td>
           <td class="gc-num">{% if x.pr is none and x.pr_meta is none %}—{% else %}{{ pct(x.pr) }} / {{ pct(x.pr_meta) }}{% endif %}</td>
           <td class="gc-num">{% if x.os_abertas is none %}<span class="mudo">sem leitura</span>{% else %}{{ x.os_abertas }}{% if x.os_atrasadas %} <span class="cn-pill cn-alerta" title="OS com tarefa aberta e a data programada vencida há mais de 10 dias (a régua do PCM)">{{ x.os_atrasadas }} {{ 'atrasada' if x.os_atrasadas == 1 else 'atrasadas' }}</span>{% endif %}{% endif %}</td>
-          <td class="gc-num">{% if x.insights is none %}<span class="mudo">—</span>{% elif x.insights %}<a class="vc-os" href="{{ raiz }}/t/comando/insights">{{ x.insights }}</a>{% else %}0{% endif %}</td>
+          <td class="gc-num">{% if x.insights is none %}<span class="mudo">—</span>{% elif x.insights %}<a class="vc-link-n" href="{{ raiz }}/t/comando/insights">{{ x.insights }}</a>{% else %}0{% endif %}</td>
           <td class="cmu-centro"><div class="cmu-conf">{% for txt, tom in x.conformidade %}<span class="cn-pill cn-{{ tom }}">{{ txt }}</span>{% endfor %}{% if x.conformidade_ok %}<span class="cn-pill cn-ok">ok</span>{% elif x.conformidade_sem_fonte %}<span class="mudo">sem leitura</span>{% endif %}</div></td>
         </tr>
       {% endfor %}

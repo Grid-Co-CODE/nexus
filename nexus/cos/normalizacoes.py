@@ -317,6 +317,8 @@ def _item(n: dict, agora: datetime) -> dict:
         "usina": str(n.get("usina") or n.get("usina_codigo") or "").strip() or "(sem usina)",
         "usina_codigo": str(n.get("usina_codigo") or ""),
         "equipamentos": [str(e.get("nome") or e.get("codigo") or "") for e in equip],
+        # as tags (22/12/2026): a tela do cliente diz de qual usina do grupo é a cabine (`versao_cliente.ocorrencias`)
+        "equipamentos_codigos": [str(e["codigo"]) for e in equip if e.get("codigo")],
         "falha": str(n.get("tipo_falha_rotulo") or n.get("tipo_falha") or "").strip() or "—",
         "severidade": sev,
         "normalizada": n.get("normalizada") is not False,

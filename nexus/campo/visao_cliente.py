@@ -31,6 +31,7 @@ from collections import defaultdict
 from datetime import date, datetime, timezone
 
 from ..dados import fatos as D
+from . import disponibilidade_cliente as DC
 from . import manutencao as M
 
 # o status do tempo real para quem lê: (rótulo, tom, peso na ordem: menor = pede atenção antes)
@@ -326,10 +327,11 @@ def _quando(dia: date | None, hora: str, hoje: date) -> str:
 
 def montar(usinas: list[dict], tempo_real: dict[int, dict] | None, chamados: dict[int, list] | None,
            os_abertas: dict[int, list] | None, visitas: dict[int, dict] | None, hoje: date,
-           agenda: dict[int, list] | None = None) -> dict:
+           agenda: dict[int, list] | None = None, disp: dict[int, float] | None = None) -> dict:
     """A síntese de UM cliente. `usinas` = as linhas da Visão do responsável SÓ desse cliente (usina_id, usina, cidade,
     uf, meta, paradas_abertas); as fontes por usina_id, ou None quando a fonte não respondeu: aí o número fica "sem
-    leitura" (None), nunca 0. Cada linha leva o detalhe (as paradas abertas e a linha do dia, com a `agenda` de hoje).
+    leitura" (None), nunca 0. `disp` = a disponibilidade do mês pelas ocorrências do COS (22/12/2026,
+    `disponibilidade_cliente.para_o_comando`); a usina fora dela também é "sem leitura", nunca 100%. Cada linha leva o detalhe (as paradas abertas e a linha do dia, com a `agenda` de hoje).
     Devolve {kpis, linhas (quem pede atenção primeiro), normais (sem pendência), total}."""
     linhas = []
     for u in usinas:
@@ -345,6 +347,7 @@ def montar(usinas: list[dict], tempo_real: dict[int, dict] | None, chamados: dic
         onde = (f"{u['cidade']}/{u['uf']}" if u.get("uf") else u["cidade"]) if u.get("cidade") else ""
         linha = {"usina_id": uid, "usina": u.get("usina") or "", "onde": onde,
                  "status": st, "perf": None if pct is None else {"pct": pct, "tom": _tom_perf(pct)},
+                 "disp": None if (disp or {}).get(uid) is None else {"pct": disp[uid], "tom": DC.tom(disp[uid])},
                  "prod_kwh": m.get("prod_kwh"), "meta_kwh": m.get("meta_kwh"),
                  "chamados": ch, "chamados_grupos": chamados_agrupados(ch) if ch is not None else None,
                  "os": os_, "visita": vis, "visita_lida": visitas is not None,

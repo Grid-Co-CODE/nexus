@@ -1,5 +1,6 @@
 """O Excel e o PDF que o cliente baixa do Almoxarifado e dos Extintores (22/12/2026, Levi: "ao expandir a tabela quero a
-opção de baixar excel ou baixar PDF, quero ambos no estilo grid. Extintores também!").
+opção de baixar excel ou baixar PDF, quero ambos no estilo grid. Extintores também!") e, no mesmo dia, o Excel das
+Ocorrências, com os filtros da tela e a disponibilidade de cada usina por dia numa segunda aba.
 
 Um arquivo por almoxarifado (ou por usina, nos extintores), com o que a tela mostra naquela usina: o dado é o das funções
 de `versao_cliente`, já recortado, e aqui só se escreve. O que a tela não mostra ao cliente (custo, técnico, quem conferiu)
@@ -32,6 +33,10 @@ LOGO = Path(__file__).resolve().parents[1] / "static" / "grid-h-branco.png"
 LOGO_PROPORCAO = 1355 / 240
 NAVY, VERDE, FUNDO, LINHA, TINTA, MUDO = "090D18", "B5D334", "F3F5F8", "D8DCE4", "1B2230", "5B6475"
 TOM = {"critico": "C8102E", "alerta": "B26A00", "ok": "1F7A3F"}
+
+
+class Pct(float):
+    """Uma fração que o Excel mostra em %."""
 
 
 def _data(v):
@@ -86,6 +91,41 @@ def _extintores(u: dict, mes_nome: str) -> dict:
             "tabelas": [{"aba": "Extintores", "titulo": f"Extintores ({u['n']})", "colunas": colunas, "linhas": linhas}]}
 
 
+def _ocorrencias(o: dict, mes_nome: str) -> dict:
+    """As ocorrências que passaram nos filtros da tela e, quando a conta existe, a disponibilidade por dia das usinas do
+    filtro (`disponibilidade_cliente.do_mes`)."""
+    from . import disponibilidade_cliente as DC
+    from .versao_cliente import resumo_das_ocorrencias
+
+    def hora(x):
+        return x.replace(tzinfo=None, second=0, microsecond=0) if x else None
+    ls, d = o["linhas"], o["disp"]
+    n = resumo_das_ocorrencias(ls)
+    resumo = [_plural(_n(ls), "ocorrência", "ocorrências"), f"{n['andamento']} em andamento", f"{n['normalizadas']} normalizadas"]
+    tabelas = [{"aba": "Ocorrências", "titulo": f"Ocorrências ({_n(ls)})", "esquerda": ("Usina",),
+                "colunas": [("OS", 11, .08), ("Situação", 16, .1), ("Usina", 30, .16), ("Falha", 30, .14),
+                            ("Equipamentos", 36, .14), ("Início", 18, .09), ("Normalização", 18, .09),
+                            ("Indisponível (h)", 16, .07), ("Proteções", 20, .07), ("Geração parou", 15, .06)],
+                "linhas": [[x["os"] or None, "Em andamento" if x["andamento"] else "Normalizada", x["usina"], x["falha"],
+                            x["equip_todos"], hora(x["inicio"]), hora(x["volta"]),
+                            round(x["fora"] / 60, 2) if x["hora_real"] and x["fora"] is not None else None, x["protecoes"],
+                            x["geracao"] or None] for x in ls]}]
+    dela = {u: v for u, v in ((d or {}).get("usinas") or {}).items() if not o["usinas"] or u in o["usinas"]}
+    if dela and d["dias"]:
+        def celula(v):
+            return Pct(v / 100), DC.tom(v)
+        dias, mes = DC.media(d, set(dela))
+        linhas = [[o["nomes"].get(u) or "", celula(x["mes"]), *(celula(v) for v in x["dias"])]
+                  for u, x in sorted(dela.items(), key=lambda i: o["nomes"].get(i[0]) or "")]
+        if len(dela) > 1:
+            linhas.insert(0, ["Todas, pela potência", celula(mes), *(celula(v) for v in dias)])
+        tabelas.append({"aba": "Disponibilidade", "titulo": "Disponibilidade", "esquerda": ("Usina",), "linhas": linhas,
+                        "colunas": [("Usina", 30, .2), ("Mês", 10, .06), *((f"{x[8:10]}/{x[5:7]}", 9, .02) for x in d["dias"])]})
+        resumo.append(f"disponibilidade {mes:.1f}%".replace(".", ","))
+    return {"nome": "Ocorrências", "usina": mes_nome[:1].upper() + mes_nome[1:], "resumo": resumo, "de": "",
+            "tabelas": tabelas, "arquivo": o["cliente"]}
+
+
 def _sub(d: dict, cliente: str, gerado_em: str) -> str:
     return " · ".join(x for x in (cliente, d["de"], f"gerado em {gerado_em}") if x)
 
@@ -108,7 +148,7 @@ def _faixa_xl(ws, d: dict, sub: str, n_col: int) -> None:
     if LOGO.exists():
         im = ImagemXl(str(LOGO))
         im.height, im.width = 24, round(24 * LOGO_PROPORCAO)
-        ws.add_image(im, f"{get_column_letter(max(n_col - 1, 1))}2")
+        ws.add_image(im, f"{get_column_letter(min(max(n_col - 1, 1), 11))}2")       # a aba dos dias tem 33 colunas
 
 
 def _xlsx(d: dict, cliente: str, gerado_em: str) -> bytes:
@@ -120,6 +160,9 @@ def _xlsx(d: dict, cliente: str, gerado_em: str) -> bytes:
         ws.title = t["aba"]
         ws.sheet_view.showGridLines = False
         n_col = len(t["colunas"])
+        # a tabela que diz quais colunas ficam à esquerda tem todas as outras no centro (22/12/2026, Levi: "Todas as
+        # colunas centralizadas, exceto a coluna usinas das ocorrências")
+        lados = ["left" if c[0] in t["esquerda"] else "center" for c in t["colunas"]] if "esquerda" in t else None
         _faixa_xl(ws, d, _sub(d, cliente, gerado_em), n_col)
         ws.row_dimensions[4].height = 24
         c = ws.cell(4, 1, " · ".join(d["resumo"]))
@@ -128,7 +171,8 @@ def _xlsx(d: dict, cliente: str, gerado_em: str) -> bytes:
             c = ws.cell(5, col, rot)
             c.font, c.fill, c.border = (Font(name="Calibri", size=10, bold=True, color=MUDO), PatternFill("solid", fgColor=FUNDO),
                                         fina)
-            c.alignment = Alignment(vertical="center", wrap_text=True, indent=1)
+            c.alignment = (Alignment(vertical="center", wrap_text=True, horizontal=lados[col - 1], indent=lados[col - 1] == "left")
+                           if lados else Alignment(vertical="center", wrap_text=True, indent=1))
             ws.column_dimensions[get_column_letter(col)].width = larg
         ws.row_dimensions[5].height = 22
         for lin, valores in enumerate(t["linhas"], 6):
@@ -137,12 +181,15 @@ def _xlsx(d: dict, cliente: str, gerado_em: str) -> bytes:
                 c = ws.cell(lin, col, None if v == "" else _limpo(v))
                 if isinstance(v, str) and v:
                     c.data_type = "s"           # "=1+1" num nome digitado abriria como fórmula
+                elif isinstance(v, Pct):
+                    c.number_format = "0.0%"
                 elif isinstance(v, date):
-                    c.number_format = "DD/MM/YYYY"
+                    c.number_format = "DD/MM/YYYY HH:MM" if isinstance(v, datetime) else "DD/MM/YYYY"
                 c.font = Font(name="Calibri", size=11, bold=bool(tom), color=TOM.get(tom, TINTA))
                 c.border = fina
-                c.alignment = Alignment(vertical="center", wrap_text=isinstance(v, str), indent=1,
-                                        horizontal="left" if isinstance(v, (str, date)) else None)
+                lado = lados[col - 1] if lados else "left" if isinstance(v, (str, date)) else None
+                c.alignment = Alignment(vertical="center", wrap_text=isinstance(v, str), indent=0 if lado == "center" else 1,
+                                        horizontal=lado)
         ultima = 5 + len(t["linhas"])
         ws.freeze_panes = "A6"
         ws.auto_filter.ref = f"A5:{get_column_letter(n_col)}{max(ultima, 5)}"
@@ -219,11 +266,12 @@ def resposta(que: str, alvo: dict | None, formato: str, *, mes_nome: str, saldo_
     if not alvo or formato not in ("xlsx", "pdf"):
         abort(404)
     agora: datetime = visao._agora()
-    d = _almoxarifado(alvo, mes_nome, saldo_de) if que == "almoxarifado" else _extintores(alvo, mes_nome)
+    d = (_almoxarifado(alvo, mes_nome, saldo_de) if que == "almoxarifado" else _ocorrencias(alvo, mes_nome)
+         if que == "ocorrencias" else _extintores(alvo, mes_nome))
     # o nome do cliente: o do Modo cliente ou o da conta dele
     cliente = str((session.get("modo_cliente") or session.get("usuario") or {}).get("nome") or "")
     corpo = (_xlsx if formato == "xlsx" else _pdf)(d, cliente, agora.strftime("%d/%m/%Y %H:%M"))
-    nome = nome_do_arquivo(que, d["usina"], agora.date(), formato)
+    nome = nome_do_arquivo(que, d.get("arquivo") or d["usina"], agora.date(), formato)
     return Response(corpo, mimetype=MIME_XLSX if formato == "xlsx" else "application/pdf", headers={
         "Content-Disposition": f'attachment; filename="{nome}"', "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff"})
