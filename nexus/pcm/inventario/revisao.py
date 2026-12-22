@@ -446,6 +446,7 @@ def montar_auditoria(cfg, pode: bool, tipo: str = "", busca: str = "", contagem_
     except F.Recusada as ex:
         ctx["erro"] = str(ex)
         return ctx
+    from .regua import AUTOMATICA
     teste = A.ids_de_teste(cfg)
     eventos = [e for e in eventos if A._id(e.get("id_almoxarifado")) not in teste
                and (contagem_id is None or A._txt(e.get("contagem_id")) == A._txt(contagem_id))]
@@ -466,15 +467,19 @@ def montar_auditoria(cfg, pode: bool, tipo: str = "", busca: str = "", contagem_
         pid = D._id(e.get("pessoa_id"))
         quem = (pessoas.get(pid) or f"ficha {pid} do cadastro") if pid else ("sem ficha no cadastro" if e.get("pessoa_hmac") else "")
         rotulo = ROTULO_EVENTO.get(t, t)
+        # a régua que a automática pôs (22/12/2026) diz que foi ela: o texto é do Nexus, não de quem aprovou a contagem
+        automatica = t == "regua_gravada" and F.decifrar(cfg, F.ABA_EVENTO, e).get("motivo") == AUTOMATICA
         nome_almox = nomes["almox"].get(almox) or (f"Almoxarifado {almox}" if almox else "")
         procura = norm(" ".join(x for x in (rotulo, nome_almox, almox, codigo, peca.get("nome", ""), item, cid,
-                                            A._id(e.get("movimento_fracttal")), quem if pode else "") if x))
+                                            A._id(e.get("movimento_fracttal")), "automática" if automatica else "",
+                                            quem if pode else "") if x))
         linhas.append({"n": n, "quando": _quando_do_evento(e.get("quando")), "hora": _hora(e.get("quando")), "tipo": t,
                        "rotulo": rotulo, "selo": SELO_EVENTO.get(t, "info"), "almox": nome_almox, "id_almox": almox, "id_item": item,
                        "codigo": codigo, "peca": peca.get("nome", ""), "contagem_id": cid, "numeros": numeros,
                        "situacao": situacao, "lote": _lote_txt(t, lote), "movimento": movimento,
                        "retorno": _retorno(t, movimento, A._txt(e.get("codigo"))), "quem": quem if pode else "",
-                       "motivo": bool(A._txt(e.get("dados_cifrados"))) and t not in _SEM_MOTIVO, "busca": procura,
+                       "automatica": automatica,
+                       "motivo": bool(A._txt(e.get("dados_cifrados"))) and t not in _SEM_MOTIVO and not automatica, "busca": procura,
                        "_achou": not busca_n or busca_n in procura})
     linhas.sort(key=lambda x: (x["quando"], x["n"]), reverse=True)
     for x in linhas:

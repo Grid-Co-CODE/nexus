@@ -90,6 +90,8 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from flask import current_app, has_app_context
+
 from ...cadastro.ligacao_campo import codigo_da_pessoa
 from ...dados import almoxarifado as A
 from ...dados import fato_inventario as F
@@ -923,9 +925,17 @@ def _executar(t: _Trabalho) -> None:
                 _ATIVAS.pop(t.almox, None)
 
 
+def _no_contexto(app, t: _Trabalho) -> None:
+    """A gravação com o contexto do Nexus de quem apertou Gravar: a régua automática do fim lê o catálogo do App, que precisa do
+    `current_app`. Sem ele, na thread, a automática nunca ia (o ensaio da prova no Fracttal, 22/12/2026)."""
+    with app.app_context():
+        _executar(t)
+
+
 def _comecar(t: _Trabalho) -> None:
     """A thread da gravação (chamar sob `_TRAVA`, com a vez já reservada)."""
-    th = threading.Thread(target=_executar, args=(t,), name=f"inventario-{t.c['contagem_id']}", daemon=True)
+    alvo, args = (_no_contexto, (current_app._get_current_object(), t)) if has_app_context() else (_executar, (t,))
+    th = threading.Thread(target=alvo, args=args, name=f"inventario-{t.c['contagem_id']}", daemon=True)
     _ATIVAS[t.almox] = (t.c["contagem_id"], th)
     th.start()
 

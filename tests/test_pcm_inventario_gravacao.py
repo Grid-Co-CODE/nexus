@@ -25,6 +25,7 @@ from nexus.pcm.inventario import contas
 from nexus.pcm.inventario import estoque as E
 from nexus.pcm.inventario import gravacao as G
 from nexus.pcm.inventario import leitura as L
+from nexus.pcm.inventario.regua import _avariadas_do_catalogo as _CATALOGO_DE_VERDADE
 from nexus.cadastro import setor_ids as SID
 
 PONTE = "/os/_nexus/inventario"
@@ -1350,6 +1351,43 @@ def test_a_regua_automatica_conhece_a_avariada_pelo_catalogo(app, grav, monkeypa
     RG.gravar_acordados(app.config, "10", falso, {"pessoa_hmac": APROVADOR["pessoa_hmac"]}, automatica=True)
     lido = falso.ler("10")
     assert not lido["501"]["minimo"] and lido["502"]["minimo"]              # a marcada fica sem; a boa ganha
+
+
+def test_a_auditoria_diz_que_foi_a_regua_automatica(app, grav):
+    """A linha da automática leva o nome de quem aprovou a contagem: a Auditoria diz que foi a régua, e não "motivo cifrado"."""
+    from nexus.pcm.inventario import revisao as R
+    _acordo(app, ("502", (1, 8)))
+    _iniciar(grav, _falso({"501": 10, "502": 5, "503": 4}, agora=grav["relogio"]))
+    with app.app_context():
+        linhas = {x["id_item"]: x for x in R.montar_auditoria(app.config, True)["eventos"] if x["tipo"] == "regua_gravada"}
+    assert linhas["501"]["automatica"] and not linhas["501"]["motivo"] and "automatica" in linhas["501"]["busca"]
+    assert not linhas["502"]["automatica"]
+
+
+def test_a_gravacao_leva_o_contexto_do_nexus_para_a_thread(app, grav, monkeypatch):
+    """O catálogo do App se lê com o `current_app`, e a gravação roda numa thread: sem o contexto a automática nunca ia (o ensaio
+    da prova no Fracttal, 22/12/2026). Os outros testes trocam o catálogo e não viam."""
+    from flask import current_app
+
+    from nexus.pcm.inventario import regua as RG
+    monkeypatch.setattr(RG, "_avariadas_do_catalogo", lambda: set() if current_app.config else None)
+    falso = _falso({"501": 10, "502": 5, "503": 4}, agora=grav["relogio"])
+    with app.app_context():                       # como no pedido do Gravar
+        _iniciar(grav, falso)
+    assert falso.ler("10")["501"]["minimo"] and G.estado(app.config, "C-1")["estado"] == "concluida"
+
+
+def test_o_catalogo_que_falha_nao_segura_os_acordados(app, grav, monkeypatch):
+    """Sem o catálogo do App a automática espera a próxima contagem, e o acordado que uma pessoa registrou vai do mesmo jeito."""
+    from nexus.pcm.inventario import curadoria as CU
+    from nexus.pcm.inventario import regua as RG
+    monkeypatch.setattr(RG, "_avariadas_do_catalogo", _CATALOGO_DE_VERDADE)
+    monkeypatch.setattr(CU, "_catalogo", lambda: (_ for _ in ()).throw(RuntimeError("sem o contexto")))
+    _acordo(app, ("501", (2, 20)))
+    falso = _falso({"501": 10, "502": 5, "503": 4}, agora=grav["relogio"])
+    RG.gravar_acordados(app.config, "10", falso, {"pessoa_hmac": APROVADOR["pessoa_hmac"]}, automatica=True)
+    lido = falso.ler("10")
+    assert (lido["501"]["minimo"], lido["501"]["maximo"]) == (2, 20) and not lido["502"]["minimo"]
 
 
 def test_a_falha_da_regua_nao_desfaz_o_saldo(app, grav):

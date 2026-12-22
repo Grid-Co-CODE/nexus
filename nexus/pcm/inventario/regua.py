@@ -705,9 +705,14 @@ def _usina_do_almox(eventos: list[dict], almox: str):
 
 
 def _avariadas_do_catalogo() -> set | None:
-    """Os IDs das peças avariadas no catálogo do App (a marca Avariado ou o -AV, a mesma definição da tela); None sem ele."""
+    """Os IDs das peças avariadas no catálogo do App (a marca Avariado ou o -AV, a mesma definição da tela); None sem ele. Nunca
+    levanta: o catálogo que falha só adia a automática, e o acordado que uma pessoa registrou vai do mesmo jeito."""
     from . import curadoria
-    cat = curadoria._catalogo()
+    try:
+        cat = curadoria._catalogo()
+    except Exception as ex:            # noqa: BLE001
+        logging.warning("régua: o catálogo do App não abriu (%s)", type(ex).__name__)
+        return None
     return None if cat is None else {i for i, c in cat.items() if c.get("avariado")}
 
 
