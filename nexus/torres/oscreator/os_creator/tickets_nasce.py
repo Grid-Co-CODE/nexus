@@ -53,7 +53,16 @@ _NUM_INV = re.compile(r"(\d+(?:\.\d+)*)")
 # "str" na frente "String 4" tentaria "str" + "ing 4" e falharia no \d+.
 # SEM fronteira à esquerda: o nome real vem grudado num prefixo — em "Ipv10" o marcador é o "pv"
 # no meio da palavra, e um \b ali faria a régua não achar nada.
-_RE_TOK = re.compile(r"(?:string|str|pv)\s*[-_.]?\s*(\d+)", re.I)
+#
+# A LISTA (22/12/2026). "Strings 1, 2, 3 e 4" virava 1 (o plural não casava) e "PV 12 e 13" gravava só a 12: 35 ocorrências do
+# banco estavam assim. Depois da palavra valem também os números seguintes, separados por vírgula, "e" ou intervalo ("STR 08 a
+# 12" são 5, "String de 1 a 14" são 14). `_FIM` barra o número que não é string: data, hora, decimal, %, grau, módulo, inversor.
+# No plural ele vale já para o 1º número ("2 strings 10/12 fora" é data). "ST" fica de fora: a regra é PV, STR ou String.
+_FIM = r"(?!\d|[/:.]\d|\s*(?:%|°|º|h(?:s|oras?)?\b|m[oó]dulo|inversor))"
+_RE_TOK = re.compile(r"(string|str|pv)(?:\s*[-_.]?\s*(\d+)|s\s*[-_.:]?\s*(\d{1,3})" + _FIM
+                     + r"|s?\s+(?:de|da|das|do)\s+(\d{1,3})(?=\s+(?:a|até)\s+\d))", re.I)
+_RE_SEGUINTE = re.compile(r"(?:\s*[,;]\s*(?:e\s+)?|\s+e\s+|\s+(a|até)\s+)(\d{1,3})" + _FIM, re.I)
+INTERVALO_MAX = 60          # nenhum inversor tem mais entradas que isso; intervalo maior é outra coisa
 # Saída de emergência: o número vem ANTES da palavra ("3 strings sem corrente"), que é como se
 # escreve quando não se lista nome nenhum.
 _RE_ANTES = re.compile(r"(\d+)\s*(?:strings?|str|pv)\b", re.I)
@@ -70,16 +79,32 @@ def contar_strings(texto):
     então é preciso voltar enquanto for letra para não citar o ativo pela metade na observação
     do ticket."""
     t = str(texto or "")
-    vistos, nomes = [], []
+    vistos, nomes = set(), []
     for m in _RE_TOK.finditer(t):
-        tok = re.sub(r"[\s\-_.]", "", m.group(0).lower())
-        if tok in vistos:                 # "Ipv10 e Ipv10" é a mesma string citada duas vezes
-            continue
-        vistos.append(tok)
-        i = m.start()
+        palavra = m.group(1).lower()
+        n = int(m.group(2) or m.group(3) or m.group(4))
+        i, fim, achados = m.start(), m.end(), {(palavra, n)}
         while i > 0 and t[i - 1].isalpha():
             i -= 1
-        nomes.append(t[i:m.end()])
+        partes = [(i, fim, achados)]                  # um nome por número; o intervalo é um nome só
+        while True:
+            s = _RE_SEGUINTE.match(t, fim)
+            if not s:
+                break
+            ate = int(s.group(2))
+            if s.group(1):                            # "8 a 12": as do meio também
+                if not n < ate <= n + INTERVALO_MAX:
+                    break
+                i, _f, achados = partes.pop()
+                partes.append((i, s.end(), achados | {(palavra, x) for x in range(n, ate + 1)}))
+            else:
+                partes.append((s.start(2), s.end(), {(palavra, ate)}))
+            n, fim = ate, s.end()
+        for i, f, achados in partes:
+            if achados <= vistos:                     # "Ipv10 e Ipv10" é a mesma string citada duas vezes
+                continue
+            vistos |= achados
+            nomes.append(t[i:f])
     if vistos:
         return len(vistos), "tokens", nomes
     achou = _RE_ANTES.search(t)

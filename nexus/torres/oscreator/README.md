@@ -4036,3 +4036,14 @@ fila inteira (o caminho até o servidor desiste antes: o "servidor não responde
 - **Uma tentativa só.** A 2ª existia para reler o endereço do túnel; com ele fixo, só poderia gravar a linha duas vezes.
 - Prova: `tests/test_oscreator_relay_tickets_22_12.py`; e, sem gravar, um login falso contra a plataforma no ar volta "não
   aceitou seu login do Fracttal" (chegou nela).
+
+## A quantidade de strings quando a observação traz uma lista (22/12/2026)
+
+- **O caso:** "Strings 1, 2, 3 e 4 com corrente nula" virava 1 string no card da tela e na ocorrência, e "PV 12 e 13" gravava só
+  a 12. A régua do Levi de 10/09 (a palavra PV, STR ou String com um número logo depois) só via UM número por palavra, e o
+  plural seguido de número nem casava. No banco, 36 ocorrências tinham 1 no lugar da lista.
+- **Agora** (`tickets_nasce.contar_strings`) contam os números seguintes separados por vírgula ou "e" e os do intervalo
+  ("STR 08 a 12" são 5; "String de 1 a 14", 14). Data, hora, decimal, %, grau, módulo e inversor não entram (`_FIM`). A frase da
+  ocorrência cita todas ("Strings 5 e 16 com corrente nula em ..."). "ST 09" continua fora: não é da régua.
+- O número segue editável no card. Prova: `tests/test_oscreator_contar_strings_22_12.py`; nos 448 textos reais (o banco e as OS
+  de dezembro) só mudaram os 51 com lista ou intervalo, e as 9 linhas que alguém tinha corrigido à mão batem com a conta nova.
