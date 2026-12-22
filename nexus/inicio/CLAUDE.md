@@ -466,9 +466,9 @@ desenho da tabela as tira da tela.
 **As duas colunas do bloco** (Desta usina | Do cliente, "valem para todas as usinas dele"): o acesso do cliente inteiro
 (o portal "Usinas (Todas)", o Scada N2, a OmniSmart) aparece na direita de TODAS as usinas do cliente (Levi, 21/12/2026:
 "se for acesso inteiro para o cliente [...] que não esteja especificado nenhuma usina, aí já pode deixar aparecer ali").
-Cada coluna tem pelo menos o que a tabela dela pede (`minmax(min-content,1fr)`) e o resto se divide: em 1366 px as
-metades iguais faziam a do cliente (565 px no dado real) rolar para o lado e esconder a senha; agora 408 | 565 px. Abaixo
-de 1280 px, uma embaixo da outra. Prova: medir `scrollWidth` = `clientWidth` de cada `.us-ac2>div` no Edge sem janela.
+Cada coluna tem pelo menos o que a tabela dela pede (`flex:1 1 min-content`) e o resto se divide: em 1366 px as
+metades iguais faziam a do cliente (565 px no dado real) rolar para o lado e esconder a senha. Quando as duas não
+cabem, a do cliente desce sozinha (22/12/2026: sem largura fixa de tela, que o padrão do CSS não aceita). Prova: medir `scrollWidth` = `clientWidth` de cada `.us-ac2>div` no Edge sem janela.
 
 **O pé da aba** (fechado): "Acessos sem usina ligada" (o que a planilha traz e não ligou a usina mobilizada nenhuma:
 nada some); e, só para o administrador, "Livro de acessos" (o envio da planilha: Conferir e Gravar) e "Quem viu senhas".

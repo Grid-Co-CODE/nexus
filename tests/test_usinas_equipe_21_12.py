@@ -185,8 +185,8 @@ def test_o_ver_a_equipe_so_para_quem_abre_a_base(app, banco, dados):
 
 def test_a_coluna_do_cliente_cabe_no_notebook():
     """Em 1366 px as duas colunas de 487 px faziam a tabela do cliente (565 px no dado real de 21/12) rolar para o lado e
-    esconder a senha: cada coluna tem pelo menos o que a tabela dela pede, e o resto se divide. Abaixo de 1280 px, uma
-    embaixo da outra (as duas juntas não cabem)."""
+    esconder a senha: cada coluna tem pelo menos o que a tabela dela pede, e o resto se divide. Quando as duas juntas não
+    cabem, uma desce para baixo da outra."""
     css = (STATIC / "inicio-usinas.css").read_text(encoding="utf-8")
-    assert ".us-ac2{display:grid;grid-template-columns:minmax(min-content,1fr) minmax(min-content,1fr);" in css
-    assert "@media (max-width:1280px){.us-ac2{grid-template-columns:1fr}}" in css
+    assert ".us-ac2{display:flex;flex-wrap:wrap;" in css
+    assert ".us-ac2>div{flex:1 1 min-content;" in css      # quebra quando as duas não cabem, sem largura fixa de tela
