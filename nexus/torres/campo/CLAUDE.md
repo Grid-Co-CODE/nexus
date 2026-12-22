@@ -9,8 +9,8 @@ rota quebrar. No menu, logo abaixo de Comando (`ordem=5`; no mesmo dia: "usina 3
 Zeladoria logo abaixo de Chamados (`ordem=55`). O Nexus não tem busca no menu: nada a normalizar no "°".
 Abaixo, "Campo · App" é o nome de quando cada coisa foi feita.
 
-**A Usinas (a lista das usinas e o prontuário) entrou aqui em 16/11/2026**, como 2º item, logo abaixo da Visão do
-responsável (Levi: "Usinas sai de comando e vai para Usinas 360 abaixo de Visão do responsável!"): o endereço é
+**A Usinas (a lista das usinas e o prontuário) entrou aqui em 16/11/2026** (Levi: "Usinas sai de comando e
+vai para Usinas 360 abaixo de Visão do responsável!") e é o 1º item desde 22/12/2026: o endereço é
 `/t/campo/usinas` e a chave `campo/usinas`, mas o código e os templates ficaram no Comando (o `bp_usinas` de
 `nexus/torres/comando/__init__.py`); a regra e a prova estão no `nexus/comando/CLAUDE.md`, seção "Comando > Usinas e o
 prontuário".
@@ -32,9 +32,15 @@ o login do Fracttal de quem clica, como no OS Creator Web; ver "Aprovação de O
 
 ## As telas
 
+**A ordem do menu (22/12/2026, a lista do Levi):** Usinas (a que abre ao clicar na torre), Visão do responsável, Visão do
+gestor, Central de atenção, Aprovação de OS, Verificação de OS, Almoxarifado, Mapa de equipe, Rondas, Ranking de
+pontos, Clima e risco e Guia do App. O 11º da lista dele repetia o Mapa de equipe e o Clima e risco não aparecia: ficou
+nesse lugar. As telas só do cliente seguem entre si na ordem de antes (Visão do cliente, Chamados, Rondas). Tela nova
+entra onde o Levi disser, e a ordem está cravada em `tests/test_campo_ordem_menu_22_12.py`.
+
 | Tela | De onde vem | Quem calcula |
 |---|---|---|
-| **Visão do responsável** (12/10/2026, a 1ª do Campo) | o **Painel** (28/10/2026, a tela inicial de um responsável: seis quadros, ver "O Painel do responsável" abaixo) e três blocos: Performance (meta do Gerencial publicada, diário da disponibilidade, sinais da Confiabilidade), Acompanhamento (Central e PT, a limpeza das Rondas, chamados de `nexus_chamados`, extintores do HSEQ) e, desde 18/10/2026, Manutenção (as tarefas das OS do Fracttal em `nexus_os`, os motivos do PCM, a programação). A aba Ranking das equipes saiu em 09/11/2026 (abaixo) | `campo/responsaveis.py` (junta; cada número é da tela dona), `campo/manutencao.py` (a conta do bloco Manutenção e das Pendências de OS do Painel) |
+| **Visão do responsável** (12/10/2026) | o **Painel** (28/10/2026, a tela inicial de um responsável: seis quadros, ver "O Painel do responsável" abaixo) e três blocos: Performance (meta do Gerencial publicada, diário da disponibilidade, sinais da Confiabilidade), Acompanhamento (Central e PT, a limpeza das Rondas, chamados de `nexus_chamados`, extintores do HSEQ) e, desde 18/10/2026, Manutenção (as tarefas das OS do Fracttal em `nexus_os`, os motivos do PCM, a programação). A aba Ranking das equipes saiu em 09/11/2026 (abaixo) | `campo/responsaveis.py` (junta; cada número é da tela dona), `campo/manutencao.py` (a conta do bloco Manutenção e das Pendências de OS do Painel) |
 | **Visão do cliente** (05/11/2026) — **só do cliente desde 09/11/2026** (`Tela.so_do_cliente`: o Comando do cliente e do Modo cliente; sai do menu da Grid e da lista dos setores da Grid em Base → Acessos, e o endereço leva a Grid à Visão do responsável) | o tempo real da plataforma (a Entrada, pela ponte só de leitura) + o Gerencial (a meta, a mesma linha da Visão do responsável) + o quadro de Garantias (os chamados de equipamento, desde 16/12/2026; antes, os da distribuidora) + `fato_tarefa_os` (as OS) + `fato_programacao` (a próxima visita) | `campo/visao_cliente.py` (junta; nenhuma conta nova, ver "Visão do cliente" abaixo) |
 | **Chamados** (16/12/2026) — só do cliente (`so_do_cliente`; a Grid vai à tela dona, Chamados › Garantias) | a cópia do quadro de Garantias que o OS Creator guarda (a TODOS) + as observações da equipe no banco | `campo/chamados_do_cliente.py` (o conteúdo do `relatorio_chamados.dados`; ver "O Modo cliente sem setores" abaixo) |
 | **Mapa de equipe** (08/11/2026) | os pontos de posição que o celular do técnico (Nexus Field) manda às três rotas públicas `/t/campo/equipe/...` + o cadastro (técnicos de campo ativos, coordenada das usinas) + a malha do IBGE (só para a cidade) | `campo/equipe/` (as réguas, os pontos, a situação, os deslocamentos; ver "Mapa de equipe" abaixo) |
@@ -2706,7 +2712,7 @@ Levi em 08/11/2026 (a ideia estava na fila desde 21/10): "identificar onde o té
 para ele, claro que vamos avisar que estamos pegando esses dados e será tudo respeitado, mas essa informação é
 essencial", e só dentro da LGPD. A coleta é da casca Android (repositório do Nexus Field; desenho em
 `docs/superpowers/specs/2026-11-08-mapa-de-equipe-design.md` de lá); o dado vem para cá e a tela é o **Mapa de equipe**
-(`/t/campo/equipe`), na Usinas 360°, logo depois da Visão do cliente. O plano está em
+(`/t/campo/equipe`), na Usinas 360°. O plano está em
 `docs/superpowers/plans/2026-11-08-mapa-de-equipe.md`.
 
 **Estado:** no ar desde 08/11/2026 (Nexus `36b19a9`), gravação ligada no servidor em 09/11/2026. **Desde 17/11/2026 a
@@ -4448,7 +4454,7 @@ Levi: "limitação de potência quero na parte de performance". A tela é `/t/pe
 
 Levi, 24/11/2026: "clima e risco vai para usinas 360. Mapa de risco pode tirar. Já está tudo lá na parte de mapa de equipe".
 A lista e a página da usina (`/t/campo/clima`, `/t/campo/clima/usina/<id>`) moram em `clima_tela.py` e
-`templates/campo/clima.html` e `clima_usina.html`, logo depois do Mapa de equipe no menu; a regra segue em
+`templates/campo/clima.html` e `clima_usina.html`; a regra segue em
 `nexus/performance/clima/` (a mesma que o Incluir clima do Mapa de equipe lê) e o que vale para ela está no
 `nexus/performance/CLAUDE.md`, seção "Clima e risco". O "Ver no Mapa de equipe" da lista abre `/t/campo/equipe?ver=usinas&clima=1`
 (o Mapa de risco saiu). Os endereços antigos `/t/performance/clima/...` respondem 308 (`torres/performance/mapa_tela.py`) e a
@@ -4487,7 +4493,7 @@ do menu vem do gancho em `setor_telas.acesso()` (que também **descarta** a marc
 administrador e gestor a têm; não vale para quem está sem setor abrir o resto do Nexus: só ganha as cinco rotas do gestor, `ENDPOINTS_DO_GESTOR`; o resto segue "Sem setor") e a rota
 `/t/campo/gestor` (`gestor_tela.quem_ve_o_gestor`: administrador, ou gestor; cliente e Modo cliente, nunca; sem poder,
 403 com a regra). O `portao` deixa passar só os cinco endpoints do gestor (a página, a gaveta, o ofensor e os dois relatórios), para essa conferência dizer a regra. No
-menu fica logo depois do Clima e risco (a 1ª tela da torre é a que abre ao clicar nela; a Usinas segue logo abaixo da Visão do responsável, a ordem de 16/11, o Mapa de equipe logo depois da Usinas e o Clima e risco logo depois do Mapa). Quem vê não lê a regra: o cabeçalho é o gestor e a carteira dele (abaixo, **A página**); o 403 a escreve. Prova:
+menu fica logo depois da Visão do responsável (a ordem de 22/12/2026, em "As telas"). Quem vê não lê a regra: o cabeçalho é o gestor e a carteira dele (abaixo, **A página**); o 403 a escreve. Prova:
 `tests/test_campo_visao_gestor_acesso_30_11.py`.
 
 **O raio-x por usina** (`nexus/campo/visao_gestor.py`, contas puras; prova `tests/test_campo_visao_gestor_raio_x_30_11.py`). Duas regras do Levi (30/11/2026): (1) **ofensor** = PR abaixo do previsto e nenhuma OS aberta de tipo que mapeie (`TIPOS_QUE_MAPEIAM`: corretiva, corretiva emergencial, religamento, religamento remoto; preventiva não mapeia); (2) **campo não executando** = PR baixo e 5 ou mais OS atrasadas, **independente** do ofensor (a usina pode ter os dois: `alertas` = lista em ordem ofensor, campo; `alerta` = o primeiro; `n_ofensor` e `n_campo` contam cada condição e se sobrepõem). A OS em verificação (trabalho feito, esperando aprovação) não põe o tipo em `tipos_abertos`: não mapeia a perda, de propósito. Sem PR ou sem previsto a usina fica fora dos alertas (`sem_dado`, no fim da lista). (3) A cor da nota de sujidade e vegetação (1 a 5) é a dele: "no 2 já fica amarelo, a partir do 3 para frente já fica vermelho" (1 ok, 2 alerta, 3+ crítico, sem nota neutro); **não** é a régua das Rondas (4/5, `visao.criticidade`), que segue no Painel. Os tipos vêm de `tipos_abertos` em `manutencao.tarefas_por_usina` (os tipos das OS abertas).

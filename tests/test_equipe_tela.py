@@ -178,15 +178,15 @@ def _acessos(srv):
 
 
 # ── quem vê ────────────────────────────────────────────────────────────────────────────────────────────────────────
-def test_a_tela_esta_logo_depois_da_visao_do_cliente_e_e_dos_setores_com_nivel():
+def test_a_tela_esta_logo_depois_do_almoxarifado_e_e_dos_setores_com_nivel():
     """O mapa é de todo setor da Grid (`de_todos`, desde 27/11/2026); o que cada um vê é da rota, pela versão 6 do termo
     do Nexus Field (17/12/2026, `NIVEL_DO_SETOR`): o COS e o Supervisor de Contrato, tudo; a Supervisão Campo, a equipe
     dela; o PCM e a Performance, o resumo dos deslocamentos; os outros, só as usinas. Os donos são esses cinco."""
     from nexus.torres.campo import TORRE
     from nexus.torres.campo import equipe_tela as ET
     ids = [t.id for t in TORRE.telas]
-    # a Usinas veio do Comando em 16/11/2026 e entra entre as duas (no menu da Grid, logo abaixo da Visão do responsável)
-    assert ids.index("equipe") == ids.index("usinas") + 1 == ids.index("cliente") + 2
+    # 22/12/2026 (a lista do Levi): o Mapa de equipe fica logo depois do Almoxarifado e antes das Rondas
+    assert ids.index("equipe") == ids.index("almoxarifado") + 1 == ids.index("rondas") - 1
     t = TORRE.tela("equipe")
     assert t.nome == "Mapa de equipe" and t.de_todos is True
     assert set(t.do_setor) == set(ET.NIVEL_DO_SETOR) == {SID.COS, SID.SUPERVISOR_CONTRATO, SID.SUPERVISAO_CAMPO,

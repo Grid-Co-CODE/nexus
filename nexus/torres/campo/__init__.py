@@ -50,7 +50,19 @@ TORRE = Torre(
     descricao=("A usina por inteiro: visão do responsável, Central da usina, pendências, aprovação de OS, PT, rondas e "
                "zeladoria; a visão do cliente vem a seguir."),
     telas=[
-        # A tela dos supervisores (Levi, 12/10/2026: "construa a visão dos responsáveis da usina!"): a 1ª do Campo
+        # A ORDEM DO MENU (22/12/2026, a lista do Levi: Usinas, Visão do responsável, Visão do gestor, Central de atenção,
+        # Aprovação, Verificação, Almoxarifado, Mapa de equipe, Rondas, Ranking e Guia do App; o 11º da lista dele repetia o
+        # Mapa de equipe e o Clima e risco não aparecia: entrou nesse lugar). Vale por cima das ordens de 12/10, 16/11,
+        # 24/11 e 30/11/2026 que os comentários abaixo contam. A 1ª tela é a que abre ao clicar na torre: agora, a Usinas.
+        # As duas que só o cliente vê (Visão do cliente e Chamados) ficam depois da Visão do responsável: a Grid não as tem.
+        # Prova: tests/test_campo_ordem_menu_22_12.py
+        # a lista das usinas e o prontuário de cada uma (11/11/2026), que vieram do Comando em 16/11/2026 (Levi: "Usinas sai
+        # de comando e vai para Usinas 360 abaixo de Visão do responsável!"): o código ficou em nexus/torres/comando (o
+        # `bp_usinas`, com o endereço /t/campo/usinas), e o endereço antigo /t/comando/usinas leva para cá
+        Tela("usinas", "Usinas",
+             "Como está cada usina agora, e o que cada setor diz dela?",
+             "Visão do responsável, tempo real, Nexus Insights, extintores e luvas das rondas + cadastro do Nexus"),
+        # A tela dos supervisores (Levi, 12/10/2026: "construa a visão dos responsáveis da usina!")
         Tela("responsaveis", "Visão do responsável",
              "Nas minhas usinas, onde focar primeiro e o que pode esperar?",
              "Gerencial, Confiabilidade, COS, tickets, rondas e PT, no banco do Nexus"),
@@ -66,32 +78,7 @@ TORRE = Torre(
              "Como estão agora as usinas de um cliente, e o que responder a ele sem abrir cinco telas?",
              "Tempo real da plataforma (só leitura) + Gerencial + Andamento da Ronda COS + OS e programação no banco",
              do_cliente=True, so_do_cliente=True),
-        # (depois da Visão do cliente na lista, que só o cliente vê: no menu da Grid a Usinas fica logo abaixo da Visão do
-        # responsável, e no do cliente a Visão do cliente segue logo depois dela)
-        # a lista das usinas e o prontuário de cada uma (11/11/2026), que vieram do Comando em 16/11/2026 (Levi: "Usinas sai
-        # de comando e vai para Usinas 360 abaixo de Visão do responsável!"): o código ficou em nexus/torres/comando (o
-        # `bp_usinas`, com o endereço /t/campo/usinas), e o endereço antigo /t/comando/usinas leva para cá
-        Tela("usinas", "Usinas",
-             "Como está cada usina agora, e o que cada setor diz dela?",
-             "Visão do responsável, tempo real, Nexus Insights, extintores e luvas das rondas + cadastro do Nexus"),
-        # o Mapa de equipe (08/11/2026; o pedido do Levi: "identificar onde o técnico está e qual seria a melhor rota para
-        # ele"): a posição dos técnicos do piloto do Nexus Field, nas rotas de equipe_tela.py. De todo setor da Grid
-        # (`de_todos`, desde 27/11/2026); o que cada um vê é da rota (`equipe_tela._quem_ve`, a versão 6 do termo,
-        # 17/12/2026): o COS e o Supervisor de Contrato, tudo; a Supervisão Campo, a equipe dela; o PCM e a Performance, o
-        # resumo dos deslocamentos; os outros setores, só as usinas (sem técnico). Os donos abaixo são o lugar da tela em
-        # Base → Acessos; o cliente nunca vê
-        Tela("equipe", "Mapa de equipe", "Onde está cada técnico de campo agora, e qual a rota dele até uma usina?",
-             "Posições do Nexus Field (o diário do dia e os livros nexus_equipe_*) + cadastro do Nexus",
-             do_setor=(SID.COS, SID.SUPERVISOR_CONTRATO, SID.SUPERVISAO_CAMPO, SID.PCM, SID.PERFORMANCE), de_todos=True),
-        # o Clima e risco veio da Performance em 24/11/2026 (Levi: "clima e risco vai para usinas 360. Mapa de risco pode
-        # tirar. Já está tudo lá na parte de mapa de equipe"): a lista e a página da usina, em clima_tela.py; o mapa das
-        # usinas com os alertas é o do Mapa de equipe, no botão Usinas. O nome de cada fonte por extenso, de fontes.NOMES
-        Tela("clima", "Clima e risco",
-             f"Onde há aviso do {_FONTES.extenso('inmet')}, foco de queimada ou risco de fogo perto das usinas?",
-             f"avisos do {_FONTES.extenso('inmet')}; focos e risco de fogo do {_FONTES.extenso('inpe')}; cruzados com as "
-             "coordenadas do cadastro; só leitura"),
-        # os Chamados do cliente (16/12/2026; depois do Clima e risco porque a Usinas e o Mapa de equipe ficam logo depois da
-        # Visão do cliente (test_equipe_tela) e o Clima logo depois do Mapa de equipe (test_performance_etm); no menu do cliente segue logo depois do Comando, Levi: "eu quero também uma parte só de chamados para o cliente, para ele
+        # os Chamados do cliente (16/12/2026; no menu do cliente, logo depois do Comando, Levi: "eu quero também uma parte só de chamados para o cliente, para ele
         # acompanhar [...] Tenta trazer um pouco dessa visão para o cliente", a do relatório novo das Garantias): os
         # chamados de equipamento das usinas dele, com o histórico de status e comentários (nexus/campo/chamados_do_cliente.py)
         Tela("chamados", "Chamados", "Como andam os chamados de equipamento das minhas usinas, e com quem está cada um?",
@@ -99,9 +86,8 @@ TORRE = Torre(
         # a Visão do gestor (30/11/2026; Levi: "só vai aparecer para administradores e gestores de contrato"): não há setor
         # de gestor de contrato, então a tela NÃO é de setor nenhum: o item do menu vem do gancho em
         # `setor_telas.acesso` (a pessoa é o gestor_contrato_id de uma usina mobilizada) e a rota confere de novo
-        # (gestor_tela.py); a marca em Base -> Acessos é descartada pelo `acesso`. No menu logo depois do Clima e risco:
-        # a 1ª tela da torre é a que abre ao clicar nela (casca), e seguem valendo a ordem de 16/11 ("Usinas ... abaixo de
-        # Visão do responsável"), o Mapa de equipe logo depois da Usinas e o Clima logo depois do Mapa
+        # (gestor_tela.py); a marca em Base -> Acessos é descartada pelo `acesso`. No menu, logo depois da
+        # Visão do responsável para quem é da Grid
         Tela("gestor", "Visão do gestor",
              "Nas usinas do meu contrato, onde estão os resultados e o que pede minha decisão?",
              "Cadastro do Nexus (gestor de contrato por usina) + as telas donas de cada número"),
@@ -128,6 +114,15 @@ TORRE = Torre(
              "Andamento do inventário e saldo do almoxarifado do PCM (o livro do App e o do inventário) + cadastro do "
              "Nexus; só leitura",
              do_setor=(SID.PCM, SID.SUPERVISAO_CAMPO, SID.RESPONSAVEL_UFV, SID.SUPERVISOR_CONTRATO)),
+        # o Mapa de equipe (08/11/2026; o pedido do Levi: "identificar onde o técnico está e qual seria a melhor rota para
+        # ele"): a posição dos técnicos do piloto do Nexus Field, nas rotas de equipe_tela.py. De todo setor da Grid
+        # (`de_todos`, desde 27/11/2026); o que cada um vê é da rota (`equipe_tela._quem_ve`, a versão 6 do termo,
+        # 17/12/2026): o COS e o Supervisor de Contrato, tudo; a Supervisão Campo, a equipe dela; o PCM e a Performance, o
+        # resumo dos deslocamentos; os outros setores, só as usinas (sem técnico). Os donos abaixo são o lugar da tela em
+        # Base → Acessos; o cliente nunca vê
+        Tela("equipe", "Mapa de equipe", "Onde está cada técnico de campo agora, e qual a rota dele até uma usina?",
+             "Posições do Nexus Field (o diário do dia e os livros nexus_equipe_*) + cadastro do Nexus",
+             do_setor=(SID.COS, SID.SUPERVISOR_CONTRATO, SID.SUPERVISAO_CAMPO, SID.PCM, SID.PERFORMANCE), de_todos=True),
         # As Permissões de trabalho foram para Segurança · HSEQ > APR e PT em 09/10/2026 (Levi: "quero que esse visual e
         # caminho vá para APR e PT de Segurança · HSEQ"): o código continua aqui (`pagina_pt`, a aprovação, os PDFs), a
         # tela mora lá e o endereço antigo leva para lá.
@@ -144,6 +139,13 @@ TORRE = Torre(
         # quem calcula é o App, que publica no livro ranking_app_campo (visao.ranking_pontos). Não é o Ranking de 08/10
         Tela("ranking", "Ranking de pontos", "Quem lidera a classificação de pontos do App no mês, e por quê?",
              "Livro ranking_app_campo (o placar do ciclo do App) no banco do Nexus"),
+        # o Clima e risco veio da Performance em 24/11/2026 (Levi: "clima e risco vai para usinas 360. Mapa de risco pode
+        # tirar. Já está tudo lá na parte de mapa de equipe"): a lista e a página da usina, em clima_tela.py; o mapa das
+        # usinas com os alertas é o do Mapa de equipe, no botão Usinas. O nome de cada fonte por extenso, de fontes.NOMES
+        Tela("clima", "Clima e risco",
+             f"Onde há aviso do {_FONTES.extenso('inmet')}, foco de queimada ou risco de fogo perto das usinas?",
+             f"avisos do {_FONTES.extenso('inmet')}; focos e risco de fogo do {_FONTES.extenso('inpe')}; cruzados com as "
+             "coordenadas do cadastro; só leitura"),
         # o Guia do App de Campo (21/11/2026; Levi, pelo chat do App: "guia do app de campo. E pode ficar no Usina 360 com
         # nova sessão mesmo"): as perguntas que mais chegam, com as telas do App e as regras. O conteúdo é do App
         # (nexus/campo/guia_app.py); a tela, em guia_tela.py
