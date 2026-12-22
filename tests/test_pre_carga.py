@@ -65,10 +65,11 @@ def test_o_primeiro_clique_de_quem_tem_setor_aquece_as_telas_dele(ligada):
     # id `campo`, logo abaixo de Comando desde 05/11/2026)
     # 12/11/2026: a Prévia do contrato foi para o Comando (a torre Contratos e clientes saiu do menu): deixou de ser a 1ª
     # tela de uma torre e entra no resto do Comando
-    # as Limitações de potência são a 1ª da torre Performance que a Ana tem (19/11/2026), e a Coletas vem no resto
-    assert list(e["ultimo"]) == ["comando/caixa-de-entrada", "campo/rondas", "cos/mesa", "pcm/quadro", "performance/limitacoes",
+    # a Coletas (a Validação de dados) é a 1ª da torre Performance que a Ana tem, antes das Limitações de potência (a ordem
+    # do menu de 22/12/2026)
+    assert list(e["ultimo"]) == ["comando/caixa-de-entrada", "campo/rondas", "cos/mesa", "pcm/quadro", "performance/coletas",
                                  "relatorios/central", "base/equipamentos", "comando/contratos", "cos/ocorrencias",
-                                 "performance/coletas", "base/metas"]
+                                 "performance/limitacoes", "base/metas"]
 
 
 def test_uma_vez_por_minuto_e_so_o_que_esfriou(ligada):

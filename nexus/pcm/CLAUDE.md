@@ -1820,6 +1820,23 @@ branco não é pendência, nem a avariada sem o ID E sem o Código da peça boa 
   Fabricante X · Modelo Y · Série Z", sem as partes "n/a" ou vazias, mais o Tipo e as Classificações que o cadastro deixou "sem"
   (`curadoria.completar_no_fracttal`). Só na decisão `cadastrar` (as outras não criaram peça) e só para quem decide, como os
   dados.
+- **"Controlado por serial" (22/12/2026, o PCM: "assim a peça já nasce com o controle ligado"):** a caixa no cadastrar do achado
+  fora do catálogo (na avariada, não) cria a peça com o `is_serial_control` do `item_insert`. É a única hora: o Fracttal recusa
+  ligá-lo na peça com movimento (`SERIAL_CONTROL_ERROR`), e a contagem lança o saldo. Marcada, pede **uma série por unidade**,
+  sem repetir (`curadoria._series_da_peca`; vêm as que o técnico leu), e a decisão as guarda cifradas (`dados["series"]`). A
+  reserva do código guarda o `serial`: repetir com outro é 409. Com o controle, o lembrete não pede a série.
+  **Na gravação** (`gravacao.py`, vale para QUALQUER peça de serial, não só a da Curadoria): o Fracttal aceita a quantidade
+  sozinha e recusa o FECHAMENTO (`ERROR_STOCK_MODE`), com o almoxarifado inteiro travado no modo 2. Por isso a peça de serial
+  sem uma série por unidade, e toda peça de lote, é `conflito` antes de ser tocada (`conflito_da_serie`); a que tem vai com as
+  séries e o saldo juntos (`gravar_com_series`: põe as que faltam, tira as que sobram). A série de cada peça segue o caminho do
+  contado (`contas.series_das_pecas`); a digitada na Curadoria vale mais que a lida. O Fracttal recusou uma série
+  (`ITEM_SERIAL_DUPLICATED`): volta às de antes e é conflito. A parada no meio termina a peça antes de fechar. Só mexe nas
+  séries a peça que está no lote: a contada com a MESMA quantidade e outras séries não vai ao Fracttal.
+  **Provado no Fracttal** em 22/12/2026 (almoxarifado de teste, lido de volta e desfeito): nasce com o controle; só a quantidade
+  trava; `items_serials_insert` (o uuid no `id` e no `idInternal`) e `items_serials_delete` (o id numérico da
+  `items_serials_stock_list`) fecham com o saldo. No mesmo dia, o caminho inteiro pelas rotas do Nexus (Curadoria → Gravar →
+  leitura de volta): 2 unidades com 2 séries; a contagem seguinte com 1, que tirou a outra; e 3 unidades com 1 série, que deu
+  conflito com o almoxarifado livre. Não provado: a saída de peça de serial pelas Requisições. Testes: `tests/test_pcm_inventario_serial_22_12.py`.
 - **Cadastrar roda na PONTE `/os/_nexus/inventario/curadoria/cadastrar` (`ponte_os.py`), não em `/t/pcm`:** ele cria a peça no Fracttal
   com o login de quem decide, e esse login (o cookie `os_sessao`, `Path=<raiz>/os`) não chega às rotas de `/t/pcm`. A página fica em
   `/t/pcm`, o formulário do cadastro (`data-ponte`) vai por `fetch` (`static/pcm-ponte-inventario.js`) e a ponte responde JSON. As

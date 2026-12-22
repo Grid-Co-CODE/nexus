@@ -1431,7 +1431,7 @@ def test_cadastrar_nao_manda_os_dados_da_peca_e_a_tela_lembra(cur, monkeypatch):
     _no_setor(monkeypatch, SID.PCM)
     html = _pessoa_ms(cur).get(URL).get_data(as_text=True)
     card = _cartao(html, "Disjuntor sem etiqueta")
-    lembra = re.search(r'<p class="alm-det cu-lembrar">(.*?)</p>', card, re.S).group(1)
+    lembra = re.search(r'<p class="alm-det cu-lembrar cu-sem-serial">(.*?)</p>', card, re.S).group(1)
     assert "Fabricante: Fabricante Exemplo · Série: SN-0001" in lembra and "Fracttal" in lembra
     assert "criticidade" not in lembra.lower() and "curva abc" not in lembra.lower()
     assert "Vai na descrição" not in html and "cu-lembrar" not in _cartao(html, "Cabo azul 6 mm")   # sem os dados, nada

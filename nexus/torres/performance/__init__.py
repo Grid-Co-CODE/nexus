@@ -21,8 +21,9 @@ TORRE = Torre(
     icone="chart-line-up",
     descricao="Quanto gerou, o que caiu e qual a causa provável.",
     telas=[
-        # As telas da Plataforma de Performance (porta única, 09/10/2026): cada uma é uma moldura com a tela da plataforma,
-        # na ordem do mapa (nexus/performance/porta.py). Os ids que já existiam no menu não mudam (viram endereço).
+        # As telas da Plataforma de Performance (porta única, 09/10/2026): cada uma é uma moldura com a tela da plataforma
+        # (nexus/performance/porta.py). A ordem do menu é a `_ORDEM_DO_MENU`, abaixo, não a desta lista. Os ids que já
+        # existiam no menu não mudam (viram endereço).
         # a Análise das usinas (Levi, 25/11/2026: "aquela nova visão que vai substituir painel NOC, histórico de PR,
         # disponibilidade, vai trazer os expurgos"; "a gente vai chamar de análise das usinas"): as usinas em cards por
         # cliente e o diagnóstico de cada uma. Tela da Plataforma de Performance na moldura; entrega 1, a visão inicial
@@ -113,6 +114,12 @@ TORRE = Torre(
         # Mapa de risco pode tirar. Já está tudo lá na parte de mapa de equipe"); os endereços antigos, em mapa_tela.py
     ],
 )
+
+# A ordem do menu (22/12/2026, a lista do Levi: "Refaz a ordem no nexus"). As telas de dentro da Validação de dados não são
+# itens: ficam junto dela para a lista de Base → Acessos. A 1ª é a que o cartão da Performance no Início abre.
+_ORDEM_DO_MENU = ("sala-de-controle", "analise-das-usinas", "analise-de-inversores", "gerencial",
+                  "validacao", "etm", "coletas", "coletas/recoleta", "limitacoes", "monitor-ronda", "comentarios", "equipe")
+TORRE.telas.sort(key=lambda t: _ORDEM_DO_MENU.index(t.id) if t.id in _ORDEM_DO_MENU else len(_ORDEM_DO_MENU))
 
 bp = TORRE.criar_blueprint(__name__)
 

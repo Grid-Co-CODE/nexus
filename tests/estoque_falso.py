@@ -56,6 +56,11 @@ tipo 8 em cada lado (com a nota e o documento) e soma no destino. `almoxarifados
 `exige_aprovacao` (verdadeiro para os de `aprovacao_transferencia=`; o Nexus recusa esses, e o falso, se chamado assim mesmo,
 transfere como os outros). `.transferencias` guarda o que se mandou. O falso SUPÕE (PROVA PENDENTE no
 Fracttal de verdade): o mesmo id da transferência nos dois lados.
+A peça "Controlado por serial" (22/12/2026): `series=` `{id_item: {id_almox: [séries]}}` (e a que `criar_peca(serial=True)`
+faz) e `com_lote=`, os id_item de lote. Como provado no Fracttal de verdade: o saldo dela entra sozinho, mas o fechamento com o
+saldo diferente do nº de séries é `Recusado` (`ERROR_STOCK_MODE`) e o almoxarifado fica no modo 2; a série que já existe, em
+qualquer almoxarifado, é `Recusado` (`ITEM_SERIAL_DUPLICATED`). `controle` não conta como chamada (no de verdade sai da leitura
+guardada). O falso SUPÕE que mexer em série fora do modo 2 é erro.
 `mover` e `definir_modo` não são do contrato (nem contam como chamada): o teste os usa para simular o que acontece fora do
 inventário (uma OS que lança peça, uma compra que entra, um almoxarifado que ficou em inventário físico).
 """
@@ -88,7 +93,7 @@ def _operacao(f):
 class EstoqueFalso(Estoque):
     def __init__(self, saldos: dict, *, perder_resposta=(), limite_em=None, expirar_em=None, agora=None,
                  pecas_do_catalogo=None, requisicoes=None, detalhes=None, responsaveis=None, aprovacao_transferencia=(),
-                 inativos=(), almoxarifados=None, com_serie_ou_lote=()):
+                 inativos=(), almoxarifados=None, com_serie_ou_lote=(), series=None, com_lote=()):
         """`saldos`: `{id_almox: {id_item: saldo}}`, ou o item como `{"saldo", "minimo", "maximo", "codigo", "unidade",
         "criticidade"}` quando o teste precisa da régua, do código, da unidade ou da criticidade (o que falta é None, e o
         código, a unidade e a criticidade, vazios). Todo item de `saldos` já está ligado."""
@@ -116,6 +121,11 @@ class EstoqueFalso(Estoque):
         self._aprova_transf = {str(a) for a in (aprovacao_transferencia or ())}
         self._inativos = {str(a) for a in (inativos or ())}
         self._serie_ou_lote = {str(i) for i in (com_serie_ou_lote or ())}           # os id_item com série ou lote
+        # as séries: {id_item: {id_almox: {série: id}}}; a peça que está aqui é "Controlado por serial"
+        self._n_serie = 70_000
+        self._series = {str(i): {str(a): {s: self._nova_serie() for s in ss} for a, ss in por.items()}
+                        for i, por in (series or {}).items()}
+        self._lotes = {str(i) for i in (com_lote or ())}
         # a lista dos almoxarifados: {id: {"nome", "local", "codigo"}}; sem ela, um por almoxarifado de `saldos`, sem local
         self._almoxes = {str(k): dict(v) for k, v in (almoxarifados or {}).items()}
         self._transf: dict[str, dict] = {}
@@ -168,6 +178,10 @@ class EstoqueFalso(Estoque):
         if nome in self._perder and nome not in self._perdidas:
             self._perdidas.add(nome)
             raise ConnectionError(f"a resposta de {nome} se perdeu (de mentira): o Fracttal já gravou")
+
+    def _nova_serie(self) -> str:
+        self._n_serie += 1
+        return str(self._n_serie)
 
     def _nova_ligacao(self) -> str:
         self._n_ligacao += 1
@@ -223,6 +237,9 @@ class EstoqueFalso(Estoque):
             raise Recusado("não há ajuste de inventário aberto para fechar", "fechar_ajuste")
         if not ref:
             raise ValueError("o fechamento precisa da referência")
+        if any(len(self._series[i].get(a, {})) != (v["saldo"] or 0) for i, v in self._itens.get(a, {}).items()
+               if i in self._series):
+            raise Recusado("ERROR_STOCK_MODE", "fechar_ajuste")
         quando = self._iso()
         for id_item, antes in self._sessoes.pop(a, {}).items():
             self._movimento(a, id_item, "saida", antes or 0.0, ref, quando)
@@ -306,9 +323,37 @@ class EstoqueFalso(Estoque):
         if mx is not None:
             item["maximo"] = mx
 
+    def controle(self, id_almox: str, id_item: str) -> str:
+        self._item(id_almox, id_item)
+        return "lote" if str(id_item) in self._lotes else "serial" if str(id_item) in self._series else ""
+
+    @_operacao
+    def series(self, id_almox: str, id_item: str) -> dict[str, str]:
+        return dict(self._series.get(str(id_item), {}).get(str(id_almox), {}))
+
+    @_operacao
+    def incluir_serie(self, id_almox: str, id_item: str, serie: str) -> None:
+        if self._modos.get(str(id_almox), 0) != 2:
+            raise Recusado("a série só entra com o almoxarifado em ajuste de inventário", "incluir_serie")
+        if any(serie.casefold() == s.casefold() for por in self._series.values() for ss in por.values() for s in ss):
+            raise Recusado("ITEM_SERIAL_DUPLICATED", "incluir_serie")
+        self._series[str(id_item)].setdefault(str(id_almox), {})[serie] = self._nova_serie()
+
+    @_operacao
+    def tirar_serie(self, id_serie: str) -> None:
+        for por in self._series.values():
+            for a, ss in por.items():
+                for s, i in list(ss.items()):
+                    if i == str(id_serie):
+                        if self._modos.get(a, 0) != 2:
+                            raise Recusado("a série só sai com o almoxarifado em ajuste de inventário", "tirar_serie")
+                        del ss[s]
+                        return
+        raise Recusado("a série não existe", "tirar_serie")
+
     @_operacao
     def criar_peca(self, codigo: str, nome: str, unidade: str = "UNIDADE", descricao: str = "",
-                   grupos: dict | None = None) -> str:
+                   grupos: dict | None = None, serial: bool = False) -> str:
         codigo, nome, descricao = str(codigo or "").strip(), str(nome or "").strip(), str(descricao or "").strip()
         if not codigo or not nome:
             raise ValueError("a peça precisa de código e de nome")
@@ -320,6 +365,8 @@ class EstoqueFalso(Estoque):
         self._catalogo[str(self._n_item)] = {"codigo": codigo, "nome": nome, "unidade": unidade,
                                              **({"descricao": descricao} if descricao else {}),
                                              **({"grupos": corpo} if corpo else {})}
+        if serial:
+            self._series[str(self._n_item)] = {}
         return str(self._n_item)
 
     @_operacao

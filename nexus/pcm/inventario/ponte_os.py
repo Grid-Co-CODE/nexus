@@ -194,14 +194,15 @@ def curadoria_cadastrar():
     outras decisões da curadoria só gravam no livro e ficam em `/t/pcm/pecas/inventario/curadoria/decidir`. Desde 12/11/2026 o
     formulário traz também o Tipo e as Classificações (`tipo`, `classificacao_1`, `classificacao_2`: o id da opção, ou vazio
     para "sem"), conferidos contra as opções do Fracttal (a mesma cópia de 1 h da rota `classificacoes`) antes de criar: o id que
-    não está nelas é 400 e nada vai ao Fracttal."""
+    não está nelas é 400 e nada vai ao Fracttal. Desde 22/12/2026, o "Controlado por serial" (`serial`) com as `series`."""
     f = request.form
     # sem nenhum dos três campos (a página sem as opções), None: o cadastro repete os da reserva, se houver (a revisão, M3)
     grupos = {c: f.get(c) for c in CL.CAMPOS if f.get(c) is not None} or None
     r = _com_o_fracttal(CURADORIA, lambda est: curadoria.decidir(
         current_app.config, str(f.get("contagem") or "").strip(), str(f.get("linha") or "").strip(), "cadastrar",
         sigla=f.get("sigla"), nome=f.get("nome"), unidade=f.get("unidade"), estoque=est, pessoa=quem.do_pedido(),
-        grupos=grupos, opcoes_grupos=lambda: CL.guardadas(est))["texto"], ao="cadastro")
+        grupos=grupos, opcoes_grupos=lambda: CL.guardadas(est), serial=f.get("serial") == "1",
+        series=f.get("series"))["texto"], ao="cadastro")
     return r if not isinstance(r, str) else _ok("pcm_curadoria_aviso", r, CURADORIA)
 
 

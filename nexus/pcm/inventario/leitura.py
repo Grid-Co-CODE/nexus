@@ -227,6 +227,19 @@ def curadoria_da(cfg, contagem_id: str, linhas_da_curadoria: list[dict] | None =
             for k, (_, l) in ultima.items()}
 
 
+def series_digitadas(cfg, contagem_id: str) -> dict[str, list[str]]:
+    """`{ID da linha: [séries]}` que o PCM digitou ao cadastrar a peça "Controlado por serial" (22/12/2026), do `dados` cifrado
+    da decisão. À parte da `curadoria_da`: só a gravação as quer, e a `curadoria_da` roda para cada contagem da lista."""
+    out = {}
+    for l in F.ler(cfg)[F.ABA_CURADORIA]:
+        if (_txt(l.get("contagem_id")) == _txt(contagem_id) and _txt(l.get("decisao")) == "cadastrar"
+                and _txt(l.get("dados_cifrados"))):
+            series = F.decifrar(cfg, F.ABA_CURADORIA, l).get("series")
+            if isinstance(series, list) and series:
+                out[_id(l.get("chave_linha"))] = [str(s) for s in series]
+    return out
+
+
 def revisao_da(cfg, contagem_id: str, motivos: bool = True) -> dict:
     """O que o PCM já fez na revisão desta contagem, na forma que as contas pedem (`contas.itens_do_lote`): `tiradas`
     {id_item: motivo}, `corrigidos` {id_item: número}, com `motivos_corrigidos` {id_item: motivo}, e `recontar` {id_item:

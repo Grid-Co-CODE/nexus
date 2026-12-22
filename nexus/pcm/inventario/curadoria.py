@@ -553,6 +553,10 @@ def _os_dados(l: dict, separador: str) -> str:
     return " · ".join(partes)
 
 
+def _sem_a_serie(l: dict) -> dict:
+    return {k: v for k, v in l.items() if k != "Número de série"}
+
+
 def descricao_dos_dados(l: dict) -> str:
     """"Fabricante: X · Modelo: Y · Série: Z", o que o cartão lembra de completar na tela do Fracttal depois de cadastrar (só
     os três dados: o Tipo e a Classificação que ficarem "sem", quem lembra é o quadro das seleções e o `completar_no_fracttal`).
@@ -570,6 +574,8 @@ def completar_no_fracttal(l: dict, decisao: dict | None) -> str:
     curadoria (as outras decisões não criaram peça a completar) e só com algo a completar."""
     if not decisao or _txt(decisao.get("decisao")) != "cadastrar":
         return ""
+    if decisao.get("serial"):                   # a série vai ao Fracttal com a contagem: não há o que completar dela
+        l = _sem_a_serie(l)
     partes = [p for p in (_os_dados(l, " "),) if p] + CL.faltam(decisao.get("grupos"))
     return f"Complete no Fracttal: {' · '.join(partes)}" if partes else ""
 
@@ -729,7 +735,7 @@ def pendencias(cfg, mapa: dict | None = None) -> list[dict]:
             chave = _id(l.get("ID da linha"))
             d = decididas.get((cid, chave))
             if d is not None:
-                d = dict(d, grupos=_grupos_gravados(cfg, d))
+                d = dict(d, **_do_cadastro(cfg, d))
             como, tipo = _id(l.get("Identificado como")), _txt(l.get("Tipo")).lower()
             out.append({
                 "contagem_id": cid, "chave_linha": chave, "tipo": _txt(l.get("Tipo")).lower(),
@@ -746,6 +752,10 @@ def pendencias(cfg, mapa: dict | None = None) -> list[dict]:
                 "unidade_av": _txt(l.get("_unidade_av")), "av_repetido": bool(l.get("_av_repetido")),
                 "fabricante": _dado(l.get("Fabricante")), "modelo": _dado(l.get("Modelo")),
                 "serie": _dado(l.get("Número de série")), "lembrar_no_fracttal": descricao_dos_dados(l),
+                # o "Controlado por serial" (22/12/2026): as séries lidas, uma por linha, e o lembrete sem a série, que aí vai pela
+                # contagem
+                "series_lidas": "\n".join(C.series_do_texto(l.get("Número de série"))),
+                "lembrar_com_serial": descricao_dos_dados(_sem_a_serie(l)),
                 "completar_no_fracttal": completar_no_fracttal(l, d),
                 "fotos": _fotos_da_linha(cfg, l),
                 "sugestao": sugerir(l.get("Descrição"), idx, siglas(cfg, l.get("ID do almoxarifado")))
@@ -755,18 +765,21 @@ def pendencias(cfg, mapa: dict | None = None) -> list[dict]:
                 "decisao": None if d is None else {
                     "decisao": _txt(d.get("decisao")), "id_item": _id(d.get("id_item")),
                     "codigo_criado": _txt(d.get("codigo_criado")), "quando": _txt(d.get("decidida_em")),
-                    "quando_txt": _quando_txt(d.get("decidida_em")), "grupos": d.get("grupos")}})
+                    "quando_txt": _quando_txt(d.get("decidida_em")), "grupos": d.get("grupos"),
+                    "serial": bool(d.get("serial"))}})
     return out
 
 
-def _grupos_gravados(cfg, d: dict) -> dict | None:
-    """As descrições do Tipo e das Classificações que o cadastro mandou ao Fracttal (`{campo: descrição}`, do `dados` cifrado
-    da decisão), ou None: a decisão que não é `cadastrar`, a de antes de 12/11/2026 (sem o registro) e o `dados` que não se
-    abre (aí o lembrete pede os três, o que não engana)."""
+def _do_cadastro(cfg, d: dict) -> dict:
+    """O que o cadastro mandou ao Fracttal, do `dados` cifrado da decisão: `grupos`, as descrições do Tipo e das Classificações
+    (`{campo: descrição}`), e `serial`, a peça "Controlado por serial" (22/12/2026). `grupos` None: a decisão que não é
+    `cadastrar`, a de antes de 12/11/2026 (sem o registro) e o `dados` que não se abre (aí o lembrete pede os três, o que não
+    engana)."""
     if _txt(d.get("decisao")) != "cadastrar" or not _txt(d.get("dados_cifrados")):
-        return None
-    g = F.decifrar(cfg, F.ABA_CURADORIA, d).get("grupos")
-    return g if isinstance(g, dict) else None
+        return {"grupos": None, "serial": False}
+    dados = F.decifrar(cfg, F.ABA_CURADORIA, d)
+    g = dados.get("grupos")
+    return {"grupos": g if isinstance(g, dict) else None, "serial": bool(dados.get("serial"))}
 
 
 # ── o controle do cadastro: o código reservado antes de criar ───────────────────────────────────────────────────────
@@ -870,7 +883,8 @@ def _nome_igual(a, b) -> bool:
     return " ".join(_txt(a).split()).casefold() == " ".join(_txt(b).split()).casefold()
 
 
-def _conferir_a_reserva(reserva: dict, sigla: str, nome: str, unidade: str, grupos: dict | None = None) -> None:
+def _conferir_a_reserva(reserva: dict, sigla: str, nome: str, unidade: str, grupos: dict | None = None,
+                        serial: bool = False) -> None:
     """A nova tentativa de uma linha que já reservou código tem de vir com os MESMOS dados: o código reservado é de uma peça com
     aquela sigla, aquele nome e aquela unidade, e uma tentativa com outros dados criaria, se a anterior não chegou ao Fracttal,
     uma peça diferente da que a pessoa pensa ter pedido, ou, se chegou, ligaria a decisão a uma peça com o nome errado. A
@@ -886,6 +900,8 @@ def _conferir_a_reserva(reserva: dict, sigla: str, nome: str, unidade: str, grup
         diferencas.append(f"a unidade ({_txt(reserva.get('unidade')).lower()}, e não {unidade.lower()})")
     if isinstance(reserva.get("grupos"), dict) and reserva["grupos"] != (grupos or {}):
         diferencas.append("o Tipo ou a Classificação")
+    if bool(reserva.get("serial")) != serial:            # a reserva de antes de 22/12/2026, sem a chave, criou sem o controle
+        diferencas.append('o "Controlado por serial"')
     if diferencas:
         raise Conflito(f"Uma tentativa anterior desta linha já reservou o código {_txt(reserva.get('codigo'))}, e esta vem com "
                        f"outro dado: {'; '.join(diferencas)}. Repita com os dados da reserva (a página já vem preenchida com "
@@ -927,12 +943,34 @@ def _ids_dos_grupos(grupos: dict | None) -> dict[str, str]:
     return {c: v["id"] for c, v in (grupos or {}).items()}
 
 
-def _criar(estoque, codigo, nome, unidade, ids: dict) -> str:
-    """O `criar_peca` com o Tipo e as Classificações só quando vieram (a assinatura de antes vale para quem não os manda)."""
-    return str(estoque.criar_peca(codigo, nome, unidade, **({"grupos": ids} if ids else {})))
+def _criar(estoque, codigo, nome, unidade, ids: dict, serial: bool = False) -> str:
+    """O `criar_peca` com o Tipo, as Classificações e o serial só quando vieram (a assinatura de antes vale para quem não os
+    manda)."""
+    return str(estoque.criar_peca(codigo, nome, unidade, **({"grupos": ids} if ids else {}),
+                                  **({"serial": True} if serial else {})))
 
 
-def _cadastrar(cfg, contagem_id, chave, almox, sigla, nome, unidade, estoque, grupos=None) -> tuple[str, str, bool]:
+SERIE_MAX = 80
+
+
+def _series_da_peca(l: dict, texto) -> list[str]:
+    """As séries que o PCM digitou para a peça "Controlado por serial": uma por unidade da linha, sem repetir. O Fracttal só
+    fecha o ajuste assim (`gravacao.conflito_da_serie`): conferir aqui, com quem sabe a resposta, evita o conflito depois."""
+    n = A.contado(l.get("Contado")) or 0
+    series = C.series_do_texto(texto)
+    if n != int(n):
+        raise ValueError(f"A peça controlada por serial se conta por unidade inteira, e esta linha tem {fmt(n)}. "
+                         "Nada foi enviado ao Fracttal.")
+    if len(series) != n:
+        raise ValueError(f"Informe um número de série por unidade, sem repetir: a contagem tem {int(n)} e vieram "
+                         f"{len(series)}. Nada foi enviado ao Fracttal.")
+    if any(len(s) > SERIE_MAX for s in series):
+        raise ValueError(f"Um número de série passa de {SERIE_MAX} letras: ponha um por linha. Nada foi enviado ao Fracttal.")
+    return series
+
+
+def _cadastrar(cfg, contagem_id, chave, almox, sigla, nome, unidade, estoque, grupos=None,
+               serial: bool = False) -> tuple[str, str, bool]:
     """Cria a peça no Fracttal sem duplicar. Devolve (id do item, código, criou agora).
 
     Linha SEM reserva: escolhe o próximo código da sigla (a lista do Fracttal e as reservas de todas as contagens), RESERVA-O no
@@ -956,7 +994,7 @@ def _cadastrar(cfg, contagem_id, chave, almox, sigla, nome, unidade, estoque, gr
         reserva = _ler_reservas(arq).get(chave)
     if isinstance(reserva, dict) and _txt(reserva.get("codigo")):
         codigo = _txt(reserva["codigo"])             # o código desta linha já foi escolhido numa tentativa anterior
-        _conferir_a_reserva(reserva, sigla, nome, unidade, ids)
+        _conferir_a_reserva(reserva, sigla, nome, unidade, ids, serial)
         achada = estoque.peca(codigo)                # criou e perdeu a resposta? então só falta o ID
         if achada is not None:
             _conferir_o_nome_da_peca(achada, reserva, codigo)
@@ -967,11 +1005,11 @@ def _cadastrar(cfg, contagem_id, chave, almox, sigla, nome, unidade, estoque, gr
             with _ARQUIVO.de(arq.name):
                 reservas = _ler_reservas(arq)
                 reservas[chave] = {"codigo": codigo, "sigla": sigla, "nome": nome, "unidade": unidade, "grupos": ids,
-                                   "grupos_desc": {c: v["descricao"] for c, v in (grupos or {}).items()},
+                                   "grupos_desc": {c: v["descricao"] for c, v in (grupos or {}).items()}, "serial": serial,
                                    "reservado_em": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
                 _gravar_reservas(arq, reservas)      # ANTES de criar: se a resposta se perder, a nova tentativa sabe qual era
     try:
-        return _criar(estoque, codigo, nome, unidade, ids), codigo, True
+        return _criar(estoque, codigo, nome, unidade, ids, serial), codigo, True
     except E.Recusado:
         # o Fracttal recusou com todas as letras (o `success: false`): nada foi criado. A reserva sai, para a nova tentativa com
         # os dados corrigidos não ficar presa no "repita com os dados da reserva" (a revisão final de 27/10/2026). SÓ o
@@ -1046,7 +1084,8 @@ def _cadastrar_avariado(l: dict, nome, unidade, estoque, grupos=None) -> tuple[s
 
 def decidir(cfg, contagem_id: str, chave_linha: str, decisao: str, *, id_item: str | None = None, sigla: str | None = None,
             nome: str | None = None, unidade: str | None = None, motivo: str | None = None,
-            estoque: E.Estoque | None = None, pessoa: dict | None, grupos: dict | None = None, opcoes_grupos=None) -> dict:
+            estoque: E.Estoque | None = None, pessoa: dict | None, grupos: dict | None = None, opcoes_grupos=None,
+            serial: bool = False, series: str | None = None) -> dict:
     """Registra a decisão do PCM sobre uma linha da contagem e devolve `{"decisao", "id_item", "codigo", "criada", "texto"}`.
 
     - `cadastrar` (achado fora do catálogo): cria a peça (`estoque.criar_peca`, no login de quem decide) com `sigla`, `nome` e
@@ -1061,6 +1100,8 @@ def decidir(cfg, contagem_id: str, chave_linha: str, decisao: str, *, id_item: s
     Fracttal, `classificacao.guardadas`, ou a função que as dá) antes de qualquer pedido: o id que não está nelas é
     `ValueError`. Só os que vieram vão ao `criar_peca`, e a decisão guarda as descrições (`dados["grupos"]`, cifrado). `grupos`
     None (a página que não teve as opções e não mandou os campos) repete os da reserva de uma tentativa anterior, se houver.
+    `serial` (22/12/2026, só no achado): a peça nasce "Controlado por serial", e `series` é o texto com uma série por unidade
+    (`_series_da_peca`), que a decisão guarda (`dados["series"]`, cifrado) e a gravação da contagem lança.
 
     `ValueError`: o pedido não faz sentido (nada foi feito). `Conflito`: a linha já foi decidida ou a contagem já não está
     aberta. `Recusada`: o livro (ou o controle do código) não deixou. O Fracttal levanta `Limite`, `SemLogin` e `ErroFracttal`.
@@ -1087,6 +1128,8 @@ def decidir(cfg, contagem_id: str, chave_linha: str, decisao: str, *, id_item: s
         cadastradas = {_id(r.get("id_item")): _txt(r.get("codigo_criado")) for r in livro[F.ABA_CURADORIA]
                        if _txt(r.get("decisao")) == "cadastrar" and _id(r.get("id_item"))}
         codigo, criada, texto, escolhidos, reserva = "", False, "", {}, None
+        serial = bool(serial) and decisao == "cadastrar" and tipo != "avariado"     # a avariada (-AV) segue sem o controle
+        as_series = _series_da_peca(l, series) if serial else []
         if decisao == "cadastrar":
             reserva = _reserva_da_linha(cfg, cid, chave) if tipo != "avariado" else None
             if grupos is None and isinstance(reserva, dict) and isinstance(reserva.get("grupos"), dict):
@@ -1107,8 +1150,9 @@ def decidir(cfg, contagem_id: str, chave_linha: str, decisao: str, *, id_item: s
                 texto = (f"A peça {codigo} já existe no Fracttal: as unidades avariadas contam nela nesta contagem, sem "
                          "criar outra.")
         elif decisao == "cadastrar":
-            id_final, codigo, criada = _cadastrar(cfg, cid, chave, almox, sigla, nome, unidade, estoque, escolhidos)
-            texto = (f"Peça cadastrada no Fracttal: {codigo}." if criada else
+            id_final, codigo, criada = _cadastrar(cfg, cid, chave, almox, sigla, nome, unidade, estoque, escolhidos,
+                                                  serial)
+            texto = (f"Peça cadastrada no Fracttal: {codigo}{', controlada por serial' if serial else ''}." if criada else
                      f"A peça {codigo} já estava no Fracttal (a tentativa anterior a criou): usei ela, sem criar outra.")
             if not criada and isinstance(reserva, dict) and "grupos" not in reserva:
                 # a reserva de antes de 12/11/2026 (sem a chave): a peça achada foi criada sem o Tipo e as Classificações, e
@@ -1170,6 +1214,8 @@ def decidir(cfg, contagem_id: str, chave_linha: str, decisao: str, *, id_item: s
                 # completar só o que ficou "sem" (`completar_no_fracttal`; sem a chave, os três); cifrado com a unidade
                 if escolhidos:
                     dados["grupos"] = {c: v["descricao"] for c, v in escolhidos.items()}
+                if serial:
+                    dados.update(serial=True, series=as_series)
             if dados:
                 linha["dados"] = dados
             F.acrescentar(cfg, F.ABA_CURADORIA, [linha])
@@ -1222,7 +1268,7 @@ def _pagina(*, erro: str = "", status: int = 200):
         # fotos deles também (30/10/2026), como a descrição, e o lembrete de completá-los da peça já cadastrada (04/11/2026)
         # e a sigla e a classificação sugeridas (11 e 12/11/2026), que saem do que o técnico escreveu
         lista = [dict(p, descricao="", foto="", foto_id="", tem_foto=False, reserva=None, fabricante="", modelo="", serie="",
-                      lembrar_no_fracttal="", completar_no_fracttal="", fotos=[], sugestao=None, classificacao=None)
+                      lembrar_no_fracttal="", series_lidas="", lembrar_com_serial="", completar_no_fracttal="", fotos=[], sugestao=None, classificacao=None)
                  for p in lista]
     pendentes = [p for p in lista if p["decisao"] is None]
     # a barra de cliente e usina e os números que filtram (22/12/2026); a busca só leva o que quem abriu pode ver (a `lista`)

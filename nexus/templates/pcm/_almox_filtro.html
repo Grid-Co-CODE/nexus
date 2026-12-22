@@ -1,7 +1,8 @@
 {# A barra de filtro do Almoxarifado, a mesma em todas as partes (22/12/2026; o mockup do PCM: "Filtro de cliente fixo: escolhe
    uma vez e vale para todas as abas"). Cliente e Usina na frente, com o rótulo em cima do campo; o que é só da parte entra
    depois (o `caller`), e a busca fecha a linha. Filtra na própria página (filtro-local.js), e o pcm/_almox_abas.html leva o
-   cliente e a usina no link das outras partes. `f` é o `almox_filtro.barra`: `clientes`, `usinas`, `cliente`, `usina`.
+   cliente e a usina no link das outras partes. `f` é o `almox_filtro.barra`: `clientes`, `usinas`, `cliente`, `usina`. Sem a
+   `dica`, a barra vem sem a busca (a Visão geral dos supervisores, que tem poucas linhas).
    Uso:  {% from "pcm/_almox_filtro.html" import barra %}
          {% call barra('ct-f', f, 'Almoxarifado ou contagem') %}...campos a mais...{% endcall %} #}
 {% macro campo(id, nome, rotulo, todos, opcoes, valor='') %}
@@ -16,9 +17,9 @@
   {{ campo(id, 'cliente', 'Cliente', 'Todos', f.clientes, f.cliente) }}
   {{ campo(id, 'usina', 'Usina', 'Todas', f.usinas, f.usina) }}
   {% if caller %}{{ caller() }}{% endif %}
-  <span class="alm-campo alm-campo--busca"><label class="gc-rotulo" for="{{ id }}-busca">Buscar</label>
+  {% if dica %}<span class="alm-campo alm-campo--busca"><label class="gc-rotulo" for="{{ id }}-busca">Buscar</label>
   <input id="{{ id }}-busca" name="busca" class="gc-campo" type="search" placeholder="{{ dica }}" autocomplete="off"
-         data-fl-texto="contem" value="{{ busca }}"></span>
+         data-fl-texto="contem" value="{{ busca }}"></span>{% endif %}
   <a class="cn-filtro-ativo" href="?" data-fl-limpar hidden>Limpar</a>
 </form>
 {% endmacro %}

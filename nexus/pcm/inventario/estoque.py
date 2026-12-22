@@ -72,6 +72,13 @@ MOVIMENTOS = "inventories.movements_new_list"
 DETALHES = "inventories.movements_details_list"
 DECIDIR_REQUISICAO = "inventories.outputs_orders_update"
 SAIDA = "inventories.outputs_insert"
+# A peça "Controlado por serial" (22/12/2026; provado no almoxarifado de teste e desfeito): ela nasce com o controle ligado pelo
+# `is_serial_control` do `item_insert`, e só ali (a que já teve movimento não liga mais, `SERIAL_CONTROL_ERROR`). No ajuste, o
+# saldo só fecha com uma série por unidade: com a quantidade sozinha o `stock` entra, o fechamento é recusado
+# (`ERROR_STOCK_MODE`) e o almoxarifado INTEIRO fica travado no modo 2. As séries entram e saem com o ajuste aberto
+SERIES = "inventories.items_serials_stock_list"
+INCLUIR_SERIE = "inventories.items_serials_insert"
+TIRAR_SERIE = "inventories.items_serials_delete"
 RESPONSAVEIS = "personnel.responsibles_list"
 # o pessoal do Fracttal, com o e-mail (medido em 12/11/2026: a lista dos responsáveis NÃO tem a coluna `email`; a do pessoal
 # tem o `account_email`, o da conta de login, e o `email`, com os MESMOS `id` da lista dos responsáveis)
@@ -340,11 +347,16 @@ def _corpo_da_transferencia(uid: str, id_origem, id_destino, nome_destino: str, 
         "description": str(nota or ""), "status_display": "", "items": [linha], "idInternal": uid}
 
 
+def controle_da_linha(linha_saldo: dict | None) -> str:
+    """O controle da peça no Fracttal: "lote", "serial" ou "" (nenhum). O de lote vence: o Nexus não lança lote nenhum."""
+    linha = linha_saldo or {}
+    return "lote" if _sim(linha.get("is_lot_control")) else "serial" if _sim(linha.get("is_serial_control")) else ""
+
+
 def serie_ou_lote(linha_saldo: dict | None) -> bool:
     """A peça com controle de série ou de lote (a tela do Fracttal pede os números de série ou o lote na transferência, e isso
     não foi provado): o Nexus recusa antes de gravar."""
-    linha = linha_saldo or {}
-    return _sim(linha.get("is_serial_control")) or _sim(linha.get("is_lot_control"))
+    return bool(controle_da_linha(linha_saldo))
 
 
 def mapa_das_pecas(linhas) -> dict[str, dict[str, str]]:
@@ -553,14 +565,33 @@ class Estoque(abc.ABC):
         saldo nem gera movimento."""
 
     @abc.abstractmethod
+    def controle(self, id_almox: str, id_item: str) -> str:
+        """"serial", "lote" ou "" (`controle_da_linha`), da linha do saldo que o `ler` guardou (sem ela, lê): a gravação
+        pergunta peça a peça depois de ler, e não gasta um pedido por peça. ValueError se a peça não está ligada."""
+
+    @abc.abstractmethod
+    def series(self, id_almox: str, id_item: str) -> dict[str, str]:
+        """As séries da peça no almoxarifado: `{série: id da série no Fracttal}` (o id é o que o `tirar_serie` pede)."""
+
+    @abc.abstractmethod
+    def incluir_serie(self, id_almox: str, id_item: str, serie: str) -> None:
+        """Põe a série na peça do almoxarifado, com o ajuste aberto. A que já existe no Fracttal é `Recusado`
+        (`ITEM_SERIAL_DUPLICATED`). Não é idempotente: quem repete depois de uma resposta perdida lê as `series` antes."""
+
+    @abc.abstractmethod
+    def tirar_serie(self, id_serie: str) -> None:
+        """Tira a série (o id que as `series` deram), com o ajuste aberto."""
+
+    @abc.abstractmethod
     def criar_peca(self, codigo: str, nome: str, unidade: str = "UNIDADE", descricao: str = "",
-                   grupos: dict | None = None) -> str:
+                   grupos: dict | None = None, serial: bool = False) -> str:
         """Cria a peça (tipo 4) no catálogo do Fracttal. Devolve o id do item. `descricao` vai no `description` do
         `item_insert` (o campo que a tela do passo 0 manda vazio); sem ela, vazio. **Ninguém a usa** (revisão final de
         31/10/2026): a resposta do `item_insert` traz o `description` como "<nome>    { CODE }", um campo de exibição, e não foi
         provado o que escrevê-lo faz com o catálogo do cliente; a curadoria não manda o fabricante, o modelo e a série por aqui
         (a tela lembra de completá-los no Fracttal). `grupos` (12/11/2026): `{campo: id}` do Tipo e das Classificações
-        (`GRUPOS`), só os que vieram; o vazio não vai (`corpo_dos_grupos`)."""
+        (`GRUPOS`), só os que vieram; o vazio não vai (`corpo_dos_grupos`). `serial` (22/12/2026): a peça nasce "Controlado por
+        serial"; é a única hora, porque o Fracttal não liga o controle na peça que já teve movimento."""
 
     @abc.abstractmethod
     def requisicoes(self, desde_dias: int = 90, agora=None) -> list[dict]:
@@ -980,7 +1011,7 @@ class EstoqueFracttal(Estoque):
         return self._pai
 
     def criar_peca(self, codigo: str, nome: str, unidade: str = "UNIDADE", descricao: str = "",
-                   grupos: dict | None = None) -> str:
+                   grupos: dict | None = None, serial: bool = False) -> str:
         codigo, nome, descricao = str(codigo or "").strip(), str(nome or "").strip(), str(descricao or "").strip()
         if not codigo or not nome:
             raise ValueError("a peça precisa de código e de nome")
@@ -991,7 +1022,7 @@ class EstoqueFracttal(Estoque):
             extra["id_parent"] = pai                     # debaixo do local das peças, e não na raiz de Ativos
         r = self._rpc(CRIAR, {
             "id_type_item": TIPO_PECA, "field_1": nome, "code": codigo, "id_unit": id_unit,
-            "units_description": descricao_da_unidade, "active": True, "description": descricao, "is_serial_control": False,
+            "units_description": descricao_da_unidade, "active": True, "description": descricao, "is_serial_control": bool(serial),
             "is_lot_control": False, "visible_to_all": False, "ids_batch": [], "associate_warehouses": [],
             "associate_third_parties": [], "attached": [], "files": [], "custom_fields": [], **extra})
         return self._id_do_dado(r, CRIAR)
@@ -1102,6 +1133,33 @@ class EstoqueFracttal(Estoque):
 
     def serie_ou_lote(self, id_almox: str, id_item: str) -> bool:
         return serie_ou_lote(self._linha_crua(id_almox, id_item))
+
+    # a peça controlada por serial (22/12/2026)
+    def controle(self, id_almox: str, id_item: str) -> str:
+        return controle_da_linha(self._linha_crua(id_almox, id_item))
+
+    def series(self, id_almox: str, id_item: str) -> dict[str, str]:
+        base = {"filter": [], "sort": [], "is_tree": False, "node": None, "id_warehouse": _id(id_almox), "id_item": _id(id_item)}
+        out = {}
+        for l in self._linhas(SERIES, base):
+            if isinstance(l, dict) and _sim(l.get("waiting_delete")):
+                continue                                     # tirada neste ajuste, à espera do fechamento
+            serie = str(l.get("description") or "").strip() if isinstance(l, dict) else ""
+            if not serie or l.get("id") is None:
+                raise ErroFracttal("linha de série sem a série ou sem o id", SERIES)
+            out[serie] = str(l["id"])
+        return out
+
+    def incluir_serie(self, id_almox: str, id_item: str, serie: str) -> None:
+        s = str(serie or "").strip()
+        if not s:
+            raise ValueError("a série está vazia")
+        uid = str(uuid.uuid4())                              # o corpo da tela: a linha nova vai com o id e o idInternal dela
+        self._rpc(INCLUIR_SERIE, {"id": uid, "description": s, "id_warehouse": _id(id_almox), "id_item": _id(id_item),
+                                  "idInternal": uid})
+
+    def tirar_serie(self, id_serie: str) -> None:
+        self._rpc(TIRAR_SERIE, {"id": _id(id_serie)})
 
     def achar_transferencia(self, id_almox: str, codigo: str, desde_iso: str) -> dict | None:
         alvo = str(codigo or "").strip().upper()
