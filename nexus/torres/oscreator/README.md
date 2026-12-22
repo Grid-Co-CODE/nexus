@@ -4023,3 +4023,16 @@ fila inteira (o caminho até o servidor desiste antes: o "servidor não responde
   em ~1,5 s, o pedido responde 202 sem esperar e o PDF sai com as 30; a foto que falha uma vez vem na 2ª, e a que falha
   duas sai como "não veio" sem 3ª). No ar: o PDF de uma OS com mais de 60 fotos sai sem
   "não veio", e o card mostra "Montando o PDF: X de N fotos" enquanto a fila anda.
+
+## A ocorrência da OS de tracker e de string (22/12/2026)
+
+- **O caso** (Levi: "erro recorrente quando tento abrir OS de tracker"): "1 ocorrência NÃO foi registrada — a OS existe, a
+  linha não. RelayIndisponivel: a plataforma não respondeu em https://....trycloudflare.com". A linha dos tickets é gravada
+  pela Plataforma de Performance (`/api/tickets/...`, com o login do Fracttal da pessoa), e o endereço dela era lido do banco
+  (`os_creator/plataforma`), publicado pelo túnel da plataforma do PC. No servidor não há túnel: o banco ficou com o de
+  03/12, morto, e a última ocorrência gravada era de 02/12.
+- **Agora** o endereço é fixo (`tickets_escrita.RELAY_URL`, o mesmo domínio do banco); ninguém mais lê a aba `plataforma`.
+  Vale para tudo que passa por `tickets_escrita` (a linha, o diário, a aba nova).
+- **Uma tentativa só.** A 2ª existia para reler o endereço do túnel; com ele fixo, só poderia gravar a linha duas vezes.
+- Prova: `tests/test_oscreator_relay_tickets_22_12.py`; e, sem gravar, um login falso contra a plataforma no ar volta "não
+  aceitou seu login do Fracttal" (chegou nela).

@@ -17,7 +17,6 @@ Gravar numa aba fora dessa lista levanta erro em vez de tentar. É trava de cód
 """
 import io
 import os
-import time
 
 import requests
 
@@ -176,17 +175,16 @@ def _confere_liberada(sheet_id):
 # DELA. Assim o token fica num lugar só, e o instalador do GitHub basta. Escrita direta só com
 # OSC_ESCRITA_DIRETA=1 E token local — modo de desenvolvimento, fora da distribuição.
 #
-# A plataforma não tem endereço fixo (quick tunnel do Cloudflare): ela publica a URL atual no
-# banco, em os_creator/plataforma (chave/valor), e é de lá que `url_relay` a lê — aberto.
+# O ENDEREÇO É FIXO (22/12/2026). A plataforma morava no PC, atrás de um túnel do Cloudflare que trocava de endereço, e o
+# app lia o atual no banco (os_creator/plataforma). Ela foi para o servidor, onde não há túnel e ninguém publica nada: o
+# banco ficou com o último, de 03/12, já morto, e toda OS de tracker ou de string saiu sem a ocorrência ("a OS existe, a
+# linha não"). Ela atende no mesmo domínio do banco (`BASE`), e é para lá que a escrita vai.
 RELAY_DIRETO_ENV = "OSC_ESCRITA_DIRETA"
-RELAY_WORKBOOK = "os_creator"
-RELAY_ABA = "plataforma"
-RELAY_URL_TTL = 300                 # s: quanto tempo a URL lida do banco vale sem reler
-_relay = {"url": "", "quando": 0.0, "sheet": None}
+RELAY_URL = "https://app.gridco.com.br"
 
 
 class RelayIndisponivel(RuntimeError):
-    """A plataforma não respondeu (fora do ar, túnel caído ou URL não publicada)."""
+    """A plataforma não respondeu (fora do ar, ou o banco atrás dela)."""
 
 
 class RelayRecusou(EscritaBloqueada):
@@ -197,55 +195,6 @@ def _jwt() -> str:
     # import tardio: o módulo de escrita não puxa o cliente do Fracttal só por ser importado
     import api as _api
     return _api.jwt_sessao()
-
-
-def url_relay(buscar=None, forcar=False, agora=None) -> str:
-    """A URL atual da plataforma, lida do banco. Cache de RELAY_URL_TTL; `forcar` relê.
-
-    `buscar(caminho) -> json` é injetável para o teste. Sem nada publicado, cai para a URL que a
-    pessoa configurou na tela de sugestões (dash_config), se houver; senão RelayIndisponivel."""
-    t = time.time() if agora is None else agora
-    if _relay["url"] and not forcar and t - _relay["quando"] < RELAY_URL_TTL:
-        return _relay["url"]
-
-    def _get(caminho):
-        if buscar is not None:
-            return buscar(caminho)
-        r = requests.get(BASE + caminho, timeout=TIMEOUT)
-        r.raise_for_status()
-        return r.json()
-
-    url = ""
-    try:
-        sid = _relay["sheet"]
-        if sid is None:
-            abas = _get("/api/sheets")
-            abas = abas if isinstance(abas, list) else (abas or {}).get("sheets") or []
-            for a in abas:
-                if a.get("workbook_key") == RELAY_WORKBOOK and a.get("sheet_name") == RELAY_ABA:
-                    sid = a.get("id")
-                    break
-        if sid is not None:
-            _relay["sheet"] = sid
-            pag = _get("/api/sheets/%s/rows?limit=100" % sid)
-            for r in ((pag.get("rows") if isinstance(pag, dict) else pag) or []):
-                v = r.get("values") or []
-                if len(v) >= 2 and str(v[0]) == "tunnel_url":
-                    url = str(v[1] or "").strip().rstrip("/")
-    except Exception:                                    # noqa: BLE001 — cai no fallback
-        url = ""
-    if not url.startswith("http"):
-        try:
-            import api as _api
-            url = _api._dash_url(_api.load_dash_config())
-        except Exception:                                # noqa: BLE001
-            url = ""
-    if not url.startswith("http"):
-        raise RelayIndisponivel(
-            "não achei a plataforma: ela ainda não publicou a URL do túnel no banco (ou está "
-            "fora do ar). Sem ela dá para ler os tickets, mas não para gravar.")
-    _relay.update(url=url, quando=t)
-    return url
 
 
 def _resposta_do_relay(r, metodo: str):
@@ -275,18 +224,14 @@ def _erro_de(r) -> str:
 
 
 def _relay_request(metodo: str, caminho: str, corpo):
-    """Uma chamada à plataforma com o JWT no header. Se a ligação falhar, relê a URL do banco UMA
-    vez e tenta de novo: o túnel pode ter trocado de endereço desde a última leitura."""
+    """Uma chamada à plataforma com o JWT no header. UMA só: a conexão que cai depois do envio não diz se a linha entrou, e
+    repetir gravaria a ocorrência duas vezes (a 2ª tentativa só existia para reler o endereço do túnel)."""
     cab = {"X-Fracttal-JWT": _jwt(), "Content-Type": "application/json"}
-    for tentativa in (1, 2):
-        base = url_relay(forcar=(tentativa == 2))
-        try:
-            r = requests.request(metodo, base + caminho, headers=cab, json=corpo, timeout=TIMEOUT)
-        except requests.ConnectionError as e:
-            if tentativa == 2:
-                raise RelayIndisponivel("a plataforma não respondeu em %s: %s" % (base, str(e)[:120]))
-            continue
-        return _resposta_do_relay(r, metodo)
+    try:
+        r = requests.request(metodo, RELAY_URL + caminho, headers=cab, json=corpo, timeout=TIMEOUT)
+    except requests.ConnectionError as e:
+        raise RelayIndisponivel("a plataforma não respondeu em %s: %s" % (RELAY_URL, str(e)[:120]))
+    return _resposta_do_relay(r, metodo)
 
 
 def _via_plataforma(metodo: str, sheet_id: int, row_number, corpo):
