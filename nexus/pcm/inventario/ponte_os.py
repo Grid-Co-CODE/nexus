@@ -274,8 +274,9 @@ def requisicoes_lista():
 
 @bp.route("/requisicoes/<id_req>/aceitar", methods=["POST"])
 def requisicao_aceitar(id_req):
-    """O "Aceitar" do PCM (`requisicoes.aceitar`, `por` "pcm"): `{"comentario"?}`. A aprovação, a saída ligada e a Entrega
-    total de uma vez, no login de quem apertou."""
+    """O "Aceitar" do PCM (`requisicoes.aceitar`, `por` "pcm"): `{"comentario"?, "series"?}` (`series`: as que saem da peça
+    controlada por serial, `{id da linha: [séries]}`). A aprovação, a saída ligada e a Entrega total de uma vez, no login de
+    quem apertou."""
     from . import requisicoes as RQ
     cfg = current_app.config
     corpo = request.get_json(silent=True)
@@ -283,11 +284,12 @@ def requisicao_aceitar(id_req):
 
     def fazer(est):
         RQ.so_no_servidor(cfg)                      # antes de qualquer leitura (a revisão final, I1)
+        series = RQ.series_do_corpo(corpo.get("series"))
         conta, resp = _dono(est)
         try:
             return RQ.aceitar(cfg, est, id_req, por="pcm", ctx=RQ.contexto(cfg, CL.mapa_guardado(est)),
                               quem_=quem.colunas(cfg, quem.do_pedido()),
-                              conta=conta, responsavel=resp, comentario=corpo.get("comentario") or "")
+                              conta=conta, responsavel=resp, comentario=corpo.get("comentario") or "", series=series)
         except RQ.Falhou as ex:
             return {"falhou": ex.mensagem, "status": ex.status}
     return _falhou_ou(_com_o_fracttal(REQUISICOES, fazer, ao="requisicao"), REQUISICOES, "pcm_requisicoes_aviso")

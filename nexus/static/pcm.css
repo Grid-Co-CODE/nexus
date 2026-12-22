@@ -1779,6 +1779,13 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .rq-acao .gc-campo{width:100%;box-sizing:border-box}
 .rq-acao button,.rq-card .cu-form button{align-self:flex-start}
 .rq-acao p,.rq-card .cu-form p{margin:0}
+.rq-series{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 16px;margin:0;min-width:0;
+  padding:6px 12px 10px;border:1px solid var(--linha);border-radius:8px;max-height:190px;overflow:auto}
+.rq-series .alm-cod{font-size:inherit}
+.rq-series input{accent-color:var(--verde);flex:none}
+.rq-series p{grid-column:1/-1}
+.rq-series label{display:flex;align-items:center;gap:7px;min-height:32px;font-size:13px;color:var(--tinta);cursor:pointer;
+  overflow-wrap:anywhere}
 .rq-card .cu-op{max-width:520px}
 .rq-erro{margin:0;color:var(--critico);font-size:13px}
 .rq-erro[hidden],.rq-auto[hidden]{display:none}
@@ -1786,7 +1793,8 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .rq-motivo{margin:6px 0 0;font-size:13px;color:var(--tinta)}
 .rq-saldo{display:block}
 .rq-auto-fim{margin:10px 0 0}
-.rq-desligado{margin:8px 0 0}
+.rq-desligado{margin:8px 0 10px}
+.rq>.cn-certo,.rq>.cn-erro:not([hidden]){margin-bottom:10px}
 /* Os dados da peça e as fotos ampliadas (30/10/2026, itens 2 e 3 das melhorias): o fabricante, o modelo e o número de série
    numa lista de rótulo e valor, cada um com a miniatura da foto dele (40 px), e a da peça à esquerda (96 px). A miniatura é
    um <button> sem a cara de botão (a foto é o botão; o foco é o anel do Nexus). A caixa (<dialog>, pcm-fotos.js) usa o véu e

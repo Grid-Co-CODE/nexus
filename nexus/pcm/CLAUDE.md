@@ -1836,7 +1836,7 @@ branco não é pendência, nem a avariada sem o ID E sem o Código da peça boa 
   trava; `items_serials_insert` (o uuid no `id` e no `idInternal`) e `items_serials_delete` (o id numérico da
   `items_serials_stock_list`) fecham com o saldo. No mesmo dia, o caminho inteiro pelas rotas do Nexus (Curadoria → Gravar →
   leitura de volta): 2 unidades com 2 séries; a contagem seguinte com 1, que tirou a outra; e 3 unidades com 1 série, que deu
-  conflito com o almoxarifado livre. Não provado: a saída de peça de serial pelas Requisições. Testes: `tests/test_pcm_inventario_serial_22_12.py`.
+  conflito com o almoxarifado livre. A saída pelas Requisições: seção delas, "A peça controlada por serial". Testes: `tests/test_pcm_inventario_serial_22_12.py`.
 - **Cadastrar roda na PONTE `/os/_nexus/inventario/curadoria/cadastrar` (`ponte_os.py`), não em `/t/pcm`:** ele cria a peça no Fracttal
   com o login de quem decide, e esse login (o cookie `os_sessao`, `Path=<raiz>/os`) não chega às rotas de `/t/pcm`. A página fica em
   `/t/pcm`, o formulário do cadastro (`data-ponte`) vai por `fetch` (`static/pcm-ponte-inventario.js`) e a ponte responde JSON. As
@@ -2007,6 +2007,18 @@ Levi (12/11/2026): **Rank A** o PCM aceita no Nexus com um clique; **B e C** o N
     aceitando esta requisição agora".
 - **O id da peça é o `id_item_original`** (o do catálogo, o do saldo e da dimensão), com o `id_item` só de reserva: na linha da
   requisição, o `id_item` é o da peça NAQUELE almoxarifado (provado em 12/11/2026: 47887778 contra 53750352).
+- **A peça controlada por serial leva a série que sai** (22/12/2026; `_com_as_series`). Medido no TESTE - PA (OS 23161): a saída
+  sem a série é recusada (`ALERT_IN_BY_SERIAL`) DEPOIS da aprovação, e a requisição ficava pela metade (aprovada, sem baixa).
+  - O PCM marca a série no Aceitar (a lista é a do almoxarifado, `estoque.linhas_de_serie`, uma leitura a mais só da peça com
+    série); com exatamente as pedidas em estoque, vêm marcadas. A tela manda `series`, `{id da linha: [séries]}`.
+  - Conferida ANTES de aprovar: sem a escolha, com série a mais ou a menos, repetida, que já saiu, ou com menos séries que
+    unidades, 409 e nada vai (nem a Falhas: não é falha, falta escolher).
+  - O corpo: `serial_numbers` na linha da requisição, com a linha da série como o Fracttal a devolve e `selected: true`.
+  - Nunca vai pelo automático, mesmo de Rank B ou C (`de_quem`): alguém precisa dizer qual sai. A série fica no `dados` cifrado
+    do evento do aceite.
+  - **A de lote não foi provada:** sem o botão, "aceite na tela do Fracttal" (409 se o pedido chegar).
+  - **Provado com este código** (OS 23163, lido de volta e desfeito): sem a série, 409 e a requisição intacta; com ela, o saldo
+    de 2 para 1, só a série escolhida fora, a requisição em Entrega total. Testes: `tests/test_pcm_requisicoes_serial_22_12.py`.
 - **O saldo é conferido antes de aprovar:** a peça sem o bastante (ou não ligada) vai para Falhas sem aprovação ("dê entrada
   antes"); o "Tentar de novo" aceita depois. O "não" do Fracttal (`Recusado`) e a resposta incerta tiram do automático; a pausa
   (429) e o login vencido não registram nada (nada foi feito) e a próxima abertura tenta. Só o `Recusado` diz "não passou".

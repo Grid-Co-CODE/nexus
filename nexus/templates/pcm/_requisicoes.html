@@ -7,14 +7,26 @@
 {% macro a_os(x) %}{% if x.os and raio_x and x.os.isdigit() %}<a href="{{ raiz }}/t/engenharia/equipe/os/{{ x.os }}">OS {{ x.os }}</a>{% elif x.os %}OS {{ x.os }}{% else %}<span class="mudo">sem OS</span>{% endif %}{% endmacro %}
 {% macro curva(c) %}<span class="rq-curva rq-curva--{{ c|lower if c else 'x' }}">{{ ('Rank ' ~ c) if c else 'curva desconhecida' }}</span>{% endmacro %}
 {% macro pecas(x) %}{% if x.pecas %}<ul class="rq-pecas">{% for p in x.pecas %}<li><span class="alm-cod">{{ p.codigo or ('peça ' ~ p.id_item) }}</span> {{ p.nome }} · {{ n(p.qtd) }} {{ p.unidade }} {{ curva(p.curva) }}</li>{% endfor %}</ul>{% elif x.erro_pecas %}<p class="alm-det">{{ x.erro_pecas }}</p>{% else %}<p class="alm-det">Sem peças lidas.</p>{% endif %}{% endmacro %}
+{# a peça "Controlado por serial" (22/12/2026): o PCM diz qual série sai, porque o Fracttal recusa a saída sem ela. Uma unidade
+   é uma escolha só (radio); com as séries contadas, vêm marcadas #}
+{% macro series(x) %}{% for p in x.pecas or [] if p.controle == 'serial' %}
+<fieldset class="rq-series" data-rq-serie="{{ p.linha }}" data-rq-serie-n="{{ n(p.qtd) }}" data-rq-serie-cod="{{ p.codigo }}">
+  <legend class="gc-rotulo">{{ 'Série que sai' if p.qtd == 1 else 'Séries que saem (' ~ n(p.qtd) ~ ')' }} · <span class="alm-cod">{{ p.codigo }}</span></legend>
+  {% if p.series is none %}<p class="alm-det rq-aviso">Não consegui ler as séries agora: recarregue a página.</p>
+  {% elif p.series|length < (p.qtd or 0) %}<p class="alm-det rq-aviso">O Fracttal tem {{ p.series|length }} número(s) de série desta peça aqui e a requisição pede {{ n(p.qtd) }}: acerte lá antes de aceitar.</p>
+  {% else %}{% for s in p.series %}<label><input type="{{ 'radio' if p.qtd == 1 else 'checkbox' }}" name="serie-{{ x.id }}-{{ p.linha }}" value="{{ s }}"{% if p.series|length == p.qtd %} checked{% endif %}> {{ s }}</label>{% endfor %}{% endif %}
+</fieldset>
+{% endfor %}{% endmacro %}
 {% macro aceitar(x, rotulo='Aceitar') %}
+{% if x.controle == 'lote' %}<p class="alm-det rq-aviso">Tem peça controlada por lote: aceite na tela do Fracttal, que pede o lote que sai.</p>{% else %}
 <form class="rq-acao" data-rq-aceitar data-rq-url="{{ raiz }}/os/_nexus/inventario/requisicoes/{{ x.id }}/aceitar" data-rq-os="{{ x.os }}">
+  {{ series(x) }}
   <label class="gc-rotulo" for="rq-com-{{ x.id }}">Comentário (opcional)</label>
   <input class="gc-campo" id="rq-com-{{ x.id }}" name="comentario" maxlength="300" autocomplete="off" placeholder="em branco: Aceita pelo Nexus por você">
   <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit">{{ rotulo }}</button>
   <p class="alm-det">{% if x.aprovada %}Já aprovada: falta a saída. {% endif %}O Nexus {{ '' if x.aprovada else 'aprova, ' }}faz a saída ligada à OS e a requisição vai para Entrega total, no Fracttal, com o seu login.</p>
   <p class="rq-erro" data-rq-erro role="alert" hidden></p>
-</form>
+</form>{% endif %}
 {% endmacro %}
 {% macro recusar(x) %}
 <details class="cu-op"><summary>Recusar</summary>
@@ -41,7 +53,7 @@
 <div class="inv-card-cab"><h3>Para o PCM aceitar ({{ d.para_pcm|length }})</h3><span class="inv-card-nota">{{ 'Rank A ou curva desconhecida' if d.auto_ligado else 'todas: o aceite automático das de Rank B e C está desligado' }}, não entregues</span></div>
 {% for x in d.para_pcm %}
 <article class="rq-card" aria-label="Requisição {{ x.os or x.id }}">
-  <p class="cu-tit">{% if x.rank_a %}<span class="inv-selo inv-selo--alerta">Rank A</span>{% elif x.de_quem == 'sozinha' %}<span class="inv-selo inv-selo--info">Rank B e C</span>{% else %}<span class="inv-selo inv-selo--info">Curva desconhecida</span>{% endif %} {{ a_os(x) }}</p>
+  <p class="cu-tit">{% if x.rank_a %}<span class="inv-selo inv-selo--alerta">Rank A</span>{% elif x.controle %}<span class="inv-selo inv-selo--info">Controlada por {{ x.controle }}</span>{% elif x.de_quem == 'sozinha' %}<span class="inv-selo inv-selo--info">Rank B e C</span>{% else %}<span class="inv-selo inv-selo--info">Curva desconhecida</span>{% endif %} {{ a_os(x) }}</p>
   <p class="alm-det">{{ x.almox }}{% if x.usina %} · {{ x.usina }}{% endif %} · criada em {{ x.criada_txt or '?' }} · {{ x.estado_txt }}{% if x.aprovada %} · aprovada, falta a saída{% endif %}</p>
   {% if x.antiga and x.de_quem == 'sozinha' %}<p class="alm-det rq-aviso">Criada antes do automático ({{ d.auto_desde }}): confira se a Saída Geral já foi dada no Fracttal.</p>{% endif %}
   {{ pecas(x) }}

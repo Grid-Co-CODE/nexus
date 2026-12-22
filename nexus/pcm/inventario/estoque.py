@@ -570,6 +570,11 @@ class Estoque(abc.ABC):
         pergunta peça a peça depois de ler, e não gasta um pedido por peça. ValueError se a peça não está ligada."""
 
     @abc.abstractmethod
+    def linhas_de_serie(self, id_almox: str, id_item: str) -> dict[str, dict]:
+        """As séries da peça no almoxarifado, `{série: a linha como o Fracttal a devolve}`: é a linha inteira que a saída leva no
+        `serial_numbers` (22/12/2026)."""
+
+    @abc.abstractmethod
     def series(self, id_almox: str, id_item: str) -> dict[str, str]:
         """As séries da peça no almoxarifado: `{série: id da série no Fracttal}` (o id é o que o `tirar_serie` pede)."""
 
@@ -1139,6 +1144,9 @@ class EstoqueFracttal(Estoque):
         return controle_da_linha(self._linha_crua(id_almox, id_item))
 
     def series(self, id_almox: str, id_item: str) -> dict[str, str]:
+        return {serie: str(l["id"]) for serie, l in self.linhas_de_serie(id_almox, id_item).items()}
+
+    def linhas_de_serie(self, id_almox: str, id_item: str) -> dict[str, dict]:
         base = {"filter": [], "sort": [], "is_tree": False, "node": None, "id_warehouse": _id(id_almox), "id_item": _id(id_item)}
         out = {}
         for l in self._linhas(SERIES, base):
@@ -1147,7 +1155,7 @@ class EstoqueFracttal(Estoque):
             serie = str(l.get("description") or "").strip() if isinstance(l, dict) else ""
             if not serie or l.get("id") is None:
                 raise ErroFracttal("linha de série sem a série ou sem o id", SERIES)
-            out[serie] = str(l["id"])
+            out[serie] = dict(l)
         return out
 
     def incluir_serie(self, id_almox: str, id_item: str, serie: str) -> None:
