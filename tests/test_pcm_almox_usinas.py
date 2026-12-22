@@ -212,13 +212,15 @@ def test_a_tela(au, monkeypatch):
     c = _pcm(au, monkeypatch)
     _marcar(c, 2, "compartilha", 1)
     html = c.get(TELA).get_data(as_text=True)
-    cartoes = re.findall(r'<article class="rq-card au-usina" id="u-(\d+)"', html)
-    assert cartoes == ["2", "4", "1", "3"]                 # do cadastro com o Fracttal, por cliente e nome; sem a 5 e a 6
-    um = html.split('id="u-1"')[1].split("</article>")[0]
-    assert "No Fracttal: Almox Um" in um and "É a dona do almoxarifado de Usina Dois" in um and "Sem marcação" in um
-    dois = html.split('id="u-2"')[1].split("</article>")[0]
-    assert "Usa o almoxarifado de <b>Usina Um</b>" in dois and "nenhum almoxarifado ligado a ela" in dois
-    assert re.search(r'<option value="1" selected>Usina Um</option>', dois)
+    def linhas(h, escondidas=False):
+        return [i for i, resto in re.findall(r'<tr id="u-(\d+)"([^>]*)>', h) if resto.endswith(" hidden") == escondidas]
+    assert linhas(html) == ["2", "4", "1", "3"]            # do cadastro com o Fracttal, por cliente e nome; sem a 5 e a 6
+    um = html.split('id="u-1"')[1].split("</tr>")[0]
+    assert "Almox Um" in um and "É a dona do almoxarifado de Usina Dois" in um
+    assert '<option value="sem_marcacao" selected>' in um and re.search(r'name="dona-1"[^>]* hidden>', um)
+    dois = html.split('id="u-2"')[1].split("</tr>")[0]
+    assert '<option value="compartilha" selected>' in dois and "nenhum almoxarifado" in dois
+    assert re.search(r'<option value="1" selected>Usina Um</option>', dois) and not re.search(r'name="dona-2"[^>]* hidden>', dois)
     assert ">Usina Tres<" not in dois                       # a dona é do mesmo cliente
     # o "!" diz o que cada situação faz no App e que o par antigo da App Setting vale para a não marcada
     explica_ = html.split("gc-explica-caixa")[1].split("</section>")[0]
@@ -230,16 +232,42 @@ def test_a_tela(au, monkeypatch):
     assert re.search(r'aria-selected="true"[^>]*href="/t/pcm/pecas/requisicoes"[^>]*>.*?Ações', nav, re.S)
     sub = html.split('class="pg-seg alm-sub"')[1].split("</nav>")[0]
     assert re.search(r'href="/t/pcm/pecas/usinas" aria-current="page"', sub)
-    # os filtros de cliente e de situação
+    # os filtros de cliente e de situação: as linhas vêm todas, e as de fora chegam escondidas (o filtro é da página)
     so_beta = c.get(f"{TELA}?cliente=Cliente+Beta").get_data(as_text=True)
-    assert re.findall(r'id="u-(\d+)"', so_beta) == ["3"]
+    assert linhas(so_beta) == ["3"]
     so_comp = c.get(f"{TELA}?situacao=compartilha").get_data(as_text=True)
-    assert re.findall(r'id="u-(\d+)"', so_comp) == ["2"]
+    assert linhas(so_comp) == ["2"]
     sem = c.get(f"{TELA}?situacao=sem_marcacao").get_data(as_text=True)
-    assert re.findall(r'id="u-(\d+)"', sem) == ["4", "1", "3"]
+    assert linhas(sem) == ["4", "1", "3"]
     # a marcação feita com o filtro volta ao filtro
     r = _marcar(c, 3, "proprio", cliente="Cliente Beta")
     assert r.headers["Location"].endswith(f"{TELA}?cliente=Cliente+Beta#u-3")
+
+
+def test_salvar_grava_todas_as_que_mudaram(au, monkeypatch):
+    """O Salvar da tela (22/12/2026) manda todas as linhas que mudaram numa gravação só, porque um por linha recarregava a
+    página e perdia as outras. As mesmas regras do `marcar`, uma marcação de cada vez: a recusada não segura as outras, e o
+    aviso diz quantas gravaram e o porquê de cada recusa. A ordem das linhas não esbarra na regra sem cadeia: quem deixa de
+    compartilhar vai antes de quem passa a compartilhar."""
+    varias = MARCAR.replace("/marcar", "/marcar-varias")
+    c = _pcm(au, monkeypatch)
+    _marcar(c, 1, "compartilha", 4)
+    # a 2 passa a usar a 1, que deixa de usar a 4 no mesmo envio; a 3 é de outro cliente
+    r = c.post(varias, data={"usinas": "2,1,3", "situacao-2": "compartilha", "dona-2": "1", "situacao-1": "proprio",
+                             "situacao-3": "compartilha", "dona-3": "1", "situacao-4": "sem_almoxarifado",
+                             "cliente": "", "filtro_usina": "", "filtro_situacao": "sem_marcacao"})
+    assert r.status_code == 303 and r.headers["Location"].endswith(f"{TELA}?situacao=sem_marcacao")
+    aviso = _aviso(c)
+    assert "2 de 3 usinas gravadas." in aviso and "é de outro cliente" in aviso
+    dim = {l["usina_id"]: (l["situacao"], l["usina_dona_id"]) for l in _livro(au)[AU.ABA]}
+    assert dim == {1: ("proprio", None), 2: ("compartilha", 1)}      # a 4 não estava na lista das mudadas: não gravou
+    # sem nenhuma usina, de outro site ou sem poder programar: nada
+    c.post(varias, data={"usinas": ""})
+    assert "Nada foi gravado" in _aviso(c)
+    assert c.post(varias, data={"usinas": "2"}, headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
+    from nexus.pcm import telas
+    monkeypatch.setattr(telas, "pode_programar", lambda: False)
+    assert c.post(varias, data={"usinas": "2", "situacao-2": "proprio"}).status_code == 403
 
 
 def test_o_livro_que_nao_se_le_nao_deixa_marcar(au, monkeypatch):

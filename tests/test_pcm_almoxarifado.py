@@ -310,7 +310,7 @@ def test_saldo_unitario_sai_do_limite(app, almox, monkeypatch):
     assert (k["abaixo"], k["no_limite"], k["saldo_unitario"]) == (1, 2, 1)
     assert {c["id"]: c for c in d["por_almoxarifado"]}["10"]["saldo_unitario"] == 1
     html = _abrir(app, monkeypatch).get_data(as_text=True)
-    assert "+1 de saldo unitário" in html
+    assert "<b>+1</b> de saldo unitário" in html
     assert "uma peça e mínimo 1: a próxima saída zera, mas não é pedido de compra por si" in html
 
 
@@ -366,10 +366,10 @@ def test_a_troca_de_aba_refaz_o_filtro(app, almox, monkeypatch):
     e o `input` do campo de texto): os números do filtro ficavam os da aba anterior. A troca chama o `aplicar` e a barra
     some nas abas sem tabela."""
     html = _abrir(app, monkeypatch).get_data(as_text=True)
-    assert "FiltroLocal['alm-f'].aplicar" in html and "data-alm-filtro" in html
+    assert "FiltroLocal['alm-f']" in html and "data-alm-filtro" in html
     assert "dispatchEvent(new Event('input'" not in html
     css = (Path(__file__).resolve().parent.parent / "nexus" / "static" / "pcm.css").read_text("utf-8")
-    assert ".alm-filtros[hidden]" in css          # o `.cn-filtros{display:flex}` vence o [hidden] do navegador
+    assert ".alm-barra-f[hidden]" in css and ".alm-campo[hidden]" in css      # o `display:flex` vence o [hidden] do navegador
 
 
 def test_reserva_com_e_sem_as_colunas_novas(app, almox, monkeypatch):
@@ -604,9 +604,10 @@ def test_ajuda_da_reposicao_diz_qual_coluna_o_app_nao_traz(app, almox, monkeypat
 
 def _cartao(html, nome):
     """A linha do almoxarifado `nome` na aba Por almoxarifado: o `<tbody>` dele na lista (16/11/2026; era um cartão), com a
-    linha dos números e a das peças, que abre embaixo."""
+    linha dos números e a das peças, que abre embaixo. Pelo `data-f-almox`: o almoxarifado sem nome aparece pela usina
+    (`almox_filtro.nome_de_tela`, 22/12/2026)."""
     achados = [a.split("</tbody>")[0] for a in html.split('<tbody class="alm-linha')[1:]
-               if f'<b class="alm-nome">{nome}</b>' in a.split("</tbody>")[0]]
+               if f'data-f-almox="{nome}"' in a.split("</tbody>")[0]]
     assert achados, f"sem a linha de {nome}"
     return achados[0]
 
@@ -616,14 +617,14 @@ def test_por_almoxarifado_e_uma_lista(app, almox, monkeypatch):
     números em colunas e o "Ver peças" no fim da linha; nenhum cartão."""
     html = _abrir(app, monkeypatch).get_data(as_text=True)
     painel = re.search(r'data-painel="almoxarifados".*?</section>', html, re.S).group(0)
-    assert '<article class="alm-card' not in painel and '<table class="alm-t alm-lista"' in painel
+    assert '<article class="alm-card' not in painel and '<table class="alm-t inv-t alm-lista"' in painel
     cab = re.search(r"<thead>(.*?)</thead>", painel, re.S).group(1)
-    for coluna in ("Almoxarifado", "Peças", "Abaixo", "No limite", "Sem mínimo", "Zeradas", "Última contagem gravada"):
-        assert f">{coluna}</th>" in cab, coluna
-    assert "Valor em estoque" not in cab                     # o App deste teste não traz o custo: a coluna nem existe
+    for coluna in ("Almoxarifado", "Inventário", "Última contagem", "Peças", "Abaixo", "No limite", "Sem mínimo", "Avariadas"):
+        assert re.search(rf'<th[^>]* data-ord[^>]*>{coluna}</th>', cab), coluna      # toda coluna ordena (22/12/2026)
+    assert ">Valor</th>" not in cab                          # o App deste teste não traz o custo: a coluna nem existe
     assert 'id="almox-10"' in painel and 'id="almox-20"' in painel
     linha = _cartao(html, "Almoxarifado 10")
-    for rotulo in ("Almoxarifado", "Peças", "Abaixo", "No limite", "Sem mínimo", "Zeradas"):
+    for rotulo in ("Almoxarifado", "Peças", "Abaixo", "No limite", "Sem mínimo", "Avariadas"):
         assert f'data-r="{rotulo}"' in linha, rotulo                        # a linha vira cartão a 375 px, com o rótulo
 
 
@@ -760,7 +761,7 @@ def test_cartao_ultima_contagem_gravada(app, inventario, monkeypatch):
                ("C-2", "10", "2026-10-20T15:00:00Z", "gravada"), ("C-3", "10", "2026-10-25T11:00:00Z", "nova"))
     html = _abrir(app, monkeypatch).get_data(as_text=True)
     cartao = _cartao(html, "Almoxarifado 10")
-    assert "Última contagem gravada" in cartao and "20/10/2026" in cartao and "25/10/2026" not in cartao
+    assert 'data-ov="20261020"' in cartao and "20/10/2026" in cartao and "25/10/2026" not in cartao
     assert "sem contagem gravada na janela lida" in _cartao(html, "Almoxarifado 20")      # o outro, nenhuma gravada no livro
 
 
@@ -782,7 +783,7 @@ def test_cartao_sem_contagem_gravada_na_janela_lida(app, inventario, monkeypatch
     gravada naquele almoxarifado (só uma nova), o cartão diz "sem contagem gravada na janela lida"."""
     _contagens(app, inventario, ("C-3", "10", "2026-10-25T11:00:00Z", "nova"))
     cartao = _cartao(_abrir(app, monkeypatch).get_data(as_text=True), "Almoxarifado 10")
-    assert "Última contagem gravada" in cartao and "sem contagem gravada na janela lida" in cartao
+    assert "sem contagem gravada na janela lida" in cartao
     assert "nunca contado" not in cartao
 
 
@@ -795,7 +796,7 @@ def test_cartao_sem_o_livro_das_contagens_nao_diz_nada(app, almox, monkeypatch):
     cartao = _cartao(_abrir(app, monkeypatch).get_data(as_text=True), "Almoxarifado 10")
     # na lista (16/11/2026) a coluna fica, com o traço de "não lido"; nunca a frase de quem leu e não achou
     assert "sem contagem gravada na janela lida" not in cartao and "nunca contado" not in cartao
-    assert re.search(r'data-r="Última contagem gravada"><span class="alm-v"><span class="mudo"[^>]*>–</span>', cartao)
+    assert re.search(r'data-r="Última contagem" class="alm-data" data-ov=""><span class="alm-v"><span class="mudo"[^>]*>–</span>', cartao)
 
 
 def test_cartao_inventario_nao_leu(app, almox, monkeypatch):
@@ -810,15 +811,16 @@ def test_cartao_inventario_nao_leu(app, almox, monkeypatch):
     r = _abrir(app, monkeypatch)
     cartao = _cartao(r.get_data(as_text=True), "Almoxarifado 10")
     assert r.status_code == 200 and "sem contagem gravada na janela lida" not in cartao and "nunca contado" not in cartao
-    assert re.search(r'data-r="Última contagem gravada"><span class="alm-v"><span class="mudo"[^>]*>–</span>', cartao)
+    assert re.search(r'data-r="Última contagem" class="alm-data" data-ov=""><span class="alm-v"><span class="mudo"[^>]*>–</span>', cartao)
     assert "Inventário</a>" in r.get_data(as_text=True)                       # a aba segue, sem o número
 
 
 def test_a_tela_le_o_inventario_uma_vez_por_abertura(app, inventario, monkeypatch):
     """O número da aba Inventário e a última contagem saem de UMA leitura por abertura (`revisao.resumo`). A falha não fica
     guardada (o `visao._calcular` não guarda erro), então duas leituras por abertura dobrariam o custo justo quando o banco está
-    ruim: com o livro falhando, 1 por abertura; com o livro bom, 2 na primeira (o `resumo` e, desde 21/12/2026, as pendências
-    da curadoria da Minha fila, que leem também o almoxarifado de teste) e nenhuma enquanto as cópias de 5 min valem."""
+    ruim: com o livro falhando, 1 por abertura; com o livro bom, 3 na primeira (o `resumo`, as pendências da curadoria da Minha
+    fila, que leem também o almoxarifado de teste, e a conta do Andamento, o "Auditadas no mês" do alto; as três sobre a mesma
+    cópia de 2 min do livro) e nenhuma enquanto as cópias de 5 min valem."""
     from nexus.dados import fato_inventario as F
     from nexus.pcm.inventario import leitura as L
     from nexus.pcm.inventario import revisao as R
@@ -845,7 +847,7 @@ def test_a_tela_le_o_inventario_uma_vez_por_abertura(app, inventario, monkeypatc
     chamadas.clear()
     for _ in range(3):
         assert _abrir(app, monkeypatch).status_code == 200
-    assert len(chamadas) == 2 and R.a_revisar(app.config) == 0
+    assert len(chamadas) == 3 and R.a_revisar(app.config) == 0
 
 
 def test_a_data_da_ultima_contagem_e_a_de_brasilia(app, inventario, monkeypatch):
@@ -895,7 +897,7 @@ def test_valor_sem_nenhuma_peca_na_conta_e_traco(app, almox, monkeypatch):
     c = {c["id"]: c for c in T.montar().dados["por_almoxarifado"]}["40"]
     assert c["nao_informado"] == 2 and c["sem_custo"] == 0 and c["valor"]["total"] == 0.0
     cartao = _cartao(_abrir(app, monkeypatch).get_data(as_text=True), "Almoxarifado 40")
-    assert re.search(r'data-r="Valor em estoque" class="num"><span class="alm-v"><span class="mudo">–</span>', cartao)
+    assert re.search(r'data-r="Valor em estoque" class="num" data-ov="[^"]*"><span class="alm-v"><span class="mudo">–</span>', cartao)
     assert "R$ 0,00" not in cartao
     assert "sem custo no Fracttal" not in cartao
 
@@ -956,7 +958,7 @@ def test_o_almoxarifado_que_so_tem_contagem_aparece(app, almox, monkeypatch):
     cartao = _cartao(html, "Almoxarifado 30")
     assert "Contagem enviada em 25/10/2026" in cartao and "o saldo vem no próximo ciclo do App" in cartao
     assert "Ver peças" not in cartao and "peças</span>" not in cartao and "alm-barra" not in cartao
-    assert re.search(r'Almoxarifados</span>\s*<span class="kb-kpi-linha"><b class="kb-kpi-v">3</b>', html)
+    assert re.search(r'Por almoxarifado \(<span data-fl-conta="alm-lista">3</span>\)', html)     # o total mora no título
     assert "1 sem saldo ainda" in html
 
 

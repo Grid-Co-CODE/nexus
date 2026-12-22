@@ -704,15 +704,28 @@ def _usina_do_almox(eventos: list[dict], almox: str):
     return max(do_almox, key=lambda g: g["quando"])["usina_id"] if do_almox else None
 
 
+def _avariadas_do_catalogo() -> set | None:
+    """Os IDs das peças avariadas no catálogo do App (a marca Avariado ou o -AV, a mesma definição da tela); None sem ele."""
+    from . import curadoria
+    cat = curadoria._catalogo()
+    return None if cat is None else {i for i, c in cat.items() if c.get("avariado")}
+
+
 def _automaticos(almox: str, antes: dict, vig: dict, eventos: list[dict]) -> dict:
     """`{peça: o retrato do acordado que a régua propõe}` das peças do almoxarifado sem acordado e sem régua no Fracttal
     (`antes`: a leitura do almoxarifado; `vig`: os vigentes do livro; `eventos`: os do livro, de onde sai a usina)."""
+    # a leitura do Fracttal não traz a marca Avariado, só o código: sem o catálogo do App, a peça marcada (e sem o -AV)
+    # ganharia a régua da boa, e o automático espera a próxima contagem (a revisão de 22/12/2026)
+    marcadas = _avariadas_do_catalogo()
+    if marcadas is None:
+        logging.warning("régua: sem o catálogo do App, a automática do almoxarifado %s fica para a próxima contagem", almox)
+        return {}
     usina, out = _usina_do_almox(eventos, almox), {}
     for item, peca in antes.items():
         v = vig.get((almox, item)) or {}
         if v.get("acordado", (None, None)) != (None, None) or peca.get("minimo") or peca.get("maximo"):
             continue
-        sug = sugestao(peca.get("saldo"), avariada(peca.get("codigo")), decimal(peca.get("unidade")))
+        sug = sugestao(peca.get("saldo"), avariada(peca.get("codigo"), _id(item) in marcadas), decimal(peca.get("unidade")))
         if not sug[1]:                            # saldo não informado ou zero: a régua não tem o que propor
             continue
         out[item] = {"codigo": A._txt(peca.get("codigo")) or v.get("codigo", ""), "usina_id": v.get("usina_id") or usina,
@@ -755,7 +768,7 @@ def _gravar_acordados(cfg, almox, estoque, quem_, contagem_id, dormir, agora, ao
                 # guardou não vai (a próxima contagem tenta de novo)
                 F.acrescentar(cfg, F.ABA_REGUA, [_retrato(almox, item, v["codigo"], v["usina_id"], v["sugestao"], v["recomendado"],
                                                           v["acordado"], False, quem_) for item, v in sorted(novos.items())])
-            except (F.Recusada, OSError) as ex:
+            except (F.Recusada, OSError, ValueError) as ex:       # ValueError: um campo fora do formato do livro
                 logging.warning("régua: a automática do almoxarifado %s não entrou no livro (%s)", almox, type(ex).__name__)
                 novos = {}
             acordados.update(novos)

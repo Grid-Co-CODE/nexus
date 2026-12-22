@@ -83,6 +83,7 @@ from ...dados import fato_inventario as F
 from ...dados import fatos as D
 from ...dados.dominios import norm
 from ...prefixo import na_raiz
+from .. import almox_filtro as FL
 from .. import telas
 from . import avariados
 from . import classificacao as CL
@@ -1224,6 +1225,13 @@ def _pagina(*, erro: str = "", status: int = 200):
                       lembrar_no_fracttal="", completar_no_fracttal="", fotos=[], sugestao=None, classificacao=None)
                  for p in lista]
     pendentes = [p for p in lista if p["decisao"] is None]
+    # a barra de cliente e usina e os números que filtram (22/12/2026); a busca só leva o que quem abriu pode ver (a `lista`)
+    FL.marcar(cfg, pendentes)
+    f_barra, tipo = FL.barra(request.args, pendentes), _txt(request.args.get("tipo"))
+    tipo = tipo if tipo in DECISOES_DO_TIPO else ""
+    for p in pendentes:
+        p["busca"] = norm(" ".join((p["descricao"], p["codigo"], p["codigo_av"], p["identificado_codigo"], p["usina"], p["f_usina"])))
+        p["oculta"] = not FL.passa(p, f_barra) or (bool(tipo) and p["tipo"] != tipo)
     # os "Cadastro errado?" do App (03/12/2026): só para quem decide, como a descrição e as fotos dos achados
     try:
         ajustes = ajustes_pedidos(cfg, leitura.ler(cfg)["contagens"], catalogo) if pode and not erro_livro else []
@@ -1231,7 +1239,7 @@ def _pagina(*, erro: str = "", status: int = 200):
         ajustes = []
     resp = render_template(
         "pcm/inventario_curadoria.html", ajustes=ajustes, pendentes=pendentes, decididas=[p for p in lista if p["decisao"] is not None],
-        siglas_de=lambda almox: siglas(cfg, almox), unidades=UNIDADES, fmt=fmt, pode=pode, ok=aviso or "",
+        f_barra=f_barra, tipo=tipo, siglas_de=lambda almox: siglas(cfg, almox), unidades=UNIDADES, fmt=fmt, pode=pode, ok=aviso or "",
         erro=erro, erro_livro=erro_livro, sem_catalogo=sem_catalogo, app_com_fotos=app_com_fotos,
         pecas=sorted(((v["codigo"], v["nome"]) for v in catalogo.values() if v["codigo"])),
         # o Tipo e as Classificações (12/11/2026): as opções vêm pela ponte (o login do Fracttal); quem entrou pela senha de

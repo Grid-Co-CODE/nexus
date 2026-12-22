@@ -14,9 +14,11 @@ A conta (`unidades`, pura):
 - A mesma série vista em várias contagens é UMA unidade: vale a contagem mais nova (o almoxarifado e a usina de agora), com
   quantas contagens a viram, a primeira e a última data. O reenvio da fila do App não conta duas vezes (`contas._unicas`).
 - **Não contam**: a contagem cancelada pelo PCM; a série vazia e o "n/a" do técnico (`curadoria._dado`: "não tem").
-- A peça fora do catálogo e o genérico a identificar com série entram "na curadoria": ainda sem peça definida, a peça é o que o
-  técnico escreveu (ou o genérico), e elas não entram no alerta de peças diferentes (a mesma unidade cadastrada depois seria
-  um falso alarme).
+- A peça fora do catálogo e o genérico a identificar com série entram "na curadoria" até o PCM decidir: a peça é o que o técnico
+  escreveu (ou o genérico). Decidida (`curadoria._decisoes_do_livro`, a mesma decisão da tela da Curadoria), vale a peça da
+  decisão: a cadastrada, a que ela é, a confirmada; a descartada sai (22/12/2026: sem isso, ela ficaria "na curadoria" para
+  sempre, e a contagem seguinte, já com a peça, criaria uma segunda unidade com a mesma série).
+- A mesma série vista sem peça e, em outra contagem, com UMA peça é a mesma unidade: as vistas se juntam nessa peça.
 
 Os alertas (só eles ganham selo):
 - **em dois lugares**: a última contagem de dois almoxarifados que contaram a peça traz a mesma série (ela não saiu de um para
@@ -72,10 +74,27 @@ def _tipo(l: dict) -> str:
     return CU._txt(l.get("Tipo")).lower()
 
 
-def _peca(l: dict, itens: dict) -> tuple[str, str, str] | None:
-    """(chave da peça, situação, rótulo) da linha, ou None se a linha não é de peça. A chave é o código da peça boa em
-    maiúscula; na curadoria, "?" + o que o técnico escreveu (ou o genérico). Situação: boa, avariada ou curadoria."""
+def _decidida(dec: dict, itens: dict) -> tuple[str, str, str] | None:
+    """(chave, situação, rótulo) da peça que o PCM decidiu (cadastrar, é a peça, confirmar): o código do catálogo ou, se ele
+    ainda não chegou com a varredura do App, o que o cadastro criou. O -AV conta pela peça boa, avariada."""
+    cod = (itens.get(A.id_ou_vazio(dec.get("id_item"))) or {}).get("codigo") or CU._txt(dec.get("codigo_criado"))
+    av = cod.upper().endswith(avariados.SUFIXO)
+    cod = cod[: -len(avariados.SUFIXO)] if av else cod
+    return (cod.upper(), "avariada" if av else "boa", cod) if cod else None
+
+
+def _peca(l: dict, itens: dict, dec: dict | None = None) -> tuple[str, str, str] | None:
+    """(chave da peça, situação, rótulo) da linha, ou None se a linha não é de peça (ou se o PCM a descartou). A chave é o
+    código da peça boa em maiúscula; na curadoria, "?" + o que o técnico escreveu (ou o genérico). Situação: boa, avariada ou
+    curadoria. `dec`: a decisão do PCM sobre a linha, se houver."""
     t = _tipo(l)
+    if dec and t in CU.DECISOES_DO_TIPO:
+        if CU._txt(dec.get("decisao")) == "descartar":
+            return None
+        if t != "avariado":                          # a avariada segue pela peça boa dela, decidida ou não
+            p = _decidida(dec, itens)
+            if p:
+                return p
     if t == "item" and "_avariado_de" in l:          # a avariada levada ao -AV (`avariados.resolver`): conta pela boa
         boa = (itens.get(A.id_ou_vazio(l.get("_avariado_de"))) or {}).get("codigo") or ""
         cod = boa or CU._txt(l.get("Código"))
@@ -98,11 +117,31 @@ def _nome(cod: str, itens_por_codigo: dict) -> str:
     return (itens_por_codigo.get(cod.upper()) or {}).get("nome", "")
 
 
-def unidades(contagens: list[dict], itens: dict | None) -> list[dict]:
+def _juntar_na_peca(vistas: dict, cobre: list[set]) -> None:
+    """A série vista "na curadoria" que outra contagem trouxe com UMA peça: as vistas passam para ela, na ordem das contagens.
+    Com duas peças não se sabe qual é, e nada se junta."""
+    for serie in {s for s, p in vistas if p.startswith("?")}:
+        chaves = [k for k in vistas if k[0] == serie]
+        com_peca = [k for k in chaves if not k[1].startswith("?")]
+        if len(com_peca) != 1:
+            continue
+        destino = com_peca[0]
+        _, _, _, situacao, rotulo = vistas[destino][-1]
+        for k in chaves:
+            if k != destino:
+                vistas[destino] += [(o, c, l, situacao, rotulo) for o, c, l, _s, _r in vistas.pop(k)]
+        vistas[destino].sort(key=lambda v: v[0])
+        for v in vistas[destino]:
+            cobre[v[0]].add(destino[1])
+
+
+def unidades(contagens: list[dict], itens: dict | None, decisoes: dict | None = None) -> list[dict]:
     """Uma por unidade com série (ver o cabeçalho), da vista por último para a vista primeiro. Cada uma: `serie`, `codigo`,
     `nome`, `situacao` (boa, avariada ou curadoria), `id_almox`, `almox`, `usina`, `contagem_id` (a mais nova), `ultima` e
     `primeira` (as datas), `n_contagens`, `alertas` (`[{"tipo", "rotulo", "selo", "det"}]`), `busca` (o texto da busca, sem
-    acento) e `_linha` (a linha do App da contagem mais nova, para as fotos). Pura: as contagens são as da `leitura.ler`."""
+    acento) e `_linha` (a linha do App da contagem mais nova, para as fotos). Pura: as contagens são as da `leitura.ler`, e
+    `decisoes`, as do livro da curadoria (`curadoria._decisoes_do_livro`: `{(contagem_id, ID da linha): decisão}`)."""
+    decisoes = decisoes or {}
     itens = {A._id(k): v for k, v in (itens or {}).items() if isinstance(v, dict)}
     por_codigo = {str(v.get("codigo") or "").upper(): v for v in itens.values() if v.get("codigo")}
     validas = [c for c in contagens or [] if c.get("estado") != "cancelada"]
@@ -113,7 +152,7 @@ def unidades(contagens: list[dict], itens: dict | None) -> list[dict]:
     for ordem, c in enumerate(validas):
         pecas, ja = set(), set()
         for l in contas._unicas(c.get("linhas")):
-            p = _peca(l, itens)
+            p = _peca(l, itens, decisoes.get((CU._txt(c.get("contagem_id")), A._id(l.get("ID da linha")))))
             if p is None:
                 continue
             pecas.add(p[0])
@@ -123,6 +162,8 @@ def unidades(contagens: list[dict], itens: dict | None) -> list[dict]:
             ja.add((s, p[0]))
             vistas.setdefault((s, p[0]), []).append((ordem, c, l, p[1], p[2]))
         cobre.append(pecas)
+
+    _juntar_na_peca(vistas, cobre)
 
     def presente_agora(chave: tuple, id_almox: str) -> bool:
         """A última contagem deste almoxarifado que contou a peça traz a série?"""
@@ -194,11 +235,12 @@ def calcular(cfg) -> dict:
     from . import leitura
     try:
         lidas = leitura.ler(cfg)
+        decisoes = CU._decisoes_do_livro(F.ler(cfg)[F.ABA_CURADORIA])       # a cópia de 2 min que a `leitura.ler` usou
     except F.Recusada as ex:
         _RECUSA["texto"] = str(ex)
         raise
     _RECUSA.pop("texto", None)
-    us = unidades(lidas["contagens"], lidas["itens"])
+    us = unidades(lidas["contagens"], lidas["itens"], decisoes)
     return {"unidades": us, "kpis": kpis(us), "app_com_fotos": bool(lidas.get("app_com_fotos"))}
 
 
@@ -215,6 +257,7 @@ def registrar(bp) -> None:
         """A tela do Nº de série. Sub-rota da tela Almoxarifado (`pecas`): quem não a vê, não vê esta (o portão por setor); o
         cliente só abre o endereço exato da dele. As fotos só para quem decide no inventário (`pode_programar`), como na
         Curadoria: a rota da foto é 403 para os outros, e a foto pode mostrar o que estiver em volta."""
+        from .. import almox_filtro as FL
         from .. import telas
         cfg = current_app.config
         g = visao._ler(CHAVE, lambda: calcular(cfg))
@@ -230,5 +273,9 @@ def registrar(bp) -> None:
             marcas = ([u["situacao"]] if u["situacao"] in ("avariada", "curadoria") else []) + (["atencao"] if u["alertas"] else [])
             linhas.append({**{k: v for k, v in u.items() if not k.startswith("_")}, "filtros": "|".join(marcas),
                            "fotos": fotos(cfg, u["_linha"]) if pode else [], "oculta": bool(filtro) and filtro not in marcas})
+        FL.marcar(cfg, linhas)
+        f_barra = FL.barra(request.args, linhas)
+        for u in linhas:
+            u["oculta"] = u["oculta"] or not FL.passa(u, f_barra)
         return render_template("pcm/inventario_series.html", erro=erro, linhas=linhas, k=d.get("kpis") or kpis([]),
-                               pode=pode, filtro=filtro, app_com_fotos=d.get("app_com_fotos", True))
+                               pode=pode, filtro=filtro, f_barra=f_barra, app_com_fotos=d.get("app_com_fotos", True))

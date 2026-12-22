@@ -54,6 +54,7 @@ def _regua_automatica_ligada(monkeypatch):
     segura até lá tem o teste dela (`test_a_regua_automatica_so_no_teste_ate_a_prova`)."""
     from nexus.pcm.inventario import regua
     monkeypatch.setattr(regua, "AUTOMATICA_SO_NO_TESTE", False)
+    monkeypatch.setattr(regua, "_avariadas_do_catalogo", lambda: set())         # o catálogo do App lido, sem nenhuma marcada
 
 
 def test_a_regua_automatica_so_no_teste_ate_a_prova(app, monkeypatch):
@@ -1335,6 +1336,20 @@ def test_sem_acordado_a_regua_automatica_preenche_o_que_esta_vazio(app, grav):
     n = len(falso.chamadas)
     r = RG.gravar_acordados(app.config, "10", falso, {"pessoa_hmac": APROVADOR["pessoa_hmac"]}, automatica=True)
     assert "definir_regua" not in falso.chamadas[n:] and r["automaticas"] == 0 and r["iguais"] == 1
+
+
+def test_a_regua_automatica_conhece_a_avariada_pelo_catalogo(app, grav, monkeypatch):
+    """A leitura do Fracttal não traz a marca Avariado: a peça marcada no catálogo do App (sem o -AV no código) não ganha a régua
+    da boa; e sem o catálogo a automática não vai, porque não dá para saber (a revisão de 22/12/2026)."""
+    from nexus.pcm.inventario import regua as RG
+    monkeypatch.setattr(RG, "_avariadas_do_catalogo", lambda: None)
+    falso = _falso({"501": 10, "502": 5, "503": 4}, agora=grav["relogio"])
+    _iniciar(grav, falso)
+    assert not falso.ler("10")["501"]["minimo"] and not _eventos(app, "regua_gravada")
+    monkeypatch.setattr(RG, "_avariadas_do_catalogo", lambda: {"501"})
+    RG.gravar_acordados(app.config, "10", falso, {"pessoa_hmac": APROVADOR["pessoa_hmac"]}, automatica=True)
+    lido = falso.ler("10")
+    assert not lido["501"]["minimo"] and lido["502"]["minimo"]              # a marcada fica sem; a boa ganha
 
 
 def test_a_falha_da_regua_nao_desfaz_o_saldo(app, grav):

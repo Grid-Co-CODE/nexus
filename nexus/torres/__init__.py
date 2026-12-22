@@ -112,10 +112,10 @@ def montar_menu(torres: list[Torre], torre_atual: str | None, prontas: frozenset
         telas = [{"id": s.id, "nome": s.nome, "url": f"/t/{t.id}/{s.id}", "pronta": f"/t/{t.id}/{s.id}" in prontas,
                   "pergunta": s.pergunta,
                   "filhas": [f"/t/{t.id}/{f.id}" for f in descendentes(s.id)],
-                  # o item com telas por dentro acende também nas sub-rotas delas (09/12/2026: o Satélite, em
-                  # /t/performance/etm/satelite, acende a Validação de dados)
-                  "prefixos": tuple(f"/t/{t.id}/{x}/" for x in [s.id] + [f.id for f in descendentes(s.id)])
-                  if descendentes(s.id) else (),
+                  # o item acende também nas sub-rotas dele e das telas por dentro (09/12/2026: o Satélite, em
+                  # /t/performance/etm/satelite, acende a Validação de dados; desde 22/12/2026 vale para todo item: as
+                  # partes do Almoxarifado, em /t/pcm/pecas/…, deixavam o menu sem nada aceso)
+                  "prefixos": tuple(f"/t/{t.id}/{x}/" for x in [s.id] + [f.id for f in descendentes(s.id)]),
                   "dentro": [{"nome": f.nome, "url": f"/t/{t.id}/{f.id}", "pergunta": f.pergunta,
                               "pronta": f"/t/{t.id}/{f.id}" in prontas}
                              for f in descendentes(s.id) if ve(t, f)]}

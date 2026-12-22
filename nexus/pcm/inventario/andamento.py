@@ -8,7 +8,8 @@ do supervisor não bateria com o do PCM.
 Como conta (a regra do PCM, a do mockup), por almoxarifado e no mês pedido (o de Brasília):
 - **auditada**: uma contagem INTEIRA contada no mês e gravada pelo PCM (`gravada`, `gravada_com_conflitos`, `concluida`). A
   contagem do mês que o PCM recusou inteira (`recontagem_pedida`) também conta, com a marca `recontagem`: o técnico foi lá e
-  contou, e a recontagem aparece à parte, como pendência;
+  contou, e a recontagem aparece à parte, como pendência. A marca sai quando ele reconta (uma contagem inteira mais nova que
+  a recusada, mesmo que o PCM ainda não a tenha gravado: o que falta passou a ser do PCM; a revisão de 22/12/2026);
 - **andamento**: o técnico contou no mês e o PCM ainda revisa ou grava (`nova`, `revisada`, `gravando`);
 - **refazer**: existe contagem, mas a última é de outro mês;
 - **nunca**: nenhuma contagem que o Nexus conheça (o livro do App guarda 90 dias; antes disso vale o evento do livro do
@@ -74,6 +75,8 @@ def por_almoxarifado(contagens: list[dict], eventos: list[dict], mes: tuple[int,
     `eventos`: os do livro do inventário; `teste`: os IDs do almoxarifado de teste, que ficam de fora."""
     teste = {str(t) for t in teste}
     out: dict[str, dict] = {}
+    recontada: dict[str, datetime] = {}             # a contagem inteira mais nova que não é a recusada, de cada almoxarifado
+    recusada: dict[str, datetime] = {}
     for c in contagens:
         aid = A.id_ou_vazio(c.get("id_almox"))
         dia = _dia(c.get("contada_em"))
@@ -82,15 +85,20 @@ def por_almoxarifado(contagens: list[dict], eventos: list[dict], mes: tuple[int,
         o = out.setdefault(aid, {"situacao": REFAZER, "recontagem": False, "ultima": None, "contagem_id": ""})
         if o["ultima"] is None or dia > o["ultima"]:
             o["ultima"] = dia
+        est = c.get("estado")
+        quando = recusada if est == "recontagem_pedida" else recontada
+        quando[aid] = max(dia, quando.get(aid, dia))
         if (dia.year, dia.month) != mes:
             continue
-        est = c.get("estado")
         nova = AUDITADA if est in _GRAVADAS or est == "recontagem_pedida" else ANDAMENTO if est in _COM_O_PCM else None
         if nova and ORDEM.index(nova) > ORDEM.index(o["situacao"]):
             o["situacao"], o["contagem_id"] = nova, A._txt(c.get("contagem_id"))
             o["recontagem"] = est == "recontagem_pedida"
         elif nova == AUDITADA and est in _GRAVADAS:
             o["recontagem"] = False                 # a gravada do mês vale mais que a recusada do mesmo mês
+    for aid, o in out.items():
+        if o["recontagem"] and aid in recontada and recontada[aid] > recusada[aid]:
+            o["recontagem"] = False
     # o que o livro do App já não entrega (mais de 90 dias): a contagem que o PCM gravou deixou evento, e a usina não é "nunca"
     for e in eventos:
         aid = A.id_ou_vazio(e.get("id_almoxarifado"))
@@ -211,22 +219,36 @@ def montar(cfg, agora: datetime | None = None, b=None) -> dict:
 
 
 CHAVE = ("pcm_inventario_andamento",)
+# a frase de quem não leu: a cópia de 5 min troca o erro por "Não consegui ler o banco (Recusada)", e a tela diz qual livro foi
+_MOTIVO: dict = {}
 
 
 def lido(cfg) -> tuple[dict | None, str]:
     """(o `montar`, "") pela cópia de 5 min das telas, ou (None, o motivo) quando não leu: o Andamento do PCM, o selo do
-    Por almoxarifado e a tela do supervisor leem a MESMA cópia, e o número de um bate com o do outro."""
+    Por almoxarifado e a tela do supervisor leem a MESMA cópia, e o número de um bate com o do outro.
+
+    A leitura pela metade também não vale (22/12/2026): sem o saldo do App, toda usina "Próprio" virava "Nunca auditada" (e a
+    cobrança pronta ia ao técnico); sem as marcações, as que não têm almoxarifado ligado saíam da conta, e o % subia sozinho.
+    Levantar aqui faz a `visao._ler` manter a cópia boa de antes, e só sem cópia nenhuma a tela diz o que faltou."""
     from ...campo import visao
     from ...dados import fato_inventario as F
 
     def calcular():
+        _MOTIVO.clear()
         try:
-            return montar(cfg)
+            d = montar(cfg)
         except F.Recusada as e:
-            raise RuntimeError(str(e)) from e
+            _MOTIVO["texto"] = str(e)
+            raise
+        if not d["almox_lido"] or not d["marcacoes_lidas"]:
+            _MOTIVO["texto"] = (("O saldo do Fracttal (a varredura do App) não foi lido" if not d["almox_lido"] else
+                                 "As marcações de Usinas e almoxarifados não foram lidas") +
+                                " agora, e sem isso a conta sairia errada. Tente de novo em instantes.")
+            raise RuntimeError(_MOTIVO["texto"])
+        return d
     g = visao._ler(CHAVE, calcular)
     if g.erro or not g.dados:
-        return None, str(g.erro or "o inventário não foi lido agora")
+        return None, str((g.erro and _MOTIVO.get("texto")) or g.erro or "O inventário não foi lido agora.")
     return g.dados, ""
 
 

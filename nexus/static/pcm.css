@@ -1270,12 +1270,13 @@ details.pgc-clu--sem{border-style:dashed}
 /* ── Almoxarifado (25/10/2026, a prévia aprovada pelo Levi): o saldo de cada peça em cada almoxarifado do Fracttal. A
    faixa de números é a kb-kpis da casa (engenharia.css), com 6 números; a barra do saldo é a parte do mínimo que o
    saldo cobre; abaixo de 640 px as tabelas viram cartões, com o data-r como rótulo de cada valor. */
-.alm-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
-/* com o menu aberto, 6 números não cabem numa linha abaixo de ~1200 px (medido a 1024 px: as notas quebravam em
-   três linhas): três por linha até 900 px, e dali a régua da kb-kpis (dois por linha) */
-@media (min-width:901px) and (max-width:1200px){.alm-kpis{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:14px}
-  .alm-kpis .kb-kpi:nth-child(3n+1){padding-left:0;border-left:0}}
-@media (max-width:900px){.alm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* os números do Almoxarifado no molde de Chamados → Garantias (22/12/2026, Levi: "compacto e direto"): quatro, numa faixa baixa, o
+   número e a nota curta na mesma linha (a nota que não cabe corta com reticências, como lá). O recuo é o mesmo dos dois lados */
+.alm-kpis{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px;border-radius:12px}
+.alm-kpis .kb-kpi:last-child{padding-right:0}
+.alm-kpis .kb-kpi-nota{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kb-kpi-v--info{color:var(--info)}
+@media (max-width:900px){.alm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.alm-kpis .kb-kpi-nota{white-space:normal}}
 .alm-vazio{margin-top:18px}
 /* dez abas desde a das Avariadas (30/10/2026; eram nove desde o inventário, 26/10): com o menu aberto, a 1366 px a fila NÃO
    cabe, e rola por dentro (`overflow-x:auto`). Quem abre uma aba lá no fim não a vê: o script da página (e o de
@@ -1285,30 +1286,61 @@ details.pgc-clu--sem{border-style:dashed}
   padding:10px 10px;cursor:pointer;white-space:nowrap}
 .alm-aba[aria-selected=true]{color:var(--tinta);border-bottom-color:var(--verde)}
 .alm-filtros .gc-campo{min-width:0;flex:1 1 180px}
-/* a barra some nas abas sem tabela para filtrar (Por almoxarifado, Cadastro a corrigir): o `.cn-filtros{display:flex}` da casa
-   vence o [hidden] do navegador, então o atributo sozinho não esconderia (30/10/2026) */
-.alm-filtros[hidden]{display:none}
-/* cada rótulo anda com o campo dele (21/12/2026: com quatro campos, na quebra de linha o rótulo ficava longe do campo) */
-.alm-campo{display:flex;align-items:center;gap:8px;flex:1 1 200px;min-width:0}
-.alm-campo .gc-rotulo{flex:none}
+/* a barra de filtro, uma só para todas as partes (22/12/2026, pcm/_almox_filtro.html): o rótulo em cima do campo, os campos do
+   mesmo tamanho e a busca com a sobra. O `display` daqui vence o [hidden] do navegador, por isso as duas regras do [hidden] */
+.alm-barra-f{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px;margin-top:14px}
+.alm-campo{display:flex;flex-direction:column;gap:4px;flex:1 1 150px;max-width:220px;min-width:0}
+.alm-campo--busca{flex:3 1 220px;max-width:none}
+.alm-campo .gc-rotulo{margin:0}
+.alm-campo .gc-campo{width:100%;min-width:0;box-sizing:border-box}
+.alm-barra-f[hidden],.alm-campo[hidden]{display:none}
+.alm-barra-f .cn-filtro-ativo{flex:none;padding:8px 14px}
+.pg .alm-barra-f+*{margin-top:14px}
+.alm-barra-f .cn-filtro-ativo[hidden]{display:none}
+@media (max-width:640px){.alm-campo{flex:1 1 calc(50% - 6px);max-width:none}.alm-campo--busca{flex-basis:100%}}
 .alm-curva{font:700 12.5px var(--font-mono);color:var(--tinta)}
 /* o cartão das Avariadas é um botão que abre a aba (30/10/2026): a mesma aparência dos outros números, sem a caixa do botão. O
    recuo e o filete vêm do .kb-kpi (e das regras de 2 colunas, que têm mais peso e seguem valendo) */
-.alm-kpi-ir{display:block;width:100%;background:none;border-style:solid;border-color:var(--linha);border-width:0 0 0 1px;border-radius:0;
-  text-align:left;font:inherit;color:inherit;cursor:pointer}
+.alm-kpi-ir{display:flex;flex-direction:column;justify-content:flex-start;width:100%;background:none;border-style:solid;border-color:var(--linha);border-width:0 0 0 1px;border-radius:0;
+  text-align:left;font:inherit;color:inherit;cursor:pointer;text-decoration:none}
 .alm-kpi-ir:hover .kb-kpi-rot{color:var(--tinta)}
+.alm-kpi-ir:focus-visible{outline:2px solid var(--foco);outline-offset:4px;border-radius:4px}
+/* os números que filtram (22/12/2026): o escolhido com o traço verde no pé da faixa, como a aba aberta. Ele não ocupa altura */
+.alm-kpi-ir{position:relative}
+.alm-kpi-ir[aria-current]::after,.alm-kpi-ir[aria-pressed="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-12px;height:2px;background:var(--verde)}
+.alm-kpi-ir[aria-current] .kb-kpi-rot,.alm-kpi-ir[aria-pressed="true"] .kb-kpi-rot{color:var(--tinta)}
+@media (max-width:900px){.alm-kpi-ir[aria-current]::after,.alm-kpi-ir[aria-pressed="true"]::after{bottom:-7px}}
+/* o nome da coluna que ordena (pcm-ordenar.js): a seta só na coluna de agora; nas outras ela aparece ao passar o mouse */
+/* a seta fica fora da conta da largura: com ela dentro, o nome não ficava no centro da coluna */
+.alm-ord{position:relative;padding:0;background:none;border:0;font:inherit;color:inherit;text-align:center;cursor:pointer}
+.alm-ord::after{content:"\2191";position:absolute;left:100%;margin-left:3px;font-weight:700;opacity:0}
+.alm-ord:hover,.alm-ord:focus-visible,th[aria-sort] .alm-ord{color:var(--tinta)}
+.alm-ord:hover::after,.alm-ord:focus-visible::after{opacity:.5}
+.alm-ord:focus-visible{outline:2px solid var(--foco);outline-offset:2px;border-radius:3px}
+th[aria-sort="ascending"] .alm-ord::after{opacity:1}
+th[aria-sort="descending"] .alm-ord::after{content:"\2193";opacity:1}
 /* o saldo unitário: um grupo fechado logo abaixo da Reposição (30/10/2026) */
-.alm-unit{margin-top:14px;padding-top:10px;border-top:1px solid var(--linha)}
-.alm-unit>summary{cursor:pointer;font-size:13px;color:var(--tinta)}
+.alm-unit{border-top:1px solid var(--linha)}
+.alm-unit>summary{padding:11px 14px;cursor:pointer;font-size:13px;color:var(--tinta)}
 .alm-unit>summary .mudo{font-size:12px}
-.alm-unit[open]>summary{margin-bottom:10px}
-.alm-painel{margin-top:14px;padding:14px;background:var(--superficie);border:1px solid var(--linha);border-radius:12px}
-.alm-painel h2{margin:0 0 4px;font:700 15px var(--font-sans);color:var(--tinta)}
-.alm-ajuda{margin:0 0 12px;font-size:12.5px;color:var(--mudo)}
+.alm-painel{margin-top:14px;background:var(--superficie);border:1px solid var(--linha);border-radius:12px;overflow:hidden}
+.alm-painel-cab{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:11px 14px;border-bottom:1px solid var(--linha)}
+.alm-painel-cab h2{margin:0;font:700 14.5px/1.3 var(--font-sans);color:var(--tinta)}
+.alm-painel-cab .pg-seg{margin-left:auto}
+.alm-painel>p,.alm-painel>.cn-erro{margin:12px 14px}
+.alm-data,.alm-parada{white-space:nowrap}
+@media (min-width:641px){.alm-lista td:first-child{min-width:150px}}
+.alm-parcial{color:var(--alerta);text-decoration:none;cursor:help}
+.alm-pe{margin:10px 14px;font-size:12px;color:var(--mudo)}
+.alm-pecas-resumo{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;margin:0;padding:10px 0;font-size:12.5px;line-height:1.5;
+  color:var(--mudo)}
+.alm-ajuda{margin:12px 14px;font-size:12.5px;color:var(--mudo)}
 table.alm-t{width:100%;border-collapse:collapse;font-size:13px;color:var(--tinta)}
-.alm-t th{padding:8px;text-align:left;font-size:12px;font-weight:600;color:var(--mudo);border-bottom:1px solid var(--linha-forte)}
-.alm-t td{padding:8px;border-bottom:1px solid var(--linha);vertical-align:top}
-.alm-t .num{text-align:right;white-space:nowrap}
+/* o cabeçalho e as informações no centro da coluna (22/12/2026, Levi: "Centralize o cabeçalho e informações se for ter tabela"),
+   e o mesmo respiro nas duas pontas da linha, o do título do cartão */
+.alm-t th{padding:8px;text-align:center;font-size:12px;font-weight:600;color:var(--mudo);border-bottom:1px solid var(--linha-forte)}
+.alm-t td{padding:8px;border-bottom:1px solid var(--linha);vertical-align:middle;text-align:center}
+.alm-t .num{white-space:nowrap}
 .alm-cod{font-family:var(--font-mono);font-size:12.5px;color:var(--tinta-2)}
 .alm-det{display:block;font-size:12px;color:var(--mudo)}
 .alm-falta,.alm-ruim{color:var(--critico)}
@@ -1326,13 +1358,13 @@ table.alm-t{width:100%;border-collapse:collapse;font-size:13px;color:var(--tinta
 .alm-lista > tbody > tr > td .alm-ruim b{color:var(--critico)}
 .alm-lista > tbody > tr > td .alm-aviso{font-size:inherit}
 .alm-lista > tbody > tr > td .alm-aviso b{color:var(--alerta)}
-.alm-lista > tbody > tr > td.alm-acao{width:1%;text-align:right;white-space:nowrap}
+.alm-lista > tbody > tr > td.alm-acao{width:1%;white-space:nowrap}
 /* o detalhe embaixo do número (o valor por curva, o "+N de saldo unitário") quebra linha: com o `nowrap` dos números ele
    alargava a lista além da tela a 1280 px (16/11/2026) */
 .alm-lista > tbody > tr > td > .alm-v > .alm-det{white-space:normal}
 .alm-linha--aberta > tr:first-child > td{border-bottom-color:transparent}
 .alm-linha--destaque > tr:first-child > td{background:var(--verde-a16)}
-.alm-lista > tbody > tr.alm-pecas-linha > td{padding:0 8px 12px;background:var(--superficie-2)}
+.alm-lista > tbody > tr.alm-pecas-linha > td{padding:0 14px 14px;background:var(--superficie-2)}
 /* "Ver peças": o botão no fim da linha e a seta que diz se está aberto */
 .alm-ver::after{content:"";width:6px;height:6px;margin:-3px 0 0 2px;border:solid currentColor;border-width:0 2px 2px 0;
   transform:rotate(45deg);transition:transform .15s}
@@ -1344,7 +1376,7 @@ table.alm-t{width:100%;border-collapse:collapse;font-size:13px;color:var(--tinta
 .alm-ir{color:var(--tinta);text-decoration:underline;text-decoration-color:var(--linha-forte);text-underline-offset:3px}
 .alm-ir:hover,.alm-ir:focus-visible{color:var(--verde-texto);text-decoration-color:currentColor}
 /* os vistos antes (a revisão de 11/11/2026): recolhidos depois dos cartões, uma linha por almoxarifado */
-.alm-vistos{margin-top:12px;font-size:13px;color:var(--tinta-2)}
+.alm-vistos{padding:5px 14px;border-top:1px solid var(--linha);font-size:13px;color:var(--tinta-2)}
 .alm-vistos summary{cursor:pointer;padding:6px 0}
 .alm-vistos-lista{margin:4px 0 0;padding-left:18px;line-height:1.7}
 .alm-vistos-lista .alm-det{display:inline}
@@ -1359,6 +1391,8 @@ table.alm-t{width:100%;border-collapse:collapse;font-size:13px;color:var(--tinta
      flex espalhava cada pedaço (conferido a 375 px em 25/10/2026) */
   .alm-v{min-width:0;text-align:right}
   .alm-t .num{white-space:normal}
+  .alm-lista>tbody>tr>td.num[data-ov="0"]{display:none}
+  .alm-sub>a{min-height:38px}
   .alm-t tr[data-fl-vazio] td::before{content:none}
   /* a lista do Por almoxarifado (16/11/2026): o "Ver peças" sem rótulo, à direita, e a linha das peças é a tabela delas
      inteira (que vira os cartões dela), não um par rótulo e valor */
@@ -1404,11 +1438,6 @@ a.alm-aba{display:inline-block;text-decoration:none}
 .inv-fluxo button[aria-selected="true"] b{color:var(--verde-texto)}
 .inv-fluxo button:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
 /* a barra das etapas como GUIA na lista das contagens (não clicável): o mesmo desenho, a etapa 1 marcada como o começo */
-.inv-fluxo--guia{list-style:none}
-.inv-fluxo--guia li{flex:1 0 170px;padding:10px 14px 12px;border-bottom:3px solid transparent;font-size:12.5px;color:var(--mudo)}
-.inv-fluxo--guia li:first-child{border-bottom-color:var(--verde)}
-.inv-fluxo--guia li b{display:block;margin-bottom:2px;font:700 15px/1.3 var(--font-sans);color:var(--tinta)}
-.inv-fluxo--guia li span{display:block}
 .inv-fluxo-agora{position:absolute;top:10px;right:10px;padding:1px 7px;border-radius:999px;background:var(--verde-suave);
   color:var(--verde-texto);font:600 10.5px/16px var(--font-sans);font-style:normal}
 
@@ -1417,23 +1446,30 @@ a.alm-aba{display:inline-block;text-decoration:none}
 .inv-tela-cab h2{margin:0;font:700 20px/1.25 var(--font-sans);color:var(--tinta)}
 .inv-tela-cab p{margin:0;max-width:78ch;font-size:13px;color:var(--mudo)}
 .inv-duas{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
-.inv-pilha{display:grid;gap:12px;min-width:0}
+.inv-pilha{display:grid;gap:14px;min-width:0}
 
 /* os números do alto (o `.tile` do mockup): um cartão por número, o valor grande, a cor só no valor */
-.inv-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-.inv-tile{min-width:0;padding:12px 14px;background:var(--superficie);border:1px solid var(--linha);border-radius:10px}
-.inv-tile-v{display:block;font:700 26px/1.1 var(--font-sans);color:var(--tinta);font-variant-numeric:tabular-nums}
-.inv-tile-r{display:block;margin-top:4px;font-size:12px;line-height:1.3;color:var(--mudo)}
+/* uma faixa só, no molde de Chamados → Garantias (22/12/2026, Levi: "compacto e direto"; eram caixas separadas): o rótulo em cima, o
+   número embaixo. A borda de cada número sai 1 px para fora da faixa, que a corta: sobra só a linha entre eles, em qualquer quebra */
+.inv-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));overflow:hidden;background:var(--superficie);
+  border:1px solid var(--linha);border-radius:12px}
+.inv-tile{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:6px;min-width:0;margin:-1px 0 0 -1px;padding:12px 18px;
+  border:solid var(--linha);border-width:1px 0 0 1px}
+.inv-tile-v{font:700 24px/1 var(--font-sans);color:var(--tinta);font-variant-numeric:tabular-nums}
+.inv-tile-r{font:600 10.5px/1.3 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--mudo)}
 .inv-tile--ok .inv-tile-v{color:var(--ok)}
 .inv-tile--alerta .inv-tile-v{color:var(--alerta)}
 .inv-tile--critico .inv-tile-v{color:var(--critico)}
 .inv-tile--info .inv-tile-v{color:var(--info)}
-.inv-tiles+.inv-card,.inv-tiles+.inv-pilha{margin-top:12px}
-.inv-tiles--seis{margin-bottom:12px}
+.inv-tiles+.inv-card,.inv-tiles+.inv-pilha{margin-top:14px}
+.inv-tiles--seis{margin-bottom:14px}
 
 /* o cartão com cabeçalho (o `.card > .hd` do mockup): o título, a nota curta e, quando há, o filtro à direita */
 .inv-card{min-width:0;background:var(--superficie);border:1px solid var(--linha);border-radius:12px;overflow:hidden}
-.inv-card+.inv-card{margin-top:12px}
+.inv-card+.inv-card{margin-top:14px}
+.pg>.cn-erro+.inv-card{margin-top:14px}
+.fl-mais{display:flex;justify-content:center;padding:12px 14px;border-top:1px solid var(--linha)}
+.fl-mais[hidden]{display:none}
 .inv-pilha>.inv-card+.inv-card{margin-top:0}
 .inv-card-cab{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:11px 14px;border-bottom:1px solid var(--linha)}
 .inv-card-cab h3{margin:0;font:700 14.5px/1.3 var(--font-sans);color:var(--tinta)}
@@ -1464,11 +1500,15 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .inv-t th{padding:8px 10px;background:var(--barra);color:var(--tinta-2);font-size:11.5px;font-weight:600;letter-spacing:.02em;
   white-space:nowrap;border-bottom:1px solid var(--linha)}
 .inv-t td{padding:8px 10px}
-.inv-t tbody tr:last-child td{border-bottom:0}
+.inv-t th:first-child,.inv-t td:first-child{padding-left:14px}
+.inv-t th:last-child,.inv-t td:last-child{padding-right:14px}
+.inv-t:not(.alm-lista)>tbody>tr:last-child>td{border-bottom:0}   /* na lista, cada almoxarifado é um tbody */
+.inv-aud .inv-selo{white-space:normal}
+@media (min-width:641px){.inv-aud td[data-r="Quem"]{min-width:150px}.inv-aud td[data-r="Evento"]{min-width:172px}}
 .inv-t abbr{text-decoration:none}
 .inv-quando{font-family:var(--font-mono);font-size:12px;color:var(--tinta-2);white-space:nowrap}
 .inv-mudanca{font-family:var(--font-mono);font-size:12.5px;white-space:nowrap}
-.inv-t-acao{width:1%;text-align:right}
+.inv-t-acao{width:1%}
 /* as declarações dos técnicos (23/11/2026): o Confirmar, o Próprio e o link para marcar de outro jeito, um embaixo do outro */
 .inv-decl-acoes form{margin:0 0 6px}
 .inv-decl-acoes .gc-btn{width:100%;justify-content:center;white-space:nowrap}
@@ -1622,7 +1662,6 @@ details.inv-card:not([open])>summary{border-bottom:0}
   .inv-fluxo button{flex:0 0 156px;padding:9px 12px 11px}
   .inv-fluxo-agora{position:static;display:inline-block;margin-top:5px}
   .inv-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .inv-tile-v{font-size:22px}
   .inv-filtros{flex-basis:100%;margin:0}
   .inv-filtros .gc-campo{max-width:none}
   .alm-t.inv-t tr{margin:8px 10px}
@@ -1631,7 +1670,7 @@ details.inv-card:not([open])>summary{border-bottom:0}
   .alm-t td.inv-decl-acoes{flex-wrap:wrap;justify-content:flex-start;gap:6px;padding-top:8px}
   .inv-decl-acoes form{margin:0}
   .inv-decl-acoes .gc-btn{width:auto}
-  .inv-t td{padding:4px 0}
+  .inv-t td,.inv-t td:first-child,.inv-t td:last-child{padding:4px 0}
   .inv-t-acao{width:auto}
   .alm-t td.inv-t-acao::before{content:none}
   /* no cartão, a caixa é uma linha "Recontar" com a caixa à direita; a peça que não se marca não ganha a linha vazia. O
@@ -1697,6 +1736,12 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .cu-tit+.alm-det{margin-top:4px}
 .inv-tiles+.rg-sub{margin-top:20px}
 .cu-escolha{margin:6px 0 0;font-size:13px;color:var(--tinta-2)}
+/* as três decisões lado a lado; a aberta toma a linha inteira (22/12/2026: empilhadas, dois achados por tela) */
+.cu-ops{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px;align-items:start}
+.cu-ops>*{margin:0}
+.cu-ops .cu-op{margin-top:0}
+.cu-ops>p,.cu-ops>.cu-op[open]{grid-column:1/-1}
+@media (max-width:900px){.cu-ops{grid-template-columns:minmax(0,1fr)}}
 .cu-op{margin-top:8px;background:var(--superficie-2);border:1px solid var(--linha);border-radius:10px}
 .cu-op summary{padding:9px 12px;cursor:pointer;font:600 13px var(--font-sans);color:var(--tinta)}
 .cu-form{display:flex;flex-direction:column;gap:6px;margin-top:8px}
@@ -1746,10 +1791,10 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .cu-mini--peca{width:96px;height:96px}
 .cu-mini--peca .cu-img{border:0;border-radius:0}
 .cu-mini--dado{width:40px;height:40px}
-.cu-dados{display:grid;gap:6px;margin:10px 0 0;padding:8px 10px;background:var(--superficie-2);border:1px solid var(--linha);
+.cu-dados{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px 14px;margin:10px 0 0;padding:8px 10px;background:var(--superficie-2);border:1px solid var(--linha);
   border-radius:10px}
-.cu-dado{display:flex;align-items:center;gap:10px;min-width:0;min-height:40px}
-.cu-dado dt{flex:none;width:118px;font:600 12px var(--font-sans);color:var(--mudo)}
+.cu-dado{min-width:0}
+.cu-dado dt{margin-bottom:2px;font:600 12px var(--font-sans);color:var(--mudo)}
 .cu-dado dd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0;margin:0;font-size:13px;color:var(--tinta)}
 .cu-dado-v{overflow-wrap:anywhere}
 .cu-sem{font-size:12px}
@@ -1775,8 +1820,6 @@ details.inv-card:not([open])>summary{border-bottom:0}
   .cu-card{flex-direction:column}
   .cu-foto{width:100%}
   .cu-sem-foto{width:100%;height:64px}
-  .cu-dado{align-items:flex-start}
-  .cu-dado dt{width:96px;padding-top:2px}
   .cu-caixa-img{max-height:calc(100vh - 190px)}
 }
 
@@ -1995,20 +2038,16 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .q-fama-atrasadas>summary:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
 .q-fama-atrasadas>summary b{font-weight:700}
 .q-ms-op .q-ms-fama{flex:none;color:var(--info);font-size:11px}
-/* PCM → Almoxarifado → Usinas e almoxarifados (12/11/2026, nexus/pcm/almox_usinas.py): um cartão por usina, com o formulário da
-   marcação embaixo; em 375 px os campos ocupam a linha inteira */
+/* PCM → Almoxarifado → Usinas e almoxarifados (12/11/2026, nexus/pcm/almox_usinas.py): uma linha por usina desde 22/12/2026,
+   com a situação e a usina dona na própria linha; a barra do Salvar tudo fica presa embaixo enquanto há o que gravar */
 .au-aviso{margin:8px 0}
 .au-aviso-nome{color:var(--alerta)}
-.au-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:4px 10px;align-items:end;margin-top:10px;
-  max-width:760px}
-.au-form .gc-rotulo{grid-row:1}
-.au-form .gc-campo{grid-row:2;width:100%;box-sizing:border-box;min-width:0}
-.au-form .gc-btn{grid-row:2}
-@media (max-width:640px){
-  .au-form{grid-template-columns:minmax(0,1fr)}
-  .au-form .gc-rotulo,.au-form .gc-campo,.au-form .gc-btn{grid-row:auto}
-  .au-form .gc-btn{justify-self:start}
-}
+.au-t .gc-campo{width:100%;min-width:150px;box-sizing:border-box}
+.au-t .gc-campo[hidden]{display:none}
+.au-t tr.au-mudou>td{background:var(--verde-suave)}
+.au-salvar{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;justify-content:flex-end;gap:14px;margin-top:12px;padding:10px 14px;
+  background:var(--superficie-2);border:1px solid var(--verde);border-radius:10px;font-size:13px;color:var(--tinta)}
+.au-salvar[hidden]{display:none}
 
 /* PCM → Almoxarifado → Transferir (12/11/2026): o formulário em duas colunas, uma no celular; o plano do Conferir numa caixa */
 .tr-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 14px;padding:12px 14px}
@@ -2088,10 +2127,6 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .lg-l:last-child{border-bottom:0}
 .lg-l label{display:flex;align-items:center;gap:8px;cursor:pointer}
 .lg-conta{margin:0}
-
-/* o filtro por usina da lista do Inventário (03/12/2026) */
-.inv-filtro{display:flex;align-items:center;gap:8px;padding:8px 16px;flex-wrap:wrap}
-.inv-filtro .gc-campo{max-width:320px}
 
 /* Tarefas e OS (17/12/2026, Levi): a tabela rola por dentro, com o cabeçalho e a coluna Dia · hora presos; o atraso em
    três níveis por cor e palavra (Atrasada no amarelo do alerta, alarmante no laranja do severo, Crítica no vermelho);
@@ -2199,22 +2234,25 @@ a.tt-kpi-n:focus-visible{outline:2px solid var(--foco);outline-offset:2px;border
    "layout mais limpo, com fila de tarefas do dia em destaque"). Em cima, os grupos (`.alm-abas`, que já existia); embaixo, as
    partes do grupo (`.alm-sub`, o segmentado `.pg-seg`). A fila é uma lista: o número, o que é, onde se resolve e o botão
    que leva lá. Cor só no número (o que espera) e no botão. ── */
-.alm-atual{margin:6px 0 0;font-size:12.5px;color:var(--mudo)}
+.alm-atual{margin:0 0 0 auto;font-size:12.5px;color:var(--mudo)}
 .alm-atual b{color:var(--tinta);font-weight:600}
 .alm-aba>i{font-size:15px;vertical-align:-2px;margin-right:2px}
-.alm-sub{margin-top:12px}
+.alm-sub{margin-top:14px}
 .alm-sub[hidden]{display:none}
 .alm-sub-n{font-style:normal;font-weight:700;font-size:11px;padding:0 6px;border-radius:999px;background:var(--superficie-3);
   color:var(--mudo)}
 .alm-suba[aria-current] .alm-sub-n{background:transparent;color:inherit}
 /* a fila não é um cartão dentro de outro: o painel dela fica sem moldura, e os dois blocos (a fila e os números) são os cartões */
-.alm-painel[data-painel="fila"]{margin-top:14px;padding:0;background:none;border:0}
-.alm-painel[data-painel="fila"] .alm-kpis{margin-top:12px}
+.alm-painel[data-painel="fila"]{margin-top:14px;background:none;border:0;border-radius:0}
+.alm-painel[data-painel="fila"] .alm-kpis{margin:0 0 14px}
 .alm-fila{list-style:none;margin:0;padding:0}
-.alm-fila li{display:grid;grid-template-columns:56px minmax(0,1fr) auto auto;gap:6px 14px;align-items:center;padding:10px 14px;
+.alm-fila li{display:grid;grid-template-columns:40px minmax(0,1fr) auto auto;gap:6px 14px;align-items:center;padding:10px 14px;
   border-bottom:1px solid var(--linha)}
 .alm-fila li:last-child{border-bottom:0}
-.alm-fila-n{font:700 20px/24px var(--font-sans);font-variant-numeric:tabular-nums;color:var(--alerta);text-align:right}
+.alm-fila-n{font:700 20px/24px var(--font-sans);font-variant-numeric:tabular-nums;color:var(--tinta);text-align:center}
+.alm-fila-n--info{color:var(--info)}
+.alm-fila-n--alerta{color:var(--alerta)}
+.alm-fila-n--critico{color:var(--critico)}
 .alm-fila-n--sem{color:var(--fraco)}
 .alm-fila-t{min-width:0;font:600 13.5px/19px var(--font-sans);color:var(--tinta)}
 .alm-fila-t small{display:block;font:400 12px/17px var(--font-sans);color:var(--mudo);overflow:hidden;text-overflow:ellipsis;
@@ -2222,69 +2260,46 @@ a.tt-kpi-n:focus-visible{outline:2px solid var(--foco);outline-offset:2px;border
 .alm-fila-onde{font-size:12px;color:var(--mudo);white-space:nowrap}
 .alm-fila .gc-btn{min-width:84px;justify-content:center}
 @media (max-width:640px){
-  .alm-fila li{grid-template-columns:44px minmax(0,1fr) auto}
+  .alm-fila li{grid-template-columns:36px minmax(0,1fr) auto}
   .alm-fila-onde{display:none}
   .alm-fila-t small{white-space:normal}
 }
 
 /* ── Andamento do inventário (21/12/2026; nexus/templates/pcm/inventario_andamento.html): a barra por cliente com um quadrado
    por usina, e a lista. As cores são as dos selos (ok, info, alerta, crítico), iguais nas telas do PCM e na do supervisor */
-.alm-and-kpi{display:block;text-decoration:none;color:inherit}
-.alm-and-kpi:hover .kb-kpi-rot{color:var(--tinta)}
-.alm-and-meses{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:12px;color:var(--mudo)}
+.alm-and-meses{display:flex;gap:4px 10px;flex-wrap:wrap;font-size:12px;color:var(--mudo)}
 .alm-and-meses>span{white-space:nowrap}
-.alm-and-meses b{font-size:14px;color:var(--tinta)}
-.alm-and-aviso{margin:10px 0 0;font-size:12.5px;color:var(--alerta)}
-.alm-and-card{margin-top:14px;padding:14px 16px}
-.alm-and-cab{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;margin-bottom:10px}
-.alm-and-cab h2{margin:0;font:700 15px/20px var(--font-sans)}
-.alm-and-chips{display:flex;gap:6px;flex-wrap:wrap}
-.alm-and-chips .gc-chip{text-decoration:none;color:var(--tinta-2)}
-.alm-and-clientes{list-style:none;margin:0;padding:0}
-.alm-and-cli{display:grid;grid-template-columns:minmax(120px,200px) minmax(80px,180px) 52px minmax(0,1fr);gap:6px 12px;align-items:center;
-  padding:8px 0;border-top:1px solid var(--linha)}
-.alm-and-cli:first-child{border-top:0}
-.alm-and-cli-nome{font-weight:600;color:var(--tinta);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.alm-and-cli-nome:hover,.alm-and-cli--atual .alm-and-cli-nome{color:var(--verde)}
-.alm-and-barra{display:block;height:8px;border-radius:999px;background:var(--superficie-3);overflow:hidden}
-.alm-and-barra>i{display:block;height:100%;border-radius:999px;background:var(--ok)}
-.alm-and-cli-n{font:700 12.5px/16px var(--font-sans);color:var(--tinta-2);text-align:right;font-variant-numeric:tabular-nums}
-.alm-and-quadros{display:flex;gap:3px;flex-wrap:wrap}
+.alm-and-meses b{font-size:13px;color:var(--tinta)}
+/* um botão por cliente (filtra a lista), em colunas: com 8 clientes, uma linha por cliente ocupava a tela inteira */
+.alm-and-clientes{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 14px;list-style:none;margin:0;padding:8px 6px}
+.alm-and-cli{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:baseline;width:100%;min-height:44px;padding:8px 10px;
+  background:none;border:1px solid transparent;border-radius:8px;font:inherit;text-align:left;color:inherit;cursor:pointer}
+.alm-and-cli:hover{background:var(--clarao-a04)}
+.alm-and-cli[aria-pressed="true"]{border-color:var(--verde);background:var(--verde-suave)}
+.alm-and-cli:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+.alm-and-cli-nome{min-width:0;font:600 13px/18px var(--font-sans);color:var(--tinta);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alm-and-cli-n{font:700 12.5px/16px var(--font-sans);color:var(--tinta-2);font-variant-numeric:tabular-nums}
+.alm-and-cli-n{grid-area:1/2}
+.alm-and-pilha{grid-area:2/1/3/3;display:flex;height:8px;border-radius:999px;background:var(--superficie-3);overflow:hidden}
+.alm-and-pilha>i{display:block;height:100%}
 .alm-and-q{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--superficie-3);border:1px solid var(--linha-forte)}
 .alm-and-q--ok{background:var(--ok);border-color:var(--ok)}
 .alm-and-q--info{background:var(--info);border-color:var(--info)}
 .alm-and-q--alerta{background:var(--alerta);border-color:var(--alerta)}
 .alm-and-q--critico{background:var(--critico);border-color:var(--critico)}
-.alm-and-legenda{display:flex;gap:6px 16px;flex-wrap:wrap;margin:12px 0 0;font-size:12px;color:var(--mudo)}
+.alm-and-legenda{display:flex;gap:6px 16px;flex-wrap:wrap;margin:0 0 0 auto;font-size:12px;color:var(--mudo)}
 .alm-and-legenda span{display:inline-flex;align-items:center;gap:6px}
-.alm-and-rola{overflow-x:auto}
-.alm-and-t{width:100%;min-width:620px}
-.alm-and-t th,.alm-and-t td{text-align:center}
-.alm-and-t th:first-child,.alm-and-t td:first-child{text-align:left}
 .alm-and-fora td{color:var(--fraco)}
-.alm-and-nota{display:block;margin-top:2px;font-size:11.5px;color:var(--mudo)}
-.alm-and-vazio{padding:14px 0;color:var(--mudo);text-align:center}
-@media (max-width:640px){
-  .alm-and-cli{grid-template-columns:minmax(0,1fr) 52px}
-  .alm-and-barra{grid-column:1 / -1;grid-row:2}
-  .alm-and-quadros{grid-column:1 / -1}
-}
+.alm-and-vazio{padding:14px 0;color:var(--mudo)}
 /* o Por almoxarifado dentro do filtro (21/12/2026): a linha dos números some pelo filtro, e a das peças (aberta embaixo) com ela */
 .alm-lista .alm-linha>tr[hidden]~tr{display:none}
-.alm-selo-aud{margin-right:4px}
-/* a Reposição por peça (21/12/2026): o botão que troca a tabela e a lista dos almoxarifados em que a peça falta */
-.alm-rep-vistas{margin:4px 0 10px}
+/* a Reposição por peça (21/12/2026): a lista dos almoxarifados em que a peça falta */
 .alm-rep-onde summary{cursor:pointer;color:var(--tinta-2)}
-.alm-rep-onde ul{margin:6px 0 2px;padding:0 0 0 16px;font-size:12.5px;line-height:1.6}
-.alm-rep-peca td[data-r="Onde falta"]{text-align:left}
+.alm-rep-onde ul{margin:6px 0 2px;padding:0;list-style:none;font-size:12.5px;line-height:1.6}
 
-/* PCM → Almoxarifado → Estoque → Nº de série (21/12/2026, pcm/inventario_series.html): o cartão da lista, os chips colados ao
-   cabeçalho dele, o número "Pedem atenção" que é link (sem o sublinhado do <a>), a série e o código sem partir no hífen e as
+/* PCM → Almoxarifado → Estoque → Nº de série (21/12/2026, pcm/inventario_series.html): o cartão da lista, a série e o código sem partir no hífen e as
    miniaturas das fotos lado a lado */
 .sr-card{margin-top:16px}
-.sr-chips{margin:0;padding:10px 14px 4px}
-.sr-kpi-ir{text-decoration:none;color:inherit}
-.sr-kpi-ir:hover .kb-kpi-rot,.sr-kpi-ir[aria-current] .kb-kpi-rot{color:var(--tinta)}
 .sr-serie{white-space:nowrap}
 /* o que o técnico digitou no campo da série com 30 e tantos caracteres (o caso de 21/12/2026: 39) alargava a tabela além do
    cartão; a série comprida quebra, a de tamanho normal segue inteira */

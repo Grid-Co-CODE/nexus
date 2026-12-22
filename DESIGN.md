@@ -144,6 +144,11 @@ tela"). Como criar a tela de uma torre (a rota, o template, o menu): `nexus/torr
   `{% call explica('Entenda esta tela') %}<p><b>De onde vem.</b> ...</p>{% endcall %}`. Legenda de termos coloridos:
   `explica(titulo, pe, termos=True)` com `termo('Atrasado', 'critico')` e `<dd>`. O que NÃO vai para o "!": erro,
   dado faltando, aviso que muda com o dado e a instrução de uma ação (esses ficam onde a pessoa age).
+- **Os números do alto, compactos** (22/12/2026, Levi, o molde de Chamados → Garantias; `.kb-kpis.alm-kpis` no `pcm.css`, a macro
+  `kpi` de `pcm/_almox_filtro.html`): até quatro numa faixa baixa, o rótulo em cima, o número e a nota curta na mesma linha.
+  Clicar filtra a lista. O total não vira número: fica no título da lista.
+- **Tabela de lista** (22/12/2026, Levi): cabeçalho e dados no centro da coluna, a tabela encostada na moldura do cartão e a mesma
+  margem dos dois lados (14 px, a mesma entre os blocos). Exemplo vivo: PCM → Almoxarifado (`.inv-card` + `.alm-t.inv-t`).
 - **Tabela que se copia e se baixa** (`nexus/static/tabela-copiavel.js`, 09/12/2026; o jeito do Conversor da Coletas): na
   `<table data-copiavel="celulas">`, segurar e arrastar marca o retângulo e, ao soltar, ele vai para a área de
   transferência (TAB entre colunas, o número como a tela mostra, com vírgula: o Excel pt-BR cola número); o clique copia a

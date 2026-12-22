@@ -5,14 +5,16 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='engenharia.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='pcm.css') }}">
 {# PCM → Almoxarifado → Inventário → Andamento (21/12/2026; o PCM, com o mockup de 18/12: "Andamento do inventário por
-   cliente", que só existia na planilha de Status): a auditoria do mês, uma barra por cliente com um quadrado por usina, e a
-   lista das usinas. A conta é a do nexus/pcm/inventario/andamento.py, a MESMA do selo do Por almoxarifado e da tela do
-   supervisor. Só leitura. Os filtros (cliente e situação) vêm no endereço: a página filtrada se manda por link. #}
+   cliente", que só existia na planilha de Status): a auditoria do mês, uma barra por cliente e a lista das usinas. A conta é a
+   do nexus/pcm/inventario/andamento.py, a MESMA do selo do Por almoxarifado e da tela do supervisor. Só leitura.
+   O filtro é da própria página (22/12/2026: cada clique num número ou num cliente recarregava tudo): os números do alto são os
+   chips da situação (filtro-local.js), o nome do cliente escolhe o cliente da barra, e o script do fim refaz o % e o mês a mês
+   das linhas que ficaram. O endereço acompanha, e a página filtrada se manda por link. A barra de cada cliente mostra as
+   situações dele empilhadas; os quadradinhos por usina saíram (não se lia qual era qual: a lista embaixo diz). #}
 {% from "_explica.html" import explica %}
-{# o endereço de cada filtro: a página (escrita em cada link, a partir de `raiz`) mais o que este macro devolve, o "?..." #}
-{% macro q(cliente, situacao) %}{% if cliente or situacao %}?{% endif %}{% if cliente %}cliente={{ cliente|urlencode }}{% endif %}{% if cliente and situacao %}&amp;{% endif %}{% if situacao %}situacao={{ situacao }}{% endif %}{% endmacro %}
+{% from "pcm/_almox_filtro.html" import kpi, barra, linha %}
 <div class="pg alm inv">
-<p class="gc-eyebrow">PCM · Almoxarifado · Inventário</p>
+<p class="gc-eyebrow">PCM</p>
 <div class="gc-titulo-explica"><h1 class="titulo-pagina">Almoxarifado</h1>
 {% call explica('Como se conta o andamento') %}
   <p><b>Auditada.</b> O técnico contou o almoxarifado inteiro neste mês e o PCM gravou. A contagem do mês que o PCM mandou
@@ -32,69 +34,90 @@
 <div class="cn-erro" role="alert">Não consegui ler o inventário agora: {{ erro }}</div>
 {% else %}
 {% set c = contas %}
-<section class="kb-kpis" aria-label="Auditoria de {{ mes }}">
-  <a class="kb-kpi alm-and-kpi" href="{{ raiz }}/t/pcm/pecas/inventario/andamento{{ q(filtro.cliente, 'auditada') }}"><span class="kb-kpi-rot">Auditadas em {{ mes }}</span>
-    <span class="kb-kpi-linha"><b class="kb-kpi-v kb-kpi-v--ok">{% if c.pct is none %}–{% else %}{{ c.pct }}%{% endif %}</b>
-      <span class="kb-kpi-nota">{{ c.auditada }} de {{ c.total }} usinas</span></span></a>
-  <a class="kb-kpi alm-and-kpi" href="{{ raiz }}/t/pcm/pecas/inventario/andamento{{ q(filtro.cliente, 'andamento') }}"><span class="kb-kpi-rot">Em andamento</span>
-    <span class="kb-kpi-linha"><b class="kb-kpi-v">{{ c.andamento }}</b><span class="kb-kpi-nota">com o PCM</span></span></a>
-  <a class="kb-kpi alm-and-kpi" href="{{ raiz }}/t/pcm/pecas/inventario/andamento{{ q(filtro.cliente, 'refazer') }}"><span class="kb-kpi-rot">A refazer</span>
-    <span class="kb-kpi-linha"><b class="kb-kpi-v{% if c.refazer %} kb-kpi-v--alerta{% endif %}">{{ c.refazer }}</b><span class="kb-kpi-nota">última de outro mês</span></span></a>
-  <a class="kb-kpi alm-and-kpi" href="{{ raiz }}/t/pcm/pecas/inventario/andamento{{ q(filtro.cliente, 'nunca') }}"><span class="kb-kpi-rot">Nunca auditadas</span>
-    <span class="kb-kpi-linha"><b class="kb-kpi-v{% if c.nunca %} kb-kpi-v--critico{% endif %}">{{ c.nunca }}</b><span class="kb-kpi-nota">sem contagem</span></span></a>
-  <div class="kb-kpi"><span class="kb-kpi-rot">Mês a mês</span>
-    <span class="kb-kpi-linha alm-and-meses">{% for m in meses %}<span><b>{% if m.pct is none %}–{% else %}{{ m.pct }}%{% endif %}</b> {{ m.rotulo }}</span>{% endfor %}</span></div>
-</section>
-{% if not almox_lido or not marcacoes_lidas %}
-<p class="alm-and-aviso" role="status">{% if not almox_lido %}O saldo do Fracttal não foi lido agora: a ligação da usina com o almoxarifado pode estar incompleta. {% endif %}{% if not marcacoes_lidas %}As marcações de Usinas e almoxarifados não foram lidas agora.{% endif %}</p>
-{% endif %}
+<nav class="kb-kpis alm-kpis" aria-label="Auditoria de {{ mes }}" data-fl-chips="and-f" data-fl-chave="situacao" data-fl-alterna>
+  <a class="kb-kpi alm-kpi-ir" href="?situacao=auditada" data-fl-chip="auditada" title="Ver só as auditadas"><span class="kb-kpi-rot">Auditadas no mês</span>
+    <span class="kb-kpi-linha"><b class="kb-kpi-v" data-and-pct>{% if c.pct is none %}–{% else %}{{ c.pct }}%{% endif %}</b><span class="kb-kpi-nota" data-and-de>{{ c.auditada }} de {{ c.total }} usinas</span></span></a>
+  {{ kpi('situacao', 'andamento', situacao, 'Em andamento', c.andamento, 'o PCM revisa', 'info', 'O técnico contou, e o PCM ainda revisa ou grava') }}
+  {{ kpi('situacao', 'refazer', situacao, 'A refazer', c.refazer, 'contagem de outro mês', 'alerta') }}
+  {{ kpi('situacao', 'nunca', situacao, 'Nunca auditadas', c.nunca, 'sem contagem', 'critico', 'Nenhuma contagem chegou pelo App') }}
+</nav>
+{{ barra('and-f', f_barra, 'Usina ou cliente') }}
 
-<section class="inv-card alm-and-card">
-  <div class="alm-and-cab"><h2>Por cliente</h2>
-    {% if filtro.cliente %}<a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ raiz }}/t/pcm/pecas/inventario/andamento{{ q('', filtro.situacao) }}">Todos os clientes</a>{% endif %}</div>
+<section class="inv-card">
+  <div class="inv-card-cab"><h3>Por cliente</h3>
+    <span class="inv-card-nota alm-and-meses">{% for m in meses %}<span>{{ m.rotulo }} <b data-and-mes>{% if m.pct is none %}–{% else %}{{ m.pct }}%{% endif %}</b></span>{% endfor %}</span>
+    <p class="alm-and-legenda"><span><i class="alm-and-q alm-and-q--ok"></i>auditada</span><span><i class="alm-and-q alm-and-q--info"></i>em andamento</span><span><i class="alm-and-q alm-and-q--alerta"></i>a refazer</span><span><i class="alm-and-q"></i>nunca auditada</span></p></div>
   <ul class="alm-and-clientes">
   {% for g in clientes %}
-    <li class="alm-and-cli{% if filtro.cliente == g.cliente %} alm-and-cli--atual{% endif %}">
-      <a class="alm-and-cli-nome" href="{{ raiz }}/t/pcm/pecas/inventario/andamento{{ q(g.cliente, filtro.situacao) }}" title="Ver só {{ g.cliente }}">{{ g.cliente }}</a>
-      <span class="alm-and-barra" role="img" aria-label="{{ g.auditada }} de {{ g.total }} auditadas"><i style="width:{{ g.pct or 0 }}%"></i></span>
-      <b class="alm-and-cli-n"{% if not g.total %} title="Nenhuma usina deste cliente entra na conta"{% endif %}>{% if g.total %}{{ g.auditada }}/{{ g.total }}{% else %}–{% endif %}</b>
-      <span class="alm-and-quadros">{% for u in g.usinas %}<i class="alm-and-q alm-and-q--{{ u.tom }}" title="{{ u.nome }}: {{ u.rotulo }}{% if u.nota %} ({{ u.nota }}){% endif %}"></i>{% endfor %}</span>
-    </li>
+    <li><button type="button" class="alm-and-cli" data-and-cliente="{{ g.cliente }}" aria-pressed="{{ 'true' if g.cliente == f_barra.cliente else 'false' }}" title="{{ g.auditada }} auditadas, {{ g.andamento }} em andamento, {{ g.refazer }} a refazer e {{ g.nunca }} nunca auditadas">
+      <span class="alm-and-cli-nome">{{ g.cliente }}</span>
+      <span class="alm-and-pilha" aria-hidden="true">{% for s, tom in (('auditada', 'ok'), ('andamento', 'info'), ('refazer', 'alerta')) %}{% if g[s] %}<i class="alm-and-q--{{ tom }}" style="width:{{ '%.2f'|format(100 * g[s] / g.total) }}%"></i>{% endif %}{% endfor %}</span>
+      <b class="alm-and-cli-n">{{ g.auditada }}/{{ g.total }}</b></button></li>
   {% else %}
     <li class="alm-and-vazio">Nenhuma usina com local no Fracttal no cadastro.</li>
   {% endfor %}
   </ul>
-  <p class="alm-and-legenda"><span><i class="alm-and-q alm-and-q--ok"></i>auditada</span><span><i class="alm-and-q alm-and-q--info"></i>em andamento</span><span><i class="alm-and-q alm-and-q--alerta"></i>a refazer</span><span><i class="alm-and-q alm-and-q--critico"></i>nunca auditada</span><span><i class="alm-and-q alm-and-q--neutro"></i>fora da conta</span></p>
+  {% if sem_conta %}<p class="inv-card-pe">Sem nenhuma usina na conta: {{ sem_conta|join(', ') }}.</p>{% endif %}
 </section>
 
-<section class="inv-card alm-and-card">
-  <div class="alm-and-cab"><h2>Usinas{% if filtro.cliente %} · {{ filtro.cliente }}{% endif %}</h2>
-    <nav class="alm-and-chips" aria-label="Situação">
-      <a class="gc-chip" href="{{ raiz }}/t/pcm/pecas/inventario/andamento{{ q(filtro.cliente, '') }}"{% if not filtro.situacao %} aria-pressed="true"{% endif %}>Todas</a>
-      {% for s in ('auditada', 'andamento', 'refazer', 'nunca', 'fora') %}
-      <a class="gc-chip" href="{{ raiz }}/t/pcm/pecas/inventario/andamento{{ q(filtro.cliente, s) }}"{% if filtro.situacao == s %} aria-pressed="true"{% endif %}>{{ rotulo[s] }} ({{ c[s] }})</a>
-      {% endfor %}
-    </nav></div>
-  <div class="alm-and-rola">
-  <table class="alm-t alm-and-t">
-    <thead><tr><th>Usina</th><th>Cliente</th><th>Situação</th><th>Última contagem</th><th>Almoxarifado</th></tr></thead>
+<section class="inv-card">
+  <div class="inv-card-cab"><h3>Usinas (<span data-fl-conta="and-f">{{ linhas|rejectattr('oculta')|list|length }}</span>)</h3>
+    <span class="inv-card-nota" title="Sem almoxarifado, compartilha o de outra ou falta marcar"><b data-and-fora>{{ c.fora }}</b> fora da conta do mês, no fim da lista</span></div>
+  <div class="inv-tw">
+  <table class="alm-t inv-t" data-fl-grupo="and-f" data-fl-nome="and-f" data-fl-limite="60" data-ordenar>
+    <thead><tr><th data-ord>Usina</th><th data-ord>Cliente</th><th data-ord>Situação</th><th data-ord="desc">Última contagem</th><th>Almoxarifado</th></tr></thead>
     <tbody>
     {% for u in linhas %}
-      <tr{% if u.situacao == 'fora' %} class="alm-and-fora"{% endif %}>
-        <td><b>{{ u.nome }}</b></td>
-        <td>{{ u.cliente or '–' }}</td>
-        <td><span class="inv-selo{% if u.tom != 'neutro' %} inv-selo--{{ u.tom }}{% endif %}">{{ u.rotulo }}{% if u.recontagem and u.situacao == 'auditada' %} (recontagem pedida){% endif %}</span>
-          {% if u.nota %}<small class="alm-and-nota">{{ u.nota }}</small>{% endif %}</td>
-        <td>{{ u.ultima or '–' }}</td>
-        <td>{% for a in u.almoxarifados %}{{ a.nome }}{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</td>
+      <tr{{ linha(u, u.busca) }} data-f-situacao="{{ u.situacao }}" data-meses="{{ u.meses }}"{% if u.situacao == 'fora' %} class="alm-and-fora"{% endif %}{% if u.oculta %} hidden{% endif %}>
+        <td data-r="Usina"><span class="alm-v"><b>{{ u.nome }}</b></span></td>
+        <td data-r="Cliente"><span class="alm-v">{{ u.cliente or '–' }}</span></td>
+        <td data-r="Situação" data-ov="{{ ('auditada', 'andamento', 'refazer', 'nunca', 'fora').index(u.situacao) }}"><span class="alm-v"><span class="inv-selo{% if u.tom != 'neutro' %} inv-selo--{{ u.tom }}{% endif %}">{{ u.rotulo }}{% if u.recontagem and u.situacao == 'auditada' %} (recontagem pedida){% endif %}</span></span></td>
+        <td data-r="Última contagem" class="alm-data" data-ov="{{ u.ultima[6:] ~ u.ultima[3:5] ~ u.ultima[:2] if u.ultima else '' }}"><span class="alm-v">{{ u.ultima or '–' }}</span></td>
+        {# o almoxarifado e, sem ele, o porquê (a nota): uma linha só por usina #}
+        <td data-r="Almoxarifado"><span class="alm-v">{% for a in u.almoxarifados %}{{ a.nome }}{% if not loop.last %}, {% endif %}{% endfor %}{% if u.nota %}{% if u.almoxarifados %} · {% endif %}<span class="mudo">{{ u.nota }}</span>{% elif not u.almoxarifados %}–{% endif %}</span></td>
       </tr>
-    {% else %}
-      <tr><td colspan="5" class="alm-and-vazio">Nenhuma usina neste filtro.</td></tr>
     {% endfor %}
+      <tr data-fl-vazio="and-f"{% if linhas|rejectattr('oculta')|list %} hidden{% endif %}><td colspan="5" class="mudo">Nenhuma usina com esses filtros.</td></tr>
     </tbody>
   </table>
   </div>
 </section>
+<script>
+  // o % do mês, o mês a mês e o cliente marcado, das linhas do cliente e da usina escolhidos (sem a situação: o clique em "A
+  // refazer" não muda o % do cliente). A mesma conta do `andamento.contas` e do `pct_do_mes`: a "fora" não entra no total.
+  (function () {
+    var linhas = Array.prototype.slice.call(document.querySelectorAll('[data-fl-grupo="and-f"] tr[data-fl-linha]'));
+    var meses = document.querySelectorAll('[data-and-mes]'), clientes = document.querySelectorAll('[data-and-cliente]');
+    function pct(sits) {
+      var contam = sits.filter(function (s) { return s !== 'fora'; });
+      var ok = contam.filter(function (s) { return s === 'auditada'; }).length;
+      return {ok: ok, total: contam.length, txt: contam.length ? Math.round(100 * ok / contam.length) + '%' : '–'};
+    }
+    document.addEventListener('filtro-local', function (ev) {
+      if (ev.detail.form.id !== 'and-f') return;
+      var e = window.FiltroLocal && FiltroLocal['and-f'] ? FiltroLocal['and-f'].estado : {};
+      var cli = e.cliente || ev.detail.form.elements.cliente.value, usi = e.usina || ev.detail.form.elements.usina.value;
+      var ficam = linhas.filter(function (tr) { return (!cli || tr.dataset.fCliente === cli) && (!usi || tr.dataset.fUsina === usi); });
+      var mes = pct(ficam.map(function (tr) { return tr.dataset.fSituacao; }));
+      document.querySelector('[data-and-pct]').textContent = mes.txt;
+      document.querySelector('[data-and-de]').textContent = mes.ok + ' de ' + mes.total + ' usinas';
+      document.querySelector('[data-and-fora]').textContent = ficam.length - mes.total;
+      meses.forEach(function (b, i) {
+        b.textContent = pct(ficam.map(function (tr) { return tr.dataset.meses.split('|')[i]; })).txt;
+      });
+      clientes.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.andCliente === cli)); });
+    });
+    clientes.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var s = document.getElementById('and-f-cliente');
+        s.value = s.value === b.dataset.andCliente ? '' : b.dataset.andCliente;
+        s.dispatchEvent(new Event('change', {bubbles: true}));
+      });
+    });
+  })();
+</script>
+<script src="{{ url_for('static', filename='filtro-local.js') }}"></script>
+<script src="{{ url_for('static', filename='pcm-ordenar.js') }}"></script>
 {% endif %}
 </div>
 {% endblock %}

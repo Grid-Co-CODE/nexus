@@ -4,7 +4,6 @@
    já vem da rota: o grupo mais grave primeiro (abaixo do mínimo, no limite, saldo unitário, sem mínimo, em dia, sem saldo
    informado) e, dentro dele, a criticidade e a curva. A tabela é a `.alm-t` das outras abas (abaixo de 640 px vira cartão, o
    data-r é o rótulo de cada valor) e NÃO leva `data-fl-*`: o filtro da página não conta estas linhas (a barra some nesta aba). #}
-<p class="alm-ajuda">{{ pecas|length }} peça{{ 's' if pecas|length != 1 else '' }} deste almoxarifado, das que mais pedem atenção às que estão em dia; dentro de cada grupo, a criticidade e a Curva ABC do Fracttal.</p>
 <table class="alm-t alm-t--pecas">
   <thead><tr><th>Código</th><th>Peça</th><th>Crit.</th><th>Curva</th><th class="num">Saldo</th><th class="num">Mínimo</th><th>Situação</th></tr></thead>
   <tbody>

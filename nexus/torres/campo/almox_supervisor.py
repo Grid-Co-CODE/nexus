@@ -167,7 +167,10 @@ def montar_pagina(and_: dict, pecas: dict | None, donos: dict, nomes: dict, ids:
     from ...pcm.inventario import andamento
     pecas_ok = bool(pecas) and pecas.get("estado") == "ok"
     linhas_p = ((pecas or {}).get("linhas") or []) if pecas_ok else []
-    out: dict = {"pecas_ok": pecas_ok, "pecas_aviso": "" if pecas_ok else
+    # o saldo é o do último ciclo do App: a tela diz de quando é, e repassa o aviso do PCM (a varredura parada, a reserva)
+    out: dict = {"saldo_de": ((pecas or {}).get("ciclo") or {}).get("fim", "") if pecas_ok else "",
+                 "saldo_aviso": (pecas or {}).get("aviso") or "" if pecas_ok else "",
+                 "pecas_ok": pecas_ok, "pecas_aviso": "" if pecas_ok else
                  ((pecas or {}).get("aviso") or "O saldo das peças não foi lido agora: tente de novo em instantes.")}
     p_usina = pecas_por_usina(linhas_p)
     if and_.get("erro"):
@@ -200,20 +203,12 @@ def montar_pagina(and_: dict, pecas: dict | None, donos: dict, nomes: dict, ids:
 # ── as leituras (cada uma guardada 5 min pela `visao._ler`, como as outras telas do Campo) ──────────────────────────────
 
 def ler_andamento(cfg) -> dict:
-    """O andamento do inventário do PCM, ou `{"erro": frase}`. A Recusada é a frase dela (diz o que não foi lido); o resto,
-    a frase genérica da `visao._ler`."""
-    from ...dados import fato_inventario
+    """O andamento do inventário do PCM, ou `{"erro": frase}`: a MESMA cópia do Andamento do PCM (`andamento.lido`). Até
+    22/12/2026 esta tela fazia a conta dela, com outra cópia: uma gravação entre as duas leituras fazia os números divergirem, e
+    a falha de um instante ficava guardada como leitura boa por cima da cópia que prestava."""
     from ...pcm.inventario import andamento
-
-    def calcular():
-        try:
-            d = andamento.montar(cfg)
-        except fato_inventario.Recusada as e:
-            return {"erro": str(e) or "O inventário não foi lido agora."}
-        # só o que a tela usa (as contagens inteiras ficam fora da cópia)
-        return {k: d[k] for k in ("linhas", "meses", "recontagens", "mes")}
-    g = visao._ler(CHAVE + ("andamento",), calcular)
-    return {"erro": g.erro} if g.erro else (g.dados or {"erro": "O inventário não foi lido agora."})
+    d, erro = andamento.lido(cfg)
+    return {"erro": erro} if d is None else d
 
 
 def ler_pecas() -> dict | None:
@@ -233,6 +228,8 @@ def ler_cadastro() -> dict:
         b = visao._Base()
         donos = {}
         for uid, u in b.por_id.items():
+            if str(u.get("excluido") or "").strip().lower() == "sim":
+                continue                # a usina que saiu do cadastro não é de ninguém
             d = {"gestor": D._id(u.get("gestor_contrato_id")), "responsavel": D._id(u.get("responsavel_om_id")),
                  "tecnico": D._id(u.get("tecnico_om_id"))}
             if any(d.values()):
@@ -254,8 +251,8 @@ def pessoa_logada() -> int | None:
         u = session.get("usuario") or {}
         try:
             pid = visao.pessoa_do_login(u.get("email", ""), u.get("nome", "")) if u.get("email") else None
-        except Exception:       # noqa: BLE001 — sem o cadastro: ninguém, e a tela diz o vazio
-            pid = None
+        except Exception:       # noqa: BLE001 — sem o cadastro agora: ninguém, sem guardar (a próxima abertura tenta de novo)
+            return None
     session["amx_pessoa_id"] = pid or 0
     return pid or None
 

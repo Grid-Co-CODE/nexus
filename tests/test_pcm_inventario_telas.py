@@ -117,7 +117,7 @@ def test_lista_e_contagem(app, inv, falso, monkeypatch):
     c = _pcm(app, monkeypatch)
     html = c.get(LISTA).get_data(as_text=True)
     assert "Almoxarifado Altair" in html and "Altair" in html and f"{LISTA}/C-1" in html
-    assert ">Nova<" in html and "Contagens recebidas (1)" in html
+    assert ">Nova<" in html and 'Contagens recebidas (<span data-fl-conta="ct-f">1</span>)' in html
     # a página: o contado, e o lugar onde a ponte põe o resto
     r = c.get(f"{LISTA}/C-1")
     pagina = r.get_data(as_text=True)
@@ -293,9 +293,9 @@ def test_contagem_que_nao_existe(app, inv, falso, monkeypatch):
 def test_a_lista_sem_o_livro_do_app(app, inv, monkeypatch):
     visao.limpar()
     html = _pcm(app, monkeypatch).get(LISTA).get_data(as_text=True)
-    # a tela vazia tem o mesmo desenho da referência (Levi, 27/10/2026): o guia das 4 etapas, os números em 0, a lista com o
-    # aviso de que o App ainda não publica e as regras ao lado
-    assert "O App ainda não publica as contagens do inventário" in html and "Contagens recebidas (0)" in html
+    # a tela vazia: os números em 0, a lista com o aviso de que o App ainda não publica, e as 4 etapas e as regras no "!"
+    # (22/12/2026; o desenho de 27/10 as punha soltas na tela)
+    assert "O App ainda não publica as contagens do inventário" in html and 'Contagens recebidas (<span data-fl-conta="ct-f">0</span>)' in html
     assert "1 · Contagem" in html and "4 · Auditoria" in html and "Contagem cega." in html
 
 
@@ -1004,7 +1004,7 @@ def test_a_lista_diz_recontagem_de(app, inv, falso, monkeypatch):
               _linha("C-SO", "L1", "501", "5", almox="11", contada="2026-10-26T14:00:00Z", **{"Recontagem de": "C-SUMIU"}))
     c = _pcm(app, monkeypatch)
     html = c.get(LISTA).get_data(as_text=True)
-    linhas = {cid: tr for tr in re.findall(r"<tr>.*?</tr>", html, re.S)
+    linhas = {cid: tr for tr in re.findall(r"<tr data-fl-linha.*?</tr>", html, re.S)
               for cid in ("C-ORIG", "C-REC", "C-SO") if f"/inventario/{cid}\"" in tr}
     assert "recontagem da contagem de 26/10/2026 09:00" in linhas["C-REC"]
     assert "recontagem da contagem C-SUMIU" in linhas["C-SO"] and "recontagem" not in linhas["C-ORIG"].lower()
@@ -1327,9 +1327,9 @@ def test_os_quatro_grupos_e_a_fila_na_entrada(app, inv, falso, monkeypatch):
     sub = html.split('data-alm-sub="estoque"')[1].split("</nav>")[0]
     assert re.findall(r'data-aba="([a-z]+)"', sub) == ["almoxarifados", "reposicao", "catalogo", "avariadas"]
     # a Minha fila é a entrada, e a contagem que espera aparece nela, com o botão que leva ao Inventário
-    fila = html.split('data-painel="fila"')[1].split("</section>")[0]
+    fila = html.split('data-painel="fila"')[1].split('data-painel="')[0]
     assert "Contagens esperando aprovação" in fila and 'href="/t/pcm/pecas/inventario"' in fila
-    assert re.search(r'class="alm-fila-n">1</b>', fila)
+    assert re.search(r'class="alm-fila-n alm-fila-n--info">1</b>', fila)
     assert "searchParams.get('aba') || 'fila'" in html
     # o Mínimo e máximo saiu da navegação (Levi, 21/12/2026: "pode tirar o max e min")
     assert "Mínimo e máximo" not in nav and "/inventario/regua" not in html
@@ -1538,16 +1538,40 @@ def test_a_peca_da_contagem_leva_o_nome_inteiro(app, inv, falso, monkeypatch):
 
 
 def test_o_filtro_por_usina(app, inv, falso, monkeypatch):
-    """03/12/2026, o PCM: "Nexus, inventário: filtro por usina. Hoje não dá para filtrar a lista por usina." A lista escolhe a
-    usina (as das contagens recebidas); a escolhida fica marcada e os números do alto contam só ela."""
+    """03/12/2026, o PCM: "Nexus, inventário: filtro por usina. Hoje não dá para filtrar a lista por usina." Desde 22/12/2026 é a
+    barra de todas as partes, na própria página: as linhas vêm todas, e o endereço com `?usina=` já chega com as outras
+    escondidas. A usina que a lista não tem continua escolhida (o filtro que veio de outra parte não some calado)."""
     _cenario(inv)
     c = _pcm(app, monkeypatch)
     html = c.get(LISTA).get_data(as_text=True)
-    assert 'name="usina"' in html and '<option value="Altair">Altair</option>' in html
+    opcao = '<option value="{0}" data-rotulo="{0}"{1}>{0}</option>'
+    assert 'name="usina"' in html and opcao.format("Altair", "") in html
     so = c.get(LISTA, query_string={"usina": "Altair"}).get_data(as_text=True)
-    assert "Contagens recebidas (1)" in so and '<option value="Altair" selected>Altair</option>' in so
+    assert 'Contagens recebidas (<span data-fl-conta="ct-f">1</span>)' in so and opcao.format("Altair", " selected") in so
     outra = c.get(LISTA, query_string={"usina": "Outra usina"}).get_data(as_text=True)
-    assert "Contagens recebidas (0)" in outra and f"{LISTA}/C-1" not in outra
+    assert 'Contagens recebidas (<span data-fl-conta="ct-f">0</span>)' in outra and opcao.format("Outra usina", " selected") in outra
+    assert re.search(r'<tr data-fl-linha[^>]* data-f-ver="esperam" hidden>', outra)
+    assert "Nenhuma contagem com esses filtros." in outra
+
+
+def test_os_numeros_das_contagens_sao_filtros(app, inv, falso, monkeypatch):
+    """Os números do alto (22/12/2026) contam e filtram: cada linha diz a situação dela, e o endereço com `?ver=` chega com o
+    número marcado e as outras linhas escondidas. Um `ver` que não existe é ignorado. São quatro, no molde de Garantias: o total
+    está no título da lista, não num número."""
+    _cenario(inv)
+    c = _pcm(app, monkeypatch)
+    def linhas(ver):
+        html = c.get(LISTA, query_string={"ver": ver}).get_data(as_text=True)
+        return html, re.findall(r'<tr data-fl-linha[^>]*>', html)
+    html, trs = linhas("")
+    chips = dict(re.findall(r'data-fl-chip="(\w*)".*?<b class="kb-kpi-v[^"]*">(\d+)</b>', html, re.S))
+    assert chips == {"esperam": "1", "gravando": "0", "gravada": "0", "conflito": "0"}
+    assert 'Contagens recebidas (<span data-fl-conta="ct-f">1</span>)' in html
+    assert len(trs) == 1 and "hidden" not in trs[0]
+    html, trs = linhas("gravada")
+    assert re.search(r'data-fl-chip="gravada" aria-current="page"', html) and trs[0].endswith(" hidden>")
+    html, trs = linhas("inventada")
+    assert not re.search(r'data-fl-chip="\w+" aria-current="page"', html) and "hidden" not in trs[0]
 
 
 def test_o_andamento_abre_no_grupo_inventario_com_a_conta_do_mes(app, inv, falso, monkeypatch):
@@ -1562,7 +1586,7 @@ def test_o_andamento_abre_no_grupo_inventario_com_a_conta_do_mes(app, inv, falso
     html = r.get_data(as_text=True)
     sub = html.split('aria-label="Partes do inventário"')[1].split("</nav>")[0]
     assert re.search(r'href="/t/pcm/pecas/inventario/andamento" aria-current="page">Andamento', sub)
-    for texto in ("Auditadas em", "Em andamento", "A refazer", "Nunca auditadas", "Mês a mês", "Por cliente"):
+    for texto in ("Auditadas no mês", "Em andamento", "A refazer", "Nunca auditadas", "Por cliente"):
         assert texto in html
     assert c.get("/t/pcm/pecas/inventario/andamento?situacao=inventada").status_code == 200
 

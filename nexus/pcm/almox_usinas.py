@@ -26,12 +26,12 @@ from flask import abort, current_app, redirect, render_template, request, sessio
 
 from ..dados import almox_usinas as AU
 from ..prefixo import na_raiz
+from . import almox_filtro
 
 TELA = "/t/pcm/pecas/usinas"
 ROTULO = {"sem_almoxarifado": "Sem almoxarifado", "compartilha": "Compartilha", "proprio": "Próprio"}
 TOM = {"sem_almoxarifado": "alerta", "compartilha": "info", "proprio": "ok"}
 SEM_MARCACAO = "sem_marcacao"
-FILTRO_SITUACAO = {SEM_MARCACAO: "Sem marcação", **ROTULO}
 
 
 def _txt(v) -> str:
@@ -184,16 +184,13 @@ def montar(cfg, args, b=None) -> dict:
     est = AU.ler(cfg)
     marcadas = est["marcadas"]
     nomes_cadastro = {uid: _txt(u.get("nome")) for uid, u in b.por_id.items()}
-    f_cliente, f_sit = _txt(args.get("cliente")), _txt(args.get("situacao"))
+    f_sit = _txt(args.get("situacao"))
+    f_sit = f_sit if f_sit in ROTULO or f_sit == SEM_MARCACAO else ""
     linhas = []
     for u in sorted(usinas.values(), key=lambda x: (_norm(x["cliente"] or cliente_do_local(x["local"])), _norm(x["nome"]))):
         m = marcadas.get(u["id"])
         sit = m["situacao"] if m else SEM_MARCACAO
         cliente = u["cliente"] or cliente_do_local(u["local"])
-        if f_cliente and cliente != f_cliente:
-            continue
-        if f_sit and sit != f_sit:
-            continue
         dona_id = (m or {}).get("usina_dona_id")
         dona = usinas.get(dona_id) if dona_id else None
         donas_de = sorted(_nome_de(usinas, marcadas, nomes_cadastro, x) for x, l in marcadas.items()
@@ -206,14 +203,19 @@ def montar(cfg, args, b=None) -> dict:
                        "dona": dona["nome"] if dona else (_nome_de(usinas, marcadas, nomes_cadastro, dona_id) if dona_id else ""),
                        "dona_id": dona_id, "marcada_em": _quando((m or {}).get("atualizado_em")), "nome_velho": velho,
                        "almoxarifados": almox.get(u["id"], []), "dona_de": donas_de,
-                       "opcoes_dona": _opcoes_de_dona(u, usinas, marcadas)})
-    clientes = sorted({u["cliente"] or cliente_do_local(u["local"]) for u in usinas.values()} - {""}, key=_norm)
+                       "opcoes_dona": _opcoes_de_dona(u, usinas, marcadas), "marcada_ov": _txt((m or {}).get("atualizado_em")),
+                       "f_cliente": cliente, "f_usina": u["nome"],
+                       "busca": _norm(" ".join((u["nome"], cliente, *almox.get(u["id"], []))))})
+    # as linhas vêm todas (o filtro é da página, 22/12/2026); a aberta pelo endereço já chega com as de fora escondidas
+    f_barra = almox_filtro.barra(args, linhas)
+    for x in linhas:
+        x["oculta"] = not almox_filtro.passa(x, f_barra) or (bool(f_sit) and x["situacao"] != f_sit)
     contas = {s: sum(1 for uid in usinas if (marcadas.get(uid) or {}).get("situacao") == s) for s in AU.SITUACOES}
     contas[SEM_MARCACAO] = sum(1 for uid in usinas if uid not in marcadas)
     # a lista das usinas que o App mostra no "compartilha" (23/11/2026) está velha? (o cadastro mudou desde a última marcação)
     lista_velha = bool(usinas) and est.get("lido_em") is not None and est.get("lista", []) != lista_para_o_app(usinas)
-    return {"lista_velha": lista_velha, "linhas": linhas, "n_usinas": len(usinas), "clientes": clientes, "filtro": {"cliente": f_cliente, "situacao": f_sit},
-            "filtro_situacao": FILTRO_SITUACAO, "contas": contas, "almox_lido": almox_lido, "erro_livro": est["erro"],
+    return {"lista_velha": lista_velha, "linhas": linhas, "n_usinas": len(usinas), "f_barra": f_barra, "filtro": {"situacao": f_sit},
+            "contas": contas, "almox_lido": almox_lido, "erro_livro": est["erro"],
             "livro_lido": est.get("lido_em") is not None, "fora": fora_da_lista(b, usinas, marcadas), "rotulo": ROTULO}
 
 
@@ -301,11 +303,16 @@ def marcar(cfg, usinas: dict, uid: int, situacao: str, dona_id: int | None, pess
     return f"{u['nome']} marcada: {ROTULO[situacao].lower()}."
 
 
+def _em_ordem(pedidos: list[tuple]) -> list[tuple]:
+    """As que deixam de compartilhar primeiro e as que passam a compartilhar por último: quem troca a dona e as dependentes na
+    mesma gravação não esbarra na regra sem cadeia por causa da ordem das linhas."""
+    return sorted(pedidos, key=lambda p: p[1] == AU.COMPARTILHA)
+
+
 def _tela_sem_dados(args, ex: Exception) -> dict:
     """O `montar` vazio de quando a tela não montou: nada de número nem de selo, a marcação parada e o erro no aviso."""
-    return {"lista_velha": False, "linhas": [], "n_usinas": 0, "clientes": [],
-            "filtro": {"cliente": _txt(args.get("cliente")), "situacao": _txt(args.get("situacao"))},
-            "filtro_situacao": FILTRO_SITUACAO, "contas": {}, "almox_lido": False, "livro_lido": False, "fora": [],
+    return {"lista_velha": False, "linhas": [], "n_usinas": 0, "f_barra": almox_filtro.barra(args),
+            "filtro": {"situacao": _txt(args.get("situacao"))}, "contas": {}, "almox_lido": False, "livro_lido": False, "fora": [],
             "rotulo": ROTULO, "erro_livro": f"A tela não montou ({type(ex).__name__}: {str(ex)[:300]})."}
 
 
@@ -332,13 +339,34 @@ def registrar(bp) -> None:
             abort(403)
         if not telas.pode_programar():
             abort(403)
-        cfg, f = current_app.config, request.form
+        f = request.form
+        uid = AU._int(f.get("usina"))
+        _gravar(f, [(uid, _txt(f.get("situacao")), AU._int(f.get("dona")))])
+        # a confirmação da declaração do técnico (23/11/2026) volta ao Inventário, com o aviso lá
+        if f.get("voltar") == "inventario":
+            session["pcm_inventario_aviso"] = session.pop("pcm_almox_usinas_aviso", None)
+            return redirect(na_raiz("/t/pcm/pecas/inventario"), code=303)
+        return _de_volta(f, uid)
+
+    @bp.route("/pecas/usinas/marcar-varias", methods=["POST"], endpoint="almox_usinas_marcar_varias")
+    def almox_usinas_marcar_varias():
+        """O Salvar da tela (22/12/2026): grava todas as linhas que mudaram, uma marcação de cada vez, com as mesmas regras do
+        `marcar`. A que não passa não segura as outras: o aviso diz as gravadas e o porquê de cada recusada."""
+        if telas._de_outro_site():
+            abort(403)
+        if not telas.pode_programar():
+            abort(403)
+        f = request.form
+        ids = [i for i in (AU._int(x) for x in _txt(f.get("usinas")).split(",")) if i]
+        _gravar(f, [(i, _txt(f.get(f"situacao-{i}")), AU._int(f.get(f"dona-{i}"))) for i in dict.fromkeys(ids)])
+        return _de_volta(f, ids[0] if len(ids) == 1 else None)
+
+    def _gravar(f, pedidos: list[tuple]) -> None:
+        """Grava os `pedidos` (usina, situação da tela, dona) e deixa o aviso na sessão."""
         from ..campo import visao
+        cfg, feitas, recusas = current_app.config, [], []
         try:
-            uid, dona = AU._int(f.get("usina")), AU._int(f.get("dona"))
-            sit = _txt(f.get("situacao"))
-            sit = "" if sit == SEM_MARCACAO else sit
-            if not uid:
+            if not pedidos or not all(p[0] for p in pedidos):
                 raise AU.Recusada("Diga a usina. Nada foi gravado.")
             pessoa = quem.do_pedido()
             hmac_ = quem.colunas(cfg, pessoa).get("pessoa_hmac", "")
@@ -347,16 +375,24 @@ def registrar(bp) -> None:
                 # revisão, M6; os Técnicos por usina recusam igual). A senha de administrador não tem e-mail e marca sem pessoa
                 raise AU.Recusada("Este Nexus não tem a NEXUS_PESSOA_HMAC: a marcação iria sem quem marcou. Nada foi gravado.")
             b = visao._Base()
-            texto = marcar(cfg, usinas_com_fracttal(b), uid, sit, dona if sit == AU.COMPARTILHA else None, hmac_,
-                           {x: _txt(u.get("nome")) for x, u in b.por_id.items()})
-            session["pcm_almox_usinas_aviso"] = {"texto": texto, "ok": True}
+            usinas, nomes = usinas_com_fracttal(b), {x: _txt(u.get("nome")) for x, u in b.por_id.items()}
         except (AU.Recusada, ValueError) as ex:
             session["pcm_almox_usinas_aviso"] = {"texto": str(ex), "ok": False}
-        # a confirmação da declaração do técnico (23/11/2026) volta ao Inventário, com o aviso lá
-        if f.get("voltar") == "inventario":
-            session["pcm_inventario_aviso"] = session.pop("pcm_almox_usinas_aviso", None)
-            return redirect(na_raiz("/t/pcm/pecas/inventario"), code=303)
-        filtro = {"cliente": _txt(f.get("cliente")), "situacao": _txt(f.get("filtro_situacao"))}
+            return
+        for uid, sit, dona in _em_ordem(pedidos):
+            sit = "" if sit == SEM_MARCACAO else sit
+            try:
+                feitas.append(marcar(cfg, usinas, uid, sit, dona if sit == AU.COMPARTILHA else None, hmac_, nomes))
+            except (AU.Recusada, ValueError) as ex:
+                recusas.append(str(ex))
+        if len(pedidos) == 1:
+            texto = (feitas or recusas)[0]
+        else:
+            texto = " ".join(([f"{len(feitas)} de {len(pedidos)} usinas gravadas."] if feitas else []) + recusas)
+        session["pcm_almox_usinas_aviso"] = {"texto": texto, "ok": not recusas}
+
+    def _de_volta(f, uid):
+        filtro = {"cliente": _txt(f.get("cliente")), "usina": _txt(f.get("filtro_usina")), "situacao": _txt(f.get("filtro_situacao"))}
         query = urlencode({k: v for k, v in filtro.items() if v})
         return redirect(na_raiz(TELA + (f"?{query}" if query else "") + (f"#u-{uid}" if uid else "")), code=303)
 

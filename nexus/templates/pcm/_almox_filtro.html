@@ -1,0 +1,34 @@
+{# A barra de filtro do Almoxarifado, a mesma em todas as partes (22/12/2026; o mockup do PCM: "Filtro de cliente fixo: escolhe
+   uma vez e vale para todas as abas"). Cliente e Usina na frente, com o rótulo em cima do campo; o que é só da parte entra
+   depois (o `caller`), e a busca fecha a linha. Filtra na própria página (filtro-local.js), e o pcm/_almox_abas.html leva o
+   cliente e a usina no link das outras partes. `f` é o `almox_filtro.barra`: `clientes`, `usinas`, `cliente`, `usina`.
+   Uso:  {% from "pcm/_almox_filtro.html" import barra %}
+         {% call barra('ct-f', f, 'Almoxarifado ou contagem') %}...campos a mais...{% endcall %} #}
+{% macro campo(id, nome, rotulo, todos, opcoes, valor='') %}
+  <span class="alm-campo"><label class="gc-rotulo" for="{{ id }}-{{ nome }}">{{ rotulo }}</label>
+  <select id="{{ id }}-{{ nome }}" name="{{ nome }}" class="gc-campo" data-fl>
+    <option value="">{{ todos }}</option>
+    {% for o in opcoes %}<option value="{{ o }}" data-rotulo="{{ o }}"{% if o == valor %} selected{% endif %}>{{ o }}</option>{% endfor %}
+  </select></span>
+{% endmacro %}
+{% macro barra(id, f, dica='Buscar', busca='', attrs='') %}
+<form class="alm-barra-f" method="get" id="{{ id }}" data-filtro-local {{ attrs }}>
+  {{ campo(id, 'cliente', 'Cliente', 'Todos', f.clientes, f.cliente) }}
+  {{ campo(id, 'usina', 'Usina', 'Todas', f.usinas, f.usina) }}
+  {% if caller %}{{ caller() }}{% endif %}
+  <span class="alm-campo alm-campo--busca"><label class="gc-rotulo" for="{{ id }}-busca">Buscar</label>
+  <input id="{{ id }}-busca" name="busca" class="gc-campo" type="search" placeholder="{{ dica }}" autocomplete="off"
+         data-fl-texto="contem" value="{{ busca }}"></span>
+  <a class="cn-filtro-ativo" href="?" data-fl-limpar hidden>Limpar</a>
+</form>
+{% endmacro %}
+{# o que cada linha leva para a barra a achar: o cliente e a usina dela (`almox_filtro.marcar`) e o texto da busca #}
+{% macro linha(x, busca='') %} data-fl-linha data-f-cliente="{{ x.f_cliente or '' }}" data-f-usina="{{ x.f_usina or '' }}" data-f-busca="{{ busca }}"{% endmacro %}
+
+{# Um número da faixa, no molde de Chamados → Garantias (22/12/2026, Levi: "Quero KPIs no estilo Chamados > Garantias do nexus:
+   compacto e direto"): quatro por tela, numa linha só, o rótulo em cima e, ao lado do número, uma nota de até quatro palavras. O
+   total não tem número (já está no título da lista); clicar filtra a lista, e clicar de novo volta a todas #}
+{% macro kpi(chave, v, agora, rot, n, nota, tom='', dica='') %}
+  <a class="kb-kpi alm-kpi-ir" href="?{{ {chave: v}|urlencode }}" data-fl-chip="{{ v }}"{% if v == agora %} aria-current="page"{% endif %}{% if dica %} title="{{ dica }}"{% endif %}><span class="kb-kpi-rot">{{ rot }}</span>
+    <span class="kb-kpi-linha"><b class="kb-kpi-v{% if tom and n %} kb-kpi-v--{{ tom }}{% endif %}">{{ n }}</b><span class="kb-kpi-nota">{{ nota }}</span></span></a>
+{% endmacro %}

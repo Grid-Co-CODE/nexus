@@ -19,7 +19,7 @@
    explicação dos cartões mora no "!" do título (o padrão do Nexus, _explica.html). #}
 {% from "_explica.html" import explica %}
 <div class="pg alm">
-<p class="gc-eyebrow">PCM · Almoxarifado</p>
+<p class="gc-eyebrow">PCM</p>
 <div class="gc-titulo-explica"><h1 class="titulo-pagina">Almoxarifado</h1>
 {% call explica('Entenda esta tela') %}<p><b>Minha fila.</b> A entrada do Almoxarifado: junta o que espera o PCM e leva
   à tela de cada coisa. Nada se faz na fila. A linha com "–" é a que não deu para ler agora; as requisições mostram a
@@ -28,17 +28,24 @@
   mínimo cadastrado. No limite: o saldo é o mínimo, e a próxima saída já fica abaixo. O saldo 1 com mínimo 1 fica à
   parte, em Saldo unitário.</p>
 <p><b>Por almoxarifado.</b> Cada linha é um almoxarifado do Fracttal; o "Ver peças" abre as
-  peças dele logo abaixo. Na Reposição, o almoxarifado de cada peça leva à linha dele aqui. A barra ao lado das peças é a parte
-  acima do mínimo. A última contagem gravada é a do inventário (a mais nova entre as gravadas no Fracttal). O valor em
-  estoque é o saldo vezes o custo unitário do Fracttal, somado por Curva ABC do cadastro da peça; a peça com saldo e sem custo
-  fica fora da soma, e a linha diz quantas.</p>
+  peças dele logo abaixo, das que mais pedem atenção às que estão em dia, com as zeradas, as de saldo unitário e o valor por Curva ABC. O nome de cada coluna ordena a lista.
+  Na Reposição, o almoxarifado de cada peça leva à linha dele aqui. A barra ao lado das peças é a parte acima do mínimo. O
+  inventário do mês é a mesma conta do Andamento, e a última contagem é a mais nova entre as gravadas no Fracttal. O valor é o
+  saldo vezes o custo unitário do Fracttal; a peça com saldo e sem custo fica fora da soma, e o valor leva um asterisco.</p>
+<p><b>Reposição.</b> A falta é o que repõe até o mínimo. A ordem: as abaixo do mínimo, depois as no limite; dentro de cada
+  grupo, a criticidade (1.Crítico primeiro), a Curva ABC e a falta. Crit. e Curva são as do cadastro da peça no Fracttal.</p>
+<p><b>Avariadas.</b> A peça com a marca Avariado no Fracttal ou com o código terminado em -AV. A que tem saldo não é erro de
+  cadastro: espera um destino. A parada é há quantos dias o saldo dela naquele almoxarifado está acima de zero sem
+  interrupção, pelos ciclos do histórico do Nexus; a mais parada primeiro. Se já tinha saldo no primeiro ciclo do histórico, a
+  entrada não se sabe: "há pelo menos".</p>
 <p><b>O almoxarifado sem saldo ainda.</b> Ele aparece assim que sobe qualquer dado: o saldo do ciclo do App, uma contagem do
   inventário ou o histórico do Nexus. Sem linha no saldo do ciclo, a linha não mostra número e diz por quê. Contagem enviada:
   é a gravação da contagem no Fracttal que liga as peças ao almoxarifado, e o saldo vem no ciclo do App seguinte a ela.
   Contagem gravada: o saldo vem no próximo ciclo; se o ciclo já passou sem trazê-lo, confira no Fracttal as peças ligadas.</p>
 <p><b>Vistos antes.</b> O almoxarifado que o histórico do Nexus já viu e que o ciclo de agora não traz, sem contagem (sem peça
   ligada no Fracttal hoje, ou desativado), fica no grupo recolhido do fim, com o dia em que um ciclo o viu pela última vez, e não
-  conta no número do alto.</p>{% endcall %}</div>
+  conta no número do alto.</p>{% endcall %}
+{% if d.estado == 'ok' %}<p class="alm-atual">Saldo do Fracttal de <b>{{ d.ciclo.fim }}</b> · {{ d.ciclo.lidos }} de {{ d.ciclo.total }} itens lidos</p>{% endif %}</div>
 {% if erro %}<div class="cn-erro" role="alert">Uma fonte não respondeu agora: {{ erro }}</div>{% endif %}
 
 {% if d.estado != 'ok' %}{% set aba_inventario = 'nenhuma' %}{% set a_revisar = inventario_a_revisar %}{% include "pcm/_almox_abas.html" %}{% endif %}
@@ -51,9 +58,8 @@
 
 {% elif d.estado == 'ok' %}
 {% set k = d.kpis %}
-{# "Atualizado" no alto (21/12/2026, o mockup do PCM): o fim do ciclo do App que a tela mostra; o que é "abaixo" e "no limite"
-   foi para o "!" do título #}
-<p class="alm-atual">Saldo do Fracttal de <b>{{ d.ciclo.fim }}</b> · {{ d.ciclo.lidos }} de {{ d.ciclo.total }} itens lidos</p>
+{# "Atualizado" no alto (21/12/2026, o mockup do PCM): o fim do ciclo do App que a tela mostra, na linha do título (22/12: numa
+   linha só dela, a navegação descia 26 px só nesta parte); o que é "abaixo" e "no limite" foi para o "!" #}
 {% if d.aviso %}<div class="cn-erro cn-aviso" role="status">{{ d.aviso }}</div>{% endif %}
 
 {% set aba_inventario = 'principal' %}{% set a_revisar = inventario_a_revisar %}
@@ -62,69 +68,47 @@
 
 {# Minha fila (21/12/2026): a entrada do Almoxarifado. Só junta o que espera o PCM e leva à tela certa (`almox_fila.montar`) #}
 <section class="alm-painel" data-painel="fila">
+  {# os números gerais: a faixa compacta, e cada um abre a lista dele. O que já é uma linha da fila (as abaixo do mínimo) não
+     se repete aqui. Quatro, em cima, no molde de Chamados → Garantias (22/12/2026, Levi: "compacto e direto"): os almoxarifados
+     e as peças com saldo foram para o título da lista de cada um #}
+  <section class="kb-kpis alm-kpis" aria-label="Números do almoxarifado">
+    <a class="kb-kpi alm-kpi-ir" data-alm-kpi href="{{ raiz }}/t/pcm/pecas/inventario/andamento" title="Abrir o Andamento do inventário"><span class="kb-kpi-rot">Auditadas no mês</span>
+      <span class="kb-kpi-linha"><b class="kb-kpi-v">{% if auditadas and auditadas.pct is not none %}{{ auditadas.pct }}%{% else %}–{% endif %}</b>{% if auditadas %}<span class="kb-kpi-nota">{{ auditadas.auditada }} de {{ auditadas.total }} usinas</span>{% endif %}</span></a>
+    <button type="button" class="kb-kpi alm-kpi-ir" data-alm-kpi data-aba="almoxarifados" title="Peça × almoxarifado sem o mínimo cadastrado: abrir Por almoxarifado"><span class="kb-kpi-rot">Sem mínimo</span>
+      <span class="kb-kpi-linha"><b class="kb-kpi-v{% if k.sem_minimo %} kb-kpi-v--alerta{% endif %}">{{ k.sem_minimo }}</b><span class="kb-kpi-nota">falta cadastrar</span></span></button>
+    {# o número é o que a aba Avariadas lista (peça × almoxarifado com saldo), e o cartão leva a ela; botão, então só texto dentro #}
+    <button type="button" class="kb-kpi alm-kpi-ir" data-alm-kpi data-aba="avariadas" title="Abrir as Avariadas"><span class="kb-kpi-rot">Avariadas</span>
+      <span class="kb-kpi-linha"><b class="kb-kpi-v{% if k.avariadas %} kb-kpi-v--alerta{% endif %}">{{ k.avariadas }}</b><span class="kb-kpi-nota">com saldo</span></span></button>
+    <div class="kb-kpi" data-alm-kpi{% if k.de_outro_almox %} title="{{ k.de_outro_almox }} de outro almoxarifado"{% endif %}><span class="kb-kpi-rot">Lançadas pelo App</span>
+      <div class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.lancadas }}</b><span class="kb-kpi-nota"><b{% if k.recusadas %} class="alm-ruim"{% endif %}>{{ k.recusadas }}</b> recusadas</span></div></div>
+  </section>
   <div class="inv-card">
     <div class="inv-card-cab"><h3>O que espera o PCM hoje</h3></div>
     {% if fila %}
     <ul class="alm-fila">
       {% for f in fila %}
       <li>
-        <b class="alm-fila-n{% if f.n is none %} alm-fila-n--sem{% endif %}"{% if f.n is none %} title="Não deu para ler agora"{% endif %}>{{ f.n if f.n is not none else '–' }}</b>
+        <b class="alm-fila-n{% if f.n is none %} alm-fila-n--sem{% elif f.tom %} alm-fila-n--{{ f.tom }}{% endif %}"{% if f.n is none %} title="Não deu para ler agora"{% endif %}>{{ f.n if f.n is not none else '–' }}</b>
         <span class="alm-fila-t">{{ f.titulo }}{% if f.nota %}<small>{{ f.nota }}</small>{% endif %}</span>
         <span class="alm-fila-onde">{{ f.onde }}</span>
-        {% if f.aba %}<a class="gc-btn gc-btn--ui gc-btn--primario" href="?aba={{ f.aba }}" data-aba="{{ f.aba }}">{{ f.acao }}</a>
-        {% else %}<a class="gc-btn gc-btn--ui gc-btn--primario" href="{{ raiz }}/t/pcm/pecas{{ f.caminho }}">{{ f.acao }}</a>{% endif %}
+        {# um botão cheio só, o da primeira linha: a fila já vem na ordem em que se age (22/12/2026) #}
+        {% set bt = 'gc-btn--primario' if loop.first else 'gc-btn--contorno' %}
+        {% if f.aba %}<a class="gc-btn gc-btn--ui {{ bt }}" href="?aba={{ f.aba }}" data-aba="{{ f.aba }}">{{ f.acao }}</a>
+        {% else %}<a class="gc-btn gc-btn--ui {{ bt }}" href="{{ raiz }}/t/pcm/pecas{{ f.caminho }}">{{ f.acao }}</a>{% endif %}
       </li>
       {% endfor %}
     </ul>
     {% else %}<p class="inv-card-corpo mudo">Nada esperando o PCM agora.</p>{% endif %}
   </div>
-
-  {# os números gerais: a faixa compacta, e cada um abre a lista dele #}
-  <section class="kb-kpis alm-kpis" aria-label="Números do almoxarifado">
-    <button type="button" class="kb-kpi alm-kpi-ir" data-alm-kpi data-aba="almoxarifados" title="Abrir Por almoxarifado"><span class="kb-kpi-rot">Almoxarifados</span>
-      <span class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.almoxarifados }}</b><span class="kb-kpi-nota">nas usinas{% if k.sem_saldo %}, {{ k.sem_saldo }} sem saldo ainda{% endif %}</span></span></button>
-    <button type="button" class="kb-kpi alm-kpi-ir" data-alm-kpi data-aba="catalogo" title="Abrir o Catálogo"><span class="kb-kpi-rot">Peças com saldo</span>
-      <span class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.com_saldo }}</b><span class="kb-kpi-nota">em algum almoxarifado</span></span></button>
-    <button type="button" class="kb-kpi alm-kpi-ir" data-alm-kpi data-aba="reposicao" title="Abrir a Reposição"><span class="kb-kpi-rot">Abaixo do mínimo</span>
-      <span class="kb-kpi-linha"><b class="kb-kpi-v{% if k.abaixo %} kb-kpi-v--critico{% elif k.no_limite %} kb-kpi-v--alerta{% endif %}">{{ k.abaixo }}</b>
-        <span class="kb-kpi-nota">e <b>{{ k.no_limite }}</b> no limite{% if k.saldo_unitario %} (+{{ k.saldo_unitario }} de saldo unitário){% endif %}</span></span></button>
-    <button type="button" class="kb-kpi alm-kpi-ir" data-alm-kpi data-aba="almoxarifados" title="Abrir Por almoxarifado"><span class="kb-kpi-rot">Sem mínimo</span>
-      <span class="kb-kpi-linha"><b class="kb-kpi-v{% if k.sem_minimo %} kb-kpi-v--alerta{% endif %}">{{ k.sem_minimo }}</b><span class="kb-kpi-nota">peça × almoxarifado</span></span></button>
-    {# o número é o que a aba Avariadas lista (peça × almoxarifado com saldo), e o cartão leva a ela; botão, então só texto dentro #}
-    <button type="button" class="kb-kpi alm-kpi-ir" data-alm-kpi data-aba="avariadas" title="Abrir as Avariadas"><span class="kb-kpi-rot">Avariadas</span>
-      <span class="kb-kpi-linha"><b class="kb-kpi-v{% if k.avariadas %} kb-kpi-v--alerta{% endif %}">{{ k.avariadas }}</b><span class="kb-kpi-nota">com saldo</span></span></button>
-    <div class="kb-kpi" data-alm-kpi><span class="kb-kpi-rot">Lançadas pelo App</span>
-      <div class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.lancadas }}</b><span class="kb-kpi-nota"><b{% if k.recusadas %} class="alm-ruim"{% endif %}>{{ k.recusadas }}</b> recusadas{% if k.de_outro_almox %} · <b>{{ k.de_outro_almox }}</b> de outro almoxarifado{% endif %}</span></div></div>
-  </section>
 </section>
 
-<form class="cn-filtros alm-filtros" method="get" id="alm-f" data-filtro-local data-alm-filtro>
-  {# cliente e usina (21/12/2026, o PCM: "filtro por cliente e por usina na tela principal"): valem nas quatro partes do
-     Estoque e seguem de uma para a outra (o filtro é um só, no endereço) #}
-  <span class="alm-campo"><label class="gc-rotulo" for="f-cliente">Cliente</label>
-  <select id="f-cliente" name="cliente" class="gc-campo" data-fl>
-    <option value="">Todos</option>
-    {% for c in d.clientes %}<option value="{{ c }}" data-rotulo="{{ c }}">{{ c }}</option>{% endfor %}
-  </select></span>
-  <span class="alm-campo"><label class="gc-rotulo" for="f-usina">Usina</label>
-  <select id="f-usina" name="usina" class="gc-campo" data-fl>
-    <option value="">Todas</option>
-    {% for u in d.usinas %}<option value="{{ u }}" data-rotulo="{{ u }}">{{ u }}</option>{% endfor %}
-  </select></span>
-  <span class="alm-campo"><label class="gc-rotulo" for="f-almox">Almoxarifado</label>
-  <select id="f-almox" name="almox" class="gc-campo" data-fl>
-    <option value="">Todos</option>
-    {% for a in d.almoxarifados %}<option value="{{ a }}" data-rotulo="{{ a }}">{{ a }} ({{ d.linhas|selectattr('almox', 'equalto', a)|list|length }})</option>{% endfor %}
-  </select></span>
-  <span class="alm-campo"><label class="gc-rotulo" for="f-familia">Família</label>
-  <select id="f-familia" name="familia" class="gc-campo" data-fl>
-    <option value="">Todas</option>
-    {% for f in d.familias %}<option value="{{ f }}" data-rotulo="{{ f }}">{{ f }} ({{ d.linhas|selectattr('familia', 'equalto', f)|list|length }})</option>{% endfor %}
-  </select></span>
-  <input id="f-busca" name="busca" class="gc-campo" type="search" placeholder="Buscar peça por código ou nome"
-         aria-label="Buscar peça" autocomplete="off" data-fl-texto="contem">
-  <a class="cn-filtro-ativo" href="?" data-fl-limpar hidden>Limpar</a>
-</form>
+{# cliente e usina (21/12/2026, o PCM: "filtro por cliente e por usina na tela principal"): a barra de todas as partes do
+   Almoxarifado (pcm/_almox_filtro.html); aqui com o almoxarifado e a família, que só valem no Estoque #}
+{% from "pcm/_almox_filtro.html" import barra, campo %}
+{% call barra('alm-f', f_barra, 'Código ou nome da peça', attrs='data-alm-filtro') %}
+  {{ campo('alm-f', 'almox', 'Almoxarifado', 'Todos', d.almoxarifados, request.args.get('almox', '')) }}
+  {{ campo('alm-f', 'familia', 'Família', 'Todas', d.familias, request.args.get('familia', '')) }}
+{% endcall %}
 
 {% from "pcm/_almox_celulas.html" import crit, curva %}
 {% macro filtro(almox, familia, busca, cliente='', usina='') %} data-fl-linha data-f-almox="{{ almox }}" data-f-familia="{{ familia }}" data-f-busca="{{ busca }}" data-f-cliente="{{ cliente }}" data-f-usina="{{ usina or '' }}"{% endmacro %}
@@ -132,68 +116,70 @@
 {# a tabela da Reposição, a mesma para os grupos "abaixo e no limite" e "saldo unitário" (o mesmo data-fl-grupo: o filtro
    conta as duas, mesmo com a segunda fechada); `nome` é o data-fl-nome de cada uma, que acende o "nenhuma peça" #}
 {% macro tabela_reposicao(lista, nome, d) %}
-  <table class="alm-t" data-fl-grupo="alm-f" data-fl-nome="{{ nome }}">
-    <thead><tr><th>Almoxarifado</th><th>Peça</th><th>Família</th><th>Crit.</th><th>Curva</th><th class="num">Saldo</th><th class="num">Mínimo</th><th class="num">Falta</th></tr></thead>
+  <div class="inv-tw"><table class="alm-t inv-t" data-fl-grupo="alm-f" data-fl-nome="{{ nome }}" data-ordenar>
+    <thead><tr><th data-ord>Almoxarifado</th><th data-ord>Peça</th><th data-ord>Família</th><th data-ord>Crit.</th><th data-ord>Curva</th><th class="num" data-ord="desc">Saldo</th><th class="num" data-ord="desc">Mínimo</th><th class="num" data-ord="desc">Falta</th></tr></thead>
     <tbody>
     {% for x in lista %}
     <tr{{ filtro(x.almox, x.familia, x.busca, x.cliente, x.usina) }}>
       {# o almoxarifado leva à linha dele no Por almoxarifado (16/11/2026, o PCM: "no de reposição quando a gente apertasse na
          usina já fosse pra essa por almoxarifado"): a aba e a âncora no endereço, e o script abaixo troca a aba sem recarregar #}
-      <td data-r="Almoxarifado"><span class="alm-v"><a class="alm-ir" href="?aba=almoxarifados#almox-{{ x.id_almox }}" data-ir-almox="{{ x.id_almox }}">{{ x.almox }}{% if x.usina %}<span class="alm-det">{{ x.usina }}</span>{% endif %}</a></span></td>
+      <td data-r="Almoxarifado"><span class="alm-v"><a class="alm-ir" href="?aba=almoxarifados#almox-{{ x.id_almox }}" data-ir-almox="{{ x.id_almox }}">{% set o = almox_nome(x.almox, x.usina) %}{{ o.nome }}{% if o.det %}<span class="alm-det">{{ o.det }}</span>{% endif %}</a></span></td>
       <td data-r="Peça"><span class="alm-v"><span class="alm-cod">{{ x.codigo }}</span> {{ x.nome }}</span></td>
-      <td data-r="Família"><span class="alm-v">{{ x.familia }}</span></td>
+      <td data-r="Família"><span class="alm-v">{{ x.familia or '–' }}</span></td>
       {# o mesmo quadradinho da Aprovação do inventário (pcm.css, .inv-crit); sem número, "–" e nunca um nível chutado. As duas
          células são as de pcm/_almox_celulas.html, as mesmas das peças de um almoxarifado aberto #}
       <td data-r="Crit.">{{ crit(x, d.tem_criticidade) }}</td>
       <td data-r="Curva">{{ curva(x, d.tem_curva) }}</td>
-      <td data-r="Saldo" class="num"><span class="alm-v">{{ '%g'|format(x.saldo) }} <span class="alm-barra" aria-hidden="true"><i style="width:{{ x.pct }}%"></i></span></span></td>
+      <td data-r="Saldo" class="num" data-ov="{{ x.saldo }}"><span class="alm-v">{{ '%g'|format(x.saldo) }} <span class="alm-barra" aria-hidden="true"><i style="width:{{ x.pct }}%"></i></span></span></td>
       <td data-r="Mínimo" class="num"><span class="alm-v">{{ '%g'|format(x.minimo) }}</span></td>
-      <td data-r="Falta" class="num"><span class="alm-v">{% if x.situacao == 'abaixo' %}<b class="alm-falta">{{ '%g'|format(x.falta) }}</b> {{ x.unidade }}{% elif x.situacao == 'saldo_unitario' %}<span class="alm-limite">saldo unitário</span>{% else %}<span class="alm-limite">no limite</span>{% endif %}</span></td>
+      <td data-r="Falta" class="num" data-ov="{{ x.falta }}"><span class="alm-v">{% if x.situacao == 'abaixo' %}<b class="alm-falta">{{ '%g'|format(x.falta) }}</b> {{ x.unidade }}{% elif x.situacao == 'saldo_unitario' %}<span class="alm-limite">saldo unitário</span>{% else %}<span class="alm-limite">no limite</span>{% endif %}</span></td>
     </tr>
     {% endfor %}
     <tr data-fl-vazio="{{ nome }}" hidden><td colspan="8" class="mudo">Nenhuma peça com esses filtros.</td></tr>
     </tbody>
-  </table>
+  </table></div>
 {% endmacro %}
 
 <section class="alm-painel" data-painel="reposicao">
-  <h2>Peças abaixo do mínimo e no limite</h2>
-  <p class="alm-ajuda">A falta é o que repõe até o mínimo. Ordem: primeiro as abaixo do mínimo, depois as no limite; dentro de
-    cada grupo, a criticidade (1.Crítico primeiro), a Curva ABC (A, B, C) e a falta. Crit. e Curva são as do cadastro da peça
-    no Fracttal.{% if not (d.tem_criticidade or d.tem_curva) %} O App ainda não traz a criticidade nem a curva: por
-    enquanto a ordem é só a falta.{% elif not d.tem_criticidade %} O App ainda não traz a criticidade: a ordem usa a curva
-    e a falta.{% elif not d.tem_curva %} O App ainda não traz a curva: a ordem usa a criticidade e a falta.{% endif %}</p>
+  <div class="alm-painel-cab"><h2>Abaixo do mínimo e no limite</h2>
   {% if d.reposicao %}
   {# por peça ou por almoxarifado (21/12/2026; o PCM: "a mesma peça que falta em várias usinas aparece uma vez, bom para
      compra em lote"): as duas tabelas estão na página e o botão troca qual aparece; o filtro só conta a que está à vista #}
-  <nav class="pg-seg alm-rep-vistas" aria-label="Como agrupar a reposição" data-rep-vistas>
+  <nav class="pg-seg" aria-label="Como agrupar a reposição" data-rep-vistas>
     <a href="?aba=reposicao" role="button" data-rep-vista="peca" aria-current="true" title="Cada peça uma vez, com os almoxarifados em que falta">Por peça</a>
     <a href="?aba=reposicao" role="button" data-rep-vista="almox" title="Uma linha por peça em cada almoxarifado">Por almoxarifado</a>
-  </nav>
+  </nav>{% endif %}</div>
+  {# a ordem está no "!" do título; aqui só o que muda com o dado: a coluna que o App ainda não traz #}
+  {% if not (d.tem_criticidade or d.tem_curva) %}<p class="alm-ajuda">O App ainda não traz a criticidade nem a curva: por enquanto a ordem é só a falta.</p>
+  {% elif not d.tem_criticidade %}<p class="alm-ajuda">O App ainda não traz a criticidade: a ordem usa a curva e a falta.</p>
+  {% elif not d.tem_curva %}<p class="alm-ajuda">O App ainda não traz a curva: a ordem usa a criticidade e a falta.</p>{% endif %}
+  {% if d.reposicao %}
   <div data-rep-painel="peca">
-  <table class="alm-t alm-rep-peca" data-fl-grupo="alm-f" data-fl-nome="alm-rep-peca">
-    <thead><tr><th>Peça</th><th>Família</th><th>Crit.</th><th>Curva</th><th>Onde falta</th><th class="num">Falta no total</th></tr></thead>
+  <div class="inv-tw"><table class="alm-t inv-t alm-rep-peca" data-fl-grupo="alm-f" data-fl-nome="alm-rep-peca" data-ordenar>
+    <thead><tr><th data-ord>Peça</th><th data-ord>Família</th><th data-ord>Crit.</th><th data-ord>Curva</th><th data-ord="desc">Onde falta</th><th class="num" data-ord="desc">Falta no total</th></tr></thead>
     <tbody>
     {% for g in d.reposicao_por_peca %}
     <tr{{ filtro(g.almoxes|join('|'), g.familia, g.busca, g.clientes|join('|'), g.usinas|join('|')) }}>
       <td data-r="Peça"><span class="alm-v"><span class="alm-cod">{{ g.codigo }}</span> {{ g.nome }}</span></td>
-      <td data-r="Família"><span class="alm-v">{{ g.familia }}</span></td>
+      <td data-r="Família"><span class="alm-v">{{ g.familia or '–' }}</span></td>
       <td data-r="Crit.">{{ crit(g, d.tem_criticidade) }}</td>
       <td data-r="Curva">{{ curva(g, d.tem_curva) }}</td>
-      <td data-r="Onde falta"><span class="alm-v">
+      <td data-r="Onde falta" data-ov="{{ g.onde|length }}"><span class="alm-v">
         {# num almoxarifado só, o nome já basta (sem clique); em vários, a lista abre #}
-        {% if g.onde|length == 1 %}{% set x = g.onde[0] %}<a class="alm-ir" href="?aba=almoxarifados#almox-{{ x.id_almox }}" data-ir-almox="{{ x.id_almox }}">{{ x.almox }}</a>
+        {% if g.onde|length == 1 %}{% set x = g.onde[0] %}<a class="alm-ir" href="?aba=almoxarifados#almox-{{ x.id_almox }}" data-ir-almox="{{ x.id_almox }}">{{ almox_nome(x.almox, x.usina).nome }}</a>
         {% else %}
         <details class="alm-rep-onde"><summary>{{ g.onde|length }} almoxarifado{{ 's' if g.onde|length != 1 }}{% if g.abaixo and g.abaixo != g.onde|length %} · {{ g.abaixo }} abaixo do mínimo{% endif %}</summary>
-          <ul>{% for x in g.onde %}<li><a class="alm-ir" href="?aba=almoxarifados#almox-{{ x.id_almox }}" data-ir-almox="{{ x.id_almox }}">{{ x.almox }}</a>{% if x.usina %} <span class="alm-det">{{ x.usina }}</span>{% endif %}:
+          {# cada almoxarifado é uma parte da linha (filtro-local.js): filtrado o cliente, ficam só os dele, e a falta e a
+             quantidade se refazem no fim da página #}
+          <ul>{% for x in g.onde %}<li data-fl-parte data-f-almox="{{ x.almox }}" data-f-cliente="{{ x.cliente or '' }}" data-f-usina="{{ x.usina or '' }}" data-falta="{{ x.falta if x.situacao == 'abaixo' else 0 }}"><a class="alm-ir" href="?aba=almoxarifados#almox-{{ x.id_almox }}" data-ir-almox="{{ x.id_almox }}">{{ almox_nome(x.almox, x.usina).nome }}</a>:
             saldo {{ '%g'|format(x.saldo) }}, mínimo {{ '%g'|format(x.minimo) }}{% if x.situacao == 'abaixo' %}, <b class="alm-falta">falta {{ '%g'|format(x.falta) }}</b>{% else %}, <span class="alm-limite">no limite</span>{% endif %}</li>{% endfor %}</ul>
         </details>{% endif %}</span></td>
-      <td data-r="Falta no total" class="num"><span class="alm-v">{% if g.falta %}<b class="alm-falta">{{ '%g'|format(g.falta) }}</b> {{ g.unidade }}{% else %}<span class="alm-limite">no limite</span>{% endif %}</span></td>
+      <td data-r="Falta no total" class="num" data-ov="{{ g.falta }}"><span class="alm-v"{% if g.onde|length > 1 %} data-rep-falta="{{ g.unidade }}"{% endif %}>{% if g.falta %}<b class="alm-falta">{{ '%g'|format(g.falta) }}</b> {{ g.unidade }}{% else %}<span class="alm-limite">no limite</span>{% endif %}</span></td>
     </tr>
     {% endfor %}
     <tr data-fl-vazio="alm-rep-peca" hidden><td colspan="6" class="mudo">Nenhuma peça com esses filtros.</td></tr>
     </tbody>
-  </table>
+  </table></div>
   </div>
   <div data-rep-painel="almox" hidden>{{ tabela_reposicao(d.reposicao, 'alm-rep', d) }}</div>
   {% else %}<p class="mudo">Nenhuma peça abaixo do mínimo nem no limite.</p>{% endif %}
@@ -207,52 +193,55 @@
 </section>
 
 <section class="alm-painel" data-painel="almoxarifados" hidden>
-  <h2>Por almoxarifado</h2>
-  {# como se lê cada cartão está no "!" do título; aqui só o que muda com o dado #}
-  {% if not d.tem_custo %}<p class="alm-ajuda">O App ainda não traz o custo: por enquanto os cartões não mostram o valor.</p>{% endif %}
+  <div class="alm-painel-cab"><h2>Por almoxarifado (<span data-fl-conta="alm-lista">{{ cartoes|length }}</span>)</h2>
+    {%- if k.sem_saldo %}<span class="inv-card-nota">{{ k.sem_saldo }} sem saldo ainda</span>{% endif %}</div>
+  {# como se lê cada linha está no "!" do título; aqui só o que muda com o dado #}
+  {% if not d.tem_custo %}<p class="alm-ajuda">O App ainda não traz o custo: por enquanto a lista não mostra o valor.</p>{% endif %}
   {% for m in d.avisos_sem_saldo or [] %}<div class="cn-erro cn-aviso" role="status">{{ m }}</div>{% endfor %}
   {# a lista (16/11/2026, o PCM: "pediu pra essa parte ser em lista e não em cards"; eram cartões desde 25/10): um
      almoxarifado por linha, cada um no seu `<tbody>` (a linha dos números e a das peças, que abre embaixo dela). O `id`
      almox-<ID> é o endereço que a Reposição usa para trazer o PCM até a linha. Abaixo de 640 px cada linha vira cartão, pelo
      `data-r` (a regra `.alm-t`). Desde 21/12/2026 a lista entra no filtro (`data-fl-grupo`), por cliente, usina e
      almoxarifado: a 1ª linha de cada `<tbody>` é a que o filtro esconde, e a das peças some com ela (pcm.css). A família
-     não vale aqui (a linha não a tem, e o filtro deixa passar) #}
-  <table class="alm-t alm-lista" data-fl-grupo="alm-f" data-fl-nome="alm-lista">
-    <thead><tr><th>Almoxarifado</th><th class="num">Peças</th><th class="num">Abaixo</th><th class="num">No limite</th>
-      <th class="num">Sem mínimo</th><th class="num">Zeradas</th><th>Última contagem gravada</th>
-      {%- if d.tem_custo %}<th class="num">Valor em estoque</th>{% endif %}
+     não vale aqui (a linha não a tem, e o filtro deixa passar).
+     Desde 22/12/2026 cada almoxarifado é UMA linha de texto (tinha três, com "+4 de saldo unitário", o valor por curva e
+     "17 peças sem custo" em âmbar em todas): a situação do inventário e as avariadas ganharam coluna, as colunas ordenam
+     (pcm-ordenar.js; o mockup do PCM), e o detalhe foi para dentro do "Ver peças" #}
+  <div class="inv-tw"><table class="alm-t inv-t alm-lista" data-fl-grupo="alm-f" data-fl-nome="alm-lista" data-ordenar>
+    <thead><tr><th data-ord>Almoxarifado</th><th data-ord title="A auditoria do mês, a mesma do Andamento">Inventário</th><th data-ord="desc">Última contagem</th>
+      <th class="num" data-ord="desc">Peças</th><th class="num" data-ord="desc">Abaixo</th><th class="num" data-ord="desc">No limite</th>
+      <th class="num" data-ord="desc">Sem mínimo</th><th class="num" data-ord="desc">Avariadas</th>
+      {%- if d.tem_custo %}<th class="num" data-ord="desc">Valor</th>{% endif %}
       <th><span class="sr-only">Peças do almoxarifado</span></th></tr></thead>
-  {% set ncol = 9 if d.tem_custo else 8 %}
+  {% set ncol = 10 if d.tem_custo else 9 %}
   {% for c in cartoes %}
     <tbody class="alm-linha{% if c.sem_saldo %} alm-linha--sem-saldo{% endif %}" id="almox-{{ c.id }}">
     <tr data-fl-linha data-f-almox="{{ c.nome }}" data-f-cliente="{{ c.cliente or '' }}" data-f-usina="{{ c.usina or '' }}" data-f-busca="{{ c.busca or '' }}">
-      <td data-r="Almoxarifado"><span class="alm-v"><b class="alm-nome">{{ c.nome }}</b>
-        <span class="alm-det">{% if c.usina %}{{ c.usina }}{% else %}<span class="alm-ruim">usina não ligada</span> (ligar em Base → Ligações){% if c.sem_saldo and c.local %} · no Fracttal: {{ c.local }}{% endif %}{% endif %}</span></span></td>
-    {% if c.sem_saldo %}
-      {# o almoxarifado que o saldo do ciclo não traz (11/11/2026): só com contagem do App ou só no histórico do Nexus. Nenhum
-         número (sem saldo não há peça, mínimo nem valor) e sem "Ver peças"; o porquê vem do `_porque_sem_saldo` #}
-      <td data-r="Situação" colspan="5"><span class="alm-v alm-sem-saldo"><span class="inv-selo">sem saldo ainda</span> {{ c.porque }}</span></td>
-      <td data-r="Última contagem gravada"><span class="alm-v">{% if c.ultima_contagem %}<b>{{ c.ultima_contagem }}</b>{% else %}<span class="mudo">–</span>{% endif %}</span></td>
-      {% if d.tem_custo %}<td data-r="Valor em estoque" class="num"><span class="alm-v"><span class="mudo">–</span></span></td>{% endif %}
-      <td class="alm-acao"></td>
-    {% else %}
-      <td data-r="Peças" class="num"><span class="alm-v"><b>{{ c.pecas }}</b><span class="alm-barra" title="{{ c.pct_ok }}% acima do mínimo"><i style="width:{{ c.pct_ok }}%"></i></span></span></td>
-      <td data-r="Abaixo" class="num"><span class="alm-v{% if c.abaixo %} alm-ruim{% endif %}"><b>{{ c.abaixo }}</b></span></td>
-      <td data-r="No limite" class="num"><span class="alm-v"><b>{{ c.no_limite }}</b>{% if c.saldo_unitario %}<span class="alm-det">+{{ c.saldo_unitario }} de saldo unitário</span>{% endif %}</span></td>
-      <td data-r="Sem mínimo" class="num"><span class="alm-v{% if c.sem_minimo %} alm-aviso{% endif %}"><b>{{ c.sem_minimo }}</b></span></td>
-      <td data-r="Zeradas" class="num"><span class="alm-v"><b>{{ c.zeradas }}</b>{% if c.nao_informado %}<span class="alm-det alm-aviso">{{ c.nao_informado }} sem saldo informado</span>{% endif %}</span></td>
+      {% set o = almox_nome(c.nome, c.usina) %}
+      <td data-r="Almoxarifado" data-ov="{{ o.nome }}"><span class="alm-v"><b class="alm-nome">{{ o.nome }}</b>
+        {%- if not c.usina %}<span class="alm-det"><span class="alm-ruim">usina não ligada</span> (ligar em Base → Ligações){% if c.sem_saldo and c.local %} · no Fracttal: {{ c.local }}{% endif %}</span>
+        {%- elif o.det %}<span class="alm-det">{{ o.det }}</span>{% endif %}</span></td>
+      {# o selo da auditoria do mês (21/12/2026), a mesma conta do Andamento; sem o inventário lido, "–" #}
+      <td data-r="Inventário do mês" data-ov="{{ ('auditada', 'andamento', 'refazer', 'nunca').index(c.auditoria.situacao) if c.auditoria and c.auditoria.situacao in ('auditada', 'andamento', 'refazer', 'nunca') else '' }}"><span class="alm-v">{% if c.auditoria %}<span class="inv-selo{% if c.auditoria.tom != 'neutro' %} inv-selo--{{ c.auditoria.tom }}{% endif %}">{{ c.auditoria.rotulo }}</span>{% if c.auditoria.recontagem and c.auditoria.situacao == 'auditada' %}<span class="alm-det">recontagem pedida</span>{% endif %}{% else %}<span class="mudo">–</span>{% endif %}</span></td>
       {# None = o inventário não deu para ler agora, ou o App ainda não publica o livro das contagens: "–". "" = o livro foi lido
          e não tem uma gravada deste almoxarifado: o livro do App é uma janela que anda, e "nunca contado" diria mais do que se
          sabe #}
-      <td data-r="Última contagem gravada"><span class="alm-v">{% if c.auditoria %}<span class="inv-selo{% if c.auditoria.tom != 'neutro' %} inv-selo--{{ c.auditoria.tom }}{% endif %} alm-selo-aud" title="A auditoria deste mês, a mesma conta do Andamento">{{ c.auditoria.rotulo }}{% if c.auditoria.recontagem and c.auditoria.situacao == 'auditada' %} (recontagem pedida){% endif %}</span> {% endif %}{% if c.ultima_contagem %}<b>{{ c.ultima_contagem }}</b>{% elif c.ultima_contagem is not none %}<span class="mudo">sem contagem gravada na janela lida</span>{% else %}<span class="mudo" title="o inventário não foi lido agora">–</span>{% endif %}</span></td>
-      {# sem a coluna de custo no livro (o App de antes) não há valor nem cobrança; com ela, a soma pela metade AVISA. Nenhuma
-         peça na conta (todas sem saldo informado, ou sem o custo): "–", nunca um "R$ 0,00" inventado (a revisão final de
-         04/11/2026: o almoxarifado em que o Fracttal não deu saldo nenhum aparecia valendo zero) #}
-      {% if d.tem_custo %}<td data-r="Valor em estoque" class="num"><span class="alm-v">{% if c.valor and c.valor.total %}<b>{{ c.valor_txt.total }}</b>
-        {%- if d.tem_curva %}<span class="alm-det">A {{ c.valor_txt.A }} · B {{ c.valor_txt.B }} · C {{ c.valor_txt.C }}{% if c.valor.sem_curva %} · sem curva {{ c.valor_txt.sem_curva }}{% endif %}</span>
-        {%- else %}<span class="alm-det">o App ainda não traz a curva</span>{% endif %}
-        {%- else %}<span class="mudo">–</span>{% endif %}
-        {%- if c.valor and c.sem_custo %}<span class="alm-det alm-aviso">{{ c.sem_custo }} peça{{ 's' if c.sem_custo != 1 else '' }} sem custo no Fracttal</span>{% endif %}</span></td>{% endif %}
+      <td data-r="Última contagem" class="alm-data" data-ov="{{ c.ultima_contagem[6:] ~ c.ultima_contagem[3:5] ~ c.ultima_contagem[:2] if c.ultima_contagem else '' }}"><span class="alm-v">{% if c.ultima_contagem %}{{ c.ultima_contagem }}{% elif c.ultima_contagem is not none %}<span class="mudo" title="sem contagem gravada na janela lida">nenhuma gravada</span>{% else %}<span class="mudo" title="o inventário não foi lido agora">–</span>{% endif %}</span></td>
+    {% if c.sem_saldo %}
+      {# o almoxarifado que o saldo do ciclo não traz (11/11/2026): só com contagem do App ou só no histórico do Nexus. Nenhum
+         número (sem saldo não há peça, mínimo nem valor) e sem "Ver peças"; o porquê vem do `_porque_sem_saldo` #}
+      <td data-r="Situação" colspan="{{ ncol - 3 }}"><span class="alm-v alm-sem-saldo"><span class="inv-selo">sem saldo ainda</span> {{ c.porque }}</span></td>
+    {% else %}
+      <td data-r="Peças" class="num" data-ov="{{ c.pecas }}"><span class="alm-v"><b>{{ c.pecas }}</b><span class="alm-barra" title="{{ c.pct_ok }}% acima do mínimo"><i style="width:{{ c.pct_ok }}%"></i></span></span></td>
+      {% for rot, n, tom in (('Abaixo', c.abaixo, 'alm-ruim'), ('No limite', c.no_limite, ''), ('Sem mínimo', c.sem_minimo, 'alm-aviso'), ('Avariadas', c.avariadas, '')) %}
+      <td data-r="{{ rot }}" class="num" data-ov="{{ n }}"><span class="alm-v{% if n and tom %} {{ tom }}{% endif %}">{% if n %}<b>{{ n }}</b>{% else %}<span class="mudo">0</span>{% endif %}</span></td>
+      {% endfor %}
+      {# sem a coluna de custo no livro (o App de antes) não há valor nem cobrança; com ela, a soma pela metade AVISA (o
+         asterisco, dito embaixo da lista; quantas peças são está no "Ver peças"). Nenhuma peça na conta (todas sem saldo
+         informado, ou sem o custo): "–", nunca um "R$ 0,00" inventado (a revisão final de 04/11/2026: o almoxarifado em que o
+         Fracttal não deu saldo nenhum aparecia valendo zero) #}
+      {% if d.tem_custo %}<td data-r="Valor em estoque" class="num" data-ov="{{ c.valor.total if c.valor else '' }}"><span class="alm-v">{% if c.valor and c.valor.total %}{{ c.valor_txt.total }}{% if c.sem_custo %}<abbr class="alm-parcial" title="{{ c.sem_custo }} peça{{ 's' if c.sem_custo != 1 else '' }} sem custo no Fracttal, fora da soma">*</abbr>{% endif %}
+        {%- else %}<span class="mudo">–</span>{% endif %}</span></td>{% endif %}
       {# as peças chegam no 1º clique (um fetch do pedaço _almox_pecas.html), não na página: são centenas de linhas por almoxarifado.
          O botão guarda o endereço e o estado (aria-expanded); a linha de baixo é o que ele abre #}
       <td class="alm-acao"><button type="button" class="gc-btn gc-btn--ui gc-btn--contorno alm-ver" data-ver-pecas aria-expanded="false" aria-controls="alm-pecas-{{ c.id }}" data-url="{{ raiz }}/t/pcm/pecas/almox/{{ c.id|urlencode }}">Ver peças</button></td>
@@ -263,6 +252,10 @@
        as centenas de linhas que chegam #}
     <tr class="alm-pecas-linha" hidden><td class="alm-pecas-td" colspan="{{ ncol }}">
       <div class="alm-pecas" id="alm-pecas-{{ c.id }}" role="region" aria-label="Peças de {{ c.nome }}">
+        {# o que saiu da linha (22/12/2026): aparece com as peças, que é quando interessa #}
+        <p class="alm-pecas-resumo"><span><b>{{ c.zeradas }}</b> zerada{{ 's' if c.zeradas != 1 else '' }}</span>{% if c.saldo_unitario %}<span><b>+{{ c.saldo_unitario }}</b> de saldo unitário</span>{% endif %}{% if c.nao_informado %}<span class="alm-aviso"><b>{{ c.nao_informado }}</b> sem saldo informado</span>{% endif %}
+          {%- if d.tem_custo and c.valor and c.valor.total %}{% if d.tem_curva %}<span>Valor por curva: A {{ c.valor_txt.A }} · B {{ c.valor_txt.B }} · C {{ c.valor_txt.C }}{% if c.valor.sem_curva %} · sem curva {{ c.valor_txt.sem_curva }}{% endif %}</span>{% else %}<span>o App ainda não traz a curva</span>{% endif %}{% endif %}
+          {%- if c.valor and c.sem_custo %}<span class="alm-aviso">{{ c.sem_custo }} peça{{ 's' if c.sem_custo != 1 else '' }} sem custo no Fracttal</span>{% endif %}</p>
         <p class="alm-pecas-msg" data-pecas-msg aria-live="polite"></p>
         <div data-pecas-corpo></div>
       </div>
@@ -270,7 +263,9 @@
     {% endif %}
     </tbody>
   {% endfor %}
-  </table>
+    <tbody><tr data-fl-vazio="alm-lista" hidden><td colspan="{{ ncol }}" class="mudo">Nenhum almoxarifado com esses filtros.</td></tr></tbody>
+  </table></div>
+  {% if d.tem_custo and cartoes|selectattr('sem_custo')|list %}<p class="alm-pe">* soma parcial: há peça com saldo e sem custo no Fracttal. O "Ver peças" diz quantas.</p>{% endif %}
   {# os vistos antes (a revisão de 11/11/2026): os almoxarifados só do histórico, recolhidos, com o dia em que um ciclo os viu
      pela última vez; fora dos cartões e do número do alto #}
   {% if d.vistos_antes %}
@@ -287,47 +282,43 @@
 </section>
 
 <section class="alm-painel" data-painel="catalogo" hidden>
-  <h2>Catálogo e saldo</h2>
-  <p class="alm-ajuda">Todas as peças do inventário e onde cada uma tem saldo.</p>
-  <table class="alm-t" data-fl-grupo="alm-f">
-    <thead><tr><th>Peça</th><th>Família</th><th class="num">Saldo total</th><th>Onde tem</th></tr></thead>
+  <div class="alm-painel-cab"><h2>Catálogo (<span data-fl-conta="alm-cat">{{ d.catalogo|length }}</span>)</h2>
+    <span class="inv-card-nota">{{ k.com_saldo }} com saldo em algum almoxarifado</span></div>
+  <div class="inv-tw"><table class="alm-t inv-t alm-cat" data-fl-grupo="alm-f" data-fl-nome="alm-cat" data-fl-limite="60" data-ordenar>
+    <thead><tr><th data-ord>Peça</th><th data-ord>Família</th><th class="num" data-ord="desc">Saldo total</th><th data-ord="desc">Onde tem</th></tr></thead>
     <tbody>
     {% for c in d.catalogo %}
     <tr{{ filtro(c.almoxes|join('|'), c.familia, c.busca, c.clientes|join('|'), c.usinas|join('|')) }}>
       <td data-r="Peça"><span class="alm-v"><span class="alm-cod">{{ c.codigo }}</span> {{ c.nome }}{% if c.avariado %} <span class="alm-aviso">avariada</span>{% endif %}</span></td>
-      <td data-r="Família"><span class="alm-v">{{ c.familia }}</span></td>
-      <td data-r="Saldo total" class="num"><span class="alm-v">{% if c.nao_lido %}<span class="alm-aviso">não lido neste ciclo</span>{% else %}{{ '%g'|format(c.total) }} {{ c.unidade|lower }}{% endif %}</span></td>
-      <td data-r="Onde tem"><span class="alm-v">{% if c.nao_lido %}—{% elif c.onde %}{{ c.onde|join(' · ') }}{% else %}<span class="mudo">sem saldo em nenhum almoxarifado</span>{% endif %}</span></td>
+      <td data-r="Família"><span class="alm-v">{{ c.familia or '–' }}</span></td>
+      <td data-r="Saldo total" class="num" data-ov="{{ '' if c.nao_lido else c.total }}"><span class="alm-v">{% if c.nao_lido %}<span class="alm-aviso">não lido neste ciclo</span>{% else %}{{ '%g'|format(c.total) }} {{ c.unidade|lower }}{% endif %}</span></td>
+      {# num almoxarifado só, o nome dele; em vários, quantos são, e a lista abre (a linha com dez nomes media 100 px) #}
+      <td data-r="Onde tem" data-ov="{{ c.onde|length }}"><span class="alm-v">{% if c.nao_lido %}—{% elif c.onde|length == 1 %}{{ c.onde[0] }}{% elif c.onde %}<details class="alm-rep-onde"><summary>{{ c.onde|length }} almoxarifados</summary><ul>{% for o in c.onde %}<li>{{ o }}</li>{% endfor %}</ul></details>{% else %}<span class="mudo">sem saldo em nenhum almoxarifado</span>{% endif %}</span></td>
     </tr>
     {% endfor %}
-    <tr data-fl-vazio="alm-f" hidden><td colspan="4" class="mudo">Nenhuma peça com esses filtros.</td></tr>
+    <tr data-fl-vazio="alm-cat" hidden><td colspan="4" class="mudo">Nenhuma peça com esses filtros.</td></tr>
     </tbody>
-  </table>
+  </table></div>
 </section>
 
 <section class="alm-painel" data-painel="avariadas" hidden>
-  <h2>Peças avariadas com saldo</h2>
-  <p class="alm-ajuda">Avariada é a peça com a marca Avariado no Fracttal ou com o código terminado em -AV. A que tem saldo não é
-    erro de cadastro: espera um destino. A parada é há quantos dias o saldo dela naquele almoxarifado está acima de zero sem
-    interrupção, pelos ciclos do histórico do Nexus; a mais parada primeiro. Se já tinha saldo no primeiro ciclo do histórico,
-    a entrada não se sabe: "há pelo menos".{% if d.tem_custo %} O valor é o saldo vezes o custo unitário do Fracttal; sem o
-    custo, "–".{% endif %}</p>
+  <div class="alm-painel-cab"><h2>Avariadas com saldo (<span data-fl-conta="alm-ava">{{ d.avariadas|length }}</span>)</h2></div>
   {% if d.avariadas %}
-  <table class="alm-t" data-fl-grupo="alm-f" data-fl-nome="alm-ava">
-    <thead><tr><th>Almoxarifado</th><th>Peça</th><th class="num">Saldo</th><th>Parada</th>{% if d.tem_custo %}<th class="num">Valor</th>{% endif %}</tr></thead>
+  <div class="inv-tw"><table class="alm-t inv-t" data-fl-grupo="alm-f" data-fl-nome="alm-ava" data-fl-limite="60" data-ordenar>
+    <thead><tr><th data-ord>Almoxarifado</th><th data-ord>Peça</th><th class="num" data-ord="desc">Saldo</th><th data-ord="desc">Parada</th>{% if d.tem_custo %}<th class="num" data-ord="desc">Valor</th>{% endif %}</tr></thead>
     <tbody>
     {% for x in d.avariadas %}
     <tr{{ filtro(x.almox, x.familia, x.busca, x.cliente, x.usina) }}>
-      <td data-r="Almoxarifado"><span class="alm-v">{{ x.almox }}{% if x.usina %}<span class="alm-det">{{ x.usina }}</span>{% endif %}</span></td>
+      <td data-r="Almoxarifado"><span class="alm-v">{% set o = almox_nome(x.almox, x.usina) %}{{ o.nome }}{% if o.det %}<span class="alm-det">{{ o.det }}</span>{% endif %}</span></td>
       <td data-r="Peça"><span class="alm-v"><span class="alm-cod">{{ x.codigo }}</span> {{ x.nome }}</span></td>
-      <td data-r="Saldo" class="num"><span class="alm-v">{{ '%g'|format(x.saldo) }} {{ x.unidade }}</span></td>
-      <td data-r="Parada"><span class="alm-v">{% if x.dias is none %}<span class="mudo">sem histórico ainda</span>{% elif x.dias == 0 %}desde hoje{% if x.pelo_menos %}<span class="alm-det">o histórico começa hoje</span>{% endif %}{% elif x.pelo_menos %}há pelo menos {{ x.dias }} dia{{ 's' if x.dias != 1 else '' }}<span class="alm-det">o histórico começa em {{ x.inicio }}</span>{% else %}há {{ x.dias }} dia{{ 's' if x.dias != 1 else '' }}<span class="alm-det">desde {{ x.desde }}</span>{% endif %}</span></td>
-      {% if d.tem_custo %}<td data-r="Valor" class="num"><span class="alm-v">{% if x.valor is none %}<span class="mudo" title="o Fracttal não deu o custo desta peça">–</span>{% else %}{{ x.valor_txt }}{% endif %}</span></td>{% endif %}
+      <td data-r="Saldo" class="num" data-ov="{{ x.saldo }}"><span class="alm-v">{{ '%g'|format(x.saldo) }} {{ x.unidade }}</span></td>
+      <td data-r="Parada" class="alm-parada" data-ov="{{ x.dias if x.dias is not none else '' }}"><span class="alm-v">{% if x.dias is none %}<span class="mudo">sem histórico ainda</span>{% elif x.dias == 0 %}desde hoje{% if x.pelo_menos %}<span class="alm-det">o histórico começa hoje</span>{% endif %}{% elif x.pelo_menos %}há pelo menos {{ x.dias }} dia{{ 's' if x.dias != 1 else '' }}<span class="alm-det">o histórico começa em {{ x.inicio }}</span>{% else %}há {{ x.dias }} dia{{ 's' if x.dias != 1 else '' }}<span class="alm-det">desde {{ x.desde }}</span>{% endif %}</span></td>
+      {% if d.tem_custo %}<td data-r="Valor" class="num" data-ov="{{ x.valor if x.valor is not none else '' }}"><span class="alm-v">{% if x.valor is none %}<span class="mudo" title="o Fracttal não deu o custo desta peça">–</span>{% else %}{{ x.valor_txt }}{% endif %}</span></td>{% endif %}
     </tr>
     {% endfor %}
     <tr data-fl-vazio="alm-ava" hidden><td colspan="{{ 5 if d.tem_custo else 4 }}" class="mudo">Nenhuma peça com esses filtros.</td></tr>
     </tbody>
-  </table>
+  </table></div>
   {% else %}<p class="mudo">Nenhuma peça avariada com saldo.</p>{% endif %}
 </section>
 
@@ -347,11 +338,20 @@
     var filtro = document.querySelector('[data-alm-filtro]');
     // quem abre uma aba: as abas e o cartão das avariadas (o `aria-selected` fica só nas abas)
     var gatilhos = Array.prototype.slice.call(document.querySelectorAll('[data-aba]'));
-    // a fila tem onze abas e, no celular, não cabe: rola por dentro, e a aba aberta vem para o meio dela (sem isto, o `?aba=`
+    // no celular a fila das partes não cabe: rola por dentro, e a aba aberta vem para o meio dela (sem isto, o `?aba=`
     // de uma das últimas abria com a aba fora da tela). `nearest` no vertical: a página não anda
     function centrar(aba) {
       if (aba && aba.scrollIntoView) aba.scrollIntoView({block: 'nearest', inline: 'center'});
     }
+    var filtroLocal = function () { return window.FiltroLocal && FiltroLocal['alm-f']; };
+    function esvaziar(nomes) {
+      nomes.forEach(function (n) {
+        var campo = document.getElementById('alm-f-' + n);
+        if (campo) campo.value = '';
+        if (filtroLocal()) filtroLocal().estado[n] = '';
+      });
+    }
+    var deAntes = '';
     function abrir(nome) {
       if (nome !== 'fila' && ESTOQUE.indexOf(nome) < 0) nome = 'fila';
       var grupo = nome === 'fila' ? 'fila' : 'estoque';
@@ -365,9 +365,16 @@
       paineis.forEach(function (p) { p.hidden = p.dataset.painel !== nome; });
       var painel = paineis.filter(function (p) { return p.dataset.painel === nome; })[0];
       if (filtro) filtro.hidden = !(painel && painel.querySelector('[data-fl-grupo="alm-f"]'));
+      // a família é da peça: no Por almoxarifado ela não filtra nada, e o campo sai da barra; a busca ali é pelo nome dele
+      // (e, digitada numa e lida na outra, esvaziaria a lista: o código da peça não está no nome do almoxarifado)
+      var fam = document.getElementById('alm-f-familia'), busca = document.getElementById('alm-f-busca');
+      if (filtroLocal() && busca && busca.value && deAntes && (deAntes === 'almoxarifados') !== (nome === 'almoxarifados')) esvaziar(['busca']);
+      if (nome !== 'fila') deAntes = nome;
+      if (fam) fam.closest('.alm-campo').hidden = nome === 'almoxarifados';
+      if (busca) busca.placeholder = nome === 'almoxarifados' ? 'Almoxarifado ou usina' : 'Código ou nome da peça';
       var u = new URL(location.href); u.searchParams.set('aba', nome); history.replaceState(null, '', u);
       // o filtro-local.js carrega DEPOIS deste script e se aplica sozinho ao carregar; daí em diante é aqui
-      if (window.FiltroLocal && FiltroLocal['alm-f']) FiltroLocal['alm-f'].aplicar();
+      if (filtroLocal()) filtroLocal().aplicar();
     }
     // os links das partes são endereços de verdade (`?aba=`): o clique troca no lugar, e aberto numa aba nova o endereço vale
     gatilhos.forEach(function (b) {
@@ -384,7 +391,27 @@
         ev.preventDefault();
         vistas.forEach(function (o) { if (o === b) o.setAttribute('aria-current', 'true'); else o.removeAttribute('aria-current'); });
         document.querySelectorAll('[data-rep-painel]').forEach(function (p) { p.hidden = p.dataset.repPainel !== b.dataset.repVista; });
-        if (window.FiltroLocal && FiltroLocal['alm-f']) FiltroLocal['alm-f'].aplicar();
+        if (filtroLocal()) filtroLocal().aplicar();
+      });
+    });
+    // a peça que falta em vários: a quantidade e a falta são as dos almoxarifados que o filtro deixou (o número da compra)
+    document.addEventListener('filtro-local', function (ev) {
+      if (ev.detail.form.id !== 'alm-f') return;
+      document.querySelectorAll('.alm-rep-peca tbody tr[data-fl-linha]:not([hidden])').forEach(function (tr) {
+        var total = tr.querySelector('[data-rep-falta]');
+        if (!total) return;
+        var ficam = Array.prototype.slice.call(tr.querySelectorAll('[data-fl-parte]:not([hidden])'));
+        var abaixo = ficam.filter(function (p) { return +p.dataset.falta > 0; });
+        var falta = +ficam.reduce(function (s, p) { return s + (+p.dataset.falta || 0); }, 0).toPrecision(6);
+        tr.querySelector('summary').textContent = ficam.length + ' almoxarifado' + (ficam.length !== 1 ? 's' : '') +
+          (abaixo.length && abaixo.length !== ficam.length ? ' · ' + abaixo.length + ' abaixo do mínimo' : '');
+        var n = document.createElement(falta ? 'b' : 'span');
+        n.className = falta ? 'alm-falta' : 'alm-limite';
+        n.textContent = falta || 'no limite';
+        total.textContent = falta ? ' ' + total.dataset.repFalta : '';
+        total.insertBefore(n, total.firstChild);
+        total.closest('td').dataset.ov = falta;
+        tr.querySelector('[data-r="Onde falta"]').dataset.ov = ficam.length;
       });
     });
     // da Reposição à linha do almoxarifado (16/11/2026): troca a aba, desce até a linha, destaca e abre as peças. O link é um
@@ -393,6 +420,8 @@
       var linha = document.getElementById('almox-' + id);
       if (!linha) return false;
       abrir('almoxarifados');
+      // o filtro que esconderia justamente a linha pedida sai: quem clicou no nome quer ver aquele almoxarifado
+      if (linha.rows[0].hidden && filtroLocal()) { esvaziar(['almox', 'cliente', 'usina', 'busca']); filtroLocal().aplicar(); }
       var u = new URL(location.href); u.hash = 'almox-' + id; history.replaceState(null, '', u);
       // as peças chegam depois (o fetch do "Ver peças"), e só com elas a página tem altura para trazer o almoxarifado ao alto: a
       // linha rola agora e de novo quando elas chegam (`data-rolar`). O `scroll-margin-top` do .alm-linha desconta o topo fixo
@@ -468,6 +497,7 @@
   })();
 </script>
 <script src="{{ url_for('static', filename='filtro-local.js') }}"></script>
+<script src="{{ url_for('static', filename='pcm-ordenar.js') }}"></script>
 {% endif %}
 </div>
 {% endblock %}

@@ -9,13 +9,19 @@
    - Ações: Requisições, Usinas e almoxarifados, Transferir e Ligar peças.
    A página diz qual é a parte dela em `aba_inventario` antes de incluir (sem ela, as Contagens do inventário); a tela
    principal diz 'principal' e troca a fila e as quatro do estoque no lugar, por JavaScript (`data-aba`). `a_revisar`: quantas
-   contagens esperam o PCM. 'nenhuma' (a tela principal sem o saldo do App) não marca grupo. `alm_filtro`: o "cliente=...&usina=..." que acompanha os links (o filtro do topo). #}
+   contagens esperam o PCM. 'nenhuma' (a tela principal sem o saldo do App) não marca grupo.
+   O cliente e a usina escolhidos seguem de uma parte para a outra (22/12/2026, o mockup do PCM: "escolhe uma vez e vale para
+   todas as abas"): os links já nascem com o `?cliente=&usina=` do endereço, e o script os troca quando a pessoa escolhe outro
+   (o evento "filtro-local"). A barra que cada página mostra é a do pcm/_almox_filtro.html. #}
 {% set _aba = aba_inventario or 'inventario' %}
 {% set _principal = _aba == 'principal' %}
+{% if a_revisar is not defined %}{% set a_revisar = almox_a_revisar() %}{% endif %}
 {% set _grupo = 'estoque' if (_principal or _aba == 'serie') else ('nenhum' if _aba == 'nenhuma' else ('inventario' if _aba in ('inventario', 'curadoria', 'auditoria', 'andamento', 'regua') else 'acoes')) %}
+{% set _lev = {} %}{% for c in ('cliente', 'usina') %}{% if request.args.get(c) %}{% set _ = _lev.update({c: request.args.get(c)[:120]}) %}{% endif %}{% endfor %}
+{% set alm_filtro = _lev|urlencode %}
 {% set _q = ('?' ~ alm_filtro) if alm_filtro else '' %}
 {% set _e = ('&' ~ alm_filtro) if alm_filtro else '' %}
-<nav class="alm-abas" role="tablist" aria-label="Partes do almoxarifado" data-alm-grupos>
+<nav class="alm-abas" role="tablist" aria-label="Partes do almoxarifado" data-alm-grupos data-alm-nav>
   {% if _principal %}
   <button type="button" class="alm-aba" role="tab" aria-selected="false" data-grupo="fila" data-aba="fila"><i class="ph ph-tray" aria-hidden="true"></i> Minha fila</button>
   <button type="button" class="alm-aba" role="tab" aria-selected="false" data-grupo="estoque"><i class="ph ph-package" aria-hidden="true"></i> Estoque</button>
@@ -28,7 +34,7 @@
 </nav>
 {% if _principal %}
 {# as quatro do estoque: links de verdade (`?aba=`), que a tela principal troca no lugar; escondidas enquanto a fila está aberta #}
-<nav class="pg-seg alm-sub" aria-label="Partes do estoque" data-alm-sub="estoque" hidden>
+<nav class="pg-seg alm-sub" aria-label="Partes do estoque" data-alm-sub="estoque" data-alm-nav hidden>
   {% for chave, rotulo in (('almoxarifados', 'Por almoxarifado'), ('reposicao', 'Reposição'), ('catalogo', 'Catálogo'), ('avariadas', 'Avariadas')) %}
   <a class="alm-suba" href="?aba={{ chave }}{{ _e }}" data-aba="{{ chave }}">{{ rotulo }}{% if alm_n and alm_n.get(chave) is not none %} <i class="alm-sub-n">{{ alm_n[chave] }}</i>{% endif %}</a>
   {% endfor %}
@@ -36,21 +42,21 @@
 </nav>
 {% elif _aba == 'serie' %}
 {# o Nº de série é uma página à parte (as unidades que o App manda): as quatro do estoque viram links para a tela principal #}
-<nav class="pg-seg alm-sub" aria-label="Partes do estoque">
+<nav class="pg-seg alm-sub" aria-label="Partes do estoque" data-alm-nav>
   {% for chave, rotulo in (('almoxarifados', 'Por almoxarifado'), ('reposicao', 'Reposição'), ('catalogo', 'Catálogo'), ('avariadas', 'Avariadas')) %}
   <a class="alm-suba" href="{{ raiz }}/t/pcm/pecas?aba={{ chave }}{{ _e }}">{{ rotulo }}</a>
   {% endfor %}
   <a class="alm-suba" href="{{ raiz }}/t/pcm/pecas/serie{{ _q }}" aria-current="page">Nº de série</a>
 </nav>
 {% elif _grupo == 'inventario' %}
-<nav class="pg-seg alm-sub" aria-label="Partes do inventário">
+<nav class="pg-seg alm-sub" aria-label="Partes do inventário" data-alm-nav>
   <a class="alm-suba" href="{{ raiz }}/t/pcm/pecas/inventario{{ _q }}"{% if _aba == 'inventario' %} aria-current="page"{% endif %}>Contagens{% if a_revisar %} <i class="alm-sub-n">{{ a_revisar }}</i>{% endif %}</a>
   {% for chave, rotulo in (('curadoria', 'Curadoria'), ('auditoria', 'Auditoria'), ('andamento', 'Andamento')) %}
   <a class="alm-suba" href="{{ raiz }}/t/pcm/pecas/inventario/{{ chave }}{{ _q }}"{% if _aba == chave %} aria-current="page"{% endif %}>{{ rotulo }}</a>
   {% endfor %}
 </nav>
 {% elif _grupo == 'acoes' %}
-<nav class="pg-seg alm-sub" aria-label="Ações do almoxarifado">
+<nav class="pg-seg alm-sub" aria-label="Ações do almoxarifado" data-alm-nav>
   {% for chave, rotulo in (('requisicoes', 'Requisições'), ('usinas', 'Usinas e almoxarifados'), ('transferir', 'Transferir'), ('ligar', 'Ligar peças')) %}
   <a class="alm-suba" href="{{ raiz }}/t/pcm/pecas/{{ chave }}{{ _q }}"{% if _aba == chave %} aria-current="page"{% endif %}>{{ rotulo }}</a>
   {% endfor %}
@@ -60,6 +66,17 @@
   // no celular a fila das partes rola por dentro: a de agora vem para o meio ao abrir a página, e de novo quando a fonte
   // chega (as partes alargam e a empurravam para fora)
   (function () {
+    // o cliente e a usina escolhidos agora vão nos links das outras partes
+    document.addEventListener('filtro-local', function () {
+      var agora = new URL(location.href).searchParams;
+      document.querySelectorAll('[data-alm-nav] a[href]').forEach(function (a) {
+        var u = new URL(a.href);
+        ['cliente', 'usina'].forEach(function (k) {
+          if (agora.get(k)) u.searchParams.set(k, agora.get(k)); else u.searchParams.delete(k);
+        });
+        a.href = u.pathname + u.search + u.hash;
+      });
+    });
     var sub = document.currentScript.previousElementSibling, aba = sub && sub.querySelector('[aria-current]');
     if (!aba) return;
     function centrar() {

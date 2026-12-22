@@ -6,13 +6,13 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='pcm.css') }}">
 {# PCM → Almoxarifado → Estoque → Nº de série (21/12/2026): onde caem os números de série que o técnico manda pelo App de Campo
    (v428 em diante, inversor, NCU, RSU e TCU contados por unidade). Uma linha por UNIDADE (série + peça), na contagem mais nova
-   que a viu. A conta e as regras dos alertas estão em nexus/pcm/inventario/series.py. Só leitura: nada vai ao Fracttal. A busca
-   e os chips filtram na própria página (filtro-local.js); o endereço com ?filtro= já chega filtrado (o número "Pedem atenção"
-   leva a ele). Abaixo de 640 px a tabela vira cartões, como as outras do Almoxarifado (o data-r é o rótulo). #}
+   que a viu. A conta e as regras dos alertas estão em nexus/pcm/inventario/series.py. Só leitura: nada vai ao Fracttal. A
+   barra e os números do alto filtram na própria página (filtro-local.js); o endereço com ?filtro= já chega filtrado. Abaixo de 640 px a tabela vira cartões, como as outras do Almoxarifado (o data-r é o rótulo). #}
 {% from "_explica.html" import explica %}
+{% from "pcm/_almox_filtro.html" import kpi, barra, linha %}
 <div class="pg alm inv">
-<p class="gc-eyebrow">PCM · Almoxarifado · Estoque</p>
-<div class="gc-titulo-explica"><h1 class="titulo-pagina">Nº de série</h1>
+<p class="gc-eyebrow">PCM</p>
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">Almoxarifado</h1>
 {% call explica('Entenda esta tela') %}
   <p><b>De onde vem.</b> Das contagens do inventário que o técnico manda pelo App de Campo. Desde a versão 428 ele conta
     inversor, NCU, RSU e TCU uma unidade por vez, com o número de série e a foto da plaqueta. A peça fora do catálogo e o
@@ -33,53 +33,38 @@
 {% if erro %}
 <div class="cn-erro" role="alert">Não consegui ler as contagens agora: {{ erro }}</div>
 {% else %}
-<section class="kb-kpis" aria-label="Resumo dos números de série">
-  <div class="kb-kpi"><span class="kb-kpi-rot">Unidades com série</span>
-    <span class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.unidades }}</b></span></div>
-  <div class="kb-kpi"><span class="kb-kpi-rot">Na curadoria</span>
-    <span class="kb-kpi-linha"><b class="kb-kpi-v{% if k.curadoria %} kb-kpi-v--alerta{% endif %}">{{ k.curadoria }}</b><span class="kb-kpi-nota">peça sem código</span></span></div>
+{# os números são os filtros (22/12/2026: a faixa e os chips embaixo dela repetiam as mesmas contas) #}
+<nav class="kb-kpis alm-kpis" aria-label="Unidades com número de série" data-fl-chips="sr-f" data-fl-chave="filtro" data-fl-alterna>
+  {{ kpi('filtro', 'atencao', filtro, 'Pedem atenção', k.atencao, 'série a conferir', 'critico') }}
+  {{ kpi('filtro', 'curadoria', filtro, 'Na curadoria', k.curadoria, 'peça sem código', 'alerta') }}
+  {{ kpi('filtro', 'avariada', filtro, 'Avariadas', k.avariadas, 'com série', 'alerta') }}
   <div class="kb-kpi"><span class="kb-kpi-rot">Almoxarifados</span>
     <span class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.almoxarifados }}</b><span class="kb-kpi-nota">com série</span></span></div>
-  <div class="kb-kpi"><span class="kb-kpi-rot">Avariadas</span>
-    <span class="kb-kpi-linha"><b class="kb-kpi-v{% if k.avariadas %} kb-kpi-v--alerta{% endif %}">{{ k.avariadas }}</b><span class="kb-kpi-nota">com série</span></span></div>
-  <a class="kb-kpi sr-kpi-ir" href="?filtro=atencao" title="Mostrar só as que pedem atenção"{% if filtro == 'atencao' %} aria-current="page"{% endif %}><span class="kb-kpi-rot">Pedem atenção</span>
-    <span class="kb-kpi-linha"><b class="kb-kpi-v{% if k.atencao %} kb-kpi-v--critico{% else %} kb-kpi-v--ok{% endif %}">{{ k.atencao }}</b><span class="kb-kpi-nota">ver a lista</span></span></a>
-</section>
+</nav>
 
 {% if linhas %}
+{{ barra('sr-f', f_barra, 'Série, peça, código ou usina') }}
 <section class="inv-card sr-card">
   <div class="inv-card-cab">
     <h3>Unidades (<span data-fl-conta="sr-f">{{ linhas|rejectattr('oculta')|list|length }}</span>)</h3>
-    <form class="cn-filtros alm-filtros inv-filtros" method="get" id="sr-f" data-filtro-local>
-      <input id="sr-f-busca" name="busca" class="gc-campo" type="search" placeholder="Série, peça, código, usina ou almoxarifado"
-             aria-label="Buscar nos números de série" autocomplete="off" data-fl-texto="contem" value="">
-      <a class="cn-filtro-ativo" href="?" data-fl-limpar{% if not filtro %} hidden{% endif %}>Limpar</a>
-    </form>
-  </div>
-  <div class="cn-chips sr-chips" data-fl-chips="sr-f" data-fl-chave="filtro">
-    <a href="?" data-fl-chip=""{% if not filtro %} aria-current="page"{% endif %}>Todas <b>{{ linhas|length }}</b></a>
-    <a href="?filtro=avariada" data-fl-chip="avariada"{% if filtro == 'avariada' %} aria-current="page"{% endif %}>Avariadas <b>{{ k.avariadas }}</b></a>
-    <a href="?filtro=curadoria" data-fl-chip="curadoria"{% if filtro == 'curadoria' %} aria-current="page"{% endif %}>Na curadoria <b>{{ k.curadoria }}</b></a>
-    <a href="?filtro=atencao" data-fl-chip="atencao"{% if filtro == 'atencao' %} aria-current="page"{% endif %}>Pedem atenção <b>{{ k.atencao }}</b></a>
   </div>
   {% set falta_a_foto = 'ainda não chegou' if app_com_fotos else 'o App não envia' %}
   <div class="inv-tw">
-  <table class="alm-t inv-t" data-fl-grupo="sr-f" data-fl-nome="sr-f">
-    <thead><tr><th>Nº de série</th><th>Peça</th><th>Almoxarifado</th><th>Usina</th><th>Situação</th><th>Vista em</th>{% if pode %}<th>Fotos</th>{% endif %}<th>Contagem</th></tr></thead>
+  <table class="alm-t inv-t" data-fl-grupo="sr-f" data-fl-nome="sr-f" data-fl-limite="60" data-ordenar>
+    <thead><tr><th data-ord>Nº de série</th><th data-ord>Peça</th><th data-ord>Almoxarifado</th><th data-ord>Situação</th><th data-ord="desc">Vista em</th>{% if pode %}<th>Fotos</th>{% endif %}<th>Contagem</th></tr></thead>
     <tbody>
     {% for u in linhas %}
-    <tr data-fl-linha data-f-filtro="{{ u.filtros }}" data-f-busca="{{ u.busca }}" data-cu-grupo{% if u.oculta %} hidden{% endif %}>
+    <tr{{ linha(u, u.busca) }} data-f-filtro="{{ u.filtros }}" data-cu-grupo{% if u.oculta %} hidden{% endif %}>
       <td data-r="Nº de série"><span class="alm-v"><span class="alm-cod sr-serie{% if u.serie|length > 24 %} sr-serie--longa{% endif %}">{{ u.serie }}</span></span></td>
       <td data-r="Peça"><span class="alm-v">{% if u.codigo %}<span class="alm-cod sr-serie">{{ u.codigo }}</span>{% if u.nome %}<span class="alm-det">{{ u.nome }}</span>{% endif %}{% else %}{# na curadoria a "peça" é o que o técnico escreveu, às vezes um parágrafo: aqui vai o começo, e o texto inteiro no passar do mouse #}<span title="{{ u.nome }}">{{ (u.nome or '—')|truncate(60, False, '…', 0) }}</span>{% endif %}</span></td>
-      <td data-r="Almoxarifado"><span class="alm-v">{{ u.almox or '—' }}</span></td>
-      <td data-r="Usina"><span class="alm-v">{{ u.usina or '—' }}</span></td>
+      <td data-r="Almoxarifado"><span class="alm-v">{% set o = almox_nome(u.almox, u.usina) %}{{ o.nome }}{% if o.det %}<span class="alm-det">{{ o.det }}</span>{% endif %}</span></td>
       <td data-r="Situação"><span class="alm-v">
         {% if u.situacao == 'avariada' %}<span class="inv-selo inv-selo--alerta">Avariada</span>
         {% elif u.situacao == 'curadoria' %}<span class="inv-selo inv-selo--info">Na curadoria</span>
         {% else %}<span class="inv-selo inv-selo--ok">Boa</span>{% endif %}
         {% for a in u.alertas %}<span class="alm-det"><span class="inv-selo inv-selo--{{ a.selo }}">{{ a.rotulo }}</span> {{ a.det }}</span>{% endfor %}
       </span></td>
-      <td data-r="Vista em"><span class="alm-v">{{ u.ultima or '?' }}<span class="alm-det">{{ u.n_contagens }} {{ 'contagem' if u.n_contagens == 1 else 'contagens' }}{% if u.n_contagens > 1 and u.primeira %} · desde {{ u.primeira }}{% endif %}</span></span></td>
+      <td data-r="Vista em" data-ov="{{ u.ultima[6:] ~ u.ultima[3:5] ~ u.ultima[:2] if u.ultima else '' }}"><span class="alm-v">{{ u.ultima or '?' }}<span class="alm-det">{{ u.n_contagens }} {{ 'contagem' if u.n_contagens == 1 else 'contagens' }}{% if u.n_contagens > 1 and u.primeira %} · desde {{ u.primeira }}{% endif %}</span></span></td>
       {% if pode %}<td data-r="Fotos"><span class="alm-v sr-fotos">
         {# as que já chegaram em miniatura (a plaqueta e o equipamento); a que falta, numa palavra só para a linha toda #}
         {% set chegaram = u.fotos|selectattr('tem')|list %}
@@ -89,7 +74,7 @@
       <td data-r="Contagem"><span class="alm-v">{% if u.contagem_id %}<a class="inv-abrir" href="{{ raiz }}/t/pcm/pecas/inventario/{{ u.contagem_id|urlencode }}">Abrir</a>{% else %}—{% endif %}</span></td>
     </tr>
     {% endfor %}
-    <tr data-fl-vazio="sr-f"{% if linhas|rejectattr('oculta')|list %} hidden{% endif %}><td colspan="{{ 8 if pode else 7 }}" class="mudo">Nenhuma unidade com esses filtros.</td></tr>
+    <tr data-fl-vazio="sr-f"{% if linhas|rejectattr('oculta')|list %} hidden{% endif %}><td colspan="{{ 7 if pode else 6 }}" class="mudo">Nenhuma unidade com esses filtros.</td></tr>
     </tbody>
   </table>
   </div>
@@ -118,6 +103,7 @@
 </dialog>
 {% endif %}
 </div>
-{% if linhas %}<script src="{{ url_for('static', filename='filtro-local.js') }}"></script>{% endif %}
+{% if linhas %}<script src="{{ url_for('static', filename='filtro-local.js') }}"></script>
+<script src="{{ url_for('static', filename='pcm-ordenar.js') }}"></script>{% endif %}
 {% if pode and linhas %}<script src="{{ url_for('static', filename='pcm-fotos.js') }}"></script>{% endif %}
 {% endblock %}

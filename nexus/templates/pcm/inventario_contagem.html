@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block titulo %}Inventário · {% if c %}{{ c.almox or 'contagem' }}{% else %}contagem{% endif %}{% endblock %}
+{% block titulo %}Inventário · {% if c %}{{ almox_nome(c.almox, c.usina).nome or 'contagem' }}{% else %}contagem{% endif %}{% endblock %}
 {% block conteudo %}
 <link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='engenharia.css') }}">
@@ -40,14 +40,16 @@
 {% macro aviso_fixo(a, marca) %}<div class="{{ 'cn-nota inv-aviso-atendido' if a.atendida else 'cn-erro cn-aviso' }}" role="status" {{ marca }}>{{ a.texto }}{% if a.atendida %}<a class="inv-abrir" href="{{ raiz }}/t/pcm/pecas/inventario/{{ a.contagem_id|urlencode }}">{{ a.link }}</a>{{ a.fim }}{% endif %}</div>{% endmacro %}
 <div class="pg alm inv">
 <p class="gc-eyebrow">PCM · Almoxarifado · Inventário</p>
-<h1 class="titulo-pagina">{% if c %}{{ c.almox or 'Contagem' }}{% else %}Contagem{% endif %}</h1>
+{# o mesmo nome da lista (22/12/2026): o almoxarifado que o App só conhece pelo código aparece pela usina #}
+{% set nome = almox_nome(c.almox, c.usina) if c else none %}
+<h1 class="titulo-pagina">{{ (nome.nome if nome) or 'Contagem' }}</h1>
 {% include "pcm/_almox_abas.html" %}
 <p class="inv-voltar"><a href="{{ raiz }}/t/pcm/pecas/inventario">Todas as contagens</a></p>
 
 {% if erro %}
 <div class="cn-erro" role="alert">{{ erro }}</div>
 {% else %}
-<p class="pcm-sub inv-sub">{% if c.usina %}{{ c.usina }} · {% endif %}contada em {{ contada_txt }} (Brasília), enviada em {{ enviada_txt }} (Brasília).
+<p class="pcm-sub inv-sub">{% if nome.det or c.usina %}{{ nome.det or c.usina }} · {% endif %}contada em {{ contada_txt }} (Brasília), enviada em {{ enviada_txt }} (Brasília).
   <span class="inv-selo inv-selo--{{ tom_estado }}">{{ rotulo }}</span>
   {# a contagem que veio de uma recontagem só de algumas peças (30/10/2026): de qual contagem ela é, com o link; a original
      que a lista não tem (fora da janela de 90 dias) aparece pelo ID #}

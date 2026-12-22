@@ -2,6 +2,7 @@
 {% block titulo %}Curadoria · Almoxarifado{% endblock %}
 {% block conteudo %}
 {% from "_explica.html" import explica %}
+{% from "pcm/_almox_filtro.html" import kpi, barra, linha %}
 <link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='engenharia.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='pcm.css') }}">
@@ -58,8 +59,8 @@
 {% endmacro %}
 {% set falta_a_foto = 'foto ainda não chegou' if app_com_fotos else 'o App ainda não envia as fotos' %}
 <div class="pg alm inv cu" data-cu-classificacoes="{{ raiz }}/os/_nexus/inventario/classificacoes">
-<p class="gc-eyebrow">PCM · Almoxarifado</p>
-<div class="gc-titulo-explica"><h1 class="titulo-pagina">Curadoria</h1>
+<p class="gc-eyebrow">PCM</p>
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">Almoxarifado</h1>
 {% call explica('Entenda esta tela') %}<p>O que o campo contou fora do catálogo, o genérico que o técnico identificou e as avariadas de uma peça cujo -AV não
     está no catálogo, nas contagens que ainda não foram gravadas. Decidir não grava no estoque: a quantidade entra no lote da contagem (as unidades achadas somam ao contado da peça, e o
     total substitui o saldo no Fracttal quando você gravar). Cadastrar cria a peça no Fracttal agora, com o seu login.</p>
@@ -77,13 +78,6 @@
 {% set aba_inventario = 'curadoria' %}
 {% include "pcm/_almox_abas.html" %}
 {# a explicação da tela e a nota do cadastro foram para o "!" do título (05/11/2026, o padrão do Nexus, _explica.html) #}
-<div class="inv-tiles" aria-label="Resumo da curadoria">
-  <div class="inv-tile inv-tile--info"><b class="inv-tile-v">{{ pendentes|length }}</b><span class="inv-tile-r">Para decidir</span></div>
-  <div class="inv-tile"><b class="inv-tile-v">{{ pendentes|selectattr('tipo', 'equalto', 'fora_do_catalogo')|list|length }}</b><span class="inv-tile-r">Fora do catálogo</span></div>
-  <div class="inv-tile"><b class="inv-tile-v">{{ pendentes|selectattr('tipo', 'equalto', 'identificar')|list|length }}</b><span class="inv-tile-r">Genérico a identificar</span></div>
-  <div class="inv-tile"><b class="inv-tile-v">{{ pendentes|selectattr('tipo', 'equalto', 'avariado')|list|length }}</b><span class="inv-tile-r">Avariada sem cadastro</span></div>
-  <div class="inv-tile inv-tile--ok"><b class="inv-tile-v">{{ decididas|length }}</b><span class="inv-tile-r">Já decididas</span></div>
-</div>
 <div data-ponte-aviso aria-live="polite"></div>
 {% if ok %}<div class="cn-certo" role="status"><span><b>{{ ok }}</b></span></div>{% endif %}
 {% if erro %}<div class="cn-erro" role="alert"><span><b>{{ erro }}</b></span></div>{% endif %}
@@ -93,13 +87,25 @@
 {% if sem_catalogo %}<div class="cn-erro cn-aviso" role="status"><span><b>O catálogo do App não foi lido agora:</b> as avariadas
   das contagens abertas não aparecem aqui até ele ser lido. Tente de novo em alguns minutos.</span></div>{% endif %}
 
+{# os números são o filtro do que falta decidir; as já decididas, a tabela lá embaixo #}
+{% macro ntipo(v) %}{{ pendentes|selectattr('tipo', 'equalto', v)|list|length }}{% endmacro %}
+<nav class="kb-kpis alm-kpis" aria-label="O que falta decidir" data-fl-chips="cu-f" data-fl-chave="tipo" data-fl-alterna>
+  {{ kpi('tipo', 'fora_do_catalogo', tipo, 'Fora do catálogo', ntipo('fora_do_catalogo')|int, 'peça sem cadastro', 'info') }}
+  {{ kpi('tipo', 'identificar', tipo, 'A identificar', ntipo('identificar')|int, 'código genérico', 'info') }}
+  {{ kpi('tipo', 'avariado', tipo, 'Avariadas', ntipo('avariado')|int, 'sem cadastro', 'info') }}
+  <a class="kb-kpi alm-kpi-ir" href="#cu-decididas"><span class="kb-kpi-rot">Já decididas</span>
+    <span class="kb-kpi-linha"><b class="kb-kpi-v">{{ decididas|length }}</b><span class="kb-kpi-nota">no fim da página</span></span></a>
+</nav>
+{% if pendentes %}{{ barra('cu-f', f_barra, 'O que o técnico escreveu, código ou usina') }}{% endif %}
+
 <datalist id="cu-pecas">{% for cod, nome in pecas %}<option value="{{ cod }}">{{ nome }}</option>{% endfor %}</datalist>
 
-<h3 class="rg-sub">Para decidir ({{ pendentes|length }})</h3>
+<h3 class="rg-sub">Para decidir (<span data-fl-conta="cu-f">{{ pendentes|rejectattr('oculta')|list|length }}</span>)</h3>
+<div data-fl-grupo="cu-f" data-fl-nome="cu-f">
 {% for x in pendentes %}
 {% set n = loop.index %}
 {% set titulo = ('avariada sem cadastro ' ~ (x.codigo_av or x.codigo))|trim if x.tipo == 'avariado' else (x.descricao or x.codigo or 'achado fora do catálogo') %}
-<article class="cu-card" aria-label="{{ titulo }}" data-cu-grupo>
+<article class="cu-card" aria-label="{{ titulo }}" data-cu-grupo{{ linha(x, x.busca) }} data-f-tipo="{{ x.tipo }}"{% if x.oculta %} hidden{% endif %}>
   {% if pode %}<div class="cu-foto">
     {% set fp = x.fotos|selectattr('rotulo', 'equalto', 'Peça')|first %}
     {% if fp and fp.tem %}<button type="button" class="cu-mini cu-mini--peca" data-cu-foto="{{ raiz }}/t/pcm/pecas/inventario/curadoria/foto/{{ fp.foto_id }}.jpg?v={{ fp.versao }}" data-cu-legenda="Foto da peça · {{ titulo }}" aria-label="Ampliar a foto da peça"><img class="cu-img" loading="lazy" src="{{ raiz }}/t/pcm/pecas/inventario/curadoria/foto/{{ fp.foto_id }}.jpg?mini=1&amp;v={{ fp.versao }}" alt=""></button>
@@ -110,14 +116,14 @@
     {% if x.tipo == 'fora_do_catalogo' %}
     {# a descrição e a foto do técnico são de quem decide (`pode`): quem só olha vê "achado fora do catálogo" #}
     <p class="cu-tit"><span class="inv-selo inv-selo--info">Fora do catálogo</span> {{ x.descricao or ('Sem descrição' if pode else 'Achado fora do catálogo') }}</p>
-    <p class="alm-det">{{ fmt(x.contado) }} unidades · {{ x.usina or 'usina não informada' }} · contada em {{ x.contada_txt or '?' }} · contagem {{ x.contagem_id }}</p>
+    <p class="alm-det">{{ fmt(x.contado) }} {{ 'unidade' if x.contado == 1 else 'unidades' }} · {{ x.usina or 'usina não informada' }} · contada em {{ x.contada_txt or '?' }} · <a class="inv-abrir" href="{{ raiz }}/t/pcm/pecas/inventario/{{ x.contagem_id|urlencode }}">abrir a contagem</a></p>
     {% elif x.tipo == 'avariado' %}
     {# a avariada que a leitura não levou ao -AV: o técnico listou na aba Avariados as unidades avariadas da peça boa #}
     <p class="cu-tit"><span class="inv-selo inv-selo--alerta">Avariada sem cadastro</span> {% if x.av_repetido %}há mais de um item com o código {{ x.codigo_av }} no catálogo: escolha pelo 'é a peça X'{% elif x.codigo_av %}<span class="alm-cod">{{ x.codigo_av }}</span> não está no catálogo{% else %}a peça boa veio sem código{% endif %}</p>
-    <p class="alm-det">{{ fmt(x.contado) }} unidades avariadas de <span class="alm-cod">{{ x.codigo or ('peça ' ~ x.id_item) }}</span> · {{ x.usina or 'usina não informada' }} · contada em {{ x.contada_txt or '?' }} · contagem {{ x.contagem_id }}</p>
+    <p class="alm-det">{{ fmt(x.contado) }} {{ 'unidade avariada' if x.contado == 1 else 'unidades avariadas' }} de <span class="alm-cod">{{ x.codigo or ('peça ' ~ x.id_item) }}</span> · {{ x.usina or 'usina não informada' }} · contada em {{ x.contada_txt or '?' }} · <a class="inv-abrir" href="{{ raiz }}/t/pcm/pecas/inventario/{{ x.contagem_id|urlencode }}">abrir a contagem</a></p>
     {% else %}
     <p class="cu-tit"><span class="inv-selo inv-selo--alerta">Identificar</span> Genérico <span class="alm-cod">{{ x.codigo or x.id_item }}</span> a identificar</p>
-    <p class="alm-det">{{ fmt(x.contado) }} unidades · {{ x.usina or 'usina não informada' }} · contada em {{ x.contada_txt or '?' }} · contagem {{ x.contagem_id }}</p>
+    <p class="alm-det">{{ fmt(x.contado) }} {{ 'unidade' if x.contado == 1 else 'unidades' }} · {{ x.usina or 'usina não informada' }} · contada em {{ x.contada_txt or '?' }} · <a class="inv-abrir" href="{{ raiz }}/t/pcm/pecas/inventario/{{ x.contagem_id|urlencode }}">abrir a contagem</a></p>
     <p class="cu-escolha">O técnico escolheu:
       {% if x.identificado_como %}<b>{{ x.identificado_codigo or ('peça ' ~ x.identificado_como) }}</b>{% if x.identificado_nome %} · {{ x.identificado_nome }}{% endif %}
       {% else %}<span class="mudo">não soube dizer</span>{% endif %}</p>
@@ -135,7 +141,8 @@
         <dt>{{ rot }}</dt>
         <dd>{% if val == 'não tem' %}<span class="mudo">não tem</span>{% else %}<span class="cu-dado-v">{{ val or '—' }}</span>{% endif %}
           {% if f and f.tem %}<button type="button" class="cu-mini cu-mini--dado" data-cu-foto="{{ raiz }}/t/pcm/pecas/inventario/curadoria/foto/{{ f.foto_id }}.jpg?v={{ f.versao }}" data-cu-legenda="{{ rot }} · {{ val or titulo }}" aria-label="Ampliar a foto: {{ rot }}"><img loading="lazy" src="{{ raiz }}/t/pcm/pecas/inventario/curadoria/foto/{{ f.foto_id }}.jpg?mini=1&amp;v={{ f.versao }}" alt=""></button>
-          {% elif f %}<span class="cu-sem mudo">{{ falta_a_foto }}</span>{% endif %}
+          {# nenhuma foto do achado chegou: o quadro da esquerda já diz, uma vez só #}
+          {% elif f and (not fp or x.fotos|selectattr('tem')|list) %}<span class="cu-sem mudo">{{ falta_a_foto }}</span>{% endif %}
         </dd>
       </div>
       {% endif %}
@@ -145,6 +152,7 @@
 
     {% if pode %}
     {% if x.tipo in ('fora_do_catalogo', 'avariado') %}
+    <div class="cu-ops">
     {# cadastrar fala com o Fracttal: vai pela ponte do login (ponte_os.py), por fetch (pcm-ponte-inventario.js) #}
     {% if x.tipo == 'avariado' %}
     {# o -AV repetido no catálogo não se cadastra (o servidor recusa, 409): o PCM escolhe qual é pelo "é a peça X" #}
@@ -213,6 +221,7 @@
         <p class="alm-det">O motivo fica cifrado.</p>
         <button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit">Descartar</button>
       </form></details>
+    </div>
     {% else %}
     <form method="post" action="{{ raiz }}/t/pcm/pecas/inventario/curadoria/decidir" class="cu-form">
       <input type="hidden" name="contagem" value="{{ x.contagem_id }}"><input type="hidden" name="linha" value="{{ x.chave_linha }}">
@@ -230,9 +239,11 @@
 <div class="inv-vazio"><p><b>Nada para decidir agora:</b> as contagens abertas não têm achado fora do catálogo, genérico por
   identificar nem avariada sem cadastro.</p></div>
 {% endfor %}
+</div>
+{% if pendentes %}<p class="inv-vazio" data-fl-vazio="cu-f"{% if pendentes|rejectattr('oculta')|list %} hidden{% endif %}>Nada para decidir com esses filtros.</p>{% endif %}
 
 {% if decididas %}
-<section class="inv-card">
+<section class="inv-card" id="cu-decididas">
 <div class="inv-card-cab"><h3>Já decididas, em contagens ainda não gravadas ({{ decididas|length }})</h3></div>
 <div class="inv-tw">
 <table class="alm-t inv-t cu-t">
@@ -241,7 +252,7 @@
   {% set rotulo = {'cadastrar': 'Cadastrada no Fracttal', 'e_a_peca': 'É uma peça do catálogo', 'confirmar': 'Confirmada', 'descartar': 'Descartada'} %}
   {% for x in decididas %}
   <tr>
-    <td data-r="Achado"><span class="alm-v">{% if x.tipo == 'avariado' %}Avariadas de {{ x.codigo or ('peça ' ~ x.id_item) }}{% if x.codigo_av %} ({{ x.codigo_av }}){% endif %}{% else %}{{ x.descricao or x.codigo or 'Achado fora do catálogo' }}{% endif %}<span class="alm-det">{{ fmt(x.contado) }} unidades · {{ x.usina }}</span></span></td>
+    <td data-r="Achado"><span class="alm-v">{% if x.tipo == 'avariado' %}Avariadas de {{ x.codigo or ('peça ' ~ x.id_item) }}{% if x.codigo_av %} ({{ x.codigo_av }}){% endif %}{% else %}{{ x.descricao or x.codigo or 'Achado fora do catálogo' }}{% endif %}<span class="alm-det">{{ fmt(x.contado) }} {{ 'unidade' if x.contado == 1 else 'unidades' }} · {{ x.usina }}</span></span></td>
     <td data-r="Decisão"><span class="alm-v"><span class="inv-selo inv-selo--{{ 'neutro' if x.decisao.decisao == 'descartar' else 'ok' }}">{{ rotulo.get(x.decisao.decisao, x.decisao.decisao) }}</span></span></td>
     {# a peça cadastrada com fabricante, modelo ou série: a API não os grava, e o lembrete do cartão sumiu com a decisão #}
     <td data-r="Peça"><span class="alm-v">{% if x.decisao.codigo_criado %}<span class="alm-cod">{{ x.decisao.codigo_criado }}</span>{% elif x.decisao.id_item %}peça {{ x.decisao.id_item }}{% else %}<span class="mudo">—</span>{% endif %}{% if x.completar_no_fracttal %}<span class="alm-det cu-completar">{{ x.completar_no_fracttal }}</span>{% endif %}</span></td>
@@ -290,6 +301,7 @@
 {% endif %}
 </div>
 <script src="{{ url_for('static', filename='pcm-ponte-inventario.js') }}"></script>
+{% if pendentes %}<script src="{{ url_for('static', filename='filtro-local.js') }}"></script>{% endif %}
 {% if pode and com_pessoa and pendentes %}<script src="{{ url_for('static', filename='pcm-curadoria-grupos.js') }}"></script>{% endif %}
 {% if pode %}<script src="{{ url_for('static', filename='pcm-fotos.js') }}"></script>{% endif %}
 {% endblock %}

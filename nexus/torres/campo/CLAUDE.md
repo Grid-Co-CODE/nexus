@@ -4607,8 +4607,8 @@ na tela dele. Nada grava no banco nem no Fracttal.
   usina no seu nome no Registro mestre". Outro setor que a tenha marcada em Base → Acessos leva 403 com a regra, a não ser que
   a pessoa seja dona de usina. Com o portão por setor desligado (setor desconhecido) vale a carteira. O cliente nunca vê.
 - **A tela:** duas abas na mesma página (`?aba=pecas`; a troca no `static/campo-almoxarifado.js`, sem recarregar).
-  Auditorias: a faixa `kb-kpis` (clicar num número filtra a tabela), o mês a mês dos 3 meses, a tabela (a pior situação
-  primeiro, a de fora da conta no fim, apagada, com a nota), as Recontagens pendentes e o Por técnico; o "Copiar cobrança"
+  Auditorias: a faixa de quatro números (a mesma do Almoxarifado do PCM, `alm-kpis`; clicar filtra a tabela), a tabela, com o
+  mês a mês dos 3 meses no título (cabeçalho e dados no centro, 22/12/2026; a pior situação primeiro, a de fora da conta no fim, apagada, com a nota), as Recontagens pendentes e o Por técnico; o "Copiar cobrança"
   só na usina a refazer, nunca auditada ou com recontagem (a mensagem pronta, sem telefone nem WhatsApp). Peças: os números,
   a tabela peça × usina com as peças com saldo e as abaixo do mínimo (a zerada sem mínimo é ruído para o supervisor: fica
   na tela do PCM), com o filtro de usina e a busca. O CSS reusa o do PCM (`pcm.css`, só carregado) e o `kb-kpis` do

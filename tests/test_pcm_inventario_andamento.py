@@ -101,3 +101,34 @@ def test_o_mes_a_mes_e_o_recorte_por_usina():
     assert AN.meses_ate((2026, 1)) == [(2025, 11), (2025, 12), (2026, 1)]
     ids = {1: "auditada", 2: "refazer", 3: "fora", 4: "nunca"}
     assert AN.pct_do_mes(ids) == 33 and AN.pct_do_mes(ids, {1, 3}) == 100 and AN.pct_do_mes(ids, {3}) is None
+
+
+# ── a revisão de 22/12/2026 ─────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_a_marca_de_recontagem_sai_quando_ele_reconta():
+    """A contagem inteira mais nova que a recusada tira a marca, mesmo sem o PCM ter gravado (o que falta passou a ser do PCM); a
+    mais velha não tira."""
+    r = AN.por_almoxarifado([_c("10", "2026-12-05", "recontagem_pedida"), _c("10", "2026-12-09", "nova")], [], DEZ)
+    assert not r["10"]["recontagem"]
+    r = AN.por_almoxarifado([_c("10", "2026-12-09", "recontagem_pedida"), _c("10", "2026-12-05", "nova")], [], DEZ)
+    assert r["10"]["recontagem"]
+
+
+def test_a_leitura_pela_metade_nao_vira_numero(app, monkeypatch):
+    """Sem o saldo do App toda usina "Próprio" virava "Nunca auditada" (com a cobrança pronta para o técnico); sem as marcações o
+    % subia sozinho. A leitura pela metade não vale: fica a cópia boa de antes, e sem nenhuma a tela diz o que faltou."""
+    from nexus.campo import visao
+    inteira = {"almox_lido": True, "marcacoes_lidas": True, "contas": {"pct": 40}}
+    try:
+        for falta, frase in (("almox_lido", "O saldo do Fracttal"), ("marcacoes_lidas", "As marcações de Usinas")):
+            visao.limpar()
+            monkeypatch.setattr(AN, "montar", lambda cfg, f=falta: dict(inteira, **{f: False}))
+            d, erro = AN.lido(app.config)
+            assert d is None and erro.startswith(frase), falta
+        visao.limpar()
+        monkeypatch.setattr(AN, "montar", lambda cfg: inteira)
+        assert AN.lido(app.config) == (inteira, "")
+        monkeypatch.setattr(AN, "montar", lambda cfg: dict(inteira, almox_lido=False, contas={"pct": 2}))
+        assert AN.lido(app.config)[0]["contas"]["pct"] == 40           # a cópia boa segue
+    finally:
+        visao.limpar()

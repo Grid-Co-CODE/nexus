@@ -15,7 +15,9 @@
 <div class="pg amx" data-amx>
 <p class="gc-eyebrow">Usinas 360°</p>
 <div class="gc-titulo-explica"><h1 class="titulo-pagina">{{ tela.nome }}</h1>
-{% call explica('Entenda esta tela') %}<p><b>De onde vem.</b> A auditoria é a mesma conta do Almoxarifado do PCM (o
+{% call explica('Entenda esta tela') %}<p>Nas minhas usinas, o inventário do mês foi feito, e quais peças estão abaixo do
+  mínimo ou avariadas?</p>
+<p><b>De onde vem.</b> A auditoria é a mesma conta do Almoxarifado do PCM (o
   andamento do inventário): o que o técnico contou pelo App de Campo e o PCM gravou no Fracttal. As peças são o saldo do
   Fracttal pela varredura diária do App, o mesmo da tela do PCM. As usinas são as do Registro mestre em que você é o
   Supervisor de Contrato ou o Supervisor de Campo; o PCM e os administradores veem todas e escolhem um supervisor.</p>
@@ -26,7 +28,6 @@
 <p><b>Como ler.</b> Clique num número do alto para ver só aquelas usinas; clique de novo para ver todas. O Copiar cobrança
   copia uma mensagem pronta para você colar onde quiser. Na aba Peças entram as peças com saldo e as abaixo do mínimo; a
   zerada sem mínimo fica só na tela do PCM.</p>{% endcall %}</div>
-<p class="lead">Nas minhas usinas, o inventário do mês foi feito, e quais peças estão abaixo do mínimo ou avariadas?</p>
 
 {% if not pode %}
 <p class="aviso" role="alert">{{ regra }}</p>
@@ -37,7 +38,7 @@
 <form class="amx-filtros" method="get" action="{{ url_for('torre_campo.almoxarifado') }}" data-amx-form>
   <label class="gc-rotulo" for="amx-sup">Supervisor</label>
   <input class="gc-campo" id="amx-sup" name="supervisor" value="{{ escolhido }}" data-lista="amx-sups" autocomplete="off"
-         spellcheck="false" placeholder="Todas as usinas (digite um nome)">
+         spellcheck="false" placeholder="Todas as usinas">
   <input type="hidden" name="aba" value="{{ aba }}" data-amx-aba-campo>
   <button class="gc-btn gc-btn--contorno" type="submit" title="Mostra só as usinas deste supervisor">Filtrar</button>
   {% if escolhido %}<a class="gc-btn gc-btn--fantasma" href="{{ url_for('torre_campo.almoxarifado', aba=aba) }}" title="Volta a todas as usinas">Todas</a>{% endif %}
@@ -61,25 +62,24 @@
   <p class="aviso" role="alert">{{ d.and_erro }}</p>
 {% else %}
   {% set c = d.contas %}
-  <section class="kb-kpis amx-kpis" aria-label="A auditoria do mês">
+  <section class="kb-kpis alm-kpis amx-kpis" aria-label="A auditoria do mês">
     <button type="button" class="kb-kpi alm-kpi-ir" data-amx-filtro="auditada" aria-pressed="false" title="Ver só as auditadas"><span class="kb-kpi-rot">Auditadas em {{ d.mes }}</span>
-      <span class="kb-kpi-linha"><b class="kb-kpi-v{% if c.pct is not none and c.pct == 100 %} kb-kpi-v--ok{% endif %}">{{ '–' if c.pct is none else c.pct ~ '%' }}</b><span class="kb-kpi-nota"><b>{{ c.auditada }}</b> de {{ c.total }} usinas</span></span></button>
+      <span class="kb-kpi-linha"><b class="kb-kpi-v{% if c.pct is not none and c.pct == 100 %} kb-kpi-v--ok{% endif %}">{{ '–' if c.pct is none else c.pct ~ '%' }}</b><span class="kb-kpi-nota">{{ c.auditada }} de {{ c.total }} usinas</span></span></button>
     <button type="button" class="kb-kpi alm-kpi-ir" data-amx-filtro="andamento" aria-pressed="false" title="Ver só as em andamento"><span class="kb-kpi-rot">Em andamento</span>
       <span class="kb-kpi-linha"><b class="kb-kpi-v">{{ c.andamento }}</b><span class="kb-kpi-nota">o PCM revisa</span></span></button>
     <button type="button" class="kb-kpi alm-kpi-ir" data-amx-filtro="refazer" aria-pressed="false" title="Ver só as a refazer"><span class="kb-kpi-rot">A refazer</span>
       <span class="kb-kpi-linha"><b class="kb-kpi-v{% if c.refazer %} kb-kpi-v--alerta{% endif %}">{{ c.refazer }}</b><span class="kb-kpi-nota">contagem de outro mês</span></span></button>
     <button type="button" class="kb-kpi alm-kpi-ir" data-amx-filtro="nunca" aria-pressed="false" title="Ver só as nunca auditadas"><span class="kb-kpi-rot">Nunca auditadas</span>
       <span class="kb-kpi-linha"><b class="kb-kpi-v{% if c.nunca %} kb-kpi-v--critico{% endif %}">{{ c.nunca }}</b><span class="kb-kpi-nota">sem contagem</span></span></button>
-    <div class="kb-kpi"><span class="kb-kpi-rot">Mês a mês</span>
-      <div class="kb-kpi-linha amx-meses">{% for m in d.meses %}<span>{{ m.rotulo }} <b>{{ '–' if m.pct is none else m.pct ~ '%' }}</b></span>{% endfor %}</div></div>
   </section>
 
   <div class="inv-card amx-tabela">
-    <div class="inv-card-cab"><h3>Minhas usinas</h3><span class="inv-card-nota" data-amx-conta>{{ d.linhas|length }} usinas</span></div>
+    <div class="inv-card-cab"><h3>Minhas usinas</h3><span class="inv-card-nota" data-amx-conta>{{ d.linhas|length }} usinas</span>
+      <span class="inv-card-nota alm-and-meses">{% for m in d.meses %}<span>{{ m.rotulo }} <b>{{ '–' if m.pct is none else m.pct ~ '%' }}</b></span>{% endfor %}</span></div>
     {% if d.pecas_aviso %}<p class="inv-card-corpo mudo">{{ d.pecas_aviso }} As colunas das peças ficam com "–".</p>{% endif %}
     {% if d.linhas %}
     <div class="amx-rola">
-    <table class="alm-t">
+    <table class="alm-t inv-t">
       <thead><tr><th>Usina</th><th>Técnico</th><th>Situação da auditoria</th><th>Última contagem</th>
         <th class="num">Peças</th><th class="num">Abaixo do mín.</th><th class="num">Avariadas</th><th><span class="sr-only">Ação</span></th></tr></thead>
       <tbody>
@@ -108,7 +108,7 @@
     {% if d.recontagens %}
     <div class="inv-card">
       <div class="inv-card-cab"><h3>Recontagens pendentes</h3><span class="inv-card-nota">o PCM pediu, o técnico ainda não recontou</span></div>
-      <table class="alm-t">
+      <table class="alm-t inv-t">
         <thead><tr><th>Usina</th><th>O que recontar</th><th>Pedida em</th></tr></thead>
         <tbody>{% for r in d.recontagens %}
           <tr><td data-r="Usina"><span class="alm-v">{{ r.usina }}</span></td><td data-r="O que"><span class="alm-v">{{ r.o_que }}</span></td>
@@ -135,7 +135,7 @@
   <p class="aviso" role="alert">{{ d.pecas_aviso }}</p>
 {% else %}
   {% set k = d.pecas_contas %}
-  <section class="kb-kpis amx-kpis amx-kpis--4" aria-label="As peças das minhas usinas">
+  <section class="kb-kpis alm-kpis amx-kpis" aria-label="As peças das minhas usinas">
     <div class="kb-kpi"><span class="kb-kpi-rot">Peças com saldo</span>
       <div class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.com_saldo }}</b><span class="kb-kpi-nota">peça × almoxarifado</span></div></div>
     <div class="kb-kpi"><span class="kb-kpi-rot">Abaixo do mínimo</span>
@@ -145,7 +145,8 @@
     <div class="kb-kpi"><span class="kb-kpi-rot">Usinas</span>
       <div class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.usinas }}</b><span class="kb-kpi-nota">com peça no Fracttal</span></div></div>
   </section>
-  <p class="mudo amx-so-leitura">Só leitura: mínimo, máximo, cadastro e saldo quem muda é o PCM.</p>
+  {% if d.saldo_aviso %}<p class="aviso" role="status">{{ d.saldo_aviso }}</p>{% endif %}
+  <p class="mudo amx-so-leitura">{% if d.saldo_de %}Saldo do Fracttal de <b>{{ d.saldo_de }}</b>. {% endif %}Só leitura: mínimo, máximo, cadastro e saldo quem muda é o PCM.</p>
 
   <div class="inv-card">
     <div class="amx-filtros amx-filtros--pecas">
@@ -158,7 +159,7 @@
     <script type="application/json" id="amx-usinas">{{ d.usinas_pecas|tojson }}</script>
     {% if d.pecas %}
     <div class="amx-rola">
-    <table class="alm-t">
+    <table class="alm-t inv-t">
       <thead><tr><th>Usina</th><th>Peça</th><th class="num">Saldo</th><th class="num">Mín.</th><th>Situação</th></tr></thead>
       <tbody>
       {% for x in d.pecas %}

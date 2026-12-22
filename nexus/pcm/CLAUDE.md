@@ -648,26 +648,38 @@ campo, com o "Mostrar todos"; veem o PCM e a Supervisão Campo (`do_setor`) e os
   ajustes de cadastro dos últimos 30 dias, do `revisao.resumo`; itens da curadoria (`curadoria.quantas_pendem`); requisições
   (a ÚLTIMA leitura feita pela aba delas, com a hora: `requisicoes.fila_lembrada`, na memória; a lista só se lê pelo login
   do Fracttal, e a fila não gasta a cota a cada abertura); peças abaixo do mínimo; usinas sem marcação. Linha com zero não
-  aparece; linha que não deu para ler aparece com "–". Embaixo, a faixa dos seis números, cada um abrindo a lista dele.
+  aparece; linha que não deu para ler aparece com "–". A faixa dos quatro números fica em cima da fila.
 - **Uma leitura do inventário por abertura quando o banco está ruim** (a regra de 30/10): se o `resumo` não leu, a fila nem
-  tenta a curadoria (`contas(inventario_lido=False)`). Com o livro bom, a 1ª abertura lê duas vezes (o `resumo` e as
-  pendências da curadoria, que incluem o almoxarifado de teste) e depois nenhuma, enquanto as cópias de 5 min valem.
+  tenta a curadoria (`contas(inventario_lido=False)`). Com o livro bom, a 1ª abertura lê três vezes (o `resumo`, as
+  pendências da curadoria, que incluem o almoxarifado de teste, e o Andamento, de onde vem o cliente de cada linha) e depois
+  nenhuma, enquanto as cópias de 5 min valem.
 - **O Mínimo e máximo saiu da navegação** (Levi, 21/12/2026: "pode tirar o max e min"): a régua vai sozinha (seção da régua,
   "A régua automática"). A página segue no endereço dela, sem link.
-- **O filtro de cliente e de usina** (o PCM: "filtro por cliente e por usina na tela principal") entrou no filtro da própria
-  página (`filtro-local.js`, o formulário `alm-f`): cada linha diz o cliente e a usina dela (`data-f-cliente`,
-  `data-f-usina`; o cliente vem do cadastro da usina, `almoxarifado._cliente`), e o filtro vale nas quatro partes do Estoque
-  e segue de uma para a outra. O Por almoxarifado entrou no filtro (a 1ª linha de cada `<tbody>` é a que some; a das peças
-  some com ela, pelo CSS); a família não vale nele (a linha não a tem, e o filtro deixa passar). O filtro NÃO muda a Minha
-  fila nem os números do alto, que são de todos.
+- **Um filtro só, em todas as partes** (22/12/2026, `almox_filtro.py` e a macro `barra` de `pcm/_almox_filtro.html`; o PCM:
+  "Filtro de cliente fixo: escolhe uma vez e vale para todas as abas"): Cliente, Usina, o campo da parte e a busca, sempre no
+  mesmo lugar, com os rótulos em cima. O cliente e a usina escolhidos seguem no link de cada parte (`data-alm-nav`). Cada linha
+  diz os dela (`data-f-cliente`, `data-f-usina`); a contagem, a peça da curadoria, o evento e a série, que só trazem o
+  almoxarifado, ganham os dois da conta do Andamento (`almox_filtro.marcar`). O valor do endereço que a parte não tem continua
+  na lista, para o filtro não sumir calado; o que não existe (`?ver=`, `?situacao=`, `?familia=`) é ignorado. O filtro NÃO muda
+  a Minha fila nem os números do alto, que são de todos.
+- **Os números do alto, no molde de Chamados → Garantias** (Levi, 22/12/2026: "Compacto e direto!"; a macro `kpi`): **quatro**
+  por parte, numa faixa baixa, o rótulo em cima e, ao lado do número, uma nota de até quatro palavras. Clicar filtra a lista, e
+  clicar de novo volta a todas (`data-fl-alterna`). O total não vira número: está no título da lista, "Contagens recebidas (123)".
+  As páginas de dentro (a contagem, a régua, as requisições) usam a mesma faixa pelas `.inv-tiles`.
+- **As tabelas** (Levi, 22/12/2026: "Centralize o cabeçalho e informações"; "simetria nas margens"): cabeçalho e dados no centro
+  da coluna, a tabela encostada na moldura do cartão, 14 px nas duas pontas e entre os blocos. Clicar no nome da coluna ordena
+  (`pcm-ordenar.js`, `data-ord` e `data-ov`). As listas longas abrem com 60 linhas e o "Mostrar mais" (`data-fl-limite`): a
+  Auditoria tinha 1.404 de uma vez. No celular cada linha vira um cartão, com o rótulo à esquerda e o valor à direita.
+- **O nome do almoxarifado** é um só em todas as telas (`almox_nome`, `almox_filtro.nome_de_tela`): o que o Fracttal ainda não
+  nomeou ("Almoxarifado 139516") aparece pela usina, com o código embaixo.
 - **A Reposição por peça** (`almoxarifado._por_peca`; o PCM: "a mesma peça que falta em várias usinas aparece uma vez, bom
   para compra em lote"): a peça uma vez, a falta somada e os almoxarifados em que falta (um só: o nome; vários: a lista
   abre). O botão "Por almoxarifado" traz a tabela de antes. As duas estão na página, e o filtro conta só a que aparece.
 - **O selo da auditoria no Por almoxarifado**: a situação do mês de cada almoxarifado (a conta do Andamento, abaixo), que
   o `revisao.resumo` calcula sobre as contagens e os eventos que já leu (nenhuma leitura a mais).
 - **Andamento do inventário** (`inventario/andamento.py`, `/t/pcm/pecas/inventario/andamento`; "Andamento do inventário por
-  cliente", que só existia na planilha de Status): a auditoria do mês, uma barra por cliente com um quadrado por usina, e a
-  lista. É a conta ÚNICA da auditoria (o docstring do módulo tem a regra inteira): auditada (contagem inteira do mês,
+  cliente", que só existia na planilha de Status): a auditoria do mês, uma barra por cliente (a parte de cada situação) com
+  o mês a mês ao lado do título, e a lista. É a conta ÚNICA da auditoria (o docstring do módulo tem a regra inteira): auditada (contagem inteira do mês,
   gravada; a recusada inteira também, com a marca de recontagem), em andamento, a refazer (a última é de outro mês), nunca
   auditada e fora da conta (marcada sem almoxarifado ou compartilha, ou sem almoxarifado no Fracttal e sem marcação). A
   usina com dois almoxarifados fica com a pior. A tela do supervisor (`nexus/torres/campo/`) lê a mesma cópia
@@ -681,20 +693,20 @@ campo, com o "Mostrar todos"; veem o PCM e a Supervisão Campo (`do_setor`) e os
   Fracttal é a etapa seguinte, e depende da prova da entrada com série pela API). **A regra:** uma linha por unidade, que é
   a série (sem espaço nas pontas, em maiúscula) mais o código da peça boa; a avariada conta pela peça boa. A mesma série em
   várias contagens é uma unidade só, no almoxarifado e na usina da contagem mais nova, com "N contagens" e a primeira e a
-  última data. Ficam de fora a contagem cancelada, a série vazia e o "n/a". A peça fora do catálogo e o genérico com série
+  última data. A decisão da curadoria vale aqui: a peça cadastrada ou ligada a uma do catálogo passa a contar por ela, e a
+  descartada sai. Ficam de fora a contagem cancelada, a série vazia e o "n/a". A peça fora do catálogo e o genérico com série
   entram "na curadoria" (o número do alto e o filtro delas: em 21/12/2026 eram as 67 de 67 do banco, e a "peça" que o
   técnico escreveu, às vezes um parágrafo, vai só com o começo). Três alertas: **em dois lugares** (a última contagem de dois almoxarifados que contaram a peça
   traz a série), **mudou de almoxarifado** (o almoxarifado antigo contou a peça de novo sem ela; a linha diz de onde veio)
   e **em peças diferentes** (a mesma série em dois códigos, fora a curadoria). A conta fica na cópia de 5 min
   (`visao._ler`); as fotos (plaqueta e equipamento, pela rota da curadoria) só aparecem para quem `pode_programar`.
   Provar: `tests/test_pcm_inventario_series.py`.
-- Ficou fora (o plano de 21/12): o destino da avariada, a busca por sigla e tipo no Catálogo, o saldo na Requisição, o
-  Salvar tudo das Usinas e almoxarifados e o Excel.
+- Ficou fora (o plano de 21/12): o destino da avariada, a busca por sigla e tipo no Catálogo, o saldo na Requisição e o Excel.
 - Provar: `tests/test_pcm_inventario_telas.py` (`test_os_quatro_grupos_e_a_fila_na_entrada`,
   `test_as_partes_do_inventario_ficam_juntas`, `test_o_andamento_abre_no_grupo_inventario_com_a_conta_do_mes`,
   `test_o_estoque_filtra_por_cliente_e_usina`), `tests/test_pcm_inventario_andamento.py` (a conta),
-  `tests/test_pcm_almoxarifado.py::test_a_reposicao_por_peca_junta_os_almoxarifados` e a tela numa cópia de prova
-  (computador e 375 px).
+  `tests/test_pcm_almoxarifado.py::test_a_reposicao_por_peca_junta_os_almoxarifados`, `tests/test_pcm_almox_filtro.py` (o filtro
+  em todas as partes, os quatro números, o menu aceso) e a tela numa cópia de prova (computador e 375 px, nos dois temas).
 
 Levi, 25/10/2026: "No fractall temos almoxarifado, gostaria de uma visão para a gestão desse almoxarifado na parte de
 PCM"; a prévia com os dados reais foi aprovada no mesmo dia. Desenho e plano: `docs/superpowers/specs/` e
@@ -704,17 +716,14 @@ PCM"; a prévia com os dados reais foi aprovada no mesmo dia. Desenho e plano: `
   varredura uma vez por dia, a partir de 00:00 de Brasília, e publica 4 livros (o pacote
   `app-campo-docs/_propostas/almoxarifado-nexus`). O Nexus não chama o Fracttal. As contas e o contrato estão em
   `nexus/dados/almoxarifado.py`, os MESMOS da carga do histórico (`nexus/dados/CLAUDE.md`, linha Almoxarifado).
-- **O que a tela mostra:** 6 números (almoxarifados, peças com saldo, abaixo do mínimo com "e N no limite (+M de saldo
-  unitário)" na nota, sem mínimo, avariadas com saldo, que é um botão para a aba delas, lançadas pelo App com as recusadas) e 4
-  abas: Reposição, Por almoxarifado, Catálogo e saldo e Avariadas (30/10/2026). **O Consumo nas OS e o Cadastro a corrigir
+- **O que a tela mostra:** a Minha fila com quatro números (auditadas no mês, sem mínimo, avariadas com saldo, lançadas pelo App
+  com as recusadas) e as quatro partes do Estoque: Por almoxarifado, Reposição, Catálogo e Avariadas (30/10/2026). **O Consumo nas OS e o Cadastro a corrigir
   saíram em 11/11/2026** (o PCM: "Cadastros a corrigir e consumo da OS podem ser tirados"): a conta do consumo FICA (`_consumo`:
   o número "Lançadas pelo App" do alto e a versão do cliente a usam; desde 12/11/2026 cada peça leva o `de_outro_almox`, e o
-  número diz "N de outro almoxarifado": a peça que saiu de um almoxarifado fora dos da usina da OS, pela 15ª coluna do livro
+  passar do mouse do número diz "N de outro almoxarifado": a peça que saiu de um almoxarifado fora dos da usina da OS, pela 15ª coluna do livro
   Peças do App v339, "ID do almoxarifado da usina da OS"; o livro de antes, sem a coluna, fica sem marca), e a do cadastro (`d["cadastro"]`) também, sem tela; o
-  `?aba=consumo` e o `?aba=cadastro` de antes abrem a Reposição. Desde 26/10/2026, as quatro partes do inventário (Inventário,
-  Mínimo e máximo, Curadoria e Auditoria) vêm logo depois, juntas, como links para outras páginas (as seções do inventário,
-  abaixo). Filtro na própria página (`filtro-local.js`). **São onze abas** (a das Requisições, a das Usinas e almoxarifados e a do Transferir, 12/11/2026, por último): onde não cabem (no celular), a fila rola por dentro e
-  o script da página traz a aba aberta para o meio dela ao carregar e a cada troca (`scrollIntoView({block:'nearest',
+  `?aba=consumo` e o `?aba=cadastro` de antes abrem a Reposição. Filtro na própria página (`filtro-local.js`). Onde as abas não
+  cabem (no celular), a fila rola por dentro e o script da página traz a aba aberta para o meio dela ao carregar e a cada troca (`scrollIntoView({block:'nearest',
   inline:'center'})`; as páginas do inventário fazem o mesmo em `pcm/_almox_abas.html`).
 - **Usinas e almoxarifados** (`almox_usinas.py`, `templates/pcm/almox_usinas.html`, `/t/pcm/pecas/usinas`; 12/11/2026; o PCM:
   "Algumas usinas não tem almoxarifado ou compartilham os almoxarifados"; o Levi: "Passa para o cadastro do nexus"). O PCM

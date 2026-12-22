@@ -135,7 +135,7 @@ def test_a_tela_mostra_a_serie_para_o_pcm(app, inv, monkeypatch):
               _linha("C-1", "L2", "502", "4"))
     html = _pcm(app, monkeypatch).get(URL).get_data(as_text=True)
     assert "SN-TESTE-001" in html and "SP-501" in html and "/t/pcm/pecas/inventario/C-1" in html
-    assert 'class="kb-kpis"' in html and "Pedem atenção" in html and "Unidades com série" in html
+    assert "Pedem atenção" in html and re.search(r'Unidades \(<span data-fl-conta="[^"]+">1</span>\)', html)
     assert "gc-explica" in html                                           # o "!" amarelo
     assert "Nenhuma unidade com número de série chegou ainda" not in html
 
@@ -184,3 +184,44 @@ def test_a_peca_da_curadoria_vai_curta_e_o_filtro_dela_existe(app, inv, monkeypa
     html = _pcm(app, monkeypatch).get(URL).get_data(as_text=True)
     assert f'title="{texto}"' in html and f">{texto}<" not in html and "…" in html
     assert "Na curadoria" in html and 'data-fl-chip="curadoria"' in html and 'data-f-filtro="curadoria"' in html
+
+
+# ── a revisão de 22/12/2026: a decisão da Curadoria e a série que ganhou peça ───────────────────────────────────────────
+
+def _fora(id_linha, serie):
+    return _l(id_linha, serie, codigo="", tipo="fora_do_catalogo", id_item="", **{"Descrição": "Inversor sem etiqueta"})
+
+
+def test_a_decisao_da_curadoria_vale_na_serie():
+    """A peça fora do catálogo decidida pelo PCM passa a ser a peça da decisão; a descartada sai. Sem isso ela ficaria "na
+    curadoria" para sempre."""
+    c = _c("C-1", "10", 10, _fora("a", "SN-1"), _fora("b", "SN-2"), _fora("c", "SN-3"), _fora("d", "SN-4"))
+    dec = {("C-1", "a"): {"decisao": "e_a_peca", "id_item": "21"}, ("C-1", "b"): {"decisao": "descartar"},
+           ("C-1", "c"): {"decisao": "cadastrar", "id_item": "900", "codigo_criado": "SP-INV-9"}}
+    us = _por_serie(S.unidades([c], ITENS, dec))
+    assert set(us) == {"SN-1", "SN-3", "SN-4"}
+    assert (us["SN-1"]["codigo"], us["SN-1"]["situacao"]) == ("SP-INV-1", "boa")
+    assert (us["SN-3"]["codigo"], us["SN-3"]["situacao"]) == ("SP-INV-9", "boa")      # o cadastro ainda não veio na varredura
+    assert us["SN-4"]["situacao"] == "curadoria"
+
+
+def test_a_serie_sem_peca_que_ganhou_peca_e_uma_unidade_so():
+    """Vista fora do catálogo em dezembro e, na contagem seguinte, com a peça: é a mesma unidade. Com duas peças diferentes não se
+    sabe qual é, e nada se junta."""
+    (u,) = S.unidades([_c("C-1", "10", 10, _fora("a", "SN-1")), _c("C-2", "10", 18, _l("a", "SN-1"))], ITENS)
+    assert (u["codigo"], u["situacao"], u["n_contagens"]) == ("SP-INV-1", "boa", 2)
+    assert u["primeira"] == "10/12/2026" and u["alertas"] == []
+    us = S.unidades([_c("C-1", "10", 10, _fora("a", "SN-1")), _c("C-2", "10", 18, _l("a", "SN-1")),
+                     _c("C-3", "10", 19, _l("a", "SN-1", codigo="SP-TCU-1", id_item="22"))], ITENS)
+    assert len(us) == 3
+
+
+def test_a_barra_de_cliente_e_usina_no_numero_de_serie(app, inv, monkeypatch):
+    """A mesma barra das outras partes: a página aberta com `?usina=` já chega com as outras escondidas."""
+    _publicar(inv, _linha("C-1", "L1", "501", "1", **{"Número de série": "SN-TESTE-A"}))
+    c = _pcm(app, monkeypatch)
+    for usina, some in (("Altair", False), ("Outra usina", True)):
+        html = c.get(URL, query_string={"usina": usina}).get_data(as_text=True)
+        (tr,) = re.findall(r"<tr data-fl-linha[^>]*>", html)
+        assert tr.endswith(" hidden>") == some, usina
+        assert f'<option value="{usina}" data-rotulo="{usina}" selected>' in html

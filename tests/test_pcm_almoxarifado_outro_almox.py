@@ -37,7 +37,7 @@ def test_a_marca_no_numero_das_lancadas(app, almox, monkeypatch):
                       ("20", "SP-2", "lançada", True), ("20", "SP-2", "recusada", True)]
     assert d["kpis"]["lancadas"] == 3 and d["kpis"]["de_outro_almox"] == 1     # a recusada não conta
     html = _abrir(app, monkeypatch).get_data(as_text=True)
-    assert "<b>1</b> de outro almoxarifado" in html
+    assert 'title="1 de outro almoxarifado"' in html                     # no passar do mouse do número (22/12/2026)
 
 
 def test_o_livro_de_antes_continua_lendo_sem_marca(app, almox, monkeypatch):

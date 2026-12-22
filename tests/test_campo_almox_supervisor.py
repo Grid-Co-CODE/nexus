@@ -228,3 +228,37 @@ def test_o_cliente_nunca_ve(tela, monkeypatch):
     # o portão do cliente leva à tela dele antes (302, o comportamento da casa); sem ele, a rota diz 403
     r = c.get(URL)
     assert r.status_code in (302, 403) and "Usina A" not in r.get_data(as_text=True)
+
+
+# ── a revisão de 22/12/2026 ─────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_a_conta_e_a_copia_do_andamento_do_pcm(app, monkeypatch):
+    """A tela do supervisor e o Andamento do PCM leem a MESMA cópia: uma leitura só, e o número de um bate com o do outro."""
+    from nexus.pcm.inventario import andamento
+    lidas = []
+
+    def montar(cfg):
+        lidas.append(1)
+        return {"almox_lido": True, "marcacoes_lidas": True, "n": len(lidas)}
+    monkeypatch.setattr(andamento, "montar", montar)
+    visao.limpar()
+    try:
+        assert andamento.lido(app.config)[0]["n"] == 1 and M.ler_andamento(app.config)["n"] == 1 and len(lidas) == 1
+    finally:
+        visao.limpar()
+
+
+def test_a_pessoa_que_nao_se_leu_nao_fica_guardada(app, monkeypatch):
+    """O cadastro que falhou por um instante deixava a pessoa "sem usina nenhuma" até sair e entrar de novo."""
+    from flask import session
+
+    from nexus.pcm.inventario import quem
+    assert quem                                             # o módulo existe; a falha é a do cadastro
+    with app.test_request_context(URL):
+        session["usuario"] = {"email": "pessoa@exemplo.test", "nome": "Pessoa Teste"}
+
+        class Caiu:
+            def __init__(self, *a, **k):
+                raise ConnectionError("banco fora (de mentira)")
+        monkeypatch.setattr(visao, "_Base", Caiu)
+        assert M.pessoa_logada() is None and "amx_pessoa_id" not in session

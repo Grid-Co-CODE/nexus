@@ -8,10 +8,31 @@
    revisa e aprova aqui. A lista das contagens que chegaram, com a situação de cada uma (nexus/pcm/inventario/leitura.py);
    abrir uma é a contagem nas quatro etapas (inventario_contagem.html). Desde 27/10/2026 no desenho do mockup do Spare Parts,
    com o design do Nexus: os números do alto e a tabela num cartão, o selo de estado e o "Abrir". Abaixo de 640 px a tabela
-   vira cartões (o data-r é o rótulo). #}
+   vira cartões (o data-r é o rótulo). Desde 22/12/2026 (o mockup do PCM de 18/12 e "menos é mais") a tela é a faixa de números,
+   que também filtra, a barra de cliente e usina de todas as partes e a lista na largura toda: o parágrafo do alto, as quatro
+   etapas e o cartão das regras, que tomavam um terço da tela em toda visita, foram para o "!" do título. #}
+{% from "_explica.html" import explica %}
+{% from "pcm/_almox_filtro.html" import kpi, barra, linha %}
 <div class="pg alm inv">
-<p class="gc-eyebrow">PCM · Almoxarifado</p>
-<h1 class="titulo-pagina">Almoxarifado</h1>
+<p class="gc-eyebrow">PCM</p>
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">Almoxarifado</h1>
+{% call explica('Como funciona o inventário') %}
+  <p>O técnico conta as peças no App sem ver o saldo do Fracttal. Aqui o PCM compara a contagem com o saldo lido na hora, revisa
+    e aprova.</p>
+  <p><b>1 · Contagem.</b> O técnico conta no App. <b>2 · Aprovação.</b> Sistema × contado, revisar e aprovar.
+    <b>3 · Gravação.</b> No Fracttal, em lotes de 50. <b>4 · Auditoria.</b> O que aconteceu em cada contagem.</p>
+  <p><b>A contagem mais nova vale.</b> {% if app_com_recontagem %}A contagem mais nova de cada almoxarifado substitui as mais velhas que ainda não foram
+    gravadas; a recontagem só de algumas peças não substitui ninguém, e a contagem em que ela foi pedida segue com as outras.{% else %}A
+    contagem mais nova de cada almoxarifado substitui as mais velhas que ainda não foram gravadas. Com o App de hoje, a recontagem
+    chega como uma contagem nova inteira e substitui a que ainda não foi gravada: grave o resto antes.{% endif %}</p>
+  <p><b>Contagem cega.</b> O App não mostra o saldo do Fracttal ao técnico: a divergência nasce aqui, com o saldo lido na hora.</p>
+  <p><b>Em branco não vira zero.</b> Só o 0 digitado zera o saldo; a peça em branco não é gravada.</p>
+  <p><b>O contado substitui o saldo.</b> O Fracttal recebe o número contado, o saldo inteiro, e não uma soma ou subtração.</p>
+  <p><b>Fora do catálogo vai para a curadoria.</b> O técnico descreve e conta; quem decide e cadastra é o PCM.</p>
+  <p><b>O genérico com saldo se identifica.</b> As unidades dele só entram no específico que o PCM confirmar na curadoria.</p>
+  <p><b>O almoxarifado trava enquanto grava.</b> Cada lote de 50 abre um ajuste no Fracttal, e entradas, saídas e pedidos de
+    compra esperam (cerca de 1 minuto por lote).</p>
+{% endcall %}</div>
 {% include "pcm/_almox_abas.html" %}
 
 {# a gravação parada com o almoxarifado travado em ajuste no Fracttal (nexus/pcm/inventario/gravacao.py): avisa aqui também,
@@ -24,66 +45,41 @@
 {% if erro %}
 <div class="cn-erro" role="alert">{{ erro }}</div>
 {% else %}
-<div class="inv-tela-cab">
-  <h2>Inventário</h2>
-  {# como a recontagem chega depende do App (04/11/2026, `app_com_recontagem`): o novo manda só as peças pedidas, que não
-     substituem ninguém; o de hoje manda uma contagem inteira, que substitui a que ainda não foi gravada #}
-  <p>O técnico conta as peças no App sem ver o saldo do Fracttal. Aqui o PCM compara a contagem com o saldo lido na hora, revisa
-    e aprova. {% if app_com_recontagem %}A contagem mais nova de cada almoxarifado substitui as mais velhas que ainda não foram
-    gravadas; a recontagem só de algumas peças não substitui ninguém, e a contagem em que ela foi pedida segue com as outras.{% else %}A
-    contagem mais nova de cada almoxarifado substitui as mais velhas que ainda não foram gravadas. Com o App de hoje, a recontagem
-    chega como uma contagem nova inteira e substitui a que ainda não foi gravada: grave o resto antes.{% endif %}</p>
-</div>
-<ol class="inv-fluxo inv-fluxo--guia" aria-label="As etapas de cada contagem">
-  <li><b>1 · Contagem</b><span>O técnico conta no App, sem ver o saldo</span></li>
-  <li><b>2 · Aprovação</b><span>Sistema × contado, revisar e gravar</span></li>
-  <li><b>3 · Gravação</b><span>No Fracttal, em lotes de 50</span></li>
-  <li><b>4 · Auditoria</b><span>O que aconteceu em cada contagem</span></li>
-</ol>
+{# os números são os filtros da lista: cada um conta com o cliente e a usina escolhidos (filtro-local.js) #}
+{% macro nver(v) %}{{ contagens|selectattr('ver', 'equalto', v)|list|length }}{% endmacro %}
+<nav class="kb-kpis alm-kpis" aria-label="Contagens por situação" data-fl-chips="ct-f" data-fl-chave="ver" data-fl-alterna>
+  {{ kpi('ver', 'esperam', ver, 'Esperam o PCM', nver('esperam')|int, 'para revisar', 'info') }}
+  {{ kpi('ver', 'gravando', ver, 'Gravando', nver('gravando')|int, 'no Fracttal agora', 'alerta') }}
+  {{ kpi('ver', 'gravada', ver, 'Gravadas', nver('gravada')|int, 'no Fracttal') }}
+  {{ kpi('ver', 'conflito', ver, 'Com conflito', nver('conflito')|int, 'o saldo mudou', 'critico') }}
+</nav>
+{% if contagens %}{{ barra('ct-f', f_barra, 'Almoxarifado ou usina') }}{% endif %}
 
-<div class="inv-duas">
 <div class="inv-pilha">
-<div class="inv-tiles" aria-label="Resumo das contagens">
-  <div class="inv-tile"><b class="inv-tile-v">{{ contagens|length }}</b><span class="inv-tile-r">Recebidas</span></div>
-  <div class="inv-tile inv-tile--info"><b class="inv-tile-v">{{ a_revisar }}</b><span class="inv-tile-r">Esperam o PCM</span></div>
-  <div class="inv-tile inv-tile--alerta"><b class="inv-tile-v">{{ contagens|selectattr('estado', 'equalto', 'gravando')|list|length }}</b><span class="inv-tile-r">Gravando</span></div>
-  <div class="inv-tile inv-tile--ok"><b class="inv-tile-v">{{ contagens|selectattr('estado', 'equalto', 'gravada')|list|length }}</b><span class="inv-tile-r">Gravadas</span></div>
-  <div class="inv-tile inv-tile--critico"><b class="inv-tile-v">{{ contagens|selectattr('estado', 'equalto', 'gravada_com_conflitos')|list|length }}</b><span class="inv-tile-r">Com conflito</span></div>
-</div>
-
 <section class="inv-card">
   <div class="inv-card-cab">
-    <h3>Contagens recebidas ({{ contagens|length }})</h3>
-    <span class="inv-card-nota">Da mais nova para a mais velha.{% if a_revisar %} {{ a_revisar }} {{ 'espera' if a_revisar == 1 else 'esperam' }} o PCM.{% endif %}</span>
+    <h3>Contagens recebidas (<span data-fl-conta="ct-f">{{ contagens|rejectattr('oculta')|list|length }}</span>)</h3>
+    <span class="inv-card-nota">Da mais nova para a mais velha</span>
   </div>
-  {# o filtro por usina (03/12/2026): a escolha recarrega a lista; sem JavaScript, o botão Filtrar #}
-  {% if usinas_filtro %}
-  <form class="inv-filtro" method="get" action="{{ raiz }}/t/pcm/pecas/inventario">
-    <label class="gc-rotulo" for="inv-usina">Usina</label>
-    <select class="gc-campo" id="inv-usina" name="usina" onchange="this.form.submit()">
-      <option value="">Todas</option>
-      {% for u in usinas_filtro %}<option value="{{ u }}"{% if u == usina_filtro %} selected{% endif %}>{{ u }}</option>{% endfor %}
-    </select>
-    <noscript><button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit">Filtrar</button></noscript>
-  </form>
-  {% endif %}
   {% if contagens %}
   <div class="inv-tw">
-  <table class="alm-t inv-t">
-    <thead><tr><th>Almoxarifado</th><th>Contada em</th><th>Enviada em</th><th class="num">Contadas</th><th class="num">Em branco</th><th class="num">Curadoria</th><th>Situação</th><th><span class="inv-so-leitor">Abrir</span></th></tr></thead>
+  <table class="alm-t inv-t" data-fl-grupo="ct-f" data-fl-nome="ct-f" data-fl-limite="60" data-ordenar>
+    <thead><tr><th data-ord>Almoxarifado</th><th data-ord="desc">Contada em</th><th data-ord="desc">Enviada em</th><th class="num" data-ord="desc">Contadas</th><th class="num" data-ord="desc">Em branco</th><th class="num" data-ord="desc">Curadoria</th><th data-ord>Situação</th><th><span class="inv-so-leitor">Abrir</span></th></tr></thead>
     <tbody>
     {% for c in contagens %}
-    <tr>
-      <td data-r="Almoxarifado"><span class="alm-v"><a class="inv-abrir" href="{{ raiz }}/t/pcm/pecas/inventario/{{ c.contagem_id|urlencode }}">{{ c.almox or 'sem almoxarifado' }}</a>{% if c.usina %}<span class="alm-det">{{ c.usina }}</span>{% endif %}{% if c.recontagem_txt %}<span class="alm-det">{{ c.recontagem_txt }}</span>{% endif %}</span></td>
-      <td data-r="Contada em"><span class="alm-v inv-quando">{{ c.contada_txt }}</span></td>
-      <td data-r="Enviada em"><span class="alm-v inv-quando">{{ c.enviada_txt }}</span></td>
+    {% set o = almox_nome(c.almox, c.usina) %}
+    <tr{{ linha(c, c.busca) }} data-f-ver="{{ c.ver }}"{% if c.oculta %} hidden{% endif %}>
+      <td data-r="Almoxarifado"><span class="alm-v"><a class="inv-abrir" href="{{ raiz }}/t/pcm/pecas/inventario/{{ c.contagem_id|urlencode }}">{{ o.nome }}</a>{% if o.det %}<span class="alm-det">{{ o.det }}</span>{% endif %}{% if c.recontagem_txt %}<span class="alm-det">{{ c.recontagem_txt }}</span>{% endif %}</span></td>
+      <td data-r="Contada em" data-ov="{{ c.contada_em }}"><span class="alm-v inv-quando">{{ c.contada_txt }}</span></td>
+      <td data-r="Enviada em" data-ov="{{ c.enviada_em }}"><span class="alm-v inv-quando">{{ c.enviada_txt }}</span></td>
       <td data-r="Contadas" class="num"><span class="alm-v">{{ c.n_contadas }}</span></td>
       <td data-r="Em branco" class="num"><span class="alm-v">{{ c.n_em_branco }}</span></td>
       <td data-r="Curadoria" class="num"><span class="alm-v">{% if c.n_curadoria %}<span class="inv-n inv-n--info">{{ c.n_curadoria }}</span>{% else %}0{% endif %}</span></td>
-      <td data-r="Situação"><span class="alm-v"><span class="inv-selo inv-selo--{{ c.tom }}">{{ c.rotulo }}</span>{% if c.motivo_nao_aprovavel and c.estado in ('nova', 'revisada') %}<span class="alm-det">não se aprova: {{ c.motivo_nao_aprovavel }}</span>{% endif %}{% if c.aviso %}<span class="alm-det alm-ruim">{{ c.aviso }}</span>{% endif %}</span></td>
+      <td data-r="Situação" data-ov="{{ c.rotulo }}"><span class="alm-v"><span class="inv-selo inv-selo--{{ c.tom }}">{{ c.rotulo }}</span>{% if c.motivo_nao_aprovavel and c.estado in ('nova', 'revisada') %}<span class="alm-det">não se aprova: {{ c.motivo_nao_aprovavel }}</span>{% endif %}{% if c.aviso %}<span class="alm-det alm-ruim">{{ c.aviso }}</span>{% endif %}</span></td>
       <td data-r="" class="inv-t-acao"><span class="alm-v"><a class="gc-btn gc-btn--ui {{ 'gc-btn--primario' if c.aprovavel else 'gc-btn--contorno' }} inv-btn-p" href="{{ raiz }}/t/pcm/pecas/inventario/{{ c.contagem_id|urlencode }}" aria-label="Abrir a contagem de {{ c.almox or 'sem almoxarifado' }}, {{ c.contada_txt }}">Abrir</a></span></td>
     </tr>
     {% endfor %}
+    <tr data-fl-vazio="ct-f"{% if contagens|rejectattr('oculta')|list %} hidden{% endif %}><td colspan="8" class="mudo">Nenhuma contagem com esses filtros.</td></tr>
     </tbody>
   </table>
   </div>
@@ -104,7 +100,7 @@
   <tbody>
   {% for p in pedidos %}
   <tr>
-    <td data-r="Almoxarifado"><span class="alm-v">{{ p.almox }}{% if p.usina %}<span class="alm-det">{{ p.usina }}</span>{% endif %}</span></td>
+    <td data-r="Almoxarifado"><span class="alm-v">{% set o = almox_nome(p.almox, p.usina) %}{{ o.nome }}{% if o.det %}<span class="alm-det">{{ o.det }}</span>{% endif %}</span></td>
     <td data-r="Peça"><span class="alm-v">{% if p.tipo == 'inteira' %}a contagem inteira{% else %}{% if p.codigo %}<span class="alm-cod">{{ p.codigo }}</span> {% endif %}{{ p.nome or ('peça ' ~ p.id_item if not p.codigo else '') }}{% endif %}</span></td>
     <td data-r="Pedida em"><span class="alm-v inv-quando">{{ p.pedida_txt or '?' }}</span></td>
     <td data-r="Contagem"><span class="alm-v">{% if p.na_lista %}<a class="inv-abrir" href="{{ raiz }}/t/pcm/pecas/inventario/{{ p.contagem_id|urlencode }}">{{ p.contagem_txt }}</a>{% else %}<span class="mudo">{{ p.contagem_txt }}</span>{% endif %}</span></td>
@@ -163,19 +159,8 @@
 </section>
 {% endif %}
 </div>
-<aside class="inv-card inv-lado" aria-label="Regras do inventário">
-  <div class="inv-card-cab"><h3>Regras</h3></div>
-  <ol class="inv-regras">
-    <li><b>Contagem cega.</b> O App não mostra o saldo do Fracttal ao técnico: a divergência nasce aqui, com o saldo lido na hora.</li>
-    <li><b>Em branco não vira zero.</b> Só o 0 digitado zera o saldo; a peça em branco não é gravada.</li>
-    <li><b>O contado substitui o saldo.</b> O Fracttal recebe o número contado, o saldo inteiro, e não uma soma ou subtração.</li>
-    <li><b>Fora do catálogo vai para a curadoria.</b> O técnico descreve e conta; quem decide e cadastra é o PCM.</li>
-    <li><b>O genérico com saldo se identifica.</b> As unidades dele só entram no específico que o PCM confirmar na curadoria.</li>
-    <li><b>O almoxarifado trava enquanto grava.</b> Cada lote de 50 abre um ajuste no Fracttal, e entradas, saídas e pedidos de
-      compra esperam (cerca de 1 minuto por lote).</li>
-  </ol>
-</aside>
-</div>
 {% endif %}
 </div>
+{% if contagens %}<script src="{{ url_for('static', filename='filtro-local.js') }}"></script>
+<script src="{{ url_for('static', filename='pcm-ordenar.js') }}"></script>{% endif %}
 {% endblock %}

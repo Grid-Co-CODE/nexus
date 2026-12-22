@@ -470,7 +470,7 @@ def montar_auditoria(cfg, pode: bool, tipo: str = "", busca: str = "", contagem_
         procura = norm(" ".join(x for x in (rotulo, nome_almox, almox, codigo, peca.get("nome", ""), item, cid,
                                             A._id(e.get("movimento_fracttal")), quem if pode else "") if x))
         linhas.append({"n": n, "quando": _quando_do_evento(e.get("quando")), "hora": _hora(e.get("quando")), "tipo": t,
-                       "rotulo": rotulo, "selo": SELO_EVENTO.get(t, "info"), "almox": nome_almox, "id_item": item,
+                       "rotulo": rotulo, "selo": SELO_EVENTO.get(t, "info"), "almox": nome_almox, "id_almox": almox, "id_item": item,
                        "codigo": codigo, "peca": peca.get("nome", ""), "contagem_id": cid, "numeros": numeros,
                        "situacao": situacao, "lote": _lote_txt(t, lote), "movimento": movimento,
                        "retorno": _retorno(t, movimento, A._txt(e.get("codigo"))), "quem": quem if pode else "",

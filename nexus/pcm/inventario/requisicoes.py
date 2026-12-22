@@ -397,12 +397,19 @@ def lembrar_fila(d: dict, agora: datetime | None = None) -> None:
     """Guarda as contagens da fila que a ponte acabou de montar (`montar`)."""
     agora = agora or _agora()
     _FILA_LEMBRADA.update(para_pcm=len(d.get("para_pcm") or []), falhas=len(d.get("falhas") or []),
-                          quando=agora.astimezone(_BRT).strftime("%d/%m %H:%M"))
+                          quando=agora.astimezone(_BRT).strftime("%d/%m %H:%M"), em=agora)
 
 
-def fila_lembrada() -> dict | None:
-    """`{"para_pcm", "falhas", "quando"}` da última leitura, ou None se ninguém leu desde que o Nexus subiu."""
-    return dict(_FILA_LEMBRADA) if _FILA_LEMBRADA else None
+FILA_VALE = timedelta(hours=1)          # depois disso o "nenhuma" da última leitura não garante mais nada
+
+
+def fila_lembrada(agora: datetime | None = None) -> dict | None:
+    """`{"para_pcm", "falhas", "quando", "velha"}` da última leitura, ou None se ninguém leu desde que o Nexus subiu."""
+    if not _FILA_LEMBRADA:
+        return None
+    d = dict(_FILA_LEMBRADA)
+    em = d.pop("em", None)
+    return dict(d, velha=em is None or (agora or _agora()) - em > FILA_VALE)
 
 
 # ── o dono: a conta e o responsável no Fracttal ─────────────────────────────────────────────────────────────────────────

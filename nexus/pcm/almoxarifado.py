@@ -27,9 +27,10 @@ Avariada é UMA definição, a do `regua.avariada` (a marca Avariado do catálog
 Avariadas, no número do alto e na etiqueta do Catálogo. A avariada com saldo não é erro de cadastro (a peça espera destino): a
 aba diz há quanto tempo (`_paradas`, pelos ciclos aplicados do histórico).
 """
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-from flask import abort, current_app, render_template
+from flask import abort, current_app, render_template, request
 
 from ..cadastro.tipos import exibir
 from ..campo import visao
@@ -480,7 +481,9 @@ def _sem_saldo(com_saldo: set, contagens: dict, dim: list[dict], b, teste) -> tu
         uid = b.lig.usina_do_fracttal(local) if local else None
         if not uid and _campo(r.get("usina_id")) and _id(r.get("usina_id")):
             uid = int(float(_id(r.get("usina_id"))))
-        out[aid] = {"id": aid, "nome": _campo(r.get("nome")) or f"Almoxarifado {aid}", "usina": _usina(b, uid),
+        nome = _campo(r.get("nome")) or f"Almoxarifado {aid}"
+        out[aid] = {"id": aid, "nome": nome, "usina": _usina(b, uid), "cliente": _cliente(b, uid),
+                    "busca": norm(f"{nome} {_usina(b, uid) or local}"),
                     "local": local, **dict.fromkeys(_NUMEROS_DO_CARTAO), "valor": None, "valor_txt": None,
                     "sem_saldo": {"porque": "contagem" if c else "visto_antes", "contada_em": c["contada_em"] if c else ""}}
     cartoes = [c for c in out.values() if c["sem_saldo"]["porque"] == "contagem"]
@@ -583,6 +586,9 @@ def montar():
         d["kpis"]["almoxarifados"], d["kpis"]["sem_saldo"] = len(d["por_almoxarifado"]), len(extras)
         quando = _vistos_por_ultimo({c["id"] for c in vistos})
         d["vistos_antes"] = [dict(c, visto_em=quando.get(c["id"], "")) for c in vistos]
+        # o cliente e a usina de quem ainda não tem saldo também se escolhem na barra (22/12/2026)
+        for chave, campo in (("clientes", "cliente"), ("usinas", "usina")):
+            d[chave] = sorted(set(d[chave]) | {c[campo] for c in extras if c[campo]}, key=norm)
         d["avisos_sem_saldo"] = [m for lido, m in ((contagens_lidas, SEM_CONTAGENS), (dim_lida, SEM_HISTORICO)) if not lido]
         d["avariadas"] = _avariadas(d["linhas"], d["tem_custo"], visao._agora().date())
         d["kpis"]["avariadas"] = len(d["avariadas"])
@@ -645,9 +651,10 @@ def _cartoes(d: dict, r: dict | None) -> list[dict]:
     ultimas = None if r is None else r.get("ultimas")
     gravadas = (r or {}).get("gravadas_em") or {}
     auditoria = (r or {}).get("auditoria")       # None: o inventário não foi lido (a linha fica sem o selo)
+    avariadas = Counter(x["id_almox"] for x in d.get("avariadas") or [])       # a coluna Avariadas (22/12/2026, o mockup do PCM)
     out = []
     for c in d.get("por_almoxarifado", []):
-        c = dict(c, ultima_contagem=None if ultimas is None else ultimas.get(c["id"], ""))
+        c = dict(c, ultima_contagem=None if ultimas is None else ultimas.get(c["id"], ""), avariadas=avariadas.get(c["id"], 0))
         if auditoria is not None:
             # o selo da auditoria do mês (21/12/2026), a mesma conta do Andamento; fora do livro lido é "nunca auditada"
             sit = (auditoria.get(str(c["id"])) or {}).get("situacao", AN.NUNCA)
@@ -680,12 +687,14 @@ def registrar(bp) -> None:
         cfg = current_app.config
         r = revisao.resumo(cfg)
         # a Minha fila (21/12/2026): o que espera o PCM, das contas que já existem (`almox_fila`); nada lê o Fracttal aqui
-        from . import almox_fila
+        from . import almox_fila, almox_filtro
         from .inventario import requisicoes
-        fila = almox_fila.montar(d, r, almox_fila.contas(cfg, inventario_lido=r is not None), requisicoes.fila_lembrada())
+        contas = almox_fila.contas(cfg, inventario_lido=r is not None)
+        fila = almox_fila.montar(d, r, contas, requisicoes.fila_lembrada())
         return render_template("pcm/almoxarifado.html", d=d, erro=g.erro,
                                inventario_a_revisar=None if r is None else r["n"],
-                               cartoes=_cartoes(d, r), fila=fila)
+                               cartoes=_cartoes(d, r), fila=fila, auditadas=contas["auditadas"],
+                               f_barra=almox_filtro.barra(request.args, clientes=d.get("clientes"), usinas=d.get("usinas")))
 
     @bp.route(f"/{TELA}/almox/<id_almox>", endpoint="pecas_almox")
     def pecas_almox(id_almox):

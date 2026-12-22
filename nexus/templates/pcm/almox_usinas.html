@@ -8,10 +8,14 @@
 {# PCM → Almoxarifado → Usinas e almoxarifados (12/11/2026; o PCM: "Algumas usinas não tem almoxarifado ou compartilham os
    almoxarifados"; o Levi: "Passa para o cadastro do nexus"). `d` vem de `nexus/pcm/almox_usinas.montar`; o livro e o contrato
    com o App em `nexus/dados/almox_usinas.py`. Quem pode programar marca (um formulário por usina, POST com volta para cá);
-   quem só olha vê a lista. Cartões, que cabem em 375 px. #}
+   quem só olha vê a lista. Uma linha por usina desde 22/12/2026 (eram cartões de 170 px, e com mais de cem usinas a página
+   passava de 20 mil px); os campos são do formulário de baixo, pelo atributo `form`;
+   a usina dona só aparece em Compartilha. Um Salvar só, na barra que aparece embaixo quando algo mudou, grava todas as
+   linhas mudadas (um por linha recarregava a página e perdia as outras). Abaixo de 640 px a linha vira cartão. #}
+{% from "pcm/_almox_filtro.html" import kpi, barra, linha %}
 <div class="pg alm inv au">
-<p class="gc-eyebrow">PCM · Almoxarifado</p>
-<div class="gc-titulo-explica"><h1 class="titulo-pagina">Usinas e almoxarifados</h1>
+<p class="gc-eyebrow">PCM</p>
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">Almoxarifado</h1>
 {% call explica('Entenda esta tela') %}<p><b>Para que serve.</b> Dizer ao App de Campo, por usina, se ela não tem almoxarifado,
   se usa o almoxarifado de outra usina ou se tem o próprio. A marcação vale no App sem deploy.</p>
 <p><b>O que cada situação faz no App.</b> <b>Compartilha:</b> o técnico vê e conta o almoxarifado da usina dona, no inventário e
@@ -35,61 +39,91 @@
 {% if not d.almox_lido %}<p class="alm-det au-aviso">Os almoxarifados do Fracttal não foram lidos agora (a varredura do App): a coluna "No Fracttal" volta quando ela chegar.</p>{% endif %}
 
 {% if d.livro_lido %}
-<div class="inv-tiles" aria-label="Resumo das usinas">
-  <div class="inv-tile"><b class="inv-tile-v">{{ d.n_usinas }}</b><span class="inv-tile-r">Usinas com o Fracttal</span></div>
-  <div class="inv-tile inv-tile--info"><b class="inv-tile-v">{{ d.contas.compartilha }}</b><span class="inv-tile-r">Compartilham</span></div>
-  <div class="inv-tile"><b class="inv-tile-v">{{ d.contas.sem_almoxarifado }}</b><span class="inv-tile-r">Sem almoxarifado</span></div>
-  <div class="inv-tile inv-tile--ok"><b class="inv-tile-v">{{ d.contas.proprio }}</b><span class="inv-tile-r">Próprio</span></div>
-  <div class="inv-tile"><b class="inv-tile-v">{{ d.contas.sem_marcacao }}</b><span class="inv-tile-r">Sem marcação</span></div>
-</div>
+<nav class="kb-kpis alm-kpis" aria-label="Usinas por situação" data-fl-chips="au-f" data-fl-chave="situacao" data-fl-alterna>
+  {{ kpi('situacao', 'sem_marcacao', d.filtro.situacao, 'Sem marcação', d.contas.sem_marcacao, 'falta marcar', 'alerta') }}
+  {{ kpi('situacao', 'proprio', d.filtro.situacao, 'Próprio', d.contas.proprio, 'na própria usina') }}
+  {{ kpi('situacao', 'compartilha', d.filtro.situacao, 'Compartilham', d.contas.compartilha, 'o de outra usina') }}
+  {{ kpi('situacao', 'sem_almoxarifado', d.filtro.situacao, 'Sem almoxarifado', d.contas.sem_almoxarifado, 'não têm') }}
+</nav>
 {% endif %}
+{% if d.linhas %}{{ barra('au-f', d.f_barra, 'Usina, cliente ou almoxarifado') }}{% endif %}
 
+{% if d.linhas %}
+{% set marca = pode and not d.erro_livro %}
 <section class="inv-card">
-<div class="inv-card-cab"><h3>Usinas ({{ d.linhas|length }})</h3>
-<form class="cn-filtros alm-filtros inv-filtros" method="get" action="{{ raiz }}/t/pcm/pecas/usinas">
-  <select name="cliente" class="gc-campo" aria-label="Filtrar por cliente">
-    <option value="">Todos os clientes</option>
-    {% for c in d.clientes %}<option value="{{ c }}"{% if c == d.filtro.cliente %} selected{% endif %}>{{ c }}</option>{% endfor %}
-  </select>
-  <select name="situacao" class="gc-campo" aria-label="Filtrar por situação">
-    <option value="">Todas as situações</option>
-    {% for v, r in d.filtro_situacao.items() %}<option value="{{ v }}"{% if v == d.filtro.situacao %} selected{% endif %}>{{ r }}</option>{% endfor %}
-  </select>
-  <button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit">Filtrar</button>
-  {% if d.filtro.cliente or d.filtro.situacao %}<a class="cn-filtro-ativo" href="{{ raiz }}/t/pcm/pecas/usinas">Limpar</a>{% endif %}
-</form></div>
-{% for u in d.linhas %}
-<article class="rq-card au-usina" id="u-{{ u.id }}" aria-label="Usina {{ u.nome }}">
-  <p class="cu-tit">{% if d.livro_lido %}<span class="inv-selo{% if u.tom != 'neutro' %} inv-selo--{{ u.tom }}{% endif %}">{{ u.rotulo }}</span>{% else %}<span class="inv-selo">Marcação não lida</span>{% endif %} {{ u.nome }}</p>
-  <p class="alm-det">{{ u.cliente_txt or 'cliente não informado' }} · local no Fracttal: {{ u.locais|join(', ') }}</p>
-  <p class="alm-det">No Fracttal: {% if not d.almox_lido %}não lido agora{% elif u.almoxarifados %}{{ u.almoxarifados|join(', ') }}{% else %}nenhum almoxarifado ligado a ela{% endif %}</p>
-  {% if u.situacao == 'compartilha' %}<p class="alm-det">Usa o almoxarifado de <b>{{ u.dona or 'usina ' ~ u.dona_id }}</b>.</p>{% endif %}
-  {% if u.dona_de %}<p class="alm-det">É a dona do almoxarifado de {{ u.dona_de|join(', ') }}.</p>{% endif %}
-  {% if u.marcada_em %}<p class="alm-det">Marcada em {{ u.marcada_em }}.</p>{% endif %}
-  {% if u.nome_velho %}<p class="alm-det au-aviso-nome">O nome no livro não é o do Fracttal de hoje: o App pode não achar a usina. Salve uma marcação qualquer e o Nexus atualiza os nomes de todas.</p>{% endif %}
-  {% if pode and not d.erro_livro %}
-  <form class="au-form" method="post" action="{{ raiz }}/t/pcm/pecas/usinas/marcar">
-    <input type="hidden" name="usina" value="{{ u.id }}">
-    {% if d.filtro.cliente %}<input type="hidden" name="cliente" value="{{ d.filtro.cliente }}">{% endif %}
-    {% if d.filtro.situacao %}<input type="hidden" name="filtro_situacao" value="{{ d.filtro.situacao }}">{% endif %}
-    <label class="gc-rotulo" for="au-sit-{{ u.id }}">Situação</label>
-    <select class="gc-campo" id="au-sit-{{ u.id }}" name="situacao">
-      <option value="sem_marcacao"{% if u.situacao == 'sem_marcacao' %} selected{% endif %}>Sem marcação</option>
-      {% for v, r in d.rotulo.items() %}<option value="{{ v }}"{% if v == u.situacao %} selected{% endif %}>{{ r }}</option>{% endfor %}
-    </select>
-    <label class="gc-rotulo" for="au-dona-{{ u.id }}">Usina dona (só em Compartilha)</label>
-    <select class="gc-campo" id="au-dona-{{ u.id }}" name="dona">
-      <option value="">{{ 'Escolha a usina dona' if u.opcoes_dona else 'Nenhuma usina do mesmo cliente pode ser a dona' }}</option>
-      {% for o in u.opcoes_dona %}<option value="{{ o.id }}"{% if o.id == u.dona_id %} selected{% endif %}>{{ o.nome }}</option>{% endfor %}
-    </select>
-    <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit">Salvar</button>
-  </form>
-  {% endif %}
-</article>
-{% else %}
-<div class="inv-vazio"><p>{% if d.filtro.cliente or d.filtro.situacao %}Nenhuma usina com esse filtro.{% else %}Nenhuma usina do cadastro tem o local no Fracttal.{% endif %}</p></div>
-{% endfor %}
+<div class="inv-card-cab"><h3>Usinas (<span data-fl-conta="au-f">{{ d.linhas|rejectattr('oculta')|list|length }}</span>)</h3></div>
+<div class="inv-tw">
+<table class="alm-t inv-t au-t" data-fl-grupo="au-f" data-fl-nome="au-f" data-fl-limite="60" data-ordenar>
+  <thead><tr><th data-ord>Usina</th><th data-ord>Cliente</th><th data-ord>No Fracttal</th><th data-ord>Situação</th><th>Usina dona</th><th data-ord="desc">Marcada em</th></tr></thead>
+  <tbody>
+  {% for u in d.linhas %}
+  <tr id="u-{{ u.id }}"{{ linha(u, u.busca) }} data-f-situacao="{{ u.situacao }}"{% if u.oculta %} hidden{% endif %}>
+    <td data-r="Usina"><span class="alm-v" title="Local no Fracttal: {{ u.locais|join(', ') }}"><b>{{ u.nome }}</b>
+      {%- if u.dona_de %}<span class="alm-det">É a dona do almoxarifado de {{ u.dona_de|join(', ') }}</span>{% endif %}
+      {%- if u.nome_velho %}<span class="alm-det au-aviso-nome">O nome no livro não é o do Fracttal de hoje: o App pode não achar a usina. Salve uma marcação qualquer e o Nexus atualiza os nomes de todas.</span>{% endif %}</span></td>
+    <td data-r="Cliente"><span class="alm-v">{{ u.cliente_txt or 'não informado' }}</span></td>
+    <td data-r="No Fracttal"><span class="alm-v">{% if not d.almox_lido %}<span class="mudo">não lido agora</span>{% elif u.almoxarifados %}{% for a in u.almoxarifados %}{{ a }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}<span class="mudo">nenhum almoxarifado</span>{% endif %}</span></td>
+    {% if marca %}
+    <td data-r="Situação" data-ov="{{ u.rotulo }}">
+      <select class="gc-campo au-sit" name="situacao-{{ u.id }}" form="au-todas" aria-label="Situação de {{ u.nome }}" data-au-era="{{ u.situacao }}">
+        <option value="sem_marcacao"{% if u.situacao == 'sem_marcacao' %} selected{% endif %}>Sem marcação</option>
+        {% for v, r in d.rotulo.items() %}<option value="{{ v }}"{% if v == u.situacao %} selected{% endif %}>{{ r }}</option>{% endfor %}
+      </select></td>
+    <td data-r="Usina dona">
+      <select class="gc-campo au-dona" name="dona-{{ u.id }}" form="au-todas" aria-label="Usina dona do almoxarifado de {{ u.nome }}" data-au-era="{{ u.dona_id or '' }}"{% if u.situacao != 'compartilha' %} hidden{% endif %}>
+        <option value="">{{ 'Escolha a usina dona' if u.opcoes_dona else 'Nenhuma usina do mesmo cliente pode ser a dona' }}</option>
+        {% for o in u.opcoes_dona %}<option value="{{ o.id }}"{% if o.id == u.dona_id %} selected{% endif %}>{{ o.nome }}</option>{% endfor %}
+      </select><span class="mudo" data-au-sem-dona{% if u.situacao == 'compartilha' %} hidden{% endif %}>–</span></td>
+    {% else %}
+    <td data-r="Situação" data-ov="{{ u.rotulo }}"><span class="alm-v">{% if d.livro_lido %}<span class="inv-selo{% if u.tom != 'neutro' %} inv-selo--{{ u.tom }}{% endif %}">{{ u.rotulo }}</span>{% else %}<span class="inv-selo">Marcação não lida</span>{% endif %}</span></td>
+    <td data-r="Usina dona"><span class="alm-v">{{ (u.dona or 'usina ' ~ u.dona_id) if u.situacao == 'compartilha' else '–' }}</span></td>
+    {% endif %}
+    <td data-r="Marcada em" class="alm-data" data-ov="{{ u.marcada_ov }}"><span class="alm-v">{{ u.marcada_em or '–' }}</span></td>
+  </tr>
+  {% endfor %}
+  <tr data-fl-vazio="au-f"{% if d.linhas|rejectattr('oculta')|list %} hidden{% endif %}><td colspan="6" class="mudo">Nenhuma usina com esses filtros.</td></tr>
+  </tbody>
+</table>
+</div>
 </section>
+{% if marca %}
+<form method="post" id="au-todas" class="au-salvar" action="{{ raiz }}/t/pcm/pecas/usinas/marcar-varias" hidden>
+  <input type="hidden" name="usinas"><input type="hidden" name="cliente" value="{{ d.f_barra.cliente }}"><input type="hidden" name="filtro_usina" value="{{ d.f_barra.usina }}"><input type="hidden" name="filtro_situacao" value="{{ d.filtro.situacao }}">
+  <span data-au-conta aria-live="polite"></span>
+  <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit">Salvar</button>
+</form>
+<script>
+  (function () {
+    var form = document.getElementById('au-todas'), conta = form.querySelector('[data-au-conta]'), campo = form.elements;
+    // a usina dona só vale em Compartilha; só vão ao servidor as linhas que mudaram
+    function mudadas() { return Array.prototype.slice.call(document.querySelectorAll('.au-t tr.au-mudou')); }
+    function acertar(tr) {
+      var sit = tr.querySelector('.au-sit'), dona = tr.querySelector('.au-dona'), usa = sit.value === 'compartilha';
+      dona.hidden = !usa;
+      tr.querySelector('[data-au-sem-dona]').hidden = usa;
+      tr.classList.toggle('au-mudou', sit.value !== sit.dataset.auEra || (usa && dona.value !== dona.dataset.auEra));
+    }
+    function contar() {
+      var n = mudadas().length;
+      form.hidden = !n;
+      conta.textContent = n === 1 ? '1 usina mudou' : n + ' usinas mudaram';
+    }
+    document.querySelectorAll('.au-t .au-sit').forEach(function (s) { acertar(s.closest('tr')); });
+    contar();
+    document.querySelector('.au-t').addEventListener('change', function (ev) { acertar(ev.target.closest('tr')); contar(); });
+    form.addEventListener('submit', function () {
+      var e = window.FiltroLocal && FiltroLocal['au-f'] ? FiltroLocal['au-f'].estado : {};
+      campo.usinas.value = mudadas().map(function (tr) { return tr.id.slice(2); }).join(',');
+      campo.cliente.value = e.cliente || ''; campo.filtro_usina.value = e.usina || ''; campo.filtro_situacao.value = e.situacao || '';
+    });
+  })();
+</script>
+{% endif %}
+<script src="{{ url_for('static', filename='filtro-local.js') }}"></script>
+<script src="{{ url_for('static', filename='pcm-ordenar.js') }}"></script>
+{% elif not d.erro_livro %}
+<div class="inv-vazio"><p>Nenhuma usina do cadastro tem o local no Fracttal.</p></div>
+{% endif %}
 
 {% if d.fora %}
 <section class="inv-card" id="fora-da-lista">

@@ -8,11 +8,20 @@
    O formulário:   <form data-filtro-local id="X">: os <select data-fl> (o name é a chave), os <input data-fl-texto>
                    ("contem": a busca no data-f-busca; "numero": os dígitos iguais ao data-f-<name>) e o
                    [data-fl-limpar].
-   As linhas:      [data-fl-grupo="X"] (uma tabela; a que está escondida não conta) com <tr data-fl-linha>; a linha de
+   As linhas:      [data-fl-grupo="X"] (uma tabela; a que está escondida não conta) com <tr data-fl-linha>, ou qualquer
+                   outro elemento com [data-fl-linha] (os cartões da Curadoria do almoxarifado, 22/12/2026); a linha de
                    detalhe logo abaixo (cn-detalhe, fp-hist) some junto. data-fl-fora="1": só aparece com "todas".
-   Os chips:       [data-fl-chips="X"] com <a data-fl-chip="valor"> (data-fl-chave diz a chave; "" = todas).
+   As partes:      a linha que junta várias coisas (a peça que falta em dez almoxarifados) traz uma [data-fl-parte] de cada,
+                   com os data-f-<chave> dela: a linha só passa se UMA parte passa em todos os filtros, a parte que não
+                   passa some, e as listas contam pelas partes (22/12/2026: sem isso, filtrar o cliente A deixava a usina
+                   do B na lista e somava a falta dos dois).
+   Os chips:       [data-fl-chips="X"] com <a data-fl-chip="valor"> (data-fl-chave diz a chave; "" = todas); o 1º <b> de
+                   cada um recebe a conta (a faixa de números do almoxarifado é uma fila de chips assim). Com
+                   data-fl-alterna, clicar de novo no escolhido volta a todas (a fila sem o chip "todas").
    Todas:          [data-fl-seg="X"] com <a data-fl-todas="0|1">.
    As contas:      [data-fl-conta="grupo"] (as linhas visíveis do grupo); [data-fl-vazio="grupo"] (sem nenhuma).
+   As longas:      data-fl-limite="60" no grupo: só as 60 primeiras das que passam, e um "Mostrar mais" embaixo (22/12/2026: a
+                   Auditoria abria com 1.404 linhas). As contas e os filtros seguem sobre todas; mudar o filtro volta às 60.
    Os formulários de gravar da página levam os filtros de agora (v_<chave>), para a tela voltar filtrada.
    Depois de cada filtragem: o evento "filtro-local" no document, com {form, visiveis} (a página refaz o que for dela). */
 (function () {
@@ -38,21 +47,29 @@
 
     function grupos() { return Array.prototype.slice.call(document.querySelectorAll('[data-fl-grupo="' + id + '"]')); }
     function ativo(g) { return !g.closest("[hidden]"); }
-    function linhas(g) { return Array.prototype.slice.call(g.querySelectorAll("tr[data-fl-linha]")); }
+    function linhas(g) { return Array.prototype.slice.call(g.querySelectorAll("[data-fl-linha]")); }
     function vals(tr, k) {
       var v = tr.getAttribute("data-f-" + k);
       return v === null ? null : v.split("|");
     }
+    var ks = selects.map(function (s) { return s.name; });
+    if (chaveChip) ks.push(chaveChip);
+    function serve(el, menos) {
+      return ks.every(function (k) {
+        if (k === menos || !estado[k]) return true;
+        var v = vals(el, k);
+        return v === null || v.indexOf(estado[k]) >= 0;
+      });
+    }
+    function partes(tr) {
+      if (!tr._flPartes) tr._flPartes = Array.prototype.slice.call(tr.querySelectorAll("[data-fl-parte]"));
+      return tr._flPartes;
+    }
     function passa(tr, menos) {
       if (tr.getAttribute("data-fl-fora") === "1" && !estado.todas) return false;
-      var ks = selects.map(function (s) { return s.name; });
-      if (chaveChip) ks.push(chaveChip);
-      for (var i = 0; i < ks.length; i++) {
-        var k = ks[i];
-        if (k === menos || !estado[k]) continue;
-        var v = vals(tr, k);
-        if (v !== null && v.indexOf(estado[k]) < 0) return false;
-      }
+      if (!serve(tr, menos)) return false;
+      var ps = partes(tr);
+      if (ps.length && !ps.some(function (p) { return serve(p, menos); })) return false;
       for (var j = 0; j < textos.length; j++) {
         var t = textos[j], q = estado[t.name];
         if (t.name === menos || !q) continue;
@@ -69,28 +86,64 @@
       var c = {};
       ls.forEach(function (tr) {
         if (!passa(tr, k)) return;
-        (vals(tr, k) || []).forEach(function (v) { if (v) c[v] = (c[v] || 0) + 1; });
+        var ps = partes(tr).filter(function (p) { return p.hasAttribute("data-f-" + k); }), vs = vals(tr, k) || [];
+        if (ps.length) {
+          vs = [];
+          ps.forEach(function (p) {
+            if (serve(p, k)) vals(p, k).forEach(function (v) { if (vs.indexOf(v) < 0) vs.push(v); });
+          });
+        }
+        vs.forEach(function (v) { if (v) c[v] = (c[v] || 0) + 1; });
       });
       return c;
     }
 
+    // o "Mostrar mais" de um grupo com data-fl-limite; a linha do endereço (#u-3) entra, mesmo além das primeiras
+    function limite(g) {
+      var passo = parseInt(g.getAttribute("data-fl-limite"), 10) || 0;
+      if (passo && !g._flMostra) {
+        g._flMostra = passo;
+        var alvo = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+        if (alvo && g.contains(alvo)) g._flMostra = Math.max(passo, linhas(g).indexOf(alvo) + 1);
+      }
+      return passo ? g._flMostra : Infinity;
+    }
+    function mais(g, n) {
+      var passo = parseInt(g.getAttribute("data-fl-limite"), 10) || 0;
+      if (!passo) return;
+      if (!g._flMais) {
+        g._flMais = document.createElement("div");
+        g._flMais.className = "fl-mais";
+        g._flMais.innerHTML = '<button type="button" class="gc-btn gc-btn--ui gc-btn--contorno"></button>';
+        g._flMais.firstChild.addEventListener("click", function () { g._flMostra += passo; aplicar(); });
+        var caixa = g.closest(".inv-tw") || g;
+        caixa.parentNode.insertBefore(g._flMais, caixa.nextSibling);
+      }
+      var falta = n - g._flMostra;
+      g._flMais.hidden = falta <= 0;
+      g._flMais.firstChild.textContent = "Mostrar mais " + Math.min(passo, falta) + " (" + g._flMostra + " de " + n + ")";
+    }
+    function mudou() { grupos().forEach(function (g) { g._flMostra = parseInt(g.getAttribute("data-fl-limite"), 10) || 0; }); aplicar(); }
+
     function aplicar() {
       var visiveis = 0, ativas = [];
       grupos().forEach(function (g) {
-        var n = 0;
+        var n = 0, ate = limite(g);
         linhas(g).forEach(function (tr) {
           var ok = passa(tr, null), det = tr.nextElementSibling;
-          tr.hidden = !ok;
-          if (det && det.matches(".cn-detalhe, .fp-hist") && !ok) {
+          if (ok) n++;
+          tr.hidden = !ok || n > ate;
+          partes(tr).forEach(function (p) { p.hidden = !serve(p, null); });
+          if (det && det.matches(".cn-detalhe, .fp-hist") && tr.hidden) {
             det.hidden = true;
             tr.setAttribute("aria-expanded", "false");
             var b = tr.querySelector("[aria-expanded]");
             if (b) b.setAttribute("aria-expanded", "false");
           }
-          if (ok) n++;
           if (ativo(g)) ativas.push(tr);         // as contas das listas: só a tabela que está à vista
         });
         if (ativo(g)) visiveis += n;
+        mais(g, n);
         var gid = g.getAttribute("data-fl-nome");
         if (gid) {
           document.querySelectorAll('[data-fl-conta="' + gid + '"]').forEach(function (e) { e.textContent = n; });
@@ -139,13 +192,13 @@
     }
 
     selects.forEach(function (s) {
-      s.addEventListener("change", function () { estado[s.name] = s.value; aplicar(); });
+      s.addEventListener("change", function () { estado[s.name] = s.value; mudou(); });
     });
     var espera;
     textos.forEach(function (t) {
       t.addEventListener("input", function () {
         clearTimeout(espera);
-        espera = setTimeout(function () { estado[t.name] = t.value.trim(); aplicar(); }, 150);
+        espera = setTimeout(function () { estado[t.name] = t.value.trim(); mudou(); }, 150);
       });
     });
     form.addEventListener("submit", function (ev) { ev.preventDefault(); });
@@ -154,8 +207,9 @@
         var a = ev.target.closest("a[data-fl-chip]");
         if (!a) return;
         ev.preventDefault();
-        estado[chaveChip] = a.getAttribute("data-fl-chip");
-        aplicar();
+        var v = a.getAttribute("data-fl-chip");
+        estado[chaveChip] = chips.hasAttribute("data-fl-alterna") && v === estado[chaveChip] ? "" : v;
+        mudou();
       });
     }
     if (seg) {
@@ -174,7 +228,7 @@
         selects.forEach(function (s) { s.value = ""; estado[s.name] = ""; });
         textos.forEach(function (t) { t.value = ""; estado[t.name] = ""; });
         if (chaveChip) estado[chaveChip] = "";
-        aplicar();
+        mudou();
       });
     }
     // gravar leva os filtros de agora: a tela volta como estava

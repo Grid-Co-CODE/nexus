@@ -11,10 +11,17 @@
    (pcm/_inventario_auditoria.html, a mesma da etapa 4 da contagem aberta) com o selo de cada evento. O motivo do PCM é texto
    livre e mora só cifrado no livro; o nome de quem fez só vai a quem pode revisar. O filtro é da própria página
    (filtro-local.js); o endereço com ?tipo= e ?busca= já chega filtrado (nexus/pcm/inventario/revisao.py, montar_auditoria). #}
-{% from "pcm/_inventario_auditoria.html" import tabela, filtro with context %}
+{% from "pcm/_inventario_auditoria.html" import tabela with context %}
+{% from "pcm/_almox_filtro.html" import kpi, barra %}
+{% from "_explica.html" import explica %}
 <div class="pg alm inv">
-<p class="gc-eyebrow">PCM · Almoxarifado · Inventário</p>
-<h1 class="titulo-pagina">Almoxarifado</h1>
+<p class="gc-eyebrow">PCM</p>
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">Almoxarifado</h1>
+{% call explica('Entenda esta tela') %}
+  <p><b>O que é.</b> Cada linha é um evento que já aconteceu, do mais novo ao mais velho, e não muda depois.</p>
+  <p><b>O motivo.</b> O de cada revisão fica guardado cifrado: quem revisa o lê na contagem aberta.{% if not pode %} Quem fez cada
+    passo, só o setor PCM vê.{% endif %}</p>
+{% endcall %}</div>
 {% set aba_inventario = 'auditoria' %}
 {% include "pcm/_almox_abas.html" %}
 
@@ -22,25 +29,24 @@
 <div class="cn-erro" role="alert">Não consegui ler o livro do inventário: {{ erro }}</div>
 {% endif %}
 
-<div class="inv-tela-cab">
-  <h2>Auditoria do inventário</h2>
-  <p>Cada linha é um evento que já aconteceu, do mais novo ao mais velho, e não muda depois. O motivo de cada revisão fica
-    guardado cifrado: quem revisa o lê na contagem aberta.{% if not pode %} Quem fez cada passo, só o setor PCM vê.{% endif %}</p>
-</div>
 {% if not erro %}
 {% if eventos %}
-<div class="inv-tiles" aria-label="Resumo da auditoria">
-  <div class="inv-tile"><b class="inv-tile-v">{{ eventos|length }}</b><span class="inv-tile-r">Eventos</span></div>
-  <div class="inv-tile inv-tile--ok"><b class="inv-tile-v">{{ eventos|selectattr('selo', 'equalto', 'ok')|list|length }}</b><span class="inv-tile-r">Gravados no Fracttal</span></div>
-  <div class="inv-tile inv-tile--info"><b class="inv-tile-v">{{ eventos|selectattr('selo', 'equalto', 'info')|list|length }}</b><span class="inv-tile-r">Aprovação e revisão</span></div>
-  <div class="inv-tile inv-tile--alerta"><b class="inv-tile-v">{{ eventos|selectattr('selo', 'equalto', 'alerta')|list|length }}</b><span class="inv-tile-r">Curadoria</span></div>
-  <div class="inv-tile inv-tile--critico"><b class="inv-tile-v">{{ eventos|selectattr('selo', 'equalto', 'critico')|list|length }}</b><span class="inv-tile-r">Conflito e erro</span></div>
-</div>
+{% macro nfam(v) %}{{ eventos|selectattr('selo', 'equalto', v)|list|length }}{% endmacro %}
+<nav class="kb-kpis alm-kpis" aria-label="Eventos por família" data-fl-chips="inv-aud" data-fl-chave="familia" data-fl-alterna>
+  {{ kpi('familia', 'ok', familia, 'Gravações', nfam('ok')|int, 'no Fracttal') }}
+  {{ kpi('familia', 'info', familia, 'Revisões', nfam('info')|int, 'e aprovações') }}
+  {{ kpi('familia', 'alerta', familia, 'Curadoria', nfam('alerta')|int, 'peças decididas') }}
+  {{ kpi('familia', 'critico', familia, 'Conflitos', nfam('critico')|int, 'e erros', 'critico') }}
+</nav>
+{% call barra('inv-aud', f_barra, 'Peça, contagem ou movimento', busca) %}
+  <span class="alm-campo"><label class="gc-rotulo" for="inv-aud-tipo">Evento</label>
+  <select id="inv-aud-tipo" name="tipo" class="gc-campo" data-fl>
+    <option value="">Todos</option>
+    {% for t in tipos %}<option value="{{ t.valor }}" data-rotulo="{{ t.rotulo }}"{% if t.valor == tipo %} selected{% endif %}>{{ t.rotulo }} ({{ t.n }})</option>{% endfor %}
+  </select></span>
+{% endcall %}
 <section class="inv-card">
-  <div class="inv-card-cab">
-    <h3>Todas as contagens (<span data-fl-conta="inv-aud">{{ n_visiveis }}</span>)</h3>
-    {{ filtro({'tipos': tipos, 'tipo': tipo, 'busca': busca}, 'inv-aud') }}
-  </div>
+  <div class="inv-card-cab"><h3>Eventos (<span data-fl-conta="inv-aud">{{ n_visiveis }}</span>)</h3></div>
   {{ tabela({'eventos': eventos, 'pode': pode, 'n_visiveis': n_visiveis}, 'inv-aud', True) }}
 </section>
 {% else %}

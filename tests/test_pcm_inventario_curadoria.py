@@ -565,9 +565,9 @@ def test_avariada_sem_cadastro_na_lista(cur, monkeypatch):
     assert 'name="decisao" value="e_a_peca"' in card and 'name="decisao" value="descartar"' in card
     assert 'name="decisao" value="confirmar"' not in card
     # o número do alto conta a avariada à parte (nem fora do catálogo nem genérico)
-    tiles = {r: v for v, r in re.findall(r'<b class="inv-tile-v">(\d+)</b><span class="inv-tile-r">([^<]+)</span>', html)}
-    assert tiles == {"Para decidir": "4", "Fora do catálogo": "1", "Genérico a identificar": "0", "Avariada sem cadastro": "3",
-                     "Já decididas": "0"}
+    tiles = dict(re.findall(r'<span class="kb-kpi-rot">([^<]+)</span>\s*<span class="kb-kpi-linha"><b class="kb-kpi-v[^"]*">(\d+)</b>', html))
+    assert tiles == {"Fora do catálogo": "1", "A identificar": "0", "Avariadas": "3", "Já decididas": "0"}
+    assert re.search(r'Para decidir \(<span[^>]*>4</span>\)', html)                         # o total é o título
 
 
 def test_cadastrar_avariado_usa_o_codigo_av(cur):
@@ -1272,13 +1272,14 @@ def test_curadoria_fotos_com_rotulo(cur):
 
 def test_curadoria_foto_que_nao_chegou(cur, monkeypatch):
     """A foto vai depois da linha (a fila offline do App): a chave já está no livro e o arquivo ainda não está no Nexus. O cartão
-    diz "foto ainda não chegou"; sem chave nenhuma, "sem foto", como hoje."""
+    diz "foto ainda não chegou" UMA vez enquanto não chegou nenhuma (22/12/2026: a frase saía quatro vezes por achado); com uma
+    no Nexus, diz qual falta. Sem chave nenhuma, "sem foto"."""
     _so(cur, ACHADO_COM_DADOS, CONECTOR)
     _no_setor(monkeypatch, SID.PCM)
     c = _pessoa_ms(cur)
     html = c.get(URL).get_data(as_text=True)
     card = _cartao(html, "Disjuntor sem etiqueta")
-    assert card.count("foto ainda não chegou") == 3 and "<img" not in card and "data-cu-foto" not in card
+    assert card.count("foto ainda não chegou") == 1 and "<img" not in card and "data-cu-foto" not in card
     assert "sem foto" in _cartao(html, "Conector estanque")
     fab = _guardar_foto(cur.config, "foto-fab")
     card = _cartao(c.get(URL).get_data(as_text=True), "Disjuntor sem etiqueta")
@@ -1300,7 +1301,7 @@ def test_a_foto_que_falta_diz_o_que_o_app_faz(cur, monkeypatch):
     html = c.get(URL).get_data(as_text=True)
     assert "o App ainda não envia as fotos" not in html
     assert "foto ainda não chegou" in _cartao(html, "Cabo azul 6 mm")
-    assert _cartao(html, "Disjuntor sem etiqueta").count("foto ainda não chegou") == 3        # a da peça e as dos dados
+    assert _cartao(html, "Disjuntor sem etiqueta").count("foto ainda não chegou") == 1        # uma vez por achado
 
 
 def test_ja_decididas_lembra_de_completar_no_fracttal(cur, monkeypatch):
