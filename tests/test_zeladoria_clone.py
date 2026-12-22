@@ -996,6 +996,57 @@ console.log(JSON.stringify(d));
     assert rat["parte"] == 74423.08
 
 
+def test_filtro_cliente_do_resumo_usa_a_usina_nao_so_o_texto_digitado(html, tmp_path):
+    """Mesmo bug do teste acima, mas na FONTE ÚNICA dos números (finMesInfo/finPassaFiltro) — usada pelo Resumo, pelos
+    KPIs, por Pagamentos/Provisões/Alterações/Simulação. Filtrar por Cliente só pelo texto `cliente` digitado deixava
+    o Resumo mostrar muito menos do que o gasto real: ignorava o Primarizado (sem campo cliente) e não pegava
+    contratos cobrindo usina de mais de um cliente. Agora finCtx/finRegistroLanc/finRegistroItem carregam uma lista
+    `clientes` tirada do cadastro da(s) usina(s), e finPassaFiltro casa se QUALQUER um bater — o Resumo passa a bater
+    com o card "Detalhe por cliente" da Composição (mesmos números do teste acima)."""
+    extras = ("mesAnoKey", "r2", "tsMs", "semAcentoLower", "usinaPorNomeCalc", "usinaPorNome", "usinasAtivas",
+              "usinaDoFinanceiro", "usinasCadastroDoFinanceiro", "finNomeNorm", "finClientesDoRegistro",
+              "finClientesDoItem", "financeiroAtivos", "gastosEquipeAtivos", "finProvisoesAtivas", "finConciliar",
+              "finCtx", "finChaveFornecedor", "finTextosFornecedor", "finNomeFornecedor", "finRegistroLanc",
+              "finRegistroItem", "finRegistroProvisao", "finPassaFiltro", "finFiltrosNorm", "metaMensalZeladoria",
+              "metaDoMes", "finOrcamentoDoMes", "finSaldoProvisao", "finMesInfo")
+    saida = _rodar_no_node(html, tmp_path, r"""
+var _cacheRender = null, _semAcentoCache = new Map(), _finCtxCache = null, FIN_ORCAMENTO_PADRAO = 357902;
+state = {
+  usinas: [
+    {id:'U1', usina:'UFV Cliente A 01', cliente:'Cliente A', capacidadeMwp:2.5, potenciaRealMwp:null, excluido:false},
+    {id:'U2', usina:'UFV Cliente A 02', cliente:'Cliente A', capacidadeMwp:1.8, potenciaRealMwp:null, excluido:false},
+    {id:'U3', usina:'UFV Cliente A 03', cliente:'Cliente A', capacidadeMwp:3.0, potenciaRealMwp:null, excluido:false},
+    {id:'U4', usina:'UFV Outro 01', cliente:'Outro Cliente', capacidadeMwp:0.9, potenciaRealMwp:null, excluido:false},
+    {id:'U5', usina:'UFV Outro 02', cliente:'Outro Cliente', capacidadeMwp:4.0, potenciaRealMwp:null, excluido:false}
+  ],
+  financeiro: [
+    {id:'FIN-1', usinas:['UFV Cliente A 01','UFV Cliente A 02','UFV Outro 01'], fornecedor:'Fornecedor Um', valorParcela:90000,
+     numeroParcelas:12, dataPrevistoPagamento:'2026-12-05', dataRealizadoPagamento:'2026-12-05', excluido:false},
+    {id:'FIN-2', usinas:['UFV Cliente A 03'], fornecedor:'Fornecedor Dois', valorParcela:60000, numeroParcelas:12,
+     dataPrevistoPagamento:'2026-12-05', dataRealizadoPagamento:'2026-12-05', excluido:false},
+    {id:'FIN-3', usinas:['UFV Cliente A 01'], fornecedor:'Fornecedor Tres', valorParcela:4900, numeroParcelas:3,
+     dataPrevistoPagamento:'2026-11-20', dataRealizadoPagamento:'2026-11-22', excluido:false},
+    {id:'FIN-4', usinas:['UFV Cliente A 02'], fornecedor:'Fornecedor Quatro', valorParcela:3000, numeroParcelas:2,
+     dataPrevistoPagamento:'2026-12-28', dataRealizadoPagamento:null, excluido:false},
+    {id:'FIN-5', usinas:['UFV Outro 02'], fornecedor:'Fornecedor Cinco', valorParcela:24767, numeroParcelas:12,
+     dataPrevistoPagamento:'2026-12-05', dataRealizadoPagamento:'2026-12-05', excluido:false}
+  ],
+  gastosEquipe: [
+    {id:'GJ-1', usina:'UFV Cliente A 01', valor:9224, data:'2026-12-10', excluido:false},
+    {id:'GJ-2', usina:'UFV Cliente A 03', valor:2194, data:'2026-11-15', excluido:false}
+  ],
+  finProvisoes: [], finVinculos: [], finItens: [], fornecedores: [], finAlias: []
+};
+var nov = finMesInfo('2026-11', { filtros: { clientes: ['Cliente A'] } });
+var dez = finMesInfo('2026-12', { filtros: { clientes: ['Cliente A'] } });
+console.log(JSON.stringify({ nov: { realizado: nov.realizado, aPagar: nov.aPagar }, dez: { realizado: dez.realizado, aPagar: dez.aPagar } }));
+""", extras=extras)
+    d = json.loads(saida)
+    # mesmos valores do teste do "Detalhe por cliente" acima — a FIN-5 (só de Outro Cliente) fica de fora
+    assert d["nov"] == {"realizado": 7094, "aPagar": 0}
+    assert d["dez"] == {"realizado": 159224, "aPagar": 3000}
+
+
 # ── o serviço do App (S<n>) em Em andamento (16/12/2026) ──
 _APP = r"""
 state = { usinas: [{id: 'u1', usina: 'Usina Um'}], fornecedores: [] };

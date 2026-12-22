@@ -11298,15 +11298,23 @@ function finCtx(){
   var lanc = [];
   financeiroAtivos().forEach(function(f){
     var m = mesAnoKey(f.dataPrevistoPagamento); if (!m) return;
+    /* clientes do REGISTRO (2026-12-22): quem filtra por Cliente precisa achar isto pelo cadastro da(s) usina(s)
+       ligada(s) (usinasCadastroDoFinanceiro), não só pelo texto livre `cliente` da parcela — senão um contrato
+       cobrindo usinas de mais de um cliente não aparece pra nenhum deles. Cai pro texto livre só quando a parcela
+       não tem usina ligada no cadastro (importação antiga). Valor inteiro conta pra cada cliente, sem ratear. */
+    var clientesPcm = finClientesDoRegistro(usinasCadastroDoFinanceiro(f));
+    if (!clientesPcm.length && f.cliente) clientesPcm = [f.cliente];
     lanc.push({ chave: 'pcm:' + f.id, origem: 'pcm', id: f.id, tipo: 'T', mes: m, valor: Number(f.valorParcela) || 0, pago: !!f.dataRealizadoPagamento,
       fornecedorId: porNome[finNomeNorm(f.fornecedor)] || null, fornecedorNome: f.fornecedor || null, via: f.via === 'Zlcliente01' ? 'Zlcliente01' : 'Grid', criadoMs: tsMs(f.criadoEm),
-      servico: [f.investimento, f.ufv].filter(Boolean).join(' · '), usina: f.ufv || null, cliente: f.cliente || null, investimento: f.investimento || null });
+      servico: [f.investimento, f.ufv].filter(Boolean).join(' · '), usina: f.ufv || null, cliente: f.cliente || null, clientes: clientesPcm, investimento: f.investimento || null });
   });
   gastosEquipeAtivos().forEach(function(g){
     var m = mesAnoKey(g.data); if (!m) return;
+    /* Primarizado (equipe própria) não tem campo `cliente`; o cliente vem do cadastro da usina do gasto. */
+    var uEquipe = g.usina ? usinaPorNome(g.usina) : null, clientesEquipe = (uEquipe && uEquipe.cliente) ? [uEquipe.cliente] : [];
     lanc.push({ chave: 'equipe:' + g.id, origem: 'equipe', id: g.id, tipo: 'P', mes: m, valor: Number(g.valor) || 0, pago: true,
       fornecedorId: g.fornecedorId || null, fornecedorNome: null, via: 'Grid', criadoMs: tsMs(g.criadoEm),
-      servico: [g.tipoGasto, g.usina].filter(Boolean).join(' · '), usina: g.usina || null, cliente: null, investimento: g.tipoGasto || null });
+      servico: [g.tipoGasto, g.usina].filter(Boolean).join(' · '), usina: g.usina || null, cliente: null, clientes: clientesEquipe, investimento: g.tipoGasto || null });
   });
   var aliasPorForn = {};   /* fornecedorId → nomes de planilha dos apelidos (a busca por texto acha pelo apelido) */
   (state.finAlias || []).forEach(function(a){ if (a.fornecedorId) (aliasPorForn[a.fornecedorId] = aliasPorForn[a.fornecedorId] || []).push(a.nomePlanilha || a.nomeNorm); });
@@ -11486,12 +11494,19 @@ function finFiltrosNorm(f){
 function finChaveFornecedor(fornId, nome, aDefinir){ return aDefinir ? 'a-definir' : (fornId || ('nome:' + finNomeNorm(nome || ''))); }
 /* registro filtrável de um lançamento, de uma provisão ou de um item simulado */
 function finRegistroLanc(l, ctx){
-  return { status: l.pago ? 'realizado' : 'aPagar', forn: finChaveFornecedor(l.fornecedorId, l.fornecedorNome), usina: l.usina, cliente: l.cliente, cenario: null,
+  return { status: l.pago ? 'realizado' : 'aPagar', forn: finChaveFornecedor(l.fornecedorId, l.fornecedorNome), usina: l.usina, cliente: l.cliente, clientes: l.clientes || [], cenario: null,
     textos: finTextosFornecedor(l.fornecedorId, l.fornecedorNome, l.tipo, false, ctx).concat([l.usina, l.investimento, l.cliente]) };
+}
+/* clientes do item/provisão: pelo cadastro da usina ligada (it.usina); cai pro texto livre it.cliente se a usina
+   não estiver cadastrada (mesma regra do finCtx, pra Resumo/Composição/Pagamentos/Provisões baterem). */
+function finClientesDoItem(it){
+  var u = it.usina ? usinaPorNome(it.usina) : null;
+  if (u && u.cliente) return [u.cliente];
+  return it.cliente ? [it.cliente] : [];
 }
 function finRegistroItem(it, status, cenarioId, fornId, fornNome, aDefinir, tipo, ctx){
   it = it || {};
-  return { status: status, forn: finChaveFornecedor(fornId, fornNome, aDefinir), usina: it.usina || null, cliente: it.cliente || null, cenario: cenarioId,
+  return { status: status, forn: finChaveFornecedor(fornId, fornNome, aDefinir), usina: it.usina || null, cliente: it.cliente || null, clientes: finClientesDoItem(it), cenario: cenarioId,
     textos: finTextosFornecedor(fornId, fornNome, tipo, aDefinir, ctx).concat([it.descricao, it.usina, it.cliente, it.servico]) };
 }
 function finRegistroProvisao(pv, ctx){
@@ -11508,7 +11523,7 @@ function finPassaFiltro(reg, F){
   if (F.status && F.status.indexOf(reg.status) === -1) return false;
   if (F.fornecedores && F.fornecedores.indexOf(reg.forn) === -1) return false;
   if (F.usinas && (!reg.usina || F.usinas.indexOf(reg.usina) === -1)) return false;
-  if (F.clientes && (!reg.cliente || F.clientes.indexOf(reg.cliente) === -1)) return false;
+  if (F.clientes && !(reg.clientes && reg.clientes.some(function(c){ return F.clientes.indexOf(c) !== -1; }))) return false;
   if (F.cenarios && (!reg.cenario || F.cenarios.indexOf(reg.cenario) === -1)) return false;
   if (F.busca) {
     var palavras = F.busca.split(' ').filter(Boolean), alvo = reg.textos.filter(Boolean).map(finNomeNorm).join(' | ');
@@ -11615,8 +11630,8 @@ function finOpcoesTela(){ var u = finUi(); return { escopo: u.escopo, cenarioId:
 function finValoresFiltro(){
   var ctx = finCtx(), us = {}, cl = {}, fo = {};
   function forn(id, nome, tipo, adef){ fo[finChaveFornecedor(id, nome, adef)] = finNomeFornecedor(id, nome, tipo, adef); }
-  ctx.lanc.forEach(function(l){ if (l.usina) us[l.usina] = 1; if (l.cliente) cl[l.cliente] = 1; forn(l.fornecedorId, l.fornecedorNome, l.tipo, false); });
-  (state.finItens || []).filter(function(it){ return !it.excluido; }).forEach(function(it){ if (it.usina) us[it.usina] = 1; if (it.cliente) cl[it.cliente] = 1; forn(it.fornecedorId, it.fornecedorNome, it.tipo, it.fornecedorADefinir); });
+  ctx.lanc.forEach(function(l){ if (l.usina) us[l.usina] = 1; (l.clientes || []).forEach(function(c){ cl[c] = 1; }); forn(l.fornecedorId, l.fornecedorNome, l.tipo, false); });
+  (state.finItens || []).filter(function(it){ return !it.excluido; }).forEach(function(it){ if (it.usina) us[it.usina] = 1; finClientesDoItem(it).forEach(function(c){ cl[c] = 1; }); forn(it.fornecedorId, it.fornecedorNome, it.tipo, it.fornecedorADefinir); });
   var ordem = function(o){ return Object.keys(o).sort(function(a, b){ return String(a).localeCompare(String(b), 'pt-BR'); }); };
   var fornChaves = Object.keys(fo).sort(function(a, b){ return fo[a].localeCompare(fo[b], 'pt-BR'); }), cens = finCenariosAtivos();
   var cenRot = {}; cens.forEach(function(c){ cenRot[c.id] = c.nome; });
