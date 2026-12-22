@@ -3,7 +3,7 @@
 Levi, 08/12/2026: "Ficou muita notificação [...] a minha ideia é mais ter ali o tempo real [...] as ocorrências do tempo real
 [...] conforme fosse vendo [...] só ia aparecendo as novas. E eu queria que aparecesse no canto inferior direito um pop-up
 dizendo qual foi a ocorrência de tempo real que deu, tal tracker parou [...] focada para o setor de performance." No esboço
-ele escolheu só TRACKER PARADO e STRING SEM CORRENTE ("Só tracker e string"), o pop-up que some em 10 s e a volta só no sino.
+ele escolheu só TRACKER PARADO e STRING SEM CORRENTE ("Só tracker e string") e a volta só no sino; o pop-up sumia em 10 s e, desde 17/12/2026, só fecha na mão (sala-avisos.js).
 
 A regra do que é aviso mora na plataforma (`sala_controle.Avisos`: o que COMEÇOU hoje no pacote de falhas, um aviso por usina
 a cada publicação, de 30 em 30 min); aqui o Nexus guarda uma cópia, lida por trás pela ponte (`/api/sala/avisos?desde=`), e

@@ -53,7 +53,7 @@ dela), sem depender de ter a Coletas; o resultado fica no mesmo cofre do mural. 
 **Os avisos do TEMPO REAL no sino do topo e no pop-up do canto** (08/12/2026; Levi: "Ficou muita notificação [...] a minha
 ideia é mais ter ali o tempo real [...] conforme fosse vendo [...] só ia aparecendo as novas" e "no canto inferior direito um
 pop-up dizendo qual foi a ocorrência de tempo real que deu, tal tracker parou"; escolhas: só **tracker parou** e **string sem
-corrente**, o pop-up some em 10 s, a volta só no sino). Substitui o "novo por usina" abaixo, que acumulava tudo desde o 1º
+corrente**, a volta só no sino; o pop-up sumia em 10 s e desde 17/12 só fecha na mão, abaixo). Substitui o "novo por usina" abaixo, que acumulava tudo desde o 1º
 acesso à Sala (84 usinas e 724 ocorrências para uma pessoa só em 08/12). Quem decide o que é aviso é a plataforma
 (`/api/sala/avisos`, regra no `plataforma/CLAUDE.md`, seção da Sala: o que COMEÇOU hoje, um aviso por usina a cada
 publicação de 30 min). Aqui, `nexus/performance/sala_avisos.py`:
@@ -79,7 +79,9 @@ publicação de 30 min). Aqui, `nexus/performance/sala_avisos.py`:
   com o tempo, para ter tempo de analisar um a um"; antes sumia em 10 s e o 4º aviso derrubava o mais antigo): só o X
   fecha. Na tela, os 3 mais antigos dos abertos; o resto espera em "+N avisos na fila" e entra quando um fecha. Os abertos
   ficam no `localStorage` (`nexus.sala.avisos.abertos`, até 200; acima disso os mais antigos ficam só no sino): trocar de
-  página não os perde, e o X numa aba fecha nas outras. "Abrir na Sala" abre na usina e nos equipamentos
+  página não os perde, e o X numa aba fecha nas outras. **"Ler tudo" (22/12/2026**, Levi: "um botão discreto de 'ler tudo'
+  para tirar todas as notificações da tela quando for mais que uma"): embaixo da pilha, só com 2 ou mais abertos, fecha os
+  da tela E os da fila, em todas as abas. Vale o mesmo que o X em cada um: não marca visto no sino. "Abrir na Sala" abre na usina e nos equipamentos
   (`sala_novas.link`) e o aviso fica até o X. O que chegou depois da página aberta não está na lista do sino: o
   número sobe e, ao abrir, a 1ª linha diz quantos são e recarrega (achado na bancada de 09/12: o sino aberto seguia com 5
   sem nada que explicasse). Cartão montado com `textContent` (nada de HTML vindo de fora).

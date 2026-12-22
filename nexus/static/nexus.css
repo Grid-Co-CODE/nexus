@@ -925,7 +925,7 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
 .nt-caixa .nt-mais a{display:block;padding:7px 14px 9px 54px;font-size:12px;color:var(--mudo);text-decoration:none}
 .nt-caixa .nt-mais a:hover{color:var(--tinta)}
 /* o pop-up do canto: os avisos do tempo real da Sala de controle (08/12/2026, sala-avisos.js). Um nível de superfície, a cor
-   só na faixa (tracker em amarelo, string sem corrente em vermelho, as cores da Sala); some em 10 s. No movimento
+   só na faixa (tracker em amarelo, string sem corrente em vermelho, as cores da Sala); só fecha no X ou no "Ler tudo". No movimento
    reduzido do Windows o esmaecer encurta, não some (o aviso aparecer "do nada" não explica o que mudou) */
 .tr-pilha{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:900;
   display:grid;gap:8px;width:min(360px,calc(100vw - 32px));pointer-events:none}
@@ -943,8 +943,12 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
 .tr-pop-acoes a:hover,.tr-pop-acoes a:focus-visible{text-decoration:underline}
 .tr-pop-x{flex:none;border:0;background:none;color:var(--mudo);width:24px;height:24px;border-radius:4px;cursor:pointer;font-size:16px;line-height:1}
 .tr-pop-x:hover,.tr-pop-x:focus-visible{background:var(--superficie-2);color:var(--tinta)}
-.tr-mais{pointer-events:auto;justify-self:end;font-size:12px;color:var(--tinta-2);background:var(--superficie-2);border:1px solid var(--linha);
-  border-radius:999px;padding:3px 10px}
+/* embaixo da pilha: a fila e o "Ler tudo" (22/12/2026), à direita, no mesmo lugar em todo tamanho de pilha */
+.tr-pe{display:flex;justify-content:flex-end;align-items:center;gap:6px}
+.tr-mais,.tr-ler{pointer-events:auto;font:400 12px/16px var(--font-sans);color:var(--tinta-2);background:var(--superficie-2);
+  border:1px solid var(--linha);border-radius:999px;padding:3px 10px}
+.tr-ler{cursor:pointer}
+.tr-ler:hover,.tr-ler:focus-visible{color:var(--tinta);border-color:var(--linha-forte)}
 @media (prefers-reduced-motion:reduce){.tr-pop{transition-duration:.12s}}
 .nt-caixa .nt-vazio{margin:0;padding:24px 14px;text-align:center;color:var(--mudo);font-size:13px}
 .nt-caixa .nt-pe{display:block;padding:10px 14px;border-top:1px solid var(--linha);text-align:center;font:600 12.5px/16px var(--font-sans);

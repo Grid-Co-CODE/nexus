@@ -9,6 +9,9 @@
 //     Antes sumia em 10 s, e o 4º aviso derrubava o mais antigo. Agora só o X fecha; na tela ficam os MAX mais antigos e
 //     os outros esperam na fila (fechou um, entra o próximo). Os abertos ficam no localStorage: trocar de página no Nexus
 //     não os perde, e o X numa aba fecha nas outras.
+//     "LER TUDO" (22/12/2026, Levi: "um botão discreto de 'ler tudo' para tirar todas as notificações da tela quando for
+//     mais que uma"): com 2 ou mais abertos, fecha todos de uma vez, os da tela e os da fila. É o X em cada um: não marca
+//     visto no sino, que segue listando o que a pessoa ainda não abriu.
 (function () {
   'use strict';
   var pilha = document.getElementById('tr-pilha');
@@ -100,6 +103,12 @@
     el.classList.add('sai');
     setTimeout(function () { el.remove(); desenhar(); }, 220);
   }
+  function lerTudo() {
+    var els = pilha.querySelectorAll('.tr-pop:not(.sai)');
+    abertos = []; gravarAbertos(); rodape(0);
+    Array.prototype.forEach.call(els, function (el) { el.classList.add('sai'); });
+    setTimeout(function () { Array.prototype.forEach.call(els, function (el) { el.remove(); }); desenhar(); }, 220);
+  }
   function txt(tag, cls, s) { var e = document.createElement(tag); e.className = cls; e.textContent = s; return e; }
   function cartao(a) {
     var p = a.partes || [], tom = (p[0] && p[0][1]) || 'alerta';
@@ -122,6 +131,22 @@
     el.appendChild(corpo); el.appendChild(x);
     return el;
   }
+  // embaixo da pilha: quantos esperam na fila e o "Ler tudo", só com 2 ou mais abertos (com um, o X já resolve)
+  function rodape(resto) {
+    var pe = pilha.querySelector('.tr-pe');
+    if (abertos.length < 2) { if (pe) pe.remove(); return; }
+    if (!pe) {
+      pe = document.createElement('div'); pe.className = 'tr-pe';
+      var b = txt('button', 'tr-ler', 'Ler tudo'); b.type = 'button'; b.title = 'Fechar todos os avisos da tela';
+      b.addEventListener('click', lerTudo);
+      pe.appendChild(b); pilha.appendChild(pe);
+    }
+    var m = pe.querySelector('.tr-mais');
+    if (resto > 0) {
+      if (!m) { m = txt('span', 'tr-mais', ''); pe.insertBefore(m, pe.firstChild); }
+      m.textContent = '+' + resto + (resto === 1 ? ' aviso na fila' : ' avisos na fila');
+    } else if (m) m.remove();
+  }
   // na tela, os MAX mais antigos dos abertos; o resto espera na fila ("+N avisos na fila") e entra quando um fecha
   function desenhar() {
     var vis = abertos.slice(0, MAX), ids = {};
@@ -134,14 +159,10 @@
     vis.forEach(function (a) {
       if (na[String(a.id)]) return;
       var el = cartao(a);
-      pilha.insertBefore(el, pilha.querySelector('.tr-mais'));
+      pilha.insertBefore(el, pilha.querySelector('.tr-pe'));
       requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.remove('entra'); }); });
     });
-    var resto = abertos.length - vis.length, m = pilha.querySelector('.tr-mais');
-    if (resto > 0) {
-      if (!m) { m = txt('span', 'tr-mais', ''); pilha.appendChild(m); }
-      m.textContent = '+' + resto + (resto === 1 ? ' aviso na fila' : ' avisos na fila');
-    } else if (m) m.remove();
+    rodape(abertos.length - vis.length);
     pilha.hidden = !abertos.length && !pilha.querySelector('.tr-pop');
   }
   function mostrar(l) {
