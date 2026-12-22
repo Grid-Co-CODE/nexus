@@ -42,7 +42,7 @@ def _fontes(b, uids: set, hoje, mes=None, cliente="") -> tuple[dict, dict]:
         lc = CDC.ler(current_app._get_current_object())
         if not lc["ok"]:
             raise RuntimeError(lc["motivo"])
-        cartoes, _sem = CDC.do_cliente(lc["cartoes"], uids, campo_resp.Nomes(b), CDC._catalogo())
+        cartoes, _sem = CDC.do_cliente(lc["cartoes"], uids, campo_resp.Nomes(b), CDC._catalogo(), CDC.usinas_por_os())
         fontes["chamados_eq"] = {"por_usina": CDC.por_usina(cartoes), "numeros": CDC.numeros(cartoes)}
     except Exception as e:      # noqa: BLE001 — sem o quadro de chamados, o resto vale
         fontes["chamados_eq"], erros["chamados_eq"] = None, str(e)[:160]
@@ -125,7 +125,8 @@ def _mapa(linhas: list[dict]) -> dict | None:
                        "st": st["rotulo"], "perf": perf})
     if not pontos:
         return None
-    legenda = [(t, " ou ".join(dict.fromkeys(rotulos[t]))) for t in _TONS_DO_MAPA if t in rotulos]
+    legenda = [(t, " ou ".join(r if i == 0 else r[:1].lower() + r[1:] for i, r in enumerate(dict.fromkeys(rotulos[t]))))
+               for t in _TONS_DO_MAPA if t in rotulos]
     return {"pontos": pontos, "legenda": legenda, "fora": sorted(fora)}
 
 
@@ -203,7 +204,7 @@ def chamados_cliente():
         if not lc["ok"]:
             erro = lc["motivo"]
         else:
-            cartoes, _sem = CDC.do_cliente(lc["cartoes"], usinas, campo_resp.Nomes(b), CDC._catalogo())
+            cartoes, _sem = CDC.do_cliente(lc["cartoes"], usinas, campo_resp.Nomes(b), CDC._catalogo(), CDC.usinas_por_os())
             nome_de = {uid: str(b.por_id[uid].get("nome") or "") for uid in usinas if uid in b.por_id}
             d = CDC.relatorio(app, cartoes, lc, nome_de)
     except Exception as e:      # noqa: BLE001 — a tela abre com o aviso, como as outras do cliente
@@ -329,6 +330,7 @@ def cliente_os(numero):
     volta = request.args.get("volta") or ""
     volta = volta if volta.startswith("/t/") and "//" not in volta else "/t/campo/cliente"
     c = o = None
+    falhou = False
     try:
         if not fracttal.configurado():
             raise RuntimeError("sem a credencial do Fracttal")
@@ -338,6 +340,7 @@ def cliente_os(numero):
     except Exception as e:      # noqa: BLE001 — sem o Fracttal agora, o cartão do banco
         _log.warning("OS %s do cliente: o Fracttal não respondeu (%s)", numero, type(e).__name__)
         o = OSC.os_do_cliente(numero, usinas)
+        falhou = not o          # sem leitura não é "não existe" (22/12/2026)
         c = OC.do_banco(o) if o else None   # o mesmo card, com o que o banco tem (16/12/2026: "ridícula de feia")
     if request.args.get("parcial") == "1":
         # a janela por cima da tela (static/cliente-os.js): só o card; sem ele, a janela leva à página, que explica
@@ -345,7 +348,7 @@ def cliente_os(numero):
             return "", 404
         return render_template("campo/_os_card.html", c=c, parcial=True)
     return render_template("campo/cliente_os.html", torre=TORRE, tela=TORRE.tela("cliente"), c=c, numero=numero,
-                           volta=volta), (200 if c else 404)
+                           volta=volta, falhou=falhou), (200 if c else 404)
 
 
 @bp.route("/cliente/os/<int:numero>/pdf")

@@ -67,8 +67,7 @@ ESCURO_DE_SEMPRE = {
     # o mapa das usinas no Comando do cliente (tokens novos, 22/12/2026)
     "--cli-mapa-terra": "#1d2a47", "--cli-mapa-area": "#17315f", "--cli-mapa-celula": "rgba(170,195,240,.20)",
     "--cli-mapa-divisa": "rgba(180,200,235,.26)", "--cli-mapa-contorno": "rgba(196,231,85,.75)",
-    "--cli-mapa-halo": "#0d1527", "--cli-modulo-borda": "rgba(255,255,255,.92)",
-    "--cli-modulo-celula": "rgba(6,12,26,.55)", "--cli-disp-pronta": "#758a32",
+    "--cli-mapa-halo": "#0d1527", "--cli-disp-pronta": "#758a32",
     "--mapa-mar": "#0d1526",
     "--mapa-terra": "#1c2640", "--mapa-borda": "rgba(255,255,255,.22)", "--mapa-sigla": "rgba(233,238,246,.42)",
     "--clarao-a04": "rgba(255,255,255,.04)", "--clarao-a05": "rgba(255,255,255,.05)",

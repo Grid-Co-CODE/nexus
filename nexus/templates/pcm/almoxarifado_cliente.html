@@ -30,7 +30,7 @@
          quero ambos no estilo grid. Extintores também!"); campo/cliente_relatorio.py #}
       <p class="cli-baixar"><a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ raiz }}/t/pcm/pecas?formato=xlsx&amp;almox={{ a.id|urlencode }}" download><i class="ph ph-file-xls" aria-hidden="true"></i>Baixar Excel</a>
         <a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ raiz }}/t/pcm/pecas?formato=pdf&amp;almox={{ a.id|urlencode }}" download><i class="ph ph-file-pdf" aria-hidden="true"></i>Baixar PDF</a></p>
-      <div class="cn-tab"><table>
+      <div class="cn-tab"><table class="cli-cartoes cli-alm-tb">
         <thead><tr><th>Código</th><th>Peça</th><th>Unidade</th><th>Saldo</th><th>Mínimo</th><th>Situação</th></tr></thead>
         <tbody>{% for p in a.pecas %}
           <tr><td><b>{{ p.codigo }}</b></td><td>{{ p.nome or '—' }}</td>
@@ -40,7 +40,7 @@
             <td><span class="cn-pill cn-{{ p.tom }}">{{ p.situacao }}</span></td></tr>
         {% endfor %}</tbody></table></div>
       {% if a.saidas %}
-      <div class="cn-tab"><table>
+      <div class="cn-tab"><table class="cli-cartoes cli-sai-tb">
         <thead><tr><th>Saiu em</th><th>OS</th><th>Código</th><th>Peça</th><th>Quantidade</th></tr></thead>
         <tbody>{% for s in a.saidas %}
           <tr><td>{{ s.dia[8:10] }}/{{ s.dia[5:7] }}</td>
@@ -53,4 +53,5 @@
     {% else %}<p class="mudo vc-vazio">Nenhum almoxarifado ligado às suas usinas.</p>{% endfor %}
   </section>
 </div>
+<script src="{{ url_for('static', filename='cliente-celular.js') }}"></script>
 {% endblock %}

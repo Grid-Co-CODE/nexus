@@ -9,13 +9,17 @@ A tela dona é Chamados › Garantias (o quadro Acompanhamento de chamados do OS
 - **o quadro** é a cópia que o OS Creator guarda para todos (a cópia "TODOS" do `rotas_acomp`, a mesma do Início do setor
   Chamados, `nexus/inicio/chamados.py`), remontado pela função da tela (`acomp_web.montar_quadro`), com as observações
   da equipe do banco (`chamados_obs_store`). NADA vai ao Fracttal: o cliente não tem sessão lá, e quem relê o quadro é a
-  tela da Grid. Sem cópia (ninguém abriu Garantias neste servidor desde que ele subiu), a tela diz "sem leitura", nunca
-  zero;
+  tela da Grid. Sem cópia (ninguém abriu Garantias neste servidor desde que ele subiu), valem os mesmos chamados do
+  banco (`nexus_chamados · fato_chamado`, de hora em hora; `_do_banco`), sem os comentários da nota da retroativa; sem os
+  dois, a tela diz "sem leitura", nunca zero;
 - **a página** traz a visão do relatório que a analista manda ao cliente (`relatorio_chamados.dados`, 16/12/2026): Em
   andamento e Concluídos, com quem está e o histórico de status e comentários de cada chamado, o MESMO conteúdo do
   e-mail, no desenho das telas do cliente (`campo/chamados_cliente.html`);
-- **a usina** de cada cartão liga ao cadastro pelo nome do Fracttal ("Cliente - Usina - UF", o de-para da
-  `campo.responsaveis.Nomes`) e, sem ele, pelo nome curto. O cliente só vê os cartões das usinas DELE; o cartão do
+- **a usina** de cada cartão é a que o banco já ligou àquela OS (`usinas_por_os`, 22/12/2026) e, na OS que o banco ainda
+  não tem, a do nome do Fracttal ("Cliente - Usina - UF", o de-para da `campo.responsaveis.Nomes`) ou do nome curto. O
+  caso que criou a regra (Levi: "chamados de equipamentos é 0 mesmo? [...] Chamados é muito importante"): o nome inteiro
+  vem do catálogo de ativos, que fica na memória; sem ele, 72 dos 160 chamados da Thopen e os 76 da Athon não ligavam a
+  usina nenhuma, e a conta saía menor sem avisar. O cliente só vê os cartões das usinas DELE; o cartão do
   cliente que não ligou a nenhuma usina fica de fora e é contado (`sem_usina`), para a conferência.
 """
 from __future__ import annotations
@@ -39,15 +43,60 @@ def ler(app) -> dict:
     from ..inicio import chamados as IC
     ra, aw, obs_store, _rc = _clone(app)
     idade, d = ra._guardado_com_idade(("acomp", "TODOS"))
-    if not isinstance(d, dict) or idade is None:
-        return {"ok": False, "motivo": "O quadro de chamados ainda não foi lido neste servidor."}
     lista, ultimas, fins, status, erro_obs = IC._observacoes(app, obs_store)
+    if not isinstance(d, dict) or idade is None:
+        cartoes = _do_banco(aw, status, {} if erro_obs else obs_store.ticket_registrado_por_os())
+        if cartoes is None:
+            return {"ok": False, "motivo": "O quadro de chamados ainda não foi lido neste servidor."}
+        return {"ok": True, "cartoes": cartoes, "obs": lista, "notas": {}, "quando": "", "erro_obs": erro_obs, "motivo": "",
+                "do_banco": True}
     q = aw.montar_quadro(d.get("linhas") or [], d.get("tickets") or {}, ultimas, aw.agora_brt(), fins,
                          obs_lidas=not erro_obs, status=status)
     cartoes = [c for col in ("chegou", "ticket", "fim") for c in q["colunas"][col]]
     notas = {str(l.get("folio") or ""): l.get("note") or "" for l in d.get("linhas") or []}
     return {"ok": True, "cartoes": cartoes, "obs": lista, "notas": notas, "quando": str(d.get("quando") or ""),
             "erro_obs": erro_obs, "motivo": ""}
+
+
+def _do_banco(aw, status: dict, tickets: dict) -> list[dict] | None:
+    """Os cartões pelo fato do banco (`campo.responsaveis.LIVRO_CHAMADOS`), na forma do `acomp_web.cartao`, para quando a
+    cópia do quadro não está neste servidor; None sem o livro publicado. A coluna é a do quadro: em processo, em
+    andamento; em verificação ou concluído, nos finalizados. `status` = as trocas feitas na tela, que valem por cima do
+    publicado; `tickets` = os que o Nexus registrou."""
+    from . import responsaveis as R
+    from . import visao
+    linhas = visao._livro(R.LIVRO_CHAMADOS, R.ABA_CHAMADOS)
+    if not linhas:
+        return None
+    nome_equip = {D._id(r.get("equipamento_id")): str(r.get("descricao") or "")
+                  for r in visao._livro(R.LIVRO_EQUIP, R.ABA_EQUIP) if D._id(r.get("equipamento_id"))}
+    hoje, out = aw.agora_brt().date(), []
+    for r in linhas:
+        sit, os_ = str(r.get("situacao") or ""), D._id(r.get("os"))
+        if not os_ or sit not in ("aberto", "verificacao", "concluido"):
+            continue
+        k = str(os_)
+        ini, fim = R._dia_do_id(r.get("data_id_abertura")), R._dia_do_id(r.get("data_id_fim"))
+        st = aw.STATUS_CONCLUIDO if sit == "concluido" else str(status.get(k, r.get("status")) or "").strip()
+        codigo = str(r.get("codigo_ativo") or "")
+        out.append({"folio": k, "col": "chegou" if sit == "aberto" else "fim", "cliente": "", "usina": "", "code": codigo,
+                    "ativo_nome": R.nome_do_ativo(nome_equip.get(D._id(r.get("equipamento_id"))), codigo),
+                    "marca": str(r.get("fabricante") or ""), "tipo": str(r.get("componente") or ""),
+                    "ticket": str(tickets.get(k) or ""), "status_ch": st, "geral": aw.status_geral(st),
+                    "dias": max(0, (hoje - ini).days) if ini else None, "chegou": f"{ini:%d/%m/%Y}" if ini else "",
+                    "fim_iso": fim.isoformat() if fim else "", "retroativa": False})
+    return out
+
+
+def usinas_por_os() -> dict[str, int]:
+    """{nº da OS: o usina_id que o banco já ligou} (`nexus_chamados · fato_chamado`); {} sem o banco (valem os nomes)."""
+    from . import responsaveis as R
+    from . import visao
+    try:
+        return {str(D._id(r.get("os"))): D._id(r.get("usina_id"))
+                for r in visao._livro(R.LIVRO_CHAMADOS, R.ABA_CHAMADOS) if D._id(r.get("os")) and D._id(r.get("usina_id"))}
+    except Exception:       # noqa: BLE001 — sem o livro, liga pelo nome do cartão, como antes
+        return {}
 
 
 def _catalogo():
@@ -78,11 +127,12 @@ def usina_do_cartao(c: dict, nomes, catalogo=None) -> int | None:
     return None
 
 
-def do_cliente(cartoes: list[dict], usinas: set[int], nomes, catalogo=None) -> tuple[list[dict], int]:
-    """(os cartões das usinas do cliente, cada um com o `uid`; quantos cartões não ligaram a usina nenhuma)."""
+def do_cliente(cartoes: list[dict], usinas: set[int], nomes, catalogo=None, da_os=None) -> tuple[list[dict], int]:
+    """(os cartões das usinas do cliente, cada um com o `uid`; quantos cartões não ligaram a usina nenhuma). `da_os` =
+    `usinas_por_os()`: a usina que o banco já ligou à OS vale antes do nome."""
     out, sem_usina = [], 0
     for c in cartoes:
-        uid = usina_do_cartao(c, nomes, catalogo)
+        uid = (da_os or {}).get(str(c.get("folio") or "")) or usina_do_cartao(c, nomes, catalogo)
         if uid is None:
             sem_usina += 1
         elif uid in usinas:
@@ -105,10 +155,10 @@ def por_usina(cartoes: list[dict]) -> dict[int, list[dict]]:
 
 
 def numeros(cartoes: list[dict]) -> dict:
-    """O número do Comando: em andamento, quantos com o fabricante e os concluídos (90 dias, a coluna Finalizados)."""
+    """O número do Comando: em andamento e quantos com o fabricante. Os concluídos ficam na tela Chamados (22/12/2026,
+    Levi: "essa parte de concluída, eu não vejo necessidade de aparecer")."""
     abertos = [c for c in cartoes if c.get("col") in ABERTAS]
-    return {"n": len(abertos), "fabricante": sum(1 for c in abertos if c.get("geral") == "Fabricante"),
-            "concluidos": sum(1 for c in cartoes if c.get("col") == "fim")}
+    return {"n": len(abertos), "fabricante": sum(1 for c in abertos if c.get("geral") == "Fabricante")}
 
 
 def relatorio(app, cartoes: list[dict], leitura: dict, nome_de=None) -> dict:
@@ -128,4 +178,5 @@ def relatorio(app, cartoes: list[dict], leitura: dict, nome_de=None) -> dict:
     for x in d["abertos"]:
         com[x["com"]] = com.get(x["com"], 0) + 1
     d["com_quem"] = com
+    d["resumido"] = bool(leitura.get("do_banco"))       # sem a nota das OS: faltam os comentários antigos, e a tela diz
     return d

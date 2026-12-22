@@ -5,7 +5,12 @@
   <script>
     // data-nexus marca a casca para o OS Creator embutido (ponte.py). E o Nexus nunca fica dentro de moldura: se
     // um link do OS Creator trouxer uma página do Nexus para dentro dela, ela toma a janela.
-    try { if (window.top !== window.self) window.top.location.href = location.href; } catch (e) {}
+    // A exceção é o "Visualizar como celular" (static/ver-celular.js, 22/12/2026): a moldura com o nome dela e da mesma
+    // origem; na de outro site, ler a origem dá erro e vale a regra de sempre.
+    var noCelular = false;
+    try { noCelular = window.name === "nexus-celular" && window.parent !== window.self && window.parent.location.origin === location.origin; } catch (e) {}
+    if (noCelular) document.documentElement.setAttribute("data-celular", "");
+    else try { if (window.top !== window.self) window.top.location.href = location.href; } catch (e) {}
     {% include "_entrar_de_novo_js.html" %}
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -315,7 +320,8 @@
       {% if vista_cliente.modo %}<form method="post" action="{{ raiz }}/t/base/modo-cliente/sair">
         <input type="hidden" name="codigo" value="{{ codigo_casca }}">
         <button type="submit" class="item-inicio modo-cliente-sair" title="Sair do modo cliente"><i class="ph ph-sign-out" aria-hidden="true"></i><span>Sair do modo cliente</span></button>
-      </form>{% endif %}
+      </form>
+      {% if session.admin %}<button type="button" class="item-inicio modo-cliente-sair" data-ver-celular title="Visualizar como celular"><i class="ph ph-device-mobile" aria-hidden="true"></i><span>Visualizar como celular</span></button>{% endif %}{% endif %}
     </div>
     <div class="cli-itens">
     {% for x in vista_cliente.itens %}
@@ -388,6 +394,7 @@
   <script>window.NEXUS_LEMBRETE = {{ lembrete_insights|tojson }};</script>
   <script src="{{ url_for('static', filename='insights-supervisor.js') }}" defer data-diag-js="{{ url_for('static', filename='comando/diag-ia.js') }}"></script>
   {% endif %}
+  {% if session.admin and cliente_modo %}<script src="{{ url_for('static', filename='ver-celular.js') }}" defer></script>{% endif %}
   {% if session.admin and not cliente_modo %}
   {# o card do Modo cliente (07/11/2026): na frente, com o fundo desfocado; a lista vem do cadastro quando ele abre #}
   {# montado pelo JavaScript ao abrir: um formulário em toda página de administrador entrava nas telas que conferem os

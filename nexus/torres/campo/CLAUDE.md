@@ -2406,7 +2406,8 @@ hora prevista de chegada, pelo App) estão FORA.
     a **soma** da geração sobre a soma da meta, não a média dos % (a usina grande pesa mais).
   - Chamados de equipamento (desde 16/12/2026; até lá eram os chamados na distribuidora, do Andamento da Ronda COS):
     os chamados de garantia em andamento das usinas do cliente, do quadro de Garantias (`campo/chamados_do_cliente.py`),
-    quantos com o fabricante e os concluídos em 90 dias (a coluna Finalizados). Ver "O Modo cliente sem setores".
+    e quantos com o fabricante. Os concluídos saíram do Comando em 22/12/2026 (estão na tela Chamados). Ver "O Modo
+    cliente sem setores" e "O Comando com o mapa de bolinhas".
   - OS em aberto (o nome desde 16/12/2026; era "Ordens de serviço"): `fato_tarefa_os` pela régua do quadro "OS e manutenção" da Visão (`manutencao.tarefas_por_usina`): fora o
     backoffice, o Teste, a zeladoria e as OS de chamado. O número é o que **ainda vai ser feito** (a fazer + em
     execução); a concluída que espera a conferência da Grid fica à parte, porque na bancada a Athon tinha 382 de 422 em
@@ -2484,8 +2485,10 @@ Poço, aí embaixo tem Capitão Poço /PA". O esboço aprovado é local (`docs/m
   - **a usina** do cartão: o cartão traz a usina CURTA do Fracttal ("Timon 1"), que não é o nome do cadastro ("Timon
     100"). Liga pelo nome inteiro do Fracttal ("Athon - Timon 1 - MA", o de-para "Fracttal · Classificação 1"), que vem
     do catálogo de ativos (`ativos_central.atual().por_codigo`) pelo código do ativo do cartão; sem ele, pelo "Cliente -
-    Usina" e pelo nome curto. O cliente só vê os cartões que ligaram a usina DELE;
-  - **no Comando**: o número "Chamados de equipamento" (em andamento, com o fabricante, concluídos em 90 dias), a coluna
+    Usina" e pelo nome curto. O cliente só vê os cartões que ligaram a usina DELE. **Desde 22/12/2026 a primeira ligação
+    é pelo número da OS** (`usinas_por_os`, o fato `nexus_chamados · fato_chamado`); o nome só vale para a OS nova demais
+    para estar no fato;
+  - **no Comando**: o número "Chamados de equipamento" (em andamento e com o fabricante), a coluna
     Chamados e o detalhe da usina (OS, equipamento, fornecedor, há quantos dias, status), que leva à tela com o histórico
     daquele chamado aberto (`/t/campo/chamados?os=`). Os chamados na distribuidora saíram do Comando do cliente (o
     `chamados` vazio; a conta do Andamento segue no código, para a Grid);
@@ -2664,6 +2667,37 @@ da disponibilidade, baseado nas ocorrências"; "quero mais filtros"; "que seja p
   coluna Usina das Ocorrências.
 
 Prova: `tests/test_clientes_disponibilidade_22_12.py`.
+
+### O Comando com o mapa de bolinhas, os chamados pelo banco e o celular (22/12/2026)
+
+Levi, na mesma tarde, com a foto do Comando da Thopen: "as bolinhas, coloca ali que nem tá no mapa do COS"; "esses KPIs
+também dá para reduzir [...] essa parte de concluída. Eu não vejo necessidade de aparecer"; "Chamados é muito importante";
+"tem que ser responsivo e quero um botão de 'visualizar como celular' para administradores".
+
+- **Mapa** (`static/cliente-mapa.js`): uma bolinha por usina, com o desenho do monitoramento do COS (losango vermelho =
+  parada, anel âmbar com aviso = sem comunicação ou com perda, anel verde = gerando, cinza = sem leitura), sobre os
+  estados no estilo que ele aprovou. As que caem no mesmo lugar se afastam em espiral, com um fio até o lugar de verdade
+  (`afastar`). O nome das paradas e da escolhida aparece sempre; o das outras, com o zoom, ou todos em até 15 usinas
+  (`nomes`). Passar o mouse diz usina, situação e performance; clicar abre o detalhe; Tab e setas andam pelas usinas.
+- **Números:** quatro, numa faixa baixa: status, performance, chamados em andamento e OS em aberto. Sem concluído.
+- **Chamados não somem mais calados.** Dois buracos achados na conferência de 22/12: (1) sem o catálogo de ativos na
+  memória, o cartão ligava só pelo nome, e só 88 de 160 da Thopen e 0 de 76 da Athon achavam a usina, sem aviso nenhum:
+  agora liga pelo número da OS, no fato; (2) sem a cópia do quadro de Garantias a tela dizia "sem leitura", com os cartões
+  no banco: agora vêm do fato (`_do_banco`), e a tela avisa quando os comentários antigos não vieram.
+  - Conta de conferência (22/12, no fato): Thopen 157 em andamento em 46 usinas, Athon 72, Renogrid 29.
+- **Celular** (`static/cliente-celular.js`, o fim do `campo.css`): até 820 px a linha de toda tabela do cliente vira um
+  cartão (`.cli-cartoes`), com o nome da coluna em cima de cada campo, lido do cabeçalho; o campo vazio não ocupa lugar
+  (menos no Comando). Tabela nova do cliente nasce com `class="cli-cartoes ..."` e a regra de quem é o título e o selo
+  (o teste recusa a tabela sem a classe). As Ocorrências e os Chamados abrem de 30 em 30, com o "Mostrar mais".
+  - O detalhe da usina abre por cima da lista, com o "Voltar às usinas", que é também o voltar do aparelho.
+  - O Quadro da semana mostra um dia por vez, começando no de hoje.
+- **Visualizar como celular** (`static/ver-celular.js`): só o administrador no Modo cliente. A tela em que ele está, de
+  verdade, num aparelho de 390 por 844. O Nexus nunca fica em moldura (o `base.html` toma a janela); a exceção é a moldura
+  de nome `nexus-celular` e da mesma origem. Lá dentro (`data-celular`) somem os botões que o cliente não tem.
+- **A OS que não carregou** (sem o Fracttal e sem o retrato no banco) diz isso, e não "Não achamos esta OS".
+
+Prova: `tests/test_clientes_celular_mapa_22_12.py`; medido a 390, 768, 1440 e 1690 px nos dois temas: nenhuma tela do
+cliente passa da largura.
 
 ## Mapa de equipe (08/11/2026)
 

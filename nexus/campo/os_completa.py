@@ -434,7 +434,7 @@ def do_banco(o: dict) -> dict:
         tarefas.append({"n": n, "ativo": a["ativo"], "situacao": sit, "sit": cls, "programada": dia(a.get("programada"), "%d/%m"),
                         "fim": dia(a.get("fim"), "%d/%m") if a.get("fim") else ""})
     feito = _conta([{"feita": t["sit"] == "ok"} for t in tarefas])
-    return {"resumo": True, "os": o["os"], "tipo": o.get("tipo") or "OS", "status": rot, "status_cor": cor,
+    return {"resumo": True, "os": o["os"], "tipo": (o.get("tipo") or "OS").replace("_", " "), "status": rot, "status_cor": cor,
             "usinas": [o["usina"]] if o.get("usina") else [], "ativos": [t["ativo"] for t in tarefas],
             "feito": feito, "aberta": dia(o.get("aberta")), "programada": dia(o.get("programada")),
             "concluida": dia(o.get("concluida")), "tarefas": tarefas}

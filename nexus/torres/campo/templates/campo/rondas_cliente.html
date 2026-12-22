@@ -25,7 +25,7 @@
   <section class="vc-q cli-tab" aria-labelledby="cli-rondas-t">
     <div class="vc-q-cab"><h2 id="cli-rondas-t">Última ronda de cada usina</h2><span class="mudo">sujidade e vegetação de 1 a 5</span></div>
     {% if r.linhas %}
-    <div class="cn-tab"><table class="cli-ronda-tb">
+    <div class="cn-tab"><table class="cli-cartoes cli-ronda-tb cli-ronda-us">
       <thead><tr><th>Usina</th><th>Última ronda</th><th>Sujidade</th><th>Vegetação</th><th>Luvas isolantes</th><th>Observações</th><th>OS</th></tr></thead>
       <tbody>
       {% for x in r.linhas %}{% set u = x.ultima %}
@@ -43,6 +43,7 @@
     {% else %}<p class="mudo vc-vazio">Nenhuma ronda registrada nas suas usinas.</p>{% endif %}
   </section>
 </div>
+<script src="{{ url_for('static', filename='cliente-celular.js') }}"></script>
 {# a barra lateral e a caixa que amplia a foto: as mesmas das Rondas da Grid #}
 {% set do_cliente = true %}
 {% include 'campo/_ronda_fotos_caixa.html' %}

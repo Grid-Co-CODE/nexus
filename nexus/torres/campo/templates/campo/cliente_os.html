@@ -12,7 +12,7 @@
 {% else %}
 <div class="osx osx-pagina"><section class="det" aria-labelledby="titulo-os">
   <header class="det-top"><div class="det-num"><div class="det-os" id="titulo-os">OS {{ numero }}</div><div class="det-num-sub">Ordem de serviço</div></div></header>
-  <div class="det-corpo"><p class="det-aviso" role="status">Não achamos esta OS entre as das suas usinas.</p></div>
+  <div class="det-corpo"><p class="det-aviso" role="status">{% if falhou %}A OS não carregou agora. Tente de novo em instantes.{% else %}Não achamos esta OS entre as das suas usinas.{% endif %}</p></div>
   <footer class="det-foot"><span class="os-cresce"></span><a class="det-b ghost" href="{{ raiz }}{{ volta }}">Fechar</a></footer>
 </section></div>
 {% endif %}

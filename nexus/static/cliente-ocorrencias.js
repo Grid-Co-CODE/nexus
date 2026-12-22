@@ -69,6 +69,11 @@
     return !!ini && ini <= iso && (!fim || fim >= iso);
   }
 
+  // no celular a lista abre em partes (static/cliente-celular.js)
+  var mais = document.querySelector("[data-cli-mais]");
+  var lista = mais && window.CliCelular ? window.CliCelular.partes(mais, function () {
+    return linhas.filter(function (l) { return !l.hidden; }); }) : null;
+
   function aplicar() {
     var pedido = {}, q = busca ? sem(busca.value) : "", n = 0, abertas = 0, tempos = [];
     NOMES.forEach(function (k) { pedido[k] = escolhido(k); });
@@ -91,6 +96,7 @@
       document.querySelector("[data-cli-sem-dia]").hidden = !!dia;
       if (dia) chip.querySelector(".fo-chip-v").textContent = curto(dia);
     }
+    if (lista) lista.aplicar(true);
     desenhar(pedido.usina || []);
     // o endereço e o Excel acompanham
     var u = new URLSearchParams();

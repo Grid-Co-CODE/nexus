@@ -10,7 +10,7 @@ import time
 
 import pytest
 from test_campo_responsaveis import manut, tela  # noqa: F401  (fixtures)
-from test_campo_visao import banco  # noqa: F401
+from test_campo_visao import _aba, banco  # noqa: F401
 from test_campo_visao_cliente_0511 import cliente_tela  # noqa: F401
 
 from nexus.campo import chamados_do_cliente as CDC
@@ -102,12 +102,14 @@ def test_o_comando_conta_os_chamados_de_equipamento_do_cliente(cliente_tela, mod
     html = modo_cliente.get("/t/campo/cliente").get_data(as_text=True)
     numeros = html.split('class="vc-numeros"', 1)[1].split('<section class="vc-q"', 1)[0]
     assert "Chamados de equipamento" in numeros and "<b>1</b> em andamento" in numeros
-    assert "1 concluído em 90 dias" in numeros
+    assert "em 90 dias" not in numeros                                   # 22/12/2026: o concluído fica na tela Chamados
     det = html.split('id="vc-det-1"', 1)[1].split("</section>", 1)[0]
     assert "/t/campo/chamados?os=9101" in det
 
 
-def test_sem_a_copia_do_quadro_a_tela_avisa_e_o_comando_fica_sem_leitura(cliente_tela, modo_cliente, quadro):
+def test_sem_a_copia_do_quadro_e_sem_o_banco_a_tela_avisa_e_o_comando_fica_sem_leitura(cliente_tela, modo_cliente, quadro,
+                                                                                       tela):  # noqa: F811
+    _aba(tela, "nexus_chamados", "fato_chamado", [])    # com o fato, valem os chamados do banco (22/12/2026)
     with quadro._MEMO_LOCK:
         quadro._MEMO.pop(("acomp", "TODOS"), None)
     html = modo_cliente.get("/t/campo/chamados").get_data(as_text=True)
@@ -285,7 +287,8 @@ def test_sem_o_fracttal_o_card_e_o_mesmo_com_o_resumo_do_banco(cliente_tela, mod
         assert modo_cliente.get("/t/campo/cliente/os/902?parcial=1").status_code == 404
         p = modo_cliente.get("/t/campo/cliente/os/902")
         assert p.status_code == 404 and 'class="osx osx-pagina"' in p.get_data(as_text=True)
-        assert "Não achamos esta OS" in p.get_data(as_text=True)
+        # sem o Fracttal não dá para dizer que a OS não existe (22/12/2026)
+        assert "não carregou agora" in p.get_data(as_text=True) and "Não achamos" not in p.get_data(as_text=True)
     finally:
         fracttal.usar_fornecedor(None)
         OC.limpar()

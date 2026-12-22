@@ -403,19 +403,18 @@ def test_no_modo_cliente_a_tela_mostra_a_sintese(cliente_tela, modo_cliente):
     numeros = html.split('class="vc-numeros"', 1)[1].split('<section class="vc-q"', 1)[0]
     assert "<b>1</b> de 2 gerando" in numeros and "1 parada" in numeros
     assert "92,5%</b> do esperado" in numeros                            # (850 + 1000) ÷ (1000 + 1000), a soma
-    assert "sem leitura" in numeros                                       # o Andamento não está ligado nos testes
+    assert "<b>1</b> em andamento" in numeros                            # sem a cópia do quadro, os chamados do banco
     # as OS EM ABERTO, com o que conta escrito (16/12/2026: "poderia explicar melhor o que OS usa, o que OS abertas")
     assert "OS em aberto" in numeros and "<b>1</b> por concluir" in numeros   # a OS 901 da Brodowski 1
-    assert "As já concluídas não entram." in numeros
+    assert "conclu" not in numeros.replace("por concluir", "")            # 22/12/2026: sem as concluídas
     # a Próxima visita saiu dos números (16/12/2026: "já tem uma coluna falando a mesma coisa"); fica na coluna
     assert "Próxima visita" not in numeros and "Amanhã 08:00" not in numeros
     tabela = html.split('<section class="vc-q"', 1)[1]
     assert "Amanhã 08:00" in tabela
     assert tabela.index("Altair") < tabela.index("Brodowski 1")           # a parada primeiro
-    # os chamados de EQUIPAMENTO no lugar dos da distribuidora (16/12/2026): sem o quadro de Garantias nos testes,
-    # "sem leitura" com o aviso
+    # os chamados de EQUIPAMENTO no lugar dos da distribuidora (16/12/2026); sem o quadro, os do banco (22/12/2026)
     assert "Chamados de equipamento" in numeros and "distribuidora" not in numeros
-    assert "Não consegui ler os chamados de equipamento" in html
+    assert "Não consegui ler os chamados de equipamento" not in html
     assert "De onde vem cada número" not in html                         # a explicação interna é da Grid
 
 
@@ -466,13 +465,13 @@ def test_o_painel_mostra_os_chamados_de_equipamento_da_usina(cliente_tela, modo_
         f, e = original(b, uids, hoje, *a, **k)
         f["chamados_eq"] = {"por_usina": {1: [{"os": "7001", "ativo": "Inversor 3", "marca": "Fabricante X",
                                                "status": "Aguardando peça", "com": "Fabricante", "dias": 12}]},
-                            "numeros": {"n": 1, "fabricante": 1, "concluidos": 2}}
+                            "numeros": {"n": 1, "fabricante": 1}}
         e.pop("chamados_eq", None)
         return f, e
     monkeypatch.setattr(CT, "_fontes", _com_chamados)
     html = logado.get("/t/campo/cliente?cliente=1&usina=1").get_data(as_text=True)
     numeros = html.split('class="vc-numeros"', 1)[1].split('<section class="vc-q"', 1)[0]
-    assert "<b>1</b> em andamento" in numeros and "1 com o fabricante" in numeros and "2 concluídos em 90 dias" in numeros
+    assert "<b>1</b> em andamento" in numeros and "1 com o fabricante" in numeros
     assert "<th>Chamados</th>" in html and "<th>Distribuidora</th>" not in html
     det = html.split('id="vc-det-1"', 1)[1].split("</section>", 1)[0]
     assert "/t/campo/chamados?os=7001" in det and "Inversor 3 · Fabricante X · há 12 d" in det

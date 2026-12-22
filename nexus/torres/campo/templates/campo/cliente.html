@@ -35,7 +35,7 @@
           Garantias (Chamados), e com quem está cada um. O histórico de cada chamado fica na tela Chamados.</p>
           <p><b>OS em aberto:</b> só as OS do Fracttal que ainda não terminaram (programadas sem início e em execução), com a
           régua do quadro "OS e manutenção" da Visão do responsável: fora o backoffice, o Teste, a zeladoria e as OS de
-          chamado. As concluídas do histórico não entram; as que esperam a conferência da Grid aparecem à parte.</p>
+          chamado. As concluídas não entram, nem as que esperam a conferência da Grid (essas ficam no detalhe da usina).</p>
           <p><b>Próxima visita:</b> a coluna da tabela, pela programação do PCM (o Quadro da semana).</p>
           {% if not modo_cliente %}<p><b>Fica de fora, de propósito:</b> nomes e telefones de técnicos, custos, horas, comentários internos da OS
           e a causa da falha antes da análise da Engenharia.</p>{% endif %}
@@ -74,7 +74,9 @@
   </header>
   {% endif %}
 
-  <div class="vc-numeros">
+  {# só o que está em aberto, uma nota por número (22/12/2026, Levi: "esses KPIs também dá para reduzir [...] essa parte
+     de concluída, eu não vejo necessidade de aparecer"): os concluídos ficam nas telas Chamados e Quadro da semana #}
+  <div class="vc-numeros" id="vc-numeros">
     {% call numero('power', 'Status das usinas') %}
       {% if k.status %}<p class="vc-num-v"><b>{{ k.status.valor }}</b> de {{ k.status.de }} {{ k.status.rotulo }}</p>
         <p class="vc-selos">{% for n, rot, tom in k.status.selos %}<span class="cn-pill cn-{{ tom }}">{{ n }} {{ rot }}</span>{% endfor %}</p>
@@ -82,14 +84,14 @@
     {% endcall %}
     {% call numero('chart-line-up', ('Performance de ' ~ mes_nome) if mes_outro else 'Performance do mês') %}
       {% if k.perf.pct is not none %}<p class="vc-num-v"><b class="cn-t-{{ k.perf.tom }}">{{ ('%.1f'|format(k.perf.pct))|replace('.', ',') }}%</b> do esperado</p>
-        <p class="vc-num-d">{{ k.perf.usinas }} usina{{ 's' if k.perf.usinas != 1 }} com meta no Gerencial</p>
+        <p class="vc-num-d">{{ k.perf.usinas }} usina{{ 's' if k.perf.usinas != 1 }} com meta</p>
       {% else %}{{ sem_leitura() }}{% endif %}
     {% endcall %}
     {# os chamados de EQUIPAMENTO (16/12/2026, Levi: "Troca os chamados na distribuidora por chamados mesmo, chamados em
        equipamentos"): o quadro de Garantias (campo/chamados_do_cliente.py); o detalhe e o histórico na tela Chamados #}
     {% call numero('headset', 'Chamados de equipamento') %}
       {% if cheq %}<p class="vc-num-v"><b>{{ cheq.numeros.n }}</b> em andamento</p>
-        <p class="vc-num-d">{% set partes = [] %}{% if cheq.numeros.fabricante %}{% set _ = partes.append(cheq.numeros.fabricante ~ ' com o fabricante') %}{% endif %}{% if cheq.numeros.concluidos %}{% set _ = partes.append(cheq.numeros.concluidos ~ (' concluídos' if cheq.numeros.concluidos != 1 else ' concluído') ~ ' em 90 dias') %}{% endif %}{{ partes|join(' · ') if partes else ('nenhum em andamento' if not cheq.numeros.n else '') }}</p>
+        {% if cheq.numeros.fabricante %}<p class="vc-num-d">{{ cheq.numeros.fabricante }} com o fabricante</p>{% endif %}
       {% else %}{{ sem_leitura() }}{% endif %}
     {% endcall %}
     {# as OS EM ABERTO, com o que conta escrito no número (16/12/2026, Levi: "poderia explicar melhor o que OS usa, o que
@@ -97,8 +99,7 @@
        visita saiu daqui no mesmo dia ("não faz diferença alguma, já que já tem uma coluna falando a mesma coisa") #}
     {% call numero('wrench', 'OS em aberto') %}
       {% if k.os is not none %}<p class="vc-num-v"><b>{{ k.os.n }}</b> por concluir</p>
-        <p class="vc-num-d">{{ k.os.programadas }} programada{{ 's' if k.os.programadas != 1 }}, sem início · {{ k.os.execucao }} em execução</p>
-        <p class="vc-num-d">{% if k.os.verificacao %}+ {{ k.os.verificacao }} concluída{{ 's' if k.os.verificacao != 1 }}, na conferência da Grid. {% endif %}As já concluídas não entram.</p>
+        <p class="vc-num-d">{{ k.os.programadas }} programada{{ 's' if k.os.programadas != 1 }} · {{ k.os.execucao }} em execução</p>
       {% else %}{{ sem_leitura() }}{% endif %}
     {% endcall %}
   </div>
@@ -120,12 +121,12 @@
   {% endmacro %}
   <div class="vc-corpo">
   <div class="cli-col">
-  {# o mapa (22/12/2026, Levi: "o mapa refaça e me mostre um esboço"; "Gostei do estilo dos mapas"): cada usina é um módulo
-     na cor do status, no desenho do Brasil do COS. Só a posição no desenho vem à página, nunca a coordenada #}
+  {# o mapa (22/12/2026, Levi: "o mapa refaça e me mostre um esboço"; "Gostei do estilo dos mapas"; e "as bolinhas, coloca ali
+     que nem tá no mapa do COS"): uma bolinha por usina na cor do status, no desenho do Brasil do COS. Só a posição no desenho vem à página, nunca a coordenada #}
   {% if mapa %}
   <section class="vc-q cli-mapa-q" aria-labelledby="cli-mapa-t">
     <header class="vc-q-cab"><h2 id="cli-mapa-t">Onde estão as usinas</h2>
-      <p class="cli-mapa-leg">{% for tom, rot in mapa.legenda %}<span><i class="cli-mod cli-mod--{{ tom }}" aria-hidden="true"></i>{{ rot }}</span>{% endfor %}</p></header>
+      <p class="cli-mapa-leg">{% for tom, rot in mapa.legenda %}<span><i class="cli-pt cli-pt--{{ tom }}" aria-hidden="true"></i>{{ rot }}</span>{% endfor %}</p></header>
     <div class="cli-mapa" id="cli-mapa" data-geo="{{ url_for('static', filename='cos/mapa-brasil.json') }}"></div>
     {% if mapa.fora %}<p class="mudo cli-mapa-fora">{% if mapa.fora|length <= 8 %}Ainda sem posição no mapa: {{ mapa.fora|join(', ') }}.{% else %}{{ mapa.fora|length }} usinas ainda sem posição no mapa.{% endif %}</p>{% endif %}
     <script type="application/json" id="cli-mapa-dados">{{ mapa.pontos|tojson }}</script>
@@ -135,8 +136,8 @@
   <section class="vc-q" aria-labelledby="vc-usinas">
     <header class="vc-q-cab"><h2 id="vc-usinas">Usinas</h2><p class="mudo">quem precisa de atenção vem primeiro · clique para o detalhe</p></header>
     {% if s.linhas or s.normais %}
-    <div class="cn-tab vc-tab"><table>
-      <thead><tr><th>Usina</th><th>Status</th><th>Performance do mês</th><th title="Horas de sol em que a usina esteve pronta para gerar, pelas ocorrências do COS, até ontem. Falha da distribuidora não conta.">Disponibilidade</th><th>Chamados</th><th>OS em aberto</th><th>Próxima visita</th></tr></thead>
+    <div class="cn-tab vc-tab"><table class="cli-cartoes cli-cmd-tb">
+      <thead><tr><th>Usina</th><th>Status</th><th data-curto="Performance">Performance do mês</th><th title="Horas de sol em que a usina esteve pronta para gerar, pelas ocorrências do COS, até ontem. Falha da distribuidora não conta.">Disponibilidade</th><th>Chamados</th><th>OS em aberto</th><th>Próxima visita</th></tr></thead>
       <tbody>
         {# todas de uma vez (22/12/2026, Levi: "Em comando quero que apareça todas as usinas de uma vez"): as sem
            pendência ficavam num recolhido no fim #}
@@ -148,6 +149,7 @@
   </div>
   {% if s.linhas or s.normais %}
   <aside class="vc-det" aria-label="Detalhe da usina">
+    <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno vc-det-fecha"><i class="ph ph-arrow-left" aria-hidden="true"></i>Voltar às usinas</button>
     {% for x in s.linhas + s.normais %}
     <section id="vc-det-{{ x.usina_id }}" class="vc-det-u"{% if x.usina_id != sel %} hidden{% endif %}>
       <header class="vc-det-cab">
@@ -182,13 +184,31 @@
   </div>
   {% endif %}
 </div>
+<script src="{{ url_for('static', filename='cliente-celular.js') }}"></script>
 <script>
 /* o detalhe da usina sem recarregar: a linha clicada abre o painel dela (o endereço guarda a escolha); na tela
-   estreita o painel fica abaixo da tabela, e a página desce até ele */
+   estreita o painel fica abaixo da tabela, e a página desce até ele; no celular ele abre por cima da lista, com o Voltar
+   (22/12/2026: abaixo de 75 cartões ninguém o acharia), que é também o voltar do aparelho */
 (function () {
   var det = document.querySelector('.vc-det');
   if (!det) return;
-  var estreita = window.matchMedia('(max-width: 1279px)');
+  var estreita = window.matchMedia('(max-width: 1279px)'), celular = window.matchMedia('(max-width: 820px)');
+  var fecha = det.querySelector('.vc-det-fecha'), aberto = false;
+  det.classList.add('vc-det--folha');
+  function folha(sim) {
+    aberto = sim;
+    det.classList.toggle('aberta', sim);
+    document.documentElement.classList.toggle('vc-com-folha', sim);
+    if (sim) { det.setAttribute('role', 'dialog'); det.setAttribute('aria-modal', 'true'); det.scrollTop = 0; fecha.focus(); return; }
+    det.removeAttribute('role'); det.removeAttribute('aria-modal');
+    var a = document.querySelector('.vc-linha.vc-sel .vc-ir');
+    if (a) a.focus();
+  }
+  fecha.addEventListener('click', function () { history.back(); });
+  window.addEventListener('popstate', function () { if (aberto) folha(false); });
+  // no painel, e não na página: com o card da OS aberto por cima, o Esc fecha só o card
+  det.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && aberto) history.back(); });
+  celular.addEventListener('change', function () { if (aberto && !celular.matches) history.back(); });      // virou o aparelho
   function abrir(id) {
     var alvo = document.getElementById('vc-det-' + id);
     if (!alvo) return;
@@ -199,8 +219,9 @@
     document.dispatchEvent(new CustomEvent('cliente:usina', {detail: String(id)}));      // o mapa acende a mesma
     var u = new URL(location.href);
     u.searchParams.set('usina', id);
+    if (celular.matches && !aberto) { history.pushState(null, '', u); folha(true); return; }
     history.replaceState(null, '', u);
-    if (estreita.matches) {           // o painel abaixo da tabela: desce até ele, sem ficar sob o topo fixo da casca
+    if (estreita.matches && !aberto) {           // o painel abaixo da tabela: desce até ele, sem ficar sob o topo fixo da casca
       var topo = document.querySelector('header.topo');
       window.scrollTo(0, det.getBoundingClientRect().top + window.scrollY - (topo ? topo.offsetHeight : 0) - 8);
     }

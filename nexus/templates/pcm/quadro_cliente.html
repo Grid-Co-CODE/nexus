@@ -30,7 +30,7 @@
       <input type="search" id="cli-kb-f" placeholder="Filtrar usina" list="cli-kb-us" autocomplete="off"></label>
     <datalist id="cli-kb-us">{% for u in kb.usinas %}<option value="{{ u }}">{% endfor %}</datalist>
   </div>
-  <div class="q-rolo" tabindex="0" aria-label="Quadro da semana, rolagem horizontal">
+  <div class="q-rolo cli-kb-rolo" tabindex="0" aria-label="Quadro da semana, rolagem horizontal">
     <div class="q-quadro" style="--cols:{{ kb.colunas|length or 1 }}">
     {% for c in kb.colunas %}
       <section class="q-col{% if c.hoje %} cli-kb-hoje{% endif %}" aria-label="{{ c.nome }} {{ c.data }}">
@@ -60,6 +60,9 @@
 /* o filtro da usina sem recarregar (a regra do Nexus: filtro digitável); some o cartão que não é da usina e refaz o
    número do dia */
 (function () {
+  // no celular aparece um dia por vez: abre no de hoje
+  var rolo = document.querySelector('.cli-kb-rolo'), hoje = document.querySelector('.cli-kb-hoje');
+  if (rolo && hoje && window.matchMedia('(max-width: 640px)').matches) rolo.scrollLeft = hoje.offsetLeft - rolo.offsetLeft;
   var f = document.getElementById('cli-kb-f');
   if (!f) return;
   function sem(s) { return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }

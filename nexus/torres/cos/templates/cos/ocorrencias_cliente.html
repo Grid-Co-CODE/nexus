@@ -56,7 +56,7 @@
   <section class="vc-q cli-tab" aria-labelledby="cli-oc-t">
     <div class="vc-q-cab"><h2 id="cli-oc-t">Ocorrências</h2><span class="mudo" data-cli-sem-dia>as em andamento no alto</span>
       <span class="fo-chip" data-cli-dia hidden><i>Dia:</i><span class="fo-chip-v"></span><button type="button" class="fo-chip-x" aria-label="Ver todos os dias" title="Ver todos os dias">×</button></span></div>
-    <div class="cn-tab"><table class="cli-oc-tb" data-dia="{{ dia }}">
+    <div class="cn-tab"><table class="cli-cartoes cli-oc-tb" data-dia="{{ dia }}">
       <thead><tr><th>OS</th><th>Indisponível</th><th>Início</th><th>Normalização</th><th class="cli-oc-onde">Usina</th><th>Proteções</th><th>Geração parou</th></tr></thead>
       <tbody>{% for x in r.linhas %}{% set c = chaves(x) %}
         <tr{% if x.os %} class="cli-oc-l"{% endif %} data-busca="{{ texto_da_busca(x) }}"{% for k, v in c.items() %} data-{{ k }}="{{ v|join('|') }}"{% endfor %} data-ini="{{ x.inicio.strftime('%Y-%m-%d') if x.inicio else '' }}" data-fim="{{ x.volta.strftime('%Y-%m-%d') if x.volta else '' }}"{% if not x.andamento and x.hora_real and x.fora is not none %} data-min="{{ x.fora }}"{% endif %}>
@@ -69,9 +69,11 @@
           <td>{% if x.geracao %}<span class="cn-pill cn-{{ x.geracao[1] }}">{{ x.geracao[0] }}</span>{% else %}<span class="mudo">—</span>{% endif %}</td>
         </tr>{% endfor %}</tbody>
     </table></div>
+    <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno cli-mais" data-cli-mais hidden></button>
     <p class="mudo vc-vazio" id="cli-oc-nada" hidden></p>
   </section>
   {% else %}<p class="mudo vc-vazio">Nenhuma ocorrência nas {{ 'outras' if sem_leitura else 'suas' }} usinas em {{ mes_nome }}.</p>{% endif %}
+  <script src="{{ url_for('static', filename='cliente-celular.js') }}"></script>
   <script src="{{ url_for('static', filename='cliente-ocorrencias.js') }}"></script>
   {% endif %}
 </div>
