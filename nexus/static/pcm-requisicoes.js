@@ -2,7 +2,8 @@
    (/os/_nexus/inventario/requisicoes: o cookie dele só chega em /os); os endereços vêm dos data-* da página e do pedaço, postos
    pela raiz, e passam pelo nexusRota. Ao chegar a lista, a página pede o automático das de Rank B e C (data-rq-auto-pode e
    data-rq-auto-n do pedaço; na sessão de quem abriu) e acompanha o andamento pelo automatico.json, a cada 3 s; no fim, relê a
-   lista. "Aceitar" e "Recusar" pedem a confirmação e mandam o comentário (o do Recusar é obrigatório); o ok recarrega a página,
+   lista. A peça controlada por serial (data-rq-serie) manda a série que sai, contada aqui antes de perguntar. "Aceitar" e
+   "Recusar" pedem a confirmação e mandam o comentário (o do Recusar é obrigatório); o ok recarrega a página,
    que mostra o aviso, e o erro aparece na própria requisição, com o link do login quando falta. */
 (function () {
   var lista = document.querySelector("[data-rq-lista]");
@@ -98,12 +99,26 @@
       campo.focus();
       return;
     }
+    var corpo = {comentario: campo ? campo.value : ""}, falta = null;
+    Array.prototype.forEach.call(form.querySelectorAll("[data-rq-serie]"), function (g) {
+      var marcadas = Array.prototype.map.call(g.querySelectorAll("input:checked"), function (i) { return i.value; });
+      if (marcadas.length !== Number(g.getAttribute("data-rq-serie-n"))) falta = falta || g;
+      (corpo.series = corpo.series || {})[g.getAttribute("data-rq-serie")] = marcadas;
+    });
+    if (falta) {
+      var primeira = falta.querySelector("input"), quantas = falta.getAttribute("data-rq-serie-n");
+      if (erro) escrever(erro, primeira ? "Escolha " + quantas + (quantas === "1" ? " número" : " números") + " de série da " +
+                                          falta.getAttribute("data-rq-serie-cod") + "."
+                                        : "Sem os números de série no Fracttal, esta requisição não sai.");
+      if (primeira) primeira.focus();
+      return;
+    }
     if (!window.confirm(pergunta)) return;
     var botao = form.querySelector('button[type="submit"]');
     if (botao) botao.disabled = true;
     fetch(window.nexusRota(form.getAttribute("data-rq-url")), {
       method: "POST", credentials: "same-origin", headers: {"Accept": "application/json", "Content-Type": "application/json"},
-      body: JSON.stringify({comentario: campo ? campo.value : ""})
+      body: JSON.stringify(corpo)
     }).then(json).then(function (x) {
       if (x.r.ok && x.d.ok) { window.location.assign(window.nexusRota(x.d.volta || window.location.pathname)); return; }
       if (erro) escrever(erro, x.d.erro || ("O Nexus não respondeu como esperado (HTTP " + x.r.status + "): pode ter gravado. " +

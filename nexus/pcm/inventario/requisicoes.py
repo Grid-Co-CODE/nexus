@@ -27,6 +27,9 @@ Regras, com o caso que as criou:
     roda num processo só), e a segunda leva 409.
 - **O id da peça é o `id_item_original`** (o do catálogo, o do saldo e da dimensão; provado em 12/11/2026: na linha da
   requisição, o `id_item` é o id da peça naquele almoxarifado, outro número). As linhas vão cruas na saída.
+- **A peça "Controlado por serial" leva a série que sai** (22/12/2026, provado no TESTE - PA, OS 23161): sem ela, o Fracttal
+  aprovava a requisição e recusava a saída (`ALERT_IN_BY_SERIAL`), e a requisição ficava pela metade. O PCM escolhe a série no
+  Aceitar (`_com_as_series`), conferida ANTES de aprovar; a de lote não foi provada e se aceita na tela do Fracttal.
 - **O que fica na Falhas e o que tenta de novo:** o "não" do Fracttal (`Recusado`) e a resposta incerta tiram a requisição do
   automático e ficam à vista; a pausa (429) e o login vencido não registram falha (nada foi feito) e a próxima abertura tenta.
   O saldo é conferido ANTES de aprovar (a peça que não tem o bastante não chega a "aprovada, saída falhou").
@@ -169,8 +172,8 @@ def pecas_com_curva(linhas: list[dict], curvas: dict | None) -> list[dict]:
     """As peças da requisição (as linhas do `movements_details_list`) para a tela e a regra: o id da peça NO CATÁLOGO (o
     `id_item_original`, com o `id_item` só de reserva; a revisão, I2: o `id_item` da linha é o da peça naquele almoxarifado), o
     código, o nome, a quantidade, o pendente e a CURVA, a letra do Rank da peça no Fracttal pelo código (`curvas`, do
-    `contexto`; "" é a curva desconhecida). A desconhecida nunca é A nem B nem C. As linhas em si não mudam (a saída as manda
-    cruas)."""
+    `contexto`; "" é a curva desconhecida). A desconhecida nunca é A nem B nem C. `linha` é o id da linha (a escolha das séries
+    é por ela) e `controle`, "serial", "lote" ou "". As linhas em si não mudam (a saída as manda cruas)."""
     out = []
     for l in linhas:
         codigo = " ".join(str(l.get("code") or "").split())
@@ -179,14 +182,59 @@ def pecas_com_curva(linhas: list[dict], curvas: dict | None) -> list[dict]:
                     "id_linha": A.id_ou_vazio(l.get("id_item")), "codigo": codigo,
                     "nome": " ".join(str(l.get("items_description") or "").split()),
                     "unidade": " ".join(str(l.get("units_description") or "").split()).lower(), "qtd": _num(l.get("qty")),
-                    "pendente": _num(l.get("qty_pending")), "curva": curva if curva in ("A", "B", "C") else ""})
+                    "pendente": _num(l.get("qty_pending")), "curva": curva if curva in ("A", "B", "C") else "",
+                    "linha": A.id_ou_vazio(l.get("id")), "controle": E.controle_da_linha(l)})
     return out
 
 
 def de_quem(pecas: list[dict] | None) -> str:
     """"sozinha" quando TODAS as peças são Rank B ou C conhecidas (o Nexus aceita sozinho); senão "pcm" (uma A, uma de curva
-    desconhecida, ou as peças que não se leram: o PCM decide)."""
-    return "sozinha" if pecas and all(p["curva"] in CURVAS_SOZINHAS for p in pecas) else "pcm"
+    desconhecida, uma controlada por serial ou lote, que alguém precisa dizer qual sai, ou as peças que não se leram)."""
+    return "sozinha" if pecas and all(p["curva"] in CURVAS_SOZINHAS and not p["controle"] for p in pecas) else "pcm"
+
+
+def _com_as_series(estoque, almox: str, linhas: list[dict], pecas: list[dict], escolhidas: dict | None) -> list[dict]:
+    """As linhas da saída, com o `serial_numbers` da peça "Controlado por serial": a linha da série como o Fracttal a devolve,
+    com o `selected` da tela dele (o corpo provado em 22/12/2026). `escolhidas`: `{id da linha: [séries]}`; sem escolha, só
+    quando o almoxarifado tem exatamente as séries pedidas (não há o que escolher). Roda antes de aprovar, e o que não fecha é
+    `Conflito`: nada foi enviado. Põe as séries em `p["series"]`, para o livro."""
+    out, usadas = [], set()
+    for l, p in zip(linhas, pecas):
+        controle, nome = estoque.controle(almox, p["id_item"]), p["codigo"] or f"peça {p['id_item']}"
+        if controle == "lote":
+            raise Conflito(f"A {nome} é controlada por lote, e o Nexus não informa o lote que sai: aceite na tela do Fracttal. "
+                           "Nada foi enviado.")
+        if controle != "serial":
+            out.append(l)
+            continue
+        qtd = p["qtd"] or 0
+        if qtd <= 0 or qtd != int(qtd):
+            raise Conflito(f"A {nome} é controlada por serial e a requisição pede {qtd:g}: só sai em unidades inteiras. Nada foi "
+                           "enviado.")
+        tem = {s: x for s, x in estoque.linhas_de_serie(almox, p["id_item"]).items() if (p["id_item"], s) not in usadas}
+        if len(tem) < qtd:
+            raise Conflito(f"A {nome} tem {len(tem)} número(s) de série neste almoxarifado e a requisição pede {qtd:g}: acerte as "
+                           "séries no Fracttal antes. Nada foi enviado.")
+        saem = (escolhidas or {}).get(p["linha"]) or (list(tem) if len(tem) == qtd else [])
+        if len(saem) != qtd or len(set(saem)) != len(saem):
+            raise Conflito(f"A {nome} é controlada por serial: escolha {qtd:g} número(s) de série para sair. Nada foi enviado.")
+        fora = [s for s in saem if s not in tem]
+        if fora:
+            raise Conflito(f"A série {fora[0]} da {nome} não está mais neste almoxarifado: recarregue a página. Nada foi enviado.")
+        usadas |= {(p["id_item"], s) for s in saem}
+        p["series"] = list(saem)
+        out.append({**l, "serial_numbers": [{**tem[s], "selected": True} for s in saem]})
+    return out
+
+
+def series_do_corpo(valor) -> dict[str, list[str]]:
+    """As séries escolhidas na tela, `{id da linha: [séries]}`, do JSON do Aceitar; o que não tem essa cara é ValueError."""
+    if valor in (None, {}):
+        return {}
+    if not isinstance(valor, dict) or not all(isinstance(v, list) and all(isinstance(s, str) for s in v)
+                                              for v in valor.values()):
+        raise ValueError("As séries escolhidas não chegaram como esperado: recarregue a página. Nada foi enviado.")
+    return {str(k): [s.strip() for s in v if s.strip()] for k, v in valor.items()}
 
 
 def _pecas_do_evento(pecas: list[dict]) -> list[dict]:
@@ -362,6 +410,13 @@ def montar(cfg, estoque, ctx: dict, agora: datetime | None = None) -> dict:
                 x["pecas"] = pecas_com_curva(pecas_guardadas(estoque, r["id"]), ctx["curvas"])
             except Exception as ex:      # noqa: BLE001 — a rede de uma não derruba a lista (N2)
                 x["erro_pecas"] = f"não consegui ler as peças agora ({type(ex).__name__})"
+            for p in x["pecas"] or []:
+                if p["controle"] == "serial":        # uma leitura a mais, só da peça com série: é o que o PCM escolhe
+                    try:
+                        p["series"] = sorted(estoque.linhas_de_serie(r["id_almox"], p["id_item"]))
+                    except Exception:    # noqa: BLE001 — idem: a tela diz que não leu, e o Aceitar confere de novo
+                        p["series"] = None
+            x["controle"] = next((c for c in ("lote", "serial") if any(p["controle"] == c for p in x["pecas"] or [])), "")
             x["de_quem"] = de_quem(x["pecas"])
             x["rank_a"] = any(p["curva"] == "A" for p in x["pecas"] or [])
             sozinha = x["de_quem"] == "sozinha" and depois_do_corte(r)
@@ -533,7 +588,8 @@ def _falha(cfg, ctx, r, quem_, por: str, passo: str, motivo: str, pecas: list[di
 
 
 def aceitar(cfg, estoque, id_requisicao, *, por: str, ctx: dict, quem_: dict, conta: dict | None,
-            responsavel: dict | None, comentario: str = "", agora: datetime | None = None) -> dict:
+            responsavel: dict | None, comentario: str = "", series: dict | None = None,
+            agora: datetime | None = None) -> dict:
     """Aceita UMA requisição (o clique do PCM, `por` "pcm", e o automático, `por` "sozinha"), uma de cada vez por requisição
     (`_tomar`). `{"ok", "confirmada", "mensagem", "saida"}`.
 
@@ -541,6 +597,8 @@ def aceitar(cfg, estoque, id_requisicao, *, por: str, ctx: dict, quem_: dict, co
     `AUTO_DESDE` e a que tem peça Rank A ou desconhecida; a que já tem a saída do Nexus (`_trava_da_saida`); a sem responsável, a
     sem conta quando precisa aprovar, a sem peças; o almoxarifado com a vez presa ou fora do modo 0. Depois de ler o saldo, as
     que não vão e ficam em Falhas (`Falhou`, 409, com o evento): a Saída Geral do PCM achada no histórico e o saldo que não dá.
+    A peça controlada por serial precisa das séries que saem (`series`, `{id da linha: [séries]}`; `_com_as_series`): sem elas,
+    `Conflito`, antes de aprovar.
     Então aprova (se falta) e faz a saída: o "não" do Fracttal e a resposta incerta registram a falha (a incerta da saída
     trava: o Nexus não a repete); a pausa e o login não registram nada. Cada peça aceita vira um evento (`requisicao_aceita` ou
     `requisicao_aceita_sozinha`) com o saldo antes e depois e a curva."""
@@ -552,10 +610,10 @@ def aceitar(cfg, estoque, id_requisicao, *, por: str, ctx: dict, quem_: dict, co
     if por == "sozinha" and not auto_ligado():
         raise Conflito(DESLIGADO)
     with _tomar(rid):
-        return _aceitar(cfg, estoque, rid, por, ctx, quem_, conta, responsavel, texto, agora)
+        return _aceitar(cfg, estoque, rid, por, ctx, quem_, conta, responsavel, texto, series, agora)
 
 
-def _aceitar(cfg, estoque, rid, por, ctx, quem_, conta, responsavel, texto, agora) -> dict:
+def _aceitar(cfg, estoque, rid, por, ctx, quem_, conta, responsavel, texto, series, agora) -> dict:
     from . import gravacao
     r = _conferir_estado(estoque.reler_requisicao(rid, JANELA_DIAS, agora), rid, ctx)
     os_ = f" da OS {r['os']}" if r["os"] else ""
@@ -574,7 +632,8 @@ def _aceitar(cfg, estoque, rid, por, ctx, quem_, conta, responsavel, texto, agor
         raise Conflito("A requisição veio sem peças do Fracttal: nada foi enviado. Confira na tela do Fracttal.")
     pecas = pecas_com_curva(linhas, ctx["curvas"])
     if por == "sozinha" and de_quem(pecas) != "sozinha":
-        raise Conflito("A requisição tem peça Rank A ou de curva desconhecida: é o PCM que aceita. Nada foi enviado.")
+        raise Conflito("A requisição tem peça Rank A, de curva desconhecida ou controlada por serial ou lote: é o PCM que "
+                       "aceita. Nada foi enviado.")
     almox = r["id_almox"]
     presa = gravacao.vez_presa(cfg, almox)
     if presa:
@@ -609,6 +668,7 @@ def _aceitar(cfg, estoque, rid, por, ctx, quem_, conta, responsavel, texto, agor
         motivo = f"saldo insuficiente ({motivo}): dê entrada antes"
         _falha(cfg, ctx, r, quem_, por, "saldo", motivo, pecas)
         raise Falhou(f"Nada foi enviado: {motivo}.", 409, None)
+    linhas = _com_as_series(estoque, almox, linhas, pecas, series)
     try:
         if not r["aprovada"]:
             padrao = (f"Aceita pelo Nexus por {conta['nome']}" if por == "pcm"
@@ -659,6 +719,7 @@ def _aceitar(cfg, estoque, rid, por, ctx, quem_, conta, responsavel, texto, agor
                 "codigo": p["codigo"][:60] or None, "contado_qtd": p["qtd"],
                 "de_qtd": (antes.get(p["id_item"]) or {}).get("saldo"), "para_qtd": (depois.get(p["id_item"]) or {}).get("saldo"),
                 "dados": {"os": r["os"], "curva": p["curva"], "saida": str(saida), "por": por, "confirmada": confirmada,
+                          **({"series": p["series"]} if p.get("series") else {}),
                           **({"comentario": texto} if texto else {})}}
                for p in pecas]
     hora = _quando_txt(agora or _agora())

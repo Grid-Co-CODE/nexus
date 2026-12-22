@@ -331,6 +331,10 @@ class EstoqueFalso(Estoque):
     def series(self, id_almox: str, id_item: str) -> dict[str, str]:
         return dict(self._series.get(str(id_item), {}).get(str(id_almox), {}))
 
+    def linhas_de_serie(self, id_almox: str, id_item: str) -> dict[str, dict]:
+        return {s: {"id": int(i), "description": s, "id_item": int(id_item), "id_warehouse": int(id_almox),
+                    "waiting_delete": False} for s, i in self._series.get(str(id_item), {}).get(str(id_almox), {}).items()}
+
     @_operacao
     def incluir_serie(self, id_almox: str, id_item: str, serie: str) -> None:
         if self._modos.get(str(id_almox), 0) != 2:
@@ -435,7 +439,7 @@ class EstoqueFalso(Estoque):
         almox = str(mov["id_warehouse_source"])
         if self._modos.get(almox, 0) in (2, 3):
             raise Recusado("o almoxarifado trava as saídas enquanto está em ajuste ou inventário", "saida_da_requisicao")
-        baixas = []
+        baixas, tiradas = [], []
         for p in pecas:
             # o id da peça no catálogo é o `id_item_original` (o `id_item` da linha é o da peça no almoxarifado; 12/11/2026)
             id_item = str(p.get("id_item_original") or p.get("id_item"))
@@ -443,12 +447,19 @@ class EstoqueFalso(Estoque):
             qtd = float(p.get("qty") or 0)
             if item is None or item["saldo"] is None or item["saldo"] < qtd:
                 raise Recusado("INSUFFICIENT_STOCK (de mentira)", "saida_da_requisicao")
+            if id_item in self._series:                         # medido em 22/12/2026: sem as séries, a saída é recusada
+                tem, saem = self._series[id_item].get(almox, {}), p.get("serial_numbers") or []
+                if len(saem) != qtd or any(str(s["id"]) not in tem.values() for s in saem):
+                    raise Recusado("ALERT_IN_BY_SERIAL", "saida_da_requisicao")
+                tiradas += [(tem, s["description"]) for s in saem]
             baixas.append((id_item, item, qtd))
         quando = self._iso(agora)
         for id_item, item, qtd in baixas:
             item["saldo"] -= qtd
             m = self._movimento(almox, id_item, "saida", qtd, "", quando, 4)
             m["documento"] = str(mov.get("document") or "")
+        for tem, serie in tiradas:
+            tem.pop(serie, None)
         mov["id_movement_state"] = _E.ENTREGA_TOTAL
         nova = str(70_000_000 + len(self.saidas) + 1)
         self.saidas.append({"id": nova, "id_movement_reference": int(str(requisicao["id"])), "id_warehouse_source": int(almox),
