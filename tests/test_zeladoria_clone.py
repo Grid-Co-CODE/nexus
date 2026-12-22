@@ -939,8 +939,10 @@ def test_detalhe_por_cliente_usa_a_usina_nao_o_campo_cliente_digitado(html, tmp_
     """Pedido do HEAD da zeladoria: ver o gasto de um cliente (ex.: Cliente A) em detalhe, porque o filtro "Cliente" de sempre só
     enxerga o texto digitado em `cliente` de cada parcela — não bate quando o contrato cobre usinas de mais de um
     cliente, e nunca pega o Primarizado (gastosEquipe não tem campo cliente). Aqui o cliente vem do cadastro da(s)
-    usina(s) ligada(s): o valor inteiro de uma parcela compartilhada conta pro cliente (sem ratear — regra de sempre),
-    mas o rateio por MWp aparece à parte, como estimativa, nunca somado ao oficial."""
+    usina(s) ligada(s). Revisão de 22/12/2026 (mesmo pedido): um contrato que cobre usina de mais de um cliente
+    deixou de contar o valor cheio pro cliente filtrado — agora é a fatia rateada pela potência (MWp) das usinas
+    dele dentro do contrato, pra não inflar o relatório de um cliente com gasto de outro. Por usina segue a mesma
+    regra: dentro do contrato, cada usina leva sua fatia por potência, nunca o valor cheio repetido."""
     extras = ("mesAnoKey", "r2", "semAcentoLower", "usinaPorNomeCalc", "usinaPorNome", "usinasAtivas",
               "usinaDoFinanceiro", "usinasCadastroDoFinanceiro", "financeiroAtivos", "gastosEquipeAtivos",
               "finProvisoesAtivas", "finClientesDoRegistro", "finPesoUsinaMwp", "finEhContratoAnual", "finClienteDetalhe")
@@ -979,14 +981,17 @@ console.log(JSON.stringify(d));
     nov, dez = d["porMes"]["2026-11"], d["porMes"]["2026-12"]
     assert nov["pago"] == 7094 and nov["aPagar"] == 0 and nov["totalPago"] == 7094
     assert nov["cats"] == {"anual": 0, "spot": 4900, "propria": 2194}
-    assert dez["pago"] == 159224 and dez["aPagar"] == 3000 and dez["totalPago"] == 183991 and dez["totalAPagar"] == 3000
-    assert dez["cats"] == {"anual": 150000, "spot": 3000, "propria": 9224}
+    # FIN-1 (contrato compartilhado, R$ 90.000) rateia pela potência: Cliente A fica com 4,3 de 5,2 MWp (82,75%) =
+    # R$ 74.423,08 — não o valor cheio. FIN-2/FIN-4 são só de Cliente A (ratio 1, sem mudança).
+    assert dez["pago"] == 143647.08 and dez["aPagar"] == 3000 and dez["totalPago"] == 183991 and dez["totalAPagar"] == 3000
+    assert dez["cats"] == {"anual": 134423.08, "spot": 3000, "propria": 9224}
     usinas = {u["usina"]: u for u in d["usinas"]}
     assert set(usinas) == {"UFV Cliente A 01", "UFV Cliente A 02", "UFV Cliente A 03"}   # nunca a usina de Outro Cliente
-    assert usinas["UFV Cliente A 01"]["pago"] == 104124 and usinas["UFV Cliente A 01"]["aPagar"] == 0
-    # UFV Cliente A 02 também está na FIN-1 (contrato compartilhado): o valor inteiro aparece aqui também — sem ratear,
-    # mesma regra de sempre — por isso soma mais que o total do cliente no mês (que não conta a FIN-1 duas vezes).
-    assert usinas["UFV Cliente A 02"]["pago"] == 90000 and usinas["UFV Cliente A 02"]["aPagar"] == 3000
+    # Por usina também é rateado pela potência dentro do contrato (não o valor cheio repetido): FIN-1 dá 43.269,23
+    # pra UFV Cliente A 01 (2,5 de 5,2 MWp) e 31.153,85 pra UFV Cliente A 02 (1,8 de 5,2 MWp); juntas somam os
+    # 74.423,08 do dez["pago"] acima — sem dobrar a conta.
+    assert usinas["UFV Cliente A 01"]["pago"] == 57393.23 and usinas["UFV Cliente A 01"]["aPagar"] == 0
+    assert usinas["UFV Cliente A 02"]["pago"] == 31153.85 and usinas["UFV Cliente A 02"]["aPagar"] == 3000
     assert usinas["UFV Cliente A 03"]["pago"] == 62194
     assert len(d["rateio"]) == 1   # só a FIN-1 cobre usina de mais de um cliente
     rat = d["rateio"][0]
@@ -1001,14 +1006,15 @@ def test_filtro_cliente_do_resumo_usa_a_usina_nao_so_o_texto_digitado(html, tmp_
     KPIs, por Pagamentos/Provisões/Alterações/Simulação. Filtrar por Cliente só pelo texto `cliente` digitado deixava
     o Resumo mostrar muito menos do que o gasto real: ignorava o Primarizado (sem campo cliente) e não pegava
     contratos cobrindo usina de mais de um cliente. Agora finCtx/finRegistroLanc/finRegistroItem carregam uma lista
-    `clientes` tirada do cadastro da(s) usina(s), e finPassaFiltro casa se QUALQUER um bater — o Resumo passa a bater
-    com o card "Detalhe por cliente" da Composição (mesmos números do teste acima)."""
+    `clientes` tirada do cadastro da(s) usina(s), e finPassaFiltro casa se QUALQUER um bater. Revisão de 22/12/2026:
+    com um cliente só no filtro, finValorRateado faz o Resumo/KPIs/gráfico também ratearem pela potência (MWp) o
+    contrato que cobre usina de mais de um cliente — bate com o card "Detalhe por cliente" da Composição."""
     extras = ("mesAnoKey", "r2", "tsMs", "semAcentoLower", "usinaPorNomeCalc", "usinaPorNome", "usinasAtivas",
               "usinaDoFinanceiro", "usinasCadastroDoFinanceiro", "finNomeNorm", "finClientesDoRegistro",
-              "finClientesDoItem", "financeiroAtivos", "gastosEquipeAtivos", "finProvisoesAtivas", "finConciliar",
-              "finCtx", "finChaveFornecedor", "finTextosFornecedor", "finNomeFornecedor", "finRegistroLanc",
-              "finRegistroItem", "finRegistroProvisao", "finPassaFiltro", "finFiltrosNorm", "metaMensalZeladoria",
-              "metaDoMes", "finOrcamentoDoMes", "finSaldoProvisao", "finMesInfo")
+              "finClientesDoItem", "finPesoUsinaMwp", "financeiroAtivos", "gastosEquipeAtivos", "finProvisoesAtivas",
+              "finConciliar", "finCtx", "finValorRateado", "finChaveFornecedor", "finTextosFornecedor",
+              "finNomeFornecedor", "finRegistroLanc", "finRegistroItem", "finRegistroProvisao", "finPassaFiltro",
+              "finFiltrosNorm", "metaMensalZeladoria", "metaDoMes", "finOrcamentoDoMes", "finSaldoProvisao", "finMesInfo")
     saida = _rodar_no_node(html, tmp_path, r"""
 var _cacheRender = null, _semAcentoCache = new Map(), _finCtxCache = null, FIN_ORCAMENTO_PADRAO = 357902;
 state = {
@@ -1042,9 +1048,10 @@ var dez = finMesInfo('2026-12', { filtros: { clientes: ['Cliente A'] } });
 console.log(JSON.stringify({ nov: { realizado: nov.realizado, aPagar: nov.aPagar }, dez: { realizado: dez.realizado, aPagar: dez.aPagar } }));
 """, extras=extras)
     d = json.loads(saida)
-    # mesmos valores do teste do "Detalhe por cliente" acima — a FIN-5 (só de Outro Cliente) fica de fora
+    # mesmos valores do teste do "Detalhe por cliente" acima (dez["pago"]/["aPagar"]) — a FIN-5 (só de Outro Cliente)
+    # fica de fora, e a FIN-1 (compartilhada) entra rateada pela potência: R$ 74.423,08 de R$ 90.000, não o valor cheio
     assert d["nov"] == {"realizado": 7094, "aPagar": 0}
-    assert d["dez"] == {"realizado": 159224, "aPagar": 3000}
+    assert d["dez"] == {"realizado": 143647.08, "aPagar": 3000}
 
 
 # ── o serviço do App (S<n>) em Em andamento (16/12/2026) ──

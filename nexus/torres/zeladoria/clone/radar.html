@@ -11302,11 +11302,19 @@ function finCtx(){
        ligada(s) (usinasCadastroDoFinanceiro), não só pelo texto livre `cliente` da parcela — senão um contrato
        cobrindo usinas de mais de um cliente não aparece pra nenhum deles. Cai pro texto livre só quando a parcela
        não tem usina ligada no cadastro (importação antiga). Valor inteiro conta pra cada cliente, sem ratear. */
-    var clientesPcm = finClientesDoRegistro(usinasCadastroDoFinanceiro(f));
+    var usinasObjPcm = usinasCadastroDoFinanceiro(f), clientesPcm = finClientesDoRegistro(usinasObjPcm);
     if (!clientesPcm.length && f.cliente) clientesPcm = [f.cliente];
+    /* Peso (MWp) por cliente dentro desta parcela (2026-12-22): quando o filtro Cliente tem UM só valor e a parcela
+       cobre usina de mais de um cliente, o valor vira RATEIO pela potência — pedido do HEAD da zeladoria, pra quem
+       olha o relatório de um cliente entender que aquele contrato compartilhado não é todo dele. Com uma usina só
+       (ou cliente igual em todas), pesoPorCliente[cliente] === pesoTotal e o rateio dá o valor cheio — não muda nada
+       fora da visão de um cliente só (ver finValorRateado). */
+    var pesoTotalPcm = 0, pesoPorClientePcm = {};
+    usinasObjPcm.forEach(function(u){ var p = finPesoUsinaMwp(u); pesoTotalPcm += p; if (u.cliente) pesoPorClientePcm[u.cliente] = (pesoPorClientePcm[u.cliente] || 0) + p; });
     lanc.push({ chave: 'pcm:' + f.id, origem: 'pcm', id: f.id, tipo: 'T', mes: m, valor: Number(f.valorParcela) || 0, pago: !!f.dataRealizadoPagamento,
       fornecedorId: porNome[finNomeNorm(f.fornecedor)] || null, fornecedorNome: f.fornecedor || null, via: f.via === 'Zlcliente01' ? 'Zlcliente01' : 'Grid', criadoMs: tsMs(f.criadoEm),
-      servico: [f.investimento, f.ufv].filter(Boolean).join(' · '), usina: f.ufv || null, cliente: f.cliente || null, clientes: clientesPcm, investimento: f.investimento || null });
+      servico: [f.investimento, f.ufv].filter(Boolean).join(' · '), usina: f.ufv || null, cliente: f.cliente || null, clientes: clientesPcm,
+      pesoTotal: pesoTotalPcm, pesoPorCliente: pesoPorClientePcm, investimento: f.investimento || null });
   });
   gastosEquipeAtivos().forEach(function(g){
     var m = mesAnoKey(g.data); if (!m) return;
@@ -11531,12 +11539,24 @@ function finPassaFiltro(reg, F){
   }
   return true;
 }
+/* Quando o filtro Cliente tem exatamente UM valor, o valor de uma parcela compartilhada (mais de um cliente) vira o
+   rateio por potência (MWp) das usinas DESSE cliente dentro do contrato — pedido do HEAD da zeladoria (22/12/2026):
+   quem olha o relatório de um cliente só não pode ver o valor cheio de um contrato que não é todo dele. Sem peso
+   cadastrado (parcela antiga, sem usina no cadastro) ou com um cliente só na parcela, cai pro valor cheio — dá no
+   mesmo (pesoPorCliente[alvo] === pesoTotal). Só mexe na visão filtrada por um cliente; o total geral da empresa
+   continua o valor cheio de sempre. */
+function finValorRateado(l, clienteAlvo){
+  if (!clienteAlvo || !l.pesoTotal) return l.valor;
+  var peso = (l.pesoPorCliente && l.pesoPorCliente[clienteAlvo]) || 0;
+  return r2(l.valor * peso / l.pesoTotal);
+}
 /* A FONTE ÚNICA dos números de um mês. opcoes: { escopo: 'G' | 'T' | 'P' (padrão G), cenarioId: cenário somado (só um),
    filtros: ver finFiltrosNorm }. previsto = realizado + a pagar + provisão · previstoSimulado = previsto + simulado.
    Meta e orçamento são SEMPRE do mês inteiro (não dependem do filtro). */
 function finMesInfo(m, opcoes){
   opcoes = opcoes || {};
   var esc = opcoes.escopo || 'G', ctx = finCtx(), F = finFiltrosNorm(opcoes.filtros);
+  var clienteUnico = (F && F.clientes && F.clientes.length === 1) ? F.clientes[0] : null;
   function ok(t){ return esc === 'G' || esc === t; }
   function zero(){ return { realizado: 0, aPagar: 0, provisao: 0, simulado: 0 }; }
   var R = { mes: m, escopo: esc, cenarioId: opcoes.cenarioId || null, realizado: 0, aPagar: 0, provisao: 0, simulado: 0, previsto: 0, previstoSimulado: 0,
@@ -11551,8 +11571,9 @@ function finMesInfo(m, opcoes){
   ctx.lanc.forEach(function(l){
     if (l.mes !== m || !ok(l.tipo)) return;
     if (F && !finPassaFiltro(finRegistroLanc(l, ctx), F)) return;
-    if (l.via === 'Zlcliente01') { R.foraMetaZlcliente01 += l.valor; return; }
-    soma(l.tipo, l.pago ? 'realizado' : 'aPagar', l.valor, linha(l.tipo, l.fornecedorId, l.fornecedorNome), l.servico);
+    var v = clienteUnico ? finValorRateado(l, clienteUnico) : l.valor;
+    if (l.via === 'Zlcliente01') { R.foraMetaZlcliente01 += v; return; }
+    soma(l.tipo, l.pago ? 'realizado' : 'aPagar', v, linha(l.tipo, l.fornecedorId, l.fornecedorNome), l.servico);
   });
   finProvisoesAtivas().forEach(function(pv){
     if (pv.mes !== m || !ok(pv.tipo)) return;
@@ -12002,14 +12023,20 @@ function finClienteDetalhe(meses, cliente, op){
     porMes[m].totalPago = r2(porMes[m].totalPago + (pago ? valor : 0)); porMes[m].totalAPagar = r2(porMes[m].totalAPagar + (pago ? 0 : valor));
     var usinasObj = usinasCadastroDoFinanceiro(f), clientesAqui = finClientesDoRegistro(usinasObj);
     if (clientesAqui.indexOf(cliente) === -1) return;
+    var usinasCliente = usinasObj.filter(function(u){ return u && u.cliente === cliente; });
+    var pesoTotal = usinasObj.reduce(function(s, u){ return s + (u ? finPesoUsinaMwp(u) : 0); }, 0);
+    var pesoCliente = usinasCliente.reduce(function(s, u){ return s + finPesoUsinaMwp(u); }, 0);
+    /* Rateio por potência (MWp), pedido do HEAD da zeladoria (22/12/2026): entre clientes diferentes, a parte do
+       cliente filtrado é só a fatia que é dele (valorCliente); dentro das usinas DELE, cada uma leva sua própria
+       fatia do contrato (usinaLinha abaixo) — nunca o valor cheio repetido pra cada usina, mesmo quando o contrato é
+       só desse cliente mas cobre várias usinas dele (ex.: um contrato anual "guarda-chuva" pra 20 usinas). */
+    var valorCliente = (clientesAqui.length > 1 && pesoTotal) ? r2(valor * pesoCliente / pesoTotal) : valor;
     var cat = finEhContratoAnual(f.numeroParcelas) ? 'anual' : 'spot';
-    porMes[m][pago ? 'pago' : 'aPagar'] = r2(porMes[m][pago ? 'pago' : 'aPagar'] + valor); porMes[m].cats[cat] = r2(porMes[m].cats[cat] + valor);
-    usinasObj.forEach(function(u){ if (u && u.cliente === cliente) usinaLinha(u.usina, pago, valor); });
+    porMes[m][pago ? 'pago' : 'aPagar'] = r2(porMes[m][pago ? 'pago' : 'aPagar'] + valorCliente); porMes[m].cats[cat] = r2(porMes[m].cats[cat] + valorCliente);
+    usinasCliente.forEach(function(u){ usinaLinha(u.usina, pago, pesoTotal ? r2(valor * finPesoUsinaMwp(u) / pesoTotal) : valor); });
     if (clientesAqui.length > 1) {
-      var pesoCliente = usinasObj.filter(function(u){ return u && u.cliente === cliente; }).reduce(function(s, u){ return s + finPesoUsinaMwp(u); }, 0);
-      var pesoTotal = usinasObj.reduce(function(s, u){ return s + (u ? finPesoUsinaMwp(u) : 0); }, 0);
       rateio.push({ mes: m, fornecedor: f.fornecedor || '—', valor: valor, pct: pesoTotal ? pesoCliente / pesoTotal : 1,
-        parte: pesoTotal ? r2(valor * pesoCliente / pesoTotal) : valor, usinasCliente: usinasObj.filter(function(u){ return u && u.cliente === cliente; }).length, usinasTotal: usinasObj.length });
+        parte: valorCliente, usinasCliente: usinasCliente.length, usinasTotal: usinasObj.length });
     }
   });
   if (escopo !== 'T') gastosEquipeAtivos().forEach(function(g){
@@ -12051,13 +12078,13 @@ function finDetalheClienteHtml(meses){
   h += '<div style="margin-top:10px;"><div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">Por categoria <span class="cell-muted" style="font-weight:400;" title="Palpite: Terceirizado com 6 parcelas ou mais vira Contrato anual, o resto é Spot; Primarizado é sempre equipe própria. Confira se bate.">(estimativa — confira)</span></div>' +
     ['anual', 'spot', 'propria'].filter(function(k){ return totCats[k] > 0.5; }).map(function(k){ return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:2px 0;"><span>' + esc(FIN_CATEGORIA_TXT[k]) + '</span><span class="num">' + finR0(totCats[k]) + '</span></div>'; }).join('') + '</div>';
   if (d.usinas.length) {
-    h += '<div style="margin-top:10px;"><div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">Por usina</div><div class="table-wrap"><table><thead><tr><th>Usina</th><th style="text-align:right;">Pago</th><th style="text-align:right;">A pagar</th></tr></thead><tbody>' +
+    h += '<div style="margin-top:10px;"><div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">Por usina <span class="cell-muted" style="font-weight:400;" title="Contrato que cobre mais de uma usina: cada usina leva a fatia proporcional à sua potência (MWp), não o valor cheio do contrato repetido.">(rateado por potência)</span></div><div class="table-wrap"><table><thead><tr><th>Usina</th><th style="text-align:right;">Pago</th><th style="text-align:right;">A pagar</th></tr></thead><tbody>' +
       d.usinas.map(function(o){ return '<tr><td>' + esc(o.usina) + '</td><td class="num">' + finR0(o.pago) + '</td><td class="num">' + finR0(o.aPagar) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
   }
   if (d.rateio.length) {
-    var somaParte = r2(d.rateio.reduce(function(s, x){ return s + x.parte; }, 0)), somaCheia = r2(d.rateio.reduce(function(s, x){ return s + x.valor; }, 0));
-    h += '<div class="fx-aviso fx-aviso-info" style="margin-top:10px;"><b>Estimativa por rateio (MWp)</b> — não entra nos números acima. ' + d.rateio.length + ' parcela(s) são de contrato(s) que cobrem usinas de mais de um cliente; contando o valor inteiro (como acima) dá ' + finR0(somaCheia) + ', mas se ratear pela potência (MWp) das usinas de ' + esc(cliente) + ' dentro de cada contrato, a parte de ' + esc(cliente) + ' seria <b>' + finR0(somaParte) + '</b>.' +
-      '<ul style="margin:6px 0 0;padding-left:18px;">' + d.rateio.map(function(x){ return '<li>' + esc(finMesNome(x.mes)) + ' · ' + esc(x.fornecedor) + ' — ' + finR0(x.valor) + ' inteiro, ' + x.usinasCliente + ' de ' + x.usinasTotal + ' usinas (' + Math.round(x.pct * 100) + '%) → ' + finR0(x.parte) + '</li>'; }).join('') + '</ul></div>';
+    var somaCheia = r2(d.rateio.reduce(function(s, x){ return s + x.valor; }, 0));
+    h += '<div class="fx-aviso fx-aviso-info" style="margin-top:10px;"><b>Contratos compartilhados com outro cliente</b> — ' + d.rateio.length + ' parcela(s) são de contrato(s) que cobrem usina de ' + esc(cliente) + ' e de outro cliente; os números acima já contam só a fatia de ' + esc(cliente) + ' (rateada pela potência/MWp das usinas), não o valor cheio do contrato (que seria ' + finR0(somaCheia) + ' no total).' +
+      '<ul style="margin:6px 0 0;padding-left:18px;">' + d.rateio.map(function(x){ return '<li>' + esc(finMesNome(x.mes)) + ' · ' + esc(x.fornecedor) + ' — contrato de ' + finR0(x.valor) + ', ' + x.usinasCliente + ' de ' + x.usinasTotal + ' usinas são de ' + esc(cliente) + ' (' + Math.round(x.pct * 100) + '% da potência) → fatia de ' + esc(cliente) + ': ' + finR0(x.parte) + '</li>'; }).join('') + '</ul></div>';
   }
   return h;
 }
