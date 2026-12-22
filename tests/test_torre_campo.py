@@ -10,7 +10,7 @@ from nexus.torres import descobrir_torres
 NOSSAS = ("gestor", "responsaveis", "usinas", "cliente", "chamados", "equipe", "atencao", "aprovacao", "rondas", "zeladoria", "triagem",
           "ranking", "guia-app", "clima", "verificacao-os", "almoxarifado")     # a "usinas" veio do Comando em 16/11/2026; o
 #                                       Guia do App de Campo, 21/11/2026; o Clima e risco, da Performance em 24/11/2026; a
-#                                       Verificação de OS, 11/12/2026; o Almoxarifado das minhas usinas, 21/12/2026
+#                                       Verificação de OS, 11/12/2026; o Almoxarifado dos supervisores, 21/12/2026
 
 
 def _campo():

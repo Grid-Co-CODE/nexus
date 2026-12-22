@@ -5,8 +5,8 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='engenharia.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='pcm.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='campo-almoxarifado.css') }}">
-{# Almoxarifado das minhas usinas (Usinas 360°, 21/12/2026, pedido do PCM com o mockup de 18/12): o inventário e as peças
-   das usinas do supervisor, só leitura. A montagem e o recorte por pessoa: nexus/torres/campo/almox_supervisor.py; a conta
+{# Almoxarifado (Usinas 360°, 21/12/2026, pedido do PCM com o mockup de 18/12): o inventário e as peças das usinas do
+   supervisor, só leitura, em três degraus: Visão geral → Auditorias (as usinas) → Peças. A montagem e o recorte por pessoa: nexus/torres/campo/almox_supervisor.py; a conta
    da auditoria é a do PCM (nexus/pcm/inventario/andamento.py) e a das peças, a do Almoxarifado do PCM. As classes inv-*,
    alm-* e pg-seg vêm do pcm.css (sem mexer nele); kb-kpis, do engenharia.css; as amx-*, do campo-almoxarifado.css. Os
    números, a barra de filtro e a lista são os do Almoxarifado do PCM, na mesma ordem (pcm/_almox_filtro.html, filtro-local.js e
@@ -18,21 +18,24 @@
 <div class="pg amx" data-amx>
 <p class="gc-eyebrow">Usinas 360°</p>
 <div class="gc-titulo-explica"><h1 class="titulo-pagina">{{ tela.nome }}</h1>
-{% call explica('Entenda esta tela') %}<p>Nas minhas usinas, o inventário do mês foi feito, e quais peças estão abaixo do
-  mínimo ou avariadas?</p>
+{% call explica('Entenda esta tela') %}<p>O inventário do mês foi feito, e quais peças estão abaixo do mínimo ou
+  avariadas?</p>
 <p><b>De onde vem.</b> A auditoria é a mesma conta do Almoxarifado do PCM (o
   andamento do inventário): o que o técnico contou pelo App de Campo e o PCM gravou no Fracttal. As peças são o saldo do
   Fracttal pela varredura diária do App, o mesmo da tela do PCM; aqui é só leitura:
   mínimo, máximo, cadastro e saldo quem muda é o PCM. As usinas são as do Registro mestre em que você é o
-  Supervisor de Contrato ou o Supervisor de Campo; o PCM e os administradores veem todas e escolhem um supervisor.</p>
+  Supervisor de Contrato ou o Supervisor de Campo; o PCM e os administradores veem todas e escolhem um supervisor
+  (quem deles também é supervisor já abre no próprio nome; o Limpar mostra todas).</p>
 <p><b>Como se conta.</b> Auditada: o inventário inteiro foi contado neste mês e gravado pelo PCM. Em andamento: o técnico
   contou e o PCM ainda revisa. A refazer: a última contagem é de outro mês. Nunca auditada: nenhuma contagem conhecida. A
   usina com dois almoxarifados fica com a pior situação deles. A usina sem almoxarifado, ou que guarda no de outra, fica fora
   da conta, no fim da tabela. O % do mês é das usinas que contam.</p>
-<p><b>Como ler.</b> Clique num número do alto para ver só aquelas usinas; clique de novo para ver todas. O filtro vale para as
-  duas abas, e os números seguem o cliente, a usina e o supervisor escolhidos. O Copiar cobrança
+<p><b>Como ler.</b> Comece pela Visão geral: clique num cliente (ou num supervisor) para ver as usinas dele, e numa usina
+  para ver as peças dela. Os números também são links. Nas outras abas, clique num número do alto para ver só aquelas linhas;
+  clique de novo para ver todas. O filtro vale para as três abas, e os números seguem o que você escolheu. O Copiar cobrança
   copia uma mensagem pronta para você colar onde quiser. Na aba Peças entram as peças com saldo e as abaixo do mínimo; a
   zerada sem mínimo fica só na tela do PCM.</p>{% endcall %}</div>
+{% if pode and minhas and not d.vazio %}<p class="amx-minhas">Só as suas usinas, como {% for p in minhas %}{{ ' e ' if not loop.first }}{{ papeis_nome[p][1] }}{% endfor %}</p>{% endif %}
 
 {% if not pode %}
 <p class="aviso" role="alert">{{ regra }}</p>
@@ -44,11 +47,65 @@
 <p class="aviso" role="status">{{ vazio_frase }}</p>
 {% else %}
 
+{# o link que desce um degrau (ou troca de aba) leva o filtro de agora; o que ele mesmo escolhe (`fixo`) o JavaScript não troca #}
+{% macro ir(destino, situacao='', fixo={}) %} href="?{{ dict({'aba': destino}, **dict(d.f.leva, **dict({'situacao': situacao} if situacao else {}, **fixo)))|urlencode }}" data-amx-leva="{{ fixo|join(' ') }}"{% endmacro %}
 <nav class="pg-seg amx-abas" aria-label="Abas">
-  {% for a, nome in (('auditorias', 'Auditorias'), ('pecas', 'Peças')) %}<a href="?{{ {'aba': a, 'cliente': d.f.cliente, 'usina': d.f.usina, 'supervisor': d.f.supervisor}|urlencode }}"{% if aba == a %} aria-current="page"{% endif %}>{{ nome }}</a>{% endfor %}
+  {% for a, nome in (('geral', 'Visão geral'), ('auditorias', 'Auditorias'), ('pecas', 'Peças')) %}<a{{ ir(a) }}{% if aba == a %} aria-current="page"{% endif %}>{{ nome }}</a>{% endfor %}
 </nav>
-{# a linha sem supervisor no cadastro leva o data-f-supervisor vazio: sem o atributo, o filtro-local.js a deixaria passar #}
-{% macro filtro(dica) %}{% call barra('amx-f', d.f, dica, d.f.busca) %}{% if d.f.supervisores %}{{ campo('amx-f', 'supervisor', 'Supervisor', 'Todos', d.f.supervisores, d.f.supervisor) }}{% endif %}{% endcall %}{% endmacro %}
+{# a linha sem supervisor no cadastro leva o atributo vazio: sem ele, o filtro-local.js a deixaria passar #}
+{% macro donos(x) %}{% for s in d.f.sups %} data-f-{{ s.chave }}="{{ x['f_' ~ s.chave] }}"{% endfor %}{% endmacro %}
+{% macro filtro(dica='') %}{% call barra('amx-f', d.f, dica, d.f.busca) %}{% for s in d.f.sups %}{{ campo('amx-f', s.chave, s.rotulo, 'Todos', s.opcoes, s.valor) }}{% endfor %}{% endcall %}{% endmacro %}
+
+{# ── Visão geral ── #}
+{% if aba == 'geral' %}
+{% if d.and_erro %}
+<p class="aviso" role="alert">{{ d.and_erro }}</p>
+{% else %}
+{% set g, t = d.geral, d.geral.total %}
+{% macro kpi_ir(rot, chave, v, nota, destino, situacao, tom='') %}
+  <a class="kb-kpi alm-kpi-ir"{{ ir(destino, situacao) }}><span class="kb-kpi-rot">{{ rot }}</span>
+    <span class="kb-kpi-linha"><b class="kb-kpi-v{% if tom and v %} kb-kpi-v--{{ tom }}{% endif %}"{% if v is not none %} data-amx-n="{{ chave }}"{% endif %}>{{ '–' if v is none else v }}</b><span class="kb-kpi-nota"{% if chave == 'pct' %} data-amx-n="de"{% endif %}>{{ nota }}</span></span></a>
+{% endmacro %}
+<nav class="kb-kpis alm-kpis" aria-label="O almoxarifado em {{ d.mes }}" data-amx-total>
+  {{ kpi_ir('Auditadas no mês', 'pct', '–' if t.pct is none else t.pct ~ '%', t.auditada ~ ' de ' ~ t.usinas ~ ' usinas', 'auditorias', 'auditada') }}
+  {{ kpi_ir('Nunca auditadas', 'nunca', t.nunca, 'usinas sem contagem', 'auditorias', 'nunca', 'critico') }}
+  {{ kpi_ir('Abaixo do mínimo', 'abaixo', t.abaixo if d.pecas_ok else none, 'peças a repor', 'pecas', 'abaixo', 'critico') }}
+  {{ kpi_ir('Avariadas', 'avariadas', t.avariadas if d.pecas_ok else none, 'peças com saldo', 'pecas', 'avariada', 'alerta') }}
+</nav>
+{{ filtro() }}
+{% if d.pecas_aviso %}<p class="aviso" role="status">{{ d.pecas_aviso }}</p>{% endif %}
+
+{% set quem = {'cliente': ('Clientes', 'Cliente'), 'contrato': ('Supervisores de contrato', 'Supervisor de contrato'), 'campo': ('Supervisores de campo', 'Supervisor de campo')} %}
+<div class="inv-card">
+  <div class="inv-card-cab"><h3>{{ quem[g.por][0] }} (<span data-fl-conta="amx-f">{{ g.grupos|rejectattr('oculta')|list|length }}</span>)</h3>
+    {% if d.f.sups %}<nav class="pg-seg amx-por" aria-label="Agrupar por">{% for p in ['cliente'] + d.f.sups|map(attribute='chave')|list %}<a{{ ir('geral', '', {'por': p}) }}{% if p == g.por %} aria-current="true"{% endif %}>{{ quem[p][1] }}</a>{% endfor %}</nav>{% endif %}</div>
+  <div class="inv-tw">
+  <table class="alm-t inv-t amx-geral" data-fl-grupo="amx-f" data-fl-nome="amx-f" data-ordenar>
+    <thead><tr><th data-ord>{{ quem[g.por][1] }}</th><th class="num" data-ord>Auditadas no mês</th><th class="num" data-ord="desc">Nunca auditadas</th>
+      <th class="num" data-ord="desc">Abaixo do mín.</th><th class="num" data-ord="desc">Avariadas</th></tr></thead>
+    <tbody>
+    {% for x in g.grupos %}
+      {% set f1 = {g.por: x.valor} %}
+      {# o número vira link quando o grupo tem algo ali; o que fica em zero só pelo filtro continua sendo #}
+      {% macro num(chave, destino, situacao, cor='') %}{% set v, ha = x[chave], x.tudo[chave] %}{% if ha and x.valor %}<a class="amx-ir{{ ' ' ~ cor if v and cor }}"{{ ir(destino, situacao, f1) }} data-amx-n="{{ chave }}" data-cor="{{ cor }}">{{ v }}</a>{% else %}<span class="{{ cor if v and cor else 'mudo' }}" data-amx-n="{{ chave }}" data-cor="{{ cor }}">{{ v }}</span>{% endif %}{% endmacro %}
+      <tr data-fl-linha data-amx-grupo{% if x.oculta %} hidden{% endif %}>
+        <td data-r="{{ quem[g.por][1] }}"><span class="alm-v">{% if x.valor and x.tudo.usinas %}<a class="amx-ir"{{ ir('auditorias', '', f1) }} title="Ver as usinas"><b>{{ x.nome }}</b></a>{% else %}<b>{{ x.nome }}</b>{% endif %}
+          {%- for p in x.partes %}<i data-fl-parte data-f-cliente="{{ p.f_cliente }}" data-f-usina="{{ p.f_usina }}"{{ donos(p) }} data-sit="{{ p.sit }}" data-ab="{{ p.abaixo }}" data-av="{{ p.avariadas }}"{% if p.fora_do_filtro %} hidden{% endif %}></i>{% endfor %}</span></td>
+        <td data-r="Auditadas no mês" class="num" data-ov="{{ '' if x.pct is none else x.pct }}"><span class="alm-v"><span data-amx-n="pct">{{ '–' if x.pct is none else x.pct ~ '%' }}</span><span class="alm-det" data-amx-n="de">{{ x.auditada ~ ' de ' ~ x.usinas if x.usinas else 'fora da conta' }}</span></span></td>
+        <td data-r="Nunca auditadas" class="num"><span class="alm-v">{{ num('nunca', 'auditorias', 'nunca') }}</span></td>
+        {% if d.pecas_ok %}
+        <td data-r="Abaixo do mín." class="num"><span class="alm-v">{{ num('abaixo', 'pecas', 'abaixo', 'alm-falta') }}</span></td>
+        <td data-r="Avariadas" class="num"><span class="alm-v">{{ num('avariadas', 'pecas', 'avariada', 'alm-aviso') }}</span></td>
+        {% else %}<td data-r="Abaixo do mín." class="num"><span class="alm-v mudo">–</span></td><td data-r="Avariadas" class="num"><span class="alm-v mudo">–</span></td>{% endif %}
+      </tr>
+    {% endfor %}
+      <tr data-fl-vazio="amx-f"{% if g.grupos|rejectattr('oculta')|list %} hidden{% endif %}><td colspan="5" class="mudo">Nenhuma usina com esses filtros.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+{% endif %}
 
 {# ── Auditorias ── #}
 {% if aba == 'auditorias' %}
@@ -66,7 +123,7 @@
 {{ filtro('Usina, cliente ou técnico') }}
 
 <div class="inv-card amx-tabela">
-  <div class="inv-card-cab"><h3>Minhas usinas (<span data-fl-conta="amx-f">{{ d.linhas|rejectattr('oculta')|list|length }}</span>)</h3>
+  <div class="inv-card-cab"><h3>Usinas (<span data-fl-conta="amx-f">{{ d.linhas|rejectattr('oculta')|list|length }}</span>)</h3>
     <span class="inv-card-nota" title="Sem almoxarifado, compartilha o de outra ou falta marcar"><b data-amx-fora>{{ c.fora }}</b> fora da conta do mês, no fim da lista</span>
     <span class="inv-card-nota alm-and-meses">{% for m in d.meses %}<span>{{ m.rotulo }} <b data-amx-mes>{{ '–' if m.pct is none else m.pct ~ '%' }}</b></span>{% endfor %}</span></div>
   {% if d.pecas_aviso %}<p class="inv-card-corpo mudo">{{ d.pecas_aviso }} As colunas das peças ficam com "–".</p>{% endif %}
@@ -77,8 +134,8 @@
       <th class="num" data-ord="desc">Peças</th><th class="num" data-ord="desc">Abaixo do mín.</th><th class="num" data-ord="desc">Avariadas</th><th><span class="sr-only">Ação</span></th></tr></thead>
     <tbody>
     {% for l in d.linhas %}
-      <tr{{ linha(l, l.busca) }} data-f-situacao="{{ l.situacao }}"{% if d.f.supervisores %} data-f-supervisor="{{ l.f_sup|join('|') }}"{% endif %} data-meses="{{ l.meses }}" data-id="{{ l.id }}" data-tec="{{ l.tec_id or '' }}" data-tec-nome="{{ l.tec_nome }}"{% if l.situacao == 'fora' %} class="amx-fora"{% endif %}{% if l.oculta %} hidden{% endif %}>
-        <td data-r="Usina"><span class="alm-v"><b>{{ l.nome }}</b>{% if l.cliente %}<span class="alm-det">{{ l.cliente }}</span>{% endif %}</span></td>
+      <tr{{ linha(l, l.busca) }} data-f-situacao="{{ l.situacao }}"{{ donos(l) }} data-meses="{{ l.meses }}" data-id="{{ l.id }}" data-tec="{{ l.tec_id or '' }}" data-tec-nome="{{ l.tec_nome }}"{% if l.situacao == 'fora' %} class="amx-fora"{% endif %}{% if l.oculta %} hidden{% endif %}>
+        <td data-r="Usina"><span class="alm-v">{% if l.pecas and (l.pecas.pecas or l.pecas.abaixo) %}<a class="amx-ir"{{ ir('pecas', '', {'usina': l.nome}) }} title="Ver as peças"><b>{{ l.nome }}</b></a>{% else %}<b>{{ l.nome }}</b>{% endif %}{% if l.cliente %}<span class="alm-det">{{ l.cliente }}</span>{% endif %}</span></td>
         <td data-r="Técnico"><span class="alm-v">{{ l.tecnico or '–' }}</span></td>
         <td data-r="Situação" data-ov="{{ ('auditada', 'andamento', 'refazer', 'nunca', 'fora').index(l.situacao) }}"><span class="alm-v">{% if l.situacao == 'fora' %}<span class="inv-selo">{{ l.rotulo }}</span><span class="alm-det">{{ l.nota }}</span>
           {% else %}<span class="inv-selo inv-selo--{{ l.tom }}">{{ l.rotulo }}</span>{% endif %}</span></td>
@@ -146,7 +203,7 @@
     <thead><tr><th data-ord>Usina</th><th data-ord>Peça</th><th class="num" data-ord="desc">Saldo</th><th class="num" data-ord="desc">Mín.</th><th data-ord>Situação</th></tr></thead>
     <tbody>
     {% for x in d.pecas %}
-      <tr{{ linha(x, x.busca) }} data-f-situacao="{{ x.f_sit|join('|') }}"{% if d.f.supervisores %} data-f-supervisor="{{ x.f_sup|join('|') }}"{% endif %} data-id="{{ x.usina_id or '' }}"{% if x.oculta %} hidden{% endif %}>
+      <tr{{ linha(x, x.busca) }} data-f-situacao="{{ x.f_sit|join('|') }}"{{ donos(x) }} data-id="{{ x.usina_id or '' }}"{% if x.oculta %} hidden{% endif %}>
         <td data-r="Usina"><span class="alm-v">{{ x.usina or '–' }}<span class="alm-det">{{ x.almox }}</span></span></td>
         <td data-r="Peça"><span class="alm-v"><b>{{ x.codigo }}</b><span class="alm-det">{{ x.nome }}</span></span></td>
         <td data-r="Saldo" class="num" data-ov="{{ '%g'|format(x.saldo) if x.saldo is not none else '' }}"><span class="alm-v">{{ qtd(x.saldo) }} <span class="alm-un">{{ x.unidade }}</span></span></td>

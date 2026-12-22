@@ -1,8 +1,18 @@
-/* Almoxarifado das minhas usinas (Usinas 360°, 21/12/2026): só o que a tela tem de seu. O resto vem pronto: inv-card,
+/* Almoxarifado do Usinas 360° (21/12/2026): só o que a tela tem de seu. O resto vem pronto: inv-card,
    inv-selo, alm-t, alm-kpi-ir e pg-seg do pcm.css; kb-kpis do engenharia.css. Prefixo amx-. */
 /* o mesmo vão de 14 px entre os blocos do Almoxarifado do PCM */
 .amx-abas{margin:14px 0 0}
 .amx>.inv-card,.amx>.amx-lado{margin-top:14px}
+.amx-minhas{margin:4px 0 0;font-size:13px;color:var(--mudo)}
+.amx-por{margin-left:auto}
+/* a barra sem a busca (a Visão geral): os campos dividem a linha inteira, até a margem direita da faixa e da lista */
+.amx .alm-barra-f:not(:has(.alm-campo--busca)) .alm-campo{max-width:none}
+/* o nome e o número que descem um degrau (o cliente → as usinas → as peças) */
+.amx-ir{color:inherit;text-decoration:underline;text-decoration-color:var(--linha-forte);text-underline-offset:3px}
+.amx-ir:hover{text-decoration-color:currentColor}
+.amx-ir:focus-visible{outline:2px solid var(--foco);outline-offset:3px;border-radius:3px}
+.amx-ir.alm-falta{color:var(--critico)}
+.amx-ir.alm-aviso{color:var(--alerta)}
 .amx-tabela .alm-acao{white-space:nowrap}
 .amx-copiar{white-space:nowrap}
 /* a usina fora da conta: no fim, apagada sem opacidade (DESIGN.md: no claro nada esmaece por opacidade) */
@@ -21,4 +31,7 @@
 }
 @media (max-width:640px){
   .amx-tabela .alm-acao{text-align:right}
+  /* os três agrupamentos cabem na largura do cartão, o nome comprido em duas linhas (cortavam no celular) */
+  .amx-por{display:flex;width:100%;margin-left:0}
+  .amx-por>a{flex:1 1 0;justify-content:center;padding-inline:6px;text-align:center;white-space:normal}
 }

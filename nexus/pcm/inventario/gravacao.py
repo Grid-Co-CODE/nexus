@@ -77,6 +77,12 @@ jeito, e a régua vai de novo no fim da próxima contagem gravada do almoxarifad
 **A régua automática** (21/12/2026; o PCM tirou a tela Mínimo e máximo, e o Levi: "pode tirar o max e min"): no mesmo passo, a
 peça SEM acordado e sem mínimo nem máximo no Fracttal ganha a régua de 14/10 pelo saldo que o Fracttal acabou de dizer
 (`regua.gravar_acordados(automatica=True)`, `regua._automaticos`). Só preenche o que está vazio.
+
+**A peça "Controlado por serial"** (22/12/2026, provado no almoxarifado de teste): o Fracttal só fecha o ajuste com uma série
+por unidade, e a peça que não bate trava o almoxarifado INTEIRO (`ERROR_STOCK_MODE`, modo 2). Por isso ela só vai com uma série
+lida (ou digitada na Curadoria) para cada unidade contada, senão é `conflito` antes de tocar nela (`conflito_da_serie`); a que
+vai leva as séries e o saldo juntos (`gravar_com_series`), e a parada no meio dela termina a peça antes de fechar
+(`fechar_seguro`). A de lote é sempre `conflito`: o Nexus não lança lote.
 """
 from __future__ import annotations
 
@@ -96,7 +102,7 @@ from ...cadastro.ligacao_campo import codigo_da_pessoa
 from ...dados import almoxarifado as A
 from ...dados import fato_inventario as F
 from . import contas, travas
-from .estoque import ErroFracttal, Limite, SemLogin, instante, validar_quantidade
+from .estoque import ErroFracttal, Limite, Recusado, SemLogin, instante, validar_quantidade
 
 TAMANHO_LOTE = 50
 ESPERA_LIMITE_S = 62            # a cota do Fracttal é por minuto: 62 s e ela já virou
@@ -144,6 +150,10 @@ ARQUIVO_REQUISICOES_AUTO = "requisicoes-auto.json"   # o controle do automático
 MEXIDA = "a peça se moveu no Fracttal depois da contagem"
 NAO_LIGADA = "a peça não aparece no almoxarifado do Fracttal"
 SALDO_MUDOU = "o saldo do Fracttal mudou depois da aprovação (era {de}, está {agora})"
+SEM_SERIES = ("a peça é controlada por serial no Fracttal e a contagem tem {tem} de {n} números de série: nada foi lançado nela; "
+              "ajuste na tela do Fracttal, com as séries")
+COM_LOTE = "a peça é controlada por lote no Fracttal: o Nexus não lança lote; ajuste na tela do Fracttal"
+SERIE_RECUSADA = "o Fracttal recusou as séries desta peça ({motivo}): nada foi lançado nela; ajuste na tela do Fracttal"
 GENERICO = "o genérico desta peça ainda tem unidades por identificar na curadoria"
 NAO_BATEU = "a releitura depois de gravar não bateu com o contado (está {agora})"
 NAO_BATEU_DE_NOVO = "a releitura não bateu de novo: confira no Fracttal (está {agora})"
@@ -626,20 +636,61 @@ class _Trabalho:
             return SALDO_MUDOU.format(de=_txt_num(it["sistema"]), agora=_txt_num(_saldo(agora, i)))
         return ""
 
+    def conflito_da_serie(self, i: str, it: dict) -> str:
+        """A peça com controle de lote, ou a de serial sem uma série por unidade: lançar só a quantidade faria o Fracttal
+        recusar o fechamento e travar o almoxarifado. O controle vem da leitura que acabou de sair (não é um pedido)."""
+        controle = self.e.controle(self.almox, i)
+        if controle == "lote":
+            return COM_LOTE
+        if controle != "serial":
+            return ""
+        it["serial"] = True
+        tem = len(it.get("series") or [])
+        return "" if tem == it["contado"] else SEM_SERIES.format(tem=tem, n=_txt_num(it["contado"]))
+
+    def gravar_com_series(self, i: str, it: dict) -> None:
+        """A peça de serial: as séries do Fracttal viram as contadas (põe as que faltam, depois tira as que sobram) e o saldo
+        vai junto. Relê as séries e só faz a diferença: repetir depois de uma parada termina o que faltava. O Fracttal recusou
+        (a série já é de outra peça ou almoxarifado): volta às séries de antes, e a peça é conflito."""
+        tem = self.chamar(self.e.series, self.almox, i)
+        if it.get("series_antes") is None:
+            it["series_antes"] = list(tem)
+            self.salvar()
+        try:
+            self._trocar_series(i, tem, it.get("series") or [])
+            self.chamar(self.e.gravar_saldo, self.almox, i, it["contado"])
+        except Recusado as ex:
+            self._trocar_series(i, self.chamar(self.e.series, self.almox, i), it["series_antes"])
+            self.marcar(it, "conflito", motivo=SERIE_RECUSADA.format(motivo=ex.mensagem))
+            return
+        self.marcar(it, "escrita")
+
+    def _trocar_series(self, i: str, tem: dict[str, str], quer: list[str]) -> None:
+        ha, ficam = {s.casefold() for s in tem}, {s.casefold() for s in quer}
+        for s in quer:
+            if s.casefold() not in ha:
+                self.chamar(self.e.incluir_serie, self.almox, i, s)
+        for s, id_serie in tem.items():
+            if s.casefold() not in ficam:
+                self.chamar(self.e.tirar_serie, id_serie)
+
     def gravar_itens(self, lote: dict, agora: dict) -> None:
         """Grava as peças que faltam na sessão aberta. A `enviando` (a sem resposta) já passou pela conferência: regrava
         (absoluto). A `pendente` é conferida contra a leitura com o modo aberto e o histórico; conflito não grava."""
         for i in lote["itens"]:
             it = self.item(i)
             if it["estado"] == "pendente":
-                motivo = self.conflito(i, it, agora, set(lote.get("mexidas") or ()))
+                motivo = self.conflito(i, it, agora, set(lote.get("mexidas") or ())) or self.conflito_da_serie(i, it)
                 if motivo:
                     self.marcar(it, "conflito", motivo=motivo)
                     continue
-                self.marcar(it, "enviando")
+                self.marcar(it, "enviando", **({"series_antes": None} if it.get("serial") else {}))
             elif it["estado"] != "enviando":
                 continue
             self._atual = i
+            if it.get("serial"):
+                self.gravar_com_series(i, it)
+                continue
             self.chamar(self.e.gravar_saldo, self.almox, i, it["contado"])
             self.marcar(it, "escrita")
         self._atual = None
@@ -728,6 +779,12 @@ class _Trabalho:
                     self.chamar(self.e.voltar_ao_normal, self.almox)
                 self.marcar_lote(lote, "pendente")
             else:
+                if lote["estado"] == "aberto":
+                    # a peça de serial parada no meio (as séries sem o saldo) faria o Fracttal recusar o fechamento, e o lote em
+                    # "fechando" nunca mais a acertaria: termina a peça antes, ou fica aberto para quem aprovou continuar
+                    for i in self.nos_estados(lote, "enviando"):
+                        if self.item(i).get("serial"):
+                            self.gravar_com_series(i, self.item(i))
                 self.fechar(lote)
             return True
         except Exception as ex:      # noqa: BLE001 — não fechou: a parada avisa que ficou travado
@@ -982,9 +1039,14 @@ def iniciar(cfg, contagem: dict, itens: list[dict], estoque, aprovador: dict, *,
     if not lote:
         raise Recusada("Nada a gravar: nenhuma peça do lote mexe no estoque.")
     F._cofre_ou_recusar(cfg)          # o motivo do conflito vai cifrado: sem a chave, pararia no meio da gravação
-    if curadoria is None and contagem.get("linhas"):
+    series = {}
+    if contagem.get("linhas"):
         from . import leitura
-        curadoria = leitura.curadoria_da(cfg, cid)
+        if curadoria is None:
+            curadoria = leitura.curadoria_da(cfg, cid)
+        digitadas = leitura.series_digitadas(cfg, cid)
+        series = contas.series_das_pecas(contagem["linhas"], {k: dict(v, series=digitadas[k]) if k in digitadas else v
+                                                              for k, v in curadoria.items()})
     presos = _com_generico_pendente(contagem.get("linhas") or [], curadoria or {})
     gravaveis = [x for x in lote if x[0] not in presos]
     lotes = [{"n": n, "itens": [x[0] for x in gravaveis[k:k + TAMANHO_LOTE]], "estado": "pendente", "sessao": 0, "ref": "",
@@ -1004,7 +1066,7 @@ def iniciar(cfg, contagem: dict, itens: list[dict], estoque, aprovador: dict, *,
                       "contado_campo": _num(x.get("contado_campo")), "situacao": x.get("situacao"),
                       "lote": n_do_lote.get(i), "estado": "conflito" if i in presos else "pendente",
                       "motivo": GENERICO if i in presos else "", "folio": "", "registrado": False, "n_erros": 0,
-                      "erro_rodada": 0}
+                      "erro_rodada": 0, **({"series": series[i]} if contado and series.get(i) else {})}
                   for i, x, contado in lote},
     }
     t = _Trabalho(cfg, ctrl, estoque, dormir, agora)

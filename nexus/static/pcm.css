@@ -1756,6 +1756,14 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .cu-grupos[hidden],.cu-grupos-sem[hidden]{display:none}
 .cu-grupos legend{padding:0 4px}
 .cu-grupos p{margin:0}
+/* o "Controlado por serial" da peça nova (22/12/2026): os números de série e o lembrete certo aparecem com a opção marcada */
+.cu .inv-vazio[hidden]+.inv-card{margin-top:14px}      /* "Já decididas" encostava no último cartão a decidir */
+.cu-serial{margin:4px 0;align-items:center;max-width:none}
+.cu-series{display:flex;flex-direction:column;gap:6px}
+.cu-series p{margin:0}
+.cu-series textarea{resize:vertical;font:inherit}
+.cu-form:not(:has(.cu-serial input:checked)) :is(.cu-series,.cu-com-serial),
+.cu-form:has(.cu-serial input:checked) .cu-sem-serial{display:none}
 /* As requisições de material (12/11/2026, item 6 da 2ª rodada; pcm/_requisicoes.html): a requisição para o PCM é um cartão
    (as peças, o Aceitar e o Recusar); as outras listas são tabelas que viram cartões a 640 px. O Rank A é destacado por token
    (o âmbar do alerta, com a palavra), e a curva desconhecida pela cor da informação: a cor só reforça a palavra */

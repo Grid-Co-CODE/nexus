@@ -30,6 +30,7 @@ dentro da contagem: a curadoria é `{id_da_linha: {"decisao", "id_item"}}`.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
@@ -83,6 +84,17 @@ def situacao(sistema: float | None, contado: float | None) -> str:
     return "zerar" if c <= _TOLERANCIA else "para_baixo"
 
 
+def series_do_texto(texto) -> list[str]:
+    """As séries de um texto, na ordem, sem repetir (sem caixa): uma por linha, ou separadas por vírgula ou ponto e vírgula. O
+    vazio, o "None" do `sync-xlsx` e o "n/a" do técnico não são série."""
+    out: dict[str, str] = {}
+    for parte in re.split(r"[\r\n,;]+", A.campo(texto)):
+        s = " ".join(parte.split())
+        if s and s.lower() != A.NA:
+            out.setdefault(s.casefold(), s)
+    return list(out.values())
+
+
 # ── o contado efetivo ───────────────────────────────────────────────────────────────────────────────────────────────────
 @dataclass
 class _Lido:
@@ -94,6 +106,7 @@ class _Lido:
     achados: list = field(default_factory=list)     # (ID da linha, unidades, negativo) do fora do catálogo por decidir
     ordem: list = field(default_factory=list)       # ("peca", id_item) | ("achado", posição em `achados`), na ordem do livro
     dobros: set = field(default_factory=set)        # id_item do -AV contado direto E pela aba Avariados (também em `invalidos`)
+    series: dict = field(default_factory=dict)      # id_item -> {série sem caixa: série} das unidades que contam nele
 
     def peca(self, id_item: str, codigo=None) -> None:
         if id_item not in self.total:
@@ -109,6 +122,13 @@ class _Lido:
             self.invalidos.add(id_item)
         elif n is not None:
             self.total[id_item] = (self.total.get(id_item) or 0.0) + n
+
+    def com_serie(self, id_item: str, n: float | None, linha: dict, dec: dict) -> None:
+        """As séries das `n` unidades desta linha, que contam na peça `id_item`: as que o PCM digitou na decisão (`series`) ou,
+        sem elas, o "Número de série" do técnico. Zero unidades não têm série."""
+        if n and n > 0:
+            for s in dec.get("series") or series_do_texto(linha.get("Número de série")):
+                self.series.setdefault(id_item, {}).setdefault(s.casefold(), s)
 
     def achadas(self, destino: str, n: float | None, codigo=None) -> None:
         """As unidades achadas (de um achado decidido, ou de um genérico confirmado) que o PCM atribui à peça `destino`.
@@ -179,6 +199,7 @@ def _ler(linhas, curadoria) -> _Lido:
             lido.peca(id_item, l.get("Código"))
             if tipo == "item":
                 lido.somar(id_item, n, negativo)
+                lido.com_serie(id_item, n, l, dec)
                 if n is not None:
                     (pela_aba if da_aba else diretas).add(id_item)
                 continue
@@ -193,11 +214,13 @@ def _ler(linhas, curadoria) -> _Lido:
                 else:
                     lido.somar(id_item, 0.0)                # o genérico foi contado: o que achou menos o que saiu dele
                 lido.achadas(destino, n)
+                lido.com_serie(destino, n, l, dec)
         elif tipo in ("fora_do_catalogo", "avariado"):
             if tipo == "avariado" and not A.id_ou_vazio(l.get("ID do item")) and not avariados.codigo_da_linha(l):
                 continue                                    # sem o ID nem o Código da boa: o contrato violado (a leitura avisa)
             if decisao in ("e_a_peca", "cadastrar") and alvo:
                 lido.achadas(alvo, n, dec.get("codigo"))
+                lido.com_serie(alvo, n, l, dec)
                 if tipo == "avariado" and n:
                     # a avariada decidida leva as unidades a Y como a resolvida: com Y contada direto também, é o dobro (a
                     # revisão final de 31/10/2026: sem isso, "é a peça Y" e a linha direta de Y somavam). Com 0 unidades a
@@ -225,6 +248,14 @@ def contado_efetivo(linhas: list[dict], curadoria: dict[str, dict]) -> dict[str,
     parte do `itens_do_lote` e só leva `not tirada and situacao in MEXEM` (a `curadoria`, a `nao_tocada`, a `sem_alteracao`
     e a peça tirada pelo PCM ficam de fora)."""
     return _ler(linhas, curadoria).efetivo()
+
+
+def series_das_pecas(linhas: list[dict], curadoria: dict[str, dict]) -> dict[str, list[str]]:
+    """`{id_item: [séries]}` das unidades que contam em cada peça (22/12/2026), pelo MESMO caminho do contado (`_ler`): a peça
+    "Controlado por serial" no Fracttal só fecha o ajuste com uma série por unidade. A decisão da `curadoria` pode trazer
+    `series` (as que o PCM digitou ao cadastrar, `leitura.series_digitadas`), que valem mais que a leitura do técnico. A
+    mesma série em duas unidades conta uma vez: quem grava compara a quantidade e vê que falta."""
+    return {i: list(s.values()) for i, s in _ler(linhas, curadoria).series.items()}
 
 
 # ── o lote ──────────────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -42,7 +42,7 @@ o login do Fracttal de quem clica, como no OS Creator Web; ver "Aprovação de O
 | Central de atenção | `fato_ronda` e `fato_pt` (passo 4, ver "De onde vem o dado") + cadastro do Nexus | `visao.atencao` (conta nossa) |
 | Aprovação de OS (quadro por fatos desde 05/11/2026) | fila de verificação do Fracttal INTEIRA (só GET) + nota e fechamento do livro do App + os anexos das OS (1 GET por OS, lido por trás, e as fotos pelo S3) + as respostas e o GPS de cada foto (a leitura rápida: 2 GET por OS, sem baixar foto) + o tempo de execução da tarefa (`real_duration`, na própria fila) + o Responsável O&M da usina (cadastro); aprovar é o Concluir do OS Creator, no cartão ou em lote | `campo/prefiltro.py` (as colunas) sobre a conta pronta das regras copiadas do App; `campo/prefiltro_fundo.py` (as fotos e a leitura rápida) |
 | **Verificação de OS** (11/12/2026, logo depois da Aprovação) | a MESMA fila de revisão da Aprovação (status 2, `regras_app._FILA_CACHE`, sem pedido novo) + 3 GET por OS lidos por trás (anexos, subtarefas, recursos) + o cadastro (usina, cluster, cliente, Responsável UFV, gestor de contrato) + o livro `nexus_verificacao_os` (decisões e pendências) | **as regras da página de verificação, copiadas como estão** (`static/campo-verificacao-os-regras.js`, no navegador); `campo/verificacao_os.py` (a leitura), `campo/verificacao_os_registro.py` (o livro), `campo/verificacao_os_ia.py` (a IA). Ver "Verificação de OS" abaixo |
-| **Almoxarifado das minhas usinas** (21/12/2026, logo depois da Verificação) | o andamento do inventário do PCM (`pcm/inventario/andamento.py`) + o saldo do Almoxarifado do PCM (`pcm/almoxarifado.montar`) + o cadastro (de quem é cada usina e o técnico) | nenhuma conta nova: `torres/campo/almox_supervisor.py` só recorta. Ver "Almoxarifado das minhas usinas" abaixo |
+| **Almoxarifado** (21/12/2026, logo depois da Verificação) | o andamento do inventário do PCM (`pcm/inventario/andamento.py`) + o saldo do Almoxarifado do PCM (`pcm/almoxarifado.montar`) + o cadastro (de quem é cada usina e o técnico) | nenhuma conta nova: `torres/campo/almox_supervisor.py` só recorta e soma por cliente e por supervisor. Ver a seção "Almoxarifado" abaixo |
 | Permissões de trabalho → **em Segurança · HSEQ > APR e PT desde 09/10/2026** (`/t/hseq/apr-pt`; `/t/campo/pt` leva para lá). O código continua aqui (`pagina_pt`, a aprovação `/t/campo/pt/<número>`, os PDFs da PT e da APR); a regra de lá está em `nexus/torres/hseq/CLAUDE.md` | `fato_pt` (+ `pt_app_campo` para o texto) | `visao.pts` (conta nossa) |
 | Rondas | `fato_ronda` (App, checklist da carga única, avulsa) + usinas mobilizadas do cadastro + `fato_fechamento` (última OS da usina) + a validação por foto (só sujidade e vegetação) | `visao.rondas` (conta nossa) |
 | Ronda avulsa (`/t/campo/rondas/avulsa`) | lançada à mão no Nexus, com o login do Fracttal | `campo/ronda_avulsa.py` |
@@ -4677,7 +4677,7 @@ Levi: "o back-end tem que ser muito bem feito", todo o cálculo no Nexus, "bem l
 - **Prova:** `tests/test_campo_perf_app.py` (o cálculo e as rotas). O lado do App: `test_perf_minhas_usinas.py` na pasta
   do App de Campo.
 
-## Almoxarifado das minhas usinas (21/12/2026; `torres/campo/almox_supervisor.py`, `campo/almox_supervisor.html`)
+## Almoxarifado (21/12/2026; o nome é só este desde 22/12, Levi: "Deixe apenas como almoxarifado"; `torres/campo/almox_supervisor.py`, `campo/almox_supervisor.html`)
 
 Pedido do PCM (21/12/2026, com o mockup de 18/12): o Supervisor de Contrato e o Supervisor de Campo veem o inventário e as
 peças das usinas DELES sem abrir o Almoxarifado do PCM. **Só leitura**: mínimo, máximo, cadastro e saldo quem muda é o PCM,
@@ -4695,14 +4695,24 @@ na tela dele. Nada grava no banco nem no Fracttal.
   (`_responsavel_do_login`): o papel do login do Fracttal e, sem ele, `visao.pessoa_do_login`; guardada na sessão
   (`amx_pessoa_id`).
 - **Quem vê o quê:** a tela é dos setores PCM, Supervisão de Campo, Responsável UFV e Supervisor de Contrato
-  (`Tela.do_setor`) e do administrador. O administrador e o PCM veem todas as usinas, com o filtro "Supervisor" (pelo
-  nome; o nome de duas pessoas junta as duas carteiras); os supervisores, só as deles, e sem nenhuma, a frase "Nenhuma
-  usina no seu nome no Registro mestre". Outro setor que a tenha marcada em Base → Acessos leva 403 com a regra, a não ser que
-  a pessoa seja dona de usina. Com o portão por setor desligado (setor desconhecido) vale a carteira. O cliente nunca vê.
-- **A tela:** duas abas (`?aba=pecas`), cada uma na mesma ordem do Almoxarifado do PCM: a faixa de quatro números, a barra de
-  filtro e a lista. **Uma barra só** (22/12/2026, Levi: "tem um filtro em cima e mais dois filtros dentro da tabela?
-  padronize"): a do PCM (`pcm/_almox_filtro.html` + `filtro-local.js`), com Cliente, Usina, Supervisor (só para quem vê todas) e
-  Buscar. Filtra na página, e o link da outra aba leva o cliente, a usina e o supervisor. Campo de filtro novo entra nesta
+  (`Tela.do_setor`) e do administrador. O administrador e o PCM veem todas as usinas, com dois filtros, "Supervisor de
+  contrato" e "Supervisor de campo" (pelo nome; o nome de duas pessoas junta as duas carteiras); os supervisores, só as
+  deles, e sem nenhuma, a frase "Nenhuma usina no seu nome no Registro mestre".
+- **Já abre filtrada para quem abre** (22/12/2026, Levi: "se algum deles for abrir essa página, já vai ficar filtrado para
+  eles"): o supervisor vê a carteira dele, com a linha "Só as suas usinas, como Supervisor de contrato" (o papel vem do
+  cadastro); quem vê todas e também é supervisor abre com o próprio nome escolhido, e o "Limpar" mostra tudo
+  (`ja_filtrado`; o endereço que já traz filtro vale mais). O supervisor de contrato ganha o filtro "Supervisor de campo"; o
+  de campo, nenhum dos dois (`filtros_de`).
+- **Outro setor** que a tenha marcada em Base → Acessos leva 403 com a regra, a não ser que a pessoa seja dona de usina. Com o portão por setor desligado (setor desconhecido) vale a carteira. O cliente nunca vê.
+- **A tela afunila** (22/12/2026, Levi: "uma visão macro ali no início, uma visão geral, e aí depois vai afunilando"): três
+  abas, **Visão geral** (a primeira), **Auditorias** (`?aba=auditorias`) e **Peças** (`?aba=pecas`). A Visão geral tem os
+  quatro números e uma linha por grupo (`?por=cliente|contrato|campo`), pior primeiro; o número leva à lista já filtrada, com
+  os filtros da barra (`data-amx-leva`). As peças de almoxarifado sem usina no cadastro são o grupo "Sem usina no cadastro",
+  para a soma dos grupos fechar com o alto. Cada aba na mesma ordem do Almoxarifado do PCM: a faixa de quatro números, a barra
+  de filtro e a lista. **Uma barra só** (22/12/2026, Levi: "tem um filtro em cima e mais dois filtros dentro da tabela?
+  padronize"): a do PCM (`pcm/_almox_filtro.html` + `filtro-local.js`), com Cliente, Usina, os dois
+  Supervisores e Buscar (menos na Visão geral, que não tem o que buscar). Filtra na página, e os links das outras abas levam o
+  cliente, a usina e os supervisores. Campo de filtro novo entra nesta
   barra, nunca dentro do cartão da lista. Os números seguem a barra; o número clicado filtra a lista sem mudar os outros: a conta
   é a `filtrar`/`montar_pagina` na abertura e o `static/campo-almoxarifado.js` a cada escolha (as duas iguais ao
   `andamento.contas`). As listas vêm de 60 em 60 e as colunas ordenam (`pcm-ordenar.js`).

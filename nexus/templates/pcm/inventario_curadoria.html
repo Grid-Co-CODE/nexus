@@ -70,6 +70,10 @@
   votado, e a classificação que nenhuma parecida tem vem da mais comum no Tipo sugerido; na avariada, o Tipo e a Classificação 1
   da peça boa. O que você
   deixar "sem" fica para completar na tela de Peças e Suprimentos do Fracttal.</p>
+<p><b>Controlado por serial.</b> Marque ao cadastrar: o Fracttal só liga esse controle na peça que ainda não teve movimento, e a
+  contagem lança o saldo. Informe um número de série por unidade contada; eles vão ao Fracttal junto com o saldo, quando a
+  contagem for gravada. A peça de serial contada sem uma série por unidade não é lançada: fica como conflito, para ajustar no
+  Fracttal.</p>
 <p><b>A sigla sugerida.</b> O Nexus compara o nome que o técnico escreveu com o catálogo do App: as peças com palavras em comum
   são as parecidas, e a palavra rara pesa mais que a comum. As 5 mais parecidas votam na sigla do código delas (a de código
   antigo, na sigla mais comum da Família dela). Sem peça parecida, nada é sugerido. O código continua sendo o próximo livre da
@@ -195,11 +199,22 @@
         <select class="gc-campo" id="cu-un-{{ n }}" name="unidade">
           {% for u in unidades %}<option value="{{ u }}"{% if x.reserva and x.reserva.unidade == u %} selected{% endif %}>{{ u|lower }}</option>{% endfor %}
         </select>
+        {# "Controlado por serial" (22/12/2026, o PCM: "assim a peça já nasce com o controle ligado"): o Fracttal só o liga na peça
+           sem movimento, e a contagem lança o saldo. As séries aparecem com a opção marcada (o :has do pcm.css) e vêm com as que
+           o técnico leu; quem confere a quantidade é o servidor (curadoria._series_da_peca) #}
+        <label class="pcm-confirma cu-serial"><input type="checkbox" name="serial" value="1"{% if x.reserva and x.reserva.serial %} checked{% endif %}> Controlado por serial</label>
+        <div class="cu-series">
+          <label class="gc-rotulo" for="cu-series-{{ n }}">{{ 'Número de série' if x.contado == 1 else 'Números de série, um por linha' }}</label>
+          {% if x.contado == 1 %}<input class="gc-campo" id="cu-series-{{ n }}" name="series" autocomplete="off" value="{{ x.series_lidas }}">
+          {% else %}<textarea class="gc-campo" id="cu-series-{{ n }}" name="series" rows="{{ [[x.contado|int, 2]|max, 6]|min }}">{{ x.series_lidas }}</textarea>{% endif %}
+          <p class="alm-det">Uma por unidade ({{ fmt(x.contado) }} {{ 'contada' if x.contado == 1 else 'contadas' }}). Vão ao Fracttal com o saldo, quando a contagem for gravada.</p>
+        </div>
         {{ grupos_do_cadastro(x, n) }}
         {% if x.reserva %}<p class="alm-det"><b>Uma tentativa anterior desta linha já reservou o código {{ x.reserva.codigo }}</b> (a peça pode já
           estar no Fracttal). Repita com estes mesmos dados: com outros, o Nexus recusa, para não criar uma segunda peça.</p>{% endif %}
         <p class="alm-det">O código é o próximo livre da sigla (SP-sigla-NNN). A peça é ligada ao almoxarifado e ajustada quando a contagem for gravada.</p>
-        {% if x.lembrar_no_fracttal %}<p class="alm-det cu-lembrar">Depois de cadastrar, complete na tela de Peças e Suprimentos do Fracttal (a API não grava estes dados): <b>{{ x.lembrar_no_fracttal }}</b>.</p>{% endif %}
+        {% if x.lembrar_no_fracttal %}<p class="alm-det cu-lembrar cu-sem-serial">Depois de cadastrar, complete na tela de Peças e Suprimentos do Fracttal (a API não grava estes dados): <b>{{ x.lembrar_no_fracttal }}</b>.</p>{% endif %}
+        {% if x.lembrar_com_serial %}<p class="alm-det cu-lembrar cu-com-serial">Depois de cadastrar, complete na tela de Peças e Suprimentos do Fracttal (a API não grava estes dados): <b>{{ x.lembrar_com_serial }}</b>.</p>{% endif %}
         <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit">Cadastrar no Fracttal</button>
       </form></details>
     {% endif %}
@@ -255,7 +270,7 @@
     <td data-r="Achado"><span class="alm-v">{% if x.tipo == 'avariado' %}Avariadas de {{ x.codigo or ('peça ' ~ x.id_item) }}{% if x.codigo_av %} ({{ x.codigo_av }}){% endif %}{% else %}{{ x.descricao or x.codigo or 'Achado fora do catálogo' }}{% endif %}<span class="alm-det">{{ fmt(x.contado) }} {{ 'unidade' if x.contado == 1 else 'unidades' }} · {{ x.usina }}</span></span></td>
     <td data-r="Decisão"><span class="alm-v"><span class="inv-selo inv-selo--{{ 'neutro' if x.decisao.decisao == 'descartar' else 'ok' }}">{{ rotulo.get(x.decisao.decisao, x.decisao.decisao) }}</span></span></td>
     {# a peça cadastrada com fabricante, modelo ou série: a API não os grava, e o lembrete do cartão sumiu com a decisão #}
-    <td data-r="Peça"><span class="alm-v">{% if x.decisao.codigo_criado %}<span class="alm-cod">{{ x.decisao.codigo_criado }}</span>{% elif x.decisao.id_item %}peça {{ x.decisao.id_item }}{% else %}<span class="mudo">—</span>{% endif %}{% if x.completar_no_fracttal %}<span class="alm-det cu-completar">{{ x.completar_no_fracttal }}</span>{% endif %}</span></td>
+    <td data-r="Peça"><span class="alm-v">{% if x.decisao.codigo_criado %}<span class="alm-cod">{{ x.decisao.codigo_criado }}</span>{% if x.decisao.serial %}<span class="alm-det">controlada por serial</span>{% endif %}{% elif x.decisao.id_item %}peça {{ x.decisao.id_item }}{% else %}<span class="mudo">—</span>{% endif %}{% if x.completar_no_fracttal %}<span class="alm-det cu-completar">{{ x.completar_no_fracttal }}</span>{% endif %}</span></td>
     <td data-r="Quando"><span class="alm-v">{{ x.decisao.quando_txt or '?' }}</span></td>
   </tr>
   {% endfor %}
