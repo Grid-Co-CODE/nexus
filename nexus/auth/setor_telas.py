@@ -81,6 +81,10 @@ RENOMEADAS = {"performance/relatorio": "relatorios/relatorio",
               # 16/11/2026: a Usinas saiu do Comando para a Usinas 360° (Levi: "Usinas sai de comando e vai para Usinas
               # 360 abaixo de Visão do responsável!"); o endereço antigo responde 308 (nexus/torres/comando, `bp_usinas`)
               "comando/usinas": "campo/usinas",
+              # 22/12/2026: a Verificação de OS entrou na Aprovação e a Central de atenção na Visão do responsável (Levi:
+              # "pode construir"); os endereços antigos levam para lá (nexus/torres/campo)
+              "campo/verificacao-os": "campo/aprovacao",
+              "campo/atencao": "campo/responsaveis",
               # 24/11/2026: as ETMs saíram da Engenharia para a Performance (Levi: "a parte de ETM agora vem para
               # performance"); o endereço antigo responde 308 (nexus/torres/engenharia, `etm_mudou`)
               "engenharia/etm": "performance/etm",

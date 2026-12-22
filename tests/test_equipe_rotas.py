@@ -672,7 +672,7 @@ def test_as_rotas_publicas_nao_pedem_login_e_as_outras_sim(app, cliente, banco):
     assert r.status_code == 401
     assert cliente.post(URL_REVOGAR, json={"aparelho": "aparelho-1"}).status_code == 204
     # as outras telas do Campo seguem atrás do login
-    r = cliente.get("/t/campo/atencao")
+    r = cliente.get("/t/campo/rondas")
     assert r.status_code == 302 and "/entrar" in r.headers["Location"]
     r = cliente.post("/t/campo/responsaveis/usina/1/observacao")
     assert r.status_code == 302 and "/entrar" in r.headers["Location"]

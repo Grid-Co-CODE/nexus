@@ -18,7 +18,7 @@ cada alerta usa a régua da tela dona (`REGUAS`, que a tela mostra). O que é no
     média dos dias (a régua de lá é 12 h de sol por dia, então a média dos dias é a disponibilidade do mês);
   - ativos que falham: os sinais da Engenharia › Confiabilidade (OS de falha do Fracttal, últimos 30 dias).
 - Acompanhamento
-  - rondas e PT: as contas da Central de atenção e de APR e PT (`visao.atencao`, `visao.pts`);
+  - rondas e PT: as contas de atenção e de APR e PT (`visao.atencao`, `visao.pts`);
   - chamados: as OS de acompanhamento de chamado no banco (`nexus_chamados · fato_chamado`, o mesmo dado do quadro
     Acompanhamento de chamados; `nexus/campo/chamados_acompanhamento.py`). Até 12/10 vinham da planilha de tickets
     (`tickets_performance`): mais de 1.000 "abertos", contra 18 do quadro;
@@ -26,7 +26,7 @@ cada alerta usa a régua da tela dona (`REGUAS`, que a tela mostra). O que é no
 O Tempo do COS saiu no protótipo aprovado (12/10/2026): a régua continua na tela do COS.
 
 Cada fonte é lida à parte (regra 13 da casa: peça que falha não para as outras): a que falhou some da conta, e a tela diz
-qual foi. Responsável O&M = o da ficha da usina (`usinas.responsavel_om_id`), o mesmo da Central de atenção. Só usina
+qual foi. Responsável O&M = o da ficha da usina (`usinas.responsavel_om_id`), o mesmo das outras telas. Só usina
 MOBILIZADA (a régua das rondas). Cópia de 5 min, refeita em segundo plano (`visao._ler`).
 """
 import collections
@@ -71,7 +71,7 @@ REGUAS = (
     ("perf", "ativos", "Ativos falhando", "Engenharia › Confiabilidade, últimos 30 dias: crítico com 4 falhas em 30 dias "
                                           "ou 3 em 7; atenção com 3 em 30, 2 em 7 ou acima do P90 da família; monitorar "
                                           "pode esperar."),
-    ("acomp", "ronda", "Rondas", "Central de atenção: nunca teve ronda, ou sem ronda há 7 dias ou mais, é crítico; ronda "
+    ("acomp", "ronda", "Rondas", "Nunca teve ronda, ou sem ronda há 7 dias ou mais, é crítico; ronda "
                                  "longa pendente é atenção. A usina de cliente sem cobrança de ronda (a E1) mostra a "
                                  "última ronda em cinza, sem cobrar."),
     ("acomp", "limpeza", "Limpeza", "Rondas › Sujidade e vegetação, a última leitura da usina: nível 5 ou vala obstruída "
@@ -950,6 +950,45 @@ def _pt_vazia() -> dict:
     return {"aguardando": 0, "paradas": 0, "paradas_hoje": 0, "paradas_antigas": 0, "desde": "", "lista": []}
 
 
+def _pt_na_lista(x: dict, hoje) -> dict:
+    """Uma PT esperando o De acordo como a Visão a mostra (a da usina e a de fora da lista)."""
+    criada = x.get("criada")
+    dia = criada.astimezone(_BRT).date().isoformat() if hasattr(criada, "astimezone") else ""
+    return {"numero": x.get("numero"), "codigo": x.get("codigo"), "os": x.get("os"),
+            "tarefa": str(x.get("tarefa") or "")[:70], "idade_min": x.get("idade_min"),
+            "parada": bool(x.get("parada")), "hoje": dia == hoje.isoformat(), "dia": dia,
+            # quem pediu a PT, para o "Em quê cobrar" da janela da equipe (18/10/2026)
+            "solicitante": x.get("solicitante") or ""}
+
+
+def pts_fora(b, pts, hoje) -> list[dict]:
+    """As PT esperando o De acordo de usina que a Visão NÃO lista (sem data de mobilização, fora de operação ou sem ligação
+    com o cadastro), com a usina, o responsável e o porquê (`fora`). Elas só apareciam na Central de atenção, que saiu do
+    menu em 22/12/2026 (10 das 32 que esperavam, a mais velha há 27 dias): PT esperando sempre aparece, porque esconder
+    deixa o técnico parado no campo (a regra de `visao.pts`)."""
+    out = []
+    for x in pts:
+        uid = x.get("usina_id")
+        if uid in b.mobilizadas:
+            continue
+        ficha = b.por_id.get(uid) or {}
+        fora = ("usina não ligada ao cadastro" if not ficha else "usina sem data de mobilização"
+                if str(ficha.get("status") or "").strip().upper() == visao.STATUS_OPERACAO else
+                "usina fora de operação no cadastro")
+        out.append({**_pt_na_lista(x, hoje), "fora": fora, "usina_id": uid,
+                    **{c: x.get(c) or "" for c in ("usina", "cidade", "equipe", "cliente", "uf", "responsavel", "gestor")}})
+    return out
+
+
+def sem_mobilizacao(b) -> list[dict]:
+    """As usinas em OPERAÇÃO no cadastro sem data de mobilização (ou com ela no futuro), que ficam fora da Visão, com o
+    responsável de cada uma: o aviso era o da Central de atenção (22/12/2026). O conserto é no cadastro."""
+    nomes = set(b.sem_mobilizacao)
+    return sorted(({"usina": o["usina"], "responsavel": o["responsavel"], "cliente": o["cliente"]}
+                   for o in (b.onde(uid) for uid in b.por_id if uid not in b.mobilizadas) if o["usina"] in nomes),
+                  key=lambda x: x["usina"])
+
+
 def montar(b, usinas_ronda, pendentes, pts, fontes, hoje) -> list[dict]:
     """Uma linha por usina MOBILIZADA, com o que cada fonte diz dela e os dois blocos (alertas, o que está bem, o nível
     e o peso de cada um; os valores da linha compacta e o detalhe). `hoje` = o dia de Brasília (a PT parada de hoje é a
@@ -960,20 +999,15 @@ def montar(b, usinas_ronda, pendentes, pts, fontes, hoje) -> list[dict]:
     for x in pts:
         if x.get("usina_id"):
             p = pt[x["usina_id"]]
-            criada = x.get("criada")
-            dia = criada.astimezone(_BRT).date().isoformat() if hasattr(criada, "astimezone") else ""
-            de_hoje = dia == hoje.isoformat()
+            item = _pt_na_lista(x, hoje)
+            dia, de_hoje = item["dia"], item["hoje"]
             p["aguardando"] += 1
             if x.get("parada"):
                 p["paradas"] += 1
                 p["paradas_hoje" if de_hoje else "paradas_antigas"] += 1
                 if not de_hoje and dia and (not p["desde"] or dia < p["desde"]):
                     p["desde"] = dia
-            p["lista"].append({"numero": x.get("numero"), "codigo": x.get("codigo"), "os": x.get("os"),
-                               "tarefa": str(x.get("tarefa") or "")[:70], "idade_min": x.get("idade_min"),
-                               "parada": bool(x.get("parada")), "hoje": de_hoje, "dia": dia,
-                               # quem pediu a PT, para o "Em quê cobrar" da janela da equipe (18/10/2026)
-                               "solicitante": x.get("solicitante") or ""})
+            p["lista"].append(item)
     out = []
     for uid in b.mobilizadas:
         o = b.onde(uid)
@@ -1304,17 +1338,22 @@ def filtrar_geral(usinas: list[dict], chave: str | None) -> list[dict]:
     return [u for u in usinas if cond(u)]
 
 
-def soma(nome: str, usinas: list[dict]) -> dict:
+def soma(nome: str, usinas: list[dict], fora=()) -> dict:
     """O resumo de um grupo de usinas (um responsável, ou o filtro da tela), por bloco: a triagem (focar, acompanhar,
     pode esperar); na Performance, a meta do grupo (produção ÷ meta das usinas com meta, a conta do Gerencial), as
     usinas abaixo de 97% e com PR abaixo do previsto, e a disponibilidade média pesada pela potência (o resumo por
     cliente de lá); no Acompanhamento, as rondas pendentes, as PT esperando (paradas e paradas de hoje), os chamados em
-    aberto e os extintores vencidos. E os ativos em crítico e as 3 usinas que mais pedem."""
+    aberto e os extintores vencidos. E os ativos em crítico e as 3 usinas que mais pedem. `fora` = as PT do grupo em usina
+    que a Visão não lista (`pts_fora`): entram na conta das PT, e só nela."""
     s = {"responsavel": nome, "usinas": len(usinas), "pts": 0, "paradas": 0, "agora": 0, "rondas": 0, "chamados": 0,
          "ext_vencidos": 0, "ativos_criticos": 0, "abaixo_meta": 0, "pr_abaixo": 0,
          # a Manutenção (18/10/2026): OS abertas, tarefas atrasadas, tarefas paradas, OS de parada aberta e a semana
          # passada do grupo (linhas do plano feitas ÷ linhas do plano, a conta do Fechamento)
          "os_abertas": 0, "atrasadas": 0, "tarefas_paradas": 0, "paradas_abertas": 0}
+    for p in fora:
+        s["pts"] += 1
+        s["paradas"] += bool(p["parada"])
+        s["agora"] += bool(p["parada"] and p["hoje"])
     prod = meta = disp_p = pot = 0.0
     sem_prog = sem_feitas = 0
     for u in usinas:
@@ -1358,13 +1397,15 @@ def soma(nome: str, usinas: list[dict]) -> dict:
     return s
 
 
-def por_responsavel(usinas: list[dict]) -> list[dict]:
-    """Um cartão por Responsável O&M (`soma` das usinas dele, já filtradas pela tela). "Sem responsável O&M" por último;
-    antes, quem tem mais usinas pedindo foco."""
-    g = collections.defaultdict(list)
+def por_responsavel(usinas: list[dict], fora=()) -> list[dict]:
+    """Um cartão por Responsável O&M (`soma` das usinas dele e das PT dele em usina fora da lista, já filtradas pela
+    tela). "Sem responsável O&M" por último; antes, quem tem mais usinas pedindo foco."""
+    g, pt = collections.defaultdict(list), collections.defaultdict(list)
     for u in usinas:
         g[u.get("responsavel") or visao.SEM_RESPONSAVEL].append(u)
-    out = [soma(nome, us) for nome, us in g.items()]
+    for p in fora:
+        pt[p.get("responsavel") or visao.SEM_RESPONSAVEL].append(p)
+    out = [soma(nome, g.get(nome) or [], pt.get(nome) or ()) for nome in {**g, **pt}]
     out.sort(key=lambda s: (s["responsavel"] == visao.SEM_RESPONSAVEL,
                             -(s["perf"]["critico"] + s["acomp"]["critico"] + s["manut"]["critico"]),
                             -(s["perf"]["atencao"] + s["acomp"]["atencao"] + s["manut"]["atencao"]), s["responsavel"]))
@@ -1599,7 +1640,8 @@ def visao_responsaveis() -> "visao.leitura.Leitura":
         return {"usinas": usinas, "mes_id": mes_id, "hoje": hoje.isoformat(), "erros": erros,
                 "info": {"metas": met_i, "disp": dsp_i, "ativos": atv_i, "chamados": cha_i, "extintores": ext_i,
                          "limpeza": lim_i, "paradas": par_i, "manut": man_i},
-                "responsaveis_por_pessoa": responsaveis_por_pessoa, "sem_mobilizacao": b.sem_mobilizacao,
+                "responsaveis_por_pessoa": responsaveis_por_pessoa, "sem_mobilizacao": sem_mobilizacao(b),
+                "pts_fora": pts_fora(b, (pts.dados or {}).get("aguardando") or [], hoje),
                 # o nome do site no Fracttal (o link das OS não iniciadas) vem na conta, e não no pedido: o de-para do
                 # cadastro relido a cada 2 min fazia o filtro esperar o banco (19/10/2026)
                 "sites_fracttal": sites_fracttal(),

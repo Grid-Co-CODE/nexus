@@ -691,7 +691,7 @@ os PDFs) e em `nexus/campo` (`visao.pts`, `pt_fracttal`, `decisao_pt`): a regra 
   região de campo e o gestor, **quem assina**, as duas assinaturas lado a lado (a do técnico na APR, do Fracttal pelo
   login de quem olha, carregada ao abrir; desde 26/10/2026 a da APR feita no App sai do PDF dela, sem login; a da
   aprovação, esperando) e a decisão ali mesmo (De acordo / Não autorizo
-  com o motivo, Ver PT, Baixar APR), que volta para a lista com os filtros dela. É o mesmo pedaço da Central de atenção
+  com o motivo, Ver PT, Baixar APR), que volta para a lista com os filtros dela. Era o mesmo pedaço da Central de atenção (que saiu do menu em 22/12/2026)
   > Permissões de trabalho (`campo/_pt_esperando.html`); a Central pede dele o Por responsável (o modo
   `responsaveis`) e a tabela; esta tela, desde 23/11/2026, só a tabela. Desde 26/11/2026 o De acordo do detalhe leva ao
   card de assinar, que pede a assinatura desenhada (regra em `nexus/torres/campo/CLAUDE.md`, "O card de assinar a PT");
@@ -722,7 +722,7 @@ os PDFs) e em `nexus/campo` (`visao.pts`, `pt_fracttal`, `decisao_pt`): a regra 
 
 **Como provar.** `python -m pytest -q tests/test_hseq_apr_pt.py` (a tela no HSEQ com o título e as colunas, o detalhe
 com a assinatura e a decisão que volta, quem pode e quem não pode, o PDF da APR mais perto da PT, o vínculo COS) e os
-testes de PT do Campo (`test_campo_visao.py`, `test_campo_central_supervisor.py`), que agora abrem `/t/hseq/apr-pt`.
+testes de PT do Campo (`test_campo_visao.py`, `test_campo_regiao_e_gestor.py`), que agora abrem `/t/hseq/apr-pt`.
 
 ## Incidentes (24/11/2026)
 

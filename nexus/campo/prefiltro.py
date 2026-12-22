@@ -61,7 +61,7 @@ COLUNAS = ("pronta", "duvida", "nao_ok")
 ETIQUETAS_FORA = ("PERFORMANCE", "CHAMADOS", "CHAMADO")
 # o fato que decide a coluna (o motivo em destaque no cartão, 05/11/2026: "Sempre destacar o motivo de estar em dúvida ou
 # não OK!"); os outros avisos (a regra do App, as fotos por ler) não mudam a coluna
-TIPOS_DO_MOTIVO = ("tarde", "tempo", "vazia", "repetida", "gps", "foto_faltando", "nao_abriu", "fora_app", "nota")
+TIPOS_DO_MOTIVO = ("tarde", "tempo", "vazia", "repetida", "gps", "foto_faltando", "nao_abriu", "fora_app", "nota", "nota_c")
 # a resposta que não diz nada (a regra da resposta vazia, 05/11/2026), comparada sem acento, caixa e pontuação no fim
 RASAS = frozenset({"n/a", "na", "ok", "sim", "positivo", "feito", "realizado", "x"})
 TIPOS_TEXTO = (1, 6)              # os campos de texto do Fracttal (o TIPO_DO_FRACTTAL de nota_fracttal.py)
@@ -269,6 +269,16 @@ def _regras_rapidas(tarefas: list[dict], meta: dict, julgada, p: dict) -> tuple[
                                  else f'{len(falt)} campos com menos fotos que o pedido (o primeiro: {x["tem"]} de '
                                       f'{x["pede"]}, "{_curto(x["campo"])}")')})
     return avisos, nao_ok, duvida
+
+
+def com_a_nota(r: dict, nota: dict | None) -> dict:
+    """A regra da nota C (22/12/2026, Levi: "com a regra da nota C", na Aprovação com a Verificação dentro): a Pronta com
+    nota C da verificação (`verificacao_os_nota`) vai para Em dúvida, com os critérios que faltaram. Só mexe na Pronta: o
+    fato grave segue Não OK qualquer que seja a nota, e a OS por ler segue esperando. Na fila de 22/12 eram 17 das 233."""
+    if not nota or nota["classe"] != "C" or r["coluna"] != "pronta":
+        return r
+    aviso = {"tipo": "nota_c", "nivel": "alerta", "fotos": [], "texto": "Nota C: " + ", ".join(nota["faltas"])}
+    return {**r, "coluna": "duvida", "avisos": [aviso] + r["avisos"]}
 
 
 def classificar(o: dict, fatos: dict | None, fechado_app: str, p: dict, meta: dict | None = None) -> dict:

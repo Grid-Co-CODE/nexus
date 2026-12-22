@@ -1,4 +1,5 @@
-"""A Verificação de OS (Usinas 360°, 11/12/2026).
+"""A Verificação de OS (Usinas 360°, 11/12/2026): a leitura, as regras, a IA e o livro. A tela dela entrou na Aprovação de
+OS em 22/12/2026: as rotas, a decisão e o quadro estão em test_campo_aprovacao_com_verificacao_22_12.py.
 
 Levi, 11/12/2026: "Ela pode ser uma tela nova, mas ela vai ficar no Usinas 360. Dois. Vai ser filtrada por responsável
 [...] Responsável da usina, responsável de campo, os dois são a mesma coisa. E [...] Gestor de contrato [...] Quem pode
@@ -10,16 +11,11 @@ O que estes testes seguram (o Fracttal SEMPRE dublado: nenhum teste vai à rede)
 - a leitura de uma OS: exatamente 3 GET (anexos, subtarefas, recursos), nenhum outro verbo, as subtarefas só das tarefas
   em revisão, a foto contada no campo pelo nome, a foto validada reduzida ao resultado;
 - a volta de fundo: só as OS novas ou mudadas, a pausa entre uma e outra, a recusa do Fracttal (406/429) para a volta;
-- o recorte do filtro (Responsável UFV e Gestor de contrato) e o formato que a tela recebe;
 - as regras copiadas (no node): a nota, a classe, os alertas e o `dados` da IA;
-- a tela: no Usinas 360° logo depois da Aprovação, as 9 colunas, os filtros digitáveis (nenhum <select>), sem cor fixa;
-- os dados em JSON comprimido; decidir e registrar pendência (cifrado no livro, só acrescenta); quem decide (PCM,
-  Supervisão de Campo, Responsável UFV, administrador); o cliente e o POST de outro site recusados;
-- a IA: sem nome de pessoa e sem e-mail, sem a chave recusa, a rota devolve a análise;
+- a IA: sem nome de pessoa e sem e-mail, sem a chave recusa;
 - o livro registrado no catálogo antes da 1ª gravação (regra 10), com os dois fatos e a explicação.
 
 Nomes de mentira (repositório público)."""
-import gzip
 import json
 import re
 import shutil
@@ -27,11 +23,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from test_campo_visao import CHAVE_CADASTRO, banco  # noqa: F401  (fixture)
 
-from nexus.cadastro import setor_ids as SID
-from nexus.cadastro.cifra import Cofre
-from nexus.campo import aprovacao, fracttal, regras_app
+from nexus.campo import fracttal, regras_app
 from nexus.campo import verificacao_os as VO
 from nexus.campo import verificacao_os_ia as VIA
 from nexus.campo import verificacao_os_registro as VR
@@ -39,8 +32,6 @@ from nexus.dados import catalogo, explica
 
 RAIZ = Path(__file__).resolve().parents[1]
 REGRAS = RAIZ / "nexus" / "static" / "campo-verificacao-os-regras.js"
-TELA_JS = RAIZ / "nexus" / "static" / "campo-verificacao-os.js"
-URL = "/t/campo/verificacao-os"
 USINA_FR = "Thopen - Altair 1 - SP"          # o nome da Altair no Fracttal (o de-para do cadastro de teste)
 TECNICO = "Fulano Pereira da Silva"
 
@@ -139,7 +130,7 @@ def test_ler_uma_os_sao_tres_get_e_le_todas_as_subtarefas_da_tarefa_em_revisao()
 def test_o_leitor_so_le_no_fracttal_nunca_escreve():
     """A tela inteira é só leitura no Fracttal (o pedido: "nada é escrito no Fracttal")."""
     for arq in ("nexus/campo/verificacao_os.py", "nexus/campo/verificacao_os_registro.py",
-                "nexus/campo/verificacao_os_ia.py", "nexus/torres/campo/verificacao_os_tela.py"):
+                "nexus/campo/verificacao_os_ia.py", "nexus/torres/campo/aprovacao_verificacao.py"):
         txt = (RAIZ / arq).read_text(encoding="utf-8")
         assert not re.search(r"fracttal\.(escrever|gravar|post|put|patch|delete|enviar)", txt, re.I), arq
         assert "requests." not in txt, arq
@@ -181,29 +172,6 @@ def test_a_leitura_de_fundo_nao_roda_sozinha_nos_testes(app):
     assert VO._ESTADO["lendo"] is False
 
 
-# ── 2. o recorte do filtro ─────────────────────────────────────────────────────────────────────────────────────────
-POR_NOME = {regras_app._norm(USINA_FR): {"usina": "Altair", "usina_id": 1, "cliente": "Cliente Um",
-                                         "responsavel": "Ciclano Chefe", "gestor": "Gestor Um"},
-            regras_app._norm("Outro - Coração 1 - SC"): {"usina": "Coração 1", "usina_id": 3, "cliente": "Cliente Dois",
-                                                         "responsavel": "Beltrano Supervisor", "gestor": "Gestor Dois"}}
-
-
-def test_o_recorte_filtra_por_responsavel_e_por_gestor_e_manda_a_leitura():
-    linhas = [_tarefa("100", 1, 1), _tarefa("100", 2, 1), _tarefa("200", 3, 2, groups_1_description="Outro - Coração 1 - SC")]
-    VO._DET["100"] = {"v": VO.VERSAO, "chave": "x", "lido_em": 1.0, "subtarefas": [{"id_work_order_task": 1}],
-                      "recursos": [], "anexos": 4, "por_tarefa": {"1": 4}}
-    todos = VO.recorte(linhas, POR_NOME)
-    assert todos["total_os"] == 2 and len(todos["linhas"]) == 3
-    assert todos["responsaveis"] == ["Beltrano Supervisor", "Ciclano Chefe"] and todos["gestores"] == ["Gestor Dois", "Gestor Um"]
-    assert todos["usinas"][USINA_FR] == {"nome": "Altair", "cluster": "SP Norte", "cliente": "Cliente Um", "usina_id": 1,
-                                         "responsavel": "Ciclano Chefe", "gestor": "Gestor Um"}
-    assert set(todos["detalhes"]) == {"100"}                                # a OS 200 ainda não foi lida
-    so = VO.recorte(linhas, POR_NOME, responsavel="ciclano  chefe")         # sem caixa e sem espaço a mais
-    assert {l["wo_folio"] for l in so["linhas"]} == {"100"} and so["linhas"][0]["total_attachments"] == 4
-    assert {l["wo_folio"] for l in VO.recorte(linhas, POR_NOME, gestor="Gestor Dois")["linhas"]} == {"200"}
-    assert VO.recorte(linhas, POR_NOME, responsavel="Ciclano Chefe", gestor="Gestor Dois")["linhas"] == []
-
-
 # ── 3. as regras copiadas, no node ─────────────────────────────────────────────────────────────────────────────────
 NODE = r"""
 const R = require(process.argv[1]);
@@ -243,157 +211,6 @@ def test_as_regras_dao_a_nota_a_classe_e_os_dados_da_ia():
     assert "Mandar a foto da placa" in b["msg"] and b["msg"].startswith("Olá, Fulano!")
 
 
-@pytest.mark.skipif(not shutil.which("node"), reason="sem node nesta máquina")
-def test_o_js_da_tela_e_valido():
-    r = subprocess.run(["node", "--check", str(TELA_JS)], capture_output=True, text=True, timeout=60)
-    assert r.returncode == 0, r.stderr
-
-
-# ── 4. a tela ──────────────────────────────────────────────────────────────────────────────────────────────────────
-def test_a_tela_mora_no_usinas_360_logo_depois_da_aprovacao():
-    from nexus.torres.campo import TORRE
-    ids = [t.id for t in TORRE.telas]
-    assert ids[ids.index("aprovacao") + 1] == "verificacao-os"
-    t = TORRE.tela("verificacao-os")
-    assert t.nome == "Verificação de OS" and set(t.do_setor) == {SID.PCM, SID.SUPERVISAO_CAMPO, SID.RESPONSAVEL_UFV}
-
-
-def test_a_pagina_tem_as_nove_colunas_e_os_filtros_digitaveis(banco, logado):
-    html = logado.get(URL).get_data(as_text=True)
-    for col in ("OS", "Usina / cluster", "Tipo", "Atividade", "Técnico", "Dias em revisão", "Nota", "Alertas", "Situação"):
-        assert f">{col}</th>" in html, col
-    assert "<select" not in html
-    assert 'data-lista="vos-responsaveis"' in html and 'data-lista="vos-gestores"' in html
-    assert "Responsável UFV" in html and "Gestor de contrato" in html
-    assert "campo-verificacao-os-regras.js" in html and "campo-verificacao-os.js" in html
-    assert 'data-pode="1"' in html                                    # o administrador decide
-
-
-def _fila(linhas):
-    regras_app._FILA_CACHE.update(linhas=linhas, ts=1.0, t=1.0)
-
-
-def test_os_dados_vem_comprimidos_com_a_fila_no_formato_do_contrato(banco, logado, monkeypatch):
-    monkeypatch.setattr(aprovacao, "_pedir_releitura", lambda: None)
-    _fila([_tarefa("100", 1, 1), _tarefa("200", 2, 2)])
-    r = logado.get(URL + "/dados?responsavel=*&gestor=*", headers={"Accept-Encoding": "gzip"})
-    assert r.status_code == 200 and r.headers.get("Content-Encoding") == "gzip"
-    d = json.loads(gzip.decompress(r.get_data()))
-    assert d["pronta"] and d["total_os"] == 2 and d["filtro"] == {"responsavel": "", "gestor": ""}
-    assert d["usinas"][USINA_FR]["nome"] == "Altair" and d["usinas"][USINA_FR]["usina_id"] == 1
-    assert {l["wo_folio"] for l in d["linhas"]} == {"100", "200"} and "items_log_groups_1_description" in d["linhas"][0]
-    assert d["leitura"]["lidas"] == 0 and d["decisoes"] == {} and d["pendencias"] == []
-
-
-def test_sem_a_fila_lida_os_dados_dizem_que_esta_lendo(banco, logado, monkeypatch):
-    monkeypatch.setattr(aprovacao, "_pedir_releitura", lambda: None)
-    regras_app._FILA_CACHE.update(linhas=None)
-    d = logado.get(URL + "/dados").get_json()
-    assert d["pronta"] is False and "fila" in d
-
-
-def _pessoa(cliente, email="pessoa@exemplo.test", nome="Pessoa de Teste"):
-    """A sessão de uma pessoa (o login do Fracttal): o `admin` dela segue a lista de administradores a cada pedido."""
-    with cliente.session_transaction() as s:
-        s["usuario"] = {"email": email, "nome": nome, "perfil": ""}
-    return cliente
-
-
-@pytest.fixture
-def decisor(monkeypatch):
-    """A pessoa do login é do PCM (o setor lido pela pessoa, como o menu)."""
-    from nexus.auth import setor_telas
-    monkeypatch.setattr(setor_telas, "setor_da_pessoa", lambda cfg, email, base, sessao: {"id": SID.PCM, "nome": "PCM"})
-
-
-def _livro(app):
-    with app.app_context():
-        return VR._ler_banco()
-
-
-def test_decidir_grava_cifrado_no_livro_e_volta_na_tela(app, banco, logado, decisor, monkeypatch):
-    monkeypatch.setattr(aprovacao, "_pedir_releitura", lambda: None)
-    _fila([_tarefa("100", 1, 1)])
-    c = _pessoa(logado)
-    r = c.post(URL + "/decidir", json={"os": "100", "situacao": "devolvida", "nota": 58, "classe": "C",
-                                       "comentario": "Falta a foto da placa do inversor", "usina_id": 1})
-    assert r.status_code == 200, r.get_data(as_text=True)
-    linhas = _livro(app)[VR.ABA_V]
-    assert len(linhas) == 1
-    x = linhas[0]
-    assert (x["os_folio"], x["evento"], x["situacao"], x["classe"]) == ("100", "decidiu", "devolvida", "C")
-    assert int(float(x["nota"])) == 58 and int(float(x["usina_id"])) == 1 and x["usina_ligada_por"] == "fracttal c1"
-    bruto = json.dumps(x, ensure_ascii=False, default=str)
-    assert "placa do inversor" not in bruto and "Pessoa de Teste" not in bruto       # só cifrado
-    corpo = json.loads(Cofre(CHAVE_CADASTRO).decifrar(x["dados_cifrados"], VR.contexto(VR.ABA_V, x["id"])))
-    assert corpo == {"comentario": "Falta a foto da placa do inversor", "quem": "Pessoa de Teste"}
-    d = c.get(URL + "/dados?responsavel=*&gestor=*").get_json()
-    assert d["decisoes"]["100"]["status"] == "devolvida" and d["decisoes"]["100"]["comentario"].startswith("Falta a foto")
-    # desfazer é outro evento: o livro só cresce, e a decisão sai da tela
-    assert c.post(URL + "/decidir", json={"os": "100", "situacao": ""}).status_code == 200
-    VR.limpar()
-    assert len(_livro(app)[VR.ABA_V]) == 2
-    assert c.get(URL + "/dados?responsavel=*&gestor=*").get_json()["decisoes"] == {}
-
-
-def test_a_pendencia_cria_edita_e_exclui_sem_apagar_do_livro(app, banco, logado, decisor, monkeypatch):
-    monkeypatch.setattr(aprovacao, "_pedir_releitura", lambda: None)
-    _fila([_tarefa("100", 1, 1)])
-    c = _pessoa(logado)
-    p = {"os": "100", "usina_id": 1, "usina": "Altair", "cluster": "SP Norte", "cliente": "Cliente Um", "tipo": "Material",
-         "destino": "Cliente", "prioridade": "Alta", "status": "Aberta", "descricao": "Fusível de 15 A para a string 3",
-         "item": "Fusível 15 A", "qtd": "2", "previsao": "2026-12-20"}
-    r = c.post(URL + "/pendencia", json={"evento": "criou", "pendencia": p}).get_json()
-    pid = r["id"]
-    d = c.get(URL + "/dados?responsavel=*&gestor=*").get_json()
-    [x] = d["pendencias"]
-    assert (x["id"], x["os"], x["tipo"], x["destino"], x["prioridade"], x["previsao"]) == (pid, "100", "Material", "Cliente", "Alta", "2026-12-20")
-    assert x["descricao"] == p["descricao"] and x["item"] == "Fusível 15 A" and x["usina"] == "Altair"
-    assert "Fusível de 15 A" not in json.dumps(_livro(app)[VR.ABA_P], ensure_ascii=False, default=str)
-    assert c.post(URL + "/pendencia", json={"evento": "editou", "pendencia": dict(p, id=pid, status="Resolvida")}).status_code == 200
-    VR.limpar()
-    assert c.get(URL + "/dados?responsavel=*&gestor=*").get_json()["pendencias"][0]["status"] == "Resolvida"
-    assert c.post(URL + "/pendencia", json={"evento": "excluiu", "pendencia": {"id": pid, "os": "100"}}).status_code == 200
-    VR.limpar()
-    assert c.get(URL + "/dados?responsavel=*&gestor=*").get_json()["pendencias"] == []
-    assert len(_livro(app)[VR.ABA_P]) == 3                              # criou, editou, excluiu
-    ruim = c.post(URL + "/pendencia", json={"evento": "criou", "pendencia": dict(p, destino="Marketing")})
-    assert ruim.status_code == 400 and "Destino" in ruim.get_json()["erro"]
-
-
-@pytest.mark.parametrize("setor,pode", [(SID.PCM, True), (SID.SUPERVISAO_CAMPO, True), (SID.RESPONSAVEL_UFV, True),
-                                        (SID.COS, False), (None, False)])
-def test_quem_decide_e_pcm_supervisao_de_campo_e_responsavel_ufv(app, banco, logado, monkeypatch, setor, pode):
-    from nexus.auth import setor_telas
-    monkeypatch.setattr(setor_telas, "setor_da_pessoa", lambda cfg, email, base, sessao: {"id": setor, "nome": "x"} if setor else None)
-    c = _pessoa(logado)
-    r = c.post(URL + "/decidir", json={"os": "100", "situacao": "aprovada", "nota": 90, "classe": "A"})
-    assert (r.status_code == 200) is pode, r.get_data(as_text=True)
-    if not pode:
-        assert r.status_code == 403 and "PCM" in r.get_json()["erro"]
-        assert c.post(URL + "/ia", json={"dados": {"os": "100"}}).status_code == 403
-
-
-def test_o_cliente_e_o_post_de_outro_site_sao_recusados(banco, logado, decisor):
-    c = _pessoa(logado)
-    assert c.post(URL + "/decidir", json={"os": "100", "situacao": "aprovada"},
-                  headers={"Origin": "https://outro.exemplo.test"}).status_code == 403
-    with c.session_transaction() as s:
-        s["via"] = "cliente"
-    assert c.get(URL).status_code in (302, 403) and c.get(URL + "/dados").status_code in (302, 403)   # o portão ou a rota
-
-
-def test_ler_na_hora_so_a_os_da_fila_e_com_o_fracttal_dublado(banco, logado, monkeypatch):
-    _fila([_tarefa()])
-    chamadas = []
-    monkeypatch.setattr(fracttal, "ler", _ler_falso({"work_orders_attachments": ANEXOS, "work_orders_subtasks": SUBS,
-                                                      "wo_resources": []}, chamadas))
-    c = _pessoa(logado)
-    r = c.post(URL + "/ler/21410").get_json()
-    assert len(chamadas) == 3 and len(r["detalhe"]["subtarefas"]) == 2
-    assert c.post(URL + "/ler/99999").status_code == 404
-
-
 # ── 5. a IA ────────────────────────────────────────────────────────────────────────────────────────────────────────
 def test_a_ia_recebe_sem_nome_de_pessoa_e_sem_email():
     dados = {"os": "100", "usina": "Altair", "tecnico_responsavel": TECNICO, "aberta_por": "Beltrano Abridor",
@@ -411,16 +228,9 @@ def test_a_ia_recebe_sem_nome_de_pessoa_e_sem_email():
     assert p.startswith("Você é o supervisor de O&M") and '{"nota_conteudo"' in p and "{dados}" not in p
 
 
-def test_a_ia_sem_a_chave_recusa_e_a_rota_devolve_a_analise(banco, logado, decisor, monkeypatch):
+def test_a_ia_sem_a_chave_recusa():
     with pytest.raises(VIA.Recusada):
         VIA.analisar({"TESTING": True}, {"os": "100"})
-    c = _pessoa(logado)
-    monkeypatch.setattr(VIA, "analisar", lambda cfg, dados, usina_id=None, quem="": {
-        "ok": True, "analise": {"nota_conteudo": 8, "classificacao": "A", "parecer": "Boa."}, "servido_por": "modelo-x",
-        "custo_usd": 0.001, "ms": 900})
-    r = c.post(URL + "/ia", json={"dados": {"os": "100"}, "usina_id": 1}).get_json()
-    assert r["ok"] and r["analise"]["classificacao"] == "A" and r["modelo"] == "modelo-x"
-    assert c.post(URL + "/ia", json={"dados": {}}).status_code == 400
 
 
 def test_a_resposta_da_ia_sai_do_texto_sem_lacunas():

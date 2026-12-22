@@ -91,8 +91,8 @@ def test_a_e1_fora_das_pendencias_da_central_e_da_regra_r11(app, e1):
         "Coração 1": "nunca", "Altair": "longa_pendente", "Poconé 1": "sem_ronda"}
     assert {u["usina"] for u in at["usinas"]} == {"Altair", "Brodowski 1", "Coração 1", "Poconé 1"}
     assert {u["usina"] for u in at["usinas_sem_cobranca"]} == {"Poconé", "Brasília"}
-    cartao = {s["responsavel"]: s for s in visao.por_responsavel(at["usinas"], at["pendentes"])}["Ciclano Chefe"]
-    assert (cartao["usinas"], cartao["pendentes"], cartao["sem_ronda"]) == (3, 2, 1)   # a E1 nem no total nem pendente
+    dele = lambda ls: [x for x in ls if x["responsavel"] == "Ciclano Chefe"]
+    assert (len(dele(at["usinas"])), len(dele(at["pendentes"]))) == (3, 2)               # a E1 nem no total nem pendente
     from nexus.comando import motor
     r11 = motor._r11(app.config, "", None)
     assert {x["usina_id"] for x in r11} == {3, 7}                                # Coração 1 e Poconé 1

@@ -2,7 +2,10 @@
    lateral detalhando qual é a pendência, em que tarefa é, uma coisa profissional e detalhada! poupa informação inicial e
    vai aprofundando"). O pedaço vem da rota `aprovacao_detalhe` (só memória) e entra na `#apq-gaveta` da tela. Cada fato
    com a prova: a foto (o número, o campo e a tarefa) e a hora; a tarefa fechada fora do App. As fotos abrem no card da
-   OS (o do OS Creator), como no Histórico. O Aprovar daqui é o do cartão (a mesma confirmação e a mesma conferência). #}
+   OS (o do OS Creator), como no Histórico. O Aprovar daqui é o do cartão (a mesma confirmação e a mesma conferência).
+   22/12/2026 (o esboço aprovado): a nota da verificação com a situação de cada critério, as pendências citadas na OS, a IA e,
+   no pé fixo, Aprovar, Devolver ao técnico e Aguardar cliente ou setor (o pé o `campo-aprovacao.js` põe fora da rolagem). #}
+{% import "campo/_aprovacao_nota.html" as vq %}
 {% set tom = {'pronta': 'ok', 'duvida': 'alerta', 'nao_ok': 'critico'}.get(o.coluna, 'neutro') %}
 {# a foto citada aparece (Levi, 16/11/2026: "quando tiver algo que cita Fotos tem que carregar as fotos!"): a imagem vem da
    rota `aprovacao_foto` depois de a barra abrir (loading lazy), e abre inteira por cima da tela (o S3 manda a foto como
@@ -11,16 +14,22 @@
 <header class="apq-g-cab">
   {# a idade sem cor (15/11/2026), como no cartão #}
   <p class="gc-eyebrow">OS em verificação · {{ 'hoje' if o.espera_d == 0 else 'há ' ~ o.espera_d ~ ' dias' }}</p>
-  <h2 id="apq-g-titulo"><span class="apq-g-os">OS {{ o.os }}</span><span class="cn-st cn-t-{{ tom }}">{{ nome_coluna.get(o.coluna, o.coluna) }}</span></h2>
+  <h2 id="apq-g-titulo"><span class="apq-g-os">OS {{ o.os }}</span><span class="cn-st cn-t-{{ tom }}">{{ nome_coluna.get(o.coluna, o.coluna) }}</span>{{ vq.nota(o.verif, True) }}</h2>
   <p class="apq-g-onde"><b>{{ o.usina_cad or sem_cadastro }}</b> · {{ o.cliente_cad or 'sem cliente no cadastro' }} · Responsável O&amp;M: {{ o.responsavel_cad or sem_responsavel }}</p>
   <div class="apq-g-acoes">
-    <button type="button" class="gc-btn {{ 'gc-btn--primario' if o.coluna == 'pronta' else 'gc-btn--contorno' }}" data-apq-aprovar-de="{{ o.id_wo }}">Aprovar</button>
     <button type="button" class="gc-btn gc-btn--contorno" data-apq-card="{{ o.id_wo }}" data-folio="{{ o.os }}"><i class="ph ph-arrow-square-out" aria-hidden="true"></i> Abrir o card da OS</button>
     {# o PDF da OS do OS Creator, o mesmo das OSs em verificação do Painel (05/11/2026: "Quero o botão de baixar o PDF da OS!") #}
     <button type="button" class="gc-btn gc-btn--contorno" data-apq-pdf="{{ o.id_wo }}" data-folio="{{ o.os }}"><i class="ph ph-file-pdf" aria-hidden="true"></i> Baixar o PDF da OS</button>
   </div>
   <p class="apq-msg" data-apq-g-msg role="status" hidden></p>
 </header>
+{% if o.espera %}
+<section class="apq-g-sec" aria-labelledby="apq-g-espera">
+  <h3 id="apq-g-espera">{{ 'Devolvida ao técnico' if o.espera.status == 'devolvida' else 'Esperando resposta' }}</h3>
+  <p class="apq-g-nota">{{ o.espera.quem }} · desde {{ o.espera.dia }}{% if o.espera.previsao %} · previsão {{ o.espera.previsao }}{% endif %}{% if o.espera.por %} · por {{ o.espera.por }}{% endif %}</p>
+  <p class="vq-texto">{{ o.espera.mensagem or o.espera.falta }}</p>
+</section>
+{% endif %}
 
 <section class="apq-g-sec" aria-labelledby="apq-g-fatos">
   <h3 id="apq-g-fatos">{% if o.coluna == 'nao_ok' %}Por que é Não OK{% elif o.coluna == 'duvida' %}O que pede o seu olho{% elif o.coluna == 'pronta' %}Nenhum fato contra{% else %}A situação{% endif %}</h3>
@@ -55,6 +64,21 @@
   {% else %}{% if not o.fora_motivo %}<p class="apq-g-nota cn-t-ok"><i class="ph ph-check-circle" aria-hidden="true"></i> As fotos e os horários conferem: nada contra a OS.</p>{% endif %}{% endfor %}
 </section>
 
+<section class="apq-g-sec" aria-labelledby="apq-g-nota" data-vq-lida="{{ '1' if o.verif else '0' }}">
+  <h3 id="apq-g-nota">De onde vem a nota</h3>
+  {% if o.verif %}
+  <ul class="vq-crit">{% for k, nome, peso in criterios %}{% set c = o.verif.crit[k] %}
+    <li data-st="{{ c.st }}" data-k="{{ k }}"><span><b>{{ nome }}</b> <small>peso {{ peso }}</small></span><span{% if c.st in ('no', 'pa') %} class="cn-t-{{ 'critico' if c.st == 'no' else 'alerta' }}"{% endif %}>{{ situacao[c.st] }}</span><span data-vq-msg>{{ c.msg }}</span></li>{% endfor %}
+  </ul>
+  {% else %}<p class="apq-g-nota" data-vq-lendo role="status">O Nexus ainda não leu as respostas e as fotos desta OS.</p>{% endif %}
+</section>
+{% if o.verif and o.verif.pend %}
+<section class="apq-g-sec" aria-labelledby="apq-g-pend">
+  <h3 id="apq-g-pend">Pendências citadas na OS</h3>
+  <ul class="vq-crit vq-crit--uma">{% for p in o.verif.pend %}<li>{{ p.descricao }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
 <section class="apq-g-sec" aria-labelledby="apq-g-t">
   <h3 id="apq-g-t">Tarefas <span class="apq-g-n">{{ d.tarefas|length }}</span></h3>
   <ol class="apq-g-tarefas">
@@ -74,3 +98,44 @@
   {% if d.estado_respostas %}<p class="apq-g-nota">{{ d.estado_respostas }}</p>{% endif %}
   <p class="apq-g-nota mudo">As fotos ficam no card da OS: o número de cada foto abre o card.</p>
 </section>
+{% if ia and pode and o.verif %}
+<section class="apq-g-sec" aria-labelledby="apq-g-ia" data-vq-ia>
+  <h3 id="apq-g-ia">Análise com IA</h3>
+  <p class="apq-g-nota"><button type="button" class="gc-btn gc-btn--contorno" data-vq="ia" title="Os dados vão sem nome de pessoa">Analisar com IA</button></p>
+  <div data-vq-ia-saida></div>
+</section>
+{% endif %}
+<script type="application/json" data-vq-dados>{{ dados|tojson }}</script>
+
+{# o pé fixo: um rosto de cada vez (os botões, a mensagem do Devolver, o Aguardar) #}
+{% set tec = o.tecnicos|reject('equalto', '—')|join(', ') %}{% set p1 = (o.verif.pend|first) if o.verif and o.verif.pend else none %}
+<footer class="vq-pe" data-vq-pe data-wo="{{ o.id_wo }}" data-folio="{{ o.os }}">
+  <div class="vq-pe-bts" data-vq-rosto="botoes">
+    {# o Aprovar verde cheio só na Pronta (15/11/2026), como no cartão #}
+    <button type="button" class="gc-btn {{ 'gc-btn--primario' if o.coluna == 'pronta' and not o.espera else 'gc-btn--contorno' }}" data-apq-aprovar-de="{{ o.id_wo }}">Aprovar</button>
+    {% if pode and o.espera %}
+    <button type="button" class="gc-btn gc-btn--contorno" data-vq="voltar">Voltar para decidir</button>
+    {% if o.espera.mensagem %}<button type="button" class="gc-btn gc-btn--contorno" data-vq="copiar">Copiar a mensagem</button>{% endif %}
+    {% elif pode %}
+    <button type="button" class="gc-btn gc-btn--contorno" data-vq="devolver">Devolver ao técnico</button>
+    <button type="button" class="gc-btn gc-btn--contorno" data-vq="aguardar">Aguardar cliente ou setor</button>
+    {% endif %}
+  </div>
+  {% if pode and not o.espera %}
+  <form data-vq-rosto="devolver" hidden>
+    <h3>Mensagem para {{ tec or 'o técnico' }}</h3>
+    <textarea class="gc-campo" name="mensagem" maxlength="2000" aria-label="Mensagem ao técnico" title="O Nexus guarda a devolução; a OS não reabre sozinha no Fracttal">{{ mensagem }}</textarea>
+    <div class="vq-pe-bts"><button type="submit" class="gc-btn gc-btn--primario">Devolver e copiar a mensagem</button><button type="button" class="gc-btn gc-btn--fantasma" data-vq="cancelar">Cancelar</button></div>
+  </form>
+  <form data-vq-rosto="aguardar" hidden>
+    <h3>O que falta para decidir</h3>
+    <div class="vq-campos">
+      <label>De quem depende<input class="gc-campo" name="destino" data-lista="vq-destinos" value="{{ p1.destino if p1 }}" placeholder="Digite: Cliente, Chamados, HSEQ..." autocomplete="off" required></label>
+      <label>Previsão<input class="gc-campo" type="date" name="previsao"></label>
+      <label class="larga">O que falta<input class="gc-campo" name="descricao" maxlength="600" value="{{ p1.descricao if p1 }}" autocomplete="off" required></label>
+    </div>
+    <div class="vq-pe-bts"><button type="submit" class="gc-btn gc-btn--primario">Guardar</button><button type="button" class="gc-btn gc-btn--fantasma" data-vq="cancelar">Cancelar</button></div>
+  </form>
+  {% endif %}
+  <p class="apq-msg" data-vq-msg role="status" hidden></p>
+</footer>

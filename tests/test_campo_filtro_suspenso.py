@@ -16,8 +16,8 @@ import pytest
 
 RAIZ = Path(__file__).resolve().parent.parent / "nexus"
 # a Ocorrências saiu em 15/11/2026; a Aprovação de OS passou ao padrão do Histórico de OS (filtros-os.js) em 25/11/2026
-# (test_campo_aprovacao_tipo_etiqueta_25_11.py)
-TELAS = ("atencao", "equipe", "responsaveis", "ranking")
+# (test_campo_aprovacao_tipo_etiqueta_25_11.py); a Central de atenção saiu em 22/12/2026
+TELAS = ("equipe", "responsaveis", "ranking")
 
 
 @pytest.mark.parametrize("tela", TELAS)

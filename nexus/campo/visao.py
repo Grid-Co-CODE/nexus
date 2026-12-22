@@ -1758,26 +1758,6 @@ def _completar_apr_dia(pts) -> None:
     apr_dia.completar(pts, _APR_DIA_INDICE["por_os"])
 
 
-def pts_por_equipe(pts, times=None) -> list[dict]:
-    """Um cartão por equipe com as PT dela (Levi, 05/10: "a divisão por equipe mostrando o que está pendente"): a região
-    de campo e o Supervisor de Campo dela, quantos técnicos, quantas esperam, quantas paradas e a lista, da mais antiga
-    para a mais nova. A equipe com mais PT parada vem primeiro."""
-    eq = {}
-    for p in pts:
-        nome = p.get("equipe") or SEM_EQUIPE
-        tm = (times or {}).get(nome) or {}
-        c = eq.setdefault(nome, {"equipe": nome, "regiao_campo": p.get("regiao_campo") or tm.get("regiao_campo") or SEM_REGIAO,
-                                 "supervisor_campo": p.get("supervisor_campo") or tm.get("supervisor_campo") or "",
-                                 "tecnicos": tm.get("tecnicos", 0), "cargos": tm.get("cargos", {}), "regioes": set(),
-                                 "pts": [], "parada": 0})
-        c["pts"].append(p)
-        c["parada"] += bool(p.get("parada"))
-        c["regioes"].update([p["regiao_br"]] if p.get("regiao_br") else [])
-    for c in eq.values():
-        c["regioes"] = sorted(c["regioes"])
-    return sorted(eq.values(), key=lambda c: (-c["parada"], -len(c["pts"]), c["equipe"]))
-
-
 def pt_linhas(numero) -> list[dict]:
     """As linhas de uma PT pelo número, do livro do App (a cópia de 5 min): uma por ativo, porque o App decide POR LINHA
     (a PT de 3 ativos tem 3 linhas, cada uma com a sua situação; auditoria de 08/10/2026, GR-4). As que esperam vêm
@@ -1979,7 +1959,7 @@ def usinas_do_fracttal() -> leitura.Leitura:
     return _ler(("visao_usinas_fracttal",), calcular)
 
 
-# ── Central de atenção ───────────────────────────────────────────────────────────────────────────────────────────
+# ── O que pede atenção ───────────────────────────────────────────────────────────────────────────────────────────
 # Três visões (Levi, 05/10/2026): "separar Rondas feitas (histórico de rondas) e rondas pendentes, dando bastante
 # atenção nas pendentes" e "separe o que é ronda e o que é Permissão de Trabalho".
 PENDENTE = {"nunca": ("Nunca teve ronda", "critico"), "sem_ronda": ("Sem ronda", "critico"),
@@ -1988,7 +1968,7 @@ FEITA = {"sem_os": ("Sem OS no Fracttal", "alerta"), "incompleta": ("Evidência 
          "ok": ("Sem pendência", "ok")}
 PT_STATUS = {"parada": ("Parada há mais de 2 h", "critico"), "aguardando": ("Aguardando", "alerta")}
 LONGA_PENDENTE = "ronda longa pendente"
-# os papéis da estrutura de O&M de 10/2026 que cada linha da Central leva (os filtros e os cartões leem daqui)
+# os papéis da estrutura de O&M de 10/2026 que cada linha leva (os filtros e os cartões leem daqui)
 _PAPEIS = ("regiao_campo", "supervisor_campo", "coordenador_campo", "gestor", "responsavel")
 
 
@@ -1998,7 +1978,8 @@ def _dm(iso) -> str:
 
 
 def atencao(dias: int = 14) -> leitura.Leitura:
-    """O que pede ação no campo, em três visões. Só usina MOBILIZADA (a PT é a exceção, ver `pts`).
+    """O que pede ação no campo, em três visões. Era a conta da tela Central de atenção, que saiu do menu em 22/12/2026;
+    hoje serve à Visão do responsável, ao Início, à Minha equipe, à regra R11 e aos e-mails. Só usina MOBILIZADA (a PT é a exceção, ver `pts`).
     - Rondas pendentes: uma linha por usina que pede ronda: sem ronda há 7 dias ou mais (ou nunca) ou com a ronda longa
       pendente pela última ronda dela (o App repete o aviso em toda ronda curta: uma linha só por usina).
     - Rondas feitas: o histórico do período, com o que ficou faltando: OS que o Fracttal não criou, evidência
@@ -2060,193 +2041,6 @@ def atencao(dias: int = 14) -> leitura.Leitura:
                 "usinas_sem_cobranca": sem_cobranca, "times": b.times(), "sem_mobilizacao": b.sem_mobilizacao,
                 "fatos": {**_avisos("ronda"), **(p.dados.get("fatos") or {})}, **_estrutura(b)}
     return _ler(("visao_atencao", dias), calcular)
-
-
-def por_equipe(usinas, pendentes, feitas, pts, times=None) -> list[dict]:
-    """Um cartão por equipe (Levi, 05/10: "agrupamento por cards das equipes, usinas pendentes de ronda e % de rondas
-    feitas da equipe"). Feitas = usinas mobilizadas da equipe que NÃO estão pendentes (ronda nos últimos 7 dias e sem a
-    longa pendente); % feitas = feitas ÷ usinas. Junto: as rondas do período, as PT esperando e, do cadastro, quantos
-    técnicos a equipe tem e quem é o supervisor. As listas chegam já filtradas pela tela (região, supervisor, busca),
-    então o cartão conta o mesmo que a tabela."""
-    eq = {}
-
-    def card(nome):
-        return eq.setdefault(nome or SEM_EQUIPE, {"equipe": nome or SEM_EQUIPE, "regioes": set(), "ufs": set(),
-                                                  "usinas": 0, "pendentes": 0, "nunca": 0, "sem_ronda": 0,
-                                                  "longa_pendente": 0, "rondas": 0, "ok": 0, "sem_os": 0,
-                                                  "incompleta": 0, "pts": 0, "parada": 0})
-    for u in usinas:
-        c = card(u["equipe"])
-        c["usinas"] += 1
-        c["ufs"].update([u["uf"]] if u["uf"] else [])
-        c["regioes"].update([u["regiao_br"]] if u["regiao_br"] else [])
-    for x in pendentes:
-        c = card(x["equipe"])
-        c["pendentes"] += 1
-        c[x["tipo"]] += 1
-    for x in feitas:
-        c = card(x["equipe"])
-        c["rondas"] += 1
-        c[x["status"]] += 1
-    for x in pts:
-        c = card(x.get("equipe"))
-        c["pts"] += 1
-        c["parada"] += bool(x.get("parada"))
-        c["ufs"].update([x["uf"]] if x.get("uf") else [])
-        c["regioes"].update([x["regiao_br"]] if x.get("regiao_br") else [])
-    for c in eq.values():
-        tm = (times or {}).get(c["equipe"]) or {}
-        c["tecnicos"], c["ativos"], c["cargos"] = tm.get("tecnicos", 0), tm.get("ativos", 0), tm.get("cargos", {})
-        # a região de campo da equipe e quem a lidera (estrutura de O&M de 10/2026); equipe fora dela: "Sem região"
-        c["regiao_campo"] = tm.get("regiao_campo") or SEM_REGIAO
-        c["supervisor_campo"], c["codigo"] = tm.get("supervisor_campo") or "", tm.get("codigo") or ""
-        c["feitas"] = max(0, c["usinas"] - c["pendentes"])
-        c["pct_feitas"] = round(100 * c["feitas"] / c["usinas"]) if c["usinas"] else None
-        c["regioes"], c["ufs"] = sorted(c["regioes"]), sorted(c["ufs"])
-    return list(eq.values())
-
-
-# Somados por região de campo (estrutura de O&M de 10/2026; antes, "por supervisor", Levi, 08/10/2026: "além de por
-# equipe e tabela, adicione mais um botão (por supervisor). Faça o mesmo na tela permissões de trabalho"). Só os
-# números que se somam; o % e as feitas são refeitos sobre a soma.
-_SOMA = ("usinas", "pendentes", "nunca", "sem_ronda", "longa_pendente", "rondas", "ok", "sem_os", "incompleta", "pts",
-         "parada", "tecnicos", "ativos")
-
-
-def _fechar_soma(s) -> dict:
-    s["equipes"] = sorted(s["equipes"])
-    s["n_equipes"] = len(s["equipes"])
-    s["feitas"] = max(0, s["usinas"] - s["pendentes"])
-    s["pct_feitas"] = round(100 * s["feitas"] / s["usinas"]) if s["usinas"] else None
-    s["regioes"], s["ufs"] = sorted(s["regioes"]), sorted(s["ufs"])
-    return s
-
-
-def por_regiao(cartoes, regioes=()) -> list[dict]:
-    """Um cartão por região de campo, somando os cartões de equipe dela (`por_equipe`, já filtrados pela tela): usinas
-    pendentes, % feitas, o detalhe por status, PT esperando e paradas, técnicos e equipes; e, da estrutura, o Supervisor
-    de Campo e o Coordenador ("vaga" quando não há ninguém) e a base. A região é a da equipe; equipe
-    de fora da estrutura vai para o cartão próprio `SEM_REGIAO`. `regioes` = `_Base.regioes()`."""
-    info = {r["nome"]: r for r in regioes or ()}
-    g = {}
-    for c in cartoes:
-        nome = c.get("regiao_campo") or SEM_REGIAO
-        r = info.get(nome) or {}
-        s = g.setdefault(nome, {"regiao": nome, "supervisor_campo": r.get("supervisor", ""),
-                                "coordenador_campo": r.get("coordenador", ""), "base": r.get("base", ""),
-                                "ordem": r.get("ordem", 10 ** 6),
-                                "equipes": [], "regioes": set(), "ufs": set(), **dict.fromkeys(_SOMA, 0)})
-        s["equipes"].append(f"{c['codigo']} {c['equipe']}" if c.get("codigo") else c["equipe"])
-        for k in _SOMA:
-            s[k] += c.get(k) or 0
-        s["regioes"].update(c.get("regioes") or [])
-        s["ufs"].update(c.get("ufs") or [])
-    return [_fechar_soma(s) for s in g.values()]
-
-
-def por_gestor(usinas, pendentes, pts, times=None) -> list[dict]:
-    """Um cartão por Gestor de contrato (Supervisor PM), pelas USINAS dele (o gestor é da usina, não da equipe: uma
-    equipe atende usinas de gestores diferentes): usinas, pendentes de ronda por status, % feitas, PT esperando e
-    paradas; as equipes das usinas e os técnicos delas (cada equipe uma vez). Usina sem gestor no cadastro vai para o
-    cartão próprio `SEM_GESTOR`. As listas chegam já filtradas pela tela."""
-    g = {}
-
-    def card(nome):
-        return g.setdefault(nome or SEM_GESTOR, {"gestor": nome or SEM_GESTOR, "equipes": [], "regioes": set(),
-                                                 "ufs": set(), **dict.fromkeys(_SOMA, 0)})
-    for u in usinas:
-        s = card(u.get("gestor"))
-        s["usinas"] += 1
-        if u.get("equipe") and u["equipe"] not in s["equipes"]:
-            s["equipes"].append(u["equipe"])
-        s["ufs"].update([u["uf"]] if u.get("uf") else [])
-        s["regioes"].update([u["regiao_br"]] if u.get("regiao_br") else [])
-    for x in pendentes:
-        s = card(x.get("gestor"))
-        s["pendentes"] += 1
-        s[x["tipo"]] += 1
-    for x in pts:
-        s = card(x.get("gestor"))
-        s["pts"] += 1
-        s["parada"] += bool(x.get("parada"))
-        if x.get("equipe") and x["equipe"] not in s["equipes"]:
-            s["equipes"].append(x["equipe"])
-    for s in g.values():
-        tm = [(times or {}).get(e) or {} for e in s["equipes"]]
-        s["tecnicos"], s["ativos"] = sum(t.get("tecnicos", 0) for t in tm), sum(t.get("ativos", 0) for t in tm)
-    return [_fechar_soma(s) for s in g.values()]
-
-
-def por_responsavel(usinas, pendentes) -> list[dict]:
-    """Um cartão por Responsável O&M (Levi, 12/10/2026: "tem que mostrar usinas desse responsável que nunca tiveram
-    ronda, rondas pendentes e feitas!"), pelas USINAS dele (o responsável é da usina, como o gestor): usinas, pendentes
-    por status, feitas (= usinas dele que não estão pendentes, a regra dos cartões de equipe) e o %; as equipes das
-    usinas. Usina sem responsável no cadastro vai para o cartão próprio `SEM_RESPONSAVEL`. As listas chegam já filtradas
-    pela tela."""
-    g = {}
-
-    def card(nome):
-        return g.setdefault(nome or SEM_RESPONSAVEL, {"responsavel": nome or SEM_RESPONSAVEL, "equipes": [],
-                                                      "regioes": set(), "ufs": set(), **dict.fromkeys(_SOMA, 0)})
-    for u in usinas:
-        s = card(u.get("responsavel"))
-        s["usinas"] += 1
-        if u.get("equipe") and u["equipe"] not in s["equipes"]:
-            s["equipes"].append(u["equipe"])
-        s["ufs"].update([u["uf"]] if u.get("uf") else [])
-        s["regioes"].update([u["regiao_br"]] if u.get("regiao_br") else [])
-    for x in pendentes:
-        s = card(x.get("responsavel"))
-        s["pendentes"] += 1
-        s[x["tipo"]] += 1
-    return [_fechar_soma(s) for s in g.values()]
-
-
-# As três colunas do kanban do responsável (Levi, 12/10/2026: "Ao clicar aparecerá um kanban com essas três colunas!"):
-# o status sai da ronda, não se arrasta.
-COLUNAS_KANBAN = (("nunca", "Nunca teve ronda", "critico"), ("pendente", "Ronda pendente", "alerta"),
-                  ("feita", "Ronda feita", "ok"))
-
-
-def kanban(usinas, pendentes) -> dict:
-    """{"nunca", "pendente", "feita"}: as usinas (já filtradas pela tela, no caso pelo responsável) em três colunas.
-    Nunca = mobilizada e nenhuma ronda pelo App; pendente = sem ronda há 7 dias ou mais, ou com a ronda longa pendente
-    (`tipo` e `obs` da pendência); feita = as outras, com a última ronda e quem a fez. Ordem: a mais urgente em cima
-    (pendente pelos dias sem ronda; feita pela ronda mais recente; nunca pelo nome)."""
-    pend = {(x.get("usina_id"), x["usina"]): x for x in pendentes}
-    out = {"nunca": [], "pendente": [], "feita": []}
-    for u in usinas:
-        x = pend.get((u.get("usina_id"), u["usina"]))
-        if x and x["tipo"] == "nunca":
-            out["nunca"].append(dict(u, tipo="nunca", obs=x.get("obs", "")))
-        elif x:
-            out["pendente"].append(dict(u, tipo=x["tipo"], obs=x.get("obs", "")))
-        else:
-            out["feita"].append(dict(u, tipo="feita", obs=""))
-    out["nunca"].sort(key=lambda u: u["usina"])
-    out["pendente"].sort(key=lambda u: (-(u.get("dias") or 0), u["usina"]))
-    out["feita"].sort(key=lambda u: (u.get("dias") or 0, u["usina"]))
-    return out
-
-
-
-def pt_por_responsavel(pts) -> list[dict]:
-    """Um cartão por Responsável UFV (o Responsável O&M da ficha da usina) com as PT esperando o De acordo nas usinas dele
-    (Levi, 19/10/2026: "Em permissão de trabalho deixe por responsável, tire por equipe"): quantas, quantas paradas há
-    mais de 2 h, as usinas e as equipes. A PT sem usina ligada ao cadastro vai ao "Sem responsável O&M". A ordem é a dos
-    cartões de PT: mais paradas, mais PT, o nome; o "Sem" por último."""
-    g: dict[str, dict] = {}
-    for p in pts:
-        r = p.get("responsavel") or SEM_RESPONSAVEL
-        c = g.setdefault(r, {"responsavel": r, "pts": 0, "parada": 0, "usinas": set(), "equipes": set()})
-        c["pts"] += 1
-        c["parada"] += bool(p.get("parada"))
-        c["usinas"].add(p.get("usina") or "")
-        if p.get("equipe"):
-            c["equipes"].add(p["equipe"])
-    out = [{**c, "usinas": len(c["usinas"] - {""}), "equipes": sorted(c["equipes"])} for c in g.values()]
-    out.sort(key=lambda c: (c["responsavel"] == SEM_RESPONSAVEL, -c["parada"], -c["pts"], c["responsavel"]))
-    return out
 
 
 def equipes_das_usinas(uids, b: "_Base | None" = None) -> dict:

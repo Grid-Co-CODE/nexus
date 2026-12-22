@@ -33,8 +33,9 @@ o login do Fracttal de quem clica, como no OS Creator Web; ver "Aprovação de O
 ## As telas
 
 **A ordem do menu (22/12/2026, a lista do Levi):** Usinas (a que abre ao clicar na torre), Visão do responsável, Visão do
-gestor, Central de atenção, Aprovação de OS, Verificação de OS, Almoxarifado, Mapa de equipe, Rondas, Ranking de
-pontos, Clima e risco e Guia do App. O 11º da lista dele repetia o Mapa de equipe e o Clima e risco não aparecia: ficou
+gestor, Aprovação de OS, Almoxarifado, Mapa de equipe, Rondas, Ranking de pontos, Clima e risco e Guia do App. A Central
+de atenção e a Verificação de OS estavam na lista e saíram no mesmo dia, com o "pode construir" dele: a 1ª entrou na Visão
+do responsável, a 2ª na Aprovação. O 11º da lista dele repetia o Mapa de equipe e o Clima e risco não aparecia: ficou
 nesse lugar. As telas só do cliente seguem entre si na ordem de antes (Visão do cliente, Chamados, Rondas). Tela nova
 entra onde o Levi disser, e a ordem está cravada em `tests/test_campo_ordem_menu_22_12.py`.
 
@@ -45,20 +46,20 @@ entra onde o Levi disser, e a ordem está cravada em `tests/test_campo_ordem_men
 | **Chamados** (16/12/2026) — só do cliente (`so_do_cliente`; a Grid vai à tela dona, Chamados › Garantias) | a cópia do quadro de Garantias que o OS Creator guarda (a TODOS) + as observações da equipe no banco | `campo/chamados_do_cliente.py` (o conteúdo do `relatorio_chamados.dados`; ver "O Modo cliente sem setores" abaixo) |
 | **Mapa de equipe** (08/11/2026) | os pontos de posição que o celular do técnico (Nexus Field) manda às três rotas públicas `/t/campo/equipe/...` + o cadastro (técnicos de campo ativos, coordenada das usinas) + a malha do IBGE (só para a cidade) | `campo/equipe/` (as réguas, os pontos, a situação, os deslocamentos; ver "Mapa de equipe" abaixo) |
 | ~~Ocorrências~~ (18/10/2026, **SAIU em 15/11/2026**) | — (os endereços levam à Caixa de entrada do Comando) | o livro `nexus_ocorrencias` e `campo/ocorrencias.py` ficam (ver "Ocorrências com plano de ação" abaixo) |
-| Central de atenção | `fato_ronda` e `fato_pt` (passo 4, ver "De onde vem o dado") + cadastro do Nexus | `visao.atencao` (conta nossa) |
+| ~~Central de atenção~~ (05/10/2026, **SAIU em 22/12/2026**) | — (o endereço leva à Visão do responsável, com o filtro) | a conta `visao.atencao` fica: serve à Visão, ao Início, à Minha equipe, à R11 e aos e-mails |
 | Aprovação de OS (quadro por fatos desde 05/11/2026) | fila de verificação do Fracttal INTEIRA (só GET) + nota e fechamento do livro do App + os anexos das OS (1 GET por OS, lido por trás, e as fotos pelo S3) + as respostas e o GPS de cada foto (a leitura rápida: 2 GET por OS, sem baixar foto) + o tempo de execução da tarefa (`real_duration`, na própria fila) + o Responsável O&M da usina (cadastro); aprovar é o Concluir do OS Creator, no cartão ou em lote | `campo/prefiltro.py` (as colunas) sobre a conta pronta das regras copiadas do App; `campo/prefiltro_fundo.py` (as fotos e a leitura rápida) |
-| **Verificação de OS** (11/12/2026, logo depois da Aprovação) | a MESMA fila de revisão da Aprovação (status 2, `regras_app._FILA_CACHE`, sem pedido novo) + 3 GET por OS lidos por trás (anexos, subtarefas, recursos) + o cadastro (usina, cluster, cliente, Responsável UFV, gestor de contrato) + o livro `nexus_verificacao_os` (decisões e pendências) | **as regras da página de verificação, copiadas como estão** (`static/campo-verificacao-os-regras.js`, no navegador); `campo/verificacao_os.py` (a leitura), `campo/verificacao_os_registro.py` (o livro), `campo/verificacao_os_ia.py` (a IA). Ver "Verificação de OS" abaixo |
-| **Almoxarifado** (21/12/2026, logo depois da Verificação) | o andamento do inventário do PCM (`pcm/inventario/andamento.py`) + o saldo do Almoxarifado do PCM (`pcm/almoxarifado.montar`) + o cadastro (de quem é cada usina e o técnico) | nenhuma conta nova: `torres/campo/almox_supervisor.py` só recorta e soma por cliente e por supervisor. Ver a seção "Almoxarifado" abaixo |
+| ~~Verificação de OS~~ (11/12/2026, **entrou na Aprovação em 22/12/2026**) | a mesma fila + 3 GET por OS lidos por trás (anexos, subtarefas, recursos) + o livro `nexus_verificacao_os` | `campo/verificacao_os_nota.py` (a nota no servidor), `campo/verificacao_os.py` (a leitura), `campo/verificacao_os_registro.py` (o livro), `campo/verificacao_os_ia.py` (a IA). Ver "A Verificação dentro da Aprovação" |
+| **Almoxarifado** (21/12/2026) | o andamento do inventário do PCM (`pcm/inventario/andamento.py`) + o saldo do Almoxarifado do PCM (`pcm/almoxarifado.montar`) + o cadastro (de quem é cada usina e o técnico) | nenhuma conta nova: `torres/campo/almox_supervisor.py` só recorta e soma por cliente e por supervisor. Ver a seção "Almoxarifado" abaixo |
 | Permissões de trabalho → **em Segurança · HSEQ > APR e PT desde 09/10/2026** (`/t/hseq/apr-pt`; `/t/campo/pt` leva para lá). O código continua aqui (`pagina_pt`, a aprovação `/t/campo/pt/<número>`, os PDFs da PT e da APR); a regra de lá está em `nexus/torres/hseq/CLAUDE.md` | `fato_pt` (+ `pt_app_campo` para o texto) | `visao.pts` (conta nossa) |
 | Rondas | `fato_ronda` (App, checklist da carga única, avulsa) + usinas mobilizadas do cadastro + `fato_fechamento` (última OS da usina) + a validação por foto (só sujidade e vegetação) | `visao.rondas` (conta nossa) |
 | Ronda avulsa (`/t/campo/rondas/avulsa`) | lançada à mão no Nexus, com o login do Fracttal | `campo/ronda_avulsa.py` |
 | **Ranking de pontos** (13/10/2026) | `ranking_app_campo` (o placar do ciclo, que o App publica) | **o App** (`_ciclo_v2`); o Nexus só mostra (ver "Ranking de pontos" abaixo) |
-| ~~Rotas do dia~~ | saiu do menu em 12/11/2026 (era o lugar reservado, com um aviso para programador); volta quando existir (programação do PCM + localização das usinas). O endereço leva à Central | — |
+| ~~Rotas do dia~~ | saiu do menu em 12/11/2026 (era o lugar reservado, com um aviso para programador); volta quando existir (programação do PCM + localização das usinas). O endereço leva à Visão do responsável | — |
 
 **Saíram em 08/10/2026: Ordens de serviço, Imagens da ronda e Ranking** (Levi: "ordens de serviço e imagens da ronda e
 ranking são redundantes"): a nota do fechamento está na Aprovação e na Triagem, a comparação por região, equipe e
 supervisor no Painel das Rondas, as fotos no histórico da usina. Saíram do menu, com rota, template, `campo/ordens.py`,
-`visao.ranking` e os testes delas; `/t/campo/os` e `/imagens` levam à Central (`TELAS_QUE_SAIRAM`, para quem guardou o
+`visao.ranking` e os testes delas; `/t/campo/os` e `/imagens` levam à Visão do responsável (`TELAS_QUE_SAIRAM`, para quem guardou o
 endereço). O `/ranking` voltou em 13/10/2026 com OUTRA tela, o Ranking de pontos (abaixo); a comparação por região e
 equipe não voltou. O `_gestao_os` (a conta da antiga Ordens) saiu da cópia das regras do App na recópia de 09/10
 (ver "As contas copiadas do App").
@@ -72,7 +73,7 @@ Os serviços de terceiros do App (`visao.zeladoria`) ficaram sem tela junto com 
 
 **O Responsável UFV que entrou abre filtrado no nome dele** (Levi, 09/11/2026: "Se o usuário do nexus for algum
 responsável por usina sempre que ele for acessar essas telas serão filtradas no nome dele"): a Visão do responsável, a
-Aprovação e as Ocorrências já faziam; a Central de atenção (rondas pendentes e PT) e as Rondas passaram a fazer. É a
+Aprovação e as Ocorrências já faziam; as Rondas passaram a fazer. É a
 ficha das usinas (`usinas.responsavel_om_id`, `_responsavel_logado_pelo_cadastro`); o filtro continua trocável, o
 "Todos" vai como "*" (os links da tela o levam adiante: sem ele, o próximo clique voltaria ao padrão) e quem não é
 responsável de usina (o administrador, o coordenador) abre em todas. Prova: `tests/test_campo_filtro_responsavel_0911.py`.
@@ -260,9 +261,9 @@ gaveta) em `__init__.py`.
 ## As explicações das telas (05/11/2026)
 
 Em todas as telas da torre (Usinas 360°), "De onde vem", "Como ler", "Entenda esta tela" e afins moram no "!" amarelo ao lado do
-título (`explica` de `nexus/templates/_explica.html`, o padrão do Nexus): Aprovação de OS, Central de atenção, PT, a
+título (`explica` de `nexus/templates/_explica.html`, o padrão do Nexus): Aprovação de OS, PT, a
 decisão da PT, Ranking, Triagem, Zeladoria, Responsáveis e Rondas. Fica fora dele o que muda com o dado (a nota do
-Ranking com as linhas sem nome, os avisos de dado faltando, as usinas sem mobilização da Central de atenção). A
+Ranking com as linhas sem nome, os avisos de dado faltando, as usinas sem data de mobilização da Visão do responsável). A
 legenda do semáforo dos cartões (`cr-rk-leg`) e a das cores da Zeladoria (`zl-legenda`) ficam junto do que colorem.
 
 ## De onde vem o dado
@@ -461,7 +462,7 @@ de Campo muda no repositório dele; aqui, o Nexus.
     o filtro Sem ronda (`cob=sem`); Qualidade = abaixo do limite (`ind=qualidade`); Duração = da mais longa para a mais
     curta (`ind=duracao`); Abaixo de 10 min = `dur=curta`. O cartão ativo fica marcado; clicar de novo, ou no × do
     filtro, tira. **Eram sete até 12/11/2026** (a revisão de desenho; Levi: "ok" para "Rondas fica só com o que foi
-    feito"): o "Nunca tiveram ronda" e a "Usina mais atrasada" são pendência, e a pendência mora na Central de atenção;
+    feito"): o "Nunca tiveram ronda" e a "Usina mais atrasada" são pendência, e a pendência mora na Visão do responsável;
     aqui ficou uma linha com o total das que nunca tiveram ronda, que leva até lá (`rd-pend`). As listas `cob=nunca` e
     `cob=atrasadas` seguem no "Mostrar" dos Filtros.
   - **Nunca tiveram ronda** (08/10: "em KPIs coloque mais um, quantas usinas nunca tiveram ronda";
@@ -755,43 +756,14 @@ de Campo muda no repositório dele; aqui, o Nexus.
   login de quem olha; a legenda diz "(App)". Só sem esse PDF (a APR de antes da v251) vale o formulário, com o login.
   Guardada 1 h em memória, nunca em disco nem no banco. Medido em 26/10 nas OS 16982 e 16866: o PDF tem 3 páginas e
   duas imagens (a foto, 900 × 1200 JPEG, e a assinatura, ~660 × 240 PNG RGBA).
-- **Central de atenção, só o que está pendente** (as rondas feitas foram para a tela Rondas em 05/10; o texto abaixo descreve a origem) (Levi, 05/10: "separar Rondas feitas (histórico de rondas) e rondas
-  pendentes, dando bastante atenção nas pendentes"; "separe o que é ronda e o que é Permissão de Trabalho"):
-  - **Rondas pendentes** (abre nela, com números grandes que filtram): uma linha por usina mobilizada que pede ronda:
-    nunca teve, sem ronda há 7 dias ou mais, ou ronda longa pendente pela última ronda (o App repete o aviso em toda
-    ronda curta). Colunas: Há, Status, Usina, Equipe, Estado, Região, Observação. Medido em 05/10: 86 (21 nunca, 45 há 7 d ou
-    mais, 20 longa pendente).
-  - **Rondas feitas:** o histórico do período, com "Feito por" (só aqui aparece quem fez), Status (Sem OS no
-    Fracttal, Evidência incompleta, Sem pendência), Observação, OS e nota. Medido: 232 em 14 dias (178, 39 e 15).
-  - **Permissões de trabalho:** as PT esperando, Técnico e a OS em verde, que abre a aprovação. Medido: 22 (21 paradas).
-  - **Só Por responsável e a tabela, nas duas abas** (Levi, 19/10/2026: "tire essa visão por região, e gestor de
-    contrato. Uma visão só por responsável serve! tanto em Rondas pendentes quanto permissão de trabalho ... A tabela
-    mantém"). Saíram os cartões por equipe, por região de campo e por gestor de contrato (seguem em HSEQ › APR e PT, que
-    usa o mesmo `_pt_esperando.html` com os modos dela); os endereços de antes (`modo=equipes`, `regioes`, `gestores`,
-    `supervisores`) abrem Por responsável (`_modo_central`). O responsável é o **Responsável UFV**, o Responsável O&M da
-    ficha da usina (`usinas.responsavel_om_id`; confirmado pelo Levi em 12/10: "é o Responsável O&M mesmo"), não o
-    gestor de contrato. **Uma linha por responsável, em tabela, desde 16/11/2026** (Levi: "Central de atenção em
-    formato de tabela por linhas!"; eram cartões; `table.cn-resp-tab`, nas duas abas e na APR e PT, que inclui o mesmo
-    pedaço): o nome é o link e a linha inteira leva aonde o cartão levava. **A cor só no ponto** (Levi, 03/11/2026:
-    "quero mais minimalista... dói é os olhos!"): o ponto colorido ao lado do rótulo da coluna e do número da parada /
-    aguardando; nenhum número ou fundo colorido, e a barra do Em dia neutra. Provas:
-    `tests/test_campo_central_tabela_16_11.py` e `tests/test_campo_central_cartoes_limpos_0311.py`. **Rondas
-    pendentes:** colunas Responsável UFV (com as equipes embaixo) | Usinas | Pendentes | Nunca teve ronda | Sem ronda |
-    Ronda longa pendente | Em dia (o %, a barra e "x de y"); `visao.por_responsavel`: as usinas dele, pendentes por
-    status, feitas = as não pendentes. O responsável escolhido (na linha ou no filtro) abre o **kanban** (`visao.kanban`,
-    `COLUNAS_KANBAN`): Nunca teve ronda | Ronda pendente (com o motivo e quem fez a última) | Ronda feita (a usina em
-    dia). Cada usina do kanban diz a **equipe** com o rótulo ("pode ser uma ou mais": a do cadastro e as dos técnicos
-    que a tela Técnicos por usina do PCM põe nela, `visao.equipes_das_usinas`, na conta guardada da Central; medido em
-    19/10: as 131 usinas com equipe no cadastro, 125 com técnico, nenhuma com duas). O cartão da usina leva ao histórico
-    de rondas dela. **Permissões de trabalho:** colunas Responsável UFV | PT esperando | Paradas há mais de 2 h |
-    Aguardando | Usinas | Equipes (`visao.pt_por_responsavel`; a soma bate com as 24 PT de 19/10); a linha leva à
-    tabela das PT dele. "Sem responsável O&M" tem linha própria, por último.
-  - **Os filtros** (Levi, 19/10/2026: "tire o filtro de região do brasil, região de campo, gestor de contrato e
-    responsável O&M. Deixe responsável UFV, cliente, UFV, equipe e o canto para escrever", nas duas abas): Responsável
-    UFV, Cliente, UFV e Equipe (`FILTROS_CENTRAL`) e a busca, em cascata como em Extintores (cada lista com o que existe
-    com os outros filtros, `_opcoes_central`), sem padrão pelo login (o Supervisor de Campo abria na região dele); `*`
-    no responsável vale como todos. O cliente entrou nas linhas de ronda da Central (`visao.atencao`). Prova:
-    `tests/test_campo_central_responsavel.py`.
+- **A Central de atenção SAIU em 22/12/2026** (Levi: "creio que coisas como [...] central de atenção são coisas que já temos
+  em visão do responsável"; comparadas as duas no banco real: as 74 rondas pendentes estavam todas na Visão, mas 10 das 32
+  PT esperando e o aviso das 49 usinas sem data de mobilização só existiam lá). Os dois foram ANTES para a Visão do
+  responsável (ver "O que veio da Central de atenção"); só depois a tela saiu. `/t/campo/atencao` leva à Visão com
+  `responsavel`, `cliente`, `equipe` e `q`. Saíram com ela o kanban, os cartões por equipe, região, gestor e responsável
+  (`visao.por_*`, `visao.kanban`) e o CSS; a tabela das PT (`_pt_esperando.html`) é só da APR e PT.
+  - **O que é "pendente" não mudou** (`visao.atencao`, Levi, 05/10): usina mobilizada que nunca teve ronda, sem ronda há 7
+    dias ou mais, ou com a ronda longa pendente pela última ronda (o App repete o aviso em toda ronda curta).
   - Todas as colunas e cabeçalhos das tabelas do campo **centralizados** (Levi, 05/10).
   - **No cartão, do cadastro de pessoas** (`visao._Base._time`): o ícone de homem de capacete com o número de
     técnicos (colaborador de campo da equipe que não está Desligado: os 28 sem status estão todos em equipes sem
@@ -866,17 +838,12 @@ vez, 3,2 MB); (5) Ranking e Ocorrências. Uma tela por vez. **Feito até aqui (1
   arquivo do PCM...") saiu do cartão e mora no "!" do título. O "Focar atrasada há mais de N dias" continua no cartão: é
   a régua de quem olha (Levi, 18/10/2026).
 
-**3ª entrega (12/11/2026, a Central de atenção e as Rondas; a regra 3, cada número com a sua tela dona):** a proposta
+**3ª entrega (12/11/2026, as Rondas; a Central de atenção, da mesma entrega, saiu em 22/12/2026; a regra 3, cada número com a sua tela dona):** a proposta
 ao Levi foi "Central fica com o que está pendente (quem está sem ronda); Rondas fica só com o que foi feito (cobertura,
 duração e qualidade)", e a resposta, "ok".
 
-- **Central de atenção:** a procedência saiu do canto do título (o `cn-frescor` com "rondas e PT do App + cadastro do
-  Nexus / lido às" e o aviso do fato em letra de código) e mora no "!"; o cartão do responsável perdeu a lista de equipes
-  (fica a conta, "12 equipes"; vale para as rondas e para as PT); os quatro números do mesmo peso viraram **o total com
-  a composição** (`cn-comp`): o total grande e a barra dos três motivos (nunca teve ronda, sem ronda há 7 dias ou mais,
-  longa pendente) com a legenda; o total e cada motivo seguem filtrando a tabela.
 - **Rondas:** a faixa ficou com os cinco números do que foi FEITO; o "Nunca tiveram ronda" (pedido dele de 08/10/2026) e
-  a "Usina mais atrasada" saíram da faixa, e uma linha leva à Central (`rd-pend`). A Qualidade e o Veredito seguem em
+  a "Usina mais atrasada" saíram da faixa, e uma linha leva à Visão do responsável (`rd-pend`; à Central até 22/12/2026). A Qualidade e o Veredito seguem em
   duas colunas: a auditoria dizia que repetiam, mas não repetem (a mesma qualidade de 95% dá "Atenção" numa ronda e
   "Muito bom" em outra, porque o veredito olha também a duração e as pendências).
 - **Prova:** `tests/test_campo_design_360_central_rondas_1211.py`; na bancada com o banco de verdade, nos dois temas.
@@ -1070,6 +1037,18 @@ Campo. Conta em `nexus/campo/responsaveis.py`.
   repositório: o resultado tem nome de responsável). A tela inteira sem senha no navegador: o `test_client` com
   `session_transaction` (`logado` e `admin`), a trava da cópia de prova (`subir_copia_de_prova.instalar_trava`: nada
   que não seja GET sai) e o HTML salvo com o `static` ao lado, servido por `python -m http.server` (18/10/2026).
+
+### O que veio da Central de atenção (22/12/2026)
+
+- **A PT esperando em usina que a Visão não lista** (`responsaveis.pts_fora`: sem data de mobilização, fora de operação ou
+  sem ligação com o cadastro). A Visão monta uma linha por usina MOBILIZADA, e a PT das outras sumia: em 22/12/2026, 10 de
+  32, a mais velha há 27 dias. **PT esperando sempre aparece**, porque esconder deixa o técnico parado no campo. Entra na
+  conta das PT do responsável da ficha (e só nela: triagem e números das usinas não mudam), na lista do Painel com o porquê
+  e, na Visão geral, no botão "N PT de usina fora da lista", que abre todas. A sem usina no cadastro é do "Sem responsável
+  O&M", que ganha cartão mesmo sem usina nenhuma.
+- **As usinas em operação sem data de mobilização** (`responsaveis.sem_mobilizacao`): a frase no pé, fechada, com os nomes
+  ao abrir; com um responsável escolhido, só as dele. O conserto é a data no cadastro.
+- **Prova:** `tests/test_campo_visao_sem_central_22_12.py`.
 
 ### O Painel do responsável (28/10/2026)
 
@@ -3741,7 +3720,7 @@ eram "supervisor" (o `supervisor_id` dos técnicos) são, na prática, os gestor
 - **Quem aprova** (`_Base._aprovador`, a mesma para a tela e o portão): Supervisor de Campo da região; vaga aberta =
   Coordenador de Campo da região; sem os dois, ou usina sem região, ou estrutura não publicada = só administrador.
   Administrador aprova sempre. O texto do botão apagado e o do 403 dizem quem aprova aquela OS.
-- **Prova:** `test_campo_central_supervisor.py`, `test_campo_aprovacao_supervisor.py`, `test_campo_visao.py` (o
+- **Prova:** `test_campo_regiao_e_gestor.py`, `test_campo_aprovacao_supervisor.py`, `test_campo_visao.py` (o
   papel no login) e `test_campo_rondas_pedido_0810.py` (Painel e Sem ronda); mutações (coordenador aprovando com
   supervisor no cargo, gestor aprovando, vaga que não passa ao coordenador, supervisor que não entra filtrado) acusadas.
 - **Falta:** a ficha do Supervisor de Campo e do Coordenador com o e-mail do Fracttal (é como o login acha a pessoa); o
@@ -4377,7 +4356,7 @@ contas nossas, a Central em três visões e a aprovação da PT com o login do O
 `test_campo_aprovacao_supervisor.py` (08/10: fila inteira, cartões por região e por gestor, a tabela, o portão do
 Aprovar: supervisor de campo, coordenador com a vaga aberta, só admin sem os dois ou sem a estrutura publicada, gestor
 não aprova, sessão antiga, script válido),
-`test_campo_central_supervisor.py` (08/10: Central e PT por região de campo e por gestor de contrato, "Sem região de
+`test_campo_regiao_e_gestor.py` (08/10: Rondas e PT por região de campo e por gestor de contrato, "Sem região de
 campo" e "Sem gestor de contrato", estrutura não publicada, filtros e CSV das Rondas, detalhe da PT e histórico),
 `test_campo_telas_pg.py`, `test_campo_livros_app.py`, `test_campo_fonte_pg.py`, `test_campo_nota_fracttal.py`,
 `test_campo_coletor.py` (só a ligação do código do App ao cadastro; `tests/pg_falso.py`), `test_campo_fatos_nas_telas.py` (08/10: o técnico pelo nome e pelo
@@ -4596,16 +4575,29 @@ gestor padrão seguindo pelo número; os filtros digitáveis; a cópia guardada,
 hora, o disparo que falha e o `visao.esquecer`; o `_cancelada` igual ao de antes; a coluna mínima; o índice igual à
 varredura inteira) e `python -m pytest -q tests/ -k "gestor or responsav or prefixo or larguras"`.
 
-## Verificação de OS (11/12/2026; `torres/campo/verificacao_os_tela.py`, `campo/verificacao_os*.py`)
+## A Verificação dentro da Aprovação (22/12/2026; `torres/campo/aprovacao_verificacao.py`, `campo/verificacao_os*.py`)
 
-**Para que serve**: a revisão de conteúdo das OS que o técnico fechou e estão em revisão no Fracttal (status 2): uma nota
-de 0 a 100 e a classe A/B/C por OS, o que falta em cada critério com o texto sugerido, as pendências com o cliente ou com
-um setor da Grid, e as mensagens prontas (técnico, cliente, setores). A Aprovação de OS continua sendo onde se aprova no
-Fracttal (o botão "Aprovar no Fracttal" do card leva para lá, na usina): **esta tela não escreve nada no Fracttal**.
-Pedido do PCM (11/12/2026, o brief e a página de verificação que ele já usava fora do Nexus); Levi decidiu: tela nova no
-Usinas 360°, logo depois da Aprovação; filtrada por Responsável UFV e por Gestor de contrato (abre no nome de quem
-entrou); decidem o PCM, a Supervisão de Campo, o Responsável UFV e o administrador; ler TODAS as subtarefas; o card no
-desenho do card de OS do Histórico do OS Creator.
+A Verificação de OS nasceu tela em 11/12/2026 (pedido do PCM) e entrou na Aprovação em 22/12/2026 (Levi: "faz um esboço
+dessa verificação com aprovação", depois "pode construir"): as duas liam a mesma fila e a OS se olhava em dois lugares.
+`/t/campo/verificacao-os` leva à Aprovação com os filtros. O que ela é: a revisão do conteúdo da OS que o técnico fechou,
+com nota de 0 a 100, a classe (A de 85 para cima, B de 65 a 84, C abaixo) e o que falta em cada critério.
+
+- **Quatro abas** (`?aba=`): Para decidir (as três colunas de sempre), Esperando resposta, Painel (onde as OS perdem nota,
+  por critério e por usina) e Critérios. Trocar de aba não recarrega.
+- **A regra da nota C** (`prefiltro.nota_c`, aprovada no esboço): a OS sem fato contra mas com nota C vai de Pronta para Em
+  dúvida, dizendo os critérios. A nota nunca melhora uma coluna, nunca tira de Não OK, e a OS ainda não lida ("—") não muda
+  de coluna. Medido em 22/12/2026: das 250 que seriam Prontas, 17 eram C.
+- **A nota é calculada no servidor** (`verificacao_os_nota.py`), porque agora decide a coluna. **São as MESMAS regras do
+  JS** (`static/campo-verificacao-os-regras.js`, que segue nas sugestões e nas mensagens da barra): mudou uma regra, muda
+  nos dois; `tests/test_campo_nota_no_servidor_22_12.py` roda os dois lados e quebra se divergirem. Prova real: 1.623 OS, 0
+  diferença, 1,01 s. A nota fica guardada por OS e só é refeita quando a tarefa, a leitura ou a pendência muda.
+- **Decidir, no pé da barra lateral:** Aprovar (o Concluir de sempre), **Devolver ao técnico** (a mensagem pronta, que se
+  copia) e **Aguardar cliente ou setor** (de quem depende, previsão e o que falta). As duas últimas gravam no livro, tiram a
+  OS das colunas e a põem em Esperando resposta; **nada vai ao Fracttal nem ao técnico sozinho**. "Voltar para decidir"
+  desfaz e resolve a pendência. A devolvida cuja OS mudou no Fracttal (o `retrato` das tarefas) volta sozinha ao quadro,
+  dizendo quando foi devolvida. A OS em Esperando não entra no Aprovar em lote.
+- **Ficou de fora** a lista solta de Pendências com o e-mail pronto: 0 registradas de 11 a 22/12/2026.
+- **Prova:** `tests/test_campo_aprovacao_com_verificacao_22_12.py`.
 
 **As regras são as da página de verificação, copiadas como estão** (`static/campo-verificacao-os-regras.js`, um
 módulo que roda no navegador e no node): critérios, pesos, fotos mínimas por tipo, a sugestão de falha pelo histórico,
@@ -4626,9 +4618,8 @@ conhece. O que o Nexus põe é só o de-para do REST do Fracttal para o formato 
   `NEXUS_CAMPO_AQUECER=0` não). Guardado em `dados/campo/verificacao_os.json.gz`, carregado no boot.
 - subtarefas: só as das tarefas em revisão; a foto validada vira só o resultado da validação (a imagem não vem); o
   número de fotos de cada pergunta sai das descrições dos anexos (o App grava "pergunta · GPS lat,lon · data").
-- OS ainda não lida aparece "Em leitura" e sem nota; abrir o card dela lê na hora (`POST /verificacao-os/ler/<folio>`, os mesmos
-  3 GET). A tela se atualiza sozinha a cada 2 min enquanto a leitura não termina.
-- os dados vão comprimidos (gzip: a fila inteira dá ~23 MB de JSON, ~2 MB comprimida) e já recortados pelo filtro.
+- OS ainda não lida aparece com "—" no lugar da nota; abrir a barra dela lê na hora (os mesmos
+  3 GET). Só os dados da OS aberta vão ao navegador (a tela antiga mandava a fila inteira, ~2 MB comprimida).
 
 **O livro `nexus_verificacao_os`** (no catálogo antes da 1ª gravação, só cresce): `fato_evento_verificacao` (cada
 decisão: aprovada, devolvida, cliente, ou "desfez") e `fato_evento_pendencia` (criou, editou, status, excluiu). O texto
@@ -4637,20 +4628,19 @@ livre (comentário, descrição, contato, quem) vai **cifrado** (`NEXUS_CHAVE_CA
 fila em memória e em disco, um gravador por trás, novas tentativas, `retomar` no boot. Sem `GRIDCO_SQL_TOKEN` a tela
 recusa gravar (não finge). Excluir pendência é um evento: nada sai do livro.
 
-**Quem vê e quem decide**: a tela é dos setores PCM, Supervisão de Campo e Responsável UFV (`do_setor`); decidir,
-registrar pendência e analisar com IA exigem um desses setores ou o administrador (`pode_decidir`, 403 com a mensagem);
+**Quem vê e quem decide**: quem vê é quem vê a Aprovação; devolver, aguardar,
+voltar e analisar com IA exigem um desses setores ou o administrador (`pode_decidir`, 403 com a mensagem);
 o cliente nunca (nem a tela). POST de outro site é recusado.
 
-**A IA** (o botão "Analisar com IA" do card): o prompt é o da página de origem, sem mudar; vai pela chave e pelo teto do
+**A IA** (o botão "Analisar com IA" da barra): o prompt é o da página de origem, sem mudar; vai pela chave e pelo teto do
 mês da Nexus IA (`comando/ia.py`, o gasto entra no mesmo registro). **Nenhum nome de pessoa nem e-mail vai ao modelo**
 (`sem_nomes`: técnico e quem abriu viram papéis, as marcas "[data] Nome:" do histórico saem, os e-mails viram
 `<e-mail>`). O modelo é `NEXUS_VERIFICACAO_OS_MODELO` ou o `MODELO_PADRAO`; **o padrão definitivo sai da comparação
 Fable → Opus → Sonnet → Haiku nas 20 OS reais que o Levi pediu (ainda não rodada: falta a credencial da Anthropic no PC)**.
 
 **Como provar**: `python -m pytest -q tests/test_campo_verificacao_os_11_12.py` (o de-para; os 3 GET e nenhum outro
-verbo; só o que mudou é relido, a pausa e a parada na recusa; o recorte; as regras no node; a tela, as 9 colunas e os
-filtros digitáveis; os dados comprimidos; decidir e pendência cifrados no livro; quem decide; o cliente e o POST de
-fora; a IA sem nomes; o catálogo). A fidelidade das regras foi provada com as 20 OS reais de 11/12/2026: a página
+verbo; só o que mudou é relido, a pausa e a parada na recusa; as regras no node; a IA sem nomes; o catálogo) e os dois
+testes de 22/12 acima. A fidelidade das regras foi provada com as 20 OS reais de 11/12/2026: a página
 original e a cópia deram a mesma nota, classe, alertas e mensagens nas 20 (`fidelidade.js` da bancada, fora do repo).
 
 ## Performance no App de Campo: "Minhas usinas" (11/12/2026; `campo/perf_campo.py`, `torres/campo/perf_tela.py`)

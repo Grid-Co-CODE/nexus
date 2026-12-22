@@ -3,7 +3,7 @@
 Levi, 05/10/2026: "quero parar de referenciar o Azure e ter uma visão nossa!". Nenhuma tela abre mais o painel do App
 (que mora no Azure) nem aponta para ele: todas leem o banco do Nexus (API db_performace) — os livros que o próprio App
 grava de hora em hora e o cadastro do Nexus. Aprovação e Triagem usam a cópia das regras do painel do App
-(`nexus/campo/regras_app.py`); Central de atenção, PT, Rondas e Zeladoria são contas NOSSAS (`nexus/campo/visao.py`).
+(`nexus/campo/regras_app.py`); PT, Rondas, Visão do responsável e Zeladoria são contas NOSSAS (`nexus/campo/visao.py`).
 Rotas do dia saiu do menu em 12/11/2026 (era o placeholder: o dado dela ainda não chega ao banco). Ordens de serviço, Imagens da ronda e Ranking
 saíram em 08/10/2026 (Levi: "ordens de serviço e imagens da ronda e ranking são redundantes"); o endereço antigo leva
 à Central.
@@ -50,9 +50,9 @@ TORRE = Torre(
     descricao=("A usina por inteiro: visão do responsável, Central da usina, pendências, aprovação de OS, PT, rondas e "
                "zeladoria; a visão do cliente vem a seguir."),
     telas=[
-        # A ORDEM DO MENU (22/12/2026, a lista do Levi: Usinas, Visão do responsável, Visão do gestor, Central de atenção,
-        # Aprovação, Verificação, Almoxarifado, Mapa de equipe, Rondas, Ranking e Guia do App; o 11º da lista dele repetia o
-        # Mapa de equipe e o Clima e risco não aparecia: entrou nesse lugar). Vale por cima das ordens de 12/10, 16/11,
+        # A ORDEM DO MENU (22/12/2026, a lista do Levi: Usinas, Visão do responsável, Visão do gestor, Aprovação, Almoxarifado,
+        # Mapa de equipe, Rondas, Ranking e Guia do App; o 11º da lista dele repetia o Mapa de equipe e o Clima e risco não
+        # aparecia: entrou nesse lugar; a Central de atenção e a Verificação de OS saíram no mesmo dia). Vale por cima das ordens de 12/10, 16/11,
         # 24/11 e 30/11/2026 que os comentários abaixo contam. A 1ª tela é a que abre ao clicar na torre: agora, a Usinas.
         # As duas que só o cliente vê (Visão do cliente e Chamados) ficam depois da Visão do responsável: a Grid não as tem.
         # Prova: tests/test_campo_ordem_menu_22_12.py
@@ -91,19 +91,13 @@ TORRE = Torre(
         Tela("gestor", "Visão do gestor",
              "Nas usinas do meu contrato, onde estão os resultados e o que pede minha decisão?",
              "Cadastro do Nexus (gestor de contrato por usina) + as telas donas de cada número"),
-        Tela("atencao", "Central de atenção",
-             "O que no campo pede ação agora: usina sem ronda, PT parada, ronda sem OS?", FONTE_APP),
+        # a Central de atenção saiu do menu em 22/12/2026 (Levi: "são coisas que já temos em visão do responsável"; o que só
+        # ela tinha, as PT de usina fora da lista e as usinas sem data de mobilização, foi para lá): o endereço leva à Visão
         Tela("aprovacao", "Aprovação de OS",
              "Que OS esperam a aprovação de cada supervisor de campo, qual dá para aprovar já e qual pede meu olho?",
              "Fila de verificação do Fracttal + notas do App no banco do Nexus"),
-        # a Verificação de OS (11/12/2026; Levi: "Ela pode ser uma tela nova, mas ela vai ficar no Usinas 360"): a nota
-        # A/B/C de cada OS em revisão, as sugestões, as pendências com o cliente ou a Grid e as mensagens prontas, logo
-        # depois da Aprovação. Quem decide ("É PCM, e o supervisores de campo/UFV") é conferido de novo na rota
-        Tela("verificacao-os", "Verificação de OS",
-             "Que OS em revisão estão boas, o que falta em cada uma e o que depende do cliente ou de um setor da Grid?",
-             "Fila de verificação do Fracttal (subtarefas, anexos e recursos lidos por trás) + o livro "
-             "nexus_verificacao_os",
-             do_setor=(SID.PCM, SID.SUPERVISAO_CAMPO, SID.RESPONSAVEL_UFV)),
+        # a Verificação de OS (11/12/2026) saiu do menu em 22/12/2026: a nota, o Devolver, o Aguardar, o Painel e a IA dela
+        # passaram para dentro da Aprovação (aprovacao_verificacao.py), e o endereço antigo leva para lá
         # o Almoxarifado (21/12/2026, pedido do PCM com o mockup de 18/12; "das minhas usinas" até 22/12, Levi: "Deixe
         # apenas como almoxarifado"): a visão geral, o inventário e as peças das
         # usinas do supervisor, só leitura (só o PCM edita, no Almoxarifado dele). O recorte por pessoa (as usinas em que
@@ -128,7 +122,8 @@ TORRE = Torre(
         # tela mora lá e o endereço antigo leva para lá.
         # Ordens de serviço, Ranking e Imagens da ronda saíram em 08/10/2026 (Levi: "ordens de serviço e imagens da
         # ronda e ranking são redundantes"): a qualidade do fechamento está na Aprovação e na Triagem, a comparação
-        # por região e equipe no Painel das Rondas e as fotos no histórico da usina. O endereço antigo leva à Central
+        # por região e equipe no Painel das Rondas e as fotos no histórico da usina. O endereço antigo leva à Visão
+        # do responsável
         # (TELAS_QUE_SAIRAM).
         # do_cliente (08/11/2026): o cliente vê a versão dele (campo/versao_cliente.rondas, rondas_cliente.html)
         Tela("rondas", "Rondas", "Que usina está sem ronda de campo há mais tempo?", FONTE_APP, do_cliente=True),
@@ -154,7 +149,7 @@ TORRE = Torre(
              "Pacote do App de Campo (guia.json e as telas do App, em static/guia-app)"),
         # a Rotas do dia saiu do menu em 12/11/2026 (a revisão de desenho; Levi: "Segue pai"): era o lugar reservado, e
         # quem abria lia "Para construir esta tela, crie a view em nexus/torres/campo/", um aviso para programador. Volta
-        # quando existir (a programação do PCM + a localização das usinas); o endereço guardado leva à Central
+        # quando existir (a programação do PCM + a localização das usinas); o endereço guardado leva à Visão do responsável
     ],
 )
 
@@ -162,13 +157,14 @@ bp = TORRE.criar_blueprint(__name__)
 # as rotas de quem assina a PT moram em /os/_nexus (o cookie do login do Fracttal do OS Creator só vale em /os)
 bp.record_once(lambda estado: estado.app.register_blueprint(bp_assinatura))
 
-# Ordens de serviço, Ranking e Imagens da ronda saíram do menu em 08/10/2026: quem guardou o endereço cai na Central. O
+# Ordens de serviço, Ranking e Imagens da ronda saíram do menu em 08/10/2026: quem guardou o endereço cai na Visão do
+# responsável (na Central de atenção até 22/12/2026). O
 # /ranking voltou em 13/10/2026 com outra tela, o Ranking de pontos (o placar do ciclo do App)
 TELAS_QUE_SAIRAM = ("os", "imagens", "rotas")
 
 
 def _tela_que_saiu():
-    return redirect(na_raiz("/t/campo/atencao"))
+    return redirect(na_raiz("/t/campo/responsaveis"))
 
 
 for _id in TELAS_QUE_SAIRAM:
@@ -278,11 +274,6 @@ def _lido(leitura) -> str:
     return datetime.fromtimestamp(leitura.lido_em).strftime("%H:%M")
 
 
-def _dias(validos, padrao) -> int:
-    v = request.args.get("dias")
-    return int(v) if v in {str(x) for x in validos} else padrao
-
-
 def _coleta() -> str:
     """Até quando vão as notas que a fonte serve (o fechamento mais recente do livro do App), "05/10 14:25", no horário
     de Brasília: o App grava em UTC e a tela mostrava 01:23 para um fechamento das 22:23."""
@@ -296,17 +287,9 @@ def _comum(tela_id, leitura, **k):
     return {**base, **k}
 
 
-# ── Central de atenção (visão nossa) ─────────────────────────────────────────────────────────────────────────────
-# Três visões (Levi, 05/10/2026): ronda e PT separadas, e as rondas pendentes antes do histórico.
-# Só o que está PENDENTE (Levi, 05/10: "na parte de atenção quero só o que for pendente"): as rondas feitas, com o que
-# ficou faltando nelas, moram na tela Rondas (aba Registros, filtro de pendência).
-VISTAS = (("pendentes", "Rondas pendentes"), ("pt", "Permissões de trabalho"))
-STATUS_DA_VISTA = {"pendentes": visao.PENDENTE, "pt": visao.PT_STATUS}
-
-
-def _status(vista, x) -> str:
-    return {"pendentes": x.get("tipo"),
-            "pt": "parada" if x.get("parada") else "aguardando"}[vista]
+# ── PT: a situação de quem espera e a espera por extenso ─────────────────────────────────────────────────────────
+def _status_pt(p) -> str:
+    return "parada" if p.get("parada") else "aguardando"
 
 
 def _idade_min(m) -> str:
@@ -314,45 +297,6 @@ def _idade_min(m) -> str:
     if m >= 1440:
         return f"{m // 1440} d {(m % 1440) // 60} h"
     return f"{m // 60} h {m % 60} min" if m >= 60 else f"{m} min"
-
-
-ORDEM_DOS_CARTOES = {"pendentes": lambda c: (-c["pendentes"], c["pct_feitas"] or 0, c["equipe"]),
-                     "pt": lambda c: (-c["parada"], -c["pts"], c["equipe"])}
-# Por região de campo e por gestor de contrato (estrutura de O&M de 10/2026; era "por supervisor", Levi, 08/10/2026):
-# a mesma ordem dos cartões de equipe; "Sem região de campo" e "Sem gestor de contrato" sempre por último, num cartão
-# próprio
-ORDEM_DAS_REGIOES = {
-    "pendentes": lambda s: (s["regiao"] == visao.SEM_REGIAO, -s["pendentes"], s["pct_feitas"] or 0, s["ordem"], s["regiao"]),
-    "pt": lambda s: (s["regiao"] == visao.SEM_REGIAO, -s["parada"], -s["pts"], s["ordem"], s["regiao"])}
-ORDEM_DOS_GESTORES = {
-    "pendentes": lambda s: (s["gestor"] == visao.SEM_GESTOR, -s["pendentes"], s["pct_feitas"] or 0, s["gestor"]),
-    "pt": lambda s: (s["gestor"] == visao.SEM_GESTOR, -s["parada"], -s["pts"], s["gestor"])}
-# Por Responsável O&M (12/10/2026): a mesma ordem; "Sem responsável O&M" por último
-ORDEM_DOS_RESPONSAVEIS = lambda s: (s["responsavel"] == visao.SEM_RESPONSAVEL, -s["pendentes"], s["pct_feitas"] or 0,  # noqa: E731
-                                    s["responsavel"])
-
-
-def _modo(equipe, historico=False) -> str:
-    """As visões da Central e da tela de PT: cartões por equipe (o padrão), por região de campo (com a alternância para
-    "por gestor de contrato") ou a tabela (a equipe escolhida no cartão abre a tabela dela). O endereço antigo
-    `modo=supervisores` cai em "por região de campo"."""
-    pedido = request.args.get("modo")
-    if pedido == "tabela" or equipe or historico:
-        return "tabela"
-    if pedido in ("regioes", "supervisores"):
-        return "regioes"
-    return "gestores" if pedido == "gestores" else "equipes"
-
-
-# Os filtros da Central (Levi, 19/10/2026: "em permissão de trabalho tire o filtro de região do brasil, região de campo,
-# gestor de contrato e responsável O&M. Deixe responsável UFV, cliente, UFV, equipe e o canto para escrever"; "Mesma coisa
-# do 3 só que em rondas pendentes!"), na ordem dele e no padrão de Extintores (18/10/2026): em cascata, e ninguém abre
-# filtrado pelo login (o Supervisor de Campo abria na região dele). O "Responsável UFV" é o Responsável O&M da ficha da
-# usina; "*" (o "Todos" de antes) vale como todos. Desde 09/11/2026 o Responsável UFV que entrou abre nas usinas dele
-# (Levi, pelo Scrum master: "sempre que ele for acessar essas telas serão filtradas no nome dele"), como na Visão do
-# responsável, na Aprovação e nas Ocorrências; o filtro continua trocável e o "Todos" dele vai como "*".
-FILTROS_CENTRAL = (("responsavel", "Responsável UFV"), ("cliente", "Cliente"), ("usina", "UFV"), ("equipe", "Equipe"))
-CAMPOS_DA_BUSCA_CENTRAL = ("usina", "cidade", "equipe", "obs", "feito_por", "solicitante", "os", "numero", "tarefa")
 
 
 def _valor_central(x, campo) -> str:
@@ -363,77 +307,12 @@ def _valor_central(x, campo) -> str:
     return str(x.get(campo) or "")
 
 
-def _opcoes_central(linhas, fl: dict, passa) -> dict:
-    """{filtro: [valores]}: cada lista com o que existe com os OUTROS filtros aplicados (em cascata: escolhido o cliente,
-    a lista de UFV traz só as dele), a escolhida mesmo sem resultado e os "Sem ..." por último."""
-    sem = {visao.SEM_RESPONSAVEL, visao.SEM_EQUIPE}
-    out = {}
-    for campo, _rot in FILTROS_CENTRAL:
-        vals = {_valor_central(x, campo) for x in linhas if passa(x, campo)} - {""}
-        if fl[campo]:
-            vals.add(fl[campo])
-        out[campo] = sorted(vals, key=lambda v: (v in sem, v.lower()))
-    return out
-
-
-def _modo_central(vista, responsavel) -> str:
-    """Por responsável (o padrão) ou a tabela (Levi, 19/10/2026: "Uma visão só por responsável serve! tanto em Rondas
-    pendentes quanto permissão de trabalho ... A tabela mantém"); nas rondas, o responsável escolhido (no cartão ou no
-    filtro) abre o kanban dele. Os endereços de antes (por equipe, por região de campo, por gestor) caem aqui."""
-    if request.args.get("modo") == "tabela":
-        return "tabela"
-    return "kanban" if vista == "pendentes" and responsavel else "responsaveis"
-
-
+# A Central de atenção (rondas pendentes e PT, 05/10 a 22/12/2026) saiu do menu: tudo o que ela mostrava está na Visão do
+# responsável. O endereço guardado leva para lá com os filtros que as duas têm
 @bp.route("/atencao")
-def atencao():
-    """Duas abas (Rondas pendentes e Permissões de trabalho), cada uma Por responsável ou em tabela, com os filtros
-    responsável UFV, cliente, UFV, equipe e a busca. Nas rondas, o cartão do responsável abre o kanban das usinas dele
-    (Levi, 12/10/2026: "Ao clicar aparecerá um kanban com essas três colunas!"), com a equipe de cada usina; na PT, o
-    cartão leva à tabela das PT dele."""
-    dias = _dias((7, 14, 30), 14)
-    leitura = visao.atencao(dias)
-    d = leitura.dados
-    ids = [v[0] for v in VISTAS]
-    vista = request.args.get("vista") if request.args.get("vista") in ids else "pendentes"
-    f = request.args.get("f", "")
-    fl = {c: request.args.get(c, "").strip() for c, _rot in FILTROS_CENTRAL}
-    if request.args.get("responsavel") is None:          # sem escolha: o Responsável UFV que entrou (09/11/2026)
-        fl["responsavel"] = _responsavel_logado_pelo_cadastro()
-    if fl["responsavel"] == TODOS:
-        fl["responsavel"] = ""
-    responsavel, equipe = fl["responsavel"], fl["equipe"]
-    modo = _modo_central(vista, responsavel)
-    q = request.args.get("q", "").strip().lower()
-
-    def passa(x, menos=None):
-        return (all(not v or c == menos or _valor_central(x, c) == v for c, v in fl.items())
-                and (not q or q in " ".join(str(x.get(c) or "") for c in CAMPOS_DA_BUSCA_CENTRAL).lower()))
-
-    def filtra(lista):
-        return [x for x in lista if passa(x)]
-    fontes = {"pendentes": filtra(d.get("pendentes") or []),
-              "pt": com_quem_assina(filtra(d.get("pts") or [])) if vista == "pt" else filtra(d.get("pts") or [])}
-    base = fontes[vista]
-    contagem = {}
-    for x in base:
-        contagem[_status(vista, x)] = contagem.get(_status(vista, x), 0) + 1
-    lista = [x for x in base if not f or _status(vista, x) == f]
-    usinas_f = filtra(d.get("usinas") or [])
-    # os cartões de equipe ficam só para a faixa da tabela de PT filtrada por uma equipe (`_pt_esperando.html`)
-    cartoes = visao.por_equipe(usinas_f, fontes["pendentes"], [], fontes["pt"], d.get("times") or {})
-    cartoes_resp = sorted(visao.por_responsavel(usinas_f, fontes["pendentes"]), key=ORDEM_DOS_RESPONSAVEIS)
-    # o kanban leva a equipe de cada usina, uma ou mais (`visao.equipes_das_usinas`, na conta guardada da Central)
-    colunas = visao.kanban(usinas_f, fontes["pendentes"]) if modo == "kanban" else None
-    return render_template("campo/atencao.html", **_comum(
-        "atencao", leitura, dias=dias, vista=vista, vistas=[(v, n, len(fontes[v])) for v, n in VISTAS],
-        status=STATUS_DA_VISTA[vista], status_de=lambda x: _status(vista, x), contagem=contagem, total=len(base),
-        lista=lista, f=f, equipe=equipe, modo=modo, cartoes=cartoes, situacoes=SITUACAO_PT,
-        responsavel=responsavel, fl=dict(fl, opcoes=_opcoes_central((d.get("usinas") or []) + (d.get("pts") or []),
-                                                                    fl, passa)),
-        filtros_central=FILTROS_CENTRAL, sem_responsavel=visao.SEM_RESPONSAVEL, sem_regiao=visao.SEM_REGIAO,
-        cartoes_resp=cartoes_resp, cartoes_resp_pt=visao.pt_por_responsavel(fontes["pt"]) if vista == "pt" else [],
-        colunas=colunas, colunas_kanban=visao.COLUNAS_KANBAN, q=request.args.get("q", ""), idade_min=_idade_min))
+def atencao_mudou():
+    args = {k: v for k in ("responsavel", "cliente", "equipe", "q") if (v := request.args.get(k, "").strip())}
+    return redirect(na_raiz(url_for("torre_campo.responsaveis", **args)))
 
 
 # ── Visão do responsável (12/10/2026) ───────────────────────────────────────────────────────────────────────────
@@ -598,6 +477,12 @@ def responsaveis():
                 and (not q or q in " ".join(str(u.get(c) or "") for c in CAMPOS_DA_BUSCA).lower()))
     base = [u for u in todas if passa(u)]
     usinas = [u for u in base if not responsavel or (u.get("responsavel") or visao.SEM_RESPONSAVEL) == responsavel]
+    # as PT esperando em usina que a Visão não lista e as usinas sem data de mobilização (22/12/2026, a Central de atenção
+    # saiu do menu; Levi: "pode construir"): com os mesmos filtros
+    fora_base = [p for p in d.get("pts_fora") or [] if passa(p)]
+    pts_fora = [p for p in fora_base if not responsavel or (p.get("responsavel") or visao.SEM_RESPONSAVEL) == responsavel]
+    sem_mob = [u for u in d.get("sem_mobilizacao") or [] if (not responsavel or u["responsavel"] == responsavel)
+               and (not cliente or u["cliente"] == cliente)]
     modo = request.args.get("modo")
     # Onde focar virou a Visão geral (Levi, 18/10/2026: "A IDEIA É QUE A VISÃO GERAL SEJA UMA MELHORIA DO ONDE FOCAR,
     # ENTÃO PODE TIRAR O ONDE FOCAR"): o endereço antigo (`modo=foco`, link guardado) abre a Visão geral
@@ -641,7 +526,8 @@ def responsaveis():
     # o Painel: os quadros sobre as MESMAS usinas (nexus/campo/painel_responsavel.py); as Pendências de OS no lugar do
     # Ranking das equipes desde 09/11/2026
     from ...campo import painel_responsavel as campo_painel
-    painel = campo_painel.montar(responsavel or "Todos os responsáveis", usinas) if modo == "painel" else None
+    painel = (campo_painel.montar(responsavel or "Todos os responsáveis", usinas, fora=pts_fora) if modo == "painel"
+              else None)
     # o Nexus IA Insights de cada usina do responsável (29/11/2026, Levi: "Quero trazer esse Nexus IA Insights de Usinas >
     # Prontuário usinas para Usinas 360° · Visão do responsável [...] vai servir para guiar o supervisor e ele não ter
     # que ficar abrindo a mesma aba"): o MESMO diagnóstico do dia do prontuário (a rota de lá, um por usina por dia, o
@@ -664,7 +550,8 @@ def responsaveis():
                 _log_campo.exception("Visão geral: o bloco dos Insights não montou")
         else:
             insights_pesado = True
-    nomes = sorted({u.get("responsavel") or visao.SEM_RESPONSAVEL for u in todas} | ({responsavel} if responsavel else set()),
+    nomes = sorted({u.get("responsavel") or visao.SEM_RESPONSAVEL for u in [*todas, *(d.get("pts_fora") or [])]}
+                   | ({responsavel} if responsavel else set()),
                    key=lambda n: (n == visao.SEM_RESPONSAVEL, n))
     # a faixa "Parada agora" (18/10/2026): as OS de parada abertas nas usinas DO FILTRO, a mais antiga primeiro
     faixa = sorted(((u, p) for u in usinas for p in u.get("paradas_abertas") or ()),
@@ -683,7 +570,9 @@ def responsaveis():
         responsavel_logado=logado, aviso=request.args.get("aviso", ""), limite=limite, faixa=faixa, faixa_max=FAIXA_MAX, estado_os=tarefas_os.estado(),
         iniciais=_iniciais,
         foto_os=campo_resp.foto_das_os(((d.get("info") or {}).get("manut") or {}).get("gerado_em"), visao._agora()),
-        usinas=usinas, cartoes=campo_resp.por_responsavel(base), resumo=campo_resp.soma(responsavel or "Todos", usinas),
+        usinas=usinas, cartoes=campo_resp.por_responsavel(base, fora_base),
+        resumo=campo_resp.soma(responsavel or "Todos", usinas, pts_fora), sem_mob=sem_mob, pts_fora=pts_fora,
+        pts_geral=campo_painel.pts(usinas, pts_fora) if modo == "geral" and pts_fora else None,
         blocos=[(b, nome, txt, campo_resp.bloco(usinas, b)) for b, nome, txt in campo_resp.BLOCOS],
         opcoes_responsavel=nomes, opcoes_cliente=opcoes_cliente,
         sem_responsavel=visao.SEM_RESPONSAVEL, reguas=campo_resp.REGUAS, rotulo_area=campo_resp.ROTULO_AREA,
@@ -880,7 +769,8 @@ def responsaveis_relatorio():
     todas = campo_resp.com_manutencao(d.get("usinas") or [], limite)
     responsavel, cliente, q = _filtros_do_painel(d)
     usinas = [u for u in todas if _no_painel(u, responsavel, cliente, q)]
-    painel = campo_painel.montar(responsavel or "Todos os responsáveis", usinas)
+    painel = campo_painel.montar(responsavel or "Todos os responsáveis", usinas,
+                                 fora=[p for p in d.get("pts_fora") or [] if _no_painel(p, responsavel, cliente, q)])
     faixa = sorted(((u, p) for u in usinas for p in u.get("paradas_abertas") or ()),
                    key=lambda up: (up[1]["_ini"], up[0]["usina"]))
     # os temas que a pessoa marcou na janela do Exportar (Levi, 30/10/2026: "a pessoa possa marcar o tema que ela quer
@@ -1164,10 +1054,9 @@ def pagina_pt():
         return (all(not v or c == menos or _valor_central(x, c) in v for c, v in fl.items())
                 and (not q or q in " ".join(str(x.get(c) or "") for c in campos).lower()))
     aguardando = com_quem_assina([p for p in d.get("aguardando") or [] if passa(p)])
-    # a aba Esperando é a MESMA da Central de atenção > Permissões de trabalho (Levi, 05/10)
     f = request.args.get("f", "") if request.args.get("f") in visao.PT_STATUS else ""
-    contagem_pt = {s_: sum(1 for p in aguardando if _status("pt", p) == s_) for s_ in visao.PT_STATUS}
-    lista_pt = [p for p in aguardando if not f or _status("pt", p) == f]
+    contagem_pt = {s_: sum(1 for p in aguardando if _status_pt(p) == s_) for s_ in visao.PT_STATUS}
+    lista_pt = [p for p in aguardando if not f or _status_pt(p) == f]
     historico = [p for p in d.get("historico") or [] if passa(p)]
     contagem = {}
     for p in historico:
@@ -1200,9 +1089,8 @@ def pagina_pt():
         tipo=tipo, sem=sem[(pag - 1) * POR_PAGINA_PT:pag * POR_PAGINA_PT], n_sem=len(sem), livro_apr=livro_apr,
         historico=historico[(pag - 1) * POR_PAGINA_PT:pag * POR_PAGINA_PT], pag=pag, n_pag=n_pag,
         por_pagina=POR_PAGINA_PT, equipe="", q=request.args.get("q", ""), situacoes=SITUACAO_PT,
-        idade_min=_idade_min, cartoes=[], lista=lista_pt, contagem=contagem_pt, total=len(aguardando), f=f,
-        cartoes_resp_pt=visao.pt_por_responsavel(aguardando), sem_responsavel=visao.SEM_RESPONSAVEL,
-        sem_regiao=visao.SEM_REGIAO, coluna_responsavel=True, status=visao.PT_STATUS,
+        idade_min=_idade_min, lista=lista_pt, contagem=contagem_pt, total=len(aguardando), f=f,
+        sem_responsavel=visao.SEM_RESPONSAVEL, status=visao.PT_STATUS,
         fl=fl, opcoes=_opcoes_pt(fonte or [], fl, passa), filtros_pt=FILTROS_PT,
         # o relatório em PDF do Histórico (26/11/2026): os meses e os clientes que a escolha oferece
         rel=_opcoes_relatorio_pt(d or {}),
@@ -1963,6 +1851,9 @@ NOME_DA_COLUNA = {c[0]: c[1] for c in COLUNAS_DO_QUADRO} | {"conferindo": "Ainda
 # pré-filtro; marcam para o lote só a Pronta e a Em dúvida (a decisão de 04/11)
 POR_VEZ = 30
 SECOES = ("pronta", "duvida", "nao_ok", "conferindo", "fora")
+# as partes da tela desde 22/12/2026 (o esboço aprovado, com a Verificação de OS dentro)
+ABAS_DA_APROVACAO = (("decidir", "Para decidir"), ("esperando", "Esperando resposta"), ("painel", "Painel"),
+                     ("criterios", "Critérios"))
 MARCA_NA_SECAO = ("pronta", "duvida")
 
 
@@ -2045,18 +1936,29 @@ def _sem_acento(s) -> str:
     return unicodedata.normalize("NFD", str(s or "")).encode("ascii", "ignore").decode().lower()
 
 
-def _quadro(oss) -> dict:
-    """As OS da visita no quadro: {"pronta", "duvida", "nao_ok", "conferindo", "fora"}, cada uma com a lista das OS (a que
-    espera há mais tempo primeiro, a ordem do `_por_os`), e cada OS com a coluna, os avisos com a prova e o motivo de ficar
-    fora. Só memória: a fila guardada, os fatos da leitura de fundo e quem é do COS pela última conta; a visita não lê o
-    Fracttal, o banco nem o S3 (o antiobjetivo do desenho de 05/11/2026: "a tela esperar o Fracttal ou ficar lenta")."""
-    from ...campo import prefiltro, prefiltro_fundo
-    p = prefiltro.parametros(current_app.config)
+def _cruas_por_wo() -> dict:
+    """As tarefas cruas da fila guardada, por id da OS no Fracttal."""
     cruas: dict = {}
     for w in regras_app._FILA_CACHE.get("linhas") or ():
         cruas.setdefault(str(w.get("id_work_order") or ""), []).append(w)
+    return cruas
+
+
+def _quadro(oss, cruas=None, reg=None) -> dict:
+    """As OS da visita no quadro: {"pronta", "duvida", "nao_ok", "conferindo", "fora", "esperando"}, cada uma com a lista das
+    OS (a que espera há mais tempo primeiro, a ordem do `_por_os`), e cada OS com a coluna, os avisos com a prova e o motivo
+    de ficar fora. Desde 22/12/2026 cada OS leva a nota da verificação (`verif`): a Pronta com nota C vai para Em dúvida, e
+    a devolvida ou que depende de alguém sai das colunas para a aba Esperando resposta (`aprovacao_verificacao.py`). Só
+    memória: a fila guardada, os fatos da leitura de fundo e quem é do COS pela última conta; a visita não lê o
+    Fracttal, o banco nem o S3 (o antiobjetivo do desenho de 05/11/2026: "a tela esperar o Fracttal ou ficar lenta")."""
+    from ...campo import prefiltro, prefiltro_fundo
+    p = prefiltro.parametros(current_app.config)
+    if cruas is None:
+        from . import aprovacao_verificacao as AV
+        cruas = _cruas_por_wo()
+        AV.por_a_nota(oss, cruas, reg or AV.registro())
     cos = campo_verif.cos_guardado()
-    q = {k: [] for k in ("pronta", "duvida", "nao_ok", "conferindo", "fora")}
+    q = {k: [] for k in SECOES + ("esperando",)}
     for o in oss:
         o["fora_motivo"] = prefiltro.fora_do_escopo(cruas.get(str(o.get("id_wo") or ""), []), cos)
         f = None if o["fora_motivo"] else prefiltro_fundo.fatos(o.get("id_wo"))
@@ -2067,9 +1969,12 @@ def _quadro(oss) -> dict:
             o["coluna"], o["avisos"] = "fora", []        # sem as regras (Levi, 04/11): só o motivo, e aprova pelo cartão
         else:
             fechado = max((str(t.get("fechado_app") or "") for t in o["tarefas"]), default="")
-            r = prefiltro.classificar(o, f, fechado, p, m)
+            r = prefiltro.com_a_nota(prefiltro.classificar(o, f, fechado, p, m), o["verif"])
             o["coluna"], o["avisos"], o["ainda"] = r["coluna"], r["avisos"], r["ainda"]
-        q[o["coluna"]].append(o)
+        if o["voltou"]:
+            o["avisos"] = o["avisos"] + [{"tipo": "voltou", "nivel": "neutro", "texto": o["voltou"], "fotos": []}]
+        q["esperando" if o["espera"] else o["coluna"]].append(o)
+    q["esperando"].sort(key=lambda o: o["espera"]["ordem"])
     return q
 
 
@@ -2080,12 +1985,14 @@ def _csv_do_quadro(oss) -> Response:
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
     w.writerow(["OS", "Dias esperando", "Criação da OS", "Data fim", "Responsável O&M", "Usina", "Cliente", "Técnicos",
-                "Tarefas", "Nota do App", "Coluna", "Motivos"])
+                "Tarefas", "Nota da verificação", "Classe", "Nota do App", "Coluna", "Motivos"])
     for o in oss:
-        coluna = f"Fora do pré-filtro ({o['fora_motivo']})" if o["fora_motivo"] else NOME_DA_COLUNA[o["coluna"]]
+        coluna = (f"Esperando resposta ({o['espera']['quem']})" if o["espera"] else
+                  f"Fora do pré-filtro ({o['fora_motivo']})" if o["fora_motivo"] else NOME_DA_COLUNA[o["coluna"]])
+        v = o["verif"] or {"nota": "", "classe": ""}
         w.writerow([o["os"], o["espera_d"], _data_br(o["criada"]) if o["criada"] else "", _data_br(o["fim"]),
                     o["responsavel_cad"], o["usina_cad"], o["cliente_cad"], ", ".join(o["tecnicos"]), len(o["tarefas"]),
-                    "" if o["nota"] is None else o["nota"], coluna, " · ".join(a["texto"] for a in o["avisos"])])
+                    v["nota"], v["classe"], "" if o["nota"] is None else o["nota"], coluna, " · ".join(a["texto"] for a in o["avisos"])])
     return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": 'attachment; filename="aprovacao-os.csv"'})
 
@@ -2120,14 +2027,11 @@ def _no_comeco_de_palavra(termo: str, texto: str) -> bool:
     return bool(termo) and re.search(r"(?<![a-z0-9])" + re.escape(termo), texto) is not None
 
 
-def _tipos_e_etiquetas(todas_os) -> None:
+def _tipos_e_etiquetas(todas_os, cruas) -> None:
     """Põe em cada OS os tipos de tarefa e as etiquetas dela, das linhas do Fracttal que a fila já guarda
     (`regras_app._FILA_CACHE`, as mesmas que o pré-filtro lê): nenhum pedido novo ao Fracttal. O tipo é o
     `tasks_log_task_type_main` de cada tarefa ("Handover", "MPA - ...", "Religamento Remoto"); a etiqueta, o `labels`
     (quem pediu: "PERFORMANCE", "COS", "ENGENHARIA"...)."""
-    cruas: dict = {}
-    for w in regras_app._FILA_CACHE.get("linhas") or ():
-        cruas.setdefault(str(w.get("id_work_order") or ""), []).append(w)
     # o setor de quem criou (25/11/2026): a última conta de quem é de cada setor, a mesma que acha o COS, sem ler nada
     cos = campo_verif.cos_guardado()
     for o in todas_os:
@@ -2146,6 +2050,7 @@ def _aprovacao_recorte() -> dict:
     solicitou, por exemplo: Performance, COS etc ---> Para esse sei que o pessoal usa uma etiqueta") são de marcar, como
     no Histórico de OS: `?tipo=` e `?etiqueta=` repetidos; a OS entra se alguma tarefa dela tem um dos marcados,
     comparados sem acento e sem caixa."""
+    from . import aprovacao_verificacao as AV
     usina_id = visao.D._id(request.args.get("usina"))
     tipos = [t for t in (str(x).strip() for x in request.args.getlist("tipo")) if t]
     etiquetas = [e for e in (str(x).strip() for x in request.args.getlist("etiqueta")) if e]
@@ -2154,6 +2059,12 @@ def _aprovacao_recorte() -> dict:
     tecnico = str(request.args.get("tecnico") or "").strip()
     cliente = str(request.args.get("cliente") or "").strip()
     busca = str(request.args.get("q") or "").strip()
+    # a nota da verificação e o Gestor de contrato vieram da Verificação de OS com ela (22/12/2026): os dois eram de lá
+    # (o gestor: Levi, 11/12/2026, "E [...] Gestor de contrato")
+    nota = str(request.args.get("nota") or "").strip().upper()
+    nota = nota if nota in ("A", "B", "C") else ""
+    gestor = str(request.args.get("gestor") or "").strip()
+    gestor = "" if gestor == TODOS else gestor
     v = request.args.get("responsavel")
     if v is None:
         responsavel = "" if usina_id else _responsavel_logado_pelo_cadastro()
@@ -2163,7 +2074,9 @@ def _aprovacao_recorte() -> dict:
     leitura = campo_aprovacao.fila_toda(campo_aprovacao.FILA_INTEIRA)
     todas = _com_cadastro((leitura.dados or {}).get("linhas") or [], mapa)
     todas_os = _por_os(todas)
-    _tipos_e_etiquetas(todas_os)
+    cruas, reg = _cruas_por_wo(), AV.registro()
+    _tipos_e_etiquetas(todas_os, cruas)
+    AV.por_a_nota(todas_os, cruas, reg)
     termo = _sem_acento(busca)
     tipos_n, etiquetas_n = {_sem_acento(t) for t in tipos}, {_sem_acento(e) for e in etiquetas}
     criados_n = {_sem_acento(c) for c in criados}
@@ -2179,6 +2092,8 @@ def _aprovacao_recorte() -> dict:
             return False
         if tecnico and tecnico not in o["tecnicos"] or cliente and o["cliente_cad"] != cliente:
             return False
+        if gestor and o["gestor_cad"] != gestor or nota and (o["verif"] or {}).get("classe") != nota:
+            return False
         # a busca de antes (a OS, a usina, o cliente, o responsável e os técnicos, sem acento), agora no servidor; e,
         # desde 25/11/2026, o nome das tarefas, no começo de uma palavra (o "MPA" do plano, sem achar o "Limpar")
         return not termo or termo in _sem_acento(" ".join([str(o["os"]), o["usina_cad"], o["cliente_cad"],
@@ -2186,8 +2101,8 @@ def _aprovacao_recorte() -> dict:
             or any(_no_comeco_de_palavra(termo, t) for t in o["textos_tarefas"])
     oss = [o for o in todas_os if cabe(o)]
     return {"usina_id": usina_id, "tecnico": tecnico, "cliente": cliente, "busca": busca, "responsavel": responsavel,
-            "tipos": tipos, "etiquetas": etiquetas, "criados": criados,
-            "mapa": mapa, "leitura": leitura, "todas_os": todas_os, "oss": oss, "q": _quadro(oss)}
+            "tipos": tipos, "etiquetas": etiquetas, "criados": criados, "nota": nota, "gestor": gestor, "reg": reg,
+            "mapa": mapa, "leitura": leitura, "todas_os": todas_os, "oss": oss, "q": _quadro(oss, cruas)}
 
 
 def _opcoes_marcar(todas_os, campo: str, marcados: list) -> list:
@@ -2204,6 +2119,17 @@ def _ctx_cartao(responsavel) -> dict:
     from ...campo import prefiltro
     return {"responsavel": responsavel, "tipos_motivo": prefiltro.TIPOS_DO_MOTIVO, "iniciais": _iniciais,
             "sem_responsavel": visao.SEM_RESPONSAVEL, "sem_cadastro": SEM_CADASTRO}
+
+
+def _para_decidir(q) -> list:
+    """As OS que esperam a decisão: as três colunas e as que o Nexus ainda confere. É a conta da tela e da aba Painel."""
+    return [o for k in ("pronta", "duvida", "nao_ok", "conferindo") for o in q[k]]
+
+
+def _partes(r) -> dict:
+    """O que as abas Esperando resposta e Painel mostram, no recorte do endereço."""
+    from . import aprovacao_verificacao as AV
+    return {"esperando": r["q"]["esperando"], "painel": AV.painel(_para_decidir(r["q"])), "erro_reg": r["reg"]["erro"]}
 
 
 def _secao(q, k, de=0) -> dict:
@@ -2234,11 +2160,18 @@ def aprovacao():
     if request.args.get("csv") == "1":
         return _csv_do_quadro(oss)
     opcoes_usina = _opcoes_usina(todas_os, mapa, r["usina_id"])
+    from ...campo import verificacao_os_nota as VN
+    from . import aprovacao_verificacao as AV
+    aba = request.args.get("aba")
     return render_template("campo/aprovacao.html", **_comum(
         "aprovacao", r["leitura"], coleta=_coleta(), fila=campo_aprovacao.estado(), fotos=prefiltro_fundo.estado(),
         # o que está fora do pré-filtro não entra na conta (Levi, 05/11/2026: "O que tiver fora do pré filtro não é
         # contabilizado"): o total é o do quadro e do Ainda conferindo; a lista de fora segue no pé, aprovável pelo cartão
-        mapa_erro=mapa.erro, colunas=COLUNAS_DO_QUADRO, n_os=len(oss) - len(q["fora"]),
+        mapa_erro=mapa.erro, colunas=COLUNAS_DO_QUADRO, n_os=len(_para_decidir(q)),
+        abas=ABAS_DA_APROVACAO, aba=aba if aba in dict(ABAS_DA_APROVACAO) else "decidir", **_partes(r),
+        criterios=VN.CRITERIOS, a_de=VN.A_DE, b_de=VN.B_DE, nota=r["nota"], gestor=r["gestor"],
+        gestores=sorted({o["gestor_cad"] for o in todas_os if o["gestor_cad"]} | ({r["gestor"]} if r["gestor"] else set())),
+        destinos=AV.VR.DESTINOS,
         secoes={k: _secao(q, k) for k in SECOES}, marca_na_secao=MARCA_NA_SECAO, por_vez=POR_VEZ,
         opcoes_responsavel=_opcoes_responsavel([{"responsavel": o["responsavel_cad"]} for o in todas_os], r["responsavel"]),
         clientes=sorted({o["cliente_cad"] for o in todas_os if o["cliente_cad"]} | ({r["cliente"]} if r["cliente"] else set())),
@@ -2265,7 +2198,15 @@ def aprovacao_cartoes():
     def html(k, s):
         return render_template("campo/_aprovacao_cartoes.html", cartoes=s["cartoes"], marcar=k in MARCA_NA_SECAO,
                                vazio=s["total"] == 0, **ctx)
+
+    def abas():
+        p = _partes(r)
+        return {"n_os": len(_para_decidir(q)), "n_esperando": len(p["esperando"]),
+                "esperando": render_template("campo/_aprovacao_esperando.html", **p),
+                "painel": render_template("campo/_aprovacao_painel.html", **p)}
     k = request.args.get("secao")
+    if k == "abas":              # depois de devolver ou aguardar: só as abas e os números, sem mexer nas colunas
+        return jsonify(**abas())
     if k:
         if k not in SECOES:
             abort(404)
@@ -2275,7 +2216,7 @@ def aprovacao_cartoes():
     for k in SECOES:
         s = _secao(q, k)
         secoes[k] = {"html": html(k, s), "total": s["total"], "proximo": s["proximo"], "resta": s["resta"]}
-    return jsonify(secoes=secoes, n_os=len(r["oss"]) - len(q["fora"]), por_vez=POR_VEZ)
+    return jsonify(secoes=secoes, por_vez=POR_VEZ, **abas())
 
 
 def _opcoes_usina(oss, mapa, escolhida) -> list[tuple[int, str]]:
@@ -2300,6 +2241,7 @@ def _com_cadastro(linhas: list[dict], mapa) -> list[dict]:
         cad = por_nome.get(regras_app._norm(x.get("usina_fx"))) or {}
         x["usina_cad"], x["equipe_cad"] = cad.get("usina") or x.get("usina_fx") or "", cad.get("equipe") or ""
         x["responsavel_cad"], x["cliente_cad"] = cad.get("responsavel") or "", cad.get("cliente") or ""
+        x["gestor_cad"] = cad.get("gestor") or ""
         x["usina_id_cad"] = cad.get("usina_id")
         x["cadastrada"] = bool(cad)
     return linhas
@@ -2384,14 +2326,21 @@ def aprovacao_detalhe(id_wo):
     linhas = [x for x in (leitura.dados or {}).get("linhas") or [] if str(x.get("id_wo") or "") == str(id_wo)]
     if not linhas:
         abort(404)
+    from ...campo import verificacao_os_nota as VN
+    from . import aprovacao_verificacao as AV
     o = _por_os(_com_cadastro(linhas, visao.usinas_do_fracttal()))[0]
-    _quadro([o])
+    ts = [w for w in regras_app._FILA_CACHE.get("linhas") or () if str(w.get("id_work_order") or "") == str(id_wo)]
+    reg = AV.registro()
+    AV.por_a_nota([o], {str(id_wo): ts}, reg)
+    _quadro([o], {str(id_wo): ts})
     f = None if o["fora_motivo"] else prefiltro_fundo.fatos(o.get("id_wo"))
     m = None if o["fora_motivo"] else prefiltro_fundo.meta(o.get("id_wo"))
     return render_template("campo/_aprovacao_detalhe.html", o=o, d=_detalhe_da_os(o, f, m),
                            nome_coluna=NOME_DA_COLUNA | {"fora": "Fora do pré-filtro"},
                            horas_tarde=prefiltro.parametros(current_app.config)["horas_tarde"],
-                           sem_responsavel=visao.SEM_RESPONSAVEL, sem_cadastro=SEM_CADASTRO)
+                           sem_responsavel=visao.SEM_RESPONSAVEL, sem_cadastro=SEM_CADASTRO,
+                           criterios=VN.CRITERIOS, situacao=VN.SITUACAO, pode=AV.pode_decidir(), ia=AV.ia_ligada(),
+                           mensagem=AV.mensagem_ao_tecnico(o), dados=AV.dados_da_os(o, ts, reg))
 
 
 @bp.route("/aprovacao/<int:id_wo>/foto/<foto_id>")
@@ -2460,8 +2409,8 @@ from . import clima_tela  # noqa: E402,F401
 from . import minha_equipe_notas  # noqa: E402,F401
 # os Insights das usinas do supervisor (11/12/2026): o lembrete ao entrar e o bloco do Início e da Visão geral
 from . import insights_tela  # noqa: E402,F401
-# a Verificação de OS (11/12/2026): a página, os dados, decidir, pendências e a IA, em verificacao_os_tela.py
-from . import verificacao_os_tela  # noqa: E402,F401
+# a Verificação de OS dentro da Aprovação (22/12/2026): a nota, a espera, decidir e a IA, em aprovacao_verificacao.py
+from . import aprovacao_verificacao  # noqa: E402,F401
 # a Performance no App de Campo (11/12/2026): as três rotas públicas de "Minhas usinas", em perf_tela.py
 from . import perf_tela  # noqa: E402,F401
 # o Almoxarifado (21/12/2026): o inventário e as peças das usinas do supervisor, só leitura

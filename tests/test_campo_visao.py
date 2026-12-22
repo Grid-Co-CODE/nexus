@@ -254,41 +254,29 @@ def test_telas_mostram_o_dado_do_banco(banco, logado):
     assert "PT-1" in logado.get("/t/hseq/apr-pt?modo=tabela").get_data(as_text=True)
 
 
-def test_central_separa_ronda_de_pt_e_sem_hashtag_na_os(banco, logado):
-    html = logado.get("/t/campo/atencao?modo=tabela").get_data(as_text=True)
-    # só o que está pendente (Levi, 05/10): as rondas feitas foram para a tela Rondas
-    assert "Rondas pendentes" in html and "Rondas feitas" not in html and "Permissões de trabalho" in html
-    assert "Nunca teve ronda" in html and "Coração" in html
-    assert "<th>Usina</th><th>Equipe</th><th>Estado</th><th>Região</th>" in html and "<th>Cidade</th>" not in html
-    assert "<th>O quê</th>" not in html and "<th>Quem</th>" not in html
+def test_as_pendencias_das_rondas_e_a_pt_parada_sem_hashtag_na_os(banco, logado):
     html = logado.get("/t/campo/rondas?pend=sem_os").get_data(as_text=True)
     # a pendência se escolhe no cabeçalho "Pendências" (03/11/2026), marcado quando filtra
     assert '<summary class="rd-menu-ativo">Pendências' in html and "Não criada" in html and "Brodowski 1" in html and "#500" not in html
     html = logado.get("/t/campo/rondas?pend=incompleta").get_data(as_text=True)
     assert "item sem foto de evidência" in html and ">500<" in html
-    html = logado.get("/t/campo/atencao?vista=pt&modo=tabela").get_data(as_text=True)
+    html = logado.get("/t/hseq/apr-pt").get_data(as_text=True)
     # o Ver PT leva à linha (PT × equipamento: decisão 4, 11/10/2026)
     assert 'href="/t/campo/pt/PT-1?ativo=THPN-ALT100-INVR1">Ver PT</a>' in html and "Técnico Silva" in html
-    assert "Ronda longa pendente" not in html                          # na visão de PT, só status de PT
-    html = logado.get("/t/campo/atencao?vista=pt&modo=tabela&f=parada").get_data(as_text=True)
+    html = logado.get("/t/hseq/apr-pt?f=parada").get_data(as_text=True)
     assert "/t/campo/pt/PT-1" in html and "/t/campo/pt/PT-2" not in html
 
 
-def test_regiao_do_brasil_pela_uf_e_cartoes_por_equipe(banco):
+def test_regiao_do_brasil_pela_uf_e_o_time_da_equipe(banco):
     d = visao.atencao(14).dados
-    assert {p["usina"]: (p["equipe"], p["regiao_br"]) for p in d["pendentes"]} == {
-        "Coração 1": ("SC Oeste 01", "Sul"), "Altair": ("SP Norte 01", "Sudeste")}
-    c = {x["equipe"]: x for x in visao.por_equipe(d["usinas"], d["pendentes"], d["feitas"], d["pts"], d["times"])}
-    sp, sc = c["SP Norte 01"], c["SC Oeste 01"]
-    assert (sp["usinas"], sp["pendentes"], sp["feitas"], sp["pct_feitas"]) == (2, 1, 1, 50)   # Altair: longa pendente
-    assert (sc["usinas"], sc["pendentes"], sc["feitas"], sc["pct_feitas"]) == (1, 1, 0, 0)
-    assert sp["longa_pendente"] == 1 and sc["nunca"] == 1 and sp["regioes"] == ["Sudeste"] and sp["ufs"] == ["SP"]
-    assert sp["rondas"] == 3 and sp["sem_os"] == 1 and sp["incompleta"] == 1 and sp["pts"] == 2 and sp["parada"] == 1
+    assert {p["usina"]: (p["equipe"], p["regiao_br"], p["tipo"]) for p in d["pendentes"]} == {
+        "Coração 1": ("SC Oeste 01", "Sul", "nunca"), "Altair": ("SP Norte 01", "Sudeste", "longa_pendente")}
     # técnicos pelo cadastro: o desligado não conta; o sem status conta (ver visao._Base._time). A região de campo e o
     # Supervisor de Campo são os da equipe (estrutura de O&M de 10/2026); vaga = "vaga"
-    assert (sp["tecnicos"], sp["ativos"], sp["regiao_campo"], sp["supervisor_campo"]) == (2, 1, "Sudeste 03",
-                                                                                       "Supervisora Campo")
-    assert sp["cargos"] == {"Técnico O&M": 1, "Eletricista O&M": 1} and sp["codigo"] == "E-31"
+    sp, sc = d["times"]["SP Norte 01"], d["times"]["SC Oeste 01"]
+    assert (sp["tecnicos"], sp["ativos"], sp["regiao_campo"], sp["supervisor_campo"], sp["codigo"]) == (
+        2, 1, "Sudeste 03", "Supervisora Campo", "E-31")
+    assert sp["cargos"] == {"Técnico O&M": 1, "Eletricista O&M": 1}
     assert (sc["tecnicos"], sc["regiao_campo"], sc["supervisor_campo"]) == (1, "Sul 01", "vaga")
 
 
@@ -300,19 +288,7 @@ def test_sem_a_chave_do_cadastro_a_pessoa_sai_pelo_numero(app, banco):
     assert {x["supervisor_campo"] for x in us} == {"Supervisor 92", "vaga"}
 
 
-def test_central_abre_por_responsavel_e_a_equipe_e_filtro(banco, logado):
-    # Levi, 19/10/2026: "Uma visão só por responsável serve!" e os filtros "responsável UFV, cliente, UFV, equipe e o
-    # canto para escrever" (a região do Brasil saiu)
-    html = logado.get("/t/campo/atencao").get_data(as_text=True)
-    # uma linha por responsável desde 16/11/2026 (eram cartões; test_campo_central_tabela_16_11.py)
-    assert 'class="cn-resp-tab"' in html and "<table>" not in html and 'aria-current="page">Por responsável</a>' in html
-    assert ">" + visao.SEM_RESPONSAVEL.replace("&", "&amp;") + "</a>" in html and "feitas" in html   # sem a ficha: o "Sem"
-    html = logado.get("/t/campo/atencao?modo=tabela&equipe=SP+Norte+01").get_data(as_text=True)
-    corpo = html[html.index("<tbody>"):html.index("</tbody>")]
-    assert "Altair" in corpo and "Coração 1" not in corpo and '<option value="SP Norte 01" selected>' in html
-    assert 'id="cn-regiao"' not in html and 'id="cn-uf"' not in html
-    html = logado.get("/t/campo/atencao?vista=pt").get_data(as_text=True)
-    assert ">PT esperando</th>" in html
+
 def test_a_tela_de_pt_e_so_a_tabela_com_os_filtros_de_cliente_usina_e_responsavel(banco, logado):
     """Levi, 23/11/2026: "tire a visão por responsável e deixe só a tabela"; 24/10/2026: "Tire o filtro de região e
     gestor de contrato e região do brasil. Quero filtro para cliente, usina e responsável com contador para cada!"."""
@@ -335,9 +311,8 @@ def test_tela_de_pt_tabela_com_o_responsavel_e_historico(banco, logado):
     verde; 24/10/2026: "Em tabela tire a coluna região e coloque a coluna responsável"."""
     import re as _re
     oss = lambda h: _re.findall(r'class="cn-link cn-os"[^>]*>([^<]+)<', h)
-    # o mesmo pedaço da Central de atenção > Permissões de trabalho (Levi, 05/10): as mesmas PT
-    assert oss(logado.get("/t/hseq/apr-pt?modo=tabela").get_data(as_text=True)) == oss(
-        logado.get("/t/campo/atencao?vista=pt&modo=tabela").get_data(as_text=True))
+    # os números das PT, pela OS, na ordem de quem espera há mais tempo
+    assert len(oss(logado.get("/t/hseq/apr-pt?modo=tabela").get_data(as_text=True))) == 2
     html = logado.get("/t/hseq/apr-pt?modo=tabela").get_data(as_text=True)
     assert html.count('class="cn-link cn-os"') == 2 and ">700<" in html                    # PT-1 e PT-2, pela OS
     # a tabela enxuta (23/11/2026, Levi: "a tabela dá para dar uma enxugada"): 7 colunas, o Assinar e o PDF da APR
@@ -347,8 +322,6 @@ def test_tela_de_pt_tabela_com_o_responsavel_e_historico(banco, logado):
     assert 'href="/t/campo/pt/PT-1/assinar?ativo=THPN-ALT100-INVR1&amp;de=/t/hseq/apr-pt?modo%3Dtabela">Assinar</a>' in html
     assert 'class="cn-detalhe" hidden' in html and "Atividades críticas" in html and "Eletricidade" in html
     assert "Inversor 1" in html and "THPN-ALT100-INVR1" in html
-    # a Central segue com a região na tabela (o pedaço é o mesmo; só a APR e PT pede o responsável)
-    assert "<th>Região</th>" in logado.get("/t/campo/atencao?vista=pt&modo=tabela").get_data(as_text=True)
     # sem os cartões de números: eles foram para o "!" (Levi: "esses KPIs aí são inúteis")
     assert 'class="cn-numeros"' not in html and "esperando o De acordo, 1 paradas há mais de 2 h" in html
     html = logado.get("/t/hseq/apr-pt?cliente=Outro+Cliente&modo=tabela").get_data(as_text=True)

@@ -23,7 +23,7 @@
     {% endfor %}
     {# a procedência da Manutenção morava dentro do cartão dela na Visão geral (até 12/11/2026, a revisão de desenho) #}
     {% if manut_i is defined and foto_os is defined %}<p><b>Manutenção.</b> A semana vem do arquivo do PCM, copiado para o banco de hora em hora{% if manut_i.get('semana_passada') %} (semana passada: {{ manut_i.semana_passada }}){% endif %}. As OS são lidas do Fracttal pelo Nexus{% if foto_os.quando %}; a leitura no banco é {{ foto_os.quando }}{% endif %}.</p>{% endif %}
-    <p>Responsável O&amp;M é o da ficha da usina no cadastro (o mesmo da Central de atenção); só usina mobilizada. Fonte sem
+    <p>Responsável O&amp;M é o da ficha da usina no cadastro; só usina mobilizada. Fonte sem
     dado da usina não alerta nem conta como em dia: fica "—". Usina com duas linhas no Gerencial (Santarém 1 e 2) soma
     as duas.</p>
   {% endcall %}
@@ -62,7 +62,7 @@
     <ol class="pn-lista pn-lista--jan" aria-label="Todas as PT esperando o De acordo">
       {% for x in pt.linhas %}
       <li><button type="button" class="pn-it cr-abre" data-cr-painel="{{ url_for('torre_campo.responsaveis_pt', numero=x.numero, ativo=x.codigo, volta=request.full_path) }}" title="Abrir a PT {{ x.numero }} para decidir">
-        <span class="pn-it-nome"><b>{{ x.numero }} · {{ x.usina }}</b><small>{{ x.tarefa or '—' }}</small></span>
+        <span class="pn-it-nome"><b>{{ x.numero }} · {{ x.usina }}</b><small>{{ x.tarefa or '—' }}</small>{% if x.fora %}<small>{{ x.fora }}</small>{% endif %}</span>
         <b class="pn-v {{ 'cn-t-critico' if x.parada else 'cn-t-alerta' }}">{% if x.parada and x.hoje %}agora · {% endif %}{{ idade(x.idade_min) }}</b></button></li>
       {% else %}<li class="pn-vazio">Nenhuma PT esperando o De acordo.</li>{% endfor %}
     </ol>
@@ -469,7 +469,7 @@
                         + ([c.ext_vencidos ~ (' extintores vencidos' if c.ext_vencidos != 1 else ' extintor vencido')] if c.ext_vencidos else []) %}
     <tr class="cr-qlin{% if c.responsavel == sem_responsavel %} cr-qlin--sem{% endif %}">
       <th scope="row"><a class="cr-qquem" href="{{ url(responsavel=c.responsavel, modo=None, filtro=None, bloco=None) }}">{{ c.responsavel }}</a>
-        <small>{{ c.usinas }} usina{{ 's' if c.usinas != 1 }}{{ ' sem responsável no cadastro' if c.responsavel == sem_responsavel }}</small></th>
+        <small>{% if c.usinas %}{{ c.usinas }} usina{{ 's' if c.usinas != 1 }}{{ ' sem responsável no cadastro' if c.responsavel == sem_responsavel }}{% else %}{{ c.pts }} PT esperando em usina fora da lista{% endif %}</small></th>
       <td class="cr-qfoco" data-rot="Focar primeiro">{{ c.pior|join(', ') if c.pior else '—' }}</td>
       <td data-rot="Performance · meta do mês">{{ frente(c.perf, pct(c.meta_pct, 1), c_meta(c.meta_pct), fora_perf) }}</td>
       <td data-rot="Acompanhamento · rondas pendentes">{{ frente(c.acomp, c.rondas, '', fora_acomp) }}</td>
@@ -530,6 +530,11 @@
       </div>
       {{ triagem(t) }}
       <div class="cr-gr-tri">{{ chip(b ~ '.critico', t.critico, 'cn-t-critico', 'focar') }}{{ chip(b ~ '.atencao', t.atencao, 'cn-t-alerta', 'acompanhar') }}<span class="cr-gr-chip"><b class="cn-t-ok">{{ t.ok }}</b> em dia</span></div>
+      {# a PT de usina que a lista não tem (22/12/2026): o número a conta, o filtro não a acha; a janela mostra todas #}
+      {% if b == 'acomp' and pts_geral %}
+      <button type="button" class="cr-gr-chip cr-gr-fora" data-pn-pts aria-haspopup="dialog"><b>{{ pts_fora|length }}</b> PT de usina fora da lista</button>
+      <template id="pn-pts-lista">{{ lista_pts(pts_geral, responsavel or 'Todos os responsáveis') }}</template>
+      {% endif %}
       {% if b == 'manut' %}
       {# o limite das atrasadas é de quem olha (Levi, 18/10/2026: "o supervisor decide, começa com 30 dias mas pode
          alterar"), guardado no navegador dele; os filtros da tela vão junto #}
@@ -633,8 +638,10 @@
 
   {# As réguas ("De onde vem cada número, e a régua de cada alerta") foram para o "!" do título (05/11/2026, o padrão do
      Nexus, _explica.html; antes, 18/10/2026, ficavam atrás de um "!" abaixo da tabela). O que muda com o dado fica aqui. #}
-  {% if (info.get('disp') or {}).get('ate') or (info.get('metas') or {}).get('sem_usina') or (info.get('chamados') or {}).get('sem_usina') or (info.get('extintores') and not info.extintores.publicado) or (info.get('ativos') and not info.ativos.completa) %}
+  {% if (info.get('disp') or {}).get('ate') or (info.get('metas') or {}).get('sem_usina') or (info.get('chamados') or {}).get('sem_usina') or (info.get('extintores') and not info.extintores.publicado) or (info.get('ativos') and not info.ativos.completa) or sem_mob %}
   <div class="cn-nota">
+    {# o aviso era da Central de atenção (22/12/2026); com o responsável escolhido, só as dele #}
+    {% if sem_mob %}<details class="cr-sem-mob"><summary>{{ sem_mob|length }} usina{{ 's' if sem_mob|length != 1 }} em operação sem data de mobilização no cadastro {{ 'ficam' if sem_mob|length != 1 else 'fica' }} fora desta tela.</summary><p>{{ sem_mob|map(attribute='usina')|join(', ') }}</p></details>{% endif %}
     {% if (info.get('disp') or {}).get('ate') %}<p>Disponibilidade até {{ dia_curto(info.disp.ate) }} (dias fechados do mês).</p>{% endif %}
     {% if (info.get('metas') or {}).get('sem_usina') %}<p>{{ info.metas.sem_usina|length }} usina{{ 's' if info.metas.sem_usina|length != 1 }} do Gerencial sem usina no cadastro (fora do de-para): {{ info.metas.sem_usina[:8]|join(', ') }}{% if info.metas.sem_usina|length > 8 %} e mais {{ info.metas.sem_usina|length - 8 }}{% endif %}.</p>{% endif %}
     {% if (info.get('chamados') or {}).get('sem_usina') %}<p>{{ info.chamados.sem_usina }} chamado{{ 's' if info.chamados.sem_usina != 1 }} em aberto sem usina no cadastro (o site do Fracttal fora do de-para) ficou de fora.</p>{% endif %}

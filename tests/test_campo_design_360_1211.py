@@ -42,11 +42,11 @@ def test_o_navegador_sabe_que_o_tema_e_escuro_ou_claro():
 # ── Rotas do dia ──────────────────────────────────────────────────────────────────────────────────────────────────────
 def test_rotas_do_dia_sai_do_menu_ate_existir(logado):
     """Estava no menu e mostrava "Para construir esta tela, crie a view em nexus/torres/campo/": aviso para
-    programador. Sai do menu; o endereço guardado leva à Central, como as outras telas que saíram."""
+    programador. Sai do menu; o endereço guardado leva à Visão do responsável, como as outras telas que saíram."""
     assert "rotas" not in {t.id for t in TC.TORRE.telas}
     r = logado.get("/t/campo/rotas")
-    assert r.status_code == 302 and r.headers["Location"].endswith("/t/campo/atencao")
-    assert "Rotas do dia" not in logado.get("/t/campo/atencao").get_data(as_text=True)
+    assert r.status_code == 302 and r.headers["Location"].endswith("/t/campo/responsaveis")
+    assert "Rotas do dia" not in logado.get("/t/campo/rondas").get_data(as_text=True)
 
 
 # ── o quadro comparativo ──────────────────────────────────────────────────────────────────────────────────────────────

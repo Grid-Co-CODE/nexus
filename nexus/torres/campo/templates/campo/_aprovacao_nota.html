@@ -1,0 +1,3 @@
+{# A nota da verificação (22/12/2026, a Verificação de OS dentro da Aprovação): o número e a letra. Só o C tem cor (Levi,
+   10/12/2026: número neutro, cor só no que pede ação). Sem a leitura das respostas e dos anexos não há nota: o traço. #}
+{% macro nota(v, grande=False) %}{% if v %}<span class="vq-nota{{ ' vq-nota-g' if grande }}" title="Nota da verificação: seis critérios, de 0 a 100">{{ v.nota }}<span class="vq-letra" data-classe="{{ v.classe }}">{{ v.classe }}</span></span>{% else %}<span class="vq-nota vq-nota--sem" title="A nota sai quando o Nexus ler as respostas e as fotos desta OS">—</span>{% endif %}{% endmacro %}

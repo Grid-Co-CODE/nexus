@@ -138,6 +138,8 @@
     for(const o of lista) for(const t of o.tasks){ if(!(t.fTipo&&t.fCausa)) continue;
       for(const w of new Set(tokens(t.desc+" "+t.tnote))){ const k=FALHA_IDX[w]||(FALHA_IDX[w]={}); const key=t.fTipo+"|"+t.fCausa+"|"+(t.fMet||""); k[key]=(k[key]||0)+1; } }
   }
+  /* o índice já contado pelo servidor sobre a fila inteira (22/12/2026, a Aprovação abre uma OS por vez) */
+  function usarFalhaIndex(idx){ FALHA_IDX = idx || {}; }
   function sugerirFalha(t){
     const score={};
     for(const w of new Set(tokens(t.desc+" "+t.tnote))) for(const [k,n] of Object.entries(FALHA_IDX[w]||{})) score[k]=(score[k]||0)+n;
@@ -330,7 +332,7 @@
   }
   function semLacunas(x){ return typeof x==="string" ? x.replace(/\s*\[[^\]]*(a definir|preencher|completar|inserir|informar)[^\]]*\]\s*/gi," ").replace(/_{2,}/g,"").replace(/\s{2,}/g," ").trim() : x; }
 
-  const API = { MIN_FOTOS, CRITERIOS, SETORES_GRID, PEND_RX, PST, montarOS, comDetalhe, fmtSubVal, buildFalhaIndex, sugerirFalha,
+  const API = { MIN_FOTOS, CRITERIOS, SETORES_GRID, PEND_RX, PST, montarOS, comDetalhe, fmtSubVal, buildFalhaIndex, usarFalhaIndex, sugerirFalha,
     parseKV, parseRonda, detectPend, avaliar, ativoNome, frase, sugerirRelato, msgTecnico, abertas, copyPend, mailPend,
     dadosIA, semLacunas, sugDestino, destinoDe, isCliente, respLabel, esc, norm, fmtDT, fmtD, fmtDur, days, clean, truthy };
   if (typeof module !== "undefined" && module.exports) module.exports = API;

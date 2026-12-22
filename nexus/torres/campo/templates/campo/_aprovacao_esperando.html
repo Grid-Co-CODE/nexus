@@ -1,0 +1,17 @@
+{# A aba Esperando resposta (22/12/2026, o esboço aprovado): a OS devolvida ao técnico ou que depende do cliente ou de um
+   setor, a mais antiga primeiro. A linha abre a mesma barra lateral do cartão. O pedaço volta também pela rota dos cartões
+   (a busca, e depois de devolver ou aguardar). #}
+<div class="cn-tab vq-tab"><table>
+  <thead><tr><th>OS</th><th>Usina</th><th>De quem depende</th><th>O que falta</th><th>Desde</th><th>Previsão</th></tr></thead>
+  <tbody>
+  {% for o in esperando %}{% set e = o.espera %}
+    <tr class="vq-linha" tabindex="0" data-vq-espera data-wo="{{ o.id_wo or '' }}" data-folio="{{ o.os }}" data-apq-detalhe="{{ url_for('torre_campo.aprovacao_detalhe', id_wo=o.id_wo) if o.id_wo }}">
+      <td class="m"><span class="vq-os">{{ o.os }}</span></td><td>{{ o.usina_cad or 'Sem cadastro' }}</td><td>{{ e.quem }}</td>
+      <td><span class="vq-falta">{{ e.falta or '—' }}</span><p class="apq-msg" data-apq-msg role="status" hidden></p></td>
+      <td class="vq-junto">{{ e.dia }}<span class="det">{{ 'hoje' if e.dias == 0 else 'há ' ~ e.dias ~ ' d' }}</span></td>
+      <td class="vq-junto">{% if e.previsao %}<span{% if e.vencida %} class="cn-t-critico"{% endif %}>{{ e.previsao }}</span>{% if e.vencida %}<span class="det">vencida</span>{% endif %}{% else %}—{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="mudo">{% if erro_reg %}Não consegui ler as decisões agora ({{ erro_reg }}). Recarregue em instantes.{% else %}Nenhuma. A OS devolvida ao técnico ou que depende do cliente ou de um setor vem para cá.{% endif %}</td></tr>
+  {% endfor %}
+  </tbody></table></div>

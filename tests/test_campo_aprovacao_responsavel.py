@@ -122,15 +122,16 @@ def test_o_cartao_traz_o_score_os_avisos_e_logo_depois_o_aprovar(quadro, logado)
     html = logado.get("/t/campo/aprovacao?responsavel=*").get_data(as_text=True)
     c = _cartao(html, "15088")
     assert 'data-wo="15088"' in c and "Usina A" in c and "Thopen" in c and "2 tarefas" in c
-    assert c.index('class="apq-score') < c.index('class="apq-avisos"') < c.index("data-apq-aprovar")
-    score = c[c.index('class="apq-score'):c.index('class="apq-avisos"')]
-    assert "Nota do App" in score and ">71<" in score
+    # a nota do cartão é a da verificação desde 22/12/2026 (a do App fica na tarefa, na barra lateral); sem as respostas
+    # e os anexos lidos, o traço
+    assert c.index('class="vq-nota') < c.index('class="apq-avisos"') < c.index("data-apq-aprovar")
+    assert ">—</span>" in c[c.index('class="vq-nota'):c.index('class="apq-avisos"')] and "Nota do App</span>" not in c
     avisos = c[c.index('class="apq-avisos"'):c.index("data-apq-aprovar")]
     assert "Já foi devolvida" in avisos
     # o fato que decide a coluna fica no motivo em destaque, no topo (2ª rodada, 05/11/2026); o nome das fotos fica na
     # barra lateral da OS (3ª rodada: "poupa informação inicial e vai aprofundando"). A nota do App abaixo de 80 é um
     # desses motivos desde 09/11/2026 (o caso da OS 8159), com o porquê, e não se repete nos avisos
-    motivo = c[c.index('class="apq-motivo"'):c.index('class="apq-score')]
+    motivo = c[c.index('class="apq-motivo"'):c.index('class="vq-nota')]
     assert "Foto repetida: p03 é a mesma imagem de p01" in motivo and "Nota do App 71%, abaixo de 80%" in motivo
     assert "Nota do App 71%" not in avisos
     assert "<img" not in c and "/t/campo/aprovacao/foto/" not in c and 'class="apq-foto"' not in c
@@ -139,7 +140,6 @@ def test_o_cartao_traz_o_score_os_avisos_e_logo_depois_o_aprovar(quadro, logado)
     fora_do_app = _cartao(html, "15002")
     # fechada inteira fora do App: as fotos não mudam a coluna e não são esperadas (05/11/2026)
     assert "1 tarefa fechada fora do App" in fora_do_app and "Faltam fotos por ler" not in fora_do_app
-    assert "Fora do App" in fora_do_app[fora_do_app.index('class="apq-score'):]
 
 
 def test_marcar_para_o_lote_so_em_pronta_e_em_duvida(quadro, logado):

@@ -97,11 +97,12 @@ def chamados(usinas: list[dict]) -> dict:
             "mais_antigo": _mais_velho([{"dias": g["mais_antigo"]} for g in grupos]), "grupos": grupos}
 
 
-def pts(usinas: list[dict]) -> dict:
+def pts(usinas: list[dict], fora=()) -> dict:
     """Todas as PT esperando o De acordo (`visao.pts`): a parada de hoje primeiro (técnico parado agora), depois as
-    paradas de outros dias, depois as que esperam há menos de 2 h; em cada grupo, a que espera há mais tempo."""
+    paradas de outros dias, depois as que esperam há menos de 2 h; em cada grupo, a que espera há mais tempo. `fora` = as de usina que a
+    Visão não lista (`responsaveis.pts_fora`, 22/12/2026), na mesma lista, cada uma com o porquê."""
     itens = [{**p, "usina_id": u["usina_id"], "usina": u["usina"]} for u in usinas
-             for p in (u.get("pt") or {}).get("lista") or ()]
+             for p in (u.get("pt") or {}).get("lista") or ()] + list(fora)
     itens.sort(key=lambda p: (0 if p.get("parada") and p.get("hoje") else (1 if p.get("parada") else 2),
                               -(p.get("idade_min") or 0)))
     return {"aguardando": len(itens), "paradas": sum(1 for p in itens if p.get("parada")),
@@ -211,11 +212,11 @@ def extintores(usinas: list[dict]) -> dict:
             "a_vencer": sum((u.get("extintores") or {}).get("a_vencer") or 0 for u in com), "linhas": linhas}
 
 
-def montar(nome: str, usinas: list[dict], hoje=None) -> dict:
+def montar(nome: str, usinas: list[dict], hoje=None, fora=()) -> dict:
     """O painel de um responsável (ou de todos, sem escolha): o cabeçalho, o número das PT (à esquerda da faixa "Parada
     agora", desde 29/10/2026) e os cinco quadros (as Pendências de OS no lugar do Ranking desde 09/11/2026)."""
     clientes = sorted({u.get("cliente") for u in usinas if u.get("cliente")})
     equipes = sorted({u.get("equipe") for u in usinas if u.get("equipe") and u.get("equipe") != visao.SEM_EQUIPE})
     return {"nome": nome, "usinas": len(usinas), "clientes": clientes, "equipes": equipes,
-            "perf": performance(usinas), "chamados": chamados(usinas), "pts": pts(usinas),
+            "perf": performance(usinas), "chamados": chamados(usinas), "pts": pts(usinas, fora),
             "pendencias": pendencias_os(usinas, hoje), "rondas": rondas(usinas), "extintores": extintores(usinas)}

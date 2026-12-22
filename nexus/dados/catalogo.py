@@ -122,7 +122,7 @@ FATOS = (
                     "dados_cifrados (Cofre, a chave do cadastro; o contexto é a linha: copiado para outra, não abre). "
                     "Em claro: os ids, o evento, o dia e o turno (manha, tarde, noite: os do Quadro do PCM). Grava quem "
                     "entrou com o login de pessoa; edita e exclui o autor ou o administrador"),
-    # o Nexus é a FONTE destes dois (11/12/2026, a Verificação de OS em Usinas 360°: a página entregue ao Levi guardava
+    # o Nexus é a FONTE destes dois (11/12/2026, a Verificação de OS, desde 22/12/2026 dentro da Aprovação: a página entregue ao Levi guardava
     # no navegador): a decisão da verificação de cada OS em revisão e as pendências com o cliente ou com um setor da Grid.
     # Registrados antes da 1ª gravação
     Fato("evento_verificacao_os", "Verificação de OS", "campo",
@@ -798,7 +798,7 @@ FATOS = (
                     "texto livre pode citar alguém e a lista pode ter e-mails. nexus/emails/modelos.py"),
     Fato("decisao", "Decisão do painel", "campo", "decisoes_app_campo · Decisões",
          "1 linha = 1 decisão, tratamento ou devolução",
-         _d(data=("cod", "Quando"), usina=("nome", "Usina (só Central de atenção)"), pessoa=("hmac", "3 papéis"),
+         _d(data=("cod", "Quando"), usina=("nome", "Usina (só a Central de atenção do App)"), pessoa=("hmac", "3 papéis"),
             equipamento=("cod", "Código do ativo (devolução)"), os=("cod", "OS")),
          tipo="sem_medida", fontes=("decisoes_app_campo · Decisões",), janela_origem="90 dias (App)",
          observacao="sem chave: mistura 3 eventos (decisão, tratamento, devolução: GR-3); dividir antes de conformar"),
@@ -2221,8 +2221,8 @@ LIVROS = (
           "minuto e a gravação relê o banco antes (troca o livro inteiro)",
           so_cresce=True),
     Livro("nexus_verificacao_os", ("fato_evento_verificacao", "fato_evento_pendencia"),
-          "a cada decisão e pendência registrada na Verificação de OS",
-          "nexus/campo/verificacao_os_registro.py, pela Verificação de OS (Usinas 360°)", False,
+          "a cada OS devolvida ou posta para aguardar na Aprovação de OS",
+          "nexus/campo/verificacao_os_registro.py, pela Aprovação de OS (Usinas 360°; até 22/12/2026, a tela Verificação de OS)", False,
           "registrado em 11/12/2026 antes da 1ª gravação (regra 10): nasce na 1ª decisão ou pendência. A página lê com "
           "cópia de 1 minuto e a gravação relê o banco antes (troca o livro inteiro), por trás da tela",
           so_cresce=True),

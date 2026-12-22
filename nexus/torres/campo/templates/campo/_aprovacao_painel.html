@@ -1,0 +1,13 @@
+{# A aba Painel (22/12/2026, o esboço aprovado): sobre as OS para decidir do filtro, onde elas perdem nota e as usinas. #}
+{% macro n(v) %}<td class="n">{% if v %}{{ v }}{% else %}<span class="mudo">0</span>{% endif %}</td>{% endmacro %}
+<div class="vq-duas">
+  <div><h2>Onde as {{ painel.n }} OS perdem nota</h2>
+    <div class="cn-tab vq-tab"><table>
+      <thead><tr><th>Critério</th><th class="n">Peso</th><th class="n">Não atende</th><th class="n">Parcial</th><th class="n">OK</th><th class="n">Não se aplica</th></tr></thead>
+      <tbody>{% for c in painel.criterios %}<tr><td>{{ c.nome }}</td><td class="n">{{ c.peso }}</td>{{ n(c.no) }}{{ n(c.pa) }}{{ n(c.ok) }}{{ n(c.na) }}</tr>{% endfor %}</tbody></table></div>
+    {% if painel.sem_nota %}<p class="mudo vq-nota-pe">Mais {{ painel.sem_nota }} OS ainda sem nota: o Nexus não leu as respostas e as fotos {{ 'delas' if painel.sem_nota > 1 else 'dela' }}.</p>{% endif %}</div>
+  <div><h2>Por usina</h2>
+    <div class="cn-tab vq-tab"><table>
+      <thead><tr><th>Usina</th><th class="n">OS</th><th class="n">Nota média</th><th class="n">Nota C</th></tr></thead>
+      <tbody>{% for u in painel.usinas %}<tr><td>{{ u.usina }}</td><td class="n">{{ u.n }}</td><td class="n">{{ u.media }}</td>{{ n(u.c) }}</tr>{% else %}<tr><td colspan="4" class="mudo">Nenhuma OS para decidir neste filtro.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>

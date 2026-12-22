@@ -29,7 +29,6 @@ import gzip
 import json
 import logging
 import os
-import re
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -340,47 +339,3 @@ def limpar() -> None:
         _DET.clear()
         _LENDO_AGORA.clear()
     _ESTADO.update(lendo=False, erro="", lidas_na_volta=0, volta_em=0.0)
-
-
-# ── o que a tela recebe ────────────────────────────────────────────────────────────────────────────────────────────
-_ESPACOS = re.compile(r"\s+")
-
-
-def _n(s) -> str:
-    return regras_app._norm(_ESPACOS.sub(" ", str(s or "")).strip())
-
-
-def recorte(linhas, por_nome: dict, responsavel: str = "", gestor: str = "") -> dict:
-    """As OS da fila no filtro da tela (Levi, 11/12/2026: "Vai ser filtrada por responsável [...] Gestor de contrato"), já
-    no formato do contrato, com a leitura de cada uma. `por_nome` é o `visao.usinas_do_fracttal().dados["por_nome"]`
-    (o nome do Fracttal normalizado → a usina do cadastro, o Responsável UFV e o Gestor de contrato). "" = todos.
-    Devolve {"linhas", "usinas": {nome do Fracttal: a usina}, "detalhes": {folio: leitura}, "responsaveis", "gestores",
-    "total_os"}."""
-    grupos = por_os(linhas)
-    usinas, resp, gest = {}, set(), set()
-    for ts in grupos.values():
-        g = str(ts[0].get("groups_1_description") or "").strip()
-        if g in usinas:
-            continue
-        cad = por_nome.get(regras_app._norm(g)) or {}
-        usinas[g] = {"nome": cad.get("usina") or g or "?", "cluster": str(ts[0].get("groups_2_description") or "?"),
-                     "cliente": cad.get("cliente") or "", "usina_id": cad.get("usina_id"),
-                     "responsavel": cad.get("responsavel") or "", "gestor": cad.get("gestor") or ""}
-        if cad.get("responsavel"):
-            resp.add(cad["responsavel"])
-        if cad.get("gestor"):
-            gest.add(cad["gestor"])
-    rn, gn = _n(responsavel), _n(gestor)
-    sai, detalhes = [], {}
-    for f, ts in grupos.items():
-        u = usinas.get(str(ts[0].get("groups_1_description") or "").strip()) or {}
-        if rn and _n(u.get("responsavel")) != rn:
-            continue
-        if gn and _n(u.get("gestor")) != gn:
-            continue
-        d = _DET.get(f) if (_DET.get(f) or {}).get("v") == VERSAO else None
-        sai += [linha_contrato(w, d) for w in ts]
-        if d:
-            detalhes[f] = {"subtarefas": d["subtarefas"], "recursos": d["recursos"], "lido_em": d["lido_em"]}
-    return {"linhas": sai, "usinas": usinas, "detalhes": detalhes, "responsaveis": sorted(resp),
-            "gestores": sorted(gest), "total_os": len(grupos)}

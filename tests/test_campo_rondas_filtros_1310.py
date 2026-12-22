@@ -1,12 +1,12 @@
 """Rondas: filtrar por cliente, usina, responsável e equipe (Levi, 13/10/2026: "deve dar para filtrar cliente, usina,
 responsável e equipe!"). O responsável é o Responsável O&M da ficha da usina, o mesmo da Central de atenção.
 
-Banco falso do test_campo_visao, com os responsáveis do test_campo_central_responsavel: Altair (2 rondas) e Brodowski 1
+Banco falso do test_campo_visao, com os responsáveis do test_campo_visao_sem_central_22_12: Altair (2 rondas) e Brodowski 1
 (1 ronda), da equipe SP Norte 01, cliente Thopen e responsável Ciclano Chefe; Coração 1 (nunca teve ronda), da equipe
 SC Oeste 01, cliente Outro Cliente e responsável Beltrano Supervisor."""
 import re
 
-from test_campo_central_responsavel import com_responsavel  # noqa: F401  (fixture)
+from test_campo_visao_sem_central_22_12 import com_responsavel  # noqa: F401  (fixture)
 from test_campo_visao import banco  # noqa: F401  (fixture)
 
 

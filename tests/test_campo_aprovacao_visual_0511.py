@@ -55,9 +55,9 @@ def test_o_cartao_no_modelo_do_quadro_da_equipe_com_o_aprovar(quadro, logado):
     # ficar ao lado direito de tarefa (...) diminua o tamanho do botão para caber, nota também!")
     assert "data-apq-aprovar" in pe and pe.index("apq-c-quem") < pe.index("data-apq-aprovar")
     linha = c[c.index('<div class="apq-c-tarefa">'):c.index('class="apq-c-onde"')]
-    assert linha.index('class="apq-c-tit"') < linha.index('class="apq-score"') and "Nota do App" in linha
+    assert linha.index('class="apq-c-tit"') < linha.index('class="vq-nota')      # a da verificação, 22/12/2026
     assert re.search(r"\.apq-c-pe \.apq-aprovar\{[^}]*margin-left:auto", CSS.read_text(encoding="utf-8"))
-    assert c.index('class="apq-score') < c.index('class="apq-avisos"') < c.index("data-apq-aprovar")
+    assert c.index('class="vq-nota') < c.index('class="apq-avisos"') < c.index("data-apq-aprovar")
     css = CSS.read_text(encoding="utf-8")
     assert re.search(r"\.apq-cartao\{[^}]*background:var\(--superficie-2\)", css)
     assert re.search(r'\.apq-cartao\[data-coluna="nao_ok"\]\{[^}]*box-shadow:inset 3px 0 0 var\(--critico-cheio\)', css)

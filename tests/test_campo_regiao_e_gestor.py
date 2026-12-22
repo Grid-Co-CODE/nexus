@@ -1,10 +1,9 @@
-"""Central de atenção e Permissões de trabalho por região de campo e por gestor de contrato. Era "por supervisor" (Levi,
-08/10/2026: "além de por equipe e tabela, adicione mais um botão (por supervisor). Faça o mesmo na tela permissões de
-trabalho"); com a estrutura de O&M de 10/2026 (Levi, 08/10: "pode adaptar, deixa as vagas preparadas") o cartão passou a
-ser o da REGIÃO DE CAMPO, com o Supervisor de Campo e o Coordenador (ou a vaga), e uma alternância para "por Gestor de
-contrato" (Supervisor PM, pelas usinas dele). Banco falso (o mesmo de test_campo_visao.py): a SP Norte 01 (Altair e
-Brodowski 1) é da Sudeste 03 (supervisora de campo 92) e a SC Oeste 01 (Coração 1) da Sul 01, com a vaga aberta; as
-usinas da SP são do gestor Beltrano Supervisor e a Coração 1 do Ciclano Chefe; as duas PT esperando são da SP Norte 01."""
+"""As Rondas e a APR e PT por região de campo e por gestor de contrato (a estrutura de O&M de 10/2026; Levi, 08/10: "pode
+adaptar, deixa as vagas preparadas"): os filtros, o CSV, o detalhe e o aviso da estrutura não publicada. Os cartões por
+região e por gestor eram da Central de atenção, que saiu do menu em 22/12/2026. Banco falso (o mesmo de
+test_campo_visao.py): a SP Norte 01 (Altair e Brodowski 1) é da Sudeste 03 (supervisora de campo 92) e a SC Oeste 01
+(Coração 1) da Sul 01, com a vaga aberta; as usinas da SP são do gestor Beltrano Supervisor e a Coração 1 do Ciclano
+Chefe; as duas PT esperando são da SP Norte 01."""
 import re
 import shutil
 import subprocess
@@ -16,53 +15,10 @@ from nexus.campo import visao
 
 
 def _tabela(html):
-    """As linhas da tabela de PT (a OS de cada uma), para comparar duas telas."""
-    return re.findall(r'class="cn-link cn-os"[^>]*>([^<]+)<', html)
-
-
-def _cartoes(html):
-    """O pedaço dos cartões, sem os endereços, para comparar duas telas."""
-    corpo = html[html.index('<div class="cn-equipes">'):html.index('</main>')]
-    return " ".join(re.sub(r'href="[^"]*"', "", corpo).split())
-
-
-def _tabela(html):
     """A parte das abas (a tabela): a página leva também a lista do "Buscar por usina", com todas as usinas (03/11/2026)."""
     return html.split('<section class="cn-painel">', 1)[1]
 
 
-def test_por_regiao_soma_os_cartoes_das_equipes_e_por_gestor_soma_as_usinas(banco):
-    d = visao.atencao(14).dados
-    eq = visao.por_equipe(d["usinas"], d["pendentes"], [], d["pts"], d["times"])
-    r = {x["regiao"]: x for x in visao.por_regiao(eq, d["regioes"])}
-    se, sul = r["Sudeste 03"], r["Sul 01"]
-    assert (se["equipes"], se["n_equipes"], se["usinas"], se["pendentes"], se["feitas"], se["pct_feitas"]) == (
-        ["E-31 SP Norte 01"], 1, 2, 1, 1, 50)
-    assert (se["longa_pendente"], se["pts"], se["parada"], se["tecnicos"]) == (1, 2, 1, 2)
-    assert (se["supervisor_campo"], se["coordenador_campo"], se["base"]) == ("Supervisora Campo", "Coordenador Campo",
-                                                                             "São José do Rio Preto/SP")
-    assert (sul["usinas"], sul["pendentes"], sul["pct_feitas"], sul["nunca"], sul["tecnicos"]) == (1, 1, 0, 1, 1)
-    assert sul["supervisor_campo"] == "vaga"                                        # vaga de supervisor aberta
-    # dois cartões de equipe da mesma região viram um, com a soma e o % refeito sobre a soma
-    junto = visao.por_regiao([dict(eq[0], regiao_campo="X"), dict(eq[1], regiao_campo="X")])[0]
-    assert (junto["n_equipes"], junto["usinas"], junto["pendentes"], junto["pct_feitas"]) == (2, 3, 2, 33)
-    # o gestor é da USINA: as do Beltrano são as duas da SP; as PT dele também
-    g = {x["gestor"]: x for x in visao.por_gestor(d["usinas"], d["pendentes"], d["pts"], d["times"])}
-    b, c = g["Beltrano Supervisor"], g["Ciclano Chefe"]
-    assert (b["usinas"], b["pendentes"], b["pct_feitas"], b["pts"], b["equipes"], b["tecnicos"]) == (
-        2, 1, 50, 2, ["SP Norte 01"], 2)
-    assert (c["usinas"], c["pendentes"], c["nunca"], c["pts"], c["tecnicos"]) == (1, 1, 1, 0, 1)
-
-
-def test_a_central_nao_tem_mais_regiao_de_campo_nem_gestor(banco, logado):
-    # Levi, 19/10/2026: "tire essa visão por região, e gestor de contrato. Uma visão só por responsável serve!" Os
-    # endereços de antes abrem Por responsável; os cartões por região e por gestor seguem em HSEQ › APR e PT
-    for modo in ("regioes", "gestores", "supervisores"):
-        html = logado.get(f"/t/campo/atencao?modo={modo}").get_data(as_text=True)
-        assert 'aria-current="page">Por responsável</a>' in html and "<b>Sudeste 03</b>" not in html, modo
-        assert "Gestor de contrato (Supervisor PM)" not in html, modo
-    tabela = logado.get("/t/campo/atencao?modo=tabela&regiao_campo=Sudeste+03").get_data(as_text=True)
-    assert "Coração 1" in tabela and 'id="cn-regiao-campo"' not in tabela          # o parâmetro de antes não filtra
 def test_linha_sem_regiao_e_sem_gestor_acha_as_linhas_em_rondas(banco, logado):
     # uma equipe de fora da estrutura de campo, numa usina sem gestor de contrato: a linha conta como "Sem região de
     # campo" e "Sem gestor de contrato" (`_do_papel`), e o filtro de Rondas acha (a Central saiu dessa régua em 19/10/2026)
@@ -75,26 +31,14 @@ def test_linha_sem_regiao_e_sem_gestor_acha_as_linhas_em_rondas(banco, logado):
     assert "Órfã" in html and "Coração 1" not in html
     html = _tabela(logado.get("/t/campo/rondas?aba=sem&cob=nunca&gestor=Sem+gestor+de+contrato").get_data(as_text=True))
     assert "Órfã" in html and "Coração 1" not in html
-def test_a_tabela_de_pt_e_a_mesma_na_tela_de_pt_e_na_central(banco, logado):
-    # _pt_esperando.html é o mesmo pedaço nas duas telas; desde 19/10/2026 a Central só pede o Por responsável e a tabela
-    # (Levi: "Uma visão só por responsável serve!"), e desde 24/10 a APR e PT também. As mesmas PT nas duas tabelas (a
-    # da APR e PT leva o responsável no lugar da região)
-    import re as _re
-    oss = lambda h: _re.findall(r'class="cn-link cn-os"[^>]*>([^<]+)<', h)
-    assert oss(logado.get("/t/hseq/apr-pt?modo=tabela").get_data(as_text=True)) == oss(
-        logado.get("/t/campo/atencao?vista=pt&modo=tabela").get_data(as_text=True))
-
-
 def test_estrutura_nao_publicada_avisa_e_nao_quebra(banco, logado):
     """Até a 1ª publicação do cadastro com a aba `regioes_campo`, o banco não tem a estrutura: a tela diz, tudo fica em
     "Sem região de campo" e o filtro de gestor (que já está no banco, pela usina) continua valendo."""
     _aba(banco, "cadastro_nexus", "regioes_campo", [])
     visao.limpar()
-    # a Central saiu da régua da região de campo em 19/10/2026 (só por responsável): o aviso não é dela
     for url in ("/t/hseq/apr-pt", "/t/campo/rondas", "/t/campo/rondas?aba=painel"):
         html = logado.get(url).get_data(as_text=True)
         assert "Estrutura de campo ainda não publicada" in html, url
-    assert "Estrutura de campo ainda não publicada" not in logado.get("/t/campo/atencao").get_data(as_text=True)
     assert "Altair" in logado.get("/t/campo/rondas?gestor=Beltrano+Supervisor").get_data(as_text=True)
     # com a estrutura no banco, o aviso some
     _aba(banco, "cadastro_nexus", "regioes_campo", REGIOES)
@@ -128,18 +72,18 @@ def test_detalhe_da_pt_e_historico_da_usina_dizem_regiao_e_gestor(banco, logado)
             "Supervisor") in hist
 
 
-def test_ordens_imagens_e_ranking_sairam_do_menu_e_o_endereco_leva_a_central(logado):
+def test_ordens_imagens_e_ranking_sairam_do_menu_e_o_endereco_leva_a_visao(logado):
     """Levi, 08/10: "ordens de serviço e imagens da ronda e ranking são redundantes". O /ranking voltou em 13/10/2026 com
     OUTRA tela, o Ranking de pontos (o placar do ciclo do App; tests/test_campo_ranking_pontos.py): a comparação por
     região e equipe que saiu em 08/10 não voltou."""
     from nexus.torres import descobrir_torres
     campo = next(t for t in descobrir_torres() if t.id == "campo")
     assert not {"os", "imagens"} & {t.id for t in campo.telas}
-    menu = logado.get("/t/campo/atencao").get_data(as_text=True)
+    menu = logado.get("/t/campo/rondas").get_data(as_text=True)
     assert "Ordens de serviço" not in menu and "Imagens da ronda" not in menu and ">Ranking<" not in menu
     for tela in ("os", "imagens"):
         r = logado.get(f"/t/campo/{tela}")
-        assert r.status_code == 302 and r.headers["Location"].endswith("/t/campo/atencao"), tela
+        assert r.status_code == 302 and r.headers["Location"].endswith("/t/campo/responsaveis"), tela
     assert not hasattr(visao, "ranking")
 
 
@@ -149,9 +93,8 @@ def test_historico_de_pt_continua_so_em_tabela(banco, logado):
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="sem node nesta máquina")
-@pytest.mark.parametrize("url", ["/t/campo/atencao?vista=pt&modo=tabela", "/t/hseq/apr-pt?modo=tabela",
-                                 "/t/hseq/apr-pt?aba=historico"])
-def test_scripts_da_central_e_da_pt_sao_javascript_valido(banco, logado, tmp_path, url):
+@pytest.mark.parametrize("url", ["/t/hseq/apr-pt", "/t/hseq/apr-pt?aba=historico"])
+def test_scripts_da_pt_sao_javascript_valido(banco, logado, tmp_path, url):
     html = logado.get(url).get_data(as_text=True)
     scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
     assert scripts

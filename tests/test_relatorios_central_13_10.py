@@ -117,7 +117,6 @@ def test_a_performance_ve_os_tres_relatorios_sem_marcar_nada(app, setores):
                                           | {"pcm/acompanhamento", "pcm/gerar", "pcm/quadro", "pcm/fora-da-programacao",
                                              "pcm/tecnicos-por-usina", "pcm/pecas", "comando/caixa-de-entrada", "comando/contratos",
                                              "campo/equipe",
-                                             "campo/verificacao-os",     # a Verificação de OS (11/12/2026)
                                              "campo/almoxarifado",       # o Almoxarifado dos supervisores (21/12/2026)
                                              "pcm/os-fora-do-app"})      # a OS fora do App (24/11/2026), do PCM
         # o Gerar e o Quadro têm dois donos: o PCM e os supervisores (Levi, 16/10/2026: "tanto PCM quanto supervisores!
@@ -129,7 +128,6 @@ def test_a_performance_ve_os_tres_relatorios_sem_marcar_nada(app, setores):
         assert ST.das_do_setor(SID.RESPONSAVEL_UFV) == ST.das_do_setor({"id": SID.RESPONSAVEL_UFV, "nome": "Responsável UFV"}) == {
             "pcm/gerar", "pcm/quadro", "pcm/fora-da-programacao", "pcm/tecnicos-por-usina",
             "comando/caixa-de-entrada", "comando/contratos", "campo/equipe",
-            "campo/verificacao-os",                 # a Verificação de OS (11/12/2026): PCM, Supervisão de Campo e Responsável UFV
             "campo/almoxarifado"}                   # o Almoxarifado dos supervisores (21/12/2026): PCM e os supervisores
         assert ST.das_do_setor(None) == set() and ST.das_do_setor({"nome": "PCM"}) == set()
 

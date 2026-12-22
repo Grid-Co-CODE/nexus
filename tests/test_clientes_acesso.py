@@ -74,13 +74,13 @@ def test_o_cliente_ve_so_as_usinas_dele(app, dados, cliente_tela, logado):
     assert "/entrar?convite=" in link and "esperando a senha" in html
     assert 'id="cli-link"' not in logado.get(URL + "?aba=clientes").get_data(as_text=True)   # o link aparece uma vez
     # o setor Clientes na matriz (08/11/2026): toda tela se marca; a que ainda não recorta pelo cliente leva "falta o
-    # filtro" e não abre para ele (a Central de atenção, marcada, segue fechada para o cliente)
+    # filtro" e não abre para ele (a Visão do gestor, marcada, segue fechada para o cliente)
     mat = logado.get(URL + f"?setor={SID.CLIENTES}").get_data(as_text=True)
-    assert "Clientes" in mat and 'value="campo/cliente"' in mat and 'value="campo/atencao"' in mat
-    item = mat[mat.index('value="campo/atencao"'):].split("</li>", 1)[0]
+    assert "Clientes" in mat and 'value="campo/cliente"' in mat and 'value="campo/gestor"' in mat
+    item = mat[mat.index('value="campo/gestor"'):].split("</li>", 1)[0]
     assert "falta o filtro" in item and "falta o filtro" not in mat[mat.index('value="campo/cliente"'):].split("</li>", 1)[0]
     r = logado.post(URL, data={"codigo": _codigo(logado, URL), "acao": "telas_setor", "setor": str(SID.CLIENTES),
-                               "tela": ["campo/cliente", "campo/atencao"]})
+                               "tela": ["campo/cliente", "campo/gestor"]})
     assert r.status_code == 303
     assert "1 marcada espera o filtro por cliente" in logado.get(r.headers["Location"]).get_data(as_text=True)
     ST.limpar()
@@ -115,7 +115,7 @@ def test_o_cliente_ve_so_as_usinas_dele(app, dados, cliente_tela, logado):
     assert card.status_code == 200 and "OS 901" in pag and "só leitura" in pag and "<form" not in pag.split("<main", 1)[1]
     assert c.get("/t/campo/cliente/os/902").status_code == 404           # a OS 902 é da Coração 1, de outro cliente
     # nada fora da tela dele: telas da Grid, dados, o OS Creator, a gravação
-    for url in ("/t/campo/atencao", "/t/comando/caixa-de-entrada", "/t/base/acessos", "/t/campo/responsaveis",
+    for url in ("/t/campo/gestor", "/t/comando/caixa-de-entrada", "/t/base/acessos", "/t/campo/responsaveis",
                 "/os/", "/t/comando/conversa/pessoas", "/t/base/paleta"):
         assert c.get(url).status_code == 403, url
     assert c.post("/t/campo/cliente").status_code in (403, 405)
