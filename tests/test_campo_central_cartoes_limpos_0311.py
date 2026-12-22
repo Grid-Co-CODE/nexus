@@ -31,4 +31,5 @@ def test_o_ponto_tem_a_cor_e_a_barra_fica_neutra():
     bloco = css[css.index("/* Os cartões por responsável da Central de atenção (e da APR e PT), limpos"):]
     assert ".cn-min-barra span{display:block;height:100%;border-radius:inherit;background:var(--tinta-2)" in bloco
     tabela = css[css.index("/* a Central de atenção por responsável em tabela"):]
-    assert "critico-cheio" not in tabela                                 # nenhum vermelho cheio na linha
+    # nenhum vermelho cheio na linha; o losango da usina parada no mapa do cliente (22/12/2026), adiante no arquivo, é outro desenho
+    assert not [x for x in tabela.splitlines() if "critico-cheio" in x and ".cli-" not in x]

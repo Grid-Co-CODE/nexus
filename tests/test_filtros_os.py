@@ -28,10 +28,10 @@ def test_toda_tela_do_cos_com_filtro_usa_o_padrao():
             assert "data-fo" in atributos, f"{arq.name}: o formulário de filtro não leva data-fo"
             com_filtro.append(arq.name)
     assert com_filtro == ["_monitoramento_corpo.html", "acionamentos.html", "eventos.html", "normalizacoes.html",
-                          "ocorrencias.html", "os_abertas.html"]
+                          "ocorrencias.html", "ocorrencias_cliente.html", "os_abertas.html"]
     # o script do padrão na página de cada um (o corpo do Monitoramento é trocado a cada 30 s: o script fica na página)
     for nome in ("monitoramento.html", "acionamentos.html", "eventos.html", "normalizacoes.html", "ocorrencias.html",
-                 "os_abertas.html"):
+                 "ocorrencias_cliente.html", "os_abertas.html"):
         assert "filename='filtros-os.js'" in (COS / nome).read_text(encoding="utf-8"), nome
     assert 'data-fo="local"' in (COS / "normalizacoes.html").read_text(encoding="utf-8")     # a que filtra na página
     # o painel aberto segura a troca do corpo do Monitoramento
