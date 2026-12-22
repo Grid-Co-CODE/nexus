@@ -23,7 +23,7 @@ LEGADO = {
     "nexus/static/hseq.css": {1000: 1},
     "nexus/static/nexus.css": {760: 1},
     "nexus/static/pcm-acomp.css": {700: 1, 1000: 1, 1200: 1},
-    "nexus/static/pcm.css": {560: 1, 760: 1, 980: 1, 1200: 1},
+    "nexus/static/pcm.css": {560: 1, 760: 1, 980: 1},
     "nexus/torres/oscreator/os_creator/os_web/static/chamados.css": {980: 1, 1000: 3, 1200: 1},
     "nexus/torres/oscreator/os_creator/os_web/static/cos.css": {760: 1, 860: 2},
     "nexus/torres/oscreator/os_creator/os_web/static/inicio.css": {860: 1, 1000: 1, 1280: 1},

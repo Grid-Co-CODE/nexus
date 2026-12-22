@@ -59,7 +59,7 @@ def test_a_linha_observacao_nao_e_peca(cur, banco, monkeypatch):  # noqa: F811
     _no_setor(monkeypatch, SID.PCM)
     html = _pessoa_ms(cur).get(LISTA).get_data(as_text=True)
     # as duas peças de verdade (a da lista e o cabo fora do catálogo); a observação não é contada nem em branco
-    assert "Contagens recebidas (1)" in html
+    assert 'Contagens recebidas (<span data-fl-conta="ct-f">1</span>)' in html
     from nexus.pcm.inventario import leitura
     c = next(x for x in leitura.ler(cur.config)["contagens"] if x["contagem_id"] == "C-1")
     sem_obs = [l for l in c["linhas"] if l.get("Tipo") != "observacao"]
