@@ -1,16 +1,8 @@
 /* Almoxarifado das minhas usinas (Usinas 360°, 21/12/2026): só o que a tela tem de seu. O resto vem pronto: inv-card,
    inv-selo, alm-t, alm-kpi-ir e pg-seg do pcm.css; kb-kpis do engenharia.css. Prefixo amx-. */
-.amx-abas{margin:0}
-.amx-filtros{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:14px 0}
-.amx-filtros .gc-campo{min-width:0;width:240px;max-width:100%}
-.amx-filtros--pecas{margin:0;padding:11px 14px;border-bottom:1px solid var(--linha)}
 /* o mesmo vão de 14 px entre os blocos do Almoxarifado do PCM */
-.amx-painel{margin-top:14px}
-.amx-painel>.inv-card,.amx-painel>.amx-lado{margin-top:14px}
-
-/* a faixa dos números é a do Almoxarifado do PCM (.alm-kpis do pcm.css): aqui o escolhido é o aria-pressed */
-/* a tabela: larga demais rola dentro do cartão; abaixo de 640 px a alm-t do pcm.css já vira cartões */
-.amx-rola{overflow-x:auto}
+.amx-abas{margin:14px 0 0}
+.amx>.inv-card,.amx>.amx-lado{margin-top:14px}
 .amx-tabela .alm-acao{white-space:nowrap}
 .amx-copiar{white-space:nowrap}
 /* a usina fora da conta: no fim, apagada sem opacidade (DESIGN.md: no claro nada esmaece por opacidade) */
@@ -18,7 +10,7 @@
 
 .amx-lado{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
 .amx-lado>.inv-card{margin-top:0}
-.amx-lado>.inv-card:only-child{grid-column:1 / -1}
+.amx-lado>.inv-card:only-child,.amx-lado>.inv-card[hidden]+.inv-card{grid-column:1 / -1}
 .amx-tecs{margin:0;padding:6px 14px 10px;list-style:none}
 .amx-tecs li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--linha);font-size:13px}
 .amx-tecs li:last-child{border-bottom:0}
@@ -28,6 +20,5 @@
   .amx-lado{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:640px){
-  .amx-filtros .gc-campo{width:100%}
   .amx-tabela .alm-acao{text-align:right}
 }

@@ -82,6 +82,17 @@ def _html(c, q=""):
     return r.status_code, r.get_data(as_text=True)
 
 
+def _linhas(h, a_vista=True):
+    """As linhas da lista da aba aberta (`{atributo: valor}`): as que o filtro do endereço deixa à vista, ou todas."""
+    trs = re.findall(r"<tr( data-fl-linha[^>]*)>", h)
+    return [dict(re.findall(r'data-([\w-]+)="([^"]*)"', t)) for t in trs if not a_vista or not t.endswith(" hidden")]
+
+
+def _numeros(h):
+    """Os números da faixa, pela chave do filtro de cada um."""
+    return {k: v for k, v in re.findall(r'data-fl-chip="(\w+)".*?<b class="kb-kpi-v[^>]*>([^<]*)</b>', h, re.S)}
+
+
 # ── a tela no menu ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def test_a_tela_mora_no_usinas_360_e_e_dos_quatro_setores():
@@ -122,7 +133,8 @@ def test_as_contas_recortam_o_andamento_do_pcm():
     assert um["tecnico"] == "Técnico Um" and um["rotulo"] == "Auditada (recontagem pedida)"
     assert um["pecas"] == {"pecas": 3, "abaixo": 1, "avariadas": 1}
     # só os pedidos das usinas dele, com o que recontar e há quantos dias
-    assert d["recontagens"] == [{"usina": "Usina A", "usina_id": 1, "o_que": "a peça SP-77", "pedida": "18/12/2026", "dias": 3}]
+    assert d["recontagens"] == [{"usina": "Usina A", "usina_id": 1, "o_que": "a peça SP-77", "pedida": "18/12/2026", "dias": 3,
+                                 "oculta": False}]
     assert d["tecnicos"] == [{"nome": "Técnico Um", "auditadas": 1, "usinas": 2, "sem": False}]
 
 
@@ -138,7 +150,8 @@ def test_a_cobranca_so_na_que_pede_e_sem_telefone():
 
 def test_as_pecas_das_minhas_usinas():
     d = M.montar_pagina(ANDAMENTO, PECAS, DONOS, NOMES, {1, 2, 5}, AGORA)
-    assert d["pecas_contas"] == {"com_saldo": 3, "abaixo": 1, "avariadas": 1, "usinas": 2}
+    # as usinas são as que têm peça na lista: a B só tem a zerada, que não entra
+    assert d["pecas_contas"] == {"com_saldo": 3, "abaixo": 1, "avariadas": 1, "usinas": 1}
     # a zerada sem mínimo fica só na tela do PCM; a abaixo do mínimo primeiro; o rótulo é o da tela do PCM
     assert [(x["codigo"], x["rotulo"]) for x in d["pecas"]] == [("SP-2", "abaixo do mínimo"), ("SP-3-AV", "sem mínimo"),
                                                                 ("SP-1", "em dia")]
@@ -169,7 +182,7 @@ def test_a_tela_com_a_leitura_recusada_mostra_a_frase_e_nenhum_numero(tela, monk
     monkeypatch.setattr(M, "ler_andamento", lambda cfg: {"erro": "O livro do inventário não foi lido agora."})
     st, h = _html(_como(tela, monkeypatch, SID.SUPERVISAO_CAMPO, SUP_CAMPO))
     assert st == 200 and "O livro do inventário não foi lido agora." in h
-    assert "Auditadas em" not in h and "Minhas usinas" not in h
+    assert "Auditadas no mês" not in h and "Minhas usinas" not in h and "data-fl-chip" not in h
 
 
 # ── a página ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -178,7 +191,8 @@ def test_o_supervisor_so_ve_as_dele(tela, monkeypatch):
     st, h = _html(_como(tela, monkeypatch, SID.SUPERVISAO_CAMPO, SUP_CAMPO))
     assert st == 200
     assert "Usina A" in h and "Usina C" in h and "Usina B" not in h and "Usina D" not in h
-    assert 'id="amx-sup"' not in h                              # o filtro Supervisor é só de quem vê todas
+    # o filtro Supervisor é só de quem vê todas: nem o campo, nem os nomes nas linhas
+    assert 'name="supervisor"' not in h and "data-f-supervisor" not in h and "Supervisor Um" not in h
     assert "Copiar cobrança" in h and "Recontagens pendentes" in h and "Técnico Um" in h
     assert 'class="gc-explica' in h or "gc-titulo-explica" in h
 
@@ -191,34 +205,71 @@ def test_o_supervisor_de_contrato_ve_as_do_contrato(tela, monkeypatch):
 
 def test_sem_usina_no_nome_o_estado_vazio(tela, monkeypatch):
     st, h = _html(_como(tela, monkeypatch, SID.RESPONSAVEL_UFV, None))
-    assert st == 200 and M.VAZIO in h and "Auditadas em" not in h
+    assert st == 200 and M.VAZIO in h and "Auditadas no mês" not in h
 
 
 def test_o_pcm_ve_todas_e_filtra_por_supervisor(tela, monkeypatch):
     c = _como(tela, monkeypatch, SID.PCM, None)
     st, h = _html(c)
-    assert st == 200 and all(f"Usina {u}" in h for u in "ABCDE") and 'id="amx-sup"' in h
+    assert st == 200 and 'name="supervisor"' in h and {x["f-usina"] for x in _linhas(h)} == {f"Usina {u}" for u in "ABCDE"}
     assert "Supervisor Um" in h and "Supervisor Tres" in h       # as opções do filtro (só na memória da página)
+    assert _numeros(h) == {"auditada": "25%", "andamento": "1", "refazer": "1", "nunca": "1"}
+    # as linhas vêm todas, com as que o filtro esconde marcadas, e os números são só das que ficam
     st, h = _html(c, "?supervisor=Supervisor+Tres")
-    assert st == 200 and "Usina C" in h and "Usina D" in h and "Usina A" not in h
+    assert st == 200 and {x["f-usina"] for x in _linhas(h)} == {"Usina C", "Usina D"} and len(_linhas(h, False)) == 5
+    assert _numeros(h) == {"auditada": "0%", "andamento": "1", "refazer": "0", "nunca": "1"}
     st, h = _html(c, "?supervisor=Ninguem")
-    assert st == 200 and M.VAZIO_FILTRO in h
+    assert st == 200 and _linhas(h) == [] and "Nenhuma usina com esses filtros." in h
+
+
+def test_a_barra_e_a_do_pcm_a_mesma_nas_duas_abas(tela, monkeypatch):
+    """Levi, 22/12/2026: "tem um filtro em cima e mais dois filtros dentro da tabela? padronize". Uma barra só, entre os números
+    e a lista; a escolha vai no link da outra aba."""
+    c = _como(tela, monkeypatch, SID.PCM, None)
+    for aba in ("auditorias", "pecas"):
+        st, h = _html(c, f"?aba={aba}&supervisor=Supervisor+Um&usina=Usina+A")
+        assert st == 200 and h.count("data-filtro-local") == 1 and h.count("data-fl-texto") == 1
+        assert re.findall(r'<select id="amx-f-(\w+)"', h) == ["cliente", "usina", "supervisor"]
+        assert h.index("data-fl-chips") < h.index("data-filtro-local") < h.index("data-fl-grupo")
+        assert {x["f-usina"] for x in _linhas(h)} == {"Usina A"}
+        links = re.findall(r'<a href="\?(aba=[^"]*)"', h)
+        assert len(links) == 2 and all("usina=Usina+A" in x and "supervisor=Supervisor+Um" in x for x in links)
+
+
+def test_a_usina_sem_supervisor_nao_passa_pelo_filtro_do_supervisor(tela, monkeypatch):
+    """22/12/2026: na página, 6 usinas sem supervisor no cadastro apareciam em qualquer supervisor (103 no lugar de 97): a linha
+    vinha sem o data-f-supervisor, e o filtro-local.js deixa passar a linha que não tem o atributo."""
+    monkeypatch.setattr(M, "ler_cadastro", lambda: {"donos": {u: DONOS[u] for u in (1, 2, 5)}, "nomes": NOMES})
+    c = _como(tela, monkeypatch, SID.PCM, None)
+    for aba in ("auditorias", "pecas"):
+        _, h = _html(c, f"?aba={aba}&supervisor=Supervisor+Um")
+        todas = {x["f-usina"]: x.get("f-supervisor") for x in _linhas(h, False)}
+        assert todas["Usina C"] == "" and None not in todas.values()
+        assert "Usina C" not in {x["f-usina"] for x in _linhas(h)}
+
+
+def test_o_numero_clicado_filtra_sem_mudar_os_numeros(tela, monkeypatch):
+    c = _como(tela, monkeypatch, SID.PCM, None)
+    _, tudo = _html(c)
+    st, h = _html(c, "?situacao=nunca")
+    assert st == 200 and [x["f-usina"] for x in _linhas(h)] == ["Usina C"] and _numeros(h) == _numeros(tudo)
 
 
 def test_o_administrador_ve_todas(tela, logado):
     h = logado.get(URL).get_data(as_text=True)
-    assert all(f"Usina {u}" in h for u in "ABCDE") and 'id="amx-sup"' in h
+    assert all(f"Usina {u}" in h for u in "ABCDE") and 'name="supervisor"' in h
 
 
 def test_a_aba_pecas_pelo_endereco(tela, monkeypatch):
     st, h = _html(_como(tela, monkeypatch, SID.SUPERVISAO_CAMPO, SUP_CAMPO), "?aba=pecas")
-    assert st == 200 and 'data-amx-painel="pecas">' in h and 'data-amx-painel="auditorias" hidden' in h
+    assert st == 200 and 'aria-current="page">Peças</a>' in h and "Minhas usinas (" not in h
     assert "SP-2" in h and "SP-5" in h and "SP-4" not in h and "SP-6" not in h
     assert "quem muda é o PCM" in h
     # os números que filtram a lista (22/12/2026): cada linha diz se está abaixo do mínimo e se é avariada com saldo
-    for so in ("abaixo", "avariada"):
-        n = int(re.search(rf'data-amx-so="{so}".*?<b class="kb-kpi-v[^"]*">(\d+)</b>', h, re.S).group(1))
-        assert len([x for x in re.findall(r'<tr data-amx-peca data-so="([^"]*)"', h) if so in x.split()]) == n
+    n = _numeros(h)
+    assert set(n) == {"saldo", "abaixo", "avariada"}
+    for k, v in n.items():
+        assert len([x for x in _linhas(h) if k in x["f-situacao"].split("|")]) == int(v)
 
 
 def test_outro_setor_leva_403_com_a_regra(tela, monkeypatch):

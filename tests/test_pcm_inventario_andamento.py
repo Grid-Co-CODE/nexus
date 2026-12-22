@@ -105,6 +105,11 @@ def test_o_mes_a_mes_e_o_recorte_por_usina():
 
 # ── a revisão de 22/12/2026 ─────────────────────────────────────────────────────────────────────────────────────────────
 
+def test_o_meio_por_cento_arredonda_para_cima_como_na_pagina():
+    ids = {i: "auditada" if i <= 3 else "nunca" for i in range(1, 25)}             # 3 de 24 = 12,5%
+    assert AN.pct_do_mes(ids) == 13 and AN.contas([{"situacao": s} for s in ids.values()])["pct"] == 13
+
+
 def test_a_marca_de_recontagem_sai_quando_ele_reconta():
     """A contagem inteira mais nova que a recusada tira a marca, mesmo sem o PCM ter gravado (o que falta passou a ser do PCM); a
     mais velha não tira."""

@@ -153,12 +153,17 @@ def _do(do_almox: dict, aid: str) -> dict:
             "contagem_id": o.get("contagem_id", "")}
 
 
+def _pct(n: int, total: int) -> int | None:
+    """O meio para cima, como a página faz ao filtrar: o `round` do Python dava 12% no 12,5% (3 de 24 usinas), e a página, 13%."""
+    return (200 * n + total) // (2 * total) if total else None
+
+
 def contas(linhas: list[dict]) -> dict:
     """{"total" (as que contam), "auditada", "andamento", "refazer", "nunca", "fora", "pct"}: o `pct` é das que contam; sem
     nenhuma que conte, None (não é 0%: não há o que auditar)."""
     c = {s: sum(1 for x in linhas if x["situacao"] == s) for s in (*ORDEM, FORA)}
     c["total"] = len(linhas) - c[FORA]
-    c["pct"] = round(100 * c[AUDITADA] / c["total"]) if c["total"] else None
+    c["pct"] = _pct(c[AUDITADA], c["total"])
     return c
 
 
@@ -255,4 +260,4 @@ def lido(cfg) -> tuple[dict | None, str]:
 def pct_do_mes(ids: dict, so: set | None = None) -> int | None:
     """O % de auditadas de um mês (`meses[i]["ids"]`), só das usinas de `so` quando dado; None sem usina que conte."""
     vals = [s for uid, s in ids.items() if (so is None or uid in so) and s != FORA]
-    return round(100 * sum(1 for s in vals if s == AUDITADA) / len(vals)) if vals else None
+    return _pct(sum(1 for s in vals if s == AUDITADA), len(vals))

@@ -4602,17 +4602,21 @@ na tela dele. Nada grava no banco nem no Fracttal.
   (`_responsavel_do_login`): o papel do login do Fracttal e, sem ele, `visao.pessoa_do_login`; guardada na sessão
   (`amx_pessoa_id`).
 - **Quem vê o quê:** a tela é dos setores PCM, Supervisão de Campo, Responsável UFV e Supervisor de Contrato
-  (`Tela.do_setor`) e do administrador. O administrador e o PCM veem todas as usinas, com o filtro "Supervisor" (digitável,
-  pelo nome; o nome de duas pessoas junta as duas carteiras); os supervisores, só as deles, e sem nenhuma, a frase "Nenhuma
+  (`Tela.do_setor`) e do administrador. O administrador e o PCM veem todas as usinas, com o filtro "Supervisor" (pelo
+  nome; o nome de duas pessoas junta as duas carteiras); os supervisores, só as deles, e sem nenhuma, a frase "Nenhuma
   usina no seu nome no Registro mestre". Outro setor que a tenha marcada em Base → Acessos leva 403 com a regra, a não ser que
   a pessoa seja dona de usina. Com o portão por setor desligado (setor desconhecido) vale a carteira. O cliente nunca vê.
-- **A tela:** duas abas na mesma página (`?aba=pecas`; a troca no `static/campo-almoxarifado.js`, sem recarregar).
-  Auditorias: a faixa de quatro números (a mesma do Almoxarifado do PCM, `alm-kpis`; clicar filtra a tabela), a tabela, com o
-  mês a mês dos 3 meses no título (cabeçalho e dados no centro, 22/12/2026; a pior situação primeiro, a de fora da conta no fim, apagada, com a nota), as Recontagens pendentes e o Por técnico; o "Copiar cobrança"
-  só na usina a refazer, nunca auditada ou com recontagem (a mensagem pronta, sem telefone nem WhatsApp). Peças: os números
-  (Abaixo do mínimo e Avariadas filtram),
-  a tabela peça × usina com as peças com saldo e as abaixo do mínimo (a zerada sem mínimo é ruído para o supervisor: fica
-  na tela do PCM), com o filtro de usina e a busca. O CSS reusa o do PCM (`pcm.css`, só carregado) e o `kb-kpis` do
+- **A tela:** duas abas (`?aba=pecas`), cada uma na mesma ordem do Almoxarifado do PCM: a faixa de quatro números, a barra de
+  filtro e a lista. **Uma barra só** (22/12/2026, Levi: "tem um filtro em cima e mais dois filtros dentro da tabela?
+  padronize"): a do PCM (`pcm/_almox_filtro.html` + `filtro-local.js`), com Cliente, Usina, Supervisor (só para quem vê todas) e
+  Buscar. Filtra na página, e o link da outra aba leva o cliente, a usina e o supervisor. Campo de filtro novo entra nesta
+  barra, nunca dentro do cartão da lista. Os números seguem a barra; o número clicado filtra a lista sem mudar os outros: a conta
+  é a `filtrar`/`montar_pagina` na abertura e o `static/campo-almoxarifado.js` a cada escolha (as duas iguais ao
+  `andamento.contas`). As listas vêm de 60 em 60 e as colunas ordenam (`pcm-ordenar.js`).
+  Auditorias: a pior situação primeiro, a de fora da conta no fim, apagada, com a nota; o mês a mês dos 3 meses no título; as
+  Recontagens pendentes e o Por técnico, que também seguem a barra; o "Copiar cobrança" só na usina a refazer, nunca auditada
+  ou com recontagem (a mensagem pronta, sem telefone nem WhatsApp). Peças: as com saldo e as abaixo do mínimo (a zerada sem
+  mínimo é ruído para o supervisor: fica na tela do PCM). O CSS reusa o do PCM (`pcm.css`, só carregado) e o `kb-kpis` do
   `engenharia.css`; o que é só desta tela, no `static/campo-almoxarifado.css` (prefixo `amx-`).
 - **Não tem (ainda):** a coluna Máximo (as linhas do saldo não trazem o máximo), os pedidos de peça das OS (dependem da
   fila do Fracttal) e o "destino da avariada / parada há" (não há esse dado).

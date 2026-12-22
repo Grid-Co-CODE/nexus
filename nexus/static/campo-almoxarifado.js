@@ -1,115 +1,87 @@
-/* Almoxarifado das minhas usinas (Usinas 360°, 21/12/2026): a troca das abas sem recarregar (o ?aba= no endereço, para o
-   link guardado abrir na mesma), o filtro pelos números do alto, o filtro das peças (usina e busca) e o Copiar cobrança.
-   Tudo na página: nada vai ao servidor. As listas mostram 60 linhas por vez, com o "Mostrar mais" (22/12/2026: as peças de
-   todas as usinas davam 951 linhas de uma vez, 190 mil px no celular). */
+/* Almoxarifado das minhas usinas (Usinas 360°, 21/12/2026). A barra, os números que filtram e o "Mostrar mais" são o
+   filtro-local.js do Almoxarifado do PCM (22/12/2026, Levi: "padronize"). Aqui, só o que a escolha refaz além da lista: o % do
+   mês e o mês a mês, as recontagens, o Por técnico, as usinas das peças e o link da outra aba. A mesma conta do `andamento.contas`
+   e do `por_tecnico`: a usina fora da conta não entra. E o Copiar cobrança. Nada vai ao servidor. */
 (function () {
   "use strict";
   var raiz = document.querySelector("[data-amx]");
   if (!raiz) return;
 
-  function sem(s) {
-    return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  function um(sel) { return raiz.querySelector(sel); }
+  function todos(sel) { return Array.prototype.slice.call(raiz.querySelectorAll(sel)); }
+  function escrever(sel, txt) { var e = um(sel); if (e) e.textContent = txt; }
+  var linhas = todos("tr[data-fl-linha]");
+
+  function pct(sits) {
+    var contam = sits.filter(function (s) { return s !== "fora"; });
+    var ok = contam.filter(function (s) { return s === "auditada"; }).length;
+    return {ok: ok, total: contam.length, txt: contam.length ? Math.round(100 * ok / contam.length) + "%" : "–"};
   }
 
-  // ── a lista longa: as que passam no filtro, de 60 em 60. Devolve quantas passam ──
-  var PASSO = 60;
-  function mostrar(linhas, passa) {
-    var tabela = linhas.length && linhas[0].closest("table"), ate = PASSO, mais = tabela && tabela._mais;
-    if (!tabela) return 0;
-    if (!mais) {
-      mais = tabela._mais = document.createElement("div");
-      mais.className = "fl-mais";
-      mais.innerHTML = '<button type="button" class="gc-btn gc-btn--contorno"></button>';
-      tabela.parentNode.parentNode.insertBefore(mais, tabela.parentNode.nextSibling);
+  // a pior proporção primeiro, a usina sem técnico no fim
+  function porTecnico(ficam) {
+    var caixa = um("[data-amx-tecnicos]"), g = {};
+    if (!caixa) return;
+    ficam.forEach(function (tr) {
+      if (tr.dataset.fSituacao === "fora") return;
+      var id = tr.dataset.tec, o = g[id] = g[id] || {sem: !id, nome: tr.dataset.tecNome, ok: 0, n: 0};
+      o.n += 1;
+      if (tr.dataset.fSituacao === "auditada") o.ok += 1;
+    });
+    var ls = Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) {
+      return a.sem - b.sem || a.ok / a.n - b.ok / b.n || a.nome.localeCompare(b.nome, "pt-BR");
+    });
+    var ul = caixa.querySelector("ul");
+    ul.textContent = "";
+    ls.forEach(function (o) {
+      var li = document.createElement("li"), nome = document.createElement("span"), n = document.createElement("b");
+      nome.textContent = o.nome;
+      if (o.sem) nome.className = "mudo";
+      n.textContent = o.ok + " / " + o.n;
+      n.className = o.ok === o.n ? "alm-ok" : o.ok ? "alm-aviso" : "alm-falta";
+      li.appendChild(nome);
+      li.appendChild(n);
+      ul.appendChild(li);
+    });
+    caixa.hidden = !ls.length;
+  }
+
+  document.addEventListener("filtro-local", function (ev) {
+    if (ev.detail.form.id !== "amx-f") return;
+    var passa = window.FiltroLocal["amx-f"].passa;
+    // sem o número clicado: escolher "A refazer" não muda o % do mês
+    var ficam = linhas.filter(function (tr) { return passa(tr, "situacao"); }), ids = {};
+    ficam.forEach(function (tr) { if (tr.dataset.id) ids[tr.dataset.id] = true; });
+    escrever("[data-amx-usinas]", Object.keys(ids).length);
+    if (um("[data-amx-pct]")) {
+      var mes = pct(ficam.map(function (tr) { return tr.dataset.fSituacao; }));
+      escrever("[data-amx-pct]", mes.txt);
+      escrever("[data-amx-de]", mes.ok + " de " + mes.total + " usinas");
+      escrever("[data-amx-fora]", ficam.length - mes.total);
+      todos("[data-amx-mes]").forEach(function (b, i) {
+        b.textContent = pct(ficam.map(function (tr) { return tr.dataset.meses.split("|")[i]; })).txt;
+      });
+      porTecnico(ficam);
     }
-    function pintar() {
-      var n = 0;
-      linhas.forEach(function (tr) {
-        var ve = passa(tr);
-        if (ve) n += 1;
-        tr.hidden = !ve || n > ate;
+    var rec = um("[data-amx-recontagens]");
+    if (rec) {
+      var ha = false;
+      rec.querySelectorAll("tr[data-usina]").forEach(function (tr) {
+        tr.hidden = !ids[tr.dataset.usina];
+        ha = ha || !tr.hidden;
       });
-      mais.hidden = n <= ate;
-      mais.firstChild.textContent = "Mostrar mais " + Math.min(PASSO, n - ate) + " (" + ate + " de " + n + ")";
-      return n;
+      rec.hidden = !ha;
     }
-    mais.firstChild.onclick = function () { ate += PASSO; pintar(); };
-    return pintar();
-  }
-
-  // ── as abas ──
-  var campoAba = raiz.querySelector("[data-amx-aba-campo]");
-  raiz.querySelectorAll("[data-amx-aba]").forEach(function (a) {
-    a.addEventListener("click", function (ev) {
-      ev.preventDefault();
-      var aba = a.getAttribute("data-amx-aba");
-      raiz.querySelectorAll("[data-amx-aba]").forEach(function (b) {
-        if (b === a) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    // a outra aba abre com o mesmo cliente, a mesma usina e o mesmo supervisor
+    var agora = new URL(location.href).searchParams;
+    todos(".amx-abas a").forEach(function (a) {
+      var u = new URL(a.href);
+      ["cliente", "usina", "supervisor"].forEach(function (k) {
+        if (agora.get(k)) u.searchParams.set(k, agora.get(k)); else u.searchParams.delete(k);
       });
-      raiz.querySelectorAll("[data-amx-painel]").forEach(function (p) {
-        p.hidden = p.getAttribute("data-amx-painel") !== aba;
-      });
-      if (campoAba) campoAba.value = aba;
-      var u = new URL(window.location.href);
-      u.searchParams.set("aba", aba);
-      window.history.replaceState(null, "", u);
+      a.href = u.pathname + u.search;
     });
   });
-
-  // ── os números do alto filtram a tabela; o mesmo número de novo mostra todas ──
-  var linhas = raiz.querySelectorAll("tr[data-sit]");
-  var nenhuma = raiz.querySelector("[data-amx-nenhuma]");
-  var conta = raiz.querySelector("[data-amx-conta]");
-  // liga e desliga o número clicado (um só por vez) e devolve o escolhido, ou "" (todas)
-  function escolher(b, atributo) {
-    var ligar = b.getAttribute("aria-pressed") !== "true";
-    raiz.querySelectorAll("[" + atributo + "]").forEach(function (o) { o.setAttribute("aria-pressed", "false"); });
-    if (ligar) b.setAttribute("aria-pressed", "true");
-    return ligar ? b.getAttribute(atributo) : "";
-  }
-  mostrar(linhas, function () { return true; });
-  raiz.querySelectorAll("[data-amx-filtro]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var sit = escolher(b, "data-amx-filtro");
-      var n = mostrar(linhas, function (tr) { return !sit || tr.getAttribute("data-sit") === sit; });
-      if (nenhuma) nenhuma.hidden = n > 0;
-      if (conta) conta.textContent = n + (n === 1 ? " usina" : " usinas");
-    });
-  });
-
-  // ── o filtro das peças: o número do alto, a usina (digitável) e a busca pelo código ou nome ──
-  var so = "";
-  var campoUsina = raiz.querySelector("[data-amx-usina]");
-  var campoBusca = raiz.querySelector("[data-amx-busca]");
-  var pecas = raiz.querySelectorAll("tr[data-amx-peca]");
-  var nenhumaPeca = raiz.querySelector("[data-amx-nenhuma-peca]");
-  var contaPecas = raiz.querySelector("[data-amx-conta-pecas]");
-  function filtrarPecas() {
-    var u = sem(campoUsina && campoUsina.value), q = sem(campoBusca && campoBusca.value);
-    var n = mostrar(pecas, function (tr) {
-      return (!so || tr.getAttribute("data-so").split(" ").indexOf(so) >= 0) &&
-             (!u || sem(tr.getAttribute("data-usina")).indexOf(u) >= 0) &&
-             (!q || sem(tr.getAttribute("data-busca")).indexOf(q) >= 0);
-    });
-    if (nenhumaPeca) nenhumaPeca.hidden = n > 0 || !pecas.length;
-    if (contaPecas) contaPecas.textContent = n + (n === 1 ? " linha" : " linhas");
-  }
-  if (pecas.length) filtrarPecas();
-  [campoUsina, campoBusca].forEach(function (c) { if (c) c.addEventListener("input", filtrarPecas); });
-  raiz.querySelectorAll("[data-amx-so]").forEach(function (b) {
-    b.addEventListener("click", function () { so = escolher(b, "data-amx-so"); filtrarPecas(); });
-  });
-
-  // ── o filtro "Supervisor": escolher um nome da lista envia ──
-  var form = raiz.querySelector("[data-amx-form]");
-  var sup = form && form.querySelector("#amx-sup");
-  var nomes = [];
-  try { nomes = JSON.parse((document.getElementById("amx-sups") || {}).textContent || "[]"); } catch (e) { nomes = []; }
-  if (sup) {
-    sup.addEventListener("input", function () {
-      if (nomes.indexOf(sup.value) >= 0) form.submit();
-    });
-  }
 
   // ── o Copiar cobrança: a mensagem pronta vai para a área de transferência ──
   raiz.querySelectorAll("[data-amx-copiar]").forEach(function (b) {

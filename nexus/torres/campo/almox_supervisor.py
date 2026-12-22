@@ -14,6 +14,10 @@ De onde vem cada número (nenhuma conta nova; a tela só recorta):
   primeiras. A pessoa logada sai como no resto do Campo (`_responsavel_do_login`): o papel do login do Fracttal e, sem ele,
   `visao.pessoa_do_login`.
 
+O filtro (22/12/2026, Levi: "tem um filtro em cima e mais dois filtros dentro da tabela? padronize"): a barra do Almoxarifado do
+PCM (`pcm/_almox_filtro.html`), a mesma nas duas abas. Filtra na página, e os números seguem o filtro (`filtrar` aqui, para a
+página já chegar certa, e o `campo-almoxarifado.js` a cada escolha).
+
 Quem vê o quê: o administrador e o setor PCM, todas as usinas, com o filtro "Supervisor" (a carteira de uma pessoa); a
 Supervisão de Campo, o Responsável UFV e o Supervisor de Contrato, só as deles (sem nenhuma: o estado vazio). Outro setor,
 403 com a regra, a não ser que a pessoa seja dona de alguma usina no cadastro. O cliente, nunca.
@@ -28,6 +32,7 @@ from flask import current_app, render_template, request, session
 from ...auth import setor_telas
 from ...cadastro import setor_ids as SID
 from ...campo import visao
+from ...dados.dominios import norm
 from . import TORRE, bp
 from .papel import papel_da_sessao
 
@@ -37,7 +42,6 @@ SETORES_DA_TELA = (SID.PCM, SID.SUPERVISAO_CAMPO, SID.RESPONSAVEL_UFV, SID.SUPER
 REGRA = ("O Almoxarifado das minhas usinas é dos supervisores (de Campo, de Contrato e Responsável UFV), do PCM e dos "
          "administradores.")
 VAZIO = "Nenhuma usina no seu nome no Registro mestre."
-VAZIO_FILTRO = "Nenhum supervisor com esse nome no Registro mestre."
 CHAVE = ("campo_almox_supervisor",)
 
 # a mesma ordem do andamento (da pior para a melhor), e a de fora da conta por último
@@ -146,25 +150,45 @@ def cobranca(linha: dict, mes: str, recontagens: list[dict]) -> str:
     return ""
 
 
-def por_tecnico(linhas: list[dict], donos: dict, nomes: dict) -> list[dict]:
+def por_tecnico(linhas: list[dict]) -> list[dict]:
     """O cartão "Por técnico": `[{"nome", "auditadas", "usinas"}]` das usinas que contam (a de fora não entra), a pior
     proporção primeiro; a usina sem técnico no cadastro vai num grupo dela, no fim."""
     g: dict = {}
     for l in linhas:
         if l["situacao"] == "fora":
             continue
-        pid = (donos.get(l["id"]) or {}).get("tecnico")
-        o = g.setdefault(pid, {"nome": (nomes.get(pid) or f"Pessoa {pid}") if pid else "Sem técnico no cadastro",
-                               "auditadas": 0, "usinas": 0, "sem": pid is None})
+        o = g.setdefault(l["tec_id"], {"nome": l["tec_nome"], "auditadas": 0, "usinas": 0, "sem": l["tec_id"] is None})
         o["usinas"] += 1
         o["auditadas"] += l["situacao"] == "auditada"
-    return sorted(g.values(), key=lambda o: (o["sem"], o["auditadas"] / o["usinas"], o["nome"].lower()))
+    return sorted(g.values(), key=lambda o: (o["sem"], o["auditadas"] / o["usinas"], norm(o["nome"])))
 
 
-def montar_pagina(and_: dict, pecas: dict | None, donos: dict, nomes: dict, ids: set | None, agora: datetime) -> dict:
+def filtrar(args, linhas: list[dict], tabela: list[dict], sups: list[str]) -> dict:
+    """A barra da tela (a do PCM, mais o supervisor) e o que ela esconde: marca em cada linha das duas abas `fora_do_filtro` (o
+    cliente, a usina e o supervisor) e `oculta` (e o número clicado). A busca só o navegador aplica."""
+    from ...pcm import almox_filtro as FL
+    f = FL.barra(args, linhas, tabela)
+    f["supervisor"] = " ".join(str(args.get("supervisor") or "").split())[:FL.MAX] if sups else ""
+    f["supervisores"] = sups + [f["supervisor"]] * (bool(f["supervisor"]) and f["supervisor"] not in sups)
+    f["situacao"], f["busca"] = (str(args.get(k) or "").strip()[:FL.MAX] for k in ("situacao", "busca"))
+    for x in (*linhas, *tabela):
+        x["fora_do_filtro"] = not FL.passa(x, f) or (bool(f["supervisor"]) and f["supervisor"] not in x["f_sup"])
+        x["oculta"] = x["fora_do_filtro"] or (bool(f["situacao"]) and f["situacao"] not in x["f_sit"])
+    return f
+
+
+def montar_pagina(and_: dict, pecas: dict | None, donos: dict, nomes: dict, ids: set | None, agora: datetime,
+                  args=None, sups: list[str] | None = None) -> dict:
     """Tudo o que a página mostra, das leituras prontas. `and_`: o `andamento.montar` (ou `{"erro"}`); `pecas`: o
-    `almoxarifado.montar().dados` (None ou sem `estado == "ok"` = não lido); `ids`: as usinas da pessoa (None = todas)."""
+    `almoxarifado.montar().dados` (None ou sem `estado == "ok"` = não lido); `ids`: as usinas da pessoa (None = todas);
+    `args`: o filtro do endereço; `sups`: os nomes do filtro "Supervisor" (só de quem vê todas). As linhas vêm todas, com as
+    que o filtro esconde marcadas; os números são só das que passam."""
     from ...pcm.inventario import andamento
+    args = args or {}
+
+    def sup_da_usina(uid) -> list[str]:
+        d = donos.get(uid) or {}
+        return sorted({nomes.get(p) or f"Pessoa {p}" for p in (d.get("gestor"), d.get("responsavel")) if p}) if sups else []
     pecas_ok = bool(pecas) and pecas.get("estado") == "ok"
     linhas_p = ((pecas or {}).get("linhas") or []) if pecas_ok else []
     # o saldo é o do último ciclo do App: a tela diz de quando é, e repassa o aviso do PCM (a varredura parada, a reserva)
@@ -173,30 +197,43 @@ def montar_pagina(and_: dict, pecas: dict | None, donos: dict, nomes: dict, ids:
                  "pecas_ok": pecas_ok, "pecas_aviso": "" if pecas_ok else
                  ((pecas or {}).get("aviso") or "O saldo das peças não foi lido agora: tente de novo em instantes.")}
     p_usina = pecas_por_usina(linhas_p)
+    tabela = []
+    for x in linhas_de_pecas(linhas_p, ids):
+        com_saldo = (x.get("saldo") or 0) > 0
+        tabela.append(dict(x, f_cliente=x.get("cliente") or "", f_usina=x.get("usina") or "",
+                           f_sup=sup_da_usina(x.get("usina_id")), busca=norm(f"{x.get('codigo')} {x.get('nome')}"),
+                           f_sit=[k for k, sim in (("saldo", com_saldo), ("abaixo", x.get("situacao") == "abaixo"),
+                                                   ("avariada", x.get("avariada") and com_saldo)) if sim]))
     if and_.get("erro"):
+        f = filtrar(args, [], tabela, sups or [])
         out.update(and_erro=and_["erro"], linhas=[], contas=None, meses=[], recontagens=[], tecnicos=[], mes="")
     else:
         todas = and_.get("linhas") or []
         linhas = [l for l in todas if ids is None or l["id"] in ids]
         rec = recontagens_das_usinas(and_.get("recontagens") or [], linhas, agora)
-        so = {l["id"] for l in linhas}
         mes = and_.get("mes") or ""
         out_linhas = []
         for l in sorted(linhas, key=lambda x: (_ORDEM_SIT.get(x["situacao"], 5), str(x["nome"]).lower())):
             tec = (donos.get(l["id"]) or {}).get("tecnico")
             pu = p_usina.get(l["id"]) if pecas_ok else None
-            out_linhas.append(dict(l, tecnico=nomes.get(tec, "") if tec else "",
+            tec_nome = (nomes.get(tec) or f"Pessoa {tec}") if tec else ""
+            out_linhas.append(dict(l, tecnico=tec_nome, tec_id=tec, tec_nome=tec_nome or "Sem técnico no cadastro",
+                                   f_cliente=l["cliente"], f_usina=l["nome"], f_sup=sup_da_usina(l["id"]),
+                                   f_sit=[l["situacao"]], busca=norm(f"{l['nome']} {l['cliente']} {tec_nome}"),
+                                   meses="|".join(m["ids"].get(l["id"], andamento.FORA) for m in and_.get("meses") or []),
                                    rotulo=("Auditada (recontagem pedida)" if l.get("recontagem") and
                                            l["situacao"] == "auditada" else l["rotulo"]),
                                    pecas=pu or ({"pecas": 0, "abaixo": 0, "avariadas": 0} if pecas_ok else None),
                                    cobranca=cobranca(l, mes, rec)))
-        out.update(and_erro="", linhas=out_linhas, contas=andamento.contas(linhas), mes=mes, recontagens=rec,
+        f = filtrar(args, out_linhas, tabela, sups or [])
+        ficam = [l for l in out_linhas if not l["fora_do_filtro"]]
+        so = {l["id"] for l in ficam}
+        out.update(and_erro="", linhas=out_linhas, contas=andamento.contas(ficam), mes=mes,
+                   recontagens=[dict(r, oculta=r["usina_id"] not in so) for r in rec],
                    meses=[{"rotulo": m["rotulo"], "pct": andamento.pct_do_mes(m["ids"], so=so)}
                           for m in and_.get("meses") or []],
-                   tecnicos=por_tecnico(linhas, donos, nomes))
-    tabela = linhas_de_pecas(linhas_p, ids) if pecas_ok else []
-    out.update(pecas=tabela, pecas_contas=contas_das_pecas([x for x in linhas_p if ids is None or x.get("usina_id") in ids]),
-               usinas_pecas=sorted({x.get("usina") or "Sem usina" for x in tabela}, key=str.lower))
+                   tecnicos=por_tecnico(ficam))
+    out.update(f=f, pecas=tabela, pecas_contas=contas_das_pecas([x for x in tabela if not x["fora_do_filtro"]]))
     return out
 
 
@@ -286,22 +323,17 @@ def almoxarifado():
     q = quem_ve(setor.get("id"), bool(session.get("admin")), pid, cad["donos"])
     if not q["pode"]:
         return render_template("campo/almox_supervisor.html", tela=tela, pode=False, regra=REGRA), 403
-    ids, vazio = q["ids"], VAZIO
-    sups = supervisores(cad["donos"], cad["nomes"]) if q["todas"] else []
-    # o filtro "Supervisor" (só de quem vê todas): digitável, pelo nome (a regra da casa, nunca <select>); o nome que serve
-    # a duas pessoas junta as duas carteiras, e o que não é de ninguém dá o vazio com a frase dele
-    escolhido = " ".join(str(request.args.get("supervisor") or "").split()) if q["todas"] else ""
-    if escolhido:
-        achados = [s["id"] for s in sups if s["nome"].lower() == escolhido.lower()]
-        ids = set().union(*(carteira(cad["donos"], p) for p in achados)) if achados else set()
-        vazio = VAZIO_FILTRO if not achados else VAZIO
+    ids = q["ids"]
+    # o filtro "Supervisor" é só de quem vê todas; o nome que serve a duas pessoas junta as duas carteiras
+    sups = list(dict.fromkeys(s["nome"] for s in supervisores(cad["donos"], cad["nomes"]))) if q["todas"] else []
     aba = "pecas" if request.args.get("aba") == "pecas" else "auditorias"
     if ids is not None and not ids:
         d = {"vazio": True}
     else:
-        d = dict(montar_pagina(ler_andamento(cfg), ler_pecas(), cad["donos"], cad["nomes"], ids, _agora()), vazio=False)
+        d = dict(montar_pagina(ler_andamento(cfg), ler_pecas(), cad["donos"], cad["nomes"], ids, _agora(),
+                               request.args, sups), vazio=False)
     r = current_app.make_response(render_template(
-        "campo/almox_supervisor.html", tela=tela, pode=True, regra=REGRA, d=d, aba=aba, todas=q["todas"],
-        supervisores=sups, escolhido=escolhido, cadastro_erro=cad.get("erro", ""), vazio_frase=vazio))
+        "campo/almox_supervisor.html", tela=tela, pode=True, regra=REGRA, d=d, aba=aba,
+        cadastro_erro=cad.get("erro", ""), vazio_frase=VAZIO))
     r.headers["Cache-Control"] = "no-store"
     return r

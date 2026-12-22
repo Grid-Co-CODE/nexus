@@ -247,7 +247,7 @@
       });
     });
     window.FiltroLocal = window.FiltroLocal || {};
-    window.FiltroLocal[id] = {aplicar: aplicar, estado: estado};
+    window.FiltroLocal[id] = {aplicar: aplicar, estado: estado, passa: passa};
     aplicar();
   }
 
