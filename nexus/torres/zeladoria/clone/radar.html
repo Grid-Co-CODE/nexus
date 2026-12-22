@@ -11955,6 +11955,95 @@ function finComposicaoHtml(info, meses){
         '<span class="tr"><span style="width:' + (o.lanc / mx * 100) + '%;background:' + (o.tipo === 'T' ? 'var(--good)' : FIN_COR_P) + '"></span><span class="fx-sw-prov" style="width:' + (o.prov / mx * 100) + '%;margin:0;border-radius:0;height:100%"></span><span class="fx-sw-sim" style="width:' + (o.sim / mx * 100) + '%;margin:0;border-radius:0;height:100%"></span></span>' +
         '<span class="v num">' + finR0(o.t) + '</span><span class="p num">' + (meta ? (o.t / meta * 100).toFixed(1).replace('.', ',') : 0) + '%</span></div>';
     }).join('') || '<div class="fx-vazio">Nada previsto.</div>') + '</div></div></div></div>';
+  return h + finDetalheClienteHtml(meses);
+}
+/* ===================== Detalhe por cliente (2026-12-22) =====================
+   Pedido do HEAD da zeladoria: ver o gasto de UM cliente em detalhe — por usina, por categoria (contrato anual /
+   spot / primarizado) e a participação no total — porque o filtro "Cliente" da Composição só enxerga o
+   texto digitado à mão no campo `cliente` de cada parcela do Acompanhamento: não bate certo quando o
+   contrato cobre usinas de mais de um cliente, e NUNCA pega o Primarizado (gastosEquipe não tem campo
+   cliente nenhum). Aqui o cliente de cada gasto vem do CADASTRO da(s) usina(s) ligada(s)
+   (usinasCadastroDoFinanceiro / usina do gasto) — mais confiável. O valor inteiro conta pra cada
+   cliente que aparece na parcela, sem ratear (mesma regra de sempre: "valor único, sem rateio"); o
+   rateio por MWp vem só como estimativa à parte, nunca somado aos números oficiais.
+   Categoria é um palpite (não existe campo "contrato anual/spot" no cadastro): Primarizado (tipo P) é
+   sempre "equipe própria"; Terceirizado (tipo T) vira "Contrato anual" quando a parcela é de um plano
+   com 6 parcelas ou mais (recorrente), senão "Spot" (serviço avulso). Confira no preview se bate. */
+function finPesoUsinaMwp(u){ var p = u.potenciaRealMwp != null ? u.potenciaRealMwp : u.capacidadeMwp; return (p != null && p > 0) ? p : 1; }
+function finEhContratoAnual(numeroParcelas){ return (Number(numeroParcelas) || 1) >= 6; }
+var FIN_CATEGORIA_TXT = { anual: 'Contrato anual', spot: 'Spot', propria: 'Primarizado (equipe própria)' };
+function finClientesDoRegistro(usinasObj){
+  var porCliente = {}; usinasObj.forEach(function(u){ if (u && u.cliente) porCliente[u.cliente] = true; });
+  return Object.keys(porCliente);
+}
+function finClienteDetalhe(meses, cliente, op){
+  op = op || {}; var escopo = op.escopo || 'G';
+  var porMes = {}; meses.forEach(function(m){ porMes[m] = { pago: 0, aPagar: 0, provisao: 0, totalPago: 0, totalAPagar: 0, totalProvisao: 0, cats: { anual: 0, spot: 0, propria: 0 } }; });
+  var porUsina = {}, rateio = [];
+  function usinaLinha(nome, pago, valor){ var o = porUsina[nome] || (porUsina[nome] = { usina: nome, pago: 0, aPagar: 0 }); o[pago ? 'pago' : 'aPagar'] = r2(o[pago ? 'pago' : 'aPagar'] + valor); }
+  if (escopo !== 'P') financeiroAtivos().forEach(function(f){
+    var m = mesAnoKey(f.dataPrevistoPagamento); if (!m || !porMes[m]) return;
+    var valor = Number(f.valorParcela) || 0, pago = !!f.dataRealizadoPagamento;
+    porMes[m].totalPago = r2(porMes[m].totalPago + (pago ? valor : 0)); porMes[m].totalAPagar = r2(porMes[m].totalAPagar + (pago ? 0 : valor));
+    var usinasObj = usinasCadastroDoFinanceiro(f), clientesAqui = finClientesDoRegistro(usinasObj);
+    if (clientesAqui.indexOf(cliente) === -1) return;
+    var cat = finEhContratoAnual(f.numeroParcelas) ? 'anual' : 'spot';
+    porMes[m][pago ? 'pago' : 'aPagar'] = r2(porMes[m][pago ? 'pago' : 'aPagar'] + valor); porMes[m].cats[cat] = r2(porMes[m].cats[cat] + valor);
+    usinasObj.forEach(function(u){ if (u && u.cliente === cliente) usinaLinha(u.usina, pago, valor); });
+    if (clientesAqui.length > 1) {
+      var pesoCliente = usinasObj.filter(function(u){ return u && u.cliente === cliente; }).reduce(function(s, u){ return s + finPesoUsinaMwp(u); }, 0);
+      var pesoTotal = usinasObj.reduce(function(s, u){ return s + (u ? finPesoUsinaMwp(u) : 0); }, 0);
+      rateio.push({ mes: m, fornecedor: f.fornecedor || '—', valor: valor, pct: pesoTotal ? pesoCliente / pesoTotal : 1,
+        parte: pesoTotal ? r2(valor * pesoCliente / pesoTotal) : valor, usinasCliente: usinasObj.filter(function(u){ return u && u.cliente === cliente; }).length, usinasTotal: usinasObj.length });
+    }
+  });
+  if (escopo !== 'T') gastosEquipeAtivos().forEach(function(g){
+    var m = mesAnoKey(g.data); if (!m || !porMes[m]) return;
+    var valor = Number(g.valor) || 0;
+    porMes[m].totalPago = r2(porMes[m].totalPago + valor);
+    var u = g.usina ? usinaPorNome(g.usina) : null; if (!u || u.cliente !== cliente) return;
+    porMes[m].pago = r2(porMes[m].pago + valor); porMes[m].cats.propria = r2(porMes[m].cats.propria + valor);
+    usinaLinha(u.usina, true, valor);
+  });
+  finProvisoesAtivas().forEach(function(pv){
+    if (pv.fechamento || !porMes[pv.mes] || (escopo !== 'G' && pv.tipo !== escopo)) return;
+    var saldo = finSaldoProvisao(pv); if (!(saldo > 0.5)) return;
+    porMes[pv.mes].totalProvisao = r2(porMes[pv.mes].totalProvisao + saldo);
+    var it = (state.finItens || []).find(function(x){ return x.id === pv.itemId; }) || {}, u = it.usina ? usinaPorNome(it.usina) : null;
+    if (u && u.cliente === cliente) porMes[pv.mes].provisao = r2(porMes[pv.mes].provisao + saldo);
+  });
+  var usinas = Object.keys(porUsina).map(function(k){ return porUsina[k]; }).sort(function(a, b){ return (b.pago + b.aPagar) - (a.pago + a.aPagar); });
+  return { meses: meses, porMes: porMes, usinas: usinas, rateio: rateio };
+}
+function finDetalheClienteHtml(meses){
+  var selArr = ui.finFlCliente;
+  if (!Array.isArray(selArr) || selArr.length !== 1) {
+    return '<div class="fx-card" style="margin-top:12px;"><div class="fx-top"><h3>Detalhe por cliente</h3></div>' +
+      '<p class="fx-hint">Escolha exatamente um cliente no filtro "Cliente" (lá em cima) pra ver aqui o detalhe: por usina, por categoria (contrato anual / spot / primarizado) e a participação desse cliente no total da zeladoria.</p></div>';
+  }
+  var cliente = selArr[0], op = finOpcoesTela(), d = finClienteDetalhe(meses, cliente, op);
+  var totPago = 0, totAPagar = 0, totTotalPago = 0, totCats = { anual: 0, spot: 0, propria: 0 };
+  meses.forEach(function(m){ var x = d.porMes[m]; totPago += x.pago; totAPagar += x.aPagar; totTotalPago += x.totalPago; ['anual', 'spot', 'propria'].forEach(function(k){ totCats[k] += x.cats[k]; }); });
+  totPago = r2(totPago); totAPagar = r2(totAPagar); totTotalPago = r2(totTotalPago);
+  var participacao = totTotalPago ? Math.round(totPago / totTotalPago * 100) : 0;
+  var h = '<div class="fx-card" style="margin-top:12px;"><div class="fx-top"><h3>Detalhe por cliente <small>' + esc(cliente) + '</small></h3></div>';
+  h += '<div class="fx-cat-cards"><div style="--c:var(--good)"><small>Pago no período</small><b class="num">' + finR0(totPago) + '</b><em>' + participacao + '% de ' + finR0(totTotalPago) + ' pagos por todos os clientes</em></div>' +
+    '<div style="--c:var(--warn)"><small>Lançado a pagar</small><b class="num">' + finR0(totAPagar) + '</b><em>ainda não realizado, pela Data Prevista</em></div></div>';
+  h += '<div class="table-wrap" style="margin-top:10px;"><table><thead><tr><th>Mês</th><th style="text-align:right;">Pago</th><th style="text-align:right;">A pagar</th><th style="text-align:right;">Provisão</th><th style="text-align:right;">Total</th><th style="text-align:right;">% do pago de todos</th></tr></thead><tbody>' +
+    meses.map(function(m){ var x = d.porMes[m], tot = r2(x.pago + x.aPagar + x.provisao), pct = x.totalPago ? Math.round(x.pago / x.totalPago * 100) : 0;
+      return '<tr><td>' + esc(finMesNome(m)) + '</td><td class="num">' + finR0(x.pago) + '</td><td class="num">' + finR0(x.aPagar) + '</td><td class="num">' + finR0(x.provisao) + '</td><td class="num"><b>' + finR0(tot) + '</b></td><td class="num">' + pct + '%</td></tr>'; }).join('') +
+    '</tbody></table></div>';
+  h += '<div style="margin-top:10px;"><div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">Por categoria <span class="cell-muted" style="font-weight:400;" title="Palpite: Terceirizado com 6 parcelas ou mais vira Contrato anual, o resto é Spot; Primarizado é sempre equipe própria. Confira se bate.">(estimativa — confira)</span></div>' +
+    ['anual', 'spot', 'propria'].filter(function(k){ return totCats[k] > 0.5; }).map(function(k){ return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:2px 0;"><span>' + esc(FIN_CATEGORIA_TXT[k]) + '</span><span class="num">' + finR0(totCats[k]) + '</span></div>'; }).join('') + '</div>';
+  if (d.usinas.length) {
+    h += '<div style="margin-top:10px;"><div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">Por usina</div><div class="table-wrap"><table><thead><tr><th>Usina</th><th style="text-align:right;">Pago</th><th style="text-align:right;">A pagar</th></tr></thead><tbody>' +
+      d.usinas.map(function(o){ return '<tr><td>' + esc(o.usina) + '</td><td class="num">' + finR0(o.pago) + '</td><td class="num">' + finR0(o.aPagar) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+  }
+  if (d.rateio.length) {
+    var somaParte = r2(d.rateio.reduce(function(s, x){ return s + x.parte; }, 0)), somaCheia = r2(d.rateio.reduce(function(s, x){ return s + x.valor; }, 0));
+    h += '<div class="fx-aviso fx-aviso-info" style="margin-top:10px;"><b>Estimativa por rateio (MWp)</b> — não entra nos números acima. ' + d.rateio.length + ' parcela(s) são de contrato(s) que cobrem usinas de mais de um cliente; contando o valor inteiro (como acima) dá ' + finR0(somaCheia) + ', mas se ratear pela potência (MWp) das usinas de ' + esc(cliente) + ' dentro de cada contrato, a parte de ' + esc(cliente) + ' seria <b>' + finR0(somaParte) + '</b>.' +
+      '<ul style="margin:6px 0 0;padding-left:18px;">' + d.rateio.map(function(x){ return '<li>' + esc(finMesNome(x.mes)) + ' · ' + esc(x.fornecedor) + ' — ' + finR0(x.valor) + ' inteiro, ' + x.usinasCliente + ' de ' + x.usinasTotal + ' usinas (' + Math.round(x.pct * 100) + '%) → ' + finR0(x.parte) + '</li>'; }).join('') + '</ul></div>';
+  }
   return h;
 }
 /* Pagamentos do mês por semana (pedido do Analista, 2026-11-06): o mês selecionado, semana de segunda a domingo, com

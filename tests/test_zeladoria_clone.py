@@ -934,6 +934,68 @@ console.log(JSON.stringify({
     assert r["janCasaRestante"] is True and r["janCasaParcial"] is False
 
 
+# ── Detalhe por cliente na Composição (22/12/2026) ──
+def test_detalhe_por_cliente_usa_a_usina_nao_o_campo_cliente_digitado(html, tmp_path):
+    """Pedido do HEAD da zeladoria: ver o gasto de um cliente (ex.: Cliente A) em detalhe, porque o filtro "Cliente" de sempre só
+    enxerga o texto digitado em `cliente` de cada parcela — não bate quando o contrato cobre usinas de mais de um
+    cliente, e nunca pega o Primarizado (gastosEquipe não tem campo cliente). Aqui o cliente vem do cadastro da(s)
+    usina(s) ligada(s): o valor inteiro de uma parcela compartilhada conta pro cliente (sem ratear — regra de sempre),
+    mas o rateio por MWp aparece à parte, como estimativa, nunca somado ao oficial."""
+    extras = ("mesAnoKey", "r2", "semAcentoLower", "usinaPorNomeCalc", "usinaPorNome", "usinasAtivas",
+              "usinaDoFinanceiro", "usinasCadastroDoFinanceiro", "financeiroAtivos", "gastosEquipeAtivos",
+              "finProvisoesAtivas", "finClientesDoRegistro", "finPesoUsinaMwp", "finEhContratoAnual", "finClienteDetalhe")
+    saida = _rodar_no_node(html, tmp_path, r"""
+var _cacheRender = null, _semAcentoCache = new Map();
+state = {
+  usinas: [
+    {id:'U1', usina:'UFV Cliente A 01', cliente:'Cliente A', capacidadeMwp:2.5, potenciaRealMwp:null, excluido:false},
+    {id:'U2', usina:'UFV Cliente A 02', cliente:'Cliente A', capacidadeMwp:1.8, potenciaRealMwp:null, excluido:false},
+    {id:'U3', usina:'UFV Cliente A 03', cliente:'Cliente A', capacidadeMwp:3.0, potenciaRealMwp:null, excluido:false},
+    {id:'U4', usina:'UFV Outro 01', cliente:'Outro Cliente', capacidadeMwp:0.9, potenciaRealMwp:null, excluido:false},
+    {id:'U5', usina:'UFV Outro 02', cliente:'Outro Cliente', capacidadeMwp:4.0, potenciaRealMwp:null, excluido:false}
+  ],
+  financeiro: [
+    {id:'FIN-1', usinas:['UFV Cliente A 01','UFV Cliente A 02','UFV Outro 01'], fornecedor:'Fornecedor Um', valorParcela:90000,
+     numeroParcelas:12, dataPrevistoPagamento:'2026-12-05', dataRealizadoPagamento:'2026-12-05', excluido:false},
+    {id:'FIN-2', usinas:['UFV Cliente A 03'], fornecedor:'Fornecedor Dois', valorParcela:60000, numeroParcelas:12,
+     dataPrevistoPagamento:'2026-12-05', dataRealizadoPagamento:'2026-12-05', excluido:false},
+    {id:'FIN-3', usinas:['UFV Cliente A 01'], fornecedor:'Fornecedor Tres', valorParcela:4900, numeroParcelas:3,
+     dataPrevistoPagamento:'2026-11-20', dataRealizadoPagamento:'2026-11-22', excluido:false},
+    {id:'FIN-4', usinas:['UFV Cliente A 02'], fornecedor:'Fornecedor Quatro', valorParcela:3000, numeroParcelas:2,
+     dataPrevistoPagamento:'2026-12-28', dataRealizadoPagamento:null, excluido:false},
+    {id:'FIN-5', usinas:['UFV Outro 02'], fornecedor:'Fornecedor Cinco', valorParcela:24767, numeroParcelas:12,
+     dataPrevistoPagamento:'2026-12-05', dataRealizadoPagamento:'2026-12-05', excluido:false}
+  ],
+  gastosEquipe: [
+    {id:'GJ-1', usina:'UFV Cliente A 01', valor:9224, data:'2026-12-10', excluido:false},
+    {id:'GJ-2', usina:'UFV Cliente A 03', valor:2194, data:'2026-11-15', excluido:false}
+  ],
+  finProvisoes: []
+};
+var d = finClienteDetalhe(['2026-11', '2026-12'], 'Cliente A', { escopo: 'G' });
+console.log(JSON.stringify(d));
+""", extras=extras)
+    d = json.loads(saida)
+    nov, dez = d["porMes"]["2026-11"], d["porMes"]["2026-12"]
+    assert nov["pago"] == 7094 and nov["aPagar"] == 0 and nov["totalPago"] == 7094
+    assert nov["cats"] == {"anual": 0, "spot": 4900, "propria": 2194}
+    assert dez["pago"] == 159224 and dez["aPagar"] == 3000 and dez["totalPago"] == 183991 and dez["totalAPagar"] == 3000
+    assert dez["cats"] == {"anual": 150000, "spot": 3000, "propria": 9224}
+    usinas = {u["usina"]: u for u in d["usinas"]}
+    assert set(usinas) == {"UFV Cliente A 01", "UFV Cliente A 02", "UFV Cliente A 03"}   # nunca a usina de Outro Cliente
+    assert usinas["UFV Cliente A 01"]["pago"] == 104124 and usinas["UFV Cliente A 01"]["aPagar"] == 0
+    # UFV Cliente A 02 também está na FIN-1 (contrato compartilhado): o valor inteiro aparece aqui também — sem ratear,
+    # mesma regra de sempre — por isso soma mais que o total do cliente no mês (que não conta a FIN-1 duas vezes).
+    assert usinas["UFV Cliente A 02"]["pago"] == 90000 and usinas["UFV Cliente A 02"]["aPagar"] == 3000
+    assert usinas["UFV Cliente A 03"]["pago"] == 62194
+    assert len(d["rateio"]) == 1   # só a FIN-1 cobre usina de mais de um cliente
+    rat = d["rateio"][0]
+    assert rat["mes"] == "2026-12" and rat["fornecedor"] == "Fornecedor Um" and rat["valor"] == 90000
+    assert rat["usinasCliente"] == 2 and rat["usinasTotal"] == 3
+    assert abs(rat["pct"] - 4.3 / 5.2) < 1e-9
+    assert rat["parte"] == 74423.08
+
+
 # ── o serviço do App (S<n>) em Em andamento (16/12/2026) ──
 _APP = r"""
 state = { usinas: [{id: 'u1', usina: 'Usina Um'}], fornecedores: [] };
