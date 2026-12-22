@@ -144,7 +144,7 @@ def test_o_menu_tem_as_etms_na_performance_e_o_clima_na_usinas_360(app):
     assert torres["performance"].tela("etm").dentro_de == "validacao"
     assert torres["performance"].tela("etm").do_setor == SID.PERFORMANCE and torres["engenharia"].tela("etm") is None
     campo = [s.id for s in torres["campo"].telas]
-    assert campo.index("clima") == campo.index("equipe") + 1
+    assert campo.index("clima") == campo.index("ranking") + 1        # a ordem do Levi de 22/12/2026
     assert ST.RENOMEADAS["engenharia/etm"] == "performance/etm" and ST.RENOMEADAS["performance/clima"] == "campo/clima"
 
 

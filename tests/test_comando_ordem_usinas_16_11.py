@@ -25,7 +25,7 @@ def test_a_ordem_do_comando_e_a_usinas_na_usinas_360():
     do_setor = next(m for m in montar_menu(list(torres.values()), None, liberadas=marcado) if m["id"] == "comando")
     assert [t["nome"] for t in do_setor["telas"]] == ["Caixa de entrada", "Nexus Insights", "Contratos", "Contestações",
                                                      "Visão gerencial (teste)"]
-    assert menu["campo"][:2] == ["Visão do responsável", "Usinas"]
+    assert menu["campo"][:2] == ["Usinas", "Visão do responsável"]      # a ordem do Levi de 22/12/2026
     assert torres["comando"].tela("usinas") is None and torres["campo"].tela("usinas") is not None
 
 
